@@ -35,4 +35,21 @@ test('참가 계획의 결과보고는 시행일 관례와 참가 항목명을 �
   assert.match(out.text, /가\. 일시: 10\. 27\.\n  나\. 참가 장소: 도서관\n  다\. 참가 인원: 9명\n  라\. 집행 금액: 0원/);
   assert.doesNotMatch(out.text, /실제/);
   assert.doesNotMatch(out.text, /운영 장소|옛 장소|「.*「/);
+  assert.equal(out.lines.at(-1), '붙임.  결과보고서 1부.  끝.');
+});
+
+test('운영계획서에 가·나·다 항목이 있으면 그대로 이어받고 붙임 문구를 붙인다', () => {
+  const planWithItems = {
+    title: '2026년『청년 포럼』 운영계획',
+    docNo: '전략경영실-100',
+    body: '1. 전략경영실-10(2026. 1. 2.)호와 관련입니다.\r\n2. 다음과 같이 운영하고자 합니다.\r\n  가. 사 업 명: 2026년『청년 포럼』\r\n  나. 운영일정: 2026. 11. 1.(일) 14:00~16:00\r\n  다. 운영장소: 대강당\r\n  라. 참가인원: 50명 ※ 선착순\r\n  마. 소요예산: 비예산\r\n\r\n붙임  운영계획서 1부.  끝.',
+  };
+  const out = build(planWithItems, ['', '소강당', '48명', '', ''], null);
+  assert.equal(out.lines[2], '  가. 사 업 명: 2026년『청년 포럼』');
+  assert.equal(out.lines[3], '  나. 운영일정: 2026. 11. 1.(일) 14:00~16:00');
+  assert.equal(out.lines[4], '  다. 운영장소: 소강당');
+  assert.equal(out.lines[5], '  라. 참가인원: 48명');
+  assert.equal(out.lines[6], '  마. 소요예산: 비예산');
+  assert.equal(out.lines[7], '');
+  assert.equal(out.lines[8], '붙임.  결과보고서 1부.  끝.');
 });

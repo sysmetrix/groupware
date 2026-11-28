@@ -3,6 +3,7 @@
 // 업데이트 내역: 새 버전을 낼 때 맨 위에 한 줄을 추가한다(하네스가 현재 버전과 맞는지 검사).
 // 4.2~4.6 사이 세부 항목은 릴리스 제목만 근거로 적어 간단하다.
 export const CHANGELOG = [
+  {v: "1.38.0", date: "2026-11-29", old: "", title: "결과보고 서식·홈 자동화 UI·근태 달력·예산 자동 조회 개선", items: ["결과보고 작성 자동화 시 운영계획서의 가·나·다 항목을 그대로 이어받고 마지막에 '붙임.  결과보고서 1부.  끝.'을 추가했습니다.", "홈 화면 자동화 관리 토글을 상태 배지·만들기 버튼·커스텀 아코디언·행 카드 디자인으로 개선하고 스위치 조작 시 패널이 닫히지 않도록 수정했습니다.", "근태 월별 달력에서 과거·다음 달을 자유롭게 이동하고 올해 연차·휴가 내역에 유형별 요약과 접기/펼치기를 추가했으며, 예산 집행의 결의 내역 탭과 월별 집행을 추가 클릭 없이 바로 불러오도록 개선했습니다."]},
   {v: "1.37.0", date: "2026-11-29", old: "", title: "순수 도메인 모듈 분리 및 코드 구조 정리", items: ["briefing.mjs의 거버넌스(감사로그·정책)와 자원 예약·타임라인 로직을 governance-model.mjs·resource-model.mjs로 분리했습니다.", "51-todo.js의 링크 핸들러를 55-todo-views.js로 정리해 모듈 크기 경고를 해소했습니다."]},
   {v: "1.36.0", date: "2026-11-29", old: "", title: "API 키·AI 호출 서비스 워커 격리", items: ["크롬 확장 환경에서 Gemini API 키를 그룹웨어 MAIN world(localStorage)에서 제거하고 확장 서비스 워커 저장소(chrome.storage)로 자동 이관·격리했습니다.", "모든 Gemini API 호출과 SSE 스트리밍을 서비스 워커 프록시(ai-proxy)가 대리 수행하며 허용된 경로만 통과시킵니다."]},
   {v: "1.35.0", date: "2026-11-29", old: "", title: "자동 업데이트 ECDSA P-256 디지털 서명 검증 도입", items: ["번들 서명·검증 유틸리티(scripts/sign-bundle.mjs)를 추가하고 GitHub Pages 배포 시 GW_SIGN_PRIVATE_KEY로 current.json에 ECDSA P-256 서명을 포함할 수 있게 했습니다.", "확장 프로그램 MOUNT_JS와 21-governance.js에 WebCrypto ECDSA P-256 서명 검증을 연동해 policy.js에 updatePublicKey가 설정된 경우 서명이 없거나 위조된 업데이트 실행을 차단합니다."]},

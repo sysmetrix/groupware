@@ -282,6 +282,7 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
     }
     b.busy = false; if (S.view === 'budget') renderMain();
     if (b.pendingLedger) { const pc = b.pendingLedger; b.pendingLedger = ''; if (b.table && !b.table.error) loadLedger(pc); }
+    if (b.filter && b.table && !b.table.error && !b.monthly && !b.monthlyBusy && typeof loadMonthly === 'function') loadMonthly();
   }
   async function loadLedger(code) {
     const b = S.budget, owner = typeof currentKey === 'undefined' ? '' : currentKey;
