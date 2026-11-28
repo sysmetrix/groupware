@@ -1,4 +1,4 @@
-// 결과보고: 과거 결과보고에서는 허용된 항목명·순서만, 값은 이번에 확인한 실적만 사용한다.
+// 결과보고: 기준 운영계획서의 가·나·다 항목이 있으면 그대로 이어받고(검토 창에서 수정한 실적은 해당 항목에 반영), 없으면 표준/과거 결과보고 순서를 사용한다.
   function resultReviewedBody(plan, facts, referenceTemplate) {
     const names = [
       ['실제 일시', '일시', '추진 일시', '운영 일시', '행사 일시', '운영 기간', '기간'],
@@ -7,7 +7,48 @@
       ['실제 집행 금액', '집행 금액', '집행액', '지출 금액', '집행 내역', '집행 예산'],
       ['주요 성과·특이사항', '주요 성과', '추진 성과', '운영 성과', '추진 결과', '운영 결과', '주요 결과'],
     ];
+    const planAliases = [
+      [...names[0], '운영일정', '추진일정', '일정'],
+      [...names[1], '운영장소', '추진장소'],
+      [...names[2], '참가인원', '대상'],
+      [...names[3], '소요예산', '예산'],
+      [...names[4], '주요내용'],
+    ];
     const clean = v => typeof v === 'string' || Number.isFinite(v) ? String(v).replace(/\s+/g, ' ').trim() : '';
+    const docNo = clean(plan?.docNo), title = clean(plan?.title);
+    const kind = /참가\s*(계획|결과)/.test(title) ? '참가' : /운영\s*(계획|결과)/.test(title) ? '운영' : '추진';
+    const name = title.replace(/\s*(운영|참가)\s*(계획|결과보고)(\(안\)|\(변경\))?\s*$/, '').replace(/\s*(시행|추진|실시)?계획(\(안\))?\s*$/, '').trim();
+    const ref = (typeof R === 'object' && typeof R.formatRunRef === 'function' && plan?.runday ? R.formatRunRef(plan.runday) : '') || docNo;
+    const lines = [ref ? `1. ${ref}호와 관련입니다.` : '1. [근거 문서번호 확인 필요]호와 관련입니다.', `2. ${name || '위 계획'} ${kind} 결과를 다음과 같이 보고합니다.`];
+    const koOrd = '가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허';
+    const planLines = String(plan?.body || '').split(/\r\n?|\n/);
+    const planItemRe = /^(?:\s*[가-하]| {2}\d{1,2})\.\s+(.*)$/;
+    const planStart = planLines.findIndex(l => /^(?:\s*[가-하]| {2}\d{1,2})\.\s+\S/.test(l));
+    if (planStart >= 0) {
+      let n = 0;
+      const usedFacts = new Set();
+      for (let i = planStart; i < planLines.length; i++) {
+        const raw = planLines[i];
+        if (/^\s*붙임/.test(raw)) break;
+        if (!raw.trim()) continue;
+        const m = raw.match(planItemRe);
+        if (m) {
+          let body = m[1];
+          const lm = body.match(/^([^:：]{1,24})\s*([:：])\s*(.*)$/);
+          if (lm) {
+            const norm = lm[1].replace(/\s+/g, '');
+            const gi = planAliases.findIndex(group => group.some(s => s.replace(/\s+/g, '') === norm));
+            const fv = gi >= 0 && !usedFacts.has(gi) ? clean(facts?.[gi]) : '';
+            if (fv) { body = `${lm[1]}${lm[2]} ${fv}`; usedFacts.add(gi); }
+            else if (gi === 2) body = body.replace(/\s*※.*$/, '');
+          }
+          lines.push(`  ${koOrd[n++] || n}. ${body}`);
+        } else lines.push(raw);
+      }
+      lines.push('', '붙임.  결과보고서 1부.  끝.');
+      const hang = lines.map(l => typeof R === 'object' && typeof R.textWidthPt === 'function' ? /^ {2}[가-하]\.\s/.test(l) && R.textWidthPt(l) > 440 : false);
+      return {lines, text: lines.join('\n'), hang, notes: ['운영계획서의 가·나·다 항목 형식을 그대로 이어받았습니다. 실적 수치는 최종 확인 후 제출하세요.']};
+    }
     const source = typeof referenceTemplate === 'string' ? referenceTemplate : /결과\s*보고/.test(referenceTemplate?.title || '') ? referenceTemplate.body : '';
     const labels = new Map();
     for (const line of String(source || '').split(/\r\n?|\n/)) {
@@ -16,13 +57,8 @@
       if (i !== -1 && !labels.has(i)) labels.set(i, names[i].find(s => s.replace(/\s+/g, '') === label));
     }
     const borrowed = labels.size;
-    const bodyName = ['일시', '장소', /참가\s*(계획|결과)/.test(String(plan?.title || '')) ? '참가 인원' : '참여 인원', '집행 금액', '주요 성과·특이사항'];
+    const bodyName = ['일시', '장소', /참가\s*(계획|결과)/.test(title) ? '참가 인원' : '참여 인원', '집행 금액', '주요 성과·특이사항'];
     names.forEach((_, i) => { if (!labels.has(i)) labels.set(i, bodyName[i]); });
-    const docNo = clean(plan?.docNo), title = clean(plan?.title);
-    const kind = /참가\s*(계획|결과)/.test(title) ? '참가' : /운영\s*(계획|결과)/.test(title) ? '운영' : '추진';
-    const name = title.replace(/\s*(운영|참가)\s*(계획|결과보고)(\(안\)|\(변경\))?\s*$/, '').replace(/\s*(시행|추진|실시)?계획(\(안\))?\s*$/, '').trim();
-    const ref = (typeof R === 'object' && typeof R.formatRunRef === 'function' && plan?.runday ? R.formatRunRef(plan.runday) : '') || docNo;
-    const lines = [ref ? `1. ${ref}호와 관련입니다.` : '1. [근거 문서번호 확인 필요]호와 관련입니다.', `2. ${name || '위 계획'} ${kind} 결과를 다음과 같이 보고합니다.`];
     if (kind !== '운영') for (const [i, l] of labels) labels.set(i, l.replace(/^운영(?=\s)/, kind));
     const missing = [];
     const order = [...labels.keys()].slice(0, borrowed);
@@ -32,7 +68,7 @@
       if (!value) missing.push(label);
       lines.push(`  ${'가나다라마'[lines.length - 2]}. ${label}: ${value || '[실적 확인 필요]'}`);
     }
-    lines.push('끝.');
+    lines.push('', '붙임.  결과보고서 1부.  끝.');
     const notes = [borrowed ? `과거 결과보고의 항목명과 순서 ${borrowed}개를 사용했습니다. 이전 실적·붙임은 가져오지 않았습니다.` : '표준 결과보고 순서를 사용했습니다. 계획 수치·붙임은 가져오지 않았습니다.'];
     if (missing.length) notes.push('제출 전 확인: ' + missing.join(', '));
     return {lines, text: lines.join('\n'), hang: lines.map(() => false), notes};
