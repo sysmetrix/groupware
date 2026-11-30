@@ -1032,10 +1032,10 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @container (max-width:1000px){.wc #hmHead{order:1}.wc #hmTop{order:2}.wc #hmDash{order:4;margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}}
 /* 하루 띠: 08~19시 한 줄. 일정은 칸, 지금은 바늘. (그리는 곳: wc/29-home-view.js homeRailHtml) */
 .wc .dr{position:relative;margin:14px 0 2px;padding:26px 0 22px;user-select:none}
-.wc .dr-track{position:relative;height:30px;border-radius:6px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.wc .dr-track{position:relative;height:34px;border-radius:6px;background:var(--card);border:1px solid var(--line);overflow:hidden}
 .wc .dr-lunch{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,transparent 0 5px,var(--soft) 5px 10px)}
 .wc .dr-past{position:absolute;left:0;top:0;bottom:0;background:var(--soft);transition:width var(--t3) var(--e-out)}
-.wc .dr-b{position:absolute;top:4px;bottom:4px;min-width:6px;border:0;border-radius:4px;padding:0 6px;background:var(--accent);color:#fff;font:inherit;font-size:12px;font-weight:700;line-height:22px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transform-origin:0 50%;transition:filter var(--t1),top var(--t1),bottom var(--t1)}
+.wc .dr-b{position:absolute;top:4px;bottom:4px;min-width:24px;border:0;border-radius:4px;padding:0 6px;background:var(--accent);color:#fff;font:inherit;font-size:12px;font-weight:700;line-height:22px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transform-origin:0 50%;transition:filter var(--t1),top var(--t1),bottom var(--t1)}
 .wc.dark .dr-b{color:#16191f}
 .wc .dr-b.dr-away{background:var(--md)}
 .wc .dr-b.dr-ot{background:var(--md)}
@@ -1265,9 +1265,10 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .td-row{display:flex;align-items:flex-start;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line)}
 .wc .td-row.sel{background:var(--sel)}
 .wc .td-row.done .td-t{color:var(--muted);text-decoration:line-through}
-.wc .td-chk{flex:0 0 auto;width:22px;height:22px;margin-top:1px;border-radius:6px;border:1.5px solid var(--muted);background:var(--card);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;color:var(--pri-fg)}
+.wc .td-chk{position:relative;flex:0 0 auto;width:24px;height:24px;margin-top:0;border-radius:6px;border:1.5px solid var(--muted);background:var(--card);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;color:var(--pri-fg)}
 .wc .td-chk[aria-pressed="true"]{background:var(--ok);border-color:var(--ok)}
 .wc .td-chk .i{width:14px;height:14px}
+.wc .td-chk::before{content:'';position:absolute;inset:-4px}
 .wc .td-chk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wc .td-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left;background:none;border:0;padding:0;color:var(--fg);font:inherit;cursor:pointer}
 .wc .td-t{font-size:14px;font-weight:600;line-height:1.4;word-break:keep-all}
@@ -1348,7 +1349,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .bm-rate>span:last-child{display:inline-block;min-width:52px;text-align:right;margin-left:8px;font-variant-numeric:tabular-nums}
 .wc .bm-tbl{width:100%}
 .wc .bm-tbl tr.sum td{font-weight:700;border-top:1px solid var(--line)}
-.wc .bm-name{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-align:left}
+.wc .bm-name{background:none;border:0;padding:3px 0;min-height:24px;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-align:left}
 .wc .bm-name:hover{text-decoration:underline}
 .wc .bm-flag{color:var(--md)}
 .wc .bm-sep{width:1px;height:24px;background:var(--line);margin:0 4px}
@@ -1585,3 +1586,4 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc section[aria-label="위험 구역"] .set{border:1px solid var(--hi);border-radius:10px;padding:0 16px}
 @container (max-width:760px){.wc .set .si{grid-template-columns:minmax(0,1fr);gap:8px;padding:14px 0}.wc .si-t b{padding-top:0}}
 @media (prefers-reduced-motion:reduce){.wc .sw-s,.wc .sw-s i{transition:none}}
+.wc main>.board{overflow-x:auto;padding-bottom:8px}
