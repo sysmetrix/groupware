@@ -152,7 +152,7 @@
       case 'rmMine': openMenu('mine:' + el.dataset.k); break;
       case 'rmWindow': { const x = S.a.actions.find(a => a.key === el.dataset.k); closeOverlay(); if (x) openWindow(x.url, x); break; }
       case 'relAdd': {
-        if (el.dataset.l === 'mine' && el.dataset.t === 'kind' && ['deptWaiting', 'distWaiting', 'sendWaiting'].includes(el.dataset.v)) { const ro = S.settings.roles = {...(S.settings.roles || {})}; ro[{deptWaiting: 'deptReceiver', distWaiting: 'distributor', sendWaiting: 'sender'}[el.dataset.v]] = true; saveLocal(); reanalyze(); closeOverlay(); render(); toast('설정의 “내 업무 범위”에 반영했습니다.'); break; }
+        if (el.dataset.l === 'mine' && el.dataset.t === 'kind' && ['deptWaiting', 'distWaiting', 'sendWaiting'].includes(el.dataset.v)) { const ro = S.settings.roles = {...(S.settings.roles || {})}; ro[{deptWaiting: 'deptReceiver', distWaiting: 'distributor', sendWaiting: 'sender'}[el.dataset.v]] = true; saveLocal(); reanalyze(); closeOverlay(); render(); toast('설정의 “문서 처리 담당”에 반영했습니다.'); break; }
         addRule(el.dataset.l, el.dataset.t, el.dataset.v, el.dataset.label);
         toast(el.dataset.l === 'mute' ? '목록에서 뺐습니다. Ctrl+Z 또는 설정에서 되돌릴 수 있습니다.' : '내 처리할 일로 옮겼습니다.');
         break;
@@ -298,6 +298,14 @@
         for (const k of keys) try { localStorage.removeItem(k); } catch {}
         toast(`문서 미리보기 캐시 ${keys.length}건을 정리했습니다.`);
         if ($('#overlay [aria-label="데이터 관리"]')) openDataCenter(); else if (S.view === 'settings') renderMain();
+        break;
+      }
+      case 'clearOtherAcct': {
+        const k = el.dataset.k || '';
+        if (!confirm('이 PC에 남아 있는 다른 계정의 GW 비서 자료(설정·할 일·표시)를 지울까요? 그 계정의 그룹웨어 자료는 바뀌지 않습니다.')) break;
+        const n = clearAccountData(k);
+        if (typeof aiUseSw === 'function' && aiUseSw() && typeof aiSwCall === 'function') aiSwCall({op: 'clear', owner: k}).catch(() => {});
+        toast(n ? '다른 계정의 자료를 지웠습니다.' : '지울 자료가 없습니다.'); renderMain();
         break;
       }
       case 'resetDone': resetDoneMarks(); break;

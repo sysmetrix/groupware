@@ -595,8 +595,8 @@ export function analyze(raw, prev = null, now = new Date(), {maxHigh = 6, roles 
   for (const a of actions) {
     if (a.scope) continue;
     let ref = '';
-    if (a.base === 'deptWaiting' && !role.deptReceiver && !(me && a.toEmp === me)) ref = '부서 접수는 부서 문서담당이 처리(설정에서 내 업무로 바꿀 수 있음)';
-    else if (a.base === 'distWaiting' && !role.distributor) ref = '배부는 문서 배부 담당이 처리(설정에서 내 업무로 바꿀 수 있음)';
+    if (a.base === 'deptWaiting' && !role.deptReceiver && !(me && a.toEmp === me)) ref = '부서 접수는 부서 문서담당이 처리(설정의 ‘문서 처리 담당’에서 켤 수 있음)';
+    else if (a.base === 'distWaiting' && !role.distributor) ref = '배부는 문서 배부 담당이 처리(설정의 ‘문서 처리 담당’에서 켤 수 있음)';
     else if (a.base === 'sendWaiting' && !role.sender && !(me && a.drafter === me)) ref = `${a.drafter || '다른 직원'} 기안 문서의 발송 대기`;
     else if (a.base === 'viewing') ref = '열람용으로 받은 문서';
     else if (a.base === 'notice') ref = '전체 공지';
