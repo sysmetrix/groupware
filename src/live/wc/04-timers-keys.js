@@ -74,6 +74,7 @@
     if (typing) {
       if (e.key !== 'Enter') return;
       if (t.id === 'notificationsQuery') { e.preventDefault(); notificationsSearch(); return; }
+      if (t.id === 'urgentAdd') { e.preventDefault(); urgentWordAdd(); return; }
       if (t.id === 'peopleQuery') { e.preventDefault(); PEOPLE.query = t.value; peopleSearch(); return; }
       if (t.id === 'bq') { e.preventDefault(); S.budget.q = t.value; budgetQuery(); return; }
       if (t.id === 'ledgerQuery') { e.preventDefault(); S.budget.ledgerQuery = t.value; S.budget.ledgerPage = 1; renderMain(); return; }

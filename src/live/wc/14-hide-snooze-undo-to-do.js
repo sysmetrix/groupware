@@ -1,11 +1,12 @@
 // GW 비서 · hide / snooze / undo / to-do
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ---------- hide / snooze / undo / to-do ----------
-  function pushUndo(label) { S.undo.push({label, hidden: {...S.hidden}, snooze: {...S.snooze}, plan: {...S.plan}, todos: JSON.parse(JSON.stringify(S.todos)), rel: label === '관련성 규칙' ? JSON.parse(JSON.stringify((S.settings && S.settings.rel) || null)) : undefined}); if (S.undo.length > 20) S.undo.shift(); }
+  function pushUndo(label) { S.undo.push({label, hidden: {...S.hidden}, snooze: {...S.snooze}, plan: {...S.plan}, todos: JSON.parse(JSON.stringify(S.todos)), sets: label === '설정 기본값' ? JSON.parse(JSON.stringify(Object.fromEntries(['roles', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'autoUpdate'].map(k => [k, S.settings[k]])))) : undefined, rel: label === '관련성 규칙' ? JSON.parse(JSON.stringify((S.settings && S.settings.rel) || null)) : undefined}); if (S.undo.length > 20) S.undo.shift(); }
   function undo() {
     const u = S.undo.pop();
     if (!u) { toast('되돌릴 작업이 없습니다.'); return; }
-    S.hidden = u.hidden; S.snooze = u.snooze; S.plan = u.plan; if (!S.todosGw) S.todos = u.todos; if (u.rel !== undefined) { S.settings.rel = u.rel || undefined; if (S.raw) reanalyze(); } saveLocal(); render(); toast(`되돌렸습니다: ${u.label}`);
+    S.hidden = u.hidden; S.snooze = u.snooze; S.plan = u.plan; if (!S.todosGw) S.todos = u.todos; if (u.sets) { for (const k of Object.keys(u.sets)) { if (u.sets[k] === undefined) delete S.settings[k]; else S.settings[k] = u.sets[k]; } applyLook(); schedule(); if (S.raw) reanalyze(); }
+    if (u.rel !== undefined) { S.settings.rel = u.rel || undefined; if (S.raw) reanalyze(); } saveLocal(); render(); toast(`되돌렸습니다: ${u.label}`);
   }
   function hide(keys) { pushUndo(`${keys.length}건 숨기기`); for (const k of keys) S.hidden[k] = Date.now(); S.multi.clear(); saveLocal(); afterMark(); toastUndo(`${keys.length}건을 이 화면에서 숨겼습니다. 그룹웨어에서 처리해야 완전히 사라집니다.`); }
   function snooze(keys) { pushUndo(`${keys.length}건 미루기`); const t = tomorrow8(); for (const k of keys) S.snooze[k] = t; S.multi.clear(); saveLocal(); afterMark(); toastUndo(`${keys.length}건을 내일 오전 8시까지 미뤘습니다.`); }

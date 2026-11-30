@@ -152,7 +152,7 @@ test('사용자를 알 수 없을 때(default)는 저장하지 않고, 계정 �
 // ---------- 설정 화면 문구 ----------
 test('설정 화면: 업무 범위는 문서 처리 담당으로 설명하고 대기 건수를 보여 준다', async () => {
   const ui = await read('src/live/wc/12-report-settings.js');
-  assert.match(ui, /<b>문서 처리 담당<\/b>/);
+  assert.match(ui, /row\('문서 처리 담당'/);
   assert.match(ui, /aria-label="문서 처리 담당 \(복수 선택\)"/);
   assert.equal(ui.includes('내 업무 범위'), false);
   for (const k of ['deptWaiting', 'distWaiting', 'sendWaiting']) assert.ok(ui.includes(`roleN('${k}')`), k);
