@@ -57,7 +57,7 @@
     const myDept = (S.raw && S.raw.principal && S.raw.principal.deptName) || '';
     const myDuty = (S.raw && S.raw.principal && (S.raw.principal.duty || S.raw.principal.position)) || '';
     const me = [myDept, myName, myDuty].filter(Boolean).join(' ') || '담당자';
-    // 인사말은 직위 없이 두 줄: '안녕하세요.' / '전략경영실 서원하입니다.'
+    // 인사말은 직위 없이 두 줄: '안녕하세요.' / '전략경영실 홍길동입니다.'
     const greetMe = [myDept, myName].filter(Boolean).join(' ') || '담당자';
     const hasAttach = (() => { try { const fd = f.contentDocument; return !!(fd && fd.querySelector('[class*=attach] li, [class*=file] li, .fileName, .file-name')); } catch { return false; } })();
     if ((() => { let hit = false; const look = doc => { if (!doc || hit) return; if (doc.querySelector('[data-bwyfgw-tpl]')) { hit = true; return; } for (const i of doc.querySelectorAll('iframe')) { try { look(i.contentDocument); } catch {} } }; look(d); return hit; })()) { if (!confirm('이미 넣은 회신 문구가 있습니다. 새 문구로 바꿀까요?')) return; }

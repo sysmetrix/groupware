@@ -26,7 +26,7 @@ test('v0.54 domain: deadline parser rejects impossible dates, keeps explicit yea
 test('v0.54 domain: analyze skips holidays when advancing leave-conflicted deadlines', () => {
   const raw = {
     collectedAt: NOW.toISOString(),
-    principal: {name: '서원하', loginId: 'swh'},
+    principal: {name: '한서진', loginId: 'swh'},
     data: {
       mail: {inbox: {records: [{uid: 'm1', box: 'INBOX', subject: '11/19까지 자료 제출 요청', from: '홍길동', fromEmail: 'h@bwyf.or.kr', date: '2026-11-13 10:00:00', seen: false}]}, otherUnseen: []},
       leave: {upcoming: [{start: '20261119', end: '20261119', kind: '연차', days: 1}]},
@@ -92,12 +92,12 @@ test('v0.56 Phase 3: bidirectional gcal diffs, policy aiEndpoint & session-only 
   const {gsyncPlan} = await import('../src/live/gcal-sync.mjs');
   const {normalizePolicy} = await import('../src/live/briefing.mjs');
   const p = gsyncPlan({
-    me: '016025',
+    me: '900025',
     now: NOW,
     cals: [{id: 'c1', name: '5 BWYF 근태'}],
     apps: [
-      {empCd: '016025', atNm: '관내출장', startDt: '20261110', endDt: '20261110', startTm: '0900', endTm: '1800', appTm: 480, approState: '1', noDoc: 'DOC-1'},
-      {empCd: '016025', atNm: '연차', startDt: '20261112', endDt: '20261112', approState: '1', deleteReqYn: 'Y', noDoc: 'DOC-DEL'},
+      {empCd: '900025', atNm: '관내출장', startDt: '20261110', endDt: '20261110', startTm: '0900', endTm: '1800', appTm: 480, approState: '1', noDoc: 'DOC-1'},
+      {empCd: '900025', atNm: '연차', startDt: '20261112', endDt: '20261112', approState: '1', deleteReqYn: 'Y', noDoc: 'DOC-DEL'},
     ],
     existing: {
       dates: ['20261110', '20261112'],
