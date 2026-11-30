@@ -241,7 +241,7 @@
     S.errors = store.get('errors', []);
   }
   function clearUserViews() {
-    S.apMore = {}; S.apPages = {}; S.apBusy = {}; S.apEpoch++;
+    S.apMore = {}; S.apPages = {}; S.apBusy = {}; S.apEpoch++; S.gsync = null; // 앞 계정의 구글 대조 화면 상태(계정·오류)를 남기지 않는다
     S.sel = null; S.pane = {url: '', mounted: '', expanded: false, extract: null, preview: null};
     S.focus = null; S.multi.clear(); S.undo = []; S.raw = null; S.a = null;
     previewCache.clear(); routingFailAt = 0; S.mailDet = {}; S.mailDetBusy = {}; S.bodyOpen = false;

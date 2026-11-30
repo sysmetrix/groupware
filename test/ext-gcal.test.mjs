@@ -87,7 +87,7 @@ test('bridge: marks the page, relays only well-formed requests and replies to th
   send({bwyfgw: 'gcal-read', id: 'a', dates: 'nope'}); send({bwyfgw: 'other', id: 'a', dates: []}); send({bwyfgw: 'gcal-read', id: 'a', dates: []}, {origin: 'https://evil.example'}); send({bwyfgw: 'gcal-read', id: 'a', dates: []}, {source: {}});
   assert.equal(port.sent.length, 0, 'ignored: wrong shape, wrong type, foreign origin, foreign source');
   send({bwyfgw: 'gcal-read', id: 'req1', dates: ['20261117', '<script>', 5]});
-  assert.equal(JSON.stringify(port.sent[0]), JSON.stringify({dates: ['20261117'], careful: false}));
+  assert.equal(JSON.stringify(port.sent[0]), JSON.stringify({dates: ['20261117'], careful: false, want: ''}));
   port._msg({type: 'progress', done: 1, total: 2}); port._msg({type: 'result', ok: true, days: {20261117: []}});
   assert.deepEqual(posted.map(([m, o]) => [m.bwyfgw, m.id, m.type, o]), [['gcal-reply', 'req1', 'progress', 'https://gw.bwyf.or.kr'], ['gcal-reply', 'req1', 'result', 'https://gw.bwyf.or.kr']]);
 });

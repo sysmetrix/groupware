@@ -67,7 +67,8 @@
       return `<div class="gs-row gs-${ev.state}"><button class="gs-main" data-act="gsyncOpen" data-v="${esc(ev.key)}" aria-expanded="${open}"${open ? ` aria-controls="gs-detail-${index}"` : ''}><span class="gs-l"><span class="gs-date">${esc(gsyncMd(ev))}</span><span class="gs-title">${esc(ev.title)}</span><span class="gs-sub">${esc(ev.time || '종일')}${ev.location ? ' · ' + esc(ev.location) : ''}</span></span><span class="gs-r"><span class="bdg ${ev.source === 'deadline' ? 'tag' : 'info'}">${esc(ev.source === 'deadline' ? '기한' : '근태')}</span><span class="bdg ${ev.state === 'synced' ? 'confirm' : ev.state === 'hold' ? 'check' : 'todo'}">${esc(GSYNC_STATE_NAME[ev.state])}</span></span></button>${detail}</div>`;
     };
     const busyBanner = st.busy ? '<div class="box warn" role="status" aria-live="polite"><b>구글 캘린더를 읽는 중입니다.</b> 읽을 때까지 아래 표시는 확정이 아니므로 등록하지 마세요. 읽는 동안 보이지 않는 탭이 잠시 열렸다 닫힙니다.</div>' : '';
-    return `${head}${busyBanner}${staleBanner}${plan.unknownDates && plan.unknownDates.length ? `<div class="box warn" role="status">파싱·조회 미확인 ${plan.unknownDates.length}일: ${plan.unknownDates.map(d => esc(d)).join(', ')}. 해당 날짜는 비어 있거나 동기화 완료된 것으로 판단하지 않습니다.</div>` : ''}${cmpBanner}${diffBanner}${rules}${warn}${bar}${list.length ? `<div class="gs-list">${list.map(row).join('')}</div>` : `<div class="list"><div class="empty"><b>${st.status === 'todo' ? '구글에 없는 일정이 없습니다' : '해당하는 항목이 없습니다'}</b>${plan.compared ? '현재 필터에 해당하는 항목이 없습니다. 다른 상태·레이어와 미확인 날짜도 확인하세요.' : '구글 캘린더와 대조한 뒤 다시 확인하세요.'}</div></div>`}<p class="muted" style="margin-top:10px">부서 행사·공지(3 BWYF 부서)와 메신저 일정은 원문 확인이 필요해 자동으로 후보를 만들지 않습니다.</p>`;
+    const ac = st.acct, acctBanner = !ac ? '' : !ac.email ? `<div class="box warn" role="status">로그인된 구글 계정을 화면에서 확인하지 못했습니다.${ac.want ? ` 설정한 계정(${esc(ac.want)})으로 로그인되어 있는지 직접 확인하세요.` : ''}</div>` : !ac.want ? `<div class="box warn" role="status">대조한 구글 계정은 ${esc(ac.email)}입니다. 설정에 내 구글 계정이 없어 내 계정이 맞는지 확인하지 못했습니다.</div>` : `<div class="muted" role="status">대조한 구글 계정: ${esc(ac.email)} (설정과 같음)</div>`;
+    return `${head}${busyBanner}${acctBanner}${staleBanner}${plan.unknownDates && plan.unknownDates.length ? `<div class="box warn" role="status">파싱·조회 미확인 ${plan.unknownDates.length}일: ${plan.unknownDates.map(d => esc(d)).join(', ')}. 해당 날짜는 비어 있거나 동기화 완료된 것으로 판단하지 않습니다.</div>` : ''}${cmpBanner}${diffBanner}${rules}${warn}${bar}${list.length ? `<div class="gs-list">${list.map(row).join('')}</div>` : `<div class="list"><div class="empty"><b>${st.status === 'todo' ? '구글에 없는 일정이 없습니다' : '해당하는 항목이 없습니다'}</b>${plan.compared ? '현재 필터에 해당하는 항목이 없습니다. 다른 상태·레이어와 미확인 날짜도 확인하세요.' : '구글 캘린더와 대조한 뒤 다시 확인하세요.'}</div></div>`}<p class="muted" style="margin-top:10px">부서 행사·공지(3 BWYF 부서)와 메신저 일정은 원문 확인이 필요해 자동으로 후보를 만들지 않습니다.</p>`;
   }
 
   // ── 구글 캘린더 대조: 확장 프로그램(bridge.js → 서비스 워커)이 보이지 않는 탭에서 구글 일 보기를 읽어 온다(읽기 전용).
@@ -80,6 +81,7 @@
     disconnected: '확장 프로그램과의 연결이 끊겼습니다. 그룹웨어를 새로고침(F5)한 뒤 다시 눌러 주세요.',
     timeout: '구글 캘린더를 읽는 데 시간이 너무 오래 걸렸습니다. 잠시 뒤 다시 눌러 주세요.',
     'bad-dates': '대조할 날짜가 올바르지 않습니다.',
+    'account-mixed': '읽는 중에 구글 계정이 바뀌었습니다. 구글 계정을 하나만 로그인한 상태에서 다시 눌러 주세요.',
     failed: '구글 캘린더를 읽지 못했습니다. 잠시 뒤 다시 눌러 주세요.',
   };
   function gsyncCompareButton(st) {
@@ -90,7 +92,8 @@
     if (gsyncHasBridge()) return `<div class="muted" style="margin-top:4px">[구글 캘린더와 지금 대조]를 누르면 보이지 않는 탭에서 후보 날짜의 구글 일정을 읽어 반영합니다(읽기만 하며 구글 캘린더는 바꾸지 않습니다). 구글에 로그인되어 있어야 합니다.${st.err ? `<br><b>${esc(st.err)}</b>` : ''}</div>`;
     return `<div class="muted" style="margin-top:4px">이 화면의 확장 프로그램에는 대조 기능이 없습니다. 확장 프로그램을 최신판으로 새로고침하거나, Aside에게 “구글 캘린더와 대조해줘”라고 말하세요.</div>`;
   }
-  function gsyncRead(dates, careful, onProgress) {
+  const gsyncAcctMsg = (found, want) => `구글에 로그인된 계정(${found})이 설정한 내 구글 계정(${want})과 다릅니다. 다른 사람의 일정으로 대조하지 않도록 결과를 반영하지 않았습니다. 구글에서 ${want} 계정으로 로그인한 뒤 다시 눌러 주세요.`;
+  function gsyncRead(dates, careful, onProgress, want = '') {
     return new Promise(resolve => {
       const id = 'gs' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       let timer;
@@ -103,7 +106,7 @@
       };
       window.addEventListener('message', on);
       timer = setTimeout(() => done({ok: false, error: 'timeout'}), 150000);
-      window.postMessage({bwyfgw: 'gcal-read', id, dates, careful: !!careful}, location.origin);
+      window.postMessage({bwyfgw: 'gcal-read', id, dates, careful: !!careful, want}, location.origin);
     });
   }
   async function gsyncCompare() {
@@ -113,15 +116,18 @@
     const plan = gsyncGet();
     const dates = plan ? R.gsyncNeedDates(plan.items) : [];
     if (!dates.length) { toast('대조할 날짜가 없습니다.'); return; }
-    st.err = ''; st.busy = {done: 0, total: dates.length};
+    const want = String(gsyncCfg().email || '').trim().toLowerCase();
+    let acct = '';
+    st.err = ''; st.acct = null; st.busy = {done: 0, total: dates.length};
     renderMain();
     // 구글 탭이 눈에 보이지 않으면 일정이 늦게 그려져 일부가 빠진 채 읽힐 수 있다. "구글에 없음"·"대조 전"으로 남은 날짜는 천천히 다시 읽어(최대 2번)
     // 이전에 본 일정에 합친다. 한 번이라도 본 일정은 실제로 있는 것이므로 합치는 방향이 안전하다.
     const days = {};
     let pending = dates, out = null, failed = null;
     for (let pass = 0; pass < 3 && pending.length; pass++) {
-      const r = await gsyncRead(pending, pass > 0, m => { st.busy = {done: m.done, total: m.total, pass}; if (S.open && S.view === 'gsync') renderMain(); });
+      const r = await gsyncRead(pending, pass > 0, m => { st.busy = {done: m.done, total: m.total, pass}; if (S.open && S.view === 'gsync') renderMain(); }, want);
       if (!r.ok) { failed = r; break; }
+      if (r.account) acct = r.account;
       for (const [d, list] of Object.entries(r.days || {})) {
         if (Array.isArray(list)) days[d] = [...new Set([...(days[d] || []), ...list])];
         else if (!(d in days)) days[d] = null;
@@ -132,7 +138,9 @@
     }
     st.busy = null;
     if (failed && out) st.err = '다시 확인하는 중 멈췄습니다. 아래 “구글에 없음”·“대조 전”은 확실하지 않으니 [구글에서 찾아보기]로 확인한 뒤 등록하세요.';
+    if (failed && failed.error === 'account') { st.err = gsyncAcctMsg(failed.account, failed.want || want); renderMain(); toast(st.err); return; }
     if (failed && !out) { st.err = GSYNC_ERR[failed.error] || GSYNC_ERR.failed; renderMain(); toast(st.err); return; }
+    st.acct = {email: acct, want};
     st.status = '';
     renderMain();
     if (!out || !out.ok) { toast((out && out.error) || GSYNC_ERR.failed); return; }

@@ -14,6 +14,7 @@ const scrubKey = s => String(s || '').replace(/\b(?:AIza|AQ\.)[A-Za-z0-9_.-]{10,
 const MAX_DATES = 60;
 const WORKERS = 4;
 const SESSION_TABS_KEY = 'gcalWorkerTabs';
+const GOOGLE_MAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 let busy = false;
 let tabTrackQ = Promise.resolve();
@@ -107,7 +108,17 @@ const dayUrl = s => `https://${CAL_HOST}/calendar/u/0/r/day/${s.slice(0, 4)}/${+
 function readDay() {
   const els = [...document.querySelectorAll('[data-eventid]')];
   const texts = [...new Set(els.map(e => e.innerText.replace(/\s+/g, ' ').trim()))].filter(Boolean);
-  return {texts, host: location.host, href: location.href, main: !!document.querySelector('[role="main"]')};
+  // 지금 로그인된 구글 계정: 화면 위쪽 계정 버튼의 안내 글자나 data-email에서 이메일만 뽑는다(일정 칸 안의 글자는 보지 않는다). 못 찾으면 빈 글자.
+  const mail = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+  let account = '';
+  for (const e of document.querySelectorAll('[data-email], a[aria-label], button[aria-label]')) {
+    if (e.closest('[role="main"]')) continue;
+    const lab = e.getAttribute('aria-label') || '', de = e.getAttribute('data-email') || '';
+    if (!de && !(/accounts\.google\.com/.test(e.getAttribute('href') || '') || /^(Google|구글)/.test(lab))) continue;
+    const m = (de + ' ' + lab).match(mail);
+    if (m) { account = m[0].toLowerCase(); break; }
+  }
+  return {texts, host: location.host, href: location.href, main: !!document.querySelector('[role="main"]'), account};
 }
 
 // 구글 탭은 보이지 않을 때 "로드 완료" 신호가 늦거나 오지 않는다. 신호를 기다리지 않고 주소만 바꾼 뒤, 화면이 정말 그 날짜의 일 보기인지 직접 확인하며 읽는다.
@@ -130,23 +141,25 @@ async function readOne(tabId, ymd, careful) {
     stable = key === last ? stable + 1 : 0;
     last = key;
     const el = Date.now() - t0;
-    if (r.texts.length && stable >= (careful ? 10 : 6) && el >= (careful ? 6000 : 3500)) return {texts: r.texts};
-    if (!r.texts.length && r.main && el >= (careful ? 14000 : 9000)) return {texts: []};
+    if (r.texts.length && stable >= (careful ? 10 : 6) && el >= (careful ? 6000 : 3500)) return {texts: r.texts, account: r.account || ''};
+    if (!r.texts.length && r.main && el >= (careful ? 14000 : 9000)) return {texts: [], account: r.account || ''};
   }
   return {error: 'timeout', why};
 }
 
-async function readDays(dates, careful, onProgress, aborted) {
-  const days = {}, why = {}, queue = dates.slice();
-  let done = 0, loginError = false;
+async function readDays(dates, careful, onProgress, aborted, want = '') {
+  const days = {}, why = {}, queue = dates.slice(), accounts = new Set();
+  let done = 0, loginError = false, mismatch = '';
   const tabs = [];
   const worker = async () => {
     let tab;
     try { tab = await chrome.tabs.create({url: 'about:blank', active: false}); tabs.push(tab.id); await trackTab(tab.id, true); } catch (e) { return; }
-    while (queue.length && !aborted() && !loginError) {
+    while (queue.length && !aborted() && !loginError && !mismatch) {
       const ymd = queue.shift();
       const r = await readOne(tab.id, ymd, careful);
       if (r.error === 'login') loginError = true;
+      // 설정한 구글 계정과 다른 계정이 열려 있으면 이 날짜의 결과는 버리고 읽기를 멈춘다(다른 사람 일정을 내 일정으로 대조하지 않기 위해).
+      if (r.account) { accounts.add(r.account); if (want && r.account !== want) { mismatch = r.account; break; } }
       days[ymd] = r.texts || null; // null = 읽지 못함(대조 화면에서 "미확인"으로 남는다)
       if (r.why) why[ymd] = r.why;
       done++;
@@ -155,7 +168,7 @@ async function readDays(dates, careful, onProgress, aborted) {
   };
   try { await Promise.all(Array.from({length: Math.min(careful ? 2 : WORKERS, dates.length)}, worker)); }
   finally { for (const id of tabs) { try { await chrome.tabs.remove(id); } catch (e) { /* 이미 닫힘 */ } await trackTab(id, false); } }
-  return {days, why, loginError};
+  return {days, why, loginError, accounts: [...accounts], mismatch};
 }
 
 async function handleAiPort(port) {
@@ -286,9 +299,12 @@ chrome.runtime.onConnect.addListener(port => {
     busy = true;
     try {
       await cleanupOrphanTabs(true);
-      const {days, why, loginError} = await readDays(dates.sort(), !!msg.careful, (done, total) => send({type: 'progress', done, total}), () => gone);
+      const want = typeof msg.want === 'string' && msg.want.length <= 200 && GOOGLE_MAIL_RE.test(msg.want.trim()) ? msg.want.trim().toLowerCase() : '';
+      const {days, why, loginError, accounts, mismatch} = await readDays(dates.sort(), !!msg.careful, (done, total) => send({type: 'progress', done, total}), () => gone, want);
       if (loginError) send({type: 'result', ok: false, error: 'login'});
-      else send({type: 'result', ok: true, days, why});
+      else if (mismatch) send({type: 'result', ok: false, error: 'account', account: mismatch, want});
+      else if (accounts.length > 1) send({type: 'result', ok: false, error: 'account-mixed'});
+      else send({type: 'result', ok: true, days, why, account: accounts[0] || ''});
     } catch (e) {
       send({type: 'result', ok: false, error: 'failed'});
     } finally { busy = false; }
