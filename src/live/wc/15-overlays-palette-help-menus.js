@@ -2,6 +2,12 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ---------- overlays: palette, help, menus ----------
   let palItems = [], palIndex = 0, lastOverlayFocus = null, report;
+  // 대화창이 열리면 키보드 초점을 창 안으로 옮기고, 닫을 때 연 버튼으로 돌려준다(closeOverlay가 복원). 창이 직접 초점을 둔 경우는 건드리지 않는다.
+  { const ovEl = $('#overlay'); if (ovEl && typeof MutationObserver === 'function') new MutationObserver(() => {
+    if (!ovEl.firstElementChild) return;
+    if (!lastOverlayFocus && root.activeElement && !ovEl.contains(root.activeElement)) lastOverlayFocus = root.activeElement;
+    setTimeout(() => { const dlg = ovEl.querySelector('[role=dialog]'); if (dlg && !dlg.contains(root.activeElement)) { dlg.tabIndex = -1; try { dlg.focus({preventScroll: true}); } catch {} } }, 60);
+  }).observe(ovEl, {childList: true}); }
   const dispTitle = x => R.cleanTitle((x && x.title) || '');
   function openPalette(q = '') {
     lastOverlayFocus = root.activeElement;

@@ -1587,3 +1587,4 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @container (max-width:760px){.wc .set .si{grid-template-columns:minmax(0,1fr);gap:8px;padding:14px 0}.wc .si-t b{padding-top:0}}
 @media (prefers-reduced-motion:reduce){.wc .sw-s,.wc .sw-s i{transition:none}}
 .wc main>.board{overflow-x:auto;padding-bottom:8px}
+.wc .dlg:focus{outline:none}
