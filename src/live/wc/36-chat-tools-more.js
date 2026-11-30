@@ -135,11 +135,11 @@
     },
   });
 
-  const CHAT_AP_LABEL = {pending: '내가 결재할 문서', deptWaiting: '부서 접수 대기', distWaiting: '배부 대기', sendWaiting: '발송 대기', submitted: '내 상신문서', viewing: '열람문서'};
+  const CHAT_AP_LABEL = {pending: '내가 결재할 문서', myReceipt: '내 접수 대기', deptWaiting: '부서 접수 대기', distWaiting: '배부 대기', sendWaiting: '발송 대기', submitted: '내 상신문서', viewing: '열람문서'};
   chatRegisterTool({
     name: 'list_approvals', label: '결재함 확인', kind: 'read',
-    description: '결재·문서유통 목록의 내용을 대화로 보여준다. queue: pending(내가 결재할 문서) | deptWaiting(부서 접수 대기) | distWaiting(배부 대기) | sendWaiting(발송 대기) | submitted(내가 올린 문서와 진행 상태) | viewing(열람문서) | all(전체 건수). 결재·접수·배부는 하지 않는다.',
-    params: {type: 'object', properties: {queue: {type: 'string', enum: ['pending', 'deptWaiting', 'distWaiting', 'sendWaiting', 'submitted', 'viewing', 'all']}, status: {type: 'string', description: '상태 낱말로 좁히기(예: 반려)'}, limit: {type: 'number'}}},
+    description: '결재·문서유통 목록의 내용을 대화로 보여준다. queue: pending(내가 결재할 문서) | myReceipt(내가 담당자로 지정된 접수) | deptWaiting(부서 접수 대기) | distWaiting(배부 대기) | sendWaiting(발송 대기) | submitted(내가 올린 문서와 진행 상태) | viewing(열람문서) | all(전체 건수). 결재·접수·배부는 하지 않는다.',
+    params: {type: 'object', properties: {queue: {type: 'string', enum: ['pending', 'myReceipt', 'deptWaiting', 'distWaiting', 'sendWaiting', 'submitted', 'viewing', 'all']}, status: {type: 'string', description: '상태 낱말로 좁히기(예: 반려)'}, limit: {type: 'number'}}},
     run: async (a, ctx) => {
       if (!S.a || !S.raw) return chatNotReady();
       const lists = (S.a.approval && S.a.approval.lists) || {};
@@ -149,7 +149,7 @@
       const inProg = Array.isArray(S.a.approval.inProgress) ? S.a.approval.inProgress : [];
       if (queue === 'all') {
         const keys = Object.keys(CHAT_AP_LABEL), failed = keys.filter(k => cnt(k) === null);
-        const text = `내가 결재할 문서 ${cnt('pending') ?? '확인 불가'}건, 내가 올려 결재 진행 중인 문서 ${lists.submitted && !lists.submitted.error ? '조회분 ' + inProg.length : '확인 불가'}건입니다.\n부서 전체 기준으로 접수 대기 ${cnt('deptWaiting') ?? '확인 불가'}건, 배부 대기 ${cnt('distWaiting') ?? '확인 불가'}건, 발송 대기 ${cnt('sendWaiting') ?? '확인 불가'}건입니다.${failed.length ? `\n확인 제한: ${failed.map(k => CHAT_AP_LABEL[k]).join(', ')} 목록을 읽지 못했습니다.` : ''}`;
+        const text = `내가 결재할 문서 ${cnt('pending') ?? '확인 불가'}건, 내가 올려 결재 진행 중인 문서 ${lists.submitted && !lists.submitted.error ? '조회분 ' + inProg.length : '확인 불가'}건입니다.\n내 앞으로 온 접수 ${cnt('myReceipt') ?? '확인 불가'}건입니다.\n부서 전체 기준으로 접수 대기 ${cnt('deptWaiting') ?? '확인 불가'}건, 배부 대기 ${cnt('distWaiting') ?? '확인 불가'}건, 발송 대기 ${cnt('sendWaiting') ?? '확인 불가'}건입니다.${failed.length ? `\n확인 제한: ${failed.map(k => CHAT_AP_LABEL[k]).join(', ')} 목록을 읽지 못했습니다.` : ''}`;
         return {ok: true, text, data: Object.fromEntries(keys.map(k => [k, cnt(k)])), cards: [{type: 'kpi', items: [{label: '내가 결재할 문서', value: cnt('pending') ?? '–', tone: cnt('pending') ? 'urgent' : 'ok'}, {label: '내 상신 진행 중', value: lists.submitted && !lists.submitted.error ? inProg.length : '–', tone: 'info'}, {label: '부서 접수 대기', value: cnt('deptWaiting') ?? '–', tone: 'info'}, {label: '배부 대기', value: cnt('distWaiting') ?? '–', tone: 'info'}]}, {type: 'nav', label: '결재·문서유통 화면 열기', view: 'approval'}]};
       }
       const l = lists[queue], label = CHAT_AP_LABEL[queue], nav = {type: 'nav', label: `${label} 목록 화면 열기`, view: 'approval', v: queue};

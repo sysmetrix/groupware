@@ -13,7 +13,7 @@
   // ----- charts (inline SVG, clickable) -----
   function chartFlow() {
     const lists = S.a.approval.lists, counts = Object.fromEntries(S.a.approval.counts.map(c => [c.name, c]));
-    const rows = [['distWaiting', '배부 대기', lists.distWaiting?.total ?? 0], ['deptWaiting', '부서 접수 대기', lists.deptWaiting?.total ?? 0], ['pending', '결재 대기', lists.pending?.total ?? 0], ['sendWaiting', '발송 대기', lists.sendWaiting?.total ?? 0], ['viewing', '미열람 열람문서', counts['열람문서']?.count ?? 0], ['progress', '부서 진행', counts['부서진행문서']?.count ?? 0]];
+    const rows = [['myReceipt', '내 접수 대기', lists.myReceipt?.total ?? 0], ['distWaiting', '배부 대기', lists.distWaiting?.total ?? 0], ['deptWaiting', '부서 접수 대기', lists.deptWaiting?.total ?? 0], ['pending', '결재 대기', lists.pending?.total ?? 0], ['sendWaiting', '발송 대기', lists.sendWaiting?.total ?? 0], ['viewing', '미열람 열람문서', counts['열람문서']?.count ?? 0], ['progress', '부서 진행', counts['부서진행문서']?.count ?? 0]];
     for (const row of rows) { const source = lists[row[0]]; if (row[0] !== 'progress' && (!source || source.error)) row[2] = null; }
     const max = Math.max(1, ...rows.map(r => r[2] || 0));
     const svg = rows.map(([k, n, v], i) => `<g ${k === 'progress' ? '' : `class="hit" role="button" tabindex="0" aria-label="${esc(n)} ${v}건 목록" data-act="goApproval" data-v="${k}"`}><text x="0" y="${i * 22 + 14}" font-size="12" fill="var(--fg)">${esc(n)}</text><rect x="96" y="${i * 22 + 4}" width="${Math.max(2, v / max * 150)}" height="13" rx="3" fill="${k === 'progress' ? 'var(--muted)' : v ? 'var(--accent)' : 'var(--line)'}"><title>${esc(n)} ${v}건</title></rect><text x="${100 + Math.max(2, v / max * 150)}" y="${i * 22 + 14}" font-size="12" fill="var(--fg)">${v === null ? '미확인' : v}</text></g>`).join('');

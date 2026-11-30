@@ -385,7 +385,7 @@ export function toCsv(rows, columns) {
 const URGENT_WORDS = /긴급|필독|즉시|오늘까지|금일|시급|독촉|재요청/;
 const REQUEST_WORDS = /요청|제출|회신|협조|검토|확인|조사|취합|의견|신청|작성/;
 const PROMO_WORDS = /홍보|문화혜택|공연|모집|소식|초대|이벤트|할인|뉴스|웨비나|박람회|공모전 안내/;
-const BASE = {mailAnswered: 30, conflictAnswered: 30, mailReplyIn: 12, pending: 62, rejected: 70, deptWaiting: 50, distWaiting: 48, sendWaiting: 34, viewing: 12, mailUnreadAsk: 46, mailUnread: 26, mailOther: 10, mailDeadline: 44, mailReply: 22, notice: 10, leave: 8, attHigh: 58, attMedium: 42, conflict: 85};
+const BASE = {mailAnswered: 30, conflictAnswered: 30, mailReplyIn: 12, pending: 62, rejected: 70, myReceipt: 56, deptWaiting: 50, distWaiting: 48, sendWaiting: 34, viewing: 12, mailUnreadAsk: 46, mailUnread: 26, mailOther: 10, mailDeadline: 44, mailReply: 22, notice: 10, leave: 8, attHigh: 58, attMedium: 42, conflict: 85};
 // Working days between a date text and now (weekends and known holidays skipped).
 const isWorkdayIso = (iso, holSet) => {
   const w = new Date(iso + 'T00:00:00Z').getUTCDay();
@@ -412,7 +412,7 @@ function scoreAction(a, now) {
     if (add) { s += add; why.push(`기한 ${n <= 0 ? '오늘·지남' : `D-${n}`}`); }
   }
   const waited = Number.isFinite(a.waitDays) ? Math.max(0, Math.floor(a.waitDays)) : 0;
-  if (waited && ['pending', 'deptWaiting', 'distWaiting', 'sendWaiting'].includes(a.base)) {
+  if (waited && ['pending', 'myReceipt', 'deptWaiting', 'distWaiting', 'sendWaiting'].includes(a.base)) {
     const biz = a.bizWait ?? waited;
     s += biz >= 3 ? 22 : Math.min(12, biz * 4);
     if (waited >= 2) why.push(biz >= 3 ? `근무일 ${biz}일 대기` : `${waited}일 대기`);
@@ -462,7 +462,7 @@ function judge(a, now) {
     else headline = {mailReplyIn: '내 요청에 온 회신 확인', mailReply: '답장이 필요한지 확인', mailUnreadAsk: '요청 메일 읽고 처리'}[a.base] || '메일 읽기';
   } else if (a.type === 'doc') {
     if (a.base === 'pending' || a.base === 'rejected') { state = 'urgent'; headline = a.base === 'pending' ? '결재하기' : '반려된 내 문서 고쳐 다시 올리기'; }
-    else { headline = {deptWaiting: '부서 접수 처리', distWaiting: '배부 처리', sendWaiting: '발송 처리', viewing: '열람 문서 읽기'}[a.base] || '문서 확인'; state = left !== null && left < 0 ? 'overdue' : left !== null && left <= 1 ? 'urgent' : 'todo'; }
+    else { headline = {myReceipt: '내 앞으로 온 접수 처리', deptWaiting: '부서 접수 처리', distWaiting: '배부 처리', sendWaiting: '발송 처리', viewing: '열람 문서 읽기'}[a.base] || '문서 확인'; state = left !== null && left < 0 ? 'overdue' : left !== null && left <= 1 ? 'urgent' : 'todo'; }
     if (effDate) facts.push(`기한 ${mdw(effDate)}`);
   } else if (a.type === 'notice') headline = '공지 읽기';
   else if (a.type === 'leave') { state = 'info'; headline = '예정된 휴가'; }
@@ -496,16 +496,20 @@ export function analyze(raw, prev = null, now = new Date(), {maxHigh = 6, roles 
   // Approval / document flow
   const lists = d.approval?.lists || {};
   const counts = Object.fromEntries((d.approval?.counts || []).map(c => [c.name, c]));
+  // 내 접수 대기에 있는 문서가 부서 접수 대기에도 보이면 내 접수 쪽 한 줄만 둔다(같은 문서가 처리할 일과 참고에 두 번 나오지 않게).
+  const myReceiptIds = new Set((lists.myReceipt && !lists.myReceipt.error ? lists.myReceipt.docs : []).map(x => x.docId));
   const docAction = (key, verb) => {
     const l = lists[key];
     if (!l || l.error) return;
     for (const doc of l.docs) {
+      if (key === 'deptWaiting' && myReceiptIds.has(doc.docId)) continue;
       const k = `doc:${key}:${doc.docId}`;
       const deadline = addDeadline(doc.title, l.label, doc.url || docLink(raw, l), k);
       push({key: k, type: 'doc', base: key, ref: {kind: key, docId: doc.docId}, drafter: doc.drafter || '', toEmp: doc.toEmp || '', sender: doc.sender || doc.sendOrg || doc.drafter || '', docNo: doc.docNo || '', attachN: doc.attachments || 0, area: '결재', kind: l.label, title: doc.title, detail: [verb, doc.sender || doc.drafter, doc.docNo, doc.attachments ? `첨부 ${doc.attachments}` : ''].filter(Boolean).join(' · '), when: doc.date, waitDays: ageDays(doc.date, now), bizWait: bizDays(doc.date, now, holSet), deadline, url: doc.url || docLink(raw, l), listUrl: l.url, isNew: hasPrev && !prevDocs.has(`${key}:${doc.docId}`)});
     }
   };
   docAction('pending', '내 결재 차례');
+  docAction('myReceipt', '내가 담당자로 지정된 접수');
   docAction('deptWaiting', '부서 접수 처리 필요');
   docAction('distWaiting', '배부 처리 필요');
   docAction('sendWaiting', '발송 처리 대기');
@@ -642,8 +646,8 @@ export function analyze(raw, prev = null, now = new Date(), {maxHigh = 6, roles 
     principal: raw?.principal || {}, sessionExpired: !!raw?.sessionExpired, status, failed: status.filter(s => !s.ok),
     unknown: {approval: failedNames.has('approval'), mail: failedNames.has('mail'), notice: failedNames.has('notice'), attendance: failedNames.has('attendance') || failedNames.has('시간외 지문 확인'), leave: failedNames.has('leave'), budget: failedNames.has('budget'), schedule: failedNames.has('schedule')},
     summary: {
-      approvalAction: (lists.pending?.docs.length || 0) + (lists.deptWaiting?.docs.length || 0) + (lists.distWaiting?.docs.length || 0),
-      pending: counts['대기문서']?.count ?? null, deptWaiting: counts['부서대기문서']?.count ?? null, distWaiting: counts['배부대기문서']?.count ?? null,
+      approvalAction: (lists.pending?.docs.length || 0) + (lists.myReceipt?.docs.length || 0) + (lists.deptWaiting?.docs.length || 0) + (lists.distWaiting?.docs.length || 0),
+      pending: counts['대기문서']?.count ?? null, myReceipt: counts['내접수문서']?.count ?? null, deptWaiting: counts['부서대기문서']?.count ?? null, distWaiting: counts['배부대기문서']?.count ?? null,
       sendWaiting: counts['발송대기문서']?.count ?? null, viewingUnread: counts['열람문서']?.count ?? null, drafts: counts['임시보관문서']?.count ?? null,
       inProgressSubmitted: inProgress.length, rejectedSubmitted: rejected.length,
       mailUnread: unreadMails.length, inboxTotal: d.mail?.inbox?.total ?? null, noticeUnread: d.notice?.unread ?? unreadNotices.length,
@@ -753,7 +757,7 @@ ${a.sessionExpired ? '<p class="warn"><b>로그인 세션이 만료되어 일부
 ${a.newSince ? `<p class="muted">지난 실행(${esc(kstText(a.newSince.since))}) 이후: 새 메일 ${a.newSince.mails}건 · 새 공지 ${a.newSince.notices}건 · 새 결재·문서 ${a.newSince.docs}건</p>` : ''}
 <h2>내 처리할 일 ${s.mine.total}건 <span class="muted">급함 ${s.mine.urgent} · 할 일 ${s.mine.todo} · 확인 ${s.mine.check + s.mine.confirm} · 참고 ${s.ref}건</span></h2>${actionRows ? `<table><tr><th>상태</th><th>영역</th><th>내용</th><th>일시</th></tr>${actionRows}</table>` : '<p class="muted">지금 내가 처리할 일이 없습니다.</p>'}${refRows ? `<h3>참고 ${s.ref}건 <span class="muted">나와 직접 관련 적은 항목</span></h3><table><tr><th>제목</th><th>일시</th></tr>${refRows}</table>` : ''}
 ${a.deadlines.length ? `<h2>제목에서 찾은 기한</h2><table><tr><th>날짜</th><th></th><th>제목</th><th>출처</th></tr>${deadlineRows}</table><p class="muted">제목의 "~11.20.", "11월 20일까지" 같은 표현을 자동으로 읽은 값입니다. 본문 기한은 원문에서 확인하세요.</p>` : ''}
-<h2>전자결재·문서유통</h2><div class="grid2"><div>${listBlock('pending')}${listBlock('deptWaiting')}${listBlock('distWaiting')}${listBlock('sendWaiting')}</div><div><h3>메뉴별 건수</h3><table><tr><th>메뉴</th><th class="num">건수</th><th class="num">전체</th></tr>${countRows}</table>${listBlock('submitted')}</div></div>
+<h2>전자결재·문서유통</h2><div class="grid2"><div>${listBlock('pending')}${listBlock('myReceipt')}${listBlock('deptWaiting')}${listBlock('distWaiting')}${listBlock('sendWaiting')}</div><div><h3>메뉴별 건수</h3><table><tr><th>메뉴</th><th class="num">건수</th><th class="num">전체</th></tr>${countRows}</table>${listBlock('submitted')}</div></div>
 <h2>메일 ${link(a.mail.url, '받은메일함 열기')}</h2><p class="muted">${a.mail.boxes.filter(b => b.unseen).map(b => `${esc(b.name)} 안읽음 ${b.unseen}`).join(' · ') || '안 읽은 메일함 없음'} (스팸함 포함)</p><table><tr><th>제목 (최근 15통)</th><th>보낸 사람</th><th>받은 시각</th></tr>${mailRows}</table>
 <h2>공지사항 ${link(a.notice.url, '게시판 열기')}</h2><table><tr><th>제목 (최근 10건)</th><th>작성</th><th>등록</th></tr>${noticeRows}</table>
 <h2>예산 집행 ${link(a.budget.url, '예실대비현황 열기')}</h2>${budgetBlocks || '<p class="muted">설정된 예산 조회 대상이 없습니다.</p>'}
@@ -776,11 +780,12 @@ export function toDataset(raw, scope) {
   const items = [];
   const d = raw.data || {};
   const lists = d.approval?.lists || {};
-  const approvalKeys = [['pending', 'pending'], ['deptWaiting', 'pending'], ['distWaiting', 'pending'], ['sendWaiting', 'pending']];
+  const approvalKeys = [['pending', 'pending'], ['myReceipt', 'pending'], ['deptWaiting', 'pending'], ['distWaiting', 'pending'], ['sendWaiting', 'pending']];
   const seen = new Set();
   let approvalTotal = 0, approvalComplete = raw.status?.approval?.ok === true;
   for (const [key, status] of approvalKeys) {
     const l = lists[key];
+    if (!l && key === 'myReceipt') continue; // 이전 수집기는 이 목록이 없다. 읽다가 실패한 경우(error)만 부분 자료로 본다.
     if (!l || l.error) { approvalComplete = false; continue; }
     if (l.total === null || l.total !== l.docs.length) approvalComplete = false;
     approvalTotal += Math.max(l.total ?? 0, l.docs.length);

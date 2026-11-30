@@ -162,7 +162,7 @@
     const [view, param] = String(v || '').split('|');
     if (!VIEWS.some(x => x.id === view)) return;
     if (view === 'search' && param) { if (go('search')) { S.search.kw = param; runSearch(); } return; }
-    if (view === 'approval' && ['pending', 'deptWaiting', 'distWaiting', 'sendWaiting', 'submitted', 'viewing'].includes(param)) { if (go('approval') !== false) { S.apTab = param; S.apTabPinned = true; renderMain(); } return; }
+    if (view === 'approval' && ['pending', 'myReceipt', 'deptWaiting', 'distWaiting', 'sendWaiting', 'submitted', 'viewing'].includes(param)) { if (go('approval') !== false) { S.apTab = param; S.apTabPinned = true; renderMain(); } return; }
     if (view === 'resource' && /^[\w-]+,\d{8}$/.test(param || '') && typeof resState === 'function') { const [seq, d8] = param.split(','), rs = resState(); if (rs.sel !== seq || rs.date !== d8) { rs.sel = seq; rs.date = d8; rs.bookings = null; } go('resource'); return; }
     if (view === 'resource' && /^,\d{8}(?:,\d{2}:\d{2}-\d{2}:\d{2})?$/.test(param || '') && typeof resState === 'function') { const [, d8, tm] = param.split(','), rs = resState(); if (d8 && rs.date !== d8) { rs.date = d8; rs.bookings = null; } if (tm && rs.form) { const [s, e] = tm.split('-'); if (s && e) { rs.form.start = s; rs.form.end = e; rs.form.auto = false; } } go('resource'); return; }
     if (view === 'mytodo' && param === 'wrap' && typeof todoWrapOpen === 'function') { if (go('mytodo') !== false) todoWrapOpen(); return; }

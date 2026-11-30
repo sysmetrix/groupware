@@ -39,7 +39,7 @@
   };
   const ROUTE_NAMES = {UD: '메일', UC: '전자결재', UF: '게시판', UE: '일정', HPD0220: '근무시간', HPD0110: '근태신청', HPD0550: '연차 현황', NCC0610: '예산 집행 현황', NCA0020: '지출결의 입력'};
   const LINKS = {
-    doc: (doc, kind = '') => pane(doc.title || '결재문서', {deptWaiting: '부서 접수', distWaiting: '배부', sendWaiting: '발송', pending: '결재'}[kind] || '결재문서', {no: doc.docNo || ''}),
+    doc: (doc, kind = '') => pane(doc.title || '결재문서', {myReceipt: '내 접수', deptWaiting: '부서 접수', distWaiting: '배부', sendWaiting: '발송', pending: '결재'}[kind] || '결재문서', {no: doc.docNo || ''}),
     compose: (kind, mail) => pane(mail && mail.subject ? `${kind === 'fw' ? 'FW' : 'Re'}: ${mail.subject}` : '새 메일', {re: '답장 쓰기', reall: '전체 답장', fw: '전달', plain: '새 메일'}[kind] || '메일 쓰기'),
     draft: (formId, name = '') => pane(name || '새 기안', '새 기안'),
     article: a => pane(a.title || '게시글', '게시글'),
@@ -62,6 +62,9 @@
       doc('pending', `「찾아가는 진로교실」 강사비 지급 품의`, {drafter: '최유나', drafterDept: '청소년사업팀', form: '지출품의서', date: at(workday(-4, -1), '14:10'), attachments: 2, status: '결재중', docNo: '청소년사업팀-1482'}),
       doc('pending', `청소년 동아리 연합 발표회 운영 계획(안)`, {drafter: '정민재', drafterDept: '청소년사업팀', date: at(workday(-1, -1), '16:40'), attachments: 1, comments: 1, status: '결재중', docNo: '청소년사업팀-1490'}),
       doc('pending', `시설 안전점검 결과 보고 (긴급 보수 필요)`, {drafter: '윤태호', drafterDept: '시설운영팀', date: at(0, '08:55'), attachments: 3, status: '결재중', docNo: '시설운영팀-0611'}),
+    ];
+    const myReceipt = [
+      doc('myReceipt', `2026년 청소년 안전망 협력사업 추진실적 제출 요청`, {sender: '한빛시청', sendOrg: '한빛시청', sendDept: '교육청소년과', toEmp: ME.name, date: at(workday(-2, -1), '17:10'), attachments: 2, status: '접수대기', statusCode: '001', docNo: '교육청소년과-16547'}),
     ];
     const deptWaiting = [
       doc('deptWaiting', `2026년 청소년 정책 참여기구 운영 실적 제출 요청 (${md(workday(3))}까지 회신)`, {sender: '경기도교육청', sendOrg: '경기도교육청', sendDept: '학생생활교육과', date: at(workday(-2, -1), '11:05'), attachments: 1, status: '접수대기', statusCode: '001', docNo: '학생생활교육과-20931'}),
@@ -89,9 +92,9 @@
     return {
       url: LINKS.route(ROUTES.approvalHome),
       counts: [['11000200', '임시보관문서', 2], ['11000300', '상신문서', 3], ['11000400', '반려/회수문서', 1], ['11000500', '열람문서', 2, 38], ['11000700', '대기문서', pending.length], ['11000900', '완료문서', 0],
-        ['11001700', '발송대기문서', sendWaiting.length], ['11002300', '부서대기문서', deptWaiting.length], ['11002700', '배부대기문서', distWaiting.length]].map(([menu, name, count, total = null]) => ({menu, name, count, total})),
+        ['11001700', '발송대기문서', sendWaiting.length], ['11002200', '내접수문서', myReceipt.length], ['11002300', '부서대기문서', deptWaiting.length], ['11002700', '배부대기문서', distWaiting.length]].map(([menu, name, count, total = null]) => ({menu, name, count, total})),
       lists: {
-        pending: list('결재 대기', '11000700', pending), deptWaiting: list('부서 접수 대기', '11002300', deptWaiting), distWaiting: list('배부 대기', '11002700', distWaiting),
+        pending: list('결재 대기', '11000700', pending), myReceipt: list('내 접수 대기', '11002200', myReceipt), deptWaiting: list('부서 접수 대기', '11002300', deptWaiting), distWaiting: list('배부 대기', '11002700', distWaiting),
         sendWaiting: list('발송 대기', '11001700', sendWaiting), submitted: list('내 상신문서', '11000300', submitted, 41), viewing: list('열람문서', '11000500', viewing, 38),
       },
     };
