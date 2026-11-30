@@ -416,7 +416,7 @@ export function chatIntent(text, now = new Date(), _nested = false) {
     return make('list_mail', {filter: /(안\s*읽|읽지\s*않|새\s*메일|새로\s*온)/.test(t) ? 'unread' : /첨부/.test(t) ? 'attach' : /오늘/.test(t) ? 'today' : 'recent', ...(from ? {from} : {})});
   }
   if (/(결재할|결재\s*할|결재해\s*줘야|결재해야|결재함|결재\s*문서|결재\s*대기\s*문서|결재\s*(뭐|몇|있어|있나|현황|목록)|배부|접수\s*대기|부서\s*접수|발송\s*대기|상신|올린\s*문서|열람\s*문서|열람문서|공람|반려)/.test(t) && !/(열어|이동|화면|들어가|검색|찾아|승인|반려해|처리해|발송해|접수해|배부해|결재해(?!\s*줘야|야))/.test(t) && !doAct) {
-    return make('list_approvals', {queue: /배부/.test(t) ? 'distWaiting' : /접수/.test(t) ? 'deptWaiting' : /발송/.test(t) ? 'sendWaiting' : /(상신|올린|진행|반려)/.test(t) ? 'submitted' : /(공람|열람)/.test(t) ? 'viewing' : /(전체|현황|요약)/.test(t) ? 'all' : 'pending'});
+    return make('list_approvals', {queue: /배부/.test(t) ? 'distWaiting' : /내\s*(앞으로\s*온\s*)?접수/.test(t) ? 'myReceipt' : /접수/.test(t) ? 'deptWaiting' : /발송/.test(t) ? 'sendWaiting' : /(상신|올린|진행|반려)/.test(t) ? 'submitted' : /(공람|열람)/.test(t) ? 'viewing' : /(전체|현황|요약)/.test(t) ? 'all' : 'pending'});
   }
   if (/(부서\s*참고|참고\s*(공문|문서)|부서\s*공문|접수\s*공문|공문\s*(뭐|목록|현황|왔|있))/.test(t) && !/(검색|찾아|화면|열어)/.test(t)) return make('list_reference', {});
   if (/(공지|게시판|게시글|새\s*글)/.test(t) && !/(검색|찾아|화면|열어)/.test(t) && !doAct) return make('list_notices', {unread: /(안\s*읽|읽지\s*않|새)/.test(t)});

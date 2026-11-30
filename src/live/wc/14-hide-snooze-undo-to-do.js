@@ -85,7 +85,7 @@
     const x = S.a.actions.find(a => a.key === k);
     f.busy = true; $('#fbar').innerHTML = focusBar();
     try {
-      if (verify && x && x.type === 'doc' && ['distWaiting', 'deptWaiting', 'pending', 'sendWaiting'].includes(x.ref.kind)) {
+      if (verify && x && x.type === 'doc' && ['distWaiting', 'deptWaiting', 'myReceipt', 'pending', 'sendWaiting'].includes(x.ref.kind)) {
         // Absence proves completion only after every page in the original date
         // range is accounted for with stable totals and unique document IDs.
         const id = String(x.ref.docId || '');

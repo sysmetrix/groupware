@@ -246,11 +246,11 @@
   // 실제 처리 버튼을 누르지 않고, 사용자가 확인할 목록 또는 비서의 상세 패널만 연다.
   chatRegisterTool({
     name: 'prepare_approval_queue', label: '결재·문서유통 목록 열기 준비', kind: 'act',
-    description: '결재 대기, 부서 접수 대기, 배부 대기, 발송 대기, 열람문서 또는 내 상신문서 목록을 열 준비를 한다. 확인 카드만 만들며 결재·접수·배부·발송은 하지 않는다.',
-    params: {type: 'object', properties: {queue: {type: 'string', enum: ['pending', 'deptWaiting', 'distWaiting', 'sendWaiting', 'viewing', 'submitted']}}, required: ['queue']},
+    description: '결재 대기, 내 접수 대기, 부서 접수 대기, 배부 대기, 발송 대기, 열람문서 또는 내 상신문서 목록을 열 준비를 한다. 확인 카드만 만들며 결재·접수·배부·발송은 하지 않는다.',
+    params: {type: 'object', properties: {queue: {type: 'string', enum: ['pending', 'myReceipt', 'deptWaiting', 'distWaiting', 'sendWaiting', 'viewing', 'submitted']}}, required: ['queue']},
     run: async a => {
-      const labels = {pending: '결재 대기', deptWaiting: '부서 접수 대기', distWaiting: '배부 대기', sendWaiting: '발송 대기', viewing: '열람문서', submitted: '내 상신문서'};
-      if (!Object.prototype.hasOwnProperty.call(labels, a.queue)) return {ok: false, text: '열 목록을 알려 주세요. 결재 대기, 부서 접수 대기, 배부 대기, 발송 대기, 열람문서, 내 상신문서 중 선택할 수 있습니다.'};
+      const labels = {pending: '결재 대기', myReceipt: '내 접수 대기', deptWaiting: '부서 접수 대기', distWaiting: '배부 대기', sendWaiting: '발송 대기', viewing: '열람문서', submitted: '내 상신문서'};
+      if (!Object.prototype.hasOwnProperty.call(labels, a.queue)) return {ok: false, text: '열 목록을 알려 주세요. 결재 대기, 내 접수 대기, 부서 접수 대기, 배부 대기, 발송 대기, 열람문서, 내 상신문서 중 선택할 수 있습니다.'};
       if (!S.a) return chatNotReady();
       const queue = a.queue, label = labels[queue];
       return {ok: true, text: `${label} 목록을 열 준비를 했습니다. 결재·접수·배부·발송은 하지 않습니다.`, cards: [{type: 'confirm', title: `${label} 목록 열기`, risk: 'low', rows: [['대상', label], ['동작', '비서의 목록 화면만 열기'], ['실제 처리', '하지 않음']], confirmLabel: '목록 열기', cancelLabel: '취소', onConfirm: async () => {

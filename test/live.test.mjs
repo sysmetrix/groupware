@@ -761,3 +761,28 @@ test('attendance detail: time/place/reason shown for past trip rows via applicat
   assert.equal(trip.place, '부천시청'); assert.equal(trip.time, '14:00~16:00'); assert.match(trip.detail, /조직개편/);
   assert.match(ot.detail, /사유 예산 마감/);
 });
+test('내 접수 대기: 내 앞으로 온 접수는 문서 처리 담당 설정과 무관하게 처리할 일에 올라온다', () => {
+  const raw = fixture();
+  const mine = {docId: '777', title: '추진실적 제출 요청', status: '', statusCode: '001', drafter: '', drafterDept: '', approver: '', sender: '시청 청년과', toEmp: '홍길동', docNo: '청년과-1', date: '2026-11-06 17:10:01', attachments: 2, comments: 1, unread: true};
+  raw.data.approval.lists.myReceipt = {label: '내 접수 대기', menu: '11002200', total: 1, fetched: 1, docs: [mine], url: `${ORIGIN}/#/UC`};
+  const a = analyze(raw, null, NOW);
+  const x = a.actions.find(y => y.ref && y.ref.docId === '777');
+  assert.ok(x, '내 접수 문서가 할 일 목록에 있다');
+  assert.equal(x.base, 'myReceipt'); assert.equal(x.scope, 'mine'); assert.notEqual(x.state, 'info');
+  assert.equal(x.kind, '내 접수 대기'); assert.match(x.headline, /내 앞으로 온 접수/);
+  // 부서 접수 대기에 같은 문서가 같이 보여도 한 줄만 남는다
+  raw.data.approval.lists.deptWaiting.docs.push({...mine});
+  const b = analyze(raw, null, NOW);
+  assert.equal(b.actions.filter(y => y.ref && y.ref.docId === '777').length, 1);
+  assert.equal(b.actions.find(y => y.ref && y.ref.docId === '777').base, 'myReceipt');
+  // 읽기에 실패하면 조용히 비우지 않고 건너뛰되 분석은 계속된다
+  raw.data.approval.lists.myReceipt = {label: '내 접수 대기', error: 'ERROR', message: 'x', docs: []};
+  assert.doesNotThrow(() => analyze(raw, null, NOW));
+});
+
+test('내 접수 대기: 수집기가 내접수문서 메뉴(11002200)를 읽고 문서 열기 주소를 만든다', async () => {
+  const src = await fs.readFile(new URL('../src/live/collector.browser.js', import.meta.url), 'utf8');
+  assert.match(src, /key: 'myReceipt', label: '내 접수 대기', menu: '11002200', page: 'UCA3021', api: '\/ea\/ea025A04'/);
+  const {api} = await loadCollector({});
+  assert.match(api.links.doc({docId: '5', diSeqNum: '2'}, 'myReceipt'), /pageCode=UCA3021&recvOpenYN=Y&diSeqNum=2/);
+});

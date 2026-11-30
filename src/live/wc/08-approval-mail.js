@@ -1,8 +1,8 @@
 // GW 비서 · 결재·문서유통
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ----- 결재·문서유통 -----
-  const AP_VERB = {distWaiting: '배부하기', deptWaiting: '접수하기', pending: '결재하기', sendWaiting: '발송하기', viewing: '열람하기', submitted: '열기'};
-  const AP_STATUS = {distWaiting: '배부 전', deptWaiting: '접수 전'};
+  const AP_VERB = {myReceipt: '접수하기', distWaiting: '배부하기', deptWaiting: '접수하기', pending: '결재하기', sendWaiting: '발송하기', viewing: '열람하기', submitted: '열기'};
+  const AP_STATUS = {myReceipt: '접수 전', distWaiting: '배부 전', deptWaiting: '접수 전'};
   const AP_DATES = {pending: '작성일', sendWaiting: '작성일', submitted: '작성일'};
   const approvalDate = value => String(value || '').replace(/^(\d{4})[-./]?(\d{2})[-./]?(\d{2})(?:[ T].*|\d{4,6})?$/, '$1-$2-$3') || '–';
   async function loadApprovalMore() {
@@ -23,7 +23,7 @@
   }
   function vApproval() {
     const lists = S.a.approval.lists, counts = S.a.approval.counts;
-    const workflow = [['pending', '결재 대기'], ['deptWaiting', '부서 접수 대기'], ['distWaiting', '배부 대기'], ['sendWaiting', '발송 대기']];
+    const workflow = [['pending', '결재 대기'], ['myReceipt', '내 접수 대기'], ['deptWaiting', '부서 접수 대기'], ['distWaiting', '배부 대기'], ['sendWaiting', '발송 대기']];
     const history = [['submitted', '내 상신문서'], ['viewing', '열람문서']];
     const tabs = [...workflow, ...history];
     const isWorkflow = workflow.some(([k]) => k === S.apTab);

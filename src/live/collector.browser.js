@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.40.0';
+  const VERSION = '1.40.1';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -53,6 +53,7 @@
 
   const APPROVAL_LISTS = [
     {key: 'pending', label: '결재 대기', menu: '11000700', page: 'UCA2010', api: '/ea/ea036A02', period: 'diWriteDate', extra: {searchSts: '001', sortType: 'ASC', topSort: false, isAfterYn: ''}},
+    {key: 'myReceipt', label: '내 접수 대기', menu: '11002200', page: 'UCA3021', api: '/ea/ea025A04', period: 'riArriveDate'},
     {key: 'deptWaiting', label: '부서 접수 대기', menu: '11002300', page: 'UCA3022', api: '/ea/ea025A04', period: 'riArriveDate'},
     {key: 'distWaiting', label: '배부 대기', menu: '11002700', page: 'UCA3031', api: '/ea/ea023A02', period: 'riArriveDate'},
     {key: 'sendWaiting', label: '발송 대기', menu: '11001700', page: 'UCA3011', api: '/ea/ea027A02', period: 'diWriteDate'},
@@ -84,6 +85,8 @@
     doc(doc, kind = '') {
       const p = {MicroModuleCode: 'ea', callComp: 'UCAP001', diKeyCode: doc.docId, tiKeyCode: doc.tiKeyCode};
       if (kind === 'deptWaiting') Object.assign(p, {pageCode: 'UCA3022', recvOpenYN: 'Y', diSeqNum: doc.diSeqNum});
+      // 내접수문서(담당자로 지정된 접수 대기). 메뉴 화면 코드와 팝업 pageCode가 같은 규칙(부서 접수 UCA3022)을 따른다고 본 추정이다.
+      if (kind === 'myReceipt') Object.assign(p, {pageCode: 'UCA3021', recvOpenYN: 'Y', diSeqNum: doc.diSeqNum});
       if (kind === 'distWaiting') Object.assign(p, {recvOpenYN: 'Y', isBaebu: 'Y', diSeqNum: doc.diSeqNum});
       if (kind === 'sendWaiting') Object.assign(p, {isSend: 'Y'});
       return `${ORIGIN}/#popup?${qs(p)}`;
