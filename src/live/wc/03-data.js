@@ -33,7 +33,9 @@
   function ingest(raw, options = {}) {
     if (raw && raw.principal && (raw.principal.empSeq || raw.principal.loginId)) {
       const pKey = String(raw.principal.empSeq || raw.principal.loginId).replace(/[^0-9A-Za-z_-]/g, '');
-      if (switchUserStorage(pKey)) {
+      const switched = switchUserStorage(pKey);
+      if (typeof touchAccountMeta === 'function') touchAccountMeta(raw.principal.name);
+      if (switched) {
         // user switched, clear current view state
         S.sel = null; S.pane.url = ''; S.pane.expanded = false; S.multi.clear();
         NTF.seq++; NTF.items = null; NTF.at = ''; NTF.error = ''; NTF.loading = false; NTF.query = ''; NTF.search = ''; NTF.page = 1;

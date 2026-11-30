@@ -7,7 +7,9 @@
   const aiSessKey = () => getPrefix() + 'aiSession';
   // 확장 프로그램 브리지가 있고 기본 Gemini 엔드포인트를 쓰면 API 키와 호출을 Service Worker로 격리한다(MAIN world 노출 차단).
   const aiUseSw = () => !(typeof POLICY !== 'undefined' && POLICY.aiEndpoint) && typeof document !== 'undefined' && document.documentElement && document.documentElement.getAttribute('data-bwyfgw-ai') === '1';
-  let aiSwState = {synced: false, hasKey: false, model: '', sessionOnly: false};
+  const AI_SW_EMPTY = () => ({synced: false, hasKey: false, model: '', sessionOnly: false, perOwner: false, legacy: false});
+  let aiSwState = AI_SW_EMPTY();
+  const aiLegacyAsked = new Set();
   function aiSwCall(payload, opts = {}) {
     return new Promise((resolve, reject) => {
       const id = 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -33,7 +35,7 @@
       const tm = setTimeout(() => { onAbort(); }, opts.timeoutMs || 32000);
       window.addEventListener('message', onMsg);
       if (opts.signal) { if (opts.signal.aborted) { onAbort(); return; } opts.signal.addEventListener('abort', onAbort, {once: true}); }
-      try { window.postMessage(Object.assign({bwyfgw: 'ai-proxy', id}, payload), location.origin); } catch (e) { done(false, e); }
+      try { window.postMessage(Object.assign({bwyfgw: 'ai-proxy', id, owner: currentKey}, payload), location.origin); } catch (e) { done(false, e); }
     });
   }
   const aiLocalCfg = () => {
@@ -43,23 +45,45 @@
   let aiSwInitStarted = false;
   async function aiSwSync() {
     if (!aiUseSw()) return;
+    const owner = currentKey;
     try {
       const st = await aiSwCall({op: 'status'}, {timeoutMs: 5000});
+      if (owner !== currentKey) return; // 그 사이 계정이 바뀌었으면 이 답은 버린다(새 계정은 aiOnUserSwitch가 다시 묻는다).
       if (st && st.ok) {
-        aiSwState = {synced: true, hasKey: !!st.hasKey, model: st.model || '', sessionOnly: !!st.sessionOnly};
+        aiSwState = {synced: true, hasKey: !!st.hasKey, model: st.model || '', sessionOnly: !!st.sessionOnly, perOwner: !!st.perOwner, legacy: !!st.legacy};
         // 기존 MAIN world 평문 키가 남아 있으면 Service Worker로 자동 이관하고 즉시 삭제한다.
         const leg = aiLocalCfg();
         if (leg && leg.key && R.isGeminiKey(leg.key)) {
           if (!aiSwState.hasKey) {
             const sv = await aiSwCall({op: 'save', key: leg.key, model: leg.model || '', sessionOnly: !!leg.sessionOnly}, {timeoutMs: 5000});
-            if (sv && sv.ok) aiSwState = {synced: true, hasKey: true, model: sv.model || '', sessionOnly: !!sv.sessionOnly};
+            if (owner !== currentKey) return;
+            if (sv && sv.ok) aiSwState = {...aiSwState, synced: true, hasKey: true, model: sv.model || '', sessionOnly: !!sv.sessionOnly};
           }
           if (aiSwState.hasKey) { store.del('ai'); try { sessionStorage.removeItem(aiSessKey()); } catch {} }
         }
         if (typeof chatRefresh === 'function') chatRefresh();
+        if (aiSwState.perOwner && aiSwState.legacy && !aiSwState.hasKey) aiLegacyOffer(owner);
       } else { aiSwInitStarted = false; }
     } catch { aiSwInitStarted = false; }
   }
+  // 계정 구분 없이 저장돼 있던 옛 키: 누구 것인지 알 수 없으므로 자동으로 쓰지 않고, 이 계정이 원할 때만 가져온다.
+  async function aiLegacyOffer(owner) {
+    if (aiLegacyAsked.has(owner) || typeof askConfirm !== 'function') return;
+    aiLegacyAsked.add(owner);
+    const take = await askConfirm('이전에 저장된 AI 키', '계정 구분 없이 저장된 Gemini API 키가 있습니다. 이 계정의 키로 가져올까요? 다른 사람의 키라면 가져오지 마세요.', '내 키로 가져오기');
+    if (owner !== currentKey) return;
+    if (take) {
+      const r = await aiSwCall({op: 'claimLegacy'}).catch(() => null);
+      if (owner !== currentKey) return;
+      if (r && r.ok) { aiSwState = {synced: true, hasKey: !!r.hasKey, model: r.model || '', sessionOnly: !!r.sessionOnly, perOwner: true, legacy: false}; toast('이전 AI 키를 이 계정으로 가져왔습니다.'); if (typeof chatRefresh === 'function') chatRefresh(); }
+      else toast('이전 키를 가져오지 못했습니다.');
+      return;
+    }
+    const drop = await askConfirm('이전 키 지우기', '가져오지 않은 이전 키를 지울까요? 되돌릴 수 없습니다.', '지우기', true);
+    if (drop && owner === currentKey) { const r = await aiSwCall({op: 'dropLegacy'}).catch(() => null); if (r && r.ok) { aiSwState.legacy = false; toast('이전 키를 지웠습니다.'); } }
+  }
+  // 계정이 바뀌면 앞 계정의 키 상태를 비우고 새 계정으로 다시 묻는다.
+  function aiOnUserSwitch() { aiSwState = AI_SW_EMPTY(); aiSwInitStarted = false; if (typeof chatRefresh === 'function') chatRefresh(); }
   const aiEnsureSync = () => { if (!aiSwInitStarted && aiUseSw()) { aiSwInitStarted = true; aiSwSync(); } };
   const aiCfg = () => {
     aiEnsureSync();
@@ -167,7 +191,7 @@
       if (typeof aiUseSw === 'function' && aiUseSw()) {
         const sv = await aiSwCall({op: 'save', key, model: pick, sessionOnly});
         if (!sv || !sv.ok) throw new Error((sv && sv.error) || '확장 저장소에 키를 저장하지 못했습니다');
-        aiSwState = {synced: true, hasKey: true, model: pick, sessionOnly};
+        aiSwState = {...aiSwState, synced: true, hasKey: true, model: pick, sessionOnly, legacy: false};
         store.del('ai'); try { sessionStorage.removeItem(aiSessKey()); } catch {}
       } else if (sessionOnly) { store.del('ai'); try { sessionStorage.setItem(aiSessKey(), JSON.stringify({key, model: pick, sessionOnly: true})); } catch {} }
       else { try { sessionStorage.removeItem(aiSessKey()); } catch {} store.set('ai', {key, model: pick}); }
@@ -206,5 +230,5 @@
       if ($('#aiOut')) $('#aiOut').innerHTML = `<span style="color:var(--hi)">${esc(msg)}</span>`;
     }
   }
-  async function aiForget() { const ok = typeof askConfirm === 'function' ? await askConfirm('API 키 지우기', '저장된 API 키를 지울까요?', '지우기', true) : confirm('저장된 API 키를 지울까요?'); if (ok) { if (typeof aiUseSw === 'function' && aiUseSw()) { await aiSwCall({op: 'clear'}).catch(() => {}); aiSwState = {synced: true, hasKey: false, model: '', sessionOnly: false}; } store.del('ai'); try { sessionStorage.removeItem(aiSessKey()); } catch {} toast('키를 지웠습니다.'); aiSetup(); } }
+  async function aiForget() { const ok = typeof askConfirm === 'function' ? await askConfirm('API 키 지우기', '저장된 API 키를 지울까요?', '지우기', true) : confirm('저장된 API 키를 지울까요?'); if (ok) { if (typeof aiUseSw === 'function' && aiUseSw()) { await aiSwCall({op: 'clear'}).catch(() => {}); aiSwState = {...aiSwState, synced: true, hasKey: false, model: '', sessionOnly: false}; } store.del('ai'); try { sessionStorage.removeItem(aiSessKey()); } catch {} toast('키를 지웠습니다.'); aiSetup(); } }
   function aiClose() { closeOverlay(); }

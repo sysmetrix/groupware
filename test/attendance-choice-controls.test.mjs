@@ -15,7 +15,7 @@ test('근태 선택은 유형과 상세 종류를 라디오 그룹으로 분리�
 
 test('업무 범위는 여러 개 선택할 수 있는 체크박스 그룹이다', () => {
   const src = read('wc/12-report-settings.js');
-  assert.match(src, /aria-label="내 업무 범위 \(복수 선택\)"/);
+  assert.match(src, /aria-label="문서 처리 담당 \(복수 선택\)"/);
   for (const key of ['deptReceiver', 'distributor', 'sender']) assert.match(src, new RegExp('data-k="roles\\.' + key + '"'));
   assert.match(src, /el\.type === 'checkbox' \? el\.checked/);
   const css = read('wc.css');

@@ -144,6 +144,36 @@
     }
     return freed;
   }
+  // 이 PC(브라우저)에 남아 있는 다른 계정의 자료 목록. 이름은 계정이 처음 쓰일 때 남긴 'meta'에서만 읽는다.
+  function otherAccounts() {
+    const by = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || '';
+        const m = /^bwyfgw:wc:([0-9A-Za-z_-]+):(.+)$/.exec(k);
+        if (!m || m[1] === currentKey || m[1] === 'migrated' || m[1] === 'default') continue;
+        const e = by[m[1]] || (by[m[1]] = {key: m[1], bytes: 0, name: '', at: 0});
+        e.bytes += ((localStorage.getItem(k) || '').length + k.length) * 2;
+        if (m[2] === 'meta') { try { const v = JSON.parse(localStorage.getItem(k)); e.name = String(v && v.name || '').slice(0, 20); e.at = Number(v && v.at) || 0; } catch {} }
+      }
+    } catch {}
+    return Object.values(by).sort((a, b) => b.at - a.at);
+  }
+  // 다른 계정의 이 PC 자료만 지운다(지금 계정과 그룹웨어 원본은 건드리지 않는다). 지운 칸 수를 돌려준다.
+  function clearAccountData(key) {
+    if (!/^[0-9A-Za-z_-]+$/.test(String(key || '')) || key === currentKey || key === 'migrated' || key === 'default') return 0;
+    const p = 'bwyfgw:wc:' + key + ':'; let n = 0;
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith(p)) { localStorage.removeItem(k); n++; } } catch {}
+    for (const k of IDB_KEYS) idbDel(p + k);
+    return n;
+  }
+  // 계정이 처음 쓰였거나 1시간 넘게 지났을 때만 '누가 언제 썼는지'를 남긴다(다른 계정 목록에서 알아볼 수 있게).
+  function touchAccountMeta(name) {
+    if (currentKey === 'default') return;
+    const m = store.get('meta', null);
+    if (m && Date.now() - (m.at || 0) < 3600000 && m.name === String(name || '').slice(0, 20)) return;
+    store.set('meta', {name: String(name || '').slice(0, 20), at: Date.now()});
+  }
   function cleanupLegacyStorage() {
     if (currentKey === 'default') return;
     const p = getPrefix();
@@ -171,6 +201,7 @@
     idbStarted = false; idbInit();
     reloadUserState();
     clearUserViews();
+    if (typeof aiOnUserSwitch === 'function') aiOnUserSwitch(); // 앞 계정의 AI 키 상태를 비운다
     localBaseline = localValues();
     return true;
   }

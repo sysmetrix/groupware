@@ -8,7 +8,7 @@ export const SETX_KIND = 'bwyf-gw-bisu-settings';
 
 // 사람이 알아볼 이름. 여기 없는 설정(seenVersion, tourDone, noticeAck, fabTip*, palRecent, paneWidth 등)은 PC마다 다른 값이라 옮기지 않는다.
 export const SETX_LABELS = {
-  roles: '내 업무 범위', urgentWords: '내 긴급 키워드', rel: '내 일로/목록에서 뺀 지정', refreshMin: '자동 새로고침', notify: '새 급한 일 알림',
+  roles: '문서 처리 담당', urgentWords: '내 긴급 키워드', rel: '내 일로/목록에서 뺀 지정', refreshMin: '자동 새로고침', notify: '새 급한 일 알림',
   fontSize: '글자 크기', theme: '화면 테마', budget: '예산 관심 사업', mailCount: '받은메일 읽는 수', days: '조회 기간',
   gcal: '구글 일정(계정·캘린더·색)', navMore: '왼쪽 메뉴 더보기', chatSave: '대화 기록 저장',
 };

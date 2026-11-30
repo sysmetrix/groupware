@@ -21,29 +21,49 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const sessStore = () => (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.session) || null;
 const localStore = () => (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) || null;
 
-async function aiLoadCfg() {
-  const ss = sessStore(), ls = localStore();
-  try { const s = ss && (await ss.get(AI_KEY_STORE))[AI_KEY_STORE]; if (s && s.key) return {key: s.key, model: s.model || '', sessionOnly: true}; } catch (e) { /* ignore */ }
-  try { const l = ls && (await ls.get(AI_KEY_STORE))[AI_KEY_STORE]; if (l && l.key) return {key: l.key, model: l.model || '', sessionOnly: false}; } catch (e) { /* ignore */ }
+// 계정별 키: owner(그룹웨어 사용자 번호)가 오면 'aiKeyCfg:<owner>'에 따로 둔다. owner가 없는 옛 호출은 예전 공용 칸(aiKeyCfg)을 그대로 쓴다.
+// owner가 있는데 공용 칸에 옛 키만 있으면 그 키를 쓰지 않는다(다른 사람의 키일 수 있다). 사용자가 "내 키로 가져오기"를 눌러야 옮긴다.
+const OWNER_RE = /^[0-9A-Za-z_-]{1,40}$/;
+const cleanOwner = o => (typeof o === 'string' && OWNER_RE.test(o) && o !== 'default') ? o : '';
+const aiSlot = owner => owner ? AI_KEY_STORE + ':' + owner : AI_KEY_STORE;
+async function aiRead(st, name) {
+  try { const v = st && (await st.get(name))[name]; return v && v.key ? v : null; } catch (e) { return null; }
+}
+async function aiLoadCfg(owner = '') {
+  const ss = sessStore(), ls = localStore(), name = aiSlot(owner);
+  const s = await aiRead(ss, name); if (s) return {key: s.key, model: s.model || '', sessionOnly: true};
+  const l = await aiRead(ls, name); if (l) return {key: l.key, model: l.model || '', sessionOnly: false};
   return {key: '', model: '', sessionOnly: false};
 }
-async function aiSaveCfg(cfg) {
-  const ss = sessStore(), ls = localStore();
+async function aiHasLegacy() {
+  return !!((await aiRead(sessStore(), AI_KEY_STORE)) || (await aiRead(localStore(), AI_KEY_STORE)));
+}
+async function aiSaveCfg(cfg, owner = '') {
+  const ss = sessStore(), ls = localStore(), name = aiSlot(owner);
   const clean = {key: cfg.key, model: String(cfg.model || '').slice(0, 80), sessionOnly: !!cfg.sessionOnly};
   if (clean.sessionOnly) {
     if (!ss) throw new Error('no-session-storage');
-    await ss.set({[AI_KEY_STORE]: clean});
-    if (ls) { try { await ls.remove(AI_KEY_STORE); } catch (e) { /* ignore */ } }
+    await ss.set({[name]: clean});
+    if (ls) { try { await ls.remove(name); } catch (e) { /* ignore */ } }
   } else {
     if (!ls) throw new Error('no-local-storage');
-    await ls.set({[AI_KEY_STORE]: clean});
-    if (ss) { try { await ss.remove(AI_KEY_STORE); } catch (e) { /* ignore */ } }
+    await ls.set({[name]: clean});
+    if (ss) { try { await ss.remove(name); } catch (e) { /* ignore */ } }
   }
 }
-async function aiClearCfg() {
-  const ss = sessStore(), ls = localStore();
-  if (ss) { try { await ss.remove(AI_KEY_STORE); } catch (e) { /* ignore */ } }
-  if (ls) { try { await ls.remove(AI_KEY_STORE); } catch (e) { /* ignore */ } }
+async function aiClearCfg(owner = '') {
+  const ss = sessStore(), ls = localStore(), name = aiSlot(owner);
+  if (ss) { try { await ss.remove(name); } catch (e) { /* ignore */ } }
+  if (ls) { try { await ls.remove(name); } catch (e) { /* ignore */ } }
+}
+// 옛 공용 키를 이 계정의 칸으로 옮긴다(이 계정에 이미 키가 있으면 옮기지 않는다).
+async function aiClaimLegacy(owner) {
+  if (!owner || (await aiLoadCfg(owner)).key) return false;
+  const c = await aiLoadCfg('');
+  if (!c.key) return false;
+  await aiSaveCfg(c, owner);
+  await aiClearCfg('');
+  return true;
 }
 function trackTab(id, add) {
   const st = sessStore();
@@ -146,9 +166,26 @@ async function handleAiPort(port) {
   port.onMessage.addListener(async msg => {
     const op = msg && typeof msg.op === 'string' ? msg.op : '';
     try {
+      // owner를 보낸 호출(새 화면)은 그 계정의 칸만 본다. 보내지 않은 호출(옛 화면)은 예전 공용 칸을 그대로 쓴다.
+      const ownerGiven = msg && msg.owner !== undefined && msg.owner !== null;
+      const owner = ownerGiven ? cleanOwner(msg.owner) : '';
+      if (ownerGiven && !owner && op !== 'status' && !(op === 'request' && typeof msg.key === 'string' && msg.key.trim())) { send({type: 'result', ok: false, error: 'no-owner'}); return; }
       if (op === 'status') {
-        const c = await aiLoadCfg();
-        send({type: 'result', ok: true, hasKey: !!c.key, model: c.model, sessionOnly: c.sessionOnly});
+        const c = ownerGiven && !owner ? {key: '', model: '', sessionOnly: false} : await aiLoadCfg(owner);
+        const out = {type: 'result', ok: true, hasKey: !!c.key, model: c.model, sessionOnly: c.sessionOnly};
+        if (ownerGiven) { out.perOwner = true; out.legacy = !c.key && (await aiHasLegacy()); }
+        send(out);
+        return;
+      }
+      if (op === 'claimLegacy') {
+        const ok = await aiClaimLegacy(owner);
+        const c = await aiLoadCfg(owner);
+        send({type: 'result', ok, hasKey: !!c.key, model: c.model, sessionOnly: c.sessionOnly, perOwner: true, legacy: await aiHasLegacy()});
+        return;
+      }
+      if (op === 'dropLegacy') {
+        await aiClearCfg('');
+        send({type: 'result', ok: true, perOwner: true, legacy: false});
         return;
       }
       if (op === 'save') {
@@ -156,20 +193,20 @@ async function handleAiPort(port) {
         if (!AI_KEY_RE.test(key)) { send({type: 'result', ok: false, error: 'bad-key'}); return; }
         const model = typeof msg.model === 'string' ? msg.model.slice(0, 80) : '';
         const sessionOnly = msg.sessionOnly === true;
-        await aiSaveCfg({key, model, sessionOnly});
+        await aiSaveCfg({key, model, sessionOnly}, owner);
         send({type: 'result', ok: true, hasKey: true, model, sessionOnly});
         return;
       }
       if (op === 'setModel') {
-        const c = await aiLoadCfg();
+        const c = await aiLoadCfg(owner);
         if (!c.key) { send({type: 'result', ok: false, error: 'no-key'}); return; }
         const model = typeof msg.model === 'string' ? msg.model.slice(0, 80) : '';
-        await aiSaveCfg({key: c.key, model, sessionOnly: c.sessionOnly});
+        await aiSaveCfg({key: c.key, model, sessionOnly: c.sessionOnly}, owner);
         send({type: 'result', ok: true, hasKey: true, model, sessionOnly: c.sessionOnly});
         return;
       }
       if (op === 'clear') {
-        await aiClearCfg();
+        await aiClearCfg(owner);
         send({type: 'result', ok: true, hasKey: false, model: '', sessionOnly: false});
         return;
       }
@@ -178,7 +215,7 @@ async function handleAiPort(port) {
         if (!AI_PATH_RE.test(path)) { send({type: 'result', ok: false, status: 400, error: 'bad-path'}); return; }
         let key = typeof msg.key === 'string' && msg.key.trim() ? msg.key.trim() : '';
         if (key && !AI_KEY_RE.test(key)) { send({type: 'result', ok: false, status: 400, error: 'bad-key'}); return; }
-        if (!key) { const c = await aiLoadCfg(); key = c.key; }
+        if (!key) { const c = await aiLoadCfg(owner); key = c.key; }
         if (!key) { send({type: 'result', ok: false, status: 401, error: 'no-key'}); return; }
         const ctl = typeof AbortController === 'function' ? new AbortController() : null;
         activeCtl = ctl;
