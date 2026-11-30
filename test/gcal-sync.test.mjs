@@ -4,7 +4,7 @@ import {gsyncTitle, gsyncKindOfTitle, gsyncParseDayText, gsyncNormalizeExisting,
 
 const NOW = new Date('2026-11-10T12:00:00+09:00');
 const CALS = [{id: 'a@gmail.com', name: '1 Daily'}, {id: 'att@group.calendar.google.com', name: '5 BWYF 근태'}, {id: 'per@group.calendar.google.com', name: '4 BWYF 개인'}];
-const app = o => ({empCd: '016025', korNm: '서원하', atNm: '관내출장', startDt: '20261110', endDt: '20261110', startTm: '0900', endTm: '1800', appDt: '20261105', appSq: '1', approState: '1', deleteReqYn: 'N', docdelYn: 'Y', title: '(11-10)관내출장(서원하)', noDoc: '전략경영실-8000', reason: '업무 협의', place: '부천시청', appTm: 480, ...o});
+const app = o => ({empCd: '900025', korNm: '한서진', atNm: '관내출장', startDt: '20261110', endDt: '20261110', startTm: '0900', endTm: '1800', appDt: '20261105', appSq: '1', approState: '1', deleteReqYn: 'N', docdelYn: 'Y', title: '(11-10)관내출장(한서진)', noDoc: '전략경영실-8000', reason: '업무 협의', place: '부천시청', appTm: 480, ...o});
 
 test('gsyncKind maps attendance names, ignores unknown', () => {
   assert.equal(gsyncKind('관내출장'), 'trip'); assert.equal(gsyncKind('사외교육'), 'trip');
@@ -30,10 +30,10 @@ test('gsyncDates: timed, all-day, multi-day, midnight, invalid', () => {
 });
 
 test('gsyncAttendMemo follows the skill format per kind', () => {
-  assert.equal(gsyncAttendMemo(app({}), 'trip'), '(11-10)관내출장(서원하), 전략경영실-8000\n- 출장목적: 업무 협의\n- 행선지: 부천시청');
-  assert.equal(gsyncAttendMemo(app({atNm: '연장근무', title: '(10-14)시간외근무신청(서원하)', noDoc: '전략경영실-7421', reason: '마감 작업', place: ''}), 'ot'), '(10-14)시간외근무신청(서원하), 전략경영실-7421\n- 근무내용: 마감 작업');
-  assert.equal(gsyncAttendMemo(app({atNm: '대체휴가', title: '(10-26)대체휴가(서원하)', noDoc: '전략경영실-7661', reason: '보상 대체휴가 사용', place: ''}), 'leave'), '(10-26)대체휴가(서원하), 전략경영실-7661\n- 휴고사유: 보상 대체휴가 사용');
-  assert.equal(gsyncAttendMemo(app({reason: '', place: '', title: '', noDoc: ''}), 'leave').startsWith('(11-10)관내출장(서원하)'), true); // 제목·문서번호가 없어도 깨지지 않는다
+  assert.equal(gsyncAttendMemo(app({}), 'trip'), '(11-10)관내출장(한서진), 전략경영실-8000\n- 출장목적: 업무 협의\n- 행선지: 부천시청');
+  assert.equal(gsyncAttendMemo(app({atNm: '연장근무', title: '(10-14)시간외근무신청(한서진)', noDoc: '전략경영실-7421', reason: '마감 작업', place: ''}), 'ot'), '(10-14)시간외근무신청(한서진), 전략경영실-7421\n- 근무내용: 마감 작업');
+  assert.equal(gsyncAttendMemo(app({atNm: '대체휴가', title: '(10-26)대체휴가(한서진)', noDoc: '전략경영실-7661', reason: '보상 대체휴가 사용', place: ''}), 'leave'), '(10-26)대체휴가(한서진), 전략경영실-7661\n- 휴고사유: 보상 대체휴가 사용');
+  assert.equal(gsyncAttendMemo(app({reason: '', place: '', title: '', noDoc: ''}), 'leave').startsWith('(11-10)관내출장(한서진)'), true); // 제목·문서번호가 없어도 깨지지 않는다
   assert.equal(gsyncAttendMemo(app({reason: '줄\n바꿈   공백'}), 'trip').includes('- 출장목적: 줄 바꿈 공백'), true);
 });
 
@@ -48,21 +48,21 @@ test('gsyncCalendarId and gsyncUrl', () => {
 test('gsyncPlan: mine only, approved ready/pending hold, dedupe, synced, layers, titles, old ones dropped', () => {
   const apps = [
     app({}), app({}), // 중복
-    app({atNm: '연장근무(보상)', startDt: '20261111', endDt: '20261111', startTm: '1800', endTm: '2100', appTm: 180, noDoc: 'A-1', place: '', title: '(11-11)시간외근무신청(서원하)', appSq: '2'}),
+    app({atNm: '연장근무(보상)', startDt: '20261111', endDt: '20261111', startTm: '1800', endTm: '2100', appTm: 180, noDoc: 'A-1', place: '', title: '(11-11)시간외근무신청(한서진)', appSq: '2'}),
     app({atNm: '오전반차', startDt: '20261112', endDt: '20261112', startTm: '0900', endTm: '1300', appTm: 240, noDoc: 'A-2', appSq: '3', approState: '0', place: ''}),
     app({empCd: '999', noDoc: 'X-9', appSq: '4'}), // 남의 것
     app({deleteReqYn: 'Y', noDoc: 'D-1', appSq: '5'}), app({atNm: '모름', noDoc: 'U-1', appSq: '6'}),
     app({startDt: '20260101', endDt: '20260101', noDoc: 'OLD-1', appSq: '7'}), // 너무 오래됨
     app({atNm: '대체휴가', startDt: '20261120', endDt: '20261121', startTm: '0000', endTm: '0000', appTm: 960, noDoc: 'A-3', appSq: '8', place: ''}),
   ];
-  const first = gsyncPlan({apps, me: '016025', cals: CALS, now: NOW});
+  const first = gsyncPlan({apps, me: '900025', cals: CALS, now: NOW});
   assert.equal(first.items.length, 4);
   assert.deepEqual(first.items.map(i => i.title), ['관내출장(8)', '시간외(보상3)', '오전반차(4)', '대체휴가']);
   assert.deepEqual(first.counts, {ready: 0, hold: 1, synced: 0, similar: 0, unverified: 3}); // 구글과 대조하기 전에는 "등록 전"이라고 단정하지 않는다
   assert.equal(first.items[2].state, 'hold'); assert.equal(first.items[2].pending, true);
   assert.equal(first.items[0].calId, 'att@group.calendar.google.com'); assert.equal(first.items[0].layer, '5 BWYF 근태'); assert.equal(first.items[0].location, '부천시청');
   assert.equal(first.items[3].allDay, true); assert.equal(first.items[3].dates, '20261120/20261122');
-  const again = gsyncPlan({apps, me: '016025', cals: CALS, now: NOW, synced: {[first.items[0].key]: 1}});
+  const again = gsyncPlan({apps, me: '900025', cals: CALS, now: NOW, synced: {[first.items[0].key]: 1}});
   assert.equal(again.items[0].state, 'synced'); assert.equal(again.items[0].verified, 'user'); assert.deepEqual(again.counts, {ready: 0, hold: 1, synced: 1, similar: 0, unverified: 2});
   assert.deepEqual(gsyncPlan({apps, me: '', now: NOW}).items, []); assert.deepEqual(gsyncPlan({}).items, []);
 });
@@ -113,7 +113,7 @@ test('gsyncMatch and plan with existing Google events: exact / similar / none / 
     app({startDt: '20261112', endDt: '20261112', noDoc: 'U-1', appSq: '4'}), // 읽지 않은 날
     app({startDt: '20261113', endDt: '20261113', noDoc: 'H-1', appSq: '5', approState: '0'}),
   ];
-  const p = gsyncPlan({apps, me: '016025', cals: CALS, now: NOW, existing});
+  const p = gsyncPlan({apps, me: '900025', cals: CALS, now: NOW, existing});
   assert.deepEqual(p.items.map(i => [i.docNo, i.state]), [['L-1', 'similar'], ['전략경영실-8000', 'synced'], ['N-1', 'ready'], ['U-1', 'unverified'], ['H-1', 'hold']]);
   assert.equal(p.items[0].match.cal, '1 Daily'); assert.equal(p.items[1].verified, 'google'); assert.equal(p.compared, true);
   assert.deepEqual(p.counts, {ready: 1, hold: 1, synced: 1, similar: 1, unverified: 1});
@@ -146,9 +146,9 @@ test('invalid 24-hour times do not create calendar dates', () => {
 });
 test('indistinguishable attendance records require review instead of false synced status', () => {
   const existing = {dates: ['20261110'], records: [{date:'20261110', cal:'5 BWYF 근태', title:'관내출장(8)', from:'09:00', to:'18:00'}]};
-  const result = gsyncPlan({apps:[app({noDoc:'doc1'}),app({noDoc:'doc2'})],me:'016025',existing,now:NOW});
+  const result = gsyncPlan({apps:[app({noDoc:'doc1'}),app({noDoc:'doc2'})],me:'900025',existing,now:NOW});
   assert.deepEqual(result.items.map(x => x.state), ['similar','similar']);
-  const confirmed = gsyncPlan({apps:[app({noDoc:'doc1'}),app({noDoc:'doc2'})],me:'016025',existing,now:NOW,synced:{'gs:doc1:20261110:관내출장':1}});
+  const confirmed = gsyncPlan({apps:[app({noDoc:'doc1'}),app({noDoc:'doc2'})],me:'900025',existing,now:NOW,synced:{'gs:doc1:20261110:관내출장':1}});
   assert.equal(confirmed.items.find(x => x.docNo === 'doc1').state, 'synced');
 });
 

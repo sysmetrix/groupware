@@ -45,7 +45,7 @@
 > 공통 전제: 모두 Shadow DOM 안의 순수 HTML/CSS/vanilla JS, 라이브러리 없음. 이벤트는 shadowRoot에 위임(delegation), 상태는 기존 `01-storage.js` 저장소 사용.
 
 **P1. 홈 = 인사 한 줄 + 큰 입력창 + 칩 3~5개 (채팅 퍼스트)**
-- 무엇: 첫 화면 중앙 상단에 "서원하님, 무엇을 도와드릴까요?" + 여러 줄 입력창, 바로 아래 추천 칩.
+- 무엇: 첫 화면 중앙 상단에 "홍길동님, 무엇을 도와드릴까요?" + 여러 줄 입력창, 바로 아래 추천 칩.
 - 왜: M365 Copilot 앱이 채팅을 첫 화면으로 재설계(https://microsoft.design/articles/designs-for-the-frontier-future), ChatGPT도 입력창 바로 밑에 칩 배치(https://www.nngroup.com/articles/designing-use-case-prompt-suggestions/).
 - 구현: `<form class="composer" aria-label="AI에게 지시">` 안에 `<textarea rows="1">`(입력 시 `style.height=scrollHeight` 자동 확장, 최대 6줄) + 전송 버튼(최소 36px). 칩은 `<button class="chip">`. 홈 폭은 `max-width:760px; margin-inline:auto`(제안).
 
@@ -172,7 +172,7 @@
 
 ```
 ┌ header(글래스, 56px): 로고 · 동기화 상태 · Ctrl+K · 테마 ────────────┐
-│ nav(접힘 56px)│  [인사] 서원하님, 화요일 오후예요. 결재 3건이 기다려요.   │
+│ nav(접힘 56px)│  [인사] 홍길동님, 화요일 오후예요. 결재 3건이 기다려요.   │
 │               │  ┌ composer ─────────────────────────────┐            │
 │               │  │ AI에게 지시하기… (/ 명령, @ 문서)       [전송] │   │
 │               │  │ 모드: 매번 확인 ▾                          │            │

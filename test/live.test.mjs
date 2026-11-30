@@ -341,10 +341,10 @@ test('routing ignores organisation names in titles', () => {
 });
 test('relevance: department work and shared material go to reference, self mail is dropped', () => {
   const raw = fixture();
-  raw.principal = {...(raw.principal || {}), name: '서원하', loginId: 'sysmetrix'};
+  raw.principal = {...(raw.principal || {}), name: '한서진', loginId: 'sysmetrix'};
   raw.data.mail.inbox.records.push(
-    {uid: '901', box: 'INBOX', subject: '[정리] 내게 쓴 메모', from: '서원하', fromEmail: 'sysmetrix@bwyf.or.kr', date: '2026-11-08 10:00:00', seen: false, answered: false, forwarded: false, attach: false, preview: ''},
-    {uid: '902', box: 'INBOX', subject: '3개년 결과보고서 드립니다.', from: '장지숙', fromEmail: '016023@bwyf.or.kr', date: '2026-11-07 10:00:00', seen: true, answered: false, forwarded: false, attach: false, preview: '대용량 파일첨부 2개'},
+    {uid: '901', box: 'INBOX', subject: '[정리] 내게 쓴 메모', from: '한서진', fromEmail: 'me@bwyf.or.kr', date: '2026-11-08 10:00:00', seen: false, answered: false, forwarded: false, attach: false, preview: ''},
+    {uid: '902', box: 'INBOX', subject: '3개년 결과보고서 드립니다.', from: '오세영', fromEmail: '900023@bwyf.or.kr', date: '2026-11-07 10:00:00', seen: true, answered: false, forwarded: false, attach: false, preview: '대용량 파일첨부 2개'},
   );
   const a = analyze(raw, null, NOW);
   assert.ok(!a.actions.some(x => x.ref && x.ref.uid === '901'), 'self mail dropped');
@@ -634,7 +634,7 @@ test('payment entry check: cards/transfers vs planned amount, duplicates, bad in
 test('ai helpers: key format and context excludes mail bodies, clips long text', () => {
   assert.equal(isGeminiKey('AIzaSyD-abcdefghijklmnopqrstuvwxyz012345'), true);
   assert.equal(isGeminiKey('AQ.Ab8RN6Jabcdefghijklmnopqrstuvwxyz0123456789'), true); assert.equal(isGeminiKey('AQ.short'), false); assert.equal(isGeminiKey('sk-abc'), false); assert.equal(isGeminiKey(''), false);
-  const ctx = buildAiContext({name: '서원하', mine: [{state: '급함', title: 'x'.repeat(200), headline: '답장 필요', deadline: '11/09 16:00'}], todayAway: [{name: '김', label: '연차'}], now: new Date('2026-11-09T10:00:00+09:00')});
+  const ctx = buildAiContext({name: '한서진', mine: [{state: '급함', title: 'x'.repeat(200), headline: '답장 필요', deadline: '11/09 16:00'}], todayAway: [{name: '김', label: '연차'}], now: new Date('2026-11-09T10:00:00+09:00')});
   assert.match(ctx, /2026-11-09 10:00/); assert.match(ctx, /김\(연차\)/); assert.ok(ctx.split('\n').every(l => l.length < 220));
 });
 
@@ -746,16 +746,16 @@ test('v0.32 usability: mail view does not trigger reply compose', async () => {
 import {appInfoIndex, appInfoLine} from '../src/live/briefing.mjs';
 test('attendance detail: time/place/reason shown for past trip rows via application index; ot reason appended', () => {
   const apps = [
-    {empCd: '016005', korNm: '이예재', deptNm: '전략경영실', atNm: '관내출장', startDt: '20261106', endDt: '20261106', startTm: '1400', endTm: '1600', approState: '1', appDt: '20261105', appSq: '1', place: '부천시청', reason: '조직개편 관련 협의 등', depart: '재단', arrive: '부천시청'},
-    {empCd: '016005', korNm: '이예재', deptNm: '전략경영실', atNm: '연차', startDt: '20261106', endDt: '20261106', startTm: '0000', endTm: '0000', approState: '0', appDt: '20261105', appSq: '2'},
-    {empCd: '016025', korNm: '서원하', deptNm: '전략경영실', atNm: '연장근무', startDt: '20261106', endDt: '20261106', startTm: '1800', endTm: '2000', approState: '1', appDt: '20261105', appSq: '3', reason: '예산 마감'},
+    {empCd: '900005', korNm: '문지호', deptNm: '전략경영실', atNm: '관내출장', startDt: '20261106', endDt: '20261106', startTm: '1400', endTm: '1600', approState: '1', appDt: '20261105', appSq: '1', place: '부천시청', reason: '조직개편 관련 협의 등', depart: '재단', arrive: '부천시청'},
+    {empCd: '900005', korNm: '문지호', deptNm: '전략경영실', atNm: '연차', startDt: '20261106', endDt: '20261106', startTm: '0000', endTm: '0000', approState: '0', appDt: '20261105', appSq: '2'},
+    {empCd: '900025', korNm: '한서진', deptNm: '전략경영실', atNm: '연장근무', startDt: '20261106', endDt: '20261106', startTm: '1800', endTm: '2000', approState: '1', appDt: '20261105', appSq: '3', reason: '예산 마감'},
   ];
   const idx = appInfoIndex(apps);
-  assert.equal(appInfoLine(idx['016005|20261106'][0]), '14:00~16:00 · 부천시청 · 조직개편 관련 협의 등');
-  assert.equal(idx['016005|20261106'][1].time, ''); // 시간이 0000~0000이면 시간 없음
-  assert.ok(appInfoLine(idx['016005|20261106'][1]).endsWith('(신청 상태 확인 필요)'));
-  assert.equal(idx['016005|20261106'][0].route, '재단 → 부천시청');
-  const rows = [{emp: '016005', name: '이예재', dept: '전략경영실', date: '20261106', item: '관내출장'}, {emp: '016025', name: '서원하', dept: '전략경영실', date: '20261106', item: '연장근무', appStart: '1800', appEnd: '2000', leave: '2010', mine: true}];
+  assert.equal(appInfoLine(idx['900005|20261106'][0]), '14:00~16:00 · 부천시청 · 조직개편 관련 협의 등');
+  assert.equal(idx['900005|20261106'][1].time, ''); // 시간이 0000~0000이면 시간 없음
+  assert.ok(appInfoLine(idx['900005|20261106'][1]).endsWith('(신청 상태 확인 필요)'));
+  assert.equal(idx['900005|20261106'][0].route, '재단 → 부천시청');
+  const rows = [{emp: '900005', name: '문지호', dept: '전략경영실', date: '20261106', item: '관내출장'}, {emp: '900025', name: '한서진', dept: '전략경영실', date: '20261106', item: '연장근무', appStart: '1800', appEnd: '2000', leave: '2010', mine: true}];
   const cal = buildTeamCalendar(rows, new Date('2026-11-09T10:00:00+09:00'), idx);
   const trip = cal.byDate['20261106'].find(x => x.kind === 'trip'), ot = cal.byDate['20261106'].find(x => x.kind === 'ot');
   assert.equal(trip.place, '부천시청'); assert.equal(trip.time, '14:00~16:00'); assert.match(trip.detail, /조직개편/);
