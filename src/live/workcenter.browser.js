@@ -9,7 +9,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.40.1';
+  const VERSION = '1.41.0';
   let api = null;
   const lazy = {
     version: VERSION,

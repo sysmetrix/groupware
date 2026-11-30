@@ -72,32 +72,95 @@
       } catch {}
       return {allPct: Math.min(100, Math.round(all / 52428.8)), allKB: Math.round(all / 1024), synapKB: Math.round(synap / 1024), synapCnt};
     })();
+    const row = (title, help, ctl, id = '') => `<div class="si"${id ? ` id="${id}"` : ''}><div class="si-t"><b>${title}</b>${help ? `<span class="muted">${help}</span>` : ''}</div><div class="si-c">${ctl}</div></div>`;
+    const sw = (k, on, label) => `<label class="sw-l"><input type="checkbox" role="switch" class="setc sw" data-k="${k}" aria-label="${label}" ${on ? 'checked' : ''}><span class="sw-s" aria-hidden="true"><i></i></span><span class="sw-t"></span></label>`;
+    const pick = (k, label, opts, cur) => `<div class="att-choices" role="radiogroup" aria-label="${label}">${opts.map(([v, n]) => `<label class="att-choice"><input type="radio" class="setc" name="set-${k}" data-k="${k}" value="${v}" ${String(cur) === String(v) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>`;
+    const words = (st.urgentWords || []).filter(Boolean);
+    const wordChips = words.length ? `<div class="set-words" aria-label="등록한 긴급 키워드">${words.map((w, i) => `<span class="chip">${esc(w)}<button class="btn sm ghost icon" style="height:22px;width:22px" data-act="urgentDel" data-i="${i}" aria-label="${esc(w)} 지우기">${ic('x')}</button></span>`).join(' ')}</div>` : '';
+    const ver = typeof versionInfo === 'function' ? versionInfo() : {label: ''};
+    const sum = `<div class="set-sum" role="group" aria-label="설정 요약"><span><small>버전</small><b>v${esc(VERSION)}</b>${ver.label ? `<em class="${ver.state === 'new' ? 'warn' : ''}">${esc(ver.label)}</em>` : ''}</span><span><small>이 PC 저장</small><b>약 ${usedKB}KB</b><em>브라우저 한도의 ${originStat.allPct}%</em></span><span><small>바탕화면 알림</small><b>${st.notify ? '켜짐' : '꺼짐'}</b><em>권한 ${perm}</em></span><span><small>자동 새로고침</small><b>${Number(st.refreshMin) ? st.refreshMin + '분마다' : '꺼짐'}</b><em>메일 최근 ${Number(st.mailCount) || 100}통</em></span></div>`;
+    const jump = [['set-work', '업무·조회'], ['set-look', '화면·알림'], ['set-budget', '예산'], ['set-auto', '자동화'], ['set-move', '설정 옮기기'], ['set-data', '저장 자료'], ['set-admin', '관리·진단']];
+    const nav = `<div class="set-jump" role="navigation" aria-label="설정 바로가기">${jump.map(([id, n]) => `<button class="chip" data-act="setJump" data-v="${id}">${n}</button>`).join('')}</div>`;
     return `${pgh('설정', '변경한 설정은 이 브라우저에 자동 저장됩니다.', `<span class="saved${S.storageError ? ' on' : ''}" id="setSaved" role="status" aria-live="polite">${S.storageError ? '저장 실패 · 변경값을 확인하세요' : ''}</span>`)}
 ${currentKey === 'default' ? '<div class="box warn" role="alert" style="margin:0 0 12px">로그인한 계정을 확인하지 못해 설정이 저장되지 않습니다. 그룹웨어에 로그인한 뒤 다시 열어 주세요.</div>' : ''}
-<section aria-label="업무·조회"><h2>업무·조회</h2><div class="set">
-<div class="si"><b>문서 처리 담당</b><div><div class="att-choices" role="group" aria-label="문서 처리 담당 (복수 선택)"><label class="att-choice"><input type="checkbox" class="setc" data-k="roles.deptReceiver" ${st.roles?.deptReceiver ? 'checked' : ''}><span>부서 접수${roleN('deptWaiting')}</span></label><label class="att-choice"><input type="checkbox" class="setc" data-k="roles.distributor" ${st.roles?.distributor ? 'checked' : ''}><span>문서 배부${roleN('distWaiting')}</span></label><label class="att-choice"><input type="checkbox" class="setc" data-k="roles.sender" ${st.roles?.sender ? 'checked' : ''}><span>문서 발송${roleN('sendWaiting')}</span></label></div><div class="muted">접수는 우리 부서로 온 문서를 받는 일, 배부는 받은 문서를 담당자에게 나눠 주는 일, 발송은 다른 사람이 기안한 문서를 내보내는 일입니다. 내가 맡은 일만 켜세요. 켜면 "처리할 일"에 올라오고, 끄면 "참고"로 접힙니다. 내 이름으로 온 접수와 내가 기안한 문서의 발송은 켜지 않아도 올라옵니다. 계정마다 따로 저장됩니다.</div>${ruleChips('mute', '목록에서 뺀 것:')}${ruleChips('mine', '내 일로 지정한 것:')}</div></div>
-<div class="si"><b>내 긴급 키워드</b><div><input class="inp setc" data-k="urgentWords" aria-label="내 긴급 키워드" style="width:100%" value="${esc((st.urgentWords || []).join(', '))}" placeholder="쉼표로 구분 (예: 행정사무감사, 시의회)"><div class="muted">제목에 이 단어가 있으면 "급함"으로 올립니다.</div></div></div>
-<div class="si"><b>자동 새로고침</b><div><select class="f setc" data-k="refreshMin" aria-label="자동 새로고침 주기">${[0, 3, 5, 10, 30].map(m => `<option value="${m}" ${Number(st.refreshMin) === m ? 'selected' : ''}>${m ? m + '분마다' : '끄기'}</option>`).join('')}</select> <span class="muted">작업 중에는 화면을 바꾸지 않고 "지금 반영" 안내만 띄웁니다.</span></div></div>
-<div class="si"><b>받은메일 읽는 수</b><div><select class="f setc" data-k="mailCount" aria-label="받은메일 읽는 수">${[50, 100, 200].map(n => `<option value="${n}" ${Number(st.mailCount) === n ? 'selected' : ''}>최근 ${n}통</option>`).join('')}</select></div></div>
+${sum}${nav}
+<section aria-label="업무·조회" id="set-work"><h2>업무·조회</h2><div class="set">
+${row('문서 처리 담당', '켠 일만 "처리할 일"에 올라오고, 끈 일은 "참고"로 접힙니다. 계정마다 따로 저장됩니다.', `<div class="att-choices" role="group" aria-label="문서 처리 담당 (복수 선택)"><label class="att-choice"><input type="checkbox" class="setc" data-k="roles.deptReceiver" ${st.roles?.deptReceiver ? 'checked' : ''}><span>부서 접수${roleN('deptWaiting')}</span></label><label class="att-choice"><input type="checkbox" class="setc" data-k="roles.distributor" ${st.roles?.distributor ? 'checked' : ''}><span>문서 배부${roleN('distWaiting')}</span></label><label class="att-choice"><input type="checkbox" class="setc" data-k="roles.sender" ${st.roles?.sender ? 'checked' : ''}><span>문서 발송${roleN('sendWaiting')}</span></label></div><div class="muted">접수는 우리 부서로 온 문서를 받는 일, 배부는 받은 문서를 담당자에게 나눠 주는 일, 발송은 다른 사람이 기안한 문서를 내보내는 일입니다. 내 이름으로 온 접수와 내가 기안한 문서의 발송은 켜지 않아도 올라옵니다.</div>${ruleChips('mute', '목록에서 뺀 것:')}${ruleChips('mine', '내 일로 지정한 것:')}`)}
+${row('내 긴급 키워드', '제목에 이 단어가 있으면 "급함"으로 올립니다. 최대 20개.', `<div class="bar"><input class="inp" id="urgentAdd" aria-label="긴급 키워드 추가" maxlength="40" style="flex:1;min-width:160px" placeholder="예: 행정사무감사, 시의회"><button class="btn sm" data-act="urgentAdd">${ic('plus')}추가</button></div>${wordChips}`)}
+${row('자동 새로고침', '작업 중에는 화면을 바꾸지 않고 "지금 반영" 안내만 띄웁니다.', pick('refreshMin', '자동 새로고침 주기', [[0, '끄기'], [3, '3분'], [5, '5분'], [10, '10분'], [30, '30분']], Number(st.refreshMin)))}
+${row('받은메일 읽는 수', '많이 읽을수록 조회가 조금 느려집니다.', pick('mailCount', '받은메일 읽는 수', [[50, '최근 50통'], [100, '최근 100통'], [200, '최근 200통']], Number(st.mailCount)))}
 </div></section>
-<section aria-label="화면·알림·업데이트"><h2>화면·알림·업데이트</h2><div class="set">
-<div class="si"><b>새 급한 일 알림</b><div><label><input type="checkbox" class="setc" data-k="notify" ${st.notify ? 'checked' : ''}>바탕화면 알림 보내기</label><span class="muted">알림 권한: ${perm}</span></div></div>
-<div class="si"><b>보기</b><div><select class="f setc" data-k="fontSize" aria-label="글자 크기">${[['s', '글자 작게'], ['m', '글자 보통'], ['l', '글자 크게'], ['xl', '글자 아주 크게']].map(([v, n]) => `<option value="${v}" ${st.fontSize === v ? 'selected' : ''}>${n}</option>`).join('')}</select> <select class="f setc" data-k="theme" aria-label="테마"><option value="light" ${st.theme === 'light' ? 'selected' : ''}>밝은 화면</option><option value="dark" ${st.theme === 'dark' ? 'selected' : ''}>어두운 화면</option></select></div></div>
-<div class="si"><b>자동 업데이트</b><div><label><input type="checkbox" class="setc" data-k="autoUpdate" ${st.autoUpdate !== false ? 'checked' : ''}>새 버전이 나오면 자동으로 바꾸기</label><div class="muted">쓰는 중에는 바꾸지 않고, GW 비서를 닫았을 때나 그룹웨어를 새로 열 때 바뀝니다. 설정과 할 일은 그대로 남습니다. 끄면 업데이트 내역의 "지금 바꾸기"로 직접 바꿉니다.</div></div></div>
-<div class="si"><b>키보드 단축키</b><div><label><input type="checkbox" class="setc" data-k="singleKeyShortcuts" ${st.singleKeyShortcuts !== false ? 'checked' : ''}>단일 문자 단축키(1~9, H, R, E, X, S 등) 사용</label><div class="muted">끄면 입력창 밖에서 한 글자 키를 눌렀을 때 화면 이동·완료·숨기기가 실행되지 않습니다(Alt+G, Ctrl+K, Esc는 유지).</div></div></div>
+<section aria-label="화면·알림·업데이트" id="set-look"><h2>화면·알림·업데이트</h2><div class="set">
+${row('글자 크기', '고르는 즉시 이 화면에 적용됩니다.', pick('fontSize', '글자 크기', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '아주 크게']], st.fontSize))}
+${row('화면 색', '어두운 화면은 Shift+D로도 바꿀 수 있습니다.', pick('theme', '테마', [['light', '밝은 화면'], ['dark', '어두운 화면']], st.theme))}
+${row('새 급한 일 알림', '새로 급한 일이 생기면 바탕화면 알림을 보냅니다. 알림 권한: ' + perm, `<div class="acts" style="align-items:center">${sw('notify', st.notify, '바탕화면 알림 보내기')}<button class="btn sm" data-act="notifyTest">알림 시험</button></div>${'Notification' in window && Notification.permission === 'denied' ? '<div class="muted">브라우저가 알림을 막고 있습니다. 주소창 왼쪽 자물쇠 아이콘에서 이 사이트의 알림을 허용한 뒤 다시 시험하세요.</div>' : ''}`)}
+${row('자동 업데이트', '쓰는 중에는 바꾸지 않고, GW 비서를 닫았을 때나 그룹웨어를 새로 열 때 바뀝니다. 설정과 할 일은 그대로 남습니다. 끄면 업데이트 내역의 "지금 바꾸기"로 직접 바꿉니다.', sw('autoUpdate', st.autoUpdate !== false, '새 버전이 나오면 자동으로 바꾸기'))}
+${row('키보드 단축키', '켜 두면 입력창 밖에서 1~9, H, R, E, X, S 같은 한 글자 키로 화면 이동·완료·숨기기를 합니다. 끄면 실행되지 않습니다(Alt+G, Ctrl+K, Esc는 유지).', sw('singleKeyShortcuts', st.singleKeyShortcuts !== false, '단일 문자 단축키 사용'))}
 </div></section>
-<section aria-label="예산"><h2>예산</h2><div class="set">
-<div class="si"><b>예산 관심 사업</b><div><div id="budgetRows">${budgetSettingRows().map((b, i) => [b, i]).sort((x, y) => (x[0].project ? 0 : 1) - (y[0].project ? 0 : 1) || x[1] - y[1]).map(([b, i]) => `<div class="bar"><input class="inp" data-b="label" aria-label="관심 사업 ${i + 1} 이름" data-i="${i}" value="${esc(b.label || '')}" placeholder="이름 (예: 전략경영실 운영)" style="flex:1"><input class="inp" data-b="project" aria-label="관심 사업 ${i + 1} 코드" data-i="${i}" value="${esc(b.project)}" placeholder="사업 코드" style="width:110px" title="예실대비현황의 프로젝트 코드"><input class="inp" data-b="filter" aria-label="관심 사업 ${i + 1} 세부 코드" data-i="${i}" value="${esc(b.filter || '')}" placeholder="세부 코드(선택)" style="width:130px"><button class="btn sm ghost icon" data-act="budgetRowDel" data-i="${i}" aria-label="관심 사업 ${i + 1} 삭제">${ic('x')}</button></div>`).join('')}</div><button class="btn sm" data-act="budgetRowAdd">${ic('plus')}직접 추가</button> <button class="btn sm" data-act="goBudgetPick">예산 화면에서 목록 보고 고르기</button></div></div>
+<section aria-label="예산" id="set-budget"><h2>예산</h2><div class="set">
+${row('예산 관심 사업', '예산 화면 맨 위에 늘 보이는 사업입니다. 사업 코드는 예실대비현황의 프로젝트 코드입니다.', `<div id="budgetRows">${budgetSettingRows().length ? '<div class="bar set-bh" aria-hidden="true"><span style="flex:1">이름</span><span style="width:110px">사업 코드</span><span style="width:130px">세부 코드(선택)</span><span style="width:30px"></span></div>' : ''}${budgetSettingRows().map((b, i) => [b, i]).sort((x, y) => (x[0].project ? 0 : 1) - (y[0].project ? 0 : 1) || x[1] - y[1]).map(([b, i]) => `<div class="bar"><input class="inp" data-b="label" aria-label="관심 사업 ${i + 1} 이름" data-i="${i}" value="${esc(b.label || '')}" placeholder="이름 (예: 전략경영실 운영)" style="flex:1"><input class="inp" data-b="project" aria-label="관심 사업 ${i + 1} 코드" data-i="${i}" value="${esc(b.project)}" placeholder="사업 코드" style="width:110px" title="예실대비현황의 프로젝트 코드"><input class="inp" data-b="filter" aria-label="관심 사업 ${i + 1} 세부 코드" data-i="${i}" value="${esc(b.filter || '')}" placeholder="세부 코드" style="width:130px"><button class="btn sm ghost icon" data-act="budgetRowDel" data-i="${i}" aria-label="관심 사업 ${i + 1} 삭제">${ic('x')}</button></div>`).join('')}</div><div class="acts"><button class="btn sm" data-act="budgetRowAdd">${ic('plus')}직접 추가</button><button class="btn sm" data-act="goBudgetPick">예산 화면에서 목록 보고 고르기</button></div>`)}
 </div></section>
-${typeof autoCardHtml === 'function' ? `<div class="set-auto">${autoCardHtml()}</div>` : ''}
-<section aria-label="다른 PC로 설정 옮기기"><h2>다른 PC로 설정 옮기기</h2>
-<div class="set"><div class="si"><b>설정 전용 파일</b><div>지원되는 설정만 JSON 파일로 옮깁니다. 자료 백업이 아닙니다.<div class="muted">예: 문서 처리 담당과 분류 규칙, 알림, 화면 설정, 예산 관심 사업, 구글 일정 설정. 할 일·숨기기·미루기 같은 작업 자료, 그룹웨어 원본과 로그인 정보, AI 키는 포함되지 않습니다. 구글 이메일과 캘린더 ID가 포함될 수 있으니 파일을 공유하지 마세요.</div><div class="acts"><button class="btn sm" data-act="setExport">설정만 내보내기 (JSON)</button><button class="btn sm" data-act="setImport">설정 가져오기</button><input type="file" id="setImportFile" accept=".json,application/json" hidden></div></div></div></div></section>
-<section aria-label="이 PC에 저장된 자료"><h2>이 PC에 저장된 자료</h2>
-<div class="set"><div class="si"><b>저장 내용</b><div>숨기기·미루기 표시, 로컬 할 일, 설정, 최근 처리 기록(최대 40일)과 배부 추천용 이력(12시간 보관)이 이 브라우저에 저장됩니다. 내 자료 약 ${usedKB}KB · 브라우저 전체(미리보기 캐시 포함) 약 ${originStat.allKB}K자(5M 한도의 ${originStat.allPct}%)${originStat.synapCnt ? ` · 그룹웨어 문서 미리보기 캐시 ${originStat.synapKB}K자(${originStat.synapCnt}건)` : ''}.${S.storageError ? ' <b class="err">저장 공간이 부족합니다. 아래 버튼으로 캐시를 비우세요.</b>' : ''} 숨기기·미루기 초기화는 보드 계획·직접 추가한 할 일·기한을 지우지 않으며 되돌릴 수 있습니다. 미완성 예산 행은 저장 전 임시 편집값입니다. 로그인 정보는 저장하지 않습니다. 여러 사람이 쓰는 PC라면 다 쓴 뒤 지워 주세요.<div class="acts"><button class="btn sm" data-act="resetDone">숨기기·미루기만 초기화</button><button class="btn sm" data-act="resetRouting">추천 이력 지우기</button>${originStat.synapCnt ? `<button class="btn sm" data-act="cleanSynap">문서 미리보기 캐시 정리 (${originStat.synapKB}K)</button>` : ''}</div></div></div>${othersHtml}</div></section>
-<section aria-label="관리·진단"><h2>관리·진단</h2><div class="set">
-<div class="si"><b>관리·진단</b><div>저장된 자료 확인·삭제, 감사 기록 무결성, 환경 진단을 볼 수 있습니다.<div class="acts"><button class="btn sm" data-act="openData">데이터 관리</button><button class="btn sm" data-act="openDiag">진단</button><button class="btn sm" data-act="openUsage">사용 기록</button><button class="btn sm" data-act="openChangelog">업데이트 내역</button></div></div></div>
-<div class="si"><b>설치</b><div>${hasMini ? '이 브라우저에 설치되어 있습니다. 그룹웨어 화면 위 가운데 "GW 비서" 버튼이나 Alt+G로 엽니다.' : '설치 북마크로 한 번 실행하면 이 브라우저에 저장됩니다.'}<details style="margin-top:6px"><summary class="muted" style="cursor:pointer">버전 정보</summary><div class="muted">GW 비서 ${VERSION} · 수집기 ${esc(GW.version)} · 조회 전용 연결 ${GW.readOnlyEndpoints().length}개${S.errors && S.errors.length ? ` · 최근 오류 ${S.errors.length}건 <button class="btn sm" data-act="copyErrors">오류 기록 복사</button>` : ''}</div></details></div></div></div></section>
-<section aria-label="위험 구역"><h2>위험 구역</h2><div class="set"><div class="si"><b>이 브라우저의 내 자료 삭제</b><div>이 브라우저에 저장된 내 GW 비서 설정·로컬 할 일·표시를 지웁니다. 그룹웨어 원본은 바뀌지 않으며, 삭제 전에 한 번 더 확인합니다.<div class="acts danger-zone"><button class="btn sm danger" data-act="resetAll">GW 비서 자료 모두 지우기</button></div></div></div></div></section>`;
+${typeof autoCardHtml === 'function' ? `<div class="set-auto" id="set-auto">${autoCardHtml()}</div>` : ''}
+<section aria-label="다른 PC로 설정 옮기기" id="set-move"><h2>다른 PC로 설정 옮기기</h2>
+<div class="set">${row('설정 전용 파일', '지원되는 설정만 JSON 파일로 옮깁니다. 자료 백업이 아닙니다.', `<div class="muted">예: 문서 처리 담당과 분류 규칙, 알림, 화면 설정, 예산 관심 사업, 구글 일정 설정. 할 일·숨기기·미루기 같은 작업 자료, 그룹웨어 원본과 로그인 정보, AI 키는 포함되지 않습니다. 구글 이메일과 캘린더 ID가 포함될 수 있으니 파일을 공유하지 마세요.</div><div class="acts"><button class="btn sm" data-act="setExport">설정만 내보내기 (JSON)</button><button class="btn sm" data-act="setImport">설정 가져오기</button><input type="file" id="setImportFile" accept=".json,application/json" hidden></div>`)}
+${row('기본값으로 되돌리기', '문서 처리 담당, 긴급 키워드, 새로고침, 화면, 알림, 단축키, 자동 업데이트만 처음 값으로 돌립니다. 예산 관심 사업, 구글 설정, 할 일은 그대로입니다.', '<div class="acts"><button class="btn sm" data-act="settingsDefaults">이 화면의 설정 기본값으로</button></div>')}</div></section>
+<section aria-label="이 PC에 저장된 자료" id="set-data"><h2>이 PC에 저장된 자료</h2>
+<div class="set">${row('저장 내용', '', `<div>숨기기·미루기 표시, 로컬 할 일, 설정, 최근 처리 기록(최대 40일)과 배부 추천용 이력(12시간 보관)이 이 브라우저에 저장됩니다. 내 자료 약 ${usedKB}KB · 브라우저 전체(미리보기 캐시 포함) 약 ${originStat.allKB}K자(5M 한도의 ${originStat.allPct}%)${originStat.synapCnt ? ` · 그룹웨어 문서 미리보기 캐시 ${originStat.synapKB}K자(${originStat.synapCnt}건)` : ''}.${S.storageError ? ' <b class="err">저장 공간이 부족합니다. 아래 버튼으로 캐시를 비우세요.</b>' : ''} 숨기기·미루기 초기화는 보드 계획·직접 추가한 할 일·기한을 지우지 않으며 되돌릴 수 있습니다. 미완성 예산 행은 저장 전 임시 편집값입니다. 로그인 정보는 저장하지 않습니다. 여러 사람이 쓰는 PC라면 다 쓴 뒤 지워 주세요.</div><div class="acts"><button class="btn sm" data-act="resetDone">숨기기·미루기만 초기화</button><button class="btn sm" data-act="resetRouting">추천 이력 지우기</button>${originStat.synapCnt ? `<button class="btn sm" data-act="cleanSynap">문서 미리보기 캐시 정리 (${originStat.synapKB}K)</button>` : ''}</div>`)}${othersHtml}</div></section>
+<section aria-label="관리·진단" id="set-admin"><h2>관리·진단</h2><div class="set">
+${row('관리·진단', '저장된 자료 확인·삭제, 감사 기록 무결성, 환경 진단을 볼 수 있습니다.', '<div class="acts"><button class="btn sm" data-act="openData">데이터 관리</button><button class="btn sm" data-act="openDiag">진단</button><button class="btn sm" data-act="openUsage">사용 기록</button><button class="btn sm" data-act="openChangelog">업데이트 내역</button></div>')}
+${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습니다. 그룹웨어 화면 위 가운데 "GW 비서" 버튼이나 Alt+G로 엽니다.' : '설치 북마크로 한 번 실행하면 이 브라우저에 저장됩니다.'}</div><details style="margin-top:6px"><summary class="muted" style="cursor:pointer">버전 정보</summary><div class="muted">GW 비서 ${VERSION} · 수집기 ${esc(GW.version)} · 조회 전용 연결 ${GW.readOnlyEndpoints().length}개${S.errors && S.errors.length ? ` · 최근 오류 ${S.errors.length}건 <button class="btn sm" data-act="copyErrors">오류 기록 복사</button>` : ''}</div></details>`)}</div></section>
+<section aria-label="위험 구역"><h2>위험 구역</h2><div class="set">${row('이 브라우저의 내 자료 삭제', '그룹웨어 원본은 바뀌지 않으며, 삭제 전에 한 번 더 확인합니다.', '<div>이 브라우저에 저장된 내 GW 비서 설정·로컬 할 일·표시를 지웁니다.</div><div class="acts danger-zone"><button class="btn sm danger" data-act="resetAll">GW 비서 자료 모두 지우기</button></div>')}</div></section>`;
+  }
+  // 설정 화면의 보조 동작: 바로가기, 긴급 키워드 추가·삭제, 알림 시험, 기본값 복원
+  function settingsJump(id) {
+    const t = root.querySelector('#' + id);
+    if (!t) return;
+    t.scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+    const h = t.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); }
+  }
+  function urgentWordSave(list, msg) {
+    S.settings.urgentWords = list;
+    const saved = saveLocal(); if (S.raw) reanalyze();
+    renderMain(); renderNav(); renderHead();
+    settingsSaveStatus(saved);
+    if (msg) toast(msg);
+  }
+  function urgentWordAdd() {
+    const inp = root.querySelector('#urgentAdd');
+    if (!inp) return;
+    const add = String(inp.value).split(/[,\n]/).map(w => w.trim().slice(0, 40)).filter(Boolean);
+    if (!add.length) { toast('추가할 키워드를 입력하세요.'); inp.focus(); return; }
+    const cur = (S.settings.urgentWords || []).filter(Boolean);
+    const next = [...cur];
+    for (const w of add) if (!next.some(x => x.toLowerCase() === w.toLowerCase())) next.push(w);
+    if (next.length > 20) { toast('긴급 키워드는 20개까지 등록할 수 있습니다. 쓰지 않는 키워드를 먼저 지워 주세요.'); return; }
+    if (next.length === cur.length) { toast('이미 등록된 키워드입니다.'); inp.select(); return; }
+    urgentWordSave(next);
+    root.querySelector('#urgentAdd')?.focus();
+  }
+  function urgentWordDel(i) {
+    const cur = (S.settings.urgentWords || []).filter(Boolean);
+    if (!Number.isInteger(i) || i < 0 || i >= cur.length) return;
+    const gone = cur[i]; cur.splice(i, 1);
+    urgentWordSave(cur, `긴급 키워드 “${gone}”을(를) 지웠습니다.`);
+  }
+  function notifyTest() {
+    if (!('Notification' in window)) { toast('이 브라우저는 바탕화면 알림을 지원하지 않습니다.'); return; }
+    const send = () => { try { new Notification('GW 비서', {body: '알림이 이렇게 표시됩니다. (시험)'}); toast('시험 알림을 보냈습니다. 바탕화면에 보이는지 확인하세요.'); } catch { toast('알림을 보내지 못했습니다. 브라우저 알림 설정을 확인하세요.'); } };
+    if (Notification.permission === 'granted') send();
+    else if (Notification.permission === 'denied') toast('브라우저가 알림을 막고 있습니다. 주소창 자물쇠 아이콘에서 이 사이트의 알림을 허용하세요.');
+    else Notification.requestPermission().then(p => { if (p === 'granted') send(); else toast('알림 권한이 허용되지 않았습니다.'); if (S.view === 'settings') renderMain(); });
+  }
+  const SETTINGS_RESET_KEYS = ['roles', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'autoUpdate'];
+  async function settingsDefaults() {
+    const ok = typeof askConfirm === 'function' ? await askConfirm('기본값으로 되돌리기', '문서 처리 담당, 긴급 키워드, 새로고침, 화면, 알림, 단축키, 자동 업데이트를 처음 값으로 돌립니다. 예산 관심 사업, 구글 설정, 할 일은 그대로 둡니다.', '되돌리기', true) : confirm('이 화면의 설정을 기본값으로 되돌릴까요?');
+    if (!ok) return;
+    pushUndo('설정 기본값');
+    for (const k of SETTINGS_RESET_KEYS) { if (k in DEFAULT_SETTINGS) S.settings[k] = Array.isArray(DEFAULT_SETTINGS[k]) ? [...DEFAULT_SETTINGS[k]] : DEFAULT_SETTINGS[k]; else delete S.settings[k]; }
+    const saved = saveLocal(); applyLook(); schedule(); if (S.raw) reanalyze();
+    renderNav(); renderHead(); renderMain();
+    if (!saved) { toast('기본값으로 바꿨지만 저장하지 못했습니다. 현재 화면에만 반영되어 있습니다.'); return; }
+    toastUndo('이 화면의 설정을 기본값으로 되돌렸습니다.');
   }
   function saveSettingField(el) {
     const st = S.settings, k = el.dataset.k;
