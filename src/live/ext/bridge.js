@@ -25,7 +25,7 @@
         if (r.type === 'result') { finish(r); try { port.disconnect(); } catch (e) { /* ignore */ } }
       });
       port.onDisconnect.addListener(function () { finish({type: 'result', ok: false, error: 'disconnected'}); });
-      port.postMessage({dates: dates, careful: m.careful === true});
+      port.postMessage({dates: dates, careful: m.careful === true, want: typeof m.want === 'string' ? m.want.slice(0, 200) : ''});
       return;
     }
     if (m.bwyfgw === 'ai-proxy') {
