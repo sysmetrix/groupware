@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.45.2';
+  const VERSION = '1.45.3';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -526,6 +526,13 @@
     // 원본 업로더는 반환 순서에 fileSn을 매긴다. 서버가 일련번호도 보냈다면 반드시 대조한다.
     if (data.list.some((row, i) => row.fileSn != null && String(row.fileSn) !== String(sns[i]))) throw attachError();
     return ids;
+  }
+  async function todoAttachments(id) {
+    const d = await todoDetail(id), ctx = context(), sns = todoFileSns(d);
+    if (!ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다');
+    const ids = await todoExistingIds(d, ctx, sns);
+    if (String(context().empSeq || '') !== String(ctx.empSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다');
+    return ids.map((fileId, i) => ({name: str(d.fileList[i].originalFileName || d.fileList[i].fileName || `첨부파일 ${i + 1}`, 200), url: LINKS.file(fileId)}));
   }
   // 같은 편집기의 같은 파일 선택은 업로드 결과(불확실한 실패 포함)를 메모리에만 보관한다.
   // 할 일 쓰기 실패 후 저장을 눌러도 파일이 다시 업로드되지 않는다. 파일 내용·ID는 로컬 저장하지 않는다.
@@ -1392,7 +1399,7 @@
   }
 
   window.BWYFGW = Object.freeze({
-    version: VERSION, collect, call, search, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, attendanceDays, teamAttendance, teamPlanned, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
+    version: VERSION, collect, call, search, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, attendanceDays, teamAttendance, teamPlanned, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
     context: () => { const c = context(); return {name: c.name, deptName: c.deptName, compName: c.compName, duty: c.duty, position: c.position}; },
     readOnlyEndpoints: () => [...READ_ONLY], routes: ROUTES, links: LINKS, searchLabels: SEARCH_LABELS, defaults: DEFAULTS,
   });
