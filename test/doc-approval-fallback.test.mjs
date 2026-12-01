@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../src/live/collector.browser.js', import.meta.url), 'utf8');
 const code = source.slice(source.indexOf('  async function approvalFallback('), source.indexOf('  // Preview of an approval document'));
-const kinds = ['pending', 'deptWaiting', 'distWaiting', 'sendWaiting', 'submitted', 'viewing'];
+const kinds = ['pending', 'deptWaiting', 'distWaiting', 'sendWaiting', 'submitted', 'departmentDocs', 'viewing'];
 const doc = (id, no = '부서-123', date = '20261001', unread = false) => ({docId: id, docNo: no, date, unread});
 const page = (docs = [], total = docs.length) => ({docs, reliableTotal: total, from: '20260101', to: '20261231'});
 function harness(fn = () => page()) {
@@ -50,4 +50,11 @@ test('잘못된 입력을 네트워크 요청 전에 거부하고 기존 미리�
   const h = harness();
   for (const q of [{year:'2026'}, {docNo:'A'}, {docNo:'A',year:'20'}, {docNo:'A',year:'2026',days:0}, {docNo:'A',year:'2026',days:Infinity}]) await assert.rejects(h.run(q), e => e.code === 'BAD_QUERY');
   assert.equal(h.calls.length,0); assert.match(source, /submittedRange, approvalPage, approvalFallback, docPreview/);
+});
+
+test('부서문서함은 전체 번호로 서버 검색하며 다른 기안자의 문서도 찾는다', async () => {
+ const h = harness(kind => page(kind === 'departmentDocs' ? [{...doc('x'), kind:'departmentDocs'}] : []));
+ const r = await h.run({docNo:'부서-123', year:'2026'});
+ assert.equal(r.candidates[0].docId,'x'); assert.equal(h.calls.find(x=>x[0]==='departmentDocs')[2].query,'부서-123');
+ assert.match(source, /riDocFullNum, r\.diDocNum, r\.docNo, r\.riSendDocNum/);
 });

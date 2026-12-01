@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.43.5';
+  const VERSION = '1.43.6';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -24,7 +24,7 @@
   '/schres/rs121A01', '/schres/rs121A04', '/schres/rs121A05', '/schres/rs121A42', '/schres/rs121A49', '/schres/rs121A24', '/schres/rs121A10', '/schres/rs121A08',
     '/mail/mail000A01', '/mail/mail000A03', '/mail/mail003A01', '/mail/mail002A01', '/mail/mail002A37', '/mail/mail002A30', '/ecm/ecm001A07', '/ecm/ecm001A04',
     '/ea/api/getMenuCountInfo', '/ea/ea036A02', '/ea/ea025A04', '/ea/ea023A02', '/ea/ea027A02',
-    '/ea/ea038A09', '/ea/ea038A15',
+    '/ea/ea038A09', '/ea/ea038A15', '/ea/ea033A01',
     '/board/APIHandler/ViewBoardArtList', '/board/APIHandler/getBoardReadCnt',
     '/schres/sc111A02', '/schres/sc111A03', '/gw/APIHandler/gw114A14',
     '/human/common/judgeTimeManagement/getTodayComeLeaveInfo', '/personal/hpd0220/0hr00001', '/human/hrd0410/selectTab2', '/human/hrd1130/0hr00004', '/human/hrd0220/0hr00001',
@@ -58,6 +58,7 @@
     {key: 'distWaiting', label: '배부 대기', menu: '11002700', page: 'UCA3031', api: '/ea/ea023A02', period: 'riArriveDate'},
     {key: 'sendWaiting', label: '발송 대기', menu: '11001700', page: 'UCA3011', api: '/ea/ea027A02', period: 'diWriteDate'},
     {key: 'submitted', label: '내 상신문서', menu: '11000300', page: 'UCA1020', api: '/ea/ea038A09', period: 'diWriteDate', extra: {searchSts: '002'}},
+    {key: 'departmentDocs', label: '부서문서함', menu: '11003600', page: 'UCA4020', api: '/ea/ea033A01', period: 'riRegDate'},
     {key: 'viewing', label: '열람문서', menu: '11000500', page: 'UCA1040', api: '/ea/ea038A15', period: 'rsReceiveDate'},
   ];
 
@@ -248,7 +249,7 @@
       title: mask(r.diTitle, 300), status: str(r.diStatusName || r.rsStatusName || r.rsFlagName, 60), statusCode: str(r.diStatus || r.rsStatus, 10),
       drafter: str(r.diEmpName, 40), drafterDept: str(r.diDeptName, 60), approver: str(r.diKyulJaeUserName, 40),
       sender: str(r.riSendOrgName || r.orgDept || r.riSendDeptName, 100), sendOrg: str(r.riSendOrgName, 60), sendDept: str(r.riSendDeptName, 60), sendDeptCode: str(r.riSendDeptCode, 20),
-      docNo: str(r.riSendDocNum || r.riDocFullNum || r.diDocNum || r.docNo, 60), toDept: str(r.rsDeptName, 60), toEmp: str(r.rsEmpName || r.empName, 40),
+      docNo: str([r.riDocFullNum, r.diDocNum, r.docNo, r.riSendDocNum].find(v => v && String(v).trim() !== '-') || '', 60), toDept: str(r.rsDeptName, 60), toEmp: str(r.rsEmpName || r.empName, 40),
       date: str(r.diWriteDate || r.riArriveDate || r.rsReceiveDate || r.rsReadDate, 25), attachments: num(r.attachCount), comments: num(r.commentCount),
       // 열람문서 rows carry the reader's empSeq in riReadYn once read and '' before.
       unread: r.riReadYn === 'N' || r.readYn === 'N' || r.rsReadYn === 'N' || (kind === 'viewing' && !r.riReadYn),
@@ -1172,13 +1173,13 @@
   }
 
   // Next pages of an approval list (더 보기).
-  async function approvalPage(kind, page = 2, {days = 92, size = 30} = {}) {
+  async function approvalPage(kind, page = 2, {days = 92, size = 30, query = ''} = {}) {
     const def = APPROVAL_LISTS.find(d => d.key === kind);
     if (!def) throw new GwError('BAD_QUERY', `알 수 없는 목록: ${kind}`);
     const ctx = context();
     const now = new Date();
     const from = ymd(addDays(now, -days)), to = ymd(now);
-    const body = {...approvalBase(ctx, from, to, size), page: String(page), nMenuID: def.menu, pageCode: def.page, periodPicker: def.period, sortField: def.period, topSort: def.period, ...(def.extra || {})};
+    const body = {...approvalBase(ctx, from, to, size), page: String(page), nMenuID: def.menu, pageCode: def.page, periodPicker: def.period, sortField: def.period, topSort: def.period, ...(def.extra || {}), ...(kind === 'departmentDocs' && query ? {sAll: query} : {})};
     const raw = await call(def.api, body);
     const {list, total} = firstList(raw);
     // Only an explicit, valid totalCount and an actual list establish completeness.
@@ -1204,7 +1205,7 @@
       const seen = new Set(); let total = null;
       for (let page = 1; page <= maxResults / size; page++) {
         let result;
-        try { result = await approvalPage(key, page, {days, size}); }
+        try { result = await approvalPage(key, page, {days, size, ...(key === 'departmentDocs' ? {query: number} : {})}); }
         catch (e) { info.status = 'error'; info.error = typeof e?.code === 'string' && /^[A-Z_]{1,40}$/.test(e.code) ? e.code : 'ERROR'; break; }
         info.pages++;
         if (!Array.isArray(result?.docs) || !Number.isSafeInteger(result.reliableTotal) || result.reliableTotal < 0) break;
