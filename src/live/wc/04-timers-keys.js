@@ -55,6 +55,7 @@
     }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); openPalette(typing && t.id === 'gsearch' ? t.value : ''); return; }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && !typing) { e.preventDefault(); undo(); return; }
+    if (t.id === 'tdeSubEdit' && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); HOME_ACTS[e.key === 'Enter' ? 'tdSubEditSave' : 'tdSubEditCancel'](); return; }
     if (e.key === 'Escape') {
       if (AUTO.running && $('#recplay')) { e.preventDefault(); recAbort(); toast('재생 중지를 요청했습니다.'); return; }
       if (S.coach) { endCoach(); return; }

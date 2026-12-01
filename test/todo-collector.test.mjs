@@ -266,3 +266,24 @@ test('신규 저장 응답이 불명확하면 같은 제목의 다른 항목을 
   const c = await load({list:[{todoSeq:'td123',todoName:'합성',createDate:'20261127'}], override:p=>p.endsWith('prj001A01')?{resultCode:0,resultData:{}}:undefined});
   await assert.rejects(c.api.todoCreate({title:'합성'}), e => e.code === 'UNKNOWN');
 });
+
+test('완료된 하위 항목 제목만 수정해도 상위 연결·진행률·메모·기간·중요도와 알림을 보존한다', async () => {
+  const detail = {todoLevel: 2, prtSeq: 'td1', todoName: '기존 항목', todoStatus: '2', processRate: 100,
+    startDate: '20261120', endDate: '20261210', contents: '보존 메모', importDegree: '3', dDayYn: 'Y', manHour: '1.25', relWorkSeq: 'work1'};
+  const c = await load({detail});
+  await c.api.todoUpdate('td9', {title: '바뀐 항목'});
+  assert.equal(c.writes().length, 1);
+  const b = c.writes()[0].body;
+  assert.equal(b.todoSeq, 'td9'); assert.equal(b.todoName, '바뀐 항목');
+  assert.equal(b.prtSeq, 'td1'); assert.equal(b.todoLevel, '2'); assert.equal(b.processRate, '100');
+  assert.equal(b.startDate, '20261120'); assert.equal(b.endDate, '20261210'); assert.equal(b.contents, '보존 메모');
+  assert.equal(b.importDegree, '3'); assert.equal(b.dDayYn, 'Y'); assert.equal(b.manHour, '1.25'); assert.equal(b.relWorkSeq, 'work1');
+});
+
+test('하위 항목 제목 수정도 소유·생성 권한과 프로젝트 여부를 검사해 권한 없으면 전송하지 않는다', async () => {
+  for (const denied of [{loginUserTodoOwnerYn: 'N'}, {loginUserTodoCreateYn: 'N'}, {prjSeq: 'p'}]) {
+    const c = await load({detail: {todoLevel: 2, prtSeq: 'td1', ...denied}});
+    await assert.rejects(c.api.todoUpdate('td9', {title: '변경'}));
+    assert.equal(c.writes().length, 0);
+  }
+});

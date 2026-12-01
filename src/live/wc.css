@@ -1315,6 +1315,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .td-tree li:last-child:before{height:19px}
 .td-cl-row,.td-cl-label{display:flex;gap:7px;min-width:0}
 .td-cl-row{align-items:center}
+.td-cl-edit{flex:1;min-width:0}
 .td-cl-label{flex:1;align-items:flex-start;padding:8px;cursor:pointer}
 .td-cl-label:has(:disabled){cursor:default}
 .td-cl.done .td-cl-title{color:var(--muted);text-decoration:line-through}
