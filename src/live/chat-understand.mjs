@@ -463,3 +463,106 @@ export function cuPointSentence(p) {
   return x + '.';
 }
 
+
+// ---------- AI 지시창 판단(v1.45) ----------
+// 지시창에 쓴 한 문장을 어느 일로 보낼지 정한다. 순수 함수: 날짜는 부르는 쪽(parseKoreanDate)이 정한다.
+// 원칙: ① 묻는 말은 실행하지 않고 비서에게 넘긴다("연차 며칠 남았어?"에 연차 신청서를 열지 않는다).
+//       ② 말한 값(시간·방문처·목적·휴가 종류)은 버리지 않고 신청 창에 미리 채운다. 모르는 값은 비워 두고 창에서 묻는다.
+//       ③ 알아듣지 못한 지시는 검색 결과로 떠넘기지 않고 비서에게 넘겨 되묻게 한다.
+// route: overtime | leave | trip | result | plan | pay | chooseDraft | mailConfirm | mailSubmit | sentCheck | chat | search
+// '신청·작성·등록·준비·기안'은 이름으로도 쓰이므로("출장 신청 내역") 하라는 꼴일 때만 지시로 본다.
+const CU_CMD_VERB = /((신청|작성|기안|등록|준비)\s*(해|할|좀|하려|하고|부탁|드려|$)|올려|올릴|올리|써\s*줘|써줘|써\s*주|만들어|넣어|잡아|내\s*줘|쓸게|쓸래|쓰려|쓰고\s*싶|쓸\s*거|낼게|낼래|다녀올|갈게|갑니다|가요|가려|회신해|답장해|답장\s*써|회신\s*써|부탁)/;
+const CU_CMD_ASK = /([?？]\s*$|몇\s*(번|시간|일|건|개|명)|얼마|며칠|언제|누가|누구|어디|무엇|뭐가|뭐\s*있|무슨|어떤|어때|남았|남은|현황|목록|내역|보여|알려|있어\s*$|있나|있니|했나|했지|했는지|했어\s*$|됐나|됐어|인가|일까|맞아|맞나)/;
+const CU_SENT = /(보냈|보낸\s*메일|보낸메일함|보낸\s*함|발송\s*(확인|했|됐)|답장\s*했|회신\s*했|답장했|회신했)/;
+const CU_OVERTIME = /(휴일\s*근무|휴일\s*출근|휴일\s*대체|대체\s*근무|주말\s*(근무|출근)|당직|연장\s*근무|시간\s*외\s*근무|시간외|초과\s*근무|야근|(토|일)요일\s*(에|날)?\s*(근무|출근)|(토|일)\s*근무)/;
+const CU_LEAVE = /(연차|반차|휴가|연가|외출|조퇴|병가|공가)/;
+const CU_TRIP = /출장/;
+const cuCmdNorm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+/** "오후 2시부터 5시까지", "19:00~21:00", "9시~6시" → '14:00~17:00'. 오전·오후가 없으면 근무 시간에 맞춰 읽는다(1~7시는 오후). */
+export function cuCommandTime(text) {
+  const t = cuCmdNorm(text);
+  const hm = t.match(/(\d{1,2}):(\d{2})\s*[~\-–]\s*(\d{1,2}):(\d{2})/);
+  let a, b;
+  if (hm) { a = {ap: '', h: +hm[1], m: +hm[2]}; b = {ap: '', h: +hm[3], m: +hm[4]}; }
+  else {
+    const one = '(오전|오후|아침|저녁|밤)?\\s*(\\d{1,2})\\s*시(?:\\s*(\\d{1,2})\\s*분|\\s*(반))?';
+    const m = t.match(new RegExp(one + '\\s*(?:부터|~|-|–|에서)\\s*' + one));
+    if (!m) return '';
+    a = {ap: m[1] || '', h: +m[2], m: m[3] ? +m[3] : m[4] ? 30 : 0};
+    b = {ap: m[5] || b?.ap || '', h: +m[6], m: m[7] ? +m[7] : m[8] ? 30 : 0};
+    if (!b.ap && a.ap && /오후|저녁|밤/.test(a.ap)) b.ap = '오후';
+  }
+  const to24 = (x, ref) => { let h = x.h; if (/오후|저녁|밤/.test(x.ap) && h < 12) h += 12; else if (!x.ap && h >= 1 && h <= 7) h += 12; if (ref != null && h * 60 + x.m <= ref) h += 12; return h; };
+  const ha = to24(a), sa = ha * 60 + a.m, hb = to24(b, sa);
+  if (ha > 23 || hb > 24 || a.m > 59 || b.m > 59 || hb * 60 + b.m <= sa) return '';
+  const p = n => String(n).padStart(2, '0');
+  return `${p(ha)}:${p(a.m)}~${p(hb)}:${p(b.m)}`;
+}
+const CU_TRIP_SKIP = /^(오늘|내일|모레|글피|이번|다음|다다음|지난|저번|이번주|다음주|다다음주|지난주|저번주|금주|차주|주|월요일|화요일|수요일|목요일|금요일|토요일|일요일|오전|오후|아침|저녁|하루|종일|관내|관외|출장|신청|신청해|신청해줘|좀|해줘|해|줘|올려|올려줘|다녀올게|다녀올게요|다녀옵니다|갈게|갈게요|가요|갑니다|가려고|예정|있어|있어요|으로|로|에|부터|까지|에서|건|및|와|과|차|차량|관용차|관용차량|대중교통|자차|\d.*|[가-힣]*요일)$/;
+const cuTripPlace = w => String(w || '').replace(/(에서|으로|에|로|까지)$/, '');
+/** 출장 지시에서 방문처·목적을 뽑는다. "부천시청 출장 청년정책 협의", "관외출장 서울 교육 참석". */
+export function cuCommandTrip(text) {
+  const t = cuCmdNorm(text).replace(/[?.!,]/g, ' ').replace(/(오전|오후|아침|저녁|밤)?\s*\d{1,2}\s*시(\s*\d{1,2}\s*분|\s*반)?\s*(부터|까지|~|-)?/g, ' ').replace(/\d{1,2}:\d{2}\s*[~\-–]?\s*(\d{1,2}:\d{2})?/g, ' ').replace(/\d{1,2}\s*월\s*\d{1,2}\s*일/g, ' ');
+  const words = t.split(/\s+/).filter(Boolean);
+  const i = words.findIndex(w => /출장/.test(w));
+  if (i < 0) return {visit: '', purpose: ''};
+  const ok = w => w && w.length >= 2 && !CU_TRIP_SKIP.test(w);
+  let visit = '', rest = [];
+  const before = words.slice(0, i).filter(ok), after = words.slice(i + 1).filter(ok);
+  const own = words[i].replace(/(관내|관외)?출장.*$/, '');
+  if (ok(own)) visit = cuTripPlace(own);
+  else if (before.length) visit = cuTripPlace(before[before.length - 1]);
+  if (!visit && after.length) { visit = cuTripPlace(after[0]); rest = after.slice(1); } else rest = after;
+  const purpose = rest.map(w => w.replace(/(하러|하려고|하려|하기|차|때문에|위해|위해서|으로|로)$/, '')).filter(w => w.length >= 2 && !CU_TRIP_SKIP.test(w)).join(' ');
+  return {visit: visit.slice(0, 40), purpose: purpose.slice(0, 60)};
+}
+export function cuCommandRoute(text, {intent = null} = {}) {
+  const t = cuCmdNorm(text);
+  const route = (r, why, preset = {}) => ({route: r, why, preset});
+  if (!t) return route('chat', 'empty');
+  const ask = CU_CMD_ASK.test(t), verb = CU_CMD_VERB.test(t);
+  const question = ask && !verb;
+  // 보낸메일함 확인: "보냈는지 확인", "답장했나?"
+  if (CU_SENT.test(t) && (ask || /확인|검증/.test(t)) && !/(답장|회신)\s*(을|를)?\s*(써|작성)|회신문/.test(t)) return route('sentCheck', 'sent');
+  // 회신문 쓰기는 근태 낱말(시간외 등)이 들어 있어도 메일 일이다: "시간외 확인 회신문 작성"
+  const mailWrite = /회신문|(답장|회신)\s*(을|를)?\s*(써|작성|해\s*줘|해줘|보내)/.test(t);
+  if (mailWrite && !question) {
+    if (/(자료|제출|첨부)/.test(t)) return route('mailSubmit', 'mail-submit');
+    if (/(확인|잘\s*받|수신)/.test(t)) return route('mailConfirm', 'mail-confirm');
+    return route('chat', 'mail-reply-ai');
+  }
+  // 근태: 묻는 말이면 비서에게(남은 연차, 출장 횟수, 근무 시간)
+  const ot = CU_OVERTIME.test(t), lv = CU_LEAVE.test(t), tr = CU_TRIP.test(t);
+  if ((ot || lv || tr) && question) return route('chat', 'attendance-question');
+  if (lv && (!ot || /(대체|보상)\s*휴가/.test(t)) && !tr) {
+    const kinds = ['오전반차', '오후반차', '대체휴가', '보상휴가', '외출', '조퇴', '연차'];
+    const flat = t.replace(/\s+/g, '');
+    const kind = kinds.find(k => flat.includes(k)) || (/반차/.test(flat) ? '' : /휴가|연가/.test(flat) ? '연차' : '');
+    return route('leave', 'leave', {kind, time: /외출|조퇴/.test(flat) ? cuCommandTime(t) : ''});
+  }
+  if (ot) {
+    const holiday = /(휴일|주말|토요일|일요일|토\s*근무|일\s*근무|당직|대체\s*근무)/.test(t);
+    return route('overtime', 'overtime', {kind: holiday ? '휴일근무' : '연장근무', time: cuCommandTime(t), pay: /보상/.test(t) ? '보상' : ''});
+  }
+  if (tr && !/(결과|실적)\s*(보고)?/.test(t)) {
+    const {visit, purpose} = cuCommandTrip(t);
+    return route('trip', 'trip', {kind: /관외/.test(t) ? '관외' : /관내/.test(t) ? '관내' : '', time: cuCommandTime(t), visit, purpose});
+  }
+  // 기안: 결과보고 > 지급·품의·지출결의 > 계획서. "결과보고 안 한 계획서"는 결과보고를 고르는 화면이 답이다.
+  const draftVerb = verb || /(올려|작성|기안|써|만들)/.test(t);
+  if (/(결과\s*보고|결과보고서|실적\s*보고|운영\s*결과|참가\s*결과)/.test(t) && (draftVerb || /안\s*(한|올린|쓴)|없는|빠진/.test(t))) return route('result', 'result');
+  if (/(결과|실적)/.test(t) && /(기안|보고서|문서)/.test(t) && draftVerb && !question) return route('result', 'result');
+  if (/(지급\s*(건의|품의|결의|의뢰)|품의서?|지출\s*결의|결의서|구입\s*(과\s*)?지출)/.test(t) && draftVerb && !question) return route('pay', 'pay');
+  if (/(운영\s*계획|사업\s*계획|참가\s*계획|추진\s*계획|계획서|계획\s*\(안\)|계획안)/.test(t) && draftVerb && !question) return route('plan', 'plan');
+  if (/(기안|보고서|문서)\s*(을|를)?\s*(작성|써|올려|만들|해)/.test(t) && !question) return route('chooseDraft', 'draft-kind-unknown');
+  // 메일 회신: 정해진 문구(확인·자료 제출)는 지시창에서, 그 밖의 답장은 비서의 AI 초안으로
+  if (/(답장|회신)/.test(t) && !question) {
+    if (/(자료|제출|첨부)/.test(t)) return route('mailSubmit', 'mail-submit');
+    if (/(확인\s*회신|확인했|잘\s*받|수신\s*확인|확인\s*(답장|메일))/.test(t)) return route('mailConfirm', 'mail-confirm');
+    return route('chat', 'mail-reply-ai');
+  }
+  if (/(찾아\s*줘|찾아줘|검색)/.test(t) && !(intent && intent.tool)) return route('search', 'search');
+  // 낱말 한두 개만 쓴 것은 찾는 말이다("복무규정", 사람 이름). 문장인데 알아듣지 못한 것만 비서에게 넘겨 되묻게 한다.
+  if (!(intent && intent.tool) && !ask && !verb && t.split(' ').length <= 2) return route('search', 'keyword');
+  return route('chat', intent && intent.tool ? 'chat-tool' : 'unknown');
+}

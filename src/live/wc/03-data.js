@@ -12,7 +12,16 @@
       const returnedOwner = raw?.principal && String(raw.principal.empSeq || raw.principal.loginId || '').replace(/[^0-9A-Za-z_-]/g, '');
       if (getUserKey() !== refreshOwner || (returnedOwner && refreshOwner !== 'default' && returnedOwner !== refreshOwner)) { S.error = '계정이 변경되어 이전 조회 결과를 폐기했습니다. 다시 새로고침해 주세요.'; S.raw = null; S.a = null; discarded = true; }
       else { deferRender = silent && isUserBusy(); ingest(raw, {deferBudgetInvalidation: deferRender}); loadForms(); }
-    } catch (e) { S.error = e && e.message || String(e); logError('자료 읽기', S.error); }
+      S.notLoadedTries = 0;
+    } catch (e) {
+      S.error = e && e.message || String(e);
+      // 그룹웨어 화면이 아직 다 뜨지 않았을 때(APP_NOT_LOADED)는 오류로 남기지 않고 잠시 뒤 조용히 다시 읽는다(최대 3번).
+      if (e && e.code === 'APP_NOT_LOADED' && (S.notLoadedTries || 0) < 3) {
+        S.notLoadedTries = (S.notLoadedTries || 0) + 1;
+        S.error = '그룹웨어 화면이 뜨기를 기다리는 중입니다. 잠시 뒤 다시 읽습니다.';
+        setTimeout(() => { if (getUserKey() === refreshOwner) refresh({silent: true}); }, 2500 * S.notLoadedTries);
+      } else logError('자료 읽기', S.error);
+    }
     finally { S.loading = false; }
     if (discarded) { render(); renderHead(); return; }
     if (announce) {

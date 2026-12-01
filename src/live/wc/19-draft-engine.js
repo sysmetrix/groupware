@@ -238,14 +238,30 @@
     if (!guardLive(guard)) return guardStopped();
     const dlg = dlgOf(d);
     if (!dlg) return {ok: false, detail: '기록물철 선택창이 열리지 않았습니다'};
-    const leaf = [...dlg.querySelectorAll('*')].find(el => el.children.length === 0 && (el.innerText || '').trim() === name);
-    if (!leaf) { if (!guardLive(guard)) return guardStopped(); [...dlg.querySelectorAll('button')].find(b => /닫기|취소/.test(b.innerText))?.click(); return {ok: false, detail: `기록물철 “${name}”${typeof R === 'object' && R && typeof R.cuJosa === 'function' ? R.cuJosa(String(name), '을를').slice(-1) : '을(를)'} 목록에서 찾지 못했습니다`}; }
+    // 지난 문서의 기록물철은 "상위 > 이름"이나 "이름(5년)"으로 남아 있다. 마지막 이름으로 맞추고, 같은 이름이 여럿이면 고르지 않는다(R.binderMatch).
+    const hasMatch = typeof R === 'object' && R && typeof R.binderMatch === 'function';
+    // 접힌 트리의 숨은 복사본은 두 번 눌러도 반응이 없으므로 화면에 보이는 항목만 후보로 삼는다
+    const leaves = [...dlg.querySelectorAll('*')].filter(el => el.children.length === 0 && (el.innerText || '').trim() && (typeof el.getClientRects !== 'function' || el.getClientRects().length > 0));
+    const hit = hasMatch ? R.binderMatch(name, leaves.map(el => el.innerText)) : {index: leaves.findIndex(el => el.innerText.trim() === name), why: ''};
+    const leaf = hit.index >= 0 ? leaves[hit.index] : null;
+    if (!leaf) {
+      if (!guardLive(guard)) return guardStopped();
+      [...dlg.querySelectorAll('button')].find(b => /닫기|취소/.test(b.innerText))?.click();
+      const nm = hasMatch ? R.binderKey(name) || String(name) : String(name);
+      if (hit.why === 'ambiguous') return {ok: false, detail: `같은 이름의 기록물철(“${nm}”)이 여럿 있어 고르지 않았습니다(직접 선택)`};
+      return {ok: false, detail: `기록물철 “${nm}”${typeof R === 'object' && R && typeof R.cuJosa === 'function' ? R.cuJosa(nm, '을를').slice(-1) : '을(를)'} 목록에서 찾지 못했습니다`};
+    }
     if (!guardLive(guard)) return guardStopped();
     leaf.dispatchEvent(new f.contentWindow.MouseEvent('dblclick', {bubbles: true}));
     await waitFor(() => !dlgOf(d), 3000);
     if (!guardLive(guard)) return guardStopped();
+    // 선택창이 그대로면 고르기가 반영되지 않은 것이다. 칸에 남은 예전 값을 성공으로 읽지 않는다.
+    if (dlgOf(d)) return {ok: false, detail: '기록물철 선택이 반영되지 않았습니다(선택창이 닫히지 않음, 직접 선택)'};
     const val = (inp.value || '').trim();
-    return {ok: val === name || val.replace(/\(\d+년\)$/, '') === name, detail: val || '(비어 있음)'};
+    const same = hasMatch ? !!val && R.binderKey(val) === R.binderKey(name) : val === name || val.replace(/\(\d+년\)$/, '') === name;
+    // 선택창 항목에는 상위 분류가 보이지 않아 이름으로만 골랐다. 지난 문서에 상위 분류가 있었으면 함께 알린다.
+    const parent = String(name).includes('>') ? String(name).split(/\s*>\s*/).slice(0, -1).join(' > ') : '';
+    return {ok: same, detail: (val || '(비어 있음)') + (same && parent && hit.why !== 'exact' ? ` · 지난 문서의 상위 분류 “${parent}”와 같은지 화면에서 확인하세요` : '')};
   }
 
   // 내 결재라인 '기본'을 그대로 적용 (임의로 결재자를 고르지 않는다)
