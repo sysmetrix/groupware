@@ -287,3 +287,11 @@ test('하위 항목 제목 수정도 소유·생성 권한과 프로젝트 여�
     assert.equal(c.writes().length, 0);
   }
 });
+
+test('기존 ToDo 첨부 이름과 열기 주소: 전체 대조 후 제공하며 불완전하면 실패', async () => {
+  const x = await load({detail:{fileCount:2,fileList:[{fileSn:'1',originalFileName:'계획서.hwp'},{fileSn:'2',originalFileName:'자료.pdf'}]}, override:(p)=>p.endsWith('ecm001A04')?{resultCode:0,resultData:{list:[{fileSn:'1',fileId:'fileABC123'},{fileSn:'2',fileId:'fileDEF456'}]}}:undefined});
+  const result=await x.api.todoAttachments('td9');
+  assert.equal(result.length,2); assert.equal(result[0].name,'계획서.hwp'); assert.match(result[0].url,/uid=fileABC123/); assert.equal(x.writes().length,0);
+  const bad=await load({detail:{fileCount:2,fileList:[{fileSn:'1'},{fileSn:'2'}]},override:p=>p.endsWith('ecm001A04')?{resultCode:0,resultData:{list:[{fileSn:'2',fileId:'fileDEF456'},{fileSn:'1',fileId:'fileABC123'}]}}:undefined});
+  await assert.rejects(bad.api.todoAttachments('td9'),/첨부/); assert.equal(bad.writes().length,0);
+});
