@@ -124,6 +124,7 @@
 <p class="muted">${t.due ? `기간 ${esc(todoPeriod(t))} · ${esc(todoDdayText(t.due))}` : '기한 없음'}</p>
 ${t.memo ? `<div class="td-ro-memo">${esc(t.memo).replace(/\n/g, '<br>')}</div>` : ''}
 ${(t.checklist || []).length ? `<div class="td-sec"><h3>하위 ToDo <span class="muted">${t.checklist.filter(c => c.done).length}/${t.checklist.length}</span></h3>${t.checklist.map(c => `<div class="td-cl ${c.done ? 'done' : ''}"><span>${c.done ? '✓ ' : ''}${esc(c.title)}</span></div>`).join('')}</div>` : ''}
+<div class="td-sec td-attachments"><h3>첨부파일</h3><div id="tdeExistingFiles" aria-live="polite">${todoExistingFilesHtml(t)}</div></div>
 ${todoCommentsHtml(t)}
 ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeRateV">${Number(t.rate) || 0}%</b><input class="td-range" type="range" id="tdeRate" min="0" max="100" step="10" value="${Number(t.rate) || 0}"></label><div class="acts td-ed-acts"><button class="btn" data-act="tdToggle" data-id="${esc(t.id)}">${t.done ? '끝냄 취소' : '끝냄'}</button></div></div>` : '<p class="muted">내가 담당자가 아니어서 여기서는 바꿀 수 없습니다.</p>'}
 <div class="acts td-ed-acts"><button class="btn" data-act="openUrl" data-url="${esc(GW.todoLink ? GW.todoLink(t.id) : '')}" data-title="그룹웨어 ToDo">${ic('ext')}그룹웨어에서 보기</button><button class="btn" data-act="tdCopyLink" data-id="${esc(t.id)}">링크 복사</button></div>

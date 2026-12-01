@@ -332,6 +332,12 @@ ${legacy.length ? `<div class="box warn td-legacy">이 PC에만 저장된 예전
     const names = (TD.edFiles || []).map(f => f.name).join(', ');
     return esc((t?.files ? '기존 첨부 ' + t.files + '개를 유지합니다. ' : '') + (names ? '추가 예정: ' + names : '여러 파일을 선택할 수 있습니다.') + ' 저장할 때 업로드합니다.');
   }
+  function todoExistingFilesHtml(t) {
+    const f = TD.fileView;
+    if (!f || f.id !== t.id || f.loading) return '<p class="muted td-hint">첨부 목록을 불러오는 중…</p>';
+    if (f.error) return '<p class="err td-hint">첨부 목록을 확인하지 못했습니다. 그룹웨어에서 확인하세요.</p>';
+    return f.files.map(x => `<button class="td-file-row" data-act="tdFileOpen" data-url="${esc(x.url)}" data-title="${esc(x.name)}">${ic('clip')}<span>${esc(x.name)}</span><span>열기 ↗</span></button>`).join('') || '<p class="muted td-hint">첨부파일이 없습니다.</p>';
+  }
   function todoEditorHtml() {
     const isNew = TD.sel === 'new';
     const t = isNew ? (TD.draft || {title: '', due: '', important: false, memo: '', meta: {}, checklist: []}) : todoFind(TD.sel);
@@ -354,7 +360,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
 <p class="muted td-hint">반복 할 일은 끝냄으로 표시하면 다음 회차가 그룹웨어 ToDo에 생깁니다. 주말·휴일이면 앞 평일로 당깁니다.</p></details>
 <label class="td-f">투입공수 (시간)<input class="inp" id="tdeHours" inputmode="decimal" placeholder="예: 1.5" value="${esc(isNew ? '' : TD.hours?.id === t.id ? TD.hours.value : '')}" ${!isNew && TD.hours?.id !== t.id ? 'disabled' : ''}></label>
 <label class="td-f">메모<textarea class="inp td-memo" id="tdeMemo" rows="4">${esc(t.memo || '')}</textarea></label>
-<div class="td-sec"><h3>첨부파일</h3><label class="td-f">추가할 파일<input class="inp" type="file" multiple id="tdeFiles" ${TD.saving ? 'disabled' : ''}></label><p class="muted td-hint" id="tdeFilesHint" aria-live="polite">${todoFilesHint(t)}</p></div>
+<div class="td-sec td-attachments"><h3>첨부파일</h3><div id="tdeExistingFiles" aria-live="polite">${isNew ? '' : todoExistingFilesHtml(t)}</div><div class="td-file-picker"><label class="td-file-button" for="tdeFiles">${ic('clip')} 파일 선택</label><input type="file" aria-label="추가할 파일" multiple id="tdeFiles" ${TD.saving ? 'disabled' : ''}><p class="muted td-hint" id="tdeFilesHint" aria-live="polite">${todoFilesHint(t)}</p></div></div>
 <div class="td-sec" id="tdeCl">${todoChecklistHtml(t, isNew)}</div>
 <details class="td-sec td-more" ${b && b.c ? 'open' : ''}><summary>예산 연결</summary>${opts.length ? `<label class="td-f">사업·세목<select class="inp" id="tdeBud"><option value="">연결 안 함</option>${opts.map(o => `<option value="${esc(o.v)}" ${o.v === bv ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label><div class="td-f2"><label class="td-f">집행 예정 금액(원)<input class="inp" id="tdeAmt" inputmode="numeric" value="${b && b.a ? won(b.a) : ''}" placeholder="예: 300,000"></label><div class="td-f">집행 예정일${todoDateField('tdeBudDate', (b && b.d) || '', '집행 예정일')}</div></div>${b && b.pd ? `<p class="muted">근거 계획서 ${esc(b.pd)}${b.pt ? ' · ' + esc(String(b.pt).slice(0, 40)) : ''}</p>` : ''}${b && Array.isArray(b.m) && b.m.length ? `<p class="muted">짝지은 결의 ${b.m.length}건 · ${won(b.m.reduce((s, x) => s + (Number(x.a) || 0), 0))}원${b.st === 'done' ? ' · 집행됨' : ''}</p>` : ''}<p class="muted td-hint">금액을 넣으면 예산 집행 화면의 '집행 계획' 예상 집행률에 더해집니다.</p>` : `<p class="muted">예산 집행 화면에서 내 관심 사업을 저장하면 여기서 세목을 고를 수 있습니다. ${(S.settings.budget || []).length ? '<span class="spin"></span> 세목을 불러오는 중…' : ''}</p>`}</details>
 <details class="td-sec td-more" ${ln.length ? 'open' : ''}><summary>문서·메일 연결</summary><div id="tdeLn">${todoLinksHtml(t)}</div></details>${!isNew && typeof todoCommentsHtml === 'function' ? todoCommentsHtml(t) : ''}
@@ -447,7 +453,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     if (editor) editor.inert = false;
     TD.saving = false; TD.dirty = !r.ok || !!r.remaining?.length; TD.uncertain = !!r.uncertain; if (r.ok) { TD.edMeta = null; TD.edFiles = null; if (!TD.cached && !TD.err && TD.complete && todoFind(TD.sel)) TD.editBase = {...todoFind(TD.sel)}; }
     if (r.ok && !TD.editBase && TD.sel !== 'new') { TD.subRecovery ||= []; TD.subAddError ||= '저장된 할 일을 다시 읽지 못했습니다. 목록을 확인해 주세요.'; TD.dirty = true; }
-    if (r.ok) { toast(r.text || '그룹웨어 ToDo에 저장했습니다.'); }
+    if (r.ok) { todoLoadFiles(TD.sel); toast(r.text || '그룹웨어 ToDo에 저장했습니다.'); }
     else { if (picker) picker.disabled = false; toast(r.text); }
     if (S.view === 'mytodo') { if (r.ok) { renderMain(); $('#tdEd [data-act=tdSave]')?.focus(); } else if (saveButton) { saveButton.disabled = false; saveButton.textContent = '저장'; } }
   }
@@ -479,13 +485,22 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     if (!items.length) { e.preventDefault(); ed.focus(); }
     else if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === items.length - 1)) { e.preventDefault(); items[e.shiftKey ? items.length - 1 : 0].focus(); }
   }
+  function todoLoadFiles(id) {
+    if (!id || id === 'new' || !todoGwOk()) return;
+    const owner = currentKey, generation = {}, request = TD.fileView = {id, loading: true, generation};
+    Promise.resolve().then(() => GW.todoAttachments(id)).then(files => { if (currentKey !== owner || TD.sel !== id || TD.fileView !== request) return; TD.fileView = {id, files, generation}; const box = $('#tdeExistingFiles'); if (box) box.innerHTML = todoExistingFilesHtml(todoFind(id)); }).catch(() => { if (currentKey !== owner || TD.sel !== id || TD.fileView !== request) return; TD.fileView = {id, error: true, generation}; const box = $('#tdeExistingFiles'); if (box) box.innerHTML = todoExistingFilesHtml(todoFind(id)); });
+  }
   function todoOpen(id) {
     if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean) || (TD.sel === id && TD.dirty)) return;
     if ((TD.dirty || TD.subEdit) && TD.sel && TD.sel !== id && !confirm('고치던 내용이 저장되지 않았습니다. 버리고 다른 할 일을 열까요?')) return;
     if (!TD.sel) { const active = root.activeElement; todoReturnFocus = {element: active, act: active?.dataset?.act, id: active?.dataset?.id}; window.addEventListener('keydown', todoWorkspaceKey, true); todoMainObserver = new MutationObserver(() => { if (S.view !== 'mytodo' || !TD.sel) todoCleanupWorkspace(); }); const main = $('#main'); if (main) todoMainObserver.observe(main, {childList: true}); }
     if (id === 'new' && TD.pendingDraft) { TD.draft = TD.pendingDraft; TD.pendingDraft = null; }
-    todoSubEditEnd(); TD.sel = id; TD.subDraft = ''; TD.subAddError = ''; TD.subRecovery = null; TD.subAddUncertain = false; TD.uncertain = false; TD.editBase = id === 'new' ? null : {...todoFind(id)}; TD.edFiles = null; TD.dirty = false; TD.linkOpen = false; TD.linkQ = ''; TD.edMeta = null; TD.hours = null;
-    if (id !== 'new' && todoGwOk()) GW.todoDetail(id).then(d => { if (TD.sel !== id) return; TD.hours = {id, value: String(d.manHour ?? '')}; const el = $('#tdeHours'); if (el && !el.dataset.changed) { el.value = TD.hours.value; el.disabled = false; } }).catch(() => { if (TD.sel === id) toast('투입공수를 불러오지 못했습니다. 다른 내용은 그대로 확인할 수 있습니다.'); });
+    todoSubEditEnd(); TD.sel = id; TD.subDraft = ''; TD.subAddError = ''; TD.subRecovery = null; TD.subAddUncertain = false; TD.uncertain = false; TD.editBase = id === 'new' ? null : {...todoFind(id)}; TD.edFiles = null; TD.dirty = false; TD.linkOpen = false; TD.linkQ = ''; TD.edMeta = null; TD.hours = null; TD.fileView = {id, loading: true};
+    if (id !== 'new' && todoGwOk()) {
+      todoLoadFiles(id);
+      const owner = currentKey, request = TD.fileView;
+      GW.todoDetail(id).then(d => { if (currentKey !== owner || TD.sel !== id || TD.fileView !== request && TD.fileView?.generation !== request.generation) return; TD.hours = {id, value: String(d.manHour ?? '')}; const el = $('#tdeHours'); if (el && !el.dataset.changed) { el.value = TD.hours.value; el.disabled = false; } }).catch(() => { if (currentKey === owner && TD.sel === id && TD.fileView?.generation === request.generation) toast('투입공수를 불러오지 못했습니다. 다른 내용은 그대로 확인할 수 있습니다.'); });
+    }
     if (typeof bpEnsurePinnedRows === 'function') bpEnsurePinnedRows().then(() => { if (S.view === 'mytodo' && TD.sel && !TD.dirty) todoRerenderEditor(); });
     if (S.view !== 'mytodo') go('mytodo'); else renderMain();
     setTimeout(() => { const ed = $('#tdEd'); if (ed) ((id === 'new' && $('#tdeTitle')) || ed.querySelector('[data-act=tdClose]') || ed).focus(); }, 30);
@@ -552,6 +567,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   HOME_ACTS.tdAdd = () => todoQuickAdd();
   HOME_ACTS.tdNew = () => { const q = ($('#tdQuick') || {}).value || ''; const sp = todoSplitQuick(q); const sel = ($('#tdQuickImp') || {}).value || '0'; const picked = ($('#tdQuickDue') || {}).value || ''; const due = ($('#tdQuickDue') || {}).dataset?.userSet ? picked : sp.due || today(); TD.pendingDraft = {title: sp.title, due, start: sp.due === due && sp.start ? sp.start : due, imp: sel !== '0' ? sel : sp.imp || '0', memo: '', meta: {}, checklist: []}; todoOpen('new'); TD.pendingDraft = null; };
   HOME_ACTS.tdSel = (el) => todoOpen(el.dataset.id);
+  HOME_ACTS.tdFileOpen = el => openWindow(el.dataset.url);
   HOME_ACTS.tdExpand = el => {
     const id = el.dataset.id, item = el.closest('.td-with-tree'), panel = item?.querySelector('.td-tree');
     if (!panel) return;
