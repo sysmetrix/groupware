@@ -183,7 +183,6 @@ export function gsyncMatch(item, existing) {
     const rs = gsMin(r.from), re = gsMin(r.to);
     return rs === is || (re !== null && ie !== null && rs < ie && re > is);
   };
-  const timeSame = r => is !== null && gsMin(r.from) === is && (ie === null || !r.to || gsMin(r.to) === ie);
   if (item.source === 'deadline') {
     const core = String(item.title).replace(/^\[마감\]\s*/, '').replace(/\s+/g, '').slice(0, 10);
     const has = r => core.length >= 4 && String(r.title).replace(/\s+/g, '').includes(core);
@@ -194,7 +193,7 @@ export function gsyncMatch(item, existing) {
     ? recs.find(r => inLayer(r) && gsyncKindOfTitle(r.title) === item.kind && timeExact(r))
     : null;
   if (ex) return {level: 'exact', title: ex.title, cal: ex.cal};
-  const sim = recs.find(r => (inLayer(r) && gsyncKindOfTitle(r.title) === item.kind && timeOverlap(r)) || (gsyncKindOfTitle(r.title) === item.kind && timeOverlap(r) && gsyncKindOfTitle(r.title)) || (inLayer(r) && timeSame(r)));
+  const sim = recs.find(r => gsyncKindOfTitle(r.title) === item.kind && timeOverlap(r));
   return sim ? {level: 'similar', title: sim.title, cal: sim.cal} : {level: 'none'};
 }
 

@@ -17,13 +17,14 @@ const SETX_LIMITS = {str: 300, list: 200};
 const setxPlain = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const setxStr = (v, n = SETX_LIMITS.str) => typeof v === 'string' ? v.slice(0, n) : '';
 const setxBool = v => typeof v === 'boolean';
+const setxNum = v => typeof v === 'number' || (typeof v === 'string' && !!v.trim());
 const setxCalId = v => typeof v === 'string' && v.length <= 200 && /^[A-Za-z0-9._#+\-]+@[A-Za-z0-9._\-]+$/.test(v);
 const setxColor = v => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
 
 // 각 키의 검증·정리 규칙. 정리된 값을 돌려주고, 형식이 맞지 않으면 undefined(= 건너뜀).
 const SETX_RULES = {
-  roles: v => setxPlain(v) ? Object.fromEntries(['deptReceiver', 'distributor', 'sender'].filter(k => setxBool(v[k])).map(k => [k, v[k]])) : undefined,
-  urgentWords: v => Array.isArray(v) ? v.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 40)).slice(0, 50) : undefined,
+  roles: v => setxPlain(v) && ['deptReceiver', 'distributor', 'sender'].every(k => v[k] === undefined || setxBool(v[k])) ? Object.fromEntries(['deptReceiver', 'distributor', 'sender'].filter(k => setxBool(v[k])).map(k => [k, v[k]])) : undefined,
+  urgentWords: v => Array.isArray(v) && v.every(x => typeof x === 'string') ? v.filter(x => x.trim()).map(x => x.trim().slice(0, 40)).slice(0, 50) : undefined,
   rel: v => {
     if (!setxPlain(v)) return undefined;
     const lst = a => {
@@ -34,20 +35,20 @@ const SETX_RULES = {
     const mute = lst(v.mute), mine = lst(v.mine);
     return mute && mine ? {mute, mine} : undefined;
   },
-  refreshMin: v => [0, 3, 5, 10, 30].includes(Number(v)) ? Number(v) : undefined,
+  refreshMin: v => setxNum(v) && [0, 3, 5, 10, 30].includes(Number(v)) ? Number(v) : undefined,
   notify: v => setxBool(v) ? v : undefined,
   fontSize: v => ['s', 'm', 'l', 'xl'].includes(v) ? v : undefined,
   theme: v => ['light', 'dark'].includes(v) ? v : undefined,
-  budget: v => Array.isArray(v) && v.every(b => setxPlain(b) && typeof b.project === 'string' && /^[A-Za-z0-9가-힣]+$/.test(b.project)) ? v.slice(0, 30).map(b => ({project: b.project, filter: setxStr(b.filter, 60), label: setxStr(b.label, 60)})) : undefined,
-  mailCount: v => [50, 100, 200].includes(Number(v)) ? Number(v) : undefined,
-  days: v => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 120 ? Number(v) : undefined,
+  budget: v => Array.isArray(v) && v.every(b => setxPlain(b) && typeof b.project === 'string' && /^[A-Za-z0-9가-힣]+$/.test(b.project)) ? v.map(b => ({project: b.project, filter: setxStr(b.filter, 60), label: setxStr(b.label, 60)})) : undefined,
+  mailCount: v => setxNum(v) && [50, 100, 200].includes(Number(v)) ? Number(v) : undefined,
+  days: v => setxNum(v) && Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 120 ? Number(v) : undefined,
   navMore: v => setxBool(v) ? v : undefined,
   chatSave: v => setxBool(v) ? v : undefined,
   gcal: v => {
     if (!setxPlain(v)) return undefined;
     const out = {};
     if (v.email !== undefined) { if (!setxCalId(v.email)) return undefined; out.email = v.email; }
-    const cals = v.cals || (Array.isArray(v.extra) ? v.extra.map(id => ({id})) : []);
+    const cals = v.cals !== undefined ? v.cals : (Array.isArray(v.extra) ? v.extra.map(id => ({id})) : v.extra === undefined ? [] : undefined);
     if (!Array.isArray(cals)) return undefined;
     const seen = new Set(); out.cals = [];
     for (const x of cals) {

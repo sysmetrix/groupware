@@ -70,3 +70,129 @@ test('late booking response cannot write into a different account state',async()
   assert.match(sync,/aria-controls/); assert.match(source,/aria-live="polite"/);assert.match(gcal,/aria-describedby="gcalHelp"/);
   new vm.Script('(function(){'+sync+'})');new vm.Script('(function(){'+gcal+'})');
 });
+
+test('대조 재시도 실패와 전부 미확인은 이전 성공을 덮어쓰지 않는다', async () => {
+  const code = readFileSync(new URL('../src/live/wc/34-gsync.js', import.meta.url), 'utf8');
+  for (const responses of [
+    [{ok:true,account:'a@example.com',accountVerified:true,days:{'20261115':[]}}, {ok:false,error:'timeout'}],
+    [{ok:true,account:'a@example.com',accountVerified:true,days:{'20261115':null}}, {ok:true,account:'a@example.com',accountVerified:true,days:{'20261115':null}}, {ok:true,account:'a@example.com',accountVerified:true,days:{'20261115':null}}],
+  ]) {
+    const previous = {at:1,dates:['20261114'],records:[],unknownDates:[]};
+    let saved=previous, writes=0, n=0;
+    const ctx = {S:{settings:{gcal:{email:'a@example.com'}},appsC:{user:'u',data:{}},open:false},currentKey:'u',HOME_ACTS:{},
+      store:{get:()=>saved,set:(_k,v)=>{saved=v;writes++}}, renderMain:()=>{},toast:()=>{},
+      document:{documentElement:{getAttribute:()=> '1'}},
+      gcalList:()=>[], R:{gsyncNeedDates:()=>['20261115'],gsyncNormalizeExisting,gsyncPlan:()=>({items:[{state:'unverified'}],counts:{}})}};
+    vm.createContext(ctx);
+    vm.runInContext(code+'\ngsyncRead = async () => responses.shift(); this.run = gsyncCompare; this.state = gsyncState; this.stale = gsyncIsStale;',Object.assign(ctx,{responses}));
+    await ctx.run();
+    assert.equal(writes,0); assert.equal(saved,previous); assert.match(ctx.state().err,/이번 조회/);
+    assert.equal(ctx.stale({compared:true,comparedAt:NaN}),true);
+  }
+});
+
+test('대조 성공 시 확인 범위와 미확인 날짜를 따로 저장한다', async () => {
+  const code=readFileSync(new URL('../src/live/wc/34-gsync.js',import.meta.url),'utf8'); let saved, n=0;
+  const ctx={S:{settings:{gcal:{email:'a@example.com'}},appsC:{user:'u',data:{}},open:false},currentKey:'u',HOME_ACTS:{},
+    store:{get:()=>saved,set:(_k,v)=>{saved=v;return true}},renderMain:()=>{},toast:()=>{},document:{documentElement:{getAttribute:()=> '1'}},
+    gcalList:()=>[], R:{gsyncNeedDates:items=>items.length?['20261115','20261116']:[],gsyncNormalizeExisting,gsyncPlan:()=>({items:[],counts:{}})}};
+  vm.createContext(ctx);vm.runInContext(code+"\ngsyncGet = existing => ({items: existing ? [] : [{}], counts:{}}); gsyncRead = async () => ({ok:true,account:'a@example.com',accountVerified:true,days:{'20261115':[],'20261116':null}}); this.run=gsyncCompare; this.datesText=gsyncDatesText;",ctx);
+  await ctx.run(); assert.deepEqual(saved.dates,['20261115']);assert.deepEqual(saved.unknownDates,['20261116']);assert.ok(saved.at>0);assert.equal(ctx.datesText(saved.dates),'20261115');
+});
+
+test('여러 pass에서 계정 변경과 계정 미확인은 결과를 저장하지 않는다', async () => {
+  const code = readFileSync(new URL('../src/live/wc/34-gsync.js', import.meta.url),'utf8');
+  const response = (account, accountVerified=true) => ({ok:true,account,accountVerified,days:{'20261115':[]}});
+  for (const replies of [
+    [response('a@example.com'),response('b@example.com')],
+    [response('a@example.com'),response('',false)],
+    [response('',false),response('a@example.com')],
+    [response('a@example.com',false)],
+    [{ok:true,account:'a@example.com',days:{'20261115':[]}}],
+    [response('other@example.com')],
+  ]) {
+    const previous={at:1,dates:['20261114'],records:[],unknownDates:[]}; let saved=previous,writes=0;
+    const ctx={replies,S:{settings:{gcal:{email:'a@example.com'}},appsC:{user:'u',data:{}},open:false},currentKey:'u',HOME_ACTS:{},
+      store:{get:()=>saved,set:(_k,v)=>{saved=v;writes++;return true}},renderMain:()=>{},toast:()=>{},document:{documentElement:{getAttribute:()=> '1'}},
+      gcalList:()=>[],R:{gsyncNeedDates:()=>['20261115'],gsyncNormalizeExisting,gsyncPlan:()=>({items:[{state:'unverified'}],counts:{}})}};
+    vm.createContext(ctx);vm.runInContext(code+'\ngsyncRead=async()=>replies.shift(); this.run=gsyncCompare; this.state=gsyncState;',ctx);
+    await ctx.run();assert.equal(saved,previous);assert.equal(writes,0);assert.match(ctx.state().err,/이번 조회 실패/);
+  }
+});
+
+test('저장 실패는 직접 가져오기와 화면 대조에서 실패로 표시한다', async () => {
+  const code=readFileSync(new URL('../src/live/wc/34-gsync.js',import.meta.url),'utf8');
+  for (const fail of [()=>false,()=>{throw Error('quota')}]) {
+    let toastMessage='', render=0;
+    const ctx={S:{settings:{gcal:{email:'a@example.com'}},appsC:{user:'u',data:{}},open:false},currentKey:'u',HOME_ACTS:{},
+      store:{get:()=>null,set:fail},renderMain:()=>{render++},toast:s=>{toastMessage=s},document:{documentElement:{getAttribute:()=> '1'}},
+      gcalList:()=>[], R:{gsyncNeedDates:items=>items.length?['20261115']:[],gsyncNormalizeExisting,gsyncPlan:()=>({items:[],counts:{}})}};
+    vm.createContext(ctx);vm.runInContext(code+"\ngsyncGet = existing => ({items: existing ? [] : [{}],counts:{}}); gsyncRead=async()=>({ok:true,account:'a@example.com',accountVerified:true,days:{'20261115':[]}}); this.run=gsyncCompare; this.import=gsyncImport; this.scope=()=>gsyncScope(gsyncCfg()); this.state=gsyncState;",ctx);
+    assert.equal(ctx.import({scope:ctx.scope(),days:{'20261115':[]}}).ok,false);
+    await ctx.run(); assert.match(ctx.state().err,/저장하지 못했습니다/);assert.match(toastMessage,/저장하지 못했습니다/);assert.doesNotMatch(toastMessage,/조회 완료/);assert.equal(ctx.state().acct,null);
+  }
+});
+
+function scopeFixture() {
+  const code=readFileSync(new URL('../src/live/wc/34-gsync.js',import.meta.url),'utf8');
+  const calendar=readFileSync(new URL('../src/live/wc/28-gcal.js',import.meta.url),'utf8');
+  const values={}; const messages=[]; let last;
+  const ctx={S:{settings:{gcal:{email:'a@example.com',cals:[{id:'one@example.com',name:'근태'},{id:'two@example.com',name:'개인'}],layers:{attend:'one@example.com'}}},appsC:{user:'u',data:{}},open:false},currentKey:'u',HOME_ACTS:{},
+    store:{get:k=>values[k]||null,set:(k,v)=>{values[k]=v;return true}},R:{gsyncNormalizeExisting,gsyncPlan:x=>(last=x,{items:[{key:'k',state:x.synced.k?'synced':'unverified'}],counts:{}})},
+    saveLocal:()=>true,renderMain:()=>{},toast:s=>messages.push(s)};
+  vm.createContext(ctx);vm.runInContext(calendar+'\n'+code+'\nthis.get=gsyncGet;this.scope=()=>gsyncScope(gsyncCfg());this.import=gsyncImport;this.save=gcalSave;this.pick=gsyncPick;',ctx);
+  return {ctx,values,messages,get last(){return last}};
+}
+
+test('계정·목록·레이어가 바뀌면 이전 수동 표시와 대조 결과를 사용하지 않는다',()=>{
+  for (const change of [c=>c.email='b@example.com',c=>c.cals[0].id='other@example.com',c=>c.layers.attend='two@example.com',c=>c.cals[0].name='다른 이름']) {
+    const h=scopeFixture(), {ctx,values}=h, c=ctx.S.settings.gcal, old=ctx.scope();
+    c.synced={k:1};c.syncedScope=old;values.gsyncExisting={scope:old,dates:['20261115'],records:[]};
+    ctx.get();assert.equal(h.last.synced.k,1);assert.ok(h.last.existing);
+    change(c);ctx.get();assert.equal(h.last.synced.k,undefined);assert.equal(h.last.existing,null);
+    assert.equal(ctx.import({scope:old,days:{'20261115':[]}}).ok,false);
+  }
+  const h=scopeFixture();h.ctx.S.settings.gcal.synced={k:1};h.values.gsyncExisting={dates:['20261115'],records:[]};h.ctx.get();assert.equal(h.last.synced.k,undefined);assert.equal(h.last.existing,null);
+});
+
+test('직접 캘린더 저장과 레이어 선택은 이전 표시를 새 설정에 재사용하지 않는다',()=>{
+  for(const which of ['account','layer']) {
+    const h=scopeFixture(),{ctx,values}=h,c=ctx.S.settings.gcal,old=ctx.scope();
+    c.synced={k:1};c.syncedScope=old;values.gsyncExisting={scope:old,dates:['20261115'],records:[]};
+    if(which==='account') {ctx.$=sel=>({value:sel==='#gcalEmail'?'b@example.com':'one@example.com #123456 근태\ntwo@example.com 개인'});ctx.save();}
+    else ctx.pick('attend','two@example.com');
+    ctx.get();assert.equal(h.last.synced.k,undefined);assert.equal(h.last.existing,null);
+  }
+});
+
+test('설정 변경 중 진행하던 구글 조회를 저장하지 않는다',async()=>{
+  const h=scopeFixture(),{ctx,values}=h;let finish;
+  ctx.document={documentElement:{getAttribute:()=> '1'}};ctx.R.gsyncNeedDates=()=>['20261115'];
+  ctx.reply=new Promise(r=>{finish=r});vm.runInContext('gsyncRead=()=>reply; this.compare=gsyncCompare;',ctx);
+  const pending=ctx.compare();ctx.S.settings.gcal.email='b@example.com';finish({ok:true,account:'a@example.com',accountVerified:true,days:{'20261115':[]}});await pending;
+  assert.equal(values.gsyncExisting,undefined);assert.match(ctx.S.gsync.err,/설정이 바뀌었습니다/);
+});
+
+test('출처 없는 반영과 계정 미설정 수동 표시는 차단한다',()=>{
+  const h=scopeFixture(),{ctx}=h;assert.equal(ctx.import({days:{'20261115':[]}}).ok,false);
+  ctx.S.settings.gcal.email='';ctx.HOME_ACTS.gsyncMark(null,'k');assert.match(h.messages.at(-1),/구글 계정/);assert.equal(ctx.S.settings.gcal.synced,undefined);
+});
+
+test('구글 설정 가져오기는 수동 표시의 원래 범위를 보존하고 저장 실패 시 아무것도 적용하지 않는다',async()=>{
+  const {setxParse,setxBuild}=await import('../src/live/settings-transfer.mjs');
+  const source=readFileSync(new URL('../src/live/wc/12-report-settings.js',import.meta.url),'utf8');
+  const fn=source.slice(source.indexOf('  async function settingsImport('),source.indexOf('\n  function settingsSaveStatus('));
+  for (const [email,fail] of [['a@example.com',false],['b@example.com',false],['b@example.com',true]]) {
+    const h=scopeFixture(),{ctx,values}=h,c=ctx.S.settings.gcal,old=ctx.scope();
+    c.synced={k:1};c.syncedScope=old;values.gsyncExisting={scope:old,dates:['20261115'],records:[]};
+    let stored=JSON.stringify({gcal:c}),messages=[];
+    Object.assign(ctx,{getUserKey:()=> 'u',getPrefix:()=> 'u:',localBaseline:{settings:JSON.parse(stored)},DEFAULT_SETTINGS:{},mergeLocal:(_b,l)=>l,
+      localStorage:{getItem:()=>stored,setItem:(_k,v)=>{if(fail)throw Error('quota');stored=v;}},confirm:()=>true,bc:null,applyLook:()=>{},schedule:()=>{},renderNav:()=>{},renderHead:()=>{},toast:m=>messages.push(m)});
+    ctx.R.setxParse=setxParse;vm.runInContext(fn+'\nthis.settingsImport=settingsImport;',ctx);
+    const file=setxBuild({gcal:{email,cals:c.cals,layers:c.layers,mode:'MONTH'}});
+    await ctx.settingsImport({files:[{size:file.length,text:async()=>file}],value:'file'});ctx.get();
+    if(fail) {assert.equal(ctx.S.settings.gcal.email,'a@example.com');assert.equal(h.last.synced.k,1);assert.ok(h.last.existing);assert.match(messages.at(-1),/저장하지 못/);}
+    else if(email==='a@example.com'){assert.equal(h.last.synced.k,1);assert.ok(h.last.existing);assert.match(messages.at(-1),/가져왔습니다/);}
+    else {assert.equal(h.last.synced.k,undefined);assert.equal(h.last.existing,null);assert.equal(ctx.S.settings.gcal.syncedScope,old);assert.match(messages.at(-1),/가져왔습니다/);}
+  }
+});

@@ -203,7 +203,7 @@
       <table style="width:100%;border-collapse:collapse;font-size:13px"><tbody>
       ${inv.map(r => `<tr style="border-top:1px solid var(--line)"><td style="padding:6px 4px"><b>${esc(r.label)}</b>${r.note ? `<div class="muted" style="font-size:12px">${esc(r.note)}</div>` : ''}</td><td style="text-align:right;white-space:nowrap">${r.kb}KB</td><td style="text-align:right">${['patterns', 'macros', 'errors', 'routing', 'forms', 'weekly'].includes(r.key) ? `<button class="btn sm danger ghost" data-act="govDel" data-k="${esc(r.key)}">지우기</button>` : ''}</td></tr>`).join('')}
       </tbody></table>
-      <div class="muted" style="margin-top:6px">내 자료 합계 약 ${Math.round(total)}KB (브라우저 전체 localStorage 점유 ${(() => { let c = 0; try { for (let i = 0; i < localStorage.length; i++) c += (localStorage.getItem(localStorage.key(i)) || '').length; } catch {} return `${Math.round(c / 1024)}K자 / ~5,120K자 (${Math.min(100, Math.round(c / 52428.8))}%)`; })()})</div>
+      <div class="muted" style="margin-top:6px">내 자료 합계 약 ${Math.round(total)}KB (localStorage와 읽어 온 IndexedDB 자료 포함, 추정치). 브라우저 전체 localStorage 점유 ${(() => { let c = 0; try { for (let i = 0; i < localStorage.length; i++) c += (localStorage.getItem(localStorage.key(i)) || '').length; } catch {} return `${Math.round(c / 1024)}K자 / ~5,120K자 (${Math.min(100, Math.round(c / 52428.8))}%)`; })()}</div>
       <div class="acts" style="margin-top:12px"><button class="btn sm" data-act="cleanSynap">문서 미리보기 캐시 정리</button><button class="btn sm" data-act="govExportAudit">감사 기록 내보내기(JSON)</button><button class="btn sm" data-act="openDiag">진단 열기</button><button class="btn sm danger" data-act="resetAll">내 GW 비서 자료 모두 지우기</button></div>
       <div class="muted" style="font-size:12px;margin-top:8px">공용 PC에서는 사용 후 위 버튼으로 모두 지워 주세요. 그룹웨어 비밀번호는 저장하지 않지만, 설정에 따라 Gemini API 키가 이 브라우저에 저장될 수 있습니다.</div></div></div>`;
   }
@@ -231,7 +231,7 @@
     add('관리자 정책', POLICY.enabled, POLICY.enabled ? `${POLICY.orgName || '기본 정책'} · 꺼진 기능 ${Object.entries(POLICY.features).filter(([, v]) => !v).map(([k]) => FEATURE_NAME[k]).join(', ') || '없음'}` : '관리자가 GW 비서를 끈 상태입니다');
     let ui = null; try { ui = JSON.parse(sessionStorage.getItem('userInfo') || 'null'); } catch {}
     add('로그인 세션', !!ui, ui ? '사용자 정보 확인됨' : '그룹웨어 로그인 정보를 읽지 못했습니다');
-    if (typeof aiUseSw === 'function' && aiUseSw() && aiSwState.synced) add('AI 키 계정별 보관', !!aiSwState.perOwner, aiSwState.perOwner ? '계정마다 따로 보관됩니다' : '확장 프로그램이 옛 버전이라 다른 계정과 AI 키를 함께 씁니다. 새 버전으로 바꾸세요');
+    if (typeof aiUseSw === 'function' && aiUseSw() && aiSwState.synced) add('AI 키 계정별 보관', !!aiSwState.perOwner, aiSwState.perOwner ? '계정마다 따로 보관됩니다' : '현재 연결된 확장이 계정별 키 보관을 지원하지 않는 것으로 응답했습니다. 이 브라우저의 확장 프로그램을 확인하고 새 버전으로 바꾸세요. 다른 계정에서 사용하기 전까지 키 공유 가능성에 주의하세요');
     add('사용자별 저장소', currentKey !== 'default', currentKey !== 'default' ? '사용자별로 분리되어 저장됩니다' : '사용자를 식별하지 못해 저장이 차단됩니다');
     let w = false, totalChars = 0; try { localStorage.setItem('bwyfgw:diag', '1'); localStorage.removeItem('bwyfgw:diag'); w = true; for (let i = 0; i < localStorage.length; i++) totalChars += (localStorage.getItem(localStorage.key(i)) || '').length; } catch {}
     add('브라우저 저장소', w && !S.storageError && totalChars < 4700000, w ? `쓰기 ${S.storageError ? '부분 실패' : '가능'} · 내 자료 ${Math.round(inventory().reduce((a, r) => a + r.kb, 0))}KB · 브라우저 전체 ${Math.round(totalChars / 1024)}K자 (${Math.min(100, Math.round(totalChars / 52428.8))}%)` : '저장할 수 없습니다(저장 공간 부족 또는 차단)');
@@ -245,7 +245,7 @@
     if (up && up.latest) { const c = R.compareVersions(up.latest, VERSION); add('최신 버전', c <= 0, c > 0 ? `새 버전 ${up.latest} 이 있습니다` : '최신입니다'); }
     else add('최신 버전', !(up && up.err) && allowed('updateCheck'), !allowed('updateCheck') ? '업데이트 확인이 관리자 설정으로 꺼져 있습니다' : up && up.err ? `확인하지 못함(${up.err})` : '아직 확인 전');
     const errs = store.get('errors', []);
-    add('최근 오류', errs.length === 0, errs.length ? `${errs.length}건 (마지막: ${R.maskSensitive(errs[errs.length - 1].where)})` : '없음');
+    add('최근 오류', errs.length === 0, errs.length ? `${errs.length}건의 과거 오류 기록 (마지막: ${R.maskSensitive(errs[errs.length - 1].where)} · ${Number.isFinite(new Date(errs[errs.length - 1].at).getTime()) ? new Date(errs[errs.length - 1].at).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul'}) + ' KST' : '시각 미확인'}). 현재 장애 여부는 별도 확인이 필요합니다` : '없음');
     return out;
   }
   function diagText(rows) {

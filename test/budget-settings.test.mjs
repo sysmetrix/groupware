@@ -43,7 +43,7 @@ test('zero rows are deliberately saved as empty', () => {
 const importFn = source.slice(source.indexOf('  async function settingsImport('), source.indexOf('\n  function saveBudgetRows()'));
 function importFixture(read, saveResult = true, initialKey = 'A') {
   const messages = []; let key = initialKey, calls = 0, parsed = 0;
-  const context = {currentKey: 'A', getUserKey: () => key, S: {settings: {}, raw: false}, R: {setxParse: () => { parsed++; return {ok: true, changed: [{label: '설정'}], skipped: [], patch: {theme: 'dark'}}; }}, toast: m => messages.push(m), confirm: () => true, saveLocal: () => {calls++; return saveResult;}, applyLook() {}, schedule() {}, renderNav() {}, renderHead() {}, renderMain() {}};
+  const context = {currentKey: 'A', getUserKey: () => key, S: {settings: {}, raw: false}, R: {setxParse: () => { parsed++; return {ok: true, changed: [{key: 'theme', label: '설정'}], skipped: [], patch: {theme: 'dark'}}; }}, toast: m => messages.push(m), confirm: () => true, localBaseline: {settings: {}}, DEFAULT_SETTINGS: {}, mergeLocal: (base, local, remote) => ({...remote, ...local}), getPrefix: () => 'A:', localStorage: {getItem: () => null, setItem: () => { calls++; if (!saveResult) throw new Error('quota'); }}, bc: null, applyLook() {}, schedule() {}, renderNav() {}, renderHead() {}, renderMain() {}};
   const run = runInNewContext(`(function() { ${importFn}; return settingsImport; })()`, context);
   return {run, messages, context, setKey: v => {key = v;}, get calls() {return calls;}, get parsed() {return parsed;}};
 }
@@ -60,4 +60,61 @@ test('settings import refuses an already mismatched account', async () => {
 test('settings import does not report success when save fails', async () => {
   const f = importFixture(null, false); await f.run({files: [{size: 1, text: async () => '{}'}], value: 'file'});
   assert.equal(f.calls, 1); assert.match(f.messages[0], /저장하지 못/); assert.equal(f.messages.some(m => /가져왔습니다/.test(m)), false);
+});
+
+test('settings import stops if account changes during preview', async () => {
+  const f = importFixture(); f.context.confirm = () => { f.setKey('B'); return true; };
+  await f.run({files: [{size: 1, text: async () => '{}'}], value: 'file'});
+  assert.equal(f.calls, 0); assert.equal(f.context.S.settings.theme, undefined); assert.match(f.messages[0], /계정이 변경/);
+});
+test('settings import reports skipped invalid settings even when others are unchanged', async () => {
+  const f = importFixture(); f.context.R.setxParse = () => ({ok: true, changed: [], skipped: ['화면 테마']});
+  await f.run({files: [{size: 1, text: async () => '{}'}], value: 'file'});
+  assert.equal(f.calls, 0); assert.match(f.messages[0], /건너뛴 항목: 화면 테마/);
+});
+test('settings import reports a thrown storage error as failure', async () => {
+  const f = importFixture(); f.context.localStorage.getItem = () => { throw new Error('storage'); };
+  await f.run({files: [{size: 1, text: async () => '{}'}], value: 'file'});
+  assert.match(f.messages[0], /저장하지 못/); assert.equal(f.messages.some(m => /가져왔습니다/.test(m)), false);
+});
+
+
+test('settings export blocks changed accounts and reports download errors', () => {
+  const exportFn = source.slice(source.indexOf('  function settingsExport()'), source.indexOf('  async function settingsImport('));
+  let key = 'B', calls = 0; const messages = [];
+  const context = {currentKey: 'A', getUserKey: () => key, S: {settings: {}}, VERSION: '1', R: {setxFileName: () => 'settings.json', setxBuild: () => '{}'}, download: () => { calls++; throw new Error('download'); }, toast: m => messages.push(m)};
+  const run = runInNewContext(`(function() { ${exportFn}; return settingsExport; })()`, context);
+  run(); assert.equal(calls, 0); assert.match(messages.pop(), /계정이 변경/);
+  key = 'A'; run(); assert.equal(calls, 1); assert.match(messages.pop(), /내보내지 못/);
+});
+
+
+test('failed settings write leaves runtime, baseline and other pending data untouched', async () => {
+  const f = importFixture(null, false); const before = {theme: 'light', budget: [{project: 'A1'}]};
+  f.context.S.settings = before; f.context.localBaseline.settings = {theme: 'light'}; f.context.S.todos = ['unsaved'];
+  await f.run({files: [{size: 1, text: async () => '{}'}], value: 'file'});
+  assert.strictEqual(f.context.S.settings, before); assert.equal(before.theme, 'light');
+  assert.equal(f.context.localBaseline.settings.theme, 'light'); assert.deepEqual(f.context.S.todos, ['unsaved']);
+  assert.match(f.messages.at(-1), /다른 자료는 저장하지 않았습니다/);
+});
+test('successful import writes settings only and keeps unrelated pending edits', async () => {
+  const f = importFixture(); const writes = []; f.context.S.todos = ['unsaved'];
+  f.context.localStorage.getItem = () => JSON.stringify({theme: 'light', navMore: true});
+  f.context.localStorage.setItem = (key, value) => writes.push([key, JSON.parse(value)]);
+  await f.run({files: [{size: 1, text: async () => '{}'}], value: 'file'});
+  assert.equal(writes.length, 1); assert.equal(writes[0][0], 'A:settings');
+  assert.equal(writes[0][1].theme, 'dark'); assert.equal(writes[0][1].navMore, true);
+  assert.equal(f.context.S.settings.theme, 'dark'); assert.equal(f.context.localBaseline.settings.theme, 'dark');
+  assert.deepEqual(f.context.S.todos, ['unsaved']);
+});
+
+test('corrupt or unreadable saved settings are not overwritten', async () => {
+  for (const stored of ['{bad', null]) {
+    const f = importFixture(); let writes = 0;
+    f.context.localStorage.getItem = () => { if (stored === null) throw new Error('read'); return stored; };
+    f.context.localStorage.setItem = () => { writes++; };
+    await f.run({files: [{size: 1, text: async () => '{}'}], value: 'file'});
+    assert.equal(writes, 0); assert.equal(f.context.S.settings.theme, undefined);
+    assert.match(f.messages.at(-1), /저장하지 못/);
+  }
 });

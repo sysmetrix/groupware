@@ -124,3 +124,22 @@ test('picked sync calendars travel with the settings only when they point at a r
   assert.deepEqual(doc.settings.gcal.layers, {attend: 'att@group.calendar.google.com'});
   assert.equal('layers' in JSON.parse(setxBuild({gcal: {email: 'me@gmail.com', cals: []}}, {version: '0.71.0'})).settings.gcal, false);
 });
+
+
+test('malformed values cannot silently clear settings', () => {
+  for (const [key, value] of [['refreshMin', null], ['refreshMin', false], ['refreshMin', ''], ['days', true], ['mailCount', [100]], ['roles', {sender: 'true'}], ['urgentWords', ['ok', 42]], ['gcal', {cals: null}], ['gcal', {extra: 'bad'}]]) {
+    const result = setxParse(fileWith({[key]: value, theme: 'dark'}));
+    assert.equal(Object.hasOwn(result.patch, key), false, key);
+    assert.ok(result.skipped.length, key);
+    assert.equal(Object.hasOwn(JSON.parse(setxBuild({[key]: value})).settings, key), false, key);
+  }
+  assert.equal(setxParse(fileWith({refreshMin: '0'})).patch.refreshMin, 0);
+});
+
+
+test('budget transfer preserves every row beyond 30', () => {
+  const budget = Array.from({length: 75}, (_, i) => ({project: `A${i}`, label: `사업${i}`, filter: ''}));
+  const file = setxBuild({budget});
+  assert.deepEqual(JSON.parse(file).settings.budget, budget);
+  assert.deepEqual(setxParse(file).patch.budget, budget);
+});

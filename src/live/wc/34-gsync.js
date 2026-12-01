@@ -5,6 +5,7 @@
 
   const gsyncState = () => (S.gsync = S.gsync || {open: '', status: '', layer: 'all'});
   const gsyncCfg = () => (S.settings.gcal = S.settings.gcal || {});
+  const gsyncScope = c => JSON.stringify([String(c.email || '').trim().toLowerCase(), gcalList(c).map(x => [String(x.id).toLowerCase(), x.name || '']), ['attend', 'personal'].map(k => String((c.layers || {})[k] || '').toLowerCase())]);
   // 등록한 캘린더 전체(내 계정 포함)에 "어느 레이어에 쓸지" 고른 표시를 붙인다. 고른 것은 settings.gcal.layers = {attend: id, personal: id}.
   function gsyncCals() {
     const c = gsyncCfg(), m = c.layers || {};
@@ -18,11 +19,12 @@
     saveLocal(); renderMain();
     toast(ok ? `${key === 'attend' ? '근태' : '기한'} 일정을 올릴 캘린더를 정했습니다.` : '캘린더 선택을 지웠습니다.');
   }
-  function gsyncGet() {
+  function gsyncGet(existing = store.get('gsyncExisting', null)) {
     const c = S.appsC && S.appsC.user === currentKey && S.appsC.data;
     if (!c) return null;
-    const cfg = gsyncCfg();
-    return R.gsyncPlan({apps: c.apps, me: c.me, deadlines: gsyncDeadlines(), cals: gsyncCals(), synced: cfg.synced || {}, existing: store.get('gsyncExisting', null), now: new Date()});
+    const cfg = gsyncCfg(), scope = gsyncScope(cfg);
+    if (!String(cfg.email || '').trim()) existing = null;
+    return R.gsyncPlan({apps: c.apps, me: c.me, deadlines: gsyncDeadlines(), cals: gsyncCals(), synced: cfg.email && cfg.syncedScope === scope ? cfg.synced || {} : {}, existing: existing && existing.scope === scope ? existing : null, now: new Date()});
   }
   // 기한 후보는 내가 처리할 일(급함·할 일·확인)에 딸린 것만. 광고·뉴스레터는 제외하되 "홍보 실적 제출" 같은 업무는 남긴다.
   function gsyncDeadlines() {
@@ -32,10 +34,12 @@
   const gsyncMd = ev => { const f = y => `${Number(y.slice(4, 6))}/${Number(y.slice(6, 8))}(${'일월화수목금토'[new Date(Date.UTC(+y.slice(0, 4), +y.slice(4, 6) - 1, +y.slice(6, 8))).getUTCDay()]})`; return ev.endYmd !== ev.startYmd ? `${f(ev.startYmd)}~${f(ev.endYmd)}` : f(ev.startYmd); };
   const GSYNC_STATE_NAME = {ready: '구글에 없음', similar: '비슷한 일정 있음', synced: '등록됨', unverified: '대조 전', hold: '결재 중 · 보류'};
 
-  const gsyncIsStale = p => !!(p && p.compared && (!p.comparedAt || Date.now() - p.comparedAt > 24 * 60 * 60 * 1000 || p.comparedAt > Date.now() + 5 * 60 * 1000));
+  const gsyncIsStale = p => !!(p && p.compared && (!Number.isFinite(p.comparedAt) || p.comparedAt <= 0 || Date.now() - p.comparedAt > 24 * 60 * 60 * 1000 || p.comparedAt > Date.now() + 5 * 60 * 1000));
+  const gsyncDatesText = dates => (dates || []).slice().sort().join(', ');
   function vGsync() {
     if (!allowed('googleCalendar')) return pgh('설정', '관리자 설정으로 꺼져 있습니다', '');
-    const st = gsyncState(), plan = gsyncGet();
+    const st = gsyncState(), plan = gsyncGet(), scope = gsyncScope(gsyncCfg());
+    if (st.scope !== scope) { st.scope = scope; st.acct = null; st.status = ''; st.open = ''; }
     const stale = gsyncIsStale(plan);
     const cmpBtn = plan ? gsyncCompareButton(st) : '';
     const head = pgh('설정', '', cmpBtn + (plan && plan.counts.ready && !stale ? `<button class="btn sm primary" data-act="gsyncNext">${ic('plus')}구글에 없는 일정 하나 열기</button>` : ''));
@@ -43,7 +47,7 @@
     if (!plan) return `${head}${rules}<div class="list">${'<div class="sk row"></div>'.repeat(4)}</div><p class="muted"><span class="spin"></span> 내 근태 신청 내역을 읽는 중입니다…</p>`;
     const googleCnt = plan.items.filter(i => i.state === 'synced' && i.verified === 'google').length;
     const userCnt = plan.items.filter(i => i.state === 'synced' && i.verified === 'user').length;
-    const cmpBanner = plan.compared ? `<div class="box tip" role="status" aria-live="polite">구글 캘린더 대조: <b>${esc(new Date(plan.comparedAt).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}))}</b> 기준 · 검증된 날짜 ${(plan.comparedDates || []).length}일${plan.unknownDates && plan.unknownDates.length ? ` · 파싱·조회 미확인 ${plan.unknownDates.length}일` : ''} · 구글 확인 ${googleCnt}${userCnt ? ` · 직접 표시 ${userCnt}` : ''} · 비슷한 일정 ${plan.counts.similar} · 구글에 없음 ${plan.counts.ready}${plan.counts.unverified ? ` · 대조 전 ${plan.counts.unverified}` : ''}${gsyncCompareNote(st)}</div>` : `<div class="box warn"><b>아직 구글 캘린더와 대조하지 않았습니다.</b> 아래 후보는 “대조 전”이며 이미 구글에 있을 수 있습니다.${gsyncCompareNote(st)}</div>`;
+    const cmpBanner = plan.compared ? `<div class="box tip" role="status" aria-live="polite">마지막 조회 성공: <b>${Number.isFinite(plan.comparedAt) && plan.comparedAt > 0 && Number.isFinite(new Date(plan.comparedAt).getTime()) ? esc(new Date(plan.comparedAt).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})) + ' (한국 시간)' : '시각 미확인'}</b> · 확인된 날짜 ${(plan.comparedDates || []).length}일 (${esc(gsyncDatesText(plan.comparedDates))})${plan.unknownDates && plan.unknownDates.length ? ` · 파싱·조회 미확인 ${plan.unknownDates.length}일` : ''} · 구글 확인 ${googleCnt}${userCnt ? ` · 직접 표시 ${userCnt}` : ''} · 비슷한 일정 ${plan.counts.similar} · 구글에 없음 ${plan.counts.ready}${plan.counts.unverified ? ` · 대조 전 ${plan.counts.unverified}` : ''}${gsyncCompareNote(st)}</div>` : `<div class="box warn"><b>아직 구글 캘린더와 대조하지 않았습니다.</b> 아래 후보는 “대조 전”이며 이미 구글에 있을 수 있습니다.${gsyncCompareNote(st)}</div>`;
     const staleBanner = stale ? '<div class="box warn"><b>오래된 대조 결과입니다.</b> 구글 일정은 변경됐을 수 있으니 새로 대조하기 전에는 아래 결과를 현재 상태로 판단하거나 중복 등록하지 마세요.</div>' : '';
     const diffBanner = plan.diffs && plan.diffs.length ? `<div class="box warn"><b>구글 캘린더 변경·취소 확인 필요 (${plan.diffs.length}건)</b>${plan.diffs.slice(0, 6).map(df => `<div class="trow"><span><span class="bdg ${df.action === 'cancel' ? 'urgent' : 'check'}">${df.action === 'cancel' ? '취소됨' : df.action === 'update' ? '변경 확인' : '미일치'}</span> ${esc(df.date.slice(4, 6) + '/' + df.date.slice(6))} <b>${esc(df.googleTitle || df.title)}</b> · <span class="muted">${esc(df.detail)}</span></span><a class="btn sm" href="${esc('https://calendar.google.com/calendar/u/0/r/search?q=' + encodeURIComponent(df.docNo || df.googleTitle || df.title))}" target="_blank" rel="noopener">구글에서 확인</a></div>`).join('')}</div>` : '';
     // 올릴 캘린더: 이름으로 찾지 못해도 여기서 직접 고르면 연결된다(이름을 정확히 맞춰 적을 필요가 없다).
@@ -81,6 +85,8 @@
     disconnected: '확장 프로그램과의 연결이 끊겼습니다. 그룹웨어를 새로고침(F5)한 뒤 다시 눌러 주세요.',
     timeout: '구글 캘린더를 읽는 데 시간이 너무 오래 걸렸습니다. 잠시 뒤 다시 눌러 주세요.',
     'bad-dates': '대조할 날짜가 올바르지 않습니다.',
+    'settings-changed': '조회 중 구글 계정 또는 캘린더 설정이 바뀌었습니다. 새 설정으로 다시 대조해 주세요.',
+    'account-unknown': '조회한 모든 날짜의 구글 계정을 확인하지 못했습니다. 구글 계정과 확장 프로그램을 확인한 뒤 다시 눌러 주세요.',
     'account-mixed': '읽는 중에 구글 계정이 바뀌었습니다. 구글 계정을 하나만 로그인한 상태에서 다시 눌러 주세요.',
     failed: '구글 캘린더를 읽지 못했습니다. 잠시 뒤 다시 눌러 주세요.',
   };
@@ -116,36 +122,42 @@
     const plan = gsyncGet();
     const dates = plan ? R.gsyncNeedDates(plan.items) : [];
     if (!dates.length) { toast('대조할 날짜가 없습니다.'); return; }
-    const want = String(gsyncCfg().email || '').trim().toLowerCase();
+    const want = String(gsyncCfg().email || '').trim().toLowerCase(), scope = gsyncScope(gsyncCfg()), owner = currentKey;
+    if (!want) { toast('먼저 내 구글 계정 이메일을 설정해 주세요.'); return; }
     let acct = '';
     st.err = ''; st.acct = null; st.busy = {done: 0, total: dates.length};
     renderMain();
     // 구글 탭이 눈에 보이지 않으면 일정이 늦게 그려져 일부가 빠진 채 읽힐 수 있다. "구글에 없음"·"대조 전"으로 남은 날짜는 천천히 다시 읽어(최대 2번)
     // 이전에 본 일정에 합친다. 한 번이라도 본 일정은 실제로 있는 것이므로 합치는 방향이 안전하다.
-    const days = {};
+    const days = Object.fromEntries(dates.map(d => [d, null]));
     let pending = dates, out = null, failed = null;
     for (let pass = 0; pass < 3 && pending.length; pass++) {
       const r = await gsyncRead(pending, pass > 0, m => { st.busy = {done: m.done, total: m.total, pass}; if (S.open && S.view === 'gsync') renderMain(); }, want);
+      if (currentKey !== owner || gsyncScope(gsyncCfg()) !== scope) { failed = {error: 'settings-changed'}; break; }
       if (!r.ok) { failed = r; break; }
-      if (r.account) acct = r.account;
+      const found = typeof r.account === 'string' ? r.account.trim().toLowerCase() : '';
+      if (!found || r.accountVerified !== true) { failed = {error: 'account-unknown'}; break; }
+      if ((acct && acct !== found) || (want && want !== found)) { failed = {error: 'account-mixed'}; break; }
+      acct = found;
       for (const [d, list] of Object.entries(r.days || {})) {
         if (Array.isArray(list)) days[d] = [...new Set([...(days[d] || []), ...list])];
         else if (!(d in days)) days[d] = null;
       }
-      out = gsyncImport({at: Date.now(), days});
-      const p = gsyncGet();
+      const p = gsyncGet({...R.gsyncNormalizeExisting({at: Date.now(), days}), scope});
       pending = p ? R.gsyncNeedDates(p.items.filter(i => i.state === 'ready' || i.state === 'unverified')) : [];
     }
     st.busy = null;
-    if (failed && out) st.err = '다시 확인하는 중 멈췄습니다. 아래 “구글에 없음”·“대조 전”은 확실하지 않으니 [구글에서 찾아보기]로 확인한 뒤 등록하세요.';
-    if (failed && failed.error === 'account') { st.err = gsyncAcctMsg(failed.account, failed.want || want); renderMain(); toast(st.err); return; }
-    if (failed && !out) { st.err = GSYNC_ERR[failed.error] || GSYNC_ERR.failed; renderMain(); toast(st.err); return; }
+    if (failed && failed.error === 'account') { st.err = '이번 조회 실패: ' + gsyncAcctMsg(failed.account, failed.want || want) + ' 이전 성공 결과는 갱신되지 않았습니다.'; renderMain(); toast(st.err); return; }
+    if (failed) { st.err = '이번 조회 실패: ' + (GSYNC_ERR[failed.error] || GSYNC_ERR.failed) + ' 이전 성공 결과는 갱신되지 않았습니다.'; renderMain(); toast(st.err); return; }
+    const checked = R.gsyncNormalizeExisting({at: Date.now(), days});
+    if (!checked.dates.length) { st.err = '이번 조회에서 확인된 날짜가 없습니다. 조회·파싱 미확인 ' + checked.unknownDates.length + '일. 이전 성공 결과는 갱신되지 않았습니다.'; renderMain(); toast(st.err); return; }
+    out = gsyncImport({at: checked.at, days, scope});
+    if (!out || !out.ok) { st.err = (out && out.error) || GSYNC_ERR.failed; renderMain(); toast(st.err); return; }
     st.acct = {email: acct, want};
     st.status = '';
     renderMain();
-    if (!out || !out.ok) { toast((out && out.error) || GSYNC_ERR.failed); return; }
     const c = out.counts;
-    toast(`구글 캘린더 대조 완료: ${out.dates}일 확인${out.unknownDates.length ? ` · 읽지 못한 날 ${out.unknownDates.length}일` : ''}${c ? ` · 등록됨 ${c.synced} · 구글에 없음 ${c.ready} · 비슷한 일정 ${c.similar}` : ''}`);
+    toast(`구글 캘린더 조회 완료: ${out.dates}일 확인${out.unknownDates.length ? ` · 읽지 못한 날 ${out.unknownDates.length}일` : ''}${c ? ` · 등록됨 ${c.synced} · 구글에 없음 ${c.ready} · 비슷한 일정 ${c.similar}` : ''}`);
   }
   HOME_ACTS.gsyncCompare = () => { gsyncCompare(); };
 
@@ -164,16 +176,24 @@
   HOME_ACTS.gsyncFind = (el, v) => { const ev = gsyncEv(v); if (!ev) return; if (!openExternalTab('https://calendar.google.com/calendar/u/0/r/search?q=' + encodeURIComponent(ev.docNo || ev.title))) toast('새 탭이 막혔습니다. 팝업을 허용한 뒤 다시 눌러 주세요.'); };
   HOME_ACTS.gsyncMark = (el, v) => {
     const ev = gsyncEv(v); if (!ev || ev.state === 'hold') return;
-    const c = gsyncCfg(); c.synced = {...(c.synced || {})};
+    const c = gsyncCfg(), scope = gsyncScope(c);
+    if (!String(c.email || '').trim()) { toast('먼저 내 구글 계정 이메일을 설정해 주세요.'); return; }
+    c.synced = {...(c.syncedScope === scope ? c.synced || {} : {})};
+    c.syncedScope = scope;
     if (c.synced[v]) delete c.synced[v]; else c.synced[v] = Date.now();
-    saveLocal(); renderMain(); toast(c.synced[v] ? '등록됨으로 표시했습니다(이 PC에만 기록).' : '표시를 해제했습니다.');
+    const saved = saveLocal(); renderMain(); toast(saved ? (c.synced[v] ? '등록됨으로 표시했습니다(이 PC에만 기록).' : '표시를 해제했습니다.') : '표시를 저장하지 못했습니다. 현재 화면에만 반영되어 있습니다.');
   };
 
   // Aside(스킬 bwyf-gcal-sync)가 구글 캘린더 일 보기에서 읽은 문장을 넣어 대조 상태를 갱신한다. payload: {at?, days: {YYYYMMDD: [문장…]}}
   function gsyncImport(payload) {
+    if (!String(gsyncCfg().email || '').trim()) return {ok: false, error: '먼저 내 구글 계정 이메일을 설정해 주세요.'};
+    const scope = gsyncScope(gsyncCfg());
+    if (!payload || payload.scope !== scope) return {ok: false, error: '계정·캘린더 설정이 일치하는 대조 결과만 반영할 수 있습니다. 현재 설정으로 다시 대조해 주세요.'};
     const ex = R.gsyncNormalizeExisting(payload);
+    ex.scope = scope;
     if (!ex.dates.length && !ex.unknownDates.length) return {ok: false, error: '대조할 날짜가 없습니다'};
-    store.set('gsyncExisting', ex);
+    try { if (!store.set('gsyncExisting', ex)) return {ok: false, error: '대조 결과를 저장하지 못했습니다. 이전 성공 결과는 갱신되지 않았습니다.'}; }
+    catch { return {ok: false, error: '대조 결과를 저장하지 못했습니다. 이전 성공 결과는 갱신되지 않았습니다.'}; }
     if (S.open && S.view === 'gsync') renderMain();
     const p = gsyncGet();
     return {ok: true, dates: ex.dates.length, unknownDates: ex.unknownDates, records: ex.records.length, counts: p ? p.counts : null};
@@ -183,5 +203,5 @@
     await loadApps();
     const p = gsyncGet();
     if (!p) return null;
-    return {compared: p.compared, counts: p.counts, needDates: R.gsyncNeedDates(p.items), items: p.items.map(i => ({key: i.key, title: i.title, layer: i.layer, source: i.source, kind: i.kind, calId: i.calId || '', startYmd: i.startYmd, endYmd: i.endYmd, time: i.time, state: i.state, docNo: i.docNo, match: i.match || null, url: i.state === 'ready' && i.source === 'attend' && i.calId ? R.gsyncUrl(i, i.calId) : ''}))};
+    return {scope: gsyncScope(gsyncCfg()), compared: p.compared, counts: p.counts, needDates: R.gsyncNeedDates(p.items), items: p.items.map(i => ({key: i.key, title: i.title, layer: i.layer, source: i.source, kind: i.kind, calId: i.calId || '', startYmd: i.startYmd, endYmd: i.endYmd, time: i.time, state: i.state, docNo: i.docNo, match: i.match || null, url: i.state === 'ready' && i.source === 'attend' && i.calId ? R.gsyncUrl(i, i.calId) : ''}))};
   }

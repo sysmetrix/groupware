@@ -253,25 +253,27 @@ export function packCss(wcCssSlim) {
   const unpackMap = Object.fromEntries(cssDict);
   const tokenPattern = /~[A-Za-t0-9!@#$%^&*()_+={}\|:;?\[\]]/g;
   // 1차 치환 결과에서 반복되는 CSS 선택자와 선언을 수집한다. 2차 사전은
-  // 1차 토큰을 포함하지 않으며, 겹치는 후보는 앞선 치환 후 실제 이득으로 재평가한다.
+  // 1차 토큰을 포함하지 않으며, 겹치는 후보는 앞선 치환 후 실제 UTF-8 바이트 이득으로 재평가한다.
   const candidates = new Set(firstPacked.match(/\.[\w-]{4,}|[\w-]+:[^;{}\n~^]+(?=[;{}])/g) || []);
   let packedCss = firstPacked;
   const extra = {};
-  for (const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789') {
+  // 2바이트 문자 토큰 중 원문에 없는 것만 사용하고 복원 일치를 검증한다.
+  const keys = Array.from({length: 0x700}, (_, i) => String.fromCharCode(0x100 + i));
+  for (const ch of keys) {
     let best = '', bestGain = 0;
     for (const value of candidates) {
       const count = packedCss.split(value).length - 1;
-      const gain = count * (value.length - 2) - JSON.stringify(value).length - 7;
+      const gain = count * (Buffer.byteLength(value) - 2) - Buffer.byteLength(JSON.stringify(value)) - 7;
       if (gain > bestGain) { best = value; bestGain = gain; }
     }
     if (!best) break;
-    const key = '^' + ch;
-    if (wcCssSlim.includes(key) || packedCss.includes(key)) throw new Error('CSS packing token collision');
+    const key = ch;
+    if (wcCssSlim.includes(key) || packedCss.includes(key)) continue; // 원문에 있는 기호는 건너뛴다.
     extra[key] = best;
     packedCss = packedCss.split(best).join(key);
     candidates.delete(best);
   }
-  const extraPattern = /\^[A-Za-z0-9]/g;
+  const extraPattern = /[\u0100-\u07ff]/g;
   const restore = s => s.replace(extraPattern, m => extra[m] ?? m).replace(tokenPattern, m => unpackMap[m]);
   if (restore(packedCss) !== wcCssSlim) throw new Error('CSS packing mismatch');
   const cssExpr = `${JSON.stringify(packedCss)}.replace(${extraPattern},m=>(${JSON.stringify(extra)})[m]??m).replace(${tokenPattern},m=>(${JSON.stringify(unpackMap)})[m])`;
