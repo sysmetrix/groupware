@@ -84,4 +84,7 @@ test('design principles (docs/design/principles.md) hold in the stylesheet: no b
   assert.equal(tok('--accent2'), tok('--accent'));
   assert.notEqual(tok('--pri'), '#191f28', 'primary is the brand colour, not neutral ink');
   assert.match(await read('docs/design/principles.md'), /다섯 가지 원칙/);
+  // 홈의 '먼저 할 일'은 색을 칠한 큰 면이 아니다(v1.44). 장식용 번호도 없다
+  assert.match(css, /\.wc \.desk \.hm-next\{[^}]*background:none/);
+  assert.doesNotMatch(await read('src/live/wc/29-home-view.js'), /desk-index/);
 });
