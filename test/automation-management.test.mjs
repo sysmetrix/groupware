@@ -101,3 +101,11 @@ test('동시 추가는 잠금을 얻은 쪽만 저장하며 다시 시도하면 
   assert.equal(a.data.A.length,2); assert.match(b.messages.at(-1),/사용 중/);
   await b.c.HOME_ACTS.autoPreset(null,'week'); assert.equal(a.data.A.length,3);
 });
+
+
+test('이력이 없거나 예전 기록이면 결과를 추정하지 않고 표시한다', async () => {
+  const w = setup(); assert.match(w.c.html(), /실행 이력 없음/);
+  w.data.A[0].lastAt = Date.now(); assert.match(w.c.html(), /실행 시도 \(결과 미확인\)/);
+  w.data.A[0].lastStatus = 'failed'; assert.match(w.c.html(), /조회 실패/);
+  const list = await w.tools.get('list_automations').run({}); assert.match(list.cards[0].items[0].sub, /조회 실패/);
+});

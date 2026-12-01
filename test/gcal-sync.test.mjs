@@ -119,9 +119,9 @@ test('gsyncMatch and plan with existing Google events: exact / similar / none / 
   assert.deepEqual(p.counts, {ready: 1, hold: 1, synced: 1, similar: 1, unverified: 1});
   assert.deepEqual(gsyncNeedDates(p.items), ['20261109', '20261110', '20261111', '20261112']); // 보류 건의 날은 제외
   assert.equal(gsyncMatch({startYmd: '20261110', endYmd: '20261110', layer: '5 BWYF 근태', kind: 'trip', time: '', source: 'attend'}, null).level, 'unknown');
-  // 같은 시간 정확히 일치하는 근태 레이어 일정은 종류가 달라도 비슷한 일정으로 본다(근무일대체를 관내출장으로 올린 경우)
+  // 같은 시간이어도 출장과 시간외는 별도 일정이다.
   const ex2 = gsyncNormalizeExisting({days: {'20260704': [DAYTXT.trip]}});
-  assert.equal(gsyncMatch({startYmd: '20260704', endYmd: '20260704', layer: '5 BWYF 근태', kind: 'ot', time: '09:00~18:00', source: 'attend'}, ex2).level, 'similar');
+  assert.equal(gsyncMatch({startYmd: '20260704', endYmd: '20260704', layer: '5 BWYF 근태', kind: 'ot', time: '09:00~18:00', source: 'attend'}, ex2).level, 'none');
   assert.equal(gsyncMatch({startYmd: '20260704', endYmd: '20260704', layer: '5 BWYF 근태', kind: 'ot', time: '10:00~12:00', source: 'attend'}, ex2).level, 'none');
 });
 

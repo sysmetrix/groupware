@@ -73,7 +73,7 @@ test('CSS two-stage dictionary restores exact text and rejects token collisions'
     assert.equal(packCss(css), expr, 'deterministic encoding');
   }
   assert.throws(() => packCss(':host{all:initial}.a{content:"~a"}'), /collision/);
-  assert.throws(() => packCss(repetitive + '^A'), /collision/);
+  for (const css of [repetitive + 'ĀāĂ', repetitive + '^A', ':host{all:initial}.a{content:"Ω 한글 ā"}']) assert.equal(vm.runInNewContext(packCss(css)), css);
   assert.ok(packCss(repetitive).length < repetitive.length, 'repetitions save space');
 });
 

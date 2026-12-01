@@ -51,6 +51,7 @@ test('설정한 구글 계정과 같으면 읽은 결과와 계정을 돌려준�
   assert.equal(res.ok, true);
   assert.equal(res.account, 'me@example.com');
   assert.deepEqual(Object.keys(res.days).sort(), DATES);
+  assert.equal(res.accountVerified, true);
 });
 
 test('다른 구글 계정이 열려 있으면 결과를 돌려주지 않고 읽기를 멈추며 탭을 닫는다', async () => {
@@ -65,7 +66,7 @@ test('다른 구글 계정이 열려 있으면 결과를 돌려주지 않고 읽
 
 test('계정을 화면에서 찾지 못하면 읽되 계정은 빈 글자로 알려 준다(검증하지 못했다고 표시할 수 있게)', async () => {
   const {res} = await run(() => '', {dates: DATES, want: 'me@example.com'});
-  assert.equal(res.ok, true); assert.equal(res.account, '');
+  assert.equal(res.ok, true); assert.equal(res.account, ''); assert.equal(res.accountVerified, false);
 });
 
 test('설정한 계정이 없으면 비교하지 않고 읽은 계정만 알려 준다', async () => {
@@ -100,11 +101,17 @@ test('화면: 대조를 요청할 때 설정한 구글 이메일을 보내고, �
   assert.ok(src.includes('로그인된 구글 계정을 화면에서 확인하지 못했습니다'));
   assert.ok(src.includes('설정에 내 구글 계정이 없어 내 계정이 맞는지 확인하지 못했습니다'));
   // 계정이 다른 경우는 가져오기(gsyncImport)에 닿기 전에 끝난다: 오류 처리 줄은 반복문 뒤, 반영(out)을 쓰는 줄보다 앞이 아니라 반복문 안의 r.ok 검사에서 막힌다
-  assert.match(src, /if \(!r\.ok\) \{ failed = r; break; \}\n\s+if \(r\.account\) acct = r\.account;/);
+  assert.ok(src.includes("if (!r.ok) { failed = r; break; }"));
+  assert.ok(src.includes("r.accountVerified !== true"));
 });
 
 test('사용자가 바뀌면 앞 계정의 구글 대조 화면 상태를 지운다', async () => {
   const storage = await read('src/live/wc/01-storage.js');
   const m = /function clearUserViews\(\) \{[\s\S]*?\n  \}/.exec(storage);
   assert.ok(m && m[0].includes('S.gsync = null'));
+});
+
+test('한 날짜라도 계정을 확인하지 못하면 전체 계정 검증은 실패한다', async () => {
+  const {res} = await run(d => d === '20261117' ? 'me@example.com' : '', {dates:DATES,want:'me@example.com'});
+  assert.equal(res.ok,true); assert.equal(res.account,'me@example.com'); assert.equal(res.accountVerified,false);
 });

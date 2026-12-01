@@ -80,3 +80,16 @@ test('세션 계정이 이미 달라졌거나 잠금 기능이 없으면 실행�
   const a = w.tab(); a.setSession('B'); a.c.tick(); await flush();
   const b = w.tab(); b.c.navigator.locks = undefined; b.c.tick(); await flush(); assert.equal(w.calls.length, 0);
 });
+
+
+test('조회 실패와 불확실한 결과는 성공으로 표시하지 않는다', async () => {
+  for (const [state, expected] of [['err','failed'], ['ok','result'], ['', 'unknown']]) {
+    const w = world(), t = w.tab(); w.setTime('2026-11-16T00:00:00Z');
+    t.setSend(st => { st.busy = true; return Promise.resolve().then(() => { st.busy = false; st.msgs.push({role:'ai', state:'done', tools: state ? [{state}] : []}); }); });
+    await t.c.run('one', true); assert.equal(w.data.get('A')[0].lastStatus, expected);
+  }
+});
+test('시작 뒤 예외는 결과 미확인으로 남긴다', async () => {
+  const w = world(), t = w.tab(); t.setSend(st => {st.busy = true; return Promise.reject(new Error('failure'));});
+  await t.c.run('one', true); assert.equal(w.data.get('A')[0].lastStatus, 'started');
+});
