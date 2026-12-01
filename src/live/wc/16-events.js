@@ -166,6 +166,7 @@
       case 'mailDetail': { const m = findMail(el.dataset.box, el.dataset.uid); if (m && confirm('이 메일을 불러오면 그룹웨어에 읽음으로 표시됩니다. 불러올까요?')) loadMailDetail(m, true); break; }
       case 'searchExample': S.search.kw = el.dataset.v; runSearch(); break;
       case 'view': closeOverlay(); if (v === 'mail') openUnreadMail(); else go(v); break;
+      case 'toggleApprovalNav': approvalNavOpen = !approvalNavOpen; renderNav(); break;
       case 'help': toggleHelp(); break;
       case 'closeHelp': case 'closeOverlay': closeOverlay(); break;
       case 'menuNew': openMenu('new'); break;
