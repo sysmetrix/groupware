@@ -372,7 +372,7 @@
       case 'usageClear':
       case 'bMode': case 'bOpen': case 'bMineReload': case 'bAllReload':
 
-      case 'tdReload': case 'tdFilter': case 'tdAdd': case 'tdNew': case 'tdSel': case 'tdExpand': case 'tdClose': case 'tdSave': case 'tdToggle': case 'tdDel': case 'tdDelYes':
+      case 'tdReload': case 'tdFilter': case 'tdAdd': case 'tdNew': case 'tdFileOpen': case 'tdSel': case 'tdExpand': case 'tdClose': case 'tdSave': case 'tdToggle': case 'tdDel': case 'tdDelYes':
       case 'tdView': case 'tdTl': case 'tdKanMove': case 'tdRoSave': case 'tdCopyLink': case 'tdBulk': case 'tdBulkSave':
       case 'tdSubAdd': case 'tdSubToggle': case 'tdSubDel': case 'tdSubEdit': case 'tdSubEditSave': case 'tdSubEditCancel': case 'tdLinkFind': case 'tdLinkAdd': case 'tdLinkDel': case 'tdLinkOpen':
       case 'tdWrap': case 'tdWrapDone': case 'tdWrapNext': case 'tdWrapPick': case 'tdWrapAll': case 'tdMigrate': case 'tdMigrateSkip':
