@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {checkLiveSyntax, assemble, evaluatePolicy, parseArgs, DEFAULT_POLICY, MOUNT_JS, DEFAULT_OUT_DIR} from '../scripts/live-build.mjs';
+import {checkLiveSyntax, assemble, packCss, evaluatePolicy, parseArgs, DEFAULT_POLICY, MOUNT_JS, DEFAULT_OUT_DIR} from '../scripts/live-build.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const script = path.join(root, 'scripts', 'live-build.mjs');
@@ -63,6 +63,18 @@ test('assemble is pure and line endings do not change the hash', async () => {
   assert.equal(one.version, '9.9.9');
   assert.ok(!one.bundle.includes('/*@WC_PARTS@*/') && one.bundle.includes('f10()'));
   assert.throws(() => assemble({...src, template: src.template + '\n  /*@WC_PARTS@*/'}), /exactly one/);
+});
+
+test('CSS two-stage dictionary restores exact text and rejects token collisions', () => {
+  const repetitive = ':host{all:initial}' + Array.from({length: 60}, (_, i) => `.long-selector-${i % 3}{gap:8px;max-width:640px;color:var(--muted)}`).join('');
+  for (const css of [repetitive, ':host{all:initial}.a{content:"^z Ω \\""}', ':host{all:initial}.a{content:"^A"}']) {
+    const expr = packCss(css);
+    assert.equal(vm.runInNewContext(expr), css);
+    assert.equal(packCss(css), expr, 'deterministic encoding');
+  }
+  assert.throws(() => packCss(':host{all:initial}.a{content:"~a"}'), /collision/);
+  assert.throws(() => packCss(repetitive + '^A'), /collision/);
+  assert.ok(packCss(repetitive).length < repetitive.length, 'repetitions save space');
 });
 
 test('--out-dir isolates output; unknown options fail instead of writing to build/live', async () => {

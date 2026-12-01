@@ -36,16 +36,20 @@ test('P0-2: 비가역 차단 정규식 부분일치·Space·중첩 iframe·click
 test('P0-3: 번들 CSS 패킹 확장 및 CHANGELOG 축소 실패 감지', async () => {
   const src = await readSources();
   const {bundle} = assemble(src);
-  const packed = bundle.match(/("(?:[^"\\]|\\.)*")\.replace\(\/(~\[(?:\\.|[^\]\\])+\])\/g,m=>\((\{(?:"(?:[^"\\]|\\.)*"\s*:\s*"(?:[^"\\]|\\.)*"\s*,?)*\})\)\[m\]\)/);
-  assert.ok(packed, '확장된 CSS 토큰과 복원 사전이 번들에 있어야 한다');
-  const dictionary = JSON.parse(packed[3]);
-  const restored = JSON.parse(packed[1]).replace(new RegExp(packed[2], 'g'), token => {
-    assert.ok(Object.hasOwn(dictionary, token), `알 수 없는 CSS 토큰: ${token}`);
-    return dictionary[token];
-  });
+  const packed = bundle.match(/("(?:[^"\\]|\\.)*")\.replace\(\/(\\\^\[A-Za-z0-9\])\/g,m=>\((\{(?:"(?:[^"\\]|\\.)*"\s*:\s*"(?:[^"\\]|\\.)*"\s*,?)*\})\)\[m\]\?\?m\)\.replace\(\/(~\[(?:\\.|[^\]\\])+\])\/g,m=>\((\{(?:"(?:[^"\\]|\\.)*"\s*:\s*"(?:[^"\\]|\\.)*"\s*,?)*\})\)\[m\]\)/);
+  assert.ok(packed, '두 단계 CSS 토큰과 복원 사전이 번들에 있어야 한다');
+  const extraDictionary = JSON.parse(packed[3]);
+  const dictionary = JSON.parse(packed[5]);
+  const restored = JSON.parse(packed[1])
+    .replace(new RegExp(packed[2], 'g'), token => Object.hasOwn(extraDictionary, token) ? extraDictionary[token] : token)
+    .replace(new RegExp(packed[4], 'g'), token => {
+      assert.ok(Object.hasOwn(dictionary, token), `알 수 없는 CSS 토큰: ${token}`);
+      return dictionary[token];
+    });
   const expected = dropShadowedCss(src.css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n+/g, '\n').replace(/^[ \t]+/gm, '').replace(/;\s+/g, ';').replace(/\{\s+/g, '{').replace(/\s+\}/g, '}').replace(/\}\n/g, '}').replace(/;\}/g, '}').replace(/,\s+/g, ',').replace(/\s*>\s*/g, '>').replace(/\s*\{/g, '{').replace(/:\s+/g, ':'));
   assert.equal(restored, expected, 'CSS 패킹은 스타일을 빠짐없이 복원해야 한다');
   assert.throws(() => assemble({...src, css: src.css + '\n.x{content:"~T"}'}), /CSS packing token collision/);
+  assert.throws(() => assemble({...src, css: src.css + '\n.x{content:"^A"}'}), /CSS packing token collision/);
   const badBriefing = src.briefing.replace(/\{v: "1\./, '{broken: "1.');
   assert.throws(() => assemble({...src, briefing: badBriefing}), /CHANGELOG 축소 실패/);
   assert.ok(MAX_SHIPPED_BUNDLE_BYTES >= 1360 * 1024);

@@ -37,6 +37,8 @@
   function handleKey(e) {
     const t = e.composedPath()[0] || {};
     const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName || '') || t.isContentEditable;
+    // A dialog above result review must receive its own Escape before the global overlay handler.
+    if (e.key === 'Escape' && $('#overlay .rpt-review')) { const top = t.closest?.('[role="dialog"], dialog[open]'); if (top && !top.classList.contains('rpt-review') && !(typeof dpIsOpen === 'function' && dpIsOpen())) return; }
     e.stopPropagation(); // keep groupware shortcuts from firing behind the work center
     if (e.isComposing || e.keyCode === 229) return;
     if (typeof dpIsOpen === 'function' && dpIsOpen()) { dpKey(e); return; } // 날짜 달력이 열려 있으면 달력이 키를 먼저 받는다(57번 조각)
@@ -62,7 +64,7 @@
       if (S.paletteOpen || S.helpOpen || S.menuOpen) { closeOverlay(); return; }
       if (typing) { t.blur(); return; }
       if (S.focus) { stopFocus(); return; }
-      if (S.pane.url) { if (!leavePane()) return; S.pane.url = ''; renderPane(); return; }
+      if (S.pane.url) { returnFromOriginalScreen(); return; }
       if (S.sel) { S.sel = null; render(); return; }
       close(); return;
     }

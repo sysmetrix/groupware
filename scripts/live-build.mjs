@@ -244,6 +244,40 @@ export function dropShadowedCss(css) {
   return out + css.slice(pos);
 }
 
+/** Produces a JavaScript expression that restores the exact input CSS. */
+export function packCss(wcCssSlim) {
+  // CSS 사전 치환은 런타임에 원문을 정확히 복원한다. 토큰 충돌은 배포 전에 차단한다.
+  const cssDict = [['~{', 'background:var(--bg-subtle)'], ['~}', 'background:var(--hi-soft)'], ['~|', 'background:var(--md-soft)'], ['~:', 'border-color:var(--line2)'], ['~;', 'justify-content:center'], ['~?', 'border:1px solid var(--line2)'], ['~!', 'background:var(--accent-soft)'], ['~@', 'background:var(--accent)'], ['~#', 'font-size:14px'], ['~$', 'border-top:1px solid var(--line)'], ['~%', 'justify-content:space-between'], ['~^', 'border-radius:8px'], ['~&', 'border-color:var(--accent)'], ['~*', 'outline:2px solid var(--accent)'], ['~(', 'font-size:15px'], ['~)', 'border-radius:6px'], ['~_', 'font-size:16px'], ['~+', 'box-sizing:border-box'], ['~=', 'text-decoration:none'], ['~[', 'border-radius:4px'], ['~]', 'line-height:1.4'], ['~a', 'color:var(--muted)'], ['~b', 'background:var(--soft)'], ['~c', 'background:var(--card)'], ['~d', 'color:var(--fg)'], ['~e', 'border-bottom:1px solid var(--line)'], ['~f', 'font-size:13px'], ['~g', 'font-size:12px'], ['~h', 'font-weight:700'], ['~i', 'font-weight:600'], ['~j', 'color:var(--accent)'], ['~k', 'background:transparent'], ['~l', 'position:absolute'], ['~m', 'flex-wrap:wrap'], ['~n', 'min-width:0'], ['~o', 'display:none'], ['~p', 'overflow:hidden'], ['~q', 'display:grid'], ['~A', '.wc '], ['~B', 'var(--'], ['~C', 'background:'], ['~D', 'border:1px solid '], ['~E', 'border-radius:'], ['~F', 'font-size:'], ['~G', 'display:flex;'], ['~H', 'align-items:center'], ['~I', 'padding:'], ['~J', 'margin:'], ['~K', 'color:'], ['~L', 'grid-template-columns:'], ['~M', 'font-weight:'], ['~N', 'white-space:nowrap'], ['~O', 'display:inline-flex;'], ['~P', 'justify-content:'], ['~Q', 'flex-direction:column'], ['~R', 'border-color:'], ['~S', 'cursor:pointer'], ['~T', 'font-variant-numeric:tabular-nums'], ['~U', 'overflow-wrap:anywhere'], ['~V', 'border:0'], ['~W', 'position:relative'], ['~X', 'box-shadow:none'], ['~Y', 'text-overflow:ellipsis'], ['~Z', 'display:block'], ['~0', 'text-align:left'], ['~1', 'font:inherit'], ['~2', 'align-items:flex-start'], ['~3', 'transform:none'], ['~4', 'text-align:center'], ['~5', 'width:100%'], ['~6', 'display:inline-block'], ['~7', 'align-items:start'], ['~8', 'align-items:baseline'], ['~9', 'overflow:auto'], ['~r', 'outline-offset:2px'], ['~s', 'height:auto'], ['~t', 'flex:none']];
+  if (cssDict.some(([k]) => wcCssSlim.includes(k))) throw new Error('CSS packing token collision');
+  const firstPacked = cssDict.reduce((acc, [k, v]) => acc.split(v).join(k), wcCssSlim);
+  const unpackMap = Object.fromEntries(cssDict);
+  const tokenPattern = /~[A-Za-t0-9!@#$%^&*()_+={}\|:;?\[\]]/g;
+  // 1차 치환 결과에서 반복되는 CSS 선택자와 선언을 수집한다. 2차 사전은
+  // 1차 토큰을 포함하지 않으며, 겹치는 후보는 앞선 치환 후 실제 이득으로 재평가한다.
+  const candidates = new Set(firstPacked.match(/\.[\w-]{4,}|[\w-]+:[^;{}\n~^]+(?=[;{}])/g) || []);
+  let packedCss = firstPacked;
+  const extra = {};
+  for (const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789') {
+    let best = '', bestGain = 0;
+    for (const value of candidates) {
+      const count = packedCss.split(value).length - 1;
+      const gain = count * (value.length - 2) - JSON.stringify(value).length - 7;
+      if (gain > bestGain) { best = value; bestGain = gain; }
+    }
+    if (!best) break;
+    const key = '^' + ch;
+    if (wcCssSlim.includes(key) || packedCss.includes(key)) throw new Error('CSS packing token collision');
+    extra[key] = best;
+    packedCss = packedCss.split(best).join(key);
+    candidates.delete(best);
+  }
+  const extraPattern = /\^[A-Za-z0-9]/g;
+  const restore = s => s.replace(extraPattern, m => extra[m] ?? m).replace(tokenPattern, m => unpackMap[m]);
+  if (restore(packedCss) !== wcCssSlim) throw new Error('CSS packing mismatch');
+  const cssExpr = `${JSON.stringify(packedCss)}.replace(${extraPattern},m=>(${JSON.stringify(extra)})[m]??m).replace(${tokenPattern},m=>(${JSON.stringify(unpackMap)})[m])`;
+  return cssExpr;
+}
+
 /** Assembles the bundle text from sources. Pure: same input, same output. Returns a line map for error reporting. */
 export function assemble({collector, css, parts, template, briefing: briefingSrc}) {
   if (parts.length < 10) throw new Error('work center parts missing');
@@ -261,14 +295,7 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
     // 규칙 사이 줄바꿈·마지막 세미콜론·쉼표/선택자 사이 공백은 뜻이 없다(문자열 안에 해당 문자가 없는지 하네스가 아니라 이 주석의 전제로 둔다: wc.css의 content 값에는 쉼표·콜론을 쓰지 않는다).
     .replace(/\}\n/g, '}').replace(/;\}/g, '}').replace(/,\s+/g, ',').replace(/\s*>\s*/g, '>').replace(/\s*\{/g, '{').replace(/:\s+/g, ':');
   const wcCssSlim = dropShadowedCss(wcCss);
-  // CSS 사전 치환은 런타임에 원문을 정확히 복원한다. 토큰 충돌은 배포 전에 차단한다.
-  const cssDict = [['~{', 'background:var(--bg-subtle)'], ['~}', 'background:var(--hi-soft)'], ['~|', 'background:var(--md-soft)'], ['~:', 'border-color:var(--line2)'], ['~;', 'justify-content:center'], ['~?', 'border:1px solid var(--line2)'], ['~!', 'background:var(--accent-soft)'], ['~@', 'background:var(--accent)'], ['~#', 'font-size:14px'], ['~$', 'border-top:1px solid var(--line)'], ['~%', 'justify-content:space-between'], ['~^', 'border-radius:8px'], ['~&', 'border-color:var(--accent)'], ['~*', 'outline:2px solid var(--accent)'], ['~(', 'font-size:15px'], ['~)', 'border-radius:6px'], ['~_', 'font-size:16px'], ['~+', 'box-sizing:border-box'], ['~=', 'text-decoration:none'], ['~[', 'border-radius:4px'], ['~]', 'line-height:1.4'], ['~a', 'color:var(--muted)'], ['~b', 'background:var(--soft)'], ['~c', 'background:var(--card)'], ['~d', 'color:var(--fg)'], ['~e', 'border-bottom:1px solid var(--line)'], ['~f', 'font-size:13px'], ['~g', 'font-size:12px'], ['~h', 'font-weight:700'], ['~i', 'font-weight:600'], ['~j', 'color:var(--accent)'], ['~k', 'background:transparent'], ['~l', 'position:absolute'], ['~m', 'flex-wrap:wrap'], ['~n', 'min-width:0'], ['~o', 'display:none'], ['~p', 'overflow:hidden'], ['~q', 'display:grid'], ['~A', '.wc '], ['~B', 'var(--'], ['~C', 'background:'], ['~D', 'border:1px solid '], ['~E', 'border-radius:'], ['~F', 'font-size:'], ['~G', 'display:flex;'], ['~H', 'align-items:center'], ['~I', 'padding:'], ['~J', 'margin:'], ['~K', 'color:'], ['~L', 'grid-template-columns:'], ['~M', 'font-weight:'], ['~N', 'white-space:nowrap'], ['~O', 'display:inline-flex;'], ['~P', 'justify-content:'], ['~Q', 'flex-direction:column'], ['~R', 'border-color:'], ['~S', 'cursor:pointer'], ['~T', 'font-variant-numeric:tabular-nums'], ['~U', 'overflow-wrap:anywhere'], ['~V', 'border:0'], ['~W', 'position:relative'], ['~X', 'box-shadow:none'], ['~Y', 'text-overflow:ellipsis'], ['~Z', 'display:block'], ['~0', 'text-align:left'], ['~1', 'font:inherit'], ['~2', 'align-items:flex-start'], ['~3', 'transform:none'], ['~4', 'text-align:center'], ['~5', 'width:100%'], ['~6', 'display:inline-block'], ['~7', 'align-items:start'], ['~8', 'align-items:baseline'], ['~9', 'overflow:auto'], ['~r', 'outline-offset:2px'], ['~s', 'height:auto'], ['~t', 'flex:none']];
-  if (cssDict.some(([k]) => wcCssSlim.includes(k))) throw new Error('CSS packing token collision');
-  const packedCss = cssDict.reduce((acc, [k, v]) => acc.split(v).join(k), wcCssSlim);
-  const unpackMap = Object.fromEntries(cssDict);
-  const tokenPattern = /~[A-Za-t0-9!@#$%^&*()_+={}\|:;?\[\]]/g;
-  if (packedCss.replace(tokenPattern, m => unpackMap[m]) !== wcCssSlim) throw new Error('CSS packing mismatch');
-  const cssExpr = `${JSON.stringify(packedCss)}.replace(${tokenPattern},m=>(${JSON.stringify(unpackMap)})[m])`;
+  const cssExpr = packCss(wcCssSlim);
   // The CSS marker is replaced once, in source order (template head, parts, template tail).
   const wcSegs = [{label: 'workcenter.browser.js', text: halves[0]}, ...parts.map((p, i) => ({label: `wc/${p.file}`, text: p.src + (i < parts.length - 1 ? '\n' : '')})), {label: 'workcenter.browser.js', text: halves[1]}];
   const cssAt = wcSegs.findIndex(s => s.text.includes(CSS_MARK));
