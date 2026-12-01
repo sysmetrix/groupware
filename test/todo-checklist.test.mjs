@@ -138,3 +138,77 @@ test('하위 항목의 저장 중·권한·조회 실패·반영 불명·일반 
   TD.subUnknown={td2:true}; assert.match(render(),/disabled.*확인 필요.*role="alert"/);
   TD.subUnknown={}; assert.match(render(child,parent,{isNew:true}),/type="checkbox"[^>]*disabled.*data-act="tdSubDel"/);
 });
+
+function editHarness({error, loadOk = true} = {}) {
+  const child = {id:'td2', title:'원래 제목', done:true, writable:true};
+  const parent = {id:'td1', checklist:[child]};
+  const TD = {sel:'td1', complete:true, subDraft:'추가 입력 보존', dirty:true, expanded:{td1:true}};
+  const HOME_ACTS = {}, calls = [], listeners = new Map();
+  const input = {id:'tdeSubEdit', value:'원래 제목', focus(){}, select(){}};
+  const button = {dataset:{id:'td2'},focus(){}};
+  const document = {addEventListener:(k,f)=>listeners.set(k,f), removeEventListener:(k)=>listeners.delete(k)};
+  const root = {addEventListener:(k,f,capture)=>listeners.set(`root:${k}:${capture}`,f)};
+  const ctx = vm.createContext({TD, HOME_ACTS, document, root, S:{open:true}, todoFind:()=>parent,
+    todoIsGwId:id=>/^td\d+$/.test(id), todoRefreshSections(){}, todoRefreshList(){},
+    $:s=>s==='#tdeSubEdit'?input:s==='#tdeCl'?{querySelectorAll:()=>[button]}:null,
+    GW:{async todoDetail(){return {todoName:child.title};},async todoUpdate(id,patch){calls.push({id, title:patch.title}); if(error) throw error;}},
+    todoLoad:async()=>loadOk, todoFail:()=> '저장 실패'});
+  vm.runInContext(part('  function todoSubEditEnd()', '  HOME_ACTS.tdSubToggle ='),ctx);
+  return {TD,HOME_ACTS,input,child,parent,calls,listeners,ctx};
+}
+
+test('체크리스트 수정 취소 및 Escape는 서버에 전송하지 않고 기존 상태와 다른 초안을 유지한다', () => {
+  const h=editHarness(); h.HOME_ACTS.tdSubEdit({dataset:{id:'td2'}});
+  h.input.value='취소할 제목'; h.HOME_ACTS.tdSubEditCancel(); assert.equal(h.TD.subEdit,null); assert.equal(h.calls.length,0);
+  assert.equal(h.child.title,'원래 제목'); assert.equal(h.child.done,true); assert.equal(h.TD.subDraft,'추가 입력 보존'); assert.equal(h.TD.dirty,true); assert.equal(h.TD.expanded.td1,true);
+});
+
+test('체크리스트 제목 저장은 제목만 전송하고 빈 제목은 차단한다', async () => {
+  const h=editHarness(); h.HOME_ACTS.tdSubEdit({dataset:{id:'td2'}});
+  h.input.value='   '; await h.HOME_ACTS.tdSubEditSave(); assert.equal(h.calls.length,0); assert.match(h.TD.subErrors.td2,/제목/);
+  h.input.value=' 수정 제목 '; await h.HOME_ACTS.tdSubEditSave();
+  assert.deepEqual(h.calls,[{id:'td2',title:'수정 제목'}]); assert.equal(h.TD.subEdit,null); assert.equal(h.child.done,true); assert.equal(h.TD.subDraft,'추가 입력 보존');
+});
+
+test('확정 실패는 초안을 남겨 재시도하고 UNKNOWN·충돌은 중복 저장을 막는다', async () => {
+  for (const code of ['FAIL','UNKNOWN','CONFLICT']) {
+    const h=editHarness({error:Object.assign(Error('실패'),{code})}); h.HOME_ACTS.tdSubEdit({dataset:{id:'td2'}}); h.input.value='보존할 제목';
+    await h.HOME_ACTS.tdSubEditSave(); assert.equal(h.TD.subEdit.value,'보존할 제목'); assert.ok(h.TD.subErrors.td2);
+    assert.equal(!!h.TD.subUnknown?.td2,code!=='FAIL');
+    await h.HOME_ACTS.tdSubEditSave(); assert.equal(h.calls.length,code==='FAIL'?2:1);
+  }
+});
+
+test('제목 저장 후 재조회 실패는 초안과 불명 잠금을 유지한다', async () => {
+  const h=editHarness({loadOk:false}); h.HOME_ACTS.tdSubEdit({dataset:{id:'td2'}}); h.input.value='바뀐 제목';
+  await h.HOME_ACTS.tdSubEditSave(); assert.equal(h.TD.subUnknown.td2,true); assert.equal(h.TD.subEdit.value,'바뀐 제목');
+  await h.HOME_ACTS.tdSubEditSave(); assert.equal(h.calls.length,1);
+});
+
+test('권한이 없거나 조회 상태가 안전하지 않으면 체크리스트 수정이 시작되지 않는다', () => {
+  for (const change of [h=>h.child.writable=false,h=>h.parent.readonly=true,h=>h.TD.cached=true,h=>h.TD.complete=false,h=>h.TD.subUnknown={td2:true},h=>h.TD.subBusy={td3:true}]) {
+    const h=editHarness(); change(h); h.HOME_ACTS.tdSubEdit({dataset:{id:'td2'}}); assert.equal(h.TD.subEdit,undefined); assert.equal(h.calls.length,0);
+  }
+});
+
+test('공통 키 핸들러는 Enter·Escape를 전달하고 한글 조합 중에는 무시한다', async () => {
+  const keys=await fs.readFile(new URL('../src/live/wc/04-timers-keys.js',import.meta.url),'utf8');
+  const body=keys.slice(keys.indexOf('  function handleKey(e) {'),keys.indexOf("    if (e.key === 'Escape') {",keys.indexOf('  function handleKey(e) {')));
+  const h=editHarness(); h.HOME_ACTS.tdSubEdit({dataset:{id:'td2'}}); h.input.value='제목'; let prevented=0;
+  vm.runInContext(body+'\n}',h.ctx);
+  const fire=(key,extra={})=>h.ctx.handleKey({composedPath:()=>[h.input],key,stopPropagation(){},preventDefault(){prevented++;},...extra});
+  fire('Enter',{isComposing:true}); fire('Enter',{keyCode:229}); assert.equal(h.calls.length,0); assert.equal(prevented,0);
+  fire('Enter'); await new Promise(resolve=>setImmediate(resolve)); assert.equal(prevented,1); assert.equal(h.calls.length,1);
+  h.HOME_ACTS.tdSubEdit({dataset:{id:'td2'}}); fire('Escape'); assert.equal(h.TD.subEdit,null); assert.equal(prevented,2);
+});
+
+test('공통 클릭 이벤트 분기에서 세 편집 액션이 HOME_ACTS에 연결된다', async () => {
+  const events=await fs.readFile(new URL('../src/live/wc/16-events.js',import.meta.url),'utf8');
+  const begin=events.indexOf("      case 'tdSubAdd':"); const end=events.indexOf(' break;',begin);
+  const cases=events.slice(begin,end+7); assert.ok(begin>=0 && end>begin);
+  const h=editHarness(); h.ctx.el={dataset:{id:'td2'}};
+  const dispatch=act=>{h.ctx.act=act; vm.runInContext('(function(){const actEl=el, v="", e={}; switch (act) { '+cases+' }})()',h.ctx);};
+  dispatch('tdSubEdit'); assert.equal(h.TD.subEdit.id,'td2'); dispatch('tdSubEditCancel'); assert.equal(h.TD.subEdit,null);
+  dispatch('tdSubEdit'); h.input.value='클릭 저장'; dispatch('tdSubEditSave'); await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(h.calls,[{id:'td2',title:'클릭 저장'}]);
+});

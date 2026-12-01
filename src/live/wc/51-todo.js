@@ -238,8 +238,11 @@
     const readonly = t.readonly || !c.writable;
     const locked = busy || unknown || (!isNew && (unavailable || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)));
     const state = busy ? '저장 중…' : unknown ? '확인 필요' : isNew ? '' : readonly ? '읽기 전용' : unavailable ? '변경 불가' : '';
+    const editing = !inList && !isNew && TD.subEdit?.parent === t.id && TD.subEdit.id === c.id;
+    const edit = !inList && !isNew && !readonly && !editing ? `<button type="button" class="btn sm ghost" data-act="tdSubEdit" data-id="${esc(c.id)}" ${locked ? 'disabled' : ''} aria-label="${esc(c.title)} 제목 수정">수정</button>` : '';
     const del = !inList && (isNew || !readonly) ? `<button class="btn sm ghost icon" data-act="tdSubDel" data-id="${esc(c.id)}" ${locked ? 'disabled' : ''} aria-label="${esc(c.title)} 지우기">${ic('x')}</button>` : '';
-    return `<li class="td-cl${c.done ? ' done' : ''}"><div class="td-cl-row"><label class="td-cl-label"><input class="td-chk td-cl-check" type="checkbox" data-act="tdSubToggle" ${inList ? `data-parent="${esc(t.id)}" ` : ''}data-id="${esc(c.id)}" ${c.done ? 'checked' : ''} ${isNew || readonly || locked ? 'disabled' : ''}><span class="td-cl-title">${esc(c.title)}</span></label>${state ? `<span class="td-cl-state${unknown ? ' needs-check' : ''}"${busy ? ' role="status"' : ''}>${state}</span>` : ''}${del}</div>${error ? `<p class="td-cl-error" role="alert">${esc(error)}</p>` : ''}</li>`;
+    const body = editing ? `<input class="inp td-cl-edit" id="tdeSubEdit" aria-label="체크리스트 제목" value="${esc(TD.subEdit.value)}" ${busy || unknown ? 'disabled' : ''}><button type="button" class="btn sm" data-act="tdSubEditSave" ${locked ? 'disabled' : ''}>저장</button><button type="button" class="btn sm ghost" data-act="tdSubEditCancel" ${busy ? 'disabled' : ''}>취소</button>` : `<label class="td-cl-label"><input class="td-chk td-cl-check" type="checkbox" data-act="tdSubToggle" ${inList ? `data-parent="${esc(t.id)}" ` : ''}data-id="${esc(c.id)}" ${c.done ? 'checked' : ''} ${isNew || readonly || locked ? 'disabled' : ''}><span class="td-cl-title">${esc(c.title)}</span></label>`;
+    return `<li class="td-cl${c.done && !editing ? ' done' : ''}"><div class="td-cl-row">${body}${state ? `<span class="td-cl-state${unknown ? ' needs-check' : ''}"${busy ? ' role="status"' : ''}>${state}</span>` : ''}${editing ? '' : edit + del}</div>${error ? `<p class="td-cl-error" role="alert">${esc(error)}</p>` : ''}</li>`;
   }
   function todoRow(t) {
     const b = t.meta && t.meta.b, rp = t.meta && t.meta.rp, ln = (t.meta && t.meta.ln) || [];
@@ -358,7 +361,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   }
   function todoChecklistHtml(t, isNew) {
     const cl = isNew ? ((t && t.checklist) || []).map((c, i) => ({id: 'n' + i, title: c, done: false})) : ((t && t.checklist) || []);
-    return `<h3>체크리스트 <span class="muted">${cl.filter(c => c.done).length}/${cl.length}</span></h3><p class="muted td-hint">${isNew ? '새 할 일은 체크리스트를 30개까지 저장합니다.' : '기존 체크리스트의 추가·체크·삭제는 저장 버튼과 관계없이 그룹웨어에 즉시 반영됩니다.'}</p>${cl.length ? `<ul class="td-tree-list" role="list" aria-label="하위 항목">${cl.map(c => todoChecklistItem(t, c, {isNew})).join('')}</ul>` : ''}<div class="bar"><label for="tdeSub" class="vh">체크리스트 추가</label><input class="inp grow" id="tdeSub" value="${esc(TD.subDraft || '')}" placeholder="세부 단계를 쓰고 Enter" autocomplete="off"><button class="btn sm" data-act="tdSubAdd" ${TD.subAdding || TD.subAddUncertain || (!isNew && (TD.err || TD.cached || !TD.complete)) ? 'disabled' : ''}>추가</button></div>${TD.subAddError ? `<p class="err" role="alert">${esc(TD.subAddError)}</p>` : ''}${TD.subRecovery?.length ? `<label class="td-f">저장되지 않았거나 확인이 필요한 항목<textarea class="inp" rows="4" readonly>${esc(TD.subRecovery.map(x => x.title + (x.uncertain ? ' (반영 여부 확인 필요)' : '')).join('\n'))}</textarea></label>` : ''}`;
+    return `<h3>체크리스트 <span class="muted">${cl.filter(c => c.done).length}/${cl.length}</span></h3><p class="muted td-hint">${isNew ? '새 할 일은 체크리스트를 30개까지 저장합니다.' : '기존 체크리스트의 추가·수정·체크·삭제는 저장 버튼과 관계없이 그룹웨어에 즉시 반영됩니다.'}</p>${cl.length ? `<ul class="td-tree-list" role="list" aria-label="하위 항목">${cl.map(c => todoChecklistItem(t, c, {isNew})).join('')}</ul>` : ''}<div class="bar"><label for="tdeSub" class="vh">체크리스트 추가</label><input class="inp grow" id="tdeSub" value="${esc(TD.subDraft || '')}" placeholder="세부 단계를 쓰고 Enter" autocomplete="off"><button class="btn sm" data-act="tdSubAdd" ${TD.subAdding || TD.subAddUncertain || (!isNew && (TD.err || TD.cached || !TD.complete)) ? 'disabled' : ''}>추가</button></div>${TD.subAddError ? `<p class="err" role="alert">${esc(TD.subAddError)}</p>` : ''}${TD.subRecovery?.length ? `<label class="td-f">저장되지 않았거나 확인이 필요한 항목<textarea class="inp" rows="4" readonly>${esc(TD.subRecovery.map(x => x.title + (x.uncertain ? ' (반영 여부 확인 필요)' : '')).join('\n'))}</textarea></label>` : ''}`;
   }
   function todoLinksHtml(t) {
     const m = (TD.sel !== 'new' && TD.edMeta) || (t && t.meta) || {}, ln = m.ln || [], lq = TD.linkQ || '';
@@ -429,6 +432,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   async function todoSaveEditor() {
     if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) return;
     if (TD.uncertain) { toast('저장 여부를 목록에서 먼저 확인한 뒤 편집기를 닫아 주세요.'); return; }
+    if (TD.subEdit) { toast('체크리스트 제목 수정을 저장하거나 취소해 주세요.'); return; }
     if (TD.sel === 'new' && (($('#tdeSub') || {}).value || '').trim()) { toast('입력 중인 체크리스트를 추가하거나 내용을 지운 뒤 저장해 주세요.'); return; }
     const f = todoReadEditor();
     if (f.err) { toast(f.err); return; }
@@ -448,8 +452,8 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   function todoRerenderEditor() { const ed = $('#tdEd'); if (ed) ed.innerHTML = todoEditorHtml(); }
   function todoOpen(id) {
     if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean) || (TD.sel === id && TD.dirty)) return;
-    if (TD.dirty && TD.sel && TD.sel !== id && !confirm('고치던 내용이 저장되지 않았습니다. 버리고 다른 할 일을 열까요?')) return;
-    TD.sel = id; TD.subDraft = ''; TD.subAddError = ''; TD.subRecovery = null; TD.subAddUncertain = false; TD.uncertain = false; TD.editBase = id === 'new' ? null : {...todoFind(id)}; TD.edFiles = null; TD.dirty = false; TD.linkOpen = false; TD.linkQ = ''; TD.edMeta = null; TD.hours = null;
+    if ((TD.dirty || TD.subEdit) && TD.sel && TD.sel !== id && !confirm('고치던 내용이 저장되지 않았습니다. 버리고 다른 할 일을 열까요?')) return;
+    todoSubEditEnd(); TD.sel = id; TD.subDraft = ''; TD.subAddError = ''; TD.subRecovery = null; TD.subAddUncertain = false; TD.uncertain = false; TD.editBase = id === 'new' ? null : {...todoFind(id)}; TD.edFiles = null; TD.dirty = false; TD.linkOpen = false; TD.linkQ = ''; TD.edMeta = null; TD.hours = null;
     if (id !== 'new' && todoGwOk()) GW.todoDetail(id).then(d => { if (TD.sel !== id) return; TD.hours = {id, value: String(d.manHour ?? '')}; const el = $('#tdeHours'); if (el && !el.dataset.changed) { el.value = TD.hours.value; el.disabled = false; } }).catch(() => { if (TD.sel === id) toast('투입공수를 불러오지 못했습니다. 다른 내용은 그대로 확인할 수 있습니다.'); });
     if (typeof bpEnsurePinnedRows === 'function') bpEnsurePinnedRows().then(() => { if (S.view === 'mytodo' && TD.sel && !TD.dirty) todoRerenderEditor(); });
     if (S.view !== 'mytodo') go('mytodo'); else renderMain();
@@ -526,7 +530,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     panel.hidden = !expanded;
     item.classList.toggle('is-open', expanded);
   };
-  HOME_ACTS.tdClose = () => { if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) return; if (TD.dirty && !confirm('고치던 내용이 저장되지 않았습니다. 닫을까요?')) return; TD.sel = ''; TD.edFiles = null; TD.dirty = false; TD.draft = null; TD.edMeta = null; renderMain(); };
+  HOME_ACTS.tdClose = () => { if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) return; if ((TD.dirty || TD.subEdit) && !confirm('고치던 내용이 저장되지 않았습니다. 닫을까요?')) return; todoSubEditEnd(); TD.sel = ''; TD.edFiles = null; TD.dirty = false; TD.draft = null; TD.edMeta = null; renderMain(); };
   HOME_ACTS.tdSave = () => todoSaveEditor();
   HOME_ACTS.tdToggle = async el => {
     const id = el.dataset.id, t = todoFind(id); if (!t) return;
@@ -563,6 +567,43 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   };
   // 새 할 일을 쓰는 중 체크리스트를 더할 때 입력한 값을 잃지 않게 보관한다
   function todoDraftFromEditor() { const v = id => (($('#' + id) || {}).value || ''); return {title: v('tdeTitle'), due: v('tdeDue'), start: v('tdeStart'), imp: v('tdeImp') || '0', dday: !!($('#tdeDday') || {}).checked, memo: v('tdeMemo')}; }
+  function todoSubEditEnd() { TD.subEdit = null; }
+  HOME_ACTS.tdSubEdit = el => {
+    if (TD.subEdit) { $('#tdeSubEdit')?.focus(); return; }
+    const id = el.dataset.id, parent = todoFind(TD.sel), c = parent?.checklist?.find(x => x.id === id);
+    if (!c || parent.readonly || !c.writable || !todoIsGwId(id) || TD.err || TD.cached || !TD.complete || TD.subAdding || TD.subUnknown?.[id] || Object.values(TD.subBusy || {}).some(Boolean)) return;
+    todoSubEditEnd(); TD.subEdit = {id, parent: TD.sel, value: c.title, original: c.title};
+    todoRefreshSections(); $('#tdeSubEdit')?.focus(); $('#tdeSubEdit')?.select();
+  };
+  HOME_ACTS.tdSubEditCancel = () => {
+    if (!TD.subEdit || TD.subBusy?.[TD.subEdit.id]) return;
+    const id = TD.subEdit.id; if (!TD.subUnknown?.[id] && TD.subErrors) delete TD.subErrors[id]; todoSubEditEnd(); todoRefreshSections();
+    const button = Array.from($('#tdeCl')?.querySelectorAll('[data-act="tdSubEdit"]') || []).find(x => x.dataset.id === id); button?.focus();
+  };
+  HOME_ACTS.tdSubEditSave = async () => {
+    const ed = TD.subEdit; if (!ed || ed.parent !== TD.sel) return;
+    const id = ed.id, parent = todoFind(ed.parent), c = parent?.checklist?.find(x => x.id === id);
+    if (!c || parent.readonly || !c.writable || !todoIsGwId(id) || TD.err || TD.cached || !TD.complete || TD.subAdding || TD.subUnknown?.[id] || Object.values(TD.subBusy || {}).some(Boolean)) return;
+    const input = $('#tdeSubEdit'), title = (input ? input.value : ed.value).trim(); ed.value = input ? input.value : ed.value;
+    TD.subErrors ||= {};
+    if (!title) { TD.subErrors[id] = '제목을 입력해 주세요.'; todoRefreshSections(); $('#tdeSubEdit')?.focus(); return; }
+    if (title === c.title) { HOME_ACTS.tdSubEditCancel(); return; }
+    TD.subBusy ||= {}; TD.subBusy[id] = true; delete TD.subErrors[id]; todoRefreshSections();
+    try {
+      const current = await GW.todoDetail(id);
+      if (String(current.todoName ?? '') !== ed.original) { const conflict = new Error('다른 곳에서 제목이 바뀌었습니다'); conflict.code = 'CONFLICT'; throw conflict; }
+      await GW.todoUpdate(id, {title});
+      const ok = await todoLoad({force: true, sweep: false});
+      if (!ok || TD.err || !TD.complete) { TD.subUnknown ||= {}; TD.subUnknown[id] = true; TD.subErrors[id] = '저장 후 목록을 확인하지 못했습니다. 다시 읽어 주세요.'; }
+      else { todoSubEditEnd(); }
+    } catch (e) {
+      TD.subErrors[id] = e?.code === 'CONFLICT' ? '다른 곳에서 항목이 바뀌었습니다. 다시 읽고 확인해 주세요.' : todoFail(e, '제목을 저장하지 못했습니다');
+      if (e?.code === 'UNKNOWN' || e?.code === 'CONFLICT') { TD.subUnknown ||= {}; TD.subUnknown[id] = true; }
+    } finally {
+      delete TD.subBusy[id]; todoRefreshList(); todoRefreshSections();
+      if (TD.sel === ed.parent) { const focus = TD.subEdit ? $('#tdeSubEdit') : Array.from($('#tdeCl')?.querySelectorAll('[data-act="tdSubEdit"]') || []).find(x => x.dataset.id === id); if (focus && !focus.disabled) focus.focus(); }
+    }
+  };
   HOME_ACTS.tdSubToggle = async el => {
     const id = el.dataset.id, parentId = el.dataset.parent || TD.sel; if (!todoIsGwId(id)) return;
     const parent = todoFind(parentId), c = parent && (parent.checklist || []).find(x => x.id === id); if (!c || parent.readonly || !c.writable) { el.checked = !!c?.done; return; }
@@ -593,6 +634,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     if (/^bp/.test(t.id) && typeof bpChange === 'function') { bpChange(t); return; }
     if (t.id === 'tdeRep') { const v = t.value; const w = $('#tdeRepW'), m = $('#tdeRepM'); if (w) w.hidden = v !== 'w'; if (m) m.hidden = v !== 'm'; TD.dirty = true; return; }
     if (t.id === 'tdeBud') { const d = $('#tdeBudDate'); if (d && !d.value) { d.value = (($('#tdeDue') || {}).value || ''); if (typeof dateFieldSync === 'function') dateFieldSync('tdeBudDate'); } TD.dirty = true; return; }
+    if (t.id === 'tdeSubEdit') { if (TD.subEdit) TD.subEdit.value = t.value; return; }
     if (t.id === 'tdQ') { TD.q = t.value; todoRefreshList(); return; }
     if (t.id === 'tdSort' && R.TD_SORTS.some(s => s[0] === t.value)) { if (!todoCanChangeView()) { t.value = TD.sort; return; } TD.sort = t.value; todoPrefsSave(); renderMain(); root.querySelector('#tdSort')?.focus(); return; }
     if (t.id === 'tdImpF' && (t.value === 'all' || R.TD_IMPS.some(s => s[0] === t.value))) { if (!todoCanChangeView()) { t.value = TD.imp; return; } TD.imp = t.value; todoPrefsSave(); renderMain(); root.querySelector('#tdImpF')?.focus(); return; }

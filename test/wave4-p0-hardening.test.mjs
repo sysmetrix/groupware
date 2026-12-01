@@ -36,7 +36,7 @@ test('P0-2: 비가역 차단 정규식 부분일치·Space·중첩 iframe·click
 test('P0-3: 번들 CSS 패킹 확장 및 CHANGELOG 축소 실패 감지', async () => {
   const src = await readSources();
   const {bundle} = assemble(src);
-  const packed = bundle.match(/("(?:[^"\\]|\\.)*")\.replace\(\/(~\[A-Za-t0-9\])\/g,m=>\((\{[^}]*\})\)\[m\]\)/);
+  const packed = bundle.match(/("(?:[^"\\]|\\.)*")\.replace\(\/(~\[(?:\\.|[^\]\\])+\])\/g,m=>\((\{(?:"(?:[^"\\]|\\.)*"\s*:\s*"(?:[^"\\]|\\.)*"\s*,?)*\})\)\[m\]\)/);
   assert.ok(packed, '확장된 CSS 토큰과 복원 사전이 번들에 있어야 한다');
   const dictionary = JSON.parse(packed[3]);
   const restored = JSON.parse(packed[1]).replace(new RegExp(packed[2], 'g'), token => {
