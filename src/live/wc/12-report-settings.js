@@ -78,12 +78,12 @@
     const words = (st.urgentWords || []).filter(Boolean);
     const wordChips = words.length ? `<div class="set-words" aria-label="등록한 긴급 키워드">${words.map((w, i) => `<span class="chip">${esc(w)}<button class="btn sm ghost icon" style="height:22px;width:22px" data-act="urgentDel" data-i="${i}" aria-label="${esc(w)} 지우기">${ic('x')}</button></span>`).join(' ')}</div>` : '';
     const ver = typeof versionInfo === 'function' ? versionInfo() : {label: ''};
-    const sum = `<div class="set-sum" role="group" aria-label="설정 요약"><span><small>버전</small><b>v${esc(VERSION)}</b>${ver.label ? `<em class="${ver.state === 'new' ? 'warn' : ''}">${esc(ver.label)}</em>` : ''}</span><span><small>이 PC 저장</small><b>약 ${usedKB}KB</b><em>브라우저 한도의 ${originStat.allPct}%</em></span><span><small>바탕화면 알림</small><b>${st.notify ? '켜짐' : '꺼짐'}</b><em>권한 ${perm}</em></span><span><small>자동 새로고침</small><b>${Number(st.refreshMin) ? st.refreshMin + '분마다' : '꺼짐'}</b><em>메일 최근 ${Number(st.mailCount) || 100}통</em></span></div>`;
+    const sum = `<div class="set-sum" role="group" aria-label="설정 요약"><span><small>버전</small><b>v${esc(VERSION)}</b>${ver.label ? `<em class="${ver.state === 'new' ? 'warn' : ''}">${esc(ver.label)}</em>` : ''}</span><span><small>내 localStorage</small><b>약 ${usedKB}KB</b><em>IndexedDB 제외 · 전체 한도의 ${originStat.allPct}%</em></span><span><small>바탕화면 알림</small><b>${st.notify ? '켜짐' : '꺼짐'}</b><em>권한 ${perm}</em></span><span><small>자동 새로고침</small><b>${Number(st.refreshMin) ? st.refreshMin + '분마다' : '꺼짐'}</b><em>메일 최근 ${Number(st.mailCount) || 100}통</em></span></div>`;
     const jump = [['set-work', '업무·조회'], ['set-look', '화면·알림'], ['set-budget', '예산'], ['set-auto', '자동화'], ['set-move', '설정 옮기기'], ['set-data', '저장 자료'], ['set-admin', '관리·진단']];
     const nav = `<div class="set-jump" role="navigation" aria-label="설정 바로가기">${jump.map(([id, n]) => `<button class="chip" data-act="setJump" data-v="${id}">${n}</button>`).join('')}</div>`;
     return `${pgh('설정', '변경한 설정은 이 브라우저에 자동 저장됩니다.', `<span class="saved${S.storageError ? ' on' : ''}" id="setSaved" role="status" aria-live="polite">${S.storageError ? '저장 실패 · 변경값을 확인하세요' : ''}</span>`)}
 ${currentKey === 'default' ? '<div class="box warn" role="alert" style="margin:0 0 12px">로그인한 계정을 확인하지 못해 설정이 저장되지 않습니다. 그룹웨어에 로그인한 뒤 다시 열어 주세요.</div>' : ''}
-${sum}${nav}
+${sum}${(() => { const issues = []; if (typeof aiUseSw === 'function' && aiUseSw() && typeof aiSwState !== 'undefined' && aiSwState.synced && !aiSwState.perOwner) issues.push('AI 키 계정 분리 지원 여부를 확인하세요. 구형 확장은 계정 간 키를 공유할 수 있습니다.'); if (S.storageError) issues.push('이 브라우저에 저장하지 못한 변경이 있습니다.'); if (S.errors && S.errors.length) issues.push(`오류 기록 ${S.errors.length}건이 있습니다. 과거 기록일 수 있으므로 진단에서 확인하세요.`); return issues.length ? `<div class="box warn" role="status"><b>확인이 필요합니다</b><ul>${issues.map(x => `<li>${esc(x)}</li>`).join('')}</ul><button class="btn sm" data-act="openDiag">진단에서 확인</button></div>` : ''; })()}${nav}
 <section aria-label="업무·조회" id="set-work"><h2>업무·조회</h2><div class="set">
 ${row('문서 처리 담당', '켠 일만 "처리할 일"에 올라오고, 끈 일은 "참고"로 접힙니다. 계정마다 따로 저장됩니다.', `<div class="att-choices" role="group" aria-label="문서 처리 담당 (복수 선택)"><label class="att-choice"><input type="checkbox" class="setc" data-k="roles.deptReceiver" ${st.roles?.deptReceiver ? 'checked' : ''}><span>부서 접수${roleN('deptWaiting')}</span></label><label class="att-choice"><input type="checkbox" class="setc" data-k="roles.distributor" ${st.roles?.distributor ? 'checked' : ''}><span>문서 배부${roleN('distWaiting')}</span></label><label class="att-choice"><input type="checkbox" class="setc" data-k="roles.sender" ${st.roles?.sender ? 'checked' : ''}><span>문서 발송${roleN('sendWaiting')}</span></label></div><div class="muted">접수는 우리 부서로 온 문서를 받는 일, 배부는 받은 문서를 담당자에게 나눠 주는 일, 발송은 다른 사람이 기안한 문서를 내보내는 일입니다. 내 이름으로 온 접수와 내가 기안한 문서의 발송은 켜지 않아도 올라옵니다.</div>${ruleChips('mute', '목록에서 뺀 것:')}${ruleChips('mine', '내 일로 지정한 것:')}`)}
 ${row('내 긴급 키워드', '제목에 이 단어가 있으면 "급함"으로 올립니다. 최대 20개.', `<div class="bar"><input class="inp" id="urgentAdd" aria-label="긴급 키워드 추가" maxlength="40" style="flex:1;min-width:160px" placeholder="예: 행정사무감사, 시의회"><button class="btn sm" data-act="urgentAdd">${ic('plus')}추가</button></div>${wordChips}`)}
@@ -102,10 +102,10 @@ ${row('예산 관심 사업', '예산 화면 맨 위에 늘 보이는 사업입�
 </div></section>
 ${typeof autoCardHtml === 'function' ? `<div class="set-auto" id="set-auto">${autoCardHtml()}</div>` : ''}
 <section aria-label="다른 PC로 설정 옮기기" id="set-move"><h2>다른 PC로 설정 옮기기</h2>
-<div class="set">${row('설정 전용 파일', '지원되는 설정만 JSON 파일로 옮깁니다. 자료 백업이 아닙니다.', `<div class="muted">예: 문서 처리 담당과 분류 규칙, 알림, 화면 설정, 예산 관심 사업, 구글 일정 설정. 할 일·숨기기·미루기 같은 작업 자료, 그룹웨어 원본과 로그인 정보, AI 키는 포함되지 않습니다. 구글 이메일과 캘린더 ID가 포함될 수 있으니 파일을 공유하지 마세요.</div><div class="acts"><button class="btn sm" data-act="setExport">설정만 내보내기 (JSON)</button><button class="btn sm" data-act="setImport">설정 가져오기</button><input type="file" id="setImportFile" accept=".json,application/json" hidden></div>`)}
+<div class="set">${row('설정 전용 파일', '지원되는 설정만 JSON 파일로 옮깁니다. 자료 백업이 아닙니다.', `<div class="muted">담당·화면·알림·예산·구글 일정 설정을 옮깁니다. 할 일 등 작업 자료, 그룹웨어 원본·로그인 정보, AI 키는 제외됩니다. 이메일·캘린더 ID가 포함될 수 있으니 공유하지 마세요.</div><div class="acts"><button class="btn sm" data-act="setExport">설정만 내보내기 (JSON)</button><button class="btn sm" data-act="setImport">설정 가져오기</button><input type="file" id="setImportFile" accept=".json,application/json" hidden></div>`)}
 ${row('기본값으로 되돌리기', '문서 처리 담당, 긴급 키워드, 새로고침, 화면, 알림, 단축키, 자동 업데이트만 처음 값으로 돌립니다. 예산 관심 사업, 구글 설정, 할 일은 그대로입니다.', '<div class="acts"><button class="btn sm" data-act="settingsDefaults">이 화면의 설정 기본값으로</button></div>')}</div></section>
 <section aria-label="이 PC에 저장된 자료" id="set-data"><h2>이 PC에 저장된 자료</h2>
-<div class="set">${row('저장 내용', '', `<div>숨기기·미루기 표시, 로컬 할 일, 설정, 최근 처리 기록(최대 40일)과 배부 추천용 이력(12시간 보관)이 이 브라우저에 저장됩니다. 내 자료 약 ${usedKB}KB · 브라우저 전체(미리보기 캐시 포함) 약 ${originStat.allKB}K자(5M 한도의 ${originStat.allPct}%)${originStat.synapCnt ? ` · 그룹웨어 문서 미리보기 캐시 ${originStat.synapKB}K자(${originStat.synapCnt}건)` : ''}.${S.storageError ? ' <b class="err">저장 공간이 부족합니다. 아래 버튼으로 캐시를 비우세요.</b>' : ''} 숨기기·미루기 초기화는 보드 계획·직접 추가한 할 일·기한을 지우지 않으며 되돌릴 수 있습니다. 미완성 예산 행은 저장 전 임시 편집값입니다. 로그인 정보는 저장하지 않습니다. 여러 사람이 쓰는 PC라면 다 쓴 뒤 지워 주세요.</div><div class="acts"><button class="btn sm" data-act="resetDone">숨기기·미루기만 초기화</button><button class="btn sm" data-act="resetRouting">추천 이력 지우기</button>${originStat.synapCnt ? `<button class="btn sm" data-act="cleanSynap">문서 미리보기 캐시 정리 (${originStat.synapKB}K)</button>` : ''}</div>`)}${othersHtml}</div></section>
+<div class="set">${row('저장 내용', '', `<div>숨기기·미루기 표시, 로컬 할 일, 설정, 최근 처리 기록(최대 40일)과 배부 추천용 이력(12시간 보관)이 이 브라우저에 저장됩니다. 내 localStorage 약 ${usedKB}KB(IndexedDB 제외, 전체 자료는 데이터 관리에서 확인) · 브라우저 전체 localStorage(미리보기 캐시 포함) 약 ${originStat.allKB}K자(5M 한도의 ${originStat.allPct}%)${originStat.synapCnt ? ` · 그룹웨어 문서 미리보기 캐시 ${originStat.synapKB}K자(${originStat.synapCnt}건)` : ''}.${S.storageError ? ' <b class="err">저장 공간이 부족합니다. 아래 버튼으로 캐시를 비우세요.</b>' : ''} 숨기기·미루기 초기화는 보드 계획·직접 추가한 할 일·기한을 지우지 않으며 되돌릴 수 있습니다. 미완성 예산 행은 저장 전 임시 편집값입니다. 로그인 정보는 저장하지 않습니다. 여러 사람이 쓰는 PC라면 다 쓴 뒤 지워 주세요.</div><div class="acts"><button class="btn sm" data-act="resetDone">숨기기·미루기만 초기화</button><button class="btn sm" data-act="resetRouting">추천 이력 지우기</button>${originStat.synapCnt ? `<button class="btn sm" data-act="cleanSynap">문서 미리보기 캐시 정리 (${originStat.synapKB}K)</button>` : ''}</div>`)}${othersHtml}</div></section>
 <section aria-label="관리·진단" id="set-admin"><h2>관리·진단</h2><div class="set">
 ${row('관리·진단', '저장된 자료 확인·삭제, 감사 기록 무결성, 환경 진단을 볼 수 있습니다.', '<div class="acts"><button class="btn sm" data-act="openData">데이터 관리</button><button class="btn sm" data-act="openDiag">진단</button><button class="btn sm" data-act="openUsage">사용 기록</button><button class="btn sm" data-act="openChangelog">업데이트 내역</button></div>')}
 ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습니다. 그룹웨어 화면 위 가운데 "GW 비서" 버튼이나 Alt+G로 엽니다.' : '설치 북마크로 한 번 실행하면 이 브라우저에 저장됩니다.'}</div><details style="margin-top:6px"><summary class="muted" style="cursor:pointer">버전 정보</summary><div class="muted">GW 비서 ${VERSION} · 수집기 ${esc(GW.version)} · 조회 전용 연결 ${GW.readOnlyEndpoints().length}개${S.errors && S.errors.length ? ` · 최근 오류 ${S.errors.length}건 <button class="btn sm" data-act="copyErrors">오류 기록 복사</button>` : ''}</div></details>`)}</div></section>
@@ -181,8 +181,11 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
   }
   // 설정 옮기기: 내보내기는 허용 목록 항목만 파일로, 가져오기는 검증 후 바뀌는 항목을 보여 주고 확인받아 덮어쓴다.
   function settingsExport() {
-    download(R.setxFileName(), R.setxBuild(S.settings, {version: VERSION}), 'application/json;charset=utf-8');
-    toast('설정 파일을 내려받았습니다. 다른 PC의 GW 비서 설정에서 “설정 가져오기”로 불러오세요.');
+    if (getUserKey() !== currentKey) { toast('계정이 변경되어 설정 내보내기를 중단했습니다.'); return; }
+    try {
+      download(R.setxFileName(), R.setxBuild(S.settings, {version: VERSION}), 'application/json;charset=utf-8');
+      toast('다운로드를 시작했습니다. 개인정보가 담길 수 있으니 공유하지 마세요.');
+    } catch { toast('설정을 내보내지 못했습니다. 브라우저 설정을 확인하세요.'); }
   }
   async function settingsImport(input) {
     const f = input.files && input.files[0];
@@ -196,17 +199,28 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
     if (currentKey !== importKey || getUserKey() !== importKey) { toast('계정이 변경되어 설정 가져오기를 중단했습니다.'); return; }
     const r = R.setxParse(text, S.settings);
     if (!r.ok) { toast(r.error); return; }
-    if (!r.changed.length) { toast('이 PC의 설정이 파일 내용과 이미 같습니다.'); return; }
-    const when = r.exportedAt ? new Date(r.exportedAt).toLocaleString('ko-KR') : '';
+    if (!r.changed.length) { toast(r.skipped.length ? '가져올 수 있는 설정은 이미 같습니다. 형식이 맞지 않아 건너뛴 항목: ' + r.skipped.join(', ') : '이 PC의 설정이 파일 내용과 이미 같습니다.'); return; }
+    const date = r.exportedAt ? new Date(r.exportedAt) : null;
+    const when = date && !isNaN(date.getTime()) ? date.toLocaleString('ko-KR') : '';
     const msg = `${when ? when + '에 내보낸 ' : ''}설정 파일로 아래 항목을 바꿉니다.\n\n- ${r.changed.map(c => c.label).join('\n- ')}${r.skipped.length ? '\n\n형식이 맞지 않아 건너뛰는 항목: ' + r.skipped.join(', ') : ''}\n\n이 PC의 해당 설정은 파일 내용으로 덮어쓰입니다. 계속할까요?`;
     if (!confirm(msg)) return;
-    const gc = r.patch.gcal ? {...r.patch.gcal, synced: r.patch.gcal.synced || (S.settings.gcal || {}).synced} : undefined;
-    Object.assign(S.settings, r.patch);
-    if (gc) { if (!gc.synced) delete gc.synced; S.settings.gcal = gc; }
-    const saved = saveLocal(); applyLook(); schedule();
+    if (currentKey !== importKey || getUserKey() !== importKey) { toast('계정이 변경되어 설정 가져오기를 중단했습니다.'); return; }
+    let next;
+    try {
+      if (currentKey === 'default') throw new Error('no account');
+      const stored = localStorage.getItem(getPrefix() + 'settings');
+      next = mergeLocal(localBaseline.settings, S.settings, {...DEFAULT_SETTINGS, budget: [], ...(stored === null ? {} : JSON.parse(stored))});
+      const gc = r.patch.gcal ? {...r.patch.gcal, synced: (next.gcal || {}).synced, syncedScope: (next.gcal || {}).syncedScope} : undefined;
+      next = {...next, ...r.patch};
+      if (gc) { if (!gc.synced) delete gc.synced; if (!gc.syncedScope) delete gc.syncedScope; next.gcal = gc; }
+      const raw = JSON.stringify(next), baseline = JSON.parse(raw);
+      localStorage.setItem(getPrefix() + 'settings', raw);
+      S.settings = next; localBaseline.settings = baseline;
+    } catch { toast('설정을 저장하지 못해 적용하지 않았습니다. 다른 자료는 저장하지 않았습니다. 저장 공간을 확인하세요.'); return; }
+    if (bc) try { bc.postMessage({type: 'sync', user: currentKey}); } catch {}
+    applyLook(); schedule();
     if (S.raw) reanalyze();
     renderNav(); renderHead(); renderMain();
-    if (!saved) { toast('일부 항목을 저장하지 못했습니다. 설정과 저장 공간을 확인한 뒤 다시 시도하세요.'); return; }
     toast(`설정 ${r.changed.length}개 항목을 가져왔습니다.`);
   }
   function settingsSaveStatus(ok, message = '') {

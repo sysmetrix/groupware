@@ -76,10 +76,10 @@
         if (!cur || (!manual && !R.chatAutoDue(cur, Date.now()))) return;
         if (chatState().busy || S.loading || S.error || !S.a || !S.raw || S.raw.sessionExpired) return;
         if (!autoCheckPrompt(cur.prompt).ok) { logError('auto.run', '허용되지 않은 자동화 문장'); attempted = true; return; }
-        const oldLast = cur.last, oldAt = cur.lastAt, stamp = Date.now();
+        const oldLast = cur.last, oldAt = cur.lastAt, oldStatus = cur.lastStatus, stamp = Date.now();
         // 실행 전에 영구 기록한다. 시작 후 탭 종료/오류는 결과가 불확실하므로 자동 재실행하지 않는다.
         if (!manual) cur.last = R.kstNow(new Date(stamp)).date;
-        cur.lastAt = stamp;
+        cur.lastAt = stamp; cur.lastStatus = 'started';
         attempted = true;
         if (autoSave(latest) === false) { logError('auto.save', '실행 기록 저장 실패'); return; }
         let promise;
@@ -90,16 +90,23 @@
           // 실제 시작 전의 확실한 실패만 되돌린다. 다른 탭의 변경은 보존한다.
           if (autoOwner(owner)) {
             const nowList = autoList(), nowRule = nowList.find(x => x.id === id);
-            if (nowRule && nowRule.lastAt === stamp) { nowRule.last = oldLast; nowRule.lastAt = oldAt; if (autoSave(nowList) === false) logError('auto.save', '실행 기록 복구 실패'); }
+            if (nowRule && nowRule.lastAt === stamp) { nowRule.last = oldLast; nowRule.lastAt = oldAt; nowRule.lastStatus = oldStatus; if (autoSave(nowList) === false) logError('auto.save', '실행 기록 복구 실패'); }
           }
           throw e;
         }
         ran = true;
         await promise;
-        if (autoOwner(owner) && S.open) toast(`“${cur.name}” 실행 결과를 홈 대화창에서 확인하세요.`);
+        if (autoOwner(owner)) {
+          const reply = chatState().msgs.at(-1), tools = reply && reply.role === 'ai' && Array.isArray(reply.tools) ? reply.tools : [];
+          const status = reply && reply.state === 'error' || tools.some(t => t.state === 'err') ? 'failed' : tools.length && tools.every(t => t.state === 'ok') ? 'result' : 'unknown';
+          const nowList = autoList(), nowRule = nowList.find(x => x.id === id);
+          if (nowRule && nowRule.lastAt === stamp) { nowRule.lastStatus = status; if (autoSave(nowList) === false) logError('auto.save', '실행 상태 저장 실패'); }
+          if (S.open) toast(`“${cur.name}” ${status === 'failed' ? '조회에 실패했습니다. 홈 대화창에서 확인하세요.' : status === 'result' ? '조회 결과는 홈 대화창에서 확인하세요.' : '실행 결과를 확인하지 못했습니다. 홈 대화창을 확인해 주세요.'}`);
+        }
       });
-    } catch (e) { if (autoOwner(owner)) logError('auto.run', e.message || String(e)); }
+    } catch (e) { if (autoOwner(owner)) { logError('auto.run', e.message || String(e)); if (manual) toast('실행 결과를 확인하지 못했습니다. 홈 대화창을 확인해 주세요.'); } }
     finally {
+      if (manual && !ran && autoOwner(owner)) toast('실행하지 못했습니다. 계정과 조회 상태를 확인해 주세요.');
       if (attempted && !ran) autoRetry.set(owner + ':' + id, Date.now() + 60000);
       else if (ran) autoRetry.delete(owner + ':' + id);
       autoBusy = false;
@@ -118,22 +125,23 @@
   // 재시작 시 다음 주기까지 기다리지 않고 놓친 오늘 일정을 확인한다.
   const autoStartTimer = setTimeout(autoTick, 0);
 
+  const ranAt = r => { if (!r.lastAt || !Number.isFinite(new Date(r.lastAt).getTime())) return '실행 이력 없음'; const k = new Date(r.lastAt + 9 * 3600000).toISOString(), when = k.slice(0, 10) === R.kstNow(new Date()).date ? `오늘 ${k.slice(11, 16)}` : `${Number(k.slice(5, 7))}/${Number(k.slice(8, 10))} ${k.slice(11, 16)}`; return `${when} · ${{started: '시작됨 (결과 미확인)', failed: '조회 실패', result: '결과 생성 (대화창 확인)', unknown: '결과 미확인'}[r.lastStatus] || '실행 시도 (결과 미확인)'}`; };
+
   // 홈 오른쪽 '자동화' 카드
   function autoCardHtml() {
-    const list = autoList(), now = Date.now(), tday = R.kstNow(new Date()).date;
+    const list = autoList(), now = Date.now();
     const onCount = list.filter(r => r.on !== false).length;
     const open = !!S.autoManageOpen;
-    const ranAt = r => { if (!r.lastAt) return ''; const k = new Date(r.lastAt + 9 * 3600000).toISOString(); return k.slice(0, 10) === tday ? `오늘 ${k.slice(11, 16)} 실행` : `${Number(k.slice(5, 7))}/${Number(k.slice(8, 10))} 실행`; };
     const nextRun = list.filter(r => r.on !== false).map(r => ({name: r.name, time: r.time, nx: R.chatAutoNext(r, now)})).filter(x => x.nx).sort((a, b) => (a.nx.date + a.time).localeCompare(b.nx.date + b.time))[0];
     const recent = list.filter(r => r.lastAt).sort((a,b) => b.lastAt - a.lastAt)[0];
     const rows = list.map(r => {
       const nx = R.chatAutoNext(r, now), on = r.on !== false;
-      return `<li class="hm-auto${on ? '' : ' off'}"><button class="hm-sw" role="switch" aria-checked="${on}" data-act="autoToggle" data-v="${esc(r.id)}" aria-label="${esc(r.name)} 자동 실행" title="${on ? '끄기' : '켜기'}"><i></i></button><div class="hm-auto-b"><b>${esc(r.name)}</b><span>${esc(R.chatScheduleLabel(r.days, r.time))}${on ? (nx ? ' · 다음 ' + esc(nx.label) : '') : ' · 꺼짐'}${ranAt(r) ? ' · ' + esc(ranAt(r)) : ''}</span></div><div class="hm-auto-acts"><button type="button" class="hm-ico auto-edit" data-act="autoEdit" data-v="${esc(r.id)}" aria-label="${esc(r.name)} 수정">수정</button><button class="hm-ico hm-ico-run" data-act="autoRun" data-v="${esc(r.id)}" title="지금 실행" aria-label="${esc(r.name)} 지금 실행">${ic('play')}</button><button class="hm-ico hm-ico-del" data-act="autoDel" data-v="${esc(r.id)}" title="삭제" aria-label="${esc(r.name)} 삭제">${ic('x')}</button></div></li>`;
+      return `<li class="hm-auto${on ? '' : ' off'}"><button class="hm-sw" role="switch" aria-checked="${on}" data-act="autoToggle" data-v="${esc(r.id)}" aria-label="${esc(r.name)} 자동 실행" title="${on ? '끄기' : '켜기'}"><i></i></button><div class="hm-auto-b"><b>${esc(r.name)}</b><span>${esc(R.chatScheduleLabel(r.days, r.time))}${on ? (nx ? ' · 다음 ' + esc(nx.label) : '') : ' · 꺼짐'} · ${esc(ranAt(r))}</span></div><div class="hm-auto-acts"><button type="button" class="hm-ico auto-edit" data-act="autoEdit" data-v="${esc(r.id)}" aria-label="${esc(r.name)} 수정">수정</button><button class="hm-ico hm-ico-run" data-act="autoRun" data-v="${esc(r.id)}" title="지금 실행" aria-label="${esc(r.name)} 지금 실행">${ic('play')}</button><button class="hm-ico hm-ico-del" data-act="autoDel" data-v="${esc(r.id)}" title="삭제" aria-label="${esc(r.name)} 삭제">${ic('x')}</button></div></li>`;
     }).join('');
     const have = new Set(list.map(r => r.prompt));
     const presets = list.length >= AUTO_MAX ? '' : AUTO_PRESETS.filter(p => !have.has(p.prompt)).slice(0, 3).map(p => `<button class="hm-chip" data-act="autoPreset" data-v="${esc(p.id)}" title="${esc(R.chatScheduleLabel(p.days, p.time))}에 “${esc(p.prompt)}” 실행">${ic('plus')}<span>${esc(p.name)}</span><small>${esc(R.chatScheduleLabel(p.days, p.time))}</small></button>`).join('');
     const panel = open ? `<div class="hm-auto-panel">${rows ? `<ul class="hm-auto-l">${rows}</ul>` : '<p class="hm-empty">정해 둔 시각에 비서가 먼저 조회해 대화창에 올려 둡니다.</p>'}${presets ? `<div class="hm-auto-p-wrap"><span class="hm-auto-pk">빠른 추가</span><div class="hm-auto-p">${presets}</div></div>` : ''}</div>` : '';
-    return `<section class="hm-card hm-autos" aria-label="자동화"><div class="hm-card-h"><h3 class="hm-card-k">자동화</h3><span class="hm-auto-stat${onCount ? ' on' : ''}">${list.length ? `켜짐 ${onCount}/${list.length}` : '없음'}</span><button class="hm-auto-add" data-act="autoNew" title="새 자동화 만들기">${ic('plus')}<span>만들기</span></button></div><p class="hm-note">${nextRun ? `다음: <b>${esc(nextRun.name)}</b> · ${esc(nextRun.nx.label)}` : '예정된 실행 없음'}${recent ? `<br>최근: ${esc(recent.name)} · ${esc(ranAt(recent))}` : ''}</p><button type="button" class="hm-auto-tog${open ? ' open' : ''}" data-act="autoManageToggle" aria-expanded="${open}"><span class="hm-auto-tog-l">${ic('gear')}<span>자동화 관리</span><em class="hm-auto-cnt">${list.length}</em></span><span class="hm-auto-tog-r"><span>${open ? '접기' : '열기'}</span><span class="hm-auto-chev" aria-hidden="true">▾</span></span></button>${panel}${autoFormHtml()}<p class="hm-note">표시 시각은 한국 시간입니다. 그룹웨어 탭이 열려 있는 동안 조회만 실행합니다.</p></section>`;
+    return `<section class="hm-card hm-autos" aria-label="자동화"><div class="hm-card-h"><h3 class="hm-card-k">자동화</h3><span class="hm-auto-stat${onCount ? ' on' : ''}">${list.length ? `켜짐 ${onCount}/${list.length}` : '없음'}</span><button class="hm-auto-add" data-act="autoNew" title="새 자동화 만들기">${ic('plus')}<span>만들기</span></button></div><p class="hm-note">${nextRun ? `다음: <b>${esc(nextRun.name)}</b> · ${esc(nextRun.nx.label)}` : '예정된 실행 없음'}${recent ? `<br>최근 시도: ${esc(recent.name)} · ${esc(ranAt(recent))}` : '<br>실행 이력 없음'}</p><button type="button" class="hm-auto-tog${open ? ' open' : ''}" data-act="autoManageToggle" aria-expanded="${open}"><span class="hm-auto-tog-l">${ic('gear')}<span>자동화 관리</span><em class="hm-auto-cnt">${list.length}</em></span><span class="hm-auto-tog-r"><span>${open ? '접기' : '열기'}</span><span class="hm-auto-chev" aria-hidden="true">▾</span></span></button>${panel}${autoFormHtml()}<p class="hm-note">표시 시각은 한국 시간입니다. 최근 시도만 표시합니다. 탭이 열려 있고 로그인이 유지되어야 실행합니다.</p></section>`;
   }
   HOME_ACTS.autoManageToggle = () => { S.autoManageOpen = !S.autoManageOpen; autoCardRefresh(); };
   HOME_ACTS.autoPreset = async (el, v) => { const p = AUTO_PRESETS.find(x => x.id === v); if (!p) return; const r = await autoAdd(p); toast(r.text); autoCardRefresh(); };
@@ -234,7 +242,7 @@
       const list = autoList(), now = Date.now();
       if (!list.length) return {ok: true, text: '등록된 자동화가 없습니다. 예시를 누르면 등록 확인 카드를 만들어 드립니다.', data: {count: 0}, cards: [{type: 'chips', title: '자동화 예', items: AUTO_EXAMPLES}]};
       return {ok: true, text: `등록된 자동화는 ${list.length}개이고, 켜져 있는 것은 ${list.filter(r => r.on !== false).length}개입니다. 그룹웨어 탭이 열려 있는 동안 실행합니다.`, data: {count: list.length, on: list.filter(r => r.on !== false).length},
-        cards: [{type: 'list', title: '자동화', items: list.map((r, i) => { const nx = R.chatAutoNext(r, now); return {title: `${i + 1}. ${r.name}`, sub: `${R.chatScheduleLabel(r.days, r.time)} · “${r.prompt}”${r.on !== false && nx ? ' · 다음 ' + nx.label : ''}`, badge: r.on === false ? '꺼짐' : '켜짐', tone: r.on === false ? 'info' : 'ok'}; })}]};
+        cards: [{type: 'list', title: '자동화', items: list.map((r, i) => { const nx = R.chatAutoNext(r, now); return {title: `${i + 1}. ${r.name}`, sub: `${R.chatScheduleLabel(r.days, r.time)} · “${r.prompt}”${r.on !== false && nx ? ' · 다음 ' + nx.label : ''} · ${ranAt(r)}`, badge: r.on === false ? '꺼짐' : '켜짐', tone: r.on === false ? 'info' : 'ok'}; })}]};
     },
   });
   chatRegisterTool({
