@@ -136,7 +136,7 @@ export function attendanceAnomalies(days = [], {now = new Date(), apps = [], me 
     if (!matches.length || matches.some(r => r.fingerprintChecked === false)) continue;
     const item = a.atNm || a.atItemNm || '시간외근무';
     const nonWork = attNonWorkday(date, {rows: matches, item: [a.atNm, a.atItemNm].join(' ')});
-    const missing = [nonWork && !matches.some(r => r.come) ? '출근' : '', !matches.some(r => r.leave) ? '퇴근' : ''].filter(Boolean);
+    const missing = [nonWork && !/연장근무/.test([a.atNm, a.atItemNm].join(' ')) && !matches.some(r => r.come) ? '출근' : '', !matches.some(r => r.leave) ? '퇴근' : ''].filter(Boolean);
     if (!missing.length) continue;
     out.set(date, {date, result: `${missing.join('·')} 지문 누락`, missing, nonWork, item, status: '승인', applied: false, priority: 'medium',
       advice: nonWork ? `근무일이 아닌 날의 승인된 ${item}인데 ${missing.join('·')} 지문 기록이 없습니다. 그룹웨어에서 확인하세요.` : '승인된 시간외근무 종료 후 퇴근 지문 기록이 없습니다. 그룹웨어에서 확인하세요.'});
@@ -1193,9 +1193,9 @@ function classifyCore(r, now = new Date()) {
   if (r.fingerprintChecked === false) return {...base, state: 'wait', detail: `신청 ${span} · 퇴근 지문 미조회`};
   if (r.leave && (leave === null || leave === 0 || leave === 1440)) return {...base, state: 'wait', detail: `신청 ${span} · 퇴근 지문 시각 확인 필요`};
   // v1.25: 근무일이 아닌 날의 휴일근무·시간외근무는 출근 지문도 본다(평일 시간외는 퇴근 지문만).
-  const nonWork = attNonWorkday(r.date, {item, rows: [r]}), noCome = nonWork && hmMin(r.come) === null;
+  const nonWork = attNonWorkday(r.date, {item, rows: [r]}), noCome = nonWork && !/연장근무/.test(item) && hmMin(r.come) === null;
   if (leave === null || noCome) return {...base, state: 'miss', nonWork, detail: `신청 ${span} · ${[noCome ? '출근' : '', leave === null ? '퇴근' : ''].filter(Boolean).join('·')} 지문 없음`};
-  return {...base, state: 'ok', nonWork, detail: `신청 ${span} · ${nonWork ? `출근 지문 ${hmFmt(r.come)} · ` : ''}퇴근 지문 ${hmFmt(r.leave)}`};
+  return {...base, state: 'ok', nonWork, detail: `신청 ${span} · ${nonWork && !/연장근무/.test(item) ? `출근 지문 ${hmFmt(r.come)} · ` : ''}퇴근 지문 ${hmFmt(r.leave)}`};
 }
 export function buildTeamCalendar(rows = [], now = new Date(), idx = null) {
   const byDate = {}, problems = [];
