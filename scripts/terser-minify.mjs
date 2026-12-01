@@ -30,7 +30,9 @@ export async function minifySafely(code) {
   const terser = await loadTerser();
   const result = await terser.minify(code, {
     // v0.92.0: 기본 압축을 켜되, 선언되지 않은 전역(POLICY 등)에 대한 typeof 검사를 바꾸지 않도록 typeofs는 끈다.
-    compress: {defaults: true, passes: 3, typeofs: false, unsafe: false, keep_fargs: true, keep_infinity: true},
+    // v1.44.1: inline 끔. 작은 함수를 부르는 곳마다 펼쳐 넣으면 그 안의 긴 한국어 문장이 여러 번 복사된다
+    // (예: chatNotReady의 안내 문장 1개가 37번). 끄면 동작은 같고 번들이 약 3KB 줄어든다.
+    compress: {defaults: true, passes: 3, typeofs: false, unsafe: false, keep_fargs: true, keep_infinity: true, inline: false},
     mangle: {toplevel: false},
     format: {comments: false},
   });
