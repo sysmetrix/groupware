@@ -188,7 +188,8 @@ test('AI 지시 콘솔은 자연어 질의·예약·조회를 홈 비서 대화�
   }
 });
 
-test('홈 먼저 할 일: 개인 ToDo 카드에만 밝은 표면 클래스(hm-next-p)를 붙이고 그룹웨어 업무 카드는 진한 표면을 유지한다', () => {
+// v1.44: 먼저 할 일은 그룹웨어·개인 모두 색을 칠한 면 없이 글자로만 구분한다(docs/design/principles.md 원칙 1·5). 어느 쪽인지는 제목(· 그룹웨어 / · 개인 ToDo)과 hm-next-p 표시로 남긴다.
+test('홈 먼저 할 일: 개인 ToDo 카드에만 hm-next-p 표시를 붙이고, 두 카드 모두 색 면 없이 제목으로 구분한다', () => {
   const runFirst = ({mine = [], personal = null}) => {
     const ctx = vm.createContext({
       S: {lastRefresh: null},
@@ -221,7 +222,8 @@ test('홈 먼저 할 일: 개인 ToDo 카드에만 밝은 표면 클래스(hm-ne
   assert.doesNotMatch(gwHtml, /hm-next-p/);
   assert.match(gwHtml, /먼저 할 일 · 그룹웨어/);
   const css = read('../wc.css');
-  assert.match(css, /\.wc \.desk \.hm-next\.hm-next-p\{background:var\(--card\);color:var\(--fg\)/);
+  assert.match(css, /\.wc \.desk \.hm-next\{[^}]*background:none;color:var\(--fg\)/);
+  assert.doesNotMatch(css, /\.wc \.desk \.hm-next\{[^}]*background:var\(--pri\)/);
 });
 
 test('상단 닫기 버튼 툴팁이 실제 최소화 런처 위치(화면 오른쪽 아래)와 일치한다', () => {
