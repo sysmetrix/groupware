@@ -149,7 +149,7 @@ async function readOne(tabId, ymd, careful) {
 
 async function readDays(dates, careful, onProgress, aborted, want = '') {
   const days = {}, why = {}, queue = dates.slice(), accounts = new Set();
-  let done = 0, loginError = false, mismatch = '';
+  let done = 0, loginError = false, mismatch = '', accountUnknown = false;
   const tabs = [];
   const worker = async () => {
     let tab;
@@ -160,6 +160,7 @@ async function readDays(dates, careful, onProgress, aborted, want = '') {
       if (r.error === 'login') loginError = true;
       // 설정한 구글 계정과 다른 계정이 열려 있으면 이 날짜의 결과는 버리고 읽기를 멈춘다(다른 사람 일정을 내 일정으로 대조하지 않기 위해).
       if (r.account) { accounts.add(r.account); if (want && r.account !== want) { mismatch = r.account; break; } }
+      if (Array.isArray(r.texts) && !r.account) accountUnknown = true;
       days[ymd] = r.texts || null; // null = 읽지 못함(대조 화면에서 "미확인"으로 남는다)
       if (r.why) why[ymd] = r.why;
       done++;
@@ -168,7 +169,7 @@ async function readDays(dates, careful, onProgress, aborted, want = '') {
   };
   try { await Promise.all(Array.from({length: Math.min(careful ? 2 : WORKERS, dates.length)}, worker)); }
   finally { for (const id of tabs) { try { await chrome.tabs.remove(id); } catch (e) { /* 이미 닫힘 */ } await trackTab(id, false); } }
-  return {days, why, loginError, accounts: [...accounts], mismatch};
+  return {days, why, loginError, accounts: [...accounts], mismatch, accountUnknown};
 }
 
 async function handleAiPort(port) {
@@ -300,11 +301,11 @@ chrome.runtime.onConnect.addListener(port => {
     try {
       await cleanupOrphanTabs(true);
       const want = typeof msg.want === 'string' && msg.want.length <= 200 && GOOGLE_MAIL_RE.test(msg.want.trim()) ? msg.want.trim().toLowerCase() : '';
-      const {days, why, loginError, accounts, mismatch} = await readDays(dates.sort(), !!msg.careful, (done, total) => send({type: 'progress', done, total}), () => gone, want);
+      const {days, why, loginError, accounts, mismatch, accountUnknown} = await readDays(dates.sort(), !!msg.careful, (done, total) => send({type: 'progress', done, total}), () => gone, want);
       if (loginError) send({type: 'result', ok: false, error: 'login'});
       else if (mismatch) send({type: 'result', ok: false, error: 'account', account: mismatch, want});
       else if (accounts.length > 1) send({type: 'result', ok: false, error: 'account-mixed'});
-      else send({type: 'result', ok: true, days, why, account: accounts[0] || ''});
+      else send({type: 'result', ok: true, days, why, account: accounts[0] || '', accountVerified: !accountUnknown && accounts.length === 1});
     } catch (e) {
       send({type: 'result', ok: false, error: 'failed'});
     } finally { busy = false; }
