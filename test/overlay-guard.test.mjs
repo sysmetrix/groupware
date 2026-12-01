@@ -409,11 +409,11 @@ test('근태 신청서 결과: 다른 창이 열려 있으면 덮지 않고 알�
   const {ctx, fin, logged} = attTail();
   openOther(ctx);
   const out = fin([OPENED, {name: '휴가구분', ok: true, detail: '연차'}, {name: '휴가기간', ok: true, detail: '2026-11-28'}, {name: '비고(사유)', ok: false, detail: '비어 있음'}, SAFE], SPEC);
-  assert.deepEqual({...out}, {status: 'partial', total: 3, failed: 1});
+  assert.deepEqual({...out}, {status: 'partial', total: 3, failed: 1, submitAttempted: false, submitVerified: false, popupOpened: false, binderVerified: false});
   assert.equal(ctx.overlay.innerHTML, '<div>다른 창</div>');
   assert.equal(logged.length, 1);
-  assert.match(ctx.toasts[0], /^2\/3 항목을 채웠습니다\(1개 확인 필요\)\. 신청은 하지 않았습니다\./);
-  assert.equal(logged[0].summary, '2/3 항목을 채웠습니다(1개 확인 필요). 신청은 하지 않았습니다.');
+  assert.match(ctx.toasts[0], /^2\/3 항목을 채웠습니다\(1개 확인 필요\)\. 신청완료는 누르지 않았습니다\./);
+  assert.equal(logged[0].summary, '2/3 항목을 채웠습니다(1개 확인 필요). 신청완료는 누르지 않았습니다. 결재 팝업은 확인되지 않았습니다.');
 });
 
 test('근태 신청서 결과: 결과 창에도 알림·작업 내역과 같은 숫자를 보인다', () => {
@@ -432,7 +432,7 @@ test('근태 신청서 결과: 신청서가 열리지 않았으면 "채우지 �
     const a = attTail(); openOther(a.ctx);
     const out = a.fin(steps, SPEC);
     assert.equal(out.status, 'failed', '대화 도구가 "일부만 자동 기입했습니다"라고 하지 않게');
-    assert.match(a.ctx.toasts[0], /^신청서를 채우지 못했습니다\. 신청은 하지 않았습니다\./);
+    assert.match(a.ctx.toasts[0], /^신청서를 채우지 못했습니다\. 신청완료는 누르지 않았습니다\./);
     assert.equal(a.logged[0].status, 'error');
     const b = attTail(); b.fin(steps, SPEC);
     assert.match(b.ctx.overlay.innerHTML, /<h2[^>]*>신청서를 채우지 못했습니다<\/h2>/);
@@ -448,7 +448,7 @@ test('근태 신청서 결과: 칸을 시도했지만 확인된 값이 없으면
     const a = attTail(); openOther(a.ctx);
     const out = a.fin(steps, SPEC);
     assert.equal(out.status, 'failed');
-    assert.match(a.ctx.toasts[0], /^신청서에 채운 칸을 확인하지 못했습니다\. 화면을 확인하세요\. 신청은 하지 않았습니다\./);
+    assert.match(a.ctx.toasts[0], /^신청서에 채운 칸을 확인하지 못했습니다\. 화면을 확인하세요\. 신청완료는 누르지 않았습니다\./);
     assert.doesNotMatch(a.ctx.toasts[0], /항목을 채웠습니다/);
     assert.equal(a.logged[0].status, 'error');
     const b = attTail(); b.fin(steps, SPEC);
@@ -461,7 +461,7 @@ test('근태 신청서 결과: 몇 칸을 넣은 뒤 도중에 멈췄으면 분�
   const a = attTail(); openOther(a.ctx);
   const out = a.fin(steps, {type: 'leave', from: '2026-11-28', kind: '관내출장'});
   assert.equal(out.status, 'partial');
-  const msg = '도중에 멈췄습니다. 2개 항목을 넣었고 나머지는 확인하지 못했습니다. 신청은 하지 않았습니다.';
+  const msg = '도중에 멈췄습니다. 2개 항목을 넣었고 나머지는 확인하지 못했습니다. 신청완료는 누르지 않았습니다. 결재 팝업은 확인되지 않았습니다.';
   assert.equal(a.ctx.toasts[0].startsWith(msg), true, a.ctx.toasts[0]);
   assert.doesNotMatch(a.ctx.toasts[0], /2\/2/);
   assert.equal(a.logged[0].summary, msg);
@@ -483,9 +483,9 @@ test('근태 신청서 결과: 작업 내역 저장에 실패했으면 결과 �
 test('근태 신청서 결과: 덮개가 비어 있으면 결과 창을 그린다', () => {
   const {ctx, fin} = attTail();
   const out = fin([OPENED, {name: '휴가구분', ok: true, detail: '연차'}, SAFE], SPEC);
-  assert.equal(out.status, 'success');
+  assert.equal(out.status, 'partial');
   assert.match(ctx.overlay.innerHTML, /근태신청 준비 결과/);
-  assert.match(ctx.overlay.innerHTML, /1\/1 항목을 채웠습니다\. 신청은 하지 않았습니다\./);
+  assert.match(ctx.overlay.innerHTML, /1\/1 항목을 채웠습니다\. 신청완료는 누르지 않았습니다\./);
 });
 
 // ---------- 검토 R2A 뒤 더한 회귀 검사 ----------

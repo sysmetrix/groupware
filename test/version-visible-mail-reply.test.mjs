@@ -249,7 +249,8 @@ test('chat cards do not claim a form was opened when it was cancelled or failed'
   assert.equal(res('휴가 신청서').ok, false);
   assert.match(res('휴가 신청서').text, /취소|확인하지 못/);
   assert.equal(res('휴가 신청서', {status: 'failed'}).ok, false);
-  assert.match(res('휴가 신청서', {status: 'partial'}).text, /일부만/);
+  assert.match(res('휴가 신청서', {status: 'partial'}).text, /신청완료는 누르지 않았습니다/);
+  assert.match(res('휴가 신청서', {status: 'partial', submitAttempted: true}).text, /중복 신청 전에/);
   assert.equal(res('휴가 신청서', {status: 'success'}).ok, true);
   const act = read('33-chat-tools-act.js');
   assert.doesNotMatch(act, /return \{ok: true, text: '(출장 |시간외 )?신청서 준비 창을 열었습니다/);

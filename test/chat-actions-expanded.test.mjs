@@ -63,14 +63,16 @@ test('task confirmation rechecks item identity and handles refused or failed sel
 
 test('attendance callbacks distinguish successful, partial, failed and cancelled preparation', async () => {
   for (const tool of ['prepare_leave_request', 'prepare_trip_request', 'prepare_overtime_request']) {
-    for (const [status, ok, expected] of [['success', true, /자동 기입을 마쳤습니다/], ['partial', true, /일부만/], ['failed', false, /완료하지 못했습니다/], ['cancelled', false, /취소/], [undefined, false, /취소/]]) {
+    for (const [status, ok, expected] of [['success', true, /신청완료와 결재 팝업/], ['partial', true, /처리 결과를 확인/], ['failed', false, /완료하지 못했습니다/], ['cancelled', false, /취소/], [undefined, false, /취소/]]) {
       const {tools, c} = setup();
       c.chatDateArg = x => x; c.today = () => '2026-11-14';
       c.quickAttendanceApplication = async () => status ? {status, total: 4, failed: status === 'partial' ? 1 : 0} : undefined;
       const result = await tools.get(tool).run({date: '2026-11-16'});
       const confirmed = await result.cards[0].onConfirm();
       assert.equal(confirmed.ok, ok, `${tool} ${status}`); assert.match(confirmed.text, expected);
-      assert.match(confirmed.text, /제출하지 않았/);
+      if (status === 'success') assert.match(confirmed.text, /최종 결재는 팝업에서 직접/);
+      else if (status === 'partial') assert.match(confirmed.text, /신청완료는 누르지 않았습니다/);
+      else assert.match(confirmed.text, /제출하지 않았/);
     }
   }
 });

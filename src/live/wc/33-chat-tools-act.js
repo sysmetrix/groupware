@@ -1,6 +1,6 @@
 // GW 비서 · 채팅 도구(실행): 신청서·기안·메일 답장·예약을 "확인 카드"로 준비한다.
 // 절대 규칙: 도구는 스스로 제출·발송·저장하지 않는다. 카드의 버튼을 사용자가 직접 눌러야 기존의 미리 채워진 흐름이 열리고,
-// 그 흐름에서도 최종 [신청완료]·[보내기]는 사람이 누른다. 자원(차량·회의실 등) 예약만 확정 버튼이 곧 저장이므로 위험 표시(high)를 붙인다.
+// 근태는 확인 후 신청완료와 결재 팝업 열기까지 진행하며 최종 결재와 메일 보내기는 사람이 누른다. 자원(차량·회의실 등) 예약만 확정 버튼이 곧 저장이므로 위험 표시(high)를 붙인다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
   const chatDow = iso => new Date(iso + 'T00:00:00Z').getUTCDay();
@@ -8,8 +8,8 @@
   const chatNeedDate = ex => ({ok: false, text: `어느 날짜인지 알려 주세요. 예) ${ex}`});
   // URL만으로 자동 기입의 성공을 판단하지 않는다. 확인된 결과가 없으면 성공으로 보고하지 않는다.
   const chatAttResult = (name, outcome) => {
-    if (outcome && outcome.status === 'success') return {ok: true, text: `${name}를 열고 자동 기입을 마쳤습니다. 내용을 확인하고 [신청완료]는 직접 눌러 주세요. 아직 제출하지 않았습니다.`};
-    if (outcome && outcome.status === 'partial') return {ok: true, text: `${name}를 일부만 자동 기입했습니다. 준비 결과에서 누락·실패 항목을 확인하고 직접 보완하세요. 아직 제출하지 않았으며 [신청완료]는 직접 눌러야 합니다.`};
+    if (outcome && outcome.status === 'success') return {ok: true, text: `${name}의 신청완료와 결재 팝업, 기록물철 반영을 확인했습니다. 최종 결재는 팝업에서 직접 하세요.`};
+    if (outcome && outcome.status === 'partial') return {ok: true, text: `${name} 처리 결과를 확인하세요. ${outcome.submitAttempted ? '신청완료를 시도했으므로 중복 신청 전에 그룹웨어 상태를 확인하세요.' : '신청완료는 누르지 않았습니다.'} 최종 결재는 직접 하세요.`};
     if (outcome && outcome.status === 'failed') return {ok: false, text: `${name}의 자동 기입을 완료하지 못했습니다. 처리 창을 확인해 주세요. 제출하지 않았습니다.`};
     return {ok: false, text: `${name} 준비가 취소되었거나 결과를 확인하지 못했습니다. 자동 기입 성공으로 확인되지 않았으며 제출하지 않았습니다.`};
   };
@@ -40,7 +40,7 @@
         else if (chatBizDays(iso, end || iso) > basic) warn.push(`남은 기본연차(${fmtDays(basic)})보다 많이 쓰는 신청입니다.`);
       }
       const reason = String(a.reason || '').slice(0, 100);
-      return {ok: true, text: `${chatSpan(iso, end)} ${kind} 신청을 준비했습니다. 아직 아무것도 제출하지 않았습니다. 확인 카드의 [신청서 열고 채우기]를 누르면 신청서가 열리고, [신청완료]는 직접 눌러야 합니다.`, cards: [{type: 'confirm', title: '휴가 신청서 준비', risk: 'low', rows: [['종류', kind], ['기간', chatSpan(iso, end)], ['사유', reason || '신청서에서 입력']], warn: warn.join(' '), confirmLabel: '신청서 열고 채우기', cancelLabel: '취소',
+      return {ok: true, text: `${chatSpan(iso, end)} ${kind} 신청을 준비했습니다. 아직 아무것도 제출하지 않았습니다. 확인 카드 다음 화면에서 내용을 확인하고 기록물철을 고르면 신청완료와 결재 팝업 열기를 진행합니다. 최종 결재는 직접 하세요.`, cards: [{type: 'confirm', title: '휴가 신청서 준비', risk: 'low', rows: [['종류', kind], ['기간', chatSpan(iso, end)], ['사유', reason || '신청서에서 입력']], warn: warn.join(' '), confirmLabel: '신청서 열고 채우기', cancelLabel: '취소',
         onConfirm: async () => { const outcome = await quickAttendanceApplication('leave', {date: iso, to: end, kind, reason, skipModal: true}); return chatAttResult('휴가 신청서', outcome); }}]};
     },
   });

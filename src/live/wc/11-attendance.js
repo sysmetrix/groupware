@@ -69,8 +69,8 @@
     const todayBox = !at?.today || at.today.error ? '오늘 근태 자료를 확인할 수 없습니다.' : todayTxt ? `<b data-live="att-today">${esc(todayTxt)}</b>` : `<span class="muted" data-live="att-today">${isWork ? '오늘 지문 기록이 아직 없습니다' : '오늘은 근무일이 아닙니다'}</span>`;
     const legend = [['var(--ok-soft)', '정상 근무'], ['var(--md-soft)', '일부 근무(외출·조퇴 등)'], ['var(--accent-soft)', '휴가'], ['var(--soft)', '휴일'], ['var(--hi-soft)', '시간외·휴일근무 지문 확인 필요']];
     const attActs = S.a.actions.filter(x => x.type === 'attendance');
-    // v1.23: 신청 준비(휴가·출장·시간외)를 근태 화면에서 바로 연다. 서식만 채우고 [신청완료]는 사용자가 직접 누른다.
-    const attReq = `<div class="bar att-req" role="group" aria-label="근태 신청 준비"><b>신청 준비</b>${[['leave', 'cal', '휴가'], ['trip', 'car', '출장'], ['overtime', 'clock', '시간외·휴일근무']].map(([t, i, n]) => `<button class="btn sm" data-act="quickAtt" data-t="${t}">${ic(i)}${n}</button>`).join('')}<span class="muted">서식을 채운 뒤 [신청완료]는 직접 누릅니다.</span></div>`;
+    // v1.23: 신청 준비(휴가·출장·시간외)를 근태 화면에서 바로 연다. 서식 확인 후 신청완료와 결재 팝업 열기까지 진행한다.
+    const attReq = `<div class="bar att-req" role="group" aria-label="근태 신청 준비"><b>신청 준비</b>${[['leave', 'cal', '휴가'], ['trip', 'car', '출장'], ['overtime', 'clock', '시간외·휴일근무']].map(([t, i, n]) => `<button class="btn sm" data-act="quickAtt" data-t="${t}">${ic(i)}${n}</button>`).join('')}<span class="muted">서식 확인 후 신청완료와 결재 팝업 열기를 진행합니다. 최종 결재는 직접 합니다.</span></div>`;
     const histAll = Array.isArray(lv?.history) ? lv.history.filter(u => u && typeof u === 'object').sort((a, b) => String(b.start || '').localeCompare(String(a.start || ''))) : [];
     const histPartial = Array.isArray(lv?.history) && Number.isFinite(lv?.usedCount) && lv.usedCount > lv.history.length;
     const kindOf = u => String(u?.kind || '').trim() || '미분류';
