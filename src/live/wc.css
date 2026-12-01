@@ -1588,3 +1588,10 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media (prefers-reduced-motion:reduce){.wc .sw-s,.wc .sw-s i{transition:none}}
 .wc main>.board{overflow-x:auto;padding-bottom:8px}
 .wc .dlg:focus{outline:none}
+
+/* 자동화 편집 */
+.wc .auto-form{display:grid;gap:10px;margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:10px}
+.wc .auto-form h4,.wc .auto-form p{margin:0}.wc .auto-form>label{display:grid;gap:5px;font-size:13px;font-weight:600}
+.wc .auto-form input:not([type=checkbox]){box-sizing:border-box;width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:inherit;font:inherit}
+.wc .auto-form fieldset{margin:0;padding:8px;border:1px solid var(--line);border-radius:6px}.wc .auto-days{display:flex;flex-wrap:wrap;gap:10px}.wc .auto-days label{display:flex;align-items:center;gap:4px}
+.wc .auto-form p{font-size:12px;color:var(--muted)}.wc .auto-form #autoError{color:var(--hi)}.wc .auto-form-actions{display:flex;gap:8px}.wc .auto-form-actions button,.wc .hm-ico.auto-edit{width:auto;min-width:40px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:inherit;font:inherit;cursor:pointer}
