@@ -241,20 +241,25 @@
         if (out) out.innerHTML = `<div class="box warn">${esc(message)}</div>`; else toast(message);
         return;
       }
-      const p = await GW.docPreview({docNo: no, title: t, year});
+      let p;
+      try { p = await GW.docPreview({docNo: no, title: t, year}); }
+      catch (e) { if (!year || !GW.approvalFallback) throw e; p = {found: false, reason: 'error'}; }
       if (!current()) return;
       if (p.found && p.url) {
         if (openUrl(p.url, {title: p.title})) return;
         if (out && current()) out.innerHTML = '<div class="box warn">문서를 열지 않았습니다.</div>';
       } else {
-        const message = p.reason === 'ambiguous' ? '통합검색에 같은 문서번호가 여러 건 있습니다.' : p.reason === 'incomplete' ? '통합검색 결과가 불완전합니다.' : p.found ? '검색된 문서의 열기 주소가 없습니다.' : '통합검색에서 정확한 문서번호를 찾지 못했습니다.';
-        if (!out || !year || !GW.approvalFallback) { if (out) out.innerHTML = `<div class="box warn">${esc(message)} 예실대비 원장과 원본 화면을 확인하세요.</div>`; else toast(message); return; }
-        out.innerHTML = `<div class="box warn">${esc(message)} 접근 가능한 결재함을 추가로 확인 중입니다…</div>`;
+        const message = p.reason === 'ambiguous' ? '통합검색에 같은 문서번호가 여러 건 있습니다.' : p.reason === 'incomplete' ? '통합검색 결과가 불완전합니다.' : p.reason === 'error' ? '통합검색을 읽지 못했습니다.' : p.found ? '검색된 문서의 열기 주소가 없습니다.' : '통합검색에서 정확한 문서번호를 찾지 못했습니다.';
+        if (!year || !GW.approvalFallback) { if (out) out.innerHTML = `<div class="box warn">${esc(message)} 예실대비 원장과 원본 화면을 확인하세요.</div>`; else toast(message); return; }
+        if (out) out.innerHTML = `<div class="box warn">${esc(message)} 부서문서함 등 결재함을 확인 중입니다…</div>`; else toast('부서문서함 등 결재함을 확인 중입니다…');
         const now = new Date(); const days = Math.max(92, Math.min(36500, Math.ceil((now.getTime() - Date.UTC(Number(year), 0, 1)) / 86400000) + 2));
         const fallback = await GW.approvalFallback({docNo: no, year, days});
         if (!current()) return;
         const coverage = Object.entries(fallback.coverage || {}).map(([k, v]) => `${k}: ${v.status} (${v.fetched || 0}건)`).join(' · ');
         const unique = [...new Map((fallback.candidates || []).filter(x => x.docId && x.url).map(x => [x.docId, x])).values()];
+        const dept = unique.filter(x => x.kind === 'departmentDocs');
+        if (fallback.coverage?.departmentDocs?.status === 'complete' && dept.length === 1 && unique.length === 1 && !dept[0].unread) { if (openUrl(dept[0].url, {title: dept[0].title})) return; }
+        if (!out) { toast(unique.length ? '일치 후보가 있습니다. 결의 상세에서 확인하세요.' : '결재함에서 일치하는 문서를 찾지 못했습니다.'); return; }
         const candidates = unique.map(x => `<div class="box"><b>${esc(x.title || '제목 없음')}</b><div>${esc(x.docNo || '')} · ${esc(x.date || '')} · ${esc(x.drafter || '')}</div><button class="btn sm" data-act="openUrl" data-url="${esc(x.url)}" data-title="${esc(x.title || '')}" data-unread="${x.unread ? '1' : '0'}" data-what="결재문서">후보 원문 열기</button></div>`).join('');
         out.innerHTML = `<div class="box warn">${esc(message)} ${fallback.complete ? '결재함 검색 완료' : '결재함 일부만 확인됨'} · 계정 권한과 기간 내 결과입니다. 원장 내역은 위에 그대로 표시됩니다.<div class="muted">${esc(coverage)}</div>${unique.length ? '번호·연도가 일치하는 후보입니다. 직접 확인 후 여세요.' : '결재함에서 일치 후보를 찾지 못했습니다. 권한 또는 색인 문제일 수 있습니다.'}</div>${candidates}`;
       }

@@ -87,3 +87,12 @@ test('행 날짜가 빈 값이거나 잘못되면 기존 상세 선택을 대신
 test('전체번호 검색이 불완전하거나 오류이면 접미사 검색을 시작하지 않는다',async()=>{
  const h=pagedPreview(()=>({items:[],reliableTotal:null}));assert.equal((await h.run({docNo:'전략경영실-6643'})).reason,'incomplete');assert.equal(h.calls.length,1);
 });
+
+test('통합검색 실패 시 부서문서함의 정확하고 유일한 문서를 연다', async()=>{
+ const h=ui(); h.ctx.GW.approvalFallback=async()=>({coverage:{departmentDocs:{status:'complete'}},candidates:[{...doc('d','A-1'),kind:'departmentDocs',unread:false}]});
+ const p=h.ctx.run('A-1','t');h.waits[0].reject(Error('search failed'));await p;assert.equal(h.opened.length,1);assert.match(h.opened[0].url,/d$/);
+});
+test('부서문서함 후보가 중복되면 자동으로 열지 않는다', async()=>{
+ const h=ui();h.ctx.GW.approvalFallback=async()=>({coverage:{departmentDocs:{status:'complete'}},candidates:[{...doc('d','A-1'),kind:'departmentDocs'}, {...doc('e','A-1'),kind:'departmentDocs'}]});
+ const p=h.ctx.run('A-1','t');h.waits[0].resolve({found:false});await p;assert.equal(h.opened.length,0);assert.match(h.output.innerHTML,/후보/);
+});
