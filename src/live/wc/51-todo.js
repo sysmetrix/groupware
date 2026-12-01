@@ -232,6 +232,15 @@
   const todoPeriod = t => t.start && t.due && t.start !== t.due ? `${todoMd(t.start)}~${todoMd(t.due)}` : todoMd(t.due);
   const todoImpBadge = t => t.imp && t.imp !== '0' ? `<span class="td-imp-b td-imp-${esc(t.imp)}">${esc(R.tdImpLabel(t.imp))}</span>` : '';
   const todoProg = t => `<span class="td-prog" aria-label="진행률 ${Number(t.rate) || 0}%"><span class="td-bar"><i style="width:${Math.max(0, Math.min(100, Number(t.rate) || 0))}%"></i></span>${Number(t.rate) || 0}%</span>`;
+  function todoChecklistItem(t, c, {isNew = false, inList = false} = {}) {
+    const busy = !!TD.subBusy?.[c.id], unknown = !!TD.subUnknown?.[c.id], error = TD.subErrors?.[c.id];
+    const unavailable = TD.err || TD.cached || !TD.complete;
+    const readonly = t.readonly || !c.writable;
+    const locked = busy || unknown || (!isNew && (unavailable || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)));
+    const state = busy ? '저장 중…' : unknown ? '확인 필요' : isNew ? '' : readonly ? '읽기 전용' : unavailable ? '변경 불가' : '';
+    const del = !inList && (isNew || !readonly) ? `<button class="btn sm ghost icon" data-act="tdSubDel" data-id="${esc(c.id)}" ${locked ? 'disabled' : ''} aria-label="${esc(c.title)} 지우기">${ic('x')}</button>` : '';
+    return `<li class="td-cl${c.done ? ' done' : ''}"><div class="td-cl-row"><label class="td-cl-label"><input class="td-chk td-cl-check" type="checkbox" data-act="tdSubToggle" ${inList ? `data-parent="${esc(t.id)}" ` : ''}data-id="${esc(c.id)}" ${c.done ? 'checked' : ''} ${isNew || readonly || locked ? 'disabled' : ''}><span class="td-cl-title">${esc(c.title)}</span></label>${state ? `<span class="td-cl-state${unknown ? ' needs-check' : ''}"${busy ? ' role="status"' : ''}>${state}</span>` : ''}${del}</div>${error ? `<p class="td-cl-error" role="alert">${esc(error)}</p>` : ''}</li>`;
+  }
   function todoRow(t) {
     const b = t.meta && t.meta.b, rp = t.meta && t.meta.rp, ln = (t.meta && t.meta.ln) || [];
     const cl = t.checklist || [], cd = cl.filter(c => c.done).length;
@@ -241,18 +250,17 @@
       st === 'doing' ? todoProg(t) : '',
       t.readonly ? `<span>${esc(t.creatorName || '다른 사람')}님이 준 ToDo${t.projectName ? ' · ' + esc(t.projectName) : ''}</span>` : '',
       rp ? `<span>${ic('refresh')}${esc(R.tdRepeatLabel(rp))}</span>` : '',
-      cl.length ? `<span>체크 ${cd}/${cl.length}</span>` : '',
       b && b.c ? `<span>예산 ${esc(b.n || b.c)} ${won(b.a)}원${b.st === 'done' ? ' · 집행됨' : ''}</span>` : '',
       ln.length ? `<span>연결 ${ln.length}</span>` : '',
       t.files ? `<span>${ic('clip')}첨부 ${t.files}</span>` : '',
       t.replies ? `<span>댓글 ${t.replies}</span>` : '',
       t.memo ? `<span class="td-memo-snip">${esc(t.memo.split('\n')[0].slice(0, 40))}</span>` : '',
     ].filter(Boolean).join('');
-    const chk = t.canProgress ? `<button class="td-chk" data-act="tdToggle" data-id="${esc(t.id)}" aria-pressed="${t.done}" aria-label="${esc(t.title)} ${t.done ? '끝냄 취소' : '끝냄으로 표시'}">${t.done ? ic('check') : ''}</button>` : `<span class="td-chk ro" aria-hidden="true">${t.done ? ic('check') : ''}</span>`;
-    const expanded = !!TD.expanded?.[t.id];
-    const toggle = cl.length ? `<button class="btn sm" data-act="tdExpand" data-id="${esc(t.id)}" aria-expanded="${expanded}" aria-label="${esc(t.title)} 체크리스트 ${expanded ? '접기' : '펼치기'}">체크리스트 ${cd}/${cl.length} ${expanded ? '접기' : '펼치기'}</button>` : '';
-    const items = expanded ? `<div class="td-sec" style="padding:8px 16px" aria-label="${esc(t.title)} 체크리스트"><p class="muted td-hint">체크하면 그룹웨어에 즉시 반영됩니다. 받은 항목과 권한이 없는 항목은 변경할 수 없습니다.</p>${cl.map(c => `<div class="td-cl"><label class="chk"><input type="checkbox" data-act="tdSubToggle" data-parent="${esc(t.id)}" data-id="${esc(c.id)}" ${c.done ? 'checked' : ''} ${t.readonly || !c.writable || TD.err || TD.cached || !TD.complete || TD.subBusy?.[c.id] || TD.subUnknown?.[c.id] ? 'disabled' : ''}> ${esc(c.title)}</label>${TD.subBusy?.[c.id] ? '<span>저장 중…</span>' : ''}${TD.subErrors?.[c.id] ? `<span class="err" role="alert">${esc(TD.subErrors[c.id])}</span>` : ''}</div>`).join('')}</div>` : '';
-    return `<div role="listitem"><div class="td-row ${t.done ? 'done' : ''} ${TD.sel === t.id ? 'sel' : ''}">${chk}<button class="td-main" data-act="tdSel" data-id="${esc(t.id)}"><span class="td-t">${todoImpBadge(t)}${esc(t.title)}</span>${sub ? `<span class="td-sub">${sub}</span>` : ''}</button>${toggle}</div>${items}</div>`;
+    const chk = t.canProgress ? `<button type="button" class="td-chk" data-act="tdToggle" data-id="${esc(t.id)}" aria-pressed="${t.done}" aria-label="${esc(t.title)} ${t.done ? '끝냄 취소' : '끝냄으로 표시'}">${t.done ? ic('check') : ''}</button>` : `<span class="td-chk ro${t.done ? ' is-checked' : ''}" role="img" aria-label="${t.done ? '완료' : '미완료'} · 변경할 수 없음">${t.done ? ic('check') : ''}</span>`;
+    const expanded = !!TD.expanded?.[t.id], panelId = `td-tree-${esc(t.id)}`;
+    const toggle = cl.length ? `<button type="button" class="btn sm td-expand" data-act="tdExpand" data-id="${esc(t.id)}" aria-expanded="${expanded}" aria-controls="${panelId}" aria-label="${esc(t.title)} 체크리스트: ${cl.length}개 중 ${cd}개 완료"><span class="td-expand-label">체크리스트</span><span class="td-expand-count">${cd}/${cl.length}</span><span class="td-expand-chevron"></span></button>` : '';
+    const items = cl.length ? `<div class="td-tree" id="${panelId}"${expanded ? '' : ' hidden'}><p class="td-tree-hint">체크하면 그룹웨어에 바로 저장됩니다.</p><ul class="td-tree-list" role="list" aria-label="하위 항목">${cl.map(c => todoChecklistItem(t, c, {inList: true})).join('')}</ul></div>` : '';
+    return `<div role="listitem" ${cl.length ? `class="td-with-tree${expanded ? ' is-open' : ''}"` : ''}><div class="td-row ${t.done ? 'done' : ''} ${TD.sel === t.id ? 'sel' : ''}">${chk}<button type="button" class="td-main" data-act="tdSel" data-id="${esc(t.id)}"><span class="td-t">${todoImpBadge(t)}${esc(t.title)}</span>${sub ? `<span class="td-sub">${sub}</span>` : ''}</button>${toggle}</div>${items}</div>`;
   }
   function todoListHtml() {
     if (!TD.list) return TD.err ? `<div class="empty"><div class="ill">${ic('alert')}</div><b>그룹웨어 ToDo를 읽지 못했습니다</b>${esc(TD.err)}<div class="acts" style="justify-content:center"><button class="btn primary" data-act="tdReload">다시 읽기</button></div></div>` : `<div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>`;
@@ -350,7 +358,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   }
   function todoChecklistHtml(t, isNew) {
     const cl = isNew ? ((t && t.checklist) || []).map((c, i) => ({id: 'n' + i, title: c, done: false})) : ((t && t.checklist) || []);
-    return `<h3>체크리스트 <span class="muted">${cl.filter(c => c.done).length}/${cl.length}</span></h3><p class="muted td-hint">${isNew ? '새 할 일은 체크리스트를 30개까지 저장합니다.' : '기존 체크리스트의 추가·체크·삭제는 저장 버튼과 관계없이 그룹웨어에 즉시 반영됩니다.'}</p>${cl.map(c => `<div class="td-cl ${c.done ? 'done' : ''}"><label class="chk"><input type="checkbox" data-act="tdSubToggle" data-id="${esc(c.id)}" ${c.done ? 'checked' : ''} ${isNew || t.readonly || !c.writable || TD.err || TD.cached || !TD.complete || TD.subBusy?.[c.id] || TD.subUnknown?.[c.id] ? 'disabled' : ''}> ${esc(c.title)}</label>${isNew || (!t.readonly && c.writable) ? `<button class="btn sm ghost" data-act="tdSubDel" data-id="${esc(c.id)}" ${TD.subBusy?.[c.id] || TD.subUnknown?.[c.id] || (!isNew && (TD.err || TD.cached || !TD.complete)) ? 'disabled' : ''} aria-label="${esc(c.title)} 지우기">${ic('x')}</button>` : ''}${TD.subBusy?.[c.id] ? '<span>저장 중…</span>' : ''}${TD.subErrors?.[c.id] ? `<span class="err" role="alert">${esc(TD.subErrors[c.id])}</span>` : ''}</div>`).join('')}<div class="bar"><label for="tdeSub" class="vh">체크리스트 추가</label><input class="inp grow" id="tdeSub" value="${esc(TD.subDraft || '')}" placeholder="세부 단계를 쓰고 Enter" autocomplete="off"><button class="btn sm" data-act="tdSubAdd" ${TD.subAdding || TD.subAddUncertain || (!isNew && (TD.err || TD.cached || !TD.complete)) ? 'disabled' : ''}>추가</button></div>${TD.subAddError ? `<p class="err" role="alert">${esc(TD.subAddError)}</p>` : ''}${TD.subRecovery?.length ? `<label class="td-f">저장되지 않았거나 확인이 필요한 항목<textarea class="inp" rows="4" readonly>${esc(TD.subRecovery.map(x => x.title + (x.uncertain ? ' (반영 여부 확인 필요)' : '')).join('\n'))}</textarea></label>` : ''}`;
+    return `<h3>체크리스트 <span class="muted">${cl.filter(c => c.done).length}/${cl.length}</span></h3><p class="muted td-hint">${isNew ? '새 할 일은 체크리스트를 30개까지 저장합니다.' : '기존 체크리스트의 추가·체크·삭제는 저장 버튼과 관계없이 그룹웨어에 즉시 반영됩니다.'}</p>${cl.length ? `<ul class="td-tree-list" role="list" aria-label="하위 항목">${cl.map(c => todoChecklistItem(t, c, {isNew})).join('')}</ul>` : ''}<div class="bar"><label for="tdeSub" class="vh">체크리스트 추가</label><input class="inp grow" id="tdeSub" value="${esc(TD.subDraft || '')}" placeholder="세부 단계를 쓰고 Enter" autocomplete="off"><button class="btn sm" data-act="tdSubAdd" ${TD.subAdding || TD.subAddUncertain || (!isNew && (TD.err || TD.cached || !TD.complete)) ? 'disabled' : ''}>추가</button></div>${TD.subAddError ? `<p class="err" role="alert">${esc(TD.subAddError)}</p>` : ''}${TD.subRecovery?.length ? `<label class="td-f">저장되지 않았거나 확인이 필요한 항목<textarea class="inp" rows="4" readonly>${esc(TD.subRecovery.map(x => x.title + (x.uncertain ? ' (반영 여부 확인 필요)' : '')).join('\n'))}</textarea></label>` : ''}`;
   }
   function todoLinksHtml(t) {
     const m = (TD.sel !== 'new' && TD.edMeta) || (t && t.meta) || {}, ln = m.ln || [], lq = TD.linkQ || '';
@@ -509,7 +517,15 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   HOME_ACTS.tdAdd = () => todoQuickAdd();
   HOME_ACTS.tdNew = () => { const q = ($('#tdQuick') || {}).value || ''; const sp = todoSplitQuick(q); const sel = ($('#tdQuickImp') || {}).value || '0'; const picked = ($('#tdQuickDue') || {}).value || ''; const due = ($('#tdQuickDue') || {}).dataset?.userSet ? picked : sp.due || today(); TD.draft = {title: sp.title, due, start: sp.due === due && sp.start ? sp.start : due, imp: sel !== '0' ? sel : sp.imp || '0', memo: '', meta: {}, checklist: []}; todoOpen('new'); };
   HOME_ACTS.tdSel = (el) => todoOpen(el.dataset.id);
-  HOME_ACTS.tdExpand = el => { const id = el.dataset.id, focused = root.activeElement === el; TD.expanded ||= {}; TD.expanded[id] = !TD.expanded[id]; todoRefreshList(); if (focused) Array.from(root.querySelectorAll('[data-act="tdExpand"]')).find(x => x.dataset.id === id)?.focus(); };
+  HOME_ACTS.tdExpand = el => {
+    const id = el.dataset.id, item = el.closest('.td-with-tree'), panel = item?.querySelector('.td-tree');
+    if (!panel) return;
+    const expanded = panel.hidden;
+    TD.expanded ||= {}; TD.expanded[id] = expanded;
+    el.setAttribute('aria-expanded', String(expanded));
+    panel.hidden = !expanded;
+    item.classList.toggle('is-open', expanded);
+  };
   HOME_ACTS.tdClose = () => { if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) return; if (TD.dirty && !confirm('고치던 내용이 저장되지 않았습니다. 닫을까요?')) return; TD.sel = ''; TD.edFiles = null; TD.dirty = false; TD.draft = null; TD.edMeta = null; renderMain(); };
   HOME_ACTS.tdSave = () => todoSaveEditor();
   HOME_ACTS.tdToggle = async el => {

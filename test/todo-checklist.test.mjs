@@ -95,12 +95,46 @@ test('체크 저장 후 같은 항목에 키보드 포커스를 복구한다', a
 });
 
 
-test('전체 보기와 개인 보기에서 각 목록을 갱신하고 펼치기 포커스를 유지한다', () => {
-  for (const view of ['today','mytodo']) {
-    let queue=0, html=''; const S={view,todoSrc:'all'}, TD={}, old={dataset:{id:'td1'}}, next={dataset:{id:'td1'},focus(){root.activeElement=this;}};
-    const root={activeElement:old,querySelectorAll:()=>[next]}, el={set innerHTML(v){html=v;}};
-    const HOME_ACTS={}, ctx=vm.createContext({S,TD,root,HOME_ACTS,$:s=>s==='#tdList'&&view==='mytodo'?el:null,todoListHtml:()=>'<목록>',todoStatusHtml:()=>'',refreshQueue(){queue++;}});
-    vm.runInContext(part('  function todoRefreshList()', '  function todoStatusHtml')+part('  HOME_ACTS.tdExpand =', '  HOME_ACTS.tdClose ='),ctx);
-    HOME_ACTS.tdExpand(old); assert.equal(TD.expanded.td1,true); assert.equal(root.activeElement,next); assert.equal(queue,view==='today'?1:0); assert.equal(html,view==='mytodo'?'<목록>':'');
-  }
+test('펼침은 부모 헤더와 포커스를 교체하지 않고 해당 하위 패널만 연다', () => {
+  const TD={}, HOME_ACTS={}, panel={hidden:true}, siblingPanel={hidden:true}, classes=new Set();
+  const item={querySelector(sel){assert.equal(sel,'.td-tree'); return panel;},classList:{toggle(name,on){if(on) classes.add(name); else classes.delete(name);}}};
+  const header={dataset:{id:'td1'},closest(sel){assert.equal(sel,'.td-with-tree'); return item;},setAttribute(name,value){assert.equal(name,'aria-expanded'); this.expanded=value;}};
+  const ctx=vm.createContext({TD,HOME_ACTS,todoRefreshList(){assert.fail('부모 헤더를 다시 그리면 안 됩니다');}});
+  vm.runInContext(part('  HOME_ACTS.tdExpand =', '  HOME_ACTS.tdClose ='),ctx);
+  HOME_ACTS.tdExpand(header);
+  assert.equal(panel.hidden,false); assert.equal(header.expanded,'true'); assert.equal(TD.expanded.td1,true); assert.equal(classes.has('is-open'),true); assert.equal(siblingPanel.hidden,true);
+  HOME_ACTS.tdExpand(header);
+  assert.equal(panel.hidden,true); assert.equal(header.expanded,'false'); assert.equal(TD.expanded.td1,false); assert.equal(classes.has('is-open'),false);
+});
+
+test('할 일 부모에 완료·제목·펼침을 분리하고 0/4 진행과 연결된 하위 목록을 표시한다', () => {
+  const TD={complete:true}, ctx=vm.createContext({TD,R:{tdState:()=>''},esc:s=>String(s).replaceAll('<','&lt;').replaceAll('"','&quot;'),ic:()=>'',todoImpBadge:()=>''});
+  vm.runInContext(part('  function todoChecklistItem(', '  function todoListHtml()'),ctx);
+  const parent={id:'td1',title:'<할 일>',canProgress:true,done:false,checklist:Array.from({length:4},(_,i)=>({id:`td${i+2}`,title:`항목 ${i+1}`,writable:true}))};
+  const closed=ctx.todoRow(parent);
+  assert.match(closed,/data-act="tdToggle".*data-act="tdSel".*data-act="tdExpand"/);
+  assert.match(closed,/aria-expanded="false" aria-controls="td-tree-td1" aria-label="&lt;할 일> 체크리스트: 4개 중 0개 완료"/);
+  assert.match(closed,/>0\/4</); assert.doesNotMatch(closed,/체크 0\/4/);
+  assert.match(closed,/id="td-tree-td1" hidden>.*<ul class="td-tree-list"/);
+  assert.equal((closed.match(/<li class="td-cl">/g)||[]).length,4);
+  TD.expanded={td1:true}; parent.checklist[0].done=true;
+  const opened=ctx.todoRow(parent);
+  assert.match(opened,/td-with-tree is-open/); assert.match(opened,/aria-expanded="true".*>1\/4</);
+  assert.match(opened,/id="td-tree-td1">/); assert.match(opened,/data-parent="td1" data-id="td2" checked/);
+  assert.doesNotMatch(ctx.todoRow({...parent,checklist:[]}),/tdExpand|td-tree/);
+});
+
+test('하위 항목의 저장 중·권한·조회 실패·반영 불명·일반 오류를 구별한다', () => {
+  const TD={complete:true}, ctx=vm.createContext({TD,esc:s=>String(s).replaceAll('<','&lt;'),ic:()=>''});
+  vm.runInContext(part('  function todoChecklistItem(', '  function todoRow('),ctx);
+  const parent={id:'td1'}, child={id:'td2',title:'<세부 작업>',writable:true};
+  const render=(c=child,t=parent,opts={inList:true})=>ctx.todoChecklistItem(t,c,opts);
+  assert.match(render(),/type="checkbox"/); assert.doesNotMatch(render(),/disabled|tdSubDel/); assert.match(render(),/&lt;세부 작업>/);
+  assert.match(render({...child,writable:false}),/disabled.*읽기 전용/);
+  assert.match(render(child,{...parent,readonly:true}),/disabled.*읽기 전용/);
+  TD.cached=true; assert.match(render(),/disabled.*변경 불가/); TD.cached=false;
+  TD.subBusy={td2:true}; assert.match(render(),/disabled.*role="status".*저장 중/); assert.match(render({...child,id:'td3'}),/disabled/); TD.subBusy={};
+  TD.subErrors={td2:'<저장 실패>'}; assert.match(render(),/role="alert".*&lt;저장 실패>/); assert.doesNotMatch(render(),/disabled/);
+  TD.subUnknown={td2:true}; assert.match(render(),/disabled.*확인 필요.*role="alert"/);
+  TD.subUnknown={}; assert.match(render(child,parent,{isNew:true}),/type="checkbox"[^>]*disabled.*data-act="tdSubDel"/);
 });
