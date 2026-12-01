@@ -159,6 +159,52 @@
     return pop;
   }
 
+  // 실제 선택창은 role=dialog가 아닌 outer div > .dialog_content/.dialog_data 구조다.
+  async function attPickBinder(pd, inp, name, vis, assertLive) {
+    const text = el => String(el?.innerText ?? el?.textContent ?? '').trim();
+    const dialogOf = () => {
+      const candidates = [...pd.querySelectorAll('.dialog_content')].map(content => content.parentElement).filter(outer => outer && vis(outer) && outer.querySelector('.dialog_data') && [...outer.querySelectorAll('h1')].some(h => vis(h) && text(h) === '기록물철선택'));
+      return candidates.length === 1 ? candidates[0] : null;
+    };
+    const dialog = await waitFor(dialogOf, 5000);
+    if (!dialog) throw new Error('기록물철 선택창을 유일하게 확인하지 못했습니다');
+    const data = dialog.querySelector('.dialog_data');
+    const buttons = label => [...data.querySelectorAll('button')].filter(b => vis(b) && text(b) === label);
+    let matches = buttons(name);
+    if (!matches.length) {
+      const parents = buttons('근무상황부');
+      if (parents.length !== 1) throw new Error('근무상황부 폴더를 유일하게 찾지 못했습니다');
+      const node = parents[0].closest('[data-tree-node-key]');
+      const expander = node?.querySelector('img[class*="OBTTreeView_expander"]');
+      if (!expander || !vis(expander) || !/icon-tree-arrow-close-/.test(expander.getAttribute('src') || '')) throw new Error('접힌 근무상황부 펼침 버튼을 확인하지 못했습니다');
+      assertLive();
+      expander.click();
+      await waitFor(() => buttons(name).length > 0, 3000);
+      matches = buttons(name);
+    }
+    if (matches.length !== 1 || matches[0].disabled) throw new Error('선택한 기록물철을 유일하게 찾지 못했습니다');
+    assertLive();
+    matches[0].click();
+    // 트리 클릭만으로 확정하지 않는다. 선택 정보 표에 정확한 이름이 표시된 경우만 반영한다.
+    const selected = () => {
+      const labels = [...dialog.querySelectorAll('*')].filter(el => !el.children.length && vis(el) && text(el) === '선택한 기록물철 정보');
+      if (labels.length !== 1) return false;
+      let scope = labels[0].parentElement;
+      while (scope && scope !== dialog && !scope.querySelector('table')) scope = scope.parentElement;
+      if (!scope) return false;
+      const tables = [...scope.querySelectorAll('table')].filter(table => vis(table) && (labels[0].compareDocumentPosition(table) & 4));
+      if (!tables.length) return false;
+      const cells = [...tables[0].querySelectorAll('td')].filter(cell => vis(cell) && text(cell) === name);
+      return cells.length === 1;
+    };
+    if (!(await waitFor(selected, 3000))) throw new Error('선택한 기록물철 정보 표에서 선택을 확인하지 못했습니다');
+    const apply = [...dialog.querySelectorAll('button')].filter(b => vis(b) && text(b) === '반영');
+    if (apply.length !== 1 || apply[0].disabled) throw new Error('기록물철 반영 버튼을 유일하게 확인하지 못했습니다');
+    assertLive();
+    apply[0].click();
+    return !!(await waitFor(() => !vis(dialog) && String(inp.value || '').trim() === name, 3000));
+  }
+
   async function fillAttendanceForm(spec) {
     const url = GW.links.route(GW.routes.attendanceRequest);
     if (!openUrl(url, {title: `근태신청: ${ATT_FORM[spec.type]}`})) return {status: 'cancelled'}; // 이동을 취소함(같은 화면이어도): 아무 칸도 건드리지 않는다
@@ -309,23 +355,7 @@
       const inp = pd.querySelector('input[placeholder*="기록물철"]'), pick = inp.parentElement?.querySelector('button');
       if (!pick) throw new Error('기록물철 선택 버튼을 찾지 못했습니다');
       pick.click();
-      const dialog = await waitFor(() => [...pd.querySelectorAll('.obtdialog.open, ._isDialog, [role=dialog]')].find(x => vis(x) && /기록물철/.test(x.innerText || '')), 5000);
-      if (!dialog) throw new Error('기록물철 선택창을 확인하지 못했습니다');
-      const visibleLeaves = () => [...dialog.querySelectorAll('*')].filter(x => !x.children.length && vis(x));
-      let matches = visibleLeaves().filter(x => (x.textContent || '').trim() === spec.binder);
-      if (!matches.length) {
-        const parents = visibleLeaves().filter(x => (x.textContent || '').trim() === '근무상황부');
-        if (parents.length !== 1) throw new Error('근무상황부 폴더를 유일하게 찾지 못했습니다');
-        const treeRow = parents[0].closest('[role=treeitem], li, tr') || parents[0].parentElement;
-        const expander = treeRow?.querySelector('[aria-expanded=false], button, [class*=expand], [class*=toggle]');
-        (expander || parents[0]).click();
-        await waitFor(() => visibleLeaves().some(x => (x.textContent || '').trim() === spec.binder), 3000);
-        matches = visibleLeaves().filter(x => (x.textContent || '').trim() === spec.binder);
-      }
-      if (matches.length !== 1) throw new Error('선택한 기록물철을 유일하게 찾지 못했습니다');
-      assertLive();
-      matches[0].dispatchEvent(new pop.MouseEvent('dblclick', {bubbles: true}));
-      binderVerified = !!(await waitFor(() => !vis(dialog) && String(inp.value || '').includes(spec.binder), 3000));
+      binderVerified = await attPickBinder(pd, inp, spec.binder, vis, assertLive);
       step('기록물철', binderVerified, binderVerified ? spec.binder + ' 반영 확인' : '선택 반영을 확인하지 못했습니다. 팝업에서 직접 확인하세요', 1);
     } catch (e) { step('중단', false, e.message, 1); }
     finally { AUTO.running = false; if (live()) { try { const done = [...d.querySelectorAll('button')].find(x => /신청완료/.test(x.textContent || '')); if (done) done.scrollIntoView({block: 'center', inline: 'nearest'}); } catch {} if (typeof markPaneDirty === 'function') markPaneDirty(f, url); } }

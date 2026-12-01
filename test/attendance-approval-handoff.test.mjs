@@ -29,12 +29,12 @@ test('실패나 중복이 있으면 신청하지 않으며 단계별 한번만 �
   assert.equal((src.match(/approval\.click\(\)/g)||[]).length,1);
   assert.match(src,/finally \{ AUTO\.allow = false; \}/);
   assert.match(src,/팝업을 감지하지 못했습니다/);
-  assert.match(src,/!vis\(dialog\) && String\(inp\.value \|\| ''\)\.includes\(spec\.binder\)/);
+  assert.match(src,/attPickBinder\(pd, inp, spec\.binder, vis, assertLive\)/);
   assert.doesNotMatch(src,/btn\('결재'\)/);
 });
 
 function popupHarness(fn) {
-  const start=src.indexOf('  async function attCapturePopup('), end=src.indexOf('  async function fillAttendanceForm(',start);
+  const start=src.indexOf('  async function attCapturePopup('), end=src.indexOf('  // 실제 선택창은',start);
   const auto={allow:false}; const ctx={AUTO:auto, waitFor:async pred=>{ await new Promise(resolve=>setTimeout(resolve,15)); return pred(); }, setTimeout};
   const capture=vm.runInNewContext('('+src.slice(start,end).trim()+')',ctx);
   const popup={document:{}}; let opened=0;
