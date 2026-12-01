@@ -71,6 +71,16 @@ test('메뉴 안 탭: 결재·메일 / 찾기 / 설정 > 구글 연동, 달력 �
   // 결재·메일 메뉴 숫자: 결재 대기와 안 읽은 메일(조회분)을 따로 쓴다
   assert.match(v, /'결재 ' \+ ap/);
   assert.match(v, /'메일 ' \+ ml/);
+  assert.match(v, /lists\.myReceipt/);
+  assert.match(v, /receipt\.error \? null/);
+  assert.match(v, /'내 접수 ' \+ rec/);
+  assert.match(v, /내 접수 대기 확인 불가/);
+  assert.match(v, /data-act="toggleApprovalNav" aria-expanded=/);
+  assert.match(v, /data-act="goApproval" data-v="submitted"/);
+  assert.match(v, /data-act="goApproval" data-v="myReceipt"/);
+  assert.match(v, /data-act="view" data-v="mail"/);
+  assert.match(read('wc/16-events.js'), /case 'toggleApprovalNav': approvalNavOpen = !approvalNavOpen; renderNav\(\)/);
+  assert.match(v, /if \(v === 'approval'\) \{ S\.apTab = 'submitted'/, '기존 기본 탭은 유지');
 });
 
 test('일정·근태·예산 다음 단계: 달력 → 자원 예약, 근태 신청 준비, 증빙 → 지출결의 준비', () => {

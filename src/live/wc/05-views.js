@@ -153,6 +153,7 @@
   }
   const MODNAME = {mail: '메일', approval: '전자결재', notice: '공지', schedule: '일정', attendance: '근태', leave: '연차', budget: '예산', alerts: '알림'};
   const VIEW_ICON = {notifications: 'bell', people: 'user', docs: 'search', home: 'home', today: 'inbox', overview: 'chart', approval: 'doc', mail: 'mail', search: 'expand', board: 'board', mytodo: 'check', calendar: 'cal', gcal: 'gcal', gsync: 'gcal', budget: 'wallet', attendance: 'clock', resource: 'car', report: 'report', settings: 'gear'};
+  let approvalNavOpen = false;
   function renderNav() {
     const u = S.a ? S.a.unknown : {};
     const mine = S.a ? mineVisible() : [];
@@ -162,9 +163,12 @@
       today: S.a ? (() => { const td = typeof todoNavDue === 'function' ? todoNavDue() : []; const late = td.some(t => R.dday(t.due) < 0); return {n: mine.length || td.length, text: [mine.length ? String(mine.length) : '', td.length ? '오늘 ' + td.length : ''].filter(Boolean), cls: urgent || late ? 'hot' : 'mine', tip: '그룹웨어 처리·확인 ' + mine.length + '건 · 오늘까지인 개인 할 일 ' + td.length + '건' + (typeof TD === 'object' && (!TD.list || TD.cached || TD.complete === false || TD.err) ? ' (개인 목록 전체 확인 전)' : '')}; })() : null,
       // 결재·메일: 결재 대기와 안 읽은 메일(조회분)을 따로 쓴다. 조회 범위가 달라 한 숫자로 합치지 않는다.
       approval: S.a ? (() => {
-        const ap = u.approval ? null : (S.a.approval?.lists?.pending?.total ?? byArea('결재')), ml = mailSnapshot().unread;
-        const text = [u.approval ? '결재 확인 불가' : ap ? '결재 ' + ap : '', ml == null ? '메일 확인 불가' : ml ? '메일 ' + ml : ''].filter(Boolean);
-        return {n: text.length ? (ap || 0) + (ml || 0) || '?' : 0, text, cls: ap || ml ? 'mine' : '', tip: (u.approval ? '결재 대기 확인 불가' : '결재 대기 ' + ap + '건') + ' · ' + (ml == null ? '안 읽은 메일 확인 불가' : '안 읽은 메일 조회분 ' + ml + '건')};
+        const lists = S.a.approval?.lists || {}, pending = lists.pending, receipt = lists.myReceipt;
+        const ap = u.approval || !pending || pending.error ? null : (pending.total ?? pending.docs?.length ?? null);
+        const rec = u.approval || !receipt || receipt.error ? null : (receipt.total ?? receipt.docs?.length ?? null);
+        const ml = mailSnapshot().unread;
+        const text = [ap == null ? '결재 확인 불가' : ap ? '결재 ' + ap : '', rec == null ? '접수 확인 불가' : rec ? '내 접수 ' + rec : '', ml == null ? '메일 확인 불가' : ml ? '메일 ' + ml : ''].filter(Boolean);
+        return {n: text.length ? (ap || 0) + (rec || 0) + (ml || 0) || '?' : 0, text, cls: ap || rec || ml ? 'mine' : '', tip: (ap == null ? '결재 대기 확인 불가' : '결재 대기 ' + ap + '건') + ' · ' + (rec == null ? '내 접수 대기 확인 불가' : '내 접수 대기 ' + rec + '건') + ' · ' + (ml == null ? '안 읽은 메일 확인 불가' : '안 읽은 메일 조회분 ' + ml + '건')};
       })() : null,
       attendance: S.a ? {n: byArea('근태'), cls: byArea('근태') ? 'mine' : '', tip: '지문 확인 ' + byArea('근태') + '건'} : null,
       calendar: S.a ? (() => { const n = mine.filter(x => x.deadline && x.deadline.dday >= 0 && x.deadline.dday <= 7).length; return {n, cls: n ? 'mine' : '', tip: '7일 안 기한 ' + n + '건'}; })() : null,
@@ -174,7 +178,9 @@
       const i = VIEWS.indexOf(v), c = counts[v.id], shown = c && c.n !== '' && c.n !== 0;
       const active = navView() === v.id;
       const tip = shown ? c.tip || (c.n === '?' ? '확인 불가' : c.n + '건') : '';
-      return `<a href="${esc(viewUrl(v.id))}" data-act="view" data-v="${v.id}" class="${active ? 'on' : ''}${shown && c.text ? ' nav-counted' : ''}" ${active ? 'aria-current="page"' : ''} aria-label="${esc(v.label + (tip ? ', ' + tip : ''))}" title="${esc(v.label + (i < 9 ? ' (Alt+' + (i + 1) + ')' : '') + (tip ? ' · ' + tip : ''))}">${ic(VIEW_ICON[v.id])}<span class="lb">${esc(v.label)}</span>${shown ? `<span class="n ${c.cls || ''}" aria-hidden="true">${c.text ? c.text.map(t => '<span>' + esc(t) + '</span>').join('') : c.n}</span>` : ''}</a>`;
+      const link = `<a href="${esc(viewUrl(v.id))}" data-act="view" data-v="${v.id}" class="${active ? 'on' : ''}${shown && c.text ? ' nav-counted' : ''}" ${active ? 'aria-current="page"' : ''} aria-label="${esc(v.label + (tip ? ', ' + tip : ''))}" title="${esc(v.label + (i < 9 ? ' (Alt+' + (i + 1) + ')' : '') + (tip ? ' · ' + tip : ''))}">${ic(VIEW_ICON[v.id])}<span class="lb">${esc(v.label)}</span>${shown ? `<span class="n ${c.cls || ''}" aria-hidden="true">${c.text ? c.text.map(t => '<span>' + esc(t) + '</span>').join('') : c.n}</span>` : ''}</a>`;
+      if (v.id !== 'approval') return link;
+      return `<div class="nav-ap-row">${link}<button class="nav-ap-toggle" type="button" data-act="toggleApprovalNav" aria-expanded="${approvalNavOpen}" aria-controls="navApprovalLinks" aria-label="결재·메일 바로가기 ${approvalNavOpen ? '접기' : '펼치기'}">${approvalNavOpen ? '▴' : '▾'}</button></div><div id="navApprovalLinks" class="nav-ap-sub" ${approvalNavOpen ? '' : 'hidden'}><button type="button" data-act="goApproval" data-v="submitted">내 상신문서</button><button type="button" data-act="goApproval" data-v="myReceipt">내 접수 대기</button><button type="button" data-act="view" data-v="mail">메일</button></div>`;
     };
     const topViews = VIEWS.filter(v => !VIEW_PARENT[v.id] && v.id !== 'settings');
     const settingsView = VIEWS.find(v => v.id === 'settings');
@@ -185,11 +191,12 @@
       const vs = topViews.filter(v => ids.includes(v.id) || (gi === NAV_GROUPS.length - 1 && !grouped.has(v.id)));
       return vs.length ? `<div class="nav-g" role="group"${label ? ` aria-label="${label}"` : ''}>${label ? `<div class="nav-label">${label}</div>` : ''}${vs.map(item).join('')}</div>` : '';
     }).join('');
-    const nav = $('#nav'), focused = root.activeElement?.closest('#nav a');
+    const nav = $('#nav'), focused = root.activeElement?.closest('#nav a'), toggleFocused = root.activeElement?.dataset.act === 'toggleApprovalNav';
     const top = nav.scrollTop;
     nav.innerHTML = navGroups + '<div class="sep"></div>' + (settingsView ? item(settingsView) : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" title="설치된 버전과 업데이트 내역"><span class="lb"><span><b>v${esc(VERSION)}</b>${v.label ? ' · ' + esc(v.label) : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })();
     nav.scrollTop = top;
-    if (focused) nav.querySelector(focused.dataset.v ? `a[data-v="${focused.dataset.v}"]` : '.navver')?.focus({preventScroll: true});
+    if (toggleFocused) nav.querySelector('[data-act="toggleApprovalNav"]')?.focus({preventScroll: true});
+    else if (focused) nav.querySelector(focused.dataset.v ? `a[data-v="${focused.dataset.v}"]` : '.navver')?.focus({preventScroll: true});
   }
   function renderMain() {
     const el = $('#main');
