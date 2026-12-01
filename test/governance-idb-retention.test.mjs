@@ -16,7 +16,8 @@ test('IndexedDB patterns에 보존기간을 적용하고 만료 자료만 정리
 });
 
 test('전체 삭제는 IndexedDB와 세션 AI 키도 지우도록 연결되어 있다', () => {
-  const line = events.split('\n').find(x=>x.includes("case 'resetAll':"));
+  const line = events.slice(events.indexOf("case 'resetAll':"), events.indexOf("case 'rowMenu':", events.indexOf("case 'resetAll':")));
+  assert.match(line, /autoChange\(owner/);
   assert.match(line,/for \(const k of IDB_KEYS\) store\.del\(k\)/);
   assert.match(line,/sessionStorage\.removeItem\(aiSessKey\(\)\)/);
   assert.match(gov,/IndexedDB/); assert.match(gov,/Gemini API 키/);
