@@ -1633,3 +1633,10 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .att-hist-name small{float:right;color:var(--accent-text);font-size:12px;font-weight:700}
 
 .wc .att-total{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;margin:12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg-subtle);font-size:13px}.wc .att-total b{color:var(--accent-text);font-size:15px}.wc .att-total .muted{font-size:12px}
+
+/* 결의 표의 세목과 적요에 최소 폭을 보장하고 좁은 화면에서는 표만 가로 스크롤한다. */
+.wc .ledger-scroll{max-width:100%;overflow-x:auto}
+.wc .ledger-table{min-width:1050px}
+.wc .ledger-table .ledger-subject{min-width:150px;width:17%}
+.wc .ledger-table:has(.ledger-subject) th:nth-child(3){min-width:240px}
+ .wc .ledger-table button[data-act="ledgerRow"]{white-space:normal;text-align:left;min-width:0}
