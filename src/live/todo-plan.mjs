@@ -75,7 +75,7 @@ export function tdFromGw(r = {}) {
     mine: r.loginUserTodoOwnerYn === 'Y' && r.loginUserTodoCreateYn === 'Y',
     // 내가 담당자인 ToDo(다른 사람이 준 것·프로젝트 ToDo 포함)는 그룹웨어 화면처럼 진행률·완료를 바꿀 수 있다
     canProgress: r.loginUserTodoOwnerYn === 'Y' && r.proccessYn !== 'N',
-    checklist: kids.map(c => ({id: String(c.todoSeq || ''), title: String(c.todoName || '').trim(), done: String(c.todoStatus) === '2' || Number(c.processRate) >= 100, rate: tdRateOf(c), start: tdIso(c.startDate), due: tdIso(c.endDate) || tdIso(c.startDate)})),
+    checklist: kids.map(c => ({id: String(c.todoSeq || ''), title: String(c.todoName || '').trim(), writable: c.loginUserTodoOwnerYn === 'Y' && c.loginUserTodoCreateYn === 'Y' && c.proccessYn !== 'N' && !c.prjSeq, done: String(c.todoStatus) === '2' || Number(c.processRate) >= 100, rate: tdRateOf(c), start: tdIso(c.startDate), due: tdIso(c.endDate) || tdIso(c.startDate)})),
   };
 }
 
