@@ -262,12 +262,12 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
     .replace(/\}\n/g, '}').replace(/;\}/g, '}').replace(/,\s+/g, ',').replace(/\s*>\s*/g, '>').replace(/\s*\{/g, '{').replace(/:\s+/g, ':');
   const wcCssSlim = dropShadowedCss(wcCss);
   // CSS 사전 치환은 런타임에 원문을 정확히 복원한다. 토큰 충돌은 배포 전에 차단한다.
-  const cssDict = [['~A', '.wc '], ['~B', 'var(--'], ['~C', 'background:'], ['~D', 'border:1px solid '], ['~E', 'border-radius:'], ['~F', 'font-size:'], ['~G', 'display:flex;'], ['~H', 'align-items:center'], ['~I', 'padding:'], ['~J', 'margin:'], ['~K', 'color:'], ['~L', 'grid-template-columns:'], ['~M', 'font-weight:'], ['~N', 'white-space:nowrap'], ['~O', 'display:inline-flex;'], ['~P', 'justify-content:'], ['~Q', 'flex-direction:column'], ['~R', 'border-color:'], ['~S', 'cursor:pointer']];
+  const cssDict = [['~a', 'color:var(--muted)'], ['~b', 'background:var(--soft)'], ['~c', 'background:var(--card)'], ['~d', 'color:var(--fg)'], ['~e', 'border-bottom:1px solid var(--line)'], ['~f', 'font-size:13px'], ['~g', 'font-size:12px'], ['~h', 'font-weight:700'], ['~i', 'font-weight:600'], ['~j', 'color:var(--accent)'], ['~k', 'background:transparent'], ['~l', 'position:absolute'], ['~m', 'flex-wrap:wrap'], ['~n', 'min-width:0'], ['~o', 'display:none'], ['~p', 'overflow:hidden'], ['~q', 'display:grid'], ['~A', '.wc '], ['~B', 'var(--'], ['~C', 'background:'], ['~D', 'border:1px solid '], ['~E', 'border-radius:'], ['~F', 'font-size:'], ['~G', 'display:flex;'], ['~H', 'align-items:center'], ['~I', 'padding:'], ['~J', 'margin:'], ['~K', 'color:'], ['~L', 'grid-template-columns:'], ['~M', 'font-weight:'], ['~N', 'white-space:nowrap'], ['~O', 'display:inline-flex;'], ['~P', 'justify-content:'], ['~Q', 'flex-direction:column'], ['~R', 'border-color:'], ['~S', 'cursor:pointer']];
   if (cssDict.some(([k]) => wcCssSlim.includes(k))) throw new Error('CSS packing token collision');
   const packedCss = cssDict.reduce((acc, [k, v]) => acc.split(v).join(k), wcCssSlim);
   const unpackMap = Object.fromEntries(cssDict);
-  if (packedCss.replace(/~[A-S]/g, m => unpackMap[m]) !== wcCssSlim) throw new Error('CSS packing mismatch');
-  const cssExpr = `${JSON.stringify(packedCss)}.replace(/~[A-S]/g,m=>(${JSON.stringify(unpackMap)})[m])`;
+  if (packedCss.replace(/~[A-Sa-q]/g, m => unpackMap[m]) !== wcCssSlim) throw new Error('CSS packing mismatch');
+  const cssExpr = `${JSON.stringify(packedCss)}.replace(/~[A-Sa-q]/g,m=>(${JSON.stringify(unpackMap)})[m])`;
   // The CSS marker is replaced once, in source order (template head, parts, template tail).
   const wcSegs = [{label: 'workcenter.browser.js', text: halves[0]}, ...parts.map((p, i) => ({label: `wc/${p.file}`, text: p.src + (i < parts.length - 1 ? '\n' : '')})), {label: 'workcenter.browser.js', text: halves[1]}];
   const cssAt = wcSegs.findIndex(s => s.text.includes(CSS_MARK));

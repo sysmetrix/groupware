@@ -36,7 +36,7 @@ test('P0-2: 비가역 차단 정규식 부분일치·Space·중첩 iframe·click
 test('P0-3: 번들 CSS 패킹 확장 및 CHANGELOG 축소 실패 감지', async () => {
   const src = await readSources();
   const {bundle} = assemble(src);
-  assert.ok(/\.replace\(\/~\[A-[N-Z]\]\/g,/.test(bundle));
+  assert.match(bundle, /\.replace\(\/~\[A-Sa-q\]\/g,/);
   const badBriefing = src.briefing.replace(/\{v: "1\./, '{broken: "1.');
   assert.throws(() => assemble({...src, briefing: badBriefing}), /CHANGELOG 축소 실패/);
   assert.ok(MAX_SHIPPED_BUNDLE_BYTES >= 1360 * 1024);

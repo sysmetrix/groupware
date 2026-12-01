@@ -166,7 +166,7 @@ test('51-todo.js: UNKNOWN 오류 시 저장·삭제 실패로 단정하지 않�
     const item = {
       id: 'td1', title: '기존 할 일', due: '2099-12-30', start: '2099-12-30', imp: '0', rate: 0, dday: false,
       memo: '메모', meta: {}, contents: '메모', canProgress: true, readonly: false, files: 0, done: false,
-      checklist: [{id: 'td2', title: '세부 항목', done: false}],
+      checklist: [{id: 'td2', title: '세부 항목', done: false, writable: true}],
     };
     const subInput = {value: '새 세부', disabled: false, focus() {}};
     const ctx = {
@@ -179,7 +179,7 @@ test('51-todo.js: UNKNOWN 오류 시 저장·삭제 실패로 단정하지 않�
       GW: {
         todoList: async () => {
           reloadForces++;
-          return {todos: [{todoSeq: 'td1', todoName: '기존 할 일', startDate: '20991230', endDate: '20991230', todoStatus: '0', processRate: 0, importDegree: '0', contents: '메모', todoLevel: 1, ownerEmpSeq: '1', createEmpSeq: '1', loginUserTodoOwnerYn: 'Y', loginUserTodoCreateYn: 'Y', children: [{todoSeq: 'td2', todoName: '세부 항목', todoStatus: '0', todoLevel: 2}]}], total: 1, complete: true, at: '2026-11-27T00:00:00Z', url: ''};
+          return {todos: [{todoSeq: 'td1', todoName: '기존 할 일', startDate: '20991230', endDate: '20991230', todoStatus: '0', processRate: 0, importDegree: '0', contents: '메모', todoLevel: 1, ownerEmpSeq: '1', createEmpSeq: '1', loginUserTodoOwnerYn: 'Y', loginUserTodoCreateYn: 'Y', children: [{todoSeq: 'td2', todoName: '세부 항목', todoStatus: '0', todoLevel: 2, loginUserTodoOwnerYn: 'Y', loginUserTodoCreateYn: 'Y', proccessYn: 'Y'}]}], total: 1, complete: true, at: '2026-11-27T00:00:00Z', url: ''};
         },
         ...gwOverrides,
       },
@@ -222,11 +222,14 @@ test('51-todo.js: UNKNOWN 오류 시 저장·삭제 실패로 단정하지 않�
   await env.api.HOME_ACTS.tdSubAdd();
   await env.api.HOME_ACTS.tdSubToggle({dataset: {id: 'td2'}});
   await env.api.HOME_ACTS.tdSubDel({dataset: {id: 'td2'}});
-  assert.deepEqual(env.toasts, [EXPECTED, EXPECTED, EXPECTED]);
-  for (const m of [rImp.text, rBody.text, rTog.text, rRem.text, ...env.toasts]) {
+  const shown = [env.api.TD.subAddError, env.api.TD.subErrors.td2];
+  assert.deepEqual(shown, [EXPECTED, EXPECTED]);
+  for (const m of [rImp.text, rBody.text, rTog.text, rRem.text, ...shown]) {
     assert.doesNotMatch(m, /저장하지 못했습니다|지우지 못했습니다/);
   }
-  assert.ok(env.reloads() >= 7, '미확인 오류마다 목록 새로 읽기를 수행한다');
+  assert.ok(env.reloads() >= 4, '부모 항목의 미확인 오류 뒤 목록을 새로 읽는다');
+  assert.equal(env.api.TD.subAddUncertain, true);
+  assert.equal(env.api.TD.subUnknown.td2, true);
 
   // 확정 실패(SAVE_FAILED)는 기존 실패 문구 유지
   const failErr = () => Promise.reject(Object.assign(new Error('권한 없음'), {code: 'SAVE_FAILED'}));
