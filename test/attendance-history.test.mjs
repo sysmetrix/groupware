@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const source = readFileSync(new URL('../src/live/wc/11-attendance.js', import.meta.url), 'utf8');
+const events = readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
+function setup(history) {
+  const S = {raw:{data:{attendance:{}, leave:{history}}}, a:{actions:[]}, att:{month:'202611',rows:[],day:''}};
+  const {vAttendance} = vm.runInNewContext(source + '\n;({vAttendance})', {S, pgh:()=>'', esc:v=>String(v ?? '').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'), ic:()=>'', today:()=> '2026-11-24', R:{kstNow:()=>({y:2026,m:11,d:24}),appInfoLine:()=>''}, fmtDays:v=>v+'일', mins:String, ymd8:v=>String(v ?? ''), myAppInfos:()=>[], WD:[]});
+  return {S, render:vAttendance};
+}
+const item = (kind,n) => ({kind,start:'202611'+String(n).padStart(2,'0'),end:'202611'+String(n).padStart(2,'0'),days:1,title:'항목'+n,approved:true});
+test('건수 비중과 선택 상태, 선택 유형 기준 최근 5건과 전체 보기가 일관된다',()=>{
+  const {S,render}=setup([...Array.from({length:7},(_,i)=>item('연차',i+1)),item('반차',8)]);
+  let html=render();
+  assert.match(html,/조회된 내역 대비 건수 비중/); assert.match(html,/7건 <small>· 88%/);
+  assert.match(html,/data-v="" aria-pressed="true"/); assert.match(html,/전체 8건 중 5건 표시/);
+  S.att.histKind='연차'; html=render();
+  assert.match(html,/data-v="연차" aria-pressed="true"/); assert.match(html,/연차 7건 중 5건 표시/); assert.doesNotMatch(html,/>항목8</);
+  assert.match(html,/전체 7건 보기/); S.att.histAll=true; html=render(); assert.match(html,/연차 7건 중 7건 표시/); assert.match(html,/최근 5건만 보기/);
+  S.att.histKind='반차'; html=render(); assert.match(html,/반차 1건 중 1건 표시/); assert.doesNotMatch(html,/data-act="attHistToggle"/);
+  S.att.histKind=''; assert.match(render(),/전체 8건 중 8건 표시/);
+  assert.match(events,/case 'attHistKind': S\.att\.histKind = v; renderMain\(\)/);
+  assert.match(events,/case 'attHistToggle': S\.att\.histAll = !S\.att\.histAll; renderMain\(\)/);
+});
+test('자료 갱신으로 선택 유형이 없어지면 전체로 돌아가며 빠진 필드와 빈 내역을 구분한다',()=>{
+  const {S,render}=setup([item('연차',1)]); S.att.histKind='연차'; S.raw.data.leave.history=[{kind:' ',days:null,title:'<x>'}];
+  let html=render(); assert.match(html,/data-v="" aria-pressed="true"/); assert.match(html,/미분류/); assert.match(html,/일부 확인 불가/); assert.match(html,/&#60;x&#62;/); assert.match(html,/확인 불가/);
+  S.raw.data.leave.history=[]; html=render(); assert.match(html,/올해 사용한 연차·휴가 내역이 없습니다/); assert.doesNotMatch(html,/att-hist-cards/);
+  S.raw.data.leave.history=null; html=render(); assert.match(html,/연차 사용 내역을 확인하지 못했습니다/);
+  S.raw.data.leave.history=[null,item('연차',1)]; assert.match(render(),/전체 1건 중 1건 표시/);
+});
+test('합산 일수를 두 자리로 반올림하지 않고 최근 조회 범위와 전체 건수를 밝힌다',()=>{
+  const {S,render}=setup([{...item('시간휴가',1),days:0.125},{...item('시간휴가',2),days:0.03125}]);
+  S.raw.data.leave.usedCount=125;
+  let html=render();
+  assert.match(html,/일수 0\.15625일/);
+  const storage = readFileSync(new URL('../src/live/wc/01-storage.js', import.meta.url), 'utf8');
+  const formatter = storage.match(/const fmtDays = v => \{[\s\S]*?\n  \};/)[0];
+  const fmt = vm.runInNewContext(formatter + '\nfmtDays');
+  assert.equal(fmt(0.15625), '1시간 15분');
+  assert.match(html,/전체 125건 중 최근 조회된 2건 기준/);
+  assert.match(html,/최근 조회된 내역 대비 건수 비중/);
+  assert.match(html,/>최근 조회분</);
+  S.raw.data.leave.usedCount=2; html=render();
+  assert.doesNotMatch(html,/최근 조회된 2건 기준/);
+  assert.match(html,/조회된 내역 대비 건수 비중/);
+  S.raw.data.leave.history=[]; html=render(); assert.match(html,/조회된 연차·휴가 내역이 없습니다/); assert.doesNotMatch(html,/올해 사용한 연차·휴가 내역이 없습니다/);
+  delete S.raw.data.leave.usedCount; assert.doesNotMatch(render(),/최근 조회된 2건 기준/);
+});
