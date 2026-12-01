@@ -79,7 +79,7 @@ test('settings label the allowlisted file and keep destructive actions behind co
   assert.match(html, /자료 백업이 아닙니다/);
   assert.match(html, /data-act="setExport">설정만 내보내기 \(JSON\)/);
   assert.match(html, /<section aria-label="위험 구역">(?:(?!<\/section>).)*data-act="resetAll"/s);
-  assert.match(source('16-events'), /case 'resetAll': if \(confirm\(/);
+  assert.match(source('16-events'), /case 'resetAll':[\s\S]*?confirm\(/);
   settingsExport();
   assert.deepEqual(JSON.parse(downloads[0][1]).settings, {theme:'dark', budget:[]});
   await settingsImport({files:[{size:500, text:async ()=> setxBuild({theme:'light'})}]});

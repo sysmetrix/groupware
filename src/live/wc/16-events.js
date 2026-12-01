@@ -315,7 +315,17 @@
       }
       case 'resetDone': resetDoneMarks(); break;
       case 'resetRouting': S.routing = null; store.del('routing'); toast('추천 이력을 지웠습니다.'); break;
-      case 'resetAll': if (confirm('이 브라우저에 저장된 내 GW 비서 설정·할 일·표시를 모두 지울까요? (그룹웨어 자료는 바뀌지 않습니다)')) { const p = getPrefix(); for (const k of IDB_KEYS) store.del(k); try { sessionStorage.removeItem(aiSessKey()); } catch {} for (const k of Object.keys(localStorage)) if (k.startsWith(p)) localStorage.removeItem(k); for (const k of Object.keys(localStorage)) if (k.startsWith('bwyfgw:wc:migrated:') && localStorage.getItem(k) === currentKey) localStorage.removeItem('bwyfgw:wc:' + k.slice('bwyfgw:wc:migrated:'.length)); reloadUserState(); clearUserViews(); localBaseline = localValues(); schedule(); applyLook(); refresh(); } break;
+      case 'resetAll': {
+        const owner = currentKey;
+        if (!confirm('이 브라우저에 저장된 내 GW 비서 설정·할 일·표시를 모두 지울까요? (그룹웨어 자료는 바뀌지 않습니다)')) break;
+        if (typeof autoChange !== 'function') { toast('동시 저장 방지 기능을 사용할 수 없어 삭제하지 않았습니다.'); break; }
+        const result = await autoChange(owner, () => {
+          const p = getPrefix(); for (const k of IDB_KEYS) store.del(k); try { sessionStorage.removeItem(aiSessKey()); } catch {} for (const k of Object.keys(localStorage)) if (k.startsWith(p)) localStorage.removeItem(k); for (const k of Object.keys(localStorage)) if (k.startsWith('bwyfgw:wc:migrated:') && localStorage.getItem(k) === currentKey) localStorage.removeItem('bwyfgw:wc:' + k.slice('bwyfgw:wc:migrated:'.length)); reloadUserState(); clearUserViews(); localBaseline = localValues(); schedule(); applyLook(); refresh();
+          return {ok: true};
+        });
+        if (!result.ok) toast(result.text);
+        break;
+      }
       case 'toastUndo': undo(); root.querySelector('.toast')?.remove(); break;
       case 'dfSearch': case 'dfChip': case 'dfMore': case 'dfKind': case 'dfDept': case 'dfReset': case 'dfSave': case 'dfUnsave': case 'dfSel':
         dfAct(act, actEl, v); break; // 문서 찾기(35번 조각)
@@ -340,6 +350,9 @@
       case 'autoRun':
       case 'autoDel':
       case 'autoNew':
+      case 'autoEdit':
+      case 'autoFormSave':
+      case 'autoFormCancel':
       case 'gsyncOpen':
       case 'gsyncStatus':
       case 'gsyncLayer':
@@ -375,7 +388,8 @@
   // IME-safe inputs: update only the list, never rebuild the input while typing.
   root.addEventListener('input', e => {
     const t = e.composedPath()[0];
-    if (t.id === 'qfilter') { S.filter.q = t.value; if (!e.isComposing) refreshQueue(); }
+    if ((/^auto(Name|Prompt|Time)$/.test(t.id || '') || t.name === 'autoDay') && typeof autoFormInput === 'function') autoFormInput(t);
+    else if (t.id === 'qfilter') { S.filter.q = t.value; if (!e.isComposing) refreshQueue(); }
     else if (t.id === 'dfIn') { dfState().filter.q = t.value; if (!e.isComposing) dfRefreshList(); }
     else if (t.id === 'bq') { S.budget.q = t.value; }
     else if (t.id === 'bAllFilter' && typeof bmFilterRows === 'function') { if (!e.isComposing) bmFilterRows(t.value); else BM.q = t.value; }
@@ -402,6 +416,7 @@
   }, true);
   root.addEventListener('change', e => {
     const t = e.composedPath()[0];
+    if ((/^auto(Name|Prompt|Time)$/.test(t.id || '') || t.name === 'autoDay') && typeof autoFormInput === 'function') { autoFormInput(t); return; }
     if (t.dataset && t.dataset.dt && typeof dtCompose === 'function') { dtCompose(t.dataset.dt); return; } // 날짜+시각 칸(57번 조각)
     if (t.id && t.id.startsWith('df') && dfChange(t)) return;
     if (t.id && /^(tde\w*|tdQ|tdQuickDue|tdSort|tdImpF|tdDoneSpan|bpTarget|bpClose)$/.test(t.id) && typeof todoChange === 'function') { todoChange(t); return; }
