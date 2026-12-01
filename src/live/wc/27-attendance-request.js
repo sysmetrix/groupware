@@ -170,19 +170,41 @@
     if (!dialog) throw new Error('기록물철 선택창을 유일하게 확인하지 못했습니다');
     const data = dialog.querySelector('.dialog_data');
     const buttons = label => [...data.querySelectorAll('button')].filter(b => vis(b) && text(b) === label);
-    let matches = buttons(name);
-    if (!matches.length) {
+    // React 트리가 나중에 채워질 수 있다. 같은 유일한 요소가 연속으로 관찰된 뒤에만 행동한다.
+    const stable = probe => {
+      let previous = null, count = 0;
+      return () => {
+        const value = probe();
+        if (!value) { previous = null; count = 0; return null; }
+        if (previous && previous.kind === value.kind && previous.element === value.element) count++;
+        else { previous = value; count = 1; }
+        return count >= 3 ? value : null;
+      };
+    };
+    const treeChoice = allowExpand => {
+      const matches = buttons(name);
+      if (matches.length === 1 && !matches[0].disabled) return {kind: 'item', element: matches[0]};
+      if (matches.length || !allowExpand) return null;
       const parents = buttons('근무상황부');
-      if (parents.length !== 1) throw new Error('근무상황부 폴더를 유일하게 찾지 못했습니다');
+      if (parents.length !== 1) return null;
       const node = parents[0].closest('[data-tree-node-key]');
       const expander = node?.querySelector('img[class*="OBTTreeView_expander"]');
-      if (!expander || !vis(expander) || !/icon-tree-arrow-close-/.test(expander.getAttribute('src') || '')) throw new Error('접힌 근무상황부 펼침 버튼을 확인하지 못했습니다');
+      if (expander && vis(expander) && /icon-tree-arrow-close-/.test(expander.getAttribute('src') || '')) return {kind: 'expand', element: expander};
+      // 이미 펼쳐졌거나 아이콘도 아직 로딩 중이면 자식이 나타날 때까지 기다린다.
+      return null;
+    };
+    let choice = await waitFor(stable(() => treeChoice(true)), 8000);
+    assertLive();
+    if (choice?.kind === 'expand') {
+      // 대기 중 자식이나 부모가 바뀌었다면 접힌 버튼을 누르지 않고 다시 확인한다.
+      const current = treeChoice(true);
+      if (current?.kind === 'expand' && current.element === choice.element) choice.element.click();
+      choice = await waitFor(stable(() => treeChoice(false)), 8000);
       assertLive();
-      expander.click();
-      await waitFor(() => buttons(name).length > 0, 3000);
-      matches = buttons(name);
     }
-    if (matches.length !== 1 || matches[0].disabled) throw new Error('선택한 기록물철을 유일하게 찾지 못했습니다');
+    // 마지막 관찰과 클릭 사이의 DOM 변경이나 중복도 거부한다.
+    const matches = buttons(name);
+    if (!choice || choice.kind !== 'item' || matches.length !== 1 || matches[0] !== choice.element || matches[0].disabled) throw new Error('선택한 기록물철을 유일하게 찾지 못했습니다');
     assertLive();
     matches[0].click();
     // 트리 클릭만으로 확정하지 않는다. 선택 정보 표에 정확한 이름이 표시된 경우만 반영한다.

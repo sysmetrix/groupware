@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const src = readFileSync(new URL('../src/live/wc/27-attendance-request.js', import.meta.url), 'utf8');
 const start = src.indexOf('  async function attPickBinder('), end = src.indexOf('  async function fillAttendanceForm(', start);
-const run = vm.runInNewContext('(' + src.slice(start, end).trim() + ')', {waitFor: async fn => fn() || null});
+const run = vm.runInNewContext('(' + src.slice(start, end).trim() + ')', {waitFor: async fn => { for (let i=0;i<5;i++) { const result=fn(); if (result) return result; } return null; }});
 const target = '근무상황부(전략기획부)';
 function fixture(opts = {}) {
   let expanded = !opts.collapsed, selected = '', applied = 0, clicks = 0, closed = false;
