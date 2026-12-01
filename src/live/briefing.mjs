@@ -1346,3 +1346,22 @@ export function wrapUpModel({now = new Date(), ownOtToday = null, tomorrowItems 
 
 // 헤더 검색창 Enter: 업무 지시처럼 보이면 빠른 업무 실행(명령 콘솔), 아니면 통합검색.
 export const looksLikeCommand = q => /(작성|기안|신청|예약|회신|답장)\s*(해\s*줘|해\s*주세요|하기|해)$|(작성|기안|신청|예약|회신|답장)\s*(해\s*줘|해\s*주세요)|올려\s*줘|만들어\s*줘|써\s*줘|보내\s*줘|확인해\s*줘|확인해\s*주세요|준비해\s*줘|보냈는지/.test(String(q || '').trim());
+
+// ---------- 기록물철 이름 맞추기(v1.45) ----------
+// 지난 문서에서 읽은 기록물철은 "인사관리 > 직원교육"처럼 상위 경로가 붙거나 "직원교육(5년)"처럼 보존기간이 붙어 있다.
+// 선택창의 항목 이름과 비교할 때는 마지막 이름만, 보존기간을 떼고 비교한다. 같은 이름이 여럿이면 고르지 않는다.
+export function binderKey(name) {
+  const last = String(name ?? '').split(/\s*[>›»]\s*/).filter(Boolean).pop() || '';
+  return last.replace(/\s*[(（]\s*(\d+\s*년|영구|준영구)\s*[)）]\s*$/, '').replace(/\s+/g, ' ').trim();
+}
+/** labels 중 name에 맞는 항목의 번호. 정확히 같은 이름 > 정리한 이름이 같은 것 하나. 없거나 여럿이면 -1과 이유. */
+export function binderMatch(name, labels = []) {
+  const want = String(name ?? '').trim(), key = binderKey(want);
+  if (!key) return {index: -1, why: 'empty'};
+  const list = labels.map(l => String(l ?? '').trim());
+  const exact = list.flatMap((l, i) => (l === want ? [i] : []));
+  if (exact.length === 1) return {index: exact[0], why: 'exact'};
+  const same = list.flatMap((l, i) => (l && binderKey(l) === key ? [i] : []));
+  if (same.length === 1) return {index: same[0], why: 'normalized'};
+  return {index: -1, why: same.length > 1 ? 'ambiguous' : 'missing'};
+}

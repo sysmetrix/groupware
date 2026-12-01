@@ -59,7 +59,7 @@
         if (sweep && TD.complete) await todoRepeatSweep();
         todoAlertSweep();
         return true;
-      } catch (e) { if (owner === currentKey) { TD.err = String(e.message || e); logError('todo.load', TD.err); } }
+      } catch (e) { if (owner === currentKey) { TD.err = String(e.message || e); if (!(e && e.code === 'APP_NOT_LOADED')) logError('todo.load', TD.err); } } // 화면이 덜 뜬 것은 다음 읽기에서 풀린다
       finally { TD.busy = null; todoRerender(); }
     })();
     return TD.busy;

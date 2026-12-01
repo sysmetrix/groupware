@@ -231,11 +231,11 @@
   }
 
   // ---------- A. 휴일근무 ----------
-  async function cmdHolidayWork(q, parsed) {
+  async function cmdHolidayWork(q, parsed, pre = {}) {
     cmdStep('step1', `1. 날짜: ${parsed.label}`, 'done');
     closeOverlay();
     // 값을 확인하는 입력창을 띄운 뒤 연장근무신청서(휴일근무)를 채우고 [신청완료] 직전에서 멈춘다
-    await quickAttendanceApplication('overtime', {kind: '휴일근무', date: parsed.iso});
+    await quickAttendanceApplication('overtime', {kind: '휴일근무', date: parsed.iso, time: pre.time || '', pay: pre.pay || ''});
   }
 
   // 날짜를 알아듣지 못했을 때: 다가오는 토요일을 미리 넣은 날짜 칸을 보여 주고 사용자가 고르게 한다
@@ -373,82 +373,70 @@
       `;
     }
 
-    // 1. Natural Language Intent & Date Parsing
+    // 1. 무슨 일인지 정한다(판단 규칙은 R.cuCommandRoute, test/command-route.test.mjs).
+    //    묻는 말은 실행하지 않고 비서에게, 말한 값(시간·방문처·목적·종류)은 신청 창에 미리 채운다.
     const parsedDate = parseKoreanDate(q);
-    const dateLabel = parsedDate ? parsedDate.label : '';
-
-    const isHolidayWork = /휴일\s*근무|휴일\s*대체|대체\s*근무|주말\s*근무|토요일\s*근무|일요일\s*근무|당직/.test(q);
-    // "…회신문 작성"처럼 쓰는 지시는 발송 확인이 아니다. 단, "작성은 … 보냈는지 확인"처럼 보낸 여부를 묻는 문장은 확인으로 본다.
-    const isWriteReq = /회신문|답장\s*(을|를)?\s*(작성|써)|회신\s*작성/.test(q) || (/작성/.test(q) && !/보냈|보낸/.test(q));
-    const isSentCheck = /보낸\s*메일|보낸\s*함|보냈는지|보냈나|발송\s*확인|주당근무|시간외.*확인/.test(q) && /확인|보냈|검증/.test(q) && !isWriteReq;
-    const isBizTrip = /출장|관내출장|관외출장/.test(q);
-    const isLeave = /연차|반차|오전반차|오후반차|외출|휴가|연가|보상휴가|대체휴가/.test(q) && !isHolidayWork;
-    const isResultDraft = /결과|실적|추진/.test(q) && /기안|보고|문서|올려|작성/.test(q);
-    const isPlanDraft = /계획|운영계획|사업계획/.test(q) && /기안|문서|올려|작성/.test(q);
-    const isBudgetDraft = /예산|품의|비용|집행|지급|지출/.test(q) && /기안|문서|올려|작성|결의|품의|건의/.test(q);
-    const isMailConfirm = /답장|회신|메일/.test(q) && /확인|검토/.test(q);
-    const isMailSubmit = /답장|회신|메일/.test(q) && /제출|자료/.test(q);
-
-    // Case A: 휴일근무 -> 근태신청 화면 + 사유 복사 (날짜를 모르면 날짜 칸으로 묻는다)
-    if (isHolidayWork) {
-      if (parsedDate) await cmdHolidayWork(q, parsedDate);
-      else cmdAskDate(q, p => cmdHolidayWork(q, p));
-      return;
-    }
-
-    // Case B: 보낸메일함에서 실제 답장 찾기
-    if (isSentCheck) {
-      cmdPickMail(q, x => cmdSentCheck(q, x));
-      return;
-    }
-
-    // Case C: Draft Documents (결과보고, 운영계획, 예산 집행·지급) — 결과는 각 기안 화면의 자동 기입 보고서(showDraftReport)가 기록한다
-    if (isResultDraft) {
-      closeOverlay();
-      openResultPlanPicker();
-      return;
-    }
-    if (isPlanDraft) {
-      closeOverlay();
-      autoStartDraft('plan');
-      return;
-    }
-    if (isBudgetDraft) {
-      closeOverlay();
-      autoStartDraft('budget'); // 지급 문서 화면(openPaymentHub)
-      return;
-    }
-
-    // Case D: Mail Reply
-    if (isMailConfirm || isMailSubmit) {
-      cmdStep('step1', '1. 회신할 메일을 찾는 중…');
-      await cmdMailReply(q, isMailSubmit ? 'submit' : 'confirm');
-      return;
-    }
-
-    // Case E: Leave / Business Trip → 값을 확인받고 신청서를 채운다
-    if (isLeave || isBizTrip) {
-      closeOverlay();
-      const iso = (parseKoreanDate(q) || {}).iso || '';
-      const kind = isLeave ? (/오전\s*반차/.test(q) ? '오전반차' : /오후\s*반차/.test(q) ? '오후반차' : /대체/.test(q) ? '대체휴가' : '연차') : (/관외/.test(q) ? '관외' : '관내');
-      await quickAttendanceApplication(isBizTrip ? 'trip' : 'leave', {date: iso, kind});
-      return;
-    }
-
-    if (typeof chatSend === 'function' && ((typeof R === 'object' && R && typeof R.chatIntent === 'function' && !!R.chatIntent(q).tool) || (typeof aiReady === 'function' && aiReady() && /(알려|보여|해\s*줘|해줘|할까|얼마|며칠|언제|누구|어디|뭐|무엇|브리핑|요약|정리|예약|일정|할\s*일|[?？])/.test(q)))) {
+    const intent = typeof R === 'object' && R && typeof R.chatIntent === 'function' ? R.chatIntent(q) : null;
+    const plan = typeof R === 'object' && R && typeof R.cuCommandRoute === 'function' ? R.cuCommandRoute(q, {intent}) : {route: 'chat', preset: {}};
+    const pre = plan.preset || {};
+    const toChat = () => {
+      if (typeof chatSend !== 'function') { toast('비서 대화를 열 수 없습니다.'); return; }
       if (typeof chatState === 'function' && chatState().busy) { toast('비서가 답변을 만드는 중입니다. 끝난 뒤 다시 지시해 주세요.'); return; }
       closeOverlay();
       if (go('home') === false) return;
       chatSend(q);
       queueMicrotask(() => { const sec = $('#chLog')?.closest('.hm3-chat'); if (sec && typeof sec.scrollIntoView === 'function') sec.scrollIntoView({block: 'nearest'}); });
-      return;
+    };
+    const attend = async (type, extra = {}) => {
+      closeOverlay();
+      await quickAttendanceApplication(type, {date: parsedDate ? parsedDate.iso : '', ...extra});
+    };
+
+    switch (plan.route) {
+      // 근태: 값을 확인하는 창을 띄운 뒤 신청서를 채우고 [신청완료] 직전에서 멈춘다
+      case 'overtime':
+        if (pre.kind === '휴일근무' && !parsedDate) { cmdAskDate(q, p => cmdHolidayWork(q, p, pre)); return; }
+        if (pre.kind === '휴일근무') { await cmdHolidayWork(q, parsedDate, pre); return; }
+        await attend('overtime', {kind: '연장근무', time: pre.time || '', pay: pre.pay || ''});
+        return;
+      case 'leave': await attend('leave', {kind: pre.kind || '', time: pre.time || ''}); return;
+      case 'trip': await attend('trip', {kind: pre.kind || '', time: pre.time || '', visit: pre.visit || '', purpose: pre.purpose || ''}); return;
+      // 보낸메일함에서 실제 답장 찾기
+      case 'sentCheck': cmdPickMail(q, x => cmdSentCheck(q, x)); return;
+      // 기안: 결과는 각 기안 화면의 자동 기입 보고서(showDraftReport)가 기록한다
+      case 'result': closeOverlay(); openResultPlanPicker(); return;
+      case 'plan': closeOverlay(); autoStartDraft('plan'); return;
+      case 'pay': closeOverlay(); autoStartDraft('budget'); return; // 지급 문서 화면(openPaymentHub)
+      case 'chooseDraft': cmdChooseDraft(q); return;
+      // 메일 회신: 정해진 문구(확인·자료 제출)
+      case 'mailConfirm':
+      case 'mailSubmit':
+        cmdStep('step1', '1. 회신할 메일을 찾는 중…');
+        await cmdMailReply(q, plan.route === 'mailSubmit' ? 'submit' : 'confirm');
+        return;
+      case 'search': break;
+      default: toChat(); return; // 알아듣지 못한 지시도 검색 결과로 떠넘기지 않고 비서가 되묻는다
     }
 
-    // Case F: 명령으로 알아듣지 못함 -> 통합검색으로 찾는다 (가짜 점검 결과를 만들지 않는다)
+    // 찾아 달라는 지시: 통합검색
     closeOverlay();
     S.search.kw = q;
     go('search');
     if (S.view !== 'search') return; // 작성 중인 화면을 떠나지 않기로 한 경우
-    toast('명령으로 알아듣지 못해 통합검색으로 찾았습니다.');
     runSearch();
+  }
+  // 기안 종류를 말하지 않은 지시("보고서 작성"): 세 가지 중에서 고르게 한다
+  function cmdChooseDraft(q) {
+    cmdStep('step1', '1. 어떤 문서를 쓸지 골라 주세요', 'info');
+    const box = cmdResultBox(`<b>어떤 문서를 쓸까요?</b>
+      <div class="acts" style="margin-top:8px">
+        <button class="btn sm" data-k="result">결과보고</button>
+        <button class="btn sm" data-k="plan">운영계획</button>
+        <button class="btn sm" data-k="pay">지급 건의·품의·지출결의</button>
+      </div>`, 'tip');
+    if (!box) { toast('어떤 문서인지 함께 말해 주세요. 예: “결과보고 기안”, “운영계획서 작성”'); return; }
+    box.querySelectorAll('button[data-k]').forEach(b => b.addEventListener('click', () => {
+      closeOverlay();
+      if (b.dataset.k === 'result') openResultPlanPicker(); else autoStartDraft(b.dataset.k === 'pay' ? 'budget' : 'plan');
+    }));
   }

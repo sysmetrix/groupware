@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {chatIntent} from '../src/live/chat.mjs';
+import {cuCommandRoute} from '../src/live/chat-understand.mjs';
 import {homeNextAction} from '../src/live/home-model.mjs';
 
 const read = f => fs.readFileSync(new URL(`../src/live/wc/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -115,7 +116,7 @@ function makeCmdEnv({aiReadyVal = false, allowGoHome = true} = {}) {
   const chLog = {closest: sel => (sel === '.hm3-chat' ? {scrollIntoView: opt => scrolled.push(opt)} : null)};
   const tasks = [];
   const g = {
-    S, esc, R: {chatIntent},
+    S, esc, R: {chatIntent, cuCommandRoute},
     aiReady: () => aiReadyVal,
     chatSend: spy(),
     closeOverlay: spy(),
