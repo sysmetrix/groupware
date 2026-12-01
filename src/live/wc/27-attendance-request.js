@@ -1,6 +1,5 @@
 // GW 비서 · 근태신청 준비 (출장·휴가·시간외/휴일근무)
-// 먼저 날짜·종류·사유를 묻고, 그룹웨어 근태신청서(HPD0110)의 해당 양식을 열어 칸을 채운 뒤 [신청완료] 직전에서 멈춘다.
-// 신청완료·추가신청·신청취소는 누르지 않는다(사람이 직접). 채운 값은 화면에서 다시 읽어 맞는지 보고한다.
+// 근태 입력 검증 후 신청완료와 결재상신 화면 열기까지만 진행한다. 최종 결재는 사용자가 직접 한다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
   const ATT_FORM = {trip: '출장신청서', leave: '연차휴가신청서', overtime: '연장근무신청서'};
@@ -42,7 +41,7 @@
         const ti = $('#att_title'), bs = $('#att_basis');
         if (ti) ti.value = st.title; if (bs) bs.textContent = st.basis;
       };
-      const read = () => { for (const [k, id] of [['kind', 'att_kind'], ['pay', 'att_pay'], ['s', 'att_s'], ['e', 'att_e'], ['visit', 'att_visit'], ['purpose', 'att_purpose'], ['content', 'att_content'], ['reason', 'att_reason'], ['transport', 'att_tr'], ['title', 'att_title']]) { const el = $('#' + id) || ov.querySelector('input[name="' + id + '"]:checked'); if (el) st[k] = String(el.value || '').trim(); } };
+      const read = () => { for (const [k, id] of [['kind', 'att_kind'], ['pay', 'att_pay'], ['s', 'att_s'], ['e', 'att_e'], ['visit', 'att_visit'], ['purpose', 'att_purpose'], ['content', 'att_content'], ['reason', 'att_reason'], ['transport', 'att_tr'], ['binder', 'att_binder'], ['title', 'att_title']]) { const el = $('#' + id) || ov.querySelector('input[name="' + id + '"]:checked'); if (el) st[k] = String(el.value || '').trim(); } };
       const paint = () => {
         const [ts, te, fixed] = attTimesOf(st.type, st.kind);
         const lab = (t, inner) => '<label style="display:flex;flex-direction:column;gap:4px;margin:10px 0 0;font-size:13px;color:var(--muted)">' + t + inner + '</label>';
@@ -54,13 +53,14 @@
         const wkWarn = st.type !== 'overtime' && [st.s, st.e].some(v => /^\d{4}-\d{2}-\d{2}/.test(v || '') && [0, 6].includes(new Date(String(v).slice(0, 10) + 'T00:00:00Z').getUTCDay())) ? '고른 날짜에 토·일요일이 들어 있습니다. 날짜를 확인하세요. ' : '';
         const note = attOverlapNote(st) + wkWarn + (fixed ? '“' + st.kind + '”' + josa(st.kind, '은', '는') + ' 신청서에서 시간이 ' + ts + '~' + te + '로 정해집니다(날짜만 반영).' : st.type === 'trip' ? '여러 날이면 시각은 매일 같은 시작·종료 시각으로 들어갑니다.' : st.type === 'overtime' ? '종료 일시를 비우면 신청서의 작성기준(태깅 시간 등)대로 둡니다.' : '');
         ov.innerHTML = '<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(600px,94vw);padding:22px 24px;max-height:92vh;overflow:auto" role="dialog" aria-label="근태 신청 준비"><h2 style="margin:0 0 6px;font-size:17px">근태 신청 준비</h2>'
-          + '<div class="muted" style="margin-bottom:8px">구분과 일시를 고르면 신청서를 채우고 [신청완료] 직전에서 멈춥니다.</div>'
+          + '<div class="muted" style="margin-bottom:8px">입력 검증 후 신청완료와 결재상신 팝업 열기를 진행합니다. 최종 결재는 직접 하세요.</div>'
           + choices('att_type', '신청 유형', ATT_TYPES, st.type, 'att-choice-primary')
           + '<div class="att-choice-detail">' + choices('att_kind', '종류', ATT_KINDS[st.type].map(k => [k, k]), st.kind)
           + (st.type === 'overtime' ? choices('att_pay', '신청 구분', [['수당', '수당'], ['보상', '보상']], st.pay) : '') + '</div>'
           + (typeof dateTimeField === 'function' ? labd(w + ' 시작 일시', dateTimeField('att_s', st.s, w + ' 시작 일시')) + labd(w + ' 종료 일시' + (st.type === 'overtime' ? ' (선택)' : ''), dateTimeField('att_e', st.e, w + ' 종료 일시', {clear: st.type === 'overtime', minOf: 'att_s'})) : '')
           + '<div class="muted" id="att_note" role="status" style="font-size:13px;margin-top:4px">' + esc(note) + '</div>'
           + (st.type === 'trip' ? lab('방문처', inp('att_visit', st.visit, '예) 부천시청')) + lab('출장목적', inp('att_purpose', st.purpose, '예) 업무 협의')) + lab('업무내용', inp('att_content', st.content, '예) 청소년 정책 협의 회의 참석 (비우면 출장목적과 같게)')) + choices('att_tr', '교통수단', [['', '선택 안 함'], ...ATT_TRANSPORTS.map(t => [t, t])], st.transport) : lab('비고(사유)', inp('att_reason', st.reason, '예) 결과보고서 작성')))
+          + choices('att_binder', '기록물철 (필수 선택)', [['근무상황부(전략기획부)', '근무상황부(전략기획부)'], ['근무상황부(경영지원부)', '근무상황부(경영지원부)']], st.binder || '')
           + lab('제목 (내 지난 근태 문서 형식으로 자동 결정 · 직접 고칠 수 있음)', inp('att_title', st.title, '')) + '<div class="muted" id="att_basis" style="font-size:12.5px;margin-top:4px">' + esc(st.basis || '') + '</div>'
           + '<div id="att_err" role="alert" style="color:var(--hi);font-size:13px;margin-top:8px;min-height:1em"></div>'
           + '<div class="acts" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="askNo">취소</button><button class="btn primary" id="askOk">신청서 채우기</button></div></div></div>';
@@ -86,6 +86,7 @@
         on('#askNo', 'click', () => done(null));
         on('#askOk', 'click', () => {
           read();
+          if (!['근무상황부(전략기획부)', '근무상황부(경영지원부)'].includes(st.binder)) { err('기록물철을 선택해 주세요.'); return; }
           const [dS, tS] = [String(st.s).slice(0, 10), String(st.s).slice(11, 16)], [dE, tE] = [String(st.e || '').slice(0, 10), String(st.e || '').slice(11, 16)];
           const fix = attTimesOf(st.type, st.kind)[2];
           if (!/^\d{4}-\d{2}-\d{2}$/.test(dS) || !/^\d{2}:\d{2}$/.test(tS)) { err('시작 일시를 골라 주세요.'); return; }
@@ -102,7 +103,7 @@
           }
           if (st.type === 'leave' && (st.kind === '외출' || st.kind === '조퇴') && from !== to) { err(st.kind + '은 하루 안에서만 신청할 수 있어요.'); return; }
           if (st.type === 'overtime') to = from;
-          const common = {type: st.type, kind: st.kind, from, to, time, title: st.title};
+          const common = {type: st.type, kind: st.kind, from, to, time, title: st.title, binder: st.binder};
           if (st.type === 'trip') done({...common, visit: st.visit, purpose: st.purpose, content: st.content || st.purpose, transport: st.transport});
           else if (st.type === 'leave') done({...common, reason: st.reason});
           else done({...common, pay: st.pay === '보상' ? '보상근무 신청' : '수당근무 신청', reason: st.reason});
@@ -140,22 +141,22 @@
     const tr = ATT_TRANSPORTS.find(t => String(preset.transport || '').includes(t.slice(0, 2))) || '';
     const st = {type, kind, pay: /보상/.test(String(preset.pay || '') + pk) ? '보상' : '수당', s: d0 + 'T09:00', e: d1 + 'T18:00', visit: preset.visit || '', purpose: preset.purpose || '', content: preset.content || '', reason: preset.reason || '', transport: tr, title: '', basis: '', titleTouched: false, timeTouched: !!tp};
     if (tp) { st.s = d0 + 'T' + hh(tp[1], tp[2]); st.e = d0 + 'T' + hh(tp[3], tp[4]); }
-    let spec = null;
-    if (preset.skipModal && d0 && (!d1 || d1 >= d0)) {
-      const kindOf = type === 'overtime' && st.pay === '보상' ? kind + '(보상)' : kind;
-      const pred = R.predictAttendanceTitle(model, {type, kind: kindOf, from: d0, to: type === 'overtime' ? d0 : d1});
-      const time = tp ? {s: [Number(tp[1]), Number(tp[2])], e: [Number(tp[3]), Number(tp[4])]} : null;
-      const validTime = !time || (time.e[0] * 60 + time.e[1] > time.s[0] * 60 + time.s[1]);
-      if (validTime && (type === 'leave' || (type === 'trip' && st.visit && st.purpose) || (type === 'overtime' && time))) {
-        const common = {type, kind, from: d0, to: type === 'overtime' ? d0 : d1, time: attTimesOf(type, kind)[2] ? null : time, title: (pred && pred.title) || ''};
-        spec = type === 'trip' ? {...common, visit: st.visit, purpose: st.purpose, content: st.content || st.purpose, transport: st.transport}
-          : type === 'leave' ? {...common, reason: st.reason}
-          : {...common, pay: st.pay === '보상' ? '보상근무 신청' : '수당근무 신청', reason: st.reason};
-      }
-    }
-    if (!spec) spec = await askAttendance(st, model);
+    const spec = await askAttendance(st, model);
     if (!spec) return;
     return fillAttendanceForm(spec);
+  }
+
+  // 동기 또는 지연 window.open을 포착하고 원래 함수를 항상 복원한다. 실패해도 다시 클릭하지 않는다.
+  async function attCapturePopup(w, root, approval) {
+    let pop = null; const patched = [];
+    for (const target of [...new Set([w, root])]) {
+      try { const original = target.open; if (typeof original !== 'function') continue; const wrapped = function (...args) { const result = original.apply(this, args); if (result && !pop) pop = result; return result; }; target.open = wrapped; if (target.open === wrapped) patched.push([target, original, wrapped]); } catch {}
+    }
+    try {
+      try { AUTO.allow = true; approval.click(); } finally { AUTO.allow = false; }
+      await waitFor(() => !!pop, 5000);
+    } finally { for (const [target, original, wrapped] of patched) { try { if (target.open === wrapped) target.open = original; } catch {} } }
+    return pop;
   }
 
   async function fillAttendanceForm(spec) {
@@ -181,6 +182,7 @@
     const step = (name, ok, detail = '', keep) => steps.push({name, ok: !!ok, detail, keep});
     const press = el => { for (const ev of ['mousedown', 'mouseup', 'click']) el.dispatchEvent(new w.MouseEvent(ev, {bubbles: true, cancelable: true, view: w})); };
     const btn = t => [...d.querySelectorAll('button')].filter(vis).find(b => (b.innerText || '').trim() === t);
+    const selectedChoice = b => !!(b && !b.disabled && (b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-checked') === 'true' || /(?:^|\s)OBTButtonGroup_focus__[\w-]+(?:\s|$)/.test(String(b.className || '')) || /(?:^|[ _-])(selected|active|checked|on)(?:$|[ _-])/i.test(String(b.className || '')) || b.querySelector('input:checked')));
     const rowInputs = (label, sel = 'input:not([type=radio]):not([type=checkbox]):not([type=hidden]):not([type=button]), textarea') => { const lab = leaf(d, label); if (!lab) return []; const lq = lab.getBoundingClientRect(), cy = lq.top + lq.height / 2; return [...d.querySelectorAll(sel)].filter(vis).filter(i => { const q = i.getBoundingClientRect(); return Math.abs(q.top + q.height / 2 - cy) < 16 && q.left > lq.right - 2; }).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left); };
     const type = async (el, v, enter = false) => { el.focus(); if (el.select) el.select(); d.execCommand('insertText', false, v); await wait(150); if (enter) { el.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true})); await wait(150); } el.blur(); el.dispatchEvent(new w.FocusEvent('focusout', {bubbles: true})); await wait(200); };
     const infoDlgs = () => [...d.querySelectorAll('.obtdialog.open, ._isDialog')].filter(x => vis(x) && /중복근태|참고사항/.test(x.innerText || '') && [...x.querySelectorAll('button')].some(b => vis(b) && (b.innerText || '').trim() === '확인'));
@@ -211,6 +213,7 @@
       }
       return tp().map(i => i.value).join() === want.join();
     };
+    let submitAttempted = false, submitVerified = false, popupOpened = false, binderVerified = false;
     try {
       // 1) 양식 카드 열기
       // 카드는 화면이 막 뜬 직후엔 눌러도 반응이 없을 때가 있어 몇 번 다시 누른다
@@ -226,7 +229,7 @@
       if (await waitFor(() => infoDlgs().length, 3000)) await dismissInfo(); // 오늘 날짜로 열릴 때 뜨는 중복 안내는 닫는다
       assertLive();
       if (spec.type === 'trip') {
-        const kb = btn(spec.kind); if (kb) { kb.click(); await wait(500); } step('출장구분', !!kb, spec.kind);
+        const kb = btn(spec.kind); if (kb) { kb.click(); await wait(500); } step('출장구분', selectedChoice(kb), spec.kind + ' (선택 반영 확인 필요 시 직접 확인)');
         step('출장기간', await setDates('출장기간', spec.from, spec.to), spec.from === spec.to ? spec.from : `${spec.from} ~ ${spec.to}`);
         { const dup = (await waitFor(() => infoDlgs().length, 2000)) ? await dismissInfo() : ''; if (dup) step('중복 근태', false, '같은 기간에 이미 근태가 있습니다: ' + (dupOf(dup) || '화면의 중복근태 목록 확인'), 1); }
         if (spec.time) step('시작/종료시간', await setTimes('시작/종료시간', spec.time), hm(spec.time.s) + '~' + hm(spec.time.e) + (spec.from !== spec.to ? ' (매일)' : ''));
@@ -251,7 +254,7 @@
         const regOk = gridTxt.includes(`${spec.kind} ${spec.from}`) && (!spec.visit || gridTxt.includes(spec.visit));
         step('일별 업무계획 등록', regOk, regOk ? '일정등록으로 일별 계획을 넣었습니다' : '일정등록을 확인하지 못했습니다(화면에서 [일정등록]을 누르세요)');
       } else if (spec.type === 'leave') {
-        const kb = btn(spec.kind); if (kb) { kb.click(); await wait(600); } step('휴가구분', !!kb, spec.kind);
+        const kb = btn(spec.kind); if (kb) { kb.click(); await wait(600); } step('휴가구분', selectedChoice(kb), spec.kind + ' (선택 반영 확인 필요 시 직접 확인)');
         step('휴가기간', await setDates('휴가기간', spec.from, spec.to), spec.from === spec.to ? spec.from : `${spec.from} ~ ${spec.to}`);
         { const dup = (await waitFor(() => infoDlgs().length, 2000)) ? await dismissInfo() : ''; if (dup) step('중복 근태', false, '같은 기간에 이미 근태가 있습니다: ' + (dupOf(dup) || '화면의 중복근태 목록 확인'), 1); }
         if (spec.time) step('시작/종료시간', await setTimes('시작/종료시간', spec.time), hm(spec.time.s) + '~' + hm(spec.time.e));
@@ -264,7 +267,7 @@
         step('근무일', await setDates('연장근무시작일', spec.from, spec.to), spec.from);
         { const dup = (await waitFor(() => infoDlgs().length, 2000)) ? await dismissInfo() : ''; if (dup) step('중복 근태', false, '같은 날에 이미 근태가 있습니다: ' + (dupOf(dup) || '화면의 중복근태 목록 확인'), 1); }
         // 근무구분 버튼은 신청구분이 보상이면 ‘휴일근무(보상)’처럼 이름이 바뀌고, 휴일근무는 근무일을 넣은 뒤에야 누를 수 있다
-        { const names = /보상/.test(spec.pay) ? [spec.kind + '(보상)', spec.kind] : [spec.kind]; const kb = names.map(btn).find(Boolean); if (kb) { kb.click(); await wait(600); } step('근무구분', !!(kb && !kb.disabled), kb ? (kb.innerText || '').trim() : names[0]); }
+        { const names = /보상/.test(spec.pay) ? [spec.kind + '(보상)', spec.kind] : [spec.kind]; const kb = names.map(btn).find(Boolean); if (kb) { kb.click(); await wait(600); } step('근무구분', selectedChoice(kb), kb ? (kb.innerText || '').trim() : names[0]); }
         if (spec.reason) { const i = rowInputs('비고(사유)')[0]; if (i) await type(i, spec.reason); step('비고(사유)', !!(i && rowInputs('비고(사유)')[0].value === spec.reason), spec.reason); } else step('비고(사유)', false, '비어 있음(직접 입력)');
         if (spec.time) {
           const r2 = [...d.querySelectorAll('input[type=radio]')].find(x => x.value === 'MANUAL_RANGE');
@@ -278,19 +281,69 @@
         if (ti) { await type(ti, spec.title); step('제목', ti.value === spec.title, spec.title); }
         else step('제목(예상)', true, spec.title + ' — 근태신청서에는 제목 칸이 없어, 신청완료 때 그룹웨어가 정하는 제목입니다(내 지난 신청 형식 기준)', 1);
       }
+      // 입력 실패나 중복 안내가 있으면 절대 신청하지 않는다. 신청완료는 한 번만 시도한다.
+      assertLive();
+      if (steps.some(s => !s.ok) || AUTO.blocked.length) throw new Error('입력 또는 중복 항목 확인이 필요하여 신청완료를 누르지 않았습니다');
+      if (!['근무상황부(전략기획부)', '근무상황부(경영지원부)'].includes(spec.binder)) throw new Error('기록물철 선택이 없어 신청하지 않았습니다');
+      const submit = btn('신청완료');
+      if (!submit || submit.disabled) throw new Error('신청완료 버튼을 찾지 못했습니다');
+      submitAttempted = true;
+      step('신청완료', false, '신청완료를 시도했습니다. 결과가 불확실하면 재시도 전에 그룹웨어에서 확인하세요', 1);
+      try { AUTO.allow = true; submit.click(); } finally { AUTO.allow = false; }
+      submitVerified = !!(await waitFor(() => live() && leaf(d, '상신정보') && btn('결재상신'), 8000));
+      Object.assign(steps[steps.length - 1], {ok: submitVerified, detail: submitVerified ? '상신정보와 결재상신 버튼을 확인했습니다' : '신청완료 결과를 확인하지 못했습니다. 중복 방지를 위해 다시 시도하지 말고 그룹웨어에서 확인하세요'});
+      if (!submitVerified) throw new Error('신청 반영 여부 미확인');
+      assertLive();
+      const approval = btn('결재상신');
+      if (!approval || approval.disabled) throw new Error('결재상신 버튼을 찾지 못했습니다');
+      // window.open의 반환 창만 추적한다. 미감지 시 성공으로 보지 않으며 재클릭하지 않는다.
+      const pop = await attCapturePopup(w, window, approval);
+      popupOpened = !!pop;
+      step('전자결재 팝업', popupOpened, popupOpened ? '팝업을 열었습니다. 최종 결재는 직접 하세요' : '팝업을 감지하지 못했습니다. 팝업 차단 여부와 열린 창을 확인하세요. 중복 방지를 위해 다시 누르지 않았습니다', 1);
+      if (!popupOpened) throw new Error('전자결재 팝업 미감지');
+      let pd = null;
+      await waitFor(() => { try { if (!pop.closed && pop.document && pop.document.querySelector('input[placeholder*="기록물철"]')) { pd = pop.document; return true; } } catch {} return false; }, 10000);
+      if (!pd) throw new Error('팝업의 기록물철 입력칸을 확인하지 못했습니다. 열린 팝업에서 직접 선택하세요');
+      installGuard(pop);
+      assertLive();
+      const inp = pd.querySelector('input[placeholder*="기록물철"]'), pick = inp.parentElement?.querySelector('button');
+      if (!pick) throw new Error('기록물철 선택 버튼을 찾지 못했습니다');
+      pick.click();
+      const dialog = await waitFor(() => [...pd.querySelectorAll('.obtdialog.open, ._isDialog, [role=dialog]')].find(x => vis(x) && /기록물철/.test(x.innerText || '')), 5000);
+      if (!dialog) throw new Error('기록물철 선택창을 확인하지 못했습니다');
+      const visibleLeaves = () => [...dialog.querySelectorAll('*')].filter(x => !x.children.length && vis(x));
+      let matches = visibleLeaves().filter(x => (x.textContent || '').trim() === spec.binder);
+      if (!matches.length) {
+        const parents = visibleLeaves().filter(x => (x.textContent || '').trim() === '근무상황부');
+        if (parents.length !== 1) throw new Error('근무상황부 폴더를 유일하게 찾지 못했습니다');
+        const treeRow = parents[0].closest('[role=treeitem], li, tr') || parents[0].parentElement;
+        const expander = treeRow?.querySelector('[aria-expanded=false], button, [class*=expand], [class*=toggle]');
+        (expander || parents[0]).click();
+        await waitFor(() => visibleLeaves().some(x => (x.textContent || '').trim() === spec.binder), 3000);
+        matches = visibleLeaves().filter(x => (x.textContent || '').trim() === spec.binder);
+      }
+      if (matches.length !== 1) throw new Error('선택한 기록물철을 유일하게 찾지 못했습니다');
+      assertLive();
+      matches[0].dispatchEvent(new pop.MouseEvent('dblclick', {bubbles: true}));
+      binderVerified = !!(await waitFor(() => !vis(dialog) && String(inp.value || '').includes(spec.binder), 3000));
+      step('기록물철', binderVerified, binderVerified ? spec.binder + ' 반영 확인' : '선택 반영을 확인하지 못했습니다. 팝업에서 직접 확인하세요', 1);
     } catch (e) { step('중단', false, e.message, 1); }
     finally { AUTO.running = false; if (live()) { try { const done = [...d.querySelectorAll('button')].find(x => /신청완료/.test(x.textContent || '')); if (done) done.scrollIntoView({block: 'center', inline: 'nearest'}); } catch {} if (typeof markPaneDirty === 'function') markPaneDirty(f, url); } }
-    step('안전장치', AUTO.blocked.length === 0, AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : '[신청완료]는 누르지 않았습니다. 화면에서 확인한 뒤 직접 누르세요', 1);
+    step('안전장치', AUTO.blocked.length === 0, AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : '최종 결재는 누르지 않았습니다. 전자결재 팝업에서 직접 확인하세요', 1);
     const bad = steps.filter(s => !s.ok).length, fill = steps.filter(s => !s.keep), got = fill.filter(s => s.ok).length;
+    const submitAttemptedResult = steps.some(s => s.name === '신청완료');
+    const submitVerifiedResult = steps.some(s => s.name === '신청완료' && s.ok);
+    const popupOpenedResult = steps.some(s => s.name === '전자결재 팝업' && s.ok);
+    const binderVerifiedResult = steps.some(s => s.name === '기록물철' && s.ok);
     const stop = steps.some(s => s.name === '중단'); // 도중에 멈추면 시도하지 않은 칸은 단계에 없어 분모를 쓰지 않는다
-    const summary = (!got ? (fill.length ? '신청서에 채운 칸을 확인하지 못했습니다. 화면을 확인하세요.' : '신청서를 채우지 못했습니다.') : stop ? `도중에 멈췄습니다. ${got}개 항목을 넣었고 나머지는 확인하지 못했습니다.` : `${got}/${fill.length} 항목을 채웠습니다${bad ? `(${bad}개 확인 필요)` : ''}.`) + ' 신청은 하지 않았습니다.';
-    const rec = logActionRecord({command: `근태신청 준비: ${ATT_FORM[spec.type]}`, type: '근태', target: `${spec.from} ${spec.kind || ''}`, summary, steps: steps.map(s => `${s.ok ? '✓' : '✗'} ${s.name}: ${s.detail}`), status: !got ? 'error' : bad ? 'partial' : 'success', verified: !bad});
-    const out = {status: !got ? 'failed' : bad ? 'partial' : 'success', total: fill.length, failed: bad};
+    const summary = (!got ? (fill.length ? '신청서에 채운 칸을 확인하지 못했습니다. 화면을 확인하세요.' : '신청서를 채우지 못했습니다.') : stop ? `도중에 멈췄습니다. ${got}개 항목을 넣었고 나머지는 확인하지 못했습니다.` : `${got}/${fill.length} 항목을 채웠습니다${bad ? `(${bad}개 확인 필요)` : ''}.`) + (submitAttemptedResult ? (submitVerifiedResult ? ' 신청완료 화면을 확인했습니다.' : ' 신청 반영 여부는 미확인입니다. 재시도 전에 확인하세요.') : ' 신청완료는 누르지 않았습니다.') + (popupOpenedResult ? ' 최종 결재는 직접 하세요.' : ' 결재 팝업은 확인되지 않았습니다.');
+    const rec = logActionRecord({command: `근태신청 준비: ${ATT_FORM[spec.type]}`, type: '근태', target: `${spec.from} ${spec.kind || ''}`, summary, steps: steps.map(s => `${s.ok ? '✓' : '✗'} ${s.name}: ${s.detail}`), status: !got ? 'error' : bad || !submitVerifiedResult || !popupOpenedResult || !binderVerifiedResult ? 'partial' : 'success', verified: !bad && submitVerifiedResult && popupOpenedResult && binderVerifiedResult});
+    const out = {status: !got ? 'failed' : bad || !submitVerifiedResult || !popupOpenedResult || !binderVerifiedResult ? 'partial' : 'success', total: fill.length, failed: bad, submitAttempted: submitAttemptedResult, submitVerified: submitVerifiedResult, popupOpened: popupOpenedResult, binderVerified: binderVerifiedResult};
     if (typeof overlayYield === 'function' && overlayYield(summary, rec)) return out;
     S.paletteOpen = true;
     $('#overlay').innerHTML = `<div class="modal peek"><div class="dlg" data-stop="1" style="width:min(560px,94vw);padding:20px 24px;position:absolute;right:24px;bottom:24px;top:auto;left:auto;transform:none" role="dialog" aria-label="근태신청 준비 결과">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
-      <h2 style="margin:0 0 4px;font-size:17px">${!got ? (fill.length ? '입력을 확인하지 못했습니다' : '신청서를 채우지 못했습니다') : bad ? '신청서를 일부 채웠습니다 (확인 필요)' : '신청서를 채웠습니다 · [신청완료] 전 확인'}</h2>
+      <h2 style="margin:0 0 4px;font-size:17px">${!got ? (fill.length ? '입력을 확인하지 못했습니다' : '신청서를 채우지 못했습니다') : bad ? '신청서를 일부 채웠습니다 (확인 필요)' : '전자결재 팝업에서 최종 확인'}</h2>
       <div class="muted" style="margin-bottom:8px">${esc(ATT_FORM[spec.type])} · ${esc(spec.from)}${spec.to && spec.to !== spec.from ? ' ~ ' + esc(spec.to) : ''}${spec.time ? ' · ' + hm(spec.time.s) + '~' + hm(spec.time.e) : ''}<br>${esc(summary)}</div>
       ${steps.map(s => `<div style="display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)"><b style="color:${s.ok ? 'var(--ok)' : 'var(--hi)'};width:18px">${s.ok ? '✓' : '✗'}</b><div><b>${esc(s.name)}</b><div class="muted" style="font-size:12.5px">${esc(s.detail)}</div></div></div>`).join('')}
       <div class="acts" style="margin-top:12px;justify-content:flex-end"><button class="btn sm primary" data-act="closeHelp">확인하고 계속</button></div></div></div>`;

@@ -254,7 +254,8 @@ export function packCss(wcCssSlim) {
   const tokenPattern = /~[A-Za-t0-9!@#$%^&*()_+={}\|:;?\[\]]/g;
   // 1차 치환 결과에서 반복되는 CSS 선택자와 선언을 수집한다. 2차 사전은
   // 1차 토큰을 포함하지 않으며, 겹치는 후보는 앞선 치환 후 실제 UTF-8 바이트 이득으로 재평가한다.
-  const candidates = new Set(firstPacked.match(/\.[\w-]{4,}|[\w-]+:[^;{}\n~^]+(?=[;{}])/g) || []);
+  const found = new Set([...(firstPacked.match(/\.[\w-]{4,}|[\w-]+:[^;{}\n~^]+(?=[;{}])/g) || []), ...(firstPacked.match(/[^;{}\n]{8,}(?=[;{}])/g) || [])]);
+  const candidates = new Set([...found].filter(value => firstPacked.indexOf(value, firstPacked.indexOf(value) + value.length) >= 0));
   let packedCss = firstPacked;
   const extra = {};
   // 2바이트 문자 토큰 중 원문에 없는 것만 사용하고 복원 일치를 검증한다.

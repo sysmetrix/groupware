@@ -26,12 +26,13 @@ test('P1-2: 19b-payment-goods.js가 최근 5분 캐시 및 강제 재확인(payH
   assert.match(ev, /case 'payHubRefresh': openPaymentHub\(true\);/);
 });
 
-test('P1-3: 근태 채팅 확인 카드가 충분한 인자일 때 skipModal을 넘기고 27-attendance-request가 모달을 생략한다', async () => {
+test('P1-3: 근태 채팅은 인자가 충분해도 기록물철 선택을 위해 입력창을 표시한다', async () => {
   const act = await read('src/live/wc/33-chat-tools-act.js');
   const att = await read('src/live/wc/27-attendance-request.js');
   assert.match(act, /skipModal: true/);
   assert.match(act, /skipModal: !!\(place && reason\)/);
-  assert.match(att, /if \(preset\.skipModal && d0/);
+  assert.match(att, /const spec = await askAttendance\(st, model\)/);
+  assert.match(att, /기록물철을 선택해 주세요/);
 });
 
 test('P1-4: AI_SYSTEM 간접 인젝션 방어, 23-ai 미리보기 마스킹 일치, 31-chat-engine historySafe 복구', async () => {
