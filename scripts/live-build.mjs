@@ -12,7 +12,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
 import crypto from 'node:crypto';
-import {gzipSync} from 'node:zlib';
+import {gzipSync, deflateRawSync, constants as zc} from 'node:zlib';
 import {minifySafely, TERSER_VERSION} from './terser-minify.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -244,8 +244,8 @@ export function dropShadowedCss(css) {
   return out + css.slice(pos);
 }
 
-/** Produces a JavaScript expression that restores the exact input CSS. */
-export function packCss(wcCssSlim) {
+/** 기존 2단 사전 치환. 원문을 정확히 복원하는 JavaScript 식을 만든다. */
+export function packCssDictionary(wcCssSlim) {
   // CSS 사전 치환은 런타임에 원문을 정확히 복원한다. 토큰 충돌은 배포 전에 차단한다.
   const cssDict = [['~{', 'background:var(--bg-subtle)'], ['~}', 'background:var(--hi-soft)'], ['~|', 'background:var(--md-soft)'], ['~:', 'border-color:var(--line2)'], ['~;', 'justify-content:center'], ['~?', 'border:1px solid var(--line2)'], ['~!', 'background:var(--accent-soft)'], ['~@', 'background:var(--accent)'], ['~#', 'font-size:14px'], ['~$', 'border-top:1px solid var(--line)'], ['~%', 'justify-content:space-between'], ['~^', 'border-radius:8px'], ['~&', 'border-color:var(--accent)'], ['~*', 'outline:2px solid var(--accent)'], ['~(', 'font-size:15px'], ['~)', 'border-radius:6px'], ['~_', 'font-size:16px'], ['~+', 'box-sizing:border-box'], ['~=', 'text-decoration:none'], ['~[', 'border-radius:4px'], ['~]', 'line-height:1.4'], ['~a', 'color:var(--muted)'], ['~b', 'background:var(--soft)'], ['~c', 'background:var(--card)'], ['~d', 'color:var(--fg)'], ['~e', 'border-bottom:1px solid var(--line)'], ['~f', 'font-size:13px'], ['~g', 'font-size:12px'], ['~h', 'font-weight:700'], ['~i', 'font-weight:600'], ['~j', 'color:var(--accent)'], ['~k', 'background:transparent'], ['~l', 'position:absolute'], ['~m', 'flex-wrap:wrap'], ['~n', 'min-width:0'], ['~o', 'display:none'], ['~p', 'overflow:hidden'], ['~q', 'display:grid'], ['~A', '.wc '], ['~B', 'var(--'], ['~C', 'background:'], ['~D', 'border:1px solid '], ['~E', 'border-radius:'], ['~F', 'font-size:'], ['~G', 'display:flex;'], ['~H', 'align-items:center'], ['~I', 'padding:'], ['~J', 'margin:'], ['~K', 'color:'], ['~L', 'grid-template-columns:'], ['~M', 'font-weight:'], ['~N', 'white-space:nowrap'], ['~O', 'display:inline-flex;'], ['~P', 'justify-content:'], ['~Q', 'flex-direction:column'], ['~R', 'border-color:'], ['~S', 'cursor:pointer'], ['~T', 'font-variant-numeric:tabular-nums'], ['~U', 'overflow-wrap:anywhere'], ['~V', 'border:0'], ['~W', 'position:relative'], ['~X', 'box-shadow:none'], ['~Y', 'text-overflow:ellipsis'], ['~Z', 'display:block'], ['~0', 'text-align:left'], ['~1', 'font:inherit'], ['~2', 'align-items:flex-start'], ['~3', 'transform:none'], ['~4', 'text-align:center'], ['~5', 'width:100%'], ['~6', 'display:inline-block'], ['~7', 'align-items:start'], ['~8', 'align-items:baseline'], ['~9', 'overflow:auto'], ['~r', 'outline-offset:2px'], ['~s', 'height:auto'], ['~t', 'flex:none']];
   if (cssDict.some(([k]) => wcCssSlim.includes(k))) throw new Error('CSS packing token collision');
@@ -281,6 +281,63 @@ export function packCss(wcCssSlim) {
   return cssExpr;
 }
 
+// 사전 치환 결과보다 작을 때만 쓰는 deflate 포장. 배포 번들 안에 작은 동기 inflate가 같이 들어가므로 브라우저 API(atob·TextDecoder·DecompressionStream)에 기대지 않는다.
+// 전달 형식: 원본 UTF-8 → raw deflate → 4바이트를 85진 5글자로(따옴표·역슬래시·<·&·$·백틱 없는 문자만).
+const CSS_B85 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#%()*+,-./:;=>?@[]^_|~';
+const CSS_INFLATE_SRC = `(S,L,A)=>{
+let b=[],v=0,k=0,p=0,B=0,C=0,o=[],i,t,e;
+for(e of S){v=v*85+A.indexOf(e);if(++k%5==0){b.push(v>>>24,v>>>16&255,v>>>8&255,v&255);v=0}}
+const g=n=>{while(C<n){B|=(b[p++]||0)<<C;C+=8}t=B&((1<<n)-1);B>>>=n;C-=n;return t},
+H=l=>{const c=Array(16).fill(0),q=[0,0],s=[];l.map(x=>c[x]++);c[0]=0;for(i=1;i<15;i++)q[i+1]=q[i]+c[i];l.map((x,j)=>{if(x)s[q[x]++]=j});return[c,s]},
+D=([c,s])=>{let m=0,f=0,x=0,n,r;for(n=1;n<16;n++){m|=g(1);r=c[n];if(m-r<f)return s[x+m-f];x+=r;f=f+r<<1;m<<=1}},
+X=[],Y=[],Z=[];
+for(i=0,t=3;i<29;i++){X[i]=t;Y[i]=i<8||i>27?0:i-4>>2;t+=1<<Y[i]}
+for(i=0,t=1;i<30;i++){Z[i]=t;t+=1<<(i<4?0:i-2>>1)}
+const F=[Array(144).fill(8).concat(Array(112).fill(9),Array(24).fill(7),Array(8).fill(8)),Array(30).fill(5)];
+let u,w,d,l,y,z,h;
+do{u=g(1);w=g(2);
+if(!w){B=C=0;d=b[p]|b[p+1]<<8;p+=4;while(d--)o.push(b[p++])}
+else{
+if(w==1)[l,y]=F.map(H);
+else{z=g(5)+257;h=g(5)+1;d=g(4)+4;l=Array(19).fill(0);for(i=0;i<d;i++)l[[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15][i]]=g(3);
+d=H(l);l=[];while(l.length<z+h){w=D(d);if(w<16)l.push(w);else{i=w==16?l[l.length-1]:0;w=w==16?3+g(2):w==17?3+g(3):11+g(7);while(w--)l.push(i)}}
+y=H(l.slice(z));l=H(l.slice(0,z))}
+for(;;){d=D(l);if(d<256)o.push(d);else if(d==256)break;else{d-=257;w=X[d]+g(Y[d]);d=D(y);h=Z[d]+g(d<4?0:d-2>>1);while(w--)o.push(o[o.length-h])}}
+}
+}while(!u);
+b="";for(e of o.slice(0,L))b+=String.fromCharCode(e);
+return decodeURIComponent(escape(b))}`;
+
+/** raw deflate(+85진 문자) 포장 식. 복원은 inflate 식을 실제로 실행해 원문과 비교한다. */
+export function packCssDeflate(wcCssSlim) {
+  const raw = Buffer.from(wcCssSlim, 'utf8');
+  let best = null;
+  for (const strategy of [zc.Z_DEFAULT_STRATEGY, zc.Z_FILTERED]) {
+    for (const memLevel of [8, 9]) {
+      const z = deflateRawSync(raw, {level: 9, memLevel, strategy});
+      if (!best || z.length < best.length) best = z;
+    }
+  }
+  const padded = Buffer.concat([best, Buffer.alloc((4 - best.length % 4) % 4)]);
+  let text = '';
+  for (let i = 0; i < padded.length; i += 4) {
+    let v = padded.readUInt32BE(i), group = '';
+    for (let j = 0; j < 5; j++) { group = CSS_B85[v % 85] + group; v = Math.floor(v / 85); }
+    text += group;
+  }
+  const expr = `(${CSS_INFLATE_SRC})(${JSON.stringify(text)},${raw.length},${JSON.stringify(CSS_B85)})`;
+  if (vm.runInNewContext(expr) !== wcCssSlim) throw new Error('CSS deflate packing mismatch');
+  return expr;
+}
+
+/** Produces a JavaScript expression that restores the exact input CSS (가장 짧은 무손실 포장을 고른다). */
+export function packCss(wcCssSlim) {
+  const dictionary = packCssDictionary(wcCssSlim); // 토큰 충돌은 여기서 차단한다.
+  let deflated = null;
+  try { deflated = packCssDeflate(wcCssSlim); } catch { /* 원문을 바이트로 되살리지 못하는 입력(예: 짝 없는 서로게이트)은 사전 방식만 쓴다. */ }
+  return deflated && Buffer.byteLength(deflated) < Buffer.byteLength(dictionary) ? deflated : dictionary;
+}
+
 /** Assembles the bundle text from sources. Pure: same input, same output. Returns a line map for error reporting. */
 export function assemble({collector, css, parts, template, briefing: briefingSrc}) {
   if (parts.length < 10) throw new Error('work center parts missing');
@@ -305,7 +362,7 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
   if (cssAt >= 0) wcSegs[cssAt] = {...wcSegs[cssAt], text: wcSegs[cssAt].text.replace(CSS_MARK, () => cssExpr)};
   const workcenter = wcSegs.map(s => s.text).join('');
   if (workcenter.includes('/*@WC_PARTS@*/')) throw new Error('work center parts were not assembled');
-  if (!workcenter.includes(':host{all:initial}')) throw new Error('wc.css was not inlined');
+  if (!wcCssSlim.includes(':host{all:initial}') || workcenter.includes(CSS_MARK)) throw new Error('wc.css was not inlined');
   if (/^\s*import\s/m.test(briefingSrc)) throw new Error('briefing.mjs must stay dependency-free to be bundled.');
   const briefing = briefingSrc.replace(/^export\s+\*\s+from\s+['"][^'"]+['"];?\s*$/gm, '').replace(/^export\s+(?=(async\s+)?function|const|let|class)/gm, '');
   const exported = [...briefingSrc.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z0-9_]+)/gm)].map(m => m[1]);
