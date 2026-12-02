@@ -16,14 +16,14 @@ function fixture(opts = {}) {
   label.parentElement = section; label.compareDocumentPosition = () => 4;
   const expander = {...el(), getAttribute: () => 'icon-tree-arrow-close-normal.png', click(){ expanded = true; }};
   const parent = {...el('근무상황부'), closest: () => ({querySelector: () => expander})};
-  const item = {...el(target), click(){ clicks++; if (!opts.noSelection) selected = opts.wrongSelection || target; }};
+  const item = {...el(target), dispatchEvent(event){ if (event.type === 'mousedown') { clicks++; if (!opts.noSelection) selected = opts.wrongSelection || target; } }};
   const other = el('근무상황부(경영지원부)');
   const apply = {...el('반영'), click(){ applied++; if (!opts.keepOpen) closed = true; if (!opts.wrongInput) input.value = target + (opts.period ? '(5년)' : ''); }};
   const data = {querySelectorAll: s => s === 'button' ? [parent,...(expanded ? [item, other, ...(opts.duplicate ? [item] : [])] : [])] : []};
   const outer = {...el(), querySelector: s => s === '.dialog_data' ? data : null, querySelectorAll: s => s === 'h1' ? [heading] : s === '*' ? [label] : s === 'button' ? [apply, ...(opts.duplicateApply ? [apply] : [])] : []};
   section.parentElement = outer;
   const content = {...el(), parentElement:outer};
-  const doc = {querySelectorAll: s => s === '.dialog_content' ? [content] : []};
+  const doc = {defaultView: {MouseEvent: class { constructor(type) { this.type = type; } }}, querySelectorAll: s => s === '.dialog_content' ? [content] : []};
   const vis = x => x === outer ? !closed : x.shown;
   return {doc,input,vis, get applied(){return applied;},get clicks(){return clicks;}};
 }

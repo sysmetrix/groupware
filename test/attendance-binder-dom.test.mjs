@@ -23,7 +23,7 @@ async function scenario(mode) {
   host.innerHTML = '<input><div class="outer"><div class="dialog_content"><h1>기록물철선택</h1><div class="dialog_data"></div><section><div>선택한 기록물철 정보</div><table><tbody></tbody></table></section><button class="apply">반영</button></div></div>';
   const input = host.querySelector('input'), outer = host.querySelector('.outer'), data = host.querySelector('.dialog_data');
   let expand = 0, clicked = 0, applied = 0;
-  const addItem = () => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { clicked++; setTimeout(() => { host.querySelector('tbody').innerHTML = '<tr><td>' + (mode === 'wrong' ? '다른 철' : name) + '</td></tr>'; }, 170); }; data.append(b); };
+  const addItem = () => { const b = document.createElement('button'); b.textContent = name; b.onmousedown = () => { clicked++; setTimeout(() => { host.querySelector('tbody').innerHTML = '<tr><td>' + (mode === 'wrong' ? '다른 철' : name) + '</td></tr>'; }, 170); }; data.append(b); };
   const addParent = () => { const n = document.createElement('div'); n.dataset.treeNodeKey = 'parent'; n.innerHTML = '<img class="OBTTreeView_expander_x" src="icon-tree-arrow-' + (mode === 'expanded' ? 'open' : 'close') + '-normal.png"><button>근무상황부</button>'; data.append(n); n.querySelector('img').onclick = () => { expand++; n.querySelector('img').setAttribute('src','icon-tree-arrow-open-normal.png'); setTimeout(addItem, 450); }; };
   host.querySelector('.apply').onclick = () => { applied++; input.value = mode === 'wrongInput' ? name + ' 복사본' : name; outer.hidden = true; };
   if (mode === 'collapsed') setTimeout(addParent, 350);

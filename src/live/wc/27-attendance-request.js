@@ -225,7 +225,11 @@
     const matches = buttons(name);
     if (!choice || choice.kind !== 'item' || matches.length !== 1 || matches[0] !== choice.element || matches[0].disabled) throw new Error('선택한 기록물철을 유일하게 찾지 못했습니다');
     assertLive();
-    matches[0].click();
+    // OBTTreeView는 mousedown에서 선택을 처리한다. 클릭만 보내면 선택 정보가 갱신되지 않는다.
+    // 대상 창의 이벤트를 사용해 실제 포인터 입력 순서대로 전달한다.
+    for (const type of ['mousedown', 'mouseup', 'click']) {
+      matches[0].dispatchEvent(new pd.defaultView.MouseEvent(type, {bubbles: true, cancelable: true, view: pd.defaultView, button: 0}));
+    }
     // 트리 클릭만으로 확정하지 않는다. 선택 정보 표에 정확한 이름이 표시된 경우만 반영한다.
     const selected = () => {
       const labels = [...dialog.querySelectorAll('*')].filter(el => !el.children.length && vis(el) && text(el) === '선택한 기록물철 정보');
