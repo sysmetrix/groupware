@@ -1486,6 +1486,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media(max-width:640px){.wc nav a.nav-counted .n{width:7px;height:7px}.wc nav a.nav-counted .n span{display:none}}
 /* v1.21 카드 사용내역: 카드명은 한 줄, 사용처는 낱말 단위로 줄바꿈 */
 .wc .cu-tbl td{word-break:keep-all}.wc .cu-tbl td:nth-child(2){white-space:nowrap}.wc .cu-tbl .cu-place{min-width:9em}.wc .cu-tbl .cu-place .muted{font-size:12px}
+.wc .cu-prepare{display:inline-flex;align-items:center;gap:6px;margin-top:7px;padding:7px 10px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:9px;background:color-mix(in srgb,var(--accent) 9%,var(--card));color:var(--accent);font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}.wc .cu-prepare:hover{background:color-mix(in srgb,var(--accent) 17%,var(--card));border-color:var(--accent);transform:translateY(-1px)}.wc .cu-prepare:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.wc .cu-prepare .i{width:15px;height:15px}.wc .cu-prepare span:last-child{font-size:17px;line-height:12px}
 /* v1.21 날짜 고르기 통일(57번 조각): 모든 날짜 칸이 할 일과 같은 날짜 버튼·요일 달력을 쓴다 */
 .wc #dpLayer:empty{display:none}.wc #dpLayer .modal{z-index:40}.wc #dpLayer .dlg{animation:stRise var(--t2) var(--e-out) both}
 .wc .rp-date{display:grid;gap:4px;font-size:13px}.wc span.rp-date{display:inline-grid}

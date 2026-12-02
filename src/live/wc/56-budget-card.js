@@ -43,7 +43,7 @@
       const why = CDU.q ? '찾는 말과 맞는 카드 사용이 없습니다.' : CDU.state === 'open' ? '이 기간에 결의 전인 카드 사용이 없습니다.' : '이 기간에 해당하는 카드 사용이 없습니다.';
       return `<div class="empty"><div class="ill">${ic('check')}</div><b>${why}</b>${CDU.state === 'open' && !CDU.q ? '다른 기간이나 [전체]에서 확인해 보세요.' : ''}</div>`;
     }
-    const tr = r => `<tr data-cdu-row><td class="nowrap">${esc(R.cduDayLabel(r.date))}<div class="muted">${esc(r.time)}</div></td><td>${esc(r.card)}</td><td class="cu-place">${esc(r.place)}${r.approvalNo ? `<div class="muted">승인 ${esc(r.approvalNo)}</div>` : ''}</td><td class="num">${R.cduSlipUrl(r) ? `<button class="linkbtn" data-act="cduSlip" data-url="${esc(R.cduSlipUrl(r))}" data-owner="${esc(CDU.owner)}" aria-label="${esc(r.place)} 매출전표 팝업 보기">${won(r.amount)}</button>` : won(r.amount)}${r.vat ? `<div class="muted">부가세 ${won(r.vat)}</div>` : ''}</td><td>${cduBadge(r)}${r.status === 'open' ? `<div><button class="btn sm" data-act="cduPrepare" data-owner="${esc(CDU.owner)}" data-i="${CDU.data.rows.indexOf(r)}">이 카드로 지출 준비</button></div>` : ''}</td></tr>`;
+    const tr = r => `<tr data-cdu-row><td class="nowrap">${esc(R.cduDayLabel(r.date))}<div class="muted">${esc(r.time)}</div></td><td>${esc(r.card)}</td><td class="cu-place">${esc(r.place)}${r.approvalNo ? `<div class="muted">승인 ${esc(r.approvalNo)}</div>` : ''}</td><td class="num">${R.cduSlipUrl(r) ? `<button class="linkbtn" data-act="cduSlip" data-url="${esc(R.cduSlipUrl(r))}" data-owner="${esc(CDU.owner)}" aria-label="${esc(r.place)} 매출전표 팝업 보기">${won(r.amount)}</button>` : won(r.amount)}${r.vat ? `<div class="muted">부가세 ${won(r.vat)}</div>` : ''}</td><td>${cduBadge(r)}${r.status === 'open' ? `<div><button class="cu-prepare" data-act="cduPrepare" data-owner="${esc(CDU.owner)}" data-i="${CDU.data.rows.indexOf(r)}" aria-label="${esc(r.place)} 카드로 지출 준비">${ic('doc')}<span>지출 준비</span><span aria-hidden="true">›</span></button></div>` : ''}</td></tr>`;
     return evidenceTable(v, tr, ['승인일시', '카드', '사용처', '금액', '결의']);
   }
   function evidenceHead(sub, d, busy, entry, prefix) { return pgh('예산 집행', sub, `<button class="btn sm" data-act="${prefix}Reload" ${busy ? 'disabled' : ''}>${ic('refresh')}다시 읽기</button>${d && d.rows.length ? `<button class="btn sm" data-act="${prefix}Csv">CSV 저장</button>` : ''}${entry ? `<button class="btn sm" data-act="openUrl" data-url="${esc(entry)}" data-title="지출결의서 입력">${ic('ext')}지출결의서 입력</button>` : ''}<button class="btn sm primary" data-act="openPay" title="GW 비서에서 지급 건의·지출결의 서식을 채웁니다. 상신은 직접 합니다.">${ic('wallet')}지출결의 준비</button>`); }
@@ -85,9 +85,60 @@
     try {
       const u = new URL(el.dataset.url, location.origin);
       if (u.origin !== location.origin || u.pathname !== '/' || !u.hash.startsWith('#/popup?')) throw new Error('invalid');
-      const w = window.open(u.href, '_blank', 'popup=yes,width=760,height=850,resizable=yes,scrollbars=yes');
+      const width = Math.min(820, screen.availWidth), height = Math.min(760, screen.availHeight);
+      const w = window.open(u.href, '_blank', `popup=yes,width=${width},height=${height},resizable=yes,scrollbars=yes`);
       if (!w) { toast('팝업이 차단되었습니다. 브라우저에서 팝업을 허용해 주세요.'); return; }
       try { w.opener = null; } catch {}
+      const owner = CDU.owner;
+      let tries = 0;
+      const fit = setInterval(() => {
+        try {
+          if (w.closed || ++tries > 80 || !cduSyncOwner() || CDU.owner !== owner) { clearInterval(fit); if (!w.closed) toast('전표를 불러오지 못해 PNG 저장을 준비하지 못했습니다.'); return; }
+          const d = w.document, box = d.querySelector('.receipt .info2');
+          if (!box || !box.querySelectorAll('em').length || ![...box.querySelectorAll('em')].some(x => x.textContent.trim())) return;
+          const top = d.querySelector('.receipt .info1');
+          if (!top || !top.querySelector('strong')?.textContent.trim()) return;
+          const needed = Math.ceil((top ? top.scrollHeight : 0) + box.scrollHeight + 110 + (w.outerHeight - w.innerHeight));
+          const h = Math.min(screen.availHeight, Math.max(480, needed));
+          try { w.resizeTo(Math.min(screen.availWidth, 820), h); } catch {}
+          const bar = d.createElement('div');
+          bar.style.cssText = 'position:fixed;right:16px;bottom:8px;z-index:2147483647;display:flex;align-items:center;gap:8px;font:12px sans-serif';
+          const label = d.createElement('span'); label.textContent = 'PNG에 카드번호가 포함됩니다'; label.style.cssText = 'background:#fff;color:#333;padding:5px;border-radius:4px';
+          const save = d.createElement('button'); save.textContent = 'PNG 저장'; save.style.cssText = 'background:#16596d;color:#fff;border:0;border-radius:7px;padding:9px 14px;cursor:pointer;font-weight:700';
+          save.onclick = async () => {
+            if (!cduSyncOwner() || CDU.owner !== owner) { w.alert('계정이 변경되어 저장을 중단했습니다.'); return; }
+            save.disabled = true;
+            try {
+              const blocks = [d.querySelector('.receipt .info1'), d.querySelector('.receipt .info2')];
+              if (blocks.some(x => !x)) throw new Error('전표가 아직 준비되지 않았습니다');
+              if (d.fonts) await d.fonts.ready;
+              if (blocks.some(x => x.querySelector('canvas,iframe,svg image,svg use,img:not([src*="ic_map_m_disable"])')) || [...blocks[0].parentElement.children].some(x => !blocks.includes(x) && x.offsetHeight)) throw new Error('이미지가 포함된 전표는 저장할 수 없습니다. 원본을 확인해 주세요.');
+              const container = d.createElement('div'); container.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+              const width = Math.ceil(Math.max(...blocks.map(x => Math.max(x.scrollWidth, x.getBoundingClientRect().width)))), height = Math.ceil(blocks.reduce((n, x) => n + Math.max(x.scrollHeight, x.getBoundingClientRect().height), 0));
+              if (width < 100 || height < 100 || width > 4000 || height > 4000) throw new Error('전표 크기를 확인할 수 없습니다');
+              container.style.cssText = 'background:white;width:' + width + 'px;padding:20px;box-sizing:content-box';
+              for (const original of blocks) {
+                const clone = original.cloneNode(true), source = [original, ...original.querySelectorAll('*')], copies = [clone, ...clone.querySelectorAll('*')];
+                source.forEach((node, i) => { const style = w.getComputedStyle(node); copies[i].style.cssText = [...style].filter(k => !k.includes('image') && !k.includes('mask') && k !== 'content').map(k => k + ':' + style.getPropertyValue(k) + ';').join(''); });
+                clone.querySelectorAll('img,[data-orbit-component="OBTButton"]').forEach(x => x.remove());
+                if (original === blocks[0]) clone.querySelectorAll('strong').forEach(x => { x.style.width = 'auto'; x.style.whiteSpace = 'nowrap'; });
+                container.appendChild(clone);
+              }
+              const xml = new XMLSerializer().serializeToString(container);
+              const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + (width + 40) + '" height="' + (height + 40) + '"><foreignObject width="100%" height="100%">' + xml + '</foreignObject></svg>';
+              const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
+              const canvas = d.createElement('canvas'); canvas.width = (width + 40) * 2; canvas.height = (height + 40) * 2;
+              const ctx = canvas.getContext('2d'); ctx.scale(2, 2); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height); ctx.drawImage(img, 0, 0);
+              const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png')); if (!blob) throw new Error('이미지를 만들지 못했습니다');
+              if (!cduSyncOwner() || CDU.owner !== owner) throw new Error('계정이 변경되었습니다');
+              const url = URL.createObjectURL(blob), a = d.createElement('a'); a.href = url; a.download = '매출전표.png'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+            } catch (error) { w.alert('PNG 저장에 실패했습니다. ' + (error.message || '다시 시도해 주세요.')); }
+            finally { save.disabled = false; }
+          };
+          bar.append(label, save); d.body.appendChild(bar);
+          clearInterval(fit);
+        } catch { if (tries > 80) clearInterval(fit); }
+      }, 250);
     } catch { toast('매출전표 주소를 확인할 수 없습니다.'); }
   };
   HOME_ACTS.cduPrepare = el => {

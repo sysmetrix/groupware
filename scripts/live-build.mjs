@@ -356,7 +356,25 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
     // 규칙 사이 줄바꿈·마지막 세미콜론·쉼표/선택자 사이 공백은 뜻이 없다(문자열 안에 해당 문자가 없는지 하네스가 아니라 이 주석의 전제로 둔다: wc.css의 content 값에는 쉼표·콜론을 쓰지 않는다).
     .replace(/\}\n/g, '}').replace(/;\}/g, '}').replace(/,\s+/g, ',').replace(/\s*>\s*/g, '>').replace(/\s*\{/g, '{').replace(/:\s+/g, ':');
   const wcCssSlim = dropShadowedCss(wcCss);
-  const cssExpr = packCss(wcCssSlim);
+  // Only explicitly marked, plain template literals are data. Never evaluate source or pack dynamic HTML.
+  const texts = [wcCssSlim];
+  for (const part of parts) {
+    part.src = part.src.replace(/\/\*@WC_TEXT@\*\/`([^`\\]*)`/g, (literal, text) => {
+      if (text.includes('${')) throw new Error(`dynamic WC_TEXT in ${part.file}`);
+      // Keep fragment line numbers for syntax diagnostics.
+      return `wcPackedText[${texts.push(text) - 1}]` + '\n'.repeat(literal.split('\n').length - 1);
+    });
+    if (part.src.includes('/*@WC_TEXT@*/')) throw new Error(`invalid WC_TEXT in ${part.file}`);
+  }
+  let cssExpr;
+  if (texts.length === 1) cssExpr = packCss(wcCssSlim);
+  else {
+    if (texts.some(t => t.includes('\0'))) throw new Error('WC_TEXT separator collision');
+    // Share the existing CSS decoder. One split restores the CSS, artwork, launcher style and help text.
+    const expr = packCss(texts.join('\0'));
+    parts[0].src = `const wcPackedText = (${expr}).split("\\x00");` + parts[0].src;
+    cssExpr = 'wcPackedText[0]';
+  }
   // The CSS marker is replaced once, in source order (template head, parts, template tail).
   const wcSegs = [{label: 'workcenter.browser.js', text: halves[0]}, ...parts.map((p, i) => ({label: `wc/${p.file}`, text: p.src + (i < parts.length - 1 ? '\n' : '')})), {label: 'workcenter.browser.js', text: halves[1]}];
   const cssAt = wcSegs.findIndex(s => s.text.includes(CSS_MARK));
