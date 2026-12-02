@@ -438,7 +438,7 @@
   function preflight(f, spec) {
     const d = f.contentDocument;
     if (!d) return '기안 화면이 열려 있지 않습니다.';
-    if (isGwUpdateScreen(d)) return '더존 Amaranth 10 그룹웨어가 업데이트되어 새로고침(F5)이 필요합니다. 먼저 브라우저를 새로고침(F5)한 뒤 다시 실행하세요.';
+    if (typeof isGwUpdateScreen === 'function' && isGwUpdateScreen(d)) return '더존 Amaranth 10 그룹웨어가 업데이트되어 새로고침(F5)이 필요합니다. 먼저 브라우저를 새로고침(F5)한 뒤 다시 실행하세요.';
     if (allDlgs(d).length) return '열려 있는 팝업이 있습니다. 먼저 닫은 뒤 다시 실행하세요.';
     const ctrl = d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl;
     if (!ctrl) return '한글 편집기가 아직 준비되지 않았습니다. 잠시 후 다시 시도하세요.';
@@ -469,7 +469,7 @@
     const run = async (name, fn) => {
       if (halted) { steps.push({name, ok: false, detail: '앞 단계가 중단되어 실행하지 않았습니다'}); return; }
       if (!live()) { halted = true; steps.push({name, ok: false, detail: '기안 화면 또는 계정이 변경되어 중단했습니다'}); return; }
-      if (isGwUpdateScreen(d)) { halted = true; steps.push({name, ok: false, detail: 'Amaranth 10 업데이트 안내 화면이 나타나 중단했습니다. 새로고침(F5) 후 다시 시도하세요.'}); return; }
+      if (typeof isGwUpdateScreen === 'function' && isGwUpdateScreen(d)) { halted = true; steps.push({name, ok: false, detail: 'Amaranth 10 업데이트 안내 화면이 나타나 중단했습니다. 새로고침(F5) 후 다시 시도하세요.'}); return; }
       // Mark before mutation: partial failures must not leave an unprotected draft.
       markPaneDirty(f, paneUrl);
       try { const r = await fn(live); steps.push({name, ok: !!r.ok, detail: r.detail || '', keep: r.keep}); } catch (e) { steps.push({name, ok: false, detail: e.message}); }
