@@ -25,64 +25,195 @@
   // 날짜 검증·연도 판단은 parseKoreanDate 한 곳에서 한다(2/30 거부, 적은 연도 우선). '11-20'만 여기서 11/20으로 바꿔 넘긴다.
   const attYmd = s => { const v = String(s || '').trim(); const p = v && parseKoreanDate(v.replace(/^(\d{1,2})-(\d{1,2})$/, '$1/$2')); return p ? p.iso : ''; };
 
-  // 근태 신청 준비 창: 구분(출장·휴가·시간외/휴일근무)과 종류를 고르고, 시작·종료를 일시로 고른다. 취소하면 null.
+  // 근태 신청 준비 창: 구분(출장·휴가·시간외/휴일근무)과 종류를 고르고, 퀵 날짜·프리셋·시/분 피커로 빠르게 일시를 정한다. 취소하면 null.
   function askAttendance(st, model) {
     return new Promise(res => {
       S.paletteOpen = true; S.menuOpen = ''; S.helpOpen = false;
       const ov = $('#overlay');
       delete ov.dataset.attFocused;
+      const ui = {tp: '', tpEarly: false};
       const kindOf = () => (st.type === 'overtime' && st.pay === '보상' ? st.kind + '(보상)' : st.kind);
-      const setDefaults = () => { const [a, b, fixed] = attTimesOf(st.type, st.kind); if (st.timeTouched && !fixed) return; const d1 = String(st.s).slice(0, 10), d2 = st.type === 'overtime' ? d1 : String(st.e || st.s).slice(0, 10); st.s = d1 + 'T' + a; st.e = d2 + 'T' + b; st.timeTouched = false; };
+      const multiOf = () => (typeof attCanMultiDay === 'function' ? attCanMultiDay(st.type, st.kind) : st.type !== 'overtime');
+      const setDefaults = () => {
+        const [a, b, fixed] = attTimesOf(st.type, st.kind);
+        if (st.timeTouched && !fixed) return;
+        const d1 = String(st.s).slice(0, 10), d2 = multiOf() ? String(st.e || st.s).slice(0, 10) : d1;
+        st.s = d1 + 'T' + a; st.e = d2 + 'T' + b; st.timeTouched = false;
+      };
       const retitle = () => {
         if (st.titleTouched) return;
-        const from = String(st.s).slice(0, 10), to = st.type === 'overtime' ? from : String(st.e || st.s).slice(0, 10);
+        const from = String(st.s).slice(0, 10), to = multiOf() ? String(st.e || st.s).slice(0, 10) : from;
         const r = R.predictAttendanceTitle(model, {type: st.type, kind: kindOf(), from, to});
         st.title = r ? r.title : ''; st.basis = r ? r.basis : '';
         const ti = $('#att_title'), bs = $('#att_basis');
         if (ti) ti.value = st.title; if (bs) bs.textContent = st.basis;
       };
       const read = () => { for (const [k, id] of [['kind', 'att_kind'], ['pay', 'att_pay'], ['s', 'att_s'], ['e', 'att_e'], ['visit', 'att_visit'], ['purpose', 'att_purpose'], ['content', 'att_content'], ['reason', 'att_reason'], ['transport', 'att_tr'], ['binder', 'att_binder'], ['title', 'att_title']]) { const el = $('#' + id) || ov.querySelector('input[name="' + id + '"]:checked'); if (el) st[k] = String(el.value || '').trim(); } };
+      const applyTime = (newS, newE) => {
+        const d1 = String(st.s || '').slice(0, 10), d2 = multiOf() ? String(st.e || d1).slice(0, 10) : d1;
+        if (newS) st.s = d1 + 'T' + newS;
+        if (newE === '') st.e = '';
+        else if (newE) st.e = d2 + 'T' + newE;
+        st.timeTouched = true;
+      };
+      let settled = false;
+      const obs = new MutationObserver(() => { if (!ov.querySelector('#askOk') && !settled) { settled = true; obs.disconnect(); res(null); } });
+      const done = v => { if (settled) return; settled = true; obs.disconnect(); closeOverlay(); res(v); };
       const paint = () => {
+        const prevScroll = ov.querySelector('.att-body')?.scrollTop || 0;
         const [ts, te, fixed] = attTimesOf(st.type, st.kind);
-        const lab = (t, inner) => '<label style="display:flex;flex-direction:column;gap:4px;margin:10px 0 0;font-size:13px;color:var(--muted)">' + t + inner + '</label>';
-        const labd = (t, inner) => '<div style="display:flex;flex-direction:column;gap:4px;margin:10px 0 0;font-size:13px;color:var(--muted)">' + t + inner + '</div>';
-        const inp = (id, v, ph = '', typ = 'text') => '<input class="inp" id="' + id + '" type="' + typ + '" value="' + esc(v || '') + '" placeholder="' + esc(ph) + '" autocomplete="off" style="height:40px;font-size:14px;color:var(--fg)">';
+        const inp = (id, v, ph = '', typ = 'text') => '<input class="inp att-inp" id="' + id + '" type="' + typ + '" value="' + esc(v || '') + '" placeholder="' + esc(ph) + '" autocomplete="off">';
+        const field = (label, inner, cls = '') => '<label class="att-field ' + cls + '"><span class="att-field-lbl">' + label + '</span>' + inner + '</label>';
         const choices = (id, label, opts, cur, level = '') => '<div class="att-choice-field ' + level + '"><div class="att-choice-label" id="' + id + '_label">' + esc(label) + '</div><div class="att-choices" role="radiogroup" aria-labelledby="' + id + '_label">' + opts.map(([v, t]) => '<label class="att-choice"><input type="radio" name="' + id + '" value="' + esc(v) + '"' + (v === cur ? ' checked' : '') + '><span>' + esc(t) + '</span></label>').join('') + '</div></div>';
-        const w = {trip: '출장', leave: '휴가', overtime: '근무'}[st.type];
         const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b; };
-        const wkWarn = st.type !== 'overtime' && [st.s, st.e].some(v => /^\d{4}-\d{2}-\d{2}/.test(v || '') && [0, 6].includes(new Date(String(v).slice(0, 10) + 'T00:00:00Z').getUTCDay())) ? '고른 날짜에 토·일요일이 들어 있습니다. 날짜를 확인하세요. ' : '';
-        const note = attOverlapNote(st) + wkWarn + (fixed ? '“' + st.kind + '”' + josa(st.kind, '은', '는') + ' 신청서에서 시간이 ' + ts + '~' + te + '로 정해집니다(날짜만 반영).' : st.type === 'trip' ? '여러 날이면 시각은 매일 같은 시작·종료 시각으로 들어갑니다.' : st.type === 'overtime' ? '종료 일시를 비우면 신청서의 작성기준(태깅 시간 등)대로 둡니다.' : '');
-        ov.innerHTML = '<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(600px,94vw);padding:22px 24px;max-height:92vh;overflow:auto" role="dialog" aria-label="근태 신청 준비"><h2 style="margin:0 0 6px;font-size:17px">근태 신청 준비</h2>'
-          + '<div class="muted" style="margin-bottom:8px">입력 검증 후 신청완료와 결재상신 팝업 열기를 진행합니다. 최종 결재는 직접 하세요.</div>'
-          + choices('att_type', '신청 유형', ATT_TYPES, st.type, 'att-choice-primary')
-          + '<div class="att-choice-detail">' + choices('att_kind', '종류', ATT_KINDS[st.type].map(k => [k, k]), st.kind)
-          + (st.type === 'overtime' ? choices('att_pay', '신청 구분', [['수당', '수당'], ['보상', '보상']], st.pay) : '') + '</div>'
-          + (typeof dateTimeField === 'function' ? labd(w + ' 시작 일시', dateTimeField('att_s', st.s, w + ' 시작 일시')) + labd(w + ' 종료 일시' + (st.type === 'overtime' ? ' (선택)' : ''), dateTimeField('att_e', st.e, w + ' 종료 일시', {clear: st.type === 'overtime', minOf: 'att_s'})) : '')
-          + '<div class="muted" id="att_note" role="status" style="font-size:13px;margin-top:4px">' + esc(note) + '</div>'
-          + (st.type === 'trip' ? lab('방문처', inp('att_visit', st.visit, '예) 부천시청')) + lab('출장목적', inp('att_purpose', st.purpose, '예) 업무 협의')) + lab('업무내용', inp('att_content', st.content, '예) 청소년 정책 협의 회의 참석 (비우면 출장목적과 같게)')) + choices('att_tr', '교통수단', [['', '선택 안 함'], ...ATT_TRANSPORTS.map(t => [t, t])], st.transport) : lab('비고(사유)', inp('att_reason', st.reason, '예) 결과보고서 작성')))
-          + choices('att_binder', '기록물철 (필수 선택)', [['근무상황부(전략기획부)', '근무상황부(전략기획부)'], ['근무상황부(경영지원부)', '근무상황부(경영지원부)']], st.binder || '')
-          + lab('제목 (내 지난 근태 문서 형식으로 자동 결정 · 직접 고칠 수 있음)', inp('att_title', st.title, '')) + '<div class="muted" id="att_basis" style="font-size:12.5px;margin-top:4px">' + esc(st.basis || '') + '</div>'
-          + '<div id="att_err" role="alert" style="color:var(--hi);font-size:13px;margin-top:8px;min-height:1em"></div>'
-          + '<div class="acts" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="askNo">취소</button><button class="btn primary" id="askOk">신청서 채우기</button></div></div></div>';
+        const wkWarn = st.type !== 'overtime' && [st.s, st.e].some(v => /^\d{4}-\d{2}-\d{2}/.test(v || '') && [0, 6].includes(new Date(String(v).slice(0, 10) + 'T00:00:00Z').getUTCDay())) ? '고른 날짜에 토·일요일이 들어 있습니다. 날짜를 확인하세요.' : '';
+        const note = attOverlapNote(st) + wkWarn;
+        const fixedTip = fixed ? '“' + st.kind + '”' + josa(st.kind, '은', '는') + ' 신청서에서 시간이 ' + ts + '~' + te + '로 고정됩니다.' : '';
+        const alertHtml = note.trim() ? '<div class="att-alert" id="att_note" role="status">' + esc(note.trim()) + '</div>' : '<div id="att_note" role="status" class="vh">' + esc(fixedTip) + '</div>';
+        const summaryTxt = typeof attLiveSummary === 'function' ? attLiveSummary(st, fixed, ts, te) : '';
+        const schedHtml = typeof attScheduleSectionHtml === 'function' ? attScheduleSectionHtml(st, ui, fixed, ts, te) : '';
+        const detailHtml = st.type === 'trip'
+          ? '<div class="att-grid2">' + field('방문처', inp('att_visit', st.visit, '예) 부천시청')) + field('출장목적', inp('att_purpose', st.purpose, '예) 업무 협의')) + '</div>'
+            + field('업무내용 <span class="att-opt">비우면 출장목적과 같게</span>', inp('att_content', st.content, '예) 청소년 정책 협의 회의 참석'))
+            + choices('att_tr', '교통수단', [['', '선택 안 함'], ...ATT_TRANSPORTS.map(t => [t, t])], st.transport, 'att-choice-compact')
+          : field('비고(사유) <span class="att-opt">선택</span>', inp('att_reason', st.reason, st.type === 'overtime' ? '예) 결과보고서 작성' : '예) 개인 사유'));
+
+        ov.innerHTML = '<div class="modal" data-act="closeOverlay"><div class="dlg att-dlg" data-stop="1" role="dialog" aria-label="근태 신청 준비">'
+          + '<div class="att-head"><div class="att-head-main"><h2>근태 신청 준비</h2><div class="att-summary" id="att_summary" aria-live="polite">' + esc(summaryTxt) + '</div></div><button type="button" class="btn icon ghost att-x" data-att-act="closeDlg" aria-label="닫기">' + ic('x') + '</button></div>'
+          + '<div class="att-body">'
+          + choices('att_type', '신청 유형', ATT_TYPES, st.type, 'att-choice-primary att-seg')
+          + '<div class="att-sec att-kind-row">' + choices('att_kind', '종류', ATT_KINDS[st.type].map(k => [k, k]), st.kind, 'att-choice-compact')
+          + (st.type === 'overtime' ? choices('att_pay', '구분', [['수당', '수당'], ['보상', '보상']], st.pay, 'att-choice-compact att-pay-inline') : '') + '</div>'
+          + '<div class="att-sec">' + schedHtml + alertHtml + '</div>'
+          + '<div class="att-sec">' + detailHtml + '</div>'
+          + '<div class="att-sec att-meta-sec">'
+          + choices('att_binder', '기록물철', [['근무상황부(전략기획부)', '전략기획부'], ['근무상황부(경영지원부)', '경영지원부']], st.binder || '', 'att-choice-compact att-binder-row')
+          + '<div class="att-title-wrap"><div class="att-title-head"><label for="att_title" class="att-field-lbl">신청 제목</label><span class="att-basis" id="att_basis">' + esc(st.basis || '자동 생성') + '</span></div>' + inp('att_title', st.title, '') + '</div>'
+          + '</div></div>'
+          + '<div class="att-foot"><div class="att-foot-msg"><div id="att_err" role="alert"></div><span class="att-hint">결재 팝업 열기까지 진행 · 최종 결재는 직접</span></div><div class="att-foot-acts"><button type="button" class="btn" id="askNo">취소</button><button type="button" class="btn primary" id="askOk">신청서 채우기</button></div></div>'
+          + '</div></div>';
+
+        const bodyEl = ov.querySelector('.att-body');
+        if (bodyEl && prevScroll) bodyEl.scrollTop = prevScroll;
         const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
-        ov.querySelectorAll('input[name="att_type"]').forEach(b => b.addEventListener('change', () => { read(); st.type = b.value; st.kind = ATT_KINDS[st.type][0]; st.titleTouched = false; setDefaults(); retitle(); paint(); ov.querySelector('input[name="att_type"]:checked')?.focus(); }));
-        ov.querySelectorAll('input[name="att_kind"]').forEach(b => b.addEventListener('change', () => { read(); setDefaults(); retitle(); paint(); ov.querySelector('input[name="att_kind"]:checked')?.focus(); }));
-        ov.querySelectorAll('input[name="att_pay"]').forEach(b => b.addEventListener('change', () => { read(); retitle(); }));
-        for (const id of ['#att_s', '#att_e']) on(id, 'change', () => {
+        const err = t => { const x = $('#att_err'); if (x) x.textContent = t; };
+        const dlg = ov.querySelector('.att-dlg');
+
+        ov.querySelectorAll('input[name="att_type"]').forEach(b => b.addEventListener('change', () => { read(); st.type = b.value; st.kind = ATT_KINDS[st.type][0]; st.titleTouched = false; ui.tp = ''; setDefaults(); retitle(); paint(); ov.querySelector('input[name="att_type"]:checked')?.focus(); }));
+        ov.querySelectorAll('input[name="att_kind"]').forEach(b => b.addEventListener('change', () => { read(); ui.tp = ''; setDefaults(); retitle(); paint(); ov.querySelector('input[name="att_kind"]:checked')?.focus(); }));
+        ov.querySelectorAll('input[name="att_pay"]').forEach(b => b.addEventListener('change', () => { read(); retitle(); paint(); ov.querySelector('input[name="att_pay"]:checked')?.focus(); }));
+        ov.querySelectorAll('input[name="att_binder"]').forEach(b => b.addEventListener('change', () => { read(); err(''); }));
+        for (const did of ['#att_s_d', '#att_e_d']) on(did, 'change', () => {
           read();
-          const [a, b, fx] = attTimesOf(st.type, st.kind);
-          if (id === '#att_s' && st.e && st.e.slice(0, 10) < st.s.slice(0, 10)) st.e = st.s.slice(0, 10) + st.e.slice(10);
-          if (st.type === 'overtime' && st.e) st.e = st.s.slice(0, 10) + st.e.slice(10);
-          if (!fx && (st.s.slice(11, 16) !== a || (st.e && st.e.slice(11, 16) !== b))) st.timeTouched = true;
-          const e2 = $('#att_e'); if (e2) { e2.value = st.e || ''; if (typeof dateTimeSync === 'function') dateTimeSync('att_e'); }
-          retitle();
-          { const n = $('#att_note'), wk = st.type !== 'overtime' && [st.s, st.e].some(v => /^\d{4}-\d{2}-\d{2}/.test(v || '') && [0, 6].includes(new Date(String(v).slice(0, 10) + 'T00:00:00Z').getUTCDay())), msg = '고른 날짜에 토·일요일이 들어 있습니다. 날짜를 확인하세요. '; if (n) { const base = n.textContent.replace(/^같은 기간에 이미 낸 신청이 있습니다: [^.]*\. /, '').replace(msg, ''); n.textContent = attOverlapNote(st) + (wk ? msg : '') + base; } }
+          const dS = ($('#att_s_d') || {}).value || String(st.s || '').slice(0, 10);
+          let dE = multiOf() ? (($('#att_e_d') || {}).value || dS) : dS;
+          if (dE < dS) dE = dS;
+          const sT = String(st.s || '').slice(11, 16) || ts;
+          const eT = st.e ? String(st.e).slice(11, 16) : '';
+          st.s = dS + 'T' + sT;
+          st.e = eT ? dE + 'T' + eT : '';
+          retitle(); paint();
         });
         on('#att_title', 'input', () => { const v = ($('#att_title').value || '').trim(); st.titleTouched = !!v; if (!v) retitle(); });
-        let settled = false;
-        const obs = new MutationObserver(() => { if (!ov.querySelector('#askOk') && !settled) { settled = true; obs.disconnect(); res(null); } });
-        const done = v => { if (settled) return; settled = true; obs.disconnect(); closeOverlay(); res(v); };
-        const err = t => { const x = $('#att_err'); if (x) x.textContent = t; };
+
+        if (dlg) {
+          dlg.addEventListener('click', e => {
+            const btn = e.target.closest('[data-att-act]');
+            if (!btn) return;
+            const act = btn.dataset.attAct;
+            if (act === 'closeDlg') { done(null); return; }
+            read();
+            if (act === 'quickDate') {
+              const iso = btn.dataset.v;
+              if (!iso) return;
+              const sT = String(st.s || '').slice(11, 16) || ts;
+              const eT = st.e ? String(st.e).slice(11, 16) : (st.type === 'overtime' ? '' : te);
+              st.s = iso + 'T' + sT;
+              st.e = eT ? iso + 'T' + eT : '';
+              retitle(); paint(); return;
+            }
+            if (act === 'quickSpan') {
+              const n = Number(btn.dataset.v) || 1;
+              const d1 = String(st.s || '').slice(0, 10);
+              const d2 = typeof attShiftIso === 'function' ? attShiftIso(d1, n - 1) : d1;
+              const eT = st.e ? String(st.e).slice(11, 16) : te;
+              st.e = d2 + 'T' + eT;
+              retitle(); paint(); return;
+            }
+            if (act === 'timePreset') {
+              const list = typeof attTimePresets === 'function' ? attTimePresets(st.type, st.kind) : [];
+              const p = list[Number(btn.dataset.i)];
+              if (!p) return;
+              if (p.rel && typeof attToMin === 'function' && typeof attFromMin === 'function') {
+                const sMin = attToMin(String(st.s || '').slice(11, 16)) ?? 540;
+                applyTime(attFromMin(sMin), attFromMin(sMin + p.rel));
+              } else {
+                applyTime(p.s, p.e);
+              }
+              ui.tp = ''; paint(); return;
+            }
+            if (act === 'tpToggle') {
+              const w = btn.dataset.w;
+              ui.tp = ui.tp === w ? '' : w;
+              paint();
+              if (ui.tp) ov.querySelector('.att-tp-pop')?.scrollIntoView({block: 'nearest'});
+              return;
+            }
+            if (act === 'tpEarly') { ui.tpEarly = !ui.tpEarly; paint(); return; }
+            if (act === 'tpClose') { ui.tp = ''; paint(); return; }
+            if (act === 'tpHour' || act === 'tpMin') {
+              const w = btn.dataset.w, val = btn.dataset.v;
+              const curS = String(st.s || '').slice(11, 16) || '09:00';
+              const curE = st.e ? String(st.e).slice(11, 16) : '';
+              const base = w === 's' ? curS : (curE || curS);
+              const nextHm = act === 'tpHour' ? val + ':' + base.slice(3, 5) : base.slice(0, 2) + ':' + val;
+              if (w === 's') {
+                let nextE = curE;
+                if (typeof attToMin === 'function' && typeof attFromMin === 'function') {
+                  const oldS = attToMin(curS), oldE = attToMin(curE), newS = attToMin(nextHm);
+                  if (newS != null && oldE != null && oldE <= newS) {
+                    const keep = (oldS != null && oldE > oldS) ? (oldE - oldS) : 60;
+                    nextE = attFromMin(newS + keep);
+                  }
+                }
+                applyTime(nextHm, nextE);
+              } else {
+                applyTime(null, nextHm);
+              }
+              if (act === 'tpMin') ui.tp = '';
+              paint(); return;
+            }
+            if (act === 'timeStep') {
+              if (typeof attToMin !== 'function' || typeof attFromMin !== 'function') return;
+              const delta = Number(btn.dataset.v) || 0;
+              const sMin = attToMin(String(st.s || '').slice(11, 16)) ?? 540;
+              const eMin = st.e ? (attToMin(String(st.e).slice(11, 16)) ?? (sMin + 60)) : (sMin + 60);
+              const nextE = Math.max(sMin + 10, Math.min(23 * 60 + 50, eMin + delta));
+              applyTime(null, attFromMin(nextE));
+              paint(); return;
+            }
+            if (act === 'timeClear') { applyTime(null, ''); ui.tp = ''; paint(); return; }
+            if (act === 'tlClick') {
+              if (typeof attToMin !== 'function' || typeof attFromMin !== 'function') return;
+              const rect = btn.getBoundingClientRect();
+              if (!rect.width) return;
+              const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+              const clickedMin = Math.round((7 * 60 + ratio * 15 * 60) / 30) * 30;
+              const sMin = attToMin(String(st.s || '').slice(11, 16)) ?? 540;
+              const eMin = st.e ? attToMin(String(st.e).slice(11, 16)) : null;
+              if (eMin == null || Math.abs(clickedMin - eMin) <= Math.abs(clickedMin - sMin)) {
+                if (clickedMin > sMin) applyTime(null, attFromMin(clickedMin));
+              } else if (clickedMin < eMin) {
+                applyTime(attFromMin(clickedMin), null);
+              }
+              paint(); return;
+            }
+          });
+          dlg.addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); $('#askOk')?.click(); }
+          });
+        }
+
         on('#askNo', 'click', () => done(null));
         on('#askOk', 'click', () => {
           read();
@@ -91,7 +222,7 @@
           const fix = attTimesOf(st.type, st.kind)[2];
           if (!/^\d{4}-\d{2}-\d{2}$/.test(dS) || !/^\d{2}:\d{2}$/.test(tS)) { err('시작 일시를 골라 주세요.'); return; }
           const tm = s => { const m = String(s).match(/^(\d{2}):(\d{2})$/); return m ? [Number(m[1]), Number(m[2])] : null; };
-          let from = dS, to = dE || dS, time = null;
+          let from = dS, to = multiOf() ? (dE || dS) : dS, time = null;
           if (st.type !== 'overtime' && (!dE || !/^\d{2}:\d{2}$/.test(tE))) { err('종료 일시를 골라 주세요.'); return; }
           if (to < from) { err('종료 일시가 시작 일시보다 빨라요.'); return; }
           if (!fix && dE) {
@@ -103,6 +234,7 @@
           }
           if (st.type === 'leave' && (st.kind === '외출' || st.kind === '조퇴') && from !== to) { err(st.kind + '은 하루 안에서만 신청할 수 있어요.'); return; }
           if (st.type === 'overtime') to = from;
+          if (typeof attSaveBinder === 'function') attSaveBinder(st.binder);
           const common = {type: st.type, kind: st.kind, from, to, time, title: st.title, binder: st.binder};
           if (st.type === 'trip') done({...common, visit: st.visit, purpose: st.purpose, content: st.content || st.purpose, transport: st.transport});
           else if (st.type === 'leave') done({...common, reason: st.reason});
@@ -139,7 +271,8 @@
     const tp = String(preset.time || '').match(/(\d{1,2}):?(\d{2})\s*[~\-–]\s*(\d{1,2}):?(\d{2})/);
     const hh = (h, m) => String(h).padStart(2, '0') + ':' + m;
     const tr = ATT_TRANSPORTS.find(t => String(preset.transport || '').includes(t.slice(0, 2))) || '';
-    const st = {type, kind, pay: /보상/.test(String(preset.pay || '') + pk) ? '보상' : '수당', s: d0 + 'T09:00', e: d1 + 'T18:00', visit: preset.visit || '', purpose: preset.purpose || '', content: preset.content || '', reason: preset.reason || '', transport: tr, title: '', basis: '', titleTouched: false, timeTouched: !!tp};
+    const savedBinder = typeof attReadBinder === 'function' ? attReadBinder() : '';
+    const st = {type, kind, pay: /보상/.test(String(preset.pay || '') + pk) ? '보상' : '수당', s: d0 + 'T09:00', e: d1 + 'T18:00', visit: preset.visit || '', purpose: preset.purpose || '', content: preset.content || '', reason: preset.reason || '', transport: tr, binder: preset.binder || savedBinder, title: '', basis: '', titleTouched: false, timeTouched: !!tp};
     if (tp) { st.s = d0 + 'T' + hh(tp[1], tp[2]); st.e = d0 + 'T' + hh(tp[3], tp[4]); }
     const spec = await askAttendance(st, model);
     if (!spec) return;
