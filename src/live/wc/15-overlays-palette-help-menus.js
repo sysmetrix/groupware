@@ -201,7 +201,7 @@
     });
   }
   function closeOverlay() {
-    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.coach = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false');
+    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.coach = null; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false');
     if (lastOverlayFocus && lastOverlayFocus.isConnected && typeof lastOverlayFocus.focus === 'function') { try { lastOverlayFocus.focus(); } catch {} }
     lastOverlayFocus = null;
   }

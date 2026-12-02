@@ -12,7 +12,9 @@
     if (gated('draftPay')) return;
     const p = R.pendingPayments(Object.values(patLoad().docs)).find(x => x.id === id);
     if (!p) { toast('대상 문서를 찾지 못했습니다. 지급 문서 화면을 다시 열어 주세요.'); return; }
-    S.exp = {p, planned: p.amount || 0, cards: [blankCard()], transfers: [], res: null, stage: 'edit'};
+    const selected = S.expSelectedCard && S.expSelectedCard.owner === (typeof currentKey !== 'undefined' ? currentKey : '') ? S.expSelectedCard.card : null;
+    S.expSelectedCard = null;
+    S.exp = {p, planned: p.amount || 0, cards: [selected ? {...selected} : blankCard()], transfers: [], res: null, stage: 'edit', selectedEvidence: !!selected};
     S.paletteOpen = true;
     expRender();
   }
@@ -21,13 +23,13 @@
     if (!e || !root_) return;
     for (const inp of root_.querySelectorAll('[data-f]')) {
       const [kind, i, k] = inp.dataset.f.split('.');
-      if (kind === 'planned') { e.planned = R.parseWon(inp.value); continue; }
+      if (kind === 'planned') { e.planned = inp.value; continue; }
       if (e[kind] && e[kind][+i]) e[kind][+i][k] = inp.value;
     }
   }
   const expField = (kind, i, k, label, val, ph = '', w = '') => `<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);${w}">${label}<input class="inp" data-f="${kind}.${i}.${k}" value="${esc(val)}" placeholder="${esc(ph)}" inputmode="${k === 'amount' || k === 'date' || k === 'account' ? 'numeric' : 'text'}" style="height:34px"></label>`;
-  const expOpenCards = () => (typeof CDU === 'object' && CDU && CDU.data && Array.isArray(CDU.data.rows)) ? R.cduView(CDU.data.rows, {state: 'open'}).rows.slice(0, 12) : [];
-  const expOpenEtax = () => (typeof ETX === 'object' && ETX && ETX.data && Array.isArray(ETX.data.rows)) ? R.etxView(ETX.data.rows, {state: 'open'}).rows.slice(0, 12) : [];
+  const expOpenCards = () => (typeof cduSyncOwner === 'function' && cduSyncOwner() && typeof CDU === 'object' && CDU && CDU.data && Array.isArray(CDU.data.rows)) ? R.cduView(CDU.data.rows, {state: 'open'}).rows.slice(0, 12) : [];
+  const expOpenEtax = () => (typeof etxSyncOwner === 'function' && etxSyncOwner() && typeof ETX === 'object' && ETX && ETX.data && Array.isArray(ETX.data.rows)) ? R.etxView(ETX.data.rows, {state: 'open'}).rows.slice(0, 12) : [];
   function expImportCard(idx) {
     expSync();
     const e = S.exp, r = expOpenCards()[+idx];
@@ -42,7 +44,9 @@
     expSync();
     const e = S.exp, r = expOpenEtax()[+idx];
     if (!e || !r) return;
-    const row = {payee: r.supplier || '', bank: '', account: '', amount: String(r.sum || ''), date: String(r.date || '').replace(/\D/g, ''), memo: r.item || ''};
+    const available = r.status === 'partial' ? Number(r.balance) : Number(r.sum);
+    if (!Number.isSafeInteger(available) || available <= 0 || (r.status === 'partial' && (!Number.isSafeInteger(Number(r.sum)) || available > Number(r.sum)))) { toast('남은 결의 가능 금액을 확인할 수 없어 불러오지 않았습니다.'); return; }
+    const row = {payee: r.supplier || '', bank: '', account: '', amount: String(available), date: String(r.date || '').replace(/\D/g, ''), memo: r.item || ''};
     const emptyIdx = e.transfers.findIndex(t => !t.payee && !t.amount && !t.account);
     if (emptyIdx >= 0) e.transfers[emptyIdx] = row; else e.transfers.push(row);
     e.res = null; expRender();
@@ -50,19 +54,22 @@
   }
   async function expLoadEvidence(kind) {
     expSync();
-    const p = R.cduPeriod('month', new Date()), owner = typeof currentKey !== 'undefined' ? currentKey : '';
+    const p = R.cduPeriod('month', new Date()), owner = typeof currentKey !== 'undefined' ? currentKey : '', session = S.exp, mark = typeof overlayMark === 'function' ? overlayMark() : 0;
+    const stillOpen = () => S.exp === session && (typeof currentKey === 'undefined' || currentKey === owner) && (typeof overlayLive !== 'function' || overlayLive(mark));
     try {
       if (kind === 'card' && typeof GW === 'object' && GW && typeof GW.cardUsage === 'function') {
+        if (typeof cduSyncOwner !== 'function' || !cduSyncOwner()) return;
         const d = await GW.cardUsage({from: p.from, to: p.to, state: 'all'});
-        if (typeof currentKey !== 'undefined' && currentKey !== owner) return;
-        if (typeof CDU === 'object' && CDU) CDU.data = d;
+        if (!stillOpen() || !cduSyncOwner() || CDU.owner !== owner) return;
+        CDU.data = d;
       } else if (kind === 'etax' && typeof GW === 'object' && GW && typeof GW.etaxInvoices === 'function') {
+        if (typeof etxSyncOwner !== 'function' || !etxSyncOwner()) return;
         const d = await GW.etaxInvoices({from: p.from, to: p.to, state: 'all'});
-        if (typeof currentKey !== 'undefined' && currentKey !== owner) return;
-        if (typeof ETX === 'object' && ETX) ETX.data = d;
+        if (!stillOpen() || !etxSyncOwner() || ETX.owner !== owner) return;
+        ETX.data = d;
       }
-      if (S.exp) expRender();
-    } catch (err) { toast('증빙 내역을 읽지 못했습니다: ' + String((err && err.message) || err).slice(0, 80)); }
+      if (stillOpen()) expRender();
+    } catch (err) { if (stillOpen()) toast('증빙 내역을 읽지 못했습니다: ' + String((err && err.message) || err).slice(0, 80)); }
   }
   function expRender() {
     const e = S.exp;
@@ -73,7 +80,7 @@
       ? `<details style="margin:6px 0"><summary class="muted" style="cursor:pointer;font-size:12.5px">결의 전 법인카드에서 불러오기 (${oc.length}건)</summary><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${oc.map((r, i) => `<button class="chip" data-act="expImportCard" data-i="${i}">${esc(R.cduDayLabel(r.date))} ${esc(r.place)} · ${expWon(r.amount)}</button>`).join('')}</div></details>`
       : `<button class="btn sm ghost" data-act="expLoadEvidence" data-kind="card">결의 전 카드 불러오기</button>`;
     const etaxPick = oe.length
-      ? `<details style="margin:6px 0"><summary class="muted" style="cursor:pointer;font-size:12.5px">결의 전 세금계산서에서 불러오기 (${oe.length}건)</summary><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${oe.map((r, i) => `<button class="chip" data-act="expImportEtax" data-i="${i}">${esc(R.cduDayLabel(r.date))} ${esc(r.supplier)} · ${expWon(r.sum)}</button>`).join('')}</div></details>`
+      ? `<details style="margin:6px 0"><summary class="muted" style="cursor:pointer;font-size:12.5px">결의 전 세금계산서에서 불러오기 (${oe.length}건)</summary><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${oe.map((r, i) => `<button class="chip" data-act="expImportEtax" data-i="${i}">${esc(R.cduDayLabel(r.date))} ${esc(r.supplier)} · ${r.status === 'partial' ? `총액 ${expWon(r.sum)} · 잔액 ${expWon(Number(r.balance))}` : expWon(r.sum)}</button>`).join('')}</div></details>`
       : `<button class="btn sm ghost" data-act="expLoadEvidence" data-kind="etax">결의 전 세금계산서 불러오기</button>`;
     const cards = e.cards.map((r, i) => `<div class="box" style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">${expField('cards', i, 'date', '사용일', r.date, '20261105', 'width:110px')}${expField('cards', i, 'merchant', '가맹점(사용처)', r.merchant, '', 'flex:1;min-width:140px')}${expField('cards', i, 'amount', '금액(원)', r.amount, '120000', 'width:120px')}${expField('cards', i, 'approval', '승인번호', r.approval, '선택', 'width:110px')}<button class="btn sm danger ghost" data-act="expDel" data-kind="cards" data-i="${i}" aria-label="카드 내역 삭제">${ic('x')}</button></div>`).join('');
     const trans = e.transfers.map((r, i) => `<div class="box" style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">${expField('transfers', i, 'payee', '받는 사람·업체', r.payee, '', 'flex:1;min-width:130px')}${expField('transfers', i, 'bank', '은행', r.bank, '', 'width:90px')}${expField('transfers', i, 'account', '계좌번호', r.account, '', 'width:170px')}${expField('transfers', i, 'amount', '금액(원)', r.amount, '', 'width:120px')}${expField('transfers', i, 'date', '이체일', r.date, '20261106', 'width:110px')}${expField('transfers', i, 'memo', '적요', r.memo, '선택', 'flex:1;min-width:110px')}<button class="btn sm danger ghost" data-act="expDel" data-kind="transfers" data-i="${i}" aria-label="이체 내역 삭제">${ic('x')}</button></div>`).join('');
@@ -85,7 +92,7 @@
         ${r.ok ? `<div class="acts"><button class="btn primary" data-act="expGo">맞습니다. 이 내용으로 지출 준비</button></div><div class="muted" style="font-size:12px;margin-top:4px">이 단계에서는 그룹웨어에 아무것도 올리지 않습니다. 확인된 값을 복사하거나 기록기로 넘길 수 있게 정리만 합니다.</div>` : ''}</div>`;
     }
     $('#overlay').innerHTML = expShell(`<h2 style="margin:0 0 4px;font-size:18px">지출 내역 확인</h2>
-      <div class="muted" style="margin-bottom:10px">${esc(p.kind)}: <b style="color:var(--fg)">${esc(p.title)}</b> (${esc(p.docNo)})<br>실제로 얼마를 어떻게 썼는지 먼저 입력하세요. 건의·품의 금액과 대조한 뒤에만 다음 단계로 갑니다.</div>
+      <div class="muted" style="margin-bottom:10px">${esc(p.kind)}: <b style="color:var(--fg)">${esc(p.title)}</b> (${esc(p.docNo)})<br>${e.selectedEvidence ? '선택한 카드 내역을 불러왔습니다. 이 문서와 증빙이 같은 업무인지 직접 확인하세요. ' : ''}실제로 얼마를 어떻게 썼는지 먼저 입력하세요. 건의·품의 금액과 대조한 뒤에만 다음 단계로 갑니다.</div>
       <div id="expForm">
       <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px">건의·품의 금액(원) <input class="inp" data-f="planned.0.v" value="${e.planned || ''}" style="height:34px;width:150px" inputmode="numeric" placeholder="${p.amount ? '' : '문서에서 읽지 못함: 직접 입력'}">${e.planned ? `<span class="muted">${esc(R.moneyKo(e.planned))}</span>` : ''}</label>
       <h3 style="margin:14px 0 4px">법인카드 사용 내역</h3>${cardPick}${cards || '<div class="muted">없음</div>'}<button class="btn sm" data-act="expAdd" data-kind="cards">${ic('plus')}카드 내역 추가</button>
@@ -117,7 +124,7 @@
     const cp = (label, v) => v ? `<button class="btn sm" data-act="copy" data-v="${esc(v)}">${esc(label)} 복사</button>` : '';
     const allSummary = [`제목: ${p.expenseTitle}`, `참조문서: ${p.ref || p.docNo}`, `기록물철: ${p.binder}`, `금액: ${expWon(res.total)} (${R.moneyKo(res.total)})`, ...cardLines.map(l => `카드: ${l}`), ...transLines.map(l => `이체: ${l}`)].join('\n');
     $('#overlay').innerHTML = expShell(`<h2 style="margin:0 0 4px;font-size:18px">지출결의서 준비 완료</h2>
-      <div class="box tip"><b>${esc(p.expenseTitle)}</b><div class="muted" style="margin-top:4px">양식: ${esc(p.expenseForm)} · 참조문서: ${esc(p.ref || p.docNo)} · 기록물철: ${esc(p.binder)}</div>
+      <div class="box tip"><b>${esc(p.expenseTitle)}</b><div class="muted" style="margin-top:4px">양식: ${esc(p.expenseForm)} · 참조문서: ${esc(p.ref || p.docNo)} · 기록물철: ${esc(p.binder)}</div><div class="muted">선행 문서와 카드·이체 복사용 내역을 준비한 상태입니다. 그룹웨어 결의서에 참조문서·증빙이 자동으로 연결된 것은 아닙니다.</div>
       <div style="margin-top:6px">합계 <b>${expWon(res.total)}</b> (${esc(R.moneyKo(res.total))}) ${res.planned ? `· 건의·품의 ${expWon(res.planned)}${res.diff < 0 ? ` · 잔액 ${expWon(-res.diff)}` : ' · 일치'}` : ''}</div></div>
       <div class="box" style="margin-top:10px;font-size:12.5px"><b>결의서입력 체크리스트</b>: ① 결의서입력 화면에서 사업·세목·채주 선택 → ② 아래 복사 막대/버튼으로 제목·적요·금액 붙여넣기 → ③ 증빙 첨부 후 직접 상신</div>
       <h3>복사해서 지출결의서에 붙여넣기</h3>

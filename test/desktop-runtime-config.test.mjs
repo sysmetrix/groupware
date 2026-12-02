@@ -73,6 +73,23 @@ using System; using System.Text; using System.Web.Script.Serialization;
 public static class RuntimeConfigProbe {
   public static int Main(string[] args) {
     Console.OutputEncoding = new UTF8Encoding(false);
+    if (args.Length == 1 && args[0] == "--probe-powershell") {
+      try {
+        var start = new System.Diagnostics.ProcessStartInfo {
+          FileName = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\\v1.0\\powershell.exe"),
+          Arguments = "-NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes("Write-Output 'GW_PS_PROBE_OK'")),
+          UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
+        };
+        using (var process = System.Diagnostics.Process.Start(start)) {
+          string output = process.StandardOutput.ReadToEnd();
+          string errors = process.StandardError.ReadToEnd();
+          if (!process.WaitForExit(10000)) throw new Exception("PowerShell capability probe timed out");
+          bool supported = process.ExitCode == 0 && output.Trim() == "GW_PS_PROBE_OK";
+          Console.Write(new JavaScriptSerializer().Serialize(new {supported, error = (errors + "\\n" + output).Trim()}));
+          return 0;
+        }
+      } catch (Exception e) { Console.Write(new JavaScriptSerializer().Serialize(new {supported = false, error = e.Message})); return 0; }
+    }
     var client = new ServiceClient(args[0]);
     try {
       string result = client.Run(args[1], args[2]).GetAwaiter().GetResult();
@@ -90,6 +107,24 @@ public static class RuntimeConfigProbe {
     path.join(root, 'desktop/GroupwareControl.cs'), path.join(root, 'desktop/ModernControls.cs')], {windowsHide: true});
   const env = {...process.env};
   for (const key of Object.keys(env)) if (['PORT', 'OLLAMA_BASE_URL', 'OLLAMA_HOST', 'NODE_OPTIONS'].includes(key.toUpperCase())) delete env[key];
+  const powerShellProbe = JSON.parse((await exec(exe, ['--probe-powershell'], {env, windowsHide: true, timeout: 15000, encoding: 'utf8'})).stdout.replace(/^\uFEFF/, ''));
+  if (!powerShellProbe.supported) {
+    assert.ok(!process.env.CI, `CI must execute the real C# → PowerShell test: ${powerShellProbe.error}`);
+    // This is a deliberately narrow host capability check. Any other Probe
+    // failure remains a test failure, so Windows CI always runs the real path.
+    assert.match(String(powerShellProbe.error).trim(), /^(?:Access is denied\.?|액세스가 거부되었습니다\.?)$/i, `unexpected C# -> PowerShell probe failure: ${powerShellProbe.error}`);
+    await t.test('blocked C# -> PowerShell host still verifies the fixture port contract', async () => {
+      const direct = await exec(path.join(process.env.SystemRoot || process.env.WINDIR, 'System32/WindowsPowerShell/v1.0/powershell.exe'), [
+        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(dir, 'scripts/windows-services.ps1'),
+        '-Action', 'Start', '-Service', 'App', '-AppPort', '4321', '-OllamaPort', '14567',
+      ], {env, windowsHide: true, timeout: 15000, encoding: 'utf8'});
+      assert.deepEqual(JSON.parse(direct.stdout), {action: 'Start', service: 'App', appPort: 4321, ollamaPort: 14567});
+      assert.equal((await fs.readFile(path.join(dir, 'called.txt'), 'utf8')).trim(), 'Start');
+      const clientSource = (await fs.readFile(path.join(root, 'desktop/GroupwareControl.cs'), 'utf8')).replace(/\s+/g, ' ');
+      assert.match(clientSource, /-Action " \+ action \+ " -Service " \+ service \+ " -AppPort " \+ ports\.appPort \+ " -OllamaPort " \+ ports\.ollamaPort/);
+    });
+    return;
+  }
   const run = async (action, service = 'All', extraEnv = {}) => JSON.parse((await exec(exe, [dir, action, service], {
     env: {...env, ...extraEnv}, windowsHide: true, timeout: 45000, encoding: 'utf8',
   })).stdout.replace(/^\uFEFF/, ''));

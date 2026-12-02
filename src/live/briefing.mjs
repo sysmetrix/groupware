@@ -1269,6 +1269,10 @@ const validYmd = s => { const t = String(s || '').replace(/\D/g, ''); if (t.leng
 export function checkPaymentEntry(entry = {}, planned = 0, now = new Date()) {
   const today = kstNow(now).date.replace(/-/g, '');
   const errors = [], warns = [];
+  const plannedInput = String(planned ?? '').trim();
+  const plannedValue = strictWon(plannedInput);
+  if (!plannedValue) errors.push(plannedInput ? '건의·품의 금액은 양의 정수로 입력하세요' : '건의·품의 금액을 확인해 입력하세요');
+  planned = plannedValue;
   const d8 = s => String(s || '').replace(/\D/g, '').slice(0, 8);
   const cards = (entry.cards || []).filter(r => r.merchant || r.amount || r.date || r.approval);
   const trans = (entry.transfers || []).filter(r => r.payee || r.amount || r.account || r.bank || r.date);

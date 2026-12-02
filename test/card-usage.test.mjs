@@ -177,6 +177,16 @@ test('매출전표: 그룹웨어 전표 창 주소를 만든다', () => {
 
 test('매출전표 화면: 금액 단추가 그룹웨어 전표 창을 연다', () => {
   const frag = readFileSync(new URL('../src/live/wc/56-budget-card.js', import.meta.url), 'utf8');
-  assert.match(frag, /data-act="openUrl" data-url="\$\{esc\(R\.cduSlipUrl/);
+  assert.match(frag, /data-act="cduSlip" data-url="\$\{esc\(R\.cduSlipUrl/);
+  assert.match(frag, /popup=yes,width=760,height=850/);
+  assert.match(frag, /if \(!w\).*팝업이 차단/);
+  assert.match(frag, /data-act="cduPrepare"/);
+  assert.match(frag, /r\.status !== 'open'/);
+  const events = readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
+  assert.match(events, /case 'cduSlip': case 'cduPrepare':/);
+  const expense = readFileSync(new URL('../src/live/wc/22-expense.js', import.meta.url), 'utf8');
+  assert.match(expense, /S\.expSelectedCard = null/);
+  assert.match(expense, /selected \? \{\.\.\.selected\} : blankCard\(\)/);
+  assert.match(expense, /자동으로 연결된 것은 아닙니다/);
   assert.ok(!/cardNb|chainRegnb/.test(frag));
 });

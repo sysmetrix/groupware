@@ -334,7 +334,7 @@ function pickerSetup({docs = {}, gatedVal = false} = {}) {
   let pending = [];
   const storeDocs = {...docs};
   const ctx = {
-    S: {paletteOpen: false}, learning: null, learningProgress: null, learningListeners: new Set(),
+    S: {paletteOpen: false, apEpoch: 1}, currentKey: 'A', learning: null, learningOwner: null, learningEpoch: null, syncPatternSession() {}, learningProgress: null, learningListeners: new Set(),
     setInterval: () => 1, clearInterval() {}, Date,
     gated: () => gatedVal,
     closeOverlay: () => { ctx.S.paletteOpen = false; overlay.innerHTML = ''; },

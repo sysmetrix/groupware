@@ -21,9 +21,9 @@ test('P1-2: 19b-payment-goods.js가 최근 5분 캐시 및 강제 재확인(payH
   const src = await read('src/live/wc/19b-payment-goods.js');
   const ev = await read('src/live/wc/16-events.js');
   assert.match(src, /let payHubSyncAt = 0/);
-  assert.match(src, /async function openPaymentHub\(force = false\)/);
+  assert.match(src, /async function openPaymentHub\(force = false, selectedCard = null\)/);
   assert.match(src, /data-act="payHubRefresh"/);
-  assert.match(ev, /case 'payHubRefresh': openPaymentHub\(true\);/);
+  assert.match(ev, /case 'payHubRefresh': openPaymentHub\(true, S\.expSelectedCard\);/);
 });
 
 test('P1-3: 근태 채팅은 인자가 충분해도 기록물철 선택을 위해 입력창을 표시한다', async () => {

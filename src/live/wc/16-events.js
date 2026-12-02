@@ -57,7 +57,7 @@
         }
         break;
       }
-      case 'openPay': openPaymentHub(); break;
+      case 'openPay': S.expSelectedCard = null; openPaymentHub(); break;
     case 'openChangelog': openChangelog(); break;
     case 'goResource': closeOverlay(); go('resource'); break;
     case 'gcalMode': { gcalCfg().mode = v; saveLocal(); renderMain(); break; }
@@ -90,7 +90,7 @@
     case 'expGo': expGo(); break;
     case 'expClose': expClose(); break;
     case 'expBarClear': S.expBar = null; renderPane(); toast('지출 값 복사 막대를 지웠습니다.'); break;
-    case 'payHubRefresh': openPaymentHub(true); break;
+    case 'payHubRefresh': openPaymentHub(true, S.expSelectedCard); break;
     case 'openData': openDataCenter(); break;
       case 'setExport': settingsExport(); break;
       case 'setJump': settingsJump(v); break;
@@ -380,7 +380,7 @@
       case 'dpOpen': case 'dpMonth': case 'dpPick': case 'dpClose':
       case 'todoSrc': case 'calReserve': case 'homeBudView': case 'homeBudOpen':
       case 'etxPeriod': case 'etxCustom': case 'etxState': case 'etxReload': case 'etxCsv':
-      case 'cduPeriod': case 'cduCustom': case 'cduState': case 'cduCard': case 'cduReload': case 'cduCsv':
+      case 'cduPeriod': case 'cduCustom': case 'cduState': case 'cduCard': case 'cduReload': case 'cduCsv': case 'cduSlip': case 'cduPrepare':
         if (HOME_ACTS[act]) HOME_ACTS[act](actEl, v, e); break; // 홈·채팅 화면의 처리기 등록소(29~30번 조각)
       default: break;
     }

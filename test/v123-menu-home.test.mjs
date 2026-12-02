@@ -77,5 +77,15 @@ test('일정·근태·예산 다음 단계: 달력 → 자원 예약, 근태 신
   const att = read('wc/11-attendance.js');
   assert.match(att, /aria-label="근태 신청 준비"/);
   for (const t of ['leave', 'trip', 'overtime']) assert.match(att, new RegExp(`\\['${t}', `));
-  for (const f of ['wc/56-budget-card.js', 'wc/58-budget-etax.js']) assert.match(read(f), /data-act="openPay"[^>]*>\$\{ic\('wallet'\)\}지출결의 준비/);
+  const card = read('wc/56-budget-card.js'), etax = read('wc/58-budget-etax.js');
+  const helper = card.slice(card.indexOf('  function evidenceHead('), card.indexOf('\n', card.indexOf('  function evidenceHead(')));
+  const render = new Function('pgh', 'ic', 'esc', helper + '; return evidenceHead;')((title, sub, body) => body, () => '', String);
+  for (const prefix of ['cdu', 'etx']) {
+    const result = render('', {rows: [{}]}, false, 'https://example.test/', prefix);
+    assert.match(result, /data-act="openPay"[^>]*>지출결의 준비/);
+    assert.ok(result.includes(`data-act="${prefix}Reload"`));
+    assert.ok(result.includes(`data-act="${prefix}Csv"`));
+  }
+  assert.match(card, /evidenceHead\(sub, d, CDU\.busy, entry, 'cdu'\)/);
+  assert.match(etax, /evidenceHead\(sub, d, ETX\.busy, entry, 'etx'\)/);
 });
