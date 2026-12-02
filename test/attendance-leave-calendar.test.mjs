@@ -11,7 +11,7 @@ const makeWeeklyCode = reportTimeCode + 'let report;\n' + overlays.slice(overlay
 
 function attendanceHtml(history) {
   const S = {raw: {data: {attendance: {overtime: {me: 'me', apps: [], days: []}, today: {}, month: {}}, leave: {year: 2026, history}}}, att: {month: '202611', rows: [], day: '', error: false, busy: false}, a: {actions: [], today: {isWorkday: true}}};
-  const ctx = {S, workHoursView: () => '', Date, WD: ['일', '월', '화', '수', '목', '금', '토'], today: () => '2026-11-14', esc: String, hm4: x => x || '', mins: x => String(x ?? ''), fmtDays: String, ymd8: x => String(x), pgh: () => '', ic: () => '', myAppInfos: () => [], appsReady: () => true, actionRow: () => '', R: {kstNow: () => ({y: 2026, m: 11, d: 14}), attendanceAnomalies: () => [], appInfoLine: () => ''}};
+  const ctx = {S, workHoursView: () => '', workHoursToDate: () => null, tip: () => '', Date, WD: ['일', '월', '화', '수', '목', '금', '토'], today: () => '2026-11-14', esc: String, hm4: x => x || '', mins: x => String(x ?? ''), fmtDays: String, ymd8: x => String(x), pgh: () => '', ic: () => '', myAppInfos: () => [], appsReady: () => true, actionRow: () => '', R: {kstNow: () => ({y: 2026, m: 11, d: 14}), attendanceAnomalies: () => [], appInfoLine: () => ''}};
   vm.createContext(ctx); vm.runInContext(attendance + '\nthis.runAttendance = vAttendance;', ctx);
   return ctx.runAttendance();
 }

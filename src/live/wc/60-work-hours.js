@@ -3,16 +3,25 @@
 // 기준: 결재 완료된 신청서(출장·휴가·외출·연장·휴일근무·근무일대체). 지문은 보지 않는다(연장근무는 출근 지문 없이 퇴근만 있어도, 없어도 인정).
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  function workHoursCalc(month) {
-    const sched = S.raw && S.raw.data && S.raw.data.schedule;
-    return R.workHoursMonth({month, infosOf: d8 => myAppInfos(d8), rows: (S.att && S.att.rows) || [], holidays: ((sched && sched.holidays) || []).map(h => String(h.date || '').replace(/-/g, '').slice(0, 8)), today: today().replace(/-/g, ''), punchOf: d8 => { const row = ((S.att && S.att.rows) || []).find(x => x.date === d8); return row ? {come: row.come || '', leave: row.leave || ''} : null; }, marks: (S.settings && S.settings.whMarks) || {}});
+  function workHoursCalc(month, opt = {}) {
+    const sched = S.raw && S.raw.data && S.raw.data.schedule, rows = opt.rows || (S.att && S.att.rows) || [];
+    return R.workHoursMonth({month, infosOf: d8 => myAppInfos(d8), rows, holidays: ((sched && sched.holidays) || []).map(h => String(h.date || '').replace(/-/g, '').slice(0, 8)), today: today().replace(/-/g, ''), until: opt.until || '', punchOf: d8 => { const row = rows.find(x => x.date === d8); return row ? {come: row.come || '', leave: row.leave || ''} : null; }, marks: (S.settings && S.settings.whMarks) || {}});
+  }
+  // 근태 화면 위쪽 카드용: 이번 달 오늘까지의 근무·초과 시간(신청서 기준). 읽지 못했으면 null
+  function workHoursToDate() {
+    if (!appsReady()) return null;
+    const p = R.kstNow(new Date()), m = `${p.y}${String(p.m).padStart(2, '0')}`, ot = S.raw && S.raw.data && S.raw.data.attendance && S.raw.data.attendance.overtime;
+    const rows = S.att && S.att.month === m && Array.isArray(S.att.rows) ? S.att.rows : ot && Array.isArray(ot.days) ? ot.days : null;
+    if (!rows) return null;
+    const r = workHoursCalc(m, {rows, until: today().replace(/-/g, '')});
+    return r.ready && r.weeks.length ? {total: r.total.total, ot: r.total.ot} : null;
   }
   // 화면 상태(이 브라우저 탭 안에서만): 강조한 항목, 펼친 주차, 막대 애니메이션을 마지막으로 보여 준 달
   const whUi = {hl: '', open: {}, shown: ''};
   const WH_CATS = [['normal', '소정근로'], ['ot', '초과근무'], ['duty', '당직'], ['hol', '휴일근무'], ['etc', '기타']];
   const WH_DOW = ['일', '월', '화', '수', '목', '금', '토'];
-  function whSegs(o, tip) {
-    return WH_CATS.filter(([k]) => o[k] > 0).map(([k, n]) => `<i class="wh-seg c-${k}" style="flex:${o[k]}" title="${n} ${o[k]}시간${tip || ''}"><em>${o[k]}</em></i>`).join('');
+  function whSegs(o, extra) {
+    return WH_CATS.filter(([k]) => o[k] > 0).map(([k, n]) => `<i class="wh-seg c-${k}" style="flex:${o[k]}" title="${n} ${o[k]}시간${extra || ''}"><em>${o[k]}</em></i>`).join('');
   }
   function whDayHtml(d) {
     const dm = `${Number(d.date.slice(4, 6))}/${Number(d.date.slice(6, 8))}`;
@@ -46,7 +55,7 @@
       return `<div class="wh-wk${open ? ' open' : ''}"><button class="wh-row" data-act="whWeek" data-v="${esc(w.range)}" aria-expanded="${open}" aria-label="${w.label} ${esc(w.range)} 합계 ${w.total}시간, 눌러서 일별 보기"><span class="wh-name"><b>${w.label}</b><small>${esc(w.range)}</small>${w.total > 52 ? '<span class="wh-warn" title="주 52시간(소정 40 + 연장 12)을 넘었습니다">52h 초과</span>' : ''}</span><span class="wh-track"><span class="wh-bar" style="width:${(w.total / scale * 100).toFixed(1)}%">${whSegs(w) || '<span class="muted">-</span>'}</span><span class="wh-ref" style="left:${(40 / scale * 100).toFixed(1)}%"></span></span><span class="wh-sum"><b>${w.total || '-'}</b><small>시간</small></span><span class="wh-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>${nums ? `<div class="wh-nums">${nums}</div>` : ''}${open ? `<div class="wh-days">${w.days.map(whDayHtml).join('')}</div>` : ''}</div>`;
     }).join('');
     const markBtn = (k, m, n) => `<button class="${k.mark === m ? 'on' : ''}" data-act="whMark" data-d="${k.date}" data-v="${m}" aria-pressed="${k.mark === m}">${n}</button>`;
-    const checks = r.checks.length ? `<div class="wh-check" role="group" aria-label="출퇴근 지문이 없는 신청일"><b>출퇴근 지문이 하나도 없는 신청일 ${r.checks.length}건</b><span class="muted">근무했는지 표시해 주세요. ‘근무 안 함’은 표에서 뺍니다. 고르기 전에는 신청대로 셉니다.</span>${r.checks.map(k => `<div class="wh-ck"><span class="wh-ckd">${Number(k.date.slice(4, 6))}/${Number(k.date.slice(6, 8))}(${WH_DOW[new Date(+k.date.slice(0, 4), +k.date.slice(4, 6) - 1, +k.date.slice(6, 8)).getDay()]})</span><span class="wh-cki">${esc(k.items.join(', '))} · ${k.hours}시간</span><span class="wh-tog">${markBtn(k, 'onsite', '근무함(현지출퇴근)')}${markBtn(k, 'none', '근무 안 함')}</span>${k.mark ? '' : '<small class="muted">미확인 · 신청대로 셈</small>'}</div>`).join('')}</div>` : '';
+    const checks = r.checks.length ? `<div class="wh-check" role="group" aria-label="출퇴근 지문이 없는 신청일"><div class="wh-ck-h"><b>출퇴근 지문이 없는 신청일 ${r.checks.length}건</b>${tip('현지출퇴근으로 근무했으면 ‘근무함’, 근무하지 않았으면 ‘근무 안 함’을 고르세요.\n‘근무 안 함’은 표에서 뺍니다. 고르기 전에는 신청대로 셉니다.', 'l')}</div>${r.checks.map(k => `<div class="wh-ck"><span class="wh-ckd">${Number(k.date.slice(4, 6))}/${Number(k.date.slice(6, 8))}(${WH_DOW[new Date(+k.date.slice(0, 4), +k.date.slice(4, 6) - 1, +k.date.slice(6, 8)).getDay()]})</span><span class="wh-cki">${esc(k.items.join(', '))} · ${k.hours}시간</span><span class="wh-tog">${markBtn(k, 'onsite', '근무함(현지출퇴근)')}${markBtn(k, 'none', '근무 안 함')}</span>${k.mark ? '' : '<small class="wh-unk">미확인</small>'}</div>`).join('')}</div>` : '';
     const notes = [
       '평소 근무하는 평일은 출퇴근 지문이 없어도 정상근무 8시간으로 셉니다. 지문은 연장·휴일근무·근무일대체 신청일을 확인할 때만 봅니다.',
       '결재 완료된 신청서 기준입니다. 주말·공휴일을 빼고 평일 하루 8시간으로 세며, 출장·교육은 정상근무, 휴가·외출은 그 시간만큼 뺍니다.',
@@ -55,9 +64,9 @@
       r.estimated ? '오늘 이후 날짜는 평일·신청 기준 예정치입니다.' : '',
       month + '01' < cutoff ? '신청 조회 범위(최근 150일)를 벗어난 달은 값이 비어 있을 수 있습니다.' : '',
     ].filter(Boolean);
-    return `${head.replace('class="wh"', `class="wh${anim ? ' wh-anim' : ''}" data-hl="${whUi.hl}"`)}<div class="wh-head"><div><h2>주차별 근무시간</h2><span class="muted">${esc(month.slice(0, 4))}년 ${Number(month.slice(4, 6))}월 · 주를 누르면 일별로 펼쳐집니다 · 점선은 주 40시간</span></div><div class="wh-acts"><span class="wh-tog wh-view" role="group" aria-label="보기 방식">${[['card', '카드'], ['table', '표']].map(([m, n]) => `<button class="${view === m ? 'on' : ''}" data-act="whView" data-v="${m}" aria-pressed="${view === m}">${n}</button>`).join('')}</span><button class="btn sm" data-act="whXlsx" data-v="${esc(month)}">${ic('down')}엑셀 내려받기</button><button class="btn sm" data-act="whRich" data-v="${esc(month)}">한글·워드용 복사</button><button class="btn sm" data-act="whTsv" data-v="${esc(month)}">탭으로 복사</button></div></div>
+    return `${head.replace('class="wh"', `class="wh${anim ? ' wh-anim' : ''}" data-hl="${whUi.hl}"`)}<div class="wh-head"><div class="wh-ttl"><h2>주차별 근무시간</h2><span class="wh-month">${esc(month.slice(0, 4))}년 ${Number(month.slice(4, 6))}월</span>${tip('주를 누르면 일별로 펼쳐집니다.\n점선은 주 40시간입니다.\n항목 알약을 누르면 그 항목만 강조됩니다.\n\n' + notes.join('\n'), 'l')}</div><div class="wh-acts"><span class="wh-tog wh-view" role="group" aria-label="보기 방식">${[['card', '카드'], ['table', '표']].map(([m, n]) => `<button class="${view === m ? 'on' : ''}" data-act="whView" data-v="${m}" aria-pressed="${view === m}">${n}</button>`).join('')}</span><button class="btn sm" data-act="whXlsx" data-v="${esc(month)}">${ic('down')}엑셀 내려받기</button><button class="btn sm" data-act="whRich" data-v="${esc(month)}">한글·워드용 복사</button><button class="btn sm" data-act="whTsv" data-v="${esc(month)}">탭으로 복사</button></div></div>
 <div class="wh-kpis"><div class="wh-total"><span>총 근무시간</span><b>${t.total || '-'}</b><small>시간 · 주평균 ${(t.total / r.weeks.length).toFixed(1).replace(/\.0$/, '')}</small></div><div class="wh-chips" role="group" aria-label="항목별 합계(시간)">${chips}</div></div>
-${view === 'table' ? whTableHtml(r) : `<div class="wh-weeks">${rows}</div>`}${checks}<details class="wh-note"><summary>계산 기준 보기</summary><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details></section>`;
+${view === 'table' ? whTableHtml(r) : `<div class="wh-weeks">${rows}</div>`}${checks}</section>`;
   }
   HOME_ACTS.whView = (el, v) => { S.settings.whView = v === 'table' ? 'table' : 'card'; saveLocal(); renderMain(); };
   HOME_ACTS.whRich = (el, v) => {
