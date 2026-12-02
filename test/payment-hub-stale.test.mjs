@@ -141,13 +141,13 @@ test('막힌 기능이면 열려 있던 창을 건드리지 않는다', async ()
 // learnPatterns는 한도(개수·시간) 때문에 이번에 읽지 못한 문서 수(left)를 돌려줘야 창이 확인하지 못한 범위를 보일 수 있다.
 test('learnPatterns: 읽은 것·못 읽은 것·남은 것을 따로 돌려준다', async () => {
   const src = read('19-draft-engine.js');
-  const a = src.indexOf('  async function learnPatterns'), end = '  return learning;\n  }';
-  const b = src.indexOf(end, a) + end.length;
+  const a = src.indexOf('  async function learnPatterns');
+  const b = src.indexOf('  // ---------- 결과보고 대상', a);
   assert.ok(a >= 0 && b > a);
   const docs = Array.from({length: 20}, (_, i) => ({docId: 'd' + i, tiKeyCode: '1', title: 't' + i}));
   const saved = [], progress = [];
   const ctx = {
-    learning: null, reportLearning(p) { progress.push({...p}); }, HR_FORMS: /^(36)$/, GW: {submittedRange: async () => ({docs})}, patLoad: () => ({docs: {d0: {}}}),
+    learning: null, learningOwner: null, learningEpoch: null, currentKey: 'A', getUserKey: () => 'A', S: {apEpoch: 1}, syncPatternSession() {}, reportLearning(p) { progress.push({...p}); }, HR_FORMS: /^(36)$/, GW: {submittedRange: async () => ({docs})}, patLoad: () => ({docs: {d0: {}}}),
     readDocPattern: async d => (d.id === 'd3' ? {err: '읽기 실패'} : {id: d.id}), patSaveDoc: d => saved.push(d.id), toast() {}, logError() {}, Date
   };
   const learn = runInNewContext(src.slice(a, b) + ';learnPatterns', ctx);

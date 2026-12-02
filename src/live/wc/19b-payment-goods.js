@@ -6,9 +6,10 @@
   const won0 = n => (n ? n.toLocaleString('en-US') + '원' : '-');
 
   let payHubSyncAt = 0, payHubSyncUser = '';
-  async function openPaymentHub(force = false) {
+  async function openPaymentHub(force = false, selectedCard = null) {
     if (gated('draftPay')) return;
     closeOverlay();
+    S.expSelectedCard = selectedCard && selectedCard.owner === (typeof currentKey !== 'undefined' ? currentKey : '') ? selectedCard : null;
     S.paletteOpen = true;
     const shell = body => `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(760px,95vw);padding:22px 24px;max-height:88vh;overflow:auto" role="dialog" aria-label="지급 문서"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>${body}</div></div>`;
     // 읽어 둔 문서가 있으면 바로 그린다. 최근 5분 내 동일 계정의 정상 동기화가 있으면 40초 재분석을 생략하고 즉시 표시한다.
@@ -38,7 +39,7 @@
       : res.cached ? `<div class="muted" style="font-size:12.5px;margin-bottom:6px">방금 확인한 문서 ${all.length}건을 바로 보여 드립니다. <button class="btn sm ghost" data-act="payHubRefresh">새 문서 다시 확인</button></div>` : '';
     const none = !res ? '읽어 둔 문서에는 없습니다(확인 중).' : '확인한 문서에서 찾지 못했습니다.';
     return `
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><div class="cmd-logo">${ic('doc')}</div><div><h2 style="margin:0;font-size:18px">지급 문서</h2><div class="muted">내가 해 온 순서: 계획서 → 지급 건의(또는 물품매입 품의) → 지출결의서. 앞 문서의 기록물철·기본항목을 이어받습니다.</div></div></div>${note}
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><div class="cmd-logo">${ic('doc')}</div><div><h2 style="margin:0;font-size:18px">지급 문서</h2><div class="muted">내가 해 온 순서: 계획서 → 지급 건의(또는 물품매입 품의) → 지출결의서. 앞 문서의 기록물철·기본항목을 이어받습니다.</div></div></div>${note}${S.expSelectedCard ? `<div class="box tip">선택한 카드: ${esc(S.expSelectedCard.card.merchant)} · ${esc(won0(Number(S.expSelectedCard.card.amount)))} · ${esc(S.expSelectedCard.card.date)}<br>아래에서 같은 업무의 건의 또는 품의를 직접 선택하세요. 실제 결의서에 자동 등록되지는 않습니다.</div>` : ''}
       <div class="sec"><div class="sh">① 지급 건의 새로 작성 <span class="muted">(지난 건의를 틀로 사용)</span></div>
         ${props.length ? props.map(p => `<div class="cmd-preset" role="button" tabindex="0" data-act="payPickBase" data-id="${esc(p.id)}" style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1;min-width:0"><b>${esc(p.title)}</b><div class="muted" style="font-size:12px">${esc(p.docNo)} · ${esc(won0(R.proposalAmount(p)))} · 기록물철 ${esc(p.binder)}</div></div><button class="btn sm primary">이 건의처럼 작성</button></div>`).join('') : `<div class="muted">${miss || !res ? none : '학습된 지급 건의가 없습니다.'}</div>`}
       </div>

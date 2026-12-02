@@ -4,24 +4,34 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
   const ETX = {period: 'month', from: '', to: '', state: 'open', q: '', data: null, busy: false, err: '', seq: 0};
+  function etxSyncOwner() {
+    const owner = typeof currentKey === 'undefined' ? '' : currentKey;
+    const valid = typeof getUserKey !== 'function' || getUserKey() === owner;
+    if (!valid || ETX.owner !== owner) {
+      ETX.owner = valid ? owner : null; ETX.data = null; ETX.busy = false; ETX.err = ''; ETX.warn = ''; ETX.q = ''; ETX.seq++;
+    }
+    return valid;
+  }
   const etxRange = () => R.cduPeriod(ETX.period, new Date(), {from: ETX.from, to: ETX.to});
   async function etxLoad(inRender) {
+    if (!etxSyncOwner()) return;
+    const owner = ETX.owner;
     if (!GW.etaxInvoices) { ETX.err = '이 화면의 그룹웨어 연결에 세금계산서 조회가 없습니다. 그룹웨어를 새로고침한 뒤 다시 열어 주세요.'; if (!inRender && S.view === 'budget') renderMain(); return; }
     const p = etxRange(), seq = ++ETX.seq;
     ETX.busy = true; ETX.err = '';
     if (!inRender && S.view === 'budget') renderMain();
     try {
       const d = await GW.etaxInvoices({from: p.from, to: p.to, state: 'all'});
-      if (seq !== ETX.seq) return;
+      if (!etxSyncOwner() || ETX.owner !== owner || seq !== ETX.seq) return;
       ETX.data = d;
       const ck = typeof R.contractCheckOnDemand === 'function' ? R.contractCheckOnDemand('etaxInvoices', d) : {ok: true};
       ETX.warn = ck.ok ? '' : (typeof R.contractMessage === 'function' ? R.contractMessage(ck) : '');
     } catch (e) {
-      if (seq !== ETX.seq) return;
+      if (!etxSyncOwner() || ETX.owner !== owner || seq !== ETX.seq) return;
       ETX.err = String((e && e.message) || e).slice(0, 160); ETX.data = null;
       if (typeof logError === 'function') logError('etax.load', ETX.err);
     } finally {
-      if (seq === ETX.seq) { ETX.busy = false; if (S.view === 'budget' && typeof budgetMode === 'function' && budgetMode() === 'etax') renderMain(); }
+      if (etxSyncOwner() && ETX.owner === owner && seq === ETX.seq) { ETX.busy = false; if (S.view === 'budget' && typeof budgetMode === 'function' && budgetMode() === 'etax') renderMain(); }
     }
   }
   const etxBadge = r => r.status === 'done' ? `<span class="bdg tag">${esc(R.etxStatusLabel(r))}</span>` : `<span class="bdg check">${esc(R.etxStatusLabel(r))}</span>`;
@@ -34,8 +44,9 @@
     return `<div class="bm-scroll"><table class="bm-tbl cu-tbl"><tr><th scope="col">발행일</th><th scope="col">공급자</th><th scope="col">구분</th><th scope="col" class="num">합계</th><th scope="col">결의</th></tr>${v.rows.map(tr).join('')}${v.rows.length > 1 ? `<tr class="sum"><td colspan="3">합계 ${v.rows.length}건</td><td class="num">${won(v.amount)}</td><td></td></tr>` : ''}</table></div>`;
   }
   function vBudgetEtax() {
+    const validOwner = etxSyncOwner();
     const p = etxRange();
-    if (!ETX.busy && !ETX.err && (!ETX.data || ETX.data.from !== p.from || ETX.data.to !== p.to)) etxLoad(true);
+    if (validOwner && !ETX.busy && !ETX.err && (!ETX.data || ETX.data.from !== p.from || ETX.data.to !== p.to)) etxLoad(true);
     const d = ETX.data && ETX.data.from === p.from && ETX.data.to === p.to ? ETX.data : null;
     const v = R.etxView(d ? d.rows : [], {state: ETX.state, q: ETX.q});
     const sub = `${esc(R.cduDayLabel(p.from))} ~ ${esc(R.cduDayLabel(p.to))} 발행${d ? ` · ${d.rows.length}건 · ${esc(cduAt(d.at))} 조회` : ''}`;
@@ -54,6 +65,7 @@
 <p class="muted td-hint">그룹웨어 지출결의서 채주정보의 [전자(세금)계산서발행내역]과 같은 조건(증빙 과세·면세, 발행일 기준)으로 읽기만 합니다. 결의에 넣는 일은 그룹웨어 결의서에서 합니다.</p>`;
   }
   function etxInput(t, composing) {
+    if (!etxSyncOwner()) return;
     ETX.q = t.value;
     if (composing) return;
     const box = $('#etxList'), d = ETX.data;
@@ -70,6 +82,7 @@
   HOME_ACTS.etxState = (el, v) => { if (!R.ETX_STATES.some(([k]) => k === v)) return; ETX.state = v; renderMain(); root.querySelector(`[data-act="etxState"][data-v="${v}"]`)?.focus(); };
   HOME_ACTS.etxReload = () => { ETX.err = ''; etxLoad(); };
   HOME_ACTS.etxCsv = () => {
+    if (!etxSyncOwner()) return;
     const d = ETX.data; if (!d) return;
     const v = R.etxView(d.rows, {state: ETX.state, q: ETX.q});
     download(`세금계산서_${d.from}-${d.to}.csv`, R.toCsv(v.rows, [{label: '발행일', value: r => R.cduDash(r.date)}, {label: '공급자', key: 'supplier'}, {label: '사업자번호', value: r => R.etxBizNo(r.bizNo)}, {label: '구분', value: r => R.etxTaxLabel(r)}, {label: '품목', key: 'item'}, {label: '공급가액', key: 'supply'}, {label: '부가세', key: 'vat'}, {label: '합계', key: 'sum'}, {label: '결의', value: r => R.etxStatusLabel(r)}, {label: '승인번호', key: 'issueNo'}]), 'text/csv;charset=utf-8');
@@ -82,6 +95,10 @@
     description: '법인카드 사용내역과 전자세금계산서를 이번 달 또는 지난달 기준으로 알려준다. state=open이면 아직 지출결의하지 않은 것(결의 전)만. "결의 안 한 카드", "카드 사용내역", "세금계산서 결의" 같은 질문에 쓴다. 결의서는 작성하지 않는다.',
     params: {type: 'object', properties: {kind: {type: 'string', enum: ['card', 'etax', 'all']}, period: {type: 'string', enum: ['month', 'last']}, state: {type: 'string', enum: ['open', 'all']}}},
     run: async a => {
+      const owner = typeof currentKey === 'undefined' ? '' : currentKey;
+      const validOwner = () => cduSyncOwner() && etxSyncOwner() && CDU.owner === owner && ETX.owner === owner;
+      const changed = () => ({ok: false, text: '계정이 변경되어 증빙 조회를 중단했습니다.', llm: '계정이 변경되어 증빙 조회를 중단했습니다.', data: {}, cards: []});
+      if (!validOwner()) return changed();
       const kind = ['card', 'etax'].includes(a.kind) ? a.kind : 'all', period = a.period === 'last' ? 'last' : 'month', state = a.state === 'all' ? 'all' : 'open';
       const p = R.cduPeriod(period, new Date());
       const label = `${period === 'last' ? '지난달' : '이번 달'}(${R.cduDayLabel(p.from)}~${R.cduDayLabel(p.to)})`;
@@ -95,6 +112,7 @@
       const word = state === 'open' ? '결의 전' : '';
       if (kind !== 'etax') {
         const r = await get(CDU, GW.cardUsage);
+        if (!validOwner()) return changed();
         if (r.err) parts.push(`카드 사용내역을 읽지 못했습니다(${r.err}).`);
         else {
           const v = R.cduView(r.d.rows, {state});
@@ -105,6 +123,7 @@
       }
       if (kind !== 'card') {
         const r = await get(ETX, GW.etaxInvoices);
+        if (!validOwner()) return changed();
         if (r.err) parts.push(`세금계산서를 읽지 못했습니다(${r.err}).`);
         else {
           const v = R.etxView(r.d.rows, {state});

@@ -247,7 +247,7 @@
     previewCache.clear(); routingFailAt = 0; S.mailDet = {}; S.mailDetBusy = {}; S.bodyOpen = false;
     S.search = {kw: '', types: ['doc', 'mail', 'board', 'file', 'person'], period: '', res: null, busy: false, more: {}};
     S.docs = null; // Discard the state object as well as its pending request generation.
-    S.mailSearch = {kw: '', res: null, busy: false, seq: 0}; S.team = {}; S.appsC = null; S.chat = null; S.res = null; S.expBar = null; S.aiHist = [];
+    S.mailSearch = {kw: '', res: null, busy: false, seq: 0}; S.team = {}; S.appsC = null; S.chat = null; S.res = null; S.expBar = null; S.exp = null; S.expSelectedCard = null; S.aiHist = [];
     S.att = {month: '', rows: null, busy: false, seq: (S.att?.seq || 0) + 1, day: ''};
     S.budget = {project: '', filter: '', table: null, ledger: null, monthly: null, month: '', busy: false, q: '', seq: (S.budget?.seq || 0) + 1};
     if (typeof $ === 'function') { const frame = $('#frame'); if (frame) frame.replaceChildren(); const overlay = $('#overlay'); if (overlay) overlay.replaceChildren(); }

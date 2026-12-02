@@ -1,7 +1,6 @@
 // GW 비서 · 기안 패턴 학습 및 풀 자동 기입 엔진
 // 사용자 본인의 지난 결재문서(제목·기록물철·기본항목·참조문서·본문 문단 서식)를 읽어 조직 서식 그대로 새 기안을 채운다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
-
   // ---------- 학습 데이터 저장소 ----------
   const PAT_KEY = 'patterns';
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -16,14 +15,14 @@
   const patSaveDoc = doc => { try { const p = patLoad(); const d = {...doc, body: doc.body ? String(doc.body).slice(0, 4000) : '', learnedAt: Date.now()}; p.docs[d.id] = d; p.at = Date.now(); if (!store.set(PAT_KEY, p)) S.storageError = true; } catch (e) { logError('patSaveDoc', e.message); } };
   const patModel = () => R.buildPatternModel(Object.values(patLoad().docs));
   const HR_FORMS = /^(36|40|43|1012|1021)$/;
-  let learning = null;
+  let learning = null, learningOwner = null, learningEpoch = null, patternOwner = null, patternEpoch = null;
   const learningListeners = new Set();
   let learningProgress = null;
+  function syncPatternSession() { if (patternOwner !== currentKey || patternEpoch !== S.apEpoch) { patternOwner = currentKey; patternEpoch = S.apEpoch; learningProgress = null; getPendingPlansList.sub = {}; } }
   function reportLearning(progress) {
     learningProgress = progress;
     for (const listener of learningListeners) { try { listener(progress); } catch {} }
   }
-
   // 결재 완료 문서 한 건을 보이지 않는 창에서 열어 기본항목과 본문을 읽는다 (조회만, 저장·상신 없음)
   async function readDocPattern(it) {
     const fr = document.createElement('iframe');
@@ -64,15 +63,21 @@
     fr.remove();
     return out;
   }
-
   // 아직 학습하지 않은 내 결재문서를 읽어 패턴을 보강한다 (onlyPlanReport=true면 일반기안문 계획·결과보고만 우선 대상)
   async function learnPatterns({limit = 30, budgetMs = 100000, conc = 4, quiet = true, onlyPlanReport = false} = {}) {
-    if (learning) return learning;
-    learning = (async () => {
+    syncPatternSession();
+    const owner = currentKey, epoch = S.apEpoch, live = () => currentKey === owner && S.apEpoch === epoch && getUserKey() === owner;
+    const stopped = () => ({done: 0, errors: 1, errMsg: '계정 또는 세션이 변경되어 학습을 중단했습니다'});
+    if (!live() || owner === 'default') return stopped();
+    if (learning && learningOwner === owner && learningEpoch === epoch) return learning;
+    learningOwner = owner; learningEpoch = epoch;
+    const task = (async () => {
       let done = 0;
       try {
         reportLearning({phase: 'listing', done: 0, errors: 0, total: null});
-        const sub = await GW.submittedRange({days: 365, size: 400}), have = patLoad().docs;
+        const sub = await GW.submittedRange({days: 365, size: 400});
+        if (!live()) return stopped();
+        const have = patLoad().docs;
         const planReports = sub.docs.filter(d => /^일반기안문/.test(d.form || '') && /(계획|결과보고)/.test(d.title || ''));
         const subMap = {}; for (const d of planReports) subMap[d.docId] = {id: d.docId, ti: d.tiKeyCode, title: d.title, form: d.form, docNo: d.docNo, date: d.date, unlearned: true};
         if (typeof getPendingPlansList === 'function') getPendingPlansList.sub = subMap;
@@ -84,16 +89,18 @@
         if (!todo.length) return {done: 0, errors: 0, left: 0};
         if (!quiet) toast(`내 기안 패턴을 학습하는 중입니다 (${todo.length}건)…`);
         const t0 = Date.now(); let errors = 0;
-        const worker = async () => { while (todo.length && Date.now() - t0 < budgetMs) { const r = await readDocPattern(todo.shift()); if (!r.err) { patSaveDoc(r); done++; } else errors++; reportLearning({phase: 'reading', done, errors, total}); } };
+        const worker = async () => { while (live() && todo.length && Date.now() - t0 < budgetMs) { const r = await readDocPattern(todo.shift()); if (!live()) return; if (!r.err) { patSaveDoc(r); done++; } else errors++; reportLearning({phase: 'reading', done, errors, total}); } };
         await Promise.all(Array.from({length: conc}, worker));
+        if (!live()) return stopped();
         return {done, errors, left: fresh.length - done - errors};
-      } catch (e) { logError('learnPatterns', e.message); return {done, errors: 1, errMsg: e.message}; }
-    })().finally(() => { learning = null; });
-    return learning;
+      } catch (e) { if (!live()) return stopped(); logError('learnPatterns', e.message); return {done, errors: 1, errMsg: e.message}; }
+    })();
+    learning = task; task.finally(() => { if (learning === task) { learning = null; learningOwner = null; learningEpoch = null; } });
+    return task;
   }
-
   // ---------- 결과보고 대상(미작성 계획서) 선별 ----------
   function getPendingPlansList(lr = {}) {
+    syncPatternSession();
     const learnedMap = patLoad().docs, allLearned = Object.values(learnedMap), mergedMap = {...(getPendingPlansList.sub || {}), ...learnedMap};
     const docs = Object.values(mergedMap).filter(d => /^일반기안문/.test(d.form || '') && (!d.binder || !/^접수문서/.test(d.binder)));
     const plans = docs.filter(d => /계획(\(안\)|\(변경\))?$/.test(String(d.title).trim()) && !/결과/.test(d.title) && !/변경\s*(\(\d+차\))?\s*계획|계획\s*\(변경\)|계획\s*변경/.test(d.title));
@@ -105,7 +112,6 @@
     pending.learnErrors = (lr && lr.errors) || 0; pending.learnLeft = (lr && lr.left) || 0;
     return pending;
   }
-
   async function openResultPlanPicker() {
     if (gated('draftResult')) return;
     closeOverlay(); S.paletteOpen = true;
@@ -150,7 +156,8 @@
     }
     renderPlans({}, true);
     learningListeners.add(updateProgress);
-    if (learning && learningProgress) updateProgress(learningProgress);
+    syncPatternSession();
+    if (learning && learningOwner === currentKey && learningEpoch === S.apEpoch && learningProgress) updateProgress(learningProgress);
     const timer = setInterval(() => {
       if (!current()) { clearInterval(timer); learningListeners.delete(updateProgress); return; }
       progressEl.querySelector('#planElapsed').textContent = `${Math.floor((Date.now() - started) / 1000)}초 경과`;
@@ -171,7 +178,6 @@
     track.setAttribute('aria-label', result.errMsg ? '문서 확인 실패' : '이번 문서 확인 종료');
     renderPlans(result, false);
   }
-
   const isGwUpdateScreen = d => !!(d && d.body && /Amaranth\s*10\s*업데이트|새로고침\(F5\)/.test(d.body.innerText || ''));
   // ---------- 새 기안 창 열기 / 채우기 ----------
   async function openDraftFrame(formKey, formName, title) {
