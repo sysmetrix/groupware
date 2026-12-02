@@ -41,7 +41,7 @@
       return `<div class="empty"><div class="ill">${ic('check')}</div><b>${why}</b>${ETX.state === 'open' && !ETX.q ? '다른 기간이나 [전체]에서 확인해 보세요.' : ''}</div>`;
     }
     const tr = r => `<tr data-etx-row><td class="nowrap">${esc(R.cduDayLabel(r.date))}</td><td class="cu-place">${esc(r.supplier)}<div class="muted">${esc(R.etxBizNo(r.bizNo))}${r.item ? ` · ${esc(r.item)}` : ''}</div></td><td>${esc(R.etxTaxLabel(r))}</td><td class="num">${won(r.sum)}${r.vat ? `<div class="muted">부가세 ${won(r.vat)}</div>` : ''}</td><td>${etxBadge(r)}</td></tr>`;
-    return `<div class="bm-scroll"><table class="bm-tbl cu-tbl"><tr><th scope="col">발행일</th><th scope="col">공급자</th><th scope="col">구분</th><th scope="col" class="num">합계</th><th scope="col">결의</th></tr>${v.rows.map(tr).join('')}${v.rows.length > 1 ? `<tr class="sum"><td colspan="3">합계 ${v.rows.length}건</td><td class="num">${won(v.amount)}</td><td></td></tr>` : ''}</table></div>`;
+    return evidenceTable(v, tr, ['발행일', '공급자', '구분', '합계', '결의']);
   }
   function vBudgetEtax() {
     const validOwner = etxSyncOwner();
@@ -51,10 +51,10 @@
     const v = R.etxView(d ? d.rows : [], {state: ETX.state, q: ETX.q});
     const sub = `${esc(R.cduDayLabel(p.from))} ~ ${esc(R.cduDayLabel(p.to))} 발행${d ? ` · ${d.rows.length}건 · ${esc(cduAt(d.at))} 조회` : ''}`;
     const entry = (d && d.url) || (GW.links && GW.routes ? GW.links.route(GW.routes.expenseEntry) : '');
-    const head = pgh('예산 집행', sub, `<button class="btn sm" data-act="etxReload" ${ETX.busy ? 'disabled' : ''}>${ic('refresh')}다시 읽기</button>${d && d.rows.length ? `<button class="btn sm" data-act="etxCsv">CSV 저장</button>` : ''}${entry ? `<button class="btn sm" data-act="openUrl" data-url="${esc(entry)}" data-title="지출결의서 입력">${ic('ext')}지출결의서 입력</button>` : ''}<button class="btn sm primary" data-act="openPay" title="GW 비서에서 지급 건의·지출결의 서식을 채웁니다. 상신은 직접 합니다.">${ic('wallet')}지출결의 준비</button>`);
-    const chip = (act, val, on, label) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${esc(val)}" aria-pressed="${on}">${label}</button>`;
+    const head = evidenceHead(sub, d, ETX.busy, entry, 'etx');
+    const chip = evidenceChip;
     const periods = R.CDU_PERIODS.map(([k, l]) => chip('etxPeriod', k, ETX.period === k, l)).join('');
-    const custom = `${typeof dateField === 'function' ? dateField('etxFrom', R.cduDash(p.from), '시작일', {maxOf: 'etxTo'}) : ''}<span class="muted">~</span>${typeof dateField === 'function' ? dateField('etxTo', R.cduDash(p.to), '종료일', {minOf: 'etxFrom'}) : ''}<button class="btn sm ${ETX.period === 'custom' ? 'on' : ''}" data-act="etxCustom">기간 조회</button>`;
+    const custom = evidenceDates('etx', p, ETX.period);
     const states = R.ETX_STATES.map(([k, l]) => chip('etxState', k, ETX.state === k, `${l}${d ? ` ${v.counts[k]}` : ''}`)).join('');
     const tools = `${budgetModeTabs()}<div class="bar cu-period" role="group" aria-label="발행일 기간">${periods}<span class="bm-sep" aria-hidden="true"></span>${custom}</div><div class="bar cu-state" role="group" aria-label="결의 여부">${states}<span class="bm-sep" aria-hidden="true"></span><label for="etxQ" class="vh">공급자·품목·승인번호 찾기</label><input class="inp grow" id="etxQ" placeholder="공급자·품목·승인번호·금액 찾기" value="${esc(ETX.q)}" autocomplete="off"></div>`;
     if (ETX.err) return `${head}${tools}<div class="box errb">세금계산서를 읽지 못했습니다: ${esc(ETX.err)} <button class="btn sm" data-act="etxReload">다시 시도</button></div>`;

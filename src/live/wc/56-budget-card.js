@@ -37,14 +37,18 @@
   }
   const cduAt = iso => { const d = iso ? new Date(iso) : null; return d && Number.isFinite(d.getTime()) ? new Date(d.getTime() + 9 * 3600000).toISOString().slice(11, 16) : ''; };
   const cduBadge = r => r.status === 'open' ? `<span class="bdg check">${esc(R.cduStatusLabel(r))}</span>` : r.status === 'done' ? `<span class="bdg tag">${esc(R.cduStatusLabel(r))}</span>` : `<span class="bdg info">${esc(R.cduStatusLabel(r))}</span>`;
+  function evidenceTable(v, tr, headings) { return `<div class="bm-scroll"><table class="bm-tbl cu-tbl"><tr>${headings.map((h,i) => `<th scope="col"${i === 3 ? ' class="num"' : ''}>${h}</th>`).join('')}</tr>${v.rows.map(tr).join('')}${v.rows.length > 1 ? `<tr class="sum"><td colspan="3">합계 ${v.rows.length}건</td><td class="num">${won(v.amount)}</td><td></td></tr>` : ''}</table></div>`; }
   function cduListHtml(v) {
     if (!v.rows.length) {
       const why = CDU.q ? '찾는 말과 맞는 카드 사용이 없습니다.' : CDU.state === 'open' ? '이 기간에 결의 전인 카드 사용이 없습니다.' : '이 기간에 해당하는 카드 사용이 없습니다.';
       return `<div class="empty"><div class="ill">${ic('check')}</div><b>${why}</b>${CDU.state === 'open' && !CDU.q ? '다른 기간이나 [전체]에서 확인해 보세요.' : ''}</div>`;
     }
     const tr = r => `<tr data-cdu-row><td class="nowrap">${esc(R.cduDayLabel(r.date))}<div class="muted">${esc(r.time)}</div></td><td>${esc(r.card)}</td><td class="cu-place">${esc(r.place)}${r.approvalNo ? `<div class="muted">승인 ${esc(r.approvalNo)}</div>` : ''}</td><td class="num">${R.cduSlipUrl(r) ? `<button class="linkbtn" data-act="cduSlip" data-url="${esc(R.cduSlipUrl(r))}" data-owner="${esc(CDU.owner)}" aria-label="${esc(r.place)} 매출전표 팝업 보기">${won(r.amount)}</button>` : won(r.amount)}${r.vat ? `<div class="muted">부가세 ${won(r.vat)}</div>` : ''}</td><td>${cduBadge(r)}${r.status === 'open' ? `<div><button class="btn sm" data-act="cduPrepare" data-owner="${esc(CDU.owner)}" data-i="${CDU.data.rows.indexOf(r)}">이 카드로 지출 준비</button></div>` : ''}</td></tr>`;
-    return `<div class="bm-scroll"><table class="bm-tbl cu-tbl"><tr><th scope="col">승인일시</th><th scope="col">카드</th><th scope="col">사용처</th><th scope="col" class="num">금액</th><th scope="col">결의</th></tr>${v.rows.map(tr).join('')}${v.rows.length > 1 ? `<tr class="sum"><td colspan="3">합계 ${v.rows.length}건</td><td class="num">${won(v.amount)}</td><td></td></tr>` : ''}</table></div>`;
+    return evidenceTable(v, tr, ['승인일시', '카드', '사용처', '금액', '결의']);
   }
+  function evidenceHead(sub, d, busy, entry, prefix) { return pgh('예산 집행', sub, `<button class="btn sm" data-act="${prefix}Reload" ${busy ? 'disabled' : ''}>${ic('refresh')}다시 읽기</button>${d && d.rows.length ? `<button class="btn sm" data-act="${prefix}Csv">CSV 저장</button>` : ''}${entry ? `<button class="btn sm" data-act="openUrl" data-url="${esc(entry)}" data-title="지출결의서 입력">${ic('ext')}지출결의서 입력</button>` : ''}<button class="btn sm primary" data-act="openPay" title="GW 비서에서 지급 건의·지출결의 서식을 채웁니다. 상신은 직접 합니다.">${ic('wallet')}지출결의 준비</button>`); }
+  const evidenceChip = (act, val, on, label, attr = 'data-v') => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" ${attr}="${esc(val)}" aria-pressed="${on}">${label}</button>`;
+  function evidenceDates(prefix, p, period) { return `${typeof dateField === 'function' ? dateField(prefix + 'From', R.cduDash(p.from), '시작일', {maxOf: prefix + 'To'}) : ''}<span class="muted">~</span>${typeof dateField === 'function' ? dateField(prefix + 'To', R.cduDash(p.to), '종료일', {minOf: prefix + 'From'}) : ''}<button class="btn sm ${period === 'custom' ? 'on' : ''}" data-act="${prefix}Custom">기간 조회</button>`; }
   function vBudgetCard() {
     const validOwner = cduSyncOwner();
     const p = cduRange();
@@ -53,10 +57,10 @@
     const v = R.cduView(d ? d.rows : [], {state: CDU.state, card: CDU.card, q: CDU.q});
     const sub = `${esc(R.cduDayLabel(p.from))} ~ ${esc(R.cduDayLabel(p.to))} 승인${d ? ` · ${d.rows.length}건 · ${esc(cduAt(d.at))} 조회` : ''}`;
     const entry = (d && d.url) || (GW.links && GW.routes ? GW.links.route(GW.routes.expenseEntry) : '');
-    const head = pgh('예산 집행', sub, `<button class="btn sm" data-act="cduReload" ${CDU.busy ? 'disabled' : ''}>${ic('refresh')}다시 읽기</button>${d && d.rows.length ? `<button class="btn sm" data-act="cduCsv">CSV 저장</button>` : ''}${entry ? `<button class="btn sm" data-act="openUrl" data-url="${esc(entry)}" data-title="지출결의서 입력">${ic('ext')}지출결의서 입력</button>` : ''}<button class="btn sm primary" data-act="openPay" title="GW 비서에서 지급 건의·지출결의 서식을 채웁니다. 상신은 직접 합니다.">${ic('wallet')}지출결의 준비</button>`);
-    const chip = (act, val, on, label, attr = 'data-v') => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" ${attr}="${esc(val)}" aria-pressed="${on}">${label}</button>`;
+    const head = evidenceHead(sub, d, CDU.busy, entry, 'cdu');
+    const chip = evidenceChip;
     const periods = R.CDU_PERIODS.map(([k, l]) => chip('cduPeriod', k, CDU.period === k, l)).join('');
-    const custom = `${typeof dateField === 'function' ? dateField('cduFrom', R.cduDash(p.from), '시작일', {maxOf: 'cduTo'}) : ''}<span class="muted">~</span>${typeof dateField === 'function' ? dateField('cduTo', R.cduDash(p.to), '종료일', {minOf: 'cduFrom'}) : ''}<button class="btn sm ${CDU.period === 'custom' ? 'on' : ''}" data-act="cduCustom">기간 조회</button>`;
+    const custom = evidenceDates('cdu', p, CDU.period);
     const states = R.CDU_STATES.map(([k, l]) => chip('cduState', k, CDU.state === k, `${l}${d ? ` ${v.counts[k]}` : ''}`)).join('');
     const cards = d && v.cards.length > 1 ? `<div class="bar cu-cards" role="group" aria-label="카드 고르기">${chip('cduCard', '', !CDU.card, '모든 카드', 'data-c')}${v.cards.map(c => chip('cduCard', c.card, CDU.card === c.card, `${esc(c.card)} ${c.count}`, 'data-c')).join('')}</div>` : '';
     const tools = `${budgetModeTabs()}<div class="bar cu-period" role="group" aria-label="승인일 기간">${periods}<span class="bm-sep" aria-hidden="true"></span>${custom}</div><div class="bar cu-state" role="group" aria-label="결의 여부">${states}<span class="bm-sep" aria-hidden="true"></span><label for="cduQ" class="vh">사용처·카드·승인번호 찾기</label><input class="inp grow" id="cduQ" placeholder="사용처·카드·승인번호·금액 찾기" value="${esc(CDU.q)}" autocomplete="off"></div>${cards}`;
