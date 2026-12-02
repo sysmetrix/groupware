@@ -107,3 +107,14 @@ test('홈 연차 카드: 고리·범례·월 막대, 자료가 없으면 확인 
   assert.match(c.leave({loaded: true, leaveInfo: null}), /연차 현황을 확인할 수 없습니다/);
   assert.doesNotMatch(c.leave({loaded: true, leaveInfo: {remaining: 6}}), /hmx-arc/);
 });
+
+test('홈 예산: 조회 불명은 빈 사업과 구분하고 과거 숫자를 표시하지 않는다', () => {
+  const html = ctx().budget({loaded:true, budgetUnknown:true, budgetProjects:[proj('A','','가',1000,200)]});
+  assert.match(html,/집행률은 미확인/); assert.doesNotMatch(html,/아직 내 담당사업|hmx-big/);
+});
+test('남은 예산 비교선은 연간 남은 기간 비율로 전환하고 원래 보기로 복귀한다', () => {
+  const c = ctx(), d = {loaded:true,budgetProjects:[proj('A','','가',1000,600)],elapsedPct:92.1};
+  c.HOME_ACTS.homeBudView(null,'left'); const html = c.budget(d);
+  assert.match(html,/left:7.9%/); assert.match(html,/올해 남은 기간 7.9% · 32.1%p 잔액 비율 높음/);
+  c.HOME_ACTS.homeBudView(null,'rate'); assert.match(c.budget(d),/left:92.1%/);
+});

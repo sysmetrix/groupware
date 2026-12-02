@@ -30,6 +30,7 @@
     out.attToday = !S.error && !S.raw.sessionExpired && S.raw.data && S.raw.data.attendance ? S.raw.data.attendance.today || null : null;
     out.workday = S.a.today ? S.a.today.isWorkday !== false : true;
     out.attCheck = mine.filter(x => x.area === '근태').length;
+    out.budgetUnknown = !!(S.error || S.raw.sessionExpired || S.a.unknown?.budget || !Array.isArray(S.raw.data?.budget?.projects));
     out.budgetProjects = (S.a.budget && S.a.budget.projects) || [];
     out.elapsedPct = S.a.budget ? S.a.budget.elapsedPct : null;
     try { out.cardOpen = typeof CDU === 'object' && CDU && CDU.data && CDU.period === 'month' && Array.isArray(CDU.data.rows) ? CDU.data.rows.filter(r => r.status === 'open').length : null; } catch { out.cardOpen = null; }
