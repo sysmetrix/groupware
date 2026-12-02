@@ -1040,29 +1040,53 @@ export function buildResultBody(planBody = '', {runday = '', docNo = '', planTit
   const hang = lines.map(l => /^ {2}(?:[가-하])\.\s/.test(l) && textWidthPt(l) > HANG_LIMIT_PT);
   return {lines, text: lines.join('\r\n'), hang, notes: [...new Set(notes)]};
 }
-// 새 운영/참가 계획서의 뼈대: 같은 사업의 과거 계획서(없으면 가장 최근 계획서)의 1항(근거 문서)·라벨을 그대로 쓰고 값만 비운다.
-export function buildPlanSkeleton(model, {title = ''} = {}) {
-  const es = ((model && model.entries) || []).filter(e => e.body && /계획(\(안\)|\(변경\))?$/.test(String(e.title).trim()) && /^일반기안문/.test(e.form || '일반기안문'));
-  if (!es.length) return null;
+// 새 운영/참가 계획서의 뼈대: 같은 유형(운영 vs 참가)의 과거 계획서를 우선 참고하고, keepContent=true면 기존 본문 내용을 살린다.
+export function buildPlanSkeleton(model, {title = '', sourceDoc = null, keepContent = false} = {}) {
+  const kind = /참가\s*계획/.test(title) ? '참가' : '운영';
+  const isJoinPlan = t => /참가\s*계획|교육\s*참가/.test(String(t || ''));
   const tk = patternTokens(title);
   let best = null;
-  for (const e of es) { let s = 0; for (const t of tk) if (e.tokens.includes(t)) s += t.length >= 3 ? 2 : 1; if (!best || s > best.s || (s === best.s && String(e.date || '') > String(best.e.date || ''))) best = {s, e}; }
+  if (sourceDoc && sourceDoc.body) {
+    best = {s: 999, e: {...sourceDoc, tokens: sourceDoc.tokens || patternTokens(sourceDoc.title || '')}};
+  } else {
+    const allPlans = ((model && model.entries) || []).filter(e => e.body && /계획(\(안\)|\(변경\))?$/.test(String(e.title).trim()) && /^일반기안문/.test(e.form || '일반기안문'));
+    const sameKind = allPlans.filter(e => (kind === '참가' ? isJoinPlan(e.title) : !isJoinPlan(e.title)));
+    const es = sameKind.length ? sameKind : (kind === '참가' ? allPlans : []);
+    for (const e of es) { let s = 0; for (const t of tk) if (e.tokens.includes(t)) s += t.length >= 3 ? 2 : 1; if (!best || s > best.s || (s === best.s && String(e.date || '') > String(best.e.date || ''))) best = {s, e}; }
+  }
+  const name = String(title).replace(/\s*(운영|참가)\s*계획(\(안\))?\s*$/, '').trim();
+  const objJosa = (() => { const k = [...name].reverse().find(ch => /[가-힣]/.test(ch)); return k && (k.charCodeAt(0) - 0xAC00) % 28 === 0 ? '를' : '을'; })();
+  const intro = kind === '참가' ? `2. ${name}에 참가하고자 합니다.` : `2. ${name}${objJosa} 다음과 같이 운영하고자 합니다.`;
+  if (!best) {
+    if (!keepContent) return null;
+    const defItems = kind === '참가'
+      ? ['  가. 교 육 명: ', '  나. 교육일시: ', '  다. 교육장소: ', '  라. 참 가 자: ', '  마. 소요예산: ']
+      : ['  가. 사 업 명: ' + name, '  나. 운영일시: ', '  다. 운영장소: ', '  라. 참여대상: ', '  마. 주요내용: ', '  바. 소요예산: '];
+    const out = ['1. 전략경영실-    (    .  .  .)호와 관련입니다.', intro, ...defItems, '', `붙임  ${kind === '참가' ? '안내문' : '운영계획서'} 1부.  끝.`];
+    return {lines: out, text: out.join('\r\n'), basis: '기본 운영계획 서식', refCopied: false};
+  }
   const lines = String(best.e.body).split(/\r?\n/);
   const start = lines.findIndex(l => /^ {2}(?:[가-하]|\d{1,2})\.\s+\S/.test(l));
   if (start < 0) return null;
-  // 관련 문서번호는 같은 사업으로 볼 만큼 제목이 겹칠 때만 이어받는다(아니면 빈칸)
-  const hit = tk.filter(t => best.e.tokens.includes(t)).length;
-  const refLine = tk.length && hit >= Math.max(2, Math.ceil(tk.length * 0.6)) ? (lines.find(l => /^1\.\s/.test(l)) || '') : '';
-  const kind = /참가\s*계획/.test(title) ? '참가' : '운영';
-  const name = String(title).replace(/\s*(운영|참가)\s*계획(\(안\))?\s*$/, '').trim();
+  // 관련 문서번호는 직접 고른 참고 계획서이거나 같은 사업으로 볼 만큼 제목이 겹칠 때만 이어받는다(아니면 빈칸)
+  const hit = tk.filter(t => (best.e.tokens || []).includes(t)).length;
+  const refLine = (sourceDoc || (tk.length && hit >= Math.max(2, Math.ceil(tk.length * 0.6)))) ? (lines.find(l => /^1\.\s/.test(l)) || '') : '';
   const items = [];
   let n = 0;
+  let attachLine = '';
   for (let i = start; i < lines.length; i++) {
-    if (/^\s*붙임/.test(lines[i])) break;
-    const m = lines[i].match(/^ {2}(?:[가-하]|\d{1,2})\.\s+([^:：]+[:：])/);
-    if (m) items.push(`  ${ordKo(n++)}. ${m[1].trim()} `);
+    const line = lines[i];
+    if (/^\s*붙임/.test(line)) { attachLine = line.trim(); break; }
+    const m = line.match(/^ {2}(?:[가-하]|\d{1,2})\.\s+([^:：]+[:：])(.*)$/);
+    if (m) {
+      const lbl = m[1].trim();
+      if (kind === '운영' && /^참\s*가\s*비\s*[:：]$/.test(lbl)) continue;
+      items.push(keepContent ? `  ${ordKo(n++)}. ${lbl}${m[2]}` : `  ${ordKo(n++)}. ${lbl} `);
+    } else if (keepContent && line.trim()) {
+      items.push(line);
+    }
   }
-  const out = [refLine || '1. 전략경영실-    (    .  .  .)호와 관련입니다.', kind === '참가' ? `2. ${name}에 참가하고자 합니다.` : `2. ${name}${(() => { const k = [...name].reverse().find(ch => /[가-힣]/.test(ch)); return k && (k.charCodeAt(0) - 0xAC00) % 28 === 0 ? '를' : '을'; })()} 다음과 같이 운영하고자 합니다.`, ...items, '', `붙임  ${kind === '참가' ? '안내문' : '운영계획서'} 1부.  끝.`];
+  const out = [refLine || '1. 전략경영실-    (    .  .  .)호와 관련입니다.', intro, ...items, '', attachLine || `붙임  ${kind === '참가' ? '안내문' : '운영계획서'} 1부.  끝.`];
   return {lines: out, text: out.join('\r\n'), basis: best.e.title, refCopied: !!refLine};
 }
 

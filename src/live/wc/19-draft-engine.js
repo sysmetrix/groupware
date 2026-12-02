@@ -568,19 +568,25 @@
     showDraftReport(title, steps, notes);
   }
 
-  // ---------- 운영/참가 계획서: 같은 사업의 과거 계획서 서식을 이어받아 뼈대 작성 ----------
+  // ---------- 운영/참가 계획서: 담당 사업·기존 운영계획서·기록물철을 사전에 확인·선택해 작성 ----------
   async function startPlanDraft() {
     if (gated('draftPlan')) return;
+    if (typeof askPlanDraft === 'function') {
+      const spec = await askPlanDraft();
+      if (!spec) return;
+      const meta = spec.binder ? {binder: spec.binder, basis: '사용자가 사전 선택한 기록물철'} : {};
+      const f = await openDraftFrame('mg_20160303185413307', '일반기안문', `새 기안: ${spec.title}`);
+      if (!f) { toast('기안 열기를 취소했거나 화면이 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
+      const steps = await fillDraft(f, {title: spec.title, meta, body: spec.body});
+      showDraftReport(spec.title, steps, spec.basis ? [`참고 계획서 “${spec.basis}”의 본문을 바탕으로 입력했습니다. 날짜·금액·붙임을 최종 확인하세요.`] : ['기본 운영계획 서식으로 입력했습니다. 세부 내용을 확인하세요.']);
+      return;
+    }
     const name = ((await askText('운영·참가계획 작성', '계획서 제목(사업명)', '', '예) 2026년『OOO』 운영계획  /  2026년 OOO 참가계획')) || '').trim();
     if (!name) return;
     const title = /계획(\(안\))?$/.test(name) ? name : `${name} 운영계획`;
     closeOverlay();
-    const model = patModel();
-    const meta = R.predictDraftMeta(model, {title});
-    const sk = R.buildPlanSkeleton(model, {title});
     const f = await openDraftFrame('mg_20160303185413307', '일반기안문', `새 기안: ${title}`);
     if (!f) { toast('기안 열기를 취소했거나 화면이 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
-    const body = sk ? {text: sk.text, lines: sk.lines, hang: sk.lines.map(() => false)} : null;
-    const steps = await fillDraft(f, {title, meta, body});
-    showDraftReport(title, steps, sk ? [`본문 뼈대: 과거 계획서 “${sk.basis}”의 서식을 이어받았습니다. 항목 값은 직접 채워 주세요.`, sk.refCopied ? '1번 관련 문서번호는 그 계획서의 근거를 그대로 가져왔습니다. 이번 사업에 맞는지 확인하세요.' : '1번 관련 문서번호는 비워 두었습니다. 근거 문서를 적어 주세요.', ...(meta.confidence === 'similar' ? ['기록물철은 제목이 비슷한 과거 문서를 보고 골랐습니다. 맞는지 확인하세요.'] : [])] : ['과거 계획서가 없어 본문은 비워 두었습니다.']);
+    const steps = await fillDraft(f, {title, meta: {}, body: null});
+    showDraftReport(title, steps, ['기록물철과 본문은 화면에서 직접 확인하세요.']);
   }

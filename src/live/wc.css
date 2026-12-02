@@ -1829,3 +1829,29 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .rpt-foot-msg #rptStatus{margin:0;font-size:13px;font-weight:600;color:var(--fg)}
 .wc .rpt-foot-msg small{font-size:12px;color:var(--muted)}
 @media(max-width:800px){.wc .rpt-review .rpt-grid{grid-template-columns:1fr;overflow-y:auto}.wc .rpt-col{overflow:visible}.wc .rpt-preview{border-left:0;border-top:1px solid var(--line)}}
+
+/* 운영·참가계획 기안 준비 모달 (담당 사업 추천·기존 본문 계승·기록물철 사전 선택) */
+.wc .pl-dlg{width:min(760px,95vw);max-height:92vh;padding:0;display:flex;flex-direction:column;overflow:hidden;border-radius:16px}
+.wc .pl-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:15px 22px 12px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.wc .pl-head h2{margin:2px 0 0;font-size:17px;font-weight:700;letter-spacing:-.02em}
+.wc .pl-body{flex:1 1 auto;overflow-y:auto;padding:14px 22px 16px;display:grid;gap:13px;align-content:start}
+.wc .pl-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--bg-subtle);border:1px solid var(--line);border-radius:12px}
+.wc .pl-seg-btn{min-height:36px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--fg-secondary);font-size:13px;font-weight:600;cursor:pointer;transition:background .14s,color .14s}
+.wc .pl-seg-btn:hover{background:var(--soft);color:var(--fg)}
+.wc .pl-seg-btn.on{background:var(--card);border-color:var(--line2);color:var(--accent-text);box-shadow:0 1px 3px rgba(0,0,0,.08);font-weight:700}
+.wc .pl-sec{display:grid;gap:7px;padding-top:11px;border-top:1px solid var(--line)}
+.wc .pl-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.wc .pl-lbl{font-size:12px;font-weight:700;color:var(--muted)}
+.wc .pl-note{font-size:12px;color:var(--muted)}
+.wc .pl-chips{display:flex;flex-wrap:wrap;gap:6px}
+.wc .pl-chip{min-height:30px;padding:0 11px;border:1px solid var(--line2);border-radius:999px;background:var(--card);color:var(--fg-secondary);font-size:12px;font-weight:600;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.wc .pl-chip:hover{border-color:var(--pri);background:var(--soft);color:var(--fg)}
+.wc .pl-chip.on{border-color:var(--pri);background:var(--accent-soft);color:var(--accent-text);font-weight:700}
+.wc .pl-field{display:grid;gap:5px}
+.wc .pl-inp{height:38px;border-radius:9px;font-size:14px;color:var(--fg)}
+.wc .pl-chk{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--fg-secondary);cursor:pointer}
+.wc .pl-textarea{min-height:210px;border-radius:10px;font-size:13px;line-height:1.65;color:var(--fg);background:var(--card)}
+.wc .pl-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 22px 15px;border-top:1px solid var(--line);background:var(--card);flex:0 0 auto;flex-wrap:wrap}
+.wc .pl-foot-msg{flex:1 1 220px;min-width:0;display:grid;gap:2px}
+.wc .pl-foot-msg #plErr{color:var(--hi);font-size:13px;font-weight:600}
+.wc .pl-foot-msg #plErr:empty{display:none}

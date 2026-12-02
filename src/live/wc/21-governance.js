@@ -108,7 +108,15 @@
    * 같은 묶음은 한 탭에서 한 번만 시도한다(문제가 있는 배포가 화면을 계속 다시 그리지 않게).
    */
   const updBootAt = Date.now();
-  const updIdle = () => { try { const inp = $('#chInput'); return Date.now() - updBootAt < 90e3 && !S.pane.url && !S.pane.dirty && !S.focus && !(inp && inp.value.trim()) && !($('#overlay') && $('#overlay').childElementCount); } catch { return false; } };
+  const updIdle = () => {
+    try {
+      if ((typeof AUTO === 'object' && AUTO && AUTO.running) || S.paletteOpen || (typeof learning !== 'undefined' && learning) || S.view !== 'home') return false;
+      const ae = (typeof root !== 'undefined' && root && root.activeElement) || document.activeElement;
+      if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '')) return false;
+      const inp = $('#chInput');
+      return Date.now() - updBootAt < 90e3 && !S.pane.url && !S.pane.dirty && !S.focus && !(inp && inp.value.trim()) && !($('#overlay') && $('#overlay').childElementCount);
+    } catch { return false; }
+  };
   async function autoUpdate(force) {
     if (S.updBusy || window.BWYFGW_DEMO || !allowed('updateCheck') || S.settings.autoUpdate === false) return;
     const i = await checkUpdate(!!force);
