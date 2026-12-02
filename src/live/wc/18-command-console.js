@@ -398,7 +398,7 @@
       case 'sentCheck': cmdPickMail(q, x => cmdSentCheck(q, x)); return;
       // 기안: 결과는 각 기안 화면의 자동 기입 보고서(showDraftReport)가 기록한다
       case 'result': closeOverlay(); openResultPlanPicker(); return;
-      case 'plan': closeOverlay(); autoStartDraft('plan'); return;
+      case 'plan': S.planHint = {text: q, at: Date.now()}; closeOverlay(); autoStartDraft('plan'); return; // 지시의 일시·장소·참가비는 계획서 창(19c)이 읽어 칸에 넣는다
       case 'pay': closeOverlay(); autoStartDraft('budget'); return; // 지급 문서 화면(openPaymentHub)
       case 'chooseDraft': cmdChooseDraft(q); return;
       // 메일 회신: 정해진 문구(확인·자료 제출)

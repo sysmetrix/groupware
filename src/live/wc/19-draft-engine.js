@@ -181,21 +181,23 @@
   const isGwUpdateScreen = d => !!(d && d.body && /Amaranth\s*10\s*업데이트|새로고침\(F5\)/.test(d.body.innerText || ''));
   // ---------- 새 기안 창 열기 / 채우기 ----------
   async function openDraftFrame(formKey, formName, title) {
-    const url = GW.links.draft(formKey, formName);
+    const url = GW.links.draft(formKey, formName); let prevWin = null; try { prevWin = $('#frame iframe')?.contentWindow || null; } catch {}
     if (!openUrl(url, {title})) return null; // 사용자가 이동을 취소함(같은 화면이어도): 입력 중인 화면에 값을 넣지 않는다
-    S.pane.expanded = true;
-    renderPane();
+    S.pane.expanded = true; renderPane();
     const msgUpd = '더존 Amaranth 10 그룹웨어가 업데이트되어 새로고침(F5)이 필요합니다. 먼저 브라우저를 새로고침(F5)한 뒤 다시 실행하세요.';
     for (let i = 0; i < 120 && S.pane.url === url; i++) {
       const f = $('#frame iframe'); let d = null; try { d = f && f.contentDocument; } catch {}
       if (isGwUpdateScreen(d)) { toast(msgUpd); return null; }
-      const ctrl = d && d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl;
+      const ctrl = d && d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl; let hwpDoc = null; try { hwpDoc = d && d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentDocument; } catch {} draftWatchHuman(d); draftWatchHuman(hwpDoc);
       let hwpReady = false; try { hwpReady = !!(ctrl && (typeof ctrl.FieldExist === 'function' ? (ctrl.FieldExist('_F_CONTENTS_') || ctrl.FieldExist('doc_name')) : typeof ctrl.GetFieldText === 'function')); } catch {}
-      if (d && d.querySelector('input[placeholder="제목을 입력해주세요"]') && hwpReady) { await wait(700); if (isGwUpdateScreen(d)) { toast(msgUpd); return null; } return f; }
+      if (d && d.querySelector('input[placeholder="제목을 입력해주세요"]') && hwpReady) { const snap0 = draftSnap(d, ctrl); await wait(700); if (isGwUpdateScreen(d)) { toast(msgUpd); return null; } draftNoteBase(f, d, hwpDoc, prevWin, snap0, draftSnap(d, ctrl)); return f; }
       await wait(200);
     }
     return null;
   }
+  const draftWatchHuman = doc => { try { if (!doc || doc.__wcHumanWatch) return; doc.__wcHumanWatch = 1; for (const ev of ['input', 'keydown', 'paste', 'drop']) doc.addEventListener(ev, e => { if (e.isTrusted) doc.__wcHuman = 1; }, true); } catch {} };
+  const draftSnap = (d, ctrl) => { try { return JSON.stringify([String(d.querySelector('input[placeholder="제목을 입력해주세요"]')?.value || ''), String(ctrl.GetFieldText('_F_CONTENTS_') || '')]); } catch { return null; } };
+  const draftNoteBase = (f, d, hwpDoc, prevWin, snap0, snap1) => { try { const w = f.contentWindow; if (w && w !== prevWin && !w.__wcFilled && !w.__wcBase && !S.pane.dirty && !d.__wcHuman && !(hwpDoc && hwpDoc.__wcHuman) && snap0 && snap0 === snap1) { const [title, body] = JSON.parse(snap1); w.__wcBase = {title, body}; } } catch {} }; // 비서가 새로 연 기안 창의 양식 예시 글(제목·본문)을 __wcBase에 적어 둔다. preflight는 그대로인 예시 글을 '입력한 내용'으로 묻지 않는다. 다시 쓰인 창·비서가 채운 창·사람 입력(isTrusted·S.pane.dirty)이 있었던 창·700ms 사이 바뀐 창에는 적지 않는다(그러면 예전처럼 묻는다).
   const setNative = (w, el, v) => { Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new w.Event('input', {bubbles: true})); el.dispatchEvent(new w.Event('change', {bubbles: true})); };
   const dlgOf = d => [...d.querySelectorAll('.obtdialog.open, ._isDialog')].pop();
   const allDlgs = d => [...d.querySelectorAll('.obtdialog.open, ._isDialog')];
@@ -437,27 +439,25 @@
     return {ok: same && hung === want, detail: `${body.lines.length}줄 기입${want ? ` · 내어쓰기 ${hung}/${want}` : ''}${same ? '' : ' · 본문 불일치'}`};
   }
 
-  function preflight(f, spec) {
+  async function preflight(f, spec) {
     const d = f.contentDocument;
     if (!d) return '기안 화면이 열려 있지 않습니다.';
     if (typeof isGwUpdateScreen === 'function' && isGwUpdateScreen(d)) return '더존 Amaranth 10 그룹웨어가 업데이트되어 새로고침(F5)이 필요합니다. 먼저 브라우저를 새로고침(F5)한 뒤 다시 실행하세요.';
     if (allDlgs(d).length) return '열려 있는 팝업이 있습니다. 먼저 닫은 뒤 다시 실행하세요.';
     const ctrl = d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl;
     if (!ctrl) return '한글 편집기가 아직 준비되지 않았습니다. 잠시 후 다시 시도하세요.';
-    const t = d.querySelector('input[placeholder="제목을 입력해주세요"]');
-    let body = ''; try { body = String(ctrl.GetFieldText('_F_CONTENTS_') || '').trim(); } catch {}
+    const t = d.querySelector('input[placeholder="제목을 입력해주세요"]'); let body = ''; try { body = String(ctrl.GetFieldText('_F_CONTENTS_') || '').trim(); } catch {}
     const want = String((spec.body && spec.body.text) || '').replace(/\r\n?/g, '\n').trim();
-    // 본문이 이미 있으면 바꿔 넣을 본문이 있든 없든 묻는다(같은 본문을 다시 넣는 경우만 제외)
-    const typed = (t && t.value.trim() && t.value.trim() !== spec.title) || (body && body.replace(/\r\n?/g, '\n') !== want) || (f.contentWindow.__wcFilled && (t?.value?.trim() || body));
-    if (typed && !confirm('이미 입력한 내용이 있습니다. 자동 기입으로 덮어쓸까요?')) return '사용자가 덮어쓰기를 취소했습니다.';
-    return '';
+    // 본문이 이미 있으면 바꿔 넣을 본문이 있든 없든 앱 확인창으로 묻는다(같은 본문을 다시 넣는 경우와 비서가 막 연 양식의 예시 글은 제외, 판단: R.draftOverwriteCheck). 확인창을 보는 동안 내용이 바뀌면 덮어쓰지 않는다.
+    const w0 = f.contentWindow || {}, t0 = t ? t.value : '', chk = R.draftOverwriteCheck({curTitle: t0, curBody: body, newTitle: spec.title, newBody: want, filled: !!w0.__wcFilled, base: S.pane && S.pane.dirty ? null : (w0.__wcBase || null)}); if (!chk.ask) return '';
+    const q = R.draftOverwriteMessage({curTitle: t0, curBody: body, newTitle: spec.title, reason: chk.reason}); let ok = false; try { ok = typeof askConfirm === 'function' ? await askConfirm(q.title, q.message, q.okLabel, true) : confirm(q.message); } catch { ok = false; } if (!ok) return R.DRAFT_OVERWRITE_CANCELLED;
+    let body2 = ''; try { body2 = String(ctrl.GetFieldText('_F_CONTENTS_') || '').trim(); } catch {} return f.contentDocument !== d || (t ? t.value : '') !== t0 || body2 !== body ? R.DRAFT_OVERWRITE_CHANGED : '';
   }
   async function fillDraft(f, spec) {
     const d = f.contentDocument, w = f.contentWindow;
     const steps = [];
-    const bad0 = preflight(f, spec);
+    const owner = currentKey, paneUrl = S.pane.url, bad0 = await preflight(f, spec); // 계정·화면은 확인창 전에 적는다(기다리는 동안 바뀌면 아래 live()가 멈춘다)
     if (bad0) return [{name: '사전점검', keep: 1, ok: false, detail: bad0}];
-    const owner = currentKey, paneUrl = S.pane.url;
     const m = spec.meta || {};
     const classification = ['open', 'urgent', 'sec', 'docKind', 'binder'].filter(k => typeof m[k] === 'string' && m[k].trim());
     const labels = {open: '공개여부', urgent: '긴급여부', sec: '보안여부', docKind: '문서구분', binder: '기록물철'};

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import * as DRAFT_R from '../src/live/briefing.mjs';
 
 const read = f => fs.readFileSync(new URL(`../src/live/wc/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 // Top-level fragment functions are indented 2 spaces and end at the first "\n  }\n"; one-line consts end at the line break.
@@ -120,12 +121,12 @@ test('fillAttendanceForm: an already open application is not overwritten without
 });
 
 // ---- draft preflight ----
-const DRAFT = [pick('19-draft-engine.js', 'const dlgOf ='), pick('19-draft-engine.js', 'const allDlgs ='), pick('19-draft-engine.js', 'function preflight('), pick('19-draft-engine.js', 'async function fillDraft(')];
-function draftEnv({title = '', body = '', filled, answers: a = []}) {
+const DRAFT = [pick('19-draft-engine.js', 'const dlgOf ='), pick('19-draft-engine.js', 'const allDlgs ='), pick('19-draft-engine.js', 'async function preflight('), pick('19-draft-engine.js', 'async function fillDraft(')];
+function draftEnv({title = '', body = '', filled, base, answers: a = [], ask}) {
   const input = {value: title};
   const ctrl = {GetFieldText: () => body, PutFieldText: spy()};
-  const f = {contentWindow: {__wcFilled: filled}, contentDocument: {querySelectorAll: () => [], querySelector: s => (/hwpBuild/.test(s) ? {contentWindow: {HwpCtrl: ctrl}} : /제목/.test(s) ? input : null)}};
-  const g = {confirm: answers(a), installGuard: spy(), setNative: spy(), AUTO: {running: false, blocked: []}, window: {addEventListener() {}}, setTimeout() {}, wait: async () => {}};
+  const f = {contentWindow: {__wcFilled: filled, __wcBase: base}, contentDocument: {querySelectorAll: () => [], querySelector: s => (/hwpBuild/.test(s) ? {contentWindow: {HwpCtrl: ctrl}} : /제목/.test(s) ? input : null)}};
+  const g = {R: DRAFT_R, currentKey: 'u1', S: {pane: {url: ''}}, ...(ask ? {askConfirm: ask} : {}), confirm: answers(a), installGuard: spy(), setNative: spy(), AUTO: {running: false, blocked: []}, window: {addEventListener() {}}, setTimeout() {}, wait: async () => {}};
   return {g, f, input, ctrl, api: run(g, DRAFT, '{preflight, fillDraft}')};
 }
 const SPEC = {title: '새 기안', meta: {}, body: {text: '1. 새 본문\r\n2. 둘째 줄', lines: ['1. 새 본문', '2. 둘째 줄'], hang: [false, false]}};
@@ -139,19 +140,58 @@ test('preflight asks before replacing an existing HWP body with a new one; decli
   assert.equal(t.input.value, '');
 });
 
-test('preflight keeps existing protections and stays quiet on a fresh or identical form', () => {
+test('preflight keeps existing protections and stays quiet on a fresh or identical form', async () => {
   const fresh = draftEnv({});
-  assert.equal(fresh.api.preflight(fresh.f, SPEC), '');
+  assert.equal(await fresh.api.preflight(fresh.f, SPEC), '');
   assert.equal(fresh.g.confirm.calls.length, 0, 'fresh form: no prompt');
   const noBody = draftEnv({body: '내 본문', answers: [false]});
-  assert.notEqual(noBody.api.preflight(noBody.f, {...SPEC, body: null}), '');
+  assert.notEqual(await noBody.api.preflight(noBody.f, {...SPEC, body: null}), '');
   const typedTitle = draftEnv({title: '내가 쓴 제목', answers: [false]});
-  assert.notEqual(typedTitle.api.preflight(typedTitle.f, SPEC), '');
+  assert.notEqual(await typedTitle.api.preflight(typedTitle.f, SPEC), '');
   const again = draftEnv({title: '새 기안', body: '1. 새 본문\r2. 둘째 줄'});
-  assert.equal(again.api.preflight(again.f, SPEC), '');
+  assert.equal(await again.api.preflight(again.f, SPEC), '');
   assert.equal(again.g.confirm.calls.length, 0);
   const refill = draftEnv({title: '새 기안', filled: 1, answers: [false]});
-  assert.notEqual(refill.api.preflight(refill.f, SPEC), '');
+  assert.notEqual(await refill.api.preflight(refill.f, SPEC), '');
+});
+
+test('v1.52 preflight: the form sample text of a window the assistant just opened is not asked about', async () => {
+  const tpl = draftEnv({body: '1. 관련:\n2. 내용', base: {title: '', body: '1. 관련:\n2. 내용'}});
+  assert.equal(await tpl.api.preflight(tpl.f, SPEC), '');
+  assert.equal(tpl.g.confirm.calls.length, 0);
+  // 양식 예시 글에서 한 글자라도 바뀌었으면(사람이 고침) 다시 묻는다
+  const edited = draftEnv({body: '1. 관련: 내가 쓴 근거\n2. 내용', base: {title: '', body: '1. 관련:\n2. 내용'}, answers: [false]});
+  assert.equal(await edited.api.preflight(edited.f, SPEC), DRAFT_R.DRAFT_OVERWRITE_CANCELLED);
+  // 비서가 채운 적이 있는 창은 처음 값이 남아 있어도 늘 묻는다(저장하지 않은 초안일 수 있음)
+  const filled = draftEnv({title: '지난 운영계획', body: '1. 지난 본문', filled: 1, base: {title: '지난 운영계획', body: '1. 지난 본문'}, answers: [false]});
+  assert.notEqual(await filled.api.preflight(filled.f, SPEC), '');
+});
+
+test('v1.52 preflight: the in-app dialog says what is in the window and what will be lost', async () => {
+  const seen = [];
+  const t = draftEnv({title: '2026년 사업 운영계획', body: '1. 관련입니다.\n2. 다음과 같이 운영합니다.', filled: 1, ask: async (...a) => { seen.push(a); return false; }});
+  assert.equal(await t.api.preflight(t.f, SPEC), DRAFT_R.DRAFT_OVERWRITE_CANCELLED);
+  assert.equal(t.g.confirm.calls.length, 0, 'native confirm is not used when the app dialog exists');
+  const [title, msg, ok, danger] = seen[0];
+  assert.equal(title, '기안 창의 내용을 바꿀까요?');
+  assert.match(msg, /비서가 앞서 채운 초안/);
+  assert.match(msg, /지금 제목: 2026년 사업 운영계획/);
+  assert.match(msg, /지금 본문: 2줄 · 첫 줄 "1\. 관련입니다\."/);
+  assert.match(msg, /넣을 제목: 새 기안/);
+  assert.match(msg, /임시저장/);
+  assert.equal(ok, '바꿔 넣기'); assert.equal(danger, true);
+  const yes = draftEnv({body: '사용자가 쓴 본문', ask: async () => true});
+  assert.equal(await yes.api.preflight(yes.f, SPEC), '');
+});
+
+test('v1.52 preflight (검토 반영): 사람이 입력한 표시가 있으면 양식 예시로 보지 않고, 확인창 동안 바뀐 내용은 덮어쓰지 않는다', async () => {
+  const typed = draftEnv({body: '1. 관련:\n2. 내용', base: {title: '', body: '1. 관련:\n2. 내용'}, answers: [false]});
+  typed.g.S.pane.dirty = true;
+  assert.equal(await typed.api.preflight(typed.f, SPEC), DRAFT_R.DRAFT_OVERWRITE_CANCELLED, 'dirty 창은 base를 믿지 않고 묻는다');
+  const changed = draftEnv({body: '사용자가 쓴 본문', ask: async () => { changed.input.value = '확인창 보는 동안 쓴 제목'; return true; }});
+  assert.equal(await changed.api.preflight(changed.f, SPEC), DRAFT_R.DRAFT_OVERWRITE_CHANGED);
+  const thrown = draftEnv({body: '사용자가 쓴 본문', ask: async () => { throw new Error('overlay busy'); }});
+  assert.equal(await thrown.api.preflight(thrown.f, SPEC), DRAFT_R.DRAFT_OVERWRITE_CANCELLED, '확인창 오류는 취소로 본다');
 });
 
 // ---- mail reply autofill ----

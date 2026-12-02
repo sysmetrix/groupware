@@ -99,6 +99,15 @@
     return best ? best.d : null;
   }
 
+  // 지시에서 넣은 값을 창 위에 한 줄로 알린다(넣은 칸, 지난 값을 바꾼 칸, 넣지 못한 값)
+  function planHintNote(sk) {
+    if (!sk) return '';
+    const parts = [];
+    if (sk.filled && sk.filled.length) parts.push(`지시에서 읽은 ${sk.filled.join('·')}을(를) 본문에 넣었습니다.`);
+    for (const n of sk.notes || []) if (/지시한 값|넣을 칸이 없어/.test(n)) parts.push(n);
+    return parts.length ? parts.join(' ') + ' 맞는지 확인하세요.' : '';
+  }
+
   async function askPlanDraft() {
     closeOverlay();
     S.paletteOpen = true;
@@ -115,12 +124,17 @@
         }
       } catch {}
     }
-    const st = {kind: '운영', project: '', title: '', srcId: '', keepContent: true, binder: '', binderSrc: '', bodyText: '', bodyTouched: false, loadingSrc: false};
+    // AI 업무 지시창에서 왔으면(1분 안) 지시문의 사업명·일시·장소·대상·참가비·예산을 읽어 둔다. 한 번 쓰면 지운다.
+    const hint = S.planHint && Date.now() - S.planHint.at < 60000 && typeof R === 'object' && R && typeof R.planValuesFromText === 'function' ? R.planValuesFromText(S.planHint.text) : null;
+    S.planHint = null;
+    const hintVals = hint && Object.keys(hint).some(k => k !== 'name') ? hint : null;
+    const st = {kind: '운영', project: '', title: hint && hint.name ? `${year}년『${hint.name}』` : '', srcId: '', keepContent: true, binder: '', binderSrc: '', bodyText: '', bodyTouched: false, loadingSrc: false};
     const buildBody = () => {
       const pool = planDocPool(st.kind === '참가');
       const src = pool.find(d => d.id === st.srcId) || null;
       const fullTitle = st.title.trim() ? (/계획(\(안\))?$/.test(st.title.trim()) ? st.title.trim() : `${st.title.trim()} ${st.kind}계획`) : `${year}년 사업 ${st.kind}계획`;
-      const sk = R.buildPlanSkeleton(typeof patModel === 'function' ? patModel() : null, {title: fullTitle, sourceDoc: src && src.body ? src : null, keepContent: st.keepContent});
+      let sk = R.buildPlanSkeleton(typeof patModel === 'function' ? patModel() : null, {title: fullTitle, sourceDoc: src && src.body ? src : null, keepContent: st.keepContent});
+      if (sk && hintVals && typeof R.applyPlanValues === 'function') { sk = R.applyPlanValues(sk, hintVals); st.hintNote = planHintNote(sk); }
       return {sk, src, fullTitle};
     };
 
@@ -179,6 +193,7 @@
           + `</div>`
           + `<div class="pl-preview">`
           + `<div class="pl-prev-bar"><div class="pl-prev-title"><span class="pl-lbl">기안 본문 미리보기 · 직접 수정</span><span class="pl-badge muted" id="plBodyStats">${lines.length}줄${hangCnt ? ` · 내어쓰기 ${hangCnt}줄` : ''}</span></div><div class="pl-prev-acts"><button type="button" class="btn sm ghost" data-pl-act="format">서식 정리</button><button type="button" class="btn sm ghost" data-pl-act="rebuild">참고 계획서로 다시 채우기</button></div></div>`
+          + (st.hintNote && !st.bodyTouched ? `<div class="muted" id="plHint" role="status" style="font-size:12.5px;margin:4px 0 6px">${esc(st.hintNote)}</div>` : '')
           + `<div class="pl-paper"><textarea class="pl-textarea" id="plBody" spellcheck="false">${esc(st.bodyText)}</textarea></div>`
           + `<div class="pl-prev-foot">긴 항목(가. 나. …)은 기안 반영 시 한글 96pt 내어쓰기·왼쪽 정렬이 자동 적용됩니다.</div>`
           + `</div>`

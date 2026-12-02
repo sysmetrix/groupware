@@ -1103,6 +1103,103 @@ export function buildPlanSkeleton(model, {title = '', sourceDoc = null, keepCont
   return {lines: out, text: out.join('\r\n'), hang, basis: best.e.title, refCopied: !!refLine};
 }
 
+// 지시문에서 계획서 칸에 넣을 값(일시·장소·대상·인원·참가비·예산)을 읽는다. 확실한 표현만 읽고, 모르면 비워 둔다.
+// 예) "12월 10일 오후 2시~4시 청소년센터 강당에서 『OO캠프』 운영계획 기안해 줘. 대상 중학생 30명, 참가비 무료"
+export function planValuesFromText(text) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  const out = {};
+  if (!t) return out;
+  // 값 뒤에 붙은 지시 동사만 떼어 낸다. 낱말 첫머리(해운대, 해양)는 건드리지 않도록 앞에 띄어쓰기가 있는 동사꼴만 본다.
+  const cut = v => String(v || '').replace(/\s+(?:(?:운영|진행|개최|실시)(?:하|해|합|할|예정|함)|기안|작성|만들|써\s*줘|써\s*주세요|해\s*줘|해\s*주세요|부탁).*$/, '').replace(/으로$/, '').replace(/[\s,，.。]+$/, '').trim();
+  const nm = t.match(/[『「“"]([^』」”"]{2,40})[』」”"]/);
+  if (nm) out.name = nm[1].trim();
+  // 날짜: 앞뒤가 숫자가 아니어야 한다(전화번호·3-5학년 제외). '-'는 연도가 있을 때만 날짜 구분으로 본다.
+  const DATE = String.raw`(?<![\d.\-/])(?:\d{4}\s*(?:년|[.\-/])\s*\d{1,2}\s*(?:월|[.\-/])|\d{1,2}\s*(?:월|[./]))\s*\d{1,2}(?!\d|\s*(?:차|시간|배|%))\s*일?(?:\s*\([월화수목금토일]\))?`;
+  const TIME = String.raw`(?:(?:오전|오후)\s*)?\d{1,2}(?::\d{2}|\s*시(?:\s*(?:\d{1,2}\s*분|반))?)`;
+  const RANGE = String.raw`(?:\s*(?:~|-|부터)\s*(?:${DATE}\s*)?(?:${TIME})?(?:\s*까지)?)?`;
+  const labeled = t.match(/(?:운영|교육|행사)?일시\s*(?:는|은|:|：)\s*([^,，\n]+)/);
+  const dm = labeled ? null : t.match(new RegExp(`${DATE}(?:\\s*${TIME})?${RANGE}`));
+  if (labeled) out.when = cut(labeled[1]);
+  else if (dm && (() => { const n = dm[0].replace(/^\d{4}\s*(?:년|[.\-/])\s*/, '').match(/(\d{1,2})\s*(?:월|[.\-/])\s*(\d{1,2})(?!\d)/); return n && +n[1] >= 1 && +n[1] <= 12 && +n[2] >= 1 && +n[2] <= 31; })()) out.when = dm[0].replace(/\s*(?:부터)\s*/, '~').replace(/\s*까지$/, '').replace(/\s*~\s*/g, '~').trim();
+  const pl = t.match(/(?:운영|교육|행사)?장소\s*(?:(?:는|은|:|：)\s*|\s+(?![을를이가도는은]))([^,，.。\n]+)/);
+  if (pl) { const v = cut(pl[1]); if (v && !/(?:해|하|해서|줘|주세요|할|함)(?:\s|$)/.test(v)) out.place = v; } // '장소 섭외해 줘'는 장소 값이 아니다
+  else {
+    for (const seg of t.split(/[,，.。]/)) {
+      const m = seg.match(/^(.*?)에서(?:\s|$)/);
+      if (!m) continue;
+      let v = m[1].replace(new RegExp(`^.*(?:${DATE}|${TIME})${RANGE}\\s*`), '').replace(/^.*[』」”"]\s*/, '').trim();
+      v = v.split(' ').slice(-3).join(' ');
+      if (v && v.length <= 30 && !/계획|기안/.test(v)) { out.place = v; break; }
+    }
+  }
+  const tg = t.match(/(?:참여대상|참가대상|대상|참가자)\s*(?:는|은|:|：)?\s*([^,，.。\n]+)/);
+  if (tg) { const v = cut(tg[1]).replace(/\s*\d+\s*명.*$/, '').trim(); if (v) out.target = v; }
+  // 인원: 대상·인원 말 뒤의 'N명'을 먼저 보고, 없으면 'N명의'(예: 2명의 강사)가 아닌 첫 'N명'
+  const pp = t.match(/(?:인원|정원|대상|참가자|참여자)[^,，.。]*?(\d{1,4})\s*명(?!\s*의)/) || t.match(/(?<![\d,])(\d{1,4})\s*명(?!\s*의)/);
+  if (pp) out.people = `${pp[1]}명`;
+  const fee = t.match(/참가비\s*(?:는|은|:|：)?\s*(무료|없음|없이|[\d,]+\s*(?:만\s*)?원)/);
+  if (fee) out.fee = /없/.test(fee[1]) ? '없음' : fee[1].replace(/\s+/g, '');
+  const bg = t.match(/(?:소요\s*예산|예산)\s*(?:는|은|:|：)?\s*([\d,]+\s*(?:만\s*)?원)/);
+  if (bg) out.budget = bg[1].replace(/\s+/g, '');
+  return out;
+}
+const PLAN_VALUE_LABEL = {when: '일시', place: '장소', target: '대상', people: '인원', fee: '참가비', budget: '소요예산'};
+// 계획서 뼈대(buildPlanSkeleton 결과)의 '  가. 운영일시: ' 같은 칸에 값을 넣는다. 지난 문서에서 이어받은 값이 있으면 지시 값으로 바꾸고 알린다.
+// 넣을 칸이 없는 참가비는 대상·인원 칸 뒤에 새 칸으로 넣고 항목 부호(가나다)를 다시 매긴다. 나머지 넣지 못한 값은 notes로 돌려준다.
+export function applyPlanValues(sk, values = {}) {
+  if (!sk || !Array.isArray(sk.lines)) return sk;
+  const ITEM = /^ {2}([가-힣]|\d{1,2})\.\s+([^:：]+[:：])(.*)$/;
+  const RX = {when: /일\s*시|기\s*간|일\s*정/, place: /장\s*소/, target: /대\s*상|참\s*가\s*자|참\s*여\s*자/, people: /인\s*원/, fee: /참\s*가\s*비/, budget: /예\s*산|소\s*요/};
+  const kindOf = l => { const m = l.match(ITEM); if (!m) return ''; const lb = m[2]; return RX.fee.test(lb) ? 'fee' : RX.people.test(lb) ? 'people' : Object.keys(RX).find(k => RX[k].test(lb)) || ''; };
+  const lines = [...sk.lines], filled = [], replaced = [], notes = [];
+  const put = (i, v) => { const m = lines[i].match(ITEM); lines[i] = `  ${m[1]}. ${m[2].trim()} ${v}`; return m[3].trim(); };
+  for (const k of Object.keys(PLAN_VALUE_LABEL)) {
+    let v = values[k]; if (!v) continue;
+    let i = lines.findIndex(l => kindOf(l) === k);
+    if (k === 'people' && i < 0) { i = lines.findIndex(l => kindOf(l) === 'target'); if (i >= 0) { const old = lines[i].match(ITEM)[3].trim(); v = old ? `${old} ${v}` : v; } }
+    if (k === 'fee' && i < 0) {
+      const at = lines.map((l, n) => (/target|people/.test(kindOf(l)) ? n + 1 : 0)).reduce((a, b) => Math.max(a, b), 0) || lines.findIndex(l => kindOf(l) === 'budget');
+      if (at > 0) { lines.splice(at, 0, `  가. 참 가 비: ${v}`); let n = 0; for (let j = 0; j < lines.length; j++) { const m = lines[j].match(ITEM); if (m && /^[가-힣]$/.test(m[1])) lines[j] = `  ${ordKo(n++)}. ${m[2].trim()}${m[3]}`; } filled.push('참가비'); continue; }
+    }
+    if (i < 0) { notes.push(`${PLAN_VALUE_LABEL[k]} ${v}은(는) 넣을 칸이 없어 넣지 않았습니다.`); continue; }
+    (put(i, v) && k !== 'people' ? replaced : filled).push(PLAN_VALUE_LABEL[k]);
+  }
+  if (replaced.length) notes.push(`지난 계획서의 ${replaced.join('·')} 값을 지시한 값으로 바꿨습니다.`);
+  const hang = lines.map(l => /^ {2}(?:[가-하]|\d{1,2})\.\s/.test(l) && textWidthPt(l) > HANG_LIMIT_PT);
+  return {...sk, lines, text: lines.join('\r\n'), hang, filled, replaced, notes: [...(sk.notes || []), ...notes]};
+}
+
+// 기안 창에 이미 글이 있을 때 자동 기입 전에 물어야 하는지 정한다.
+// base: 비서가 기안 창을 새로 열었을 때 양식이 처음 가진 제목·본문. 그대로이면(양식의 예시 글) 묻지 않는다.
+// filled: 이 창에 비서가 이미 채운 적이 있으면 그 시각. 저장하지 않은 초안일 수 있으므로 늘 묻는다.
+export function draftOverwriteCheck({curTitle = '', curBody = '', newTitle = '', newBody = '', filled = false, base = null} = {}) {
+  const norm = v => String(v || '').replace(/\r\n?/g, '\n').trim();
+  const ct = norm(curTitle), cb = norm(curBody), nb = norm(newBody);
+  const differs = (ct && ct !== norm(newTitle)) || (cb && cb !== nb);
+  const any = !!(ct || cb);
+  if (filled) return {ask: any, reason: any ? 'filled' : ''};
+  if (!differs) return {ask: false, reason: ''};
+  if (base && norm(base.title) === ct && norm(base.body) === cb) return {ask: false, reason: 'template'};
+  return {ask: true, reason: 'typed'};
+}
+// 덮어쓰기 확인창의 제목과 설명. 지금 창에 무엇이 있고, 바꾸면 무엇이 사라지는지 적는다(그룹웨어 글자는 화면에서 이스케이프).
+export function draftOverwriteMessage({curTitle = '', curBody = '', newTitle = '', reason = 'typed'} = {}) {
+  const lines = String(curBody || '').replace(/\r\n?/g, '\n').split('\n').map(l => l.trim()).filter(Boolean);
+  const clip = (v, n) => { const a = [...String(v || '')]; return a.length > n ? a.slice(0, n).join('') + '…' : a.join(''); };
+  const who = reason === 'filled' ? '비서가 앞서 채운 초안이 저장되지 않은 채 기안 창에 남아 있습니다.' : '기안 창에 이미 입력된 내용이 있습니다.';
+  const msg = [
+    who,
+    `지금 제목: ${clip(String(curTitle || '').trim(), 60) || '(비어 있음)'}`,
+    `지금 본문: ${lines.length ? `${lines.length}줄 · 첫 줄 "${clip(lines[0], 40)}"` : '(비어 있음)'}`,
+    `넣을 제목: ${clip(String(newTitle || '').trim(), 60) || '(바꾸지 않음)'}`,
+    '',
+    '바꾸면 지금 내용은 사라집니다. 남겨야 하면 [취소]를 누르고 그룹웨어에서 먼저 임시저장하세요. 비서는 저장하지 않습니다.',
+  ].join('\n');
+  return {title: '기안 창의 내용을 바꿀까요?', message: msg, okLabel: '바꿔 넣기'};
+}
+export const DRAFT_OVERWRITE_CANCELLED = '덮어쓰지 않았습니다. 기안 창의 지금 내용은 그대로 두었습니다. 저장하거나 닫은 뒤 다시 실행하세요.';
+export const DRAFT_OVERWRITE_CHANGED = '확인하는 동안 기안 창의 내용이 바뀌어 덮어쓰지 않았습니다. 지금 내용은 그대로 두었습니다. 다시 실행하세요.';
+
 // ---------------------------------------------------------------------------
 // 지급 문서 패턴: 계획서 -> 지급 건의(일반기안문) -> 지출결의서(기안포함)  /  계획서 -> 물품매입품의서 -> 지출결의서(기안미포함)
 // ---------------------------------------------------------------------------

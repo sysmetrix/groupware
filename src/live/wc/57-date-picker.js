@@ -127,37 +127,6 @@
     dpOpen(l.dataset.open, next.slice(0, 7), next);
   }
 
-  // 날짜+시각 칸(근태 신청 등): 날짜는 같은 달력, 시각은 10분 단위 고르기. 값은 숨은 input(id)에 YYYY-MM-DDTHH:MM으로 두고,
-  // 둘 중 하나를 바꾸면 합친 값을 넣고 change를 보낸다(16번 조각 change 처리기가 data-dt를 보고 dtCompose를 부른다).
-  function dpTimes(cur) {
-    const out = [];
-    for (let m = 0; m < 1440; m += 10) out.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
-    if (/^\d{2}:\d{2}$/.test(cur || '') && !out.includes(cur)) { out.push(cur); out.sort(); }
-    return out;
-  }
-  function dateTimeField(id, value, label, opt = {}) {
-    const v = String(value || ''), d = dpIso(v.slice(0, 10)), t = /^\d{2}:\d{2}$/.test(v.slice(11, 16)) ? v.slice(11, 16) : '';
-    const date = dateField(id + '_d', d, label, {clear: !!opt.clear, minOf: opt.minOf ? opt.minOf + '_d' : '', empty: opt.empty || '날짜 선택'}).replace('<input type="hidden"', `<input type="hidden" data-dt="${esc(id)}"`);
-    const time = `<label for="${esc(id)}_t" class="vh">${esc(label)} 시각</label><select class="inp dt-time" id="${esc(id)}_t" data-dt="${esc(id)}">${opt.clear ? `<option value=""${t ? '' : ' selected'}>시각</option>` : ''}${dpTimes(t).map(x => `<option value="${x}"${x === t ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
-    return `<div class="dt-field" role="group" aria-label="${esc(label)}"><input type="hidden" id="${esc(id)}" value="${d ? esc(d + 'T' + (t || '09:00')) : ''}">${date}${time}</div>`;
-  }
-  function dtCompose(id) {
-    const out = $('#' + id), d = dpIso(($('#' + id + '_d') || {}).value), sel = $('#' + id + '_t');
-    if (!out) return;
-    let t = (sel && sel.value) || '';
-    if (d && !t) { t = '09:00'; if (sel) sel.value = t; }
-    const next = d ? `${d}T${t}` : '';
-    if (out.value === next) return;
-    out.value = next;
-    out.dispatchEvent(new Event('change', {bubbles: true, composed: true}));
-  }
-  // 코드에서 합친 값을 바꾼 뒤 날짜 버튼과 시각 고르기를 맞춘다
-  function dateTimeSync(id) {
-    const v = String(($('#' + id) || {}).value || ''), di = $('#' + id + '_d'), sel = $('#' + id + '_t');
-    if (di) { di.value = dpIso(v.slice(0, 10)); dateFieldSync(id + '_d'); }
-    const t = v.slice(11, 16);
-    if (sel) { if (t && ![...sel.options].some(o => o.value === t)) sel.add(new Option(t, t)); sel.value = t || (sel.options[0] ? sel.options[0].value : ''); }
-  }
 
   HOME_ACTS.dpOpen = el => { if (!el.disabled) dpOpen(el.dataset.id); };
   HOME_ACTS.dpMonth = el => { if (!el.disabled) dpOpen(el.dataset.id, el.dataset.v); };
