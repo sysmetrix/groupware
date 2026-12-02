@@ -65,58 +65,44 @@
     return out;
   }
 
-  // 아직 학습하지 않은 내 결재문서를 읽어 패턴을 보강한다 (처음 1회는 시간이 걸리므로 백그라운드로 진행)
-  async function learnPatterns({limit = 30, budgetMs = 100000, conc = 3, quiet = true} = {}) {
+  // 아직 학습하지 않은 내 결재문서를 읽어 패턴을 보강한다 (onlyPlanReport=true면 일반기안문 계획·결과보고만 우선 대상)
+  async function learnPatterns({limit = 30, budgetMs = 100000, conc = 4, quiet = true, onlyPlanReport = false} = {}) {
     if (learning) return learning;
     learning = (async () => {
       let done = 0;
       try {
         reportLearning({phase: 'listing', done: 0, errors: 0, total: null});
-        const sub = await GW.submittedRange({days: 365, size: 400});
-        const have = patLoad().docs;
-    const fresh = sub.docs.filter(d => !HR_FORMS.test(d.tiKeyCode) && !have[d.docId]);
-    const todo = fresh.slice(0, limit)
-      .map(d => ({id: d.docId, ti: d.tiKeyCode, title: d.title, form: d.form, docNo: d.docNo, date: d.date}));
-    const total = todo.length;
-    reportLearning({phase: 'reading', done: 0, errors: 0, total});
-    if (!todo.length) return {done: 0, errors: 0, left: 0};
-    if (!quiet) toast(`내 기안 패턴을 학습하는 중입니다 (${todo.length}건)…`);
-    const t0 = Date.now();
-    let errors = 0;
-    const worker = async () => {
-      while (todo.length && Date.now() - t0 < budgetMs) {
-        const r = await readDocPattern(todo.shift());
-        if (!r.err) { patSaveDoc(r); done++; } else errors++;
-        reportLearning({phase: 'reading', done, errors, total});
-      }
-    };
-    await Promise.all(Array.from({length: conc}, worker));
-    return {done, errors, left: fresh.length - done - errors};
-  } catch (e) { logError('learnPatterns', e.message); return {done, errors: 1, errMsg: e.message}; }
-  })().finally(() => { learning = null; });
-  return learning;
+        const sub = await GW.submittedRange({days: 365, size: 400}), have = patLoad().docs;
+        const planReports = sub.docs.filter(d => /^일반기안문/.test(d.form || '') && /(계획|결과보고)/.test(d.title || ''));
+        const subMap = {}; for (const d of planReports) subMap[d.docId] = {id: d.docId, ti: d.tiKeyCode, title: d.title, form: d.form, docNo: d.docNo, date: d.date, unlearned: true};
+        getPendingPlansList.sub = subMap;
+        const base = onlyPlanReport ? [...planReports.filter(d => /결과보고/.test(d.title || '')), ...planReports.filter(d => !/결과보고/.test(d.title || ''))] : sub.docs.filter(d => !HR_FORMS.test(d.tiKeyCode));
+        const fresh = base.filter(d => !have[d.docId]);
+        const todo = fresh.slice(0, limit).map(d => ({id: d.docId, ti: d.tiKeyCode, title: d.title, form: d.form, docNo: d.docNo, date: d.date}));
+        const total = todo.length;
+        reportLearning({phase: 'reading', done: 0, errors: 0, total});
+        if (!todo.length) return {done: 0, errors: 0, left: 0};
+        if (!quiet) toast(`내 기안 패턴을 학습하는 중입니다 (${todo.length}건)…`);
+        const t0 = Date.now(); let errors = 0;
+        const worker = async () => { while (todo.length && Date.now() - t0 < budgetMs) { const r = await readDocPattern(todo.shift()); if (!r.err) { patSaveDoc(r); done++; } else errors++; reportLearning({phase: 'reading', done, errors, total}); } };
+        await Promise.all(Array.from({length: conc}, worker));
+        return {done, errors, left: fresh.length - done - errors};
+      } catch (e) { logError('learnPatterns', e.message); return {done, errors: 1, errMsg: e.message}; }
+    })().finally(() => { learning = null; });
+    return learning;
   }
 
   // ---------- 결과보고 대상(미작성 계획서) 선별 ----------
   function getPendingPlansList(lr = {}) {
-    const allDocs = Object.values(patLoad().docs);
-    const docs = allDocs.filter(d => d.binder && !/^접수문서/.test(d.binder) && /^일반기안문/.test(d.form || ''));
-    const plans = docs.filter(d => /계획(\(안\)|\(변경\))?$/.test(String(d.title).trim()) && !/결과/.test(d.title));
+    const learnedMap = patLoad().docs, allLearned = Object.values(learnedMap), mergedMap = {...(getPendingPlansList.sub || {}), ...learnedMap};
+    const docs = Object.values(mergedMap).filter(d => /^일반기안문/.test(d.form || '') && (!d.binder || !/^접수문서/.test(d.binder)));
+    const plans = docs.filter(d => /계획(\(안\)|\(변경\))?$/.test(String(d.title).trim()) && !/결과/.test(d.title) && !/변경\s*(\(\d+차\))?\s*계획|계획\s*\(변경\)|계획\s*변경/.test(d.title));
     const reportedNos = new Set(), reportedCores = new Set();
     const core = t => R.patternTokens(R.planToResultTitle(t).replace(/\s*(운영|참가)?\s*결과보고.*$/, '')).join(' ');
-    for (const d of docs) {
-      if (!/결과보고/.test(d.title)) continue;
-      for (const r of d.refs || []) { const m = String(r).match(/^(\S+?)\(/); if (m) reportedNos.add(m[1]); }
-      reportedCores.add(core(d.title));
-    }
-    const pending = plans
-      .filter(p => !/변경\s*(\(\d+차\))?\s*계획|계획\s*\(변경\)|계획\s*변경/.test(p.title))
-      .filter(p => !reportedNos.has(p.docNo))
-      .map(p => ({...p, similarReport: !!core(p.title) && reportedCores.has(core(p.title))}))
-      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    pending.learnedCount = allDocs.length;
-    pending.learnErrors = (lr && lr.errors) || 0;
-    pending.learnLeft = (lr && lr.left) || 0;
+    for (const d of docs) { if (!/결과보고/.test(d.title)) continue; for (const r of d.refs || []) { const m = String(r).match(/^(\S+?)\(/); if (m) reportedNos.add(m[1]); } reportedCores.add(core(d.title)); }
+    const pending = plans.filter(p => !p.docNo || !reportedNos.has(p.docNo)).map(p => ({...p, similarReport: !!core(p.title) && reportedCores.has(core(p.title))})).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    pending.totalPlans = plans.length; pending.excludedCount = plans.length - pending.length; pending.learnedCount = allLearned.length;
+    pending.learnErrors = (lr && lr.errors) || 0; pending.learnLeft = (lr && lr.left) || 0;
     return pending;
   }
 
@@ -124,12 +110,12 @@
     if (gated('draftResult')) return;
     closeOverlay(); S.paletteOpen = true;
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg rpt-pick-dlg" data-stop="1" role="dialog" aria-label="결과보고 대상 계획서 선택">`
-      + `<div class="rpt-pick-head"><div><h2>결과보고 대상 계획서 선택</h2><div class="muted">계획서를 선택하면 기록물철·본문·참조문서를 이어받아 검토창을 엽니다.</div></div><button class="btn icon ghost" data-act="closeHelp" aria-label="닫기">${ic('x')}</button></div>`
-      + `<div class="rpt-pick-body"><div class="rpt-pick-tools"><input class="inp" id="planSearch" type="search" placeholder="계획서 제목·문서번호·기록물철 검색…" autocomplete="off"></div>`
-      + `<div id="planProgress" class="plan-progress" role="status" aria-live="polite"><div class="plan-progress-head"><span class="plan-progress-icon">${ic('doc')}</span><div><b id="planProgressTitle">문서 목록을 확인하고 있습니다</b><div id="planProgressDetail">저장된 결과를 먼저 보여 드리고 새 문서를 살펴봅니다.</div></div><span id="planElapsed" class="plan-elapsed">0초 경과</span></div><div class="plan-progress-track" role="progressbar" aria-label="문서 분석 진행 상태"><div id="planProgressFill" class="plan-progress-fill indeterminate"></div></div><div class="plan-progress-foot"><span id="planProgressCount">대상 문서 확인 중</span><span>문서별 처리 시간은 달라질 수 있습니다</span></div></div>`
+      + `<div class="rpt-pick-head"><div><h2>결과보고 대상 계획서 선택</h2><div class="muted">최근 1년 일반기안문 계획서를 바로 조회·검색합니다. 선택 시 기록물철·본문·참조문서를 이어받습니다.</div></div><button class="btn icon ghost" data-act="closeHelp" aria-label="닫기">${ic('x')}</button></div>`
+      + `<div class="rpt-pick-body"><div class="rpt-pick-tools"><input class="inp" id="planSearch" type="search" placeholder="계획서 제목·문서번호·기록물철 검색…" autocomplete="off"><label class="rpt-pick-toggle"><input type="checkbox" id="planHideSimilar"><span>유사 보고 제외</span></label></div>`
+      + `<div id="planProgress" class="plan-progress" role="status" aria-live="polite"><div class="plan-progress-head"><span class="plan-progress-icon">${ic('doc')}</span><div><b id="planProgressTitle">일반기안문 목록을 확인하고 있습니다</b><div id="planProgressDetail">저장된 결과를 먼저 보여 드리고 최근 1년 일반기안문을 조회합니다.</div></div><span id="planElapsed" class="plan-elapsed">0초 경과</span></div><div class="plan-progress-track" role="progressbar" aria-label="문서 분석 진행 상태"><div id="planProgressFill" class="plan-progress-fill indeterminate"></div></div><div class="plan-progress-foot"><span id="planProgressCount">대상 문서 확인 중</span><span>일반기안문 계획·결과보고만 분석합니다</span></div></div>`
       + `<div id="planPickerList" class="rpt-plan-list"></div></div>`
-      + `<div class="rpt-pick-foot"><span class="muted">결과보고 참조번호가 일치한 계획서는 제외됨</span><button class="btn sm" data-act="closeHelp">닫기 (Esc)</button></div></div></div>`;
-    const el = $('#planPickerList'), progressEl = $('#planProgress'), searchEl = $('#planSearch'), started = Date.now();
+      + `<div class="rpt-pick-foot"><span class="muted">결과보고 참조번호가 일치한 계획서는 자동 제외</span><button class="btn sm" data-act="closeHelp">닫기 (Esc)</button></div></div></div>`;
+    const el = $('#planPickerList'), progressEl = $('#planProgress'), searchEl = $('#planSearch'), hideSimEl = $('#planHideSimilar'), started = Date.now();
     const current = () => $('#planPickerList') === el && $('#planProgress') === progressEl;
     let lastLr = {}, lastLoading = true;
     function renderPlans(lr = {}, loading = false) {
@@ -137,22 +123,25 @@
       lastLr = lr; lastLoading = loading;
       const pending = getPendingPlansList(lr);
       const q = String(searchEl?.value || '').trim().toLowerCase();
-      const filtered = q ? pending.filter(p => `${p.title || ''} ${p.docNo || ''} ${p.binder || ''}`.toLowerCase().includes(q)) : pending;
-      if (!pending.length) { el.innerHTML = loading ? '<div class="plan-empty">저장된 대상이 없습니다. 새 문서를 확인하고 있습니다.</div>' : lr.errMsg ? `<div class="plan-empty">문서 목록을 확인하지 못해 저장된 ${pending.learnedCount || 0}건만 살펴보았습니다.</div>` : `<div class="empty"><div class="ill">${ic('check')}</div><b>현재 확인한 문서에서 대상을 찾지 못했습니다</b>학습한 ${pending.learnedCount || 0}건 기준입니다.${pending.learnErrors ? ` 일부 문서 ${pending.learnErrors}건은 읽지 못했습니다.` : ''}${pending.learnLeft ? ` 아직 분석하지 않은 문서 ${pending.learnLeft}건이 있습니다.` : ''}</div>`; return; }
-      if (!filtered.length) { el.innerHTML = '<div class="plan-empty">검색 조건과 일치하는 계획서가 없습니다.</div>'; return; }
+      const hideSim = !!(hideSimEl && hideSimEl.checked);
+      const filtered = pending.filter(p => (!hideSim || !p.similarReport) && (!q || `${p.title || ''} ${p.docNo || ''} ${p.binder || ''}`.toLowerCase().includes(q)));
+      if (!pending.length) { el.innerHTML = loading ? '<div class="plan-empty">저장된 대상이 없습니다. 새 문서를 확인하고 있습니다.</div>' : lr.errMsg ? `<div class="plan-empty">문서 목록을 확인하지 못해 저장된 ${pending.learnedCount || 0}건만 살펴보았습니다.</div>` : `<div class="empty"><div class="ill">${ic('check')}</div><b>현재 확인한 문서에서 대상을 찾지 못했습니다</b>일반기안문 계획서 ${pending.totalPlans || 0}건(학습 ${pending.learnedCount || 0}건) 기준입니다.${pending.learnErrors ? ` 일부 문서 ${pending.learnErrors}건은 읽지 못했습니다.` : ''}${pending.learnLeft ? ` 아직 본문 미확인 문서 ${pending.learnLeft}건이 있습니다.` : ''}</div>`; return; }
+      if (!filtered.length) { el.innerHTML = `<div class="plan-empty">검색 조건과 일치하는 계획서가 없습니다 (전체 후보 ${pending.length}건).</div>`; return; }
       const scrollTop = el.scrollTop, active = el.getRootNode().activeElement;
       const focusedPlan = el.contains(active) ? active.closest('[data-id]')?.dataset.id : null;
-      el.innerHTML = `<p class="plan-list-note">${loading ? '저장된 결과를 먼저 표시합니다. 추가 분석 중 결과가 바뀔 수 있으니 선택 전 확인하세요.' : `확인한 ${pending.learnedCount}건 기준${pending.learnLeft ? ` · 미분석 ${pending.learnLeft}건` : ''}${q ? ` · 검색 ${filtered.length}건` : ''}`}</p>` + (pending.learnErrors ? `<p role="status">일부 문서를 조회하지 못했습니다. 결과보고 유무를 원문에서 확인하세요.</p>` : '') + filtered.map(p => `<div class="rpt-plan-row" role="button" tabindex="0" data-act="selectPlanForResult" data-id="${esc(p.id)}"><div class="rpt-plan-main"><div class="rpt-plan-title">${esc(p.title)}${p.similarReport ? ' <span class="rpt-plan-warn">유사 보고 있음</span>' : ''}</div><div class="rpt-plan-meta"><span>${esc(p.docNo || '-')}</span><span>시행 ${esc((p.runday || '').replace(/^.*\((.*)\)$/, '$1') || String(p.date || '').slice(0, 10))}</span><span>${esc(p.binder || '-')}</span></div></div><span class="btn sm primary">작성</span></div>`).join('');
+      const scopeNote = loading ? '저장된 결과를 먼저 표시합니다. 추가 분석 중 결과가 바뀔 수 있으니 선택 전 확인하세요.' : `일반기안문 계획서 ${pending.totalPlans}건 중 후보 ${pending.length}건${pending.excludedCount ? ` (참조 연결 ${pending.excludedCount}건 제외)` : ''}${q || hideSim ? ` · 표시 ${filtered.length}건` : ''}`;
+      el.innerHTML = `<p class="plan-list-note">${scopeNote}</p>` + (pending.learnErrors ? `<p role="status">일부 문서를 조회하지 못했습니다. 결과보고 유무를 원문에서 확인하세요.</p>` : '') + filtered.map(p => `<div class="rpt-plan-row" role="button" tabindex="0" data-act="selectPlanForResult" data-id="${esc(p.id)}"><div class="rpt-plan-main"><div class="rpt-plan-title">${esc(p.title)}${p.similarReport ? ' <span class="rpt-plan-warn">유사 보고 있음</span>' : ''}${p.unlearned ? ' <span class="rpt-plan-tag">선택 시 본문 읽음</span>' : ''}</div><div class="rpt-plan-meta"><span>${esc(p.docNo || '-')}</span><span>시행 ${esc((p.runday || '').replace(/^.*\((.*)\)$/, '$1') || String(p.date || '').slice(0, 10))}</span><span>${esc(p.binder || '기록물철 선택 시 확인')}</span></div></div><span class="btn sm primary">작성</span></div>`).join('');
       el.scrollTop = scrollTop;
       if (focusedPlan) [...el.querySelectorAll('[data-id]')].find(item => item.dataset.id === focusedPlan)?.focus({preventScroll: true});
     }
     if (searchEl) searchEl.addEventListener('input', () => renderPlans(lastLr, lastLoading));
+    if (hideSimEl) hideSimEl.addEventListener('change', () => renderPlans(lastLr, lastLoading));
     function updateProgress(p) {
       if (!current() || !p || p.phase === 'listing') return;
       const completed = p.done + p.errors, elapsed = (Date.now() - started) / 1000, remaining = p.total - completed;
       const estimate = completed >= 3 && remaining > 0 ? ` · 약 ${Math.max(1, Math.ceil(elapsed * remaining / completed))}초 남음 (추정)` : '';
-      progressEl.querySelector('#planProgressTitle').textContent = '새 문서를 분석하고 있습니다';
-      progressEl.querySelector('#planProgressDetail').textContent = p.errors ? `읽지 못한 문서 ${p.errors}건은 제외하고 계속 확인합니다.` : '확인한 문서가 추가되면 아래 목록에 반영됩니다.';
+      progressEl.querySelector('#planProgressTitle').textContent = '일반기안문 계획·결과보고를 확인하고 있습니다';
+      progressEl.querySelector('#planProgressDetail').textContent = p.errors ? `읽지 못한 문서 ${p.errors}건은 제외하고 계속 확인합니다.` : '목록에 표시된 계획서는 지금 바로 선택할 수 있습니다.';
       progressEl.querySelector('#planProgressCount').textContent = `${completed} / ${p.total}건 처리${p.errors ? ` · 실패 ${p.errors}건` : ''}${estimate}`;
       const fill = progressEl.querySelector('#planProgressFill'), track = progressEl.querySelector('[role="progressbar"]');
       fill.classList.remove('indeterminate'); fill.style.width = `${p.total ? Math.round(completed / p.total * 100) : 100}%`;
@@ -167,7 +156,7 @@
       progressEl.querySelector('#planElapsed').textContent = `${Math.floor((Date.now() - started) / 1000)}초 경과`;
     }, 1000);
     let result;
-    try { result = await learnPatterns({limit: 12, budgetMs: 60000, quiet: true}); }
+    try { result = await learnPatterns({limit: 12, budgetMs: 60000, quiet: true, onlyPlanReport: true}); }
     catch (e) { result = {errors: 1, errMsg: e.message}; }
     clearInterval(timer); learningListeners.delete(updateProgress);
     if (!current()) return;
@@ -189,11 +178,11 @@
     if (!openUrl(url, {title})) return null; // 사용자가 이동을 취소함(같은 화면이어도): 입력 중인 화면에 값을 넣지 않는다
     S.pane.expanded = true;
     renderPane();
-    for (let i = 0; i < 40 && S.pane.url === url; i++) {
-      await wait(500);
+    for (let i = 0; i < 120 && S.pane.url === url; i++) {
       const f = $('#frame iframe');
       let d = null; try { d = f && f.contentDocument; } catch {}
-      if (d && d.querySelector('input[placeholder="제목을 입력해주세요"]') && d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl) { await wait(800); return f; }
+      if (d && d.querySelector('input[placeholder="제목을 입력해주세요"]') && d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl) { await wait(250); return f; }
+      await wait(150);
     }
     return null;
   }
@@ -549,13 +538,19 @@
   async function startResultFromPlan(planDocId) {
     if (gated('draftResult')) return;
     closeOverlay();
-    const plan = patLoad().docs[planDocId];
-    if (!plan) { toast('선택한 계획서 정보를 찾지 못했습니다.'); return; }
-    toast(`“${plan.title.slice(0, 24)}…” 결과보고를 준비하는 중…`);
     const owner = currentKey, ov = $('#overlay');
+    let plan = patLoad().docs[planDocId];
+    const subMeta = !plan && getPendingPlansList.sub ? getPendingPlansList.sub[planDocId] : null;
+    if (!plan && !subMeta) { toast('선택한 계획서 정보를 찾지 못했습니다.'); return; }
+    toast(`“${(plan || subMeta).title.slice(0, 24)}…” 결과보고를 준비하는 중…`);
     S.paletteOpen = true;
-    ov.innerHTML = '<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-label="관련 자료 조회"><h2>관련 자료 조회</h2><p>선택한 계획서와 연결된 자료를 찾습니다.</p><button class="btn" data-act="closeHelp">취소</button></div></div>';
+    ov.innerHTML = '<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-label="관련 자료 조회"><h2>관련 자료 조회</h2><p>선택한 계획서 본문과 연결된 자료를 찾습니다.</p><button class="btn" data-act="closeHelp">취소</button></div></div>';
     const loading = ov.firstElementChild;
+    if (!plan && subMeta) {
+      const loaded = await readDocPattern(subMeta);
+      if (owner !== currentKey || owner !== getUserKey() || ov.firstElementChild !== loading) return;
+      if (loaded && !loaded.err) { patSaveDoc(loaded); plan = loaded; } else plan = subMeta;
+    }
     const evidence = await resultEvidence(plan).catch(() => ({scope:'관련 자료 조회 실패. 직접 확인한 실적만 입력하세요.',sources:[],suggestions:[]}));
     if (owner !== currentKey || owner !== getUserKey() || ov.firstElementChild !== loading) return;
     const templates = Object.values(patLoad().docs).filter(x => x.body && /결과보고/.test(x.title) && x.id !== plan.id);

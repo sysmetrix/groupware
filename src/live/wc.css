@@ -1785,14 +1785,15 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .rpt-pick-head h2,.wc .rpt-review .rpt-head h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.02em;line-height:1.3}
 .wc .rpt-pick-head .muted{font-size:13px;margin-top:3px}
 .wc .rpt-pick-body{flex:1 1 auto;overflow-y:auto;padding:14px 22px 16px;display:grid;gap:12px;align-content:start}
-.wc .rpt-pick-tools .inp{height:38px;border-radius:9px;font-size:14px}
+.wc .rpt-pick-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.wc .rpt-pick-tools .inp{flex:1 1 240px;height:38px;border-radius:9px;font-size:14px}.wc .rpt-pick-toggle{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--fg-secondary);cursor:pointer;white-space:nowrap}
 .wc .rpt-plan-list{display:grid;gap:0}
 .wc .rpt-plan-row{display:flex;align-items:center;gap:12px;padding:11px 8px;border-bottom:1px solid var(--line);border-radius:8px;cursor:pointer;transition:background .12s}
 .wc .rpt-plan-row:hover{background:var(--sel)}
 .wc .rpt-plan-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .wc .rpt-plan-main{flex:1;min-width:0;display:grid;gap:3px}
 .wc .rpt-plan-title{font-size:14px;font-weight:600;color:var(--fg);line-height:1.4;overflow-wrap:anywhere}
-.wc .rpt-plan-warn{display:inline-flex;align-items:center;padding:1px 7px;margin-left:4px;border-radius:999px;background:var(--md-soft);color:var(--md);font-size:12px;font-weight:600}
+.wc .rpt-plan-warn,.wc .rpt-plan-tag{display:inline-flex;align-items:center;padding:1px 7px;margin-left:4px;border-radius:999px;font-size:12px;font-weight:600}
+.wc .rpt-plan-warn{background:var(--md-soft);color:var(--md)}.wc .rpt-plan-tag{background:var(--accent-soft);color:var(--accent-text)}
 .wc .rpt-plan-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--muted)}
 .wc .rpt-pick-foot,.wc .rpt-review .rpt-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 22px 15px;border-top:1px solid var(--line);background:var(--card);flex:0 0 auto;flex-wrap:wrap}
 .wc .rpt-review{width:min(1040px,95vw);max-height:92vh;padding:0;display:flex;flex-direction:column;overflow:hidden;border-radius:16px}
