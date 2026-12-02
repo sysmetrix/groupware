@@ -56,7 +56,7 @@
   check('추천 상세를 열어도 홈을 떠나지 않음', !!$('#hm') && !!pane1, '홈이 사라졌습니다');
   await closeAll();
   check('상세를 닫으면 추천 버튼으로 포커스가 돌아옴', root.activeElement?.dataset.act === 'homeNext', root.activeElement?.outerHTML?.slice(0,80));
-  const leaveStart = $('.hm3-core [data-act="quickAtt"][data-t="leave"]');
+  const leaveStart = $('.hmx-leave [data-act="quickAtt"][data-t="leave"]');
   click(leaveStart); const prep = await until(() => $('[role="dialog"][aria-label="근태 신청 준비"]'));
   check('홈에서 휴가 준비를 한 번에 시작', prep, '준비 창이 없습니다');
   click(prep && [...prep.querySelectorAll('button')].find(b=>text(b)==='취소')); await wait(200);
@@ -230,14 +230,14 @@
   check('내 예약마다 승인 여부(승인 대기·승인 완료·반려 등)가 표시됨', mineRows.length > 0 && mineRows.every(r => /승인 대기|승인 완료|예약 완료|반려|취소/.test(r)) && mineRows.some(r => /승인 대기/.test(r)), mineRows.join(' | ').slice(0, 200));
   check('예약 화면에 깨진 값 없음', !BAD.test(text(main())), (text(main()).match(BAD) || [])[0]);
 
-  // ---------- 핵심 4 다음 단계: 홈 '오늘 현황' 네 줄은 요약 한 줄과 주 동작 하나를 갖고, 줄을 누르면 그 메뉴로 간다 ----------
+  // ---------- 핵심 4 다음 단계: 홈 '오늘 현황' 세 줄(할 일·일정·근태)은 요약 한 줄과 주 동작 하나를 갖고, 줄을 누르면 그 메뉴로 간다. 예산 집행·연차는 카드(v1.47) ----------
   journey = '핵심 4 다음 단계';
   check('홈으로 돌아옴', await nav('home'), '메뉴가 선택되지 않았습니다');
-  const CORE = [['할 일', '할 일 열기', 'today'], ['일정·예약', '예약하기', 'calendar'], ['근태·연차', '휴가 신청 준비', 'attendance'], ['예산 집행', '지출결의 준비', 'budget']];
+  const CORE = [['할 일', '할 일 열기', 'today'], ['일정·예약', '예약하기', 'calendar'], ['근태', '근태 열기', 'attendance']];
   const coreRows = () => $$('.hm3-core .hm3-row');
   const coreKeys = () => coreRows().map(r => text(r.querySelector('.hm3-k'))).join('|');
-  await until(() => coreRows().length === 4 && coreRows().every(r => text(r.querySelector('.hm3-v')).length > 3), 8000);
-  check('오늘 현황이 할 일 · 일정·예약 · 근태·연차 · 예산 집행 네 줄로 보임', coreKeys() === CORE.map(c => c[0]).join('|'), coreKeys());
+  await until(() => coreRows().length === 3 && coreRows().every(r => text(r.querySelector('.hm3-v')).length > 3), 8000);
+  check('오늘 현황이 할 일 · 일정·예약 · 근태 세 줄로 보임', coreKeys() === CORE.map(c => c[0]).join('|'), coreKeys());
   for (const [k, act] of CORE) {
     const r = coreRows().find(x => text(x.querySelector('.hm3-k')) === k);
     const v = r && text(r.querySelector('.hm3-v')), b = r ? [...r.querySelectorAll('button')].filter(x => !x.classList.contains('hm3-go')) : [];
@@ -250,6 +250,14 @@
     const on = await until(() => $(`nav a[data-v="${v}"][aria-current="page"]`) && !$('#hm'), 3000);
     check(`'${k}' 줄을 누르면 ${k} 메뉴가 열림`, on, `지금 메뉴: ${text($('nav a[aria-current="page"]'))}`);
   }
+  // v1.47 홈 카드: 잔여 연차 고리, 내 담당사업 예산 집행률 카드(둘러보기는 담당사업이 없어 안내 상태), 자동화 카드는 홈에 없음
+  await nav('home');
+  const ringC = await until(() => $('.hmx-leave .hmx-ring .hmx-ring-c b'), 4000);
+  check('홈에 잔여 연차 고리 그림과 남은 연차가 보임', ringC && text(ringC).length > 1 && !BAD.test(text($('.hmx-leave'))), text($('.hmx-leave')).slice(0, 120));
+  check('홈에 내 담당사업 예산 집행률 카드가 있음', !!$('.hmx-budget') && !BAD.test(text($('.hmx-budget'))), text($('.hmx-budget')).slice(0, 120));
+  check('홈에 자동화 카드가 없음(관리는 설정)', !$('#hm .hm-auto-tog') && !$('#hm .hm-auto-l'), '홈에 자동화 카드가 남아 있습니다');
+  click($('.hmx-leave .hmx-lg'));
+  check('연차 범례를 누르면 근태·연차 화면이 열림', await until(() => $('nav a[data-v="attendance"][aria-current="page"]') && !$('#hm'), 3000), text($('nav a[aria-current="page"]')));
   // 주 동작: '휴가 신청 준비'는 여정 1에서 확인했다. 나머지 셋을 누른다(예약·지출결의는 준비 화면까지만 연다).
   await nav('home');
   click(await until(() => $('.hm3-core [data-act="homeOpenToday"]')));
@@ -260,7 +268,7 @@
   const mineAfter = await until(() => mineCount(), 6000);
   check('예약 버튼을 누르지 않았으므로 내 예약 건수가 그대로임', Number.isInteger(mineN) && mineAfter === mineN, `전 ${mineN}건 / 후 ${mineAfter}건`);
   await nav('home');
-  click(await until(() => $('.hm3-core [data-act="openPay"]')));
+  click(await until(() => $('.hmx-budget [data-act="openPay"]')));
   // 둘러보기에서는 지난 지급 문서 분석이 1분 가까이 걸린다(숨은 창으로 문서를 읽음). 창이 열리고 진행 중이거나 내용이 보이는지만 본다.
   const payDlg = await until(() => { const d = $('[role="dialog"][aria-label="지급 문서"]'); return d && /분석하고 있습니다|지출결의/.test(text(d)) ? d : null; }, 6000);
   check("'지출결의 준비'를 누르면 지급 문서 창이 열림", payDlg, text($('[role="dialog"]')).slice(0, 160) || '창이 열리지 않았습니다');

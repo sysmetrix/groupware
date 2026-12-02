@@ -11,7 +11,7 @@
     const v = R.homeBudgetCards(d.budgetProjects, d.elapsedPct, nameOf);
     const money = typeof R.homeMoneyShort === 'function' ? R.homeMoneyShort : x => String(x);
     const head = `<div class="hm-card-h"><h3 class="hm-card-k hm-today-k">내 담당사업 예산 집행률</h3>${v.empty ? '' : `<div class="hmx-seg" role="group" aria-label="보기 방식">${[['rate', '집행률'], ['left', '남은 예산']].map(([k, n]) => `<button type="button" class="${homeBudView === k ? 'on' : ''}" aria-pressed="${homeBudView === k}" data-act="homeBudView" data-v="${k}">${n}</button>`).join('')}</div>`}</div>`;
-    if (v.empty) return `<section class="hm-card hmx-card hmx-budget" aria-label="내 담당사업 예산 집행률">${head}<div class="hmx-empty"><p>아직 내 담당사업이 없습니다. 예산 집행의 재단 전체에서 맡은 사업에 별을 누르면 여기서 집행률을 바로 봅니다.</p><button type="button" class="ch-btn ch-btn-ghost" data-act="homeTile" data-v="budget">예산 집행 열기</button></div></section>`;
+    if (v.empty) return `<section class="hm-card hmx-card hmx-budget" aria-label="내 담당사업 예산 집행률">${head}<div class="hmx-empty"><p>아직 내 담당사업이 없습니다. 예산 집행의 재단 전체에서 맡은 사업에 별을 누르면 여기서 집행률을 바로 봅니다.</p><div class="hmx-foot"><button type="button" class="ch-btn ch-btn-ghost" data-act="homeTile" data-v="budget">예산 집행 열기</button><button type="button" class="ch-btn ch-btn-ghost" data-act="openPay">지출결의 준비</button></div></div></section>`;
     const el = v.elapsed;
     const mark = el === null ? '' : `<b class="hmx-el" style="left:${Math.min(100, Math.max(0, el))}%" title="올해 경과 ${el}%"></b>`;
     const t = v.total;
