@@ -179,13 +179,13 @@
   }
 
   // 실제 선택창은 role=dialog가 아닌 outer div > .dialog_content/.dialog_data 구조다.
-  async function attPickBinder(pd, inp, name, vis, assertLive) {
+  async function attPickBinder(pd, inp, name, vis, assertLive, parentName = '근무상황부', beforeApply = () => {}) {
     const text = el => String(el?.innerText ?? el?.textContent ?? '').trim();
     const dialogOf = () => {
       const candidates = [...pd.querySelectorAll('.dialog_content')].map(content => content.parentElement).filter(outer => outer && vis(outer) && outer.querySelector('.dialog_data') && [...outer.querySelectorAll('h1')].some(h => vis(h) && text(h) === '기록물철선택'));
       return candidates.length === 1 ? candidates[0] : null;
     };
-    const dialog = await waitFor(dialogOf, 5000);
+    const dialog = await waitFor(() => { assertLive(); return dialogOf(); }, 5000);
     if (!dialog) throw new Error('기록물철 선택창을 유일하게 확인하지 못했습니다');
     const data = dialog.querySelector('.dialog_data');
     const buttons = label => [...data.querySelectorAll('button')].filter(b => vis(b) && text(b) === label);
@@ -204,7 +204,7 @@
       const matches = buttons(name);
       if (matches.length === 1 && !matches[0].disabled) return {kind: 'item', element: matches[0]};
       if (matches.length || !allowExpand) return null;
-      const parents = buttons('근무상황부');
+      const parents = buttons(parentName);
       if (parents.length !== 1) return null;
       const node = parents[0].closest('[data-tree-node-key]');
       const expander = node?.querySelector('img[class*="OBTTreeView_expander"]');
@@ -212,13 +212,13 @@
       // 이미 펼쳐졌거나 아이콘도 아직 로딩 중이면 자식이 나타날 때까지 기다린다.
       return null;
     };
-    let choice = await waitFor(stable(() => treeChoice(true)), 8000);
+    let choice = await waitFor(stable(() => { assertLive(); return treeChoice(true); }), 8000);
     assertLive();
     if (choice?.kind === 'expand') {
       // 대기 중 자식이나 부모가 바뀌었다면 접힌 버튼을 누르지 않고 다시 확인한다.
       const current = treeChoice(true);
       if (current?.kind === 'expand' && current.element === choice.element) choice.element.click();
-      choice = await waitFor(stable(() => treeChoice(false)), 8000);
+      choice = await waitFor(stable(() => { assertLive(); return treeChoice(false); }), 8000);
       assertLive();
     }
     // 마지막 관찰과 클릭 사이의 DOM 변경이나 중복도 거부한다.
@@ -242,12 +242,14 @@
       const cells = [...tables[0].querySelectorAll('td')].filter(cell => vis(cell) && text(cell) === name);
       return cells.length === 1;
     };
-    if (!(await waitFor(selected, 3000))) throw new Error('선택한 기록물철 정보 표에서 선택을 확인하지 못했습니다');
+    if (!(await waitFor(() => { assertLive(); return selected(); }, 3000))) throw new Error('선택한 기록물철 정보 표에서 선택을 확인하지 못했습니다');
     const apply = [...dialog.querySelectorAll('button')].filter(b => vis(b) && text(b) === '반영');
     if (apply.length !== 1 || apply[0].disabled) throw new Error('기록물철 반영 버튼을 유일하게 확인하지 못했습니다');
     assertLive();
+    beforeApply();
+    assertLive();
     apply[0].click();
-    return !!(await waitFor(() => !vis(dialog) && String(inp.value || '').trim().replace(/\s*\(\d+년\)$/, '') === name, 3000));
+    return !!(await waitFor(() => { assertLive(); return !vis(dialog) && String(inp.value || '').trim().replace(/\s*\(\d+년\)$/, '') === name; }, 3000));
   }
 
   async function fillAttendanceForm(spec) {
