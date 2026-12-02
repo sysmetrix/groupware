@@ -19,7 +19,7 @@ test('onlyPlanReport 학습은 지출결의서·접수문서를 건너뛰고 일
     {docId: 'rep1', tiKeyCode: 'mg_20160303185413307', form: '일반기안문', title: '2026년 청년 포럼 결과보고', docNo: '전략-120', date: '2026-11-28'},
   ];
   const ctx = {
-    learning: null, reportLearning() {},
+    learning: null, learningOwner: null, learningEpoch: null, currentKey: 'A', getUserKey: () => 'A', S: {apEpoch: 1}, syncPatternSession() {}, reportLearning() {},
     HR_FORMS: /^(36|40|43|1012|1021)$/,
     GW: {submittedRange: async () => ({docs: subDocs})},
     R: B,

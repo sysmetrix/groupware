@@ -60,7 +60,7 @@ test('trimChangelog keeps details only for the newest versions and leaves odd-lo
   // 실제 번들: 최근 것은 목록이 있고 오래된 것은 비어 있으며, 소스의 전체 내역은 그대로다
   const {CHANGELOG} = await import('../src/live/changelog.mjs');
   assert.ok(CHANGELOG.length > CHANGELOG_DETAIL && CHANGELOG.every(c => c.items.length), 'source keeps every detail');
-  const {bundle} = assemble(await readSources(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')));
+  const {bundle} = assemble(await readSources((await import('node:url')).fileURLToPath(new URL('..', import.meta.url))));
   const old = CHANGELOG[CHANGELOG_DETAIL];
   assert.ok(!bundle.includes(old.items[0]), 'an old detail line is not shipped');
   assert.ok(bundle.includes(CHANGELOG[0].items[0]), 'the newest detail line is shipped');
