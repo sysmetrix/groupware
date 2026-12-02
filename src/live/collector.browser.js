@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.49.1';
+  const VERSION = '1.50.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
