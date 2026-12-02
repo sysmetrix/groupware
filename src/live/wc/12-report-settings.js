@@ -95,6 +95,7 @@ ${row('글자 크기', '고르는 즉시 이 화면에 적용됩니다.', pick('
 ${row('화면 색', '어두운 화면은 Shift+D로도 바꿀 수 있습니다.', pick('theme', '테마', [['light', '밝은 화면'], ['dark', '어두운 화면']], st.theme))}
 ${row('새 급한 일 알림', '새로 급한 일이 생기면 바탕화면 알림을 보냅니다. 알림 권한: ' + perm, `<div class="acts" style="align-items:center">${sw('notify', st.notify, '바탕화면 알림 보내기')}<button class="btn sm" data-act="notifyTest">알림 시험</button></div>${'Notification' in window && Notification.permission === 'denied' ? '<div class="muted">브라우저가 알림을 막고 있습니다. 주소창 왼쪽 자물쇠 아이콘에서 이 사이트의 알림을 허용한 뒤 다시 시험하세요.</div>' : ''}`)}
 ${row('자동 업데이트', '쓰는 중에는 바꾸지 않고, GW 비서를 닫았을 때나 그룹웨어를 새로 열 때 바뀝니다. 설정과 할 일은 그대로 남습니다. 끄면 업데이트 내역의 "지금 바꾸기"로 직접 바꿉니다.', sw('autoUpdate', st.autoUpdate !== false, '새 버전이 나오면 자동으로 바꾸기'))}
+${row('읽음 처리 전에 묻기', '안 읽은 결재 문서나 메일을 열면 그룹웨어에 읽음으로 남습니다. 끄면 묻지 않고 바로 엽니다.', sw('readMarkConfirm', st.readMarkConfirm !== false, '읽음 처리 전에 묻기'))}
 ${row('키보드 단축키', '켜 두면 입력창 밖에서 1~9, H, R, E, X, S 같은 한 글자 키로 화면 이동·완료·숨기기를 합니다. 끄면 실행되지 않습니다(Alt+G, Ctrl+K, Esc는 유지).', sw('singleKeyShortcuts', st.singleKeyShortcuts !== false, '단일 문자 단축키 사용'))}
 </div></section>
 <section aria-label="예산" id="set-budget"><h2>예산</h2><div class="set">
@@ -151,7 +152,7 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
     else if (Notification.permission === 'denied') toast('브라우저가 알림을 막고 있습니다. 주소창 자물쇠 아이콘에서 이 사이트의 알림을 허용하세요.');
     else Notification.requestPermission().then(p => { if (p === 'granted') send(); else toast('알림 권한이 허용되지 않았습니다.'); if (S.view === 'settings') renderMain(); });
   }
-  const SETTINGS_RESET_KEYS = ['roles', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'autoUpdate'];
+  const SETTINGS_RESET_KEYS = ['roles', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'autoUpdate'];
   async function settingsDefaults() {
     const ok = typeof askConfirm === 'function' ? await askConfirm('기본값으로 되돌리기', '문서 처리 담당, 긴급 키워드, 새로고침, 화면, 알림, 단축키, 자동 업데이트를 처음 값으로 돌립니다. 예산 관심 사업, 구글 설정, 할 일은 그대로 둡니다.', '되돌리기', true) : confirm('이 화면의 설정을 기본값으로 되돌릴까요?');
     if (!ok) return;
@@ -164,7 +165,7 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
   }
   function saveSettingField(el) {
     const st = S.settings, k = el.dataset.k;
-    const allowed = ['roles.deptReceiver', 'roles.distributor', 'roles.sender', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'autoUpdate'];
+    const allowed = ['roles.deptReceiver', 'roles.distributor', 'roles.sender', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'autoUpdate'];
     if (!allowed.includes(k)) return;
     const choices = {refreshMin: ['0', '3', '5', '10', '30'], mailCount: ['50', '100', '200'], fontSize: ['s', 'm', 'l', 'xl'], theme: ['light', 'dark']};
     if (choices[k] && !choices[k].includes(String(el.value))) { settingsSaveStatus(false, '설정값을 확인하세요. 저장하지 않았습니다.'); return; }

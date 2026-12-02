@@ -427,6 +427,11 @@ ${mailFilesBox(m)}
     renderPane();
   }
   // 실제로 열었으면 true. 호출하는 쪽은 false면 화면에 아무것도 쓰지 말고 멈춘다.
+  // 안 읽은 문서·메일을 열면 그룹웨어에 읽음으로 남는다. 결재를 이어서 처리할 때 매번 묻는 것이 번거로우면 설정에서 끌 수 있다(기본은 묻기).
+  function readMarkOk(text) {
+    if (S.settings && S.settings.readMarkConfirm === false) return true;
+    return confirm(text + '\n\n(이 확인은 설정 > 화면·알림에서 끌 수 있습니다.)');
+  }
   function openUrl(url, {title = '', unread = false, what = '문서'} = {}) {
     if (!url) return false;
     const raw = String(url).trim();
@@ -441,7 +446,7 @@ ${mailFilesBox(m)}
     }
     // 같은 화면이어도 입력 중이면 묻는다. 버리기로 했으면 새로 열어 자동 기입이 사용자의 입력 위에 쓰지 않게 한다.
     const discard = !!(S.pane.dirty && S.pane.url === url);
-    if (unread && !confirm(`아직 읽지 않은 ${what}입니다. 처리 창에 열면 그룹웨어에 읽음(열람)으로 기록될 수 있습니다. 열까요?`)) return false;
+    if (unread && !(typeof readMarkOk === 'function' ? readMarkOk : confirm)(`아직 읽지 않은 ${what}입니다. 처리 창에 열면 그룹웨어에 읽음(열람)으로 기록될 수 있습니다. 열까요?`)) return false;
     if (!leavePane()) return false;
     if (!S.pane.url || !S.pane.originalBack) S.pane.originalBack = {sel: S.sel, view: S.view};
     if (discard) S.pane.mounted = '';
@@ -512,7 +517,7 @@ ${mailFilesBox(m)}
         openUrl(c.readUrl, {title: `메일: ${m.subject}`, unread: marksRead(x), what});
         return;
       }
-      if (!m.seen && !confirm('아직 읽지 않은 메일입니다. 메일을 열면 그룹웨어에 읽음으로 표시됩니다. 열까요?')) return;
+      if (!m.seen && !(typeof readMarkOk === 'function' ? readMarkOk : confirm)('아직 읽지 않은 메일입니다. 메일을 열면 그룹웨어에 읽음으로 표시됩니다. 열까요?')) return;
       try {
         await loadMailDetail(m, true);
         const det = S.mailDet && S.mailDet[m.uid];
@@ -529,9 +534,9 @@ ${mailFilesBox(m)}
     try { const p = new URL(String(url || ''), location.origin); if (/^https?:$/.test(p.protocol) && (p.origin === location.origin || /^https:\/\/(?:[a-z0-9-]+\.)*amaranth10\.co\.kr$/i.test(p.origin))) cleanUrl = p.href; } catch {}
     if (!cleanUrl) { toast('허용되지 않은 주소는 열지 않습니다.'); return; }
     const d = x && x.type === 'doc' ? findDoc(x.ref?.kind, x.ref?.docId) : null;
-    if (d && d.unread && !confirm('아직 열람하지 않은 문서입니다. 새 창으로 열면 열람으로 기록됩니다. 열까요?')) return;
+    if (d && d.unread && !(typeof readMarkOk === 'function' ? readMarkOk : confirm)('아직 열람하지 않은 문서입니다. 새 창으로 열면 열람으로 기록됩니다. 열까요?')) return;
     const m = x && x.type === 'mail' ? findMail(x.ref?.box, x.ref?.uid) : null;
-    if (m && !m.seen && !confirm('아직 읽지 않은 메일입니다. 새 창으로 열면 그룹웨어에 읽음으로 표시됩니다. 열까요?')) return;
+    if (m && !m.seen && !(typeof readMarkOk === 'function' ? readMarkOk : confirm)('아직 읽지 않은 메일입니다. 새 창으로 열면 그룹웨어에 읽음으로 표시됩니다. 열까요?')) return;
     window.open(cleanUrl, '_blank', 'noopener');
   }
   // ---------- Smart Auto-Submission & Auto-Fill Service Engine ----------

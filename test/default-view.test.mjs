@@ -1,4 +1,4 @@
-// v1.21.1 화면 기본값: 결재·문서유통은 '내 상신문서', 일정·예약은 이번 달과 오늘 날짜를 고른 상태로 연다
+// 화면 기본값: 결재·문서유통은 처리 대기 탭부터(v1.50), 일정·예약은 이번 달과 오늘 날짜를 고른 상태로 연다
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -8,13 +8,13 @@ const read = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 
 const views = read('05-views.js');
 const pick = (src, name) => { const i = src.indexOf(`function ${name}(`); let d = 0; for (let k = src.indexOf('{', i); k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && --d === 0) return src.slice(i, k + 1); } throw new Error(name); };
 
-test('화면에 들어올 때: 결재는 내 상신문서 고정, 일정은 이번 달·오늘', () => {
+test('화면에 들어올 때: 결재는 처리 대기부터(고정하지 않음), 일정은 이번 달·오늘', () => {
   const ctx = {S: {apTab: 'pending', apTabPinned: false, cal: {offset: -2, day: ''}}, today: () => '2026-11-25'};
   vm.createContext(ctx);
   vm.runInContext(pick(views, 'viewDefaults') + '; globalThis.vd = viewDefaults;', ctx);
   ctx.vd('approval');
-  assert.equal(ctx.S.apTab, 'submitted');
-  assert.equal(ctx.S.apTabPinned, true);
+  assert.equal(ctx.S.apTab, 'pending');
+  assert.equal(ctx.S.apTabPinned, false); // 결재 대기가 비면 vApproval이 다른 대기 탭이나 내 상신문서로 옮긴다
   ctx.vd('calendar');
   assert.equal(ctx.S.cal.offset, 0);
   assert.equal(ctx.S.cal.day, '20261125');
