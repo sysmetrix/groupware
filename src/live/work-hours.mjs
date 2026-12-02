@@ -6,6 +6,7 @@
 //  - 평일(주말·공휴일 제외) 하루 8시간(09:00~18:00, 점심 1시간 제외). 출장·교육은 정상근무, 휴가·외출·조퇴는 그 시간만큼 뺀다.
 //  - 신청서(결재 완료) 기준으로 센다. 지문은 보지 않는다: 평일 출근 지문이 없어도, 퇴근 지문만 있어도(없어도) 승인된 연장근무는 인정한다.
 //  - 근무일대체(휴일대체근무)한 날은 정상근무가 아니라 휴일근무로 센다.
+//  - 출퇴근 지문이 하루 종일 하나도 없는 연장·휴일근무·근무일대체 신청일은 사용자가 '현지출퇴근(근무함)'/'근무 안 함'을 골라 표시한다(marks). 근무 안 함이면 그 신청 시간은 세지 않고, 아직 고르지 않았으면 신청대로 세되 확인 대상(checks)으로 알린다.
 //  - 시간은 신청서처럼 점심(12~13시)을 빼고 정시간 단위로 내림한다(13:30~18:00 → 4시간).
 export const WORK_HOURS_VERSION = 1;
 
@@ -26,15 +27,18 @@ const LEAVE = /휴가|연차|반차|병가|공가|보상|대체휴가|외출|조
  * @param {(d8:string)=>Array<{item:string,time:string,pending?:boolean}>|null} infosOf 내 신청(날짜별). null이면 아직 못 읽음
  * @param {Array} rows 일별 근태 행(date, holiday, result). 없는 날은 주말만 쉬는 날로 본다
  * @param {string[]} holidays 공휴일 YYYYMMDD
- * @param {string} today 오늘 YYYYMMDD(이후 날은 예정치로 표시)
+ * @param {string} today 오늘 YYYYMMDD(이후 날은 예정치로 표시, 지문 확인은 오늘 이전만)
+ * @param {(d8:string)=>{come:string,leave:string}|null} punchOf 그날 출퇴근 지문(조회하지 못한 날은 null)
+ * @param {Record<string,'onsite'|'none'>} marks 지문이 없는 날의 사용자 표시
  */
-export function workHoursMonth({month, infosOf, rows = [], holidays = [], today = ''} = {}) {
-  if (!/^\d{6}$/.test(String(month || '')) || typeof infosOf !== 'function') return {ready: false, weeks: [], total: null, pending: 0, estimated: false};
+export function workHoursMonth({month, infosOf, rows = [], holidays = [], today = '', punchOf = null, marks = {}} = {}) {
+  if (!/^\d{6}$/.test(String(month || '')) || typeof infosOf !== 'function') return {ready: false, weeks: [], total: null, pending: 0, estimated: false, checks: []};
   const y = +month.slice(0, 4), m = +month.slice(4, 6), last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const off = new Set((holidays || []).map(h => String(h).replace(/\D/g, '').slice(0, 8)));
   for (const r of rows || []) if (r && r.date && (r.holiday === true || /휴일/.test(r.result || ''))) off.add(String(r.date).slice(0, 8));
   const weeks = [], seen = new Set();
   let pending = 0, estimated = false;
+  const checks = [];
   for (let d = 1; d <= last; d++) {
     const d8 = `${month}${String(d).padStart(2, '0')}`;
     const mon = whAdd(d8, -((whDow(d8) + 6) % 7));
@@ -52,10 +56,21 @@ export function workHoursMonth({month, infosOf, rows = [], holidays = [], today 
       const swap = ok.find(x => /근무일대체|휴일대체/.test(x.item));
       const rest = dow === 0 || dow === 6 || off.has(day);
       let deduct = 0;
-      if (swap) w.hol += whHours(swap.time, 8); // 근무일대체 → 휴일근무
+      const otish = ok.filter(x => x === swap || /휴일근무|연장근무|조기근무|시간외/.test(x.item));
+      let skip = false;
+      if (otish.length && typeof punchOf === 'function' && (!today || day < today)) {
+        const pu = punchOf(day);
+        if (pu && !pu.come && !pu.leave) { // 출퇴근 지문이 하나도 없다: 현지출퇴근인지 근무 안 함인지 사용자가 표시한다
+          const mark = marks && (marks[day] === 'onsite' || marks[day] === 'none') ? marks[day] : '';
+          checks.push({date: day, items: otish.map(x => (x === swap ? '근무일대체' : x.item) + (x.time ? ' ' + x.time : '')), hours: otish.reduce((s, x) => s + whHours(x.time, x === swap ? 8 : 0), 0), mark});
+          skip = mark === 'none';
+        }
+      }
+      if (swap && !skip) w.hol += whHours(swap.time, 8); // 근무일대체 → 휴일근무
       for (const x of ok) {
         const h = whHours(x.time, 0);
         if (swap && (x === swap || /휴일근무/.test(x.item))) continue;
+        if (skip && otish.includes(x)) continue;
         if (/휴일근무/.test(x.item)) w.hol += h;
         else if (/연장근무|조기근무|시간외/.test(x.item)) w.ot += h; // 지문(출근·퇴근) 없이도 승인된 신청은 인정
         else if (/당직/.test(x.item)) w.duty += h;
@@ -68,7 +83,7 @@ export function workHoursMonth({month, infosOf, rows = [], holidays = [], today 
     weeks.push(w);
   }
   const total = weeks.reduce((s, w) => ({normal: s.normal + w.normal, ot: s.ot + w.ot, duty: s.duty + w.duty, hol: s.hol + w.hol, etc: s.etc + w.etc, total: s.total + w.total}), {normal: 0, ot: 0, duty: 0, hol: 0, etc: 0, total: 0});
-  return {ready: !weeks.some(w => w.unread), weeks, total, pending, estimated};
+  return {ready: !weeks.some(w => w.unread), weeks, total, pending, estimated, checks};
 }
 
 /** 탭으로 나눈 표(엑셀·한글 표에 그대로 붙여넣기). 재단 양식처럼 합계 줄 없이 주차별 줄만. 0은 빈칸, 계 0은 '-' */

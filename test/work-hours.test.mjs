@@ -81,3 +81,27 @@ test('엑셀: 재단 양식 구조(시트명·병합·수식)와 올바른 ZIP',
   assert.equal((s.match(/<mergeCell /g) || []).length, 11);
   assert.equal(workHoursXlsxName({month: '202611', dept: '전략경영실'}), '2.(전략경영실)2026.11.(11월실적).xlsx');
 });
+
+test('출퇴근 지문이 하나도 없는 연장·휴일근무일: 확인 대상이 되고 표시에 따라 센다', () => {
+  const punch = d => (d === '20261110' ? {come: '', leave: ''} : d === '20261111' ? {come: '', leave: '2140'} : {come: '0900', leave: '1800'});
+  const base = {month: '202611', infosOf, punchOf: punch, today: '20261202'};
+  const un = workHoursMonth(base);
+  assert.deepEqual(un.checks.map(c => [c.date, c.hours, c.mark]), [['20261110', 3, '']]); // 11/11은 퇴근만 있어 확인 대상 아님
+  assert.equal(un.weeks[1].ot, 6); // 아직 고르지 않으면 신청대로
+  assert.equal(workHoursMonth({...base, marks: {20261110: 'onsite'}}).weeks[1].ot, 6);
+  const none = workHoursMonth({...base, marks: {20261110: 'none'}});
+  assert.equal(none.weeks[1].ot, 3);
+  assert.equal(none.weeks[1].normal, 32); // 정상근무는 그대로
+  assert.equal(none.total.total, 149);
+  // 지문을 조회하지 못한 날(null)과 오늘 이후는 확인 대상이 아니다
+  assert.equal(workHoursMonth({...base, punchOf: () => null}).checks.length, 0);
+  assert.equal(workHoursMonth({...base, today: '20261110'}).checks.length, 0);
+});
+
+test('근무일대체도 지문이 전혀 없으면 확인하고, 근무 안 함이면 휴일근무에서 뺀다', () => {
+  const punch = d => (d === '20261105' ? {come: '', leave: ''} : {come: '0900', leave: '1800'});
+  const r = workHoursMonth({month: '202611', infosOf, punchOf: punch, today: '20261202', marks: {20261105: 'none'}});
+  assert.deepEqual(r.checks.map(c => [c.date, c.hours, c.mark]), [['20261105', 8, 'none']]);
+  assert.equal(r.weeks[0].hol, 0);
+  assert.equal(r.weeks[0].normal, 29); // 쉬는 날로 바뀐 날이라 정상근무로 되돌리지 않는다
+});
