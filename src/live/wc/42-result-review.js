@@ -32,7 +32,7 @@
     const show = () => {
       if (!manual) body.value = model().text;
       const fromPlan = inputs.filter(x => x.dataset.fromPlan === '1').length;
-      status.textContent = (manual ? '직접 편집 중 · ' : '') + (changed ? '실적 변경을 본문에 다시 반영하세요.' : ((fromPlan ? '계획서 값 ' + fromPlan + '개 · ' : '') + '미입력 ' + inputs.filter(x => !x.value.trim()).length + '개 · 원문 대조 필요'));
+      status.textContent = (manual ? '직접 편집 중 · ' : '') + (changed ? '실적 변경을 본문에 다시 반영하세요.' : ((fromPlan ? '계획서 값 그대로인 칸 '+fromPlan+'개 · ' : '') + '미입력 ' + inputs.filter(x => !x.value.trim()).length + '개 · 원문 대조 필요'));
     };
     const update = e => { if (e && e.target && e.target.dataset) { delete e.target.dataset.fromPlan; e.target.classList.remove('from-plan'); e.target.title = ''; } if (manual) changed = true; show(); };
     inputs.forEach(x => x.addEventListener('input', update));
