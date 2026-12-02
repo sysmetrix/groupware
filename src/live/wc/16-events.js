@@ -46,8 +46,8 @@
       case 'openHistory': openActionHistory(); break;
       case 'submitCmd': { const q = ($('#cmdPrompt') || {}).value; executeCommandWorkflow(q); break; }
       case 'runPreset': { const pr = COMMAND_PRESETS.find(x => x.id === el.dataset.id); if (pr) executeCommandWorkflow(pr.query); break; }
-      case 'recoverWeekly': { const r = store.get('weeklyRecovery', null); if (r?.text?.trim() && confirm('보관된 이전 초안으로 바꿀까요? 현재 초안도 복구본으로 보관합니다.')) { const old = S.weekly; if (!store.set('weeklyRecovery', {at: Date.now(), text: old})) { toast('현재 초안을 보관할 수 없어 복구하지 않았습니다.'); break; } S.weekly = r.text; if (!saveLocal()) { S.weekly = old; store.set('weeklyRecovery', r); toast('저장하지 못해 복구하지 않았습니다.'); break; } renderMain(); toast('복구본을 불러왔습니다.'); } break; }
-      case 'clearHistory': if (confirm('자동 작업 감사 기록을 모두 지울까요? 되돌릴 수 없습니다.')) { store.del('actionHistory'); logActionRecord({command: '작업 내역 초기화', type: '관리', summary: '사용자가 이전 감사 기록을 삭제했습니다.', status: 'cleared', verified: true}); openActionHistory(); toast('이전 기록을 지우고 초기화 이력을 남겼습니다.'); } break;
+      case 'recoverWeekly': { const r = store.get('weeklyRecovery', null); if (r?.text?.trim() && await cAct(el, '이전 초안으로 바꾸기', '보관된 이전 초안으로 바꿀까요? 현재 초안도 복구본으로 보관합니다.', '바꾸기')) { const old = S.weekly; if (!store.set('weeklyRecovery', {at: Date.now(), text: old})) { toast('현재 초안을 보관할 수 없어 복구하지 않았습니다.'); break; } S.weekly = r.text; if (!saveLocal()) { S.weekly = old; store.set('weeklyRecovery', r); toast('저장하지 못해 복구하지 않았습니다.'); break; } renderMain(); toast('복구본을 불러왔습니다.'); } break; }
+      case 'clearHistory': if (await cAct(el, '작업 기록 지우기', '자동 작업 감사 기록을 모두 지울까요? 되돌릴 수 없습니다.', '지우기', true)) { store.del('actionHistory'); logActionRecord({command: '작업 내역 초기화', type: '관리', summary: '사용자가 이전 감사 기록을 삭제했습니다.', status: 'cleared', verified: true}); openActionHistory(); toast('이전 기록을 지우고 초기화 이력을 남겼습니다.'); } break;
       case 'mailToDraft': mailToDraft(el.dataset.uid); break;
       case 'quickDraft': {
         if (el.dataset.t === 'result' && !el.dataset.custom) {
@@ -301,7 +301,7 @@
       case 'cleanSynap': {
         const keys = Object.keys(localStorage).filter(k => k.startsWith('synap_'));
         if (!keys.length) { toast('정리할 그룹웨어 미리보기 캐시가 없습니다.'); break; }
-        if (!confirm(`그룹웨어 문서 미리보기 캐시 ${keys.length}건을 이 브라우저에서 지울까요? (그룹웨어 원본 문서는 바뀌지 않으며, 다시 미리보기할 때 재로드됩니다)`)) break;
+        if (!(await cAct(el, '미리보기 캐시 지우기', `그룹웨어 문서 미리보기 캐시 ${keys.length}건을 이 브라우저에서 지울까요? (그룹웨어 원본 문서는 바뀌지 않으며, 다시 미리보기할 때 재로드됩니다)`, '지우기', true))) break;
         for (const k of keys) try { localStorage.removeItem(k); } catch {}
         toast(`문서 미리보기 캐시 ${keys.length}건을 정리했습니다.`);
         if ($('#overlay [aria-label="데이터 관리"]')) openDataCenter(); else if (S.view === 'settings') renderMain();
@@ -309,7 +309,7 @@
       }
       case 'clearOtherAcct': {
         const k = el.dataset.k || '';
-        if (!confirm('이 PC에 남아 있는 다른 계정의 GW 비서 자료(설정·할 일·표시)를 지울까요? 그 계정의 그룹웨어 자료는 바뀌지 않습니다.')) break;
+        if (!(await cAct(el, '다른 계정 자료 지우기', '이 PC에 남아 있는 다른 계정의 GW 비서 자료(설정·할 일·표시)를 지울까요? 그 계정의 그룹웨어 자료는 바뀌지 않습니다.', '지우기', true))) break;
         const n = clearAccountData(k);
         if (typeof aiUseSw === 'function' && aiUseSw() && typeof aiSwCall === 'function') aiSwCall({op: 'clear', owner: k}).catch(() => {});
         toast(n ? '다른 계정의 자료를 지웠습니다.' : '지울 자료가 없습니다.'); renderMain();
@@ -319,7 +319,7 @@
       case 'resetRouting': S.routing = null; store.del('routing'); toast('추천 이력을 지웠습니다.'); break;
       case 'resetAll': {
         const owner = currentKey;
-        if (!confirm('이 브라우저의 내 GW 비서 설정, 로컬 할 일, 숨기기·미루기 표시와 로컬 기록을 모두 지웁니다. 되돌릴 수 없습니다. 그룹웨어 원본과 다른 계정의 자료는 바뀌지 않습니다. 계속할까요?')) break;
+        if (!(await cAct(el, '내 자료 모두 지우기', '이 브라우저의 내 GW 비서 설정, 로컬 할 일, 숨기기·미루기 표시와 로컬 기록을 모두 지웁니다. 되돌릴 수 없습니다. 그룹웨어 원본과 다른 계정의 자료는 바뀌지 않습니다. 계속할까요?', '모두 지우기', true))) break;
         if (typeof autoChange !== 'function') { toast('동시 저장 방지 기능을 사용할 수 없어 삭제하지 않았습니다.'); break; }
         const result = await autoChange(owner, () => {
           const p = getPrefix(); for (const k of IDB_KEYS) store.del(k); try { sessionStorage.removeItem(aiSessKey()); } catch {} for (const k of Object.keys(localStorage)) if (k.startsWith(p)) localStorage.removeItem(k); for (const k of Object.keys(localStorage)) if (k.startsWith('bwyfgw:wc:migrated:') && localStorage.getItem(k) === currentKey) localStorage.removeItem('bwyfgw:wc:' + k.slice('bwyfgw:wc:migrated:'.length)); reloadUserState(); clearUserViews(); localBaseline = localValues(); schedule(); applyLook(); refresh();
@@ -486,6 +486,8 @@
 
   let toastTimer = null;
   // v1.50: 실패·중단을 알리는 문구(R.toastKind)는 오래 남기고(10초, 닫기 버튼) 색을 달리하며 화면 읽기 프로그램에 바로 알린다.
+  // 앱 확인창(confirmAct, 15번 조각)을 쓰되, 조각만 따로 돌 때는 브라우저 확인창으로 대신한다
+  const cAct = (el, title, message, okLabel, danger) => (typeof confirmAct === 'function' ? confirmAct(el, title, message, okLabel, danger) : confirm(message));
   function toast(msg, withUndo = false) {
     let t = root.querySelector('.toast');
     if (!t) { t = document.createElement('div'); wcEl.append(t); }

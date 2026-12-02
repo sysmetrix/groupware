@@ -45,7 +45,7 @@
     if (allowed('googleCalendar')) add('구글 일정', '내 Google 캘린더 보기', () => go('gcal'), '구글 캘린더 google calendar 내 일정 스케줄');
     add('차량 예약', '자원 예약', () => go('resource'), '관용차 자원 예약');
     if (allowed('aiAssistant')) add('AI 도우미', '우선순위·질문', () => openAi(), 'gemini 인공지능');
-    if (allowed('aiConsole')) add('빠른 업무 실행', '말로 시키기', () => openCommandConsole(qq), '명령 콘솔 지시');
+    if (allowed('aiConsole')) add('AI 업무 지시', '입력한 말로 일 시키기', () => openCommandConsole(qq), '명령 콘솔 지시 빠른 업무 실행');
     add('업데이트 내역', '버전', () => openChangelog(), '버전 변경');
     add('데이터 관리', '저장한 자료', () => openDataCenter(), '삭제 개인정보');
     add('진단', '오류·상태', () => openDiag(), '오류 문제');
@@ -190,7 +190,7 @@
     return new Promise(res => {
       S.paletteOpen = true; S.menuOpen = ''; S.helpOpen = false;
       const ov = $('#overlay');
-      ov.innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(440px,92vw);padding:22px 24px" role="dialog" aria-label="${esc(title)}"><h2 style="margin:0 0 8px;font-size:17px">${esc(title)}</h2><p style="margin:0 0 16px;font-size:14px;line-height:1.6">${esc(message)}</p><div class="acts" style="justify-content:flex-end"><button class="btn" id="cfNo">취소</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfOk">${esc(okLabel)}</button></div></div></div>`;
+      ov.innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(440px,92vw);padding:22px 24px" role="alertdialog" aria-label="${esc(title)}" aria-describedby="cfMsg"><h2 style="margin:0 0 8px;font-size:17px">${esc(title)}</h2><p id="cfMsg" style="margin:0 0 16px;font-size:14px;line-height:1.6;white-space:pre-line">${esc(message)}</p><div class="acts" style="justify-content:flex-end"><button class="btn" id="cfNo">취소</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfOk">${esc(okLabel)}</button></div></div></div>`;
       let settled = false;
       const obs = new MutationObserver(() => { if (!ov.querySelector('#cfOk') && !settled) { settled = true; obs.disconnect(); res(false); } });
       const done = v => { if (settled) return; settled = true; obs.disconnect(); closeOverlay(); res(v); };
@@ -199,6 +199,12 @@
       obs.observe(ov, {childList: true});
       setTimeout(() => $('#cfNo')?.focus(), 20);
     });
+  }
+  // v1.51: 화면에서 누른 위험한 동작은 앱 확인창(동작 이름이 적힌 버튼, 취소에 먼저 포커스)으로 묻는다.
+  // 덮개 창(데이터 관리·작업 내역) 안에서 누른 것은 그 창을 지우지 않도록 브라우저 확인창을 그대로 쓴다.
+  async function confirmAct(el, title, message, okLabel = '확인', danger = false) {
+    if ((el && typeof el.closest === 'function' && el.closest('#overlay')) || typeof askConfirm !== 'function') return confirm(message);
+    return askConfirm(title, message, okLabel, danger);
   }
   function closeOverlay() {
     S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.coach = null; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false');
@@ -295,7 +301,7 @@
     if (to > reportRange('week').to) { reportStatus(w, '종료일은 오늘까지 선택할 수 있습니다.'); return; }
     const range = {from: from.replaceAll('-', ''), to: to.replaceAll('-', '')};
     const original = S.weekly;
-    if (original.trim() && !confirm('기존 초안을 새로 만들까요? 현재 초안은 조회에 성공한 뒤 복구본으로 보관합니다.')) return;
+    if (original.trim() && !(typeof askConfirm === 'function' ? await askConfirm('초안 새로 만들기', '기존 초안을 새로 만들까요? 현재 초안은 조회에 성공한 뒤 복구본으로 보관합니다.', '새로 만들기') : confirm('기존 초안을 새로 만들까요? 현재 초안은 조회에 성공한 뒤 복구본으로 보관합니다.'))) return;
     const current = () => reportState() === w && getUserKey() === w.owner;
     w.busy = true; reportStatus(w, '선택한 기간의 상신·접수 자료를 읽고 있습니다.');
     try {

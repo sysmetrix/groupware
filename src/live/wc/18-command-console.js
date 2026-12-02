@@ -90,23 +90,16 @@
     if (gated('aiConsole')) return;
     closeOverlay();
     S.paletteOpen = true;
-    const presetsHtml = COMMAND_PRESETS.map((p) => `
-      <div class="cmd-preset" role="button" tabindex="0" data-act="runPreset" data-id="${esc(p.id)}">
-        <div class="cp-head"><span class="bdg ${p.tag === '기안' ? 'urgent' : p.tag === '예산' ? 'check' : p.tag === '메일' ? 'todo' : 'tag'}">${esc(p.tag)}</span><b>${esc(p.label)}</b></div>
-        <div class="cp-desc">${esc(p.desc)}</div>
-      </div>
-    `).join('');
+    // v1.51: 같은 모양 카드 격자 대신 추천 지시 목록(한 줄에 이름과 설명). 색 배지는 쓰지 않는다(디자인 원칙 2·5).
+    const presetsHtml = COMMAND_PRESETS.map(p => `<button type="button" class="cmd-row" role="listitem" data-act="runPreset" data-id="${esc(p.id)}"><b>${esc(p.label)}</b><span class="muted">${esc(p.desc)}</span></button>`).join('');
 
     $('#overlay').innerHTML = `
       <div class="modal" data-act="closeOverlay">
         <div class="dlg cmd-console" data-stop="1" role="dialog" aria-label="AI 업무 지시창">
           <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
           <div class="cmd-top">
-            <div class="cmd-logo">${ic('star')}</div>
-            <div>
-              <h2 style="margin:0;font-size:19px">AI 업무 지시 콘솔</h2>
-              <div class="muted">자연어로 지시하거나 아래 명령을 누르세요. 상신·신청·보내기는 하지 않고 그 직전 화면까지 준비하며, 실제로 확인한 결과만 알려 드립니다.</div>
-            </div>
+            <h2 style="margin:0;font-size:19px">AI 업무 지시</h2>
+            <div class="muted">말로 시키면 신청·기안 직전 화면까지 준비합니다. 상신·보내기는 직접 하세요.</div>
           </div>
 
           <div class="cmd-input-box">
@@ -117,8 +110,8 @@
 
           <div id="cmdRunner" style="display:none"></div>
 
-          <div class="cmd-section-title">빠른 지시 명령</div>
-          <div class="cmd-grid">${presetsHtml}</div>
+          <div class="cmd-section-title">자주 쓰는 지시</div>
+          <div class="cmd-list" role="list">${presetsHtml}</div>
 
           <div class="acts" style="margin-top:18px;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px">
             <div style="display:flex;gap:8px;flex-wrap:wrap">

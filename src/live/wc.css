@@ -201,14 +201,17 @@ nav .foot a{white-space:nowrap}
 }
 /* AI Command Console & Observable Progress Runner */
 .cmd-console{width:min(720px,94vw);padding:24px 26px}
-.cmd-top{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.cmd-top{display:grid;gap:4px;margin-bottom:16px;padding-right:36px}
 .cmd-logo{width:42px;height:42px;color:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .cmd-input-box{display:flex;align-items:center;gap:10px;background:var(--bg-subtle);border:1.5px solid var(--accent);padding:6px 14px;margin-bottom:20px;box-shadow:0 0 0 3px var(--accent-soft)}
 .cmd-inp{flex:1;border:0;background:transparent;color:var(--fg);font:inherit;font-size:16px;font-weight:600;outline:none}
 .cmd-inp::placeholder{color:var(--muted);font-weight:400}
 .cmd-section-title{font-size:13px;font-weight:700;color:var(--muted);margin:0 0 10px;text-transform:uppercase;letter-spacing:.3px}
-.cmd-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-height:280px;overflow:auto}
-@media (max-width:640px){.cmd-grid{grid-template-columns:1fr}}
+.cmd-list{display:grid;max-height:300px;overflow:auto;border-top:1px solid var(--line)}
+.cmd-row{display:grid;grid-template-columns:minmax(150px,max-content) 1fr;gap:4px 16px;align-items:baseline;text-align:left;padding:10px 4px;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:14px;cursor:pointer}
+.cmd-row .muted{font-size:13px;line-height:1.45}
+.wc .cmd-row:hover{background:var(--soft)}.wc .cmd-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media (max-width:640px){.cmd-row{grid-template-columns:1fr}}
 .cmd-preset{padding:11px 14px;cursor:pointer}
 .cp-head{display:flex;align-items:center;gap:8px;font-size:15px}
 .cp-desc{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.4}
@@ -804,7 +807,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .row.lean .mn{flex:1;min-width:0;display:flex;align-items:baseline;gap:10px}
 .wc .row.lean .t{display:block;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
 .wc .row.lean .what{flex:0 1000 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--muted)}
-.wc .row.lean .what.urgent,.wc .row.lean .what.overdue{color:var(--hi);font-weight:600}
+/* v1.51: 급함은 상태 배지(빨강) 하나로 알린다. 같은 줄의 동작 문구까지 빨갛게 하지 않는다(원칙 2·4). */
+.wc .row.lean .what.urgent,.wc .row.lean .what.overdue{color:var(--fg);font-weight:600}
 .wc .row.lean .what.check{color:var(--md)}.wc .row.lean .what.confirm{color:var(--ok)}
 .wc .row.lean .w{min-width:40px;font-size:13px}
 .wc .row.lean .qa{gap:0;opacity:0;transition:opacity .12s}
@@ -1960,8 +1964,11 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc #hm #hmTop>.hm-sigs{padding:10px}
 .wc .hm-sigs .hm-card-h{display:none}
 .wc .hm-sigs .hm-sig-l{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
-.wc .hm-sigs .hm-sig{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;align-items:center;gap:4px 6px;min-height:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);transition:border-color .15s,background .15s}
-.wc .hm-sigs .hm-sig:hover{border-color:var(--accent);background:var(--accent-soft)}
+.wc .hm-sigs .hm-sig{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;align-items:center;gap:4px 6px;min-height:0;padding:10px 12px;border:0;border-radius:6px;background:transparent;transition:border-color .15s,background .15s}
+/* v1.51: 3칸은 유지하되 상자 안에 상자를 넣지 않는다(디자인 원칙 1). 칸 사이는 가는 세로선 */
+.wc .hm-sigs .hm-sig+.hm-sig{box-shadow:-1px 0 0 var(--line)}
+@container (max-width:560px){.wc .hm-sigs .hm-sig+.hm-sig{box-shadow:0 -1px 0 var(--line)}}
+.wc .hm-sigs .hm-sig:hover{background:var(--soft)}
 .wc .hm-sigs .hm-sig::after{display:none}
 .wc .hm-sigs .hm-sig-k{font-size:13px;color:var(--muted)}
 .wc .hm-sigs .hm-sig-v{grid-column:1/-1;white-space:normal;font-size:15px;line-height:1.35}
