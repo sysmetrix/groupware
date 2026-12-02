@@ -16,7 +16,7 @@ test('attendance separates checks, original record and monthly export', () => {
     att:{month:'202611', rows:[{date:'20261102', result:'정상'}], day:'20261102'}};
   const {vAttendance} = use('11-attendance', 'vAttendance', {S, today:()=> '2026-11-24',
     R:{kstNow:()=> ({y:2026,m:11,d:24}), appInfoLine:()=> ''}, hm4:String, fmtDays:String, mins:String,
-    ymd8:String, workHoursView:()=>'', myAppInfos:()=> [], WD:[], actionRow:()=> '<button data-act="markDone">완료 처리</button>'});
+    ymd8:String, workHoursView:()=>'', workHoursToDate:()=>null, tip:t=>t, myAppInfos:()=> [], WD:[], actionRow:()=> '<button data-act="markDone">완료 처리</button>'});
   const html = vAttendance();
   for (const label of ['오늘 근태', '연차 잔여', '시간외·휴일근무 지문 확인', '월별 근태 달력', '올해 연차·휴가 사용 내역']) assert.ok(html.includes(`aria-label="${label}"`), label);
   assert.match(html, /완료 처리.*GW 비서에만.*그룹웨어 근태 기록은 바뀌지 않습니다/);

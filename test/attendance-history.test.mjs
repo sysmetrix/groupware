@@ -6,7 +6,7 @@ const source = readFileSync(new URL('../src/live/wc/11-attendance.js', import.me
 const events = readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
 function setup(history) {
   const S = {raw:{data:{attendance:{}, leave:{history}}}, a:{actions:[]}, att:{month:'202611',rows:[],day:''}};
-  const {vAttendance} = vm.runInNewContext(source + '\n;({vAttendance})', {S, workHoursView:()=>'', pgh:()=>'', esc:v=>String(v ?? '').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'), ic:()=>'', today:()=> '2026-11-24', R:{kstNow:()=>({y:2026,m:11,d:24}),appInfoLine:()=>''}, fmtDays:v=>v+'일', mins:String, ymd8:v=>String(v ?? ''), myAppInfos:()=>[], WD:[]});
+  const {vAttendance} = vm.runInNewContext(source + '\n;({vAttendance})', {S, workHoursView:()=>'', workHoursToDate:()=>null, tip:()=>'', pgh:()=>'', esc:v=>String(v ?? '').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'), ic:()=>'', today:()=> '2026-11-24', R:{kstNow:()=>({y:2026,m:11,d:24}),appInfoLine:()=>''}, fmtDays:v=>v+'일', mins:String, ymd8:v=>String(v ?? ''), myAppInfos:()=>[], WD:[]});
   return {S, render:vAttendance};
 }
 const item = (kind,n) => ({kind,start:'202611'+String(n).padStart(2,'0'),end:'202611'+String(n).padStart(2,'0'),days:1,title:'항목'+n,approved:true});

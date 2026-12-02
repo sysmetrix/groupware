@@ -105,3 +105,9 @@ test('근무일대체도 지문이 전혀 없으면 확인하고, 근무 안 함
   assert.equal(r.weeks[0].hol, 0);
   assert.equal(r.weeks[0].normal, 29); // 쉬는 날로 바뀐 날이라 정상근무로 되돌리지 않는다
 });
+
+test('until: 오늘까지만 센다', () => {
+  const r = workHoursMonth({month: '202611', infosOf, until: '20261112'});
+  assert.deepEqual(r.weeks.map(w => w.total), [37, 30, 0, 0]);
+  assert.equal(r.total.total, 67);
+});

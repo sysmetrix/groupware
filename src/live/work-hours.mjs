@@ -29,9 +29,10 @@ const LEAVE = /휴가|연차|반차|병가|공가|보상|대체휴가|외출|조
  * @param {string[]} holidays 공휴일 YYYYMMDD
  * @param {string} today 오늘 YYYYMMDD(이후 날은 예정치로 표시, 지문 확인은 오늘 이전만)
  * @param {(d8:string)=>{come:string,leave:string}|null} punchOf 그날 출퇴근 지문(조회하지 못한 날은 null)
+ * @param {string} until 이 날짜까지만 센다(YYYYMMDD, 비우면 그 주 끝까지). 이번 달 '오늘까지' 합계에 쓴다
  * @param {Record<string,'onsite'|'none'>} marks 지문이 없는 날의 사용자 표시
  */
-export function workHoursMonth({month, infosOf, rows = [], holidays = [], today = '', punchOf = null, marks = {}} = {}) {
+export function workHoursMonth({month, infosOf, rows = [], holidays = [], today = '', punchOf = null, marks = {}, until = ''} = {}) {
   if (!/^\d{6}$/.test(String(month || '')) || typeof infosOf !== 'function') return {ready: false, weeks: [], total: null, pending: 0, estimated: false, checks: []};
   const y = +month.slice(0, 4), m = +month.slice(4, 6), last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const off = new Set((holidays || []).map(h => String(h).replace(/\D/g, '').slice(0, 8)));
@@ -48,6 +49,7 @@ export function workHoursMonth({month, infosOf, rows = [], holidays = [], today 
     const w = {label: `${weeks.length + 1}주차`, range: `${whMd(mon)}~${whMd(whAdd(mon, 6))}`, normal: 0, ot: 0, duty: 0, hol: 0, etc: 0, total: 0, unread: false, days: []};
     for (let i = 0; i < 7; i++) {
       const day = whAdd(mon, i), dow = whDow(day);
+      if (until && day > until) continue;
       const all = infosOf(day);
       if (all === null) { w.unread = true; continue; }
       if (today && day > today) estimated = true;
