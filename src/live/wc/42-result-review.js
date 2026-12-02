@@ -8,7 +8,7 @@
       + `<div class="rpt-head"><div class="rpt-head-main"><span class="rpt-eyebrow">결과보고 작성</span><h2>근거 확인 및 초안 검토</h2><p class="rpt-sub">${esc(plan.title)} · ${esc(plan.docNo || '문서번호 미확인')}</p></div><button type="button" class="btn icon ghost rpt-x" id="rptCloseX" aria-label="닫기">×</button></div>`
       + `<div class="rpt-grid">`
       + `<div class="rpt-col rpt-evidence">`
-      + `<div class="rpt-sec"><div class="rpt-sec-head"><h3>1. 실제 실적</h3><span class="rpt-chip-note">주황 칸은 계획서 값</span></div>`
+      + `<div class="rpt-sec"><div class="rpt-sec-head"><h3>1. 실제 실적</h3><span class="rpt-chip-note">계획서 값으로 먼저 채웠습니다</span></div>`
       + `<div class="rpt-facts">${labels.map((l, i) => `<div class="rpt-fact-item"><label class="rpt-lbl"><span>${l}</span><input class="inp rpt-inp" maxlength="600" data-fact="${i}" placeholder="미확인"></label>${sug.filter(x => x.index === i && sources[x.sourceIndex]).map(x => `<button type="button" class="rpt-sug-chip" data-suggestion="${sug.indexOf(x)}">[${x.sourceIndex + 1}] ${esc(x.value)} 반영</button>`).join('')}</div>`).join('')}</div></div>`
       + `<div class="rpt-sec"><div class="rpt-sec-head"><h3>2. 확인한 자료</h3><span class="rpt-chip-note">${extraSources.length ? `연결 자료 ${extraSources.length}건` : '계획서 기준'}</span></div>`
       + `<p class="rpt-scope">${esc(evidence.scope)}</p>`
@@ -20,7 +20,7 @@
       + `<div class="rpt-sec-head"><h3>3. 기안 초안</h3><button class="btn sm ghost" type="button" id="rptRebuild">실적으로 본문 재생성</button></div>`
       + `<label class="rpt-lbl"><span>기안 제목</span><input class="inp rpt-inp rpt-title-inp" id="rptTitle" maxlength="250" value="${esc(R.planToResultTitle(plan.title))}"></label>`
       + `<label class="rpt-lbl rpt-body-lbl"><span>기안 본문</span><textarea class="inp rpt-body-inp" id="rptBody" maxlength="14000"></textarea></label>`
-      + `<label class="rpt-meta-chk"><input type="checkbox" id="rptMeta"><span>지난 문서의 분류(공개·보안 등)도 확인 후 적용 · 기록물철은 계획서 이어받음</span></label>`
+      + `<label class="rpt-meta-chk"><input type="checkbox" id="rptMeta"><span>지난 문서의 분류(공개·보안 등)도 확인 후 적용 · 기록물철은 계획서와 같게 이어받음</span></label>`
       + `</div></div>`
       + `<div class="rpt-foot"><div class="rpt-foot-msg"><p id="rptStatus" role="status"></p><small>상신·임시저장은 하지 않습니다 · Ctrl+Enter로 반영</small></div><div class="acts"><button class="btn" type="button" id="rptCancel">취소</button><button class="btn primary" id="rptApply">기안 화면에 반영</button></div></div>`
       + `</section></div>`;
