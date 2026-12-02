@@ -269,17 +269,21 @@
       // 본문은 일반 답변이나 AI 도구 응답이 아닌 확인 후 카드에만 표시한다.
       const docRows = (res.groups.doc && res.groups.doc.items || []).slice(0, 3);
       for (const x of docRows) {
-        const docNo = String(x.docNo || '').trim(), title = String(x.title || '').trim();
+        const docNo = String(x.docNo || '').trim(), title = String(x.title || '').trim(), dt = ymd8(x.date);
         if (!docNo && !title) continue;
-        cards.push({type: 'confirm', title: '문서 색인 본문 확인', risk: 'low', rows: [['제목', title || '(제목 없음)'], ['문서번호', docNo || '확인 불가']],
-          warn: '검색 색인의 일부만 표시하며 열람 처리하지 않습니다. 본문은 외부 AI에 보내지 않습니다.', confirmLabel: '이 문서 본문 확인', cancelLabel: '취소',
+        cards.push({type: 'confirm', variant: 'mail', risk: 'low', title: title || '(제목 없음)',
+          meta: [docNo || '문서번호 미상', dt].filter(Boolean).join(' · '), badge: '색인 미리보기', badgeTone: 'info',
+          warn: '열람 기록 없음 · 외부 AI 미전송', confirmLabel: '본문 보기', cancelLabel: '닫기',
           onConfirm: async () => {
             try {
               const r = await GW.docPreview({docNo, title});
               if (!r || !r.found) return {ok: false, text: r && r.reason === 'ambiguous' ? '동일한 문서를 하나로 특정할 수 없습니다. 문서번호로 다시 검색해 주세요.' : r && r.reason === 'incomplete' ? '검색 범위를 완전히 확인하지 못해 본문을 표시하지 않았습니다.' : '검색 색인에서 문서 본문을 찾지 못했습니다. 권한이나 색인 범위를 확인해 주세요.'};
               const body = String(r.text || '').trim();
               if (!body) return {ok: false, text: '검색 색인에 표시할 본문이 없습니다. 원문 전체가 없다는 뜻은 아닙니다.'};
-              return {ok: true, text: '검색 색인의 일부를 아래에 표시합니다.', cards: [{type: 'note', tone: 'info', sensitive: true, text: '문서 색인 본문(일부, 최대 6,000자)\n' + body}]};
+              const highlights = typeof R !== 'undefined' && R && typeof R.mailHighlights === 'function' ? R.mailHighlights(body).slice(0, 3) : [];
+              const deadlines = typeof R !== 'undefined' && R && typeof R.extractAllDeadlines === 'function' ? R.extractAllDeadlines(body, new Date()).slice(0, 3).map(d => ({date: d.date, dday: d.dday})) : [];
+              const amounts = typeof R !== 'undefined' && R && typeof R.cuAmounts === 'function' ? R.cuAmounts(body).slice(0, 2).map(a => ({won: a.won, label: a.label || ''})) : [];
+              return {ok: true, text: '색인 본문 열람 완료', cards: [{type: 'mailBody', kind: 'doc', sensitive: true, cid: 'doc:' + (docNo || title.slice(0, 24)), subject: title || '(제목 없음)', docNo, date: dt, url: String(x.url || ''), text: body, highlights, deadlines, amounts}]};
             } catch { return {ok: false, text: '문서 색인을 조회하지 못했습니다. 권한과 연결 상태를 확인해 주세요.'}; }
           }});
       }

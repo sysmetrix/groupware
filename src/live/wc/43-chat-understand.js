@@ -100,9 +100,9 @@
     return {ok: true, text, llm: `메일 1통을 읽고 화면에 정리했습니다. 답장 필요: ${need.need}. 본문은 외부로 보내지 않았습니다.`, data: {read: true}, cards};
   }
 
-  const cuAnalyzeCard = (x, det, body) => ({type: 'confirm', title: 'AI로 요약·할 일 정리', risk: 'low',
-    rows: [['보내는 내용', `이 메일의 제목·본문 앞 ${Math.min(body.length, 6000).toLocaleString()}자 (이메일·전화·계좌·주민번호는 가림)`], ['받는 곳', 'Google Gemini (외부)'], ['주의', '본문의 이름·기관명은 가려지지 않습니다. 설정에서 끌 수 있습니다']],
-    confirmLabel: 'AI로 정리', cancelLabel: '그만두기', onConfirm: async () => cuAnalyze(x, det, body)});
+  const cuAnalyzeCard = (x, det, body) => ({type: 'confirm', variant: 'mail', risk: 'low', title: 'AI 요약·할 일 정리',
+    meta: `제목·본문 앞 ${Math.min(body.length, 6000).toLocaleString()}자 (이메일·전화·계좌·주민번호 가림)`, badge: 'Gemini', badgeTone: 'info',
+    warn: '외부 AI 전송 · 이름·기관명은 유지됨', confirmLabel: 'AI 정리', cancelLabel: '닫기', onConfirm: async () => cuAnalyze(x, det, body)});
 
   async function cuGeminiText(system, user, json, maxTokens = 1024) {
     const body = {systemInstruction: {parts: [{text: system}]}, contents: [{role: 'user', parts: [{text: user}]}], generationConfig: {temperature: json ? 0.1 : 0.3, maxOutputTokens: maxTokens, ...(json ? {responseMimeType: 'application/json'} : {})}};
@@ -163,8 +163,8 @@
       const rec = findMail(x.ref.box, x.ref.uid) || findMail('', x.ref.uid);
       const cached = S.mailDet && S.mailDet[x.ref.uid] && !S.mailDet[x.ref.uid].error;
       if (cached || !rec || rec.seen) return cuReadResult(x, false);
-      return {ok: true, text: `“${cuCut(x.title, 50)}” 메일은 아직 읽지 않았습니다. 본문을 읽으면 그룹웨어에 읽음으로 표시됩니다.`,
-        cards: [{type: 'confirm', title: '메일 본문 읽기', risk: 'low', rows: [['대상 메일', x.title || '(제목 없음)'], ['바뀌는 것', '그룹웨어에서 읽음으로 표시됩니다'], ['외부 전송', '없음 (이 화면에서만 정리)']], confirmLabel: '읽고 정리하기', cancelLabel: '취소', onConfirm: async () => cuReadResult(x, true)}]};
+      return {ok: true, text: `“${cuCut(x.title, 50)}” 메일을 읽을 준비가 되었습니다.`,
+        cards: [{type: 'confirm', variant: 'mail', risk: 'low', title: x.title || '(제목 없음)', badge: '안 읽음', badgeTone: 'todo', warn: '열면 읽음 처리 · 외부 AI 미전송', confirmLabel: '읽고 정리', cancelLabel: '닫기', onConfirm: async () => cuReadResult(x, true)}]};
     },
   });
 

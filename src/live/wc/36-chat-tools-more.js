@@ -113,20 +113,53 @@
       const why = a.important ? `\n${dd ? `그날 받은 ${all0}통 가운데 ` : ''}요청·회신 요구 제목이거나, 할 일로 잡혔거나, 안 읽은 메일입니다(광고성 제외).` : '';
       if (a.when && list.length) { list.sort((x, y) => String(y.date || '').localeCompare(String(x.date || ''))); const m = list[0]; return {ok: true, text: `“${chatCut(m.subject, 50)}” 메일은 ${chatMd(String(m.date).slice(0, 10))} ${String(m.date).slice(11, 16)}에 받았습니다(보낸 사람 ${String(m.from || '').replace(/["']/g, '')}).${list.length > 1 ? ` 제목이 비슷한 메일이 ${list.length - 1}통 더 있습니다.` : ''}`, data: {count: list.length, items: list.slice(0, 5).map(x => ({itemId: acts.get(String(x.uid)) || '', title: x.subject || '', uid: x.uid, type: 'mail'}))}, cards: [nav]}; }
       if (!list.length) return {ok: true, text: `${qk.length ? `제목에 “${qk.join(' ')}”이 들어간 ` : ''}${who ? `“${who}” ` : ''}${label}이 없습니다.${dd && a.important ? ` 그날 받은 메일은 ${all0}통입니다.` : ''}\n${scope}`, llm: `${label} 0건. ${scope}`, data: {count: 0, filter}, cards: [nav]};
-      const items = list.slice(0, lim).map(m => ({title: m.subject || '(제목 없음)', sub: [m.from, m.shortDate || String(m.date || '').slice(5, 16), m.attach ? '첨부' : '', m.box && m.box !== 'INBOX' ? m.box : ''].filter(Boolean).join(' · '), badge: m.seen ? (R.isNoiseMail(m) ? '광고성' : '') : '안 읽음', tone: m.seen ? 'info' : 'todo', ...(acts.has(String(m.uid)) ? {act: {act: 'chatOpenItem', v: acts.get(String(m.uid))}} : {})}));
-      // 목록의 읽음 상태가 오래되었을 수 있으므로 항상 명시적으로 확인한다.
+      const items = list.slice(0, lim).map(m => ({title: m.subject || '(제목 없음)', sub: [m.from, m.shortDate || String(m.date || '').slice(5, 16), m.attach ? '첨부' : '', m.box && m.box !== 'INBOX' ? m.box : ''].filter(Boolean).join(' · '), badge: m.seen ? (R.isNoiseMail(m) ? '광고성' : '') : '안 읽음', tone: m.seen ? 'info' : 'todo', ...(acts.has(String(m.uid)) ? {act: {act: 'chatOpenItem', v: acts.get(String(m.uid))}} : m.uid ? {act: {act: 'chatOpenMailPane', v: `${m.box || 'INBOX'}|${m.uid}|`}} : {})}));
+      // 목록의 읽음 상태가 오래되었을 수 있으므로 명시적으로 확인하되, 과한 경고 없이 담백하게 표시한다.
+      const fmtSz = n => { const b = Number(n) || 0; return b >= 1048576 ? (b / 1048576).toFixed(1) + 'MB' : b >= 1024 ? Math.round(b / 1024) + 'KB' : b ? b + 'B' : ''; };
       const previews = list.slice(0, Math.min(lim, 3)).filter(m => m.uid).map(m => {
-        const uid = String(m.uid), subject = String(m.subject || '(제목 없음)'), from = String(m.from || '');
-        return {type: 'confirm', title: '메일 본문 확인', risk: 'high', rows: [['제목', subject], ['보낸 사람', from], ['목록상 상태', m.seen === true ? '읽음(현재 상태는 달라졌을 수 있음)' : '안 읽음 또는 확인 불가']],
-          warn: '확인하면 이 메일이 읽음으로 바뀔 수 있습니다. 본문은 외부 AI에 보내지 않습니다.', confirmLabel: '읽음 변경에 동의하고 확인', cancelLabel: '취소',
+        const uid = String(m.uid), box = String(m.box || 'INBOX'), subject = String(m.subject || '(제목 없음)'), from = String(m.from || ''), received = m.shortDate || String(m.date || '').slice(5, 16);
+        const unread = m.seen !== true, cached = !!(S.mailDet && S.mailDet[uid] && !S.mailDet[uid].error);
+        return {
+          type: 'confirm', variant: 'mail', risk: 'low',
+          title: subject,
+          meta: [from, received, m.attach ? '첨부' : ''].filter(Boolean).join(' · '),
+          badge: cached ? '열람됨' : unread ? '안 읽음' : '읽음',
+          badgeTone: cached ? 'ok' : unread ? 'todo' : 'info',
+          warn: unread ? '열면 읽음 처리 · 외부 AI 미전송' : '열람 시 읽음 상태 갱신 · 외부 AI 미전송',
+          confirmLabel: cached ? '다시 보기' : '본문 보기', cancelLabel: '닫기',
           onConfirm: async () => {
             try {
               const r = await GW.mailDetail({uid, seen: false, allowMarkRead: true});
-              const body = String(r && r.text || '').trim();
-              if (!body) return {ok: true, text: '메일 상세를 조회했습니다. 표시 가능한 텍스트 본문은 없습니다(읽음 상태가 변경됐을 수 있습니다).'};
-              return {ok: true, text: '메일 본문을 아래에 표시합니다(읽음 상태가 변경됐을 수 있습니다).', cards: [{type: 'note', tone: 'info', sensitive: true, text: '메일 텍스트 본문(최대 4,000자)\n' + body}]};
-            } catch { return {ok: false, text: '메일 상세를 조회하지 못했습니다. 요청이 처리되었다면 읽음 상태가 변경됐을 수 있습니다.'}; }
-          }};
+              if (r && !r.error) { S.mailDet = S.mailDet || {}; S.mailDet[uid] = r; }
+              const body = String((r && r.text) || '').trim();
+              if (typeof cuSetFocus === 'function') cuSetFocus({key: acts.get(uid) || '', title: (r && r.subject) || subject, ref: {box, uid}});
+              if (m && typeof m === 'object') m.seen = true;
+              const files = [...(Array.isArray(r && r.files) ? r.files : []).map((f, i) => ({name: String(f.name || ''), size: fmtSz(f.size), big: false, idx: i})), ...(Array.isArray(r && r.bigFiles) ? r.bigFiles : []).map(f => ({name: String(f.name || ''), size: String(f.size || ''), big: true, href: /^https:\/\/[a-z0-9.-]+\.amaranth10\.co\.kr\//i.test(String(f.href || '')) ? String(f.href) : ''}))].filter(f => f.name);
+              const highlights = body && typeof R.mailHighlights === 'function' ? R.mailHighlights(body).slice(0, 3) : [];
+              const deadlines = body && typeof R.extractAllDeadlines === 'function' ? R.extractAllDeadlines(body, new Date()).slice(0, 3).map(d => ({date: d.date, dday: d.dday})) : [];
+              const amounts = body && typeof R.cuAmounts === 'function' ? R.cuAmounts(body).slice(0, 2).map(a => ({won: a.won, label: a.label || ''})) : [];
+              const replyNeed = body && typeof R.cuReplyNeed === 'function' ? R.cuReplyNeed({subject: (r && r.subject) || subject, text: body}) : null;
+              if (!body && !files.length) return {ok: true, text: '표시할 텍스트 본문이 없습니다. 원문 창에서 확인해 주세요.'};
+              return {
+                ok: true,
+                text: '본문 열람 완료 (읽음 처리됨)',
+                cards: [{
+                  type: 'mailBody', sensitive: true, cid: 'mail:' + uid,
+                  uid, box, itemKey: acts.get(uid) || '', hasAccount: !!(r && r.account),
+                  subject: (r && r.subject) || subject,
+                  from: (r && r.from) || from,
+                  to: String((r && r.to) || ''),
+                  cc: String((r && r.cc) || ''),
+                  date: String((r && r.date) || received),
+                  text: body || '(텍스트 본문 없음 — 첨부 또는 HTML 원문 메일)',
+                  files, bigUntil: String((r && r.bigUntil) || ''),
+                  highlights, deadlines, amounts,
+                  replyNeed: replyNeed ? {need: replyNeed.need, reason: replyNeed.reason} : null,
+                }],
+              };
+            } catch { return {ok: false, text: '메일 본문을 불러오지 못했습니다. 메일 화면에서 직접 확인해 주세요.'}; }
+          },
+        };
       });
 
       return {ok: true, text: `${who ? `“${who}” ` : ''}${label}은 ${list.length}통입니다.${list.length > lim ? ` 최근 ${lim}통만 보여 드립니다.` : ''}${why}\n${scope}`, llm: `${label} ${list.length}통. ${scope}`,

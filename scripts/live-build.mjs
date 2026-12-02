@@ -21,7 +21,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 남은 큰 몫은 기능 코드와 AI 도구 설명이다. 번들은 브라우저 저장소에 약 1.0M자로 들어가며 한도(약 5.2M자)에 여유가 크다.
 // 근태·결과보고·운영계획 인터랙티브 모달과 자동화 개선을 위해 상한을 1400KB로 관리한다.
 // 1404KB(v1.47.0, 1400KB에서 상향: 홈 개편의 담당사업 예산 집행률·잔여 연차 시각화 카드가 약 +0.8KB로 초과했다. 홈 자동화 카드·죽은 예산 한 줄 코드는 먼저 덜어 냈다. 다음 묶음에서 기능을 더하기 전에 번들을 줄일 것).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1404 * 1024;
+// 1425KB(2026-12-02, 사용자 승인): 메일·문서·공지 열람 카드 시크·미니멀 개편, mailBody 다기능 뷰어(로컬 분석·첨부 다운로드/미리보기·검색·스레드 인용 접기·요약 복사) 및 AI 자동화 디자인·기능 고도화 반영.
+export const MAX_SHIPPED_BUNDLE_BYTES = 1425 * 1024;
 export const EXTRA_MODULES = ['governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
