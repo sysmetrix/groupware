@@ -179,12 +179,14 @@
     if (!openUrl(url, {title})) return null; // 사용자가 이동을 취소함(같은 화면이어도): 입력 중인 화면에 값을 넣지 않는다
     S.pane.expanded = true;
     renderPane();
+    const msgUpd = '더존 Amaranth 10 그룹웨어가 업데이트되어 새로고침(F5)이 필요합니다. 먼저 브라우저를 새로고침(F5)한 뒤 다시 실행하세요.';
     for (let i = 0; i < 120 && S.pane.url === url; i++) {
-      const f = $('#frame iframe');
-      let d = null; try { d = f && f.contentDocument; } catch {}
-      if (isGwUpdateScreen(d)) { toast('더존 Amaranth 10 그룹웨어가 업데이트되어 새로고침(F5)이 필요합니다. 먼저 브라우저를 새로고침(F5)한 뒤 다시 실행하세요.'); return null; }
-      if (d && d.querySelector('input[placeholder="제목을 입력해주세요"]') && d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl) { await wait(300); if (isGwUpdateScreen(d)) { toast('더존 Amaranth 10 그룹웨어가 업데이트되어 새로고침(F5)이 필요합니다. 먼저 브라우저를 새로고침(F5)한 뒤 다시 실행하세요.'); return null; } return f; }
-      await wait(150);
+      const f = $('#frame iframe'); let d = null; try { d = f && f.contentDocument; } catch {}
+      if (isGwUpdateScreen(d)) { toast(msgUpd); return null; }
+      const ctrl = d && d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl;
+      let hwpReady = false; try { hwpReady = !!(ctrl && (typeof ctrl.FieldExist === 'function' ? (ctrl.FieldExist('_F_CONTENTS_') || ctrl.FieldExist('doc_name')) : typeof ctrl.GetFieldText === 'function')); } catch {}
+      if (d && d.querySelector('input[placeholder="제목을 입력해주세요"]') && hwpReady) { await wait(700); if (isGwUpdateScreen(d)) { toast(msgUpd); return null; } return f; }
+      await wait(200);
     }
     return null;
   }
@@ -274,31 +276,31 @@
     if (!lineBtn) return {ok: false, detail: '결재라인지정 버튼을 찾지 못했습니다'};
     if (!guardLive(guard)) return guardStopped();
     lineBtn.click();
-    await wait(120);
+    await wait(450);
     if (!guardLive(guard)) return guardStopped();
-    const dlg = dlgOf(d) || await waitFor(() => dlgOf(d), 2000, 50);
+    const dlg = dlgOf(d) || await waitFor(() => dlgOf(d), 2500, 60);
     if (!guardLive(guard)) return guardStopped();
     if (!dlg) return {ok: false, detail: '결재라인 창이 열리지 않았습니다'};
     const tab = [...dlg.querySelectorAll('*')].find(el => el.children.length === 0 && (el.innerText || '').trim() === '내결재라인');
     if (tab) { if (!guardLive(guard)) return guardStopped(); tab.click(); }
-    await wait(120);
+    await wait(450);
     if (!guardLive(guard)) return guardStopped();
     const findBasic = () => [...dlg.querySelectorAll('*')].find(el => el.children.length === 0 && (el.innerText || '').trim() === '기본');
-    const basic = findBasic() || await waitFor(findBasic, 1500, 50);
+    const basic = findBasic() || await waitFor(findBasic, 2000, 60);
     if (!guardLive(guard)) return guardStopped();
     if (!basic) return {ok: false, detail: '내결재라인에 “기본”이 없습니다'};
     if (!guardLive(guard)) return guardStopped();
     basic.click();
     if (!guardLive(guard)) return guardStopped();
     basic.dispatchEvent(new f.contentWindow.MouseEvent('dblclick', {bubbles: true}));
-    await wait(120);
+    await wait(550);
     if (!guardLive(guard)) return guardStopped();
-    const conf = await waitFor(() => allDlgs(d).find(x => x !== dlg && /결재자/.test(x.innerText || '')), 600, 40);
+    const conf = await waitFor(() => allDlgs(d).find(x => x !== dlg && /결재자/.test(x.innerText || '')), 1500, 60);
     if (!guardLive(guard)) return guardStopped();
-    if (conf) { if (!guardLive(guard)) return guardStopped(); btnIn(conf, /^확인$/)?.click(); await wait(80); }
+    if (conf) { if (!guardLive(guard)) return guardStopped(); btnIn(conf, /^확인$/)?.click(); await wait(450); } else await wait(300);
     if (!guardLive(guard)) return guardStopped();
     btnIn(dlg, /^반영$/)?.click();
-    const closed = !!(await waitFor(() => !dlgOf(d), 5000, 50));
+    const closed = !!(await waitFor(() => !dlgOf(d), 5000, 60));
     if (!guardLive(guard)) return guardStopped();
     if (!closed) {
       for (const x of allDlgs(d)) {
@@ -482,9 +484,9 @@
       try { inp.focus(); } catch {}
       setNative(w, inp, spec.title);
       try { inp.blur(); inp.dispatchEvent(new w.FocusEvent('focusout', {bubbles: true})); } catch {}
-      await wait(80);
+      await wait(300);
       if (!live()) return {ok: false, detail: '계정 또는 기안 화면이 변경되어 중단했습니다'};
-      let hwpTitle = ''; try { const ctrl = d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1').contentWindow.HwpCtrl; ctrl.PutFieldText('doc_name', spec.title); for (let i = 0; i < 10; i++) { hwpTitle = String((await ctrl.GetFieldText('doc_name')) || '').trim(); if (hwpTitle === spec.title) break; await wait(80); } } catch {}
+      let hwpTitle = ''; try { const ctrl = d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1').contentWindow.HwpCtrl; ctrl.PutFieldText('doc_name', spec.title); for (let i = 0; i < 10; i++) { hwpTitle = String((await ctrl.GetFieldText('doc_name')) || '').trim(); if (hwpTitle === spec.title) break; await wait(250); } } catch {}
       const ok = inp.value === spec.title && hwpTitle === spec.title;
       return {ok, detail: ok ? '화면 제목과 한글 제목 일치' : '화면 제목 또는 한글 제목 불일치 · 직접 확인 필요'};
     });
