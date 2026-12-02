@@ -1063,31 +1063,44 @@ export function buildPlanSkeleton(model, {title = '', sourceDoc = null, keepCont
       ? ['  가. 교 육 명: ', '  나. 교육일시: ', '  다. 교육장소: ', '  라. 참 가 자: ', '  마. 소요예산: ']
       : ['  가. 사 업 명: ' + name, '  나. 운영일시: ', '  다. 운영장소: ', '  라. 참여대상: ', '  마. 주요내용: ', '  바. 소요예산: '];
     const out = ['1. 전략경영실-    (    .  .  .)호와 관련입니다.', intro, ...defItems, '', `붙임  ${kind === '참가' ? '안내문' : '운영계획서'} 1부.  끝.`];
-    return {lines: out, text: out.join('\r\n'), basis: '기본 운영계획 서식', refCopied: false};
+    const hang = out.map(l => /^ {2}(?:[가-하]|\d{1,2})\.\s/.test(l) && textWidthPt(l) > HANG_LIMIT_PT);
+    return {lines: out, text: out.join('\r\n'), hang, basis: '기본 운영계획 서식', refCopied: false};
   }
   const lines = String(best.e.body).split(/\r?\n/);
   const start = lines.findIndex(l => /^ {2}(?:[가-하]|\d{1,2})\.\s+\S/.test(l));
   if (start < 0) return null;
   // 관련 문서번호는 직접 고른 참고 계획서이거나 같은 사업으로 볼 만큼 제목이 겹칠 때만 이어받는다(아니면 빈칸)
   const hit = tk.filter(t => (best.e.tokens || []).includes(t)).length;
-  const refLine = (sourceDoc || (tk.length && hit >= Math.max(2, Math.ceil(tk.length * 0.6)))) ? (lines.find(l => /^1\.\s/.test(l)) || '') : '';
+  const refLine = (sourceDoc || (tk.length && hit >= Math.max(2, Math.ceil(tk.length * 0.6)))) ? (lines.find(l => /^1\.\s/.test(l)) || '').trim() : '';
   const items = [];
   let n = 0;
-  let attachLine = '';
+  const attachLines = [];
   for (let i = start; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^\s*붙임/.test(line)) { attachLine = line.trim(); break; }
+    const line = lines[i].replace(/\s+$/, '');
+    if (/^\s*붙임/.test(line)) {
+      attachLines.push(line.trim().replace(/^붙임\s+/, '붙임  '));
+      for (let j = i + 1; j < lines.length; j++) {
+        const sub = lines[j].replace(/\s+$/, '');
+        if (!sub.trim()) continue;
+        attachLines.push('      ' + sub.trim());
+      }
+      break;
+    }
     const m = line.match(/^ {2}(?:[가-하]|\d{1,2})\.\s+([^:：]+[:：])(.*)$/);
     if (m) {
       const lbl = m[1].trim();
       if (kind === '운영' && /^참\s*가\s*비\s*[:：]$/.test(lbl)) continue;
-      items.push(keepContent ? `  ${ordKo(n++)}. ${lbl}${m[2]}` : `  ${ordKo(n++)}. ${lbl} `);
+      const val = m[2].trim();
+      items.push(keepContent ? `  ${ordKo(n++)}. ${lbl}${val ? ' ' + val : ' '}` : `  ${ordKo(n++)}. ${lbl} `);
     } else if (keepContent && line.trim()) {
-      items.push(line);
+      const tr = line.trim();
+      items.push(/^([-·○●※•]|\d+\))/.test(tr) ? `    ${tr}` : `    ${tr}`);
     }
   }
-  const out = [refLine || '1. 전략경영실-    (    .  .  .)호와 관련입니다.', intro, ...items, '', attachLine || `붙임  ${kind === '참가' ? '안내문' : '운영계획서'} 1부.  끝.`];
-  return {lines: out, text: out.join('\r\n'), basis: best.e.title, refCopied: !!refLine};
+  const tail = attachLines.length ? attachLines : [`붙임  ${kind === '참가' ? '안내문' : '운영계획서'} 1부.  끝.`];
+  const out = [refLine || '1. 전략경영실-    (    .  .  .)호와 관련입니다.', intro, ...items, '', ...tail];
+  const hang = out.map(l => /^ {2}(?:[가-하]|\d{1,2})\.\s/.test(l) && textWidthPt(l) > HANG_LIMIT_PT);
+  return {lines: out, text: out.join('\r\n'), hang, basis: best.e.title, refCopied: !!refLine};
 }
 
 // ---------------------------------------------------------------------------

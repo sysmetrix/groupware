@@ -1,5 +1,46 @@
-// GW 비서 · 운영·참가계획서 기안 준비 모달 (담당 사업 우선 추천 · 기존 본문 계승 · 기록물철 사전 선택)
+// GW 비서 · 운영·참가계획서 기안 준비 모달 (담당 사업 우선 추천 · 기존 본문 계승 · 참조 문서 기록물철 자동 반영 · 2열 미리보기)
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
+
+  const planValidBinder = b => {
+    const s = String(b || '').trim();
+    return s && !/^접수문서/.test(s) ? s : '';
+  };
+
+  function planFormatBody(raw) {
+    const src = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let inAttach = false;
+    for (const line of src) {
+      const tr = line.trim();
+      if (!tr) {
+        if (out.length && out[out.length - 1] !== '') out.push('');
+        continue;
+      }
+      if (/^붙임(?:\s|$)/.test(tr)) {
+        if (out.length && out[out.length - 1] !== '') out.push('');
+        out.push(tr.replace(/^붙임\s+/, '붙임  '));
+        inAttach = true;
+        continue;
+      }
+      if (inAttach) { out.push('      ' + tr); continue; }
+      if (/^\d+\.\s/.test(tr)) { out.push(tr.replace(/^(\d+\.)\s+/, '$1 ')); continue; }
+      const item = tr.match(/^([가-하]|\d{1,2})\.\s+([^:：]+[:：])\s*(.*)$/);
+      if (item) {
+        out.push(`  ${item[1]}. ${item[2].trim()}${item[3] ? ' ' + item[3].trim() : ' '}`);
+        continue;
+      }
+      if (/^([가-하])\.\s+/.test(tr)) { out.push('  ' + tr); continue; }
+      if (/^([-·○●※•]|\d+\))/.test(tr)) { out.push('    ' + tr); continue; }
+      out.push(line.replace(/\s+$/, ''));
+    }
+    while (out.length && out[out.length - 1] === '') out.pop();
+    return out.join('\r\n');
+  }
+
+  function planComputeHang(lines) {
+    const widthFn = typeof R === 'object' && R && typeof R.textWidthPt === 'function' ? R.textWidthPt : null;
+    return lines.map(l => /^ {2}(?:[가-하]|\d{1,2})\.\s/.test(l) && (!widthFn || widthFn(l) > 440));
+  }
 
   function planBudgetProjects() {
     const list = Array.isArray(S?.settings?.budget) ? S.settings.budget : [];
@@ -24,12 +65,13 @@
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   }
 
-  function planRecommendBinders(projects, title, srcDoc, joinMode = false) {
+  function planRecommendBinders(projects, title, srcDoc, joinMode = false, pinnedBinder = '') {
     const learned = Object.values(typeof patLoad === 'function' ? patLoad().docs : {})
-      .filter(d => d && d.binder && !/^접수문서/.test(d.binder) && /^일반기안문/.test(d.form || '일반기안문'));
+      .filter(d => d && planValidBinder(d.binder) && /^일반기안문/.test(d.form || '일반기안문'));
     const scores = new Map();
-    const bump = (b, pts) => { if (b) scores.set(b, (scores.get(b) || 0) + pts); };
-    if (srcDoc && srcDoc.binder && !/^접수문서/.test(srcDoc.binder)) bump(srcDoc.binder, 50);
+    const bump = (b, pts) => { const v = planValidBinder(b); if (v) scores.set(v, (scores.get(v) || 0) + pts); };
+    if (pinnedBinder) bump(pinnedBinder, 100);
+    if (srcDoc && srcDoc.binder) bump(srcDoc.binder, 60);
     const projTokens = projects.flatMap(p => R.patternTokens(p.name));
     const titleTokens = R.patternTokens(title || '');
     for (const d of learned) {
@@ -63,7 +105,6 @@
     const ov = $('#overlay');
     const year = typeof R === 'object' && R && typeof R.kstNow === 'function' ? R.kstNow(new Date()).y : new Date().getFullYear();
     const projects = planBudgetProjects();
-    // 최근 1년 일반기안문 목록이 비어 있으면 1회 빠르게 목록만 채워 둔다(실패해도 저장분으로 계속 진행)
     if (typeof getPendingPlansList === 'function' && !getPendingPlansList.sub && typeof GW === 'object' && GW && typeof GW.submittedRange === 'function') {
       try {
         const sub = await Promise.race([GW.submittedRange({days: 365, size: 400}), new Promise(r => setTimeout(() => r(null), 2000))]);
@@ -74,7 +115,7 @@
         }
       } catch {}
     }
-    const st = {kind: '운영', project: '', title: '', srcId: '', keepContent: true, binder: '', bodyText: '', bodyTouched: false, loadingSrc: false};
+    const st = {kind: '운영', project: '', title: '', srcId: '', keepContent: true, binder: '', binderSrc: '', bodyText: '', bodyTouched: false, loadingSrc: false};
     const buildBody = () => {
       const pool = planDocPool(st.kind === '참가');
       const src = pool.find(d => d.id === st.srcId) || null;
@@ -88,14 +129,22 @@
       const obs = new MutationObserver(() => { if (!ov.querySelector('#plOk') && !settled) { settled = true; obs.disconnect(); resolve(null); } });
       const done = v => { if (settled) return; settled = true; obs.disconnect(); closeOverlay(); resolve(v); };
 
-      const loadSourceIfNeeded = async doc => {
-        if (!doc || doc.body || typeof readDocPattern !== 'function') return doc;
+      const syncMetaPills = () => {
+        const lines = st.bodyText ? st.bodyText.replace(/\r\n?/g, '\n').split('\n') : [];
+        const hangCnt = planComputeHang(lines).filter(Boolean).length;
+        const statEl = $('#plBodyStats');
+        if (statEl) statEl.textContent = `${lines.length}줄${hangCnt ? ` · 내어쓰기 ${hangCnt}줄` : ''}`;
+      };
+
+      const loadSourceIfNeeded = async (doc, syncBinder = true) => {
+        if (!doc || (doc.body && (!syncBinder || planValidBinder(doc.binder))) || typeof readDocPattern !== 'function') return doc;
         st.loadingSrc = true; paint();
         const loaded = await readDocPattern(doc).catch(() => null);
         st.loadingSrc = false;
         if (loaded && !loaded.err && typeof patSaveDoc === 'function') {
           patSaveDoc(loaded);
-          if (!st.binder && loaded.binder && !/^접수문서/.test(loaded.binder)) st.binder = loaded.binder;
+          const lb = planValidBinder(loaded.binder);
+          if (lb && (syncBinder || !st.binder)) { st.binder = lb; st.binderSrc = 'ref'; }
         }
         if (!st.bodyTouched) { const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; }
         paint();
@@ -105,38 +154,54 @@
       const paint = () => {
         const pool = planDocPool(st.kind === '참가');
         const src = pool.find(d => d.id === st.srcId) || null;
-        const binders = planRecommendBinders(projects, st.title || st.project, src, st.kind === '참가');
+        const binders = planRecommendBinders(projects, st.title || st.project, src, st.kind === '참가', st.binder);
         if (!st.bodyTouched && !st.bodyText) { const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; }
+        const lines = st.bodyText ? st.bodyText.replace(/\r\n?/g, '\n').split('\n') : [];
+        const hangCnt = planComputeHang(lines).filter(Boolean).length;
+        const binderBadge = st.binder
+          ? (st.binderSrc === 'ref' ? '<span class="pl-badge">참조 문서 기준 자동 선택</span>' : '<span class="pl-badge muted">선택됨</span>')
+          : '<span class="pl-note">직접 고른 기록물철만 적용합니다</span>';
         const projChips = projects.length
-          ? `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">내 담당 사업 (예산 집행 지정)</span><span class="pl-note">선택하면 제목·기존 계획서·기록물철을 추천합니다</span></div><div class="pl-chips">${projects.map(p => `<button type="button" class="pl-chip${st.project === p.name ? ' on' : ''}" data-pl-act="proj" data-v="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div></div>`
+          ? `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">내 담당 사업</span><span class="pl-note">예산 집행 지정 기준</span></div><div class="pl-chips">${projects.map(p => `<button type="button" class="pl-chip${st.project === p.name ? ' on' : ''}" data-pl-act="proj" data-v="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div></div>`
           : '';
-        const binderChips = `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">기록물철 (사전 확인 · 선택)</span><span class="pl-note">직접 고른 기록물철만 적용합니다</span></div><div class="pl-chips"><button type="button" class="pl-chip${!st.binder ? ' on' : ''}" data-pl-act="binder" data-v="">선택 안 함 (직접 지정)</button>${binders.map(b => `<button type="button" class="pl-chip${st.binder === b ? ' on' : ''}" data-pl-act="binder" data-v="${esc(b)}">${esc(b)}</button>`).join('')}</div></div>`;
-        const srcOpts = `<option value="">참고할 기존 ${st.kind}계획서 선택 안 함 (기본 서식)</option>` + pool.map(d => `<option value="${esc(d.id)}"${d.id === st.srcId ? ' selected' : ''}>${esc(d.title)}${d.docNo ? ' · ' + esc(d.docNo) : ''}${d.body ? '' : ' (선택 시 본문 읽음)'}</option>`).join('');
+        const binderChips = `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">기록물철</span>${binderBadge}</div><div class="pl-chips"><button type="button" class="pl-chip${!st.binder ? ' on' : ''}" data-pl-act="binder" data-v="">선택 안 함</button>${binders.map(b => `<button type="button" class="pl-chip${st.binder === b ? ' on' : ''}" data-pl-act="binder" data-v="${esc(b)}">${esc(b)}</button>`).join('')}</div></div>`;
+        const srcOpts = `<option value="">참고할 기존 ${st.kind}계획서 선택 안 함 (기본 서식)</option>` + pool.map(d => `<option value="${esc(d.id)}"${d.id === st.srcId ? ' selected' : ''}>${esc(d.title)}${d.docNo ? ' · ' + esc(d.docNo) : ''}${d.body ? '' : ' (선택 시 본문·기록물철 읽음)'}</option>`).join('');
 
         ov.innerHTML = `<div class="modal" data-act="closeOverlay"><section class="dlg pl-dlg" data-stop="1" role="dialog" aria-label="운영·참가계획 기안 준비">`
-          + `<div class="pl-head"><div><span class="rpt-eyebrow">기안 준비</span><h2>운영·참가계획 작성</h2></div><button type="button" class="btn icon ghost" data-pl-act="close" aria-label="닫기">×</button></div>`
-          + `<div class="pl-body">`
+          + `<div class="pl-head"><div class="pl-head-main"><div class="pl-head-top"><span class="rpt-eyebrow">기안 준비 · 일반기안문</span><span class="pl-pill">${esc(st.kind)}계획</span>${st.binder ? `<span class="pl-pill ok">${esc(st.binder)}</span>` : '<span class="pl-pill muted">기록물철 미선택</span>'}</div><h2>운영·참가계획 작성</h2></div><button type="button" class="btn icon ghost" data-pl-act="close" aria-label="닫기">×</button></div>`
+          + `<div class="pl-grid">`
+          + `<div class="pl-side">`
           + `<div class="pl-seg" role="radiogroup" aria-label="계획서 유형"><button type="button" class="pl-seg-btn${st.kind === '운영' ? ' on' : ''}" data-pl-act="kind" data-v="운영" aria-pressed="${st.kind === '운영'}">운영계획</button><button type="button" class="pl-seg-btn${st.kind === '참가' ? ' on' : ''}" data-pl-act="kind" data-v="참가" aria-pressed="${st.kind === '참가'}">참가계획 (교육·행사)</button></div>`
           + projChips
           + `<div class="pl-sec"><label class="pl-field"><span class="pl-lbl">기안 제목</span><input class="inp pl-inp" id="plTitle" value="${esc(st.title)}" placeholder="예) ${year}년『사업명』 ${st.kind}계획" autocomplete="off"></label></div>`
-          + `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">참고할 기존 ${st.kind}계획서</span><label class="pl-chk"><input type="checkbox" id="plKeep"${st.keepContent ? ' checked' : ''}><span>기존 본문 내용 유지</span></label></div><select class="inp pl-inp" id="plSrc">${srcOpts}</select>${st.loadingSrc ? '<div class="pl-note">선택한 계획서 본문을 읽어오는 중…</div>' : ''}</div>`
+          + `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">참고할 기존 ${st.kind}계획서</span><label class="pl-chk"><input type="checkbox" id="plKeep"${st.keepContent ? ' checked' : ''}><span>기존 본문 유지</span></label></div><select class="inp pl-inp" id="plSrc">${srcOpts}</select>${st.loadingSrc ? '<div class="pl-loading">선택한 계획서의 본문과 기록물철을 읽어오는 중…</div>' : src ? `<div class="pl-note">참조: ${esc(src.title)}${src.binder ? ` · 기록물철 ${esc(src.binder)}` : ''}</div>` : ''}</div>`
           + binderChips
-          + `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">기안 본문 미리보기 · 직접 수정</span><button type="button" class="btn sm ghost" data-pl-act="rebuild">참고 계획서로 다시 채우기</button></div><textarea class="inp pl-textarea" id="plBody">${esc(st.bodyText)}</textarea></div>`
+          + `</div>`
+          + `<div class="pl-preview">`
+          + `<div class="pl-prev-bar"><div class="pl-prev-title"><span class="pl-lbl">기안 본문 미리보기 · 직접 수정</span><span class="pl-badge muted" id="plBodyStats">${lines.length}줄${hangCnt ? ` · 내어쓰기 ${hangCnt}줄` : ''}</span></div><div class="pl-prev-acts"><button type="button" class="btn sm ghost" data-pl-act="format">서식 정리</button><button type="button" class="btn sm ghost" data-pl-act="rebuild">참고 계획서로 다시 채우기</button></div></div>`
+          + `<div class="pl-paper"><textarea class="pl-textarea" id="plBody" spellcheck="false">${esc(st.bodyText)}</textarea></div>`
+          + `<div class="pl-prev-foot">긴 항목(가. 나. …)은 기안 반영 시 한글 96pt 내어쓰기·왼쪽 정렬이 자동 적용됩니다.</div>`
+          + `</div>`
           + `</div>`
           + `<div class="pl-foot"><div class="pl-foot-msg"><div id="plErr" role="alert"></div><span class="att-hint">상신·임시저장은 하지 않습니다 · Ctrl+Enter로 반영</span></div><div class="acts"><button type="button" class="btn" id="plNo">취소</button><button type="button" class="btn primary" id="plOk">기안 화면에 반영</button></div></div>`
           + `</section></div>`;
 
         const dlg = ov.querySelector('.pl-dlg');
         const titleEl = $('#plTitle'), srcEl = $('#plSrc'), keepEl = $('#plKeep'), bodyEl = $('#plBody'), errEl = $('#plErr');
-        if (titleEl) titleEl.addEventListener('input', () => { st.title = titleEl.value; if (!st.bodyTouched) { const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; if (bodyEl) bodyEl.value = st.bodyText; } });
-        if (bodyEl) bodyEl.addEventListener('input', () => { st.bodyText = bodyEl.value; st.bodyTouched = true; });
+        if (titleEl) titleEl.addEventListener('input', () => { st.title = titleEl.value; if (!st.bodyTouched) { const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; if (bodyEl) bodyEl.value = st.bodyText; syncMetaPills(); } });
+        if (bodyEl) bodyEl.addEventListener('input', () => { st.bodyText = bodyEl.value; st.bodyTouched = true; syncMetaPills(); });
         if (keepEl) keepEl.addEventListener('change', () => { st.keepContent = keepEl.checked; st.bodyTouched = false; const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; paint(); });
         if (srcEl) srcEl.addEventListener('change', async () => {
           st.srcId = srcEl.value;
           st.bodyTouched = false;
           const picked = pool.find(d => d.id === st.srcId) || null;
-          if (picked && picked.binder && !/^접수문서/.test(picked.binder)) st.binder = picked.binder;
-          if (picked && !picked.body) { await loadSourceIfNeeded(picked); return; }
+          if (picked) {
+            const pb = planValidBinder(picked.binder);
+            if (pb) { st.binder = pb; st.binderSrc = 'ref'; }
+            if (!picked.body || !pb) { await loadSourceIfNeeded(picked, true); return; }
+          } else if (st.binderSrc === 'ref') {
+            st.binder = ''; st.binderSrc = '';
+          }
           const r = buildBody(); st.bodyText = r.sk ? r.sk.text : '';
           paint();
         });
@@ -145,10 +210,12 @@
           const rawTitle = (titleEl ? titleEl.value : st.title).trim();
           if (!rawTitle) { if (errEl) errEl.textContent = '기안 제목을 입력해 주세요.'; titleEl?.focus(); return; }
           const finalTitle = /계획(\(안\))?$/.test(rawTitle) ? rawTitle : `${rawTitle} ${st.kind}계획`;
-          const text = (bodyEl ? bodyEl.value : st.bodyText).trim();
-          const lines = text ? text.split(/\r?\n/) : [];
+          const rawText = (bodyEl ? bodyEl.value : st.bodyText).trim();
+          const text = rawText ? planFormatBody(rawText) : '';
+          const outLines = text ? text.split(/\r?\n/) : [];
           const pickedSrc = pool.find(d => d.id === st.srcId) || null;
-          done({title: finalTitle, kind: st.kind, binder: st.binder, body: text ? {text, lines, hang: lines.map(() => false)} : null, basis: pickedSrc ? pickedSrc.title : ''});
+          const binderBasis = st.binder ? (st.binderSrc === 'ref' && pickedSrc ? `참조 문서 “${pickedSrc.title}”의 기록물철` : '사용자가 사전 선택한 기록물철') : '';
+          done({title: finalTitle, kind: st.kind, binder: st.binder, binderBasis, body: text ? {text, lines: outLines, hang: planComputeHang(outLines)} : null, basis: pickedSrc ? pickedSrc.title : ''});
         };
 
         if (dlg) {
@@ -160,6 +227,7 @@
             if (act === 'kind') {
               st.kind = b.dataset.v === '참가' ? '참가' : '운영';
               st.srcId = ''; st.bodyTouched = false;
+              if (st.binderSrc === 'ref') { st.binder = ''; st.binderSrc = ''; }
               const r = buildBody(); st.bodyText = r.sk ? r.sk.text : '';
               paint(); return;
             }
@@ -172,12 +240,16 @@
               st.srcId = hit ? hit.id : '';
               st.bodyTouched = false;
               const recBinders = planRecommendBinders(projects, pname, hit, st.kind === '참가');
-              st.binder = (hit && hit.binder && !/^접수문서/.test(hit.binder)) ? hit.binder : (recBinders[0] && (planRecommendBinders.scores?.get(recBinders[0]) || 0) >= 8 ? recBinders[0] : '');
-              if (hit && !hit.body) { await loadSourceIfNeeded(hit); return; }
+              const hb = hit ? planValidBinder(hit.binder) : '';
+              if (hb) { st.binder = hb; st.binderSrc = 'ref'; }
+              else if (recBinders[0] && (planRecommendBinders.scores?.get(recBinders[0]) || 0) >= 8) { st.binder = recBinders[0]; st.binderSrc = 'rec'; }
+              else { st.binder = ''; st.binderSrc = ''; }
+              if (hit && (!hit.body || !hb)) { await loadSourceIfNeeded(hit, true); return; }
               const r = buildBody(); st.bodyText = r.sk ? r.sk.text : '';
               paint(); return;
             }
-            if (act === 'binder') { st.binder = b.dataset.v || ''; paint(); return; }
+            if (act === 'binder') { st.binder = b.dataset.v || ''; st.binderSrc = st.binder ? 'manual' : ''; paint(); return; }
+            if (act === 'format') { st.bodyText = planFormatBody(bodyEl ? bodyEl.value : st.bodyText); st.bodyTouched = true; paint(); return; }
             if (act === 'rebuild') { st.bodyTouched = false; const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; paint(); return; }
           });
           dlg.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); submit(); } });

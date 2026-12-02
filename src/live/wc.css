@@ -1690,7 +1690,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 
 /* 근태 신청 준비 모달: 세그먼트 탭, 퀵 피커, 타임라인 + 결과보고·운영계획 모달 공용 */
 .wc .att-dlg,.wc .rpt-pick-dlg,.wc .rpt-review,.wc .pl-dlg{max-height:92vh;padding:0;display:flex;flex-direction:column;overflow:hidden;border-radius:16px}
-.wc .att-dlg{width:min(620px,95vw)}.wc .rpt-pick-dlg{width:min(700px,95vw);max-height:88vh}.wc .rpt-review{width:min(1040px,95vw)}.wc .pl-dlg{width:min(760px,95vw)}
+.wc .att-dlg{width:min(620px,95vw)}.wc .rpt-pick-dlg{width:min(700px,95vw);max-height:88vh}.wc .rpt-review{width:min(1040px,95vw)}.wc .pl-dlg{width:min(1140px,96vw);height:min(840px,92vh)}
 .wc .att-head,.wc .rpt-pick-head,.wc .rpt-review .rpt-head,.wc .pl-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:15px 22px 12px;border-bottom:1px solid var(--line);flex:0 0 auto}
 .wc .att-head h2,.wc .rpt-pick-head h2,.wc .rpt-review .rpt-head h2,.wc .pl-head h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.02em;line-height:1.3}
 .wc .att-head-main,.wc .rpt-head-main{min-width:0;display:grid;gap:3px}
@@ -1751,7 +1751,20 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .rpt-review .rpt-body-inp{min-height:300px;border-radius:10px;font-size:14px;line-height:1.65;margin:0;background:var(--card)}.wc .rpt-sug-chip{justify-self:start;color:var(--accent-text)}
 .wc .rpt-det{border:0;border-bottom:1px solid var(--line);padding:8px 2px}.wc .rpt-det summary{font-size:13px;font-weight:600;cursor:pointer}.wc .rpt-det p{margin:6px 0 0;font-size:13px;color:var(--muted);line-height:1.55}
 .wc .rpt-review .rpt-meta-chk{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:13px;color:var(--fg-secondary);cursor:pointer}.wc .rpt-foot-msg #rptStatus{margin:0;font-size:13px;font-weight:600}
-/* 운영·참가계획 기안 준비 모달 */
-.wc .pl-textarea{min-height:210px;border-radius:10px;font-size:13px;line-height:1.65;color:var(--fg);background:var(--card)}
+/* 운영·참가계획 기안 준비 모달 (2열 워크벤치 · 대형 본문 미리보기) */
+.wc .pl-head-main{min-width:0;display:grid;gap:4px}.wc .pl-head-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wc .pl-pill,.wc .pl-badge{display:inline-flex;align-items:center;min-height:22px;padding:0 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent-text);font-size:12px;font-weight:700;white-space:nowrap}
+.wc .pl-pill.ok{background:var(--ok-soft);color:var(--ok)}.wc .pl-pill.muted,.wc .pl-badge.muted{background:var(--bg-subtle);color:var(--muted);font-weight:600}
+.wc .pl-grid{flex:1 1 auto;min-height:0;overflow:hidden;display:grid;grid-template-columns:minmax(340px,.88fr) minmax(0,1.35fr)}
+.wc .pl-side{overflow-y:auto;padding:16px 20px 18px;display:grid;gap:14px;align-content:start}
+.wc .pl-preview{display:flex;flex-direction:column;min-height:0;padding:14px 20px 14px;gap:10px;border-left:1px solid var(--line);background:var(--bg-subtle)}
+.wc .pl-prev-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;flex:0 0 auto}
+.wc .pl-prev-title,.wc .pl-prev-acts{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wc .pl-paper{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--sh-sm);overflow:hidden}
+.wc .pl-paper:focus-within{border-color:var(--pri);box-shadow:0 0 0 2px var(--accent-soft)}
+.wc .pl-textarea{flex:1 1 auto;width:100%;min-height:420px;padding:18px 20px;border:0;outline:0;resize:none;font:14px/1.72 inherit;color:var(--fg);background:transparent;tab-size:4}
+.wc .pl-prev-foot{font-size:12px;color:var(--muted);flex:0 0 auto}
+.wc .pl-loading{font-size:12px;font-weight:600;color:var(--accent-text);padding:6px 10px;border-radius:8px;background:var(--accent-soft)}
+@media(max-width:860px){.wc .pl-dlg{height:auto}.wc .pl-grid{grid-template-columns:1fr;overflow-y:auto}.wc .pl-side{overflow:visible}.wc .pl-preview{border-left:0;border-top:1px solid var(--line)}.wc .pl-textarea{min-height:340px}}
 @media(max-width:800px){.wc .rpt-review .rpt-grid{grid-template-columns:1fr;overflow-y:auto}.wc .rpt-col{overflow:visible}.wc .rpt-preview{border-left:0;border-top:1px solid var(--line)}}
 @media(max-width:560px){.wc .att-head,.wc .att-body,.wc .att-foot{padding-left:16px;padding-right:16px}.wc .att-grid2{grid-template-columns:1fr}.wc .att-tp-hours,.wc .att-tp-mins{grid-template-columns:repeat(4,minmax(0,1fr))}.wc .att-steppers{margin-left:0}}
