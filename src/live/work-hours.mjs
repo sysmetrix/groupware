@@ -45,16 +45,19 @@ export function workHoursMonth({month, infosOf, rows = [], holidays = [], today 
     if (seen.has(mon)) continue;
     seen.add(mon);
     if (!whAdd(mon, 3).startsWith(month)) continue; // 목요일이 다른 달이면 그 달 주차
-    const w = {label: `${weeks.length + 1}주차`, range: `${whMd(mon)}~${whMd(whAdd(mon, 6))}`, normal: 0, ot: 0, duty: 0, hol: 0, etc: 0, total: 0, unread: false};
+    const w = {label: `${weeks.length + 1}주차`, range: `${whMd(mon)}~${whMd(whAdd(mon, 6))}`, normal: 0, ot: 0, duty: 0, hol: 0, etc: 0, total: 0, unread: false, days: []};
     for (let i = 0; i < 7; i++) {
       const day = whAdd(mon, i), dow = whDow(day);
       const all = infosOf(day);
       if (all === null) { w.unread = true; continue; }
       if (today && day > today) estimated = true;
+      const dd = {date: day, dow, rest: false, normal: 0, ot: 0, duty: 0, hol: 0, etc: 0, tags: []};
       const mine = all.filter(x => x && x.item), ok = mine.filter(x => !x.pending);
       pending += mine.length - ok.length;
+      for (const x of mine) if (x.pending) dd.tags.push(`${x.item}(결재 전)`);
       const swap = ok.find(x => /근무일대체|휴일대체/.test(x.item));
       const rest = dow === 0 || dow === 6 || off.has(day);
+      dd.rest = rest && !ok.some(x => /근무일대체|휴일대체/.test(x.item));
       let deduct = 0;
       const otish = ok.filter(x => x === swap || /휴일근무|연장근무|조기근무|시간외/.test(x.item));
       let skip = false;
@@ -66,18 +69,24 @@ export function workHoursMonth({month, infosOf, rows = [], holidays = [], today 
           skip = mark === 'none';
         }
       }
-      if (swap && !skip) w.hol += whHours(swap.time, 8); // 근무일대체 → 휴일근무
+      if (swap && !skip) dd.hol += whHours(swap.time, 8); // 근무일대체 → 휴일근무
+      if (swap) dd.tags.push(skip ? '근무일대체(근무 안 함)' : '근무일대체');
       for (const x of ok) {
         const h = whHours(x.time, 0);
         if (swap && (x === swap || /휴일근무/.test(x.item))) continue;
-        if (skip && otish.includes(x)) continue;
-        if (/휴일근무/.test(x.item)) w.hol += h;
-        else if (/연장근무|조기근무|시간외/.test(x.item)) w.ot += h; // 지문(출근·퇴근) 없이도 승인된 신청은 인정
-        else if (/당직/.test(x.item)) w.duty += h;
-        else if (/프리데이|해피데이/.test(x.item)) { w.etc += h || 8; deduct += h || 8; }
+        const tag = x.item + (h && h < 8 ? ` ${h}h` : '');
+        if (skip && otish.includes(x)) { dd.tags.push(`${x.item}(근무 안 함)`); continue; }
+        dd.tags.push(tag);
+        if (/휴일근무/.test(x.item)) dd.hol += h;
+        else if (/연장근무|조기근무|시간외/.test(x.item)) dd.ot += h; // 지문(출근·퇴근) 없이도 승인된 신청은 인정
+        else if (/당직/.test(x.item)) dd.duty += h;
+        else if (/프리데이|해피데이/.test(x.item)) { dd.etc += h || 8; deduct += h || 8; }
         else if (LEAVE.test(x.item)) deduct += h || 8;
       }
-      if (!rest && !swap) w.normal += Math.max(0, 8 - deduct);
+      if (!rest && !swap) dd.normal += Math.max(0, 8 - deduct);
+      for (const k of ['normal', 'ot', 'duty', 'hol', 'etc']) w[k] += dd[k];
+      dd.total = dd.normal + dd.ot + dd.duty + dd.hol + dd.etc;
+      w.days.push(dd);
     }
     w.total = w.normal + w.ot + w.duty + w.hol + w.etc;
     weeks.push(w);

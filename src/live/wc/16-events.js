@@ -369,7 +369,7 @@
       case 'usageExportJson':
       case 'usageCopy':
       case 'usageToggle':
-      case 'usageClear': case 'whXlsx': case 'whTsv': case 'whMark':
+      case 'usageClear': case 'whXlsx': case 'whTsv': case 'whMark': case 'whHl': case 'whWeek':
       case 'bMode': case 'bOpen': case 'bMineReload': case 'bAllReload':
 
       case 'tdReload': case 'tdFilter': case 'tdAdd': case 'tdNew': case 'tdFileOpen': case 'tdSel': case 'tdExpand': case 'tdClose': case 'tdSave': case 'tdToggle': case 'tdDel': case 'tdDelYes':

@@ -7,15 +7,34 @@
     const sched = S.raw && S.raw.data && S.raw.data.schedule;
     return R.workHoursMonth({month, infosOf: d8 => myAppInfos(d8), rows: (S.att && S.att.rows) || [], holidays: ((sched && sched.holidays) || []).map(h => String(h.date || '').replace(/-/g, '').slice(0, 8)), today: today().replace(/-/g, ''), punchOf: d8 => { const row = ((S.att && S.att.rows) || []).find(x => x.date === d8); return row ? {come: row.come || '', leave: row.leave || ''} : null; }, marks: (S.settings && S.settings.whMarks) || {}});
   }
+  // 화면 상태(이 브라우저 탭 안에서만): 강조한 항목, 펼친 주차, 막대 애니메이션을 마지막으로 보여 준 달
+  const whUi = {hl: '', open: {}, shown: ''};
+  const WH_CATS = [['normal', '소정근로'], ['ot', '초과근무'], ['duty', '당직'], ['hol', '휴일근무'], ['etc', '기타']];
+  const WH_DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  function whSegs(o, tip) {
+    return WH_CATS.filter(([k]) => o[k] > 0).map(([k, n]) => `<i class="wh-seg c-${k}" style="flex:${o[k]}" title="${n} ${o[k]}시간${tip || ''}"><em>${o[k]}</em></i>`).join('');
+  }
+  function whDayHtml(d) {
+    const dm = `${Number(d.date.slice(4, 6))}/${Number(d.date.slice(6, 8))}`;
+    return `<div class="wh-day${d.rest ? ' rest' : ''}${d.total ? '' : ' none'}"><span class="wh-dd">${WH_DOW[d.dow]} <small>${dm}</small></span>${d.rest && !d.total ? '<span class="wh-dh muted">휴일</span>' : `<span class="wh-dh">${d.total ? d.total + '시간' : '-'}</span>`}<span class="wh-mini">${whSegs(d)}</span>${d.tags.length ? `<span class="wh-tags">${d.tags.map(t => `<small>${esc(t)}</small>`).join('')}</span>` : ''}</div>`;
+  }
   function workHoursView(month) {
     const p = R.kstNow(new Date()), cutoff = new Date(Date.UTC(p.y, p.m - 1, p.d - 150)).toISOString().slice(0, 10).replace(/-/g, '');
-    const head = '<section aria-label="주차별 근무시간"><h2>주차별 근무시간 <span class="muted">(시간)</span></h2>';
-    if (!appsReady() || !(S.att && S.att.rows) || S.att.busy) return `${head}<div class="muted" role="status">근태 신청 내역을 읽는 중입니다…</div></section>`;
+    const head = '<section class="wh" aria-label="주차별 근무시간">';
+    if (!appsReady() || !(S.att && S.att.rows) || S.att.busy) return `${head}<div class="wh-head"><h2>주차별 근무시간</h2></div><div class="muted" role="status">근태 신청 내역을 읽는 중입니다…</div></section>`;
     if (S.att.error) return '';
     const r = workHoursCalc(month);
     if (!r.ready || !r.weeks.length) return '';
-    const f = n => (n ? n : '-'), t = r.total;
-    const body = r.weeks.map((w, i) => `<tr><th scope="row">${i === 0 ? esc(S.raw?.principal?.name || '') + ' · ' : ''}${w.label}</th><td>${esc(w.range)}</td><td class="num">${f(w.normal)}</td><td class="num">${f(w.ot)}</td><td class="num">${f(w.duty)}</td><td class="num">${f(w.hol)}</td><td class="num">${f(w.etc)}</td><td class="num"><b>${f(w.total)}</b></td></tr>`).join('');
+    const t = r.total, scale = Math.max(40, ...r.weeks.map(w => w.total));
+    const anim = whUi.shown !== month; whUi.shown = month;
+    const chips = WH_CATS.map(([k, n]) => `<button class="wh-chip c-${k}${t[k] ? '' : ' zero'}${whUi.hl === k ? ' on' : ''}" data-act="whHl" data-v="${k}" aria-pressed="${whUi.hl === k}" title="눌러서 이 항목만 강조"><i></i><span>${n}</span><b>${t[k] || '-'}</b></button>`).join('');
+    const rows = r.weeks.map(w => {
+      const open = !!whUi.open[w.range];
+      const nums = WH_CATS.filter(([k]) => w[k] > 0).map(([k, n]) => `<span class="wh-n c-${k}"><i></i>${n} ${w[k]}</span>`).join('');
+      return `<div class="wh-wk${open ? ' open' : ''}"><button class="wh-row" data-act="whWeek" data-v="${esc(w.range)}" aria-expanded="${open}" aria-label="${w.label} ${esc(w.range)} 합계 ${w.total}시간, 눌러서 일별 보기"><span class="wh-name"><b>${w.label}</b><small>${esc(w.range)}</small></span><span class="wh-track"><span class="wh-bar" style="width:${(w.total / scale * 100).toFixed(1)}%">${whSegs(w) || '<span class="muted">-</span>'}</span><span class="wh-ref" style="left:${(40 / scale * 100).toFixed(1)}%"></span></span><span class="wh-sum"><b>${w.total || '-'}</b><small>시간</small></span><span class="wh-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>${nums ? `<div class="wh-nums">${nums}</div>` : ''}${open ? `<div class="wh-days">${w.days.map(whDayHtml).join('')}</div>` : ''}</div>`;
+    }).join('');
+    const markBtn = (k, m, n) => `<button class="${k.mark === m ? 'on' : ''}" data-act="whMark" data-d="${k.date}" data-v="${m}" aria-pressed="${k.mark === m}">${n}</button>`;
+    const checks = r.checks.length ? `<div class="wh-check" role="group" aria-label="출퇴근 지문이 없는 신청일"><b>출퇴근 지문이 하나도 없는 신청일 ${r.checks.length}건</b><span class="muted">근무했는지 표시해 주세요. ‘근무 안 함’은 표에서 뺍니다. 고르기 전에는 신청대로 셉니다.</span>${r.checks.map(k => `<div class="wh-ck"><span class="wh-ckd">${Number(k.date.slice(4, 6))}/${Number(k.date.slice(6, 8))}(${WH_DOW[new Date(+k.date.slice(0, 4), +k.date.slice(4, 6) - 1, +k.date.slice(6, 8)).getDay()]})</span><span class="wh-cki">${esc(k.items.join(', '))} · ${k.hours}시간</span><span class="wh-tog">${markBtn(k, 'onsite', '근무함(현지출퇴근)')}${markBtn(k, 'none', '근무 안 함')}</span>${k.mark ? '' : '<small class="muted">미확인 · 신청대로 셈</small>'}</div>`).join('')}</div>` : '';
     const notes = [
       '결재 완료된 신청서 기준입니다. 주말·공휴일을 빼고 평일 하루 8시간으로 세며, 출장·교육은 정상근무, 휴가·외출은 그 시간만큼 뺍니다.',
       '연장근무는 출근 지문 없이 퇴근 지문만 있거나 지문이 없어도 신청대로 인정합니다. 근무일대체한 날은 휴일근무로 셉니다.',
@@ -23,12 +42,12 @@
       r.estimated ? '오늘 이후 날짜는 평일·신청 기준 예정치입니다.' : '',
       month + '01' < cutoff ? '신청 조회 범위(최근 150일)를 벗어난 달은 값이 비어 있을 수 있습니다.' : '',
     ].filter(Boolean);
-    const markBtn = (k, m, n) => `<button class="btn sm${k.mark === m ? ' primary' : ''}" data-act="whMark" data-d="${k.date}" data-v="${m}" aria-pressed="${k.mark === m}">${n}</button>`;
-    const marksHtml = r.checks.length ? `<div class="box warn" role="group" aria-label="출퇴근 지문이 없는 신청일"><b>출퇴근 지문이 하나도 없는 신청일 ${r.checks.length}건</b><div class="muted">현지출퇴근으로 근무했으면 ‘근무함’, 근무하지 않았으면 ‘근무 안 함’을 눌러 주세요. ‘근무 안 함’은 표에서 뺍니다. 고르기 전에는 신청대로 셉니다.</div>${r.checks.map(k => `<div class="bar"><span>${Number(k.date.slice(4, 6))}/${Number(k.date.slice(6, 8))}(${WD[new Date(+k.date.slice(0, 4), +k.date.slice(4, 6) - 1, +k.date.slice(6, 8)).getDay()]}) · ${esc(k.items.join(', '))} · ${k.hours}시간</span>${markBtn(k, 'onsite', '근무함(현지출퇴근)')}${markBtn(k, 'none', '근무 안 함')}${k.mark ? '' : '<span class="muted">미확인 · 신청대로 셈</span>'}</div>`).join('')}</div>` : '';
-    return `${head}<div class="bar"><span class="muted">${esc(month.slice(0, 4))}년 ${Number(month.slice(4, 6))}월 · 월~일 주차</span><button class="btn sm" data-act="whXlsx" data-v="${esc(month)}">${ic('down')}엑셀 내려받기</button><button class="btn sm" data-act="whTsv" data-v="${esc(month)}">탭으로 복사</button></div>
-<div class="ledger-scroll" role="region" aria-label="주차별 근무시간 표" tabindex="0"><table><tr><th scope="col">이름·주차</th><th scope="col">해당일</th><th scope="col" class="num">소정근로<br>(정상근무)</th><th scope="col" class="num">초과근무</th><th scope="col" class="num">당직</th><th scope="col" class="num">휴일근무</th><th scope="col" class="num">기타<br>(프리데이 대체근무 등)</th><th scope="col" class="num">근무시간 계</th></tr>${body}<tr><th scope="row" colspan="2">합계</th><td class="num">${f(t.normal)}</td><td class="num">${f(t.ot)}</td><td class="num">${f(t.duty)}</td><td class="num">${f(t.hol)}</td><td class="num">${f(t.etc)}</td><td class="num"><b>${f(t.total)}</b></td></tr></table></div>
-${marksHtml}<ul class="muted">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></section>`;
+    return `${head.replace('class="wh"', `class="wh${anim ? ' wh-anim' : ''}" data-hl="${whUi.hl}"`)}<div class="wh-head"><div><h2>주차별 근무시간</h2><span class="muted">${esc(month.slice(0, 4))}년 ${Number(month.slice(4, 6))}월 · 주를 누르면 일별로 펼쳐집니다 · 점선은 주 40시간</span></div><div class="wh-acts"><button class="btn sm" data-act="whXlsx" data-v="${esc(month)}">${ic('down')}엑셀 내려받기</button><button class="btn sm" data-act="whTsv" data-v="${esc(month)}">탭으로 복사</button></div></div>
+<div class="wh-kpis"><div class="wh-total"><span>총 근무시간</span><b>${t.total || '-'}</b><small>시간</small></div><div class="wh-chips" role="group" aria-label="항목별 합계(시간)">${chips}</div></div>
+<div class="wh-weeks">${rows}</div>${checks}<details class="wh-note"><summary>계산 기준 보기</summary><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details></section>`;
   }
+  HOME_ACTS.whHl = (el, v) => { whUi.hl = whUi.hl === v ? '' : v; renderMain(); };
+  HOME_ACTS.whWeek = (el, v) => { whUi.open[v] = !whUi.open[v]; renderMain(); };
   HOME_ACTS.whTsv = (el, v) => {
     const r = workHoursCalc(v || S.att.month);
     if (!r.ready) { toast('근태 신청 내역을 아직 읽지 못했습니다.'); return; }
