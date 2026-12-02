@@ -18,7 +18,7 @@ function fixture(opts = {}) {
   const parent = {...el('근무상황부'), closest: () => ({querySelector: () => expander})};
   const item = {...el(target), click(){ clicks++; if (!opts.noSelection) selected = opts.wrongSelection || target; }};
   const other = el('근무상황부(경영지원부)');
-  const apply = {...el('반영'), click(){ applied++; if (!opts.keepOpen) closed = true; if (!opts.wrongInput) input.value = target; }};
+  const apply = {...el('반영'), click(){ applied++; if (!opts.keepOpen) closed = true; if (!opts.wrongInput) input.value = target + (opts.period ? '(5년)' : ''); }};
   const data = {querySelectorAll: s => s === 'button' ? [parent,...(expanded ? [item, other, ...(opts.duplicate ? [item] : [])] : [])] : []};
   const outer = {...el(), querySelector: s => s === '.dialog_data' ? data : null, querySelectorAll: s => s === 'h1' ? [heading] : s === '*' ? [label] : s === 'button' ? [apply, ...(opts.duplicateApply ? [apply] : [])] : []};
   section.parentElement = outer;
@@ -31,6 +31,7 @@ async function select(f) { return run(f.doc,f.input,target,f.vis,()=>{}); }
 test('실제 outer 구조에서 접힌 부모를 펼치고 표 확인 후 반영', async () => {
   for (const collapsed of [true,false]) { const f = fixture({collapsed}); assert.equal(await select(f),true); assert.equal(f.clicks,1); assert.equal(f.applied,1); assert.equal(f.input.value,target); }
 });
+test('실제 화면의 보존기간 접미사를 허용한다', async () => { const f=fixture({period:true}); assert.equal(await select(f),true); assert.equal(f.input.value,target+'(5년)'); });
 test('동일한 트리 항목이 여럿이면 클릭하지 않음', async () => { const f=fixture({duplicate:true}); await assert.rejects(select(f),/유일하게/); assert.equal(f.clicks,0); assert.equal(f.applied,0); });
 test('선택 정보 표가 비었거나 다른 이름이면 반영하지 않음', async () => {
   for (const o of [{noSelection:true},{wrongSelection:'근무상황부(경영지원부)'}]) { const f=fixture(o); await assert.rejects(select(f),/정보 표/); assert.equal(f.applied,0); }

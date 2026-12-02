@@ -243,7 +243,7 @@
     if (apply.length !== 1 || apply[0].disabled) throw new Error('기록물철 반영 버튼을 유일하게 확인하지 못했습니다');
     assertLive();
     apply[0].click();
-    return !!(await waitFor(() => !vis(dialog) && String(inp.value || '').trim() === name, 3000));
+    return !!(await waitFor(() => !vis(dialog) && String(inp.value || '').trim().replace(/\s*\(\d+년\)$/, '') === name, 3000));
   }
 
   async function fillAttendanceForm(spec) {
