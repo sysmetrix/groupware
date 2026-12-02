@@ -154,7 +154,26 @@
     }
     try {
       try { AUTO.allow = true; approval.click(); } finally { AUTO.allow = false; }
-      await waitFor(() => !!pop, 5000);
+      // 연장근무는 결재상신 후 별도 동의창이 나타나고 확인을 눌러야 팝업이 열린다.
+      // 다른 경고나 결재 확인창은 자동으로 누르지 않는다. 중복·불명확한 창도 중단한다.
+      let consentClicked = false;
+      await waitFor(() => {
+        if (pop) return true;
+        if (consentClicked || !w.document) return false;
+        const dialogs = [...w.document.querySelectorAll('[class*="OBTConfirm_confirmBoxStyle"]')].filter(el => {
+          const r = el.getBoundingClientRect(), t = (el.innerText || '').replace(/\s+/g, ' ');
+          return r.width > 0 && r.height > 0 && /본인은 연장근무를 확인하고/.test(t) && /본인의 자의에 따라/.test(t) && /필독사항/.test(t);
+        });
+        if (dialogs.length !== 1) return false;
+        const buttons = [...dialogs[0].querySelectorAll('button')].filter(b => {
+          const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !b.disabled && (b.innerText || '').trim() === '확인';
+        });
+        if (buttons.length === 1) {
+          consentClicked = true;
+          try { AUTO.allow = true; buttons[0].click(); } finally { AUTO.allow = false; }
+        }
+        return !!pop;
+      }, 10000);
     } finally { for (const [target, original, wrapped] of patched) { try { if (target.open === wrapped) target.open = original; } catch {} } }
     return pop;
   }
