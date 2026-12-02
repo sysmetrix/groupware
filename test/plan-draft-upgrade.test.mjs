@@ -103,3 +103,53 @@ test('Amaranth 10 업데이트 안내 화면 차단, 운영계획 시 직원교�
   // 참가계획(joinMode=true)에서는 직원교육 기록물철이 추천된다
   assert.deepEqual([...api.planRecommendBinders([{name: '청년 포럼'}], 'AI 교육 참가계획', null, true)], ['직원교육']);
 });
+
+test('본문 자동 정렬(내어쓰기 계산·서식 정리), 참조 문서 기록물철 자동 반영, 2열 대형 미리보기 UI를 제공한다', () => {
+  const ctx = {
+    S: {settings: {budget: []}},
+    R: B,
+    patLoad: () => ({docs: {
+      a: {id: 'a', title: '다른 사업 계획', form: '일반기안문', binder: '일반행정', date: '2026-11-01'},
+    }}),
+  };
+  const api = vm.runInNewContext(planUiSrc + '\n;({planFormatBody, planComputeHang, planRecommendBinders})', ctx);
+
+  // 1) 본문 서식 정리: 들여쓰기·콜론 간격·하위 불릿·다중 붙임 정렬
+  const messy = [
+    '1.   전략경영실-10(2026. 11. 1.)호와 관련입니다.   ',
+    '2. 2026년『청년 포럼』을 다음과 같이 운영하고자 합니다.',
+    '가. 사 업 명:   2026년『청년 포럼』   ',
+    '나. 주요내용: 지역 청년 정책 의제 발굴 및 민관 협력 거버넌스 포럼 운영과 후속 실행과제 도출을 위한 워크숍 개최',
+    '- 발제 및 토론',
+    '※ 세부 일정 붙임 참조',
+    '',
+    '',
+    '붙임 1. 운영계획서 1부.',
+    '2. 포스터 1부.  끝.',
+  ].join('\n');
+  const formatted = api.planFormatBody(messy);
+  const lines = formatted.split('\r\n');
+  assert.equal(lines[0], '1. 전략경영실-10(2026. 11. 1.)호와 관련입니다.');
+  assert.equal(lines[2], '  가. 사 업 명: 2026년『청년 포럼』');
+  assert.equal(lines[4], '    - 발제 및 토론');
+  assert.equal(lines[5], '    ※ 세부 일정 붙임 참조');
+  assert.equal(lines[7], '붙임  1. 운영계획서 1부.');
+  assert.equal(lines[8], '      2. 포스터 1부.  끝.');
+
+  // 2) 긴 항목(나.)에 WebHWP 96pt 내어쓰기(hang)가 자동 계산된다
+  const hang = api.planComputeHang(lines);
+  assert.equal(hang[2], false);
+  assert.equal(hang[3], true);
+
+  // 3) 참조 문서 기록물철이 항상 최우선으로 핀 고정되며, 선택 시 기록물철 자동 반영 코드가 존재한다
+  const rec = api.planRecommendBinders([], '청년 포럼 운영계획', {binder: '청년거버넌스'}, false, '청년거버넌스');
+  assert.equal(rec[0], '청년거버넌스');
+  assert.match(planUiSrc, /if \(lb && \(syncBinder \|\| !st\.binder\)\) \{ st\.binder = lb; st\.binderSrc = 'ref'; \}/);
+  assert.match(planUiSrc, /hang: planComputeHang\(outLines\)/);
+
+  // 4) 2열 대형 미리보기 워크벤치 레이아웃 확인
+  assert.match(planUiSrc, /class="pl-grid"/);
+  assert.match(planUiSrc, /class="pl-paper"/);
+  assert.match(cssSrc, /\.wc \.pl-dlg\{width:min\(1140px,96vw\);height:min\(840px,92vh\)\}/);
+  assert.match(cssSrc, /\.wc \.pl-textarea\{[^}]*min-height:420px/);
+});

@@ -581,7 +581,7 @@
     if (typeof askPlanDraft === 'function') {
       const spec = await askPlanDraft();
       if (!spec) return;
-      const meta = spec.binder ? {binder: spec.binder, basis: '사용자가 사전 선택한 기록물철'} : {};
+      const meta = spec.binder ? {binder: spec.binder, basis: spec.binderBasis || '사용자가 사전 선택한 기록물철'} : {};
       const f = await openDraftFrame('mg_20160303185413307', '일반기안문', `새 기안: ${spec.title}`);
       if (!f) { toast('기안 열기를 취소했거나 화면이 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
       const steps = await fillDraft(f, {title: spec.title, meta, body: spec.body});
