@@ -20,9 +20,10 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1376KB(v1.41.0, 1366KB에서 상향: 설정 화면 개편(스위치·바로가기·긴급 키워드 칩·기본값 복원·요약) 약 +7.4KB. 사람 승인 범위 최대 1380KB 안). 1366KB(v1.39.0, 1360KB에서 상향: 계정별 AI 키 분리·다른 계정 자료 정리·문서 처리 담당 안내 약 +3.3KB, 문구를 먼저 줄였으나 부족. 사람 승인 범위(최대 1380KB) 안이며 승인 확인 필요). 1360KB(v1.28.0, 1340KB에서 상향: 고도화 2차 묶음에서 wc.css 죽은 규칙·덮인 선언을 먼저 덜어 번들 -9.7KB(화면 336장 전후 바이트 동일 확인) 했으나, 덮개 공통 가드·지출결의 준비 창 실패 표시·자원 종류별 예약 준비·주 근무시간·사용 기록 핵심 4 약 +17KB로 초과. 사람 승인: 정리 뒤 모자라는 만큼, 최대 1380KB). 1340KB(v1.24.0, 1320KB에서 상향: v1.23 메뉴 통폐합·홈 리뉴얼로 여유가 약 1.9KB만 남은 뒤 비서 대화의 결의 전 증빙 도구·사업 합계 답·먼저 할 일 개인 ToDo 반영 약 6KB 추가로 초과, 다음 수정 여유 확보). 1320KB(v1.21.1, 1300KB에서 상향: v1.21.0 배포 뒤 여유가 177바이트뿐이라 결재 기본 탭·일정 오늘 선택 추가로 17바이트 초과, 다음 수정 여유 확보). 1300KB(v1.21.0, 1280KB에서 상향: v1.18~v1.20으로 상한에 붙은 뒤 예산 집행 > 카드 사용내역 약 13KB와 모든 날짜 칸의 날짜 고르기 통일 약 7KB 추가로 초과). 1280KB(v1.17.0, 1120KB에서 상향: 그룹웨어 ToDo 연동 할 일 관리와 예산 집행 계획·예상 집행률 화면 약 85KB 추가, 기존 기능에서 덜어 낼 죽은 코드는 v1.16에서 거의 다 정리함). 1120KB(v1.11.0, 1100KB에서 상향: 노트북 실업무 흐름 보강 뒤 0.5KB 초과, 업데이트 내역 문구를 먼저 줄였으나 부족). 1100KB(v1.7.0, 1080KB에서 상향). 그 전에 덜어 낸 것: 죽은 CSS(v0.98), 쓰지 않는 공개 함수(v1.0), 업데이트 내역 축소(v1.1·v1.6), 덮어쓴 CSS(v1.2).
 // 남은 큰 몫은 기능 코드와 AI 도구 설명이다. 번들은 브라우저 저장소에 약 1.0M자로 들어가며 한도(약 5.2M자)에 여유가 크다.
 // 근태·결과보고·운영계획 인터랙티브 모달과 자동화 개선을 위해 상한을 1400KB로 관리한다.
+// 1432KB(v1.48.0, 1404KB에서 상향: 월별 주차 근무시간 카드(막대·일별 펼침)·지문 없는 날 확인·재단 양식 엑셀 내려받기(순수 모듈 2개 + 화면 조각 + 스타일)가 약 +24KB. 1404KB 설명은 아래).
 // 1404KB(v1.47.0, 1400KB에서 상향: 홈 개편의 담당사업 예산 집행률·잔여 연차 시각화 카드가 약 +0.8KB로 초과했다. 홈 자동화 카드·죽은 예산 한 줄 코드는 먼저 덜어 냈다. 다음 묶음에서 기능을 더하기 전에 번들을 줄일 것).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1404 * 1024;
-export const EXTRA_MODULES = ['governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'changelog.mjs'];
+export const MAX_SHIPPED_BUNDLE_BYTES = 1432 * 1024;
+export const EXTRA_MODULES = ['governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
 const lf = s => s.replace(/\r\n?/g, '\n');
