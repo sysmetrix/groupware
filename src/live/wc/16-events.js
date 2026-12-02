@@ -378,7 +378,7 @@
       case 'tdWrap': case 'tdWrapDone': case 'tdWrapNext': case 'tdWrapPick': case 'tdWrapAll': case 'tdMigrate': case 'tdMigrateSkip':
       case 'bpAdd': case 'bpImport': case 'bpImportAdd': case 'bpConfirm': case 'bpReject': case 'bpEdit': case 'bpReload': case 'bpDropRest':
       case 'dpOpen': case 'dpMonth': case 'dpPick': case 'dpClose':
-      case 'todoSrc': case 'calReserve':
+      case 'todoSrc': case 'calReserve': case 'homeBudView': case 'homeBudOpen':
       case 'etxPeriod': case 'etxCustom': case 'etxState': case 'etxReload': case 'etxCsv':
       case 'cduPeriod': case 'cduCustom': case 'cduState': case 'cduCard': case 'cduReload': case 'cduCsv':
         if (HOME_ACTS[act]) HOME_ACTS[act](actEl, v, e); break; // 홈·채팅 화면의 처리기 등록소(29~30번 조각)

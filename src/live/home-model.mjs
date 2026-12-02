@@ -180,3 +180,90 @@ export function homeAttendanceLine({come = '', leave = '', error = false, workda
   if (hmoN(check)) parts.push(`확인할 근태 ${hmoN(check)}건`);
   return {text: parts.join(' · '), tone: hmoN(check) ? 'todo' : 'info', live: !error && !leave && m !== null};
 }
+/** 금액을 짧게: 1.2억 · 6,124만 · 8,500원 (화면 한 줄에 여러 사업을 놓을 때 쓴다) */
+export function homeMoneyShort(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return '-';
+  const a = Math.abs(v), sign = v < 0 ? '-' : '';
+  if (a >= 1e8) return sign + (Math.round(a / 1e7) / 10).toString().replace(/\.0$/, '') + '억';
+  if (a >= 1e4) return sign + Math.round(a / 1e4).toLocaleString('ko-KR') + '만';
+  return sign + Math.round(a).toLocaleString('ko-KR') + '원';
+}
+
+/**
+ * v1.47 홈 '내 담당사업 예산 집행률' 카드. projects는 수집기가 읽은 관심 사업 예산(누계)이고 홈은 새로 조회하지 않는다.
+ * 사업마다 rows[0]이 그 사업(또는 단위사업) 합계다. 상태는 올해 경과율과 견주어 정한다(초과 → 거의 다 씀 → 경과보다 빠름 → 경과보다 느림 → 보통).
+ * nameOf(p)가 있으면 사업 이름을 그것으로 만든다.
+ */
+export function homeBudgetCards(projects = [], elapsedPct = null, nameOf = null) {
+  const list = (Array.isArray(projects) ? projects : []).filter(Boolean);
+  const el = elapsedPct === null || elapsedPct === undefined || elapsedPct === '' || !Number.isFinite(Number(elapsedPct)) ? null : Number(elapsedPct);
+  const r1 = x => Math.round(x * 10) / 10;
+  const items = list.map((p, i) => {
+    const name = (typeof nameOf === 'function' && nameOf(p)) || p.label || p.filter || p.project || `사업 ${i + 1}`;
+    const base = {key: `${p.project || ''}|${p.filter || ''}`, project: p.project || '', filter: p.filter || '', name: hmoCut(name, 40)};
+    const top = !p.error && Array.isArray(p.rows) && p.rows[0] ? p.rows[0] : null;
+    const budget = top ? Number(top.budget) : NaN, executed = top ? Number(top.executed) : NaN;
+    if (!top || !Number.isFinite(budget) || !Number.isFinite(executed)) return {...base, state: 'error', label: '조회 실패', tip: '이 사업의 예산을 읽지 못했습니다'};
+    if (!(budget > 0)) return {...base, state: 'error', label: '예산 0원', budget, executed, tip: '읽힌 예산이 0원이라 집행률을 낼 수 없습니다'};
+    const left = budget - executed, rate = r1(executed / budget * 100), gap = el === null ? null : r1(rate - el);
+    let state = 'ok', label = '순조';
+    if (left < 0) { state = 'over'; label = '초과'; }
+    else if (rate >= 95) { state = 'full'; label = '거의 다 씀'; }
+    else if (gap !== null && gap >= 10) { state = 'fast'; label = '경과보다 빠름'; }
+    else if (gap !== null && gap <= -35) { state = 'slow'; label = '경과보다 느림'; }
+    const tip = gap === null ? '' : `올해 경과 ${el}%보다 ${Math.abs(gap)}%p ${gap >= 0 ? '높음' : '낮음'}`;
+    return {...base, state, label, budget, executed, left, rate, leftRate: r1(Math.max(0, left) / budget * 100), gap, tip};
+  });
+  const ok = items.filter(x => x.state !== 'error');
+  const budget = ok.reduce((s, x) => s + x.budget, 0), executed = ok.reduce((s, x) => s + x.executed, 0);
+  const total = ok.length && budget > 0 ? {budget, executed, left: budget - executed, rate: r1(executed / budget * 100), count: ok.length, gap: el === null ? null : r1(r1(executed / budget * 100) - el)} : null;
+  return {empty: !list.length, items, total, failed: items.length - ok.length, elapsed: el};
+}
+
+/**
+ * v1.47 홈 '잔여 연차' 고리 그림. lv는 수집기가 읽은 개인연차현황(granted·used·remaining·balances·breakdown).
+ * 유형별 남은 값(balances)은 결재 중 차감 전 값이므로, 그림은 [유형별 남은 연차 + 사용]으로 그리고 결재 중은 따로 알린다.
+ * 확인하지 못한 값은 0으로 채우지 않고 ok:false 또는 segs에서 뺀다.
+ */
+export function homeLeaveRing(lv) {
+  const n = v => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+  const granted = n(lv && lv.granted), remaining = n(lv && lv.remaining), used = n(lv && lv.used);
+  if (granted === null || !(granted > 0) || remaining === null) return {ok: false, remaining, granted, used, segs: [], pending: 0};
+  const b = (lv && lv.balances) || {}, typed = ['basic', 'reward', 'change'].map(k => [k, n(b[k])]);
+  const typedKnown = typed.every(([, v]) => v !== null);
+  const pending = Math.max(0, n(lv && lv.breakdown && lv.breakdown.inApproval) || 0);
+  const labels = {basic: '기본연차', reward: '보상휴가', change: '대체휴가'};
+  const segs = [];
+  let left = 0;
+  if (typedKnown) {
+    for (const [k, v] of typed) { const d = Math.max(0, v); left += d; if (d > 0) segs.push({key: k, label: labels[k], days: d}); }
+  } else { left = Math.max(0, remaining + pending); if (left > 0) segs.push({key: 'basic', label: '남은 연차', days: left}); }
+  const spent = Math.max(0, granted - left);
+  if (spent > 0) segs.push({key: 'used', label: '사용', days: spent});
+  const sum = segs.reduce((s, x) => s + x.days, 0) || 1;
+  let acc = 0;
+  for (const s of segs) { s.pct = s.days / sum * 100; s.from = acc; acc += s.pct; }
+  return {ok: true, remaining, granted, used: used === null ? spent : used, pending, typed: typedKnown, segs, usedRate: Math.round(Math.min(100, Math.max(0, (granted - Math.max(0, remaining)) / granted * 100)) * 10) / 10};
+}
+
+/**
+ * 올해 월별 휴가 사용(승인 완료 / 아직 안 지남 / 결재 중). history 항목은 start(YYYYMMDD)·days·approved.
+ * 다음 승인 휴가 한 건(next)도 함께 돌려준다. today는 YYYY-MM-DD 또는 YYYYMMDD.
+ */
+export function homeLeaveMonths(history = [], year = '', today = '') {
+  const y = String(year || String(today).replace(/-/g, '').slice(0, 4));
+  const t = String(today || '').replace(/-/g, '').slice(0, 8);
+  const months = Array.from({length: 12}, (_, i) => ({m: i + 1, done: 0, planned: 0, pending: 0}));
+  let next = null;
+  for (const u of Array.isArray(history) ? history : []) {
+    const s = String(u && u.start || '').replace(/\D/g, '').slice(0, 8), days = Number(u && u.days);
+    if (s.length < 8 || s.slice(0, 4) !== y || !Number.isFinite(days) || days <= 0) continue;
+    const row = months[Number(s.slice(4, 6)) - 1];
+    if (!u.approved) row.pending += days;
+    else if (t && s >= t) { row.planned += days; if (!next || s < next.start) next = {start: s, days, kind: String(u.kind || '휴가')}; }
+    else row.done += days;
+  }
+  const max = Math.max(1, ...months.map(x => x.done + x.planned + x.pending));
+  return {months, max, next, any: months.some(x => x.done + x.planned + x.pending > 0)};
+}

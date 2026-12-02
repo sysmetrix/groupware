@@ -37,14 +37,15 @@ test('홈: 먼저 할 일 → 오늘 현황(핵심 4 줄) | 오른쪽 일정·�
   assert.ok(vHome.indexOf('hm3-rail') < vHome.indexOf('chatView()'));
   assert.doesNotMatch(vHome, /class="desk-start"|data-act="quickDraft"/, '바로 시작 버튼 묶음은 핵심 4 줄의 주 동작으로 옮겼다');
   assert.doesNotMatch(hv, /R\.homeTiles\(/, '숫자 타일은 쓰지 않는다');
-  for (const [v, act] of [['todo', 'data-act="homeOpenToday"'], ['schedule', 'data-v="reserve"'], ['leave', 'data-act="quickAtt" data-t="leave"'], ['budget', 'data-act="openPay"']]) {
+  for (const [v, act] of [['todo', 'data-act="homeOpenToday"'], ['schedule', 'data-v="reserve"'], ['leave', 'data-act="homeTile" data-v="leave"']]) {
     assert.match(hv, new RegExp(`row\\('${v}'`), v + ' 줄');
     assert.ok(hv.includes(act), v + ' 주 동작');
   }
   // 남은 연차는 근태 줄로, 부서 참고는 할 일로 옮겨 오른쪽에서 뺐다(숫자는 한 번만)
   const dash = hv.slice(hv.indexOf('function homeDashHtml'), hv.indexOf('function homeRiskSig'));
   assert.doesNotMatch(dash, /남은 연차 합계|sig\('ref'/);
-  assert.match(dash, /autoList\(\)\.length \? autoCardHtml\(\)/, '자동화는 만든 것이 있을 때만 홈에 보인다');
+  assert.doesNotMatch(dash, /autoCardHtml|autoList/, 'v1.47: 자동화 카드는 홈에서 뺐다(관리는 설정)');
+  assert.doesNotMatch(hv, /row\('budget'/, 'v1.47: 예산 집행 줄은 집행률 카드(59-home-cards.js)로 바꿨다');
   assert.match(read('wc/12-report-settings.js'), /set-auto">\$\{autoCardHtml\(\)\}/, '자동화 관리는 설정에 있다');
   assert.match(hv, /HOME_ACTS\.calReserve = /);
   assert.match(hv, /v === 'reserve'\) \{ if \(go\('resource'\) === false\)/);
