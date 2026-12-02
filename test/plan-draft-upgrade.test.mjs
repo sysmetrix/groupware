@@ -82,3 +82,24 @@ test('예산 집행 담당 사업 기준으로 기록물철을 우선 추천하�
   assert.doesNotMatch(plCss, /font-size:\s*(?:[0-9]|1[01])(?:\.\d+)?px/);
   assert.doesNotMatch(plCss, /#[0-9a-fA-F]{3,8}\b/);
 });
+
+test('Amaranth 10 업데이트 안내 화면 차단, 운영계획 시 직원교육 철 제외, 본문 실패 시 거짓 입력 문구를 제거한다', () => {
+  assert.match(engineSrc, /const isGwUpdateScreen = d =>/);
+  assert.match(engineSrc, /Amaranth\\s\*10\\s\*업데이트\|새로고침\\\(F5\\\)/);
+  assert.match(engineSrc, /const bodyFailed = !!\(bodyStep && !bodyStep\.ok\)/);
+  assert.match(engineSrc, /본문을 입력하지 못했습니다/);
+  assert.match(engineSrc, /서식으로\\s\*입력/);
+
+  const ctx = {
+    S: {settings: {budget: [{project: '청년사업단', label: '청년 포럼'}]}},
+    R: B,
+    patLoad: () => ({docs: {
+      e1: {id: 'e1', title: 'AI 교육 참가계획', form: '일반기안문', binder: '직원교육', date: '2026-11-25'},
+    }}),
+  };
+  const api = vm.runInNewContext(planUiSrc + '\n;({planRecommendBinders})', ctx);
+  // 운영계획(joinMode=false)에서 교육 제목이 아니면 직원교육 기록물철을 추천하지 않는다
+  assert.deepEqual([...api.planRecommendBinders([{name: '청년 포럼'}], '청년 포럼 운영계획', null, false)], []);
+  // 참가계획(joinMode=true)에서는 직원교육 기록물철이 추천된다
+  assert.deepEqual([...api.planRecommendBinders([{name: '청년 포럼'}], 'AI 교육 참가계획', null, true)], ['직원교육']);
+});

@@ -172,6 +172,7 @@
     renderPlans(result, false);
   }
 
+  const isGwUpdateScreen = d => !!(d && d.body && /Amaranth\s*10\s*업데이트|새로고침\(F5\)/.test(d.body.innerText || ''));
   // ---------- 새 기안 창 열기 / 채우기 ----------
   async function openDraftFrame(formKey, formName, title) {
     const url = GW.links.draft(formKey, formName);
@@ -181,7 +182,8 @@
     for (let i = 0; i < 120 && S.pane.url === url; i++) {
       const f = $('#frame iframe');
       let d = null; try { d = f && f.contentDocument; } catch {}
-      if (d && d.querySelector('input[placeholder="제목을 입력해주세요"]') && d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl) { await wait(250); return f; }
+      if (isGwUpdateScreen(d)) { toast('더존 Amaranth 10 그룹웨어가 업데이트되어 새로고침(F5)이 필요합니다. 먼저 브라우저를 새로고침(F5)한 뒤 다시 실행하세요.'); return null; }
+      if (d && d.querySelector('input[placeholder="제목을 입력해주세요"]') && d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl) { await wait(300); if (isGwUpdateScreen(d)) { toast('더존 Amaranth 10 그룹웨어가 업데이트되어 새로고침(F5)이 필요합니다. 먼저 브라우저를 새로고침(F5)한 뒤 다시 실행하세요.'); return null; } return f; }
       await wait(150);
     }
     return null;
@@ -436,6 +438,7 @@
   function preflight(f, spec) {
     const d = f.contentDocument;
     if (!d) return '기안 화면이 열려 있지 않습니다.';
+    if (isGwUpdateScreen(d)) return '더존 Amaranth 10 그룹웨어가 업데이트되어 새로고침(F5)이 필요합니다. 먼저 브라우저를 새로고침(F5)한 뒤 다시 실행하세요.';
     if (allDlgs(d).length) return '열려 있는 팝업이 있습니다. 먼저 닫은 뒤 다시 실행하세요.';
     const ctrl = d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl;
     if (!ctrl) return '한글 편집기가 아직 준비되지 않았습니다. 잠시 후 다시 시도하세요.';
@@ -464,8 +467,9 @@
     setTimeout(() => { if (AUTO.tok === tok) AUTO.running = false; }, 180000); // 어떤 이유로든 3분 뒤에는 반드시 풀린다(사람이 직접 상신·저장할 수 있어야 함)
     let halted = false;
     const run = async (name, fn) => {
-      if (halted) { steps.push({name, ok: false, detail: '앞 단계의 팝업이 정리되지 않아 중단했습니다'}); return; }
+      if (halted) { steps.push({name, ok: false, detail: '앞 단계가 중단되어 실행하지 않았습니다'}); return; }
       if (!live()) { halted = true; steps.push({name, ok: false, detail: '기안 화면 또는 계정이 변경되어 중단했습니다'}); return; }
+      if (isGwUpdateScreen(d)) { halted = true; steps.push({name, ok: false, detail: 'Amaranth 10 업데이트 안내 화면이 나타나 중단했습니다. 새로고침(F5) 후 다시 시도하세요.'}); return; }
       // Mark before mutation: partial failures must not leave an unprotected draft.
       markPaneDirty(f, paneUrl);
       try { const r = await fn(live); steps.push({name, ok: !!r.ok, detail: r.detail || '', keep: r.keep}); } catch (e) { steps.push({name, ok: false, detail: e.message}); }
@@ -508,10 +512,11 @@
     const bad = steps.filter(s => !s.ok).length, fill = steps.filter(s => !s.keep), got = fill.filter(s => s.ok).length;
     const bodyStep = steps.find(s => s.name === '본문');
     const bodyFilled = !!(bodyStep && bodyStep.ok); // 본문을 실제로 넣고 다시 읽어 일치한 경우만
-    const frameOnly = '초안 틀만 입력했습니다. 본문 사실(일시·장소·인원·금액)은 직접 확인하세요.';
+    const bodyFailed = !!(bodyStep && !bodyStep.ok);
+    const frameOnly = bodyFailed ? '본문을 입력하지 못했습니다. 기안 화면에서 본문을 확인하세요.' : '초안 틀만 입력했습니다. 본문 사실(일시·장소·인원·금액)은 직접 확인하세요.';
     if (!got) notes = []; // 넣은 값이 없으면 본문·틀을 이어받았다는 안내도 보이지 않는다
     else {
-      if (bodyStep && !bodyStep.ok) notes = notes.filter(n => !/본문|서식을\s*이어받|이어받았|그대로\s*가져왔|붙임\s*파일명|항목명과\s*순서|결과보고\s*순서|예산과목은|틀\s*문서\s*값|1번\s*관련\s*문서번호/.test(n));
+      if (bodyFailed) notes = notes.filter(n => !/본문|서식을\s*이어받|서식으로\s*입력|이어받았|그대로\s*가져왔|붙임\s*파일명|항목명과\s*순서|결과보고\s*순서|예산과목은|틀\s*문서\s*값|1번\s*관련\s*문서번호/.test(n));
       if (steps.some(s => s.name === '기록물철' && !s.ok)) notes = notes.filter(n => !/기록물철은/.test(n));
     }
     const head = !got ? (fill.length ? '자동 기입을 확인하지 못했습니다' : '자동 기입하지 못했습니다') : bad ? '자동 기입 결과 (확인이 필요한 항목이 있습니다)' : bodyFilled ? '자동 기입 완료 · 상신 전 확인 단계' : '초안 틀만 입력했습니다';
