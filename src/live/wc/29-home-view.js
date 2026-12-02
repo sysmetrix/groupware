@@ -35,7 +35,6 @@
     try { out.cardOpen = typeof CDU === 'object' && CDU && CDU.data && CDU.period === 'month' && Array.isArray(CDU.data.rows) ? CDU.data.rows.filter(r => r.status === 'open').length : null; } catch { out.cardOpen = null; }
     out.leave = Number.isFinite(lv?.remaining) ? fmtDays(lv.remaining) : '';
     out.leaveInfo = lv && typeof lv === 'object' ? lv : null;
-    out.leaveTypes = lv?.balances ? leaveTypesText(lv) : '유형별 잔여 확인 불가';
     const p = R.kstNow(new Date()), t8 = p.date.replace(/-/g, ''), mk = t8.slice(0, 6);
     // 오늘 일정은 그룹웨어 일정과 내 휴가·출장만 포함한다. 자원 예약은 별도 섹션이다.
     const schedule = S.raw.data && S.raw.data.schedule;
