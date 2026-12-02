@@ -75,7 +75,7 @@
         const sub = await GW.submittedRange({days: 365, size: 400}), have = patLoad().docs;
         const planReports = sub.docs.filter(d => /^일반기안문/.test(d.form || '') && /(계획|결과보고)/.test(d.title || ''));
         const subMap = {}; for (const d of planReports) subMap[d.docId] = {id: d.docId, ti: d.tiKeyCode, title: d.title, form: d.form, docNo: d.docNo, date: d.date, unlearned: true};
-        getPendingPlansList.sub = subMap;
+        if (typeof getPendingPlansList === 'function') getPendingPlansList.sub = subMap;
         const base = onlyPlanReport ? [...planReports.filter(d => /결과보고/.test(d.title || '')), ...planReports.filter(d => !/결과보고/.test(d.title || ''))] : sub.docs.filter(d => !HR_FORMS.test(d.tiKeyCode));
         const fresh = base.filter(d => !have[d.docId]);
         const todo = fresh.slice(0, limit).map(d => ({id: d.docId, ti: d.tiKeyCode, title: d.title, form: d.form, docNo: d.docNo, date: d.date}));
