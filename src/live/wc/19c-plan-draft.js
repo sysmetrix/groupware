@@ -24,7 +24,7 @@
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   }
 
-  function planRecommendBinders(projects, title, srcDoc) {
+  function planRecommendBinders(projects, title, srcDoc, joinMode = false) {
     const learned = Object.values(typeof patLoad === 'function' ? patLoad().docs : {})
       .filter(d => d && d.binder && !/^접수문서/.test(d.binder) && /^일반기안문/.test(d.form || '일반기안문'));
     const scores = new Map();
@@ -33,12 +33,14 @@
     const projTokens = projects.flatMap(p => R.patternTokens(p.name));
     const titleTokens = R.patternTokens(title || '');
     for (const d of learned) {
+      if (!joinMode && /직원교육/.test(d.binder) && !/교육|연수|아카데미|참가/.test(title || '')) continue;
       const dt = R.patternTokens(d.title || '');
       let s = 1;
       for (const t of titleTokens) if (dt.includes(t)) s += 8;
       for (const t of projTokens) if (dt.includes(t)) s += 5;
       bump(d.binder, s);
     }
+    planRecommendBinders.scores = scores;
     return [...scores.entries()].sort((a, b) => b[1] - a[1]).map(([b]) => b).slice(0, 8);
   }
 
@@ -103,7 +105,7 @@
       const paint = () => {
         const pool = planDocPool(st.kind === '참가');
         const src = pool.find(d => d.id === st.srcId) || null;
-        const binders = planRecommendBinders(projects, st.title || st.project, src);
+        const binders = planRecommendBinders(projects, st.title || st.project, src, st.kind === '참가');
         if (!st.bodyTouched && !st.bodyText) { const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; }
         const projChips = projects.length
           ? `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">내 담당 사업 (예산 집행 지정)</span><span class="pl-note">선택하면 제목·기존 계획서·기록물철을 추천합니다</span></div><div class="pl-chips">${projects.map(p => `<button type="button" class="pl-chip${st.project === p.name ? ' on' : ''}" data-pl-act="proj" data-v="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div></div>`
@@ -169,8 +171,8 @@
               const hit = planBestMatch(pList, pname);
               st.srcId = hit ? hit.id : '';
               st.bodyTouched = false;
-              const recBinders = planRecommendBinders(projects, pname, hit);
-              st.binder = (hit && hit.binder && !/^접수문서/.test(hit.binder)) ? hit.binder : (recBinders[0] || '');
+              const recBinders = planRecommendBinders(projects, pname, hit, st.kind === '참가');
+              st.binder = (hit && hit.binder && !/^접수문서/.test(hit.binder)) ? hit.binder : (recBinders[0] && (planRecommendBinders.scores?.get(recBinders[0]) || 0) >= 8 ? recBinders[0] : '');
               if (hit && !hit.body) { await loadSourceIfNeeded(hit); return; }
               const r = buildBody(); st.bodyText = r.sk ? r.sk.text : '';
               paint(); return;
