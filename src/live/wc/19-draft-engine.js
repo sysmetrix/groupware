@@ -34,18 +34,19 @@
     try {
       let d, t0 = Date.now(), tab = null;
       while (Date.now() - t0 < 25000) {
-        await wait(600);
-        try { d = fr.contentDocument; } catch { continue; }
-        if (!d || !d.body) continue;
-        tab = [...d.querySelectorAll('*')].find(e => e.children.length <= 1 && (e.innerText || '').trim() === '기본항목');
-        if (tab) break;
+        try { d = fr.contentDocument; } catch { await wait(150); continue; }
+        if (d && d.body) {
+          tab = [...d.querySelectorAll('*')].find(e => e.children.length <= 1 && (e.innerText || '').trim() === '기본항목');
+          if (tab) break;
+        }
+        await wait(150);
       }
       try { if (fr.contentWindow) installGuard(fr.contentWindow); } catch {}
       if (!tab) throw new Error('기본항목 탭을 찾지 못했습니다');
       tab.click();
       let txt = '';
       t0 = Date.now();
-      while (Date.now() - t0 < 12000) { await wait(500); txt = d.body.innerText; if (/기록물철\t/.test(txt)) break; }
+      while (Date.now() - t0 < 12000) { txt = d.body.innerText; if (/기록물철\t/.test(txt)) break; await wait(150); }
       const g = k => { const m = txt.match(new RegExp(k + '\\t([^\\n]*)')); return m ? m[1].trim() : ''; };
       out.binder = g('기록물철'); out.open = g('공개여부'); out.urgent = g('긴급여부'); out.sec = g('보안여부'); out.docKind = g('문서구분'); out.sender = g('발신인명');
       const refm = txt.slice(txt.lastIndexOf('참조문서')).match(/\S+-\d+\([^\n]*/g);
@@ -55,7 +56,7 @@
         while (Date.now() - t0 < 8000) {
           const ctrl = d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl;
           if (ctrl) { const s = String(ctrl.GetFieldText('_F_CONTENTS_') || ''); if (s.trim()) { out.body = s; out.runday = String(ctrl.GetFieldText('doc_runday') || ''); break; } }
-          await wait(500);
+          await wait(150);
         }
       } catch {}
     } catch (e) { out.err = e.message; }
@@ -122,19 +123,30 @@
   async function openResultPlanPicker() {
     if (gated('draftResult')) return;
     closeOverlay(); S.paletteOpen = true;
-    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(720px,94vw);padding:22px 24px" role="dialog" aria-label="결과보고 대상 계획서 선택"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><div class="cmd-logo">${ic('doc')}</div><div><h2 style="margin:0;font-size:18px">어떤 계획서의 결과보고를 작성할까요?</h2><div class="muted">조회한 문서 중 결과보고의 참조 문서번호가 일치한 계획서는 제외했습니다. 미연결 보고서가 있을 수 있으니 작성 전에 확인하세요. 선택하면 그 계획서의 기록물철·본문·참조문서를 그대로 이어받습니다.</div></div></div><div id="planProgress" class="plan-progress" role="status" aria-live="polite"><div class="plan-progress-head"><span class="plan-progress-icon">${ic('doc')}</span><div><b id="planProgressTitle">문서 목록을 확인하고 있습니다</b><div id="planProgressDetail">저장된 결과를 먼저 보여 드리고 새 문서를 살펴봅니다.</div></div><span id="planElapsed" class="plan-elapsed">0초 경과</span></div><div class="plan-progress-track" role="progressbar" aria-label="문서 분석 진행 상태"><div id="planProgressFill" class="plan-progress-fill indeterminate"></div></div><div class="plan-progress-foot"><span id="planProgressCount">대상 문서 확인 중</span><span>문서별 처리 시간은 달라질 수 있습니다</span></div></div><div id="planPickerList" style="max-height:380px;overflow:auto;display:flex;flex-direction:column;gap:8px"></div><div class="acts" style="margin-top:16px;justify-content:flex-end;border-top:1px solid var(--line);padding-top:12px"><button class="btn sm ghost" data-act="closeHelp">닫기 (Esc)</button></div></div></div>`;
-    const el = $('#planPickerList'), progressEl = $('#planProgress'), started = Date.now();
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg rpt-pick-dlg" data-stop="1" role="dialog" aria-label="결과보고 대상 계획서 선택">`
+      + `<div class="rpt-pick-head"><div><h2>결과보고 대상 계획서 선택</h2><div class="muted">계획서를 선택하면 기록물철·본문·참조문서를 이어받아 검토창을 엽니다.</div></div><button class="btn icon ghost" data-act="closeHelp" aria-label="닫기">${ic('x')}</button></div>`
+      + `<div class="rpt-pick-body"><div class="rpt-pick-tools"><input class="inp" id="planSearch" type="search" placeholder="계획서 제목·문서번호·기록물철 검색…" autocomplete="off"></div>`
+      + `<div id="planProgress" class="plan-progress" role="status" aria-live="polite"><div class="plan-progress-head"><span class="plan-progress-icon">${ic('doc')}</span><div><b id="planProgressTitle">문서 목록을 확인하고 있습니다</b><div id="planProgressDetail">저장된 결과를 먼저 보여 드리고 새 문서를 살펴봅니다.</div></div><span id="planElapsed" class="plan-elapsed">0초 경과</span></div><div class="plan-progress-track" role="progressbar" aria-label="문서 분석 진행 상태"><div id="planProgressFill" class="plan-progress-fill indeterminate"></div></div><div class="plan-progress-foot"><span id="planProgressCount">대상 문서 확인 중</span><span>문서별 처리 시간은 달라질 수 있습니다</span></div></div>`
+      + `<div id="planPickerList" class="rpt-plan-list"></div></div>`
+      + `<div class="rpt-pick-foot"><span class="muted">결과보고 참조번호가 일치한 계획서는 제외됨</span><button class="btn sm" data-act="closeHelp">닫기 (Esc)</button></div></div></div>`;
+    const el = $('#planPickerList'), progressEl = $('#planProgress'), searchEl = $('#planSearch'), started = Date.now();
     const current = () => $('#planPickerList') === el && $('#planProgress') === progressEl;
+    let lastLr = {}, lastLoading = true;
     function renderPlans(lr = {}, loading = false) {
       if (!current()) return;
+      lastLr = lr; lastLoading = loading;
       const pending = getPendingPlansList(lr);
+      const q = String(searchEl?.value || '').trim().toLowerCase();
+      const filtered = q ? pending.filter(p => `${p.title || ''} ${p.docNo || ''} ${p.binder || ''}`.toLowerCase().includes(q)) : pending;
       if (!pending.length) { el.innerHTML = loading ? '<div class="plan-empty">저장된 대상이 없습니다. 새 문서를 확인하고 있습니다.</div>' : lr.errMsg ? `<div class="plan-empty">문서 목록을 확인하지 못해 저장된 ${pending.learnedCount || 0}건만 살펴보았습니다.</div>` : `<div class="empty"><div class="ill">${ic('check')}</div><b>현재 확인한 문서에서 대상을 찾지 못했습니다</b>학습한 ${pending.learnedCount || 0}건 기준입니다.${pending.learnErrors ? ` 일부 문서 ${pending.learnErrors}건은 읽지 못했습니다.` : ''}${pending.learnLeft ? ` 아직 분석하지 않은 문서 ${pending.learnLeft}건이 있습니다.` : ''}</div>`; return; }
+      if (!filtered.length) { el.innerHTML = '<div class="plan-empty">검색 조건과 일치하는 계획서가 없습니다.</div>'; return; }
       const scrollTop = el.scrollTop, active = el.getRootNode().activeElement;
       const focusedPlan = el.contains(active) ? active.closest('[data-id]')?.dataset.id : null;
-      el.innerHTML = `<p class="plan-list-note">${loading ? '저장된 결과를 먼저 표시합니다. 추가 분석 중 결과가 바뀔 수 있으니 선택 전 확인하세요.' : `확인한 ${pending.learnedCount}건 기준${pending.learnLeft ? ` · 미분석 ${pending.learnLeft}건` : ''} · 결과보고 유무는 원문에서 확인하세요.`}</p>` + (pending.learnErrors ? `<p role="status">일부 문서를 조회하지 못했습니다. 결과보고 유무를 원문에서 확인하세요.</p>` : '') + pending.map(p => `<div class="cmd-preset" role="button" tabindex="0" data-act="selectPlanForResult" data-id="${esc(p.id)}" style="display:flex;align-items:flex-start;gap:12px"><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14.5px;color:var(--fg)">${esc(p.title)}${p.similarReport ? ' · 유사한 결과보고 있음 (연결 확인 필요)' : ''}</div><div class="muted" style="font-size:12px;margin-top:4px">${esc(p.docNo || '-')} · 시행 ${esc((p.runday || '').replace(/^.*\((.*)\)$/, '$1') || String(p.date || '').slice(0, 10))} · 기록물철 ${esc(p.binder || '-')}</div></div><button class="btn sm primary" style="flex:0 0 auto">결과보고 작성</button></div>`).join('');
+      el.innerHTML = `<p class="plan-list-note">${loading ? '저장된 결과를 먼저 표시합니다. 추가 분석 중 결과가 바뀔 수 있으니 선택 전 확인하세요.' : `확인한 ${pending.learnedCount}건 기준${pending.learnLeft ? ` · 미분석 ${pending.learnLeft}건` : ''}${q ? ` · 검색 ${filtered.length}건` : ''}`}</p>` + (pending.learnErrors ? `<p role="status">일부 문서를 조회하지 못했습니다. 결과보고 유무를 원문에서 확인하세요.</p>` : '') + filtered.map(p => `<div class="rpt-plan-row" role="button" tabindex="0" data-act="selectPlanForResult" data-id="${esc(p.id)}"><div class="rpt-plan-main"><div class="rpt-plan-title">${esc(p.title)}${p.similarReport ? ' <span class="rpt-plan-warn">유사 보고 있음</span>' : ''}</div><div class="rpt-plan-meta"><span>${esc(p.docNo || '-')}</span><span>시행 ${esc((p.runday || '').replace(/^.*\((.*)\)$/, '$1') || String(p.date || '').slice(0, 10))}</span><span>${esc(p.binder || '-')}</span></div></div><span class="btn sm primary">작성</span></div>`).join('');
       el.scrollTop = scrollTop;
       if (focusedPlan) [...el.querySelectorAll('[data-id]')].find(item => item.dataset.id === focusedPlan)?.focus({preventScroll: true});
     }
+    if (searchEl) searchEl.addEventListener('input', () => renderPlans(lastLr, lastLoading));
     function updateProgress(p) {
       if (!current() || !p || p.phase === 'listing') return;
       const completed = p.done + p.errors, elapsed = (Date.now() - started) / 1000, remaining = p.total - completed;
@@ -271,29 +283,31 @@
     if (!lineBtn) return {ok: false, detail: '결재라인지정 버튼을 찾지 못했습니다'};
     if (!guardLive(guard)) return guardStopped();
     lineBtn.click();
-    await wait(1200);
+    await wait(120);
     if (!guardLive(guard)) return guardStopped();
-    let dlg = dlgOf(d);
+    const dlg = dlgOf(d) || await waitFor(() => dlgOf(d), 2000, 50);
+    if (!guardLive(guard)) return guardStopped();
     if (!dlg) return {ok: false, detail: '결재라인 창이 열리지 않았습니다'};
     const tab = [...dlg.querySelectorAll('*')].find(el => el.children.length === 0 && (el.innerText || '').trim() === '내결재라인');
     if (tab) { if (!guardLive(guard)) return guardStopped(); tab.click(); }
-    await wait(700);
+    await wait(120);
     if (!guardLive(guard)) return guardStopped();
-    const basic = [...dlg.querySelectorAll('*')].find(el => el.children.length === 0 && (el.innerText || '').trim() === '기본');
+    const findBasic = () => [...dlg.querySelectorAll('*')].find(el => el.children.length === 0 && (el.innerText || '').trim() === '기본');
+    const basic = findBasic() || await waitFor(findBasic, 1500, 50);
+    if (!guardLive(guard)) return guardStopped();
     if (!basic) return {ok: false, detail: '내결재라인에 “기본”이 없습니다'};
     if (!guardLive(guard)) return guardStopped();
     basic.click();
     if (!guardLive(guard)) return guardStopped();
     basic.dispatchEvent(new f.contentWindow.MouseEvent('dblclick', {bubbles: true}));
-    await wait(700);
+    await wait(120);
     if (!guardLive(guard)) return guardStopped();
-    const conf = await waitFor(() => allDlgs(d).find(x => x !== dlg && /결재자/.test(x.innerText || '')), 1500);
+    const conf = await waitFor(() => allDlgs(d).find(x => x !== dlg && /결재자/.test(x.innerText || '')), 600, 40);
     if (!guardLive(guard)) return guardStopped();
-    if (conf) { if (!guardLive(guard)) return guardStopped(); btnIn(conf, /^확인$/)?.click(); }
-    await wait(500);
+    if (conf) { if (!guardLive(guard)) return guardStopped(); btnIn(conf, /^확인$/)?.click(); await wait(80); }
     if (!guardLive(guard)) return guardStopped();
     btnIn(dlg, /^반영$/)?.click();
-    const closed = !!(await waitFor(() => !dlgOf(d), 5000));
+    const closed = !!(await waitFor(() => !dlgOf(d), 5000, 50));
     if (!guardLive(guard)) return guardStopped();
     if (!closed) {
       for (const x of allDlgs(d)) {
@@ -327,9 +341,10 @@
     if (!guardLive(guard)) return guardStopped();
     if (!open) return {ok: false, detail: '참조문서 선택 버튼을 찾지 못했습니다'};
     open.click();
-    await wait(1800);
+    await wait(120);
     if (!guardLive(guard)) return guardStopped();
-    const dlg = dlgOf(d);
+    const dlg = dlgOf(d) || await waitFor(() => dlgOf(d), 2500, 50);
+    if (!guardLive(guard)) return guardStopped();
     if (!dlg) return {ok: false, detail: '참조문서 창이 열리지 않았습니다'};
     // 화면 크기와 무관하게 찾는다: '제목' 글자와 같은 줄의 입력칸, 그 오른쪽 돋보기 버튼, 목록 아래의 '↓(선택 목록에 담기)' 버튼
     const R0 = el => el.getBoundingClientRect();
@@ -349,33 +364,28 @@
       if (!di) return false;
       const y = new Date().getFullYear() - yearsBack;
       if (!guardLive(guard)) return false;
-      di.focus(); di.select && di.select(); d.execCommand('insertText', false, `${y}0101`); await wait(150);
+      di.focus(); di.select && di.select(); d.execCommand('insertText', false, `${y}0101`); await wait(50);
       if (!guardLive(guard)) return false;
-      di.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true})); await wait(150);
+      di.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true})); await wait(50);
       if (!guardLive(guard)) return false;
-      di.blur(); await wait(300);
+      di.blur(); await wait(80);
       return guardLive(guard);
     };
     await widen(0);
     if (!guardLive(guard)) return guardStopped();
     const queries = [planTitle, docNo, planTitle.replace(/[『』「」]/g, ' ').trim().split(/\s+/).slice(-3).join(' ')].filter(Boolean);
-    let found = 0;
-    for (const qs of queries) {
-      if (!guardLive(guard)) return guardStopped();
+    const countOf = () => Number((dlg.innerText.match(/총(\d+)개/) || [])[1] || 0);
+    const runSearch = async qs => {
+      const prev = dlg.innerText;
       inp.focus(); setNative(w, inp, qs); q.click();
-      await wait(3000);
-      if (!guardLive(guard)) return guardStopped();
-      found = Number((dlg.innerText.match(/총(\d+)개/) || [])[1] || 0);
-      if (found === 1) break;
-    }
+      await wait(150); await waitFor(() => dlg.innerText !== prev || countOf() === 1, 2200, 60); await wait(120);
+      return countOf();
+    };
+    let found = 0;
+    for (const qs of queries) { if (!guardLive(guard)) return guardStopped(); found = await runSearch(qs); if (!guardLive(guard)) return guardStopped(); if (found === 1) break; }
     if (!found && await widen(1)) {
       if (!guardLive(guard)) return guardStopped();
-      for (const qs of queries) {
-        if (!guardLive(guard)) return guardStopped();
-        inp.focus(); setNative(w, inp, qs); q.click(); await wait(3000);
-        if (!guardLive(guard)) return guardStopped();
-        found = Number((dlg.innerText.match(/총(\d+)개/) || [])[1] || 0); if (found === 1) break;
-      }
+      for (const qs of queries) { if (!guardLive(guard)) return guardStopped(); found = await runSearch(qs); if (!guardLive(guard)) return guardStopped(); if (found === 1) break; }
     }
     if (found !== 1) { if (!guardLive(guard)) return guardStopped(); btnIn(dlg, /취소/)?.click(); return {ok: false, detail: found ? `검색 결과가 ${found}건이라 자동 선택하지 않았습니다(직접 선택)` : '참조문서 검색 결과가 없습니다'}; }
     const cvs = [...dlg.querySelectorAll('canvas')].filter(x => R0(x).width > 100).sort((a, b) => R0(a).top - R0(b).top);
@@ -388,18 +398,15 @@
       if (!guardLive(guard)) return guardStopped();
       const x = cr.left + 55, y = cr.top + dy;
       fire('mousemove', x, y); fire('mousedown', x, y); fire('mouseup', x, y); fire('click', x, y);
-      await wait(400);
+      await wait(120);
       if (!guardLive(guard)) return guardStopped();
       if (mover) { if (!guardLive(guard)) return guardStopped(); mover.click(); }
-      await wait(800);
-      if (!guardLive(guard)) return guardStopped();
-      const m = dlg.innerText.match(/선택된 문서 목록\s*\(?\s*(\d+)/);
-      if (m && Number(m[1]) > 0) { picked = true; break; }
+      if (await waitFor(() => { const m = dlg.innerText.match(/선택된 문서 목록\s*\(?\s*(\d+)/); return m && Number(m[1]) > 0; }, 800, 50)) { picked = true; break; }
     }
     if (!picked) { if (!guardLive(guard)) return guardStopped(); [...dlg.querySelectorAll('button')].find(b => /취소/.test(b.innerText))?.click(); return {ok: false, detail: '참조문서 행 선택에 실패했습니다(직접 선택)'}; }
     if (!guardLive(guard)) return guardStopped();
     [...dlg.querySelectorAll('button')].find(b => (b.innerText || '').trim() === '확인')?.click();
-    await wait(1200);
+    await waitFor(() => !dlgOf(d), 2000, 50);
     if (!guardLive(guard)) return guardStopped();
     const txt = d.body.innerText;
     const ok = !dlgOf(d) && (!docNo || txt.slice(txt.lastIndexOf('참조문서')).includes(docNo));
@@ -482,9 +489,9 @@
       try { inp.focus(); } catch {}
       setNative(w, inp, spec.title);
       try { inp.blur(); inp.dispatchEvent(new w.FocusEvent('focusout', {bubbles: true})); } catch {}
-      await wait(300);
+      await wait(80);
       if (!live()) return {ok: false, detail: '계정 또는 기안 화면이 변경되어 중단했습니다'};
-      let hwpTitle = ''; try { const ctrl = d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1').contentWindow.HwpCtrl; ctrl.PutFieldText('doc_name', spec.title); for (let i = 0; i < 10; i++) { hwpTitle = String((await ctrl.GetFieldText('doc_name')) || '').trim(); if (hwpTitle === spec.title) break; await wait(300); } } catch {}
+      let hwpTitle = ''; try { const ctrl = d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1').contentWindow.HwpCtrl; ctrl.PutFieldText('doc_name', spec.title); for (let i = 0; i < 10; i++) { hwpTitle = String((await ctrl.GetFieldText('doc_name')) || '').trim(); if (hwpTitle === spec.title) break; await wait(80); } } catch {}
       const ok = inp.value === spec.title && hwpTitle === spec.title;
       return {ok, detail: ok ? '화면 제목과 한글 제목 일치' : '화면 제목 또는 한글 제목 불일치 · 직접 확인 필요'};
     });
