@@ -346,6 +346,7 @@
       case 'chatOpenItem':
       case 'chatNav':
       case 'chatOpenUrl':
+      case 'chatMailCopy': case 'chatMailBriefCopy': case 'chatOpenMailPane': case 'chatMailAct': case 'chatMailFind': case 'chatMailZoom': case 'chatCopyLine':
       case 'autoPreset':
       case 'autoToggle':
       case 'autoManageToggle':
@@ -353,6 +354,7 @@
       case 'autoDel':
       case 'autoNew':
       case 'autoEdit':
+      case 'autoDup': case 'autoToggleAll': case 'autoFillPreset': case 'autoDaysPreset':
       case 'autoFormSave':
       case 'autoFormCancel':
       case 'gsyncOpen':

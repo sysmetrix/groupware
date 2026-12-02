@@ -100,7 +100,7 @@
     return {ok: true, text, llm: `메일 1통을 읽고 화면에 정리했습니다. 답장 필요: ${need.need}. 본문은 외부로 보내지 않았습니다.`, data: {read: true}, cards};
   }
 
-  const cuAnalyzeCard = (x, det, body) => ({type: 'confirm', variant: 'mail', risk: 'low', title: 'AI 요약·할 일 정리',
+  const cuAnalyzeCard = (x, det, body) => ({type: 'confirm', variant: 'mail', risk: 'low', title: 'AI로 요약·할 일 정리',
     meta: `제목·본문 앞 ${Math.min(body.length, 6000).toLocaleString()}자 (이메일·전화·계좌·주민번호 가림)`, badge: 'Gemini', badgeTone: 'info',
     warn: '외부 AI 전송 · 이름·기관명은 유지됨', confirmLabel: 'AI 정리', cancelLabel: '닫기', onConfirm: async () => cuAnalyze(x, det, body)});
 
