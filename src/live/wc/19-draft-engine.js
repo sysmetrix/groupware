@@ -226,7 +226,6 @@
     try { [...win.document.querySelectorAll('iframe')].forEach(ifr => { try { if (ifr.contentWindow) installGuard(ifr.contentWindow); } catch {} }); } catch {}
   }
   const btnIn = (root, re) => [...root.querySelectorAll('button, [role=button]')].find(b => re.test((b.innerText || '').trim()));
-
   // 라디오는 value가 아니라 화면에 보이는 이름(공개/일반문서/내부결재...)으로 고른다
   function setRadioByLabel(d, label) {
     const hit = [...d.querySelectorAll('input[type="radio"]')].find(r => ((r.closest('label') || r.parentElement)?.innerText || '').trim() === label);
@@ -234,10 +233,8 @@
     if (!hit.checked) hit.click();
     return hit.checked;
   }
-
   const guardStopped = () => ({ok: false, detail: '기안 화면 또는 계정이 변경되어 중단했습니다'});
   const guardLive = guard => !guard || guard();
-
   async function pickBinder(f, name, guard) {
     const d = f.contentDocument;
     const inp = d.querySelector('input[placeholder*="기록물철"]');
@@ -274,7 +271,6 @@
     const parent = String(name).includes('>') ? String(name).split(/\s*>\s*/).slice(0, -1).join(' > ') : '';
     return {ok: same, detail: (val || '(비어 있음)') + (same && parent && hit.why !== 'exact' ? ` · 지난 문서의 상위 분류 “${parent}”와 같은지 화면에서 확인하세요` : '')};
   }
-
   // 내 결재라인 '기본'을 그대로 적용 (임의로 결재자를 고르지 않는다)
   async function applyMyApprovalLine(f, guard) {
     const d = f.contentDocument;
@@ -326,7 +322,6 @@
     if (closed && !seq.length) return {ok: false, detail: '결재선을 불러왔으나 결재란을 다시 읽지 못했습니다(화면에서 직접 확인 필요)'};
     return {ok: closed, detail: closed ? `기본 결재선 반영: ${seq.join(' → ')} (결재란 다시 읽음)` : '결재라인 창을 닫지 못해 취소했습니다(직접 지정 필요)'};
   }
-
   // 참조문서: 계획서를 제목으로 검색해 선택한다 (합성 입력/마우스 이벤트)
   async function pickRefDoc(f, planTitle, docNo, guard) {
     const d = f.contentDocument, w = f.contentWindow;
@@ -411,7 +406,6 @@
     const ok = !dlgOf(d) && (!docNo || txt.slice(txt.lastIndexOf('참조문서')).includes(docNo));
     return {ok, detail: ok ? `${docNo || planTitle} 참조` : '참조문서가 반영되지 않았습니다'};
   }
-
   // 본문: 조직 서식 그대로 줄바꿈하고, 줄이 넘어갈 항목에는 96pt 내어쓰기(문단 모양)를 적용한다
   function putBody(f, body) {
     const d = f.contentDocument;
