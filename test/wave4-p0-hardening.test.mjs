@@ -39,7 +39,10 @@ test('P0-3: 번들 CSS 패킹 확장 및 CHANGELOG 축소 실패 감지', async 
   const {bundle} = assemble(src);
   const expected = dropShadowedCss(src.css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n+/g, '\n').replace(/^[ \t]+/gm, '').replace(/;\s+/g, ';').replace(/\{\s+/g, '{').replace(/\s+\}/g, '}').replace(/\}\n/g, '}').replace(/;\}/g, '}').replace(/,\s+/g, ',').replace(/\s*>\s*/g, '>').replace(/\s*\{/g, '{').replace(/:\s+/g, ':'));
   const packed = packCss(expected);
-  assert.ok(bundle.includes(`const WC_CSS = ${packed};`), '번들 CSS 포장식이 소스 CSS의 포장 결과와 같아야 한다');
+  const shared = bundle.match(/const wcPackedText = \((.*?)\)\.split\("\\x00"\);/s);
+  assert.ok(shared, '정적 자산 공동 포장식이 있어야 한다');
+  assert.equal(vm.runInNewContext(shared[1]).split('\0')[0], expected, '번들 CSS가 소스 CSS를 빠짐없이 복원해야 한다');
+  assert.ok(bundle.includes('const WC_CSS = wcPackedText[0];'));
   assert.equal(vm.runInNewContext(packed), expected, 'CSS 패킹은 스타일을 빠짐없이 복원해야 한다');
   assert.throws(() => assemble({...src, css: src.css + '\n.x{content:"~T"}'}), /CSS packing token collision/);
   assert.doesNotThrow(() => assemble({...src, css: src.css + '\n.x{content:"Āā^A"}'}));

@@ -1,7 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {packCss, packCssDeflate} from '../scripts/live-build.mjs';
+import {assemble, packCss, packCssDeflate} from '../scripts/live-build.mjs';
+
+test('셸 문자열과 CSS를 그대로 복원하고 동적 표현·이스케이프는 거부한다', () => {
+  const css = ':host{all:initial}', html = '<p title="도움말">한글 &amp; Ω</p>\n다음 줄';
+  const marker = '/*@WC_TEXT@*/';
+  const make = textSource => assemble({collector: '', briefing: '', css,
+    template: `(() => {\n  /*@WC_PARTS@*/\n})();`,
+    parts: Array.from({length: 10}, (_, i) => ({file: `part${i}.js`, src: i === 0
+      ? `const first = ${marker}\`\`;` : i === 9
+        ? `result.push(first, '/*@WC_CSS@*/', ${textSource}, \`dyn:\${1+2}\`);` : ''})),
+  }).workcenter;
+  const result = [];
+  vm.runInNewContext(make(marker + '`' + html + '`'), {result});
+  assert.deepEqual(result, ['', css, html, 'dyn:3']);
+  assert.throws(() => make(marker + '`x${danger()}`'), /dynamic WC_TEXT/);
+  assert.throws(() => make(marker + '`a\\nb`'), /invalid WC_TEXT/);
+  assert.throws(() => make(marker + '`a\0b`'), /separator collision/);
+});
 
 test('CSS 사전은 기존 토큰이 포함된 반복 구간도 정확히 복원한다', () => {
   const css = Array.from({length: 80}, (_, i) => `.item-${i}{background:var(--bg-subtle);color:var(--muted);padding:12px 16px}`).join('');
