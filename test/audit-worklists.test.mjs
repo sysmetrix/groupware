@@ -75,11 +75,13 @@ test('partial groupware and personal lists do not imply definitive empty results
 test('approval keeps workflow/history routing keys and gives open buttons document names', () => {
   const c = setup();
   c.lists.submitted.docs = [doc('1'), doc('2')];
-  assert.match(c.vApproval(), /aria-label="상신·열람 내역".+aria-label="처리 대기"/);
+  assert.match(c.vApproval(), /aria-label="처리 대기".+aria-label="상신·열람 내역"/);
   assert.match(c.vApproval(), /data-v="submitted">내 상신문서.+data-v="viewing">열람문서/);
-  assert.equal(c.S.apTab, 'pending');
+  assert.equal(c.S.apTab, 'submitted'); // 처리할 문서가 하나도 없다고 확인되면 내 상신문서로 연다(v1.50)
+  c.S.apTab = 'pending';
   c.lists.deptWaiting.error = true;
   assert.match(c.vApproval(), /다른 처리 목록 중 일부를 확인할 수 없습니다/);
+  assert.equal(c.S.apTab, 'pending'); // 못 읽은 목록이 있으면 대기 탭에 남는다
   c.S.apTab = 'submitted'; c.S.apTabPinned = true;
   const html = c.vApproval();
   assert.match(html, /<th>작성일<\/th>/);

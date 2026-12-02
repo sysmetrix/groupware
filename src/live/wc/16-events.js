@@ -329,6 +329,7 @@
         break;
       }
       case 'toastUndo': undo(); root.querySelector('.toast')?.remove(); break;
+      case 'toastClose': root.querySelector('.toast')?.remove(); break;
       case 'dfSearch': case 'dfChip': case 'dfMore': case 'dfKind': case 'dfDept': case 'dfReset': case 'dfSave': case 'dfUnsave': case 'dfSel':
         dfAct(act, actEl, v); break; // 문서 찾기(35번 조각)
       case 'homeTile':
@@ -484,12 +485,16 @@
   });
 
   let toastTimer = null;
+  // v1.50: 실패·중단을 알리는 문구(R.toastKind)는 오래 남기고(10초, 닫기 버튼) 색을 달리하며 화면 읽기 프로그램에 바로 알린다.
   function toast(msg, withUndo = false) {
     let t = root.querySelector('.toast');
-    if (!t) { t = document.createElement('div'); t.className = 'toast'; wcEl.append(t); }
-    t.innerHTML = `<span>${esc(msg)}</span>${withUndo ? '<button data-act="toastUndo">되돌리기</button>' : ''}`;
+    if (!t) { t = document.createElement('div'); wcEl.append(t); }
+    const err = !withUndo && typeof R === 'object' && R && typeof R.toastKind === 'function' && R.toastKind(msg) === 'error';
+    t.className = err ? 'toast err' : 'toast';
+    t.setAttribute('role', err ? 'alert' : 'status');
+    t.innerHTML = `<span>${esc(msg)}</span>${withUndo ? '<button data-act="toastUndo">되돌리기</button>' : err ? '<button data-act="toastClose" aria-label="알림 닫기">닫기</button>' : ''}`;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.remove(), withUndo ? 6000 : 3800);
+    toastTimer = setTimeout(() => t.remove(), withUndo ? 6000 : err ? 10000 : 3800);
   }
   const toastUndo = msg => toast(msg, true);
 

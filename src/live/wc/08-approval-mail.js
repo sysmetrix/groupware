@@ -32,6 +32,8 @@
     if (!S.apTabPinned && isWorkflow && lists[S.apTab] && !lists[S.apTab].error && !lists[S.apTab].docs.length) {
       const firstWithDocs = workflow.find(([k]) => lists[k] && !lists[k].error && lists[k].docs.length > 0);
       if (firstWithDocs) S.apTab = firstWithDocs[0];
+      // 처리할 문서가 하나도 없다고 확인됐을 때만 내 상신문서로 연다(못 읽은 목록이 있으면 대기 탭에 남아 오류를 보여 준다)
+      else if (workflow.every(([k]) => !lists[k] || (!lists[k].error && !lists[k].docs.length))) S.apTab = 'submitted';
     }
     const l = lists[S.apTab];
     const more = S.apMore[S.apTab] || [];
@@ -54,7 +56,7 @@
     const note = roleMine === false ? `<div class="box" style="margin:0 0 12px">이 목록은 설정상 <b>참고</b>(부서 담당자가 처리)로 분류되어 그룹웨어 처리·확인 목록에는 나오지 않습니다. 내 업무라면 <a class="btn sm" data-act="view" data-v="settings">설정에서 바꾸기</a></div>` : '';
     const tabGroup = (label, items) => `<div><b>${label}</b><div class="seg" role="tablist" aria-label="${label}">${items.map(([k, n]) => { const c = lists[k]; const cnt = c && !c.error ? c.total ?? c.docs.length : '?'; return `<button role="tab" aria-selected="${S.apTab === k}" class="${S.apTab === k ? 'on' : ''}" data-act="apTab" data-v="${k}">${n}<span class="c">${cnt}</span></button>`; }).join('')}</div></div>`;
     return `${pgh('결재·메일', '', `${l ? `<button class="btn sm" data-act="openUrl" data-url="${esc(l.url)}" data-title="그룹웨어 결재 목록">${ic('ext')}그룹웨어 목록</button>` : ''}${docs.length && isWorkflow && roleMine !== false ? `<button class="btn sm primary" data-act="focusList">${ic('play')}이 목록 하나씩 처리</button>` : ''}`)}
-<div class="bar">${tabGroup('상신·열람 내역', history)}${tabGroup('처리 대기', workflow)}</div>
+<div class="bar">${tabGroup('처리 대기', workflow)}${tabGroup('상신·열람 내역', history)}</div>
 ${note}
 ${!l || l.error ? `<div class="box errb" role="status">${esc(l?.message || '이 결재 목록을 읽지 못했습니다.')} <button class="btn sm" data-act="refresh">다시 시도</button></div>` : docs.length ? `<table class="apt"><tr><th>제목</th><th class="ap-from">보낸 곳·기안</th><th class="ap-st">상태</th>${withRec ? `<th class="ap-rec" title="최근 180일 동안 제목 주제가 비슷한 문서가 어디로 갔는지 센 값">비슷한 문서 배부처</th>` : ''}<th>${AP_DATES[S.apTab] || '문서 일자'}</th><th>열기</th></tr>${rows}</table>` : `<div class="list"><div class="empty"><b>${esc((tabs.find(t => t[0] === S.apTab) || [])[1] || '')} ${total ? '문서를 아직 표시하지 못했습니다' : '조회 범위에 문서가 없습니다'}</b>${isWorkflow && otherQueueUnknown ? '<p>다른 처리 목록 중 일부를 확인할 수 없습니다.</p>' : ''}</div></div>`}
 ${l && !l.error && docs.length < total ? `<div class="acts"><button class="btn" data-act="apMore" ${S.apBusy[S.apTab] ? 'disabled' : ''}>${S.apBusy[S.apTab] ? '읽는 중…' : '더 보기'} (${docs.length}/${total})</button></div>` : ''}

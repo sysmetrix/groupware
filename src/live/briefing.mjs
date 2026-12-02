@@ -1406,3 +1406,11 @@ export function binderMatch(name, labels = []) {
   if (same.length === 1) return {index: same[0], why: 'normalized'};
   return {index: -1, why: same.length > 1 ? 'ambiguous' : 'missing'};
 }
+
+// ---------- 알림 종류 가르기(v1.50) ----------
+// 짧은 알림(토스트) 가운데 실패·중단을 알리는 것은 3~4초 만에 사라지면 놓친다. 그런 문구를 골라 오래 남기고 눈에 띄게 한다.
+// "변경 사항이 없습니다"처럼 단순한 안내는 실패로 보지 않는다.
+export function toastKind(msg) {
+  const t = String(msg ?? '');
+  return /(못했|못 했|못합니다|못 합니다|실패|오류|할 수 없|수 없습니다|수 없어|중단했|중단됐|거부|막혔|끊겼)/.test(t) ? 'error' : 'info';
+}
