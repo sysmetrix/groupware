@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import * as R0 from '../src/live/work-hours.mjs';
+
+const src = readFileSync(new URL('../src/live/wc/60-work-hours.js', import.meta.url), 'utf8');
+const apps = {'20261105': [{item: '근무일대체', time: '09:00~18:00'}], '20261110': [{item: '연장근무', time: '18:00~21:00'}], '20261122': [{item: '휴일근무', time: '13:30~18:00'}]};
+function run(view, open = {}) {
+  const S = {settings: {whView: view}, raw: {principal: {name: '서원하', deptName: '전략경영실'}, data: {}}, att: {month: '202611', rows: [{date: '20261110', come: '', leave: ''}], busy: false, error: false}};
+  const ctx = {S, R: {...R0, kstNow: () => ({y: 2026, m: 12, d: 2})}, esc: v => String(v ?? '').replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'), ic: () => '<svg></svg>', WD: ['일', '월', '화', '수', '목', '금', '토'],
+    appsReady: () => true, myAppInfos: d => apps[d] || [], today: () => '2026-12-02', Date, Math, Object, document: {}, URL: {}, Blob: class {}, setTimeout: () => 0, HOME_ACTS: {}, toast() {}, copyText() {}, copyRich() {}, saveLocal() {}, renderMain() {}};
+  vm.createContext(ctx);
+  vm.runInContext(src + '\nthis.view = workHoursView; this.ui = whUi;', ctx);
+  Object.assign(ctx.ui.open, open);
+  return {html: ctx.view('202611'), ctx};
+}
+
+test('주차별 근무시간: 카드 보기와 표 보기가 같은 합계를 그린다', () => {
+  const card = run('card').html, table = run('table').html;
+  for (const h of [card, table]) { assert.match(h, /<section class="wh/); assert.match(h, /data-act="whView"/); assert.match(h, /167/); }
+  assert.match(card, /class="wh-row"/);
+  assert.match(table, /<table class="wh-tbl">/);
+  assert.match(table, /<th scope="col" class="num c-normal">소정근로시간<br>\(정상근무\)<\/th>/);
+  assert.match(table, /<tr class="wh-sumrow"><th scope="row" colspan="2">합계<\/th>[\s\S]*?<td class="num wh-tot">167<\/td>/);
+  assert.match(table, /rowspan="5"/); // 이름 칸은 4주 + 합계 줄
+  assert.match(card, /출퇴근 지문이 하나도 없는 신청일 1건/);
+});
+
+test('주를 펼치면 일별 칸이 나오고 표 보기에서는 이름 칸이 넓어진다', () => {
+  const t = run('table', {'11/9~11/15': true}).html;
+  assert.match(t, /<tr class="wh-dtr"><td colspan="8">/);
+  assert.match(t, /rowspan="6"/);
+  assert.match(t, /연장근무 3h/);
+  assert.match(run('card', {'11/2~11/8': true}).html, /근무일대체/);
+});
