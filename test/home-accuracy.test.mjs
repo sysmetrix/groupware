@@ -27,9 +27,9 @@ test('다른 직원 자원 예약은 개인 일정 건수에서 제외하고 별
 
 test('홈 메일·연차 신호는 조회 범위와 실패를 구분하고 대상 화면으로 이동한다', () => {
  const c=setup(); c.S.raw.data.mail={inbox:{records:[{seen:false},{seen:true}]},otherUnseen:[{seen:false}]}; c.S.raw.data.leave={remaining:6};
- let d=c.homeData(); assert.equal(d.unread,2); assert.equal(d.leave,'6일'); assert.match(c.homeDashHtml(d),/안 읽은 메일<\/span><b class="hm-sig-v">조회분 2건/);
+ let d=c.homeData(); assert.equal(d.unread,2); assert.equal(d.leave,'6일'); assert.match(c.homeSignalsHtml(d),/안 읽은 메일<\/span><b class="hm-sig-v">조회분 2건/);
  c.acts.homeTile(null,'mail'); assert.equal(c.S.view,'mail'); assert.equal(c.S.mailFilter,'unread'); c.acts.homeTile(null,'leave'); assert.equal(c.S.view,'attendance'); c.S.filter={}; c.acts.homeTile(null,'ref'); assert.equal(c.S.todayTab,'ref'); assert.equal(c.S.view,'today');
- c.S.raw.status.mail={ok:false}; c.S.raw.status.leave={error:'failed'}; d=c.homeData(); assert.equal(d.unread,null); assert.equal(d.leave,''); assert.match(c.homeDashHtml(d),/안 읽은 메일<\/span><b class="hm-sig-v">확인 불가/);
+ c.S.raw.status.mail={ok:false}; c.S.raw.status.leave={error:'failed'}; d=c.homeData(); assert.equal(d.unread,null); assert.equal(d.leave,''); assert.match(c.homeSignalsHtml(d),/안 읽은 메일<\/span><b class="hm-sig-v">확인 불가/);
 });
 
 test('메일 조회분은 같은 함·UID만 중복 제거하고 부분 실패는 알 수 없음이다', () => {

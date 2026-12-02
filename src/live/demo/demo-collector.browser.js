@@ -183,7 +183,7 @@
   function leave() {
     const use = (off, kind, days, approved = true, st = '', et = '') => ({start: day(off), end: day(off), startTime: st, endTime: et, kind, days, title: kind, approved, applied: day(off - 7)});
     const history = [use(workday(5), '연차', 1), use(workday(11), '오후반차', 0.5, false, '1400', '1800'), use(workday(-6, -1), '연차', 1), use(-24, '오전반차', 0.5, true, '0900', '1300'), use(-41, '연차', 1), use(-66, '대체휴가', 1), use(-93, '연차', 2)];
-    return {year: day(0).slice(0, 4), granted: 17, used: 10.5, remaining: 6.5, breakdown: {basic: 15, add: 1, reward: 1, change: 0, etc: 0, usedBasic: 9.5, usedReward: 1, usedChange: 0, inApproval: 0.5},
+    return {year: day(0).slice(0, 4), granted: 19, used: 11, remaining: 8, balances: {basic: 6.5, reward: 1, change: 1}, breakdown: {basic: 15, add: 1, reward: 2, change: 1, etc: 0, usedBasic: 9.5, usedReward: 1, usedChange: 0, inApproval: 0.5},
       upcoming: history.filter(u => u.end >= day(0)).sort((p, q) => p.start.localeCompare(q.start)), usedCount: history.length, history: [...history].sort((p, q) => q.start.localeCompare(p.start)), url: LINKS.route(ROUTES.leave)};
   }
 

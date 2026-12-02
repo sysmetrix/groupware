@@ -6,18 +6,6 @@ import * as home from '../src/live/home-model.mjs';
 
 const read = f => readFileSync(new URL('../src/live/' + f, import.meta.url), 'utf8');
 
-test('예산 한 줄: 수집기가 읽은 관심 사업 합계만 쓰고, 실패한 사업은 합계에서 빼고 따로 센다', () => {
-  assert.match(home.homeBudgetLine([], 90).text, /관심 사업을 정하면/);
-  const ok = {project: 'A1', rows: [{budget: 1000, executed: 400}]}, ok2 = {project: 'A2', rows: [{budget: 1000, executed: 100}]};
-  const r = home.homeBudgetLine([ok, ok2], 90.4);
-  assert.equal(r.rate, 25);
-  assert.equal(r.text, '관심 사업 2개 집행률 25% · 올해 경과 90.4%');
-  const f = home.homeBudgetLine([ok, {project: 'B', error: true, message: 'x'}], null);
-  assert.equal(f.text, '관심 사업 1개 집행률 40% · 1개 조회 실패');
-  assert.equal(f.tone, 'warn');
-  assert.match(home.homeBudgetLine([{project: 'B', error: true}]).text, /모두 조회 실패/);
-});
-
 test('근태 한 줄: 확인하지 못한 값은 확인 불가로 남기고, 근무일이 아니면 출퇴근을 말하지 않는다', () => {
   // v1.25: 출근 지문이 없으면 말하지 않고, 출근 뒤 지난 시간은 nowMin으로 센다(홈에서 30초마다 다시 셈)
   assert.equal(home.homeAttendanceLine({come: '08:52', leave: '', remaining: '6일', check: 0, nowMin: 14 * 60 + 2}).text, '출근 08:52 · 출근 후 5시간 10분 · 남은 연차 6일');
@@ -37,14 +25,15 @@ test('홈: 먼저 할 일 → 오늘 현황(핵심 4 줄) | 오른쪽 일정·�
   assert.ok(vHome.indexOf('hm3-rail') < vHome.indexOf('chatView()'));
   assert.doesNotMatch(vHome, /class="desk-start"|data-act="quickDraft"/, '바로 시작 버튼 묶음은 핵심 4 줄의 주 동작으로 옮겼다');
   assert.doesNotMatch(hv, /R\.homeTiles\(/, '숫자 타일은 쓰지 않는다');
-  for (const [v, act] of [['todo', 'data-act="homeOpenToday"'], ['schedule', 'data-v="reserve"'], ['leave', 'data-act="quickAtt" data-t="leave"'], ['budget', 'data-act="openPay"']]) {
+  for (const [v, act] of [['todo', 'data-act="homeOpenToday"'], ['schedule', 'data-v="reserve"'], ['leave', 'data-act="homeTile" data-v="leave"']]) {
     assert.match(hv, new RegExp(`row\\('${v}'`), v + ' 줄');
     assert.ok(hv.includes(act), v + ' 주 동작');
   }
   // 남은 연차는 근태 줄로, 부서 참고는 할 일로 옮겨 오른쪽에서 뺐다(숫자는 한 번만)
   const dash = hv.slice(hv.indexOf('function homeDashHtml'), hv.indexOf('function homeRiskSig'));
   assert.doesNotMatch(dash, /남은 연차 합계|sig\('ref'/);
-  assert.match(dash, /autoList\(\)\.length \? autoCardHtml\(\)/, '자동화는 만든 것이 있을 때만 홈에 보인다');
+  assert.doesNotMatch(dash, /autoCardHtml|autoList/, 'v1.47: 자동화 카드는 홈에서 뺐다(관리는 설정)');
+  assert.doesNotMatch(hv, /row\('budget'/, 'v1.47: 예산 집행 줄은 집행률 카드(59-home-cards.js)로 바꿨다');
   assert.match(read('wc/12-report-settings.js'), /set-auto">\$\{autoCardHtml\(\)\}/, '자동화 관리는 설정에 있다');
   assert.match(hv, /HOME_ACTS\.calReserve = /);
   assert.match(hv, /v === 'reserve'\) \{ if \(go\('resource'\) === false\)/);
