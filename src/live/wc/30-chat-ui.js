@@ -5,7 +5,7 @@
   const chatRich = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^[ \t]*[*-] /gm, '• ').replace(/\n/g, '<br>');
   const CHAT_TONES = ['urgent', 'todo', 'ok', 'info', 'warn'];
   const chatTone = t => (CHAT_TONES.includes(t) ? t : 'info');
-  const CHAT_CARD_ACTS = ['chatOpenItem', 'chatNav', 'chatOpenUrl'];
+  const CHAT_CARD_ACTS = ['chatOpenItem', 'chatNav', 'chatOpenUrl', 'chatOpenMailPane'];
   const CHAT_MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l1.9 5.6a3 3 0 0 0 1.9 1.9l5.7 2-5.7 2a3 3 0 0 0-1.9 1.9L12 21.5l-1.9-5.6a3 3 0 0 0-1.9-1.9l-5.7-2 5.7-2a3 3 0 0 0 1.9-1.9z"/></svg>';
   const CHAT_AV = `<span class="ch-av" aria-hidden="true">${CHAT_MARK}</span>`;
 
@@ -25,8 +25,59 @@
     // 예시 문장 묶음: 누르면 그 문장을 그대로 보낸다.
     if (c.type === 'chips') return `<div class="ch-card ch-card-chips">${c.title ? `<div class="ch-card-t">${esc(c.title)}</div>` : ''}<div class="ch-chips">${(c.items || []).slice(0, 8).map(q => `<button class="ch-chip" data-act="chatChip" data-v="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`;
     if (c.type === 'setup') return `<div class="ch-card ch-card-note ch-tone-info"><b>AI 연결이 필요합니다</b><br>${esc(c.reason || '말로 자유롭게 시키려면 구글 AI 키를 한 번 연결하세요(무료, 약 3분).')}<div class="ch-actions"><button class="ch-btn ch-btn-primary" data-act="chatSetupAi">AI 연결하기</button></div></div>`;
+    if (c.type === 'mailBody') {
+      const isDoc = c.kind === 'doc', text = String(c.text || ''), cid = String(c.cid || (isDoc ? 'doc:' + (c.docNo || '') : 'mail:' + (c.uid || '')));
+      const files = Array.isArray(c.files) ? c.files : [];
+      const hls = Array.isArray(c.highlights) ? c.highlights.filter(Boolean) : [];
+      const dls = Array.isArray(c.deadlines) ? c.deadlines.filter(d => d && d.date) : [];
+      const amts = Array.isArray(c.amounts) ? c.amounts.filter(a => a && Number(a.won) > 0) : [];
+      const rn = c.replyNeed && c.replyNeed.need;
+      const pills = [
+        rn ? `<span class="ch-mail-pill ch-tone-${rn === 'yes' ? 'urgent' : rn === 'maybe' ? 'todo' : 'info'}" title="${esc(c.replyNeed.reason || '')}">${rn === 'yes' ? '회신 필요' : rn === 'no' ? '안내·참고' : '회신 확인'}</span>` : '',
+        ...dls.slice(0, 2).map(d => { const md = `${+String(d.date).slice(5, 7)}/${+String(d.date).slice(8, 10)}`; const dd = Number.isFinite(d.dday) ? (d.dday < 0 ? '지남' : d.dday === 0 ? '오늘' : `D-${d.dday}`) : ''; return `<span class="ch-mail-pill ch-tone-${Number.isFinite(d.dday) && d.dday <= 1 ? 'urgent' : 'todo'}">기한 ${esc(md)}${dd ? ` (${esc(dd)})` : ''}</span>`; }),
+        ...amts.slice(0, 2).map(a => `<span class="ch-mail-pill ch-tone-ok">${a.label ? esc(a.label) + ' ' : ''}${Number(a.won).toLocaleString()}원</span>`),
+        files.length ? `<span class="ch-mail-pill ch-tone-info">첨부 ${files.length}건${c.bigUntil ? ` · ~${esc(c.bigUntil)}` : ''}</span>` : '',
+      ].filter(Boolean).join('');
+      const metaRows = isDoc ? [
+        c.docNo ? `<span><b>문서번호</b> ${esc(c.docNo)}</span>` : '',
+        c.date ? `<span><b>작성일</b> ${esc(c.date)}</span>` : '',
+      ].filter(Boolean).join('') : [
+        c.from ? `<span><b>보낸 사람</b> ${esc(c.from)}</span>` : '',
+        c.date ? `<span><b>일시</b> ${esc(c.date)}</span>` : '',
+        c.to ? `<span class="ch-mail-to"><b>받는 사람</b> ${esc(c.to.length > 90 ? c.to.slice(0, 89) + '…' : c.to)}</span>` : '',
+        c.cc ? `<span class="ch-mail-to"><b>참조</b> ${esc(c.cc.length > 70 ? c.cc.slice(0, 69) + '…' : c.cc)}</span>` : '',
+      ].filter(Boolean).join('');
+      const qCut = !isDoc ? text.search(/\n?\s*-{2,}\s*(?:Original Message|원본 메일|원본 메시지|Forwarded message)|\n\s*(?:보낸\s*사람|From)\s*:/i) : -1;
+      const mainTxt = qCut > 8 ? text.slice(0, qCut).trim() : text, quoteTxt = qCut > 8 ? text.slice(qCut).trim() : '';
+      const long = mainTxt.length > 420;
+      const bodyHtml = (long
+        ? `<div class="ch-mail-body">${chatRich(mainTxt.slice(0, 420) + '…')}</div><details class="ch-mail-fold"><summary>전체 본문 펼치기 (${mainTxt.length.toLocaleString()}자)</summary><div class="ch-mail-body ch-mail-body-full">${chatRich(mainTxt)}</div></details>`
+        : `<div class="ch-mail-body">${chatRich(mainTxt)}</div>`) + (quoteTxt ? `<details class="ch-mail-fold ch-mail-quote"><summary>이전 메일 인용 펼치기 (${quoteTxt.length.toLocaleString()}자)</summary><div class="ch-mail-body ch-mail-body-full">${chatRich(quoteTxt)}</div></details>` : '');
+      const hlHtml = hls.length ? `<div class="ch-mail-hl">${hls.slice(0, 2).map(s => `<button type="button" class="ch-mail-hli" data-act="chatCopyLine" title="클릭하여 문장 복사">${esc(s)}</button>`).join('')}</div>` : '';
+      const normalCnt = files.filter(f => !f.big && Number.isInteger(f.idx)).length;
+      const fileHtml = files.length ? `<div class="ch-mail-files">${files.slice(0, 6).map(f => {
+        const lbl = `${esc(f.name)}${f.size ? ` <small>${esc(f.size)}</small>` : ''}${f.big ? ' <small>대용량</small>' : ''}`;
+        if (!f.big && Number.isInteger(f.idx) && c.uid) return `<span class="ch-mail-fgrp"><button class="ch-mail-file ch-mail-fbtn" data-act="dlFile" data-uid="${esc(c.uid)}" data-i="${f.idx}" title="클릭하여 다운로드">${lbl}</button>${c.hasAccount ? `<button class="ch-mail-fpv" data-act="pvFile" data-uid="${esc(c.uid)}" data-i="${f.idx}" title="문서 미리보기">보기</button>` : ''}</span>`;
+        if (f.big && f.href) return `<a class="ch-mail-file ch-mail-fbtn" href="${esc(f.href)}" target="_blank" rel="noopener" title="대용량 첨부 다운로드">${lbl}</a>`;
+        return `<span class="ch-mail-file">${lbl}</span>`;
+      }).join('')}${files.length > 6 ? `<span class="ch-mail-file">+${files.length - 6}건</span>` : ''}${normalCnt > 1 && c.uid ? `<button class="ch-mail-file ch-mail-fbtn ch-mail-fall" data-act="dlAll" data-uid="${esc(c.uid)}" title="일반 첨부파일 전체 다운로드">모두 받기</button>` : ''}</div>` : '';
+      const due0 = dls[0] ? dls[0].date : '';
+      const refVal = `${c.box || 'INBOX'}|${c.uid || ''}|${c.itemKey || ''}`;
+      const schedBtn = due0 ? `<button class="ch-mact" data-act="chatMailAct" data-v="${esc(`sched|${isDoc ? 'doc' : (c.box || 'INBOX')}|${isDoc ? cid : (c.uid || '')}|${due0}`)}">일정 등록</button>` : '';
+      const barHtml = isDoc
+        ? `<button class="ch-mact" data-act="chatMailCopy" data-v="${esc(cid)}">복사</button><button class="ch-mact" data-act="chatMailBriefCopy" data-v="${esc(cid)}" title="제목·기한·핵심 문장만 짧게 복사">요약 복사</button>${c.url ? `<button class="ch-mact" data-act="chatOpenUrl" data-v="${esc(c.url)}">원문 창</button>` : ''}<button class="ch-mact" data-act="chatMailAct" data-v="${esc(`todo|doc|${cid}|${due0}`)}">할 일</button>${schedBtn}<button class="ch-mact ch-mact-r" data-act="chatMailFind" title="본문에서 단어 찾기">찾기</button><button class="ch-mact" data-act="chatMailZoom" title="본문 글자 크기 전환">가+</button>`
+        : `<button class="ch-mact" data-act="chatMailCopy" data-v="${esc(cid)}">복사</button><button class="ch-mact" data-act="chatMailBriefCopy" data-v="${esc(cid)}" title="제목·기한·핵심 문장만 짧게 복사">요약 복사</button><button class="ch-mact" data-act="chatOpenMailPane" data-v="${esc(refVal)}">원문 창</button><button class="ch-mact" data-act="chatMailAct" data-v="${esc(`reply|${c.box || 'INBOX'}|${c.uid || ''}|`)}">답장</button><button class="ch-mact" data-act="chatMailAct" data-v="${esc(`draft|${c.box || 'INBOX'}|${c.uid || ''}|`)}">기안문</button><button class="ch-mact" data-act="chatMailAct" data-v="${esc(`todo|${c.box || 'INBOX'}|${c.uid || ''}|${due0}`)}">할 일</button>${schedBtn}<button class="ch-mact" data-act="chatMailAct" data-v="${esc(`summary|${c.box || 'INBOX'}|${c.uid || ''}|`)}">AI 요약</button><button class="ch-mact ch-mact-r" data-act="chatMailFind" title="본문에서 단어 찾기">찾기</button><button class="ch-mact" data-act="chatMailZoom" title="본문 글자 크기 전환">가+</button>`;
+      return `<div class="ch-card ch-card-mail" data-cid="${esc(cid)}" role="region" aria-label="${isDoc ? '문서 본문' : '메일 본문'}"><div class="ch-mail-head"><div class="ch-mail-h"><span class="ch-mail-title">${esc(c.subject || '(제목 없음)')}</span><span class="ch-mail-lock">${isDoc ? '색인 열람' : '로컬 열람'}</span></div>${metaRows ? `<div class="ch-mail-mgrid">${metaRows}</div>` : ''}${pills ? `<div class="ch-mail-pills">${pills}</div>` : ''}</div><div class="ch-mail-find" hidden><input type="search" class="ch-mail-finp" data-mail-find="${esc(cid)}" placeholder="본문 내 단어 검색…" aria-label="본문 검색"><span class="ch-mail-fcnt"></span></div>${hlHtml}${bodyHtml}${fileHtml}<div class="ch-mail-bar">${barHtml}</div></div>`;
+    }
     if (c.type === 'confirm') {
       const done = c.state === 'running' || c.state === 'done' || c.state === 'cancel' || c.state === 'err';
+      if (c.variant === 'mail') {
+        if (done) {
+          const msg = c.state === 'cancel' ? '닫힘' : c.state === 'running' ? '불러오는 중…' : (c.result || (c.state === 'err' ? '열람 실패' : '열람 완료'));
+          return `<div class="ch-card ch-card-confirm ch-var-mail ch-done" role="group" aria-label="메일 열람 결과"><div class="ch-mail-done"><span class="ch-mail-done-t">${esc(c.title)}</span><span class="ch-mail-done-s">${esc(msg)}</span></div></div>`;
+        }
+        return `<div class="ch-card ch-card-confirm ch-var-mail" role="group" aria-label="메일 열람 확인"><div class="ch-mail-top"><div class="ch-mail-h"><span class="ch-mail-title">${esc(c.title)}</span>${c.badge ? `<span class="ch-mail-bdg ch-tone-${chatTone(c.badgeTone)}">${esc(c.badge)}</span>` : ''}</div>${c.meta ? `<div class="ch-mail-meta">${esc(c.meta)}</div>` : ''}</div><div class="ch-mail-foot">${c.warn ? `<span class="ch-mail-hint">${esc(c.warn)}</span>` : ''}<div class="ch-mail-acts"><button class="ch-btn ch-btn-chic" data-act="chatConfirm" data-v="${esc(c.id)}">${esc(c.confirmLabel || '본문 보기')}</button><button class="ch-btn ch-btn-subtle" data-act="chatCancel" data-v="${esc(c.id)}" ${c.fresh ? 'data-autofocus="1"' : ''}>${esc(c.cancelLabel || '닫기')}</button></div></div></div>`;
+      }
       const rows = (c.rows || []).map(r => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join('');
       return `<div class="ch-card ch-card-confirm ch-risk-${c.risk === 'high' ? 'high' : 'low'}${done ? ' ch-done' : ''}" role="group" aria-label="확인 카드"><div class="ch-card-t">${esc(c.title)}</div>${rows ? `<dl class="ch-rows">${rows}</dl>` : ''}${c.warn ? `<div class="ch-warn">${esc(c.warn)}</div>` : ''}${done ? `<div class="ch-result">${c.state === 'cancel' ? '취소했습니다.' : esc(c.result || (c.state === 'err' ? '처리하지 못했습니다.' : '처리했습니다.'))}</div>` : `<div class="ch-actions"><button class="ch-btn ${c.risk === 'high' ? 'ch-btn-danger' : 'ch-btn-primary'}" data-act="chatConfirm" data-v="${esc(c.id)}">${esc(c.confirmLabel || '확인')}</button><button class="ch-btn ch-btn-ghost" data-act="chatCancel" data-v="${esc(c.id)}" ${c.fresh ? 'data-autofocus="1"' : ''}>${esc(c.cancelLabel || '취소')}</button></div>`}</div>`;
     }
@@ -156,6 +207,79 @@
   HOME_ACTS.chatSetupAi = () => { if (typeof openAi === 'function') openAi(true); };
   HOME_ACTS.chatFocus = () => chatFocusInput();
   HOME_ACTS.chatOpenItem = (el, v) => { if (v && go('today')) selectAction(v); };
+  const chatFindMailCard = key => {
+    const k = String(key || '');
+    for (const m of [...chatState().msgs].reverse()) {
+      const hit = (m.cards || []).find(c => c && c.type === 'mailBody' && (String(c.cid || '') === k || String(c.uid || '') === k || ('mail:' + String(c.uid || '')) === k));
+      if (hit) return hit;
+    }
+    return null;
+  };
+  HOME_ACTS.chatMailCopy = async (el, v) => {
+    const card = chatFindMailCard(v);
+    const body = card ? [card.subject ? `[${card.subject}]` : '', card.docNo ? `문서번호: ${card.docNo}` : '', card.from ? `보낸 사람: ${card.from}` : '', card.date ? `일시: ${card.date}` : '', '', card.text || ''].filter((x, i) => i >= 4 || x).join('\n').trim() : '';
+    if (!body) { toast('복사할 본문이 없습니다.'); return; }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(body);
+      else { const ta = document.createElement('textarea'); ta.value = body; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+      if (el && el.classList) { const old = el.textContent; el.textContent = '복사됨 ✓'; el.classList.add('ch-mact-ok'); setTimeout(() => { if (el.isConnected) { el.textContent = old; el.classList.remove('ch-mact-ok'); } }, 1400); }
+      toast('본문을 복사했습니다.');
+    } catch { toast('클립보드 복사에 실패했습니다.'); }
+  };
+  HOME_ACTS.chatOpenMailPane = (el, v) => {
+    const [box, uid, itemKey] = String(v || '').split('|');
+    if (!uid) return;
+    if (itemKey && S.a && Array.isArray(S.a.actions) && S.a.actions.some(t => t.key === itemKey)) { selectAction(itemKey); return; }
+    if (typeof leavePane === 'function' && !leavePane()) { toast('작성 중인 화면이 있어 열지 않았습니다.'); return; }
+    S.sel = {type: 'mail', box: box || 'INBOX', uid};
+    if (typeof renderPane === 'function') renderPane();
+  };
+  HOME_ACTS.chatMailAct = (el, v) => {
+    const [kind, box, id, due] = String(v || '').split('|');
+    const card = chatFindMailCard(id);
+    const title = (card && card.subject) || '';
+    if (box !== 'doc' && id && typeof cuSetFocus === 'function') cuSetFocus({key: (card && card.itemKey) || '', title, ref: {box: box || 'INBOX', uid: id}});
+    if (kind === 'reply') chatSend('이 메일 답장 초안 써줘');
+    else if (kind === 'draft' && id) { if (typeof mailToDraft === 'function') mailToDraft(id); else toast('기안 작성 기능을 사용할 수 없습니다.'); }
+    else if (kind === 'summary') chatSend('이 메일 요약해줘');
+    else if (kind === 'todo') chatSend(`할 일 추가: ${title ? title.slice(0, 60) : (box === 'doc' ? '문서 확인' : '메일 처리')}${due ? ` (${due}까지)` : ''}`);
+    else if (kind === 'sched' && due) chatSend(`${+due.slice(5, 7)}/${+due.slice(8, 10)} ${(title || '업무 일정').replace(/[\n\r]+/g, ' ').slice(0, 40)} 일정 등록해줘`);
+  };
+  HOME_ACTS.chatMailFind = el => {
+    const card = el && el.closest && el.closest('.ch-card-mail');
+    const bar = card && card.querySelector('.ch-mail-find');
+    if (!bar) return;
+    bar.hidden = !bar.hidden;
+    const inp = bar.querySelector('input');
+    if (!bar.hidden && inp) { const fold = card.querySelector('.ch-mail-fold'); if (fold) fold.open = true; inp.focus(); }
+    else if (inp) { inp.value = ''; inp.dispatchEvent(new Event('input', {bubbles: true})); }
+  };
+  HOME_ACTS.chatMailZoom = el => {
+    const card = el && el.closest && el.closest('.ch-card-mail');
+    if (!card) return;
+    const on = card.classList.toggle('ch-mail-lg');
+    el.textContent = on ? '가-' : '가+';
+  };
+  HOME_ACTS.chatCopyLine = async el => {
+    const txt = String((el && el.textContent) || '').trim();
+    if (!txt) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(txt);
+      toast('핵심 문장을 복사했습니다.');
+    } catch { toast('복사에 실패했습니다.'); }
+  };
+  HOME_ACTS.chatMailBriefCopy = async (el, v) => {
+    const c = chatFindMailCard(v);
+    if (!c) return;
+    const dl = Array.isArray(c.deadlines) && c.deadlines[0] ? `기한: ${c.deadlines[0].date}` : '';
+    const hl = Array.isArray(c.highlights) && c.highlights.length ? c.highlights.slice(0, 2).map(s => '• ' + s).join('\n') : String(c.text || '').slice(0, 140);
+    const out = [`[${c.subject || '제목 없음'}]`, [c.from || c.docNo, c.date, dl].filter(Boolean).join(' · '), hl].filter(Boolean).join('\n');
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(out);
+      if (el && el.classList) { const old = el.textContent; el.textContent = '복사됨 ✓'; el.classList.add('ch-mact-ok'); setTimeout(() => { if (el.isConnected) { el.textContent = old; el.classList.remove('ch-mact-ok'); } }, 1400); }
+      toast('공유용 요약을 복사했습니다.');
+    } catch { toast('복사에 실패했습니다.'); }
+  };
   // 대화 카드의 원문 링크: 그룹웨어 같은 출처의 주소만 연다(저장된 대화 기록이 바뀌어도 다른 곳으로 가지 않게).
   HOME_ACTS.chatOpenUrl = (el, v) => { const u = String(v || ''); if (u.startsWith(location.origin + '/')) openUrl(u, {title: (el && el.querySelector && el.querySelector('.ch-li-t') || {}).textContent || ''}); };
   HOME_ACTS.chatNav = (el, v) => {
@@ -185,9 +309,45 @@
   }
   root.addEventListener('input', e => {
     const t = e.composedPath()[0];
-    if (!t || t.id !== 'chInput') return;
-    chatState().draft = t.value;
-    chatAutosize(t);
+    if (!t) return;
+    if (t.id === 'chInput') { chatState().draft = t.value; chatAutosize(t); return; }
+    if (t.dataset && t.dataset.mailFind) {
+      const card = t.closest('.ch-card-mail'), data = chatFindMailCard(t.dataset.mailFind);
+      if (!card || !data) return;
+      const q = String(t.value || '').trim(), cnt = card.querySelector('.ch-mail-fcnt');
+      const target = card.querySelector('.ch-mail-body-full') || card.querySelector('.ch-mail-body');
+      if (!target) return;
+      if (!q) { target.innerHTML = chatRich(data.text || ''); if (cnt) cnt.textContent = ''; return; }
+      const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      let n = 0;
+      target.innerHTML = chatRich(data.text || '').replace(/(<[^>]+>)|([^<]+)/g, (_, tag, txt) => tag || txt.replace(re, m => { n++; return `<mark class="ch-mail-hit">${m}</mark>`; }));
+      t.dataset.hitIdx = '-1';
+      if (cnt) cnt.textContent = n ? `${n}건` : '없음';
+    }
+  });
+  root.addEventListener('keydown', e => {
+    const t = e.composedPath()[0];
+    if (!t || !t.dataset || !t.dataset.mailFind) return;
+    const card = t.closest('.ch-card-mail');
+    if (!card) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      const bar = card.querySelector('.ch-mail-find');
+      if (bar) bar.hidden = true;
+      t.value = ''; t.dispatchEvent(new Event('input', {bubbles: true}));
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const hits = [...card.querySelectorAll('.ch-mail-hit')];
+      if (!hits.length) return;
+      const cur = (Number(t.dataset.hitIdx ?? -1) + (e.shiftKey ? hits.length - 1 : 1)) % hits.length;
+      t.dataset.hitIdx = String(cur);
+      hits.forEach((h, i) => h.classList.toggle('ch-mail-hit-cur', i === cur));
+      if (typeof hits[cur].scrollIntoView === 'function') hits[cur].scrollIntoView({block: 'nearest', behavior: 'smooth'});
+      const cnt = card.querySelector('.ch-mail-fcnt');
+      if (cnt) cnt.textContent = `${cur + 1}/${hits.length}`;
+    }
   });
 
   root.addEventListener('scroll', e => { if (e.target && e.target.id === 'chLog') chatState().logTop = e.target.scrollTop; }, true);

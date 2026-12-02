@@ -22,7 +22,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 근태·결과보고·운영계획 인터랙티브 모달과 자동화 개선을 위해 상한을 1400KB로 관리한다.
 // 1432KB(v1.48.0, 1404KB에서 상향: 월별 주차 근무시간 카드(막대·일별 펼침)·지문 없는 날 확인·재단 양식 엑셀 내려받기(순수 모듈 2개 + 화면 조각 + 스타일)가 약 +24KB. 1404KB 설명은 아래).
 // 1404KB(v1.47.0, 1400KB에서 상향: 홈 개편의 담당사업 예산 집행률·잔여 연차 시각화 카드가 약 +0.8KB로 초과했다. 홈 자동화 카드·죽은 예산 한 줄 코드는 먼저 덜어 냈다. 다음 묶음에서 기능을 더하기 전에 번들을 줄일 것).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1432 * 1024;
+// 1455KB(2026-12-02, 사용자 승인): v1.48.0(1432KB) + 메일·문서·공지 열람 카드 시크 개편, mailBody 다기능 뷰어 및 AI 자동화 고도화 반영.
+export const MAX_SHIPPED_BUNDLE_BYTES = 1455 * 1024;
 export const EXTRA_MODULES = ['governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";

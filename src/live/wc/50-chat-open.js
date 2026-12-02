@@ -6,7 +6,7 @@
       const nl = await chatRunTool('list_notices', {}, ctx), its = (nl && nl.data && nl.data.items) || [], it = its[(Number(a.index) || 1) - 1];
       if (!it || !it.url) return {ok: true, text: '열 공지를 찾지 못했습니다. “공지 보여줘”로 목록을 먼저 보세요.'};
       if (!String(it.url).startsWith(location.origin + '/')) return {ok: false, text: '안전하지 않은 주소라 열지 않았습니다.'};
-      return {ok: true, text: `“${chatCut(it.title, 50)}” 공지를 열까요? 원문을 열면 그룹웨어에서 읽음으로 바뀝니다(내용은 원문에서 확인).`, cards: [{type: 'confirm', title: '공지 원문 열기', risk: 'low', rows: [['공지', it.title], ['바뀌는 것', '읽음으로 표시']], confirmLabel: '열기', cancelLabel: '취소', onConfirm: async () => openUrl(it.url, {title: it.title}) === false ? {ok: false, text: '작성 중인 화면이 있어 열지 않았습니다.'} : {ok: true, text: '공지를 오른쪽 창에 열었습니다.'}}]};
+      return {ok: true, text: `“${chatCut(it.title, 50)}” 공지를 열까요? 열면 그룹웨어에서 읽음으로 바뀝니다.`, cards: [{type: 'confirm', variant: 'mail', risk: 'low', title: it.title || '(제목 없음)', badge: '공지', badgeTone: 'todo', warn: '열면 읽음 처리 · 오른쪽 창에 표시', confirmLabel: '열기', cancelLabel: '닫기', onConfirm: async () => openUrl(it.url, {title: it.title}) === false ? {ok: false, text: '작성 중인 화면이 있어 열지 않았습니다.'} : {ok: true, text: '오른쪽 창에 열었습니다.'}}]};
     }
     if (!a.query) return run0(a, ctx);
     if (a.kind === 'doc') { const p = cuPickDoc({query: a.query}); if (p.x && p.x.key && S.a.actions.some(t => t.key === p.x.key)) { selectAction(p.x.key); return {ok: true, text: `“${chatCut(p.x.title, 50)}” 문서를 오른쪽 창에 열었습니다.`}; } return {ok: true, text: `“${chatCut(a.query, 30)}” 문서를 내 할 일·결재 목록에서 바로 찾지 못했습니다. “${chatCut(a.query, 20)} 문서 찾아줘”로 검색한 뒤 번호로 열어 주세요.`}; }
@@ -16,7 +16,7 @@
     const x = p.x, unread = typeof marksRead === 'function' && marksRead({type: 'mail', ref: x.ref});
     const open = () => { if (x.key && S.a.actions.some(t => t.key === x.key)) { if (!(S.sel && S.sel.key === x.key)) selectAction(x.key); } else { if (!leavePane()) return {ok: false, text: '작성 중인 화면이 있어 열지 않았습니다.'}; S.sel = {type: 'mail', box: x.ref.box, uid: x.ref.uid}; renderPane(); } cuSetFocus(x); return {ok: true, text: `“${chatCut(x.title, 50)}” 메일을 오른쪽 창에 열었습니다.`}; };
     if (!unread) return open();
-    return {ok: true, text: `“${chatCut(x.title, 50)}” 메일은 아직 읽지 않았습니다. 열면 그룹웨어에서 읽음으로 바뀝니다.`, cards: [{type: 'confirm', title: '메일 열기', risk: 'low', rows: [['메일', x.title], ['바뀌는 것', '읽음으로 표시']], confirmLabel: '열기', cancelLabel: '취소', onConfirm: async () => open()}]};
+    return {ok: true, text: `“${chatCut(x.title, 50)}” 메일을 열까요? 열면 그룹웨어에서 읽음으로 바뀝니다.`, cards: [{type: 'confirm', variant: 'mail', risk: 'low', title: x.title || '(제목 없음)', badge: '안 읽음', badgeTone: 'todo', warn: '열면 읽음 처리 · 오른쪽 창에 표시', confirmLabel: '열기', cancelLabel: '닫기', onConfirm: async () => open()}]};
   }; } }
 
   // "이번 주 몇 시간 일했어?" → 답은 36번 조각이 낸다. 48번 조각이 params를 새로 쓰므로 week 인자는 여기서 다시 선언한다.
