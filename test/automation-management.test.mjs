@@ -109,3 +109,27 @@ test('이력이 없거나 예전 기록이면 결과를 추정하지 않고 표�
   w.data.A[0].lastStatus = 'failed'; assert.match(w.c.html(), /조회 실패/);
   const list = await w.tools.get('list_automations').run({}); assert.match(list.cards[0].items[0].sub, /조회 실패/);
 });
+
+test('자동화 폼은 프리셋 채우기·요일 프리셋·실시간 문장 검증·시크 확인 카드를 제공한다', async () => {
+  const w = setup();
+  w.c.HOME_ACTS.autoNew();
+  w.c.HOME_ACTS.autoFillPreset(null, 'morning');
+  assert.equal(w.S.autoForm.name, '아침 브리핑');
+  assert.equal(w.S.autoForm.prompt, '아침 브리핑 해줘');
+  w.c.HOME_ACTS.autoDaysPreset(null, '0,1,2,3,4,5,6');
+  assert.deepEqual([...w.S.autoForm.days], [0, 1, 2, 3, 4, 5, 6]);
+  const html = w.c.html();
+  assert.match(html, /auto-chk ok/);
+  assert.match(html, /hm-auto-dot/);
+  assert.match(html, /hm-auto-kpi/);
+  w.c.HOME_ACTS.autoDup(null, 'one');
+  assert.equal(w.S.autoForm.id, '');
+  assert.match(w.S.autoForm.name, /복사/);
+  await w.c.HOME_ACTS.autoToggleAll(null, 'off');
+  assert.equal(w.data.A[0].on, false);
+  await w.c.HOME_ACTS.autoToggleAll(null, 'on');
+  assert.equal(w.data.A[0].on, true);
+  const prep = await w.tools.get('create_automation').run({name: '아침', prompt: '아침 브리핑 해줘', time: '09:00', days: [1, 2, 3, 4, 5]});
+  assert.equal(prep.cards[0].variant, 'mail');
+  assert.equal(prep.cards[0].confirmLabel, '자동화 등록');
+});
