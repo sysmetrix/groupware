@@ -204,7 +204,7 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
     const date = r.exportedAt ? new Date(r.exportedAt) : null;
     const when = date && !isNaN(date.getTime()) ? date.toLocaleString('ko-KR') : '';
     const msg = `${when ? when + '에 내보낸 ' : ''}설정 파일로 아래 항목을 바꿉니다.\n\n- ${r.changed.map(c => c.label).join('\n- ')}${r.skipped.length ? '\n\n형식이 맞지 않아 건너뛰는 항목: ' + r.skipped.join(', ') : ''}\n\n이 PC의 해당 설정은 파일 내용으로 덮어쓰입니다. 계속할까요?`;
-    if (!confirm(msg)) return;
+    if (!(typeof askConfirm === 'function' ? await askConfirm('설정 가져오기', msg, '바꾸기') : confirm(msg))) return;
     if (currentKey !== importKey || getUserKey() !== importKey) { toast('계정이 변경되어 설정 가져오기를 중단했습니다.'); return; }
     let next;
     try {

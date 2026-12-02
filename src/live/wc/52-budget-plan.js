@@ -244,7 +244,8 @@ ${BP.impBusy ? '<p><span class="spin"></span> 내 결재문서와 결의 내역�
   HOME_ACTS.bpDropRest = async el => {
     const p = bpAllPlans().find(x => x.id === el.dataset.id); if (!p) return;
     const matched = (p.meta.b.m || []).reduce((x, y) => x + (Number(y.a) || 0), 0);
-    if (!confirm(matched ? `남은 ${won(p.meta.b.a - matched)}원은 쓰지 않는 것으로 하고 계획을 ${won(matched)}원으로 줄여 끝낼까요?` : `“${p.title}” 계획을 취소할까요? (할 일은 끝냄 처리되고 예상에서 빠집니다)`)) return;
+    const bpMsg = matched ? `남은 ${won(p.meta.b.a - matched)}원은 쓰지 않는 것으로 하고 계획을 ${won(matched)}원으로 줄여 끝낼까요?` : `“${p.title}” 계획을 취소할까요? (할 일은 끝냄 처리되고 예상에서 빠집니다)`;
+    if (!(typeof askConfirm === 'function' ? await askConfirm(matched ? '계획 줄여 끝내기' : '계획 취소', bpMsg, matched ? '줄여 끝내기' : '계획 취소', !matched) : confirm(bpMsg))) return;
     const r = await bpSavePlanMeta(p.id, {...p.meta.b, a: matched || p.meta.b.a, st: matched ? 'done' : 'drop'}, {complete: true});
     toast(r.ok ? '반영했습니다.' : r.text); renderMain();
   };
