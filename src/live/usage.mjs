@@ -142,3 +142,37 @@ export function usageReport(log, {now = Date.now(), days = 28, views = [], versi
     '',
   ].join('\n');
 }
+
+// ---- v1.55.0 조회 속도 기록: 읽기 전체 시간과 영역별 시간(ms)만 최근 30회 남긴다. 제목·이름·내용은 적지 않는다. ----
+export const PERF_KEEP = 30;
+const US_AREA_RE = /^[A-Za-z][A-Za-z0-9_]{0,29}$/;
+/** 수집기가 돌려준 {durationMs, status:{영역:{ok,ms}}}에서 한 회분을 뽑는다. 숫자가 아니면 null. */
+export function perfEntry(raw, now = Date.now()) {
+  const total = raw && typeof raw.durationMs === 'number' ? raw.durationMs : NaN;
+  if (!Number.isFinite(total) || total < 0 || total > 3600000) return null;
+  const areas = [];
+  const st = raw && raw.status && typeof raw.status === 'object' ? raw.status : {};
+  for (const [name, s] of Object.entries(st)) {
+    if (!US_AREA_RE.test(name) || !s || typeof s !== 'object') continue;
+    const ms = Number(s.ms);
+    if (Number.isFinite(ms) && ms >= 0 && ms <= 3600000) areas.push([name, Math.round(ms), s.ok === false ? 0 : 1]);
+  }
+  areas.sort((a, b) => b[1] - a[1]);
+  return {at: Number(now), ms: Math.round(total), fail: areas.filter(a => !a[2]).length, top: areas.slice(0, 3).map(a => [a[0], a[1]])};
+}
+/** 기록에 한 회분을 더한 새 목록(최근 PERF_KEEP개). 깨진 값은 버린다. */
+export function perfAdd(list, entry) {
+  const ok = x => x && Number.isFinite(x.at) && Number.isFinite(x.ms) && x.ms >= 0;
+  const cur = (Array.isArray(list) ? list : []).filter(ok);
+  return (ok(entry) ? [...cur, entry] : cur).slice(-PERF_KEEP);
+}
+/** 진단용 요약: 횟수·중앙값·최대·가장 느린 영역·실패 회수. 기록이 없으면 n=0. */
+export function perfSummary(list) {
+  const l = (Array.isArray(list) ? list : []).filter(x => x && Number.isFinite(x.ms));
+  if (!l.length) return {n: 0};
+  const ms = l.map(x => x.ms).sort((a, b) => a - b), med = ms.length % 2 ? ms[(ms.length - 1) / 2] : Math.round((ms[ms.length / 2 - 1] + ms[ms.length / 2]) / 2);
+  const slow = {};
+  for (const x of l) for (const [name, t] of Array.isArray(x.top) ? x.top : []) if (US_AREA_RE.test(String(name))) slow[name] = Math.max(slow[name] || 0, Number(t) || 0);
+  const worst = Object.entries(slow).sort((a, b) => b[1] - a[1])[0] || null;
+  return {n: l.length, median: med, max: ms[ms.length - 1], last: l[l.length - 1].ms, failRuns: l.filter(x => x.fail > 0).length, worst};
+}
