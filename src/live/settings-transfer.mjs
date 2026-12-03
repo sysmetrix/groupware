@@ -10,7 +10,7 @@ export const SETX_KIND = 'bwyf-gw-bisu-settings';
 export const SETX_LABELS = {
   roles: '문서 처리 담당', urgentWords: '내 긴급 키워드', rel: '내 일로/목록에서 뺀 지정', refreshMin: '자동 새로고침', notify: '새 급한 일 알림',
   fontSize: '글자 크기', theme: '화면 테마', budget: '예산 관심 사업', mailCount: '받은메일 읽는 수', days: '조회 기간',
-  gcal: '구글 일정(계정·캘린더·색)', navMore: '왼쪽 메뉴 더보기', chatSave: '대화 기록 저장',
+  gcal: '구글 일정(계정·캘린더·색)', navMore: '왼쪽 메뉴 더보기', chatSave: '대화 기록 저장', chatChips: '추천 질문 표시', notifyHours: '알림 받는 시간', notifyOff: '끈 알림 종류',
   startView: '시작 화면', density: '화면 밀도', homeHide: '홈에서 숨긴 구역', workStart: '근무 시작 시각', workEnd: '근무 종료 시각', attBinders: '근태 신청 기록물철',
 };
 const SETX_LIMITS = {str: 300, list: 200};
@@ -51,6 +51,9 @@ const SETX_RULES = {
   attBinders: v => Array.isArray(v) && v.every(x => typeof x === 'string') ? [...new Set(v.map(x => x.trim()).filter(x => /^[^()\s][^()]{0,28}$/.test(x)))].slice(0, 6) : undefined,
   workEnd: v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : undefined,
   chatSave: v => setxBool(v) ? v : undefined,
+  chatChips: v => setxBool(v) ? v : undefined,
+  notifyHours: v => ['always', 'work'].includes(v) ? v : undefined,
+  notifyOff: v => Array.isArray(v) && v.every(x => typeof x === 'string') ? [...new Set(v.filter(x => ['urgent', 'todo', 'auto'].includes(x)))] : undefined,
   gcal: v => {
     if (!setxPlain(v)) return undefined;
     const out = {};

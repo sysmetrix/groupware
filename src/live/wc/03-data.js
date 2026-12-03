@@ -138,7 +138,7 @@
   function notifyNew(items) {
     if (!items.length) return;
     toast(`새 긴급 항목 ${items.length}건: ${items[0].title.slice(0, 40)}`);
-    if (S.settings.notify && 'Notification' in window && Notification.permission === 'granted') {
+    if (S.settings.notify && notifyOk('urgent') && 'Notification' in window && Notification.permission === 'granted') {
       try { new Notification('GW 비서 · 새 긴급 항목 ' + items.length + '건', {body: items.slice(0, 3).map(x => `[${x.kind}] ${x.title}`).join('\n'), tag: 'bwyfgw-wc'}); } catch {}
     }
   }
