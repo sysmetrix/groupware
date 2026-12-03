@@ -295,3 +295,23 @@ test('기존 ToDo 첨부 이름과 열기 주소: 전체 대조 후 제공하며
   const bad=await load({detail:{fileCount:2,fileList:[{fileSn:'1'},{fileSn:'2'}]},override:p=>p.endsWith('ecm001A04')?{resultCode:0,resultData:{list:[{fileSn:'2',fileId:'fileDEF456'},{fileSn:'1',fileId:'fileABC123'}]}}:undefined});
   await assert.rejects(bad.api.todoAttachments('td9'),/첨부/); assert.equal(bad.writes().length,0);
 });
+
+test('첨부 목록: fileList가 fileId를 직접 주면 A04(일부만 돌려주는 경우 있음) 없이 전체를 보이고 확장자를 붙이며, 저장도 전체 ID를 보존한다', async () => {
+  const names = ['지침(안)', '결과_', '기준', '계획서(수정)', '현황표', '참고'], exts = ['HWP', 'PDF', 'PDF', 'HWP', 'XLSX', 'hwp'];
+  const fileList = names.map((n, i) => ({fileSn: i + 1, fileId: 'id' + 'ABCDEF'[i] + '1', originalFileName: n, fileExtsn: exts[i], fileSize: String(1000 * (i + 1))}));
+  const partial = ecmList([{fileId: 'idB1'}, {fileId: 'idA1'}, {fileId: 'idC1'}, {fileId: 'idD1'}]); // 6개 중 4개만, 순서도 다름
+  const x = await load({detail: {fileCount: 6, fileList}, override: p => p.endsWith('ecm001A04') ? partial : undefined});
+  const r = await x.api.todoAttachments('td9');
+  assert.equal(r.length, 6); assert.deepEqual(r.map(f => f.name), ['지침(안).hwp', '결과_.pdf', '기준.pdf', '계획서(수정).hwp', '현황표.xlsx', '참고.hwp']);
+  assert.match(r[1].url, /uid=idB1/); assert.equal(r[4].size, 5000); assert.ok(!x.calls.some(c => c.p.endsWith('ecm001A04')), 'A04를 부르지 않는다'); assert.equal(x.writes().length, 0);
+  // 이미 확장자가 있으면 중복해서 붙이지 않는다
+  const y = await load({detail: {fileCount: 1, fileList: [{fileSn: 1, fileId: 'idX1', originalFileName: '자료.PDF', fileExtsn: 'pdf'}]}});
+  assert.equal((await y.api.todoAttachments('td9'))[0].name, '자료.PDF');
+  // 저장: 새 파일을 올려도 기존 6개 fileId가 모두 남는다
+  const z = await load({detail: {fileCount: 6, fileList}, override: p => p.endsWith('ecm001A01') ? ecmList([{fileId: 'newN1'}]) : undefined});
+  await z.api.todoUpdate('td9', {files: [dummy('n')]});
+  const body = z.writes()[0].body; assert.equal(body.uid, 'idA1,idB1,idC1,idD1,idE1,idF1,newN1'); assert.ok(!z.calls.some(c => c.p.endsWith('ecm001A04')));
+  // fileId가 중복이거나 일부 비면 직접 쓰지 않고 A04로 대조(여기서는 실패 → 막음)
+  const dup = await load({detail: {fileCount: 2, fileList: [{fileSn: 1, fileId: 'same1'}, {fileSn: 2, fileId: 'same1'}]}, override: p => p.endsWith('ecm001A04') ? {resultCode: -1} : undefined});
+  await assert.rejects(dup.api.todoAttachments('td9'), /ecm001A04|첨부/);
+});

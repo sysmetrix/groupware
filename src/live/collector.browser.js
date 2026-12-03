@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.66.0';
+  const VERSION = '1.67.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -520,6 +520,10 @@
   }
   async function todoExistingIds(d, ctx, sns) {
     if (!sns.length) return [];
+    // 그룹웨어 ToDo 상세의 fileList가 파일마다 fileId를 직접 줄 때는 그 값을 쓴다(개수·중복은 todoFileSns가 이미 대조).
+    // ECM A04는 일부 파일만 돌려주는 경우가 있어(6개 중 4개) 목록·저장이 막혔다. fileId가 없을 때만 A04로 복원한다.
+    const direct = d.fileList.map(x => x && x.fileId);
+    if (direct.length === sns.length && direct.every(x => typeof x === 'string' && validAttachId(x)) && new Set(direct).size === direct.length) return direct.slice();
     const authKeyMap = JSON.stringify({empSeq: ctx.empSeq, prjSeq: d.prjSeq || '', todoSeq: d.todoSeq, issueSeq: d.issueSeq || '', menuAuthType: d.menuAuthType || '', searchAuthType: d.searchAuthType || ''});
     const data = await call('/ecm/ecm001A04', {moduleGbn: 'PROJECT', authKeyMap, fileSn: sns, condition: '99'});
     const ids = checkedFileIds(data, sns.length);
@@ -532,7 +536,12 @@
     if (!ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다');
     const ids = await todoExistingIds(d, ctx, sns);
     if (String(context().empSeq || '') !== String(ctx.empSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다');
-    return ids.map((fileId, i) => ({name: str(d.fileList[i].originalFileName || d.fileList[i].fileName || `첨부파일 ${i + 1}`, 200), url: LINKS.file(fileId)}));
+    return ids.map((fileId, i) => {
+      const x = d.fileList[i], ext = str(x.fileExtsn || '', 10).toLowerCase().replace(/[^a-z0-9]/g, '');
+      let name = str(x.originalFileName || x.fileName || `첨부파일 ${i + 1}`, 200);
+      if (ext && !name.toLowerCase().endsWith('.' + ext)) name = str(name + '.' + ext, 210);
+      return {name, url: LINKS.file(fileId), ...(Number(x.fileSize) > 0 ? {size: Number(x.fileSize)} : {})};
+    });
   }
   // 같은 편집기의 같은 파일 선택은 업로드 결과(불확실한 실패 포함)를 메모리에만 보관한다.
   // 할 일 쓰기 실패 후 저장을 눌러도 파일이 다시 업로드되지 않는다. 파일 내용·ID는 로컬 저장하지 않는다.

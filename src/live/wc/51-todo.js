@@ -334,8 +334,9 @@ ${legacy.length ? `<div class="box warn td-legacy">이 PC에만 저장된 예전
   function todoExistingFilesHtml(t) {
     const f = TD.fileView;
     if (!f || f.id !== t.id || f.loading) return '<p class="muted td-hint">첨부 목록을 불러오는 중…</p>';
-    if (f.error) return '<p class="err td-hint">첨부 목록을 확인하지 못했습니다. 그룹웨어에서 확인하세요.</p>';
-    return f.files.map(x => `<button class="td-file-row" data-act="tdFileOpen" data-url="${esc(x.url)}" data-title="${esc(x.name)}">${ic('clip')}<span>${esc(x.name)}</span><span>열기 ↗</span></button>`).join('') || '<p class="muted td-hint">첨부파일이 없습니다.</p>';
+    if (f.error) return `<p class="err td-hint">첨부 목록을 확인하지 못했습니다.</p><button class="btn sm" data-act="openUrl" data-url="${esc(GW.todoLink ? GW.todoLink(t.id) : '')}" data-title="그룹웨어 ToDo">${ic('ext')}그룹웨어 원본에서 첨부 보기</button>`;
+    const sz = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+    return f.files.map(x => `<button class="td-file-row" data-act="tdFileOpen" data-url="${esc(x.url)}" data-title="${esc(x.name)}">${ic('clip')}<span>${esc(x.name)}${x.size ? ` <small class="muted">${sz(x.size)}</small>` : ''}</span><span>열기 ↗</span></button>`).join('') || '<p class="muted td-hint">첨부파일이 없습니다.</p>';
   }
   function todoEditorHtml() {
     const isNew = TD.sel === 'new';
