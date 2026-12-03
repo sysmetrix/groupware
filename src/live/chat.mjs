@@ -308,6 +308,7 @@ export function chatIntent(text, now = new Date(), _nested = false) {
   // "다음 주 목금", "이번 주 화~목" → 그 요일들의 처음과 끝
   const wspan = (() => { const mw = t.match(/(다음|이번|다다음)\s*주\s*([월화수목금]{2,5})(?:요일)?/) || t.match(/(다음|이번|다다음)\s*주\s*([월화수목금])\s*[~\-부터]+\s*([월화수목금])/); if (!mw) return null; const k = chKst(now), mon = chUtc(k.y, k.m, k.d) - ((k.dow + 6) % 7) * 864e5 + {다음: 7, 이번: 0, 다다음: 14}[mw[1]] * 864e5, idx = ch => '월화수목금'.indexOf(ch); return {date: chIso(mon + idx(mw[2][0]) * 864e5), end: chIso(mon + idx(mw[3] || mw[2].slice(-1)) * 864e5)}; })();
   if (wspan && /(연차|휴가|반차)/.test(t) && /(써도|쓸\s*수|내도|가능|괜찮|될까|되나|돼)/.test(t)) return make('check_leave_day', {...wspan, amount: /반반차/.test(t) ? 'quarter' : /반차/.test(t) ? 'half' : 'full'});
+  if (CH_FREE_TIME_RE.test(t) && !/(회의실|차량|관용차|자원|LED|패널|강당|세미나실|교육장|예약|직원|팀원|동료|님|씨|그\s*날|그\s*때|거기)/.test(t) && !chatMentionsOther(t)) return make('find_free_time', {...(/오전|아침/.test(t) && !/오후/.test(t) ? {part: 'am'} : /오후/.test(t) && !/오전/.test(t) ? {part: 'pm'} : {}), date: dt ? dt.date : 'today', days: dt && dt.end ? Math.min(5, Math.round((Date.parse(dt.end) - Date.parse(dt.date)) / 864e5) + 1) : 1});
   if (/(언제야|언제\s*(?:해|하지|열려|있어|이지|였지)|며칠이야|날짜가?\s*(?:언제|뭐))/.test(t) && (() => { const nm = chatExtractName(t.replace(/(언제야|언제|며칠이야|날짜)/g, ' ')); return !nm || /(포럼|행사|축제|워크숍|캠프|간담회|설명회|세미나|박람회|공모전|발표회|공유회|총회|위원회|대회|회의|교육)$/.test(nm); })() && !/(휴가|연차|출장|반차|기한|마감|월급|퇴근|출근|메일|결재|바쁜|한가|여유|비는)/.test(t)) { const q = t.replace(/(언제야|언제\s*(?:해|하지|열려|있어|이지|였지)?|며칠이야|날짜가?|이|가|은|는|[?.!])/g, ' ').replace(/\s+/g, ' ').trim(); if (q.length >= 2) return make('find_when', {query: q}); }
   if (/(다시|나중에|내일|이따)\s*(?:아침에|오전에|오후에)?\s*(?:다시\s*)?알려\s*줘/.test(t) && !/(일정|휴가|메일|결재|기한|번째|\d\s*번)/.test(t)) return make('small_talk', {kind: 'remind'});
   // v1.7.0: "김소연 내일 뭐 해?" → 그 직원의 그날 근태, "오늘 출근 몇 시에 했어?" → 오늘 출퇴근 기록
@@ -402,6 +403,7 @@ export function chatIntent(text, now = new Date(), _nested = false) {
   }
   if (/(시간외|연장\s*근무|휴일\s*근무|출장|교육)/.test(t) && /(끝나면|마치면|끝나고|마치고|다녀와서|다녀오면|후에|뒤에)/.test(t) && /(뭐|무엇|할\s*일|해야|챙길)/.test(t)) return make('get_schedule', {date: dt ? dt.date : 'today', days: 1});
   if (/(자동화|자동\s*실행|예약\s*실행|반복\s*실행)/.test(t)) {
+    if (/(바꿔|바꾸|변경|옮겨|수정|조정|당겨|미뤄)/.test(t) && chatParseTime(t)) return make('manage_automation', {action: 'time', time: [...t.matchAll(new RegExp(CH_TIME_RE.source, 'g'))].map(m => chatParseTime(m[0])).filter(Boolean).pop(), query: t.replace(new RegExp(CH_TIME_RE.source, 'g'), ' ').replace(/자동\s*실행|예약\s*실행|반복\s*실행/g, ' ').split(/\s+/).filter(w => w && !/^(?:자동화(?:를|의|는)?|에서|에|시각(?:을|은)?|시간(?:을|은)?|으?로|바꿔(?:줘|주세요)?|바꾸(?:고|자|려고)?|변경(?:해|해줘|해주세요)?|옮겨(?:줘)?|수정(?:해|해줘)?|조정(?:해|해줘)?|당겨(?:줘)?|미뤄(?:줘)?|해줘|줘|좀)$/.test(w)).join(' ')});
     if (/(삭제|지워|없애|취소|꺼|끄|중지|멈춰|켜|다시\s*시작)/.test(t)) return make('manage_automation', {action: /(삭제|지워|없애|취소)/.test(t) ? 'delete' : /(켜|다시\s*시작)/.test(t) ? 'on' : 'off', query: t.replace(/(자동화|자동\s*실행|예약\s*실행|반복\s*실행|삭제|지워|없애|취소|꺼|끄|중지|멈춰|켜|다시\s*시작|해\s*줘|줘|를|을)/g, ' ').replace(/\s+/g, ' ').trim()});
     if (chatParseSchedule(t) || /(추가|만들|등록|설정|새로)/.test(t)) return make('create_automation', {text: t});
     return make('list_automations', {});
@@ -554,6 +556,48 @@ export function chatAutoNext(rule, now = Date.now()) {
   return null;
 }
 
+/**
+ * 하루의 비는 시간대. busy=[{from:'HH:MM', to:'HH:MM'|''}] (to가 없으면 assumeMin분으로 본다), 근무시간 안에서 점심(기본 12~13시)과 busy를 뺀 minMin분 이상 구간.
+ * 반환 {slots:[{start,end,min}], assumed:n(끝 시각을 몰라 가정한 일정 수)}
+ */
+export function chatFreeSlots(busy = [], {start = '09:00', end = '18:00', lunch = ['12:00', '13:00'], minMin = 30, assumeMin = 60} = {}) {
+  const mm = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const hm = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+  const s0 = mm(start), e0 = mm(end);
+  if (s0 == null || e0 == null || e0 <= s0) return {slots: [], assumed: 0};
+  let assumed = 0;
+  const blocks = [];
+  for (const b of Array.isArray(busy) ? busy : []) {
+    const f = mm(b && b.from); if (f == null) continue;
+    let t = mm(b.to); if (t == null || t <= f) { t = f + assumeMin; assumed++; }
+    blocks.push([Math.max(f, s0), Math.min(t, e0)]);
+  }
+  const ls = mm(lunch && lunch[0]), le = mm(lunch && lunch[1]); if (ls != null && le != null && le > ls) blocks.push([Math.max(ls, s0), Math.min(le, e0)]);
+  const merged = [];
+  for (const b of blocks.filter(x => x[1] > x[0]).sort((a, b) => a[0] - b[0])) { const last = merged[merged.length - 1]; if (last && b[0] <= last[1]) last[1] = Math.max(last[1], b[1]); else merged.push([...b]); }
+  const slots = []; let cur = s0;
+  for (const [a, b] of [...merged, [e0, e0]]) { if (a - cur >= minMin) slots.push({start: hm(cur), end: hm(a), min: a - cur}); cur = Math.max(cur, b); }
+  return {slots, assumed};
+}
+/** "다음 주 월요일에 회의 잡기 좋은 시간대", "내일 비는 시간" 같은 문장인지(회의실·차량 등 자원 말은 제외). */
+export const CH_FREE_TIME_RE = /(비는|빈|여유\s*(?:있는|로운)?|한가한|잡기\s*좋은|가능한|괜찮은|될\s*만한|비어\s*있는|안\s*바쁜)\s*시간(?:대|이|은)?|시간(?:대)?\s*(?:이|가)?\s*(?:비어|비는|되나|되는지|괜찮|여유|남|있는지|있어|있나|있을까|돼|되니|될까)|(?:회의|미팅|면담|통화)\s*(?:를|을)?\s*잡(?:기|을|아|으려|고)\s*(?:좋|가능|괜찮|될|언제|몇)|몇\s*시(?:에|가|쯤)\s*(?:비|가능|괜찮|여유)/;
+/** "결재 있을 때만 알려줘"처럼 알릴 내용이 있을 때만 올려 달라는 말인지. */
+export const CH_AUTO_QUIET_RE = /(?:있을\s*때(?:에)?만|있으면\s*만|있는\s*경우에만|있는\s*날만|없으면\s*(?:알리지|말아|조용|올리지|보여주지)\S*|조용히)/;
+/**
+ * 자동화를 오늘 건너뛸 이유(공휴일, 내 종일 휴가). 없으면 ''.
+ * rule.skipOff === false 이면 항상 ''. 결재 중인 휴가·반차·시간연차는 건너뛰지 않는다(확정되지 않았거나 일부만 쉬므로).
+ */
+export function chatAutoSkipReason(rule, dateIso, {holidays = [], leaves = [], days = []} = {}) {
+  if (!rule || rule.skipOff === false || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateIso || ''))) return '';
+  const d8 = dateIso.replace(/-/g, ''), dow = new Date(dateIso + 'T00:00:00Z').getUTCDay();
+  const hol = (Array.isArray(holidays) ? holidays : []).find(h => h && String(h.date || '').replace(/-/g, '').slice(0, 8) === d8);
+  if (hol) return `공휴일(${String(hol.title || '휴일').slice(0, 16)})`;
+  const lv = (Array.isArray(leaves) ? leaves : []).find(u => u && u.approved === true && String(u.start || '') <= d8 && d8 <= String(u.end || u.start || '') && /(연차|휴가)/.test(u.kind || '') && !/(반차|시간|반반|오전|오후)/.test(u.kind || '') && !(u.startTime && u.endTime && !(u.startTime <= '0900' && u.endTime >= '1800')));
+  if (lv) return `내 ${String(lv.kind).slice(0, 10)}`;
+  const row = (Array.isArray(days) ? days : []).find(r => r && String(r.date || '').slice(0, 8) === d8);
+  if (row && row.holiday === true && dow !== 0 && dow !== 6) return '휴일';
+  return '';
+}
 // 직전의 일정 날짜를 이어 받아 사업·행사 제목을 찾는다. 직원 근태나 쓰기는 제외한다.
 export function chatScheduleFollowup(text, previous) {
   const t = String(text || '').trim();
