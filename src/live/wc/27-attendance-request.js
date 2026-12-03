@@ -20,6 +20,8 @@
     return out.length ? '같은 기간에 이미 낸 신청이 있습니다: ' + [...new Set(out)].slice(0, 3).join(', ') + '. ' : '';
   }
   // 종류별 기본 시각 [시작, 종료, 신청서에서 시간이 고정되는가]. 고정 종류는 신청서의 시간칸이 잠겨 있어 날짜만 반영한다.
+  // 기록물철: 설정 > 근태 신청 기록물철의 부서 이름(없으면 재단 기본 두 곳)으로 `근무상황부(부서)` 목록을 만든다.
+  const attBinders = () => { const l = (typeof S === 'object' && S && S.settings && Array.isArray(S.settings.attBinders) ? S.settings.attBinders : []).filter(x => typeof x === 'string' && /^[^()\s][^()]{0,28}$/.test(x)).slice(0, 6).map(x => '근무상황부(' + x + ')'); return l.length ? l : ['근무상황부(전략기획부)', '근무상황부(경영지원부)']; };
   const ATT_TIMES = {trip: ['09:00', '18:00', false], 연차: ['09:00', '18:00', true], 오전반차: ['09:00', '14:00', true], 오후반차: ['14:00', '18:00', true], 대체휴가: ['09:00', '18:00', true], 보상휴가: ['09:00', '18:00', true], '오전반차(보상)': ['09:00', '14:00', true], '오후반차(보상)': ['14:00', '18:00', true], 외출: ['09:00', '10:00', false], 조퇴: ['16:00', '18:00', false], 연장근무: ['18:00', '21:00', false], 휴일근무: ['09:00', '18:00', false], 조기근무: ['07:00', '09:00', false]};
   const attTimesOf = (type, kind) => ATT_TIMES[type === 'trip' ? 'trip' : kind] || ['09:00', '18:00', false];
   // 날짜 검증·연도 판단은 parseKoreanDate 한 곳에서 한다(2/30 거부, 적은 연도 우선). '11-20'만 여기서 11/20으로 바꿔 넘긴다.
@@ -87,7 +89,7 @@
           + '<div class="att-sec">' + schedHtml + alertHtml + '</div>'
           + '<div class="att-sec">' + detailHtml + '</div>'
           + '<div class="att-sec att-meta-sec">'
-          + choices('att_binder', '기록물철', [['근무상황부(전략기획부)', '전략기획부'], ['근무상황부(경영지원부)', '경영지원부']], st.binder || '', 'att-choice-compact att-binder-row')
+          + choices('att_binder', '기록물철', attBinders().map(b => [b, b.slice(6, -1)]), st.binder || '', 'att-choice-compact att-binder-row')
           + '<div class="att-title-wrap"><div class="att-title-head"><label for="att_title" class="att-field-lbl">신청 제목</label><span class="att-basis" id="att_basis">' + esc(st.basis || '자동 생성') + '</span></div>' + inp('att_title', st.title, '') + '</div>'
           + '</div></div>'
           + '<div class="att-foot"><div class="att-foot-msg"><div id="att_err" role="alert"></div><span class="att-hint">결재 팝업 열기까지 진행 · 최종 결재는 직접</span></div><div class="att-foot-acts"><button type="button" class="btn" id="askNo">취소</button><button type="button" class="btn primary" id="askOk">신청서 채우기</button></div></div>'
@@ -217,7 +219,7 @@
         on('#askNo', 'click', () => done(null));
         on('#askOk', 'click', () => {
           read();
-          if (!['근무상황부(전략기획부)', '근무상황부(경영지원부)'].includes(st.binder)) { err('기록물철을 선택해 주세요.'); return; }
+          if (!attBinders().includes(st.binder)) { err('기록물철을 선택해 주세요.'); return; }
           const [dS, tS] = [String(st.s).slice(0, 10), String(st.s).slice(11, 16)], [dE, tE] = [String(st.e || '').slice(0, 10), String(st.e || '').slice(11, 16)];
           const fix = attTimesOf(st.type, st.kind)[2];
           if (!/^\d{4}-\d{2}-\d{2}$/.test(dS) || !/^\d{2}:\d{2}$/.test(tS)) { err('시작 일시를 골라 주세요.'); return; }
@@ -511,7 +513,7 @@
       // 입력 실패나 중복 안내가 있으면 절대 신청하지 않는다. 신청완료는 한 번만 시도한다.
       assertLive();
       if (steps.some(s => !s.ok) || AUTO.blocked.length) throw new Error('입력 또는 중복 항목 확인이 필요하여 신청완료를 누르지 않았습니다');
-      if (!['근무상황부(전략기획부)', '근무상황부(경영지원부)'].includes(spec.binder)) throw new Error('기록물철 선택이 없어 신청하지 않았습니다');
+      if (!attBinders().includes(spec.binder)) throw new Error('기록물철 선택이 없어 신청하지 않았습니다');
       const submit = btn('신청완료');
       if (!submit || submit.disabled) throw new Error('신청완료 버튼을 찾지 못했습니다');
       submitAttempted = true;

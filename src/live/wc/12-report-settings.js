@@ -95,6 +95,7 @@ ${row('시작 화면', 'GW 비서를 처음 열 때 보이는 화면입니다. �
 ${row('화면 밀도', '촘촘하게 하면 목록·카드 여백이 줄어 한 화면에 더 많이 보입니다.', pick('density', '화면 밀도', [['normal', '보통'], ['compact', '촘촘하게']], st.density === 'compact' ? 'compact' : 'normal'))}
 ${row('홈에 보일 구역', '끄면 홈에서 그 구역을 숨깁니다. 먼저 할 일과 오늘 현황은 늘 보입니다.', `<div class="att-choices" role="group" aria-label="홈에 보일 구역">${(R.HOME_CARDS || []).map(([id, n]) => `<label class="att-choice"><input type="checkbox" class="setc" data-k="homeShow.${id}" ${typeof homeOff === 'function' && homeOff(id) ? '' : 'checked'}><span>${n}</span></label>`).join('')}</div>`)}
 ${row('근무 시간', '홈의 하루 시간표·근무 종료까지 남은 시간, 자원 예약 "근무시간 전체", 자동화 "퇴근 전 점검" 시각에 쓰입니다. 근태 신청 서식의 시간은 바꾸지 않습니다.', `<div class="acts" style="align-items:center"><label class="muted">시작 <select class="setc f" data-k="workStart" aria-label="근무 시작 시각">${workTimeOpts(7 * 60, 10 * 60, typeof workHours === 'function' ? workHours().start : '09:00')}</select></label><label class="muted">종료 <select class="setc f" data-k="workEnd" aria-label="근무 종료 시각">${workTimeOpts(16 * 60, 21 * 60, typeof workHours === 'function' ? workHours().end : '18:00')}</select></label></div>`)}
+${row('근태 신청 기록물철', '출장·휴가·시간외 신청 때 고르는 근무상황부 기록물철의 부서 이름입니다. 쉼표로 구분하며 최대 6개, 비우면 재단 기본(전략기획부, 경영지원부)입니다. 그룹웨어 기록물철 이름이 `근무상황부(부서)` 모양이어야 합니다.', `<input class="inp setc" data-k="attBinders" aria-label="근태 신청 기록물철 부서 이름" maxlength="120" style="width:min(360px,100%)" placeholder="전략기획부, 경영지원부" value="${esc((st.attBinders || []).join(', '))}">`)}
 </div></section>
 <section aria-label="화면·알림·업데이트" id="set-look"><h2>화면·알림·업데이트</h2><div class="set">
 ${row('글자 크기', '고르는 즉시 이 화면에 적용됩니다.', pick('fontSize', '글자 크기', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '아주 크게']], st.fontSize))}
@@ -166,7 +167,7 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
     else if (Notification.permission === 'denied') toast('브라우저가 알림을 막고 있습니다. 주소창 자물쇠 아이콘에서 이 사이트의 알림을 허용하세요.');
     else Notification.requestPermission().then(p => { if (p === 'granted') send(); else toast('알림 권한이 허용되지 않았습니다.'); if (S.view === 'settings') renderMain(); });
   }
-  const SETTINGS_RESET_KEYS = ['roles', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'autoUpdate', 'startView', 'density', 'homeHide', 'workStart', 'workEnd'];
+  const SETTINGS_RESET_KEYS = ['roles', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'autoUpdate', 'startView', 'density', 'homeHide', 'workStart', 'workEnd', 'attBinders'];
   async function settingsDefaults() {
     const ok = typeof askConfirm === 'function' ? await askConfirm('기본값으로 되돌리기', '문서 처리 담당, 긴급 키워드, 새로고침, 화면, 알림, 단축키, 자동 업데이트를 처음 값으로 돌립니다. 예산 관심 사업, 구글 설정, 할 일은 그대로 둡니다.', '되돌리기', true) : confirm('이 화면의 설정을 기본값으로 되돌릴까요?');
     if (!ok) return;
@@ -179,7 +180,7 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
   }
   function saveSettingField(el) {
     const st = S.settings, k = el.dataset.k;
-    const allowed = ['roles.deptReceiver', 'roles.distributor', 'roles.sender', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'autoUpdate', 'startView', 'density', 'workStart', 'workEnd'];
+    const allowed = ['roles.deptReceiver', 'roles.distributor', 'roles.sender', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'autoUpdate', 'startView', 'density', 'workStart', 'workEnd', 'attBinders'];
     if (!k.startsWith('homeShow.') && !allowed.includes(k)) return;
     const choices = {refreshMin: ['0', '3', '5', '10', '30'], mailCount: ['50', '100', '200'], fontSize: ['s', 'm', 'l', 'xl'], theme: ['light', 'dark'], startView: R.HOME_START_VIEWS, density: ['normal', 'compact']};
     if (choices[k] && !choices[k].includes(String(el.value))) { settingsSaveStatus(false, '설정값을 확인하세요. 저장하지 않았습니다.'); return; }
@@ -187,6 +188,7 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
     if (k.startsWith('homeShow.')) { const id = k.slice(9); if (!R.HOME_CARDS.some(c => c[0] === id)) return; const cur = R.homeHiddenCards(st).filter(x => x !== id); st.homeHide = v ? cur : [...cur, id]; const sv = saveLocal(); settingsSaveStatus(sv); return; }
     if (k === 'workStart' || k === 'workEnd') { const next = {workStart: '09:00', workEnd: '18:00', ...st, [k]: v}, w = R.homeWorkHours(next); if (w.start !== next.workStart || w.end !== next.workEnd) { settingsSaveStatus(false, '근무 시작은 종료보다 1시간 이상 앞서야 합니다. 저장하지 않았습니다.'); renderMain(); return; } }
     if (k.startsWith('roles.')) { st.roles = {...(st.roles || {}), [k.slice(6)]: v}; if (S.raw) reanalyze(); }
+    else if (k === 'attBinders') { const l = [...new Set(String(v).split(/[,\n]/).map(w => w.trim()).filter(w => /^[^()\s][^()]{0,28}$/.test(w)))].slice(0, 6); st.attBinders = l; el.value = l.join(', '); }
     else if (k === 'urgentWords') { st.urgentWords = String(v).split(',').map(w => w.trim()).filter(Boolean); if (S.raw) reanalyze(); }
     else if (k === 'refreshMin' || k === 'mailCount') { st[k] = Number(v); if (k === 'refreshMin') schedule(); }
     else if (k === 'notify') { st.notify = v; if (v && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().then(() => { if (S.view === 'settings') renderMain(); }); }

@@ -34,6 +34,18 @@
   document.addEventListener('keydown', onDocKey, true);
   const onResize = () => applyLook();
   window.addEventListener('resize', onResize);
+  // 할 일 밖의 목록(결재·메일·알림·검색 결과 등): J/K는 다음·이전 줄로 초점을 옮기고, 줄에 초점이 있을 때는 방향키도 같다. 열기는 Enter(줄의 기본 동작).
+  function listNav(c, e) {
+    const dir = c === 'KeyJ' || c === 'ArrowDown' ? 1 : c === 'KeyK' || c === 'ArrowUp' ? -1 : 0;
+    if (!dir) return false;
+    const rows = [...root.querySelectorAll('main .row[tabindex="0"], main [role="listitem"][tabindex="0"]')].filter(r => r.getClientRects().length);
+    const i = rows.indexOf(root.activeElement && root.activeElement.closest && root.activeElement.closest('.row, [role="listitem"]'));
+    if (!rows.length || (i < 0 && c.startsWith('Arrow'))) return false;
+    e.preventDefault();
+    const n = rows[Math.max(0, Math.min(rows.length - 1, i < 0 ? 0 : i + dir))];
+    n.focus({preventScroll: true}); n.scrollIntoView({block: 'nearest'});
+    return true;
+  }
   function handleKey(e) {
     const t = e.composedPath()[0] || {};
     const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName || '') || t.isContentEditable;
@@ -127,7 +139,7 @@
     if (/^Digit[1-9]$/.test(c)) { const v = VIEWS[Number(c.slice(5)) - 1]; if (v) go(v.id); return; }
     if (S.focus) { if (c === 'KeyN') focusNext(true); else if (c === 'KeyB') focusPrev(); return; }
     if (S.view === 'today' && ['KeyJ', 'KeyK', 'ArrowDown', 'ArrowUp'].includes(c)) { e.preventDefault(); moveSel(c === 'KeyJ' || c === 'ArrowDown' ? 1 : -1); return; }
-    if (S.view !== 'today') return;
+    if (S.view !== 'today') { listNav(c, e); return; }
     const x = selectedAction();
     if (!x) return;
     if (c === 'Enter') openItem(x);
