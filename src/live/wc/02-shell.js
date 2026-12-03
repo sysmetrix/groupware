@@ -152,7 +152,7 @@
   const applyLook = () => {
     wcEl.dataset.fs = S.settings.fontSize;
     wcEl.classList.toggle('dark', S.settings.theme === 'dark');
-    wcEl.classList.toggle('navmini', !!S.settings.navMini);
+    wcEl.classList.toggle('navmini', !!S.settings.navMini); wcEl.dataset.dn = S.settings.density === 'compact' ? 'c' : '';
     { const nt = wcEl.querySelector('#navTg'); if (nt) { nt.setAttribute('aria-pressed', String(!!S.settings.navMini)); nt.setAttribute('aria-expanded', String(!S.settings.navMini && window.innerWidth > 640)); } }
   { const tb = wcEl.querySelector('#themeBtn'); if (tb) { tb.innerHTML = ic(S.settings.theme === 'dark' ? 'sun' : 'moon'); tb.title = (S.settings.theme === 'dark' ? '라이트 모드로' : '다크 모드로') + ' 전환 (Shift+D)'; } }
     const pw = Math.max(360, Math.min(window.innerWidth * 0.75, S.settings.paneWidth));

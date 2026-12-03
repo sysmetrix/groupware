@@ -68,7 +68,6 @@
   const todoFind = id => (TD.list || []).find(t => t.id === id);
   const todoErr = e => { const m = String((e && e.message) || e || ''); return m.length > 120 ? m.slice(0, 120) + '…' : m; };
   const todoFail = (e, h) => (e && e.code === 'UNKNOWN' ? '통신 오류 또는 응답 지연으로 반영됐는지 확인하지 못했습니다. 새로 읽은 목록을 먼저 확인해 주세요.' : `${h}: ${todoErr(e)}`);
-  const todoSubErr = async (e, h) => { if (e && e.code === 'UNKNOWN') await todoLoad({force: true}); toast(todoFail(e, h)); };
   const todoYmd = iso => String(iso || '').replace(/-/g, '');
 
   // 날짜 칸은 모든 화면이 함께 쓰는 날짜 고르기(57번 조각)를 쓴다. 값은 ISO, 버튼에는 날짜와 요일.

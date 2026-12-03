@@ -313,7 +313,6 @@ ${x ? `<div class="state"><span class="bdg ${st}">${STATE_NAME[st]}</span>${x.he
     return request;
   }
   // The groupware's own document viewer (HWP·PDF·엑셀 등), same request the mail read view makes.
-  const previewUrl = (c, uid, f) => '/#popup?' + new URLSearchParams({authKeyMap: JSON.stringify({email: `link@${(c.account || '').split('@')[1] || location.hostname.replace(/^gw\./, '')}`, muid: String(uid), empSeq: '-1'}), fileSn: f.sn, moduleGbn: 'MAIL', path: '/ecm/ecm001A07', pathSeq: '700', callComp: 'UAA0700', popupUUID: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()))}).toString();
   async function downloadMailFile(uid, i, btn) {
     const c = S.mailDet && S.mailDet[uid];
     const f = c && c.files[i];

@@ -96,7 +96,6 @@
     if (aiUseSw()) return !!aiSwState.hasKey && allowed('aiAssistant');
     const k = aiLocalCfg().key; return !!k && R.isGeminiKey(k) && allowed('aiAssistant');
   };
-  const aiModelName = () => aiCfg().model || 'gemini-flash-latest';
   const aiShell = (body, label = 'AI 도우미') => `<div class="modal"><div class="dlg" data-stop="1" style="width:min(780px,96vw);padding:24px 26px;max-height:90vh;overflow:auto" role="dialog" aria-label="${esc(label)}"><button class="btn icon ghost x" data-act="aiClose" aria-label="닫기">${ic('x')}</button>${body}</div></div>`;
   const aiRich = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^[ \t]*[*-] /gm, '• ').replace(/\n/g, '<br>');
 

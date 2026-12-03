@@ -22,12 +22,12 @@
   const resInScope = (s, q = s.request) => !!q && S.res === s && resOwnerValid(q.owner) && s.date === q.date && s.sel === q.sel;
   const resHm = v => v.slice(8, 10) + ':' + v.slice(10);
   const resPeriod = v => ymdDash(v.slice(0, 8)) + ' ' + resHm(v);
-  const resMd = v => `${Number(v.slice(4, 6))}/${Number(v.slice(6, 8))}(${wdName(v.slice(0, 8))})`;
   const resBadge = code => { const x = typeof R.resStatusLabel === 'function' ? R.resStatusLabel(code) : {label: ''}; return x.label ? `<span class="bdg ${x.tone === 'urgent' ? 'urgent' : x.tone === 'todo' ? 'check' : x.tone === 'ok' ? 'confirm' : 'tag'}">${esc(x.label)}</span>` : ''; };
+  const resWh = () => typeof workHours === 'function' ? workHours() : {start: '09:00', end: '18:00', startMin: 540, endMin: 1080, custom: false};
   const resTimeOpts = () => R.timeOptions({from: '06:00', to: '23:30'});
 
   function resTimeline(bookings, date, opts, me) {
-    const free = R.freeSlots(bookings, date, {minMin: 1});
+    const wh = resWh(), free = R.freeSlots(bookings, date, {open: wh.start, close: wh.end, minMin: 1});
     const timeline = bookings.map(b => {
       const start = b.start.slice(0, 8) === date ? resHm(b.start) : '00:00';
       const end = b.end.slice(0, 8) === date ? resHm(b.end) : '24:00';
@@ -38,7 +38,7 @@
       const a = opts.find(o => o >= f.start), z = opts.findLast(o => o <= f.end);
       timeline.push({start: f.start, html: `<div class="trow"><span><b>${esc(f.start)}~${esc(f.end)}</b> · 비어 있음</span>${a < z ? `<button class="chip" data-act="resFree" data-s="${esc(a)}" data-e="${esc(z)}">이 시간으로 예약</button>` : '<span class="muted">30분 단위 선택 불가</span>'}</div>`});
     }
-    return `${!bookings.length ? '<p class="muted">예약이 없습니다</p>' : ''}${!free.length ? '<p class="muted">이 날은 빈 시간이 없습니다 (09:00~18:00)</p>' : ''}${timeline.sort((a, b) => a.start.localeCompare(b.start)).map(x => x.html).join('')}`;
+    return `${!bookings.length ? '<p class="muted">예약이 없습니다</p>' : ''}${!free.length ? `<p class="muted">이 날은 빈 시간이 없습니다 (${wh.start}~${wh.end})</p>` : ''}${timeline.sort((a, b) => a.start.localeCompare(b.start)).map(x => x.html).join('')}`;
   }
 
   // 입력하는 동안 보여 줄 상태: 예약명 · 시간 순서 · 지난 시각 · 그날 예약과 겹침(화면이 읽은 예약 기준). 저장 직전 그룹웨어가 한 번 더 확인한다.
@@ -103,7 +103,7 @@
           <button class="btn sm icon" data-act="resDay" data-v="1" aria-label="다음 날" style="transform:scaleX(-1)">${ic('back')}</button>
           <button class="btn sm" data-act="resDay" data-v="0">오늘</button></div>
         ${form}
-        <div class="card2"><div class="ct">이 날의 예약 시간표 <span class="muted">빈 시간 기준 09:00~18:00</span></div>
+        <div class="card2"><div class="ct">이 날의 예약 시간표 <span class="muted">빈 시간 기준 ${resWh().start}~${resWh().end}</span></div>
           ${err ? retry('예약 현황과 빈 시간을 확인할 수 없습니다', err) : bookings ? resTimeline(bookings, s.date, opts, me) : '<div class="muted" role="status">예약 현황을 조회하는 중입니다. 빈 시간을 조회하는 중입니다…</div>'}</div>
         ${mineHtml}
         <h2>다가오는 예약 <span class="muted">${esc(sel ? sel.name : '')}${upcoming ? ` · ${upcoming.length}건${upcoming.length > 12 ? ' · 최대 12건 표시' : ''}` : ''}</span></h2>
@@ -127,7 +127,7 @@
   // 아직 손대지 않은 예약 칸이면 그날의 다음 빈 시간(1시간)으로 채운다.
   function resAutoTimes(s) {
     if (!s.form.auto || !s.bookings || typeof R.resDefaultTimes !== 'function') return;
-    const t = R.resDefaultTimes({date: s.date, bookings: s.bookings});
+    const t = R.resDefaultTimes({date: s.date, bookings: s.bookings, dayStart: resWh().startMin});
     if (t) { s.form.start = t.start; s.form.end = t.end; }
   }
   async function resLoadMine(s) {
@@ -200,7 +200,7 @@
   // 사용 시간 단추: 시작 시각에서 1·2·4시간, 또는 근무시간 09:00~18:00.
   function resDur(v) {
     resSyncForm(); const s = resState(); const m = x => Number(x.slice(0, 2)) * 60 + Number(x.slice(3));
-    if (v === 'day') { s.form.start = '09:00'; s.form.end = '18:00'; }
+    if (v === 'day') { s.form.start = resWh().start; s.form.end = resWh().end; }
     else { const n = Number(v); if (!(n > 0)) return; s.form.end = R.minToHm(Math.min(m(s.form.start) + n, 23 * 60 + 30)); }
     s.form.auto = false; s.check = null; s.done = null; renderMain();
   }

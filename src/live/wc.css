@@ -2083,3 +2083,20 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .wh-tog button.on{background:linear-gradient(135deg,color-mix(in srgb,var(--accent),white 16%),var(--pri));color:var(--pri-fg)}
 .wc .wh-total{background:linear-gradient(135deg,color-mix(in srgb,var(--accent),white 24%) 0%,var(--pri) 100%);box-shadow:0 10px 22px -12px color-mix(in srgb,var(--pri) 70%,transparent)}
 
+
+/* v1.53 내 화면: 화면 밀도(촘촘), 홈 구역을 모두 끈 경우의 한 줄 배치, 설정 찾기 */
+@media(min-width:1051px){
+.wc[data-dn="c"] main{padding:18px 28px 36px}
+.wc[data-dn="c"] .pgh{margin-bottom:12px}
+.wc[data-dn="c"] .row{padding:7px 14px}
+.wc[data-dn="c"] .hm3-row{min-height:42px}
+.wc[data-dn="c"] .hm3-go{padding:7px 4px}
+.wc[data-dn="c"] .hm-sig{min-height:34px;padding:3px 8px}
+.wc[data-dn="c"] .hm-next{margin-top:14px}
+.wc[data-dn="c"] .set .si{padding-top:6px;padding-bottom:6px}
+}
+.wc .hm3-grid.solo{grid-template-columns:minmax(0,1fr)}
+.wc .hm3-grid.solo .hm3-rail{display:none}
+.wc .set-find{display:flex;align-items:center;gap:10px;margin:10px 0 4px}
+.wc .set-find .inp{width:min(340px,100%)}
+.wc [hidden]{display:none!important}

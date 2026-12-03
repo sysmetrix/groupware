@@ -109,7 +109,6 @@ ${res && !s.busy ? `<p role="status">“${esc(res.keyword)}” · ${query?.from 
   const onBoard = x => x.scope !== 'ref' || !!S.plan[x.key];
   const boardLinked = x => S.todos.some(t => t.key === x.key && t.status !== 'done');
   const endOfWeek = () => { const d = new Date(); d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7)); return R.kstNow(d).date; };
-  const plusDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return R.kstNow(d).date; };
   function bucketOfTodo(t) {
     if (t.status === 'done') return 'done';
     if (BUCKET_NAME[S.plan[`todo:${t.id}`]]) return S.plan[`todo:${t.id}`];

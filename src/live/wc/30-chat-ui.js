@@ -122,7 +122,6 @@
   }, 30000);
 
   // 새 대화가 없을 때: 비서의 첫 한마디와 맡길 수 있는 일.
-  const CHAT_CAPS_HOME = [['sun', '오늘 브리핑', '급한 일·일정·메일을 한 번에', '아침 브리핑 해줘'], ['mail', '메일', '안 읽은 메일, 답장할 메일', '안 읽은 메일 보여줘'], ['doc', '결재·문서', '결재할 문서, 올린 문서 진행', '결재 현황 알려줘'], ['cal', '일정·근태', '내 일정, 직원 부재, 연차', '이번 주 일정 알려줘'], ['wallet', '예산', '사업·과목별 집행과 잔액', '예산 집행 현황 알려줘'], ['clock', '자동화', '정한 시각에 먼저 알려 드림', '자동화 목록 보여줘']];
   function chatBriefHtml() {
     if (typeof homeData !== 'function') return '';
     let d; try { d = homeData(); } catch (e) { logError('chat.brief', e.message); return ''; }
