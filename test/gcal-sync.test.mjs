@@ -133,7 +133,8 @@ test('gsyncMatch for deadlines: personal layer title match', () => {
 
 test('gsyncTitle follows the user calendar conventions', () => {
   assert.equal(gsyncTitle({atNm: '연장근무', appTm: 180}, 'ot'), '시간외(3)'); assert.equal(gsyncTitle({atNm: '연장근무(보상)', appTm: 180}, 'ot'), '시간외(보상3)');
-  assert.equal(gsyncTitle({atNm: '휴일근무', appTm: 480}, 'ot'), '휴일근무(8)'); assert.equal(gsyncTitle({atNm: '근무일대체', appTm: 480}, 'ot'), '휴일근무(8)');
+  assert.equal(gsyncTitle({atNm: '휴일근무', appTm: 480}, 'ot'), '시간외(8)'); // v1.61: 주말 시간외근무신청은 시간외
+  assert.equal(gsyncTitle({atNm: '휴일근무(보상)', appTm: 180}, 'ot'), '시간외(보상3)'); assert.equal(gsyncTitle({atNm: '근무일대체', appTm: 480}, 'ot'), '휴일근무(8)');
   assert.equal(gsyncTitle({atNm: '외출', appTm: 90}, 'leave'), '외출(1.5)'); assert.equal(gsyncTitle({atNm: '조퇴', appTm: 120}, 'leave'), '조퇴(2)');
   assert.equal(gsyncTitle({atNm: '오후반차(보상)', appTm: 240}, 'leave'), '오후반차(4)'); assert.equal(gsyncTitle({atNm: '대체휴가', appTm: 480}, 'leave'), '대체휴가');
   assert.equal(gsyncTitle({atNm: '관외출장', appTm: 540}, 'trip'), '관외출장(9)');
