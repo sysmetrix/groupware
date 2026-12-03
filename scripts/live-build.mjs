@@ -23,11 +23,12 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1440KB(v1.49.0, 1432KB에서 상향: 버튼 체계 통일·ⓘ 말풍선·근태 달력 보강이 약 +3KB. 여유 약 8KB를 남긴다).
 // 1432KB(v1.48.0, 1404KB에서 상향: 월별 주차 근무시간 카드(막대·일별 펼침)·지문 없는 날 확인·재단 양식 엑셀 내려받기(순수 모듈 2개 + 화면 조각 + 스타일)가 약 +24KB. 1404KB 설명은 아래).
 // 1404KB(v1.47.0, 1400KB에서 상향: 홈 개편의 담당사업 예산 집행률·잔여 연차 시각화 카드가 약 +0.8KB로 초과했다. 홈 자동화 카드·죽은 예산 한 줄 코드는 먼저 덜어 냈다. 다음 묶음에서 기능을 더하기 전에 번들을 줄일 것).
+// 1496KB(v1.61.0, 1490KB에서 상향: 설정 '비서·AI' 구역·알림 종류·시간 설정이 약 +5KB).
 // 1490KB(v1.58.0, 1476KB에서 상향: 자동화 쉬는 날 건너뛰기·조용히·알림·시각 변경과 '비는 시간 찾기' 도구가 약 +12KB. 번들 압축은 이득 대비 위험이 커서 접은 상태(계획서 6절)).
 // 1476KB(v1.56.0, 1470KB에서 상향: 비서 대화 라우팅 보강(지난주 근무시간·주당 근무시간 표·월 마감·"몇 시까지" 이름 오인)이 약 +0.9KB. 업데이트 내역 상세는 v1.55.0에서 이미 3→2건으로 줄였다).
 // 1470KB(v1.53.0, 2026-12-03, 1460KB에서 상향: 내 화면 설정(시작 화면·화면 밀도·홈 구역 선택·근무시간)·설정 찾기·시간대 추천 질문이 약 +7KB. 죽은 코드 9건을 먼저 덜어 냈다).
 // 1460KB(v1.49.0, 2026-12-03, 사용자 승인): #184(1455KB) + v1.49.0 버튼 체계 통일·ⓘ 말풍선·근태 달력 보강(+3KB) 반영.
-export const MAX_SHIPPED_BUNDLE_BYTES = 1490 * 1024;
+export const MAX_SHIPPED_BUNDLE_BYTES = 1496 * 1024;
 export const EXTRA_MODULES = ['governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
