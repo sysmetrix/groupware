@@ -299,6 +299,10 @@ export function chatIntent(text, now = new Date(), _nested = false) {
   // v1.8.0: 이름으로 열기, 공지 번호로 열기, 이번 주 근무시간, 여러 날 휴가, 행사 날짜, 다시 알려 줘
   if (/(메일|문서|공문|결재)\S*\s*(?:좀\s*)?(?:열어|띄워|펼쳐)/.test(t)) { const q = t.replace(/(메일|문서|공문|결재문서|결재)\S*|(?:좀\s*)?(?:열어|띄워|펼쳐)\S*|[?.!]/g, ' ').replace(/\s+/g, ' ').trim(); if (q.length >= 2 && !/^(\d+\s*번|첫|두|세|그|이)/.test(q)) return make('open_item', {query: q, kind: /(문서|공문|결재)/.test(t) ? 'doc' : 'mail'}); }
   if (/(주당\s*근무\s*시간|근무\s*시간\s*표)/.test(t) && /(표|엑셀|내려|다운|양식|만들|작성|보여|열어)/.test(t) && !/(신청|올려)/.test(t) && !chatMentionsOther(t)) return make('open_view', {view: 'attendance'});
+  if (/(내가|제가|내)\s*(?:담당|맡[은고아]|맡고)\S*\s*(?:있는\s*)?(사업|예산)/.test(t) && !/(신청|등록|추가|변경|삭제|바꿔|집행|잔액|남았|남은|얼마|괜찮|썼)/.test(t)) return make('budget_forecast', {project: t.slice(0, 60)});
+  if (/메일/.test(t) && /(누가|누구|어디서)/.test(t) && /(보냈|왔|온|받았)/.test(t) && !/(답장|회신|써|작성)/.test(t)) { const q = t.replace(/메일\S*|누가|누구(?:한테|에게서)?|어디서|보냈\S*|왔\S*|온|받았\S*|[?.!]/g, ' ').replace(/\s+/g, ' ').trim(); if (q.length >= 2) return make('list_mail', {filter: 'recent', query: q, when: true}); }
+  if (dt && !dt.end && /(몇\s*시에?|언제)\s*(?:까지\s*)?출근/.test(t) && /(해야|가야|하면|해도|나가야)/.test(t) && !/(신청|휴가|연차)/.test(t)) return make('get_schedule', {date: dt.date, days: 1});
+  { const mo = t.match(/(\d{1,2})\s*월/), cur = chKst(now).m; if (mo && Number(mo[1]) >= 1 && Number(mo[1]) <= 12 && /(시간외|초과\s*근무|근무\s*시간)/.test(t) && !/(신청|올려|예정|계획)/.test(t) && !chatMentionsOther(t)) return Number(mo[1]) === cur ? make('get_work_hours', {}) : make('open_view', {view: 'attendance'}); }
   if (/(지난|저번)\s*주/.test(t) && /(근무\s*시간|근로\s*시간|몇\s*시간\s*(?:일|근무))/.test(t) && !/(신청|올려|예정|계획)/.test(t) && !chatMentionsOther(t)) return make('get_work_hours', {week: true, last: true});
   if ((CH_WORK_HM.test(t) && /(이번\s*주|금주|지난\s*주|저번\s*주)/.test(t) || /\d{2}\s*시간\s*(?:을|이)?\s*(?:넘|초과|채)/.test(t) && /(주|근무|일)/.test(t)) && !/(신청|올려)/.test(t) && !chatMentionsOther(t)) return make('get_work_hours', {week: true, ...(/(지난|저번)\s*주/.test(t) ? {last: true} : {})});
   // "다음 주 목금", "이번 주 화~목" → 그 요일들의 처음과 끝
@@ -324,7 +328,7 @@ export function chatIntent(text, now = new Date(), _nested = false) {
     if (mm && !CH_STOP.has(mm[1])) { const r = chatMailFromPoint(mm[3] === '다고' && /[한된]$/.test(mm[2]) ? mm[2] + '다' : mm[2], now); return make('compose_mail', {to: mm[1], subject: r.subject, body: r.body}); } }
   // v1.2.0: 찾고 확인하기 — 보낸 메일, ○○한테 온 메일, 메일 언제 왔어, 문서 찾기, 신청 결과, 명단, 담당자, 퇴근 시각
   if (/(내가|제가|내)?\s*보낸\s*(메일|편지)|보낸\s*메일함/.test(t) && !/(답장|회신)\s*(했|보냈)|보냈는지|보냈나/.test(t) && !/[가-힣]{2,4}\s*(?:팀장|과장|차장|부장|실장|주임|주무관|선생|대리|사원|님)*\s*(?:이|가|께서|에서)\s*보낸/.test(t.replace(/(내가|제가)\s*보낸/, ''))) { const q = t.replace(/(다다음|다음|이번|지난)\s*주|오늘|어제|그제|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}[/.]\d{1,2}|내가|제가|내|보낸\s*메일함?|보낸\s*편지|메일|중에|중|보여\s*줘|알려\s*줘|목록|있어|뭐야|들어간|들어있는|포함된|있는|거|것|[?.!]/g, ' ').replace(/\s+/g, ' ').trim(); return make('list_sent_mail', {...(dt ? {date: dt.date, end: dt.end || dt.date} : {}), ...(q.length >= 2 ? {query: q} : {})}); }
-  { const fm = t.match(/([가-힣]{2,4}?)\s*(?:팀장|과장|차장|부장|실장|주임|주무관|선생|대리|사원|님)*\s*(?:한테서|한테|에게서|께서|이|가)\s*(?:온|보낸|준)\s*(?:메일|편지)/); if (fm && !/^(내가|제가|누가|어디|오늘|어제)$/.test(fm[1]) && !CH_STOP.has(fm[1])) return make('list_mail', {filter: 'recent', from: fm[1], ...(dt && !dt.end ? {date: dt.date} : {})}); }
+  { const fm = t.match(/(?<![가-힣])([가-힣]{2,4}?)\s*(?:팀장|과장|차장|부장|실장|주임|주무관|선생|대리|사원|님)*\s*(?:한테서|한테|에게서|께서|이|가)\s*(?:온|보낸|준)\s*(?:메일|편지)/); if (fm && !/^(내가|제가|누가|어디|오늘|어제)$/.test(fm[1]) && !CH_STOP.has(fm[1])) return make('list_mail', {filter: 'recent', from: fm[1], ...(dt && !dt.end ? {date: dt.date} : {})}); }
   if (/메일\S*\s*(?:은|는|이|가)?\s*(언제|몇\s*시)/.test(t) && /(왔|받았|들어왔|도착)/.test(t)) { const q = t.replace(/메일\S*|언제|몇\s*시에?|왔어|왔나|왔지|받았어|들어왔어|도착했어|[?.!]/g, ' ').replace(/\s+/g, ' ').trim(); if (q.length >= 2) return make('list_mail', {filter: 'recent', query: q, when: true}); }
   if (/(찾아|검색|어디\s*있)/.test(t) && /(문서|결재|공문|기안|게시글|게시판|공지)/.test(t) && !/(예산\s*과목|과목)/.test(t)) return make('search_documents', {query: t.replace(/(관련(?:된)?|결재\s*문서|결재|문서|공문|기안|게시글|게시판|공지|찾아\s*줘|찾아|검색해?\s*줘?|어디\s*있어?|좀|[?.!])/g, ' ').replace(/\s+/g, ' ').trim() || t, scope: /(게시|공지)/.test(t) ? 'notice' : 'approval'});
   if (/(과목|비목|재단\s*전체\s*예산)/.test(t) && /(찾아|검색|어디|있어|있나)/.test(t)) return make('search_budget', {query: t.replace(/(재단\s*전체(?:에서)?|예산|과목|비목|찾아\s*줘|찾아|검색해?\s*줘?|어디\s*있어?|있어|있나|좀|[?.!])/g, ' ').replace(/\s+/g, ' ').trim()});
@@ -375,7 +379,7 @@ export function chatIntent(text, now = new Date(), _nested = false) {
     const q = t.replace(/(문서|공문|기안문?|금액|얼마였지|얼마였어|얼마야|얼마|비용|총액|단가|예산액|이었지|였지|이야|은|는|이|가|의|좀|알려\s*줘|[?？!.,])/g, ' ').replace(/\s+/g, ' ').trim();
     if (q.length >= 2) return make('read_doc', {query: q.slice(0, 60), want: 'amount'});
   }
-  if (/(연차|휴가|반차|대체\s*휴가|보상\s*휴가)/.test(t) && /(언제|며칠|날짜|무슨\s*날|어느\s*날)/.test(t) && /(썼|쓴|갔|냈|다녀)/.test(t) && !chatExtractName(t) && !chatMentionsOther(t)) return make('list_my_requests', {kind: '휴가', period: t.slice(0, 40)});
+  if (/(연차|휴가|반차|대체\s*휴가|보상\s*휴가)/.test(t) && /(언제|며칠|날짜|무슨\s*날|어느\s*날|쓴\s*날|간\s*날|다녀온\s*날)/.test(t) && /(썼|쓴|갔|간|냈|다녀)/.test(t) && !chatExtractName(t) && !chatMentionsOther(t)) return make('list_my_requests', {kind: '휴가', period: t.slice(0, 40)});
   if (/(결재|승인)\s*(?:을|를|이|가)?\s*(?:기다리|대기|안\s*난|안\s*된|중인|전인|나지\s*않)/.test(t) && /(신청|올린|낸|내\s)/.test(t) && !/(문서|공문|상신\s*문서)/.test(t)) return make('list_my_requests', {pending: true});
   if (/(공지|게시판|게시글)/.test(t) && /(나랑|나와|나한테|내\s*(?:업무|일|사업)|우리\s*(?:부서|팀)|관련\s*(?:있|된)|해당\s*(?:되|하))/.test(t)) return make('list_notices', {relevant: true});
   if (/(놓치|빠뜨|빼먹|까먹|잊기\s*쉬|잊어\s*버리|놓친\s*(?:거|것)|빠진\s*(?:거|것)\s*(?:없|있))/.test(t) && !doAct) return make('check_risks', {});
@@ -416,7 +420,8 @@ export function chatIntent(text, now = new Date(), _nested = false) {
   if (/메일/.test(t) && !/(답장|회신|처리|해야|써|쓸|쓰기|작성|초안|검색|찾아|화면|열어)/.test(t) && /(안\s*읽|읽지\s*않|새\s*메일|새로\s*온|오늘\s*온|온\s*메일|최근|받은|목록|몇\s*(통|건|개)|뭐\s*왔|왔어|왔나|첨부|보낸\s*메일|한테서|에게서|현황)/.test(t)) {
     const fm = t.match(/([가-힣A-Za-z0-9]{2,15})\s*(?:님|씨|팀장|실장|과장|대리|주임|센터장|선생님)?\s*(?:이|가|에게서|한테서|로부터)\s*(?:보낸|온)/);
     const from = fm && !/^(내|제|내가|제가|오늘|어제|최근|새로)$/.test(fm[1]) ? fm[1] : '';
-    return make('list_mail', {filter: /(안\s*읽|읽지\s*않|새\s*메일|새로\s*온)/.test(t) ? 'unread' : /첨부/.test(t) ? 'attach' : /오늘/.test(t) ? 'today' : 'recent', ...(from ? {from} : {})});
+    const cnt = (t.match(/(\d{1,2})\s*(?:개|통|건)/) || [])[1];
+    return make('list_mail', {...(cnt && Number(cnt) >= 1 ? {limit: Number(cnt)} : {}), filter: /(안\s*읽|읽지\s*않|새\s*메일|새로\s*온)/.test(t) ? 'unread' : /첨부/.test(t) ? 'attach' : /오늘/.test(t) ? 'today' : 'recent', ...(from ? {from} : {})});
   }
   if (/(결재할|결재\s*할|결재해\s*줘야|결재해야|결재함|결재\s*문서|결재\s*대기\s*문서|결재\s*(뭐|몇|있어|있나|현황|목록)|배부|접수\s*대기|부서\s*접수|발송\s*대기|상신|올린\s*문서|열람\s*문서|열람문서|공람|반려)/.test(t) && !/(열어|이동|화면|들어가|검색|찾아|승인|반려해|처리해|발송해|접수해|배부해|결재해(?!\s*줘야|야))/.test(t) && !doAct) {
     return make('list_approvals', {queue: /배부/.test(t) ? 'distWaiting' : /내\s*(앞으로\s*온\s*)?접수/.test(t) ? 'myReceipt' : /접수/.test(t) ? 'deptWaiting' : /발송/.test(t) ? 'sendWaiting' : /(상신|올린|진행|반려)/.test(t) ? 'submitted' : /(공람|열람)/.test(t) ? 'viewing' : /(전체|현황|요약)/.test(t) ? 'all' : 'pending'});
@@ -471,7 +476,7 @@ export function chatIntent(text, now = new Date(), _nested = false) {
   { const lv = /(연차|반차|휴가)/.test(t), d = wspan || dt; if ((lv || (d && /쉬고|쉴래|쉬려|쉴게/.test(t))) && (want || /쉬고|쉴래|쉬려|쉴게|쓸래|쓸게|쓰고|쓰려|내고|낼래/.test(t)) && !/잔여|남은|몇 ?일|몇 개|누가|언제 가/.test(t)) return make('prepare_leave_request', {date: d ? d.date : '', end_date: d && d.end ? d.end : '', kind: /대체/.test(t) ? '대체휴가' : /보상/.test(t) ? '보상휴가' : /반차/.test(t) ? (/오후/.test(t) ? '오후반차' : '오전반차') : '연차'}); }
   if (/(결과보고|계획서|운영계획|기안|지급 ?건의|물품|(?:지출|지급)\s*결의|결의서)/.test(t) && /(작성|써|만들|기안|시작|올려|준비\s*(?:해\s*줘|해\s*주|좀))/.test(t)) return make('prepare_draft', {kind: /결과/.test(t) ? 'result' : /계획/.test(t) ? 'plan' : /지급|지출|결의/.test(t) ? 'payment' : /물품/.test(t) ? 'goods' : 'result', hint: ''});
   // v1.17: 할 일이 그룹웨어 ToDo로 저장되므로 '메모'라는 낱말만으로는 추가하지 않는다(조회·찾기 말은 제외)
-  if (/(할 ?일|메모|리마인드|알려줘야|투두|to\s*-?do)/i.test(t) && /(추가|등록|넣어|적어\s*[줘둬놔]|메모해|만들어\s*[줘둬놔])/.test(t) && !/(보여|어디|찾아|찾을|열어|있어|있나|뭐였|뭐야|목록\s*[을를]?\s*만들|정리해|됐)/.test(t)) return make('add_todo', {title: t.replace(/((?:할 ?일|투두)(?:\s*목록)?(?:에|으?로)?|하나|추가|등록|(?:넣어|적어|만들어)\s*[줘둬놔]?|해\s*줘|메모|(?:오늘|내일|모레)\s*까지|(?:(?:다다음|다음|이번)\s*주\s*)?[월화수목금토일]요일\s*(?:까지|마감\S*))/g, ' ').replace(/\s+/g, ' ').trim(), due: dt ? dt.date : ''});
+  if (/(할 ?일|메모|리마인드|알려줘야|투두|to\s*-?do)/i.test(t) && /(추가|등록|넣어|적어\s*[줘둬놔]|메모해|만들어\s*[줘둬놔])/.test(t) && !/(보여|어디|찾아|찾을|열어|있어|있나|뭐였|뭐야|목록\s*[을를]?\s*만들|정리해|됐)/.test(t)) return make('add_todo', {title: t.replace(/((?:내|제|나의)\s*(?=할 ?일)|(?:할 ?일|투두)(?:\s*목록)?(?:에|으?로)?|하나|추가|등록|(?:넣어|적어|만들어)\s*[줘둬놔]?|해\s*줘|메모|(?:오늘|내일|모레)\s*까지|(?:(?:다다음|다음|이번)\s*주\s*)?[월화수목금토일]요일\s*(?:까지|마감\S*))/g, ' ').replace(/\s+/g, ' ').trim(), due: dt ? dt.date : ''});
   // --- 읽기 ---
   if (/(구글|캘린더)/.test(t) && /(동기화|올려|올릴|등록|연동|반영)/.test(t) && !/(신청|예약)/.test(t)) return make('get_gcal_sync', {});
   if (/(열어|이동|가줘|가 줘|보여|띄워|켜줘|화면)/.test(t) && !/(일정|스케줄|급한|할 ?일|누가|언제)/.test(t) && !(/예산/.test(t) && /(집행|잔액|현황|얼마|남았|남은)/.test(t) && !/화면/.test(t))) { for (const [re, view] of CH_VIEWS) if (re.test(t)) return make('open_view', {view}); }
