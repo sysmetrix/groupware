@@ -249,7 +249,7 @@
       case 'apMore': await loadApprovalMore(); break;
       case 'selDoc': if (!leavePane()) break; S.sel = {type: 'doc', kind: el.dataset.kind, docId: el.dataset.id}; S.pane.url = ''; S.pane.extract = null; S.pane.preview = null; renderMain(); renderPane(); break;
       case 'reloadRouting': toast('배부·접수 이력을 읽는 중…'); await loadRouting(true); render(); break;
-      case 'mailFilter': S.mailFilter = v; renderMain(); break;
+      case 'mailFilter': S.mailFilter = v; S.mailFilterAuto = false; renderMain(); break;
       case 'selMail': if (!leavePane()) break; S.sel = {type: 'mail', box: el.dataset.box, uid: el.dataset.uid}; S.pane.url = ''; renderMain(); renderPane(); break;
       case 'selMailSearch': { if (!leavePane()) break; const it = (S.mailSearch.res && S.mailSearch.res.groups.mail.items || []).find(x => x.uid === el.dataset.uid); if (it) { S.sel = {type: 'search', item: it}; S.pane.url = ''; renderPane(); } break; }
       case 'clearMailSearch': S.mailSearch = {kw: '', res: null}; renderMain(); break;

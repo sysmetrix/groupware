@@ -110,13 +110,15 @@ ${l && !l.error && docs.length < total ? `<div class="acts"><button class="btn" 
     return {rows, unread: valid && !m.partial ? rows.filter(x => !x.seen).length : null};
   }
   function openUnreadMail() {
-    S.mailFilter = 'unread'; S.mailSearch.seq = (S.mailSearch.seq || 0) + 1;
+    S.mailFilter = 'unread'; S.mailFilterAuto = true; S.mailSearch.seq = (S.mailSearch.seq || 0) + 1;
     Object.assign(S.mailSearch, {kw: '', res: null, err: '', busy: false}); go('mail');
   }
   function vMail() {
     const m = S.a.mail;
     const snapshot = mailSnapshot(), all = sortMailNewest(snapshot.rows);
     const actKeys = new Map(S.a.actions.filter(x => x.type === 'mail').map(x => [mailRefKey(x.ref.box, x.ref.uid), x]));
+    // v1.65: 메일 화면은 안 읽은 메일이 있으면 '안 읽음'으로, 없으면 '최근 전체'로 시작한다(자료가 읽힌 첫 화면에서 정하고, 그 뒤 읽어도 목록이 갑자기 바뀌지 않게 고정).
+    if (S.mailFilterAuto && (snapshot.rows.length || snapshot.unread != null)) { S.mailFilter = snapshot.rows.some(x => !x.seen) ? 'unread' : 'all'; S.mailFilterAuto = false; }
     const f = S.mailFilter;
     const isAd = x => typeof R.isNoiseMail === 'function' && R.isNoiseMail(x);
     const adUnread = all.filter(x => !x.seen && isAd(x)).length;
