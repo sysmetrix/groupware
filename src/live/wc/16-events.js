@@ -422,7 +422,6 @@
   root.addEventListener('change', e => {
     const t = e.composedPath()[0];
     if ((/^auto(Name|Prompt|Time)$/.test(t.id || '') || t.name === 'autoDay') && typeof autoFormInput === 'function') { autoFormInput(t); return; }
-    if (t.dataset && t.dataset.dt && typeof dtCompose === 'function') { dtCompose(t.dataset.dt); return; } // 날짜+시각 칸(57번 조각)
     if (t.id && t.id.startsWith('df') && dfChange(t)) return;
     if (t.id && /^(tde\w*|tdQ|tdQuickDue|tdSort|tdImpF|tdDoneSpan|bpTarget|bpClose)$/.test(t.id) && typeof todoChange === 'function') { todoChange(t); return; }
     if (t.id === 'speriod') S.search.period = t.value;
