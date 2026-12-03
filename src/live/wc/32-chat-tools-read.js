@@ -103,9 +103,10 @@
   chatRegisterTool({
     name: 'get_schedule', label: '일정 확인', kind: 'read',
     description: '내 일정(그룹웨어 일정, 내 휴가·출장·교육, 시간외 근무 신청, 기한). date는 YYYY-MM-DD 또는 today/tomorrow, days는 1~7.',
-    params: {type: 'object', properties: {date: {type: 'string'}, days: {type: 'number'}, query: {type: 'string', description: '그룹웨어 일정 제목의 검색어. 구글 캘린더는 검색하지 않음'}}},
+    params: {type: 'object', properties: {date: {type: 'string'}, days: {type: 'number'}, query: {type: 'string', description: '그룹웨어 일정 제목의 검색어. 구글 캘린더는 검색하지 않음'}, kind: {type: 'string', description: '출장·교육·회의·면담·행사 중 하나면 그 종류의 일정만(기한 제외)'}}},
     run: async a => {
       if (!S.a || !S.raw) return chatNotReady();
+      const kind = ['출장', '교육', '회의', '면담', '미팅', '행사'].includes(a.kind) ? a.kind : '';
       let d0 = chatDateArg(a.date);
       if (!d0) return {ok: false, text: '날짜를 알아보지 못했습니다. 예) 내일, 11/20, 다음 주 수요일'};
       let n = Math.min(Math.max(Number(a.days) || 1, 1), 7);
@@ -125,11 +126,12 @@
         const tm = S.team && S.team[d8.slice(0, 6)];
         for (const x of (tm && tm.cal && tm.cal.byDate[d8]) || []) if (!query && x.mine) rows.push({from: x.time ? x.time.slice(0, 5) : '', to: x.time ? x.time.slice(6) : '', label: x.kind === 'ot' ? '시간외 근무 신청' : x.label + (x.place ? ' · ' + x.place : '')});
         for (const dl of S.a.deadlines || []) if (!query && dl.date === iso) rows.push({from: dl.time || '', to: '', label: '기한: ' + dl.title});
+        if (kind) for (let k = rows.length - 1; k >= 0; k--) if (!rows[k].label.includes(kind) || /^기한:/.test(rows[k].label)) rows.splice(k, 1);
         rows.sort((x, y) => (x.from || '').localeCompare(y.from || ''));
         return {iso, rows};
       });
       const total = days.reduce((s, d) => s + d.rows.length, 0);
-      const lead = (n === 1 ? `${chatMd(d0)} 일정` : `${chatMd(d0)}부터 ${n}일간 일정`) + (query ? ` 중 제목에 “${query}”가 포함된 항목` : '');
+      const lead = (n === 1 ? `${chatMd(d0)} 일정` : `${chatMd(d0)}부터 ${n}일간 일정`) + (query ? ` 중 제목에 “${query}”가 포함된 항목` : kind ? ` 중 ${kind}` : '');
       const gaps = [];
       if (!scheduleOk) gaps.push('그룹웨어 일정을 불러오지 못했습니다');
       else if (!inRange) gaps.push('요청 날짜가 그룹웨어 일정 수집 범위 밖이거나 범위가 확인되지 않습니다');

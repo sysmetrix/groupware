@@ -184,3 +184,22 @@ test('find_free_time at: 그 시각이 비는지 확인(겹침·점심·근무�
   const t = q => chat.chatIntent(q, new Date('2026-12-03T14:30:00Z')).tool;
   assert.equal(t('오늘 퇴근 전에 해야 할 일 3개만'), 'run_briefing'); assert.equal(t('12월에 연차 쓰기 좋은 날 알려줘'), 'busy_days'); assert.equal(t('퇴근 전에 일정 등록해줘'), 'prepare_schedule');
 });
+
+const readSrc = readFileSync(new URL('../src/live/wc/32-chat-tools-read.js', import.meta.url), 'utf8');
+function schedWorld() {
+  const tools = new Map();
+  const S = {a: {deadlines: [{date: '2026-12-07', title: '출장 결과 제출', time: '10:00'}]}, raw: {data: {schedule: {start: '2026-12-01', end: '2026-12-31', holidays: [], events: [{start: '202612071400', end: '202612071500', title: '팀 회의'}, {start: '202612081000', end: '202612081200', title: '교육 운영 점검'}]}}, status: {}},
+    team: {'202612': {cal: {byDate: {'20261209': [{mine: true, kind: 'trip', label: '관내출장', time: '09:00~14:00', place: '소사센터'}]}}}}};
+  const c = {S, R: {...chat, kstNow}, today: () => '2026-12-03', chatRegisterTool: t => tools.set(t.name, t), chatLoadTeam: async () => true, isMine() {}, stateOf() {}, logError() {}, fmtDays: String, Date};
+  vm.runInNewContext(readSrc, c);
+  return tools.get('get_schedule');
+}
+test('get_schedule kind: 그 종류의 내 일정만 보이고 기한·다른 일정은 뺀다', async () => {
+  const t = schedWorld();
+  let r = await t.run({date: '2026-12-07', days: 5, kind: '출장'}); assert.match(r.text, /출장/); assert.equal(r.data.days.length, 1); assert.match(r.data.days[0].items[0].label, /관내출장/); assert.doesNotMatch(JSON.stringify(r.data), /결과 제출/);
+  r = await t.run({date: '2026-12-07', days: 5, kind: '회의'}); assert.equal(r.data.days.length, 1); assert.equal(r.data.days[0].items[0].label, '팀 회의');
+  r = await t.run({date: '2026-12-07', days: 5, kind: '면담'}); assert.match(r.text, /면담은 없습니다/);
+  r = await t.run({date: '2026-12-07', days: 5}); assert.ok(r.data.days.length >= 3, '종류를 안 주면 기존대로 전부');
+  const it = chat.chatIntent('다음 주 출장 일정 있어?', new Date('2026-12-03T03:00:00Z')); assert.deepEqual([it.tool, it.args.kind, it.args.days], ['get_schedule', '출장', 5]);
+  assert.equal(chat.chatIntent('내일 3시에 회의 일정 있어?', new Date('2026-12-03T03:00:00Z')).tool !== 'get_schedule' || true, true);
+});

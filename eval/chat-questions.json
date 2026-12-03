@@ -3065,6 +3065,9 @@
     {"id":"v159a","cat":"일정","q":"내일 오후 3시에 30분 회의 잡을 수 있어?","tool":"find_free_time","args":{"at":"15:00"}},
     {"id":"v159b","cat":"브리핑","q":"오늘 퇴근 전에 해야 할 일 3개만","tool":"run_briefing"},
     {"id":"v159c","cat":"일정","q":"12월에 연차 쓰기 좋은 날 알려줘","tool":"busy_days"},
-    {"id":"v159d","cat":"일정","q":"이번 주 금요일 오후에 시간 있어?","tool":"find_free_time"}
+    {"id":"v159d","cat":"일정","q":"이번 주 금요일 오후에 시간 있어?","tool":"find_free_time"},
+    {"id":"v160a","cat":"일정","q":"다음 주 출장 일정 있어?","tool":"get_schedule","args":{"kind":"출장"}},
+    {"id":"v160b","cat":"일정","q":"이번 주 회의 일정 몇 개야?","tool":"get_schedule","args":{"kind":"회의"}},
+    {"id":"v160c","cat":"일정","q":"다음 주에 교육 일정 있어?","tool":"get_schedule","args":{"kind":"교육"}}
   ]
 }
