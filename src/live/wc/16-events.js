@@ -6,7 +6,7 @@
   let downInDialog = false;
   root.addEventListener('mousedown', e => { downInDialog = e.composedPath().some(n => n && n.dataset && n.dataset.stop); }, true);
   // 창에 직접 입력한 흔적(검색·명령 입력창은 제외). 바깥을 눌러 닫을 때 입력하던 내용이 있으면 한 번 묻는다.
-  root.addEventListener('input', e => {
+  root.addEventListener("input", e => {
     if (!e.isTrusted) return;
     const t = e.composedPath()[0], first = $('#overlay') && $('#overlay').firstElementChild;
     if (first && t && first.contains(t) && t.id !== 'palq' && t.id !== 'cmdPrompt' && t.type !== 'search') first.dataset.touched = '1';
@@ -20,7 +20,7 @@
   root.addEventListener('click', async e => {
     const path = e.composedPath();
     const hasStop = path.some(n => n && n.dataset && n.dataset.stop);
-    { const dragged = downInDialog && !hasStop; downInDialog = false; if (dragged && S.paletteOpen) return; }
+    if (typeof downInDialog !== 'undefined') { const dragged = downInDialog && !hasStop; downInDialog = false; if (dragged && S.paletteOpen) return; }
     const actEl = path.find(n => n && n.dataset && n.dataset.act);
     const act = actEl ? actEl.dataset.act : '';
     const v = actEl ? actEl.dataset.v : '';
@@ -29,7 +29,7 @@
     // 1. If any overlay, dropdown menu, modal, or coachmark is open, clicking outside it closes it IMMEDIATELY
     if ((S.menuOpen || S.paletteOpen || S.helpOpen || S.coach) && !hasStop) {
       if (!['menuNew', 'menuBell', 'menuView', 'help', 'openPalette', 'rowMenu'].includes(act)) {
-        if (S.paletteOpen && overlayDiscardAsk()) return;
+        if (S.paletteOpen && typeof overlayDiscardAsk === 'function' && overlayDiscardAsk()) return;
         closeOverlay();
       }
     }

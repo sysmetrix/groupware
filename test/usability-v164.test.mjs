@@ -67,7 +67,7 @@ test('할 일 창: 어두운 배경을 누르면 닫기 흐름, 안쪽에서 누
 
 test('공통 창: 끌다 바깥에서 뗀 클릭 무시, 입력 흔적이 있으면 닫기 전에 묻기, AI·지출 창도 바깥 클릭으로 닫힘', async () => {
   assert.match(evSrc, /downInDialog = e\.composedPath\(\)\.some/); assert.match(evSrc, /dragged && S\.paletteOpen/);
-  assert.match(evSrc, /if \(S\.paletteOpen && overlayDiscardAsk\(\)\) return;/);
+  assert.match(evSrc, /S\.paletteOpen && typeof overlayDiscardAsk === 'function' && overlayDiscardAsk\(\)/);
   assert.match(evSrc, /case 'ovDiscardYes': closeOverlay\(\)/); assert.match(evSrc, /case 'ovDiscardNo'/);
   assert.match(await fs.readFile(new URL('../src/live/wc/23-ai.js', import.meta.url), 'utf8'), /const aiShell = [^\n]*<div class="modal" data-act="closeOverlay">/);
   assert.match(await fs.readFile(new URL('../src/live/wc/22-expense.js', import.meta.url), 'utf8'), /const expShell = [^\n]*<div class="modal" data-act="closeOverlay">/);
