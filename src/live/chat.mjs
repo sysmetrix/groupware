@@ -308,6 +308,10 @@ export function chatIntent(text, now = new Date(), _nested = false) {
   // "다음 주 목금", "이번 주 화~목" → 그 요일들의 처음과 끝
   const wspan = (() => { const mw = t.match(/(다음|이번|다다음)\s*주\s*([월화수목금]{2,5})(?:요일)?/) || t.match(/(다음|이번|다다음)\s*주\s*([월화수목금])\s*[~\-부터]+\s*([월화수목금])/); if (!mw) return null; const k = chKst(now), mon = chUtc(k.y, k.m, k.d) - ((k.dow + 6) % 7) * 864e5 + {다음: 7, 이번: 0, 다다음: 14}[mw[1]] * 864e5, idx = ch => '월화수목금'.indexOf(ch); return {date: chIso(mon + idx(mw[2][0]) * 864e5), end: chIso(mon + idx(mw[3] || mw[2].slice(-1)) * 864e5)}; })();
   if (wspan && /(연차|휴가|반차)/.test(t) && /(써도|쓸\s*수|내도|가능|괜찮|될까|되나|돼)/.test(t)) return make('check_leave_day', {...wspan, amount: /반반차/.test(t) ? 'quarter' : /반차/.test(t) ? 'half' : 'full'});
+  { // "다음 주 출장 일정 있어?", "이번 주 회의 몇 개야?" → 그 종류의 내 일정만(기한·다른 일정은 뺌)
+    const km = t.match(/(출장|교육|회의|면담|미팅|행사)/);
+    if (km && /(일정|몇\s*(?:개|건))/.test(t) && !chatParseTime(t) && !/(다들|부서|우리|팀|사람|전체|어디|메모|자료)/.test(t) && !/(신청|예약|등록|올려|내줘|잡아|언제야|누가|누구|직원|팀원|동료|님|씨|사업|프로그램|자원|회의실|결과|보고|계획|메일|결재|문서|구글|캘린더)/.test(t) && !chatMentionsOther(t) && !want) return make('get_schedule', {date: dt ? dt.date : 'today', days: dt && dt.end ? 5 : 1, kind: km[1] === '미팅' ? '미팅' : km[1]});
+  }
   if (/퇴근\s*(?:하기\s*)?전(?:에)?\s*(?:꼭\s*)?(?:해야|할\s*일|할\s*것|챙|마무리|끝낼|남은)/.test(t) && !/(신청|등록|추가|삭제|예약)/.test(t) && !chatMentionsOther(t)) return make('run_briefing', {kind: 'evening'});
   if (/(연차|휴가|반차)/.test(t) && /(쓰기|가기|내기|쉬기)\s*(?:좋은|괜찮은|적당한|편한)|(?:쓰면|가면|쉬면)\s*(?:좋은|괜찮)/.test(t) && !/(신청|올려|써줘|내줘)/.test(t) && !chatMentionsOther(t)) return make('busy_days', {date: dt ? dt.date : chIso(chUtc(chKst(now).y, chKst(now).m, chKst(now).d)), days: 14, free: true});
   { // "내일 오후 3시에 30분 회의 잡을 수 있어?" → 그 시각이 비는지(쓰기 아님: 잡아줘·등록은 제외)
