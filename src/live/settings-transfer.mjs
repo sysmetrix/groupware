@@ -74,6 +74,40 @@ const SETX_RULES = {
 };
 export const SETX_KEYS = Object.keys(SETX_RULES);
 
+// 설정 화면 구역별 '기본값과 다른 설정' 세기와 구역 기본값 복원(v1.63). 'homeHide:chat'은 홈 비서 대화창, 'homeHide:rest'는 나머지 구역.
+export const SETX_SECTIONS = {
+  work: ['roles', 'urgentWords', 'refreshMin', 'mailCount'],
+  me: ['startView', 'density', 'homeHide:rest', 'workStart', 'workEnd', 'attBinders'],
+  ai: ['homeHide:chat', 'chatChips', 'chatSave'],
+  look: ['fontSize', 'theme', 'notify', 'notifyOff', 'notifyHours', 'autoUpdate', 'readMarkConfirm', 'singleKeyShortcuts'],
+};
+const SETX_DEFAULT = {roles: [], urgentWords: [], refreshMin: 5, mailCount: 100, startView: 'home', density: 'normal', 'homeHide:rest': [], 'homeHide:chat': false, workStart: '09:00', workEnd: '18:00', attBinders: [], chatChips: true, chatSave: true, fontSize: 'm', theme: 'light', notify: false, notifyOff: [], notifyHours: 'always', autoUpdate: true, readMarkConfirm: true, singleKeyShortcuts: true};
+const setxNorm = (st, k) => {
+  const s = setxPlain(st) ? st : {};
+  if (k === 'roles') return Object.keys(setxPlain(s.roles) ? s.roles : {}).filter(x => s.roles[x] === true).sort();
+  if (k === 'homeHide:rest') return (Array.isArray(s.homeHide) ? s.homeHide : []).filter(x => x !== 'chat').sort();
+  if (k === 'homeHide:chat') return Array.isArray(s.homeHide) && s.homeHide.includes('chat');
+  if (k === 'urgentWords' || k === 'attBinders' || k === 'notifyOff') return Array.isArray(s[k]) ? s[k].filter(Boolean) : [];
+  if (k === 'refreshMin' || k === 'mailCount') return s[k] === undefined ? SETX_DEFAULT[k] : Number(s[k]);
+  if (typeof SETX_DEFAULT[k] === 'boolean') return s[k] === undefined ? SETX_DEFAULT[k] : s[k] === true || (SETX_DEFAULT[k] && s[k] !== false);
+  return s[k] === undefined ? SETX_DEFAULT[k] : s[k];
+};
+/** 구역에서 기본값과 다른 설정 키 목록. */
+export function setxSectionChanged(settings, sec) {
+  return (SETX_SECTIONS[sec] || []).filter(k => JSON.stringify(setxNorm(settings, k)) !== JSON.stringify(SETX_DEFAULT[k]));
+}
+/** 구역을 기본값으로 되돌린 뒤의 설정 조각(patch). undefined 값은 '그 키를 지운다'는 뜻. 다른 구역·다른 키는 건드리지 않는다. */
+export function setxSectionReset(settings, sec) {
+  const s = setxPlain(settings) ? settings : {}, patch = {};
+  for (const k of setxSectionChanged(s, sec)) {
+    if (k === 'homeHide:rest') patch.homeHide = (Array.isArray(patch.homeHide) ? patch.homeHide : (Array.isArray(s.homeHide) ? s.homeHide : [])).filter(x => x === 'chat');
+    else if (k === 'homeHide:chat') patch.homeHide = (Array.isArray(patch.homeHide) ? patch.homeHide : (Array.isArray(s.homeHide) ? s.homeHide : [])).filter(x => x !== 'chat');
+    else if (['roles', 'urgentWords', 'attBinders', 'notifyOff'].includes(k)) patch[k] = k === 'roles' ? {} : [];
+    else patch[k] = ['chatChips', 'chatSave', 'autoUpdate', 'readMarkConfirm', 'singleKeyShortcuts', 'notifyHours'].includes(k) ? undefined : SETX_DEFAULT[k];
+  }
+  return patch;
+}
+
 /** 현재 설정에서 옮길 항목만 골라 파일 내용(JSON 문자열)을 만든다. */
 export function setxBuild(settings, {version = '', now = new Date()} = {}) {
   const src = setxPlain(settings) ? settings : {};

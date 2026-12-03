@@ -98,6 +98,7 @@
       case 'urgentDel': urgentWordDel(Number(el.dataset.i)); break;
       case 'notifyTest': notifyTest(); break;
       case 'settingsDefaults': settingsDefaults(); break;
+      case 'setSecReset': settingsSecDefaults(v); break;
       case 'setImport': { const fi = $('#setImportFile'); if (fi) fi.click(); break; }
     case 'openDiag': openDiag(); break;
     case 'govDel': govDel(el.dataset.k); break;

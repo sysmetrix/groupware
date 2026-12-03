@@ -1673,6 +1673,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .set-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 12px}
 .wc .set-sum>span{display:grid;gap:1px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 .wc .set-sum small{color:var(--muted);font-size:12px}.wc .set-sum b{font-size:16px}.wc .set-sum em{font-style:normal;color:var(--muted);font-size:12px}.wc .set-sum em.warn{color:var(--md);font-weight:700}
+.wc .set-sec-bar{display:flex;align-items:center;gap:10px;margin:-2px 0 8px;font-size:13px}
 .wc .set-jump{position:sticky;top:-30px;z-index:3;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;overflow-x:auto;margin:0 -40px 4px;padding:8px 40px;background:var(--card);border-bottom:1px solid var(--line)}
 @media(max-width:1050px){.wc .set-jump{top:-22px;margin-inline:-20px;padding-inline:20px}}@media(max-width:640px){.wc .set-jump{top:-18px;margin-inline:-14px;padding-inline:14px}}
 .wc .set-jump .chip{flex:none}.wc .set-jump .chip:hover{border-color:var(--pri);background:var(--soft)}
