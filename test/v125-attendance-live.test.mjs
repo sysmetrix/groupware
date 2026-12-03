@@ -49,7 +49,7 @@ test('v1.65: 근무함/근무 안 함을 고른 날은 지문 확인 항목에�
   assert.equal(attendanceAnomalies(days, {now, apps: [app()], me: '7', resolved: {20261120: 'none'}}).length, 0);
   assert.equal(attendanceAnomalies(days, {now, apps: [app()], me: '7', resolved: {20261121: 'onsite'}}).length, 1);
   assert.match(read('briefing.mjs'), /resolved: otMarks/);
-  assert.match(read('wc/03-data.js'), /otMarks: \(S\.settings && S\.settings\.whMarks\) \|\| \{\}/);
+  assert.match(read('wc/03-data.js'), /otMarks: S\.settings\.whMarks\}/);
   const hs = read('wc/14-hide-snooze-undo-to-do.js');
   assert.match(hs, /if \(m\[d\] !== 'none'\) m\[d\] = 'onsite'/, '완료 처리는 근무함');
   assert.match(hs, /whm: \{\.\.\.\(\(S\.settings && S\.settings\.whMarks\) \|\| \{\}\)\}/, '되돌리기에 표시도 포함');

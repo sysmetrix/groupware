@@ -120,7 +120,7 @@ export function attNonWorkday(date, {rows = [], item = ''} = {}) {
 // resolved: 사용자가 주차별 근무시간·완료 처리로 근무함/근무 안 함을 고른 날({YYYYMMDD:'onsite'|'none'}). 확인이 끝난 날이라 다시 내보이지 않는다.
 export function attendanceAnomalies(days = [], {now = new Date(), apps = [], me = '', daysError = '', appsError = '', resolved = {}} = {}) {
   if (daysError || appsError || !me) return [];
-  const done = d => !!resolved && (resolved[d] === 'onsite' || resolved[d] === 'none');
+  const done = d => resolved && resolved[d]; // whMarks에는 onsite/none만 든다
   const today = kstNow(now).date.replace(/-/g, '');
   const current = Math.floor(now.getTime() / 60000) + 540;
   const out = new Map();
