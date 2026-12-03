@@ -9,6 +9,7 @@
     if (!silent) renderHead();
     try {
       const raw = await GW.collect({budget: S.settings.budget, mailCount: S.settings.mailCount, days: S.settings.days});
+      try { if (typeof R.perfEntry === 'function' && typeof usageOn === 'function' && usageOn()) store.set('perf', R.perfAdd(store.get('perf', []), R.perfEntry(raw))); } catch {}
       const returnedOwner = raw?.principal && String(raw.principal.empSeq || raw.principal.loginId || '').replace(/[^0-9A-Za-z_-]/g, '');
       if (getUserKey() !== refreshOwner || (returnedOwner && refreshOwner !== 'default' && returnedOwner !== refreshOwner)) { S.error = '계정이 변경되어 이전 조회 결과를 폐기했습니다. 다시 새로고침해 주세요.'; S.raw = null; S.a = null; discarded = true; }
       else { deferRender = silent && isUserBusy(); ingest(raw, {deferBudgetInvalidation: deferRender}); loadForms(); }
