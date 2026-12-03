@@ -394,6 +394,7 @@
   root.addEventListener('input', e => {
     const t = e.composedPath()[0];
     if ((/^auto(Name|Prompt|Time)$/.test(t.id || '') || t.name === 'autoDay') && typeof autoFormInput === 'function') autoFormInput(t);
+    else if (t.id === 'setFind') settingsFind(t.value);
     else if (t.id === 'qfilter') { S.filter.q = t.value; if (!e.isComposing) refreshQueue(); }
     else if (t.id === 'dfIn') { dfState().filter.q = t.value; if (!e.isComposing) dfRefreshList(); }
     else if (t.id === 'bq') { S.budget.q = t.value; }

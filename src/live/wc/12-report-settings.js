@@ -79,8 +79,8 @@
     const wordChips = words.length ? `<div class="set-words" aria-label="등록한 긴급 키워드">${words.map((w, i) => `<span class="chip">${esc(w)}<button class="btn sm ghost icon" style="height:22px;width:22px" data-act="urgentDel" data-i="${i}" aria-label="${esc(w)} 지우기">${ic('x')}</button></span>`).join(' ')}</div>` : '';
     const ver = typeof versionInfo === 'function' ? versionInfo() : {label: ''};
     const sum = `<div class="set-sum" role="group" aria-label="설정 요약"><span><small>버전</small><b>v${esc(VERSION)}</b>${ver.label ? `<em class="${ver.state === 'new' ? 'warn' : ''}">${esc(ver.label)}</em>` : ''}</span><span><small>내 localStorage</small><b>약 ${usedKB}KB</b><em>IndexedDB 제외 · 전체 한도의 ${originStat.allPct}%</em></span><span><small>바탕화면 알림</small><b>${st.notify ? '켜짐' : '꺼짐'}</b><em>권한 ${perm}</em></span><span><small>자동 새로고침</small><b>${Number(st.refreshMin) ? st.refreshMin + '분마다' : '꺼짐'}</b><em>메일 최근 ${Number(st.mailCount) || 100}통</em></span></div>`;
-    const jump = [['set-work', '업무·조회'], ['set-look', '화면·알림'], ['set-budget', '예산'], ['set-auto', '자동화'], ['set-move', '설정 옮기기'], ['set-data', '저장 자료'], ['set-admin', '관리·진단']];
-    const nav = `<div class="set-jump" role="navigation" aria-label="설정 바로가기">${jump.map(([id, n]) => `<button class="chip" data-act="setJump" data-v="${id}">${n}</button>`).join('')}</div>`;
+    const jump = [['set-work', '업무·조회'], ['set-me', '내 화면'], ['set-look', '화면·알림'], ['set-budget', '예산'], ['set-auto', '자동화'], ['set-move', '설정 옮기기'], ['set-data', '저장 자료'], ['set-admin', '관리·진단']];
+    const nav = `<div class="set-jump" role="navigation" aria-label="설정 바로가기">${jump.map(([id, n]) => `<button class="chip" data-act="setJump" data-v="${id}">${n}</button>`).join('')}</div><div class="set-find"><input class="inp" id="setFind" type="search" placeholder="설정 찾기 (예: 알림, 근무, 글자)" aria-label="설정 항목 찾기" autocomplete="off"><span class="muted" id="setFindN" role="status" aria-live="polite"></span></div>`;
     return `${pgh('설정', '변경한 설정은 이 브라우저에 자동 저장됩니다.', `<span class="saved${S.storageError ? ' on' : ''}" id="setSaved" role="status" aria-live="polite">${S.storageError ? '저장 실패 · 변경값을 확인하세요' : ''}</span>`)}
 ${currentKey === 'default' ? '<div class="box warn" role="alert" style="margin:0 0 12px">로그인한 계정을 확인하지 못해 설정이 저장되지 않습니다. 그룹웨어에 로그인한 뒤 다시 열어 주세요.</div>' : ''}
 ${sum}${(() => { const issues = []; if (typeof aiUseSw === 'function' && aiUseSw() && typeof aiSwState !== 'undefined' && aiSwState.synced && !aiSwState.perOwner) issues.push('AI 키 계정 분리 지원 여부를 확인하세요. 구형 확장은 계정 간 키를 공유할 수 있습니다.'); if (S.storageError) issues.push('이 브라우저에 저장하지 못한 변경이 있습니다.'); if (S.errors && S.errors.length) issues.push(`오류 기록 ${S.errors.length}건이 있습니다. 과거 기록일 수 있으므로 진단에서 확인하세요.`); return issues.length ? `<div class="box warn" role="status"><b>확인이 필요합니다</b><ul>${issues.map(x => `<li>${esc(x)}</li>`).join('')}</ul><button class="btn sm" data-act="openDiag">진단에서 확인</button></div>` : ''; })()}${nav}
@@ -89,6 +89,12 @@ ${row('문서 처리 담당', '켠 일만 "처리할 일"에 올라오고, 끈 �
 ${row('내 긴급 키워드', '제목에 이 단어가 있으면 "급함"으로 올립니다. 최대 20개.', `<div class="bar"><input class="inp" id="urgentAdd" aria-label="긴급 키워드 추가" maxlength="40" style="flex:1;min-width:160px" placeholder="예: 행정사무감사, 시의회"><button class="btn sm" data-act="urgentAdd">${ic('plus')}추가</button></div>${wordChips}`)}
 ${row('자동 새로고침', '작업 중에는 화면을 바꾸지 않고 "지금 반영" 안내만 띄웁니다.', pick('refreshMin', '자동 새로고침 주기', [[0, '끄기'], [3, '3분'], [5, '5분'], [10, '10분'], [30, '30분']], Number(st.refreshMin)))}
 ${row('받은메일 읽는 수', '많이 읽을수록 조회가 조금 느려집니다.', pick('mailCount', '받은메일 읽는 수', [[50, '최근 50통'], [100, '최근 100통'], [200, '최근 200통']], Number(st.mailCount)))}
+</div></section>
+<section aria-label="내 화면" id="set-me"><h2>내 화면</h2><div class="set">
+${row('시작 화면', 'GW 비서를 처음 열 때 보이는 화면입니다. 이미 열어 쓰던 화면은 그대로 둡니다.', pick('startView', '시작 화면', [['home', '홈'], ['today', '할 일'], ['calendar', '일정·예약'], ['attendance', '근태·연차'], ['budget', '예산 집행'], ['approval', '결재·메일'], ['last', '마지막에 본 화면']], st.startView || 'home'))}
+${row('화면 밀도', '촘촘하게 하면 목록·카드 여백이 줄어 한 화면에 더 많이 보입니다.', pick('density', '화면 밀도', [['normal', '보통'], ['compact', '촘촘하게']], st.density === 'compact' ? 'compact' : 'normal'))}
+${row('홈에 보일 구역', '끄면 홈에서 그 구역을 숨깁니다. 먼저 할 일과 오늘 현황은 늘 보입니다.', `<div class="att-choices" role="group" aria-label="홈에 보일 구역">${(R.HOME_CARDS || []).map(([id, n]) => `<label class="att-choice"><input type="checkbox" class="setc" data-k="homeShow.${id}" ${typeof homeOff === 'function' && homeOff(id) ? '' : 'checked'}><span>${n}</span></label>`).join('')}</div>`)}
+${row('근무 시간', '홈의 하루 시간표·근무 종료까지 남은 시간, 자원 예약 "근무시간 전체", 자동화 "퇴근 전 점검" 시각에 쓰입니다. 근태 신청 서식의 시간은 바꾸지 않습니다.', `<div class="acts" style="align-items:center"><label class="muted">시작 <select class="setc f" data-k="workStart" aria-label="근무 시작 시각">${workTimeOpts(7 * 60, 10 * 60, typeof workHours === 'function' ? workHours().start : '09:00')}</select></label><label class="muted">종료 <select class="setc f" data-k="workEnd" aria-label="근무 종료 시각">${workTimeOpts(16 * 60, 21 * 60, typeof workHours === 'function' ? workHours().end : '18:00')}</select></label></div>`)}
 </div></section>
 <section aria-label="화면·알림·업데이트" id="set-look"><h2>화면·알림·업데이트</h2><div class="set">
 ${row('글자 크기', '고르는 즉시 이 화면에 적용됩니다.', pick('fontSize', '글자 크기', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '아주 크게']], st.fontSize))}
@@ -113,6 +119,14 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
 <section aria-label="위험 구역"><h2>위험 구역</h2><div class="set">${row('이 브라우저의 내 자료 삭제', '그룹웨어 원본은 바뀌지 않으며, 삭제 전에 한 번 더 확인합니다.', '<div>이 브라우저에 저장된 내 GW 비서 설정·로컬 할 일·표시를 지웁니다.</div><div class="acts danger-zone"><button class="btn sm danger" data-act="resetAll">GW 비서 자료 모두 지우기</button></div>')}</div></section>`;
   }
   // 설정 화면의 보조 동작: 바로가기, 긴급 키워드 추가·삭제, 알림 시험, 기본값 복원
+  const workTimeOpts = (from, to, cur) => { let o = ''; for (let m = from; m <= to; m += 30) { const t = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); o += `<option value="${t}"${t === cur ? ' selected' : ''}>${t}</option>`; } return o; };
+  // 설정 항목 찾기: 제목·설명에 입력한 말이 들어 있는 항목만 남기고, 남은 항목이 없는 구역은 숨긴다.
+  function settingsFind(q) {
+    const w = String(q || '').trim().toLowerCase(); let n = 0;
+    for (const sec of root.querySelectorAll('#main section')) { const items = [...sec.querySelectorAll('.si')]; if (!items.length) continue; let hit = 0; for (const it of items) { const on = !w || it.textContent.toLowerCase().includes(w); it.hidden = !on; if (on) hit++; } sec.hidden = !!w && !hit; n += hit; }
+    const au = $('#set-auto'); if (au) au.hidden = !!w && !au.textContent.toLowerCase().includes(w);
+    const s = $('#setFindN'); if (s) s.textContent = w ? (n ? n + '개 항목' : '맞는 설정이 없습니다') : '';
+  }
   function settingsJump(id) {
     const t = root.querySelector('#' + id);
     if (!t) return;
@@ -152,7 +166,7 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
     else if (Notification.permission === 'denied') toast('브라우저가 알림을 막고 있습니다. 주소창 자물쇠 아이콘에서 이 사이트의 알림을 허용하세요.');
     else Notification.requestPermission().then(p => { if (p === 'granted') send(); else toast('알림 권한이 허용되지 않았습니다.'); if (S.view === 'settings') renderMain(); });
   }
-  const SETTINGS_RESET_KEYS = ['roles', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'autoUpdate'];
+  const SETTINGS_RESET_KEYS = ['roles', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'autoUpdate', 'startView', 'density', 'homeHide', 'workStart', 'workEnd'];
   async function settingsDefaults() {
     const ok = typeof askConfirm === 'function' ? await askConfirm('기본값으로 되돌리기', '문서 처리 담당, 긴급 키워드, 새로고침, 화면, 알림, 단축키, 자동 업데이트를 처음 값으로 돌립니다. 예산 관심 사업, 구글 설정, 할 일은 그대로 둡니다.', '되돌리기', true) : confirm('이 화면의 설정을 기본값으로 되돌릴까요?');
     if (!ok) return;
@@ -165,11 +179,13 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
   }
   function saveSettingField(el) {
     const st = S.settings, k = el.dataset.k;
-    const allowed = ['roles.deptReceiver', 'roles.distributor', 'roles.sender', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'autoUpdate'];
-    if (!allowed.includes(k)) return;
-    const choices = {refreshMin: ['0', '3', '5', '10', '30'], mailCount: ['50', '100', '200'], fontSize: ['s', 'm', 'l', 'xl'], theme: ['light', 'dark']};
+    const allowed = ['roles.deptReceiver', 'roles.distributor', 'roles.sender', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'autoUpdate', 'startView', 'density', 'workStart', 'workEnd'];
+    if (!k.startsWith('homeShow.') && !allowed.includes(k)) return;
+    const choices = {refreshMin: ['0', '3', '5', '10', '30'], mailCount: ['50', '100', '200'], fontSize: ['s', 'm', 'l', 'xl'], theme: ['light', 'dark'], startView: R.HOME_START_VIEWS, density: ['normal', 'compact']};
     if (choices[k] && !choices[k].includes(String(el.value))) { settingsSaveStatus(false, '설정값을 확인하세요. 저장하지 않았습니다.'); return; }
     const v = el.type === 'checkbox' ? el.checked : el.value;
+    if (k.startsWith('homeShow.')) { const id = k.slice(9); if (!R.HOME_CARDS.some(c => c[0] === id)) return; const cur = R.homeHiddenCards(st).filter(x => x !== id); st.homeHide = v ? cur : [...cur, id]; const sv = saveLocal(); settingsSaveStatus(sv); return; }
+    if (k === 'workStart' || k === 'workEnd') { const next = {workStart: '09:00', workEnd: '18:00', ...st, [k]: v}, w = R.homeWorkHours(next); if (w.start !== next.workStart || w.end !== next.workEnd) { settingsSaveStatus(false, '근무 시작은 종료보다 1시간 이상 앞서야 합니다. 저장하지 않았습니다.'); renderMain(); return; } }
     if (k.startsWith('roles.')) { st.roles = {...(st.roles || {}), [k.slice(6)]: v}; if (S.raw) reanalyze(); }
     else if (k === 'urgentWords') { st.urgentWords = String(v).split(',').map(w => w.trim()).filter(Boolean); if (S.raw) reanalyze(); }
     else if (k === 'refreshMin' || k === 'mailCount') { st[k] = Number(v); if (k === 'refreshMin') schedule(); }

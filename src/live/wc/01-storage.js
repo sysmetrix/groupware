@@ -12,7 +12,6 @@
   }
   let currentKey = getUserKey();
   const getPrefix = () => 'bwyfgw:wc:' + currentKey + ':';
-  const LS = getPrefix();
 
   const IDB_KEYS = new Set(['patterns', 'routing']);
   const idbMem = new Map();
@@ -205,7 +204,8 @@
     localBaseline = localValues();
     return true;
   }
-  const DEFAULT_SETTINGS = {refreshMin: 5, notify: false, budget: [], urgentWords: [], mailCount: 100, days: 14, fontSize: 'm', theme: 'light', paneWidth: 560, beginner: true, tourDone: false, singleKeyShortcuts: true};
+  const DEFAULT_SETTINGS = {refreshMin: 5, notify: false, budget: [], urgentWords: [], mailCount: 100, days: 14, fontSize: 'm', theme: 'light', paneWidth: 560, beginner: true, tourDone: false, singleKeyShortcuts: true, startView: 'home', density: 'normal', homeHide: [], workStart: '09:00', workEnd: '18:00'};
+  const workHours = () => R.homeWorkHours(S.settings), homeOff = id => R.homeHiddenCards(S.settings).includes(id);
   const migrateTodos = list => (Array.isArray(list) ? list : []).map((t, i) => ({id: t.id || `t${t.at || 0}_${i}`, title: t.title, due: t.due || '', status: t.status || (t.done ? 'done' : 'todo'), source: t.source || '', key: t.key || '', url: t.url || '', at: t.at || Date.now()}));
   const S = {
     userKey: currentKey,

@@ -83,6 +83,8 @@
     // 지금 상황에 맞는 것부터: 급한 일, 안 읽은 메일, 결재할 문서가 있으면 앞에 둔다.
     let unread = 0, pending = 0;
     try { unread = mailSnapshot().unread ?? 0; pending = Number(S.a && S.a.summary && S.a.summary.pending) || 0; } catch {}
+    // 근무시간 기준 시간대 질문(출근 직후 브리핑, 퇴근 1시간 전 점검)을 맨 앞에 둔다. 근무일이 아니면 넣지 않는다.
+    const timed = typeof homeNowMin === 'function' && typeof workHours === 'function' ? R.homeTimedQuestion(homeNowMin(), workHours(), S.a && S.a.today ? S.a.today.isWorkday !== false : false) : ''; if (timed) out.push(timed);
     if (urgent) out.push('급한 일 알려줘');
     if (unread) out.push('안 읽은 메일 보여줘');
     if (pending) out.push('결재할 문서 있어?');

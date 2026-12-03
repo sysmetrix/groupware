@@ -154,10 +154,10 @@ export function resConflict(bookings = [], date, start, end) {
   return null;
 }
 /** 기본 예약 시간: 오늘이면 지금 뒤의 30분 단위, 다른 날이면 09:00부터 len분(기본 1시간). 겹치면 그날의 다음 빈 칸으로 옮기고, 남은 빈 칸이 없으면 null. */
-export function resDefaultTimes({date = '', bookings = [], now = new Date(), len = 60} = {}) {
+export function resDefaultTimes({date = '', bookings = [], now = new Date(), len = 60, dayStart = 9 * 60} = {}) {
   const k = resKst(now), today = k.date.replace(/-/g, '');
   const LO = 6 * 60, HI = 23 * 60 + 30;
-  const s = Math.max(LO, String(date) === today ? Math.ceil((k.hh * 60 + k.mm + 1) / 30) * 30 : 9 * 60);
+  const s = Math.max(LO, String(date) === today ? Math.ceil((k.hh * 60 + k.mm + 1) / 30) * 30 : dayStart);
   for (let t = s; t + 30 <= HI; t += 30) {
     const e = Math.min(t + len, HI);
     if (!resConflict(bookings, date, minToHm(t), minToHm(e))) return {start: minToHm(t), end: minToHm(e)};

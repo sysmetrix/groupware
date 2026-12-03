@@ -13,6 +13,8 @@
     return !!(S.error || S.raw?.sessionExpired || S.raw?.data?.mail?.partial || S.a?.failed?.some(x => sources.includes(x.name)) || sources.some(k => S.raw?.status?.[k]?.ok === false || S.raw?.status?.[k]?.error) || Object.values(S.a?.approval?.lists || {}).some(x => x?.error));
   }
 
+  // 개인화 설정 읽기(01-storage.js의 workHours·homeOff). 조각만 따로 불러 쓰는 검사에서도 기본값으로 동작하게 둔다.
+  const hmOff = id => typeof homeOff === 'function' && homeOff(id), hmWh = () => typeof workHours === 'function' ? workHours() : {start: '09:00', end: '18:00', startMin: 540, endMin: 1080, custom: false};
   function homeData() {
     const loaded = !!(S.a && S.raw);
     const out = {loaded, mine: [], urgent: 0, todo: 0, check: 0, wait: 0, refN: 0, events: [], away: [], timeline: [], resources: []};
@@ -118,16 +120,16 @@
     const overtime = d.overtime || [];
     const activeOt = overtime.filter(x => x.end > homeNowMin());
     const otEnd = activeOt.length ? Math.max(...activeOt.map(x => x.end)) : 0;
-    const useOtEnd = activeOt.length > 0 && (off || otEnd >= 18 * 60);
-    const end = useOtEnd ? otEnd : 18 * 60;
+    const wh = hmWh(), useOtEnd = activeOt.length > 0 && (off || otEnd >= wh.endMin);
+    const end = useOtEnd ? otEnd : wh.endMin;
     const endH = Math.min(24, Math.max(19, Math.ceil(end / 60)));
-    const r = R.homeDayRail(d.timeline, {nowMin: homeNowMin(), endH, workEndMin: useOtEnd ? end : null});
+    const r = R.homeDayRail(d.timeline, {nowMin: homeNowMin(), startH: Math.min(8, Math.floor(wh.startMin / 60)), endH, workEndMin: useOtEnd || wh.custom ? end : null});
     const blocks = r.blocks.map((b, i) => `<button class="dr-b dr-${b.kind}${b.done ? ' dr-done' : ''}" style="left:${b.left}%;width:${b.width}%;--i:${i}" data-act="homeTile" data-v="schedule" title="${esc(b.time + ' ' + b.label)}" aria-label="${esc(b.time + ' ' + b.label + (b.done ? ' (지남)' : ''))}">${esc(b.label)}</button>`).join('');
     const notes = [];
     if (r.allDay.length) notes.push(`<span class="dr-allday"><i aria-hidden="true"></i>종일 <b>${esc(r.allDay.slice(0, 2).join(', '))}</b>${r.allDay.length > 2 ? ` 외 ${r.allDay.length - 2}건` : ''}</span>`);
     if (r.next) notes.push(`<span>다음 일정 <b>${esc(r.next.label)}</b> ${homeDur(r.next.inMin)} 뒤</span>`);
     else if (!r.blocks.length && !r.allDay.length) notes.push('<span>오늘 시간이 정해진 일정이 없습니다</span>');
-    if (!d.otUnknown && (!off || overtime.length) && r.leftMin) notes.push(`<span>${useOtEnd ? '승인 시간외 종료' : '기본 근무 종료'}까지 <b>${homeDur(r.leftMin)}</b>${useOtEnd ? ` (예정 ${esc(String(Math.floor(end / 60) % 24).padStart(2, '0') + ':' + String(end % 60).padStart(2, '0'))}${end >= 1440 ? ' 다음 날' : ''})` : ' (18:00 기준)'}</span>`);
+    if (!d.otUnknown && (!off || overtime.length) && r.leftMin) notes.push(`<span>${useOtEnd ? '승인 시간외 종료' : '기본 근무 종료'}까지 <b>${homeDur(r.leftMin)}</b>${useOtEnd ? ` (예정 ${esc(String(Math.floor(end / 60) % 24).padStart(2, '0') + ':' + String(end % 60).padStart(2, '0'))}${end >= 1440 ? ' 다음 날' : ''})` : ` (${wh.end} 기준)`}</span>`);
     if (d.otUnknown) notes.push('<span>시간외 신청 확인 중 또는 조회 불가</span>');
     if (r.outside) notes.push(`<span>이 시간대 밖 일정 ${r.outside}건</span>`);
     return `<div class="dr" id="dayRail" role="group" aria-label="오늘 하루 시간표 (8시부터 ${endH}시)"><div class="dr-track"><i class="dr-past" id="drPast" style="width:${r.now.left}%"></i><i class="dr-lunch" style="left:${r.lunch.left}%;width:${r.lunch.width}%" title="점심"></i>${blocks}</div>${r.now.inRange ? `<div class="dr-now${r.now.edge ? ' dr-edge-' + r.now.edge : ''}" id="drNow" style="left:${r.now.left}%" aria-hidden="true"><b>${esc(r.now.label)}</b></div>` : ''}<div class="dr-ticks" aria-hidden="true">${r.ticks.map(t => `<span class="dr-tick" style="left:${t.left}%">${t.h}</span>`).join('')}</div></div>${notes.length ? `<div class="dr-note">${notes.join('')}</div>` : ''}`;
@@ -138,7 +140,7 @@
   function homeTopHtml(d) {
     if (!d.loaded && S.error) return `<section class="hm-card hm-next" role="status">그룹웨어 자료를 읽지 못했습니다. 새로 고침 후 다시 확인하세요.</section>`;
     if (!d.loaded) return `<section class="hm3-core" aria-label="오늘 현황"><ul class="hm3-list">${'<li class="hm3-row hm-skel" aria-hidden="true"></li>'.repeat(4)}</ul></section>`;
-    return homeFirstHtml(d) + homeCoreHtml(d) + homeSignalsHtml(d) + (typeof homeBudgetHtml === 'function' ? homeBudgetHtml(d) : '');
+    return homeFirstHtml(d) + homeCoreHtml(d) + (hmOff('signals') ? '' : homeSignalsHtml(d)) + (typeof homeBudgetHtml === 'function' && !hmOff('budget') ? homeBudgetHtml(d) : '');
   }
   const homePersonal = () => (typeof personalHomeDue === 'function' && typeof TD === 'object' && TD ? personalHomeDue() : null);
   // 먼저 할 일 한 건: 그룹웨어 기한 지남·급함(다른 사람이 기다리는 일) → 개인 기한 지남 → 개인 오늘 마감 → 그룹웨어 나머지 순서.
@@ -207,7 +209,7 @@
     const resourceHtml = `<section class="hm-card hm-today hm-res" aria-label="오늘 자원 예약"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">오늘 자원 예약 (직원 전체)</h3></div>${resources.rows.length ? `<ul class="hm-tl">${resources.rows.map(r => `<li class="hm-tl-car"><span class="hm-tl-t">${esc(r.from)}${r.to ? '~' + esc(r.to) : ''}</span><span class="hm-tl-l">${esc(r.label)}</span></li>`).join('')}</ul>${resources.more ? `<div class="hm-more">외 ${resources.more}건</div>` : ''}` : resourceGaps.length ? '' : '<div class="hm-empty">조회된 자원 예약이 없습니다.</div>'}${resourceGaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}</section>`;
     // v1.23: 남은 연차는 핵심 4의 근태 줄, 부서 참고는 할 일(그룹웨어 › 부서 참고)으로 옮겼다. 자동화는 만든 것이 있을 때만 보이고 관리는 설정에서 한다.
     // v1.47: 홈에서 자동화 카드를 뺐다(관리는 설정). 오른쪽은 일정 → 자원 예약 → 잔여 연차.
-    return tlHtml + resourceHtml + (typeof homeLeaveHtml === 'function' ? homeLeaveHtml(d) : '');
+    return (hmOff('today') ? '' : tlHtml) + (hmOff('resources') ? '' : resourceHtml) + (typeof homeLeaveHtml === 'function' && !hmOff('leave') ? homeLeaveHtml(d) : '');
   }
 
   // v0.94.0: "놓치기 쉬운 일"을 묻지 않아도 보이게(지난·임박 기한, 하루 넘게 안 읽은 요청 메일, 오래된 답장 확인, 근태 확인, 반려). 누르면 비서가 이유와 함께 답한다.
@@ -225,7 +227,7 @@
     const d = homeData();
     // v1.23: 왼쪽은 먼저 할 일 → 오늘 현황(핵심 4), 오른쪽은 오늘 일정과 참고. 비서 대화는 아직 기능이 부족해 맨 아래에 둔다.
     // '바로 시작' 버튼은 핵심 4 줄의 주 동작(휴가 신청 준비 등)과 머리줄 '새로 만들기'(결과보고·출장)가 맡는다.
-    return `<div class="hm desk hm3" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div><div class="hm3-grid"><div class="hm3-main"><div id="hmTop">${homeTopHtml(d)}</div></div><aside class="hm3-rail" aria-label="오늘 일정과 참고"><h2 class="desk-ref vh">일정과 참고</h2><div id="hmDash">${homeDashHtml(d)}</div></aside></div><section class="hm3-chat" aria-label="비서에게 묻기">${typeof chatView === 'function' ? chatView() : ''}</section></div>`;
+    return `<div class="hm desk hm3" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div><div class="hm3-grid${['today', 'resources', 'leave'].every(x => hmOff(x)) ? ' solo' : ''}"><div class="hm3-main"><div id="hmTop">${homeTopHtml(d)}</div></div><aside class="hm3-rail" aria-label="오늘 일정과 참고"><h2 class="desk-ref vh">일정과 참고</h2><div id="hmDash">${homeDashHtml(d)}</div></aside></div>${hmOff('chat') ? '' : `<section class="hm3-chat" aria-label="비서에게 묻기">${typeof chatView === 'function' ? chatView() : ''}</section>`}</div>`;
   }
   // 홈이 이미 그려져 있으면 입력창을 건드리지 않고 머리말과 요약만 새로 그린다(비동기 자료가 도착할 때 입력 중 포커스를 잃지 않게). 그렸으면 true.
   // Replacing summary regions must not discard the keyboard user's current control.

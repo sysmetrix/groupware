@@ -13,6 +13,9 @@
     {id: 'evening', name: '퇴근 전 점검', prompt: '퇴근 전 점검해줘', time: '17:30', days: [1, 2, 3, 4, 5]},
     {id: 'week', name: '주간 미리 보기', prompt: '이번 주 브리핑 해줘', time: '09:10', days: [1]},
   ];
+  // 아침·주간·퇴근 전 점검은 내 근무시간(설정 > 내 화면)을 따른다. 기본 09:00~18:00이면 예전과 같은 09:00·09:10·17:30.
+  const autoHm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const autoPresets = () => { const w = typeof workHours === 'function' ? workHours() : {startMin: 540, endMin: 1080}; return AUTO_PRESETS.map(p => p.id === 'morning' ? {...p, time: autoHm(w.startMin)} : p.id === 'week' ? {...p, time: autoHm(w.startMin + 10)} : p.id === 'evening' ? {...p, time: autoHm(w.endMin - 30)} : p); };
   const autoValid = r => !!(r && typeof r.id === 'string' && r.id && typeof r.prompt === 'string' && r.prompt.trim() && Array.isArray(r.days) && r.days.length && r.days.every(n => Number.isInteger(n) && n >= 0 && n <= 6) && /^([01]\d|2[0-3]):[0-5]\d$/.test(String(r.time || '')));
   const autoList = () => { const a = store.get('autos', []); return (Array.isArray(a) ? a : []).filter(autoValid).slice(0, AUTO_MAX); };
   const autoSave = list => store.set('autos', list.filter(autoValid).slice(0, AUTO_MAX));
@@ -142,14 +145,14 @@
       return `<li class="hm-auto${on ? '' : ' off'}"><button class="hm-sw" role="switch" aria-checked="${on}" data-act="autoToggle" data-v="${esc(r.id)}" aria-label="${esc(r.name)} 자동 실행" title="${on ? '끄기' : '켜기'}"><i></i></button><div class="hm-auto-b"><div class="hm-auto-h"><i class="hm-auto-dot st-${stCls}" aria-hidden="true"></i><b>${esc(r.name)}</b><span class="hm-auto-sch">${esc(R.chatScheduleLabel(r.days, r.time))}</span></div><span class="hm-auto-pr">“${esc(r.prompt)}”</span><span>${on ? (nx ? '다음 ' + esc(nx.label) + ' · ' : '') : '꺼짐 · '}${esc(ranAt(r))}</span></div><div class="hm-auto-acts"><button type="button" class="hm-ico auto-edit" data-act="autoEdit" data-v="${esc(r.id)}" aria-label="${esc(r.name)} 수정">수정</button>${list.length < AUTO_MAX ? `<button type="button" class="hm-ico auto-edit" data-act="autoDup" data-v="${esc(r.id)}" aria-label="${esc(r.name)} 복제" title="이 규칙을 복사해 새로 만들기">복제</button>` : ''}<button class="hm-ico hm-ico-run" data-act="autoRun" data-v="${esc(r.id)}" title="지금 실행" aria-label="${esc(r.name)} 지금 실행">${ic('play')}</button><button class="hm-ico hm-ico-del" data-act="autoDel" data-v="${esc(r.id)}" title="삭제" aria-label="${esc(r.name)} 삭제">${ic('x')}</button></div></li>`;
     }).join('');
     const have = new Set(list.map(r => r.prompt));
-    const presets = list.length >= AUTO_MAX ? '' : AUTO_PRESETS.filter(p => !have.has(p.prompt)).slice(0, 4).map(p => `<button class="hm-chip" data-act="autoPreset" data-v="${esc(p.id)}" title="${esc(R.chatScheduleLabel(p.days, p.time))}에 “${esc(p.prompt)}” 실행">${ic('plus')}<span>${esc(p.name)}</span><small>${esc(R.chatScheduleLabel(p.days, p.time))}</small></button>`).join('');
+    const presets = list.length >= AUTO_MAX ? '' : autoPresets().filter(p => !have.has(p.prompt)).slice(0, 4).map(p => `<button class="hm-chip" data-act="autoPreset" data-v="${esc(p.id)}" title="${esc(R.chatScheduleLabel(p.days, p.time))}에 “${esc(p.prompt)}” 실행">${ic('plus')}<span>${esc(p.name)}</span><small>${esc(R.chatScheduleLabel(p.days, p.time))}</small></button>`).join('');
     const bulkBtn = list.length > 1 ? `<div class="hm-auto-bulk"><span class="hm-auto-pk">등록된 규칙 (${list.length}/${AUTO_MAX})</span><button type="button" class="auto-dp" data-act="autoToggleAll" data-v="${onCount ? 'off' : 'on'}">${onCount ? '모두 끄기' : '모두 켜기'}</button></div>` : '';
     const panel = open ? `<div class="hm-auto-panel">${bulkBtn}${rows ? `<ul class="hm-auto-l">${rows}</ul>` : '<p class="hm-empty">정해 둔 시각에 비서가 먼저 조회해 대화창에 올려 둡니다.</p>'}${presets ? `<div class="hm-auto-p-wrap"><span class="hm-auto-pk">빠른 추가</span><div class="hm-auto-p">${presets}</div></div>` : ''}</div>` : '';
     const kpi = `<div class="hm-auto-kpi"><div class="hm-ak"><span>다음 실행</span><b>${nextRun ? `${esc(nextRun.name)} · ${esc(nextRun.nx.label)}` : '예정된 실행 없음'}</b></div><div class="hm-ak"><span>최근 시도</span><b>${recent ? `${esc(recent.name)} · ${esc(ranAt(recent))}` : '실행 이력 없음'}</b></div></div>`;
     return `<section class="hm-card hm-autos" aria-label="자동화"><div class="hm-card-h"><h3 class="hm-card-k">자동화</h3><span class="hm-auto-stat${onCount ? ' on' : ''}">${list.length ? `켜짐 ${onCount}/${list.length}` : '없음'}</span><button class="hm-auto-add" data-act="autoNew" title="새 자동화 만들기">${ic('plus')}<span>만들기</span></button></div>${kpi}<button type="button" class="hm-auto-tog${open ? ' open' : ''}" data-act="autoManageToggle" aria-expanded="${open}"><span class="hm-auto-tog-l">${ic('gear')}<span>자동화 관리</span><em class="hm-auto-cnt">${list.length}</em></span><span class="hm-auto-tog-r"><span>${open ? '접기' : '열기'}</span><span class="hm-auto-chev" aria-hidden="true">▾</span></span></button>${panel}${autoFormHtml()}<p class="hm-note">한국 시간 기준 · 탭 열림 및 로그인 유지 시 실행됩니다.</p></section>`;
   }
   HOME_ACTS.autoManageToggle = () => { S.autoManageOpen = !S.autoManageOpen; autoCardRefresh(); };
-  HOME_ACTS.autoPreset = async (el, v) => { const p = AUTO_PRESETS.find(x => x.id === v); if (!p) return; const r = await autoAdd(p); toast(r.text); autoCardRefresh(); };
+  HOME_ACTS.autoPreset = async (el, v) => { const p = autoPresets().find(x => x.id === v); if (!p) return; const r = await autoAdd(p); toast(r.text); autoCardRefresh(); };
   HOME_ACTS.autoToggle = async (el, v) => {
     const owner = currentKey, initial = autoList().find(x => x.id === v); if (!initial) return;
     const signature = autoSignature(initial);
@@ -207,7 +210,7 @@
     const f = S.autoForm;
     if (!f || f.owner !== currentKey || !autoOwner(f.owner)) return '';
     const chk = autoChkText(f.prompt);
-    const chips = AUTO_PRESETS.slice(0, 5).map(p => `<button type="button" class="auto-qchip" data-act="autoFillPreset" data-v="${esc(p.id)}">${esc(p.name)}</button>`).join('');
+    const chips = autoPresets().slice(0, 5).map(p => `<button type="button" class="auto-qchip" data-act="autoFillPreset" data-v="${esc(p.id)}">${esc(p.name)}</button>`).join('');
     return `<div class="auto-form" role="group" aria-label="자동화 ${f.id ? '수정' : '추가'}"><div class="auto-form-h"><h4>자동화 ${f.id ? '수정' : '추가'}</h4><span class="auto-form-tz">한국 시간 기준</span></div><div class="auto-qchips">${chips}</div><label>이름<input id="autoName" maxlength="24" value="${esc(f.name)}" placeholder="예: 아침 브리핑"></label><label>실행할 조회 문장<input id="autoPrompt" maxlength="120" value="${esc(f.prompt)}" placeholder="예: 안 읽은 메일 보여줘"><small id="autoChk" class="auto-chk ${chk.cls}">${esc(chk.text)}</small></label><div class="auto-row"><label>실행 시각 (한국 시간)<input id="autoTime" type="time" value="${esc(f.time)}"></label><div class="auto-day-pre"><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="1,2,3,4,5">평일</button><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="0,1,2,3,4,5,6">매일</button><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="1">매주 월</button></div></div><fieldset><legend>반복 요일</legend><div class="auto-days">${['일','월','화','수','목','금','토'].map((day, i) => `<label class="${f.days.includes(i) ? 'on' : ''}"><input type="checkbox" name="autoDay" value="${i}" ${f.days.includes(i) ? 'checked' : ''}><span>${day}</span></label>`).join('')}</div></fieldset><p>조회·브리핑만 실행합니다. 지난 시각은 다음 주기부터 실행합니다.</p><p id="autoError" role="alert">${esc(f.error || '')}</p><div class="auto-form-actions"><button type="button" class="auto-save ch-btn-chic" data-act="autoFormSave">저장</button><button type="button" class="auto-cancel" data-act="autoFormCancel">취소</button></div></div>`;
   }
   function autoFormInput(t) {
@@ -223,7 +226,7 @@
     f.error = '';
   }
   HOME_ACTS.autoFillPreset = (el, v) => {
-    const f = S.autoForm, p = AUTO_PRESETS.find(x => x.id === v);
+    const f = S.autoForm, p = autoPresets().find(x => x.id === v);
     if (!f || !p || !autoOwner(f.owner)) return;
     f.name = p.name; f.prompt = p.prompt; f.time = p.time; f.days = [...p.days]; f.error = '';
     autoCardRefresh();

@@ -11,6 +11,11 @@
   ];
   // 메뉴에 따로 두지 않고 상위 화면 안의 탭으로 들어가는 화면(기능과 화면 id는 그대로, 메뉴만 합침). 옛 주소(gw-view)·비서 open_view도 이 표로 새 메뉴 안에서 열린다.
   const VIEW_PARENT = {mail: 'approval', notifications: 'approval', mytodo: 'today', board: 'today', resource: 'calendar', gcal: 'calendar', gsync: 'settings', docs: 'search', people: 'search', overview: 'report'};
+  // 시작 화면: 이 페이지에서 처음 열 때만 적용한다(이미 열어 쓰던 화면은 그대로). 고른 화면이 없어졌거나 막혔으면 홈.
+  function startViewPick() {
+    let v = S.settings.startView; if (v === 'last') v = store.get('lastView', 'home');
+    return v && v !== 'home' && VIEWS.some(x => x.id === v) && viewAvailable(v) ? v : '';
+  }
   const navView = () => VIEW_PARENT[S.view] || S.view;
   const viewUrl = v => { const url = new URL(location.href); url.searchParams.set('gw-view', v); return url.href; };
   const linkedView = () => VIEWS.find(v => v.id === new URLSearchParams(location.search).get('gw-view'))?.id;
@@ -38,7 +43,6 @@
     return '';
   }
   // Charts: shown on big screens, folded on laptops unless the user chose otherwise.
-  const showCharts = () => S.settings.showCharts ?? (window.innerHeight >= 860 && window.innerWidth >= 1500);
   // v1.10.0: 메뉴를 다시 그리면 키보드 포커스가 사라져 화면낭독기 사용자가 위치를 잃었다. 같은 메뉴로 포커스를 돌려 주고, 바뀐 화면 이름을 읽어 준다.
   // v1.21.1: 화면에 새로 들어올 때의 기본값. 일정·예약은 이번 달과 오늘 날짜를 고른 상태로 연다.
   // v1.50: 결재·문서유통은 처리할 문서가 있는 대기 탭(결재 대기부터)을 먼저 열고, 처리할 문서가 하나도 없을 때만 '내 상신문서'를 연다(vApproval).
@@ -62,6 +66,7 @@
       if (typeof carrySearchInputs === 'function') carrySearchInputs(S.view, v);
     }
     S.view = v; S.multi.clear(); S.pane.expanded = false;
+    if (S.settings.startView === 'last' && changed) store.set('lastView', v);
     writeViewUrl(v);
     render();
     const mm = $('#main'); if (mm) mm.scrollTop = 0;

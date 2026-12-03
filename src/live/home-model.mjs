@@ -254,3 +254,26 @@ export function homeLeaveMonths(history = [], year = '', today = '') {
   const max = Math.max(1, ...months.map(x => x.done + x.planned + x.pending));
   return {months, max, next, any: months.some(x => x.done + x.planned + x.pending > 0)};
 }
+
+// ---- v1.53.0 개인화: 시작 화면·홈 구성·근무시간 -------------------------------------------------
+export const HOME_START_VIEWS = ['home', 'today', 'calendar', 'attendance', 'budget', 'approval', 'last'];
+/** 홈에서 끌 수 있는 구역. 먼저 할 일과 오늘 현황은 홈의 뼈대라 끌 수 없다. */
+export const HOME_CARDS = [['signals', '챙겨 둘 것'], ['budget', '예산 집행률'], ['today', '오늘 일정 띠'], ['resources', '오늘 자원 예약'], ['leave', '잔여 연차'], ['chat', '비서에게 묻기']];
+/** 근무시간 설정(HH:MM)을 검증해 돌려준다. 형식이 틀리거나 종료가 시작보다 이르면 기본 09:00~18:00. */
+export function homeWorkHours(st = {}) {
+  const ok = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v), m = v => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));
+  const s = st && ok(st.workStart) ? st.workStart : '09:00', e = st && ok(st.workEnd) ? st.workEnd : '18:00';
+  return m(e) - m(s) >= 60 ? {start: s, end: e, startMin: m(s), endMin: m(e), custom: s !== '09:00' || e !== '18:00'} : {start: '09:00', end: '18:00', startMin: 540, endMin: 1080, custom: false};
+}
+/** 숨긴 홈 구역 id 목록(알려진 id만, 중복 제거). */
+export function homeHiddenCards(st = {}) {
+  const ids = new Set(HOME_CARDS.map(c => c[0]));
+  return [...new Set(Array.isArray(st && st.homeHide) ? st.homeHide.filter(x => ids.has(x)) : [])];
+}
+/** 추천 질문 맨 앞에 둘 시간대 질문: 퇴근 1시간 전부터 퇴근 점검, 출근 후 2시간까지 아침 브리핑. 근무일이 아니면 없음. */
+export function homeTimedQuestion(nowMin, wh, workday = true) {
+  if (!workday || !Number.isFinite(nowMin) || !wh) return '';
+  if (nowMin >= wh.endMin - 60 && nowMin < wh.endMin + 120) return '퇴근 전 점검해줘';
+  if (nowMin >= wh.startMin - 30 && nowMin < wh.startMin + 120) return '아침 브리핑 해줘';
+  return '';
+}

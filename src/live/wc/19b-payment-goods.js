@@ -140,7 +140,6 @@
     const steps = await fillDraft(f, {title, meta});
     showDraftReport(title, steps, ['계획서 없이 작성했습니다. 참조문서는 직접 지정하고, 기록물철은 지난 문서로 추정한 값이니 확인하세요.', '물품 내역·금액은 양식의 표에 직접 입력하세요.']);
   }
-  const startGoodsDraft = goodsPickPlan;
 
   // 메뉴/콘솔/버튼에서 부르는 진입점
   function autoStartDraft(type) {
