@@ -205,6 +205,8 @@
     return true;
   }
   const DEFAULT_SETTINGS = {refreshMin: 5, notify: false, budget: [], urgentWords: [], mailCount: 100, days: 14, fontSize: 'm', theme: 'light', paneWidth: 560, beginner: true, tourDone: false, singleKeyShortcuts: true, startView: 'home', density: 'normal', homeHide: [], workStart: '09:00', workEnd: '18:00', attBinders: []};
+  // v1.61: 알림 받는 시간(설정). 'work'이면 근무일 근무시간에만 바탕화면 알림을 보낸다.
+  const notifyOk = kind => { if (kind && S.settings && Array.isArray(S.settings.notifyOff) && S.settings.notifyOff.includes(kind)) return false; if (!S.settings || S.settings.notifyHours !== 'work') return true; const k = R.kstNow(new Date()), dow = new Date(k.date + 'T00:00:00Z').getUTCDay(), m = k.hh * 60 + k.mm, w = R.homeWorkHours(S.settings); return dow !== 0 && dow !== 6 && m >= w.startMin && m < w.endMin; };
   const workHours = () => R.homeWorkHours(S.settings), homeOff = id => R.homeHiddenCards(S.settings).includes(id);
   const migrateTodos = list => (Array.isArray(list) ? list : []).map((t, i) => ({id: t.id || `t${t.at || 0}_${i}`, title: t.title, due: t.due || '', status: t.status || (t.done ? 'done' : 'todo'), source: t.source || '', key: t.key || '', url: t.url || '', at: t.at || Date.now()}));
   const S = {
