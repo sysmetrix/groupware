@@ -4,18 +4,40 @@
 // 기준(사용자 확정):
 //  - 주차는 월~일. 목요일이 그 달에 있는 주를 그 달의 주차로 센다(11월 = 11/2~11/8 … 11/23~11/29).
 //  - 평일(주말·공휴일 제외) 하루 8시간(09:00~18:00, 점심 1시간 제외). 출장·교육은 정상근무, 휴가·외출·조퇴는 그 시간만큼 뺀다.
-//  - 신청서(결재 완료) 기준으로 센다. 지문은 보지 않는다: 평일 출근 지문이 없어도, 퇴근 지문만 있어도(없어도) 승인된 연장근무는 인정한다.
-//  - 근무일대체(휴일대체근무)한 날은 정상근무가 아니라 휴일근무로 센다.
-//  - 출퇴근 지문이 하루 종일 하나도 없는 연장·휴일근무·근무일대체 신청일은 사용자가 '현지출퇴근(근무함)'/'근무 안 함'을 골라 표시한다(marks). 근무 안 함이면 그 신청 시간은 세지 않고, 아직 고르지 않았으면 신청대로 세되 확인 대상(checks)으로 알린다.
+//  - 신청서(결재 완료) 기준으로 센다. 정상근무는 지문을 보지 않는다(평소 평일은 지문이 없어도 8시간).
+//  - 휴일근무(시간) 칸은 근무일대체(휴일대체근무 = 휴일근무명령)만 신청 시간대로 센다.
+//  - 초과근무(시간) 칸은 시간외근무신청(연장·휴일·조기근무, 보상 포함) 전부다. 주말·공휴일·그룹웨어 휴일이어도 초과근무로 센다.
+//    · 평일 연장근무: 신청 시작 ~ min(신청 종료, 퇴근 지문). 출근 지문은 보지 않는다.
+//    · 평일 조기근무: max(신청 시작, 출근 지문) ~ 신청 종료. 퇴근 지문은 보지 않는다.
+//    · 쉬는 날(주말·공휴일·그룹웨어 휴일): max(신청 시작, 출근 지문) ~ min(신청 종료, 퇴근 지문).
+//  - 필요한 지문이 빠진 지난 날은 사용자가 '현지출퇴근(근무함)'/'근무 안 함'을 골라 표시한다(marks). 근무함이면 신청대로, 근무 안 함이면 세지 않고,
+//    아직 고르지 않았으면 신청대로 세되 확인 대상(checks)으로 알린다. 근무일대체는 출퇴근 지문이 둘 다 없을 때만 확인한다.
+//  - 오늘·앞날은 지문이 아직 다 없으므로 필요한 지문이 없으면 신청 시간을 예정치로 센다. 지문을 조회하지 못한 날도 신청대로 센다.
 //  - 시간은 신청서처럼 점심(12~13시)을 빼고 정시간 단위로 내림한다(13:30~18:00 → 4시간).
-export const WORK_HOURS_VERSION = 1;
+export const WORK_HOURS_VERSION = 2;
 
 const whMin = t => { const m = /^(\d{1,2}):?(\d{2})$/.exec(String(t || '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const whSpanHours = (a, b) => (b > a ? Math.floor((b - a - Math.max(0, Math.min(b, 780) - Math.max(a, 720))) / 60) : 0);
 function whHours(time, fallback = 0) {
   const [a, b] = String(time || '').split('~').map(x => whMin(x));
   if (a == null || b == null || b <= a) return fallback;
-  const lunch = Math.max(0, Math.min(b, 780) - Math.max(a, 720));
-  return Math.floor((b - a - lunch) / 60);
+  return whSpanHours(a, b);
+}
+const whHm = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+/**
+ * 시간외근무 1건의 인정 시간. 지문으로 신청 시간을 줄일 뿐 늘리지 않는다.
+ * @returns {{hours:number, applied:number, need:string, missing:string, span:string}} need: 확인하는 지문('come'|'leave'|'both'), missing: 빠진 지문 이름('' | '출근' | '퇴근' | '출퇴근')
+ */
+function whOtHours(x, rest, pu) {
+  const applied = whHours(x.time, 0);
+  const [a, b] = String(x.time || '').split('~').map(t => whMin(t));
+  const need = rest ? 'both' : /조기근무/.test(x.item) ? 'come' : 'leave';
+  if (a == null || b == null || b <= a || !pu) return {hours: applied, applied, need, missing: '', span: ''};
+  const come = whMin(pu.come), leave = whMin(pu.leave);
+  const noCome = need !== 'leave' && come == null, noLeave = need !== 'come' && leave == null;
+  if (noCome || noLeave) return {hours: applied, applied, need, missing: noCome && noLeave ? '출퇴근' : noCome ? '출근' : '퇴근', span: ''};
+  const s = need === 'leave' ? a : Math.max(a, come), e = need === 'come' ? b : Math.min(b, leave);
+  return {hours: whSpanHours(s, e), applied, need, missing: '', span: e > s ? `${whHm(s)}~${whHm(e)}` : ''};
 }
 const whDow = d8 => new Date(Date.UTC(+d8.slice(0, 4), +d8.slice(4, 6) - 1, +d8.slice(6, 8))).getUTCDay();
 const whAdd = (d8, n) => { const d = new Date(Date.UTC(+d8.slice(0, 4), +d8.slice(4, 6) - 1, +d8.slice(6, 8) + n)); return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`; };
@@ -61,27 +83,33 @@ export function workHoursMonth({month, infosOf, rows = [], holidays = [], today 
       const rest = dow === 0 || dow === 6 || off.has(day);
       dd.rest = rest && !ok.some(x => /근무일대체|휴일대체/.test(x.item));
       let deduct = 0;
-      const otish = ok.filter(x => x === swap || /휴일근무|연장근무|조기근무|시간외/.test(x.item));
-      let skip = false;
-      if (otish.length && typeof punchOf === 'function' && (!today || day < today)) {
-        const pu = punchOf(day);
-        if (pu && !pu.come && !pu.leave) { // 출퇴근 지문이 하나도 없다: 현지출퇴근인지 근무 안 함인지 사용자가 표시한다
-          const mark = marks && (marks[day] === 'onsite' || marks[day] === 'none') ? marks[day] : '';
-          checks.push({date: day, items: otish.map(x => (x === swap ? '근무일대체' : x.item) + (x.time ? ' ' + x.time : '')), hours: otish.reduce((s, x) => s + whHours(x.time, x === swap ? 8 : 0), 0), mark});
-          skip = mark === 'none';
-        }
-      }
-      if (swap && !skip) dd.hol += whHours(swap.time, 8); // 근무일대체 → 휴일근무
-      if (swap) dd.tags.push(skip ? '근무일대체(근무 안 함)' : '근무일대체');
+      const isOt = x => x !== swap && /휴일근무|연장근무|조기근무|시간외/.test(x.item);
+      const past = !today || day < today;
+      const pu = typeof punchOf === 'function' ? punchOf(day) : null;
+      // 시간외근무별 인정 시간(지문 반영). 쉬는 날이어도 근무일대체가 아닌 날이면 출퇴근을 모두 본다
+      const otRes = new Map(ok.filter(isOt).map(x => [x, whOtHours(x, dd.rest, pu)]));
+      // 지난 날인데 필요한 지문이 빠진 신청은 사용자가 근무함/근무 안 함을 고른다. 근무일대체는 출퇴근 지문이 하나도 없을 때만
+      const swapMiss = !!(swap && pu && !pu.come && !pu.leave);
+      const flagged = past && pu ? [...(swapMiss ? [swap] : []), ...ok.filter(x => isOt(x) && otRes.get(x).missing)] : [];
+      const mark = flagged.length && marks && (marks[day] === 'onsite' || marks[day] === 'none') ? marks[day] : '';
+      if (flagged.length) checks.push({date: day, items: flagged.map(x => (x === swap ? '근무일대체' : x.item) + (x.time ? ' ' + x.time : '') + (x === swap ? '' : ` (${otRes.get(x).missing} 지문 없음)`)), hours: flagged.reduce((s, x) => s + (x === swap ? whHours(x.time, 8) : otRes.get(x).applied), 0), mark});
+      const skip = mark === 'none';
+      const swapSkip = skip && flagged.includes(swap);
+      if (swap && !swapSkip) dd.hol += whHours(swap.time, 8); // 근무일대체(휴일근무명령) → 휴일근무
+      if (swap) dd.tags.push(swapSkip ? '근무일대체(근무 안 함)' : '근무일대체');
       for (const x of ok) {
         const h = whHours(x.time, 0);
         if (swap && (x === swap || /휴일근무/.test(x.item))) continue;
+        if (skip && flagged.includes(x)) { dd.tags.push(`${x.item}(근무 안 함)`); continue; }
+        if (isOt(x)) { // 시간외근무신청은 평일·쉬는 날 모두 초과근무
+          const o = otRes.get(x), oh = o.missing ? o.applied : o.hours;
+          dd.ot += oh;
+          dd.tags.push(`${x.item} ${oh}h` + (o.missing ? (past ? `(${o.missing} 지문 없음·신청대로)` : '(예정)') : oh !== o.applied ? `(신청 ${o.applied}h, 지문 ${o.span || '겹침 없음'})` : ''));
+          continue;
+        }
         const tag = x.item + (h && h < 8 ? ` ${h}h` : '');
-        if (skip && otish.includes(x)) { dd.tags.push(`${x.item}(근무 안 함)`); continue; }
         dd.tags.push(tag);
-        if (/휴일근무/.test(x.item)) dd.hol += h;
-        else if (/연장근무|조기근무|시간외/.test(x.item)) dd.ot += h; // 지문(출근·퇴근) 없이도 승인된 신청은 인정
-        else if (/당직/.test(x.item)) dd.duty += h;
+        if (/당직/.test(x.item)) dd.duty += h;
         else if (/프리데이|해피데이/.test(x.item)) { dd.etc += h || 8; deduct += h || 8; }
         else if (LEAVE.test(x.item)) deduct += h || 8;
       }

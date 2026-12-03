@@ -1,6 +1,7 @@
 // GW 비서 · 월별 주차 근무시간 표 (근태 달력 바로 아래)
 // 계산은 R.workHoursMonth(work-hours.mjs), 엑셀은 R.workHoursXlsx(work-hours-xlsx.mjs)에 있고 여기서는 그리기·내려받기만 한다.
-// 기준: 결재 완료된 신청서(출장·휴가·외출·연장·휴일근무·근무일대체). 지문은 보지 않는다(연장근무는 출근 지문 없이 퇴근만 있어도, 없어도 인정).
+// 기준: 결재 완료된 신청서(출장·휴가·외출·연장·휴일근무·근무일대체). 휴일근무 칸은 근무일대체만, 시간외근무신청은 쉬는 날이어도 초과근무 칸.
+// 시간외는 지문으로 신청 시간을 줄인다(평일 연장 = 퇴근 지문, 조기 = 출근 지문, 쉬는 날 = 출퇴근 지문). 자세한 식은 work-hours.mjs 머리말.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
   function workHoursCalc(month, opt = {}) {
@@ -55,11 +56,12 @@
       return `<div class="wh-wk${open ? ' open' : ''}"><button class="wh-row" data-act="whWeek" data-v="${esc(w.range)}" aria-expanded="${open}" aria-label="${w.label} ${esc(w.range)} 합계 ${w.total}시간, 눌러서 일별 보기"><span class="wh-name"><b>${w.label}</b><small>${esc(w.range)}</small>${w.total > 52 ? '<span class="wh-warn" title="주 52시간(소정 40 + 연장 12)을 넘었습니다">52h 초과</span>' : ''}</span><span class="wh-track"><span class="wh-bar" style="width:${(w.total / scale * 100).toFixed(1)}%">${whSegs(w) || '<span class="muted">-</span>'}</span><span class="wh-ref" style="left:${(40 / scale * 100).toFixed(1)}%"></span></span><span class="wh-sum"><b>${w.total || '-'}</b><small>시간</small></span><span class="wh-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>${nums ? `<div class="wh-nums">${nums}</div>` : ''}${open ? `<div class="wh-days">${w.days.map(whDayHtml).join('')}</div>` : ''}</div>`;
     }).join('');
     const markBtn = (k, m, n) => `<button class="${k.mark === m ? 'on' : ''}" data-act="whMark" data-d="${k.date}" data-v="${m}" aria-pressed="${k.mark === m}">${n}</button>`;
-    const checks = r.checks.length ? `<div class="wh-check" role="group" aria-label="출퇴근 지문이 없는 신청일"><div class="wh-ck-h"><b>출퇴근 지문이 없는 신청일 ${r.checks.length}건</b>${tip('현지출퇴근으로 근무했으면 ‘근무함’, 근무하지 않았으면 ‘근무 안 함’을 고르세요.\n‘근무 안 함’은 표에서 뺍니다. 고르기 전에는 신청대로 셉니다.', 'l')}</div>${r.checks.map(k => `<div class="wh-ck"><span class="wh-ckd">${Number(k.date.slice(4, 6))}/${Number(k.date.slice(6, 8))}(${WH_DOW[new Date(+k.date.slice(0, 4), +k.date.slice(4, 6) - 1, +k.date.slice(6, 8)).getDay()]})</span><span class="wh-cki">${esc(k.items.join(', '))} · ${k.hours}시간</span><span class="wh-tog">${markBtn(k, 'onsite', '근무함(현지출퇴근)')}${markBtn(k, 'none', '근무 안 함')}</span>${k.mark ? '' : '<small class="wh-unk">미확인</small>'}</div>`).join('')}</div>` : '';
+    const checks = r.checks.length ? `<div class="wh-check" role="group" aria-label="지문이 빠진 신청일"><div class="wh-ck-h"><b>지문이 빠진 신청일 ${r.checks.length}건</b>${tip('시간을 세는 데 필요한 출근·퇴근 지문이 없는 날입니다.\n현지출퇴근으로 근무했으면 ‘근무함’(신청대로 인정), 근무하지 않았으면 ‘근무 안 함’을 고르세요.\n‘근무 안 함’은 표에서 뺍니다. 고르기 전에는 신청대로 셉니다.', 'l')}</div>${r.checks.map(k => `<div class="wh-ck"><span class="wh-ckd">${Number(k.date.slice(4, 6))}/${Number(k.date.slice(6, 8))}(${WH_DOW[new Date(+k.date.slice(0, 4), +k.date.slice(4, 6) - 1, +k.date.slice(6, 8)).getDay()]})</span><span class="wh-cki">${esc(k.items.join(', '))} · ${k.hours}시간</span><span class="wh-tog">${markBtn(k, 'onsite', '근무함(현지출퇴근)')}${markBtn(k, 'none', '근무 안 함')}</span>${k.mark ? '' : '<small class="wh-unk">미확인</small>'}</div>`).join('')}</div>` : '';
     const notes = [
-      '평소 근무하는 평일은 출퇴근 지문이 없어도 정상근무 8시간으로 셉니다. 지문은 연장·휴일근무·근무일대체 신청일을 확인할 때만 봅니다.',
+      '평소 근무하는 평일은 출퇴근 지문이 없어도 정상근무 8시간으로 셉니다.',
       '결재 완료된 신청서 기준입니다. 주말·공휴일을 빼고 평일 하루 8시간으로 세며, 출장·교육은 정상근무, 휴가·외출은 그 시간만큼 뺍니다.',
-      '연장근무는 출근 지문 없이 퇴근 지문만 있거나 지문이 없어도 신청대로 인정합니다. 근무일대체한 날은 휴일근무로 셉니다.',
+      '휴일근무는 근무일대체(휴일근무명령)만 셉니다. 시간외근무 신청은 주말·공휴일이어도 초과근무로 셉니다.',
+      '초과근무는 신청 시간 안에서 지문만큼 인정합니다. 평일 연장은 퇴근 지문까지, 조기근무는 출근 지문부터, 주말·공휴일은 출근~퇴근 지문 사이입니다. 점심을 빼고 1시간 단위로 내립니다.',
       r.pending ? `결재 전(또는 확인 필요) 신청 ${r.pending}건은 뺐습니다.` : '',
       r.estimated ? '오늘 이후 날짜는 평일·신청 기준 예정치입니다.' : '',
       month + '01' < cutoff ? '신청 조회 범위(최근 150일)를 벗어난 달은 값이 비어 있을 수 있습니다.' : '',
