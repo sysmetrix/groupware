@@ -94,7 +94,7 @@ export function chatExtractName(text) {
   // 직함 뒤의 "님"까지 한 덩어리로 읽는다("한지우 팀장님 오늘 …"에서 "팀장님"을 이름으로 잡지 않게).
   const re = /([가-힣]{2,4})\s*(?:(?:팀장|실장|과장|대리|주임|센터장|선생|주무관|부장|차장|국장)?님?|씨)?\s*(?:은|는|이|가|의)?\s*(?:언제|출장|휴가|연차|교육|오늘|내일|모레|이번|다음|자리|어디|있어|있나|계셔|근태|일정)/g;
   let m;
-  while ((m = re.exec(t))) { const n = m[1]; if (!CH_STOP.has(n) && !/^(무슨|어떤|무엇|누구|언제|이번|다음)/.test(n) && !/요일$/.test(n) && !CH_TITLE_ONLY.test(n)) return n; }
+  while ((m = re.exec(t))) { const n = m[1]; if (!CH_STOP.has(n) && !/^(무슨|어떤|무엇|누구|언제|이번|다음)/.test(n) && !/요일$/.test(n) && !/^(?:시까지|시에|시부터|시쯤|까지)$/.test(n) && !CH_TITLE_ONLY.test(n)) return n; }
   return '';
 }
 const CH_TITLE_ONLY = /^(?:팀장|실장|과장|대리|주임|센터장|선생|주무관|부장|차장|국장)님?$|^(?:문서|메일|결재|공문|보고서?|자료|파일|서류)$/;
@@ -298,7 +298,9 @@ export function chatIntent(text, now = new Date(), _nested = false) {
   if (/(공유|전달|알리|안내)\S*\s*(?:하는|할|하기|용)?\s*(?:메일|문구|글|공지)/.test(t) && /(써|작성|만들|보내|초안)/.test(t) && !/(답장|회신)/.test(t)) return make('write_text', {kind: 'share'});
   // v1.8.0: 이름으로 열기, 공지 번호로 열기, 이번 주 근무시간, 여러 날 휴가, 행사 날짜, 다시 알려 줘
   if (/(메일|문서|공문|결재)\S*\s*(?:좀\s*)?(?:열어|띄워|펼쳐)/.test(t)) { const q = t.replace(/(메일|문서|공문|결재문서|결재)\S*|(?:좀\s*)?(?:열어|띄워|펼쳐)\S*|[?.!]/g, ' ').replace(/\s+/g, ' ').trim(); if (q.length >= 2 && !/^(\d+\s*번|첫|두|세|그|이)/.test(q)) return make('open_item', {query: q, kind: /(문서|공문|결재)/.test(t) ? 'doc' : 'mail'}); }
-  if ((CH_WORK_HM.test(t) && /(이번\s*주|금주)/.test(t) || /\d{2}\s*시간\s*(?:을|이)?\s*(?:넘|초과|채)/.test(t) && /(주|근무|일)/.test(t)) && !/(신청|올려)/.test(t) && !chatMentionsOther(t)) return make('get_work_hours', {week: true});
+  if (/(주당\s*근무\s*시간|근무\s*시간\s*표)/.test(t) && /(표|엑셀|내려|다운|양식|만들|작성|보여|열어)/.test(t) && !/(신청|올려)/.test(t) && !chatMentionsOther(t)) return make('open_view', {view: 'attendance'});
+  if (/(지난|저번)\s*주/.test(t) && /(근무\s*시간|근로\s*시간|몇\s*시간\s*(?:일|근무))/.test(t) && !/(신청|올려|예정|계획)/.test(t) && !chatMentionsOther(t)) return make('get_work_hours', {week: true, last: true});
+  if ((CH_WORK_HM.test(t) && /(이번\s*주|금주|지난\s*주|저번\s*주)/.test(t) || /\d{2}\s*시간\s*(?:을|이)?\s*(?:넘|초과|채)/.test(t) && /(주|근무|일)/.test(t)) && !/(신청|올려)/.test(t) && !chatMentionsOther(t)) return make('get_work_hours', {week: true, ...(/(지난|저번)\s*주/.test(t) ? {last: true} : {})});
   // "다음 주 목금", "이번 주 화~목" → 그 요일들의 처음과 끝
   const wspan = (() => { const mw = t.match(/(다음|이번|다다음)\s*주\s*([월화수목금]{2,5})(?:요일)?/) || t.match(/(다음|이번|다다음)\s*주\s*([월화수목금])\s*[~\-부터]+\s*([월화수목금])/); if (!mw) return null; const k = chKst(now), mon = chUtc(k.y, k.m, k.d) - ((k.dow + 6) % 7) * 864e5 + {다음: 7, 이번: 0, 다다음: 14}[mw[1]] * 864e5, idx = ch => '월화수목금'.indexOf(ch); return {date: chIso(mon + idx(mw[2][0]) * 864e5), end: chIso(mon + idx(mw[3] || mw[2].slice(-1)) * 864e5)}; })();
   if (wspan && /(연차|휴가|반차)/.test(t) && /(써도|쓸\s*수|내도|가능|괜찮|될까|되나|돼)/.test(t)) return make('check_leave_day', {...wspan, amount: /반반차/.test(t) ? 'quarter' : /반차/.test(t) ? 'half' : 'full'});
@@ -341,6 +343,7 @@ export function chatIntent(text, now = new Date(), _nested = false) {
   { const kw = (t.match(/(회의|미팅|약속|교육|행사|면담|간담회|워크숍|출장|외근)\s*(?:이|가|은|는)?\s*(?:있어|있나|있니|있어요|있습니까|있을까|잡혀|있는지)/) || [])[1];
     if (kw && !/(누구|누가|몇\s*명|부서|직원)/.test(t)) { const d0 = dt ? dt.date : chIso(chUtc(chKst(now).y, chKst(now).m, chKst(now).d)); return make('get_schedule', {date: d0, days: dt && dt.end ? Math.round((Date.parse(dt.end) - Date.parse(dt.date)) / 864e5) + 1 : 1, kw, ...(/(오전|아침)/.test(t) ? {part: 'am'} : /(오후|저녁)/.test(t) ? {part: 'pm'} : {})}); } }
   if (/(선생님들|직원들|팀원들|부서원들?|다들|사람들)/.test(t) && /(휴가|출장|교육|일정|부재|자리)/.test(t) && !/(명단|신청)/.test(t)) { const d0 = dt ? dt.date : chIso(chUtc(chKst(now).y, chKst(now).m, chKst(now).d)); return make('get_staff_status', {date: d0, days: dt && dt.end ? Math.round((Date.parse(dt.end) - Date.parse(dt.date)) / 864e5) + 1 : dt ? 1 : 7, ...(/출장|외근/.test(t) ? {kind: 'trip'} : /교육/.test(t) ? {kind: 'edu'} : /휴가|연차|반차/.test(t) ? {kind: 'leave'} : {})}); }
+  if (dt && /(몇\s*시|어디)/.test(t) && /(가야|가면|가나|나가야|도착|출발)/.test(t) && !/(신청|등록|예약|휴가|연차|퇴근|출근)/.test(t)) return make('get_schedule', {date: dt.date, days: 1});
   if (/(오전|오후|아침|저녁)\s*(?:에|엔|에는)?\s*(?:뭐|무슨|일정|있|할)/.test(t) && !/(신청|등록|예약|반차|외출)/.test(t)) return make('get_schedule', {date: dt ? dt.date : chIso(chUtc(chKst(now).y, chKst(now).m, chKst(now).d)), days: 1, part: /오전|아침/.test(t) ? 'am' : 'pm'});
   if (/(일정|회의|미팅|약속|면담|간담회|워크숍)/.test(t) && /(잡아|등록해|등록\s*좀|추가해|넣어\s*줘|만들어\s*줘|올려\s*줘)/.test(t) && !/(회의실|차량|자원|휴가|연차|출장|시간외|할\s*일|todo)/i.test(t)) return make('prepare_schedule', chatScheduleRequest(t, now));
   if (!_nested) { const cp = chatCompound(t, now); if (cp) return make('multi_read', {steps: cp}); }
@@ -482,7 +485,8 @@ export function chatIntent(text, now = new Date(), _nested = false) {
   if (/(남은 연차|연차 ?잔여|잔여 ?연차|연차 몇|내 근태|출근|퇴근|지문|근태 확인|내 휴가)/.test(t)) return make('get_my_attendance', {month: dt ? dt.date.slice(0, 7) : ''});
   if (/(마감|기한)/.test(t) && /(언제|알려|보여|조회|목록|기한|마감)/.test(t) && !/(신청|등록|추가|변경|삭제)/.test(t)) {
     const wk = t.match(/(\d+)\s*주/), day = t.match(/(\d+)\s*일/);
-    const days = wk ? Math.min(Number(wk[1]) * 7, 90) : day ? Math.min(Number(day[1]), 90) : /이번\s*주/.test(t) ? 7 : 14;
+    const mo = t.match(/(\d{1,2})\s*월\s*(?:안|중|까지|마감|기한)/), k0 = chKst(now), monthDays = mo && Number(mo[1]) >= 1 && Number(mo[1]) <= 12 ? (() => { const y = Number(mo[1]) < k0.m ? k0.y + 1 : k0.y, end = chUtc(y, Number(mo[1]) + 1, 0); return Math.min(Math.round((end - chUtc(k0.y, k0.m, k0.d)) / 864e5) + 1, 90); })() : 0;
+    const days = monthDays || (wk ? Math.min(Number(wk[1]) * 7, 90) : day ? Math.min(Number(day[1]), 90) : /이번\s*주/.test(t) ? 7 : 14);
     return make('list_deadlines', {days, include_overdue: /지난|지났|초과|밀린/.test(t), limit: 10});
   }
   if (/(뭐\s*부터|무엇\s*부터|뭘\s*먼저|뭐\s*먼저|무엇을?\s*먼저|먼저\s*(?:해야|할|처리|챙길)|우선\s*순위|(?:제일|가장)\s*(?:중요|급|먼저)|어떤\s*(?:것|거|일)\s*부터|맨\s*먼저|챙겨야\s*할)/.test(t) && !doAct && !/(메일|결재|공지)\s*(?:목록|보여)/.test(t)) return make('plan_priorities', {n: /(?:제일|가장|맨)\s*(?:먼저|급|중요)/.test(t) ? 1 : 3});

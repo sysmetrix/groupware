@@ -50,5 +50,5 @@ test('days of the week that fall in last month are reported as not read', async 
 });
 
 test('without the week argument the month answer is unchanged', () => {
-  assert.match(src, /if \(a\.week\) return chatWeekHours\(at, nav\);/);
+  assert.match(src, /if \(a\.week\) return chatWeekHours\(at, nav, !!a\.last\);/);
 });
