@@ -117,8 +117,10 @@ export function attNonWorkday(date, {rows = [], item = ''} = {}) {
 }
 // Only a verified personal, approved overtime application with a queried missing fingerprint is actionable.
 // 평일 시간외근무는 퇴근 지문만, 근무일이 아닌 날의 휴일근무·시간외근무는 출근·퇴근 지문을 모두 확인한다. 그 밖의 날에 출근 지문이 없는 것은 보지 않는다.
-export function attendanceAnomalies(days = [], {now = new Date(), apps = [], me = '', daysError = '', appsError = ''} = {}) {
+// resolved: 사용자가 주차별 근무시간·완료 처리로 근무함/근무 안 함을 고른 날({YYYYMMDD:'onsite'|'none'}). 확인이 끝난 날이라 다시 내보이지 않는다.
+export function attendanceAnomalies(days = [], {now = new Date(), apps = [], me = '', daysError = '', appsError = '', resolved = {}} = {}) {
   if (daysError || appsError || !me) return [];
+  const done = d => !!resolved && (resolved[d] === 'onsite' || resolved[d] === 'none');
   const today = kstNow(now).date.replace(/-/g, '');
   const current = Math.floor(now.getTime() / 60000) + 540;
   const out = new Map();
@@ -126,7 +128,7 @@ export function attendanceAnomalies(days = [], {now = new Date(), apps = [], me 
   for (const a of apps) {
     if (!a || String(a.empCd || '') !== String(me) || String(a.approState) !== '1' || a.deleteReqYn === 'Y' || a.docdelYn === 'N' || !/연장근무|휴일근무|조기근무|시간외\s*근무/.test([a.atNm, a.atItemNm].join(' '))) continue;
     const date = String(a.startDt || ''), start = minutes(a.startTm), end = minutes(a.endTm);
-    if (!/^\d{8}$/.test(date) || date >= today || start === null || end === null || (start === 0 && end === 0)) continue;
+    if (!/^\d{8}$/.test(date) || date >= today || start === null || end === null || (start === 0 && end === 0) || done(date)) continue;
     const endDate = String(a.endDt || date);
     if (!/^\d{8}$/.test(endDate) || endDate < date) continue;
     const endDay = dayNumber(fmtYmd(endDate));
@@ -470,7 +472,7 @@ function judge(a, now) {
   return {state, headline: headline.slice(0, 40), facts: facts.filter(Boolean).slice(0, 4)};
 }
 export const DEFAULT_ROLES = {deptReceiver: false, distributor: false, sender: false};
-export function analyze(raw, prev = null, now = new Date(), {maxHigh = 6, roles = DEFAULT_ROLES} = {}) {
+export function analyze(raw, prev = null, now = new Date(), {maxHigh = 6, roles = DEFAULT_ROLES, otMarks = {}} = {}) {
   const d = raw?.data || {};
   const holSet = new Set((d.schedule?.holidays || []).map(h => String(h.date || '').replace(/-/g, '').slice(0, 8)).filter(Boolean));
   for (const r of d.attendance?.days || []) if (r && r.date && (r.holiday || /휴일/.test(r.result || ''))) holSet.add(r.date.slice(0, 8));
@@ -592,7 +594,7 @@ export function analyze(raw, prev = null, now = new Date(), {maxHigh = 6, roles 
 
   // Use only separately verified past fingerprint rows and approved personal overtime applications.
   const ot = d.attendance?.overtime || {};
-  const anomalies = attendanceAnomalies(ot.days || [], {now, apps: ot.apps || [], me: ot.me, daysError: ot.daysError, appsError: ot.appsError});
+  const anomalies = attendanceAnomalies(ot.days || [], {now, apps: ot.apps || [], me: ot.me, daysError: ot.daysError, appsError: ot.appsError, resolved: otMarks});
   for (const x of anomalies) push({key: `att:${x.date}`, type: 'attendance', base: x.priority === 'high' ? 'attHigh' : 'attMedium', att: x, ref: {date: x.date}, area: '근태', kind: `${(x.missing || ['퇴근']).join('·')} 지문 확인 필요`, title: `${fmtYmd(x.date).slice(5).replace('-', '/')}(${'일월화수목금토'[new Date(fmtYmd(x.date) + 'T00:00:00Z').getUTCDay()]}) ${(x.missing || ['퇴근']).join('·')} 지문 확인${x.item ? ` · ${x.item}` : ''}`, detail: x.advice, when: fmtYmd(x.date), url: d.attendance?.requestUrl || d.attendance?.url, listUrl: d.attendance?.url, isNew: false});
 
   // Score -> level. Only the top `maxHigh` can be 긴급 so that red stays meaningful.

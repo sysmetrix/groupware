@@ -63,7 +63,7 @@
     S.apMore = {}; S.apPages = {}; S.apBusy = {}; S.apEpoch++;
     const prev = store.get('state', null);
     const usablePrev = prev && prev.at && Date.parse(prev.at) < Date.parse(raw.collectedAt) ? prev : null;
-    const a = R.analyze(raw, usablePrev, new Date(), {roles: S.settings.roles});
+    const a = R.analyze(raw, usablePrev, new Date(), {roles: S.settings.roles, otMarks: (S.settings && S.settings.whMarks) || {}});
     // 그룹웨어 응답 모양이 바뀐 흔적(조회는 성공인데 제목·날짜가 빈 줄)을 찾는다. 같은 내용은 한 번만 오류 기록에 남긴다.
     { const prevSig = S.contract && !S.contract.ok ? S.contract.issues.map(i => i.area + '/' + i.where + '/' + (i.field || i.kind)).join('|') : '';
       S.contract = R.contractCheck(raw);
@@ -117,7 +117,7 @@
     for (const x of a.actions) if (x.scope === 'ref' && r.mine.some(q => ruleMatch(q, x))) { x.scope = 'mine'; x.refReason = ''; x.state = x.deadline && x.deadline.dday <= 1 ? 'urgent' : 'todo'; x.priority = x.state === 'urgent' ? 'high' : 'medium'; x.why = [...(x.why || []), '내 일로 지정']; }
     sortActions(a);
   }
-  function reanalyze() { const a = R.analyze(S.raw, store.get('state', null), new Date(), {roles: S.settings.roles}); applyUrgentWords(a); S.a = a; }
+  function reanalyze() { const a = R.analyze(S.raw, store.get('state', null), new Date(), {roles: S.settings.roles, otMarks: (S.settings && S.settings.whMarks) || {}}); applyUrgentWords(a); S.a = a; }
   function addRule(list, t, v, label) {
     const r = rel();
     pushUndo('관련성 규칙');

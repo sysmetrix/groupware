@@ -42,6 +42,20 @@ test('근무일이 아닌 날의 휴일근무·시간외: 출근과 퇴근 지�
   assert.equal(attendanceAnomalies([{date: '20261121', fingerprintChecked: false}], {now, apps: [sat], me: '7'}).length, 0);
 });
 
+test('v1.65: 근무함/근무 안 함을 고른 날은 지문 확인 항목에서 빠지고, 완료 처리는 근무함으로 기록한다', () => {
+  const days = [{date: '20261120', come: '0850', leave: ''}];
+  assert.equal(attendanceAnomalies(days, {now, apps: [app()], me: '7'}).length, 1);
+  assert.equal(attendanceAnomalies(days, {now, apps: [app()], me: '7', resolved: {20261120: 'onsite'}}).length, 0);
+  assert.equal(attendanceAnomalies(days, {now, apps: [app()], me: '7', resolved: {20261120: 'none'}}).length, 0);
+  assert.equal(attendanceAnomalies(days, {now, apps: [app()], me: '7', resolved: {20261121: 'onsite'}}).length, 1);
+  assert.match(read('briefing.mjs'), /resolved: otMarks/);
+  assert.match(read('wc/03-data.js'), /otMarks: \(S\.settings && S\.settings\.whMarks\) \|\| \{\}/);
+  const hs = read('wc/14-hide-snooze-undo-to-do.js');
+  assert.match(hs, /if \(m\[d\] !== 'none'\) m\[d\] = 'onsite'/, '완료 처리는 근무함');
+  assert.match(hs, /whm: \{\.\.\.\(\(S\.settings && S\.settings\.whMarks\) \|\| \{\}\)\}/, '되돌리기에 표시도 포함');
+  assert.match(read('wc/60-work-hours.js'), /if \(S\.raw && typeof reanalyze === 'function'\) reanalyze\(\);/, '주차별 근무시간에서 고르면 할 일도 다시 계산');
+});
+
 test('근태 화면: 출퇴근 기록 없는 보통 날은 표시하지 않고, 확인 기준을 화면에 밝힌다', () => {
   const att = read('wc/11-attendance.js');
   assert.doesNotMatch(att, /'출퇴근 기록 없음'/);
