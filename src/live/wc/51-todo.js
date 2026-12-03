@@ -197,7 +197,7 @@
     if (!fresh.length) return;
     for (const a of fresh) seen[a.key] = 1;
     store.set('tdAlertSeen', seen);
-    if (S.settings.notify && 'Notification' in window && Notification.permission === 'granted') {
+    if (S.settings.notify && notifyOk('todo') && 'Notification' in window && Notification.permission === 'granted') {
       try { new Notification('GW 비서 · 내 할 일 기한 ' + fresh.length + '건', {body: fresh.slice(0, 4).map(a => `[${a.label}] ${a.title}`).join('\n'), tag: 'bwyfgw-todo'}); } catch {}
     }
     const urgent = fresh.filter(a => a.stage === 'late' || a.stage === 'd0');

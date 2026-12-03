@@ -73,7 +73,7 @@
   // v1.58: 끝난 자동화를 바탕화면 알림으로. 설정의 '바탕화면 알림'이 켜져 있고 화면을 보고 있지 않을 때만 보낸다.
   function autoNotify(rule, status, reply) {
     try {
-      if (rule.notify === false || !S.settings || !S.settings.notify || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      if (rule.notify === false || !S.settings || !S.settings.notify || (typeof notifyOk === 'function' && !notifyOk('auto')) || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
       if (S.open && typeof document !== 'undefined' && !document.hidden) return;
       const body = status === 'failed' ? '조회에 실패했습니다. 그룹웨어 비서 대화창에서 확인하세요.' : String(reply && reply.text || '결과를 대화창에서 확인하세요.').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 2).join('\n').slice(0, 140);
       const n = new Notification('GW 비서 · ' + String(rule.name || '자동화'), {body, tag: 'bwyfgw-auto-' + rule.id});
