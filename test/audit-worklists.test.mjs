@@ -108,3 +108,28 @@ test('recent Mail scope and one-step ad filtering preserve partial results', () 
   m.inbox.records.length = 0; m.otherUnseen.length = 0;
   assert.doesNotMatch(c.vMail(), /메일이 없습니다/);
 });
+
+test('메일 화면 첫 필터: 안 읽은 메일이 있으면 안 읽음, 없으면 전체, 고른 뒤에는 바뀌지 않는다', () => {
+  const read = mail('읽음 A'); read.seen = true;
+  // 1) 안 읽은 메일이 있다 → 안 읽음
+  let c = setup(), m = c.S.raw.data.mail;
+  m.inbox.records = [mail('새 메일'), read]; c.S.mailFilter = 'unread'; c.S.mailFilterAuto = true;
+  let html = c.vMail(); assert.equal(c.S.mailFilter, 'unread'); assert.equal(c.S.mailFilterAuto, false);
+  assert.match(html, /data-uid="새 메일"/); assert.doesNotMatch(html, /data-uid="읽음 A"/);
+  // 2) 안 읽은 메일이 없다 → 최근 전체
+  c = setup(); m = c.S.raw.data.mail; m.inbox.records = [read, {...read, uid: '읽음 B', seen: true}]; c.S.mailFilter = 'unread'; c.S.mailFilterAuto = true;
+  html = c.vMail(); assert.equal(c.S.mailFilter, 'all'); assert.match(html, /data-uid="읽음 A"/); assert.match(html, /data-uid="읽음 B"/);
+  // 3) 한 번 정해지면 그 뒤 새 메일이 와도 고정(보는 중 목록이 갑자기 바뀌지 않음)
+  m.inbox.records.push(mail('늦게 온 새 메일')); html = c.vMail(); assert.equal(c.S.mailFilter, 'all');
+  // 4) 사용자가 칩을 직접 고르면 자동 정하기는 꺼진다
+  c = setup(); c.S.raw.data.mail.inbox.records = [read]; c.S.mailFilter = 'unread'; c.S.mailFilterAuto = false; c.vMail(); assert.equal(c.S.mailFilter, 'unread', '자동 표시가 없으면 고른 값을 존중');
+  // 5) 자료가 아직 없으면(읽는 중) 정하지 않고 기다린다
+  c = setup(); c.S.raw = null; c.S.mailFilter = 'unread'; c.S.mailFilterAuto = true; try { c.vMail(); } catch {} assert.equal(c.S.mailFilterAuto, true);
+});
+
+test('메일 화면 진입 경로(왼쪽 메뉴·홈 칸·시작 화면)와 칩 선택이 자동 정하기를 켜고 끈다', () => {
+  const rd = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
+  assert.match(rd('08-approval-mail.js'), /S\.mailFilter = 'unread'; S\.mailFilterAuto = true;/);
+  assert.match(rd('17-lifecycle.js'), /S\.mailFilter = 'unread'; S\.mailFilterAuto = true;/);
+  assert.match(rd('16-events.js'), /case 'mailFilter': S\.mailFilter = v; S\.mailFilterAuto = false;/);
+});
