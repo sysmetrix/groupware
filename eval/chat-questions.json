@@ -3061,6 +3061,10 @@
     {"id":"v158a","cat":"일정","q":"다음 주 월요일에 내가 회의 잡기 좋은 시간대가 언제야?","tool":"find_free_time"},
     {"id":"v158b","cat":"일정","q":"내일 비는 시간 알려줘","tool":"find_free_time"},
     {"id":"v158c","cat":"자동화","q":"아침 브리핑 자동화 9시 반으로 바꿔줘","tool":"manage_automation","args":{"action":"time","time":"09:30"}},
-    {"id":"v158d","cat":"자동화","q":"평일 10시에 결재 현황 있을 때만 알려줘","tool":"create_automation"}
+    {"id":"v158d","cat":"자동화","q":"평일 10시에 결재 현황 있을 때만 알려줘","tool":"create_automation"},
+    {"id":"v159a","cat":"일정","q":"내일 오후 3시에 30분 회의 잡을 수 있어?","tool":"find_free_time","args":{"at":"15:00"}},
+    {"id":"v159b","cat":"브리핑","q":"오늘 퇴근 전에 해야 할 일 3개만","tool":"run_briefing"},
+    {"id":"v159c","cat":"일정","q":"12월에 연차 쓰기 좋은 날 알려줘","tool":"busy_days"},
+    {"id":"v159d","cat":"일정","q":"이번 주 금요일 오후에 시간 있어?","tool":"find_free_time"}
   ]
 }

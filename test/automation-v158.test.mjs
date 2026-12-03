@@ -171,3 +171,16 @@ test('find_free_time: 내 일정·휴가를 빼고 비는 시간을 알려 주�
   assert.equal(chat.chatIntent('내일 오전에 비는 시간 알려줘', new Date('2026-12-03T03:00:00Z')).args.part, 'am');
   r = await freeWorld({events: ev}).run({date: '2026-12-07', days: 3}); assert.match(r.text, /12-07부터 평일 3일/); assert.match(r.text, /가장 긴 것은/);
 });
+
+test('find_free_time at: 그 시각이 비는지 확인(겹침·점심·근무시간 밖)', async () => {
+  const ev = [{start: '202612070900', end: '202612071400', title: '관내출장'}];
+  const run = a => freeWorld({events: ev}).run({date: '2026-12-07', days: 1, ...a});
+  let r = await run({at: '15:00', min_minutes: 30}); assert.match(r.text, /15:00~15:30은 내 일정상 비어 있어 잡을 수 있습니다/);
+  r = await run({at: '10:00', min_minutes: 60}); assert.match(r.text, /겹치는 일정이 있어 어렵습니다\(09:00~14:00 관내출장\)/); assert.match(r.text, /14:00~18:00/);
+  r = await run({at: '19:00', min_minutes: 30}); assert.match(r.text, /근무시간\(09:00~18:00\) 밖/);
+  r = await freeWorld({}).run({date: '2026-12-07', at: '11:30', min_minutes: 60}); assert.match(r.text, /점심시간/);
+  const it = chat.chatIntent('내일 오후 3시에 30분 회의 잡을 수 있어?', new Date('2026-12-03T14:30:00Z')); assert.deepEqual([it.tool, it.args.at, it.args.min_minutes], ['find_free_time', '15:00', 30]);
+  assert.equal(chat.chatIntent('내일 3시에 회의 잡아줘', new Date('2026-12-03T14:30:00Z')).tool, 'prepare_schedule');
+  const t = q => chat.chatIntent(q, new Date('2026-12-03T14:30:00Z')).tool;
+  assert.equal(t('오늘 퇴근 전에 해야 할 일 3개만'), 'run_briefing'); assert.equal(t('12월에 연차 쓰기 좋은 날 알려줘'), 'busy_days'); assert.equal(t('퇴근 전에 일정 등록해줘'), 'prepare_schedule');
+});
