@@ -57,7 +57,7 @@ export const USAGE_JOURNEYS = [
     'list_tasks list_deadlines list_todos add_todo mark_task plan_priorities check_risks prepare_task_screen'),
   usJourney('calendar', '일정·예약', 'calendar gcal resource',
     'calDay calItem calReserve resSel resBook gcalNew gcalSave',
-    'get_schedule prepare_schedule busy_days find_when get_resource_status reserve_vehicle get_gcal_access get_gcal_sync'),
+    'get_schedule prepare_schedule busy_days find_free_time find_when get_resource_status reserve_vehicle get_gcal_access get_gcal_sync'),
   usJourney('attendance', '근태·연차', 'attendance',
     'quickAtt autoFillAtt attDay goAttendanceDay csvAtt',
     'prepare_leave_request prepare_trip_request prepare_overtime_request get_leave_status check_leave_day get_work_hours get_my_attendance get_staff_status list_my_requests'),

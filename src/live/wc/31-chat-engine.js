@@ -11,7 +11,7 @@
   // 외부 AI에 보낼 수 있다고 검토된 도구별 요약만 허용한다. 원본 data, 제목, 식별자, URL은 보내지 않는다.
   const CHAT_LLM_SUMMARY = new Set(['list_mail', 'list_approvals', 'list_notices', 'list_deadlines', 'get_capabilities', 'plan_priorities', 'read_mail', 'read_doc', 'digest_mail', 'read_attachment', 'check_risks', 'write_text', 'get_budget', 'get_work_hours', 'get_resource_status', 'get_unresolved_evidence']);
   // 로컬 규칙이 확실히 알아들은 이 도구들은 '정리·요약' 같은 말투 때문에 AI로 돌리지 않는다(v0.86.0: AI 경로가 같은 도구를 여러 번 부르고 답을 이어 붙이던 문제).
-  const CHAT_LOCAL_FIRST = new Set(['get_overview', 'list_automations', 'refresh_data', 'mark_task', 'small_talk', 'multi_read', 'write_text', 'plan_priorities', 'read_mail', 'read_doc', 'digest_mail', 'read_attachment', 'check_risks', 'list_my_requests', 'get_budget', 'list_deadlines', 'list_tasks', 'list_mail', 'list_approvals', 'get_weekly_summary', 'draft_mail_reply', 'get_leave_status', 'get_staff_status']);
+  const CHAT_LOCAL_FIRST = new Set(['get_overview', 'list_automations', 'refresh_data', 'mark_task', 'small_talk', 'multi_read', 'write_text', 'plan_priorities', 'read_mail', 'read_doc', 'digest_mail', 'read_attachment', 'check_risks', 'list_my_requests', 'get_budget', 'list_deadlines', 'list_tasks', 'list_mail', 'list_approvals', 'get_weekly_summary', 'draft_mail_reply', 'get_leave_status', 'get_staff_status', 'find_free_time']);
   const CHAT_COMPOSE = new Set(); // 검토되지 않은 원문·구조화 데이터는 정리에 보내지 않는다
   // 자동 실행(37번 조각)에서는 조회만 한다. 실행(act) 도구와 화면을 바꾸는 도구는 막는다.
   const CHAT_AUTO_BLOCK = new Set(['open_view', 'open_item', 'refresh_data']);
@@ -433,6 +433,7 @@
         if (res.ok && ['list_mail', 'get_staff_status', 'list_approvals'].includes(it.tool)) st.ctx.lastList = {tool: it.tool, args: {...it.args}, at: Date.now()};
         if (S.chat !== st || st.stopped || st.seq !== runSeq) { ai.text = ai.text || '중지했습니다.'; }
         else {
+          if (auto) ai.autoCount = res.ok && res.data && Number.isInteger(res.data.count) ? res.data.count : -1; // 자동화 '알릴 내용 없을 때만' 판단용(저장하지 않음)
           if (proseCaps && res.ok) { ai.cards = []; ai.text = res.text || res.llm || ''; }
           else ai.text = res.text || '';
           if (res.ok && (it.tool === 'get_capabilities' || (CHAT_LLM_SUMMARY.has(it.tool) && typeof res.llm === 'string'))) { ai.historySafe = true; ai.historyText = typeof res.llm === 'string' ? res.llm : ai.text; }

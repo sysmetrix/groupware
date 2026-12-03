@@ -3057,6 +3057,10 @@
     {"id":"v157d","cat":"조회","q":"금메달문구가 보낸 메일 있어?","tool":"list_mail","args":{"from":"금메달문구"}},
     {"id":"v157e","cat":"조회","q":"최근에 온 메일 3개만 보여줘","tool":"list_mail","args":{"limit":3}},
     {"id":"v157f","cat":"조회","q":"HDMI 견적서 메일 누가 보냈어?","tool":"list_mail","args":{"when":true}},
-    {"id":"v157g","cat":"실행","q":"내 할 일에 금요일까지 보고서 제출 추가해줘","tool":"add_todo"}
+    {"id":"v157g","cat":"실행","q":"내 할 일에 금요일까지 보고서 제출 추가해줘","tool":"add_todo"},
+    {"id":"v158a","cat":"일정","q":"다음 주 월요일에 내가 회의 잡기 좋은 시간대가 언제야?","tool":"find_free_time"},
+    {"id":"v158b","cat":"일정","q":"내일 비는 시간 알려줘","tool":"find_free_time"},
+    {"id":"v158c","cat":"자동화","q":"아침 브리핑 자동화 9시 반으로 바꿔줘","tool":"manage_automation","args":{"action":"time","time":"09:30"}},
+    {"id":"v158d","cat":"자동화","q":"평일 10시에 결재 현황 있을 때만 알려줘","tool":"create_automation"}
   ]
 }
