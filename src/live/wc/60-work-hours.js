@@ -58,9 +58,8 @@
     const markBtn = (k, m, n) => `<button class="${k.mark === m ? 'on' : ''}" data-act="whMark" data-d="${k.date}" data-v="${m}" aria-pressed="${k.mark === m}">${n}</button>`;
     const checks = r.checks.length ? `<div class="wh-check" role="group" aria-label="지문이 빠진 신청일"><div class="wh-ck-h"><b>지문이 빠진 신청일 ${r.checks.length}건</b>${tip('현지출퇴근으로 근무했으면 ‘근무함’, 근무하지 않았으면 ‘근무 안 함’을 고르세요.\n‘근무 안 함’은 표에서 뺍니다. 고르기 전에는 신청대로 셉니다.', 'l')}</div>${r.checks.map(k => `<div class="wh-ck"><span class="wh-ckd">${Number(k.date.slice(4, 6))}/${Number(k.date.slice(6, 8))}(${WH_DOW[new Date(+k.date.slice(0, 4), +k.date.slice(4, 6) - 1, +k.date.slice(6, 8)).getDay()]})</span><span class="wh-cki">${esc(k.items.join(', '))} · ${k.hours}시간</span><span class="wh-tog">${markBtn(k, 'onsite', '근무함(현지출퇴근)')}${markBtn(k, 'none', '근무 안 함')}</span>${k.mark ? '' : '<small class="wh-unk">미확인</small>'}</div>`).join('')}</div>` : '';
     const notes = [
-      '평소 근무하는 평일은 출퇴근 지문이 없어도 정상근무 8시간으로 셉니다.',
-      '결재 완료된 신청서 기준입니다. 주말·공휴일을 빼고 평일 하루 8시간으로 세며, 출장·교육은 정상근무, 휴가·외출은 그 시간만큼 뺍니다.',
-      '휴일근무는 근무일대체만 셉니다. 시간외근무는 주말에도 초과근무로, 신청 시간 안에서 지문만큼 셉니다(평일은 퇴근, 주말은 출퇴근).',
+      '결재 완료된 신청서 기준입니다. 평일은 지문이 없어도 하루 8시간으로 세며, 출장·교육은 정상근무, 휴가·외출은 그 시간만큼 뺍니다.',
+      '휴일근무는 근무일대체만, 시간외는 주말에도 초과근무로 신청 안에서 지문만큼 셉니다.',
       r.pending ? `결재 전(또는 확인 필요) 신청 ${r.pending}건은 뺐습니다.` : '',
       r.estimated ? '오늘 이후 날짜는 평일·신청 기준 예정치입니다.' : '',
       month + '01' < cutoff ? '신청 조회 범위(최근 150일)를 벗어난 달은 값이 비어 있을 수 있습니다.' : '',

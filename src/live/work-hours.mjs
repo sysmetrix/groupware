@@ -104,7 +104,7 @@ export function workHoursMonth({month, infosOf, rows = [], holidays = [], today 
         if (isOt(x)) { // 시간외근무신청은 평일·쉬는 날 모두 초과근무
           const o = otRes.get(x), oh = o.missing ? o.applied : o.hours;
           dd.ot += oh;
-          dd.tags.push(`${x.item} ${oh}h` + (o.missing ? (past ? `(${o.missing} 지문 없음·신청대로)` : '(예정)') : oh !== o.applied ? `(신청 ${o.applied}h, 지문 ${o.span || '겹침 없음'})` : ''));
+          dd.tags.push(`${x.item} ${oh}h` + (o.missing ? (past ? `(${o.missing} 지문 없음)` : '(예정)') : oh !== o.applied ? `(신청 ${o.applied}h${o.span ? ', 지문 ' + o.span : ''})` : ''));
           continue;
         }
         const tag = x.item + (h && h < 8 ? ` ${h}h` : '');
