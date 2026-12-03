@@ -136,7 +136,8 @@ export function attendanceAnomalies(days = [], {now = new Date(), apps = [], me 
     if (!matches.length || matches.some(r => r.fingerprintChecked === false)) continue;
     const item = a.atNm || a.atItemNm || '시간외근무';
     const nonWork = attNonWorkday(date, {rows: matches, item: [a.atNm, a.atItemNm].join(' ')});
-    const missing = [nonWork && !/연장근무/.test([a.atNm, a.atItemNm].join(' ')) && !matches.some(r => r.come) ? '출근' : '', !matches.some(r => r.leave) ? '퇴근' : ''].filter(Boolean);
+    // v1.61: 근무일이 아닌 날은 연장근무도 출근 지문을 본다(주차별 근무시간이 출근~퇴근 지문으로 인정하는 기준과 같다).
+    const missing = [nonWork && !matches.some(r => r.come) ? '출근' : '', !matches.some(r => r.leave) ? '퇴근' : ''].filter(Boolean);
     if (!missing.length) continue;
     out.set(date, {date, result: `${missing.join('·')} 지문 누락`, missing, nonWork, item, status: '승인', applied: false, priority: 'medium',
       advice: nonWork ? `근무일이 아닌 날의 승인된 ${item}인데 ${missing.join('·')} 지문 기록이 없습니다. 그룹웨어에서 확인하세요.` : '승인된 시간외근무 종료 후 퇴근 지문 기록이 없습니다. 그룹웨어에서 확인하세요.'});
@@ -1285,7 +1286,7 @@ const hmFmt = s => (String(s || '').length === 4 ? `${s.slice(0, 2)}:${s.slice(2
 export function appInfo(a = {}) {
   const s = String(a.startTm || ''), e = String(a.endTm || '');
   const time = s.length === 4 && e.length === 4 && !(s === '0000' && e === '0000') ? `${hmFmt(s)}~${hmFmt(e)}` : '';
-  return {item: String(a.atNm || ''), time, place: String(a.place || ''), route: [a.depart, a.stop, a.arrive].filter(Boolean).join(' → '), reason: String(a.reason || ''), transport: String(a.transport || ''), title: String(a.title || ''), noDoc: String(a.noDoc || ''), pending: String(a.approState) !== '1'};
+  return {item: String(a.atNm || ''), time, start: String(a.startDt || ''), place: String(a.place || ''), route: [a.depart, a.stop, a.arrive].filter(Boolean).join(' → '), reason: String(a.reason || ''), transport: String(a.transport || ''), title: String(a.title || ''), noDoc: String(a.noDoc || ''), pending: String(a.approState) !== '1'};
 }
 export const appInfoLine = i => (i ? [i.time, i.place, i.reason].filter(Boolean).join(' · ') + (i.pending ? ' (신청 상태 확인 필요)' : '') : '');
 // 신청 목록을 사번|날짜별로 색인한다(날짜별 하루씩 펼침, 과거 포함).
@@ -1326,10 +1327,10 @@ function classifyCore(r, now = new Date()) {
   if (current < end) return {...base, state: 'wait', detail: `신청 ${span}${leave !== null ? ` · 현재 지문 ${hmFmt(r.leave)}` : ''}`};
   if (r.fingerprintChecked === false) return {...base, state: 'wait', detail: `신청 ${span} · 퇴근 지문 미조회`};
   if (r.leave && (leave === null || leave === 0 || leave === 1440)) return {...base, state: 'wait', detail: `신청 ${span} · 퇴근 지문 시각 확인 필요`};
-  // v1.25: 근무일이 아닌 날의 휴일근무·시간외근무는 출근 지문도 본다(평일 시간외는 퇴근 지문만).
-  const nonWork = attNonWorkday(r.date, {item, rows: [r]}), noCome = nonWork && !/연장근무/.test(item) && hmMin(r.come) === null;
+  // v1.25: 근무일이 아닌 날의 시간외는 출근 지문도 본다(평일 시간외는 퇴근 지문만). v1.61부터 연장근무도 같다.
+  const nonWork = attNonWorkday(r.date, {item, rows: [r]}), noCome = nonWork && hmMin(r.come) === null;
   if (leave === null || noCome) return {...base, state: 'miss', nonWork, detail: `신청 ${span} · ${[noCome ? '출근' : '', leave === null ? '퇴근' : ''].filter(Boolean).join('·')} 지문 없음`};
-  return {...base, state: 'ok', nonWork, detail: `신청 ${span} · ${nonWork && !/연장근무/.test(item) ? `출근 지문 ${hmFmt(r.come)} · ` : ''}퇴근 지문 ${hmFmt(r.leave)}`};
+  return {...base, state: 'ok', nonWork, detail: `신청 ${span} · ${nonWork ? `출근 지문 ${hmFmt(r.come)} · ` : ''}퇴근 지문 ${hmFmt(r.leave)}`};
 }
 export function buildTeamCalendar(rows = [], now = new Date(), idx = null) {
   const byDate = {}, problems = [];

@@ -1,53 +1,55 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {workHoursMonth, workHoursTsv} from '../src/live/work-hours.mjs';
 import {workHoursXlsx, workHoursXlsxName} from '../src/live/work-hours-xlsx.mjs';
 import zlib from 'node:zlib';
 
-// 2026-11 실제 신청(서원하)을 그대로 옮긴 값. 승인(pending 없음) 기준.
-const A = (d, item, time) => [d, {item, time}];
+// 지어낸 2026-11 신청·지문(실제 직원 기록이 아니다). 계산 경우를 고르게 담았다. 승인(pending 없음) 기준.
+//  1주차: 11/2 연장 18~20(퇴근 20:30 → 2h), 11/4 근무일대체(휴일 8h, 정상 0), 11/6 외출 2h        → 정상 30 · 초과 2 · 휴일 8 = 40
+//  2주차: 11/10 대체휴가, 11/12 연장 18~21(지문 없음 → 확인 대상), 11/13 연장 18~21(퇴근 20:40 → 2h) → 정상 32 · 초과 3+2 = 37
+//  3주차: 11/19 오전반차 4h, 11/21(토) 휴일근무 10~16(지문 10:20~15:30 → 점심 빼고 4h), 11/22(일) 휴일근무(보상) 13~17(지문 12:50~17:10 → 4h)
+//                                                                                                → 정상 36 · 초과 8 = 44
+//  4주차: 11/24 조퇴 2h, 11/26 조기근무 07~09(출근 07:30 → 1h)                                    → 정상 38 · 초과 1 = 39
+const A = (d, item, time) => [d, {item, time, start: d}];
 const apps = new Map();
 for (const [d, i] of [
-  A('20261101', '근무일대체', '09:00~18:00'), A('20261101', '관내출장', '09:00~18:00'),
-  A('20261105', '근무일대체', '09:00~18:00'), A('20261105', '관내출장', '09:00~18:00'),
-  A('20261103', '외출', '09:00~12:00'), A('20261106', '관내출장', '14:30~18:00'),
-  A('20261109', '대체휴가', '09:00~18:00'),
-  A('20261110', '연장근무', '18:00~21:00'), A('20261111', '연장근무', '18:00~21:00'),
-  A('20261112', '사외교육', '09:00~18:00'), A('20261113', '사외교육', '09:00~18:00'),
-  A('20261117', '관내출장', '09:00~15:00'), A('20261118', '외출', '09:00~13:00'),
-  A('20261119', '관내출장', '11:00~21:00'), A('20261119', '연장근무', '18:00~21:00'),
-  A('20261120', '외출', '09:00~11:00'), A('20261121', '휴일근무', '15:00~18:00'), A('20261122', '휴일근무', '13:30~18:00'),
-  A('20261123', '대체휴가', '09:00~18:00'), A('20261125', '외출', '09:00~11:00'), A('20261127', '연장근무', '18:00~20:00'),
-  A('20261130', '대체휴가', '09:00~18:00'),
+  A('20261102', '연장근무', '18:00~20:00'),
+  A('20261104', '근무일대체', '09:00~18:00'), A('20261104', '관내출장', '09:00~18:00'),
+  A('20261106', '외출', '14:00~16:00'),
+  A('20261110', '대체휴가', '09:00~18:00'),
+  A('20261112', '연장근무', '18:00~21:00'), A('20261113', '연장근무', '18:00~21:00'),
+  A('20261117', '관외출장', '09:00~18:00'), A('20261119', '오전반차', '09:00~14:00'),
+  A('20261121', '휴일근무', '10:00~16:00'), A('20261122', '휴일근무(보상)', '13:00~17:00'),
+  A('20261124', '조퇴', '16:00~18:00'), A('20261126', '조기근무', '07:00~09:00'),
 ]) apps.set(d, [...(apps.get(d) || []), i]);
 const infosOf = d => apps.get(d) || [];
-
-// 2026-11 실제 출퇴근 지문(시간외·근무일대체 날만 실제 값, 나머지 평일은 정시)
-const P = {20261101: ['0859', '1824'], 20261105: ['0857', '1811'], 20261110: ['', ''], 20261111: ['', '2140'], 20261119: ['', '2205'], 20261121: ['1540', '1934'], 20261122: ['1306', '1801'], 20261127: ['', '2007']};
+const P = {20261102: ['0900', '2030'], 20261104: ['0855', '1805'], 20261112: ['', ''], 20261113: ['', '2040'], 20261121: ['1020', '1530'], 20261122: ['1250', '1710'], 20261126: ['0730', '1800']};
 const punchOf = d => (P[d] ? {come: P[d][0], leave: P[d][1]} : {come: '0900', leave: '1800'});
+const row = w => [w.normal, w.ot, w.duty, w.hol, w.etc, w.total];
 
-test('2026-11 주차별 근무시간: 휴일근무는 근무일대체만, 주말 시간외는 지문 기준 초과근무', () => {
-  const r = workHoursMonth({month: '202611', infosOf, punchOf, today: '20261202', marks: {20261110: 'onsite'}});
+test('주차별 근무시간: 휴일근무는 근무일대체만, 시간외는 쉬는 날에도 초과근무로 지문만큼', () => {
+  const r = workHoursMonth({month: '202611', infosOf, punchOf, today: '20261202', marks: {20261112: 'onsite'}});
   assert.equal(r.ready, true);
   assert.deepEqual(r.weeks.map(w => w.range), ['11/2~11/8', '11/9~11/15', '11/16~11/22', '11/23~11/29']);
-  assert.deepEqual(r.weeks.map(w => [w.normal, w.ot, w.duty, w.hol, w.etc, w.total]), [
-    [29, 0, 0, 8, 0, 37], [32, 6, 0, 0, 0, 38], [35, 9, 0, 0, 0, 44], [30, 2, 0, 0, 0, 32]]);
-  assert.deepEqual(r.total, {normal: 126, ot: 17, duty: 0, hol: 8, etc: 0, total: 151});
+  assert.deepEqual(r.weeks.map(row), [[30, 2, 0, 8, 0, 40], [32, 5, 0, 0, 0, 37], [36, 8, 0, 0, 0, 44], [38, 1, 0, 0, 0, 39]]);
+  assert.deepEqual(r.total, {normal: 136, ot: 16, duty: 0, hol: 8, etc: 0, total: 160});
   const d = r.weeks[2].days;
-  assert.deepEqual(d.slice(5).map(x => [x.date, x.ot, x.hol]), [['20261121', 2, 0], ['20261122', 4, 0]]); // 15:40~18:00 → 2h, 13:30~18:00 → 4h
-  assert.ok(d[5].tags.includes('휴일근무 2h(신청 3h, 지문 15:40~18:00)'));
-  assert.ok(d[6].tags.includes('휴일근무 4h'));
+  assert.deepEqual(d.slice(5).map(x => [x.date, x.ot, x.hol]), [['20261121', 4, 0], ['20261122', 4, 0]]);
+  assert.ok(d[5].tags.includes('휴일근무 4h(신청 5h, 지문 10:20~15:30)'));
+  assert.ok(d[6].tags.includes('휴일근무(보상) 4h'));
+  assert.ok(r.weeks[1].days[4].tags.includes('연장근무 2h(신청 3h, 지문 18:00~20:40)'));
   assert.equal(r.estimated, false);
 });
 
-test('지문을 읽지 못하면 시간외는 신청대로 센다(주말 시간외도 초과근무 칸)', () => {
+test('지문을 읽지 못하면 시간외는 신청대로 센다(쉬는 날 시간외도 초과근무 칸)', () => {
   const r = workHoursMonth({month: '202611', infosOf, today: '20261202'});
-  assert.deepEqual(r.weeks[2], {...r.weeks[2], ot: 10, hol: 0, total: 45});
+  assert.deepEqual(r.weeks.map(w => [w.ot, w.hol, w.total]), [[2, 8, 40], [6, 0, 38], [9, 0, 45], [2, 0, 40]]);
   assert.equal(r.checks.length, 0);
 });
 
 test('평일 연장근무는 퇴근 지문까지만, 조기근무는 출근 지문부터, 쉬는 날은 출퇴근 모두로 줄인다', () => {
-  const one = (d, item, time, come, leave, extra = {}) => workHoursMonth({month: '202611', infosOf: x => (x === d ? [{item, time}] : []), punchOf: x => (x === d ? {come, leave} : {come: '0900', leave: '1800'}), today: '20261202', ...extra});
+  const one = (d, item, time, come, leave, extra = {}) => workHoursMonth({month: '202611', infosOf: x => (x === d ? [{item, time, start: d}] : []), punchOf: x => (x === d ? {come, leave} : {come: '0900', leave: '1800'}), today: '20261202', ...extra});
   const day = (r, d) => r.weeks.flatMap(w => w.days).find(x => x.date === d);
   assert.equal(day(one('20261110', '연장근무', '18:00~21:00', '', '2030'), '20261110').ot, 2); // 18:00~20:30 → 2h, 출근 지문 없어도 됨
   assert.equal(day(one('20261110', '연장근무', '18:00~21:00', '', '2205'), '20261110').ot, 3); // 늦게 퇴근해도 신청까지만
@@ -62,23 +64,43 @@ test('평일 연장근무는 퇴근 지문까지만, 조기근무는 출근 지�
   assert.equal(day(one('20261103', '연장근무', '10:00~13:00', '1100', '1300', {rows: [{date: '20261103', holiday: true}]}), '20261103').ot, 1);
 });
 
+test('자정을 넘는 시간외: 신청 시간 안에서 지문만큼, 시간은 신청 시작일에 넣는다', () => {
+  const fri = '20261127', sat = '20261128';
+  const ot = {item: '연장근무', time: '22:00~01:00', start: fri};
+  const run = (leave, infos = d => (d === fri || d === sat ? [ot] : [])) => workHoursMonth({month: '202611', infosOf: infos, punchOf: d => (d === fri ? {come: '0900', leave} : {come: '', leave: ''}), today: '20261202'});
+  const day = (r, d) => r.weeks.flatMap(w => w.days).find(x => x.date === d);
+  const full = run('0110'); // 새벽 01:10 퇴근 → 22:00~01:00 3h
+  assert.equal(day(full, fri).ot, 3);
+  assert.equal(day(full, sat).ot, 0); // 이어진 날에는 다시 세지 않는다
+  assert.ok(day(full, sat).tags.includes('연장근무(전날부터)'));
+  assert.equal(full.checks.length, 0);
+  assert.equal(day(run('2330'), fri).ot, 1); // 23:30 퇴근 → 1h
+  assert.equal(day(run('0030'), fri).ot, 2); // 00:30 퇴근 → 2h
+  const miss = run('');
+  assert.deepEqual(miss.checks.map(c => [c.date, c.hours]), [[fri, 3]]);
+  // 쉬는 날 밤샘: 출근 20:10 ~ 퇴근 01:30, 신청 20:00~02:00 → 20:10~01:30 = 5h 20m → 5h
+  const night = workHoursMonth({month: '202611', infosOf: d => (d === '20261121' ? [{item: '휴일근무', time: '20:00~02:00', start: '20261121'}] : []), punchOf: d => (d === '20261121' ? {come: '2010', leave: '0130'} : {come: '0900', leave: '1800'}), today: '20261202'});
+  assert.equal(day(night, '20261121').ot, 5);
+  assert.ok(day(night, '20261121').tags.includes('휴일근무 5h(신청 6h, 지문 20:10~01:30)'));
+});
+
 test('필요한 지문이 빠진 지난 날은 확인 대상: 미확인·근무함은 신청대로, 근무 안 함은 0', () => {
-  const one = (come, leave, marks = {}, today = '20261202') => workHoursMonth({month: '202611', infosOf: x => (x === '20261121' ? [{item: '휴일근무', time: '15:00~18:00'}] : []), punchOf: x => (x === '20261121' ? {come, leave} : {come: '0900', leave: '1800'}), today, marks});
+  const one = (come, leave, marks = {}, today = '20261202') => workHoursMonth({month: '202611', infosOf: x => (x === '20261121' ? [{item: '휴일근무', time: '15:00~18:00', start: x}] : []), punchOf: x => (x === '20261121' ? {come, leave} : {come: '0900', leave: '1800'}), today, marks});
   const sat = r => r.weeks[2].days[5];
-  const un = one('', '1934');
+  const un = one('', '1930');
   assert.deepEqual(un.checks.map(c => [c.date, c.items, c.hours, c.mark]), [['20261121', ['휴일근무 15:00~18:00 (출근 지문 없음)'], 3, '']]);
   assert.equal(sat(un).ot, 3);
-  assert.equal(sat(one('1540', '')).ot, 3);
-  assert.equal(one('1540', '').checks[0].items[0], '휴일근무 15:00~18:00 (퇴근 지문 없음)');
+  assert.equal(sat(one('1545', '')).ot, 3);
+  assert.equal(one('1545', '').checks[0].items[0], '휴일근무 15:00~18:00 (퇴근 지문 없음)');
   assert.equal(sat(one('', '', {20261121: 'onsite'})).ot, 3);
   assert.equal(sat(one('', '', {20261121: 'none'})).ot, 0);
   // 오늘은 지문이 다 찍히기 전이라 확인 대상이 아니고 신청 시간을 예정치로 센다
-  const td = one('1540', '', {}, '20261121');
+  const td = one('1545', '', {}, '20261121');
   assert.equal(td.checks.length, 0);
   assert.equal(sat(td).ot, 3);
   assert.ok(sat(td).tags.includes('휴일근무 3h(예정)'));
   // 평일 연장근무는 출근 지문이 없어도 확인 대상이 아니다
-  const wk = workHoursMonth({month: '202611', infosOf: x => (x === '20261111' ? [{item: '연장근무', time: '18:00~21:00'}] : []), punchOf: x => (x === '20261111' ? {come: '', leave: '2140'} : {come: '0900', leave: '1800'}), today: '20261202'});
+  const wk = workHoursMonth({month: '202611', infosOf: x => (x === '20261111' ? [{item: '연장근무', time: '18:00~21:00', start: x}] : []), punchOf: x => (x === '20261111' ? {come: '', leave: '2120'} : {come: '0900', leave: '1800'}), today: '20261202'});
   assert.equal(wk.checks.length, 0);
 });
 
@@ -96,16 +118,16 @@ test('목요일 규칙: 12월 1주차는 11/30부터, 탭 구분 표 출력', ()
   const r = workHoursMonth({month: '202612', infosOf});
   assert.equal(r.weeks[0].range, '11/30~12/6');
   const tsv = workHoursMonth({month: '202611', infosOf});
-  const lines = workHoursTsv(tsv, '서원하').split('\n');
+  const lines = workHoursTsv(tsv, '홍길동').split('\n');
   assert.equal(lines[0].split('\t').length, 9);
-  assert.equal(lines[1], '서원하\t1주차\t11/2~11/8\t29\t\t\t8\t\t37');
+  assert.equal(lines[1], '홍길동\t1주차\t11/2~11/8\t30\t2\t\t8\t\t40');
   assert.equal(lines.length, 5); // 머리글 + 4주(합계 줄 없음)
-  assert.equal(lines.at(-1), '\t4주차\t11/23~11/29\t30\t2\t\t\t\t32');
+  assert.equal(lines.at(-1), '\t4주차\t11/23~11/29\t38\t2\t\t\t\t40');
 });
 
 test('엑셀: 재단 양식 구조(시트명·병합·수식)와 올바른 ZIP', () => {
   const r = workHoursMonth({month: '202611', infosOf});
-  const bytes = workHoursXlsx(r, {name: '서원하'});
+  const bytes = workHoursXlsx(r, {name: '홍길동'});
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const eocd = bytes.length - 22;
   assert.equal(dv.getUint32(eocd, true), 0x06054b50);
@@ -124,39 +146,48 @@ test('엑셀: 재단 양식 구조(시트명·병합·수식)와 올바른 ZIP',
   assert.match(got['xl/workbook.xml'], /name="주당 근무시간"/);
   const s = got['xl/worksheets/sheet1.xml'];
   assert.match(s, /<c r="C4" s="10" t="inlineStr"><is><t xml:space="preserve">11\/2~11\/8</);
-  assert.match(s, /<c r="D4" s="7"><v>29<\/v><\/c>/);
+  assert.match(s, /<c r="D4" s="7"><v>30<\/v><\/c>/);
   assert.match(s, /<c r="G4" s="7"><v>8<\/v><\/c>/);
-  assert.match(s, /<c r="I4" s="8"><f>SUM\(D4:H4\)<\/f><v>37<\/v>/);
+  assert.match(s, /<c r="I4" s="8"><f>SUM\(D4:H4\)<\/f><v>40<\/v>/);
   assert.match(s, /<c r="B8" s="9" t="inlineStr"><is><t xml:space="preserve">5주차/);
   assert.equal((s.match(/<mergeCell /g) || []).length, 11);
-  assert.equal(workHoursXlsxName({month: '202611', dept: '전략경영실'}), '2.(전략경영실)2026.11.(11월실적).xlsx');
+  assert.equal(workHoursXlsxName({month: '202611', dept: '기획팀'}), '2.(기획팀)2026.11.(11월실적).xlsx');
 });
 
-test('출퇴근 지문이 하나도 없는 연장·휴일근무일: 확인 대상이 되고 표시에 따라 센다', () => {
+test('출퇴근 지문이 빠진 연장근무일: 확인 대상이 되고 표시에 따라 센다', () => {
   const base = {month: '202611', infosOf, punchOf, today: '20261202'};
   const un = workHoursMonth(base);
-  assert.deepEqual(un.checks.map(c => [c.date, c.hours, c.mark]), [['20261110', 3, '']]); // 11/11은 퇴근만 있어 확인 대상 아님
-  assert.equal(un.weeks[1].ot, 6); // 아직 고르지 않으면 신청대로
-  assert.equal(workHoursMonth({...base, marks: {20261110: 'onsite'}}).weeks[1].ot, 6);
-  const none = workHoursMonth({...base, marks: {20261110: 'none'}});
-  assert.equal(none.weeks[1].ot, 3);
+  assert.deepEqual(un.checks.map(c => [c.date, c.hours, c.mark]), [['20261112', 3, '']]); // 11/13은 퇴근 지문이 있어 확인 대상 아님
+  assert.equal(un.weeks[1].ot, 5); // 아직 고르지 않으면 신청대로(3) + 11/13 2h
+  assert.equal(workHoursMonth({...base, marks: {20261112: 'onsite'}}).weeks[1].ot, 5);
+  const none = workHoursMonth({...base, marks: {20261112: 'none'}});
+  assert.equal(none.weeks[1].ot, 2);
   assert.equal(none.weeks[1].normal, 32); // 정상근무는 그대로
-  assert.equal(none.total.total, 148); // 151 - 11/10 연장 3h
+  assert.equal(none.total.total, 157); // 160 - 11/12 연장 3h
   // 지문을 조회하지 못한 날(null)과 오늘 이후는 확인 대상이 아니다
   assert.equal(workHoursMonth({...base, punchOf: () => null}).checks.length, 0);
-  assert.equal(workHoursMonth({...base, today: '20261110'}).checks.length, 0);
+  assert.equal(workHoursMonth({...base, today: '20261112'}).checks.length, 0);
 });
 
 test('근무일대체도 지문이 전혀 없으면 확인하고, 근무 안 함이면 휴일근무에서 뺀다', () => {
-  const punch = d => (d === '20261105' ? {come: '', leave: ''} : punchOf(d));
-  const r = workHoursMonth({month: '202611', infosOf, punchOf: punch, today: '20261202', marks: {20261105: 'none'}});
-  assert.deepEqual(r.checks.map(c => [c.date, c.hours, c.mark]), [['20261105', 8, 'none'], ['20261110', 3, '']]);
+  const punch = d => (d === '20261104' ? {come: '', leave: ''} : punchOf(d));
+  const r = workHoursMonth({month: '202611', infosOf, punchOf: punch, today: '20261202', marks: {20261104: 'none'}});
+  assert.deepEqual(r.checks.map(c => [c.date, c.hours, c.mark]), [['20261104', 8, 'none'], ['20261112', 3, '']]);
   assert.equal(r.weeks[0].hol, 0);
-  assert.equal(r.weeks[0].normal, 29); // 쉬는 날로 바뀐 날이라 정상근무로 되돌리지 않는다
+  assert.equal(r.weeks[0].normal, 30); // 쉬는 날로 바뀐 날이라 정상근무로 되돌리지 않는다
 });
 
 test('until: 오늘까지만 센다', () => {
   const r = workHoursMonth({month: '202611', infosOf, until: '20261112'});
-  assert.deepEqual(r.weeks.map(w => w.total), [37, 30, 0, 0]);
+  assert.deepEqual(r.weeks.map(w => w.total), [40, 27, 0, 0]);
   assert.equal(r.total.total, 67);
+});
+
+test('비서 대화의 시간외 답은 주차별 근무시간(지문 반영)을 먼저, 신청 시간을 함께 말한다', () => {
+  const src = readFileSync(new URL('../src/live/wc/36-chat-tools-more.js', import.meta.url), 'utf8');
+  assert.match(src, /typeof workHoursToDate === 'function' \? workHoursToDate\(\) : null/);
+  assert.match(src, /이번 달 초과근무는 오늘까지 \$\{whd\.ot\}시간입니다/);
+  assert.match(src, /지문 반영 시간은 아직 계산하지 못했습니다/);
+  assert.match(src, /label: '초과근무\(지문 반영\)'/);
+  assert.match(readFileSync(new URL('../src/live/wc/60-work-hours.js', import.meta.url), 'utf8'), /unsure: r\.checks\.filter\(c => !c\.mark\)\.length/);
 });

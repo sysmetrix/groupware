@@ -13,6 +13,7 @@
 //  - 필요한 지문이 빠진 지난 날은 사용자가 '현지출퇴근(근무함)'/'근무 안 함'을 골라 표시한다(marks). 근무함이면 신청대로, 근무 안 함이면 세지 않고,
 //    아직 고르지 않았으면 신청대로 세되 확인 대상(checks)으로 알린다. 근무일대체는 출퇴근 지문이 둘 다 없을 때만 확인한다.
 //  - 오늘·앞날은 지문이 아직 다 없으므로 필요한 지문이 없으면 신청 시간을 예정치로 센다. 지문을 조회하지 못한 날도 신청대로 센다.
+//  - 자정을 넘는 시간외(22:00~01:00)는 신청 시간 안에서 지문만큼 인정하고, 시간은 모두 신청 시작일에 넣는다(새벽 퇴근 지문 인식).
 //  - 시간은 신청서처럼 점심(12~13시)을 빼고 정시간 단위로 내림한다(13:30~18:00 → 4시간).
 export const WORK_HOURS_VERSION = 2;
 
@@ -23,17 +24,20 @@ function whHours(time, fallback = 0) {
   if (a == null || b == null || b <= a) return fallback;
   return whSpanHours(a, b);
 }
-const whHm = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+const whHm = n => `${String(Math.floor((n % 1440) / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
 /**
  * 시간외근무 1건의 인정 시간. 지문으로 신청 시간을 줄일 뿐 늘리지 않는다.
  * @returns {{hours:number, applied:number, need:string, missing:string, span:string}} need: 확인하는 지문('come'|'leave'|'both'), missing: 빠진 지문 이름('' | '출근' | '퇴근' | '출퇴근')
  */
 function whOtHours(x, rest, pu) {
-  const applied = whHours(x.time, 0);
-  const [a, b] = String(x.time || '').split('~').map(t => whMin(t));
+  const [a, b0] = String(x.time || '').split('~').map(t => whMin(t));
+  // 자정을 넘는 신청(22:00~01:00): 끝 시각을 다음 날로 보고, 시간은 모두 신청 시작일에 넣는다
+  const night = a != null && b0 != null && b0 < a, b = night ? b0 + 1440 : b0;
+  const applied = a != null && b != null && b > a ? whSpanHours(a, b) : 0;
   const need = rest ? 'both' : /조기근무/.test(x.item) ? 'come' : 'leave';
   if (a == null || b == null || b <= a || !pu) return {hours: applied, applied, need, missing: '', span: ''};
-  const come = whMin(pu.come), leave = whMin(pu.leave);
+  const come = whMin(pu.come), leave0 = whMin(pu.leave);
+  const leave = night && leave0 != null && leave0 < a ? leave0 + 1440 : leave0; // 새벽 퇴근 지문
   const noCome = need !== 'leave' && come == null, noLeave = need !== 'come' && leave == null;
   if (noCome || noLeave) return {hours: applied, applied, need, missing: noCome && noLeave ? '출퇴근' : noCome ? '출근' : '퇴근', span: ''};
   const s = need === 'leave' ? a : Math.max(a, come), e = need === 'come' ? b : Math.min(b, leave);
@@ -42,7 +46,7 @@ function whOtHours(x, rest, pu) {
 const whDow = d8 => new Date(Date.UTC(+d8.slice(0, 4), +d8.slice(4, 6) - 1, +d8.slice(6, 8))).getUTCDay();
 const whAdd = (d8, n) => { const d = new Date(Date.UTC(+d8.slice(0, 4), +d8.slice(4, 6) - 1, +d8.slice(6, 8) + n)); return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`; };
 const whMd = d8 => `${Number(d8.slice(4, 6))}/${Number(d8.slice(6, 8))}`;
-const LEAVE = /휴가|연차|반차|병가|공가|보상|대체휴가|외출|조퇴/;
+const LEAVE = /휴가|연차|반차|병가|공가|보상|대체휴가|(?<!관)외출|조퇴/; // '관외출장'의 '외출'을 휴가로 보지 않는다
 
 /**
  * @param {string} month 'YYYYMM'
@@ -76,14 +80,18 @@ export function workHoursMonth({month, infosOf, rows = [], holidays = [], today 
       if (all === null) { w.unread = true; continue; }
       if (today && day > today) estimated = true;
       const dd = {date: day, dow, rest: false, normal: 0, ot: 0, duty: 0, hol: 0, etc: 0, tags: []};
-      const mine = all.filter(x => x && x.item), ok = mine.filter(x => !x.pending);
+      const OT = /휴일근무|연장근무|조기근무|시간외/;
+      // 전날 시작해 자정을 넘긴 시간외는 시작일에서 이미 셈다(이 날에는 이름만 보인다)
+      const carried = all.filter(x => x && x.item && x.start && x.start !== day && OT.test(x.item));
+      const mine = all.filter(x => x && x.item && !carried.includes(x)), ok = mine.filter(x => !x.pending);
+      for (const x of carried) dd.tags.push(`${x.item}(전날부터)`);
       pending += mine.length - ok.length;
       for (const x of mine) if (x.pending) dd.tags.push(`${x.item}(결재 전)`);
       const swap = ok.find(x => /근무일대체|휴일대체/.test(x.item));
       const rest = dow === 0 || dow === 6 || off.has(day);
       dd.rest = rest && !ok.some(x => /근무일대체|휴일대체/.test(x.item));
       let deduct = 0;
-      const isOt = x => x !== swap && /휴일근무|연장근무|조기근무|시간외/.test(x.item);
+      const isOt = x => x !== swap && OT.test(x.item);
       const past = !today || day < today;
       const pu = typeof punchOf === 'function' ? punchOf(day) : null;
       // 시간외근무별 인정 시간(지문 반영). 쉬는 날이어도 근무일대체가 아닌 날이면 출퇴근을 모두 본다

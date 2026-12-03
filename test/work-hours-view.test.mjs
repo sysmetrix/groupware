@@ -5,9 +5,9 @@ import vm from 'node:vm';
 import * as R0 from '../src/live/work-hours.mjs';
 
 const src = readFileSync(new URL('../src/live/wc/60-work-hours.js', import.meta.url), 'utf8');
-const apps = {'20261105': [{item: '근무일대체', time: '09:00~18:00'}], '20261110': [{item: '연장근무', time: '18:00~21:00'}], '20261122': [{item: '휴일근무', time: '13:30~18:00'}]};
+const apps = {'20261105': [{item: '근무일대체', time: '09:00~18:00'}], '20261110': [{item: '연장근무', time: '18:00~21:00'}], '20261122': [{item: '휴일근무', time: '13:00~17:00'}]}; // 지어낸 자료
 function run(view, open = {}) {
-  const S = {settings: {whView: view}, raw: {principal: {name: '서원하', deptName: '전략경영실'}, data: {}}, att: {month: '202611', rows: [{date: '20261110', come: '', leave: ''}], busy: false, error: false}};
+  const S = {settings: {whView: view}, raw: {principal: {name: '홍길동', deptName: '기획팀'}, data: {}}, att: {month: '202611', rows: [{date: '20261110', come: '', leave: ''}], busy: false, error: false}};
   const ctx = {S, R: {...R0, kstNow: () => ({y: 2026, m: 12, d: 2})}, esc: v => String(v ?? '').replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'), ic: () => '<svg></svg>', WD: ['일', '월', '화', '수', '목', '금', '토'],
     appsReady: () => true, myAppInfos: d => apps[d] || [], today: () => '2026-12-02', Date, Math, Object, document: {}, URL: {}, Blob: class {}, setTimeout: () => 0, HOME_ACTS: {}, tip: t => '<span class="tip">i</span>', toast() {}, copyText() {}, copyRich() {}, saveLocal() {}, renderMain() {}};
   vm.createContext(ctx);

@@ -218,7 +218,7 @@
 
   chatRegisterTool({
     name: 'get_my_attendance', label: '내 근태 확인', kind: 'read',
-    description: '내 남은 연차와 이번 달(또는 month=YYYY-MM) 시간외·휴일근무 신청일 중 지문 확인이 필요한 날짜(연장근무는 퇴근 지문, 근무일이 아닌 날의 휴일근무·그 밖의 시간외는 출근·퇴근 지문). 그 밖의 날 출근 지문 누락은 판정하지 않는다.',
+    description: '내 남은 연차와 이번 달(또는 month=YYYY-MM) 시간외·휴일근무 신청일 중 지문 확인이 필요한 날짜(평일 시간외는 퇴근 지문, 근무일이 아닌 날의 시간외는 출근·퇴근 지문). 그 밖의 날 출근 지문 누락은 판정하지 않는다.',
     params: {type: 'object', properties: {month: {type: 'string'}}},
     run: async (a, ctx) => {
       if (!S.a || !S.raw) return chatNotReady();

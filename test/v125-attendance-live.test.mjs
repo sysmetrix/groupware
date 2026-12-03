@@ -33,9 +33,11 @@ test('근무일이 아닌 날의 휴일근무·시간외: 출근과 퇴근 지�
   assert.equal(none[0].result, '출근·퇴근 지문 누락');
   assert.match(none[0].advice, /근무일이 아닌 날/);
   // 평일이어도 그룹웨어가 휴일로 표시한 날(공휴일)은 근무일이 아니다
+  // v1.61: 근무일이 아닌 날은 연장근무도 출근 지문을 본다(주차별 근무시간과 같은 기준)
   const holiday = attendanceAnomalies([{date: '20261120', come: '', leave: '2105', holiday: true}], {now, apps: [app()], me: '7'});
-  assert.equal(holiday.length, 0, '공휴일 연장근무는 퇴근 지문만 확인한다');
-  assert.equal(attendanceAnomalies([{date: '20261121', come: '', leave: '1510'}], {now, apps: [app({startDt: '20261121', endDt: '20261121', startTm: '1000', endTm: '1500'})], me: '7'}).length, 0);
+  assert.deepEqual(holiday.map(x => x.result), ['출근 지문 누락'], '공휴일 연장근무도 출근 지문을 확인한다');
+  assert.equal(attendanceAnomalies([{date: '20261121', come: '', leave: '1510'}], {now, apps: [app({startDt: '20261121', endDt: '20261121', startTm: '1000', endTm: '1500'})], me: '7'})[0].result, '출근 지문 누락');
+  assert.equal(attendanceAnomalies([{date: '20261121', come: '0955', leave: '1510'}], {now, apps: [app({startDt: '20261121', endDt: '20261121', startTm: '1000', endTm: '1500'})], me: '7'}).length, 0);
   // 지문을 조회하지 못한 날은 판정하지 않는다
   assert.equal(attendanceAnomalies([{date: '20261121', fingerprintChecked: false}], {now, apps: [sat], me: '7'}).length, 0);
 });
@@ -43,10 +45,10 @@ test('근무일이 아닌 날의 휴일근무·시간외: 출근과 퇴근 지�
 test('근태 화면: 출퇴근 기록 없는 보통 날은 표시하지 않고, 확인 기준을 화면에 밝힌다', () => {
   const att = read('wc/11-attendance.js');
   assert.doesNotMatch(att, /'출퇴근 기록 없음'/);
-  assert.match(att, /연장근무는 퇴근 지문만 확인합니다/);
+  assert.match(att, /평일 시간외는 퇴근 지문만 확인합니다/);
   assert.match(att, /\(bad\.get\(d8\)\.missing \|\| \['퇴근'\]\)\.join\('·'\) \+ ' 지문 확인 필요'/);
   assert.match(att, /data-live="att-today"/);
-  assert.match(read('briefing.mjs'), /noCome = nonWork && !\/연장근무\//, '직원 근태 달력의 연장근무도 같은 기준');
+  assert.match(read('briefing.mjs'), /noCome = nonWork && hmMin\(r\.come\) === null/, '직원 근태 달력도 같은 기준(연장근무 포함)');
 });
 
 test('실시간 표시: 30초 주기로 하루 띠·근태 줄·오늘 근태를 다시 센다', () => {

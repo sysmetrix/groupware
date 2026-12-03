@@ -34,11 +34,12 @@ export function gsyncHours(a) {
   return Number.isInteger(h) ? String(h) : h.toFixed(1);
 }
 
-/** 일정명: 사용자의 실제 구글 캘린더 관례를 따른다 — 출장 관내출장(8), 시간외 시간외(3)·시간외(보상3), 휴일근무(8), 외출(3)·조퇴(2)·오전반차(4), 그 밖의 휴가는 이름만(대체휴가). */
+/** 일정명: 사용자의 실제 구글 캘린더 관례를 따른다 — 출장 관내출장(8), 시간외 시간외(3)·시간외(보상3), 휴일근무(8), 외출(3)·조퇴(2)·오전반차(4), 그 밖의 휴가는 이름만(대체휴가).
+ *  v1.61: 휴일근무(N)은 근무일대체(휴일근무명령)만. 주말의 시간외근무신청(항목 ‘휴일근무’)은 시간외(N)이다(주차별 근무시간의 초과근무와 같은 구분). */
 export function gsyncTitle(a, kind) {
   const n = String(a.atNm || ''), h = gsyncHours(a), comp = /보상/.test(n);
   if (kind === 'trip') return `${n}(${h})`;
-  if (kind === 'ot') return /휴일근무|근무일대체|휴일대체/.test(n) ? `휴일근무(${comp ? '보상' : ''}${h})` : `시간외(${comp ? '보상' : ''}${h})`;
+  if (kind === 'ot') return /근무일대체|휴일대체/.test(n) ? `휴일근무(${comp ? '보상' : ''}${h})` : `시간외(${comp ? '보상' : ''}${h})`;
   if (/외출|조퇴/.test(n)) return `${n}(${h})`;
   if (/반차/.test(n)) return `${n.replace(/\(보상\)/, '')}(${h})`;
   return n;

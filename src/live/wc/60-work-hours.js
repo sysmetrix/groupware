@@ -15,7 +15,7 @@
     const rows = S.att && S.att.month === m && Array.isArray(S.att.rows) ? S.att.rows : ot && Array.isArray(ot.days) ? ot.days : null;
     if (!rows) return null;
     const r = workHoursCalc(m, {rows, until: today().replace(/-/g, '')});
-    return r.ready && r.weeks.length ? {total: r.total.total, ot: r.total.ot} : null;
+    return r.ready && r.weeks.length ? {total: r.total.total, ot: r.total.ot, unsure: r.checks.filter(c => !c.mark).length} : null;
   }
   // 화면 상태(이 브라우저 탭 안에서만): 강조한 항목, 펼친 주차, 막대 애니메이션을 마지막으로 보여 준 달
   const whUi = {hl: '', open: {}, shown: ''};
