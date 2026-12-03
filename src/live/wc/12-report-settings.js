@@ -191,10 +191,10 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
     toastUndo('이 화면의 설정을 기본값으로 되돌렸습니다.');
   }
   // v1.63: 구역 하나만 기본값으로(다른 구역·예산·구글·할 일은 그대로). 되돌리기로 복구할 수 있다.
-  const secBarHtml = sec => { const n = R.setxSectionChanged(S.settings, sec).length; return n ? `<div class="set-sec-bar"><span class="muted">기본값과 다른 설정 ${n}개</span><button class="btn sm ghost" data-act="setSecReset" data-v="${sec}">이 구역 기본값으로</button></div>` : ''; };
+  const secBarHtml = sec => { const n = typeof R.setxSectionChanged === 'function' ? R.setxSectionChanged(S.settings, sec).length : 0; return n ? `<div class="set-sec-bar"><span class="muted">기본값과 다른 설정 ${n}개</span><button class="btn sm ghost" data-act="setSecReset" data-v="${sec}">이 구역 기본값으로</button></div>` : ''; };
   // 설정을 바꾸면 화면 전체를 다시 그리지 않고 구역 머리의 '다른 설정 N개' 표시만 고친다.
   function settingsSecBars() {
-    try { for (const sec of Object.keys(R.SETX_SECTIONS)) { const el = $('#set-' + sec); if (!el) continue; const old = el.querySelector(':scope > .set-sec-bar'), h = el.querySelector(':scope > h2'), html = secBarHtml(sec); if (old) old.remove(); if (html && h) h.insertAdjacentHTML('afterend', html); } } catch (e) { logError('setSecBars', e.message); }
+    try { if (!R.SETX_SECTIONS) return; for (const sec of Object.keys(R.SETX_SECTIONS)) { const el = $('#set-' + sec); if (!el) continue; const old = el.querySelector(':scope > .set-sec-bar'), h = el.querySelector(':scope > h2'), html = secBarHtml(sec); if (old) old.remove(); if (html && h) h.insertAdjacentHTML('afterend', html); } } catch (e) { if (typeof logError === 'function') logError('setSecBars', e.message); }
   }
   async function settingsSecDefaults(sec) {
     if (!R.SETX_SECTIONS[sec]) return;
