@@ -5,7 +5,7 @@
 
   const blankCard = () => ({date: '', merchant: '', amount: '', approval: ''});
   const blankTrans = () => ({payee: '', bank: '', account: '', amount: '', date: '', memo: ''});
-  const expShell = body => `<div class="modal"><div class="dlg" data-stop="1" style="width:min(820px,96vw);padding:22px 24px;max-height:90vh;overflow:auto" role="dialog" aria-label="지출 내역 확인"><button class="btn icon ghost x" data-act="expClose" aria-label="닫기">${ic('x')}</button>${body}</div></div>`;
+  const expShell = body => `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(820px,96vw);padding:22px 24px;max-height:90vh;overflow:auto" role="dialog" aria-label="지출 내역 확인"><button class="btn icon ghost x" data-act="expClose" aria-label="닫기">${ic('x')}</button>${body}</div></div>`;
   const expWon = n => (n ? n.toLocaleString('en-US') + '원' : '0원');
 
   function expOpen(id) {

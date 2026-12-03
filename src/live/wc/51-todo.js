@@ -347,7 +347,7 @@ ${legacy.length ? `<div class="box warn td-legacy">이 PC에만 저장된 예전
     const opts = todoBudgetOptions(b);
 
     const bv = b && b.c ? (opts.find(o => o.v === `${b.p || ''}|${b.h || ''}|${b.c}`) || {}).v || '' : '';
-    return `<div class="td-ed-h"><h2>${isNew ? '새 할 일' : '할 일 자세히'}</h2><div class="acts"><button class="btn sm primary" data-act="tdSave" ${TD.saving ? 'disabled' : ''}>${TD.saving ? '저장 중…' : '저장'}</button><button class="btn sm ghost" data-act="tdClose" aria-label="닫기">${ic('x')}닫기</button></div></div>
+    return `<div class="td-ed-h"><h2>${isNew ? '새 할 일' : '할 일 자세히'}</h2><div class="acts"><button class="btn sm primary" data-act="tdSave" title="저장 (Ctrl+Enter)" ${TD.saving ? 'disabled' : ''}>${TD.saving ? '저장 중…' : '저장'}</button><button class="btn sm ghost" data-act="tdClose" aria-label="닫기">${ic('x')}닫기</button></div></div>
 <label class="td-f">제목<input class="inp" id="tdeTitle" value="${esc(t.title)}" maxlength="100" autocomplete="off"></label>
 ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : ''}
 <div class="td-f2"><div class="td-f">시작일${todoDateField('tdeStart', t.start || t.due || '', '시작일')}</div><div class="td-f">기한(종료일)${todoDateField('tdeDue', t.due || '', '기한(종료일)')}</div></div>
@@ -478,6 +478,8 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     if (!ed || S.view !== 'mytodo' || !S.open || e.isComposing || e.keyCode === 229 || (typeof dpIsOpen === 'function' && dpIsOpen()) || $('#overlay .modal .dlg, #overlay .menu')) return;
     const target = e.composedPath()[0];
     if (e.key === 'Escape' && target?.id !== 'tdeSubEdit') { e.preventDefault(); e.stopImmediatePropagation(); HOME_ACTS.tdClose(); return; }
+    // Ctrl+Enter·Ctrl+S, 제목 칸의 Enter는 저장(글자 조합 중에는 위에서 이미 걸러짐)
+    if (((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || String(e.key).toLowerCase() === 's')) || (e.key === 'Enter' && !e.shiftKey && target?.id === 'tdeTitle')) { e.preventDefault(); e.stopImmediatePropagation(); todoSaveEditor(); return; }
     if (e.key !== 'Tab') return;
     const items = [...ed.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], summary, [tabindex]:not([tabindex="-1"])')].filter(x => x.getClientRects().length && !x.closest('[inert]'));
     const i = items.indexOf(root.activeElement);
@@ -576,7 +578,36 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     panel.hidden = !expanded;
     item.classList.toggle('is-open', expanded);
   };
-  HOME_ACTS.tdClose = () => { if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) return; if ((TD.dirty || TD.subEdit) && !confirm('고치던 내용이 저장되지 않았습니다. 닫을까요?')) return; todoSubEditEnd(); TD.sel = ''; TD.edFiles = null; TD.dirty = false; TD.draft = null; TD.edMeta = null; todoCleanupWorkspace(); const previous = todoReturnFocus; todoReturnFocus = null; renderMain(); if (previous?.element?.isConnected) previous.element.focus(); else { const candidates = [...root.querySelectorAll('[data-act]')]; (candidates.find(x => x.dataset.act === previous?.act && (!previous.id || x.dataset.id === previous.id)) || root.querySelector('[data-act=tdNew]'))?.focus(); } };
+  // v1.64: 바깥 클릭·Esc·닫기 모두 같은 길: 바뀐 게 없으면 바로 닫고, 있으면 저장할지 묻는다(계속 편집/저장 안 함/저장).
+  function todoHasChanges() {
+    if (TD.subEdit || (((($('#tdeSub') || {}).value) || '').trim())) return true;
+    if (TD.edFiles && TD.edFiles.length) return true;
+    if (!TD.dirty) return false;
+    if (TD.sel === 'new') return true;
+    const base = TD.editBase, f = base && $('#tdeTitle') ? todoReadEditor() : null;
+    if (!base || !f || f.err) return true;
+    return Object.keys(todoEditorDiff(base, f)).length > 0;
+  }
+  function todoForceClose() { todoSubEditEnd(); TD.sel = ''; TD.edFiles = null; TD.dirty = false; TD.draft = null; TD.edMeta = null; todoCleanupWorkspace(); const previous = todoReturnFocus; todoReturnFocus = null; renderMain(); if (previous?.element?.isConnected) previous.element.focus(); else { const candidates = [...root.querySelectorAll('[data-act]')]; (candidates.find(x => x.dataset.act === previous?.act && (!previous.id || x.dataset.id === previous.id)) || root.querySelector('[data-act=tdNew]'))?.focus(); } }
+  function todoAskClose() {
+    closeOverlay(); S.paletteOpen = true;
+    $('#overlay').innerHTML = `<div class="modal" data-act="tdAskStay"><div class="dlg" data-stop="1" role="alertdialog" aria-label="저장하지 않은 변경" style="width:min(440px,94vw)"><h2 style="margin-top:0">저장할까요?</h2><p>고친 내용이 아직 저장되지 않았습니다.</p><div class="acts" style="justify-content:flex-end"><button class="btn" data-act="tdAskStay">계속 편집</button><button class="btn danger" data-act="tdAskDiscard">저장 안 함</button><button class="btn primary" data-act="tdAskSave">저장</button></div></div></div>`;
+    setTimeout(() => $('#overlay [data-act="tdAskSave"]')?.focus(), 30);
+  }
+  HOME_ACTS.tdClose = () => { if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) return; if (todoHasChanges()) { todoAskClose(); return; } todoForceClose(); };
+  HOME_ACTS.tdAskStay = () => { closeOverlay(); setTimeout(() => ($('#tdEd #tdeTitle') || $('#tdEd'))?.focus(), 30); };
+  HOME_ACTS.tdAskDiscard = () => { closeOverlay(); todoForceClose(); };
+  HOME_ACTS.tdAskSave = async () => { closeOverlay(); await todoSaveEditor(); if (TD.sel && !TD.saving && !TD.dirty && !TD.uncertain && !TD.subEdit) todoForceClose(); };
+  // 편집창 바깥(어두운 배경)을 누르면 닫기. 글을 끌어 고르다 바깥에서 손을 뗀 경우는 닫지 않는다(누르기 시작도 배경일 때만).
+  if (typeof root === 'object' && root && root.addEventListener) {
+    let tdDownOnBackdrop = false;
+    root.addEventListener('mousedown', e => { const t = e.composedPath()[0]; tdDownOnBackdrop = !!(t && t.classList && t.classList.contains('td-workspace')); }, true);
+    root.addEventListener('click', e => {
+      const t = e.composedPath()[0], was = tdDownOnBackdrop; tdDownOnBackdrop = false;
+      if (!was || !t || !t.classList || !t.classList.contains('td-workspace') || !TD.sel || $('#overlay .modal .dlg, #overlay .menu')) return;
+      HOME_ACTS.tdClose();
+    });
+  }
   HOME_ACTS.tdSave = () => todoSaveEditor();
   HOME_ACTS.tdToggle = async el => {
     const id = el.dataset.id, t = todoFind(id); if (!t) return;

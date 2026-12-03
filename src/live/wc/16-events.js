@@ -2,9 +2,25 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ---------- events ----------
   let attachmentPreviewRequest = 0;
+  // v1.64: 창 안에서 글을 끌어 고르다 바깥에서 손을 떼도 창이 닫히지 않게, 누르기 시작한 곳을 기억한다.
+  let downInDialog = false;
+  root.addEventListener('mousedown', e => { downInDialog = e.composedPath().some(n => n && n.dataset && n.dataset.stop); }, true);
+  // 창에 직접 입력한 흔적(검색·명령 입력창은 제외). 바깥을 눌러 닫을 때 입력하던 내용이 있으면 한 번 묻는다.
+  root.addEventListener("input", e => {
+    if (!e.isTrusted) return;
+    const t = e.composedPath()[0], first = $('#overlay') && $('#overlay').firstElementChild;
+    if (first && t && first.contains(t) && t.id !== 'palq' && t.id !== 'cmdPrompt' && t.type !== 'search') first.dataset.touched = '1';
+  }, true);
+  function overlayDiscardAsk() {
+    const first = $('#overlay') && $('#overlay').firstElementChild, dlg = first && first.querySelector('.dlg');
+    if (!first || !dlg || first.dataset.touched !== '1' || dlg.querySelector('.pal, .cmd-console') || first.querySelector('.pal, .cmd-console')) return false;
+    if (!dlg.querySelector('.ov-discard')) { dlg.insertAdjacentHTML('beforeend', '<div class="ov-discard" role="alert"><span>입력하던 내용이 있습니다. 닫으면 사라집니다.</span><button class="btn sm danger" data-act="ovDiscardYes">닫기</button><button class="btn sm" data-act="ovDiscardNo">계속 입력</button></div>'); const b = dlg.querySelector('[data-act="ovDiscardNo"]'); if (b) b.focus(); const bar = dlg.querySelector('.ov-discard'); if (bar && bar.scrollIntoView) bar.scrollIntoView({block: 'nearest'}); }
+    return true;
+  }
   root.addEventListener('click', async e => {
     const path = e.composedPath();
     const hasStop = path.some(n => n && n.dataset && n.dataset.stop);
+    if (typeof downInDialog !== 'undefined') { const dragged = downInDialog && !hasStop; downInDialog = false; if (dragged && S.paletteOpen) return; }
     const actEl = path.find(n => n && n.dataset && n.dataset.act);
     const act = actEl ? actEl.dataset.act : '';
     const v = actEl ? actEl.dataset.v : '';
@@ -13,6 +29,7 @@
     // 1. If any overlay, dropdown menu, modal, or coachmark is open, clicking outside it closes it IMMEDIATELY
     if ((S.menuOpen || S.paletteOpen || S.helpOpen || S.coach) && !hasStop) {
       if (!['menuNew', 'menuBell', 'menuView', 'help', 'openPalette', 'rowMenu'].includes(act)) {
+        if (S.paletteOpen && typeof overlayDiscardAsk === 'function' && overlayDiscardAsk()) return;
         closeOverlay();
       }
     }
@@ -169,6 +186,8 @@
       case 'view': closeOverlay(); if (v === 'mail') openUnreadMail(); else go(v); break;
       case 'toggleApprovalNav': approvalNavOpen = !approvalNavOpen; renderNav(); break;
       case 'help': toggleHelp(); break;
+      case 'ovDiscardNo': { const b = el.closest('.ov-discard'); if (b) b.remove(); const first = $('#overlay') && $('#overlay').firstElementChild; if (first) first.dataset.touched = '1'; ($('#overlay .dlg input, #overlay .dlg textarea') || {focus() {}}).focus(); break; }
+      case 'ovDiscardYes': closeOverlay(); break;
       case 'closeHelp': case 'closeOverlay': closeOverlay(); break;
       case 'menuNew': openMenu('new'); break;
       case 'menuBell': if (S.menuOpen === 'bell') closeOverlay(); else { closeOverlay(); openMenu('bell', el); } break;
@@ -376,7 +395,7 @@
       case 'usageClear': case 'whXlsx': case 'whTsv': case 'whMark': case 'whHl': case 'whWeek': case 'whView': case 'whRich':
       case 'bMode': case 'bOpen': case 'bMineReload': case 'bAllReload':
 
-      case 'tdReload': case 'tdFilter': case 'tdAdd': case 'tdNew': case 'tdFileOpen': case 'tdSel': case 'tdExpand': case 'tdClose': case 'tdSave': case 'tdToggle': case 'tdDel': case 'tdDelYes':
+      case 'tdReload': case 'tdFilter': case 'tdAdd': case 'tdNew': case 'tdFileOpen': case 'tdSel': case 'tdExpand': case 'tdClose': case 'tdAskStay': case 'tdAskDiscard': case 'tdAskSave': case 'tdSave': case 'tdToggle': case 'tdDel': case 'tdDelYes':
       case 'tdView': case 'tdTl': case 'tdKanMove': case 'tdRoSave': case 'tdCopyLink': case 'tdBulk': case 'tdBulkSave':
       case 'tdSubAdd': case 'tdSubToggle': case 'tdSubDel': case 'tdSubEdit': case 'tdSubEditSave': case 'tdSubEditCancel': case 'tdLinkFind': case 'tdLinkAdd': case 'tdLinkDel': case 'tdLinkOpen':
       case 'tdWrap': case 'tdWrapDone': case 'tdWrapNext': case 'tdWrapPick': case 'tdWrapAll': case 'tdMigrate': case 'tdMigrateSkip':
