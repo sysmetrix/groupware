@@ -24,7 +24,7 @@ test('주차별 근무시간: 카드 보기와 표 보기가 같은 합계를 �
   assert.match(table, /<th scope="col" class="num c-normal">소정근로시간<br>\(정상근무\)<\/th>/);
   assert.match(table, /<tr class="wh-sumrow"><th scope="row" colspan="2">합계<\/th>[\s\S]*?<td class="num wh-tot">167<\/td>/);
   assert.match(table, /rowspan="5"/); // 이름 칸은 4주 + 합계 줄
-  assert.match(card, /지문이 빠진 신청일 1건/);
+  assert.match(card, /지문이 빠진 신청일 확인 필요 1건/);
   assert.match(card, /연장근무 18:00~21:00 \(퇴근 지문 없음\) · 3시간/); // 평일 연장은 퇴근 지문만 본다
   assert.match(card, /초과근무<\/span><b>7<\/b>/); // 11/22 휴일근무 신청(시간외)은 초과근무 칸
   assert.match(card, /휴일근무<\/span><b>8<\/b>/); // 근무일대체만 휴일근무

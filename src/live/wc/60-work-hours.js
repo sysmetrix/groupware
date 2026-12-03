@@ -56,7 +56,8 @@
       return `<div class="wh-wk${open ? ' open' : ''}"><button class="wh-row" data-act="whWeek" data-v="${esc(w.range)}" aria-expanded="${open}" aria-label="${w.label} ${esc(w.range)} 합계 ${w.total}시간, 눌러서 일별 보기"><span class="wh-name"><b>${w.label}</b><small>${esc(w.range)}</small>${w.total > 52 ? '<span class="wh-warn" title="주 52시간(소정 40 + 연장 12)을 넘었습니다">52h 초과</span>' : ''}</span><span class="wh-track"><span class="wh-bar" style="width:${(w.total / scale * 100).toFixed(1)}%">${whSegs(w) || '<span class="muted">-</span>'}</span><span class="wh-ref" style="left:${(40 / scale * 100).toFixed(1)}%"></span></span><span class="wh-sum"><b>${w.total || '-'}</b><small>시간</small></span><span class="wh-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>${nums ? `<div class="wh-nums">${nums}</div>` : ''}${open ? `<div class="wh-days">${w.days.map(whDayHtml).join('')}</div>` : ''}</div>`;
     }).join('');
     const markBtn = (k, m, n) => `<button class="${k.mark === m ? 'on' : ''}" data-act="whMark" data-d="${k.date}" data-v="${m}" aria-pressed="${k.mark === m}">${n}</button>`;
-    const checks = r.checks.length ? `<div class="wh-check" role="group" aria-label="지문이 빠진 신청일"><div class="wh-ck-h"><b>지문이 빠진 신청일 ${r.checks.length}건</b>${tip('현지출퇴근으로 근무했으면 ‘근무함’, 근무하지 않았으면 ‘근무 안 함’을 고르세요.\n‘근무 안 함’은 표에서 뺍니다. 고르기 전에는 신청대로 셉니다.', 'l')}</div>${r.checks.map(k => `<div class="wh-ck"><span class="wh-ckd">${Number(k.date.slice(4, 6))}/${Number(k.date.slice(6, 8))}(${WH_DOW[new Date(+k.date.slice(0, 4), +k.date.slice(4, 6) - 1, +k.date.slice(6, 8)).getDay()]})</span><span class="wh-cki">${esc(k.items.join(', '))} · ${k.hours}시간</span><span class="wh-tog">${markBtn(k, 'onsite', '근무함(현지출퇴근)')}${markBtn(k, 'none', '근무 안 함')}</span>${k.mark ? '' : '<small class="wh-unk">미확인</small>'}</div>`).join('')}</div>` : '';
+    const ckOpen = r.checks.filter(k => !k.mark).length, ckDone = r.checks.length - ckOpen;
+    const checks = r.checks.length ? `<div class="wh-check" role="group" aria-label="지문이 빠진 신청일"><div class="wh-ck-h"><b>지문이 빠진 신청일 ${ckOpen ? `확인 필요 ${ckOpen}건` : `확인함 ${ckDone}건`}</b>${tip('현지출퇴근으로 근무했으면 ‘근무함’, 근무하지 않았으면 ‘근무 안 함’을 고르세요.\n‘근무 안 함’은 표에서 뺍니다. 고르기 전에는 신청대로 셉니다.', 'l')}</div>${r.checks.map(k => `<div class="wh-ck"><span class="wh-ckd">${Number(k.date.slice(4, 6))}/${Number(k.date.slice(6, 8))}(${WH_DOW[new Date(+k.date.slice(0, 4), +k.date.slice(4, 6) - 1, +k.date.slice(6, 8)).getDay()]})</span><span class="wh-cki">${esc(k.items.join(', '))} · ${k.hours}시간</span><span class="wh-tog">${markBtn(k, 'onsite', '근무함(현지출퇴근)')}${markBtn(k, 'none', '근무 안 함')}</span>${k.mark ? '<small class="muted">확인함</small>' : '<small class="wh-unk">미확인</small>'}</div>`).join('')}</div>` : '';
     const notes = [
       '결재 완료된 신청서 기준입니다. 평일은 지문이 없어도 하루 8시간으로 세며, 출장·교육은 정상근무, 휴가·외출은 그 시간만큼 뺍니다.',
       '휴일근무는 근무일대체만, 시간외는 주말에도 초과근무로 신청 안에서 지문만큼 셉니다.',
@@ -98,5 +99,8 @@ ${view === 'table' ? whTableHtml(r) : `<div class="wh-weeks">${rows}</div>`}${ch
     if (!/^\d{8}$/.test(d) || (v !== 'onsite' && v !== 'none')) return;
     const m = Object.assign({}, S.settings.whMarks || {});
     if (m[d] === v) delete m[d]; else m[d] = v; // 같은 버튼을 다시 누르면 표시를 지운다
-    S.settings.whMarks = m; saveLocal(); renderMain();
+    S.settings.whMarks = m;
+    // 같은 표시를 ‘시간외·휴일근무 지문 확인’과 할 일도 쓴다. 고르면 그쪽 확인 항목에서도 빠진다.
+    if (S.raw && typeof reanalyze === 'function') reanalyze();
+    saveLocal(); if (typeof renderNav === 'function') renderNav(); renderMain();
   };
