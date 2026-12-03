@@ -3050,6 +3050,13 @@
     {"id":"v156c","cat":"조회","q":"근무시간 표 엑셀로 만들어줘","tool":"open_view","args":{"view":"attendance"}},
     {"id":"v156d","cat":"조회","q":"주당 근무시간 표 보여줘","tool":"open_view","args":{"view":"attendance"}},
     {"id":"v156e","cat":"넘겨짚지 않기","q":"내일 몇 시까지 어디로 가야 해?","tool":"get_schedule"},
-    {"id":"v156f","cat":"조회","q":"12월 마감인 일 정리해줘","tool":"list_deadlines"}
+    {"id":"v156f","cat":"조회","q":"12월 마감인 일 정리해줘","tool":"list_deadlines"},
+    {"id":"v157a","cat":"조회","q":"이번 달 휴가 쓴 날 알려줘","tool":"list_my_requests"},
+    {"id":"v157b","cat":"조회","q":"내가 담당하는 사업 알려줘","tool":"budget_forecast"},
+    {"id":"v157c","cat":"조회","q":"10월 시간외근무 몇 시간이야?","tool":"open_view","args":{"view":"attendance"}},
+    {"id":"v157d","cat":"조회","q":"금메달문구가 보낸 메일 있어?","tool":"list_mail","args":{"from":"금메달문구"}},
+    {"id":"v157e","cat":"조회","q":"최근에 온 메일 3개만 보여줘","tool":"list_mail","args":{"limit":3}},
+    {"id":"v157f","cat":"조회","q":"HDMI 견적서 메일 누가 보냈어?","tool":"list_mail","args":{"when":true}},
+    {"id":"v157g","cat":"실행","q":"내 할 일에 금요일까지 보고서 제출 추가해줘","tool":"add_todo"}
   ]
 }

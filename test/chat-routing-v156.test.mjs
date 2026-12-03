@@ -35,3 +35,17 @@ test('지난주 합계 계산이 도구에 연결돼 있다', () => {
   const src = fs.readFileSync(new URL('../src/live/wc/36-chat-tools-more.js', import.meta.url), 'utf8');
   assert.ok(src.includes('chatWeekHours(at, nav, !!a.last)') && src.includes("last ? chatAddDays(mon0, -1) : t0"));
 });
+
+test('v1.57: 월 단위 시간외·담당 사업·메일 발신자·개수·할 일 제목', () => {
+  assert.equal(tool('11월 시간외근무 몇 시간이야?').tool, 'open_view');
+  assert.equal(tool('12월 시간외근무 몇 시간이야?').tool, 'get_work_hours');
+  assert.equal(tool('내가 담당하는 사업 알려줘').tool, 'budget_forecast');
+  assert.equal(tool('이번 달 휴가 쓴 날 알려줘').tool, 'list_my_requests');
+  assert.equal(tool('금메달문구가 보낸 메일 있어?').args.from, '금메달문구');
+  assert.equal(tool('김소연이 보낸 메일 있어?').args.from, '김소연');
+  assert.equal(tool('최근에 온 메일 3개만 보여줘').args.limit, 3);
+  assert.equal(tool('안 읽은 메일 몇 통이야?').args.limit, undefined);
+  assert.equal(tool('내 할 일에 12월 5일까지 보고서 제출 추가해줘').args.title, '12월 5일까지 보고서 제출');
+  assert.equal(tool('HDMI 견적서 메일 누가 보냈어?').args.when, true);
+  assert.equal(tool('내일 몇 시에 출근해야 해?').tool, 'get_schedule');
+});
