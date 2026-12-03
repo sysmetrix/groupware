@@ -9,7 +9,7 @@
   function attReadBinder() {
     try {
       const v = localStorage.getItem(ATT_BINDER_KEY) || '';
-      return ['근무상황부(전략기획부)', '근무상황부(경영지원부)'].includes(v) ? v : '';
+      return (typeof attBinders === 'function' ? attBinders() : ['근무상황부(전략기획부)', '근무상황부(경영지원부)']).includes(v) ? v : '';
     } catch { return ''; }
   }
   function attSaveBinder(v) {
