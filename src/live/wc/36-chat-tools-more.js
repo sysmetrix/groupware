@@ -77,7 +77,7 @@
       if (monthOk && pend.pending) bits.push(`다만 지금까지 근무일 ${pend.workdays}일 중 ${pend.pending}일은 아직 집계가 확정되지 않아(대기·이상근태 등) 이 값에 빠져 있습니다. 실제 근무시간보다 적게 보일 수 있습니다.`);
       // v1.61: 주차별 근무시간 표와 같은 인정 시간(신청 시간 안에서 지문만큼)을 먼저 말하고 신청 시간을 함께 적는다. 계산하지 못했으면 그렇다고 밝힌다.
       const whd = typeof workHoursToDate === 'function' ? workHoursToDate() : null;
-      if (whd) bits.push(`이번 달 초과근무는 오늘까지 ${whd.ot}시간입니다(주차별 근무시간 기준: 신청 시간 안에서 지문만큼 인정${whd.unsure ? `, 지문이 빠진 ${whd.unsure}일은 신청대로 임시 포함` : ''}).`);
+      if (whd) bits.push(`이번 달 초과근무는 ${whd.upTo || '오늘'}까지 ${whd.ot}시간입니다(주차별 근무시간 기준: 신청 시간 안에서 지문만큼 인정${whd.unsure ? `, 지문이 빠진 ${whd.unsure}일은 신청대로 임시 포함` : ''}).`);
       if (otSum) bits.push(otSum.count ? `승인된 시간외 신청은 ${otSum.count}건, 신청 시간 합계 ${chatMin(otSum.minutes)}입니다${otSum.pending ? `(결재 중 ${otSum.pending}건 별도)` : ''}.${whd ? '' : ' 지문 반영 시간은 아직 계산하지 못했습니다.'}` : `이번 달 승인된 시간외 신청은 없습니다${otSum.pending ? `(결재 중 ${otSum.pending}건)` : ''}.`);
       bits.push('기록 없음은 지문 기록이 조회되지 않았다는 뜻이며 근태 이상 판정이 아닙니다.');
       const llm = `${mLabel} 근무시간 확정 집계 ${monthOk ? chatMin(mo.recognizedMin) : '확인 불가'}${pend.pending ? ` (미확정 ${pend.pending}일)` : ''}${whd ? `, 초과근무(지문 반영) ${whd.ot}시간` : ''}${otSum ? `, 승인된 시간외 신청 ${otSum.count}건(${chatMin(otSum.minutes)})` : ''}.`;

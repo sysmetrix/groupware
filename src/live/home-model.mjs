@@ -182,9 +182,20 @@ export function homeMoneyShort(n) {
  * 사업마다 rows[0]이 그 사업(또는 단위사업) 합계다. 상태는 올해 경과율과 견주어 정한다(초과 → 거의 다 씀 → 경과보다 빠름 → 경과보다 느림 → 보통).
  * nameOf(p)가 있으면 사업 이름을 그것으로 만든다.
  */
+/**
+ * v1.69 '경과보다 느림' 기준(%p, 음수). 연초·중반은 -35이고, 남은 기간이 짧아질수록 좁혀 연말에는 -15까지 내려간다
+ * (남은 기간 비율 × 1.5, 15~35 사이). 12월에 20%p 덜 쓴 사업을 '순조'로 보여 주지 않기 위한 것. 경과율을 모르면 -35.
+ */
+export function homeBudgetSlowGap(elapsedPct) {
+  const el = Number(elapsedPct);
+  if (elapsedPct === null || elapsedPct === undefined || elapsedPct === '' || !Number.isFinite(el)) return -35;
+  return -Math.max(15, Math.min(35, Math.round((100 - el) * 1.5)));
+}
+
 export function homeBudgetCards(projects = [], elapsedPct = null, nameOf = null) {
   const list = (Array.isArray(projects) ? projects : []).filter(Boolean);
   const el = elapsedPct === null || elapsedPct === undefined || elapsedPct === '' || !Number.isFinite(Number(elapsedPct)) ? null : Number(elapsedPct);
+  const slowGap = homeBudgetSlowGap(el);
   const r1 = x => Math.round(x * 10) / 10;
   const items = list.map((p, i) => {
     const name = (typeof nameOf === 'function' && nameOf(p)) || p.label || p.filter || p.project || `사업 ${i + 1}`;
@@ -198,14 +209,14 @@ export function homeBudgetCards(projects = [], elapsedPct = null, nameOf = null)
     if (left < 0) { state = 'over'; label = '초과'; }
     else if (rate >= 95) { state = 'full'; label = '거의 다 씀'; }
     else if (gap !== null && gap >= 10) { state = 'fast'; label = '경과보다 빠름'; }
-    else if (gap !== null && gap <= -35) { state = 'slow'; label = '경과보다 느림'; }
+    else if (gap !== null && gap <= slowGap) { state = 'slow'; label = '경과보다 느림'; }
     const tip = gap === null ? '' : `올해 경과 ${el}%보다 ${Math.abs(gap)}%p ${gap >= 0 ? '높음' : '낮음'}`;
     return {...base, state, label, budget, executed, left, rate, leftRate: r1(Math.max(0, left) / budget * 100), gap, tip};
   });
   const ok = items.filter(x => x.state !== 'error');
   const budget = ok.reduce((s, x) => s + x.budget, 0), executed = ok.reduce((s, x) => s + x.executed, 0);
   const total = ok.length && budget > 0 ? {budget, executed, left: budget - executed, rate: r1(executed / budget * 100), count: ok.length, gap: el === null ? null : r1(r1(executed / budget * 100) - el)} : null;
-  return {empty: !list.length, items, total, failed: items.length - ok.length, elapsed: el};
+  return {empty: !list.length, items, total, failed: items.length - ok.length, elapsed: el, slowGap};
 }
 
 /**

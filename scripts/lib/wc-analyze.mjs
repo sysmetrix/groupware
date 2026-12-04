@@ -152,7 +152,12 @@ export function analyze(model) {
     }
   }
   const actsNoHandler = [...acts.keys()].filter(a => !cases.has(a) && !/^(?:\$\{)/.test(a));
-  const handlersNoTrigger = [...cases.keys()].filter(a => !acts.has(a) && !new RegExp(`['"\`]${a}['"\`]`).test(parts.filter(p => p !== events).map(p => p.raw).join('\n')));
+  // 화면 조각 원문(이벤트 분기 제외). data-act="${prefix}Csv"처럼 앞부분을 넣어 만드는 처리기는 뒤부분(Csv)과
+  // 앞부분 리터럴('cdu')이 함께 보이면 쓰이는 것으로 본다(공통 그리기 함수 evidenceHead 등).
+  const uiRaw = parts.filter(p => p !== events).map(p => p.raw).join('\n');
+  const dynSuffixes = [...new Set([...uiRaw.matchAll(/data-act="\$\{[A-Za-z_$][\w$]*\}([A-Za-z][\w-]*)"/g)].map(m => m[1]))];
+  const dynTriggered = a => dynSuffixes.some(s => a.length > s.length && a.endsWith(s) && new RegExp(`['"\`]${a.slice(0, -s.length)}['"\`]`).test(uiRaw));
+  const handlersNoTrigger = [...cases.keys()].filter(a => !acts.has(a) && !new RegExp(`['"\`]${a}['"\`]`).test(uiRaw) && !dynTriggered(a));
 
   // 4) 죽은 코드: 최상위 함수인데 다른 곳에서 참조되지 않음
   const dead = [];

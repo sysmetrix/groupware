@@ -16,7 +16,14 @@
     aiSwRetryAt = Date.now() + Math.min(600000, 15000 * 2 ** Math.min(6, aiSwFails - 1));
     aiSwState = {...aiSwState, synced: false, lastError: String(err || 'error').slice(0, 40)};
     aiSwInitStarted = false;
+    aiStatusPaint();
   }
+  // 설정의 'AI 연결' 한 줄. 확장 답이 화면을 그린 뒤에 오면 그 줄만 고친다(입력 중인 설정을 다시 그리지 않게).
+  function aiStatusLine() {
+    const m = typeof chatMode === 'function' ? chatMode() : {ready: false, model: ''};
+    return m.ready ? `AI 연결됨${m.model ? ' · ' + m.model : ''}.` : (aiUseSw() && aiSwErrMsg()) || 'AI가 연결되어 있지 않아 정해진 문장 위주로 답합니다.';
+  }
+  function aiStatusPaint() { try { const el = typeof $ === 'function' ? $('[data-live="ai-line"]') : null; if (el) el.textContent = aiStatusLine(); } catch {} }
   // 확장 프로그램 판: bridge.js가 data-bwyfgw-ext에 적는다(v1.68.0부터). 다리는 있는데 판 표시가 없으면 그보다 옛 확장이다.
   // 화면(핵심 번들)은 스스로 최신이 되지만 압축해제로 설치한 확장 파일은 바뀌지 않으므로, 확장과 주고받는 방식이 바뀔 때만 아래 최소 판을 올린다.
   function extInfo() {
@@ -85,6 +92,7 @@
           if (aiSwState.hasKey) { store.del('ai'); try { sessionStorage.removeItem(aiSessKey()); } catch {} }
         }
         if (typeof chatRefresh === 'function') chatRefresh();
+        aiStatusPaint();
         if (aiSwState.perOwner && aiSwState.legacy && !aiSwState.hasKey) aiLegacyOffer(owner);
       } else { if (owner === currentKey) aiSwFailed(st && st.error); else aiSwInitStarted = false; }
     } catch (e) { if (owner === currentKey) aiSwFailed(e && e.aborted ? 'timeout' : 'error'); else aiSwInitStarted = false; }

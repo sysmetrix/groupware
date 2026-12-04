@@ -186,7 +186,12 @@ test('until: 오늘까지만 센다', () => {
 test('비서 대화의 시간외 답은 주차별 근무시간(지문 반영)을 먼저, 신청 시간을 함께 말한다', () => {
   const src = readFileSync(new URL('../src/live/wc/36-chat-tools-more.js', import.meta.url), 'utf8');
   assert.match(src, /typeof workHoursToDate === 'function' \? workHoursToDate\(\) : null/);
-  assert.match(src, /이번 달 초과근무는 오늘까지 \$\{whd\.ot\}시간입니다/);
+  assert.match(src, /이번 달 초과근무는 \$\{whd\.upTo \|\| '오늘'\}까지 \$\{whd\.ot\}시간입니다/);
+  // v1.69: 오늘은 근무 종료 시각이 지나야 센다(아침에 오늘 8시간이 미리 들어가지 않게)
+  const wh = readFileSync(new URL('../src/live/wc/60-work-hours.js', import.meta.url), 'utf8');
+  assert.match(wh, /workHours\(\)\.end\) \|\| '18:00'/);
+  assert.match(wh, /upTo = done \? '오늘' : '어제'/);
+  assert.match(readFileSync(new URL('../src/live/wc/11-attendance.js', import.meta.url), 'utf8'), /이번 달 근무\(\$\{wtd\.upTo\}까지\)/);
   assert.match(src, /지문 반영 시간은 아직 계산하지 못했습니다/);
   assert.match(src, /label: '초과근무\(지문 반영\)'/);
   assert.match(readFileSync(new URL('../src/live/wc/60-work-hours.js', import.meta.url), 'utf8'), /unsure: r\.checks\.filter\(c => !c\.mark\)\.length/);
