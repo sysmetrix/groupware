@@ -128,7 +128,13 @@
         if (R.compareVersions(u.version, VERSION) <= 0) return;
         await updateStore(u);
         S.updReady = u;
-      } catch (e) { logError('autoUpdate', String((e && e.message) || e)); return; } finally { S.updBusy = false; }
+      } catch (e) {
+        // 배포 직후에는 버전 정보가 실행 파일보다 먼저 보여 404가 날 수 있다. 다음 확인 때 다시 받으므로 한 번은 오류로 남기지 않는다.
+        const msg = String((e && e.message) || e);
+        if (/HTTP 404$/.test(msg) && !S.upd404) S.upd404 = true; else logError('autoUpdate', msg);
+        return;
+      } finally { S.updBusy = false; }
+      S.upd404 = false;
     }
     autoUpdateApply();
   }

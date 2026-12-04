@@ -25,6 +25,19 @@ test('예산 집행률 카드: 경과율보다 35%p 넘게 낮으면 느림, 경
   assert.equal(noEl.state, 'ok'); assert.equal(noEl.gap, null); assert.equal(noEl.tip, '');
 });
 
+test('예산 집행률 카드: 연말에는 느림 기준이 좁아진다(35→15%p)', () => {
+  assert.equal(model.homeBudgetSlowGap(null), -35);
+  assert.equal(model.homeBudgetSlowGap(50), -35);
+  assert.equal(model.homeBudgetSlowGap(80), -30);
+  assert.equal(model.homeBudgetSlowGap(92.3), -15);
+  // 12월(경과 92.3%): 68.5%(-23.8%p)는 느림, 77.5%(-14.8%p)는 아직 보통
+  const dec = model.homeBudgetCards([proj('A', '', '가', 1000, 685), proj('B', '', '나', 1000, 775)], 92.3);
+  assert.deepEqual(dec.items.map(x => x.state), ['slow', 'ok']);
+  assert.equal(dec.slowGap, -15);
+  // 같은 집행률도 연중(경과 50%)에는 느림이 아니다
+  assert.equal(model.homeBudgetCards([proj('A', '', '가', 1000, 250)], 50).items[0].state, 'ok');
+});
+
 test('예산 집행률 카드: 조회 실패·예산 0원은 합계에서 빼고 0%로 꾸미지 않는다', () => {
   const v = model.homeBudgetCards([proj('A', '', '가', 1000, 500), {project: 'B', label: '나', error: '실패', rows: []}, proj('C', '', '다', 0, 0)], 50);
   assert.equal(v.failed, 2); assert.equal(v.total.count, 1); assert.equal(v.total.rate, 50);

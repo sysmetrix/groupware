@@ -8,14 +8,19 @@
     const sched = S.raw && S.raw.data && S.raw.data.schedule, rows = opt.rows || (S.att && S.att.rows) || [];
     return R.workHoursMonth({month, infosOf: d8 => myAppInfos(d8), rows, holidays: ((sched && sched.holidays) || []).map(h => String(h.date || '').replace(/-/g, '').slice(0, 8)), today: today().replace(/-/g, ''), until: opt.until || '', punchOf: d8 => { const row = rows.find(x => x.date === d8); return row ? {come: row.come || '', leave: row.leave || ''} : null; }, marks: (S.settings && S.settings.whMarks) || {}});
   }
-  // 근태 화면 위쪽 카드용: 이번 달 오늘까지의 근무·초과 시간(신청서 기준). 읽지 못했으면 null
+  // 근태 화면 위쪽 카드용: 이번 달 근무·초과 시간(신청서 기준). 읽지 못했으면 null
+  // v1.69: 오늘은 근무 종료 시각(설정의 근무 시간)이 지나야 센다. 아침에 오늘 8시간이 미리 들어가지 않게 upTo('오늘'|'어제')를 함께 돌려준다.
   function workHoursToDate() {
     if (!appsReady()) return null;
     const p = R.kstNow(new Date()), m = `${p.y}${String(p.m).padStart(2, '0')}`, ot = S.raw && S.raw.data && S.raw.data.attendance && S.raw.data.attendance.overtime;
     const rows = S.att && S.att.month === m && Array.isArray(S.att.rows) ? S.att.rows : ot && Array.isArray(ot.days) ? ot.days : null;
     if (!rows) return null;
-    const r = workHoursCalc(m, {rows, until: today().replace(/-/g, '')});
-    return r.ready && r.weeks.length ? {total: r.total.total, ot: r.total.ot, unsure: r.checks.filter(c => !c.mark).length} : null;
+    const end = (typeof workHours === 'function' && workHours().end) || '18:00';
+    const done = `${String(p.hh).padStart(2, '0')}:${String(p.mm).padStart(2, '0')}` >= end, upTo = done ? '오늘' : '어제';
+    if (!done && p.d === 1) return {total: 0, ot: 0, unsure: 0, upTo};
+    const until = done ? today().replace(/-/g, '') : new Date(Date.UTC(p.y, p.m - 1, p.d - 1)).toISOString().slice(0, 10).replace(/-/g, '');
+    const r = workHoursCalc(m, {rows, until});
+    return r.ready && r.weeks.length ? {total: r.total.total, ot: r.total.ot, unsure: r.checks.filter(c => !c.mark).length, upTo} : null;
   }
   // 화면 상태(이 브라우저 탭 안에서만): 강조한 항목, 펼친 주차, 막대 애니메이션을 마지막으로 보여 준 달
   const whUi = {hl: '', open: {}, shown: ''};

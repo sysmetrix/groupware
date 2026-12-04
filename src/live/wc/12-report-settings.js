@@ -76,9 +76,8 @@
     const sw = (k, on, label) => `<label class="sw-l"><input type="checkbox" role="switch" class="setc sw" data-k="${k}" aria-label="${label}" ${on ? 'checked' : ''}><span class="sw-s" aria-hidden="true"><i></i></span><span class="sw-t"></span></label>`;
     const pick = (k, label, opts, cur) => `<div class="att-choices" role="radiogroup" aria-label="${label}">${opts.map(([v, n]) => `<label class="att-choice"><input type="radio" class="setc" name="set-${k}" data-k="${k}" value="${v}" ${String(cur) === String(v) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>`;
     const autoN = typeof autoList === 'function' ? autoList().filter(r => r.on !== false).length : 0;
-    const aiMode = typeof chatMode === 'function' ? chatMode() : {ready: false, model: ''};
-    const aiSwErr = !aiMode.ready && typeof aiUseSw === 'function' && aiUseSw() && typeof aiSwErrMsg === 'function' ? aiSwErrMsg() : '';
-    const aiLine = aiMode.ready ? `AI 연결됨${aiMode.model ? ' · ' + esc(aiMode.model) : ''}.` : aiSwErr ? esc(aiSwErr) : 'AI가 연결되어 있지 않아 정해진 문장 위주로 답합니다.';
+    // 확장에 AI 상태를 묻는 답은 화면을 그린 뒤에 올 수 있다. data-live="ai-line"은 답이 오면 aiStatusPaint()가 고친다.
+    const aiLine = `<span data-live="ai-line">${esc(typeof aiStatusLine === 'function' ? aiStatusLine() : 'AI가 연결되어 있지 않아 정해진 문장 위주로 답합니다.')}</span>`;
     const words = (st.urgentWords || []).filter(Boolean);
     const wordChips = words.length ? `<div class="set-words" aria-label="등록한 긴급 키워드">${words.map((w, i) => `<span class="chip">${esc(w)}<button class="btn sm ghost icon" style="height:22px;width:22px" data-act="urgentDel" data-i="${i}" aria-label="${esc(w)} 지우기">${ic('x')}</button></span>`).join(' ')}</div>` : '';
     const ver = typeof versionInfo === 'function' ? versionInfo() : {label: ''};
