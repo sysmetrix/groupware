@@ -271,19 +271,33 @@ export function packCssDictionary(wcCssSlim) {
   const extra = {};
   // 2바이트 문자 토큰 중 원문에 없는 것만 사용하고 복원 일치를 검증한다.
   const keys = Array.from({length: 0x700}, (_, i) => String.fromCharCode(0x100 + i));
-  for (const ch of keys) {
-    let best = '', bestGain = 0;
-    for (const value of candidates) {
-      const count = packedCss.split(value).length - 1;
-      const gain = count * (Buffer.byteLength(value) - 2) - Buffer.byteLength(JSON.stringify(value)) - 7;
-      if (gain > bestGain) { best = value; bestGain = gain; }
+  // v1.71: 같은 결과를 내는 '게으른 재평가' 탐욕. 치환할수록 후보의 등장 횟수는 줄기만 하므로(새 토큰 기호는 후보에 없다)
+  // 예전에 쟰 이득은 상한이다. 상한이 가장 큰 후보만 다시 재서, (이득 큰 순, 같으면 먼저 모인 순)으로 앞서면 고른다.
+  // 예전 방식(매번 모든 후보를 200KB에서 다시 세기, 빌드 1회 약 50초)과 고르는 값·순서가 같아 번들이 바이트 단위로 같다.
+  const gainOf = value => (packedCss.split(value).length - 1) * (Buffer.byteLength(value) - 2) - Buffer.byteLength(JSON.stringify(value)) - 7;
+  const pool = [...candidates].map((v, idx) => ({v, idx, ub: gainOf(v)}));
+  const ahead = (a, b) => a.ub > b.ub || (a.ub === b.ub && a.idx < b.idx);
+  const pickBest = () => {
+    for (;;) {
+      let top = null, next = null;
+      for (const c of pool) { if (c.gone || c.ub <= 0) continue; if (!top || ahead(c, top)) { next = top; top = c; } else if (!next || ahead(c, next)) next = c; }
+      if (!top) return null;
+      const g = gainOf(top.v);
+      if (g === top.ub) return top; // 이미 최신 값이고 가장 앞선다
+      top.ub = g;
+      if (g > 0 && (!next || ahead(top, next))) return top;
     }
-    if (!best) break;
+  };
+  for (const ch of keys) {
+    const pick = pickBest();
+    if (!pick) break;
+    const best = pick.v;
     const key = ch;
     if (wcCssSlim.includes(key) || packedCss.includes(key)) continue; // 원문에 있는 기호는 건너뛴다.
     extra[key] = best;
     packedCss = packedCss.split(best).join(key);
     candidates.delete(best);
+    pick.gone = true;
   }
   const extraPattern = /[\u0100-\u07ff]/g;
   const restore = s => s.replace(extraPattern, m => extra[m] ?? m).replace(tokenPattern, m => unpackMap[m]);
