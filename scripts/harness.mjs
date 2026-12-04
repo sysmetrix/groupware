@@ -86,7 +86,8 @@ await stage('단위 테스트', async () => {
   const files = FAST ? ['test/live.test.mjs', 'test/harness.test.mjs', 'test/chat-eval.test.mjs', 'test/contract.test.mjs', 'test/usage.test.mjs'] : (await fs.readdir(path.join(root, 'test'))).filter(n => n.endsWith('.test.mjs')).map(n => 'test/' + n);
   // Structured results (one JSON line per test), and a child environment without host interpreter overrides
   // (PYTHONHOME from the launching app breaks the project's own Python); only the test processes get it.
-  const r = sh(node, ['--test', '--test-reporter=./scripts/lib/test-results.mjs', '--test-reporter-destination=stdout', ...files], {env: Object.fromEntries(Object.entries(testEnv()).filter(([k]) => k !== 'NODE_TEST_CONTEXT'))});
+  // v1.71: 테스트 하나가 10분을 넘기면 실패로 끝낸다(응답 없는 약속을 기다리는 시험이 하네스 전체를 멈추지 않게).
+  const r = sh(node, ['--test', '--test-timeout=600000', '--test-reporter=./scripts/lib/test-results.mjs', '--test-reporter-destination=stdout', ...files], {env: Object.fromEntries(Object.entries(testEnv()).filter(([k]) => k !== 'NODE_TEST_CONTEXT'))});
   let known = [];
   try { known = JSON.parse(await fs.readFile(path.join(root, 'scripts', 'harness-known.json'), 'utf8')).tests || []; } catch (e) { if (e.code !== 'ENOENT') return {fails: [`harness-known.json 을 읽지 못함: ${e.message}`]}; }
   const v = verdict(r, known);
