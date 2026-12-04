@@ -7,7 +7,9 @@ const governance = readFileSync(new URL('../src/live/wc/21-governance.js', impor
 test('설정 화면은 계정 키 분리·저장 실패·오류 기록 경고와 진단 연결을 표시한다', () => {
   assert.match(settings, /aiSwState\.synced && !aiSwState\.perOwner/);
   assert.match(settings, /S\.storageError/);
-  assert.match(settings, /과거 기록일 수 있으므로 진단에서 확인/);
+  // v1.68: 설정 상단 안내는 최근 24시간 오류만 센다(전체 기록은 진단의 '과거 오류 기록').
+  assert.match(settings, /최근 24시간 오류 기록/);
+  assert.match(settings, /Date\.now\(\) - \+e\.at < 86400000/);
   assert.match(settings, /data-act="openDiag"/);
 });
 

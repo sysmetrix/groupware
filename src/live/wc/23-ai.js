@@ -7,13 +7,31 @@
   const aiSessKey = () => getPrefix() + 'aiSession';
   // 확장 프로그램 브리지가 있고 기본 Gemini 엔드포인트를 쓰면 API 키와 호출을 Service Worker로 격리한다(MAIN world 노출 차단).
   const aiUseSw = () => !(typeof POLICY !== 'undefined' && POLICY.aiEndpoint) && typeof document !== 'undefined' && document.documentElement && document.documentElement.getAttribute('data-bwyfgw-ai') === '1';
-  const AI_SW_EMPTY = () => ({synced: false, hasKey: false, model: '', sessionOnly: false, perOwner: false, legacy: false});
+  const AI_SW_EMPTY = () => ({synced: false, hasKey: false, model: '', sessionOnly: false, perOwner: false, legacy: false, lastError: ''});
   let aiSwState = AI_SW_EMPTY();
+  // 확장 상태 확인이 실패하면 화면을 그릴 때마다 다시 묻지 않고 15초→30초→… 최대 10분 간격으로만 다시 묻는다.
+  let aiSwRetryAt = 0, aiSwFails = 0;
+  function aiSwFailed(err) {
+    aiSwFails++;
+    aiSwRetryAt = Date.now() + Math.min(600000, 15000 * 2 ** Math.min(6, aiSwFails - 1));
+    aiSwState = {...aiSwState, synced: false, lastError: String(err || 'error').slice(0, 40)};
+    aiSwInitStarted = false;
+  }
+  // 확장 프로그램 판: bridge.js가 data-bwyfgw-ext에 적는다(v1.68.0부터). 다리는 있는데 판 표시가 없으면 그보다 옛 확장이다.
+  // 화면(핵심 번들)은 스스로 최신이 되지만 압축해제로 설치한 확장 파일은 바뀌지 않으므로, 확장과 주고받는 방식이 바뀔 때만 아래 최소 판을 올린다.
+  function extInfo() {
+    const de = typeof document !== 'undefined' && document.documentElement;
+    if (!de || de.getAttribute('data-bwyfgw-gcal') !== '1') return {present: false, version: '', outdated: false};
+    const v = de.getAttribute('data-bwyfgw-ext') || '';
+    return {present: true, version: v, outdated: !v || R.compareVersions(v, '1.68.0') < 0};
+  }
+  function extOldMsg(v) { return `확장 프로그램이 예전 판(${v ? 'v' + v : 'v1.67 이하'})입니다. 최신 확장 파일로 바꾸고 확장 페이지에서 새로고침하세요.`; }
+  function aiSwErrMsg() { return aiSwState.lastError ? `확장 프로그램이 AI 상태 확인에 응답하지 않았습니다(${aiSwState.lastError}). 확장을 새로고침하거나 최신 판으로 바꾼 뒤 그룹웨어를 새로고침하세요.` : ''; }
   const aiLegacyAsked = new Set();
   function aiSwCall(payload, opts = {}) {
     return new Promise((resolve, reject) => {
       const id = 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-      let settled = false;
+      let settled = false, tentative = null;
       const done = (ok, val) => {
         if (settled) return; settled = true;
         clearTimeout(tm);
@@ -30,7 +48,11 @@
         const m = ev.data;
         if (!m || m.bwyfgw !== 'ai-reply' || m.id !== id) return;
         if (m.type === 'chunk') { if (typeof opts.onChunk === 'function') opts.onChunk(m.text || ''); return; }
-        if (m.type === 'result') done(true, m);
+        // 연결이 끊긴 옛 다리가 남아 있으면 새 다리보다 먼저 'no-extension'으로 답할 수 있다. 잠시 기다려 다른 답이 오면 그것을 쓴다.
+        if (m.type === 'result') {
+          if (m.error === 'no-extension' && !tentative) { tentative = m; setTimeout(() => done(true, tentative), 600); return; }
+          done(true, m);
+        }
       };
       const tm = setTimeout(() => { onAbort(); }, opts.timeoutMs || 32000);
       window.addEventListener('message', onMsg);
@@ -50,7 +72,8 @@
       const st = await aiSwCall({op: 'status'}, {timeoutMs: 5000});
       if (owner !== currentKey) return; // 그 사이 계정이 바뀌었으면 이 답은 버린다(새 계정은 aiOnUserSwitch가 다시 묻는다).
       if (st && st.ok) {
-        aiSwState = {synced: true, hasKey: !!st.hasKey, model: st.model || '', sessionOnly: !!st.sessionOnly, perOwner: !!st.perOwner, legacy: !!st.legacy};
+        aiSwFails = 0; aiSwRetryAt = 0;
+        aiSwState = {synced: true, hasKey: !!st.hasKey, model: st.model || '', sessionOnly: !!st.sessionOnly, perOwner: !!st.perOwner, legacy: !!st.legacy, lastError: ''};
         // 기존 MAIN world 평문 키가 남아 있으면 Service Worker로 자동 이관하고 즉시 삭제한다.
         const leg = aiLocalCfg();
         if (leg && leg.key && R.isGeminiKey(leg.key)) {
@@ -63,8 +86,8 @@
         }
         if (typeof chatRefresh === 'function') chatRefresh();
         if (aiSwState.perOwner && aiSwState.legacy && !aiSwState.hasKey) aiLegacyOffer(owner);
-      } else { aiSwInitStarted = false; }
-    } catch { aiSwInitStarted = false; }
+      } else { if (owner === currentKey) aiSwFailed(st && st.error); else aiSwInitStarted = false; }
+    } catch (e) { if (owner === currentKey) aiSwFailed(e && e.aborted ? 'timeout' : 'error'); else aiSwInitStarted = false; }
   }
   // 계정 구분 없이 저장돼 있던 옛 키: 누구 것인지 알 수 없으므로 자동으로 쓰지 않고, 이 계정이 원할 때만 가져온다.
   async function aiLegacyOffer(owner) {
@@ -83,8 +106,8 @@
     if (drop && owner === currentKey) { const r = await aiSwCall({op: 'dropLegacy'}).catch(() => null); if (r && r.ok) { aiSwState.legacy = false; toast('이전 키를 지웠습니다.'); } }
   }
   // 계정이 바뀌면 앞 계정의 키 상태를 비우고 새 계정으로 다시 묻는다.
-  function aiOnUserSwitch() { aiSwState = AI_SW_EMPTY(); aiSwInitStarted = false; if (typeof chatRefresh === 'function') chatRefresh(); }
-  const aiEnsureSync = () => { if (!aiSwInitStarted && aiUseSw()) { aiSwInitStarted = true; aiSwSync(); } };
+  function aiOnUserSwitch() { aiSwState = AI_SW_EMPTY(); aiSwInitStarted = false; aiSwFails = 0; aiSwRetryAt = 0; if (typeof chatRefresh === 'function') chatRefresh(); }
+  const aiEnsureSync = () => { if (!aiSwInitStarted && aiUseSw() && Date.now() >= aiSwRetryAt) { aiSwInitStarted = true; aiSwSync(); } };
   const aiCfg = () => {
     aiEnsureSync();
     if (aiUseSw()) return {key: aiSwState.hasKey ? '__SW__' : '', model: aiSwState.model || '', sessionOnly: !!aiSwState.sessionOnly, viaSw: true};

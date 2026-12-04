@@ -87,6 +87,7 @@
     'bad-dates': '대조할 날짜가 올바르지 않습니다.',
     'settings-changed': '조회 중 구글 계정 또는 캘린더 설정이 바뀌었습니다. 새 설정으로 다시 대조해 주세요.',
     'account-unknown': '조회한 모든 날짜의 구글 계정을 확인하지 못했습니다. 구글 계정과 확장 프로그램을 확인한 뒤 다시 눌러 주세요.',
+    'ext-old': '예전 확장 프로그램은 구글 계정을 확인해 주지 않습니다. 최신 확장으로 바꾸고 새로고침한 뒤 다시 눌러 주세요.',
     'account-mixed': '읽는 중에 구글 계정이 바뀌었습니다. 구글 계정을 하나만 로그인한 상태에서 다시 눌러 주세요.',
     failed: '구글 캘린더를 읽지 못했습니다. 잠시 뒤 다시 눌러 주세요.',
   };
@@ -102,13 +103,17 @@
   function gsyncRead(dates, careful, onProgress, want = '') {
     return new Promise(resolve => {
       const id = 'gs' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-      let timer;
-      const done = r => { clearTimeout(timer); window.removeEventListener('message', on); resolve(r); };
+      let timer, finished = false, tentative = null;
+      const done = r => { if (finished) return; finished = true; clearTimeout(timer); window.removeEventListener('message', on); resolve(r); };
       const on = ev => {
         const m = ev.data;
         if (ev.source !== window || !m || m.bwyfgw !== 'gcal-reply' || m.id !== id) return;
         if (m.type === 'progress') { onProgress({done: Math.max(0, Math.floor(+m.done) || 0), total: Math.max(0, Math.floor(+m.total) || 0)}); return; }
-        if (m.type === 'result') done(m);
+        // 연결이 끊긴 옛 다리의 'no-extension'은 잠시 미루고, 새 다리의 답이 오면 그것을 쓴다.
+        if (m.type === 'result') {
+          if (m.error === 'no-extension' && !tentative) { tentative = m; setTimeout(() => done(tentative), 600); return; }
+          done(m);
+        }
       };
       window.addEventListener('message', on);
       timer = setTimeout(() => done({ok: false, error: 'timeout'}), 150000);
@@ -136,7 +141,7 @@
       if (currentKey !== owner || gsyncScope(gsyncCfg()) !== scope) { failed = {error: 'settings-changed'}; break; }
       if (!r.ok) { failed = r; break; }
       const found = typeof r.account === 'string' ? r.account.trim().toLowerCase() : '';
-      if (!found || r.accountVerified !== true) { failed = {error: 'account-unknown'}; break; }
+      if (!found || r.accountVerified !== true) { failed = {error: r.accountVerified === undefined && typeof extInfo === 'function' && extInfo().outdated ? 'ext-old' : 'account-unknown'}; break; }
       if ((acct && acct !== found) || (want && want !== found)) { failed = {error: 'account-mixed'}; break; }
       acct = found;
       for (const [d, list] of Object.entries(r.days || {})) {
