@@ -542,8 +542,9 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
     description: '부천여성청소년재단 그룹웨어 위에서 내 처리할 일을 한 화면에 모아 보여 줍니다(기본 읽기 전용 · 사용자 직접 확인 시 자원 예약 등록 및 AI 연결 지원 · 구글 캘린더 일 보기 읽기 대조).',
     icons: {16: 'icon16.png', 48: 'icon48.png', 128: 'icon128.png'},
     // 구글 캘린더 대조(calendar.google.com 읽기 전용) 및 AI 도우미(generativelanguage.googleapis.com, API 키를 서비스 워커에 격리).
+    // gw.bwyf.or.kr: 확장 새로고침·업데이트 때 이미 열린 그룹웨어 탭에 새 다리(bridge.js)를 다시 넣기 위한 것(콘텐츠 스크립트와 같은 범위).
     permissions: ['scripting', 'storage'],
-    host_permissions: ['https://calendar.google.com/*', 'https://generativelanguage.googleapis.com/*'],
+    host_permissions: ['https://calendar.google.com/*', 'https://generativelanguage.googleapis.com/*', 'https://gw.bwyf.or.kr/*'],
     background: {service_worker: 'background.js'},
     content_scripts: [
       // MAIN world: runs in the page itself (needs the page's own groupware client); no string injection.

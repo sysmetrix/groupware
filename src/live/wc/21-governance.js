@@ -239,6 +239,8 @@
     add('관리자 정책', POLICY.enabled, POLICY.enabled ? `${POLICY.orgName || '기본 정책'} · 꺼진 기능 ${Object.entries(POLICY.features).filter(([, v]) => !v).map(([k]) => FEATURE_NAME[k]).join(', ') || '없음'}` : '관리자가 GW 비서를 끈 상태입니다');
     let ui = null; try { ui = JSON.parse(sessionStorage.getItem('userInfo') || 'null'); } catch {}
     add('로그인 세션', !!ui, ui ? '사용자 정보 확인됨' : '그룹웨어 로그인 정보를 읽지 못했습니다');
+    if (typeof extInfo === 'function') { const ex = extInfo(); if (ex.present) add('확장 프로그램', !ex.outdated, ex.outdated ? extOldMsg(ex.version) : `v${ex.version}`); }
+    if (typeof aiUseSw === 'function' && aiUseSw() && !aiSwState.synced && aiSwState.lastError) add('AI 연결', false, aiSwErrMsg());
     if (typeof aiUseSw === 'function' && aiUseSw() && aiSwState.synced) add('AI 키 계정별 보관', !!aiSwState.perOwner, aiSwState.perOwner ? '계정마다 따로 보관됩니다' : '현재 연결된 확장이 계정별 키 보관을 지원하지 않는 것으로 응답했습니다. 이 브라우저의 확장 프로그램을 확인하고 새 버전으로 바꾸세요. 다른 계정에서 사용하기 전까지 키 공유 가능성에 주의하세요');
     add('사용자별 저장소', currentKey !== 'default', currentKey !== 'default' ? '사용자별로 분리되어 저장됩니다' : '사용자를 식별하지 못해 저장이 차단됩니다');
     let w = false, totalChars = 0; try { localStorage.setItem('bwyfgw:diag', '1'); localStorage.removeItem('bwyfgw:diag'); w = true; for (let i = 0; i < localStorage.length; i++) totalChars += (localStorage.getItem(localStorage.key(i)) || '').length; } catch {}

@@ -256,7 +256,7 @@
       ln.length ? `<span>연결 ${ln.length}</span>` : '',
       t.files ? `<span>${ic('clip')}첨부 ${t.files}</span>` : '',
       t.replies ? `<span>댓글 ${t.replies}</span>` : '',
-      t.memo ? `<span class="td-memo-snip">${esc(t.memo.split('\n')[0].slice(0, 40))}</span>` : '',
+      t.memo ? `<span class="td-memo-snip">${esc(t.memo.split('\n')[0].replace(/https?:\/\/\S+/g, '(링크)').slice(0, 40))}</span>` : '',
     ].filter(Boolean).join('');
     const chk = t.canProgress ? `<button type="button" class="td-chk" data-act="tdToggle" data-id="${esc(t.id)}" aria-pressed="${t.done}" aria-label="${esc(t.title)} ${t.done ? '끝냄 취소' : '끝냄으로 표시'}">${t.done ? ic('check') : ''}</button>` : `<span class="td-chk ro${t.done ? ' is-checked' : ''}" role="img" aria-label="${t.done ? '완료' : '미완료'} · 변경할 수 없음">${t.done ? ic('check') : ''}</span>`;
     const expanded = !!TD.expanded?.[t.id], panelId = `td-tree-${esc(t.id)}`;

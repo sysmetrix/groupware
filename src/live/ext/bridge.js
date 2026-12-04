@@ -3,11 +3,20 @@
 (function () {
   'use strict';
   if (window.top !== window) return;
-  document.documentElement.setAttribute('data-bwyfgw-gcal', '1');
-  document.documentElement.setAttribute('data-bwyfgw-ai', '1');
+  var root = document.documentElement;
+  // 확장을 새로고침·업데이트하면 배경 작업(background.js)이 열린 탭에 새 다리를 넣는다. 가장 나중에 들어온 다리만 답하고
+  // 연결이 끊긴 옛 다리는 조용히 빠진다(옛 다리가 먼저 'no-extension'으로 답해 새 다리의 답을 가리지 않게).
+  var token = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  root.setAttribute('data-bwyfgw-bridge', token);
+  root.setAttribute('data-bwyfgw-gcal', '1');
+  root.setAttribute('data-bwyfgw-ai', '1');
+  // GW 비서 화면이 확장 판을 보고 "확장을 최신으로 바꿔 달라"고 알릴 수 있게 버전을 적어 둔다.
+  try { var extVer = chrome.runtime.getManifest().version; if (typeof extVer === 'string' && /^\d+(\.\d+){0,3}$/.test(extVer)) root.setAttribute('data-bwyfgw-ext', extVer); } catch (e) { /* ignore */ }
+  function isOwner() { try { return typeof root.getAttribute !== 'function' || root.getAttribute('data-bwyfgw-bridge') === token; } catch (e) { return true; } }
   var aiPorts = Object.create(null);
   var AI_OPS = Object.assign(Object.create(null), {status: 1, save: 1, setModel: 1, clear: 1, request: 1, abort: 1, claimLegacy: 1, dropLegacy: 1});
-  window.addEventListener('message', function (ev) {
+  window.addEventListener('message', function onMsg(ev) {
+    if (!isOwner()) { try { window.removeEventListener('message', onMsg); } catch (e) { /* ignore */ } return; }
     if (ev.source !== window || ev.origin !== location.origin) return;
     var m = ev.data;
     if (!m || typeof m.id !== 'string' || !m.id || m.id.length > 60) return;

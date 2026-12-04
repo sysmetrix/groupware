@@ -92,7 +92,19 @@ async function cleanupOrphanTabs(force = false) {
 }
 if (typeof chrome !== 'undefined' && chrome.runtime) {
   if (chrome.runtime.onStartup) chrome.runtime.onStartup.addListener(() => { cleanupOrphanTabs(); });
-  if (chrome.runtime.onInstalled) chrome.runtime.onInstalled.addListener(() => { cleanupOrphanTabs(); });
+  // 확장을 설치·새로고침·업데이트하면 이미 열린 그룹웨어 탭의 옛 다리(bridge.js)는 확장과 연결이 끊긴다.
+// 새 다리를 넣어 F5 없이도 AI 연결과 구글 대조가 다시 되게 한다. 다리는 메시지 중계만 하며 화면을 바꾸지 않는다.
+async function reinjectBridge() {
+  let list = [];
+  try { list = await chrome.tabs.query({url: GW_ORIGIN + '/*'}); } catch (e) { return 0; }
+  let n = 0;
+  for (const t of list) {
+    if (!t || typeof t.id !== 'number' || t.discarded) continue;
+    try { await chrome.scripting.executeScript({target: {tabId: t.id}, files: ['bridge.js']}); n++; } catch (e) { /* 로딩 중·권한 없음 등은 건너뛴다 */ }
+  }
+  return n;
+}
+if (chrome.runtime.onInstalled) chrome.runtime.onInstalled.addListener(() => { cleanupOrphanTabs(); reinjectBridge(); });
 }
 
 function validDate(s) {
