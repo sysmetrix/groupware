@@ -6,18 +6,19 @@ import * as R from '../src/live/briefing.mjs';
 
 const source = readFileSync(new URL('../src/live/wc/24-resource.js', import.meta.url), 'utf8');
 const day = '20261124', next = '20261125';
-const list = [{resSeq: '1', name: 'LED 패널'}, {resSeq: '2', name: '회의실'}];
+// v1.70: LED 패널은 기간 예약으로 바뀌어(현황을 한 번 더 읽는다) 하루 시간표 시험은 세미나실로 한다. 기간 예약은 맨 아래 시험.
+const list = [{resSeq: '1', name: '세미나실'}, {resSeq: '2', name: '회의실'}];
 const booking = (start, end, title = 'LED 점검', resSeq = '1') => ({start, end, title, resSeq, who: '예약자'});
 // v1.26: 예약 칸이 시간표 위로 올라갔다. 시간표는 '이 날의 예약 시간표'부터 다음 묶음(내 예약 현황·다가오는 예약) 앞까지.
 const timeline = html => { const a = html.indexOf('이 날의 예약 시간표'); const ends = ['<h2>내 예약 현황', '<h2>다가오는 예약'].map(m => html.indexOf(m)).filter(i => i > a); return html.slice(a, ends.length ? Math.min(...ends) : undefined); };
 const flush = () => new Promise(setImmediate);
 
-function setup() {
+function setup(resources = list) {
   const requests = [], errors = [];
   let renders = 0;
   const c = {currentKey: 'A', sessionKey: 'A', S: {view: 'resource'}, allowed: () => true, esc: String, ic: () => '', pgh: () => '', $: () => null,
     getUserKey: () => c.sessionKey, renderMain: () => { renders++; c.resEnsure(); }, logError: (...e) => errors.push(e),
-    GW: {links: {route: () => ''}, resourceList: async () => list, resourceBookings: q => new Promise((resolve, reject) => requests.push({q, resolve, reject}))},
+    GW: {links: {route: () => ''}, resourceList: async () => resources, resourceBookings: q => new Promise((resolve, reject) => requests.push({q, resolve, reject}))},
     R: {...R, kstNow: () => ({date: '2026-11-24'})}};
   vm.createContext(c);
   vm.runInContext(source, c);
@@ -163,6 +164,26 @@ test('취소·반려는 기본 목록에서 숨기고 이력 보기로 복원한
   assert.match(html, /유효 예약/); assert.doesNotMatch(html, /취소 예약|반려 예약/); assert.match(html, /취소·반려 보기 2건/);
   h.c.resHistory(); html = h.c.vResource();
   assert.match(html, /취소 예약/); assert.match(html, /반려 예약/); assert.match(html, /취소·반려 숨기기/);
+});
+
+test('LED 패널은 기간 예약: 현황을 400일 범위로 한 번 더 읽고 기간 칸·겹침 안내를 보인다', async () => {
+  const h = setup([{resSeq: '7', name: '1층 LED패널(2)'}]);
+  const done = h.c.resLoad();
+  await flush();
+  const qs = h.requests.map(r => JSON.parse(JSON.stringify(r.q)));
+  assert.equal(qs.length, 3);
+  assert.deepEqual(qs[2], {from: day, to: '20271229', resSeqs: ['7']});
+  for (const r of h.requests) r.resolve([]);
+  await done;
+  const html = h.c.vResource();
+  assert.match(html, /기간으로 예약/);
+  assert.match(html, /data-act="resPDur"/);
+  assert.doesNotMatch(html, /id="resStart"/);
+  const s = h.c.resState();
+  assert.ok(s.pform.sd && s.pform.ed > s.pform.sd, '기본 기간이 채워진다');
+  s.span = [{start: s.pform.sd + '0000', end: s.pform.ed + '2359', title: '홍보', who: '예약자'}];
+  assert.match(h.c.resFormState().text, /홍보\(예약자\) 예약과 겹칩니다/);
+  assert.equal(h.c.resFormState().ok, false);
 });
 
 test('내 예약 조회는 늦은 이전 응답보다 최신 응답을 우선한다', async () => {

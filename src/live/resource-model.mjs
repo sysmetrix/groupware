@@ -165,6 +165,57 @@ export function resDefaultTimes({date = '', bookings = [], now = new Date(), len
   return null;
 }
 
+// v1.70 기간 예약: LED 패널은 하루 시간대가 아니라 여러 날 기간으로 예약한다(그룹웨어 실제 예약도 1일 09:00~말일 18:00처럼 한 건).
+const resAddDays = (d8, n) => new Date(Date.UTC(+d8.slice(0, 4), +d8.slice(4, 6) - 1, +d8.slice(6, 8) + n)).toISOString().slice(0, 10).replace(/-/g, '');
+const resDayDiff = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(4, 6) - 1, +b.slice(6, 8)) - Date.UTC(+a.slice(0, 4), +a.slice(4, 6) - 1, +a.slice(6, 8))) / 86400000);
+/** 기간으로 예약하는 자원인지(LED 패널·전광판). */
+export function resUsesPeriod(r) { return resKindOf(r) === 'led'; }
+/** d8이 있는 달의 말일(YYYYMMDD). */
+export function resMonthEnd(d8) { return new Date(Date.UTC(+d8.slice(0, 4), +d8.slice(4, 6), 0)).toISOString().slice(0, 10).replace(/-/g, ''); }
+/** 기간 예약 검사. 날짜는 YYYYMMDD, 시각은 HH:MM. 시작은 지금 뒤·aheadDays 안, 기간은 maxDays일까지. */
+export function validatePeriodBooking({title = '', startDate = '', startTime = '', endDate = '', endTime = '', now = new Date(), maxDays = 366, aheadDays = 90} = {}) {
+  const errors = [], sd = String(startDate).replace(/-/g, ''), ed = String(endDate).replace(/-/g, '');
+  if (!String(title).trim()) errors.push('예약명을 입력하세요');
+  const hmOk = s => /^([01]\d|2[0-3]):?[0-5]\d$/.test(String(s || ''));
+  if (!resValidYmd(sd) || !resValidYmd(ed)) errors.push('시작일·종료일을 선택하세요');
+  if (!hmOk(startTime) || !hmOk(endTime)) errors.push('시작·종료 시각을 선택하세요');
+  const start12 = sd + String(startTime).replace(':', ''), end12 = ed + String(endTime).replace(':', '');
+  if (!errors.some(x => /선택/.test(x))) {
+    const k = resKst(now), today = k.date.replace(/-/g, ''), nowK = today + String(k.hh).padStart(2, '0') + String(k.mm).padStart(2, '0');
+    if (end12 <= start12) errors.push('끝나는 때가 시작보다 뒤여야 합니다');
+    else if (resDayDiff(sd, ed) + 1 > maxDays) errors.push(`기간은 ${maxDays}일까지 예약할 수 있습니다`);
+    if (start12 < nowK) errors.push('이미 지난 시각은 예약할 수 없습니다');
+    else if (resDayDiff(today, sd) > aheadDays) errors.push(`시작일은 ${aheadDays}일 안이어야 합니다`);
+  }
+  return {ok: errors.length === 0, errors, start12, end12, days: resValidYmd(sd) && resValidYmd(ed) ? resDayDiff(sd, ed) + 1 : 0};
+}
+/** [start12, end12)와 겹치는 예약 하나(없으면 null). 끝나는 시각에 시작하면 겹치지 않는다. */
+export function resConflictRange(bookings = [], start12 = '', end12 = '') {
+  if (!/^\d{12}$/.test(start12) || !/^\d{12}$/.test(end12) || end12 <= start12) return null;
+  for (const b of Array.isArray(bookings) ? bookings : []) if (b && /^\d{12}$/.test(b.start) && /^\d{12}$/.test(b.end) && b.start < end12 && b.end > start12) return b;
+  return null;
+}
+/**
+ * 기본 기간: date부터 days일(첫날 startTime ~ 마지막 날 endTime). 오늘이고 startTime이 지났으면 지금 뒤 30분 단위로 시작한다.
+ * 겹치면 막는 예약이 끝난 다음 날로 옮긴다(최대 24번). 빈 기간이 없으면 null.
+ */
+export function resDefaultPeriod({date = '', bookings = [], now = new Date(), days = 7, startTime = '09:00', endTime = '18:00'} = {}) {
+  const d0 = String(date).replace(/-/g, '');
+  if (!resValidYmd(d0) || !(days >= 1)) return null;
+  const k = resKst(now), today = k.date.replace(/-/g, '');
+  let sd = d0 < today ? today : d0;
+  for (let i = 0; i < 24; i++) {
+    let st = startTime;
+    if (sd === today) { const m = Math.ceil((k.hh * 60 + k.mm + 1) / 30) * 30; if (m > toMin(startTime)) st = m >= 23 * 60 + 30 ? '' : minToHm(m); }
+    if (!st) { sd = resAddDays(sd, 1); continue; }
+    const ed = resAddDays(sd, days - 1), et = ed === sd && toMin(endTime) <= toMin(st) ? '23:30' : endTime;
+    const hit = resConflictRange(bookings, sd + st.replace(':', ''), ed + et.replace(':', ''));
+    if (!hit) return {startDate: sd, startTime: st, endDate: ed, endTime: et};
+    sd = hit.end.slice(8) === '0000' ? hit.end.slice(0, 8) : resAddDays(hit.end.slice(0, 8), 1);
+  }
+  return null;
+}
+
 const DAY_LO = 8 * 60, DAY_HI = 19 * 60;
 // items: {start:'YYYYMMDDHHmm', end, label, kind}. 오늘과 겹치는 구간만 08:00~19:00 안으로 잘라 돌려준다.
 export function buildDayTimeline(items = [], ymd, now = new Date()) {
