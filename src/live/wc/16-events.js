@@ -88,6 +88,7 @@
     case 'resFree': resFree(el.dataset.s, el.dataset.e); break;
     case 'resBook': resBook(e); break;
     case 'resDur': resDur(el.dataset.v); break;
+        case 'resPDur': resPDur(el.dataset.v); break;
     case 'resReload': resReload(); break;
     case 'resHistory': resHistory(); break;
     case 'resMineMore': resMineMore(); break;
@@ -452,6 +453,7 @@
     if (t.id === 'bCatProj') { S.budget.mode = 'detail'; S.budget.project = t.value; S.budget.filter = ''; loadBudget(); }
     if (t.id === 'budgetChartSort' && ['executed', 'rate', 'balance', 'name'].includes(t.value)) { S.budget.chartSort = t.value; renderMain(); root.querySelector('#budgetChartSort')?.focus(); }
     if (t.id === 'resDate') resGo();
+    if (/^resP(SD|ED|ST|ET)$/.test(t.id || '')) resPChange(t.id);
     if (t.id === 'payPlan') payPlanChanged();
     if (t.id === 'resTitle') { resSyncForm(); const rs = resState(); if (rs.confirm) rs.rev++; } // 저장 중 새 입력은 이전 요청 완료로 지우지 않는다
     if (t.id === 'resStart' || t.id === 'resEnd' || t.id === 'resDesc') { const rs = resState(); if (t.id !== 'resDesc') rs.form.auto = false; resSyncForm(); if (rs.check) { rs.check = null; renderMain(); } else if (typeof resPaintStatus === 'function') resPaintStatus(); }

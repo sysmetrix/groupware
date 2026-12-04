@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.69.0';
+  const VERSION = '1.70.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -403,18 +403,19 @@
   // 예약 등록: 입력 검증, 과거 시간 거부, 중복·한도 확인 후에만 저장한다. 성공 여부는 서버 응답(successTf)으로 판단한다.
   try { context(); } catch { /* 아직 로그인 전: 처음 로그인 정보를 읽을 때 기록한다 */ }
   let reserveBusy = false;
-  async function reserveResource({resSeq, title, start, end, desc = ''}) {
+  async function reserveResource({resSeq, title, start, end, desc = '', period = false}) {
     // 사용자가 방금 직접 클릭한 경우에만 실행한다(페이지 스크립트가 몰래 부르는 것을 막는다). 동시에 두 번 실행되지 않게 잠근다.
     if (!(navigator.userActivation && navigator.userActivation.isActive)) throw new GwError('NO_GESTURE', '화면에서 직접 누른 경우에만 예약할 수 있습니다');
     if (reserveBusy) throw new GwError('BUSY', '이미 예약을 처리하고 있습니다');
     reserveBusy = true;
-    try { return await reserveResourceInner({resSeq, title, start, end, desc}); } finally { reserveBusy = false; }
+    try { return await reserveResourceInner({resSeq, title, start, end, desc, period: period === true}); } finally { reserveBusy = false; }
   }
-  async function reserveResourceInner({resSeq, title, start, end, desc = ''}) {
+  // v1.70 period=true(LED 패널 등 기간 예약)일 때만 시작·종료 날짜가 달라도 된다(최대 366일). 그룹웨어 예약 창도 기간을 한 건으로 올린다.
+  async function reserveResourceInner({resSeq, title, start, end, desc = '', period = false}) {
     const ctx = context();
     if (!/^\d+$/.test(String(resSeq))) throw new GwError('BAD_INPUT', '자원 번호가 올바르지 않습니다');
-    if (!/^\d{8}(?:[01]\d|2[0-3])[0-5]\d$/.test(String(start)) || !/^\d{8}(?:[01]\d|2[0-3])[0-5]\d$/.test(String(end)) || end <= start || start.slice(0, 8) !== end.slice(0, 8)) throw new GwError('BAD_INPUT', '시작·종료 시각이 올바르지 않습니다(같은 날, 종료가 시작보다 뒤)');
-    { const d = new Date(Date.UTC(+start.slice(0, 4), +start.slice(4, 6) - 1, +start.slice(6, 8))); if (d.toISOString().slice(0, 10).replace(/-/g, '') !== start.slice(0, 8)) throw new GwError('BAD_INPUT', '존재하지 않는 날짜입니다'); if (d.getTime() - Date.now() > 90 * 86400000) throw new GwError('BAD_INPUT', '90일 이후는 예약할 수 없습니다'); }
+    if (!/^\d{8}(?:[01]\d|2[0-3])[0-5]\d$/.test(String(start)) || !/^\d{8}(?:[01]\d|2[0-3])[0-5]\d$/.test(String(end)) || end <= start || (!period && start.slice(0, 8) !== end.slice(0, 8))) throw new GwError('BAD_INPUT', period ? '시작·종료 일시가 올바르지 않습니다(끝나는 때가 시작보다 뒤)' : '시작·종료 시각이 올바르지 않습니다(같은 날, 종료가 시작보다 뒤)');
+    { const d = new Date(Date.UTC(+start.slice(0, 4), +start.slice(4, 6) - 1, +start.slice(6, 8))), e = new Date(Date.UTC(+end.slice(0, 4), +end.slice(4, 6) - 1, +end.slice(6, 8))); if (d.toISOString().slice(0, 10).replace(/-/g, '') !== start.slice(0, 8) || e.toISOString().slice(0, 10).replace(/-/g, '') !== end.slice(0, 8)) throw new GwError('BAD_INPUT', '존재하지 않는 날짜입니다'); if (d.getTime() - Date.now() > 90 * 86400000) throw new GwError('BAD_INPUT', '90일 이후는 예약할 수 없습니다'); if ((e.getTime() - d.getTime()) / 86400000 + 1 > 366) throw new GwError('BAD_INPUT', '기간은 366일까지 예약할 수 있습니다'); }
     const known = await resourceList().catch(() => []);
     if (!known.some(r => r.resSeq === String(resSeq) && r.useYn !== 'N')) throw new GwError('BAD_INPUT', '예약할 수 없는 자원입니다');
     const nowK = ymd() + new Intl.DateTimeFormat('en-GB', {timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false}).format(new Date()).replace(':', '');
@@ -422,7 +423,8 @@
     const name = str(title, 100);
     if (!name) throw new GwError('BAD_INPUT', '예약명을 입력하세요');
     const detail = await resourceDetail(resSeq);
-    if (detail.limitMin > 0 && (Number(end.slice(8, 10)) * 60 + Number(end.slice(10)) - (Number(start.slice(8, 10)) * 60 + Number(start.slice(10)))) > detail.limitMin) throw new GwError('LIMIT', `최대 ${detail.limitMin / 60}시간까지만 예약할 수 있습니다`);
+    const at12 = v => Date.UTC(+v.slice(0, 4), +v.slice(4, 6) - 1, +v.slice(6, 8), +v.slice(8, 10), +v.slice(10)) / 60000;
+    if (detail.limitMin > 0 && at12(end) - at12(start) > detail.limitMin) throw new GwError('LIMIT', `최대 ${detail.limitMin / 60}시간까지만 예약할 수 있습니다`);
     const chk = await resourceCheck({resSeq, start, end});
     if (chk.conflict) throw new GwError('CONFLICT', '같은 시간에 이미 예약이 있습니다');
     if (chk.limit) throw new GwError('LIMIT', '예약 한도를 넘었습니다');

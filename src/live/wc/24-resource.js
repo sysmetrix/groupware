@@ -17,8 +17,11 @@
     if (!S.res || (S.res.owner !== undefined && S.res.owner !== owner)) S.res = {date: '', list: null, sel: '', bookings: null, busy: false, err: '', form: {title: '', start: '09:00', end: '10:00', desc: '', auto: true}, check: null, confirm: false, done: null, rev: 0, mine: null, mineErr: ''};
     S.res.owner = owner;
     if (S.res.form && S.res.form.desc === undefined) { S.res.form.desc = ''; S.res.form.auto = true; }
+    if (!S.res.pform) S.res.pform = {sd: '', st: '09:00', ed: '', et: '18:00', auto: true, moved: false};
     return S.res;
   }
+  // v1.70 LED 패널은 기간(시작일 시각 ~ 종료일 시각)으로 예약한다. 그룹웨어에도 1일~말일 한 건으로 오른다.
+  const resIsPeriod = s => { const r = (s.list || []).find(x => x.resSeq === s.sel); return !!r && typeof R.resUsesPeriod === 'function' && R.resUsesPeriod(r); };
   const resInScope = (s, q = s.request) => !!q && S.res === s && resOwnerValid(q.owner) && s.date === q.date && s.sel === q.sel;
   const resHm = v => v.slice(8, 10) + ':' + v.slice(10);
   const resPeriod = v => ymdDash(v.slice(0, 8)) + ' ' + resHm(v);
@@ -42,8 +45,20 @@
   }
 
   // 입력하는 동안 보여 줄 상태: 예약명 · 시간 순서 · 지난 시각 · 그날 예약과 겹침(화면이 읽은 예약 기준). 저장 직전 그룹웨어가 한 번 더 확인한다.
+  function resPeriodState(s) {
+    const f = s.pform, title = String(s.form.title || '').trim();
+    if (!resInScope(s) || !s.span) return {ok: false, text: s.spanErr ? '기간 예약 현황을 확인하지 못했습니다. 다시 시도해 주세요.' : '기간 예약 현황을 확인한 뒤 예약할 수 있습니다.', tone: 'muted'};
+    const v = R.validatePeriodBooking({title, startDate: f.sd, startTime: f.st, endDate: f.ed, endTime: f.et});
+    const hard = v.errors.filter(x => !/예약명/.test(x));
+    if (hard.length) return {ok: false, text: hard[0], tone: 'bad'};
+    const hit = R.resConflictRange(s.span, v.start12, v.end12);
+    if (hit) return {ok: false, text: `${resPeriod(hit.start)} ~ ${resPeriod(hit.end)} ${hit.title}${hit.who ? '(' + hit.who + ')' : ''} 예약과 겹칩니다. 기간을 바꾸세요.`, tone: 'bad'};
+    const span = `${f.auto && f.moved ? '그 전에는 다른 예약이 있어 가장 빠른 빈 기간으로 잡았습니다. ' : ''}${ymdDash(f.sd)} ${f.st} ~ ${ymdDash(f.ed)} ${f.et}(${v.days}일)`;
+    return title ? {ok: true, text: `${span} 비어 있습니다.`, tone: 'good'} : {ok: false, text: `${span} 비어 있습니다. 예약명을 쓰면 예약할 수 있습니다.`, tone: 'muted'};
+  }
   function resFormState() {
     const s = resState(), f = s.form;
+    if (resIsPeriod(s)) return resPeriodState(s);
     if (!resInScope(s) || !s.bookings) return {ok: false, text: '예약 현황을 확인한 뒤 예약할 수 있습니다.', tone: 'muted'};
     if (typeof R.validateBooking !== 'function') return {ok: false, text: '', tone: 'muted'};
     const v = R.validateBooking({title: f.title, date: s.date, start: f.start, end: f.end});
@@ -76,12 +91,19 @@
     const appr = sel && sel.apprYn === 'Y';
     const st = resFormState();
     const durs = [['60', '1시간'], ['120', '2시간'], ['240', '4시간'], ['day', '근무시간(09~18)']];
-    const form = `<section class="box res-book" id="resForm" aria-label="예약하기" aria-busy="${s.confirm}">
-        <div class="res-book-h"><h2>예약하기</h2><span class="muted">${esc(sel ? sel.name : '')} · ${esc(ymdDash(s.date))}(${wdName(s.date)})${appr ? ' · 관리자 승인 필요' : ''}</span></div>
-        <label class="res-f"><span>예약명</span><input class="inp" id="resTitle" value="${esc(s.form.title)}" placeholder="예) 학교 방문, 교육 참석" autocomplete="off"></label>
-        <div class="res-f"><span>일시</span><div class="res-time"><b>${esc(ymdDash(s.date))}(${wdName(s.date)})</b>
+    const period = resIsPeriod(s), pf = s.pform;
+    const dfield = (...a) => typeof dateField === 'function' ? dateField(...a) : '';
+    const tsel = (id, cur, label) => `<label class="vh" for="${id}">${label}</label><select class="inp" id="${id}">${selOpt(cur)}</select>`;
+    const when = period
+      ? `<div class="res-f"><span>기간</span><div class="res-time">${dfield('resPSD', ymdDash(pf.sd || s.date), '시작일', {maxOf: 'resPED'})}${tsel('resPST', pf.st, '시작 시각')} ~ ${dfield('resPED', ymdDash(pf.ed || pf.sd || s.date), '종료일', {minOf: 'resPSD'})}${tsel('resPET', pf.et, '종료 시각')}
+          <span class="seg" role="group" aria-label="예약 기간">${[['7', '1주'], ['14', '2주'], ['month', '그 달 말일까지']].map(([v, n]) => `<button type="button" class="chip" data-act="resPDur" data-v="${v}">${n}</button>`).join('')}</span></div></div>`
+      : `<div class="res-f"><span>일시</span><div class="res-time"><b>${esc(ymdDash(s.date))}(${wdName(s.date)})</b>
           <label class="vh" for="resStart">시작</label><select class="inp" id="resStart">${selOpt(s.form.start)}</select> ~ <label class="vh" for="resEnd">종료</label><select class="inp" id="resEnd">${selOpt(s.form.end)}</select>
-          <span class="seg" role="group" aria-label="사용 시간">${durs.map(([v, n]) => `<button type="button" class="chip" data-act="resDur" data-v="${v}">${n}</button>`).join('')}</span></div></div>
+          <span class="seg" role="group" aria-label="사용 시간">${durs.map(([v, n]) => `<button type="button" class="chip" data-act="resDur" data-v="${v}">${n}</button>`).join('')}</span></div></div>`;
+    const form = `<section class="box res-book" id="resForm" aria-label="예약하기" aria-busy="${s.confirm}">
+        <div class="res-book-h"><h2>예약하기</h2><span class="muted">${esc(sel ? sel.name : '')} · ${period ? '기간으로 예약' : `${esc(ymdDash(s.date))}(${wdName(s.date)})`}${appr ? ' · 관리자 승인 필요' : ''}</span></div>
+        <label class="res-f"><span>예약명</span><input class="inp" id="resTitle" value="${esc(s.form.title)}" placeholder="${period ? '예) 행사 홍보 영상 송출' : '예) 학교 방문, 교육 참석'}" autocomplete="off"></label>
+        ${when}
         <label class="res-f"><span>내용 <small class="muted">(선택)</small></span><input class="inp" id="resDesc" value="${esc(s.form.desc || '')}" placeholder="${appr ? '예) 행선지·목적 (승인 담당자가 봅니다)' : '예) 사용 목적'}" autocomplete="off"></label>
         <div class="res-act"><p id="resStatus" class="res-status res-${st.tone}" role="status" aria-live="polite">${st.tone === 'good' ? '✓ ' : st.tone === 'bad' ? '✗ ' : ''}${esc(st.text)}</p>
           <button class="btn primary" id="resBookBtn" data-act="resBook" ${!st.ok || s.confirm ? 'disabled' : ''}>${s.confirm ? '예약을 올리는 중…' : appr ? '예약 신청 (승인 요청)' : '예약하기'}</button></div>
@@ -145,7 +167,7 @@
     const q = s.request = {owner: s.owner, date: s.date, sel: s.sel};
     const active = () => s.request === q && resInScope(s, q);
     const fail = (field, e) => { if (active()) { s[field] = String(e?.message || e).slice(0, 100); logError('resource', s[field]); } };
-    s.busy = true; s.err = ''; s.upcomingErr = ''; s.bookings = null; s.upcoming = null; s.check = null;
+    s.busy = true; s.err = ''; s.upcomingErr = ''; s.bookings = null; s.upcoming = null; s.check = null; s.span = null; s.spanErr = '';
     try {
       const raw = s.list || (await GW.resourceList()).filter(r => r.useYn !== 'N');
       const list = typeof R.resSortList === 'function' ? R.resSortList(raw) : raw; // 관용차량을 첫 번째로
@@ -169,30 +191,57 @@
             .filter(b => b.start.slice(0, 8) <= to && (b.end.slice(0, 8) > from || R.bookingSpanOnDay(b, from)))
             .sort((a, b) => a.start.localeCompare(b.start));
           if (active() && field === 'bookings') resAutoTimes(s);
+          if (active() && field === 'span') resAutoPeriod(s);
         } catch (e) { fail(err, e); }
         if (active()) resRender();
       };
       if (S.view === 'resource') renderMain();
       if (!s.mine && !s.mineErr && !s.mineOff) resLoadMine(s).then(() => { if (S.res === s) resRender(); });
-      await Promise.all([read('bookings', 'err', q.date, q.date), read('upcoming', 'upcomingErr', q.upFrom, q.upTo)]);
+      // 기간 예약 자원은 시작일부터 400일 안의 예약을 한 번에 읽어 기간 겹침을 본다(기간은 최대 366일).
+      await Promise.all([read('bookings', 'err', q.date, q.date), read('upcoming', 'upcomingErr', q.upFrom, q.upTo), ...(resIsPeriod(s) ? [read('span', 'spanErr', q.date, resShift(q.date, 400))] : [])]);
     } catch (e) { fail('err', e); }
     finally { if (active()) { s.busy = false; resRender(); } }
+  }
+  // 기간 칸을 아직 손대지 않았으면 고른 날부터 가장 빠른 빈 1주(09:00~18:00)로 채운다.
+  function resAutoPeriod(s) {
+    const f = s.pform;
+    if (!f.auto || !s.span || typeof R.resDefaultPeriod !== 'function') return;
+    const p = R.resDefaultPeriod({date: s.date, bookings: s.span, startTime: resWh().start, endTime: resWh().end});
+    if (p) { f.sd = p.startDate; f.st = p.startTime; f.ed = p.endDate; f.et = p.endTime; f.moved = p.startDate !== s.date && p.startDate !== resToday(); }
+    else { f.sd = s.date; f.ed = s.date; f.moved = false; }
+  }
+  function resPDur(v) {
+    resSyncForm(); const s = resState(), f = s.pform;
+    if (!f.sd) return;
+    if (v === 'month') f.ed = R.resMonthEnd(f.sd); else { const n = Number(v); if (!(n > 0)) return; f.ed = resShift(f.sd, n - 1); }
+    f.auto = false; s.check = null; s.done = null; renderMain();
+  }
+  // 기간 칸이 바뀌면: 시작일이 바뀌면 그 날로 현황을 다시 읽고, 그 밖에는 상태 줄만 고친다.
+  function resPChange(id) {
+    const s = resState(), f = s.pform;
+    f.auto = false; resSyncForm(); s.check = null; s.done = null;
+    if (f.ed && f.sd && f.ed < f.sd) f.ed = f.sd;
+    if (id === 'resPSD' && f.sd && f.sd !== s.date) { s.date = f.sd; s.rev++; return resLoad(true); }
+    renderMain();
   }
   function resSyncForm() {
     const s = resState();
     const t = $('#resTitle'), a = $('#resStart'), z = $('#resEnd'), d = $('#resDesc');
+    const psd = $('#resPSD'), pst = $('#resPST'), ped = $('#resPED'), pet = $('#resPET'), f = s.pform;
+    if (f && !f.auto) { if (psd && psd.value) f.sd = psd.value.replace(/-/g, ''); if (pst) f.st = pst.value; if (ped && ped.value) f.ed = ped.value.replace(/-/g, ''); if (pet) f.et = pet.value; }
     if (t) s.form.title = t.value;
     // 시간을 아직 손대지 않았으면(auto) 화면의 칸보다 자동으로 고른 빈 시간이 우선이다(다시 그리기 전에 옛 값으로 덮지 않게).
     if (a && !s.form.auto) s.form.start = a.value;
     if (z && !s.form.auto) s.form.end = z.value;
     if (d) s.form.desc = d.value;
   }
-  const resInvalidate = () => { const s = resState(); s.rev++; s.check = null; s.done = null; s.form.auto = true; };
+  const resInvalidate = () => { const s = resState(); s.rev++; s.check = null; s.done = null; s.form.auto = true; s.pform.auto = true; };
   function resDay(v) { resSyncForm(); const s = resState(); const n = Number(v); s.date = n ? resShift(s.date || resToday(), n) : resToday(); resInvalidate(); return resLoad(true); }
   function resSel(v) { resSyncForm(); resState().sel = v; resInvalidate(); return resLoad(true); }
   // 시간표의 빈 칸 → 예약 칸(1시간, 빈 칸이 더 짧으면 그만큼)을 채우고 예약명으로 간다.
   function resFree(a, z) {
     resSyncForm(); const s = resState(); if (!resInScope(s) || !s.bookings) return;
+    if (resIsPeriod(s)) { const f = s.pform; f.sd = s.date; f.st = a; if (!f.ed || f.ed < f.sd) f.ed = f.sd; f.auto = false; s.check = null; s.done = null; renderMain(); return; }
     const m = v => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));
     s.form.start = a; s.form.end = R.minToHm(Math.min(m(z), m(a) + 60)); s.form.auto = false; s.check = null; s.done = null;
     renderMain(); const t = $('#resTitle'); if (t) t.focus();
@@ -215,21 +264,25 @@
     if (s.confirm || !resOwnerValid(s.owner)) return;
     resSyncForm();
     const sel = (s.list || []).find(r => r.resSeq === s.sel);
-    if (!sel || !resInScope(s) || !s.bookings) return;
-    const p = Object.freeze({resSeq: sel.resSeq, date: s.date, title: String(s.form.title || '').trim(), start: s.form.start, end: s.form.end, desc: String(s.form.desc || '').trim()});
-    const v = R.validateBooking({title: p.title, date: p.date, start: p.start, end: p.end});
-    const hit = v.ok && typeof R.resConflict === 'function' ? R.resConflict(s.bookings, p.date, p.start, p.end) : null;
-    if (!v.ok || hit) { s.check = {ok: false, errors: v.ok ? ['같은 시간에 이미 예약이 있습니다. 다른 시간을 고르세요.'] : v.errors}; renderMain(); return; }
+    const period = resIsPeriod(s), pf = s.pform;
+    if (!sel || !resInScope(s) || !s.bookings || (period && !s.span)) return;
+    const p = Object.freeze({resSeq: sel.resSeq, date: s.date, title: String(s.form.title || '').trim(), start: s.form.start, end: s.form.end, desc: String(s.form.desc || '').trim(), sd: pf.sd, st: pf.st, ed: pf.ed, et: pf.et});
+    // 기간 예약(LED 패널)은 시작일 시각~종료일 시각 한 건, 그 밖의 자원은 고른 날의 시간대 한 건
+    const v = period ? R.validatePeriodBooking({title: p.title, startDate: p.sd, startTime: p.st, endDate: p.ed, endTime: p.et}) : R.validateBooking({title: p.title, date: p.date, start: p.start, end: p.end});
+    const hit = !v.ok ? null : period ? R.resConflictRange(s.span, v.start12, v.end12) : typeof R.resConflict === 'function' ? R.resConflict(s.bookings, p.date, p.start, p.end) : null;
+    if (!v.ok || hit) { s.check = {ok: false, errors: v.ok ? [period ? '그 기간에 이미 예약이 있습니다. 기간을 바꾸세요.' : '같은 시간에 이미 예약이 있습니다. 다른 시간을 고르세요.'] : v.errors}; renderMain(); return; }
+    const when = period ? `${ymdDash(p.sd)} ${p.st} ~ ${ymdDash(p.ed)} ${p.et}(${v.days}일)` : `${ymdDash(p.date)}(${wdName(p.date)}) ${p.start}~${p.end}`;
+    const whenLog = period ? `${ymdDash(p.sd)} ${p.st} ~ ${ymdDash(p.ed)} ${p.et}` : `${ymdDash(p.date)} ${p.start}~${p.end}`;
     const owner = s.owner, submittedRev = ++s.rev;
     s.check = null; s.done = null; s.confirm = true; renderMain();
     try {
-      const out = await GW.reserveResource({resSeq: p.resSeq, title: p.title, start: p.date + p.start.replace(':', ''), end: p.date + p.end.replace(':', ''), desc: p.desc});
+      const out = await GW.reserveResource({resSeq: p.resSeq, title: p.title, start: period ? v.start12 : p.date + p.start.replace(':', ''), end: period ? v.end12 : p.date + p.end.replace(':', ''), desc: p.desc, ...(period ? {period: true} : {})});
       if (!out || out.ok !== true || (out.verifiedAfterTimeout && out.identityVerified !== true)) throw Object.assign(new Error('저장 여부 미확인. 그룹웨어 나의예약현황에서 확인하기 전에는 다시 예약하지 마세요.'), {code: 'UNKNOWN'});
       if (S.res !== s || !resOwnerValid(owner)) return;
       const appr = !!out.needsApproval;
-      s.done = {head: appr ? '예약을 신청했습니다(승인 대기).' : '예약했습니다.', text: `${sel.name} ${ymdDash(p.date)}(${wdName(p.date)}) ${p.start}~${p.end} “${p.title}”`, appr};
-      logActionRecord({command: `자원 예약: ${sel.name}`, type: '자원', target: p.title, summary: `${ymdDash(p.date)} ${p.start}~${p.end} 예약을 올렸습니다${appr ? '(승인 대기)' : ''}.`, steps: [], verified: true});
-      if (s.rev === submittedRev) { s.form.title = resDefaultTitle(sel); s.form.desc = ''; s.form.auto = true; }
+      s.done = {head: appr ? '예약을 신청했습니다(승인 대기).' : '예약했습니다.', text: `${sel.name} ${when} “${p.title}”`, appr};
+      logActionRecord({command: `자원 예약: ${sel.name}`, type: '자원', target: p.title, summary: `${whenLog} 예약을 올렸습니다${appr ? '(승인 대기)' : ''}.`, steps: [], verified: true});
+      if (s.rev === submittedRev) { s.form.title = resDefaultTitle(sel); s.form.desc = ''; s.form.auto = true; s.pform.auto = true; }
       toast(appr ? '예약을 신청했습니다. 관리자 승인을 기다립니다.' : '예약했습니다.');
       s.confirm = false; s.mine = null; s.mineErr = '';
       const done = s.done; await resLoad(true); if (S.res === s) { s.done = done; resRender(); }
@@ -250,8 +303,9 @@
   // 고르는 동안 겹침·지난 시각을 바로 알린다(화면을 다시 그리지 않아 입력 중인 칸이 그대로다).
   if (typeof root === 'object' && root && typeof root.addEventListener === 'function') root.addEventListener('input', e => {
     const id = e.target && e.target.id;
-    if (!['resTitle', 'resStart', 'resEnd', 'resDesc'].includes(id)) return;
+    if (!['resTitle', 'resStart', 'resEnd', 'resDesc', 'resPST', 'resPET'].includes(id)) return;
     if (id === 'resStart' || id === 'resEnd') resState().form.auto = false;
+    if (id === 'resPST' || id === 'resPET') resState().pform.auto = false;
     resSyncForm();
     resPaintStatus();
   }, true);
