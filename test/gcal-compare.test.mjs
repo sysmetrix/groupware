@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {gsyncNormalizeExisting, gsyncMatch, gsyncPlan} from '../src/live/gcal-sync.mjs';
 import {handlerSource} from './lib/handlers.mjs';
+import {LS_SRC} from './lib/storage.mjs';
 const item = {startYmd:'20261115',endYmd:'20261115',layer:'5 BWYF 근태',kind:'trip',time:'09:00~10:00',source:'attend'};
 const event = {title:'관내출장(1)',cal:'5 BWYF 근태',from:'09:00',to:'10:00'};
 test('calendar comparison distinguishes verified empty days from malformed and partial payloads', () => {
@@ -189,7 +190,7 @@ test('구글 설정 가져오기는 수동 표시의 원래 범위를 보존하�
     let stored=JSON.stringify({gcal:c}),messages=[];
     Object.assign(ctx,{getUserKey:()=> 'u',getPrefix:()=> 'u:',localBaseline:{settings:JSON.parse(stored)},DEFAULT_SETTINGS:{},mergeLocal:(_b,l)=>l,
       localStorage:{getItem:()=>stored,setItem:(_k,v)=>{if(fail)throw Error('quota');stored=v;}},confirm:()=>true,bc:null,applyLook:()=>{},schedule:()=>{},renderNav:()=>{},renderHead:()=>{},toast:m=>messages.push(m)});
-    ctx.R.setxParse=setxParse;vm.runInContext(fn+'\nthis.settingsImport=settingsImport;',ctx);
+    ctx.R.setxParse=setxParse;vm.runInContext(LS_SRC+'\n'+fn+'\nthis.settingsImport=settingsImport;',ctx);
     const file=setxBuild({gcal:{email,cals:c.cals,layers:c.layers,mode:'MONTH'}});
     await ctx.settingsImport({files:[{size:file.length,text:async()=>file}],value:'file'});ctx.get();
     if(fail) {assert.equal(ctx.S.settings.gcal.email,'a@example.com');assert.equal(h.last.synced.k,1);assert.ok(h.last.existing);assert.match(messages.at(-1),/저장하지 못/);}

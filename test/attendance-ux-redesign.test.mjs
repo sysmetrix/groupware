@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import vm from 'node:vm';
+import {LS_SRC} from './lib/storage.mjs';
 
 const wcDir = new URL('../src/live/wc/', import.meta.url);
 const uiSrc = readFileSync(new URL('attendance/request-ui.js', wcDir), 'utf8');
@@ -25,7 +26,7 @@ function loadUi() {
     localStorage: {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v))},
   };
   vm.createContext(ctx);
-  vm.runInContext(uiSrc + '\n;globalThis.api = {attCanMultiDay, attReadBinder, attSaveBinder, attToMin, attFromMin, attDurText, attTimePresets, attDateQuickChips, attLiveSummary, attTimePickerPopover, attScheduleSectionHtml};', ctx);
+  vm.runInContext(LS_SRC + '\n' + uiSrc + '\n;globalThis.api = {attCanMultiDay, attReadBinder, attSaveBinder, attToMin, attFromMin, attDurText, attTimePresets, attDateQuickChips, attLiveSummary, attTimePickerPopover, attScheduleSectionHtml};', ctx);
   return {api: ctx.api, store};
 }
 
@@ -104,6 +105,7 @@ const R = {
   predictAttendanceTitle: (m, o) => ({title: o.kind + ' (' + o.from + ')', basis: '테스트 형식'})
 };
 ${dpSrc}
+${LS_SRC}
 ${uiSrc}
 ${reqSrc.slice(askStart, askEnd)}
 (async () => {

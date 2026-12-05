@@ -6,7 +6,7 @@
 
 ```mermaid
 flowchart LR
-  mcore_storage_js["core/storage<br/>368줄"]
+  mcore_storage_js["core/storage<br/>376줄"]
   mcore_shell_js["core/shell<br/>164줄"]
   mcore_data_js["core/data<br/>191줄"]
   mcore_timers_keys_js["core/timers-keys<br/>154줄"]
@@ -18,7 +18,7 @@ flowchart LR
   mschedule_calendar_js["schedule/calendar<br/>133줄"]
   mbudget_budget_js["budget/budget<br/>214줄"]
   mattendance_attendance_js["attendance/attendance<br/>133줄"]
-  msettings_report_settings_js["settings/report-settings<br/>336줄"]
+  msettings_report_settings_js["settings/report-settings<br/>335줄"]
   mwork_detail_pane_js["work/detail-pane<br/>581줄"]
   mwork_mail_compose_js["work/mail-compose<br/>195줄"]
   mtodo_hide_snooze_undo_js["todo/hide-snooze-undo<br/>145줄"]
@@ -86,7 +86,7 @@ flowchart LR
   mattendance_actions_js["attendance/actions<br/>11줄"]
   mcore_storage_js -->|2| mtodo_hide_snooze_undo_js
   mcore_storage_js -->|3| mcore_data_js
-  mcore_shell_js -->|2| mcore_storage_js
+  mcore_shell_js -->|3| mcore_storage_js
   mcore_data_js -->|11| mcore_storage_js
   mcore_data_js -->|2| mcore_events_js
   mcore_data_js -->|5| mcore_views_js
@@ -152,7 +152,7 @@ flowchart LR
   mattendance_attendance_js -->|2| mattendance_work_hours_js
   mattendance_attendance_js -->|2| mcore_views_js
   msettings_report_settings_js -->|2| mcore_overlays_js
-  msettings_report_settings_js -->|16| mcore_storage_js
+  msettings_report_settings_js -->|17| mcore_storage_js
   msettings_report_settings_js -->|5| mcore_shell_js
   msettings_report_settings_js -->|9| mcore_views_js
   msettings_report_settings_js -->|3| mcore_events_js
@@ -242,7 +242,7 @@ flowchart LR
   msafety_recorder_js -->|5| mcore_storage_js
   msafety_recorder_js -->|2| mcore_overlays_js
   msafety_governance_js -->|4| mcore_shell_js
-  msafety_governance_js -->|9| mcore_storage_js
+  msafety_governance_js -->|10| mcore_storage_js
   msafety_governance_js -->|2| mwork_detail_pane_js
   msafety_governance_js -->|2| mdrafting_draft_engine_js
   msafety_governance_js -->|2| mworkcenter_browser_js
@@ -277,8 +277,8 @@ flowchart LR
   mattendance_request_js -->|4| mcore_overlays_js
   mattendance_request_js -->|4| mdrafting_draft_engine_js
   mattendance_request_js -->|4| mwork_detail_pane_js
+  mattendance_request_ui_js -->|4| mcore_storage_js
   mattendance_request_ui_js -->|2| mcore_shell_js
-  mattendance_request_ui_js -->|3| mcore_storage_js
   mschedule_gcal_js -->|3| mcore_storage_js
   mschedule_gcal_js -->|2| mcore_shell_js
   mschedule_gcal_js -->|2| mcore_events_js
@@ -350,7 +350,7 @@ flowchart LR
   mcore_motion_js -->|3| mcore_shell_js
   mcore_motion_js -->|2| mhome_home_view_js
   mdrafting_result_evidence_js -->|4| mcore_storage_js
-  mcore_usage_js -->|8| mcore_storage_js
+  mcore_usage_js -->|9| mcore_storage_js
   mcore_usage_js -->|2| mcore_shell_js
   mdrafting_result_review_js -->|2| mcore_storage_js
   mchat_understand_js -->|6| mcore_storage_js
@@ -476,7 +476,7 @@ flowchart LR
   mchat_actions_js -->|2| mcore_events_js
   mchat_actions_js -->|2| mcore_storage_js
   mchat_actions_js -->|8| mchat_ai_js
-  msettings_actions_js -->|13| mcore_storage_js
+  msettings_actions_js -->|14| mcore_storage_js
   msettings_actions_js -->|2| mcore_events_js
   msettings_actions_js -->|15| msettings_report_settings_js
   msettings_actions_js -->|2| mcore_shell_js
@@ -497,7 +497,7 @@ flowchart LR
   mbudget_actions_js -->|7| mbudget_budget_js
   mbudget_actions_js -->|2| mcore_shell_js
   msafety_actions_js -->|9| msafety_governance_js
-  msafety_actions_js -->|2| mcore_storage_js
+  msafety_actions_js -->|3| mcore_storage_js
   msafety_actions_js -->|2| mcore_events_js
   msafety_actions_js -->|12| msafety_recorder_js
   mattendance_actions_js -->|2| mcore_views_js
@@ -611,7 +611,7 @@ flowchart LR
 
 | 파일 | 줄 | 정의 |
 |---|---|---|
-| core/storage.js | 368 | 56 |
+| core/storage.js | 376 | 57 |
 | core/shell.js | 164 | 20 |
 | core/data.js | 191 | 25 |
 | core/timers-keys.js | 154 | 10 |
@@ -623,7 +623,7 @@ flowchart LR
 | schedule/calendar.js | 133 | 18 |
 | budget/budget.js | 214 | 11 |
 | attendance/attendance.js | 133 | 7 |
-| settings/report-settings.js | 336 | 34 |
+| settings/report-settings.js | 335 | 34 |
 | work/detail-pane.js | 581 | 37 |
 | work/mail-compose.js | 195 | 8 |
 | todo/hide-snooze-undo.js | 145 | 16 |

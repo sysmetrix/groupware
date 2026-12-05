@@ -10,13 +10,13 @@
 | **home** | 34 | · | 5 | 5 | 1 | 2 | 4 |  | 1 | 5 |  |
 | **todo** | 38 | 4 | · |  |  | 3 | 11 |  |  |  |  |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |
-| **attendance** | 33 | 4 |  | 4 | · |  | 4 | 4 |  | 2 |  |
+| **attendance** | 34 | 4 |  | 4 | · |  | 4 | 4 |  | 2 |  |
 | **budget** | 28 | 1 | 7 | 1 |  | · | 2 | 3 | 1 | 2 |  |
 | **work** | 51 | 2 | 6 | 4 | 1 |  | · | 6 | 1 |  |  |
 | **drafting** | 19 | 1 |  |  |  |  | 4 | · | 2 | 1 |  |
-| **safety** | 24 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |
+| **safety** | 25 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |
 | **chat** | 42 | 4 | 12 | 7 | 4 | 1 | 15 | 6 | 3 | · |  |
-| **settings** | 51 | 2 | 1 |  |  |  |  |  | 1 | 14 | · |
+| **settings** | 52 | 2 | 1 |  |  |  |  |  | 1 | 14 | · |
 
 ## typeof 가드 분류
 
@@ -454,3 +454,91 @@
 | `urgentWordAdd` | settings/report-settings.js | core |
 | `vReport` | settings/report-settings.js | core |
 | `vSettings` | settings/report-settings.js | core |
+
+## 화면 상태(S) 키의 주인
+
+`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 81개 가운데 여러 영역이 바꾸는 키 41개.
+
+| 키 | 주인 | 함께 바꾸는 영역 | 읽는 영역 수 |
+|---|---|---|---|
+| `S.a` | core |  | 9 |
+| `S.activity` | core |  | 1 |
+| `S.aiHist` | core | chat | 2 |
+| `S.aiSettingsOnly` | chat |  | 1 |
+| `S.apBusy` | core | work | 2 |
+| `S.apEpoch` | core |  | 3 |
+| `S.apMore` | core | work | 3 |
+| `S.apPages` | core | work | 2 |
+| `S.appsC` | core | schedule | 3 |
+| `S.apTab` | work | chat, home | 5 |
+| `S.apTabPinned` | core | chat, home, work | 4 |
+| `S.att` | attendance |  | 2 |
+| `S.autoForm` | settings |  | 1 |
+| `S.autoManageOpen` | settings |  | 1 |
+| `S.bodyOpen` | core |  | 1 |
+| `S.budget` | budget | chat, home, settings | 7 |
+| `S.cal` | schedule | home | 3 |
+| `S.chat` | core | chat | 2 |
+| `S.coach` | core |  | 1 |
+| `S.contract` | core |  | 2 |
+| `S.docs` | core | work | 2 |
+| `S.error` | core |  | 7 |
+| `S.errors` | core | safety | 3 |
+| `S.exp` | budget |  | 2 |
+| `S.expBar` | core | budget, work | 3 |
+| `S.expSelectedCard` | core | budget, drafting | 3 |
+| `S.filter` | home | chat, todo | 4 |
+| `S.focus` | todo | work | 6 |
+| `S.forms` | core | safety | 2 |
+| `S.gcalEdit` | schedule |  | 1 |
+| `S.gsync` | core | schedule | 2 |
+| `S.helpOpen` | core | attendance, work | 3 |
+| `S.hidden` | todo | settings, work | 5 |
+| `S.history` | core | safety | 2 |
+| `S.homeRes` | home |  | 1 |
+| `S.lastClickKey` | home |  | 1 |
+| `S.lastRefresh` | core |  | 4 |
+| `S.loading` | core |  | 3 |
+| `S.mailDet` | work | chat | 3 |
+| `S.mailDetBusy` | core | work | 2 |
+| `S.mailFilter` | work |  | 2 |
+| `S.mailFilterAuto` | work |  | 2 |
+| `S.mailSearch` | work |  | 2 |
+| `S.menuOpen` | core | attendance, work | 3 |
+| `S.multi` | todo | home | 3 |
+| `S.newKeys` | core | work | 3 |
+| `S.notLoadedLogged` | core |  | 1 |
+| `S.notLoadedTries` | core |  | 1 |
+| `S.open` | core |  | 6 |
+| `S.paletteOpen` | core | attendance, budget, chat, drafting, safety, todo, work | 8 |
+| `S.pane` | core | attendance, budget, chat, drafting, todo, work | 9 |
+| `S.pay` | drafting |  | 1 |
+| `S.pendingReanalyze` | core |  | 1 |
+| `S.pendingRefresh` | core |  | 1 |
+| `S.plan` | todo | work | 4 |
+| `S.planHint` | chat | drafting | 2 |
+| `S.raw` | core |  | 10 |
+| `S.res` | schedule | chat | 3 |
+| `S.routing` | core | safety, work | 3 |
+| `S.search` | work | chat | 3 |
+| `S.searchRecent` | work |  | 1 |
+| `S.seenActivity` | core |  | 1 |
+| `S.sel` | work | budget, chat, todo | 6 |
+| `S.settings` | core | attendance, budget, chat, home, safety, schedule, settings, todo, work | 11 |
+| `S.snooze` | core | settings, todo, work | 4 |
+| `S.started` | core |  | 1 |
+| `S.storageError` | core | chat, drafting | 5 |
+| `S.team` | schedule |  | 4 |
+| `S.todayTab` | home | chat, todo | 3 |
+| `S.todos` | todo |  | 4 |
+| `S.todosGw` | todo |  | 2 |
+| `S.todoSrc` | home | chat, todo | 3 |
+| `S.undo` | todo |  | 2 |
+| `S.upd404` | safety |  | 1 |
+| `S.updBusy` | safety |  | 1 |
+| `S.updNoted` | safety |  | 1 |
+| `S.updReady` | safety |  | 2 |
+| `S.updToast` | core |  | 1 |
+| `S.userKey` | core |  | 4 |
+| `S.view` | core | todo, work | 10 |
+| `S.weekly` | core | safety, settings | 3 |

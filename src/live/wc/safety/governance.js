@@ -71,7 +71,7 @@
       const c = await window.caches.open(UPDATE_CACHE);
       for (const k of await c.keys()) await c.delete(k);
       await c.put('/bwyfgw-wc/' + u.sha256, new Response(u.src, {headers: {'content-type': 'text/javascript; charset=utf-8'}}));
-      localStorage.setItem(UPDATE_META, JSON.stringify({sha256: u.sha256, version: u.version, ...(u.sig ? {sig: u.sig} : {}), at: Date.now()}));
+      LS.set(UPDATE_META, JSON.stringify({sha256: u.sha256, version: u.version, ...(u.sig ? {sig: u.sig} : {}), at: Date.now()}));
       return true;
     } catch (e) { logError('updateStore', String((e && e.message) || e)); return false; }
   }
@@ -191,9 +191,9 @@
   function inventory() {
     const p = 'bwyfgw:wc:' + currentKey + ':';
     const rows = [];
-    for (const k of Object.keys(localStorage)) {
+    for (const k of LS.keys()) {
       if (!k.startsWith(p)) continue;
-      const name = k.slice(p.length), v = localStorage.getItem(k) || '';
+      const name = k.slice(p.length), v = LS.get(k) || '';
       rows.push({key: name, kb: Math.round(v.length * 2 / 102.4) / 10, label: (DATA_LABEL[name] || [name, ''])[0], note: (DATA_LABEL[name] || ['', ''])[1]});
     }
     // IndexedDB로 이동한 자료도 목록·삭제 대상에 포함한다.
@@ -217,7 +217,7 @@
       <table style="width:100%;border-collapse:collapse;font-size:13px"><tbody>
       ${inv.map(r => `<tr style="border-top:1px solid var(--line)"><td style="padding:6px 4px"><b>${esc(r.label)}</b>${r.note ? `<div class="muted" style="font-size:12px">${esc(r.note)}</div>` : ''}</td><td style="text-align:right;white-space:nowrap">${r.kb}KB</td><td style="text-align:right">${['patterns', 'macros', 'errors', 'routing', 'forms', 'weekly'].includes(r.key) ? `<button class="btn sm danger ghost" data-act="govDel" data-k="${esc(r.key)}">지우기</button>` : ''}</td></tr>`).join('')}
       </tbody></table>
-      <div class="muted" style="margin-top:6px">내 자료 합계 약 ${Math.round(total)}KB (localStorage와 읽어 온 IndexedDB 자료 포함, 추정치). 브라우저 전체 localStorage 점유 ${(() => { let c = 0; try { for (let i = 0; i < localStorage.length; i++) c += (localStorage.getItem(localStorage.key(i)) || '').length; } catch {} return `${Math.round(c / 1024)}K자 / ~5,120K자 (${Math.min(100, Math.round(c / 52428.8))}%)`; })()}</div>
+      <div class="muted" style="margin-top:6px">내 자료 합계 약 ${Math.round(total)}KB (localStorage와 읽어 온 IndexedDB 자료 포함, 추정치). 브라우저 전체 localStorage 점유 ${(() => { let c = 0; try { for (const k of LS.keys()) c += (LS.get(k) || '').length; } catch {} return `${Math.round(c / 1024)}K자 / ~5,120K자 (${Math.min(100, Math.round(c / 52428.8))}%)`; })()}</div>
       <div class="acts" style="margin-top:12px"><button class="btn sm" data-act="cleanSynap">문서 미리보기 캐시 정리</button><button class="btn sm" data-act="govExportAudit">감사 기록 내보내기(JSON)</button><button class="btn sm" data-act="openDiag">진단 열기</button><button class="btn sm danger" data-act="resetAll">내 GW 비서 자료 모두 지우기</button></div>
       <div class="muted" style="font-size:12px;margin-top:8px">공용 PC에서는 사용 후 위 버튼으로 모두 지워 주세요. 그룹웨어 비밀번호는 저장하지 않지만, 설정에 따라 AI 키(Gemini API 키 또는 Claude API 키)가 이 브라우저에 저장될 수 있습니다.</div></div></div>`;
   }
@@ -249,7 +249,7 @@
     if (typeof aiUseSw === 'function' && aiUseSw() && !aiSwState.synced && aiSwState.lastError) add('AI 연결', false, aiSwErrMsg());
     if (typeof aiUseSw === 'function' && aiUseSw() && aiSwState.synced) add('AI 키 계정별 보관', !!aiSwState.perOwner, aiSwState.perOwner ? '계정마다 따로 보관됩니다' : '현재 연결된 확장이 계정별 키 보관을 지원하지 않는 것으로 응답했습니다. 이 브라우저의 확장 프로그램을 확인하고 새 버전으로 바꾸세요. 다른 계정에서 사용하기 전까지 키 공유 가능성에 주의하세요');
     add('사용자별 저장소', currentKey !== 'default', currentKey !== 'default' ? '사용자별로 분리되어 저장됩니다' : '사용자를 식별하지 못해 저장이 차단됩니다');
-    let w = false, totalChars = 0; try { localStorage.setItem('bwyfgw:diag', '1'); localStorage.removeItem('bwyfgw:diag'); w = true; for (let i = 0; i < localStorage.length; i++) totalChars += (localStorage.getItem(localStorage.key(i)) || '').length; } catch {}
+    let w = false, totalChars = 0; try { LS.set('bwyfgw:diag', '1'); LS.del('bwyfgw:diag'); w = true; for (const k of LS.keys()) totalChars += (LS.get(k) || '').length; } catch {}
     add('브라우저 저장소', w && !S.storageError && totalChars < 4700000, w ? `쓰기 ${S.storageError ? '부분 실패' : '가능'} · 내 자료 ${Math.round(inventory().reduce((a, r) => a + r.kb, 0))}KB · 브라우저 전체 ${Math.round(totalChars / 1024)}K자 (${Math.min(100, Math.round(totalChars / 52428.8))}%)` : '저장할 수 없습니다(저장 공간 부족 또는 차단)');
     const pat = store.get('patterns', null), n = pat && pat.docs ? Object.keys(pat.docs).length : 0;
     add('기안 패턴 학습', n > 0, n ? `${n}건 학습됨` : '아직 학습 전입니다(새로 만들기 → 결과보고를 열면 자동 학습)');

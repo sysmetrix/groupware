@@ -61,9 +61,10 @@ await stage('코드 그래프', async () => {
 
 await stage('영역 경계', async () => {
   // 다른 영역은 src/live/wc/areas.json 의 exports 만 쓴다(R1 4단계). 표: docs/engineering/wc-areas.md
-  const {report, check} = await areasReport();
+  // R1 4c: S 키의 주인(src/live/wc/state.json), localStorage 는 core/storage.js 의 LS 로만.
+  const {report, check, stateConfig} = await areasReport();
   const cross = report.guards.filter(g => g.kind === 'cross-area').length;
-  return {fails: check.fails, warns: check.warns, info: `영역 ${new Set(report.uses.map(u => u.to)).size}, 다른 영역 이름 ${report.uses.length}종, 영역 넘는 가드 ${cross}`};
+  return {fails: check.fails, warns: check.warns, info: `영역 ${new Set(report.uses.map(u => u.to)).size}, 다른 영역 이름 ${report.uses.length}종, 영역 넘는 가드 ${cross}, S 키 ${Object.keys(stateConfig.keys || {}).length}개`};
 });
 
 await stage('이벤트 데이터 계약', async () => {

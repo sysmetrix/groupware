@@ -70,6 +70,6 @@
 - 순수 판정 로직은 `src/live/briefing.mjs`나 그 뒤에 이어 붙는 모듈(`home-model`, `chat`, `gcal-sync`, `settings-transfer`, `doc-find`, `usage`, `contract`, `changelog`)에 두고 테스트를 붙인다(화면 코드에는 계산을 두지 않는다).
 - 이어 붙는 모듈을 새로 만들면 세 곳에 등록한다: `scripts/live-build.mjs`의 `EXTRA_MODULES`, `scripts/lib/wc-analyze.mjs`의 목록, `scripts/harness.mjs`의 `liveFiles`. 하나라도 빠지면 코드 그래프가 `R.이름 없음`으로 알려 준다.
 - 업데이트 내역은 `src/live/changelog.mjs`에 있다. 손으로 고치지 않고 `npm run bump`로 추가한다.
-- 하네스 '영역 경계' 단계: 다른 영역은 `src/live/wc/areas.json`의 `exports`만 쓴다(core는 공용). 의존표는 `npm run areas:write` → `docs/engineering/wc-areas.md`.
+- 하네스 '영역 경계' 단계: 다른 영역은 `src/live/wc/areas.json`의 `exports`만 쓴다(core는 공용). 화면 상태 `S`의 키는 `src/live/wc/state.json`의 주인·`writers`와 core만 바꾼다. `localStorage`는 `core/storage.js` 밖에서 직접 쓰지 않는다(`LS` 사용). 조각을 vm에서 따로 돌리는 시험은 `test/lib/storage.mjs`의 `LS_SRC`를 앞에 붙인다. 의존표는 `npm run areas:write` → `docs/engineering/wc-areas.md`.
 - 화면 조각(`src/live/wc/<영역>/*.js`)은 `src/live/wc/manifest.json` 순서대로 이어 붙는다. 목록은 `scripts/lib/wc-parts.mjs`(`wcPartNames`, `wcPartFiles`)로만 읽는다. 새 `data-act`를 만들면 그 영역 `<영역>/actions.js`에 `HOME_ACTS` 처리기를 같이 만든다. `core/events.js`의 `default`가 이름으로 넘긴다(하네스가 처리기 유무와 `data-*` 계약을 검사). 처리기 본문을 글자로 보는 시험은 `test/lib/handlers.mjs`(`handlerOf`, `caseText`, `isRegistered`)를 쓴다.
 - 비가역 동작은 코드로 차단하고, 새 외부 주소는 허용 목록에 이유와 함께 추가한다.

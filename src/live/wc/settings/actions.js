@@ -25,7 +25,7 @@
         if (!(await cAct(el, '내 자료 모두 지우기', '이 브라우저의 내 GW 비서 설정, 로컬 할 일, 숨기기·미루기 표시와 로컬 기록을 모두 지웁니다. 되돌릴 수 없습니다. 그룹웨어 원본과 다른 계정의 자료는 바뀌지 않습니다. 계속할까요?', '모두 지우기', true))) return;
         if (typeof autoChange !== 'function') { toast('동시 저장 방지 기능을 사용할 수 없어 삭제하지 않았습니다.'); return; }
         const result = await autoChange(owner, () => {
-          const p = getPrefix(); for (const k of IDB_KEYS) store.del(k); try { sessionStorage.removeItem(aiSessKey()); } catch {} for (const k of Object.keys(localStorage)) if (k.startsWith(p)) localStorage.removeItem(k); for (const k of Object.keys(localStorage)) if (k.startsWith('bwyfgw:wc:migrated:') && localStorage.getItem(k) === currentKey) localStorage.removeItem('bwyfgw:wc:' + k.slice('bwyfgw:wc:migrated:'.length)); reloadUserState(); clearUserViews(); localBaseline = localValues(); schedule(); applyLook(); refresh();
+          const p = getPrefix(); for (const k of IDB_KEYS) store.del(k); try { sessionStorage.removeItem(aiSessKey()); } catch {} for (const k of LS.keys()) if (k.startsWith(p)) LS.del(k); for (const k of LS.keys()) if (k.startsWith('bwyfgw:wc:migrated:') && LS.get(k) === currentKey) LS.del('bwyfgw:wc:' + k.slice('bwyfgw:wc:migrated:'.length)); reloadUserState(); clearUserViews(); localBaseline = localValues(); schedule(); applyLook(); refresh();
           return {ok: true};
         });
         if (!result.ok) toast(result.text);

@@ -22,10 +22,10 @@
   HOME_ACTS.recImport = (el, v, e) => { recImport(); };
   HOME_ACTS.recAbort = (el, v, e) => { recAbort(); };
   HOME_ACTS.cleanSynap = async (el, v, e) => { {
-        const keys = Object.keys(localStorage).filter(k => k.startsWith('synap_'));
+        const keys = LS.keys().filter(k => k.startsWith('synap_'));
         if (!keys.length) { toast('정리할 그룹웨어 미리보기 캐시가 없습니다.'); return; }
         if (!(await cAct(el, '미리보기 캐시 지우기', `그룹웨어 문서 미리보기 캐시 ${keys.length}건을 이 브라우저에서 지울까요? (그룹웨어 원본 문서는 바뀌지 않으며, 다시 미리보기할 때 재로드됩니다)`, '지우기', true))) return;
-        for (const k of keys) try { localStorage.removeItem(k); } catch {}
+        for (const k of keys) try { LS.del(k); } catch {}
         toast(`문서 미리보기 캐시 ${keys.length}건을 정리했습니다.`);
         if ($('#overlay [aria-label="데이터 관리"]')) openDataCenter(); else if (S.view === 'settings') renderMain();
         return;

@@ -8,12 +8,12 @@
 
   function attReadBinder() {
     try {
-      const v = localStorage.getItem(ATT_BINDER_KEY) || '';
+      const v = LS.get(ATT_BINDER_KEY) || '';
       return (typeof attBinders === 'function' ? attBinders() : ['근무상황부(전략기획부)', '근무상황부(경영지원부)']).includes(v) ? v : '';
     } catch { return ''; }
   }
   function attSaveBinder(v) {
-    try { if (v) localStorage.setItem(ATT_BINDER_KEY, v); } catch {}
+    try { if (v) LS.set(ATT_BINDER_KEY, v); } catch {}
   }
 
   function attToMin(hm) {
