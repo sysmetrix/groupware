@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 test('선택된 두 번째 라디오에서 Shift+Tab은 창의 마지막 버튼으로 순환한다', () => {
-  const source = readFileSync(new URL('../src/live/wc/04-timers-keys.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../src/live/wc/core/timers-keys.js', import.meta.url), 'utf8');
   const a = source.indexOf('  function handleKey('), b = source.indexOf("    if (S.menuOpen === 'bell'", a);
   assert.ok(a >= 0 && b > a);
   const first = {type:'radio', name:'kind', form:null, checked:false, getClientRects:()=>[1]};

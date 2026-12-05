@@ -23,7 +23,7 @@ const spy = (impl = () => {}) => { const f = (...a) => { f.calls.push(a); return
 const answers = list => spy(() => list.shift());
 
 const BASE = new Date('2026-11-10T03:00:00Z'); // 2026-11-10 12:00 KST
-const PARSE = pick('18-command-console.js', 'function parseKoreanDate(');
+const PARSE = pick('chat/command-console.js', 'function parseKoreanDate(');
 const parseAt = base => { const p = run({}, [PARSE], 'parseKoreanDate'); return t => p(t, base); };
 
 test('parseKoreanDate rejects impossible dates instead of rolling them over', () => {
@@ -51,7 +51,7 @@ test('parseKoreanDate without a year picks the nearest year, keeping recent past
 });
 
 test('attendance attYmd uses the validated parser', () => {
-  const attYmd = run({BASE}, [`const parseKoreanDate = (t, b = BASE) => (${PARSE})(t, b);`, pick('27-attendance-request.js', 'const attYmd =')], 'attYmd');
+  const attYmd = run({BASE}, [`const parseKoreanDate = (t, b = BASE) => (${PARSE})(t, b);`, pick('attendance/request.js', 'const attYmd =')], 'attYmd');
   assert.equal(attYmd('2026-02-30'), '');
   assert.equal(attYmd('2/31'), '');
   assert.equal(attYmd(''), '');
@@ -62,7 +62,7 @@ test('attendance attYmd uses the validated parser', () => {
 
 // ---- navigation guard ----
 const U = 'https://gw.example/#/popup?MicroModuleCode=ea&tiKeyCode=mg_1';
-const PANE = [pick('13-detail-pane.js', 'function leavePane('), pick('13-detail-pane.js', 'function openUrl(')];
+const PANE = [pick('work/detail-pane.js', 'function leavePane('), pick('work/detail-pane.js', 'function openUrl(')];
 const paneEnv = (pane, confirmAnswers) => ({S: {sel: null, pane: {url: U, mounted: U, dirty: false, expanded: false, ...pane}}, confirm: answers(confirmAnswers), renderPane: spy()});
 
 test('openUrl asks before reusing the same URL while the user is typing; decline changes nothing', () => {
@@ -90,7 +90,7 @@ test('openUrl same URL: accepting discard remounts a fresh screen; clean pane is
 
 test('openDraftFrame aborts on declined same-URL navigation without waiting or touching the frame', async () => {
   const g = {...paneEnv({dirty: true}, [false]), GW: {links: {draft: () => U}}, wait: spy(async () => {}), $: spy()};
-  const openDraftFrame = run(g, [...PANE, pick('19-draft-engine.js', 'async function openDraftFrame(')], 'openDraftFrame');
+  const openDraftFrame = run(g, [...PANE, pick('drafting/draft-engine.js', 'async function openDraftFrame(')], 'openDraftFrame');
   assert.equal(await openDraftFrame('mg_1', '일반기안문', 't'), null);
   assert.equal(g.wait.calls.length + g.renderPane.calls.length, 0);
   assert.equal(g.S.pane.expanded, false);
@@ -98,7 +98,7 @@ test('openDraftFrame aborts on declined same-URL navigation without waiting or t
 
 // ---- attendance ----
 const AU = 'https://gw.example/#/HP/HPD0110';
-const ATT = [...PANE, pick('27-attendance-request.js', 'const ATT_FORM ='), pick('27-attendance-request.js', 'async function fillAttendanceForm(')];
+const ATT = [...PANE, pick('attendance/request.js', 'const ATT_FORM ='), pick('attendance/request.js', 'async function fillAttendanceForm(')];
 const attEnv = (pane, confirmAnswers, frame = null) => ({...paneEnv({url: AU, mounted: AU, ...pane}, confirmAnswers), GW: {links: {route: () => AU}, routes: {attendanceRequest: 'HPD0110'}},
   wait: spy(async () => {}), waitFor: spy(async () => null), toast: spy(), installGuard: spy(), AUTO: {running: false, blocked: []}, $: spy(() => frame), logActionRecord: spy()});
 
@@ -121,7 +121,7 @@ test('fillAttendanceForm: an already open application is not overwritten without
 });
 
 // ---- draft preflight ----
-const DRAFT = [pick('19-draft-engine.js', 'const dlgOf ='), pick('19-draft-engine.js', 'const allDlgs ='), pick('19-draft-engine.js', 'async function preflight('), pick('19-draft-engine.js', 'async function fillDraft(')];
+const DRAFT = [pick('drafting/draft-engine.js', 'const dlgOf ='), pick('drafting/draft-engine.js', 'const allDlgs ='), pick('drafting/draft-engine.js', 'async function preflight('), pick('drafting/draft-engine.js', 'async function fillDraft(')];
 function draftEnv({title = '', body = '', filled, base, answers: a = [], ask}) {
   const input = {value: title};
   const ctrl = {GetFieldText: () => body, PutFieldText: spy()};
@@ -199,7 +199,7 @@ test('cmdMailReplyTo does not autofill when the user keeps the reply they are ty
   const CU = 'https://gw.example/#/popup?MicroModuleCode=mail&re=3';
   const g = {...paneEnv({url: CU, mounted: CU, dirty: true}, [false]), GW: {links: {compose: () => CU}}, closeOverlay: spy(), selectAction: spy(), toast: spy(), waitMailEditor: spy(async () => true), autoFillMail: spy(), logActionRecord: spy()};
   g.S.sel = {type: 'action', key: 'k'};
-  await run(g, [...PANE, pick('18-command-console.js', 'async function cmdMailReplyTo(')], 'cmdMailReplyTo')('회신', 'confirm', {key: 'k', ref: {box: 'INBOX', uid: '3'}, title: 't'});
+  await run(g, [...PANE, pick('chat/command-console.js', 'async function cmdMailReplyTo(')], 'cmdMailReplyTo')('회신', 'confirm', {key: 'k', ref: {box: 'INBOX', uid: '3'}, title: 't'});
   assert.equal(g.autoFillMail.calls.length + g.waitMailEditor.calls.length, 0);
   assert.equal(g.confirm.calls.length, 1);
 });

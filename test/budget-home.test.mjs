@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const src = readFileSync(new URL('../src/live/wc/54-budget-home.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/live/wc/budget/budget-home.js', import.meta.url), 'utf8');
 const pick = name => { const i = src.indexOf(`function ${name}(`); let d = 0, j = src.indexOf('{', i); for (let k = j; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && --d === 0) return src.slice(i, k + 1); } throw new Error(name); };
 
 test('관심 사업 정리: 빈 코드·겹친 항목을 없애고 바뀐 때만 저장', () => {

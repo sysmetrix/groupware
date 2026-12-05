@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as R from '../src/live/doc-find.mjs';
 
-const source = readFileSync(new URL('../src/live/wc/35-docs.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/live/wc/work/docs.js', import.meta.url), 'utf8');
 function setup(responses) {
   const values = new Map();
   const ctx = {

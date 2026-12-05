@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const source = readFileSync(new URL('../src/live/wc/25-home.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/live/wc/home/home-resource.js', import.meta.url), 'utf8');
 async function run({fail = false, count = 5, prior = null} = {}) {
   const S = {view: 'home', homeRes: prior}; let calls = 0, renders = 0;
   const ctx = {S, allowed: () => true, R: {kstNow: () => ({date:'2026-11-14'})}, GW: {

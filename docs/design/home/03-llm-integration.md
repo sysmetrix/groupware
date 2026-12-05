@@ -4,7 +4,7 @@
 표기: **[확인]** = 공식 문서 또는 실측으로 확인, **[실측]** = 이 PC 브라우저에서 직접 호출해 확인, **미확인** = 근거 부족(구현 시 방어 코드 필요).
 
 ## 1. 핵심 결론 (먼저 읽기)
-1. 공식 문서는 2026년 현재 **Interactions API(`/v1beta/interactions`)를 기본**으로 안내하고, `generateContent`는 "기존 연동용으로 계속 지원되는 레거시"로 표기한다 [확인: S1]. 기존 `23-ai.js`가 이미 `generateContent`로 동작하므로 이번 작업은 **generateContent 유지**, Interactions 전환은 후속 과제로 둔다.
+1. 공식 문서는 2026년 현재 **Interactions API(`/v1beta/interactions`)를 기본**으로 안내하고, `generateContent`는 "기존 연동용으로 계속 지원되는 레거시"로 표기한다 [확인: S1]. 기존 `chat/ai.js`가 이미 `generateContent`로 동작하므로 이번 작업은 **generateContent 유지**, Interactions 전환은 후속 과제로 둔다.
 2. 현행 모델(2026-11 기준) [확인: S2, S3]: `gemini-3.8-flash`(최신 Flash, 2026-09, 안정), `gemini-3.6-flash`(이전 세대, 안정), `gemini-3.5-flash-lite`(가장 싸고 빠름, 2026-07, 안정), `gemini-3.1-flash-lite`. 모두 함수 호출·병렬 호출 지원 [S4]. `gemini-2.5-flash`/`2.5-pro`는 지원 중단(deprecated) 표기, `gemini-3.5-flash`·`3.7-flash`는 새 모델로 자동 전달된다 [S3]. 별칭 `gemini-flash-latest` 존재 [S2].
 3. **`temperature`·`topP`·`topK`는 Gemini 3.6+에서 무시되고 경고 헤더가 오며 "향후 400 오류"가 예고됨** [확인: S5]. 현행 `aiAsk()`가 `temperature: 0.3`을 보낸다 → I8/I3는 3.x 모델에 temperature를 빼야 한다.
 4. **thinking 설정이 모델마다 다르다** [확인: S6]: 3.x는 `thinkingConfig.thinkingLevel`(`minimal|low|medium|high`) 사용, 2.5는 `thinkingBudget`만(2.5에 thinkingLevel을 보내면 오류). **`gemini-3.8-flash`는 `minimal`을 보내면 오류**(기본 medium). Flash-Lite 기본은 `minimal`. → 채팅용 권장: 3.8/3.6 Flash `low`, Flash-Lite `minimal`, 2.5 Flash/Lite `thinkingBudget: 0`.
@@ -26,12 +26,12 @@
 - 요금·데이터 [S13]: 무료 등급은 3.8 Flash·3.5 Flash-Lite 입력/출력 무료, 단 **"콘텐츠가 구글 제품 개선에 사용됨"**. 유료는 미사용. 유료 단가(1M 토큰): 3.8 Flash 입력 $0.75/출력 $3.75(2026-12-31까지, 2027-01-01부터 $1.50/$7.50), 3.5 Flash-Lite $0.30/$2.50. 무료 등급 모델별 RPM/RPD 수치는 AI Studio 화면에서만 보임(**미확인**).
 
 ## 3. 기존 코드에서 재사용할 것
-- `23-ai.js`: `AI_HOST`, `aiCfg()`(store 'ai' {key, model}), `aiRequest()`(30초 타임아웃, `err.status`), `aiSaveKey()`의 모델 자동 선택(`/^gemini-[\d.]+-flash$/` 버전 내림차순 → 2026-11 기준 `gemini-3.8-flash` 선택됨, preview/tts/live/image 제외 정규식도 유효), `R.isGeminiKey`, `aiRich()`(HTML 이스케이프 후 굵게·글머리표만 → 링크/이미지 미생성이라 마크다운 이미지 유출 방어됨), `aiContext()`/`R.buildAiContext`(제목 70자·건수 40건 자르기), 개인정보 안내 문구, `logActionRecord`.
+- `chat/ai.js`: `AI_HOST`, `aiCfg()`(store 'ai' {key, model}), `aiRequest()`(30초 타임아웃, `err.status`), `aiSaveKey()`의 모델 자동 선택(`/^gemini-[\d.]+-flash$/` 버전 내림차순 → 2026-11 기준 `gemini-3.8-flash` 선택됨, preview/tts/live/image 제외 정규식도 유효), `R.isGeminiKey`, `aiRich()`(HTML 이스케이프 후 굵게·글머리표만 → 링크/이미지 미생성이라 마크다운 이미지 유출 방어됨), `aiContext()`/`R.buildAiContext`(제목 70자·건수 40건 자르기), 개인정보 안내 문구, `logActionRecord`.
 - 보완 필요(I8/I3 요청): ① 3.x 모델에 `temperature` 제거 ② 모델별 thinkingConfig ③ 오류 400을 전부 "키 거절"로 보는 분기 → `reason === 'API_KEY_INVALID'`일 때만 키 문제, 그 외 400은 설정/모델 문제 ④ 404 또는 "no longer available"이면 모델 재선택(현행 유지) ⑤ 채팅용으로 Flash-Lite를 선택지로 노출(지연·비용 우선 시).
-- `18-command-console.js`: `parseKoreanDate()`(KST, 잘못된 날짜 거부) → 도구 인자 `date` 검증·로컬 라우터에 재사용. 의도 정규식(`isHolidayWork`, `isSentCheck`, `isLeave` …) → 키 없는 로컬 라우터 규칙의 출발점. `cmdKeywords()`/`cmdPickMail()` 점수 방식 → `draft_mail_reply{query}` 대상 메일 찾기. `quickAttendanceApplication`, `cmdMailReplyTo`, `autoStartDraft` → 확인 카드의 `onConfirm` 본체. `logActionRecord()` → 확인 카드 실행 기록. 이 파일의 "[신청완료] 직전에서 멈춤/보내기는 직접" 원칙이 채팅 확인 카드 규칙과 같다.
+- `chat/command-console.js`: `parseKoreanDate()`(KST, 잘못된 날짜 거부) → 도구 인자 `date` 검증·로컬 라우터에 재사용. 의도 정규식(`isHolidayWork`, `isSentCheck`, `isLeave` …) → 키 없는 로컬 라우터 규칙의 출발점. `cmdKeywords()`/`cmdPickMail()` 점수 방식 → `draft_mail_reply{query}` 대상 메일 찾기. `quickAttendanceApplication`, `cmdMailReplyTo`, `autoStartDraft` → 확인 카드의 `onConfirm` 본체. `logActionRecord()` → 확인 카드 실행 기록. 이 파일의 "[신청완료] 직전에서 멈춤/보내기는 직접" 원칙이 채팅 확인 카드 규칙과 같다.
 
 ## 4. 참조 구현 (복사용, 의존성 없음; `ch` 접두는 계약 규칙)
-순수 부분(`chGenConfig`, `chToDecl`, `chClean`, `chErrorMessage`, `chSseEvents`)은 `chat.mjs`(export 시 `chatXxx` 이름), 나머지는 `31-chat-engine.js`에 둔다.
+순수 부분(`chGenConfig`, `chToDecl`, `chClean`, `chErrorMessage`, `chSseEvents`)은 `chat.mjs`(export 시 `chatXxx` 이름), 나머지는 `chat/engine.js`에 둔다.
 ```js
 const CH_HOST = 'https://generativelanguage.googleapis.com/v1beta', CH_MAX_TOOL_ROUNDS = 4;
 // 모델별 생성 설정. temperature는 넣지 않는다(3.6+ 무시·향후 400). maxOutputTokens는 thinking 포함.

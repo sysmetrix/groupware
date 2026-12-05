@@ -9,9 +9,9 @@ import {spawnSync} from 'node:child_process';
 import vm from 'node:vm';
 
 const wcDir = new URL('../src/live/wc/', import.meta.url);
-const uiSrc = readFileSync(new URL('27b-attendance-ui.js', wcDir), 'utf8');
-const reqSrc = readFileSync(new URL('27-attendance-request.js', wcDir), 'utf8');
-const dpSrc = readFileSync(new URL('57-date-picker.js', wcDir), 'utf8');
+const uiSrc = readFileSync(new URL('attendance/request-ui.js', wcDir), 'utf8');
+const reqSrc = readFileSync(new URL('attendance/request.js', wcDir), 'utf8');
+const dpSrc = readFileSync(new URL('core/date-picker.js', wcDir), 'utf8');
 const cssSrc = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8');
 
 function loadUi() {
@@ -72,7 +72,7 @@ test('기록물철 저장·복원과 CSS 12px 이상 및 토큰 규칙을 지킨
   api.attSaveBinder('근무상황부(전략기획부)');
   assert.equal(api.attReadBinder(), '근무상황부(전략기획부)');
 
-  // 27-attendance-request.js와 27b-attendance-ui.js 모두 600줄 이하
+  // attendance/request.js와 attendance/request-ui.js 모두 600줄 이하
   assert.ok(reqSrc.split('\n').length <= 600);
   assert.ok(uiSrc.split('\n').length <= 600);
   // 신규 CSS 블록에 12px 미만 폰트나 고정 hex 색상이 없다

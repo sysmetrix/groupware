@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const attendance = readFileSync(new URL('../src/live/wc/11-attendance.js', import.meta.url), 'utf8');
-const overlays = readFileSync(new URL('../src/live/wc/15-overlays-palette-help-menus.js', import.meta.url), 'utf8');
-const report = readFileSync(new URL('../src/live/wc/12-report-settings.js', import.meta.url), 'utf8');
+const attendance = readFileSync(new URL('../src/live/wc/attendance/attendance.js', import.meta.url), 'utf8');
+const overlays = readFileSync(new URL('../src/live/wc/core/overlays.js', import.meta.url), 'utf8');
+const report = readFileSync(new URL('../src/live/wc/settings/report-settings.js', import.meta.url), 'utf8');
 const reportTimeCode = report.slice(report.indexOf('  function reportCollectedAt'), report.indexOf('  function briefCoverage'));
 const makeWeeklyCode = reportTimeCode + 'let report;\n' + overlays.slice(overlays.indexOf('  function reportRange('));
 

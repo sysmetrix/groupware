@@ -40,7 +40,7 @@ function env({bundle = '/*! BWYF groupware live bundle v0.99.0 */window.NEW = 1;
   g.window = {BWYFGW_DEMO: demo, BWYFGW_EXT: ext ? 1 : undefined, caches, BWYFGW_WC: {open: spy(), mount: spy()}};
   const ctx = vm.createContext({setTimeout, clearTimeout, Promise, Date, URL, JSON, String, ...g});
   ctx.eval = spy();
-  const api = vm.runInContext(`${GOV.map(h => pick('21-governance.js', h)).join('\n')}\n;({updateNow, autoUpdate, autoUpdateApply})`, ctx);
+  const api = vm.runInContext(`${GOV.map(h => pick('safety/governance.js', h)).join('\n')}\n;({updateNow, autoUpdate, autoUpdateApply})`, ctx);
   return {g, ctx, fn: api.updateNow, api, bundle, ls, ss, caches, hash};
 }
 
@@ -177,7 +177,7 @@ test('checkUpdate trusts the published site first and falls back to the GitHub r
   const make = fetchImpl => {
     const saved = [];
     const g = {VERSION: '0.71.0', R: {compareVersions: cmp}, allowed: () => true, store: {get: () => null, set: (k, v) => saved.push(v)}, AbortController, fetch: spy(fetchImpl)};
-    const fn = vm.runInContext(`${pick('21-governance.js', 'const UPDATE_BASE')}\n${pick('21-governance.js', 'async function checkUpdate(')}\n;(checkUpdate)`, vm.createContext({setTimeout, clearTimeout, Promise, Date, URL, JSON, String, ...g}));
+    const fn = vm.runInContext(`${pick('safety/governance.js', 'const UPDATE_BASE')}\n${pick('safety/governance.js', 'async function checkUpdate(')}\n;(checkUpdate)`, vm.createContext({setTimeout, clearTimeout, Promise, Date, URL, JSON, String, ...g}));
     return {g, fn, saved};
   };
   const pages = make(async () => res(JSON.stringify({sha256: 'c'.repeat(64), file: 'x', version: '0.72.0'})));

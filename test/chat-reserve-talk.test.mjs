@@ -65,7 +65,7 @@ test('목적 말(상담 때문에·교육하려고)은 자원 이름 단서가 �
 });
 
 // ---- 예약 도구(33)가 사용자 문장을 어떻게 쓰는가 ----
-const source = await readFile(new URL('../src/live/wc/33-chat-tools-act.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../src/live/wc/chat/tools-act.js', import.meta.url), 'utf8');
 const LIST = [
   {resSeq: '11', name: '2층 회의실', attr: '회의실', apprYn: 'N', useYn: 'Y'},
   {resSeq: '12', name: '다목적홀', attr: '회의실', apprYn: 'Y', useYn: 'Y'},

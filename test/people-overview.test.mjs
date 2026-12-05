@@ -10,10 +10,10 @@ test('직원 목록은 업무와 내선을 노출하고 개인 연락처를 추�
   assert.doesNotMatch(section, /mobile_tel_num|homeTelNum|bday/);
 });
 test('직원 표는 검색어와 결과 수를 동기화하고 원래 수신자 인덱스를 보존한다', async () => {
-  const src = await read('wc/38-notifications-people.js');
+  const src = await read('wc/work/notifications-people.js');
   assert.match(src, /data-person-row/); assert.match(src, /p\.extension,p\.email,p\.work/);
   assert.match(src, /data-i="\$\{i\}"/); assert.match(src, /row\.hidden/);
   assert.match(src, /count \+ '명 표시'/);
-  const events = await read('wc/16-events.js');
+  const events = await read('wc/core/events.js');
   assert.match(events, /t\.id === 'peopleFilter'/); assert.match(events, /peopleFilterRows\(\)/);
 });

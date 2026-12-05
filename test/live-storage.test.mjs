@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-const source = await fs.readFile(new URL('../src/live/wc/01-storage.js', import.meta.url), 'utf8');
-const approval = await fs.readFile(new URL('../src/live/wc/08-approval-mail.js', import.meta.url), 'utf8');
+const source = await fs.readFile(new URL('../src/live/wc/core/storage.js', import.meta.url), 'utf8');
+const approval = await fs.readFile(new URL('../src/live/wc/work/approval-mail.js', import.meta.url), 'utf8');
 function fixture(shared = new Map(), gw = {}) {
   const listeners = {};
   const sandbox = vm.createContext({console, Date, Math, Set, Map, JSON,

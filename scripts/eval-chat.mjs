@@ -44,8 +44,8 @@ export async function loadQuestions(file = QUESTIONS_FILE) { return JSON.parse(a
 
 /** 멀티턴(슬롯 이어받기·재서술) 및 Mock Gemini Function Calling 회귀 평가. */
 export async function gradeMultiTurnAndMockLlm() {
-  const ui = await fs.readFile(path.join(ROOT, 'src', 'live', 'wc', '30-chat-ui.js'), 'utf8');
-  const engine = await fs.readFile(path.join(ROOT, 'src', 'live', 'wc', '31-chat-engine.js'), 'utf8');
+  const ui = await fs.readFile(path.join(ROOT, 'src', 'live', 'wc', 'chat/ui.js'), 'utf8');
+  const engine = await fs.readFile(path.join(ROOT, 'src', 'live', 'wc', 'chat/engine.js'), 'utf8');
   const reply = parts => ({candidates: [{content: {parts}, finishReason: 'STOP'}]});
   const mk = (replies = [], ready = true) => {
     const requests = [], db = {chatHistV: 3, chatModels: {at: Date.now(), list: ['gemini-test']}};

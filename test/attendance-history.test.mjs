@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const source = readFileSync(new URL('../src/live/wc/11-attendance.js', import.meta.url), 'utf8');
-const events = readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/live/wc/attendance/attendance.js', import.meta.url), 'utf8');
+const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
 function setup(history) {
   const S = {raw:{data:{attendance:{}, leave:{history}}}, a:{actions:[]}, att:{month:'202611',rows:[],day:''}};
   const {vAttendance} = vm.runInNewContext(source + '\n;({vAttendance})', {S, workHoursView:()=>'', workHoursToDate:()=>null, tip:()=>'', pgh:()=>'', esc:v=>String(v ?? '').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'), ic:()=>'', today:()=> '2026-11-24', R:{kstNow:()=>({y:2026,m:11,d:24}),appInfoLine:()=>''}, fmtDays:v=>v+'일', mins:String, ymd8:v=>String(v ?? ''), myAppInfos:()=>[], WD:[]});
@@ -35,7 +35,7 @@ test('합산 일수를 두 자리로 반올림하지 않고 최근 조회 범위
   S.raw.data.leave.usedCount=125;
   let html=render();
   assert.match(html,/일수 0\.15625일/);
-  const storage = readFileSync(new URL('../src/live/wc/01-storage.js', import.meta.url), 'utf8');
+  const storage = readFileSync(new URL('../src/live/wc/core/storage.js', import.meta.url), 'utf8');
   const formatter = storage.match(/const fmtDays = v => \{[\s\S]*?\n  \};/)[0];
   const fmt = vm.runInNewContext(formatter + '\nfmtDays');
   assert.equal(fmt(0.15625), '1시간 15분');

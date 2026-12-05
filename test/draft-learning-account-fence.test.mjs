@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
-const source = readFileSync(new URL('../src/live/wc/19-draft-engine.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/live/wc/drafting/draft-engine.js', import.meta.url), 'utf8');
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return {promise, resolve, reject}; };
 const doc = id => ({docId: id, title: id + ' 계획', form: '일반기안문', tiKeyCode: 'other'});
 function harness() {

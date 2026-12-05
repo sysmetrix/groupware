@@ -14,6 +14,7 @@ import {fileURLToPath} from 'node:url';
 import crypto from 'node:crypto';
 import {gzipSync, deflateRawSync, constants as zc} from 'node:zlib';
 import {minifySafely, TERSER_VERSION} from './terser-minify.mjs';
+import {wcPartNames} from './lib/wc-parts.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
@@ -165,7 +166,7 @@ export const MOUNT_JS = `// GW 비서 확장 프로그램의 시작 스크립트
 export async function readSources(root = ROOT) {
   const live = path.join(root, 'src', 'live');
   const read = async f => lf(await fs.readFile(path.join(live, f), 'utf8'));
-  const partNames = (await fs.readdir(path.join(live, 'wc'))).filter(n => n.endsWith('.js')).sort();
+  const partNames = await wcPartNames(live); // src/live/wc/manifest.json 순서
   return {
     collector: await read('collector.browser.js'),
     css: await read('wc.css'),

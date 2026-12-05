@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {checkPaymentEntry} from '../src/live/briefing.mjs';
-const src = readFileSync(new URL('../src/live/wc/22-expense.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/live/wc/budget/expense.js', import.meta.url), 'utf8');
 
 test('건의 금액 누락과 잘못된 형식은 대조 성공이 아니다', () => {
   const entry = {cards:[{merchant:'예시',amount:'100',date:'20261105',approval:'123'}]};

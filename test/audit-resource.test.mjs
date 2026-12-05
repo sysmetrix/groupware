@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as R from '../src/live/briefing.mjs';
 
-const source = readFileSync(new URL('../src/live/wc/24-resource.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/live/wc/schedule/resource.js', import.meta.url), 'utf8');
 const day = '20261124', next = '20261125';
 // v1.70: LED 패널은 기간 예약으로 바뀌어(현황을 한 번 더 읽는다) 하루 시간표 시험은 세미나실로 한다. 기간 예약은 맨 아래 시험.
 const list = [{resSeq: '1', name: '세미나실'}, {resSeq: '2', name: '회의실'}];

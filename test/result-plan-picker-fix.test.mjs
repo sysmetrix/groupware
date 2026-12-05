@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as B from '../src/live/briefing.mjs';
 
-const src = readFileSync(new URL('../src/live/wc/19-draft-engine.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/live/wc/drafting/draft-engine.js', import.meta.url), 'utf8');
 
 test('onlyPlanReport 학습은 지출결의서·접수문서를 건너뛰고 일반기안문 계획·결과보고를 즉시 후보로 올린다', async () => {
   const part = src.slice(src.indexOf('  async function learnPatterns('), src.indexOf('  // ---------- 새 기안 창 열기'));
@@ -46,7 +46,7 @@ test('onlyPlanReport 학습은 지출결의서·접수문서를 건너뛰고 일
   assert.equal(list[0].unlearned, true);
 });
 
-test('19-draft-engine.js는 600줄 이하이며 미학습 계획서 선택 시 온디맨드 본문 로드를 지원한다', () => {
+test('drafting/draft-engine.js는 600줄 이하이며 미학습 계획서 선택 시 온디맨드 본문 로드를 지원한다', () => {
   assert.ok(src.split('\n').length <= 600);
   assert.match(src, /const subMeta = !plan && getPendingPlansList\.sub/);
   assert.match(src, /const loaded = await readDocPattern\(subMeta\)/);

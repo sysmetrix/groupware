@@ -298,7 +298,7 @@
     go(view);
   };
 
-  // 04-timers-keys.js의 handleKey가 입력창 키를 넘겨 준다(문서 단계에서 이미 처리되므로 root 리스너는 쓰지 않는다).
+  // core/timers-keys.js의 handleKey가 입력창 키를 넘겨 준다(문서 단계에서 이미 처리되므로 root 리스너는 쓰지 않는다).
   function chatKey(e, t) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); chatSubmitFromInput(); return; }
     if (e.key === 'ArrowUp' && !t.value && !e.isComposing) {

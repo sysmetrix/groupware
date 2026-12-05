@@ -6,10 +6,10 @@ import {runInNewContext} from 'node:vm';
 // 지급 문서(지출결의 준비) 창: 분석(learnPatterns)을 기다리는 동안 사용자가 창을 닫으면 끝난 뒤 저절로 다시 뜨지 않아야 한다.
 // 조회 실패와 확인하지 못한 범위는 숨기지 않고, 읽어 둔 문서가 있으면 기다리지 않고 바로 그린다.
 const read = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
-const source = read('19b-payment-goods.js');
+const source = read('drafting/payment-goods.js');
 const from = source.indexOf('  const ownDocs'), to = source.indexOf('  function payForm');
 const body = source.slice(from, to);
-const g15 = read('15-overlays-palette-help-menus.js');
+const g15 = read('core/overlays.js');
 const guard = g15.slice(g15.indexOf('  let ovMarkSeq'), g15.indexOf('  const fontStep'));
 
 test('검사할 구간을 찾았다', () => { assert.ok(from >= 0 && to > from); assert.match(guard, /function overlayLive/); });
@@ -140,7 +140,7 @@ test('막힌 기능이면 열려 있던 창을 건드리지 않는다', async ()
 
 // learnPatterns는 한도(개수·시간) 때문에 이번에 읽지 못한 문서 수(left)를 돌려줘야 창이 확인하지 못한 범위를 보일 수 있다.
 test('learnPatterns: 읽은 것·못 읽은 것·남은 것을 따로 돌려준다', async () => {
-  const src = read('19-draft-engine.js');
+  const src = read('drafting/draft-engine.js');
   const a = src.indexOf('  async function learnPatterns');
   const b = src.indexOf('  // ---------- 결과보고 대상', a);
   assert.ok(a >= 0 && b > a);

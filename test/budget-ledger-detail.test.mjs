@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../src/live/wc/13-detail-pane.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
 const code = source.slice(source.indexOf('  function paneInfo()'), source.indexOf('  function docPane('));
 function pane(row, url = 'https://gw.bwyf.or.kr/budget') {
   const S = {sel: {type: 'ledger', row}, a: {budget: {url}}, pane: {}};

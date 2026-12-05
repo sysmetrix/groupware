@@ -11,7 +11,7 @@ import * as CU from '../src/live/chat-understand.mjs';
 
 const R = {...B, ...C, ...CU, kstNow: () => ({date: '2026-11-20'})};
 const part = n => readFile(new URL(`../src/live/wc/${n}`, import.meta.url), 'utf8');
-const src = (await Promise.all(['30-chat-ui.js', '31-chat-engine.js', '32-chat-tools-read.js', '43-chat-understand.js', '44-chat-understand-2.js', '45-chat-attach.js'].map(part))).join('\n');
+const src = (await Promise.all(['chat/ui.js', 'chat/engine.js', 'chat/tools-read.js', 'chat/understand.js', 'chat/understand-2.js', 'chat/attach.js'].map(part))).join('\n');
 
 function harness({mails = [], details = {}, docs = [], preview = async () => ({found: false}), search = async () => ({groups: {doc: {items: []}}}), events = [], db = {}, attachPages = null, docPages = null, me = '홍길동'} = {}) {
   const store0 = {chatHistV: 3, ...db};
@@ -265,7 +265,7 @@ test('저장 공간: 문서 첨부를 읽은 뒤 뷰어 캐시를 지우고, 저
   const col = fs.readFileSync(new URL('../src/live/collector.browser.js', import.meta.url), 'utf8');
   const fn = col.slice(col.indexOf('async function docAttachmentPages'), col.indexOf('async function docAttachmentPages') + 2500);
   assert.match(fn, /finally \{[\s\S]*startsWith\('synap_' \+ key\)[\s\S]*removeItem/);
-  const st = fs.readFileSync(new URL('../src/live/wc/01-storage.js', import.meta.url), 'utf8');
+  const st = fs.readFileSync(new URL('../src/live/wc/core/storage.js', import.meta.url), 'utf8');
   const pr = st.slice(st.indexOf('function pruneStorageForQuota'), st.indexOf('function cleanupLegacyStorage'));
   assert.ok(pr.indexOf("startsWith('synap_')") > 0 && pr.indexOf("startsWith('synap_')") < pr.indexOf("'chatHist'"), '뷰어 캐시를 비서 자료보다 먼저 지운다');
 });
@@ -288,11 +288,11 @@ test('v0.93.0: 문서 금액·공지 관련성(흔한 낱말 제외)', () => {
 });
 
 test('v0.94.0: 홈 "챙겨 둘 것"에 놓치기 쉬운 일 신호가 있고, 누르면 비서가 점검한다', () => {
-  const home = fs.readFileSync(new URL('../src/live/wc/29-home-view.js', import.meta.url), 'utf8');
+  const home = fs.readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8');
   assert.match(home, /\$\{homeRiskSig\(\)\}/);
   assert.match(home, /data-v="risks"/);
   assert.match(home, /v === 'risks'[\s\S]{0,200}chatSend\('이번 주에 내가 놓치기 쉬운 거 있어\?'\)/);
-  const read = fs.readFileSync(new URL('../src/live/wc/32-chat-tools-read.js', import.meta.url), 'utf8');
+  const read = fs.readFileSync(new URL('../src/live/wc/chat/tools-read.js', import.meta.url), 'utf8');
   assert.match(read, /name: 'get_resource_status', label: '자원 예약 현황'/);
 });
 
@@ -318,7 +318,7 @@ test('v0.96.0: 대화 이어가기 — 고쳐 말하기 순번, 말투만 바꾸
   assert.ok(!C2.chatStyleOnly('짧게 내일 일정 알려줘'));
   assert.equal(C2.chatIntent('짧게 내일 일정 알려줘', new Date('2026-11-20T18:30:00Z')).tool, 'get_schedule');
   assert.ok(C2.chatRefersDay('그날 부서 사람들 휴가는?'));
-  const eng = fs.readFileSync(new URL('../src/live/wc/31-chat-engine.js', import.meta.url), 'utf8');
+  const eng = fs.readFileSync(new URL('../src/live/wc/chat/engine.js', import.meta.url), 'utf8');
   assert.match(eng, /st\.ctx\.lastIndexed = \{tool: it\.tool/);
   assert.match(eng, /R\.chatRefersDay\(text\) && st\.ctx\.lastRead/);
   assert.match(eng, /typeof R\.chatCorrectIndex === 'function'/); // 일부 도우미만 주는 시험 환경에서도 대화가 멈추지 않게
@@ -347,7 +347,7 @@ test('v0.97.0: 업무 문장 쓰기 — 보고·공유 문장, 답장 요점', a
   assert.deepEqual(C3.chatIntent('그 메일 답장 써줘. 25일까지 게시하겠다고', now).args, {query: '그', points: '25일까지 게시'});
   assert.equal(C3.chatIntent('견적 요청 메일 답장 초안 작성해줘', now).args.points, undefined);
   assert.equal(C3.chatIntent('그 메일 내용 팀장님께 보고할 문장으로 써줘', now).tool, 'write_text');
-  const q = fs.readFileSync(new URL('../src/live/wc/46-chat-quality.js', import.meta.url), 'utf8');
+  const q = fs.readFileSync(new URL('../src/live/wc/chat/quality.js', import.meta.url), 'utf8');
   assert.match(q, /name: 'write_text'/);
   assert.match(q, /cmdMailReplyTo\('공유 메일', 'custom', x, lines, 'fw'\)/, '공유는 전달 창에만 넣고 보내지 않는다');
   assert.match(q, /sensitive: true, tone: 'info', text: `\*\*\$\{kind === 'share'/, '본문에서 나온 문장 카드는 저장하지 않는다');
@@ -367,11 +367,11 @@ test('v0.98.0: 묻는 것에 정확히 — 휴가 가능 여부, 반려, 날짜�
   assert.equal(it('오늘 온 메일 보여줘').args.filter, 'today');
   assert.deepEqual(it('마을실험실 메일 첨부파일 이름이 뭐야?').args, {query: '마을실험실', files: true});
   assert.equal(it('그 메일 첨부 내용 정리해줘').tool, 'read_attachment');
-  const p = fs.readFileSync(new URL('../src/live/wc/47-chat-precise.js', import.meta.url), 'utf8');
+  const p = fs.readFileSync(new URL('../src/live/wc/chat/precise.js', import.meta.url), 'utf8');
   assert.match(p, /비서는 신청하지 않습니다/, '휴가는 판단 자료만, 신청은 하지 않는다');
   assert.match(p, /지났으므로 다음 주 같은 요일/, '주말에 말한 지난 요일은 다음 주로');
   assert.match(p, /주소는 화면에만 표시/, '외부 발신자 메일 주소는 외부 AI 요약(llm)에 넣지 않는다');
-  const m = fs.readFileSync(new URL('../src/live/wc/36-chat-tools-more.js', import.meta.url), 'utf8');
+  const m = fs.readFileSync(new URL('../src/live/wc/chat/tools-more.js', import.meta.url), 'utf8');
   assert.match(m, /c\.name === '반려\/회수문서'/, '반려는 그룹웨어 반려/회수 문서함 건수로 확인한다');
   assert.match(m, /!R\.isNoiseMail\(m\)/);
 });
@@ -396,10 +396,10 @@ test('v0.99.0: 줄임말·이어서 거르기·두 가지 함께·오전/오후'
   assert.deepEqual(C5.chatRefine('그중에 안 읽은 거만'), {filter: 'unread'});
   assert.deepEqual(C5.chatRefine('거기서 출장만'), {kind: 'trip'});
   assert.equal(C5.chatRefine('안 읽은 메일'), null, '앞말(그중에) 없으면 새 질문');
-  const eng = fs.readFileSync(new URL('../src/live/wc/31-chat-engine.js', import.meta.url), 'utf8');
+  const eng = fs.readFileSync(new URL('../src/live/wc/chat/engine.js', import.meta.url), 'utf8');
   assert.match(eng, /typeof R\.chatRefine === 'function'/);
   assert.match(eng, /st\.ctx\.lastList = \{tool: it\.tool/);
-  const p = fs.readFileSync(new URL('../src/live/wc/47-chat-precise.js', import.meta.url), 'utf8');
+  const p = fs.readFileSync(new URL('../src/live/wc/chat/precise.js', import.meta.url), 'utf8');
   assert.match(p, /CHAT_TOOLS\.get\(x\.tool\)\.kind === 'read'/, '함께 확인은 조회 도구만 실행한다');
 });
 
@@ -411,11 +411,11 @@ test('v1.0.0: 일정 잡기(등록 창 채우기만), 등록 자동 클릭 차�
   assert.equal(C6.chatScheduleRequest('내일 오전 7시 조찬 회의 잡아줘', now).start, '07:00', '오전이라고 하면 오후로 바꾸지 않는다');
   assert.equal(C6.chatScheduleRequest('김소연이랑 회의 일정 잡아줘', now).date, '', '날짜가 없으면 묻는다');
   assert.equal(C6.chatIntent('회의실 예약해줘', now).tool === 'prepare_schedule', false);
-  const eng = fs.readFileSync(new URL('../src/live/wc/19-draft-engine.js', import.meta.url), 'utf8');
+  const eng = fs.readFileSync(new URL('../src/live/wc/drafting/draft-engine.js', import.meta.url), 'utf8');
   const deny = new Function('return ' + eng.match(/const DENY_BTN = (\/.*\/);/)[1])();
   assert.ok(deny.test('등록'), '일정 저장 버튼은 자동으로 누르지 않는다');
   assert.ok(!deny.test('일정등록'), '등록 창을 여는 버튼은 누를 수 있다');
-  const p = fs.readFileSync(new URL('../src/live/wc/47-chat-precise.js', import.meta.url), 'utf8');
+  const p = fs.readFileSync(new URL('../src/live/wc/chat/precise.js', import.meta.url), 'utf8');
   assert.match(p, /installGuard\(w\); AUTO\.running = true/);
   assert.match(p, /작성 중인 내용이 있어 덮어쓰지 않았습니다/);
   assert.doesNotMatch(p, /참여자 검색/, '참여자(초대 알림)는 자동으로 넣지 않는다');
@@ -440,7 +440,7 @@ test('v1.1.0: 있어?에 예/아니요, 날짜 묻기, 다 끝났어?, 업데이
   assert.equal((out.match(/\{v:/g) || []).length, 3);
   assert.match(out, /export const CHANGELOG_ALL = 5;/);
   assert.ok(out.includes('items: ["x0"]') && out.includes('title: "t2", items: []'));
-  const ui = fs.readFileSync(new URL('../src/live/wc/26-changelog.js', import.meta.url), 'utf8');
+  const ui = fs.readFileSync(new URL('../src/live/wc/core/changelog.js', import.meta.url), 'utf8');
   assert.match(ui, /R\.CHANGELOG_ALL/);
 });
 
@@ -469,10 +469,10 @@ test('v1.3.0: 대화 습관 — 감사·짧은 대답·되돌리기는 로컬, "
   assert.equal(C9.chatNormalize('메일 요약 좀 ㅋㅋ'), '메일 요약 좀');
   assert.deepEqual(C9.chatMailFromPoint('자료 금요일까지 제출 부탁한', now), {subject: '[안내] 자료 금요일까지 제출', body: '자료 금요일까지 제출 부탁드립니다.'});
   assert.equal(C9.chatMailFromPoint('12월 행사 장소가 변경됐', now).body, '12월 행사 장소가 변경되었습니다.');
-  const h = fs.readFileSync(new URL('../src/live/wc/49-chat-habits.js', import.meta.url), 'utf8');
+  const h = fs.readFileSync(new URL('../src/live/wc/chat/habits.js', import.meta.url), 'utf8');
   assert.match(h, /말로 대답하는 것만으로는 실행하지 않습니다/, '"응"으로 확인 카드를 실행하지 않는다');
   assert.doesNotMatch(h, /받는사람을 입력/, '받는 사람 칸은 채우지 않는다(자동완성·주소 선택은 사용자)');
-  const eng = fs.readFileSync(new URL('../src/live/wc/31-chat-engine.js', import.meta.url), 'utf8');
+  const eng = fs.readFileSync(new URL('../src/live/wc/chat/engine.js', import.meta.url), 'utf8');
   assert.match(eng, /CHAT_TOOLS\.has\(n\) \? '“' \+ CHAT_TOOLS\.get\(n\)\.label/, '답에 드러난 내부 도구 이름은 이름표로 바꾼다');
 });
 
@@ -482,10 +482,10 @@ test('v1.4.0: 회귀 점검 수정 — 순번은 같은 종류 목록에서, 첨
   assert.equal(C10.chatIntent('이 메일 바로 보내줘', now).args.kind, 'send');
   assert.equal(C10.chatIntent('김소연한테 내일 회의 취소됐다고 메일 보내줘', now).tool, 'compose_mail', '내용이 있으면 채움 준비');
   assert.equal(C10.chatExtractName('선생님들 휴가 일정 알려줘'), '');
-  const eng = fs.readFileSync(new URL('../src/live/wc/31-chat-engine.js', import.meta.url), 'utf8');
+  const eng = fs.readFileSync(new URL('../src/live/wc/chat/engine.js', import.meta.url), 'utf8');
   assert.match(eng, /read_mail: 'mail', draft_mail_reply: 'mail', check_sent_reply: 'mail', read_doc: 'doc'/, '메일 도구는 메일 목록의 순번을 쓴다');
   assert.match(eng, /st\.ctx\.byType = \{/);
-  const at = fs.readFileSync(new URL('../src/live/wc/45-chat-attach.js', import.meta.url), 'utf8');
+  const at = fs.readFileSync(new URL('../src/live/wc/chat/attach.js', import.meta.url), 'utf8');
   assert.match(at, /pdf\|hwpx\?/, '"pdf·첨부" 같은 낱말로 문서에 맞았다고 보지 않는다');
   assert.match(at, /const wantDoc = !mailHit &&/);
 });
@@ -494,10 +494,10 @@ test('v1.5.0: 속도 — 검색 순번의 문서번호를 넘기고, 형식 요�
   const C11 = await import('../src/live/chat.mjs');
   for (const q of ['자동화 목록 보여줘', '발표 일정', '개인정보 점검표 메일', '다시 알려줘']) assert.equal(C11.chatPreferGemini(q), false, q);
   for (const q of ['목록으로 정리해줘', '표로 보여줘', '다시 설명해줘', '비교해줘']) assert.equal(C11.chatPreferGemini(q), true, q);
-  const eng = fs.readFileSync(new URL('../src/live/wc/31-chat-engine.js', import.meta.url), 'utf8');
+  const eng = fs.readFileSync(new URL('../src/live/wc/chat/engine.js', import.meta.url), 'utf8');
   assert.match(eng, /if \(hit\.docNo && !runArgs\.docNo\)/, '검색 결과 순번으로 문서를 읽을 때 다시 검색하지 않는다');
   assert.match(eng, /\['plan_priorities', 'check_risks'\]\.includes\(it\.tool\)/, '이유가 들어 있는 답은 "이유도"로 외부에 넘기지 않는다');
-  const rd = fs.readFileSync(new URL('../src/live/wc/32-chat-tools-read.js', import.meta.url), 'utf8');
+  const rd = fs.readFileSync(new URL('../src/live/wc/chat/tools-read.js', import.meta.url), 'utf8');
   assert.match(rd, /R\.cuPeriod\(per/, '기간 낱말은 검색 날짜 범위로');
   assert.match(rd, /docNo: x\.docNo \|\| ''/);
 });
@@ -510,11 +510,11 @@ test('v1.6.0: 왜 먼저야, 바쁜·한가한 날, 한 문단으로', async () 
   assert.equal(C12.chatIntent('이번 주 한가한 날', now).args.free, true);
   assert.equal(C12.chatExtractName('다음 주 바쁜 날이 언제야?'), '');
   assert.equal(C12.chatPreferGemini('한 문단으로 정리해줘'), true);
-  const h = fs.readFileSync(new URL('../src/live/wc/49-chat-habits.js', import.meta.url), 'utf8');
+  const h = fs.readFileSync(new URL('../src/live/wc/chat/habits.js', import.meta.url), 'utf8');
   assert.match(h, /name: 'busy_days'/);
   assert.match(h, /순서는 ① 기한이 지났거나/, '먼저인 이유와 함께 순서 기준을 밝힌다');
   assert.match(h, /가장 먼저 볼 것은 「/);
-  const eng = fs.readFileSync(new URL('../src/live/wc/31-chat-engine.js', import.meta.url), 'utf8');
+  const eng = fs.readFileSync(new URL('../src/live/wc/chat/engine.js', import.meta.url), 'utf8');
   assert.match(eng, /\['get_weekly_summary', 'get_overview'\]\.includes\(it\.tool\) && \/\(문단\|줄글\)\//, '문단 요청은 로컬 줄글로');
 });
 
@@ -526,10 +526,10 @@ test('v1.7.0: 직원의 그날 근태, 오늘 출근 시각, 지문 날짜, 이�
   assert.equal(C13.chatIntent('지난달 강사료 지급 건의 어디 있지?', now).tool, 'search_documents');
   assert.equal(C13.chatIntent('진행비 얼마 남았어?', now).tool, 'get_budget');
   assert.equal(C13.chatIntent('이번 달 부서운영업무비 얼마 썼어?', now).args.project, '부서운영업무비 얼마 썼어?');
-  const h = fs.readFileSync(new URL('../src/live/wc/49-chat-habits.js', import.meta.url), 'utf8');
+  const h = fs.readFileSync(new URL('../src/live/wc/chat/habits.js', import.meta.url), 'utf8');
   assert.match(h, /집행액은 올해 누계입니다/);
   assert.match(h, /지났으므로 다음 주/);
-  const rd = fs.readFileSync(new URL('../src/live/wc/32-chat-tools-read.js', import.meta.url), 'utf8');
+  const rd = fs.readFileSync(new URL('../src/live/wc/chat/tools-read.js', import.meta.url), 'utf8');
   assert.match(rd, /지문 확인이 필요한 날은 \$\{an\.length\}일입니다/);
   assert.match(rd, /nn = name && !a\.exact \? Math\.max\(n, 14\) : n/);
 });
@@ -546,7 +546,7 @@ test('v1.8.0: 이름으로 열기, 공지 번호, 이번 주 근무시간, 여�
   assert.equal(C14.chatIntent('다음 주 바쁜 날이 언제야?', now).tool, 'busy_days');
   assert.equal(C14.chatIntent('세 번째는 내일 다시 알려줘', now).tool, 'mark_task');
   assert.equal(C14.chatIntent('가을 축제 일정 알려줘', now).tool, '');
-  const o = fs.readFileSync(new URL('../src/live/wc/50-chat-open.js', import.meta.url), 'utf8');
+  const o = fs.readFileSync(new URL('../src/live/wc/chat/open.js', import.meta.url), 'utf8');
   assert.match(o, /열면 그룹웨어에서 읽음으로 바뀝니다/, '안 읽은 메일·공지는 열기 전에 묻는다');
-  assert.match(fs.readFileSync(new URL('../src/live/wc/36-chat-tools-more.js', import.meta.url), 'utf8'), /출근·퇴근 지문이 함께 남은 날이 없어/, '기록이 없으면 0시간이라고 하지 않는다');
+  assert.match(fs.readFileSync(new URL('../src/live/wc/chat/tools-more.js', import.meta.url), 'utf8'), /출근·퇴근 지문이 함께 남은 날이 없어/, '기록이 없으면 0시간이라고 하지 않는다');
 });

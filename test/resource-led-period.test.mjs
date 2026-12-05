@@ -51,7 +51,7 @@ test('수집기: period=true일 때만 날짜가 다른 예약을 올리고, 한
 });
 
 test('화면: LED 패널이면 기간(시작일 시각 ~ 종료일 시각) 칸과 1주·2주·말일까지 단추, 저장은 period로', () => {
-  const ui = read('wc/24-resource.js'), ev = read('wc/16-events.js');
+  const ui = read('wc/schedule/resource.js'), ev = read('wc/core/events.js');
   assert.match(ui, /dfield\('resPSD'/);
   assert.match(ui, /dfield\('resPED'/);
   assert.match(ui, /data-act="resPDur"/);

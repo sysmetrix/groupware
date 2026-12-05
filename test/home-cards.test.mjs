@@ -91,7 +91,7 @@ test('월별 휴가 사용: 지난 승인·예정·결재 중을 나누고 다�
   assert.equal(model.homeLeaveMonths([], '2026', '2026-12-02').any, false);
 });
 
-const cards = readFileSync(new URL('../src/live/wc/59-home-cards.js', import.meta.url), 'utf8');
+const cards = readFileSync(new URL('../src/live/wc/home/home-cards.js', import.meta.url), 'utf8');
 function ctx(extra = {}) {
   const calls = [];
   const S = {budget: {}, view: 'home'};

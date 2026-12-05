@@ -121,9 +121,9 @@ test('라우팅: 실사용에서 틀리던 질문(2026-11-20 실측)', () => {
 test('번들 조립: chat-understand가 들어가고 새 data-act에는 처리기가 있다', () => {
   const build = fs.readFileSync(new URL('../scripts/live-build.mjs', import.meta.url), 'utf8');
   assert.match(build, /'chat\.mjs', 'chat-understand\.mjs'/);
-  const ev = fs.readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
+  const ev = fs.readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
   assert.match(ev, /case 'aiBodyMode':/);
-  const wc = fs.readFileSync(new URL('../src/live/wc/43-chat-understand.js', import.meta.url), 'utf8');
+  const wc = fs.readFileSync(new URL('../src/live/wc/chat/understand.js', import.meta.url), 'utf8');
   assert.match(wc, /HOME_ACTS\.aiBodyMode/);
   assert.match(wc, /sensitive: true/);
   // 본문을 외부로 보내기 전에는 확인 카드가 있어야 한다(always 설정 제외)

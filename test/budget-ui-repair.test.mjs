@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const ui=readFileSync(new URL('../src/live/wc/10-calendar-budget.js',import.meta.url),'utf8');
-const ev=readFileSync(new URL('../src/live/wc/16-events.js',import.meta.url),'utf8');
+const ui=readFileSync(new URL('../src/live/wc/budget/budget.js',import.meta.url),'utf8');
+const ev=readFileSync(new URL('../src/live/wc/core/events.js',import.meta.url),'utf8');
 test('사업 전환 즉시 표를 비우고 내보내기를 방지한다',async()=>{
  let finish; const wait=new Promise(r=>finish=r); const b={project:'NEW',filter:'',seq:0,table:{project:'OLD',rows:[]},full:{project:'OLD',rows:[]},catalog:[{}]};
  const ctx={S:{budget:b,view:'budget',settings:{budget:[]}},GW:{budgetProject:()=>wait},renderMain(){assert.equal(b.table,null)},loadLedger(){}};

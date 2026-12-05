@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const src = readFileSync(new URL('../src/live/wc/41-result-body.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/live/wc/drafting/result-body.js', import.meta.url), 'utf8');
 const build = vm.runInNewContext(`${src}\nresultReviewedBody`);
 const plan = {title:'모의 행사 운영계획', docNo:'모의-1', body:'계획인원 200명, 예산 9,999,999원'};
 

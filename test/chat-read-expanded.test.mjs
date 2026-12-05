@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 
-const source = await readFile(new URL('../src/live/wc/32-chat-tools-read.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../src/live/wc/chat/tools-read.js', import.meta.url), 'utf8');
 function setup(analysis) {
   const tools = new Map();
   const context = {S: {a: analysis}, today: () => '2026-11-14', chatRegisterTool: tool => tools.set(tool.name, tool),
@@ -46,7 +46,7 @@ test('자료 미준비와 빈 결과를 구분하고 기간 및 표시 수의 �
 });
 
 test('연차와 근태 답변은 같은 유형별 잔여·잠정·미확인 문구를 표시한다', async () => {
-  const parts = await Promise.all(['11-attendance.js', '36-chat-tools-more.js'].map(f => readFile(new URL('../src/live/wc/' + f, import.meta.url), 'utf8')));
+  const parts = await Promise.all(['attendance/attendance.js', 'chat/tools-more.js'].map(f => readFile(new URL('../src/live/wc/' + f, import.meta.url), 'utf8')));
   const tools = {}, lv = {remaining: 3.5, granted: 5, used: 1.5, balances: {basic: 0, reward: 1, change: 3}, breakdown: {inApproval: 0.5}};
   vm.runInNewContext([source, ...parts].join('\n'), {S: {a: {}, raw: {data: {leave: lv, attendance: {overtime: {me: '1', days: [], apps: []}}}}},
     chatRegisterTool: t => { tools[t.name] = t; }, R: {kstNow: () => ({date: '2026-11-16'}), attendanceAnomalies: () => []},

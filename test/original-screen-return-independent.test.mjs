@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const detail = readFileSync(new URL('../src/live/wc/13-detail-pane.js', import.meta.url), 'utf8');
-const events = readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
+const detail = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
+const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
 const code = detail.slice(detail.indexOf('  function openUrl('), detail.indexOf('  // Would opening this item record'));
 const leave = detail.slice(detail.indexOf('  function leavePane()'), detail.indexOf('  // After the user opens a document'));
 function setup({sel = null, view = 'mail', url = '', dirty = false, confirm = () => true} = {}) {

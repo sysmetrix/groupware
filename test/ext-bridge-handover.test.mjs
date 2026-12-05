@@ -93,7 +93,7 @@ test('build: 확장 manifest가 그룹웨어 탭에 다리를 다시 넣을 권�
 });
 
 test('화면: 옛 다리의 no-extension은 잠시 미루고, 확장 상태 확인 실패는 간격을 두고 다시 묻는다', async () => {
-  const ai = await readWc('23-ai.js'), gs = await readWc('34-gsync.js');
+  const ai = await readWc('chat/ai.js'), gs = await readWc('schedule/gsync.js');
   for (const src of [ai, gs]) assert.match(src, /m\.error === 'no-extension' && !tentative/);
   assert.match(ai, /Date\.now\(\) >= aiSwRetryAt/);
   assert.match(ai, /Math\.min\(600000, 15000 \* 2 \*\* /);

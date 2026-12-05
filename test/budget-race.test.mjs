@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const src = readFileSync(new URL('../src/live/wc/10-calendar-budget.js', import.meta.url),'utf8');
+const src = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url),'utf8');
 const code = src.slice(src.indexOf('  async function loadBudget()'),src.indexOf('  async function loadLedger(',src.indexOf('  async function loadBudget()')));
 test('stale project response cannot replace a newer budget', async () => {
   let finish; const old = new Promise(r=>finish=r); const calls=[];

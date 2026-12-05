@@ -9,7 +9,7 @@ import * as CU from '../src/live/chat-understand.mjs';
 
 const R = {...B, ...CH, cuJosa: CU.cuJosa};
 const src = f => readFile(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
-const [read32, act33] = await Promise.all([src('32-chat-tools-read.js'), src('33-chat-tools-act.js')]);
+const [read32, act33] = await Promise.all([src('chat/tools-read.js'), src('chat/tools-act.js')]);
 const DATE = '2099-03-10';
 // 둘러보기 자료 모양(지어낸 자원)과 실제 그룹웨어 응답 모양(이름·분류)을 섞은 목록
 const DEMO = [

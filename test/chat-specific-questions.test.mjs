@@ -46,7 +46,7 @@ test('자동 실행은 KST 날짜별 1회이고 끄거나 잘못된 시각은 �
 });
 
 test('확인 카드 실패는 재시도 가능한 것처럼 버튼을 남기지 않는다', async () => {
-  const src = await readFile(new URL('../src/live/wc/30-chat-ui.js', import.meta.url), 'utf8');
+  const src = await readFile(new URL('../src/live/wc/chat/ui.js', import.meta.url), 'utf8');
   const c = {HOME_ACTS: {}, root: {addEventListener() {}}, setInterval() {}, queueMicrotask() {}, esc: s => String(s ?? ''), ic: () => ''};
   vm.runInNewContext(src + '\nthis.card = chatCardHtml;', c);
   const html = c.card({type: 'confirm', state: 'err', title: '시험', result: '저장하지 못했습니다.', id: '1'});
@@ -54,7 +54,7 @@ test('확인 카드 실패는 재시도 가능한 것처럼 버튼을 남기지 
 });
 
 test('자동화는 직원 개인 조회를 막고 탭 간 잠금과 실행 중 재확인을 사용한다', async () => {
-  const src = await readFile(new URL('../src/live/wc/37-automation.js', import.meta.url), 'utf8');
+  const src = await readFile(new URL('../src/live/wc/settings/automation.js', import.meta.url), 'utf8');
   assert.match(src, /get_staff_status.*lookup_person/);
   assert.match(src, /navigator\.locks\.request/);
   assert.match(src, /if \(chatState\(\)\.busy \|\| S\.loading/);

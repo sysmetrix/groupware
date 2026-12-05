@@ -38,7 +38,7 @@
       if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
     }
-    if (typeof usageNote === 'function') { usageNote('act', act); setTimeout(usageViewCheck, 0); } // 이름과 횟수만 센다(40-usage.js)
+    if (typeof usageNote === 'function') { usageNote('act', act); setTimeout(usageViewCheck, 0); } // 이름과 횟수만 센다(core/usage.js)
     const el = actEl;
     if (act === 'closeOverlay' && hasStop && !actEl.closest('[data-stop]')) return;
     if (el.tagName === 'A' && el.getAttribute('href') === '#') e.preventDefault();

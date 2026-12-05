@@ -12,7 +12,7 @@
 
 - 새 기능 요청은 핵심 여정(홈 확인 뒤 결재 연속 처리, 근태 신청 준비, 결과보고 기안, 예산 집행 조회, 비서에게 묻기)에 걸리는지 먼저 본다. 걸리지 않으면 그 사실을 알리고 진행 여부를 묻는다.
 - (v1.23 방침 변경) 비서의 목표는 그룹웨어에서 불편한 일을 직관적이고 간단하게 처리하거나 자동화하는 것이다. 가장 자주 쓰는 핵심 4(할 일 관리 · 일정·예약 · 근태·연차 · 예산 집행)를 기준으로 메뉴와 홈을 설계한다.
-- 화면 구조 개편(메뉴 통폐합, 홈 구성 변경)은 핵심 4를 더 짧게 처리하게 만들 때 한다. 먼저 `docs/design/principles.md`의 '메뉴 체계'와 '홈' 절을 고치고, 사용 기록(`40-usage.js`)을 근거로 삼는다. 그 밖의 화면 손질은 여전히 원칙 위반만 고친다.
+- 화면 구조 개편(메뉴 통폐합, 홈 구성 변경)은 핵심 4를 더 짧게 처리하게 만들 때 한다. 먼저 `docs/design/principles.md`의 '메뉴 체계'와 '홈' 절을 고치고, 사용 기록(`core/usage.js`)을 근거로 삼는다. 그 밖의 화면 손질은 여전히 원칙 위반만 고친다.
 - 출시는 묶어서 한다. 고칠 때마다 버전을 올리지 않는다.
 
 ## 바꾸면 안 되는 약속
@@ -35,13 +35,13 @@
 | L4 | 안전·데이터 경계(아래 파일) | 가장 높은 모델 | high~xhigh | 전체 하네스, 다른 모델의 읽기 전용 검토, 사람 확인 |
 | L5 | 설계, 평가, 릴리스 전 종합 검토 | 가장 높은 모델, 계획 모드 | xhigh | 승인 뒤 L2~L3로 내려 실행 |
 
-L4 파일(한 줄 수정이어도 L4): `src/live/wc/01-storage.js`, `19-draft-engine.js`, `19b-payment-goods.js`, `20-recorder.js`, `21-governance.js`, `23-ai.js`, `31-chat-engine.js`, `33-chat-tools-act.js`, `src/live/collector.browser.js`, `src/live/ext/`, `scripts/live-build.mjs`.
+L4 파일(한 줄 수정이어도 L4): `src/live/wc/` 아래 `core/storage.js`, `drafting/draft-engine.js`, `drafting/payment-goods.js`, `safety/recorder.js`, `safety/governance.js`, `chat/ai.js`, `chat/engine.js`, `chat/tools-act.js`, 그리고 `src/live/wc/manifest.json`(이어 붙이는 순서), `src/live/collector.browser.js`, `src/live/ext/`, `scripts/live-build.mjs`, `scripts/lib/wc-parts.mjs`.
 
 하위 에이전트에 일을 넘길 때 이 표로 모델과 effort를 정한다. max effort와 다중 에이전트 전면 검토는 릴리스 묶음마다 한 번만 한다. 병렬로 쓰게 할 때는 파일 소유권 표를 먼저 만든다(`docs/design/home/00-CONTRACT.md` 방식).
 
 ## 코드 규칙
 
-- 조각 파일(`src/live/wc/NN-*.js`)은 파일명 순으로 `boot()` 한 함수 안에 이어 붙는다. 최상위 이름이 겹치면 번들 구문 오류다. 최상위 `const`를 로드 시점에 정의보다 먼저 쓰면 TDZ 오류다.
+- 조각 파일(`src/live/wc/<영역>/*.js`)은 `src/live/wc/manifest.json`의 순서대로 `boot()` 한 함수 안에 이어 붙는다. 새 조각은 manifest에 순서를 정해 적는다(빠지면 빌드가 멈춘다). 조각 목록은 `scripts/lib/wc-parts.mjs`로만 읽는다. 최상위 이름이 겹치면 번들 구문 오류다. 최상위 `const`를 로드 시점에 정의보다 먼저 쓰면 TDZ 오류다.
 - 계산과 판정은 순수 함수로 `src/live/briefing.mjs`나 그 뒤에 이어 붙는 모듈(`chat.mjs`, `home-model.mjs`, `usage.mjs`, `contract.mjs` 등)에 두고 테스트를 붙인다. 이 파일들은 import, DOM, `localStorage`를 쓰지 않는다. 새 모듈은 `docs/engineering/HARNESS.md`에 적힌 세 곳에 등록한다.
 - 다른 조각의 함수를 부르는 한 줄을 조각에 넣을 때는 `typeof 이름 === 'function'`으로 감싼다. 테스트가 조각을 따로 떼어 돌리기 때문에, 감싸지 않으면 그 조각의 테스트가 조용히 다른 답을 낸다.
 - 새 `data-act`에는 처리기를 함께 만든다. 하네스가 검사한다.
@@ -51,7 +51,7 @@ L4 파일(한 줄 수정이어도 L4): `src/live/wc/01-storage.js`, `19-draft-en
 ## 확인과 출시
 
 - 시작할 때 `npm run loop:once`로 기준선을 잡고, 고친 뒤 다시 돌려 새로 깨진 것만 고친다.
-- 대화 규칙(`chat.mjs`, `31-chat-engine.js`)을 고쳤으면 `npm run eval:chat`을 돌린다. 문항의 답을 규칙에 맞춰 바꾸지 않는다. 화면 흐름을 고쳤으면 `npm run e2e`를 돌린다.
+- 대화 규칙(`chat.mjs`, `chat/engine.js`)을 고쳤으면 `npm run eval:chat`을 돌린다. 문항의 답을 규칙에 맞춰 바꾸지 않는다. 화면 흐름을 고쳤으면 `npm run e2e`를 돌린다.
 - 마무리 전 `npm run harness` 전체를 돌린다. Python이나 데스크톱 빌드는 더 이상 필요하지 않다. 실패가 있으면 내 변경 때문인지 기준선과 비교해 판단하고, 결과를 그대로 보고한다.
 - 화면을 고쳤으면 `npm run live:demo`에서 밝게·어둡게와 좁은 창(약 760px)을 본다. 둘러보기는 실제 그룹웨어 동작을 증명하지 않는다. 실화면에서 확인하지 못했으면 확인하지 못했다고 적는다.
 - 이 PC의 Git Bash는 heredoc 안의 역슬래시를 지운다. 정규식이 든 스크립트는 셸에 붙여 넣지 말고 파일로 써서 실행한다.

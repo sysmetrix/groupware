@@ -92,7 +92,7 @@ test('브리지는 want를 확장 프로그램으로 전달하고 want가 없으
 });
 
 test('화면: 대조를 요청할 때 설정한 구글 이메일을 보내고, 계정이 다르면 결과를 반영하지 않으며, 확인하지 못한 경우를 알린다', async () => {
-  const src = await read('src/live/wc/34-gsync.js');
+  const src = await read('src/live/wc/schedule/gsync.js');
   assert.ok(src.includes("want = String(gsyncCfg().email || '').trim().toLowerCase()"));
   assert.ok(src.includes("bwyfgw: 'gcal-read', id, dates, careful: !!careful, want"));
   const iAcct = src.indexOf("failed.error === 'account'"), iImport = src.indexOf('out = gsyncImport');
@@ -106,7 +106,7 @@ test('화면: 대조를 요청할 때 설정한 구글 이메일을 보내고, �
 });
 
 test('사용자가 바뀌면 앞 계정의 구글 대조 화면 상태를 지운다', async () => {
-  const storage = await read('src/live/wc/01-storage.js');
+  const storage = await read('src/live/wc/core/storage.js');
   const m = /function clearUserViews\(\) \{[\s\S]*?\n  \}/.exec(storage);
   assert.ok(m && m[0].includes('S.gsync = null'));
 });

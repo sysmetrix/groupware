@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 
-const source = await readFile(new URL('../src/live/wc/33-chat-tools-act.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../src/live/wc/chat/tools-act.js', import.meta.url), 'utf8');
 function setup() {
   const tools = new Map(), calls = [];
   const S = {a: {actions: []}, sel: null, view: 'home', apTab: 'pending'};

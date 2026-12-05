@@ -11,6 +11,7 @@ import {gunzipSync} from 'node:zlib';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {checkLiveSyntax, assemble, packCss, evaluatePolicy, parseArgs, DEFAULT_POLICY, MOUNT_JS, DEFAULT_OUT_DIR} from '../scripts/live-build.mjs';
+import {wcPartNames} from '../scripts/lib/wc-parts.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const script = path.join(root, 'scripts', 'live-build.mjs');
@@ -185,7 +186,7 @@ const okParts = () => Object.fromEntries(Array.from({length: 10}, (_, i) => [`${
 test('syntax CI: real fragments and assembled bundle parse', async () => {
   const r = await checkLiveSyntax(root);
   assert.deepEqual(r.errors, []);
-  const wc = (await fs.readdir(path.join(root, 'src', 'live', 'wc'))).filter(n => n.endsWith('.js'));
+  const wc = await wcPartNames(path.join(root, 'src', 'live'));
   assert.equal(r.fragments, wc.length, 'every fragment is checked');
 });
 

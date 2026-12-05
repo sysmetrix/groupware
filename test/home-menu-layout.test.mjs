@@ -19,7 +19,7 @@ test('근태 한 줄: 확인하지 못한 값은 확인 불가로 남기고, 근
 });
 
 test('홈: 먼저 할 일 → 오늘 현황(핵심 4 줄) | 오른쪽 일정·참고, 비서 대화는 맨 아래', () => {
-  const hv = read('wc/29-home-view.js');
+  const hv = read('wc/home/home-view.js');
   const vHome = hv.slice(hv.indexOf('function vHome()'), hv.indexOf('function homeReplaceHtml'));
   assert.ok(vHome.indexOf('hm3-grid') < vHome.indexOf('hm3-chat'), '대화는 현황·일정 묶음 뒤에 온다');
   assert.ok(vHome.indexOf('hm3-rail') < vHome.indexOf('chatView()'));
@@ -33,25 +33,25 @@ test('홈: 먼저 할 일 → 오늘 현황(핵심 4 줄) | 오른쪽 일정·�
   const dash = hv.slice(hv.indexOf('function homeDashHtml'), hv.indexOf('function homeRiskSig'));
   assert.doesNotMatch(dash, /남은 연차 합계|sig\('ref'/);
   assert.doesNotMatch(dash, /autoCardHtml|autoList/, 'v1.47: 자동화 카드는 홈에서 뺐다(관리는 설정)');
-  assert.doesNotMatch(hv, /row\('budget'/, 'v1.47: 예산 집행 줄은 집행률 카드(59-home-cards.js)로 바꿨다');
-  assert.match(read('wc/12-report-settings.js'), /set-auto">\$\{autoCardHtml\(\)\}/, '자동화 관리는 설정에 있다');
+  assert.doesNotMatch(hv, /row\('budget'/, 'v1.47: 예산 집행 줄은 집행률 카드(home/home-cards.js)로 바꿨다');
+  assert.match(read('wc/settings/report-settings.js'), /set-auto">\$\{autoCardHtml\(\)\}/, '자동화 관리는 설정에 있다');
   assert.match(hv, /HOME_ACTS\.calReserve = /);
   assert.match(hv, /v === 'reserve'\) \{ if \(go\('resource'\) === false\)/);
 });
 
 test('할 일 한 목록: 출처 눌림 버튼(전체·그룹웨어·개인), 건수는 출처별로 따로', () => {
-  const today = read('wc/06-today.js');
+  const today = read('wc/home/today.js');
   assert.match(today, /\[\['all', '전체'\], \['gw', '그룹웨어'\], \['mine', '개인'\]\]/);
   assert.match(today, /function todayAllRows\(all, lvl, gaps\)/);
   assert.match(today, /개인 ToDo · 내일 이후·기한 없음/);
   assert.match(today, /if \(S\.todoSrc === 'gw' && \(S\.todayTab \|\| 'mine'\) === 'ref'\)/, '부서 참고는 그룹웨어 보기에서만');
-  assert.match(read('wc/51-todo.js'), /typeof todoSrcSeg === 'function' \? `<div class="bar">\$\{todoSrcSeg\(\)\}<\/div>`/);
-  assert.match(read('wc/55-todo-views.js'), /HOME_ACTS\.todoSrc = \(el, v\) => \{\n    if \(v === 'mine'\) \{ go\('mytodo'\); return; \}/);
-  assert.match(read('wc/16-events.js'), /case 'todoSrc': case 'calReserve':/);
+  assert.match(read('wc/todo/todo.js'), /typeof todoSrcSeg === 'function' \? `<div class="bar">\$\{todoSrcSeg\(\)\}<\/div>`/);
+  assert.match(read('wc/todo/todo-views.js'), /HOME_ACTS\.todoSrc = \(el, v\) => \{\n    if \(v === 'mine'\) \{ go\('mytodo'\); return; \}/);
+  assert.match(read('wc/core/events.js'), /case 'todoSrc': case 'calReserve':/);
 });
 
 test('메뉴 안 탭: 결재·메일 / 찾기 / 설정 > 구글 연동, 달력 출처는 같은 탭 안 눌림 버튼', () => {
-  const v = read('wc/05-views.js');
+  const v = read('wc/core/views.js');
   assert.match(v, /tab\('approval', '결재·문서유통'\)\}\$\{tab\('mail', '메일'\)\}\$\{tab\('notifications', '알림'\)\}/);
   assert.match(v, /tab\('search', '통합검색'\)\}\$\{tab\('docs', '결재문서 \(기안·접수·발송\)'\)\}\$\{tab\('people', '사람·조직'\)\}/);
   assert.match(v, /p === 'settings' && allowed\('googleCalendar'\)/);
@@ -68,16 +68,16 @@ test('메뉴 안 탭: 결재·메일 / 찾기 / 설정 > 구글 연동, 달력 �
   assert.match(v, /data-act="goApproval" data-v="submitted"/);
   assert.match(v, /data-act="goApproval" data-v="myReceipt"/);
   assert.match(v, /data-act="view" data-v="mail"/);
-  assert.match(read('wc/16-events.js'), /case 'toggleApprovalNav': approvalNavOpen = !approvalNavOpen; renderNav\(\)/);
+  assert.match(read('wc/core/events.js'), /case 'toggleApprovalNav': approvalNavOpen = !approvalNavOpen; renderNav\(\)/);
   assert.match(v, /if \(v === 'approval'\) \{ S\.apTab = 'pending'; S\.apTabPinned = false;/, '처리 대기 탭부터 연다(v1.50)');
 });
 
 test('일정·근태·예산 다음 단계: 달력 → 자원 예약, 근태 신청 준비, 증빙 → 지출결의 준비', () => {
-  assert.match(read('wc/10-calendar-budget.js'), /data-act="calReserve"[^`]*이 날 자원 예약/);
-  const att = read('wc/11-attendance.js');
+  assert.match(read('wc/schedule/calendar.js'), /data-act="calReserve"[^`]*이 날 자원 예약/);
+  const att = read('wc/attendance/attendance.js');
   assert.match(att, /aria-label="근태 신청 준비"/);
   for (const t of ['leave', 'trip', 'overtime']) assert.match(att, new RegExp(`\\['${t}', `));
-  const card = read('wc/56-budget-card.js'), etax = read('wc/58-budget-etax.js');
+  const card = read('wc/budget/card.js'), etax = read('wc/budget/etax.js');
   const helper = card.slice(card.indexOf('  function evidenceHead('), card.indexOf('\n', card.indexOf('  function evidenceHead(')));
   const render = new Function('pgh', 'ic', 'esc', helper + '; return evidenceHead;')((title, sub, body) => body, () => '', String);
   for (const prefix of ['cdu', 'etx']) {

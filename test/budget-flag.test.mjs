@@ -17,7 +17,7 @@ test('잔액 0 → 다 씀(보통), 잔액이 남은 95% 이상 → 거의 다 �
 });
 
 test('사업 상세 표와 재단 전체 표가 같은 판정을 쓴다', () => {
-  for (const f of ['10-calendar-budget.js', '54-budget-home.js']) {
+  for (const f of ['budget/budget.js', 'budget/budget-home.js']) {
     const s = readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
     assert.match(s, /R\.budgetFlag\(r, el\)/, f);
     assert.doesNotMatch(s, /r\.rate >= 95\) \? '<span class="bdg check">거의 다 씀/, f);

@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import * as chat from '../src/live/chat.mjs';
 import {kstNow} from '../src/live/briefing.mjs';
 
-const source = readFileSync(new URL('../src/live/wc/37-automation.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/live/wc/settings/automation.js', import.meta.url), 'utf8');
 const copy = x => structuredClone(x);
 function setup(shared = {}) {
   const data = shared.data || {A: [{id:'one', name:'메일', prompt:'안 읽은 메일 보여줘', time:'09:00', days:[1], on:true, last:'', lastAt:0}]};

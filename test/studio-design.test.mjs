@@ -63,11 +63,11 @@ test('studio layer is bundled last, respects reduced motion and keeps text at 12
 });
 
 test('motion module only observes and flags: no data-act handlers, no network, stops on destroy', async () => {
-  const js = await read('src/live/wc/39-motion.js');
-  for (const banned of ['fetch(', 'GW.', 'innerHTML', 'data-act', 'localStorage']) assert.ok(!js.includes(banned), `39-motion.js must not use ${banned}`);
+  const js = await read('src/live/wc/core/motion.js');
+  for (const banned of ['fetch(', 'GW.', 'innerHTML', 'data-act', 'localStorage']) assert.ok(!js.includes(banned), `core/motion.js must not use ${banned}`);
   assert.match(js, /prefers-reduced-motion/);
   assert.match(js, /function motionStop\(\)/);
-  assert.match(await read('src/live/wc/17-lifecycle.js'), /motionStop\(\)/, 'destroy() stops the observers and the needle timer');
+  assert.match(await read('src/live/wc/core/lifecycle.js'), /motionStop\(\)/, 'destroy() stops the observers and the needle timer');
   // 조립된 번들에서 움직임 조각이 화면 조각 뒤에 온다(관찰 대상 #main, #nav가 이미 있어야 한다)
   const {workcenter} = assemble(await readSources(root));
   assert.ok(workcenter.indexOf('function motionSync') > workcenter.indexOf('function vHome'));
@@ -86,5 +86,5 @@ test('design principles (docs/design/principles.md) hold in the stylesheet: no b
   assert.match(await read('docs/design/principles.md'), /다섯 가지 원칙/);
   // 홈의 '먼저 할 일'은 색을 칠한 큰 면이 아니다(v1.44). 장식용 번호도 없다
   assert.match(css, /\.wc \.desk \.hm-next\{[^}]*background:none/);
-  assert.doesNotMatch(await read('src/live/wc/29-home-view.js'), /desk-index/);
+  assert.doesNotMatch(await read('src/live/wc/home/home-view.js'), /desk-index/);
 });

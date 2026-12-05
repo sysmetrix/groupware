@@ -132,7 +132,7 @@
     } catch (e) { logError('chatTool.' + name, e.message); res = {ok: false, text: '처리하지 못했습니다: ' + String(e.message || e).slice(0, 100)}; }
     if (S.userKey !== owner || S.chat !== st || st.seq !== seq || st.stopped) return {ok: false, text: '사용자가 바뀌어 이전 조회 결과를 버렸습니다.'};
     chip.state = res.ok ? 'ok' : 'err';
-    if (typeof usageNote === 'function') usageNote(ctx.viaAi ? 'toolAi' : 'tool', name + (res.ok ? '' : ':err')); // 도구 이름과 성공 여부만 센다(40-usage.js)
+    if (typeof usageNote === 'function') usageNote(ctx.viaAi ? 'toolAi' : 'tool', name + (res.ok ? '' : ':err')); // 도구 이름과 성공 여부만 센다(core/usage.js)
     if (res.ok && res.data && Array.isArray(res.data.items) && res.data.items.length) {
       st.ctx.lastItems = res.data.items.map(it => ({itemId: it.itemId || '', title: it.title || '', uid: it.uid || '', url: it.url || '', type: it.type || (it.uid ? 'mail' : ''), docNo: it.docNo || '', date: it.date || ''}));
       { const ty = st.ctx.lastItems[0].type; if (ty && st.ctx.lastItems.every(i => i.type === ty)) st.ctx.byType = {...(st.ctx.byType || {}), [ty]: st.ctx.lastItems}; }

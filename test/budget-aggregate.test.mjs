@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const src = readFileSync(new URL('../src/live/wc/10-calendar-budget.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url), 'utf8');
 const ledgerCode = src.slice(src.indexOf('  async function loadLedgerAll()'), src.indexOf('  async function loadMonthly()'));
 const viewCode = src.slice(src.indexOf('  const bKey ='), src.indexOf('  // 모든 사업에서 찾은 과목'));
 const row = (code, level, executed, extra = {}) => ({code, name: code, level, executed, budget: 100, balance: 100-executed, rate: executed, path: code+'|', ...extra});

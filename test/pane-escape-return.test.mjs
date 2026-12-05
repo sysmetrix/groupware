@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-const keys = readFileSync(new URL('../src/live/wc/04-timers-keys.js', import.meta.url), 'utf8');
-const detail = readFileSync(new URL('../src/live/wc/13-detail-pane.js', import.meta.url), 'utf8');
+const keys = readFileSync(new URL('../src/live/wc/core/timers-keys.js', import.meta.url), 'utf8');
+const detail = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
 const chunk = (s, a, b) => s.slice(s.indexOf(a), s.indexOf(b, s.indexOf(a)));
 function harness({preview = false, dirty = false, confirm = false} = {}) {
   const original = {hidden: preview, isConnected: true};

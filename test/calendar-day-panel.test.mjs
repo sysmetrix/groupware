@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const src = readFileSync(new URL('../src/live/wc/10-calendar-budget.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/live/wc/schedule/calendar.js', import.meta.url), 'utf8');
 const panel = src.slice(src.indexOf('  const hasTarget'), src.indexOf('  function calendarItems()')) + src.slice(src.indexOf('  function teamDayPanel(items)'), src.indexOf('  // ----- 예산 집행'));
 function render(day, entries, items, team) {
   const S = {cal: {day}, team: {'202611': team}, a: {actions: [{key: 'doc1'}]}};
@@ -23,5 +23,5 @@ test('내역 없음과 직원 근태 조회 실패를 구분한다', () => {
 test('달력 칸·칩·다음 일정은 날짜 상세로 연결된다', () => {
   assert.match(src, /data-drop-date="\$\{iso\}" data-act="calDay" data-v="\$\{d8\}"/);
   assert.match(src, /data-act="\$\{hasTarget\(it\) \? 'calItem' : 'calDay'\}"/);
-  assert.match(readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8'), /case 'calPrev': S\.cal\.offset--; teamCfg\(\)\.day = ''/);
+  assert.match(readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8'), /case 'calPrev': S\.cal\.offset--; teamCfg\(\)\.day = ''/);
 });

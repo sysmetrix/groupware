@@ -104,10 +104,10 @@
 운영 규칙:
 
 - **레벨은 파일 크기가 아니라 닿는 경계로 정한다.** 아래 파일을 건드리면 한 줄 수정이어도 L4다.
-  `src/live/wc/01-storage.js`, `19-draft-engine.js`, `19b-payment-goods.js`, `20-recorder.js`, `21-governance.js`, `23-ai.js`, `31-chat-engine.js`, `33-chat-tools-act.js`, `src/live/collector.browser.js`, `src/live/ext/`, `scripts/live-build.mjs`(확장의 `mount.js`와 배포 묶음을 만든다).
+  `src/live/wc/core/storage.js`, `drafting/draft-engine.js`, `drafting/payment-goods.js`, `safety/recorder.js`, `safety/governance.js`, `chat/ai.js`, `chat/engine.js`, `chat/tools-act.js`, `src/live/collector.browser.js`, `src/live/ext/`, `scripts/live-build.mjs`(확장의 `mount.js`와 배포 묶음을 만든다).
 - **독립 검토는 작성한 모델과 다른 모델로 한다.** L4와 릴리스 전 검토에만 쓰고, 검토자는 읽기 전용으로 둔다.
 - **max effort와 다중 에이전트 전면 검토는 릴리스 묶음마다 한 번만 한다.** 버전마다 돌리면 수정 버전이 또 생긴다.
-- **병렬 작성에는 파일 소유권 표를 먼저 만든다**([홈 구현 계약](../design/home/00-CONTRACT.md) 방식). 버전, 업데이트 내역, `16-events.js`는 메인 에이전트만 만진다.
+- **병렬 작성에는 파일 소유권 표를 먼저 만든다**([홈 구현 계약](../design/home/00-CONTRACT.md) 방식). 버전, 업데이트 내역, `core/events.js`는 메인 에이전트만 만진다.
 - 같은 항목을 세 번 고쳐도 안 풀리면 한 레벨 올린다.
 
 ## 5. 고도화 순환 (묶음 하나를 도는 법, v1.26.0부터)
@@ -144,10 +144,10 @@
 
 | 후보 | 근거 | 레벨 |
 |---|---|---|
-| 지출결의 준비 창이 학습 실패를 숨김 | 조회가 실패해도 "학습된 지급 건의가 없습니다"로 보인다(독립 검토, `19b-payment-goods.js`). '조회 실패는 그대로 보인다' 약속 위반 | L4 |
+| 지출결의 준비 창이 학습 실패를 숨김 | 조회가 실패해도 "학습된 지급 건의가 없습니다"로 보인다(독립 검토, `drafting/payment-goods.js`). '조회 실패는 그대로 보인다' 약속 위반 | L4 |
 | await 뒤 덮개를 조건 없이 다시 그리거나 닫는 곳 | 지급 문서 창과 같은 무늬가 `23-ai`, `21-governance`, `27-attendance-request`, `51·52·55`에 있다(독립 검토 목록). 공통 가드 하나로 정리 | L4 포함 |
 | 지출결의 준비 첫 대기 최대 약 40초 | 홈 '오늘 현황'의 주 동작인데 분석 문구만 보인다(W1-A) | L3 |
-| 회의실 예약 준비 도구 없음 | 차량만 예약 준비가 된다. 지금은 현황 조회로 답한다(W1-B·C) | L4(`33-chat-tools-act.js`) |
+| 회의실 예약 준비 도구 없음 | 차량만 예약 준비가 된다. 지금은 현황 조회로 답한다(W1-B·C) | L4(`chat/tools-act.js`) |
 | 사용 기록 창 '자주 하는 일'이 예전 다섯 여정 기준 | 핵심 4(할 일 · 일정·예약 · 근태·연차 · 예산 집행)로 바꿔야 메뉴 개편 근거와 맞는다(1차 묶음 둘러보기 확인) | L2 |
 | AI 키가 없을 때 혼잣말·하소연에 도움말이 나감 | "까먹네", "쉬고 싶다"(W1-C) | L2 |
 | 번들 예산 | 1차 묶음 뒤 여유 약 2KB. 상한 조정 또는 `changelog.mjs`(111KB)를 번들에서 줄이기 | L4(`live-build.mjs`) |
@@ -213,7 +213,7 @@ v1.23(11/26)에서 v1.70(12/4)까지 9일 동안 96커밋, 47개 버전이 나�
 | 0 | 작업 브랜치, 기준선, 동결 규칙 | 위 표 | 완료 |
 | 1 | 로컬 서버 도우미(`src/*.mjs`, `public/`, `desktop/`, Python·PowerShell 스크립트, 관련 시험·문서) 보관: `archive/local-server-2026-10` 브랜치로, main에서 뺌. `live-report`는 보고서 파일만 쓰고 데이터셋 내보내기를 뺌. `toDataset` 삭제 | 번들 SHA 동일(`1480e72970a8`), 하네스 통과 | 완료 |
 | 2 | 버전·묶음 이름 시험 29개(`v1xx-`, `wave*-`, `-v15x`)를 영역 이름으로 | 시험 수 동일 | 완료 |
-| 3 | 조각을 영역 폴더로 재배치. 이어 붙이는 순서는 `src/live/wc/manifest.json`, 경로는 한 도우미(`scripts/lib/wc-parts.mjs`)로만 찾음 | 번들 SHA 동일 | 계획(승인 대기) |
+| 3 | 조각을 영역 폴더 11개로 재배치(67 → 68개, `10-calendar-budget`를 `schedule/calendar`·`budget/budget`로 나눔). 이어 붙이는 순서는 `src/live/wc/manifest.json`, 목록은 `scripts/lib/wc-parts.mjs`로만 읽음 | 번들 SHA 동일(`1480e72970a8`), 하네스 통과 | 완료 |
 | 4 | 의존 드러내기: `defineFeature`/`call()` 등록소, `S` 영역별 조각, 저장소 계층 일원화. 할 일 → 예산 → 일정 → 근태 → 홈 → 결재·메일 → 채팅, L4는 마지막 | 하네스, `visual:snap` 동일 | 대기 |
 | 5 | 자동 이스케이프 `html` 템플릿, 영역별 액션 표 | 하네스, `visual:snap` 동일 | 대기 |
 | 6 | 그룹웨어 어댑터(셀렉터·API 경로 한 곳), `briefing.mjs`·`chat.mjs` 영역 분할, `wc.css` 영역 분할 | 번들 SHA 또는 `visual:snap` | 대기 |

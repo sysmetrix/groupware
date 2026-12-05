@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const events = readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
-const ui = readFileSync(new URL('../src/live/wc/10-calendar-budget.js', import.meta.url), 'utf8');
-const settings = readFileSync(new URL('../src/live/wc/12-report-settings.js', import.meta.url), 'utf8');
+const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
+const ui = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url), 'utf8');
+const settings = readFileSync(new URL('../src/live/wc/settings/report-settings.js', import.meta.url), 'utf8');
 function fixture() {
   const calls = [], messages = [], inputs = {bq:{value:'여비',focus(){calls.push(['focus','bq']);}},ledgerQuery:{value:'홍길동',focus(){calls.push(['focus','ledgerQuery']);}}};
   const rows = [{date:'20260101',desc:'출장',amount:10,docNo:'D1',writer:'홍길동',slip:'S1'},{date:'20260201',desc:'회의',amount:20,docNo:'D2'}];

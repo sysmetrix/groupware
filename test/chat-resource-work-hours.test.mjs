@@ -14,7 +14,7 @@ import * as CU from '../src/live/chat-understand.mjs';
 const R = {...B, ...CH, cuJosa: CU.cuJosa};
 const src = f => readFile(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
 const [ui30, eng31, read32, act33] = await Promise.all([
-  src('30-chat-ui.js'), src('31-chat-engine.js'), src('32-chat-tools-read.js'), src('33-chat-tools-act.js'),
+  src('chat/ui.js'), src('chat/engine.js'), src('chat/tools-read.js'), src('chat/tools-act.js'),
 ]);
 
 const NOW = new Date('2026-11-16T01:00:00Z');

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import {tdFromGw} from '../src/live/todo-plan.mjs';
-const src = await fs.readFile(new URL('../src/live/wc/51-todo.js', import.meta.url), 'utf8');
+const src = await fs.readFile(new URL('../src/live/wc/todo/todo.js', import.meta.url), 'utf8');
 const part = (a,b) => src.slice(src.indexOf(a),src.indexOf(b));
 
 test('가상 하위 항목은 소유·생성·처리 권한이 모두 확인된 경우만 수정 가능', () => {
@@ -78,7 +78,7 @@ test('체크리스트 부분 갱신 시 입력과 커서 및 포커스를 유지
 });
 
 test('하위 항목 저장 중에는 확인 대화상자 없이 다른 화면으로 이동하지 않는다', async () => {
-  const views=await fs.readFile(new URL('../src/live/wc/05-views.js',import.meta.url),'utf8');
+  const views=await fs.readFile(new URL('../src/live/wc/core/views.js',import.meta.url),'utf8');
   const code=views.slice(views.indexOf('  const go = v => {'),views.indexOf('\n  };',views.indexOf('  const go = v => {'))+5);
   const S={view:'mytodo'}, TD={subAdding:true,dirty:true}; let confirms=0;
   const ctx=vm.createContext({S,TD,viewAvailable:()=>true,toast(){},confirm(){confirms++;return true;}});
@@ -192,7 +192,7 @@ test('권한이 없거나 조회 상태가 안전하지 않으면 체크리스�
 });
 
 test('공통 키 핸들러는 Enter·Escape를 전달하고 한글 조합 중에는 무시한다', async () => {
-  const keys=await fs.readFile(new URL('../src/live/wc/04-timers-keys.js',import.meta.url),'utf8');
+  const keys=await fs.readFile(new URL('../src/live/wc/core/timers-keys.js',import.meta.url),'utf8');
   const body=keys.slice(keys.indexOf('  function handleKey(e) {'),keys.indexOf("    if (e.key === 'Escape') {",keys.indexOf('  function handleKey(e) {')));
   const h=editHarness(); h.HOME_ACTS.tdSubEdit({dataset:{id:'td2'}}); h.input.value='제목'; let prevented=0;
   vm.runInContext(body+'\n}',h.ctx);
@@ -203,7 +203,7 @@ test('공통 키 핸들러는 Enter·Escape를 전달하고 한글 조합 중에
 });
 
 test('공통 클릭 이벤트 분기에서 세 편집 액션이 HOME_ACTS에 연결된다', async () => {
-  const events=await fs.readFile(new URL('../src/live/wc/16-events.js',import.meta.url),'utf8');
+  const events=await fs.readFile(new URL('../src/live/wc/core/events.js',import.meta.url),'utf8');
   const begin=events.indexOf("      case 'tdSubAdd':"); const end=events.indexOf(' break;',begin);
   const cases=events.slice(begin,end+7); assert.ok(begin>=0 && end>begin);
   const h=editHarness(); h.ctx.el={dataset:{id:'td2'}};

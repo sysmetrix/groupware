@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const read = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
-const views = read('05-views.js');
+const views = read('core/views.js');
 const pick = (src, name) => { const i = src.indexOf(`function ${name}(`); let d = 0; for (let k = src.indexOf('{', i); k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && --d === 0) return src.slice(i, k + 1); } throw new Error(name); };
 
 test('화면에 들어올 때: 결재는 처리 대기부터(고정하지 않음), 일정은 이번 달·오늘', () => {
@@ -24,8 +24,8 @@ test('화면에 들어올 때: 결재는 처리 대기부터(고정하지 않음
 
 test('go()와 주소로 바로 열기가 같은 기본값을 쓰고, [오늘]은 오늘 날짜를 고른다', () => {
   assert.match(views, /S\.apTabPinned = false;\n\s+viewDefaults\(v\);/);
-  assert.match(read('17-lifecycle.js'), /typeof viewDefaults === 'function'\) viewDefaults\(target\)/);
-  assert.match(read('16-events.js'), /case 'calToday': S\.cal\.offset = 0; teamCfg\(\)\.day = today\(\)\.replace\(\/-\/g, ''\);/);
+  assert.match(read('core/lifecycle.js'), /typeof viewDefaults === 'function'\) viewDefaults\(target\)/);
+  assert.match(read('core/events.js'), /case 'calToday': S\.cal\.offset = 0; teamCfg\(\)\.day = today\(\)\.replace\(\/-\/g, ''\);/);
   // 홈의 '결재 대기'처럼 다른 탭이 필요한 곳은 go() 뒤에 탭을 다시 정한다
-  assert.match(read('29-home-view.js'), /if \(go\('approval'\)\) \{ S\.apTab = 'pending'; S\.apTabPinned = true;/);
+  assert.match(read('home/home-view.js'), /if \(go\('approval'\)\) \{ S\.apTab = 'pending'; S\.apTabPinned = true;/);
 });

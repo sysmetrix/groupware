@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 
 async function setup() {
-  const src = await readFile(new URL('../src/live/wc/30-chat-ui.js', import.meta.url), 'utf8');
+  const src = await readFile(new URL('../src/live/wc/chat/ui.js', import.meta.url), 'utf8');
   const st = {msgs: [], busy: false, draft: ''};
   const listeners = {};
   const root = {activeElement: null, addEventListener(name, fn) { listeners[name] = fn; }};

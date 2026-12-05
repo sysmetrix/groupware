@@ -10,7 +10,7 @@ test('toastKind marks failures and leaves plain notices alone', () => {
 });
 
 test('toast shows failures longer with a close button and announces them', () => {
-  const ev = readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
+  const ev = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
   const body = ev.slice(ev.indexOf('function toast('), ev.indexOf('const toastUndo'));
   assert.match(body, /R\.toastKind\(msg\) === 'error'/);
   assert.match(body, /role', err \? 'alert' : 'status'/);

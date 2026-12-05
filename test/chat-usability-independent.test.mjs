@@ -5,10 +5,10 @@ import vm from 'node:vm';
 import * as R0 from '../src/live/chat.mjs';
 import * as CU from '../src/live/chat-understand.mjs';
 const R = {...R0, ...CU};
-const ui = await readFile(new URL('../src/live/wc/30-chat-ui.js', import.meta.url), 'utf8');
-const engine = await readFile(new URL('../src/live/wc/31-chat-engine.js', import.meta.url), 'utf8');
-const read = await readFile(new URL('../src/live/wc/32-chat-tools-read.js', import.meta.url), 'utf8');
-const understand = await readFile(new URL('../src/live/wc/43-chat-understand.js', import.meta.url), 'utf8');
+const ui = await readFile(new URL('../src/live/wc/chat/ui.js', import.meta.url), 'utf8');
+const engine = await readFile(new URL('../src/live/wc/chat/engine.js', import.meta.url), 'utf8');
+const read = await readFile(new URL('../src/live/wc/chat/tools-read.js', import.meta.url), 'utf8');
+const understand = await readFile(new URL('../src/live/wc/chat/understand.js', import.meta.url), 'utf8');
 function harness(history = [], overrides = {}) {
  const db = {chatHistV: 3, chatHist: history};
  const ctx = {R, S: {settings:{}, a:{deadlines:[]}, raw:{data:{schedule:{start:'20260101',end:'20261231',events:[]}}}, team:{202611:{cal:{byDate:{}}}}}, HOME_ACTS:{}, root:{addEventListener(){}}, setInterval(){}, queueMicrotask(){}, console,

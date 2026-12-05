@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const settings = readFileSync(new URL('../src/live/wc/12-report-settings.js', import.meta.url), 'utf8');
-const governance = readFileSync(new URL('../src/live/wc/21-governance.js', import.meta.url), 'utf8');
+const settings = readFileSync(new URL('../src/live/wc/settings/report-settings.js', import.meta.url), 'utf8');
+const governance = readFileSync(new URL('../src/live/wc/safety/governance.js', import.meta.url), 'utf8');
 
 test('설정 화면은 계정 키 분리·저장 실패·오류 기록 경고와 진단 연결을 표시한다', () => {
   assert.match(settings, /aiSwState\.synced && !aiSwState\.perOwner/);

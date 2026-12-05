@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import * as R from '../src/live/chat.mjs';
-const ui=await readFile(new URL('../src/live/wc/30-chat-ui.js',import.meta.url),'utf8');
-const engine=await readFile(new URL('../src/live/wc/31-chat-engine.js',import.meta.url),'utf8');
+const ui=await readFile(new URL('../src/live/wc/chat/ui.js',import.meta.url),'utf8');
+const engine=await readFile(new URL('../src/live/wc/chat/engine.js',import.meta.url),'utf8');
 const reply=parts=>({candidates:[{content:{parts},finishReason:'STOP'}]});
 function setup(replies=[],ready=true) {
  const requests=[],db={chatHistV:3,chatModels:{at:Date.now(),list:['gemini-test']}};

@@ -1,5 +1,5 @@
 // GW 비서 · 처리 창의 메일 쓰기(회신 문구 넣기)와 원문 틀 맞춤
-// Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs. 13-detail-pane.js에서 나눔(v1.16.0).
+// Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs. work/detail-pane.js에서 나눔(v1.16.0).
   // 메일 쓰기 화면의 본문 편집기(프레임 안쪽의 편집 가능한 문서)를 찾는다.
   function mailEditorBody(doc) {
     if (!doc) return null;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const sources = ['56-budget-card.js', '58-budget-etax.js'].map(f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8')).join('\n');
+const sources = ['budget/card.js', 'budget/etax.js'].map(f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8')).join('\n');
 function harness() {
   let live = 'A', tool, opened = 0, downloads = 0;
   const rows = [{status:'open', date:'20261201', place:'A 비밀 사용처', card:'A 카드', amount:123, supplier:'A 비밀 공급자', sum:123}];

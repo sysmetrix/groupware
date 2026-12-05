@@ -403,7 +403,7 @@ test('titles are cleaned and reports carry no ms or raw decimals', () => {
 test('work center: every clickable data-act has a handler, CSS is a separate design-system file', async () => {
   const fs = await import('node:fs/promises');
   const dir = new URL('../src/live/wc/', import.meta.url);
-  const names = (await fs.readdir(dir)).filter(n => n.endsWith('.js')).sort();
+  const names = await wcPartNames(new URL('../src/live/', import.meta.url).pathname.replace(/^\/(\w:)/, '$1'));
   const src = (await fs.readFile(new URL('../src/live/workcenter.browser.js', import.meta.url), 'utf8')) + (await Promise.all(names.map(n => fs.readFile(new URL(n, dir), 'utf8')))).join('\n');
   const css = await fs.readFile(new URL('../src/live/wc.css', import.meta.url), 'utf8');
   const acts = new Set([...src.matchAll(/data-act=\\?"([A-Za-z]+)\\?"/g)].map(m => m[1]));
@@ -425,7 +425,7 @@ test('work center: every clickable data-act has a handler, CSS is a separate des
 test('multi-user: storage keys are partitioned per user (empSeq/loginId)', async () => {
   const fs = await import('node:fs/promises');
   const dir = new URL('../src/live/wc/', import.meta.url);
-  const src = await fs.readFile(new URL('01-storage.js', dir), 'utf8');
+  const src = await fs.readFile(new URL('core/storage.js', dir), 'utf8');
   assert.ok(src.includes('bwyfgw:wc:'), 'base prefix');
   assert.ok(src.includes('getUserKey()'), 'dynamic user key function');
   assert.ok(src.includes('switchUserStorage'), 'switch user function');
@@ -712,7 +712,7 @@ test('v0.30 usability: promo mail detection, command detection, palette/keyboard
   assert.equal(B.isNoiseMail({subject: '🔔 공지 사항', fromEmail: 'hr@bwyf.or.kr'}), false);
   assert.equal(B.isNoiseMail({subject: '[요청] 실적 제출', fromEmail: 'info@korea.kr'}), false);
   assert.equal(B.isNoiseMail({subject: '⚠ 마감 안내', fromEmail: 'kim@partner.com'}), false);
-  const wc = (await Promise.all((await fs.readdir('src/live/wc')).filter(f => f.endsWith('.js')).map(f => fs.readFile(path.join('src/live/wc', f), 'utf8')))).join('\n');
+  const wc = (await Promise.all((await wcPartFiles('.')).map(p => fs.readFile(p.path, 'utf8')))).join('\n');
   assert.match(wc, /const dispTitle = /, 'palette title helper must exist');
   assert.match(wc, /S\.paletteOpen && \$\('#palq'\)/, 'palette keys only when the palette input exists');
   assert.match(wc, /c === 'KeyE'/, 'E marks done');
@@ -722,7 +722,7 @@ test('v0.30 usability: promo mail detection, command detection, palette/keyboard
 });
 
 test('v0.32 usability: mail view does not trigger reply compose', async () => {
-  const wc = (await Promise.all((await fs.readdir('src/live/wc')).filter(f => f.endsWith('.js')).map(f => fs.readFile(path.join('src/live/wc', f), 'utf8')))).join('\n');
+  const wc = (await Promise.all((await wcPartFiles('.')).map(p => fs.readFile(p.path, 'utf8')))).join('\n');
   const openItemSrc = wc.match(/(?:async\s+)?function\s+openItem[\s\S]*?\n  \}/)?.[0] || '';
   assert.ok(openItemSrc, 'openItem function must exist');
   assert.doesNotMatch(openItemSrc, /compose\('re'/, 'openItem must not open reply compose');
@@ -734,6 +734,7 @@ test('v0.32 usability: mail view does not trigger reply compose', async () => {
 
 
 import {appInfoIndex, appInfoLine} from '../src/live/briefing.mjs';
+import {wcPartFiles, wcPartNames} from '../scripts/lib/wc-parts.mjs';
 test('attendance detail: time/place/reason shown for past trip rows via application index; ot reason appended', () => {
   const apps = [
     {empCd: '900005', korNm: '문지호', deptNm: '전략경영실', atNm: '관내출장', startDt: '20261106', endDt: '20261106', startTm: '1400', endTm: '1600', approState: '1', appDt: '20261105', appSq: '1', place: '부천시청', reason: '조직개편 관련 협의 등', depart: '재단', arrive: '부천시청'},
