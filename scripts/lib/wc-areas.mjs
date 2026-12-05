@@ -2,6 +2,8 @@
 // 영역 = src/live/wc 아래 첫 폴더(core, todo, budget …). 조각은 모두 boot() 한 범위에 붙으므로 어느 이름이든 부를 수 있다.
 // 그래서 "다른 영역의 어떤 이름을 쓰는가"를 여기서 드러내고, src/live/wc/areas.json 의 exports(공개 이름)만 쓰도록 하네스가 검사한다.
 // core 는 모든 영역이 쓰는 뼈대(shared)라 목록 없이 허용한다. 정밀 파서가 아니므로 속성 접근(x.name)과 객체 키(name:)는 쓰임으로 세지 않는다.
+// 한계(R1 4c 독립 검토): S 를 다른 이름으로 받아 바꾸기(const s = S; s.x = 1), S['x'] = 1, Object.assign(S, …), 구조분해한 값 바꾸기와
+// window['localStorage'] 같은 접근, 조각 밖(workcenter.browser.js 의 install)의 localStorage 는 보지 못한다. 코드 검토로 막는다.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {topLevelDefs} from './wc-analyze.mjs';
@@ -66,6 +68,79 @@ export function checkAreas(report, config, partFiles) {
 }
 
 export async function readAreas(root) { return JSON.parse(await fs.readFile(path.join(root, AREAS_FILE), 'utf8')); }
+
+// ---------- 화면 상태(S) 키의 주인 (R1 4c) ----------
+export const STATE_FILE = path.join('src', 'live', 'wc', 'state.json');
+export async function readState(root) { return JSON.parse(await fs.readFile(path.join(root, STATE_FILE), 'utf8')); }
+
+/** S.키 를 바꾸는 곳(대입, 증감, 배열·Map·Set 바꾸기, delete)과 읽는 곳을 영역별로 센다. */
+export function stateUses(model) {
+  const keys = new Map();
+  const at = k => { if (!keys.has(k)) keys.set(k, {writes: new Map(), files: new Map(), readers: new Set()}); return keys.get(k); };
+  for (const p of model.parts) {
+    const a = areaOf(p.file);
+    const w = (k) => { const e = at(k); e.writes.set(a, (e.writes.get(a) || 0) + 1); if (!e.files.has(a)) e.files.set(a, new Set()); e.files.get(a).add(p.file); };
+    for (const x of p.code.matchAll(/\bS\.(\w+)((?:\.\w+|\[[^\]]*\])*)\s*(=(?!=)|\+=|-=|\+\+|--|\|\|=|\?\?=|&&=)/g)) w(x[1]);
+    for (const x of p.code.matchAll(/(?:\+\+|--)\s*S\.(\w+)/g)) w(x[1]);
+    for (const x of p.code.matchAll(/\bS\.(\w+)(?:\.\w+|\[[^\]]*\])*\.(?:push|splice|unshift|pop|shift|set|delete|add|clear|sort|reverse|fill)\(/g)) w(x[1]);
+    for (const x of p.code.matchAll(/\bdelete\s+S\.(\w+)/g)) w(x[1]);
+    for (const x of p.code.matchAll(/\bObject\.assign\(\s*S\.(\w+)/g)) w(x[1]);
+    for (const x of p.code.matchAll(/\bS\.(\w+)/g)) at(x[1]).readers.add(a);
+  }
+  return keys;
+}
+
+/** state.json 과 실제로 S 를 바꾸는 곳을 맞춘다. core 는 언제나 바꿀 수 있다(초기화·계정 전환·되돌리기). */
+export function checkState(uses, config) {
+  const fails = [], warns = [];
+  const cfg = config.keys || {};
+  for (const [k, e] of uses) {
+    const writers = [...e.writes.keys()].filter(a => a !== 'core');
+    if (!e.writes.size) continue;
+    const c = cfg[k];
+    if (!c) { fails.push(`S.${k} 의 주인이 state.json 에 없음 (바꾸는 영역: ${[...e.writes.keys()].join(', ')})`); continue; }
+    for (const a of writers) if (a !== c.owner && !(c.writers || []).includes(a)) fails.push(`S.${k} (주인 ${c.owner}) 을(를) ${a} 영역(${[...e.files.get(a)].join(', ')})에서 바꿈. 맞다면 state.json ${k}.writers 에 이유와 함께 추가`);
+  }
+  for (const [k, c] of Object.entries(cfg)) {
+    const e = uses.get(k);
+    if (!e || !e.writes.size) warns.push(`state.json 의 S.${k} 을(를) 바꾸는 곳이 없음`);
+    else for (const a of c.writers || []) if (!e.writes.has(a)) warns.push(`state.json S.${k}.writers 의 ${a} 은(는) 더 이상 바꾸지 않음`);
+  }
+  return {fails, warns};
+}
+
+/** 지금 쓰임으로 state.json 을 만든다. 주인 = core 밖에서 가장 많이 바꾸는 영역(없거나 다섯 영역 이상이 바꾸면 core). */
+export function initState(uses, prev = {}) {
+  const keys = {};
+  for (const [k, e] of [...uses].sort(([a], [b]) => a.localeCompare(b))) {
+    if (!e.writes.size) continue;
+    const non = [...e.writes].filter(([a]) => a !== 'core').sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+    // 다섯 영역 이상이 바꾸는 키(덮개 열림, 처리 창, 설정 등)와, core 도 바꾸는데 기능 영역은 두 번 이하로만 바꾸는 키는 뼈대 상태로 본다.
+    const owner = prev[k]?.owner && (prev[k].owner === 'core' || e.writes.has(prev[k].owner)) ? prev[k].owner : (non.length >= 5 || !non[0] || (e.writes.has('core') && non[0][1] < 3) ? 'core' : non[0][0]);
+    const writers = non.map(([a]) => a).filter(a => a !== owner).sort();
+    keys[k] = writers.length ? {owner, writers} : {owner};
+  }
+  return keys;
+}
+
+/** 브라우저 저장소 직접 사용: core/storage.js 밖의 조각은 LS 를 쓴다. */
+export function storageViolations(model) {
+  const out = [];
+  for (const p of model.parts) {
+    if (p.file === 'core/storage.js') continue;
+    p.code.split('\n').forEach((l, i) => { if (/\blocalStorage\b/.test(l)) out.push(`${p.file}:${i + 1}`); });
+  }
+  return out;
+}
+
+export function stateMarkdown(uses, config) {
+  const rows = Object.entries(config.keys || {}).map(([k, c]) => {
+    const e = uses.get(k);
+    return `| \`S.${k}\` | ${c.owner} | ${(c.writers || []).join(', ')} | ${e ? [...e.readers].length : 0} |`;
+  });
+  const shared = Object.values(config.keys || {}).filter(c => (c.writers || []).length).length;
+  return `\n## 화면 상태(S) 키의 주인\n\n\`src/live/wc/state.json\`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 \`writers\`에 적힌 영역만 바꾼다. 키 ${rows.length}개 가운데 여러 영역이 바꾸는 키 ${shared}개.\n\n| 키 | 주인 | 함께 바꾸는 영역 | 읽는 영역 수 |\n|---|---|---|---|\n${rows.join('\n')}\n`;
+}
 
 export function areasMarkdown(report, config) {
   const names = Object.keys(config.areas);

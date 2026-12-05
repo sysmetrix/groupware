@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {createHash, webcrypto} from 'node:crypto';
 import {MOUNT_JS} from '../scripts/live-build.mjs';
+import {LS_SRC} from './lib/storage.mjs';
 
 const read = f => fs.readFileSync(new URL(`../src/live/wc/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 function pick(file, head) {
@@ -40,7 +41,7 @@ function env({bundle = '/*! BWYF groupware live bundle v0.99.0 */window.NEW = 1;
   g.window = {BWYFGW_DEMO: demo, BWYFGW_EXT: ext ? 1 : undefined, caches, BWYFGW_WC: {open: spy(), mount: spy()}};
   const ctx = vm.createContext({setTimeout, clearTimeout, Promise, Date, URL, JSON, String, ...g});
   ctx.eval = spy();
-  const api = vm.runInContext(`${GOV.map(h => pick('safety/governance.js', h)).join('\n')}\n;({updateNow, autoUpdate, autoUpdateApply})`, ctx);
+  const api = vm.runInContext(`${LS_SRC}\n${GOV.map(h => pick('safety/governance.js', h)).join('\n')}\n;({updateNow, autoUpdate, autoUpdateApply})`, ctx);
   return {g, ctx, fn: api.updateNow, api, bundle, ls, ss, caches, hash};
 }
 

@@ -8,7 +8,7 @@
     try {
       if (!usageOn() || !key || currentKey === 'default') return;
       // store.set 은 공간이 모자라면 대화 기록 같은 다른 자료를 지워 자리를 만든다. 횟수 세기 때문에 그렇게 되면 안 되므로 직접 쓰고, 실패하면 이번 한 번을 버린다.
-      localStorage.setItem(getPrefix() + 'usage', JSON.stringify(R.usageBump(store.get('usage', null), kind, String(key))));
+      LS.set(getPrefix() + 'usage', JSON.stringify(R.usageBump(store.get('usage', null), kind, String(key))));
     } catch {}
   }
   /** 화면이 바뀌었으면 한 번 적는다. 화면은 버튼·단축키·비서 등 여러 길로 바뀌므로 바뀐 결과를 보고 센다. */

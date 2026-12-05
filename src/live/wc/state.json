@@ -1,0 +1,411 @@
+{
+  "note": "화면 상태 S 의 키마다 주인 영역(owner)과 함께 바꾸는 영역(writers). core 는 언제나 바꿀 수 있다(초기화·계정 전환·되돌리기). 하네스 '영역 경계'가 검사한다. 새 영역이 남의 키를 바꿔야 하면 writers 에 넣고 PR에 이유를 적는다.",
+  "keys": {
+    "a": {
+      "owner": "core"
+    },
+    "activity": {
+      "owner": "core"
+    },
+    "aiHist": {
+      "owner": "core",
+      "writers": [
+        "chat"
+      ]
+    },
+    "aiSettingsOnly": {
+      "owner": "chat"
+    },
+    "apBusy": {
+      "owner": "core",
+      "writers": [
+        "work"
+      ]
+    },
+    "apEpoch": {
+      "owner": "core"
+    },
+    "apMore": {
+      "owner": "core",
+      "writers": [
+        "work"
+      ]
+    },
+    "apPages": {
+      "owner": "core",
+      "writers": [
+        "work"
+      ]
+    },
+    "appsC": {
+      "owner": "core",
+      "writers": [
+        "schedule"
+      ]
+    },
+    "apTab": {
+      "owner": "work",
+      "writers": [
+        "chat",
+        "home"
+      ]
+    },
+    "apTabPinned": {
+      "owner": "core",
+      "writers": [
+        "chat",
+        "home",
+        "work"
+      ]
+    },
+    "att": {
+      "owner": "attendance"
+    },
+    "autoForm": {
+      "owner": "settings"
+    },
+    "autoManageOpen": {
+      "owner": "settings"
+    },
+    "bodyOpen": {
+      "owner": "core"
+    },
+    "budget": {
+      "owner": "budget",
+      "writers": [
+        "chat",
+        "home",
+        "settings"
+      ]
+    },
+    "cal": {
+      "owner": "schedule",
+      "writers": [
+        "home"
+      ]
+    },
+    "chat": {
+      "owner": "core",
+      "writers": [
+        "chat"
+      ]
+    },
+    "coach": {
+      "owner": "core"
+    },
+    "contract": {
+      "owner": "core"
+    },
+    "docs": {
+      "owner": "core",
+      "writers": [
+        "work"
+      ]
+    },
+    "error": {
+      "owner": "core"
+    },
+    "errors": {
+      "owner": "core",
+      "writers": [
+        "safety"
+      ]
+    },
+    "exp": {
+      "owner": "budget"
+    },
+    "expBar": {
+      "owner": "core",
+      "writers": [
+        "budget",
+        "work"
+      ]
+    },
+    "expSelectedCard": {
+      "owner": "core",
+      "writers": [
+        "budget",
+        "drafting"
+      ]
+    },
+    "filter": {
+      "owner": "home",
+      "writers": [
+        "chat",
+        "todo"
+      ]
+    },
+    "focus": {
+      "owner": "todo",
+      "writers": [
+        "work"
+      ]
+    },
+    "forms": {
+      "owner": "core",
+      "writers": [
+        "safety"
+      ]
+    },
+    "gcalEdit": {
+      "owner": "schedule"
+    },
+    "gsync": {
+      "owner": "core",
+      "writers": [
+        "schedule"
+      ]
+    },
+    "helpOpen": {
+      "owner": "core",
+      "writers": [
+        "attendance",
+        "work"
+      ]
+    },
+    "hidden": {
+      "owner": "todo",
+      "writers": [
+        "settings",
+        "work"
+      ]
+    },
+    "history": {
+      "owner": "core",
+      "writers": [
+        "safety"
+      ]
+    },
+    "homeRes": {
+      "owner": "home"
+    },
+    "lastClickKey": {
+      "owner": "home"
+    },
+    "lastRefresh": {
+      "owner": "core"
+    },
+    "loading": {
+      "owner": "core"
+    },
+    "mailDet": {
+      "owner": "work",
+      "writers": [
+        "chat"
+      ]
+    },
+    "mailDetBusy": {
+      "owner": "core",
+      "writers": [
+        "work"
+      ]
+    },
+    "mailFilter": {
+      "owner": "work"
+    },
+    "mailFilterAuto": {
+      "owner": "work"
+    },
+    "mailSearch": {
+      "owner": "work"
+    },
+    "menuOpen": {
+      "owner": "core",
+      "writers": [
+        "attendance",
+        "work"
+      ]
+    },
+    "multi": {
+      "owner": "todo",
+      "writers": [
+        "home"
+      ]
+    },
+    "newKeys": {
+      "owner": "core",
+      "writers": [
+        "work"
+      ]
+    },
+    "notLoadedLogged": {
+      "owner": "core"
+    },
+    "notLoadedTries": {
+      "owner": "core"
+    },
+    "open": {
+      "owner": "core"
+    },
+    "paletteOpen": {
+      "owner": "core",
+      "writers": [
+        "attendance",
+        "budget",
+        "chat",
+        "drafting",
+        "safety",
+        "todo",
+        "work"
+      ]
+    },
+    "pane": {
+      "owner": "core",
+      "writers": [
+        "attendance",
+        "budget",
+        "chat",
+        "drafting",
+        "todo",
+        "work"
+      ]
+    },
+    "pay": {
+      "owner": "drafting"
+    },
+    "pendingReanalyze": {
+      "owner": "core"
+    },
+    "pendingRefresh": {
+      "owner": "core"
+    },
+    "plan": {
+      "owner": "todo",
+      "writers": [
+        "work"
+      ]
+    },
+    "planHint": {
+      "owner": "chat",
+      "writers": [
+        "drafting"
+      ]
+    },
+    "raw": {
+      "owner": "core"
+    },
+    "res": {
+      "owner": "schedule",
+      "writers": [
+        "chat"
+      ]
+    },
+    "routing": {
+      "owner": "core",
+      "writers": [
+        "safety",
+        "work"
+      ]
+    },
+    "search": {
+      "owner": "work",
+      "writers": [
+        "chat"
+      ]
+    },
+    "searchRecent": {
+      "owner": "work"
+    },
+    "seenActivity": {
+      "owner": "core"
+    },
+    "sel": {
+      "owner": "work",
+      "writers": [
+        "budget",
+        "chat",
+        "todo"
+      ]
+    },
+    "settings": {
+      "owner": "core",
+      "writers": [
+        "attendance",
+        "budget",
+        "chat",
+        "home",
+        "safety",
+        "schedule",
+        "settings",
+        "todo",
+        "work"
+      ]
+    },
+    "snooze": {
+      "owner": "core",
+      "writers": [
+        "settings",
+        "todo",
+        "work"
+      ]
+    },
+    "started": {
+      "owner": "core"
+    },
+    "storageError": {
+      "owner": "core",
+      "writers": [
+        "chat",
+        "drafting"
+      ]
+    },
+    "team": {
+      "owner": "schedule"
+    },
+    "todayTab": {
+      "owner": "home",
+      "writers": [
+        "chat",
+        "todo"
+      ]
+    },
+    "todos": {
+      "owner": "todo"
+    },
+    "todosGw": {
+      "owner": "todo"
+    },
+    "todoSrc": {
+      "owner": "home",
+      "writers": [
+        "chat",
+        "todo"
+      ]
+    },
+    "undo": {
+      "owner": "todo"
+    },
+    "upd404": {
+      "owner": "safety"
+    },
+    "updBusy": {
+      "owner": "safety"
+    },
+    "updNoted": {
+      "owner": "safety"
+    },
+    "updReady": {
+      "owner": "safety"
+    },
+    "updToast": {
+      "owner": "core"
+    },
+    "userKey": {
+      "owner": "core"
+    },
+    "view": {
+      "owner": "core",
+      "writers": [
+        "todo",
+        "work"
+      ]
+    },
+    "weekly": {
+      "owner": "core",
+      "writers": [
+        "safety",
+        "settings"
+      ]
+    }
+  }
+}

@@ -216,7 +216,11 @@ v1.23(11/26)에서 v1.70(12/4)까지 9일 동안 96커밋, 47개 버전이 나�
 | 3 | 조각을 영역 폴더 11개로 재배치(67 → 68개, `10-calendar-budget`를 `schedule/calendar`·`budget/budget`로 나눔). 이어 붙이는 순서는 `src/live/wc/manifest.json`, 목록은 `scripts/lib/wc-parts.mjs`로만 읽음 | 번들 SHA 동일(`1480e72970a8`), 하네스 통과 | 완료 |
 | 4a | 의존 드러내기(동작 변경 없음): 영역마다 공개 이름(`src/live/wc/areas.json`)을 정하고, 다른 영역의 비공개 이름을 쓰면 하네스 '영역 경계'가 실패. 영역 사이 의존표·가드 분류는 `docs/engineering/wc-areas.md`(`npm run areas:write`) | 번들 SHA 동일, 하네스 통과 | 완료 |
 | 4b | 뼈대가 기능을 부르는 곳 줄이기: `core/events.js`의 `case` 가운데 기능 화면 것 204개를 영역마다 `<영역>/actions.js`(HOME_ACTS 처리기, 9개 파일)로 옮기고, `switch`의 `default`가 `HOME_ACTS`로 넘기게 함. events.js 524 → 191줄, 뼈대 case 31개만 남음. core가 기능 영역 이름을 쓰는 종류 232 → 129. 하네스의 처리기 분석·데이터 계약 검사가 등록 처리기도 봄. 처음 계획한 `defineFeature`/`call()`은 시험 모의 객체 수백 곳을 바꿔야 해서 이 방식으로 바꿈 | 하네스, e2e, `visual:snap` 동일, 번들 −1.7KB. 독립 검토(gpt-6.2-sol, 읽기 전용): 처리기 384개 대조(뼈대 31·이동 224·기존 등록 129), 확인 단계 보존 확인. 지적 1건(`default`가 `__proto__` 같은 상속 속성도 부를 수 있음)을 고침: 자기 속성인 함수만 부르고 비동기 처리기의 약속을 돌려줌 | 완료 |
-| 4c | `S` 영역별 조각, `localStorage` 74곳을 저장소 계층으로 | 하네스, `visual:snap` 동일 | 대기 |
+| 4c | 화면 상태와 저장소: (1) `localStorage` 직접 사용을 `core/storage.js` 한 곳으로. 밖의 조각 7개 29곳은 얇은 창구 `LS`(예외를 삼키지 않아 동작 동일)를 쓰고, 하네스가 직접 사용을 막음. (2) `S` 키 81개마다 주인 영역을 `src/live/wc/state.json`에 적고(core 45 · todo 7 · work 8 · home 5 · schedule 4 · safety 4 · budget 2 · settings 2 · chat 2 · attendance 1 · drafting 1, 여러 영역이 바꾸는 키 41개), 주인·`writers`·core 밖에서 바꾸면 하네스 실패. `S`를 영역별 객체(`S.todo.*`)로 쪼개는 일은 참조 2,652곳을 바꿔야 하고 얻는 것이 적어 하지 않음. 독립 검토(gpt-6.2-sol) 지적 반영: 크기 합계처럼 `length`·`key(i)`로 돌던 곳은 `LS.indexKeys()`로 같은 순회를 유지(`Object.keys`는 `length` 같은 이름의 키를 못 봄). 정적 검사의 한계(별칭·대괄호·`Object.assign(S, …)`)는 문서화 | 하네스, `visual:snap` 동일 | 완료 |
 | 5 | 자동 이스케이프 `html` 템플릿, 영역별 액션 표 | 하네스, `visual:snap` 동일 | 대기 |
 | 6 | 그룹웨어 어댑터(셀렉터·API 경로 한 곳), `briefing.mjs`·`chat.mjs` 영역 분할, `wc.css` 영역 분할 | 번들 SHA 또는 `visual:snap` | 대기 |
 | 7 | 채팅 지연 로딩(별도 서명 묶음) 검토 | L4 독립 검토 | 대기 |
+
+### 실화면 확인 (v1.71.0, 2026-12-05)
+
+v1.71.0(4a·4b 포함)이 배포된 뒤 Aside 브라우저의 실제 그룹웨어 탭에서 읽기 전용으로 확인했다. 왼쪽 메뉴 10개 화면이 모두 그려지고(깨진 값 문자열 없음), 영역 처리기로 옮긴 창 7개(새로 만들기, AI 지시창, 지출결의 준비, 기록기, 데이터 관리, 진단, 도움말)가 열렸으며, 페이지 오류와 앱 오류 기록이 없었다. `scripts/live-smoke.browser.js`는 백그라운드 탭에서 타이머가 늦춰져 끝나지 않으므로, REPL에서 화면 전환과 확인을 직접 돌렸다.

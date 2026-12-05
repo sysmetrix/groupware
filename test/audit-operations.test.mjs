@@ -4,9 +4,10 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {setxBuild, setxFileName, setxParse} from '../src/live/settings-transfer.mjs';
 import {handlerOf} from './lib/handlers.mjs';
+import {LS_SRC} from './lib/storage.mjs';
 
 const source = name => readFileSync(new URL(`../src/live/wc/${name}.js`, import.meta.url), 'utf8');
-const use = (name, names, globals) => vm.runInNewContext(`${source(name)}\n;({${names}})`, {
+const use = (name, names, globals) => vm.runInNewContext(`${LS_SRC}\n${source(name)}\n;({${names}})`, {
   pgh: (title, subtitle, tools) => `<h1>${title}</h1>${subtitle || ''}${tools || ''}`,
   esc: v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`),
   ic: () => '', currentKey: 'me', getUserKey: () => 'me', ...globals,

@@ -11,6 +11,16 @@
     return 'default';
   }
   let currentKey = getUserKey();
+  // 브라우저 저장소(localStorage)의 유일한 창구(R1 4c). core/storage.js 밖의 조각은 localStorage 를 직접 쓰지 않고 LS 를 쓴다(하네스 검사).
+  // 얇은 포장이라 예외를 삼키지 않는다. 부르는 쪽의 try 와 동작은 그대로다.
+  const LS = {
+    get: k => localStorage.getItem(k),
+    set: (k, v) => localStorage.setItem(k, v),
+    del: k => localStorage.removeItem(k),
+    keys: () => Object.keys(localStorage),
+    // 저장 크기 합계처럼 length·key(i) 로 하나씩 읽던 곳은 이 순회를 쓴다(Object.keys 와 달리 'length' 같은 이름의 키도 보고, 도는 동안의 변화도 그대로 본다).
+    *indexKeys() { for (let i = 0; i < localStorage.length; i++) yield localStorage.key(i); },
+  };
   const getPrefix = () => 'bwyfgw:wc:' + currentKey + ':';
 
   const IDB_KEYS = new Set(['patterns', 'routing']);
