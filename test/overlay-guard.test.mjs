@@ -88,7 +88,8 @@ function aiSetupCtx() {
   const first = deferred();
   let calls = 0;
   const ctx = context({
-    R: {isGeminiKey: () => true},
+    R: {isGeminiKey: () => true, isClaudeKey: () => false},
+    aiPolicyHost: () => false, aiKeyOk: () => true,
     aiShell: b => `<div>시험 ${b}</div>`,
     aiSetup: msg => { ctx.overlay.innerHTML = `<div>키 설정 ${msg || ''}</div>`; },
     aiRequest: () => (calls++ ? Promise.resolve({}) : first.promise),

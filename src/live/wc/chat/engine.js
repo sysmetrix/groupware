@@ -60,7 +60,11 @@
   const chatCool = () => store.get('chatCool', {});
   function chatSetCool(model, ms) { if (!ms) return; const c = chatCool(), now = Date.now(); for (const k of Object.keys(c)) if (c[k] <= now) delete c[k]; c[model] = now + ms; store.set('chatCool', c); }
   const chatAvailable = list => { const c = chatCool(), now = Date.now(); return list.filter(m => !(c[m] > now)); };
+  // Claude 키면 정해 둔 모델 하나만 쓴다(목록을 묻지 않는다).
+  const chatClaude = () => { const c = aiCfg(); return typeof aiIsClaude === 'function' && aiIsClaude(c) ? (c.model || R.CLAUDE_DEFAULT_MODEL) : ''; };
   async function chatModelList() {
+    const cm = chatClaude();
+    if (cm) return [cm];
     const cached = store.get('chatModels', null);
     if (cached && Array.isArray(cached.list) && cached.list.length && Date.now() - cached.at < 12 * 3600000) return cached.list;
     try {
@@ -73,7 +77,8 @@
   }
   function chatMode() {
     const ready = typeof aiReady === 'function' && aiReady();
-    const cached = store.get('chatModels', null);
+    const cm = ready ? chatClaude() : '';
+    const cached = cm ? {list: [cm]} : store.get('chatModels', null);
     const limited = ready && !!cached && Array.isArray(cached.list) && cached.list.length > 0 && chatAvailable(cached.list).length === 0;
     return {mode: ready ? 'ai' : 'local', model: ready ? (chatState().model || (cached && chatAvailable(cached.list || [])[0]) || '') : '', ready, limited};
   }
@@ -205,7 +210,17 @@
       const tm = setTimeout(() => { timedOut = true; mc.abort(); }, 25000);
       try {
         let ok = false, status = 0, j = {}, errMsg = '', errDetails = null;
-        if (typeof aiUseSw === 'function' && aiUseSw()) {
+        if (chatClaude()) {
+          try {
+            j = await aiGenerate(c, model, body, {signal: mc.signal, timeoutMs: 26000});
+            ok = true; status = 200;
+          } catch (e) {
+            if (e.name === 'AbortError' || e.aborted) throw Object.assign(new Error('abort'), {name: 'AbortError'});
+            if (!e.status) throw Object.assign(new Error(String(e.message || e)), {status: 0, kind: e.extOld ? 'key' : 'net'});
+            status = e.status; errMsg = String(e.message || ''); if (status === 401) errMsg = errMsg || 'API key';
+          }
+          if (ctl.signal.aborted || S.chat !== st || S.userKey !== owner) throw Object.assign(new Error('abort'), {name: 'AbortError'});
+        } else if (typeof aiUseSw === 'function' && aiUseSw()) {
           const sw = await aiSwCall({op: 'request', path: `models/${model}:generateContent`, body}, {signal: mc.signal, timeoutMs: 26000});
           if (ctl.signal.aborted || S.chat !== st || S.userKey !== owner) throw Object.assign(new Error('abort'), {name: 'AbortError'});
           ok = !!(sw && sw.ok); status = (sw && sw.status) || 0; j = (sw && sw.data) || {}; errMsg = (sw && sw.error) || ('HTTP ' + status); errDetails = sw && sw.details;
@@ -218,7 +233,8 @@
         }
         if (ok) { st.model = model; return j; }
         const ri = (errDetails || []).find(d => /RetryInfo/.test(d['@type'] || ''));
-        chatSetCool(model, R.chatCooldownFor(status, errMsg, ri && ri.retryDelay));
+        // Claude의 429는 분 단위 한도다. 모델이 하나뿐이라 Gemini처럼 30분 쉬면 그동안 AI를 못 쓴다.
+        chatSetCool(model, chatClaude() && status === 429 ? 60000 : R.chatCooldownFor(status, errMsg, ri && ri.retryDelay));
         last = Object.assign(new Error(errMsg), {status, kind: status === 429 ? 'quota' : status === 404 ? 'model' : status >= 500 ? 'server' : /API key|key not valid/i.test(errMsg) || status === 401 || status === 403 ? 'key' : ''});
         if (status === 429 || status === 404 || status >= 500) continue; // 다음 모델로
         throw last;
@@ -247,7 +263,8 @@
       const avail = chatAvailable(await chatModelList());
       if (S.chat !== st || st.stopped || st.seq !== runSeq) return;
       let streamed = '';
-      if (avail.length) {
+      // Claude는 아직 나눠 받기(스트리밍)를 쓰지 않고 아래에서 한 번에 받는다.
+      if (avail.length && !chatClaude()) {
         const model = avail[0];
         const mc = new AbortController();
         const onStop = () => mc.abort();

@@ -24,7 +24,7 @@
     if (c.type === 'timeline') return `<div class="ch-card ch-card-time">${c.title ? `<div class="ch-card-t">${esc(c.title)}</div>` : ''}<ul class="ch-ul">${(c.items || []).map(r => `<li class="ch-li"><span class="ch-li-t"><span class="ch-time">${esc(r.from || '종일')}${r.to ? '~' + esc(r.to) : ''}</span> ${esc(r.label)}</span></li>`).join('') || '<li class="ch-card-empty">일정이 없습니다.</li>'}</ul></div>`;
     // 예시 문장 묶음: 누르면 그 문장을 그대로 보낸다.
     if (c.type === 'chips') return `<div class="ch-card ch-card-chips">${c.title ? `<div class="ch-card-t">${esc(c.title)}</div>` : ''}<div class="ch-chips">${(c.items || []).slice(0, 8).map(q => `<button class="ch-chip" data-act="chatChip" data-v="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`;
-    if (c.type === 'setup') return `<div class="ch-card ch-card-note ch-tone-info"><b>AI 연결이 필요합니다</b><br>${esc(c.reason || '말로 자유롭게 시키려면 구글 AI 키를 한 번 연결하세요(무료, 약 3분).')}<div class="ch-actions"><button class="ch-btn ch-btn-primary" data-act="chatSetupAi">AI 연결하기</button></div></div>`;
+    if (c.type === 'setup') return `<div class="ch-card ch-card-note ch-tone-info"><b>AI 연결이 필요합니다</b><br>${esc(c.reason || '말로 자유롭게 시키려면 AI 키(Gemini 또는 Claude)를 한 번 연결하세요(약 3분).')}<div class="ch-actions"><button class="ch-btn ch-btn-primary" data-act="chatSetupAi">AI 연결하기</button></div></div>`;
     if (c.type === 'mailBody') {
       const isDoc = c.kind === 'doc', text = String(c.text || ''), cid = String(c.cid || (isDoc ? 'doc:' + (c.docNo || '') : 'mail:' + (c.uid || '')));
       const files = Array.isArray(c.files) ? c.files : [];

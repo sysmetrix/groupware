@@ -686,6 +686,77 @@ export function chatParseResponse(j) {
   return out;
 }
 
+// ---------- Claude 연결 (Anthropic Messages API) ----------
+// 화면과 채팅 엔진은 Gemini 형식으로 요청을 만들고 읽는다. Claude 키를 쓰면 보내기 직전에 Claude 형식으로 바꾸고, 받은 답을 다시 Gemini 형식으로 바꾼다.
+export const CLAUDE_DEFAULT_MODEL = 'claude-haiku-5-5';
+export const isClaudeKey = k => /^sk-ant-[0-9A-Za-z_-]{20,300}$/.test(String(k || '').trim());
+export const isClaudeModel = m => /^claude-[0-9A-Za-z.-]{1,80}$/.test(String(m || ''));
+const clSchema = s => {
+  if (!s || typeof s !== 'object') return s;
+  if (Array.isArray(s)) return s.map(clSchema);
+  const o = {};
+  for (const [k, v] of Object.entries(s)) o[k] = k === 'type' && typeof v === 'string' ? v.toLowerCase() : k === 'properties' && v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([pk, pv]) => [pk, clSchema(pv)])) : (k === 'items' ? clSchema(v) : v);
+  return o;
+};
+const clText = parts => (parts || []).filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('');
+/** Gemini 요청 본문 → Claude Messages 요청 본문. 도구 호출 번호는 직전 모델 답의 functionCall 순서대로 짝짓는다. */
+export function claudeFromGemini(body = {}, model = CLAUDE_DEFAULT_MODEL) {
+  const out = {model: isClaudeModel(model) ? model : CLAUDE_DEFAULT_MODEL, max_tokens: (body.generationConfig && body.generationConfig.maxOutputTokens) || 1024};
+  const t = body.generationConfig && body.generationConfig.temperature;
+  if (typeof t === 'number') out.temperature = Math.max(0, Math.min(1, t));
+  const sys = body.systemInstruction && clText(body.systemInstruction.parts);
+  if (sys) out.system = sys;
+  const msgs = [];
+  let lastIds = [], turn = 0;
+  for (const c of body.contents || []) {
+    const role = c.role === 'model' ? 'assistant' : 'user';
+    const blocks = [];
+    let k = 0;
+    const ids = [];
+    for (const p of c.parts || []) {
+      if (p.functionCall && p.functionCall.name) {
+        const id = String(p.functionCall.id || `toolu_gw_${turn}_${ids.length}`);
+        ids.push(id);
+        blocks.push({type: 'tool_use', id, name: String(p.functionCall.name), input: p.functionCall.args && typeof p.functionCall.args === 'object' ? p.functionCall.args : {}});
+      } else if (p.functionResponse) {
+        const id = String(p.functionResponse.id || lastIds[k] || `toolu_gw_missing_${k}`);
+        k++;
+        blocks.push({type: 'tool_result', tool_use_id: id, content: JSON.stringify((p.functionResponse.response) ?? {})});
+      } else if (typeof p.text === 'string' && p.text && !p.thought) blocks.push({type: 'text', text: p.text});
+    }
+    if (role === 'assistant') { lastIds = ids; turn++; }
+    if (!blocks.length) continue;
+    const prev = msgs[msgs.length - 1];
+    if (prev && prev.role === role) prev.content.push(...blocks); else msgs.push({role, content: blocks});
+  }
+  // Claude는 첫 메시지가 사용자여야 한다. 앞 대화가 모델 답으로 시작하면 짧은 머리말을 넣는다.
+  if (msgs.length && msgs[0].role !== 'user') msgs.unshift({role: 'user', content: [{type: 'text', text: '(앞선 대화)'}]});
+  // 사용자 메시지 안에서는 tool_result가 다른 글보다 앞에 와야 한다.
+  for (const m of msgs) if (m.role === 'user') m.content.sort((a, b) => (b.type === 'tool_result') - (a.type === 'tool_result'));
+  out.messages = msgs;
+  const fns = (body.tools || []).flatMap(x => x.functionDeclarations || []);
+  if (fns.length) {
+    out.tools = fns.map(f => ({name: f.name, description: f.description || f.name, input_schema: f.parameters ? {...clSchema(f.parameters), type: 'object'} : {type: 'object', properties: {}}}));
+    const mode = body.toolConfig && body.toolConfig.functionCallingConfig && body.toolConfig.functionCallingConfig.mode;
+    if (mode === 'ANY') out.tool_choice = {type: 'any'};
+    else if (mode === 'NONE') out.tool_choice = {type: 'none'};
+  }
+  return out;
+}
+/** Claude Messages 응답 → Gemini 응답 모양(chatParseResponse가 그대로 읽는다). */
+export function claudeToGemini(j) {
+  if (!j || typeof j !== 'object') return {};
+  if (j.type === 'error' || j.error) return {error: {message: String((j.error && j.error.message) || '오류')}};
+  const parts = [];
+  for (const b of j.content || []) {
+    if (b.type === 'text' && b.text) parts.push({text: b.text});
+    else if (b.type === 'tool_use' && b.name) parts.push({functionCall: {id: b.id, name: b.name, args: b.input && typeof b.input === 'object' ? b.input : {}}});
+  }
+  const finishReason = j.stop_reason === 'max_tokens' ? 'MAX_TOKENS' : j.stop_reason === 'refusal' ? 'SAFETY' : 'STOP';
+  const u = j.usage || {};
+  return {candidates: [{content: {role: 'model', parts}, finishReason}], usageMetadata: {promptTokenCount: u.input_tokens || 0, candidatesTokenCount: u.output_tokens || 0}};
+}
+
 // ---------- 개인정보 가림 (외부 AI로 나가기 전) ----------
 const CH_DROP_KEYS = /^(body|html|bodyText|snippet|account|accountNo|계좌|fp|fingerprint|come|leaveTm|otMin|holiOtMin|password|token|key)$/i;
 export function chatSanitizeText(s, max = 120) {
@@ -712,9 +783,9 @@ export function chatErrorMessage(status, message = '', kind = '') {
   const m = String(message || '');
   if (kind === 'blocked') return '안전 필터 때문에 답을 만들지 못했습니다. 질문을 바꿔 보세요.';
   if (status === 429 || kind === 'quota') return '무료 사용량을 잠시 다 썼습니다. 잠시 뒤 다시 시도하세요. 그동안은 기본 모드로 답합니다.';
-  if (status === 401 || status === 403 || (status === 400 && /API key|key not valid/i.test(m)) || kind === 'key') return '구글 AI 키가 거절되었습니다. 설정에서 키를 다시 연결해 주세요.';
+  if (status === 401 || status === 403 || (status === 400 && /API key|key not valid/i.test(m)) || kind === 'key') return 'AI 키가 거절되었습니다. 설정에서 키를 다시 연결해 주세요.';
   if (status === 404 || kind === 'model') return '사용하던 AI 모델을 찾지 못했습니다. 다음 질문에서 새 모델로 다시 시도합니다.';
-  if (status >= 500 || kind === 'server') return '구글 AI 서버가 잠시 불안정합니다. 기본 모드로 답합니다.';
+  if (status >= 500 || kind === 'server') return 'AI 서버가 잠시 불안정합니다. 기본 모드로 답합니다.';
   if (kind === 'net' || status === 0 || /abort|network|fetch|timeout/i.test(m)) return '응답이 늦거나 연결이 불안정합니다. 기본 모드로 답합니다.';
   return 'AI 응답을 받지 못했습니다. 기본 모드로 답합니다.';
 }
