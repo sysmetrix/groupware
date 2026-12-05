@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const board = readFileSync(new URL('../src/live/wc/work/search-board.js', import.meta.url), 'utf8');
-const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
+const actions = readFileSync(new URL('../src/live/wc/todo/actions.js', import.meta.url), 'utf8');
 const parser = board.match(/  const parseDue = v => \{[\s\S]*?\n  \};/)[0];
 const input = board.match(/  addTodoFromInput = function \(\) \{[\s\S]*?\n  \};/)[0];
-const edit = events.match(/      case 'todoEdit':[^\n]+/)[0];
+const edit = actions.match(/  HOME_ACTS\.todoEdit = [^\n]+/)[0];
 function setup() {
   const calls = []; const title = {value:' 업무 '}; const due = {value:'', focus: () => calls.push('focus')};
   const S = {todos: [{id:'1', title:'원래', due:'2026-01-01'}]};
@@ -14,7 +14,7 @@ function setup() {
     addTodo:(...a)=>calls.push(['add',...a]), addTodoFromInput:()=>{}, toast:v=>calls.push(['toast',v]),
     pushUndo:()=>calls.push('undo'), saveLocal:()=>calls.push('save'), renderMain:()=>{}, renderNav:()=>{}, toastUndo:()=>{},
     el:{dataset:{id:'1'}}, askForm:async options => { calls.push(['form',options]); return c.answers.shift(); }};
-  vm.createContext(c); vm.runInContext(`${parser}\n const dueError = '잘못된 기한';\n${input}\nthis.parse = parseDue; this.runEdit = () => { switch ('todoEdit') { ${edit} } };`,c);
+  vm.createContext(c); vm.runInContext(`${parser}\n const dueError = '잘못된 기한';\n${input}\nthis.parse = parseDue; const HOME_ACTS = {};\n${edit}\n this.runEdit = () => HOME_ACTS.todoEdit(el);`,c);
   return {c,calls,title,due,S};
 }
 test('빈 값과 유효 날짜, 윤년 및 실제 달력의 무효 날짜 구분', () => {

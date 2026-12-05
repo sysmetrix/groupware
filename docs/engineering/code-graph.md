@@ -23,7 +23,7 @@ flowchart LR
   mwork_mail_compose_js["work/mail-compose<br/>195줄"]
   mtodo_hide_snooze_undo_js["todo/hide-snooze-undo<br/>145줄"]
   mcore_overlays_js["core/overlays<br/>360줄"]
-  mcore_events_js["core/events<br/>525줄"]
+  mcore_events_js["core/events<br/>506줄"]
   mwork_receipt_js["work/receipt<br/>133줄"]
   mcore_lifecycle_js["core/lifecycle<br/>51줄"]
   mchat_command_console_js["chat/command-console<br/>436줄"]
@@ -69,6 +69,7 @@ flowchart LR
   mbudget_budget_home_js["budget/budget-home<br/>170줄"]
   mchat_tools_free_time_js["chat/tools-free-time<br/>55줄"]
   mtodo_todo_views_js["todo/todo-views<br/>259줄"]
+  mtodo_actions_js["todo/actions<br/>24줄"]
   mbudget_card_js["budget/card<br/>167줄"]
   mcore_date_picker_js["core/date-picker<br/>135줄"]
   mbudget_etax_js["budget/etax<br/>141줄"]
@@ -188,14 +189,13 @@ flowchart LR
   mcore_events_js -->|22| mcore_storage_js
   mcore_events_js -->|3| mdrafting_draft_engine_js
   mcore_events_js -->|12| msafety_recorder_js
-  mcore_events_js -->|19| mcore_overlays_js
+  mcore_events_js -->|18| mcore_overlays_js
   mcore_events_js -->|2| mcore_usage_js
   mcore_events_js -->|6| mcore_data_js
   mcore_events_js -->|2| mcore_timers_keys_js
   mcore_events_js -->|16| mwork_detail_pane_js
   mcore_events_js -->|2| mcore_lifecycle_js
   mcore_events_js -->|8| mcore_views_js
-  mcore_events_js -->|14| mtodo_hide_snooze_undo_js
   mcore_events_js -->|5| mchat_command_console_js
   mcore_events_js -->|7| mdrafting_payment_goods_js
   mcore_events_js -->|3| mschedule_gcal_js
@@ -205,16 +205,17 @@ flowchart LR
   mcore_events_js -->|9| msafety_governance_js
   mcore_events_js -->|21| msettings_report_settings_js
   mcore_events_js -->|2| mwork_mail_compose_js
-  mcore_events_js -->|8| mwork_search_board_js
+  mcore_events_js -->|6| mwork_search_board_js
   mcore_events_js -->|2| mwork_approval_mail_js
   mcore_events_js -->|12| mwork_notifications_people_js
   mcore_events_js -->|7| mbudget_budget_js
   mcore_events_js -->|2| mhome_today_js
-  mcore_events_js -->|6| mtodo_todo_js
+  mcore_events_js -->|3| mtodo_hide_snooze_undo_js
   mcore_events_js -->|2| mschedule_calendar_js
   mcore_events_js -->|2| msettings_automation_js
   mcore_events_js -->|4| mwork_docs_js
   mcore_events_js -->|3| mbudget_budget_home_js
+  mcore_events_js -->|3| mtodo_todo_js
   mwork_receipt_js -->|3| mcore_storage_js
   mwork_receipt_js -->|2| mcore_shell_js
   mwork_receipt_js -->|2| mdrafting_draft_engine_js
@@ -441,6 +442,14 @@ flowchart LR
   mtodo_todo_views_js -->|2| mcore_views_js
   mtodo_todo_views_js -->|5| mcore_overlays_js
   mtodo_todo_views_js -->|3| mwork_detail_pane_js
+  mtodo_actions_js -->|13| mtodo_hide_snooze_undo_js
+  mtodo_actions_js -->|2| mcore_overlays_js
+  mtodo_actions_js -->|3| mcore_storage_js
+  mtodo_actions_js -->|3| mtodo_todo_js
+  mtodo_actions_js -->|2| mcore_events_js
+  mtodo_actions_js -->|3| mwork_detail_pane_js
+  mtodo_actions_js -->|4| mcore_views_js
+  mtodo_actions_js -->|2| mwork_search_board_js
   mbudget_card_js -->|6| mcore_storage_js
   mbudget_card_js -->|2| mcore_views_js
   mbudget_card_js -->|2| mbudget_budget_home_js
@@ -487,8 +496,6 @@ flowchart LR
   a_rowMenu(["rowMenu"])
   a_rowMenu --> f_closeOverlay["closeOverlay()"]
   a_rowMenu --> f_openMenu["openMenu()"]
-  a_markDone(["markDone"])
-  a_markDone --> f_markDoneKeys["markDoneKeys()"]
   a_coach(["coach"])
   a_coach --> f_startCoach["startCoach()"]
   a_coachNext(["coachNext"])
@@ -557,6 +564,8 @@ flowchart LR
   a_resReload --> f_resReload["resReload()"]
   a_resHistory(["resHistory"])
   a_resHistory --> f_resHistory["resHistory()"]
+  a_resMineMore(["resMineMore"])
+  a_resMineMore --> f_resMineMore["resMineMore()"]
 ```
 
 ## 규모
@@ -580,7 +589,7 @@ flowchart LR
 | work/mail-compose.js | 195 | 8 |
 | todo/hide-snooze-undo.js | 145 | 16 |
 | core/overlays.js | 360 | 34 |
-| core/events.js | 525 | 9 |
+| core/events.js | 506 | 9 |
 | work/receipt.js | 133 | 4 |
 | core/lifecycle.js | 51 | 11 |
 | chat/command-console.js | 436 | 21 |
@@ -626,6 +635,7 @@ flowchart LR
 | budget/budget-home.js | 170 | 13 |
 | chat/tools-free-time.js | 55 | 0 |
 | todo/todo-views.js | 259 | 27 |
+| todo/actions.js | 24 | 0 |
 | budget/card.js | 167 | 13 |
 | core/date-picker.js | 135 | 13 |
 | budget/etax.js | 141 | 8 |

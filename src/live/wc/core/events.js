@@ -54,7 +54,6 @@
       case 'setTodayTab': S.todayTab = v; S.filter.level = 'all'; renderMain(); break;
       case 'stateFilter': S.filter.level = S.filter.level === v || v === 'all' ? 'all' : v; renderMain(); break;
       case 'rowMenu': e.stopPropagation(); if (S.menuOpen === 'row:' + el.dataset.k) closeOverlay(); else { closeOverlay(); openMenu('row:' + el.dataset.k, el); } break;
-      case 'markDone': e.stopPropagation(); markDoneKeys([el.dataset.k]); break;
       case 'coach': startCoach(); break;
       case 'coachNext': coachNext(); break;
       case 'coachEnd': endCoach(); break;
@@ -169,9 +168,6 @@
       case 'dlAll': { const c = S.mailDet[el.dataset.uid]; el.disabled = true; let ok = 0; for (let i = 0; i < c.files.length; i++) { if (await downloadMailFile(el.dataset.uid, i, root.querySelector('[data-act="dlFile"][data-uid="' + CSS.escape(el.dataset.uid) + '"][data-i="' + i + '"]'))) ok++; } el.disabled = false; toast('첨부 ' + ok + '/' + c.files.length + '개를 받았습니다. 브라우저 다운로드 폴더를 확인하세요.'); break; }
       case 'docPreviewRetry': { if (S.pane.preview) previewCache.delete(S.pane.preview.key); S.pane.preview = null; renderPane(); break; }
       case 'mailDetailRetry': { const m = findMail(el.dataset.box, el.dataset.uid); if (m) { delete S.mailDet[m.uid]; loadMailDetail(m); renderPane(); } break; }
-      case 'rmSnooze': snooze([el.dataset.k]); closeOverlay(); break;
-      case 'rmTodo': { const x = S.a.actions.find(a => a.key === el.dataset.k); closeOverlay(); if (x) addTodo(x.title, x.deadline && x.deadline.date || '', x.kind, x.url, x.key); break; }
-      case 'rmHide': hide([el.dataset.k]); closeOverlay(); break;
       case 'rmMute': openMenu('mute:' + el.dataset.k); break;
       case 'rmMine': openMenu('mine:' + el.dataset.k); break;
       case 'rmWindow': { const x = S.a.actions.find(a => a.key === el.dataset.k); closeOverlay(); if (x) openWindow(x.url, x); break; }
@@ -232,20 +228,10 @@
       case 'selAction': if (path.some(n => n && n.tagName === 'INPUT')) return; selectAction(el.dataset.k); break;
       case 'boardMove': boardMove(el.dataset.k); break;
       case 'boardMoveTo': closeOverlay(); dropTo(el.dataset.k, v); break;
-      case 'batchHide': hide([...S.multi]); break;
-      case 'batchSnooze': snooze([...S.multi]); break;
-      case 'batchTodo': if (typeof todoGwOk === 'function' && todoGwOk() && typeof todoAddFrom === 'function') { const keys = [...S.multi]; S.multi.clear(); (async () => { let ok = 0; for (const k of keys) { const x = S.a.actions.find(a => a.key === k); if (!x) continue; const r = await todoAddFrom({title: x.title, due: x.deadline && x.deadline.date || '', source: x.kind, url: x.url, key: k, link: {t: x.type === 'mail' ? 'mail' : 'doc', k, ti: String(x.title || '').slice(0, 80), u: x.url || undefined}}); if (r.ok) { ok++; S.plan[k] = S.plan[k] || 'today'; } } saveLocal(); refreshQueue(); toast(`${ok}건을 그룹웨어 ToDo에 넣었습니다${ok < keys.length ? ` (${keys.length - ok}건 실패)` : ''}.`); })(); break; } else { const keys = [...S.multi]; pushUndo(`${keys.length}건 할 일로`); for (const k of keys) { const x = S.a.actions.find(a => a.key === k); if (x) { if (!S.todos.some(t => t.key === k && t.status !== 'done')) S.todos.unshift({id: uid(), title: x.title, due: x.deadline && x.deadline.date || '', status: 'todo', source: x.kind, url: x.url, key: k, at: Date.now()}); S.plan[k] = S.plan[k] || 'today'; } } S.multi.clear(); saveLocal(); refreshQueue(); toastUndo(`${keys.length}건을 할 일에 넣었습니다.`); break; }
       case 'batchCsv': { const rows = S.a.actions.filter(x => S.multi.has(x.key)); download(`선택항목_${today()}.csv`, R.toCsv(rows, csvCols), 'text/csv;charset=utf-8'); break; }
-      case 'batchFocus': startFocus([...S.multi]); S.multi.clear(); break;
       case 'batchClear': S.multi.clear(); refreshQueue(); break;
-      case 'focusStart': startFocus(); break;
-      case 'focusList': { const l = S.a.approval.lists[S.apTab]; const ks = [...((l && l.docs) || []), ...(S.apMore[S.apTab] || [])].map(d => `doc:${S.apTab}:${d.docId}`).filter(k => S.a.actions.some(a => a.key === k)); if (!ks.length) { toast('이 목록의 문서는 처리할 일로 분류되지 않았습니다. 행의 버튼으로 하나씩 여세요.'); break; } startFocus(ks); break; }
-      case 'focusNext': focusNext(true); break;
-      case 'focusSkip': if (S.focus && !S.focus.busy && leavePane()) { S.focus.results[S.focus.keys[S.focus.i]] = 'skip'; if (S.focus.i >= S.focus.keys.length - 1) finishFocus(); else { S.focus.i++; focusOpen(); } } break;
       case 'focusOpenGate': if (S.focus) { const x = S.a.actions.find(a => a.key === S.focus.keys[S.focus.i]); S.focus.gate = false; if (x) { S.pane.url = x.url; renderPane(); } } break;
       case 'menuView': openMenu('view'); break;
-      case 'focusPrev': focusPrev(); break;
-      case 'focusStop': stopFocus(); break;
       case 'apTab': S.apTab = v; S.apTabPinned = true; renderMain(); break;
       case 'apMore': await loadApprovalMore(); break;
       case 'selDoc': if (!leavePane()) break; S.sel = {type: 'doc', kind: el.dataset.kind, docId: el.dataset.id}; S.pane.url = ''; S.pane.extract = null; S.pane.preview = null; renderMain(); renderPane(); break;
@@ -264,12 +250,6 @@
       case 'copy': copyText(v); break;
       case 'paneExpand': S.pane.expanded = !S.pane.expanded; renderPane(); break;
       case 'closePane': if (S.focus) { stopFocus(); break; } if (!leavePane()) break; S.pane.dirty = false; S.sel = null; S.pane.url = ''; S.pane.expanded = false; render(); break;
-      case 'todoFromSel': { const t = selInfo(); const x = selectedAction(); addTodo(t.title, x && x.deadline && x.deadline.date || '', x ? x.kind : 'GW 비서 항목', t.url, x ? x.key : ''); break; }
-      case 'todoFromExtract': { const nx = S.pane.extract && R.nextDeadline(S.pane.extract.deadlines); const t = selInfo(); if (nx) addTodo(t.title, nx.date, '원문 기한 자동 추출', t.url); break; }
-      case 'boardCard': { const k = el.dataset.k; if (path.some(n => n && n.tagName === 'BUTTON')) break; if (k.startsWith('todo:') && /^td\d+$/.test(k.slice(5)) && typeof todoOpen === 'function') { todoOpen(k.slice(5)); break; } if (k.startsWith('todo:')) { const t = S.todos.find(x => `todo:${x.id}` === k); if (t && t.url) { S.sel = {type: 'frame', title: t.title, url: t.url}; openUrl(t.url, {title: t.title}); } } else { if (go('today')) selectAction(k); } break; }
-      case 'addTodo': addTodoFromInput(); break;
-      case 'todoDel': { if (/^td\d+$/.test(el.dataset.id || '') && HOME_ACTS.tdDel) { HOME_ACTS.tdDel(el); break; } const t = S.todos.find(x => x.id === el.dataset.id); if (!t) break; pushUndo('할 일 삭제'); S.todos = S.todos.filter(x => x.id !== t.id); delete S.plan[`todo:${t.id}`]; saveLocal(); renderMain(); renderNav(); toastUndo(`"${t.title.slice(0, 20)}" 할 일을 지웠습니다.`); break; }
-      case 'todoEdit': { if (/^td\d+$/.test(el.dataset.id || '') && typeof todoOpen === 'function') { todoOpen(el.dataset.id); break; } const t = S.todos.find(x => x.id === el.dataset.id); if (!t) break; (async () => { let values = [t.title, t.due || '']; while (true) { const v = await askForm({title: '할 일 고치기', fields: [{label: '할 일 내용', value: values[0]}, {label: '기한 (예: 11/20 또는 2026-11-20, 비우면 없음)', value: values[1]}]}); if (!v || !v[0]) return; const cur = S.todos.find(x => x.id === t.id); if (!cur) { toast('다른 탭에서 지워진 할 일입니다.'); return; } const due = parseDue(v[1]); if (due === null) { toast(dueError); values = v; continue; } pushUndo('할 일 수정'); cur.title = v[0]; cur.due = due; saveLocal(); renderMain(); renderNav(); toastUndo('할 일을 고쳤습니다.'); return; } })(); break; }
       case 'calLayer': { const cf = teamCfg(); cf.layers[el.dataset.v] = !cf.layers[el.dataset.v]; renderMain(); break; }
     case 'calDept': teamCfg().dept = el.dataset.v; renderMain(); break;
     case 'calOpts': S.cal.opts = !S.cal.opts; renderMain(); break;
@@ -405,6 +385,7 @@
       case 'todoSrc': case 'calReserve': case 'homeBudView': case 'homeBudOpen':
       case 'etxPeriod': case 'etxCustom': case 'etxState': case 'etxReload': case 'etxCsv':
       case 'cduPeriod': case 'cduCustom': case 'cduState': case 'cduCard': case 'cduReload': case 'cduCsv': case 'cduSlip': case 'cduPrepare':
+      case 'markDone': case 'rmSnooze': case 'rmTodo': case 'rmHide': case 'batchHide': case 'batchSnooze': case 'batchTodo': case 'batchFocus': case 'focusStart': case 'focusList': case 'focusNext': case 'focusSkip': case 'focusPrev': case 'focusStop': case 'todoFromSel': case 'todoFromExtract': case 'boardCard': case 'addTodo': case 'todoDel': case 'todoEdit':
         if (HOME_ACTS[act]) HOME_ACTS[act](actEl, v, e); break; // 홈·채팅 화면의 처리기 등록소(29~30번 조각)
       default: break;
     }

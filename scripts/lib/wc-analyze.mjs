@@ -104,6 +104,35 @@ export function topLevelDefs(code) {
   return defs;
 }
 
+/**
+ * 화면 이벤트 처리기 목록. core/events.js 의 case 본문과, 조각들이 HOME_ACTS.이름 = (el, v, e) => … 로 등록한 처리기를 함께 돌려준다.
+ * 등록 처리기의 본문은 같은 들여쓰기의 다음 문장 전까지로 본다(파서가 아니라 줄 들여쓰기 기준). el 은 첫 매개변수 이름(정규식 조각).
+ */
+export function actHandlers(parts) {
+  const out = [];
+  const ev = parts.find(p => p.file === 'core/events.js') || parts.find(p => p.file.includes('events'));
+  if (ev) {
+    const re = /case '([\w-]+)':((?:\s*case '[\w-]+':)*)([^]*?)(?=\n\s*case '|\n\s*default:|\n\s*\}\s*\n\s*\}\s*$)/g;
+    for (const m of ev.raw.matchAll(re)) {
+      const acts = [m[1], ...[...m[2].matchAll(/case '([\w-]+)'/g)].map(x => x[1])];
+      out.push({acts, body: m[3], el: '(?:el|actEl)', file: ev.file, kind: /HOME_ACTS\[act\]/.test(m[3]) ? 'dispatch' : 'case'});
+    }
+  }
+  for (const p of parts) {
+    const lines = p.raw.split('\n');
+    lines.forEach((l, i) => {
+      const m = l.match(/^(\s*)HOME_ACTS(?:\.(\w+)|\[['"](\w+)['"]\])\s*=\s*(?:async\s*)?(?:\(([^)]*)\)|(\w+))\s*=>(.*)$/);
+      if (!m) return;
+      const ind = m[1].length;
+      let j = i + 1;
+      while (j < lines.length && !(lines[j].trim() && lines[j].search(/\S/) <= ind)) j++;
+      const first = String(m[4] ?? m[5] ?? '').split(',')[0].trim();
+      out.push({acts: [m[2] || m[3]], body: [m[6], ...lines.slice(i + 1, j)].join('\n'), el: /^[\w$]+$/.test(first) ? first.split('$').join('\\$') : null, file: p.file, kind: 'registry'});
+    });
+  }
+  return out;
+}
+
 export function analyze(model) {
   const {parts, workcenter, collector, briefing} = model;
   const wcCode = stripNonCode(workcenter.replace('  /*@WC_PARTS@*/', ''));
@@ -140,16 +169,11 @@ export function analyze(model) {
   for (const p of parts) for (const m of p.raw.matchAll(/data-act="([\w-]+)"/g)) { if (!acts.has(m[1])) acts.set(m[1], new Set()); acts.get(m[1]).add(p.file); }
   const events = parts.find(p => p.file.includes('events'));
   const cases = new Map();
-  if (events) {
-    const src = events.raw;
-    const re = /case '([\w-]+)':((?:\s*case '[\w-]+':)*)([^]*?)(?=\n\s*case '|\n\s*default:|\n\s*\}\s*\n\s*\}\s*$)/g;
-    for (const m of src.matchAll(re)) {
-      const names = [m[1], ...[...m[2].matchAll(/case '([\w-]+)'/g)].map(x => x[1])];
-      const body = stripNonCode(m[3]);
-      const calls = [...new Set([...body.matchAll(/(^|[^.\w$])([A-Za-z_$][\w$]*)\s*\(/g)].map(x => x[2]).filter(w => owner.has(w)))];
-      for (const nme of names) cases.set(nme, calls);
-    }
-  }
+  // case 로 들어와 HOME_ACTS 로 넘기는 처리기는 등록된 본문의 호출을 합친다.
+  const callsOf = body => [...new Set([...stripNonCode(body).matchAll(/(^|[^.\w$])([A-Za-z_$][\w$]*)\s*\(/g)].map(x => x[2]).filter(w => owner.has(w)))];
+  const handlers = actHandlers(parts);
+  for (const h of handlers.filter(x => x.kind !== 'registry')) for (const nme of h.acts) cases.set(nme, callsOf(h.body));
+  for (const h of handlers.filter(x => x.kind === 'registry')) for (const nme of h.acts) if (cases.has(nme)) cases.set(nme, [...new Set([...cases.get(nme), ...callsOf(h.body)])]);
   const actsNoHandler = [...acts.keys()].filter(a => !cases.has(a) && !/^(?:\$\{)/.test(a));
   // 화면 조각 원문(이벤트 분기 제외). data-act="${prefix}Csv"처럼 앞부분을 넣어 만드는 처리기는 뒤부분(Csv)과
   // 앞부분 리터럴('cdu')이 함께 보이면 쓰이는 것으로 본다(공통 그리기 함수 evidenceHead 등).

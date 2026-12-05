@@ -6,9 +6,9 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 8 | 26 | 26 | 3 | 22 | 59 | 10 | 29 | 21 | 28 |
+| **core** | · | 8 | 20 | 26 | 3 | 22 | 57 | 10 | 29 | 21 | 28 |
 | **home** | 32 | · | 5 | 5 | 1 | 2 | 4 |  | 1 | 5 |  |
-| **todo** | 37 | 4 | · |  |  | 3 | 11 |  |  |  |  |
+| **todo** | 38 | 4 | · |  |  | 3 | 11 |  |  |  |  |
 | **schedule** | 26 | 1 |  | · |  |  |  |  | 2 | 2 |  |
 | **attendance** | 31 | 4 |  | 4 | · |  | 4 | 4 |  | 2 |  |
 | **budget** | 26 | 1 | 7 | 1 |  | · |  | 3 | 1 | 2 |  |
@@ -22,13 +22,13 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 319: 다른 영역 197, 같은 영역 다른 파일 90, 같은 파일 17, 조각 밖 15.
+전체 319: 다른 영역 193, 같은 영역 다른 파일 94, 같은 파일 17, 조각 밖 15.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 56 | 33 | 15 | 2 | 6 |
+| core | 52 | 29 | 15 | 2 | 6 |
 | home | 22 | 17 | 4 | 0 | 1 |
-| todo | 34 | 22 | 11 | 0 | 1 |
+| todo | 38 | 22 | 15 | 0 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
 | attendance | 23 | 11 | 12 | 0 | 0 |
 | budget | 36 | 24 | 11 | 1 | 0 |
@@ -38,7 +38,7 @@
 | chat | 71 | 43 | 23 | 5 | 0 |
 | settings | 25 | 21 | 2 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (232)
+## 뼈대(core)가 기능 영역을 부르는 곳 (224)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -191,28 +191,22 @@
 | `vSettings` | settings/report-settings.js | core/views.js |
 | `weeklyExportText` | settings/report-settings.js | core/events.js |
 | `weeklyHtml` | settings/report-settings.js | core/events.js |
-| `addTodo` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
-| `addTodoFromInput` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
-| `finishFocus` | todo/hide-snooze-undo.js | core/events.js |
-| `focusNext` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
-| `focusOpen` | todo/hide-snooze-undo.js | core/events.js |
-| `focusPrev` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
-| `hide` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
-| `markDoneKeys` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
+| `addTodo` | todo/hide-snooze-undo.js | core/timers-keys.js |
+| `addTodoFromInput` | todo/hide-snooze-undo.js | core/timers-keys.js |
+| `focusNext` | todo/hide-snooze-undo.js | core/timers-keys.js |
+| `focusPrev` | todo/hide-snooze-undo.js | core/timers-keys.js |
+| `hide` | todo/hide-snooze-undo.js | core/timers-keys.js |
+| `markDoneKeys` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `pushUndo` | todo/hide-snooze-undo.js | core/data.js, core/events.js |
-| `selInfo` | todo/hide-snooze-undo.js | core/events.js |
-| `snooze` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
-| `startFocus` | todo/hide-snooze-undo.js | core/events.js, core/overlays.js, core/timers-keys.js |
+| `snooze` | todo/hide-snooze-undo.js | core/timers-keys.js |
+| `startFocus` | todo/hide-snooze-undo.js | core/overlays.js, core/timers-keys.js |
 | `stopFocus` | todo/hide-snooze-undo.js | core/events.js, core/lifecycle.js, core/timers-keys.js, core/views.js |
 | `TD` | todo/todo.js | core/views.js |
-| `todoAddFrom` | todo/todo.js | core/events.js |
 | `todoChange` | todo/todo.js | core/events.js |
 | `todoEnter` | todo/todo.js | core/timers-keys.js |
-| `todoGwOk` | todo/todo.js | core/events.js |
 | `todoInput` | todo/todo.js | core/events.js |
 | `todoKanbanDrop` | todo/todo-views.js | core/events.js |
 | `todoNavDue` | todo/todo.js | core/views.js |
-| `todoOpen` | todo/todo.js | core/events.js |
 | `todoSave` | todo/todo.js | core/events.js |
 | `todoWeeklyFor` | todo/todo.js | core/overlays.js |
 | `undo` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
@@ -228,7 +222,6 @@
 | `dfState` | work/docs.js | core/events.js |
 | `downloadMailFile` | work/detail-pane.js | core/events.js |
 | `dropTo` | work/search-board.js | core/events.js |
-| `dueError` | work/search-board.js | core/events.js |
 | `enterAttachmentPreview` | work/detail-pane.js | core/events.js |
 | `findDoc` | work/detail-pane.js | core/data.js, core/events.js |
 | `findMail` | work/detail-pane.js | core/data.js, core/events.js |
@@ -252,7 +245,6 @@
 | `openUrl` | work/detail-pane.js | core/events.js, core/overlays.js |
 | `openWindow` | work/detail-pane.js | core/events.js, core/timers-keys.js |
 | `paneInfo` | work/detail-pane.js | core/events.js |
-| `parseDue` | work/search-board.js | core/events.js |
 | `PEOPLE` | work/notifications-people.js | core/data.js, core/events.js, core/timers-keys.js |
 | `peopleDept` | work/notifications-people.js | core/events.js |
 | `peopleFilterRows` | work/notifications-people.js | core/events.js |
@@ -302,39 +294,36 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 36개.
+공개 이름 33개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `addTodo` | todo/hide-snooze-undo.js | chat, core, work |
 | `addTodoFromInput` | todo/hide-snooze-undo.js | core, work |
-| `finishFocus` | todo/hide-snooze-undo.js | core |
 | `focusBar` | todo/hide-snooze-undo.js | work |
 | `focusNext` | todo/hide-snooze-undo.js | core |
-| `focusOpen` | todo/hide-snooze-undo.js | core |
 | `focusPrev` | todo/hide-snooze-undo.js | core |
 | `hide` | todo/hide-snooze-undo.js | core |
 | `markDoneKeys` | todo/hide-snooze-undo.js | chat, core |
 | `personalHomeDue` | todo/todo-views.js | chat, home |
 | `personalTodoIncomplete` | todo/todo-views.js | home |
 | `pushUndo` | todo/hide-snooze-undo.js | core, settings, work |
-| `selInfo` | todo/hide-snooze-undo.js | core |
 | `snooze` | todo/hide-snooze-undo.js | chat, core |
 | `startFocus` | todo/hide-snooze-undo.js | core |
 | `stopFocus` | todo/hide-snooze-undo.js | core |
 | `TD` | todo/todo.js | budget, chat, core, home |
-| `todoAddFrom` | todo/todo.js | chat, core |
+| `todoAddFrom` | todo/todo.js | chat |
 | `todoBriefLines` | todo/todo.js | chat |
 | `todoChange` | todo/todo.js | core |
 | `todoCreate` | todo/todo.js | budget |
 | `todoEnter` | todo/todo.js | core |
 | `todoFind` | todo/todo.js | budget |
-| `todoGwOk` | todo/todo.js | chat, core |
+| `todoGwOk` | todo/todo.js | chat |
 | `todoInput` | todo/todo.js | core |
 | `todoKanbanDrop` | todo/todo-views.js | core |
 | `todoLoad` | todo/todo.js | budget, chat, home |
 | `todoNavDue` | todo/todo.js | core |
-| `todoOpen` | todo/todo.js | budget, chat, core |
+| `todoOpen` | todo/todo.js | budget, chat |
 | `todoRow` | todo/todo.js | home |
 | `todoSave` | todo/todo.js | budget, core |
 | `todoToggle` | todo/todo.js | budget, work |
@@ -453,7 +442,7 @@
 | `dfState` | work/docs.js | core |
 | `downloadMailFile` | work/detail-pane.js | core |
 | `dropTo` | work/search-board.js | core |
-| `dueError` | work/search-board.js | core, todo |
+| `dueError` | work/search-board.js | todo |
 | `enterAttachmentPreview` | work/detail-pane.js | core |
 | `findDoc` | work/detail-pane.js | core |
 | `findMail` | work/detail-pane.js | chat, core, todo |
@@ -480,7 +469,7 @@
 | `openUrl` | work/detail-pane.js | attendance, chat, core, drafting, todo |
 | `openWindow` | work/detail-pane.js | core, todo |
 | `paneInfo` | work/detail-pane.js | core, todo |
-| `parseDue` | work/search-board.js | core, todo |
+| `parseDue` | work/search-board.js | todo |
 | `PEOPLE` | work/notifications-people.js | core |
 | `peopleDept` | work/notifications-people.js | core |
 | `peopleFilterRows` | work/notifications-people.js | core |
