@@ -408,7 +408,7 @@ test('work center: every clickable data-act has a handler, CSS is a separate des
   const css = await fs.readFile(new URL('../src/live/wc.css', import.meta.url), 'utf8');
   const acts = new Set([...src.matchAll(/data-act=\\?"([A-Za-z]+)\\?"/g)].map(m => m[1]));
   const handled = new Set([...src.matchAll(/case '([A-Za-z]+)'/g), ...src.matchAll(/HOME_ACTS\.([A-Za-z]+)\s*=(?!=)/g)].map(m => m[1]));
-  assert.match(src, /default: if \(HOME_ACTS\[act\]\) HOME_ACTS\[act\]\(actEl, v, e\); break;/, 'core/events.js default dispatches to HOME_ACTS');
+  assert.match(src, /default: \{ const h = Object\.hasOwn\(HOME_ACTS, act\) \? HOME_ACTS\[act\] : null; if \(typeof h === 'function'\) return h\(actEl, v, e\); break; \}/, 'core/events.js default dispatches own HOME_ACTS functions only');
   const special = new Set(['closeOverlay', 'toastUndo']);
   const missing = [...acts].filter(a => !handled.has(a) && !special.has(a));
   assert.deepEqual(missing, [], `unhandled actions: ${missing.join(', ')}`);

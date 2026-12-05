@@ -73,7 +73,7 @@
       case 'copy': copyText(v); break;
       case 'toastUndo': undo(); root.querySelector('.toast')?.remove(); break;
       case 'toastClose': root.querySelector('.toast')?.remove(); break;
-      default: if (HOME_ACTS[act]) HOME_ACTS[act](actEl, v, e); break; // 영역 처리기: <영역>/actions.js 와 각 조각의 HOME_ACTS 등록
+      default: { const h = Object.hasOwn(HOME_ACTS, act) ? HOME_ACTS[act] : null; if (typeof h === 'function') return h(actEl, v, e); break; } // 영역 처리기(<영역>/actions.js 와 각 조각의 HOME_ACTS 등록). 자기 속성인 함수만 부르고, 비동기 처리기의 약속을 돌려준다
     }
   });
   const csvCols = [{label: '우선순위', value: x => PRI[x.priority]}, {label: '점수', key: 'score'}, {label: '영역', key: 'area'}, {label: '구분', key: 'kind'}, {label: '제목', key: 'title'}, {label: '내용', key: 'detail'}, {label: '기한', value: x => x.deadline ? x.deadline.date : ''}, {label: '일시', key: 'when'}];

@@ -37,7 +37,7 @@ export function isRegistered(name, src = wcSource()) {
 
 /** core/events.js 의 default 분기: data-act 이름으로 HOME_ACTS 를 부르는 한 줄. */
 export function defaultDispatch(src = readFileSync(new URL('core/events.js', WC), 'utf8')) {
-  const m = src.match(/default: if \(HOME_ACTS\[act\]\) HOME_ACTS\[act\]\(actEl, v, e\); break;/);
+  const m = src.match(/default: \{ const h = Object\.hasOwn\(HOME_ACTS, act\) \? HOME_ACTS\[act\] : null; if \(typeof h === 'function'\) return h\(actEl, v, e\); break; \}/);
   return m ? m[0] : '';
 }
 

@@ -16,6 +16,14 @@ test('home and chat actions dispatch to their own registered handlers, not docum
   }
   assert.match(handlerOf('dfSearch'), /dfAct\(/);
 });
+test('default dispatch calls only own registered functions and returns async handler promises', async () => {
+  const line = defaultDispatch(events);
+  const HOME_ACTS = {sync: () => 'ok', later: async () => 'done', notFn: 1};
+  const run = act => vm.runInNewContext(`(function(){ const actEl = {}, v = '', e = {}; switch (act) { ${line} } return 'ignored'; })()`, {HOME_ACTS, act, Object});
+  assert.equal(run('sync'), 'ok');
+  assert.equal(await run('later'), 'done');
+  for (const act of ['__proto__', 'toString', 'constructor', 'notFn', 'missing']) assert.equal(run(act), 'ignored', act);
+});
 test('home cards reset old filters and open the correct views', () => {
   const fn = home.match(/HOME_ACTS\.homeTile = \(el, v\) => \{([\s\S]*?)\n  \};/)[0];
   const S = {filter: {showHidden:true, onlyNew:true}, cal: {offset: -2}};
