@@ -96,7 +96,7 @@ function declared(code) {
 }
 
 // 최상위(부트 스코프, 들여쓰기 2칸) 정의: 파일 간 의존 그래프의 노드
-function topLevelDefs(code) {
+export function topLevelDefs(code) {
   const defs = new Map();
   for (const m of code.matchAll(/^ {2}(?:async\s+)?function\s+([\w$]+)/gm)) defs.set(m[1], 'function');
   for (const m of code.matchAll(/^ {2}(?:const|let|var)\s+([\w$]+)/gm)) defs.set(m[1], 'value');

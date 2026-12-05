@@ -16,6 +16,8 @@
     "loop:once": "node scripts/loop.mjs --once",
     "graph": "node scripts/graph.mjs",
     "graph:write": "node scripts/graph.mjs --write",
+    "areas": "node scripts/areas.mjs",
+    "areas:write": "node scripts/areas.mjs --write",
     "live:report": "node scripts/live-report.mjs",
     "bump": "node scripts/bump.mjs",
     "e2e": "node scripts/e2e.mjs",
