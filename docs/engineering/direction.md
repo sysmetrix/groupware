@@ -231,3 +231,18 @@ v1.71.0(4a·4b 포함)이 배포된 뒤 Aside 브라우저의 실제 그룹웨�
 - 남은 경고 정리: `todo/todo.js`(741줄)를 `todo.js`(목록·쓰기, 304줄)·`editor.js`(자세히 창, 262줄)·`todo-handlers.js`(입력·닫기 처리기, 177줄)로 나눔(번들 SHA 동일). 데이터 계약 검사는 `el.dataset.x === …`처럼 비교에만 쓰는 값을 선택값으로 봄(`bOpen` 경고 해소).
 - 병합된 원격 브랜치 `feat/claude-provider`·`release/1.71.0` 삭제.
 - v1.72.0으로 R1 변경(4c·5·6·7과 위 정리)을 출시하고 기능 동결을 푼다. 출시 뒤 실화면에서 다시 확인한다.
+
+## 7. R2 남은 한계 정리 (2026-12-06~, v1.72.0 기준)
+
+R1 끝에 남긴 한계 네 가지를 정리했다.
+
+| 한계 | 이렇게 바꿈 | 남는 것 |
+|---|---|---|
+| 검사가 놓치는 꼴 | `S` 별칭 쓰기(`const b = S.budget; b.x = …`, 접근 함수 `const rs = resState(); rs.sel = …`)도 구문 트리의 바인딩으로 따라가 쓰기로 셈. `localStorage` 검사도 구문 트리로(주석·글자 제외, 여러 줄 접근 포함, `workcenter.browser.js`는 `install` 안 1곳만). core 밖의 `S` 별칭·`S[…]`·구조분해·`Object.assign(S, …)` 실패. `['localStorage']` 문자열 접근과 `workcenter.browser.js`의 두 번째 `localStorage` 실패. HTML 이스케이프는 구문 트리(Terser 파서, `scripts/lib/js-ast.mjs`)로 변수·이어 붙이기를 따라감. `href`·`src`의 `${…}`는 구문 트리 템플릿으로 읽고(정규식 속 `//`에 헷갈리지 않음, `data-href` 제외, 고정 주소로 시작하면 통과) `URL_ATTR_OK`(파일·이유) 없으면 실패. 태그 없는 템플릿을 `innerHTML`에 넣는 경우, `x['title']`, 나중 대입, 가려진 `esc` 도 잡음. 처리 창 주소는 띄우는 자리에서 `paneUrlSafe`로 다시 확인. | 린트라 함수 호출을 건너 흐르는 값은 못 따라간다. 신뢰 값은 `TRUSTED_VALUES`에 이유와 함께 적는다. |
+| `typeof` 가드 321곳 | 소스는 그대로(조각 시험에 필요). 배포 빌드가 늘 참인 가드 259/362를 접는다(함수 안에 한 번 선언되고 어디서도 다시 쓰이지 않는 function 선언만. const 함수는 TDZ 때문에, 최상위·블록 안 선언과 eval·with 가 있는 코드는 접지 않음. 바꿀 자리 재확인). 가드 대상이 어디에도 없으면 하네스 실패. | const 함수 가드 70여 곳, 브라우저 기본 객체 가드 11곳 등 103곳은 번들에도 남김(동작 그대로). |
+| 여러 영역이 쓰는 S 키 41개 | 기능 영역 키는 주인만 바꾼다. 다른 영역은 주인 영역의 한 줄 함수(`approvalSetTab`, `budgetSetMode`, `budgetForgetTable`, `resetQueueMarks`, `searchSetKeyword`, `mailDetRemember`, `calendarResetOffset`, `resForgetBookings`, `todaySetSource`, `todayShowReference`, `planHintSet`, `resPreset`, `resSetDate`, `calendarSetDay`)를 부른다. 할 일 보드는 `todo/board.js`로 옮김. | 정말 함께 쓰는 화면 상태 13개(`view`, `pane`, `sel`, `settings`, 덮개 열림 등)는 주인 core, `writers`와 `why` 필수. |
+| 번들 상한 근접(1,550,231 / 1518KB) | 가드 접기 + 조각의 40자 이상 글자를 CSS와 한 묶음으로 압축(`packLongStrings`, 값·줄 번호 보존, 키·지시어·태그 템플릿 제외). `delete` 피연산자는 제외, `wcPackedText` 이름은 빌드 전용. 사전 토큰이 겹치면 deflate로 포장. **약 1,494,700 bytes**. 상한을 1480KB로 내림(여유 약 23KB). | 대화 지연 로딩은 여전히 하지 않음(`r1-chat-lazy-load.md`). |
+
+검증: `test/bundle-shrink.test.mjs`(가드 접기·글자 압축 동작 동일), `test/wc-areas.test.mjs`, `test/wc-escape.test.mjs`, 전체 하네스, 화면 비교(visual:snap), 실화면 확인.
+
+독립 검토(GPT-6.2 Sol, 읽기 전용): 1차에서 const 가드의 TDZ, 구조분해·for…of 쓰기, `delete` 문자열, URL 검사의 정규식 오독(`detail-pane.js` 30줄의 새 창 링크가 검사에서 빠져 있었음), 태그 없는 템플릿, 접근 함수 별칭(`chat/ui.js`가 `resState()`로 `S.res`를 바꾸던 것), 저장소 검사의 줄 단위 한계를 지적. 모두 고치고 시험을 붙였다. 2·3차 검토에서 처리 창이 확인한 주소를 그대로 띄우게 하고(`document.baseURI` 기준), 거부된 미리보기는 원래 화면을 숨기기 전에 실패로 돌려주며, 주소 속성의 고정 앞부분 예외에도 `esc()`를 요구하고, 접근 함수가 지역 별칭을 돌려주는 경우(`teamCfg().day = …` → `calendarSetDay`)와 가려진 `esc`·`el['innerHTML']`까지 잡도록 고쳤다.

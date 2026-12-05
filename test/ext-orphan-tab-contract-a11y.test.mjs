@@ -19,7 +19,9 @@ test('P2-6: background.js가 chrome.storage.session으로 작업 탭을 추적�
 test('P2-6: chatNav가 자원 예약 날짜·시간 프리필 딥링크(,YYYYMMDD,HH:MM-HH:MM)를 지원한다', async () => {
   const ui = await read('src/live/wc/chat/ui.js');
   assert.match(ui, /if \(view === 'resource' && \/\^,\\d\{8\}\(\?:,\\d\{2\}:\\d\{2\}-\\d\{2\}:\\d\{2\}\)\?\$\/\.test\(param/);
-  assert.match(ui, /if \(tm && rs\.form\) \{ const \[s, e\] = tm\.split\('-'\);/);
+  // R2: 시간 프리필은 자원 예약 영역의 resPreset 이 맡는다.
+  assert.match(ui, /const \[s, e\] = \(tm \|\| ''\)\.split\('-'\); resPreset\(null, d8, s, e\);/);
+  assert.match(await read('src/live/wc/schedule/resource.js'), /if \(start && end && rs\.form\) \{ rs\.form\.start = start; rs\.form\.end = end; rs\.form\.auto = false; \}/);
 });
 
 test('P2-3: contractCheck 근태 days·month 보강 및 contractCheckOnDemand 5종 검증', () => {

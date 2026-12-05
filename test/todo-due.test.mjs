@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const board = readFileSync(new URL('../src/live/wc/work/search-board.js', import.meta.url), 'utf8');
+const board = readFileSync(new URL('../src/live/wc/todo/board.js', import.meta.url), 'utf8');
 const actions = readFileSync(new URL('../src/live/wc/todo/actions.js', import.meta.url), 'utf8');
 const parser = board.match(/  const parseDue = v => \{[\s\S]*?\n  \};/)[0];
 const input = board.match(/  addTodoFromInput = function \(\) \{[\s\S]*?\n  \};/)[0];

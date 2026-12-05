@@ -34,7 +34,7 @@
   HOME_ACTS.homeBudView = (el, v) => { homeBudView = v === 'left' ? 'left' : 'rate'; if (typeof homePartialRefresh === 'function') homePartialRefresh(); };
   HOME_ACTS.homeBudOpen = el => {
     const p = el && el.dataset && el.dataset.p; if (!p) return;
-    S.budget.mode = 'detail';
+    budgetSetMode('detail');
     if (go('budget') === false) return;
     HOME_ACTS.bOpen({dataset: {p, f: el.dataset.f || ''}});
   };

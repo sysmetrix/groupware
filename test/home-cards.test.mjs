@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as model from '../src/live/home-model.mjs';
+import {OWNERS_SRC} from './lib/storage.mjs';
 
 const proj = (project, filter, label, budget, executed, extra = {}) => ({project, filter, label, rows: [{code: filter || project, name: label, budget, executed}], ...extra});
 
@@ -97,7 +98,7 @@ function ctx(extra = {}) {
   const S = {budget: {}, view: 'home'};
   const c = {S, R: model, esc: x => String(x).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[ch])), pct: n => `${Number(n).toFixed(1)}%`, fmtDays: v => `${v}일`, WD: ['일', '월', '화', '수', '목', '금', '토'], today: () => '2026-12-02', HOME_ACTS: {}, go: v => { calls.push(['go', v]); return true; }, calls, ...extra};
   c.HOME_ACTS.bOpen = el => calls.push(['bOpen', el.dataset.p, el.dataset.f]);
-  vm.runInNewContext(cards + '\nthis.budget = homeBudgetHtml; this.leave = homeLeaveHtml;', c);
+  vm.runInNewContext(OWNERS_SRC + '\n' + cards + '\nthis.budget = homeBudgetHtml; this.leave = homeLeaveHtml;', c);
   return c;
 }
 

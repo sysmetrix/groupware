@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {OWNERS_SRC} from './lib/storage.mjs';
 
 const source = await readFile(new URL('../src/live/wc/chat/tools-act.js', import.meta.url), 'utf8');
 function setup() {
@@ -11,7 +12,7 @@ function setup() {
     visibleActions: () => S.a.actions, chatTaskItem: x => ({title: x.title, act: {act: 'chatOpenItem', v: x.key}}),
     go: v => { calls.push(['go', v]); S.view = v; S.sel = null; return true; },
     renderMain: () => calls.push(['render']), selectAction: key => { calls.push(['select', key]); S.sel = {type: 'action', key}; }};
-  vm.runInNewContext(source, c);
+  vm.runInNewContext(OWNERS_SRC + '\n' + source, c);
   return {tools, S, c, calls};
 }
 

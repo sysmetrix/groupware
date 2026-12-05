@@ -278,3 +278,5 @@
       setTimeout(() => $('#plTitle')?.focus(), 30);
     });
   }
+  // 비서의 AI 지시창이 운영계획 기안에 넘기는 일시·장소·참가비 문장(R2: S.planHint 는 기안 영역만 바꾼다).
+  function planHintSet(text) { S.planHint = {text, at: Date.now()}; }

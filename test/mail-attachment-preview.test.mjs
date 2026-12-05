@@ -6,7 +6,8 @@ import {handlerSource} from './lib/handlers.mjs';
 
 const detail = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
 const events = handlerSource();
-const helpers = detail.slice(detail.indexOf('  // Keep the original mail iframe mounted'), detail.indexOf('  // Would opening this item record'));
+// R2: 미리보기도 paneUrlSafe 로 주소를 먼저 확인한다.
+const helpers = detail.slice(detail.indexOf('  const paneBase ='), detail.indexOf('  function openUrl(')) + detail.slice(detail.indexOf('  // Keep the original mail iframe mounted'), detail.indexOf('  // Would opening this item record'));
 const leavePane = detail.slice(detail.indexOf('  function leavePane()'), detail.indexOf('  // After the user opens a document'));
 
 test('attachment preview retains the original mail iframe and restores its dirty state', () => {
@@ -36,7 +37,8 @@ test('attachment preview retains the original mail iframe and restores its dirty
 
 test('preview UI exposes an explicit return action and event handler', () => {
   assert.match(detail, /data-act="returnAttachmentPreview"[^`]*이전 메일 처리 화면으로/);
-  assert.match(detail, /if \(!S\.pane\.previewBack \|\| !S\.pane\.previewBack\.frame\) frame\.innerHTML = ''/);
+  assert.match(detail, /const keepPreview = !!\(S\.pane\.previewBack && S\.pane\.previewBack\.frame\);\s*if \(!keepPreview\) frame\.innerHTML = '';/);
+  assert.match(detail, /function enterAttachmentPreview\(url\) \{\s*if \(!url \|\| S\.pane\.previewBack\) return false;[\s\S]{0,200}if \(!paneUrlSafe\(url, paneBase\(\)\)\)/);
   assert.match(detail, /f\.dataset\.panePreview = '1'/);
   assert.match(events, /(?:case 'pvFile':|HOME_ACTS\.pvFile = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?)[\s\S]*?S\.sel === source\.sel && S\.pane\.url === source\.url[\s\S]*?enterAttachmentPreview\(u\)/);
   assert.match(events, /(?:case 'returnAttachmentPreview':|HOME_ACTS\.returnAttachmentPreview = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) returnFromAttachmentPreview\(\); (?:break;|\};)/);

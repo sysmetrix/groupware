@@ -133,7 +133,7 @@
           onConfirm: async () => {
             try {
               const r = await GW.mailDetail({uid, seen: false, allowMarkRead: true});
-              if (r && !r.error) { S.mailDet = S.mailDet || {}; S.mailDet[uid] = r; }
+              if (r && !r.error) mailDetRemember(uid, r);
               const body = String((r && r.text) || '').trim();
               if (typeof cuSetFocus === 'function') cuSetFocus({key: acts.get(uid) || '', title: (r && r.subject) || subject, ref: {box, uid}});
               if (m && typeof m === 'object') m.seen = true;

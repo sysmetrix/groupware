@@ -16,8 +16,7 @@
   // 전체로 돌아올 때는 그룹웨어 전용 거르기(영역·부서 참고)를 푼다. 그 거르기는 전체 보기에 보이지 않아 숨은 조건이 되기 때문이다.
   HOME_ACTS.todoSrc = (el, v) => {
     if (v === 'mine') { go('mytodo'); return; }
-    S.todoSrc = v === 'gw' ? 'gw' : 'all';
-    if (S.todoSrc === 'all') { S.filter = {...S.filter, area: 'all'}; S.todayTab = 'mine'; }
+    todaySetSource(v === 'gw' ? 'gw' : 'all');
     if (S.view !== 'today') go('today'); else renderMain();
   };
 

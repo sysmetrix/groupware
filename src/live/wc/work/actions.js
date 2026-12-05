@@ -71,7 +71,6 @@
   HOME_ACTS.selAction = (el, v, e) => { const path = e.composedPath(); if (path.some(n => n && n.tagName === 'INPUT')) return; selectAction(el.dataset.k); };
   HOME_ACTS.boardMove = (el, v, e) => { boardMove(el.dataset.k); };
   HOME_ACTS.boardMoveTo = (el, v, e) => { closeOverlay(); dropTo(el.dataset.k, v); };
-  HOME_ACTS.focusOpenGate = (el, v, e) => { if (S.focus) { const x = S.a.actions.find(a => a.key === S.focus.keys[S.focus.i]); S.focus.gate = false; if (x) { S.pane.url = x.url; renderPane(); } } };
   HOME_ACTS.apTab = (el, v, e) => { S.apTab = v; S.apTabPinned = true; renderMain(); };
   HOME_ACTS.apMore = async (el, v, e) => { await loadApprovalMore(); };
   HOME_ACTS.selDoc = (el, v, e) => { if (!leavePane()) return; S.sel = {type: 'doc', kind: el.dataset.kind, docId: el.dataset.id}; S.pane.url = ''; S.pane.extract = null; S.pane.preview = null; renderMain(); renderPane(); };

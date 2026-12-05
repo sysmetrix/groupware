@@ -11,6 +11,7 @@
     "core/charts.js",
     "work/approval-mail.js",
     "work/search-board.js",
+    "todo/board.js",
     "schedule/calendar.js",
     "budget/budget.js",
     "attendance/attendance.js",

@@ -9,7 +9,9 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {graphReport} from './graph.mjs';
 import {loadWc, actHandlers} from './lib/wc-analyze.mjs';
-import {unescapedHoles, unescapedAssignments} from './lib/wc-escape.mjs';
+import {unescapedAst, urlAttributeHoles} from './lib/wc-escape.mjs';
+import {analyzeGuards} from './lib/guards.mjs';
+import {assemble as assembleBundle, readSources as readBundleSources} from './live-build.mjs';
 import {areasReport} from './areas.mjs';
 import {checkLiveSyntax, MAX_SHIPPED_BUNDLE_BYTES, EXTRA_MODULES} from './live-build.mjs';
 import {testEnv, verdict} from './lib/test-results.mjs';
@@ -199,7 +201,11 @@ await stage('안전 규칙', async () => {
   for (const x of css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)) if (+x[1] < BUDGET.minFontPx) { fails.push(`글자 크기 ${x[1]}px < ${BUDGET.minFontPx}px`); break; }
   // R1 5단계: 그룹웨어에서 온 글자(제목·이름·본문 등)는 esc() 를 거쳐 HTML 에 넣는다(scripts/lib/wc-escape.mjs).
   const {parts: escParts} = await loadWc(root);
-  for (const x of [...unescapedHoles(escParts), ...unescapedAssignments(escParts)]) fails.push(`그룹웨어 글자를 이스케이프 없이 HTML 에 넣음: ${x.file}:${x.line} ${x.expr}`);
+  for (const x of urlAttributeHoles(escParts)) fails.push(`주소 속성에 확인되지 않은 값을 넣음: ${x.file}:${x.line} ${x.expr} (scripts/lib/wc-escape.mjs URL_ATTR_OK 에 출처 확인 이유와 함께 등록)`);
+  for (const x of unescapedAst(escParts)) fails.push(`그룹웨어 글자를 이스케이프 없이 HTML 에 넣음: ${x.file}:${x.line} ${x.expr}`);
+  // R2: typeof 가드가 가리키는 함수는 어딘가에 선언돼 있어야 한다(이름이 바뀌거나 지워지면 가드가 조용히 건너뛰므로).
+  const {missing: guardMissing} = analyzeGuards(assembleBundle(await readBundleSources(root)).bundle);
+  for (const g of guardMissing) fails.push(`typeof 가드가 가리키는 함수가 어디에도 없음: ${g.name} (${g.count}곳). 이름이 바뀌었거나 지워졌습니다`);
   // R1 6단계: core/gw-dom.js 의 GW_SEL 에 모은 그룹웨어 셀렉터는 다른 조각에 문자열로 다시 적지 않는다.
   const gwDom = escParts.find(p => p.file === 'core/gw-dom.js');
   const gwSel = gwDom ? [...gwDom.raw.matchAll(/^\s*(\w+): '([^']+)'/gm)].map(m => [m[1], m[2]]) : [];

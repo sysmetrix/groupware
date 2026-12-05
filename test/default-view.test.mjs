@@ -28,5 +28,5 @@ test('go()와 주소로 바로 열기가 같은 기본값을 쓰고, [오늘]은
   assert.match(read('core/lifecycle.js'), /typeof viewDefaults === 'function'\) viewDefaults\(target\)/);
   assert.match(handlerSource(), /(?:case 'calToday':|HOME_ACTS\.calToday = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) S\.cal\.offset = 0; teamCfg\(\)\.day = today\(\)\.replace\(\/-\/g, ''\);/);
   // 홈의 '결재 대기'처럼 다른 탭이 필요한 곳은 go() 뒤에 탭을 다시 정한다
-  assert.match(read('home/home-view.js'), /if \(go\('approval'\)\) \{ S\.apTab = 'pending'; S\.apTabPinned = true;/);
+  assert.match(read('home/home-view.js'), /if \(go\('approval'\)\) \{ approvalSetTab\('pending'\);/);
 });

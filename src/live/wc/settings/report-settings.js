@@ -322,13 +322,13 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
       toast('예산 설정을 저장하지 못했습니다. 편집값을 유지했습니다. 저장 공간과 브라우저 설정을 확인한 뒤 다시 시도하세요.');
       return false;
     }
-    S.budget.table = null;
+    budgetForgetTable();
     settingsSaveStatus(true);
     return true;
   }
   function resetDoneMarks() {
     pushUndo('숨기기·미루기 초기화');
-    S.hidden = {}; S.snooze = {};
+    resetQueueMarks();
     const saved = saveLocal(); render();
     if (!saved) { toast('초기화 표시를 저장하지 못했습니다. 현재 화면에만 반영되어 있습니다.'); return; }
     toastUndo('숨기기·미루기만 지웠습니다. 보드 계획과 할 일·기한은 유지됩니다.');
