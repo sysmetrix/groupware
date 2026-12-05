@@ -27,5 +27,6 @@ for (let i = 0; i < files.length; i++) {
 }
 rows.push({part: 'collector.browser.js', kb: kb(full - await size({...base, collector: 'window.BWYFGW={};'}))});
 rows.sort((x, y) => (y.kb || 0) - (x.kb || 0));
-const chat = rows.filter(r => /^wc\/chat$|^chat(-[\w]+)?\.mjs$/.test(r.part)).reduce((s, r) => s + (r.kb || 0), 0);
-console.log(JSON.stringify({bundleKB: kb(full), chatKB: Math.round(chat), chatShare: Math.round(chat / kb(full) * 100) + '%', rows}));
+// 줄끼리 겹치므로(영역을 떼면 그 영역만 쓰던 순수 함수도 사라짐) 더하지 않는다. 크기는 압축(minify) 뒤 UTF-8 바이트이고 전송 압축(gzip) 크기가 아니다.
+const chat = rows.find(r => r.part === 'wc/chat');
+console.log(JSON.stringify({bundleKB: kb(full), chatRemovalKB: chat && chat.kb, chatShare: chat ? Math.round(chat.kb / kb(full) * 100) + '%' : null, rows}));

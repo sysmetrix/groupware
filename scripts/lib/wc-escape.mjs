@@ -1,7 +1,9 @@
 // 화면 조각의 HTML 템플릿에서 그룹웨어 글자를 이스케이프 없이 끼워 넣는 곳 찾기 (R1 5단계).
 // 템플릿 문자열(`…`)을 직접 읽어, 글자 부분에 HTML 태그가 있는 템플릿 안의 ${…} 가운데
 // 그룹웨어에서 온 값으로 보이는 것(제목·이름·본문·부서 같은 필드)을 esc() 같은 안전한 함수 없이 넣은 곳을 돌려준다.
-// 정밀 파서가 아니므로 '의심 목록'이다. 확인한 예외는 같은 줄 끝에 /* esc-ok: 이유 */ 를 적는다.
+// 정밀 파서가 아니므로 '의심 목록'이다(보안 보장이 아니라 실수를 막는 검사). 확인한 예외는 같은 줄 끝에 /* esc-ok: 이유 */ 를 적는다.
+// 한계(R1 독립 검토): 다른 이름의 변수로 옮긴 값, 구조분해, 문자열 이어 붙인 innerHTML, 주소(href·src) 검증(esc 는 javascript: 주소를 막지 못함)은 보지 못한다.
+// 그룹웨어 주소는 collector.browser.js 와 openUrl 이 출처를 확인한다.
 
 // 끝 속성이 그룹웨어 글자 필드인 값(뒤에 문자열 다듬기만 붙은 것 포함). x.title.map(…)·x.name.length 처럼 다른 속성·메서드로 이어지면 세지 않는다.
 export const UNTRUSTED_FIELD = /(?<![\w$])(?:[\w$]+(?:\??\.[\w$]+|\[[^\]]*\])*)\??\.(title|subject|name|body|dept|deptName|sender|senderName|drafter|drafterName|docNo|fromName|content|memo|desc|writer|summary|empName|userName|compName|place|location|fileName|reason|note|snippet|label|text|kw|keyword)\b(?!\s*\??\.(?!(?:slice|trim|trimStart|trimEnd|substring|substr|replace|replaceAll|padStart|padEnd|toUpperCase|toLowerCase)\b)[\w$]|\s*\(|\s*\[)/;
@@ -13,8 +15,8 @@ export const TRUSTED_VALUES = {
 export const SAFE_FNS = ['esc', 'escAttr', 'hl', 'chatRich', 'encodeURIComponent', 'Number', 'fmtDays', 'won', 'moneyKo', 'ordKo', 'dday', 'minToHm', 'kstText', 'CSS.escape'];
 // 인자를 스스로 이스케이프하는 화면 도우미(파일별). 새로 더하면 그 도우미 안에서 esc() 하는지 확인하고 이유를 적는다.
 export const ESCAPING_HELPERS = {
-  'budget/expense.js': ['expField', 'cp'], // value·label 을 esc() 해서 넣음
-  'home/home-view.js': ['row'], // key·text 를 esc() 해서 넣음
+  'budget/expense.js': ['expField', 'cp'], // expField 는 val·ph 를 esc() 한다(label 은 고정 문구만 넘긴다), cp 는 둘 다 esc()
+  'home/home-view.js': ['row'], // key·text 를 esc() 한다(v·tone·act 는 화면 코드가 만든 값만 넘긴다)
 };
 /** expr 에서 안전한 함수 호출(괄호 짝까지)을 지운다. */
 export function stripSafeCalls(expr, names) {

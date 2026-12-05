@@ -27,7 +27,7 @@
   async function readDocPattern(it) {
     const fr = document.createElement('iframe');
     fr.style.cssText = 'position:fixed;left:-3000px;top:0;width:1300px;height:800px;opacity:0;pointer-events:none';
-    fr.src = `${location.origin}/#popup?MicroModuleCode=ea&callComp=UCAP001&diKeyCode=${it.id}&tiKeyCode=${encodeURIComponent(it.ti || 'mg_20160303185413307')}`;
+    fr.src = `${location.origin}/#popup?MicroModuleCode=ea&callComp=UCAP001&diKeyCode=${encodeURIComponent(it.id)}&tiKeyCode=${encodeURIComponent(it.ti || 'mg_20160303185413307')}`;
     document.body.appendChild(fr);
     const out = {id: it.id, docNo: it.docNo || '', title: it.title || '', form: it.form || '', date: it.date || '', at: Date.now()};
     try {
