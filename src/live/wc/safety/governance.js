@@ -219,7 +219,7 @@
       </tbody></table>
       <div class="muted" style="margin-top:6px">내 자료 합계 약 ${Math.round(total)}KB (localStorage와 읽어 온 IndexedDB 자료 포함, 추정치). 브라우저 전체 localStorage 점유 ${(() => { let c = 0; try { for (let i = 0; i < localStorage.length; i++) c += (localStorage.getItem(localStorage.key(i)) || '').length; } catch {} return `${Math.round(c / 1024)}K자 / ~5,120K자 (${Math.min(100, Math.round(c / 52428.8))}%)`; })()}</div>
       <div class="acts" style="margin-top:12px"><button class="btn sm" data-act="cleanSynap">문서 미리보기 캐시 정리</button><button class="btn sm" data-act="govExportAudit">감사 기록 내보내기(JSON)</button><button class="btn sm" data-act="openDiag">진단 열기</button><button class="btn sm danger" data-act="resetAll">내 GW 비서 자료 모두 지우기</button></div>
-      <div class="muted" style="font-size:12px;margin-top:8px">공용 PC에서는 사용 후 위 버튼으로 모두 지워 주세요. 그룹웨어 비밀번호는 저장하지 않지만, 설정에 따라 Gemini API 키가 이 브라우저에 저장될 수 있습니다.</div></div></div>`;
+      <div class="muted" style="font-size:12px;margin-top:8px">공용 PC에서는 사용 후 위 버튼으로 모두 지워 주세요. 그룹웨어 비밀번호는 저장하지 않지만, 설정에 따라 AI 키(Gemini API 키 또는 Claude API 키)가 이 브라우저에 저장될 수 있습니다.</div></div></div>`;
   }
   function govDel(k) {
     const lab = (DATA_LABEL[k] || [k])[0];

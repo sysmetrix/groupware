@@ -1,10 +1,17 @@
-// GW 비서 · AI 도우미 (Google Gemini)
+// GW 비서 · AI 도우미 (Google Gemini 또는 Anthropic Claude)
 // 내 업무 요약(제목, 상태, 마감)만 보내 우선순위 정리와 질문 답변을 받는다. 메일·문서 본문과 계좌번호는 보내지 않는다.
-// API 키는 이 PC의 이 브라우저에만 저장한다. 키 발급은 화면 안내를 따라 3분이면 된다(무료 사용량 있음).
+// API 키는 이 PC의 이 브라우저에만 저장한다. 키 발급은 화면 안내를 따라 3분이면 된다(Gemini는 무료 사용량 있음, Claude는 사용한 만큼 요금).
+// Claude 키(sk-ant-)를 넣으면 요청은 Gemini 형식으로 만든 뒤 보내기 직전에 Claude 형식으로 바꾼다(R.claudeFromGemini / R.claudeToGemini).
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
   const AI_HOST = (typeof POLICY !== 'undefined' && POLICY.aiEndpoint) || 'https://generativelanguage.googleapis.com/v1beta';
+  const CLAUDE_HOST = 'https://api.anthropic.com/v1';
   const aiSessKey = () => getPrefix() + 'aiSession';
+  // 관리자가 AI 주소(POLICY.aiEndpoint)를 정했으면 그 주소만 쓴다. 이때는 Claude로 바로 나가지 않는다.
+  const aiPolicyHost = () => typeof POLICY !== 'undefined' && !!POLICY.aiEndpoint;
+  const aiKeyOk = k => R.isGeminiKey(k) || (R.isClaudeKey(k) && !aiPolicyHost());
+  // 확장 저장소에 키를 두면 화면은 키를 모르므로 모델 이름(claude-…)으로 구분한다. Claude 키를 저장할 때는 모델을 늘 함께 저장한다.
+  const aiIsClaude = c => !!c && (R.isClaudeKey(c.key) || R.isClaudeModel(c.model));
   // 확장 프로그램 브리지가 있고 기본 Gemini 엔드포인트를 쓰면 API 키와 호출을 Service Worker로 격리한다(MAIN world 노출 차단).
   const aiUseSw = () => !(typeof POLICY !== 'undefined' && POLICY.aiEndpoint) && typeof document !== 'undefined' && document.documentElement && document.documentElement.getAttribute('data-bwyfgw-ai') === '1';
   const AI_SW_EMPTY = () => ({synced: false, hasKey: false, model: '', sessionOnly: false, perOwner: false, legacy: false, lastError: ''});
@@ -83,7 +90,7 @@
         aiSwState = {synced: true, hasKey: !!st.hasKey, model: st.model || '', sessionOnly: !!st.sessionOnly, perOwner: !!st.perOwner, legacy: !!st.legacy, lastError: ''};
         // 기존 MAIN world 평문 키가 남아 있으면 Service Worker로 자동 이관하고 즉시 삭제한다.
         const leg = aiLocalCfg();
-        if (leg && leg.key && R.isGeminiKey(leg.key)) {
+        if (leg && leg.key && aiKeyOk(leg.key)) {
           if (!aiSwState.hasKey) {
             const sv = await aiSwCall({op: 'save', key: leg.key, model: leg.model || '', sessionOnly: !!leg.sessionOnly}, {timeoutMs: 5000});
             if (owner !== currentKey) return;
@@ -125,7 +132,7 @@
   const aiReady = () => {
     aiEnsureSync();
     if (aiUseSw()) return !!aiSwState.hasKey && allowed('aiAssistant');
-    const k = aiLocalCfg().key; return !!k && R.isGeminiKey(k) && allowed('aiAssistant');
+    const k = aiLocalCfg().key; return !!k && aiKeyOk(k) && allowed('aiAssistant');
   };
   const aiShell = (body, label = 'AI 도우미') => `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(780px,96vw);padding:24px 26px;max-height:90vh;overflow:auto" role="dialog" aria-label="${esc(label)}"><button class="btn icon ghost x" data-act="aiClose" aria-label="닫기">${ic('x')}</button>${body}</div></div>`;
   const aiRich = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^[ \t]*[*-] /gm, '• ').replace(/\n/g, '<br>');
@@ -150,7 +157,7 @@
     if (!c.key) { aiSetup(); return; }
     const ctxHtml = `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">AI에게 보내는 내용 보기</summary><pre style="white-space:pre-wrap;font:inherit;font-size:12.5px;margin:6px 0 0">${esc(typeof R.chatSanitizeText === 'function' ? R.chatSanitizeText(aiContext(), 3500) : aiContext())}</pre><div class="muted" style="font-size:12px">업무 제목·상태·마감과 직원 휴가 구분만 보냅니다(연락처·계좌성 숫자는 가림 처리). 메일 본문은 대화에서 메일 정리·AI 답장 초안을 고를 때 그 한 통만 가려서 보내며, 계좌번호·비밀번호는 보내지 않습니다.</div></details>`;
     if (settingsOnly) {
-      $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 style="margin:0 0 4px;font-size:18px">AI 설정</h2><div class="muted">AI 연결됨 · 모델: <b>${esc(c.model || 'gemini-flash-latest')}</b>${c.sessionOnly ? ' · 세션 전용' : ''}${c.viaSw ? ' · 확장 보안 저장소 격리' : ''}</div>${cuBodyModeHtml()}${ctxHtml}<div class="acts"><button class="btn sm ghost" data-act="aiSetup">키 바꾸기</button><button class="btn sm ghost danger" data-act="aiForget">키 지우기</button><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
+      $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 style="margin:0 0 4px;font-size:18px">AI 설정</h2><div class="muted">AI 연결됨 · 모델: <b>${esc(c.model || (aiIsClaude(c) ? R.CLAUDE_DEFAULT_MODEL : 'gemini-flash-latest'))}</b>${c.sessionOnly ? ' · 세션 전용' : ''}${c.viaSw ? ' · 확장 보안 저장소 격리' : ''}</div>${cuBodyModeHtml()}${ctxHtml}<div class="acts"><button class="btn sm ghost" data-act="aiSetup">키 바꾸기</button><button class="btn sm ghost danger" data-act="aiForget">키 지우기</button><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
       return;
     }
     $('#overlay').innerHTML = aiShell(`
@@ -172,65 +179,101 @@
     S.paletteOpen = true;
     $('#overlay').innerHTML = aiShell(`
       <h2 style="margin:0 0 4px;font-size:18px">AI 도우미 연결 (처음 한 번, 약 3분)</h2>
-      <div class="muted" style="margin-bottom:12px">Google의 Gemini를 사용합니다. 개인 구글 계정 무료 등급은 서비스 개선에 활용될 수 있으므로 민감한 내부 본문은 보내지 않도록 가림 처리됩니다.</div>
+      <div class="muted" style="margin-bottom:12px">Google의 Gemini(무료 사용량 있음) 또는 Anthropic의 Claude(사용한 만큼 요금)를 쓸 수 있습니다. 어느 쪽이든 민감한 내부 본문은 보내지 않도록 가림 처리됩니다. 개인 구글 계정 무료 등급은 서비스 개선에 활용될 수 있습니다.</div>
+      <div style="font-weight:600;margin-bottom:2px">Gemini 키 만들기</div>
       <ol style="line-height:2;padding-left:20px;margin:0 0 10px">
         <li>아래 버튼을 눌러 구글 AI 스튜디오를 엽니다. 구글 로그인이 되어 있어야 합니다.<br><a class="btn primary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">${ic('ext')}API 키 발급 페이지 열기</a></li>
         <li>화면의 <b>“API 키 만들기(Create API key)”</b> 버튼을 누릅니다. 프로젝트를 고르라고 하면 <b>“새 프로젝트에서 API 키 만들기”</b>를 선택합니다.</li>
         <li>만들어진 키(<b>AIza</b> 또는 <b>AQ.</b>로 시작하는 긴 글자) 옆의 <b>복사</b> 아이콘을 누릅니다.</li>
         <li>여기에 붙여넣고 <b>연결 시험</b>을 누릅니다.</li>
       </ol>
-      <div style="display:flex;gap:8px"><input id="aiKey" class="inp" style="flex:1;height:40px" type="password" placeholder="AIza 또는 AQ. 로 시작하는 키 붙여넣기" autocomplete="off" aria-label="Gemini API 키"><button class="btn primary" data-act="aiSaveKey">연결 시험</button></div>
+      ${aiPolicyHost() ? '' : `<details style="margin:0 0 10px"><summary style="cursor:pointer;font-weight:600">Claude 키를 쓰려면</summary><ol style="line-height:2;padding-left:20px;margin:6px 0 0">
+        <li>Anthropic 콘솔에 로그인하고 결제 수단을 등록합니다.<br><a class="btn" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">${ic('ext')}Claude 키 발급 페이지 열기</a></li>
+        <li><b>“Create Key”</b>를 눌러 키를 만들고, <b>sk-ant-</b>로 시작하는 키를 복사합니다.</li>
+        <li>아래 칸에 붙여넣고 <b>연결 시험</b>을 누릅니다. 모델은 ${esc(R.CLAUDE_DEFAULT_MODEL)}을 씁니다.</li>
+      </ol></details>`}
+      <div style="display:flex;gap:8px"><input id="aiKey" class="inp" style="flex:1;height:40px" type="password" placeholder="${aiPolicyHost() ? 'AIza 또는 AQ. 로 시작하는 키 붙여넣기' : 'Gemini(AIza·AQ.) 또는 Claude(sk-ant-) 키 붙여넣기'}" autocomplete="off" aria-label="AI API 키"><button class="btn primary" data-act="aiSaveKey">연결 시험</button></div>
       <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--fg)"><input type="checkbox" id="aiSessionOnly"> 공용 PC 보호: 브라우저를 닫으면 키 자동 삭제 (세션 전용)</label>
       ${msg ? `<div class="box warn" style="margin-top:10px">${esc(msg)}</div>` : ''}
       <div class="muted" style="font-size:12px;margin-top:10px">기본 설정은 이 PC의 브라우저에만 저장되며, 위 체크를 켜면 이번 세션에만 임시 보관됩니다. 키가 새어 나갔다고 느끼면 즉시 폐기하고 새로 만드세요.</div>`);
   }
 
-  async function aiRequest(path, body, key) {
+  // path가 'claude/'로 시작하면 Anthropic으로 보낸다(예: 'claude/messages'). opts.signal로 중단, opts.timeoutMs로 시간 제한.
+  async function aiRequest(path, body, key, opts = {}) {
+    const claude = /^claude\//.test(path);
+    if (claude && aiPolicyHost()) { const err = new Error('관리자가 정한 AI 주소만 쓸 수 있어 Claude로 보내지 않았습니다'); err.status = 403; throw err; }
     if (typeof aiUseSw === 'function' && aiUseSw()) {
-      const res = await aiSwCall({op: 'request', path, body: body || undefined, key: key && key !== '__SW__' ? key : undefined});
-      if (!res || !res.ok) { const err = new Error((res && res.error) || 'AI 요청 실패'); err.status = (res && res.status) || 0; err.details = res && res.details; throw err; }
+      const res = await aiSwCall({op: 'request', path, body: body || undefined, key: key && key !== '__SW__' ? key : undefined}, {signal: opts.signal, timeoutMs: opts.timeoutMs});
+      if (res && res.aborted) throw Object.assign(new Error('abort'), {name: 'AbortError', aborted: true});
+      if (!res || !res.ok) {
+        // 옛 확장은 Claude 주소와 키를 모른다.
+        const old = claude && res && /^(bad-path|bad-key)$/.test(res.error || '');
+        const err = new Error(old ? '확장 프로그램이 Claude를 지원하지 않는 예전 판입니다. 최신 확장 파일로 바꾸고 확장 페이지에서 새로고침하세요.' : (res && res.error) || 'AI 요청 실패');
+        err.status = old ? 0 : (res && res.status) || 0; err.details = res && res.details; err.extOld = old; throw err;
+      }
       return res.data || {};
     }
-    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), opts.timeoutMs || 30000);
+    const onStop = () => ctl.abort();
+    if (opts.signal) { if (opts.signal.aborted) ctl.abort(); else opts.signal.addEventListener('abort', onStop, {once: true}); }
     try {
-      const r = await fetch(`${AI_HOST}/${path}`, {method: body ? 'POST' : 'GET', headers: {'x-goog-api-key': key, ...(body ? {'Content-Type': 'application/json'} : {})}, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal});
+      const url = claude ? `${CLAUDE_HOST}/${path.slice(7)}` : `${AI_HOST}/${path}`;
+      const headers = claude ? {'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'} : {'x-goog-api-key': key};
+      const r = await fetch(url, {method: body ? 'POST' : 'GET', headers: {...headers, ...(body ? {'Content-Type': 'application/json'} : {})}, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal});
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { const m = (j.error && j.error.message) || ('HTTP ' + r.status); const err = new Error(m); err.status = r.status; throw err; }
       return j;
-    } finally { clearTimeout(tm); }
+    } finally { clearTimeout(tm); if (opts.signal) opts.signal.removeEventListener('abort', onStop); }
+  }
+  // Gemini 형식 본문으로 한 번 답을 받는다. Claude면 오가는 형식을 바꾼다. 답은 늘 Gemini 모양이다.
+  async function aiGenerate(c, model, body, opts = {}) {
+    if (aiIsClaude(c)) return R.claudeToGemini(await aiRequest('claude/messages', R.claudeFromGemini(body, model), c.key, opts));
+    return aiRequest(`models/${model}:generateContent`, body, c.key, opts);
   }
   async function aiSaveKey() {
     const key = (($('#aiKey') || {}).value || '').trim();
     const sessionOnly = !!($('#aiSessionOnly') && $('#aiSessionOnly').checked);
-    if (!R.isGeminiKey(key)) { aiSetup('키 형식이 맞지 않습니다. AIza 또는 AQ. 로 시작하는 긴 글자를 그대로 붙여넣으세요(앞뒤 공백, 줄바꿈 없이).'); return; }
+    if (R.isClaudeKey(key) && aiPolicyHost()) { aiSetup('관리자가 정한 AI 주소를 쓰고 있어 Claude 키는 쓸 수 없습니다. Gemini 키를 넣어 주세요.'); return; }
+    if (!aiKeyOk(key)) { aiSetup('키 형식이 맞지 않습니다. AIza·AQ.(Gemini) 또는 sk-ant-(Claude)로 시작하는 긴 글자를 그대로 붙여넣으세요(앞뒤 공백, 줄바꿈 없이).'); return; }
+    const claude = R.isClaudeKey(key);
     $('#overlay').innerHTML = aiShell('<div class="muted"><span class="spin"></span> 연결을 시험하고 있습니다…</div>');
     const mark = typeof overlayMark === 'function' ? overlayMark() : 0, live = () => typeof overlayLive !== 'function' || overlayLive(mark);
     try {
+      let pick = '';
+      if (claude) {
+        // Claude는 정해 둔 모델 하나로 짧게 시험한다(요금이 아주 조금 든다).
+        const tj = R.claudeToGemini(await aiRequest('claude/messages', {model: R.CLAUDE_DEFAULT_MODEL, max_tokens: 16, messages: [{role: 'user', content: '연결 시험입니다. "연결됨" 세 글자만 답하세요.'}]}, key));
+        if (tj.error) throw new Error(tj.error.message);
+        pick = R.CLAUDE_DEFAULT_MODEL;
+      } else {
       const list = await aiRequest('models?pageSize=100', null, key);
       const names = (list.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''));
       // 최신 flash 모델부터 차례로 시험한다(구형은 신규 사용자에게 막혀 있을 수 있음)
       const ver = n => (n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1] * 1;
       const cands = [...new Set(names.filter(n => /^gemini-[\d.]+-flash$/.test(n)).sort((a, b) => ver(b) - ver(a)).concat(names.filter(n => /flash/.test(n) && !/(preview|exp|thinking|image|tts|live|audio)/.test(n))))].slice(0, 6);
       if (!cands.length) throw new Error('사용할 수 있는 모델이 없습니다');
-      let pick = '', lastErr = null;
+      let lastErr = null;
       for (const m of cands) {
         try { await aiRequest(`models/${m}:generateContent`, {contents: [{parts: [{text: '연결 시험입니다. "연결됨" 두 글자만 답하세요.'}]}]}, key); pick = m; break; }
         catch (e) { lastErr = e; if (e.status === 400 && /API key|key not valid/i.test(e.message) || e.status === 403) throw e; }
       }
       if (!pick) throw lastErr || new Error('모델 연결에 실패했습니다');
+      }
       if (typeof aiUseSw === 'function' && aiUseSw()) {
         const sv = await aiSwCall({op: 'save', key, model: pick, sessionOnly});
         if (!sv || !sv.ok) throw new Error((sv && sv.error) || '확장 저장소에 키를 저장하지 못했습니다');
         aiSwState = {...aiSwState, synced: true, hasKey: true, model: pick, sessionOnly, legacy: false};
         store.del('ai'); try { sessionStorage.removeItem(aiSessKey()); } catch {}
+        store.del('chatModels'); store.del('chatCool');
       } else if (sessionOnly) { store.del('ai'); try { sessionStorage.setItem(aiSessKey(), JSON.stringify({key, model: pick, sessionOnly: true})); } catch {} }
       else { try { sessionStorage.removeItem(aiSessKey()); } catch {} store.set('ai', {key, model: pick}); }
+      store.del('chatModels'); store.del('chatCool'); // 다른 회사 모델 목록·쉬는 시간이 남지 않게
       toast(`AI 도우미가 연결되었습니다 (${pick}${sessionOnly ? ' · 세션 전용' : ''})`);
       if (live()) closeOverlay();
       if (typeof chatRefresh === 'function') chatRefresh();
     } catch (e) {
       logError('aiSaveKey', e.message);
-      const msg = e.status === 400 || e.status === 403 ? '키가 거절되었습니다. 키를 다시 복사해 붙여넣거나 새 키를 만들어 보세요. (' + e.message.slice(0, 80) + ')' : '연결하지 못했습니다: ' + e.message.slice(0, 120);
+      const msg = e.extOld ? e.message : e.status === 400 || e.status === 401 || e.status === 403 ? '키가 거절되었습니다. 키를 다시 복사해 붙여넣거나 새 키를 만들어 보세요. (' + e.message.slice(0, 80) + ')' : '연결하지 못했습니다: ' + e.message.slice(0, 120);
       if (live()) aiSetup(msg); else toast('AI 연결 시험 실패: ' + msg);
     }
   }
@@ -243,7 +286,7 @@
     try {
       const ctxSafe = R.chatSanitizeText(aiContext(), 3500);
       const qSafe = R.chatSanitizeText(q, 500);
-      const j = await aiRequest(`models/${c.model || 'gemini-flash-latest'}:generateContent`, {systemInstruction: {parts: [{text: R.AI_SYSTEM}]}, contents: [...(S.aiHist || []).slice(-4).flatMap(h => [{role: 'user', parts: [{text: R.chatSanitizeText(h.q, 400)}]}, {role: 'model', parts: [{text: R.chatSanitizeText(h.a, 1500)}]}]), {role: 'user', parts: [{text: `[내 업무 요약]\n${ctxSafe}\n\n[질문]\n${qSafe}`}]}], generationConfig: {temperature: 0.3, maxOutputTokens: 2048}}, c.key);
+      const j = await aiGenerate(c, c.model || (aiIsClaude(c) ? R.CLAUDE_DEFAULT_MODEL : 'gemini-flash-latest'), {systemInstruction: {parts: [{text: R.AI_SYSTEM}]}, contents: [...(S.aiHist || []).slice(-4).flatMap(h => [{role: 'user', parts: [{text: R.chatSanitizeText(h.q, 400)}]}, {role: 'model', parts: [{text: R.chatSanitizeText(h.a, 1500)}]}]), {role: 'user', parts: [{text: `[내 업무 요약]\n${ctxSafe}\n\n[질문]\n${qSafe}`}]}], generationConfig: {temperature: 0.3, maxOutputTokens: 2048}});
       const text = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts || []).map(p => p.text || '').join('').trim();
       if (!text) throw new Error('답변이 비어 있습니다(안전 필터 또는 사용량 제한일 수 있습니다)');
       S.aiHist = [...(S.aiHist || []), {q, a: text.slice(0, 1500)}].slice(-4); const qi = $('#aiQ'); if (qi) qi.value = '';
@@ -251,12 +294,12 @@
       logActionRecord({command: 'AI 질문: ' + q.slice(0, 60), type: 'AI', target: '', summary: 'AI 도우미 답변을 받았습니다(실행 없음).', steps: [], verified: true});
     } catch (e) {
       logError('aiAsk', e.message);
-      if (/no longer available|not found/i.test(e.message)) {
+      if (/no longer available|not found/i.test(e.message) && !aiIsClaude(c)) {
         if (typeof aiUseSw === 'function' && aiUseSw()) { aiSwState.model = ''; aiSwCall({op: 'setModel', model: ''}).catch(() => {}); }
         else if (c.sessionOnly) { try { sessionStorage.setItem(aiSessKey(), JSON.stringify({key: c.key, model: '', sessionOnly: true})); } catch {} }
         else store.set('ai', {key: c.key, model: ''});
       }
-      const msg = e.status === 429 ? '무료 사용량을 잠시 다 썼습니다. 1분 뒤 다시 시도하세요.' : e.status === 400 || e.status === 403 ? '키가 거절되었습니다. "키 바꾸기"로 다시 연결하세요.' : e.name === 'AbortError' ? '응답이 늦습니다. 잠시 뒤 다시 시도하세요.' : '답을 받지 못했습니다: ' + e.message.slice(0, 120);
+      const msg = e.extOld ? e.message : e.status === 429 ? '사용량 한도에 잠시 닿았습니다. 1분 뒤 다시 시도하세요.' : (e.status === 400 && !aiIsClaude(c)) || e.status === 401 || e.status === 403 ? '키가 거절되었습니다. "키 바꾸기"로 다시 연결하세요.' : e.name === 'AbortError' ? '응답이 늦습니다. 잠시 뒤 다시 시도하세요.' : '답을 받지 못했습니다: ' + e.message.slice(0, 120);
       if ($('#aiOut')) $('#aiOut').innerHTML = `<span style="color:var(--hi)">${esc(msg)}</span>`;
     }
   }

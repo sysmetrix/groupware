@@ -9,8 +9,13 @@ const CAL_HOST = 'calendar.google.com';
 const AI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const AI_PATH_RE = /^(?:models\?pageSize=\d{1,3}|models\/[A-Za-z0-9._-]{1,80}:(?:generateContent|streamGenerateContent\?alt=sse))$/;
 const AI_KEY_RE = /^(AIza|AQ\.)[A-Za-z0-9_.-]{16,300}$/;
+// Claude(Anthropic): 키는 sk-ant-로 시작하고, 대화 한 곳(messages)만 부른다. 나눠 받기(스트리밍)는 쓰지 않는다.
+const CLAUDE_BASE = 'https://api.anthropic.com/v1';
+const CLAUDE_PATH_RE = /^claude\/messages$/;
+const CLAUDE_KEY_RE = /^sk-ant-[A-Za-z0-9_-]{20,300}$/;
+const anyKey = k => AI_KEY_RE.test(k) || CLAUDE_KEY_RE.test(k);
 const AI_KEY_STORE = 'aiKeyCfg';
-const scrubKey = s => String(s || '').replace(/\b(?:AIza|AQ\.)[A-Za-z0-9_.-]{10,}/g, '[REDACTED]');
+const scrubKey = s => String(s || '').replace(/\b(?:AIza|AQ\.)[A-Za-z0-9_.-]{10,}/g, '[REDACTED]').replace(/sk-ant-[A-Za-z0-9_-]{6,}/g, '[REDACTED]');
 const MAX_DATES = 60;
 const WORKERS = 4;
 const SESSION_TABS_KEY = 'gcalWorkerTabs';
@@ -216,7 +221,7 @@ async function handleAiPort(port) {
       }
       if (op === 'save') {
         const key = typeof msg.key === 'string' ? msg.key.trim() : '';
-        if (!AI_KEY_RE.test(key)) { send({type: 'result', ok: false, error: 'bad-key'}); return; }
+        if (!anyKey(key)) { send({type: 'result', ok: false, error: 'bad-key'}); return; }
         const model = typeof msg.model === 'string' ? msg.model.slice(0, 80) : '';
         const sessionOnly = msg.sessionOnly === true;
         await aiSaveCfg({key, model, sessionOnly}, owner);
@@ -238,24 +243,28 @@ async function handleAiPort(port) {
       }
       if (op === 'request') {
         const path = typeof msg.path === 'string' ? msg.path : '';
-        if (!AI_PATH_RE.test(path)) { send({type: 'result', ok: false, status: 400, error: 'bad-path'}); return; }
+        const claude = CLAUDE_PATH_RE.test(path);
+        if (!claude && !AI_PATH_RE.test(path)) { send({type: 'result', ok: false, status: 400, error: 'bad-path'}); return; }
+        if (claude && (msg.body === undefined || msg.body === null)) { send({type: 'result', ok: false, status: 400, error: 'bad-path'}); return; }
         let key = typeof msg.key === 'string' && msg.key.trim() ? msg.key.trim() : '';
-        if (key && !AI_KEY_RE.test(key)) { send({type: 'result', ok: false, status: 400, error: 'bad-key'}); return; }
+        if (key && !anyKey(key)) { send({type: 'result', ok: false, status: 400, error: 'bad-key'}); return; }
         if (!key) { const c = await aiLoadCfg(owner); key = c.key; }
         if (!key) { send({type: 'result', ok: false, status: 401, error: 'no-key'}); return; }
+        // 키와 보낼 곳이 맞아야 한다(구글 키를 Anthropic에, Claude 키를 구글에 보내지 않는다).
+        if (claude !== CLAUDE_KEY_RE.test(key)) { send({type: 'result', ok: false, status: 400, error: 'wrong-provider'}); return; }
         const ctl = typeof AbortController === 'function' ? new AbortController() : null;
         activeCtl = ctl;
         const tm = setTimeout(() => { if (ctl) ctl.abort(); }, msg.stream ? 25000 : 30000);
         try {
           const hasBody = msg.body !== undefined && msg.body !== null;
-          const r = await fetch(`${AI_BASE}/${path}`, {
+          const r = await fetch(claude ? `${CLAUDE_BASE}/messages` : `${AI_BASE}/${path}`, {
             method: hasBody ? 'POST' : 'GET',
-            headers: Object.assign({'x-goog-api-key': key}, hasBody ? {'Content-Type': 'application/json'} : {}),
+            headers: Object.assign(claude ? {'x-api-key': key, 'anthropic-version': '2023-06-01'} : {'x-goog-api-key': key}, hasBody ? {'Content-Type': 'application/json'} : {}),
             body: hasBody ? JSON.stringify(msg.body) : undefined,
             redirect: 'error',
             signal: ctl ? ctl.signal : undefined,
           });
-          if (msg.stream && r.ok && r.body && typeof r.body.getReader === 'function') {
+          if (msg.stream && !claude && r.ok && r.body && typeof r.body.getReader === 'function') {
             const reader = r.body.getReader(), dec = new TextDecoder();
             let buf = '';
             while (!gone) {
