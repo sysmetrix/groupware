@@ -18,6 +18,8 @@
     set: (k, v) => localStorage.setItem(k, v),
     del: k => localStorage.removeItem(k),
     keys: () => Object.keys(localStorage),
+    // 저장 크기 합계처럼 length·key(i) 로 하나씩 읽던 곳은 이 순회를 쓴다(Object.keys 와 달리 'length' 같은 이름의 키도 보고, 도는 동안의 변화도 그대로 본다).
+    *indexKeys() { for (let i = 0; i < localStorage.length; i++) yield localStorage.key(i); },
   };
   const getPrefix = () => 'bwyfgw:wc:' + currentKey + ':';
 

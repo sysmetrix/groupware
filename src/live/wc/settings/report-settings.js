@@ -59,11 +59,12 @@
     const others = typeof otherAccounts === 'function' ? otherAccounts() : [];
     const othersHtml = others.length ? `<div class="si"><b>이 PC의 다른 계정</b><div>다른 계정으로 쓴 자료입니다. 계정마다 따로 저장되어 섞이지 않습니다.<div class="set" style="margin-top:8px">${others.map(o => `<div class="bar"><span style="flex:1">${esc(maskName(o.name) || ('계정 …' + o.key.slice(-4)))} <span class="muted">· ${esc(dayLabel(o.at))} · 약 ${Math.max(1, Math.round(o.bytes / 1024))}KB</span></span><button class="btn sm danger" data-act="clearOtherAcct" data-k="${esc(o.key)}">이 PC에서 지우기</button></div>`).join('')}</div></div></div>` : '';
     const ruleChips = (l, name) => r[l].length ? `<div style="margin-top:8px"><span class="muted">${name}</span> ${r[l].map((q, i) => `<span class="chip">${esc(q.label || q.v)}<button class="btn sm ghost icon" style="height:22px;width:22px" data-act="delRule" data-l="${l}" data-i="${i}" aria-label="지우기">${ic('x')}</button></span>`).join(' ')}</div>` : '';
-    const usedKB = (() => { let n = 0; try { const p = getPrefix(); for (const k of LS.keys()) { if (k.startsWith(p)) n += (LS.get(k) || '').length * 2; } } catch {} return Math.round(n / 1024); })();
+    const usedKB = (() => { let n = 0; try { const p = getPrefix(); for (const k of LS.indexKeys()) { if (k.startsWith(p)) n += (LS.get(k) || '').length * 2; } } catch {} return Math.round(n / 1024); })();
     const originStat = (() => {
       let all = 0, synap = 0, synapCnt = 0;
       try {
-        for (const k of LS.keys()) {
+        for (const key of LS.indexKeys()) {
+          const k = key || '';
           const len = (LS.get(k) || '').length;
           all += len;
           if (k.startsWith('synap_')) { synap += len; synapCnt++; }

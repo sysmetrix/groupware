@@ -2,6 +2,8 @@
 // 영역 = src/live/wc 아래 첫 폴더(core, todo, budget …). 조각은 모두 boot() 한 범위에 붙으므로 어느 이름이든 부를 수 있다.
 // 그래서 "다른 영역의 어떤 이름을 쓰는가"를 여기서 드러내고, src/live/wc/areas.json 의 exports(공개 이름)만 쓰도록 하네스가 검사한다.
 // core 는 모든 영역이 쓰는 뼈대(shared)라 목록 없이 허용한다. 정밀 파서가 아니므로 속성 접근(x.name)과 객체 키(name:)는 쓰임으로 세지 않는다.
+// 한계(R1 4c 독립 검토): S 를 다른 이름으로 받아 바꾸기(const s = S; s.x = 1), S['x'] = 1, Object.assign(S, …), 구조분해한 값 바꾸기와
+// window['localStorage'] 같은 접근, 조각 밖(workcenter.browser.js 의 install)의 localStorage 는 보지 못한다. 코드 검토로 막는다.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {topLevelDefs} from './wc-analyze.mjs';

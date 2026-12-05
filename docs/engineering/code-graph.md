@@ -6,7 +6,7 @@
 
 ```mermaid
 flowchart LR
-  mcore_storage_js["core/storage<br/>376줄"]
+  mcore_storage_js["core/storage<br/>378줄"]
   mcore_shell_js["core/shell<br/>164줄"]
   mcore_data_js["core/data<br/>191줄"]
   mcore_timers_keys_js["core/timers-keys<br/>154줄"]
@@ -18,7 +18,7 @@ flowchart LR
   mschedule_calendar_js["schedule/calendar<br/>133줄"]
   mbudget_budget_js["budget/budget<br/>214줄"]
   mattendance_attendance_js["attendance/attendance<br/>133줄"]
-  msettings_report_settings_js["settings/report-settings<br/>335줄"]
+  msettings_report_settings_js["settings/report-settings<br/>336줄"]
   mwork_detail_pane_js["work/detail-pane<br/>581줄"]
   mwork_mail_compose_js["work/mail-compose<br/>195줄"]
   mtodo_hide_snooze_undo_js["todo/hide-snooze-undo<br/>145줄"]
@@ -611,7 +611,7 @@ flowchart LR
 
 | 파일 | 줄 | 정의 |
 |---|---|---|
-| core/storage.js | 376 | 57 |
+| core/storage.js | 378 | 57 |
 | core/shell.js | 164 | 20 |
 | core/data.js | 191 | 25 |
 | core/timers-keys.js | 154 | 10 |
@@ -623,7 +623,7 @@ flowchart LR
 | schedule/calendar.js | 133 | 18 |
 | budget/budget.js | 214 | 11 |
 | attendance/attendance.js | 133 | 7 |
-| settings/report-settings.js | 335 | 34 |
+| settings/report-settings.js | 336 | 34 |
 | work/detail-pane.js | 581 | 37 |
 | work/mail-compose.js | 195 | 8 |
 | todo/hide-snooze-undo.js | 145 | 16 |
