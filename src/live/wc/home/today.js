@@ -132,3 +132,6 @@ ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를
   const shortWhen = w => { const s = String(w || ''); if (!s) return ''; const d = s.slice(0, 10); if (d === today()) return s.slice(11, 16) || '오늘'; return s.slice(5, 10).replace('-', '/'); };
   const batchBar = () => S.multi.size ? `<div class="batch"><b>${S.multi.size}건 선택됨</b><button class="btn sm primary" data-act="batchFocus">${ic('play')}선택한 것 하나씩 처리</button><button class="btn sm" data-act="batchSnooze">내일 다시 보기</button><button class="btn sm" data-act="batchTodo">할 일에 추가</button><button class="btn sm" data-act="batchHide">숨기기</button><button class="btn sm" data-act="batchCsv">엑셀로 저장</button><button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>` : '';
   const refreshQueue = () => { const l = $('#qlist'); if (l) l.innerHTML = queueRows(); const b = $('#batch'); if (b) b.innerHTML = batchBar(); renderNav(); renderHead(); };
+  // ---------- 다른 영역이 할 일 목록의 출처·탭을 바꿀 때 쓰는 창구(R2: S.todoSrc·S.todayTab·S.filter 는 홈 영역만 바꾼다) ----------
+  function todaySetSource(src) { S.todoSrc = src; if (src === 'all') { S.filter = {...S.filter, area: 'all'}; S.todayTab = 'mine'; } }
+  function todayShowReference() { S.filter = {...S.filter, level: 'all', area: 'all', q: '', onlyNew: false, showHidden: false}; S.todoSrc = 'gw'; S.todayTab = 'ref'; }

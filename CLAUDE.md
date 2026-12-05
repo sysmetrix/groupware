@@ -6,7 +6,7 @@
 
 ## 지금의 방향
 
-**R1 리팩토링 묶음은 v1.72.0으로 끝났다(2026-12-06).** 기능 동결은 풀렸다. 그때 생긴 검사(영역 경계, 화면 상태 주인, 저장소 창구, HTML 이스케이프, 그룹웨어 셀렉터)는 계속 지킨다. 경과는 `docs/engineering/direction.md` 6절.
+**R1 리팩토링 묶음은 v1.72.0으로 끝났다(2026-12-06).** 기능 동결은 풀렸다. 그때 생긴 검사(영역 경계, 화면 상태 주인, 저장소 창구, HTML 이스케이프, 그룹웨어 셀렉터)는 계속 지킨다. R2(남은 한계 정리)에서 검사가 별칭·대괄호·문자열 이어 붙이기·주소 속성까지 보게 되었고, 번들은 가드 접기와 긴 글자 압축으로 약 1460KB가 되었다. 경과는 `docs/engineering/direction.md` 6·7절.
 
 기능을 더하는 단계가 아니라 증명하는 단계다.
 
@@ -44,10 +44,11 @@ L4 파일(한 줄 수정이어도 L4): `src/live/wc/` 아래 `core/storage.js`, 
 - 조각 파일(`src/live/wc/<영역>/*.js`)은 `src/live/wc/manifest.json`의 순서대로 `boot()` 한 함수 안에 이어 붙는다. 새 조각은 manifest에 순서를 정해 적는다(빠지면 빌드가 멈춘다). 조각 목록은 `scripts/lib/wc-parts.mjs`로만 읽는다. 최상위 이름이 겹치면 번들 구문 오류다. 최상위 `const`를 로드 시점에 정의보다 먼저 쓰면 TDZ 오류다.
 - 계산과 판정은 순수 함수로 `src/live/briefing.mjs`나 그 뒤에 이어 붙는 모듈(`chat.mjs`, `home-model.mjs`, `usage.mjs`, `contract.mjs` 등)에 두고 테스트를 붙인다. 이 파일들은 DOM과 `localStorage`를 쓰지 않는다. import는 같은 폴더 모듈의 이름 import(`import {a} from './x.mjs'`)만 쓰며, 빌드가 번들에서 그 줄을 지운다(한 범위로 이어 붙음). 영역별 모듈: `draft-model`·`budget-model`·`attendance-model`·`home-model`·`chat`·`chat-auto`·`chat-llm`·`chat-flow` 등(R1 6단계). 새 모듈은 `docs/engineering/HARNESS.md`에 적힌 세 곳에 등록한다.
 - 조각은 영역(`src/live/wc/<영역>/`)에 속한다. 다른 영역의 이름은 그 영역 `src/live/wc/areas.json`의 `exports`에 있는 것만 쓴다(core는 예외). 새로 공개해야 하면 `exports`에 넣고 PR에 이유를 적은 뒤 `npm run areas:write`로 표를 갱신한다.
-- 화면 상태 `S`의 키마다 주인 영역이 있다(`src/live/wc/state.json`). 주인과 `writers`에 적힌 영역, 그리고 core만 그 키를 바꾼다. 새 키를 만들거나 남의 키를 바꿔야 하면 `state.json`에 손으로 적고 PR에 이유를 쓴다. `npm run areas -- --init`은 지금 쓰임을 그대로 허용 목록으로 만들어 버리므로 새 영역을 만들 때만 쓴다. 검사는 `S.키` 형태만 본다(별칭·대괄호·`Object.assign(S, …)`는 못 봄).
+- 화면 상태 `S`의 키마다 주인 영역이 있다(`src/live/wc/state.json`). 주인과 `writers`에 적힌 영역, 그리고 core만 그 키를 바꾼다. 기능 영역의 키는 그 영역만 바꾼다. 다른 영역이 바꿔야 하면 주인 영역에 한 줄 함수(예: `approvalSetTab`, `budgetSetMode`, `planHintSet`)를 두고 그것을 부른다. 자원 예약처럼 접근 함수(`resState()`)로 받은 객체를 바꾸는 것도 그 키를 바꾸는 것으로 센다. 여러 영역이 정말 함께 쓰는 화면 상태(덮개 열림, 처리 창, 설정 등 13개)만 주인을 core로 두고 `writers`와 `why`(이유)를 적는다. 새 키를 만들면 `state.json`에 손으로 적고 PR에 이유를 쓴다. `npm run areas -- --init`은 지금 쓰임을 그대로 허용 목록으로 만들어 버리므로 새 영역을 만들 때만 쓴다. 검사는 `const b = S.budget; b.x = …` 같은 별칭 쓰기도 세고, core 밖에서 `S`를 다른 이름으로 받거나 `S[…]`·구조분해·`Object.assign(S, …)`을 쓰면 실패한다.
 - 그룹웨어 화면 셀렉터 가운데 여러 곳에서 쓰는 것은 `core/gw-dom.js`의 `GW_SEL`에 둔다. 같은 셀렉터를 조각에 문자열로 다시 적으면 하네스가 실패한다. 그룹웨어 자료 조회 주소는 `collector.browser.js` 한 곳에 있다.
-- 브라우저 저장소는 `core/storage.js`의 `store`(사용자별 자료)나 `LS`(그 밖의 키)로만 쓴다. 조각에서 `localStorage`를 직접 쓰면 하네스가 실패한다.
-- 다른 조각의 함수를 부르는 한 줄을 조각에 넣을 때는 `typeof 이름 === 'function'`으로 감싼다. 테스트가 조각을 따로 떼어 돌리기 때문에, 감싸지 않으면 그 조각의 테스트가 조용히 다른 답을 낸다.
+- 브라우저 저장소는 `core/storage.js`의 `store`(사용자별 자료)나 `LS`(그 밖의 키)로만 쓴다. 조각에서 `localStorage`를 직접 쓰면(`window['localStorage']` 같은 문자열 접근 포함) 하네스가 실패한다. `workcenter.browser.js`의 설치 코드는 한 곳만 허용한다.
+- 다른 조각의 함수를 부르는 한 줄을 조각에 넣을 때는 `typeof 이름 === 'function'`으로 감싼다. 테스트가 조각을 따로 떼어 돌리기 때문에, 감싸지 않으면 그 조각의 테스트가 조용히 다른 답을 낸다. 배포 빌드는 늘 참인 가드를 지운다(`scripts/lib/guards.mjs`). 가드가 가리키는 함수가 어디에도 없으면(이름이 바뀌었거나 지워짐) 하네스가 실패한다.
+- 화면에 넣는 그룹웨어 값은 `esc()`를 거친다. 하네스는 구문 트리로 `innerHTML`·`insertAdjacentHTML`에 들어가는 값과 문자열 이어 붙이기를 따라가 검사하고(`scripts/lib/wc-escape.mjs`), `href`·`src`에 `${…}`가 들어가면 `URL_ATTR_OK`에 파일과 이유가 있어야 통과한다. 검사는 린트라 모든 경우를 잡지는 못하므로 리뷰에서도 본다.
 - 새 `data-act`에는 처리기를 함께 만든다. 기능 화면의 처리기는 그 영역의 `<영역>/actions.js`(또는 그 화면 조각)에 `HOME_ACTS.이름 = (el, v, e) => { … }`로 등록한다. `core/events.js`의 `switch`에는 뼈대 동작(새로 고침, 덮개·메뉴, 글자 크기 등)만 두고, 나머지는 `default`가 `HOME_ACTS`로 넘긴다. 하네스가 처리기 유무와 처리기가 읽는 `data-*` 값을 검사한다.
 - 글자는 12px 이상. 한국어 문구는 존댓말로 짧게, 전문용어 없이.
 - 새 외부 주소는 허용 목록에 이유와 함께 추가한다.

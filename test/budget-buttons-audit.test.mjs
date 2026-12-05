@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {handlerSource, caseText, isRegistered} from './lib/handlers.mjs';
+import {OWNERS_SRC} from './lib/storage.mjs';
 
 const events = handlerSource();
 const ui = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url), 'utf8');
@@ -14,7 +15,7 @@ function fixture() {
   const call = name => (...args) => calls.push([name,...args]);
   const ctx = {S,root:{querySelector:s=>inputs[s.slice(1)]},el:{dataset:{}},e:{stopPropagation:call('stop')},v:'',renderMain:call('render'),renderPane:call('pane'),loadBudget:call('loadBudget'),loadLedger:call('loadLedger'),loadLedgerAll:call('loadLedgerAll'),loadMonthly:call('loadMonthly'),loadBudgetAll:call('loadBudgetAll'),budgetQuery:call('budgetQuery'),toast:m=>messages.push(m),saveLocal:()=>{calls.push(['save']); return true;},findAndOpenDocNo:call('findDocNo'),closeOverlay:call('closeOverlay'),openUrl:call('openUrl'),leavePane:()=>true,download:call('download'),copyRich:call('copyRich'),today:()=> '20261114',esc:x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),won:String,pct:x=>x+'%',ymd8:String,R:{toCsv:(data,columns)=>{calls.push(['csv',data,columns]);return 'CSV';}}};
   const helper = ui.slice(ui.indexOf('  function ledgerView('),ui.indexOf('  function vBudget()'));
-  vm.createContext(ctx); vm.runInContext(helper,ctx);
+  vm.createContext(ctx); vm.runInContext(OWNERS_SRC + '\n' + helper,ctx);
   ctx.root.querySelectorAll = () => ctx._budgetInputs || [];
   ctx.$ = () => null; ctx.setTimeout = () => 1; ctx.clearTimeout = () => {};
   const budgetHelpers = settings.slice(settings.indexOf('  function settingsSaveStatus('), settings.indexOf('  function resetDoneMarks()'));

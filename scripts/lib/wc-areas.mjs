@@ -7,6 +7,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {topLevelDefs} from './wc-analyze.mjs';
+import {parseFragment, walk} from './js-ast.mjs';
 
 export const AREAS_FILE = path.join('src', 'live', 'wc', 'areas.json');
 export const areaOf = file => (file.includes('/') ? file.split('/')[0] : '(root)');
@@ -76,6 +77,7 @@ export async function readState(root) { return JSON.parse(await fs.readFile(path
 /** S.키 를 바꾸는 곳(대입, 증감, 배열·Map·Set 바꾸기, delete)과 읽는 곳을 영역별로 센다. */
 export function stateUses(model) {
   const keys = new Map();
+  const accessors = stateAccessors(model);
   const at = k => { if (!keys.has(k)) keys.set(k, {writes: new Map(), files: new Map(), readers: new Set()}); return keys.get(k); };
   for (const p of model.parts) {
     const a = areaOf(p.file);
@@ -86,8 +88,70 @@ export function stateUses(model) {
     for (const x of p.code.matchAll(/\bdelete\s+S\.(\w+)/g)) w(x[1]);
     for (const x of p.code.matchAll(/\bObject\.assign\(\s*S\.(\w+)/g)) w(x[1]);
     for (const x of p.code.matchAll(/\bS\.(\w+)/g)) at(x[1]).readers.add(a);
+    for (const k of aliasWrites(p, accessors)) w(k);
   }
   return keys;
+}
+
+// R2(독립 검토 반영): 별칭은 구문 트리의 바인딩으로 따라간다. 같은 이름의 다른 변수와 헷갈리지 않는다.
+// 별칭: const b = S.budget / b = S.budget / const rs = resState() (본문이 return S.키 로 끝나는 함수 = 접근 함수).
+const MUTATORS = new Set(['push', 'splice', 'unshift', 'pop', 'shift', 'set', 'delete', 'add', 'clear', 'sort', 'reverse', 'fill']);
+const sKey = n => (n && n.TYPE === 'Dot' && n.expression.TYPE === 'SymbolRef' && n.expression.name === 'S' ? n.property : null);
+const rootOf = n => { while (n && (n.TYPE === 'Dot' || n.TYPE === 'Sub')) n = n.expression; return n; };
+const parsed = new WeakMap();
+function astOf(p) { if (!parsed.has(p)) { let a = null; try { a = parseFragment(p.raw); } catch { /* 구문 오류는 구문 검사 단계가 알린다 */ } parsed.set(p, a); } return parsed.get(p); }
+/** 본문이 return S.키 로 끝나는 함수 이름 → 키 */
+export function stateAccessors(model) {
+  const out = new Map();
+  for (const p of model.parts) {
+    const ast = astOf(p); if (!ast) continue;
+    walk(ast, n => {
+      const fn = n.TYPE === 'Defun' ? n : n.TYPE === 'VarDef' && n.value && /^(Arrow|Function)$/.test(n.value.TYPE) ? n.value : null;
+      if (!fn || !fn.body || !fn.body.length) return;
+      const last = fn.body[fn.body.length - 1];
+      let k = last && last.TYPE === 'Return' ? sKey(last.value) : null;
+      if (!k && last && last.TYPE === 'Return' && last.value && last.value.TYPE === 'SymbolRef') { // const cs = S.cal; …; return cs
+        const d = last.value.definition && last.value.definition();
+        walk(fn, x => { if (!k && x.TYPE === 'VarDef' && x.name && x.name.definition && x.name.definition() === d) k = sKey(x.value); });
+      }
+      if (k) out.set((n.name && n.name.name) || '', k);
+    });
+  }
+  out.delete('');
+  return out;
+}
+function aliasWrites(p, accessors) {
+  const ast = astOf(p); if (!ast) return [];
+  const alias = new Map(); // 바인딩 → 키
+  const keyOfValue = v => sKey(v) || (v && v.TYPE === 'Call' && v.expression.TYPE === 'SymbolRef' && !v.args.length ? accessors.get(v.expression.name) : null);
+  walk(ast, n => {
+    if (n.TYPE === 'VarDef' && n.name && n.name.TYPE !== 'Destructuring' && n.value) { const k = keyOfValue(n.value); if (k) alias.set(n.name.definition ? n.name.definition() : n.name, k); }
+    if (n.TYPE === 'Assign' && n.operator === '=' && n.left.TYPE === 'SymbolRef') { const k = keyOfValue(n.right); if (k && n.left.definition()) alias.set(n.left.definition(), k); }
+  });
+  const callKey = r => (r && r.TYPE === 'Call' && r.expression.TYPE === 'SymbolRef' && !r.args.length ? accessors.get(r.expression.name) : null); // teamCfg().day = …
+  const keyOfRef = target => { const r = rootOf(target); if (r === target) return null; return callKey(r) || (r && r.TYPE === 'SymbolRef' && r.definition ? alias.get(r.definition()) : null); };
+  const out = [];
+  walk(ast, n => {
+    let k = null;
+    if (n.TYPE === 'Assign') k = keyOfRef(n.left);
+    else if ((n.TYPE === 'UnaryPrefix' || n.TYPE === 'UnaryPostfix') && /^(\+\+|--|delete)$/.test(n.operator)) k = keyOfRef(n.expression);
+    else if (n.TYPE === 'Call' && n.expression.TYPE === 'Dot' && MUTATORS.has(n.expression.property)) { const r = rootOf(n.expression.expression); k = callKey(r) || (r && r.TYPE === 'SymbolRef' && r.definition ? alias.get(r.definition()) : null); }
+    if (k) out.push(k);
+  });
+  return out;
+}
+
+/** S 를 검사가 못 보는 모양으로 쓰는 곳: 다른 이름으로 받기(const s = S), S['키'], 구조분해(const {a} = S), core 밖의 Object.assign(S, …). */
+export function stateAccessViolations(model) {
+  const out = [];
+  for (const p of model.parts) p.code.split('\n').forEach((l, i) => {
+    const at = `${p.file}:${i + 1}`;
+    if (/(?:const|let|var)\s+[\w$]+\s*=\s*S\s*[;,)]|(?:const|let|var)\s+[\w$]+\s*=\s*S\s*$/.test(l)) out.push(`${at} S 를 다른 이름으로 받음`);
+    if (/(?<![\w$.])S\s*\[/.test(l)) out.push(`${at} S[…] 대괄호 접근`);
+    if (/(?:const|let|var)\s*\{[^}]*\}\s*=\s*S\s*[;,)]?(?![.\w])/.test(l)) out.push(`${at} S 구조분해`);
+    if (areaOf(p.file) !== 'core' && /Object\.assign\(\s*S\s*,/.test(l)) out.push(`${at} core 밖에서 Object.assign(S, …)`);
+  });
+  return out;
 }
 
 /** state.json 과 실제로 S 를 바꾸는 곳을 맞춘다. core 는 언제나 바꿀 수 있다(초기화·계정 전환·되돌리기). */
@@ -99,6 +163,8 @@ export function checkState(uses, config) {
     if (!e.writes.size) continue;
     const c = cfg[k];
     if (!c) { fails.push(`S.${k} 의 주인이 state.json 에 없음 (바꾸는 영역: ${[...e.writes.keys()].join(', ')})`); continue; }
+    if (c.owner !== 'core' && (c.writers || []).length) fails.push(`S.${k} 은(는) ${c.owner} 영역 자료인데 함께 바꾸는 영역(${c.writers.join(', ')})이 있음: 주인 영역의 함수로 바꾸게 하거나, 정말 공유하는 화면 상태면 주인을 core 로 하고 why 를 적으세요`);
+    if (c.owner === 'core' && (c.writers || []).length && !String(c.why || '').trim()) fails.push(`S.${k} 를 여러 영역이 함께 바꾸는데 이유(why)가 없음`);
     for (const a of writers) if (a !== c.owner && !(c.writers || []).includes(a)) fails.push(`S.${k} (주인 ${c.owner}) 을(를) ${a} 영역(${[...e.files.get(a)].join(', ')})에서 바꿈. 맞다면 state.json ${k}.writers 에 이유와 함께 추가`);
   }
   for (const [k, c] of Object.entries(cfg)) {
@@ -111,14 +177,14 @@ export function checkState(uses, config) {
 
 /** 지금 쓰임으로 state.json 을 만든다. 주인 = core 밖에서 가장 많이 바꾸는 영역(없거나 다섯 영역 이상이 바꾸면 core). */
 export function initState(uses, prev = {}) {
+  // R2: 기능 영역 하나만 바꾸는 키는 그 영역이 주인(core 의 초기화·계정 전환은 늘 허용). 둘 이상이 바꾸면 공유 화면 상태로 보고 주인을 core 로, 이유(why)를 사람이 적는다.
   const keys = {};
   for (const [k, e] of [...uses].sort(([a], [b]) => a.localeCompare(b))) {
     if (!e.writes.size) continue;
-    const non = [...e.writes].filter(([a]) => a !== 'core').sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
-    // 다섯 영역 이상이 바꾸는 키(덮개 열림, 처리 창, 설정 등)와, core 도 바꾸는데 기능 영역은 두 번 이하로만 바꾸는 키는 뼈대 상태로 본다.
-    const owner = prev[k]?.owner && (prev[k].owner === 'core' || e.writes.has(prev[k].owner)) ? prev[k].owner : (non.length >= 5 || !non[0] || (e.writes.has('core') && non[0][1] < 3) ? 'core' : non[0][0]);
-    const writers = non.map(([a]) => a).filter(a => a !== owner).sort();
-    keys[k] = writers.length ? {owner, writers} : {owner};
+    const non = [...e.writes.keys()].filter(a => a !== 'core').sort();
+    if (non.length === 1) keys[k] = {owner: non[0]};
+    else if (!non.length) keys[k] = {owner: 'core'};
+    else keys[k] = {owner: 'core', writers: non, why: (prev[k] && prev[k].why) || ''};
   }
   return keys;
 }
@@ -128,18 +194,46 @@ export function storageViolations(model) {
   const out = [];
   for (const p of model.parts) {
     if (p.file === 'core/storage.js') continue;
-    p.code.split('\n').forEach((l, i) => { if (/\blocalStorage\b/.test(l)) out.push(`${p.file}:${i + 1}`); });
+    // R2(독립 검토 반영): 구문 트리로 실제 접근만 센다(주석·글자 속 낱말은 세지 않고, 여러 줄에 걸친 window[\n'localStorage'] 도 잡는다).
+    const ast = astOf(p);
+    if (!ast) continue;
+    for (const line of storageAccessLines(ast)) out.push(`${p.file}:${line}`);
+  }
+  // 조각 밖: workcenter.browser.js 는 boot() 밖(LS 정의 전)에서 묶음 보관용으로 한 곳만 쓴다(install). 그 밖에 늘면 실패.
+  if (model.workcenter) {
+    let ast = null;
+    try { ast = parseFragment(model.workcenter, {fragment: false}); } catch { /* 구문 검사 단계가 알린다 */ }
+    if (ast) {
+      // install 함수 안 한 곳만 허용한다.
+      const outside = [], inside = [];
+      walk(ast, n => {
+        const isInstall = (n.TYPE === 'Defun' && n.name && n.name.name === 'install') || (n.TYPE === 'ConciseMethod' && n.key && n.key.name === 'install') || (n.TYPE === 'ObjectKeyVal' && n.key === 'install');
+        if (isInstall) { inside.push(...storageAccessNodes(n)); return true; }
+      });
+      for (const x of storageAccessNodes(ast)) if (!inside.includes(x)) outside.push(x);
+      if (inside.length > 1 || outside.length) out.push(`workcenter.browser.js: localStorage 직접 접근 install 안 ${inside.length}곳·밖 ${outside.length}곳(허용: install 안 1곳)`);
+    }
   }
   return out;
 }
+function storageAccessLines(ast) { return storageAccessNodes(ast).map(n => n.start.line); }
+function storageAccessNodes(ast) {
+  const lines = [];
+  walk(ast, n => {
+    const hit = (n.TYPE === 'SymbolRef' && n.name === 'localStorage') || (n.TYPE === 'Dot' && n.property === 'localStorage') || (n.TYPE === 'Sub' && n.property && n.property.TYPE === 'String' && n.property.value === 'localStorage');
+    if (hit) lines.push(n);
+  });
+  return lines;
+}
+const stripLike = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 
 export function stateMarkdown(uses, config) {
   const rows = Object.entries(config.keys || {}).map(([k, c]) => {
     const e = uses.get(k);
-    return `| \`S.${k}\` | ${c.owner} | ${(c.writers || []).join(', ')} | ${e ? [...e.readers].length : 0} |`;
+    return `| \`S.${k}\` | ${c.owner} | ${(c.writers || []).join(', ')} | ${c.why || ''} | ${e ? [...e.readers].length : 0} |`;
   });
   const shared = Object.values(config.keys || {}).filter(c => (c.writers || []).length).length;
-  return `\n## 화면 상태(S) 키의 주인\n\n\`src/live/wc/state.json\`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 \`writers\`에 적힌 영역만 바꾼다. 키 ${rows.length}개 가운데 여러 영역이 바꾸는 키 ${shared}개.\n\n| 키 | 주인 | 함께 바꾸는 영역 | 읽는 영역 수 |\n|---|---|---|---|\n${rows.join('\n')}\n`;
+  return `\n## 화면 상태(S) 키의 주인\n\n\`src/live/wc/state.json\`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 \`writers\`에 적힌 영역만 바꾼다. 키 ${rows.length}개 가운데 여러 영역이 바꾸는 키 ${shared}개.\n\n| 키 | 주인 | 함께 바꾸는 영역 | 함께 바꾸는 이유 | 읽는 영역 수 |\n|---|---|---|---|---|\n${rows.join('\n')}\n`;
 }
 
 export function areasMarkdown(report, config) {

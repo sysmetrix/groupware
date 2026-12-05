@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {OWNERS_SRC} from './lib/storage.mjs';
 async function tools(file, extra = {}) {
   const src = await readFile(new URL('../src/live/wc/' + file, import.meta.url), 'utf8');
   const defs = new Map();
   const mail = await readFile(new URL('../src/live/wc/work/approval-mail.js', import.meta.url), 'utf8');
-  vm.runInNewContext(mail + '\n' + src, {chatRegisterTool: x => defs.set(x.name, x), ...extra});
+  vm.runInNewContext(OWNERS_SRC + '\n' + mail + '\n' + src, {chatRegisterTool: x => defs.set(x.name, x), ...extra});
   return defs;
 }
 test('메일 확인 전 상세 API를 호출하지 않고 본문은 결과 카드에만 담는다', async () => {

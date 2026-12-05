@@ -20,6 +20,15 @@
     if (!S.res.pform) S.res.pform = {sd: '', st: '09:00', ed: '', et: '18:00', auto: true, moved: false};
     return S.res;
   }
+  // R2: 다른 영역(대화 링크 등)이 자원 예약 화면을 특정 자원·날짜·시간으로 열 때 부르는 주인 함수. 자원이나 날짜가 바뀌면 예약 현황을 다시 읽는다.
+  function resPreset(seq, d8, start, end) {
+    const rs = resState();
+    if (seq != null && (rs.sel !== seq || rs.date !== d8)) { rs.sel = seq; rs.date = d8; rs.bookings = null; }
+    else if (seq == null && d8 && rs.date !== d8) { rs.date = d8; rs.bookings = null; }
+    if (start && end && rs.form) { rs.form.start = start; rs.form.end = end; rs.form.auto = false; }
+  }
+  // R2: 홈 달력에서 고른 날로 자원 예약 화면을 연다. 날짜가 바뀌면 확인·결과를 지우고 자동 시간을 다시 켠다(resInvalidate).
+  function resSetDate(d8) { const s = resState(); if (s.date !== d8) { s.date = d8; resInvalidate(); } }
   // v1.70 LED 패널은 기간(시작일 시각 ~ 종료일 시각)으로 예약한다. 그룹웨어에도 1일~말일 한 건으로 오른다.
   const resIsPeriod = s => { const r = (s.list || []).find(x => x.resSeq === s.sel); return !!r && typeof R.resUsesPeriod === 'function' && R.resUsesPeriod(r); };
   const resInScope = (s, q = s.request) => !!q && S.res === s && resOwnerValid(q.owner) && s.date === q.date && s.sel === q.sel;
@@ -309,3 +318,5 @@
     resSyncForm();
     resPaintStatus();
   }, true);
+  // 다른 영역(비서 대화)이 예약을 올린 뒤 예약 목록을 다시 읽게 한다(R2: S.res 는 일정·예약 영역만 바꾼다).
+  function resForgetBookings() { if (S.res) { S.res.bookings = null; S.res.mine = null; S.res.mineErr = ''; } }

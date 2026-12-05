@@ -219,7 +219,7 @@
             }
             if (!out || out.ok !== true || (out.verifiedAfterTimeout && out.identityVerified !== true)) return {ok: false, text: unsure, cards: [nav]};
             if (typeof logActionRecord === 'function') logActionRecord({command: `채팅 자원 예약: ${nm}`, type: '자원', target: title, summary: `${nm} ${iso} ${a.start}~${a.end} 예약을 올렸습니다${out.needsApproval ? '(승인 대기)' : ''}.`, steps: [], verified: true});
-            if (S.res) { S.res.bookings = null; S.res.mine = null; S.res.mineErr = ''; }
+            resForgetBookings();
             return {ok: true, text: `${nm} ${iso} ${a.start}~${a.end} 예약${out.needsApproval ? '을 신청했습니다(관리자 승인 대기)' : '을 올렸습니다'}.${out.verifiedAfterTimeout ? ' 응답이 늦었지만 저장된 것을 확인했습니다.' : ''}`};
           }}]};
       } catch (e) { if (typeof logError === 'function') logError('chat.reserve', e.message); return {ok: false, text: '자원 예약 가능 여부를 확인하지 못했습니다: ' + String(e.message || e).slice(0, 80)}; }
@@ -256,7 +256,7 @@
       return {ok: true, text: `${label} 목록을 열 준비를 했습니다. 결재·접수·배부·발송은 하지 않습니다.`, cards: [{type: 'confirm', title: `${label} 목록 열기`, risk: 'low', rows: [['대상', label], ['동작', '비서의 목록 화면만 열기'], ['실제 처리', '하지 않음']], confirmLabel: '목록 열기', cancelLabel: '취소', onConfirm: async () => {
         if (!S.a) return chatNotReady();
         if (go('approval') === false) return {ok: false, text: '작성 중인 화면이 있어 이동하지 않았습니다.'};
-        S.apTab = queue; S.apTabPinned = true; renderMain();
+        approvalSetTab(queue); renderMain();
         return {ok: true, text: `${label} 목록 화면을 열었습니다. 문서 처리나 발송은 하지 않았습니다.`};
       }}]};
     },

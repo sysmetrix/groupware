@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {LS_SRC} from './lib/storage.mjs';
+import {LS_SRC, OWNERS_SRC} from './lib/storage.mjs';
 
 const source = readFileSync(new URL('../src/live/wc/settings/report-settings.js', import.meta.url), 'utf8');
 const fn = source.slice(source.indexOf('  function settingsSaveStatus('), source.indexOf('  function resetDoneMarks()'));
@@ -13,7 +13,7 @@ function fixture(rows, result = true) {
   const messages = [], flags = new Set(['on']); let calls = 0;
   const saved = {classList: {add: v => flags.add(v), remove: v => flags.delete(v)}};
   const context = {S, root: {querySelectorAll: () => inputs}, $: () => saved, toast: v => messages.push(v), saveLocal: () => { calls++; return result; }, setTimeout: () => 1, clearTimeout: () => {}};
-  const save = runInNewContext(`(function() { ${LS_SRC}\n${fn}; return saveBudgetRows; })()`, context);
+  const save = runInNewContext(`(function() { ${LS_SRC}\n${OWNERS_SRC}\n${fn}; return saveBudgetRows; })()`, context);
   return {save, S, original, inputs, messages, flags, saved, get calls() { return calls; }};
 }
 test('invalid or blank project preserves every existing row and input without saving', () => {
@@ -45,7 +45,7 @@ const importFn = source.slice(source.indexOf('  async function settingsImport(')
 function importFixture(read, saveResult = true, initialKey = 'A') {
   const messages = []; let key = initialKey, calls = 0, parsed = 0;
   const context = {currentKey: 'A', getUserKey: () => key, S: {settings: {}, raw: false}, R: {setxParse: () => { parsed++; return {ok: true, changed: [{key: 'theme', label: '설정'}], skipped: [], patch: {theme: 'dark'}}; }}, toast: m => messages.push(m), confirm: () => true, localBaseline: {settings: {}}, DEFAULT_SETTINGS: {}, mergeLocal: (base, local, remote) => ({...remote, ...local}), getPrefix: () => 'A:', localStorage: {getItem: () => null, setItem: () => { calls++; if (!saveResult) throw new Error('quota'); }}, bc: null, applyLook() {}, schedule() {}, renderNav() {}, renderHead() {}, renderMain() {}};
-  const run = runInNewContext(`(function() { ${LS_SRC}\n${importFn}; return settingsImport; })()`, context);
+  const run = runInNewContext(`(function() { ${LS_SRC}\n${OWNERS_SRC}\n${importFn}; return settingsImport; })()`, context);
   return {run, messages, context, setKey: v => {key = v;}, get calls() {return calls;}, get parsed() {return parsed;}};
 }
 test('settings import stops if account changes during file read', async () => {
@@ -84,7 +84,7 @@ test('settings export blocks changed accounts and reports download errors', () =
   const exportFn = source.slice(source.indexOf('  function settingsExport()'), source.indexOf('  async function settingsImport('));
   let key = 'B', calls = 0; const messages = [];
   const context = {currentKey: 'A', getUserKey: () => key, S: {settings: {}}, VERSION: '1', R: {setxFileName: () => 'settings.json', setxBuild: () => '{}'}, download: () => { calls++; throw new Error('download'); }, toast: m => messages.push(m)};
-  const run = runInNewContext(`(function() { ${LS_SRC}\n${exportFn}; return settingsExport; })()`, context);
+  const run = runInNewContext(`(function() { ${LS_SRC}\n${OWNERS_SRC}\n${exportFn}; return settingsExport; })()`, context);
   run(); assert.equal(calls, 0); assert.match(messages.pop(), /계정이 변경/);
   key = 'A'; run(); assert.equal(calls, 1); assert.match(messages.pop(), /내보내지 못/);
 });

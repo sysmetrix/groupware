@@ -1,5 +1,5 @@
 {
-  "note": "화면 상태 S 의 키마다 주인 영역(owner)과 함께 바꾸는 영역(writers). core 는 언제나 바꿀 수 있다(초기화·계정 전환·되돌리기). 하네스 '영역 경계'가 검사한다. 새 영역이 남의 키를 바꿔야 하면 writers 에 넣고 PR에 이유를 적는다.",
+  "note": "화면 상태 S 의 키마다 주인 영역. 기능 영역 자료(owner 가 기능 영역)는 그 영역만 바꾸고, 다른 영역은 주인 영역의 함수(예: budgetSetMode, approvalSetTab)를 부른다. 여러 영역이 함께 바꾸는 화면 상태는 owner 가 core 이고 writers 와 why 를 적는다. core 는 초기화·계정 전환 때 언제나 바꿀 수 있다. 하네스 '영역 경계'가 검사한다.",
   "keys": {
     "a": {
       "owner": "core"
@@ -8,55 +8,31 @@
       "owner": "core"
     },
     "aiHist": {
-      "owner": "core",
-      "writers": [
-        "chat"
-      ]
+      "owner": "chat"
     },
     "aiSettingsOnly": {
       "owner": "chat"
     },
     "apBusy": {
-      "owner": "core",
-      "writers": [
-        "work"
-      ]
+      "owner": "work"
     },
     "apEpoch": {
       "owner": "core"
     },
     "apMore": {
-      "owner": "core",
-      "writers": [
-        "work"
-      ]
+      "owner": "work"
     },
     "apPages": {
-      "owner": "core",
-      "writers": [
-        "work"
-      ]
+      "owner": "work"
     },
     "appsC": {
-      "owner": "core",
-      "writers": [
-        "schedule"
-      ]
+      "owner": "schedule"
     },
     "apTab": {
-      "owner": "work",
-      "writers": [
-        "chat",
-        "home"
-      ]
+      "owner": "work"
     },
     "apTabPinned": {
-      "owner": "core",
-      "writers": [
-        "chat",
-        "home",
-        "work"
-      ]
+      "owner": "work"
     },
     "att": {
       "owner": "attendance"
@@ -71,24 +47,13 @@
       "owner": "core"
     },
     "budget": {
-      "owner": "budget",
-      "writers": [
-        "chat",
-        "home",
-        "settings"
-      ]
+      "owner": "budget"
     },
     "cal": {
-      "owner": "schedule",
-      "writers": [
-        "home"
-      ]
+      "owner": "schedule"
     },
     "chat": {
-      "owner": "core",
-      "writers": [
-        "chat"
-      ]
+      "owner": "chat"
     },
     "coach": {
       "owner": "core"
@@ -97,19 +62,13 @@
       "owner": "core"
     },
     "docs": {
-      "owner": "core",
-      "writers": [
-        "work"
-      ]
+      "owner": "work"
     },
     "error": {
       "owner": "core"
     },
     "errors": {
-      "owner": "core",
-      "writers": [
-        "safety"
-      ]
+      "owner": "safety"
     },
     "exp": {
       "owner": "budget"
@@ -119,62 +78,45 @@
       "writers": [
         "budget",
         "work"
-      ]
+      ],
+      "why": "지출 준비 막대: 예산(증빙)·결재(결의서)가 함께 쓰는 한 흐름"
     },
     "expSelectedCard": {
       "owner": "core",
       "writers": [
         "budget",
         "drafting"
-      ]
+      ],
+      "why": "고른 카드 사용내역: 예산 화면에서 고르고 지급 문서 창이 넘겨받는다"
     },
     "filter": {
-      "owner": "home",
-      "writers": [
-        "chat",
-        "todo"
-      ]
+      "owner": "home"
     },
     "focus": {
-      "owner": "todo",
-      "writers": [
-        "work"
-      ]
+      "owner": "todo"
     },
     "forms": {
-      "owner": "core",
-      "writers": [
-        "safety"
-      ]
+      "owner": "safety"
     },
     "gcalEdit": {
       "owner": "schedule"
     },
     "gsync": {
-      "owner": "core",
-      "writers": [
-        "schedule"
-      ]
+      "owner": "schedule"
     },
     "helpOpen": {
       "owner": "core",
       "writers": [
         "attendance",
-        "work"
-      ]
+        "todo"
+      ],
+      "why": "덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다"
     },
     "hidden": {
-      "owner": "todo",
-      "writers": [
-        "settings",
-        "work"
-      ]
+      "owner": "todo"
     },
     "history": {
-      "owner": "core",
-      "writers": [
-        "safety"
-      ]
+      "owner": "safety"
     },
     "homeRes": {
       "owner": "home"
@@ -189,16 +131,10 @@
       "owner": "core"
     },
     "mailDet": {
-      "owner": "work",
-      "writers": [
-        "chat"
-      ]
+      "owner": "work"
     },
     "mailDetBusy": {
-      "owner": "core",
-      "writers": [
-        "work"
-      ]
+      "owner": "work"
     },
     "mailFilter": {
       "owner": "work"
@@ -213,20 +149,20 @@
       "owner": "core",
       "writers": [
         "attendance",
-        "work"
-      ]
+        "todo"
+      ],
+      "why": "덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다"
     },
     "multi": {
-      "owner": "todo",
-      "writers": [
-        "home"
-      ]
-    },
-    "newKeys": {
       "owner": "core",
       "writers": [
-        "work"
-      ]
+        "home",
+        "todo"
+      ],
+      "why": "할 일 목록 다중 선택: 홈 목록과 할 일 일괄 처리가 함께 쓴다"
+    },
+    "newKeys": {
+      "owner": "work"
     },
     "notLoadedLogged": {
       "owner": "core"
@@ -245,9 +181,9 @@
         "chat",
         "drafting",
         "safety",
-        "todo",
-        "work"
-      ]
+        "todo"
+      ],
+      "why": "덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다"
     },
     "pane": {
       "owner": "core",
@@ -258,7 +194,8 @@
         "drafting",
         "todo",
         "work"
-      ]
+      ],
+      "why": "오른쪽 처리 창: 항목을 여는 영역이 주소·작성 중 표시를 바꾼다"
     },
     "pay": {
       "owner": "drafting"
@@ -270,38 +207,27 @@
       "owner": "core"
     },
     "plan": {
-      "owner": "todo",
-      "writers": [
-        "work"
-      ]
+      "owner": "todo"
     },
     "planHint": {
-      "owner": "chat",
-      "writers": [
-        "drafting"
-      ]
+      "owner": "drafting"
     },
     "raw": {
       "owner": "core"
     },
     "res": {
-      "owner": "schedule",
-      "writers": [
-        "chat"
-      ]
+      "owner": "schedule"
     },
     "routing": {
       "owner": "core",
       "writers": [
         "safety",
         "work"
-      ]
+      ],
+      "why": "배부 추천 학습 자료: 결재 영역이 쌓고 안전·관리 영역이 보존기간으로 지운다"
     },
     "search": {
-      "owner": "work",
-      "writers": [
-        "chat"
-      ]
+      "owner": "work"
     },
     "searchRecent": {
       "owner": "work"
@@ -310,12 +236,14 @@
       "owner": "core"
     },
     "sel": {
-      "owner": "work",
+      "owner": "core",
       "writers": [
         "budget",
         "chat",
-        "todo"
-      ]
+        "todo",
+        "work"
+      ],
+      "why": "처리 창에 띄운 항목: 목록을 가진 영역이 무엇을 띄울지 고른다"
     },
     "settings": {
       "owner": "core",
@@ -329,15 +257,11 @@
         "settings",
         "todo",
         "work"
-      ]
+      ],
+      "why": "사용자 설정: 각 영역이 자기 설정 칸만 바꾸고 core 가 저장한다"
     },
     "snooze": {
-      "owner": "core",
-      "writers": [
-        "settings",
-        "todo",
-        "work"
-      ]
+      "owner": "todo"
     },
     "started": {
       "owner": "core"
@@ -347,17 +271,14 @@
       "writers": [
         "chat",
         "drafting"
-      ]
+      ],
+      "why": "저장 실패 알림: 저장에 실패한 영역이 표시한다"
     },
     "team": {
       "owner": "schedule"
     },
     "todayTab": {
-      "owner": "home",
-      "writers": [
-        "chat",
-        "todo"
-      ]
+      "owner": "home"
     },
     "todos": {
       "owner": "todo"
@@ -366,11 +287,7 @@
       "owner": "todo"
     },
     "todoSrc": {
-      "owner": "home",
-      "writers": [
-        "chat",
-        "todo"
-      ]
+      "owner": "home"
     },
     "undo": {
       "owner": "todo"
@@ -398,14 +315,16 @@
       "writers": [
         "todo",
         "work"
-      ]
+      ],
+      "why": "지금 보는 화면: 화면 이동은 여러 영역에서 일어난다"
     },
     "weekly": {
       "owner": "core",
       "writers": [
         "safety",
         "settings"
-      ]
+      ],
+      "why": "주간보고 초안: 보고 영역이 쓰고 안전·관리 영역이 보존기간·복구를 맡는다"
     }
   }
 }

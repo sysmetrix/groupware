@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {loadWc} from './lib/wc-analyze.mjs';
-import {areaUses, checkAreas, readAreas, areasMarkdown, AREAS_FILE, stateUses, checkState, readState, initState, stateMarkdown, storageViolations, STATE_FILE} from './lib/wc-areas.mjs';
+import {areaUses, checkAreas, readAreas, areasMarkdown, AREAS_FILE, stateUses, checkState, readState, initState, stateMarkdown, storageViolations, stateAccessViolations, STATE_FILE} from './lib/wc-areas.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -17,7 +17,7 @@ export async function areasReport() {
   const check = checkAreas(report, config, model.parts.map(p => p.file));
   const state = stateUses(model), stateConfig = await readState(root), sc = checkState(state, stateConfig);
   const storage = storageViolations(model);
-  check.fails.push(...sc.fails, ...storage.map(x => `localStorage 를 직접 씀(${x}): core/storage.js 의 LS 를 쓰세요`));
+  check.fails.push(...sc.fails, ...storage.map(x => `localStorage 를 직접 씀(${x}): core/storage.js 의 LS 를 쓰세요`), ...stateAccessViolations(model).map(x => `화면 상태 S 를 검사가 못 보는 모양으로 씀: ${x} (S.키 로 쓰세요)`));
   check.warns.push(...sc.warns);
   return {model, report, config, check, state, stateConfig};
 }

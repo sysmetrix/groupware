@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import {chatIntent} from '../src/live/chat.mjs';
 import {cuCommandRoute} from '../src/live/chat-understand.mjs';
 import {homeNextAction} from '../src/live/home-model.mjs';
+import {OWNERS_SRC} from './lib/storage.mjs';
 
 const read = f => fs.readFileSync(new URL(`../src/live/wc/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 function cut(file, start, end) {
@@ -51,7 +52,7 @@ function makeAiEnv({cfg = {key: 'AIzaTestKey1234567890123456789012345', model: '
     cut('chat/ui.js', '  HOME_ACTS.chatSetupAi =', '  HOME_ACTS.chatFocus ='),
     'this.openAi = openAi;',
   ].join('\n');
-  vm.runInContext(code, ctx);
+  vm.runInContext(OWNERS_SRC + '\n' + code, ctx);
   return {ctx, overlay, S, HOME_ACTS, toasts, saved};
 }
 
@@ -138,7 +139,7 @@ function makeCmdEnv({aiReadyVal = false, allowGoHome = true} = {}) {
     cut('chat/command-console.js', '  async function cmdHolidayWork(', '  // ---------- B. 보낸메일함'),
     cut('chat/command-console.js', '  async function executeCommandWorkflow(', null),
   ].join('\n');
-  const exec = vm.runInContext(`${code}\n;(executeCommandWorkflow)`, vm.createContext({Date, Promise, String, Number, Math, RegExp, ...g}));
+  const exec = vm.runInContext(`${OWNERS_SRC}\n${code}\n;(executeCommandWorkflow)`, vm.createContext({Date, Promise, String, Number, Math, RegExp, ...g}));
   const flushMicrotasks = () => { while (tasks.length) tasks.shift()(); };
   return {g, exec, scrolled, flushMicrotasks};
 }

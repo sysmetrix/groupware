@@ -284,17 +284,17 @@
   HOME_ACTS.chatNav = (el, v) => {
     const [view, param] = String(v || '').split('|');
     if (!VIEWS.some(x => x.id === view)) return;
-    if (view === 'search' && param) { if (go('search')) { S.search.kw = param; runSearch(); } return; }
-    if (view === 'approval' && ['pending', 'myReceipt', 'deptWaiting', 'distWaiting', 'sendWaiting', 'submitted', 'viewing'].includes(param)) { if (go('approval') !== false) { S.apTab = param; S.apTabPinned = true; renderMain(); } return; }
-    if (view === 'resource' && /^[\w-]+,\d{8}$/.test(param || '') && typeof resState === 'function') { const [seq, d8] = param.split(','), rs = resState(); if (rs.sel !== seq || rs.date !== d8) { rs.sel = seq; rs.date = d8; rs.bookings = null; } go('resource'); return; }
-    if (view === 'resource' && /^,\d{8}(?:,\d{2}:\d{2}-\d{2}:\d{2})?$/.test(param || '') && typeof resState === 'function') { const [, d8, tm] = param.split(','), rs = resState(); if (d8 && rs.date !== d8) { rs.date = d8; rs.bookings = null; } if (tm && rs.form) { const [s, e] = tm.split('-'); if (s && e) { rs.form.start = s; rs.form.end = e; rs.form.auto = false; } } go('resource'); return; }
+    if (view === 'search' && param) { if (go('search')) { searchSetKeyword(param); runSearch(); } return; }
+    if (view === 'approval' && ['pending', 'myReceipt', 'deptWaiting', 'distWaiting', 'sendWaiting', 'submitted', 'viewing'].includes(param)) { if (go('approval') !== false) { approvalSetTab(param); renderMain(); } return; }
+    if (view === 'resource' && /^[\w-]+,\d{8}$/.test(param || '') && typeof resPreset === 'function') { const [seq, d8] = param.split(','); resPreset(seq, d8); go('resource'); return; }
+    if (view === 'resource' && /^,\d{8}(?:,\d{2}:\d{2}-\d{2}:\d{2})?$/.test(param || '') && typeof resPreset === 'function') { const [, d8, tm] = param.split(','); const [s, e] = (tm || '').split('-'); resPreset(null, d8, s, e); go('resource'); return; }
     if (view === 'mytodo' && param === 'wrap' && typeof todoWrapOpen === 'function') { if (go('mytodo') !== false) todoWrapOpen(); return; }
     // v1.24: 결의 전 증빙 카드는 예산 집행 > 카드·세금계산서로, 먼저 할 일의 개인 ToDo는 그 할 일 자세히로 연다.
-    if (view === 'budget' && ['card', 'etax'].includes(param)) { if (go('budget') !== false) { S.budget.mode = param; renderMain(); } return; }
+    if (view === 'budget' && ['card', 'etax'].includes(param)) { if (go('budget') !== false) { budgetSetMode(param); renderMain(); } return; }
     if (view === 'mytodo' && param && param !== 'wrap' && typeof todoOpen === 'function') { todoOpen(param); return; }
-    if (view === 'budget' && param === 'mine') { if (go('budget') !== false) { S.budget.mode = 'mine'; renderMain(); } return; }
-    if (view === 'budget' && param === 'plan') { if (go('budget') !== false) { S.budget.mode = 'detail'; S.budget.budgetTab = 'plan'; renderMain(); } return; }
-    if (view === 'today' && param === 'ref') { S.filter = {...S.filter, level: 'all', area: 'all', q: '', onlyNew: false, showHidden: false}; S.todoSrc = 'gw'; S.todayTab = 'ref'; go('today'); return; }
+    if (view === 'budget' && param === 'mine') { if (go('budget') !== false) { budgetSetMode('mine'); renderMain(); } return; }
+    if (view === 'budget' && param === 'plan') { if (go('budget') !== false) { budgetSetMode('detail', 'plan'); renderMain(); } return; }
+    if (view === 'today' && param === 'ref') { todayShowReference(); go('today'); return; }
     go(view);
   };
 

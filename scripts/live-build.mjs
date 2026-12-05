@@ -15,6 +15,8 @@ import crypto from 'node:crypto';
 import {gzipSync, deflateRawSync, constants as zc} from 'node:zlib';
 import {minifySafely, TERSER_VERSION} from './terser-minify.mjs';
 import {wcPartNames} from './lib/wc-parts.mjs';
+import {foldGuards} from './lib/guards.mjs';
+import {parseFragment, walk as walkAst} from './lib/js-ast.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
@@ -33,7 +35,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1476KB(v1.56.0, 1470KB에서 상향: 비서 대화 라우팅 보강(지난주 근무시간·주당 근무시간 표·월 마감·"몇 시까지" 이름 오인)이 약 +0.9KB. 업데이트 내역 상세는 v1.55.0에서 이미 3→2건으로 줄였다).
 // 1470KB(v1.53.0, 2026-12-03, 1460KB에서 상향: 내 화면 설정(시작 화면·화면 밀도·홈 구역 선택·근무시간)·설정 찾기·시간대 추천 질문이 약 +7KB. 죽은 코드 9건을 먼저 덜어 냈다).
 // 1460KB(v1.49.0, 2026-12-03, 사용자 승인): #184(1455KB) + v1.49.0 버튼 체계 통일·ⓘ 말풍선·근태 달력 보강(+3KB) 반영.
-export const MAX_SHIPPED_BUNDLE_BYTES = 1518 * 1024;
+// 1480KB(R2, 2026-12-06, 내림): typeof 가드 접기·긴 글자 묶어 압축으로 1514KB→1457KB. 기능 추가 여유 약 23KB를 남기고 낮췄다. 올릴 때는 이유와 날짜를 위에 적는다.
+export const MAX_SHIPPED_BUNDLE_BYTES = 1480 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
@@ -360,10 +363,50 @@ export function packCssDeflate(wcCssSlim) {
 
 /** Produces a JavaScript expression that restores the exact input CSS (가장 짧은 무손실 포장을 고른다). */
 export function packCss(wcCssSlim) {
-  const dictionary = packCssDictionary(wcCssSlim); // 토큰 충돌은 여기서 차단한다.
+  // R2: 화면 글자까지 함께 묶으면 사전 토큰(~{ 등)이 글자에 들어 있을 수 있다. 그때는 사전 방식을 버리고 deflate 만 쓴다(둘 다 되살림을 확인한다).
+  let dictionary = null;
+  try { dictionary = packCssDictionary(wcCssSlim); } catch (e) { if (!/token collision/.test(e.message)) throw e; }
   let deflated = null;
   try { deflated = packCssDeflate(wcCssSlim); } catch { /* 원문을 바이트로 되살리지 못하는 입력(예: 짝 없는 서로게이트)은 사전 방식만 쓴다. */ }
+  if (!dictionary && !deflated) throw new Error('CSS packing token collision');
+  if (!dictionary) return deflated;
   return deflated && Buffer.byteLength(deflated) < Buffer.byteLength(dictionary) ? deflated : dictionary;
+}
+
+export const PACK_MIN_CHARS = 40;
+/**
+ * 조각 하나에서 긴 글자 상수를 찾아 wcPackedText[i] 로 바꾼다(R2). 구문 트리로 찾으므로 객체 키·지시어·태그 붙은 템플릿은 건드리지 않는다.
+ * 같은 글자는 한 번만 넣는다. 바꾼 자리에는 원래 줄바꿈 수만큼 줄을 남겨 오류 줄 번호가 그대로다.
+ */
+export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS) {
+  const OFF = '(function boot(){'.length;
+  let ast;
+  try { ast = parseFragment(src); } catch { return src; } // 구문 오류는 뒤의 검사가 줄 번호와 함께 알린다
+  const reps = [];
+  const endOf = (pos, q) => { let j = pos + 1; while (j < src.length && src[j] !== q) { if (src[j] === '\\') j++; j++; } return j + 1; };
+  walkAst(ast, (n, parent) => {
+    // delete '…' 는 값이 아니라 참조가 되면 묶음 칸을 지우므로 건드리지 않는다(R2 독립 검토).
+    if (parent && parent.TYPE === 'UnaryPrefix' && parent.operator === 'delete') return;
+    let value = null, start, end;
+    if (n.TYPE === 'String' && n.value.length >= min) { start = n.start.pos - OFF; const q = src[start]; if (q !== "'" && q !== '"') return; end = endOf(start, q); value = n.value; }
+    else if (n.TYPE === 'TemplateString' && n.segments.length === 1 && !(parent && parent.TYPE === 'PrefixedTemplateString')) {
+      const seg = n.segments[0]; if (seg.raw !== seg.value || seg.value.length < min) return;
+      start = n.start.pos - OFF; if (src[start] !== '`') return; end = endOf(start, '`'); value = seg.value;
+    } else return;
+    if (value.includes('\0') || start < 0 || end > src.length) return;
+    reps.push({start, end, value});
+  });
+  reps.sort((a, b) => b.start - a.start);
+  let out = src, last = Infinity;
+  for (const r of reps) {
+    if (r.end > last) continue; // 겹치면 건너뛴다(안전)
+    let i = texts.indexOf(r.value); if (i < 1) i = texts.push(r.value) - 1;
+    const nl = (src.slice(r.start, r.end).match(/\n/g) || []).length;
+    const sp = /[\w$]/.test(src[r.start - 1] || '') ? ' ' : ''; // return'…' 처럼 붙어 있으면 띄운다
+    out = out.slice(0, r.start) + sp + `wcPackedText[${i}]` + '\n'.repeat(nl) + out.slice(r.end);
+    last = r.start;
+  }
+  return out;
 }
 
 /** Assembles the bundle text from sources. Pure: same input, same output. Returns a line map for error reporting. */
@@ -385,6 +428,13 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
   const wcCssSlim = dropShadowedCss(wcCss);
   // Only explicitly marked, plain template literals are data. Never evaluate source or pack dynamic HTML.
   const texts = [wcCssSlim];
+  // 묶음 배열 이름은 빌드만 쓴다. 조각이 같은 이름을 쓰면(지역 변수로 가리기 등) 바꾼 자리가 엉뚱한 값을 읽으므로 막는다.
+  for (const part of parts) {
+    if (/(?<![\w$])wcPackedText(?![\w$])/.test(part.src)) throw new Error(`wcPackedText 는 빌드 전용 이름입니다: ${part.file}`);
+    // \u 이스케이프로 적은 이름까지 구문 트리의 풀린 이름으로 막는다(구문 오류는 뒤의 검사가 줄 번호와 함께 알린다).
+    let tree = null; try { tree = parseFragment(part.src); } catch {}
+    if (tree) walkAst(tree, n => { if (/^Symbol/.test(n.TYPE) && n.name === 'wcPackedText') throw new Error(`wcPackedText 는 빌드 전용 이름입니다: ${part.file}`); });
+  }
   for (const part of parts) {
     part.src = part.src.replace(/\/\*@WC_TEXT@\*\/`([^`\\]*)`/g, (literal, text) => {
       if (text.includes('${')) throw new Error(`dynamic WC_TEXT in ${part.file}`);
@@ -393,6 +443,8 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
     });
     if (part.src.includes('/*@WC_TEXT@*/')) throw new Error(`invalid WC_TEXT in ${part.file}`);
   }
+  // R2: 화면 조각의 긴 글자(따옴표 문자열·${} 없는 템플릿, PACK_MIN_CHARS자 이상)도 같은 압축 묶음에 넣는다. 값은 그대로 되살아나고(packCss 가 확인), 줄 수도 그대로 둔다.
+  for (const part of parts) part.src = packLongStrings(part.src, texts, part.file);
   let cssExpr;
   if (texts.length === 1) cssExpr = packCss(wcCssSlim);
   else {
@@ -543,7 +595,9 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
     throw new Error(`조립 번들 문법 오류: ${assembledSyntax.message}${seg ? ` (${seg.label} ${assembledSyntax.line - seg.start + 1}행 근처)` : ''}`);
   }
   // Retain a stable banner for existing bundle inspectors; all executable code is Terser-minified below.
-  const bundle = `/*! BWYF groupware live bundle v${version} compatibility: window.BWYFGW = */\n${await minifySafely(assembledBundle)}`;
+  // R2: 늘 참인 typeof 가드(선언 함수·함수 const)를 접는다. 조각을 따로 시험하려고 둔 가드라 번들에서는 필요 없다(scripts/lib/guards.mjs).
+  const {code: foldedBundle} = foldGuards(assembledBundle);
+  const bundle = `/*! BWYF groupware live bundle v${version} compatibility: window.BWYFGW = */\n${await minifySafely(foldedBundle)}`;
   const shippedBytes = Buffer.byteLength(bundle, 'utf8');
   if (shippedBytes > MAX_SHIPPED_BUNDLE_BYTES) throw new Error(`배포 번들 ${shippedBytes} bytes > 예산 ${MAX_SHIPPED_BUNDLE_BYTES} bytes (${MAX_SHIPPED_BUNDLE_BYTES / 1024}KB)`);
   // Chrome refuses extension scripts that contain Unicode noncharacters (U+FFFE/U+FFFF, U+FDD0-FDEF) as "not UTF-8"; terser prints them raw.

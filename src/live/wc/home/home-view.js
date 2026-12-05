@@ -260,19 +260,19 @@
   HOME_ACTS.homeTile = (el, v) => {
     if (v === 'risks') { if (typeof chatSend === 'function') { const i = $('#chInput'); if (i) i.focus({preventScroll: true}); chatSend('이번 주에 내가 놓치기 쉬운 거 있어?'); } return; }
     if (['urgent', 'todo', 'wait'].includes(v)) { S.filter = {...S.filter, level: v === 'urgent' ? 'urgent' : v === 'wait' ? 'wait' : 'all', area: 'all', q: '', onlyNew: false, showHidden: false}; S.todayTab = 'mine'; S.todoSrc = 'all'; go('today'); }
-    else if (v === 'schedule' || v === 'away') { S.cal.offset = 0; if (v === 'away') teamCfg().day = today().replace(/-/g, ''); go('calendar'); }
+    else if (v === 'schedule' || v === 'away') { calendarResetOffset(); if (v === 'away') calendarSetDay(today().replace(/-/g, '')); go('calendar'); }
     else if (v === 'mail') openUnreadMail();
-    else if (v === 'approval') { if (go('approval')) { S.apTab = 'pending'; S.apTabPinned = true; renderMain(); } } // 이동한 뒤 고정해야 빈 목록이어도 '결재 대기'가 열린다
+    else if (v === 'approval') { if (go('approval')) { approvalSetTab('pending'); renderMain(); } } // 이동한 뒤 고정해야 빈 목록이어도 '결재 대기'가 열린다
     else if (v === 'leave') go('attendance');
     else if (v === 'budget') go('budget');
-    else if (v === 'reserve') { if (go('resource') === false) { S.cal.offset = 0; go('calendar'); } }
+    else if (v === 'reserve') { if (go('resource') === false) { calendarResetOffset(); go('calendar'); } }
     else if (v === 'mytodo') go('mytodo');
     else if (v === 'ref') { S.filter = {...S.filter, level: 'all', area: 'all', q: '', onlyNew: false, showHidden: false}; S.todoSrc = 'gw'; S.todayTab = 'ref'; go('today'); }
   };
   // v1.23 일정·예약: 달력에서 고른 날의 자원 예약 탭을 연다(예약 자체는 자원 예약 화면의 확인 카드를 눌러야 한다).
   HOME_ACTS.calReserve = (el, v) => {
-    if (!/^\d{8}$/.test(String(v || '')) || typeof resState !== 'function') return;
-    const s = resState(); if (s.date !== v) { s.date = v; if (typeof resInvalidate === 'function') resInvalidate(); }
+    if (!/^\d{8}$/.test(String(v || '')) || typeof resSetDate !== 'function') return;
+    resSetDate(v);
     go('resource');
   };
   HOME_ACTS.homeNext = (el, v) => { if (!v) return; el.focus({preventScroll:true}); selectAction(v); };

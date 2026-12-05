@@ -73,7 +73,9 @@ test('CSS two-stage dictionary restores exact text and rejects token collisions'
     assert.equal(vm.runInNewContext(expr), css);
     assert.equal(packCss(css), expr, 'deterministic encoding');
   }
-  assert.throws(() => packCss(':host{all:initial}.a{content:"~a"}'), /collision/);
+  // R2: 사전 토큰이 글자에 있으면 사전 방식 대신 deflate 로 포장하고, 그대로 되살아나야 한다.
+  const clash = ':host{all:initial}.a{content:"~a"}';
+  assert.equal(vm.runInNewContext(packCss(clash)), clash);
   for (const css of [repetitive + 'ĀāĂ', repetitive + '^A', ':host{all:initial}.a{content:"Ω 한글 ā"}']) assert.equal(vm.runInNewContext(packCss(css)), css);
   assert.ok(packCss(repetitive).length < repetitive.length, 'repetitions save space');
 });

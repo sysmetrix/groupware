@@ -167,3 +167,6 @@ ${incomes.length ? `<p class="muted bm-note">세입(수입) 사업 ${incomes.map
   }
   // 펼치고 접은 것을 기억해 정렬·다시 읽기로 표를 다시 그려도 그대로 둔다.
   root.addEventListener('toggle', e => { const d = e.target; if (!d || !d.matches || !d.matches('[data-bm-proj]') || !d.dataset.p || BM.q) return; if (d.open) BM.open.add(d.dataset.p); else BM.open.delete(d.dataset.p); }, true);
+  // ---------- 다른 영역이 예산 화면 상태를 바꿀 때 쓰는 창구(R2: S.budget 은 예산 영역만 바꾼다) ----------
+  function budgetSetMode(mode, tab) { S.budget.mode = mode; if (tab) S.budget.budgetTab = tab; }
+  function budgetForgetTable() { S.budget.table = null; }

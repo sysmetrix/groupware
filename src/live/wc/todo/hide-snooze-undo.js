@@ -141,4 +141,5 @@
     refresh({silent: true});
   }
   function stopFocus() { if (!S.focus || S.focus.busy) return; if (!leavePane()) return; finishFocus(); }
-
+  // 숨기기·미루기 표시를 모두 지운다(설정의 '초기화'가 부른다, R2: S.hidden 은 할 일 영역만 바꾼다).
+  function resetQueueMarks() { S.hidden = {}; S.snooze = {}; }

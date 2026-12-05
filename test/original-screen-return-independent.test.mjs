@@ -6,7 +6,7 @@ import {handlerSource} from './lib/handlers.mjs';
 
 const detail = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
 const events = handlerSource();
-const code = detail.slice(detail.indexOf('  function openUrl('), detail.indexOf('  // Would opening this item record'));
+const code = detail.slice(detail.indexOf('  const paneBase ='), detail.indexOf('  // Would opening this item record'));
 const leave = detail.slice(detail.indexOf('  function leavePane()'), detail.indexOf('  // After the user opens a document'));
 function setup({sel = null, view = 'mail', url = '', dirty = false, confirm = () => true} = {}) {
   const S = {sel, view, pane: {url, mounted: url, dirty, expanded: false, extract: null}};

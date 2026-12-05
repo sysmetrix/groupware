@@ -44,7 +44,8 @@ test('P0-3: 번들 CSS 패킹 확장 및 CHANGELOG 축소 실패 감지', async 
   assert.equal(vm.runInNewContext(shared[1]).split('\0')[0], expected, '번들 CSS가 소스 CSS를 빠짐없이 복원해야 한다');
   assert.ok(bundle.includes('const WC_CSS = wcPackedText[0];'));
   assert.equal(vm.runInNewContext(packed), expected, 'CSS 패킹은 스타일을 빠짐없이 복원해야 한다');
-  assert.throws(() => assemble({...src, css: src.css + '\n.x{content:"~T"}'}), /CSS packing token collision/);
+  // R2: 사전 토큰과 겹치는 글자는 deflate 포장으로 넘어가며, 빌드는 멈추지 않는다(되살림은 packCss 가 확인).
+  assert.doesNotThrow(() => assemble({...src, css: src.css + '\n.x{content:"~T"}'}));
   assert.doesNotThrow(() => assemble({...src, css: src.css + '\n.x{content:"Āā^A"}'}));
   const badBriefing = src.briefing.replace(/\{v: "1\./, '{broken: "1.');
   assert.throws(() => assemble({...src, briefing: badBriefing}), /CHANGELOG 축소 실패/);

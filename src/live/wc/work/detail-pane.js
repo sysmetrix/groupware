@@ -27,18 +27,22 @@
     ph.className = 'ph' + (S.pane.url ? (isViewer ? ' viewer' : '') : mailBody ? ' mhead' : ' min');
     const x = selectedAction();
     const st = x ? stateOf(x) : '';
-    ph.innerHTML = `<div class="top" style="flex-wrap:wrap"><button class="btn sm ghost" data-act="closePane" title="상세 창 닫기 (Esc)">${ic('x')}<span class="pane-back-txt">닫기</span></button>${S.pane.url && !S.pane.previewBack ? `<button class="btn sm ghost" data-act="returnOriginalScreen" title="원본 화면을 닫고 이전 목록 또는 상세로 돌아가기">${ic('back')}이전으로</button>` : ''}${S.pane.previewBack ? `<button class="btn sm ghost" data-act="returnAttachmentPreview" title="첨부 미리보기 전의 메일 처리 화면으로 돌아가기">${ic('back')}이전 메일 처리 화면으로</button>` : ''}<span class="sp"></span>${isViewer ? '<span class="muted">문서 미리보기</span>' : ''}${S.pane.url ? `<button class="btn sm ghost" data-act="paneExpand" title="${S.pane.expanded ? '목록과 나란히 보기' : '원래 화면을 넓게 보기'}">${ic('expand')}${S.pane.expanded ? '나란히' : '넓게'}</button><a class="btn sm ghost" href="${esc(S.pane.url)}" target="_blank"${/^https:\/\/gw\.bwyf\.or\.kr\//i.test(S.pane.url) ? '' : ' rel="noopener"'} title="새 창으로 열기">${ic('ext')}새 창</a>` : ''}</div>
+    ph.innerHTML = `<div class="top" style="flex-wrap:wrap"><button class="btn sm ghost" data-act="closePane" title="상세 창 닫기 (Esc)">${ic('x')}<span class="pane-back-txt">닫기</span></button>${S.pane.url && !S.pane.previewBack ? `<button class="btn sm ghost" data-act="returnOriginalScreen" title="원본 화면을 닫고 이전 목록 또는 상세로 돌아가기">${ic('back')}이전으로</button>` : ''}${S.pane.previewBack ? `<button class="btn sm ghost" data-act="returnAttachmentPreview" title="첨부 미리보기 전의 메일 처리 화면으로 돌아가기">${ic('back')}이전 메일 처리 화면으로</button>` : ''}<span class="sp"></span>${isViewer ? '<span class="muted">문서 미리보기</span>' : ''}${S.pane.url ? `<button class="btn sm ghost" data-act="paneExpand" title="${S.pane.expanded ? '목록과 나란히 보기' : '원래 화면을 넓게 보기'}">${ic('expand')}${S.pane.expanded ? '나란히' : '넓게'}</button>${paneUrlSafe(S.pane.url, paneBase()) ? `<a class="btn sm ghost" href="${esc(paneUrlSafe(S.pane.url, paneBase()))}" target="_blank"${/^https:\/\/gw\.bwyf\.or\.kr\//i.test(S.pane.url) ? '' : ' rel="noopener"'} title="새 창으로 열기">${ic('ext')}새 창</a>` : ''}` : ''}</div>
 <div class="in"><div class="box warn" id="dirtyNote" style="display:${S.pane.dirty ? 'block' : 'none'};margin:0 0 10px">${ic('alert')} 원래 화면에 입력 중입니다. 보내기·저장·상신 전에 다른 곳으로 옮기면 먼저 여쭤봅니다.</div>
 ${x ? `<div class="state"><span class="bdg ${st}">${STATE_NAME[st]}</span>${x.headline ? `<b class="${['overdue', 'urgent'].includes(st) ? 'err' : ''}">${esc(x.headline)}</b>` : ''}</div>` : ''}<div class="t">${esc(info.title || '')}</div>${info.body || ''}</div>`;
     ph.scrollTop = keepScroll;
     if (entering) ph.querySelector('[data-act="closePane"]')?.focus();
     const frame = $('#frame');
     if (S.pane.url !== S.pane.mounted) {
-      if (!S.pane.previewBack || !S.pane.previewBack.frame) frame.innerHTML = '';
+      // R2: 처리 창 주소는 여러 곳에서 정해지므로 띄우는 자리에서 한 번 더 확인하고, 확인한 절대 주소를 그대로 띄운다(openUrl 과 같은 기준).
+      const paneHref = S.pane.url ? paneUrlSafe(S.pane.url, paneBase()) : '';
+      const keepPreview = !!(S.pane.previewBack && S.pane.previewBack.frame);
+      if (!keepPreview) frame.innerHTML = '';
       S.pane.dirty = false;
-      if (S.pane.url) {
-        const f = document.createElement('iframe'); f.src = S.pane.url; f.title = '그룹웨어 원래 화면'; if (S.pane.previewBack) f.dataset.panePreview = '1'; const u = S.pane.url;
-        f.addEventListener('error', () => { if (S.pane.url !== u) return; if (f.dataset.panePreview === '1') { toast('미리보기를 불러오지 못했습니다. 이전 메일 화면으로 돌아가 다시 시도하세요.'); return; } frame.innerHTML = `<div class="fe"><div>${ic('alert', 'style="width:28px;height:28px"')}</div><div>그룹웨어 화면을 불러오지 못했습니다.</div><a class="btn primary" href="${esc(u)}" target="_blank" rel="noopener">${ic('ext')}새 창으로 열기</a></div>`; });
+      if (S.pane.url && !paneHref) { if (keepPreview) toast('허용되지 않은 주소는 열지 않습니다.'); else frame.innerHTML = `<div class="fe"><div>${ic('alert', 'style="width:28px;height:28px"')}</div><div>허용되지 않은 주소라 열지 않았습니다.</div></div>`; }
+      if (paneHref) {
+        const f = document.createElement('iframe'); f.src = paneHref; f.title = '그룹웨어 원래 화면'; if (S.pane.previewBack) f.dataset.panePreview = '1'; const u = S.pane.url;
+        f.addEventListener('error', () => { if (S.pane.url !== u) return; if (f.dataset.panePreview === '1') { toast('미리보기를 불러오지 못했습니다. 이전 메일 화면으로 돌아가 다시 시도하세요.'); return; } frame.innerHTML = `<div class="fe"><div>${ic('alert', 'style="width:28px;height:28px"')}</div><div>그룹웨어 화면을 불러오지 못했습니다.</div><a class="btn primary" href="${esc(paneHref)}" target="_blank" rel="noopener">${ic('ext')}새 창으로 열기</a></div>`; });
         f.addEventListener('load', () => { hookFrameWindow(f, u); scanFrame(f, u); watchDirty(f, u); if (typeof roomyDocFrame === 'function') roomyDocFrame(f, u); if (typeof fitFrameWidth === 'function') fitFrameWidth(f, u); }); frame.append(f);
       }
       S.pane.mounted = S.pane.url;
@@ -341,7 +345,7 @@ ${x ? `<div class="state"><span class="bdg ${st}">${STATE_NAME[st]}</span>${x.he
     const fileRow = (name, size, btn) => `<div class="file"><span class="ext ${esc(extOf(name))}">${esc((extOf(name) || 'file').toUpperCase().slice(0, 4))}</span><div class="nm"><b title="${esc(name)}">${esc(name)}</b><span>${esc(size)}</span></div>${btn}</div>`;
     const rows = [
       ...c.files.map((f, i) => fileRow(f.name, kb(f.size), `${c.account ? `<button class="btn sm ghost" data-act="pvFile" data-uid="${esc(m.uid)}" data-i="${i}" title="내려받지 않고 바로 보기">${ic('eye')}미리보기</button>` : ''}<button class="btn sm" data-act="dlFile" data-uid="${esc(m.uid)}" data-i="${i}">${ic('down')}받기</button>`)),
-      ...c.bigFiles.map(f => fileRow(f.name, `${f.size} · 대용량${c.bigUntil ? ` · ${c.bigUntil}까지 받을 수 있음` : ''}`, `<a class="btn sm" href="${esc(f.href)}" target="_blank" rel="noopener">${ic('down')}받기</a>`)),
+      ...c.bigFiles.map(f => fileRow(f.name, `${f.size} · 대용량${c.bigUntil ? ` · ${c.bigUntil}까지 받을 수 있음` : ''}`, (paneUrlSafe(f.href) ? `<a class="btn sm" href="${esc(paneUrlSafe(f.href))}" target="_blank" rel="noopener">${ic('down')}받기</a>` : ''))),
     ];
     if (!n) return '';
     return `<div class="sec"><div class="sh">${ic('clip')}첨부파일 ${n}개${c.files.length > 1 ? `<button class="btn sm" data-act="dlAll" data-uid="${esc(m.uid)}" style="margin-left:auto">${ic('down')}모두 받기</button>` : ''}</div><div class="files">${rows.join('')}</div></div>`;
@@ -431,18 +435,26 @@ ${mailFilesBox(m)}
     if (S.settings && S.settings.readMarkConfirm === false) return true;
     return confirm(text + '\n\n(이 확인은 설정 > 화면·알림에서 끌 수 있습니다.)');
   }
+  // 처리 창·첨부 링크에 넣어도 되는 주소인지 본다: 같은 출처, https 그룹웨어 하위 도메인, 내부 Synap 문서 보기만. 통과하면 절대 주소, 아니면 ''.
+  // 브라우저 밖(시험)처럼 URL·location 이 없으면 javascript:·data:·vbscript: 만 막고 받은 값을 그대로 돌려준다.
+  // 상대 주소는 iframe·링크가 쓰는 문서 기준 주소(baseURI)로 푼다.
+  const paneBase = () => (typeof document !== 'undefined' && document.baseURI) || (typeof location !== 'undefined' ? location.href : '');
+  function paneUrlSafe(url, base) {
+    if (!url) return '';
+    const raw = String(url).trim();
+    if (/^(?:javascript|data|vbscript):/i.test(raw)) return '';
+    if (!(typeof URL === 'function' && typeof location !== 'undefined' && location.origin)) return url;
+    try {
+      const p = new URL(raw, base || location.origin);
+      const ok = /^https?:$/.test(p.protocol) && (p.origin === location.origin || /^https:\/\/(?:[a-z0-9-]+\.)*amaranth10\.co\.kr$/i.test(p.origin) || (/^http:\/\/10\.\d+\.\d+\.\d+(?::\d+)?$/i.test(p.origin) && /SynapDocViewServer/i.test(p.pathname)));
+      return ok ? p.href : '';
+    } catch { return ''; }
+  }
   function openUrl(url, {title = '', unread = false, what = '문서'} = {}) {
     if (!url) return false;
-    const raw = String(url).trim();
-    if (/^(?:javascript|data|vbscript):/i.test(raw)) { if (typeof toast === 'function') toast('허용되지 않은 주소는 열지 않습니다.'); return false; }
-    if (typeof URL === 'function' && typeof location !== 'undefined' && location.origin) {
-      try {
-        const p = new URL(raw, location.origin);
-        const ok = /^https?:$/.test(p.protocol) && (p.origin === location.origin || /^https:\/\/(?:[a-z0-9-]+\.)*amaranth10\.co\.kr$/i.test(p.origin) || (/^http:\/\/10\.\d+\.\d+\.\d+(?::\d+)?$/i.test(p.origin) && /SynapDocViewServer/i.test(p.pathname)));
-        if (!ok) { if (typeof toast === 'function') toast('허용되지 않은 주소는 열지 않습니다.'); return false; }
-        url = p.href;
-      } catch { if (typeof toast === 'function') toast('허용되지 않은 주소는 열지 않습니다.'); return false; }
-    }
+    const safe = paneUrlSafe(url);
+    if (!safe) { if (typeof toast === 'function') toast('허용되지 않은 주소는 열지 않습니다.'); return false; }
+    url = safe;
     // 같은 화면이어도 입력 중이면 묻는다. 버리기로 했으면 새로 열어 자동 기입이 사용자의 입력 위에 쓰지 않게 한다.
     const discard = !!(S.pane.dirty && S.pane.url === url);
     if (unread && !(typeof readMarkOk === 'function' ? readMarkOk : confirm)(`아직 읽지 않은 ${what}입니다. 처리 창에 열면 그룹웨어에 읽음(열람)으로 기록될 수 있습니다. 열까요?`)) return false;
@@ -477,6 +489,8 @@ ${mailFilesBox(m)}
   // Keep the original mail iframe mounted while an attachment viewer is open: detaching it loses unsaved editor input.
   function enterAttachmentPreview(url) {
     if (!url || S.pane.previewBack) return false;
+    // R2: 주소를 먼저 확인한다. 통과 못 하면 원래 화면을 숨기거나 상태를 바꾸지 않고 실패로 돌려준다.
+    if (!paneUrlSafe(url, paneBase())) { if (typeof toast === 'function') toast('허용되지 않은 주소는 열지 않습니다.'); return false; }
     const frame = $('#frame');
     const original = frame && frame.querySelector('iframe');
     original?.__wcCheckDirty?.();
@@ -578,3 +592,5 @@ ${mailFilesBox(m)}
 
   
   // 근태 빠른 신청은 attendance/request.js (값을 먼저 묻고 신청서를 채움)
+  // 다른 영역(비서 대화)이 읽어 온 메일 본문을 같은 곳에 남겨 처리 창이 다시 읽지 않게 한다(R2: S.mailDet 은 결재·메일 영역만 바꾼다).
+  function mailDetRemember(uid, r) { S.mailDet = S.mailDet || {}; S.mailDet[uid] = r; }

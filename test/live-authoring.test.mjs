@@ -63,7 +63,7 @@ test('attendance attYmd uses the validated parser', () => {
 
 // ---- navigation guard ----
 const U = 'https://gw.example/#/popup?MicroModuleCode=ea&tiKeyCode=mg_1';
-const PANE = [pick('work/detail-pane.js', 'function leavePane('), pick('work/detail-pane.js', 'function openUrl(')];
+const PANE = [pick('work/detail-pane.js', 'function leavePane('), pick('work/detail-pane.js', 'function paneUrlSafe('), pick('work/detail-pane.js', 'function openUrl(')];
 const paneEnv = (pane, confirmAnswers) => ({S: {sel: null, pane: {url: U, mounted: U, dirty: false, expanded: false, ...pane}}, confirm: answers(confirmAnswers), renderPane: spy()});
 
 test('openUrl asks before reusing the same URL while the user is typing; decline changes nothing', () => {

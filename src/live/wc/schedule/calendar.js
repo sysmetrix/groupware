@@ -48,6 +48,8 @@ ${S.cal.opts ? `<div class="legend">${legend.map(([c, n]) => `<span><i class="ev
   // ----- 직원 근태 레이어 (휴가·출장·시간외 퇴근 지문) -----
   const TEAM_STATE = {ok: ['✓', '퇴근 지문 확인'], miss: ['✗', '지문 없음'], short: ['!', '신청 종료 전 퇴근'], wait: ['예정', '아직 진행 전'], info: ['', '']};
   function teamCfg() { const cs = S.cal; cs.layers = cs.layers || {leave: true, trip: true, ot: true}; cs.day = cs.day || ''; return cs; }
+  // R2: 다른 영역(홈)이 달력에서 고를 날을 정할 때 부르는 주인 함수(YYYYMMDD, 빈 값이면 고르지 않음).
+  function calendarSetDay(d8) { teamCfg().day = d8; }
   function monthKey() { const b = new Date(); b.setDate(1); b.setMonth(b.getMonth() + S.cal.offset); return `${b.getFullYear()}${String(b.getMonth() + 1).padStart(2, '0')}`; }
   // 근태·출장 신청 내역(시간·장소·사유)을 한 번만 읽어 10분 동안 모든 화면이 같이 쓴다.
   function loadApps() {
@@ -130,3 +132,5 @@ ${S.cal.opts ? `<div class="legend">${legend.map(([c, n]) => `<span><i class="ev
       ${its.length ? `<h3>일정·기한 ${its.length}건</h3>${its.map(row).join('')}` : ''}
       ${grp.map(([k, n]) => { const g = l.filter(x => x.kind === k); return g.length ? `<h3>${n} ${g.length}건</h3>${g.map(x => { const st = TEAM_STATE[x.state] || TEAM_STATE.info; return `<div class="cal-day-item ${x.mine ? 'me' : ''}"><b>${esc(x.name)}</b> <span class="muted">${esc(x.dept)}</span> · ${esc(x.label)}${x.kind === 'ot' ? ` <span class="bdg ${x.state === 'ok' ? 'confirm' : x.state === 'miss' ? 'urgent' : x.state === 'wait' ? 'info' : 'check'}">${st[0]} ${st[1]}</span>` : ''}${x.detail ? `<div class="muted">${esc(x.detail)}</div>` : ''}</div>`; }).join('')}` : ''; }).join('')}</aside>`;
   }
+  // 다른 영역이 달력을 이번 달로 돌릴 때 쓰는 창구(R2: S.cal 은 일정·예약 영역만 바꾼다).
+  function calendarResetOffset() { S.cal.offset = 0; }

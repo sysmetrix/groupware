@@ -158,3 +158,5 @@ ${snapshot.unread == null && !rows.length ? '' : listHtml}
     } catch (e) { if (valid()) { st.err = String(e.message || e).slice(0, 160); toast('메일을 검색하지 못했습니다: ' + st.err); } }
     finally { if (valid()) { st.busy = false; if (S.view === 'mail') renderMain(); } }
   }
+  // 다른 영역이 결재함 탭을 고를 때 쓰는 창구(R2: S.apTab 은 결재·메일 영역만 바꾼다). 고른 탭은 빈 목록이어도 유지한다.
+  function approvalSetTab(tab) { S.apTab = tab; S.apTabPinned = true; }

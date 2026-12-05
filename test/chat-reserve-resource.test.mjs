@@ -6,6 +6,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import * as B from '../src/live/briefing.mjs';
 import * as CU from '../src/live/chat-understand.mjs';
+import {OWNERS_SRC} from './lib/storage.mjs';
 
 const source = await readFile(new URL('../src/live/wc/chat/tools-act.js', import.meta.url), 'utf8');
 const res24 = await readFile(new URL('../src/live/wc/schedule/resource.js', import.meta.url), 'utf8');
@@ -32,7 +33,7 @@ function setup({list = LIST, busy = [], limit = [], detail = {}, reserve} = {}) 
   const c = {S: {}, GW, R: {...B, cuJosa: CU.cuJosa}, chatRegisterTool: t => tools.set(t.name, t), allowed: () => true,
     chatDateArg: v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : ''), chatMd: iso => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`,
     logActionRecord: x => logs.push(x), logError: () => {}};
-  vm.runInNewContext(source, c);
+  vm.runInNewContext(OWNERS_SRC + '\n' + source, c);
   const run = (a, userText = '') => tools.get('reserve_vehicle').run({date: DATE, start: '15:00', end: '16:00', ...a}, {userText});
   return {tools, calls, logs, run, c};
 }
@@ -280,7 +281,7 @@ async function book24(r, title, out) {
     reserveResource: async body => { sent.push(body); if (out instanceof Error) throw out; return typeof out === 'function' ? out() : out; },
   };
   const c = {S, R: B, GW, $: () => null, gated: () => false, renderMain: () => {}, toast: () => {}, logError: () => {}, logActionRecord: () => {}, esc: s => String(s)};
-  vm.runInNewContext(res24, c);
+  vm.runInNewContext(OWNERS_SRC + '\n' + res24, c);
   const s = c.resState();
   Object.assign(s, {list: [r], sel: r.resSeq, date: D8, bookings: [], request: {owner: 'u1', date: D8, sel: r.resSeq}});
   Object.assign(s.form, {title, start: '15:00', end: '16:00', desc: '', auto: false});

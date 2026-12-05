@@ -6,10 +6,13 @@
 // 그룹웨어 주소는 collector.browser.js 와 openUrl 이 출처를 확인한다.
 
 // 끝 속성이 그룹웨어 글자 필드인 값(뒤에 문자열 다듬기만 붙은 것 포함). x.title.map(…)·x.name.length 처럼 다른 속성·메서드로 이어지면 세지 않는다.
+import {parseFragment, walk, code as printCode} from './js-ast.mjs';
+
 export const UNTRUSTED_FIELD = /(?<![\w$])(?:[\w$]+(?:\??\.[\w$]+|\[[^\]]*\])*)\??\.(title|subject|name|body|dept|deptName|sender|senderName|drafter|drafterName|docNo|fromName|content|memo|desc|writer|summary|empName|userName|compName|place|location|fileName|reason|note|snippet|label|text|kw|keyword)\b(?!\s*\??\.(?!(?:slice|trim|trimStart|trimEnd|substring|substr|replace|replaceAll|padStart|padEnd|toUpperCase|toLowerCase)\b)[\w$]|\s*\(|\s*\[)/;
 // 파일별로 그룹웨어에서 오지 않는다고 확인한 값(이유를 함께 적는다).
 export const TRUSTED_VALUES = {
   'attendance/work-hours.js': ['w.label'], // R.workHoursMonth 가 만든 'N주차'
+  'work/detail-pane.js': ['info.body'], // paneInfo() 가 esc() 로 만든 HTML 조각
 };
 // 이 함수를 거친 값은 안전하다(이스케이프, 숫자·날짜 서식).
 export const SAFE_FNS = ['esc', 'escAttr', 'hl', 'chatRich', 'encodeURIComponent', 'Number', 'fmtDays', 'won', 'moneyKo', 'ordKo', 'dday', 'minToHm', 'kstText', 'CSS.escape'];
@@ -107,9 +110,155 @@ export function unescapedAssignments(parts) {
     if (/esc-ok:/.test(l)) return;
     for (const mm of l.matchAll(/(?:innerHTML|outerHTML)\s*\+?=\s*([^;`]{1,200})|insertAdjacentHTML\([^,]+,\s*([^;`]{1,200})/g)) {
       const rhs = (mm[1] || mm[2] || '').trim();
-      if (!rhs || /^['"`]/.test(rhs)) continue;
-      if (UNTRUSTED_FIELD.test(stripSafeCalls(rhs, [...SAFE_FNS, ...(ESCAPING_HELPERS[p.file] || [])]))) out.push({file: p.file, line: i + 1, expr: rhs.slice(0, 120)});
+      if (!rhs) continue;
+      // 따옴표 글자는 지우고 나머지(이어 붙인 값)를 본다: el.innerHTML = '<b>' + x.title + '</b>' 도 잡는다(R2).
+      const code = rhs.replace(/(['"])(?:\\.|(?!\1)[^\\])*\1/g, "''");
+      if (UNTRUSTED_FIELD.test(stripSafeCalls(code, [...SAFE_FNS, ...(ESCAPING_HELPERS[p.file] || [])]))) out.push({file: p.file, line: i + 1, expr: rhs.slice(0, 120)});
     }
   });
+  return out;
+}
+
+// ---------- R2: 구문 트리로 보는 검사(범위 인식) ----------
+// 글자로 보는 검사(위)의 한계였던 '다른 이름의 변수로 옮긴 값'을 범위까지 따라간다: const t = x.title; … `<b>${t}</b>`
+// 같은 이름의 매개변수나 다른 함수의 변수와 헷갈리지 않는다(Terser 의 범위 분석).
+const HTML_TEXT = /<\/?[a-z][\w-]*[\s>\/]|<\w[^>]*=/i;
+const templateText = n => n.segments.filter(x => x.TYPE === 'TemplateSegment').map(x => x.raw || x.value || '').join('\u0000');
+function untrustedCode(src, safe) {
+  let c = src.replace(/(['"])(?:\\.|(?!\1)[^\\])*\1/g, "''");
+  c = stripSafeCalls(c, safe).replace(/[\w$.?]+\s*(?:===|!==|==|!=)\s*[\w$.?'"]+/g, ' 0 ');
+  return UNTRUSTED_FIELD.test(c);
+}
+export function unescapedAst(parts) {
+  const out = [];
+  for (const p of parts) {
+    let ast;
+    try { ast = parseFragment(p.raw); } catch (e) { out.push({file: p.file, line: 0, expr: '구문을 읽지 못함: ' + e.message}); continue; }
+    const safe = [...SAFE_FNS, ...(ESCAPING_HELPERS[p.file] || [])];
+    const trusted = TRUSTED_VALUES[p.file] || [];
+    const lines = p.raw.split('\n');
+    const inits = new Map(); // 선언 기호 → 초깃값
+    walk(ast, n => { if (n.TYPE === 'VarDef' && n.name && n.value && /^Symbol/.test(n.name.TYPE)) inits.set(n.name, n.value); });
+    // 나중 대입(let t = ''; t = x.title)도 값의 출처로 본다(R2 독립 검토).
+    const later = new Map(); // 정의 → [값]
+    walk(ast, n => { if (n.TYPE === 'Assign' && n.left.TYPE === 'SymbolRef' && n.left.definition && n.left.definition()) { const d = n.left.definition(); if (!later.has(d)) later.set(d, []); later.get(d).push(n.right); } });
+    const FIELD = new Set(UNTRUSTED_FIELD.source.match(/\(title\|[^)]*\)/)[0].slice(1, -1).split('|'));
+    const STR_METHODS = new Set(['slice', 'trim', 'trimStart', 'trimEnd', 'substring', 'substr', 'replace', 'replaceAll', 'padStart', 'padEnd', 'toUpperCase', 'toLowerCase', 'concat', 'at', 'repeat']);
+    const calleeName = c => (c.TYPE === 'SymbolRef' ? c.name : c.TYPE === 'Dot' && c.expression && c.expression.TYPE === 'SymbolRef' ? c.expression.name + '.' + c.property : c.TYPE === 'Dot' ? c.property : '');
+    // 값이 그룹웨어 글자를 이스케이프 없이 담을 수 있으면 그 까닭(짧은 코드), 아니면 ''.
+    const tainted = (node, depth = 0) => {
+      if (!node || depth > 4) return '';
+      const T = node.TYPE;
+      // 태그 없는 템플릿은 값을 그대로 옮기므로 안을 본다(태그 있는 템플릿은 그 자리에서 따로 검사한다).
+      if (T === 'TemplateString') { if (HTML_TEXT.test(templateText(node))) return ''; for (const e of node.segments) if (e.TYPE !== 'TemplateSegment') { const t = tainted(e, depth + 1); if (t) return t; } return ''; }
+      if (/^(String|Number|True|False|Null|Undefined|Arrow|Function|Object|RegExp|NaN|Infinity|Boolean)$/.test(T)) return '';
+      if (T === 'UnaryPrefix' || T === 'UnaryPostfix') return '';
+      if (T === 'Conditional') return tainted(node.consequent, depth + 1) || tainted(node.alternative, depth + 1);
+      if (T === 'Binary') {
+        if (node.operator === '+') return tainted(node.left, depth + 1) || tainted(node.right, depth + 1);
+        if (/^(\|\||\?\?)$/.test(node.operator)) return tainted(node.left, depth + 1) || tainted(node.right, depth + 1);
+        if (node.operator === '&&') return tainted(node.right, depth + 1);
+        return '';
+      }
+      if (T === 'Sequence') return tainted(node.expressions[node.expressions.length - 1], depth + 1);
+      if (T === 'Array') { for (const e of node.elements) { const t = tainted(e, depth + 1); if (t) return t; } return ''; }
+      if (T === 'Dot' || T === 'Sub' || T === 'DotHash') {
+        const prop = T === 'Dot' ? node.property : T === 'Sub' && node.property && node.property.TYPE === 'String' ? node.property.value : '';
+        if (FIELD.has(prop)) { let c = ''; try { c = printCode(node); } catch {} return trusted.some(v => c === v) ? '' : c.slice(0, 100); }
+        return '';
+      }
+      if (T === 'SymbolRef') {
+        const d = node.definition && node.definition();
+        const o = d && d.orig && d.orig[0];
+        const init = o && o.TYPE !== 'SymbolFunarg' && inits.get(o);
+        for (const v of [init, ...((d && later.get(d)) || [])]) { if (!v) continue; const t = tainted(v, depth + 1); if (t) return `${node.name} ← ${t}`; }
+        return '';
+      }
+      if (T === 'Call') {
+        const name = calleeName(node.expression);
+        const isSafe = safe.includes(name) || (safe.includes(name.split('.').pop()) && name.split('.')[0] === 'CSS');
+        // 안전한 이름이라도 매개변수·let·var 로 가려졌거나, 공용 도우미(SAFE_FNS)를 조각 안쪽 범위에서 다시 선언했으면 믿지 않는다.
+        // 파일별 도우미(ESCAPING_HELPERS)는 그 파일 안에 선언돼 있는 것이 정상이다.
+        const shadowed = isSafe && node.expression.TYPE === 'SymbolRef' && (() => {
+          const d = node.expression.definition && node.expression.definition(); const o = d && d.orig && d.orig[0];
+          if (!o || d.undeclared) return false;
+          if (/^(SymbolFunarg|SymbolLet|SymbolVar|SymbolCatch)$/.test(o.TYPE)) return true;
+          if ((ESCAPING_HELPERS[p.file] || []).includes(name)) return false;
+          const sc = d.scope; return !(sc && sc.name && sc.name.name === 'boot');
+        })();
+        if (isSafe && !shadowed) return '';
+        if (shadowed) { for (const a of node.args) { const t = tainted(a, depth + 1); if (t) return t; } return ''; }
+        if (node.expression.TYPE === 'Dot' && STR_METHODS.has(node.expression.property)) return tainted(node.expression.expression, depth + 1);
+        if (node.expression.TYPE === 'Dot' && node.expression.property === 'join') return tainted(node.expression.expression, depth + 1);
+        if (/^(String)$/.test(name)) return tainted(node.args[0], depth + 1);
+        return ''; // 다른 함수가 만든 값은 그 함수 안의 템플릿에서 따로 검사한다
+      }
+      return '';
+    };
+    const add = (node, why) => {
+      const line = node.start ? node.start.line : 0;
+      if (lines[line - 1] && /esc-ok:/.test(lines[line - 1])) return;
+      out.push({file: p.file, line, expr: why});
+    };
+    // HTML 로 넣는 자리: 템플릿이면 태그가 없어도 모든 ${…} 를 본다(태그 있는 템플릿은 아래에서 이미 봄), 아니면 값 전체를 본다.
+    const sink = (n, v) => {
+      if (v.TYPE === 'TemplateString') { if (HTML_TEXT.test(v.segments.filter(x => x.TYPE === 'TemplateSegment').map(x => x.raw || x.value || '').join('\u0000'))) return; for (const e of v.segments) if (e.TYPE !== 'TemplateSegment') { const t = tainted(e); if (t) add(e, t); } return; }
+      const t = tainted(v); if (t) add(n, t);
+    };
+    walk(ast, n => {
+      if (n.TYPE === 'TemplateString') {
+        const text = n.segments.filter(x => x.TYPE === 'TemplateSegment').map(x => x.raw || x.value || '').join('\u0000');
+        if (!HTML_TEXT.test(text)) return;
+        for (const e of n.segments) if (e.TYPE !== 'TemplateSegment') { const t = tainted(e); if (t) add(e, t); }
+      } else if (n.TYPE === 'Assign' && n.left && /^(innerHTML|outerHTML)$/.test(n.left.TYPE === 'Dot' ? n.left.property : n.left.TYPE === 'Sub' && n.left.property && n.left.property.TYPE === 'String' ? n.left.property.value : '')) {
+        sink(n, n.right);
+      } else if (n.TYPE === 'Call' && n.expression && n.expression.TYPE === 'Dot' && n.expression.property === 'insertAdjacentHTML' && n.args[1]) {
+        sink(n, n.args[1]);
+      }
+    });
+  }
+  return out;
+}
+
+// ---------- R2: 주소 속성(href·src·action) ----------
+// esc() 는 javascript: 같은 주소를 막지 못한다. 그래서 주소 속성에 값을 넣는 곳은 출처를 확인한 식만 허용하고, 새로 생기면 하네스가 멈춘다.
+// 늘릴 때는 그 값이 어디서 확인되는지(같은 출처·https 그룹웨어 하위 도메인 등) 이유를 함께 적는다.
+export const URL_ATTR_OK = {
+  'core/views.js': [/^esc\(viewUrl\(/], // 업무센터 화면 주소(같은 출처 ?gw-view=)
+  'work/detail-pane.js': [/^esc\(paneHref\)$/, /^esc\(paneUrlSafe\(/], // paneUrlSafe: 같은 출처·https 그룹웨어 하위 도메인·내부 Synap 만 통과(띄우는 자리에서 확인)
+  'schedule/gcal.js': [/^esc\(gcalUrl\(/], // https://calendar.google.com 고정
+  'chat/ui.js': [/^esc\(f\.href\)$/], // 대용량 첨부: 수집기가 https 그룹웨어 하위 도메인만 남긴다
+  'schedule/gsync.js': [/^esc\(["']https:\/\/calendar\.google\.com\//], // 고정 주소 + encodeURIComponent
+};
+// R2(독립 검토 반영): 템플릿을 구문 트리로 읽는다(정규식 안의 // 등에 헷갈리지 않음). 속성 이름 앞은 공백·따옴표여야 한다(data-href 는 제외).
+// 값이 고정 글자로 시작하고 그 글자가 주소 방식(https: 등)이나 /·#·? 로 시작하면 뒤에 끼운 값으로 javascript: 를 만들 수 없으므로 통과.
+const URL_ATTR = /(?:^|[\s"'])(href|src|action|formaction|srcdoc|xlink:href)\s*=\s*(["']?)([^"'\s>]*)$/i;
+export function urlAttributeHoles(parts) {
+  const out = [];
+  for (const p of parts) {
+    let ast;
+    try { ast = parseFragment(p.raw); } catch (e) { out.push({file: p.file, line: 0, expr: '구문을 읽지 못함: ' + e.message}); continue; }
+    walk(ast, n => {
+      if (n.TYPE !== 'TemplateString') return;
+      let text = '';
+      for (const e of n.segments) {
+        if (e.TYPE === 'TemplateSegment') { text += e.raw != null ? e.raw : e.value || ''; continue; }
+        const m = text.match(URL_ATTR);
+        text += '\u0000';
+        if (!m) continue;
+        const prefix = m[3];
+        // 따옴표로 감싼 값이 https://고정호스트/ 나 같은 출처 경로(/x, #, ?)로 시작하면 끼운 값이 주소 방식·호스트를 바꿀 수 없다.
+        const fixed = prefix.split('\u0000')[0] === prefix ? prefix : '';
+        // 고정 앞부분은 목적지만 묶는다. 따옴표를 닫지 못하게 값 자체도 esc()·encodeURIComponent() 를 거쳐야 한다(R2 2차 검토).
+        let printed = ''; try { printed = printCode(e); } catch {}
+        const escaped = /^(esc|escAttr|encodeURIComponent)\(/.test(printed) || e.TYPE === 'Number';
+        if (escaped && m[1].toLowerCase() !== 'srcdoc' && m[2] && fixed && (/^https:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(fixed) || /^\/[^/\\]/.test(fixed) || /^[#?]/.test(fixed))) continue;
+        let expr = '';
+        try { expr = printCode(e); } catch {}
+        if ((URL_ATTR_OK[p.file] || []).some(re => re.test(expr))) continue;
+        out.push({file: p.file, line: e.start ? e.start.line : 0, expr: expr.slice(0, 100)});
+      }
+    });
+  }
   return out;
 }

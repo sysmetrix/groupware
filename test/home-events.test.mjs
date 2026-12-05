@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {defaultDispatch, isRegistered, handlerOf} from './lib/handlers.mjs';
 import {handlerSource} from './lib/handlers.mjs';
+import {OWNERS_SRC} from './lib/storage.mjs';
 
 const events = handlerSource();
 const home = readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8');
@@ -29,7 +30,7 @@ test('home cards reset old filters and open the correct views', () => {
   const S = {filter: {showHidden:true, onlyNew:true}, cal: {offset: -2}};
   const calls = [];
   const context = {HOME_ACTS: {}, S, go: v => calls.push(v), teamCfg: () => S.cal, today: () => '2026-11-14'};
-  vm.createContext(context); vm.runInContext(fn, context);
+  vm.createContext(context); vm.runInContext(OWNERS_SRC + '\n' + fn, context);
   for (const [id, view, level] of [['urgent','today','urgent'],['todo','today','all'],['wait','today','wait']]) {
     context.HOME_ACTS.homeTile(null,id);
     assert.equal(calls.pop(),view); assert.equal(S.filter.level,level);

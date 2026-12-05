@@ -6,10 +6,11 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {minifySafely} from './terser-minify.mjs';
 import {assemble, readSources, EXTRA_MODULES} from './live-build.mjs';
+import {foldGuards} from './lib/guards.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const kb = n => Math.round(n / 102.4) / 10;
-const size = async src => Buffer.byteLength(await minifySafely(assemble(src).bundle));
+const size = async src => Buffer.byteLength(await minifySafely(foldGuards(assemble(src).bundle).code));
 const base = await readSources(root);
 const full = await size(base);
 const rows = [];
