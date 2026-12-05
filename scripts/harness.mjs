@@ -8,6 +8,7 @@ import os from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {graphReport} from './graph.mjs';
+import {areasReport} from './areas.mjs';
 import {checkLiveSyntax, MAX_SHIPPED_BUNDLE_BYTES, EXTRA_MODULES} from './live-build.mjs';
 import {testEnv, verdict} from './lib/test-results.mjs';
 import {wcPartFiles} from './lib/wc-parts.mjs';
@@ -55,6 +56,13 @@ await stage('코드 그래프', async () => {
   ];
   const warns = [...g.handlersNoTrigger.map(a => `화면에서 쓰이지 않는 처리기: ${a}`), ...g.dead.map(d => `죽은 코드 의심: ${d.name}() (${d.file})`)];
   return {fails, warns, info: `모듈 ${g.files.length}, 이벤트 ${g.acts.length}, 처리기 ${g.cases.length}`};
+});
+
+await stage('영역 경계', async () => {
+  // 다른 영역은 src/live/wc/areas.json 의 exports 만 쓴다(R1 4단계). 표: docs/engineering/wc-areas.md
+  const {report, check} = await areasReport();
+  const cross = report.guards.filter(g => g.kind === 'cross-area').length;
+  return {fails: check.fails, warns: check.warns, info: `영역 ${new Set(report.uses.map(u => u.to)).size}, 다른 영역 이름 ${report.uses.length}종, 영역 넘는 가드 ${cross}`};
 });
 
 await stage('이벤트 데이터 계약', async () => {

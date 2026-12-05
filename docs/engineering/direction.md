@@ -214,7 +214,9 @@ v1.23(11/26)에서 v1.70(12/4)까지 9일 동안 96커밋, 47개 버전이 나�
 | 1 | 로컬 서버 도우미(`src/*.mjs`, `public/`, `desktop/`, Python·PowerShell 스크립트, 관련 시험·문서) 보관: `archive/local-server-2026-10` 브랜치로, main에서 뺌. `live-report`는 보고서 파일만 쓰고 데이터셋 내보내기를 뺌. `toDataset` 삭제 | 번들 SHA 동일(`1480e72970a8`), 하네스 통과 | 완료 |
 | 2 | 버전·묶음 이름 시험 29개(`v1xx-`, `wave*-`, `-v15x`)를 영역 이름으로 | 시험 수 동일 | 완료 |
 | 3 | 조각을 영역 폴더 11개로 재배치(67 → 68개, `10-calendar-budget`를 `schedule/calendar`·`budget/budget`로 나눔). 이어 붙이는 순서는 `src/live/wc/manifest.json`, 목록은 `scripts/lib/wc-parts.mjs`로만 읽음 | 번들 SHA 동일(`1480e72970a8`), 하네스 통과 | 완료 |
-| 4 | 의존 드러내기: `defineFeature`/`call()` 등록소, `S` 영역별 조각, 저장소 계층 일원화. 할 일 → 예산 → 일정 → 근태 → 홈 → 결재·메일 → 채팅, L4는 마지막 | 하네스, `visual:snap` 동일 | 대기 |
+| 4a | 의존 드러내기(동작 변경 없음): 영역마다 공개 이름(`src/live/wc/areas.json`)을 정하고, 다른 영역의 비공개 이름을 쓰면 하네스 '영역 경계'가 실패. 영역 사이 의존표·가드 분류는 `docs/engineering/wc-areas.md`(`npm run areas:write`) | 번들 SHA 동일, 하네스 통과 | 완료 |
+| 4b | 뼈대가 기능을 부르는 곳 줄이기: `core/events.js`의 `case` 384개 가운데 기능 영역 것을 영역별 액션 표로 옮김(홈의 `HOME_ACTS` 방식을 일반화). 할 일 → 예산 → 일정 → 근태 → 결재·메일 → 설정 → 채팅, L4는 마지막. 처음 계획한 `defineFeature`/`call()` 등록소는 시험 수백 곳의 모의 객체를 바꿔야 해서 이 방식으로 바꿈 | 하네스, e2e, `visual:snap` 동일 | 샘플(할 일) 승인 대기 |
+| 4c | `S` 영역별 조각, `localStorage` 74곳을 저장소 계층으로 | 하네스, `visual:snap` 동일 | 대기 |
 | 5 | 자동 이스케이프 `html` 템플릿, 영역별 액션 표 | 하네스, `visual:snap` 동일 | 대기 |
 | 6 | 그룹웨어 어댑터(셀렉터·API 경로 한 곳), `briefing.mjs`·`chat.mjs` 영역 분할, `wc.css` 영역 분할 | 번들 SHA 또는 `visual:snap` | 대기 |
 | 7 | 채팅 지연 로딩(별도 서명 묶음) 검토 | L4 독립 검토 | 대기 |
