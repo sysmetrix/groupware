@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import {tdFromGw} from '../src/live/todo-plan.mjs';
+import {handlerSource, defaultDispatch} from './lib/handlers.mjs';
 const src = await fs.readFile(new URL('../src/live/wc/todo/todo.js', import.meta.url), 'utf8');
 const part = (a,b) => src.slice(src.indexOf(a),src.indexOf(b));
 
@@ -203,9 +204,8 @@ test('공통 키 핸들러는 Enter·Escape를 전달하고 한글 조합 중에
 });
 
 test('공통 클릭 이벤트 분기에서 세 편집 액션이 HOME_ACTS에 연결된다', async () => {
-  const events=await fs.readFile(new URL('../src/live/wc/core/events.js',import.meta.url),'utf8');
-  const begin=events.indexOf("      case 'tdSubAdd':"); const end=events.indexOf(' break;',begin);
-  const cases=events.slice(begin,end+7); assert.ok(begin>=0 && end>begin);
+  const events=handlerSource();
+  const cases=defaultDispatch(); assert.ok(cases, 'core/events.js default 가 HOME_ACTS 로 넘긴다');
   const h=editHarness(); h.ctx.el={dataset:{id:'td2'}};
   const dispatch=act=>{h.ctx.act=act; vm.runInContext('(function(){const actEl=el, v="", e={}; switch (act) { '+cases+' }})()',h.ctx);};
   dispatch('tdSubEdit'); assert.equal(h.TD.subEdit.id,'td2'); dispatch('tdSubEditCancel'); assert.equal(h.TD.subEdit,null);

@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {handlerSource} from './lib/handlers.mjs';
 
 const read = n => readFileSync(new URL(`../src/live/wc/${n}`, import.meta.url), 'utf8');
 const search = read('work/search-board.js').split('  // ----- 할 일 보드')[0];
-const events = read('core/events.js');
+const events = handlerSource();
 const handlers = events.slice(events.indexOf("  root.addEventListener('click'"), events.indexOf('  const csvCols')) + events.slice(events.indexOf("  root.addEventListener('input'"), events.indexOf("  root.addEventListener('keydown'"));
 const keys = read('core/timers-keys.js');
 const keyFunction = keys.slice(keys.indexOf('  function handleKey('), keys.indexOf('\n  function ', keys.indexOf('  function handleKey(') + 3));
@@ -15,7 +16,7 @@ function setup() {
   const root = {addEventListener: (name, cb) => { callbacks[name] = cb; }, activeElement:null};
   const FixedDate = class extends Date { constructor(...args) { super(...(args.length ? args : ['2026-11-14T12:00:00'])); } };
   const context = {S, root, Date:FixedDate, AUTO:{running:false}, GW:{searchLabels:{doc:'문서', mail:'메일'}, search:(kw, opts) => new Promise((resolve,reject) => calls.push({kw,opts,resolve,reject}))}, R:{kstNow:d=>({date:[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')})}, $:sel => inputs[sel.replace('#','')] || null, toast:v=>toasts.push(v), render:()=>{}, renderMain:()=>{}, renderPane:()=>{}, esc:String, pgh:()=>'', ic:()=>'', hl:String, ymd8:String, shortWhen:String};
-  vm.createContext(context); vm.runInContext(search + '\n' + handlers + '\n' + keyFunction + '\nthis.api={runSearch,searchMore,vSearch,handleKey};', context);
+  context.HOME_ACTS = {}; vm.createContext(context); vm.runInContext(search + '\n' + handlers + '\n' + keyFunction + '\n' + read('work/actions.js') + '\nthis.api={runSearch,searchMore,vSearch,handleKey};', context);
   const event = t => ({composedPath:()=>[t], stopPropagation(){}, preventDefault(){this.prevented=true;}});
   const click = (act, extra={}) => callbacks.click(event({tagName:'BUTTON',dataset:{act,...extra}}));
   const input = (id,value) => { inputs[id].value = value; callbacks[id==='sq'?'input':'change'](event(inputs[id])); };

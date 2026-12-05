@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {isNoiseMail, extractDeadlineInfo, extractAllDeadlines, analyze, buildAiContext} from '../src/live/briefing.mjs';
 import {gsyncMatch, gsyncNormalizeExisting} from '../src/live/gcal-sync.mjs';
 import {chatSanitizeText} from '../src/live/chat.mjs';
+import {handlerSource} from './lib/handlers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NOW = new Date('2026-11-14T09:00:00+09:00');
@@ -151,7 +152,7 @@ test('v0.58 exhaustive crawl fixes: same-origin GW buttons use openUrl, view clo
     const src = await fs.readFile(path.join(root, 'src/live/wc', f), 'utf8');
     assert.doesNotMatch(src, /target="_blank" rel="noopener">.*?(?:근무시간 현황|그룹웨어 목록|받은메일함|그룹웨어 일정|그룹웨어 자원 화면|예실대비현황)/);
   }
-  const ev = await fs.readFile(path.join(root, 'src/live/wc/core/events.js'), 'utf8');
+  const ev = handlerSource();
   assert.match(ev, /case 'view':\s*closeOverlay\(\);\s*if \(v === 'mail'\) openUnreadMail\(\); else go\(v\);/);
   const calBud = await fs.readFile(path.join(root, 'src/live/wc/budget/budget.js'), 'utf8');
   assert.doesNotMatch(calBud, /#1d2330|#9aa4b2|#e7ebf2/);

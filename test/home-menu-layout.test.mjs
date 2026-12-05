@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as home from '../src/live/home-model.mjs';
+import {handlerSource, isRegistered, defaultDispatch} from './lib/handlers.mjs';
 
 const read = f => readFileSync(new URL('../src/live/' + f, import.meta.url), 'utf8');
 
@@ -47,7 +48,7 @@ test('할 일 한 목록: 출처 눌림 버튼(전체·그룹웨어·개인), �
   assert.match(today, /if \(S\.todoSrc === 'gw' && \(S\.todayTab \|\| 'mine'\) === 'ref'\)/, '부서 참고는 그룹웨어 보기에서만');
   assert.match(read('wc/todo/todo.js'), /typeof todoSrcSeg === 'function' \? `<div class="bar">\$\{todoSrcSeg\(\)\}<\/div>`/);
   assert.match(read('wc/todo/todo-views.js'), /HOME_ACTS\.todoSrc = \(el, v\) => \{\n    if \(v === 'mine'\) \{ go\('mytodo'\); return; \}/);
-  assert.match(read('wc/core/events.js'), /case 'todoSrc': case 'calReserve':/);
+  for (const n of ["todoSrc","calReserve"]) assert.ok(isRegistered(n), n + ' 처리기 등록'); assert.ok(defaultDispatch());
 });
 
 test('메뉴 안 탭: 결재·메일 / 찾기 / 설정 > 구글 연동, 달력 출처는 같은 탭 안 눌림 버튼', () => {
@@ -68,7 +69,7 @@ test('메뉴 안 탭: 결재·메일 / 찾기 / 설정 > 구글 연동, 달력 �
   assert.match(v, /data-act="goApproval" data-v="submitted"/);
   assert.match(v, /data-act="goApproval" data-v="myReceipt"/);
   assert.match(v, /data-act="view" data-v="mail"/);
-  assert.match(read('wc/core/events.js'), /case 'toggleApprovalNav': approvalNavOpen = !approvalNavOpen; renderNav\(\)/);
+  assert.match(handlerSource(), /(?:case 'toggleApprovalNav':|HOME_ACTS\.toggleApprovalNav = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) approvalNavOpen = !approvalNavOpen; renderNav\(\)/);
   assert.match(v, /if \(v === 'approval'\) \{ S\.apTab = 'pending'; S\.apTabPinned = false;/, '처리 대기 탭부터 연다(v1.50)');
 });
 

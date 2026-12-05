@@ -1,0 +1,16 @@
+// GW 비서 · 홈 영역의 화면 처리기 (R1 4b, 2026-12-05). core/events.js 의 case 에서 옮겼다.
+// core/events.js 의 default 가 data-act 이름으로 HOME_ACTS 를 부른다. 처리기는 (el, v, e) 를 받으며, 예전 case 의 break 는 return 이다.
+// Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
+  HOME_ACTS.setTodayTab = (el, v, e) => { S.todayTab = v; S.filter.level = 'all'; renderMain(); };
+  HOME_ACTS.stateFilter = (el, v, e) => { S.filter.level = S.filter.level === v || v === 'all' ? 'all' : v; renderMain(); };
+  HOME_ACTS.multi = (el, v, e) => { {
+        e.stopPropagation();
+        const k = el.dataset.k;
+        if (e.shiftKey && S.lastClickKey) { const q = todayQueue().map(x => x.key); const a = q.indexOf(S.lastClickKey), b = q.indexOf(k); if (a >= 0 && b >= 0) for (const kk of q.slice(Math.min(a, b), Math.max(a, b) + 1)) S.multi.add(kk); }
+        else if (S.multi.has(k)) S.multi.delete(k); else S.multi.add(k);
+        S.lastClickKey = k; refreshQueue(); return;
+      }
+  };
+  HOME_ACTS.batchCsv = (el, v, e) => { const rows = S.a.actions.filter(x => S.multi.has(x.key)); download(`선택항목_${today()}.csv`, R.toCsv(rows, csvCols), 'text/csv;charset=utf-8'); };
+  HOME_ACTS.batchClear = (el, v, e) => { S.multi.clear(); refreshQueue(); };
+  HOME_ACTS.csvQueue = (el, v, e) => { download(`할일목록_${today()}.csv`, R.toCsv(queue(), csvCols), 'text/csv;charset=utf-8'); };

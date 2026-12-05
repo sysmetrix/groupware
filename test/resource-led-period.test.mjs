@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as R from '../src/live/resource-model.mjs';
+import {handlerSource} from './lib/handlers.mjs';
 
 const read = f => readFileSync(new URL('../src/live/' + f, import.meta.url), 'utf8');
 const now = new Date('2026-12-04T05:30:00Z'); // 14:30 KST
@@ -51,12 +52,12 @@ test('수집기: period=true일 때만 날짜가 다른 예약을 올리고, 한
 });
 
 test('화면: LED 패널이면 기간(시작일 시각 ~ 종료일 시각) 칸과 1주·2주·말일까지 단추, 저장은 period로', () => {
-  const ui = read('wc/schedule/resource.js'), ev = read('wc/core/events.js');
+  const ui = read('wc/schedule/resource.js'), ev = handlerSource();
   assert.match(ui, /dfield\('resPSD'/);
   assert.match(ui, /dfield\('resPED'/);
   assert.match(ui, /data-act="resPDur"/);
   assert.match(ui, /read\('span', 'spanErr', q\.date, resShift\(q\.date, 400\)\)/);
   assert.match(ui, /\.\.\.\(period \? \{period: true\} : \{\}\)/);
-  assert.match(ev, /case 'resPDur': resPDur\(el\.dataset\.v\); break;/);
+  assert.match(ev, /(?:case 'resPDur':|HOME_ACTS\.resPDur = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) resPDur\(el\.dataset\.v\); (?:break;|\};)/);
   assert.match(ev, /\/\^resP\(SD\|ED\|ST\|ET\)\$\/\.test\(t\.id \|\| ''\)\) resPChange\(t\.id\)/);
 });

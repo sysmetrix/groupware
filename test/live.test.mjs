@@ -407,7 +407,8 @@ test('work center: every clickable data-act has a handler, CSS is a separate des
   const src = (await fs.readFile(new URL('../src/live/workcenter.browser.js', import.meta.url), 'utf8')) + (await Promise.all(names.map(n => fs.readFile(new URL(n, dir), 'utf8')))).join('\n');
   const css = await fs.readFile(new URL('../src/live/wc.css', import.meta.url), 'utf8');
   const acts = new Set([...src.matchAll(/data-act=\\?"([A-Za-z]+)\\?"/g)].map(m => m[1]));
-  const handled = new Set([...src.matchAll(/case '([A-Za-z]+)'/g)].map(m => m[1]));
+  const handled = new Set([...src.matchAll(/case '([A-Za-z]+)'/g), ...src.matchAll(/HOME_ACTS\.([A-Za-z]+)\s*=(?!=)/g)].map(m => m[1]));
+  assert.match(src, /default: \{ const h = Object\.hasOwn\(HOME_ACTS, act\) \? HOME_ACTS\[act\] : null; if \(typeof h === 'function'\) return h\(actEl, v, e\); break; \}/, 'core/events.js default dispatches own HOME_ACTS functions only');
   const special = new Set(['closeOverlay', 'toastUndo']);
   const missing = [...acts].filter(a => !handled.has(a) && !special.has(a));
   assert.deepEqual(missing, [], `unhandled actions: ${missing.join(', ')}`);
@@ -729,7 +730,7 @@ test('v0.32 usability: mail view does not trigger reply compose', async () => {
   const mailPaneSrc = wc.match(/function\s+mailPane[\s\S]*?\n  \}/)?.[0] || '';
   assert.ok(mailPaneSrc, 'mailPane function must exist');
   assert.doesNotMatch(mailPaneSrc, /url:\s*GW\.links\.compose\('re'/, 'mailPane URL must not be reply compose');
-  assert.match(wc, /case 'mailOpenItem'/, 'mailOpenItem event handler must exist');
+  assert.match(wc, /case 'mailOpenItem'|HOME_ACTS\.mailOpenItem = /, 'mailOpenItem event handler must exist');
 });
 
 

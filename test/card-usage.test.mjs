@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as C from '../src/live/card-usage.mjs';
+import {handlerSource, isRegistered, defaultDispatch} from './lib/handlers.mjs';
 
 const NOW = new Date('2026-11-25T03:00:00Z'); // 2026-11-25(수) 12:00 KST
 const ORIGIN = 'https://gw.bwyf.or.kr';
@@ -188,8 +189,8 @@ test('매출전표 화면: 금액 단추가 그룹웨어 전표 창을 연다', 
   assert.match(frag, /if \(!w\).*팝업이 차단/);
   assert.match(frag, /data-act="cduPrepare"/);
   assert.match(frag, /r\.status !== 'open'/);
-  const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
-  assert.match(events, /case 'cduSlip': case 'cduPrepare':/);
+  const events = handlerSource();
+  for (const n of ["cduSlip","cduPrepare"]) assert.ok(isRegistered(n), n + ' 처리기 등록'); assert.ok(defaultDispatch());
   const expense = readFileSync(new URL('../src/live/wc/budget/expense.js', import.meta.url), 'utf8');
   assert.match(expense, /S\.expSelectedCard = null/);
   assert.match(expense, /selected \? \{\.\.\.selected\} : blankCard\(\)/);

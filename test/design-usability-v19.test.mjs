@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {weeklyDraftPeriod, isNoiseMail} from '../src/live/briefing.mjs';
+import {handlerSource} from './lib/handlers.mjs';
 
 const read = p => readFileSync(new URL('../src/live/' + p, import.meta.url), 'utf8');
 const NOW = new Date('2026-11-21T02:00:00Z'); // 11/21(토) 11:00 KST
@@ -21,7 +22,7 @@ test('주간 초안 기간: 오늘보다 뒤의 날짜는 지난해로 본다(1�
 });
 
 test('머리글 종은 통합알림 팝업을 열고, 숫자도 통합알림의 안 읽음 수다', () => {
-  assert.match(read('wc/core/events.js'), /case 'menuBell': if \(S\.menuOpen === 'bell'\) closeOverlay\(\); else \{ closeOverlay\(\); openMenu\('bell', el\); \}/);
+  assert.match(handlerSource(), /case 'menuBell': if \(S\.menuOpen === 'bell'\) closeOverlay\(\); else \{ closeOverlay\(\); openMenu\('bell', el\); \}/);
   const head = read('wc/core/views.js');
   assert.match(head, /ntfUnread\(\)/);
   assert.doesNotMatch(head, /S\.activity\.filter\(x => x\.at > S\.seenActivity\)/);
@@ -74,7 +75,7 @@ test('v1.10.0: 글자 크기 설정은 화면 전체 배율로, 분할창 끌기
   const css = read('wc.css');
   assert.match(css, /\.wc\[data-fs="xl"\]\{zoom:1\.28\}/);
   assert.match(css, /\.wc\[data-fs\]\{--fs:14px\}/);
-  assert.match(read('wc/core/events.js'), /getComputedStyle\(wcEl\)\.zoom\) \|\| 1;[^\n]*\/ z\)\)/);
+  assert.match(handlerSource(), /getComputedStyle\(wcEl\)\.zoom\) \|\| 1;[^\n]*\/ z\)\)/);
 });
 
 test('v1.10.0: 메뉴로 화면을 바꾸면 포커스를 같은 메뉴에 돌려주고 화면 이름을 읽어 준다', () => {
@@ -239,6 +240,6 @@ test('v1.16.0 유지보수: 자동 업데이트 즉시 적용·짧은 재확인,
 });
 
 test('v1.16.1: 예산 월 필터 해제는 화면의 전체 버튼(ledgerMonth 빈 값)으로, 따로 쓰이지 않던 처리기는 없음', () => {
-  assert.doesNotMatch(read('wc/core/events.js'), /budgetMonthClear/);
+  assert.doesNotMatch(handlerSource(), /budgetMonthClear/);
   assert.match(read('wc/budget/budget.js'), /data-act="ledgerMonth"/);
 });

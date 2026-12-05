@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {handlerSource} from './lib/handlers.mjs';
 const source = readFileSync(new URL('../src/live/wc/attendance/attendance.js', import.meta.url), 'utf8');
-const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
+const events = handlerSource();
 function setup(history) {
   const S = {raw:{data:{attendance:{}, leave:{history}}}, a:{actions:[]}, att:{month:'202611',rows:[],day:''}};
   const {vAttendance} = vm.runInNewContext(source + '\n;({vAttendance})', {S, workHoursView:()=>'', workHoursToDate:()=>null, tip:()=>'', pgh:()=>'', esc:v=>String(v ?? '').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'), ic:()=>'', today:()=> '2026-11-24', R:{kstNow:()=>({y:2026,m:11,d:24}),appInfoLine:()=>''}, fmtDays:v=>v+'일', mins:String, ymd8:v=>String(v ?? ''), myAppInfos:()=>[], WD:[]});
@@ -20,8 +21,8 @@ test('건수 비중과 선택 상태, 선택 유형 기준 최근 5건과 전체
   assert.match(html,/전체 7건 보기/); S.att.histAll=true; html=render(); assert.match(html,/연차 7건 중 7건 표시/); assert.match(html,/최근 5건만 보기/);
   S.att.histKind='반차'; html=render(); assert.match(html,/반차 1건 중 1건 표시/); assert.doesNotMatch(html,/data-act="attHistToggle"/);
   S.att.histKind=''; assert.match(render(),/전체 8건 중 8건 표시/);
-  assert.match(events,/case 'attHistKind': S\.att\.histKind = v; renderMain\(\)/);
-  assert.match(events,/case 'attHistToggle': S\.att\.histAll = !S\.att\.histAll; renderMain\(\)/);
+  assert.match(events,/(?:case 'attHistKind':|HOME_ACTS\.attHistKind = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) S\.att\.histKind = v; renderMain\(\)/);
+  assert.match(events,/(?:case 'attHistToggle':|HOME_ACTS\.attHistToggle = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) S\.att\.histAll = !S\.att\.histAll; renderMain\(\)/);
 });
 test('자료 갱신으로 선택 유형이 없어지면 전체로 돌아가며 빠진 필드와 빈 내역을 구분한다',()=>{
   const {S,render}=setup([item('연차',1)]); S.att.histKind='연차'; S.raw.data.leave.history=[{kind:' ',days:null,title:'<x>'}];
