@@ -53,7 +53,7 @@
       try {
         t0 = Date.now();
         while (Date.now() - t0 < 8000) {
-          const ctrl = d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl;
+          const ctrl = d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl;
           if (ctrl) { const s = String(ctrl.GetFieldText('_F_CONTENTS_') || ''); if (s.trim()) { out.body = s; out.runday = String(ctrl.GetFieldText('doc_runday') || ''); break; } }
           await wait(150);
         }
@@ -188,25 +188,25 @@
     for (let i = 0; i < 120 && S.pane.url === url; i++) {
       const f = $('#frame iframe'); let d = null; try { d = f && f.contentDocument; } catch {}
       if (isGwUpdateScreen(d)) { toast(msgUpd); return null; }
-      const ctrl = d && d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl; let hwpDoc = null; try { hwpDoc = d && d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentDocument; } catch {} draftWatchHuman(d); draftWatchHuman(hwpDoc);
+      const ctrl = d && d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl; let hwpDoc = null; try { hwpDoc = d && d.querySelector(GW_SEL.hwpFrame)?.contentDocument; } catch {} draftWatchHuman(d); draftWatchHuman(hwpDoc);
       let hwpReady = false; try { hwpReady = !!(ctrl && (typeof ctrl.FieldExist === 'function' ? (ctrl.FieldExist('_F_CONTENTS_') || ctrl.FieldExist('doc_name')) : typeof ctrl.GetFieldText === 'function')); } catch {}
-      if (d && d.querySelector('input[placeholder="제목을 입력해주세요"]') && hwpReady) { const snap0 = draftSnap(d, ctrl); await wait(700); if (isGwUpdateScreen(d)) { toast(msgUpd); return null; } draftNoteBase(f, d, hwpDoc, prevWin, snap0, draftSnap(d, ctrl)); return f; }
+      if (d && d.querySelector(GW_SEL.draftTitle) && hwpReady) { const snap0 = draftSnap(d, ctrl); await wait(700); if (isGwUpdateScreen(d)) { toast(msgUpd); return null; } draftNoteBase(f, d, hwpDoc, prevWin, snap0, draftSnap(d, ctrl)); return f; }
       await wait(200);
     }
     return null;
   }
   const draftWatchHuman = doc => { try { if (!doc || doc.__wcHumanWatch) return; doc.__wcHumanWatch = 1; for (const ev of ['input', 'keydown', 'paste', 'drop']) doc.addEventListener(ev, e => { if (e.isTrusted) doc.__wcHuman = 1; }, true); } catch {} };
-  const draftSnap = (d, ctrl) => { try { return JSON.stringify([String(d.querySelector('input[placeholder="제목을 입력해주세요"]')?.value || ''), String(ctrl.GetFieldText('_F_CONTENTS_') || '')]); } catch { return null; } };
+  const draftSnap = (d, ctrl) => { try { return JSON.stringify([String(d.querySelector(GW_SEL.draftTitle)?.value || ''), String(ctrl.GetFieldText('_F_CONTENTS_') || '')]); } catch { return null; } };
   const draftNoteBase = (f, d, hwpDoc, prevWin, snap0, snap1) => { try { const w = f.contentWindow; if (w && w !== prevWin && !w.__wcFilled && !w.__wcBase && !S.pane.dirty && !d.__wcHuman && !(hwpDoc && hwpDoc.__wcHuman) && snap0 && snap0 === snap1) { const [title, body] = JSON.parse(snap1); w.__wcBase = {title, body}; } } catch {} }; // 비서가 새로 연 기안 창의 양식 예시 글(제목·본문)을 __wcBase에 적어 둔다. preflight는 그대로인 예시 글을 '입력한 내용'으로 묻지 않는다. 다시 쓰인 창·비서가 채운 창·사람 입력(isTrusted·S.pane.dirty)이 있었던 창·700ms 사이 바뀐 창에는 적지 않는다(그러면 예전처럼 묻는다).
   const setNative = (w, el, v) => { Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new w.Event('input', {bubbles: true})); el.dispatchEvent(new w.Event('change', {bubbles: true})); };
-  const dlgOf = d => [...d.querySelectorAll('.obtdialog.open, ._isDialog')].pop();
-  const allDlgs = d => [...d.querySelectorAll('.obtdialog.open, ._isDialog')];
+  const dlgOf = d => [...d.querySelectorAll(GW_SEL.dialog)].pop();
+  const allDlgs = d => [...d.querySelectorAll(GW_SEL.dialog)];
   const waitFor = async (pred, ms = 8000, step = 150) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { let r; try { r = pred(); } catch {} if (r) return r; await wait(step); } return null; };
   // 자동 기입 중에는 상신·결재·임시저장·보내기·삭제 같은 비가역 버튼을 코드 레벨에서 막는다
   const DENY_BTN = /^(?:(?:결재\s*상신|결재상신|상신하기|상신|결재|결재요청|승인요청|일괄결재|임시저장|저장|보관|보내기|발송|전송|회수|삭제|삭제하기|폐기|기안|승인|반려|전결|대결|접수|배부|제출|확정|신청완료|추가신청|신청취소|신청|등록)(?:\(\w+\))?|(?:.*(?:결재\s*상신|결재상신|상신하기|임시저장|일괄결재|승인요청|결재요청|신청완료|신청취소|삭제하기|문서발송|전체삭제|최종승인|최종결재|폐기하기|회수하기|반려하기|발송하기|전송하기|제출하기|저장하기).*)|(?:상신|발송|삭제|폐기|회수|반려|제출|승인)\(\d+건?\))$/;
   const AUTO = {running: false, allow: false, blocked: []};
   const denyTextOf = el => {
-    const b = el && el.closest ? (el.closest('button,a,[role=button],.topBtn,.OBTButton,input[type=button],input[type=submit]') || el) : el;
+    const b = el && el.closest ? (el.closest(GW_SEL.clickable) || el) : el;
     if (!b) return '';
     return [b.innerText, b.value, b.getAttribute && b.getAttribute('aria-label'), b.title].map(x => String(x || '').replace(/\s+/g, '')).find(x => x && DENY_BTN.test(x)) || '';
   };
@@ -239,7 +239,7 @@
   const guardLive = guard => !guard || guard();
   async function pickBinder(f, name, guard) {
     const d = f.contentDocument;
-    const inp = d.querySelector('input[placeholder*="기록물철"]');
+    const inp = d.querySelector(GW_SEL.binderInput);
     const btn = inp?.parentElement?.querySelector('button');
     if (!inp || !btn) return {ok: false, detail: '기록물철 입력칸을 찾지 못했습니다'};
     if (!guardLive(guard)) return guardStopped();
@@ -314,7 +314,7 @@
     }
     // 결재자 이름은 화면에서 다시 읽어 대조하지 않으므로, 이름까지 맞다고 말하지 않는다
     // 결재란(본문 서식의 approver1~8 칸)에 실제로 들어간 직위를 다시 읽어 보여 준다
-    const readSeq = () => { const out = []; try { const H = d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1').contentWindow.HwpCtrl; for (let i = 1; i <= 8; i++) { const v = String(H.GetFieldText('approver' + i) || '').trim(); if (v) out.push(v); } } catch {} return out; };
+    const readSeq = () => { const out = []; try { const H = d.querySelector(GW_SEL.hwpFrame).contentWindow.HwpCtrl; for (let i = 1; i <= 8; i++) { const v = String(H.GetFieldText('approver' + i) || '').trim(); if (v) out.push(v); } } catch {} return out; };
     let seq = [];
     if (closed) {
       seq = (await waitFor(() => { if (!guardLive(guard)) return true; const s = readSeq(); return s.length ? s : null; }, 2000)) || [];
@@ -411,7 +411,7 @@
   // 본문: 조직 서식 그대로 줄바꿈하고, 줄이 넘어갈 항목에는 96pt 내어쓰기(문단 모양)를 적용한다
   function putBody(f, body) {
     const d = f.contentDocument;
-    const ctrl = d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl;
+    const ctrl = d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl;
     if (!ctrl) return {ok: false, detail: '한글 에디터를 찾지 못했습니다'};
     // HwpCtrl drops bare LF on input. Its CRLF readback is compared as logical paragraphs.
     ctrl.PutFieldText('_F_CONTENTS_', String(body.text).replace(/\r\n?|\n/g, '\r\n'));
@@ -444,9 +444,9 @@
     if (!d) return '기안 화면이 열려 있지 않습니다.';
     if (typeof isGwUpdateScreen === 'function' && isGwUpdateScreen(d)) return '더존 Amaranth 10 그룹웨어가 업데이트되어 새로고침(F5)이 필요합니다. 먼저 브라우저를 새로고침(F5)한 뒤 다시 실행하세요.';
     if (allDlgs(d).length) return '열려 있는 팝업이 있습니다. 먼저 닫은 뒤 다시 실행하세요.';
-    const ctrl = d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl;
+    const ctrl = d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl;
     if (!ctrl) return '한글 편집기가 아직 준비되지 않았습니다. 잠시 후 다시 시도하세요.';
-    const t = d.querySelector('input[placeholder="제목을 입력해주세요"]'); let body = ''; try { body = String(ctrl.GetFieldText('_F_CONTENTS_') || '').trim(); } catch {}
+    const t = d.querySelector(GW_SEL.draftTitle); let body = ''; try { body = String(ctrl.GetFieldText('_F_CONTENTS_') || '').trim(); } catch {}
     const want = String((spec.body && spec.body.text) || '').replace(/\r\n?/g, '\n').trim();
     // 본문이 이미 있으면 바꿔 넣을 본문이 있든 없든 앱 확인창으로 묻는다(같은 본문을 다시 넣는 경우와 비서가 막 연 양식의 예시 글은 제외, 판단: R.draftOverwriteCheck). 확인창을 보는 동안 내용이 바뀌면 덮어쓰지 않는다.
     const w0 = f.contentWindow || {}, t0 = t ? t.value : '', chk = R.draftOverwriteCheck({curTitle: t0, curBody: body, newTitle: spec.title, newBody: want, filled: !!w0.__wcFilled, base: S.pane && S.pane.dirty ? null : (w0.__wcBase || null)}); if (!chk.ask) return '';
@@ -480,13 +480,13 @@
     };
     try {
     await run('제목', async () => {
-      const inp = d.querySelector('input[placeholder="제목을 입력해주세요"]');
+      const inp = d.querySelector(GW_SEL.draftTitle);
       try { inp.focus(); } catch {}
       setNative(w, inp, spec.title);
       try { inp.blur(); inp.dispatchEvent(new w.FocusEvent('focusout', {bubbles: true})); } catch {}
       await wait(300);
       if (!live()) return {ok: false, detail: '계정 또는 기안 화면이 변경되어 중단했습니다'};
-      let hwpTitle = ''; try { const ctrl = d.querySelector('iframe[src*="hwpBuild"], #formCtrl_1').contentWindow.HwpCtrl; ctrl.PutFieldText('doc_name', spec.title); for (let i = 0; i < 10; i++) { hwpTitle = String((await ctrl.GetFieldText('doc_name')) || '').trim(); if (hwpTitle === spec.title) break; await wait(250); } } catch {}
+      let hwpTitle = ''; try { const ctrl = d.querySelector(GW_SEL.hwpFrame).contentWindow.HwpCtrl; ctrl.PutFieldText('doc_name', spec.title); for (let i = 0; i < 10; i++) { hwpTitle = String((await ctrl.GetFieldText('doc_name')) || '').trim(); if (hwpTitle === spec.title) break; await wait(250); } } catch {}
       const ok = inp.value === spec.title && hwpTitle === spec.title;
       return {ok, detail: ok ? '화면 제목과 한글 제목 일치' : '화면 제목 또는 한글 제목 불일치 · 직접 확인 필요'};
     });

@@ -9,6 +9,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {graphReport} from './graph.mjs';
 import {loadWc, actHandlers} from './lib/wc-analyze.mjs';
+import {unescapedHoles, unescapedAssignments} from './lib/wc-escape.mjs';
 import {areasReport} from './areas.mjs';
 import {checkLiveSyntax, MAX_SHIPPED_BUNDLE_BYTES, EXTRA_MODULES} from './live-build.mjs';
 import {testEnv, verdict} from './lib/test-results.mjs';
@@ -196,7 +197,15 @@ await stage('안전 규칙', async () => {
   // 글자 크기 12px 미만 금지 (접근성)
   const css = await read('src/live/wc.css');
   for (const x of css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)) if (+x[1] < BUDGET.minFontPx) { fails.push(`글자 크기 ${x[1]}px < ${BUDGET.minFontPx}px`); break; }
-  return {fails, warns, info: `읽기 전용 주소 ${eps.length}개, 외부 호스트 ${hosts.size}개`};
+  // R1 5단계: 그룹웨어에서 온 글자(제목·이름·본문 등)는 esc() 를 거쳐 HTML 에 넣는다(scripts/lib/wc-escape.mjs).
+  const {parts: escParts} = await loadWc(root);
+  for (const x of [...unescapedHoles(escParts), ...unescapedAssignments(escParts)]) fails.push(`그룹웨어 글자를 이스케이프 없이 HTML 에 넣음: ${x.file}:${x.line} ${x.expr}`);
+  // R1 6단계: core/gw-dom.js 의 GW_SEL 에 모은 그룹웨어 셀렉터는 다른 조각에 문자열로 다시 적지 않는다.
+  const gwDom = escParts.find(p => p.file === 'core/gw-dom.js');
+  const gwSel = gwDom ? [...gwDom.raw.matchAll(/^\s*(\w+): '([^']+)'/gm)].map(m => [m[1], m[2]]) : [];
+  if (!gwSel.length) fails.push('core/gw-dom.js 의 GW_SEL 을 읽지 못함');
+  for (const p of escParts) if (p !== gwDom) for (const [k, v] of gwSel) if (p.raw.includes("'" + v + "'") || p.raw.includes('"' + v + '"')) fails.push(`그룹웨어 셀렉터를 다시 적음: ${p.file} → GW_SEL.${k} 를 쓰세요`);
+  return {fails, warns, info: `읽기 전용 주소 ${eps.length}개, 외부 호스트 ${hosts.size}개, HTML 이스케이프 검사`};
 });
 
 await stage('비밀·개인정보', async () => {

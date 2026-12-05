@@ -26,7 +26,7 @@
     const live = () => receiptRun === run && !interrupted && f?.isConnected && $('#frame iframe') === f && f.contentDocument === d && f.contentWindow === w && S.pane.url === url && S.sel?.kind === 'myReceipt' && S.sel.docId === docId && owner === currentKey && owner === getUserKey();
     const check = () => { if (!live()) throw new Error('화면·계정이 바뀌었거나 직접 조작하여 중단했습니다'); };
     const one = (root, selector, label) => { const a = [...root.querySelectorAll(selector)].filter(e => visible(e) && (!label || text(e) === label)); return a.length === 1 ? a[0] : null; };
-    const dialog = title => { const a = [...d.querySelectorAll('.dialog_content')].filter(e => visible(e) && one(e, 'h1', title)); return a.length === 1 ? a[0] : null; };
+    const dialog = title => { const a = [...d.querySelectorAll(GW_SEL.dialogContent)].filter(e => visible(e) && one(e, 'h1', title)); return a.length === 1 ? a[0] : null; };
     const field = (dlg, label) => { const th = one(dlg, 'th', label); const td = th?.nextElementSibling; const inp = td && one(td, 'input'); const btn = td && one(td, 'button'); return inp && btn ? {inp, btn} : null; };
     const press = el => { check(); for (const type of ['mousedown', 'mouseup', 'click']) { check(); el.dispatchEvent(new w.MouseEvent(type, {bubbles: true, cancelable: true, view: w, button: 0})); } };
     const observe = async (fn, timeout = 5000) => { const x = await waitFor(() => { check(); return fn(); }, timeout); check(); return x; };

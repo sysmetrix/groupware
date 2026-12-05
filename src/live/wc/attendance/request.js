@@ -317,7 +317,7 @@
   async function attPickBinder(pd, inp, name, vis, assertLive, parentName = '근무상황부', beforeApply = () => {}) {
     const text = el => String(el?.innerText ?? el?.textContent ?? '').trim();
     const dialogOf = () => {
-      const candidates = [...pd.querySelectorAll('.dialog_content')].map(content => content.parentElement).filter(outer => outer && vis(outer) && outer.querySelector('.dialog_data') && [...outer.querySelectorAll('h1')].some(h => vis(h) && text(h) === '기록물철선택'));
+      const candidates = [...pd.querySelectorAll(GW_SEL.dialogContent)].map(content => content.parentElement).filter(outer => outer && vis(outer) && outer.querySelector('.dialog_data') && [...outer.querySelectorAll('h1')].some(h => vis(h) && text(h) === '기록물철선택'));
       return candidates.length === 1 ? candidates[0] : null;
     };
     const dialog = await waitFor(() => { assertLive(); return dialogOf(); }, 5000);
@@ -413,7 +413,7 @@
     const selectedChoice = b => !!(b && !b.disabled && (b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-checked') === 'true' || /(?:^|\s)OBTButtonGroup_focus__[\w-]+(?:\s|$)/.test(String(b.className || '')) || /(?:^|[ _-])(selected|active|checked|on)(?:$|[ _-])/i.test(String(b.className || '')) || b.querySelector('input:checked')));
     const rowInputs = (label, sel = 'input:not([type=radio]):not([type=checkbox]):not([type=hidden]):not([type=button]), textarea') => { const lab = leaf(d, label); if (!lab) return []; const lq = lab.getBoundingClientRect(), cy = lq.top + lq.height / 2; return [...d.querySelectorAll(sel)].filter(vis).filter(i => { const q = i.getBoundingClientRect(); return Math.abs(q.top + q.height / 2 - cy) < 16 && q.left > lq.right - 2; }).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left); };
     const type = async (el, v, enter = false) => { el.focus(); if (el.select) el.select(); d.execCommand('insertText', false, v); await wait(40); if (enter) { el.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true})); await wait(40); } el.blur(); el.dispatchEvent(new w.FocusEvent('focusout', {bubbles: true})); await wait(60); };
-    const infoDlgs = () => [...d.querySelectorAll('.obtdialog.open, ._isDialog')].filter(x => vis(x) && /중복근태|참고사항/.test(x.innerText || '') && [...x.querySelectorAll('button')].some(b => vis(b) && (b.innerText || '').trim() === '확인'));
+    const infoDlgs = () => [...d.querySelectorAll(GW_SEL.dialog)].filter(x => vis(x) && /중복근태|참고사항/.test(x.innerText || '') && [...x.querySelectorAll('button')].some(b => vis(b) && (b.innerText || '').trim() === '확인'));
     const dismissInfo = async () => { let seen = ''; for (let k = 0; k < 3; k++) { const x = infoDlgs().pop(); if (!x) break; seen = seen || (x.innerText || '').replace(/\s+/g, ' '); const ok = [...x.querySelectorAll('button')].find(b => vis(b) && (b.innerText || '').trim() === '확인'); if (!ok) break; ok.click(); await waitFor(() => !infoDlgs().includes(x), 800, 40); } return seen; };
     const dupOf = txt => { const m = txt.match(/결재상태\s+([\s\S]*?)\s+grid table indicator/); return m ? m[1].replace(/근무일자 신청시간 사원 근태항목 제목 결재상태/g, '').trim().slice(0, 120) : ''; };
     // 종류를 고르거나 날짜를 바꾸면 그룹웨어가 중복근태 안내창을 늦게 띄운다 → 닫고 나서 넣고, 안 들어갔으면 한 번 더
@@ -531,11 +531,11 @@
       step('전자결재 팝업', popupOpened, popupOpened ? '팝업을 열었습니다. 최종 결재는 직접 하세요' : '팝업을 감지하지 못했습니다. 팝업 차단 여부와 열린 창을 확인하세요. 중복 방지를 위해 다시 누르지 않았습니다', 1);
       if (!popupOpened) throw new Error('전자결재 팝업 미감지');
       let pd = null;
-      await waitFor(() => { try { if (!pop.closed && pop.document && pop.document.querySelector('input[placeholder*="기록물철"]')) { pd = pop.document; return true; } } catch {} return false; }, 10000, 60);
+      await waitFor(() => { try { if (!pop.closed && pop.document && pop.document.querySelector(GW_SEL.binderInput)) { pd = pop.document; return true; } } catch {} return false; }, 10000, 60);
       if (!pd) throw new Error('팝업의 기록물철 입력칸을 확인하지 못했습니다. 열린 팝업에서 직접 선택하세요');
       installGuard(pop);
       assertLive();
-      const inp = pd.querySelector('input[placeholder*="기록물철"]'), pick = inp.parentElement?.querySelector('button');
+      const inp = pd.querySelector(GW_SEL.binderInput), pick = inp.parentElement?.querySelector('button');
       if (!pick) throw new Error('기록물철 선택 버튼을 찾지 못했습니다');
       pick.click();
       binderVerified = await attPickBinder(pd, inp, spec.binder, vis, assertLive);

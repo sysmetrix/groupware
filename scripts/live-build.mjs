@@ -411,7 +411,7 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
   if (!wcCssSlim.includes(':host{all:initial}') || workcenter.includes(CSS_MARK)) throw new Error('wc.css was not inlined');
   // R1 6단계: 순수 모듈끼리는 Node(시험·스크립트)용으로 './이름.mjs' 에서 이름을 import 할 수 있다. 번들에서는 모두 한 범위로 이어 붙으므로 그 줄을 지운다.
   // 그 밖의 import(외부 패키지, 기본 내보내기, 다른 폴더)는 여전히 막는다.
-  briefingSrc = briefingSrc.replace(/^import\s*\{[^}]*\}\s*from\s*'\.\/[\w-]+\.mjs';[ \t]*$/gm, '');
+  briefingSrc = briefingSrc.replace(/^import[ \t]*\{[^}\n]*\}[ \t]*from[ \t]*'\.\/[\w-]+\.mjs';[ \t]*$/gm, ''); // 한 줄짜리 이름 import 만(독립 검토 반영)
   if (/^\s*import\s/m.test(briefingSrc)) throw new Error('briefing.mjs must stay dependency-free to be bundled.');
   const briefing = briefingSrc.replace(/^export\s+\*\s+from\s+['"][^'"]+['"];?\s*$/gm, '').replace(/^export\s+(?=(async\s+)?function|const|let|class)/gm, '');
   const exported = [...briefingSrc.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z0-9_]+)/gm)].map(m => m[1]);

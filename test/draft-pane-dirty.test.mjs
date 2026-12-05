@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {GW_SEL_SRC} from './lib/storage.mjs';
 const detail = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
 const draft = readFileSync(new URL('../src/live/wc/drafting/draft-engine.js', import.meta.url), 'utf8');
 const chunk = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
@@ -13,7 +14,7 @@ function dirtyHarness() {
   const frame = {isConnected: true, contentDocument: doc};
   const S = {pane: {url: '/draft', dirty: false}};
   let confirms = 0;
-  const api = runInNewContext(chunk(detail, '  function markPaneDirty', '  // 메일 쓰기') + chunk(detail, '  function leavePane()', '  // After the user') + ';({watchDirty,leavePane,markPaneDirty})', {S, $: s => s === '#dirtyNote' ? note : frame, setInterval: () => 1, clearInterval() {}, confirm: () => { confirms++; return false; }});
+  const api = runInNewContext(GW_SEL_SRC + chunk(detail, '  function markPaneDirty', '  // 메일 쓰기') + chunk(detail, '  function leavePane()', '  // After the user') + ';({watchDirty,leavePane,markPaneDirty})', {S, $: s => s === '#dirtyNote' ? note : frame, setInterval: () => 1, clearInterval() {}, confirm: () => { confirms++; return false; }});
   api.watchDirty(frame, '/draft');
   return {api, S, frame, input, listeners, note, setHwp: v => hwp = v, confirms: () => confirms};
 }
@@ -39,7 +40,7 @@ test('programmatic autofill explicitly marks dirty and ignores stale frames', ()
 function mailHarness() {
   const pending = [], S = {apEpoch: 1, sel: null};
   const ctx = {S, currentKey: 'a', GW: {mailDetail: () => new Promise((resolve, reject) => pending.push({resolve, reject}))}, renderPane() {}};
-  const fn = runInNewContext(chunk(detail, '  async function loadMailDetail', '  // The groupware') + ';loadMailDetail', ctx);
+  const fn = runInNewContext(GW_SEL_SRC + chunk(detail, '  async function loadMailDetail', '  // The groupware') + ';loadMailDetail', ctx);
   return {ctx, S, pending, load: fn};
 }
 test('detail epoch invalidation releases busy without swallowing the response', async () => {
@@ -64,7 +65,7 @@ function fillHarness(confirmValue, failDialog = false) {
   const frame = {isConnected: true, contentDocument: doc, contentWindow: {}}, AUTO = {};
   let dialogCalls = 0;
   const ctx = {S, currentKey: 'a', getUserKey: () => 'a', preflight: () => '', confirm: () => confirmValue, installGuard() {}, AUTO, window: {addEventListener() {}}, setTimeout() {}, allDlgs: () => {if (failDialog && ++dialogCalls === 1) throw new Error('dialog failed'); return [];}, markPaneDirty: () => {S.pane.dirty = true;}, setNative: (w, el, v) => el.value = v, wait: async () => {}, setRadioByLabel: (d, v) => {calls.push(v); return true;}, pickBinder: async (f, v) => {calls.push(v); return {ok: true};}, applyMyApprovalLine: async () => ({ok: true}), btnIn() {}};
-  const fill = runInNewContext(chunk(draft, '  async function fillDraft', '  function showDraftReport') + ';fillDraft', ctx);
+  const fill = runInNewContext(GW_SEL_SRC + chunk(draft, '  async function fillDraft', '  function showDraftReport') + ';fillDraft', ctx);
   return {S, calls, frame, AUTO, fill};
 }
 test('unconfirmed inferred classifications and binder are never applied', async () => {

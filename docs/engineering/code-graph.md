@@ -7,6 +7,7 @@
 ```mermaid
 flowchart LR
   mcore_storage_js["core/storage<br/>378줄"]
+  mcore_gw_dom_js["core/gw-dom<br/>14줄"]
   mcore_shell_js["core/shell<br/>164줄"]
   mcore_data_js["core/data<br/>191줄"]
   mcore_timers_keys_js["core/timers-keys<br/>154줄"]
@@ -612,6 +613,7 @@ flowchart LR
 | 파일 | 줄 | 정의 |
 |---|---|---|
 | core/storage.js | 378 | 57 |
+| core/gw-dom.js | 14 | 1 |
 | core/shell.js | 164 | 20 |
 | core/data.js | 191 | 25 |
 | core/timers-keys.js | 154 | 10 |

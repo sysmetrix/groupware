@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {GW_SEL_SRC} from './lib/storage.mjs';
 const src = readFileSync(new URL('../src/live/wc/attendance/request.js', import.meta.url), 'utf8');
 const start = src.indexOf('  async function attPickBinder('), end = src.indexOf('  async function fillAttendanceForm(', start);
-const run = vm.runInNewContext('(' + src.slice(start, end).trim() + ')', {waitFor: async fn => { for (let i=0;i<5;i++) { const result=fn(); if (result) return result; } return null; }});
+const run = vm.runInNewContext(GW_SEL_SRC + '\n(' + src.slice(start, end).trim() + ')', {waitFor: async fn => { for (let i=0;i<5;i++) { const result=fn(); if (result) return result; } return null; }});
 const target = '근무상황부(전략기획부)';
 function fixture(opts = {}) {
   let expanded = !opts.collapsed, selected = '', applied = 0, clicks = 0, closed = false;

@@ -83,7 +83,7 @@ ${x ? `<div class="state"><span class="bdg ${st}">${STATE_NAME[st]}</span>${x.he
       const values = [...doc.querySelectorAll('input,textarea,select,[contenteditable="true"]')]
         .filter(el => !['hidden', 'password', 'button', 'submit'].includes(el.type))
         .map(el => [el.type, el.value, el.checked, el.isContentEditable ? el.innerHTML : null]);
-      try { const ctrl = doc.querySelector('iframe[src*="hwpBuild"], #formCtrl_1')?.contentWindow?.HwpCtrl;
+      try { const ctrl = doc.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl;
         if (ctrl) values.push(['hwp', String(ctrl.GetFieldText('_F_CONTENTS_') || '')]);
       } catch {}
       return JSON.stringify(values);

@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
+import {GW_SEL_SRC} from './lib/storage.mjs';
 
 const chrome = [process.env.CHROME_PATH, 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => p && existsSync(p));
 const src = readFileSync(new URL('../src/live/wc/attendance/request.js', import.meta.url), 'utf8');
@@ -16,6 +17,7 @@ test('실제 DOM에서 비동기 트리 로딩, 확장, 중복과 선택 반영�
     const html = `<!doctype html><meta charset="utf-8"><body><pre id="result">pending</pre><script>
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const waitFor = async (pred, ms = 8000, step = 150) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const r = pred(); if (r) return r; await wait(step); } return null; };
+${GW_SEL_SRC}
 ${src.slice(start, end)}
 const name = '근무상황부(전략기획부)';
 async function scenario(mode) {

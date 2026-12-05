@@ -2,6 +2,7 @@
   "note": "화면 조각을 이어 붙이는 순서. 빌드(scripts/live-build.mjs)는 이 순서대로 boot() 안에 붙인다. 순서를 바꾸면 TDZ·이름 겹침이 생길 수 있으니 번들 SHA와 하네스로 확인한다. R1 3단계(2026-12-05)에서 예전 파일명 순서를 그대로 옮겼다.",
   "parts": [
     "core/storage.js",
+    "core/gw-dom.js",
     "core/shell.js",
     "core/data.js",
     "core/timers-keys.js",
