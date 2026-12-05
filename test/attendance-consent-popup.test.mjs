@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const src = readFileSync(new URL('../src/live/wc/27-attendance-request.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/live/wc/attendance/request.js', import.meta.url), 'utf8');
 const code = src.slice(src.indexOf('  async function attCapturePopup('), src.indexOf('  // 실제 선택창은'));
 const visible = () => ({width: 10, height: 10});
 async function run(kind) {

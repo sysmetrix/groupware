@@ -49,15 +49,15 @@ test('v1.65: 근무함/근무 안 함을 고른 날은 지문 확인 항목에�
   assert.equal(attendanceAnomalies(days, {now, apps: [app()], me: '7', resolved: {20261120: 'none'}}).length, 0);
   assert.equal(attendanceAnomalies(days, {now, apps: [app()], me: '7', resolved: {20261121: 'onsite'}}).length, 1);
   assert.match(read('briefing.mjs'), /resolved: otMarks/);
-  assert.match(read('wc/03-data.js'), /otMarks: S\.settings\.whMarks\}/);
-  const hs = read('wc/14-hide-snooze-undo-to-do.js');
+  assert.match(read('wc/core/data.js'), /otMarks: S\.settings\.whMarks\}/);
+  const hs = read('wc/todo/hide-snooze-undo.js');
   assert.match(hs, /if \(m\[d\] !== 'none'\) m\[d\] = 'onsite'/, '완료 처리는 근무함');
   assert.match(hs, /whm: \{\.\.\.\(\(S\.settings && S\.settings\.whMarks\) \|\| \{\}\)\}/, '되돌리기에 표시도 포함');
-  assert.match(read('wc/60-work-hours.js'), /if \(S\.raw && typeof reanalyze === 'function'\) reanalyze\(\);/, '주차별 근무시간에서 고르면 할 일도 다시 계산');
+  assert.match(read('wc/attendance/work-hours.js'), /if \(S\.raw && typeof reanalyze === 'function'\) reanalyze\(\);/, '주차별 근무시간에서 고르면 할 일도 다시 계산');
 });
 
 test('근태 화면: 출퇴근 기록 없는 보통 날은 표시하지 않고, 확인 기준을 화면에 밝힌다', () => {
-  const att = read('wc/11-attendance.js');
+  const att = read('wc/attendance/attendance.js');
   assert.doesNotMatch(att, /'출퇴근 기록 없음'/);
   assert.match(att, /평일 시간외는 퇴근 지문만 확인합니다/);
   assert.match(att, /\(bad\.get\(d8\)\.missing \|\| \['퇴근'\]\)\.join\('·'\) \+ ' 지문 확인 필요'/);
@@ -66,17 +66,17 @@ test('근태 화면: 출퇴근 기록 없는 보통 날은 표시하지 않고, 
 });
 
 test('실시간 표시: 30초 주기로 하루 띠·근태 줄·오늘 근태를 다시 센다', () => {
-  const hv = read('wc/29-home-view.js');
+  const hv = read('wc/home/home-view.js');
   assert.match(hv, /function homeLiveTick\(\)/);
   assert.match(hv, /<div id="hmRailBox">\$\{homeRailHtml\(d, dayInfo\)\}<\/div>/);
   assert.match(hv, /data-live="att"/);
   assert.match(hv, /!\(a && box\.contains\(a\)\)/, '키보드 포커스가 띠 안에 있으면 그 주기는 건너뛴다');
-  assert.match(read('wc/39-motion.js'), /if \(typeof homeLiveTick === 'function'\) homeLiveTick\(\);/);
+  assert.match(read('wc/core/motion.js'), /if \(typeof homeLiveTick === 'function'\) homeLiveTick\(\);/);
 });
 
 test('홈 대화 칸: 늘어나는 상자 안에서 눌려 사라지지 않게 높이를 준다', () => {
   const css = read('wc.css');
   assert.match(css, /\.wc \.hm3 #chLog\{flex:none;height:auto;min-height:0;max-height:none\}/);
   assert.match(css, /\.wc \.hm3 #chLog:has\(\.ch-msg:not\(\.ch-brief\)\)\{height:clamp\(280px,calc\(100vh - 420px\),560px\);overflow-y:auto\}/);
-  assert.match(read('wc/30-chat-ui.js'), /sec\.contains\(root\.activeElement\)[^\n]*scrollIntoView\(\{block: 'nearest'\}\)/);
+  assert.match(read('wc/chat/ui.js'), /sec\.contains\(root\.activeElement\)[^\n]*scrollIntoView\(\{block: 'nearest'\}\)/);
 });

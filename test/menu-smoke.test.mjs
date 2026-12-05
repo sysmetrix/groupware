@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const scriptPath = path.join(root, 'scripts', '90-menu-smoke.browser.js');
-const viewsPath = path.join(root, 'src', 'live', 'wc', '05-views.js');
+const viewsPath = path.join(root, 'src', 'live', 'wc', 'core/views.js');
 // v1.23: 홈 다음에 핵심 4(할 일·일정·예약·근태·연차·예산 집행), 그 뒤에 문서·소통(결재·메일·찾기·보고)과 설정. 배열 순서 = Alt+숫자 순서.
 const sidebar = ['home', 'today', 'calendar', 'attendance', 'budget', 'approval', 'search', 'report', 'settings'];
 const subtabs = ['mail', 'notifications', 'mytodo', 'board', 'resource', 'gcal', 'gsync', 'docs', 'people', 'overview'];

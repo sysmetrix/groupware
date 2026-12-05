@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const read = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
-const pane = read('13-detail-pane.js');
+const pane = read('work/detail-pane.js');
 const pick = (src, name) => { const i = src.indexOf(`function ${name}(`); let d = 0; for (let k = src.indexOf('{', i); k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && --d === 0) return src.slice(i, k + 1); } throw new Error(name); };
 
 test('readMarkOk asks by default and skips the question when turned off', () => {
@@ -23,7 +23,7 @@ test('readMarkOk asks by default and skips the question when turned off', () => 
 test('every unread-open path goes through readMarkOk and the setting is saved and reset', () => {
   assert.doesNotMatch(pane, /confirm\('아직 (읽지 않은|열람하지 않은)/);
   assert.equal(pane.split("(typeof readMarkOk === 'function' ? readMarkOk : confirm)(").length - 1, 4); // 처리 창 1 + 메일 1 + 새 창 2(조각을 따로 떼어 시험해도 깨지지 않게 감쌈)
-  const set = read('12-report-settings.js');
+  const set = read('settings/report-settings.js');
   assert.match(set, /sw\('readMarkConfirm', st\.readMarkConfirm !== false/);
   assert.match(set, /const allowed = \[[^\]]*'readMarkConfirm'/);
   assert.match(set, /SETTINGS_RESET_KEYS = \[[^\]]*'readMarkConfirm'/);

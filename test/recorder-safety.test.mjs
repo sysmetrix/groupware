@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const source = fs.readFileSync(new URL('../src/live/wc/20-recorder.js', import.meta.url), 'utf8');
+const source = fs.readFileSync(new URL('../src/live/wc/safety/recorder.js', import.meta.url), 'utf8');
 const start = source.indexOf('  function createPlayer('), end = source.indexOf('  // ---------- 기록기 화면', start);
 assert.ok(start >= 0 && end > start);
 function setup() {

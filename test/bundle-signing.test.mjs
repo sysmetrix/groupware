@@ -19,8 +19,8 @@ test('P2-1: ECDSA P-256 서명 생성 및 WebCrypto 검증(정상 통과 · 변�
   assert.equal(await verifyBundle(sample, '', publicKeyJwk), false, '빈 서명 차단');
 });
 
-test('P2-1: MOUNT_JS와 21-governance.js에 ECDSA 서명 검증이 연동되어 있다', async () => {
-  const gov = await read('src/live/wc/21-governance.js');
+test('P2-1: MOUNT_JS와 safety/governance.js에 ECDSA 서명 검증이 연동되어 있다', async () => {
+  const gov = await read('src/live/wc/safety/governance.js');
   const pages = await read('.github/workflows/pages.yml');
   const quick = await read('scripts/quick-install-page.mjs');
   assert.match(MOUNT_JS, /function verifySig\(s, sig\)/);

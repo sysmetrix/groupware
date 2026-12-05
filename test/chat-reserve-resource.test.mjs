@@ -7,8 +7,8 @@ import vm from 'node:vm';
 import * as B from '../src/live/briefing.mjs';
 import * as CU from '../src/live/chat-understand.mjs';
 
-const source = await readFile(new URL('../src/live/wc/33-chat-tools-act.js', import.meta.url), 'utf8');
-const res24 = await readFile(new URL('../src/live/wc/24-resource.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../src/live/wc/chat/tools-act.js', import.meta.url), 'utf8');
+const res24 = await readFile(new URL('../src/live/wc/schedule/resource.js', import.meta.url), 'utf8');
 const DATE = '2099-03-10', D8 = '20990310';
 // 지어낸 자원 목록(둘러보기 자료와 같은 모양)
 const LIST = [
@@ -272,7 +272,7 @@ test('관리자 설정으로 꺼져 있으면 준비도 확정도 하지 않는�
   assert.equal((await s.run({kind: 'car'})).ok, false);
 });
 
-// 자원 예약 화면(24-resource.js resBook)을 실제로 돌려 같은 자원·시간에 보내는 값과 결과 판정을 비교한다.
+// 자원 예약 화면(schedule/resource.js resBook)을 실제로 돌려 같은 자원·시간에 보내는 값과 결과 판정을 비교한다.
 async function book24(r, title, out) {
   const sent = [], S = {view: 'other', userKey: 'u1'};
   const GW = {
@@ -288,7 +288,7 @@ async function book24(r, title, out) {
   return {sent: J(sent), ok: !!s.done, unsure: !s.done && !!s.check && /저장 여부 미확인/.test(s.check.errors[0])};
 }
 
-test('확정 요청 값과 결과 판정이 자원 예약 화면(24-resource.js resBook)과 같다', async () => {
+test('확정 요청 값과 결과 판정이 자원 예약 화면(schedule/resource.js resBook)과 같다', async () => {
   const car = LIST[3];
   const cases = [{ok: true}, {ok: true, needsApproval: true}, {ok: false}, null, {ok: true, verifiedAfterTimeout: true}, {ok: true, verifiedAfterTimeout: true, identityVerified: true},
     Object.assign(new Error('응답이 늦었습니다'), {code: 'TIMEOUT'}), Object.assign(new Error('모름'), {code: 'UNKNOWN'})];

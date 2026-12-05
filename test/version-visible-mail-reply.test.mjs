@@ -25,18 +25,18 @@ const PLAIN = 'https://gw.example/#popup?MicroModuleCode=mail&callComp=UDAP001&m
 // ---------- version is always on screen ----------
 test('side menu and launcher button carry the installed version, header keeps only the clean brand and AI action', () => {
   // header keeps only clean title without cluttering version chip
-  assert.doesNotMatch(read('02-shell.js'), /id="verChip"/);
-  assert.match(read('02-shell.js'), /data-act="openCmd"[^>]*>.*AI 지시<\/button>/);
-  const views = read('05-views.js');
+  assert.doesNotMatch(read('core/shell.js'), /id="verChip"/);
+  assert.match(read('core/shell.js'), /data-act="openCmd"[^>]*>.*AI 지시<\/button>/);
+  const views = read('core/views.js');
   assert.match(views, /class="navver \$\{v\.state\}"/);
   assert.match(views, /<span class="v" title="설치된 버전">v\$\{esc\(VERSION\)\}<\/span>/);
-  const events = read('16-events.js');
+  const events = read('core/events.js');
   assert.match(events, /case 'openCmd': openCommandConsole\(\); break;/);
 });
 
 function versionEnv({VERSION = '0.52.0', up = null, updateCheck = true, settings = {}} = {}) {
   const g = {VERSION, S: {settings}, store: {get: () => up}, allowed: f => f !== 'updateCheck' || updateCheck, R: {compareVersions: cmp}, esc, hhmm: () => '09:10'};
-  return {api: run(g, [pick('05-views.js', 'function versionInfo(')], '({versionInfo})')};
+  return {api: run(g, [pick('core/views.js', 'function versionInfo(')], '({versionInfo})')};
 }
 
 test('version info tells latest / newer release / not checked / check disabled apart', () => {
@@ -65,7 +65,7 @@ test('update check never reports "최신" when it could not check, and stays on 
   const make = (result, fromLog) => {
     const g = {VERSION: '0.52.0', S: {paletteOpen: false}, R: {compareVersions: cmp}, checkUpdate: spy(async () => result), renderHead: spy(), renderNav: spy(), toast: spy(), openChangelog: spy(), closeOverlay: spy(), drawDiag: spy(),
       $: sel => (/업데이트 내역/.test(sel) && fromLog ? {} : null)};
-    return {g, fn: run(g, [pick('21-governance.js', 'async function govUpdate(')], 'govUpdate')};
+    return {g, fn: run(g, [pick('safety/governance.js', 'async function govUpdate(')], 'govUpdate')};
   };
   const off = make(null, false); await off.fn();
   assert.match(off.g.toast.calls[0][0], /꺼져 있어 확인하지 않았습니다/);
@@ -79,12 +79,12 @@ test('update check never reports "최신" when it could not check, and stays on 
   const newer = make({latest: '0.53.0'}, false); await newer.fn();
   assert.match(newer.g.toast.calls[0][0], /새 버전 v0\.53\.0/);
   for (const t of [off, fail]) assert.doesNotMatch(t.g.toast.calls[0][0], /최신 버전입니다/);
-  const gov = read('21-governance.js');
+  const gov = read('safety/governance.js');
   assert.match(gov, /Date\.now\(\) - cached\.at < 3 \* 60e3 && R\.compareVersions\(cached\.latest, VERSION\) >= 0/); // hourly, and re-check right after an update
 });
 
 // ---------- mail: read view vs compose ----------
-const MAILREF = [pick('13-detail-pane.js', 'const isMailCompose ='), pick('13-detail-pane.js', 'function paneMailRef(')];
+const MAILREF = [pick('work/detail-pane.js', 'const isMailCompose ='), pick('work/detail-pane.js', 'function paneMailRef(')];
 const mailEnv = (over = {}) => ({S: {sel: null, pane: {url: ''}}, findMail: (box, uid) => (uid === '7' ? {uid: '7', box: 'INBOX', subject: '자료 요청', seen: true} : undefined), selectedAction: () => null, ...over});
 
 test('isMailCompose separates the compose screen from the mail read view', () => {
@@ -112,7 +112,7 @@ test('paneMailRef resolves the mail from a list pick, a to-do and a search resul
 });
 
 test('reply-template bar: opens the reply first on the read view, hidden when there is nothing to reply to', () => {
-  const bar = (url, sel) => { const g = mailEnv({ic: () => '', esc}); g.S.pane.url = url; g.S.sel = sel; return run(g, [...MAILREF, pick('13b-mail-compose.js', 'function autoFillBar(')], 'autoFillBar')(); };
+  const bar = (url, sel) => { const g = mailEnv({ic: () => '', esc}); g.S.pane.url = url; g.S.sel = sel; return run(g, [...MAILREF, pick('work/mail-compose.js', 'function autoFillBar(')], 'autoFillBar')(); };
   const picked = {type: 'mail', box: 'INBOX', uid: '7'};
   assert.match(bar(READ, picked), /답장 화면을 열고 회신문 넣기:/);
   assert.match(bar(READ, picked), /data-act="autoFillMail" data-v="confirm"/);
@@ -127,7 +127,7 @@ function frameEnv(url = READ) {
   const win = {open: spy(() => 'native-window'), close: spy()};
   const f = {contentWindow: win, isConnected: true};
   const g = {S: {pane: {url, dirty: true, expanded: true}}, location: {origin: 'https://gw.example'}, openUrl: spy(() => true), toast: spy(), render: spy(), refresh: spy(), recorder: null, setTimeout: fn => { fn(); return 0; }};
-  run(g, [MAILREF[0], pick('13-detail-pane.js', 'function hookFrameWindow(')], 'hookFrameWindow')(f, url);
+  run(g, [MAILREF[0], pick('work/detail-pane.js', 'function hookFrameWindow(')], 'hookFrameWindow')(f, url);
   return {g, f, win};
 }
 
@@ -148,7 +148,7 @@ test('other popups keep the groupware behaviour, and a stale frame is left alone
   const win = {open: original, close: spy()};
   const f = {contentWindow: win, isConnected: true};
   const g = {...a.g, openUrl: spy(() => true), toast: spy()};
-  const hook = run(g, [MAILREF[0], pick('13-detail-pane.js', 'function hookFrameWindow(')], 'hookFrameWindow');
+  const hook = run(g, [MAILREF[0], pick('work/detail-pane.js', 'function hookFrameWindow(')], 'hookFrameWindow');
   hook(f, READ);
   assert.equal(win.open('/#popup?MicroModuleCode=ea&callComp=UBAP001&diKeyCode=1', '', ''), 'native-window'); // 결재 문서 팝업
   assert.equal(win.open('https://example.org/', '_blank'), 'native-window');
@@ -174,7 +174,7 @@ test('when the embedded groupware screen closes itself the pane closes and the l
 });
 
 // ---------- mail: template buttons work from the read view ----------
-const FILL = [...MAILREF, pick('13b-mail-compose.js', 'function mailEditorBody('), pick('13b-mail-compose.js', 'async function waitMailEditorSettled('), pick('13b-mail-compose.js', 'async function autoFillMail('), pick('13b-mail-compose.js', 'async function autoFillMailRun(')];
+const FILL = [...MAILREF, pick('work/mail-compose.js', 'function mailEditorBody('), pick('work/mail-compose.js', 'async function waitMailEditorSettled('), pick('work/mail-compose.js', 'async function autoFillMail('), pick('work/mail-compose.js', 'async function autoFillMailRun(')];
 
 function editorBody(text = '원문 인용') {
   const body = {isContentEditable: true, innerHTML: `<p>${text}</p>`, innerText: text, tpl: null, events: 0,
@@ -231,17 +231,17 @@ test('with no list selection the title comes from the reply subject, never an em
 
 // ---------- other repaired buttons ----------
 test('google tabs are opened without noopener so a real block is told apart from success', () => {
-  const gcal = read('28-gcal.js'), gsync = read('34-gsync.js');
+  const gcal = read('schedule/gcal.js'), gsync = read('schedule/gsync.js');
   assert.doesNotMatch(gcal + gsync, /window\.open\([^)]*'noopener'\)/);
   const g = {window: {open: spy(() => ({opener: {}}))}, toast: spy()};
-  const open = run(g, [pick('28-gcal.js', 'const openExternalTab =')], 'openExternalTab');
+  const open = run(g, [pick('schedule/gcal.js', 'const openExternalTab =')], 'openExternalTab');
   assert.equal(open('https://calendar.google.com/'), true);
   g.window.open = spy(() => null);
   assert.equal(open('https://calendar.google.com/'), false);
 });
 
 test('chat cards do not claim a form was opened when it was cancelled or failed', () => {
-  const source = read('33-chat-tools-act.js');
+  const source = read('chat/tools-act.js');
   const start = source.indexOf('  const chatAttResult =');
   const end = source.indexOf('\n  function chatDateWarn', start);
   assert.ok(start >= 0 && end > start);
@@ -252,7 +252,7 @@ test('chat cards do not claim a form was opened when it was cancelled or failed'
   assert.match(res('휴가 신청서', {status: 'partial'}).text, /신청완료는 누르지 않았습니다/);
   assert.match(res('휴가 신청서', {status: 'partial', submitAttempted: true}).text, /중복 신청 전에/);
   assert.equal(res('휴가 신청서', {status: 'success'}).ok, true);
-  const act = read('33-chat-tools-act.js');
+  const act = read('chat/tools-act.js');
   assert.doesNotMatch(act, /return \{ok: true, text: '(출장 |시간외 )?신청서 준비 창을 열었습니다/);
   assert.match(act, /if \(r !== 'filled' && r !== 'opened'\) return \{ok: false/);
   assert.match(act, /time: tripTime\}/); // the spoken trip time reaches the form
@@ -260,12 +260,12 @@ test('chat cards do not claim a form was opened when it was cancelled or failed'
 });
 
 test('AI request uses a fresh abort signal per model so a timeout can move on to the next model', () => {
-  const eng = read('31-chat-engine.js');
+  const eng = read('chat/engine.js');
   assert.match(eng, /const mc = new AbortController\(\);/);
   assert.match(eng, /signal: mc\.signal/);
   assert.doesNotMatch(eng, /setTimeout\(\(\) => ctl\.abort\(\), 25000\)/);
 });
 
 test('attendance request started from the calendar keeps the picked day', () => {
-  assert.match(read('27-attendance-request.js'), /const d0 = attYmd\(preset\.date\) \|\| selDate \|\| pickedDay \|\| (wkNext \|\| )?today/);
+  assert.match(read('attendance/request.js'), /const d0 = attYmd\(preset\.date\) \|\| selDate \|\| pickedDay \|\| (wkNext \|\| )?today/);
 });

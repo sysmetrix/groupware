@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const read = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
-const keys = read('04-timers-keys.js');
+const keys = read('core/timers-keys.js');
 const code = keys.slice(keys.indexOf('  let pendingIdleAt = 0;'), keys.indexOf('  const pendingTimer ='));
 
 function setup({busy = false} = {}) {
@@ -65,8 +65,8 @@ test('다른 탭에서 바뀐 상태로 미뤄졌으면 반영할 때 다시 분
 });
 
 test('지금 반영 버튼과 종료 정리가 같은 경로를 쓴다', () => {
-  assert.match(read('16-events.js'), /case 'applyRefresh': applyPendingRefresh\(\); break;/);
-  assert.match(read('17-lifecycle.js'), /clearInterval\(pendingTimer\)/);
-  assert.match(read('01-storage.js'), /S\.pendingRefresh = true; S\.pendingReanalyze = true;/);
-  assert.match(read('05-views.js'), /작업을 마치면 알아서 반영합니다/);
+  assert.match(read('core/events.js'), /case 'applyRefresh': applyPendingRefresh\(\); break;/);
+  assert.match(read('core/lifecycle.js'), /clearInterval\(pendingTimer\)/);
+  assert.match(read('core/storage.js'), /S\.pendingRefresh = true; S\.pendingReanalyze = true;/);
+  assert.match(read('core/views.js'), /작업을 마치면 알아서 반영합니다/);
 });

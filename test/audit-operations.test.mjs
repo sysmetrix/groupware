@@ -14,7 +14,7 @@ const use = (name, names, globals) => vm.runInNewContext(`${source(name)}\n;({${
 test('attendance separates checks, original record and monthly export', () => {
   const S = {raw:{data:{attendance:{requestUrl:'/apply'}}}, a:{actions:[{type:'attendance', ref:{date:'20261102'}}]},
     att:{month:'202611', rows:[{date:'20261102', result:'정상'}], day:'20261102'}};
-  const {vAttendance} = use('11-attendance', 'vAttendance', {S, today:()=> '2026-11-24',
+  const {vAttendance} = use('attendance/attendance', 'vAttendance', {S, today:()=> '2026-11-24',
     R:{kstNow:()=> ({y:2026,m:11,d:24}), appInfoLine:()=> ''}, hm4:String, fmtDays:String, mins:String,
     ymd8:String, workHoursView:()=>'', workHoursToDate:()=>null, tip:t=>t, myAppInfos:()=> [], WD:[], actionRow:()=> '<button data-act="markDone">완료 처리</button>'});
   const html = vAttendance();
@@ -30,7 +30,7 @@ test('attendance separates checks, original record and monthly export', () => {
 test('recent alert copy is contextual and a cancelled open leaves read state alone', () => {
   let accept = false;
   const writes = [];
-  const {NTF, vNotifications, notificationsSearch, openNotification} = use('38-notifications-people', 'NTF,vNotifications,notificationsSearch,openNotification', {
+  const {NTF, vNotifications, notificationsSearch, openNotification} = use('work/notifications-people', 'NTF,vNotifications,notificationsSearch,openNotification', {
     S:{view:'notifications'}, URL, location:{href:'https://gw.example/'}, openUrl:()=> accept,
     GW:{readAlert:async id => writes.push(id)}, $:()=> ({value:'계약'}), renderMain:()=> {},
   });
@@ -52,7 +52,7 @@ test('recent alert copy is contextual and a cancelled open leaves read state alo
 });
 
 test('people distinguish global name search from filtering fetched rows', () => {
-  const {PEOPLE, vPeople} = use('38-notifications-people', 'PEOPLE,vPeople', {});
+  const {PEOPLE, vPeople} = use('work/notifications-people', 'PEOPLE,vPeople', {});
   PEOPLE.items = [{name:'김하나', tel:'0123'}];
   let html = vPeople();
   assert.match(html, /for="peopleQuery">그룹웨어 전체에서 직원 이름 검색/);
@@ -68,7 +68,7 @@ test('people distinguish global name search from filtering fetched rows', () => 
 test('settings label the allowlisted file and keep destructive actions behind confirmation', async () => {
   const S = {settings:{theme:'dark', budget:[], ai:{key:'not-exported'}, todos:['not-exported']}};
   const downloads = [], prompts = [];
-  const {vSettings, settingsExport, settingsImport} = use('12-report-settings', 'vSettings,settingsExport,settingsImport', {
+  const {vSettings, settingsExport, settingsImport} = use('settings/report-settings', 'vSettings,settingsExport,settingsImport', {
     S, window:{}, document:{documentElement:{dataset:{}}}, localStorage:{getItem:()=> null,length:0},
     getPrefix:()=> 'me:', rel:()=> ({mute:[],mine:[]}), VERSION:'1.0', GW:{readOnlyEndpoints:()=> []},
     R:{setxBuild,setxFileName,setxParse}, download:(...v)=> downloads.push(v), toast:()=> {},
@@ -79,7 +79,7 @@ test('settings label the allowlisted file and keep destructive actions behind co
   assert.match(html, /자료 백업이 아닙니다/);
   assert.match(html, /data-act="setExport">설정만 내보내기 \(JSON\)/);
   assert.match(html, /<section aria-label="위험 구역">(?:(?!<\/section>).)*data-act="resetAll"/s);
-  assert.match(source('16-events'), /case 'resetAll':[\s\S]*?confirm\(/);
+  assert.match(source('core/events'), /case 'resetAll':[\s\S]*?confirm\(/);
   settingsExport();
   assert.deepEqual(JSON.parse(downloads[0][1]).settings, {theme:'dark', budget:[]});
   await settingsImport({files:[{size:500, text:async ()=> setxBuild({theme:'light'})}]});

@@ -1,9 +1,9 @@
 // Wave 3 안전·정직성 회귀 검증:
 // 1) 수집기 쓰기 요청 발송 후 통신 오류(Failed to fetch·NetworkError·Load failed·AbortError·ECONNRESET·502/503/504·TIMEOUT) → UNKNOWN 분리
-// 2) 51-todo.js UNKNOWN 미확인 안내 (저장/삭제 실패 단정 금지)
-// 3) 19-draft-engine.js showDraftReport 본문·기록물철 실패 시 승계 안내 제거, 초안 틀 전용 기안은 노트 보존
-// 4) 19-draft-engine.js openResultPlanPicker 캐시 즉시 렌더·덮개 가드·스크롤 보존·실패/미확인 범위 표시
-// 5) 19b-payment-goods.js payForm option 하드코딩 색상 제거
+// 2) todo/todo.js UNKNOWN 미확인 안내 (저장/삭제 실패 단정 금지)
+// 3) drafting/draft-engine.js showDraftReport 본문·기록물철 실패 시 승계 안내 제거, 초안 틀 전용 기안은 노트 보존
+// 4) drafting/draft-engine.js openResultPlanPicker 캐시 즉시 렌더·덮개 가드·스크롤 보존·실패/미확인 범위 표시
+// 5) drafting/payment-goods.js payForm option 하드코딩 색상 제거
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -154,10 +154,10 @@ test('수집기 todoCreate·todoUpdate·todoSetProgress·todoSetImportance·todo
   }
 });
 
-// ---------- 2. 51-todo.js UNKNOWN 미확인 안내 ----------
+// ---------- 2. todo/todo.js UNKNOWN 미확인 안내 ----------
 // 날짜는 실제 시계와 겹치지 않게 먼 미래로 고정한다(오늘 마감 알림이 끼어들지 않도록).
-test('51-todo.js: UNKNOWN 오류 시 저장·삭제 실패로 단정하지 않고 새로 읽은 목록 확인을 안내한다', async () => {
-  const src = read('wc/51-todo.js');
+test('todo/todo.js: UNKNOWN 오류 시 저장·삭제 실패로 단정하지 않고 새로 읽은 목록 확인을 안내한다', async () => {
+  const src = read('wc/todo/todo.js');
   const EXPECTED = '통신 오류 또는 응답 지연으로 반영됐는지 확인하지 못했습니다. 새로 읽은 목록을 먼저 확인해 주세요.';
 
   function makeTodoEnv(gwOverrides = {}) {
@@ -240,7 +240,7 @@ test('51-todo.js: UNKNOWN 오류 시 저장·삭제 실패로 단정하지 않�
 
 // ---------- 3. showDraftReport 본문·기록물철 실패 시 오해 소지 노트 제거 ----------
 const GUARD = (() => {
-  const s = read('wc/15-overlays-palette-help-menus.js');
+  const s = read('wc/core/overlays.js');
   return s.slice(s.indexOf('  let ovMarkSeq'), s.indexOf('  const fontStep'));
 })();
 
@@ -257,7 +257,7 @@ function fakeOverlay() {
 }
 
 test('showDraftReport: 본문 실패 시 승계 노트를 결과 창과 작업 내역에서 모두 제거하고, 본문 없는 기안은 노트를 유지한다', () => {
-  const s = read('wc/19-draft-engine.js');
+  const s = read('wc/drafting/draft-engine.js');
   const part = s.slice(s.indexOf('  function showDraftReport'), s.indexOf('  // ---------- 결과보고: 계획서를 이어받아 작성'));
   const runReport = () => {
     const overlay = fakeOverlay(), logged = [], toasts = [];
@@ -313,7 +313,7 @@ test('showDraftReport: 본문 실패 시 승계 노트를 결과 창과 작업 �
 
 // ---------- 4. openResultPlanPicker(v1.28.2 진행률 + 정직성) 즉시 렌더·닫기 보호·목록 실패 표시 ----------
 function pickerSetup({docs = {}, gatedVal = false} = {}) {
-  const s = read('wc/19-draft-engine.js');
+  const s = read('wc/drafting/draft-engine.js');
   const part = s.slice(s.indexOf('  // ---------- 결과보고 대상(미작성 계획서) 선별'), s.indexOf('  // ---------- 새 기안 창 열기 / 채우기'));
   let html = '', listEl = null, progEl = null;
   const nodes = {};
@@ -416,9 +416,9 @@ test('openResultPlanPicker: 확인 중·목록 실패·미확인 문서가 있�
   assert.match(h3.overlay.list.innerHTML, /일부 문서 2건은 읽지 못했습니다/);
 });
 
-// ---------- 5. 19b-payment-goods.js option 하드코딩 색상 제거 ----------
-test('19b-payment-goods.js: payForm 근거 계획서 option에 하드코딩 색상(color:#111)이 없다', () => {
-  const s = read('wc/19b-payment-goods.js');
+// ---------- 5. drafting/payment-goods.js option 하드코딩 색상 제거 ----------
+test('drafting/payment-goods.js: payForm 근거 계획서 option에 하드코딩 색상(color:#111)이 없다', () => {
+  const s = read('wc/drafting/payment-goods.js');
   assert.doesNotMatch(s, /style="color:#111"/);
   const from = s.indexOf('  const ownDocs'), to = s.indexOf('  // 근거 계획서를 바꾸면');
   const overlay = fakeOverlay();
@@ -439,7 +439,7 @@ test('19b-payment-goods.js: payForm 근거 계획서 option에 하드코딩 색�
 
 // ---------- 6. R3 검토 반영: todoBulkSave·체크리스트·todoSetRate UNKNOWN 중복 방지 ----------
 test('R3: todoBulkSave·todoCreate 체크리스트·todoSetRate는 UNKNOWN을 확정 실패로 단정하거나 입력칸에 남겨 재전송을 유도하지 않는다', async () => {
-  const s51 = read('wc/51-todo.js'), s55 = read('wc/55-todo-views.js');
+  const s51 = read('wc/todo/todo.js'), s55 = read('wc/todo/todo-views.js');
   // 1) 체크리스트 줄 UNKNOWN 분리
   {
     let n = 0;

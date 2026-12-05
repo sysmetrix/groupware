@@ -6,9 +6,9 @@ import {usageBump, usageSummary, usageReport} from '../src/live/usage.mjs';
 
 const read = p => fs.readFile(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('P1-1: 22-expense.js가 결의 전 법인카드·세금계산서 원클릭 불러오기를 제공하고 16-events에 등록되어 있다', async () => {
-  const exp = await read('src/live/wc/22-expense.js');
-  const ev = await read('src/live/wc/16-events.js');
+test('P1-1: budget/expense.js가 결의 전 법인카드·세금계산서 원클릭 불러오기를 제공하고 16-events에 등록되어 있다', async () => {
+  const exp = await read('src/live/wc/budget/expense.js');
+  const ev = await read('src/live/wc/core/events.js');
   assert.match(exp, /function expImportCard/);
   assert.match(exp, /function expImportEtax/);
   assert.match(exp, /async function expLoadEvidence/);
@@ -17,9 +17,9 @@ test('P1-1: 22-expense.js가 결의 전 법인카드·세금계산서 원클릭 
   assert.match(ev, /case 'expLoadEvidence':/);
 });
 
-test('P1-2: 19b-payment-goods.js가 최근 5분 캐시 및 강제 재확인(payHubRefresh)을 지원한다', async () => {
-  const src = await read('src/live/wc/19b-payment-goods.js');
-  const ev = await read('src/live/wc/16-events.js');
+test('P1-2: drafting/payment-goods.js가 최근 5분 캐시 및 강제 재확인(payHubRefresh)을 지원한다', async () => {
+  const src = await read('src/live/wc/drafting/payment-goods.js');
+  const ev = await read('src/live/wc/core/events.js');
   assert.match(src, /let payHubSyncAt = 0/);
   assert.match(src, /async function openPaymentHub\(force = false, selectedCard = null\)/);
   assert.match(src, /data-act="payHubRefresh"/);
@@ -27,8 +27,8 @@ test('P1-2: 19b-payment-goods.js가 최근 5분 캐시 및 강제 재확인(payH
 });
 
 test('P1-3: 근태 채팅은 인자가 충분해도 기록물철 선택을 위해 입력창을 표시한다', async () => {
-  const act = await read('src/live/wc/33-chat-tools-act.js');
-  const att = await read('src/live/wc/27-attendance-request.js');
+  const act = await read('src/live/wc/chat/tools-act.js');
+  const att = await read('src/live/wc/attendance/request.js');
   assert.match(act, /skipModal: true/);
   assert.match(act, /skipModal: !!\(place && reason\)/);
   assert.match(att, /const spec = await askAttendance\(st, model\)/);
@@ -37,9 +37,9 @@ test('P1-3: 근태 채팅은 인자가 충분해도 기록물철 선택을 위�
 
 test('P1-4: AI_SYSTEM 간접 인젝션 방어, 23-ai 미리보기 마스킹 일치, 31-chat-engine historySafe 복구', async () => {
   assert.match(AI_SYSTEM, /단순 자료로만 취급/);
-  const ai = await read('src/live/wc/23-ai.js');
+  const ai = await read('src/live/wc/chat/ai.js');
   assert.match(ai, /typeof R\.chatSanitizeText === 'function' \? R\.chatSanitizeText\(aiContext\(\), 3500\)/);
-  const eng = await read('src/live/wc/31-chat-engine.js');
+  const eng = await read('src/live/wc/chat/engine.js');
   assert.match(eng, /'get_budget', 'get_work_hours'/);
   assert.match(eng, /CHAT_LLM_SUMMARY\.has\(it\.tool\) && typeof res\.llm === 'string'\)\)\) \{ ai\.historySafe = true; ai\.historyText =/);
   assert.match(eng, /if \(m\.historyText\) m = \{text: m\.historyText\};/);
@@ -47,7 +47,7 @@ test('P1-4: AI_SYSTEM 간접 인젝션 방어, 23-ai 미리보기 마스킹 일�
 
 test('P1-5: 760px 분할 창 헤더 반응형 및 vMyTodo 상시 힌트 툴팁 통합', async () => {
   const css = await read('src/live/wc.css');
-  const todo = await read('src/live/wc/51-todo.js');
+  const todo = await read('src/live/wc/todo/todo.js');
   assert.match(css, /@media\(max-width:900px\)\{.*openCmd/);
   assert.doesNotMatch(todo, /<p class="muted td-hint">날짜를 쓰지 않으면/);
   assert.match(todo, /title="날짜를 쓰지 않으면/);

@@ -10,6 +10,7 @@ import {fileURLToPath} from 'node:url';
 import {graphReport} from './graph.mjs';
 import {checkLiveSyntax, MAX_SHIPPED_BUNDLE_BYTES, EXTRA_MODULES} from './live-build.mjs';
 import {testEnv, verdict} from './lib/test-results.mjs';
+import {wcPartFiles} from './lib/wc-parts.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = new Set(process.argv.slice(2));
@@ -58,10 +59,9 @@ await stage('코드 그래프', async () => {
 
 await stage('이벤트 데이터 계약', async () => {
   // 처리기가 el.dataset.X 를 읽으면, 그 data-act 를 만드는 모든 템플릿 태그에 data-X 가 있어야 한다(없으면 클릭 시 undefined).
-  const dir = path.join(root, 'src', 'live', 'wc');
-  const files = (await fs.readdir(dir)).filter(n => n.endsWith('.js')).sort();
-  const srcs = {}; for (const n of files) srcs[n] = await fs.readFile(path.join(dir, n), 'utf8');
-  const ev = srcs[files.find(n => n.includes('events'))];
+  const files = await wcPartFiles(root);
+  const srcs = {}; for (const p of files) srcs[p.file] = await fs.readFile(p.path, 'utf8');
+  const ev = srcs['core/events.js'];
   const all = Object.values(srcs).join('\n');
   const fails = [], warns = [];
   const re = /case '([\w-]+)':((?:\s*case '[\w-]+':)*)([^]*?)(?=\n\s*case '|\n\s*default:)/g;
@@ -125,8 +125,8 @@ if (!FAST) {
       const bm = await fs.readFile(path.join(outA, 'bookmarklet.txt'));
       const bmKB = Math.round(bm.length / 1024);
       if (bmKB > 1900) fails.push(`설치 북마클릿 ${bmKB}KB > 한도 1900KB`);
-      for (const f of (await fs.readdir(path.join(root, 'src', 'live', 'wc'))).filter(n => n.endsWith('.js'))) {
-        const lines = (await fs.readFile(path.join(root, 'src', 'live', 'wc', f), 'utf8')).split('\n').length;
+      for (const {file: f, path: fp} of await wcPartFiles(root)) {
+        const lines = (await fs.readFile(fp, 'utf8')).split('\n').length;
         if (lines > BUDGET.wcFileLines) warns.push(`${f} ${lines}줄 (분리 권장, 기준 ${BUDGET.wcFileLines})`);
       }
       const ver = f => fs.readFile(path.join(root, f), 'utf8').then(t => (t.match(/const VERSION = '([\d.]+)'/) || [])[1]);
@@ -169,19 +169,19 @@ await stage('안전 규칙', async () => {
   if (!/loginUserTodoOwnerYn !== 'Y' \|\| String\(d\.ownerEmpSeq\) !== String\(ctx\.empSeq\)/.test(fnBody('todoAssigned'))) fails.push('todoAssigned가 담당자를 확인하지 않음');
   if (!/async function todoDelete\([^)]*\) \{\n\s*if \(!\(navigator\.userActivation/.test(col)) fails.push('todoDelete가 사용자 동작 확인 없이 실행될 수 있음');
   for (const m of col.matchAll(/transport\(\s*(TODO_P \+ '[^']+'|'[^']+')/g)) { const p = m[1].replace(/TODO_P \+ '([^']+)'/, '/kiss/APIHandler/$1').replace(/'/g, ''); if (/prj001A0[12379]/.test(p)) fails.push('ToDo 쓰기 주소를 todoWrite 밖에서 부름: ' + p); }
-  const eng = await read('src/live/wc/19-draft-engine.js');
+  const eng = await read('src/live/wc/drafting/draft-engine.js');
   const deny = (eng.match(/const DENY_BTN = .*/) || [''])[0];
   for (const w of ['상신', '결재', '임시저장', '삭제', '발송']) if (!deny.includes(w)) fails.push(`비가역 버튼 차단 목록에 '${w}' 없음`);
-  const rec = await read('src/live/wc/20-recorder.js');
+  const rec = await read('src/live/wc/safety/recorder.js');
   const rd = (rec.match(/const REC_DANGER = .*/) || [''])[0];
   for (const w of ['상신', '결재', '삭제', '발송']) if (!rd.includes(w)) fails.push(`기록기 위험 버튼 목록에 '${w}' 없음`);
   if (!/recorderPlayConfirm/.test(await read('src/live/briefing.mjs') + await read('src/live/governance-model.mjs'))) fails.push('기록기 재생 확인 정책 누락');
   // 라이브 코드의 모든 외부 호스트: 허용 목록만
   const hosts = new Set();
-  for (const f of ['src/live/collector.browser.js', 'src/live/workcenter.browser.js', ...(await fs.readdir(path.join(root, 'src/live/wc'))).map(n => 'src/live/wc/' + n)]) {
+  for (const f of ['src/live/collector.browser.js', 'src/live/workcenter.browser.js', ...(await wcPartFiles(root)).map(p => 'src/live/wc/' + p.file)]) {
     for (const x of (await read(f)).matchAll(/https?:\/\/([\w.-]+)/g)) hosts.add(x[1]);
   }
-  const okHosts = /^(gw\.bwyf\.or\.kr|api\.github\.com|github\.com|www\.w3\.org|localhost|127\.0\.0\.1|generativelanguage\.googleapis\.com|aistudio\.google\.com|calendar\.google\.com|sysmetrix\.github\.io|cdn\.jsdelivr\.net)$/; // cdn.jsdelivr.net: Pretendard 글꼴 파일만 받는다(02-shell.js, 자료 전송 없음)
+  const okHosts = /^(gw\.bwyf\.or\.kr|api\.github\.com|github\.com|www\.w3\.org|localhost|127\.0\.0\.1|generativelanguage\.googleapis\.com|aistudio\.google\.com|calendar\.google\.com|sysmetrix\.github\.io|cdn\.jsdelivr\.net)$/; // cdn.jsdelivr.net: Pretendard 글꼴 파일만 받는다(core/shell.js, 자료 전송 없음)
   for (const h of hosts) if (!okHosts.test(h)) warns.push(`허용 목록에 없는 외부 주소: ${h}`);
   // 글자 크기 12px 미만 금지 (접근성)
   const css = await read('src/live/wc.css');

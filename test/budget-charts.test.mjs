@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import vm from 'node:vm';
-const src=readFileSync(new URL('../src/live/wc/10-calendar-budget.js',import.meta.url),'utf8');
+const src=readFileSync(new URL('../src/live/wc/budget/budget.js',import.meta.url),'utf8');
 const fragment=src.slice(src.indexOf('    const monthChart ='),src.indexOf('    const lrows ='));
 function charts(count=14, chartSort='executed', months=null){
  const leaves=Array.from({length:count},(_,i)=>({name:'같은 이름',code:'A',rate:i===0?150:i,executed:i*100,balance:100-i}));

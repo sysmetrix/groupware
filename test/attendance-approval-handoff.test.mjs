@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const src = readFileSync(new URL('../src/live/wc/27-attendance-request.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/live/wc/attendance/request.js', import.meta.url), 'utf8');
 const tail = src.slice(src.indexOf('    const bad = steps.filter(s => !s.ok).length, fill'), src.indexOf('    return out;\n  }') + '    return out;'.length);
 function finish(steps) {
   const ctx = {ATT_FORM: {leave:'휴가'}, logActionRecord: x => x, overlayYield: () => true, hm: () => '', S: {}, $: () => ({}), esc: String, ic: () => ''};

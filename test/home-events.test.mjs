@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const events = readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
-const home = readFileSync(new URL('../src/live/wc/29-home-view.js', import.meta.url), 'utf8');
+const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
+const home = readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8');
 test('home and chat actions dispatch to their own registered handlers, not document search', () => {
   const switchBody = events.match(/switch \(act\) \{([\s\S]*?)\n    \}\n  \}\);/)[1];
   const grouped = [...switchBody.matchAll(/((?:\s*case '[^']+':)+)\s*([^\n]*?break;)/g)];

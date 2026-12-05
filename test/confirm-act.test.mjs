@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const read = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
-const ov = read('15-overlays-palette-help-menus.js');
+const ov = read('core/overlays.js');
 const pick = (src, name) => { const i = src.indexOf(`function ${name}(`); let d = 0; for (let k = src.indexOf('{', i); k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && --d === 0) return src.slice(i, k + 1); } throw new Error(name); };
 
 test('confirmAct uses the in-app dialog on the page and the browser dialog inside an overlay', async () => {
@@ -25,6 +25,6 @@ test('the dialog keeps line breaks, names its action and is announced as an aler
   assert.match(body, /aria-describedby="cfMsg"/);
   assert.match(body, /white-space:pre-line/);
   assert.match(body, /\$\('#cfNo'\)\?\.focus\(\)/); // 취소에 먼저 포커스
-  const ev = read('16-events.js');
+  const ev = read('core/events.js');
   for (const label of ['미리보기 캐시 지우기', '다른 계정 자료 지우기', '내 자료 모두 지우기', '이전 초안으로 바꾸기', '작업 기록 지우기']) assert.ok(ev.includes(`cAct(el, '${label}'`), label);
 });

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {purgeExpired} from '../src/live/briefing.mjs';
-const gov = readFileSync(new URL('../src/live/wc/21-governance.js', import.meta.url), 'utf8');
-const events = readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
+const gov = readFileSync(new URL('../src/live/wc/safety/governance.js', import.meta.url), 'utf8');
+const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
 
 test('IndexedDB patterns에 보존기간을 적용하고 만료 자료만 정리한다', () => {
   const fn = gov.slice(gov.indexOf('  function govPurge()'), gov.indexOf('  // ---------- 감사 기록'));

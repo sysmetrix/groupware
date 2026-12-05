@@ -31,7 +31,7 @@ test('analyzer finds undefined calls and bad R./GW. contracts, and ignores decla
 test('analyzer links data-act to handlers and reports orphans', () => {
   const tpl = "  function v() { return `<button data-act=\"go\">a</button><button data-act=\"lost\">b</button>`; }\n";
   const ev = "  function go() {}\n  function on(el) {\n    switch (el.dataset.act) {\n    case 'go': go(); break;\n    case 'orphan': go(); break;\n    }\n  }\n";
-  const r = analyze({...model(tpl), parts: [{file: '01-a.js', raw: tpl, code: stripNonCode(tpl)}, {file: '16-events.js', raw: ev, code: stripNonCode(ev)}]});
+  const r = analyze({...model(tpl), parts: [{file: '01-a.js', raw: tpl, code: stripNonCode(tpl)}, {file: 'core/events.js', raw: ev, code: stripNonCode(ev)}]});
   assert.deepEqual(r.actsNoHandler, ['lost']);
   assert.ok(r.handlersNoTrigger.includes('orphan'));
   assert.deepEqual(r.cases.find(c => c.act === 'go').calls, ['go']);

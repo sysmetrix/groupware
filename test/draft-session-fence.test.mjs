@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
-const source = readFileSync(new URL('../src/live/wc/19-draft-engine.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/live/wc/drafting/draft-engine.js', import.meta.url), 'utf8');
 const helpers = source.slice(source.indexOf('  const guardStopped'), source.indexOf('  // 본문:'));
 const load = (name, ctx) => runInNewContext(helpers + ';' + name, ctx);
 

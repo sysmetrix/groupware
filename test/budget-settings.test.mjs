@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
-const source = readFileSync(new URL('../src/live/wc/12-report-settings.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/live/wc/settings/report-settings.js', import.meta.url), 'utf8');
 const fn = source.slice(source.indexOf('  function settingsSaveStatus('), source.indexOf('  function resetDoneMarks()'));
 function fixture(rows, result = true) {
   const inputs = rows.flatMap((row, i) => Object.entries(row).map(([b, value]) => ({dataset: {i: String(i), b}, value})));

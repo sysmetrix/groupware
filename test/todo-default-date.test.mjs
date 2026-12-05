@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import * as R from '../src/live/todo-plan.mjs';
-const src = fs.readFileSync(new URL('../src/live/wc/51-todo.js', import.meta.url), 'utf8');
-const bulk = fs.readFileSync(new URL('../src/live/wc/55-todo-views.js', import.meta.url), 'utf8');
+const src = fs.readFileSync(new URL('../src/live/wc/todo/todo.js', import.meta.url), 'utf8');
+const bulk = fs.readFileSync(new URL('../src/live/wc/todo/todo-views.js', import.meta.url), 'utf8');
 function harness(text, date, chosen = false) {
   const inputs = {tdQuick: {value: text, focus() {}}, tdQuickDue: {value: date, dataset: chosen ? {userSet:'1'} : {}}, tdQuickImp: {value: '0'}};
   let created;

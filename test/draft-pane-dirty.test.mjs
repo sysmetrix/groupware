@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-const detail = readFileSync(new URL('../src/live/wc/13-detail-pane.js', import.meta.url), 'utf8');
-const draft = readFileSync(new URL('../src/live/wc/19-draft-engine.js', import.meta.url), 'utf8');
+const detail = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
+const draft = readFileSync(new URL('../src/live/wc/drafting/draft-engine.js', import.meta.url), 'utf8');
 const chunk = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
 function dirtyHarness() {
   const listeners = {}, note = {style: {}}, input = {tagName: 'INPUT', type: 'text', value: 'original', checked: false};

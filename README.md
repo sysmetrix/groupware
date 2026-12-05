@@ -78,7 +78,7 @@ npm run live:demo                     # http://127.0.0.1:3220 에서 둘러보�
 
 | 경로 | 내용 |
 |---|---|
-| `src/live/wc/` | 화면 조각. 파일명 순으로 이어 붙어 하나의 번들이 됩니다 |
+| `src/live/wc/` | 화면 조각. 영역 폴더(core·home·todo·schedule·attendance·budget·work·drafting·safety·chat·settings)에 있고 `manifest.json` 순서대로 이어 붙어 하나의 번들이 됩니다 |
 | `src/live/*.mjs` | 계산·판정 순수 함수(브리핑, 대화, 홈, 예산 등)와 업데이트 내역 |
 | `src/live/ext/` | 확장 프로그램의 서비스 워커와 다리 스크립트 |
 | `scripts/` | 빌드, 하네스, E2E, 둘러보기 서버, 시작 페이지 생성 |

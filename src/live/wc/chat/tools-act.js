@@ -209,7 +209,7 @@
         return {ok: true, text: `${nm}, ${chatMd(iso)} ${a.start}~${a.end}에 예약할 수 있습니다. 확정하면 실제로 예약${ask}이 올라갑니다.`, data: {kind: label, resource: nm, resSeq: r.resSeq, approval: ay || '?'}, cards: [{type: 'confirm', title: `${label} 예약 확정`, risk: 'high', rows: [['종류', label], ['자원', nm], ['일시', `${iso} ${a.start}~${a.end}`], ['예약명', title], ['승인', ay === 'Y' ? '관리자 승인 필요' : ay === 'N' ? '승인 없이 확정' : '확인하지 못함'], ...(others ? [['다른 후보', others]] : [])], warn: `[예약 확정]을 누르면 그룹웨어에 실제로 예약${ask}이 올라가고, 취소는 그룹웨어 자원 화면에서 해야 합니다.`, confirmLabel: '예약 확정', cancelLabel: '취소',
           onConfirm: async () => {
             if (typeof allowed === 'function' && !allowed('resource')) return {ok: false, text: off};
-            // 자원 예약 화면(24-resource.js resBook)과 같은 값으로 올리고, 같은 기준으로 결과를 판정한다.
+            // 자원 예약 화면(schedule/resource.js resBook)과 같은 값으로 올리고, 같은 기준으로 결과를 판정한다.
             const unsure = '저장 여부를 확인하지 못했습니다. 다시 예약하기 전에 그룹웨어 나의예약현황에서 확인하세요.';
             let out;
             try { out = await GW.reserveResource({resSeq: r.resSeq, title, start: v.start12, end: v.end12, desc: ''}); }

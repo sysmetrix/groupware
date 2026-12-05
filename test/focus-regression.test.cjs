@@ -6,7 +6,7 @@ const req=()=>({default:client}); req.m={a:function(){ /* wehago-sign getTransac
 const window={webpackChunkklago_ui_gw:{push(x){x[2](req)}}};
 vm.runInNewContext(source,{window,location:{origin:'https://gw.bwyf.or.kr'},sessionStorage:{getItem:()=>JSON.stringify({ucUserInfo:{empSeq:'1'}})},Intl,Date,URLSearchParams,setTimeout,clearTimeout,console});
 const gw=window.BWYFGW;
-const text=fs.readFileSync(root+'src/live/wc/14-hide-snooze-undo-to-do.js','utf8');
+const text=fs.readFileSync(root+'src/live/wc/todo/hide-snooze-undo.js','utf8');
 const start=text.indexOf('  async function focusNext('),end=text.indexOf('  function focusPrev()',start);
 const code=text.slice(start,end)+'\nthis.run=focusNext;';
 async function focus(action,api){ const S={focus:{keys:['key'],i:0,results:{},busy:false},a:{actions:[{key:'key',...action}]},hidden:{}}; const ctx={S,GW:api,leavePane:()=>true,$:()=>({innerHTML:''}),focusBar:()=>'',toast:()=>{},findMail:()=>({subject:'제목',date:'2026-11-14'}),finishFocus:()=>{},focusOpen:()=>{},pushUndo:()=>{throw Error('unexpected hide')},saveLocal:()=>{throw Error('unexpected save')}}; vm.runInNewContext(code,ctx); await ctx.run(); return {result:S.focus.results.key,hidden:S.hidden}; }

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 
-const ui = await readFile(new URL('../src/live/wc/30-chat-ui.js', import.meta.url), 'utf8');
-const engine = await readFile(new URL('../src/live/wc/31-chat-engine.js', import.meta.url), 'utf8');
+const ui = await readFile(new URL('../src/live/wc/chat/ui.js', import.meta.url), 'utf8');
+const engine = await readFile(new URL('../src/live/wc/chat/engine.js', import.meta.url), 'utf8');
 const NOW = Date.parse('2026-11-10T15:01:00Z');
 function setup(history = []) {
   class Clock extends Date { static now() { return NOW; } }

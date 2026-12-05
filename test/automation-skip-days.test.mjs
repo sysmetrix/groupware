@@ -6,7 +6,7 @@ import * as chat from '../src/live/chat.mjs';
 import * as cu from '../src/live/chat-understand.mjs';
 import {kstNow} from '../src/live/briefing.mjs';
 
-const source = readFileSync(new URL('../src/live/wc/37-automation.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/live/wc/settings/automation.js', import.meta.url), 'utf8');
 const flush = () => new Promise(r => setImmediate(r));
 const copy = x => structuredClone(x);
 
@@ -148,7 +148,7 @@ test('비는 시간 질문은 find_free_time으로, 회의실·직원·행사 �
   assert.notEqual(tool('김소연 님 비는 시간 알려줘'), 'find_free_time');
 });
 
-const freeSrc = readFileSync(new URL('../src/live/wc/54-chat-free-time.js', import.meta.url), 'utf8');
+const freeSrc = readFileSync(new URL('../src/live/wc/chat/tools-free-time.js', import.meta.url), 'utf8');
 function freeWorld({events = [], team = {}, holidays = [], range = ['2026-12-01', '2026-12-31']} = {}) {
   const tools = new Map();
   const c = {S: {a: {}, raw: {data: {schedule: {events, holidays, start: range[0], end: range[1]}}, status: {}}, team}, R: {...chat, kstNow: () => ({y: 2026, m: 12, d: 3, hh: 8, mm: 0, date: '2026-12-03'}), homeDayInfo: ({date, holidays: h}) => ({holiday: (h.find(x => x.date === date.replace(/-/g, '')) || {}).title || ''})},
@@ -186,7 +186,7 @@ test('find_free_time at: 그 시각이 비는지 확인(겹침·점심·근무�
   assert.equal(t('오늘 퇴근 전에 해야 할 일 3개만'), 'run_briefing'); assert.equal(t('12월에 연차 쓰기 좋은 날 알려줘'), 'busy_days'); assert.equal(t('퇴근 전에 일정 등록해줘'), 'prepare_schedule');
 });
 
-const readSrc = readFileSync(new URL('../src/live/wc/32-chat-tools-read.js', import.meta.url), 'utf8');
+const readSrc = readFileSync(new URL('../src/live/wc/chat/tools-read.js', import.meta.url), 'utf8');
 function schedWorld() {
   const tools = new Map();
   const S = {a: {deadlines: [{date: '2026-12-07', title: '출장 결과 제출', time: '10:00'}]}, raw: {data: {schedule: {start: '2026-12-01', end: '2026-12-31', holidays: [], events: [{start: '202612071400', end: '202612071500', title: '팀 회의'}, {start: '202612081000', end: '202612081200', title: '교육 운영 점검'}]}}, status: {}},

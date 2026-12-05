@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as R from '../src/live/doc-find.mjs';
 const read = name => readFileSync(new URL('../src/live/wc/' + name, import.meta.url), 'utf8');
-const source = ['01-storage.js', '08-approval-mail.js', '35-docs.js'].map(read).join('\n');
+const source = ['core/storage.js', 'work/approval-mail.js', 'work/docs.js'].map(read).join('\n');
 const deferred = () => { let resolve, reject; const promise = new Promise((a,b) => {resolve=a;reject=b;}); return {promise,resolve,reject}; };
 function fixture(shared = new Map()) {
   const requests = [], notices = [];

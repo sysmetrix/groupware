@@ -1,4 +1,4 @@
-// 31-chat-engine.js 이어 말 슬롯(v1.28): 자원 예약 되묻기 뒤 이어 말을 어떻게 잇는지 고정한다.
+// chat/engine.js 이어 말 슬롯(v1.28): 자원 예약 되묻기 뒤 이어 말을 어떻게 잇는지 고정한다.
 // - 이어 말에 자원 이름이 있으면 그 자원으로, 종류 말만 있으면 앞에서 정한 자원은 두고 종류만 따른다(그 종류에 없으면 도구가 묻는다)
 // - 앞에 이름 없이 종류만 있었고 이어 말의 종류가 다르면 이어 말의 종류로, 빼기·부정 말이 있으면 바꾸지 않는다(도구가 묻는다)
 // - 앞 문장과 이어 말을 함께 도구에 넘기고, 날짜·시간을 묻지 않은 실패(그 자원이 없음)나 "하지 마"면 슬롯을 지운다
@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import * as real from '../src/live/chat.mjs';
-const ui = await readFile(new URL('../src/live/wc/30-chat-ui.js', import.meta.url), 'utf8');
-const engine = await readFile(new URL('../src/live/wc/31-chat-engine.js', import.meta.url), 'utf8');
+const ui = await readFile(new URL('../src/live/wc/chat/ui.js', import.meta.url), 'utf8');
+const engine = await readFile(new URL('../src/live/wc/chat/engine.js', import.meta.url), 'utf8');
 
 const ASK = '날짜와 시간을 알려 주세요. 예) 내일 14시부터 16시까지 차량 예약해줘';
 const INTENT = {
@@ -108,8 +108,8 @@ test('하지 마: 날짜를 되물은 뒤 "모레 9시는 하지 마"면 슬롯�
 // v1.28 보수 규칙(원칙 1~3)과 축소(대화에서는 차량만): 모르면 묻고, 앞에서 정한 차를 종류 말만으로 조용히 바꾸지 않으며, 회의실 등은 현황과 화면 안내. 확인 카드는 누르지 않는다.
 import * as B from '../src/live/briefing.mjs';
 import * as CU from '../src/live/chat-understand.mjs';
-const act = await readFile(new URL('../src/live/wc/33-chat-tools-act.js', import.meta.url), 'utf8');
-const read32 = await readFile(new URL('../src/live/wc/32-chat-tools-read.js', import.meta.url), 'utf8');
+const act = await readFile(new URL('../src/live/wc/chat/tools-act.js', import.meta.url), 'utf8');
+const read32 = await readFile(new URL('../src/live/wc/chat/tools-read.js', import.meta.url), 'utf8');
 const LIST = [
   {resSeq: '11', name: '2층 회의실', attr: '회의실', apprYn: 'N', useYn: 'Y'},
   {resSeq: '12', name: '다목적홀', attr: '회의실', apprYn: 'Y', useYn: 'Y'},

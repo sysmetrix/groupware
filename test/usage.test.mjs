@@ -96,7 +96,7 @@ test('usageReport groups by the core four, then the other jobs', () => {
 
 test('journey names exist in the code, and screens follow the menu grouping', async () => {
   const dir = new URL('../src/live/wc/', import.meta.url);
-  const src = (await Promise.all((await fs.readdir(dir)).filter(f => f.endsWith('.js')).map(f => fs.readFile(new URL(f, dir), 'utf8')))).join('\n');
+  const src = (await Promise.all((await (await import('../scripts/lib/wc-parts.mjs')).wcPartNames(new URL('../src/live/', import.meta.url).pathname.replace(/^\/(\w:)/, '$1'))).map(f => fs.readFile(new URL(f, dir), 'utf8')))).join('\n');
   const parent = Object.fromEntries([...src.match(/const VIEW_PARENT = \{([^}]*)\}/)[1].matchAll(/(\w+): '(\w+)'/g)].map(m => [m[1], m[2]]));
   const views = [...src.match(/const VIEWS = \[([\s\S]*?)\n\s*\];/)[1].matchAll(/\{id: '(\w+)'/g)].map(m => m[1]);
   for (const j of USAGE_JOURNEYS.filter(x => x.id !== 'chat')) {
@@ -112,8 +112,8 @@ test('journey names exist in the code, and screens follow the menu grouping', as
 test('the screen code only ever passes names: view ids, data-act names and tool names', async () => {
   const read = f => fs.readFile(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
   const calls = [];
-  for (const f of ['16-events.js', '31-chat-engine.js', '40-usage.js']) for (const m of (await read(f)).matchAll(/usageNote\(([^;]*?)\);/g)) calls.push(m[1]);
+  for (const f of ['core/events.js', 'chat/engine.js', 'core/usage.js']) for (const m of (await read(f)).matchAll(/usageNote\(([^;]*?)\);/g)) calls.push(m[1]);
   assert.deepEqual(calls.filter(x => !x.startsWith('kind')).sort(), ["'act', act", "'view', S.view", "ctx.viaAi ? 'toolAi' : 'tool', name + (res.ok ? '' : ':err')"]);
-  const usage = await read('40-usage.js');
+  const usage = await read('core/usage.js');
   assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(usage), 'the usage log is never sent anywhere');
 });

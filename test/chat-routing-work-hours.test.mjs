@@ -32,7 +32,7 @@ test('"12월 마감"은 그달 말일까지, 월이 없으면 14일, 이번 주�
 });
 
 test('지난주 합계 계산이 도구에 연결돼 있다', () => {
-  const src = fs.readFileSync(new URL('../src/live/wc/36-chat-tools-more.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../src/live/wc/chat/tools-more.js', import.meta.url), 'utf8');
   assert.ok(src.includes('chatWeekHours(at, nav, !!a.last)') && src.includes("last ? chatAddDays(mon0, -1) : t0"));
 });
 

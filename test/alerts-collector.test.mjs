@@ -61,7 +61,7 @@ test('알림 읽음 표시: 그룹웨어 종 목록과 같은 호출 한 번, �
 });
 
 test('통합알림 열기: 취소하면 읽음으로 바꾸지 않고, 열면 그룹웨어 알림도 읽음 표시', async () => {
-  const src = await fs.readFile(new URL('../src/live/wc/38-notifications-people.js', import.meta.url), 'utf8');
+  const src = await fs.readFile(new URL('../src/live/wc/work/notifications-people.js', import.meta.url), 'utf8');
   const fn = src.slice(src.indexOf('  function openNotification'), src.indexOf('  // 홈페이지 기준 공식 순서'));
   assert.match(fn, /if \(!wasUnread \|\| opened === false\) return;/);
   assert.match(fn, /GW\.readAlert\(x\.id\)/);

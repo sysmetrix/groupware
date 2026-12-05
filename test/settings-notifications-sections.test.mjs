@@ -10,7 +10,7 @@ import {setxBuild, setxParse, SETX_KEYS} from '../src/live/settings-transfer.mjs
 const read = p => readFileSync(new URL('../src/live/wc/' + p, import.meta.url), 'utf8');
 
 function notifyWorld(settings, iso) {
-  const src = read('01-storage.js'), m = src.match(/const notifyOk = [^\n]+/);
+  const src = read('core/storage.js'), m = src.match(/const notifyOk = [^\n]+/);
   assert.ok(m, 'notifyOk 정의');
   const fixed = Date.parse(iso);
   class D extends Date { constructor(...a) { super(...(a.length ? a : [fixed])); } static now() { return fixed; } }
@@ -45,15 +45,15 @@ test('설정 옮기기: 추천 질문·알림 시간·끈 알림 종류·대화 
 });
 
 test('화면 조각 연결: 비서·AI 구역, 대화창 끄기, 추천 질문, 알림 종류가 같은 키를 쓴다', () => {
-  const set = read('12-report-settings.js');
+  const set = read('settings/report-settings.js');
   assert.match(set, /id="set-ai"/); assert.match(set, /\['set-ai', '비서·AI'\]/);
   assert.match(set, /data-k="homeShow\.chat"|sw\('homeShow\.chat'/);
   assert.match(set, /filter\(\(\[id\]\) => id !== 'chat'\)/, '홈 구역 목록에는 대화창을 중복해 두지 않는다');
   for (const k of ['chatSave', 'chatChips', 'notifyHours', 'notifyOff']) assert.ok(set.includes(`'${k}'`), k + ' 저장·초기화 연결');
   assert.match(set, /notifyShow\./);
-  assert.match(read('30-chat-ui.js'), /S\.settings\.chatChips === false/);
-  assert.match(read('03-data.js'), /notifyOk\('urgent'\)/); assert.match(read('51-todo.js'), /notifyOk\('todo'\)/); assert.match(read('37-automation.js'), /notifyOk\('auto'\)/);
-  assert.match(read('29-home-view.js'), /hmOff\('chat'\)/);
+  assert.match(read('chat/ui.js'), /S\.settings\.chatChips === false/);
+  assert.match(read('core/data.js'), /notifyOk\('urgent'\)/); assert.match(read('todo/todo.js'), /notifyOk\('todo'\)/); assert.match(read('settings/automation.js'), /notifyOk\('auto'\)/);
+  assert.match(read('home/home-view.js'), /hmOff\('chat'\)/);
 });
 test('구역별 기본값: 바뀐 설정만 세고 그 구역만 되돌리며 다른 구역·모르는 키는 건드리지 않는다', async () => {
   const {setxSectionChanged: changed, setxSectionReset: reset, SETX_SECTIONS} = await import('../src/live/settings-transfer.mjs');
@@ -74,7 +74,7 @@ test('구역별 기본값: 바뀐 설정만 세고 그 구역만 되돌리며 �
 });
 
 test('화면 조각 연결: 구역 머리 단추, 이벤트, 되돌리기', () => {
-  const set = read('12-report-settings.js'), ev = read('16-events.js');
+  const set = read('settings/report-settings.js'), ev = read('core/events.js');
   assert.match(set, /data-act="setSecReset"/); for (const s of ['work', 'me', 'ai', 'look']) assert.ok(set.includes(`\${secBar('${s}')}`), s);
   assert.match(set, /async function settingsSecDefaults/); assert.match(set, /pushUndo\('구역 기본값'\)/);
   assert.match(ev, /case 'setSecReset': settingsSecDefaults\(v\)/);

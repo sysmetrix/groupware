@@ -26,7 +26,7 @@ test('failed imported days stay unverified and produce no orphan/cancel assertio
   const plan=gsyncPlan({me:'1', now:new Date('2026-11-15T00:00Z'), existing:ex,apps:[{empCd:'1',atNm:'관내출장',startDt:'20261115',endDt:'20261115',startTm:'0900',endTm:'1000',approState:'1',noDoc:'d'}]});
   assert.equal(plan.items[0].state,'unverified'); assert.deepEqual(plan.diffs,[]); assert.equal(plan.compared,false);
 });
-const source=readFileSync(new URL('../src/live/wc/24-resource.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../src/live/wc/schedule/resource.js',import.meta.url),'utf8');
 // v1.26 자원 예약은 [예약하기] 한 번: 누른 순간 화면의 값(예약명·일시·내용)을 고정해 그룹웨어에 올린다.
 function setup(out, {valid = true} = {}) {
   let finish, calls=0; const wait=new Promise(r=>finish=r); const sent=[];
@@ -53,7 +53,7 @@ test('typing a new title during confirmation preserves it after the previous boo
   const h=setup({ok:true}); const pending=h.resBook({isTrusted:true});
   const input={id:'resTitle',value:'next booking'};
   h.c.$ = sel => sel === '#resTitle' ? input : null;
-  const events=readFileSync(new URL('../src/live/wc/16-events.js',import.meta.url),'utf8');
+  const events=readFileSync(new URL('../src/live/wc/core/events.js',import.meta.url),'utf8');
   const line=events.split('\n').find(l=>l.includes("if (t.id === 'resTitle')"));
   assert.ok(line); h.c.t=input; vm.runInContext(line,h.c);
   h.finish(); await pending; assert.equal(h.s.form.title,'next booking');
@@ -64,15 +64,15 @@ test('unproven timeout success remains unknown and is not logged as saved',async
 test('late booking response cannot write into a different account state',async()=>{
   const h=setup({ok:true});const pending=h.resBook({isTrusted:true});h.c.currentKey='B';h.c.S.res={date:'new'};h.finish();await pending;assert.deepEqual(h.c.S.res,{date:'new'});assert.equal(h.records.length,0);
 });test('calendar/resource controls expose selected, expanded and live status semantics',()=>{
-  const sync=readFileSync(new URL('../src/live/wc/34-gsync.js',import.meta.url),'utf8');
-  const gcal=readFileSync(new URL('../src/live/wc/28-gcal.js',import.meta.url),'utf8');
+  const sync=readFileSync(new URL('../src/live/wc/schedule/gsync.js',import.meta.url),'utf8');
+  const gcal=readFileSync(new URL('../src/live/wc/schedule/gcal.js',import.meta.url),'utf8');
   for(const text of [source,sync,gcal]) assert.match(text,/aria-pressed/);
   assert.match(sync,/aria-controls/); assert.match(source,/aria-live="polite"/);assert.match(gcal,/aria-describedby="gcalHelp"/);
   new vm.Script('(function(){'+sync+'})');new vm.Script('(function(){'+gcal+'})');
 });
 
 test('대조 재시도 실패와 전부 미확인은 이전 성공을 덮어쓰지 않는다', async () => {
-  const code = readFileSync(new URL('../src/live/wc/34-gsync.js', import.meta.url), 'utf8');
+  const code = readFileSync(new URL('../src/live/wc/schedule/gsync.js', import.meta.url), 'utf8');
   for (const responses of [
     [{ok:true,account:'a@example.com',accountVerified:true,days:{'20261115':[]}}, {ok:false,error:'timeout'}],
     [{ok:true,account:'a@example.com',accountVerified:true,days:{'20261115':null}}, {ok:true,account:'a@example.com',accountVerified:true,days:{'20261115':null}}, {ok:true,account:'a@example.com',accountVerified:true,days:{'20261115':null}}],
@@ -92,7 +92,7 @@ test('대조 재시도 실패와 전부 미확인은 이전 성공을 덮어쓰�
 });
 
 test('대조 성공 시 확인 범위와 미확인 날짜를 따로 저장한다', async () => {
-  const code=readFileSync(new URL('../src/live/wc/34-gsync.js',import.meta.url),'utf8'); let saved, n=0;
+  const code=readFileSync(new URL('../src/live/wc/schedule/gsync.js',import.meta.url),'utf8'); let saved, n=0;
   const ctx={S:{settings:{gcal:{email:'a@example.com'}},appsC:{user:'u',data:{}},open:false},currentKey:'u',HOME_ACTS:{},
     store:{get:()=>saved,set:(_k,v)=>{saved=v;return true}},renderMain:()=>{},toast:()=>{},document:{documentElement:{getAttribute:()=> '1'}},
     gcalList:()=>[], R:{gsyncNeedDates:items=>items.length?['20261115','20261116']:[],gsyncNormalizeExisting,gsyncPlan:()=>({items:[],counts:{}})}};
@@ -101,7 +101,7 @@ test('대조 성공 시 확인 범위와 미확인 날짜를 따로 저장한다
 });
 
 test('여러 pass에서 계정 변경과 계정 미확인은 결과를 저장하지 않는다', async () => {
-  const code = readFileSync(new URL('../src/live/wc/34-gsync.js', import.meta.url),'utf8');
+  const code = readFileSync(new URL('../src/live/wc/schedule/gsync.js', import.meta.url),'utf8');
   const response = (account, accountVerified=true) => ({ok:true,account,accountVerified,days:{'20261115':[]}});
   for (const replies of [
     [response('a@example.com'),response('b@example.com')],
@@ -121,7 +121,7 @@ test('여러 pass에서 계정 변경과 계정 미확인은 결과를 저장하
 });
 
 test('저장 실패는 직접 가져오기와 화면 대조에서 실패로 표시한다', async () => {
-  const code=readFileSync(new URL('../src/live/wc/34-gsync.js',import.meta.url),'utf8');
+  const code=readFileSync(new URL('../src/live/wc/schedule/gsync.js',import.meta.url),'utf8');
   for (const fail of [()=>false,()=>{throw Error('quota')}]) {
     let toastMessage='', render=0;
     const ctx={S:{settings:{gcal:{email:'a@example.com'}},appsC:{user:'u',data:{}},open:false},currentKey:'u',HOME_ACTS:{},
@@ -134,8 +134,8 @@ test('저장 실패는 직접 가져오기와 화면 대조에서 실패로 표�
 });
 
 function scopeFixture() {
-  const code=readFileSync(new URL('../src/live/wc/34-gsync.js',import.meta.url),'utf8');
-  const calendar=readFileSync(new URL('../src/live/wc/28-gcal.js',import.meta.url),'utf8');
+  const code=readFileSync(new URL('../src/live/wc/schedule/gsync.js',import.meta.url),'utf8');
+  const calendar=readFileSync(new URL('../src/live/wc/schedule/gcal.js',import.meta.url),'utf8');
   const values={}; const messages=[]; let last;
   const ctx={S:{settings:{gcal:{email:'a@example.com',cals:[{id:'one@example.com',name:'근태'},{id:'two@example.com',name:'개인'}],layers:{attend:'one@example.com'}}},appsC:{user:'u',data:{}},open:false},currentKey:'u',HOME_ACTS:{},
     store:{get:k=>values[k]||null,set:(k,v)=>{values[k]=v;return true}},R:{gsyncNormalizeExisting,gsyncPlan:x=>(last=x,{items:[{key:'k',state:x.synced.k?'synced':'unverified'}],counts:{}})},
@@ -180,7 +180,7 @@ test('출처 없는 반영과 계정 미설정 수동 표시는 차단한다',()
 
 test('구글 설정 가져오기는 수동 표시의 원래 범위를 보존하고 저장 실패 시 아무것도 적용하지 않는다',async()=>{
   const {setxParse,setxBuild}=await import('../src/live/settings-transfer.mjs');
-  const source=readFileSync(new URL('../src/live/wc/12-report-settings.js',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../src/live/wc/settings/report-settings.js',import.meta.url),'utf8');
   const fn=source.slice(source.indexOf('  async function settingsImport('),source.indexOf('\n  function settingsSaveStatus('));
   for (const [email,fail] of [['a@example.com',false],['b@example.com',false],['b@example.com',true]]) {
     const h=scopeFixture(),{ctx,values}=h,c=ctx.S.settings.gcal,old=ctx.scope();

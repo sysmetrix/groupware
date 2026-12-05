@@ -38,6 +38,6 @@ test('perfSummary: 중앙값·최대·가장 느린 영역·실패 회수', () =
 });
 
 test('연결: 읽기 직후 기록하고 진단에 보인다', () => {
-  assert.ok(read('wc/03-data.js').includes("store.set('perf', R.perfAdd(store.get('perf', []), R.perfEntry(raw)))"));
-  assert.ok(read('wc/21-governance.js').includes("add('조회 속도'"));
+  assert.ok(read('wc/core/data.js').includes("store.set('perf', R.perfAdd(store.get('perf', []), R.perfEntry(raw)))"));
+  assert.ok(read('wc/safety/governance.js').includes("add('조회 속도'"));
 });

@@ -1,5 +1,5 @@
 // GW 비서 · 지급 문서 허브와 물품매입 품의
-// Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs. 19-draft-engine.js에서 나눔(v1.16.0).
+// Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs. drafting/draft-engine.js에서 나눔(v1.16.0).
   // ---------- 지급 문서: 계획서 -> 지급 건의(일반기안문) -> 지출결의서 / 계획서 -> 물품매입품의서 -> 지출결의서 ----------
   const ownDocs = () => Object.values(patLoad().docs).filter(d => d.binder && !/^접수문서/.test(d.binder));
   const planDocs = () => ownDocs().filter(d => /계획(\(안\)|\(변경\))?$/.test(String(d.title).trim()) && !/결과/.test(d.title) && /^일반기안문/.test(d.form || '일반기안문')).sort((a, b) => String(b.date).localeCompare(String(a.date)));

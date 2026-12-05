@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const views = readFileSync(new URL('../src/live/wc/05-views.js', import.meta.url), 'utf8');
-const events = readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
+const views = readFileSync(new URL('../src/live/wc/core/views.js', import.meta.url), 'utf8');
+const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
 test('cancelled navigation preserves current view and selection', () => {
   const code = views.match(/const go = v => \{[\s\S]+?\n  };\r?\n/)[0];
   const S = {view:'mail', sel:{key:'draft'}, pane:{url:'draft',expanded:true}, multi:new Set(['a'])};

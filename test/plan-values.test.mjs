@@ -66,9 +66,9 @@ test('넣을 칸이 없는 값은 버리지 않고 알린다, 값이 없으면 �
 });
 
 test('지시창 → 계획서 창 연결: 지시문을 1분만 들고 가 한 번 쓰고 지운다', () => {
-  const con = read('wc/18-command-console.js');
+  const con = read('wc/chat/command-console.js');
   assert.match(con, /case 'plan': S\.planHint = \{text: q, at: Date\.now\(\)\}; closeOverlay\(\); autoStartDraft\('plan'\)/);
-  const pd = read('wc/19c-plan-draft.js');
+  const pd = read('wc/drafting/plan-draft.js');
   assert.match(pd, /Date\.now\(\) - S\.planHint\.at < 60000/);
   assert.match(pd, /S\.planHint = null;/);
   assert.match(pd, /R\.applyPlanValues\(sk, hintVals\)/);

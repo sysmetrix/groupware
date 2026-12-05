@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const detail = readFileSync(new URL('../src/live/wc/13-detail-pane.js', import.meta.url), 'utf8');
-const events = readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
+const detail = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
+const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
 const helpers = detail.slice(detail.indexOf('  // Keep the original mail iframe mounted'), detail.indexOf('  // Would opening this item record'));
 const leavePane = detail.slice(detail.indexOf('  function leavePane()'), detail.indexOf('  // After the user opens a document'));
 

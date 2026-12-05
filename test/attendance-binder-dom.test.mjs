@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 
 const chrome = [process.env.CHROME_PATH, 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => p && existsSync(p));
-const src = readFileSync(new URL('../src/live/wc/27-attendance-request.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/live/wc/attendance/request.js', import.meta.url), 'utf8');
 const start = src.indexOf('  async function attPickBinder('), end = src.indexOf('  async function fillAttendanceForm(', start);
 
 test('실제 DOM에서 비동기 트리 로딩, 확장, 중복과 선택 반영을 검증', {skip: !chrome, timeout: 60000}, () => {

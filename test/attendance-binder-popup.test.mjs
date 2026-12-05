@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const src = readFileSync(new URL('../src/live/wc/27-attendance-request.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/live/wc/attendance/request.js', import.meta.url), 'utf8');
 const start = src.indexOf('  async function attPickBinder('), end = src.indexOf('  async function fillAttendanceForm(', start);
 const run = vm.runInNewContext('(' + src.slice(start, end).trim() + ')', {waitFor: async fn => { for (let i=0;i<5;i++) { const result=fn(); if (result) return result; } return null; }});
 const target = '근무상황부(전략기획부)';

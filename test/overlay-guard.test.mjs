@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
-// 덮개 가드(15-overlays-palette-help-menus.js)와, 기다린(await) 뒤 덮개를 다시 그리거나 닫던 곳의 회귀 검사.
+// 덮개 가드(core/overlays.js)와, 기다린(await) 뒤 덮개를 다시 그리거나 닫던 곳의 회귀 검사.
 // 조각의 일부만 떼어 vm으로 돌린다. 덮개(#overlay)는 innerHTML을 바꿀 때마다 새 창 요소가 생기는 가짜로 흉내 낸다.
 const read = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
 function cut(file, from, to) {
@@ -11,7 +11,7 @@ function cut(file, from, to) {
   if (a < 0 || b < 0) throw new Error(`${file}: 구간을 찾지 못함 (${from.slice(0, 30)})`);
   return s.slice(a, b);
 }
-const GUARD = cut('15-overlays-palette-help-menus.js', '  let ovMarkSeq', '  const fontStep');
+const GUARD = cut('core/overlays.js', '  let ovMarkSeq', '  const fontStep');
 
 function fakeOverlay() {
   let html = '', child = null;
@@ -83,7 +83,7 @@ test('가드: 결과 알림은 빈 덮개면 그리게 두고, 다른 창이 있
   assert.match(ctx.toastEl.html, /data-act="openHistory"/);
 });
 
-// ---------- 23-ai.js aiSaveKey: 연결 시험(최대 30초) 뒤 ----------
+// ---------- chat/ai.js aiSaveKey: 연결 시험(최대 30초) 뒤 ----------
 function aiSetupCtx() {
   const first = deferred();
   let calls = 0;
@@ -94,7 +94,7 @@ function aiSetupCtx() {
     aiRequest: () => (calls++ ? Promise.resolve({}) : first.promise),
     aiSessKey: () => 'k', store: {set() {}, del() {}}, sessionStorage: {setItem() {}, removeItem() {}},
   }, {'#aiKey': () => ({value: 'AIzaTEST'}), '#aiSessionOnly': () => ({checked: false})});
-  const save = run(ctx, cut('23-ai.js', '  async function aiSaveKey', '  async function aiAsk'), 'aiSaveKey');
+  const save = run(ctx, cut('chat/ai.js', '  async function aiSaveKey', '  async function aiAsk'), 'aiSaveKey');
   return {ctx, save, first};
 }
 const MODELS = {models: [{name: 'models/gemini-9-flash', supportedGenerationMethods: ['generateContent']}]};
@@ -126,7 +126,7 @@ test('AI 키: 열어 둔 채면 실패 시 키 설정 창을, 성공 시 창을 
   assert.equal(t.ctx.overlay.innerHTML, '');
 });
 
-// ---------- 21-governance.js govUpdate: 업데이트 확인 뒤 ----------
+// ---------- safety/governance.js govUpdate: 업데이트 확인 뒤 ----------
 function govCtx(kind) {
   const d = deferred();
   const ctx = context({
@@ -135,7 +135,7 @@ function govCtx(kind) {
     drawDiag: () => { ctx.overlay.innerHTML = '<div aria-label="진단">진단</div>'; },
   }, {'#overlay [aria-label="업데이트 내역"]': ov => (/업데이트 내역/.test(ov.innerHTML) ? {} : null)});
   ctx.overlay.innerHTML = kind === 'log' ? '<div aria-label="업데이트 내역">내역</div>' : '<div aria-label="진단">진단</div>';
-  const upd = run(ctx, cut('21-governance.js', '  async function govUpdate', '  // ---------- 최초 사용 안내'), 'govUpdate');
+  const upd = run(ctx, cut('safety/governance.js', '  async function govUpdate', '  // ---------- 최초 사용 안내'), 'govUpdate');
   return {ctx, upd, d};
 }
 
@@ -159,12 +159,12 @@ test('업데이트 다시 확인: 그 사이 연 다른 창을 덮지 않고, �
   assert.match(ctx.overlay.innerHTML, /업데이트 내역/);
 });
 
-// ---------- 55-todo-views.js todoWrapOpen: 목록을 읽은 뒤 ----------
+// ---------- todo/todo-views.js todoWrapOpen: 목록을 읽은 뒤 ----------
 function wrapCtx() {
   const d = deferred();
   const ctx = context({TD: {list: null, err: ''}, todoGwOk: () => true, todoWrapHtml: () => '<div>퇴근 전 마무리</div>'});
   ctx.todoLoad = () => d.promise.then(() => { ctx.TD.list = []; });
-  const open = run(ctx, cut('55-todo-views.js', '  function todoWrapOpen', '  const todoWrapRefresh'), 'todoWrapOpen');
+  const open = run(ctx, cut('todo/todo-views.js', '  function todoWrapOpen', '  const todoWrapRefresh'), 'todoWrapOpen');
   return {ctx, open, d};
 }
 
@@ -181,7 +181,7 @@ test('퇴근 전 마무리: 아무것도 열지 않았으면 읽은 뒤 뜬다',
   assert.match(ctx.overlay.innerHTML, /퇴근 전 마무리/);
 });
 
-// ---------- 55-todo-views.js todoBulkSave / 51-todo.js tdDelYes: 저장·삭제 뒤 닫기 ----------
+// ---------- todo/todo-views.js todoBulkSave / todo/todo.js tdDelYes: 저장·삭제 뒤 닫기 ----------
 function bulkCtx() {
   const d = deferred();
   const ctx = context({
@@ -189,7 +189,7 @@ function bulkCtx() {
     GW: {todoCreate: () => d.promise}, todoYmd: s => s, todoLoad: async () => {}, todoBulkPreview() {},
   }, {'#tdeBulk': () => ({value: '가'})});
   ctx.overlay.innerHTML = '<div>할 일 여러 개 추가</div>';
-  const save = run(ctx, cut('55-todo-views.js', '  async function todoBulkSave', '  // ---------- 처리기 ----------'), 'todoBulkSave');
+  const save = run(ctx, cut('todo/todo-views.js', '  async function todoBulkSave', '  // ---------- 처리기 ----------'), 'todoBulkSave');
   return {ctx, save, d};
 }
 
@@ -211,7 +211,7 @@ function delCtx() {
   const d = deferred();
   const ctx = context({HOME_ACTS: {}, todoRemove: () => d.promise});
   ctx.overlay.innerHTML = '<div>할 일 지우기</div>';
-  run(ctx, cut('51-todo.js', '  HOME_ACTS.tdDelYes', '  HOME_ACTS.tdSubAdd'), '0');
+  run(ctx, cut('todo/todo.js', '  HOME_ACTS.tdDelYes', '  HOME_ACTS.tdSubAdd'), '0');
   return {ctx, yes: () => ctx.HOME_ACTS.tdDelYes({dataset: {id: 'td1'}}), d};
 }
 
@@ -226,7 +226,7 @@ test('할 일 지우기: 지우는 중 연 다른 창은 닫지 않고, 열어 �
   assert.equal(ctx.overlay.innerHTML, '');
 });
 
-// ---------- 52-budget-plan.js bpImportOpen / bpImportAdd ----------
+// ---------- budget/plan.js bpImportOpen / bpImportAdd ----------
 function bpCtx() {
   const d = deferred();
   const ctx = context({
@@ -235,7 +235,7 @@ function bpCtx() {
   }, {'#bpImpCode0': () => ({value: 'c1'}), '#bpImpAmt0': () => ({value: '1000'}), '#bpImpDate0': () => ({value: '2026-12-01'})});
   ctx.S.budget = {project: 'p', filter: 'h'};
   ctx.bpImportHtml = () => `<div>계획서에서 가져오기 ${ctx.BP.impBusy ? '읽는 중' : '다 읽음'}</div>`;
-  const g = run(ctx, cut('52-budget-plan.js', '  async function bpImportOpen', '  function bpImportHtml') + cut('52-budget-plan.js', '  HOME_ACTS.bpImportAdd', '  HOME_ACTS.bpConfirm'), '({bpImportOpen})');
+  const g = run(ctx, cut('budget/plan.js', '  async function bpImportOpen', '  function bpImportHtml') + cut('budget/plan.js', '  HOME_ACTS.bpImportAdd', '  HOME_ACTS.bpConfirm'), '({bpImportOpen})');
   return {ctx, open: g.bpImportOpen, d};
 }
 
@@ -270,7 +270,7 @@ test('계획으로 추가: 저장 중 연 다른 창을 덮지 않고, 열어 �
   }
 });
 
-// ---------- 27-attendance-request.js quickAttendanceApplication: 지난 신청 목록을 최대 4초 기다린 뒤 ----------
+// ---------- attendance/request.js quickAttendanceApplication: 지난 신청 목록을 최대 4초 기다린 뒤 ----------
 function attCtx() {
   const d = deferred(), asked = [];
   const ctx = context({
@@ -280,7 +280,7 @@ function attCtx() {
     askAttendance: async st => { asked.push(st); ctx.overlay.innerHTML = '<div>근태 신청 준비</div>'; return null; },
   });
   ctx.S.view = 'home';
-  const q = run(ctx, cut('27-attendance-request.js', '  let attAskSeq', '  async function fillAttendanceForm'), 'quickAttendanceApplication');
+  const q = run(ctx, cut('attendance/request.js', '  let attAskSeq', '  async function fillAttendanceForm'), 'quickAttendanceApplication');
   return {ctx, q, d, asked};
 }
 
@@ -300,8 +300,8 @@ test('근태 신청: 아무것도 열지 않았으면 입력 창을 띄운다', 
   assert.match(ctx.overlay.innerHTML, /근태 신청 준비/);
 });
 
-// ---------- 자동 입력 결과 창: 19-draft-engine.js showDraftReport, 27-attendance-request.js fillAttendanceForm 끝 ----------
-// 작업 내역: saved=false면 저장 실패(store.set 실패)를 흉내 낸다. logActionRecord는 저장 여부와 관계없이 기록을 돌려준다(18-command-console.js).
+// ---------- 자동 입력 결과 창: drafting/draft-engine.js showDraftReport, attendance/request.js fillAttendanceForm 끝 ----------
+// 작업 내역: saved=false면 저장 실패(store.set 실패)를 흉내 낸다. logActionRecord는 저장 여부와 관계없이 기록을 돌려준다(chat/command-console.js).
 // 단계의 keep: 값을 넣지 않는 단계(양식 열기·기본값 유지·안내·안전장치). fillDraft·fillAttendanceForm이 다는 표시와 같다.
 function historyCtx(extra, saved = true) {
   const history = [], logged = [];
@@ -315,7 +315,7 @@ function historyCtx(extra, saved = true) {
 }
 function reportCtx(saved) {
   const {ctx, logged} = historyCtx({}, saved);
-  const show = run(ctx, cut('19-draft-engine.js', '  function showDraftReport', '  // ---------- 결과보고: 계획서를 이어받아 작성'), 'showDraftReport');
+  const show = run(ctx, cut('drafting/draft-engine.js', '  function showDraftReport', '  // ---------- 결과보고: 계획서를 이어받아 작성'), 'showDraftReport');
   return {ctx, show, logged};
 }
 const D_SAFE = {name: '안전장치', keep: 1, ok: true, detail: '상신·결재·임시저장·삭제는 실행하지 않았습니다'};
@@ -396,7 +396,7 @@ test('기안 결과: 덮개가 비어 있으면 결과 창을 그린다', () => 
 });
 
 function attTail(saved) {
-  const body = cut('27-attendance-request.js', '    const bad = steps.filter(s => !s.ok).length, fill', '    return out;\n  }') + '    return out;';
+  const body = cut('attendance/request.js', '    const bad = steps.filter(s => !s.ok).length, fill', '    return out;\n  }') + '    return out;';
   const {ctx, logged} = historyCtx({ATT_FORM: {leave: '휴가신청서'}, hm: a => a.join(':')}, saved);
   const fin = run(ctx, `function attFinish(steps, spec) {\n${body}\n}`, 'attFinish');
   return {ctx, fin, logged};
@@ -529,7 +529,7 @@ test('진단: 처음 확인 중에 [업데이트 다시 확인]을 누르면 끝
     store: {get: () => info}, openChangelog() {},
   }, {'#overlay [aria-label="진단"]': ov => (/진단/.test(ov.innerHTML) ? {} : null), '#overlay [aria-label="업데이트 내역"]': () => null});
   ctx.drawDiag = () => { ctx.overlay.innerHTML = `<div aria-label="진단">진단 ${info.latest}</div>`; };
-  const src = cut('21-governance.js', '  async function openDiag', '  function drawDiag') + cut('21-governance.js', '  async function govUpdate', '  // ---------- 최초 사용 안내');
+  const src = cut('safety/governance.js', '  async function openDiag', '  function drawDiag') + cut('safety/governance.js', '  async function govUpdate', '  // ---------- 최초 사용 안내');
   const g = run(ctx, src, '({openDiag, govUpdate})');
   const first = g.openDiag();
   const again = g.govUpdate();
@@ -548,7 +548,7 @@ test('퇴근 전 마무리 [날짜]: 저장 중 연 다른 창을 닫지 않고,
     ctx.TD.list = [];
     const save = deferred();
     Object.assign(ctx, {HOME_ACTS: {}, askForm: async () => ['11/28'], R: {tdParseDue: () => '2026-11-28'}, todoSave: () => save.promise});
-    runInNewContext(cut('55-todo-views.js', '  HOME_ACTS.tdWrapPick', '  HOME_ACTS.tdWrapAll'), ctx); // 가드는 wrapCtx에서 이미 올림
+    runInNewContext(cut('todo/todo-views.js', '  HOME_ACTS.tdWrapPick', '  HOME_ACTS.tdWrapAll'), ctx); // 가드는 wrapCtx에서 이미 올림
     const p = ctx.HOME_ACTS.tdWrapPick({dataset: {id: 't1'}});
     await tick();
     if (other) openOther(ctx);
@@ -585,12 +585,12 @@ test('근태 신청: 기다리는 동안 다시 부르면 나중 요청의 창�
 });
 
 test('값을 넣지 않는 단계에 keep 표시를 단다(기안: 기본값 유지·안전장치, 근태: 양식 열기·기본값·안내·중단·안전장치)', () => {
-  const d = cut('19-draft-engine.js', '  async function fillDraft', '  function showDraftReport');
+  const d = cut('drafting/draft-engine.js', '  async function fillDraft', '  function showDraftReport');
   assert.match(d, /steps\.push\(\{name, ok: !!r\.ok, detail: r\.detail \|\| '', keep: r\.keep\}\)/, 'run이 단계의 keep을 넘긴다');
   assert.equal((d.match(/return \{ok: true, keep: 1, detail: '그룹웨어 기본값 유지/g) || []).length, 2);
   assert.match(d, /name: '안전장치', keep: 1/);
   assert.equal((d.match(/name: '사전점검', keep: 1/g) || []).length, 2, '사전점검 실패는 값을 넣기 전');
-  const a = cut('27-attendance-request.js', '  async function fillAttendanceForm', '    const bad = steps.filter');
+  const a = cut('attendance/request.js', '  async function fillAttendanceForm', '    const bad = steps.filter');
   for (const name of ['양식 열기', '교통수단\', true', '신청일수', '작성기준·시간', '제목(예상)', '중단', '안전장치']) {
     const at = a.indexOf(`step('${name}`);
     assert.ok(at >= 0, name);

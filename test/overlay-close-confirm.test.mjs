@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 
-const todoSrc = await fs.readFile(new URL('../src/live/wc/51-todo.js', import.meta.url), 'utf8');
-const evSrc = await fs.readFile(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
+const todoSrc = await fs.readFile(new URL('../src/live/wc/todo/todo.js', import.meta.url), 'utf8');
+const evSrc = await fs.readFile(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
 const cutFn = (a, b) => todoSrc.slice(todoSrc.indexOf('  function ' + a), todoSrc.indexOf('  function ' + b));
 const closeBlock = todoSrc.slice(todoSrc.indexOf('  // v1.64: 바깥 클릭'), todoSrc.indexOf('  HOME_ACTS.tdSave = '));
 
@@ -69,8 +69,8 @@ test('공통 창: 끌다 바깥에서 뗀 클릭 무시, 입력 흔적이 있으
   assert.match(evSrc, /downInDialog = e\.composedPath\(\)\.some/); assert.match(evSrc, /dragged && S\.paletteOpen/);
   assert.match(evSrc, /S\.paletteOpen && typeof overlayDiscardAsk === 'function' && overlayDiscardAsk\(\)/);
   assert.match(evSrc, /case 'ovDiscardYes': closeOverlay\(\)/); assert.match(evSrc, /case 'ovDiscardNo'/);
-  assert.match(await fs.readFile(new URL('../src/live/wc/23-ai.js', import.meta.url), 'utf8'), /const aiShell = [^\n]*<div class="modal" data-act="closeOverlay">/);
-  assert.match(await fs.readFile(new URL('../src/live/wc/22-expense.js', import.meta.url), 'utf8'), /const expShell = [^\n]*<div class="modal" data-act="closeOverlay">/);
+  assert.match(await fs.readFile(new URL('../src/live/wc/chat/ai.js', import.meta.url), 'utf8'), /const aiShell = [^\n]*<div class="modal" data-act="closeOverlay">/);
+  assert.match(await fs.readFile(new URL('../src/live/wc/budget/expense.js', import.meta.url), 'utf8'), /const expShell = [^\n]*<div class="modal" data-act="closeOverlay">/);
   assert.match(evSrc, /case 'tdAskStay': case 'tdAskDiscard': case 'tdAskSave'/);
 });
 test('할 일 편집창: Ctrl+Enter·Ctrl+S와 제목 칸 Enter는 저장, 글자 조합 중 Enter는 저장하지 않는다', () => {

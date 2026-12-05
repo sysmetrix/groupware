@@ -119,9 +119,9 @@ test('카드 사용내역: 기간 확인과 복호화 기능이 없을 때의 �
 });
 
 test('카드 사용내역 화면: 예산 집행의 하위 탭으로 연결되고 처리기가 있다', () => {
-  const frag = readFileSync(new URL('../src/live/wc/56-budget-card.js', import.meta.url), 'utf8');
-  const home = readFileSync(new URL('../src/live/wc/54-budget-home.js', import.meta.url), 'utf8');
-  const view = readFileSync(new URL('../src/live/wc/10-calendar-budget.js', import.meta.url), 'utf8');
+  const frag = readFileSync(new URL('../src/live/wc/budget/card.js', import.meta.url), 'utf8');
+  const home = readFileSync(new URL('../src/live/wc/budget/budget-home.js', import.meta.url), 'utf8');
+  const view = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url), 'utf8');
   // v1.23: 카드 사용내역·세금계산서는 '카드·세금계산서' 한 탭 안의 증빙 종류 버튼이다.
   assert.match(home, /tab\(\['card', 'etax'\], '카드·세금계산서'\)/);
   assert.match(home, /\[\['card', '카드 사용내역'\], \['etax', '세금계산서'\]\]/);
@@ -160,9 +160,9 @@ test('세금계산서: 결의서 [전자(세금)계산서발행내역]과 같은
   assert.equal(s.calls[0].body.reflectFg, '2');
 });
 test('세금계산서 화면: 예산 집행의 하위 탭으로 연결되고 처리기가 있다', () => {
-  const frag = readFileSync(new URL('../src/live/wc/58-budget-etax.js', import.meta.url), 'utf8');
-  const home = readFileSync(new URL('../src/live/wc/54-budget-home.js', import.meta.url), 'utf8');
-  const view = readFileSync(new URL('../src/live/wc/10-calendar-budget.js', import.meta.url), 'utf8');
+  const frag = readFileSync(new URL('../src/live/wc/budget/etax.js', import.meta.url), 'utf8');
+  const home = readFileSync(new URL('../src/live/wc/budget/budget-home.js', import.meta.url), 'utf8');
+  const view = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url), 'utf8');
   assert.match(home, /data-act="bMode" data-v="\$\{k\}"/);
   assert.match(view, /m === 'etax' && typeof vBudgetEtax === 'function'/);
   for (const act of new Set([...frag.matchAll(/data-act="(etx\w+)"/g)].map(m => m[1]))) assert.match(frag, new RegExp(`HOME_ACTS\\.${act} =`), act);
@@ -176,7 +176,7 @@ test('매출전표: 그룹웨어 전표 창 주소를 만든다', () => {
 });
 
 test('매출전표 화면: 금액 단추가 그룹웨어 전표 창을 연다', () => {
-  const frag = readFileSync(new URL('../src/live/wc/56-budget-card.js', import.meta.url), 'utf8');
+  const frag = readFileSync(new URL('../src/live/wc/budget/card.js', import.meta.url), 'utf8');
   assert.match(frag, /data-act="cduSlip" data-url="\$\{esc\(R\.cduSlipUrl/);
   assert.match(frag, /popup=yes,width=\$\{width\},height=\$\{height\}/);
   assert.match(frag, /w\.resizeTo\(/);
@@ -188,9 +188,9 @@ test('매출전표 화면: 금액 단추가 그룹웨어 전표 창을 연다', 
   assert.match(frag, /if \(!w\).*팝업이 차단/);
   assert.match(frag, /data-act="cduPrepare"/);
   assert.match(frag, /r\.status !== 'open'/);
-  const events = readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
+  const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
   assert.match(events, /case 'cduSlip': case 'cduPrepare':/);
-  const expense = readFileSync(new URL('../src/live/wc/22-expense.js', import.meta.url), 'utf8');
+  const expense = readFileSync(new URL('../src/live/wc/budget/expense.js', import.meta.url), 'utf8');
   assert.match(expense, /S\.expSelectedCard = null/);
   assert.match(expense, /selected \? \{\.\.\.selected\} : blankCard\(\)/);
   assert.match(expense, /자동으로 연결된 것은 아닙니다/);

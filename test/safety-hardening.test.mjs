@@ -6,15 +6,15 @@ import {assemble, readSources, dropShadowedCss, packCss, MAX_SHIPPED_BUNDLE_BYTE
 
 const read = p => fs.readFile(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('P0-1: 23-ai.js 모델 404 폴백 시 sessionOnly 키를 localStorage에 영구 저장하지 않는다', async () => {
-  const src = await read('src/live/wc/23-ai.js');
+test('P0-1: chat/ai.js 모델 404 폴백 시 sessionOnly 키를 localStorage에 영구 저장하지 않는다', async () => {
+  const src = await read('src/live/wc/chat/ai.js');
   assert.match(src, /if \(c\.sessionOnly\) \{ try \{ sessionStorage\.setItem\(aiSessKey\(\), JSON\.stringify\(\{key: c\.key, model: '', sessionOnly: true\}\)\); \}/);
 });
 
 test('P0-2: 비가역 차단 정규식 부분일치·Space·중첩 iframe·click 속성 검사·근태 이탈 가드', async () => {
-  const draft = await read('src/live/wc/19-draft-engine.js');
-  const rec = await read('src/live/wc/20-recorder.js');
-  const att = await read('src/live/wc/27-attendance-request.js');
+  const draft = await read('src/live/wc/drafting/draft-engine.js');
+  const rec = await read('src/live/wc/safety/recorder.js');
+  const att = await read('src/live/wc/attendance/request.js');
 
   const deny = new Function('return ' + draft.match(/const DENY_BTN = (\/.*\/);/)[1])();
   const recDeny = new Function('return ' + rec.match(/const REC_DANGER = (\/.*\/);/)[1])();

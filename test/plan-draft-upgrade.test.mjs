@@ -6,9 +6,9 @@ import vm from 'node:vm';
 import * as B from '../src/live/briefing.mjs';
 
 const wcDir = new URL('../src/live/wc/', import.meta.url);
-const planUiSrc = readFileSync(new URL('19c-plan-draft.js', wcDir), 'utf8');
-const engineSrc = readFileSync(new URL('19-draft-engine.js', wcDir), 'utf8');
-const govSrc = readFileSync(new URL('21-governance.js', wcDir), 'utf8');
+const planUiSrc = readFileSync(new URL('drafting/plan-draft.js', wcDir), 'utf8');
+const engineSrc = readFileSync(new URL('drafting/draft-engine.js', wcDir), 'utf8');
+const govSrc = readFileSync(new URL('safety/governance.js', wcDir), 'utf8');
 const cssSrc = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8');
 
 test('운영계획 생성 시 교육·참가계획의 참가비를 끌어오지 않고 기존 운영계획서 본문을 계승한다', () => {

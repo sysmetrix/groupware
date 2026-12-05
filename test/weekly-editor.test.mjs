@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
-const source = readFileSync(new URL('../src/live/wc/12-report-settings.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/live/wc/settings/report-settings.js', import.meta.url), 'utf8');
 const render = runInNewContext(`(S, recovery = null) => { const pgh = () => '', briefCoverage = () => '', reportState = () => ({note:'', range: {from:'2026-11-23',to:'2026-11-25'}}), R = {weeklyDraftPeriod: () => null}, esc = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'); const store = {get: () => recovery}; ${source.slice(source.indexOf('function vReport()'), source.indexOf('  const weeklyHtml'))} return vReport(); }`);
 
 test('weekly editor stays available for empty and populated drafts', () => {
@@ -18,7 +18,7 @@ test('weekly editor stays available for empty and populated drafts', () => {
 });
 
 test('recovery does not replace a draft that could not be backed up', async () => {
-  const handlers = readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
+  const handlers = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
   const branch = handlers.split('\n').find(line => line.includes("case 'recoverWeekly':"));
   for (const [backup, saved] of [[false,false],[true,false],[true,true]]) {
     const S = {weekly: 'current'}; let record = {text: 'previous'}, writes = 0;

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
-const src = readFileSync(new URL('../src/live/wc/16b-receipt-preparation.js', import.meta.url), 'utf8');
-const events = readFileSync(new URL('../src/live/wc/16-events.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/live/wc/work/receipt.js', import.meta.url), 'utf8');
+const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
 
 test('접수 준비는 최종 확인을 누르지 않고 입력값과 세션을 검증한다', () => {
   assert.doesNotMatch(src, /(?:click|press)\([^\n]*확인/);
@@ -81,6 +81,6 @@ test('기록물철 선택 대기 중 양쪽 입력 또는 접수창 변경 시 �
   }
   const receipt = {}, binder={inp:{value:''}}, line={inp:{value:''}};
   assert.doesNotThrow(()=>guard(()=>{},()=>receipt,receipt,(_,label)=>label==='기록물철'?binder:line,binder,line));
-  const binderSrc = readFileSync(new URL('../src/live/wc/27-attendance-request.js', import.meta.url), 'utf8');
+  const binderSrc = readFileSync(new URL('../src/live/wc/attendance/request.js', import.meta.url), 'utf8');
   assert.match(binderSrc, /beforeApply\(\);\s*assertLive\(\);\s*apply\[0\]\.click\(\)/);
 });

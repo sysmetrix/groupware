@@ -61,14 +61,14 @@ test('설정 옮기기: 새 설정 항목 왕복과 잘못된 값 거부', () =>
 });
 
 test('화면 조각 연결: 설정 저장·기본값·되돌리기·홈·자동화·추천 질문이 같은 키를 쓴다', () => {
-  const settings = read('wc/12-report-settings.js'), undo = read('wc/14-hide-snooze-undo-to-do.js'), home = read('wc/29-home-view.js');
+  const settings = read('wc/settings/report-settings.js'), undo = read('wc/todo/hide-snooze-undo.js'), home = read('wc/home/home-view.js');
   for (const k of ['startView', 'density', 'homeHide', 'workStart', 'workEnd']) {
     assert.ok(settings.includes(`'${k}'`), `reset/save list: ${k}`);
     assert.ok(undo.includes(`'${k}'`), `undo list: ${k}`);
   }
   assert.ok(home.includes("hmOff('signals')") && home.includes("hmOff('chat')") && home.includes('hmWh()'));
-  assert.ok(read('wc/37-automation.js').includes('autoPresets()'));
-  assert.ok(read('wc/31-chat-engine.js').includes('homeTimedQuestion'));
-  assert.ok(read('wc/17-lifecycle.js').includes('startViewPick()'));
-  assert.ok(read('wc/16-events.js').includes("t.id === 'setFind'"));
+  assert.ok(read('wc/settings/automation.js').includes('autoPresets()'));
+  assert.ok(read('wc/chat/engine.js').includes('homeTimedQuestion'));
+  assert.ok(read('wc/core/lifecycle.js').includes('startViewPick()'));
+  assert.ok(read('wc/core/events.js').includes("t.id === 'setFind'"));
 });

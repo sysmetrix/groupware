@@ -34,27 +34,27 @@ test('결의 전 증빙 질문은 직원 근태가 아니라 증빙 도구로 �
 });
 
 test('증빙 도구: 같은 조회를 쓰고, 외부 AI에는 건수·금액만, 결의서는 만들지 않는다', () => {
-  const src = read('wc/58-budget-etax.js');
+  const src = read('wc/budget/etax.js');
   const tool = src.slice(src.indexOf("name: 'get_unresolved_evidence'"));
   assert.match(tool, /GW\.cardUsage/);
   assert.match(tool, /GW\.etaxInvoices/);
   assert.match(tool, /llm: text\.replace/);
   assert.doesNotMatch(tool, /data:[^\n]*(place|supplier)/, 'data(외부 AI로 가는 값)에 사용처·공급자 이름을 넣지 않는다');
   assert.match(tool, /상신은 직접 합니다/);
-  assert.match(read('wc/30-chat-ui.js'), /view === 'budget' && \['card', 'etax'\]\.includes\(param\)/);
+  assert.match(read('wc/chat/ui.js'), /view === 'budget' && \['card', 'etax'\]\.includes\(param\)/);
 });
 
 test('먼저 할 일: 홈과 같은 순서로 개인 ToDo를 넣고, 목록을 글과 카드에 두 번 쓰지 않는다', () => {
-  const src = read('wc/43-chat-understand.js');
+  const src = read('wc/chat/understand.js');
   const tool = src.slice(src.indexOf("name: 'plan_priorities'"), src.indexOf("// 직원 출근 여부는"));
   assert.match(tool, /top = \[\.\.\.hot, \.\.\.pItems, \.\.\.gwTop\.filter\(t => !hot\.includes\(t\)\)\]/);
   assert.match(tool, /act: t\.td \? \{act: 'chatNav', v: 'mytodo\|' \+ t\.td\}/);
   assert.doesNotMatch(tool, /top\.map\(\(t, i\) => `\$\{i \+ 1\}\. \$\{t\.title\}\$\{t\.why/, '글에는 건수만, 항목은 카드에');
-  assert.match(read('wc/30-chat-ui.js'), /view === 'mytodo' && param && param !== 'wrap' && typeof todoOpen === 'function'/);
+  assert.match(read('wc/chat/ui.js'), /view === 'mytodo' && param && param !== 'wrap' && typeof todoOpen === 'function'/);
 });
 
 test('사업 이름으로 물으면 과목 나열 대신 사업 합계를 먼저 답한다', () => {
-  const src = read('wc/36-chat-tools-more.js');
+  const src = read('wc/chat/tools-more.js');
   assert.match(src, /R\.budgetPickProject\(R\.budgetProjectTotals\(all\), q\)/);
   assert.ok(src.indexOf('R.budgetPickProject(') < src.indexOf('let res = R.searchBudget('), '사업 합계 판단이 과목 검색보다 먼저');
 });

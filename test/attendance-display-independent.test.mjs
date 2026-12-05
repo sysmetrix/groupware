@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const file = name => readFileSync(new URL('../src/live/wc/' + name, import.meta.url), 'utf8');
-const chatSource = file('32-chat-tools-read.js');
+const chatSource = file('chat/tools-read.js');
 function chat({fail = false, anomalies = [], attendance = {today: {come: '0900', leave: '1800'}, overtime: {me: '1', days: [], apps: []}}} = {}) {
   const tools = {};
   const ctx = {chatRegisterTool: tool => { tools[tool.name] = tool; }, S: {a: {}, raw: {data: {attendance}}},
@@ -24,7 +24,7 @@ test('조회 실패는 정상으로 판정하지 않음', async () => {
   const noApps = await chat({attendance: null}); assert.equal(noApps.ok, false); assert.match(noApps.text, /판단할 수 없습니다/);
 });
 test('달력과 상세는 근태 대기를 결재 대기로 단정하지 않음', () => {
-  const a = file('11-attendance.js'), d = file('13-detail-pane.js');
+  const a = file('attendance/attendance.js'), d = file('work/detail-pane.js');
   assert.doesNotMatch(a, /waitDays|결재 대기/); assert.match(a, /st\.error/); assert.match(a, /rows = null; error = true/);
   assert.match(d, /시간외 신청일의 퇴근 지문/); assert.doesNotMatch(d, /근태신청 결재가 끝나면 그룹웨어 기록이 바뀌고 이 항목은 저절로 사라집니다/);
 });

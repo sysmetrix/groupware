@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as R0 from '../src/live/work-hours.mjs';
 
-const src = readFileSync(new URL('../src/live/wc/60-work-hours.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/live/wc/attendance/work-hours.js', import.meta.url), 'utf8');
 const apps = {'20261105': [{item: '근무일대체', time: '09:00~18:00'}], '20261110': [{item: '연장근무', time: '18:00~21:00'}], '20261122': [{item: '휴일근무', time: '13:00~17:00'}]}; // 지어낸 자료
 function run(view, open = {}) {
   const S = {settings: {whView: view}, raw: {principal: {name: '홍길동', deptName: '기획팀'}, data: {}}, att: {month: '202611', rows: [{date: '20261110', come: '', leave: ''}], busy: false, error: false}};

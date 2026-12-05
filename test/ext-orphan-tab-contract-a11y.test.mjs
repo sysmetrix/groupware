@@ -17,7 +17,7 @@ test('P2-6: background.js가 chrome.storage.session으로 작업 탭을 추적�
 });
 
 test('P2-6: chatNav가 자원 예약 날짜·시간 프리필 딥링크(,YYYYMMDD,HH:MM-HH:MM)를 지원한다', async () => {
-  const ui = await read('src/live/wc/30-chat-ui.js');
+  const ui = await read('src/live/wc/chat/ui.js');
   assert.match(ui, /if \(view === 'resource' && \/\^,\\d\{8\}\(\?:,\\d\{2\}:\\d\{2\}-\\d\{2\}:\\d\{2\}\)\?\$\/\.test\(param/);
   assert.match(ui, /if \(tm && rs\.form\) \{ const \[s, e\] = tm\.split\('-'\);/);
 });
@@ -38,8 +38,8 @@ test('P2-3: contractCheck 근태 days·month 보강 및 contractCheckOnDemand 5�
 });
 
 test('P2-5: 외부 FAB 기관 청록 브랜드·12px+ 폰트 및 모달 포커스 트랩·메뉴 화살표 탐색', async () => {
-  const shell = await read('src/live/wc/02-shell.js');
-  const ov = await read('src/live/wc/15-overlays-palette-help-menus.js');
+  const shell = await read('src/live/wc/core/shell.js');
+  const ov = await read('src/live/wc/core/overlays.js');
   assert.doesNotMatch(shell, /#6366f1|#a5b4ff|13\.5px|12\.5px|font:[^;]*11px/);
   assert.match(shell, /#16667c/);
   assert.match(ov, /<div class="menu new-menu" role="menu"/);

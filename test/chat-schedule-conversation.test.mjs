@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import * as R from '../src/live/chat.mjs';
-const ui=await readFile(new URL('../src/live/wc/30-chat-ui.js',import.meta.url),'utf8');
-const engine=await readFile(new URL('../src/live/wc/31-chat-engine.js',import.meta.url),'utf8');
+const ui=await readFile(new URL('../src/live/wc/chat/ui.js',import.meta.url),'utf8');
+const engine=await readFile(new URL('../src/live/wc/chat/engine.js',import.meta.url),'utf8');
 test('내일 일정 다음 행사 질문은 날짜를 이어 받아 같은 제목을 찾는다',async()=>{
  const db={chatHistV:3}; const calls=[];
  const ctx={R,S:{settings:{},userKey:'test'},HOME_ACTS:{},root:{addEventListener(){}},setInterval(){},setTimeout:(f,n)=>{const t=setTimeout(f,n);t.unref();return t;},clearTimeout,console,

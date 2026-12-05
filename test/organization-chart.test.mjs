@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 
-const source = await readFile(new URL('../src/live/wc/38-notifications-people.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../src/live/wc/work/notifications-people.js', import.meta.url), 'utf8');
 const official = ['이사장','대표이사','윤리감사','전략경영실','부천시여성회관','부천여성청소년센터','부천시청소년센터','산울림청소년센터','소사청소년센터','부천시청소년상담복지센터','부천시건강가정지원센터','고리울청소년센터','부천시일쉼지원센터'];
 
 function fixture() {

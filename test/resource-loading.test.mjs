@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../src/live/wc/24-resource.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/live/wc/schedule/resource.js', import.meta.url), 'utf8');
 function setup() {
   let resolveBookings, rejectBookings;
   const pending = new Promise((resolve, reject) => { resolveBookings = resolve; rejectBookings = reject; });

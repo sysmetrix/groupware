@@ -70,5 +70,5 @@
 - 순수 판정 로직은 `src/live/briefing.mjs`나 그 뒤에 이어 붙는 모듈(`home-model`, `chat`, `gcal-sync`, `settings-transfer`, `doc-find`, `usage`, `contract`, `changelog`)에 두고 테스트를 붙인다(화면 코드에는 계산을 두지 않는다).
 - 이어 붙는 모듈을 새로 만들면 세 곳에 등록한다: `scripts/live-build.mjs`의 `EXTRA_MODULES`, `scripts/lib/wc-analyze.mjs`의 목록, `scripts/harness.mjs`의 `liveFiles`. 하나라도 빠지면 코드 그래프가 `R.이름 없음`으로 알려 준다.
 - 업데이트 내역은 `src/live/changelog.mjs`에 있다. 손으로 고치지 않고 `npm run bump`로 추가한다.
-- 화면 조각(`src/live/wc/NN-*.js`)은 파일명 순으로 이어 붙는다. 새 `data-act`를 만들면 `16-events.js`에 `case`를 같이 만든다(하네스가 검사).
+- 화면 조각(`src/live/wc/<영역>/*.js`)은 `src/live/wc/manifest.json` 순서대로 이어 붙는다. 목록은 `scripts/lib/wc-parts.mjs`(`wcPartNames`, `wcPartFiles`)로만 읽는다. 새 `data-act`를 만들면 `core/events.js`에 `case`를 같이 만든다(하네스가 검사).
 - 비가역 동작은 코드로 차단하고, 새 외부 주소는 허용 목록에 이유와 함께 추가한다.

@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import * as home from '../src/live/home-model.mjs';
 import * as todo from '../src/live/todo-plan.mjs';
 
-const source = ['06-today', '08-approval-mail', '29-home-view', '55-todo-views'].map(name =>
+const source = ['home/today', 'work/approval-mail', 'home/home-view', 'todo/todo-views'].map(name =>
   readFileSync(new URL('../src/live/wc/' + name + '.js', import.meta.url), 'utf8')).join('\n');
 const day = '2026-11-24';
 const action = (key, state = 'todo', extra = {}) => ({key, state, title: key, area: '결재', ...extra});
@@ -129,7 +129,7 @@ test('메일 화면 첫 필터: 안 읽은 메일이 있으면 안 읽음, 없�
 
 test('메일 화면 진입 경로(왼쪽 메뉴·홈 칸·시작 화면)와 칩 선택이 자동 정하기를 켜고 끈다', () => {
   const rd = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
-  assert.match(rd('08-approval-mail.js'), /S\.mailFilter = 'unread'; S\.mailFilterAuto = true;/);
-  assert.match(rd('17-lifecycle.js'), /S\.mailFilter = 'unread'; S\.mailFilterAuto = true;/);
-  assert.match(rd('16-events.js'), /case 'mailFilter': S\.mailFilter = v; S\.mailFilterAuto = false;/);
+  assert.match(rd('work/approval-mail.js'), /S\.mailFilter = 'unread'; S\.mailFilterAuto = true;/);
+  assert.match(rd('core/lifecycle.js'), /S\.mailFilter = 'unread'; S\.mailFilterAuto = true;/);
+  assert.match(rd('core/events.js'), /case 'mailFilter': S\.mailFilter = v; S\.mailFilterAuto = false;/);
 });

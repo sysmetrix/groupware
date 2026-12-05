@@ -16,7 +16,7 @@ function searchFixture(responses) {
   const inputs = {}, calls = [];
   const R = {...docs, kstNow: d => ({date: new Date(d.getTime() + 9 * 3600000).toISOString().slice(0, 10)})};
   const ctx = {...html, S, R, GW: {searchLabels: {doc: '문서', mail: '메일'}, search: async (kw, opts) => { calls.push({kw, ...opts}); return {keyword: kw, groups: responses.shift()}; }}, $: sel => inputs[sel], render() {}, renderMain() {}, toast() {}, go: v => { S.view = v; }, store: {get: (_, fallback) => fallback, set() {}}};
-  const api = runInNewContext(section('09-search-board.js', '  // ----- 할 일 보드') + read('35-docs.js') + '\n({carrySearchInputs, runSearch, searchMore, vSearch, dfRun, dfState, dfChange, vDocs});', ctx);
+  const api = runInNewContext(section('work/search-board.js', '  // ----- 할 일 보드') + read('work/docs.js') + '\n({carrySearchInputs, runSearch, searchMore, vSearch, dfRun, dfState, dfChange, vDocs});', ctx);
   return {S, inputs, calls, ...api};
 }
 const doc = {docId: 'd1', title: '감사 계획', form: '접수문서', dept: '전략경영실'};
@@ -74,7 +74,7 @@ test('budget actual and forecast stay separate and missing plans do not become z
   const b = {project: 'P1', filter: 'A1', table: {rows, year: 2026, asOf: '2026-11-24T03:00:00Z'}};
   const TD = {list: null};
   const ctx = {...html, R: plans, S: {view: 'budget', budget: b, settings: {budget: []}}, TD, won: String, pct: v => `${v}%`, today: () => '2026-11-24'};
-  const api = runInNewContext(section('52-budget-plan.js', '  // ----- 계획서에서 가져오기') + `
+  const api = runInNewContext(section('budget/plan.js', '  // ----- 계획서에서 가져오기') + `
     BP.ledger[bpKey('P1','A1')] = {fails:['A10'], rows:[], at:'2026-11-24T03:00:00Z', sum:0, exec:400};
     ({render: () => bpView(S.budget)});`, ctx);
   assert.match(api.render(), /실집행 400원 \(40%\) · 실제 잔액 600원/);
@@ -90,7 +90,7 @@ test('budget actual and forecast stay separate and missing plans do not become z
 test('report copy and exports preserve scope, as-of time and coverage warnings', () => {
   const S = {weekly: '[자료 범위: 접수 미조회]\n[자료 조회 기준: 2026-11-24 12:00 KST]\n[보고 기간: 20261121 ~ 20261124]\n초안', a: {collectedAt: '2026-11-24T03:00:00Z', sessionExpired: true, summary: {}, failed: [{name: '<메일>&'}]}};
   const R = {weeklyDraftPeriod, renderHtml: () => '<h1>그룹웨어 업무 브리핑</h1>', renderMarkdown: () => '# 브리핑'};
-  const api = runInNewContext(section('12-report-settings.js', '  // ----- 설정') + '\n({vReport, weeklyExportText, briefHtml, briefExportText, briefExportHtml});', {...html, S, R, store: {get: () => null}, reportState: () => ({range: {from: '2026-11-21', to: '2026-11-24'}}), mineVisible: () => [], fmtDays: () => '-'});
+  const api = runInNewContext(section('settings/report-settings.js', '  // ----- 설정') + '\n({vReport, weeklyExportText, briefHtml, briefExportText, briefExportHtml});', {...html, S, R, store: {get: () => null}, reportState: () => ({range: {from: '2026-11-21', to: '2026-11-24'}}), mineVisible: () => [], fmtDays: () => '-'});
   assert.match(api.vReport(), /주간 초안 복사.*브리핑 요약 복사/s);
   assert.match(api.vReport(), /그룹웨어에는 제출되지 않습니다/);
   assert.match(api.vReport(), /id="wkFrom"[^>]+2026-11-21/);

@@ -3,7 +3,7 @@
 // 읽기 전용 요약. 숫자는 '오늘 할 일'과 같은 기준(mineVisible, stateOf)을 쓴다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  // 홈·채팅 화면의 data-act 처리기 등록소. 16-events.js의 default 분기가 HOME_ACTS[act](el, v, e)를 부른다.
+  // 홈·채팅 화면의 data-act 처리기 등록소. core/events.js의 default 분기가 HOME_ACTS[act](el, v, e)를 부른다.
   const HOME_ACTS = {};
   // 왼쪽 메뉴 접기·펴기(아이콘만 남긴다). 고른 상태는 이 브라우저에 남는다.
   HOME_ACTS.navMini = () => { S.settings.navMini = !S.settings.navMini; saveLocal(); applyLook(); };
@@ -13,7 +13,7 @@
     return !!(S.error || S.raw?.sessionExpired || S.raw?.data?.mail?.partial || S.a?.failed?.some(x => sources.includes(x.name)) || sources.some(k => S.raw?.status?.[k]?.ok === false || S.raw?.status?.[k]?.error) || Object.values(S.a?.approval?.lists || {}).some(x => x?.error));
   }
 
-  // 개인화 설정 읽기(01-storage.js의 workHours·homeOff). 조각만 따로 불러 쓰는 검사에서도 기본값으로 동작하게 둔다.
+  // 개인화 설정 읽기(core/storage.js의 workHours·homeOff). 조각만 따로 불러 쓰는 검사에서도 기본값으로 동작하게 둔다.
   const hmOff = id => typeof homeOff === 'function' && homeOff(id), hmWh = () => typeof workHours === 'function' ? workHours() : {start: '09:00', end: '18:00', startMin: 540, endMin: 1080, custom: false};
   function homeData() {
     const loaded = !!(S.a && S.raw);
@@ -94,7 +94,7 @@
   }
 
   // 하루 띠: 08~19시를 한 줄로 놓고 오늘 일정과 내 부재를 칸으로, 지금 시각을 바늘로 보여 준다(계산은 R.homeDayRail).
-  // 칸을 누르면 일정 달력으로 간다. 바늘은 wc/39-motion.js가 1분마다 옮긴다.
+  // 칸을 누르면 일정 달력으로 간다. 바늘은 wc/core/motion.js가 1분마다 옮긴다.
   const homeNowMin = () => { const k = new Date(Date.now() + 9 * 3600000); return k.getUTCHours() * 60 + k.getUTCMinutes(); };
   // 지문 시각 HH:MM. 수집기는 HHMM·HHMMSS·YYYYMMDDHHMM 중 하나로 줄 수 있어 숫자만 보고 고른다.
   const homeHm = s => { const n = String(s || '').replace(/\D/g, ''), x = n.length >= 12 ? n.slice(8, 12) : n.length >= 4 ? n.slice(0, 4) : ''; return /^([01]\d|2[0-3])[0-5]\d$/.test(x) ? x.slice(0, 2) + ':' + x.slice(2) : ''; };
@@ -162,7 +162,7 @@
       ? `<section class="hm-card hm-next" aria-label="먼저 할 일"><div class="hm-card-h"><h2 class="hm-card-k">먼저 할 일 · 그룹웨어</h2><span class="hm-badge hm-tone-${tone(next.state)}">${esc(STATE_NAME[next.state] || '')}</span></div><div class="hm-next-b"><div class="hm-next-t">${esc(next.title)}</div><div class="hm-next-s">${esc(reason)} · ${esc(next.deadline ? '기한 ' + next.deadline : '확인된 기한 없음')}<br>다음: ${esc(next.sub || '업무 상세 확인')}</div></div><div class="hm-next-a"><button class="ch-btn ch-btn-primary" data-act="homeNext" data-v="${esc(next.key)}">${nextLabel}</button><button class="ch-btn ch-btn-ghost" data-act="homeOpenToday">할 일 목록 보기</button></div></section>`
       : `<section class="hm-card hm-next hm-next-ok" aria-label="먼저 할 일"><div class="hm-card-h"><h2 class="hm-card-k">${d.taskGaps ? '그룹웨어 업무를 모두 확인할 수 없습니다' : '현재 확인된 내 일 없음'}</h2></div><div class="hm-next-s">${S.lastRefresh ? esc(hhmm(S.lastRefresh)) + ' 조회 기준 · ' : ''}${emptyTail}</div></section>`;
   }
-  // 핵심 4: 할 일·일정·근태는 줄로, 예산 집행(집행률 막대)과 연차(고리)는 59-home-cards.js의 카드로 보여 준다. 줄마다 요약 한 줄 + 주 동작 하나. 줄을 누르면 그 메뉴로 간다. 예산은 수집기가 이미 읽은 값만 쓴다(홈에서 새로 조회하지 않는다).
+  // 핵심 4: 할 일·일정·근태는 줄로, 예산 집행(집행률 막대)과 연차(고리)는 home/home-cards.js의 카드로 보여 준다. 줄마다 요약 한 줄 + 주 동작 하나. 줄을 누르면 그 메뉴로 간다. 예산은 수집기가 이미 읽은 값만 쓴다(홈에서 새로 조회하지 않는다).
   function homeCoreHtml(d) {
     const p = homePersonal();
     const gap = d.taskGaps ? '확인된 ' : '';

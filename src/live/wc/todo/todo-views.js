@@ -1,5 +1,5 @@
 // GW 비서 · 내 할 일 보기 더하기 (v1.20): 그룹웨어 ToDo 화면과 같은 칸반·일정표(간트)·진행률·여러 개 추가.
-// 51-todo.js의 TD·todo* 함수를 쓴다. 쓰기는 모두 그룹웨어 ToDo로 가며, 결과를 그대로 알린다.
+// todo/todo.js의 TD·todo* 함수를 쓴다. 쓰기는 모두 그룹웨어 ToDo로 가며, 결과를 그대로 알린다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
   const personalTodoIncomplete = () => TD.complete === false || TD.cached || !!TD.err;
@@ -12,7 +12,7 @@
     return {known, incomplete, text, late, today: dueToday, n: due.length};
   }
 
-  // v1.23 할 일 한 목록: 출처 눌림 버튼(전체 · 그룹웨어 · 개인). 버튼은 06-today.js todoSrcSeg가 그린다.
+  // v1.23 할 일 한 목록: 출처 눌림 버튼(전체 · 그룹웨어 · 개인). 버튼은 home/today.js todoSrcSeg가 그린다.
   // 전체로 돌아올 때는 그룹웨어 전용 거르기(영역·부서 참고)를 푼다. 그 거르기는 전체 보기에 보이지 않아 숨은 조건이 되기 때문이다.
   HOME_ACTS.todoSrc = (el, v) => {
     if (v === 'mine') { go('mytodo'); return; }
@@ -186,7 +186,7 @@ ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeR
   HOME_ACTS.tdBulk = () => todoBulkOpen();
   HOME_ACTS.tdBulkSave = el => todoBulkSave(el);
 
-  // ---------- 퇴근 전 마무리·예전 할 일 옮기기 (51-todo.js에서 옮김) ----------
+  // ---------- 퇴근 전 마무리·예전 할 일 옮기기 (todo/todo.js에서 옮김) ----------
   // 퇴근 전 마무리 창: 오늘까지인데 끝내지 않은 일을 끝냄·다음 평일로·날짜 지정으로 정리
   function todoNextWorkday() { const hol = (S.raw && S.raw.data && S.raw.data.schedule && S.raw.data.schedule.holidays) || []; return R.tdNextDue({f: 'wd'}, today(), hol); }
   function todoWrapHtml() {

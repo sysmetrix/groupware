@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const attendance = readFileSync(new URL('../src/live/wc/11-attendance.js', import.meta.url), 'utf8');
+const attendance = readFileSync(new URL('../src/live/wc/attendance/attendance.js', import.meta.url), 'utf8');
 function html(rows, apps = {}) {
   const S = {raw: {data: {attendance: {overtime: {me: 'me', apps: [], days: []}, today: {}, month: {}}, leave: {year: 2026, history: []}}}, att: {month: '202611', rows, day: '', error: false, busy: false}, a: {actions: [], today: {isWorkday: true}}};
   const ctx = {S, workHoursView: () => '', workHoursToDate: () => null, tip: () => '', Date, WD: ['일', '월', '화', '수', '목', '금', '토'], today: () => '2026-11-30', esc: String, hm4: x => x || '', mins: x => String(x ?? ''), fmtDays: String, ymd8: x => String(x), pgh: () => '', ic: () => '', myAppInfos: d => apps[d] || [], appsReady: () => true, actionRow: () => '', R: {kstNow: () => ({y: 2026, m: 11, d: 30}), attendanceAnomalies: () => [], appInfoLine: () => ''}};

@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import * as chat from '../src/live/chat.mjs';
 import {kstNow} from '../src/live/briefing.mjs';
 
-const source = readFileSync(new URL('../src/live/wc/37-automation.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/live/wc/settings/automation.js', import.meta.url), 'utf8');
 const copy = x => structuredClone(x);
 function world() {
   const data = new Map(), locks = new Set(), calls = [], logs = [];

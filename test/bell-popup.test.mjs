@@ -5,9 +5,9 @@ import vm from 'node:vm';
 
 const read = p => readFileSync(new URL('../src/live/' + p, import.meta.url), 'utf8');
 
-// 38-notifications-people.js에서 종 팝업에 필요한 함수만 떼어 VM에서 돌린다.
+// work/notifications-people.js에서 종 팝업에 필요한 함수만 떼어 VM에서 돌린다.
 function load(items, {at = new Date().toISOString(), error = ''} = {}) {
-  const src = read('wc/38-notifications-people.js');
+  const src = read('wc/work/notifications-people.js');
   const cut = (start, end) => { const a = src.indexOf(start), b = src.indexOf(end, a); assert.ok(a >= 0 && b > a, start); return src.slice(a, b); };
   const code = [
     "const NTF = {items: null, loading: false, error: '', filter: 'all', type: 'all', query: '', search: '', page: 1, at: '', seq: 0};",
@@ -54,11 +54,11 @@ test('종 팝업: 모두 읽었으면 새 알림 없음, 아직 못 읽었으면
 });
 
 test('종 팝업: 종 버튼·이벤트·닫기 연결', () => {
-  assert.match(read('wc/02-shell.js'), /data-act="menuBell" id="bell"[^>]*aria-haspopup="dialog" aria-expanded="false"/);
-  const ev = read('wc/16-events.js');
+  assert.match(read('wc/core/shell.js'), /data-act="menuBell" id="bell"[^>]*aria-haspopup="dialog" aria-expanded="false"/);
+  const ev = read('wc/core/events.js');
   for (const act of ['bellOpen', 'bellAll', 'bellRefresh']) assert.match(ev, new RegExp(`case '${act}':`));
   assert.doesNotMatch(ev, /case 'bellItem'/);
-  const ov = read('wc/15-overlays-palette-help-menus.js');
+  const ov = read('wc/core/overlays.js');
   assert.match(ov, /which === 'bell'[\s\S]*ntfPopHtml\(\)[\s\S]*ntfPopRefresh\(false\)/);
   assert.match(ov, /function closeOverlay\(\) \{\s*[^\n]*\$\('#bell'\)\?\.setAttribute\('aria-expanded', 'false'\)/);
 });

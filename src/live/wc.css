@@ -847,7 +847,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
    4) 색은 기관 표지의 짙은 청록 하나(--pri, --accent). 빨강(--hi)은 급한 것에만.
    5) 한쪽만 색칠한 테두리, 큰 숫자 타일, 같은 모양 카드 격자를 쓰지 않는다.
    이 구획이 마지막이라 앞 구획의 토큰과 규칙을 덮어쓴다. 색은 여기 토큰만 쓴다. 글자 12px 이상.
-   움직임은 두 가지뿐: 화면을 바꿨을 때 한 번의 등장, 사용자가 누른 것에 대한 응답. (wc/39-motion.js가 .m-* 클래스를 붙인다)
+   움직임은 두 가지뿐: 화면을 바꿨을 때 한 번의 등장, 사용자가 누른 것에 대한 응답. (wc/core/motion.js가 .m-* 클래스를 붙인다)
    ===================================================================== */
 .wc{--bg:#f6f8f8;--card:#fff;--fg:#111b20;--muted:#5d6a71;--fg-secondary:#3c494f;--line:#e7ebed;--line2:#cbd4d8;--soft:#f2f5f6;--sel:#eaf4f6;
  --accent:#16667c;--accent2:#16667c;--accent3:#16667c;--grad:#1b4b5f;--accent-soft:#e1f0f3;--accent-text:#16667c;--pri:#1b4b5f;--pri-h:#133a4a;--pri-fg:#fff;
@@ -1110,7 +1110,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .hm-today .dr-note{margin:4px 0 10px;font-size:13px}
 .wc .hm-today .dr-b{font-size:0;padding:0}
 @container (max-width:1000px){.wc #hmHead{order:1}.wc #hmTop{order:2}.wc #hmDash{order:4;margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}}
-/* 하루 띠: 08~19시 한 줄. 일정은 칸, 지금은 바늘. (그리는 곳: wc/29-home-view.js homeRailHtml) */
+/* 하루 띠: 08~19시 한 줄. 일정은 칸, 지금은 바늘. (그리는 곳: wc/home/home-view.js homeRailHtml) */
 .wc .dr{position:relative;margin:14px 0 2px;padding:26px 0 22px;user-select:none}
 .wc .dr-track{position:relative;height:34px;border-radius:6px;background:var(--card);border:1px solid var(--line);overflow:hidden}
 .wc .dr-lunch{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,transparent 0 5px,var(--soft) 5px 10px)}
@@ -1586,7 +1586,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media (max-width:900px){.wc header .hb.back,.wc header .demo-pill{font-size:0}.wc header .hb.back{width:36px;flex:0 0 36px;padding:0;margin-left:0;justify-content:center;overflow:hidden}}
 
 /* ---------- v1.23 홈: 먼저 할 일 → 오늘 현황(핵심 4 줄) | 오른쪽 오늘 일정·참고, 맨 아래 비서 대화 ----------
-   그리는 곳: wc/29-home-view.js (homeTopHtml·homeCoreHtml·vHome). 예전 홈 배치 규칙(hm-main·hm-rail·hm-chatcol·desk-grid 등)은 v1.27 뒤 정리에서 지웠다. */
+   그리는 곳: wc/home/home-view.js (homeTopHtml·homeCoreHtml·vHome). 예전 홈 배치 규칙(hm-main·hm-rail·hm-chatcol·desk-grid 등)은 v1.27 뒤 정리에서 지웠다. */
 .wc .hm.hm3{display:block;height:auto;max-width:1440px;margin:0}
 .wc .hm3-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,1fr);gap:0 32px;align-items:start;margin-top:6px}
 .wc .hm3-main{min-width:0}
@@ -1620,7 +1620,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 /* 할 일 전체 보기: 그룹웨어 줄 아래 개인 ToDo 줄이 같은 묶음 안에 이어진다 */
 .wc .today-td{margin:0 0 4px}
 
-/* ---------- v1.26 자원 예약: 그룹웨어 예약 창처럼 예약명 · 일시 · 내용과 [예약하기] 한 번 (그리는 곳: wc/24-resource.js) ---------- */
+/* ---------- v1.26 자원 예약: 그룹웨어 예약 창처럼 예약명 · 일시 · 내용과 [예약하기] 한 번 (그리는 곳: wc/schedule/resource.js) ---------- */
 .wc .res-book{margin:4px 0 16px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
 .wc .res-book-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .wc .res-book-h h2{margin:0;font-size:15px}
@@ -1976,7 +1976,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .hm-sigs .hm-sig-v{grid-column:1/-1;white-space:normal;font-size:15px;line-height:1.35}
 @container (max-width:560px){.wc .hm-sigs .hm-sig-l{grid-template-columns:minmax(0,1fr)}}
 
-/* 주차별 근무시간 카드(60-work-hours.js): 항목 색은 막대·칩·숫자가 같은 --wh 변수를 쓴다 */
+/* 주차별 근무시간 카드(attendance/work-hours.js): 항목 색은 막대·칩·숫자가 같은 --wh 변수를 쓴다 */
 .wc .wh{margin:6px 0 22px;--wh-normal:var(--accent);--wh-ot:var(--md);--wh-duty:var(--lv-change);--wh-hol:var(--ok);--wh-etc:var(--muted);display:grid;gap:14px;padding:18px 20px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
 .wc .wh h2{margin:0;font-size:17px}
 .wc .wh-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const src = fs.readFileSync(new URL('../src/live/wc/36-chat-tools-more.js', import.meta.url), 'utf8');
+const src = fs.readFileSync(new URL('../src/live/wc/chat/tools-more.js', import.meta.url), 'utf8');
 const pick = (from, to) => src.slice(src.indexOf(from), src.indexOf(to));
 const code = pick('  const chatModuleOk', '  const chatLim') + pick('  /** 이번 주(월~오늘) 답', "  chatRegisterTool({\n    name: 'list_mail'");
 

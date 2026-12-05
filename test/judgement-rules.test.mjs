@@ -52,15 +52,15 @@ test('v0.54 security & AI: phone masking and dynamic org in buildAiContext', () 
 });
 
 test('v0.54 UI/A11y/Storage: semantic chart tokens, singleKey toggle, focus trap, legacy cleanup', async () => {
-  const charts = await fs.readFile(path.join(root, 'src/live/wc/07-charts.js'), 'utf8');
+  const charts = await fs.readFile(path.join(root, 'src/live/wc/core/charts.js'), 'utf8');
   assert.doesNotMatch(charts, /#1d2330|#9aa4b2|#e6f4ea|#e7ebf2/);
-  const keys = await fs.readFile(path.join(root, 'src/live/wc/04-timers-keys.js'), 'utf8');
+  const keys = await fs.readFile(path.join(root, 'src/live/wc/core/timers-keys.js'), 'utf8');
   assert.match(keys, /singleKeyShortcuts === false/);
   assert.match(keys, /#overlay \.modal \.dlg, #overlay \.menu/);
-  const storage = await fs.readFile(path.join(root, 'src/live/wc/01-storage.js'), 'utf8');
+  const storage = await fs.readFile(path.join(root, 'src/live/wc/core/storage.js'), 'utf8');
   assert.match(storage, /cleanupLegacyStorage/);
   assert.match(storage, /pruneStorageForQuota/);
-  const chatEng = await fs.readFile(path.join(root, 'src/live/wc/31-chat-engine.js'), 'utf8');
+  const chatEng = await fs.readFile(path.join(root, 'src/live/wc/chat/engine.js'), 'utf8');
   assert.match(chatEng, /chatComposePrompt\(qSafe, rSafe, dSafe\)/);
 });
 
@@ -73,17 +73,17 @@ test('v0.55 Phase 2: ordinal AI intents, sent-check/weekly-summary intents, Inde
   assert.equal(chatIntent('주당근무시간 보냈는지 확인해줘', NOW).tool, 'check_sent_reply');
   assert.equal(chatIntent('이번 주 실적 정리해줘', NOW).tool, 'get_weekly_summary');
 
-  const views = await fs.readFile(path.join(root, 'src/live/wc/05-views.js'), 'utf8');
+  const views = await fs.readFile(path.join(root, 'src/live/wc/core/views.js'), 'utf8');
   assert.match(views, /docs:\s*'search'/);
   assert.match(views, /resource:\s*'calendar'/);
   assert.match(views, /overview:\s*'report'/);
   assert.doesNotMatch(views, /data-act="navMore"/);
 
-  const storage = await fs.readFile(path.join(root, 'src/live/wc/01-storage.js'), 'utf8');
+  const storage = await fs.readFile(path.join(root, 'src/live/wc/core/storage.js'), 'utf8');
   assert.match(storage, /bwyfgw_db/);
   assert.match(storage, /BroadcastChannel/);
 
-  const draft = await fs.readFile(path.join(root, 'src/live/wc/19-draft-engine.js'), 'utf8');
+  const draft = await fs.readFile(path.join(root, 'src/live/wc/drafting/draft-engine.js'), 'utf8');
   assert.match(draft, /await reviewResultDraft\(plan,evidence,templates\[0\]\)/);
   assert.match(draft, /if \(!reviewed \|\| owner !== currentKey/);
 });
@@ -113,7 +113,7 @@ test('v0.56 Phase 3: bidirectional gcal diffs, policy aiEndpoint & session-only 
   assert.equal(normalizePolicy({aiEndpoint: 'https://ai.internal.or.kr/v1beta/'}).aiEndpoint, 'https://ai.internal.or.kr/v1beta');
   assert.equal(normalizePolicy({aiEndpoint: 'http://evil.example.com/v1'}).aiEndpoint, '');
 
-  const aiSrc = await fs.readFile(path.join(root, 'src/live/wc/23-ai.js'), 'utf8');
+  const aiSrc = await fs.readFile(path.join(root, 'src/live/wc/chat/ai.js'), 'utf8');
   assert.match(aiSrc, /aiSessionOnly/);
   assert.match(aiSrc, /POLICY\.aiEndpoint/);
 });
@@ -140,19 +140,19 @@ test('v0.57 gap closure: year-scoped budget delta, FW action mail, toolMode, gua
   assert.ok(a2027.actions.some(x => x.key === 'mail:INBOX:fw1' && x.base !== 'mailReplyIn'));
   assert.equal(chatBuildRequest({tools: [{fn: 1}], toolMode: 'ANY'}).toolConfig.functionCallingConfig.mode, 'ANY');
 
-  const guardSrc = await fs.readFile(path.join(root, 'src/live/wc/19-draft-engine.js'), 'utf8');
+  const guardSrc = await fs.readFile(path.join(root, 'src/live/wc/drafting/draft-engine.js'), 'utf8');
   assert.match(guardSrc, /addEventListener\('submit'/);
-  const storageSrc = await fs.readFile(path.join(root, 'src/live/wc/01-storage.js'), 'utf8');
+  const storageSrc = await fs.readFile(path.join(root, 'src/live/wc/core/storage.js'), 'utf8');
   assert.match(storageSrc, /if \(currentKey === 'default'\) return false;/);
 });
 
 test('v0.58 exhaustive crawl fixes: same-origin GW buttons use openUrl, view closes overlay, budget SVGs semantic', async () => {
-  for (const f of ['11-attendance.js', '08-approval-mail.js', '10-calendar-budget.js', '24-resource.js']) {
+  for (const f of ['attendance/attendance.js', 'work/approval-mail.js', 'schedule/calendar.js', 'budget/budget.js', 'schedule/resource.js']) {
     const src = await fs.readFile(path.join(root, 'src/live/wc', f), 'utf8');
     assert.doesNotMatch(src, /target="_blank" rel="noopener">.*?(?:근무시간 현황|그룹웨어 목록|받은메일함|그룹웨어 일정|그룹웨어 자원 화면|예실대비현황)/);
   }
-  const ev = await fs.readFile(path.join(root, 'src/live/wc/16-events.js'), 'utf8');
+  const ev = await fs.readFile(path.join(root, 'src/live/wc/core/events.js'), 'utf8');
   assert.match(ev, /case 'view':\s*closeOverlay\(\);\s*if \(v === 'mail'\) openUnreadMail\(\); else go\(v\);/);
-  const calBud = await fs.readFile(path.join(root, 'src/live/wc/10-calendar-budget.js'), 'utf8');
+  const calBud = await fs.readFile(path.join(root, 'src/live/wc/budget/budget.js'), 'utf8');
   assert.doesNotMatch(calBud, /#1d2330|#9aa4b2|#e7ebf2/);
 });

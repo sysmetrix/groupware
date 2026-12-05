@@ -42,7 +42,7 @@
 
 ## 2. 채택할 패턴 12개
 
-> 공통 전제: 모두 Shadow DOM 안의 순수 HTML/CSS/vanilla JS, 라이브러리 없음. 이벤트는 shadowRoot에 위임(delegation), 상태는 기존 `01-storage.js` 저장소 사용.
+> 공통 전제: 모두 Shadow DOM 안의 순수 HTML/CSS/vanilla JS, 라이브러리 없음. 이벤트는 shadowRoot에 위임(delegation), 상태는 기존 `core/storage.js` 저장소 사용.
 
 **P1. 홈 = 인사 한 줄 + 큰 입력창 + 칩 3~5개 (채팅 퍼스트)**
 - 무엇: 첫 화면 중앙 상단에 "홍길동님, 무엇을 도와드릴까요?" + 여러 줄 입력창, 바로 아래 추천 칩.
@@ -52,7 +52,7 @@
 **P2. 맥락형 추천 칩 (고정 문구 금지)**
 - 무엇: "결재 대기 4건 요약", "오늘 일정 정리", "연차 잔여 확인"처럼 실제 데이터 숫자가 들어간 칩.
 - 왜: 맥락·개인화 없는 추천은 무시된다(https://www.nngroup.com/articles/prompt-suggestions). 칩은 바로 실행 또는 입력창에 채워 편집 가능해야 함(https://www.nngroup.com/articles/designing-use-case-prompt-suggestions/).
-- 구현: `03-data.js` 결과로 칩 배열 생성 → 건수 0인 칩은 숨김. 클릭 = 즉시 실행, `Alt+클릭` 또는 연필 아이콘 = 입력창에 채우기만(제안).
+- 구현: `core/data.js` 결과로 칩 배열 생성 → 건수 0인 칩은 숨김. 클릭 = 즉시 실행, `Alt+클릭` 또는 연필 아이콘 = 입력창에 채우기만(제안).
 
 **P3. 글랜스 KPI 타일 최대 4개 + "다음 할 일" 카드 1개**
 - 무엇: 결재 대기 / 미확인 메일 / 오늘 일정 / 근태·예산 경고 중 4개 타일 + 가장 급한 1건을 크게.
@@ -87,7 +87,7 @@
 **P9. 후속 질문 칩 + `/` 명령 + `@` 맥락**
 - 무엇: 응답 끝에 "이 중 급한 것만", "반려 사유 초안" 칩. 입력창에서 `/`로 작업 목록, `@`로 문서·사람 지정.
 - 왜: http://aiuxplayground.com/guides/ai-chat-playbook
-- 구현: 입력값 첫 글자 `/` 감지 → `role="listbox"` 팝업, `aria-activedescendant`로 ↑↓ 이동, Enter 선택, Esc 닫기. 기존 `15-overlays-palette-help-menus.js` 팔레트 재사용.
+- 구현: 입력값 첫 글자 `/` 감지 → `role="listbox"` 팝업, `aria-activedescendant`로 ↑↓ 이동, Enter 선택, Esc 닫기. 기존 `core/overlays.js` 팔레트 재사용.
 
 **P10. 접근 가능한 스트리밍 (role=log + 별도 상태영역)**
 - 무엇: 대화 영역은 `role="log"`, 토큰 단위 갱신은 공지하지 않고 완료 시 1회 공지.

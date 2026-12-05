@@ -5,7 +5,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import vm from 'node:vm';
 
 const dir = new URL('../src/live/wc/', import.meta.url);
-const src = readFileSync(new URL('57-date-picker.js', dir), 'utf8');
+const src = readFileSync(new URL('core/date-picker.js', dir), 'utf8');
 
 function load() {
   const els = {};
@@ -100,9 +100,9 @@ test('브라우저 기본 날짜 칸이 남지 않는다(공용 날짜 고르기
       assert.match(before, /typeof dateField === 'function' \?/, `${name}: 기본 날짜 칸 사용`);
     }
   }
-  const events = readFileSync(new URL('16-events.js', dir), 'utf8');
+  const events = readFileSync(new URL('core/events.js', dir), 'utf8');
   assert.match(events, /case 'dpOpen': case 'dpMonth': case 'dpPick': case 'dpClose':/);
   assert.doesNotMatch(events, /tdDateOpen/);
-  const keys = readFileSync(new URL('04-timers-keys.js', dir), 'utf8');
+  const keys = readFileSync(new URL('core/timers-keys.js', dir), 'utf8');
   assert.match(keys, /dpIsOpen\(\)\) \{ dpKey\(e\); return; \}/);
 });

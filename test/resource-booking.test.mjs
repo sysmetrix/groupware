@@ -40,7 +40,7 @@ test('수집기: 저장 값은 그룹웨어 예약 창과 같고(회사 정보·
 });
 
 test('화면: 예약 칸이 시간표 위, [예약하기] 한 번, 고르는 동안 겹침을 바로 알림, 내 예약 승인 여부', () => {
-  const v = read('wc/24-resource.js');
+  const v = read('wc/schedule/resource.js');
   const html = v.slice(v.indexOf('function vResource()'), v.indexOf('function resEnsure()'));
   assert.ok(html.indexOf('${form}') < html.indexOf('이 날의 예약 시간표'), '예약 칸이 시간표보다 위');
   assert.ok(html.indexOf('이 날의 예약 시간표') < html.indexOf('${mineHtml}'));
@@ -54,7 +54,7 @@ test('화면: 예약 칸이 시간표 위, [예약하기] 한 번, 고르는 동
   assert.match(v, /이 시간으로 예약/);
   assert.match(v, /<h2>내 예약 현황/);
   assert.match(v, /GW\.myReservations\(\{from: resShift\(today, -30\), to: resShift\(today, 90\)\}\)/);
-  const ev = read('wc/16-events.js');
+  const ev = read('wc/core/events.js');
   assert.match(ev, /case 'resDur': resDur\(el\.dataset\.v\); break;/);
   assert.doesNotMatch(ev, /case 'resCheck'|case 'resCancelForm'/);
 });

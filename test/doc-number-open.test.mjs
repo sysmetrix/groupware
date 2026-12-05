@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const collector = readFileSync(new URL('../src/live/collector.browser.js', import.meta.url),'utf8');
 const ccode = collector.slice(collector.indexOf('  async function docPreview('), collector.indexOf('\n  // Forms I actually use'));
-const overlays = readFileSync(new URL('../src/live/wc/15-overlays-palette-help-menus.js', import.meta.url),'utf8');
+const overlays = readFileSync(new URL('../src/live/wc/core/overlays.js', import.meta.url),'utf8');
 const ucode = overlays.slice(overlays.indexOf('  let docNoRequest'), overlays.indexOf('  async function makeWeekly()'));
 const doc = (id, no, title='동일 제목', date='20261012') => ({docId:id,docNo:no,title,date,url:'https://example.test/'+id});
 function preview(items=[], total=items.length, error='') {

@@ -44,11 +44,11 @@ function makeAiEnv({cfg = {key: 'AIzaTestKey1234567890123456789012345', model: '
     closeOverlay: () => { overlay.innerHTML = ''; S.paletteOpen = false; },
   });
   const code = [
-    cut('43-chat-understand.js', '  const cuMode =', '  const cuCut ='),
-    cut('43-chat-understand.js', '  // 설정: 메일 본문 AI 정리', null),
-    cut('23-ai.js', '  const AI_HOST =', '  function aiContext()'),
-    cut('23-ai.js', '  function openAi(', '  async function aiRequest('),
-    cut('30-chat-ui.js', '  HOME_ACTS.chatSetupAi =', '  HOME_ACTS.chatFocus ='),
+    cut('chat/understand.js', '  const cuMode =', '  const cuCut ='),
+    cut('chat/understand.js', '  // 설정: 메일 본문 AI 정리', null),
+    cut('chat/ai.js', '  const AI_HOST =', '  function aiContext()'),
+    cut('chat/ai.js', '  function openAi(', '  async function aiRequest('),
+    cut('chat/ui.js', '  HOME_ACTS.chatSetupAi =', '  HOME_ACTS.chatFocus ='),
     'this.openAi = openAi;',
   ].join('\n');
   vm.runInContext(code, ctx);
@@ -134,9 +134,9 @@ function makeCmdEnv({aiReadyVal = false, allowGoHome = true} = {}) {
     $: sel => (sel === '#chLog' ? chLog : null),
   };
   const code = [
-    cut('18-command-console.js', '  function parseKoreanDate(', '  // ---------- Action History'),
-    cut('18-command-console.js', '  async function cmdHolidayWork(', '  // ---------- B. 보낸메일함'),
-    cut('18-command-console.js', '  async function executeCommandWorkflow(', null),
+    cut('chat/command-console.js', '  function parseKoreanDate(', '  // ---------- Action History'),
+    cut('chat/command-console.js', '  async function cmdHolidayWork(', '  // ---------- B. 보낸메일함'),
+    cut('chat/command-console.js', '  async function executeCommandWorkflow(', null),
   ].join('\n');
   const exec = vm.runInContext(`${code}\n;(executeCommandWorkflow)`, vm.createContext({Date, Promise, String, Number, Math, RegExp, ...g}));
   const flushMicrotasks = () => { while (tasks.length) tasks.shift()(); };
@@ -202,7 +202,7 @@ test('홈 먼저 할 일: 개인 ToDo 카드에만 hm-next-p 표시를 붙이고
       esc,
       hhmm: () => '10:00',
     });
-    const src = cut('29-home-view.js', '  const homePersonal =', '  // 핵심 4:');
+    const src = cut('home/home-view.js', '  const homePersonal =', '  // 핵심 4:');
     return vm.runInContext(`${src}\n;(homeFirstHtml)`, ctx)({mine, taskGaps: false, refN: 0});
   };
 
@@ -228,7 +228,7 @@ test('홈 먼저 할 일: 개인 ToDo 카드에만 hm-next-p 표시를 붙이고
 });
 
 test('상단 닫기 버튼 툴팁이 실제 최소화 런처 위치(화면 오른쪽 아래)와 일치한다', () => {
-  const shell = read('02-shell.js');
+  const shell = read('core/shell.js');
   assert.match(shell, /#bwyfgw-wc-fab\{position:fixed;right:22px;bottom:150px;/);
   const closeTag = (shell.match(/<button class="hb back" data-act="close"[^>]*>/) || [''])[0];
   assert.ok(closeTag, '닫기 버튼 태그가 있어야 한다');

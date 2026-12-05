@@ -111,7 +111,7 @@ test('oversized mail HTML is not rendered', () => {
 });
 
 test('mail body frame has no script or same-origin permission and survives re-render', async () => {
-  const pane = await fs.readFile(new URL('../src/live/wc/13-detail-pane.js', import.meta.url), 'utf8');
+  const pane = await fs.readFile(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
   const sandbox = pane.match(/bf\.setAttribute\('sandbox', '([^']*)'\)/)?.[1];
   assert.equal(sandbox, 'allow-popups allow-popups-to-escape-sandbox');
   assert.match(pane, /mbody\.dataset\.key !== info\.mailBody\.key/);

@@ -577,4 +577,4 @@ ${mailFilesBox(m)}
   }
 
   
-  // 근태 빠른 신청은 27-attendance-request.js (값을 먼저 묻고 신청서를 채움)
+  // 근태 빠른 신청은 attendance/request.js (값을 먼저 묻고 신청서를 채움)

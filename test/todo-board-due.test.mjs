@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const source = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
-const board = source('09-search-board.js'), settings = source('12-report-settings.js'), todo = source('06-today.js');
+const board = source('work/search-board.js'), settings = source('settings/report-settings.js'), todo = source('home/today.js');
 function setup() {
  const calls = [], badge = {textContent:'', classList:{add(){},remove(){}}}, overlay = {innerHTML:''};
  let inputs = [];

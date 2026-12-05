@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {maskSensitive} from '../src/live/briefing.mjs';
-const code = readFileSync(new URL('../src/live/wc/40-result-evidence.js',import.meta.url),'utf8');
+const code = readFileSync(new URL('../src/live/wc/drafting/result-evidence.js',import.meta.url),'utf8');
 const plan={id:'p',docNo:'사업팀-12',title:'별빛연구회 운영계획',body:'계획 인원: 100명'};
 const evidence={id:'e',docNo:'사업팀-14',title:'별빛연구회 정산보고',binder:'교육',refs:['사업팀-12(운영계획)'],body:'실제 장소: 회의실\n실제 참여 인원: 8명\n실제 집행 금액: 45,000원\n계획 예산: 200,000원'};
 const group=items=>({items,reliableTotal:items.length});
