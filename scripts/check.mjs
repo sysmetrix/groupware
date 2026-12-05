@@ -16,7 +16,7 @@ async function visit(directory) {
     if (entry.isDirectory()) { if (full !== WC_DIR && entry.name !== 'node_modules') await visit(full); } else if (/\.(mjs|js)$/.test(entry.name)) files.push(full);
   }
 }
-for (const directory of ['src', 'public', 'test', 'scripts', 'desktop']) await visit(path.join(root, directory));
+for (const directory of ['src', 'test', 'scripts']) await visit(path.join(root, directory));
 for (const file of files) {
   const result = spawnSync(process.execPath, ['--check', file], {stdio: 'inherit'});
   if (result.status !== 0) process.exit(result.status || 1);

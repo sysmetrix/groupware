@@ -421,7 +421,7 @@ test('v1.0.0: 일정 잡기(등록 창 채우기만), 등록 자동 클릭 차�
   assert.doesNotMatch(p, /참여자 검색/, '참여자(초대 알림)는 자동으로 넣지 않는다');
   const {assemble, readSources, PUBLIC_REPORT_API} = await import('../scripts/live-build.mjs');
   const {shipped, exported} = assemble(await readSources((await import('node:url')).fileURLToPath(new URL('..', import.meta.url))));
-  assert.ok(exported.includes('toDataset') && !shipped.includes('toDataset'), '노드 보고서 전용 함수는 번들 공개 목록에서 뺀다');
+  assert.ok(exported.includes('DEFAULT_ROLES') && !shipped.includes('DEFAULT_ROLES'), '노드 보고서 전용 함수는 번들 공개 목록에서 뺀다');
   for (const n of PUBLIC_REPORT_API) assert.ok(shipped.includes(n), n + ' 공개 API는 남긴다');
   assert.ok(shipped.includes('chatIntent') && shipped.includes('cuWriteLines'));
 });

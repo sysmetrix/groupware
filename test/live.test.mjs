@@ -4,8 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import {cleanTitle, fmtDays, analyze, nextState, renderHtml, renderMarkdown, toDataset, extractDeadline, extractAllDeadlines, attendanceAnomalies, recommendRouting, weeklyReport, toCsv} from '../src/live/briefing.mjs';
-import {validateDataset} from '../src/schema.mjs';
+import {cleanTitle, fmtDays, analyze, nextState, renderHtml, renderMarkdown, extractDeadline, extractAllDeadlines, attendanceAnomalies, recommendRouting, weeklyReport, toCsv} from '../src/live/briefing.mjs';
 import {buildReport} from '../scripts/live-report.mjs';
 
 const NOW = new Date('2026-11-09T00:30:00Z'); // 2026-11-09 09:30 KST
@@ -103,22 +102,13 @@ test('rendered HTML escapes groupware text and keeps sections', () => {
   assert.match(md, /내 처리할 일 \*\*\d+건\*\*/);
 });
 
-test('assistant dataset passes the browser-snapshot contract', () => {
-  const scope = {userId: 'local-browser-user', displayName: '홍길동', organizationId: 'local-browser-organization'};
-  const dataset = validateDataset(toDataset(fixture(), scope));
-  assert.equal(dataset.source.kind, 'browser-snapshot');
-  assert.equal(dataset.items.filter(i => i.type === 'approval').length, 2);
-  assert.equal(dataset.items.filter(i => i.type === 'notice').length, 1);
-  assert.equal(dataset.items.filter(i => i.type === 'schedule').length, 1);
-  assert.equal(dataset.source.coverage.find(c => c.type === 'approval').state, 'complete');
-});
-
 test('buildReport writes latest/history files and a state baseline', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gw-live-'));
   const rawPath = path.join(dir, 'raw.json');
   await fs.writeFile(rawPath, JSON.stringify(fixture()));
-  const r = await buildReport({rawPath, outDir: path.join(dir, 'out'), scopePath: path.join(dir, 'missing.json'), now: NOW});
-  for (const f of ['latest.html', 'latest.md', 'latest.json', 'state.json', 'dataset.json', 'history/2026-11-09.html', 'raw/2026-11-09.json']) await fs.access(path.join(dir, 'out', f));
+  const r = await buildReport({rawPath, outDir: path.join(dir, 'out'), now: NOW});
+  for (const f of ['latest.html', 'latest.md', 'latest.json', 'state.json', 'history/2026-11-09.html', 'raw/2026-11-09.json']) await fs.access(path.join(dir, 'out', f));
+  await assert.rejects(fs.access(path.join(dir, 'out', 'dataset.json')), 'the archived local-server dataset is no longer written');
   assert.equal(r.analysis.summary.approvalAction, 2);
   await assert.rejects(buildReport({rawPath: path.join(dir, 'missing.json'), outDir: path.join(dir, 'out')}), /형식/);
   await fs.rm(dir, {recursive: true, force: true});
