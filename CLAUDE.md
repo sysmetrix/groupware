@@ -1,10 +1,12 @@
 # GW 비서 작업 안내
 
-더존 Amaranth 10 그룹웨어 위에 얹는 한 화면 AI 비서다. 지금 개발하는 제품은 `src/live/`이고, `src/*.mjs`·`public/`·`desktop/`은 2026년 10월의 로컬 서버 도우미로 보관 상태다(테스트는 계속 통과해야 한다).
+더존 Amaranth 10 그룹웨어 위에 얹는 한 화면 AI 비서다. 제품 코드는 `src/live/`뿐이다. 2026년 10월의 로컬 서버 도우미는 `archive/local-server-2026-10` 브랜치에 보관했고 main에서는 뺐다(2026-12-05).
 
 평가와 앞으로의 방향, 여러 작업자로 묶음을 도는 고도화 순환(5절)은 `docs/engineering/direction.md`, 고치고 확인하는 순환은 `docs/engineering/HARNESS.md`, 화면 기준은 `docs/design/principles.md`, AI 비서 기준은 `docs/ai-success-criteria.md`에 있다.
 
 ## 지금의 방향
+
+**R1 리팩토링 묶음 진행 중(2026-12-05~): 기능 동결.** 버그 수정만 받고 `npm run bump`를 하지 않는다. 구조 변경은 동작을 바꾸지 않으며, 파일 이동·이름 변경 단계는 번들 SHA-256이 이전과 같아야 하고, 화면에 닿는 단계는 `npm run visual:snap` 전후 결과가 같아야 한다. 계획과 경과는 `docs/engineering/direction.md` 6절.
 
 기능을 더하는 단계가 아니라 증명하는 단계다.
 
@@ -50,7 +52,7 @@ L4 파일(한 줄 수정이어도 L4): `src/live/wc/01-storage.js`, `19-draft-en
 
 - 시작할 때 `npm run loop:once`로 기준선을 잡고, 고친 뒤 다시 돌려 새로 깨진 것만 고친다.
 - 대화 규칙(`chat.mjs`, `31-chat-engine.js`)을 고쳤으면 `npm run eval:chat`을 돌린다. 문항의 답을 규칙에 맞춰 바꾸지 않는다. 화면 흐름을 고쳤으면 `npm run e2e`를 돌린다.
-- 마무리 전 `npm run harness` 전체를 돌린다. Python이 없거나 데스크톱 실행 파일을 빌드하지 않은 환경에서는 로컬 서버 쪽 테스트(`desktop-runtime-config`, `library-http`, `runtime-control`)가 실패한다. 내 변경 때문인지는 기준선과 비교해 판단하고, 결과를 그대로 보고한다.
+- 마무리 전 `npm run harness` 전체를 돌린다. Python이나 데스크톱 빌드는 더 이상 필요하지 않다. 실패가 있으면 내 변경 때문인지 기준선과 비교해 판단하고, 결과를 그대로 보고한다.
 - 화면을 고쳤으면 `npm run live:demo`에서 밝게·어둡게와 좁은 창(약 760px)을 본다. 둘러보기는 실제 그룹웨어 동작을 증명하지 않는다. 실화면에서 확인하지 못했으면 확인하지 못했다고 적는다.
 - 이 PC의 Git Bash는 heredoc 안의 역슬래시를 지운다. 정규식이 든 스크립트는 셸에 붙여 넣지 말고 파일로 써서 실행한다.
 - 검사 시간 기준(v1.71, 4코어 PC): 빌드 약 15초, `harness:fast` 약 1분, 전체 `harness` 약 7분, CI 약 15분. 시험 하나가 10분을 넘으면 시간 제한으로 실패한다. 기준의 1.5배를 넘기면 기다리지 말고 멈춘 시험을 찾는다.

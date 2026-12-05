@@ -74,8 +74,6 @@ npm run live:demo                     # http://127.0.0.1:3220 에서 둘러보�
 3. main에 합치면 GitHub Pages 시작 페이지와 GitHub 릴리스가 자동으로 만들어집니다. 사용자의 확장 프로그램은 새 번들을 스스로 받아 갑니다.
 4. 배포 뒤 공개된 `current.json`의 SHA-256이 로컬 `build/live/gw-live.sha256`과 같은지 확인합니다.
 
-Windows CI는 서비스 시작 테스트가 가끔 시간 초과로 실패합니다. 코드와 무관한 경우가 많아 재실행으로 확인합니다.
-
 ### 저장소 구조
 
 | 경로 | 내용 |
@@ -85,8 +83,7 @@ Windows CI는 서비스 시작 테스트가 가끔 시간 초과로 실패합니
 | `src/live/ext/` | 확장 프로그램의 서비스 워커와 다리 스크립트 |
 | `scripts/` | 빌드, 하네스, E2E, 둘러보기 서버, 시작 페이지 생성 |
 | `test/` `eval/` | 단위 테스트와 대화 평가 문항 |
-| `docs/` | 설계 원칙, 개발 하네스, 보관 문서 |
-| `src/*.mjs` `public/` `desktop/` | 2026년 10월 로컬 서버 도우미(보관) |
+| `docs/` | 설계 원칙, 개발 하네스, 화면·연동 계약 |
 
 고치는 순서와 규칙은 [개발 하네스](docs/engineering/HARNESS.md), 평가와 방향은 [평가와 지향점](docs/engineering/direction.md), 화면 기준은 [디자인 원칙](docs/design/principles.md), AI 비서 기준은 [성공 기준](docs/ai-success-criteria.md), 에이전트 작업 규칙은 [CLAUDE.md](CLAUDE.md)에 있습니다.
 
@@ -94,4 +91,4 @@ Windows CI는 서비스 시작 테스트가 가끔 시간 초과로 실패합니
 
 ## 보관: 로컬 서버 도우미
 
-2026년 10월에 만든 로컬 우선 업무 브리핑·규정 검색·초안 점검 도구(`src/*.mjs`, `public/`, `desktop/`)입니다. GW 비서와 따로 도는 별도 프로그램이며, 실제 그룹웨어에 로그인하거나 자료를 수집하지 않습니다. 실행 방법과 기능은 [로컬 서버 도우미 안내](docs/local-helper.md)에 있습니다. 테스트와 CI는 계속 돌립니다.
+2026년 10월에 만든 로컬 우선 업무 브리핑·규정 검색·초안 점검 도구(로컬 서버, 실행 관리자, 첨부 추출)는 GW 비서와 따로 도는 별도 프로그램이었습니다. 2026-12-05 R1 리팩토링에서 main에서 빼고 [`archive/local-server-2026-10`](https://github.com/sysmetrix/groupware/tree/archive/local-server-2026-10) 브랜치에 그대로 보관했습니다(코드, 테스트, 안내 문서 `docs/local-helper.md` 포함). 더 이상 테스트와 CI를 돌리지 않습니다.

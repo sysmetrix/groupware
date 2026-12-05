@@ -769,53 +769,6 @@ ${a.deadlines.length ? `<h2>제목에서 찾은 기한</h2><table><tr><th>날짜
 </main></body></html>`;
 }
 
-// ---------- assistant dataset (browser-snapshot contract) ----------
-const kstToIso = text => {
-  const m = String(text || '').match(/^(\d{4})-?(\d{2})-?(\d{2})[ T]?(\d{2})?:?(\d{2})?:?(\d{2})?/);
-  if (!m) return '';
-  return new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4] || '00'}:${m[5] || '00'}:${m[6] || '00'}+09:00`).toISOString();
-};
-
-export function toDataset(raw, scope) {
-  const origin = raw.origin;
-  const exportedAt = new Date(raw.collectedAt).toISOString();
-  const base = {organizationId: scope.organizationId, allowedUserIds: [scope.userId]};
-  const items = [];
-  const d = raw.data || {};
-  const lists = d.approval?.lists || {};
-  const approvalKeys = [['pending', 'pending'], ['myReceipt', 'pending'], ['deptWaiting', 'pending'], ['distWaiting', 'pending'], ['sendWaiting', 'pending']];
-  const seen = new Set();
-  let approvalTotal = 0, approvalComplete = raw.status?.approval?.ok === true;
-  for (const [key, status] of approvalKeys) {
-    const l = lists[key];
-    if (!l && key === 'myReceipt') continue; // 이전 수집기는 이 목록이 없다. 읽다가 실패한 경우(error)만 부분 자료로 본다.
-    if (!l || l.error) { approvalComplete = false; continue; }
-    if (l.total === null || l.total !== l.docs.length) approvalComplete = false;
-    approvalTotal += Math.max(l.total ?? 0, l.docs.length);
-    for (const doc of l.docs) {
-      const id = `gw:approval:${key}:${doc.docId}`.replace(/[^a-zA-Z0-9_.:-]/g, '_');
-      if (seen.has(id)) continue; seen.add(id);
-      items.push({...base, id, type: 'approval', status, title: doc.title || '(제목 없음)', body: `${l.label} · ${[doc.status, doc.sender || doc.drafter, doc.docNo].filter(Boolean).join(' · ')}. 그룹웨어 목록 API 조회값이며 본문은 수집하지 않았습니다.`, updatedAt: kstToIso(doc.date) || exportedAt, url: l.url, tags: ['그룹웨어', l.label]});
-    }
-  }
-  const notices = d.notice?.articles || [];
-  for (const n of notices.filter(x => !x.reserved)) {
-    items.push({...base, id: `gw:notice:${n.id}`.replace(/[^a-zA-Z0-9_.:-]/g, '_'), type: 'notice', status: 'published', title: n.title || '(제목 없음)', body: `${n.dept} ${n.writer} 작성 · 등록 ${n.date}${n.files ? ` · 첨부 ${n.files}개` : ''}. 목록 조회값이며 본문은 수집하지 않았습니다.`, updatedAt: kstToIso(n.date) || exportedAt, url: d.notice.url, tags: ['그룹웨어', '공지사항']});
-  }
-  const events = (d.schedule?.events || []).map(e => ({e, s: kstToIso(e.start), t: kstToIso(e.end)})).filter(x => x.s && x.t && x.s < x.t);
-  for (const {e, s, t} of events) items.push({...base, id: `gw:schedule:${e.id}`.replace(/[^a-zA-Z0-9_.:-]/g, '_'), type: 'schedule', status: 'published', title: e.title || '(제목 없음)', body: `${e.calendar}${e.place ? ' · ' + e.place : ''}${e.people ? ' · ' + e.people : ''}`, updatedAt: exportedAt, url: d.schedule.url, startsAt: s, endsAt: t, tags: ['그룹웨어', e.calendar]});
-  const approvalCount = items.filter(i => i.type === 'approval').length;
-  const noticeCount = items.filter(i => i.type === 'notice').length;
-  const scheduleCount = items.filter(i => i.type === 'schedule').length;
-  const coverage = [
-    raw.status?.approval?.ok ? {type: 'approval', state: approvalComplete ? 'complete' : 'partial', query: `결재대기·부서접수대기·배부대기·발송대기 목록 API, 최근 ${raw.options?.approvalDays ?? 92}일`, collected: approvalCount, total: Math.max(approvalTotal, approvalCount), url: d.approval.url} : {type: 'approval', state: 'unobserved', query: '결재 조회 실패', collected: 0, total: null, url: ''},
-    raw.status?.schedule?.ok ? {type: 'schedule', state: 'complete', query: `${d.schedule.start}~${d.schedule.end} 표시 캘린더 ${d.schedule.calendars.length}개, 삭제 일정 제외`, collected: scheduleCount, total: scheduleCount, url: d.schedule.url} : {type: 'schedule', state: 'unobserved', query: '일정 조회 실패', collected: 0, total: null, url: ''},
-    raw.status?.notice?.ok ? {type: 'notice', state: 'partial', query: `공지사항 최근 ${notices.length}건 목록(예약 게시 제외)`, collected: noticeCount, total: Math.max(d.notice.total || 0, noticeCount), url: d.notice.url} : {type: 'notice', state: 'unobserved', query: '공지 조회 실패', collected: 0, total: null, url: ''},
-    {type: 'document', state: 'unobserved', query: '규정·서식·첨부는 수집하지 않습니다.', collected: 0, total: null, url: ''},
-  ];
-  return {schemaVersion: 1, source: {kind: 'browser-snapshot', label: `그룹웨어 실시간 목록 조회 · ${raw.principal?.compName || ''} ${raw.principal?.deptName || ''}`.trim(), exportedAt, baseUrl: origin, coverage}, principal: {userId: scope.userId, displayName: scope.displayName, organizationId: scope.organizationId}, items};
-}
-
 // ---------------------------------------------------------------------------
 // 기안 패턴: 사용자 본인의 결재문서에서 학습한 조직 서식 규칙 (순수 함수, 테스트 가능)
 // ---------------------------------------------------------------------------
