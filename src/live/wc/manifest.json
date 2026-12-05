@@ -60,6 +60,8 @@
     "chat/habits.js",
     "chat/open.js",
     "todo/todo.js",
+    "todo/editor.js",
+    "todo/todo-handlers.js",
     "budget/plan.js",
     "chat/tools-todo.js",
     "budget/budget-home.js",

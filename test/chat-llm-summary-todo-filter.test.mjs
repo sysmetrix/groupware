@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {gradeMultiTurnAndMockLlm} from '../scripts/eval-chat.mjs';
+import {todoSource} from './lib/handlers.mjs';
 
 const read = p => fs.readFile(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -14,7 +15,7 @@ test('P1-4 완결: get_budget·get_resource_status·get_work_hours가 비식별 
 });
 
 test('P1-5 완결: vMyTodo 필터·도구 통합(td-tools) 및 900px 이하 --navW:64px 자동 축소', async () => {
-  const todo = await read('src/live/wc/todo/todo.js');
+  const todo = todoSource();
   const css = await read('src/live/wc.css');
   assert.match(todo, /<div class="bar td-tools"><div class="seg" role="group" aria-label="할 일 거르기">/);
   assert.match(css, /@media\(max-width:900px\)\{\.wc\{--navW:64px\}/);

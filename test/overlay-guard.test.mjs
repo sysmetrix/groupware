@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {todoSource} from './lib/handlers.mjs';
 
 // 덮개 가드(core/overlays.js)와, 기다린(await) 뒤 덮개를 다시 그리거나 닫던 곳의 회귀 검사.
 // 조각의 일부만 떼어 vm으로 돌린다. 덮개(#overlay)는 innerHTML을 바꿀 때마다 새 창 요소가 생기는 가짜로 흉내 낸다.
-const read = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
+const read = f => (f === 'todo/todo.js' ? todoSource() : readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8'));
 function cut(file, from, to) {
   const s = read(file), a = s.indexOf(from), b = s.indexOf(to, a + from.length);
   if (a < 0 || b < 0) throw new Error(`${file}: 구간을 찾지 못함 (${from.slice(0, 30)})`);

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as home from '../src/live/home-model.mjs';
-import {handlerSource, isRegistered, defaultDispatch} from './lib/handlers.mjs';
+import {handlerSource, isRegistered, defaultDispatch, todoSource} from './lib/handlers.mjs';
 
 const read = f => readFileSync(new URL('../src/live/' + f, import.meta.url), 'utf8');
 
@@ -46,7 +46,7 @@ test('할 일 한 목록: 출처 눌림 버튼(전체·그룹웨어·개인), �
   assert.match(today, /function todayAllRows\(all, lvl, gaps\)/);
   assert.match(today, /개인 ToDo · 내일 이후·기한 없음/);
   assert.match(today, /if \(S\.todoSrc === 'gw' && \(S\.todayTab \|\| 'mine'\) === 'ref'\)/, '부서 참고는 그룹웨어 보기에서만');
-  assert.match(read('wc/todo/todo.js'), /typeof todoSrcSeg === 'function' \? `<div class="bar">\$\{todoSrcSeg\(\)\}<\/div>`/);
+  assert.match(todoSource(), /typeof todoSrcSeg === 'function' \? `<div class="bar">\$\{todoSrcSeg\(\)\}<\/div>`/);
   assert.match(read('wc/todo/todo-views.js'), /HOME_ACTS\.todoSrc = \(el, v\) => \{\n    if \(v === 'mine'\) \{ go\('mytodo'\); return; \}/);
   for (const n of ["todoSrc","calReserve"]) assert.ok(isRegistered(n), n + ' 처리기 등록'); assert.ok(defaultDispatch());
 });

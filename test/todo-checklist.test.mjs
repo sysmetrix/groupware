@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import {tdFromGw} from '../src/live/todo-plan.mjs';
-import {handlerSource, defaultDispatch} from './lib/handlers.mjs';
-const src = await fs.readFile(new URL('../src/live/wc/todo/todo.js', import.meta.url), 'utf8');
+import {handlerSource, defaultDispatch, todoSource} from './lib/handlers.mjs';
+const src = todoSource();
 const part = (a,b) => src.slice(src.indexOf(a),src.indexOf(b));
 
 test('가상 하위 항목은 소유·생성·처리 권한이 모두 확인된 경우만 수정 가능', () => {

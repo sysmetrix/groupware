@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import {handlerSource, isRegistered, defaultDispatch} from './lib/handlers.mjs';
+import {handlerSource, isRegistered, defaultDispatch, todoSource} from './lib/handlers.mjs';
 
-const todoSrc = await fs.readFile(new URL('../src/live/wc/todo/todo.js', import.meta.url), 'utf8');
+const todoSrc = todoSource();
 const evSrc = handlerSource();
 const cutFn = (a, b) => todoSrc.slice(todoSrc.indexOf('  function ' + a), todoSrc.indexOf('  function ' + b));
 const closeBlock = todoSrc.slice(todoSrc.indexOf('  // v1.64: 바깥 클릭'), todoSrc.indexOf('  HOME_ACTS.tdSave = '));

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import {todoSource} from './lib/handlers.mjs';
 
 const read = p => fs.readFile(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -14,7 +15,7 @@ test('P2-6 실효 완결: manifest.json에 storage 권한 포함 및 비차량 �
 test('P2-3 실효 완결: contractCheckOnDemand가 카드·세금계산서·ToDo 화면에 실제 연결되어 있다', async () => {
   const card = await read('src/live/wc/budget/card.js');
   const etax = await read('src/live/wc/budget/etax.js');
-  const todo = await read('src/live/wc/todo/todo.js');
+  const todo = todoSource();
   assert.match(card, /R\.contractCheckOnDemand\('cardUsage', d\)/);
   assert.match(etax, /R\.contractCheckOnDemand\('etaxInvoices', d\)/);
   assert.match(todo, /R\.contractCheckOnDemand\('todoList', r\)/);

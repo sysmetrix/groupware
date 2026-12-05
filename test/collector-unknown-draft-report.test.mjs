@@ -10,6 +10,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as B from '../src/live/briefing.mjs';
 import * as TP from '../src/live/todo-plan.mjs';
+import {todoSource} from './lib/handlers.mjs';
 
 const read = p => readFileSync(new URL('../src/live/' + p, import.meta.url), 'utf8');
 const ORIGIN = 'https://gw.bwyf.or.kr';
@@ -157,7 +158,7 @@ test('수집기 todoCreate·todoUpdate·todoSetProgress·todoSetImportance·todo
 // ---------- 2. todo/todo.js UNKNOWN 미확인 안내 ----------
 // 날짜는 실제 시계와 겹치지 않게 먼 미래로 고정한다(오늘 마감 알림이 끼어들지 않도록).
 test('todo/todo.js: UNKNOWN 오류 시 저장·삭제 실패로 단정하지 않고 새로 읽은 목록 확인을 안내한다', async () => {
-  const src = read('wc/todo/todo.js');
+  const src = todoSource();
   const EXPECTED = '통신 오류 또는 응답 지연으로 반영됐는지 확인하지 못했습니다. 새로 읽은 목록을 먼저 확인해 주세요.';
 
   function makeTodoEnv(gwOverrides = {}) {
@@ -439,7 +440,7 @@ test('drafting/payment-goods.js: payForm 근거 계획서 option에 하드코딩
 
 // ---------- 6. R3 검토 반영: todoBulkSave·체크리스트·todoSetRate UNKNOWN 중복 방지 ----------
 test('R3: todoBulkSave·todoCreate 체크리스트·todoSetRate는 UNKNOWN을 확정 실패로 단정하거나 입력칸에 남겨 재전송을 유도하지 않는다', async () => {
-  const s51 = read('wc/todo/todo.js'), s55 = read('wc/todo/todo-views.js');
+  const s51 = todoSource(), s55 = read('wc/todo/todo-views.js');
   // 1) 체크리스트 줄 UNKNOWN 분리
   {
     let n = 0;

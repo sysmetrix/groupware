@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-const src = await fs.readFile(new URL('../src/live/wc/todo/todo.js',import.meta.url),'utf8');
+import {todoSource} from './lib/handlers.mjs';
+const src = todoSource();
 const cut = (a,b) => src.slice(src.indexOf('  function '+a),src.indexOf('  function '+b));
 test('파일 선택 시 로컬 표시만, 연속 저장은 한 번만, 실패 시 선택 유지', async()=>{
   const TD={sel:'new'}, picker={}, hint={}, button={}, calls=[]; let finish;
