@@ -33,7 +33,7 @@ flowchart LR
   msafety_recorder_js["safety/recorder<br/>368줄"]
   msafety_governance_js["safety/governance<br/>323줄"]
   mbudget_expense_js["budget/expense<br/>140줄"]
-  mchat_ai_js["chat/ai<br/>265줄"]
+  mchat_ai_js["chat/ai<br/>308줄"]
   mschedule_resource_js["schedule/resource<br/>312줄"]
   mhome_home_resource_js["home/home-resource<br/>21줄"]
   mcore_changelog_js["core/changelog<br/>17줄"]
@@ -42,7 +42,7 @@ flowchart LR
   mschedule_gcal_js["schedule/gcal<br/>76줄"]
   mhome_home_view_js["home/home-view<br/>280줄"]
   mchat_ui_js["chat/ui<br/>354줄"]
-  mchat_engine_js["chat/engine<br/>476줄"]
+  mchat_engine_js["chat/engine<br/>493줄"]
   mchat_tools_read_js["chat/tools-read<br/>465줄"]
   mchat_tools_act_js["chat/tools-act<br/>292줄"]
   mschedule_gsync_js["schedule/gsync<br/>213줄"]
@@ -301,7 +301,7 @@ flowchart LR
   mchat_ui_js -->|5| mwork_detail_pane_js
   mchat_engine_js -->|5| mcore_storage_js
   mchat_engine_js -->|2| mchat_ui_js
-  mchat_engine_js -->|6| mchat_ai_js
+  mchat_engine_js -->|8| mchat_ai_js
   mchat_engine_js -->|2| mcore_views_js
   mchat_engine_js -->|2| mchat_understand_js
   mchat_engine_js -->|2| mcore_events_js
@@ -638,7 +638,7 @@ flowchart LR
 | safety/recorder.js | 368 | 33 |
 | safety/governance.js | 323 | 34 |
 | budget/expense.js | 140 | 18 |
-| chat/ai.js | 265 | 33 |
+| chat/ai.js | 308 | 38 |
 | schedule/resource.js | 312 | 41 |
 | home/home-resource.js | 21 | 1 |
 | core/changelog.js | 17 | 1 |
@@ -647,7 +647,7 @@ flowchart LR
 | schedule/gcal.js | 76 | 12 |
 | home/home-view.js | 280 | 21 |
 | chat/ui.js | 354 | 26 |
-| chat/engine.js | 476 | 28 |
+| chat/engine.js | 493 | 29 |
 | chat/tools-read.js | 465 | 10 |
 | chat/tools-act.js | 292 | 8 |
 | schedule/gsync.js | 213 | 23 |
