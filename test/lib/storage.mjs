@@ -6,3 +6,9 @@ const src = readFileSync(new URL('../../src/live/wc/core/storage.js', import.met
 const m = src.match(/  const LS = \{[\s\S]*?\n  \};/);
 if (!m) throw new Error('core/storage.js 에서 LS 를 찾지 못했습니다');
 export const LS_SRC = m[0].replace('const LS', 'var LS');
+
+// core/gw-dom.js 의 GW_SEL(그룹웨어 화면 셀렉터) 원문. 조각을 따로 돌리는 시험은 코드 앞에 붙인다(var 라 여러 번 붙여도 된다).
+const gwDom = readFileSync(new URL('../../src/live/wc/core/gw-dom.js', import.meta.url), 'utf8');
+const g = gwDom.match(/  const GW_SEL = Object\.freeze\(\{[\s\S]*?\n  \}\);/);
+if (!g) throw new Error('core/gw-dom.js 에서 GW_SEL 을 찾지 못했습니다');
+export const GW_SEL_SRC = g[0].replace('const GW_SEL', 'var GW_SEL');

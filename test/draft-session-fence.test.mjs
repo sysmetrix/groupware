@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {GW_SEL_SRC} from './lib/storage.mjs';
 
 const source = readFileSync(new URL('../src/live/wc/drafting/draft-engine.js', import.meta.url), 'utf8');
 const helpers = source.slice(source.indexOf('  const guardStopped'), source.indexOf('  // 본문:'));
-const load = (name, ctx) => runInNewContext(helpers + ';' + name, ctx);
+const load = (name, ctx) => runInNewContext(GW_SEL_SRC + '\n' + helpers + ';' + name, ctx);
 
 test('pickBinder stops after its await when the draft session changes', async () => {
   let live = true, openerClicks = 0, leafEvents = 0;

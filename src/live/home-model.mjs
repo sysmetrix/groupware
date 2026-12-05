@@ -1,5 +1,7 @@
 // GW 비서 · 홈 모델(순수 함수). 화면/DOM/브라우저 값에 의존하지 않는다.
 // briefing.mjs 뒤에 이어 붙어 한 범위로 번들되므로 import 금지, 비공개 이름은 hmo 접두, 내보내기 이름은 homeXxx.
+import {dayNumber, kstNow} from './briefing.mjs';
+
 export const HOME_MODEL_VERSION = 1;
 
 const hmoN = v => (Number.isFinite(Number(v)) ? Math.max(0, Math.trunc(Number(v))) : 0);
@@ -288,3 +290,34 @@ export function homeTimedQuestion(nowMin, wh, workday = true) {
   if (nowMin >= wh.startMin - 30 && nowMin < wh.startMin + 120) return '아침 브리핑 해줘';
   return '';
 }
+
+// ---------- briefing.mjs에서 옮김(R1 6단계): 홈: 내 상신문서 결재 지연, 퇴근 정리 ----------
+// ---------------------------------------------------------------------------
+// 홈: 내 상신문서 결재 지연, 퇴근 정리
+// ---------------------------------------------------------------------------
+// 내 상신문서 중 결재가 끝나지 않았는데 오래 머문 것. 상태 문구 예: "결재중(결재자 이름)"
+export function stalledSubmitted(docs = [], now = new Date(), {days = 2} = {}) {
+  const today = dayNumber(kstNow(now).date);
+  const out = [];
+  for (const d of Array.isArray(docs) ? docs : []) {
+    if (!d) continue;
+    const st = String(d.status || '');
+    if (/결재완료|완료|반려|회수|종결|시행|접수|임시/.test(st) || !st) continue;
+    const m = String(d.date || '').match(/^(\d{4}-\d{2}-\d{2})/);
+    if (!m) continue;
+    const age = today - dayNumber(m[1]);
+    if (age < days) continue;
+    const who = (st.match(/\(([^)]+)\)/) || [])[1] || '';
+    out.push({title: String(d.title || '').slice(0, 80), docNo: d.docNo || '', form: d.form || '', status: st, who, age, date: m[1], url: d.url || ''});
+  }
+  return out.sort((a, b) => b.age - a.age);
+}
+// 퇴근 정리(17:30 이후): 오늘 시간외 신청이 있으면 퇴근 지문 알림, 내일 일정·부재
+export function wrapUpModel({now = new Date(), ownOtToday = null, tomorrowItems = [], tomorrowAway = [], pendingMine = 0} = {}) {
+  const k = kstNow(now);
+  const active = k.hh * 60 + k.mm >= 17 * 60 + 30;
+  return {active, otReminder: ownOtToday ? `오늘 시간외 신청(${ownOtToday.from}~${ownOtToday.to})이 있습니다. 퇴근 전 지문을 꼭 찍으세요.` : '', tomorrow: (Array.isArray(tomorrowItems) ? tomorrowItems : []).slice(0, 6), away: (Array.isArray(tomorrowAway) ? tomorrowAway : []).slice(0, 8), pendingMine};
+}
+
+// 헤더 검색창 Enter: 업무 지시처럼 보이면 빠른 업무 실행(명령 콘솔), 아니면 통합검색.
+export const looksLikeCommand = q => /(작성|기안|신청|예약|회신|답장)\s*(해\s*줘|해\s*주세요|하기|해)$|(작성|기안|신청|예약|회신|답장)\s*(해\s*줘|해\s*주세요)|올려\s*줘|만들어\s*줘|써\s*줘|보내\s*줘|확인해\s*줘|확인해\s*주세요|준비해\s*줘|보냈는지/.test(String(q || '').trim());

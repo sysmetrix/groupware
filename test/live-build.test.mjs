@@ -216,3 +216,20 @@ test('syntax CI: fragment may call other fragments, but a broken fragment or a c
   dir = await fakeRoot({...okParts(), '10-p.js': '  if (globalThis.x) return {};\n'});
   try { assert.deepEqual((await checkLiveSyntax(dir)).errors, []); } finally { await fs.rm(dir, {recursive: true, force: true}); }
 });
+
+test('pure modules may import names from sibling modules for Node; the bundle drops those lines and still refuses other imports', async () => {
+  const {readSources} = await import('../scripts/live-build.mjs');
+  const dir = await fakeRoot(okParts());
+  try {
+    const live = path.join(dir, 'src', 'live');
+    await fs.writeFile(path.join(live, 'briefing.mjs'), "import {helper} from './draft-model.mjs';\nexport * from './draft-model.mjs';\nexport function x() { return helper(); }\n");
+    await fs.writeFile(path.join(live, 'draft-model.mjs'), "import {x} from './briefing.mjs';\nexport function helper() { return 1; }\nexport const again = () => x();\n");
+    const out = assemble(await readSources(dir));
+    assert.doesNotMatch(out.bundle, /^\s*import\s/m, 'sibling imports are removed');
+    assert.ok(out.exported.includes('helper') && out.exported.includes('x'));
+    assert.doesNotThrow(() => new vm.Script(out.bundle), 'bundle parses');
+    await fs.writeFile(path.join(live, 'draft-model.mjs'), "import fs from 'node:fs';\nexport function helper() { return fs; }\n");
+    const bad = await readSources(dir);
+    assert.throws(() => assemble(bad), /dependency-free/);
+  } finally { await fs.rm(dir, {recursive: true, force: true}); }
+});

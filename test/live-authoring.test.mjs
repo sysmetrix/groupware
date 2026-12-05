@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import * as DRAFT_R from '../src/live/briefing.mjs';
+import {GW_SEL_SRC} from './lib/storage.mjs';
 
 const read = f => fs.readFileSync(new URL(`../src/live/wc/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 // Top-level fragment functions are indented 2 spaces and end at the first "\n  }\n"; one-line consts end at the line break.
@@ -17,7 +18,7 @@ function pick(file, head) {
 }
 function run(globals, parts, out) {
   const ctx = vm.createContext({...globals});
-  return vm.runInContext(`${parts.join('\n')}\n;(${out})`, ctx);
+  return vm.runInContext(`${GW_SEL_SRC}\n${parts.join('\n')}\n;(${out})`, ctx);
 }
 const spy = (impl = () => {}) => { const f = (...a) => { f.calls.push(a); return impl(...a); }; f.calls = []; return f; };
 const answers = list => spy(() => list.shift());
