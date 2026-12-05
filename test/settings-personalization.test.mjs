@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import {homeWorkHours, homeHiddenCards, homeTimedQuestion, HOME_CARDS, HOME_START_VIEWS} from '../src/live/home-model.mjs';
 import {resDefaultTimes} from '../src/live/resource-model.mjs';
 import {setxBuild, setxParse, SETX_KEYS} from '../src/live/settings-transfer.mjs';
+import {handlerSource} from './lib/handlers.mjs';
 
 const read = f => fs.readFileSync(new URL('../src/live/' + f, import.meta.url), 'utf8');
 
@@ -70,5 +71,5 @@ test('화면 조각 연결: 설정 저장·기본값·되돌리기·홈·자동�
   assert.ok(read('wc/settings/automation.js').includes('autoPresets()'));
   assert.ok(read('wc/chat/engine.js').includes('homeTimedQuestion'));
   assert.ok(read('wc/core/lifecycle.js').includes('startViewPick()'));
-  assert.ok(read('wc/core/events.js').includes("t.id === 'setFind'"));
+  assert.ok(handlerSource().includes("t.id === 'setFind'"));
 });

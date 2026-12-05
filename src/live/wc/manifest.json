@@ -69,6 +69,15 @@
     "core/date-picker.js",
     "budget/etax.js",
     "home/home-cards.js",
-    "attendance/work-hours.js"
+    "attendance/work-hours.js",
+    "work/actions.js",
+    "home/actions.js",
+    "chat/actions.js",
+    "settings/actions.js",
+    "drafting/actions.js",
+    "schedule/actions.js",
+    "budget/actions.js",
+    "safety/actions.js",
+    "attendance/actions.js"
   ]
 }

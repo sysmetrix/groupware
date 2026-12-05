@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as R from '../src/live/briefing.mjs';
+import {handlerSource} from './lib/handlers.mjs';
 
 const read = f => readFileSync(new URL('../src/live/' + f, import.meta.url), 'utf8');
 const now = new Date('2026-11-26T07:07:00Z'); // 16:07 KST
@@ -54,7 +55,7 @@ test('화면: 예약 칸이 시간표 위, [예약하기] 한 번, 고르는 동
   assert.match(v, /이 시간으로 예약/);
   assert.match(v, /<h2>내 예약 현황/);
   assert.match(v, /GW\.myReservations\(\{from: resShift\(today, -30\), to: resShift\(today, 90\)\}\)/);
-  const ev = read('wc/core/events.js');
-  assert.match(ev, /case 'resDur': resDur\(el\.dataset\.v\); break;/);
+  const ev = handlerSource();
+  assert.match(ev, /(?:case 'resDur':|HOME_ACTS\.resDur = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) resDur\(el\.dataset\.v\); (?:break;|\};)/);
   assert.doesNotMatch(ev, /case 'resCheck'|case 'resCancelForm'/);
 });

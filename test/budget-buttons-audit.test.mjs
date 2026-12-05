@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {handlerSource, caseText, isRegistered} from './lib/handlers.mjs';
 
-const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
+const events = handlerSource();
 const ui = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url), 'utf8');
 const settings = readFileSync(new URL('../src/live/wc/settings/report-settings.js', import.meta.url), 'utf8');
 function fixture() {
@@ -19,11 +20,8 @@ function fixture() {
   const budgetHelpers = settings.slice(settings.indexOf('  function settingsSaveStatus('), settings.indexOf('  function resetDoneMarks()'));
   vm.runInContext(budgetHelpers, ctx);
   function click(action, data={}, value='') {
-    const start = events.indexOf("      case '"+action+"':");
-    assert.notEqual(start,-1,'missing handler: '+action);
-    const end = events.indexOf("\n      case '",start+1);
-    assert.notEqual(end,-1,'missing following handler: '+action);
-    const branch = events.slice(start,end);
+    const branch = caseText(action, events);
+    assert.ok(branch,'missing handler: '+action);
     ctx.el={dataset:data,textContent:'fallback'}; ctx.v=value;
     return vm.runInContext('(async()=>{switch('+JSON.stringify(action)+'){'+branch+'}})()',ctx);
   }
@@ -71,7 +69,7 @@ test('settings add and delete update the budget list and invalidate cache', asyn
 test('all budget screen and budget settings actions have handlers',()=>{
   const start=ui.indexOf('  const bKey ='); const budgetUi=ui.slice(start); const actions=new Set([...budgetUi.matchAll(/data-act="([^"]+)"/g)].map(m=>m[1]));
   for(const name of ['budgetRowAdd','budgetRowDel','goBudgetPick']) if(settings.includes('data-act="'+name+'"')) actions.add(name);
-  for(const name of actions) assert.ok(events.includes("case '"+name+"':"),'missing action '+name);
+  for(const name of actions) assert.ok(events.includes("case '"+name+"':") || isRegistered(name),'missing action '+name);
 });
 test('settings button opens the 재단 전체 tab to pick a project', async()=>{
   const f=fixture(); f.ctx.go = view => f.calls.push(['go',view]); await f.click('goBudgetPick'); assert.equal(f.S.budget.mode,'all'); assert.deepEqual(f.calls.find(x=>x[0]==='go'),['go','budget']);

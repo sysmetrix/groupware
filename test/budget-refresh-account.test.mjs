@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {handlerSource} from './lib/handlers.mjs';
 
 const data = readFileSync(new URL('../src/live/wc/core/data.js', import.meta.url), 'utf8');
 const dataCode = data.slice(data.indexOf('  async function refresh('), data.indexOf('  // ----- 내 일'));
-const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
+const events = handlerSource();
 
 test('silent busy refresh keeps the visible ledger until pending refresh is applied', async () => {
   const ledger = {bgtCd: 'A1', rows: [{desc: 'visible'}]};

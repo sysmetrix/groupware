@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as home from '../src/live/home-model.mjs';
 import * as todo from '../src/live/todo-plan.mjs';
+import {handlerSource} from './lib/handlers.mjs';
 
 const source = ['home/today', 'work/approval-mail', 'home/home-view', 'todo/todo-views'].map(name =>
   readFileSync(new URL('../src/live/wc/' + name + '.js', import.meta.url), 'utf8')).join('\n');
@@ -131,5 +132,5 @@ test('메일 화면 진입 경로(왼쪽 메뉴·홈 칸·시작 화면)와 칩 
   const rd = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
   assert.match(rd('work/approval-mail.js'), /S\.mailFilter = 'unread'; S\.mailFilterAuto = true;/);
   assert.match(rd('core/lifecycle.js'), /S\.mailFilter = 'unread'; S\.mailFilterAuto = true;/);
-  assert.match(rd('core/events.js'), /case 'mailFilter': S\.mailFilter = v; S\.mailFilterAuto = false;/);
+  assert.match(handlerSource(), /(?:case 'mailFilter':|HOME_ACTS\.mailFilter = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) S\.mailFilter = v; S\.mailFilterAuto = false;/);
 });

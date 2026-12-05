@@ -71,5 +71,5 @@
 - 이어 붙는 모듈을 새로 만들면 세 곳에 등록한다: `scripts/live-build.mjs`의 `EXTRA_MODULES`, `scripts/lib/wc-analyze.mjs`의 목록, `scripts/harness.mjs`의 `liveFiles`. 하나라도 빠지면 코드 그래프가 `R.이름 없음`으로 알려 준다.
 - 업데이트 내역은 `src/live/changelog.mjs`에 있다. 손으로 고치지 않고 `npm run bump`로 추가한다.
 - 하네스 '영역 경계' 단계: 다른 영역은 `src/live/wc/areas.json`의 `exports`만 쓴다(core는 공용). 의존표는 `npm run areas:write` → `docs/engineering/wc-areas.md`.
-- 화면 조각(`src/live/wc/<영역>/*.js`)은 `src/live/wc/manifest.json` 순서대로 이어 붙는다. 목록은 `scripts/lib/wc-parts.mjs`(`wcPartNames`, `wcPartFiles`)로만 읽는다. 새 `data-act`를 만들면 `core/events.js`에 `case`를 같이 만든다(하네스가 검사).
+- 화면 조각(`src/live/wc/<영역>/*.js`)은 `src/live/wc/manifest.json` 순서대로 이어 붙는다. 목록은 `scripts/lib/wc-parts.mjs`(`wcPartNames`, `wcPartFiles`)로만 읽는다. 새 `data-act`를 만들면 그 영역 `<영역>/actions.js`에 `HOME_ACTS` 처리기를 같이 만든다. `core/events.js`의 `default`가 이름으로 넘긴다(하네스가 처리기 유무와 `data-*` 계약을 검사). 처리기 본문을 글자로 보는 시험은 `test/lib/handlers.mjs`(`handlerOf`, `caseText`, `isRegistered`)를 쓴다.
 - 비가역 동작은 코드로 차단하고, 새 외부 주소는 허용 목록에 이유와 함께 추가한다.

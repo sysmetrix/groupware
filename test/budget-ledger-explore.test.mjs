@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {handlerSource, handlerOf} from './lib/handlers.mjs';
 const src = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url), 'utf8');
-const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
+const events = handlerSource();
 const helper = src.slice(src.indexOf('  function ledgerView('), src.indexOf('  function vBudget()'));
 const context = vm.createContext({});
 vm.runInContext(helper + '\nthis.view = ledgerView;', context);
@@ -39,8 +40,8 @@ test('subject and ledger tabs render exclusively and search hides ledger', () =>
   b.q='검색'; html=ctx.render(); assert.match(html,/검색결과/); assert.doesNotMatch(html,/결의 내역 · 결의항목/);
 });
 test('chart month selection is immediate and stale loading cannot overwrite a newer selection', async () => {
-  const line=events.match(/case 'budgetMonth': \{[^\n]+/)[0];
-  const body=line.slice(line.indexOf('{')+1,line.lastIndexOf('break;'));
+  const line=handlerOf('budgetMonth', events);
+  const body=line.slice(line.indexOf('=> {')+4,line.lastIndexOf('}'));
   let finish; const pending=new Promise(r=>finish=r);
   const b={month:'',ledger:null};
   const ctx={S:{budget:b}, v:'01', renderMain(){}, loadLedgerAll(){ b.ledger={bgtCd:'__ALL',rows:null}; return pending; }};

@@ -6,6 +6,7 @@ import * as chat from '../src/live/chat.mjs';
 import * as home from '../src/live/home-model.mjs';
 import {kstNow} from '../src/live/briefing.mjs';
 import {setxBuild, setxParse, SETX_KEYS} from '../src/live/settings-transfer.mjs';
+import {handlerSource} from './lib/handlers.mjs';
 
 const read = p => readFileSync(new URL('../src/live/wc/' + p, import.meta.url), 'utf8');
 
@@ -74,8 +75,8 @@ test('구역별 기본값: 바뀐 설정만 세고 그 구역만 되돌리며 �
 });
 
 test('화면 조각 연결: 구역 머리 단추, 이벤트, 되돌리기', () => {
-  const set = read('settings/report-settings.js'), ev = read('core/events.js');
+  const set = read('settings/report-settings.js'), ev = handlerSource();
   assert.match(set, /data-act="setSecReset"/); for (const s of ['work', 'me', 'ai', 'look']) assert.ok(set.includes(`\${secBar('${s}')}`), s);
   assert.match(set, /async function settingsSecDefaults/); assert.match(set, /pushUndo\('구역 기본값'\)/);
-  assert.match(ev, /case 'setSecReset': settingsSecDefaults\(v\)/);
+  assert.match(ev, /(?:case 'setSecReset':|HOME_ACTS\.setSecReset = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) settingsSecDefaults\(v\)/);
 });

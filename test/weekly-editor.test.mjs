@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {handlerSource, caseText} from './lib/handlers.mjs';
 
 const source = readFileSync(new URL('../src/live/wc/settings/report-settings.js', import.meta.url), 'utf8');
 const render = runInNewContext(`(S, recovery = null) => { const pgh = () => '', briefCoverage = () => '', reportState = () => ({note:'', range: {from:'2026-11-23',to:'2026-11-25'}}), R = {weeklyDraftPeriod: () => null}, esc = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'); const store = {get: () => recovery}; ${source.slice(source.indexOf('function vReport()'), source.indexOf('  const weeklyHtml'))} return vReport(); }`);
@@ -18,8 +19,8 @@ test('weekly editor stays available for empty and populated drafts', () => {
 });
 
 test('recovery does not replace a draft that could not be backed up', async () => {
-  const handlers = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
-  const branch = handlers.split('\n').find(line => line.includes("case 'recoverWeekly':"));
+  const handlers = handlerSource();
+  const branch = caseText('recoverWeekly', handlers);
   for (const [backup, saved] of [[false,false],[true,false],[true,true]]) {
     const S = {weekly: 'current'}; let record = {text: 'previous'}, writes = 0;
     // 확인은 앱 확인창(cAct)을 기다리므로 async 안에서 돌린다(v1.51)

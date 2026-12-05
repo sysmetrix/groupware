@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {handlerSource} from './lib/handlers.mjs';
 
 const detail = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
-const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
+const events = handlerSource();
 const helpers = detail.slice(detail.indexOf('  // Keep the original mail iframe mounted'), detail.indexOf('  // Would opening this item record'));
 const leavePane = detail.slice(detail.indexOf('  function leavePane()'), detail.indexOf('  // After the user opens a document'));
 
@@ -37,8 +38,8 @@ test('preview UI exposes an explicit return action and event handler', () => {
   assert.match(detail, /data-act="returnAttachmentPreview"[^`]*이전 메일 처리 화면으로/);
   assert.match(detail, /if \(!S\.pane\.previewBack \|\| !S\.pane\.previewBack\.frame\) frame\.innerHTML = ''/);
   assert.match(detail, /f\.dataset\.panePreview = '1'/);
-  assert.match(events, /case 'pvFile':[\s\S]*?S\.sel === source\.sel && S\.pane\.url === source\.url[\s\S]*?enterAttachmentPreview\(u\)/);
-  assert.match(events, /case 'returnAttachmentPreview': returnFromAttachmentPreview\(\); break;/);
+  assert.match(events, /(?:case 'pvFile':|HOME_ACTS\.pvFile = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?)[\s\S]*?S\.sel === source\.sel && S\.pane\.url === source\.url[\s\S]*?enterAttachmentPreview\(u\)/);
+  assert.match(events, /(?:case 'returnAttachmentPreview':|HOME_ACTS\.returnAttachmentPreview = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) returnFromAttachmentPreview\(\); (?:break;|\};)/);
 });
 
 test('leaving an attachment preview protects dirty input in the hidden mail screen', () => {

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {handlerSource} from './lib/handlers.mjs';
 
 const read = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
 const ov = read('core/overlays.js');
@@ -25,6 +26,6 @@ test('the dialog keeps line breaks, names its action and is announced as an aler
   assert.match(body, /aria-describedby="cfMsg"/);
   assert.match(body, /white-space:pre-line/);
   assert.match(body, /\$\('#cfNo'\)\?\.focus\(\)/); // 취소에 먼저 포커스
-  const ev = read('core/events.js');
+  const ev = handlerSource();
   for (const label of ['미리보기 캐시 지우기', '다른 계정 자료 지우기', '내 자료 모두 지우기', '이전 초안으로 바꾸기', '작업 기록 지우기']) assert.ok(ev.includes(`cAct(el, '${label}'`), label);
 });

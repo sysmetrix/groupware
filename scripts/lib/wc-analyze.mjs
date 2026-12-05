@@ -121,13 +121,13 @@ export function actHandlers(parts) {
   for (const p of parts) {
     const lines = p.raw.split('\n');
     lines.forEach((l, i) => {
-      const m = l.match(/^(\s*)HOME_ACTS(?:\.(\w+)|\[['"](\w+)['"]\])\s*=\s*(?:async\s*)?(?:\(([^)]*)\)|(\w+))\s*=>(.*)$/);
+      const m = l.match(/^(\s*)((?:HOME_ACTS(?:\.\w+|\[['"]\w+['"]\])\s*=\s*)+)(?:async\s*)?(?:\(([^)]*)\)|(\w+))\s*=>(.*)$/);
       if (!m) return;
       const ind = m[1].length;
       let j = i + 1;
       while (j < lines.length && !(lines[j].trim() && lines[j].search(/\S/) <= ind)) j++;
-      const first = String(m[4] ?? m[5] ?? '').split(',')[0].trim();
-      out.push({acts: [m[2] || m[3]], body: [m[6], ...lines.slice(i + 1, j)].join('\n'), el: /^[\w$]+$/.test(first) ? first.split('$').join('\\$') : null, file: p.file, kind: 'registry'});
+      const first = String(m[3] ?? m[4] ?? '').split(',')[0].trim();
+      out.push({acts: [...m[2].matchAll(/HOME_ACTS(?:\.(\w+)|\[['"](\w+)['"]\])/g)].map(x => x[1] || x[2]), body: [m[5], ...lines.slice(i + 1, j)].join('\n'), el: /^[\w$]+$/.test(first) ? first.split('$').join('\\$') : null, file: p.file, kind: 'registry'});
     });
   }
   return out;
@@ -173,7 +173,8 @@ export function analyze(model) {
   const callsOf = body => [...new Set([...stripNonCode(body).matchAll(/(^|[^.\w$])([A-Za-z_$][\w$]*)\s*\(/g)].map(x => x[2]).filter(w => owner.has(w)))];
   const handlers = actHandlers(parts);
   for (const h of handlers.filter(x => x.kind !== 'registry')) for (const nme of h.acts) cases.set(nme, callsOf(h.body));
-  for (const h of handlers.filter(x => x.kind === 'registry')) for (const nme of h.acts) if (cases.has(nme)) cases.set(nme, [...new Set([...cases.get(nme), ...callsOf(h.body)])]);
+  // R1 4b: core/events.js 의 default 가 HOME_ACTS 로 넘기므로 등록 처리기 자체가 처리기다.
+  for (const h of handlers.filter(x => x.kind === 'registry')) for (const nme of h.acts) cases.set(nme, [...new Set([...(cases.get(nme) || []), ...callsOf(h.body)])]);
   const actsNoHandler = [...acts.keys()].filter(a => !cases.has(a) && !/^(?:\$\{)/.test(a));
   // 화면 조각 원문(이벤트 분기 제외). data-act="${prefix}Csv"처럼 앞부분을 넣어 만드는 처리기는 뒤부분(Csv)과
   // 앞부분 리터럴('cdu')이 함께 보이면 쓰이는 것으로 본다(공통 그리기 함수 evidenceHead 등).

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import vm from 'node:vm';
+import {handlerSource, isRegistered, defaultDispatch} from './lib/handlers.mjs';
 
 const dir = new URL('../src/live/wc/', import.meta.url);
 const src = readFileSync(new URL('core/date-picker.js', dir), 'utf8');
@@ -100,8 +101,8 @@ test('브라우저 기본 날짜 칸이 남지 않는다(공용 날짜 고르기
       assert.match(before, /typeof dateField === 'function' \?/, `${name}: 기본 날짜 칸 사용`);
     }
   }
-  const events = readFileSync(new URL('core/events.js', dir), 'utf8');
-  assert.match(events, /case 'dpOpen': case 'dpMonth': case 'dpPick': case 'dpClose':/);
+  const events = handlerSource();
+  for (const n of ["dpOpen","dpMonth","dpPick","dpClose"]) assert.ok(isRegistered(n), n + ' 처리기 등록'); assert.ok(defaultDispatch());
   assert.doesNotMatch(events, /tdDateOpen/);
   const keys = readFileSync(new URL('core/timers-keys.js', dir), 'utf8');
   assert.match(keys, /dpIsOpen\(\)\) \{ dpKey\(e\); return; \}/);

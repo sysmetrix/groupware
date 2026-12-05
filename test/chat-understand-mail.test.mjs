@@ -121,8 +121,8 @@ test('라우팅: 실사용에서 틀리던 질문(2026-11-20 실측)', () => {
 test('번들 조립: chat-understand가 들어가고 새 data-act에는 처리기가 있다', () => {
   const build = fs.readFileSync(new URL('../scripts/live-build.mjs', import.meta.url), 'utf8');
   assert.match(build, /'chat\.mjs', 'chat-understand\.mjs'/);
-  const ev = fs.readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
-  assert.match(ev, /case 'aiBodyMode':/);
+  const ev = handlerSource();
+  assert.ok(isRegistered('aiBodyMode')); assert.ok(defaultDispatch());
   const wc = fs.readFileSync(new URL('../src/live/wc/chat/understand.js', import.meta.url), 'utf8');
   assert.match(wc, /HOME_ACTS\.aiBodyMode/);
   assert.match(wc, /sensitive: true/);
@@ -142,6 +142,7 @@ test('일정 대상 낱말: 날짜만 있으면 비어 있고, 행사·사업 �
 // ---------- v0.87.0 ----------
 import {cuWorkPending, cuOvertimeSum, cuKeywords, cuRelated, cuPrepTips, cuDigestSort, cuDigestUserPrompt, cuParseDigest, CU_DIGEST_SYSTEM} from '../src/live/chat-understand.mjs';
 import {chatReadDocIntent} from '../src/live/chat.mjs';
+import {handlerSource, isRegistered, defaultDispatch} from './lib/handlers.mjs';
 
 test('cuWorkPending: 평일 가운데 승인 안 된 날을 센다(휴일 제외)', () => {
   const days = [{date: '20261101', status: '대기', result: '정상근무'}, {date: '20261103', status: '승인', result: '조퇴'}, {date: '20261107', status: '승인', result: '휴일', holiday: true}, {date: '20261111', status: '이상근태', result: '이상근태'}, {date: '20261125', status: '대기', result: ''}];

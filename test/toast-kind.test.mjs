@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {toastKind} from '../src/live/briefing.mjs';
+import {handlerSource} from './lib/handlers.mjs';
 
 test('toastKind marks failures and leaves plain notices alone', () => {
   for (const m of ['새로 고치지 못했습니다: 네트워크', '저장에 실패했습니다', '이 메일의 원문 화면을 열지 못했습니다', '권한이 없어 열 수 없습니다', '자동 기입을 중단했습니다', '조회 오류']) assert.equal(toastKind(m), 'error', m);
@@ -10,7 +11,7 @@ test('toastKind marks failures and leaves plain notices alone', () => {
 });
 
 test('toast shows failures longer with a close button and announces them', () => {
-  const ev = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
+  const ev = handlerSource();
   const body = ev.slice(ev.indexOf('function toast('), ev.indexOf('const toastUndo'));
   assert.match(body, /R\.toastKind\(msg\) === 'error'/);
   assert.match(body, /role', err \? 'alert' : 'status'/);

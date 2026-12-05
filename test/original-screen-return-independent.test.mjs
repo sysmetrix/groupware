@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {handlerSource} from './lib/handlers.mjs';
 
 const detail = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
-const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
+const events = handlerSource();
 const code = detail.slice(detail.indexOf('  function openUrl('), detail.indexOf('  // Would opening this item record'));
 const leave = detail.slice(detail.indexOf('  function leavePane()'), detail.indexOf('  // After the user opens a document'));
 function setup({sel = null, view = 'mail', url = '', dirty = false, confirm = () => true} = {}) {
@@ -44,7 +45,7 @@ test('declining unread prompt does not clear preview or dirty state', () => {
  assert.equal(t.S.pane.previewBack,back); assert.equal(t.original.hidden,true); assert.equal(back.dirty,true);
 });
 test('explicit event and wrapping header remain available on narrow layouts', () => {
- assert.match(events,/case 'returnOriginalScreen': returnFromOriginalScreen\(\); break;/);
+ assert.match(events,/(?:case 'returnOriginalScreen':|HOME_ACTS\.returnOriginalScreen = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) returnFromOriginalScreen\(\); (?:break;|\};)/);
  assert.match(detail,/class="top" style="flex-wrap:wrap"/);
  assert.match(detail,/data-act="returnOriginalScreen"/);
  assert.match(detail,/!S\.pane\.previewBack \? `\<button/);

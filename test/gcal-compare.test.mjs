@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {gsyncNormalizeExisting, gsyncMatch, gsyncPlan} from '../src/live/gcal-sync.mjs';
+import {handlerSource} from './lib/handlers.mjs';
 const item = {startYmd:'20261115',endYmd:'20261115',layer:'5 BWYF 근태',kind:'trip',time:'09:00~10:00',source:'attend'};
 const event = {title:'관내출장(1)',cal:'5 BWYF 근태',from:'09:00',to:'10:00'};
 test('calendar comparison distinguishes verified empty days from malformed and partial payloads', () => {
@@ -53,7 +54,7 @@ test('typing a new title during confirmation preserves it after the previous boo
   const h=setup({ok:true}); const pending=h.resBook({isTrusted:true});
   const input={id:'resTitle',value:'next booking'};
   h.c.$ = sel => sel === '#resTitle' ? input : null;
-  const events=readFileSync(new URL('../src/live/wc/core/events.js',import.meta.url),'utf8');
+  const events=handlerSource();
   const line=events.split('\n').find(l=>l.includes("if (t.id === 'resTitle')"));
   assert.ok(line); h.c.t=input; vm.runInContext(line,h.c);
   h.finish(); await pending; assert.equal(h.s.form.title,'next booking');
