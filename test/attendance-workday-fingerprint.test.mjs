@@ -48,7 +48,7 @@ test('v1.65: 근무함/근무 안 함을 고른 날은 지문 확인 항목에�
   assert.equal(attendanceAnomalies(days, {now, apps: [app()], me: '7', resolved: {20261120: 'onsite'}}).length, 0);
   assert.equal(attendanceAnomalies(days, {now, apps: [app()], me: '7', resolved: {20261120: 'none'}}).length, 0);
   assert.equal(attendanceAnomalies(days, {now, apps: [app()], me: '7', resolved: {20261121: 'onsite'}}).length, 1);
-  assert.match(read('briefing.mjs'), /resolved: otMarks/);
+  assert.match((read('briefing.mjs') + read('attendance-model.mjs')), /resolved: otMarks/);
   assert.match(read('wc/core/data.js'), /otMarks: S\.settings\.whMarks\}/);
   const hs = read('wc/todo/hide-snooze-undo.js');
   assert.match(hs, /if \(m\[d\] !== 'none'\) m\[d\] = 'onsite'/, '완료 처리는 근무함');
@@ -62,7 +62,7 @@ test('근태 화면: 출퇴근 기록 없는 보통 날은 표시하지 않고, 
   assert.match(att, /평일 시간외는 퇴근 지문만 확인합니다/);
   assert.match(att, /\(bad\.get\(d8\)\.missing \|\| \['퇴근'\]\)\.join\('·'\) \+ ' 지문 확인 필요'/);
   assert.match(att, /data-live="att-today"/);
-  assert.match(read('briefing.mjs'), /noCome = nonWork && hmMin\(r\.come\) === null/, '직원 근태 달력도 같은 기준(연장근무 포함)');
+  assert.match((read('briefing.mjs') + read('attendance-model.mjs')), /noCome = nonWork && hmMin\(r\.come\) === null/, '직원 근태 달력도 같은 기준(연장근무 포함)');
 });
 
 test('실시간 표시: 30초 주기로 하루 띠·근태 줄·오늘 근태를 다시 센다', () => {

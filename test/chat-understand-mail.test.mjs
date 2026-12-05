@@ -120,7 +120,7 @@ test('라우팅: 실사용에서 틀리던 질문(2026-11-20 실측)', () => {
 
 test('번들 조립: chat-understand가 들어가고 새 data-act에는 처리기가 있다', () => {
   const build = fs.readFileSync(new URL('../scripts/live-build.mjs', import.meta.url), 'utf8');
-  assert.match(build, /'chat\.mjs', 'chat-understand\.mjs'/);
+  assert.match(build, /'chat\.mjs', 'chat-auto\.mjs', 'chat-llm\.mjs', 'chat-flow\.mjs', 'chat-understand\.mjs'/);
   const ev = handlerSource();
   assert.ok(isRegistered('aiBodyMode')); assert.ok(defaultDispatch());
   const wc = fs.readFileSync(new URL('../src/live/wc/chat/understand.js', import.meta.url), 'utf8');

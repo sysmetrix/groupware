@@ -34,7 +34,7 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1470KB(v1.53.0, 2026-12-03, 1460KB에서 상향: 내 화면 설정(시작 화면·화면 밀도·홈 구역 선택·근무시간)·설정 찾기·시간대 추천 질문이 약 +7KB. 죽은 코드 9건을 먼저 덜어 냈다).
 // 1460KB(v1.49.0, 2026-12-03, 사용자 승인): #184(1455KB) + v1.49.0 버튼 체계 통일·ⓘ 말풍선·근태 달력 보강(+3KB) 반영.
 export const MAX_SHIPPED_BUNDLE_BYTES = 1518 * 1024;
-export const EXTRA_MODULES = ['governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'changelog.mjs'];
+export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
 const lf = s => s.replace(/\r\n?/g, '\n');
@@ -173,7 +173,8 @@ export async function readSources(root = ROOT) {
     css: await read('wc.css'),
     parts: await Promise.all(partNames.map(async file => ({file, src: await read(`wc/${file}`)}))),
     template: await read('workcenter.browser.js'),
-    // 순수 로직 모듈: briefing.mjs 뒤에 이어 붙여 한 범위(R.*)로 내보낸다. 서로 import 하지 않고, 이름이 겹치지 않도록 home-model은 hm*, chat은 ch* 접두를 쓴다.
+    // 순수 로직 모듈: briefing.mjs 뒤에 이어 붙여 한 범위(R.*)로 내보낸다. 이름이 겹치지 않도록 home-model은 hm*, chat은 ch* 접두를 쓴다.
+    // 모듈끼리는 Node용으로 "import {이름} from './x.mjs'"만 쓸 수 있고, 번들에서는 그 줄을 지운다(R1 6단계).
     briefing: [await read('briefing.mjs'), ...(await Promise.all(EXTRA_MODULES.map(f => read(f).catch(() => ''))))].join('\n'),
   };
 }
@@ -408,6 +409,9 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
   const workcenter = wcSegs.map(s => s.text).join('');
   if (workcenter.includes('/*@WC_PARTS@*/')) throw new Error('work center parts were not assembled');
   if (!wcCssSlim.includes(':host{all:initial}') || workcenter.includes(CSS_MARK)) throw new Error('wc.css was not inlined');
+  // R1 6단계: 순수 모듈끼리는 Node(시험·스크립트)용으로 './이름.mjs' 에서 이름을 import 할 수 있다. 번들에서는 모두 한 범위로 이어 붙으므로 그 줄을 지운다.
+  // 그 밖의 import(외부 패키지, 기본 내보내기, 다른 폴더)는 여전히 막는다.
+  briefingSrc = briefingSrc.replace(/^import\s*\{[^}]*\}\s*from\s*'\.\/[\w-]+\.mjs';[ \t]*$/gm, '');
   if (/^\s*import\s/m.test(briefingSrc)) throw new Error('briefing.mjs must stay dependency-free to be bundled.');
   const briefing = briefingSrc.replace(/^export\s+\*\s+from\s+['"][^'"]+['"];?\s*$/gm, '').replace(/^export\s+(?=(async\s+)?function|const|let|class)/gm, '');
   const exported = [...briefingSrc.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z0-9_]+)/gm)].map(m => m[1]);

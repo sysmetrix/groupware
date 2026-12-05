@@ -1,0 +1,156 @@
+// GW 비서 · 근태 순수 함수: 근태 신청 제목 학습, 직원 근태 달력, 결재 중 신청 펼치기. briefing.mjs에서 나눔(R1 6단계, 2026-12-05). 순수 함수: 네트워크·파일·DOM 없음.
+// import 줄은 Node(시험·스크립트)용이다. 빌드는 이 줄을 지우고 briefing.mjs와 한 범위로 이어 붙인다.
+import {attNonWorkday, dayNumber, fmtYmd, kstNow} from './briefing.mjs';
+
+// ---------------------------------------------------------------------------
+// 근태신청 제목: 내 지난 근태 문서 제목에서 규칙(형식·종류별 문구·이름)을 읽어 새 신청의 제목을 정한다.
+// 지난 제목 예: "(11-09)대체휴가(이름)", "(10-08~10-09)관외출장(이름)", "(10-21)시간외근무신청(이름)"
+// ---------------------------------------------------------------------------
+const ATT_TITLE_RE = /^\(([^)]+)\)(.+)\(([^()]+)\)$/;
+export function attendanceCategory(a = {}) {
+  const s = `${a.atItemNm || ''} ${a.atNm || ''}`;
+  if (/근무일대체|휴일대체/.test(s)) return 'swap';
+  if (/출장/.test(s)) return 'trip';
+  if (/초과근무|연장근무|휴일근무|조기근무/.test(s)) return 'overtime';
+  return 'leave';
+}
+const bump = (m, k, v) => { const o = m[k] || (m[k] = {}); o[v] = (o[v] || 0) + 1; };
+const topOf = o => { const e = Object.entries(o || {}).sort((a, b) => b[1] - a[1])[0]; return e ? {mid: e[0], count: e[1]} : null; };
+export function learnAttendanceTitles(apps = [], meCd = '') {
+  const kind = {}, cat = {}, names = {};
+  let n = 0;
+  for (const a of apps) {
+    if (!a || !meCd || String(a.empCd) !== String(meCd)) continue;
+    const m = ATT_TITLE_RE.exec(String(a.title || '').replace(/\s+/g, ' ').trim());
+    if (!m || /취소신청/.test(a.title) || Number(a.appTm) < 0) continue;
+    const c = attendanceCategory(a);
+    if (c === 'swap') continue;
+    n++; bump(kind, a.atNm, m[2]); bump(cat, c, m[2]);
+    if (a.korNm) bump(names, 'name', a.korNm);
+  }
+  const name = (topOf(names.name) || {}).mid || '';
+  return {n, name, kind: Object.fromEntries(Object.entries(kind).map(([k, v]) => [k, topOf(v)])), cat: Object.fromEntries(Object.entries(cat).map(([k, v]) => [k, topOf(v)]))};
+}
+const attMd = ymd => ymd.slice(5, 10);
+const CAT_LABEL = {trip: '출장', leave: '휴가', overtime: '시간외·휴일근무'};
+/** type: trip|leave|overtime, kind: 그룹웨어 근태항목명(관내출장·오전반차·연장근무(보상) …), from/to: YYYY-MM-DD */
+export function predictAttendanceTitle(model, {type = 'leave', kind = '', from = '', to = ''} = {}) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return null;
+  const end = /^\d{4}-\d{2}-\d{2}$/.test(to) && to > from ? to : from;
+  const m = model || {n: 0, name: '', kind: {}, cat: {}};
+  let mid = kind, basis = '지난 신청 기록이 없어 기본 형식을 씁니다(확인 필요)';
+  if (type === 'overtime') mid = '시간외근무신청';
+  const byKind = m.kind && m.kind[kind], byCat = m.cat && m.cat[type];
+  if (byKind) { mid = byKind.mid; basis = `내 지난 “${kind}” 신청 ${byKind.count}건의 제목 형식과 같게 정했습니다`; }
+  else if (byCat) { mid = type === 'leave' ? kind : byCat.mid; basis = `“${kind}” 신청 이력이 없어 내 지난 ${CAT_LABEL[type] || ''} 신청 ${byCat.count}건의 형식을 따랐습니다`; }
+  const dates = end === from ? attMd(from) : `${attMd(from)}~${attMd(end)}`;
+  return {title: `(${dates})${mid}${m.name ? `(${m.name})` : ''}`, basis, confidence: byKind ? 'kind' : byCat ? 'category' : 'default'};
+}
+// ---------------------------------------------------------------------------
+// 직원 근태 달력: 휴가·출장(교육 포함)·시간외 근무만 골라 표시하고, 시간외 종료 후 퇴근 지문 누락을 확인한다(근무일이 아닌 날은 출근 지문도).
+// 출근 지문과 퇴근 지문을 찍은 시각은 판정하지 않는다.
+// ---------------------------------------------------------------------------
+const hmMin = s => { const m = String(s || '').match(/^(\d{2})(\d{2})$/); if (!m) return null; const h = Number(m[1]), min = Number(m[2]); return min < 60 && (h < 24 || (h === 24 && min === 0)) ? h * 60 + min : null; };
+const hmFmt = s => (String(s || '').length === 4 ? `${s.slice(0, 2)}:${s.slice(2)}` : '');
+// 신청 한 건의 시간·장소·사유(근태 달력과 근태 화면에 보여 주는 세부 내역)
+export function appInfo(a = {}) {
+  const s = String(a.startTm || ''), e = String(a.endTm || '');
+  const time = s.length === 4 && e.length === 4 && !(s === '0000' && e === '0000') ? `${hmFmt(s)}~${hmFmt(e)}` : '';
+  return {item: String(a.atNm || ''), time, start: String(a.startDt || ''), place: String(a.place || ''), route: [a.depart, a.stop, a.arrive].filter(Boolean).join(' → '), reason: String(a.reason || ''), transport: String(a.transport || ''), title: String(a.title || ''), noDoc: String(a.noDoc || ''), pending: String(a.approState) !== '1'};
+}
+export const appInfoLine = i => (i ? [i.time, i.place, i.reason].filter(Boolean).join(' · ') + (i.pending ? ' (신청 상태 확인 필요)' : '') : '');
+// 신청 목록을 사번|날짜별로 색인한다(날짜별 하루씩 펼침, 과거 포함).
+export function appInfoIndex(apps = []) {
+  const idx = {};
+  for (const r of expandPlanned(apps, {fromYmd: '20200101', toYmd: '20991231', todayYmd: '20200101', includePast: true})) (idx[`${r.emp}|${r.date}`] = idx[`${r.emp}|${r.date}`] || []).push({...r.info, name: r.name, dept: r.dept});
+  return idx;
+}
+const kindOfItem = item => /휴가|연차|반차|병가|공가|대체휴가|보상휴가/.test(item) ? 'leave' : /출장|교육/.test(item) ? 'trip' : /연장근무|휴일근무|조기근무|시간외\s*근무/.test(item) ? 'ot' : '';
+function pickInfo(idx, r) {
+  const list = idx && idx[`${r.emp}|${r.date}`];
+  if (!list || !list.length) return null;
+  return list.find(i => i.item === r.item) || list.find(i => kindOfItem(i.item) && kindOfItem(i.item) === kindOfItem(r.item)) || null;
+}
+export function classifyTeamRow(r, now = new Date()) {
+  const c = classifyCore(r, now);
+  if (!c) return c;
+  const i = r.info || null;
+  const detail = c.kind === 'ot' ? c.detail + (i && i.reason ? ` · 사유 ${i.reason}` : '') : appInfoLine(i);
+  return {...c, info: i, time: i ? i.time : '', place: i ? i.place : '', reason: i ? i.reason : '', detail};
+}
+function classifyCore(r, now = new Date()) {
+  const item = String(r.item || '');
+  let kind = '';
+  if (/휴가|연차|반차|병가|공가|대체휴가|보상휴가/.test(item)) kind = 'leave';
+  else if (/출장|교육/.test(item)) kind = 'trip';
+  else if (/연장근무|휴일근무|조기근무|시간외\s*근무/.test(item)) kind = 'ot';
+  if (!kind) return null;
+  const base = {kind, label: item, name: r.name, dept: r.dept, date: r.date, mine: !!r.mine, emp: r.emp};
+  if (kind !== 'ot') return {...base, state: 'info', detail: ''};
+  const s = hmMin(r.appStart), e = hmMin(r.appEnd), leave = hmMin(r.leave);
+  const span = `${hmFmt(r.appStart)}~${hmFmt(r.appEnd)}`;
+  if (s === null || s === 1440 || e === null) return {...base, state: 'wait', detail: '신청 시각 확인 필요'};
+  // 날짜 경계: 신청 종료가 시작보다 이르거나 24:00이면 다음 날 새벽까지로 본다. 지문에는 날짜가 없어 24시간 넘는 근무는 판별하지 못한다.
+  const midnight = dayNumber(fmtYmd(r.date)) * 1440;
+  const end = midnight + e + (e < s ? 1440 : 0);
+  const current = Math.floor(now.getTime() / 60000) + 540;
+  if (current < end) return {...base, state: 'wait', detail: `신청 ${span}${leave !== null ? ` · 현재 지문 ${hmFmt(r.leave)}` : ''}`};
+  if (r.fingerprintChecked === false) return {...base, state: 'wait', detail: `신청 ${span} · 퇴근 지문 미조회`};
+  if (r.leave && (leave === null || leave === 0 || leave === 1440)) return {...base, state: 'wait', detail: `신청 ${span} · 퇴근 지문 시각 확인 필요`};
+  // v1.25: 근무일이 아닌 날의 시간외는 출근 지문도 본다(평일 시간외는 퇴근 지문만). v1.61부터 연장근무도 같다.
+  const nonWork = attNonWorkday(r.date, {item, rows: [r]}), noCome = nonWork && hmMin(r.come) === null;
+  if (leave === null || noCome) return {...base, state: 'miss', nonWork, detail: `신청 ${span} · ${[noCome ? '출근' : '', leave === null ? '퇴근' : ''].filter(Boolean).join('·')} 지문 없음`};
+  return {...base, state: 'ok', nonWork, detail: `신청 ${span} · ${nonWork ? `출근 지문 ${hmFmt(r.come)} · ` : ''}퇴근 지문 ${hmFmt(r.leave)}`};
+}
+export function buildTeamCalendar(rows = [], now = new Date(), idx = null) {
+  const byDate = {}, problems = [];
+  const expanded = rows.flatMap(r => String(r.item || '').split(/\s*[,;/+·]\s*/).filter(Boolean).map(item => ({...r, item})));
+  for (const r0 of expanded) {
+    const r = r0.info ? r0 : {...r0, info: pickInfo(idx, r0)};
+    const c = classifyTeamRow(r, now);
+    if (!c) continue;
+    if (c.kind === 'ot' && !c.mine) continue; // 다른 직원의 시간외·지문은 표시하지 않는다(내 것만)
+    (byDate[c.date] = byDate[c.date] || []).push(c);
+    if (c.kind === 'ot' && c.state === 'miss') problems.push(c);
+  }
+  const order = {ot: 0, leave: 1, trip: 2};
+  for (const d of Object.keys(byDate)) byDate[d].sort((a, b) => (b.mine - a.mine) || (order[a.kind] - order[b.kind]) || String(a.name ?? '').localeCompare(String(b.name ?? ''), 'ko'));
+  problems.sort((a, b) => (b.mine - a.mine) || b.date.localeCompare(a.date));
+  return {byDate, problems, depts: [...new Set(rows.map(r => r.dept).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'))};
+}
+
+// 홈 요약: 오늘 부재(휴가·출장)와 최근 7일 시간외 퇴근 지문 확인 필요
+export function teamHomeSummary(cal, now = new Date()) {
+  const today = kstNow(now).date.replace(/-/g, '');
+  const day = (cal && cal.byDate && cal.byDate[today]) || [];
+  const from = new Date(now.getTime() - 7 * 86400000), f8 = kstNow(from).date.replace(/-/g, '');
+  const problems = ((cal && cal.problems) || []).filter(p => p.date >= f8 && p.date <= today);
+  return {leave: day.filter(x => x.kind === 'leave'), trip: day.filter(x => x.kind === 'trip'), ot: day.filter(x => x.kind === 'ot'), problems};
+}
+
+// ---------------------------------------------------------------------------
+// 도래하지 않은 날짜: 근태/출장 신청 현황(결재 중 포함)을 날짜별 행으로 펼친다. 지문은 아직 없으므로 신청만 보여 준다.
+// ---------------------------------------------------------------------------
+export function expandPlanned(apps = [], {fromYmd, toYmd, todayYmd, meCd = '', includePast = false} = {}) {
+  const out = [];
+  const toDay = s => Math.floor(Date.parse(fmtYmd(s) + 'T00:00:00Z') / 86400000);
+  const ymdOf = n => new Date(n * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
+  const seen = new Set();
+  for (const a of Array.isArray(apps) ? apps : []) {
+    if (!a) continue;
+    const s = String(a.startDt || a.atDt || ''), e = String(a.endDt || a.startDt || a.atDt || '');
+    if (!/^\d{8}$/.test(s) || !/^\d{8}$/.test(e)) continue;
+    const key = [a.empCd, a.appDt, a.appSq, s, e, a.atNm, a.startTm, a.endTm].join('|');
+    if (seen.has(key)) continue; seen.add(key);
+    if (a.deleteReqYn === 'Y' || a.docdelYn === 'N') continue;
+    const leaveLike = /휴가|연차|반차|병가|공가|보상|대체/.test(String(a.atNm || ''));
+    // 조회 범위와 오늘로 먼저 잘라서(수개월짜리 신청도 안전하게) 하루씩 펼친다
+    const lo = Math.max(toDay(s), toDay(String(fromYmd)), includePast ? -Infinity : toDay(String(todayYmd))), hi = Math.min(toDay(e), toDay(String(toYmd)));
+    for (let d = lo; d <= hi; d++) {
+      const ymd = ymdOf(d), dow = new Date(d * 86400000).getUTCDay();
+      if (leaveLike && s !== e && (dow === 0 || dow === 6)) continue; // 여러 날 휴가는 주말을 쉬는 날로 세지 않는다(출장·휴일근무는 주말도 포함)
+      out.push({emp: String(a.empCd || ''), name: a.korNm || a.empNm || '', dept: a.deptNm || '', date: ymd, item: a.atNm || '', appStart: a.startTm || '', appEnd: a.endTm || '', come: '', leave: '', fingerprintChecked: false, result: '', mine: !!meCd && String(a.empCd) === String(meCd), pending: String(a.approState) !== '1', info: appInfo(a)});
+    }
+  }
+  return out;
+}

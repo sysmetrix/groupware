@@ -42,7 +42,7 @@ L4 파일(한 줄 수정이어도 L4): `src/live/wc/` 아래 `core/storage.js`, 
 ## 코드 규칙
 
 - 조각 파일(`src/live/wc/<영역>/*.js`)은 `src/live/wc/manifest.json`의 순서대로 `boot()` 한 함수 안에 이어 붙는다. 새 조각은 manifest에 순서를 정해 적는다(빠지면 빌드가 멈춘다). 조각 목록은 `scripts/lib/wc-parts.mjs`로만 읽는다. 최상위 이름이 겹치면 번들 구문 오류다. 최상위 `const`를 로드 시점에 정의보다 먼저 쓰면 TDZ 오류다.
-- 계산과 판정은 순수 함수로 `src/live/briefing.mjs`나 그 뒤에 이어 붙는 모듈(`chat.mjs`, `home-model.mjs`, `usage.mjs`, `contract.mjs` 등)에 두고 테스트를 붙인다. 이 파일들은 import, DOM, `localStorage`를 쓰지 않는다. 새 모듈은 `docs/engineering/HARNESS.md`에 적힌 세 곳에 등록한다.
+- 계산과 판정은 순수 함수로 `src/live/briefing.mjs`나 그 뒤에 이어 붙는 모듈(`chat.mjs`, `home-model.mjs`, `usage.mjs`, `contract.mjs` 등)에 두고 테스트를 붙인다. 이 파일들은 DOM과 `localStorage`를 쓰지 않는다. import는 같은 폴더 모듈의 이름 import(`import {a} from './x.mjs'`)만 쓰며, 빌드가 번들에서 그 줄을 지운다(한 범위로 이어 붙음). 영역별 모듈: `draft-model`·`budget-model`·`attendance-model`·`home-model`·`chat`·`chat-auto`·`chat-llm`·`chat-flow` 등(R1 6단계). 새 모듈은 `docs/engineering/HARNESS.md`에 적힌 세 곳에 등록한다.
 - 조각은 영역(`src/live/wc/<영역>/`)에 속한다. 다른 영역의 이름은 그 영역 `src/live/wc/areas.json`의 `exports`에 있는 것만 쓴다(core는 예외). 새로 공개해야 하면 `exports`에 넣고 PR에 이유를 적은 뒤 `npm run areas:write`로 표를 갱신한다.
 - 화면 상태 `S`의 키마다 주인 영역이 있다(`src/live/wc/state.json`). 주인과 `writers`에 적힌 영역, 그리고 core만 그 키를 바꾼다. 새 키를 만들거나 남의 키를 바꿔야 하면 `state.json`에 손으로 적고 PR에 이유를 쓴다. `npm run areas -- --init`은 지금 쓰임을 그대로 허용 목록으로 만들어 버리므로 새 영역을 만들 때만 쓴다. 검사는 `S.키` 형태만 본다(별칭·대괄호·`Object.assign(S, …)`는 못 봄).
 - 브라우저 저장소는 `core/storage.js`의 `store`(사용자별 자료)나 `LS`(그 밖의 키)로만 쓴다. 조각에서 `localStorage`를 직접 쓰면 하네스가 실패한다.

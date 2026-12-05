@@ -1,0 +1,136 @@
+// GW 비서 · 예산 집행 순수 함수: 예산 과목 검색·판정, 지출 확인(결의 전 대조). briefing.mjs에서 나눔(R1 6단계, 2026-12-05). 순수 함수: 네트워크·파일·DOM 없음.
+// import 줄은 Node(시험·스크립트)용이다. 빌드는 이 줄을 지우고 briefing.mjs와 한 범위로 이어 붙인다.
+import {kstNow} from './briefing.mjs';
+import {parseWon} from './draft-model.mjs';
+
+// ---------------------------------------------------------------------------
+// 예산 과목 검색: 모든 사업의 과목을 이름·상위 과목·코드로 찾는다. 띄어쓰기는 무시하고, 단어마다 비슷한 말을 함께 찾는다.
+// 예) "출장 여비" → 국내여비, 국외여비, 관내여비 …  (과목 이름에 ‘출장’이 없어도 여비 과목을 찾는다)
+// ---------------------------------------------------------------------------
+const BGT_SYN = [
+  ['출장', '여비', '출장비', '출장여비', '교통비', '국내여비', '국외여비', '관내여비', '관외여비'],
+  ['시간외', '초과근무', '연장근무', '휴일근무', '야근'],
+];
+const bgtNorm = s => String(s || '').toLowerCase().replace(/[\s○●·ㆍ_\-/()（）[\],.:]+/g, '');
+function bgtAlternatives(tok) {
+  const alts = new Set([tok]);
+  for (const g of BGT_SYN) if (g.some(m => { const n = bgtNorm(m); return n.length >= 2 && tok.includes(n); })) g.forEach(m => alts.add(bgtNorm(m)));
+  return [...alts];
+}
+/** budgetAll() 결과 → 검색용 한 줄씩 (관·항·목·세 모두). 예산·집행이 없는 코드표 과목은 empty:true. */
+export function budgetRecords(all = {}) {
+  const names = {...(all.names || {})};
+  for (const p of all.projects || []) for (const r of p.rows || []) names[r.code] = r.name;
+  const clean = s => String(s || '').replace(/^[○●·\s]+/, '').trim();
+  const mk = (r, p, empty) => {
+    const codes = String(r.path || '').split('|').filter(Boolean);
+    const trail = codes.slice(0, -1).map(c => clean(names[c])).filter(Boolean);
+    return {project: p ? p.project : '', projectName: p ? p.name : '', level: r.level, code: r.code, name: clean(r.name), trail, hang: codes[1] || (r.level === '항' ? r.code : ''), budget: r.budget, executed: r.executed, balance: r.balance, rate: r.rate, empty};
+  };
+  const out = [];
+  for (const p of all.projects || []) for (const r of p.rows || []) out.push(mk(r, p, false));
+  for (const r of all.empty || []) out.push(mk(r, null, true));
+  return out;
+}
+/**
+ * v1.24 budgetAll() 결과 → 사업별 합계. 예산 집행 > 재단 전체 화면과 같은 계산(관 단위 합, 세입 사업은 income).
+ * 조회 실패한 사업은 빼고, 사업마다 관 단위 내역(top)을 함께 돌려준다.
+ */
+export function budgetProjectTotals(all = {}) {
+  const clean = s => String(s || '').replace(/^[○●·\s]+/, '').trim();
+  return (all.projects || []).filter(p => p && !p.error).map(p => {
+    const gw = (p.rows || []).filter(r => r.level === '관' && (r.budget || r.executed));
+    const budget = gw.reduce((s, r) => s + (Number(r.budget) || 0), 0), executed = gw.reduce((s, r) => s + (Number(r.executed) || 0), 0);
+    const income = /세입/.test(p.name || '') || (!budget && executed > 0);
+    const rate = budget ? Math.round(executed / budget * 1000) / 10 : 0;
+    return {project: String(p.project || ''), name: clean(p.name), budget, executed, balance: budget - executed, rate, income, top: gw.map(r => ({code: r.code, name: clean(r.name), budget: Number(r.budget) || 0, executed: Number(r.executed) || 0, balance: (Number(r.budget) || 0) - (Number(r.executed) || 0), rate: Number(r.budget) ? Math.round(Number(r.executed) / Number(r.budget) * 1000) / 10 : 0}))};
+  });
+}
+/** 질문 남은 말(예: "A201 야", "전략경영실운영")에서 사업 하나를 고른다. 낱말 하나가 사업 코드와 같거나 사업 이름 전체와 같을 때만. 여럿이면 null. */
+export function budgetPickProject(totals = [], query = '') {
+  const n = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+  const toks = String(query || '').split(/\s+/).map(n).filter(t => t.length >= 3);
+  const whole = n(query);
+  const hits = (Array.isArray(totals) ? totals : []).filter(x => !x.income && (toks.some(t => t === n(x.project) || t === n(x.name)) || (whole.length >= 4 && whole === n(x.name))));
+  return hits.length === 1 ? hits[0] : null;
+}
+/**
+ * v1.25.1 예산 과목 표시(예산 집행 표의 도장). 잔액이 0인 과목은 '거의 다 씀'이 아니라 '다 씀'이고, 주의 색이 아닌 보통 도장이다(전액 집행은 정상일 수 있다).
+ * 초과(잔액 < 0) → 다 씀(잔액 0) → 거의 다 씀(집행률 95% 이상, 잔액 남음) → 덜 씀(목·세, 올해 경과율보다 35%p 낮음) 순서.
+ */
+export function budgetFlag(r = {}, elapsedPct = null) {
+  const budget = Number(r.budget) || 0, executed = Number(r.executed) || 0;
+  const balance = Number.isFinite(Number(r.balance)) && r.balance !== null && r.balance !== '' ? Number(r.balance) : budget - executed;
+  const rate = Number.isFinite(Number(r.rate)) ? Number(r.rate) : budget ? executed / budget * 100 : 0;
+  if (balance < 0) return {label: '초과', tone: 'urgent'};
+  if (budget > 0 && balance === 0) return {label: '다 씀', tone: 'tag'};
+  if (budget > 0 && rate >= 95) return {label: '거의 다 씀', tone: 'check'};
+  if (budget > 0 && ['목', '세'].includes(r.level) && elapsedPct !== null && elapsedPct !== undefined && Number.isFinite(Number(elapsedPct)) && rate < Number(elapsedPct) - 35) return {label: '덜 씀', tone: 'tag'};
+  return null;
+}
+const BGT_LV = {세: 3, 목: 2, 항: 1, 관: 0};
+export function searchBudget(records = [], query = '', {max = 300} = {}) {
+  const toks = String(query || '').trim().split(/\s+/).map(bgtNorm).filter(Boolean);
+  if (!toks.length) return {rows: [], mode: '', literal: 0, total: 0};
+  const alts = toks.map(bgtAlternatives);
+  const scored = [];
+  for (const r of records) {
+    const own = bgtNorm(r.name + r.code), ctx = bgtNorm(r.trail.join('') + r.projectName);
+    const hay = own + ctx;
+    const lit = toks.every(t => hay.includes(t));
+    const syn = alts.every(a => a.some(t => hay.includes(t)));
+    const any = alts.some(a => a.some(t => hay.includes(t)));
+    scored.push({r, lit, syn, any, ownHits: alts.filter(a => a.some(t => own.includes(t))).length});
+  }
+  // 과목 이름 자체에 단어가 있는 것을 우선한다(상위 과목 이름만 맞는 하위 과목은 제외). 하나도 없으면 사업·상위 과목 이름으로 찾는 것으로 보고 포함한다.
+  let pick = scored.filter(s => s.syn && s.ownHits > 0), mode = 'all';
+  if (!pick.length) pick = scored.filter(s => s.syn);
+  if (!pick.length) { pick = scored.filter(s => s.any); mode = pick.length ? 'any' : ''; }
+  pick.sort((a, b) => (b.lit - a.lit) || (b.ownHits - a.ownHits) || (a.r.empty - b.r.empty) || ((BGT_LV[b.r.level] || 0) - (BGT_LV[a.r.level] || 0)) || (b.r.executed - a.r.executed));
+  return {rows: pick.slice(0, max).map(s => s.r), mode, literal: pick.filter(s => s.lit).length, total: pick.length};
+}
+
+// ---------------------------------------------------------------------------
+// 지출 확인: 건의/품의 금액 대비 실제로 쓴 내역(법인카드 승인, 계좌이체)을 사용자에게 먼저 묻고 대조한다.
+// ---------------------------------------------------------------------------
+// 입력 금액은 숫자(쉼표·원 허용)만 인정한다. '-100', '1e6', '1.5'는 거부.
+const strictWon = s => { const t = String(s ?? '').replace(/[,\s]|원$/g, ''); return /^\d+$/.test(t) && Number.isSafeInteger(Number(t)) && Number(t) > 0 ? Number(t) : 0; };
+const validYmd = s => { const t = String(s || '').replace(/\D/g, ''); if (t.length !== 8) return false; const d = new Date(Date.UTC(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6))); return d.toISOString().slice(0, 10).replace(/-/g, '') === t; };
+export function checkPaymentEntry(entry = {}, planned = 0, now = new Date()) {
+  const today = kstNow(now).date.replace(/-/g, '');
+  const errors = [], warns = [];
+  const plannedInput = String(planned ?? '').trim();
+  const plannedValue = strictWon(plannedInput);
+  if (!plannedValue) errors.push(plannedInput ? '건의·품의 금액은 양의 정수로 입력하세요' : '건의·품의 금액을 확인해 입력하세요');
+  planned = plannedValue;
+  const d8 = s => String(s || '').replace(/\D/g, '').slice(0, 8);
+  const cards = (entry.cards || []).filter(r => r.merchant || r.amount || r.date || r.approval);
+  const trans = (entry.transfers || []).filter(r => r.payee || r.amount || r.account || r.bank || r.date);
+  if (!cards.length && !trans.length) errors.push('법인카드 사용 내역이나 계좌이체 내역을 한 건 이상 입력하세요');
+  cards.forEach((r, i) => {
+    const n = `카드 ${i + 1}번`;
+    if (!strictWon(r.amount)) errors.push(`${n}: 금액은 숫자만 입력하세요(예: 120000)`);
+    if (!String(r.merchant || '').trim()) errors.push(`${n}: 가맹점(사용처)을 입력하세요`);
+    if (!validYmd(r.date)) errors.push(`${n}: 사용일을 실제 날짜 8자리(예: 20261105)로 입력하세요`);
+    else if (d8(r.date) > today) errors.push(`${n}: 사용일이 오늘 이후입니다`);
+    if (!String(r.approval || '').trim()) warns.push(`${n}: 승인번호가 비어 있습니다(영수증과 대조하려면 입력 권장)`);
+  });
+  trans.forEach((r, i) => {
+    const n = `이체 ${i + 1}번`;
+    if (!strictWon(r.amount)) errors.push(`${n}: 금액은 숫자만 입력하세요(예: 120000)`);
+    if (!String(r.payee || '').trim()) errors.push(`${n}: 받는 사람(예금주·업체)을 입력하세요`);
+    if (!String(r.bank || '').trim()) errors.push(`${n}: 은행을 입력하세요`);
+    if (String(r.account || '').replace(/\D/g, '').length < 8) errors.push(`${n}: 계좌번호를 확인하세요(숫자 8자리 이상)`);
+    if (d8(r.date).length !== 8) warns.push(`${n}: 이체(예정)일이 비어 있거나 형식이 다릅니다`);
+  });
+  const cardTotal = cards.reduce((a, r) => a + strictWon(r.amount), 0), transTotal = trans.reduce((a, r) => a + strictWon(r.amount), 0);
+  const total = cardTotal + transTotal, diff = planned ? total - planned : 0;
+  if (planned && diff > 0) errors.push(`입력 합계 ${total.toLocaleString('en-US')}원이 건의·품의 금액 ${planned.toLocaleString('en-US')}원보다 ${diff.toLocaleString('en-US')}원 많습니다(초과 집행)`);
+  else if (planned && diff < 0) warns.push(`입력 합계가 건의·품의 금액보다 ${(-diff).toLocaleString('en-US')}원 적습니다(잔액)`);
+  if (!planned) warns.push('건의·품의 금액을 찾지 못해 대조하지 못했습니다');
+  const seen = new Set(), dup = [];
+  for (const r of cards) { const k = `${d8(r.date)}|${String(r.approval || '').trim()}|${parseWon(r.amount)}`; if (r.approval && seen.has(k)) dup.push(r.merchant); seen.add(k); }
+  if (dup.length) errors.push(`같은 카드 승인이 중복 입력됨: ${dup.join(', ')}`);
+  return {ok: errors.length === 0, errors, warns, cardTotal, transTotal, total, planned, diff, cards, trans};
+}
+export const maskAccount = a => { const s = String(a || '').replace(/\D/g, ''); return s.length > 4 ? '*'.repeat(s.length - 4) + s.slice(-4) : s; };
