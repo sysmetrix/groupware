@@ -23,7 +23,7 @@ flowchart LR
   mwork_mail_compose_js["work/mail-compose<br/>195줄"]
   mtodo_hide_snooze_undo_js["todo/hide-snooze-undo<br/>145줄"]
   mcore_overlays_js["core/overlays<br/>360줄"]
-  mcore_events_js["core/events<br/>525줄"]
+  mcore_events_js["core/events<br/>192줄"]
   mwork_receipt_js["work/receipt<br/>133줄"]
   mcore_lifecycle_js["core/lifecycle<br/>51줄"]
   mchat_command_console_js["chat/command-console<br/>436줄"]
@@ -33,7 +33,7 @@ flowchart LR
   msafety_recorder_js["safety/recorder<br/>368줄"]
   msafety_governance_js["safety/governance<br/>323줄"]
   mbudget_expense_js["budget/expense<br/>140줄"]
-  mchat_ai_js["chat/ai<br/>265줄"]
+  mchat_ai_js["chat/ai<br/>308줄"]
   mschedule_resource_js["schedule/resource<br/>312줄"]
   mhome_home_resource_js["home/home-resource<br/>21줄"]
   mcore_changelog_js["core/changelog<br/>17줄"]
@@ -42,7 +42,7 @@ flowchart LR
   mschedule_gcal_js["schedule/gcal<br/>76줄"]
   mhome_home_view_js["home/home-view<br/>280줄"]
   mchat_ui_js["chat/ui<br/>354줄"]
-  mchat_engine_js["chat/engine<br/>476줄"]
+  mchat_engine_js["chat/engine<br/>493줄"]
   mchat_tools_read_js["chat/tools-read<br/>465줄"]
   mchat_tools_act_js["chat/tools-act<br/>292줄"]
   mschedule_gsync_js["schedule/gsync<br/>213줄"]
@@ -69,11 +69,21 @@ flowchart LR
   mbudget_budget_home_js["budget/budget-home<br/>170줄"]
   mchat_tools_free_time_js["chat/tools-free-time<br/>55줄"]
   mtodo_todo_views_js["todo/todo-views<br/>259줄"]
+  mtodo_actions_js["todo/actions<br/>24줄"]
   mbudget_card_js["budget/card<br/>167줄"]
   mcore_date_picker_js["core/date-picker<br/>135줄"]
   mbudget_etax_js["budget/etax<br/>141줄"]
   mhome_home_cards_js["home/home-cards<br/>63줄"]
   mattendance_work_hours_js["attendance/work-hours<br/>112줄"]
+  mwork_actions_js["work/actions<br/>97줄"]
+  mhome_actions_js["home/actions<br/>17줄"]
+  mchat_actions_js["chat/actions<br/>25줄"]
+  msettings_actions_js["settings/actions<br/>35줄"]
+  mdrafting_actions_js["drafting/actions<br/>20줄"]
+  mschedule_actions_js["schedule/actions<br/>30줄"]
+  mbudget_actions_js["budget/actions<br/>37줄"]
+  msafety_actions_js["safety/actions<br/>34줄"]
+  mattendance_actions_js["attendance/actions<br/>11줄"]
   mcore_storage_js -->|2| mtodo_hide_snooze_undo_js
   mcore_storage_js -->|3| mcore_data_js
   mcore_shell_js -->|2| mcore_storage_js
@@ -185,36 +195,19 @@ flowchart LR
   mcore_overlays_js -->|2| mchat_command_console_js
   mcore_overlays_js -->|3| mwork_notifications_people_js
   mcore_events_js -->|4| mcore_shell_js
-  mcore_events_js -->|22| mcore_storage_js
-  mcore_events_js -->|3| mdrafting_draft_engine_js
-  mcore_events_js -->|12| msafety_recorder_js
-  mcore_events_js -->|19| mcore_overlays_js
+  mcore_events_js -->|6| mcore_storage_js
+  mcore_events_js -->|15| mcore_overlays_js
   mcore_events_js -->|2| mcore_usage_js
-  mcore_events_js -->|6| mcore_data_js
-  mcore_events_js -->|2| mcore_timers_keys_js
-  mcore_events_js -->|16| mwork_detail_pane_js
   mcore_events_js -->|2| mcore_lifecycle_js
-  mcore_events_js -->|8| mcore_views_js
-  mcore_events_js -->|14| mtodo_hide_snooze_undo_js
-  mcore_events_js -->|5| mchat_command_console_js
-  mcore_events_js -->|7| mdrafting_payment_goods_js
-  mcore_events_js -->|3| mschedule_gcal_js
-  mcore_events_js -->|14| mschedule_resource_js
-  mcore_events_js -->|9| mchat_ai_js
-  mcore_events_js -->|9| mbudget_expense_js
-  mcore_events_js -->|9| msafety_governance_js
-  mcore_events_js -->|21| msettings_report_settings_js
-  mcore_events_js -->|2| mwork_mail_compose_js
-  mcore_events_js -->|8| mwork_search_board_js
-  mcore_events_js -->|2| mwork_approval_mail_js
-  mcore_events_js -->|12| mwork_notifications_people_js
-  mcore_events_js -->|7| mbudget_budget_js
-  mcore_events_js -->|2| mhome_today_js
-  mcore_events_js -->|6| mtodo_todo_js
-  mcore_events_js -->|2| mschedule_calendar_js
-  mcore_events_js -->|2| msettings_automation_js
-  mcore_events_js -->|4| mwork_docs_js
+  mcore_events_js -->|3| mcore_views_js
+  mcore_events_js -->|2| mtodo_hide_snooze_undo_js
+  mcore_events_js -->|6| msettings_report_settings_js
+  mcore_events_js -->|3| mwork_docs_js
   mcore_events_js -->|3| mbudget_budget_home_js
+  mcore_events_js -->|3| mtodo_todo_js
+  mcore_events_js -->|4| mwork_notifications_people_js
+  mcore_events_js -->|2| mbudget_budget_js
+  mcore_events_js -->|5| mschedule_resource_js
   mwork_receipt_js -->|3| mcore_storage_js
   mwork_receipt_js -->|2| mcore_shell_js
   mwork_receipt_js -->|2| mdrafting_draft_engine_js
@@ -308,7 +301,7 @@ flowchart LR
   mchat_ui_js -->|5| mwork_detail_pane_js
   mchat_engine_js -->|5| mcore_storage_js
   mchat_engine_js -->|2| mchat_ui_js
-  mchat_engine_js -->|6| mchat_ai_js
+  mchat_engine_js -->|8| mchat_ai_js
   mchat_engine_js -->|2| mcore_views_js
   mchat_engine_js -->|2| mchat_understand_js
   mchat_engine_js -->|2| mcore_events_js
@@ -441,6 +434,14 @@ flowchart LR
   mtodo_todo_views_js -->|2| mcore_views_js
   mtodo_todo_views_js -->|5| mcore_overlays_js
   mtodo_todo_views_js -->|3| mwork_detail_pane_js
+  mtodo_actions_js -->|13| mtodo_hide_snooze_undo_js
+  mtodo_actions_js -->|2| mcore_overlays_js
+  mtodo_actions_js -->|3| mcore_storage_js
+  mtodo_actions_js -->|3| mtodo_todo_js
+  mtodo_actions_js -->|2| mcore_events_js
+  mtodo_actions_js -->|3| mwork_detail_pane_js
+  mtodo_actions_js -->|4| mcore_views_js
+  mtodo_actions_js -->|2| mwork_search_board_js
   mbudget_card_js -->|6| mcore_storage_js
   mbudget_card_js -->|2| mcore_views_js
   mbudget_card_js -->|2| mbudget_budget_home_js
@@ -458,6 +459,50 @@ flowchart LR
   mattendance_work_hours_js -->|2| mschedule_calendar_js
   mattendance_work_hours_js -->|3| mcore_shell_js
   mattendance_work_hours_js -->|2| mcore_views_js
+  mwork_actions_js -->|16| mwork_detail_pane_js
+  mwork_actions_js -->|4| mcore_storage_js
+  mwork_actions_js -->|6| mcore_views_js
+  mwork_actions_js -->|2| mcore_events_js
+  mwork_actions_js -->|2| mwork_mail_compose_js
+  mwork_actions_js -->|5| mcore_data_js
+  mwork_actions_js -->|3| mcore_overlays_js
+  mwork_actions_js -->|6| mwork_search_board_js
+  mwork_actions_js -->|10| mwork_notifications_people_js
+  mhome_actions_js -->|3| mcore_storage_js
+  mhome_actions_js -->|2| mcore_views_js
+  mhome_actions_js -->|2| mhome_today_js
+  mchat_actions_js -->|5| mchat_command_console_js
+  mchat_actions_js -->|2| mcore_views_js
+  mchat_actions_js -->|2| mcore_events_js
+  mchat_actions_js -->|2| mcore_storage_js
+  mchat_actions_js -->|8| mchat_ai_js
+  msettings_actions_js -->|13| mcore_storage_js
+  msettings_actions_js -->|2| mcore_events_js
+  msettings_actions_js -->|15| msettings_report_settings_js
+  msettings_actions_js -->|2| mcore_shell_js
+  msettings_actions_js -->|2| mcore_lifecycle_js
+  msettings_actions_js -->|2| mcore_overlays_js
+  mdrafting_actions_js -->|2| mdrafting_draft_engine_js
+  mdrafting_actions_js -->|6| mdrafting_payment_goods_js
+  mschedule_actions_js -->|2| mcore_views_js
+  mschedule_actions_js -->|3| mschedule_gcal_js
+  mschedule_actions_js -->|3| mcore_storage_js
+  mschedule_actions_js -->|9| mschedule_resource_js
+  mschedule_actions_js -->|2| mschedule_calendar_js
+  mschedule_actions_js -->|2| mwork_detail_pane_js
+  mbudget_actions_js -->|9| mbudget_expense_js
+  mbudget_actions_js -->|9| mcore_storage_js
+  mbudget_actions_js -->|2| mwork_detail_pane_js
+  mbudget_actions_js -->|2| mcore_views_js
+  mbudget_actions_js -->|7| mbudget_budget_js
+  mbudget_actions_js -->|2| mcore_shell_js
+  msafety_actions_js -->|9| msafety_governance_js
+  msafety_actions_js -->|2| mcore_storage_js
+  msafety_actions_js -->|2| mcore_events_js
+  msafety_actions_js -->|12| msafety_recorder_js
+  mattendance_actions_js -->|2| mcore_views_js
+  mattendance_actions_js -->|4| mcore_storage_js
+  mattendance_actions_js -->|2| mcore_shell_js
 ```
 
 ## 화면 이벤트 -> 처리 함수 (일부)
@@ -474,89 +519,92 @@ flowchart LR
   a_close --> f_close["close()"]
   a_home(["home"])
   a_home --> f_goHome["goHome()"]
-  a_apOpen(["apOpen"])
-  a_apOpen --> f_findDoc["findDoc()"]
-  a_apOpen --> f_leavePane["leavePane()"]
-  a_apOpen --> f_renderMain["renderMain()"]
   a_copyErrors(["copyErrors"])
   a_copyErrors --> f_copyText["copyText()"]
-  a_setTodayTab(["setTodayTab"])
-  a_setTodayTab --> f_renderMain["renderMain()"]
-  a_stateFilter(["stateFilter"])
-  a_stateFilter --> f_renderMain["renderMain()"]
   a_rowMenu(["rowMenu"])
   a_rowMenu --> f_closeOverlay["closeOverlay()"]
   a_rowMenu --> f_openMenu["openMenu()"]
-  a_markDone(["markDone"])
-  a_markDone --> f_markDoneKeys["markDoneKeys()"]
   a_coach(["coach"])
   a_coach --> f_startCoach["startCoach()"]
   a_coachNext(["coachNext"])
   a_coachNext --> f_coachNext["coachNext()"]
   a_coachEnd(["coachEnd"])
   a_coachEnd --> f_endCoach["endCoach()"]
-  a_openCmd(["openCmd"])
-  a_openCmd --> f_openCommandConsole["openCommandConsole()"]
-  a_openChatHome(["openChatHome"])
-  a_openChatHome --> f_closeOverlay["closeOverlay()"]
-  a_openHistory(["openHistory"])
-  a_openHistory --> f_openActionHistory["openActionHistory()"]
-  a_submitCmd(["submitCmd"])
-  a_submitCmd --> f_$["$()"]
-  a_submitCmd --> f_executeCommandWorkflow["executeCommandWorkflow()"]
-  a_runPreset(["runPreset"])
-  a_runPreset --> f_executeCommandWorkflow["executeCommandWorkflow()"]
-  a_recoverWeekly(["recoverWeekly"])
-  a_recoverWeekly --> f_cAct["cAct()"]
-  a_recoverWeekly --> f_toast["toast()"]
-  a_recoverWeekly --> f_saveLocal["saveLocal()"]
-  a_clearHistory(["clearHistory"])
-  a_clearHistory --> f_cAct["cAct()"]
-  a_clearHistory --> f_logActionRecord["logActionRecord()"]
-  a_clearHistory --> f_openActionHistory["openActionHistory()"]
-  a_mailToDraft(["mailToDraft"])
-  a_mailToDraft --> f_mailToDraft["mailToDraft()"]
-  a_quickDraft(["quickDraft"])
-  a_quickDraft --> f_openResultPlanPicker["openResultPlanPicker()"]
-  a_quickDraft --> f_autoStartDraft["autoStartDraft()"]
-  a_openPay(["openPay"])
-  a_openPay --> f_openPaymentHub["openPaymentHub()"]
   a_openChangelog(["openChangelog"])
   a_openChangelog --> f_openChangelog["openChangelog()"]
-  a_goResource(["goResource"])
-  a_goResource --> f_closeOverlay["closeOverlay()"]
-  a_goResource --> f_go["go()"]
-  a_gcalMode(["gcalMode"])
-  a_gcalMode --> f_gcalCfg["gcalCfg()"]
-  a_gcalMode --> f_saveLocal["saveLocal()"]
-  a_gcalMode --> f_renderMain["renderMain()"]
-  a_gcalSave(["gcalSave"])
-  a_gcalSave --> f_gcalSave["gcalSave()"]
-  a_gcalCancel(["gcalCancel"])
-  a_gcalCancel --> f_renderMain["renderMain()"]
-  a_gcalEdit(["gcalEdit"])
-  a_gcalEdit --> f_renderMain["renderMain()"]
-  a_gcalNew(["gcalNew"])
-  a_gcalNew --> f_gcalOpenTab["gcalOpenTab()"]
-  a_gcalOpen(["gcalOpen"])
-  a_gcalOpen --> f_gcalOpenTab["gcalOpenTab()"]
-  a_gcalOpen --> f_gcalCfg["gcalCfg()"]
-  a_resSel(["resSel"])
-  a_resSel --> f_resSel["resSel()"]
-  a_resDay(["resDay"])
-  a_resDay --> f_resDay["resDay()"]
-  a_resFree(["resFree"])
-  a_resFree --> f_resFree["resFree()"]
-  a_resBook(["resBook"])
-  a_resBook --> f_resBook["resBook()"]
-  a_resDur(["resDur"])
-  a_resDur --> f_resDur["resDur()"]
-  a_resPDur(["resPDur"])
-  a_resPDur --> f_resPDur["resPDur()"]
-  a_resReload(["resReload"])
-  a_resReload --> f_resReload["resReload()"]
-  a_resHistory(["resHistory"])
-  a_resHistory --> f_resHistory["resHistory()"]
+  a_view(["view"])
+  a_view --> f_closeOverlay["closeOverlay()"]
+  a_view --> f_openUnreadMail["openUnreadMail()"]
+  a_view --> f_go["go()"]
+  a_help(["help"])
+  a_help --> f_toggleHelp["toggleHelp()"]
+  a_ovDiscardNo(["ovDiscardNo"])
+  a_ovDiscardNo --> f_$["$()"]
+  a_ovDiscardYes(["ovDiscardYes"])
+  a_ovDiscardYes --> f_closeOverlay["closeOverlay()"]
+  a_closeHelp(["closeHelp"])
+  a_closeHelp --> f_closeOverlay["closeOverlay()"]
+  a_closeOverlay(["closeOverlay"])
+  a_closeOverlay --> f_closeOverlay["closeOverlay()"]
+  a_menuNew(["menuNew"])
+  a_menuNew --> f_openMenu["openMenu()"]
+  a_menuBell(["menuBell"])
+  a_menuBell --> f_closeOverlay["closeOverlay()"]
+  a_menuBell --> f_openMenu["openMenu()"]
+  a_fsUp(["fsUp"])
+  a_fsUp --> f_fontStep["fontStep()"]
+  a_fsUp --> f_openMenu["openMenu()"]
+  a_fsDown(["fsDown"])
+  a_fsDown --> f_fontStep["fontStep()"]
+  a_fsDown --> f_openMenu["openMenu()"]
+  a_theme(["theme"])
+  a_theme --> f_toggleTheme["toggleTheme()"]
+  a_theme --> f_toast["toast()"]
+  a_theme --> f_openMenu["openMenu()"]
+  a_openPalette(["openPalette"])
+  a_openPalette --> f_closeOverlay["closeOverlay()"]
+  a_openPalette --> f_openPalette["openPalette()"]
+  a_palRun(["palRun"])
+  a_palRun --> f_palExec["palExec()"]
+  a_area(["area"])
+  a_area --> f_renderMain["renderMain()"]
+  a_showHidden(["showHidden"])
+  a_showHidden --> f_renderMain["renderMain()"]
+  a_menuView(["menuView"])
+  a_menuView --> f_openMenu["openMenu()"]
+  a_copy(["copy"])
+  a_copy --> f_copyText["copyText()"]
+  a_toastUndo(["toastUndo"])
+  a_toastUndo --> f_undo["undo()"]
+  a_navMini(["navMini"])
+  a_navMini --> f_saveLocal["saveLocal()"]
+  a_navMini --> f_applyLook["applyLook()"]
+  a_homeTile(["homeTile"])
+  a_homeTile --> f_$["$()"]
+  a_homeTile --> f_chatSend["chatSend()"]
+  a_homeTile --> f_go["go()"]
+  a_calReserve(["calReserve"])
+  a_calReserve --> f_resState["resState()"]
+  a_calReserve --> f_resInvalidate["resInvalidate()"]
+  a_calReserve --> f_go["go()"]
+  a_homeNext(["homeNext"])
+  a_homeNext --> f_selectAction["selectAction()"]
+  a_homeOpenToday(["homeOpenToday"])
+  a_homeOpenToday --> f_go["go()"]
+  a_chatChip(["chatChip"])
+  a_chatChip --> f_chatSend["chatSend()"]
+  a_chatSend(["chatSend"])
+  a_chatSend --> f_chatSubmitFromInput["chatSubmitFromInput()"]
+  a_chatStop(["chatStop"])
+  a_chatStop --> f_chatStop["chatStop()"]
+  a_chatClear(["chatClear"])
+  a_chatClear --> f_chatClear["chatClear()"]
+  a_chatClear --> f_chatState["chatState()"]
+  a_chatClear --> f_$["$()"]
+  a_chatConfirm(["chatConfirm"])
+  a_chatConfirm --> f_chatConfirm["chatConfirm()"]
+  a_chatCancel(["chatCancel"])
+  a_chatCancel --> f_chatCancel["chatCancel()"]
 ```
 
 ## 규모
@@ -580,7 +628,7 @@ flowchart LR
 | work/mail-compose.js | 195 | 8 |
 | todo/hide-snooze-undo.js | 145 | 16 |
 | core/overlays.js | 360 | 34 |
-| core/events.js | 525 | 9 |
+| core/events.js | 192 | 9 |
 | work/receipt.js | 133 | 4 |
 | core/lifecycle.js | 51 | 11 |
 | chat/command-console.js | 436 | 21 |
@@ -590,7 +638,7 @@ flowchart LR
 | safety/recorder.js | 368 | 33 |
 | safety/governance.js | 323 | 34 |
 | budget/expense.js | 140 | 18 |
-| chat/ai.js | 265 | 33 |
+| chat/ai.js | 308 | 38 |
 | schedule/resource.js | 312 | 41 |
 | home/home-resource.js | 21 | 1 |
 | core/changelog.js | 17 | 1 |
@@ -599,7 +647,7 @@ flowchart LR
 | schedule/gcal.js | 76 | 12 |
 | home/home-view.js | 280 | 21 |
 | chat/ui.js | 354 | 26 |
-| chat/engine.js | 476 | 28 |
+| chat/engine.js | 493 | 29 |
 | chat/tools-read.js | 465 | 10 |
 | chat/tools-act.js | 292 | 8 |
 | schedule/gsync.js | 213 | 23 |
@@ -626,8 +674,18 @@ flowchart LR
 | budget/budget-home.js | 170 | 13 |
 | chat/tools-free-time.js | 55 | 0 |
 | todo/todo-views.js | 259 | 27 |
+| todo/actions.js | 24 | 0 |
 | budget/card.js | 167 | 13 |
 | core/date-picker.js | 135 | 13 |
 | budget/etax.js | 141 | 8 |
 | home/home-cards.js | 63 | 4 |
 | attendance/work-hours.js | 112 | 10 |
+| work/actions.js | 97 | 0 |
+| home/actions.js | 17 | 0 |
+| chat/actions.js | 25 | 0 |
+| settings/actions.js | 35 | 0 |
+| drafting/actions.js | 20 | 0 |
+| schedule/actions.js | 30 | 0 |
+| budget/actions.js | 37 | 0 |
+| safety/actions.js | 34 | 0 |
+| attendance/actions.js | 11 | 0 |

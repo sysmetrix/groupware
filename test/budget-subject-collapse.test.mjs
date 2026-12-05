@@ -6,8 +6,9 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import vm from 'node:vm';
+import {handlerSource} from './lib/handlers.mjs';
 const src = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url), 'utf8');
-const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
+const events = handlerSource();
 const code = src.slice(src.indexOf('  const bKey ='), src.indexOf('  // 모든 사업에서 찾은 과목'));
 function render(filter = '') {
  const rows = Array.from({length: 131}, (_, i) => ({code: `C${i}`, level: i === 0 ? '관' : i === 1 ? '항' : '세', name: `과목${i}`, budget: 100, executed: 10, balance: 90, rate: 10}));
@@ -27,7 +28,7 @@ test('과목표는 닫힌 details 안에 전체 행과 항·세목 동작을 유
  assert.equal(rows.length,131);
 });
 test('CSV는 펼침 상태와 관계없이 테이블 전체 데이터를 사용한다', () => {
- const line = events.match(/case 'csvBudget':[^\n]+/)[0];
+ const line = events.match(/(?:case 'csvBudget':|HOME_ACTS\.csvBudget = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?)[^\n]+/)[0];
  assert.match(line, /R\.toCsv\(t\.rows,/); assert.doesNotMatch(line, /querySelector|details|slice|filter/);
 });
 test('Chrome에서 131개 행이 기본 숨김이고 펼침과 다시 접기가 작동한다', t => {

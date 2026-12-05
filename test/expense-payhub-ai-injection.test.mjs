@@ -3,27 +3,28 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {AI_SYSTEM} from '../src/live/briefing.mjs';
 import {usageBump, usageSummary, usageReport} from '../src/live/usage.mjs';
+import {handlerSource} from './lib/handlers.mjs';
 
 const read = p => fs.readFile(new URL(`../${p}`, import.meta.url), 'utf8');
 
 test('P1-1: budget/expense.js가 결의 전 법인카드·세금계산서 원클릭 불러오기를 제공하고 16-events에 등록되어 있다', async () => {
   const exp = await read('src/live/wc/budget/expense.js');
-  const ev = await read('src/live/wc/core/events.js');
+  const ev = handlerSource();
   assert.match(exp, /function expImportCard/);
   assert.match(exp, /function expImportEtax/);
   assert.match(exp, /async function expLoadEvidence/);
-  assert.match(ev, /case 'expImportCard':/);
-  assert.match(ev, /case 'expImportEtax':/);
-  assert.match(ev, /case 'expLoadEvidence':/);
+  assert.match(ev, /(?:case 'expImportCard':|HOME_ACTS\.expImportCard = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?)/);
+  assert.match(ev, /(?:case 'expImportEtax':|HOME_ACTS\.expImportEtax = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?)/);
+  assert.match(ev, /(?:case 'expLoadEvidence':|HOME_ACTS\.expLoadEvidence = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?)/);
 });
 
 test('P1-2: drafting/payment-goods.js가 최근 5분 캐시 및 강제 재확인(payHubRefresh)을 지원한다', async () => {
   const src = await read('src/live/wc/drafting/payment-goods.js');
-  const ev = await read('src/live/wc/core/events.js');
+  const ev = handlerSource();
   assert.match(src, /let payHubSyncAt = 0/);
   assert.match(src, /async function openPaymentHub\(force = false, selectedCard = null\)/);
   assert.match(src, /data-act="payHubRefresh"/);
-  assert.match(ev, /case 'payHubRefresh': openPaymentHub\(true, S\.expSelectedCard\);/);
+  assert.match(ev, /(?:case 'payHubRefresh':|HOME_ACTS\.payHubRefresh = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) openPaymentHub\(true, S\.expSelectedCard\);/);
 });
 
 test('P1-3: 근태 채팅은 인자가 충분해도 기록물철 선택을 위해 입력창을 표시한다', async () => {

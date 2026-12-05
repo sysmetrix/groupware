@@ -8,6 +8,7 @@ import os from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {graphReport} from './graph.mjs';
+import {loadWc, actHandlers} from './lib/wc-analyze.mjs';
 import {areasReport} from './areas.mjs';
 import {checkLiveSyntax, MAX_SHIPPED_BUNDLE_BYTES, EXTRA_MODULES} from './live-build.mjs';
 import {testEnv, verdict} from './lib/test-results.mjs';
@@ -67,28 +68,28 @@ await stage('영역 경계', async () => {
 
 await stage('이벤트 데이터 계약', async () => {
   // 처리기가 el.dataset.X 를 읽으면, 그 data-act 를 만드는 모든 템플릿 태그에 data-X 가 있어야 한다(없으면 클릭 시 undefined).
-  const files = await wcPartFiles(root);
-  const srcs = {}; for (const p of files) srcs[p.file] = await fs.readFile(p.path, 'utf8');
-  const ev = srcs['core/events.js'];
-  const all = Object.values(srcs).join('\n');
+  // core/events.js 의 case 본문과 HOME_ACTS 등록 처리기를 모두 본다(R1 4b).
+  const {parts} = await loadWc(root);
+  const all = parts.map(p => p.raw).join('\n');
   const fails = [], warns = [];
-  const re = /case '([\w-]+)':((?:\s*case '[\w-]+':)*)([^]*?)(?=\n\s*case '|\n\s*default:)/g;
-  for (const m of ev.matchAll(re)) {
-    const acts = [m[1], ...[...m[2].matchAll(/case '([\w-]+)'/g)].map(x => x[1])];
-    const need = [...new Set([...m[3].matchAll(/(?:el|actEl)\.dataset\.(\w+)/g)].map(x => x[1]))];
-    const optional = k => new RegExp('!\\s*(?:el|actEl)\\.dataset\\.' + k + '\\b|(?:el|actEl)\\.dataset\\.' + k + '\\s*(?:\\|\\||\\?\\?)').test(m[3]);
+  let checked = 0;
+  for (const h of actHandlers(parts)) {
+    if (h.kind === 'dispatch' || !h.el) continue;
+    const need = [...new Set([...h.body.matchAll(new RegExp(`\\b${h.el}\\.dataset\\.(\\w+)`, 'g'))].map(x => x[1]))];
+    const optional = k => new RegExp('!\\s*' + h.el + '\\.dataset\\.' + k + '\\b|' + h.el + '\\.dataset\\.' + k + '\\s*(?:\\|\\||\\?\\?)|' + h.el + '\\s*&&|' + h.el + '\\?\\.').test(h.body);
     if (!need.length) continue;
-    for (const a of acts) {
-      const tags = [...all.matchAll(new RegExp('<[^<>]*data-act="' + a + '"[^<>]*>', 'g'))].map(x => x[0]);
+    checked++;
+    for (const act of h.acts) {
+      const tags = [...all.matchAll(new RegExp('<[^<>]*data-act="' + act + '"[^<>]*>', 'g'))].map(x => x[0]);
       if (!tags.length) continue;
       for (const k of need.filter(k => !optional(k))) {
         const missing = tags.filter(tg => !new RegExp('data-' + k.replace(/[A-Z]/g, c => '-' + c.toLowerCase()) + '=').test(tg));
-        if (missing.length === tags.length) fails.push('data-act="' + a + '" 처리기는 dataset.' + k + ' 를 읽는데 템플릿에 data-' + k + ' 가 없음');
-        else if (missing.length) warns.push('data-act="' + a + '" 일부 템플릿(' + missing.length + '곳)에 data-' + k + ' 없음');
+        if (missing.length === tags.length) fails.push('data-act="' + act + '" 처리기(' + h.file + ')는 dataset.' + k + ' 를 읽는데 템플릿에 data-' + k + ' 가 없음');
+        else if (missing.length) warns.push('data-act="' + act + '" 일부 템플릿(' + missing.length + '곳)에 data-' + k + ' 없음');
       }
     }
   }
-  return {fails, warns, info: '처리기 데이터 요구 검사'};
+  return {fails, warns, info: `처리기 데이터 요구 검사 (dataset 을 읽는 처리기 ${checked}개)`};
 });
 await stage('단위 테스트', async () => {
   const files = FAST ? ['test/live.test.mjs', 'test/harness.test.mjs', 'test/chat-eval.test.mjs', 'test/contract.test.mjs', 'test/usage.test.mjs'] : (await fs.readdir(path.join(root, 'test'))).filter(n => n.endsWith('.test.mjs')).map(n => 'test/' + n);

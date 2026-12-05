@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {handlerSource} from './lib/handlers.mjs';
 
 const read = p => readFileSync(new URL('../src/live/' + p, import.meta.url), 'utf8');
 
@@ -55,8 +56,8 @@ test('종 팝업: 모두 읽었으면 새 알림 없음, 아직 못 읽었으면
 
 test('종 팝업: 종 버튼·이벤트·닫기 연결', () => {
   assert.match(read('wc/core/shell.js'), /data-act="menuBell" id="bell"[^>]*aria-haspopup="dialog" aria-expanded="false"/);
-  const ev = read('wc/core/events.js');
-  for (const act of ['bellOpen', 'bellAll', 'bellRefresh']) assert.match(ev, new RegExp(`case '${act}':`));
+  const ev = handlerSource();
+  for (const act of ['bellOpen', 'bellAll', 'bellRefresh']) assert.match(ev, new RegExp(`case '${act}':|HOME_ACTS\\.${act} = `));
   assert.doesNotMatch(ev, /case 'bellItem'/);
   const ov = read('wc/core/overlays.js');
   assert.match(ov, /which === 'bell'[\s\S]*ntfPopHtml\(\)[\s\S]*ntfPopRefresh\(false\)/);

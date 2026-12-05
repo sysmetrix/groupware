@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {setxBuild, setxFileName, setxParse} from '../src/live/settings-transfer.mjs';
+import {handlerOf} from './lib/handlers.mjs';
 
 const source = name => readFileSync(new URL(`../src/live/wc/${name}.js`, import.meta.url), 'utf8');
 const use = (name, names, globals) => vm.runInNewContext(`${source(name)}\n;({${names}})`, {
@@ -79,7 +80,7 @@ test('settings label the allowlisted file and keep destructive actions behind co
   assert.match(html, /자료 백업이 아닙니다/);
   assert.match(html, /data-act="setExport">설정만 내보내기 \(JSON\)/);
   assert.match(html, /<section aria-label="위험 구역">(?:(?!<\/section>).)*data-act="resetAll"/s);
-  assert.match(source('core/events'), /case 'resetAll':[\s\S]*?confirm\(/);
+  assert.match(handlerOf('resetAll'), /HOME_ACTS\.resetAll = [\s\S]*?cAct\(/);
   settingsExport();
   assert.deepEqual(JSON.parse(downloads[0][1]).settings, {theme:'dark', budget:[]});
   await settingsImport({files:[{size:500, text:async ()=> setxBuild({theme:'light'})}]});

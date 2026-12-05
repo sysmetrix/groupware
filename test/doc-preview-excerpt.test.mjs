@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {handlerSource} from './lib/handlers.mjs';
 
 const read = p => fs.readFileSync(new URL('../src/live/' + p, import.meta.url), 'utf8');
 const data = read('wc/core/data.js');
@@ -40,5 +41,5 @@ test('preview UI identifies excerpts, distinct failures, waiting and explicit re
   assert.match(invoke({found:true,text:'첫 줄\n둘째 줄'}),/평문 색인/); assert.match(invoke({found:true,text:'a\nb'}),/white-space:pre-wrap/);
   assert.match(invoke({found:false,reason:'error'}),/오류/); assert.match(invoke({found:false,reason:'ambiguous'}),/확실히 구분/); assert.match(invoke({found:false,reason:'incomplete'}),/불완전/); assert.match(invoke({found:false}),/data-act="docPreviewRetry"/);
   assert.match(run({title:'t'},'distWaiting',base,()=> 'k','A',{},String,()=>'',()=>{throw Error('unexpected lookup');},()=>{},()=>{}),/조회하지 않습니다/);
-  assert.match(read('wc/core/events.js'),/case 'docPreviewRetry':/);
+  assert.match(handlerSource(),/(?:case 'docPreviewRetry':|HOME_ACTS\.docPreviewRetry = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?)/);
 });

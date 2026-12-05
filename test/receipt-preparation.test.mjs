@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {handlerSource} from './lib/handlers.mjs';
 
 const src = readFileSync(new URL('../src/live/wc/work/receipt.js', import.meta.url), 'utf8');
-const events = readFileSync(new URL('../src/live/wc/core/events.js', import.meta.url), 'utf8');
+const events = handlerSource();
 
 test('접수 준비는 최종 확인을 누르지 않고 입력값과 세션을 검증한다', () => {
   assert.doesNotMatch(src, /(?:click|press)\([^\n]*확인/);

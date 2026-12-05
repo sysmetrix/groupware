@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {handlerSource} from './lib/handlers.mjs';
 
 const read = f => fs.readFileSync(new URL(`../src/live/wc/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 function pick(file, head) {
@@ -30,8 +31,8 @@ test('side menu and launcher button carry the installed version, header keeps on
   const views = read('core/views.js');
   assert.match(views, /class="navver \$\{v\.state\}"/);
   assert.match(views, /<span class="v" title="설치된 버전">v\$\{esc\(VERSION\)\}<\/span>/);
-  const events = read('core/events.js');
-  assert.match(events, /case 'openCmd': openCommandConsole\(\); break;/);
+  const events = handlerSource();
+  assert.match(events, /(?:case 'openCmd':|HOME_ACTS\.openCmd = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) openCommandConsole\(\); (?:break;|\};)/);
 });
 
 function versionEnv({VERSION = '0.52.0', up = null, updateCheck = true, settings = {}} = {}) {

@@ -1,0 +1,34 @@
+// GW 비서 · 설정·보고서·자동화 영역의 화면 처리기 (R1 4b, 2026-12-05). core/events.js 의 case 에서 옮겼다.
+// core/events.js 의 default 가 data-act 이름으로 HOME_ACTS 를 부른다. 처리기는 (el, v, e) 를 받으며, 예전 case 의 break 는 return 이다.
+// Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
+  HOME_ACTS.recoverWeekly = async (el, v, e) => { const r = store.get('weeklyRecovery', null); if (r?.text?.trim() && await cAct(el, '이전 초안으로 바꾸기', '보관된 이전 초안으로 바꿀까요? 현재 초안도 복구본으로 보관합니다.', '바꾸기')) { const old = S.weekly; if (!store.set('weeklyRecovery', {at: Date.now(), text: old})) { toast('현재 초안을 보관할 수 없어 복구하지 않았습니다.'); return; } S.weekly = r.text; if (!saveLocal()) { S.weekly = old; store.set('weeklyRecovery', r); toast('저장하지 못해 복구하지 않았습니다.'); return; } renderMain(); toast('복구본을 불러왔습니다.'); } };
+  HOME_ACTS.setExport = (el, v, e) => { settingsExport(); };
+  HOME_ACTS.setJump = (el, v, e) => { settingsJump(v); };
+  HOME_ACTS.urgentAdd = (el, v, e) => { urgentWordAdd(); };
+  HOME_ACTS.urgentDel = (el, v, e) => { urgentWordDel(Number(el.dataset.i)); };
+  HOME_ACTS.notifyTest = (el, v, e) => { notifyTest(); };
+  HOME_ACTS.settingsDefaults = (el, v, e) => { settingsDefaults(); };
+  HOME_ACTS.setSecReset = (el, v, e) => { settingsSecDefaults(v); };
+  HOME_ACTS.setImport = (el, v, e) => { const fi = $('#setImportFile'); if (fi) fi.click(); };
+  HOME_ACTS.dlBrief = (el, v, e) => { download(`그룹웨어_브리핑_${today()}.html`, briefExportHtml(), 'text/html;charset=utf-8'); };
+  HOME_ACTS.printBrief = (el, v, e) => { const w = window.open('', '_blank'); if (w) { w.document.write(briefExportHtml()); w.document.close(); setTimeout(() => w.print(), 400); } };
+  HOME_ACTS.richBrief = (el, v, e) => { copyRich(briefHtml(), briefExportText()); };
+  HOME_ACTS.mkWeekly = (el, v, e) => { makeWeekly(); };
+  HOME_ACTS.wkPreset = (el, v, e) => { reportPreset(v); };
+  HOME_ACTS.richWeekly = (el, v, e) => { if (!S.weekly.trim()) { toast('복사할 초안이 없습니다.'); return; } const text = weeklyExportText(); copyRich(weeklyHtml(text), text); };
+  HOME_ACTS.dlWeekly = (el, v, e) => { if (S.weekly.trim()) download(`주간업무실적_${today()}.txt`, weeklyExportText()); else toast('저장할 초안이 없습니다.'); };
+  HOME_ACTS.budgetRowAdd = (el, v, e) => { budgetRowAdd(); };
+  HOME_ACTS.budgetRowDel = (el, v, e) => { budgetRowDel(Number(el.dataset.i)); };
+  HOME_ACTS.resetDone = (el, v, e) => { resetDoneMarks(); };
+  HOME_ACTS.resetAll = async (el, v, e) => { {
+        const owner = currentKey;
+        if (!(await cAct(el, '내 자료 모두 지우기', '이 브라우저의 내 GW 비서 설정, 로컬 할 일, 숨기기·미루기 표시와 로컬 기록을 모두 지웁니다. 되돌릴 수 없습니다. 그룹웨어 원본과 다른 계정의 자료는 바뀌지 않습니다. 계속할까요?', '모두 지우기', true))) return;
+        if (typeof autoChange !== 'function') { toast('동시 저장 방지 기능을 사용할 수 없어 삭제하지 않았습니다.'); return; }
+        const result = await autoChange(owner, () => {
+          const p = getPrefix(); for (const k of IDB_KEYS) store.del(k); try { sessionStorage.removeItem(aiSessKey()); } catch {} for (const k of Object.keys(localStorage)) if (k.startsWith(p)) localStorage.removeItem(k); for (const k of Object.keys(localStorage)) if (k.startsWith('bwyfgw:wc:migrated:') && localStorage.getItem(k) === currentKey) localStorage.removeItem('bwyfgw:wc:' + k.slice('bwyfgw:wc:migrated:'.length)); reloadUserState(); clearUserViews(); localBaseline = localValues(); schedule(); applyLook(); refresh();
+          return {ok: true};
+        });
+        if (!result.ok) toast(result.text);
+        return;
+      }
+  };

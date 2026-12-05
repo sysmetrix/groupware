@@ -1,0 +1,29 @@
+// GW 비서 · 일정·예약 영역의 화면 처리기 (R1 4b, 2026-12-05). core/events.js 의 case 에서 옮겼다.
+// core/events.js 의 default 가 data-act 이름으로 HOME_ACTS 를 부른다. 처리기는 (el, v, e) 를 받으며, 예전 case 의 break 는 return 이다.
+// Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
+  HOME_ACTS.goResource = (el, v, e) => { closeOverlay(); go('resource'); };
+  HOME_ACTS.gcalMode = (el, v, e) => { gcalCfg().mode = v; saveLocal(); renderMain(); };
+  HOME_ACTS.gcalSave = (el, v, e) => { gcalSave(); };
+  HOME_ACTS.gcalCancel = (el, v, e) => { S.gcalEdit = false; renderMain(); };
+  HOME_ACTS.gcalEdit = (el, v, e) => { S.gcalEdit = true; renderMain(); };
+  HOME_ACTS.gcalNew = (el, v, e) => { gcalOpenTab('https://calendar.google.com/calendar/u/0/r/eventedit'); };
+  HOME_ACTS.gcalOpen = (el, v, e) => { gcalOpenTab('https://calendar.google.com/calendar/u/0/r/' + ({MONTH: 'month', AGENDA: 'agenda'}[gcalCfg().mode] || 'week')); };
+  HOME_ACTS.resSel = (el, v, e) => { resSel(el.dataset.v); };
+  HOME_ACTS.resDay = (el, v, e) => { resDay(el.dataset.v); };
+  HOME_ACTS.resFree = (el, v, e) => { resFree(el.dataset.s, el.dataset.e); };
+  HOME_ACTS.resBook = (el, v, e) => { resBook(e); };
+  HOME_ACTS.resDur = (el, v, e) => { resDur(el.dataset.v); };
+  HOME_ACTS.resPDur = (el, v, e) => { resPDur(el.dataset.v); };
+  HOME_ACTS.resReload = (el, v, e) => { resReload(); };
+  HOME_ACTS.resHistory = (el, v, e) => { resHistory(); };
+  HOME_ACTS.resMineMore = (el, v, e) => { resMineMore(); };
+  HOME_ACTS.calLayer = (el, v, e) => { const cf = teamCfg(); cf.layers[el.dataset.v] = !cf.layers[el.dataset.v]; renderMain(); };
+  HOME_ACTS.calDept = (el, v, e) => { teamCfg().dept = el.dataset.v; renderMain(); };
+  HOME_ACTS.calOpts = (el, v, e) => { S.cal.opts = !S.cal.opts; renderMain(); };
+  HOME_ACTS.calMine = (el, v, e) => { const cf = teamCfg(); cf.mine = !cf.mine; renderMain(); };
+  HOME_ACTS.calDay = (el, v, e) => { const cf = teamCfg(), d8 = el.dataset.v || ''; cf.day = d8 === cf.day ? '' : d8; if (cf.day) { const n = new Date(); S.cal.offset = (Number(d8.slice(0, 4)) - n.getFullYear()) * 12 + Number(d8.slice(4, 6)) - 1 - n.getMonth(); } renderMain(); if (cf.day) { const p = $('.cal-day'); if (p && p.scrollIntoView) p.scrollIntoView({block: 'nearest'}); } };
+  HOME_ACTS.calTeamReload = (el, v, e) => { delete (S.team || {})[monthKey()]; renderMain(); };
+  HOME_ACTS.calPrev = (el, v, e) => { S.cal.offset--; teamCfg().day = ''; renderMain(); };
+  HOME_ACTS.calNext = (el, v, e) => { S.cal.offset++; teamCfg().day = ''; renderMain(); };
+  HOME_ACTS.calToday = (el, v, e) => { S.cal.offset = 0; teamCfg().day = today().replace(/-/g, ''); renderMain(); };
+  HOME_ACTS.calItem = (el, v, e) => { if (el.dataset.k && S.a.actions.some(x => x.key === el.dataset.k)) { if (go('today')) selectAction(el.dataset.k); } else if (el.dataset.url) openUrl(el.dataset.url, {title: el.textContent.trim()}); };
