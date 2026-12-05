@@ -52,3 +52,8 @@ export function caseText(name, src = handlerSource()) {
   if (/^\s*case '/.test(h)) return h;
   return `case '${name}': { const __reg = HOME_ACTS => { ${h}\n return HOME_ACTS; }; const __h = __reg(Object.assign({}, typeof globalThis.HOME_ACTS === 'object' ? globalThis.HOME_ACTS : {})); return __h['${name}'](typeof el === 'undefined' ? undefined : el, typeof v === 'undefined' ? undefined : v, typeof e === 'undefined' ? undefined : e); }`;
 }
+
+/** 할 일 화면 원문: todo/todo.js 를 세 파일로 나눈 것(todo.js·editor.js·todo-handlers.js)을 manifest 순서로 이어 붙인다(R1). */
+export function todoSource() {
+  return ['todo/todo.js', 'todo/editor.js', 'todo/todo-handlers.js'].map(f => readFileSync(new URL(f, WC), 'utf8')).join('\n');
+}

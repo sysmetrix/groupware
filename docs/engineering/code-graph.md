@@ -64,7 +64,9 @@ flowchart LR
   mchat_find_js["chat/find<br/>85줄"]
   mchat_habits_js["chat/habits<br/>95줄"]
   mchat_open_js["chat/open<br/>53줄"]
-  mtodo_todo_js["todo/todo<br/>741줄"]
+  mtodo_todo_js["todo/todo<br/>305줄"]
+  mtodo_editor_js["todo/editor<br/>263줄"]
+  mtodo_todo_handlers_js["todo/todo-handlers<br/>178줄"]
   mbudget_plan_js["budget/plan<br/>257줄"]
   mchat_tools_todo_js["chat/tools-todo<br/>58줄"]
   mbudget_budget_home_js["budget/budget-home<br/>170줄"]
@@ -111,7 +113,7 @@ flowchart LR
   mcore_views_js -->|2| msafety_governance_js
   mcore_views_js -->|6| mcore_shell_js
   mcore_views_js -->|2| mcore_lifecycle_js
-  mcore_views_js -->|3| mtodo_todo_js
+  mcore_views_js -->|2| mtodo_todo_js
   mcore_views_js -->|3| mwork_detail_pane_js
   mcore_views_js -->|3| mwork_search_board_js
   mcore_views_js -->|2| mhome_today_js
@@ -182,7 +184,6 @@ flowchart LR
   mtodo_hide_snooze_undo_js -->|2| mcore_shell_js
   mtodo_hide_snooze_undo_js -->|4| mcore_views_js
   mtodo_hide_snooze_undo_js -->|6| mwork_detail_pane_js
-  mtodo_hide_snooze_undo_js -->|2| mtodo_todo_js
   mtodo_hide_snooze_undo_js -->|2| mwork_search_board_js
   mcore_overlays_js -->|5| mcore_shell_js
   mcore_overlays_js -->|8| mcore_storage_js
@@ -205,7 +206,7 @@ flowchart LR
   mcore_events_js -->|6| msettings_report_settings_js
   mcore_events_js -->|3| mwork_docs_js
   mcore_events_js -->|3| mbudget_budget_home_js
-  mcore_events_js -->|3| mtodo_todo_js
+  mcore_events_js -->|2| mtodo_todo_handlers_js
   mcore_events_js -->|4| mwork_notifications_people_js
   mcore_events_js -->|2| mbudget_budget_js
   mcore_events_js -->|5| mschedule_resource_js
@@ -320,7 +321,6 @@ flowchart LR
   mchat_tools_act_js -->|4| mchat_command_console_js
   mchat_tools_act_js -->|4| mchat_understand_js
   mchat_tools_act_js -->|2| mwork_detail_pane_js
-  mchat_tools_act_js -->|2| mtodo_todo_js
   mchat_tools_act_js -->|4| mcore_views_js
   mschedule_gsync_js -->|5| mcore_storage_js
   mschedule_gsync_js -->|2| mschedule_gcal_js
@@ -401,19 +401,29 @@ flowchart LR
   mchat_open_js -->|3| mcore_storage_js
   mchat_open_js -->|3| mchat_understand_js
   mchat_open_js -->|2| mchat_tools_read_js
-  mtodo_todo_js -->|9| mcore_storage_js
+  mtodo_todo_js -->|8| mcore_storage_js
   mtodo_todo_js -->|3| mcore_shell_js
-  mtodo_todo_js -->|4| mcore_views_js
+  mtodo_todo_js -->|3| mcore_views_js
   mtodo_todo_js -->|2| mhome_today_js
-  mtodo_todo_js -->|2| mhome_home_view_js
-  mtodo_todo_js -->|3| mcore_date_picker_js
+  mtodo_todo_js -->|3| mtodo_editor_js
   mtodo_todo_js -->|2| mcore_events_js
-  mtodo_todo_js -->|7| mtodo_todo_views_js
-  mtodo_todo_js -->|3| mbudget_plan_js
-  mtodo_todo_js -->|3| mcore_overlays_js
+  mtodo_todo_js -->|3| mtodo_todo_views_js
+  mtodo_editor_js -->|6| mcore_storage_js
+  mtodo_editor_js -->|2| mbudget_plan_js
+  mtodo_editor_js -->|3| mcore_shell_js
+  mtodo_editor_js -->|9| mtodo_todo_js
+  mtodo_editor_js -->|3| mtodo_todo_views_js
+  mtodo_editor_js -->|2| mcore_events_js
+  mtodo_editor_js -->|2| mcore_views_js
+  mtodo_editor_js -->|2| mcore_date_picker_js
+  mtodo_todo_handlers_js -->|12| mtodo_todo_js
+  mtodo_todo_handlers_js -->|2| mcore_shell_js
+  mtodo_todo_handlers_js -->|13| mtodo_editor_js
+  mtodo_todo_handlers_js -->|3| mcore_storage_js
+  mtodo_todo_handlers_js -->|3| mcore_overlays_js
   mbudget_plan_js -->|3| mcore_shell_js
   mbudget_plan_js -->|7| mcore_storage_js
-  mbudget_plan_js -->|7| mtodo_todo_js
+  mbudget_plan_js -->|6| mtodo_todo_js
   mbudget_plan_js -->|2| mcore_views_js
   mbudget_plan_js -->|3| mdrafting_draft_engine_js
   mbudget_plan_js -->|2| mcore_lifecycle_js
@@ -429,7 +439,8 @@ flowchart LR
   mbudget_budget_home_js -->|3| mbudget_budget_js
   mchat_tools_free_time_js -->|3| mcore_storage_js
   mchat_tools_free_time_js -->|5| mchat_tools_read_js
-  mtodo_todo_views_js -->|26| mtodo_todo_js
+  mtodo_todo_views_js -->|20| mtodo_todo_js
+  mtodo_todo_views_js -->|5| mtodo_editor_js
   mtodo_todo_views_js -->|6| mcore_storage_js
   mtodo_todo_views_js -->|3| mcore_shell_js
   mtodo_todo_views_js -->|2| mcore_views_js
@@ -438,7 +449,7 @@ flowchart LR
   mtodo_actions_js -->|13| mtodo_hide_snooze_undo_js
   mtodo_actions_js -->|2| mcore_overlays_js
   mtodo_actions_js -->|3| mcore_storage_js
-  mtodo_actions_js -->|3| mtodo_todo_js
+  mtodo_actions_js -->|2| mtodo_editor_js
   mtodo_actions_js -->|2| mcore_events_js
   mtodo_actions_js -->|3| mwork_detail_pane_js
   mtodo_actions_js -->|4| mcore_views_js
@@ -670,7 +681,9 @@ flowchart LR
 | chat/find.js | 85 | 5 |
 | chat/habits.js | 95 | 0 |
 | chat/open.js | 53 | 0 |
-| todo/todo.js | 741 | 72 |
+| todo/todo.js | 305 | 36 |
+| todo/editor.js | 263 | 28 |
+| todo/todo-handlers.js | 178 | 8 |
 | budget/plan.js | 257 | 26 |
 | chat/tools-todo.js | 58 | 0 |
 | budget/budget-home.js | 170 | 13 |

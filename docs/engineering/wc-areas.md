@@ -127,13 +127,13 @@
 | `startFocus` | todo/hide-snooze-undo.js | core/overlays.js, core/timers-keys.js |
 | `stopFocus` | todo/hide-snooze-undo.js | core/lifecycle.js, core/timers-keys.js, core/views.js |
 | `TD` | todo/todo.js | core/views.js |
-| `todoChange` | todo/todo.js | core/events.js |
-| `todoEnter` | todo/todo.js | core/timers-keys.js |
-| `todoInput` | todo/todo.js | core/events.js |
+| `todoChange` | todo/todo-handlers.js | core/events.js |
+| `todoEnter` | todo/todo-handlers.js | core/timers-keys.js |
+| `todoInput` | todo/todo-handlers.js | core/events.js |
 | `todoKanbanDrop` | todo/todo-views.js | core/events.js |
-| `todoNavDue` | todo/todo.js | core/views.js |
+| `todoNavDue` | todo/editor.js | core/views.js |
 | `todoSave` | todo/todo.js | core/events.js |
-| `todoWeeklyFor` | todo/todo.js | core/overlays.js |
+| `todoWeeklyFor` | todo/editor.js | core/overlays.js |
 | `undo` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
 | `vMyTodo` | todo/todo.js | core/views.js |
 | `carrySearchInputs` | work/search-board.js | core/views.js |
@@ -217,22 +217,22 @@
 | `startFocus` | todo/hide-snooze-undo.js | core |
 | `stopFocus` | todo/hide-snooze-undo.js | core, work |
 | `TD` | todo/todo.js | budget, chat, core, home |
-| `todoAddFrom` | todo/todo.js | chat |
-| `todoBriefLines` | todo/todo.js | chat |
-| `todoChange` | todo/todo.js | core |
+| `todoAddFrom` | todo/editor.js | chat |
+| `todoBriefLines` | todo/editor.js | chat |
+| `todoChange` | todo/todo-handlers.js | core |
 | `todoCreate` | todo/todo.js | budget |
-| `todoEnter` | todo/todo.js | core |
+| `todoEnter` | todo/todo-handlers.js | core |
 | `todoFind` | todo/todo.js | budget |
 | `todoGwOk` | todo/todo.js | chat |
-| `todoInput` | todo/todo.js | core |
+| `todoInput` | todo/todo-handlers.js | core |
 | `todoKanbanDrop` | todo/todo-views.js | core |
 | `todoLoad` | todo/todo.js | budget, chat, home |
-| `todoNavDue` | todo/todo.js | core |
-| `todoOpen` | todo/todo.js | budget, chat |
+| `todoNavDue` | todo/editor.js | core |
+| `todoOpen` | todo/editor.js | budget, chat |
 | `todoRow` | todo/todo.js | home |
 | `todoSave` | todo/todo.js | budget, core |
 | `todoToggle` | todo/todo.js | budget, work |
-| `todoWeeklyFor` | todo/todo.js | chat, core |
+| `todoWeeklyFor` | todo/editor.js | chat, core |
 | `todoWrapOpen` | todo/todo-views.js | chat |
 | `undo` | todo/hide-snooze-undo.js | core |
 | `vMyTodo` | todo/todo.js | core |

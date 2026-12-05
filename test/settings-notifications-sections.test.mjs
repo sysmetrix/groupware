@@ -6,7 +6,7 @@ import * as chat from '../src/live/chat.mjs';
 import * as home from '../src/live/home-model.mjs';
 import {kstNow} from '../src/live/briefing.mjs';
 import {setxBuild, setxParse, SETX_KEYS} from '../src/live/settings-transfer.mjs';
-import {handlerSource} from './lib/handlers.mjs';
+import {handlerSource, todoSource} from './lib/handlers.mjs';
 
 const read = p => readFileSync(new URL('../src/live/wc/' + p, import.meta.url), 'utf8');
 
@@ -53,7 +53,7 @@ test('화면 조각 연결: 비서·AI 구역, 대화창 끄기, 추천 질문, 
   for (const k of ['chatSave', 'chatChips', 'notifyHours', 'notifyOff']) assert.ok(set.includes(`'${k}'`), k + ' 저장·초기화 연결');
   assert.match(set, /notifyShow\./);
   assert.match(read('chat/ui.js'), /S\.settings\.chatChips === false/);
-  assert.match(read('core/data.js'), /notifyOk\('urgent'\)/); assert.match(read('todo/todo.js'), /notifyOk\('todo'\)/); assert.match(read('settings/automation.js'), /notifyOk\('auto'\)/);
+  assert.match(read('core/data.js'), /notifyOk\('urgent'\)/); assert.match(todoSource(), /notifyOk\('todo'\)/); assert.match(read('settings/automation.js'), /notifyOk\('auto'\)/);
   assert.match(read('home/home-view.js'), /hmOff\('chat'\)/);
 });
 test('구역별 기본값: 바뀐 설정만 세고 그 구역만 되돌리며 다른 구역·모르는 키는 건드리지 않는다', async () => {

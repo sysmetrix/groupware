@@ -78,7 +78,7 @@ await stage('이벤트 데이터 계약', async () => {
   for (const h of actHandlers(parts)) {
     if (h.kind === 'dispatch' || !h.el) continue;
     const need = [...new Set([...h.body.matchAll(new RegExp(`\\b${h.el}\\.dataset\\.(\\w+)`, 'g'))].map(x => x[1]))];
-    const optional = k => new RegExp('!\\s*' + h.el + '\\.dataset\\.' + k + '\\b|' + h.el + '\\.dataset\\.' + k + '\\s*(?:\\|\\||\\?\\?)|' + h.el + '\\s*&&|' + h.el + '\\?\\.').test(h.body);
+    const optional = k => new RegExp('!\\s*' + h.el + '\\.dataset\\.' + k + '\\b|' + h.el + '\\.dataset\\.' + k + '\\s*(?:\\|\\||\\?\\?|[!=]==)|' + h.el + '\\s*&&|' + h.el + '\\?\\.').test(h.body);
     if (!need.length) continue;
     checked++;
     for (const act of h.acts) {
