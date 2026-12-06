@@ -324,6 +324,9 @@
     if (!dialog) throw new Error('기록물철 선택창을 유일하게 확인하지 못했습니다');
     const data = dialog.querySelector('.dialog_data');
     const buttons = label => [...data.querySelectorAll('button')].filter(b => vis(b) && text(b) === label);
+    // OBTTreeView 는 펼치기·고르기를 mousedown 에서 처리한다. click() 만 보내면 접힌 폴더가 펼쳐지지 않는다(2026-12-06 실제 선택창에서 확인:
+    // click() 은 그대로, mousedown→mouseup→click 은 펼쳐짐). 대상 창의 이벤트로 실제 포인터 순서대로 보낸다.
+    const press = el => { for (const type of ['mousedown', 'mouseup', 'click']) el.dispatchEvent(new pd.defaultView.MouseEvent(type, {bubbles: true, cancelable: true, view: pd.defaultView, button: 0})); };
     // React 트리가 나중에 채워질 수 있다. 같은 유일한 요소가 연속으로 관찰된 뒤에만 행동한다.
     const stable = probe => {
       let previous = null, count = 0;
@@ -352,7 +355,7 @@
     if (choice?.kind === 'expand') {
       // 대기 중 자식이나 부모가 바뀌었다면 접힌 버튼을 누르지 않고 다시 확인한다.
       const current = treeChoice(true);
-      if (current?.kind === 'expand' && current.element === choice.element) choice.element.click();
+      if (current?.kind === 'expand' && current.element === choice.element) press(choice.element);
       choice = await waitFor(stable(() => { assertLive(); return treeChoice(false); }), 8000);
       assertLive();
     }
@@ -360,11 +363,8 @@
     const matches = buttons(name);
     if (!choice || choice.kind !== 'item' || matches.length !== 1 || matches[0] !== choice.element || matches[0].disabled) throw new Error('선택한 기록물철을 유일하게 찾지 못했습니다');
     assertLive();
-    // OBTTreeView는 mousedown에서 선택을 처리한다. 클릭만 보내면 선택 정보가 갱신되지 않는다.
-    // 대상 창의 이벤트를 사용해 실제 포인터 입력 순서대로 전달한다.
-    for (const type of ['mousedown', 'mouseup', 'click']) {
-      matches[0].dispatchEvent(new pd.defaultView.MouseEvent(type, {bubbles: true, cancelable: true, view: pd.defaultView, button: 0}));
-    }
+    // 항목 고르기도 mousedown 에서 처리된다(위 press). 클릭만 보내면 선택 정보가 갱신되지 않는다.
+    press(matches[0]);
     // 트리 클릭만으로 확정하지 않는다. 선택 정보 표에 정확한 이름이 표시된 경우만 반영한다.
     const selected = () => {
       const labels = [...dialog.querySelectorAll('*')].filter(el => !el.children.length && vis(el) && text(el) === '선택한 기록물철 정보');

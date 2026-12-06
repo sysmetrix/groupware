@@ -26,7 +26,7 @@ async function scenario(mode) {
   const input = host.querySelector('input'), outer = host.querySelector('.outer'), data = host.querySelector('.dialog_data');
   let expand = 0, clicked = 0, applied = 0;
   const addItem = () => { const b = document.createElement('button'); b.textContent = name; b.onmousedown = () => { clicked++; setTimeout(() => { host.querySelector('tbody').innerHTML = '<tr><td>' + (mode === 'wrong' ? '다른 철' : name) + '</td></tr>'; }, 170); }; data.append(b); };
-  const addParent = () => { const n = document.createElement('div'); n.dataset.treeNodeKey = 'parent'; n.innerHTML = '<img class="OBTTreeView_expander_x" src="icon-tree-arrow-' + (mode === 'expanded' ? 'open' : 'close') + '-normal.png"><button>근무상황부</button>'; data.append(n); n.querySelector('img').onclick = () => { expand++; n.querySelector('img').setAttribute('src','icon-tree-arrow-open-normal.png'); setTimeout(addItem, 450); }; };
+  const addParent = () => { const n = document.createElement('div'); n.dataset.treeNodeKey = 'parent'; n.innerHTML = '<img class="OBTTreeView_expander_x" src="icon-tree-arrow-' + (mode === 'expanded' ? 'open' : 'close') + '-normal.png"><button>근무상황부</button>'; data.append(n); n.querySelector('img').onmousedown = () => { expand++; /* 실제 OBTTreeView 처럼 mousedown 에서만 펼친다 */ n.querySelector('img').setAttribute('src','icon-tree-arrow-open-normal.png'); setTimeout(addItem, 450); }; };
   host.querySelector('.apply').onclick = () => { applied++; input.value = mode === 'wrongInput' ? name + ' 복사본' : name; outer.hidden = true; };
   if (mode === 'collapsed') setTimeout(addParent, 350);
   if (mode === 'expanded') { setTimeout(addParent, 350); setTimeout(addItem, 1250); }
