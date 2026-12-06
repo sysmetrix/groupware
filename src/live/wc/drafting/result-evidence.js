@@ -59,3 +59,118 @@
     if (conflicts.length) scope.push(`출처 간 값이 다른 항목: ${conflicts.join(', ')}. 직접 확인하세요.`);
     return {sources, suggestions, scope: scope.join(' ')};
   }
+
+  // 참조문서: 계획서를 제목으로 검색해 선택한다 (합성 입력/마우스 이벤트)
+  // 참조문서 창의 검색 결과는 앞 요청의 응답이 늦게 그려진다(기간 바꿈 → 제목 검색 → 문서번호 검색의 결과가 한 박자씩 밀림, 2026-12-06 실제 기안 화면).
+  // 그래서 처리 창의 그룹웨어 화면이 보내는 요청(XHR·fetch)이 모두 끝나고 목록 글자가 잠시 그대로일 때까지 기다린 뒤 개수를 읽는다. 끝나면 원래 함수로 되돌린다.
+  function refNetWatch(w) {
+    let n = 0; const restore = [];
+    try {
+      const X = w.XMLHttpRequest && w.XMLHttpRequest.prototype;
+      if (X && typeof X.send === 'function') { const send = X.send; X.send = function (...a) { n++; let done = false; const end = () => { if (!done) { done = true; n--; } }; try { this.addEventListener('loadend', end); } catch { end(); } try { return send.apply(this, a); } catch (e) { end(); throw e; } }; restore.push(() => { X.send = send; }); }
+      const f0 = w.fetch;
+      if (typeof f0 === 'function') { w.fetch = function (...a) { n++; let p; try { p = f0.apply(this, a); } catch (e) { n--; throw e; } return Promise.resolve(p).finally(() => { n--; }); }; restore.push(() => { w.fetch = f0; }); }
+    } catch {}
+    return {idle: () => n <= 0, restore: () => { for (const r of restore) { try { r(); } catch {} } }};
+  }
+  async function pickRefDoc(f, planTitle, docNo, guard) {
+    const net = refNetWatch(f.contentWindow);
+    try { return await pickRefDocIn(f, planTitle, docNo, guard, net); } finally { net.restore(); }
+  }
+  async function pickRefDocIn(f, planTitle, docNo, guard, net) {
+    const d = f.contentDocument, w = f.contentWindow;
+    const findOpen = () => {
+      const label = [...d.querySelectorAll('*')].filter(e => e.children.length === 0 && (e.textContent || '').trim().startsWith('참조문서') && e.getBoundingClientRect().width > 0).pop();
+      let scope = label, btn = null;
+      for (let i = 0; i < 5 && scope && !btn; i++) { scope = scope.parentElement; btn = scope && btnIn(scope, /^선택$/); }
+      return btn;
+    };
+    const open = await waitFor(findOpen, 10000);
+    if (!guardLive(guard)) return guardStopped();
+    if (!open) return {ok: false, detail: '참조문서 선택 버튼을 찾지 못했습니다'};
+    open.click();
+    await wait(120);
+    if (!guardLive(guard)) return guardStopped();
+    const dlg = dlgOf(d) || await waitFor(() => dlgOf(d), 2500, 50);
+    if (!guardLive(guard)) return guardStopped();
+    if (!dlg) return {ok: false, detail: '참조문서 창이 열리지 않았습니다'};
+    // 화면 크기와 무관하게 찾는다: '제목' 글자와 같은 줄의 입력칸, 그 오른쪽 돋보기 버튼, 목록 아래의 '↓(선택 목록에 담기)' 버튼
+    const R0 = el => el.getBoundingClientRect();
+    const mid = q => q.top + q.height / 2;
+    const lab = [...dlg.querySelectorAll('*')].find(el => el.children.length === 0 && (el.textContent || '').trim() === '제목' && R0(el).width > 0);
+    if (!lab) { if (!guardLive(guard)) return guardStopped(); btnIn(dlg, /취소/)?.click(); return {ok: false, detail: '참조문서 창에서 제목 칸을 찾지 못했습니다'}; }
+    const lr = R0(lab);
+    const inp = [...dlg.querySelectorAll('input[type=text]')].filter(i => { const q = R0(i); return q.width > 0 && Math.abs(mid(q) - mid(lr)) < 14 && q.left > lr.left; }).sort((a, b) => R0(a).left - R0(b).left)[0];
+    const ir = inp && R0(inp);
+    const q = inp && [...dlg.querySelectorAll('button')].filter(b => { const r2 = R0(b); return r2.width > 0 && r2.width < 40 && Math.abs(mid(r2) - mid(ir)) < 14 && r2.left >= ir.right - 2; }).sort((a, b) => R0(a).left - R0(b).left)[0];
+    if (!inp || !q) { if (!guardLive(guard)) return guardStopped(); btnIn(dlg, /취소/)?.click(); return {ok: false, detail: '참조문서 검색칸·검색 버튼을 찾지 못했습니다(직접 선택)'}; }
+    const widen = async yearsBack => {
+      const pl = [...dlg.querySelectorAll('*')].find(el => el.children.length === 0 && (el.textContent || '').trim() === '기간' && R0(el).width > 0);
+      if (!pl) return false;
+      const pr = R0(pl);
+      const di = [...dlg.querySelectorAll('input')].filter(i => { const q2 = R0(i); return q2.width > 0 && Math.abs(mid(q2) - mid(pr)) < 14 && q2.left > pr.left; }).sort((a, b) => R0(a).left - R0(b).left)[0];
+      if (!di) return false;
+      const y = new Date().getFullYear() - yearsBack;
+      if (!guardLive(guard)) return false;
+      di.focus(); di.select && di.select(); d.execCommand('insertText', false, `${y}0101`); await wait(50);
+      if (!guardLive(guard)) return false;
+      di.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true})); await wait(50);
+      if (!guardLive(guard)) return false;
+      di.blur(); await wait(80);
+      return guardLive(guard);
+    };
+    // 검색 결과는 늦게 도착하고 중간 결과(기간만 바뀐 목록 등)가 먼저 보인다. 글자가 바뀐 뒤 0.45초 동안 그대로일 때까지 기다린다.
+    // 예전에는 첫 변화만 보고 개수를 읽어, 앞 검색의 늦은 결과로 행을 골라 참조문서가 반영되지 않았다(2026-12-06 실제 기안 화면에서 확인).
+    const settled = async (ms = 6000) => { let prevT = dlg.innerText, same = 0; const t0 = Date.now(); while (Date.now() - t0 < ms) { await wait(150); const cur = dlg.innerText; if (cur === prevT && net.idle()) { if (++same >= 3) return true; } else { same = 0; prevT = cur; } } return false; };
+    await widen(0);
+    if (!guardLive(guard)) return guardStopped();
+    await settled();
+    if (!guardLive(guard)) return guardStopped();
+    const queries = [planTitle, docNo, planTitle.replace(/[『』「」]/g, ' ').trim().split(/\s+/).slice(-3).join(' ')].filter(Boolean);
+    const countOf = () => Number((dlg.innerText.match(/총(\d+)개/) || [])[1] || 0);
+    const runSearch = async qs => {
+      const prev = dlg.innerText;
+      inp.focus(); setNative(w, inp, qs); q.click();
+      await wait(150); await waitFor(() => dlg.innerText !== prev, 2200, 60); await settled();
+      return countOf();
+    };
+    let found = 0;
+    for (const qs of queries) { if (!guardLive(guard)) return guardStopped(); found = await runSearch(qs); if (!guardLive(guard)) return guardStopped(); if (found === 1) break; }
+    if (!found && await widen(1)) {
+      if (!guardLive(guard)) return guardStopped();
+      await settled();
+      if (!guardLive(guard)) return guardStopped();
+      for (const qs of queries) { if (!guardLive(guard)) return guardStopped(); found = await runSearch(qs); if (!guardLive(guard)) return guardStopped(); if (found === 1) break; }
+    }
+    if (found !== 1) { if (!guardLive(guard)) return guardStopped(); btnIn(dlg, /취소/)?.click(); return {ok: false, detail: found ? `검색 결과가 ${found}건이라 자동 선택하지 않았습니다(직접 선택)` : '참조문서 검색 결과가 없습니다'}; }
+    const cvs = [...dlg.querySelectorAll('canvas')].filter(x => R0(x).width > 100).sort((a, b) => R0(a).top - R0(b).top);
+    const cv = cvs[0], cr = cv && R0(cv), c2 = cvs[1] && R0(cvs[1]);
+    if (!cv) { if (!guardLive(guard)) return guardStopped(); btnIn(dlg, /취소/)?.click(); return {ok: false, detail: '참조문서 목록을 찾지 못했습니다'}; }
+    const fire = (type, x, y) => cv.dispatchEvent(new w.MouseEvent(type, {bubbles: true, cancelable: true, clientX: x, clientY: y, view: w, button: 0, buttons: type === 'mouseup' || type === 'click' ? 0 : 1}));
+    const mover = [...dlg.querySelectorAll('button')].filter(b => { const r2 = R0(b); return r2.width >= 24 && r2.width <= 36 && r2.top > cr.bottom + 20 && (!c2 || r2.bottom < c2.top + 2); }).sort((a, b) => R0(a).top - R0(b).top || R0(a).left - R0(b).left)[0];
+    let picked = false;
+    for (const dy of [46, 40, 52, 34]) {
+      if (!guardLive(guard)) return guardStopped();
+      const x = cr.left + 55, y = cr.top + dy;
+      fire('mousemove', x, y); fire('mousedown', x, y); fire('mouseup', x, y); fire('click', x, y);
+      await wait(120);
+      if (!guardLive(guard)) return guardStopped();
+      if (mover) { if (!guardLive(guard)) return guardStopped(); mover.click(); }
+      if (await waitFor(() => { const m = dlg.innerText.match(/선택된 문서 목록\s*\(?\s*(\d+)/); return m && Number(m[1]) > 0; }, 800, 50)) { picked = true; break; }
+    }
+    if (!picked) { if (!guardLive(guard)) return guardStopped(); [...dlg.querySelectorAll('button')].find(b => /취소/.test(b.innerText))?.click(); return {ok: false, detail: '참조문서 행 선택에 실패했습니다(직접 선택)'}; }
+    if (!guardLive(guard)) return guardStopped();
+    // '선택된 문서 목록 1 건'이 먼저 바뀌고 아래 선택 목록 표는 조금 뒤에 채워진다. 표가 채워지기 전에 확인을 누르면 아무것도 반영되지 않았다(2026-12-06 실제 화면).
+    await waitFor(() => !/선택 목록이 없습니다/.test(dlg.innerText), 3000, 50);
+    await settled(3000);
+    if (!guardLive(guard)) return guardStopped();
+    [...dlg.querySelectorAll('button')].find(b => (b.innerText || '').trim() === '확인')?.click();
+    await waitFor(() => !dlgOf(d), 2000, 50);
+    if (!guardLive(guard)) return guardStopped();
+    // 본문의 참조문서 목록도 창이 닫힌 뒤에 그려지므로 잠시 기다려 읽는다.
+    const refShown = () => { const txt = d.body.innerText; return !docNo || txt.slice(txt.lastIndexOf('참조문서')).includes(docNo); };
+    await waitFor(() => !dlgOf(d) && refShown(), 3000, 100);
+    if (!guardLive(guard)) return guardStopped();
+    const ok = !dlgOf(d) && refShown();
+    return {ok, detail: ok ? `${docNo || planTitle} 참조` : '참조문서가 반영되지 않았습니다'};
+  }
