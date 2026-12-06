@@ -8,7 +8,9 @@
     const known = Array.isArray(TD.list), incomplete = personalTodoIncomplete();
     const due = known ? todoNavDue() : [];
     const t0 = today(), dueToday = due.filter(t => t.due === t0), late = due.filter(t => t.due && t.due < t0).sort((a, b) => String(a.due).localeCompare(String(b.due)));
-    const text = known ? `개인 ${incomplete ? '확인된 ' : ''}오늘 마감 ${dueToday.length}건 · 기한 지남 ${due.length - dueToday.length}건${incomplete ? ' · 전체 목록 확인 불가' : ''}` : TD.err ? '개인 ToDo를 읽지 못했습니다' : '개인 ToDo 확인 중';
+    // v1.81.2: 전체 목록을 확인했으면 0건은 쓰지 않는다(홈 줄이 '0건'으로 길어지지 않게). 일부만 읽었을 때는 0건도 '확인된'과 함께 그대로 쓴다(없다고 단정하지 않게).
+    const lateN = due.length - dueToday.length;
+    const text = !known ? (TD.err ? '개인 할 일을 읽지 못했습니다' : '개인 할 일 확인 중') : incomplete ? `개인 확인된 오늘 마감 ${dueToday.length}건 · 기한 지남 ${lateN}건 · 전체 목록 확인 불가` : [dueToday.length ? `개인 오늘 마감 ${dueToday.length}건` : '', lateN ? `개인 기한 지남 ${lateN}건` : ''].filter(Boolean).join(' · ') || '개인 마감 없음';
     return {known, incomplete, text, late, today: dueToday, n: due.length};
   }
 
