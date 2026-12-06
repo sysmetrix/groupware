@@ -166,6 +166,7 @@
         "openUrl",
         "openWindow",
         "paneInfo",
+        "paneUrlSafe",
         "peopleFilterRows",
         "peopleSearch",
         "renderPane",

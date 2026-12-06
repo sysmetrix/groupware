@@ -137,7 +137,7 @@
               const body = String((r && r.text) || '').trim();
               if (typeof cuSetFocus === 'function') cuSetFocus({key: acts.get(uid) || '', title: (r && r.subject) || subject, ref: {box, uid}});
               if (m && typeof m === 'object') m.seen = true;
-              const files = [...(Array.isArray(r && r.files) ? r.files : []).map((f, i) => ({name: String(f.name || ''), size: fmtSz(f.size), big: false, idx: i})), ...(Array.isArray(r && r.bigFiles) ? r.bigFiles : []).map(f => ({name: String(f.name || ''), size: String(f.size || ''), big: true, href: /^https:\/\/[a-z0-9.-]+\.amaranth10\.co\.kr\//i.test(String(f.href || '')) ? String(f.href) : ''}))].filter(f => f.name);
+              const files = [...(Array.isArray(r && r.files) ? r.files : []).map((f, i) => ({name: String(f.name || ''), size: fmtSz(f.size), big: false, idx: i})), ...(Array.isArray(r && r.bigFiles) ? r.bigFiles : []).map(f => ({name: String(f.name || ''), size: String(f.size || ''), big: true, href: typeof paneUrlSafe === 'function' ? paneUrlSafe(f.href) : '' /* 처리 창·메일 첨부와 같은 주소 기준(work/detail-pane.js) */}))].filter(f => f.name);
               const highlights = body && typeof R.mailHighlights === 'function' ? R.mailHighlights(body).slice(0, 3) : [];
               const deadlines = body && typeof R.extractAllDeadlines === 'function' ? R.extractAllDeadlines(body, new Date()).slice(0, 3).map(d => ({date: d.date, dday: d.dday})) : [];
               const amounts = body && typeof R.cuAmounts === 'function' ? R.cuAmounts(body).slice(0, 2).map(a => ({won: a.won, label: a.label || ''})) : [];

@@ -15,18 +15,18 @@
 | **work** | 48 | 2 | 4 | 4 | 1 |  | · | 6 | 1 |  |  |
 | **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 1 |  |
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |
-| **chat** | 42 | 5 | 12 | 9 | 4 | 2 | 18 | 7 | 3 | · |  |
+| **chat** | 42 | 5 | 12 | 9 | 4 | 2 | 19 | 7 | 3 | · |  |
 | **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 14 | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 319: 다른 영역 187, 같은 영역 다른 파일 99, 같은 파일 17, 조각 밖 16.
+전체 321: 다른 영역 188, 같은 영역 다른 파일 100, 같은 파일 17, 조각 밖 16.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 50 | 26 | 15 | 2 | 7 |
+| core | 51 | 26 | 16 | 2 | 7 |
 | home | 21 | 16 | 4 | 0 | 1 |
 | todo | 39 | 22 | 16 | 0 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
@@ -35,7 +35,7 @@
 | work | 22 | 7 | 5 | 5 | 5 |
 | drafting | 16 | 6 | 7 | 3 | 0 |
 | safety | 7 | 6 | 0 | 1 | 0 |
-| chat | 74 | 43 | 26 | 5 | 0 |
+| chat | 75 | 44 | 26 | 5 | 0 |
 | settings | 25 | 21 | 2 | 0 | 2 |
 
 ## 뼈대(core)가 기능 영역을 부르는 곳 (129)
@@ -315,7 +315,7 @@
 
 ### work: 결재·메일·문서: 목록, 처리 창, 메일 쓰기, 접수 준비, 통합검색, 알림·사람 찾기
 
-공개 이름 47개.
+공개 이름 48개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -349,6 +349,7 @@
 | `openUrl` | work/detail-pane.js | attendance, chat, core, drafting, schedule, todo |
 | `openWindow` | work/detail-pane.js | core, todo |
 | `paneInfo` | work/detail-pane.js | todo |
+| `paneUrlSafe` | work/detail-pane.js | chat |
 | `PEOPLE` | work/notifications-people.js | core |
 | `peopleFilterRows` | work/notifications-people.js | core |
 | `peopleSearch` | work/notifications-people.js | core |
