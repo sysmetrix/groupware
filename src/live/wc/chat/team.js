@@ -127,7 +127,7 @@
           if (run.stopped()) return f;
           if (!names.includes(call.name)) { resp.push({functionResponse: {name: call.name, response: {result: {ok: false, text: '이 담당이 쓸 수 없는 도구입니다.'}}}}); continue; }
           const ck = R.chatCallKey(call.name, call.args), dup = run.done.get(ck);
-          const res = dup || await chatExec(call.name, call.args, ai, {userText: text, viaAi: true});
+          const res = dup || await chatExec(call.name, call.args, ai, {userText: text, viaAi: true, auto: !!run.auto});
           if (!dup) run.done.set(ck, res);
           if (run.stopped()) return f;
           const safe = res.ok && CHAT_LLM_SUMMARY.has(call.name) && typeof res.llm === 'string';
@@ -153,8 +153,9 @@
 
   // ---------- 팀 실행 ----------
   // 어떻게 끝나든(답·되묻기·중지·오류) 진행 기록을 닫고, 동시에 돈 담당들이 남긴 대화 맥락(순번 목록·이어 말 슬롯)을 비운다(끝난 순서에 따라 엉뚱한 항목을 가리키지 않게).
-  async function chatRunTeam(text, ai, runSeq) {
-    try { await teamRun(text, ai, runSeq); }
+  // opts.plan: 정해 둔 계획(화면별 점검, 조정 담당 생략). opts.auto: 자동화가 부른 실행(조회만, 실행·화면 이동 도구 막음).
+  async function chatRunTeam(text, ai, runSeq, opts = {}) {
+    try { await teamRun(text, ai, runSeq, opts || {}); }
     finally {
       const t = ai.team;
       if (t) { if (!t.endedAt) t.endedAt = Date.now(); for (const s of t.steps) if (s.state === 'run') { s.state = 'skip'; s.note = s.note || '중지됨'; } }
@@ -163,28 +164,29 @@
       chatRefresh();
     }
   }
-  async function teamRun(text, ai, runSeq) {
+  async function teamRun(text, ai, runSeq, opts = {}) {
     const st = chatState(), owner = S.userKey, ctl = new AbortController();
     st.abort = ctl;
     const cfg = agentTeamCfg(), connected = (typeof aiConnected === 'function' ? aiConnected() : []).map(x => x.id);
     if (!connected.length) throw Object.assign(new Error('no-ai'), {status: 401, kind: 'key'});
     const trace = {steps: [], calls: 0, startedAt: Date.now(), endedAt: 0, goal: ''};
     ai.team = trace;
-    const run = {cfg, connected, ctl, trace, calls: 0, done: new Map(), stopped: () => S.chat !== st || st.stopped || st.seq !== runSeq || S.userKey !== owner};
+    const run = {cfg, connected, ctl, trace, calls: 0, done: new Map(), auto: !!opts.auto, stopped: () => S.chat !== st || st.stopped || st.seq !== runSeq || S.userKey !== owner};
     const finish = () => { trace.endedAt = Date.now(); chatRefresh(); };
     // ① 조정 담당: 계획
     const plan0 = {role: 'plan', label: '조정 담당', state: 'run', note: '', t0: Date.now()};
     trace.steps.push(plan0); chatRefresh();
     const prev = [...st.msgs].reverse().find(m => m !== ai && m.role === 'ai' && m.state === 'done' && m.historySafe === true && m.text && typeof chatHistoryCurrent === 'function' && chatHistoryCurrent(m.at));
-    let plan = null, lastErr = null;
-    try { plan = R.teamParsePlan(teamText(await teamLlm('plan', teamJsonBody(R.teamPlannerSystem(chatNowStr()), R.teamPlannerUser(text, prev ? (prev.historyText || prev.text) : ''), 500), run, plan0))); }
+    let plan = opts.plan && Array.isArray(opts.plan.steps) && opts.plan.steps.length ? opts.plan : null, lastErr = null;
+    if (plan) plan0.note = '정해 둔 계획';
+    else try { plan = R.teamParsePlan(teamText(await teamLlm('plan', teamJsonBody(R.teamPlannerSystem(chatNowStr()), R.teamPlannerUser(text, prev ? (prev.historyText || prev.text) : ''), 500), run, plan0))); }
     catch (e) { if (e && (e.aborted || e.name === 'AbortError')) throw e; lastErr = e; }
     if (run.stopped()) return;
     if (!plan) { plan = R.teamFallbackPlan(text); plan0.note = lastErr ? 'AI 계획 실패 → 낱말로 담당 선택' : '계획을 읽지 못해 낱말로 담당 선택'; }
     plan0.state = 'ok'; plan0.ms = Date.now() - plan0.t0;
     trace.goal = plan.goal || '';
     if (plan.ask) { ai.text = plan.ask; ai.historySafe = false; finish(); return; }
-    if (!plan.fallback) plan0.note = [plan0.note, plan.steps.map(s => (R.teamAgent(s.agent) || {}).name || s.agent).join(' · ')].filter(Boolean).join(' · ');
+    if (!plan.fallback && !plan.fixed) plan0.note = [plan0.note, plan.steps.map(s => (R.teamAgent(s.agent) || {}).name || s.agent).join(' · ')].filter(Boolean).join(' · ');
     chatRefresh();
     // ② 전문 담당: 동시에 조회
     const findings = await Promise.all(plan.steps.map(s => teamWorker(s, text, ai, run)));
@@ -257,3 +259,136 @@
     const head = run ? `에이전트 팀이 일하는 중 · AI 호출 ${t.calls || 0}회` : `에이전트 팀 · ${R.teamTraceSummary(t)}`;
     return `<details class="ch-team"${run ? ' open' : ''}><summary>${esc(head)}</summary>${t.goal ? `<div class="muted ch-team-goal">목표: ${esc(t.goal)}</div>` : ''}<ol>${rows}</ol></details>`;
   }
+
+  // ---------- v1.80.0 화면별 'AI 팀 점검' ----------
+  // 핵심 화면 머리(pgh)에 붙는 단추. AI가 연결돼 있고 에이전트 팀을 끄지 않았을 때만 보인다.
+  function teamAreaBtn(area) {
+    if (!area || !R.TEAM_AREAS || !R.TEAM_AREAS[area]) return '';
+    if (typeof aiReady !== 'function' || !aiReady() || agentTeamCfg().mode === 'off') return '';
+    return `<button class="btn sm" data-act="teamArea" data-v="${esc(area)}" title="${esc(R.TEAM_AREAS[area].label)} 화면을 AI 에이전트 팀이 점검합니다(조회만, 외부 AI 사용)">AI 팀 점검</button>`;
+  }
+  // 점검은 비서 대화 기록에 남기고(이어 묻기 가능), 진행과 답은 덮개 창에서 바로 보인다.
+  let teamAreaAgreed = '';
+  async function teamAreaCheck(area) {
+    const a = R.TEAM_AREAS && R.TEAM_AREAS[area];
+    if (!a) return;
+    if (typeof aiReady !== 'function' || !aiReady()) { if (typeof aiSetup === 'function') aiSetup('AI 팀 점검은 AI를 연결해야 쓸 수 있습니다.'); return; }
+    if (agentTeamCfg().mode === 'off') { toast('설정 > 비서·AI에서 에이전트 팀이 꺼져 있습니다.'); return; }
+    const st = chatState();
+    if (st.busy) { toast('비서가 다른 답을 만드는 중입니다. 끝난 뒤 다시 눌러 주세요.'); return; }
+    const owner = S.userKey;
+    // 처음 한 번(이 화면을 연 동안) 무엇을 어디로 보내는지 묻는다. 메일·문서 본문은 보내지 않는다(본문 전송 도구는 팀에 없음).
+    if (teamAreaAgreed !== owner) {
+      const go = typeof askConfirm === 'function' ? await askConfirm('AI 팀 점검', `${a.label} 화면 점검 질문과 담당들이 조회한 요약을 ${typeof aiRecipient === 'function' ? aiRecipient() : '연결한 AI'}로 보냅니다. 메일·문서 본문은 보내지 않고, 신청·예약은 하지 않습니다. 이 창을 연 동안 다시 묻지 않습니다.`, '점검 시작') : true;
+      if (!go || S.userKey !== owner) return;
+      if (chatState().busy) { toast('비서가 다른 답을 만드는 중입니다. 끝난 뒤 다시 눌러 주세요.'); return; }
+      teamAreaAgreed = owner;
+    }
+    st.busy = true; st.stopped = false;
+    const runSeq = ++st.seq;
+    chatPush('user', a.question, {area: a.label});
+    const ai = chatPush('ai', '', {state: 'pending'});
+    st.activeReply = ai;
+    S.paletteOpen = true;
+    const shell = body => `<div class="modal" data-act="closeOverlay"><div class="dlg team-area" data-stop="1" role="dialog" aria-label="AI 팀 점검 · ${esc(a.label)}" style="width:min(820px,96vw);padding:22px 24px;max-height:90vh;overflow:auto"><button class="btn icon ghost x" data-act="closeOverlay" aria-label="닫기">${typeof ic === 'function' ? ic('x') : '×'}</button><h2 style="margin:0 0 4px;font-size:18px">AI 팀 점검 · ${esc(a.label)}</h2><div class="muted" style="font-size:12px;margin-bottom:10px">조회만 합니다. 신청·예약은 확인 카드를 눌러야 진행됩니다. 질문과 조회 요약이 연결한 AI로 갑니다.</div><div class="ch team-area-body">${body}</div><div class="acts"><button class="btn sm" data-act="openChatHome">대화창에서 이어 묻기</button><button class="btn sm ghost" data-act="closeOverlay">닫기</button></div></div></div>`;
+    const ov = () => (typeof $ === 'function' ? $('#overlay') : null);
+    // 덮개는 내용이 바뀔 때만 다시 그린다(확인 카드를 누르는 중에 단추가 바뀌지 않게). 사용자가 닫거나 다른 창을 열면 그리지 않는다.
+    // 끝난 뒤에도 덮개가 열려 있는 동안은 확인 카드 결과를 반영한다.
+    let ours = true, last = '';
+    const paint = () => {
+      const o = ov(); if (!o || !ours) return;
+      if (last && !o.querySelector('.team-area')) { ours = false; clearInterval(tick); return; }
+      const html = shell(typeof chatMsgHtml === 'function' ? chatMsgHtml(ai) : esc(ai.text || ''));
+      if (html !== last) { last = html; o.innerHTML = html; }
+    };
+    const tick = setInterval(paint, 600);
+    paint();
+    try { await chatRunTeam(a.question, ai, runSeq, {plan: R.teamAreaPlan(area)}); }
+    catch (e) {
+      if (!(e && (e.aborted || e.name === 'AbortError')) && S.userKey === owner) { logError('teamArea', String(e && e.message || e)); ai.text = ai.text || R.chatErrorMessage(e.status || 0, e.message || '', e.kind || ''); ai.state = 'error'; }
+    } finally {
+      if (S.userKey !== owner) { ours = false; clearInterval(tick); }
+      if (S.userKey === owner && S.chat === st) {
+        if (ai.state === 'pending') ai.state = 'done';
+        if (!ai.text && !ai.cards.length) ai.text = '결과가 없습니다.';
+        if (st.seq === runSeq) { st.busy = false; st.abort = null; st.activeReply = null; }
+        chatSave(); chatRefresh(true);
+        paint();
+      }
+    }
+  }
+
+  // ---------- v1.80.0 메일·첨부 AI 정리: 기본 AI가 한도·장애면 다른 연결 회사로 ----------
+  // allow: 사용자가 동의 카드를 본 순간의 회사 목록(aiConsentIds). 그 목록 안에서만, 지금도 연결된 곳으로만 넘긴다.
+  // allow가 없으면(설정 '항상 허용' 등 새 회사에 대한 동의가 없는 경로) 넘기지 않는다. 키 거절·안전 필터·중지도 넘기지 않는다.
+  async function chatGeminiAny(body, ctl, allow = null) {
+    try { return await chatGemini(body, ctl); }
+    catch (e) {
+      if (!e || e.aborted || e.name === 'AbortError' || ctl.signal.aborted || !['quota', 'server', 'net', 'model'].includes(e.kind)) throw e;
+      const ok = Array.isArray(allow) ? allow : [];
+      const con = (typeof aiConnected === 'function' ? aiConnected() : []).filter((x, i) => i === 0 || ok.includes(x.id));
+      if (con.length < 2 || typeof aiCall !== 'function') throw e;
+      let last = e;
+      for (const x of con.slice(1)) {
+        for (const model of (await teamModels(x.id, 'fast')).slice(0, 2)) {
+          if (ctl.signal.aborted) throw Object.assign(new Error('abort'), {name: 'AbortError', aborted: true});
+          try { const j = await aiCall(x.id, model, body, {signal: ctl.signal, timeoutMs: 30000}); chatState().model = model; return j; }
+          catch (e2) { last = Object.assign(e2 || new Error('error'), {kind: (e2 && e2.status === 429) ? 'quota' : (e2 && e2.status >= 500) ? 'server' : (e2 && e2.kind) || 'net'}); chatSetCool(model, x.id !== 'gemini' && e2 && e2.status === 429 ? 60000 : R.chatCooldownFor((e2 && e2.status) || 0, (e2 && e2.message) || '')); if (e2 && (e2.status === 401 || e2.status === 403)) break; }
+        }
+      }
+      throw last;
+    }
+  }
+
+  // ---------- v1.80.0 기안 문장 작성·검토 ----------
+  // 기안 창(결과보고·운영계획)에서 사용자가 '보내고 쓰기/검토'를 누른 뒤에만 부른다. 결과는 창 안에 제안으로만 넣고, 기안 반영·임시저장 규칙은 그대로다.
+  // opts.allow: 창 안 동의를 본 순간의 회사 목록, opts.owner: 그때의 계정. 계정이 바뀌면 다음 호출을 보내지 않는다.
+  function teamDraftRunCtx(maxCalls = 4, opts = {}) {
+    const now = (typeof aiConnected === 'function' ? aiConnected() : []).map(x => x.id);
+    const connected = Array.isArray(opts.allow) ? now.filter(id => opts.allow.includes(id)) : now;
+    const cfg = {...agentTeamCfg(), maxCalls}, owner = opts.owner !== undefined ? opts.owner : S.userKey;
+    const ctl = new AbortController(), trace = {steps: [], calls: 0, startedAt: Date.now(), endedAt: 0};
+    return {cfg, connected, ctl, trace, calls: 0, done: new Map(), stopped: () => S.userKey !== owner};
+  }
+  /** 결과보고 '주요 성과·특이사항' 초안: 정리 담당이 쓰고 검토 담당이 실적과 대조한다. facts: [[항목, 값], ...] */
+  async function teamDraftResult(title, facts, opts = {}) {
+    const run = teamDraftRunCtx(4, opts);
+    if (!run.connected.length) return {ok: false, text: 'AI가 연결되어 있지 않습니다.'};
+    const ws = {role: 'write', label: '정리 담당', state: 'run'}, cs = {role: 'check', label: '검토 담당', state: 'run'};
+    run.trace.steps.push(ws);
+    let draft = '', issues = [];
+    try {
+      draft = R.teamDraftLines(teamText(await teamLlm('write', R.chatBuildRequest({system: R.TEAM_DRAFT_WRITER_SYSTEM, contents: [{role: 'user', parts: [{text: R.teamDraftResultPrompt(title, facts)}]}], maxTokens: 600}), run, ws)));
+      ws.state = draft ? 'ok' : 'err';
+    } catch (e) { ws.state = 'err'; logError('teamDraft', String(e && e.message || e)); return {ok: false, text: R.chatErrorMessage(e.status || 0, e.message || '', e.kind || ''), trace: run.trace}; }
+    if (!draft) return {ok: false, text: '초안을 만들지 못했습니다.', trace: run.trace};
+    if (run.stopped()) return {ok: false, text: '계정이 바뀌어 멈췄습니다.', trace: run.trace};
+    run.trace.steps.push(cs);
+    try {
+      const rv = R.teamParseReview(teamText(await teamLlm('check', teamJsonBody(R.TEAM_DRAFT_CHECK_SYSTEM, R.teamDraftCheckPrompt(title, facts, draft), 700), run, cs)));
+      if (rv && rv.verdict === 'fix' && rv.answer) draft = R.teamDraftLines(rv.answer);
+      issues = rv ? rv.issues : [];
+      cs.state = rv ? 'ok' : 'err'; cs.note = rv ? (rv.verdict === 'fix' ? '고침' : '실적과 맞음') : '검토 답을 읽지 못함';
+    } catch (e) { cs.state = 'err'; cs.note = '검토 실패'; }
+    const unknown = R.teamGroundCheck(draft, [title, ...facts.map(([k, v]) => k + ' ' + v)]);
+    run.trace.endedAt = Date.now();
+    if (typeof logActionRecord === 'function') { try { logActionRecord({command: 'AI 팀: 결과보고 문장 초안', type: 'AI', target: '', summary: '정리·검토 담당이 주요 성과 문장 초안을 만들었습니다(기안 반영은 사용자가 직접). ' + R.teamTraceSummary(run.trace), steps: R.teamTraceSteps(run.trace), verified: true}); } catch {} }
+    return {ok: true, text: draft, issues, unknown, trace: run.trace};
+  }
+  /** 운영·참가계획 본문 검토: 검토 담당이 고칠 점 목록만 돌려준다(본문은 바꾸지 않는다). */
+  async function teamDraftPlanReview(title, body, opts = {}) {
+    const run = teamDraftRunCtx(3, opts);
+    if (!run.connected.length) return {ok: false, text: 'AI가 연결되어 있지 않습니다.'};
+    const cs = {role: 'check', label: '검토 담당', state: 'run'};
+    run.trace.steps.push(cs);
+    const masked = typeof R.cuMaskBody === 'function' ? R.cuMaskBody(body, 6000) : R.chatSanitizeText(body, 6000);
+    try {
+      const rv = R.teamParsePlanReview(teamText(await teamLlm('check', teamJsonBody(R.TEAM_PLAN_REVIEW_SYSTEM, R.teamPlanReviewPrompt(title, masked, chatNowStr()), 1200), run, cs)));
+      cs.state = rv ? 'ok' : 'err'; run.trace.endedAt = Date.now();
+      if (!rv) return {ok: false, text: '검토 답을 읽지 못했습니다. 다시 시도해 주세요.', trace: run.trace};
+      if (typeof logActionRecord === 'function') { try { logActionRecord({command: 'AI 팀: 계획서 검토', type: 'AI', target: '', summary: `검토 담당이 고칠 점 ${rv.items.length}개를 제안했습니다(본문은 바꾸지 않음). ` + R.teamTraceSummary(run.trace), steps: R.teamTraceSteps(run.trace), verified: true}); } catch {} }
+      return {ok: true, items: rv.items, summary: rv.summary, trace: run.trace};
+    } catch (e) { cs.state = 'err'; logError('teamPlanReview', String(e && e.message || e)); return {ok: false, text: R.chatErrorMessage(e.status || 0, e.message || '', e.kind || ''), trace: run.trace}; }
+  }
+  /** 기안 창 안의 동의 문구: 무엇을 어디로 보내는지. */
+  const teamDraftConsentText = (what, allow = null) => `${what}을(를) ${typeof aiRecipient === 'function' ? aiRecipient(false, allow) : '외부 AI'}로 보냅니다. 이메일·전화·계좌·주민번호는 가리지만 완전하지 않습니다. 개인정보가 많으면 보내지 마세요.`;

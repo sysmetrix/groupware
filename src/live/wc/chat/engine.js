@@ -137,10 +137,12 @@
       }
     }
     let res;
+    if (ctx.auto) st.autoTool = (st.autoTool || 0) + 1; // 자동화 조회 중: 본문 '항상 허용'도 묻는 카드로만(understand.js cuMode)
     try {
-      res = await Promise.race([def.run(runArgs, {S, now: new Date(), userText: ctx.userText || '', viaAi: !!ctx.viaAi}), new Promise((_, rej) => setTimeout(() => rej(new Error('시간이 너무 오래 걸립니다')), 25000))]);
+      res = await Promise.race([def.run(runArgs, {S, now: new Date(), userText: ctx.userText || '', viaAi: !!ctx.viaAi, auto: !!ctx.auto}), new Promise((_, rej) => setTimeout(() => rej(new Error('시간이 너무 오래 걸립니다')), 25000))]);
       if (!res || typeof res !== 'object') res = {ok: false, text: '결과를 받지 못했습니다.'};
     } catch (e) { logError('chatTool.' + name, e.message); res = {ok: false, text: '처리하지 못했습니다: ' + String(e.message || e).slice(0, 100)}; }
+    finally { if (ctx.auto) st.autoTool = Math.max(0, (st.autoTool || 1) - 1); }
     if (S.userKey !== owner || S.chat !== st || st.seq !== seq || st.stopped) return {ok: false, text: '사용자가 바뀌어 이전 조회 결과를 버렸습니다.'};
     chip.state = res.ok ? 'ok' : 'err';
     if (typeof usageNote === 'function') usageNote(ctx.viaAi ? 'toolAi' : 'tool', name + (res.ok ? '' : ':err')); // 도구 이름과 성공 여부만 센다(core/usage.js)
@@ -380,6 +382,8 @@
     if (!text || st.busy) return;
     // opt.auto: 자동화가 대신 보낸 문장. 로컬 라우터의 조회 도구만 쓰고 외부 AI는 부르지 않는다.
     const auto = opt && opt.auto ? String(opt.auto).slice(0, 24) : '';
+    // v1.80.0: 자동화마다 켠 경우에만 에이전트 팀이 정리한다(외부 AI 사용, 조회만). AI 연결·팀 설정이 꺼져 있으면 지금처럼 로컬 조회.
+    const autoTeam = !!auto && opt.team === true && typeof chatRunTeam === 'function' && typeof agentTeamCfg === 'function' && agentTeamCfg().mode !== 'off' && chatMode().ready && allowed('aiAssistant');
     st.busy = true; st.stopped = false;
     const runSeq = ++st.seq, owner = S.userKey;
     chatPush('user', text, auto ? {auto} : {});
@@ -447,7 +451,7 @@
       const localSure = !!fx || it.tool === 'small_talk' || ((['plan_priorities', 'check_risks'].includes(it.tool) || (['get_weekly_summary', 'get_overview'].includes(it.tool) && /(문단|줄글)/.test(text))) && !/(문장|서술|표로|비교)/.test(text)) || (CHAT_LOCAL_FIRST.has(it.tool) && it.confidence >= 1 && ((it.args && it.args.compare) || it.tool === 'multi_read' || !/(?:그리고|그다음|동시에|함께|각각|비교|차이|이유|왜|설명|자세히|서술|문장으로|표로|문단|줄글)/.test(text)) && !/(?:방금|직전|앞서|위에)\s*(?:답|말|내용)?/.test(text));
       const preferAi = ready && it.tool !== 'get_leave_status' && !auto && !weekday && !proseCaps && !localSure && !(st.ctx && st.ctx.pendingSlot) && R.chatPreferGemini(text);
       // v1.79.0 에이전트 팀: 여러 분야·계획 질문은 팀이 나눠 처리한다(설정 '에이전트 팀'). 이어 말·지시어·두 가지 한 번에(multi_read)는 기존 길로.
-      const useTeam = ready && !auto && !weekday && !proseCaps && !fx && !(st.ctx && st.ctx.pendingSlot) && it.tool !== 'multi_read' && it.tool !== 'small_talk' && typeof chatRunTeam === 'function' && typeof teamWanted === 'function' && teamWanted(text, it, localSure);
+      const useTeam = autoTeam || ready && !auto && !weekday && !proseCaps && !fx && !(st.ctx && st.ctx.pendingSlot) && it.tool !== 'multi_read' && it.tool !== 'small_talk' && typeof chatRunTeam === 'function' && typeof teamWanted === 'function' && teamWanted(text, it, localSure);
       const known = !useTeam && !preferAi && it.tool && it.confidence >= (ready ? 0.9 : 0.6) && CHAT_TOOLS.has(it.tool);
       if (known) {
         const res = await chatExec(it.tool, it.args, ai, {userText: it.userText || text, viaAi: false, auto: !!auto});
@@ -466,16 +470,23 @@
           const def = CHAT_TOOLS.get(it.tool);
           if (ready && res.ok && def.kind !== 'act' && CHAT_COMPOSE.has(it.tool) && !st.stopped && (res.cards || []).length + (res.text || '').length > 30 && chatAvailable(await chatModelList()).length && st.seq === runSeq) await chatCompose(text, res, ai, runSeq);
         }
-      } else if (!auto && R.chatNotDoing(text)) {
+      } else if (!auto && !autoTeam && R.chatNotDoing(text)) {
         // 대신 하지 않는 일(상신·결재 승인·삭제, 남의 근무시간)은 AI에 넘기지 않고 그 자리에서 알린다.
         st.ctx.lastRead = null;
         ai.text = R.chatNotDoing(text);
-      } else if (ready && (useTeam || chatAvailable(await chatModelList()).length) && st.seq === runSeq) {
+      } else if ((ready || autoTeam) && (useTeam || chatAvailable(await chatModelList()).length) && st.seq === runSeq) {
         st.ctx.lastRead = null;
-        try { if (useTeam) await chatRunTeam(text, ai, runSeq); else await chatRunAi(text, ai, runSeq); }
+        try { if (useTeam) await chatRunTeam(text, ai, runSeq, autoTeam ? {auto: true} : {}); else await chatRunAi(text, ai, runSeq); if (autoTeam) ai.autoOutcome = ai.text ? 'result' : 'failed'; }
         catch (e) {
           if (S.chat !== st || st.stopped || st.seq !== runSeq) ai.text = ai.text || '중지했습니다.';
-          else {
+          else if (autoTeam && it.tool && CHAT_TOOLS.has(it.tool)) {
+            // 자동화 팀 정리가 실패하면(한도 등) 예전처럼 로컬 조회 결과를 남긴다.
+            logError('autoTeam', String(e && e.message || e));
+            const res = await chatExec(it.tool, it.args, ai, {userText: text, viaAi: false, auto: true});
+            ai.text = (res.text || '') + '\n\n(AI 팀 정리를 하지 못해 기본 조회 결과만 보여 드립니다.)';
+            if (res.ok && res.data && Number.isInteger(res.data.count)) ai.autoCount = res.data.count;
+            ai.autoOutcome = res.ok ? 'result' : 'failed';
+          } else {
             logError('chatAi', e.message);
             if (!ai.text) { ai.text = CHAT_HELP; if (e.kind === 'key') ai.cards.push({type: 'setup', reason: '저장된 AI 키가 거절되었습니다. 다시 연결해 주세요.'}); else if (!e.cooled) ai.cards.push({type: 'note', tone: 'warn', text: R.chatErrorMessage(e.status || 0, e.message, e.kind || '')}); }
           }

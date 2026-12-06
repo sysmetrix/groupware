@@ -192,9 +192,10 @@
           + binderChips
           + `</div>`
           + `<div class="pl-preview">`
-          + `<div class="pl-prev-bar"><div class="pl-prev-title"><span class="pl-lbl">기안 본문 미리보기 · 직접 수정</span><span class="pl-badge muted" id="plBodyStats">${lines.length}줄${hangCnt ? ` · 내어쓰기 ${hangCnt}줄` : ''}</span></div><div class="pl-prev-acts"><button type="button" class="btn sm ghost" data-pl-act="format">서식 정리</button><button type="button" class="btn sm ghost" data-pl-act="rebuild">참고 계획서로 다시 채우기</button></div></div>`
+          + `<div class="pl-prev-bar"><div class="pl-prev-title"><span class="pl-lbl">기안 본문 미리보기 · 직접 수정</span><span class="pl-badge muted" id="plBodyStats">${lines.length}줄${hangCnt ? ` · 내어쓰기 ${hangCnt}줄` : ''}</span></div><div class="pl-prev-acts"><button type="button" class="btn sm ghost" data-pl-act="format">서식 정리</button><button type="button" class="btn sm ghost" data-pl-act="rebuild">참고 계획서로 다시 채우기</button>${typeof teamDraftPlanReview === 'function' && typeof aiReady === 'function' && aiReady() ? '<button type="button" class="btn sm ghost" data-pl-act="aiReview">AI 팀 검토</button>' : ''}</div></div>`
           + (st.hintNote && !st.bodyTouched ? `<div class="muted" id="plHint" role="status" style="font-size:12.5px;margin:4px 0 6px">${esc(st.hintNote)}</div>` : '')
           + `<div class="pl-paper"><textarea class="pl-textarea" id="plBody" spellcheck="false">${esc(st.bodyText)}</textarea></div>`
+          + (st.ai && st.ai.phase ? `<div class="pl-ai" role="status">${st.ai.phase === 'ask' ? `<p>${esc(typeof teamDraftConsentText === 'function' ? teamDraftConsentText('기안 제목과 본문(앞 6,000자)', st.ai.allow) : '기안 제목과 본문을 외부 AI로 보냅니다.')}</p><div class="acts"><button type="button" class="btn sm primary" data-pl-act="aiGo">보내고 검토</button><button type="button" class="btn sm ghost" data-pl-act="aiNo">취소</button></div>` : st.ai.phase === 'busy' ? '<p class="muted"><span class="spin"></span> 검토 담당이 본문을 확인하는 중…</p>' : st.ai.phase === 'err' ? `<p class="pl-ai-err">${esc(st.ai.text || '검토하지 못했습니다.')}</p><button type="button" class="btn sm ghost" data-pl-act="aiNo">닫기</button>` : `<p><b>AI 팀 검토</b> · ${st.ai.items.length ? `고칠 점 ${st.ai.items.length}개` : '고칠 점을 찾지 못했습니다'}${st.ai.summary ? ' · ' + esc(st.ai.summary) : ''}</p>${st.ai.items.length ? `<ol class="pl-ai-list">${st.ai.items.map(x => `<li>${x.where ? `<b>${esc(x.where)}</b> · ` : ''}${esc(x.problem)}${x.fix ? `<div class="muted">→ ${esc(x.fix)}</div>` : ''}</li>`).join('')}</ol>` : ''}<div class="muted" style="font-size:12px">본문은 바꾸지 않았습니다. 필요한 곳만 직접 고쳐 주세요. AI 검토는 틀릴 수 있습니다.</div><button type="button" class="btn sm ghost" data-pl-act="aiNo">닫기</button>`}</div>` : '')
           + `<div class="pl-prev-foot">긴 항목(가. 나. …)은 기안 반영 시 한글 96pt 내어쓰기·왼쪽 정렬이 자동 적용됩니다.</div>`
           + `</div>`
           + `</div>`
@@ -266,6 +267,22 @@
             if (act === 'binder') { st.binder = b.dataset.v || ''; st.binderSrc = st.binder ? 'manual' : ''; paint(); return; }
             if (act === 'format') { st.bodyText = planFormatBody(bodyEl ? bodyEl.value : st.bodyText); st.bodyTouched = true; paint(); return; }
             if (act === 'rebuild') { st.bodyTouched = false; const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; paint(); return; }
+            // v1.80.0 AI 팀 검토: 창 안에서 동의 → 검토 담당의 고칠 점 목록(본문은 그대로)
+            if (act === 'aiReview') { st.ai = {phase: 'ask', allow: typeof aiConsentIds === 'function' ? aiConsentIds() : null, owner: S.userKey}; paint(); return; }
+            if (act === 'aiNo') { st.ai = null; paint(); return; }
+            if (act === 'aiGo') {
+              if (typeof teamDraftPlanReview !== 'function') return;
+              const t0 = (titleEl ? titleEl.value : st.title).trim(), b0 = (bodyEl ? bodyEl.value : st.bodyText).trim();
+              if (!b0) { st.ai = {phase: 'err', text: '검토할 본문이 없습니다.'}; paint(); return; }
+              const consent = st.ai && st.ai.phase === 'ask' ? st.ai : null;
+              if (!consent) return;
+              const tok = {}; st.ai = {phase: 'busy', tok}; paint();
+              const r = await teamDraftPlanReview(t0, b0, {allow: consent.allow, owner: consent.owner});
+              // 창을 닫았거나(다시 연 창은 다른 상태), 계정이 바뀌었거나, 더 새 요청이 있으면 버린다.
+              if (settled || !st.ai || st.ai.tok !== tok || S.userKey !== consent.owner) return;
+              st.ai = r.ok ? {phase: 'done', items: r.items, summary: r.summary} : {phase: 'err', text: r.text};
+              paint(); return;
+            }
           });
           dlg.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); submit(); } });
         }

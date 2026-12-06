@@ -159,10 +159,17 @@
     store.del('aiMore'); if (Object.keys(keep).length) store.set('aiMore', keep);
   }
   /** 동의 카드의 '받는 곳': 실제로 본문이 갈 기본 AI. short면 회사 짧은 이름. */
-  function aiRecipient(short = false) {
-    const p = (aiConnected()[0] || {}).id || 'gemini';
-    return short ? ((R.AI_PROVIDER_SHORT && R.AI_PROVIDER_SHORT[p]) || 'Gemini') : ((R.AI_PROVIDER_LABEL && R.AI_PROVIDER_LABEL[p]) || 'Google Gemini') + ' (외부)';
+  // ids: 동의를 받는 순간의 회사 목록(aiConsentIds). 없으면 지금 연결된 목록. 맨 앞이 기본 AI, 나머지는 한도·장애 때만.
+  function aiRecipient(short = false, ids = null) {
+    const list = Array.isArray(ids) && ids.length ? ids : aiConnected().map(x => x.id);
+    const p = list[0] || 'gemini';
+    const lab = id => (R.AI_PROVIDER_LABEL && R.AI_PROVIDER_LABEL[id]) || id, sh = id => (R.AI_PROVIDER_SHORT && R.AI_PROVIDER_SHORT[id]) || id;
+    if (short) return list.map(sh).join('·') || 'Gemini';
+    const more = list.slice(1).map(lab);
+    return lab(p) + (more.length ? ` (외부, 한도·장애 시 ${more.join('·')})` : ' (외부)');
   }
+  /** 동의를 받는 순간의 회사 목록(본문 전송은 이 목록 밖으로 넘기지 않는다). */
+  const aiConsentIds = () => aiConnected().map(x => x.id);
   // 오류 문구에 키 모양이 섞여 화면·기록으로 가지 않게 가린다.
   const aiScrub = s => String(s || '').replace(/\b(?:AIza|AQ\.)[A-Za-z0-9_.-]{10,}/g, '[가림]').replace(/\bsk-[A-Za-z0-9_*-]{6,}/g, '[가림]');
   /** 연결된 회사 목록 [{id, model, primary}] — 기본 AI가 맨 앞. 관리자 AI 주소를 쓰면 Gemini만. */

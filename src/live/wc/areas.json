@@ -242,7 +242,10 @@
         "CHAT_TOOLS",
         "aiAsk",
         "aiConnected",
+        "aiConsentIds",
         "aiOnUserSwitch",
+        "aiReady",
+        "aiRecipient",
         "aiSaveKey",
         "aiSessKey",
         "aiStatusLine",
@@ -266,7 +269,11 @@
         "logActionRecord",
         "openAi",
         "openCommandConsole",
-        "parseKoreanDate"
+        "parseKoreanDate",
+        "teamAreaBtn",
+        "teamDraftConsentText",
+        "teamDraftPlanReview",
+        "teamDraftResult"
       ]
     },
     "settings": {

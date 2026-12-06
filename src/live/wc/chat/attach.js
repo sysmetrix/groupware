@@ -9,12 +9,12 @@
   // ---------- 그림·스캔 첨부를 AI로 읽기 (v0.90.0) ----------
   // 글자가 없는 첨부(그림·스캔 PDF)는 쪽 그림(최대 4장)을 Gemini로 보내 읽는다. 그림 속 이름·연락처는 가릴 수 없으므로 설정과 관계없이 매번 묻는다.
   function cuVisionCard(items, title) {
-    const list = items.slice(0, 4);
+    const list = items.slice(0, 4), allow = typeof aiConsentIds === 'function' ? aiConsentIds() : null;
     return {type: 'confirm', title: 'AI로 그림·스캔 첨부 읽기', risk: 'high',
-      rows: [['대상', list.map(i => i.name).join(', ')], ['보내는 내용', `첨부 쪽 그림 최대 4장(파일당 첫 쪽부터)`], ['받는 곳', typeof aiRecipient === 'function' ? aiRecipient() : 'Google Gemini (외부)'], ['주의', '그림 속 이름·전화번호·주소는 가려지지 않고 그대로 갑니다. 개인정보가 담긴 그림이면 보내지 마세요']],
-      confirmLabel: '그림 보내 읽기', cancelLabel: '그만두기', onConfirm: async () => cuVisionRun(list, title)};
+      rows: [['대상', list.map(i => i.name).join(', ')], ['보내는 내용', `첨부 쪽 그림 최대 4장(파일당 첫 쪽부터)`], ['받는 곳', typeof aiRecipient === 'function' ? aiRecipient(false, allow) : 'Google Gemini (외부)'], ['주의', '그림 속 이름·전화번호·주소는 가려지지 않고 그대로 갑니다. 개인정보가 담긴 그림이면 보내지 마세요']],
+      confirmLabel: '그림 보내 읽기', cancelLabel: '그만두기', onConfirm: async () => cuVisionRun(list, title, allow)};
   }
-  async function cuVisionRun(items, title) {
+  async function cuVisionRun(items, title, allow = null) {
     if (!cuAiOk()) return {ok: false, text: 'AI가 연결되어 있지 않거나 설정에서 꺼져 있습니다.'};
     const imgs = [], names = [], fails = [];
     for (const it of items) {
@@ -29,7 +29,7 @@
     let raw;
     try {
       const body = {systemInstruction: {parts: [{text: R.CU_IMAGE_SYSTEM}]}, contents: [{role: 'user', parts: [{text: R.cuImageUserPrompt(names, today(), R.cuMaskBody(title || '', 120))}, ...imgs.map(g => ({inlineData: {mimeType: g.mime, data: g.data}}))]}], generationConfig: {temperature: 0.1, maxOutputTokens: 2048, responseMimeType: 'application/json'}};
-      const j = await chatGemini(body, new AbortController());
+      const j = typeof chatGeminiAny === 'function' ? await chatGeminiAny(body, new AbortController(), allow) : await chatGemini(body, new AbortController());
       raw = ((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || '').join('');
     } catch (e) { logError('cu.vision.ai', e.message); return {ok: false, text: '그림을 AI로 읽지 못했습니다: ' + cuAiErr(e)}; }
     const ai = R.cuParseImageAi(raw);

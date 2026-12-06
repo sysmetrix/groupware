@@ -37,7 +37,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1460KB(v1.49.0, 2026-12-03, 사용자 승인): #184(1455KB) + v1.49.0 버튼 체계 통일·ⓘ 말풍선·근태 달력 보강(+3KB) 반영.
 // 1480KB(R2, 2026-12-06, 내림): typeof 가드 접기·긴 글자 묶어 압축으로 1514KB→1457KB. 기능 추가 여유 약 23KB를 남기고 낮췄다. 올릴 때는 이유와 날짜를 위에 적는다.
 // 1520KB(v1.79.0, 2026-12-07, 1480KB에서 상향: 에이전트 팀(조정·전문·정리·검토 담당)과 ChatGPT 연결·여러 AI 회사 관리가 약 +35KB. 채팅 지연 로딩은 r1-chat-lazy-load.md대로 아직 보류).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1520 * 1024;
+// 1540KB(v1.80.0, 2026-12-07, 1520KB에서 상향: 사용자가 고른 '다른 영역으로 확장' 4가지 — 화면별 AI 팀 점검, 메일·첨부 AI 정리 회사 넘김, 자동화 팀 정리, 기안 문장 작성·검토 — 약 +15KB).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1540 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'agent-team.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";

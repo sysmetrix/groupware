@@ -41,9 +41,9 @@
   }
   const autoAdd = (data, owner = currentKey) => autoChange(owner, () => autoAddLocked(data));
   // 호출자는 계정 잠금을 보유해야 한다. 실행 중에는 잠금을 다시 요청하지 않는다.
-  function autoAddLocked({name = '', prompt = '', time = '', days = [], quiet = false, skipOff = true, notify = true} = {}) {
+  function autoAddLocked({name = '', prompt = '', time = '', days = [], quiet = false, skipOff = true, notify = true, team = false} = {}) {
     if (!autoOwner(currentKey)) return {ok: false, text: '로그인 계정이 변경되어 저장하지 않았습니다.'};
-    const rule = {id: 'au' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: String(name || prompt).replace(/\s+/g, ' ').trim().slice(0, 24), prompt: String(prompt).replace(/\s+/g, ' ').trim().slice(0, 120), time: String(time), days: [...new Set((Array.isArray(days) ? days : []).map(Number))].sort((a, b) => a - b), on: true, last: '', lastAt: 0, made: Date.now(), ...(quiet === true ? {quiet: true} : {}), ...(skipOff === false ? {skipOff: false} : {}), ...(notify === false ? {notify: false} : {})};
+    const rule = {id: 'au' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: String(name || prompt).replace(/\s+/g, ' ').trim().slice(0, 24), prompt: String(prompt).replace(/\s+/g, ' ').trim().slice(0, 120), time: String(time), days: [...new Set((Array.isArray(days) ? days : []).map(Number))].sort((a, b) => a - b), on: true, last: '', lastAt: 0, made: Date.now(), ...(quiet === true ? {quiet: true} : {}), ...(skipOff === false ? {skipOff: false} : {}), ...(notify === false ? {notify: false} : {}), ...(team === true ? {team: true} : {})};
     if (!autoValid(rule)) return {ok: false, text: '실행 시각이나 요일을 알아보지 못했습니다.'};
     const chk = autoCheckPrompt(rule.prompt);
     if (!chk.ok) return {ok: false, text: chk.why};
@@ -113,7 +113,7 @@
         if (autoSave(latest) === false) { logError('auto.save', '실행 기록 저장 실패'); return; }
         let promise;
         try {
-          promise = chatSend(cur.prompt, {auto: cur.name || '자동화'});
+          promise = chatSend(cur.prompt, {auto: cur.name || '자동화', team: cur.team === true});
           if (!chatState().busy) throw new Error('대화 실행을 시작하지 못함');
         } catch (e) {
           // 실제 시작 전의 확실한 실패만 되돌린다. 다른 탭의 변경은 보존한다.
@@ -127,7 +127,8 @@
         await promise;
         if (autoOwner(owner)) {
           const reply = chatState().msgs.at(-1), tools = reply && reply.role === 'ai' && Array.isArray(reply.tools) ? reply.tools : [];
-          const status = reply && reply.state === 'error' || tools.some(t => t.state === 'err') ? 'failed' : tools.length && tools.every(t => t.state === 'ok') ? 'result' : 'unknown';
+          // 팀 정리(v1.80.0)는 담당 한 명의 실패 칩으로 전체를 실패로 보지 않는다: 엔진이 적어 둔 결과(autoOutcome)를 먼저 쓴다.
+          const status = reply && (reply.autoOutcome === 'result' || reply.autoOutcome === 'failed') && reply.state !== 'error' ? reply.autoOutcome : reply && reply.state === 'error' || tools.some(t => t.state === 'err') ? 'failed' : tools.length && tools.every(t => t.state === 'ok') ? 'result' : 'unknown';
           // 알릴 내용이 없으면(조회 건수 0) 대화창에 올리지 않고 조용히 넘어간다. 수동 실행은 그대로 보여 준다.
           const quiet = !manual && cur.quiet === true && status === 'result' && reply && reply.autoCount === 0 && reply.state === 'done' && !(reply.cards || []).some(k => k && k.type === 'confirm');
           if (quiet) { const msgs = chatState().msgs, i = msgs.lastIndexOf(reply); if (i > 0 && msgs[i - 1] && msgs[i - 1].role === 'user' && msgs[i - 1].auto) msgs.splice(i - 1, 2); if (typeof chatSave === 'function') chatSave(); if (typeof chatRefresh === 'function') chatRefresh(); }
@@ -198,7 +199,7 @@
   HOME_ACTS.autoDup = (el, id) => {
     const r = autoList().find(x => x.id === id);
     if (!r || !autoOwner(currentKey)) return;
-    S.autoForm = {owner: currentKey, id: '', name: (r.name + ' (복사)').slice(0, 24), prompt: r.prompt, time: r.time, days: [...r.days], quiet: r.quiet === true, skipOff: r.skipOff !== false, notify: r.notify !== false, error: ''};
+    S.autoForm = {owner: currentKey, id: '', name: (r.name + ' (복사)').slice(0, 24), prompt: r.prompt, time: r.time, days: [...r.days], quiet: r.quiet === true, skipOff: r.skipOff !== false, notify: r.notify !== false, team: r.team === true, error: ''};
     S.autoManageOpen = true; autoCardRefresh(); $('#autoName')?.focus();
   };
   HOME_ACTS.autoToggleAll = async (el, v) => {
@@ -214,7 +215,7 @@
     toast(result.text); autoCardRefresh();
   };
   // 실행 기록은 충돌 대상이 아니다. 사용자가 편집하는 설정과 켜짐 상태만 비교한다.
-  const autoSignature = r => JSON.stringify([r.name, r.prompt, r.time, r.days, r.on !== false, r.quiet === true, r.skipOff !== false, r.notify !== false]);
+  const autoSignature = r => JSON.stringify([r.name, r.prompt, r.time, r.days, r.on !== false, r.quiet === true, r.skipOff !== false, r.notify !== false, r.team === true]);
   HOME_ACTS.autoDel = async (el, v) => {
     const owner = currentKey, r = autoList().find(x => x.id === v); if (!r || !autoOwner(owner)) return;
     const signature = autoSignature(r), josa = typeof R === 'object' && R && typeof R.cuJosa === 'function' ? R.cuJosa(String(r.name), '을를').slice(-1) : '을(를)';
@@ -240,7 +241,7 @@
     if (!f || f.owner !== currentKey || !autoOwner(f.owner)) return '';
     const chk = autoChkText(f.prompt);
     const chips = autoPresets().slice(0, 5).map(p => `<button type="button" class="auto-qchip" data-act="autoFillPreset" data-v="${esc(p.id)}">${esc(p.name)}</button>`).join('');
-    return `<div class="auto-form" role="group" aria-label="자동화 ${f.id ? '수정' : '추가'}"><div class="auto-form-h"><h4>자동화 ${f.id ? '수정' : '추가'}</h4><span class="auto-form-tz">한국 시간 기준</span></div><div class="auto-qchips">${chips}</div><label>이름<input id="autoName" maxlength="24" value="${esc(f.name)}" placeholder="예: 아침 브리핑"></label><label>실행할 조회 문장<input id="autoPrompt" maxlength="120" value="${esc(f.prompt)}" placeholder="예: 안 읽은 메일 보여줘"><small id="autoChk" class="auto-chk ${chk.cls}">${esc(chk.text)}</small></label><div class="auto-row"><label>실행 시각 (한국 시간)<input id="autoTime" type="time" value="${esc(f.time)}"></label><div class="auto-day-pre"><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="1,2,3,4,5">평일</button><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="0,1,2,3,4,5,6">매일</button><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="1">매주 월</button></div></div><fieldset><legend>반복 요일</legend><div class="auto-days">${['일','월','화','수','목','금','토'].map((day, i) => `<label class="${f.days.includes(i) ? 'on' : ''}"><input type="checkbox" name="autoDay" value="${i}" ${f.days.includes(i) ? 'checked' : ''}><span>${day}</span></label>`).join('')}</div></fieldset><fieldset class="auto-opts"><legend>실행 방식</legend><label class="auto-opt"><input type="checkbox" name="autoOpt" value="skipOff" ${f.skipOff !== false ? 'checked' : ''}><span>공휴일과 내 종일 휴가에는 건너뛰기</span></label><label class="auto-opt"><input type="checkbox" name="autoOpt" value="quiet" ${f.quiet ? 'checked' : ''}><span>알릴 내용이 없으면 대화창에 올리지 않기</span></label><label class="auto-opt"><input type="checkbox" name="autoOpt" value="notify" ${f.notify !== false ? 'checked' : ''}><span>끝나면 바탕화면 알림도 보내기 (설정에서 바탕화면 알림을 켠 경우)</span></label></fieldset><p>조회·브리핑만 실행합니다. 지난 시각은 다음 주기부터 실행합니다.</p><p id="autoError" role="alert">${esc(f.error || '')}</p><div class="auto-form-actions"><button type="button" class="auto-save ch-btn-chic" data-act="autoFormSave">저장</button><button type="button" class="auto-cancel" data-act="autoFormCancel">취소</button></div></div>`;
+    return `<div class="auto-form" role="group" aria-label="자동화 ${f.id ? '수정' : '추가'}"><div class="auto-form-h"><h4>자동화 ${f.id ? '수정' : '추가'}</h4><span class="auto-form-tz">한국 시간 기준</span></div><div class="auto-qchips">${chips}</div><label>이름<input id="autoName" maxlength="24" value="${esc(f.name)}" placeholder="예: 아침 브리핑"></label><label>실행할 조회 문장<input id="autoPrompt" maxlength="120" value="${esc(f.prompt)}" placeholder="예: 안 읽은 메일 보여줘"><small id="autoChk" class="auto-chk ${chk.cls}">${esc(chk.text)}</small></label><div class="auto-row"><label>실행 시각 (한국 시간)<input id="autoTime" type="time" value="${esc(f.time)}"></label><div class="auto-day-pre"><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="1,2,3,4,5">평일</button><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="0,1,2,3,4,5,6">매일</button><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="1">매주 월</button></div></div><fieldset><legend>반복 요일</legend><div class="auto-days">${['일','월','화','수','목','금','토'].map((day, i) => `<label class="${f.days.includes(i) ? 'on' : ''}"><input type="checkbox" name="autoDay" value="${i}" ${f.days.includes(i) ? 'checked' : ''}><span>${day}</span></label>`).join('')}</div></fieldset><fieldset class="auto-opts"><legend>실행 방식</legend><label class="auto-opt"><input type="checkbox" name="autoOpt" value="skipOff" ${f.skipOff !== false ? 'checked' : ''}><span>공휴일과 내 종일 휴가에는 건너뛰기</span></label><label class="auto-opt"><input type="checkbox" name="autoOpt" value="quiet" ${f.quiet ? 'checked' : ''}><span>알릴 내용이 없으면 대화창에 올리지 않기</span></label><label class="auto-opt"><input type="checkbox" name="autoOpt" value="notify" ${f.notify !== false ? 'checked' : ''}><span>끝나면 바탕화면 알림도 보내기 (설정에서 바탕화면 알림을 켠 경우)</span></label><label class="auto-opt"><input type="checkbox" name="autoOpt" value="team" ${f.team === true ? 'checked' : ''}><span>AI 에이전트 팀이 정리하기 (조회 요약을 연결한 외부 AI로 보냄 · AI 연결과 에이전트 팀이 켜져 있을 때만, 실패하면 기본 조회)</span></label></fieldset><p>조회·브리핑만 실행합니다. 지난 시각은 다음 주기부터 실행합니다.</p><p id="autoError" role="alert">${esc(f.error || '')}</p><div class="auto-form-actions"><button type="button" class="auto-save ch-btn-chic" data-act="autoFormSave">저장</button><button type="button" class="auto-cancel" data-act="autoFormCancel">취소</button></div></div>`;
   }
   function autoFormInput(t) {
     const f = S.autoForm; if (!f || !autoOwner(f.owner) || !t.closest('.auto-form')) return;
@@ -250,7 +251,7 @@
       const el = $('#autoChk'); if (el) { const c = autoChkText(f.prompt); el.textContent = c.text; el.className = 'auto-chk ' + c.cls; }
     }
     else if (t.id === 'autoTime') f.time = t.value;
-    else if (t.name === 'autoOpt') { if (t.value === 'skipOff' || t.value === 'quiet' || t.value === 'notify') f[t.value] = !!t.checked; }
+    else if (t.name === 'autoOpt') { if (t.value === 'skipOff' || t.value === 'quiet' || t.value === 'notify' || t.value === 'team') f[t.value] = !!t.checked; }
     else if (t.name === 'autoDay') { const day = Number(t.value); f.days = f.days.filter(x => x !== day); if (t.checked) f.days.push(day); f.days.sort((a,b) => a-b); if (t.parentElement && t.parentElement.classList) t.parentElement.classList.toggle('on', !!t.checked); }
     else return;
     f.error = '';
@@ -269,7 +270,7 @@
     autoCardRefresh();
   };
   HOME_ACTS.autoNew = () => { if (!autoOwner(currentKey)) return toast('로그인 계정을 확인해 주세요.'); S.autoForm = {owner: currentKey, id: '', name: '', prompt: '', time: '09:00', days: [1,2,3,4,5], quiet: false, skipOff: true, notify: true, error: ''}; S.autoManageOpen = true; autoCardRefresh(); $('#autoName')?.focus(); };
-  HOME_ACTS.autoEdit = (el, id) => { const r = autoList().find(x => x.id === id); if (!r || !autoOwner(currentKey)) return; S.autoForm = {owner: currentKey, id, signature: autoSignature(r), name: r.name || '', prompt: r.prompt, time: r.time, days: [...r.days], quiet: r.quiet === true, skipOff: r.skipOff !== false, notify: r.notify !== false, error: ''}; S.autoManageOpen = true; autoCardRefresh(); $('#autoName')?.focus(); };
+  HOME_ACTS.autoEdit = (el, id) => { const r = autoList().find(x => x.id === id); if (!r || !autoOwner(currentKey)) return; S.autoForm = {owner: currentKey, id, signature: autoSignature(r), name: r.name || '', prompt: r.prompt, time: r.time, days: [...r.days], quiet: r.quiet === true, skipOff: r.skipOff !== false, notify: r.notify !== false, team: r.team === true, error: ''}; S.autoManageOpen = true; autoCardRefresh(); $('#autoName')?.focus(); };
   HOME_ACTS.autoFormCancel = () => { S.autoForm = null; autoCardRefresh(); };
   HOME_ACTS.autoFormSave = async () => {
     const f = S.autoForm; if (!f) return;
@@ -281,13 +282,13 @@
     const chk = autoCheckPrompt(prompt); if (!chk.ok) return error(chk.why);
     const result = await autoChange(f.owner, () => {
       if (S.autoForm !== f) return {ok: false, text: '입력 화면이 변경되어 저장하지 않았습니다.'};
-      if (!f.id) return autoAddLocked({name, prompt, time, days, quiet: f.quiet === true, skipOff: f.skipOff !== false, notify: f.notify !== false});
+      if (!f.id) return autoAddLocked({name, prompt, time, days, quiet: f.quiet === true, skipOff: f.skipOff !== false, notify: f.notify !== false, team: f.team === true});
       const list = autoList(), rule = list.find(x => x.id === f.id);
       if (!rule || autoSignature(rule) !== f.signature) return {ok: false, text: '다른 탭에서 변경됐습니다. 취소 후 다시 열어 주세요.'};
       if (list.some(x => x.id !== f.id && x.prompt === prompt && x.time === time && x.days.join() === days.join())) return {ok: false, text: '같은 자동화가 이미 있습니다.'};
       const changed = rule.time !== time || rule.days.join() !== days.join();
       Object.assign(rule, {name, prompt, time, days});
-      for (const [k, on, dflt] of [['quiet', f.quiet === true, false], ['skipOff', f.skipOff !== false, true], ['notify', f.notify !== false, true]]) { if (on === dflt) delete rule[k]; else rule[k] = on; }
+      for (const [k, on, dflt] of [['quiet', f.quiet === true, false], ['skipOff', f.skipOff !== false, true], ['notify', f.notify !== false, true], ['team', f.team === true, false]]) { if (on === dflt) delete rule[k]; else rule[k] = on; }
       if (changed && rule.on !== false && R.chatAutoDue(rule, Date.now())) rule.last = R.kstNow(new Date()).date;
       if (autoSave(list) === false) return {ok: false, text: '저장하지 못했습니다. 다시 시도해 주세요.'};
       return {ok: true, text: '자동화를 수정했습니다.'};

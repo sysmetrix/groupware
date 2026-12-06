@@ -232,5 +232,6 @@
     if (S.view === 'resource') resEnsure();
     if (S.view === 'approval' && ['distWaiting', 'deptWaiting'].includes(S.apTab) && !S.routing && !routingBusy() && !routingFailedRecently()) loadRouting().then(() => { if (S.view === 'approval') renderMain(); });
   }
-  const pgh = (title, sub = '', tools = '') => `<div class="pgh"><h1>${title}</h1>${sub ? `<span class="sub">${sub}</span>` : ''}${tools ? `<div class="tools">${tools}</div>` : ''}</div>`;
+  // v1.80.0: 핵심 화면(할 일·일정·근태·예산·결재메일) 머리에 'AI 팀 점검' 단추를 붙인다(AI 연결·에이전트 팀 켬일 때만, chat/team.js).
+  const pgh = (title, sub = '', tools = '') => { const tb = typeof teamAreaBtn === 'function' && typeof R.teamAreaOfTitle === 'function' ? teamAreaBtn(R.teamAreaOfTitle(title)) : ''; const all = tb + tools; return `<div class="pgh"><h1>${title}</h1>${sub ? `<span class="sub">${sub}</span>` : ''}${all ? `<div class="tools">${all}</div>` : ''}</div>`; };
 

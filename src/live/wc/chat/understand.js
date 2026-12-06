@@ -4,7 +4,8 @@
   // Gemini에는 따로 확인을 받은 뒤 그 메일의 가린 본문만 보낸다(설정 aiBody: ask 매번 묻기 | always | off).
   // 본문에서 나온 문장은 sensitive 카드로만 보여 대화 기록(localStorage)에 남기지 않는다.
 
-  const cuMode = () => (['ask', 'always', 'off'].includes(S.settings && S.settings.aiBody) ? S.settings.aiBody : 'ask');
+  // 자동화가 부른 조회 중에는 '항상 허용'이어도 본문을 보내지 않고 묻는 카드로만 남긴다(자동 실행은 외부로 본문을 보내지 않는다, v1.80.0).
+  const cuMode = () => { const m = ['ask', 'always', 'off'].includes(S.settings && S.settings.aiBody) ? S.settings.aiBody : 'ask'; return m === 'always' && typeof chatState === 'function' && chatState().autoTool ? 'ask' : m; };
   const cuAiOk = () => typeof aiReady === 'function' && aiReady() && allowed('aiAssistant') && cuMode() !== 'off';
   const cuCut = (s, n = 40) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   const cuMd = iso => /^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) ? `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}` : '';
@@ -100,22 +101,23 @@
     return {ok: true, text, llm: `메일 1통을 읽고 화면에 정리했습니다. 답장 필요: ${need.need}. 본문은 외부로 보내지 않았습니다.`, data: {read: true}, cards};
   }
 
-  const cuAnalyzeCard = (x, det, body) => ({type: 'confirm', variant: 'mail', risk: 'low', title: 'AI로 요약·할 일 정리',
-    meta: `제목·본문 앞 ${Math.min(body.length, 6000).toLocaleString()}자 (이메일·전화·계좌·주민번호 가림)`, badge: typeof aiRecipient === 'function' ? aiRecipient(true) : 'Gemini', badgeTone: 'info',
-    warn: '외부 AI 전송 · 이름·기관명은 유지됨', confirmLabel: 'AI 정리', cancelLabel: '닫기', onConfirm: async () => cuAnalyze(x, det, body)});
+  // 카드를 만드는 순간의 회사 목록을 카드에 보이고(배지), 누르면 그 목록 안에서만 보낸다(한도 때 넘김 포함).
+  const cuAnalyzeCard = (x, det, body) => { const allow = typeof aiConsentIds === 'function' ? aiConsentIds() : null; return {type: 'confirm', variant: 'mail', risk: 'low', title: 'AI로 요약·할 일 정리',
+    meta: `제목·본문 앞 ${Math.min(body.length, 6000).toLocaleString()}자 (이메일·전화·계좌·주민번호 가림)`, badge: typeof aiRecipient === 'function' ? aiRecipient(true, allow) : 'Gemini', badgeTone: 'info',
+    warn: '외부 AI 전송 · 이름·기관명은 유지됨' + (allow && allow.length > 1 ? ' · 앞쪽이 기본, 한도 때 다음 곳' : ''), confirmLabel: 'AI 정리', cancelLabel: '닫기', onConfirm: async () => cuAnalyze(x, det, body, allow)}; };
 
-  async function cuGeminiText(system, user, json, maxTokens = 1024) {
+  async function cuGeminiText(system, user, json, maxTokens = 1024, allow = null) {
     const body = {systemInstruction: {parts: [{text: system}]}, contents: [{role: 'user', parts: [{text: user}]}], generationConfig: {temperature: json ? 0.1 : 0.3, maxOutputTokens: maxTokens, ...(json ? {responseMimeType: 'application/json'} : {})}};
-    const j = await chatGemini(body, new AbortController());
+    const j = typeof chatGeminiAny === 'function' ? await chatGeminiAny(body, new AbortController(), allow) : await chatGemini(body, new AbortController());
     if (j && j.promptFeedback && j.promptFeedback.blockReason) throw Object.assign(new Error('blocked'), {kind: 'blocked', status: 200});
     return ((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || '').join('');
   }
   const cuAiErr = e => (e && e.aborted ? '중지했습니다.' : R.chatErrorMessage(e && e.status || 0, e && e.message || '', e && e.kind || ''));
 
-  async function cuAnalyze(x, det, body) {
+  async function cuAnalyze(x, det, body, allow = null) {
     if (!cuAiOk()) return {ok: false, text: 'AI가 연결되어 있지 않거나 설정에서 꺼져 있습니다.'};
     let raw;
-    try { raw = await cuGeminiText(R.CU_MAIL_SYSTEM, R.cuMailUserPrompt({subject: R.cuMaskBody(det.subject || x.title, 200), date: det.date, body, today: today(), attachments: cuFiles(det)}), true); }
+    try { raw = await cuGeminiText(R.CU_MAIL_SYSTEM, R.cuMailUserPrompt({subject: R.cuMaskBody(det.subject || x.title, 200), date: det.date, body, today: today(), attachments: cuFiles(det)}), true, 1024, allow); }
     catch (e) { logError('cu.analyze', e.message); return {ok: false, text: 'AI 정리를 하지 못했습니다: ' + cuAiErr(e)}; }
     const ai = R.cuParseMailAi(raw);
     if (!ai) return {ok: false, text: 'AI 응답을 알아보지 못했습니다. 위의 원문 문장으로 확인해 주세요.'};
@@ -132,13 +134,13 @@
   }
 
   // AI 답장 초안 → 답장 창에 넣기(보내지 않음)
-  async function cuReplyDraft(x, q, points) {
+  async function cuReplyDraft(x, q, points, allow = null) {
     if (!cuAiOk()) return {ok: false, text: 'AI가 연결되어 있지 않거나 설정에서 꺼져 있습니다.'};
     const {det} = await cuLoad(x, true);
     if (!det || det.error) return {ok: false, text: '메일 본문을 읽지 못해 초안을 만들지 않았습니다.'};
     const body = cuBodyText(det), f = cuFocus(), asks = f && String(f.uid) === String(x.ref.uid) && f.ai ? f.ai.asks : [];
     let lines;
-    try { lines = R.cuParseReply(await cuGeminiText(R.CU_REPLY_SYSTEM, R.cuReplyUserPrompt({subject: R.cuMaskBody(det.subject || x.title, 200), body: R.cuMaskBody(body, 4000), points: R.cuMaskBody(points || '', 300), asks}), false, 800)); }
+    try { lines = R.cuParseReply(await cuGeminiText(R.CU_REPLY_SYSTEM, R.cuReplyUserPrompt({subject: R.cuMaskBody(det.subject || x.title, 200), body: R.cuMaskBody(body, 4000), points: R.cuMaskBody(points || '', 300), asks}), false, 800, allow)); }
     catch (e) { logError('cu.reply', e.message); return {ok: false, text: 'AI 초안을 만들지 못했습니다: ' + cuAiErr(e) + ' “표준 문구로 답장 창 열기”를 대신 쓸 수 있습니다.'}; }
     if (!lines.length) return {ok: false, text: 'AI가 빈 초안을 돌려주었습니다. 표준 문구로 답장 창을 열어 주세요.'};
     cuSetFocus(x);
