@@ -10,6 +10,9 @@
   HOME_ACTS.expCheck = (el, v, e) => { expCheck(); };
   HOME_ACTS.expGo = (el, v, e) => { expGo(); };
   HOME_ACTS.expClose = (el, v, e) => { expClose(); };
+  HOME_ACTS.expAutoStart = (el, v, e) => { expAutoStart(); };
+  HOME_ACTS.expAutoPick = (el, v, e) => { const a = S.exp && S.exp.auto, i = Number(el.dataset.i); if (a && Number.isInteger(i) && a.cands[i]) a.pick = i; };
+  HOME_ACTS.expAutoRun = (el, v, e) => { expAutoRun(); };
   HOME_ACTS.goBudgetCode = (el, v, e) => { const b = S.budget, pj = el.dataset.p || ''; b.mode = 'detail'; if (S.view !== 'budget' && !S.focus && !leavePane()) return; if (pj && pj !== b.project) { b.seq++; b.busy = false; b.project = pj; b.filter = ''; b.table = null; b.full = null; } if (v && !(b.table && !b.table.error && !b.busy && (!pj || b.table.project === pj))) b.pendingLedger = v; if (!go('budget')) return; if (v && b.table && !b.table.error && !b.busy && (!pj || b.table.project === pj)) { b.pendingLedger = ''; loadLedger(v); } else renderMain(); };
   HOME_ACTS.goBudgetPick = (el, v, e) => { S.budget.mode = 'all'; go('budget'); };
   HOME_ACTS.bTogglePick = (el, v, e) => { S.budget.mode = 'all'; renderMain(); };

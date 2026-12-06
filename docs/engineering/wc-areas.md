@@ -6,13 +6,13 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 8 | 22 | 12 | 3 | 8 | 35 | 5 | 11 | 11 | 14 |
-| **home** | 34 | · | 6 | 5 | 1 | 3 | 4 |  | 1 | 5 |  |
+| **core** | · | 8 | 24 | 12 | 3 | 8 | 35 | 6 | 11 | 11 | 14 |
+| **home** | 34 | · | 8 | 5 | 1 | 3 | 4 |  | 1 | 5 |  |
 | **todo** | 41 | 5 | · |  |  | 3 | 9 |  |  |  |  |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |
-| **attendance** | 35 | 4 |  | 4 | · |  | 4 | 4 |  | 2 |  |
-| **budget** | 28 | 1 | 7 | 1 |  | · | 2 | 3 | 1 | 2 |  |
-| **work** | 48 | 2 | 4 | 4 | 1 |  | · | 6 | 1 |  |  |
+| **attendance** | 35 | 4 |  | 4 | · |  | 4 | 6 |  | 2 |  |
+| **budget** | 30 | 1 | 7 | 1 |  | · | 3 | 12 | 1 | 2 |  |
+| **work** | 48 | 2 | 5 | 4 | 1 |  | · | 6 | 1 |  |  |
 | **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 1 |  |
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |
 | **chat** | 42 | 5 | 12 | 9 | 4 | 2 | 19 | 7 | 3 | · |  |
@@ -22,23 +22,23 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 321: 다른 영역 188, 같은 영역 다른 파일 100, 같은 파일 17, 조각 밖 16.
+전체 339: 다른 영역 200, 같은 영역 다른 파일 104, 같은 파일 18, 조각 밖 17.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 51 | 26 | 16 | 2 | 7 |
-| home | 21 | 16 | 4 | 0 | 1 |
-| todo | 39 | 22 | 16 | 0 | 1 |
+| core | 56 | 31 | 16 | 2 | 7 |
+| home | 23 | 18 | 4 | 0 | 1 |
+| todo | 44 | 23 | 19 | 1 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
-| attendance | 23 | 11 | 12 | 0 | 0 |
-| budget | 37 | 24 | 12 | 1 | 0 |
-| work | 22 | 7 | 5 | 5 | 5 |
-| drafting | 16 | 6 | 7 | 3 | 0 |
+| attendance | 25 | 13 | 12 | 0 | 0 |
+| budget | 38 | 24 | 13 | 1 | 0 |
+| work | 24 | 9 | 5 | 5 | 5 |
+| drafting | 17 | 6 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
 | chat | 75 | 44 | 26 | 5 | 0 |
 | settings | 25 | 21 | 2 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (129)
+## 뼈대(core)가 기능 영역을 부르는 곳 (132)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -71,6 +71,7 @@
 | `openPaymentHub` | drafting/payment-goods.js | core/overlays.js |
 | `openResultPlanPicker` | drafting/draft-engine.js | core/overlays.js |
 | `payPlanChanged` | drafting/payment-goods.js | core/events.js |
+| `payRowsFollowPlan` | drafting/payment-goods.js | core/events.js |
 | `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/overlays.js, core/timers-keys.js, core/usage.js |
 | `homeLiveTick` | home/home-view.js | core/motion.js |
 | `homeNowMin` | home/home-view.js | core/motion.js |
@@ -118,6 +119,8 @@
 | `vSettings` | settings/report-settings.js | core/views.js |
 | `addTodo` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `addTodoFromInput` | todo/hide-snooze-undo.js | core/timers-keys.js |
+| `doneHas` | todo/hide-snooze-undo.js | core/overlays.js, core/storage.js, core/views.js |
+| `doneOffered` | todo/hide-snooze-undo.js | core/overlays.js |
 | `dropTo` | todo/board.js | core/events.js |
 | `focusNext` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `focusPrev` | todo/hide-snooze-undo.js | core/timers-keys.js |
@@ -201,7 +204,7 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 38개.
+공개 이름 41개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -209,6 +212,9 @@
 | `addTodoFromInput` | todo/hide-snooze-undo.js | core |
 | `boardMove` | todo/board.js | work |
 | `BUCKET_NAME` | todo/board.js | home |
+| `doneBtnHtml` | todo/hide-snooze-undo.js | work |
+| `doneHas` | todo/hide-snooze-undo.js | core, home |
+| `doneOffered` | todo/hide-snooze-undo.js | core, home |
 | `dropTo` | todo/board.js | core, work |
 | `focusBar` | todo/hide-snooze-undo.js | work |
 | `focusNext` | todo/hide-snooze-undo.js | core |
@@ -346,7 +352,7 @@
 | `ntfUnread` | work/notifications-people.js | core |
 | `openItem` | work/detail-pane.js | core, todo |
 | `openUnreadMail` | work/approval-mail.js | core, home |
-| `openUrl` | work/detail-pane.js | attendance, chat, core, drafting, schedule, todo |
+| `openUrl` | work/detail-pane.js | attendance, budget, chat, core, drafting, schedule, todo |
 | `openWindow` | work/detail-pane.js | core, todo |
 | `paneInfo` | work/detail-pane.js | todo |
 | `paneUrlSafe` | work/detail-pane.js | chat |
@@ -370,14 +376,16 @@
 
 ### drafting: 기안 준비: 기안 패턴 학습·자동 입력, 지급·물품, 운영계획, 결과보고
 
-공개 이름 16개.
+공개 이름 22개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
-| `AUTO` | drafting/draft-engine.js | attendance, chat, core, safety |
+| `applyMyApprovalLine` | drafting/draft-engine.js | budget |
+| `AUTO` | drafting/draft-engine.js | attendance, budget, chat, core, safety |
 | `autoStartDraft` | drafting/payment-goods.js | chat, core |
+| `draftTempUrl` | drafting/temp-save.js | attendance |
 | `fillDraft` | drafting/draft-engine.js | work |
-| `installGuard` | drafting/draft-engine.js | attendance, chat, safety |
+| `installGuard` | drafting/draft-engine.js | attendance, budget, chat, safety |
 | `learning` | drafting/draft-engine.js | safety |
 | `learnPatterns` | drafting/draft-engine.js | budget |
 | `openDraftFrame` | drafting/draft-engine.js | work |
@@ -386,10 +394,14 @@
 | `patLoad` | drafting/draft-engine.js | budget |
 | `patModel` | drafting/draft-engine.js | work |
 | `payPlanChanged` | drafting/payment-goods.js | core |
+| `payRowsFollowPlan` | drafting/payment-goods.js | core |
+| `pickBinder` | drafting/draft-engine.js | budget |
+| `pickRefDoc` | drafting/result-evidence.js | budget |
 | `planHintSet` | drafting/plan-draft.js | chat |
-| `showDraftReport` | drafting/draft-engine.js | work |
-| `wait` | drafting/draft-engine.js | attendance, chat, safety, work |
-| `waitFor` | drafting/draft-engine.js | attendance, chat, work |
+| `showDraftReport` | drafting/draft-engine.js | budget, work |
+| `tempSaveDoc` | drafting/temp-save.js | attendance, budget |
+| `wait` | drafting/draft-engine.js | attendance, budget, chat, safety, work |
+| `waitFor` | drafting/draft-engine.js | attendance, budget, chat, work |
 
 ### safety: 안전·관리: 기록기, 거버넌스(정책·데이터 관리·진단·업데이트)
 
@@ -469,7 +481,7 @@
 
 ## 화면 상태(S) 키의 주인
 
-`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 81개 가운데 여러 영역이 바꾸는 키 13개.
+`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 82개 가운데 여러 영역이 바꾸는 키 13개.
 
 | 키 | 주인 | 함께 바꾸는 영역 | 함께 바꾸는 이유 | 읽는 영역 수 |
 |---|---|---|---|---|
@@ -481,16 +493,16 @@
 | `S.apEpoch` | core |  |  | 3 |
 | `S.apMore` | work |  |  | 3 |
 | `S.apPages` | work |  |  | 2 |
-| `S.appsC` | schedule |  |  | 3 |
 | `S.apTab` | work |  |  | 3 |
 | `S.apTabPinned` | work |  |  | 2 |
+| `S.appsC` | schedule |  |  | 3 |
 | `S.att` | attendance |  |  | 2 |
 | `S.autoForm` | settings |  |  | 1 |
 | `S.autoManageOpen` | settings |  |  | 1 |
 | `S.bodyOpen` | core |  |  | 1 |
 | `S.budget` | budget |  |  | 4 |
 | `S.cal` | schedule |  |  | 2 |
-| `S.chat` | chat |  |  | 2 |
+| `S.chat` | chat |  |  | 3 |
 | `S.coach` | core |  |  | 1 |
 | `S.contract` | core |  |  | 2 |
 | `S.docs` | work |  |  | 2 |
@@ -503,6 +515,7 @@
 | `S.focus` | todo |  |  | 6 |
 | `S.forms` | safety |  |  | 2 |
 | `S.gcalEdit` | schedule |  |  | 1 |
+| `S.goods` | drafting |  |  | 1 |
 | `S.gsync` | schedule |  |  | 2 |
 | `S.helpOpen` | core | attendance, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 3 |
 | `S.hidden` | todo |  |  | 3 |
@@ -542,9 +555,9 @@
 | `S.storageError` | core | chat, drafting | 저장 실패 알림: 저장에 실패한 영역이 표시한다 | 5 |
 | `S.team` | schedule |  |  | 4 |
 | `S.todayTab` | home |  |  | 1 |
+| `S.todoSrc` | home |  |  | 2 |
 | `S.todos` | todo |  |  | 3 |
 | `S.todosGw` | todo |  |  | 1 |
-| `S.todoSrc` | home |  |  | 2 |
 | `S.undo` | todo |  |  | 2 |
 | `S.upd404` | safety |  |  | 1 |
 | `S.updBusy` | safety |  |  | 1 |

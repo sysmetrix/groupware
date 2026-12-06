@@ -142,14 +142,25 @@
       if (!guardLive(guard)) return guardStopped();
       for (const qs of queries) { if (!guardLive(guard)) return guardStopped(); found = await runSearch(qs); if (!guardLive(guard)) return guardStopped(); if (found === 1) break; }
     }
-    if (found !== 1) { if (!guardLive(guard)) return guardStopped(); btnIn(dlg, /취소/)?.click(); return {ok: false, detail: found ? `검색 결과가 ${found}건이라 자동 선택하지 않았습니다(직접 선택)` : '참조문서 검색 결과가 없습니다'}; }
+    // 결과가 여럿이어도 문서번호가 같은 줄이 하나면 그 줄만 체크해 옮긴다(목록 표의 RIDOCFULLNUM, 2026-12-06 지출결의서 결재 창에서 확인)
+    const lists = () => [...dlg.querySelectorAll('*')].filter(e => e.gridView), rowsOf = e => { try { const p = e.gridView.getDataSource(); return Array.from({length: p.getRowCount()}, (_, i) => p.getJsonRow(i)); } catch { return []; } };
+    const noRows = () => (docNo && lists()[0] ? rowsOf(lists()[0]).flatMap((r, i) => (String(r.riDocFullNum || '').trim() === docNo ? [i] : [])) : []);
+    let byNo = found > 1 ? noRows() : [];
+    if (found > 1 && !byNo.length && planTitle) { found = await runSearch(planTitle); if (!guardLive(guard)) return guardStopped(); byNo = found > 1 ? noRows() : []; }
+    if (found !== 1 && byNo.length !== 1) { if (!guardLive(guard)) return guardStopped(); btnIn(dlg, /취소/)?.click(); return {ok: false, detail: found ? `검색 결과가 ${found}건이고 문서번호로도 하나를 고르지 못했습니다(직접 선택)` : '참조문서 검색 결과가 없습니다'}; }
     const cvs = [...dlg.querySelectorAll('canvas')].filter(x => R0(x).width > 100).sort((a, b) => R0(a).top - R0(b).top);
     const cv = cvs[0], cr = cv && R0(cv), c2 = cvs[1] && R0(cvs[1]);
     if (!cv) { if (!guardLive(guard)) return guardStopped(); btnIn(dlg, /취소/)?.click(); return {ok: false, detail: '참조문서 목록을 찾지 못했습니다'}; }
     const fire = (type, x, y) => cv.dispatchEvent(new w.MouseEvent(type, {bubbles: true, cancelable: true, clientX: x, clientY: y, view: w, button: 0, buttons: type === 'mouseup' || type === 'click' ? 0 : 1}));
     const mover = [...dlg.querySelectorAll('button')].filter(b => { const r2 = R0(b); return r2.width >= 24 && r2.width <= 36 && r2.top > cr.bottom + 20 && (!c2 || r2.bottom < c2.top + 2); }).sort((a, b) => R0(a).top - R0(b).top || R0(a).left - R0(b).left)[0];
     let picked = false;
-    for (const dy of [46, 40, 52, 34]) {
+    if (found !== 1 && mover) {
+      const g = lists()[0].gridView; g.checkAll(false); g.checkItem(byNo[0], true); await wait(150);
+      if (!guardLive(guard)) return guardStopped();
+      mover.click();
+      picked = !!(await waitFor(() => lists()[1] && rowsOf(lists()[1]).some(r => String(r.riDocFullNum || '').trim() === docNo), 2000, 60));
+    }
+    for (const dy of found === 1 ? [46, 40, 52, 34] : []) {
       if (!guardLive(guard)) return guardStopped();
       const x = cr.left + 55, y = cr.top + dy;
       fire('mousemove', x, y); fire('mousedown', x, y); fire('mouseup', x, y); fire('click', x, y);

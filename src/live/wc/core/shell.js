@@ -91,6 +91,16 @@
     if (fab.style.display !== 'none') { const r = fab.getBoundingClientRect(); if (r.width && (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)) { fab.style.top = ''; fab.style.left = ''; fab.style.right = ''; fab.style.bottom = ''; } }
   }
   const fabKeepTimer = setInterval(fabKeep, 2000);
+  // 그룹웨어 화면 아래쪽 선택 막대(삭제·결재상신 단추가 있는 OBT 서랍)와 겹치면 그동안만 위로 비켜 선다.
+  // 2026-12-06 결의서입력에서 아래로 옮겨 둔 버튼이 [삭제] 단추를 가려 눌러도 반응이 없던 일을 고쳤다(v1.76).
+  let fabLift = 0;
+  setInterval(() => {
+    if (fab.style.display === 'none' || dragSt) return;
+    let top = Infinity;
+    for (const el of document.querySelectorAll('[class*="OBTPageContainer_drawer__"]')) { const r = el.getBoundingClientRect(); if (r.height > 8 && r.top < innerHeight) top = Math.min(top, r.top); }
+    const r = fab.getBoundingClientRect(), bottom = r.bottom + fabLift, lift = top < Infinity && bottom > top - 6 ? Math.round(bottom - top + 12) : 0;
+    if (lift !== fabLift) { fabLift = lift; fab.style.translate = lift ? `0 -${lift}px` : ''; }
+  }, 500);
 
   const WC_CSS = '/*@WC_CSS@*/';
   // One small line-icon set (stroke icons, 24px grid) so every screen uses the same visual language.

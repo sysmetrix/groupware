@@ -303,6 +303,10 @@
     if (!guardLive(guard)) return guardStopped();
     if (conf) { if (!guardLive(guard)) return guardStopped(); btnIn(conf, /^확인$/)?.click(); await wait(450); } else await wait(300);
     if (!guardLive(guard)) return guardStopped();
+    // 지출결의서 결재 창(ERP 연동)은 한글 결재란이 없어, 반영 직전 결재선 표(내 결재선 줄)를 읽어 둔다(v1.76)
+    const lineNow = () => { try { const p = [...dlg.querySelectorAll('*')].find(e => e.gridView).gridView.getDataSource(); return Array.from({length: p.getRowCount()}, (_, i) => String(p.getJsonRow(i).text || '').trim()).filter(Boolean); } catch { return []; } };
+    const hasHwp = (() => { try { return !!d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl; } catch { return false; } })();
+    const gridSeq = hasHwp ? [] : (await waitFor(() => { const l = lineNow(); return l.length > 1 ? l : null; }, 3000, 100)) || [];
     btnIn(dlg, /^반영$/)?.click();
     const closed = !!(await waitFor(() => !dlgOf(d), 5000, 60));
     if (!guardLive(guard)) return guardStopped();
@@ -320,6 +324,7 @@
       seq = (await waitFor(() => { if (!guardLive(guard)) return true; const s = readSeq(); return s.length ? s : null; }, 2000)) || [];
       if (!guardLive(guard)) return guardStopped();
       if (seq === true) seq = [];
+      if (!seq.length && !hasHwp && gridSeq.length > 1) seq = gridSeq;
     }
     if (closed && !seq.length) return {ok: false, detail: '결재선을 불러왔으나 결재란을 다시 읽지 못했습니다(화면에서 직접 확인 필요)'};
     return {ok: closed, detail: closed ? `기본 결재선 반영: ${seq.join(' → ')} (결재란 다시 읽음)` : '결재라인 창을 닫지 못해 취소했습니다(직접 지정 필요)'};
