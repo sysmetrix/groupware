@@ -1907,6 +1907,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .hmx-bar-lg{height:12px}
 .wc .hmx-bar i{position:absolute;inset:0 auto 0 0;width:var(--w);border-radius:999px;background:var(--bc,var(--accent));animation:hmxGrow .7s cubic-bezier(.2,.8,.2,1) both}
 @keyframes hmxGrow{from{width:0}}
+/* v1.78.1: 이미 그려진 홈을 자동 새로고침·탭 복귀로 고칠 때는 막대가 0에서 다시 자라나지 않는다(등장 연출은 홈에 들어올 때 한 번만). */
+.wc .hm.hmx-still .hmx-bar i{animation:none}
 .wc .hmx-el{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--fg);opacity:.5}
 .wc .hmx-note{margin-top:8px;font-size:13px;line-height:1.5;color:var(--muted)}
 .wc .hmx-warn{color:var(--md)}

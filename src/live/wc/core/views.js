@@ -120,12 +120,12 @@
     const m = $('#meta');
     if (!m) return;
     const age = S.lastRefresh ? Math.floor((Date.now() - S.lastRefresh.getTime()) / 60000) : null;
-    m.className = 'stat' + (age !== null && age >= 10 ? ' stale' : '');
-    m.innerHTML = S.loading ? '<span class="spin"></span> 읽는 중' : S.lastRefresh ? `${ic('refresh')}${hhmm(S.lastRefresh)} 기준${age ? ` · ${age}분 전` : ''}` : `${ic('refresh')}새로고침`;
+    { const mc = 'stat' + (age !== null && age >= 10 ? ' stale' : ''); if (m.className !== mc) m.className = mc; }
+    htmlSet(m, S.loading ? '<span class="spin"></span> 읽는 중' : S.lastRefresh ? `${ic('refresh')}${hhmm(S.lastRefresh)} 기준${age ? ` · ${age}분 전` : ''}` : `${ic('refresh')}새로고침`);
     // 기관명: 관리자 정책 > 로그인한 사용자의 소속 기관 > 기본 문구
-    try { const on = $('#orgName'), nm = POLICY.orgName || (S.raw && S.raw.principal && S.raw.principal.compName) || ''; if (on && nm) on.textContent = nm; } catch {}
+    try { const on = $('#orgName'), nm = POLICY.orgName || (S.raw && S.raw.principal && S.raw.principal.compName) || ''; if (on && nm && on.textContent !== nm) on.textContent = nm; } catch {}
     // v1.9.1: 종은 통합알림 화면을 연다. 숫자도 통합알림의 안 읽음 수(조회한 최근 100건 기준)로 맞춘다.
-    { const unread = typeof ntfUnread === 'function' ? ntfUnread() : null, bl = $('#bell'); bl.innerHTML = `${ic('bell')}${unread ? `<span class="dot" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>` : ''}`; bl.setAttribute('aria-label', unread ? `통합알림, 최근 조회분에서 안 읽음 ${unread}건` : '통합알림'); bl.title = unread ? `통합알림 · 최근 100건 중 안 읽음 ${unread}건` : '통합알림'; if (S.a && typeof notificationsBackground === 'function') notificationsBackground(); if (bl.dataset.unread !== String(unread)) { bl.dataset.unread = String(unread); renderNav(); } }
+    { const unread = typeof ntfUnread === 'function' ? ntfUnread() : null, bl = $('#bell'); htmlSet(bl, `${ic('bell')}${unread ? `<span class="dot" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>` : ''}`); attrSet(bl, 'aria-label', unread ? `통합알림, 최근 조회분에서 안 읽음 ${unread}건` : '통합알림'); attrSet(bl, 'title', unread ? `통합알림 · 최근 100건 중 안 읽음 ${unread}건` : '통합알림'); if (S.a && typeof notificationsBackground === 'function') notificationsBackground(); if (bl.dataset.unread !== String(unread)) { bl.dataset.unread = String(unread); renderNav(); } }
     const urgent = S.a ? mineVisible().filter(x => ['overdue', 'urgent'].includes(stateOf(x))).length : 0;
     const total = S.a ? mineVisible().length : 0;
     { const st = !S.a ? 'idle' : urgent ? 'urgent' : total ? 'todo' : 'ok'; const sum = !S.a ? '불러오는 중' : urgent ? `급한 일 ${urgent}건 · 전체 ${total}건` : total ? `처리할 일 ${total}건` : '오늘 처리할 일 없음'; fab.dataset.st = st;
@@ -156,7 +156,7 @@
     if (S.pendingRefresh) parts.push(`<div class="b info">새 자료가 도착했습니다. 작업 중이라 화면은 그대로 두었고, 작업을 마치면 알아서 반영합니다. <button class="btn sm primary" data-act="applyRefresh">지금 반영</button></div>`);
     const age = S.lastRefresh ? (Date.now() - S.lastRefresh.getTime()) / 60000 : 0;
     if (age >= 15 && !S.loading) parts.push(`<div class="b warn">${Math.floor(age)}분 전 자료입니다. <button class="btn sm" data-act="refresh">새로고침</button></div>`);
-    b.innerHTML = parts.join('');
+    htmlSet(b, parts.join(''));
   }
   const MODNAME = {mail: '메일', approval: '전자결재', notice: '공지', schedule: '일정', attendance: '근태', leave: '연차', budget: '예산', alerts: '알림'};
   const VIEW_ICON = {notifications: 'bell', people: 'user', docs: 'search', home: 'home', today: 'inbox', overview: 'chart', approval: 'doc', mail: 'mail', search: 'expand', board: 'board', mytodo: 'check', calendar: 'cal', gcal: 'gcal', gsync: 'gcal', budget: 'wallet', attendance: 'clock', resource: 'car', report: 'report', settings: 'gear'};
@@ -200,7 +200,8 @@
     }).join('');
     const nav = $('#nav'), focused = root.activeElement?.closest('#nav a'), toggleFocused = root.activeElement?.dataset.act === 'toggleApprovalNav';
     const top = nav.scrollTop;
-    nav.innerHTML = navGroups + '<div class="sep"></div>' + (settingsView ? item(settingsView) : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" title="설치된 버전과 업데이트 내역"><span class="lb"><span><b>v${esc(VERSION)}</b>${v.label ? ' · ' + esc(v.label) : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })();
+    // 같은 메뉴면 다시 그리지 않는다(자동 새로고침·탭 복귀 때 메뉴 깜빡임 방지). 초점과 스크롤도 그대로 남는다.
+    if (!htmlSet(nav, navGroups + '<div class="sep"></div>' + (settingsView ? item(settingsView) : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" title="설치된 버전과 업데이트 내역"><span class="lb"><span><b>v${esc(VERSION)}</b>${v.label ? ' · ' + esc(v.label) : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })())) return;
     nav.scrollTop = top;
     if (toggleFocused) nav.querySelector('[data-act="toggleApprovalNav"]')?.focus({preventScroll: true});
     else if (focused) nav.querySelector(focused.dataset.v ? `a[data-v="${focused.dataset.v}"]` : '.navver')?.focus({preventScroll: true});

@@ -46,7 +46,7 @@
     if (!S.open) return;
     const off = motionOff();
     wcEl.classList.toggle('m-off', off);
-    const head = $('header'); if (head) head.classList.toggle('m-loading', !!S.loading && !off);
+    const head = $('header'); if (head) head.classList.toggle('m-loading', !!S.loading && !off && !(typeof refreshQuiet === 'boolean' && refreshQuiet));
     // 메뉴 건수: 바뀐 것만 한 번 튄다
     root.querySelectorAll('#nav a[data-v]').forEach(a => {
       const n = a.querySelector('.n'), v = a.dataset.v, cur = n ? n.textContent.trim() : '';

@@ -103,7 +103,7 @@
       if (!S.open) return;
       const nowMin = homeNowMin();
       const box = $('#hmRailBox'), a = root.activeElement;
-      if (S.view === 'home' && box && homeRailLast && !(a && box.contains(a))) box.innerHTML = homeRailHtml(homeRailLast.d, homeRailLast.day);
+      if (S.view === 'home' && box && homeRailLast && !(a && box.contains(a))) htmlSet(box, homeRailHtml(homeRailLast.d, homeRailLast.day)); // 바뀐 게 없으면 다시 그리지 않는다
       const att = $('[data-live="att"]');
       if (att && homeAttLast && typeof R.homeAttendanceLine === 'function') { const x = R.homeAttendanceLine({...homeAttLast, nowMin}); if (att.textContent !== x.text) { att.textContent = x.text; const b = att.closest('button'); if (b) b.setAttribute('aria-label', '근태·연차, ' + x.text); } }
       const at = $('[data-live="att-today"]');
@@ -231,15 +231,17 @@
   }
   // 홈이 이미 그려져 있으면 입력창을 건드리지 않고 머리말과 요약만 새로 그린다(비동기 자료가 도착할 때 입력 중 포커스를 잃지 않게). 그렸으면 true.
   // Replacing summary regions must not discard the keyboard user's current control.
+  // v1.78.1: 내용이 같으면 그대로 둔다(자동 새로고침·탭 복귀 때 카드가 통째로 다시 그려져 깜빡이던 것). 초점·펼친 항목도 그대로 남는다.
   function homeReplaceHtml(region, html) {
     if (!region) return;
+    if (typeof htmlLast === 'object' && htmlLast.get(region) === html) return;
     const active = root.activeElement;
     const owned = !!(active && region.contains(active));
     const controls = owned ? [...region.querySelectorAll('[data-act], summary, [tabindex]')] : [];
     const peers = owned ? controls.filter(el => el.tagName === active.tagName && el.dataset.act === active.dataset.act && el.dataset.v === active.dataset.v) : [];
     const occurrence = peers.indexOf(active);
     const opened = [...region.querySelectorAll('details[open]')].map(el => el.className).filter(Boolean);
-    region.innerHTML = html;
+    if (typeof htmlSet === 'function') htmlSet(region, html); else region.innerHTML = html;
     if (opened.length) region.querySelectorAll('details').forEach(el => { if (opened.includes(el.className)) el.open = true; });
     if (!owned) return;
     const candidates = [...region.querySelectorAll('[data-act], summary, [tabindex]')].filter(el => el.tagName === active.tagName && el.dataset.act === active.dataset.act && el.dataset.v === active.dataset.v);
@@ -250,6 +252,8 @@
     const head = $('#hmHead'), dash = $('#hmDash');
     if (S.view !== 'home' || !head || !dash) return false;
     const d = homeData();
+    // 이미 그려진 홈을 고칠 때는 막대가 0에서 다시 자라나지 않게 한다(등장 연출은 홈에 들어올 때 한 번만).
+    const hm = $('#hm'); if (hm && !hm.classList.contains('hmx-still')) hm.classList.add('hmx-still');
     homeReplaceHtml(head, homeHeadHtml(d)); homeReplaceHtml(dash, homeDashHtml(d));
     const top = $('#hmTop'); if (top) homeReplaceHtml(top, homeTopHtml(d));
     // 새 대화가 없을 때 보이는 첫 브리핑도 같은 자료로 맞춘다(입력창은 그대로 둔다).

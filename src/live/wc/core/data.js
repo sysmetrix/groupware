@@ -1,9 +1,11 @@
 // GW 비서 · data
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ---------- data ----------
+  // v1.78.1: 자동(조용한) 새로고침 동안에는 머리줄 로딩 띠를 돌리지 않는다(core/motion.js가 본다). 직접 누른 새로고침만 보인다.
+  let refreshQuiet = false;
   async function refresh({silent = false, announce = false} = {}) {
     if (S.loading) { if (announce) toast('이미 읽는 중입니다…'); return; }
-    S.loading = true; S.error = '';
+    S.loading = true; S.error = ''; refreshQuiet = !!silent;
     // 새 탭에서는 그룹웨어가 로그인 정보를 늦게 적어 비서가 'default'(빈 설정)로 켜진다. 그 설정으로 읽으면 관심 사업이 빠지므로
     // 로그인 정보가 생겼으면 읽기 전에 그 사용자의 저장소로 바꾼다. 다른 계정으로 바뀐 경우는 아래 ingest 가 그대로 처리한다.
     const liveKey = getUserKey();
@@ -33,7 +35,7 @@
         logError('자료 읽기', S.error);
       }
     }
-    finally { S.loading = false; }
+    finally { S.loading = false; refreshQuiet = false; }
     if (discarded) { render(); renderHead(); return; }
     if (announce) {
       const bad = S.raw && S.raw.status ? Object.entries(S.raw.status).filter(([, s]) => s && s.error).map(([k]) => k) : [];
