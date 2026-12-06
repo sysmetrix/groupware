@@ -25,7 +25,8 @@ test('설정: AI 연결 줄은 확장 답이 늦게 와도 그 줄만 고친다'
 
 test('오류 기록: 화면이 안 뜨는 동안의 같은 오류는 한 번만, 배포 직후 404는 한 번 봐준다', () => {
   const data = wc('core/data.js'), gov = wc('safety/governance.js');
-  assert.match(data, /e\.code === 'APP_NOT_LOADED' && S\.notLoadedLogged/);
+  assert.match(data, /e\.code === 'APP_NOT_LOADED' \|\| e\.code === 'NOT_LOGGED_IN'/);
+  assert.match(data, /waiting && S\.notLoadedLogged/);
   assert.match(data, /S\.notLoadedTries = 0; S\.notLoadedLogged = false;/);
   assert.match(gov, /\/HTTP 404\$\/\.test\(msg\) && !S\.upd404/);
   assert.match(gov, /S\.upd404 = false;/);
