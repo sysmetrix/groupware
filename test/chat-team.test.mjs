@@ -128,6 +128,16 @@ test('팀: 앞 단계가 한도를 많이 써도 정리 담당은 남은 호출�
   assert.ok(m.team.steps.some(s => s.role === 'write' && s.state === 'ok'), JSON.stringify(m.team.steps.map(s => s.role + ':' + s.state)));
 });
 
+test('팀: Gemini 상위 모델이 붐비면 바로 전문 담당이 쓰던 빠른 모델로 정리한다', async () => {
+  const base = roleReply();
+  const t = await load({connected: ['gemini'], reply: x => { if (x.model === 'gemini-test') throw Object.assign(new Error('overloaded'), {status: 503}); return base(x); }});
+  await t.api.chatSend(Q);
+  const m = t.api.chatState().msgs.at(-1);
+  const w = m.team.steps.find(s => s.role === 'write');
+  assert.equal(w.state, 'ok');
+  assert.equal(w.model, 'gemini-test-lite');
+});
+
 test('팀: 중지하면 진행 기록이 닫히고 늦게 온 결과는 버린다', async () => {
   let release;
   const gate = new Promise(r => { release = r; });
