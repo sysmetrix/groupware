@@ -87,7 +87,8 @@
     const mm = $('#main'); if (mm) mm.scrollTop = 0;
   }
   // Hidden items come back after 24h if the groupware still lists them (숨겼지만 아직 남음).
-  const resurfaced = k => isHidden(k) && Date.now() - S.hidden[k] > (k.startsWith('att:') ? 3 : 1) * 86400_000;
+  // 확인 기록에 있는 업무(doneHas)는 다시 나오지 않는다.
+  const resurfaced = k => isHidden(k) && !(typeof doneHas === 'function' && doneHas(k)) && S.hidden[k] > 0 && Date.now() - S.hidden[k] > (k.startsWith('att:') ? 3 : 1) * 86400_000;
   const visibleActions = () => S.a ? S.a.actions.filter(x => S.filter.showHidden ? (isHidden(x.key) || isSnoozed(x.key)) : ((!isHidden(x.key) || resurfaced(x.key)) && !isSnoozed(x.key))) : [];
   const queue = () => {
     const f = S.filter;

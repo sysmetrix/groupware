@@ -6,19 +6,24 @@
     const u = S.undo.pop();
     if (!u) { toast('되돌릴 작업이 없습니다.'); return; }
     S.hidden = u.hidden; S.snooze = u.snooze; S.plan = u.plan; if (u.whm && S.settings) { S.settings.whMarks = u.whm; if (S.raw && typeof reanalyze === 'function') reanalyze(); } if (!S.todosGw) S.todos = u.todos; if (u.sets) { for (const k of Object.keys(u.sets)) { if (u.sets[k] === undefined) delete S.settings[k]; else S.settings[k] = u.sets[k]; } applyLook(); schedule(); if (S.raw) reanalyze(); }
-    if (u.rel !== undefined) { S.settings.rel = u.rel || undefined; if (S.raw) reanalyze(); } saveLocal(); render(); toast(`되돌렸습니다: ${u.label}`);
+    if (u.rel !== undefined) { S.settings.rel = u.rel || undefined; if (S.raw) reanalyze(); } if (u.dmAdd && u.dmAdd.length) doneSyncRemove(u.dmAdd); saveLocal(); render(); toast(`되돌렸습니다: ${u.label}`);
   }
   function hide(keys) { pushUndo(`${keys.length}건 숨기기`); for (const k of keys) S.hidden[k] = Date.now(); S.multi.clear(); saveLocal(); afterMark(); toastUndo(`${keys.length}건을 이 화면에서 숨겼습니다. 그룹웨어에서 처리해야 완전히 사라집니다.`); }
   function snooze(keys) { pushUndo(`${keys.length}건 미루기`); const t = tomorrow8(); for (const k of keys) S.snooze[k] = t; S.multi.clear(); saveLocal(); afterMark(); toastUndo(`${keys.length}건을 내일 오전 8시까지 미뤘습니다.`); }
   // 끝냄 표시(GW 비서 목록에서만). 그룹웨어 처리 여부와 별개라는 점을 문구로 분명히 한다.
+  // v1.74: 확인 표시는 그룹웨어 개인 ToDo의 확인 기록에 남겨 다른 PC·모바일에서도 사라진다(doneSyncAdd). 하루 뒤 다시 나오지 않는다.
+  // 결재·접수 문서는 그룹웨어에서 처리해야 목록에서 빠지므로 예전처럼 이 PC에서만 숨기고 하루 뒤 다시 보여 준다('끝났는지 확인' 문서는 기록한다).
   function markDoneKeys(keys) {
     if (!keys.length) return;
-    pushUndo('끝냄 ' + keys.length + '건'); for (const k of keys) S.hidden[k] = Date.now();
+    pushUndo('끝냄 ' + keys.length + '건');
+    const sync = keys.filter(doneSyncable), synced = sync.length ? doneSyncAdd(sync) : false;
+    if (synced) S.undo[S.undo.length - 1].dmAdd = sync; // 되돌리기는 이 표시만 뺀다(그 사이 다른 PC가 한 확인은 그대로)
+    for (const k of keys) { if (synced && sync.includes(k)) delete S.hidden[k]; else S.hidden[k] = Date.now(); }
     // v1.65: 지문 확인 항목(att:YYYYMMDD)의 완료 처리는 ‘근무함(현지출퇴근)’이다. 주차별 근무시간과 같은 표시를 써서 다시 나타나지 않는다.
     const attDays = keys.map(k => (/^att:(\d{8})$/.exec(k) || [])[1]).filter(Boolean);
     if (attDays.length) { const m = Object.assign({}, S.settings.whMarks || {}); for (const d of attDays) if (m[d] !== 'none') m[d] = 'onsite'; S.settings.whMarks = m; if (S.raw && typeof reanalyze === 'function') reanalyze(); }
     S.multi.clear(); saveLocal(); afterMark();
-    toastUndo(keys.every(k => k.startsWith('att:')) ? '근무함으로 확인했습니다.' : '끝냄으로 표시했습니다(GW 비서 목록에서만). 그룹웨어에 아직 남아 있으면 하루 뒤 다시 보여 드립니다.');
+    toastUndo(keys.every(k => k.startsWith('att:')) ? `근무함으로 확인했습니다${synced ? '(다른 PC에도 반영)' : ''}.` : synced && sync.length === keys.length ? '확인함으로 표시했습니다. 다른 PC·모바일의 GW 비서에서도 사라집니다.' : '끝냄으로 표시했습니다(GW 비서 목록에서만). 그룹웨어에 아직 남아 있으면 하루 뒤 다시 보여 드립니다.');
   }
   function afterMark() { if (S.view === 'today') refreshQueue(); else render(); if (S.sel && S.sel.type === 'action' && (isHidden(S.sel.key) || isSnoozed(S.sel.key)) && !S.focus) { const q = queue(); if (q[0]) selectAction(q[0].key); else { S.sel = null; renderPane(); } } }
   // v1.17: 할 일은 그룹웨어 개인 ToDo에 저장한다(51번 조각). 연결할 수 없을 때만 예전처럼 이 PC에 둔다. 결과 객체(Promise)를 돌려준다.
@@ -123,7 +128,7 @@
         const r = await GW.findReply({subject: m ? m.subject : x.title, since: m ? m.date : ''});
         f.results[k] = 'unknown';
         toast(r && r.candidate ? '제목이 비슷한 보낸 메일은 있지만 답장 관계는 확인할 수 없습니다. 목록에 남겨 둡니다.' : '보낸 메일의 답장 관계를 확인할 수 없습니다. 목록에 남겨 둡니다.');
-      } else if (verify && x) { pushUndo('연속 처리 확인'); f.results[k] = 'manual'; S.hidden[k] = Date.now(); saveLocal(); }
+      } else if (verify && x) { pushUndo('연속 처리 확인'); f.results[k] = 'manual'; if (doneSyncable(k) && doneSyncAdd([k])) S.undo[S.undo.length - 1].dmAdd = [k]; else S.hidden[k] = Date.now(); saveLocal(); }
     } catch (e) { f.results[k] = 'unknown'; toast('확인하지 못했습니다: ' + e.message); }
     f.busy = false;
     if (!S.focus) return;
@@ -142,4 +147,104 @@
   }
   function stopFocus() { if (!S.focus || S.focus.busy) return; if (!leavePane()) return; finishFocus(); }
   // 숨기기·미루기 표시를 모두 지운다(설정의 '초기화'가 부른다, R2: S.hidden 은 할 일 영역만 바꾼다).
-  function resetQueueMarks() { S.hidden = {}; S.snooze = {}; }
+  function resetQueueMarks() { S.hidden = {}; S.snooze = {}; if (typeof doneSyncRemove === 'function') doneSyncRemove(Object.keys(doneState().map)); } // 확인 기록도 비운다(모든 PC)
+
+  // ---------- 확인(끝냄) 표시를 PC·모바일 사이에 맞추기 (v1.74) ----------
+  // 진실의 원천은 그룹웨어 개인 ToDo의 '확인 기록' 하나(R.DM_TITLE, 정보 묶음 dm)다. 이 PC에는 읽은 기록과 아직 못 보낸 변경만 둔다.
+  // 상태는 함수 객체에 두어(호이스팅) 다른 조각이 먼저 불러도 초기화 전 오류가 나지 않고, 계정이 바뀌면 그 계정 것으로 다시 읽는다.
+  function doneState() {
+    const g = doneState;
+    if (!g.s || g.s.owner !== currentKey) {
+      let c = null; try { c = store.get('doneMarks', null); } catch {}
+      const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+      g.s = {owner: currentKey, map: {...obj(c && c.map)}, add: {...obj(c && c.add)}, del: new Set(Array.isArray(c && c.del) ? c.del : []), timer: 0, flushing: false, again: false, err: ''};
+    }
+    return g.s;
+  }
+  const doneSave = () => { const d = doneState(); try { store.set('doneMarks', {map: d.map, add: d.add, del: [...d.del]}); } catch {} };
+  function doneHas(k) { return !!k && Object.prototype.hasOwnProperty.call(doneState().map, k); }
+  // 기록하는 업무: 메일·공지·근태 확인·연차 등. 결재·접수 문서는 '끝났는지 확인'일 때만.
+  function doneSyncable(k) {
+    if (!k || k.startsWith('todo:')) return false;
+    if (!k.startsWith('doc:')) return true;
+    const x = S.a && S.a.actions.find(a => a.key === k);
+    return !!(x && stateOf(x) === 'confirm');
+  }
+  // 확인 단추를 주는 업무(목록 줄·처리 창·더 보기 메뉴가 같은 기준을 쓴다).
+  function doneOffered(x) {
+    if (!x || x.scope === 'ref') return false;
+    const st = stateOf(x);
+    return st === 'confirm' || (st === 'check' && x.type === 'attendance' && !(x.att && x.att.applied)) || x.type === 'mail' || x.type === 'notice';
+  }
+  function doneBtnHtml(x, cls = 'btn') {
+    if (!doneOffered(x) || doneHas(x.key)) return '';
+    return `<button class="${cls}" data-act="markDone" data-k="${esc(x.key)}" title="확인했으면 끝냄으로 표시합니다. 다른 PC·모바일의 GW 비서에서도 사라집니다(그룹웨어 기록은 바뀌지 않습니다).">${ic('check')}확인함</button>`;
+  }
+  function doneSyncAdd(keys) {
+    if (!(typeof todoGwOk === 'function' && todoGwOk())) return false;
+    const d = doneState(), now = Date.now();
+    for (const k of keys) { d.map[k] = now; d.add[k] = now; d.del.delete(k); }
+    doneSave(); doneSchedule();
+    return true;
+  }
+  function doneSyncRemove(keys) {
+    const d = doneState();
+    if (!keys.length) return;
+    for (const k of keys) { delete d.map[k]; delete d.add[k]; d.del.add(k); }
+    doneSave(); doneSchedule();
+  }
+  const doneSchedule = () => { const d = doneState(); if (d.timer) return; d.timer = setTimeout(() => { d.timer = 0; return doneFlush(); }, 600); };
+  const doneRecs = list => list.filter(R.dmIsRecord).sort((a, b) => Number(String(a.id).replace(/\D/g, '')) - Number(String(b.id).replace(/\D/g, '')));
+  // 그룹웨어 ToDo 목록을 읽을 때마다(todoLoad) 부른다: 다른 PC에서 더하거나 뺀 확인 표시를 반영한다. 목록을 다 읽지 못했으면 지우지는 않는다.
+  function doneSyncIngest(all, complete = true) {
+    const d = doneState(), recs = doneRecs(all);
+    if (!recs.length && !complete) return;
+    const next = {...R.dmRead(recs), ...d.add};
+    for (const k of d.del) delete next[k];
+    const before = d.map, changed = Object.keys(next).length !== Object.keys(before).length || Object.keys(next).some(k => !Object.prototype.hasOwnProperty.call(before, k));
+    // 근태 지문 확인(att:YYYYMMDD)을 다른 PC에서 확인했으면 이 PC의 주차별 근무시간도 '근무함'으로 맞춘다(markDoneKeys 와 같은 표시).
+    const att = Object.keys(next).filter(k => /^att:\d{8}$/.test(k) && !Object.prototype.hasOwnProperty.call(before, k));
+    d.map = next; doneSave();
+    if (att.length && S.settings) { const m = Object.assign({}, S.settings.whMarks || {}); let ch = false; for (const k of att) { const day = k.slice(4); if (!m[day]) { m[day] = 'onsite'; ch = true; } } if (ch) { S.settings.whMarks = m; saveLocal(); if (S.raw && typeof reanalyze === 'function') reanalyze(); } }
+    if (Object.keys(d.add).length || d.del.size) doneSchedule();
+    if (changed && S.a) afterMark();
+  }
+  // 보내기: 새로 읽은 기록에 이 PC의 변경을 얹어 한 번에 쓴다. 그 사이 다른 PC가 고쳤으면(CONFLICT) 다시 읽어 두 번까지 다시 한다.
+  async function doneFlush() {
+    const d = doneState();
+    if (d.flushing) { d.again = true; return; }
+    if (!Object.keys(d.add).length && !d.del.size) return;
+    if (!(typeof todoGwOk === 'function' && todoGwOk())) return;
+    d.flushing = true;
+    const owner = currentKey, add = {...d.add}, del = new Set(d.del);
+    try {
+      for (let i = 0; ; i++) {
+        const fr = await GW.todoList();
+        if (owner !== currentKey) return;
+        const recs = doneRecs(fr.todos.filter(x => Number(x.todoLevel) <= 1).map(todoNorm));
+        if (!recs.length && fr.complete === false) throw new Error('ToDo 목록을 다 읽지 못해 확인 기록을 찾지 못했습니다');
+        const next = {...R.dmRead(recs), ...add};
+        for (const k of del) delete next[k];
+        // 그룹웨어 목록에서 빠진 지 일주일 넘은 업무의 표시는 덜어 낸다(제대로 읽은 영역만).
+        if (S.a) { const live = new Set(S.a.actions.map(x => x.key)), ok = new Set((S.a.status || []).filter(s => s.ok).map(s => s.name)); const areaOf = k => k.startsWith('doc:') ? 'approval' : k.startsWith('mail:') ? 'mail' : k.startsWith('notice:') ? 'notice' : k.startsWith('att:') ? 'attendance' : k.startsWith('leave:') ? 'leave' : ''; for (const k of Object.keys(next)) if (!(k in add) && ok.has(areaOf(k)) && !live.has(k) && Date.now() - next[k] > 7 * 86400_000) delete next[k]; }
+        const c = R.dmCompose(next);
+        try {
+          if (!recs.length) {
+            const r = await GW.todoCreate({title: R.DM_TITLE, contents: c.text, dday: false});
+            try { await GW.todoSetDone(r.id, true); } catch (e) { logError('done.sync', e.message); } // 완료로 두어 그룹웨어 진행 목록·D-day에 보이지 않게
+          } else {
+            if (c.text !== String(recs[0].contents || '').replace(/\r\n/g, '\n')) await GW.todoUpdate(recs[0].id, {contents: c.text}, {base: recs[0].contents});
+            for (const x of recs.slice(1)) await GW.todoDelete(x.id).catch(e => logError('done.sync', e.message)); // 두 PC가 동시에 만든 기록은 하나로 합친다
+          }
+        } catch (e) { if (e && e.code === 'CONFLICT' && i < 2) continue; throw e; }
+        if (owner !== currentKey) return;
+        for (const k of Object.keys(add)) if (d.add[k] === add[k]) delete d.add[k];
+        for (const k of del) if (!(k in d.add)) d.del.delete(k);
+        d.map = {...next, ...d.add}; for (const k of d.del) delete d.map[k];
+        d.err = c.dropped ? `확인 기록이 길어 오래된 표시 ${c.dropped}건을 덜어 냈습니다.` : '';
+        doneSave();
+        return;
+      }
+    } catch (e) { d.err = String((e && e.message) || e); logError('done.sync', d.err); }
+    finally { d.flushing = false; if (d.again) { d.again = false; doneSchedule(); } }
+  }

@@ -452,3 +452,32 @@ export function bpProjection({monthly = [], items = [], budget = 0, target = 100
   const goalLine = budget * (Number(target) || 100) / 100;
   return {actual, projected, plan, goal: goalLine, budget, month: mNow};
 }
+
+// ---------- 확인(끝냄) 표시를 PC·모바일 사이에 맞추는 기록 (v1.74) ----------
+// 그룹웨어 업무(메일·공지·근태 확인 등)의 '확인함' 표시는 예전에 그 PC 브라우저에만 남아 다른 PC에서 다시 떴다.
+// 그룹웨어 개인 ToDo 하나(완료 상태, D-day 없음)의 정보 묶음 {dm: {업무 키: 표시 시각(초, 36진수)}}에 모아 둔다.
+export const DM_TITLE = '[GW 비서] 확인 기록 - 지우지 마세요';
+const DM_MEMO = 'GW 비서가 집·사무실·노트북에서 할 일의 확인(끝냄) 표시를 맞추는 데 씁니다. 지우면 확인 표시가 각 PC에만 남습니다.';
+export const dmIsRecord = t => !!(t && !t.readonly && t.meta && t.meta.dm && typeof t.meta.dm === 'object' && !Array.isArray(t.meta.dm));
+/** 기록(여러 개면 합쳐서)에서 {업무 키: 표시 시각(ms)}. 같은 키는 더 늦은 시각. 모양이 틀린 칸은 버린다. */
+export function dmRead(records = []) {
+  const out = {};
+  for (const r of Array.isArray(records) ? records : []) {
+    if (!dmIsRecord(r)) continue;
+    for (const [k, v] of Object.entries(r.meta.dm)) {
+      const ms = parseInt(String(v), 36) * 1000;
+      if (!k || k.length > 120 || !Number.isFinite(ms) || ms <= 0) continue;
+      if (!(out[k] >= ms)) out[k] = ms;
+    }
+  }
+  return out;
+}
+/** 저장할 내용 칸. 1,500자를 넘으면 오래된 표시부터 덜어 낸다. {text, kept, dropped} */
+export function dmCompose(map = {}) {
+  const ents = Object.entries(map || {}).filter(([k, ms]) => k && k.length <= 120 && Number.isFinite(ms) && ms > 0).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  const make = n => tdMetaCompose(DM_MEMO, {dm: Object.fromEntries(ents.slice(0, n).map(([k, ms]) => [k, Math.floor(ms / 1000).toString(36)]))});
+  let lo = 0, hi = ents.length;
+  if (make(hi).ok) return {text: make(hi).text, kept: hi, dropped: 0};
+  while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (make(mid).ok) lo = mid; else hi = mid - 1; }
+  return {text: make(lo).text, kept: lo, dropped: ents.length - lo};
+}
