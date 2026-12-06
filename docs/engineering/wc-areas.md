@@ -7,35 +7,35 @@
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | **core** | · | 8 | 24 | 12 | 3 | 8 | 35 | 6 | 11 | 11 | 14 |
-| **home** | 34 | · | 8 | 5 | 1 | 3 | 4 |  | 1 | 5 |  |
+| **home** | 34 | · | 8 | 5 | 1 | 4 | 4 |  | 1 | 5 |  |
 | **todo** | 41 | 5 | · |  |  | 3 | 9 |  |  |  |  |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |
 | **attendance** | 35 | 4 |  | 4 | · |  | 4 | 6 |  | 2 |  |
-| **budget** | 30 | 1 | 7 | 1 |  | · | 3 | 12 | 1 | 2 |  |
+| **budget** | 31 | 2 | 7 | 1 |  | · | 3 | 12 | 1 | 2 |  |
 | **work** | 48 | 2 | 5 | 4 | 1 |  | · | 6 | 1 |  |  |
 | **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 1 |  |
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |
-| **chat** | 42 | 5 | 12 | 9 | 4 | 2 | 19 | 7 | 3 | · |  |
+| **chat** | 42 | 5 | 12 | 9 | 4 | 4 | 19 | 7 | 3 | · |  |
 | **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 14 | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 339: 다른 영역 200, 같은 영역 다른 파일 104, 같은 파일 18, 조각 밖 17.
+전체 346: 다른 영역 207, 같은 영역 다른 파일 104, 같은 파일 18, 조각 밖 17.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
 | core | 56 | 31 | 16 | 2 | 7 |
-| home | 23 | 18 | 4 | 0 | 1 |
+| home | 24 | 19 | 4 | 0 | 1 |
 | todo | 44 | 23 | 19 | 1 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
 | attendance | 25 | 13 | 12 | 0 | 0 |
-| budget | 38 | 24 | 13 | 1 | 0 |
+| budget | 42 | 28 | 13 | 1 | 0 |
 | work | 24 | 9 | 5 | 5 | 5 |
 | drafting | 17 | 6 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
-| chat | 75 | 44 | 26 | 5 | 0 |
+| chat | 77 | 46 | 26 | 5 | 0 |
 | settings | 25 | 21 | 2 | 0 | 2 |
 
 ## 뼈대(core)가 기능 영역을 부르는 곳 (132)
@@ -191,7 +191,7 @@
 | `homeHm` | home/home-view.js | attendance |
 | `homeLiveTick` | home/home-view.js | core |
 | `homeNowMin` | home/home-view.js | attendance, chat, core |
-| `homePartialRefresh` | home/home-view.js | core, settings, todo |
+| `homePartialRefresh` | home/home-view.js | budget, core, settings, todo |
 | `homeReplaceHtml` | home/home-view.js | chat |
 | `refreshQueue` | home/today.js | core, todo |
 | `shortWhen` | home/today.js | work |
@@ -298,7 +298,7 @@
 
 ### budget: 예산 집행: 사업·과목 조회, 결의 내역, 집행 계획, 카드·세금계산서, 지출 확인
 
-공개 이름 16개.
+공개 이름 18개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -316,6 +316,8 @@
 | `CDU` | budget/card.js | home |
 | `cduInput` | budget/card.js | core |
 | `etxInput` | budget/etax.js | core |
+| `exaHomeCount` | budget/expense-audit.js | chat, home |
+| `expAuditOpen` | budget/expense-audit.js | chat |
 | `loadBudget` | budget/budget.js | core |
 | `vBudget` | budget/budget.js | core |
 

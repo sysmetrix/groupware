@@ -292,6 +292,7 @@
     // v1.24: 결의 전 증빙 카드는 예산 집행 > 카드·세금계산서로, 먼저 할 일의 개인 ToDo는 그 할 일 자세히로 연다.
     if (view === 'budget' && ['card', 'etax'].includes(param)) { if (go('budget') !== false) { budgetSetMode(param); renderMain(); } return; }
     if (view === 'mytodo' && param && param !== 'wrap' && typeof todoOpen === 'function') { todoOpen(param); return; }
+    if (view === 'budget' && param === 'audit' && typeof expAuditOpen === 'function') { expAuditOpen(); return; }
     if (view === 'budget' && param === 'mine') { if (go('budget') !== false) { budgetSetMode('mine'); renderMain(); } return; }
     if (view === 'budget' && param === 'plan') { if (go('budget') !== false) { budgetSetMode('detail', 'plan'); renderMain(); } return; }
     if (view === 'today' && param === 'ref') { todayShowReference(); go('today'); return; }

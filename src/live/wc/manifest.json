@@ -74,6 +74,7 @@
     "budget/card.js",
     "core/date-picker.js",
     "budget/etax.js",
+    "budget/expense-audit.js",
     "home/home-cards.js",
     "attendance/work-hours.js",
     "work/actions.js",

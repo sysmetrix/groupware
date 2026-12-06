@@ -27,9 +27,10 @@
       const aria = `${x.name}, 집행률 ${pct(x.rate)}, 예산 ${money(x.budget)} 중 ${money(x.executed)} 집행, 남은 예산 ${money(x.left)}${x.tip ? ', ' + x.tip : ''}, ${x.label}. 누르면 사업 상세`;
       return `<li><button type="button" class="hmx-bi hmx-s-${x.state}" data-act="homeBudOpen" data-p="${esc(x.project)}" data-f="${esc(x.filter)}" title="${esc(x.tip)}" aria-label="${esc(aria)}"><span class="hmx-bn">${esc(x.name)}</span><span class="hmx-bv">${esc(val)}</span><span class="hmx-bar" aria-hidden="true"><i style="--w:${w}%"></i>${mark}</span><span class="hmx-bs">${esc(sub)}${x.state === 'ok' ? '' : `<em class="hmx-tag">${esc(x.label)}</em>`}</span></button></li>`;
     };
-    const card = d.cardOpen > 0 ? `<div class="hmx-note">이번 달 결의 전 카드 사용 ${d.cardOpen}건이 있습니다.</div>` : '';
+    const ea = typeof exaHomeCount === 'function' ? exaHomeCount() : null;
+    const card = ea && (ea.decide || ea.todo) ? `<div class="hmx-note">지출 점검: 먼저 판단할 일 ${ea.decide}건 · 바로 할 수 있는 일 ${ea.todo}건 <button type="button" class="hm-link" data-act="expAudit">보기</button></div>` : d.cardOpen > 0 ? `<div class="hmx-note">이번 달 결의 전 카드 사용 ${d.cardOpen}건이 있습니다.</div>` : '';
     const fail = v.failed ? `<div class="hmx-note hmx-warn">${v.failed}개 사업은 읽지 못했거나 예산이 0원이라 합계에서 뺐습니다.</div>` : '';
-    return `<section class="hm-card hmx-card hmx-budget" aria-label="내 담당사업 예산 집행률">${head}${sum}<ul class="hmx-bl">${v.items.map(row).join('')}</ul>${fail}${card}<div class="hmx-foot"><button type="button" class="hm-link" data-act="homeTile" data-v="budget">예산 집행 전체 보기</button><button type="button" class="hm-link" data-act="openPay">지출결의 준비</button></div></section>`;
+    return `<section class="hm-card hmx-card hmx-budget" aria-label="내 담당사업 예산 집행률">${head}${sum}<ul class="hmx-bl">${v.items.map(row).join('')}</ul>${fail}${card}<div class="hmx-foot"><button type="button" class="hm-link" data-act="homeTile" data-v="budget">예산 집행 전체 보기</button><button type="button" class="hm-link" data-act="openPay">지출결의 준비</button><button type="button" class="hm-link" data-act="expAudit">지출 점검</button></div></section>`;
   }
   HOME_ACTS.homeBudView = (el, v) => { homeBudView = v === 'left' ? 'left' : 'rate'; if (typeof homePartialRefresh === 'function') homePartialRefresh(); };
   HOME_ACTS.homeBudOpen = el => {
