@@ -5,6 +5,7 @@
   HOME_ACTS.rmSnooze = (el) => { snooze([el.dataset.k]); closeOverlay(); };
   HOME_ACTS.rmTodo = (el) => { const x = S.a.actions.find(a => a.key === el.dataset.k); closeOverlay(); if (x) addTodo(x.title, x.deadline && x.deadline.date || '', x.kind, x.url, x.key); };
   HOME_ACTS.rmHide = (el) => { hide([el.dataset.k]); closeOverlay(); };
+  HOME_ACTS.unhide = (el, v, e) => { e.stopPropagation(); unhideKeys([el.dataset.k]); };
   HOME_ACTS.rmDone = (el) => { closeOverlay(); markDoneKeys([el.dataset.k]); };
   HOME_ACTS.batchDone = (el) => { markDoneKeys([...S.multi]); };
   HOME_ACTS.batchHide = (el) => { hide([...S.multi]); };

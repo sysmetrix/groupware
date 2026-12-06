@@ -6,9 +6,19 @@
     const u = S.undo.pop();
     if (!u) { toast('되돌릴 작업이 없습니다.'); return; }
     S.hidden = u.hidden; S.snooze = u.snooze; S.plan = u.plan; if (u.whm && S.settings) { S.settings.whMarks = u.whm; if (S.raw && typeof reanalyze === 'function') reanalyze(); } if (!S.todosGw) S.todos = u.todos; if (u.sets) { for (const k of Object.keys(u.sets)) { if (u.sets[k] === undefined) delete S.settings[k]; else S.settings[k] = u.sets[k]; } applyLook(); schedule(); if (S.raw) reanalyze(); }
-    if (u.rel !== undefined) { S.settings.rel = u.rel || undefined; if (S.raw) reanalyze(); } if (u.dmAdd && u.dmAdd.length) doneSyncRemove(u.dmAdd); saveLocal(); render(); toast(`되돌렸습니다: ${u.label}`);
+    if (u.rel !== undefined) { S.settings.rel = u.rel || undefined; if (S.raw) reanalyze(); } if (u.dmAdd && u.dmAdd.length) doneSyncRemove(u.dmAdd); if (u.dmBack && u.dmBack.length) doneSyncAdd(u.dmBack); saveLocal(); render(); toast(`되돌렸습니다: ${u.label}`);
   }
   function hide(keys) { pushUndo(`${keys.length}건 숨기기`); for (const k of keys) S.hidden[k] = Date.now(); S.multi.clear(); saveLocal(); afterMark(); toastUndo(`${keys.length}건을 이 화면에서 숨겼습니다. 그룹웨어에서 처리해야 완전히 사라집니다.`); }
+  // v1.74.1: 숨김·미룸·확인함을 풀어 다시 목록에 보인다. 확인함이었으면 확인 기록에서도 빼서 다른 PC에서도 다시 보인다.
+  function unhideKeys(keys) {
+    if (!keys.length) return;
+    pushUndo(`${keys.length}건 다시 보이기`);
+    const dm = keys.filter(k => doneHas(k));
+    for (const k of keys) { delete S.hidden[k]; delete S.snooze[k]; }
+    if (dm.length) doneSyncRemove(dm);
+    S.undo[S.undo.length - 1].dmBack = dm;
+    saveLocal(); afterMark(); toastUndo(`${keys.length}건을 다시 목록에 보입니다${dm.length ? '(다른 PC에도 반영)' : ''}.`);
+  }
   function snooze(keys) { pushUndo(`${keys.length}건 미루기`); const t = tomorrow8(); for (const k of keys) S.snooze[k] = t; S.multi.clear(); saveLocal(); afterMark(); toastUndo(`${keys.length}건을 내일 오전 8시까지 미뤘습니다.`); }
   // 끝냄 표시(GW 비서 목록에서만). 그룹웨어 처리 여부와 별개라는 점을 문구로 분명히 한다.
   // v1.74: 확인 표시는 그룹웨어 개인 ToDo의 확인 기록에 남겨 다른 PC·모바일에서도 사라진다(doneSyncAdd). 하루 뒤 다시 나오지 않는다.
