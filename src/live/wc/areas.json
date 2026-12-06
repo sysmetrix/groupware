@@ -131,6 +131,8 @@
         "budgetSetMode",
         "cduInput",
         "etxInput",
+        "exaHomeCount",
+        "expAuditOpen",
         "loadBudget",
         "vBudget"
       ]

@@ -112,3 +112,38 @@ export function exqCardPicks(rows, cards) {
   }
   return {picks, missing};
 }
+
+// ---------- 지출 점검 보고 (v1.77) ----------
+// 지출결의서와 관련해 사용자가 먼저 판단할 일을 모은다(읽기만, 결의서는 만들지 않는다). 2026-12-06 실제 자료에서 찾은 경우들:
+// 변경 건의가 앞 건의를 대체(5615→5809), 같은 이름 결의서가 다른 품의로 이미 올라감(8776↔8618·8784), 결의 전 카드와 금액이 꼭 맞는 건의(8457↔금메달 100,000),
+// 금액이 거의 같은 카드(보상금 201,800↔201,520), 건의·품의와 이어지지 않은 결의 전 카드(부서 공용 카드라 내 것인지 사용자가 판단).
+const exaT = t => String(t || '').replace(/\s+/g, '');
+const exaD = s => { const m = String(s || '').replace(/\D/g, '').slice(0, 8); return /^\d{8}$/.test(m) ? Date.UTC(+m.slice(0, 4), +m.slice(4, 6) - 1, +m.slice(6, 8)) / 86400000 : NaN; };
+const exaWon = n => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원';
+/** pending: pendingPayments() 결과, docs: 학습 문서, cards: cardUsage 줄, expenses: expenseList 줄, submitted: submittedRange 문서, ignore: 숨긴 키, today: 'YYYYMMDD'. */
+export function exaReport({pending = [], docs = [], cards = [], expenses = [], submitted = [], ignore = [], today = ''} = {}) {
+  const now = exaD(today), hid = new Set(ignore), out = [], used = new Set();
+  const open = (Array.isArray(cards) ? cards : []).filter(c => c && c.status === 'open' && !c.returned && Number(c.amount) > 0);
+  const card = c => ({date: String(c.date || ''), merchant: c.place || '', amount: String(c.amount || ''), approval: String(c.approvalNo || '')});
+  const add = x => { if (!hid.has(x.key)) out.push(x); };
+  for (const p0 of Array.isArray(pending) ? pending : []) {
+    const sub = (submitted || []).find(s => exaT(s.title) === exaT(p0.title) && (!p0.docNo || s.docNo === p0.docNo));
+    const p = {...p0, docNo: p0.docNo || (sub && sub.docNo) || ''};
+    if (sub && sub.status && !/결재완료|종결/.test(sub.status)) continue; // 아직 결재 중인 건의·품의는 결의 차례가 아니다
+    const key = 'doc:' + (p.docNo || p.id), age = Math.round(now - exaD(p.date)), base = {key, doc: p, age};
+    const by = (docs || []).find(d => d && d.docNo !== p.docNo && exaT(d.title).startsWith(exaT(p.title)) && /\(변경\)$/.test(exaT(d.title)) && exaD(d.date) >= exaD(p.date));
+    if (by) { add({...base, type: 'superseded', level: 'decide', why: `뒤에 올린 “${by.title}”(${by.docNo || '번호 미확인'})이 이 건의를 대신한 것 같습니다. 결의서가 필요 없으면 숨기세요.`}); continue; }
+    const dup = (docs || []).find(d => d && /지출결의/.test(d.form || '') && exaT(d.title) === exaT(p.expenseTitle));
+    if (dup) { add({...base, type: 'duplicate', level: 'decide', why: `같은 이름의 결의서${(dup.docNo || ((submitted || []).find(x => exaT(x.title) === exaT(dup.title)) || {}).docNo) ? ' ' + (dup.docNo || (submitted || []).find(x => exaT(x.title) === exaT(dup.title)).docNo) : ''}이(가) 이미 있습니다(참조: ${(dup.refs || [])[0] || '없음'}). 추가 구입이면 결의서를 새로 쓰고, 같은 건이면 숨기세요.`}); continue; }
+    const amt = Number(p.amount) || 0, win = c => { const d = exaD(c.date); return d >= exaD(p.date) - 30 && d <= now; };
+    const exact = amt ? open.filter(c => win(c) && Number(c.amount) === amt && !used.has(c.approvalNo)) : [];
+    if (exact.length === 1) { used.add(exact[0].approvalNo); add({...base, type: 'ready', level: 'todo', card: card(exact[0]), why: `결의 전 카드(${exact[0].place}, ${String(exact[0].date).slice(4, 6)}/${String(exact[0].date).slice(6)}) 금액 ${exaWon(amt)}이 건의·품의와 같습니다. 자동 작성할 수 있습니다.`}); continue; }
+    const near = amt ? open.filter(c => win(c) && !used.has(c.approvalNo) && Math.abs(Number(c.amount) - amt) <= Math.max(1000, amt * 0.01)) : [];
+    if (exact.length > 1 || near.length === 1) { const c = exact[0] || near[0]; used.add(c.approvalNo); add({...base, type: 'candidate', level: 'decide', card: card(c), why: exact.length > 1 ? `금액이 같은 결의 전 카드가 ${exact.length}건입니다. 어느 것인지 고르세요.` : `결의 전 카드(${c.place}) ${exaWon(c.amount)} · 건의·품의 ${exaWon(amt)} · 차이 ${exaWon(Math.abs(Number(c.amount) - amt))}. 같은 지출이면 이 카드로 작성하세요.`}); continue; }
+    add({...base, type: 'pending', level: age > 30 ? 'decide' : 'wait', why: `${amt ? exaWon(amt) + ' · ' : '금액 미확인 · '}결재 뒤 ${age}일째 결의서가 없습니다${age > 30 ? '. 지출이 끝났는지, 계좌이체인지 확인하세요' : '. 카드 사용·세금계산서가 생기면 알려 드립니다'}.`});
+  }
+  for (const c of open) if (!used.has(c.approvalNo) && now - exaD(c.date) <= 45) add({key: 'card:' + c.approvalNo, type: 'card', level: 'decide', card: card(c), age: Math.round(now - exaD(c.date)), why: `${c.card} · 건의·품의와 이어지지 않은 결의 전 카드입니다. 내 업무면 건의·품의를 고르고, 아니면 숨기세요.`});
+  for (const e of Array.isArray(expenses) ? expenses : []) if (e && (e.state === 'waiting' || e.state === 'temp')) add({key: `exp:${e.date}-${e.seq}`, type: 'stuck', level: 'todo', exp: e, why: e.state === 'temp' ? '결재 문서를 임시저장해 둔 결의서입니다. 임시보관문서에서 확인한 뒤 결재하세요.' : '결의서입력에 결의대기로 남아 있습니다. 결재상신하거나 필요 없으면 지우세요.'});
+  const rank = {decide: 0, todo: 1, wait: 2};
+  return {items: out.sort((a, b) => rank[a.level] - rank[b.level] || (b.age || 0) - (a.age || 0)), hidden: hid.size, decide: out.filter(x => x.level === 'decide').length, todo: out.filter(x => x.level === 'todo').length};
+}
