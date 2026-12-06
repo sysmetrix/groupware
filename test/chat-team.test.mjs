@@ -117,6 +117,17 @@ test('팀: 호출 한도를 넘지 않고, 정리·검토 몫을 남긴다(4회)
   assert.equal(m.team.steps.some(s => s.state === 'run'), false, '끝나면 진행 중 표시가 남지 않는다');
 });
 
+test('팀: 앞 단계가 한도를 많이 써도 정리 담당은 남은 호출로 일한다(검토만 건너뜀)', async () => {
+  const base = roleReply();
+  let first = true;
+  // 조정 담당의 첫 모델이 한도(429)로 실패해 호출 1회를 더 쓴 경우
+  const t = await load({reply: x => { if (/조정 담당/.test(x.sys) && first) { first = false; throw Object.assign(new Error('rate'), {status: 429}); } return base(x); }});
+  await t.api.chatSend('다음 주 출장 전에 연차, 예산 잔액, 안 읽은 메일 같이 점검해줘');
+  const m = t.api.chatState().msgs.at(-1);
+  assert.ok(t.calls.length <= 8, '호출 ' + t.calls.length);
+  assert.ok(m.team.steps.some(s => s.role === 'write' && s.state === 'ok'), JSON.stringify(m.team.steps.map(s => s.role + ':' + s.state)));
+});
+
 test('팀: 중지하면 진행 기록이 닫히고 늦게 온 결과는 버린다', async () => {
   let release;
   const gate = new Promise(r => { release = r; });
