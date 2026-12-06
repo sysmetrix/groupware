@@ -373,7 +373,8 @@ export function packCss(wcCssSlim) {
   return deflated && Buffer.byteLength(deflated) < Buffer.byteLength(dictionary) ? deflated : dictionary;
 }
 
-export const PACK_MIN_CHARS = 40;
+// v1.74.2: 40 → 16. 번들 상한(1480KB)까지 여유가 14KB뿐이라 낮췄다(약 39KB 줄어듦). 바꾸는 자리·값은 그대로라 동작은 같다.
+export const PACK_MIN_CHARS = 16;
 /**
  * 조각 하나에서 긴 글자 상수를 찾아 wcPackedText[i] 로 바꾼다(R2). 구문 트리로 찾으므로 객체 키·지시어·태그 붙은 템플릿은 건드리지 않는다.
  * 같은 글자는 한 번만 넣는다. 바꾼 자리에는 원래 줄바꿈 수만큼 줄을 남겨 오류 줄 번호가 그대로다.

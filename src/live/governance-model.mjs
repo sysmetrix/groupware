@@ -77,3 +77,17 @@ export function compareVersions(a, b) {
 export function maskSensitive(s) {
   return String(s ?? '').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '***@***').replace(/\b01[016789][-\s]?\d{3,4}[-\s]?\d{4}\b/g, '***-****-****').replace(/(empSeq|loginId|사번)["':=\s]+[\w-]+/gi, '$1=***');
 }
+
+/**
+ * v1.74.2 자동 업데이트를 업무센터가 열려 있는 채로 적용해도 되는지.
+ * 예전에는 연 뒤 90초 안에 홈 화면일 때만 바꿔서, 열어 둔 채 일하는 사람은 닫거나 새로고침하기 전까지 바뀌지 않았다.
+ * 이제는 2분 넘게 손대지 않으면(마우스·키보드·스크롤 없음) 어느 화면이든 바꾼다. 새 묶음은 주소의 gw-view 로 같은 화면을 연다.
+ * 그룹웨어 원래 화면을 처리 창에 띄워 둔 때는 그 안의 조작이 보이지 않으므로, 다른 탭을 보는 중이고 10분 넘게 쉬었을 때만 바꾼다.
+ * s: {auto, palette, learning, paneDirty, focus, typing, overlay, chatBusy, paneUrl, hidden, view, sinceBoot, sinceAct}
+ */
+export function updateIdleOk(s = {}) {
+  if (s.auto || s.palette || s.learning || s.paneDirty || s.focus || s.typing || s.overlay || s.chatBusy) return false;
+  const sinceAct = Number(s.sinceAct) || 0, sinceBoot = Number(s.sinceBoot);
+  if (s.paneUrl) return !!s.hidden && sinceAct >= 600e3;
+  return (Number.isFinite(sinceBoot) && sinceBoot < 90e3 && s.view === 'home') || sinceAct >= 120e3;
+}

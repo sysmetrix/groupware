@@ -72,8 +72,8 @@ test('예산 집행 담당 사업 기준으로 기록물철을 우선 추천하�
   // 자동 업데이트 updIdle이 AUTO.running, S.paletteOpen, learning, 비홈 화면, 입력칸 포커스를 차단한다
   assert.match(govSrc, /AUTO\.running/);
   assert.match(govSrc, /S\.paletteOpen/);
-  assert.match(govSrc, /S\.view !== 'home'/);
-  assert.match(govSrc, /INPUT\|TEXTAREA\|SELECT/);
+  assert.match(govSrc, /R\.updateIdleOk\(/); // v1.74.2: 홈 화면만이 아니라 2분 넘게 쉬면 어느 화면이든
+  assert.match(govSrc, /INPUT\|TEXTAREA\)\$\/\.test\(ae\.tagName/); // 글자가 든 입력칸·선택 상자는 쓰는 중
 
   // 600줄 제한 및 CSS 규칙
   assert.ok(engineSrc.split('\n').length <= 600);

@@ -232,7 +232,7 @@ test('v1.16.0 유지보수: 자동 업데이트 즉시 적용·짧은 재확인,
   const gov = read('wc/safety/governance.js');
   assert.match(gov, /const updIdle = \(\) =>/);
   assert.match(gov, /if \(S\.open && !reopen && typeof updIdle === 'function' && updIdle\(\)\) reopen = true;/);
-  assert.match(gov, /setInterval\(onUpdateVisible, 5 \* 60e3\)/);
+  assert.match(gov, /setInterval\(onUpdateTick, 5 \* 60e3\)/);
   assert.match(gov, /autoUpdate\(true\)/);
   assert.match(gov, /Date\.now\(\) - cached\.at < 3 \* 60e3/);
   assert.match((read('wc/work/detail-pane.js') + read('wc/work/mail-compose.js')), /보안메일은 대용량 첨부만/);
