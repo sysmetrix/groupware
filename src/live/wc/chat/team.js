@@ -239,7 +239,9 @@
     }
     const shown = findings.filter(f => f.shown && f.local.length);
     if (written) {
-      ai.text = answer + (shown.length ? '\n\n[담당별 조회 결과]\n' + shown.map(f => `• ${(R.teamAgent(f.agent) || {}).name || f.agent}: ${f.local.join(' / ').slice(0, 600)}`).join('\n') : '');
+      // v1.81: 담당별 원래 결과는 답 글에 이어 붙이지 않고 '자세히 보기'로 접는다(정리 답과 같은 말이 두 번 보이지 않게). 화면 전용이며 대화 기록에도 저장하지 않는다.
+      ai.text = answer;
+      if (shown.length) ai.cards.push({type: 'list', sensitive: true, title: '담당별 조회 결과', items: shown.map(f => ({title: (R.teamAgent(f.agent) || {}).name || f.agent, sub: f.local.join(' / ').slice(0, 600)}))});
       ai.composed = true; ai.historySafe = true; ai.historyText = answer;
     } else {
       ai.text = local || findings.map(f => f.report).filter(Boolean).join('\n') || '요청에 맞는 자료를 확인하지 못했습니다. 조금 더 구체적으로 말씀해 주세요.';

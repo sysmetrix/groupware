@@ -62,7 +62,9 @@ test('팀: 조정 → 전문 담당(동시) → 정리 → 검토 순서로 일�
   assert.equal(m.team.steps.at(-1).note, '근거와 맞음');
   assert.ok(m.team.endedAt >= m.team.startedAt);
   assert.match(m.text, /1,250,000원/);
-  assert.match(m.text, /\[담당별 조회 결과\]\n• 근태·인사 담당: 연차 잔여 7일\(화면 전용\)/, '외부 AI에 보내지 않은 결과는 화면에만 붙인다');
+  assert.doesNotMatch(m.text, /연차 잔여 7일/, 'v1.81: 담당별 원래 결과는 답 글에 붙이지 않는다');
+  const det = m.cards.find(c => c.title === '담당별 조회 결과');
+  assert.ok(det && det.sensitive && det.items[0].title === '근태·인사 담당' && /연차 잔여 7일/.test(det.items[0].sub), '외부 AI에 보내지 않은 결과는 접히는 카드로 화면에만');
   assert.equal(m.historyText.includes('7일'), false, '다음 대화에 이어 줄 글에는 화면 전용 결과가 없다');
   assert.ok(m.cards.some(c => c.type === 'note' && /9일/.test(c.text)), '근거에 없는 숫자는 알린다');
   // 담당마다 자기 도구만 받았다.

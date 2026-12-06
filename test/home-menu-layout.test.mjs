@@ -12,6 +12,19 @@ test('근태 한 줄: 확인하지 못한 값은 확인 불가로 남기고, 근
   assert.equal(home.homeAttendanceLine({come: '08:52', leave: '', remaining: '6일', check: 0, nowMin: 14 * 60 + 2}).text, '출근 08:52 · 출근 후 5시간 10분 · 남은 연차 6일');
   assert.equal(home.homeAttendanceLine({come: '08:52', leave: '', remaining: '6일'}).live, true);
   assert.equal(home.homeAttendanceLine({come: '', leave: '', remaining: '6일', nowMin: 600}).text, '남은 연차 6일', '출근 기록 없음은 쓰지 않는다');
+  assert.equal(home.homeAttendanceLine({come: '', leave: '', remaining: null, nowMin: 470, hours: '09:00~18:00'}).text, '근무 시간 09:00~18:00', 'v1.81: 출근 전에도 줄이 비지 않는다');
+  assert.equal(home.homeAttendanceLine({come: '08:52', remaining: null, nowMin: 600, hours: '09:00~18:00'}).text, '출근 08:52 · 출근 후 1시간 8분');
+  // v1.81 제목 한 문장과 예산 줄
+  assert.equal(home.homeHeadline({overdue: 2, urgent: 3, total: 5}).text, '기한 지난 일 2건이 있습니다');
+  assert.equal(home.homeHeadline({urgent: 1, total: 4}).text, '바로 처리할 일 1건이 있습니다');
+  assert.equal(home.homeHeadline({personalLate: 2, total: 2}).text, '기한 지난 개인 할 일 2건이 있습니다');
+  assert.equal(home.homeHeadline({total: 4, taskGaps: true}).tone, 'warn');
+  assert.equal(home.homeHeadline({}).text, '지금 처리할 일이 없습니다');
+  assert.equal(home.homeHeadline({loading: true}).text, '그룹웨어 자료를 읽는 중입니다');
+  const cards = home.homeBudgetCards([{project: 'A', rows: [{budget: 1000000, executed: 855000}]}], 93.2);
+  assert.equal(home.homeBudgetLine({cards, money: home.homeMoneyShort, pct: x => x + '%'}).text, '집행 85.5% · 올해 경과 93.2% · 남은 15만');
+  assert.match(home.homeBudgetLine({cards: home.homeBudgetCards([], 50)}).text, /관심 사업 없음/);
+  assert.equal(home.homeBudgetLine({unknown: true}).tone, 'warn');
   assert.equal(home.homeAttendanceLine({come: '08:50', leave: '18:20', remaining: null}).text, '출근 08:50 · 퇴근 18:20 · 출근부터 9시간 30분');
   assert.equal(home.homeAttendanceLine({error: true, remaining: ''}).text, '오늘 출퇴근 기록 확인 불가 · 남은 연차 확인 불가');
   const w = home.homeAttendanceLine({workday: false, remaining: '3일', check: 2});
@@ -34,7 +47,8 @@ test('홈: 먼저 할 일 → 오늘 현황(핵심 4 줄) | 오른쪽 일정·�
   const dash = hv.slice(hv.indexOf('function homeDashHtml'), hv.indexOf('function homeRiskSig'));
   assert.doesNotMatch(dash, /남은 연차 합계|sig\('ref'/);
   assert.doesNotMatch(dash, /autoCardHtml|autoList/, 'v1.47: 자동화 카드는 홈에서 뺐다(관리는 설정)');
-  assert.doesNotMatch(hv, /row\('budget'/, 'v1.47: 예산 집행 줄은 집행률 카드(home/home-cards.js)로 바꿨다');
+  // v1.81: 예산 합계는 다시 '오늘 현황' 넷째 줄(큰 숫자 대신 한 줄, 주 동작 '지출결의 준비'). 사업별 목록은 둘 이상일 때만 카드로.
+  assert.match(hv, /row\('budget', '예산 집행'[\s\S]{0,120}data-act="openPay"/);
   assert.match(read('wc/settings/report-settings.js'), /set-auto">\$\{autoCardHtml\(\)\}/, '자동화 관리는 설정에 있다');
   assert.match(hv, /HOME_ACTS\.calReserve = /);
   assert.match(hv, /v === 'reserve'\) \{ if \(go\('resource'\) === false\)/);

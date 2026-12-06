@@ -104,7 +104,8 @@
   function chatMsgHtml(m) {
     const time = chatTimeHtml(m);
     if (m.role === 'user') return `<article class="ch-msg ch-user">${m.auto ? `<span class="ch-auto">${ic('clock')}자동화 · ${esc(m.auto)}</span>` : ''}<div class="ch-bubble">${esc(m.text).replace(/\n/g, '<br>')}</div>${time}</article>`;
-    const tools = (m.tools || []).map(t => `<span class="ch-tool ch-tool-${esc(t.state)}" title="${esc(t.name)}">${t.state === 'run' ? '<span class="spin"></span>' : t.state === 'err' ? '!' : '✓'} ${esc(t.label)}</span>`).join('');
+    // v1.81: 에이전트 팀 답은 진행 기록이 담당·도구를 보여 주므로 도구 칩을 따로 늘어놓지 않는다.
+    const tools = (m.team ? [] : m.tools || []).map(t => `<span class="ch-tool ch-tool-${esc(t.state)}" title="${esc(t.name)}">${t.state === 'run' ? '<span class="spin"></span>' : t.state === 'err' ? '!' : '✓'} ${esc(t.label)}</span>`).join('');
     const body = m.text ? `<div class="ch-bubble">${chatRich(m.text)}</div>` : m.state === 'pending' ? '<div class="ch-bubble"><span class="ch-dots" aria-label="생각하는 중"><i></i><i></i><i></i></span></div>' : '';
     // 답 글에 이미 내용이 들어 있으면(AI 정리·긴 답) 긴 목록 카드는 "자세히 보기"로 접어 같은 말을 두 번 보이지 않는다.
     const cards = m.cards || [], fold = m.composed;

@@ -2125,3 +2125,33 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .rpt-ai-notes,.wc .pl-ai-list{margin:4px 0 6px;padding-left:20px;display:grid;gap:4px}
 .wc .rpt-ai-err,.wc .pl-ai-err{color:var(--hi)}
 .wc .rpt-ai-pre{white-space:pre-wrap;font:inherit;font-size:13px;margin:4px 0 6px;padding:6px 8px;background:var(--card);border-radius:8px;width:100%}
+
+/* v1.81 홈 재정리(디자인 평가 반영): 상자 대신 가는 선, 제목은 상황 한 문장, 동작은 한 모양, 좁은 화면에서도 두 단 */
+.wc #hm .hm-head{margin:0 0 14px}
+.wc #hm .hm-eyebrow{font-size:13px;font-weight:500;color:var(--muted)}
+.wc #hm .hm-headline{margin:6px 0 0;font-size:24px;font-weight:700;letter-spacing:-.03em;line-height:1.3;color:var(--fg)}
+.wc #hm .hm-headline.hm-tone-urgent{color:var(--fg)}
+.wc #hm .hm-headline.hm-tone-urgent::before{content:'';display:inline-block;width:8px;height:8px;margin:0 10px 4px 0;border-radius:50%;background:var(--hi);vertical-align:middle}
+.wc #hm .hm-headline.hm-tone-warn{color:var(--md)}
+.wc #hm :is(#hmTop,#hmDash)>.hm-card,.wc #hm #hmTop>.hm3-core{margin:0;padding:16px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none}
+.wc #hm :is(#hmTop,#hmDash)>:first-child{border-top:0;padding-top:0}
+.wc .hm3 #hmTop{gap:0}
+.wc #hm .hm-next .hm-next-t,.wc .desk .hm-next .hm-next-t{font-size:20px;line-height:1.35;margin:6px 0 4px}
+.wc #hm .hm-next-a{align-items:center;gap:16px}
+.wc #hm .hm-next-more{margin-top:12px;font-size:13px;color:var(--muted)}
+.wc #hm .hm-next-more-l{font-weight:500;color:var(--fg)}
+.wc #hm .hm-link,.wc #hm .hm3-act{display:inline-flex;align-items:center;min-height:32px;padding:0 2px;border:0;border-radius:4px;background:none;box-shadow:none;color:var(--accent);font-size:13px;font-weight:700;text-decoration:none;cursor:pointer;white-space:nowrap}
+.wc #hm .hm-link:hover,.wc #hm .hm3-act:hover{text-decoration:underline;text-underline-offset:3px}
+.wc #hm #hmTop>.hm-sigs{padding:12px 0}
+.wc #hm .hm-sigs .hm-sig-l{display:flex;flex-wrap:wrap;gap:4px 28px;margin:0}
+.wc #hm .hm-sigs .hm-sig{display:inline-flex;align-items:center;gap:8px;padding:6px 0;box-shadow:none;background:none;border-radius:0}
+.wc #hm .hm-sigs .hm-sig:hover .hm-sig-k{text-decoration:underline;text-underline-offset:3px}
+.wc #hm .hm-sigs .hm-sig-k{font-size:14px;color:var(--fg-secondary)}
+.wc #hm .hm-sigs .hm-sig-v{font-size:14px}
+.wc #hm .hm-quiet{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.wc #hm .hmx-mo-d{margin-top:8px}
+.wc #hm .hmx-mo-d>summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--accent);min-height:32px;display:flex;align-items:center}
+@container (min-width:760px){.wc .hm3-grid{grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:0 32px}.wc .hm3-rail{margin-top:0;padding:0 0 0 28px;border-top:0;border-left:1px solid var(--line)}}
+.wc input:-webkit-autofill,.wc input:-webkit-autofill:hover,.wc input:-webkit-autofill:focus{-webkit-text-fill-color:var(--fg);-webkit-box-shadow:0 0 0 1000px var(--card) inset;caret-color:var(--fg)}
+.wc .hm3-grid>.hm3-chat{grid-column:1;min-width:0;margin-top:28px}
+@container (min-width:760px){.wc .hm3-grid:not(.solo)>.hm3-rail{grid-column:2;grid-row:1 / span 2}}

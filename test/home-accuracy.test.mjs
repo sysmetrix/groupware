@@ -13,7 +13,7 @@ test('대기 항목은 상신문서로 단정하지 않고 기존 대기 필터�
   const c=setup(); c.S.filter={}; c.visibleActions=() => [{state:'wait'}, {state:'wait'}, {state:'todo'}]; const d=c.homeData(); assert.equal(d.wait, 2); assert.match(c.homeTopHtml(d), /기다리는 중/); c.acts.homeTile(null,'wait'); assert.equal(c.S.view,'today'); assert.equal(c.S.filter.level,'wait');
 });
 test('상신 조회 실패와 일부 자료 실패가 0건 확정으로 보이지 않는다', () => {
-  const c=setup(); c.S.a.approval.lists.submitted.error='실패'; c.S.raw.status.mail={ok:false}; const d=c.homeData(); const h=c.homeTopHtml(d); assert.match(h,/일부 자료 누락 가능/); assert.match(h,/전체 할 일을 확인할 수 없습니다/); assert.match(c.homeHeadHtml(d),/불완전/);
+  const c=setup(); c.S.a.approval.lists.submitted.error='실패'; c.S.raw.status.mail={ok:false}; const d=c.homeData(); const h=c.homeTopHtml(d); assert.match(h,/일부 자료 누락 가능/); assert.match(h,/전체 할 일을 확인할 수 없습니다/); assert.match(c.homeHeadHtml(d),/일부 자료 미확인/);
 });
 test('근태 오류나 미조회, 예약 조회 중·실패·범위 제한을 구분한다', () => {
   const c=setup(); c.S.team['202611']={busy:false,err:'실패',cal:{byDate:{},depts:[]}}; c.S.homeRes={day:'20261114',busy:true,items:[{start:'202611140900',end:'202611141000',label:'오래된 예약'}]}; let d=c.homeData(); let html=c.homeDashHtml(d); assert.match(html,/직원 근태를 조회하지 못해/); assert.match(html,/자원 예약을 확인하는 중/); assert.doesNotMatch(html,/오래된 예약/); c.S.homeRes={day:'20261114',err:'실패',items:[]}; assert.match(c.homeDashHtml(c.homeData()),/자원 예약을 조회하지 못했습니다/); c.S.homeRes={day:'20261114',items:[],partial:true}; assert.match(c.homeDashHtml(c.homeData()),/일부 자원만 조회/); c.S.homeRes={day:'20261113',items:[]}; assert.match(c.homeDashHtml(c.homeData()),/조회 여부를 확인할 수 없습니다/);

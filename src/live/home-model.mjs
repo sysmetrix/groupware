@@ -155,7 +155,36 @@ export function homeBriefing({urgent = 0, total = 0, wait = 0, events = 0, away 
  * v1.25: 출근 지문이 없는 것은 말하지 않는다(지문은 시간외·휴일근무 날만 확인한다). 출근 지문이 있고 퇴근 전이면 nowMin(한국 시각, 분)으로 출근 뒤 지난 시간을 센다.
  * remaining이 null이면 남은 연차는 빼고(근태 화면 '오늘 근태'용), 조회하지 못한 값은 '확인 불가'로 남긴다.
  */
-export function homeAttendanceLine({come = '', leave = '', error = false, workday = true, remaining = '', check = 0, nowMin = null} = {}) {
+/**
+ * v1.81 홈 맨 위 한 문장: 인사 대신 지금 상황. 기한 지남 → 급함 → 개인 기한 지남 → 남은 일 → 없음.
+ * overdue는 urgent에 포함된 수(그룹웨어 기한 지남), personalLate는 개인 할 일 기한 지남 수.
+ */
+export function homeHeadline({loading = false, error = false, overdue = 0, urgent = 0, total = 0, personalLate = 0, taskGaps = false, weekend = false, nextLabel = ''} = {}) {
+  if (error) return {text: '그룹웨어 자료를 읽지 못했습니다', tone: 'warn'};
+  if (loading) return {text: '그룹웨어 자료를 읽는 중입니다', tone: 'info'};
+  const o = hmoN(overdue), u = hmoN(urgent), p = hmoN(personalLate), t = hmoN(total);
+  const gap = taskGaps ? ' (일부 자료 미확인)' : '';
+  if (o) return {text: `기한 지난 일 ${o}건이 있습니다${gap}`, tone: 'urgent'};
+  if (u) return {text: `바로 처리할 일 ${u}건이 있습니다${gap}`, tone: 'urgent'};
+  if (p) return {text: `기한 지난 개인 할 일 ${p}건이 있습니다${gap}`, tone: 'urgent'};
+  if (t) return {text: `처리·확인할 일 ${t}건이 있습니다${weekend && nextLabel ? ` · 다음 평일 ${nextLabel}에 이어서 보셔도 됩니다` : ''}${gap}`, tone: taskGaps ? 'warn' : 'todo'};
+  return {text: taskGaps ? '확인된 처리할 일이 없습니다 (일부 자료 미확인)' : '지금 처리할 일이 없습니다', tone: taskGaps ? 'warn' : 'ok'};
+}
+/** v1.81 홈 '오늘 현황' 예산 줄 한 줄(큰 숫자 대신). */
+export function homeBudgetLine({unknown = false, cards = null, money = String, pct = x => x + '%'} = {}) {
+  if (unknown) return {text: '예산 자료를 확인하지 못했습니다', tone: 'warn'};
+  if (!cards || cards.empty) return {text: '관심 사업 없음 · 예산 화면에서 내 사업에 별을 누르면 여기에 보입니다', tone: 'info'};
+  const t = cards.total;
+  if (!t) return {text: '관심 사업 예산을 읽지 못했습니다', tone: 'warn'};
+  const parts = [`집행 ${pct(t.rate)}`];
+  if (cards.elapsed !== null && cards.elapsed !== undefined) parts.push(`올해 경과 ${cards.elapsed}%`);
+  parts.push(`남은 ${money(t.left)}`);
+  if (t.count > 1) parts.push(`사업 ${t.count}개 합계`);
+  if (cards.failed) parts.push(`${cards.failed}개 사업 미확인`);
+  const over = (cards.items || []).some(x => x.state === 'over'), slow = t.gap !== null && t.gap <= (cards.slowGap ?? -35);
+  return {text: parts.join(' · '), tone: over ? 'urgent' : slow || cards.failed ? 'warn' : 'info'};
+}
+export function homeAttendanceLine({come = '', leave = '', error = false, workday = true, remaining = '', check = 0, nowMin = null, hours = ''} = {}) {
   const parts = [], m = hmoMin(come), l = hmoMin(leave);
   if (error) parts.push('오늘 출퇴근 기록 확인 불가');
   else {
@@ -167,6 +196,8 @@ export function homeAttendanceLine({come = '', leave = '', error = false, workda
   }
   if (remaining !== null) parts.push(remaining ? `남은 연차 ${remaining}` : '남은 연차 확인 불가');
   if (hmoN(check)) parts.push(`확인할 근태 ${hmoN(check)}건`);
+  // v1.81: 출근 전 등 보일 것이 없으면 줄이 비지 않게 근무 시간을 보인다('출근 기록 없음'이라고 단정하지 않는다).
+  if (!parts.length && hours) parts.push(`근무 시간 ${hours}`);
   return {text: parts.join(' · '), tone: hmoN(check) ? 'todo' : 'info', live: !error && !leave && m !== null};
 }
 /** 금액을 짧게: 1.2억 · 6,124만 · 8,500원 (화면 한 줄에 여러 사업을 놓을 때 쓴다) */
