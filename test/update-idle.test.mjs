@@ -36,3 +36,12 @@ test('받아 둔 새 버전은 30초마다 쉬는 중인지 다시 보고 바꾼
   assert.match(gov, /const updApplyTimer = setInterval\(\(\) => \{ if \(S\.updReady && !S\.updBusy\) autoUpdateApply\(\); \}, 30e3\);/);
   assert.match(gov, /clearInterval\(updApplyTimer\)/);
 });
+
+test('자동으로 뜬 업데이트 내역 창은 다음 자동 업데이트를 막지 않는다', () => {
+  const gov = readFileSync(new URL('../src/live/wc/safety/governance.js', import.meta.url), 'utf8');
+  const cl = readFileSync(new URL('../src/live/wc/core/changelog.js', import.meta.url), 'utf8');
+  assert.match(cl, /aria-label="업데이트 내역" data-changelog="1"/);
+  assert.match(gov, /const changelogOnly = !!\(ov && ov\.childElementCount === 1 && ov\.querySelector\('\[data-changelog\]'\)\)/);
+  assert.match(gov, /palette: S\.paletteOpen && !changelogOnly/);
+  assert.match(gov, /overlay: !!\(ov && ov\.childElementCount\) && !changelogOnly/);
+});
