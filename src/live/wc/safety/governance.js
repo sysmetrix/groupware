@@ -118,9 +118,11 @@
       const ae = (typeof root !== 'undefined' && root && root.activeElement) || document.activeElement;
       // 입력칸에 글자가 있으면 쓰는 중으로 본다(빈 칸에 커서만 둔 채 자리를 비운 것은 쉬는 중). 선택 상자(SELECT)는 늘 쓰는 중.
       const typing = !!(ae && (ae.tagName === 'SELECT' || (/^(INPUT|TEXTAREA)$/.test(ae.tagName || '') && String(ae.value || '').trim())));
-      const inp = $('#chInput');
-      return R.updateIdleOk({auto: !!(typeof AUTO === 'object' && AUTO && AUTO.running), palette: S.paletteOpen, learning: typeof learning !== 'undefined' && !!learning, paneDirty: !!S.pane.dirty, focus: !!S.focus,
-        typing: typing || !!(inp && inp.value.trim()), overlay: !!($('#overlay') && $('#overlay').childElementCount), chatBusy: !!(S.chat && S.chat.busy), paneUrl: S.pane.url || '',
+      const inp = $('#chInput'), ov = $('#overlay');
+      // 자동 업데이트 뒤 저절로 뜨는 '업데이트 내역'은 읽기만 하는 창이라 쓰는 중으로 보지 않는다. 예전에는 이 창이 떠 있는 동안 다음 업데이트가 계속 미뤄졌다(2026-12-06 실제 탭).
+      const changelogOnly = !!(ov && ov.childElementCount === 1 && ov.querySelector('[data-changelog]'));
+      return R.updateIdleOk({auto: !!(typeof AUTO === 'object' && AUTO && AUTO.running), palette: S.paletteOpen && !changelogOnly, learning: typeof learning !== 'undefined' && !!learning, paneDirty: !!S.pane.dirty, focus: !!S.focus,
+        typing: typing || !!(inp && inp.value.trim()), overlay: !!(ov && ov.childElementCount) && !changelogOnly, chatBusy: !!(S.chat && S.chat.busy), paneUrl: S.pane.url || '',
         hidden: document.visibilityState === 'hidden', view: S.view, sinceBoot: Date.now() - updBootAt, sinceAct: Date.now() - updLastAct});
     } catch { return false; }
   };
