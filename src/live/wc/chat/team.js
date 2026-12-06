@@ -57,7 +57,8 @@
   async function teamModels(provider, tier) {
     const saved = ((typeof aiConnected === 'function' ? aiConnected() : []).find(x => x.id === provider) || {}).model || '';
     let list;
-    if (provider === 'gemini') { const g = await teamGeminiModels(); list = tier === 'smart' ? [...g.filter(m => !/lite/.test(m)), ...g] : g; }
+    // Gemini 상위 등급: 가장 좋은 flash 하나를 먼저 시도하고, 안 되면 바로 전문 담당이 쓰던 빠른 모델로(최신 flash가 붐비거나 무료 한도가 없을 수 있다, v1.79.2 실화면).
+    if (provider === 'gemini') { const g = chatAvailable(await teamGeminiModels()); const top = g.filter(m => !/lite/.test(m)); list = tier === 'smart' ? [top[0], g[0], ...g] : g; }
     else if (provider === 'openai') list = tier === 'smart' ? [R.OPENAI_SMART_MODEL, saved || R.OPENAI_DEFAULT_MODEL] : [saved || R.OPENAI_DEFAULT_MODEL, ...(R.OPENAI_FALLBACK_MODELS || [])];
     else list = tier === 'smart' ? [R.CLAUDE_SMART_MODEL, saved || R.CLAUDE_DEFAULT_MODEL] : [saved || R.CLAUDE_DEFAULT_MODEL];
     return chatAvailable([...new Set(list.filter(Boolean))]);
