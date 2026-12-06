@@ -2155,3 +2155,4 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc input:-webkit-autofill,.wc input:-webkit-autofill:hover,.wc input:-webkit-autofill:focus{-webkit-text-fill-color:var(--fg);-webkit-box-shadow:0 0 0 1000px var(--card) inset;caret-color:var(--fg)}
 .wc .hm3-grid>.hm3-chat{grid-column:1;min-width:0;margin-top:28px}
 @container (min-width:760px){.wc .hm3-grid:not(.solo)>.hm3-rail{grid-column:2;grid-row:1 / span 2}}
+.wc #hm .hmx-lg span{white-space:nowrap}
