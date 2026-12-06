@@ -108,13 +108,20 @@
    * 같은 묶음은 한 탭에서 한 번만 시도한다(문제가 있는 배포가 화면을 계속 다시 그리지 않게).
    */
   const updBootAt = Date.now();
+  // v1.74.2: 마지막으로 손댄 때(마우스·키보드·스크롤). 2분 넘게 쉬면 열어 둔 채로도 바꾼다(R.updateIdleOk).
+  let updLastAct = Date.now();
+  const updMark = () => { updLastAct = Date.now(); };
+  const UPD_ACTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+  for (const ev of UPD_ACTS) document.addEventListener(ev, updMark, {capture: true, passive: true});
   const updIdle = () => {
     try {
-      if ((typeof AUTO === 'object' && AUTO && AUTO.running) || S.paletteOpen || (typeof learning !== 'undefined' && learning) || S.view !== 'home') return false;
       const ae = (typeof root !== 'undefined' && root && root.activeElement) || document.activeElement;
-      if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '')) return false;
+      // 입력칸에 글자가 있으면 쓰는 중으로 본다(빈 칸에 커서만 둔 채 자리를 비운 것은 쉬는 중). 선택 상자(SELECT)는 늘 쓰는 중.
+      const typing = !!(ae && (ae.tagName === 'SELECT' || (/^(INPUT|TEXTAREA)$/.test(ae.tagName || '') && String(ae.value || '').trim())));
       const inp = $('#chInput');
-      return Date.now() - updBootAt < 90e3 && !S.pane.url && !S.pane.dirty && !S.focus && !(inp && inp.value.trim()) && !($('#overlay') && $('#overlay').childElementCount);
+      return R.updateIdleOk({auto: !!(typeof AUTO === 'object' && AUTO && AUTO.running), palette: S.paletteOpen, learning: typeof learning !== 'undefined' && !!learning, paneDirty: !!S.pane.dirty, focus: !!S.focus,
+        typing: typing || !!(inp && inp.value.trim()), overlay: !!($('#overlay') && $('#overlay').childElementCount), chatBusy: !!(S.chat && S.chat.busy), paneUrl: S.pane.url || '',
+        hidden: document.visibilityState === 'hidden', view: S.view, sinceBoot: Date.now() - updBootAt, sinceAct: Date.now() - updLastAct});
     } catch { return false; }
   };
   async function autoUpdate(force) {
@@ -145,19 +152,20 @@
     if (tried === u.sha256) return false;
     if (S.open && !reopen && typeof updIdle === 'function' && updIdle()) reopen = true;
     if (S.open && !reopen) {
-      if (S.updNoted !== u.version) { S.updNoted = u.version; renderNav(); toast(`새 버전 v${u.version} 을 받아 두었습니다. GW 비서를 닫으면 자동으로 바뀝니다.`); }
+      if (S.updNoted !== u.version) { S.updNoted = u.version; renderNav(); toast(`새 버전 v${u.version} 을 받아 두었습니다. 2분쯤 손대지 않거나 GW 비서를 닫으면 자동으로 바뀝니다(보던 화면 그대로).`); }
       return false;
     }
     try { sessionStorage.setItem(UPDATE_META, u.sha256); } catch {}
     S.updReady = null;
     try { updateApply(u, !!reopen); return true; } catch (e) { logError('autoUpdate.apply', String((e && e.message) || e)); return false; }
   }
-  // 10분마다, 그리고 다른 탭을 보다가 돌아왔을 때 확인한다(보이지 않는 탭에서는 확인하지 않는다).
+  // 5분마다(다른 탭을 보는 중에도: 그때가 바꾸기 가장 좋은 때다), 그리고 다른 탭을 보다가 돌아왔을 때 확인한다.
   const onUpdateVisible = () => { if (document.visibilityState !== 'hidden') autoUpdate().catch(() => {}); };
-  const updateTimer = setInterval(onUpdateVisible, 5 * 60e3);
+  const onUpdateTick = () => { autoUpdate().catch(() => {}); };
+  const updateTimer = setInterval(onUpdateTick, 5 * 60e3);
   const updateFirst = setTimeout(() => { if (document.visibilityState !== 'hidden') autoUpdate(true).catch(() => {}); }, 3000);
   document.addEventListener('visibilitychange', onUpdateVisible);
-  function updateStop() { clearInterval(updateTimer); clearTimeout(updateFirst); document.removeEventListener('visibilitychange', onUpdateVisible); }
+  function updateStop() { clearInterval(updateTimer); clearTimeout(updateFirst); document.removeEventListener('visibilitychange', onUpdateVisible); for (const ev of UPD_ACTS) document.removeEventListener(ev, updMark, {capture: true}); }
   async function checkUpdate(force) {
     if (!allowed('updateCheck')) return null;
     const cached = store.get('updateInfo', null);

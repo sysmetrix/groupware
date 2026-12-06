@@ -1,0 +1,4 @@
+#!/bin/sh
+# main 을 받으면(git pull, gh pr merge 가 받아올 때) 이 PC의 Aside 스킬 사본(gw-live.js)을 새 빌드로 바꾼다.
+# 스킬 폴더가 없는 PC에서는 아무것도 하지 않고, 실패해도 받기(merge)는 막지 않는다.
+node scripts/skill-sync.mjs || true
