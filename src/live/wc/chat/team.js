@@ -66,15 +66,15 @@
   async function teamLlm(role, body, run, step) {
     if (typeof aiCall !== 'function') throw Object.assign(new Error('AI 연결 도구가 없습니다'), {status: 0, kind: 'net'});
     const cands = R.teamAssign(role, run.connected, run.cfg);
-    // 뒤에 꼭 남겨야 할 호출 수(역할별): 조정 뒤에는 전문 1·정리 1·검토, 전문 뒤에는 정리·검토, 정리 뒤에는 검토.
-    const reserve = {plan: 2 + (run.cfg.review ? 1 : 0), work: 1 + (run.cfg.review ? 1 : 0), write: run.cfg.review ? 1 : 0}[role] || 0;
+    // 뒤에 꼭 남겨야 할 호출 수(역할별): 조정 뒤에는 전문 1·정리 1·검토, 전문 뒤에는 정리·검토. 정리 담당은 한도가 남아 있으면 늘 일한다(모자라면 검토를 건너뛴다, v1.79.1).
+    const reserve = {plan: 2 + (run.cfg.review ? 1 : 0), work: 1 + (run.cfg.review ? 1 : 0)}[role] || 0;
     let last = null;
     for (const cand of cands) {
       const models = (await teamModels(cand.provider, cand.tier)).slice(0, 2);
       for (const model of models) {
         if (run.stopped()) throw Object.assign(new Error('abort'), {name: 'AbortError', aborted: true});
         // 한도 확인과 차감은 같은 자리에서(동시에 도는 담당이 남겨 둔 몫을 쓰지 않게).
-        if (run.calls + reserve >= run.cfg.maxCalls && !(reserve && run.calls < run.cfg.maxCalls && role === 'write' && !run.cfg.review)) throw Object.assign(new Error('budget'), {kind: 'budget'});
+        if (run.calls + reserve >= run.cfg.maxCalls) throw Object.assign(new Error('budget'), {kind: 'budget'});
         run.calls++; run.trace.calls = run.calls;
         const mc = new AbortController(), onStop = () => mc.abort();
         if (run.ctl.signal.aborted) mc.abort(); else run.ctl.signal.addEventListener('abort', onStop, {once: true});
