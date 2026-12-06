@@ -19,7 +19,7 @@ async function load({connected = ['gemini', 'claude'], settings = {}, reply}) {
   const [ui, engine, team] = await Promise.all([src('ui.js'), src('engine.js'), src('team.js')]);
   const db = {chatHistV: 3, chatModels: {at: Date.now(), list: ['gemini-test-lite', 'gemini-test']}};
   const calls = [], runs = [], logs = [];
-  const ctx = {R: {...C, ...T, kstNow: () => ({date: '2026-12-07'})}, S: {settings: {...settings}, userKey: 'test'}, HOME_ACTS: {}, root: {addEventListener() {}}, setInterval() {}, setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return t; }, clearTimeout, AbortController, console,
+  const ctx = {R: {...C, ...T, kstNow: () => ({date: '2026-12-07'})}, S: {settings: {...settings}, userKey: 'test'}, HOME_ACTS: {}, root: {addEventListener() {}}, setInterval() { return 0; }, clearInterval() {}, setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return t; }, clearTimeout, AbortController, console,
     store: {get: (k, d) => k in db ? db[k] : d, set: (k, v) => db[k] = v, del: k => delete db[k]}, allowed: () => true, aiReady: () => true, aiCfg: () => ({key: '__SW__', model: ''}), AI_HOST: 'https://example.invalid',
     aiConnected: () => connected.map((id, i) => ({id, model: '', primary: i === 0})),
     aiProviderOf: () => connected[0],
@@ -28,7 +28,7 @@ async function load({connected = ['gemini', 'claude'], settings = {}, reply}) {
     aiRequest: async () => { throw new Error('모델 목록을 다시 묻지 않는다'); },
     logActionRecord: r => logs.push(r), logError() {}, $: () => null, esc: x => String(x ?? ''), ic: () => '', fetch: async () => { throw new Error('직접 호출 금지'); }};
   vm.createContext(ctx);
-  vm.runInContext(ui + '\n' + engine + '\n' + team + '\nthis.api={chatSend,chatState,chatRegisterTool,teamWanted,teamTraceHtml};this.chatStop=chatStop;', ctx);
+  vm.runInContext(ui + '\n' + engine + '\n' + team + '\nthis.api={chatSend,chatState,chatRegisterTool,teamWanted,teamTraceHtml,teamAreaCheck,teamAreaBtn,chatGeminiAny,teamDraftResult,teamDraftPlanReview};this.chatStop=chatStop;', ctx);
   const reg = (name, kind, out) => ctx.api.chatRegisterTool({name, label: name, kind, params: {type: 'object', properties: {}}, run: async a => { runs.push(name); return out; }});
   reg('get_leave_status', 'read', {ok: true, text: '연차 잔여 7일(화면 전용)'});
   reg('get_budget', 'read', {ok: true, text: '잔액 1,250,000원 · 집행률 42%', llm: '잔액 1,250,000원, 집행률 42%'});
@@ -172,4 +172,102 @@ test('팀 끄기·한 가지 조회는 기존 길로 간다', async () => {
   const t2 = await load({reply: roleReply()});
   assert.equal(t2.api.teamWanted('안 읽은 메일 보여줘', C.chatIntent('안 읽은 메일 보여줘', new Date()), true), false);
   assert.equal(t2.api.teamWanted('12월 15일 연차 신청해줘', C.chatIntent('12월 15일 연차 신청해줘', new Date()), false), false, '한 가지 신청은 확인 카드 길로');
+});
+
+// ---------- v1.80.0 다른 영역 ----------
+test('화면별 AI 팀 점검: 조정 담당 없이 정해 둔 담당이 일하고, 대화 기록에 남는다', async () => {
+  const t = await load({reply: roleReply()});
+  assert.match(t.api.teamAreaBtn('budget'), /data-act="teamArea" data-v="budget"/);
+  assert.equal(t.api.teamAreaBtn('nope'), '');
+  await t.api.teamAreaCheck('budget');
+  assert.equal(t.calls.some(c => /조정 담당/.test(c.sys)), false, '조정 담당을 부르지 않는다');
+  const msgs = t.api.chatState().msgs, m = msgs.at(-1);
+  assert.equal(msgs.at(-2).area, '예산 집행');
+  assert.equal(m.team.steps[0].note, '정해 둔 계획');
+  assert.deepEqual(J(m.team.steps.filter(s => s.role === 'work').map(s => s.agent)), ['money', 'work']);
+  assert.equal(t.api.chatState().busy, false);
+  assert.equal(m.state, 'done');
+  const off = await load({settings: {aiTeam: 'off'}, reply: roleReply()});
+  assert.equal(off.api.teamAreaBtn('budget'), '', '에이전트 팀을 끄면 단추도 없다');
+});
+
+test('자동화 팀 정리: 켠 자동화만 팀이 정리하고, 실행 도구는 막는다', async () => {
+  const t = await load({reply: roleReply({plan: () => txt('{"goal":"아침","steps":[{"agent":"people","task":"연차"}]}')})});
+  await t.api.chatSend('오늘 요약해줘', {auto: '아침 브리핑', team: true});
+  const m = t.api.chatState().msgs.at(-1);
+  assert.ok(m.team, '팀이 정리했다');
+  assert.equal(t.runs.includes('prepare_leave_request'), false, '자동화에서는 신청 준비를 실행하지 않는다');
+  const t2 = await load({reply: roleReply()});
+  await t2.api.chatSend('오늘 요약해줘', {auto: '아침 브리핑'});
+  assert.equal(t2.calls.length, 0, '팀을 켜지 않은 자동화는 외부 AI를 부르지 않는다');
+});
+
+test('화면별 AI 팀 점검: 처음 동의하지 않으면 아무것도 보내지 않는다', async () => {
+  const t = await load({reply: roleReply()});
+  let asked = 0;
+  t.ctx.askConfirm = async () => { asked++; return false; };
+  await t.api.teamAreaCheck('budget');
+  assert.equal(asked, 1);
+  assert.equal(t.calls.length, 0);
+  assert.equal(t.api.chatState().msgs.length, 0);
+  t.ctx.askConfirm = async () => { asked++; return true; };
+  await t.api.teamAreaCheck('budget');
+  await t.api.teamAreaCheck('todo');
+  assert.equal(asked, 2, '한 번 동의하면 이 창을 연 동안 다시 묻지 않는다');
+  assert.ok(t.calls.length > 0);
+});
+
+test('자동화 조회 중에는 본문 전송 표시(autoTool)가 켜지고 끝나면 꺼진다', async () => {
+  const t = await load({reply: roleReply()});
+  let seen = null;
+  t.api.chatRegisterTool({name: 'probe_tool', label: 'p', kind: 'read', run: async () => { seen = t.api.chatState().autoTool; return {ok: true, text: 'ok', data: {count: 1}}; }});
+  t.ctx.R = {...t.ctx.R, chatIntent: (s) => /프로브/.test(s) ? {tool: 'probe_tool', args: {}, confidence: 1} : C.chatIntent(s)};
+  await t.api.chatSend('프로브 보여줘', {auto: '시험'});
+  assert.equal(seen, 1);
+  assert.equal(t.api.chatState().autoTool, 0);
+});
+
+test('자동화 팀 정리가 실패하면 기본 조회로 남긴다', async () => {
+  const t = await load({reply: () => { throw Object.assign(new Error('rate'), {status: 429}); }});
+  await t.api.chatSend('안 읽은 메일 보여줘', {auto: '메일 확인', team: true});
+  const m = t.api.chatState().msgs.at(-1);
+  assert.match(m.text, /안 읽은 메일 2통/);
+  assert.match(m.text, /기본 조회 결과만/);
+  assert.equal(m.autoOutcome, 'result', '자동화 상태는 기본 조회 결과 기준');
+});
+
+test('메일·첨부 AI 정리: 기본 AI가 막히면 다른 연결 회사로 넘긴다(키 거절은 넘기지 않음)', async () => {
+  const t = await load({connected: ['gemini', 'claude'], reply: () => txt('요약')});
+  const body = C.chatBuildRequest({system: 's', contents: [{role: 'user', parts: [{text: '본문'}]}]});
+  // 동의 목록 없이(설정 '항상 허용' 경로)는 다른 회사로 넘기지 않는다.
+  await assert.rejects(() => t.api.chatGeminiAny(body, new AbortController()));
+  await assert.rejects(() => t.api.chatGeminiAny(body, new AbortController(), ['gemini']), undefined, '동의 목록에 없는 회사로는 넘기지 않는다');
+  assert.equal(t.calls.length, 0);
+  const j = await t.api.chatGeminiAny(body, new AbortController(), ['gemini', 'claude']);
+  assert.equal(C.chatParseResponse(j).text, '요약');
+  assert.equal(t.calls[0].provider, 'claude');
+  const solo = await load({connected: ['gemini'], reply: () => txt('x')});
+  await assert.rejects(() => solo.api.chatGeminiAny(body, new AbortController()));
+  assert.equal(solo.calls.length, 0);
+});
+
+test('기안 문장 작성: 정리 담당 초안을 검토 담당이 고치고, 실적에 없는 숫자를 알린다', async () => {
+  const t = await load({reply: ({sys}) => /검토 담당/.test(sys) ? txt('{"verdict":"fix","issues":["참여 인원이 실적과 다름"],"answer":"- 청소년 30명이 참여함\\n- 만족도 90%를 보임"}') : txt('초안입니다\n- 청소년 35명이 참여함\n- 프로그램을 운영함')});
+  const r = await t.api.teamDraftResult('2026년 『청소년 리빙랩』 운영계획', [['실제 추진 일시', '2026-11-20'], ['실제 참여 인원', '30명'], ['주요 성과·특이사항', '']]);
+  assert.equal(r.ok, true);
+  assert.equal(r.text, '- 청소년 30명이 참여함\n- 만족도 90%를 보임');
+  assert.deepEqual(J(r.issues), ['참여 인원이 실적과 다름']);
+  assert.deepEqual(J(r.unknown), ['90%'], '실적에 없는 숫자는 알린다');
+  assert.equal(t.logs.length, 1);
+  const w = t.calls.find(c => /정리 담당/.test(c.sys));
+  assert.match(w.user, /실제 참여 인원: 30명/);
+});
+
+test('운영계획 검토: 본문을 가려 보내고 고칠 점 목록만 돌려준다', async () => {
+  const t = await load({reply: () => txt('{"items":[{"where":"4. 예산","problem":"세부 합계와 총액이 다름","fix":"총액을 1,200,000원으로"}],"summary":"예산 확인 필요"}')});
+  const r = await t.api.teamDraftPlanReview('2026년 운영계획', '담당: 홍길동 010-1234-5678\n4. 예산: 총 1,000,000원');
+  assert.equal(r.ok, true);
+  assert.equal(r.items.length, 1);
+  assert.equal(r.items[0].where, '4. 예산');
+  assert.equal(/010-1234-5678/.test(t.calls[0].user), false, '전화번호는 가려서 보낸다');
 });

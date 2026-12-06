@@ -2118,3 +2118,10 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .set-find{display:flex;align-items:center;gap:10px;margin:10px 0 4px}
 .wc .set-find .inp{width:min(340px,100%)}
 .wc [hidden]{display:none!important}
+.wc .rpt-ai,.wc .pl-ai{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border:1px dashed var(--line2);border-radius:10px;background:var(--soft);font-size:13px}
+.wc .pl-ai{display:block}
+.wc .rpt-ai p,.wc .pl-ai p{margin:0 0 6px}
+.wc .rpt-ai-ask{width:100%}
+.wc .rpt-ai-notes,.wc .pl-ai-list{margin:4px 0 6px;padding-left:20px;display:grid;gap:4px}
+.wc .rpt-ai-err,.wc .pl-ai-err{color:var(--hi)}
+.wc .rpt-ai-pre{white-space:pre-wrap;font:inherit;font-size:13px;margin:4px 0 6px;padding:6px 8px;background:var(--card);border-radius:8px;width:100%}

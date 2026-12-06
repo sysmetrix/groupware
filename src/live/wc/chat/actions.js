@@ -13,6 +13,7 @@
   HOME_ACTS.aiAsk = (el, v, e) => { aiAsk(el.dataset.q || ''); };
   HOME_ACTS.aiForget = (el, v, e) => { aiForget(); };
   HOME_ACTS.aiForgetOne = (el, v, e) => { if (typeof aiForgetOne === 'function') aiForgetOne(v); };
+  HOME_ACTS.teamArea = (el, v, e) => { if (typeof teamAreaCheck === 'function') teamAreaCheck(v); };
   HOME_ACTS.aiPrimary = (el, v, e) => { if (typeof aiSetPrimary === 'function') aiSetPrimary(v); };
   HOME_ACTS.aiClose = (el, v, e) => { aiClose(); };
   HOME_ACTS.clearOtherAcct = async (el, v, e) => { {

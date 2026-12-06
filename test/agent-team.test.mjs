@@ -144,3 +144,14 @@ test('진행 기록 요약과 감사 기록 문장', () => {
   assert.equal(s[1], '전문 담당(근태·인사 담당): 완료 · Gemini');
   assert.equal(s[2], '전문 담당(예산 담당): 실패 · Gemini · 한도');
 });
+
+test('화면별 점검 계획과 기안 검토 읽기(v1.80.0)', () => {
+  assert.equal(T.teamAreaOfTitle('예산 집행'), 'budget');
+  assert.equal(T.teamAreaOfTitle('설정'), '');
+  for (const id of T.TEAM_AREA_IDS) { const p = T.teamAreaPlan(id); assert.ok(p.fixed && p.steps.length >= 1); for (const s of p.steps) assert.ok(T.TEAM_AGENT_IDS.includes(s.agent), id + ' ' + s.agent); }
+  assert.equal(T.teamAreaPlan('nope'), null);
+  assert.equal(T.teamDraftLines('초안입니다\n• 행사 운영함\n- 30명 참여함\n끝'), '- 행사 운영함\n- 30명 참여함');
+  assert.equal(T.teamParsePlanReview('{"items":[{"where":"x","problem":""},{"problem":"기간 모순","fix":"고침"}]}').items.length, 1);
+  assert.equal(T.teamParsePlanReview('없음'), null);
+  assert.equal(/a@b\.kr/.test(T.teamDraftResultPrompt('제목', [['메모', '문의 a@b.kr']])), false);
+});

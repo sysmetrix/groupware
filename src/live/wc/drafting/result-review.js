@@ -1,4 +1,5 @@
-  // Evidence and unsubmitted edits stay in the dialog, not in storage or external AI.
+  // Evidence and unsubmitted edits stay in the dialog, not in storage. External AI is used only when the user presses
+  // 'AI 팀으로 문장 쓰기' and then confirms the inline consent (v1.80.0): plan title + the 5 typed fact fields, masked.
   function reviewResultDraft(plan, evidence, template) {
     const labels = ['실제 추진 일시', '실제 장소', '실제 참여 인원', '실제 집행 금액', '주요 성과·특이사항'];
     const ov = $('#overlay'), sources = evidence.sources || [], sug = evidence.suggestions || [];
@@ -10,6 +11,7 @@
       + `<div class="rpt-col rpt-evidence">`
       + `<div class="rpt-sec"><div class="rpt-sec-head"><h3>1. 실제 실적</h3><span class="rpt-chip-note">계획서 값으로 먼저 채웠습니다</span></div>`
       + `<div class="rpt-facts">${labels.map((l, i) => `<div class="rpt-fact-item"><label class="rpt-lbl"><span>${l}</span><input class="inp rpt-inp" maxlength="600" data-fact="${i}" placeholder="미확인"></label>${sug.filter(x => x.index === i && sources[x.sourceIndex]).map(x => `<button type="button" class="rpt-sug-chip" data-suggestion="${sug.indexOf(x)}">[${x.sourceIndex + 1}] ${esc(x.value)} 반영</button>`).join('')}</div>`).join('')}</div></div>`
+      + (typeof teamDraftResult === 'function' && typeof aiReady === 'function' && aiReady() ? `<div class="rpt-ai" id="rptAi"><button type="button" class="btn sm" id="rptAiGo">AI 팀으로 '주요 성과' 문장 쓰기</button><span class="muted">정리 담당이 위 실적으로 문장을 쓰고 검토 담당이 실적과 대조합니다.</span></div>` : '')
       + `<div class="rpt-sec"><div class="rpt-sec-head"><h3>2. 확인한 자료</h3><span class="rpt-chip-note">${extraSources.length ? `연결 자료 ${extraSources.length}건` : '계획서 기준'}</span></div>`
       + `<p class="rpt-scope">${esc(evidence.scope)}</p>`
       + `<details class="rpt-det" open><summary>기준 계획서 · ${esc(plan.docNo || '번호 없음')}</summary><p>${esc(String(plan.body || '조회된 본문 없음').slice(0, 700))}</p></details>`
@@ -38,6 +40,35 @@
     inputs.forEach(x => x.addEventListener('input', update));
     for (const btn of dlg.querySelectorAll('[data-suggestion]')) btn.onclick = () => { const x = sug[Number(btn.dataset.suggestion)]; inputs[x.index].value = x.value; update({target: inputs[x.index]}); };
     body.oninput = () => { manual = true; show(); };
+    // v1.80.0 AI 팀 문장 초안: 창 안에서 동의를 받고, 결과는 '주요 성과·특이사항' 칸에 제안으로만 넣는다.
+    const aiBox = dlg.querySelector('#rptAi');
+    if (aiBox) {
+      const factsNow = () => labels.map((l, i) => [l, inputs[i].value.trim()]);
+      let consent = null;
+      const ask = () => {
+        consent = {allow: typeof aiConsentIds === 'function' ? aiConsentIds() : null, owner: S.userKey};
+        aiBox.innerHTML = `<div class="rpt-ai-ask"><p>${esc(typeof teamDraftConsentText === 'function' ? teamDraftConsentText('계획서 제목과 위에 입력한 실적 5칸(검토 담당에게는 정리 담당의 초안도 함께)', consent.allow) : '계획서 제목과 입력한 실적을 외부 AI로 보냅니다.')}</p><div class="acts"><button type="button" class="btn sm primary" id="rptAiSend">보내고 쓰기</button><button type="button" class="btn sm ghost" id="rptAiNo">취소</button></div></div>`;
+        aiBox.querySelector('#rptAiNo').onclick = reset;
+        aiBox.querySelector('#rptAiSend').onclick = run;
+      };
+      const reset = () => { aiBox.innerHTML = `<button type="button" class="btn sm" id="rptAiGo">AI 팀으로 '주요 성과' 문장 쓰기</button><span class="muted">정리 담당이 위 실적으로 문장을 쓰고 검토 담당이 실적과 대조합니다.</span>`; aiBox.querySelector('#rptAiGo').onclick = ask; };
+      const run = async () => {
+        aiBox.innerHTML = '<p class="muted"><span class="spin"></span> 정리 담당이 쓰고 검토 담당이 대조하는 중…</p>';
+        const t = inputs[4], before = t.value;
+        const r = await teamDraftResult(plan.title, factsNow(), consent || {});
+        if (!dlg.isConnected || (consent && consent.owner !== S.userKey)) return;
+        if (!r.ok) { aiBox.innerHTML = `<p class="rpt-ai-err">${esc(r.text || '초안을 만들지 못했습니다.')}</p>`; setTimeout(() => { if (dlg.isConnected) reset(); }, 4000); return; }
+        // 기다리는 동안 사용자가 그 칸을 고쳤으면 덮어쓰지 않고 '칸에 넣기' 단추로만 보여 준다.
+        const put = () => { t.value = r.text; update({target: t}); t.classList.add('from-plan'); t.title = 'AI 팀 초안입니다. 실제와 다르면 고치세요.'; };
+        const edited = t.value !== before;
+        if (!edited) put();
+        const notes = [...(r.issues || []).map(x => '검토: ' + x), ...((r.unknown || []).length ? ['실적에서 찾지 못한 숫자: ' + r.unknown.join(', ')] : [])];
+        aiBox.innerHTML = (edited ? `<p class="rpt-ai-ok">기다리는 동안 '주요 성과·특이사항' 칸을 고치셔서 덮어쓰지 않았습니다. AI 팀 초안:</p><pre class="rpt-ai-pre">${esc(r.text)}</pre><button type="button" class="btn sm" id="rptAiPut">칸에 넣기</button> ` : `<p class="rpt-ai-ok">'주요 성과·특이사항' 칸에 AI 팀 초안을 넣었습니다. 실제와 맞는지 확인하고 고쳐 주세요.${r.trace ? ' · ' + esc(R.teamTraceSummary(r.trace)) : ''}</p>`) + `${notes.length ? `<ul class="rpt-ai-notes">${notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<button type="button" class="btn sm ghost" id="rptAiGo">다시 쓰기</button>`;
+        aiBox.querySelector('#rptAiGo').onclick = ask;
+        const pb = aiBox.querySelector('#rptAiPut'); if (pb) pb.onclick = () => { put(); pb.remove(); };
+      };
+      aiBox.querySelector('#rptAiGo').onclick = ask;
+    }
     dlg.querySelector('#rptRebuild').onclick = () => { if (manual && !confirm('직접 편집한 본문을 입력한 실적으로 다시 만들까요?')) return; manual = changed = false; show(); };
     show(); title.focus();
     return new Promise(resolve => {

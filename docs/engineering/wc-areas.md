@@ -6,14 +6,14 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 8 | 24 | 12 | 3 | 8 | 35 | 6 | 11 | 11 | 14 |
+| **core** | · | 8 | 24 | 12 | 3 | 8 | 35 | 6 | 11 | 12 | 14 |
 | **home** | 36 | · | 8 | 5 | 1 | 4 | 4 |  | 1 | 5 |  |
 | **todo** | 41 | 5 | · |  |  | 3 | 9 |  |  |  |  |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |
 | **attendance** | 35 | 4 |  | 4 | · |  | 4 | 6 |  | 2 |  |
 | **budget** | 31 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |
 | **work** | 48 | 2 | 5 | 4 | 1 |  | · | 6 | 1 |  |  |
-| **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 1 |  |
+| **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |
 | **chat** | 42 | 5 | 12 | 9 | 4 | 4 | 19 | 7 | 3 | · |  |
 | **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 15 | · |
@@ -22,23 +22,23 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 365: 다른 영역 211, 같은 영역 다른 파일 118, 같은 파일 19, 조각 밖 17.
+전체 414: 다른 영역 224, 같은 영역 다른 파일 146, 같은 파일 27, 조각 밖 17.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 56 | 31 | 16 | 2 | 7 |
+| core | 57 | 32 | 16 | 2 | 7 |
 | home | 25 | 20 | 4 | 0 | 1 |
 | todo | 44 | 23 | 19 | 1 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
 | attendance | 25 | 13 | 12 | 0 | 0 |
 | budget | 42 | 28 | 13 | 1 | 0 |
 | work | 24 | 9 | 5 | 5 | 5 |
-| drafting | 17 | 6 | 7 | 3 | 1 |
+| drafting | 25 | 14 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
-| chat | 94 | 48 | 40 | 6 | 0 |
+| chat | 134 | 52 | 68 | 14 | 0 |
 | settings | 26 | 22 | 2 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (132)
+## 뼈대(core)가 기능 영역을 부르는 곳 (133)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -66,6 +66,7 @@
 | `getActionHistory` | chat/command-console.js | core/overlays.js |
 | `openAi` | chat/ai.js | core/overlays.js |
 | `openCommandConsole` | chat/command-console.js | core/overlays.js |
+| `teamAreaBtn` | chat/team.js | core/views.js |
 | `AUTO` | drafting/draft-engine.js | core/events.js, core/timers-keys.js |
 | `autoStartDraft` | drafting/payment-goods.js | core/overlays.js |
 | `openPaymentHub` | drafting/payment-goods.js | core/overlays.js |
@@ -427,13 +428,15 @@
 
 ### chat: 비서 대화·AI: 대화 화면, 엔진, 도구, 이해 기능, AI 지시창
 
-공개 이름 29개.
+공개 이름 36개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `aiAsk` | chat/ai.js | core |
 | `aiConnected` | chat/ai.js | settings |
+| `aiConsentIds` | chat/ai.js | drafting |
 | `aiOnUserSwitch` | chat/ai.js | core |
+| `aiReady` | chat/ai.js | drafting |
 | `aiSaveKey` | chat/ai.js | core |
 | `aiSessKey` | chat/ai.js | settings |
 | `aiStatusLine` | chat/ai.js | settings |
@@ -460,6 +463,10 @@
 | `openAi` | chat/ai.js | core |
 | `openCommandConsole` | chat/command-console.js | core |
 | `parseKoreanDate` | chat/command-console.js | attendance |
+| `teamAreaBtn` | chat/team.js | core |
+| `teamDraftConsentText` | chat/team.js | drafting |
+| `teamDraftPlanReview` | chat/team.js | drafting |
+| `teamDraftResult` | chat/team.js | drafting |
 
 ### settings: 설정·보고서·자동화
 
@@ -567,6 +574,6 @@
 | `S.updNoted` | safety |  |  | 1 |
 | `S.updReady` | safety |  |  | 2 |
 | `S.updToast` | core |  |  | 1 |
-| `S.userKey` | core |  |  | 4 |
+| `S.userKey` | core |  |  | 5 |
 | `S.view` | core | todo, work | 지금 보는 화면: 화면 이동은 여러 영역에서 일어난다 | 10 |
 | `S.weekly` | core | safety, settings | 주간보고 초안: 보고 영역이 쓰고 안전·관리 영역이 보존기간·복구를 맡는다 | 3 |
