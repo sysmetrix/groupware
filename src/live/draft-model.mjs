@@ -439,3 +439,39 @@ export function goodsCells({items = [], purpose = '', budget = {}, due = {}, tot
   add('^위 물품을$', right(3), d);
   return {cells, total, rows: list.length, check: cells.map(c => c.text)};
 }
+
+// ---------- 지출결의서(기안포함) 기안 본문 (v1.76) ----------
+// 지급 건의 → 지출결의서(기안포함)의 기안 칸. 2026-12-06 실제 결의서(전략경영실-8553·7318)와 그 건의(8401·7097)를 대조한 규칙:
+// 1. 건의 문서번호(시행일)호와 관련입니다. / 2. 사업명을 다음과 같이 지급합니다. / 가. 지급금액 / 나. 지급내역(표) / 다·라는 건의 그대로 / 붙임 지급관련서류 1부.  끝.
+const kianJosa = w => { const c = String(w || '').trim().slice(-1), k = c.charCodeAt(0) - 0xac00; return k >= 0 && k <= 11171 ? (k % 28 ? '을' : '를') : '을(를)'; };
+export function expenseKianLines(proposalBody = '', {runRef = '', subject = '', total = 0} = {}) {
+  const src = String(proposalBody || '').split(/\r?\n/);
+  const start = src.findIndex(l => /^ {2}가\.\s/.test(l));
+  if (start < 0 || !runRef || !subject || !Number.isSafeInteger(total) || total <= 0) return null;
+  const out = [`1. ${runRef}호와 관련입니다.`, `2. ${subject}${kianJosa(subject)} 다음과 같이 지급합니다.`];
+  let amt = 0, table = -1, skip = false;
+  for (const raw of src.slice(start)) {
+    const l = raw.replace(/\s+$/, '');
+    if (/^\s*붙임/.test(l)) break; // 건의의 붙임은 결의서에서 '지급관련서류'로 바꾼다
+    if (/^ {2}[가-하]\.\s/.test(l)) skip = false; else if (skip) continue;
+    if (/^ {2}[가-하]\.\s+(?:지급|지출)예정금액\s*[:：]/.test(l)) { out.push(l.replace(/(?:지급|지출)예정금액\s*[:：].*$/, '지급금액: ' + moneyKo(total))); amt++; continue; }
+    if (PAY_TABLE_ANCHOR.test(l)) { out.push(l.replace(/(?:지급|지출|집행)\s*(?:계획|내역|명세)\s*$/, '지급내역')); table = out.length - 1; skip = true; continue; }
+    if (!l.trim()) continue;
+    out.push(l.replace(/\.?\s*끝\.\s*$/, '.'));
+  }
+  if (amt !== 1) return null;
+  out.push('붙임 지급관련서류 1부.  끝.');
+  return {lines: out, tableAfter: table};
+}
+/** 기안 칸(편집기 표의 본문 칸)에 넣을 HTML: 굴림체 12pt·줄간격 160%(지난 결의서와 같은 서식). 표는 '지급내역' 줄 다음에 넣는다. */
+export function expenseKianHtml(lines = [], tableAfter = -1, tableHtml = '') {
+  const e = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const p = t => `<p style="line-height:160%;margin:0px;text-align:justify;font-size:12pt;font-family:굴림체;"><span style="font-family:굴림체;font-size:12pt;">${t ? e(t).replace(/^ +/, m => '&nbsp;'.repeat(m.length)).replace(/ {2,}/g, m => ' ' + '&nbsp;'.repeat(m.length - 1)) : '<br>'}</span></p>`;
+  return [p(''), ...lines.flatMap((l, i) => (i === tableAfter && tableHtml ? [p(l), tableHtml] : [p(l)]))].join('');
+}
+/** 다시 읽은 기안 칸 글자가 넣은 줄과 같은지(공백 차이는 무시). */
+export function expenseKianCheck(text = '', lines = []) {
+  const t = String(text || '').replace(/\s+/g, '');
+  const missing = (Array.isArray(lines) ? lines : []).filter(l => !t.includes(String(l).replace(/\s+/g, '')));
+  return {ok: !!lines.length && !missing.length, missing};
+}

@@ -31,6 +31,7 @@
     "safety/recorder.js",
     "safety/governance.js",
     "budget/expense.js",
+    "budget/expense-entry.js",
     "chat/ai.js",
     "schedule/resource.js",
     "home/home-resource.js",

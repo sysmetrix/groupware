@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.75.0';
+  const VERSION = '1.76.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -41,6 +41,8 @@
     '/nonprofit/cardAuth/0BN00001',
   // v1.22 전자세금계산서 발행내역. 지출결의서 채주정보의 [전자(세금)계산서발행내역] 창이 부르는 조회 주소(2026-11-25 확인, 요청·응답 모두 평문).
   '/nonprofit/etaxAuth/0BN00001',
+  // v1.76 내 지출결의서 목록. 결의서입력 화면의 조회(결의일·작성자)가 부르는 주소(2026-12-06 확인, 요청·응답 평문). 결의서 자동 작성의 복사 원본 고르기에 쓴다.
+  '/nonprofit/NCA0020/0BN00001',
   ]);
 
   // Left-menu ids of 전자결재(비영리) observed in getMenuCountInfo (2026-11-08).
@@ -1391,6 +1393,21 @@
     return firstList(d).list.map(r => ({docId: str(r.diKeyCode, 30), title: str(r.diTitle, 300), at: str(r.diWriteDate, 30), status: str(r.diStatusName, 20)})).filter(x => x.docId);
   }
 
+  // 내 지출결의서 목록(읽기 전용, v1.76). 결의서입력 화면과 같은 조회. 결재상태 1=결재완료, 2=상신대기, 5=임시보관, 0=진행, 음수=반려·삭제 등(2026-12-06 화면 대조).
+  const EXPENSE_STATE = {'1': 'done', '2': 'waiting', '5': 'temp', '0': 'progress'};
+  async function expenseList({from, to} = {}) {
+    const f = String(from || '').replace(/-/g, ''), t = String(to || '').replace(/-/g, '');
+    if (!ymd8(f) || !ymd8(t) || f > t) throw new GwError('BAD_QUERY', '결의일 기간을 확인하세요.');
+    let erp = null;
+    try { const ui = JSON.parse(sessionStorage.getItem('userInfo') || 'null'); erp = ui && ui.erpUserInfo; if (typeof erp === 'string') erp = JSON.parse(erp); } catch { erp = null; }
+    if (!erp || !erp.userCode || !erp.deptCode) throw new GwError('NO_CONTEXT', '예산(ERP) 사용자 정보를 읽지 못했습니다. 결의서입력 화면을 한 번 연 뒤 다시 시도하세요.');
+    const body = {divCd: String(erp.bizareaCode || erp.companyCode || ''), writeDeptCd: String(erp.deptCode), writeEmpCd: String(erp.userCode), frDt: f, toDt: t, mgt: [], bgt: [], account: [], trade: [], docuFg: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '89', '99'], approvalSt: ['-1', '-2', '-3', '0', '1', '2', '3', '4', '5'], paySt: '0', abdocuSt: '0', optionBN01: '2', optionBN14: '0', totalFromAm: 0, totalToAm: 0, tradeFromAm: 0, tradeToAm: 0, trFg: ['1', '2', '3', '4', '8', '9'], sofFg: ''};
+    const d = await call('/nonprofit/NCA0020/0BN00001', body, {timeoutMs: 30000});
+    if (!Array.isArray(d)) throw new GwError('BAD_RESPONSE', '결의서 목록 형식을 확인할 수 없습니다.');
+    return d.map(r => ({date: ymd8(r.gisuDt), seq: num(r.gisuSq), title: str(r.rmkDc, 300), amount: num(r.unitAm), state: EXPENSE_STATE[String(r.approvalSt)] || 'other', docNo: str(r.noDoc, 40), from: ymd8(r.risuDt), fromSeq: str(r.risuSq, 10)}))
+      .filter(r => r.date && r.seq).sort((a, b) => b.date.localeCompare(a.date) || b.seq - a.seq);
+  }
+
   const MODULES = {mail: collectMail, approval: collectApproval, notice: collectNotice, schedule: collectSchedule, attendance: collectAttendance, leave: collectLeave, budget: collectBudget, alerts: collectAlerts};
   const DEFAULTS = {
     modules: Object.keys(MODULES), mailCount: 100, days: 14, approvalDays: 92, approvalPageSize: 30, noticeCount: 20, noticeBoard: '223', alertCount: 20,
@@ -1419,7 +1436,7 @@
   }
 
   window.BWYFGW = Object.freeze({
-    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, attendanceDays, teamAttendance, teamPlanned, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
+    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, teamAttendance, teamPlanned, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
     context: () => { const c = context(); return {name: c.name, deptName: c.deptName, compName: c.compName, duty: c.duty, position: c.position}; },
     readOnlyEndpoints: () => [...READ_ONLY], routes: ROUTES, links: LINKS, searchLabels: SEARCH_LABELS, defaults: DEFAULTS,
   });

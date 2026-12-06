@@ -192,6 +192,7 @@
       "role": "기안 준비: 기안 패턴 학습·자동 입력, 지급·물품, 운영계획, 결과보고",
       "exports": [
         "AUTO",
+        "applyMyApprovalLine",
         "autoStartDraft",
         "draftTempUrl",
         "fillDraft",
@@ -205,6 +206,8 @@
         "patModel",
         "payPlanChanged",
         "payRowsFollowPlan",
+        "pickBinder",
+        "pickRefDoc",
         "planHintSet",
         "showDraftReport",
         "tempSaveDoc",

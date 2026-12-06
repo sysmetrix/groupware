@@ -79,3 +79,36 @@ export function etxView(rows, {state = 'open', q = ''} = {}) {
   const openList = list.filter(etxIsOpen);
   return {rows: shown, amount, counts, openAmount: openList.reduce((a, r) => a + (Number(r.balance) || 0), 0), oldestOpen: openList.filter(r => r.date).map(r => r.date).sort()[0] || ''};
 }
+// ---------- 지출결의서 자동 작성 (v1.76) ----------
+// 지난 결의서 고르기: 결의서입력 화면을 복사해 쓰므로, 집행용도(제목)가 가장 비슷한 내 지난 결의서를 먼저 보여 준다.
+// 자료는 BWYFGW.expenseList()의 줄 {date:'YYYYMMDD', seq, title, amount, state}. 연도·숫자·흔한 말은 비교에서 뺀다.
+const EXQ_COMMON = new Set(['지급', '구입비', '구입', '운영', '운영비', '사업', '프로젝트', '관련', '및', '비용']);
+export function exqTokens(title) {
+  const s = String(title || '').replace(/20\d{2}\s*(?:년|\.)?/g, ' ').replace(/[「」『』‘’“”"'()\[\]<>·,.\-_/|]/g, ' ');
+  return [...new Set(s.split(/\s+/).map(w => w.replace(/\d+(?:차)?$/, '').trim()).filter(w => w.length >= 2 && !EXQ_COMMON.has(w)))];
+}
+const exqBracket = t => (String(t || '').match(/[「『‘“]([^」』’”]+)[」』’”]/) || [])[1]?.replace(/\s+/g, '') || '';
+/** 비슷한 순으로 정렬한 후보(점수 0 은 뺀다). 같으면 최근 것 먼저. 결의대기(아직 결재 전) 결의서는 복사 원본으로 쓰지 않는다. */
+export function exqSources(list, title) {
+  const want = exqTokens(title), br = exqBracket(title);
+  const scored = (Array.isArray(list) ? list : []).filter(r => r && /^\d{8}$/.test(String(r.date || '')) && r.seq != null && r.state === 'done').map(r => {
+    const have = new Set(exqTokens(r.title));
+    let score = want.filter(w => have.has(w)).length * 2 + want.filter(w => !have.has(w) && [...have].some(h => h.includes(w) || w.includes(h))).length;
+    if (br && exqBracket(r.title) === br) score += 3;
+    return {...r, score};
+  }).filter(r => r.score > 0);
+  return scored.sort((a, b) => b.score - a.score || String(b.date).localeCompare(String(a.date)) || Number(b.seq) - Number(a.seq));
+}
+/** 카드승인내역 창의 줄(rows: {issDt, sunginNb, sunginAm, chainName})에서 확인한 카드 내역(cards: {date, merchant, amount, approval})을 찾는다.
+ * 승인번호가 있으면 승인번호로만, 없으면 날짜·금액이 같고 하나뿐일 때만 고른다. 같은 줄을 두 번 고르지 않는다. */
+export function exqCardPicks(rows, cards) {
+  const list = Array.isArray(rows) ? rows : [], used = new Set(), picks = [], missing = [];
+  const won = v => Math.round(Number(String(v ?? '').replace(/[^\d.-]/g, '')) || 0);
+  for (const c of Array.isArray(cards) ? cards : []) {
+    const appr = String(c.approval || '').replace(/\D/g, ''), date = String(c.date || '').replace(/\D/g, ''), amt = won(c.amount);
+    const hits = list.map((r, i) => [r, i]).filter(([r, i]) => !used.has(i) && (appr ? String(r.sunginNb || '').replace(/\D/g, '') === appr : String(r.issDt || '') === date && won(r.sunginAm) === amt));
+    const one = hits.length === 1 ? hits[0] : appr && hits.length ? hits[0] : null;
+    if (one && won(one[0].sunginAm) === amt) { used.add(one[1]); picks.push(one[1]); } else missing.push({...c, why: !hits.length ? '카드승인내역에서 찾지 못함' : hits.length > 1 ? '같은 날짜·금액이 여럿' : '금액이 다름'});
+  }
+  return {picks, missing};
+}
