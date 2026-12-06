@@ -30,3 +30,9 @@ test('연결: 손댄 시각을 기록하고, 보이지 않는 탭에서도 5분�
   assert.match(gov, /const onUpdateTick = \(\) => \{ autoUpdate\(\)/);
   assert.match(gov, /removeEventListener\(ev, updMark/);
 });
+
+test('받아 둔 새 버전은 30초마다 쉬는 중인지 다시 보고 바꾼다(내려받기 없이)', () => {
+  const gov = readFileSync(new URL('../src/live/wc/safety/governance.js', import.meta.url), 'utf8');
+  assert.match(gov, /const updApplyTimer = setInterval\(\(\) => \{ if \(S\.updReady && !S\.updBusy\) autoUpdateApply\(\); \}, 30e3\);/);
+  assert.match(gov, /clearInterval\(updApplyTimer\)/);
+});

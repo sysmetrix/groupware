@@ -163,9 +163,11 @@
   const onUpdateVisible = () => { if (document.visibilityState !== 'hidden') autoUpdate().catch(() => {}); };
   const onUpdateTick = () => { autoUpdate().catch(() => {}); };
   const updateTimer = setInterval(onUpdateTick, 5 * 60e3);
+  // 새 버전을 이미 받아 두었으면 30초마다 '지금 쉬는 중인지'만 다시 본다(내려받기 없음). 손을 뗀 뒤 2분 남짓이면 바뀐다(예전: 다음 5분 확인까지 기다림).
+  const updApplyTimer = setInterval(() => { if (S.updReady && !S.updBusy) autoUpdateApply(); }, 30e3);
   const updateFirst = setTimeout(() => { if (document.visibilityState !== 'hidden') autoUpdate(true).catch(() => {}); }, 3000);
   document.addEventListener('visibilitychange', onUpdateVisible);
-  function updateStop() { clearInterval(updateTimer); clearTimeout(updateFirst); document.removeEventListener('visibilitychange', onUpdateVisible); for (const ev of UPD_ACTS) document.removeEventListener(ev, updMark, {capture: true}); }
+  function updateStop() { clearInterval(updateTimer); clearInterval(updApplyTimer); clearTimeout(updateFirst); document.removeEventListener('visibilitychange', onUpdateVisible); for (const ev of UPD_ACTS) document.removeEventListener(ev, updMark, {capture: true}); }
   async function checkUpdate(force) {
     if (!allowed('updateCheck')) return null;
     const cached = store.get('updateInfo', null);
