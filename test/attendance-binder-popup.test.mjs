@@ -15,7 +15,7 @@ function fixture(opts = {}) {
   const table = {...el(), querySelectorAll: s => s === 'td' ? (selected ? [Object.assign(cell,{innerText:selected})] : []) : []};
   const section = {...el(), querySelector: s => s === 'table' ? table : null, querySelectorAll: s => s === 'table' ? [table] : []};
   label.parentElement = section; label.compareDocumentPosition = () => 4;
-  const expander = {...el(), getAttribute: () => 'icon-tree-arrow-close-normal.png', click(){ expanded = true; }};
+  const expander = {...el(), getAttribute: () => 'icon-tree-arrow-close-normal.png', click(){}, dispatchEvent(event){ if (event.type === 'mousedown') expanded = true; }}; // 실제처럼 mousedown 에서만 펼친다
   const parent = {...el('근무상황부'), closest: () => ({querySelector: () => expander})};
   const item = {...el(target), dispatchEvent(event){ if (event.type === 'mousedown') { clicks++; if (!opts.noSelection) selected = opts.wrongSelection || target; } }};
   const other = el('근무상황부(경영지원부)');
