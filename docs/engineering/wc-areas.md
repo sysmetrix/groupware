@@ -11,7 +11,7 @@
 | **todo** | 41 | 5 | · |  |  | 3 | 9 |  |  |  |  |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |
 | **attendance** | 35 | 4 |  | 4 | · |  | 4 | 6 |  | 2 |  |
-| **budget** | 31 | 2 | 7 | 1 |  | · | 3 | 12 | 1 | 2 |  |
+| **budget** | 31 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |
 | **work** | 48 | 2 | 5 | 4 | 1 |  | · | 6 | 1 |  |  |
 | **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 1 |  |
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |
@@ -401,7 +401,7 @@
 | `pickRefDoc` | drafting/result-evidence.js | budget |
 | `planHintSet` | drafting/plan-draft.js | chat |
 | `showDraftReport` | drafting/draft-engine.js | budget, work |
-| `tempSaveDoc` | drafting/temp-save.js | attendance, budget |
+| `tempSaveDoc` | drafting/temp-save.js | attendance |
 | `wait` | drafting/draft-engine.js | attendance, budget, chat, safety, work |
 | `waitFor` | drafting/draft-engine.js | attendance, budget, chat, work |
 

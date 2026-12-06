@@ -49,10 +49,11 @@ test('기안포함 결의서 기안: 지난 결의서(전략경영실-8553)와 �
   assert.equal(DM.expenseKianLines('본문 없음', {runRef: 'x', subject: 's', total: 10}), null);
 });
 
-test('결의서입력 자동 작성은 결재 대신 임시저장까지만 하고, 전부 맞을 때만 저장한다', () => {
+test('결의서입력 자동 작성은 결재 창을 열어 둔 채 [결재] 직전에서 멈춘다(임시저장·결재 안 함)', () => {
   assert.ok(manifest.parts ? JSON.stringify(manifest).includes('budget/expense-entry.js') : JSON.stringify(manifest).includes('budget/expense-entry.js'));
-  assert.match(entry, /steps\.every\(s => s\.ok\) && !AUTO\.blocked\.length/);
-  assert.match(entry, /tempSaveDoc\(pd,/);
+  assert.match(entry, /ready = steps\.every\(s => s\.ok\) && !AUTO\.blocked\.length/);
+  assert.doesNotMatch(entry, /tempSaveDoc\(/);
+  assert.match(entry, /pop\.focus\(\)/);
   assert.doesNotMatch(entry, /btnTxt\([^)]*'결재'\)/); // 결재 창의 [결재] 단추는 누르지 않는다
   assert.match(entry, /res\.trans\.length\) \{ step\('계좌이체 채주', false/); // 이체 채주는 자동으로 넣지 않는다
   assert.match(entry, /value === '0'/); // 동일금액복사 '부'
