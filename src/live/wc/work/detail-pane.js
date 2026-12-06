@@ -435,7 +435,8 @@ ${mailFilesBox(m)}
     if (S.settings && S.settings.readMarkConfirm === false) return true;
     return confirm(text + '\n\n(이 확인은 설정 > 화면·알림에서 끌 수 있습니다.)');
   }
-  // 처리 창·첨부 링크에 넣어도 되는 주소인지 본다: 같은 출처, https 그룹웨어 하위 도메인, 내부 Synap 문서 보기만. 통과하면 절대 주소, 아니면 ''.
+  // 처리 창·첨부 링크·비서 대화의 대용량 첨부에 넣어도 되는 주소인지 본다: 같은 출처, https 그룹웨어 하위 도메인, 내부 Synap 문서 보기만.
+  // 수집기(collector.browser.js 의 첨부 미리보기 주소 검사)와 같은 기준이다. 한쪽을 바꾸면 다른 쪽도 바꾼다(시험 url-rule-parity 가 본다). 통과하면 절대 주소, 아니면 ''.
   // 브라우저 밖(시험)처럼 URL·location 이 없으면 javascript:·data:·vbscript: 만 막고 받은 값을 그대로 돌려준다.
   // 상대 주소는 iframe·링크가 쓰는 문서 기준 주소(baseURI)로 푼다.
   const paneBase = () => (typeof document !== 'undefined' && document.baseURI) || (typeof location !== 'undefined' ? location.href : '');
@@ -446,7 +447,7 @@ ${mailFilesBox(m)}
     if (!(typeof URL === 'function' && typeof location !== 'undefined' && location.origin)) return url;
     try {
       const p = new URL(raw, base || location.origin);
-      const ok = /^https?:$/.test(p.protocol) && (p.origin === location.origin || /^https:\/\/(?:[a-z0-9-]+\.)*amaranth10\.co\.kr$/i.test(p.origin) || (/^http:\/\/10\.\d+\.\d+\.\d+(?::\d+)?$/i.test(p.origin) && /SynapDocViewServer/i.test(p.pathname)));
+      const ok = /^https?:$/.test(p.protocol) && !p.username && !p.password && (p.origin === location.origin || /^https:\/\/(?:[a-z0-9-]+\.)*amaranth10\.co\.kr$/i.test(p.origin) || (/^http:\/\/10\.\d+\.\d+\.\d+(?::\d+)?$/i.test(p.origin) && /SynapDocViewServer/i.test(p.pathname)));
       return ok ? p.href : '';
     } catch { return ''; }
   }
