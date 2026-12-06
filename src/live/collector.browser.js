@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.74.6';
+  const VERSION = '1.75.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -1382,6 +1382,15 @@
     return {from, to, docs: firstList(d).list.map(r => toDoc(r, 'submitted'))};
   }
 
+  // 임시보관문서 목록(읽기 전용: 상신/보관함과 같은 ea038A09, 메뉴 11000200·UCA1010·searchSts 001, 2026-12-06 실제 목록과 대조).
+  // 자동 기입 뒤 임시저장이 정말 되었는지 확인할 때 쓴다(v1.75). 최근 것부터 {docId, title, at}.
+  async function tempDocs({days = 3, size = 30} = {}) {
+    const ctx = context();
+    const now = new Date(), from = ymd(addDays(now, -days)), to = ymd(addDays(now, 1));
+    const d = await call('/ea/ea038A09', {...approvalBase(ctx, from, to, size), nMenuID: '11000200', pageCode: 'UCA1010', periodPicker: 'diWriteDate', sortField: 'diWriteDate', topSort: 'diWriteDate', searchSts: '001'});
+    return firstList(d).list.map(r => ({docId: str(r.diKeyCode, 30), title: str(r.diTitle, 300), at: str(r.diWriteDate, 30), status: str(r.diStatusName, 20)})).filter(x => x.docId);
+  }
+
   const MODULES = {mail: collectMail, approval: collectApproval, notice: collectNotice, schedule: collectSchedule, attendance: collectAttendance, leave: collectLeave, budget: collectBudget, alerts: collectAlerts};
   const DEFAULTS = {
     modules: Object.keys(MODULES), mailCount: 100, days: 14, approvalDays: 92, approvalPageSize: 30, noticeCount: 20, noticeBoard: '223', alertCount: 20,
@@ -1410,7 +1419,7 @@
   }
 
   window.BWYFGW = Object.freeze({
-    version: VERSION, collect, call, search, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, attendanceDays, teamAttendance, teamPlanned, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
+    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, attendanceDays, teamAttendance, teamPlanned, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
     context: () => { const c = context(); return {name: c.name, deptName: c.deptName, compName: c.compName, duty: c.duty, position: c.position}; },
     readOnlyEndpoints: () => [...READ_ONLY], routes: ROUTES, links: LINKS, searchLabels: SEARCH_LABELS, defaults: DEFAULTS,
   });

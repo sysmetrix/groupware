@@ -588,7 +588,7 @@ test('근태 신청: 기다리는 동안 다시 부르면 나중 요청의 창�
 
 test('값을 넣지 않는 단계에 keep 표시를 단다(기안: 기본값 유지·안전장치, 근태: 양식 열기·기본값·안내·중단·안전장치)', () => {
   const d = cut('drafting/draft-engine.js', '  async function fillDraft', '  function showDraftReport');
-  assert.match(d, /steps\.push\(\{name, ok: !!r\.ok, detail: r\.detail \|\| '', keep: r\.keep\}\)/, 'run이 단계의 keep을 넘긴다');
+  assert.match(d, /steps\.push\(\{name, ok: !!r\.ok, detail: r\.detail \|\| '', keep: r\.keep, docId: r\.docId, isBody: r\.isBody\}\)/, 'run이 단계의 keep(과 임시저장 문서 번호·본문 표시)을 넘긴다');
   assert.equal((d.match(/return \{ok: true, keep: 1, detail: '그룹웨어 기본값 유지/g) || []).length, 2);
   assert.match(d, /name: '안전장치', keep: 1/);
   assert.equal((d.match(/name: '사전점검', keep: 1/g) || []).length, 2, '사전점검 실패는 값을 넣기 전');

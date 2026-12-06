@@ -441,7 +441,7 @@
       }
       return tp().map(i => i.value).join() === want.join();
     };
-    let submitAttempted = false, submitVerified = false, popupOpened = false, binderVerified = false;
+    let submitAttempted = false, submitVerified = false, popupOpened = false, binderVerified = false, savedDocId = '';
     try {
       // 1) 양식 카드 열기
       // 카드는 화면이 막 뜬 직후엔 눌러도 반응이 없을 때가 있어 몇 번 다시 누른다
@@ -528,7 +528,7 @@
       // window.open의 반환 창만 추적한다. 미감지 시 성공으로 보지 않으며 재클릭하지 않는다.
       const pop = await attCapturePopup(w, window, approval);
       popupOpened = !!pop;
-      step('전자결재 팝업', popupOpened, popupOpened ? '팝업을 열었습니다. 최종 결재는 직접 하세요' : '팝업을 감지하지 못했습니다. 팝업 차단 여부와 열린 창을 확인하세요. 중복 방지를 위해 다시 누르지 않았습니다', 1);
+      step('전자결재 팝업', popupOpened, popupOpened ? '팝업을 열었습니다' : '팝업을 감지하지 못했습니다. 팝업 차단 여부와 열린 창을 확인하세요. 중복 방지를 위해 다시 누르지 않았습니다', 1);
       if (!popupOpened) throw new Error('전자결재 팝업 미감지');
       let pd = null;
       await waitFor(() => { try { if (!pop.closed && pop.document && pop.document.querySelector(GW_SEL.binderInput)) { pd = pop.document; return true; } } catch {} return false; }, 10000, 60);
@@ -540,25 +540,34 @@
       pick.click();
       binderVerified = await attPickBinder(pd, inp, spec.binder, vis, assertLive);
       step('기록물철', binderVerified, binderVerified ? spec.binder + ' 반영 확인' : '선택 반영을 확인하지 못했습니다. 팝업에서 직접 확인하세요', 1);
+      // v1.75: 기록물철까지 맞으면 전자결재 팝업을 결재 대신 임시저장한다(팝업은 그룹웨어가 닫는다). 상신·결재는 하지 않는다.
+      if (binderVerified && typeof tempSaveDoc === 'function') {
+        assertLive();
+        const ts = await tempSaveDoc(pd, () => pop.closed || !pop.document || pop.document !== pd, '', null);
+        savedDocId = ts.docId || '';
+        step('임시저장', !!ts.ok, ts.detail, 1);
+        steps[steps.length - 1].docId = ts.docId || '';
+      }
     } catch (e) { step('중단', false, e.message, 1); }
     finally { AUTO.running = false; if (live()) { try { const done = [...d.querySelectorAll('button')].find(x => /신청완료/.test(x.textContent || '')); if (done) done.scrollIntoView({block: 'center', inline: 'nearest'}); } catch {} if (typeof markPaneDirty === 'function') markPaneDirty(f, url); } }
-    step('안전장치', AUTO.blocked.length === 0, AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : '최종 결재는 누르지 않았습니다. 전자결재 팝업에서 직접 확인하세요', 1);
+    step('안전장치', AUTO.blocked.length === 0, AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : savedDocId ? '최종 결재는 누르지 않았습니다(임시저장까지). 임시보관문서에서 열어 확인한 뒤 결재하세요' : '최종 결재는 누르지 않았습니다. 전자결재 팝업에서 직접 확인하세요', 1);
     const bad = steps.filter(s => !s.ok).length, fill = steps.filter(s => !s.keep), got = fill.filter(s => s.ok).length;
+    const savedId = (steps.find(s => s.name === '임시저장' && s.ok) || {}).docId || ''; // 임시저장한 결재 문서(있으면 결과 창에서 바로 연다)
     const submitAttemptedResult = steps.some(s => s.name === '신청완료');
     const submitVerifiedResult = steps.some(s => s.name === '신청완료' && s.ok);
     const popupOpenedResult = steps.some(s => s.name === '전자결재 팝업' && s.ok);
     const binderVerifiedResult = steps.some(s => s.name === '기록물철' && s.ok);
     const stop = steps.some(s => s.name === '중단'); // 도중에 멈추면 시도하지 않은 칸은 단계에 없어 분모를 쓰지 않는다
-    const summary = (!got ? (fill.length ? '신청서에 채운 칸을 확인하지 못했습니다. 화면을 확인하세요.' : '신청서를 채우지 못했습니다.') : stop ? `도중에 멈췄습니다. ${got}개 항목을 넣었고 나머지는 확인하지 못했습니다.` : `${got}/${fill.length} 항목을 채웠습니다${bad ? `(${bad}개 확인 필요)` : ''}.`) + (submitAttemptedResult ? (submitVerifiedResult ? ' 신청완료 화면을 확인했습니다.' : ' 신청 반영 여부는 미확인입니다. 재시도 전에 확인하세요.') : ' 신청완료는 누르지 않았습니다.') + (popupOpenedResult ? ' 최종 결재는 직접 하세요.' : ' 결재 팝업은 확인되지 않았습니다.');
+    const summary = (!got ? (fill.length ? '신청서에 채운 칸을 확인하지 못했습니다. 화면을 확인하세요.' : '신청서를 채우지 못했습니다.') : stop ? `도중에 멈췄습니다. ${got}개 항목을 넣었고 나머지는 확인하지 못했습니다.` : `${got}/${fill.length} 항목을 채웠습니다${bad ? `(${bad}개 확인 필요)` : ''}.`) + (submitAttemptedResult ? (submitVerifiedResult ? ' 신청완료 화면을 확인했습니다.' : ' 신청 반영 여부는 미확인입니다. 재시도 전에 확인하세요.') : ' 신청완료는 누르지 않았습니다.') + (savedId ? ' 결재 문서를 임시저장했습니다. 임시보관문서에서 열어 확인한 뒤 결재하세요.' : popupOpenedResult ? ' 최종 결재는 전자결재 팝업에서 직접 하세요.' : ' 결재 팝업은 확인되지 않았습니다.');
     const rec = logActionRecord({command: `근태신청 준비: ${ATT_FORM[spec.type]}`, type: '근태', target: `${spec.from} ${spec.kind || ''}`, summary, steps: steps.map(s => `${s.ok ? '✓' : '✗'} ${s.name}: ${s.detail}`), status: !got ? 'error' : bad || !submitVerifiedResult || !popupOpenedResult || !binderVerifiedResult ? 'partial' : 'success', verified: !bad && submitVerifiedResult && popupOpenedResult && binderVerifiedResult});
     const out = {status: !got ? 'failed' : bad || !submitVerifiedResult || !popupOpenedResult || !binderVerifiedResult ? 'partial' : 'success', total: fill.length, failed: bad, submitAttempted: submitAttemptedResult, submitVerified: submitVerifiedResult, popupOpened: popupOpenedResult, binderVerified: binderVerifiedResult};
     if (typeof overlayYield === 'function' && overlayYield(summary, rec)) return out;
     S.paletteOpen = true;
     $('#overlay').innerHTML = `<div class="modal peek"><div class="dlg" data-stop="1" style="width:min(560px,94vw);padding:20px 24px;position:absolute;right:24px;bottom:24px;top:auto;left:auto;transform:none" role="dialog" aria-label="근태신청 준비 결과">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
-      <h2 style="margin:0 0 4px;font-size:17px">${!got ? (fill.length ? '입력을 확인하지 못했습니다' : '신청서를 채우지 못했습니다') : bad ? '신청서를 일부 채웠습니다 (확인 필요)' : '전자결재 팝업에서 최종 확인'}</h2>
+      <h2 style="margin:0 0 4px;font-size:17px">${!got ? (fill.length ? '입력을 확인하지 못했습니다' : '신청서를 채우지 못했습니다') : bad ? '신청서를 일부 채웠습니다 (확인 필요)' : savedId ? '작성 완료 · 임시저장했습니다 (결재 전 확인)' : '전자결재 팝업에서 최종 확인'}</h2>
       <div class="muted" style="margin-bottom:8px">${esc(ATT_FORM[spec.type])} · ${esc(spec.from)}${spec.to && spec.to !== spec.from ? ' ~ ' + esc(spec.to) : ''}${spec.time ? ' · ' + hm(spec.time.s) + '~' + hm(spec.time.e) : ''}<br>${esc(summary)}</div>
       ${steps.map(s => `<div style="display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)"><b style="color:${s.ok ? 'var(--ok)' : 'var(--hi)'};width:18px">${s.ok ? '✓' : '✗'}</b><div><b>${esc(s.name)}</b><div class="muted" style="font-size:12.5px">${esc(s.detail)}</div></div></div>`).join('')}
-      <div class="acts" style="margin-top:12px;justify-content:flex-end"><button class="btn sm primary" data-act="closeHelp">확인하고 계속</button></div></div></div>`;
+      <div class="acts" style="margin-top:12px;justify-content:flex-end">${savedId && typeof draftTempUrl === 'function' ? `<button class="btn sm primary" data-act="openUrl" data-url="${esc(draftTempUrl(savedId))}" data-title="임시저장 문서: 근태">${ic('ext')}저장한 문서 열어 확인</button><button class="btn sm" data-act="closeHelp">닫기</button>` : '<button class="btn sm primary" data-act="closeHelp">확인하고 계속</button>'}</div></div></div>`;
     return out;
   }

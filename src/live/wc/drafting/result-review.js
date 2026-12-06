@@ -22,7 +22,7 @@
       + `<label class="rpt-lbl rpt-body-lbl"><span>기안 본문</span><textarea class="inp rpt-body-inp" id="rptBody" maxlength="14000"></textarea></label>`
       + `<label class="rpt-meta-chk"><input type="checkbox" id="rptMeta"><span>지난 문서의 분류(공개·보안 등)도 확인 후 적용 · 기록물철은 계획서와 같게 이어받음</span></label>`
       + `</div></div>`
-      + `<div class="rpt-foot"><div class="rpt-foot-msg"><p id="rptStatus" role="status"></p><small>상신·임시저장은 하지 않습니다 · Ctrl+Enter로 반영</small></div><div class="acts"><button class="btn" type="button" id="rptCancel">취소</button><button class="btn primary" id="rptApply">기안 화면에 반영</button></div></div>`
+      + `<div class="rpt-foot"><div class="rpt-foot-msg"><p id="rptStatus" role="status"></p><small>다 채우면 임시저장까지 합니다(상신 안 함) · Ctrl+Enter로 반영</small></div><div class="acts"><button class="btn" type="button" id="rptCancel">취소</button><button class="btn primary" id="rptApply">기안 화면에 반영</button></div></div>`
       + `</section></div>`;
     const dlg = ov.querySelector('.rpt-review'), inputs = [...dlg.querySelectorAll('[data-fact]')], body = dlg.querySelector('#rptBody'), title = dlg.querySelector('#rptTitle'), status = dlg.querySelector('#rptStatus');
     let manual = false, changed = false;

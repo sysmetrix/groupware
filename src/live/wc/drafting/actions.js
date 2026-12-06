@@ -16,4 +16,5 @@
   HOME_ACTS.payRun = (el, v, e) => { payRun(); };
   HOME_ACTS.goodsPickPlan = (el, v, e) => { goodsPickPlan(); };
   HOME_ACTS.goodsRun = (el, v, e) => { goodsRun(el.dataset.id); };
+  HOME_ACTS.goodsSubmit = (el, v, e) => { goodsSubmit(); };
   HOME_ACTS.selectPlanForResult = (el, v, e) => { startResultFromPlan(el.dataset.id); };

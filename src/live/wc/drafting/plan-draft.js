@@ -132,7 +132,7 @@
     const buildBody = () => {
       const pool = planDocPool(st.kind === '참가');
       const src = pool.find(d => d.id === st.srcId) || null;
-      const fullTitle = st.title.trim() ? (/계획(\(안\))?$/.test(st.title.trim()) ? st.title.trim() : `${st.title.trim()} ${st.kind}계획`) : `${year}년 사업 ${st.kind}계획`;
+      const fullTitle = st.title.trim() ? (/계획\s*(\([^)]*\))?$/.test(st.title.trim()) ? st.title.trim() : `${st.title.trim()} ${st.kind}계획`) : `${year}년 사업 ${st.kind}계획`;
       let sk = R.buildPlanSkeleton(typeof patModel === 'function' ? patModel() : null, {title: fullTitle, sourceDoc: src && src.body ? src : null, keepContent: st.keepContent});
       if (sk && hintVals && typeof R.applyPlanValues === 'function') { sk = R.applyPlanValues(sk, hintVals); st.hintNote = planHintNote(sk); }
       return {sk, src, fullTitle};
@@ -198,7 +198,7 @@
           + `<div class="pl-prev-foot">긴 항목(가. 나. …)은 기안 반영 시 한글 96pt 내어쓰기·왼쪽 정렬이 자동 적용됩니다.</div>`
           + `</div>`
           + `</div>`
-          + `<div class="pl-foot"><div class="pl-foot-msg"><div id="plErr" role="alert"></div><span class="att-hint">상신·임시저장은 하지 않습니다 · Ctrl+Enter로 반영</span></div><div class="acts"><button type="button" class="btn" id="plNo">취소</button><button type="button" class="btn primary" id="plOk">기안 화면에 반영</button></div></div>`
+          + `<div class="pl-foot"><div class="pl-foot-msg"><div id="plErr" role="alert"></div><span class="att-hint">다 채우면 임시저장까지 합니다(상신 안 함) · Ctrl+Enter로 반영</span></div><div class="acts"><button type="button" class="btn" id="plNo">취소</button><button type="button" class="btn primary" id="plOk">기안 화면에 반영</button></div></div>`
           + `</section></div>`;
 
         const dlg = ov.querySelector('.pl-dlg');
@@ -224,7 +224,7 @@
         const submit = () => {
           const rawTitle = (titleEl ? titleEl.value : st.title).trim();
           if (!rawTitle) { if (errEl) errEl.textContent = '기안 제목을 입력해 주세요.'; titleEl?.focus(); return; }
-          const finalTitle = /계획(\(안\))?$/.test(rawTitle) ? rawTitle : `${rawTitle} ${st.kind}계획`;
+          const finalTitle = /계획\s*(\([^)]*\))?$/.test(rawTitle) ? rawTitle : `${rawTitle} ${st.kind}계획`;
           const rawText = (bodyEl ? bodyEl.value : st.bodyText).trim();
           const text = rawText ? planFormatBody(rawText) : '';
           const outLines = text ? text.split(/\r?\n/) : [];

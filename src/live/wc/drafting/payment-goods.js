@@ -51,19 +51,31 @@
       </div>`;
   }
 
+  // v1.75: 지출내역 표의 줄(일시·장소·대상 및 인원·단가·횟수·비고). 빈 줄은 넣지 않고, 줄 금액의 합이 지급예정금액이 된다.
+  const PAY_ROW_KEYS = [['when', '일시'], ['place', '장소'], ['who', '대상 및 인원'], ['unit', '단가(원)'], ['count', '횟수'], ['note', '비고']];
+  function payRowsHtml(rows) {
+    const r3 = [0, 1, 2].map(i => rows[i] || {});
+    const inp = (i, k, v) => `<input data-pay-row="${i}" data-pay-k="${k}" data-auto="${esc(String(v ?? ''))}" value="${esc(String(v ?? ''))}" aria-label="${i + 1}번째 줄 ${PAY_ROW_KEYS.find(x => x[0] === k)[1]}" style="width:100%;min-width:0;box-sizing:border-box;background:transparent;color:inherit;border:1px solid var(--line2);border-radius:6px;padding:6px 7px;font-size:13px"${k === 'unit' || k === 'count' ? ' inputmode="numeric"' : ''}>`;
+    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px"><tr>${PAY_ROW_KEYS.map(([k, n]) => `<th style="text-align:left;font-weight:600;padding:2px 3px;${k === 'count' ? 'width:52px' : k === 'unit' ? 'width:92px' : ''}">${n}</th>`).join('')}</tr>${r3.map((r, i) => `<tr>${PAY_ROW_KEYS.map(([k]) => `<td style="padding:2px 3px">${inp(i, k, r[k])}</td>`).join('')}</tr>`).join('')}</table>`;
+  }
+  const payRowsRead = () => [0, 1, 2].map(i => Object.fromEntries(PAY_ROW_KEYS.map(([k]) => [k, String(($(`[data-pay-row="${i}"][data-pay-k="${k}"]`) || {}).value || '').trim()]))).filter(r => r.when || r.place || r.who || R.paymentRowAmount(r));
   function payForm(baseId) {
     const base = patLoad().docs[baseId];
     if (!base) { toast('기준 건의를 찾지 못했습니다.'); return; }
     S.pay = {baseId};
     const refNo = (String((base.refs || [])[0] || '').match(/^(\S+?)\(/) || [])[1] || '';
     const plans = planDocs();
-    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(640px,95vw);padding:22px 24px" role="dialog" aria-label="지급 건의 작성">
+    const plan0 = plans.find(p => p.docNo === refNo) || plans[0];
+    const rows0 = R.paymentRowsFromPlan((plan0 && patLoad().docs[plan0.id]?.body) || '', R.proposalAmount(base) || 0);
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(760px,96vw);padding:22px 24px;max-height:92vh;overflow:auto" role="dialog" aria-label="지급 건의 작성">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
       <h2 style="margin:0 0 4px;font-size:18px">지급 건의 작성</h2><div class="muted" style="margin-bottom:12px">틀: ${esc(base.title)} (${esc(base.docNo)})</div>
       <div class="kv" style="display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;align-items:center"><b>제목</b><input id="payTitle" class="cmd-inp" style="width:100%;min-width:0;box-sizing:border-box;background:transparent;color:inherit;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:14px" value="${esc(base.title)}">
       <b>금액(원)</b><input id="payAmt" class="cmd-inp" style="width:100%;min-width:0;box-sizing:border-box;background:transparent;color:inherit;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:14px" value="${R.proposalAmount(base) || ''}" inputmode="numeric">
       <b>근거 계획서</b><select id="payPlan" style="width:100%;min-width:0;box-sizing:border-box;background:var(--card);color:var(--fg);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:14px">${plans.map(p => `<option value="${esc(p.id)}" ${p.docNo === refNo ? 'selected' : ''}>${esc(p.title)} (${esc(p.docNo)})</option>`).join('')}</select></div>
-      <div class="muted" style="font-size:12.5px;margin-top:6px">제목은 “… 지급 건의”로 끝나야 합니다. 결제방법·예산과목·붙임은 틀 문서의 것을 그대로 이어받습니다.</div>
+      <div class="sh" style="margin-top:14px">지출내역 표 <span class="muted" style="font-weight:400">빈 줄은 넣지 않습니다 · 줄 금액(단가×횟수)의 합계가 지급예정금액이 됩니다</span></div>
+      <div id="payRows">${payRowsHtml(rows0)}</div>
+      <div class="muted" style="font-size:12.5px;margin-top:6px">제목은 “… 지급 건의”로 끝나야 합니다. 결제방법·예산과목은 틀 문서·근거 계획서 값을 이어받고, 다 채우면 임시저장까지 합니다(상신은 하지 않습니다).</div>
       <div class="acts" style="margin-top:14px;justify-content:flex-end"><button class="btn sm ghost" data-act="openPay">뒤로</button><button class="btn sm primary" data-act="payRun">작성 시작</button></div></div></div>`;
   }
 
@@ -79,6 +91,12 @@
     const name = String(plan.title).replace(/\s*(운영|참가)?\s*(예산\s*)?(변경)?\s*(\(\d차\))?\s*계획(\s*변경)?(\(안\)|\(변경\))?\s*$/, '').trim();
     t.value = `${name} ${suffix} 지급 건의`; t.dataset.auto = t.value;
   }
+  function payRowsFollowPlan() {
+    const plan = patLoad().docs[($('#payPlan') || {}).value];
+    if (!plan) return;
+    const r = R.paymentRowsFromPlan(plan.body || '', R.parseWon(($('#payAmt') || {}).value) || 0)[0];
+    for (const k of ['when', 'place', 'who']) { const el = $(`[data-pay-row="0"][data-pay-k="${k}"]`); if (el && el.value === el.dataset.auto) { el.value = r[k] || ''; el.dataset.auto = el.value; } }
+  }
   async function payRun() {
     if (gated('draftPay')) return;
     const base = S.pay && patLoad().docs[S.pay.baseId];
@@ -87,17 +105,21 @@
     const plan = patLoad().docs[($('#payPlan') || {}).value];
     if (!base || !plan || !title) { toast('제목과 근거 계획서를 확인하세요.'); return; }
     if (!/지급\s*건의$/.test(title)) title += ' 지급 건의';
-    if (!amount) { toast('금액을 입력하세요.'); return; }
+    let rows = payRowsRead();
+    if (!amount && !rows.length) { toast('금액이나 지출내역을 입력하세요.'); return; }
     closeOverlay();
     let src = plan;
     if (!src.runday || !src.body) { const r = await readDocPattern({id: plan.id, ti: 'mg_20160303185413307', title: plan.title, form: plan.form, docNo: plan.docNo, date: plan.date}); if (!r.err) { patSaveDoc(r); src = r; } }
-    const body = R.buildPaymentProposalBody(base.body || '', {ref: R.formatRunRef(src.runday) || plan.docNo, title, amount, planBody: src.body || ''});
+    if (!rows.length) rows = R.paymentRowsFromPlan(src.body || '', amount);
+    const table = R.paymentTableHtml(rows);
+    const total = table.total || amount;
+    const body = R.buildPaymentProposalBody(base.body || '', {ref: R.formatRunRef(src.runday) || plan.docNo, title, amount: total, planBody: src.body || '', table: true});
     if (!body) { toast('틀 문서의 본문을 읽지 못했습니다. 다른 건의를 선택하세요.'); return; }
     const meta = R.predictDraftMeta(patModel(), {title, sourceDocNo: plan.docNo, sourceTitle: plan.title});
     const f = await openDraftFrame('mg_20160303185413307', '일반기안문', `지급 건의: ${title}`);
     if (!f) { toast('기안 열기를 취소했거나 화면이 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
-    const steps = await fillDraft(f, {title, meta, body, ref: {title: plan.title, docNo: plan.docNo}});
-    showDraftReport(title, steps, [...body.notes, `금액 ${R.moneyKo(amount)}`, '결제방법(카드·계좌이체)은 틀 문서 값입니다. 맞는지 확인하세요.']);
+    const steps = await fillDraft(f, {title, meta, body, table: {name: '지출내역 표', anchor: R.PAY_TABLE_ANCHOR, html: table.html, data: rows, rows: table.rows, total}, ref: {title: plan.title, docNo: plan.docNo}});
+    showDraftReport(title, steps, [...body.notes, `금액 ${R.moneyKo(total)}${amount && total !== amount ? ` (입력한 ${R.moneyKo(amount)} 대신 지출내역 합계)` : ''}`, '결제방법(카드·계좌이체)은 틀 문서 값입니다. 맞는지 확인하세요.']);
   }
 
   // ---------- 물품매입 품의 (계획서를 참조문서로 지정) ----------
@@ -114,31 +136,53 @@
       ${list}
       <div class="acts" style="margin-top:12px;justify-content:flex-end;border-top:1px solid var(--line);padding-top:10px"><button class="btn sm" data-act="goodsRun" data-id="">계획서 없이 작성</button><button class="btn sm ghost" data-act="closeHelp">닫기 (Esc)</button></div></div></div>`;
   }
+  // v1.75: 물품매입 품의는 칸을 다 채워 임시저장까지 한다. 제목·집행목적·예산과목(근거 계획서 값)·물품 명세·납품기한을 먼저 받는다.
+  const GOODS_KEYS = [['name', '품명'], ['spec', '규격'], ['unit', '단위'], ['price', '단가(원)'], ['qty', '수량'], ['note', '비고']];
+  const BUDGET_KEYS = [['policy', '정책사업'], ['unit', '단위사업'], ['detail', '세부사업'], ['kind', '편성목'], ['stat', '통계목']];
   async function goodsRun(planId) {
     if (gated('draftGoods')) return;
-    if (!planId) return goodsRunNoPlan();
-    const plan = patLoad().docs[planId];
-    if (!plan) { toast('선택한 계획서 정보를 찾지 못했습니다.'); return; }
-    const base = String(plan.title).replace(/\s*(운영|참가)\s*계획(\(안\))?$/, '').trim();
-    const title = ((await askText('물품매입 품의', '품의 제목 (확인·수정)', `${base} 운영물품 구입`)) || '').trim();
-    if (!title) return;
-    closeOverlay();
-    const meta = R.predictDraftMeta(patModel(), {title, sourceDocNo: plan.docNo, sourceTitle: plan.title});
-    const f = await openDraftFrame('mg_20160313172845987', '물품매입(수리제조)품의 및 요구서', `물품매입: ${title}`);
-    if (!f) { toast('기안 열기를 취소했거나 화면이 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
-    const steps = await fillDraft(f, {title, meta, ref: {title: plan.title, docNo: plan.docNo}});
-    showDraftReport(title, steps, ['물품 내역·금액은 양식의 표에 직접 입력하세요.']);
+    let plan = planId ? patLoad().docs[planId] : null;
+    if (planId && !plan) { toast('선택한 계획서 정보를 찾지 못했습니다.'); return; }
+    if (plan && !plan.body) { const r = await readDocPattern({id: plan.id, ti: 'mg_20160303185413307', title: plan.title, form: plan.form, docNo: plan.docNo, date: plan.date}); if (!r.err) { patSaveDoc(r); plan = {...plan, ...r}; } }
+    const base = plan ? String(plan.title).replace(/\s*(운영|참가)\s*계획\s*(\([^)]*\))?\s*$/, '').trim() : '';
+    const bud = plan ? R.goodsBudget(plan.body || '') : {};
+    const due = new Date(Date.now() + 7 * 864e5 + 9 * 36e5);
+    S.goods = {planId: plan ? plan.id : ''};
+    const inp = (id, v, label, extra = '') => `<input id="${id}" value="${esc(String(v ?? ''))}" aria-label="${esc(label)}" style="width:100%;min-width:0;box-sizing:border-box;background:transparent;color:inherit;border:1px solid var(--line2);border-radius:6px;padding:6px 8px;font-size:13px"${extra}>`;
+    S.paletteOpen = true;
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(820px,96vw);padding:22px 24px;max-height:92vh;overflow:auto" role="dialog" aria-label="물품매입 품의 작성">
+      <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
+      <h2 style="margin:0 0 4px;font-size:18px">물품매입 품의 작성</h2><div class="muted" style="margin-bottom:10px">${plan ? `근거 계획서: ${esc(plan.title)} (${esc(plan.docNo)}) · 기록물철과 참조문서를 이어받습니다.` : '계획서 없이 작성 · 참조문서는 직접 지정하세요.'}</div>
+      <div style="display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center"><b>품의 제목</b>${inp('gdTitle', base ? base + ' 운영물품 구입' : '', '품의 제목', ' placeholder="예) 2026년 OOO 운영물품 구입"')}
+      <b>집행목적</b>${inp('gdPurpose', base ? `${base} 운영에 필요한 물품을 구입하고자 함.${bud.note ? ` [◎${bud.note}]` : ''}` : '', '집행목적')}
+      <b>납품기한</b><div style="display:flex;gap:6px;align-items:center">${inp('gdDueM', due.getUTCMonth() + 1, '납품 월', ' inputmode="numeric" style="width:64px"')}<span>월</span>${inp('gdDueD', due.getUTCDate(), '납품 일', ' inputmode="numeric" style="width:64px"')}<span>일까지</span></div></div>
+      <div class="sh" style="margin-top:12px">예산과목 <span class="muted" style="font-weight:400">근거 계획서의 예산과목에서 가져왔습니다</span></div>
+      <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px">${BUDGET_KEYS.map(([k, n]) => `<label style="font-size:12px">${n}${inp('gdB_' + k, bud[k] || '', n)}</label>`).join('')}</div>
+      <div class="sh" style="margin-top:12px">물품 명세 <span class="muted" style="font-weight:400">품명이 있는 줄만 넣습니다 · 금액은 단가×수량, 합계 줄과 '-이하 빈칸-'은 자동</span></div>
+      <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px"><tr>${GOODS_KEYS.map(([k, n]) => `<th style="text-align:left;font-weight:600;padding:2px 3px;${k === 'qty' ? 'width:56px' : k === 'unit' ? 'width:56px' : k === 'price' ? 'width:96px' : ''}">${n}</th>`).join('')}</tr>${[0, 1, 2, 3, 4, 5].map(i => `<tr>${GOODS_KEYS.map(([k, n]) => `<td style="padding:2px 3px">${inp(`gdR${i}_${k}`, k === 'unit' && i === 0 ? '개' : '', `${i + 1}번째 줄 ${n}`, k === 'price' || k === 'qty' ? ' inputmode="numeric"' : '')}</td>`).join('')}</tr>`).join('')}</table>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><b style="font-size:13px">합계 비고</b><div style="width:160px">${inp('gdTotalNote', 'VAT 포함', '합계 비고')}</div></div>
+      <div class="muted" style="font-size:12.5px;margin-top:8px">다 채우고 다시 읽어 맞으면 임시저장까지 합니다(상신은 하지 않습니다).</div>
+      <div class="acts" style="margin-top:12px;justify-content:flex-end"><button class="btn sm ghost" data-act="goodsPickPlan">뒤로</button><button class="btn sm primary" data-act="goodsSubmit">작성 시작</button></div></div></div>`;
+    setTimeout(() => $('#gdR0_name')?.focus(), 30);
   }
-  // 계획서 없이: 제목만 받아 양식을 열고 기본항목·결재선(·지난 문서로 추정한 기록물철)을 채운다. 참조문서는 사용자가 지정
-  async function goodsRunNoPlan() {
-    const title = ((await askText('물품매입 품의 (계획서 없이)', '품의 제목', '', '예) 2026년 OOO 운영물품 구입')) || '').trim();
-    if (!title) return;
+  async function goodsSubmit() {
+    if (gated('draftGoods')) return;
+    const v = id => String(($('#' + id) || {}).value || '').trim();
+    const title = v('gdTitle');
+    if (!title) { toast('품의 제목을 입력하세요.'); return; }
+    const items = [0, 1, 2, 3, 4, 5].map(i => Object.fromEntries(GOODS_KEYS.map(([k]) => [k, v(`gdR${i}_${k}`)]))).filter(r => r.name);
+    if (!items.length) { toast('물품 명세를 한 줄 이상 입력하세요(품명·단가·수량).'); return; }
+    const bad = items.filter(r => !R.goodsRowAmount(r)).map(r => r.name);
+    if (bad.length) { toast(`단가·수량을 확인하세요: ${bad.join(', ')}`); return; }
+    const plan = S.goods && S.goods.planId ? patLoad().docs[S.goods.planId] : null;
+    const budget = Object.fromEntries(BUDGET_KEYS.map(([k]) => [k, v('gdB_' + k)]));
+    const g = R.goodsCells({items, purpose: v('gdPurpose'), budget, due: {month: v('gdDueM'), day: v('gdDueD')}, totalNote: v('gdTotalNote')});
     closeOverlay();
-    const meta = R.predictDraftMeta(patModel(), {title});
+    const meta = R.predictDraftMeta(patModel(), plan ? {title, sourceDocNo: plan.docNo, sourceTitle: plan.title} : {title});
     const f = await openDraftFrame('mg_20160313172845987', '물품매입(수리제조)품의 및 요구서', `물품매입: ${title}`);
     if (!f) { toast('기안 열기를 취소했거나 화면이 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
-    const steps = await fillDraft(f, {title, meta});
-    showDraftReport(title, steps, ['계획서 없이 작성했습니다. 참조문서는 직접 지정하고, 기록물철은 지난 문서로 추정한 값이니 확인하세요.', '물품 내역·금액은 양식의 표에 직접 입력하세요.']);
+    const steps = await fillDraft(f, {title, meta, cells: g.cells, cellsName: '예산과목·집행목적·물품 명세·납품기한', ...(plan ? {ref: {title: plan.title, docNo: plan.docNo}} : {})});
+    showDraftReport(title, steps, [`물품 ${g.rows}종 · 합계 ${R.moneyKo(g.total)}`, ...(plan ? [] : ['계획서 없이 작성했습니다. 참조문서는 직접 지정하고, 기록물철은 지난 문서로 추정한 값이니 확인하세요.'])]);
   }
 
   // 메뉴/콘솔/버튼에서 부르는 진입점
