@@ -1,8 +1,9 @@
 // GW 비서 · 지출결의서 자동 작성 (v1.76)
 // 지출 내역 확인(expense.js)을 마친 뒤, 결의서입력(예산집행) 화면에서 내 지난 결의서를 오늘 날짜로 복사(금액 0)하고
 // 집행용도·예산과목비고를 바꾸고, 복사된 채주 줄을 지운 뒤 확인한 법인카드 승인 건을 [카드승인내역]으로 연결한다.
-// 금액이 맞으면 [결재상신] 창을 열어 기록물철·기본 결재라인·참조문서를 넣고 결재 대신 임시저장한다(사용자 결정 2026-12-06).
-// 결의서는 그룹웨어가 칸마다 바로 저장한다(결의대기). 임시저장하면 결의서의 결재상태가 '임시보관'이 된다(2026-12-06 실제 화면 확인).
+// 금액이 맞으면 [결재상신] 창을 열어 기안 본문·기록물철·기본 결재라인·참조문서를 넣고, 결재 창을 열어 둔 채 [결재] 직전에서 멈춘다
+// (사용자 결정 2026-12-06 v1.78: 임시저장하면 창이 닫혀 채운 내용을 볼 수 없었다. 사용자가 그 창에서 확인·첨부한 뒤 직접 [결재]한다).
+// 결의서는 그룹웨어가 칸마다 바로 저장한다(결의대기). 결재 창을 그냥 닫으면 결의서는 결의대기로 남는다.
 // 화면은 RealGrid2 표(요소.gridView)라 표 API로 읽고, 고칠 때는 표 편집기에 글을 넣고 Enter를 보내 그룹웨어의 저장 흐름을 그대로 탄다.
 // 계좌이체 채주는 거래처·계좌 고르기가 사람마다 달라 자동으로 넣지 않는다(그 경우 결의서까지만 만들고 상신 창은 열지 않는다).
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
@@ -32,7 +33,7 @@
       : a.err ? `<div class="box warn" style="margin:10px 0">결의서 목록을 읽지 못했습니다: ${esc(a.err)}</div>`
       : !a.cands.length ? '<div class="box warn" style="margin:10px 0">제목이 비슷한 내 지난 결의서(결재완료)를 최근 8개월에서 찾지 못했습니다. 결의서입력 화면에서 직접 작성하세요.</div>'
       : `<div style="margin:8px 0 4px;font-weight:600">복사할 지난 결의서 (프로젝트·예산과목·결제수단을 이어받습니다)</div>${a.cands.map((c, i) => `<label class="box" style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer"><input type="radio" name="exq_pick" value="${i}" ${i === a.pick ? 'checked' : ''} data-act="expAutoPick" data-i="${i}"><span><b>${esc(c.title)}</b><br><span class="muted" style="font-size:12px">${esc(exqDash(c.date))} · 순번 ${esc(String(c.seq))} · ${expWon(c.amount)}${c.docNo ? ' · ' + esc(c.docNo) : ''}</span></span></label>`).join('')}`;
-    const steps = ['고른 결의서를 오늘 날짜로 복사(금액 0)', `집행용도·예산과목비고: “${p.expenseTitle}”`, `복사된 채주 줄을 지우고 카드 승인 ${res.cards.length}건을 [카드승인내역]에서 연결`, `금액 대조: ${expWon(res.total)}`, '[결재상신] 창에서 기록물철·기본 결재라인·참조문서를 넣고 임시저장(결재는 하지 않음)'];
+    const steps = ['고른 결의서를 오늘 날짜로 복사(금액 0)', `집행용도·예산과목비고: “${p.expenseTitle}”`, `복사된 채주 줄을 지우고 카드 승인 ${res.cards.length}건을 [카드승인내역]에서 연결`, `금액 대조: ${expWon(res.total)}`, '[결재상신] 창에서 기안 본문·기록물철·기본 결재라인·참조문서를 넣고 결재 창을 열어 둔 채 멈춤([결재]는 직접)'];
     const transNote = res.trans.length ? `<div class="box warn" style="margin-top:8px">계좌이체 ${res.trans.length}건은 자동으로 넣지 않습니다. 결의서까지만 만들고 상신 창은 열지 않으니, 채주를 직접 넣은 뒤 결재상신하세요.</div>` : '';
     $('#overlay').innerHTML = expShell(`<h2 style="margin:0 0 4px;font-size:18px">지출결의서 자동 작성</h2>
       <div class="muted">${esc(p.kind)} ${esc(p.docNo)} · 기록물철 ${esc(p.binder || '(없음)')}</div>${body}
@@ -82,7 +83,7 @@
       return !!(await waitFor(() => String(rows(el)[idx]?.[field] ?? '') === val, 4000, 100));
     };
     const [H, B, T] = G;
-    let made = null, idx = -1, saved = null;
+    let made = null, idx = -1, ready = false;
     try {
       // 0) 사내 매뉴얼 안내창은 닫는다(취소)
       for (const c of [...d.querySelectorAll('[class*="OBTConfirm"]')].filter(x => vis(x) && /매뉴얼/.test(x.innerText || ''))) btnTxt(c, '취소')?.click();
@@ -186,7 +187,7 @@
       const okAmt = hAmt === res.total && bAmt === res.total && tAmt === res.cardTotal;
       if (!step('금액', okAmt, `결의서 ${expWon(hAmt)} · 내역 ${expWon(bAmt)} · 카드 채주 ${expWon(tAmt)} / 확인한 합계 ${expWon(res.total)}`, {isBody: 1})) throw new Error('금액');
       if (res.trans.length) { step('계좌이체 채주', false, `계좌이체 ${res.trans.length}건은 자동으로 넣지 않았습니다. 결의서입력 화면에서 채주를 넣은 뒤 결재상신하세요`, {keep: 1}); throw new Error('이체'); }
-      // 8) 결재상신 창 열기 → 임시저장
+      // 8) 결재상신 창 열기 → 결재 직전까지 채우기
       H.gridView.checkAll(false); H.gridView.checkItem(idx, true); await wait(300);
       allow(() => btnTxt(d, '결재상신')?.click());
       const up = await waitFor(() => { const h = [...d.querySelectorAll('h1')].filter(vis).find(x => (x.innerText || '').trim() === '전자결재상신'); let c = h; while (c && !btnTxt(c, '확인')) c = c.parentElement; return c; }, 6000);
@@ -221,24 +222,16 @@
       if (p.binder) { const r = await pickBinder(pf, p.binder, pguard); step('기록물철', r.ok, r.detail); } else step('기록물철', false, '건의·품의 문서의 기록물철을 몰라 고르지 않았습니다');
       { const r = await applyMyApprovalLine(pf, pguard); step('결재라인', r.ok, r.detail); }
       { const r = await pickRefDoc(pf, p.title, p.docNo, pguard); step('참조문서', r.ok, r.detail); }
-      if (steps.every(s => s.ok) && !AUTO.blocked.length && pguard()) {
-        const ts = await tempSaveDoc(pd, () => pop.closed || pop.document !== pd, title, live);
-        step('임시저장', ts.ok, ts.detail, {keep: 1, docId: ts.docId || ''});
-        saved = ts.ok ? ts.docId : null;
-      } else step('임시저장', false, '확인이 필요한 항목이 있어 임시저장하지 않았습니다. 열린 결재 창에서 고친 뒤 직접 임시저장하세요', {keep: 1});
-      // 9) 결의서 상태 다시 읽기(임시보관)
-      if (saved && live()) {
-        await typeIn(dateIns[0], today.slice(0, 6)); await wait(400); await typeIn(dateIns[1], String(+today.slice(6, 8)));
-        const st = await waitFor(() => { const r = rows(H).find(x => x.gisuDt === today && String(x.gisuSq) === String(made.gisuSq)); return r && String(r.approvalSt) === '5' ? r : null; }, 8000, 200);
-        step('결의서 상태', !!st, st ? `결의서 순번 ${made.gisuSq}: 결재상태 임시보관` : '결의서입력 목록에서 임시보관 상태를 확인하지 못했습니다', {keep: 1});
-      }
+      ready = steps.every(s => s.ok) && !AUTO.blocked.length && pguard();
+      step('결재 직전', ready, ready ? '결재 창을 열어 둔 채 멈췄습니다. 그 창에서 내용을 확인하고 붙임을 첨부한 뒤 [결재]를 누르세요' : '확인이 필요한 항목이 있습니다. 열린 결재 창에서 ✗ 항목을 고친 뒤 [결재]하세요', {keep: 1});
+      try { pop.focus(); } catch {}
     } catch (err) {
       const msg = String((err && err.message) || err);
       if (!steps.length || steps[steps.length - 1].ok) step('중단', false, msg, {keep: 1});
     } finally { if (AUTO.tok === tok) AUTO.running = false; }
-    if (made && !saved) step('남은 결의서', true, `오늘 결의서 순번 ${made.gisuSq}이(가) 결의대기로 남아 있습니다. 고쳐서 쓰거나 필요 없으면 결의서입력에서 삭제하세요`, {keep: 1});
-    steps.push({name: '안전장치', keep: 1, ok: !AUTO.blocked.length, detail: AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : '결재·상신은 하지 않았습니다(결재 창은 임시저장까지만)'});
-    showDraftReport(`지출결의서: ${title}`, steps, saved ? ['결의서입력 화면의 결재상태가 ‘임시보관’입니다. 임시보관문서에서 열어 확인한 뒤 결재하세요.', '붙임 파일(지급관련서류·영수증 등)은 자동으로 첨부하지 않았습니다. 결재 전에 첨부하세요.'] : []);
+    if (made) step('결의서', true, `오늘 결의서 순번 ${made.gisuSq}(결의대기). 결재 창을 [결재] 없이 닫으면 그대로 남으니, 필요 없으면 결의서입력에서 지우세요`, {keep: 1});
+    steps.push({name: '안전장치', keep: 1, ok: !AUTO.blocked.length, detail: AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : '[결재]는 누르지 않았습니다(결재 창에서 직접 누르세요)'});
+    showDraftReport(`지출결의서: ${title}`, steps, ready ? ['열려 있는 결재 창(별도 창)에서 확인한 뒤 [결재]를 누르면 상신됩니다.', '붙임 파일(지급관련서류·영수증 등)은 자동으로 첨부하지 않았습니다. 결재 전에 첨부하세요.'] : []);
   }
 
   // 지출결의서(기안포함) 결재 창의 기안 칸(편집기 안 '수신자·(경유)·제 목·본문' 표)을 채운다(v1.76).
