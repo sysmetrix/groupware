@@ -159,15 +159,27 @@
 <div class="band" id="band" role="status" aria-live="polite"></div><div class="vh" id="srAnnounce" role="status" aria-live="polite"></div><nav id="nav" aria-label="GW 비서 메뉴"></nav><main id="main" tabindex="-1"></main><div class="split" id="split" role="separator" tabindex="0" aria-orientation="vertical" aria-label="화면 분할 너비 조절" aria-valuemin="360" aria-valuemax="1200" aria-valuenow="560" title="끌거나 좌우 방향키로 오른쪽 창 너비 조절"></div><aside id="pane" aria-label="선택한 항목"></aside><div id="overlay"></div><div id="dpLayer"></div></div>`;
   const $ = sel => root.querySelector(sel);
   const wcEl = $('#wc');
+  // v1.78.1: 같은 내용이면 다시 그리지 않는다. 자동 새로고침·탭 복귀·창 크기 변경 때 화면 전체가 깜빡이던 것을 막는다. 새로 그렸으면 true.
+  // 이 함수로 그린 영역을 다른 곳에서 innerHTML 로 직접 바꾸면 기억한 내용과 어긋나므로, 그런 영역은 이 함수만 쓴다.
+  const htmlLast = new WeakMap();
+  function htmlSet(el, html) {
+    if (!el) return false;
+    if (htmlLast.get(el) === html) return false;
+    el.innerHTML = html; htmlLast.set(el, html);
+    return true;
+  }
+  const attrSet = (el, k, v) => { if (el && el.getAttribute(k) !== v) el.setAttribute(k, v); };
+  // 값이 바뀐 것만 고친다(창 크기를 끄는 동안 같은 값을 계속 다시 써서 화면이 움찔하지 않게).
   const applyLook = () => {
-    wcEl.dataset.fs = S.settings.fontSize;
+    if (wcEl.dataset.fs !== String(S.settings.fontSize)) wcEl.dataset.fs = S.settings.fontSize;
     wcEl.classList.toggle('dark', S.settings.theme === 'dark');
-    wcEl.classList.toggle('navmini', !!S.settings.navMini); wcEl.dataset.dn = S.settings.density === 'compact' ? 'c' : '';
-    { const nt = wcEl.querySelector('#navTg'); if (nt) { nt.setAttribute('aria-pressed', String(!!S.settings.navMini)); nt.setAttribute('aria-expanded', String(!S.settings.navMini && window.innerWidth > 640)); } }
-  { const tb = wcEl.querySelector('#themeBtn'); if (tb) { tb.innerHTML = ic(S.settings.theme === 'dark' ? 'sun' : 'moon'); tb.title = (S.settings.theme === 'dark' ? '라이트 모드로' : '다크 모드로') + ' 전환 (Shift+D)'; } }
+    wcEl.classList.toggle('navmini', !!S.settings.navMini);
+    { const dn = S.settings.density === 'compact' ? 'c' : ''; if (wcEl.dataset.dn !== dn) wcEl.dataset.dn = dn; }
+    { const nt = wcEl.querySelector('#navTg'); if (nt) { attrSet(nt, 'aria-pressed', String(!!S.settings.navMini)); attrSet(nt, 'aria-expanded', String(!S.settings.navMini && window.innerWidth > 640)); } }
+    { const tb = wcEl.querySelector('#themeBtn'); if (tb) { htmlSet(tb, ic(S.settings.theme === 'dark' ? 'sun' : 'moon')); const tt = (S.settings.theme === 'dark' ? '라이트 모드로' : '다크 모드로') + ' 전환 (Shift+D)'; if (tb.title !== tt) tb.title = tt; } }
     const pw = Math.max(360, Math.min(window.innerWidth * 0.75, S.settings.paneWidth));
-    wcEl.style.setProperty('--paneW', `${pw}px`);
-    const sp = $('#split'); if (sp) sp.setAttribute('aria-valuenow', String(Math.round(pw)));
+    if (wcEl.style.getPropertyValue('--paneW') !== `${pw}px`) wcEl.style.setProperty('--paneW', `${pw}px`);
+    attrSet($('#split'), 'aria-valuenow', String(Math.round(pw)));
   };
   applyLook();
 
