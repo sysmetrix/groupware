@@ -20,14 +20,11 @@
         if (!root) continue;
         const now = performance.now() - start;
         if (home === null && root.querySelector('#hmHead h1')?.getBoundingClientRect().width) home = Math.round(now);
-        if (home !== null && root.querySelector('.hmx-big b')?.getBoundingClientRect().width) {
+        // v1.81: 예산 합계는 '오늘 현황'의 예산 줄(큰 숫자 대신 한 줄)에 보인다.
+        const bv = root.querySelector('.hm3-core [data-v="budget"] .hm3-v');
+        if (home !== null && bv && /집행 [\d.]+%/.test(bv.textContent)) {
           budget = Math.round(now);
-          if (i === 0) {
-            root.querySelector('[data-act="homeBudView"][data-v="left"]').click();
-            if (!root.querySelector('.hmx-budget .hmx-note')?.textContent.includes('올해 남은 기간')) errors.push('잔액 기준선');
-            root.querySelector('[data-act="homeBudView"][data-v="rate"]').click();
-            if (!root.querySelector('.hmx-budget .hmx-note')?.textContent.includes('올해 경과')) errors.push('집행률 복귀');
-          }
+          if (i === 0 && !bv.textContent.includes('올해 경과')) errors.push('경과율 표시');
           break;
         }
       }

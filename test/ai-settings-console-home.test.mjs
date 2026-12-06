@@ -213,7 +213,7 @@ test('홈 먼저 할 일: 개인 ToDo 카드에만 hm-next-p 표시를 붙이고
     personal: {known: true, late: [], today: [{id: 'td1', title: '개인 발표자료 정리', due: '2026-11-27'}]},
   });
   assert.match(pHtml, /<section class="hm-card hm-next hm-next-p" aria-label="먼저 할 일">/);
-  assert.match(pHtml, /먼저 할 일 · 개인 ToDo/);
+  assert.match(pHtml, /먼저 할 일 · 개인 할 일/);
 
   // 그룹웨어 긴급 업무가 선택된 경우: hm-next 유지, hm-next-p 없음
   const gwHtml = runFirst({

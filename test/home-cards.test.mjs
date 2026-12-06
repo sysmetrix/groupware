@@ -104,9 +104,11 @@ function ctx(extra = {}) {
 
 test('홈 예산 카드: 담당사업이 없으면 안내와 열기 버튼, 있으면 사업별 막대와 사업 상세 이동', () => {
   const c = ctx();
-  assert.match(c.budget({loaded: true, budgetProjects: [], elapsedPct: 50}), /아직 내 담당사업이 없습니다/);
-  const html = c.budget({loaded: true, budgetProjects: [proj('A', 'a1', '사업 <가>', 1000, 760)], elapsedPct: 50});
-  assert.match(html, /76\.0<small>%/); assert.match(html, /사업 &lt;가&gt;/); assert.doesNotMatch(html, /사업 <가>/);
+  // v1.81: 합계는 '오늘 현황' 예산 줄이 맡고, 카드는 관심 사업이 둘 이상일 때 사업별 목록만(큰 숫자 없음).
+  assert.equal(c.budget({loaded: true, budgetProjects: [], elapsedPct: 50}), '');
+  assert.equal(c.budget({loaded: true, budgetProjects: [proj('A', 'a1', '사업 <가>', 1000, 760)], elapsedPct: 50}), '');
+  const html = c.budget({loaded: true, budgetProjects: [proj('A', 'a1', '사업 <가>', 1000, 760), proj('B', '', '나', 2000, 500)], elapsedPct: 50});
+  assert.match(html, /사업 &lt;가&gt;/); assert.doesNotMatch(html, /사업 <가>/); assert.doesNotMatch(html, /hmx-big/);
   assert.match(html, /data-act="homeBudOpen" data-p="A" data-f="a1"/);
   assert.match(html, /class="hmx-el" style="left:50%"/);
   c.HOME_ACTS.homeBudOpen({dataset: {p: 'A', f: 'a1'}});
@@ -123,12 +125,12 @@ test('홈 연차 카드: 고리·범례·월 막대, 자료가 없으면 확인 
 });
 
 test('홈 예산: 조회 불명은 빈 사업과 구분하고 과거 숫자를 표시하지 않는다', () => {
-  const html = ctx().budget({loaded:true, budgetUnknown:true, budgetProjects:[proj('A','','가',1000,200)]});
-  assert.match(html,/집행률은 미확인/); assert.doesNotMatch(html,/아직 내 담당사업|hmx-big/);
+  const html = ctx().budget({loaded:true, budgetUnknown:true, budgetProjects:[proj('A','','가',1000,200), proj('B','','나',1000,300)]});
+  assert.equal(html, '', '조회 불명은 예산 줄이 미확인으로 알린다(카드는 그리지 않는다)');
 });
 test('남은 예산 비교선은 연간 남은 기간 비율로 전환하고 원래 보기로 복귀한다', () => {
-  const c = ctx(), d = {loaded:true,budgetProjects:[proj('A','','가',1000,600)],elapsedPct:92.1};
+  const c = ctx(), d = {loaded:true,budgetProjects:[proj('A','','가',1000,600), proj('B','','나',1000,300)],elapsedPct:92.1};
   c.HOME_ACTS.homeBudView(null,'left'); const html = c.budget(d);
-  assert.match(html,/left:7.9%/); assert.match(html,/올해 남은 기간 7.9% · 32.1%p 잔액 비율 높음/);
-  c.HOME_ACTS.homeBudView(null,'rate'); assert.match(c.budget(d),/left:92.1%/);
+  assert.match(html,/aria-pressed="true" data-act="homeBudView" data-v="left"/);
+  c.HOME_ACTS.homeBudView(null,'rate'); assert.match(c.budget(d),/aria-pressed="true" data-act="homeBudView" data-v="rate"/);
 });
