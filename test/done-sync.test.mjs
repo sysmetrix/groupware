@@ -134,3 +134,17 @@ test('화면 연결: 목록 줄·숨김 판정·다시 나오기·ToDo 목록 �
   assert.match(todo, /TD\.list = all\.filter\(t => !R\.dmIsRecord\(t\)\)/);
   assert.match(todo, /doneSyncIngest\(all, r\.complete !== false\)/);
 });
+
+test('숨긴 항목에서 다시 보이기: 확인함이면 다른 PC에서도 다시 보인다', async () => {
+  const gw = fakeGw();
+  const a = pc(gw), b = pc(gw);
+  a.markDoneKeys(['mail:INBOX:5']); await a.flush();
+  await b.load(); assert.equal(b.doneHas('mail:INBOX:5'), true);
+  b.unhideKeys(['mail:INBOX:5']); await b.flush();
+  await a.load();
+  assert.equal(a.doneHas('mail:INBOX:5'), false);
+  b.undo(); await b.flush(); // 다시 보이기를 되돌리면 다시 확인함
+  await a.load();
+  assert.equal(a.doneHas('mail:INBOX:5'), true);
+  assert.match(today, /data-act="unhide"/);
+});

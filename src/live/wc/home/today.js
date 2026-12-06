@@ -126,7 +126,7 @@ ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를
       <div class="mn"><span class="t">${S.newKeys.has(x.key) ? '<span class="bdg new">새</span> ' : ''}${esc(x.title)}</span><span class="what ${ref ? '' : st}">${esc(head)}</span></div>
       ${dl}${note ? `<span class="bdg tag">${esc(note)}</span>` : ''}
       <span class="w">${esc(shortWhen(x.when))}</span>
-      <span class="qa">${done ? `<button class="btn sm ghost icon" data-act="markDone" data-k="${k}" title="확인했으면 끝냄 표시(다른 PC·모바일에도 반영)" aria-label="확인함">${ic('check')}</button>` : ''}<button class="btn sm ghost icon" data-act="rowMenu" data-k="${k}" title="미루기·숨기기·할 일에 추가" aria-label="더 보기">${ic('more')}</button></span>
+      <span class="qa">${!ref && (isHidden(x.key) || isSnoozed(x.key)) ? `<button class="btn sm ghost icon" data-act="unhide" data-k="${k}" title="다시 목록에 보이기(확인함이면 다른 PC에서도)" aria-label="다시 보이기">${ic('eye')}</button>` : ''}${done ? `<button class="btn sm ghost icon" data-act="markDone" data-k="${k}" title="확인했으면 끝냄 표시(다른 PC·모바일에도 반영)" aria-label="확인함">${ic('check')}</button>` : ''}<button class="btn sm ghost icon" data-act="rowMenu" data-k="${k}" title="미루기·숨기기·할 일에 추가" aria-label="더 보기">${ic('more')}</button></span>
     </div>`;
   }
 
