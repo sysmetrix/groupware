@@ -42,6 +42,7 @@
     "home/home-view.js",
     "chat/ui.js",
     "chat/engine.js",
+    "chat/team.js",
     "chat/tools-read.js",
     "chat/tools-act.js",
     "schedule/gsync.js",

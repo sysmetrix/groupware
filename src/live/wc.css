@@ -745,6 +745,19 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .ch-more summary{cursor:pointer;min-height:38px;display:flex;align-items:center;font-size:13px;font-weight:700;color:var(--accent)}
 .wc .ch-more[open] summary{margin-bottom:4px}
 .wc .ch-more .ch-card{border:0;background:transparent;padding:4px 0}
+.wc .ch-team{flex:none;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:2px 12px;margin:0 0 6px;font-size:13px}
+.wc .ch-team summary{cursor:pointer;min-height:32px;display:flex;align-items:center;font-size:13px;font-weight:700;color:var(--muted)}
+.wc .ch-team ol{margin:2px 0 8px;padding-left:4px;list-style:none;display:grid;gap:4px}
+.wc .ch-team-s{line-height:1.5}
+.wc .ch-team-s.ch-tool-ok{color:var(--fg)}
+.wc .ch-team-p{display:inline-block;font-size:12px;padding:0 6px;border-radius:6px;background:var(--soft);color:var(--fg-secondary)}
+.wc .ch-team-task,.wc .ch-team-goal{font-size:12px;margin-left:18px}
+.wc .ch-team-goal{margin:0 0 4px}
+.wc .ai-provs{display:grid;gap:6px;margin-top:10px}
+.wc .ai-prov{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.wc .ai-prov b{min-width:150px}
+.wc .ai-prov .muted{flex:1;min-width:120px}
+.wc .ai-prov.on{border-color:var(--line2)}
 .wc .ch-past{background:transparent;border-style:dashed}
 .wc .ch-past summary{color:var(--muted);font-weight:600}
 .wc .ch-past[open]{display:flex;flex-direction:column;gap:16px;padding-bottom:12px}

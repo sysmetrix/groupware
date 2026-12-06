@@ -1,7 +1,8 @@
-// GW 비서 · 채팅 엔진(도구 등록소, 로컬 의도 라우터, Gemini 호출, 확인 카드)
+// GW 비서 · 채팅 엔진(도구 등록소, 로컬 의도 라우터, AI 호출(Gemini·ChatGPT·Claude), 확인 카드)
 // 흐름: ① 말을 먼저 로컬 라우터로 알아듣고 도구를 바로 실행해 결과를 보여 준다(AI가 없어도·느려도 즉시 답이 보임).
 //       ② AI가 연결돼 있으면 그 결과를 근거로 한 번만 더 "정리"를 요청해 답을 다듬는다(실패해도 ①의 답이 그대로 남는다).
 //       ③ 로컬 라우터가 못 알아들은 말은 AI가 도구를 골라 부르는 함수 호출(최대 3단계)로 처리한다.
+//       ④ (v1.79.0) 여러 분야에 걸치거나 계획·점검이 필요한 말은 에이전트 팀(chat/team.js: 조정→전문 담당→정리→검토)이 나눠 처리한다.
 // 원칙: 쓰기(신청·발송·예약)는 도구가 확인 카드만 만들고 사용자가 직접 눌러야 실행된다. 외부 AI에는 chatSanitizeForLlm을 거친 최소 정보만 보낸다.
 // Gemini 무료 사용량은 모델마다 따로 세므로, lite 계열부터 쓰고 한도(429)·없음(404)·과부하(503)가 나면 그 모델을 쉬게 하고 다음 모델로 넘어간다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs. 32·33 조각이 로드될 때 chatRegisterTool을 부른다.
@@ -60,10 +61,15 @@
   const chatCool = () => store.get('chatCool', {});
   function chatSetCool(model, ms) { if (!ms) return; const c = chatCool(), now = Date.now(); for (const k of Object.keys(c)) if (c[k] <= now) delete c[k]; c[model] = now + ms; store.set('chatCool', c); }
   const chatAvailable = list => { const c = chatCool(), now = Date.now(); return list.filter(m => !(c[m] > now)); };
-  // Claude 키면 정해 둔 모델 하나만 쓴다(목록을 묻지 않는다).
-  const chatClaude = () => { const c = aiCfg(); return typeof aiIsClaude === 'function' && aiIsClaude(c) ? (c.model || R.CLAUDE_DEFAULT_MODEL) : ''; };
+  // 기본 AI가 Claude·ChatGPT면 정해 둔 모델 하나만 쓴다(목록을 묻지 않는다). Gemini면 ''.
+  const chatFixed = () => {
+    const c = aiCfg(), p = typeof aiProviderOf === 'function' ? aiProviderOf(c) : (typeof aiIsClaude === 'function' && aiIsClaude(c) ? 'claude' : 'gemini');
+    if (p === 'claude' || (typeof aiIsClaude === 'function' && aiIsClaude(c))) return c.model || R.CLAUDE_DEFAULT_MODEL;
+    if (p === 'openai') return c.model || R.OPENAI_DEFAULT_MODEL;
+    return '';
+  };
   async function chatModelList() {
-    const cm = chatClaude();
+    const cm = chatFixed();
     if (cm) return [cm];
     const cached = store.get('chatModels', null);
     if (cached && Array.isArray(cached.list) && cached.list.length && Date.now() - cached.at < 12 * 3600000) return cached.list;
@@ -77,7 +83,7 @@
   }
   function chatMode() {
     const ready = typeof aiReady === 'function' && aiReady();
-    const cm = ready ? chatClaude() : '';
+    const cm = ready ? chatFixed() : '';
     const cached = cm ? {list: [cm]} : store.get('chatModels', null);
     const limited = ready && !!cached && Array.isArray(cached.list) && cached.list.length > 0 && chatAvailable(cached.list).length === 0;
     return {mode: ready ? 'ai' : 'local', model: ready ? (chatState().model || (cached && chatAvailable(cached.list || [])[0]) || '') : '', ready, limited};
@@ -210,7 +216,7 @@
       const tm = setTimeout(() => { timedOut = true; mc.abort(); }, 25000);
       try {
         let ok = false, status = 0, j = {}, errMsg = '', errDetails = null;
-        if (chatClaude()) {
+        if (chatFixed()) {
           try {
             j = await aiGenerate(c, model, body, {signal: mc.signal, timeoutMs: 26000});
             ok = true; status = 200;
@@ -233,8 +239,8 @@
         }
         if (ok) { st.model = model; return j; }
         const ri = (errDetails || []).find(d => /RetryInfo/.test(d['@type'] || ''));
-        // Claude의 429는 분 단위 한도다. 모델이 하나뿐이라 Gemini처럼 30분 쉬면 그동안 AI를 못 쓴다.
-        chatSetCool(model, chatClaude() && status === 429 ? 60000 : R.chatCooldownFor(status, errMsg, ri && ri.retryDelay));
+        // Claude·ChatGPT의 429는 분 단위 한도다. 모델이 하나뿐이라 Gemini처럼 30분 쉬면 그동안 AI를 못 쓴다.
+        chatSetCool(model, chatFixed() && status === 429 ? 60000 : R.chatCooldownFor(status, errMsg, ri && ri.retryDelay));
         last = Object.assign(new Error(errMsg), {status, kind: status === 429 ? 'quota' : status === 404 ? 'model' : status >= 500 ? 'server' : /API key|key not valid/i.test(errMsg) || status === 401 || status === 403 ? 'key' : ''});
         if (status === 429 || status === 404 || status >= 500) continue; // 다음 모델로
         throw last;
@@ -263,8 +269,8 @@
       const avail = chatAvailable(await chatModelList());
       if (S.chat !== st || st.stopped || st.seq !== runSeq) return;
       let streamed = '';
-      // Claude는 아직 나눠 받기(스트리밍)를 쓰지 않고 아래에서 한 번에 받는다.
-      if (avail.length && !chatClaude()) {
+      // Claude·ChatGPT는 아직 나눠 받기(스트리밍)를 쓰지 않고 아래에서 한 번에 받는다.
+      if (avail.length && !chatFixed()) {
         const model = avail[0];
         const mc = new AbortController();
         const onStop = () => mc.abort();
@@ -440,7 +446,9 @@
       const proseCaps = it.tool === 'get_capabilities' && /(?:문장|서술)(?:으로|형태|식)?/.test(text);
       const localSure = !!fx || it.tool === 'small_talk' || ((['plan_priorities', 'check_risks'].includes(it.tool) || (['get_weekly_summary', 'get_overview'].includes(it.tool) && /(문단|줄글)/.test(text))) && !/(문장|서술|표로|비교)/.test(text)) || (CHAT_LOCAL_FIRST.has(it.tool) && it.confidence >= 1 && ((it.args && it.args.compare) || it.tool === 'multi_read' || !/(?:그리고|그다음|동시에|함께|각각|비교|차이|이유|왜|설명|자세히|서술|문장으로|표로|문단|줄글)/.test(text)) && !/(?:방금|직전|앞서|위에)\s*(?:답|말|내용)?/.test(text));
       const preferAi = ready && it.tool !== 'get_leave_status' && !auto && !weekday && !proseCaps && !localSure && !(st.ctx && st.ctx.pendingSlot) && R.chatPreferGemini(text);
-      const known = !preferAi && it.tool && it.confidence >= (ready ? 0.9 : 0.6) && CHAT_TOOLS.has(it.tool);
+      // v1.79.0 에이전트 팀: 여러 분야·계획 질문은 팀이 나눠 처리한다(설정 '에이전트 팀'). 이어 말·지시어·두 가지 한 번에(multi_read)는 기존 길로.
+      const useTeam = ready && !auto && !weekday && !proseCaps && !fx && !(st.ctx && st.ctx.pendingSlot) && it.tool !== 'multi_read' && it.tool !== 'small_talk' && typeof chatRunTeam === 'function' && typeof teamWanted === 'function' && teamWanted(text, it, localSure);
+      const known = !useTeam && !preferAi && it.tool && it.confidence >= (ready ? 0.9 : 0.6) && CHAT_TOOLS.has(it.tool);
       if (known) {
         const res = await chatExec(it.tool, it.args, ai, {userText: it.userText || text, viaAi: false, auto: !!auto});
         if (S.userKey !== owner || S.chat !== st || st.seq !== runSeq) return;
@@ -462,9 +470,9 @@
         // 대신 하지 않는 일(상신·결재 승인·삭제, 남의 근무시간)은 AI에 넘기지 않고 그 자리에서 알린다.
         st.ctx.lastRead = null;
         ai.text = R.chatNotDoing(text);
-      } else if (ready && chatAvailable(await chatModelList()).length && st.seq === runSeq) {
+      } else if (ready && (useTeam || chatAvailable(await chatModelList()).length) && st.seq === runSeq) {
         st.ctx.lastRead = null;
-        try { await chatRunAi(text, ai, runSeq); }
+        try { if (useTeam) await chatRunTeam(text, ai, runSeq); else await chatRunAi(text, ai, runSeq); }
         catch (e) {
           if (S.chat !== st || st.stopped || st.seq !== runSeq) ai.text = ai.text || '중지했습니다.';
           else {

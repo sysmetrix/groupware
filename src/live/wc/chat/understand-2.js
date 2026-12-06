@@ -85,7 +85,7 @@
       if (cuAiOk()) {
         const det = {subject: d.title, date: String(r.date || ''), files: [], bigFiles: []};
         if (cuMode() === 'always') { const z = await cuAnalyze(x, det, body); cards.push(...(z.cards || [])); }
-        else cards.push({...cuAnalyzeCard(x, det, body), rows: [['보내는 내용', `이 문서의 제목·색인 본문 ${Math.min(body.length, 6000).toLocaleString()}자 (이메일·전화·계좌·주민번호는 가림)`], ['받는 곳', 'Google Gemini (외부)'], ['주의', '이름·기관명은 가려지지 않습니다. 설정에서 끌 수 있습니다']]});
+        else cards.push({...cuAnalyzeCard(x, det, body), rows: [['보내는 내용', `이 문서의 제목·색인 본문 ${Math.min(body.length, 6000).toLocaleString()}자 (이메일·전화·계좌·주민번호는 가림)`], ['받는 곳', typeof aiRecipient === 'function' ? aiRecipient() : 'Google Gemini (외부)'], ['주의', '이름·기관명은 가려지지 않습니다. 설정에서 끌 수 있습니다']]});
       }
       // 문서 초점: 이어서 "그 문서 첨부 내용 정리해줘"가 이 문서의 첨부를 가리키게 한다(메모리에만)
       const files = (Array.isArray(r.files) ? r.files : []).filter(f => f && f.id && f.name);
@@ -136,7 +136,7 @@
         return {ok: true, text: `AI가 ${list.length}통을 정리했습니다. 기한·숫자는 원문과 대조해 주세요.`, cards: [{type: 'list', sensitive: true, title: 'AI 정리', items: list.map(z => ({title: `${z.n}. ${z.summary}`, sub: [z.ask && `할 일: ${z.ask}`, z.due && `기한 ${cuMd(z.due)}`].filter(Boolean).join(' · '), badge: {yes: '답장 필요', no: '답장 불필요', maybe: '확인'}[z.reply_needed], tone: z.reply_needed === 'yes' ? 'urgent' : 'info'}))}]};
       };
       if (cuMode() === 'always') { const z = await run(); if (z.ok) cards.push(...(z.cards || [])); else cards.push({type: 'note', tone: 'warn', text: z.text}); }
-      else cards.push({type: 'confirm', title: 'AI로 한 줄 요약·할 일 정리', risk: 'low', rows: [['보내는 내용', `위 메일 ${send.length}통의 제목·본문 앞 1,500자씩 (이메일·전화·계좌·주민번호는 가림)`], ['받는 곳', 'Google Gemini (외부)'], ['주의', '이름·기관명은 가려지지 않습니다']], confirmLabel: 'AI로 정리', cancelLabel: '그만두기', onConfirm: run});
+      else cards.push({type: 'confirm', title: 'AI로 한 줄 요약·할 일 정리', risk: 'low', rows: [['보내는 내용', `위 메일 ${send.length}통의 제목·본문 앞 1,500자씩 (이메일·전화·계좌·주민번호는 가림)`], ['받는 곳', typeof aiRecipient === 'function' ? aiRecipient() : 'Google Gemini (외부)'], ['주의', '이름·기관명은 가려지지 않습니다']], confirmLabel: 'AI로 정리', cancelLabel: '그만두기', onConfirm: run});
     }
     if (ok.length) cards.push({type: 'chips', title: '이어서', items: ['1번 메일 요약해줘', '1번 메일 답장 써줘']});
     return {ok: true, text: `메일 ${ok.length}통을 읽고 답장이 필요한 것부터 정리했습니다.${failed ? ` ${failed}통은 본문을 읽지 못했습니다.` : ''}`, llm: `메일 ${ok.length}통을 화면에 정리했습니다(본문은 외부로 보내지 않음).`, data: {count: ok.length}, cards};

@@ -12,6 +12,8 @@
   HOME_ACTS.aiSaveKey = (el, v, e) => { aiSaveKey(); };
   HOME_ACTS.aiAsk = (el, v, e) => { aiAsk(el.dataset.q || ''); };
   HOME_ACTS.aiForget = (el, v, e) => { aiForget(); };
+  HOME_ACTS.aiForgetOne = (el, v, e) => { if (typeof aiForgetOne === 'function') aiForgetOne(v); };
+  HOME_ACTS.aiPrimary = (el, v, e) => { if (typeof aiSetPrimary === 'function') aiSetPrimary(v); };
   HOME_ACTS.aiClose = (el, v, e) => { aiClose(); };
   HOME_ACTS.clearOtherAcct = async (el, v, e) => { {
         const k = el.dataset.k || '';

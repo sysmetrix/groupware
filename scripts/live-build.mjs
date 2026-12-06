@@ -36,8 +36,9 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1470KB(v1.53.0, 2026-12-03, 1460KB에서 상향: 내 화면 설정(시작 화면·화면 밀도·홈 구역 선택·근무시간)·설정 찾기·시간대 추천 질문이 약 +7KB. 죽은 코드 9건을 먼저 덜어 냈다).
 // 1460KB(v1.49.0, 2026-12-03, 사용자 승인): #184(1455KB) + v1.49.0 버튼 체계 통일·ⓘ 말풍선·근태 달력 보강(+3KB) 반영.
 // 1480KB(R2, 2026-12-06, 내림): typeof 가드 접기·긴 글자 묶어 압축으로 1514KB→1457KB. 기능 추가 여유 약 23KB를 남기고 낮췄다. 올릴 때는 이유와 날짜를 위에 적는다.
-export const MAX_SHIPPED_BUNDLE_BYTES = 1480 * 1024;
-export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'changelog.mjs'];
+// 1520KB(v1.79.0, 2026-12-07, 1480KB에서 상향: 에이전트 팀(조정·전문·정리·검토 담당)과 ChatGPT 연결·여러 AI 회사 관리가 약 +35KB. 채팅 지연 로딩은 r1-chat-lazy-load.md대로 아직 보류).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1520 * 1024;
+export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'agent-team.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
 const lf = s => s.replace(/\r\n?/g, '\n');
@@ -618,10 +619,10 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
     manifest_version: 3, name: 'GW 비서', version: verNum, minimum_chrome_version: '111',
     description: '부천여성청소년재단 그룹웨어 위에서 내 처리할 일을 한 화면에 모아 보여 줍니다(기본 읽기 전용 · 사용자 직접 확인 시 자원 예약 등록 및 AI 연결 지원 · 구글 캘린더 일 보기 읽기 대조).',
     icons: {16: 'icon16.png', 48: 'icon48.png', 128: 'icon128.png'},
-    // 구글 캘린더 대조(calendar.google.com 읽기 전용) 및 AI 도우미(generativelanguage.googleapis.com 또는 api.anthropic.com, API 키를 서비스 워커에 격리).
+    // 구글 캘린더 대조(calendar.google.com 읽기 전용) 및 AI 도우미(generativelanguage.googleapis.com, api.openai.com, api.anthropic.com 중 연결한 곳, API 키를 서비스 워커에 격리).
     // gw.bwyf.or.kr: 확장 새로고침·업데이트 때 이미 열린 그룹웨어 탭에 새 다리(bridge.js)를 다시 넣기 위한 것(콘텐츠 스크립트와 같은 범위).
     permissions: ['scripting', 'storage'],
-    host_permissions: ['https://calendar.google.com/*', 'https://generativelanguage.googleapis.com/*', 'https://api.anthropic.com/*', 'https://gw.bwyf.or.kr/*'],
+    host_permissions: ['https://calendar.google.com/*', 'https://generativelanguage.googleapis.com/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*', 'https://gw.bwyf.or.kr/*'],
     background: {service_worker: 'background.js'},
     content_scripts: [
       // MAIN world: runs in the page itself (needs the page's own groupware client); no string injection.

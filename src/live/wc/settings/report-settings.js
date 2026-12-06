@@ -105,7 +105,11 @@ ${row('근태 신청 기록물철', '출장·휴가·시간외 신청 때 고르
 ${row('홈 비서 대화창', autoN ? `홈 화면 아래의 ‘비서에게 묻기’ 창을 보이거나 숨깁니다. 끄면 자동화 ${autoN}개의 결과를 볼 곳이 없으니, 그때는 바탕화면 알림을 켜 두세요. 비서 기능 자체(Ctrl+K 명령, 알림)는 그대로 쓸 수 있습니다.` : '홈 화면 아래의 ‘비서에게 묻기’ 창을 보이거나 숨깁니다. 비서 기능 자체(Ctrl+K 명령, 알림)는 그대로 쓸 수 있습니다.', sw('homeShow.chat', !(typeof homeOff === 'function' && homeOff('chat')), '홈에 비서 대화창 보이기'))}
 ${row('추천 질문 표시', '대화창 입력칸 위에 시간대에 맞는 추천 질문 단추를 보입니다.', sw('chatChips', st.chatChips !== false, '추천 질문 단추 보이기'))}
 ${row('대화 기록 저장', '끄면 이 브라우저에 대화를 남기지 않고, 지금 남아 있는 기록도 지웁니다. 자동화 결과가 대화 기록에 쌓이므로 끄면 다음에 열 때 보이지 않습니다.', sw('chatSave', st.chatSave !== false, '대화 기록을 이 브라우저에 저장'))}
-${row('AI 연결', aiLine + ' 질문과 조회 요약이 Google Gemini로 갑니다. 메일 본문 정리 허용 방식도 AI 설정에서 고릅니다.', `<div class="acts" style="align-items:center"><button class="btn sm" data-act="chatSetupAi">AI 설정 열기</button></div>`)}
+${row('AI 연결', aiLine + ' 질문과 조회 요약이 연결한 AI(Google Gemini·OpenAI ChatGPT·Anthropic Claude)로 갑니다. 여러 회사를 함께 연결하고 기본 AI를 고를 수 있습니다. 메일 본문 정리 허용 방식도 AI 설정에서 고릅니다.', `<div class="acts" style="align-items:center"><button class="btn sm" data-act="chatSetupAi">AI 설정 열기</button></div>`)}
+${row('에이전트 팀', '여러 분야에 걸치거나 계획·점검이 필요한 질문을 조정 담당이 나눠 일정·근태·메일·예산·업무 담당에게 맡기고, 정리 담당이 하나의 답으로 엮고, 검토 담당이 근거와 맞는지 확인합니다. 진행 단계는 답 위에 보입니다. AI가 연결돼 있을 때만 씁니다.', pick('aiTeam', '에이전트 팀', [['auto', '여러 분야·계획 질문에만'], ['always', 'AI로 가는 모든 질문'], ['off', '쓰지 않기']], ['auto', 'always', 'off'].includes(st.aiTeam) ? st.aiTeam : 'auto'))}
+${row('답 검토', '검토 담당이 정리된 답을 조회 근거와 비교해 틀린 숫자·빠진 내용을 고칩니다. 끄면 AI 호출이 1회 줄어 조금 빨라집니다.', sw('aiTeamReview', st.aiTeamReview !== false, '검토 담당이 답을 확인'))}
+${row('질문당 AI 호출 한도', '에이전트 팀이 질문 하나에 쓰는 AI 호출 수의 상한입니다. ChatGPT·Claude는 호출한 만큼 요금이 들고, Gemini 무료 사용량도 호출 수만큼 줄어듭니다.', pick('aiTeamMax', '질문당 AI 호출 한도', [[4, '4회'], [6, '6회'], [8, '8회'], [12, '12회']], [4, 6, 8, 12].includes(Number(st.aiTeamMax)) ? Number(st.aiTeamMax) : 8))}
+${(() => { const con = typeof aiConnected === 'function' ? aiConnected().map(x => x.id) : []; const o = [['auto', '자동'], ...['gemini', 'openai', 'claude'].map(p => [p, (R.AI_PROVIDER_SHORT || {})[p] + (con.includes(p) ? '' : ' (연결 안 됨)')])]; const cur = k => ['auto', 'gemini', 'openai', 'claude'].includes(st[k]) ? st[k] : 'auto'; return row('역할별 AI', '자동이면 전문 담당은 기본 AI부터, 조정·정리·검토는 구조화된 답에 강한 Claude·ChatGPT부터 씁니다. 고른 곳이 연결돼 있지 않거나 한도에 닿으면 연결된 다른 곳으로 이어 갑니다.', `<div class="muted" style="margin:2px 0">조정·정리·검토 담당</div>${pick('aiLead', '조정·정리·검토 담당 AI', o, cur('aiLead'))}<div class="muted" style="margin:6px 0 2px">전문 담당(조회)</div>${pick('aiWorker', '전문 담당 AI', o, cur('aiWorker'))}<div class="muted" style="margin:6px 0 2px">정리·검토 모델 등급</div>${pick('aiLeadTier', '정리·검토 모델 등급', [['smart', '상위 모델(정확)'], ['fast', '빠른 모델(저렴)']], st.aiLeadTier === 'fast' ? 'fast' : 'smart')}`); })()}
 </div></section>
 <section aria-label="화면·알림·업데이트" id="set-look"><h2>화면·알림·업데이트</h2>${secBar('look')}<div class="set">
 ${row('글자 크기', '고르는 즉시 이 화면에 적용됩니다.', pick('fontSize', '글자 크기', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '아주 크게']], st.fontSize))}
@@ -179,7 +183,7 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
     else if (Notification.permission === 'denied') toast('브라우저가 알림을 막고 있습니다. 주소창 자물쇠 아이콘에서 이 사이트의 알림을 허용하세요.');
     else Notification.requestPermission().then(p => { if (p === 'granted') send(); else toast('알림 권한이 허용되지 않았습니다.'); if (S.view === 'settings') renderMain(); });
   }
-  const SETTINGS_RESET_KEYS = ['roles', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'autoUpdate', 'startView', 'density', 'homeHide', 'workStart', 'workEnd', 'attBinders', 'chatSave', 'chatChips', 'notifyHours', 'notifyOff'];
+  const SETTINGS_RESET_KEYS = ['roles', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'autoUpdate', 'startView', 'density', 'homeHide', 'workStart', 'workEnd', 'attBinders', 'chatSave', 'chatChips', 'notifyHours', 'notifyOff', 'aiTeam', 'aiTeamReview', 'aiTeamMax', 'aiLead', 'aiWorker', 'aiLeadTier'];
   async function settingsDefaults() {
     const ok = typeof askConfirm === 'function' ? await askConfirm('기본값으로 되돌리기', '문서 처리 담당, 긴급 키워드, 새로고침, 화면, 알림, 단축키, 비서 대화창·추천 질문·대화 기록, 자동 업데이트를 처음 값으로 돌립니다. 예산 관심 사업, 구글 설정, 할 일은 그대로 둡니다.', '되돌리기', true) : confirm('이 화면의 설정을 기본값으로 되돌릴까요?');
     if (!ok) return;
@@ -212,9 +216,9 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
   }
   function saveSettingField(el) {
     const st = S.settings, k = el.dataset.k;
-    const allowed = ['roles.deptReceiver', 'roles.distributor', 'roles.sender', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'autoUpdate', 'startView', 'density', 'workStart', 'workEnd', 'attBinders', 'chatSave', 'chatChips', 'notifyHours'];
+    const allowed = ['roles.deptReceiver', 'roles.distributor', 'roles.sender', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'autoUpdate', 'startView', 'density', 'workStart', 'workEnd', 'attBinders', 'chatSave', 'chatChips', 'notifyHours', 'aiTeam', 'aiTeamReview', 'aiTeamMax', 'aiLead', 'aiWorker', 'aiLeadTier'];
     if (!k.startsWith('homeShow.') && !k.startsWith('notifyShow.') && !allowed.includes(k)) return;
-    const choices = {refreshMin: ['0', '3', '5', '10', '30'], mailCount: ['50', '100', '200'], fontSize: ['s', 'm', 'l', 'xl'], theme: ['light', 'dark'], startView: R.HOME_START_VIEWS, density: ['normal', 'compact'], notifyHours: ['always', 'work']};
+    const choices = {refreshMin: ['0', '3', '5', '10', '30'], mailCount: ['50', '100', '200'], fontSize: ['s', 'm', 'l', 'xl'], theme: ['light', 'dark'], startView: R.HOME_START_VIEWS, density: ['normal', 'compact'], notifyHours: ['always', 'work'], aiTeam: ['auto', 'always', 'off'], aiTeamMax: ['4', '6', '8', '12'], aiLead: ['auto', 'gemini', 'openai', 'claude'], aiWorker: ['auto', 'gemini', 'openai', 'claude'], aiLeadTier: ['smart', 'fast']};
     if (choices[k] && !choices[k].includes(String(el.value))) { settingsSaveStatus(false, '설정값을 확인하세요. 저장하지 않았습니다.'); return; }
     const v = el.type === 'checkbox' ? el.checked : el.value;
     if (k.startsWith('notifyShow.')) { const id = k.slice(11); if (!['urgent', 'todo', 'auto'].includes(id)) return; const cur = (st.notifyOff || []).filter(x => x !== id); st.notifyOff = v ? cur : [...cur, id]; const sv = saveLocal(); settingsSaveStatus(sv); settingsSecBars(); return; }
@@ -223,7 +227,7 @@ ${row('설치', '', `<div>${hasMini ? '이 브라우저에 설치되어 있습�
     if (k.startsWith('roles.')) { st.roles = {...(st.roles || {}), [k.slice(6)]: v}; if (S.raw) reanalyze(); }
     else if (k === 'attBinders') { const l = [...new Set(String(v).split(/[,\n]/).map(w => w.trim()).filter(w => /^[^()\s][^()]{0,28}$/.test(w)))].slice(0, 6); st.attBinders = l; el.value = l.join(', '); }
     else if (k === 'urgentWords') { st.urgentWords = String(v).split(',').map(w => w.trim()).filter(Boolean); if (S.raw) reanalyze(); }
-    else if (k === 'refreshMin' || k === 'mailCount') { st[k] = Number(v); if (k === 'refreshMin') schedule(); }
+    else if (k === 'refreshMin' || k === 'mailCount' || k === 'aiTeamMax') { st[k] = Number(v); if (k === 'refreshMin') schedule(); }
     else if (k === 'notify') { st.notify = v; if (v && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().then(() => { if (S.view === 'settings') renderMain(); }); }
     else if (k === 'chatSave') { st.chatSave = v; if (!v) store.del('chatHist'); else if (typeof chatSave === 'function') chatSave(); }
     else st[k] = v;

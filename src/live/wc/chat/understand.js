@@ -101,7 +101,7 @@
   }
 
   const cuAnalyzeCard = (x, det, body) => ({type: 'confirm', variant: 'mail', risk: 'low', title: 'AI로 요약·할 일 정리',
-    meta: `제목·본문 앞 ${Math.min(body.length, 6000).toLocaleString()}자 (이메일·전화·계좌·주민번호 가림)`, badge: 'Gemini', badgeTone: 'info',
+    meta: `제목·본문 앞 ${Math.min(body.length, 6000).toLocaleString()}자 (이메일·전화·계좌·주민번호 가림)`, badge: typeof aiRecipient === 'function' ? aiRecipient(true) : 'Gemini', badgeTone: 'info',
     warn: '외부 AI 전송 · 이름·기관명은 유지됨', confirmLabel: 'AI 정리', cancelLabel: '닫기', onConfirm: async () => cuAnalyze(x, det, body)});
 
   async function cuGeminiText(system, user, json, maxTokens = 1024) {

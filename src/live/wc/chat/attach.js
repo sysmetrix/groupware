@@ -11,7 +11,7 @@
   function cuVisionCard(items, title) {
     const list = items.slice(0, 4);
     return {type: 'confirm', title: 'AI로 그림·스캔 첨부 읽기', risk: 'high',
-      rows: [['대상', list.map(i => i.name).join(', ')], ['보내는 내용', `첨부 쪽 그림 최대 4장(파일당 첫 쪽부터)`], ['받는 곳', 'Google Gemini (외부)'], ['주의', '그림 속 이름·전화번호·주소는 가려지지 않고 그대로 갑니다. 개인정보가 담긴 그림이면 보내지 마세요']],
+      rows: [['대상', list.map(i => i.name).join(', ')], ['보내는 내용', `첨부 쪽 그림 최대 4장(파일당 첫 쪽부터)`], ['받는 곳', typeof aiRecipient === 'function' ? aiRecipient() : 'Google Gemini (외부)'], ['주의', '그림 속 이름·전화번호·주소는 가려지지 않고 그대로 갑니다. 개인정보가 담긴 그림이면 보내지 마세요']],
       confirmLabel: '그림 보내 읽기', cancelLabel: '그만두기', onConfirm: async () => cuVisionRun(list, title)};
   }
   async function cuVisionRun(items, title) {
@@ -81,7 +81,7 @@
       const body = [cuBodyText(det), ...ok.map(r => `[첨부: ${r.name}]\n${r.text}`)].join('\n\n');
       const meta = {subject: det.subject || x.title, date: det.date, files: ok.map(r => ({name: r.name})), bigFiles: []};
       if (cuMode() === 'always') { const z = await cuAnalyze(x, meta, body); cards.push(...(z.ok ? z.cards || [] : [{type: 'note', tone: 'warn', text: z.text}])); }
-      else cards.push({...cuAnalyzeCard(x, meta, body), title: 'AI로 메일+첨부 요약·할 일 정리', rows: [['보내는 내용', `메일 본문과 첨부 ${ok.length}개의 글자 앞부분 최대 6,000자 (이메일·전화·계좌·주민번호는 가림)`], ['받는 곳', 'Google Gemini (외부)'], ['주의', '이름·기관명은 가려지지 않습니다. 설정에서 끌 수 있습니다']]});
+      else cards.push({...cuAnalyzeCard(x, meta, body), title: 'AI로 메일+첨부 요약·할 일 정리', rows: [['보내는 내용', `메일 본문과 첨부 ${ok.length}개의 글자 앞부분 최대 6,000자 (이메일·전화·계좌·주민번호는 가림)`], ['받는 곳', typeof aiRecipient === 'function' ? aiRecipient() : 'Google Gemini (외부)'], ['주의', '이름·기관명은 가려지지 않습니다. 설정에서 끌 수 있습니다']]});
     }
     // 글자가 없는 첨부(스캔)와 그림 첨부는 AI 그림 읽기로 이어 준다
     const blank = read.filter(r => !r.error && r.key && !r.text.replace(/\s/g, '').length).map(r => ({name: r.name, key: r.key, total: Math.min(r.total || 1, 2)}));
@@ -162,7 +162,7 @@
       const body = [df.body || '', ...ok.map(r => `[첨부: ${r.name}]\n${r.text}`)].join('\n\n');
       const meta = {subject: df.title, date: '', files: ok.map(r => ({name: r.name})), bigFiles: []};
       if (cuMode() === 'always') { const z = await cuAnalyze(x, meta, body); cards.push(...(z.ok ? z.cards || [] : [{type: 'note', tone: 'warn', text: z.text}])); }
-      else cards.push({...cuAnalyzeCard(x, meta, body), title: 'AI로 문서+첨부 요약·할 일 정리', rows: [['보내는 내용', `문서 색인 본문과 첨부 ${ok.length}개의 글자 앞부분 최대 6,000자 (이메일·전화·계좌·주민번호는 가림)`], ['받는 곳', 'Google Gemini (외부)'], ['주의', '이름·기관명은 가려지지 않습니다. 설정에서 끌 수 있습니다']]});
+      else cards.push({...cuAnalyzeCard(x, meta, body), title: 'AI로 문서+첨부 요약·할 일 정리', rows: [['보내는 내용', `문서 색인 본문과 첨부 ${ok.length}개의 글자 앞부분 최대 6,000자 (이메일·전화·계좌·주민번호는 가림)`], ['받는 곳', typeof aiRecipient === 'function' ? aiRecipient() : 'Google Gemini (외부)'], ['주의', '이름·기관명은 가려지지 않습니다. 설정에서 끌 수 있습니다']]});
     }
     const blank = read.filter(r => !r.error && r.key && !r.text.replace(/\s/g, '').length).map(r => ({name: r.name, key: r.key, total: Math.min(r.total || 1, 2)}));
     if (blank.length && cuAiOk()) cards.push(cuVisionCard(blank, df.title));

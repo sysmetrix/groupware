@@ -11,6 +11,7 @@ export const SETX_LABELS = {
   roles: '문서 처리 담당', urgentWords: '내 긴급 키워드', rel: '내 일로/목록에서 뺀 지정', refreshMin: '자동 새로고침', notify: '새 급한 일 알림',
   fontSize: '글자 크기', theme: '화면 테마', budget: '예산 관심 사업', mailCount: '받은메일 읽는 수', days: '조회 기간',
   gcal: '구글 일정(계정·캘린더·색)', navMore: '왼쪽 메뉴 더보기', chatSave: '대화 기록 저장', chatChips: '추천 질문 표시', notifyHours: '알림 받는 시간', notifyOff: '끈 알림 종류',
+  aiTeam: '에이전트 팀', aiTeamReview: '에이전트 팀 답 검토', aiTeamMax: '질문당 AI 호출 한도', aiLead: '조정·정리·검토 담당 AI', aiWorker: '전문 담당 AI', aiLeadTier: '정리·검토 모델 등급',
   startView: '시작 화면', density: '화면 밀도', homeHide: '홈에서 숨긴 구역', workStart: '근무 시작 시각', workEnd: '근무 종료 시각', attBinders: '근태 신청 기록물철',
 };
 const SETX_LIMITS = {str: 300, list: 200};
@@ -53,6 +54,12 @@ const SETX_RULES = {
   chatSave: v => setxBool(v) ? v : undefined,
   chatChips: v => setxBool(v) ? v : undefined,
   notifyHours: v => ['always', 'work'].includes(v) ? v : undefined,
+  aiTeam: v => ['auto', 'always', 'off'].includes(v) ? v : undefined,
+  aiTeamReview: v => setxBool(v) ? v : undefined,
+  aiTeamMax: v => setxNum(v) && [4, 6, 8, 12].includes(Number(v)) ? Number(v) : undefined,
+  aiLead: v => ['auto', 'gemini', 'openai', 'claude'].includes(v) ? v : undefined,
+  aiWorker: v => ['auto', 'gemini', 'openai', 'claude'].includes(v) ? v : undefined,
+  aiLeadTier: v => ['smart', 'fast'].includes(v) ? v : undefined,
   notifyOff: v => Array.isArray(v) && v.every(x => typeof x === 'string') ? [...new Set(v.filter(x => ['urgent', 'todo', 'auto'].includes(x)))] : undefined,
   gcal: v => {
     if (!setxPlain(v)) return undefined;
@@ -78,17 +85,17 @@ export const SETX_KEYS = Object.keys(SETX_RULES);
 export const SETX_SECTIONS = {
   work: ['roles', 'urgentWords', 'refreshMin', 'mailCount'],
   me: ['startView', 'density', 'homeHide:rest', 'workStart', 'workEnd', 'attBinders'],
-  ai: ['homeHide:chat', 'chatChips', 'chatSave'],
+  ai: ['homeHide:chat', 'chatChips', 'chatSave', 'aiTeam', 'aiTeamReview', 'aiTeamMax', 'aiLead', 'aiWorker', 'aiLeadTier'],
   look: ['fontSize', 'theme', 'notify', 'notifyOff', 'notifyHours', 'autoUpdate', 'readMarkConfirm', 'singleKeyShortcuts'],
 };
-const SETX_DEFAULT = {roles: [], urgentWords: [], refreshMin: 5, mailCount: 100, startView: 'home', density: 'normal', 'homeHide:rest': [], 'homeHide:chat': false, workStart: '09:00', workEnd: '18:00', attBinders: [], chatChips: true, chatSave: true, fontSize: 'm', theme: 'light', notify: false, notifyOff: [], notifyHours: 'always', autoUpdate: true, readMarkConfirm: true, singleKeyShortcuts: true};
+const SETX_DEFAULT = {roles: [], urgentWords: [], refreshMin: 5, mailCount: 100, startView: 'home', density: 'normal', 'homeHide:rest': [], 'homeHide:chat': false, workStart: '09:00', workEnd: '18:00', attBinders: [], chatChips: true, chatSave: true, fontSize: 'm', theme: 'light', notify: false, notifyOff: [], notifyHours: 'always', autoUpdate: true, readMarkConfirm: true, singleKeyShortcuts: true, aiTeam: 'auto', aiTeamReview: true, aiTeamMax: 8, aiLead: 'auto', aiWorker: 'auto', aiLeadTier: 'smart'};
 const setxNorm = (st, k) => {
   const s = setxPlain(st) ? st : {};
   if (k === 'roles') return Object.keys(setxPlain(s.roles) ? s.roles : {}).filter(x => s.roles[x] === true).sort();
   if (k === 'homeHide:rest') return (Array.isArray(s.homeHide) ? s.homeHide : []).filter(x => x !== 'chat').sort();
   if (k === 'homeHide:chat') return Array.isArray(s.homeHide) && s.homeHide.includes('chat');
   if (k === 'urgentWords' || k === 'attBinders' || k === 'notifyOff') return Array.isArray(s[k]) ? s[k].filter(Boolean) : [];
-  if (k === 'refreshMin' || k === 'mailCount') return s[k] === undefined ? SETX_DEFAULT[k] : Number(s[k]);
+  if (k === 'refreshMin' || k === 'mailCount' || k === 'aiTeamMax') return s[k] === undefined ? SETX_DEFAULT[k] : Number(s[k]);
   if (typeof SETX_DEFAULT[k] === 'boolean') return s[k] === undefined ? SETX_DEFAULT[k] : s[k] === true || (SETX_DEFAULT[k] && s[k] !== false);
   return s[k] === undefined ? SETX_DEFAULT[k] : s[k];
 };
@@ -103,7 +110,7 @@ export function setxSectionReset(settings, sec) {
     if (k === 'homeHide:rest') patch.homeHide = (Array.isArray(patch.homeHide) ? patch.homeHide : (Array.isArray(s.homeHide) ? s.homeHide : [])).filter(x => x === 'chat');
     else if (k === 'homeHide:chat') patch.homeHide = (Array.isArray(patch.homeHide) ? patch.homeHide : (Array.isArray(s.homeHide) ? s.homeHide : [])).filter(x => x !== 'chat');
     else if (['roles', 'urgentWords', 'attBinders', 'notifyOff'].includes(k)) patch[k] = k === 'roles' ? {} : [];
-    else patch[k] = ['chatChips', 'chatSave', 'autoUpdate', 'readMarkConfirm', 'singleKeyShortcuts', 'notifyHours'].includes(k) ? undefined : SETX_DEFAULT[k];
+    else patch[k] = ['chatChips', 'chatSave', 'autoUpdate', 'readMarkConfirm', 'singleKeyShortcuts', 'notifyHours', 'aiTeam', 'aiTeamReview', 'aiTeamMax', 'aiLead', 'aiWorker', 'aiLeadTier'].includes(k) ? undefined : SETX_DEFAULT[k];
   }
   return patch;
 }

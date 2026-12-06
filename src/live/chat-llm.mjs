@@ -81,6 +81,7 @@ export function claudeFromGemini(body = {}, model = CLAUDE_DEFAULT_MODEL) {
         k++;
         blocks.push({type: 'tool_result', tool_use_id: id, content: JSON.stringify((p.functionResponse.response) ?? {})});
       } else if (typeof p.text === 'string' && p.text && !p.thought) blocks.push({type: 'text', text: p.text});
+      else if (p.inlineData && /^image\/(png|jpeg|webp|gif)$/.test(String(p.inlineData.mimeType || '')) && typeof p.inlineData.data === 'string') blocks.push({type: 'image', source: {type: 'base64', media_type: p.inlineData.mimeType, data: p.inlineData.data}});
     }
     if (role === 'assistant') { lastIds = ids; turn++; }
     if (!blocks.length) continue;

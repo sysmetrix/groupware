@@ -241,6 +241,7 @@
         "CHAT_AUTO_BLOCK",
         "CHAT_TOOLS",
         "aiAsk",
+        "aiConnected",
         "aiOnUserSwitch",
         "aiSaveKey",
         "aiSessKey",
