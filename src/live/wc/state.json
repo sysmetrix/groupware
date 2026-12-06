@@ -25,14 +25,14 @@
     "apPages": {
       "owner": "work"
     },
-    "appsC": {
-      "owner": "schedule"
-    },
     "apTab": {
       "owner": "work"
     },
     "apTabPinned": {
       "owner": "work"
+    },
+    "appsC": {
+      "owner": "schedule"
     },
     "att": {
       "owner": "attendance"
@@ -100,6 +100,9 @@
     },
     "gcalEdit": {
       "owner": "schedule"
+    },
+    "goods": {
+      "owner": "drafting"
     },
     "gsync": {
       "owner": "schedule"
@@ -280,14 +283,14 @@
     "todayTab": {
       "owner": "home"
     },
+    "todoSrc": {
+      "owner": "home"
+    },
     "todos": {
       "owner": "todo"
     },
     "todosGw": {
       "owner": "todo"
-    },
-    "todoSrc": {
-      "owner": "home"
     },
     "undo": {
       "owner": "todo"

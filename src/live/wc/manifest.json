@@ -25,6 +25,7 @@
     "core/lifecycle.js",
     "chat/command-console.js",
     "drafting/draft-engine.js",
+    "drafting/temp-save.js",
     "drafting/payment-goods.js",
     "drafting/plan-draft.js",
     "safety/recorder.js",

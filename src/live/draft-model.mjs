@@ -111,7 +111,8 @@ export function buildPlanSkeleton(model, {title = '', sourceDoc = null, keepCont
     const es = sameKind.length ? sameKind : (kind === '참가' ? allPlans : []);
     for (const e of es) { let s = 0; for (const t of tk) if (e.tokens.includes(t)) s += t.length >= 3 ? 2 : 1; if (!best || s > best.s || (s === best.s && String(e.date || '') > String(best.e.date || ''))) best = {s, e}; }
   }
-  const name = String(title).replace(/\s*(운영|참가)\s*계획(\(안\))?\s*$/, '').trim();
+  // 끝의 '운영계획'·'참가계획'과 그 뒤 괄호((안)·(변경)·(2차) 등)를 떼어 사업명으로 쓴다.
+  const name = String(title).replace(/\s*(운영|참가)\s*계획\s*(\([^)]*\))?\s*$/, '').trim();
   const objJosa = (() => { const k = [...name].reverse().find(ch => /[가-힣]/.test(ch)); return k && (k.charCodeAt(0) - 0xAC00) % 28 === 0 ? '를' : '을'; })();
   const intro = kind === '참가' ? `2. ${name}에 참가하고자 합니다.` : `2. ${name}${objJosa} 다음과 같이 운영하고자 합니다.`;
   if (!best) {
@@ -286,19 +287,22 @@ const isPurchase = d => /물품매입|구입과지출/.test(d.form || '');
 export function listProposals(docs = []) { return docs.filter(d => d && d.binder && !/^접수문서/.test(d.binder) && isProposal(d)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))); }
 export function proposalAmount(d) { const m = String(d.body || '').match(/(?:지급|지출)예정금액:\s*금([\d,]+)원/); return m ? parseWon(m[1]) : 0; }
 // 지급 건의 본문: 같은 사업·비목의 과거 건의를 틀로 삼아 근거 문서·사업명·금액만 바꾼다(결제방법·예산과목·붙임은 그대로 이어받음).
-export function buildPaymentProposalBody(baseBody = '', {ref = '', title = '', amount = 0, planBody = ''} = {}) {
+export function buildPaymentProposalBody(baseBody = '', {ref = '', title = '', amount = 0, planBody = '', table = false} = {}) {
   const src = String(baseBody).split(/\r?\n/);
   const tail = src.findIndex(l => /^ {2}가\.\s/.test(l));
   if (tail < 0) return null;
   const subject = String(title).replace(/\s*지급\s*건의$/, '').trim();
-  const lines = [`1. ${ref}호와 관련입니다.`, `2. ${subject} 지급을 다음과 같이 건의합니다.`, ...src.slice(tail)];
+  let lines = [`1. ${ref}호와 관련입니다.`, `2. ${subject} 지급을 다음과 같이 건의합니다.`, ...src.slice(tail)];
+  // v1.75: 지출내역(지급계획) 줄 아래에 틀 문서의 옛 표 글자가 남아 있으면 지운다. 표는 편집기에 따로 넣는다(paymentTableHtml).
+  const ai = lines.findIndex(l => PAY_TABLE_ANCHOR.test(l));
+  if (ai >= 0) { let j = ai + 1; while (j < lines.length && !/^ {2}[가-하]\.\s/.test(lines[j])) j++; lines = [...lines.slice(0, ai + 1), '', ...lines.slice(j)]; }
   // 금액 항목이 정확히 하나가 아니거나 금액이 올바르지 않으면 옛 금액이 남지 않도록 만들지 않는다.
   if (!Number.isSafeInteger(amount) || amount <= 0) return null;
   const ks = lines.flatMap((l, i) => (/^ {2}[가-하]\.\s+(?:지급|지출)예정금액\s*[:：]/.test(l) ? [i] : []));
   if (ks.length !== 1) return null;
   lines[ks[0]] = lines[ks[0]].replace(/[:：]\s*.*$/, `: ${moneyKo(amount)}`);
   // 예산과목: 근거 계획서에 '예산과목' 줄이 있으면 그 값으로 바꾼다(틀 문서는 다른 사업일 수 있음)
-  const notes = ['지급계획(표)에는 지급처·내역을 직접 입력하세요.'];
+  const notes = table ? [] : ['지급계획(표)에는 지급처·내역을 직접 입력하세요.'];
   const planSub = (String(planBody).split(/\r?\n/).map(l => l.match(/예산\s*과목\s*[:：]\s*(.+?)\s*(?:\.\s*끝\.)?\s*$/)).find(Boolean) || [])[1] || '';
   const bi = lines.findIndex(l => /^ {2}[가-하]\.\s+예산\s*과목\s*[:：]/.test(l));
   const looksCode = /(정책|단위|세부|편성목|통계목)\)/.test(planSub); // '부서별 사업비 개별 집행' 같은 설명은 과목 값이 아님
@@ -344,4 +348,94 @@ export function binderMatch(name, labels = []) {
   const same = list.flatMap((l, i) => (l && binderKey(l) === key ? [i] : []));
   if (same.length === 1) return {index: same[0], why: 'normalized'};
   return {index: -1, why: same.length > 1 ? 'ambiguous' : 'missing'};
+}
+
+// ---------- 지급 건의 지출내역 표 (v1.75) ----------
+/** 표를 넣을 줄: '  나. 지출내역', '  나. 지급계획' 등(뒤에 다른 글이 없는 줄). */
+export const PAY_TABLE_ANCHOR = /^\s*[가-하]\.\s*(?:지급|지출|집행)\s*(?:계획|내역|명세)\s*$/;
+// 재단 지급 건의의 '나. 지출내역(지급계획)' 표: (단위: 원) · 회색 머리글[일시|장소|대상 및 인원|산출내역(식·금액)|비고] · 내역 줄 · 합계 줄.
+// 2026-12-06 실제 지급 건의(전략경영실-8657)의 표 서식(굴림체 11pt, 실선 0.43pt, 칸 너비)을 따랐다. 그룹웨어 한글 편집기에 HTML로 넣는다.
+const PT_W = [112, 134, 96, 124, 79, 67];
+const ptEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const ptWon = n => Math.round(Number(n) || 0).toLocaleString('ko-KR');
+/** 지급 내역 한 줄의 금액(단가×수량). 숫자가 아니면 0. */
+export const paymentRowAmount = r => { const u = Math.round(Number(String(r?.unit ?? '').replace(/[^\d.]/g, '')) || 0), c = Number(String(r?.count ?? '').replace(/[^\d.]/g, '')) || 0; return u > 0 && c > 0 ? Math.round(u * c) : 0; };
+/** 근거 계획서 본문과 금액으로 첫 줄을 미리 채운다: 일시·장소·인원은 계획서 값, 단가=금액·수량 1. */
+export function paymentRowsFromPlan(planBody = '', amount = 0) {
+  const lines = String(planBody || '').split(/\r?\n/);
+  const pick = re => { for (const l of lines) { const m = l.match(/^\s*(?:[가-하]|\d{1,2})[.)]\s*([가-힣 ·]{1,14}?)\s*[:：]\s*(.+)$/); if (m && re.test(m[1].replace(/[\s·]/g, ''))) return m[2].replace(/\s+/g, ' ').trim().slice(0, 80); } return ''; };
+  const when = pick(/^(?:운영|참가|행사|교육|회의|추진|사업)?(?:일시|일정|기간|날짜)$/).replace(/^20(\d{2})\.\s*/, '$1. ');
+  const place = pick(/^(?:운영|참가|행사|교육|회의|추진)?(?:장소|위치)$/);
+  const who = pick(/^(?:참가|참여|참석|운영|교육)?(?:인원|대상인원)$/) || pick(/^(?:참가|참여|교육)?대상$/);
+  return [{when, place, who, unit: Math.round(Number(amount) || 0) || '', count: 1, note: ''}];
+}
+/** 표 HTML. rows: [{when, place, who, unit, count, note}] — 산출내역은 '단가×수량회 =' 와 금액, 합계는 줄 금액의 합. */
+export function paymentTableHtml(rows = []) {
+  const b = 'border-left:#000000 0.43pt solid;border-right:#000000 0.43pt solid;border-top:#000000 0.43pt solid;border-bottom:#000000 0.43pt solid;';
+  const nb = 'border-left:none;border-right:none;border-top:none;border-bottom:none;';
+  const cell = (w, txt, {head = false, align = 'center', span = 1, bg = false, size = 11, border = b} = {}) => `<td${span > 1 ? ` colspan="${span}"` : ''} valign="middle"${bg || head ? ' bgcolor="#d9d9d9"' : ''} style="overflow:hidden;width:${w}px;height:25px;${border}padding:2px 7px 2px 7px"><p style="text-align:${align};line-height:130%"><span style="font-size:${size}.0pt;font-family:'굴림체';${head ? 'font-weight:bold;' : ''}line-height:130%">${txt === '' ? '&nbsp;' : ptEsc(txt)}</span></p></td>`;
+  const list = (Array.isArray(rows) ? rows : []).filter(r => r && (r.when || r.place || r.who || paymentRowAmount(r)));
+  const total = list.reduce((s, r) => s + paymentRowAmount(r), 0);
+  const tr = cells => `<tr>${cells.join('')}</tr>`;
+  const out = [
+    tr([cell(PT_W.reduce((a, c) => a + c, 0), '(단위: 원)', {span: 6, align: 'right', border: nb})]),
+    tr([cell(PT_W[0], '일시', {head: true}), cell(PT_W[1], '장소', {head: true}), cell(PT_W[2], '대상 및 인원', {head: true}), cell(PT_W[3] + PT_W[4], '산출내역', {head: true, span: 2}), cell(PT_W[5], '비고', {head: true})]),
+    ...list.map(r => tr([cell(PT_W[0], r.when || ''), cell(PT_W[1], r.place || ''), cell(PT_W[2], r.who || ''), cell(PT_W[3], `${ptWon(String(r.unit ?? '').replace(/[^\d.]/g, ''))}×${Number(String(r.count).replace(/[^\d.]/g, '')) || 0}회 =`, {align: 'right'}), cell(PT_W[4], ptWon(paymentRowAmount(r)), {align: 'right'}), cell(PT_W[5], r.note || '', {size: 10})])),
+    tr([cell(PT_W[0], '합계', {head: true}), cell(PT_W[1] + PT_W[2] + PT_W[3], '', {span: 3, bg: true}), cell(PT_W[4], ptWon(total), {head: true, align: 'right'}), cell(PT_W[5], '-', {head: true})]),
+  ];
+  return {html: `<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;border:none;table-layout:fixed">${out.join('')}</table>`, total, rows: list.length};
+}
+/** 넣은 뒤 다시 읽은 본문 글자에 표의 값(일시·장소·인원·금액·합계)이 모두 있는지. */
+export function paymentTableCheck(text = '', rows = []) {
+  const t = String(text || '').replace(/\s+/g, ' ');
+  const list = (Array.isArray(rows) ? rows : []).filter(r => r && (r.when || r.place || r.who || paymentRowAmount(r)));
+  const want = [...list.flatMap(r => [r.when, r.place, r.who, ptWon(paymentRowAmount(r))]), ptWon(list.reduce((s, r) => s + paymentRowAmount(r), 0)), '산출내역', '합계'].map(v => String(v || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const missing = want.filter(v => !t.includes(v));
+  return {ok: !!list.length && !missing.length, missing};
+}
+
+// ---------- 물품매입(수리제조)품의 칸 채우기 (v1.75) ----------
+// 양식은 본문 필드 없이 표만 있다. 머리글 칸(정책사업·집행목적·품명·'위 물품을')을 찾아 아래/오른쪽 칸으로 옮겨 가며 채운다(2026-12-06 실제 양식으로 확인).
+// 예산과목 줄 "정책)… 단위)… 세부)… 편성목)… 통계목)… 부기)…"의 첫 묶음을 칸 값으로 나눈다(줄바꿈이 빠져 '운영편성목)'처럼 붙은 것도 나눈다).
+export function goodsBudget(planBody = '') {
+  const line = (String(planBody || '').split(/\r?\n/).map(l => l.match(/예산\s*과목\s*[:：]\s*(.+)$/)).find(Boolean) || [])[1] || '';
+  // 정책) 이 다시 나오지 않아도 편성목) 이 다시 나오면 새 묶음이다(같은 세부사업의 여러 통계목). 앞 묶음의 정책·단위·세부를 이어받는다.
+  const groups = []; let cur = null;
+  const re = /(정책|단위|세부|편성목|통계목|부기)\)\s*(.*?)\s*(?=(?:정책|단위|세부|편성목|통계목|부기)\)|$)/g;
+  const KEY = {정책: 'policy', 단위: 'unit', 세부: 'detail', 편성목: 'kind', 통계목: 'stat', 부기: 'note'};
+  for (const m of line.matchAll(re)) {
+    const k = KEY[m[1]], v = m[2].replace(/\.\s*끝\.?$/, '').replace(/[.\s]+$/, '').trim();
+    if (!cur || (k === 'policy' && cur.policy) || (k === 'kind' && cur.kind)) { cur = {policy: cur?.policy || '', unit: cur?.unit || '', detail: cur?.detail || '', kind: '', stat: '', note: ''}; groups.push(cur); }
+    cur[k] = v;
+  }
+  // 물품 구입에는 운영비·행사운영비 묶음이 맞다(참석수당·인건비 묶음이 먼저 적혀 있어도).
+  const best = groups.find(g => /행사운영비|운영비|물품|재료|소모/.test(g.stat + ' ' + g.note) && !/수당|인건비|보상/.test(g.note)) || groups[0] || {policy: '', unit: '', detail: '', kind: '', stat: '', note: ''};
+  return {...best, groups};
+}
+const GOODS_COLS = ['name', 'spec', 'unit', 'price', 'qty', 'amount', 'note'];
+export const goodsRowAmount = r => { const p = Math.round(Number(String(r?.price ?? '').replace(/[^\d.]/g, '')) || 0), q = Number(String(r?.qty ?? '').replace(/[^\d.]/g, '')) || 0; return p > 0 && q > 0 ? Math.round(p * q) : 0; };
+/** 채울 칸 목록 [{anchor, moves, text}]과 다시 읽어 확인할 글자들. items: [{name, spec, unit, price, qty, note}] 최대 10줄. */
+export function goodsCells({items = [], purpose = '', budget = {}, due = {}, totalNote = 'VAT 포함'} = {}) {
+  const list = (Array.isArray(items) ? items : []).filter(r => r && String(r.name || '').trim()).slice(0, 10);
+  const cells = [];
+  const add = (anchor, moves, text) => { const v = String(text ?? '').trim(); if (v) cells.push({anchor, moves, text: v}); };
+  [['^정책사업$', budget.policy], ['^단위사업$', budget.unit], ['^세부사업$', budget.detail], ['^편성목$', budget.kind], ['^통계목$', budget.stat]].forEach(([a, v]) => add(a, ['TableLowerCell'], v));
+  add('^집 행 목 적\\s*$', ['TableLowerCell'], purpose);
+  const down = n => Array(n).fill('TableLowerCell'), right = n => Array(n).fill('TableRightCell');
+  const won = n => Math.round(Number(n) || 0).toLocaleString('ko-KR');
+  list.forEach((r, i) => {
+    const vals = {name: r.name, spec: r.spec, unit: r.unit, price: goodsRowAmount(r) ? won(String(r.price).replace(/[^\d.]/g, '')) : '', qty: String(r.qty || '').replace(/[^\d.]/g, ''), amount: goodsRowAmount(r) ? won(goodsRowAmount(r)) : '', note: r.note};
+    GOODS_COLS.forEach((k, c) => add('^품\\s+명$', [...down(i + 1), ...right(c)], vals[k]));
+  });
+  const total = list.reduce((s, r) => s + goodsRowAmount(r), 0);
+  if (list.length) {
+    add('^품\\s+명$', down(list.length + 1), '합계');
+    add('^품\\s+명$', [...down(list.length + 1), ...right(5)], won(total));
+    add('^품\\s+명$', [...down(list.length + 1), ...right(6)], totalNote);
+    add('^품\\s+명$', down(list.length + 2), '-이하 빈칸-');
+  }
+  const m = String(due.month ?? '').replace(/\D/g, ''), d = String(due.day ?? '').replace(/\D/g, '');
+  add('^위 물품을$', ['TableRightCell'], m);
+  add('^위 물품을$', right(3), d);
+  return {cells, total, rows: list.length, check: cells.map(c => c.text)};
 }

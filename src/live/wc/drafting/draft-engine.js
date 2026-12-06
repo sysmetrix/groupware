@@ -356,6 +356,49 @@
     return {ok: same && hung === want, detail: `${body.lines.length}줄 기입${want ? ` · 내어쓰기 ${hung}/${want}` : ''}${same ? '' : ' · 본문 불일치'}`};
   }
 
+  // v1.75: 본문의 표 자리(예: '  나. 지출내역')에 표를 HTML로 넣고, 문서 전체 글자를 다시 읽어 표의 값이 모두 들어갔는지 확인한다.
+  async function putTable(f, table) {
+    const d = f.contentDocument, ctrl = d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl;
+    if (!ctrl) return {ok: false, detail: '한글 편집기를 찾지 못했습니다'};
+    let pos = null;
+    try {
+      ctrl.InitScan(0x07, 0x0077, 0, 0, 0, 0);
+      for (let i = 0; i < 3000; i++) { const r = ctrl.GetText(); if (!r || r.result <= 1) break; if (table.anchor.test(String(r.text || '').replace(/[\r\n]+$/, ''))) { ctrl.MovePos(201, 0, 0); pos = ctrl.GetPos(); break; } }
+    } finally { try { ctrl.ReleaseScan(); } catch {} }
+    if (!pos) return {ok: false, detail: '본문에서 표를 넣을 줄(지출내역·지급계획)을 찾지 못했습니다. 표는 직접 넣으세요.'};
+    ctrl.SetPos(pos.list, pos.para, pos.pos); ctrl.Run('MoveParaEnd'); ctrl.Run('BreakPara');
+    await ctrl.SetTextFile(table.html, 'HTML', 'insertfile');
+    await wait(300);
+    const chk = R.paymentTableCheck(String(ctrl.GetTextFile('TEXT', '') || ''), table.data);
+    return {ok: chk.ok, detail: chk.ok ? `${table.rows}줄 · 합계 ${Number(table.total).toLocaleString('ko-KR')}원` : `표에 들어가지 않은 값: ${chk.missing.slice(0, 4).join(', ')}`};
+  }
+  // v1.75: 본문 필드가 없는 표 양식(물품매입품의 등)은 머리글 칸을 찾아 아래·오른쪽 칸으로 옮겨 가며 채운다(칸에 있던 글은 지우고 넣는다).
+  // 다 넣은 뒤 문서 전체 글자를 다시 읽어 넣은 값이 모두 있는지 확인한다.
+  async function putCells(f, cells) {
+    const d = f.contentDocument, ctrl = d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl;
+    if (!ctrl) return {ok: false, detail: '한글 편집기를 찾지 못했습니다'};
+    const posOf = new Map();
+    const find = src => {
+      if (posOf.has(src)) return posOf.get(src);
+      const re = new RegExp(src); let pos = null;
+      try { ctrl.InitScan(0x07, 0x0077, 0, 0, 0, 0); for (let i = 0; i < 4000; i++) { const r = ctrl.GetText(); if (!r || r.result <= 1) break; if (re.test(String(r.text || '').replace(/[\r\n]+$/, ''))) { ctrl.MovePos(201, 0, 0); pos = ctrl.GetPos(); break; } } } finally { try { ctrl.ReleaseScan(); } catch {} }
+      posOf.set(src, pos); return pos;
+    };
+    const missingAnchor = [];
+    for (const c of cells) {
+      const pos = find(c.anchor);
+      if (!pos) { missingAnchor.push(c.anchor); continue; }
+      ctrl.SetPos(pos.list, pos.para, pos.pos);
+      for (const m of c.moves) ctrl.Run(m);
+      try { ctrl.Run('TableCellBlock'); ctrl.Run('Delete'); } catch {}
+      const a = ctrl.CreateAction('InsertText'), s = a.CreateSet(); a.GetDefault(s); s.SetItem('Text', c.text); a.Execute(s);
+      await wait(20);
+    }
+    const text = String(ctrl.GetTextFile('TEXT', '') || '').replace(/\s+/g, ' ');
+    const missing = cells.map(c => c.text).filter(v => !text.includes(String(v).replace(/\s+/g, ' ')));
+    const ok = !missingAnchor.length && !missing.length;
+    return {ok, isBody: 1, detail: ok ? `${cells.length}칸 기입` : `확인 필요: ${[...new Set(missingAnchor)].map(a => a.replace(/[\^$\\s+]/g, '')).join(', ')}${missing.length ? ' 칸에 들어가지 않은 값 ' + missing.slice(0, 4).join(', ') : ''}`};
+  }
   async function preflight(f, spec) {
     const d = f.contentDocument;
     if (!d) return '기안 화면이 열려 있지 않습니다.';
@@ -391,7 +434,7 @@
       if (typeof isGwUpdateScreen === 'function' && isGwUpdateScreen(d)) { halted = true; steps.push({name, ok: false, detail: 'Amaranth 10 업데이트 안내 화면이 나타나 중단했습니다. 새로고침(F5) 후 다시 시도하세요.'}); return; }
       // Mark before mutation: partial failures must not leave an unprotected draft.
       markPaneDirty(f, paneUrl);
-      try { const r = await fn(live); steps.push({name, ok: !!r.ok, detail: r.detail || '', keep: r.keep}); } catch (e) { steps.push({name, ok: false, detail: e.message}); }
+      try { const r = await fn(live); steps.push({name, ok: !!r.ok, detail: r.detail || '', keep: r.keep, docId: r.docId, isBody: r.isBody}); } catch (e) { steps.push({name, ok: false, detail: e.message}); }
       if (!live()) { halted = true; return; }
       if (allDlgs(d).length) { allDlgs(d).forEach(x => btnIn(x, /^(취소|닫기)$/)?.click()); await wait(500); if (allDlgs(d).length) halted = true; }
     };
@@ -419,17 +462,25 @@
     if (m.binder && confirmed) await run('기록물철', async guard => { const r = await pickBinder(f, m.binder, guard); return {ok: r.ok, detail: `${r.detail} — ${m.basis}`}; });
     await run('결재라인', guard => applyMyApprovalLine(f, guard));
     if (spec.body) await run('본문', async () => putBody(f, spec.body));
+    if (spec.table) await run(spec.table.name || '표', async () => putTable(f, spec.table));
+    if (spec.cells && spec.cells.length) await run(spec.cellsName || '표 칸', async () => putCells(f, spec.cells));
     if (spec.ref) await run('참조문서', guard => pickRefDoc(f, spec.ref.title, spec.ref.docNo, guard));
-    } finally { if (AUTO.tok === tok) AUTO.running = false; }
     if (live()) w.__wcFilled = Date.now();
-    steps.push({name: '안전장치', keep: 1, ok: AUTO.blocked.length === 0, detail: AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 버튼 클릭을 차단했습니다(상신·저장은 하지 않았습니다)` : '상신·결재·임시저장·삭제는 실행하지 않았습니다(상신 전에서 멈춤)'});
+    // 모든 칸이 다시 읽어 맞았을 때만 임시저장한다. 하나라도 확인이 필요하면 창을 그대로 두어 고친 뒤 직접 저장하게 한다.
+    if (spec.tempSave !== false) {
+      if (!halted && !AUTO.blocked.length && steps.every(s => s.ok)) await run('임시저장', guard => tempSaveDoc(d, () => !f.isConnected || f.contentDocument !== d, spec.title, guard));
+      else steps.push({name: '임시저장', keep: 1, ok: false, detail: '확인이 필요한 항목이 있어 임시저장하지 않았습니다. 기안 창에서 고친 뒤 직접 임시저장하세요.'});
+    }
+    } finally { if (AUTO.tok === tok) AUTO.running = false; }
+    const saved = steps.some(s => s.name === '임시저장' && s.ok);
+    steps.push({name: '안전장치', keep: 1, ok: AUTO.blocked.length === 0, detail: AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 버튼 클릭을 차단했습니다(상신·저장은 하지 않았습니다)` : saved ? '상신·결재는 하지 않았습니다(임시저장까지만)' : '상신·결재·삭제는 하지 않았습니다'});
     return steps;
   }
 
   function showDraftReport(title, steps, notes = []) {
     if (typeof markPaneDirty === 'function') { const pf = $('#frame iframe'); if (pf) markPaneDirty(pf); }
     const bad = steps.filter(s => !s.ok).length, fill = steps.filter(s => !s.keep), got = fill.filter(s => s.ok).length;
-    const bodyStep = steps.find(s => s.name === '본문');
+    const bodyStep = steps.find(s => s.name === '본문') || steps.find(s => s.isBody); // 표 양식(물품매입 등)은 칸 채우기가 본문이다
     const bodyFilled = !!(bodyStep && bodyStep.ok); // 본문을 실제로 넣고 다시 읽어 일치한 경우만
     const bodyFailed = !!(bodyStep && !bodyStep.ok);
     const frameOnly = bodyFailed ? '본문을 입력하지 못했습니다. 기안 화면에서 본문을 확인하세요.' : '초안 틀만 입력했습니다. 본문 사실(일시·장소·인원·금액)은 직접 확인하세요.';
@@ -438,10 +489,11 @@
       if (bodyFailed) notes = notes.filter(n => !/본문|서식을\s*이어받|서식으로\s*입력|이어받았|그대로\s*가져왔|붙임\s*파일명|항목명과\s*순서|결과보고\s*순서|예산과목은|틀\s*문서\s*값|1번\s*관련\s*문서번호/.test(n));
       if (steps.some(s => s.name === '기록물철' && !s.ok)) notes = notes.filter(n => !/기록물철은/.test(n));
     }
-    const head = !got ? (fill.length ? '자동 기입을 확인하지 못했습니다' : '자동 기입하지 못했습니다') : bad ? '자동 기입 결과 (확인이 필요한 항목이 있습니다)' : bodyFilled ? '자동 기입 완료 · 상신 전 확인 단계' : '초안 틀만 입력했습니다';
+    const saved = steps.find(s => s.name === '임시저장' && s.ok && s.docId);
+    const head = !got ? (fill.length ? '자동 기입을 확인하지 못했습니다' : '자동 기입하지 못했습니다') : bad ? '자동 기입 결과 (확인이 필요한 항목이 있습니다)' : saved ? '작성 완료 · 임시저장했습니다 (결재 전 확인)' : bodyFilled ? '자동 기입 완료 · 상신 전 확인 단계' : '초안 틀만 입력했습니다';
     const summary = !got ? (fill.length ? '기안에 채운 칸을 확인하지 못했습니다. 화면을 확인하세요.' : '기안을 채우지 못했습니다.') : bad ? `${got}/${fill.length}개 항목 자동 기입, ${bad}개는 직접 확인이 필요합니다.` : bodyFilled ? `${got}개 항목을 지난 결재문서 패턴대로 기입하고 다시 읽어 확인했습니다.` : `${got}개 항목(본문 제외)을 기입했습니다. ${frameOnly}`;
     const rec = logActionRecord({command: title, type: '기안', target: title, summary, steps: steps.map(s => `${s.ok ? '✓' : '✗'} ${s.name}: ${s.detail}`), status: !got ? 'error' : bad ? 'partial' : 'success', verified: !bad, details: notes.join(' / ')});
-    if (typeof overlayYield === 'function' && overlayYield(summary + (got && bad && !bodyFilled ? ' 본문은 직접 확인하세요.' : '') + ' 상신하지 않았습니다.', rec)) return;
+    if (typeof overlayYield === 'function' && overlayYield(summary + (got && bad && !bodyFilled ? ' 본문은 직접 확인하세요.' : '') + (saved ? ' 임시저장했습니다. 임시보관문서에서 확인한 뒤 결재하세요.' : ' 상신하지 않았습니다.'), rec)) return;
     S.paletteOpen = true; // Esc·바깥 클릭으로 닫히게
     $('#overlay').innerHTML = `
       <div class="modal peek">
@@ -452,7 +504,7 @@
           ${steps.map(s => `<div style="display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)"><b style="color:${s.ok ? 'var(--ok)' : 'var(--hi)'};width:18px">${s.ok ? '✓' : '✗'}</b><div><b>${esc(s.name)}</b><div class="muted" style="font-size:12.5px">${esc(s.detail)}</div></div></div>`).join('')}
           ${got && !bodyFilled ? `<div class="box warn" style="margin-top:10px"><b>${esc(frameOnly)}</b></div>` : ''}
           ${notes.length ? `<div class="box warn" style="margin-top:10px">${notes.map(esc).join('<br>')}</div>` : ''}
-          <div class="acts" style="margin-top:12px;justify-content:flex-end"><button class="btn sm primary" data-act="closeHelp">확인하고 계속 작성</button></div>
+          <div class="acts" style="margin-top:12px;justify-content:flex-end">${saved ? `<button class="btn sm primary" data-act="openUrl" data-url="${esc(draftTempUrl(saved.docId))}" data-title="임시저장 문서: ${esc(title)}">${ic('ext')}저장한 문서 열어 확인</button><button class="btn sm" data-act="closeHelp">닫기</button>` : '<button class="btn sm primary" data-act="closeHelp">확인하고 계속 작성</button>'}</div>
         </div>
       </div>`;
   }

@@ -193,6 +193,7 @@
       "exports": [
         "AUTO",
         "autoStartDraft",
+        "draftTempUrl",
         "fillDraft",
         "installGuard",
         "learnPatterns",
@@ -203,8 +204,10 @@
         "patLoad",
         "patModel",
         "payPlanChanged",
+        "payRowsFollowPlan",
         "planHintSet",
         "showDraftReport",
+        "tempSaveDoc",
         "wait",
         "waitFor"
       ]

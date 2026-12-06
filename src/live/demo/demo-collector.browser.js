@@ -368,6 +368,7 @@
     routingHistory: async () => { await wait(); const r = (title, sendOrg, toDept, toEmp, off) => ({title, sendOrg, sendDept: '', sendDeptCode: '', toDept, toEmp, date: at(off)}); return {from: day(-180), to: day(0), fetchedAt: new Date().toISOString(),
       dist: [r('여름방학 청소년 프로그램 공동 홍보 협조 요청', '한빛시청', '청소년사업팀', '', -120), r('청소년 프로그램 홍보 자료 배포 협조', '한빛시청', '청소년사업팀', '', -75), r('청소년 축제 공동 홍보 요청', '한빛시청', '청소년사업팀', '', -40), r('시설 안전 점검 계획 알림', '한빛시청', '시설운영팀', '', -30)],
       dept: [r('2025년 청소년 정책 참여기구 운영 실적 제출 요청', '경기도교육청', '청소년사업팀', ME.name, -160), r('청소년 참여기구 운영 실적 제출', '경기도교육청', '청소년사업팀', ME.name, -90), r('지역 청소년 안전망 실무협의회 개최', '여성가족부', '청소년사업팀', '정민재', -60)]}; },
+    tempDocs: async () => { await wait(); return []; }, // 둘러보기: 임시보관문서 없음(임시저장은 실제 그룹웨어에서만)
     submittedRange: async () => { await wait(); return {from: day(-7), to: day(0), docs: approval().lists.submitted.docs}; },
     approvalPage: async (kind, page = 2) => { await wait(); const names = ['청소년 방과후 아카데미 운영 보고', '자원봉사 활동 확인서 발급 대장', '상반기 사업 평가 결과 보고', '청소년증 발급 현황 보고', '프로그램 참가자 보험 가입']; return {kind, page, total: 41, docs: page > 3 ? [] : names.map((t, i) => doc(kind, `${t} (${page}쪽-${i + 1})`, {drafter: ME.name, drafterDept: ME.deptName, status: '결재완료(팀장)', statusCode: '008', date: at(-20 * page - i)}))}; },
     approvalFallback: async () => ({candidates: [], coverage: {}, complete: false, reason: 'incomplete'}),
