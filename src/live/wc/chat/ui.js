@@ -110,7 +110,7 @@
     const cards = m.cards || [], fold = m.composed;
     const detail = fold ? cards.filter(c => c && (c.type === 'list' || c.type === 'timeline') && (c.items || []).length > 0) : [], rest = cards.filter(c => !detail.includes(c) && !(m.composed && c && (c.type === 'list' || c.type === 'timeline') && !(c.items || []).length));
     const cardsHtml = rest.map(chatCardHtml).join('') + (detail.length ? `<details class="ch-more"><summary>자세히 보기 (${detail.reduce((n, c) => n + (c.items || []).length, 0)}건)</summary>${detail.map(chatCardHtml).join('')}</details>` : '');
-    return `<article class="ch-msg ${m.role === 'sys' ? 'ch-sys' : 'ch-ai'}${m.state === 'error' ? ' ch-err' : ''}">${CHAT_AV}<div class="ch-body">${tools ? `<div class="ch-tools">${tools}</div>` : ''}${body}${cardsHtml ? `<div class="ch-cards">${cardsHtml}</div>` : ''}${time}</div></article>`;
+    return `<article class="ch-msg ${m.role === 'sys' ? 'ch-sys' : 'ch-ai'}${m.state === 'error' ? ' ch-err' : ''}">${CHAT_AV}<div class="ch-body">${typeof teamTraceHtml === 'function' ? teamTraceHtml(m) : ''}${tools ? `<div class="ch-tools">${tools}</div>` : ''}${body}${cardsHtml ? `<div class="ch-cards">${cardsHtml}</div>` : ''}${time}</div></article>`;
   }
 
   // 화면을 자정 넘겨 열어 둔 경우에도 이전 답변의 날짜 경고를 갱신한다.
@@ -147,7 +147,9 @@
   const chatChipsHtml = () => { const st = chatState(); if (st.busy || (typeof S !== 'undefined' && S.settings && S.settings.chatChips === false)) return ''; const fresh = !st.msgs.some(m => !m.restored); return chatSuggestions().slice(0, fresh ? 4 : 3).map(q => `<button class="ch-chip" data-act="chatChip" data-v="${esc(q)}">${esc(q)}</button>`).join(''); };
   function chatFootHtml() {
     const m = chatMode();
-    return `${m.ready ? '<small class="ch-help" title="질문·최근 대화 일부·조회 요약을 Google Gemini로 보냅니다. 자동 가림은 완전하지 않습니다.">외부 전송: 질문과 조회 요약이 Google Gemini로 갑니다 · 개인정보·비공개 문서는 입력하지 마세요</small>' : ''}<span class="ch-mode ${m.ready && !m.limited ? 'ch-mode-ai' : ''}" ${m.ready && m.model ? `title="${esc(m.model)}"` : ''}><i class="ch-dot" aria-hidden="true"></i>${m.ready ? (m.limited ? 'AI 사용 한도에 도달해 기본 모드로 답합니다(잠시 뒤 자동 재시도)' : `AI 연결됨${m.model ? ' · ' + esc(m.model) : ''}`) : '기본 모드 · 정해진 질문을 이해합니다'}</span>`;
+    // 받는 곳은 실제로 연결한 AI 회사(여러 곳이면 모두). 에이전트 팀은 역할별로 이 회사들을 나눠 쓴다.
+    const dest = m.ready && typeof aiConnected === 'function' ? aiConnected().map(x => (R.AI_PROVIDER_LABEL && R.AI_PROVIDER_LABEL[x.id]) || x.id).join('·') || 'Google Gemini' : 'Google Gemini';
+    return `${m.ready ? `<small class="ch-help" title="질문·최근 대화 일부·조회 요약을 ${esc(dest)}로 보냅니다. 자동 가림은 완전하지 않습니다.">외부 전송: 질문과 조회 요약이 ${esc(dest)}로 갑니다 · 개인정보·비공개 문서는 입력하지 마세요</small>` : ''}<span class="ch-mode ${m.ready && !m.limited ? 'ch-mode-ai' : ''}" ${m.ready && m.model ? `title="${esc(m.model)}"` : ''}><i class="ch-dot" aria-hidden="true"></i>${m.ready ? (m.limited ? 'AI 사용 한도에 도달해 기본 모드로 답합니다(잠시 뒤 자동 재시도)' : `AI 연결됨${m.model ? ' · ' + esc(m.model) : ''}`) : '기본 모드 · 정해진 질문을 이해합니다'}</span>`;
   }
   const chatHeadActsHtml = () => `${chatState().msgs.length ? `<button class="ch-hbtn" data-act="chatClear" title="대화 기록을 지우고 새로 시작합니다">${ic('refresh')}<span>새 대화</span></button>` : ''}<button class="ch-hbtn" data-act="chatSetupAi" aria-label="${chatMode().ready ? 'AI 설정' : 'AI 연결하기'}" title="${chatMode().ready ? 'AI 설정' : 'AI 연결하기'}">${ic('gear')}<span>${chatMode().ready ? 'AI 설정' : 'AI 연결하기'}</span></button>`;
 

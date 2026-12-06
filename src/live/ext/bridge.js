@@ -14,7 +14,7 @@
   try { var extVer = chrome.runtime.getManifest().version; if (typeof extVer === 'string' && /^\d+(\.\d+){0,3}$/.test(extVer)) root.setAttribute('data-bwyfgw-ext', extVer); } catch (e) { /* ignore */ }
   function isOwner() { try { return typeof root.getAttribute !== 'function' || root.getAttribute('data-bwyfgw-bridge') === token; } catch (e) { return true; } }
   var aiPorts = Object.create(null);
-  var AI_OPS = Object.assign(Object.create(null), {status: 1, save: 1, setModel: 1, clear: 1, request: 1, abort: 1, claimLegacy: 1, dropLegacy: 1});
+  var AI_OPS = Object.assign(Object.create(null), {status: 1, save: 1, setModel: 1, setPrimary: 1, clear: 1, request: 1, abort: 1, claimLegacy: 1, dropLegacy: 1});
   window.addEventListener('message', function onMsg(ev) {
     if (!isOwner()) { try { window.removeEventListener('message', onMsg); } catch (e) { /* ignore */ } return; }
     if (ev.source !== window || ev.origin !== location.origin) return;
@@ -59,8 +59,10 @@
       aPort.onDisconnect.addListener(function () { aiFinish({type: 'result', ok: false, error: 'disconnected'}); });
       var payload = {op: m.op};
       if (typeof m.owner === 'string') payload.owner = m.owner.slice(0, 40);
-      if (m.op === 'save') { payload.key = m.key; payload.model = m.model; payload.sessionOnly = m.sessionOnly === true; }
-      else if (m.op === 'setModel') { payload.model = m.model; }
+      // v1.79.0: 여러 회사 키 — 추가 연결(extra), 회사 지정(provider: gemini|openai|claude만)
+      if (m.op === 'save') { payload.key = m.key; payload.model = m.model; payload.sessionOnly = m.sessionOnly === true; payload.extra = m.extra === true; }
+      else if (m.op === 'setModel') { payload.model = m.model; if ((m.provider === 'gemini' || m.provider === 'openai' || m.provider === 'claude')) payload.provider = m.provider; }
+      else if ((m.op === 'clear' || m.op === 'setPrimary') && (m.provider === 'gemini' || m.provider === 'openai' || m.provider === 'claude')) { payload.provider = m.provider; }
       else if (m.op === 'request') { payload.path = m.path; payload.body = m.body; payload.stream = m.stream === true; if (m.key) payload.key = m.key; }
       try { aPort.postMessage(payload); } catch (e) { aiFinish({type: 'result', ok: false, error: 'post-failed'}); try { aPort.disconnect(); } catch (e2) { /* ignore */ } }
     }

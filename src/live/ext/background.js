@@ -13,9 +13,16 @@ const AI_KEY_RE = /^(AIza|AQ\.)[A-Za-z0-9_.-]{16,300}$/;
 const CLAUDE_BASE = 'https://api.anthropic.com/v1';
 const CLAUDE_PATH_RE = /^claude\/messages$/;
 const CLAUDE_KEY_RE = /^sk-ant-[A-Za-z0-9_-]{20,300}$/;
-const anyKey = k => AI_KEY_RE.test(k) || CLAUDE_KEY_RE.test(k);
+// OpenAI(ChatGPT): 키는 sk-(sk-ant- 제외)로 시작하고, 대화 한 곳(chat/completions)만 부른다. 나눠 받기(스트리밍)는 쓰지 않는다.
+const OPENAI_BASE = 'https://api.openai.com/v1';
+const OPENAI_PATH_RE = /^openai\/chat\/completions$/;
+const OPENAI_KEY_RE = /^sk-(?!ant-)[A-Za-z0-9_-]{20,300}$/;
+const anyKey = k => AI_KEY_RE.test(k) || CLAUDE_KEY_RE.test(k) || OPENAI_KEY_RE.test(k);
+const providerOfKey = k => CLAUDE_KEY_RE.test(k) ? 'claude' : AI_KEY_RE.test(k) ? 'gemini' : OPENAI_KEY_RE.test(k) ? 'openai' : '';
+const providerOfPath = p => CLAUDE_PATH_RE.test(p) ? 'claude' : OPENAI_PATH_RE.test(p) ? 'openai' : AI_PATH_RE.test(p) ? 'gemini' : '';
+const PROVIDERS = ['gemini', 'openai', 'claude'];
 const AI_KEY_STORE = 'aiKeyCfg';
-const scrubKey = s => String(s || '').replace(/\b(?:AIza|AQ\.)[A-Za-z0-9_.-]{10,}/g, '[REDACTED]').replace(/sk-ant-[A-Za-z0-9_-]{6,}/g, '[REDACTED]');
+const scrubKey = s => String(s || '').replace(/\b(?:AIza|AQ\.)[A-Za-z0-9_.-]{10,}/g, '[REDACTED]').replace(/sk-ant-[A-Za-z0-9_-]{6,}/g, '[REDACTED]').replace(/\bsk-[A-Za-z0-9_-]{6,}/g, '[REDACTED]');
 const MAX_DATES = 60;
 const WORKERS = 4;
 const SESSION_TABS_KEY = 'gcalWorkerTabs';
@@ -35,8 +42,11 @@ const aiSlot = owner => owner ? AI_KEY_STORE + ':' + owner : AI_KEY_STORE;
 async function aiRead(st, name) {
   try { const v = st && (await st.get(name))[name]; return v && v.key ? v : null; } catch (e) { return null; }
 }
-async function aiLoadCfg(owner = '') {
-  const ss = sessStore(), ls = localStore(), name = aiSlot(owner);
+// 여러 회사 키(v1.79.0): 기본 AI는 예전 칸(aiKeyCfg:<owner>)에 그대로 두고, 다른 회사 키는 'aiKeyCfg:<owner>#openai'처럼 회사별 칸에 둔다.
+// 옛 화면은 기본 칸만 보므로 그대로 동작한다.
+const extraSlot = (owner, p) => aiSlot(owner) + '#' + p;
+async function aiLoadCfg(owner = '', slotName = '') {
+  const ss = sessStore(), ls = localStore(), name = slotName || aiSlot(owner);
   const s = await aiRead(ss, name); if (s) return {key: s.key, model: s.model || '', sessionOnly: true};
   const l = await aiRead(ls, name); if (l) return {key: l.key, model: l.model || '', sessionOnly: false};
   return {key: '', model: '', sessionOnly: false};
@@ -44,8 +54,8 @@ async function aiLoadCfg(owner = '') {
 async function aiHasLegacy() {
   return !!((await aiRead(sessStore(), AI_KEY_STORE)) || (await aiRead(localStore(), AI_KEY_STORE)));
 }
-async function aiSaveCfg(cfg, owner = '') {
-  const ss = sessStore(), ls = localStore(), name = aiSlot(owner);
+async function aiSaveCfg(cfg, owner = '', slotName = '') {
+  const ss = sessStore(), ls = localStore(), name = slotName || aiSlot(owner);
   const clean = {key: cfg.key, model: String(cfg.model || '').slice(0, 80), sessionOnly: !!cfg.sessionOnly};
   if (clean.sessionOnly) {
     if (!ss) throw new Error('no-session-storage');
@@ -57,10 +67,25 @@ async function aiSaveCfg(cfg, owner = '') {
     if (ss) { try { await ss.remove(name); } catch (e) { /* ignore */ } }
   }
 }
-async function aiClearCfg(owner = '') {
-  const ss = sessStore(), ls = localStore(), name = aiSlot(owner);
+async function aiClearCfg(owner = '', slotName = '') {
+  const ss = sessStore(), ls = localStore(), name = slotName || aiSlot(owner);
   if (ss) { try { await ss.remove(name); } catch (e) { /* ignore */ } }
   if (ls) { try { await ls.remove(name); } catch (e) { /* ignore */ } }
+}
+// 그 회사의 키: 기본 칸이 그 회사면 기본 칸, 아니면 회사별 칸.
+async function aiKeyFor(owner, provider) {
+  const p = await aiLoadCfg(owner);
+  if (p.key && providerOfKey(p.key) === provider) return p;
+  return aiLoadCfg(owner, extraSlot(owner, provider));
+}
+// 연결 상태(키 원문 없이): {primary, providers: {gemini:{hasKey, model, sessionOnly, primary}, ...}}
+async function aiProviders(owner) {
+  const p = await aiLoadCfg(owner), primary = p.key ? providerOfKey(p.key) : '', out = {};
+  for (const id of PROVIDERS) {
+    const c = id === primary ? p : await aiLoadCfg(owner, extraSlot(owner, id));
+    out[id] = {hasKey: !!c.key && providerOfKey(c.key) === id, model: c.model || '', sessionOnly: !!c.sessionOnly, primary: id === primary};
+  }
+  return {primary, providers: out};
 }
 // 옛 공용 키를 이 계정의 칸으로 옮긴다(이 계정에 이미 키가 있으면 옮기지 않는다).
 async function aiClaimLegacy(owner) {
@@ -202,8 +227,12 @@ async function handleAiPort(port) {
       const owner = ownerGiven ? cleanOwner(msg.owner) : '';
       if (ownerGiven && !owner && op !== 'status' && !(op === 'request' && typeof msg.key === 'string' && msg.key.trim())) { send({type: 'result', ok: false, error: 'no-owner'}); return; }
       if (op === 'status') {
+        // 세션 전용 기본 키가 브라우저를 닫아 사라지고 다른 회사 키만 남았으면 그 키를 기본으로 올린다.
+        if (owner && !(await aiLoadCfg(owner)).key) { for (const id of PROVIDERS) { const ex = await aiLoadCfg(owner, extraSlot(owner, id)); if (ex.key) { await aiSaveCfg(ex, owner); await aiClearCfg(owner, extraSlot(owner, id)); break; } } }
         const c = ownerGiven && !owner ? {key: '', model: '', sessionOnly: false} : await aiLoadCfg(owner);
         const out = {type: 'result', ok: true, hasKey: !!c.key, model: c.model, sessionOnly: c.sessionOnly};
+        // 계정을 보내는 새 화면에만 회사별 연결 상태를 더한다(옛 화면은 예전 응답 모양 그대로).
+        if (owner) Object.assign(out, {multi: true}, await aiProviders(owner));
         if (ownerGiven) { out.perOwner = true; out.legacy = !c.key && (await aiHasLegacy()); }
         send(out);
         return;
@@ -224,47 +253,84 @@ async function handleAiPort(port) {
         if (!anyKey(key)) { send({type: 'result', ok: false, error: 'bad-key'}); return; }
         const model = typeof msg.model === 'string' ? msg.model.slice(0, 80) : '';
         const sessionOnly = msg.sessionOnly === true;
-        await aiSaveCfg({key, model, sessionOnly}, owner);
-        send({type: 'result', ok: true, hasKey: true, model, sessionOnly});
+        const prov = providerOfKey(key), cur = await aiLoadCfg(owner), curProv = cur.key ? providerOfKey(cur.key) : '';
+        if (msg.extra === true && curProv && curProv !== prov) {
+          // 추가 연결: 기본 AI는 그대로 두고 이 회사 칸에만 넣는다.
+          await aiSaveCfg({key, model, sessionOnly}, owner, extraSlot(owner, prov));
+        } else {
+          // 기본 AI로 저장. 다른 회사였던 이전 기본 키는 지우지 않고 그 회사 칸으로 옮긴다.
+          if (curProv && curProv !== prov) await aiSaveCfg(cur, owner, extraSlot(owner, curProv));
+          await aiSaveCfg({key, model, sessionOnly}, owner);
+          await aiClearCfg(owner, extraSlot(owner, prov));
+        }
+        send(Object.assign({type: 'result', ok: true, hasKey: true, model, sessionOnly}, owner ? Object.assign({provider: prov}, await aiProviders(owner)) : {}));
+        return;
+      }
+      if (op === 'setPrimary') {
+        const prov = PROVIDERS.includes(msg.provider) ? msg.provider : '';
+        const cur = await aiLoadCfg(owner), curProv = cur.key ? providerOfKey(cur.key) : '';
+        if (!prov) { send({type: 'result', ok: false, error: 'bad-provider'}); return; }
+        if (prov !== curProv) {
+          const ex = await aiLoadCfg(owner, extraSlot(owner, prov));
+          if (!ex.key) { send({type: 'result', ok: false, error: 'no-key'}); return; }
+          if (curProv) await aiSaveCfg(cur, owner, extraSlot(owner, curProv));
+          await aiSaveCfg(ex, owner);
+          await aiClearCfg(owner, extraSlot(owner, prov));
+        }
+        const now = await aiLoadCfg(owner);
+        send(Object.assign({type: 'result', ok: true, hasKey: !!now.key, model: now.model, sessionOnly: now.sessionOnly}, owner ? await aiProviders(owner) : {}));
         return;
       }
       if (op === 'setModel') {
-        const c = await aiLoadCfg(owner);
+        const prov = PROVIDERS.includes(msg.provider) ? msg.provider : '';
+        const p = await aiLoadCfg(owner), onPrimary = !prov || (p.key && providerOfKey(p.key) === prov);
+        const slot = onPrimary ? '' : extraSlot(owner, prov);
+        const c = onPrimary ? p : await aiLoadCfg(owner, slot);
         if (!c.key) { send({type: 'result', ok: false, error: 'no-key'}); return; }
         const model = typeof msg.model === 'string' ? msg.model.slice(0, 80) : '';
-        await aiSaveCfg({key: c.key, model, sessionOnly: c.sessionOnly}, owner);
+        await aiSaveCfg({key: c.key, model, sessionOnly: c.sessionOnly}, owner, slot);
         send({type: 'result', ok: true, hasKey: true, model, sessionOnly: c.sessionOnly});
         return;
       }
       if (op === 'clear') {
-        await aiClearCfg(owner);
-        send({type: 'result', ok: true, hasKey: false, model: '', sessionOnly: false});
+        const prov = PROVIDERS.includes(msg.provider) ? msg.provider : '';
+        const p = await aiLoadCfg(owner), pProv = p.key ? providerOfKey(p.key) : '';
+        if (!prov) { await aiClearCfg(owner); for (const id of PROVIDERS) await aiClearCfg(owner, extraSlot(owner, id)); }
+        else if (prov !== pProv) await aiClearCfg(owner, extraSlot(owner, prov));
+        else {
+          // 기본 AI를 지우면 남은 다른 회사 키 하나를 기본으로 올린다.
+          await aiClearCfg(owner);
+          for (const id of PROVIDERS) { const ex = await aiLoadCfg(owner, extraSlot(owner, id)); if (ex.key) { await aiSaveCfg(ex, owner); await aiClearCfg(owner, extraSlot(owner, id)); break; } }
+        }
+        const now = await aiLoadCfg(owner);
+        send(Object.assign({type: 'result', ok: true, hasKey: !!now.key, model: now.model, sessionOnly: now.sessionOnly}, owner ? await aiProviders(owner) : {}));
         return;
       }
       if (op === 'request') {
         const path = typeof msg.path === 'string' ? msg.path : '';
-        const claude = CLAUDE_PATH_RE.test(path);
-        if (!claude && !AI_PATH_RE.test(path)) { send({type: 'result', ok: false, status: 400, error: 'bad-path'}); return; }
-        if (claude && (msg.body === undefined || msg.body === null)) { send({type: 'result', ok: false, status: 400, error: 'bad-path'}); return; }
+        const prov = providerOfPath(path), claude = prov === 'claude', openai = prov === 'openai';
+        if (!prov) { send({type: 'result', ok: false, status: 400, error: 'bad-path'}); return; }
+        if ((claude || openai) && (msg.body === undefined || msg.body === null)) { send({type: 'result', ok: false, status: 400, error: 'bad-path'}); return; }
         let key = typeof msg.key === 'string' && msg.key.trim() ? msg.key.trim() : '';
         if (key && !anyKey(key)) { send({type: 'result', ok: false, status: 400, error: 'bad-key'}); return; }
-        if (!key) { const c = await aiLoadCfg(owner); key = c.key; }
-        if (!key) { send({type: 'result', ok: false, status: 401, error: 'no-key'}); return; }
-        // 키와 보낼 곳이 맞아야 한다(구글 키를 Anthropic에, Claude 키를 구글에 보내지 않는다).
-        if (claude !== CLAUDE_KEY_RE.test(key)) { send({type: 'result', ok: false, status: 400, error: 'wrong-provider'}); return; }
+        let someKey = !!key;
+        if (!key) { const c = await aiKeyFor(owner, prov); key = c.key; someKey = !!key || !!(await aiLoadCfg(owner)).key; }
+        if (!key && !someKey) { send({type: 'result', ok: false, status: 401, error: 'no-key'}); return; }
+        // 키와 보낼 곳이 맞아야 한다(구글 키를 Anthropic·OpenAI에, Claude 키를 구글에 보내지 않는다).
+        if (!key || providerOfKey(key) !== prov) { send({type: 'result', ok: false, status: 400, error: 'wrong-provider'}); return; }
         const ctl = typeof AbortController === 'function' ? new AbortController() : null;
         activeCtl = ctl;
         const tm = setTimeout(() => { if (ctl) ctl.abort(); }, msg.stream ? 25000 : 30000);
         try {
           const hasBody = msg.body !== undefined && msg.body !== null;
-          const r = await fetch(claude ? `${CLAUDE_BASE}/messages` : `${AI_BASE}/${path}`, {
+          const r = await fetch(claude ? `${CLAUDE_BASE}/messages` : openai ? `${OPENAI_BASE}/chat/completions` : `${AI_BASE}/${path}`, {
             method: hasBody ? 'POST' : 'GET',
-            headers: Object.assign(claude ? {'x-api-key': key, 'anthropic-version': '2023-06-01'} : {'x-goog-api-key': key}, hasBody ? {'Content-Type': 'application/json'} : {}),
+            headers: Object.assign(claude ? {'x-api-key': key, 'anthropic-version': '2023-06-01'} : openai ? {'Authorization': 'Bearer ' + key} : {'x-goog-api-key': key}, hasBody ? {'Content-Type': 'application/json'} : {}),
             body: hasBody ? JSON.stringify(msg.body) : undefined,
             redirect: 'error',
             signal: ctl ? ctl.signal : undefined,
           });
-          if (msg.stream && !claude && r.ok && r.body && typeof r.body.getReader === 'function') {
+          if (msg.stream && prov === 'gemini' && r.ok && r.body && typeof r.body.getReader === 'function') {
             const reader = r.body.getReader(), dec = new TextDecoder();
             let buf = '';
             while (!gone) {
@@ -287,7 +353,9 @@ async function handleAiPort(port) {
           const j = await r.json().catch(() => ({}));
           if (!r.ok) {
             const errMsg = scrubKey((j.error && j.error.message) || ('HTTP ' + r.status));
-            send({type: 'result', ok: false, status: r.status, error: errMsg, details: (j.error && j.error.details) || null});
+            // 세부 정보는 재시도 대기 시간만 넘긴다(다른 내용에 키·요청이 섞일 수 있다).
+            const details = Array.isArray(j.error && j.error.details) ? j.error.details.filter(d => d && /RetryInfo/.test(String(d['@type'] || ''))).map(d => ({'@type': String(d['@type']).slice(0, 80), retryDelay: String(d.retryDelay || '').slice(0, 12)})).slice(0, 2) : null;
+            send({type: 'result', ok: false, status: r.status, error: errMsg, details});
             return;
           }
           send({type: 'result', ok: true, status: r.status, data: j});
