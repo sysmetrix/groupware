@@ -17,5 +17,8 @@
   HOME_ACTS.polRefresh = (el, v, e) => { policyLoad(true); };
   HOME_ACTS.polKeySave = (el, v, e) => { if (v === 'dataGo' || v === 'assembly') policyKeySave(v); };
   HOME_ACTS.polKeyClear = (el, v, e) => { if (v === 'dataGo' || v === 'assembly') policyKeyClear(v); };
-  HOME_ACTS.polKeyFocus = (el, v, e) => { const d = $('.pol-set'); if (d) { d.open = true; d.scrollIntoView({block: 'center'}); } const i = $('#polKeyDataGo'); if (i) i.focus({preventScroll: true}); };
+  HOME_ACTS.polConnOpen = (el, v, e) => { openPolicyConnect(v === 'dataGo' || v === 'assembly' ? (polKeys()[v] ? '' : v) : ''); };
+  HOME_ACTS.polConnEdit = (el, v, e) => { if (v !== 'dataGo' && v !== 'assembly') return; const c = polConn(); c.edit = v; c.msg = {}; polConnRender(v === 'assembly' ? '#polKeyAssembly' : '#polKeyDataGo'); };
+  HOME_ACTS.polConnCancel = (el, v, e) => { const c = polConn(); c.edit = ''; c.msg = {}; polConnRender(); };
+  HOME_ACTS.polSyncNow = async (el, v, e) => { const s = polSyncState(); s.last = 0; await policySyncPull(); await polSyncPush(); polConnRender(); };
   HOME_ACTS.polCopy = (el, v, e) => { const t = policyBrief(); if (!t) { toast('아직 받은 자료가 없어 복사할 문단이 없습니다.'); return; } copyText(t); };

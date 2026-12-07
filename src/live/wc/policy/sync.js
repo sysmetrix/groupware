@@ -97,9 +97,10 @@
         }
         s.at = Date.now(); s.last = s.at; s.err = '';
         if (S.view === 'policy') renderMain();
+        if (typeof polConnRender === 'function' && !polConn().edit) polConnRender(); // 연결 창의 맞춤 상태 줄
         return;
       }
-    } catch (e) { s.err = String((e && e.message) || e); logError('policy.sync', s.err); if (S.view === 'policy') renderMain(); }
+    } catch (e) { s.err = String((e && e.message) || e); logError('policy.sync', s.err); if (S.view === 'policy') renderMain(); if (typeof polConnRender === 'function' && !polConn().edit) polConnRender(); }
     finally { s.busy = false; if (s.again) { s.again = false; polSyncSchedule(); } }
   }
   // 연결 설정 아래 한 줄: 맞춘 때 또는 실패 이유.

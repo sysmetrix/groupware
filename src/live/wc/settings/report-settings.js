@@ -93,6 +93,7 @@ ${row('문서 처리 담당', '켠 일만 "처리할 일"에 올라오고, 끈 �
 ${row('내 긴급 키워드', '제목에 이 단어가 있으면 "급함"으로 올립니다. 최대 20개.', `<div class="bar"><input class="inp" id="urgentAdd" aria-label="긴급 키워드 추가" maxlength="40" style="flex:1;min-width:160px" placeholder="예: 행정사무감사, 시의회"><button class="btn sm" data-act="urgentAdd">${ic('plus')}추가</button></div>${wordChips}`)}
 ${row('자동 새로고침', '작업 중에는 화면을 바꾸지 않고 "지금 반영" 안내만 띄웁니다.', pick('refreshMin', '자동 새로고침 주기', [[0, '끄기'], [3, '3분'], [5, '5분'], [10, '10분'], [30, '30분']], Number(st.refreshMin)))}
 ${row('받은메일 읽는 수', '많이 읽을수록 조회가 조금 느려집니다.', pick('mailCount', '받은메일 읽는 수', [[50, '최근 50통'], [100, '최근 100통'], [200, '최근 200통']], Number(st.mailCount)))}
+${row('정책 동향 데이터 연결', '보고 > 정책 동향에서 쓰는 공공데이터포털·열린국회정보 인증키입니다. 한 번 넣으면 다른 PC에서도 같이 씁니다.', `<div class="bar"><button class="btn sm" data-act="polConnOpen">연결 관리</button><span class="muted">${esc(typeof policyConnSummary === 'function' ? policyConnSummary() : '')}</span></div>`)}
 </div></section>
 <section aria-label="내 화면" id="set-me"><h2>내 화면</h2>${secBar('me')}<div class="set">
 ${row('시작 화면', 'GW 비서를 처음 열 때 보이는 화면입니다. 이미 열어 쓰던 화면은 그대로 둡니다.', pick('startView', '시작 화면', [['home', '홈'], ['today', '할 일'], ['calendar', '일정·예약'], ['attendance', '근태·연차'], ['budget', '예산 집행'], ['approval', '결재·메일'], ['last', '마지막에 본 화면']], st.startView || 'home'))}
