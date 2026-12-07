@@ -1119,9 +1119,65 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc #hmDash>.hm-card:last-child{border-bottom:0}
 .wc .hm-tl-t{color:var(--muted);font-weight:500}
 .wc .hm-sig{border-radius:6px}
-.wc .hm-today .dr{margin:2px 0 0;padding:24px 0 20px}
-.wc .hm-today .dr-note{margin:4px 0 10px;font-size:13px}
-.wc .hm-today .dr-b{font-size:0;padding:0}
+.wc .hm-today .dr-note{margin:6px 0 10px;font-size:13px}
+/* v1.82 하루 띠(일정 그래프): 줄(내 일정·자원·부서 사람) 위에 덮개(지금·마우스 시각·고른 구간), 아래 바탕(지난 시간·점심·빈 시간).
+   그리는 곳: wc/home/home-view.js homeRailHtml · 움직임: wc/home/home-rail.js */
+.wc .dr.dr2{--g:56px;margin:4px 0 0;padding:0}
+.wc .dr2 .dr-top{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;margin:0 0 2px}
+.wc .dr2 .dr-nav{display:inline-flex;align-items:center;gap:4px}
+.wc .dr2 .dr-nb{width:28px;height:28px;display:inline-grid;place-items:center;border:1px solid var(--line2);border-radius:8px;background:var(--card);color:var(--fg);font:inherit;font-size:17px;line-height:1;cursor:pointer;transition:background var(--t1)}
+.wc .dr2 .dr-nb:hover:not(:disabled){background:var(--soft)}
+.wc .dr2 .dr-nb:disabled{opacity:.35;cursor:default}
+.wc .dr2 .dr-day{min-width:92px;text-align:center;font-size:14px;font-weight:700}
+.wc .dr2 .dr-day span{color:var(--muted);font-size:13px;font-weight:600}
+.wc .dr2 .dr-back{margin-left:4px;font-size:13px}
+.wc .dr2 .dr-lg{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.wc .dr2 .dr-lg span{display:inline-flex;align-items:center;gap:4px}
+.wc .dr2 .dr-lg i{width:10px;height:10px;border-radius:3px;background:var(--accent)}
+.wc .dr2 .dr-lg .dr-lg-a{background:var(--md)}
+.wc .dr2 .dr-lg .dr-lg-c{background:var(--ok)}
+.wc .dr2 .dr-lg .dr-lg-f{background:color-mix(in srgb,var(--ok) 22%,transparent);border:1px solid color-mix(in srgb,var(--ok) 50%,transparent)}
+.wc .dr2 .dr-body{position:relative;padding:26px 0 20px}
+.wc .dr2 .dr-lanes{position:relative;z-index:1;display:flex;flex-direction:column;gap:3px}
+.wc .dr2 .dr-lane{display:grid;grid-template-columns:var(--g) minmax(0,1fr);align-items:center}
+.wc .dr2 .dr-lk{padding-right:6px;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wc .dr2 .dr-track{position:relative;height:18px;border:0;border-radius:0;background:none;overflow:visible}
+.wc .dr2 .dr-lane-m .dr-track{height:32px;cursor:crosshair}
+.wc .dr2 .dr-under,.wc .dr2 .dr-over{position:absolute;left:var(--g);right:0;top:26px;bottom:20px;pointer-events:none}
+.wc .dr2 .dr-under{z-index:0;border:1px solid var(--line);border-radius:6px;background:var(--card);overflow:hidden}
+.wc .dr2 .dr-over{z-index:3}
+.wc .dr2 .dr-gap{position:absolute;top:0;height:32px;background:color-mix(in srgb,var(--ok) 12%,transparent);border-bottom:2px solid color-mix(in srgb,var(--ok) 45%,transparent)}
+.wc .dr2 .dr-b{display:flex;align-items:center;top:3px;bottom:3px;min-width:6px;padding:0;font-size:0;line-height:1.2}
+.wc .dr2 .dr-b.dr-wide{padding:0 6px;font-size:12px}
+.wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b{top:2px;bottom:2px;border-radius:3px}
+.wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b.dr-away{background:var(--md-soft);color:var(--md)}
+.wc .dr2 .dr-b:hover,.wc .dr2 .dr-b:focus-visible{top:1px;bottom:1px;line-height:1.2}
+.wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b:hover,.wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b:focus-visible{top:0;bottom:0}
+.wc .dr2 .dr-b.on{z-index:2;box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--hi)}
+.wc .dr2 .dr-ticks{left:var(--g)}
+.wc .dr2 .dr-now{top:-24px;bottom:0}
+.wc .dr2 .dr-now::before{top:22px}
+.wc .dr2 .dr-hover{position:absolute;top:-24px;bottom:0;width:0;z-index:4;pointer-events:none}
+.wc .dr2 .dr-hover[hidden]{display:none}
+.wc .dr2 .dr-hover::before{content:'';position:absolute;left:0;top:22px;bottom:0;border-left:1px dashed var(--muted)}
+.wc .dr2 .dr-hover b{position:absolute;top:0;left:0;transform:translateX(-50%);max-width:240px;height:20px;padding:0 8px;border-radius:6px;background:var(--fg);color:var(--card);font-size:12px;font-weight:700;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:var(--sh-sm)}
+.wc .dr2 .dr-hover.dr-edge-l b{transform:none}.wc .dr2 .dr-hover.dr-edge-r b{transform:translateX(-100%)}
+.wc .dr2 .dr-band{position:absolute;top:0;bottom:0;border-radius:4px;background:color-mix(in srgb,var(--hi) 10%,transparent);box-shadow:inset 2px 0 0 var(--hi),inset -2px 0 0 var(--hi)}
+.wc .dr2 .dr-pick{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin:6px 0 4px;padding:10px 12px;border-radius:8px;background:var(--soft)}
+.wc .dr2 .dr-pick-b{display:flex;flex-direction:column;gap:2px;min-width:0}
+.wc .dr2 .dr-pick-k{font-size:12px;font-weight:600;color:var(--muted)}
+.wc .dr2 .dr-pick-b b{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.wc .dr2 .dr-pick-s{font-size:13px;color:var(--muted)}
+.wc .dr2 .dr-pick-a{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+.wc .dr2 .dr-pick-x{padding:2px 0;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.wc .dr2 .dr-pick-x:hover{color:var(--fg);text-decoration:underline}
+.wc .dr2 .dr-free{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0 2px;font-size:13px}
+.wc .dr2 .dr-free-k{margin-right:2px;font-weight:600;color:var(--muted)}
+.wc .dr2 .dr-fc{padding:2px 10px;border:1px solid color-mix(in srgb,var(--ok) 45%,var(--line2));border-radius:999px;background:color-mix(in srgb,var(--ok) 9%,transparent);color:var(--fg);font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:background var(--t1)}
+.wc .dr2 .dr-fc:hover{background:color-mix(in srgb,var(--ok) 18%,transparent)}
+.wc .dr2 .dr-fc.on{border-color:var(--hi);box-shadow:0 0 0 1px var(--hi)}
+.wc .dr2 .dr-free-m{font-size:12px;color:var(--muted)}
+.wc .dr2 .hm-tl{margin-top:8px}
 @container (max-width:1000px){.wc #hmHead{order:1}.wc #hmTop{order:2}.wc #hmDash{order:4;margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}}
 /* 하루 띠: 08~19시 한 줄. 일정은 칸, 지금은 바늘. (그리는 곳: wc/home/home-view.js homeRailHtml) */
 .wc .dr{position:relative;margin:14px 0 2px;padding:26px 0 22px;user-select:none}
@@ -2148,7 +2204,6 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc #hm .hm-sigs .hm-sig:hover .hm-sig-k{text-decoration:underline;text-underline-offset:3px}
 .wc #hm .hm-sigs .hm-sig-k{font-size:14px;color:var(--fg-secondary)}
 .wc #hm .hm-sigs .hm-sig-v{font-size:14px}
-.wc #hm .hm-quiet{margin:4px 0 0;font-size:14px;color:var(--muted)}
 .wc #hm .hmx-mo-d{margin-top:8px}
 .wc #hm .hmx-mo-d>summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--accent);min-height:32px;display:flex;align-items:center}
 @container (min-width:760px){.wc .hm3-grid{grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:0 32px}.wc .hm3-rail{margin-top:0;padding:0 0 0 28px;border-top:0;border-left:1px solid var(--line)}}

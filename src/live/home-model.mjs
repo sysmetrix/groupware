@@ -110,6 +110,40 @@ export function homeDayRail(items = [], {nowMin = 540, startH = 8, endH = 19, wo
   };
 }
 
+/**
+ * 하루 띠의 빈 시간(v1.82): 근무 시간(startMin~endMin) 안에서 시간이 정해진 일정이 없는 구간. 점심(12~13시)은 비우지 않은 시간으로 본다.
+ * 오늘이면 nowMin 뒤(30분 단위 올림)만 센다. 내 종일 부재(휴가·출장)가 있으면 빈 시간이 없다고 돌려준다.
+ */
+export function homeFreeGaps(items = [], {startMin = 540, endMin = 1080, nowMin = null, minMin = 30, step = 30, lunch = true} = {}) {
+  const list = (Array.isArray(items) ? items : []).filter(Boolean);
+  if (list.some(it => it.allDay && it.kind === 'away')) return [];
+  const busy = lunch ? [[720, 780]] : [];
+  for (const it of list) {
+    if (it.allDay) continue;
+    const f = hmoMin(it.from); if (f === null) continue;
+    const t0 = hmoMin(it.to); busy.push([f, t0 !== null && t0 > f ? t0 : f + 30]);
+  }
+  busy.sort((a, b) => a[0] - b[0]);
+  const st = Math.max(1, hmoN(step) || 30), s = hmoN(startMin), e = hmoN(endMin);
+  let cur = nowMin === null || !Number.isFinite(Number(nowMin)) ? s : Math.max(s, Math.ceil(Number(nowMin) / st) * st);
+  const out = [];
+  for (const [f, t] of busy) {
+    if (t <= cur) continue;
+    if (f >= e) break;
+    if (Math.min(f, e) - cur >= minMin) out.push([cur, Math.min(f, e)]);
+    cur = Math.max(cur, t);
+  }
+  if (e - cur >= minMin) out.push([cur, e]);
+  return out.map(([a, b]) => ({from: hmoHm(a), to: hmoHm(b), min: b - a}));
+}
+
+/** 하루 띠 위의 위치(0~100%)를 시각(분)으로. 30분 단위로 내린다. */
+export function homeRailMinute(pct, {startMin = 480, endMin = 1140, step = 30} = {}) {
+  const p = Math.min(100, Math.max(0, Number(pct) || 0)), s = hmoN(startMin), e = Math.max(s + 60, hmoN(endMin));
+  const m = s + (e - s) * p / 100, st = Math.max(1, hmoN(step) || 30);
+  return Math.min(e - st, Math.floor(m / st) * st);
+}
+
 /** 자리 비움 한 줄: '(이름) 출장 · (이름) 휴가 외 2명' */
 export function homeAwayLine(people = [], max = 3) {
   const p = (Array.isArray(people) ? people : []).filter(x => x && x.name);
