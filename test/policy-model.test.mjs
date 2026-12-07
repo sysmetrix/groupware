@@ -26,7 +26,7 @@ test('인증키: Decoding 그대로, Encoding 은 풀기, 이상한 값은 빈�
   assert.equal(policyKeyClean(encodeURIComponent(k)), k);
   assert.equal(policyKeyClean('짧음'), '');
   assert.equal(policyKeyClean('<script>alert(1)</script>xxxxxxxxxxxxxxxx'), '');
-  assert.equal(policyKeyMask(k), 'AbCd…==');
+  assert.equal(policyKeyMask(k), '…==');
 });
 
 test('법제처 XML: 자치법규·법령 읽기, CDATA·엔티티 풀기, 키 오류는 쉬운 말로', () => {

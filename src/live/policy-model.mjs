@@ -39,8 +39,8 @@ export function policyKeyClean(raw) {
   if (/%[0-9A-Fa-f]{2}/.test(k)) { try { k = decodeURIComponent(k); } catch { return ''; } }
   return /^[A-Za-z0-9+/=_-]{20,200}$/.test(k) ? k : '';
 }
-// 화면에 보일 때: 앞 4자와 끝 2자만.
-export const policyKeyMask = k => (k ? String(k).slice(0, 4) + '…' + String(k).slice(-2) : '');
+// 화면에 보일 때: 끝 2자만(어느 키를 넣었는지 구별할 만큼만).
+export const policyKeyMask = k => (k ? '…' + String(k).slice(-2) : '');
 
 const polDate8 = s => { const d = String(s || '').replace(/\D/g, ''); return d.length === 8 ? d : ''; };
 export const policyDateText = s => { const d = polDate8(s); return d ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : ''; };
