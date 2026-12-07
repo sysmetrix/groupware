@@ -40,19 +40,19 @@ ${todo ? `<div class="acts" style="margin-top:6px"><button class="btn sm" data-a
     const cards = [];
     for (const x of S.a.actions) if (onBoard(x) && !boardLinked(x)) cards.push({id: x.key, kind: 'act', b: bucketOfAction(x), title: x.title, sub: x.headline || x.kind, pri: x.priority, open: true, locked: boardLocked(x)});
     for (const t of S.todos) cards.push({id: `todo:${t.id}`, kind: 'todo', b: bucketOfTodo(t), title: t.title, open: boardGwTodo(`todo:${t.id}`) || !!t.url, sub: `${t.due ? `기한 ${t.due.slice(5).replace('-', '/')} (${ddayText(R.dday(t.due))})` : '기한 없음'}${t.source ? ' · ' + t.source : ''}`});
-    return `${pgh('할 일', '계획 이동 버튼을 누르거나 카드를 끌어 옮기세요. 계획 칸은 이 PC에만 저장되며 실제 기한은 바뀌지 않습니다.')}
+    return `${pgh('할 일', '카드를 끌거나 계획 이동으로 칸을 바꿉니다. 실제 기한은 바뀌지 않습니다.')}
 <div class="bar"><input class="inp grow" id="tdTitle" placeholder="새 할 일을 쓰고 Enter" aria-label="새 할 일"><input class="inp" id="tdDue" placeholder="기한 (예: 11/12)" style="width:140px" aria-label="기한"><button class="btn primary" data-act="addTodo">${ic('plus')}추가</button></div>
-<p class="muted">새 할 일 저장 위치: ${typeof todoGwOk === 'function' && todoGwOk() ? '그룹웨어 개인 ToDo' : '이 PC'}. 끝냄·숨김 칸으로 옮기면 개인 할 일은 저장 위치에서 완료되고, 그룹웨어 업무는 이 PC에서만 숨겨집니다. 결재·접수는 처리되지 않습니다.</p>
+<p class="muted">새 할 일은 ${typeof todoGwOk === 'function' && todoGwOk() ? '그룹웨어 개인 ToDo' : '이 PC'}에 저장됩니다. 결재·접수는 처리되지 않습니다.</p>
 <div class="board">${BUCKETS.map(([b, n]) => { const cs = cards.filter(c => c.b === b); return `<section class="col" aria-label="${n}, ${cs.length}건" ${b === 'wait' ? '' : `data-drop="${b}"`}><div class="col-h"><span>${n}</span><span class="muted">${cs.length}</span></div>${cs.map(boardCardHtml).join('') || `<div class="hint">${b === 'wait' ? '결재 대기 항목이 없습니다' : '계획된 항목이 없습니다'}</div>`}</section>`; }).join('')}</div>`;
   }
   function boardMove(id) {
     const todo = id.startsWith('todo:'), item = todo ? S.todos.find(x => 'todo:' + x.id === id) : S.a.actions.find(x => x.key === id);
     if (!item || (!todo && boardLocked(item))) return;
     const current = todo ? bucketOfTodo(item) : bucketOfAction(item);
-    const effect = todo ? `끝냄으로 옮기면 ${boardKind(id)}에 완료로 저장됩니다. 다른 칸으로 꺼내면 완료가 해제됩니다.` : '끝냄·숨김으로 옮겨도 그룹웨어 업무는 처리되지 않고 이 PC에서만 숨겨집니다.';
+    const effect = todo ? `끝냄은 그룹웨어 개인 ToDo 완료, 다른 칸은 완료 해제입니다.` : '숨김은 이 PC에서만 적용되며 그룹웨어 업무는 처리되지 않습니다.';
     S.menuOpen = 'boardMove'; S.paletteOpen = false; S.helpOpen = false;
     lastOverlayFocus = root.activeElement;
-    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-modal="true" aria-labelledby="boardMoveTitle" aria-describedby="boardMoveHint"><h2 id="boardMoveTitle">${esc(item.title)} 계획 이동</h2><p id="boardMoveHint">현재 칸: ${BUCKET_NAME[current]}. 칸 이동은 이 PC에만 저장되고 실제 기한은 바뀌지 않습니다. ${effect}</p><div class="acts">${BUCKETS.filter(([b]) => b !== 'wait').map(([b, n]) => `<button class="btn" data-act="boardMoveTo" data-k="${esc(id)}" data-v="${b}" ${b === current ? 'disabled' : ''}>${b === 'done' ? (todo ? '개인 할 일 완료' : '이 PC에서 숨기기') : n}</button>`).join('')}</div><button class="btn ghost" data-act="closeOverlay">취소</button></div></div>`;
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-modal="true" aria-labelledby="boardMoveTitle" aria-describedby="boardMoveHint"><h2 id="boardMoveTitle">${esc(item.title)} 계획 이동</h2><p id="boardMoveHint">현재 칸: ${BUCKET_NAME[current]}. 실제 기한은 바뀌지 않습니다. ${effect}</p><div class="acts">${BUCKETS.filter(([b]) => b !== 'wait').map(([b, n]) => `<button class="btn" data-act="boardMoveTo" data-k="${esc(id)}" data-v="${b}" ${b === current ? 'disabled' : ''}>${b === 'done' ? (todo ? '개인 할 일 완료' : '이 PC에서 숨기기') : n}</button>`).join('')}</div><button class="btn ghost" data-act="closeOverlay">취소</button></div></div>`;
     $('#overlay button:not(:disabled)')?.focus();
   }
   const boardPending = new Set();
@@ -83,9 +83,9 @@ ${todo ? `<div class="acts" style="margin-top:6px"><button class="btn sm" data-a
     if (!done) S.plan[id] = bucket;
     else if (x?.scope !== 'ref') delete S.plan[id]; // 참고 업무는 기존 계획이 있어야 숨김 칸에도 남는다.
     const saved = saveLocal(); render(); focusMove();
-    const effect = remote ? `그룹웨어 개인 ToDo의 완료를 ${done ? '저장' : '해제'}했습니다.` : '';
+    const effect = remote ? `그룹웨어 개인 ToDo 완료를 ${done ? '저장' : '해제'}했습니다.` : '';
     if (!saved) { toast(`${effect ? effect + ' ' : ''}이 PC의 변경은 저장하지 못했습니다. 현재 화면에만 반영되어 있습니다.`); return; }
-    const moved = `이 PC의 “${BUCKET_NAME[bucket]}” 칸으로 옮겼습니다. 실제 기한은 그대로입니다.`;
+    const moved = `이 PC의 “${BUCKET_NAME[bucket]}” 칸으로 옮겼습니다.`;
     if (remote) toast(done ? effect : `${effect} ${moved}`);
     else toastUndo(done ? (t ? '이 PC의 개인 할 일을 완료했습니다.' : '이 PC에서 숨겼습니다. 그룹웨어 업무는 처리되지 않았습니다.') : `${wasDone ? (t ? '완료를 해제했습니다. ' : '숨김을 해제했습니다. ') : ''}${moved}`);
   }

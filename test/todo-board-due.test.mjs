@@ -90,7 +90,7 @@ test('참고 업무도 숨김 칸에 남고, 다시 옮겨도 그룹웨어 처�
 });
 test('카드 종류·저장 경로·대기 칸과 키보드 이동 효과를 글자로 제공한다',()=>{
  const {c,S,overlay}=gwBoard(); S.a.actions=[{key:'doc:wait',title:'대기 업무',state:'wait'},{key:'doc:open',title:'처리할 업무'}]; S.todos.push({id:'old',title:'로컬 메모'});
- Object.assign(c,{pgh:(a,b)=>b,ic:()=>'',ddayText:()=>'',todoGwOk:()=>true}); const html=c.api.vBoard(); assert.match(html,/새 할 일 저장 위치: 그룹웨어 개인 ToDo/); assert.match(html,/이 PC의 개인 할 일/); assert.match(html,/그룹웨어 업무/); assert.match(html,/aria-label="로컬 메모 지우기"/); assert.doesNotMatch(html,/aria-label="로컬 메모 내용 보기"|data-drag="doc:wait"/); assert.match(html,/role="button"[^>]*aria-label="대기 업무 내용 보기"/);
+ Object.assign(c,{pgh:(a,b)=>b,ic:()=>'',ddayText:()=>'',todoGwOk:()=>true}); const html=c.api.vBoard(); assert.match(html,/새 할 일은 그룹웨어 개인 ToDo에 저장/); assert.match(html,/이 PC의 개인 할 일/); assert.match(html,/그룹웨어 업무/); assert.match(html,/aria-label="로컬 메모 지우기"/); assert.doesNotMatch(html,/aria-label="로컬 메모 내용 보기"|data-drag="doc:wait"/); assert.match(html,/role="button"[^>]*aria-label="대기 업무 내용 보기"/);
  c.api.boardMove('doc:open'); assert.match(overlay.innerHTML,/aria-modal="true"/); assert.match(overlay.innerHTML,/이 PC에서 숨기기/);
- c.api.boardMove('todo:td10'); assert.match(overlay.innerHTML,/그룹웨어 개인 ToDo에 완료로 저장/); assert.match(overlay.innerHTML,/data-v="week" disabled/); c.todoGwOk=()=>false; assert.match(c.api.vBoard(),/새 할 일 저장 위치: 이 PC/);
+ c.api.boardMove('todo:td10'); assert.match(overlay.innerHTML,/그룹웨어 개인 ToDo 완료/); assert.match(overlay.innerHTML,/data-v="week" disabled/); c.todoGwOk=()=>false; assert.match(c.api.vBoard(),/새 할 일은 이 PC에 저장/);
 });

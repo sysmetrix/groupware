@@ -125,7 +125,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     if (start && start > due) return {err: '시작일이 기한보다 뒤입니다.', field: '[data-act=dpOpen][data-id=tdeStart]'};
     if (!start) start = due;
     const out = {title, due, start, importance: v('tdeImp') || '0', dday: !!($('#tdeDday') || {}).checked && !!due, memo: (($('#tdeMemo') || {}).value || '').replace(/\s+$/, ''), meta};
-    if ($('#tdeHours') && !$('#tdeHours').disabled) { const hours = v('tdeHours'); if (hours && !/^\d{1,10}(?:\.\d{1,2})?$/.test(hours)) return {err: '투입공수는 0 이상의 숫자로 소수 둘째 자리까지 입력하세요.', field: '#tdeHours'}; out.manHour = hours && Number(hours) ? hours : ''; }
+    if ($('#tdeHours') && !$('#tdeHours').disabled) { const hours = v('tdeHours'); if (hours && !/^\d{1,10}(?:\.\d{1,2})?$/.test(hours)) return {err: '투입공수는 숫자로 소수 둘째 자리까지 입력하세요.', field: '#tdeHours'}; out.manHour = hours && Number(hours) ? hours : ''; }
     if (TD.edFiles?.length) out.files = TD.edFiles;
     if (TD.edDrop?.length) out.removeSns = TD.edDrop.map(x => x.sn);
     if ($('#tdeRate')) out.rate = Number(v('tdeRate')) || 0;

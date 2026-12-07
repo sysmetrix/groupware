@@ -66,7 +66,7 @@ ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를
     const all = todayQueue();
     const f = S.filter, filtered = f.q.trim() || f.level !== 'all' || f.area !== 'all' || f.showHidden || f.onlyNew;
     const canFocus = !f.showHidden && all.some(x => isMine(x) && ['doc', 'mail', 'attendance', 'conflict', 'notice'].includes(x.type));
-    const tools = filtered || canFocus ? `<div class="today-results">${filtered ? '<button class="linkbtn" data-act="todayReset">검색·필터 초기화</button>' : ''}${canFocus ? `<button class="btn sm" data-act="focusStart" title="현재 목록의 그룹웨어 업무를 차례로 확인 (F)">${ic('play')}그룹웨어 하나씩 처리</button>` : ''}</div>` : '';
+    const tools = filtered || canFocus ? `<div class="today-results">${filtered ? '<button class="linkbtn" data-act="todayReset">검색·필터 초기화</button>' : ''}${canFocus ? `<button class="btn sm" data-act="focusStart" title="차례로 처리 (F)">${ic('play')}그룹웨어 하나씩 처리</button>` : ''}</div>` : '';
     return tools + todayResults(all);
   };
   function todayResults(all) {

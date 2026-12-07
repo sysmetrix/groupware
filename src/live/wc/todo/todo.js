@@ -270,16 +270,16 @@
   }
   function todoListHtml() {
     if (!TD.list) {
-      const error = TD.err || (!todoGwOk() && '그룹웨어 ToDo에 연결하지 못했습니다. 그룹웨어 화면이 열린 뒤 다시 읽어 주세요.');
-      return error ? `<div class="empty" role="alert"><div class="ill">${ic('alert')}</div><b>그룹웨어 ToDo를 읽지 못했습니다</b>${esc(error)}<div class="acts" style="justify-content:center"><button class="btn primary" data-act="tdReload">다시 읽기</button></div></div>` : `<div class="list" aria-busy="true" aria-label="개인 할 일 불러오는 중">${'<div class="sk row"></div>'.repeat(4)}</div>`;
+      const error = TD.err || (!todoGwOk() && '그룹웨어에 연결하지 못했습니다. 화면을 연 뒤 다시 읽어 주세요.');
+      return error ? `<div class="empty" role="alert"><div class="ill">${ic('alert')}</div><b>그룹웨어 ToDo를 읽지 못했습니다</b>${esc(error)}<div class="acts"><button class="btn primary" data-act="tdReload">다시 읽기</button></div></div>` : `<div class="list" aria-busy="true" aria-label="개인 할 일 불러오는 중">${'<div class="sk row"></div>'.repeat(4)}</div>`;
     }
     const list = R.tdSortBy(todoFiltered(), TD.sort);
     if (TD.view === 'kanban' && typeof todoKanbanHtml === 'function') return todoKanbanHtml(list);
     if (TD.view === 'timeline' && typeof todoTimelineHtml === 'function') return todoTimelineHtml(list);
     if (!list.length) {
       const incomplete = TD.cached || TD.complete === false || TD.err;
-      const title = incomplete ? '최신 전체 목록을 확인할 수 없습니다' : !TD.list.length ? '개인 할 일이 없습니다' : TD.q.trim() || TD.imp !== 'all' ? '검색·중요도 조건에 맞는 개인 할 일이 없습니다' : TD.filter === 'open' ? '남은 개인 할 일이 없습니다' : TD.filter === 'done' ? '선택한 기간에 끝낸 개인 할 일이 없습니다' : '현재 조건에 맞는 개인 할 일이 없습니다';
-      const hint = incomplete ? '새로 읽어 최신 목록을 확인하세요.' : TD.list.length ? '거르기 조건이나 끝낸 일 기간을 바꿔 보세요.' : '위 입력칸에 쓰고 Enter를 누르면 그룹웨어 ToDo에 저장됩니다.';
+      const title = incomplete ? '전체 목록을 확인할 수 없습니다' : !TD.list.length ? '개인 할 일이 없습니다' : TD.q.trim() || TD.imp !== 'all' ? '조건에 맞는 개인 할 일이 없습니다' : TD.filter === 'open' ? '남은 개인 할 일이 없습니다' : TD.filter === 'done' ? '선택한 기간에 끝낸 개인 할 일이 없습니다' : '현재 조건에 맞는 개인 할 일이 없습니다';
+      const hint = incomplete ? '새로 읽어 최신 목록을 확인하세요.' : TD.list.length ? '조건을 바꿔 보세요.' : '위 칸에 쓰고 Enter를 누르세요.';
       return `<div class="empty" role="status"><div class="ill">${ic(incomplete ? 'alert' : 'check')}</div><b>${title}</b>${hint}</div>`;
     }
     if (TD.filter === 'done' || TD.sort !== 'smart') return `<div class="td-list" role="list">${list.slice(0, 100).map(todoRow).join('')}</div>`;

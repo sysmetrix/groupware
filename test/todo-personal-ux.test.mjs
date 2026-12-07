@@ -33,10 +33,10 @@ test('개인 목록·편집: 빈 상태, 오류 복구, 미추가 입력 보존�
       draw(); check(list.querySelector('[aria-busy=true]') && !list.querySelector('[role=alert]'), '정상 로딩');
       TD.list=[]; check(draw().includes('개인 할 일이 없습니다') && list.querySelector('[role=status]'), '빈 목록');
       for (const [key,v] of [['complete',false],['cached',true],['err','가상 오류']]) {
-        const prev=TD[key]; TD[key]=v; check(draw().includes('최신 전체 목록') && !list.textContent.includes('Enter'),key); TD[key]=prev;
+        const prev=TD[key]; TD[key]=v; check(draw().includes('전체 목록을 확인할 수 없습니다') && !list.textContent.includes('Enter'),key); TD[key]=prev;
       }
       TD.list=[{id:'td1',title:'가상 완료',done:true}]; check(draw().includes('남은 개인 할 일이 없습니다'), '완료 항목만 있음');
-      TD.filter='all'; TD.q='없는 제목'; check(draw().includes('검색·중요도 조건'), '검색 결과 없음');
+      TD.filter='all'; TD.q='없는 제목'; check(draw().includes('조건에 맞는 개인 할 일이 없습니다'), '검색 결과 없음');
       TD.q=''; TD.view='timeline'; draw();
       const previous=list.querySelector('[data-v="-14"]'); previous.focus(); HOME_ACTS.tdTl(previous,'-14');
       check(TD.tlFrom==='2026-11-23' && root.activeElement!==previous && root.activeElement?.getAttribute('aria-label')==='2주 전','일정표 이전 기간과 포커스');
