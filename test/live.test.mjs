@@ -577,7 +577,10 @@ test('team calendar: classify leave/trip/overtime and check only for missing lea
   assert.equal(classifyTeamRow(row({item: '관내출장'}), now).kind, 'trip');
   assert.equal(classifyTeamRow(row({item: '사외교육'}), now).kind, 'trip');
   assert.equal(classifyTeamRow(row({item: '오후반차'}), now).kind, 'leave');
-  assert.equal(classifyTeamRow(row({item: '외출'}), now), null);                // 외출·조퇴는 표시하지 않음
+  // v1.83.2: 외출·조퇴도 그 시간 동안 자리를 비운 것이라 휴가로 센다(홈 하루 띠에 내 외출이 안 보이던 것). '관외출장'은 여전히 출장
+  assert.equal(classifyTeamRow(row({item: '외출'}), now).kind, 'leave');
+  assert.equal(classifyTeamRow(row({item: '조퇴'}), now).kind, 'leave');
+  assert.equal(classifyTeamRow(row({item: '관외출장'}), now).kind, 'trip');
   assert.equal(classifyTeamRow(row({item: '조기근무', appStart: '0700', appEnd: '0900', come: '', leave: '1805'}), now).state, 'ok'); // 출근 지문 없이도 퇴근만 본다
   assert.equal(classifyTeamRow(row({item: '조기근무', appStart: '0700', appEnd: '0900', come: '', leave: ''}), now).state, 'miss');
   const cal = buildTeamCalendar([row({leave: '2000', mine: true}), row({name: '다라', item: '연차', date: '20261105'}), row({name: '남', leave: '', mine: false})], now);
