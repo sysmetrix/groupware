@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {workHoursMonth, workHoursTsv} from '../src/live/work-hours.mjs';
+import {workHoursMonth, workHoursTsv, workHoursKrHolidays, workHoursNormalWhy} from '../src/live/work-hours.mjs';
 import {workHoursXlsx, workHoursXlsxName} from '../src/live/work-hours-xlsx.mjs';
 import zlib from 'node:zlib';
 
@@ -195,4 +195,30 @@ test('비서 대화의 시간외 답은 주차별 근무시간(지문 반영)을
   assert.match(src, /지문 반영 시간은 아직 계산하지 못했습니다/);
   assert.match(src, /label: '초과근무\(지문 반영\)'/);
   assert.match(readFileSync(new URL('../src/live/wc/attendance/work-hours.js', import.meta.url), 'utf8'), /unsure: r\.checks\.filter\(c => !c\.mark\)\.length/);
+});
+
+test('법정 공휴일: 2026년은 그룹웨어 목록과 같고, 대체공휴일 규칙을 따른다', () => {
+  const d = (y) => workHoursKrHolidays(y + '0101', y + '1231').map(h => h.date.slice(4));
+  assert.deepEqual(d(2026), ['0101', '0216', '0217', '0218', '0301', '0302', '0505', '0524', '0525', '0606', '0815', '0817', '0924', '0925', '0926', '1003', '1005', '1009', '1225']);
+  const y25 = workHoursKrHolidays('20250101', '20251231');
+  assert.equal(y25.filter(h => h.date === '20250506').length, 1); // 어린이날·부처님오신날이 겹쳐도 대체는 하루
+  assert.ok(y25.some(h => h.date === '20251008')); // 추석 연휴가 일요일과 겹침
+  assert.ok(!workHoursKrHolidays('20260901', '20260930').some(h => /대체/.test(h.title))); // 추석 연휴 토요일은 대체 없음
+  assert.deepEqual(workHoursKrHolidays('20271201', '20271231').map(h => h.date), ['20271225', '20271227']);
+  assert.deepEqual(workHoursKrHolidays('bad', '20271231'), []);
+});
+
+test('소정근로가 줄어든 까닭: 공휴일·휴가가 빠진 시간과 이름을 남긴다', () => {
+  const r = workHoursMonth({month: '202612', infosOf: d => (d === '20261202' ? [{item: '오후반차', time: '14:00~18:00'}] : []), holidays: [...workHoursKrHolidays('20261124', '20270107'), {date: '20261225', title: '성탄절'}], today: '20261207'});
+  const w4 = r.weeks[3], w5 = r.weeks[4];
+  assert.equal(w4.normal, 32);
+  assert.deepEqual(w4.holidays, [{date: '20261225', title: '성탄절'}]);
+  assert.equal(w5.normal, 32); // 1/1 신정
+  for (const w of r.weeks) assert.equal(w.base - w.cuts.reduce((s, c) => s + c.hours, 0), w.normal);
+  assert.match(workHoursNormalWhy(w4), /^소정근로 32시간 = 평일 5일 × 8시간\(40시간\) − 8시간\n· 12\/25\(금\) 성탄절\(공휴일\) −8시간$/);
+  assert.match(workHoursNormalWhy(r.weeks[0]), /12\/2\(수\) 오후반차 14:00~18:00 −4시간/);
+  assert.match(workHoursNormalWhy(r.weeks[1]), /줄어든 시간이 없습니다/);
+  const d25 = w4.days.find(x => x.date === '20261225');
+  assert.equal(d25.holiday, '성탄절');
+  assert.equal(d25.rest, true);
 });

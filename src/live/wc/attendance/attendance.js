@@ -54,7 +54,8 @@
     const t8 = today().replace(/-/g, '');
     const cellInfo = d8 => R.appInfoLine((myAppInfos(d8) || [])[0] || null);
     const cellTime = d8 => ((myAppInfos(d8) || [])[0] || {}).time || '';
-    const cells = [];
+    const cells = [], holMap = new Map(); // v1.85 공휴일 이름(그룹웨어 휴일 목록 우선, 법정 공휴일 보충)
+    for (const h of typeof whHolidays === 'function' ? whHolidays(month) : []) { const k = String(h.date || '').replace(/-/g, '').slice(0, 8); if (!holMap.has(k)) holMap.set(k, h.title || '휴일'); }
     for (let i = 0; i < startDow; i++) cells.push('<div></div>');
     for (let dnum = 1; dnum <= last; dnum++) {
       const d8 = `${month}${String(dnum).padStart(2, '0')}`;
@@ -64,9 +65,11 @@
       const dow = new Date(y, mo - 1, dnum).getDay();
       const worked = r && (!!r.come || (/정상/.test(r.result) && !/휴일/.test(r.result)));
       const plain = plainWorkday(r, dow, appsOnDay); // 평소 근무하는 평일은 출퇴근 지문이 없어도 정상 근무
-      const pastNoRow = !r && d8 < t8 && dow >= 1 && dow <= 5 && !leaveDays.has(d8) && !appsOnDay.some(x => LEAVE_LIKE.test(x.item)); // 근태 자료가 아직 안 들어온 지난 평일(어제 등)도 같다
-      const cls = leaveDays.has(d8) ? 'lv' : !r ? (pastNoRow ? 'okd' : dow === 0 || dow === 6 ? 'off' : appsOnDay.length ? 'lv' : '') : bad.has(d8) ? 'bad' : plain ? 'okd' : worked ? (/정상/.test(r.result) ? 'okd' : 'part') : r.holiday || /휴일/.test(r.result) ? 'off' : 'part';
-      const label = leaveDays.has(d8) ? '휴가' : !r ? (pastNoRow ? '근무' : dow === 0 || dow === 6 ? '휴일' : appsOnDay.length ? '신청' : '') : bad.has(d8) ? (bad.get(d8).missing || ['퇴근']).join('·') + ' 지문 확인 필요' : worked || plain ? '근무' : r.holiday || /휴일/.test(r.result) ? '휴일' : r.item ? '' : !r.come && !r.leave ? '' : String(r.result || '').trim().slice(0, 8); // v1.25: 출퇴근 기록이 없는 평일은 표시하지 않는다(지문은 시간외·휴일근무 날만 확인)
+      const hn = holMap.get(d8) || '';
+      const pastNoRow = !r && !hn && d8 < t8 && dow >= 1 && dow <= 5 && !leaveDays.has(d8) && !appsOnDay.some(x => LEAVE_LIKE.test(x.item)); // 근태 자료가 아직 안 들어온 지난 평일(어제 등)도 같다
+      const cls = leaveDays.has(d8) ? 'lv' : !r ? (pastNoRow ? 'okd' : dow === 0 || dow === 6 || (hn && !appsOnDay.length) ? 'off' : appsOnDay.length ? 'lv' : '') : bad.has(d8) ? 'bad' : plain ? 'okd' : worked ? (/정상/.test(r.result) ? 'okd' : 'part') : r.holiday || /휴일/.test(r.result) ? 'off' : 'part';
+      const label0 = leaveDays.has(d8) ? '휴가' : !r ? (pastNoRow ? '근무' : dow === 0 || dow === 6 ? '휴일' : appsOnDay.length ? '신청' : '') : bad.has(d8) ? (bad.get(d8).missing || ['퇴근']).join('·') + ' 지문 확인 필요' : worked || plain ? '근무' : r.holiday || /휴일/.test(r.result) ? '휴일' : r.item ? '' : !r.come && !r.leave ? '' : String(r.result || '').trim().slice(0, 8);
+      const label = hn && (!label0 || label0 === '휴일') ? hn : label0; // v1.25: 출퇴근 기록이 없는 평일은 표시하지 않는다(지문은 시간외·휴일근무 날만 확인)
       cells.push(`<div class="c ${cls} ${st.day === d8 ? 'sel' : ''} ${d8 === t8 ? 'today' : ''}" role="button" tabindex="0" data-act="attDay" data-v="${d8}" title="${esc(r ? `그룹웨어 원본: ${r.result} ${r.item || ''} ${r.status || ''}${cellInfo(d8) ? ' · ' + cellInfo(d8) : ''}` : cellInfo(d8) || '')}"><b>${dnum}</b>${d8 === t8 ? ' <span class="muted">오늘</span>' : ''}<div class="muted" style="font-size:12px">${esc(label)}</div>${itemTxt ? `<div style="font-size:12px">${esc(itemTxt)}${cellTime(d8) ? ' <span class="muted">' + esc(cellTime(d8)) + '</span>' : ''}</div>` : ''}</div>`);
     }
     const selRow = st.day ? byDate.get(st.day) : null;
@@ -116,6 +119,7 @@ ${workHoursView(month)}
     const m = month || S.att.month || thisM;
     const seq = ++S.att.seq;
     S.att.month = m; S.att.busy = true; S.att.error = false; if (!S.att.day.startsWith(m)) S.att.day = ''; renderMain();
+    if (typeof whLoadHolidays === 'function') whLoadHolidays(m); // 주차별 근무시간에 쓸 그 달 공휴일(기다리지 않음)
     const y = Number(m.slice(0, 4)), mo = Number(m.slice(4, 6));
     const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
     const t = today().replace(/-/g, '');

@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.84.0';
+  const VERSION = '1.85.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -350,6 +350,14 @@
       allDay: r.alldayYn === 'Y', place: str(r.schPlace, 100), people: str(r.schUserList, 200),
     })).sort((a, b) => a.start.localeCompare(b.start));
     return {start, end, calendars, events, holidays: arr(holidays).map(h => ({date: str(h.h_day, 8), title: str(h.title, 60)})), url: LINKS.route(ROUTES.schedule)};
+  }
+
+  // 공휴일·회사 휴일(조회 전용). 일정 수집은 오늘부터 며칠만 읽으므로, 지난 달·먼 날의 주차별 근무시간은 이것으로 그 기간을 따로 읽는다.
+  async function holidays({from, to} = {}) {
+    if (!/^\d{8}$/.test(String(from)) || !/^\d{8}$/.test(String(to)) || String(to) < String(from)) throw new GwError('BAD_INPUT', '조회 기간이 올바르지 않습니다');
+    const ctx = context();
+    const rows = await call('/gw/APIHandler/gw114A14', {startDate: String(from), endDate: String(to), compSeq: ctx.compSeq});
+    return arr(rows).map(h => ({date: str(h.h_day, 8), title: str(h.title, 60)})).filter(h => /^\d{8}$/.test(h.date));
   }
 
   async function attendanceDays({from, to} = {}) {
@@ -1447,7 +1455,7 @@
   }
 
   window.BWYFGW = Object.freeze({
-    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
+    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
     context: () => { const c = context(); return {name: c.name, deptName: c.deptName, compName: c.compName, duty: c.duty, position: c.position}; },
     readOnlyEndpoints: () => [...READ_ONLY], routes: ROUTES, links: LINKS, searchLabels: SEARCH_LABELS, defaults: DEFAULTS,
   });

@@ -360,6 +360,7 @@
       const rows = [e(-2, '(예시)자문세무회계', '1234567890', '자문료', 330000, '2', 'open'), e(-6, '(예시)교육원', '2345678901', '교육 위탁', 2160000, '4', 'open'), e(-10, '(예시)인쇄소', '3456789012', '홍보물 제작', 880000, '2', 'done', day(-8) + '-5')].filter(r => r.date >= f && r.date <= t);
       return {from: f, to: t, state: 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at: new Date().toISOString()};
     },
+    holidays: async () => { await wait(); return []; },
     attendanceDays: async ({from, to} = {}) => { await wait(); const f = from || day(0).slice(0, 6) + '01'; return attendanceRows(f, to || day(0)); },
     teamAttendance, teamPlanned, scheduleRange,
     resourceList: async () => { await wait(); return RES.map(r => ({...r})); },
