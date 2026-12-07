@@ -64,10 +64,13 @@
   HOME_ACTS.tdSave = () => todoSaveEditor();
   HOME_ACTS.tdToggle = async el => {
     const id = el.dataset.id, t = todoFind(id); if (!t) return;
+    const undoable = !t.done && !(t.meta && t.meta.rp); // 반복 ToDo는 다음 회차가 이미 만들어져 되돌리지 않는다
+    if (undoable) pushUndo('끝냄 표시');
     const r = await todoToggle(id);
-    if (!r.ok) { toast(r.text); return; }
+    if (!r.ok) { if (undoable) S.undo.pop(); toast(r.text); return; }
     if (r.done && t.meta && t.meta.rp) toast(`끝냄으로 표시했습니다. 다음 회차(${R.tdRepeatLabel(t.meta.rp)})를 만듭니다.`);
-    else toast(r.done ? '끝냄으로 표시했습니다(그룹웨어 ToDo 완료).' : '끝냄을 취소했습니다.');
+    else if (r.done) { const u = S.undo.at(-1); if (u) u.after = () => todoToggle(id, false); toastUndo('끝냄으로 표시했습니다(그룹웨어 ToDo 완료).'); }
+    else toast('끝냄을 취소했습니다.');
   };
   // 지우기 확인은 화면 안의 창으로 받는다(그 버튼을 누른 동작으로 지우기가 허용된다)
   HOME_ACTS.tdDel = el => {
