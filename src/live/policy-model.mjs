@@ -197,7 +197,19 @@ export function policySyncCompose(state) {
   const n = policySyncNorm(state);
   return tdMetaCompose(POLICY_SYNC_MEMO, {pol: {d: n.dataGo, a: n.assembly, c: n.custom, r: n.region, t: Math.floor((n.at || 0) / 1000).toString(36)}});
 }
-// 이 PC 값과 기록 값 가운데 쓸 것: {use, from: 'local'|'remote'|'same', push}. push 면 이 PC 값을 기록에 써야 한다.
+// 이 PC에서 아직 올리지 않은 변경(dirty: 바꾼 칸만 + at)을 기록 값 위에 얹는다. 안 바꾼 칸은 기록(없으면 이 PC) 값을 둔다.
+// 키가 없는 새 PC가 지역만 바꿔도 다른 PC의 키를 지우지 않게 하려는 것. at 은 기록보다 늦게(PC 시계가 느려도 이기게) 잡는다.
+export const POLICY_SYNC_FIELDS = ['dataGo', 'assembly', 'custom', 'region'];
+export function policySyncOverlay(base, dirty) {
+  const b = policySyncNorm(base), d = dirty && typeof dirty === 'object' ? dirty : {};
+  const patch = {};
+  for (const f of POLICY_SYNC_FIELDS) if (Object.prototype.hasOwnProperty.call(d, f)) patch[f] = d[f];
+  const n = policySyncNorm({...b, ...patch});
+  n.at = Math.max(Number(d.at) || 0, b.at + 1);
+  return n;
+}
+export const policySyncDirty = d => !!(d && typeof d === 'object' && POLICY_SYNC_FIELDS.some(f => Object.prototype.hasOwnProperty.call(d, f)));
+// 이 PC 값과 기록 값 가운데 쓸 것(올리지 않은 변경이 없을 때): {use, from: 'local'|'remote'|'same', push}. push 면 이 PC 값을 기록에 써야 한다.
 export function policySyncPick(local, remote) {
   const l = policySyncNorm(local), r = remote ? policySyncNorm(remote) : null;
   const same = r && l.dataGo === r.dataGo && l.assembly === r.assembly && l.region === r.region && l.custom.join(' ') === r.custom.join(' ');

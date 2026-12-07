@@ -19,10 +19,13 @@
     p.custom = n.custom.length ? R.policyCustomTopic(n.custom.join(' ')) : null;
     if (p.topic === 'custom' && !p.custom) p.topic = 'youth';
   }
-  // 이 PC에서 바꿀 때: 저장하고 기록에 올릴 차례를 잡는다.
+  // 이 PC에서 바꿀 때: 저장하고, 바꾼 칸만 '올릴 변경'(policySyncDirty)에 모아 기록에 올릴 차례를 잡는다.
+  // 올릴 때는 새로 읽은 기록 위에 바꾼 칸만 얹으므로, 키가 없는 PC가 지역만 바꿔도 다른 PC의 키가 지워지지 않는다.
+  const polDirty = () => store.get('policySyncDirty', {}) || {};
   function policyLocalChange(patch) {
-    const n = {...polLocal(), ...patch, at: Date.now()};
-    if (!store.set('policyKeys', R.policySyncNorm(n))) return false;
+    const at = Date.now();
+    if (!store.set('policyKeys', R.policySyncNorm({...polLocal(), ...patch, at}))) return false;
+    store.set('policySyncDirty', {...polDirty(), ...patch, at});
     polSyncSchedule();
     return true;
   }
@@ -42,10 +45,12 @@
   function policySyncIngest(all, complete = true) {
     const recs = polRecs(all), s = polSyncState();
     if (!recs.length && !complete) return;
-    const pick = R.policySyncPick(polLocal(), R.policySyncRead(recs));
+    const remote = R.policySyncRead(recs), dirty = polDirty();
     s.last = Date.now();
+    if (R.policySyncDirty(dirty)) { polTake(R.policySyncOverlay(remote || polLocal(), dirty)); polSyncSchedule(); return; } // 다른 PC 값 위에 이 PC가 바꾼 칸만
+    const pick = R.policySyncPick(polLocal(), remote);
     if (pick.from === 'remote') polTake(pick.use);
-    if (pick.push || recs.length > 1) polSyncSchedule();
+    if (pick.push || recs.length > 1 || recs.some(x => !x.done)) polSyncSchedule();
   }
   // 정책 동향을 열었는데 최근 10분 안에 기록을 읽지 않았으면 한 번 읽는다(할 일 목록을 아직 안 읽은 PC).
   async function policySyncPull() {
@@ -68,10 +73,13 @@
         if (owner !== currentKey) return;
         const recs = polRecs(fr.todos.filter(x => Number(x.todoLevel) <= 1).map(polNorm));
         if (!recs.length && fr.complete === false) throw new Error('ToDo 목록을 다 읽지 못해 정책 동향 설정 기록을 찾지 못했습니다');
-        const pick = R.policySyncPick(polLocal(), R.policySyncRead(recs));
-        if (pick.from === 'remote') { polTake(pick.use); }
-        else if (pick.push || recs.length > 1) {
-          const c = R.policySyncCompose(pick.use);
+        const remote = R.policySyncRead(recs), dirty = polDirty(), hasDirty = R.policySyncDirty(dirty);
+        const pick = hasDirty ? {use: R.policySyncOverlay(remote || polLocal(), dirty), from: 'local', push: true} : R.policySyncPick(polLocal(), remote);
+        if (pick.from === 'remote') polTake(pick.use);
+        const write = pick.from === 'local' && pick.push;
+        if (write || recs.length > 1 || recs.some(x => !x.done)) {
+          const target = write ? pick.use : remote;
+          const c = R.policySyncCompose(target);
           if (!c.ok) throw new Error('정책 동향 설정이 너무 길어 저장하지 못했습니다');
           try {
             if (!recs.length) {
@@ -79,10 +87,12 @@
               try { await GW.todoSetDone(r.id, true); } catch (e) { logError('policy.sync', e.message); } // 완료로 두어 진행 목록·D-day에 보이지 않게
             } else {
               const keep = recs.reduce((a, b) => (R.policySyncRead([b]) || {at: 0}).at > (R.policySyncRead([a]) || {at: 0}).at ? b : a);
-              if (c.text !== String(keep.contents || '').replace(/\r\n/g, '\n')) await GW.todoUpdate(keep.id, {contents: c.text}, {base: keep.contents});
+              if (write && c.text !== String(keep.contents || '').replace(/\r\n/g, '\n')) await GW.todoUpdate(keep.id, {contents: c.text}, {base: keep.contents});
+              if (!keep.done) await GW.todoSetDone(keep.id, true).catch(e => logError('policy.sync', e.message)); // 지난번에 완료 표시를 못 했으면 다시
               for (const x of recs.filter(x => x !== keep)) await GW.todoDelete(x.id).catch(e => logError('policy.sync', e.message)); // 두 PC가 동시에 만든 기록은 하나로
             }
           } catch (e) { if (e && e.code === 'CONFLICT' && i < 2) continue; throw e; }
+          if (write) { store.set('policyKeys', target); const d2 = polDirty(); if (Number(d2.at) === Number(dirty.at)) store.del('policySyncDirty'); } // 올린 뒤 더 바꾼 것이 없을 때만 비운다
         }
         s.at = Date.now(); s.last = s.at; s.err = '';
         if (S.view === 'policy') renderMain();

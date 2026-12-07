@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {POLICY_TOPICS, policyCustomTopic, policyTopic, policyKeyClean, policyKeyMask, policyLawParse, policyBillsParse, policyMerge, policyMonths, policyMonthly, policyRise, policyRecentCount, policyRegionRows, POLICY_SYNC_TITLE, policySyncIsRecord, policySyncNorm, policySyncRead, policySyncCompose, policySyncPick, POLICY_AGES, policyAgeSum, policyPopLegal, policyOdMonths, policyPopChange, policyLawUrl, policyBillUrl, policyFresh, policyBriefText, policyDateText} from '../src/live/policy-model.mjs';
+import {POLICY_TOPICS, policyCustomTopic, policyTopic, policyKeyClean, policyKeyMask, policyLawParse, policyBillsParse, policyMerge, policyMonths, policyMonthly, policyRise, policyRecentCount, policyRegionRows, POLICY_SYNC_TITLE, policySyncOverlay, policySyncDirty, policySyncIsRecord, policySyncNorm, policySyncRead, policySyncCompose, policySyncPick, POLICY_AGES, policyAgeSum, policyPopLegal, policyOdMonths, policyPopChange, policyLawUrl, policyBillUrl, policyFresh, policyBriefText, policyDateText} from '../src/live/policy-model.mjs';
 
 // 아래 응답은 형식만 실제와 같고 내용은 지어낸 것이다.
 const ORDIN_XML = `<?xml version="1.0" encoding="UTF-8"?><OrdinSearch><target>ordin</target><totalCnt>3</totalCnt><resultCode>00</resultCode><resultMsg>success</resultMsg>
@@ -148,4 +148,21 @@ test('다른 PC와 맞추기: 기록 읽기·쓰기, 나중에 고친 쪽이 이
   // 기록 둘이면 나중 것
   const old = tdFromGw({todoSeq: '3', todoName: POLICY_SYNC_TITLE, contents: policySyncCompose({dataGo: K2, at: 1700000000000}).text, todoStatus: '2'});
   assert.equal(policySyncRead([old, rec]).dataGo, K1);
+});
+
+test('다른 PC와 맞추기: 바꾼 칸만 기록 위에 얹는다(키 없는 PC가 지역만 바꿔도 키를 지우지 않음)', () => {
+  const K1 = 'AbCdEfGh12345678ijklMNOP+/qrstu==', K2 = 'd74b52f3a3d340969a16879df76c1496';
+  const remote = {dataGo: K1, assembly: K2, custom: ['돌봄'], region: 'bucheon', at: 2000};
+  // 새 PC: 키 없음, 지역만 바꿈
+  const o1 = policySyncOverlay(remote, {region: 'gyeonggi', at: 1500});
+  assert.deepEqual([o1.dataGo, o1.assembly, o1.custom, o1.region], [K1, K2, ['돌봄'], 'gyeonggi']);
+  assert.equal(o1.at, 2001); // PC 시계가 늦어도 기록보다 나중으로
+  // 키를 일부러 뺀 것은 빈 값으로 올라간다
+  const o2 = policySyncOverlay(remote, {assembly: '', at: 3000});
+  assert.deepEqual([o2.dataGo, o2.assembly, o2.at], [K1, '', 3000]);
+  // 기록이 없으면 이 PC 값 위에
+  assert.equal(policySyncOverlay({dataGo: K1, at: 1}, {region: 'bucheon', at: 5}).dataGo, K1);
+  assert.equal(policySyncDirty({at: 5}), false);
+  assert.equal(policySyncDirty({region: 'bucheon', at: 5}), true);
+  assert.equal(policySyncDirty(null), false);
 });
