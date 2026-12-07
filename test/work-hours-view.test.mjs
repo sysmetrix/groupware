@@ -37,3 +37,15 @@ test('주를 펼치면 일별 칸이 나오고 표 보기에서는 이름 칸이
   assert.match(t, /연장근무 3h/);
   assert.match(run('card', {'11/2~11/8': true}).html, /근무일대체/);
 });
+
+test('소정근로 칸에 줄어든 까닭(data-why)과 그 주 공휴일 이름을 보인다', () => {
+  for (const view of ['card', 'table']) {
+    const {ctx} = run(view, {'11/2~11/8': true});
+    ctx.S.raw.data.schedule = {holidays: [{date: '20261103', title: '재단 설립 기념일'}]};
+    const h = ctx.view('202611');
+    assert.match(h, /<small class="wh-hol">11\/3 재단 설립 기념일<\/small>/);
+    assert.match(h, /data-why="소정근로 \d+시간 = 평일 5일 × 8시간\(40시간\) − \d+시간\n[^"]*11\/3\(화\) 재단 설립 기념일\(공휴일\) −8시간/);
+    assert.match(h, /<span class="wh-hn">재단 설립 기념일<\/span>/);
+    assert.match(h, /<div class="wh-why-pop" role="tooltip" hidden><\/div>/);
+  }
+});
