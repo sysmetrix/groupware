@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const board = readFileSync(new URL('../src/live/wc/todo/board.js', import.meta.url), 'utf8');
 const actions = readFileSync(new URL('../src/live/wc/todo/actions.js', import.meta.url), 'utf8');
 const parser = board.match(/  const parseDue = v => \{[\s\S]*?\n  \};/)[0];
-const input = board.match(/  addTodoFromInput = function \(\) \{[\s\S]*?\n  \};/)[0];
+const input = board.match(/  addTodoFromInput = (?:async )?function \(\) \{[\s\S]*?\n  \};/)[0];
 const edit = actions.match(/  HOME_ACTS\.todoEdit = [^\n]+/)[0];
 function setup() {
   const calls = []; const title = {value:' 업무 '}; const due = {value:'', focus: () => calls.push('focus')};

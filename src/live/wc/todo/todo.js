@@ -6,8 +6,10 @@
 
   const TD = {list: null, at: '', busy: null, err: '', sel: '', filter: 'open', q: '', saving: false, seq: 0, lastLoad: 0, dirty: false, complete: true, notice: '', view: 'list', sort: 'smart', imp: 'all', doneSpan: 'month'};
   // 보기·정렬·중요도 거르기는 이 PC에 기억한다(그룹웨어 화면의 필터 기억과 같은 방식)
-  try { const p = typeof store === 'object' ? store.get('tdPrefs', null) : null; if (p && typeof p === 'object') for (const k of ['view', 'sort', 'imp', 'doneSpan']) if (typeof p[k] === 'string') TD[k] = p[k]; } catch {}
-  const todoPrefsSave = () => { try { store.set('tdPrefs', {view: TD.view, sort: TD.sort, imp: TD.imp, doneSpan: TD.doneSpan}); } catch {} };
+  try { const p = typeof store === 'object' ? store.get('tdPrefs', null) : null; if (p && typeof p === 'object') for (const k of ['view', 'sort', 'imp', 'doneSpan', 'src']) if (typeof p[k] === 'string') TD[k] = p[k]; } catch {}
+  const todoPrefsSave = () => { try { store.set('tdPrefs', {view: TD.view, sort: TD.sort, imp: TD.imp, doneSpan: TD.doneSpan, src: TD.src || 'all'}); } catch {} };
+  // 할 일 화면의 '전체·그룹웨어' 선택은 다음에 열 때도 이어 간다(검색어·거르기는 숨은 조건이 되므로 기억하지 않는다).
+  function todoSrcRemember(src) { TD.src = src === 'gw' ? 'gw' : 'all'; todoPrefsSave(); }
   const todoGwOk = () => !!(typeof GW === 'object' && GW && typeof GW.todoList === 'function' && typeof R === 'object' && typeof R.tdFromGw === 'function');
   const todoIsGwId = id => /^td\d+$/.test(String(id || ''));
   // 예전 버전에서 이 PC에만 저장한 할 일(그룹웨어 ToDo로 옮기기 전)
@@ -267,7 +269,7 @@
     ].filter(Boolean).join('');
     const chk = t.canProgress ? `<button type="button" class="td-chk" data-act="tdToggle" data-id="${esc(t.id)}" aria-pressed="${t.done}" aria-label="${esc(t.title)} ${t.done ? '끝냄 취소' : '끝냄으로 표시'}">${t.done ? ic('check') : ''}</button>` : `<span class="td-chk ro${t.done ? ' is-checked' : ''}" role="img" aria-label="${t.done ? '완료' : '미완료'} · 변경할 수 없음">${t.done ? ic('check') : ''}</span>`;
     const pick = opts && opts.pick === true ? `<input class="ck" type="checkbox" data-act="multi" data-k="td:${esc(t.id)}" ${S.multi.has('td:' + t.id) ? 'checked' : ''} aria-label="${esc(t.title)} 선택" title="여러 건 선택">` : '';
-    const later = typeof todoCanLater === 'function' && todoCanLater(t) ? `<span class="td-qa"><button type="button" class="btn sm ghost" data-act="tdLater" data-id="${esc(t.id)}" title="기한을 내일로 미룹니다" aria-label="${esc(t.title)} 기한을 내일로 미루기">내일로</button></span>` : '';
+    const later = typeof todoCanLater === 'function' && todoCanLater(t) ? `<span class="td-qa"><button type="button" class="btn sm ghost" data-act="tdLater" data-id="${esc(t.id)}" aria-label="${esc(t.title)} 기한을 내일로 미루기">내일로</button></span>` : '';
     const expanded = !!TD.expanded?.[t.id], panelId = `td-tree-${esc(t.id)}`;
     const toggle = cl.length ? `<button type="button" class="btn sm td-expand" data-act="tdExpand" data-id="${esc(t.id)}" aria-expanded="${expanded}" aria-controls="${panelId}" aria-label="${esc(t.title)} 체크리스트: ${cl.length}개 중 ${cd}개 완료"><span class="td-expand-label">체크리스트</span><span class="td-expand-count">${cd}/${cl.length}</span><span class="td-expand-chevron"></span></button>` : '';
     const items = cl.length ? `<div class="td-tree" id="${panelId}"${expanded ? '' : ' hidden'}><p class="td-tree-hint">체크하면 그룹웨어에 바로 저장됩니다.</p><ul class="td-tree-list" role="list" aria-label="하위 항목">${cl.map(c => todoChecklistItem(t, c, {inList: true})).join('')}</ul></div>` : '';

@@ -50,7 +50,7 @@ test('내일로: 하나라도 실패하면 성공으로 말하지 않고, 모두
   c.S.multi = new Set(['td:td2']); c.HOME_ACTS.batchTdLater(); await new Promise(setImmediate); await new Promise(setImmediate);
   assert.equal(c.S.undo.length, 1); assert.equal(c.toasts.at(-1)[1], '저장하지 못했습니다');
   const d = setup([todo('td9', {due: '2026-12-30'})]); d.S.multi = new Set(['td:td9']); d.HOME_ACTS.batchTdLater();
-  assert.match(d.toasts.at(-1)[1], /내일로 미룰 수 있는 개인 할 일이 없습니다/); assert.equal(d.S.multi.size, 1);
+  assert.match(d.toasts.at(-1)[1], /내일로 미룰 수 있는 할 일이 없습니다/); assert.equal(d.S.multi.size, 1);
 });
 
 test('일괄 끝냄: 건수와 실패를 세고, 반복 ToDo는 되돌리기에서 뺀다. 그룹웨어 일괄 처리는 개인 선택을 쓰지 않는다', async () => {
