@@ -258,6 +258,11 @@
     add(ME.erp, workday(-6, -1), '연차', '휴가'); add('26003', workday(-1, -1), '연장근무', '정상', {appStart: '1800', appEnd: '2000', otMin: 120});
     return rows.sort((p, q) => p.date.localeCompare(q.date) || p.name.localeCompare(q.name, 'ko'));
   }
+  // v1.84: 홈 하루 띠의 다른 달 보기. 둘러보기에서는 같은 지어낸 일정 중 그 기간에 드는 것만 돌려준다.
+  async function scheduleRange({from, to} = {}) {
+    const sc = schedule(), f = String(from || ''), e = String(to || from || '');
+    return {...sc, start: f, end: e, events: sc.events.filter(x => String(x.start).slice(0, 8) <= e && String(x.end || x.start).slice(0, 8) >= f)};
+  }
   async function teamPlanned() {
     await wait();
     let sq = 0;
@@ -356,7 +361,7 @@
       return {from: f, to: t, state: 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at: new Date().toISOString()};
     },
     attendanceDays: async ({from, to} = {}) => { await wait(); const f = from || day(0).slice(0, 6) + '01'; return attendanceRows(f, to || day(0)); },
-    teamAttendance, teamPlanned,
+    teamAttendance, teamPlanned, scheduleRange,
     resourceList: async () => { await wait(); return RES.map(r => ({...r})); },
     resourceBookings,
     // v1.26 나의예약현황: 승인 대기·승인 완료·반려·취소가 섞인 지어낸 내 예약(새로 한 예약은 승인 대기로 더해진다)

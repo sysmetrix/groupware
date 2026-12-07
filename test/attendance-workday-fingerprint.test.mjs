@@ -71,7 +71,9 @@ test('실시간 표시: 30초 주기로 하루 띠·근태 줄·오늘 근태를
   assert.match(hv, /<div id="hmRailBox">\$\{homeRailHtml\(d, dayInfo\)\}<\/div>/);
   assert.match(hv, /data-live="att"/);
   assert.match(hv, /!\(a && box\.contains\(a\)\)/, '키보드 포커스가 띠 안에 있으면 그 주기는 건너뛴다');
-  assert.match(read('wc/core/motion.js'), /if \(typeof homeLiveTick === 'function'\) homeLiveTick\(\);/);
+  // v1.84: 바늘은 1초마다(초까지), 글자는 30번째 틱마다 homeLiveTick으로 다시 센다.
+  assert.match(read('wc/core/motion.js'), /if \(\+\+motionTicks % 30 === 0 && typeof homeLiveTick === 'function'\) homeLiveTick\(\);/);
+  assert.match(read('wc/core/motion.js'), /setInterval\(motionNeedle, 1000\)/);
 });
 
 test('홈 대화 칸: 늘어나는 상자 안에서 눌려 사라지지 않게 높이를 준다', () => {

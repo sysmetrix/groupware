@@ -77,18 +77,26 @@
   motionShellObs.observe(wcEl, {attributes: true, attributeFilter: ['class']});
 
   // 하루 띠의 바늘: 30초마다 지금 시각으로 옮긴다(홈을 다시 그리지 않는다). 글자 시각은 homeLiveTick이 맡는다.
+  // v1.84: 바늘은 1초마다 초까지 움직인다(HH:MM:SS). 다음 일정·퇴근까지·출근 후 시간 글자는 지금처럼 30초마다 homeLiveTick이 센다.
+  let motionTicks = 0;
   function motionNeedle() {
-    if (typeof homeLiveTick === 'function') homeLiveTick(); // v1.25: 다음 일정·퇴근까지·출근 후 시간도 같은 주기로 다시 센다
+    if (++motionTicks % 30 === 0 && typeof homeLiveTick === 'function') homeLiveTick();
+    if (document.hidden) return;
     const now = $('#drNow'), past = $('#drPast');
     if (!now || typeof R.homeDayRail !== 'function' || typeof homeNowMin !== 'function') return;
-    // v1.82: 띠가 근무 시간·시간외에 따라 8~19시가 아닐 수 있어, 그려 둔 띠의 시작·끝 시각으로 바늘 자리를 센다.
     const rail = $('#dayRail'), sh = rail ? Number(rail.dataset.sh) : NaN, eh = rail ? Number(rail.dataset.eh) : NaN;
     const n = R.homeDayRail([], Number.isFinite(sh) && Number.isFinite(eh) ? {nowMin: homeNowMin(), startH: sh, endH: eh} : {nowMin: homeNowMin()}).now;
     if (!n.inRange) { now.remove(); return; }
-    now.style.left = n.left + '%';
+    const k = new Date(Date.now() + 9 * 3600000), sec = k.getUTCSeconds();
+    // 초까지 반영한 자리(분 단위 계산에 초만큼 더한다). 띠 끝을 넘지 않게 자른다.
+    const span = Number.isFinite(sh) && Number.isFinite(eh) && eh > sh ? (eh - sh) * 60 : 660;
+    const left = Math.min(100, n.left + (sec / 60) / span * 100).toFixed(3) + '%';
+    now.style.left = left;
     now.className = 'dr-now' + (n.edge ? ' dr-edge-' + n.edge : '');
-    const b = now.querySelector('b'); if (b && b.textContent !== n.label) b.textContent = n.label;
-    if (past) past.style.width = n.left + '%';
+    const hm = now.querySelector('.dr-hm'), ss = now.querySelector('.dr-ss'), b = now.querySelector('b');
+    if (hm && ss) { if (hm.textContent !== n.label) hm.textContent = n.label; ss.textContent = ':' + String(sec).padStart(2, '0'); }
+    else if (b && b.textContent !== n.label) b.textContent = n.label;
+    if (past) past.style.width = left;
   }
-  const motionTimer = setInterval(motionNeedle, 30000);
+  const motionTimer = setInterval(motionNeedle, 1000);
   function motionStop() { clearInterval(motionTimer); motionMainObs.disconnect(); motionShellObs.disconnect(); Object.values(motionFlags).forEach(clearTimeout); }
