@@ -156,7 +156,7 @@
 <button class="hb icon" data-act="menuBell" id="bell" title="통합알림" aria-label="통합알림" aria-haspopup="dialog" aria-expanded="false">${ic('bell')}</button>
 <button class="hb icon" data-act="menuView" title="더 보기: 화면 모드·글자 크기·사용법·작업 내역·업데이트 내역" aria-label="더 보기" aria-haspopup="menu">${ic('more')}</button>
 <button class="hb back" data-act="close" aria-label="그룹웨어로 돌아가기" title="GW 비서를 접고 원래 그룹웨어 화면으로 (화면 오른쪽 아래 'GW 비서' 버튼이나 Alt+G로 다시 열기)">${ic('back')}그룹웨어로 돌아가기</button></header>
-<div class="band" id="band" role="status" aria-live="polite"></div><div class="vh" id="srAnnounce" role="status" aria-live="polite"></div><nav id="nav" aria-label="GW 비서 메뉴"></nav><main id="main" tabindex="-1"></main><div class="split" id="split" role="separator" tabindex="0" aria-orientation="vertical" aria-label="화면 분할 너비 조절" aria-valuemin="360" aria-valuemax="1200" aria-valuenow="560" title="끌거나 좌우 방향키로 오른쪽 창 너비 조절"></div><aside id="pane" aria-label="선택한 항목"></aside><div id="overlay"></div><div id="dpLayer"></div></div>`;
+<div class="band" id="band" role="status" aria-live="polite"></div><div class="vh" id="srAnnounce" role="status" aria-live="polite"></div><nav id="nav" aria-label="GW 비서 메뉴"></nav><main id="main" tabindex="-1"></main><aside id="pane" role="dialog" aria-modal="true" aria-labelledby="paneName" hidden data-stop="1"></aside><div id="overlay"></div><div id="dpLayer"></div></div>`;
   const $ = sel => root.querySelector(sel);
   const wcEl = $('#wc');
   // v1.78.1: 같은 내용이면 다시 그리지 않는다. 자동 새로고침·탭 복귀·창 크기 변경 때 화면 전체가 깜빡이던 것을 막는다. 새로 그렸으면 true.
@@ -177,9 +177,6 @@
     { const dn = S.settings.density === 'compact' ? 'c' : ''; if (wcEl.dataset.dn !== dn) wcEl.dataset.dn = dn; }
     { const nt = wcEl.querySelector('#navTg'); if (nt) { attrSet(nt, 'aria-pressed', String(!!S.settings.navMini)); attrSet(nt, 'aria-expanded', String(!S.settings.navMini && window.innerWidth > 640)); } }
     { const tb = wcEl.querySelector('#themeBtn'); if (tb) { htmlSet(tb, ic(S.settings.theme === 'dark' ? 'sun' : 'moon')); const tt = (S.settings.theme === 'dark' ? '라이트 모드로' : '다크 모드로') + ' 전환 (Shift+D)'; if (tb.title !== tt) tb.title = tt; } }
-    const pw = Math.max(360, Math.min(window.innerWidth * 0.75, S.settings.paneWidth));
-    if (wcEl.style.getPropertyValue('--paneW') !== `${pw}px`) wcEl.style.setProperty('--paneW', `${pw}px`);
-    attrSet($('#split'), 'aria-valuenow', String(Math.round(pw)));
   };
   applyLook();
 

@@ -207,6 +207,7 @@
     else if (focused) nav.querySelector(focused.dataset.v ? `a[data-v="${focused.dataset.v}"]` : '.navver')?.focus({preventScroll: true});
   }
   function renderMain() {
+    rememberPaneOpener();
     const el = $('#main');
     if (!S.a) { el.innerHTML = S.error && S.error !== 'SESSION' ? `<div class="empty"><div class="ill">${ic('alert')}</div><b>자료를 읽지 못했습니다</b>${esc(S.error)}<div class="acts" style="justify-content:center"><button class="btn primary" data-act="refresh">다시 시도</button></div></div>` : `<div class="pgh"><h1>그룹웨어 자료를 읽는 중입니다</h1><span class="spin"></span></div><div class="list">${'<div class="sk row"></div>'.repeat(6)}</div>`; return; }
     const scroll = el.scrollTop;

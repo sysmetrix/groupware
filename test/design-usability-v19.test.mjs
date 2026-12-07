@@ -71,11 +71,12 @@ test('v1.9.1 검수: 근태 칸은 그룹웨어 판정 대신 지문 기록 유�
   assert.match(cal, /wait: \['예정', '아직 진행 전'\]/);
   assert.match(read('wc/work/approval-mail.js'), /<div class="nowrap">\$\{esc\(r\.name\)\} <span class="muted"[^>]*>· \$\{r\.of\}건 중 \$\{r\.count\}건<\/span>/);
 });
-test('v1.10.0: 글자 크기 설정은 화면 전체 배율로, 분할창 끌기는 배율을 나눠 계산', () => {
+test('글자 크기 설정은 화면 전체 배율로, 상세 팝업은 배율을 적용한 컨테이너를 넘지 않는다', () => {
   const css = read('wc.css');
   assert.match(css, /\.wc\[data-fs="xl"\]\{zoom:1\.28\}/);
   assert.match(css, /\.wc\[data-fs\]\{--fs:14px\}/);
-  assert.match(handlerSource(), /getComputedStyle\(wcEl\)\.zoom\) \|\| 1;[^\n]*\/ z\)\)/);
+  assert.match(css, /\.wc>#pane\{[^}]*width:min\(760px,calc\(100% - 48px\)\)[^}]*max-height:calc\(100% - 48px\)/);
+  assert.doesNotMatch(read('wc/core/shell.js'), /id="split"/);
 });
 
 test('v1.10.0: 메뉴로 화면을 바꾸면 포커스를 같은 메뉴에 돌려주고 화면 이름을 읽어 준다', () => {
@@ -190,7 +191,8 @@ test('v1.14.0 실업무 흐름: 주간 실적 묶기, 메일 쓰기 넓게, 시�
   assert.deepEqual(chatParseRange('오전 10시부터 12시'), {start: '10:00', end: '12:00'});
   assert.deepEqual(chatParseRange('9시부터 6시'), {start: '09:00', end: '18:00'});
   const pane = (read('wc/work/detail-pane.js') + read('wc/work/mail-compose.js'));
-  assert.match(pane, /isMailCompose\(url\) && typeof innerWidth === 'number' && innerWidth < 1600/);
+  assert.match(pane, /S\.pane\.url = url; S\.pane\.extract = null;\s*S\.pane\.expanded = true;/);
+  assert.match(read('wc.css'), /#pane\[data-mode="workspace"\]\{width:calc\(100% - 24px\)/);
   assert.match(pane, /function fitFrameWidth\(f, u\)/);
   assert.match(pane, /if \(injected && typeof markPaneDirty === 'function'\)/);
   assert.match(read('wc/chat/precise.js'), /그날 내 신청이 있습니다/);

@@ -157,7 +157,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   function todoRerenderEditor() { const ed = $('#tdEd'); if (ed) { const active = root.activeElement, id = ed.contains(active) && active.id; ed.innerHTML = todoEditorHtml(); if (id) (root.getElementById(id) || ed).focus(); } }
   let todoReturnFocus = null, todoMainObserver = null;
   function todoSetBackgroundInert(on) {
-    for (const el of root.querySelectorAll('#wc > header, #wc > nav, #wc > main, #wc > #split, #wc > #pane, #wc > #band')) el.inert = on;
+    for (const el of root.querySelectorAll('#wc > header, #wc > nav, #wc > main, #wc > #pane, #wc > #band')) el.inert = on || (el.id !== 'pane' && !!$('#pane:not([hidden])'));
   }
   function todoCleanupWorkspace() {
     root.querySelector('#wc > .td-workspace')?.remove(); todoSetBackgroundInert(false);

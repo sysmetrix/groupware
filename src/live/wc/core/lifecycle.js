@@ -18,7 +18,8 @@
     if (!backArmed || !S.open) return;
     backArmed = false;
     if (S.helpOpen || S.paletteOpen || S.menuOpen) { closeOverlay(); armBack(); return; }
-    if (S.focus || S.pane.url || S.sel) { if (S.focus) stopFocus(); else if (leavePane()) { S.sel = null; S.pane.url = ''; S.pane.expanded = false; render(); } armBack(); return; }
+    if (S.pane.previewBack || (!S.focus && S.pane.url)) { returnFromOriginalScreen(); armBack(); return; }
+    if (S.focus || S.sel) { if (S.focus) stopFocus(); else { S.sel = null; render(); } armBack(); return; }
     if (S.view !== 'home') { armBack(); go('home'); return; }
     if (S.pane.dirty && !leavePane()) { armBack(); return; }
     close();

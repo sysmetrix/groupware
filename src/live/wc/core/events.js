@@ -152,26 +152,6 @@
     else if (z.dataset.dropDate && id.startsWith('todo:') && /^td\d+$/.test(id.slice(5)) && typeof todoSave === 'function') { const due = z.dataset.dropDate; delete S.plan[id]; todoSave(id.slice(5), {due}).then(r => toast(r.ok ? `기한을 ${due.slice(5)}로 바꿨습니다(그룹웨어 ToDo).` : r.text)); }
     else if (z.dataset.dropDate && id.startsWith('todo:')) { const t = S.todos.find(x => `todo:${x.id}` === id); if (t) { pushUndo('기한 변경'); t.due = z.dataset.dropDate; delete S.plan[id]; saveLocal(); renderMain(); toastUndo(`기한을 ${t.due.slice(5)}로 바꿨습니다.`); } }
   });
-  // Resizable pane (pointer + keyboard).
-  const split = $('#split');
-  split.addEventListener('pointerdown', e => {
-    e.preventDefault(); split.classList.add('drag');
-    try { split.setPointerCapture(e.pointerId); } catch {}
-    const shield = document.createElement('div'); shield.style.cssText = 'position:fixed;inset:0;z-index:2147483647;cursor:col-resize'; document.body.append(shield);
-    const move = ev => { const z = parseFloat(getComputedStyle(wcEl).zoom) || 1; S.settings.paneWidth = Math.round(Math.max(360, Math.min(window.innerWidth * 0.75, window.innerWidth - ev.clientX) / z)); applyLook(); };
-    const up = () => { split.classList.remove('drag'); shield.remove(); document.removeEventListener('pointermove', move, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', up, true); saveLocal(); };
-    document.addEventListener('pointermove', move, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
-  });
-  split.addEventListener('keydown', e => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-    e.preventDefault();
-    const cur = S.settings.paneWidth || 560, max = Math.max(360, Math.round(window.innerWidth * 0.75));
-    if (e.key === 'ArrowLeft') S.settings.paneWidth = Math.min(max, cur + 24);
-    else if (e.key === 'ArrowRight') S.settings.paneWidth = Math.max(360, cur - 24);
-    else if (e.key === 'Home') S.settings.paneWidth = 360;
-    else if (e.key === 'End') S.settings.paneWidth = max;
-    applyLook(); saveLocal();
-  });
 
   let toastTimer = null;
   // v1.50: 실패·중단을 알리는 문구(R.toastKind)는 오래 남기고(10초, 닫기 버튼) 색을 달리하며 화면 읽기 프로그램에 바로 알린다.

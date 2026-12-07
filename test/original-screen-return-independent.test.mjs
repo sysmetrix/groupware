@@ -46,7 +46,8 @@ test('declining unread prompt does not clear preview or dirty state', () => {
 });
 test('explicit event and wrapping header remain available on narrow layouts', () => {
  assert.match(events,/(?:case 'returnOriginalScreen':|HOME_ACTS\.returnOriginalScreen = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) returnFromOriginalScreen\(\); (?:break;|\};)/);
- assert.match(detail,/class="top" style="flex-wrap:wrap"/);
+ const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8');
+ assert.match(css, /#pane \.top\{[^}]*flex-wrap:wrap/);
  assert.match(detail,/data-act="returnOriginalScreen"/);
  assert.match(detail,/!S\.pane\.previewBack \? `\<button/);
 });

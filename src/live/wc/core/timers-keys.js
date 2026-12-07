@@ -28,7 +28,7 @@
   }
   const pendingTimer = setInterval(autoApplyPending, 1000);
   const onDocKey = e => {
-    if (e.altKey && e.code === 'KeyG') { e.preventDefault(); e.stopPropagation(); S.open ? close() : open(); return; }
+    if (e.altKey && e.code === 'KeyG') { e.preventDefault(); e.stopPropagation(); if (!S.open) open(); else if (leavePane()) close(); return; }
     if (S.open) handleKey(e);
   };
   document.addEventListener('keydown', onDocKey, true);
@@ -57,9 +57,9 @@
     if (e.isComposing || e.keyCode === 229) return;
     if (typeof dpIsOpen === 'function' && dpIsOpen()) { dpKey(e); return; } // 날짜 달력이 열려 있으면 달력이 키를 먼저 받는다(57번 조각)
     if (e.key === 'Tab') {
-      const dialog = $('#overlay .modal .dlg, #overlay .menu');
+      const dialog = $('#overlay .modal .dlg, #overlay .menu') || $('#pane:not([hidden]):not([inert])');
       if (dialog) {
-        const candidates = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')].filter(x => x.getClientRects().length);
+        const candidates = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], iframe, summary, [tabindex]:not([tabindex="-1"])')].filter(x => x.getClientRects().length);
         // 라디오 그룹은 브라우저에서 선택된 항목 하나만 Tab 순서에 들어간다.
         const els = candidates.filter(x => x.type !== 'radio' || !x.name || x === (candidates.find(y => y.type === 'radio' && y.name === x.name && y.form === x.form && y.checked) || candidates.find(y => y.type === 'radio' && y.name === x.name && y.form === x.form)));
         if (els.length) { const i = els.indexOf(root.activeElement); if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === els.length - 1)) { e.preventDefault(); els[e.shiftKey ? els.length - 1 : 0].focus(); } }
@@ -77,8 +77,9 @@
       if (S.coach) { endCoach(); return; }
       if (S.paletteOpen || S.helpOpen || S.menuOpen) { closeOverlay(); return; }
       if (typing) { t.blur(); return; }
+      if (S.pane.previewBack) { e.preventDefault(); returnFromOriginalScreen(); return; }
       if (S.focus) { stopFocus(); return; }
-      if (S.pane.url) { returnFromOriginalScreen(); return; }
+      if (S.pane.url) { e.preventDefault(); returnFromOriginalScreen(); return; }
       if (S.sel) { S.sel = null; render(); return; }
       close(); return;
     }
@@ -123,7 +124,7 @@
       if (e.key === ' ' && t.tagName === 'A') { e.preventDefault(); t.click(); }
       return;
     }
-    if (S.paletteOpen || S.helpOpen) return; // 대화상자(AI·지급·기록기·명령 콘솔 등) 위에서는 전역 단축키를 쓰지 않는다
+    if (S.paletteOpen || S.helpOpen || (!S.focus && (S.sel || S.pane.url))) return; // 대화상자와 상세 창 위에서는 전역 단축키를 쓰지 않는다
     const c = e.code;
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
       if (c === 'KeyH') { e.preventDefault(); goHome(); return; }
