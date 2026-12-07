@@ -24,17 +24,28 @@
     const seen = new Set();
     return items.filter(i => i.ti && !seen.has(i.k) && seen.add(i.k) && (!s || `${i.ti} ${i.no || ''} ${i.sub || ''}`.toLowerCase().includes(s))).slice(0, 10);
   }
+  // v1.86 첨부 고치기: TD.edAdd(파일 선택으로 더할 파일), TD.edDrop([{sn, name, swap}] 뺄 기존 첨부와 그 자리에 올릴 고친 파일). 올릴 파일 묶음은 TD.edFiles 하나로 맞춘다.
   function todoFilesHint(t) {
-    const names = (TD.edFiles || []).map(f => f.name).join(', ');
-    return esc((t?.files ? '기존 첨부 ' + t.files + '개를 유지합니다. ' : '') + (names ? '추가 예정: ' + names : '여러 파일을 선택할 수 있습니다.') + ' 저장할 때 업로드합니다.');
+    const names = (TD.edAdd || []).map(f => f.name).join(', '), keep = Math.max(0, (t?.files || 0) - (TD.edDrop || []).length);
+    return esc((keep ? '기존 첨부 ' + keep + '개를 유지합니다. ' : '') + (names ? '추가 예정: ' + names : '여러 파일을 선택할 수 있습니다.') + ' 저장할 때 업로드합니다.');
   }
+  function todoFilesSync() { const all = [...(TD.edAdd || []), ...(TD.edDrop || []).filter(x => x.swap).map(x => x.swap)]; TD.edFiles = all.length ? all : null; }
+  function todoFilesReset() { TD.edFiles = null; TD.edAdd = null; TD.edDrop = null; }
   function todoExistingFilesHtml(t) {
     const f = TD.fileView;
     if (!f || f.id !== t.id || f.loading) return '<p class="muted td-hint">첨부 목록을 불러오는 중…</p>';
     if (f.error) return `<p class="err td-hint">첨부 목록을 확인하지 못했습니다.</p><button class="btn sm" data-act="openUrl" data-url="${esc(GW.todoLink ? GW.todoLink(t.id) : '')}" data-title="그룹웨어 ToDo">${ic('ext')}그룹웨어 원본에서 첨부 보기</button>`;
     const sz = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-    return f.files.map(x => `<button class="td-file-row" data-act="tdFileOpen" data-url="${esc(x.url)}" data-title="${esc(x.name)}">${ic('clip')}<span>${esc(x.name)}${x.size ? ` <small class="muted">${sz(x.size)}</small>` : ''}</span><span>열기 ↗</span></button>`).join('') || '<p class="muted td-hint">첨부파일이 없습니다.</p>';
+    const ro = !!t.readonly, busy = TD.saving ? ' disabled' : '';
+    const b = (act, x, n) => `<button class="btn sm ghost" data-act="${act}" data-sn="${esc(x.sn)}"${act === 'tdFileView' || act === 'tdFileDown' ? '' : busy}>${n}</button>`;
+    return f.files.map(x => {
+      const d = (TD.edDrop || []).find(y => y.sn === x.sn);
+      const note = d ? `<small class="td-fnote">${d.swap ? `저장하면 ‘${esc(d.swap.name)}’(으)로 바뀝니다` : '저장하면 빠집니다'}</small>` : '';
+      const acts = !x.sn ? `<button class="btn sm ghost" data-act="tdFileOpen" data-url="${esc(x.url)}" data-title="${esc(x.name)}">열기 ↗</button>` : b('tdFileView', x, '미리보기') + b('tdFileDown', x, '내려받기') + (ro ? '' : d ? b('tdFileKeep', x, '되돌리기') : b('tdFileSwap', x, '바꾸기') + b('tdFileDrop', x, '빼기'));
+      return `<div class="td-file-row${d ? ' off' : ''}">${ic('clip')}<span class="td-fn"><span>${esc(x.name)}${x.size ? ` <small class="muted">${sz(x.size)}</small>` : ''}</span>${note}</span><span class="td-fa">${acts}</span></div>`;
+    }).join('') || '<p class="muted td-hint">첨부파일이 없습니다.</p>';
   }
+  function todoFilesRefresh() { const t = todoFind(TD.sel), box = $('#tdeExistingFiles'), hint = $('#tdeFilesHint'); if (t && box) box.innerHTML = todoExistingFilesHtml(t); if (hint) hint.innerHTML = todoFilesHint(t); }
   function todoEditorHtml() {
     const isNew = TD.sel === 'new';
     const t = isNew ? (TD.draft || {title: '', due: '', important: false, memo: '', meta: {}, checklist: []}) : todoFind(TD.sel);
@@ -56,8 +67,8 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
 <label class="td-f" id="tdeRepM" ${repV === 'm' ? '' : 'hidden'}>매월 며칠<input class="inp" type="number" id="tdeMd" min="1" max="31" value="${rp && rp.f === 'm' && rp.md > 0 ? rp.md : ''}"></label>
 <p class="muted td-hint">반복 할 일은 끝냄으로 표시하면 다음 회차가 그룹웨어 ToDo에 생깁니다. 주말·휴일이면 앞 평일로 당깁니다.</p></details>
 <label class="td-f">투입공수 (시간)<input class="inp" id="tdeHours" inputmode="decimal" placeholder="예: 1.5" value="${esc(isNew ? '' : TD.hours?.id === t.id ? TD.hours.value : '')}" ${!isNew && TD.hours?.id !== t.id ? 'disabled' : ''}></label>
-<label class="td-f">메모<textarea class="inp td-memo" id="tdeMemo" rows="4">${esc(t.memo || '')}</textarea></label>
-<div class="td-sec td-attachments"><h3>첨부파일</h3><div id="tdeExistingFiles" aria-live="polite">${isNew ? '' : todoExistingFilesHtml(t)}</div><div class="td-file-picker"><label class="td-file-button" for="tdeFiles">${ic('clip')} 파일 선택</label><input type="file" aria-label="추가할 파일" multiple id="tdeFiles" ${TD.saving ? 'disabled' : ''}><p class="muted td-hint" id="tdeFilesHint" aria-live="polite">${todoFilesHint(t)}</p></div></div>
+<label class="td-f">메모<textarea class="inp td-memo" id="tdeMemo" rows="8" placeholder="줄을 바꿔 길게 써도 칸이 내용만큼 늘어납니다.">${esc(t.memo || '')}</textarea></label>
+<div class="td-sec td-attachments"><h3>첨부파일</h3><div id="tdeExistingFiles" aria-live="polite">${isNew ? '' : todoExistingFilesHtml(t)}</div><div class="td-file-picker"><label class="td-file-button" for="tdeFiles">${ic('clip')} 파일 선택</label><input type="file" aria-label="추가할 파일" multiple id="tdeFiles" ${TD.saving ? 'disabled' : ''}><input type="file" aria-hidden="true" id="tdeSwap" tabindex="-1"><p class="muted td-hint" id="tdeFilesHint" aria-live="polite">${todoFilesHint(t)}</p></div>${isNew ? '' : '<p class="muted td-hint">첨부를 고치려면 내려받아 한글·엑셀 등에서 고친 뒤 [바꾸기]로 고친 파일을 고르세요. 빼기·바꾸기는 저장할 때 그룹웨어에 반영됩니다.</p>'}</div>
 <div class="td-sec" id="tdeCl">${todoChecklistHtml(t, isNew)}</div>
 <details class="td-sec td-more" ${b && b.c ? 'open' : ''}><summary>예산 연결</summary>${opts.length ? `<label class="td-f">사업·세목<select class="inp" id="tdeBud"><option value="">연결 안 함</option>${opts.map(o => `<option value="${esc(o.v)}" ${o.v === bv ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label><div class="td-f2"><label class="td-f">집행 예정 금액(원)<input class="inp" id="tdeAmt" inputmode="numeric" value="${b && b.a ? won(b.a) : ''}" placeholder="예: 300,000"></label><div class="td-f">집행 예정일${todoDateField('tdeBudDate', (b && b.d) || '', '집행 예정일')}</div></div>${b && b.pd ? `<p class="muted">근거 계획서 ${esc(b.pd)}${b.pt ? ' · ' + esc(String(b.pt).slice(0, 40)) : ''}</p>` : ''}${b && Array.isArray(b.m) && b.m.length ? `<p class="muted">짝지은 결의 ${b.m.length}건 · ${won(b.m.reduce((s, x) => s + (Number(x.a) || 0), 0))}원${b.st === 'done' ? ' · 집행됨' : ''}</p>` : ''}<p class="muted td-hint">금액을 넣으면 예산 집행 화면의 '집행 계획' 예상 집행률에 더해집니다.</p>` : `<p class="muted">예산 집행 화면에서 내 관심 사업을 저장하면 여기서 세목을 고를 수 있습니다. ${(S.settings.budget || []).length ? '<span class="spin"></span> 세목을 불러오는 중…' : ''}</p>`}</details>
 <details class="td-sec td-more" ${ln.length ? 'open' : ''}><summary>문서·메일 연결</summary><div id="tdeLn">${todoLinksHtml(t)}</div></details>${!isNew && typeof todoCommentsHtml === 'function' ? todoCommentsHtml(t) : ''}
@@ -116,6 +127,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     const out = {title, due, start, importance: v('tdeImp') || '0', dday: !!($('#tdeDday') || {}).checked && !!due, memo: (($('#tdeMemo') || {}).value || '').replace(/\s+$/, ''), meta};
     if ($('#tdeHours') && !$('#tdeHours').disabled) { const hours = v('tdeHours'); if (hours && !/^\d{1,10}(?:\.\d{1,2})?$/.test(hours)) return {err: '투입공수는 0 이상의 숫자로 소수 둘째 자리까지 입력하세요.'}; out.manHour = hours && Number(hours) ? hours : ''; }
     if (TD.edFiles?.length) out.files = TD.edFiles;
+    if (TD.edDrop?.length) out.removeSns = TD.edDrop.map(x => x.sn);
     if ($('#tdeRate')) out.rate = Number(v('tdeRate')) || 0;
     return out;
   }
@@ -123,6 +135,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   function todoEditorDiff(t, f) {
     const out = {};
     if (f.files?.length) out.files = f.files;
+    if (f.removeSns?.length) out.removeSns = f.removeSns;
     if (f.title !== t.title) out.title = f.title;
     if (f.due !== (t.due || '')) out.due = f.due;
     if (f.start !== (t.start || t.due || '')) out.start = f.start;
@@ -148,7 +161,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     if (TD.sel === 'new') { r = await todoCreate({...f, checklist: (TD.draft && TD.draft.checklist) || []}); if (r.ok) { TD.sel = r.id; TD.draft = null; TD.editBase = todoFind(r.id) ? {...todoFind(r.id)} : null; if (r.remaining?.length) { TD.subRecovery = r.remaining; TD.subAddError = '일부 항목을 저장하지 못했거나 결과를 확인하지 못했습니다. 아래 내용을 보존했습니다. 중복 방지를 위해 목록을 확인해 주세요.'; } } }
     else { const t = todoFind(TD.sel), base = TD.editBase; const changed = !t || !base || ['title','due','start','contents','imp','rate','dday','files'].some(k => (t[k] ?? '') !== (base[k] ?? '')); if (changed) r = {ok: false, text: '다른 곳에서 할 일이 바뀌었습니다. 입력 내용을 확인한 뒤 닫고 다시 열어 주세요.'}; else { const d = todoEditorDiff(base, f); r = Object.keys(d).length ? await todoSave(TD.sel, d) : {ok: true, text: '바뀐 내용이 없습니다.'}; } }
     if (editor) editor.inert = false;
-    TD.saving = false; TD.dirty = !r.ok || !!r.remaining?.length; TD.uncertain = !!r.uncertain; if (r.ok) { TD.edMeta = null; TD.edFiles = null; if (!TD.cached && !TD.err && TD.complete && todoFind(TD.sel)) TD.editBase = {...todoFind(TD.sel)}; }
+    TD.saving = false; TD.dirty = !r.ok || !!r.remaining?.length; TD.uncertain = !!r.uncertain; if (r.ok) { TD.edMeta = null; todoFilesReset(); if (!TD.cached && !TD.err && TD.complete && todoFind(TD.sel)) TD.editBase = {...todoFind(TD.sel)}; }
     if (r.ok && !TD.editBase && TD.sel !== 'new') { TD.subRecovery ||= []; TD.subAddError ||= '저장된 할 일을 다시 읽지 못했습니다. 목록을 확인해 주세요.'; TD.dirty = true; }
     if (r.ok) { todoLoadFiles(TD.sel); toast(r.text || '그룹웨어 ToDo에 저장했습니다.'); }
     else { if (picker) picker.disabled = false; toast(r.text); }
@@ -174,7 +187,12 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   function todoWorkspaceKey(e) {
     const ed = $('#tdEd');
     if (!ed || S.view !== 'mytodo' || !S.open || e.isComposing || e.keyCode === 229 || (typeof dpIsOpen === 'function' && dpIsOpen()) || $('#overlay .modal .dlg, #overlay .menu')) return;
-    const target = e.composedPath()[0];
+    const target = e.composedPath()[0], pv = $('#wc .td-pv');
+    if (pv) { // 첨부 미리보기가 열려 있으면 Esc는 미리보기만 닫고, Tab은 미리보기 안에서 돈다
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); todoPreviewClose(); return; }
+      if (e.key === 'Tab') { const its = [...pv.querySelectorAll('button:not([disabled]), iframe')], i = its.indexOf(root.activeElement); if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === its.length - 1)) { e.preventDefault(); its[e.shiftKey ? its.length - 1 : 0]?.focus(); } }
+      return;
+    }
     if (e.key === 'Escape' && target?.id !== 'tdeSubEdit') { e.preventDefault(); e.stopImmediatePropagation(); HOME_ACTS.tdClose(); return; }
     // Ctrl+Enter·Ctrl+S, 제목 칸의 Enter는 저장(글자 조합 중에는 위에서 이미 걸러짐)
     if (((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || String(e.key).toLowerCase() === 's')) || (e.key === 'Enter' && !e.shiftKey && target?.id === 'tdeTitle')) { e.preventDefault(); e.stopImmediatePropagation(); todoSaveEditor(); return; }
@@ -189,12 +207,43 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     const owner = currentKey, generation = {}, request = TD.fileView = {id, loading: true, generation};
     Promise.resolve().then(() => GW.todoAttachments(id)).then(files => { if (currentKey !== owner || TD.sel !== id || TD.fileView !== request) return; TD.fileView = {id, files, generation}; const box = $('#tdeExistingFiles'); if (box) box.innerHTML = todoExistingFilesHtml(todoFind(id)); }).catch(() => { if (currentKey !== owner || TD.sel !== id || TD.fileView !== request) return; TD.fileView = {id, error: true, generation}; const box = $('#tdeExistingFiles'); if (box) box.innerHTML = todoExistingFilesHtml(todoFind(id)); });
   }
+  // 첨부 미리보기: 할 일 창 위에 그룹웨어 문서 뷰어를 크게 띄운다(새 탭을 열지 않음). 주소는 GW.todoAttachmentView가 같은 출처 뷰어인지 확인한 것만 쓴다.
+  let todoPvSeq = 0;
+  function todoPreviewClose() {
+    todoPvSeq++;
+    const pv = root.querySelector('#wc .td-pv'); if (!pv) return;
+    const back = pv.dataset.sn; pv.remove();
+    const ed = $('#tdEd'); if (ed) { ed.inert = false; const btn = [...ed.querySelectorAll('[data-act=tdFileView]')].find(x => x.dataset.sn === back); (btn || ed).focus(); }
+  }
+  async function todoPreviewOpen(sn) {
+    const id = TD.sel, layer = root.querySelector('#wc > .td-workspace'), x = (TD.fileView?.files || []).find(f => f.sn === sn);
+    if (!layer || !x || !id || id === 'new') return;
+    todoPreviewClose();
+    const seq = ++todoPvSeq, pv = document.createElement('div');
+    pv.className = 'td-pv'; pv.dataset.sn = sn; pv.setAttribute('role', 'dialog'); pv.setAttribute('aria-modal', 'true'); pv.setAttribute('aria-label', '첨부 미리보기 ' + x.name);
+    pv.innerHTML = `<div class="td-pv-h"><b>${esc(x.name)}</b><span class="acts"><button class="btn sm" data-act="tdFileDown" data-sn="${esc(sn)}">${ic('down')}내려받기</button><button class="btn sm ghost" data-act="tdPvClose" aria-label="미리보기 닫기">${ic('x')}닫기</button></span></div><div class="td-pv-b"><p class="muted" role="status"><span class="spin"></span> 미리보기를 준비하는 중입니다…</p></div>`;
+    layer.appendChild(pv);
+    const ed = $('#tdEd'); if (ed) ed.inert = true;
+    pv.querySelector('[data-act=tdPvClose]')?.focus();
+    try {
+      const v = await GW.todoAttachmentView(id, sn);
+      if (seq !== todoPvSeq || !pv.isConnected) return;
+      const body = pv.querySelector('.td-pv-b'), fr = document.createElement('iframe');
+      fr.title = x.name; fr.src = v.url; fr.setAttribute('referrerpolicy', 'same-origin');
+      // 뷰어 안을 누른 뒤에도 Esc로 닫히게(같은 출처라 키를 들을 수 있다)
+      fr.addEventListener('load', () => { try { fr.contentWindow.addEventListener('keydown', e => { if (e.key === 'Escape') todoPreviewClose(); }); } catch {} });
+      body.replaceChildren(fr);
+    } catch (e) {
+      if (seq !== todoPvSeq || !pv.isConnected) return;
+      const body = pv.querySelector('.td-pv-b'); if (body) body.innerHTML = `<p class="err" role="alert">미리보기를 열지 못했습니다: ${esc(String((e && e.message) || e).slice(0, 120))}</p><p class="muted">미리보기를 지원하지 않는 파일일 수 있습니다. [내려받기]로 열어 보세요.</p>`;
+    }
+  }
   function todoOpen(id) {
     if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean) || (TD.sel === id && TD.dirty)) return;
     if ((TD.dirty || TD.subEdit) && TD.sel && TD.sel !== id && !confirm('고치던 내용이 저장되지 않았습니다. 버리고 다른 할 일을 열까요?')) return;
     if (!TD.sel) { const active = root.activeElement; todoReturnFocus = {element: active, act: active?.dataset?.act, id: active?.dataset?.id}; window.addEventListener('keydown', todoWorkspaceKey, true); todoMainObserver = new MutationObserver(() => { if (S.view !== 'mytodo' || !TD.sel) todoCleanupWorkspace(); }); const main = $('#main'); if (main) todoMainObserver.observe(main, {childList: true}); }
     if (id === 'new' && TD.pendingDraft) { TD.draft = TD.pendingDraft; TD.pendingDraft = null; }
-    todoSubEditEnd(); TD.sel = id; TD.subDraft = ''; TD.subAddError = ''; TD.subRecovery = null; TD.subAddUncertain = false; TD.uncertain = false; TD.editBase = id === 'new' ? null : {...todoFind(id)}; TD.edFiles = null; TD.dirty = false; TD.linkOpen = false; TD.linkQ = ''; TD.edMeta = null; TD.hours = null; TD.fileView = {id, loading: true};
+    todoSubEditEnd(); TD.sel = id; TD.subDraft = ''; TD.subAddError = ''; TD.subRecovery = null; TD.subAddUncertain = false; TD.uncertain = false; TD.editBase = id === 'new' ? null : {...todoFind(id)}; todoFilesReset(); todoPreviewClose(); TD.dirty = false; TD.linkOpen = false; TD.linkQ = ''; TD.edMeta = null; TD.hours = null; TD.fileView = {id, loading: true};
     if (id !== 'new' && todoGwOk()) {
       todoLoadFiles(id);
       const owner = currentKey, request = TD.fileView;

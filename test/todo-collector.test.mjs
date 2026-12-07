@@ -21,7 +21,7 @@ async function load({detail = {}, gesture = false, list = [], override, session 
   const req = () => ({A: client});
   req.m = {42: function signer() { return 'wehago-sign getTransactionId'; }};
   const window = {webpackChunkklago_ui_gw: {push: ([, , cb]) => cb(req)}};
-  const sandbox = {window, location: {origin: ORIGIN}, FormData, File, navigator: {userActivation: {isActive: gesture}}, sessionStorage: {getItem: () => session()}, performance: {now: () => 0}, Intl, Date, JSON, Promise, setTimeout, clearTimeout, Object, Array, String, Number, Set, Map, Math, Function, Error};
+  const sandbox = {window, location: {origin: ORIGIN}, FormData, File, Blob, TextDecoder, URL, navigator: {userActivation: {isActive: gesture}}, sessionStorage: {getItem: () => session()}, performance: {now: () => 0}, Intl, Date, JSON, Promise, setTimeout, clearTimeout, Object, Array, String, Number, Set, Map, Math, Function, Error};
   vm.createContext(sandbox);
   vm.runInContext(src, sandbox);
   return {api: window.BWYFGW, calls, writes: () => calls.filter(c => /prj001A0[12379]$/.test(c.p))};
@@ -314,4 +314,33 @@ test('첨부 목록: fileList가 fileId를 직접 주면 A04(일부만 돌려주
   // fileId가 중복이거나 일부 비면 직접 쓰지 않고 A04로 대조(여기서는 실패 → 막음)
   const dup = await load({detail: {fileCount: 2, fileList: [{fileSn: 1, fileId: 'same1'}, {fileSn: 2, fileId: 'same1'}]}, override: p => p.endsWith('ecm001A04') ? {resultCode: -1} : undefined});
   await assert.rejects(dup.api.todoAttachments('td9'), /ecm001A04|첨부/);
+});
+
+test('첨부 빼기·바꾸기: removeSns에 고른 기존 첨부만 빼고 나머지와 새 파일을 보낸다, 목록에 없는 번호면 저장하지 않는다', async () => {
+  const c = await load({detail: attached, override: p => p.endsWith('ecm001A04') ? ecmList([{fileId: 'old1'}, {fileId: 'old2'}]) : p.endsWith('ecm001A01') ? ecmList([{fileId: 'new1'}]) : undefined});
+  await c.api.todoUpdate('td9', {removeSns: ['s1'], files: [dummy('고친.hwp')]});
+  assert.equal(c.writes()[0].body.uid, 'old2,new1');
+  const bad = await load({detail: attached, override: p => p.endsWith('ecm001A04') ? ecmList([{fileId: 'old1'}, {fileId: 'old2'}]) : undefined});
+  await assert.rejects(bad.api.todoUpdate('td9', {removeSns: ['s9']}), /첨부/); assert.equal(bad.writes().length, 0);
+});
+
+test('첨부 원본 받기·미리보기: 일련번호로 다시 찾아 PROJECT 권한으로 읽고, 쓰기는 하지 않는다', async () => {
+  const detail = {fileCount: 1, fileList: [{fileSn: 7, fileId: 'fileABC123', originalFileName: '계획서', fileExtsn: 'hwp'}]};
+  const bytes = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer;
+  const c = await load({detail, override: (p, b) => p.endsWith('ecm001A03') ? bytes : p.endsWith('ecm001A07') ? {resultCode: 0, resultData: '/SynapDocViewServer/viewer/doc.html?key=abc'} : undefined});
+  const f = await c.api.todoAttachmentFile('td9', '7');
+  assert.equal(f.name, '계획서.hwp'); assert.equal(f.blob.size, 4);
+  const dl = c.calls.find(x => x.p === '/ecm/ecm001A03');
+  assert.equal(dl.body.moduleGbn, 'PROJECT'); assert.equal(dl.body.fileSn, 7); assert.equal(dl.opts.filedownload, true); assert.equal(JSON.parse(dl.body.authKeyMap).todoSeq, 'td9');
+  const v = await c.api.todoAttachmentView('td9', 7);
+  assert.equal(v.url, 'https://gw.bwyf.or.kr/SynapDocViewServer/viewer/doc.html?key=abc');
+  await assert.rejects(c.api.todoAttachmentFile('td9', '8'), /찾지 못했습니다/);
+  const evil = await load({detail, override: p => p.endsWith('ecm001A07') ? {resultCode: 0, resultData: 'https://evil.example/SynapDocViewServer/x'} : undefined});
+  await assert.rejects(evil.api.todoAttachmentView('td9', 7), /허용되지 않은/);
+  assert.equal(c.writes().length, 0);
+});
+
+test('ToDo 목록 계약: 제목 칸은 todoName이다(실제 응답 모양에서 경고가 뜨지 않는다)', async () => {
+  const {contractCheckOnDemand} = await import('../src/live/contract.mjs');
+  assert.equal(contractCheckOnDemand('todoList', {todos: [{todoSeq: 'td1', todoName: '보고서'}]}).ok, true);
 });

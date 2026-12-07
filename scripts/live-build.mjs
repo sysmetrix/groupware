@@ -39,7 +39,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1520KB(v1.79.0, 2026-12-07, 1480KB에서 상향: 에이전트 팀(조정·전문·정리·검토 담당)과 ChatGPT 연결·여러 AI 회사 관리가 약 +35KB. 채팅 지연 로딩은 r1-chat-lazy-load.md대로 아직 보류).
 // 1540KB(v1.80.0, 2026-12-07, 1520KB에서 상향: 사용자가 고른 '다른 영역으로 확장' 4가지 — 화면별 AI 팀 점검, 메일·첨부 AI 정리 회사 넘김, 자동화 팀 정리, 기안 문장 작성·검토 — 약 +15KB).
 // 1560KB(v1.82.0, 2026-12-07, 1540KB에서 상향: 사용자 요청 '홈 일정 그래프를 더 인터랙티브하게 살려라' — 하루 띠 줄(내 일정·자원·부서 사람)·빈 시간·고른 칸 자세히·다른 날 보기·마우스 시각 표시 약 +10KB. 옛 한 줄 일정 코드는 지웠다).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1560 * 1024;
+// 1570KB(v1.86.0, 2026-12-07, 1560KB에서 상향: 사용자 요청 '할 일 첨부는 보거나 수정할 수 있어야 한다' — 첨부 미리보기 창·원본 내려받기·바꾸기·빼기 약 +6KB. v1.85.0 공휴일 반영으로 남은 여유가 0.4KB였다).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1570 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'agent-team.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";

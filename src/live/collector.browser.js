@@ -15,14 +15,14 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.85.0';
+  const VERSION = '1.86.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
   const READ_ONLY = new Set([
   // 자원(회의실·차량) 조회: 목록, 예약 현황, 자원 상세, 중복·한도 확인(POST지만 읽기 전용), 속성/옵션, 나의예약현황(rs121A08, v1.26 승인 여부 확인)
   '/schres/rs121A01', '/schres/rs121A04', '/schres/rs121A05', '/schres/rs121A42', '/schres/rs121A49', '/schres/rs121A24', '/schres/rs121A10', '/schres/rs121A08',
-    '/mail/mail000A01', '/mail/mail000A03', '/mail/mail003A01', '/mail/mail002A01', '/mail/mail002A37', '/mail/mail002A30', '/ecm/ecm001A07', '/ecm/ecm001A04',
+    '/mail/mail000A01', '/mail/mail000A03', '/mail/mail003A01', '/mail/mail002A01', '/mail/mail002A37', '/mail/mail002A30', '/ecm/ecm001A07', '/ecm/ecm001A04', '/ecm/ecm001A03',
     '/ea/api/getMenuCountInfo', '/ea/ea036A02', '/ea/ea025A04', '/ea/ea023A02', '/ea/ea027A02',
     '/ea/ea038A09', '/ea/ea038A15', '/ea/ea033A01',
     '/board/APIHandler/ViewBoardArtList', '/board/APIHandler/getBoardReadCnt',
@@ -547,12 +547,45 @@
     // ECM A04는 일부 파일만 돌려주는 경우가 있어(6개 중 4개) 목록·저장이 막혔다. fileId가 없을 때만 A04로 복원한다.
     const direct = d.fileList.map(x => x && x.fileId);
     if (direct.length === sns.length && direct.every(x => typeof x === 'string' && validAttachId(x)) && new Set(direct).size === direct.length) return direct.slice();
-    const authKeyMap = JSON.stringify({empSeq: ctx.empSeq, prjSeq: d.prjSeq || '', todoSeq: d.todoSeq, issueSeq: d.issueSeq || '', menuAuthType: d.menuAuthType || '', searchAuthType: d.searchAuthType || ''});
-    const data = await call('/ecm/ecm001A04', {moduleGbn: 'PROJECT', authKeyMap, fileSn: sns, condition: '99'});
+    const data = await call('/ecm/ecm001A04', {moduleGbn: 'PROJECT', authKeyMap: todoAuthKey(d, ctx), fileSn: sns, condition: '99'});
     const ids = checkedFileIds(data, sns.length);
     // 원본 업로더는 반환 순서에 fileSn을 매긴다. 서버가 일련번호도 보냈다면 반드시 대조한다.
     if (data.list.some((row, i) => row.fileSn != null && String(row.fileSn) !== String(sns[i]))) throw attachError();
     return ids;
+  }
+  const todoAuthKey = (d, ctx) => JSON.stringify({empSeq: ctx.empSeq, prjSeq: d.prjSeq || '', todoSeq: d.todoSeq, issueSeq: d.issueSeq || '', menuAuthType: d.menuAuthType || '', searchAuthType: d.searchAuthType || ''});
+  const todoFileName = (x, i) => { const ext = str(x.fileExtsn || '', 10).toLowerCase().replace(/[^a-z0-9]/g, ''); const name = str(x.originalFileName || x.fileName || `첨부파일 ${i + 1}`, 200); return ext && !name.toLowerCase().endsWith('.' + ext) ? str(name + '.' + ext, 210) : name; };
+  // 첨부 한 개를 일련번호(fileSn)로 다시 찾는다. 화면이 알던 목록과 그 사이 바뀜 수 있어 매번 상세를 새로 읽는다.
+  async function todoFileTarget(id, sn) {
+    const d = await todoDetail(id), ctx = context(), sns = todoFileSns(d);
+    if (!ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다');
+    const i = sns.findIndex(x => String(x) === String(sn));
+    if (i < 0) throw new GwError('NOT_FOUND', '이 첨부를 ToDo에서 찾지 못했습니다. 다시 읽어 주세요');
+    return {authKeyMap: todoAuthKey(d, ctx), sn: sns[i], name: todoFileName(d.fileList[i], i)};
+  }
+  // ToDo 첨부 원본(조회 전용): 그룹웨어 ToDo 화면 '다운로드 → PC저장'과 같은 /ecm/ecm001A03(PROJECT). 파일은 저장하지 않고 Blob으로만 돌려준다.
+  async function todoAttachmentFile(id, sn) {
+    const t = await todoFileTarget(id, sn), client = findClient();
+    let timer;
+    try {
+      const res = await Promise.race([
+        client.post('/ecm/ecm001A03', {moduleGbn: 'PROJECT', authKeyMap: t.authKeyMap, fileSn: t.sn, isHistory: false}, {filedownload: true}),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new GwError('TIMEOUT', '첨부 받기 시간 초과')), 120000); }),
+      ]);
+      if (Object.prototype.toString.call(res) !== '[object ArrayBuffer]' || res.byteLength < 1) throw new GwError('API_ERROR', '첨부를 받지 못했습니다.');
+      if (new Uint8Array(res.slice(0, 1))[0] === 0x7b && res.byteLength < 2000) { const txt = new TextDecoder().decode(res); if (/resultCode|errors/.test(txt)) throw parseRejection(txt); }
+      return {blob: new Blob([res]), name: t.name};
+    } catch (e) { throw parseRejection(e); }
+    finally { clearTimeout(timer); }
+  }
+  // ToDo 첨부 미리보기 주소(그룹웨어 문서 뷰어). 같은 출처의 /SynapDocViewServer/ 주소만 돌려준다.
+  async function todoAttachmentView(id, sn) {
+    const t = await todoFileTarget(id, sn);
+    const href = await call('/ecm/ecm001A07', {moduleGbn: 'PROJECT', authKeyMap: t.authKeyMap, fileSn: t.sn}, {timeoutMs: 120000, retries: 0});
+    let u;
+    try { u = new URL(String(href || ''), ORIGIN); } catch { throw new GwError('BAD_URL', '미리보기 주소를 읽지 못했습니다.'); }
+    if (u.origin !== ORIGIN || u.username || u.password || !/^\/SynapDocViewServer\//.test(u.pathname)) throw new GwError('BAD_URL', '허용되지 않은 미리보기 주소입니다.');
+    return {url: u.href, name: t.name};
   }
   async function todoAttachments(id) {
     const d = await todoDetail(id), ctx = context(), sns = todoFileSns(d);
@@ -560,10 +593,8 @@
     const ids = await todoExistingIds(d, ctx, sns);
     if (String(context().empSeq || '') !== String(ctx.empSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다');
     return ids.map((fileId, i) => {
-      const x = d.fileList[i], ext = str(x.fileExtsn || '', 10).toLowerCase().replace(/[^a-z0-9]/g, '');
-      let name = str(x.originalFileName || x.fileName || `첨부파일 ${i + 1}`, 200);
-      if (ext && !name.toLowerCase().endsWith('.' + ext)) name = str(name + '.' + ext, 210);
-      return {name, url: LINKS.file(fileId), ...(Number(x.fileSize) > 0 ? {size: Number(x.fileSize)} : {})};
+      const x = d.fileList[i];
+      return {name: todoFileName(x, i), sn: String(sns[i]), url: LINKS.file(fileId), ...(Number(x.fileSize) > 0 ? {size: Number(x.fileSize)} : {})};
     });
   }
   // 같은 편집기의 같은 파일 선택은 업로드 결과(불확실한 실패 포함)를 메모리에만 보관한다.
@@ -635,7 +666,10 @@
     const body = {todoSeq: todoId(id), prjSeq: '', prtSeq: str(d.prtSeq, 20), todoLevel: String(Number(d.todoLevel) || 1), startDate: st, endDate: end, relWorkSeq: str(d.relWorkSeq, 40), todoName: name, contents: text, processRate: rate, uid: '', file: [], paramData: '', dDayYn: has('dday') ? (patch.dday && end ? 'Y' : 'N') : d.dDayYn === 'Y' ? 'Y' : 'N', importDegree: imp,
       ownerCompSeq: ctx.compSeq, ownerDeptSeq: ctx.deptSeq, ownerEmpSeq: ctx.empSeq};
     if (has('manHour')) body.manHour = todoHours(patch.manHour); else if (d.manHour != null) body.manHour = d.manHour;
-    const existing = await todoExistingIds(d, ctx, sns);
+    // removeSns: 사용자가 편집기에서 '빼기'·'바꾸기'로 고른 기존 첨부. 그룹웨어 ToDo 화면의 첨부 삭제와 같이 남길 파일만 보낸다. 목록에 없는 번호면 멈춘다.
+    const drop = new Set((Array.isArray(patch.removeSns) ? patch.removeSns : []).map(String));
+    if ([...drop].some(x => !sns.some(s => String(s) === x))) throw attachError();
+    const existing = (await todoExistingIds(d, ctx, sns)).filter((_, i) => !drop.has(String(sns[i])));
     const added = await todoNewIds(patch.files, 'update:' + id);
     // ECM 왕복 중 다른 기기에서 파일·본문을 고치면 오래된 전체 본문을 보내지 않는다.
     {
@@ -1455,7 +1489,7 @@
   }
 
   window.BWYFGW = Object.freeze({
-    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
+    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
     context: () => { const c = context(); return {name: c.name, deptName: c.deptName, compName: c.compName, duty: c.duty, position: c.position}; },
     readOnlyEndpoints: () => [...READ_ONLY], routes: ROUTES, links: LINKS, searchLabels: SEARCH_LABELS, defaults: DEFAULTS,
   });

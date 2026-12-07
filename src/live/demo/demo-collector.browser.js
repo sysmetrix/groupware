@@ -361,6 +361,8 @@
       return {from: f, to: t, state: 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at: new Date().toISOString()};
     },
     holidays: async () => { await wait(); return []; },
+    todoAttachmentFile: async () => { await wait(); return {blob: new Blob(['데모 첨부']), name: '데모 첨부.txt'}; },
+    todoAttachmentView: async () => { await wait(); throw new Error('둘러보기에서는 미리보기를 열 수 없습니다'); },
     attendanceDays: async ({from, to} = {}) => { await wait(); const f = from || day(0).slice(0, 6) + '01'; return attendanceRows(f, to || day(0)); },
     teamAttendance, teamPlanned, scheduleRange,
     resourceList: async () => { await wait(); return RES.map(r => ({...r})); },
