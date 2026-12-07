@@ -8,6 +8,7 @@ import {handlerSource} from './lib/handlers.mjs';
 
 const source = ['home/today', 'work/approval-mail', 'home/home-view', 'todo/todo-views'].map(name =>
   readFileSync(new URL('../src/live/wc/' + name + '.js', import.meta.url), 'utf8')).join('\n');
+const todoSrc = readFileSync(new URL('../src/live/wc/todo/todo.js', import.meta.url), 'utf8');
 const day = '2026-11-24';
 const action = (key, state = 'todo', extra = {}) => ({key, state, title: key, area: '결재', ...extra});
 const mail = (uid, box = 'INBOX') => ({uid, box, subject: uid, date: day, seen: false});
@@ -25,7 +26,7 @@ function setup() {
   const isMine = x => x.scope !== 'ref';
   const STATE_NAME = {wait: '기다리는 중', todo: '할 일', urgent: '급함', check: '확인', confirm: '끝났는지 확인'};
   const c = {
-    todoRow: t => '<div>' + t.title + '</div>',
+    todoRow: (t, o) => '<div data-pick="' + !!(o && o.pick) + '">' + t.title + '</div>',
     S, TD, visibleActions, isMine, stateOf: x => x.state, queue: visibleActions,
     mineVisible: () => visibleActions().filter(x => isMine(x) && x.state !== 'wait'),
     STATE_NAME, STATE_GROUP: {...STATE_NAME, overdue: STATE_NAME.urgent},
@@ -35,7 +36,7 @@ function setup() {
     todoNavDue: () => todo.tdWrapUp(TD.list, new Date(day+'T03:00:00Z')).filter(t => !t.readonly),
     pgh: (title, sub, tools) => '<h1>' + title + '</h1>' + (sub || '') + (tools || ''),
   };
-  vm.runInNewContext(source + '\nthis.view = {vToday, todayQueue, queueRows, homeData, homeTopHtml, vApproval, vMail, todoTimelineHtml};', c);
+  vm.runInNewContext(source + '\nthis.view = {vToday, todayQueue, queueRows, batchBar, homeData, homeTopHtml, vApproval, vMail, todoTimelineHtml};', c);
   return {...c.view, S, TD, lists};
 }
 
@@ -88,6 +89,22 @@ test('할 일 목록은 출처와 마감을 구분하고 필터 밖 선택을 �
   c.S.a.actions = []; c.TD.list = null; c.TD.err = '통신 오류';
   assert.match(c.queueRows(), /개인 ToDo를 읽지 못해/);
   assert.doesNotMatch(c.queueRows(), /조회된 할 일이 없습니다|그룹웨어 하나씩 처리/);
+});
+
+test('선택 막대는 그룹웨어·개인 선택을 나눠 보여 주고, 화면에서 사라진 선택은 뺀다', () => {
+  const c = setup();
+  c.S.a.actions = [action('긴급 문서', 'urgent', {type: 'doc'})];
+  c.TD.list = [{id:'1', title:'지난 건', due:'2026-11-23'}, {id:'2', title:'다음 달', due:'2026-12-30'}];
+  const html = c.queueRows();
+  assert.equal((html.match(/data-pick="true"/g) || []).length, 2, '개인 줄은 모두 선택할 수 있다');
+  c.S.multi = new Set(['긴급 문서', 'td:1']);
+  let bar = c.batchBar();
+  assert.match(bar, /2건 선택됨 \(그룹웨어 1 · 개인 1\)/); assert.match(bar, /data-act="batchTdDone"/); assert.match(bar, /data-act="batchTdLater"/); assert.match(bar, /선택한 그룹웨어 업무에만 적용/);
+  c.S.multi = new Set(['td:1']); bar = c.batchBar();
+  assert.doesNotMatch(bar, /batchFocus|batchSnooze|batchCsv/); assert.match(bar, /1건 선택됨/);
+  c.S.multi = new Set(['td:1', 'td:999', '없는 업무']); c.batchBar();
+  assert.deepEqual([...c.S.multi], ['td:1'], '목록에 없는 선택은 일괄 처리 대상에서 뺀다');
+  c.S.filter.level = 'urgent'; c.S.multi = new Set(['td:2']); assert.equal(c.batchBar(), '', '긴급 거르기에서 안 보이는 개인 선택은 뺀다');
 });
 
 test('approval keeps workflow/history routing keys and gives open buttons document names', () => {
@@ -150,4 +167,16 @@ test('메일 화면 진입 경로(왼쪽 메뉴·홈 칸·시작 화면)와 칩 
   assert.match(rd('work/approval-mail.js'), /S\.mailFilter = 'unread'; S\.mailFilterAuto = true;/);
   assert.match(rd('core/lifecycle.js'), /S\.mailFilter = 'unread'; S\.mailFilterAuto = true;/);
   assert.match(handlerSource(), /(?:case 'mailFilter':|HOME_ACTS\.mailFilter = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) S\.mailFilter = v; S\.mailFilterAuto = false;/);
+});
+
+test('개인 ToDo 줄: 선택 상자는 요청할 때만, 내일로 버튼은 내 할 일 중 기한이 오늘이거나 지난 것에만', () => {
+  const ctx = {R: {tdState: () => 'todo', tdRepeatLabel: String}, esc: x => String(x ?? ''), ic: () => '', TD: {sel: '', expanded: {}}, S: {multi: new Set(['td:a'])}, today: () => '2026-12-08',
+    todoPeriod: () => '12/08', todoDdayText: () => '오늘', todoProg: () => '', todoImpBadge: () => '', won: String, todoChecklistItem: () => ''};
+  vm.createContext(ctx);
+  vm.runInContext(todoSrc.match(/  const todoCanLater = [^\n]+\n  const todoLaterPatch = [^\n]+\n/)[0] + todoSrc.match(/  function todoRow\(t, opts = \{\}\) \{[\s\S]*?\n  \}\n/)[0] + 'this.row = todoRow;', ctx);
+  const t = {id: 'a', title: '가', due: '2026-12-08', canProgress: true, done: false, meta: {}, checklist: []};
+  assert.doesNotMatch(ctx.row(t), /data-act="multi"/);
+  assert.match(ctx.row(t, {pick: true}), /data-act="multi" data-k="td:a" checked/);
+  assert.match(ctx.row(t), /data-act="tdLater"/);
+  for (const x of [{due: '2026-12-09'}, {due: ''}, {readonly: true}, {done: true}]) assert.doesNotMatch(ctx.row({...t, ...x}), /data-act="tdLater"/, JSON.stringify(x));
 });

@@ -247,7 +247,10 @@
     const body = editing ? `<input class="inp td-cl-edit" id="tdeSubEdit" aria-label="체크리스트 제목" value="${esc(TD.subEdit.value)}" ${busy || unknown ? 'disabled' : ''}><button type="button" class="btn sm" data-act="tdSubEditSave" ${locked ? 'disabled' : ''}>저장</button><button type="button" class="btn sm ghost" data-act="tdSubEditCancel" ${busy ? 'disabled' : ''}>취소</button>` : `<label class="td-cl-label"><input class="td-chk td-cl-check" type="checkbox" data-act="tdSubToggle" ${inList ? `data-parent="${esc(t.id)}" ` : ''}data-id="${esc(c.id)}" ${c.done ? 'checked' : ''} ${isNew || readonly || locked ? 'disabled' : ''}><span class="td-cl-title">${esc(c.title)}</span></label>`;
     return `<li class="td-cl${c.done && !editing ? ' done' : ''}"><div class="td-cl-row">${body}${state ? `<span class="td-cl-state${unknown ? ' needs-check' : ''}"${busy ? ' role="status"' : ''}>${state}</span>` : ''}${editing ? '' : edit + del}</div>${error ? `<p class="td-cl-error" role="alert">${esc(error)}</p>` : ''}</li>`;
   }
-  function todoRow(t) {
+  // 기한이 오늘이거나 지난 내 할 일만 '내일로' 미룰 수 있다(앞으로의 기한을 당기거나 줄이지 않는다).
+  const todoCanLater = t => !!t && !t.readonly && !t.done && !!t.due && t.due <= today();
+  const todoLaterPatch = (t, tm) => ({due: tm, start: t.start && t.start === t.due ? tm : undefined});
+  function todoRow(t, opts = {}) {
     const b = t.meta && t.meta.b, rp = t.meta && t.meta.rp, ln = (t.meta && t.meta.ln) || [];
     const cl = t.checklist || [], cd = cl.filter(c => c.done).length;
     const st = R.tdState(t), late = st === 'late';
@@ -263,10 +266,12 @@
       t.memo ? `<span class="td-memo-snip">${esc(t.memo.split('\n')[0].replace(/https?:\/\/\S+/g, '(링크)').slice(0, 40))}</span>` : '',
     ].filter(Boolean).join('');
     const chk = t.canProgress ? `<button type="button" class="td-chk" data-act="tdToggle" data-id="${esc(t.id)}" aria-pressed="${t.done}" aria-label="${esc(t.title)} ${t.done ? '끝냄 취소' : '끝냄으로 표시'}">${t.done ? ic('check') : ''}</button>` : `<span class="td-chk ro${t.done ? ' is-checked' : ''}" role="img" aria-label="${t.done ? '완료' : '미완료'} · 변경할 수 없음">${t.done ? ic('check') : ''}</span>`;
+    const pick = opts && opts.pick === true ? `<input class="ck" type="checkbox" data-act="multi" data-k="td:${esc(t.id)}" ${S.multi.has('td:' + t.id) ? 'checked' : ''} aria-label="${esc(t.title)} 선택" title="여러 건 선택">` : '';
+    const later = typeof todoCanLater === 'function' && todoCanLater(t) ? `<span class="td-qa"><button type="button" class="btn sm ghost" data-act="tdLater" data-id="${esc(t.id)}" title="기한을 내일로 미룹니다" aria-label="${esc(t.title)} 기한을 내일로 미루기">내일로</button></span>` : '';
     const expanded = !!TD.expanded?.[t.id], panelId = `td-tree-${esc(t.id)}`;
     const toggle = cl.length ? `<button type="button" class="btn sm td-expand" data-act="tdExpand" data-id="${esc(t.id)}" aria-expanded="${expanded}" aria-controls="${panelId}" aria-label="${esc(t.title)} 체크리스트: ${cl.length}개 중 ${cd}개 완료"><span class="td-expand-label">체크리스트</span><span class="td-expand-count">${cd}/${cl.length}</span><span class="td-expand-chevron"></span></button>` : '';
     const items = cl.length ? `<div class="td-tree" id="${panelId}"${expanded ? '' : ' hidden'}><p class="td-tree-hint">체크하면 그룹웨어에 바로 저장됩니다.</p><ul class="td-tree-list" role="list" aria-label="하위 항목">${cl.map(c => todoChecklistItem(t, c, {inList: true})).join('')}</ul></div>` : '';
-    return `<div role="listitem" ${cl.length ? `class="td-with-tree${expanded ? ' is-open' : ''}"` : ''}><div class="td-row ${t.done ? 'done' : ''} ${TD.sel === t.id ? 'sel' : ''}">${chk}<button type="button" class="td-main" data-act="tdSel" data-id="${esc(t.id)}"><span class="td-t">${todoImpBadge(t)}${esc(t.title)}</span>${sub ? `<span class="td-sub">${sub}</span>` : ''}</button>${toggle}</div>${items}</div>`;
+    return `<div role="listitem" ${cl.length ? `class="td-with-tree${expanded ? ' is-open' : ''}"` : ''}><div class="td-row ${t.done ? 'done' : ''} ${TD.sel === t.id ? 'sel' : ''}">${pick}${chk}<button type="button" class="td-main" data-act="tdSel" data-id="${esc(t.id)}"><span class="td-t">${todoImpBadge(t)}${esc(t.title)}</span>${sub ? `<span class="td-sub">${sub}</span>` : ''}</button>${later}${toggle}</div>${items}</div>`;
   }
   function todoListHtml() {
     if (!TD.list) {

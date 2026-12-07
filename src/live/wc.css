@@ -1697,6 +1697,19 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @container (max-width:520px){.wc .hm3-row{flex-wrap:wrap;gap:0 8px;padding-bottom:10px}.wc .hm3-go{flex-basis:100%;flex-direction:column;gap:2px;padding-bottom:6px}.wc .hm3-k{width:auto}.wc .hm3-act{margin-left:4px}}
 /* 할 일 전체 보기: 그룹웨어 줄 아래 개인 ToDo 줄이 같은 묶음 안에 이어진다 */
 .wc .today-td{margin:0 0 4px}
+.wc .td-row .ck{flex:0 0 auto;width:18px;height:18px;cursor:pointer;accent-color:var(--pri);opacity:.8}
+.wc .td-row:is(:hover,:focus-within) .ck,.wc .td-row .ck:checked{opacity:1}
+.wc .today-td .td-chk{border-radius:50%}
+.wc .today-td .td-row{align-items:center;min-height:44px;padding:6px 8px 6px 6px;gap:12px}
+.wc .today-td .td-main{flex-direction:row;align-items:baseline;gap:10px;overflow:hidden}
+.wc .today-td .td-t{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:500;letter-spacing:-.02em;line-height:1.5}
+.wc .today-td .td-sub{display:block;flex:0 1000 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wc .today-td .td-sub>span+span{margin-left:10px}
+.wc .td-qa{flex:0 0 auto;opacity:0;transition:opacity .12s}
+.wc .td-row:is(:hover,:focus-within) .td-qa{opacity:1}
+@media (hover:none){.wc .td-qa{opacity:1}}
+@media (prefers-reduced-motion:reduce){.wc .td-qa{transition:none}}
+@container (max-width:760px){.wc .today-td .td-main{display:grid;gap:0}.wc .today-td .td-t,.wc .today-td .td-sub{white-space:normal;overflow-wrap:anywhere}}
 
 /* ---------- v1.26 자원 예약: 그룹웨어 예약 창처럼 예약명 · 일시 · 내용과 [예약하기] 한 번 (그리는 곳: wc/schedule/resource.js) ---------- */
 .wc .res-book{margin:4px 0 16px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}

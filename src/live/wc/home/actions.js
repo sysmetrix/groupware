@@ -7,9 +7,9 @@
   HOME_ACTS.multi = (el, v, e) => { {
         e.stopPropagation();
         const k = el.dataset.k;
-        if (e.shiftKey && S.lastClickKey) { const q = todayQueue().map(x => x.key); const a = q.indexOf(S.lastClickKey), b = q.indexOf(k); if (a >= 0 && b >= 0) for (const kk of q.slice(Math.min(a, b), Math.max(a, b) + 1)) S.multi.add(kk); }
+        if (e.shiftKey && S.lastClickKey) { const q = [...root.querySelectorAll('#qlist input.ck[data-k]')].map(x => x.dataset.k); const a = q.indexOf(S.lastClickKey), b = q.indexOf(k); if (a >= 0 && b >= 0) for (const kk of q.slice(Math.min(a, b), Math.max(a, b) + 1)) S.multi.add(kk); }
         else if (S.multi.has(k)) S.multi.delete(k); else S.multi.add(k);
-        S.lastClickKey = k; refreshQueue(); return;
+        S.lastClickKey = k; refreshQueue(); root.querySelector(`#qlist input.ck[data-k="${CSS.escape(k)}"]`)?.focus(); return;
       }
   };
   HOME_ACTS.batchCsv = (el, v, e) => { const rows = S.a.actions.filter(x => S.multi.has(x.key)); download(`선택항목_${today()}.csv`, R.toCsv(rows, csvCols), 'text/csv;charset=utf-8'); };

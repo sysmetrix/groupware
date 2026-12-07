@@ -6,7 +6,9 @@
     const u = S.undo.pop();
     if (!u) { toast('되돌릴 작업이 없습니다.'); return; }
     S.hidden = u.hidden; S.snooze = u.snooze; S.plan = u.plan; if (u.whm && S.settings) { S.settings.whMarks = u.whm; if (S.raw && typeof reanalyze === 'function') reanalyze(); } if (!S.todosGw) S.todos = u.todos; if (u.sets) { for (const k of Object.keys(u.sets)) { if (u.sets[k] === undefined) delete S.settings[k]; else S.settings[k] = u.sets[k]; } applyLook(); schedule(); if (S.raw) reanalyze(); }
-    if (u.rel !== undefined) { S.settings.rel = u.rel || undefined; if (S.raw) reanalyze(); } if (u.dmAdd && u.dmAdd.length) doneSyncRemove(u.dmAdd); if (u.dmBack && u.dmBack.length) doneSyncAdd(u.dmBack); saveLocal(); render(); toast(`되돌렸습니다: ${u.label}`);
+    if (u.rel !== undefined) { S.settings.rel = u.rel || undefined; if (S.raw) reanalyze(); } if (u.dmAdd && u.dmAdd.length) doneSyncRemove(u.dmAdd); if (u.dmBack && u.dmBack.length) doneSyncAdd(u.dmBack); saveLocal(); render();
+    if (u.after) u.after().then(r => toast(r && r.ok ? `되돌렸습니다: ${u.label}` : (r && r.text) || '되돌리지 못했습니다. 그룹웨어에서 확인하세요.'));
+    else toast(`되돌렸습니다: ${u.label}`);
   }
   function hide(keys) { pushUndo(`${keys.length}건 숨기기`); for (const k of keys) S.hidden[k] = Date.now(); S.multi.clear(); saveLocal(); afterMark(); toastUndo(`${keys.length}건을 이 화면에서 숨겼습니다. 그룹웨어에서 처리해야 완전히 사라집니다.`); }
   // v1.74.1: 숨김·미룸·확인함을 풀어 다시 목록에 보인다. 확인함이었으면 확인 기록에서도 빼서 다른 PC에서도 다시 보인다.

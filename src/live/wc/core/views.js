@@ -96,14 +96,18 @@
       && (!q || [x.title, x.detail, x.kind, x.headline, x.area].join(' ').toLowerCase().includes(q)));
   };
   const selectedAction = () => S.sel && S.sel.type === 'action' ? S.a && S.a.actions.find(x => x.key === S.sel.key) : null;
+  // 화면에 보이는 순서(그룹웨어 업무와 개인 ToDo가 섞인 목록)대로 옮긴다. 업무 줄은 선택(상세 열기), 개인 줄은 제목 버튼에 초점을 둔다.
+  let moveSelLast = ''; // 상세 창을 닫으면 선택이 풀리므로, 마지막으로 옮긴 업무 줄을 기억해 다음 J/K가 거기서 이어지게 한다
   function moveSel(step) {
-    const q = todayQueue();
-    if (!q.length) return;
-    let i = q.findIndex(x => S.sel && S.sel.key === x.key);
-    i = Math.max(0, Math.min(q.length - 1, i + step));
-    selectAction(q[i].key);
-    const row = root.querySelector(`.row[data-k="${CSS.escape(q[i].key)}"]`);
-    if (row) row.scrollIntoView({block: 'nearest'});
+    const rows = [...root.querySelectorAll('#qlist .row[data-k], #qlist .td-row')];
+    if (!rows.length) return;
+    const at = root.activeElement && root.activeElement.closest ? root.activeElement.closest('#qlist .td-row') : null;
+    let i = at ? rows.indexOf(at) : rows.findIndex(r => r.dataset.k && r.dataset.k === (S.sel ? S.sel.key : moveSelLast));
+    i = Math.max(0, Math.min(rows.length - 1, i + step));
+    let row = rows[i];
+    if (row.classList.contains('td-row')) row.querySelector('.td-main')?.focus();
+    else { const k = moveSelLast = row.dataset.k; selectAction(k); row = root.querySelector(`.row[data-k="${CSS.escape(k)}"]`) || row; }
+    row.scrollIntoView({block: 'nearest'});
   }
 
   function render() {

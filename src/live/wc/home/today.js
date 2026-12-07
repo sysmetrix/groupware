@@ -96,16 +96,20 @@ ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를
 
   // 전체 보기: 출처를 구별하고 기한이 지난 일과 오늘 마감을 먼저 보여 준다.
   // 상태 거르기(급한 일만 등)나 숨긴 항목 보기는 그룹웨어 기준이므로, 급한 일만 볼 때는 오늘까지인 개인 ToDo만 함께 둔다.
-  function todayAllRows(all, lvl, gaps) {
+  const TODAY_LATER_MAX = 20;
+  // 전체 보기에 나올 개인 ToDo: 기한 지남·오늘 마감·그 뒤(최대 TODAY_LATER_MAX건). 상태 거르기나 숨긴 항목 보기에서는 오늘까지인 것만 함께 둔다.
+  function todayPersonalShown(lvl) {
     const pt = S.filter.showHidden ? {state: 'ok', due: [], later: []} : todayPersonal();
-    const pDue = lvl === 'all' || lvl === 'urgent' ? pt.due : [], pLater = lvl === 'all' ? pt.later : [];
-    const tdList = ts => ts.length ? `<div class="td-list today-td" role="list" aria-label="개인 ToDo">${ts.map(t => todoRow(t)).join('')}</div>` : '';
+    const day = today(), pDue = lvl === 'all' || lvl === 'urgent' ? pt.due : [], later = lvl === 'all' ? pt.later : [];
+    return {pt, late: pDue.filter(t => t.due < day), due: pDue.filter(t => t.due === day), later, laterShown: later.slice(0, TODAY_LATER_MAX)};
+  }
+  function todayAllRows(all, lvl, gaps) {
+    const {pt, late, due, later: pLater, laterShown} = todayPersonalShown(lvl);
+    const tdList = ts => ts.length ? `<div class="td-list today-td" role="list" aria-label="개인 ToDo">${ts.map(t => todoRow(t, {pick: true})).join('')}</div>` : '';
     const group = (label, count, content) => count ? `<h2 class="grp">${esc(label)}<span class="c">${count}</span></h2>${content}` : '';
     const gwGroup = st => { const xs = all.filter(x => STATE_GROUP[stateOf(x)] === STATE_GROUP[st]); return group('그룹웨어 · ' + STATE_GROUP[st], xs.length, `<div class="list" role="list">${xs.map(x => actionRow(x)).join('')}</div>`); };
-    const day = today(), late = pDue.filter(t => t.due < day), due = pDue.filter(t => t.due === day);
     const body = gwGroup('urgent') + group('개인 · 기한 지남', late.length, tdList(late)) + group('개인 · 오늘 마감', due.length, tdList(due)) + ['todo', 'check', 'confirm', 'wait'].map(gwGroup).join('');
-    const LATER_MAX = 20;
-    const later = pLater.length ? `<h2 class="grp">개인 ToDo · 내일 이후·기한 없음<span class="c">${pLater.length}</span></h2>${tdList(pLater.slice(0, LATER_MAX))}${pLater.length > LATER_MAX ? `<p class="muted lean-note">외 ${pLater.length - LATER_MAX}건 · <button class="linkbtn" data-act="todoSrc" data-v="mine">개인 ToDo 전체 보기</button></p>` : ''}` : '';
+    const later = pLater.length ? `<h2 class="grp">개인 ToDo · 내일 이후·기한 없음<span class="c">${pLater.length}</span></h2>${tdList(laterShown)}${pLater.length > TODAY_LATER_MAX ? `<p class="muted lean-note">외 ${pLater.length - TODAY_LATER_MAX}건 · <button class="linkbtn" data-act="todoSrc" data-v="mine">개인 ToDo 전체 보기</button></p>` : ''}` : '';
     const pNote = pt.state === 'loading' ? '<p class="muted lean-note" role="status">개인 ToDo를 읽는 중입니다.</p>' : pt.state === 'err' ? '<p class="muted lean-note" role="status">개인 ToDo를 읽지 못해 그룹웨어 업무만 보여 드립니다.</p>' : pt.state === 'partial' ? '<p class="muted lean-note" role="status">개인 ToDo는 확인된 목록만 보입니다.</p>' : '';
     if (!body && !later && pNote && !gaps) return pNote;
     if (!body && !later) return `${pNote}<div class="list"><div class="empty"><div class="ill">${ic('check', 'style="width:36px;height:36px;color:var(--ok)"')}</div><b>${gaps ? '일부 자료를 읽지 못했습니다' : S.filter.q || lvl !== 'all' ? '조건에 맞는 할 일이 없습니다' : '조회된 할 일이 없습니다'}</b>${gaps ? '전체 목록을 확인할 수 없습니다. 새로 고침 후 다시 확인하세요.' : ''}</div></div>`;
@@ -137,12 +141,17 @@ ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를
   }
 
   const shortWhen = w => { const s = String(w || ''); if (!s) return ''; const d = s.slice(0, 10); if (d === today()) return s.slice(11, 16) || '오늘'; return s.slice(5, 10).replace('-', '/'); };
+  // 선택은 그룹웨어 업무(업무 키)와 개인 ToDo('td:<id>')가 섞일 수 있다. 화면에서 사라진 선택은 일괄 처리 대상에서 뺀다.
   function batchBar() {
     if (S.multi.size) {
-      const visible = new Set(todayQueue().filter(isMine).map(x => x.key));
-      for (const k of S.multi) if (!visible.has(k)) S.multi.delete(k);
+      const shown = new Set(todayQueue().filter(isMine).map(x => x.key));
+      if (todoSrcNow() === 'all') { const p = todayPersonalShown(S.filter.level); for (const t of [...p.late, ...p.due, ...p.laterShown]) shown.add('td:' + t.id); }
+      for (const k of S.multi) if (!shown.has(k)) S.multi.delete(k);
     }
-    return S.multi.size ? `<div class="batch"><b>${S.multi.size}건 선택됨</b><button class="btn sm primary" data-act="batchFocus">${ic('play')}선택한 것 하나씩 처리</button><button class="btn sm" data-act="batchSnooze">내일 다시 보기</button><button class="btn sm" data-act="batchTodo">할 일에 추가</button><button class="btn sm" data-act="batchDone">확인함</button><button class="btn sm" data-act="batchHide">숨기기</button><button class="btn sm" data-act="batchCsv">엑셀로 저장</button><button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>` : '';
+    if (!S.multi.size) return '';
+    const td = [...S.multi].filter(k => String(k).startsWith('td:')).length, gw = S.multi.size - td;
+    const gwTip = td ? ' title="선택한 그룹웨어 업무에만 적용됩니다"' : '';
+    return `<div class="batch"><b>${S.multi.size}건 선택됨${gw && td ? ` (그룹웨어 ${gw} · 개인 ${td})` : ''}</b>${gw ? `<button class="btn sm primary" data-act="batchFocus"${gwTip}>${ic('play')}선택한 것 하나씩 처리</button><button class="btn sm" data-act="batchSnooze"${gwTip}>내일 다시 보기</button><button class="btn sm" data-act="batchTodo"${gwTip}>할 일에 추가</button><button class="btn sm" data-act="batchDone"${gwTip}>확인함</button><button class="btn sm" data-act="batchHide"${gwTip}>숨기기</button><button class="btn sm" data-act="batchCsv"${gwTip}>엑셀로 저장</button>` : ''}${td ? `<button class="btn sm${gw ? '' : ' primary'}" data-act="batchTdDone" title="선택한 개인 할 일을 끝냄으로 표시합니다">개인 끝냄</button><button class="btn sm" data-act="batchTdLater" title="기한이 오늘이거나 지난 개인 할 일을 내일로 미룹니다">개인 내일로</button>` : ''}<button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>`;
   }
   const refreshQueue = () => { const count = $('#todayPersonalCount'); if (count) count.textContent = todayPersonalLabel(todayPersonal()); const l = $('#qlist'); if (l) l.innerHTML = queueRows(); const b = $('#batch'); if (b) b.innerHTML = batchBar(); renderNav(); renderHead(); };
   // ---------- 다른 영역이 할 일 목록의 출처·탭을 바꿀 때 쓰는 창구(R2: S.todoSrc·S.todayTab·S.filter 는 홈 영역만 바꾼다) ----------
