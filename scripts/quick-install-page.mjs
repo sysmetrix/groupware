@@ -1,4 +1,4 @@
-import {readFile, writeFile, mkdir, readdir} from 'node:fs/promises';
+import {readFile, writeFile, mkdir, readdir, copyFile} from 'node:fs/promises';
 import {zipSync} from './lib/zip.mjs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -45,6 +45,8 @@ small{display:block;color:#626d7a;overflow-wrap:anywhere;margin-top:18px;font-si
 <ol><li>북마크바가 보이지 않으면 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>를 누릅니다.</li>
 <li>아래 버튼을 북마크바로 <b>끌어다 놓습니다</b>.<br><a class="btn drag" href="${safe}" onclick="event.preventDefault();alert('이 버튼은 누르는 대신 북마크바로 끌어다 놓아 주세요.')">GW 비서 열기</a></li>
 <li><a href="https://gw.bwyf.or.kr/" target="_blank" rel="noopener">그룹웨어</a>에 로그인한 뒤 북마크바의 <b>GW 비서 열기</b>를 누릅니다.</li></ol></section>
+<section class="card"><span class="tag alt">안내</span><h2>기능별 안내</h2>
+<ul style="margin:6px 0 0;padding-left:20px"><li><a href="policy-data-guide.html">정책 동향 데이터 연결 안내</a> — 보고 &gt; 정책 동향에 공공데이터포털·열린국회정보 인증키를 넣는 방법, 다른 PC에서 같이 쓰기, 안 될 때</li></ul></section>
 <section class="card"><h2>알아 둘 점</h2>
 <ul style="margin:6px 0 0;padding-left:20px"><li>새 버전은 배포 뒤 10분쯤 안에 각 PC가 알아채고, GW 비서를 쓰고 있지 않을 때(닫혀 있을 때나 그룹웨어를 새로 열 때) 바뀝니다. 쓰는 중에는 바뀌지 않습니다.</li>
 <li>설정·할 일·숨김 표시는 PC와 브라우저마다 따로 저장됩니다. 옮기려면 설정 → “다른 PC로 설정 옮기기”를 쓰세요.</li>
@@ -55,5 +57,10 @@ const privKey = (process.env.GW_SIGN_PRIVATE_KEY || '').trim();
 const sig = privKey ? signBundle(bundle, privKey) : '';
 const currentMeta = {sha256: hash, file: `gw-live-${hash}.js`, version, ...(sig ? {sig, sigAlg: 'ECDSA-P256-SHA256'} : {})};
 await mkdir(out,{recursive:true});
+// 기능별 안내 페이지(src/pages): HTML 과 그림(img/)을 그대로 함께 게시한다.
+const pagesSrc = path.resolve('src/pages');
+await mkdir(path.join(out, 'img'), {recursive: true});
+for (const n of await readdir(pagesSrc)) if (n.endsWith('.html')) await copyFile(path.join(pagesSrc, n), path.join(out, n));
+for (const n of await readdir(path.join(pagesSrc, 'img'))) await copyFile(path.join(pagesSrc, 'img', n), path.join(out, 'img', n));
 await Promise.all([writeFile(path.join(out,'index.html'),html),writeFile(path.join(out,`gw-live-${hash}.js`),bundle),writeFile(path.join(out,'gw-bisu-extension.zip'),extZip),writeFile(path.join(out,'current.json'),JSON.stringify(currentMeta))]);
 console.log(JSON.stringify({page:path.join(out,'index.html'),hash,signed:!!sig,bookmarkBytes:bookmark.length}));
