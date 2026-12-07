@@ -43,7 +43,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1600KB(v1.90.0, 2026-12-08, 1590KB에서 상향: 할 일 목록·보드·개인 편집 사용성 개선(빈 상태, 오류 복구, 구분 표시)으로 약 3KB 늘어 사용자 결정으로 상향. 이전 기록: 1590KB(v1.88.0, 2026-12-08, 1570KB에서 상향: 사용자 요청 '연차·휴가 사용 내역을 엑셀·hwpx로 내려받을 수 있어야 한다' — 표를 엑셀·한글 문서로 만드는 doc-export.mjs(OWPML·SpreadsheetML 뼈대 글자) 약 +18KB. 다른 표 내려받기에도 다시 쓴다).
 // 1625KB(v1.91.0, 2026-12-08, 1600KB에서 상향: 사용자 요청 '공공데이터·법제처로 지역·청소년·청년 정책 동향을 보는 페이지' — 보고 > 정책 동향 화면(policy/)·계산(policy-model.mjs)·둘러보기용 지어낸 자료 약 +19KB, 배포 번들 1619KB).
 // 1630KB(v1.94.0, 2026-12-08, 1625KB에서 상향: 사용자 요청 '9세~24세 청소년, 19~34세 청년 인구 구분' — 1세 단위 행정동 인구 찾기·더하기 약 +2KB, v1.92.0으로 남은 여유가 없었다).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1630 * 1024;
+// 1635KB(v1.95.0, 2026-12-08, 1630KB에서 상향: 사용자 요청 '다른 컴퓨터에서도 정책 동향이 자동으로 동기화' — 인증키·주제를 그룹웨어 개인 ToDo 기록으로 맞추는 policy/sync.js 약 +5KB).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1635 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";

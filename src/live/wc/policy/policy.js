@@ -13,7 +13,10 @@
   const POL_OD_DOC = 'https://infuser.odcloud.kr/oas/docs?namespace=15097972/v1'; // 달별 주소 목록(명세)
   const POL_POP_CODE = '4119'; // 부천시 행정기관코드 앞자리
   function policyState() {
-    if (!S.policy) S.policy = {topic: 'youth', custom: null, customOpen: false, tab: 'bill', region: 'bucheon', more: 20, busy: 0, cache: store.get('policyCache', {}) || {}, err: {}, tried: new Set()};
+    if (!S.policy) {
+      S.policy = {topic: 'youth', custom: null, customOpen: false, tab: 'bill', region: 'bucheon', more: 20, busy: 0, cache: store.get('policyCache', {}) || {}, err: {}, tried: new Set()};
+      if (typeof polLocal === 'function' && typeof polApplyView === 'function') polApplyView(polLocal()); // 지역·직접 입력 주제는 다른 PC와 맞춘 값으로 시작
+    }
     return S.policy;
   }
   // 캐시 이름: 직접 입력 주제는 기본 주제와 이름이 같아도 섞이지 않게 앞에 '직접:'을 붙인다.
@@ -242,13 +245,14 @@
     return `<details class="pol-set" ${!k.dataGo && !window.BWYFGW_DEMO ? 'open' : ''}><summary>연결 설정 (공공데이터 인증키)</summary>
       <div class="pol-set-row"><label for="polKeyDataGo"><b>공공데이터포털 인증키</b> ${st(k.dataGo, 'dataGo')}<span class="muted">법령·자치법규·인구. 법제처 국가법령정보 공유서비스와 행정안전부_지역별(행정동) 성별 연령별 주민등록 인구수 활용신청 뒤 마이페이지의 '일반 인증키(Decoding)'를 넣습니다.</span></label><div class="pol-set-in"><input id="polKeyDataGo" aria-label="공공데이터포털 인증키" class="inp grow" type="password" autocomplete="off" placeholder="일반 인증키 붙여넣기"><button class="btn sm primary" data-act="polKeySave" data-v="dataGo">넣고 시험</button></div></div>
       <div class="pol-set-row"><label for="polKeyAssembly"><b>열린국회정보 인증키 (선택)</b> ${st(k.assembly, 'assembly')}<span class="muted">없으면 법률안은 건수와 최근 5건만 보입니다. open.assembly.go.kr 마이페이지에서 무료로 받습니다.</span></label><div class="pol-set-in"><input id="polKeyAssembly" aria-label="열린국회정보 인증키" class="inp grow" type="password" autocomplete="off" placeholder="인증키 붙여넣기"><button class="btn sm primary" data-act="polKeySave" data-v="assembly">넣고 시험</button></div></div>
-      <p class="muted pol-note">키는 이 브라우저의 내 GW 비서 저장소에만 둡니다. 설정 옮기기 파일에는 담지 않습니다. 바깥으로 보내는 것은 검색어와 이 키뿐이며 그룹웨어 자료는 보내지 않습니다.</p></details>`;
+      <p class="muted pol-note">키와 직접 입력 주제·자치법규 지역은 그룹웨어 개인 ToDo의 '[GW 비서] 정책 동향 설정' 기록(완료 상태)에 저장되어 집·사무실·노트북의 GW 비서가 함께 씁니다. 그 기록을 지우면 각 PC에서 키를 다시 넣어야 합니다. 설정 옮기기 파일에는 담지 않습니다. 바깥으로 보내는 것은 검색어와 이 키뿐이며 그룹웨어 자료는 보내지 않습니다.</p><p class="muted pol-note">${esc(typeof policySyncLine === 'function' ? policySyncLine() : '')}</p></details>`;
   }
   function vPolicy() {
     const p = policyState(), keys = polKeys(), topic = polTopicNow(), region = R.POLICY_REGIONS.find(r => r.id === p.region) || R.POLICY_REGIONS[0];
     const cacheBill = p.cache['bill:' + polCk(topic)], cacheLaw = p.cache['law:' + polCk(topic)], cacheOrd = p.cache['ordin:' + region.id + ':' + polCk(topic)], cacheAll = p.cache['ordinAll:' + polCk(topic)], pop = polPopOk(p.cache.pop);
     const needLoad = !p.busy && !p.tried.has(polTrySig()) && (!cacheBill || window.BWYFGW_DEMO || (keys.dataGo && (!cacheLaw || !cacheOrd || !pop)) || Date.now() - Math.min(...[cacheBill, cacheLaw, cacheOrd].filter(Boolean).map(c => c.at || 0)) > POL_TTL);
     if (needLoad) setTimeout(() => policyLoad(false), 0);
+    if (typeof policySyncPull === 'function') setTimeout(() => policySyncPull(), 0); // 다른 PC에서 넣은 키 따라잡기(10분에 한 번)
     const ats = [cacheBill, cacheLaw, cacheOrd].filter(Boolean).map(c => c.at);
     const t8 = polYmd8(), demo = !!window.BWYFGW_DEMO, noKey = !keys.dataGo && !demo;
     const busy = c => (!c && p.busy ? 'busy' : '');
@@ -293,16 +297,13 @@
     // 열린국회는 키가 없거나 틀려도 시험용 5건을 줄 수 있어, 5건보다 많이 오는지로 확인한다.
     const r = which === 'assembly' ? await polBillsWord('청소년', key).then(x => (x.ok && (x.rows.length > 5 || x.total <= 5)) ? x : {ok: false, msg: x.msg || '인증키가 맞지 않습니다.'}) : await polLawWord('law', '청소년', key, 1);
     if (!r.ok) { toast('저장하지 않았습니다: ' + (r.msg || '시험 호출이 실패했습니다.') + (which === 'dataGo' ? ' 활용신청 직후라면 잠시 뒤 다시 해 주세요.' : '')); return; }
-    const k = store.get('policyKeys', {}) || {};
-    if (!store.set('policyKeys', {...k, [which]: key})) { toast('저장 공간이 모자라 저장하지 못했습니다.'); return; }
+    if (!(typeof policyLocalChange === 'function' && policyLocalChange({[which]: key}))) { toast('저장 공간이 모자라 저장하지 못했습니다.'); return; }
     if (el) el.value = '';
-    toast('인증키를 넣었습니다. 자료를 다시 받습니다.');
+    toast('인증키를 넣었습니다. 자료를 다시 받고, 다른 PC의 GW 비서에도 같은 키를 맞춥니다.');
     policyLoad(true);
   }
   function policyKeyClear(which) {
-    const k = store.get('policyKeys', {}) || {};
-    delete k[which];
-    store.set('policyKeys', k);
-    toast('인증키를 뺐습니다.');
+    if (typeof policyLocalChange === 'function') policyLocalChange({[which]: ''});
+    toast('인증키를 뺐습니다. 다른 PC에서도 빠집니다.');
     renderMain();
   }

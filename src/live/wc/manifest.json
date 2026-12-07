@@ -89,6 +89,7 @@
     "safety/actions.js",
     "attendance/actions.js",
     "policy/policy.js",
+    "policy/sync.js",
     "policy/actions.js"
   ]
 }

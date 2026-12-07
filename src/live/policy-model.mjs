@@ -9,6 +9,7 @@
 //    달마다 따로인 주소(uddi)는 명세(infuser.odcloud.kr/oas/docs)의 요약 '_YYYYMMDD'로 찾는다. 조건 거르기가 없고 한 번에 1,000행까지라,
 //    행정기관코드 오름차순인 점을 써서 부천시(4119) 행이 든 쪽만 찾아 받는다. 청소년 9~24세(청소년기본법)·청년 19~34세(청년기본법).
 // 실제 기관·사람 자료는 저장소에 넣지 않는다. 시험의 예시는 지어낸 것이다.
+import {tdMetaCompose} from './todo-plan.mjs';
 
 export const POLICY_TOPICS = [
   {id: 'youth', label: '청소년', words: ['청소년']},
@@ -167,6 +168,43 @@ export function policyPopChange(rows, key) {
   if (!rows || rows.length < 2) return null;
   const a = rows[0][key], b = rows[rows.length - 1][key];
   return {from: rows[0].ym, to: rows[rows.length - 1].ym, a, b, diff: b - a, pct: a ? (b - a) / a * 100 : null};
+}
+
+// ---------- 다른 PC와 맞추기 (v1.95) ----------
+// 인증키·직접 입력 주제·자치법규 지역을 그룹웨어 개인 ToDo 하나(완료 상태)의 정보 묶음 pol 에 둔다(확인 기록 DM 과 같은 방식).
+// 두 PC가 다르게 고쳤으면 나중에 고친 쪽(at)이 이긴다. 키를 뺀 것도 빈 값으로 맞춘다.
+export const POLICY_SYNC_TITLE = '[GW 비서] 정책 동향 설정 - 지우지 마세요';
+export const POLICY_SYNC_MEMO = 'GW 비서가 집·사무실·노트북에서 정책 동향의 공공데이터 인증키와 직접 입력 주제를 맞추는 데 씁니다. 지우면 각 PC에서 키를 다시 넣어야 합니다.';
+export const policySyncIsRecord = t => !!(t && !t.readonly && t.meta && t.meta.pol && typeof t.meta.pol === 'object' && !Array.isArray(t.meta.pol));
+// 저장값 하나를 고른 모양으로: {dataGo, assembly, custom: [낱말], region, at}. 모양이 틀린 칸은 빈 값.
+export function policySyncNorm(o) {
+  const x = o && typeof o === 'object' ? o : {};
+  const custom = policyCustomTopic(Array.isArray(x.custom) ? x.custom.join(' ') : '');
+  return {dataGo: policyKeyClean(x.dataGo), assembly: policyKeyClean(x.assembly), custom: custom ? custom.words : [], region: POLICY_REGIONS.some(r => r.id === x.region) ? x.region : '', at: Number.isFinite(Number(x.at)) && Number(x.at) > 0 ? Number(x.at) : 0};
+}
+// 기록(여러 개면 가장 나중 것) → 고른 모양, 없으면 null. 기록에는 짧은 이름(d·a·c·r·t)으로 둔다.
+export function policySyncRead(records = []) {
+  let best = null;
+  for (const r of Array.isArray(records) ? records : []) {
+    if (!policySyncIsRecord(r)) continue;
+    const p = r.meta.pol, n = policySyncNorm({dataGo: p.d, assembly: p.a, custom: p.c, region: p.r, at: parseInt(String(p.t || ''), 36) * 1000});
+    if (!best || n.at > best.at) best = n;
+  }
+  return best;
+}
+// 저장할 내용 칸. {ok, text}
+export function policySyncCompose(state) {
+  const n = policySyncNorm(state);
+  return tdMetaCompose(POLICY_SYNC_MEMO, {pol: {d: n.dataGo, a: n.assembly, c: n.custom, r: n.region, t: Math.floor((n.at || 0) / 1000).toString(36)}});
+}
+// 이 PC 값과 기록 값 가운데 쓸 것: {use, from: 'local'|'remote'|'same', push}. push 면 이 PC 값을 기록에 써야 한다.
+export function policySyncPick(local, remote) {
+  const l = policySyncNorm(local), r = remote ? policySyncNorm(remote) : null;
+  const same = r && l.dataGo === r.dataGo && l.assembly === r.assembly && l.region === r.region && l.custom.join(' ') === r.custom.join(' ');
+  if (same) return {use: l.at >= r.at ? l : r, from: 'same', push: false};
+  if (!r) return {use: l, from: 'local', push: !!(l.at && (l.dataGo || l.assembly || l.custom.length || l.region))};
+  if (l.at > r.at) return {use: l, from: 'local', push: true};
+  return {use: r, from: 'remote', push: false};
 }
 
 // 원문 바로가기(고정 주소 + encodeURIComponent).
