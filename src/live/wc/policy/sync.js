@@ -78,7 +78,8 @@
         if (pick.from === 'remote') polTake(pick.use);
         const write = pick.from === 'local' && pick.push;
         if (write || recs.length > 1 || recs.some(x => !x.done)) {
-          const target = write ? pick.use : remote;
+          // v1.91~1.94 키(at=1)를 처음 올릴 때는 지금 시각을 붙인다(안 그러면 기록이 초 단위로 0이 되어 이 PC가 계속 '더 새롭다'고 보고 다시 읽는다)
+          const target = write ? (hasDirty || pick.use.at > 1000 ? pick.use : {...pick.use, at: Date.now()}) : remote;
           const c = R.policySyncCompose(target);
           if (!c.ok) throw new Error('정책 동향 설정이 너무 길어 저장하지 못했습니다');
           try {
