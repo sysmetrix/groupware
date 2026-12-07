@@ -107,7 +107,7 @@
     const agent = R.teamAgent(step.agent);
     const tr = {role: 'work', agent: step.agent, label: agent ? agent.name : step.agent, task: step.task, state: 'run', note: '', t0: Date.now()};
     run.trace.steps.push(tr); chatRefresh();
-    const f = {agent: step.agent, ok: false, facts: [], report: '', shown: false, local: []};
+    const f = {agent: step.agent, ok: false, facts: [], shown: false, local: []};
     const names = R.teamToolsFor(step.agent, [...CHAT_TOOLS.keys()]);
     if (!names.length) { tr.state = 'skip'; tr.note = '쓸 도구 없음'; return f; }
     try {
@@ -119,7 +119,7 @@
         if (round > 0 && run.calls >= run.cfg.maxCalls - (run.cfg.review ? 2 : 1)) break; // 정리·검토 몫을 남긴다
         const r = R.chatParseResponse(await teamLlm('work', R.chatBuildRequest({system, contents, tools, maxTokens: 700, toolMode: round === 0 ? 'ANY' : 'AUTO'}), run, tr));
         if (r.blocked) { tr.note = '안전 필터로 막힘'; break; }
-        if (!r.calls.length) { f.report = R.chatSanitizeText(r.text, 400); break; }
+        if (!r.calls.length) break; // 모델의 자유 서술은 조회 근거가 아니다.
         let fc = 0;
         contents.push({role: 'model', parts: r.parts.filter(p => !p.functionCall || (++fc <= 3))});
         const resp = [];
@@ -130,7 +130,7 @@
           const res = dup || await chatExec(call.name, call.args, ai, {userText: text, viaAi: true, auto: !!run.auto});
           if (!dup) run.done.set(ck, res);
           if (run.stopped()) return f;
-          const safe = res.ok && CHAT_LLM_SUMMARY.has(call.name) && typeof res.llm === 'string';
+          const safe = res.ok && CHAT_LLM_SUMMARY.has(call.name) && typeof res.llm === 'string' && !!res.llm.trim();
           if (res.ok) f.ok = true;
           if (safe) f.facts.push(`${(CHAT_TOOLS.get(call.name) || {}).label || call.name}: ${R.chatSanitizeText(res.llm, 500)}`);
           else if (res.ok) f.shown = true;
@@ -140,7 +140,7 @@
         }
         contents.push({role: 'user', parts: resp});
       }
-      tr.state = f.ok || f.report ? 'ok' : 'err';
+      tr.state = f.ok ? 'ok' : 'err';
       tr.note = f.facts.length ? `근거 ${f.facts.length}건` : f.shown ? '결과는 화면 카드로' : f.ok ? '' : (tr.note || '확인하지 못함');
     } catch (e) {
       if (e && (e.aborted || e.name === 'AbortError')) throw e;
@@ -192,16 +192,15 @@
     const findings = await Promise.all(plan.steps.map(s => teamWorker(s, text, ai, run)));
     if (run.stopped()) return;
     // 모두 AI 연결 문제로 실패했으면 엔진의 오류 안내로 넘긴다(아무것도 확인하지 못한 답을 만들지 않는다).
-    if (findings.every(f => !f.ok && !f.report) && findings.some(f => f.err && f.err.kind !== 'budget')) { finish(); throw (findings.find(f => f.err) || {}).err || lastErr; }
-    const local = R.chatJoinTexts(findings.flatMap(f => f.local));
-    const hasFacts = findings.some(f => f.facts.length || f.report);
+    if (findings.every(f => !f.ok) && findings.some(f => f.err && f.err.kind !== 'budget')) { finish(); throw (findings.find(f => f.err) || {}).err || lastErr; }
+    const hasFacts = findings.some(f => f.facts.length);
     // ③ 정리 담당
     let answer = '', written = false;
     const write = async (label) => {
       const ws = {role: 'write', label, state: 'run', note: '', t0: Date.now()};
       trace.steps.push(ws); chatRefresh();
       try {
-        const body = R.chatBuildRequest({system: R.chatSystemPrompt(chatNowStr(), '', ''), contents: [{role: 'user', parts: [{text: R.teamWriterPrompt(text, findings)}]}], maxTokens: 900});
+        const body = R.chatBuildRequest({system: R.TEAM_WRITER_SYSTEM, contents: [{role: 'user', parts: [{text: R.teamWriterPrompt(text, findings)}]}], maxTokens: 900});
         const t = teamText(await teamLlm('write', body, run, ws));
         if (t) { answer = t; written = true; ws.state = 'ok'; } else { ws.state = 'err'; ws.note = '빈 답'; }
       } catch (e) { if (e && (e.aborted || e.name === 'AbortError')) throw e; ws.state = e && e.kind === 'budget' ? 'skip' : 'err'; ws.note = e && e.kind === 'budget' ? '호출 한도' : '정리 실패 → 담당별 결과를 그대로'; }
@@ -228,13 +227,13 @@
         const extra = await Promise.all(more.map(a => teamWorker({agent: a, task: `요청 중 ${(R.teamAgent(a) || {}).focus || a}에 해당하는 부분을 확인: ${R.chatSanitizeText(text, 160)}`}, text, ai, run)));
         if (run.stopped()) return;
         findings.push(...extra);
-        if (extra.some(f => f.facts.length || f.report)) await write('정리 담당(보완)');
+        if (extra.some(f => f.facts.length)) await write('정리 담당(보완)');
       }
     }
     if (run.stopped()) return;
-    // ⑤ AI 없이 숫자 근거 확인: 근거(보고·질문·현재 시각)에 없는 숫자가 답에 있으면 알린다.
+    // ⑤ AI 없이 숫자 근거 확인: 조회 근거·질문·현재 시각에 없는 숫자가 답에 있으면 알린다.
     if (written) {
-      const unknown = R.teamGroundCheck(answer, [text, chatNowStr(), ...findings.flatMap(f => [...f.facts, f.report])]);
+      const unknown = R.teamGroundCheck(answer, [text, chatNowStr(), ...findings.flatMap(f => f.facts)]);
       if (unknown.length) ai.cards.push({type: 'note', tone: 'warn', text: `근거에서 찾지 못한 숫자가 있습니다(${unknown.join(', ')}). 원문으로 확인해 주세요.`});
     }
     const shown = findings.filter(f => f.shown && f.local.length);
@@ -242,9 +241,9 @@
       // v1.81: 담당별 원래 결과는 답 글에 이어 붙이지 않고 '자세히 보기'로 접는다(정리 답과 같은 말이 두 번 보이지 않게). 화면 전용이며 대화 기록에도 저장하지 않는다.
       ai.text = answer;
       if (shown.length) ai.cards.push({type: 'list', sensitive: true, title: '담당별 조회 결과', items: shown.map(f => ({title: (R.teamAgent(f.agent) || {}).name || f.agent, sub: f.local.join(' / ').slice(0, 600)}))});
-      ai.composed = true; ai.historySafe = true; ai.historyText = answer;
+      ai.composed = true; ai.historySafe = true; ai.historyText = R.teamEvidenceText(findings, 400);
     } else {
-      ai.text = local || findings.map(f => f.report).filter(Boolean).join('\n') || '요청에 맞는 자료를 확인하지 못했습니다. 조금 더 구체적으로 말씀해 주세요.';
+      ai.text = R.chatJoinTexts(findings.flatMap(f => f.local)) || '요청에 맞는 자료를 확인하지 못했습니다. 조금 더 구체적으로 말씀해 주세요.';
       ai.historySafe = false;
     }
     finish();

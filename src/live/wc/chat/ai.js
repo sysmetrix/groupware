@@ -223,10 +223,8 @@
     const p = R.kstNow(new Date()), mk = p.date.slice(0, 7).replace('-', '');
     const team = (S.team || {})[mk];
     const sum = team && team.cal ? R.teamHomeSummary(team.cal, new Date()) : {leave: [], trip: [], problems: []};
-    const pr = S.raw && S.raw.principal;
-    const isExtPublic = !(typeof POLICY !== 'undefined' && POLICY.aiEndpoint);
-    const awayList = [...sum.leave, ...sum.trip].map((x, i) => isExtPublic ? {...x, name: `직원${i + 1}`} : x);
-    return R.buildAiContext({name: (pr && pr.name) || '', orgName: (pr && pr.compName) || '', deptName: (pr && pr.deptName) || '', mine, deadlines: S.a.deadlines || [], todayAway: awayList, ownProblems: sum.problems, leave: S.raw && S.raw.data && S.raw.data.leave});
+    const awayList = [...sum.leave, ...sum.trip].map((x, i) => ({name: `직원${i + 1}`, label: x.label}));
+    return R.buildAiContext({mine, deadlines: S.a.deadlines || [], todayAway: awayList, ownProblems: sum.problems, leave: S.raw && S.raw.data && S.raw.data.leave});
   }
   const STATE_LABEL_OF = x => ({overdue: '기한 지남', urgent: '급함', todo: '할 일', check: '확인', confirm: '제출 확인', wait: '기다리는 중', verify: '확인'}[stateOf(x)] || stateOf(x));
 
@@ -237,7 +235,7 @@
     const c = aiCfg();
     // v1.82.1: 키가 없어도 [AI 설정]은 같은 'AI 설정' 화면(회사별 연결 상태 + 키 넣기)을 연다. 예전에는 처음 연결 안내만 떠서, 키가 있는 PC와 화면이 달랐다(사용자 지적 2026-12-07).
     if (!c.key) { if (settingsOnly) aiSettingsEmpty(); else aiSetup(); return; }
-    const ctxHtml = `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">AI에게 보내는 내용 보기</summary><pre style="white-space:pre-wrap;font:inherit;font-size:12.5px;margin:6px 0 0">${esc(typeof R.chatSanitizeText === 'function' ? R.chatSanitizeText(aiContext(), 3500) : aiContext())}</pre><div class="muted" style="font-size:12px">업무 제목·상태·마감과 직원 휴가 구분만 보냅니다(연락처·계좌성 숫자는 가림 처리). 메일 본문은 대화에서 메일 정리·AI 답장 초안을 고를 때 그 한 통만 가려서 보내며, 계좌번호·비밀번호는 보내지 않습니다.</div></details>`;
+    const ctxHtml = `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">AI에게 보내는 내용 보기</summary><pre style="white-space:pre-wrap;font:inherit;font-size:12.5px;margin:6px 0 0">${esc(typeof R.chatSanitizeText === 'function' ? R.chatSanitizeText(aiContext(), 3500) : aiContext())}</pre><div class="muted" style="font-size:12px">업무 제목·상태·마감, 직원 부재 구분, 내 연차·근태 점검 요약을 보냅니다. 계정의 이름·기관·부서 항목은 보내지 않으며 연락처·계좌성 숫자는 가립니다. 메일 본문은 대화에서 메일 정리·AI 답장 초안을 고를 때 그 한 통만 가려서 보내며, 계좌번호·비밀번호는 보내지 않습니다.</div></details>`;
     if (settingsOnly) {
       $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 style="margin:0 0 4px;font-size:18px">AI 설정</h2><div class="muted">${c.sessionOnly ? '세션 전용 · ' : ''}${c.viaSw ? '키는 확장 보안 저장소에 격리' : '키는 이 브라우저에만 저장'}</div>${aiProviderRowsHtml()}${typeof teamSettingsNote === 'function' ? teamSettingsNote() : ''}${cuBodyModeHtml()}${ctxHtml}<div class="acts"><button class="btn sm" data-act="aiSetup">${ic('plus')}다른 AI 연결·키 바꾸기</button><button class="btn sm ghost danger" data-act="aiForget">모든 키 지우기</button><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
       return;
@@ -430,7 +428,9 @@
     try {
       const ctxSafe = R.chatSanitizeText(aiContext(), 3500);
       const qSafe = R.chatSanitizeText(q, 500);
-      const j = await aiGenerate(c, c.model || (aiIsClaude(c) ? R.CLAUDE_DEFAULT_MODEL : 'gemini-flash-latest'), {systemInstruction: {parts: [{text: R.AI_SYSTEM}]}, contents: [...(S.aiHist || []).slice(-4).flatMap(h => [{role: 'user', parts: [{text: R.chatSanitizeText(h.q, 400)}]}, {role: 'model', parts: [{text: R.chatSanitizeText(h.a, 1500)}]}]), {role: 'user', parts: [{text: `[내 업무 요약]\n${ctxSafe}\n\n[질문]\n${qSafe}`}]}], generationConfig: {temperature: 0.3, maxOutputTokens: 2048}});
+      const recent = (S.aiHist || []).slice(-4).map(h => ({질문: R.chatSanitizeText(h.q, 400), 답변: R.chatSanitizeText(h.a, 1500)}));
+      const contents = [{role: 'user', parts: [{text: JSON.stringify({'질문': qSafe, '업무 요약': ctxSafe, '이전 대화': recent})}]}];
+      const j = await aiGenerate(c, c.model || (aiIsClaude(c) ? R.CLAUDE_DEFAULT_MODEL : 'gemini-flash-latest'), {systemInstruction: {parts: [{text: R.AI_SYSTEM}]}, contents, generationConfig: {temperature: 0.3, maxOutputTokens: 2048}});
       const text = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts || []).map(p => p.text || '').join('').trim();
       if (!text) throw new Error('답변이 비어 있습니다(안전 필터 또는 사용량 제한일 수 있습니다)');
       S.aiHist = [...(S.aiHist || []), {q, a: text.slice(0, 1500)}].slice(-4); const qi = $('#aiQ'); if (qi) qi.value = '';
