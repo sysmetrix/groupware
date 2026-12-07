@@ -82,6 +82,8 @@ function whxCrc(b) {
   for (let i = 0; i < b.length; i++) c = whxCrcT[(c ^ b[i]) & 0xFF] ^ (c >>> 8);
   return (c ^ 0xFFFFFFFF) >>> 0;
 }
+/** 파일 묶음([경로, 글자])을 압축 없는 ZIP으로. 한글 HWPX·다른 엑셀 내보내기(doc-export.mjs)도 쓴다. 순서를 지킨다(HWPX는 mimetype이 맨 앞). */
+export function workHoursZip(files) { return whxZip(files); }
 function whxZip(files) {
   const enc = new TextEncoder(), parts = [], central = [];
   let off = 0;
