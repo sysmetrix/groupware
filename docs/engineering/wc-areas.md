@@ -4,41 +4,43 @@
 
 ## 영역 사이 의존 (다른 영역 이름을 쓰는 종류 수)
 
-| 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 8 | 24 | 12 | 3 | 8 | 35 | 6 | 11 | 12 | 14 |
-| **home** | 36 | · | 8 | 5 | 1 | 4 | 4 |  | 1 | 5 |  |
-| **todo** | 41 | 5 | · |  |  | 3 | 9 |  |  |  |  |
-| **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |
-| **attendance** | 35 | 4 |  | 4 | · |  | 4 | 6 |  | 2 |  |
-| **budget** | 31 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |
-| **work** | 48 | 2 | 5 | 4 | 1 |  | · | 6 | 1 |  |  |
-| **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |
-| **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |
-| **chat** | 42 | 5 | 12 | 9 | 4 | 4 | 19 | 7 | 3 | · |  |
-| **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 15 | · |
+| 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **core** | · | 8 | 24 | 12 | 3 | 8 | 37 | 6 | 11 | 12 | 14 | 1 |
+| **home** | 37 | · | 9 | 6 | 1 | 4 | 4 |  | 1 | 5 |  |  |
+| **todo** | 41 | 6 | · |  |  | 3 | 9 |  |  |  |  |  |
+| **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |
+| **attendance** | 35 | 4 |  | 4 | · |  | 4 | 6 |  | 2 |  |  |
+| **budget** | 31 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |
+| **work** | 49 | 2 | 5 | 4 | 1 |  | · | 6 | 1 |  |  |  |
+| **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |
+| **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |  |
+| **chat** | 42 | 5 | 12 | 9 | 4 | 4 | 19 | 7 | 3 | · |  |  |
+| **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 15 | · |  |
+| **policy** | 11 | 1 |  |  |  |  |  |  |  |  |  | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 414: 다른 영역 224, 같은 영역 다른 파일 146, 같은 파일 27, 조각 밖 17.
+전체 438: 다른 영역 237, 같은 영역 다른 파일 153, 같은 파일 29, 조각 밖 19.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 57 | 32 | 16 | 2 | 7 |
-| home | 25 | 20 | 4 | 0 | 1 |
-| todo | 44 | 23 | 19 | 1 | 1 |
+| core | 58 | 33 | 16 | 2 | 7 |
+| home | 40 | 31 | 5 | 2 | 2 |
+| todo | 48 | 24 | 22 | 1 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
-| attendance | 25 | 13 | 12 | 0 | 0 |
+| attendance | 27 | 13 | 14 | 0 | 0 |
 | budget | 42 | 28 | 13 | 1 | 0 |
 | work | 24 | 9 | 5 | 5 | 5 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
-| chat | 134 | 52 | 68 | 14 | 0 |
+| chat | 135 | 52 | 69 | 14 | 0 |
 | settings | 26 | 22 | 2 | 0 | 2 |
+| policy | 1 | 0 | 0 | 0 | 1 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (133)
+## 뼈대(core)가 기능 영역을 부르는 곳 (136)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -81,6 +83,7 @@
 | `todayQueue` | home/today.js | core/views.js |
 | `vHome` | home/home-view.js | core/views.js |
 | `vToday` | home/today.js | core/views.js |
+| `vPolicy` | policy/policy.js | core/views.js |
 | `allowed` | safety/governance.js | core/overlays.js, core/timers-keys.js, core/views.js |
 | `autoUpdate` | safety/governance.js | core/lifecycle.js |
 | `autoUpdateApply` | safety/governance.js | core/lifecycle.js |
@@ -149,7 +152,8 @@
 | `dfState` | work/docs.js | core/events.js |
 | `findDoc` | work/detail-pane.js | core/data.js |
 | `findMail` | work/detail-pane.js | core/data.js |
-| `leavePane` | work/detail-pane.js | core/events.js, core/lifecycle.js, core/views.js |
+| `keepPaneContext` | work/detail-pane.js | core/timers-keys.js |
+| `leavePane` | work/detail-pane.js | core/events.js, core/lifecycle.js, core/timers-keys.js, core/views.js |
 | `loadNotifications` | work/notifications-people.js | core/views.js |
 | `mailSnapshot` | work/approval-mail.js | core/views.js |
 | `notificationsBackground` | work/notifications-people.js | core/views.js |
@@ -165,8 +169,9 @@
 | `PEOPLE` | work/notifications-people.js | core/data.js, core/events.js, core/timers-keys.js |
 | `peopleFilterRows` | work/notifications-people.js | core/events.js |
 | `peopleSearch` | work/notifications-people.js | core/events.js, core/timers-keys.js |
+| `rememberPaneOpener` | work/detail-pane.js | core/views.js |
 | `renderPane` | work/detail-pane.js | core/views.js |
-| `returnFromOriginalScreen` | work/detail-pane.js | core/timers-keys.js |
+| `returnFromOriginalScreen` | work/detail-pane.js | core/lifecycle.js, core/timers-keys.js |
 | `runMailSearch` | work/approval-mail.js | core/timers-keys.js |
 | `runSearch` | work/search-board.js | core/overlays.js, core/timers-keys.js |
 | `searchFromInputs` | work/search-board.js | core/timers-keys.js |
@@ -187,7 +192,7 @@
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `actionRow` | home/today.js | attendance |
-| `HOME_ACTS` | home/home-view.js | attendance, budget, chat, core, drafting, safety, schedule, settings, todo, work |
+| `HOME_ACTS` | home/home-view.js | attendance, budget, chat, core, drafting, policy, safety, schedule, settings, todo, work |
 | `homeData` | home/home-view.js | chat |
 | `homeHm` | home/home-view.js | attendance |
 | `homeLiveTick` | home/home-view.js | core |
@@ -196,7 +201,7 @@
 | `homeReplaceHtml` | home/home-view.js | chat |
 | `refreshQueue` | home/today.js | core, todo |
 | `shortWhen` | home/today.js | work |
-| `todayQueue` | home/today.js | core |
+| `todayQueue` | home/today.js | core, todo |
 | `todaySetSource` | home/today.js | todo |
 | `todayShowReference` | home/today.js | chat |
 | `todoSrcSeg` | home/today.js | todo |
@@ -236,7 +241,7 @@
 | `todoCreate` | todo/todo.js | budget |
 | `todoEnter` | todo/todo-handlers.js | core |
 | `todoFind` | todo/todo.js | budget |
-| `todoGwOk` | todo/todo.js | chat |
+| `todoGwOk` | todo/todo.js | chat, home |
 | `todoInput` | todo/todo-handlers.js | core |
 | `todoKanbanDrop` | todo/todo-views.js | core |
 | `todoLoad` | todo/todo.js | budget, chat, home |
@@ -274,7 +279,7 @@
 | `resGo` | schedule/resource.js | core |
 | `resPaintStatus` | schedule/resource.js | core |
 | `resPChange` | schedule/resource.js | core |
-| `resPreset` | schedule/resource.js | chat |
+| `resPreset` | schedule/resource.js | chat, home |
 | `resSetDate` | schedule/resource.js | home |
 | `resState` | schedule/resource.js | chat, core |
 | `resSyncForm` | schedule/resource.js | core |
@@ -324,7 +329,7 @@
 
 ### work: 결재·메일·문서: 목록, 처리 창, 메일 쓰기, 접수 준비, 통합검색, 알림·사람 찾기
 
-공개 이름 48개.
+공개 이름 50개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -339,6 +344,7 @@
 | `findDoc` | work/detail-pane.js | core |
 | `findMail` | work/detail-pane.js | chat, core, todo |
 | `kb` | work/detail-pane.js | attendance, chat |
+| `keepPaneContext` | work/detail-pane.js | core |
 | `leavePane` | work/detail-pane.js | budget, chat, core, safety, todo |
 | `loadMailDetail` | work/detail-pane.js | chat |
 | `loadNotifications` | work/notifications-people.js | core |
@@ -362,6 +368,7 @@
 | `PEOPLE` | work/notifications-people.js | core |
 | `peopleFilterRows` | work/notifications-people.js | core |
 | `peopleSearch` | work/notifications-people.js | core |
+| `rememberPaneOpener` | work/detail-pane.js | core |
 | `renderPane` | work/detail-pane.js | attendance, budget, chat, core, drafting, todo |
 | `returnFromOriginalScreen` | work/detail-pane.js | core |
 | `runMailSearch` | work/approval-mail.js | core |
@@ -489,9 +496,17 @@
 | `vReport` | settings/report-settings.js | core |
 | `vSettings` | settings/report-settings.js | core |
 
+### policy: 정책 동향: 국가 공공데이터(국회 법률안·법령·자치법규·인구)로 사회정책 흐름 보기(보고 > 정책 동향)
+
+공개 이름 1개.
+
+| 이름 | 정의 | 쓰는 영역 |
+|---|---|---|
+| `vPolicy` | policy/policy.js | core |
+
 ## 화면 상태(S) 키의 주인
 
-`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 82개 가운데 여러 영역이 바꾸는 키 13개.
+`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 83개 가운데 여러 영역이 바꾸는 키 13개.
 
 | 키 | 주인 | 함께 바꾸는 영역 | 함께 바꾸는 이유 | 읽는 영역 수 |
 |---|---|---|---|---|
@@ -521,7 +536,7 @@
 | `S.exp` | budget |  |  | 2 |
 | `S.expBar` | core | budget, work | 지출 준비 막대: 예산(증빙)·결재(결의서)가 함께 쓰는 한 흐름 | 3 |
 | `S.expSelectedCard` | core | budget, drafting | 고른 카드 사용내역: 예산 화면에서 고르고 지급 문서 창이 넘겨받는다 | 3 |
-| `S.filter` | home |  |  | 2 |
+| `S.filter` | home |  |  | 3 |
 | `S.focus` | todo |  |  | 6 |
 | `S.forms` | safety |  |  | 2 |
 | `S.gcalEdit` | schedule |  |  | 1 |
@@ -552,6 +567,7 @@
 | `S.pendingRefresh` | core |  |  | 1 |
 | `S.plan` | todo |  |  | 3 |
 | `S.planHint` | drafting |  |  | 1 |
+| `S.policy` | policy |  |  | 1 |
 | `S.raw` | core |  |  | 10 |
 | `S.res` | schedule |  |  | 2 |
 | `S.routing` | core | safety, work | 배부 추천 학습 자료: 결재 영역이 쌓고 안전·관리 영역이 보존기간으로 지운다 | 3 |
@@ -574,6 +590,6 @@
 | `S.updNoted` | safety |  |  | 1 |
 | `S.updReady` | safety |  |  | 2 |
 | `S.updToast` | core |  |  | 1 |
-| `S.userKey` | core |  |  | 5 |
-| `S.view` | core | todo, work | 지금 보는 화면: 화면 이동은 여러 영역에서 일어난다 | 10 |
+| `S.userKey` | core |  |  | 6 |
+| `S.view` | core | todo, work | 지금 보는 화면: 화면 이동은 여러 영역에서 일어난다 | 11 |
 | `S.weekly` | core | safety, settings | 주간보고 초안: 보고 영역이 쓰고 안전·관리 영역이 보존기간·복구를 맡는다 | 3 |
