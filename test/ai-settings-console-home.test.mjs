@@ -83,11 +83,20 @@ test('비서 대화 [AI 설정]은 경쟁 Q&A 입력창 없이 설정 전용 창
   assert.match(env.overlay.innerHTML, /id="aiOut"/);
   assert.match(env.overlay.innerHTML, /일정·예약·근태·예산 조회와 신청 준비는 홈의 ‘GW 비서에게 묻기’에서 바로 할 수 있습니다\./);
 
-  // 3) 키가 없으면 openAi(true)도 키 연결 화면(aiSetup)을 연다
+  // 3) 키가 없어도 openAi(true)는 같은 'AI 설정' 화면(회사별 연결 상태 + 키 넣기)을 연다(v1.82.1, 처음 연결 안내만 뜨던 것)
   const noKey = makeAiEnv({cfg: {key: '', model: ''}});
   noKey.HOME_ACTS.chatSetupAi();
+  assert.match(noKey.overlay.innerHTML, /id="aiSettingsBox"/);
+  assert.match(noKey.overlay.innerHTML, /aria-label="AI 설정"/);
+  assert.match(noKey.overlay.innerHTML, /class="ai-provs"[\s\S]*연결 안 됨/);
+  assert.match(noKey.overlay.innerHTML, /data-act="aiBodyMode"/);
+  assert.doesNotMatch(noKey.overlay.innerHTML, /처음 한 번, 약 3분/);
   assert.match(noKey.overlay.innerHTML, /id="aiKey"/);
   assert.match(noKey.overlay.innerHTML, /id="aiSessionOnly"/);
+  // 다른 길(AI 팀 점검 등)의 처음 연결 안내는 그대로
+  noKey.S.aiSettingsOnly = false; noKey.overlay.innerHTML = '';
+  noKey.ctx.openAi();
+  assert.match(noKey.overlay.innerHTML, /처음 한 번, 약 3분/);
 });
 
 test('aiBodyMode 변경 시 설정 전용 창(#aiSettingsBox)과 도우미 창(#aiOut) 모두 즉시 선택 상태를 갱신한다', () => {
