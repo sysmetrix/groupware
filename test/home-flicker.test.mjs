@@ -67,7 +67,7 @@ test('이미 그려진 홈을 고칠 때 막대 등장 연출을 다시 돌리�
 
 test('창 크기 변경은 한 화면 그리기에 한 번만 배치를 다시 맞춘다', () => {
   const tk = src('wc/core/timers-keys.js');
-  assert.match(tk, /requestAnimationFrame\(\(\) => \{ lookRaf = 0; applyLook\(\); \}\)/);
+  assert.match(tk, /requestAnimationFrame\(\(\) => \{ lookRaf = 0; applyLook\(\); keepPaneContext\(\); \}\)/);
 });
 
 test('자동 새로고침 동안에는 머리줄 로딩 띠를 돌리지 않는다', () => {

@@ -55,8 +55,12 @@
   check('열어서 처리를 누르면 처리 창이 열림', pane1, '처리 창이 열리지 않았습니다');
   check('처리 창이 같은 문서를 보여 줌', pane1 && text(pane1).includes(firstTitle.slice(0, 12)), `기대 "${firstTitle.slice(0, 20)}" / 실제 "${text(pane1).slice(0, 80)}"`);
   check('추천 상세를 열어도 홈을 떠나지 않음', !!$('#hm') && !!pane1, '홈이 사라졌습니다');
-  const p1Rect = pane1?.getBoundingClientRect(), w1Rect = $('#wc').getBoundingClientRect();
-  check('짧은 상세는 중앙 팝업, 뒤의 목록 폭은 그대로', pane1?.dataset.mode === 'summary' && p1Rect.width <= 760 && Math.abs(p1Rect.left + p1Rect.right - w1Rect.left - w1Rect.right) < 2 && main().inert && main().clientWidth === mainWidth);
+  const viewBelow = p => {
+    if (!p) return false;
+    const list = main().getBoundingClientRect(), box = p.getBoundingClientRect(), shell = $('#wc');
+    return list.top >= box.bottom && list.height >= Math.min(140, shell.clientHeight * .2) && getComputedStyle(shell, '::before').content === 'none';
+  };
+  check('상세 아래 원래 화면이 어둡게 가려지지 않고 유지됨', pane1?.dataset.mode === 'summary' && viewBelow(pane1) && main().inert && main().clientWidth === mainWidth);
   root.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true, cancelable: true}));
   check('Esc로 닫으면 배경이 다시 동작', pane1?.hidden && !main().inert);
   await closeAll();
@@ -81,7 +85,8 @@
       try { click(original); } finally { window.confirm = conf; }
       const frame = await until(() => $('#pane #frame iframe'));
       const rect = pane2?.getBoundingClientRect();
-      check('긴 원문은 가용 화면을 쓰는 작업창', frame && pane2?.dataset.mode === 'workspace' && rect.width >= $('#wc').clientWidth - 32);
+      const listRect = main().getBoundingClientRect(), selectedRect = main().querySelector('.sel[data-act="selDoc"]')?.getBoundingClientRect();
+      check('긴 원문 아래에 선택한 결재 행이 보임', frame && pane2?.dataset.mode === 'workspace' && viewBelow(pane2) && rect.width >= main().clientWidth - 32 && selectedRect && selectedRect.top >= listRect.top && selectedRect.bottom <= listRect.bottom);
       click($('#pane [data-act="returnOriginalScreen"]'));
       check('원문에서 이전 상세로 돌아옴', pane2?.dataset.mode === 'summary' && !$('#pane #frame iframe') && main().inert);
     } else check('원문 열기 경로가 있음', false);

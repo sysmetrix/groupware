@@ -156,6 +156,7 @@
         "leavePane",
         "loadMailDetail",
         "loadNotifications",
+        "keepPaneContext",
         "mailDetRemember",
         "mailSnapshot",
         "mailToDraft",
