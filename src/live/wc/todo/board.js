@@ -41,7 +41,7 @@ ${todo ? `<div class="acts" style="margin-top:6px"><button class="btn sm" data-a
     for (const x of S.a.actions) if (onBoard(x) && !boardLinked(x)) cards.push({id: x.key, kind: 'act', b: bucketOfAction(x), title: x.title, sub: x.headline || x.kind, pri: x.priority, open: true, locked: boardLocked(x)});
     for (const t of S.todos) cards.push({id: `todo:${t.id}`, kind: 'todo', b: bucketOfTodo(t), title: t.title, open: boardGwTodo(`todo:${t.id}`) || !!t.url, sub: `${t.due ? `기한 ${t.due.slice(5).replace('-', '/')} (${ddayText(R.dday(t.due))})` : '기한 없음'}${t.source ? ' · ' + t.source : ''}`});
     return `${pgh('할 일', '카드를 끌거나 계획 이동으로 칸을 바꿉니다. 실제 기한은 바뀌지 않습니다.')}
-<div class="bar"><input class="inp grow" id="tdTitle" placeholder="새 할 일을 쓰고 Enter" aria-label="새 할 일"><input class="inp" id="tdDue" placeholder="기한 (예: 11/12)" style="width:140px" aria-label="기한"><button class="btn primary" data-act="addTodo">${ic('plus')}추가</button></div>
+<div class="bar"><input class="inp grow" id="tdTitle" placeholder="새 할 일을 쓰고 Enter (예: 보고서 금요일 !중요)" aria-label="새 할 일"><input class="inp" id="tdDue" placeholder="기한 (예: 11/12)" style="width:140px" aria-label="기한"><button class="btn primary" data-act="addTodo">${ic('plus')}추가</button></div>
 <p class="muted">새 할 일은 ${typeof todoGwOk === 'function' && todoGwOk() ? '그룹웨어 개인 ToDo' : '이 PC'}에 저장됩니다. 결재·접수는 처리되지 않습니다.</p>
 <div class="board">${BUCKETS.map(([b, n]) => { const cs = cards.filter(c => c.b === b); return `<section class="col" aria-label="${n}, ${cs.length}건" ${b === 'wait' ? '' : `data-drop="${b}"`}><div class="col-h"><span>${n}</span><span class="muted">${cs.length}</span></div>${cs.map(boardCardHtml).join('') || `<div class="hint">${b === 'wait' ? '결재 대기 항목이 없습니다' : '계획된 항목이 없습니다'}</div>`}</section>`; }).join('')}</div>`;
   }
@@ -106,11 +106,19 @@ ${todo ? `<div class="acts" style="margin-top:6px"><button class="btn sm" data-a
   };
   const dueError = '올바른 날짜를 입력하세요. 예: 11/20 또는 2026-11-20';
   // 클릭과 Enter가 모두 호출하는 기존 입력 함수를 대체한다.
-  addTodoFromInput = function () {
+  // 목록의 빠른 추가와 같이 제목 끝의 날짜 말('금요일', '11/28', '내일')과 '!긴급'을 읽는다. 기한 칸에 쓴 날짜가 우선한다.
+  addTodoFromInput = async function () {
     const title = ($('#tdTitle') || {}).value?.trim();
     const input = $('#tdDue');
     const due = parseDue(input?.value);
     if (due === null) { toast(dueError); input?.focus(); return; }
+    if (title && typeof R.tdParseQuick === 'function' && typeof todoCreate === 'function' && typeof todoGwOk === 'function' && todoGwOk()) {
+      const sp = R.tdParseQuick(title), d = due || sp.due || '', start = !due && sp.due === d && sp.start ? sp.start : d;
+      if (!sp.title) { toast('할 일 제목을 입력하세요.'); $('#tdTitle')?.focus(); return; }
+      const r = await todoCreate({title: sp.title, due: d, start, importance: sp.imp || '0'});
+      toast(r.ok ? `그룹웨어 ToDo에 추가했습니다${d ? ` (기한 ${d.slice(5).replace('-', '/')})` : ''}.` : r.text);
+      return;
+    }
     addTodo(title, due, '직접 추가');
   };
 

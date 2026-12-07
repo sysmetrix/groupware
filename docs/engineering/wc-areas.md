@@ -6,8 +6,8 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 8 | 24 | 12 | 3 | 8 | 37 | 6 | 11 | 12 | 14 | 1 |
-| **home** | 37 | · | 9 | 6 | 1 | 4 | 4 |  | 1 | 5 |  |  |
+| **core** | · | 7 | 24 | 12 | 3 | 8 | 37 | 6 | 11 | 12 | 14 | 1 |
+| **home** | 37 | · | 10 | 6 | 1 | 4 | 4 |  | 1 | 5 |  |  |
 | **todo** | 41 | 6 | · |  |  | 3 | 9 |  |  |  |  |  |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |
 | **attendance** | 35 | 4 |  | 4 | · |  | 4 | 6 |  | 2 |  |  |
@@ -23,13 +23,13 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 438: 다른 영역 237, 같은 영역 다른 파일 153, 같은 파일 29, 조각 밖 19.
+전체 443: 다른 영역 239, 같은 영역 다른 파일 155, 같은 파일 30, 조각 밖 19.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
 | core | 58 | 33 | 16 | 2 | 7 |
-| home | 40 | 31 | 5 | 2 | 2 |
-| todo | 48 | 24 | 22 | 1 | 1 |
+| home | 42 | 33 | 5 | 2 | 2 |
+| todo | 51 | 24 | 24 | 2 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
 | attendance | 27 | 13 | 14 | 0 | 0 |
 | budget | 42 | 28 | 13 | 1 | 0 |
@@ -40,7 +40,7 @@
 | settings | 26 | 22 | 2 | 0 | 2 |
 | policy | 1 | 0 | 0 | 0 | 1 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (136)
+## 뼈대(core)가 기능 영역을 부르는 곳 (135)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -80,7 +80,6 @@
 | `homeNowMin` | home/home-view.js | core/motion.js |
 | `homePartialRefresh` | home/home-view.js | core/views.js |
 | `refreshQueue` | home/today.js | core/events.js |
-| `todayQueue` | home/today.js | core/views.js |
 | `vHome` | home/home-view.js | core/views.js |
 | `vToday` | home/today.js | core/views.js |
 | `vPolicy` | policy/policy.js | core/views.js |
@@ -201,7 +200,7 @@
 | `homeReplaceHtml` | home/home-view.js | chat |
 | `refreshQueue` | home/today.js | core, todo |
 | `shortWhen` | home/today.js | work |
-| `todayQueue` | home/today.js | core, todo |
+| `todayQueue` | home/today.js | todo |
 | `todaySetSource` | home/today.js | todo |
 | `todayShowReference` | home/today.js | chat |
 | `todoSrcSeg` | home/today.js | todo |
@@ -210,7 +209,7 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 41개.
+공개 이름 42개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -249,6 +248,7 @@
 | `todoOpen` | todo/editor.js | budget, chat |
 | `todoRow` | todo/todo.js | home |
 | `todoSave` | todo/todo.js | budget, core |
+| `todoSrcRemember` | todo/todo.js | home |
 | `todoToggle` | todo/todo.js | budget |
 | `todoWeeklyFor` | todo/editor.js | chat, core |
 | `todoWrapOpen` | todo/todo-views.js | chat |

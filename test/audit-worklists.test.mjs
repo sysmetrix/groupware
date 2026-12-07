@@ -37,7 +37,7 @@ function setup() {
     pgh: (title, sub, tools) => '<h1>' + title + '</h1>' + (sub || '') + (tools || ''),
   };
   vm.runInNewContext(source + '\nthis.view = {vToday, todayQueue, queueRows, batchBar, homeData, homeTopHtml, vApproval, vMail, todoTimelineHtml};', c);
-  return {...c.view, S, TD, lists};
+  return {...c.view, S, TD, lists, ctx: c};
 }
 
 test('Home separates personal deadlines from the groupware process/check count', () => {
@@ -179,4 +179,20 @@ test('개인 ToDo 줄: 선택 상자는 요청할 때만, 내일로 버튼은 �
   assert.match(ctx.row(t, {pick: true}), /data-act="multi" data-k="td:a" checked/);
   assert.match(ctx.row(t), /data-act="tdLater"/);
   for (const x of [{due: '2026-12-09'}, {due: ''}, {readonly: true}, {done: true}]) assert.doesNotMatch(ctx.row({...t, ...x}), /data-act="tdLater"/, JSON.stringify(x));
+});
+
+test('할 일 화면: 같은 기한이면 중요한 일이 먼저, 한 줄 추가는 전체 보기에서만, 조건이 있으면 건수를 보여 주고, 전체·그룹웨어 선택은 처음 한 번만 복원한다', () => {
+  const c = setup();
+  c.TD.list = [{id: '1', title: '일반건', due: day, imp: '0'}, {id: '2', title: '긴급건', due: day, imp: '3'}, {id: '3', title: '즉시건', due: day, imp: '1'}, {id: '4', title: '중요건', due: day, imp: '2'}];
+  assert.doesNotMatch(c.vToday(), /id="tdQuick"/, '그룹웨어에 연결되지 않으면 한 줄 추가를 보이지 않는다');
+  c.ctx.todoGwOk = () => true;
+  const html = c.queueRows(), at = t => html.indexOf('>' + t + '<');
+  assert.ok(at('즉시건') < at('긴급건') && at('긴급건') < at('중요건') && at('중요건') < at('일반건'), '즉시 > 긴급 > 중요 > 일반');
+  const top = c.vToday();
+  assert.match(top, /id="tdQuick"[^>]*placeholder="개인 할 일을 쓰고 Enter/); assert.match(top, /data-act="tdAdd"/); assert.match(top, /자세히 추가/);
+  assert.doesNotMatch(c.queueRows(), /조건에 맞는 \d+건/, '조건이 없으면 건수를 쓰지 않는다');
+  c.S.filter.q = '긴급건'; assert.match(c.queueRows(), /조건에 맞는 1건/); c.S.filter.q = '';
+  c.S.todoSrc = 'gw'; assert.doesNotMatch(c.vToday(), /id="tdQuick"/, '그룹웨어 보기에는 개인 할 일 추가칸이 없다');
+  c.S.todoSrc = undefined; c.TD.src = 'gw'; assert.match(c.vToday(), /개인 ToDo 제외/); assert.equal(c.S.todoSrc, 'gw', '저장된 선택을 처음 한 번 복원');
+  c.S.todoSrc = 'all'; c.TD.src = 'gw'; assert.doesNotMatch(c.vToday(), /개인 ToDo 제외/, '링크가 정한 값은 덮어쓰지 않는다');
 });

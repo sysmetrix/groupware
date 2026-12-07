@@ -4,7 +4,7 @@
   // 한 줄 요약 + 필터 + 한 줄 목록. 자세한 내용과 처리 버튼은 줄을 골랐을 때 상세 창에만 나온다.
   // v1.23: 할 일은 한 목록이다. 출처(전체 · 그룹웨어 · 개인)는 목록 위 눌림 버튼으로 거른다. '개인'은 개인 ToDo 화면(mytodo)을 연다.
   // 건수는 출처별로 따로 쓴다(그룹웨어는 mineVisible, 개인은 TD.list). 조회 범위가 달라 한 숫자로 합치지 않는다.
-  const todoSrcNow = () => S.view === 'mytodo' ? 'mine' : S.todoSrc === 'gw' ? 'gw' : 'all';
+  const todoSrcNow = () => { if (S.todoSrc === undefined && typeof TD === 'object' && TD) S.todoSrc = TD.src === 'gw' ? 'gw' : 'all'; return S.view === 'mytodo' ? 'mine' : S.todoSrc === 'gw' ? 'gw' : 'all'; };
   function todoSrcSeg() {
     const cur = todoSrcNow();
     return `<div class="seg" role="group" aria-label="할 일 출처">${[['all', '전체'], ['gw', '그룹웨어'], ['mine', '개인']].map(([k, n]) => `<button class="${cur === k ? 'on' : ''}" aria-pressed="${cur === k}" data-act="todoSrc" data-v="${k}">${n}</button>`).join('')}</div>`;
@@ -15,7 +15,7 @@
     if (!Array.isArray(TD.list)) return {state: TD.err ? 'err' : 'loading', due: [], later: []};
     const q = String(S.filter.q || '').trim().toLowerCase(), t0 = today();
     const open = TD.list.filter(t => !t.done && (!q || `${t.title} ${t.memo || ''} ${t.projectName || ''}`.toLowerCase().includes(q)));
-    const byDue = (a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999'));
+    const byDue = (a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || R.tdImpRank(b.imp) - R.tdImpRank(a.imp); // 같은 기한이면 즉시·긴급·중요가 먼저
     const incomplete = typeof personalTodoIncomplete === 'function' && personalTodoIncomplete();
     return {state: incomplete ? 'partial' : 'ok', due: open.filter(t => t.due && t.due <= t0).sort(byDue), later: open.filter(t => !t.due || t.due > t0).sort(byDue), open: TD.list.filter(t => !t.done).length};
   }
@@ -36,8 +36,9 @@
     const pt = src === 'all' ? todayPersonal() : null;
     const sub = `${gaps ? '확인된 ' : ''}그룹웨어 처리·확인 ${mine.length}건${urgent ? ` · <b style="color:var(--hi)">급한 일 ${urgent}건</b>` : ''}${pt ? `<span id="todayPersonalCount">${esc(todayPersonalLabel(pt))}</span>` : ' · 개인 ToDo 제외'}`;
 
-    return `${pgh('할 일', sub, typeof todoGwOk === 'function' && todoGwOk() ? `<button class="btn primary" data-act="tdNew">${ic('plus')}개인 할 일 추가</button>` : '')}
+    return `${pgh('할 일', sub, typeof todoGwOk === 'function' && todoGwOk() ? `<button class="btn" data-act="tdNew">${ic('plus')}자세히 추가</button>` : '')}
 ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를 읽지 못해 확인된 항목만 표시합니다.</p>' : ''}
+${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="bar td-add today-add"><input class="inp grow" id="tdQuick" aria-label="새 개인 할 일" placeholder="개인 할 일을 쓰고 Enter (예: 보고서 금요일 !중요)" autocomplete="off"><button class="btn primary" data-act="tdAdd">${ic('plus')}추가</button></div>` : ''}
 <div class="bar today-controls">
   ${todoSrcSeg()}
   ${src === 'gw' ? `<div class="seg" role="tablist" aria-label="그룹웨어 업무 구분">
@@ -66,7 +67,8 @@ ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를
     const all = todayQueue();
     const f = S.filter, filtered = f.q.trim() || f.level !== 'all' || f.area !== 'all' || f.showHidden || f.onlyNew;
     const canFocus = !f.showHidden && all.some(x => isMine(x) && ['doc', 'mail', 'attendance', 'conflict', 'notice'].includes(x.type));
-    const tools = filtered || canFocus ? `<div class="today-results">${filtered ? '<button class="linkbtn" data-act="todayReset">검색·필터 초기화</button>' : ''}${canFocus ? `<button class="btn sm" data-act="focusStart" title="차례로 처리 (F)">${ic('play')}그룹웨어 하나씩 처리</button>` : ''}</div>` : '';
+    const shown = all.length + (todoSrcNow() === 'all' && !f.showHidden ? (p => p.late.length + p.due.length + p.later.length)(todayPersonalShown(f.level)) : 0);
+    const tools = filtered || canFocus ? `<div class="today-results">${filtered ? `<span class="muted" role="status">조건에 맞는 ${shown}건</span><button class="linkbtn" data-act="todayReset">검색·필터 초기화</button>` : ''}${canFocus ? `<button class="btn sm" data-act="focusStart" title="차례로 처리 (F)">${ic('play')}그룹웨어 하나씩 처리</button>` : ''}</div>` : '';
     return tools + todayResults(all);
   };
   function todayResults(all) {
@@ -151,9 +153,9 @@ ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를
     if (!S.multi.size) return '';
     const td = [...S.multi].filter(k => String(k).startsWith('td:')).length, gw = S.multi.size - td;
     const gwTip = td ? ' title="선택한 그룹웨어 업무에만 적용됩니다"' : '';
-    return `<div class="batch"><b>${S.multi.size}건 선택됨${gw && td ? ` (그룹웨어 ${gw} · 개인 ${td})` : ''}</b>${gw ? `<button class="btn sm primary" data-act="batchFocus"${gwTip}>${ic('play')}선택한 것 하나씩 처리</button><button class="btn sm" data-act="batchSnooze"${gwTip}>내일 다시 보기</button><button class="btn sm" data-act="batchTodo"${gwTip}>할 일에 추가</button><button class="btn sm" data-act="batchDone"${gwTip}>확인함</button><button class="btn sm" data-act="batchHide"${gwTip}>숨기기</button><button class="btn sm" data-act="batchCsv"${gwTip}>엑셀로 저장</button>` : ''}${td ? `<button class="btn sm${gw ? '' : ' primary'}" data-act="batchTdDone" title="선택한 개인 할 일을 끝냄으로 표시합니다">개인 끝냄</button><button class="btn sm" data-act="batchTdLater" title="기한이 오늘이거나 지난 개인 할 일을 내일로 미룹니다">개인 내일로</button>` : ''}<button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>`;
+    return `<div class="batch"><b>${S.multi.size}건 선택됨${gw && td ? ` (그룹웨어 ${gw} · 개인 ${td})` : ''}</b>${gw ? `<button class="btn sm primary" data-act="batchFocus"${gwTip}>${ic('play')}선택한 것 하나씩 처리</button><button class="btn sm" data-act="batchSnooze"${gwTip}>내일 다시 보기</button><button class="btn sm" data-act="batchTodo"${gwTip}>할 일에 추가</button><button class="btn sm" data-act="batchDone"${gwTip}>확인함</button><button class="btn sm" data-act="batchHide"${gwTip}>숨기기</button><button class="btn sm" data-act="batchCsv"${gwTip}>엑셀로 저장</button>` : ''}${td ? `<button class="btn sm${gw ? '' : ' primary'}" data-act="batchTdDone">개인 끝냄</button><button class="btn sm" data-act="batchTdLater" title="오늘까지인 개인 할 일을 내일로 미룹니다">개인 내일로</button>` : ''}<button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>`;
   }
   const refreshQueue = () => { const count = $('#todayPersonalCount'); if (count) count.textContent = todayPersonalLabel(todayPersonal()); const l = $('#qlist'); if (l) l.innerHTML = queueRows(); const b = $('#batch'); if (b) b.innerHTML = batchBar(); renderNav(); renderHead(); };
   // ---------- 다른 영역이 할 일 목록의 출처·탭을 바꿀 때 쓰는 창구(R2: S.todoSrc·S.todayTab·S.filter 는 홈 영역만 바꾼다) ----------
-  function todaySetSource(src) { S.todoSrc = src; if (src === 'all') { S.filter = {...S.filter, area: 'all'}; S.todayTab = 'mine'; } }
+  function todaySetSource(src) { S.todoSrc = src; if (typeof todoSrcRemember === 'function') todoSrcRemember(src); if (src === 'all') { S.filter = {...S.filter, area: 'all'}; S.todayTab = 'mine'; } }
   function todayShowReference() { S.filter = {...S.filter, level: 'all', area: 'all', q: '', onlyNew: false, showHidden: false}; S.todoSrc = 'gw'; S.todayTab = 'ref'; }
