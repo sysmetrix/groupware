@@ -66,3 +66,10 @@ test('사용 내역 내려받기: 엑셀·한글 단추가 있고, 고른 유형
   assert.match(html, /data-act="attHistFile" data-v="xlsx"/); assert.match(html, /data-act="attHistFile" data-v="hwpx"/);
   S.raw.data.leave.history = []; assert.doesNotMatch(render(), /attHistFile/);
 });
+
+test('사용 내역 ↔ 상신 문서번호: 같은 제목끼리, 같은 날 둘이면 올린 순서대로, 취소 문서는 빼고, 없으면 비운다', async () => {
+  const {leaveDocNos} = await import('../src/live/attendance-model.mjs');
+  const h = [{title: '(06-17)외출(홍길동)', applied: '20260617', start: '20260617', startTime: '1330'}, {title: '(06-17)외출(홍길동)', applied: '20260617', start: '20260617', startTime: '0900'}, {title: '(03-06)외출(홍길동)', applied: '20260306'}, {title: '(11-30)연차(홍길동)', applied: '20261127'}];
+  const docs = [{title: '(06-17)외출(홍길동)', docNo: '기획팀-2', date: '2026-06-17 13:45:48'}, {title: '(06-17)외출(홍길동)', docNo: '기획팀-1', date: '2026-06-17 08:59:39'}, {title: '(11-30)연차(홍길동)', docNo: '기획팀-9', date: '2026-11-26 10:00:00', status: '상신취소'}, {title: '(11-30)연차(홍길동)', docNo: '기획팀-10', date: '2026-11-27 09:00:00', status: '결재완료'}]; // 지어낸 자료
+  assert.deepEqual(leaveDocNos(h, docs), [{docNo: '기획팀-2', date: '20260617'}, {docNo: '기획팀-1', date: '20260617'}, null, {docNo: '기획팀-10', date: '20261127'}]);
+});
