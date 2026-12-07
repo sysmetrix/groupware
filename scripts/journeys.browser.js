@@ -49,11 +49,16 @@
   const first = $('.hm-next .hm-next-t');
   check('홈 맨 위에 먼저 할 일 한 가지가 있음', first && text(first).length > 3, text($('.hm-next')));
   const firstTitle = text(first);
+  const mainWidth = main().clientWidth;
   click($('.hm-next [data-act="homeNext"]'));
   const pane1 = await until(() => { const p = $('#pane'); return p && text(p).length > 20 ? p : null; }, 6000);
   check('열어서 처리를 누르면 처리 창이 열림', pane1, '처리 창이 열리지 않았습니다');
   check('처리 창이 같은 문서를 보여 줌', pane1 && text(pane1).includes(firstTitle.slice(0, 12)), `기대 "${firstTitle.slice(0, 20)}" / 실제 "${text(pane1).slice(0, 80)}"`);
   check('추천 상세를 열어도 홈을 떠나지 않음', !!$('#hm') && !!pane1, '홈이 사라졌습니다');
+  const p1Rect = pane1?.getBoundingClientRect(), w1Rect = $('#wc').getBoundingClientRect();
+  check('짧은 상세는 중앙 팝업, 뒤의 목록 폭은 그대로', pane1?.dataset.mode === 'summary' && p1Rect.width <= 760 && Math.abs(p1Rect.left + p1Rect.right - w1Rect.left - w1Rect.right) < 2 && main().inert && main().clientWidth === mainWidth);
+  root.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true, cancelable: true}));
+  check('Esc로 닫으면 배경이 다시 동작', pane1?.hidden && !main().inert);
   await closeAll();
   check('상세를 닫으면 추천 버튼으로 포커스가 돌아옴', root.activeElement?.dataset.act === 'homeNext', root.activeElement?.outerHTML?.slice(0,80));
   const leaveStart = $('.hmx-leave [data-act="quickAtt"][data-t="leave"]');
@@ -69,6 +74,17 @@
     click(rows[0]);
     const pane2 = await until(() => { const p = $('#pane'); return p && (p.querySelector('iframe') || text(p).length > 20) ? p : null; }, 6000);
     check('문서를 누르면 처리 창이 열림', pane2, '처리 창이 열리지 않았습니다');
+    const original = $('#pane [data-act="openUrl"].primary, #pane [data-act="paneOpenMain"]');
+    if (original) {
+      // 데모에서만 열람 확인을 허용한다. 실제 그룹웨어에는 연결되지 않는다.
+      const conf = window.confirm; window.confirm = () => true;
+      try { click(original); } finally { window.confirm = conf; }
+      const frame = await until(() => $('#pane #frame iframe'));
+      const rect = pane2?.getBoundingClientRect();
+      check('긴 원문은 가용 화면을 쓰는 작업창', frame && pane2?.dataset.mode === 'workspace' && rect.width >= $('#wc').clientWidth - 32);
+      click($('#pane [data-act="returnOriginalScreen"]'));
+      check('원문에서 이전 상세로 돌아옴', pane2?.dataset.mode === 'summary' && !$('#pane #frame iframe') && main().inert);
+    } else check('원문 열기 경로가 있음', false);
   }
   check('GW 비서 안에 상신·결재·삭제 버튼이 없음', noDanger().length === 0, noDanger().map(text).join(','));
   await closeAll();

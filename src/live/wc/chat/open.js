@@ -1,22 +1,22 @@
   // ---------- v1.8.0: 열기·기간·언제 ----------
-  // "홍보요청 메일 열어줘" → 그 메일을 오른쪽 창에(화면 이동 없이). 안 읽은 메일은 읽음으로 바뀐다고 먼저 묻는다.
+  // "홍보요청 메일 열어줘" → 그 메일을 상세 창에(화면 이동 없이). 안 읽은 메일은 읽음으로 바뀐다고 먼저 묻는다.
   // "공지 첫 번째 거 열어줘" → 공지 목록의 그 글(열면 읽음).
   { const def = CHAT_TOOLS.get('open_item'); if (def) { const run0 = def.run; Object.assign(def.params.properties, {query: {type: 'string'}, kind: {type: 'string', enum: ['mail', 'doc', 'board']}}); def.run = async (a, ctx) => {
     if (a.kind === 'board') {
       const nl = await chatRunTool('list_notices', {}, ctx), its = (nl && nl.data && nl.data.items) || [], it = its[(Number(a.index) || 1) - 1];
       if (!it || !it.url) return {ok: true, text: '열 공지를 찾지 못했습니다. “공지 보여줘”로 목록을 먼저 보세요.'};
       if (!String(it.url).startsWith(location.origin + '/')) return {ok: false, text: '안전하지 않은 주소라 열지 않았습니다.'};
-      return {ok: true, text: `“${chatCut(it.title, 50)}” 공지를 열까요? 열면 그룹웨어에서 읽음으로 바뀝니다.`, cards: [{type: 'confirm', variant: 'mail', risk: 'low', title: it.title || '(제목 없음)', badge: '공지', badgeTone: 'todo', warn: '열면 읽음 처리 · 오른쪽 창에 표시', confirmLabel: '열기', cancelLabel: '닫기', onConfirm: async () => openUrl(it.url, {title: it.title}) === false ? {ok: false, text: '작성 중인 화면이 있어 열지 않았습니다.'} : {ok: true, text: '오른쪽 창에 열었습니다.'}}]};
+      return {ok: true, text: `“${chatCut(it.title, 50)}” 공지를 열까요? 열면 그룹웨어에서 읽음으로 바뀝니다.`, cards: [{type: 'confirm', variant: 'mail', risk: 'low', title: it.title || '(제목 없음)', badge: '공지', badgeTone: 'todo', warn: '열면 읽음 처리 · 상세 창에 표시', confirmLabel: '열기', cancelLabel: '닫기', onConfirm: async () => openUrl(it.url, {title: it.title}) === false ? {ok: false, text: '작성 중인 화면이 있어 열지 않았습니다.'} : {ok: true, text: '상세 창에 열었습니다.'}}]};
     }
     if (!a.query) return run0(a, ctx);
-    if (a.kind === 'doc') { const p = cuPickDoc({query: a.query}); if (p.x && p.x.key && S.a.actions.some(t => t.key === p.x.key)) { selectAction(p.x.key); return {ok: true, text: `“${chatCut(p.x.title, 50)}” 문서를 오른쪽 창에 열었습니다.`}; } return {ok: true, text: `“${chatCut(a.query, 30)}” 문서를 내 할 일·결재 목록에서 바로 찾지 못했습니다. “${chatCut(a.query, 20)} 문서 찾아줘”로 검색한 뒤 번호로 열어 주세요.`}; }
+    if (a.kind === 'doc') { const p = cuPickDoc({query: a.query}); if (p.x && p.x.key && S.a.actions.some(t => t.key === p.x.key)) { selectAction(p.x.key); return {ok: true, text: `“${chatCut(p.x.title, 50)}” 문서를 상세 창에 열었습니다.`}; } return {ok: true, text: `“${chatCut(a.query, 30)}” 문서를 내 할 일·결재 목록에서 바로 찾지 못했습니다. “${chatCut(a.query, 20)} 문서 찾아줘”로 검색한 뒤 번호로 열어 주세요.`}; }
     const p = cuPickMail({query: a.query});
     if (p.none) return {ok: true, text: `“${chatCut(a.query, 30)}”와 제목이 맞는 메일을 찾지 못했습니다.`, data: {count: 0}};
     if (p.choices) return p.choices.length ? cuChoices(p.choices, '을 열까요') : {ok: false, text: '열 메일이 없습니다.'};
     const x = p.x, unread = typeof marksRead === 'function' && marksRead({type: 'mail', ref: x.ref});
-    const open = () => { if (x.key && S.a.actions.some(t => t.key === x.key)) { if (!(S.sel && S.sel.key === x.key)) selectAction(x.key); } else { if (!leavePane()) return {ok: false, text: '작성 중인 화면이 있어 열지 않았습니다.'}; S.sel = {type: 'mail', box: x.ref.box, uid: x.ref.uid}; renderPane(); } cuSetFocus(x); return {ok: true, text: `“${chatCut(x.title, 50)}” 메일을 오른쪽 창에 열었습니다.`}; };
+    const open = () => { if (x.key && S.a.actions.some(t => t.key === x.key)) { if (!(S.sel && S.sel.key === x.key)) selectAction(x.key); } else { if (!leavePane()) return {ok: false, text: '작성 중인 화면이 있어 열지 않았습니다.'}; S.sel = {type: 'mail', box: x.ref.box, uid: x.ref.uid}; renderPane(); } cuSetFocus(x); return {ok: true, text: `“${chatCut(x.title, 50)}” 메일을 상세 창에 열었습니다.`}; };
     if (!unread) return open();
-    return {ok: true, text: `“${chatCut(x.title, 50)}” 메일을 열까요? 열면 그룹웨어에서 읽음으로 바뀝니다.`, cards: [{type: 'confirm', variant: 'mail', risk: 'low', title: x.title || '(제목 없음)', badge: '안 읽음', badgeTone: 'todo', warn: '열면 읽음 처리 · 오른쪽 창에 표시', confirmLabel: '열기', cancelLabel: '닫기', onConfirm: async () => open()}]};
+    return {ok: true, text: `“${chatCut(x.title, 50)}” 메일을 열까요? 열면 그룹웨어에서 읽음으로 바뀝니다.`, cards: [{type: 'confirm', variant: 'mail', risk: 'low', title: x.title || '(제목 없음)', badge: '안 읽음', badgeTone: 'todo', warn: '열면 읽음 처리 · 상세 창에 표시', confirmLabel: '열기', cancelLabel: '닫기', onConfirm: async () => open()}]};
   }; } }
 
   // "이번 주 몇 시간 일했어?" → 답은 36번 조각이 낸다. 48번 조각이 params를 새로 쓰므로 week 인자는 여기서 다시 선언한다.

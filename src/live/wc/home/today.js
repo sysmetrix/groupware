@@ -1,7 +1,7 @@
 // GW 비서 · 오늘 할 일
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ----- 오늘 할 일 -----
-  // 한 줄 요약 + 필터 + 한 줄 목록. 자세한 내용과 처리 버튼은 줄을 골랐을 때 오른쪽 창에만 나온다.
+  // 한 줄 요약 + 필터 + 한 줄 목록. 자세한 내용과 처리 버튼은 줄을 골랐을 때 상세 창에만 나온다.
   // v1.23: 할 일은 한 목록이다. 출처(전체 · 그룹웨어 · 개인)는 목록 위 눌림 버튼으로 거른다. '개인'은 개인 ToDo 화면(mytodo)을 연다.
   // 건수는 출처별로 따로 쓴다(그룹웨어는 mineVisible, 개인은 TD.list). 조회 범위가 달라 한 숫자로 합치지 않는다.
   const todoSrcNow = () => S.view === 'mytodo' ? 'mine' : S.todoSrc === 'gw' ? 'gw' : 'all';
@@ -106,7 +106,7 @@ ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를
     return pNote + body + later;
   }
 
-  // 한 건 = 한 줄: 상태 · 제목 · 할 일 한마디 · 기한 · 일시. 담당·문서번호·미리보기·처리 버튼은 오른쪽 창에서 본다.
+  // 한 건 = 한 줄: 상태 · 제목 · 할 일 한마디 · 기한 · 일시. 담당·문서번호·미리보기·처리 버튼은 상세 창에서 본다.
   function actionRow(x, ref = false) {
     const st = stateOf(x);
     const k = esc(x.key);

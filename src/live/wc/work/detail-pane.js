@@ -1,41 +1,60 @@
 // GW 비서 · detail pane
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ---------- detail pane ----------
-  let paneOpener90 = null, paneOpenerKey90 = null, paneVisible90 = false;
+  let paneOpener90 = null, paneOpenerKey90 = null;
+  const paneFocusKeys = ['act', 'k', 'v', 'uid', 'box', 'id', 'kind', 'i', 'url'];
+  function rememberPaneOpener() {
+    if (!$('#pane').hidden || paneOpener90 || !(S.sel || S.pane.url || S.focus)) return;
+    paneOpener90 = root.activeElement;
+    const d = paneOpener90?.dataset;
+    paneOpenerKey90 = d?.act ? paneFocusKeys.map(k => d[k]) : null;
+  }
   function renderPane() {
     const pane = $('#pane');
     const show = !!(S.sel || S.pane.url || S.focus);
+    const wasOpen = !pane.hidden;
+    if (show) rememberPaneOpener();
+    if (show !== wasOpen) {
+      for (const el of root.querySelectorAll('#wc > header, #wc > #nav, #wc > #main, #wc > #band')) el.inert = show || !!$('#wc > .td-workspace');
+    }
+    pane.hidden = !show;
     wcEl.classList.toggle('nopane', !show);
-    wcEl.classList.toggle('expanded', show && S.pane.expanded);
     if (!show) {
       pane.innerHTML = ''; S.pane.mounted = '';
-      if (paneVisible90) {
+      if (wasOpen) {
         const original = paneOpener90?.isConnected ? paneOpener90 : null;
-        const replacement = paneOpenerKey90 && [...root.querySelectorAll('#main [data-act]')].find(e => e.dataset.act === paneOpenerKey90.act && ['k','v','uid','box','id','kind'].every(k => (e.dataset[k] || '') === (paneOpenerKey90[k] || '')));
-        (original || replacement || $('#main'))?.focus();
+        const replacement = paneOpenerKey90 && [...root.querySelectorAll('#main [data-act], #nav [data-act], header [data-act]')].find(e => paneFocusKeys.every((k, i) => e.dataset[k] === paneOpenerKey90[i]));
+        (original || replacement || $('#main'))?.focus({preventScroll: true});
       }
-      paneVisible90 = false; paneOpener90 = null; paneOpenerKey90 = null; return;
+      paneOpener90 = null; paneOpenerKey90 = null; return;
     }
-    const entering = !paneVisible90;
-    if (entering) { paneOpener90 = root.activeElement || document.activeElement; const d = paneOpener90?.dataset; paneOpenerKey90 = d?.act ? {act:d.act,k:d.k,v:d.v,uid:d.uid,box:d.box,id:d.id,kind:d.kind} : null; paneVisible90 = true; }
     if (!pane.querySelector('#ph')) pane.innerHTML = '<div class="ph" id="ph"></div><div id="autofill"></div><div class="mbody" id="mbody" hidden></div><div class="frame" id="frame"></div><div id="fbar"></div>';
     const info = paneInfo();
     const ph = $('#ph');
     const keepScroll = ph.querySelector('.in') ? ph.scrollTop : 0;
-    const isViewer = S.pane.url && /ecm001A07|SynapDocViewServer/.test(decodeURIComponent(S.pane.url));
+    const isViewer = S.pane.url && /ecm001A07|SynapDocViewServer/i.test(S.pane.url);
     const mailBody = !S.pane.url && info.mailBody ? info.mailBody : null;
-    ph.className = 'ph' + (S.pane.url ? (isViewer ? ' viewer' : '') : mailBody ? ' mhead' : ' min');
+    const mode = S.pane.url ? (S.pane.expanded || isViewer || S.focus ? 'workspace' : 'reader') : mailBody ? 'reader' : 'summary';
+    const previousMode = pane.dataset.mode;
+    pane.dataset.mode = mode;
+    ph.className = 'ph' + (S.pane.url ? ' original' : mailBody ? ' mhead' : ' min');
+    const active = root.activeElement;
+    const activeAct = active && ph.contains(active) && active.dataset.act;
+    const paneHref = S.pane.url && paneUrlSafe(S.pane.url, paneBase());
     const x = selectedAction();
     const st = x ? stateOf(x) : '';
-    ph.innerHTML = `<div class="top" style="flex-wrap:wrap"><button class="btn sm ghost" data-act="closePane" title="상세 창 닫기 (Esc)">${ic('x')}<span class="pane-back-txt">닫기</span></button>${S.pane.url && !S.pane.previewBack ? `<button class="btn sm ghost" data-act="returnOriginalScreen" title="원본 화면을 닫고 이전 목록 또는 상세로 돌아가기">${ic('back')}이전으로</button>` : ''}${S.pane.previewBack ? `<button class="btn sm ghost" data-act="returnAttachmentPreview" title="첨부 미리보기 전의 메일 처리 화면으로 돌아가기">${ic('back')}이전 메일 처리 화면으로</button>` : ''}<span class="sp"></span>${isViewer ? '<span class="muted">문서 미리보기</span>' : ''}${S.pane.url ? `<button class="btn sm ghost" data-act="paneExpand" title="${S.pane.expanded ? '목록과 나란히 보기' : '원래 화면을 넓게 보기'}">${ic('expand')}${S.pane.expanded ? '나란히' : '넓게'}</button>${paneUrlSafe(S.pane.url, paneBase()) ? `<a class="btn sm ghost" href="${esc(paneUrlSafe(S.pane.url, paneBase()))}" target="_blank"${/^https:\/\/gw\.bwyf\.or\.kr\//i.test(S.pane.url) ? '' : ' rel="noopener"'} title="새 창으로 열기">${ic('ext')}새 창</a>` : ''}` : ''}</div>
-<div class="in"><div class="box warn" id="dirtyNote" style="display:${S.pane.dirty ? 'block' : 'none'};margin:0 0 10px">${ic('alert')} 원래 화면에 입력 중입니다. 보내기·저장·상신 전에 다른 곳으로 옮기면 먼저 여쭤봅니다.</div>
-${x ? `<div class="state"><span class="bdg ${st}">${STATE_NAME[st]}</span>${x.headline ? `<b class="${['overdue', 'urgent'].includes(st) ? 'err' : ''}">${esc(x.headline)}</b>` : ''}</div>` : ''}<div class="t">${esc(info.title || '')}</div>${info.body || ''}</div>`;
-    ph.scrollTop = keepScroll;
-    if (entering) ph.querySelector('[data-act="closePane"]')?.focus();
+    htmlSet(ph, `<div class="top"><div class="t" id="paneName">${esc(isViewer ? '문서 미리보기' : info.title || '선택한 항목')}</div>
+<div class="pane-actions">${S.pane.url && !S.pane.previewBack ? `<button class="btn sm ghost" data-act="returnOriginalScreen" title="원본 화면을 닫고 이전 목록 또는 상세로 돌아가기">${ic('back')}이전으로</button>` : ''}${S.pane.previewBack ? `<button class="btn sm ghost" data-act="returnAttachmentPreview" title="첨부 미리보기 전의 메일 처리 화면으로 돌아가기">${ic('back')}이전 메일 처리 화면으로</button>` : ''}${paneHref ? `<a class="btn sm ghost" href="${esc(paneHref)}" target="_blank"${/^https:\/\/gw\.bwyf\.or\.kr\//i.test(S.pane.url) ? '' : ' rel="noopener"'} title="새 창으로 열기">${ic('ext')}새 창</a>` : ''}<button class="btn sm ghost" data-act="closePane" title="상세 창 닫기 (Esc)">${ic('x')}닫기</button></div></div>
+<div class="box warn" id="dirtyNote" style="display:${S.pane.dirty ? 'block' : 'none'}">${ic('alert')} 원래 화면에 입력 중입니다. 보내기·저장·상신 전에 다른 곳으로 옮기면 먼저 여쭤봅니다.</div>
+<div class="in"${mode === 'workspace' ? ' hidden' : ''}>${x ? `<div class="state"><span class="bdg ${st}">${STATE_NAME[st]}</span>${x.headline ? `<b class="${['overdue', 'urgent'].includes(st) ? 'err' : ''}">${esc(x.headline)}</b>` : ''}</div>` : ''}${info.body || ''}</div>`);
+    ph.scrollTop = previousMode === mode ? keepScroll : 0;
+    if (!wasOpen || previousMode !== mode || (activeAct && !active.isConnected)) {
+      const buttons = [...ph.querySelectorAll('button[data-act]')];
+      const preferred = activeAct && buttons.find(b => b.dataset.act === activeAct && !b.closest('[hidden]'));
+      (preferred || ph.querySelector('[data-act="closePane"]'))?.focus({preventScroll: true});
+    }
     const frame = $('#frame');
     if (S.pane.url !== S.pane.mounted) {
-      // R2: 처리 창 주소는 여러 곳에서 정해지므로 띄우는 자리에서 한 번 더 확인하고, 확인한 절대 주소를 그대로 띄운다(openUrl 과 같은 기준).
-      const paneHref = S.pane.url ? paneUrlSafe(S.pane.url, paneBase()) : '';
       const keepPreview = !!(S.pane.previewBack && S.pane.previewBack.frame);
       if (!keepPreview) frame.innerHTML = '';
       S.pane.dirty = false;
@@ -464,13 +483,7 @@ ${mailFilesBox(m)}
     if (discard) S.pane.mounted = '';
     if (!S.sel) S.sel = {type: 'frame', title: title || '그룹웨어 화면', url};
     S.pane.url = url; S.pane.extract = null;
-    // Full groupware screens (근태신청, 메일함, 결재작성) need width: open the pane wide.
-    // Full screens, viewers, and new draft compose popups require full wide view
-    if (/ecm001A07|SynapDocViewServer/.test(decodeURIComponent(url)) || /MicroModuleCode=ea.*(?:tiKeyCode|draft)/.test(url) || !/#\/?popup\?/.test(url) || (isMailCompose(url) && typeof innerWidth === 'number' && innerWidth < 1600)) {
-      S.pane.expanded = true;
-    } else {
-      S.pane.expanded = false;
-    }
+    S.pane.expanded = true;
     renderPane();
     return true;
   }
