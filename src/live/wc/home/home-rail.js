@@ -14,7 +14,7 @@
     const box = over.getBoundingClientRect(), x = e.clientX - box.left;
     if (!box.width || x < 0 || x > box.width) { railHoverHide(); return; }
     const pct = (x / box.width) * 100, sh = +rail.dataset.sh, eh = +rail.dataset.eh;
-    const blk = path.find(n => n && n.classList && n.classList.contains('dr-b'));
+    const blk = path.find(n => n && n.classList && (n.classList.contains('dr-b') || n.classList.contains('dr-gap')));
     let text = blk && blk.dataset.tip;
     if (!text) { const m = Math.floor((sh * 60 + ((eh - sh) * 60 * pct) / 100) / 5) * 5; text = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
     const b = tip.querySelector('b');
