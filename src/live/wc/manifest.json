@@ -87,6 +87,8 @@
     "schedule/actions.js",
     "budget/actions.js",
     "safety/actions.js",
-    "attendance/actions.js"
+    "attendance/actions.js",
+    "policy/policy.js",
+    "policy/actions.js"
   ]
 }
