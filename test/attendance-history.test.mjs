@@ -59,3 +59,10 @@ test('사용 내역 목록: 달별로 묶고, 자동 제목은 숨기며, 줄을
   assert.doesNotMatch(html, /\(12-07\)외출\(홍길동\)/); assert.match(html, /가족 행사/);
   assert.match(html, /ah-st wait">진행 중/); assert.match(html, /class="ah-row k-out"/);
 });
+
+test('사용 내역 내려받기: 엑셀·한글 단추가 있고, 고른 유형의 전체 내역을 같은 열로 만든다', () => {
+  const {S, render} = setup([{kind: '외출', start: '20261207', end: '20261207', days: 0.125, title: '(12-07)외출(홍길동)', approved: true}, ...Array.from({length: 6}, (_, i) => item('연차', i + 1))]);
+  const html = render();
+  assert.match(html, /data-act="attHistFile" data-v="xlsx"/); assert.match(html, /data-act="attHistFile" data-v="hwpx"/);
+  S.raw.data.leave.history = []; assert.doesNotMatch(render(), /attHistFile/);
+});

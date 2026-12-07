@@ -5,6 +5,17 @@
   HOME_ACTS.goAttendanceDay = (el, v, e) => { if (!go('attendance')) return; S.att.day = v; if (S.att.month !== v.slice(0, 6)) { S.att.rows = null; S.att.month = v.slice(0, 6); loadAttendance(v.slice(0, 6)); } else renderMain(); };
   HOME_ACTS.attMonth = (el, v, e) => { loadAttendance(v); };
   HOME_ACTS.attHistKind = (el, v, e) => { S.att.histKind = v; renderMain(); [...root.querySelectorAll('[data-act=attHistKind]')].find(button => button.dataset.v === v)?.focus(); };
+  HOME_ACTS.attHistFile = (el, v) => {
+    const t = attHistTable();
+    if (!t.count) { toast('내려받을 내역이 없습니다.'); return; }
+    const hwp = v === 'hwpx';
+    try {
+      const bytes = hwp ? R.docExportHwpx(t.table) : R.docExportXlsx(t.table);
+      const name = `${t.year}_연차휴가_사용내역${t.sel ? '_' + t.sel.replace(/[\\/:*?"<>|]/g, '') : ''}${t.who ? '_' + t.who : ''}.${hwp ? 'hwpx' : 'xlsx'}`;
+      GW.saveBlob(new Blob([bytes], {type: hwp ? 'application/hwp+zip' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), name);
+      toast(`${hwp ? '한글' : '엑셀'} 파일로 내려받았습니다(${t.count}건): ${name}`);
+    } catch (e) { toast('파일을 만들지 못했습니다: ' + String((e && e.message) || e).slice(0, 80)); }
+  };
   HOME_ACTS.attHistToggle = (el, v, e) => { S.att.histAll = !S.att.histAll; renderMain(); root.querySelector('[data-act=attHistToggle]')?.focus(); };
   HOME_ACTS.attDay = (el, v, e) => { S.att.day = S.att.day === v ? '' : v; renderMain(); };
   HOME_ACTS.csvAtt = (el, v, e) => { download(`근태_${S.att.month}.csv`, R.toCsv(S.att.rows, [{label: '날짜', value: r => ymd8(r.date)}, {label: '근무유형', key: 'workType'}, {label: '출결', key: 'result'}, {label: '근태항목', key: 'item'}, {label: '상태', key: 'status'}, {label: '출근', value: r => hm4(r.come)}, {label: '퇴근', value: r => hm4(r.leave)}, {label: '인정(분)', key: 'recognizedMin'}]), 'text/csv;charset=utf-8'); };
