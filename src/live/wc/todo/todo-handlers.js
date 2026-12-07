@@ -7,6 +7,21 @@
   HOME_ACTS.tdNew = () => { const q = ($('#tdQuick') || {}).value || ''; const sp = todoSplitQuick(q); const sel = ($('#tdQuickImp') || {}).value || '0'; const picked = ($('#tdQuickDue') || {}).value || ''; const due = ($('#tdQuickDue') || {}).dataset?.userSet ? picked : sp.due || today(); TD.pendingDraft = {title: sp.title, due, start: sp.due === due && sp.start ? sp.start : due, imp: sel !== '0' ? sel : sp.imp || '0', memo: '', meta: {}, checklist: []}; todoOpen('new'); TD.pendingDraft = null; };
   HOME_ACTS.tdSel = (el) => todoOpen(el.dataset.id);
   HOME_ACTS.tdFileOpen = el => openWindow(el.dataset.url);
+  // v1.86 첨부: 미리보기(할 일 창 위)·내려받기(원본 파일)·바꾸기(고친 파일로)·빼기·되돌리기. 빼기·바꾸기는 저장할 때만 그룹웨어에 반영된다.
+  HOME_ACTS.tdFileView = el => { if (el.dataset.sn) todoPreviewOpen(el.dataset.sn); };
+  HOME_ACTS.tdPvClose = () => todoPreviewClose();
+  HOME_ACTS.tdFileDown = async el => {
+    const id = TD.sel, sn = el.dataset.sn;
+    if (!id || id === 'new' || !sn || el.disabled) return;
+    el.disabled = true;
+    try { const r = await GW.todoAttachmentFile(id, sn); GW.saveBlob(r.blob, r.name); toast(`내려받았습니다: ${r.name}. 고친 뒤 [바꾸기]로 고친 파일을 고르면 첨부가 바뀝니다.`); }
+    catch (e) { toast('첨부를 내려받지 못했습니다: ' + String((e && e.message) || e).slice(0, 100)); }
+    finally { el.disabled = false; }
+  };
+  const todoFileOf = sn => (TD.fileView?.files || []).find(f => f.sn === sn);
+  HOME_ACTS.tdFileDrop = el => { const x = todoFileOf(el.dataset.sn); if (!x || TD.saving) return; TD.edDrop = [...(TD.edDrop || []).filter(y => y.sn !== x.sn), {sn: x.sn, name: x.name, swap: null}]; todoFilesSync(); TD.dirty = true; todoFilesRefresh(); $('#tdeExistingFiles [data-act=tdFileKeep][data-sn="' + x.sn.replace(/\D/g, '') + '"]')?.focus(); };
+  HOME_ACTS.tdFileKeep = el => { const sn = el.dataset.sn; TD.edDrop = (TD.edDrop || []).filter(y => y.sn !== sn); if (!TD.edDrop.length) TD.edDrop = null; todoFilesSync(); todoFilesRefresh(); $('#tdeExistingFiles [data-act=tdFileSwap][data-sn="' + String(sn).replace(/\D/g, '') + '"]')?.focus(); };
+  HOME_ACTS.tdFileSwap = el => { const x = todoFileOf(el.dataset.sn), pick = $('#tdeSwap'); if (!x || !pick || TD.saving) return; pick.dataset.sn = x.sn; pick.value = ''; pick.click(); };
   HOME_ACTS.tdExpand = el => {
     const id = el.dataset.id, item = el.closest('.td-with-tree'), panel = item?.querySelector('.td-tree');
     if (!panel) return;
@@ -19,14 +34,14 @@
   // v1.64: 바깥 클릭·Esc·닫기 모두 같은 길: 바뀐 게 없으면 바로 닫고, 있으면 저장할지 묻는다(계속 편집/저장 안 함/저장).
   function todoHasChanges() {
     if (TD.subEdit || (((($('#tdeSub') || {}).value) || '').trim())) return true;
-    if (TD.edFiles && TD.edFiles.length) return true;
+    if ((TD.edFiles && TD.edFiles.length) || (TD.edDrop && TD.edDrop.length)) return true;
     if (!TD.dirty) return false;
     if (TD.sel === 'new') return true;
     const base = TD.editBase, f = base && $('#tdeTitle') ? todoReadEditor() : null;
     if (!base || !f || f.err) return true;
     return Object.keys(todoEditorDiff(base, f)).length > 0;
   }
-  function todoForceClose() { todoSubEditEnd(); TD.sel = ''; TD.edFiles = null; TD.dirty = false; TD.draft = null; TD.edMeta = null; todoCleanupWorkspace(); const previous = todoReturnFocus; todoReturnFocus = null; renderMain(); if (previous?.element?.isConnected) previous.element.focus(); else { const candidates = [...root.querySelectorAll('[data-act]')]; (candidates.find(x => x.dataset.act === previous?.act && (!previous.id || x.dataset.id === previous.id)) || root.querySelector('[data-act=tdNew]'))?.focus(); } }
+  function todoForceClose() { todoSubEditEnd(); TD.sel = ''; if (typeof todoFilesReset === 'function') todoFilesReset(); else TD.edFiles = null; TD.dirty = false; TD.draft = null; TD.edMeta = null; todoCleanupWorkspace(); const previous = todoReturnFocus; todoReturnFocus = null; renderMain(); if (previous?.element?.isConnected) previous.element.focus(); else { const candidates = [...root.querySelectorAll('[data-act]')]; (candidates.find(x => x.dataset.act === previous?.act && (!previous.id || x.dataset.id === previous.id)) || root.querySelector('[data-act=tdNew]'))?.focus(); } }
   function todoAskClose() {
     closeOverlay(); S.paletteOpen = true;
     $('#overlay').innerHTML = `<div class="modal" data-act="tdAskStay"><div class="dlg" data-stop="1" role="alertdialog" aria-label="저장하지 않은 변경" style="width:min(440px,94vw)"><h2 style="margin-top:0">저장할까요?</h2><p>고친 내용이 아직 저장되지 않았습니다.</p><div class="acts" style="justify-content:flex-end"><button class="btn" data-act="tdAskStay">계속 편집</button><button class="btn danger" data-act="tdAskDiscard">저장 안 함</button><button class="btn primary" data-act="tdAskSave">저장</button></div></div></div>`;
@@ -141,8 +156,14 @@
   function todoChange(t) {
     if (t.id === 'tdeFiles') {
       if (TD.saving) return;
-      TD.edFiles = Array.from(t.files || []); TD.dirty = true;
+      TD.edAdd = Array.from(t.files || []); todoFilesSync(); TD.dirty = true;
       const hint = $('#tdeFilesHint'); if (hint) hint.innerHTML = todoFilesHint(todoFind(TD.sel));
+      return;
+    }
+    if (t.id === 'tdeSwap') {
+      const file = t.files && t.files[0], x = (TD.fileView?.files || []).find(f => f.sn === t.dataset.sn);
+      if (TD.saving || !file || !x) return;
+      TD.edDrop = [...(TD.edDrop || []).filter(y => y.sn !== x.sn), {sn: x.sn, name: x.name, swap: file}]; todoFilesSync(); TD.dirty = true; todoFilesRefresh();
       return;
     }
     if (t.id === 'tdQuickDue') { t.dataset.userSet = '1'; return; }

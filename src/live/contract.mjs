@@ -98,7 +98,7 @@ export function contractCheckOnDemand(kind, payload) {
   } else if (kind === 'todoList') {
     const todos = payload && Array.isArray(payload.todos) ? payload.todos : null;
     if (!todos) issues.push({area: 'todo', where: '개인 ToDo', kind: 'bad-format', field: 'todos', detail: 'ToDo 목록 배열이 없습니다'});
-    else issues.push(...ctList('todo', '개인 ToDo', todos, ['todoSeq', 'todoTitle']));
+    else issues.push(...ctList('todo', '개인 ToDo', todos, ['todoSeq', 'todoName'])); // 목록(prj001A12)의 제목 칸은 todoName이다(todoTitle은 없어 늘 경고가 떴다)
   } else if (kind === 'search') {
     if (!payload || !payload.groups || typeof payload.groups !== 'object') issues.push({area: 'search', where: '통합검색', kind: 'bad-format', field: 'groups', detail: '검색 결과 그룹이 없습니다'});
   }
