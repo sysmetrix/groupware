@@ -62,7 +62,8 @@ test('v0.54 UI/A11y/Storage: semantic chart tokens, singleKey toggle, focus trap
   assert.match(storage, /cleanupLegacyStorage/);
   assert.match(storage, /pruneStorageForQuota/);
   const chatEng = await fs.readFile(path.join(root, 'src/live/wc/chat/engine.js'), 'utf8');
-  assert.match(chatEng, /chatComposePrompt\(qSafe, rSafe, dSafe\)/);
+  assert.match(chatEng, /system: R\.CHAT_COMPOSE_SYSTEM/);
+  assert.match(chatEng, /chatComposePrompt\(text, res\.llm\)/);
 });
 
 test('v0.55 Phase 2: ordinal AI intents, sent-check/weekly-summary intents, IndexedDB & unified IA', async () => {

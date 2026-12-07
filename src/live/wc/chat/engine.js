@@ -257,16 +257,13 @@
 
   // ② 조회 결과를 근거로 답을 다듬는다(가능하면 SSE 스트리밍, 실패해도 로컬 답이 남는다).
   async function chatCompose(text, res, ai, runSeq) {
+    if (typeof res.llm !== 'string' || !res.llm.trim()) return;
     const chip = {name: 'compose', label: 'AI 정리', state: 'run'};
     ai.tools.push(chip); chatRefresh();
     const st = chatState(), ctl = new AbortController();
     st.abort = ctl;
     try {
-      const org = (S.raw && S.raw.principal && S.raw.principal.compName) || '';
-      const qSafe = R.chatSanitizeText(text, 300);
-      const rSafe = R.chatSanitizeText(res.llm !== undefined ? res.llm : res.text, 1800);
-      const dSafe = ''; // 구조화 원본을 외부로 전달하지 않는다
-      const body = R.chatBuildRequest({system: R.chatSystemPrompt(chatNowStr(), (S.raw && S.raw.principal && S.raw.principal.name) || '', org), contents: [{role: 'user', parts: [{text: R.chatComposePrompt(qSafe, rSafe, dSafe)}]}], maxTokens: 500});
+      const body = R.chatBuildRequest({system: R.CHAT_COMPOSE_SYSTEM, contents: [{role: 'user', parts: [{text: R.chatComposePrompt(text, res.llm)}]}], maxTokens: 500});
       const c = aiCfg();
       const avail = chatAvailable(await chatModelList());
       if (S.chat !== st || st.stopped || st.seq !== runSeq) return;
@@ -324,15 +321,14 @@
   async function chatRunAi(text, ai, runSeq) {
     const st = chatState(), ctl = new AbortController();
     st.abort = ctl;
-    const name = ''; // 개인 이름·기관명은 외부 모델에 보내지 않는다
-    const org = '';
-    const contents = [];
     const rephrase = /(?:방금|직전|앞서|위에|그것|그거)/.test(text) && /(?:다시|문장|요약|정리|간결|설명|표현)/.test(text);
-    for (let m of (rephrase ? st.msgs.slice(-4, -2) : st.msgs.slice(-9, -2))) if (m.text && m.state === 'done' && chatHistoryCurrent(m.at) && m.role === 'ai' && m.historySafe === true) { if (m.historyText) m = {text: m.historyText}; contents.push({role: 'model', parts: [{text: R.chatSanitizeText(m.text, 400)}]}); }
-    if (rephrase && !contents.length) { ai.text = '직전 답변을 안전하게 이어받을 수 없습니다. 바꾸고 싶은 문장을 직접 알려 주세요.'; return; }
-    contents.push({role: 'user', parts: [{text: R.chatSanitizeText(text, 600)}]});
+    const recent = st.msgs.slice(rephrase ? -3 : -9, -2).filter(m => m.text && m.state === 'done' && chatHistoryCurrent(m.at) && m.role === 'ai' && m.historySafe === true)
+      // 팀의 화면 답변은 이미 AI에 공개된 요약으로 작성됐다. 로컬 답변은 검토된 요약만 넘긴다.
+      .map(m => R.chatSanitizeText(rephrase && m.team && m.composed ? m.text : m.historyText || m.text, 400));
+    if (rephrase && !recent.length) { ai.text = '직전 답변을 안전하게 이어받을 수 없습니다. 바꾸고 싶은 문장을 직접 알려 주세요.'; return; }
+    const contents = [{role: 'user', parts: [{text: JSON.stringify({'요청': R.chatSanitizeText(text, 600), '직전 답변': recent})}]}];
     const tools = rephrase ? [] : R.chatToGeminiTools([...CHAT_TOOLS.values()]);
-    const system = R.chatSystemPrompt(chatNowStr(), name, org);
+    const system = rephrase ? R.CHAT_REPHRASE_SYSTEM : R.chatSystemPrompt(chatNowStr());
     const texts = [], calls = new Map(); let anySuccess = false, scheduleVerified = false, relevantSuccess = false, privateResult = false;
     const expectedTool = R.chatIntent(text, new Date()).tool;
     // 행사·사업 같은 대상 낱말이 있을 때만 모호하다고 본다(날짜만 있는 비교 질문은 일반 일정 조회로 답한다, v0.86.0).
@@ -347,6 +343,7 @@
       const r = R.chatParseResponse(j);
       if (r.blocked) throw Object.assign(new Error('blocked'), {status: 200, kind: 'blocked'});
       if (r.error && !r.calls.length) throw Object.assign(new Error(r.error), {status: 200, kind: 'server'});
+      if (rephrase) { ai.text = r.calls.length ? '문장 편집만 할 수 있어 새 조회나 실행은 하지 않았습니다.' : r.text; ai.historySafe = false; return; }
       if (!r.calls.length) {
         if (ambiguousSchedule && !scheduleVerified) { ai.text = '일정 대상을 확인하지 못했습니다. 행사·사업명과 날짜, 그룹웨어 또는 구글 캘린더 중 확인할 곳을 알려 주세요. 아직 일정을 조회하지 않았습니다.'; return; }
         if (round === 0 && needTool && !texts.length) { ai.text = '그룹웨어 자료를 조회할 도구가 호출되지 않아 단정적으로 답할 수 없습니다. 구체적으로 다시 질문해 주세요.'; return; }

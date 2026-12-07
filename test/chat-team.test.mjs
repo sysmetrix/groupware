@@ -15,7 +15,7 @@ const userOf = body => (body.contents || []).flatMap(c => c.parts || []).map(p =
 const txt = t => ({candidates: [{content: {role: 'model', parts: [{text: t}]}, finishReason: 'STOP'}]});
 const call = (...cs) => ({candidates: [{content: {role: 'model', parts: cs.map(([name, args]) => ({functionCall: {name, args: args || {}}}))}, finishReason: 'STOP'}]});
 
-async function load({connected = ['gemini', 'claude'], settings = {}, reply}) {
+async function load({connected = ['gemini', 'claude'], settings = {}, reply, single = false}) {
   const [ui, engine, team] = await Promise.all([src('ui.js'), src('engine.js'), src('team.js')]);
   const db = {chatHistV: 3, chatModels: {at: Date.now(), list: ['gemini-test-lite', 'gemini-test']}};
   const calls = [], runs = [], logs = [];
@@ -24,11 +24,11 @@ async function load({connected = ['gemini', 'claude'], settings = {}, reply}) {
     aiConnected: () => connected.map((id, i) => ({id, model: '', primary: i === 0})),
     aiProviderOf: () => connected[0],
     aiCall: async (provider, model, body) => { calls.push({provider, model, sys: sysOf(body), user: userOf(body), tools: (body.tools || []).flatMap(t => t.functionDeclarations || []).map(f => f.name), body}); return reply({provider, model, sys: sysOf(body), user: userOf(body), body, n: calls.length}); },
-    aiGenerate: async () => { throw new Error('팀 경로에서는 aiGenerate를 쓰지 않는다'); },
+    aiGenerate: async (_cfg, model, body) => { if (!single) throw new Error('팀 경로에서는 aiGenerate를 쓰지 않는다'); return ctx.aiCall(connected[0], model, body); },
     aiRequest: async () => { throw new Error('모델 목록을 다시 묻지 않는다'); },
     logActionRecord: r => logs.push(r), logError() {}, $: () => null, esc: x => String(x ?? ''), ic: () => '', fetch: async () => { throw new Error('직접 호출 금지'); }};
   vm.createContext(ctx);
-  vm.runInContext(ui + '\n' + engine + '\n' + team + '\nthis.api={chatSend,chatState,chatRegisterTool,teamWanted,teamTraceHtml,teamAreaCheck,teamAreaBtn,chatGeminiAny,teamDraftResult,teamDraftPlanReview};this.chatStop=chatStop;', ctx);
+  vm.runInContext(ui + '\n' + engine + '\n' + team + '\nthis.api={chatSend,chatState,chatRegisterTool,chatRunAi,teamWanted,teamTraceHtml,teamAreaCheck,teamAreaBtn,chatGeminiAny,teamDraftResult,teamDraftPlanReview};this.chatStop=chatStop;', ctx);
   const reg = (name, kind, out) => ctx.api.chatRegisterTool({name, label: name, kind, params: {type: 'object', properties: {}}, run: async a => { runs.push(name); return out; }});
   reg('get_leave_status', 'read', {ok: true, text: '연차 잔여 7일(화면 전용)'});
   reg('get_budget', 'read', {ok: true, text: '잔액 1,250,000원 · 집행률 42%', llm: '잔액 1,250,000원, 집행률 42%'});
@@ -43,7 +43,7 @@ const roleReply = (over = {}) => ({sys, user, body}) => {
   if (/검토 담당/.test(sys)) return over.check ? over.check(user) : txt('{"verdict":"ok","issues":[],"missing":[]}');
   const answered = (body.contents || []).some(c => (c.parts || []).some(p => p.functionResponse));
   if (/팀의 근태·인사 담당/.test(sys)) return answered ? txt('연차 결과는 화면 카드로 보여 드림') : call(['get_leave_status'], ['prepare_leave_request', {date: '2026-12-15'}]);
-  if (/팀의 예산 담당/.test(sys)) return answered ? txt('잔액 1,250,000원 확인') : call(['get_budget']);
+  if (/팀의 예산 담당/.test(sys)) return answered ? txt('예산 결의까지 완료, 기한 9일') : call(['get_budget']);
   if (/팀의 메일·결재 담당/.test(sys)) return answered ? txt('안 읽은 메일 2통') : call(['list_mail']);
   if (/담당별 보고/.test(user)) return over.write ? over.write(user) : txt('예산 잔액은 1,250,000원(집행률 42%)입니다. 연차는 아래 카드를 확인해 주세요. 9일 안에 결의하세요.');
   return txt('?');
@@ -74,6 +74,10 @@ test('팀: 조정 → 전문 담당(동시) → 정리 → 검토 순서로 일�
   const writer = t.calls.find(c => /담당별 보고/.test(c.user) && !/검토 담당/.test(c.sys));
   assert.equal(/연차 잔여 7일/.test(writer.user), false);
   assert.match(writer.user, /잔액 1,250,000원, 집행률 42%/);
+  assert.doesNotMatch(writer.user, /예산 결의까지 완료|기한 9일/, '전문 담당의 자유 서술은 근거로 넘기지 않는다');
+  assert.doesNotMatch(m.historyText, /9일/, '정리한 답의 미확인 숫자는 다음 요청의 근거가 되지 않는다');
+  assert.equal(writer.tools.length, 0);
+  assert.match(writer.sys, /도구 없이 답/);
   // 현재 요청과 맞지 않는 실행(휴가 신청 준비)은 막힌다.
   assert.deepEqual([...t.runs].sort(), ['get_budget', 'get_leave_status']);
   assert.ok(t.calls.length <= 8, '질문당 호출 한도 안');
@@ -83,6 +87,40 @@ test('팀: 조정 → 전문 담당(동시) → 정리 → 검토 순서로 일�
   const html = t.api.teamTraceHtml(m);
   assert.match(html, /에이전트 팀 · 담당 2명/);
   assert.match(html, /조정 담당/);
+});
+
+test('팀: 담당이 사실인 듯 응답해도 조회 없이 쓴 말만 있으면 정리·검토하지 않는다', async () => {
+  const base = roleReply();
+  const t = await load({reply: x => /팀의 (?:근태·인사|예산) 담당/.test(x.sys) ? txt('잔액 999원, 상신 완료') : base(x)});
+  await t.api.chatSend(Q);
+  const m = t.api.chatState().msgs.at(-1);
+  assert.match(m.text, /자료를 확인하지 못했습니다/);
+  assert.doesNotMatch(m.text, /999원|상신 완료/);
+  assert.deepEqual(J(m.team.steps.map(s => [s.role, s.state])), [['plan', 'ok'], ['work', 'err'], ['work', 'err']]);
+  assert.equal(t.runs.length, 0);
+});
+
+test('문장 편집: 이전 답변은 데이터이고 예기치 않은 도구 호출은 실행하지 않는다', async () => {
+  const t = await load({connected: ['claude'], single: true, reply: () => call(['get_budget'])});
+  const st = t.api.chatState(), request = '직전 답변을 문장으로 다시 설명해줘';
+  const prior = {role: 'ai', state: 'done', historySafe: true, at: Date.now()};
+  const run = async msg => {
+    const ai = {text: '', tools: [], cards: []};
+    st.msgs.push({...prior, ...msg}, {role: 'user'}, ai);
+    await t.api.chatRunAi(request, ai, st.seq);
+    return ai;
+  };
+  const ai = await run({text: '팀이 표시한 답변', historyText: '담당별 내부 근거', team: {}, composed: true});
+  await run({text: '화면 전용 결과', historyText: '잔액 확인 요약'});
+  const privateReply = await run({text: '외부 전달 불가', historySafe: false});
+  assert.equal(t.calls.length, 2);
+  assert.match(t.calls[0].sys, /문장 편집 담당/);
+  assert.deepEqual(JSON.parse(t.calls[0].user), {'요청': request, '직전 답변': ['팀이 표시한 답변']});
+  assert.deepEqual(JSON.parse(t.calls[1].user), {'요청': request, '직전 답변': ['잔액 확인 요약']});
+  assert.ok(t.calls.every(c => c.tools.length === 0));
+  assert.equal(t.runs.length, 0);
+  assert.match(ai.text, /새 조회나 실행은 하지 않았습니다/);
+  assert.match(privateReply.text, /안전하게 이어받을 수 없습니다/);
 });
 
 test('팀: 한 회사가 한도(429)에 닿으면 다른 회사로 이어서 답한다', async () => {

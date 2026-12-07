@@ -104,7 +104,9 @@ test('확인 결과는 메시지 카드로만 추가되고 AI의 과거 대화�
   assert.match(engine, /p\.card\.result = \(r && r\.text\)/);
   assert.match(engine, /chatAddCards\(st, p\.msg,/); // v0.86.0: 확인 결과 카드도 공통 함수로 붙인다(확인 카드는 다시 확인 대기로)
   assert.match(engine, /} else if \(c\) msg\.cards\.push\(c\);/);
-  assert.match(engine, /text: R\.chatSanitizeText\(m\.text, 400\)/);
+  assert.match(engine, /m\.historySafe === true/);
+  assert.match(engine, /'직전 답변': recent/);
+  assert.doesNotMatch(engine, /'직전 답변':[^\n]*\.cards/);
   assert.doesNotMatch(engine, /text: res\.llm !== undefined \? res\.llm : res\.text, data: res\.data/);
   assert.match(engine, /CHAT_LLM_SUMMARY/);
 });

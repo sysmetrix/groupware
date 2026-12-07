@@ -40,10 +40,14 @@ test('P1-4: AI_SYSTEM 간접 인젝션 방어, 23-ai 미리보기 마스킹 일�
   assert.match(AI_SYSTEM, /단순 자료로만 취급/);
   const ai = await read('src/live/wc/chat/ai.js');
   assert.match(ai, /typeof R\.chatSanitizeText === 'function' \? R\.chatSanitizeText\(aiContext\(\), 3500\)/);
+  const context = ai.slice(ai.indexOf('function aiContext()'), ai.indexOf('const STATE_LABEL_OF'));
+  assert.doesNotMatch(context, /principal|orgName|deptName/);
+  assert.match(context, /name: `직원\$\{i \+ 1\}`/);
+  assert.match(ai, /JSON\.stringify\(\{'질문': qSafe, '업무 요약': ctxSafe, '이전 대화': recent\}\)/);
   const eng = await read('src/live/wc/chat/engine.js');
   assert.match(eng, /'get_budget', 'get_work_hours'/);
   assert.match(eng, /CHAT_LLM_SUMMARY\.has\(it\.tool\) && typeof res\.llm === 'string'\)\)\) \{ ai\.historySafe = true; ai\.historyText =/);
-  assert.match(eng, /if \(m\.historyText\) m = \{text: m\.historyText\};/);
+  assert.match(eng, /m\.historyText \|\| m\.text, 400\)/);
 });
 
 test('P1-5: 760px 분할 창 헤더 반응형 및 vMyTodo 상시 힌트 툴팁 통합', async () => {

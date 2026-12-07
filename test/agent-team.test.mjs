@@ -128,13 +128,18 @@ test('검토 담당 읽기와 AI 없는 숫자 근거 확인', () => {
 });
 
 test('정리·검토에 넘기는 근거는 가림 처리된 요약뿐이고 화면 전용 결과는 내용 없이 표시만', () => {
-  const t = T.teamEvidenceText([{agent: 'docs', facts: ['메일: 문의 a@b.kr 010-1234-5678'], report: '', shown: true}, {agent: 'money', facts: [], report: '', ok: false}]);
+  const t = T.teamEvidenceText([{agent: 'docs', facts: ['메일: 문의 a@b.kr 010-1234-5678'], shown: true}, {agent: 'money', facts: [], report: '조회 없이 생성한 잔액 700원', ok: false}]);
   assert.match(t, /메일·결재 담당/);
   assert.equal(/a@b\.kr|010-1234-5678/.test(t), false);
   assert.match(t, /화면 카드로 사용자에게 바로 보여 줌/);
   assert.match(t, /예산 담당\n확인하지 못함/);
-  const w = T.teamWriterPrompt('질문', []);
-  assert.match(w, /보고에 없는 숫자/);
+  assert.doesNotMatch(t, /700원/);
+  const w = JSON.parse(T.teamWriterPrompt('질문', []));
+  assert.deepEqual(w, {'질문': '질문', '담당별 보고': ''});
+  assert.match(T.TEAM_WRITER_SYSTEM, /실패·미조회·화면 전용은 0건이나 완료가 아닙니다/);
+  const recent = T.teamEvidenceText([{agent: 'schedule', facts: ['가'.repeat(500)]}, {agent: 'people', facts: ['2026-12-08 근태 확인']}, {agent: 'docs', facts: ['메일 확인']}], 400);
+  assert.ok(recent.length <= 400);
+  assert.match(recent, /2026-12-08 근태 확인[\s\S]*메일 확인/);
 });
 
 test('진행 기록 요약과 감사 기록 문장', () => {
