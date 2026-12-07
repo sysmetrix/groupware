@@ -861,7 +861,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
  --card-hover:rgba(17,27,32,.03);--bg-subtle:rgba(17,27,32,.055);
  --e-out:cubic-bezier(.2,.8,.2,1);--e-pop:cubic-bezier(.3,1.5,.5,1);--t1:.12s;--t2:.22s;--t3:.42s;
  background:var(--card);font-family:"Pretendard Variable","Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.01em;font-variant-numeric:tabular-nums;
- grid-template-columns:var(--navW) minmax(0,1fr);grid-template-rows:52px auto minmax(0,1fr)}
+ grid-template-columns:var(--navW) minmax(0,1fr);grid-template-rows:52px auto 1fr}
 .wc.dark{--bg:#0f1517;--card:#141b1e;--fg:#e8eef0;--muted:#97a5ab;--fg-secondary:#c0cbcf;--line:#222c30;--line2:#38464b;--soft:#1a2327;--sel:#15303a;
  --accent:#7cc6da;--accent2:#7cc6da;--accent3:#7cc6da;--grad:#2a7f97;--accent-soft:#16323b;--accent-text:#a4dbea;--pri:#8fd0e0;--pri-h:#aadcea;--pri-fg:#0f1517;
  --lv-change:#b9a6f2;--hi:#ff8d8d;--hi-soft:#3d1d20;--md:#efc572;--md-soft:#3b3015;--ok:#7fd4a6;--ok-soft:#173326;--ok-text:#a5e6c4;--hl:#1f4a58;
