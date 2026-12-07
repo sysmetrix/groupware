@@ -1,8 +1,9 @@
 // GW 비서 · 홈 영역의 화면 처리기 (R1 4b, 2026-12-05). core/events.js 의 case 에서 옮겼다.
 // core/events.js 의 default 가 data-act 이름으로 HOME_ACTS 를 부른다. 처리기는 (el, v, e) 를 받으며, 예전 case 의 break 는 return 이다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
-  HOME_ACTS.setTodayTab = (el, v, e) => { S.todayTab = v; S.filter.level = 'all'; renderMain(); };
+  HOME_ACTS.setTodayTab = (el, v, e) => { S.todayTab = v; S.filter.area = 'all'; S.filter.level = 'all'; renderMain(); };
   HOME_ACTS.stateFilter = (el, v, e) => { S.filter.level = S.filter.level === v || v === 'all' ? 'all' : v; renderMain(); };
+  HOME_ACTS.todayReset = () => { S.filter = {...S.filter, q: '', level: 'all', area: 'all', onlyNew: false, showHidden: false}; renderMain(); $('#qfilter')?.focus(); };
   HOME_ACTS.multi = (el, v, e) => { {
         e.stopPropagation();
         const k = el.dataset.k;

@@ -91,9 +91,9 @@
   const resurfaced = k => isHidden(k) && !(typeof doneHas === 'function' && doneHas(k)) && S.hidden[k] > 0 && Date.now() - S.hidden[k] > (k.startsWith('att:') ? 3 : 1) * 86400_000;
   const visibleActions = () => S.a ? S.a.actions.filter(x => S.filter.showHidden ? (isHidden(x.key) || isSnoozed(x.key)) : ((!isHidden(x.key) || resurfaced(x.key)) && !isSnoozed(x.key))) : [];
   const queue = () => {
-    const f = S.filter;
+    const f = S.filter, q = f.q.trim().toLowerCase();
     return visibleActions().filter(x => (f.area === 'all' || x.area === f.area) && (!f.onlyNew || S.newKeys.has(x.key))
-      && (!f.q || (x.title + x.detail + x.kind).toLowerCase().includes(f.q.toLowerCase())));
+      && (!q || [x.title, x.detail, x.kind, x.headline, x.area].join(' ').toLowerCase().includes(q)));
   };
   const selectedAction = () => S.sel && S.sel.type === 'action' ? S.a && S.a.actions.find(x => x.key === S.sel.key) : null;
   function moveSel(step) {

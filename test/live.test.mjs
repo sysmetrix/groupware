@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -403,7 +404,7 @@ test('titles are cleaned and reports carry no ms or raw decimals', () => {
 test('work center: every clickable data-act has a handler, CSS is a separate design-system file', async () => {
   const fs = await import('node:fs/promises');
   const dir = new URL('../src/live/wc/', import.meta.url);
-  const names = await wcPartNames(new URL('../src/live/', import.meta.url).pathname.replace(/^\/(\w:)/, '$1'));
+  const names = await wcPartNames(fileURLToPath(new URL('../src/live/', import.meta.url)));
   const src = (await fs.readFile(new URL('../src/live/workcenter.browser.js', import.meta.url), 'utf8')) + (await Promise.all(names.map(n => fs.readFile(new URL(n, dir), 'utf8')))).join('\n');
   const css = await fs.readFile(new URL('../src/live/wc.css', import.meta.url), 'utf8');
   const acts = new Set([...src.matchAll(/data-act=\\?"([A-Za-z]+)\\?"/g)].map(m => m[1]));

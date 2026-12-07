@@ -25,6 +25,7 @@ function setup() {
   const isMine = x => x.scope !== 'ref';
   const STATE_NAME = {wait: '기다리는 중', todo: '할 일', urgent: '급함', check: '확인', confirm: '끝났는지 확인'};
   const c = {
+    todoRow: t => '<div>' + t.title + '</div>',
     S, TD, visibleActions, isMine, stateOf: x => x.state, queue: visibleActions,
     mineVisible: () => visibleActions().filter(x => isMine(x) && x.state !== 'wait'),
     STATE_NAME, STATE_GROUP: {...STATE_NAME, overdue: STATE_NAME.urgent},
@@ -72,6 +73,21 @@ test('partial groupware and personal lists do not imply definitive empty results
   assert.match(c.todoTimelineHtml(), /전체 목록을 확인할 수 없습니다/);
   c.TD.list = null; c.TD.err = 'ToDo 조회 실패';
   assert.match(c.homeTopHtml(c.homeData()), /개인 할 일을 읽지 못했습니다/);
+});
+
+test('할 일 목록은 출처와 마감을 구분하고 필터 밖 선택을 일괄 처리하지 않는다', () => {
+  const c = setup();
+  c.S.a.actions = [action('긴급 문서', 'urgent', {type: 'doc'}), action('일반 문서', 'todo', {type: 'doc'})];
+  c.TD.list = [{title:'지난 건', due:'2026-11-23'}, {title:'오늘 건', due:day}, {title:'날짜 없는 건'}, {title:'끝낸 건', due:day, done:true}];
+  c.S.multi.add('일반 문서'); c.S.multi.add('긴급 문서'); c.S.filter.level = 'urgent';
+  const html = c.vToday();
+  assert.match(html, /그룹웨어 · 급함[\s\S]*개인 · 기한 지남[\s\S]*지난 건[\s\S]*개인 · 오늘 마감[\s\S]*오늘 건/);
+  assert.doesNotMatch(html, /날짜 없는 건|끝낸 건|일반 문서/);
+  assert.match(html, /1건 선택됨/); assert.deepEqual([...c.S.multi], ['긴급 문서']);
+  assert.match(html, /검색·필터 초기화/); assert.match(html, /그룹웨어 하나씩 처리/);
+  c.S.a.actions = []; c.TD.list = null; c.TD.err = '통신 오류';
+  assert.match(c.queueRows(), /개인 ToDo를 읽지 못해/);
+  assert.doesNotMatch(c.queueRows(), /조회된 할 일이 없습니다|그룹웨어 하나씩 처리/);
 });
 
 test('approval keeps workflow/history routing keys and gives open buttons document names', () => {

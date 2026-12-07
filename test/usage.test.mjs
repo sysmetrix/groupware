@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
 import {usageBump, usageNormalize, usageSummary, usageReport, usageDay, USAGE_KEEP_DAYS, USAGE_JOURNEYS} from '../src/live/usage.mjs';
 
 const T0 = Date.parse('2026-11-16T01:00:00Z'); // 한국 시간 11-16 10:00
@@ -96,7 +97,7 @@ test('usageReport groups by the core four, then the other jobs', () => {
 
 test('journey names exist in the code, and screens follow the menu grouping', async () => {
   const dir = new URL('../src/live/wc/', import.meta.url);
-  const src = (await Promise.all((await (await import('../scripts/lib/wc-parts.mjs')).wcPartNames(new URL('../src/live/', import.meta.url).pathname.replace(/^\/(\w:)/, '$1'))).map(f => fs.readFile(new URL(f, dir), 'utf8')))).join('\n');
+  const src = (await Promise.all((await (await import('../scripts/lib/wc-parts.mjs')).wcPartNames(fileURLToPath(new URL('../src/live/', import.meta.url)))).map(f => fs.readFile(new URL(f, dir), 'utf8')))).join('\n');
   const parent = Object.fromEntries([...src.match(/const VIEW_PARENT = \{([^}]*)\}/)[1].matchAll(/(\w+): '(\w+)'/g)].map(m => [m[1], m[2]]));
   const views = [...src.match(/const VIEWS = \[([\s\S]*?)\n\s*\];/)[1].matchAll(/\{id: '(\w+)'/g)].map(m => m[1]);
   for (const j of USAGE_JOURNEYS.filter(x => x.id !== 'chat')) {

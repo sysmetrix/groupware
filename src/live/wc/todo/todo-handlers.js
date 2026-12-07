@@ -50,7 +50,7 @@
   HOME_ACTS.tdClose = () => { if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) return; if (todoHasChanges()) { todoAskClose(); return; } todoForceClose(); };
   HOME_ACTS.tdAskStay = () => { closeOverlay(); setTimeout(() => ($('#tdEd #tdeTitle') || $('#tdEd'))?.focus(), 30); };
   HOME_ACTS.tdAskDiscard = () => { closeOverlay(); todoForceClose(); };
-  HOME_ACTS.tdAskSave = async () => { closeOverlay(); await todoSaveEditor(); if (TD.sel && !TD.saving && !TD.dirty && !TD.uncertain && !TD.subEdit) todoForceClose(); };
+  HOME_ACTS.tdAskSave = async () => { closeOverlay(); TD.dirty = true; await todoSaveEditor(); if (TD.sel && !TD.saving && !TD.dirty && !TD.uncertain && !TD.subEdit) todoForceClose(); };
   // 편집창 바깥(어두운 배경)을 누르면 닫기. 글을 끌어 고르다 바깥에서 손을 뗀 경우는 닫지 않는다(누르기 시작도 배경일 때만).
   if (typeof root === 'object' && root && root.addEventListener) {
     let tdDownOnBackdrop = false;
