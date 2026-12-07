@@ -7,11 +7,45 @@
   HOME_ACTS.rmHide = (el) => { hide([el.dataset.k]); closeOverlay(); };
   HOME_ACTS.unhide = (el, v, e) => { e.stopPropagation(); unhideKeys([el.dataset.k]); };
   HOME_ACTS.rmDone = (el) => { closeOverlay(); markDoneKeys([el.dataset.k]); };
-  HOME_ACTS.batchDone = (el) => { markDoneKeys([...S.multi]); };
-  HOME_ACTS.batchHide = (el) => { hide([...S.multi]); };
-  HOME_ACTS.batchSnooze = (el) => { snooze([...S.multi]); };
-  HOME_ACTS.batchTodo = (el) => { if (typeof todoGwOk === 'function' && todoGwOk() && typeof todoAddFrom === 'function') { const keys = [...S.multi]; S.multi.clear(); (async () => { let ok = 0; for (const k of keys) { const x = S.a.actions.find(a => a.key === k); if (!x) continue; const r = await todoAddFrom({title: x.title, due: x.deadline && x.deadline.date || '', source: x.kind, url: x.url, key: k, link: {t: x.type === 'mail' ? 'mail' : 'doc', k, ti: String(x.title || '').slice(0, 80), u: x.url || undefined}}); if (r.ok) { ok++; S.plan[k] = S.plan[k] || 'today'; } } saveLocal(); refreshQueue(); toast(`${ok}건을 그룹웨어 ToDo에 넣었습니다${ok < keys.length ? ` (${keys.length - ok}건 실패)` : ''}.`); })(); return; } else { const keys = [...S.multi]; pushUndo(`${keys.length}건 할 일로`); for (const k of keys) { const x = S.a.actions.find(a => a.key === k); if (x) { if (!S.todos.some(t => t.key === k && t.status !== 'done')) S.todos.unshift({id: uid(), title: x.title, due: x.deadline && x.deadline.date || '', status: 'todo', source: x.kind, url: x.url, key: k, at: Date.now()}); S.plan[k] = S.plan[k] || 'today'; } } S.multi.clear(); saveLocal(); refreshQueue(); toastUndo(`${keys.length}건을 할 일에 넣었습니다.`); return; } };
-  HOME_ACTS.batchFocus = (el) => { startFocus([...S.multi]); S.multi.clear(); };
+  // 선택 키: 그룹웨어 업무는 업무 키, 개인 ToDo는 'td:<id>'. 그룹웨어용 일괄 처리는 앞의 것만 쓴다.
+  const multiGwKeys = () => [...S.multi].filter(k => !String(k).startsWith('td:'));
+  const multiTdIds = () => [...S.multi].filter(k => String(k).startsWith('td:')).map(k => String(k).slice(3));
+  HOME_ACTS.batchDone = (el) => { markDoneKeys(multiGwKeys()); };
+  HOME_ACTS.batchHide = (el) => { hide(multiGwKeys()); };
+  HOME_ACTS.batchSnooze = (el) => { snooze(multiGwKeys()); };
+  HOME_ACTS.batchTodo = (el) => { if (typeof todoGwOk === 'function' && todoGwOk() && typeof todoAddFrom === 'function') { const keys = multiGwKeys(); S.multi.clear(); (async () => { let ok = 0; for (const k of keys) { const x = S.a.actions.find(a => a.key === k); if (!x) continue; const r = await todoAddFrom({title: x.title, due: x.deadline && x.deadline.date || '', source: x.kind, url: x.url, key: k, link: {t: x.type === 'mail' ? 'mail' : 'doc', k, ti: String(x.title || '').slice(0, 80), u: x.url || undefined}}); if (r.ok) { ok++; S.plan[k] = S.plan[k] || 'today'; } } saveLocal(); refreshQueue(); toast(`${ok}건을 그룹웨어 ToDo에 넣었습니다${ok < keys.length ? ` (${keys.length - ok}건 실패)` : ''}.`); })(); return; } else { const keys = multiGwKeys(); pushUndo(`${keys.length}건 할 일로`); for (const k of keys) { const x = S.a.actions.find(a => a.key === k); if (x) { if (!S.todos.some(t => t.key === k && t.status !== 'done')) S.todos.unshift({id: uid(), title: x.title, due: x.deadline && x.deadline.date || '', status: 'todo', source: x.kind, url: x.url, key: k, at: Date.now()}); S.plan[k] = S.plan[k] || 'today'; } } S.multi.clear(); saveLocal(); refreshQueue(); toastUndo(`${keys.length}건을 할 일에 넣었습니다.`); return; } };
+  HOME_ACTS.batchFocus = (el) => { startFocus(multiGwKeys()); S.multi.clear(); };
+  // 개인 ToDo: 끝냄·내일로(기한이 오늘이거나 지난 것만). 건마다 결과를 세어 알리고, 성공한 것은 되돌릴 수 있다. 반복 ToDo의 끝냄은 다음 회차가 만들어지므로 되돌리지 않는다.
+  HOME_ACTS.batchTdDone = async () => {
+    const ts = multiTdIds().map(todoFind).filter(t => t && t.canProgress && !t.done);
+    if (!ts.length) { toast('끝냄으로 표시할 수 있는 개인 할 일이 없습니다.'); return; }
+    S.multi.clear(); refreshQueue();
+    const ok = []; let text = '';
+    for (const t of ts) { const r = await todoToggle(t.id, true); if (r.ok) ok.push({id: t.id, rep: !!(t.meta && t.meta.rp)}); else text = r.text; }
+    if (!ok.length) { toast(text); return; }
+    const back = ok.filter(x => !x.rep), msg = `개인 할 일 ${ok.length}건을 끝냄으로 표시했습니다${ok.length < ts.length ? ` (${ts.length - ok.length}건 실패)` : ''}.`;
+    if (!back.length) { toast(msg); return; }
+    pushUndo(`개인 ${back.length}건 끝냄`);
+    S.undo.at(-1).after = async () => { let bad = 0; for (const x of back) if (!(await todoToggle(x.id, false)).ok) bad++; return bad ? {ok: false, text: `${bad}건은 완료를 해제하지 못했습니다. 그룹웨어에서 확인하세요.`} : {ok: true}; };
+    toastUndo(msg);
+  };
+  async function todoLaterRun(ts, skipped = 0) {
+    if (TD.laterBusy) return; TD.laterBusy = true;
+    try {
+      const tm = todoAddDays(today(), 1), ok = []; let text = '';
+      for (const t of ts) { const was = {id: t.id, due: t.due, start: t.start || ''}, r = await todoSave(t.id, todoLaterPatch(t, tm)); if (r.ok) ok.push(was); else text = r.text; }
+      if (!ok.length) { toast(text || '기한을 바꾸지 못했습니다.'); return; }
+      pushUndo(`개인 ${ok.length}건 내일로`);
+      S.undo.at(-1).after = async () => { let bad = 0; for (const w of ok) if (!(await todoSave(w.id, {due: w.due, start: w.start})).ok) bad++; return bad ? {ok: false, text: `${bad}건은 기한을 되돌리지 못했습니다. 그룹웨어에서 확인하세요.`} : {ok: true}; };
+      toastUndo(`개인 할 일 ${ok.length}건의 기한을 ${tm.slice(5).replace('-', '/')}로 미뤘습니다${ok.length < ts.length ? ` (${ts.length - ok.length}건 실패)` : ''}${skipped ? ` (${skipped}건은 기한이 내일 이후라 제외)` : ''}.`);
+    } finally { TD.laterBusy = false; }
+  }
+  HOME_ACTS.tdLater = (el, v, e) => { e.stopPropagation(); const t = todoFind(el.dataset.id); if (t && todoCanLater(t)) todoLaterRun([t]); else toast('기한이 오늘이거나 지난 내 할 일만 내일로 미룰 수 있습니다.'); };
+  HOME_ACTS.batchTdLater = () => {
+    const all = multiTdIds().map(todoFind).filter(Boolean), ts = all.filter(todoCanLater);
+    if (!ts.length) { toast('내일로 미룰 수 있는 개인 할 일이 없습니다. 기한이 오늘이거나 지난 할 일만 미룰 수 있습니다.'); return; }
+    S.multi.clear(); refreshQueue(); todoLaterRun(ts, all.length - ts.length);
+  };
   HOME_ACTS.focusStart = (el) => { startFocus(); };
   HOME_ACTS.focusList = (el) => { const l = S.a.approval.lists[S.apTab]; const ks = [...((l && l.docs) || []), ...(S.apMore[S.apTab] || [])].map(d => `doc:${S.apTab}:${d.docId}`).filter(k => S.a.actions.some(a => a.key === k)); if (!ks.length) { toast('이 목록의 문서는 처리할 일로 분류되지 않았습니다. 행의 버튼으로 하나씩 여세요.'); return; } startFocus(ks); };
   HOME_ACTS.focusNext = (el) => { focusNext(true); };
