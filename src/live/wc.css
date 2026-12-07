@@ -807,6 +807,11 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .lean-note{margin:0 0 8px;font-size:13px}
 /* 한 줄 목록 */
 .wc .row.lean{display:flex;align-items:center}
+.wc .today-controls{flex-wrap:wrap}
+.wc .today-controls .srch-in{flex:1 1 180px;min-width:0}
+.wc .today-results{display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.wc #qlist h2.grp{font-size:14px;letter-spacing:0}
+@container (max-width:760px){.wc #qlist .row.lean .mn{display:grid;gap:0}.wc #qlist .row.lean .what{display:block}.wc #qlist .row.lean .t{white-space:normal;overflow-wrap:anywhere}.wc #qlist .row.lean{gap:6px}.wc .today-controls .srch-in{flex-basis:100%}}
 .wc .row.lean .ck,.wc .row.lean .type-icon{flex:0 0 auto}
 .wc .row.lean>.bdg{flex:0 0 auto}
 .wc .row.lean .mn{flex:1;min-width:0;display:flex;align-items:baseline;gap:10px}

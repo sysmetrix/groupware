@@ -19,9 +19,10 @@
     const incomplete = typeof personalTodoIncomplete === 'function' && personalTodoIncomplete();
     return {state: incomplete ? 'partial' : 'ok', due: open.filter(t => t.due && t.due <= t0).sort(byDue), later: open.filter(t => !t.due || t.due > t0).sort(byDue), open: TD.list.filter(t => !t.done).length};
   }
+  const todayPersonalLabel = pt => pt.state === 'loading' ? ' · 개인 ToDo 확인 중' : pt.state === 'err' || pt.state === 'none' ? ' · 개인 ToDo 확인 불가' : ` · 개인 ToDo ${pt.state === 'partial' ? '확인된 ' : ''}미완료 ${pt.open}건`;
   function vToday() {
     const src = todoSrcNow();
-    if (src === 'all' && typeof TD === 'object' && TD && !TD.list && !TD.busy && !TD.err && typeof todoLoad === 'function') todoLoad();
+    if (src === 'all' && typeof TD === 'object' && TD && !TD.list && !TD.busy && !TD.err && typeof todoLoad === 'function') todoLoad({sweep: false});
     const mine = mineVisible();
     const urgent = mine.filter(x => ['overdue', 'urgent'].includes(stateOf(x))).length;
     const refN = visibleActions().filter(x => !isMine(x)).length;
@@ -33,21 +34,21 @@
     const acnt = a => a === 'all' ? curList.length : curList.filter(x => x.area === a).length;
     const gaps = groupwareTaskGaps();
     const pt = src === 'all' ? todayPersonal() : null;
-    const personalSub = !pt ? '' : pt.state === 'loading' ? ' · 개인 ToDo 확인 중' : pt.state === 'err' || pt.state === 'none' ? ' · 개인 ToDo 확인 불가' : ` · 개인 ToDo ${pt.state === 'partial' ? '확인된 ' : ''}미완료 ${pt.open}건`;
-    const sub = `${gaps ? '확인된 ' : ''}그룹웨어 처리·확인 ${mine.length}건${urgent ? ` · <b style="color:var(--hi)">급한 일 ${urgent}건</b>` : ''}${src === 'all' ? esc(personalSub) : ' · 개인 ToDo 제외'}`;
+    const sub = `${gaps ? '확인된 ' : ''}그룹웨어 처리·확인 ${mine.length}건${urgent ? ` · <b style="color:var(--hi)">급한 일 ${urgent}건</b>` : ''}${pt ? `<span id="todayPersonalCount">${esc(todayPersonalLabel(pt))}</span>` : ' · 개인 ToDo 제외'}`;
 
-    return `${pgh('할 일', sub, mine.length ? `<button class="btn primary" data-act="focusStart" title="그룹웨어에서 처리할 일을 하나씩 차례로 (F)">${ic('play')}하나씩 처리</button>` : '')}
+    return `${pgh('할 일', sub, typeof todoGwOk === 'function' && todoGwOk() ? `<button class="btn primary" data-act="tdNew">${ic('plus')}개인 할 일 추가</button>` : '')}
 ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를 읽지 못해 확인된 항목만 표시합니다.</p>' : ''}
-<div class="bar">
+<div class="bar today-controls">
   ${todoSrcSeg()}
   ${src === 'gw' ? `<div class="seg" role="tablist" aria-label="그룹웨어 업무 구분">
     <button role="tab" aria-selected="${tab === 'mine'}" class="${tab === 'mine' ? 'on' : ''}" data-act="setTodayTab" data-v="mine">처리·확인<span class="c">${mine.length}</span></button>
     <button role="tab" aria-selected="${tab === 'ref'}" class="${tab === 'ref' ? 'on' : ''}" data-act="setTodayTab" data-v="ref" title="부서 접수·배부 등 부서 문서담당자가 처리하는 공문">부서 참고<span class="c">${refN}</span></button>
   </div>` : ''}
-  ${src === 'gw' && areas.length > 2 ? `<div class="seg" role="tablist" aria-label="그룹웨어 업무 영역">${areas.map(([a, n]) => `<button role="tab" aria-selected="${f.area === a}" class="${f.area === a ? 'on' : ''}" data-act="area" data-v="${a}">${n}<span class="c">${acnt(a)}</span></button>`).join('')}</div>` : ''}
-  <label class="srch-in" style="flex:1;min-width:160px;display:flex"><input class="inp grow" id="qfilter" placeholder="목록에서 검색" value="${esc(f.q)}" aria-label="목록에서 검색"></label>
-  ${f.level !== 'all' ? `<button class="chip on" data-act="stateFilter" data-v="all" title="이 조건 풀기">${esc(STATE_GROUP[f.level] || '')}만 ${ic('x')}</button>` : ''}
-  ${hiddenN || f.showHidden ? `<button class="chip ${f.showHidden ? 'on' : ''}" data-act="showHidden" title="이 화면에서 숨기거나 내일로 미룬 항목">${ic('eye')}숨긴 항목 ${hiddenN}</button>` : ''}
+  ${src === 'gw' && areas.length > 1 ? `<div class="seg" role="tablist" aria-label="그룹웨어 업무 영역">${areas.map(([a, n]) => `<button role="tab" aria-selected="${f.area === a}" class="${f.area === a ? 'on' : ''}" data-act="area" data-v="${a}">${n}<span class="c">${acnt(a)}</span></button>`).join('')}</div>` : ''}
+  <label class="srch-in"><input type="search" class="inp grow" id="qfilter" placeholder="목록에서 검색" value="${esc(f.q)}" aria-label="목록에서 검색"></label>
+  ${tab === 'mine' && (f.level === 'all' || f.level === 'urgent') && !f.showHidden ? `<button class="chip ${f.level === 'urgent' ? 'on' : ''}" aria-pressed="${f.level === 'urgent'}" data-act="stateFilter" data-v="urgent">${src === 'all' ? '급한 일·오늘까지' : '급한 일만'}</button>` : ''}
+  ${f.level !== 'all' && (f.level !== 'urgent' || f.showHidden) ? `<button class="chip on" data-act="stateFilter" data-v="all" title="이 조건 풀기">${esc(STATE_GROUP[f.level] || '')}만 ${ic('x')}</button>` : ''}
+  ${hiddenN || f.showHidden ? `<button class="chip ${f.showHidden ? 'on' : ''}" aria-pressed="${!!f.showHidden}" data-act="showHidden" title="이 화면에서 숨기거나 내일로 미룬 항목">${ic('eye')}숨긴 항목 ${hiddenN}</button>` : ''}
 </div>
 
 <div id="batch">${batchBar()}</div>
@@ -63,6 +64,12 @@ ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를
   }
   const queueRows = () => {
     const all = todayQueue();
+    const f = S.filter, filtered = f.q.trim() || f.level !== 'all' || f.area !== 'all' || f.showHidden || f.onlyNew;
+    const canFocus = !f.showHidden && all.some(x => isMine(x) && ['doc', 'mail', 'attendance', 'conflict', 'notice'].includes(x.type));
+    const tools = filtered || canFocus ? `<div class="today-results">${filtered ? '<button class="linkbtn" data-act="todayReset">검색·필터 초기화</button>' : ''}${canFocus ? `<button class="btn sm" data-act="focusStart" title="차례로 처리 (F)">${ic('play')}그룹웨어 하나씩 처리</button>` : ''}</div>` : '';
+    return tools + todayResults(all);
+  };
+  function todayResults(all) {
     const lvl = S.filter.level;
     const tab = S.todoSrc === 'gw' ? S.todayTab || 'mine' : 'mine';
 
@@ -85,23 +92,22 @@ ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를
     const body = groups.map(g => `<div class="grp">${esc(g.name)}<span class="c">${g.xs.length}</span></div><div class="list" role="list">${g.xs.map(x => actionRow(x)).join('')}</div>`).join('');
     const empty = !mine.length ? `<div class="list"><div class="empty"><div class="ill">${ic('check', 'style="width:36px;height:36px;color:var(--ok)"')}</div><b>${gaps ? '일부 자료를 읽지 못했습니다' : S.filter.showHidden ? '조건에 맞는 숨긴 항목이 없습니다' : S.filter.q || lvl !== 'all' || S.filter.area !== 'all' ? '조건에 맞는 항목이 없습니다' : '조회된 그룹웨어 처리·확인 항목이 없습니다'}</b>${gaps ? '전체 목록을 확인할 수 없습니다. 새로 고침 후 다시 확인하세요.' : ''}</div></div>` : '';
     return empty + body;
-  };
+  }
 
-  // 전체 보기: 그룹웨어 업무 묶음(급한 일 → 할 일 → 확인) 안에 개인 ToDo를 넣는다. 오늘까지인 개인 ToDo는 '급한 일', 그 뒤는 맨 아래 묶음.
+  // 전체 보기: 출처를 구별하고 기한이 지난 일과 오늘 마감을 먼저 보여 준다.
   // 상태 거르기(급한 일만 등)나 숨긴 항목 보기는 그룹웨어 기준이므로, 급한 일만 볼 때는 오늘까지인 개인 ToDo만 함께 둔다.
   function todayAllRows(all, lvl, gaps) {
     const pt = S.filter.showHidden ? {state: 'ok', due: [], later: []} : todayPersonal();
     const pDue = lvl === 'all' || lvl === 'urgent' ? pt.due : [], pLater = lvl === 'all' ? pt.later : [];
     const tdList = ts => ts.length ? `<div class="td-list today-td" role="list" aria-label="개인 ToDo">${ts.map(t => todoRow(t)).join('')}</div>` : '';
-    const groups = [];
-    for (const st of ['urgent', 'todo', 'check', 'confirm', 'wait']) {
-      const xs = all.filter(x => STATE_GROUP[stateOf(x)] === STATE_GROUP[st]);
-      if ((xs.length || (st === 'urgent' && pDue.length)) && !groups.some(g => g.name === STATE_GROUP[st])) groups.push({name: STATE_GROUP[st], xs, td: st === 'urgent' ? pDue : []});
-    }
-    const body = groups.map(g => `<div class="grp">${esc(g.name)}<span class="c">${g.xs.length + g.td.length}</span></div>${g.xs.length ? `<div class="list" role="list">${g.xs.map(x => actionRow(x)).join('')}</div>` : ''}${tdList(g.td)}`).join('');
+    const group = (label, count, content) => count ? `<h2 class="grp">${esc(label)}<span class="c">${count}</span></h2>${content}` : '';
+    const gwGroup = st => { const xs = all.filter(x => STATE_GROUP[stateOf(x)] === STATE_GROUP[st]); return group('그룹웨어 · ' + STATE_GROUP[st], xs.length, `<div class="list" role="list">${xs.map(x => actionRow(x)).join('')}</div>`); };
+    const day = today(), late = pDue.filter(t => t.due < day), due = pDue.filter(t => t.due === day);
+    const body = gwGroup('urgent') + group('개인 · 기한 지남', late.length, tdList(late)) + group('개인 · 오늘 마감', due.length, tdList(due)) + ['todo', 'check', 'confirm', 'wait'].map(gwGroup).join('');
     const LATER_MAX = 20;
-    const later = pLater.length ? `<div class="grp">개인 ToDo · 내일 이후·기한 없음<span class="c">${pLater.length}</span></div>${tdList(pLater.slice(0, LATER_MAX))}${pLater.length > LATER_MAX ? `<p class="muted lean-note">외 ${pLater.length - LATER_MAX}건 · <button class="linkbtn" data-act="todoSrc" data-v="mine">개인 ToDo 전체 보기</button></p>` : ''}` : '';
+    const later = pLater.length ? `<h2 class="grp">개인 ToDo · 내일 이후·기한 없음<span class="c">${pLater.length}</span></h2>${tdList(pLater.slice(0, LATER_MAX))}${pLater.length > LATER_MAX ? `<p class="muted lean-note">외 ${pLater.length - LATER_MAX}건 · <button class="linkbtn" data-act="todoSrc" data-v="mine">개인 ToDo 전체 보기</button></p>` : ''}` : '';
     const pNote = pt.state === 'loading' ? '<p class="muted lean-note" role="status">개인 ToDo를 읽는 중입니다.</p>' : pt.state === 'err' ? '<p class="muted lean-note" role="status">개인 ToDo를 읽지 못해 그룹웨어 업무만 보여 드립니다.</p>' : pt.state === 'partial' ? '<p class="muted lean-note" role="status">개인 ToDo는 확인된 목록만 보입니다.</p>' : '';
+    if (!body && !later && pNote && !gaps) return pNote;
     if (!body && !later) return `${pNote}<div class="list"><div class="empty"><div class="ill">${ic('check', 'style="width:36px;height:36px;color:var(--ok)"')}</div><b>${gaps ? '일부 자료를 읽지 못했습니다' : S.filter.q || lvl !== 'all' ? '조건에 맞는 할 일이 없습니다' : '조회된 할 일이 없습니다'}</b>${gaps ? '전체 목록을 확인할 수 없습니다. 새로 고침 후 다시 확인하세요.' : ''}</div></div>`;
     return pNote + body + later;
   }
@@ -121,18 +127,24 @@ ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를
     const done = !ref && !doneMk && (typeof doneOffered === 'function' ? doneOffered(x) : st === 'confirm');
     const tip = [x.title, head, ...facts].filter(Boolean).join(' · ');
     return `<div class="row lean ${ref ? 'ref' : ''} ${S.sel && S.sel.key === x.key ? 'sel' : ''} ${isHidden(x.key) || isSnoozed(x.key) ? 'hid' : ''} ${S.multi.has(x.key) ? 'multi' : ''}" role="listitem" tabindex="0" data-act="selAction" data-k="${k}" title="${esc(tip)}">
-      ${ref ? `<span class="type-icon">${ic(typeIcon)}</span>` : `<input class="ck" type="checkbox" data-act="multi" data-k="${k}" ${S.multi.has(x.key) ? 'checked' : ''} aria-label="선택" title="여러 건 선택">`}
+      ${ref ? `<span class="type-icon">${ic(typeIcon)}</span>` : `<input class="ck" type="checkbox" data-act="multi" data-k="${k}" ${S.multi.has(x.key) ? 'checked' : ''} aria-label="${esc(x.title)} 선택" title="여러 건 선택">`}
       <span class="bdg ${ref ? 'info' : st}">${ref ? '참고' : STATE_NAME[st]}</span>
       <div class="mn"><span class="t">${S.newKeys.has(x.key) ? '<span class="bdg new">새</span> ' : ''}${esc(x.title)}</span><span class="what ${ref ? '' : st}">${esc(head)}</span></div>
       ${dl}${note ? `<span class="bdg tag">${esc(note)}</span>` : ''}
       <span class="w">${esc(shortWhen(x.when))}</span>
-      <span class="qa">${!ref && (isHidden(x.key) || isSnoozed(x.key)) ? `<button class="btn sm ghost icon" data-act="unhide" data-k="${k}" title="다시 목록에 보이기(확인함이면 다른 PC에서도)" aria-label="다시 보이기">${ic('eye')}</button>` : ''}${done ? `<button class="btn sm ghost icon" data-act="markDone" data-k="${k}" title="확인했으면 끝냄 표시(다른 PC·모바일에도 반영)" aria-label="확인함">${ic('check')}</button>` : ''}<button class="btn sm ghost icon" data-act="rowMenu" data-k="${k}" title="미루기·숨기기·할 일에 추가" aria-label="더 보기">${ic('more')}</button></span>
+      <span class="qa">${!ref && (isHidden(x.key) || isSnoozed(x.key)) ? `<button class="btn sm ghost icon" data-act="unhide" data-k="${k}" title="다시 목록에 보이기(확인함이면 다른 PC에서도)" aria-label="다시 보이기">${ic('eye')}</button>` : ''}${done ? `<button class="btn sm ghost icon" data-act="markDone" data-k="${k}" title="확인했으면 끝냄 표시(다른 PC·모바일에도 반영)" aria-label="확인함">${ic('check')}</button>` : ''}<button class="btn sm ghost icon" data-act="rowMenu" data-k="${k}" title="미루기·숨기기·할 일에 추가" aria-label="${esc(x.title)} 더 보기">${ic('more')}</button></span>
     </div>`;
   }
 
   const shortWhen = w => { const s = String(w || ''); if (!s) return ''; const d = s.slice(0, 10); if (d === today()) return s.slice(11, 16) || '오늘'; return s.slice(5, 10).replace('-', '/'); };
-  const batchBar = () => S.multi.size ? `<div class="batch"><b>${S.multi.size}건 선택됨</b><button class="btn sm primary" data-act="batchFocus">${ic('play')}선택한 것 하나씩 처리</button><button class="btn sm" data-act="batchSnooze">내일 다시 보기</button><button class="btn sm" data-act="batchTodo">할 일에 추가</button><button class="btn sm" data-act="batchDone">확인함</button><button class="btn sm" data-act="batchHide">숨기기</button><button class="btn sm" data-act="batchCsv">엑셀로 저장</button><button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>` : '';
-  const refreshQueue = () => { const l = $('#qlist'); if (l) l.innerHTML = queueRows(); const b = $('#batch'); if (b) b.innerHTML = batchBar(); renderNav(); renderHead(); };
+  function batchBar() {
+    if (S.multi.size) {
+      const visible = new Set(todayQueue().filter(isMine).map(x => x.key));
+      for (const k of S.multi) if (!visible.has(k)) S.multi.delete(k);
+    }
+    return S.multi.size ? `<div class="batch"><b>${S.multi.size}건 선택됨</b><button class="btn sm primary" data-act="batchFocus">${ic('play')}선택한 것 하나씩 처리</button><button class="btn sm" data-act="batchSnooze">내일 다시 보기</button><button class="btn sm" data-act="batchTodo">할 일에 추가</button><button class="btn sm" data-act="batchDone">확인함</button><button class="btn sm" data-act="batchHide">숨기기</button><button class="btn sm" data-act="batchCsv">엑셀로 저장</button><button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>` : '';
+  }
+  const refreshQueue = () => { const count = $('#todayPersonalCount'); if (count) count.textContent = todayPersonalLabel(todayPersonal()); const l = $('#qlist'); if (l) l.innerHTML = queueRows(); const b = $('#batch'); if (b) b.innerHTML = batchBar(); renderNav(); renderHead(); };
   // ---------- 다른 영역이 할 일 목록의 출처·탭을 바꿀 때 쓰는 창구(R2: S.todoSrc·S.todayTab·S.filter 는 홈 영역만 바꾼다) ----------
   function todaySetSource(src) { S.todoSrc = src; if (src === 'all') { S.filter = {...S.filter, area: 'all'}; S.todayTab = 'mine'; } }
   function todayShowReference() { S.filter = {...S.filter, level: 'all', area: 'all', q: '', onlyNew: false, showHidden: false}; S.todoSrc = 'gw'; S.todayTab = 'ref'; }

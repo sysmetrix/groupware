@@ -57,7 +57,7 @@
 
     const bv = b && b.c ? (opts.find(o => o.v === `${b.p || ''}|${b.h || ''}|${b.c}`) || {}).v || '' : '';
     return `<div class="td-ed-h"><h2>${isNew ? '새 할 일' : '할 일 자세히'}</h2><div class="acts"><button class="btn sm primary" data-act="tdSave" title="저장 (Ctrl+Enter)" ${TD.saving ? 'disabled' : ''}>${TD.saving ? '저장 중…' : '저장'}</button><button class="btn sm ghost" data-act="tdClose" aria-label="닫기">${ic('x')}닫기</button></div></div>
-<label class="td-f">제목<input class="inp" id="tdeTitle" value="${esc(t.title)}" maxlength="100" autocomplete="off"></label>
+<label class="td-f">제목<input class="inp" id="tdeTitle" required value="${esc(t.title)}" maxlength="100" autocomplete="off"></label>
 ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : ''}
 <div class="td-f2"><div class="td-f">시작일${todoDateField('tdeStart', t.start || t.due || '', '시작일')}</div><div class="td-f">기한(종료일)${todoDateField('tdeDue', t.due || '', '기한(종료일)')}</div></div>
 <div class="td-f2"><label class="td-f">중요도<select class="inp" id="tdeImp">${R.TD_IMPS.slice().reverse().map(([v, n]) => `<option value="${v}" ${(t.imp || (t.important ? '2' : '0')) === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>${isNew ? '' : `<label class="td-f">진행률 <b id="tdeRateV">${Number(t.rate) || 0}%</b><input class="td-range" type="range" id="tdeRate" min="0" max="100" step="10" value="${Number(t.rate) || 0}"></label>`}</div>
@@ -94,15 +94,15 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   function todoReadEditor() {
     const v = id => (($('#' + id) || {}).value || '').trim();
     const title = v('tdeTitle');
-    if (!title) return {err: '제목을 입력하세요.'};
+    if (!title) return {err: '제목을 입력하세요.', field: '#tdeTitle'};
     const due = v('tdeDue');
     const repV = v('tdeRep');
     let rp = null;
     if (repV === 'wd') rp = {f: 'wd'};
-    else if (repV === 'w') { const wd = [0, 1, 2, 3, 4, 5, 6].filter(n => ($('#tdeW' + n) || {}).checked); if (!wd.length) return {err: '반복할 요일을 고르세요.'}; rp = {f: 'w', wd}; }
-    else if (repV === 'm') { const md = Number(v('tdeMd')); if (!Number.isInteger(md) || md < 1 || md > 31) return {err: '매월 며칠인지 1~31로 입력하세요.'}; rp = {f: 'm', md}; }
+    else if (repV === 'w') { const wd = [0, 1, 2, 3, 4, 5, 6].filter(n => ($('#tdeW' + n) || {}).checked); if (!wd.length) return {err: '반복할 요일을 고르세요.', field: '#tdeW1'}; rp = {f: 'w', wd}; }
+    else if (repV === 'm') { const md = Number(v('tdeMd')); if (!Number.isInteger(md) || md < 1 || md > 31) return {err: '매월 며칠인지 1~31로 입력하세요.', field: '#tdeMd'}; rp = {f: 'm', md}; }
     else if (repV === 'me') rp = {f: 'm', md: -1};
-    if (rp && !due) return {err: '반복 할 일은 첫 기한을 넣어 주세요.'};
+    if (rp && !due) return {err: '반복 할 일은 첫 기한을 넣어 주세요.', field: '[data-act=dpOpen][data-id=tdeDue]'};
     const cur = TD.sel === 'new' ? (TD.draft || {meta: {}}) : todoFind(TD.sel);
     const meta = {...((TD.sel !== 'new' && TD.edMeta) || (cur && cur.meta) || {})};
     meta.rp = rp || undefined;
@@ -114,18 +114,18 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
       if (bud) {
         const [p, h, c] = bud.split('|');
         const amt = Number(v('tdeAmt').replace(/[^0-9]/g, ''));
-        if (!amt) return {err: '집행 예정 금액을 입력하세요.'};
+        if (!amt) return {err: '집행 예정 금액을 입력하세요.', field: '#tdeAmt'};
         const opt = todoBudgetOptions(meta.b).find(o => o.v === bud);
         const old = meta.b && meta.b.c === c ? meta.b : {};
         meta.b = {...old, p, h, c, n: (opt && opt.name) || old.n || c, a: amt, d: v('tdeBudDate') || due || '', st: old.st || 'plan'};
       } else meta.b = undefined;
     }
     let start = v('tdeStart');
-    if (start && !due) return {err: '시작일을 넣으면 기한(종료일)도 넣어 주세요.'};
-    if (start && start > due) return {err: '시작일이 기한보다 뒤입니다.'};
+    if (start && !due) return {err: '시작일을 넣으면 기한(종료일)도 넣어 주세요.', field: '[data-act=dpOpen][data-id=tdeDue]'};
+    if (start && start > due) return {err: '시작일이 기한보다 뒤입니다.', field: '[data-act=dpOpen][data-id=tdeStart]'};
     if (!start) start = due;
     const out = {title, due, start, importance: v('tdeImp') || '0', dday: !!($('#tdeDday') || {}).checked && !!due, memo: (($('#tdeMemo') || {}).value || '').replace(/\s+$/, ''), meta};
-    if ($('#tdeHours') && !$('#tdeHours').disabled) { const hours = v('tdeHours'); if (hours && !/^\d{1,10}(?:\.\d{1,2})?$/.test(hours)) return {err: '투입공수는 0 이상의 숫자로 소수 둘째 자리까지 입력하세요.'}; out.manHour = hours && Number(hours) ? hours : ''; }
+    if ($('#tdeHours') && !$('#tdeHours').disabled) { const hours = v('tdeHours'); if (hours && !/^\d{1,10}(?:\.\d{1,2})?$/.test(hours)) return {err: '투입공수는 숫자로 소수 둘째 자리까지 입력하세요.', field: '#tdeHours'}; out.manHour = hours && Number(hours) ? hours : ''; }
     if (TD.edFiles?.length) out.files = TD.edFiles;
     if (TD.edDrop?.length) out.removeSns = TD.edDrop.map(x => x.sn);
     if ($('#tdeRate')) out.rate = Number(v('tdeRate')) || 0;
@@ -150,10 +150,15 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   async function todoSaveEditor() {
     if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) return;
     if (TD.uncertain) { toast('저장 여부를 목록에서 먼저 확인한 뒤 편집기를 닫아 주세요.'); return; }
-    if (TD.subEdit) { toast('체크리스트 제목 수정을 저장하거나 취소해 주세요.'); return; }
-    if (TD.sel === 'new' && (($('#tdeSub') || {}).value || '').trim()) { toast('입력 중인 체크리스트를 추가하거나 내용을 지운 뒤 저장해 주세요.'); return; }
+    if (TD.subEdit) { $('#tdeSubEdit')?.focus(); toast('체크리스트 제목 수정을 저장하거나 취소해 주세요.'); return; }
+    const sub = $('#tdeSub');
+    if (sub?.value.trim()) { sub.focus(); toast('입력 중인 체크리스트를 추가하거나 내용을 지운 뒤 저장해 주세요.'); return; }
     const f = todoReadEditor();
-    if (f.err) { toast(f.err); return; }
+    if (f.err) {
+      const field = $(f.field), details = field?.closest('details');
+      if (details) details.open = true;
+      field?.focus(); toast(f.err); return;
+    }
     TD.saving = true; TD.dirty = true; const saveButton = root.querySelector('#tdEd [data-act="tdSave"]'); if (saveButton) { saveButton.disabled = true; saveButton.textContent = '저장 중…'; }
     const picker = $('#tdeFiles'); if (picker) picker.disabled = true;
     const editor = $('#tdEd'); if (editor) editor.inert = true;

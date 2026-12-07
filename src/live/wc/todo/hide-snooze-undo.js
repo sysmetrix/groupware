@@ -61,7 +61,8 @@
 
   // ---------- 연속 처리 모드 ----------
   function startFocus(keys) {
-    const list = (keys && keys.length ? keys : queue().filter(x => x.scope !== 'ref' && ['doc', 'mail', 'attendance', 'conflict', 'notice'].includes(x.type)).map(x => x.key));
+    const candidates = () => S.view === 'today' && typeof todayQueue === 'function' ? (S.filter.showHidden ? [] : todayQueue()) : queue();
+    const list = (keys || candidates().filter(x => x.scope !== 'ref' && ['doc', 'mail', 'attendance', 'conflict', 'notice'].includes(x.type)).map(x => x.key));
     if (!list.length) { toast('처리할 항목이 없습니다.'); return; }
     if (!leavePane()) return;
     S.focus = {keys: list, i: 0, results: {}, busy: false};
