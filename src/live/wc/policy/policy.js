@@ -186,6 +186,8 @@
 
   // ---------- 그리기 ----------
   // 인구 카드: 청소년은 10대, 청년은 20대, 그 밖의 주제는 전체 인구.
+  // 인구 캐시는 1세 단위 자료(청소년·청년 칸이 있는 것)만 쓴다. v1.91~1.93의 10세 단위 캐시가 남아 있으면 없는 것으로 보고 다시 받는다.
+  const polPopOk = c => c && c.ok && Array.isArray(c.bucheon) && c.bucheon.length && c.bucheon.every(r => r && Number.isFinite(r.youth) && Number.isFinite(r.young)) ? c : null;
   const polAge = t => t.id === 'youth' ? ['youth', '청소년(9~24세)'] : t.id === 'young' ? ['young', '청년(19~34세)'] : ['total', '전체'];
   // 인구 카드 아래 줄에 함께 보일 다른 연령 무리
   const polAgeOthers = (key, row) => [['youth', '청소년(9~24세)'], ['young', '청년(19~34세)']].filter(([k]) => k !== key).map(([k, n]) => `${n} ${polNum(row[k])}명`).join(' · ');
@@ -244,7 +246,7 @@
   }
   function vPolicy() {
     const p = policyState(), keys = polKeys(), topic = polTopicNow(), region = R.POLICY_REGIONS.find(r => r.id === p.region) || R.POLICY_REGIONS[0];
-    const cacheBill = p.cache['bill:' + polCk(topic)], cacheLaw = p.cache['law:' + polCk(topic)], cacheOrd = p.cache['ordin:' + region.id + ':' + polCk(topic)], cacheAll = p.cache['ordinAll:' + polCk(topic)], pop = p.cache.pop;
+    const cacheBill = p.cache['bill:' + polCk(topic)], cacheLaw = p.cache['law:' + polCk(topic)], cacheOrd = p.cache['ordin:' + region.id + ':' + polCk(topic)], cacheAll = p.cache['ordinAll:' + polCk(topic)], pop = polPopOk(p.cache.pop);
     const needLoad = !p.busy && !p.tried.has(polTrySig()) && (!cacheBill || window.BWYFGW_DEMO || (keys.dataGo && (!cacheLaw || !cacheOrd || !pop)) || Date.now() - Math.min(...[cacheBill, cacheLaw, cacheOrd].filter(Boolean).map(c => c.at || 0)) > POL_TTL);
     if (needLoad) setTimeout(() => policyLoad(false), 0);
     const ats = [cacheBill, cacheLaw, cacheOrd].filter(Boolean).map(c => c.at);
@@ -277,7 +279,7 @@
   }
   function policyBrief() {
     const p = policyState(), topic = polTopicNow(), region = R.POLICY_REGIONS.find(r => r.id === p.region) || R.POLICY_REGIONS[0], t8 = polYmd8();
-    const b = p.cache['bill:' + polCk(topic)], l = p.cache['law:' + polCk(topic)], o = p.cache['ordin:' + region.id + ':' + polCk(topic)], pop = p.cache.pop;
+    const b = p.cache['bill:' + polCk(topic)], l = p.cache['law:' + polCk(topic)], o = p.cache['ordin:' + region.id + ':' + polCk(topic)], pop = polPopOk(p.cache.pop);
     const age = polAge(topic);
     const rise = b && b.full ? R.policyRise(R.policyMonthly(b.rows, t8.slice(0, 6), 13), {partial: true}) : null;
     const ats = [b, l, o].filter(Boolean).map(c => c.at);
