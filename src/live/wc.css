@@ -1875,7 +1875,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 /* 결재·메일 바로가기: 기존 메뉴 순서와 기본 진입은 유지한다. */
 .wc .nav-ap-row{display:flex;align-items:center;min-width:0}.wc .nav-ap-row>a{flex:1;min-width:0}.wc .nav-ap-toggle{flex:none;width:30px;min-height:36px;border:0;border-radius:6px;background:transparent;color:var(--muted);font:inherit;cursor:pointer}.wc .nav-ap-toggle:hover,.wc .nav-ap-sub button:hover{background:var(--sel);color:var(--fg)}.wc .nav-ap-toggle:focus-visible,.wc .nav-ap-sub button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.wc .nav-ap-sub[hidden]{display:none}.wc .nav-ap-sub{display:grid;margin:0 0 4px 30px;border-left:1px solid var(--line)}.wc .nav-ap-sub button{min-height:34px;padding:4px 12px;border:0;border-radius:6px;background:transparent;color:var(--muted);font:inherit;font-size:13px;text-align:left;cursor:pointer}.wc.navmini .nav-ap-toggle,.wc.navmini .nav-ap-sub{display:none}@media(max-width:900px){.wc .nav-ap-toggle,.wc .nav-ap-sub{display:none}}
 
-/* 건수는 다른 메뉴처럼 같은 줄 오른쪽에 두고, 여러 종류라 자리가 모자랄 때만 한 줄 아래로 내린다(v1.96.1: 늘 아래로 내려 깨져 보이던 것 고침). */
+/* 건수는 다른 메뉴처럼 같은 줄 오른쪽에 두고, 여러 종류라 자리가 모자랄 때만 한 줄 아래로 내린다(v1.96.3: 늘 아래로 내려 깨져 보이던 것 고침). */
 .wc .nav-ap-row>a.nav-counted{display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:0 10px;height:auto;min-height:36px;padding:0 10px}.wc .nav-ap-row>a.nav-counted .lb{flex:1 0 auto;min-width:0}.wc .nav-ap-row>a.nav-counted .n{margin-left:auto;max-width:100%;overflow:hidden}.wc .nav-ap-row .nav-ap-toggle{width:28px}.wc.navmini .nav-ap-row>a.nav-counted{display:flex;min-height:38px;padding:0}@media(max-width:900px){.wc .nav-ap-row>a.nav-counted{display:flex;min-height:38px;padding:0}}
 
 /* 할 일 작업창: 입력과 보조 기능의 위계를 정리한다. */
