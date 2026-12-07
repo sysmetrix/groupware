@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>정책 동향 데이터 연결 안내 · GW 비서</title>
+<style>
+body{font-family:"Pretendard","Malgun Gothic",system-ui,sans-serif;background:#f2f3f5;color:#191f28;max-width:860px;margin:0 auto;padding:32px 20px 64px;line-height:1.75;word-break:keep-all}
+a{color:#1f5eda}
+h1{font-size:26px;line-height:1.3;letter-spacing:-.03em;margin:0 0 6px}
+h2{font-size:19px;letter-spacing:-.02em;margin:0 0 6px}
+h3{font-size:15.5px;margin:18px 0 4px}
+.lead{color:#4e5968;margin:0 0 20px}
+.back{display:inline-block;font-size:14px;margin-bottom:14px;text-decoration:none}
+.card{background:#fff;border:1px solid #e9ebee;border-radius:16px;padding:24px 26px;margin:0 0 16px}
+.tag{display:inline-block;font-size:12.5px;font-weight:700;border-radius:6px;padding:1px 8px;margin-bottom:8px;background:#191f28;color:#fff}.tag.alt{background:#eef0f3;color:#4e5968}
+.toc{display:flex;flex-wrap:wrap;gap:6px 8px;margin:0 0 18px;padding:0;list-style:none}
+.toc a{display:inline-block;background:#fff;border:1px solid #e1e4e8;border-radius:999px;padding:3px 12px;font-size:14px;color:#191f28;text-decoration:none}
+ol,ul{margin:6px 0 0;padding-left:22px}li{margin:7px 0}
+.btn{display:inline-block;background:#191f28;color:#fff!important;text-decoration:none;border-radius:10px;padding:8px 16px;font-weight:700;font-size:14px;margin:4px 6px 4px 0}
+.btn.sub{background:#eef0f3;color:#191f28!important}
+code,kbd,.ui{font-family:inherit;font-size:14px;background:#f4f5f7;border-radius:6px;padding:1px 7px;white-space:nowrap}
+.note{background:#f4f5f7;border-radius:10px;padding:12px 14px;font-size:14.5px;color:#4e5968;margin-top:14px}
+.warn{background:#fff7e6;color:#6b4e16}
+figure{margin:14px 0 4px}
+figure img{display:block;width:100%;height:auto;border:1px solid #e1e4e8;border-radius:10px}
+figcaption{font-size:13px;color:#6b7684;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin-top:8px}
+th,td{border-bottom:1px solid #eceef1;padding:9px 8px;text-align:left;vertical-align:top}
+th{color:#4e5968;font-weight:600;background:#f8f9fa}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:10px}
+.src{border:1px solid #e9ebee;border-radius:12px;padding:12px 14px}
+.src b{display:block}.src span{font-size:14px;color:#4e5968}
+small{display:block;color:#626d7a;margin-top:18px;font-size:13px}
+</style>
+</head>
+<body>
+<a class="back" href="./">← GW 비서 시작하기</a>
+<h1>정책 동향 데이터 연결 안내</h1>
+<p class="lead">GW 비서 <b>보고 &gt; 정책 동향</b>은 국회 법률안, 법제처 법령·자치법규, 행정안전부 주민등록 인구를 그룹웨어 화면에서 바로 읽어 청소년·청년·지역 정책의 흐름을 보여 줍니다. 공공데이터 인증키를 한 번 넣으면 집·사무실·노트북에서 같이 씁니다. 처음 한 번, 10분 안쪽이면 끝납니다.</p>
+
+<ul class="toc">
+<li><a href="#need">무엇이 필요한가요</a></li>
+<li><a href="#datago">1. 공공데이터포털 키</a></li>
+<li><a href="#connect">2. GW 비서에 넣기</a></li>
+<li><a href="#assembly">3. 열린국회정보 키(선택)</a></li>
+<li><a href="#otherpc">다른 PC</a></li>
+<li><a href="#trouble">안 될 때</a></li>
+<li><a href="#safety">키 보관</a></li>
+</ul>
+
+<section class="card" id="need"><span class="tag alt">미리 보기</span><h2>무엇이 필요한가요</h2>
+<p>키 없이도 국회 법률안의 주제별 건수와 최근 5건은 보입니다. 나머지는 아래 키를 연결하면 열립니다. 둘 다 무료입니다.</p>
+<div class="grid">
+<div class="src"><b>공공데이터포털 인증키 · 필수</b><span>법제처 현행 법령·자치법규(부천시·경기도), 행정안전부 1세 단위 주민등록 인구(청소년 9~24세, 청년 19~34세)</span></div>
+<div class="src"><b>열린국회정보 인증키 · 선택</b><span>제22대 국회 의원 발의 법률안 전체, 달별 발의 추이, 늘어난 주제</span></div>
+</div>
+<figure><img src="img/policy-1-nokey.jpg" alt="키를 넣기 전 정책 동향 화면. 위쪽에 '공공데이터를 연결하면 법령·자치법규·인구까지 봅니다' 안내와 데이터 연결하기 단추가 있다" loading="lazy"><figcaption>키를 넣기 전 화면. 오른쪽 위 <span class="ui">데이터 연결 0/2</span>의 빨간 점은 연결된 키가 없다는 뜻입니다. (그림은 지어낸 자료로 만든 둘러보기 화면입니다)</figcaption></figure>
+</section>
+
+<section class="card" id="datago"><span class="tag">1단계 · 필수</span><h2>공공데이터포털 인증키 받기</h2>
+<ol>
+<li><b>공공데이터포털에 로그인합니다.</b> 계정이 없으면 회원가입하거나 네이버·카카오 간편 로그인을 씁니다.<br><a class="btn sub" href="https://www.data.go.kr/" target="_blank" rel="noopener">공공데이터포털 열기</a></li>
+<li><b>아래 두 자료에서 각각 [활용신청]을 누릅니다.</b> 활용목적은 '참고자료'나 '웹 사이트 개발'을 고르고, 설명에 "재단 업무용 정책 동향 조회"처럼 적은 뒤 이용허락범위에 동의하고 신청합니다. 둘 다 바로 승인됩니다.
+<ul>
+<li>법제처 국가법령정보 공유서비스 <a class="btn sub" href="https://www.data.go.kr/data/15000115/openapi.do" target="_blank" rel="noopener">활용신청 페이지</a></li>
+<li>행정안전부_지역별(행정동) 성별 연령별 주민등록 인구수 <a class="btn sub" href="https://www.data.go.kr/data/15097972/fileData.do" target="_blank" rel="noopener">활용신청 페이지</a><br>이 페이지는 처음에 '파일데이터' 탭이 열립니다. <b>'오픈 API' 탭</b>으로 바꾼 뒤 [활용신청]을 누르세요.</li>
+</ul></li>
+<li><b>인증키를 복사합니다.</b> 마이페이지 &gt; 데이터 활용 &gt; Open API &gt; 활용신청 현황에서 승인된 자료를 눌러 <b>'일반 인증키(Decoding)'</b>를 복사합니다. 키 하나로 두 자료를 함께 씁니다.<br><a class="btn sub" href="https://www.data.go.kr/iim/api/selectAcountList.do" target="_blank" rel="noopener">활용신청 현황 열기</a></li>
+</ol>
+<div class="note">'Encoding' 키를 복사해도 GW 비서가 알아서 풀어 씁니다. 다만 앞뒤 공백 없이 키 글자만 복사하세요.</div>
+</section>
+
+<section class="card" id="connect"><span class="tag">2단계</span><h2>GW 비서에 키 넣기</h2>
+<ol>
+<li>그룹웨어에서 GW 비서를 열고 <b>보고 &gt; 정책 동향</b>으로 갑니다.</li>
+<li>오른쪽 위 <span class="ui">데이터 연결</span>이나 안내 띠의 <span class="ui">데이터 연결하기</span>를 누릅니다. 설정 &gt; 업무·조회 &gt; <b>정책 동향 데이터 연결</b>의 <span class="ui">연결 관리</span>로도 열 수 있습니다.</li>
+<li>공공데이터포털 줄의 <span class="ui">키 넣기</span>를 누르고, 복사한 키를 칸에 붙여 넣은 뒤 <span class="ui">연결 시험</span>을 누릅니다.</li>
+<li>시험이 성공하면 줄에 <b>연결됨 · 키 …끝 두 글자</b>가 보이고 자료를 새로 받습니다. 실패하면 저장하지 않고 그 줄에 이유를 보여 줍니다(<a href="#trouble">안 될 때</a> 참고).</li>
+</ol>
+<figure><img src="img/policy-2-dialog.jpg" alt="정책 동향 데이터 연결 창. 공공데이터포털 줄을 펼쳐 키 받는 세 단계와 키 입력 칸, 연결 시험 단추가 보인다" loading="lazy"><figcaption>데이터 연결 창. 키가 없을 때 <span class="ui">키 넣기</span>를 누르면 받는 방법과 활용신청 링크가 그 줄 안에 펼쳐집니다.</figcaption></figure>
+<figure><img src="img/policy-5-settings.jpg" alt="설정 화면 업무·조회 구역의 정책 동향 데이터 연결 줄과 연결 관리 단추" loading="lazy"><figcaption>설정 &gt; 업무·조회에서도 같은 창을 엽니다. 오른쪽에 지금 연결 상태가 요약됩니다.</figcaption></figure>
+</section>
+
+<section class="card" id="assembly"><span class="tag alt">3단계 · 선택</span><h2>열린국회정보 인증키 받기</h2>
+<p>법률안 전체 목록, 달별 발의 그래프, '늘어난 주제'를 보려면 넣습니다.</p>
+<ol>
+<li>열린국회정보에 로그인합니다(국회 통합회원, 처음이면 본인확인 후 가입). <a class="btn sub" href="https://open.assembly.go.kr/portal/mainPage.do" target="_blank" rel="noopener">열린국회정보 열기</a></li>
+<li>마이페이지 &gt; 인증키 발급에서 활용용도(예: "재단 업무용 국회 법률안 동향 조회")와 내용을 적고 <span class="ui">인증키 발급요청</span>을 누릅니다. 바로 나옵니다. <a class="btn sub" href="https://open.assembly.go.kr/portal/openapi/openApiActKeyIssPage.do" target="_blank" rel="noopener">인증키 발급 페이지</a></li>
+<li>인증키 발급내역의 32자 키를 복사해, 데이터 연결 창의 <b>열린국회정보</b> 줄에서 <span class="ui">키 넣기</span> → <span class="ui">연결 시험</span>을 누릅니다.</li>
+</ol>
+<figure><img src="img/policy-4-dialog-ok.jpg" alt="두 키가 모두 연결된 데이터 연결 창. 공공데이터포털과 열린국회정보 줄에 연결됨 표시와 키 바꾸기, 빼기 단추가 있다" loading="lazy"><figcaption>두 키를 모두 넣은 상태. 키는 끝 두 글자만 보이고, <span class="ui">키 바꾸기</span>·<span class="ui">빼기</span>로 고칩니다.</figcaption></figure>
+<figure><img src="img/policy-3-connected.jpg" alt="연결 뒤 정책 동향 화면. 법률안·법령·자치법규·청소년 인구 카드, 달별 발의 그래프, 늘어난 주제 목록이 보인다" loading="lazy"><figcaption>연결 뒤 화면. 머리줄이 <span class="ui">데이터 연결 2/2</span>(초록 점)로 바뀌고, 법령·자치법규·인구 카드와 달별 그래프가 채워집니다.</figcaption></figure>
+</section>
+
+<section class="card" id="otherpc"><span class="tag alt">다른 PC</span><h2>집·사무실·노트북에서 같이 쓰기</h2>
+<ul>
+<li>한 PC에서 넣은 키, 직접 입력 주제, 자치법규 지역(부천시·경기도)은 다른 PC의 GW 비서가 <b>저절로</b> 받아 씁니다. 따로 할 일은 없습니다.</li>
+<li>다른 PC는 GW 비서가 할 일 목록을 읽을 때(켤 때, 창으로 돌아올 때, 5분마다)나 정책 동향을 열 때 맞춥니다. 바로 맞추려면 데이터 연결 창 아래 <span class="ui">지금 맞추기</span>를 누릅니다.</li>
+<li>한 PC에서 키를 빼면 다른 PC에서도 빠집니다. 두 PC에서 다르게 바꾸면 나중에 바꾼 쪽을 씁니다.</li>
+<li>다른 PC의 GW 비서가 <b>v1.95 이상</b>이어야 합니다. 왼쪽 아래 버전 단추 &gt; <span class="ui">업데이트 확인</span>으로 바꿀 수 있습니다.</li>
+<li>받아 온 법률안·인구 자료는 맞추지 않고 PC마다 새로 받습니다(같은 조건은 6시간, 인구는 일주일 동안 다시 받지 않음).</li>
+</ul>
+</section>
+
+<section class="card" id="trouble"><span class="tag alt">문제 해결</span><h2>안 될 때</h2>
+<table>
+<tr><th style="width:38%">보이는 말</th><th>이렇게 하세요</th></tr>
+<tr><td>인증키가 아직 등록되지 않았거나 맞지 않습니다</td><td>활용신청 직후에는 몇 분 걸릴 수 있습니다. 잠시 뒤 다시 <span class="ui">연결 시험</span>을 누르세요. 그래도 안 되면 '일반 인증키(Decoding)'를 다시 복사해 넣습니다.</td></tr>
+<tr><td>인증키 모양이 아닙니다</td><td>키 앞뒤 공백이나 줄바꿈이 함께 복사됐습니다. 키 글자만 다시 복사하세요.</td></tr>
+<tr><td>1세 단위 인구 자료 활용신청이 필요합니다</td><td>'행정안전부_지역별(행정동) 성별 연령별 주민등록 인구수'의 <b>오픈 API 탭</b>에서 활용신청을 하지 않았습니다. 1단계 2번을 해 주세요.</td></tr>
+<tr><td>열린국회 인증키가 맞지 않습니다</td><td>인증키 발급내역의 키(32자)를 다시 복사하고, 상태가 '정상'인지 확인합니다.</td></tr>
+<tr><td>오늘 조회 한도를 넘었습니다</td><td>공공데이터포털 개발계정은 하루 호출 수가 정해져 있습니다(자료당 10,000회). 다음 날 다시 받거나, 활용사례를 등록해 운영계정으로 늘립니다.</td></tr>
+<tr><td>다른 PC에서 키가 안 보임</td><td>그 PC의 GW 비서가 v1.95 이상인지 확인하고, 데이터 연결 창의 <span class="ui">지금 맞추기</span>를 누릅니다. 아래 '키 보관'의 기록 할 일을 지웠다면 다시 넣어야 합니다.</td></tr>
+<tr><td>숫자가 예전 그대로</td><td>화면 위에 '새로 받지 못한 자료가 있습니다'가 보이면 이유를 확인하고 <span class="ui">다시 받기</span>를 누릅니다. 이때 보이는 숫자는 마지막으로 받은 시각의 자료입니다.</td></tr>
+</table>
+</section>
+
+<section class="card" id="safety"><span class="tag alt">키 보관</span><h2>키는 어디에 저장되나요</h2>
+<ul>
+<li>키와 직접 입력 주제·지역은 그룹웨어 개인 ToDo에 <b>'[GW 비서] 정책 동향 설정 - 지우지 마세요'</b>라는 완료된 할 일 하나로 저장됩니다. GW 비서의 할 일 목록에는 나오지 않습니다.</li>
+<li>이 기록은 <b>암호화하지 않은 글자</b>입니다. 그룹웨어나 모바일에서 그 할 일을 열면 키가 보입니다. 공공데이터 조회 전용 무료 키지만, 남에게 공유하지 마세요.</li>
+<li>키가 새어 나갔다고 느끼면 공공데이터포털·열린국회정보 마이페이지에서 키를 폐기하거나 다시 받은 뒤, 데이터 연결 창에서 <span class="ui">키 바꾸기</span>로 넣습니다.</li>
+<li>바깥(공공데이터포털·열린국회정보)으로 보내는 것은 검색어와 이 키뿐이며, 그룹웨어 자료는 보내지 않습니다. '설정 옮기기' 파일에는 키를 담지 않습니다.</li>
+</ul>
+<div class="note warn">이 기록 할 일을 지워도 키가 들어 있는 PC의 GW 비서가 할 일 목록을 다시 읽을 때 기록을 새로 만듭니다. 키를 모든 PC에서 없애려면 기록을 지우지 말고 데이터 연결 창의 <span class="ui">빼기</span>를 쓰세요.</div>
+</section>
+
+<small>자료 출처: 열린국회정보(의원 발의 법률안), 법제처 국가법령정보 공유서비스(현행 법령·자치법규), 행정안전부 지역별(행정동) 성별 연령별 주민등록 인구수. 청소년은 청소년기본법(9~24세), 청년은 청년기본법(19~34세) 기준입니다. 화면 그림은 지어낸 자료로 만든 둘러보기 화면입니다.</small>
+</body>
+</html>
