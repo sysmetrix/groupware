@@ -49,3 +49,13 @@ test('합산 일수를 두 자리로 반올림하지 않고 최근 조회 범위
   S.raw.data.leave.history=[]; html=render(); assert.match(html,/조회된 연차·휴가 내역이 없습니다/); assert.doesNotMatch(html,/올해 사용한 연차·휴가 내역이 없습니다/);
   delete S.raw.data.leave.usedCount; assert.doesNotMatch(render(),/최근 조회된 2건 기준/);
 });
+
+test('사용 내역 목록: 달별로 묶고, 자동 제목은 숨기며, 줄을 누르면 달력의 그날로 간다', () => {
+  const {S, render} = setup([{kind: '외출', start: '20261207', end: '20261207', days: 0.125, title: '(12-07)외출(홍길동)', approved: true}, {kind: '연차', start: '20261130', end: '20261130', days: 1, title: '가족 행사', approved: false}]);
+  const html = render();
+  assert.match(html, /<ul class="ah-list" id="attHistTable"/);
+  assert.match(html, /<b>12월<\/b><span>1건 · 합계 /); assert.match(html, /<b>11월<\/b>/);
+  assert.match(html, /data-act="goAttendanceDay" data-v="20261207"/);
+  assert.doesNotMatch(html, /\(12-07\)외출\(홍길동\)/); assert.match(html, /가족 행사/);
+  assert.match(html, /ah-st wait">진행 중/); assert.match(html, /class="ah-row k-out"/);
+});
