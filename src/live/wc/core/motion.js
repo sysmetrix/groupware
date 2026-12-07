@@ -81,7 +81,9 @@
     if (typeof homeLiveTick === 'function') homeLiveTick(); // v1.25: 다음 일정·퇴근까지·출근 후 시간도 같은 주기로 다시 센다
     const now = $('#drNow'), past = $('#drPast');
     if (!now || typeof R.homeDayRail !== 'function' || typeof homeNowMin !== 'function') return;
-    const n = R.homeDayRail([], {nowMin: homeNowMin()}).now;
+    // v1.82: 띠가 근무 시간·시간외에 따라 8~19시가 아닐 수 있어, 그려 둔 띠의 시작·끝 시각으로 바늘 자리를 센다.
+    const rail = $('#dayRail'), sh = rail ? Number(rail.dataset.sh) : NaN, eh = rail ? Number(rail.dataset.eh) : NaN;
+    const n = R.homeDayRail([], Number.isFinite(sh) && Number.isFinite(eh) ? {nowMin: homeNowMin(), startH: sh, endH: eh} : {nowMin: homeNowMin()}).now;
     if (!n.inRange) { now.remove(); return; }
     now.style.left = n.left + '%';
     now.className = 'dr-now' + (n.edge ? ' dr-edge-' + n.edge : '');

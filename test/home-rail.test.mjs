@@ -1,0 +1,99 @@
+// v1.82 홈 하루 띠(일정 그래프): 일정 0건이어도 띠를 그리고, 줄·빈 시간·고른 칸·다른 날 보기가 동작한다.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import * as model from '../src/live/home-model.mjs';
+
+const read = p => readFileSync(new URL('../src/live/' + p, import.meta.url), 'utf8');
+const home = read('wc/work/approval-mail.js') + '\n' + read('wc/home/home-view.js');
+
+function setup(events = [], extra = {}) {
+  const S = {mailSearch: {seq: 0}, a: {failed: [], approval: {lists: {submitted: {docs: []}}}}, raw: {data: {schedule: {start: '20261116', end: '20261122', events, holidays: []}}, status: {}}, team: {202611: {busy: false, cal: {byDate: {}, depts: []}}}, homeRes: {day: '20261116', items: [], busy: false, partial: false}, ...extra};
+  const c = {S, Date, currentKey: 'u1', fmtDays: x => String(x) + '일', ensureTeam() {}, homeResEnsure() {}, logError() {}, mineVisible: () => [], visibleActions: () => [], isMine: () => true, stateOf: x => x.state, esc: x => String(x).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[ch]), STATE_NAME: {}, $: () => null,
+    R: {...model, kstNow: () => ({date: '2026-11-16'}), teamHomeSummary: () => ({leave: [], trip: []})}, go: v => { S.view = v; }};
+  vm.runInNewContext(home + '\nthis.acts = HOME_ACTS;', c);
+  return c;
+}
+
+test('homeFreeGaps: 근무 시간 안 빈 곳(점심 제외), 지금 뒤만, 내 종일 부재면 없음', () => {
+  const items = [{from: '10:00', to: '11:00'}, {from: '15:00', to: '15:30'}, {allDay: true, label: '종일 행사'}];
+  assert.deepEqual(model.homeFreeGaps(items).map(g => g.from + '~' + g.to), ['09:00~10:00', '11:00~12:00', '13:00~15:00', '15:30~18:00']);
+  assert.deepEqual(model.homeFreeGaps(items, {nowMin: 10 * 60 + 40}).map(g => g.from), ['11:00', '13:00', '15:30']);
+  assert.deepEqual(model.homeFreeGaps([{from: '09:00', to: '09:20'}], {minMin: 30}).map(g => g.from + '~' + g.to + ' ' + g.min), ['09:20~12:00 160', '13:00~18:00 300']);
+  assert.deepEqual(model.homeFreeGaps([{allDay: true, kind: 'away', label: '연차'}]), []);
+  assert.deepEqual(model.homeFreeGaps([], {nowMin: 18 * 60}), []);
+  assert.deepEqual(model.homeFreeGaps(undefined, {startMin: 600, endMin: 660, lunch: false}).map(g => g.min), [60]);
+});
+
+test('homeRailMinute: 띠 위 위치를 30분 단위 시각으로', () => {
+  assert.equal(model.homeRailMinute(0), 480);
+  assert.equal(model.homeRailMinute(50, {startMin: 480, endMin: 1140}), 810);
+  assert.equal(model.homeRailMinute(100), 1110);
+  assert.equal(model.homeRailMinute('x'), 480);
+});
+
+test('일정이 0건이어도 하루 띠를 그린다(v1.81의 한 줄 대신)', () => {
+  const c = setup();
+  const h = c.homeDashHtml(c.homeData());
+  assert.match(h, /id="dayRail"/);
+  assert.match(h, /data-act="homeRailAt"/, '내 일정 줄의 빈 곳을 누를 수 있다');
+  assert.match(h, /조회된 그룹웨어 일정이 없습니다/);
+  assert.doesNotMatch(h, /hm-today-quiet/);
+  assert.match(h, /data-act="homeRailDay" data-v="1"/, '다음 날로 넘길 수 있다');
+});
+
+test('부서 사람은 띠의 줄로 보이고, 같은 내용의 자리 비움 글 줄은 뺀다', () => {
+  const c = setup();
+  c.R.teamHomeSummary = () => ({leave: [{name: '가나다', label: '연차', kind: 'leave', dept: ''}], trip: [{name: '라마바', label: '관외출장', kind: 'trip', time: '13:00~17:00', dept: ''}]});
+  c.R.homeAwayLine = model.homeAwayLine;
+  const h = c.homeDashHtml(c.homeData());
+  assert.match(h, /class="dr-lk" title="가나다">가나다</);
+  assert.match(h, /data-tip="종일 가나다 연차"/);
+  assert.match(h, /data-tip="13:00~17:00 라마바 출장"/);
+  assert.doesNotMatch(h, /hm-away-k/);
+});
+
+test('칸·빈 시간을 고르면 자세히와 다음 동작이 붙고, 다시 누르면 닫힌다', () => {
+  const c = setup([{start: '202611171000', end: '202611171100', title: '주간 회의', allDay: false}]);
+  const d = c.homeData();
+  c.acts.homeRailDay(null, '1');
+  let h = c.homeDashHtml(d);
+  assert.match(h, /내일 <span>11\/17\(화\)<\/span>/);
+  assert.match(h, /data-v="g\.0" aria-pressed="false">09:00~10:00</);
+  assert.match(h, /<span class="hm-tl-l">주간 회의<\/span>/, '다른 날 목록은 띠 안에서 보인다');
+  assert.match(h, /자원 예약은 오늘만 보여 드립니다/);
+  c.acts.homeRailSel(null, 'm.0');
+  h = c.homeDashHtml(d);
+  assert.match(h, /class="dr-pick"[\s\S]*그룹웨어 일정[\s\S]*주간 회의[\s\S]*10:00~11:00/);
+  assert.match(h, /data-act="homeRailCal" data-v="20261117"/);
+  c.acts.homeRailSel(null, 'g.1');
+  h = c.homeDashHtml(d);
+  assert.match(h, /11:00~12:00 비어 있음/);
+  assert.match(h, /data-act="homeRailRes" data-v="20261117" data-s="11:00" data-e="12:00"/);
+  c.acts.homeRailSel(null, 'g.1');
+  assert.doesNotMatch(c.homeDashHtml(d), /class="dr-pick"/);
+  c.acts.homeRailDay(null, '0');
+  assert.match(c.homeDashHtml(d), /오늘 <span>11\/16\(월\)<\/span>/);
+});
+
+test('일정 범위 밖으로는 넘기지 않고, 그룹웨어 글자는 이스케이프한다', () => {
+  const c = setup([{start: '202611161000', end: '202611161100', title: '<b>회의</b>', allDay: false}]);
+  const d = c.homeData();
+  for (let i = 0; i < 9; i++) c.acts.homeRailDay(null, '1');
+  const h = c.homeDashHtml(d);
+  assert.match(h, /6일 뒤 <span>11\/22\(일\)<\/span>/);
+  assert.match(h, /data-v="1" aria-label="다음 날 보기" disabled/);
+  c.acts.homeRailDay(null, '0');
+  const t = c.homeDashHtml(d);
+  assert.doesNotMatch(t, /<b>회의<\/b>/);
+  assert.match(t, /&lt;b&gt;회의/);
+});
+
+test('움직임 조각: 마우스 시각 표시·←/→ 이동은 화면을 다시 그리지 않고, 바늘은 그린 띠의 시각 범위를 따른다', () => {
+  const rail = read('wc/home/home-rail.js'), motion = read('wc/core/motion.js'), manifest = read('wc/manifest.json');
+  assert.match(rail, /root\.addEventListener\('pointermove'/);
+  assert.doesNotMatch(rail, /renderMain|homePartialRefresh|innerHTML/);
+  assert.match(motion, /rail\.dataset\.sh/);
+  assert.ok(manifest.indexOf('home/home-view.js') < manifest.indexOf('home/home-rail.js'));
+});

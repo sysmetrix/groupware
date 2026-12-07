@@ -23,7 +23,7 @@ test('일정 오류와 미확인 휴일을 과신하지 않는다', () => {
 });
 test('초기 자료 조회 실패를 무한 로딩으로 보이지 않는다', () => { const c=setup({a:null,raw:null,error:'실패'}); const d=c.homeData(); assert.match(c.homeTopHtml(d),/읽지 못했습니다/); assert.match(c.homeHeadHtml(d),/읽지 못했습니다/); });
 
-test('다른 직원 자원 예약은 개인 일정 건수에서 제외하고 별도 표시한다', () => { const c=setup(); c.S.homeRes.items=[{start:'202611140900',end:'202611141000',label:'회의실 김직원'}]; const d=c.homeData(); assert.equal(d.events.length,0); assert.equal(d.resources.length,1); const html=c.homeDashHtml(d); assert.ok(html.indexOf('오늘 자원 예약 (직원 전체)') < html.indexOf('회의실 김직원')); });
+test('다른 직원 자원 예약은 개인 일정 건수에서 제외하고 별도 표시한다', () => { const c=setup(); c.S.homeRes.items=[{start:'202611140900',end:'202611141000',label:'회의실 김직원'}]; const d=c.homeData(); assert.equal(d.events.length,0); assert.equal(d.resources.length,1); const html=c.homeDashHtml(d); assert.match(html.slice(html.indexOf('오늘 자원 예약 (직원 전체)')), /회의실 김직원/); /* v1.82: 하루 띠에서는 내 일정 줄이 아니라 '자원' 줄에 놓는다 */ const mineLane = (html.match(/<div class="dr-lane dr-lane-m">[\s\S]*?<\/div><\/div>/) || [''])[0]; assert.match(mineLane, /내 일정/); assert.doesNotMatch(mineLane, /회의실 김직원/); assert.match(html, /aria-label="자원 예약 \(직원 전체\), 09:00~10:00 회의실 김직원/); });
 
 test('홈 메일·연차 신호는 조회 범위와 실패를 구분하고 대상 화면으로 이동한다', () => {
  const c=setup(); c.S.raw.data.mail={inbox:{records:[{seen:false},{seen:true}]},otherUnseen:[{seen:false}]}; c.S.raw.data.leave={remaining:6};
