@@ -235,7 +235,8 @@
     S.paletteOpen = true;
     S.aiSettingsOnly = !!settingsOnly;
     const c = aiCfg();
-    if (!c.key) { aiSetup(); return; }
+    // v1.82.1: 키가 없어도 [AI 설정]은 같은 'AI 설정' 화면(회사별 연결 상태 + 키 넣기)을 연다. 예전에는 처음 연결 안내만 떠서, 키가 있는 PC와 화면이 달랐다(사용자 지적 2026-12-07).
+    if (!c.key) { if (settingsOnly) aiSettingsEmpty(); else aiSetup(); return; }
     const ctxHtml = `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">AI에게 보내는 내용 보기</summary><pre style="white-space:pre-wrap;font:inherit;font-size:12.5px;margin:6px 0 0">${esc(typeof R.chatSanitizeText === 'function' ? R.chatSanitizeText(aiContext(), 3500) : aiContext())}</pre><div class="muted" style="font-size:12px">업무 제목·상태·마감과 직원 휴가 구분만 보냅니다(연락처·계좌성 숫자는 가림 처리). 메일 본문은 대화에서 메일 정리·AI 답장 초안을 고를 때 그 한 통만 가려서 보내며, 계좌번호·비밀번호는 보내지 않습니다.</div></details>`;
     if (settingsOnly) {
       $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 style="margin:0 0 4px;font-size:18px">AI 설정</h2><div class="muted">${c.sessionOnly ? '세션 전용 · ' : ''}${c.viaSw ? '키는 확장 보안 저장소에 격리' : '키는 이 브라우저에만 저장'}</div>${aiProviderRowsHtml()}${typeof teamSettingsNote === 'function' ? teamSettingsNote() : ''}${cuBodyModeHtml()}${ctxHtml}<div class="acts"><button class="btn sm" data-act="aiSetup">${ic('plus')}다른 AI 연결·키 바꾸기</button><button class="btn sm ghost danger" data-act="aiForget">모든 키 지우기</button><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
@@ -265,11 +266,17 @@
   }
 
   function aiSetup(msg = '') {
+    if (S.aiSettingsOnly && !aiCfg().key && $('#aiSettingsBox')) { aiSettingsEmpty(msg); return; }
     S.paletteOpen = true;
     $('#overlay').innerHTML = aiShell(`
       <h2 style="margin:0 0 4px;font-size:18px">AI 연결 (처음 한 번, 약 3분)</h2>
       <div class="muted" style="margin-bottom:12px">Google Gemini(무료 사용량 있음), OpenAI ChatGPT(사용한 만큼 요금), Anthropic Claude(사용한 만큼 요금)를 하나 이상 연결할 수 있습니다. 어느 쪽이든 민감한 내부 본문은 보내지 않도록 가림 처리됩니다. 개인 구글 계정 무료 등급은 서비스 개선에 활용될 수 있습니다.</div>
       ${aiConnected().length ? aiProviderRowsHtml() + '<div style="height:10px"></div>' : ''}
+      ${aiConnectHtml(msg)}`);
+  }
+  // 키 넣기 안내와 입력칸: 처음 연결 창(aiSetup)과 키 없는 'AI 설정' 화면(aiSettingsEmpty)이 같이 쓴다.
+  function aiConnectHtml(msg = '') {
+    return `
       <div style="font-weight:600;margin-bottom:2px">Gemini 키 만들기</div>
       <ol style="line-height:2;padding-left:20px;margin:0 0 10px">
         <li>아래 버튼을 눌러 구글 AI 스튜디오를 엽니다. 구글 로그인이 되어 있어야 합니다.<br><a class="btn primary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">${ic('ext')}API 키 발급 페이지 열기</a></li>
@@ -290,7 +297,13 @@
       <div style="display:flex;gap:8px"><input id="aiKey" class="inp" style="flex:1;height:40px" type="password" placeholder="${aiPolicyHost() ? 'AIza 또는 AQ. 로 시작하는 키 붙여넣기' : 'Gemini(AIza·AQ.), ChatGPT(sk-), Claude(sk-ant-) 키 붙여넣기'}" autocomplete="off" aria-label="AI API 키"><button class="btn primary" data-act="aiSaveKey">연결 시험</button></div>
       <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--fg)"><input type="checkbox" id="aiSessionOnly"> 공용 PC 보호: 브라우저를 닫으면 키 자동 삭제 (세션 전용)</label>
       ${msg ? `<div class="box warn" style="margin-top:10px">${esc(msg)}</div>` : ''}
-      <div class="muted" style="font-size:12px;margin-top:10px">${aiConnected().length ? '이미 연결한 회사와 다른 회사의 키를 넣으면 추가로 연결되고 기본 AI는 그대로입니다. 같은 회사의 키를 넣으면 그 키로 바뀝니다. ' : ''}기본 설정은 이 PC의 브라우저에만 저장되며, 위 체크를 켜면 이번 세션에만 임시 보관됩니다. 키가 새어 나갔다고 느끼면 즉시 폐기하고 새로 만드세요.</div>`);
+      <div class="muted" style="font-size:12px;margin-top:10px">${aiConnected().length ? '이미 연결한 회사와 다른 회사의 키를 넣으면 추가로 연결되고 기본 AI는 그대로입니다. 같은 회사의 키를 넣으면 그 키로 바뀝니다. ' : ''}기본 설정은 이 PC의 브라우저에만 저장되며, 위 체크를 켜면 이번 세션에만 임시 보관됩니다. 키가 새어 나갔다고 느끼면 즉시 폐기하고 새로 만드세요.</div>`;
+  }
+  // 키가 하나도 없을 때의 'AI 설정' 화면: 연결된 PC와 같은 틀(제목·회사별 연결 상태·메일 본문 허용)에 키 넣기 칸을 붙인다.
+  function aiSettingsEmpty(msg = '') {
+    S.paletteOpen = true;
+    S.aiSettingsOnly = true;
+    $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 style="margin:0 0 4px;font-size:18px">AI 설정</h2><div class="muted">아직 연결한 AI가 없어 정해진 문장 위주로 답합니다. 아래에서 키를 넣으면 바로 연결됩니다.</div>${aiProviderRowsHtml()}${typeof teamSettingsNote === 'function' ? teamSettingsNote() : ''}<h3 style="margin:18px 0 6px;font-size:15px">AI 연결하기</h3>${aiConnectHtml(msg)}${cuBodyModeHtml()}<div class="acts"><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
   }
 
   // path가 'claude/'로 시작하면 Anthropic, 'openai/'로 시작하면 OpenAI로 보낸다(예: 'claude/messages', 'openai/chat/completions'). opts.signal로 중단, opts.timeoutMs로 시간 제한.
