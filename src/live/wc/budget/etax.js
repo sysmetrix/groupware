@@ -40,7 +40,7 @@
       const why = ETX.q ? '찾는 말과 맞는 세금계산서가 없습니다.' : ETX.state === 'open' ? '이 기간에 결의 전인 세금계산서가 없습니다.' : '이 기간에 해당하는 세금계산서가 없습니다.';
       return `<div class="empty"><div class="ill">${ic('check')}</div><b>${why}</b>${ETX.state === 'open' && !ETX.q ? '다른 기간이나 [전체]에서 확인해 보세요.' : ''}</div>`;
     }
-    const tr = r => `<tr data-etx-row><td class="nowrap">${esc(R.cduDayLabel(r.date))}</td><td class="cu-place">${esc(r.supplier)}<div class="muted">${esc(R.etxBizNo(r.bizNo))}${r.item ? ` · ${esc(r.item)}` : ''}</div></td><td>${esc(R.etxTaxLabel(r))}</td><td class="num">${won(r.sum)}${r.vat ? `<div class="muted">부가세 ${won(r.vat)}</div>` : ''}</td><td>${etxBadge(r)}</td></tr>`;
+    const tr = r => `<tr data-etx-row><td class="nowrap">${esc(R.cduDayLabel(r.date))}</td><td class="cu-place">${esc(r.supplier)}<div class="muted">${esc(R.etxBizNo(r.bizNo))}${r.item ? ` · ${esc(r.item)}` : ''}</div></td><td>${esc(R.etxTaxLabel(r))}</td><td class="num">${won(r.sum)}${r.vat ? `<div class="muted">부가세 ${won(r.vat)}</div>` : ''}</td><td>${etxBadge(r)}${r.status === 'partial' && r.resolution ? `<div class="muted">결의 ${esc(r.resolution)}</div>` : ''}${typeof evidenceAuthorHtml === 'function' ? evidenceAuthorHtml(r, ETX.data) : ''}</td></tr>`;
     return evidenceTable(v, tr, ['발행일', '공급자', '구분', '합계', '결의']);
   }
   function vBudgetEtax() {
@@ -56,13 +56,14 @@
     const periods = R.CDU_PERIODS.map(([k, l]) => chip('etxPeriod', k, ETX.period === k, l)).join('');
     const custom = evidenceDates('etx', p, ETX.period);
     const states = R.ETX_STATES.map(([k, l]) => chip('etxState', k, ETX.state === k, `${l}${d ? ` ${v.counts[k]}` : ''}`)).join('');
-    const tools = `${budgetModeTabs()}<div class="bar cu-period" role="group" aria-label="발행일 기간">${periods}<span class="bm-sep" aria-hidden="true"></span>${custom}</div><div class="bar cu-state" role="group" aria-label="결의 여부">${states}<span class="bm-sep" aria-hidden="true"></span><label for="etxQ" class="vh">공급자·품목·승인번호 찾기</label><input class="inp grow" id="etxQ" placeholder="공급자·품목·승인번호·금액 찾기" value="${esc(ETX.q)}" autocomplete="off"></div>`;
+    const tools = `${budgetModeTabs()}<div class="bar cu-period" role="group" aria-label="발행일 기간">${periods}<span class="bm-sep" aria-hidden="true"></span>${custom}</div><div class="bar cu-state" role="group" aria-label="결의 여부">${states}<span class="bm-sep" aria-hidden="true"></span><label for="etxQ" class="vh">세금계산서 검색 (공급자, 품목, 승인번호, 금액, 결의번호, 작성자, 부서, 문서번호)</label><input class="inp grow" id="etxQ" placeholder="공급자·승인번호·결의 작성자 등 찾기" value="${esc(ETX.q)}" autocomplete="off"></div>`;
     if (ETX.err) return `${head}${tools}<div class="box errb">세금계산서를 읽지 못했습니다: ${esc(ETX.err)} <button class="btn sm" data-act="etxReload">다시 시도</button></div>`;
     if (!d) return `${head}${tools}<p class="muted"><span class="spin"></span> 세금계산서를 읽는 중입니다…</p><div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>`;
+    if (typeof evidenceAuthorLoad === 'function' && d.rows.some(r => r.status === 'partial' || (r.status === 'done' && ETX.state !== 'open'))) evidenceAuthorLoad(ETX, GW.etaxInvoices, () => { if (etxSyncOwner() && S.view === 'budget' && budgetMode() === 'etax') renderMain(); });
     const age = v.oldestOpen ? R.cduAgeDays(v.oldestOpen) : null;
     const sum = `<section class="bm-sum cu-sum" aria-label="결의 전 세금계산서"><div class="bm-big">결의 전 <b>${v.counts.open}건</b> · ${won(v.openAmount)}원</div><p>${v.counts.open ? `가장 오래된 건 ${esc(R.cduDayLabel(v.oldestOpen))}${age != null && age > 0 ? ` · ${age}일 지남` : ''}. 결의서에서 [전자(세금)계산서발행내역]을 누르면 이 건들이 나옵니다.` : v.counts.all ? '이 기간의 세금계산서는 모두 결의에 반영되었습니다.' : '이 기간에 받은 세금계산서가 없습니다.'}</p></section>`;
-    return `${head}${tools}${ETX.warn ? `<div class="box warn" role="status">${esc(ETX.warn)}</div>` : ''}${sum}<div id="etxList">${etxListHtml(v)}</div>
-<p class="muted td-hint">그룹웨어 지출결의서 채주정보의 [전자(세금)계산서발행내역]과 같은 조건(증빙 과세·면세, 발행일 기준)으로 읽기만 합니다. 결의에 넣는 일은 그룹웨어 결의서에서 합니다.</p>`;
+    return `${head}${tools}${ETX.warn ? `<div class="box warn" role="status">${esc(ETX.warn)}</div>` : ''}${typeof evidenceAuthorNotice === 'function' ? evidenceAuthorNotice(d) : ''}${sum}<div id="etxList">${etxListHtml(v)}</div>
+<p class="muted td-hint">그룹웨어 지출결의서 채주정보의 [전자(세금)계산서발행내역]과 같은 조건(증빙 과세·면세, 발행일 기준)으로 읽기만 합니다. 결의에 넣는 일은 그룹웨어 결의서에서 합니다. 결의 작성자와 문서번호는 예실대비현황에서 확인된 경우에만 표시합니다. 일부 결의는 화면에 나온 결의번호의 작성자만 보여줍니다.</p>`;
   }
   function etxInput(t, composing) {
     if (!etxSyncOwner()) return;
@@ -85,7 +86,7 @@
     if (!etxSyncOwner()) return;
     const d = ETX.data; if (!d) return;
     const v = R.etxView(d.rows, {state: ETX.state, q: ETX.q});
-    download(`세금계산서_${d.from}-${d.to}.csv`, R.toCsv(v.rows, [{label: '발행일', value: r => R.cduDash(r.date)}, {label: '공급자', key: 'supplier'}, {label: '사업자번호', value: r => R.etxBizNo(r.bizNo)}, {label: '구분', value: r => R.etxTaxLabel(r)}, {label: '품목', key: 'item'}, {label: '공급가액', key: 'supply'}, {label: '부가세', key: 'vat'}, {label: '합계', key: 'sum'}, {label: '결의', value: r => R.etxStatusLabel(r)}, {label: '승인번호', key: 'issueNo'}]), 'text/csv;charset=utf-8');
+    download(`세금계산서_${d.from}-${d.to}.csv`, R.toCsv(v.rows, [{label: '발행일', value: r => R.cduDash(r.date)}, {label: '공급자', key: 'supplier'}, {label: '사업자번호', value: r => R.etxBizNo(r.bizNo)}, {label: '구분', value: r => R.etxTaxLabel(r)}, {label: '품목', key: 'item'}, {label: '공급가액', key: 'supply'}, {label: '부가세', key: 'vat'}, {label: '합계', key: 'sum'}, {label: '결의', value: r => R.etxStatusLabel(r)}, {label: '승인번호', key: 'issueNo'}, ...(typeof evidenceAuthorCsv === 'undefined' ? [] : evidenceAuthorCsv)]), 'text/csv;charset=utf-8');
   };
   // ---------- v1.24 비서 대화: 결의 전 증빙(법인카드 사용내역·전자세금계산서) ----------
   // 예산 집행 > 카드·세금계산서 화면과 같은 조회(GW.cardUsage·GW.etaxInvoices)를 쓴다. 화면이 이미 같은 기간을 읽었으면 그 자료를 다시 쓴다.

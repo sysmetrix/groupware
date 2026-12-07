@@ -59,3 +59,36 @@ test('대화 도구는 순차 조회 중 전환되면 이미 처리한 증빙도
   const pending=tool.run({kind:'all'}); await Promise.resolve(); await Promise.resolve(); h.setLive('B'); c.currentKey='B'; d.resolve(data(rows));
   const result=await pending; assert.equal(result.ok,false); assert.equal(result.cards.length,0); assert.doesNotMatch(JSON.stringify(result),/A 비밀/);
 });
+
+test('결의 작성자는 뒤에서 한 번만 읽어 보이던 줄에 붙이고, 자료가 바뀌었으면 다시 그리지 않는다', async () => {
+  const body = sources.slice(sources.indexOf('function evidenceAuthorLoad('), sources.indexOf('function evidenceAuthorNotice('));
+  const {load, html} = new Function('R', 'esc', body + '\nreturn {load: evidenceAuthorLoad, html: evidenceAuthorHtml};')({evidenceAuthorLabel: r => r.resolutionDetail?.author || (r.status === 'done' ? '확인되지 않음' : '')}, String);
+  const row = (status, resolution) => ({status, resolution});
+  const data = () => ({from: '20261201', to: '20261224', rows: [row('done', '20261202-1'), row('open', '20261202-1'), row('done', '20261203-2')]});
+  const settle = () => new Promise(r => setTimeout(r, 0));
+  const slot = {data: data()}, asked = [];
+  let draws = 0;
+  const read = async q => { asked.push(q); return {rows: [{resolution: '20261202-1', resolutionDetail: {author: '가나다'}}]}; };
+  load(slot, read, () => draws++);
+  assert.match(html(slot.data.rows[0], slot.data), /작성자 확인 중/);
+  load(slot, read, () => draws++);
+  await settle();
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].withAuthors, true);
+  assert.equal(draws, 1);
+  assert.match(html(slot.data.rows[0], slot.data), /작성자: 가나다/);
+  assert.equal(slot.data.rows[1].resolutionDetail, undefined);
+  assert.match(html(slot.data.rows[2], slot.data), /확인되지 않음/);
+  // 실패는 알림으로 남기고 목록은 그대로 둔다
+  const bad = {data: data()};
+  load(bad, async () => { throw new Error('x'); }, () => draws++);
+  await settle();
+  assert.equal(bad.data.authorError, true);
+  assert.equal(draws, 2);
+  // 읽는 동안 기간이나 계정이 바뀌면 늦은 답으로 다시 그리지 않는다
+  const moved = {data: data()};
+  load(moved, read, () => draws++);
+  moved.data = null;
+  await settle();
+  assert.equal(draws, 2);
+});

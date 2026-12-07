@@ -55,6 +55,13 @@ export function cduEarlierOpen(rows, from) {
   return {rows: list, count: list.length, amount: list.reduce((s, r) => s + (Number(r.amount) || 0), 0), oldest: list.map(r => r.date).sort()[0] || ''};
 }
 
+export const evidenceAuthorLabel = r => r.resolutionDetail?.author || (r.status === 'done' || r.status === 'partial' ? '확인되지 않음' : '');
+const evidenceSearch = (q, ...fields) => {
+  const s = String(q || '').replace(/\s+/g, '').toLowerCase();
+  return !s || fields.some(f => String(f ?? '').replace(/\s+/g, '').toLowerCase().includes(s));
+};
+const evidenceSearchFields = r => [r.resolution, r.resolutionDetail?.author, r.resolutionDetail?.dept, r.resolutionDetail?.docNo];
+
 // 화면 거르기와 합계. 상태·카드·찾기어는 화면에서 바꾸고, 합계는 거른 줄만 더한다. 카드별 건수는 상태만 거른 기준.
 export function cduView(rows, {state = 'open', card = '', q = ''} = {}) {
   const list = Array.isArray(rows) ? rows : [];
@@ -63,8 +70,7 @@ export function cduView(rows, {state = 'open', card = '', q = ''} = {}) {
   const byState = list.filter(r => state === 'all' || r.status === state);
   const cards = new Map();
   for (const r of byState) { const c = cards.get(r.card) || {card: r.card, count: 0, amount: 0}; c.count++; c.amount += Number(r.amount) || 0; cards.set(r.card, c); }
-  const s = String(q || '').replace(/\s+/g, '').toLowerCase();
-  const shown = byState.filter(r => (!card || r.card === card) && (!s || `${r.place}${r.card}${r.approvalNo}${r.resolution}${r.amount}`.replace(/\s+/g, '').toLowerCase().includes(s)));
+  const shown = byState.filter(r => (!card || r.card === card) && evidenceSearch(q, r.place, r.card, r.approvalNo, r.amount, ...evidenceSearchFields(r)));
   const amount = shown.reduce((a, r) => a + (Number(r.amount) || 0), 0);
   const openAmount = list.filter(r => r.status === 'open').reduce((a, r) => a + (Number(r.amount) || 0), 0);
   const oldestOpen = list.filter(r => r.status === 'open' && r.date).map(r => r.date).sort()[0] || '';
@@ -97,8 +103,7 @@ export function etxView(rows, {state = 'open', q = ''} = {}) {
   const list = Array.isArray(rows) ? rows : [];
   const counts = {open: list.filter(etxIsOpen).length, done: list.filter(r => r.status === 'done').length, all: list.length};
   const byState = list.filter(r => state === 'all' || (state === 'open' ? etxIsOpen(r) : r.status === 'done'));
-  const s = String(q || '').replace(/\s+/g, '').toLowerCase();
-  const shown = byState.filter(r => !s || `${r.supplier}${r.item}${r.issueNo}${r.bizNo}${r.resolution}${r.sum}`.replace(/\s+/g, '').toLowerCase().includes(s));
+  const shown = byState.filter(r => evidenceSearch(q, r.supplier, r.item, r.issueNo, r.bizNo, r.sum, ...evidenceSearchFields(r)));
   const amount = shown.reduce((a, r) => a + (Number(r.sum) || 0), 0);
   const openList = list.filter(etxIsOpen);
   return {rows: shown, amount, counts, openAmount: openList.reduce((a, r) => a + (Number(r.balance) || 0), 0), oldestOpen: openList.filter(r => r.date).map(r => r.date).sort()[0] || ''};

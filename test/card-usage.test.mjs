@@ -106,6 +106,45 @@ test('카드 사용내역: 결의서 [카드승인내역]과 같은 조건으로
   assert.equal(open.state, 'open');
 });
 
+test('증빙 작성자: 결의일·순번으로 조회하고 권한 없음, 충돌, 회수된 증빙은 연결하지 않는다', async () => {
+  const old = {...RAW[0], gisuDt: enc('20270102'), gisuNb: enc('20270102 - 003')};
+  const withId = (id, day, seq) => ({...RAW[0], issSq: id, gisuDt: enc(day), gisuNb: enc(day + '-' + seq)});
+  const raw = [old, RAW[2], withId(5, '20261109', 21), withId(6, '20261109', 22), withId(7, '20261109', 99), withId(8, '20261109', 23)];
+  const record = (seq, korNm, extras = {}) => ({gisuDt: seq === '03' ? '20270102' : '20261109', gisuSq: seq, korNm, deptNm: '예시 부서', noDoc: '예시팀-101', isAuthorized: null, internal: '버리는 칸', ...extras});
+  const {api, calls} = await loadCollector((p, body) => ({resultCode: 0, resultData: p.includes('cardAuth') ? raw : p.includes('CP0001') ? [{pjtCd:'A100'}, {pjtCd:'A100'}] : {result: body.gisu === '13' ? [record('03', '가나다'), record('03', '가나다')] : [record(21, '인가되지 않은 사람', {isAuthorized:'N'}), record(22, '다라'), record(22, '바마'), record(23, '권한 표기 미확인', {isAuthorized:undefined}), record(1, '회수된 사람')]}}));
+  const r = await api.cardUsage({from:'20261101', to:'20261125', withAuthors:true});
+  const lookups = calls.filter(x => x.p === '/nonprofit/popup/0BN00001');
+  assert.deepEqual(JSON.parse(JSON.stringify(lookups.map(x => [x.body.mgtCd, x.body.searchPeriod, x.body.gisu]))), [
+    [['A100'], {frDt:'20261109', toDt:'20261109'}, '12'], [['A100'], {frDt:'20270102', toDt:'20270102'}, '13'],
+  ]);
+  assert.equal(r.rows.filter(x => x.resolutionDetail).length, 1);
+  assert.equal(JSON.stringify(r.rows.find(x => x.resolutionDetail).resolutionDetail), JSON.stringify({author:'가나다', dept:'예시 부서', docNo:'예시팀-101'}));
+  for (const q of ['가 나 다','예시부서','예시팀-101','20270102-003']) assert.equal(C.cduView(r.rows,{state:'done',q}).rows.length, 1);
+  assert.equal(C.evidenceAuthorLabel(r.rows.find(x => x.seq === 5)), '확인되지 않음');
+  assert.equal(C.evidenceAuthorLabel(r.rows.find(x => x.returned)), '');
+});
+
+test('일부 결의된 세금계산서에도 작성자를 붙이며 원장 오류가 나도 증빙은 남긴다', async () => {
+  const etax = [{issDt:'20261101', gisuDt:'20261103', gisuNb:'20261103 - 12', sumAm:1000, balanceAm:400, abdocuAm:600}];
+  let failure = false;
+  const {api, calls} = await loadCollector((p) => {
+    if (failure && p.includes('/popup/')) throw new Error('원장 오류');
+    return {resultCode:0, resultData:p.includes('etaxAuth') ? etax : p.includes('CP0001') ? [{pjtCd:'A100'}] : {result:[{gisuDt:'20261103',gisuSq:12,korNm:'가나다',noDoc:'-',isAuthorized:'Y'}]}};
+  });
+  const opts = {from:'20261101',to:'20261110'};
+  const basic = await api.etaxInvoices(opts);
+  assert.equal(calls.length, 1);
+  assert.equal(basic.rows[0].resolutionDetail, undefined);
+  const enriched = await api.etaxInvoices({...opts,withAuthors:true});
+  assert.equal(C.etxView(enriched.rows,{q:'가나다'}).rows.length, 1);
+  assert.equal(enriched.rows[0].resolutionDetail.docNo, '');
+  failure = true;
+  const degraded = await api.etaxInvoices({...opts,withAuthors:true});
+  assert.equal(degraded.authorError, true);
+  assert.equal(degraded.rows[0].balance, 400);
+  assert.equal(C.evidenceAuthorLabel(degraded.rows[0]), '확인되지 않음');
+});
+
 test('카드 사용내역: 기간 확인과 복호화 기능이 없을 때의 실패', async () => {
   const {api, calls} = await loadCollector(() => Promise.resolve({resultCode: 0, resultData: RAW}), {crypto: false});
   await assert.rejects(api.cardUsage({from: '20261125', to: '20261101'}), e => e.code === 'BAD_QUERY');
