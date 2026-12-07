@@ -16,14 +16,14 @@
 | **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |  |
 | **chat** | 42 | 5 | 12 | 9 | 4 | 4 | 19 | 7 | 3 | · |  |  |
-| **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 15 | · |  |
-| **policy** | 13 | 1 | 1 |  |  |  |  |  |  |  |  | · |
+| **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 15 | · | 1 |
+| **policy** | 14 | 1 | 1 |  |  |  |  |  |  |  |  | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 454: 다른 영역 242, 같은 영역 다른 파일 163, 같은 파일 30, 조각 밖 19.
+전체 459: 다른 영역 243, 같은 영역 다른 파일 167, 같은 파일 30, 조각 밖 19.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
@@ -37,8 +37,8 @@
 | drafting | 25 | 14 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
 | chat | 135 | 52 | 69 | 14 | 0 |
-| settings | 26 | 22 | 2 | 0 | 2 |
-| policy | 11 | 2 | 8 | 0 | 1 |
+| settings | 27 | 23 | 2 | 0 | 2 |
+| policy | 15 | 2 | 12 | 0 | 1 |
 
 ## 뼈대(core)가 기능 영역을 부르는 곳 (135)
 
@@ -498,10 +498,11 @@
 
 ### policy: 정책 동향: 국가 공공데이터(국회 법률안·법령·자치법규·인구)로 사회정책 흐름 보기(보고 > 정책 동향)
 
-공개 이름 2개.
+공개 이름 3개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
+| `policyConnSummary` | policy/connect.js | settings |
 | `policySyncIngest` | policy/sync.js | todo |
 | `vPolicy` | policy/policy.js | core |
 
@@ -561,7 +562,7 @@
 | `S.notLoadedLogged` | core |  |  | 1 |
 | `S.notLoadedTries` | core |  |  | 1 |
 | `S.open` | core |  |  | 6 |
-| `S.paletteOpen` | core | attendance, budget, chat, drafting, safety, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 7 |
+| `S.paletteOpen` | core | attendance, budget, chat, drafting, policy, safety, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 8 |
 | `S.pane` | core | attendance, budget, chat, drafting, todo, work | 오른쪽 처리 창: 항목을 여는 영역이 주소·작성 중 표시를 바꾼다 | 9 |
 | `S.pay` | drafting |  |  | 1 |
 | `S.pendingReanalyze` | core |  |  | 1 |
