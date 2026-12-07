@@ -5,9 +5,15 @@
   HOME_ACTS.goAttendanceDay = (el, v, e) => { if (!go('attendance')) return; S.att.day = v; if (S.att.month !== v.slice(0, 6)) { S.att.rows = null; S.att.month = v.slice(0, 6); loadAttendance(v.slice(0, 6)); } else renderMain(); };
   HOME_ACTS.attMonth = (el, v, e) => { loadAttendance(v); };
   HOME_ACTS.attHistKind = (el, v, e) => { S.att.histKind = v; renderMain(); [...root.querySelectorAll('[data-act=attHistKind]')].find(button => button.dataset.v === v)?.focus(); };
-  HOME_ACTS.attHistFile = (el, v) => {
-    const t = attHistTable();
-    if (!t.count) { toast('내려받을 내역이 없습니다.'); return; }
+  HOME_ACTS.attHistFile = async (el, v) => {
+    if (el.disabled) return;
+    if (!attHistTable().count) { toast('내려받을 내역이 없습니다.'); return; }
+    // 문서번호(일자)를 붙이려고 올해 내 상신 문서를 읽는다(읽기 전용). 못 읽으면 문서번호 칸에 '확인 불가'로 두고 그대로 만든다
+    const y = (S.raw && S.raw.data && S.raw.data.leave && S.raw.data.leave.year) || String(R.kstNow(new Date()).y);
+    let docs = null; el.disabled = true; const label = el.innerHTML; el.textContent = '문서번호 찾는 중…';
+    try { docs = (await GW.submittedRange({from: `${y}0101`, to: `${y}1231`, size: 1000})).docs; } catch { docs = null; }
+    finally { el.disabled = false; el.innerHTML = label; }
+    const t = attHistTable(docs);
     const hwp = v === 'hwpx';
     try {
       const bytes = hwp ? R.docExportHwpx(t.table) : R.docExportXlsx(t.table);

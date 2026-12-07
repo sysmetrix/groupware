@@ -155,3 +155,29 @@ export function expandPlanned(apps = [], {fromYmd, toYmd, todayYmd, meCd = '', i
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// 연차·휴가 사용 내역 ↔ 내 상신 문서(문서번호): 제목이 같은 문서끼리 짝짓는다(v1.89, 내려받기 파일의 '문서번호(일자)').
+// 같은 날 같은 제목이 둘이면(오전·오후 외출) 신청일이 같은 문서를 먼저, 그다음 올린 시각 순으로 하나씩 짝짓는다. 못 찾으면 비운다.
+// ---------------------------------------------------------------------------
+/** @returns {Array<{docNo:string, date:string}|null>} history와 같은 순서 */
+export function leaveDocNos(history = [], docs = []) {
+  const d8 = v => String(v || '').replace(/\D/g, '').slice(0, 8);
+  const pool = new Map();
+  for (const d of Array.isArray(docs) ? docs : []) {
+    const k = String(d && d.title || '').trim(), no = String(d && d.docNo || '').trim();
+    if (!k || !no || no === '-' || /취소|반려|회수/.test(String(d.status || '') + String(d.form || ''))) continue;
+    if (!pool.has(k)) pool.set(k, []);
+    pool.get(k).push({docNo: no, date: d8(d.date), at: String(d.date || ''), used: false});
+  }
+  for (const list of pool.values()) list.sort((a, b) => a.at.localeCompare(b.at));
+  const list = Array.isArray(history) ? history : [];
+  const order = list.map((u, i) => i).sort((a, b) => `${d8(list[a]?.applied)}${d8(list[a]?.start)}${list[a]?.startTime || ''}`.localeCompare(`${d8(list[b]?.applied)}${d8(list[b]?.start)}${list[b]?.startTime || ''}`));
+  const out = list.map(() => null);
+  for (const i of order) {
+    const u = list[i], cand = (pool.get(String(u && u.title || '').trim()) || []).filter(x => !x.used);
+    const hit = cand.find(x => x.date && x.date === d8(u.applied)) || cand[0];
+    if (hit) { hit.used = true; out[i] = {docNo: hit.docNo, date: hit.date}; }
+  }
+  return out;
+}

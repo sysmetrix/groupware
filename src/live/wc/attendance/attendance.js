@@ -46,22 +46,25 @@
     return `<ul class="ah-list" id="attHistTable" role="list" aria-label="연차·휴가 사용 내역">${body}</ul>${more}`;
   }
   // v1.88 사용 내역 내려받기(엑셀·한글): 지금 고른 유형의 전체 내역(5건 줄임과 관계없이)을 같은 열로 만든다. 파일 만들기는 R.docExportXlsx/Hwpx.
-  function attHistTable() {
+  function attHistTable(docs = null) {
     const lv = S.raw && S.raw.data && S.raw.data.leave, st = S.att || {};
     const kind = u => String(u?.kind || '').trim() || '미분류', d8 = v => String(v || '').replace(/\D/g, '').slice(0, 8);
     const all = Array.isArray(lv?.history) ? lv.history.filter(u => u && typeof u === 'object').sort((a, b) => String(b.start || '').localeCompare(String(a.start || ''))) : [];
     const sel = st.histKind && all.some(u => kind(u) === st.histKind) ? st.histKind : '';
     const list = sel ? all.filter(u => kind(u) === sel) : all;
     const DOW = ['일', '월', '화', '수', '목', '금', '토'], ymd = v => (v.length === 8 ? v.slice(0, 4) + '-' + v.slice(4, 6) + '-' + v.slice(6, 8) : '');
-    const rows = list.map(u => {
+    // 문서번호(일자): 내 상신 문서 가운데 제목이 같은 것(R.leaveDocNos). docs가 null이면 조회하지 못한 것이다
+    const nos = Array.isArray(docs) ? R.leaveDocNos(list, docs) : list.map(() => null), dot = v => (v.length === 8 ? `${v.slice(0, 4)}.${v.slice(4, 6)}.${v.slice(6, 8)}.` : '');
+    const rows = list.map((u, i) => {
       const s = d8(u.start), e = d8(u.end), dd = u.days == null || String(u.days).trim() === '' || !Number.isFinite(Number(u.days)) ? null : Number(u.days);
       const info = String(R.appInfoLine(((myAppInfos(s) || []).find(i => i.item === u.kind) || (myAppInfos(s) || [])[0]) || null) || '').replace(/ \(결재 중\)$/, '');
-      return [ymd(s) + (e && e !== s ? '~' + ymd(e).slice(5) : ''), s.length === 8 ? DOW[new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8))).getUTCDay()] : '', kind(u), dd == null ? '확인 불가' : fmtDays(dd), info, String(u.title || '').trim(), u.approved === true ? '결재 완료' : u.approved === false ? '진행 중' : '확인 불가'];
+      return [ymd(s) + (e && e !== s ? '~' + ymd(e).slice(5) : ''), s.length === 8 ? DOW[new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8))).getUTCDay()] : '', kind(u), dd == null ? '확인 불가' : fmtDays(dd), info, nos[i] ? `${nos[i].docNo}\n(${dot(nos[i].date)})` : Array.isArray(docs) ? '' : '확인 불가', String(u.title || '').trim(), u.approved === true ? '결재 완료' : u.approved === false ? '진행 중' : '확인 불가'];
     });
     const who = S.raw?.principal?.name || '', year = lv?.year || String(R.kstNow(new Date()).y), p = R.kstNow(new Date());
     const sum = Number.isFinite(lv?.granted) ? `받은 연차 ${fmtDays(lv.granted)} · 사용 ${fmtDays(lv.used)} · 남은 연차 ${fmtDays(lv.remaining)}${leaveTypesText(lv) ? ' (' + leaveTypesText(lv) + ')' : ''}` : '';
+    const noDoc = Array.isArray(docs) ? '' : ' · 문서번호는 조회하지 못했습니다';
     const partial = Number.isFinite(lv?.usedCount) && lv.usedCount > all.length ? ` · 전체 ${lv.usedCount}건 중 최근 조회된 ${all.length}건 기준` : '';
-    return {sel, count: list.length, who, year, table: {title: `${year}년 연차·휴가 사용 내역${sel ? ' – ' + sel : ''}${who ? ' (' + who + ')' : ''}`, sub: [sum, `${p.y}. ${p.m}. ${p.d}. 기준 · ${list.length}건${partial} · GW 비서에서 내려받음`].filter(Boolean), head: ['날짜', '요일', '구분', '기간', '시간·장소·사유', '제목', '상태'], widths: [12, 5, 15, 12, 16, 20, 12], center: [0, 1, 2, 3, 6], sheet: '연차 사용 내역', rows}};
+    return {sel, count: list.length, who, year, table: {title: `${year}년 연차·휴가 사용 내역${sel ? ' – ' + sel : ''}${who ? ' (' + who + ')' : ''}`, sub: [sum, `${p.y}. ${p.m}. ${p.d}. 기준 · ${list.length}건${partial}${noDoc} · GW 비서에서 내려받음`].filter(Boolean), head: ['날짜', '요일', '구분', '기간', '시간·장소·사유', '문서번호(일자)', '제목', '상태'], widths: [13, 5, 12, 11, 13, 17, 16, 10], center: [0, 1, 2, 3, 5, 7], sheet: '연차 사용 내역', rows}};
   }
   function plainWorkday(r, dow, apps) {
     return !!r && dow >= 1 && dow <= 5 && !r.holiday && !/휴일|휴가|조퇴|지각/.test(String(r.result || '')) && !(apps || []).some(x => LEAVE_LIKE.test(x.item));
