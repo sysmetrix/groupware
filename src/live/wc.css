@@ -1875,8 +1875,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 /* 결재·메일 바로가기: 기존 메뉴 순서와 기본 진입은 유지한다. */
 .wc .nav-ap-row{display:flex;align-items:center;min-width:0}.wc .nav-ap-row>a{flex:1;min-width:0}.wc .nav-ap-toggle{flex:none;width:30px;min-height:36px;border:0;border-radius:6px;background:transparent;color:var(--muted);font:inherit;cursor:pointer}.wc .nav-ap-toggle:hover,.wc .nav-ap-sub button:hover{background:var(--sel);color:var(--fg)}.wc .nav-ap-toggle:focus-visible,.wc .nav-ap-sub button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.wc .nav-ap-sub[hidden]{display:none}.wc .nav-ap-sub{display:grid;margin:0 0 4px 30px;border-left:1px solid var(--line)}.wc .nav-ap-sub button{min-height:34px;padding:4px 12px;border:0;border-radius:6px;background:transparent;color:var(--muted);font:inherit;font-size:13px;text-align:left;cursor:pointer}.wc.navmini .nav-ap-toggle,.wc.navmini .nav-ap-sub{display:none}@media(max-width:900px){.wc .nav-ap-toggle,.wc .nav-ap-sub{display:none}}
 
-/* 건수가 여러 종류일 때 메뉴 이름과 펼침 버튼을 가리지 않도록 한 줄 아래에 둔다. */
-.wc .nav-ap-row>a.nav-counted{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 8px;height:auto;min-height:48px;padding:5px 8px}.wc .nav-ap-row>a.nav-counted .lb{min-width:0}.wc .nav-ap-row>a.nav-counted .n{grid-column:2;overflow:hidden;font-size:12px;line-height:1.3}.wc .nav-ap-row .nav-ap-toggle{width:28px}.wc.navmini .nav-ap-row>a.nav-counted{display:flex;min-height:38px;padding:0}@media(max-width:900px){.wc .nav-ap-row>a.nav-counted{display:flex;min-height:38px;padding:0}}
+/* 건수는 다른 메뉴처럼 같은 줄 오른쪽에 두고, 여러 종류라 자리가 모자랄 때만 한 줄 아래로 내린다(v1.96.3: 늘 아래로 내려 깨져 보이던 것 고침). */
+.wc .nav-ap-row>a.nav-counted{display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:0 10px;height:auto;min-height:36px;padding:0 10px}.wc .nav-ap-row>a.nav-counted .lb{flex:1 0 auto;min-width:0}.wc .nav-ap-row>a.nav-counted .n{margin-left:auto;max-width:100%;overflow:hidden}.wc .nav-ap-row .nav-ap-toggle{width:28px}.wc.navmini .nav-ap-row>a.nav-counted{display:flex;min-height:38px;padding:0}@media(max-width:900px){.wc .nav-ap-row>a.nav-counted{display:flex;min-height:38px;padding:0}}
 
 /* 할 일 작업창: 입력과 보조 기능의 위계를 정리한다. */
 .wc .td-workspace .td-ed{width:min(860px,100%);padding:20px 32px 28px;border-radius:16px;line-height:1.5}
@@ -2154,16 +2154,16 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .wh[data-hl=normal] .wh-tbl td.num:not(.c-normal):not(.wh-tot),.wc .wh[data-hl=ot] .wh-tbl td.num:not(.c-ot):not(.wh-tot),.wc .wh[data-hl=duty] .wh-tbl td.num:not(.c-duty):not(.wh-tot),.wc .wh[data-hl=hol] .wh-tbl td.num:not(.c-hol):not(.wh-tot),.wc .wh[data-hl=etc] .wh-tbl td.num:not(.c-etc):not(.wh-tot){opacity:.28}
 .wc .wh[data-hl=normal] .wh-tbl td.c-normal,.wc .wh[data-hl=ot] .wh-tbl td.c-ot,.wc .wh[data-hl=duty] .wh-tbl td.c-duty,.wc .wh[data-hl=hol] .wh-tbl td.c-hol,.wc .wh[data-hl=etc] .wh-tbl td.c-etc{background:color-mix(in srgb,var(--c) 16%,var(--card));font-weight:700}
 
-/* v1.49 설명은 ⓘ에: 마우스를 올리거나 키보드 초점을 주면 말풍선이 뜬다(.tip, 01~02 조각의 tip()) */
-.wc .tip{position:relative;display:inline-grid;place-items:center;flex:none;width:18px;height:18px;margin-left:6px;border:1.5px solid var(--muted);border-radius:50%;color:var(--muted);font-size:12px;font-weight:700;font-style:normal;line-height:1;cursor:help;vertical-align:middle;transition:color var(--t1),border-color var(--t1),background var(--t1)}
-.wc .tip:hover,.wc .tip:focus-visible{color:var(--accent-text);border-color:var(--accent);background:var(--accent-soft);outline:none}
-.wc .tip::after{content:attr(data-tip);position:absolute;z-index:60;top:calc(100% + 10px);left:50%;transform:translate(-50%,-4px);width:max-content;max-width:min(330px,72vw);padding:9px 12px;border-radius:9px;background:var(--fg);color:var(--card);font-size:13px;font-weight:500;line-height:1.55;letter-spacing:0;text-align:left;white-space:pre-line;pointer-events:none;opacity:0;visibility:hidden;box-shadow:var(--sh2);transition:opacity var(--t1),transform var(--t2) var(--e-out),visibility var(--t1)}
-.wc .tip::before{content:"";position:absolute;z-index:61;top:calc(100% + 4px);left:50%;margin-left:-6px;border:6px solid transparent;border-bottom-color:var(--fg);border-top-width:0;opacity:0;visibility:hidden;transition:opacity var(--t1),visibility var(--t1)}
-.wc .tip:hover::after,.wc .tip:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
-.wc .tip:hover::before,.wc .tip:focus-visible::before{opacity:1;visibility:visible}
-.wc .tip.l::after{left:-10px;transform:translate(0,-4px)}.wc .tip.l:hover::after,.wc .tip.l:focus-visible::after{transform:none}.wc .tip.l::before{left:9px}
-.wc .tip.r::after{left:auto;right:-10px;transform:translate(0,-4px)}.wc .tip.r:hover::after,.wc .tip.r:focus-visible::after{transform:none}.wc .tip.r::before{left:auto;right:9px;margin-left:0}
-@media (prefers-reduced-motion:reduce){.wc .tip::after,.wc .tip::before{transition:none}}
+/* v1.49 설명은 ⓘ에: 마우스를 올리거나 키보드 초점을 주면 말풍선이 뜬다(.infotip, core/shell.js 조각의 tip()) */
+.wc .infotip{position:relative;display:inline-grid;place-items:center;flex:none;width:18px;height:18px;margin-left:6px;border:1.5px solid var(--muted);border-radius:50%;color:var(--muted);font-size:12px;font-weight:700;font-style:normal;line-height:1;cursor:help;vertical-align:middle;transition:color var(--t1),border-color var(--t1),background var(--t1)}
+.wc .infotip:hover,.wc .infotip:focus-visible{color:var(--accent-text);border-color:var(--accent);background:var(--accent-soft);outline:none}
+.wc .infotip::after{content:attr(data-tip);position:absolute;z-index:60;top:calc(100% + 10px);left:50%;transform:translate(-50%,-4px);width:max-content;max-width:min(330px,72vw);padding:9px 12px;border-radius:9px;background:var(--fg);color:var(--card);font-size:13px;font-weight:500;line-height:1.55;letter-spacing:0;text-align:left;white-space:pre-line;pointer-events:none;opacity:0;visibility:hidden;box-shadow:var(--sh2);transition:opacity var(--t1),transform var(--t2) var(--e-out),visibility var(--t1)}
+.wc .infotip::before{content:"";position:absolute;z-index:61;top:calc(100% + 4px);left:50%;margin-left:-6px;border:6px solid transparent;border-bottom-color:var(--fg);border-top-width:0;opacity:0;visibility:hidden;transition:opacity var(--t1),visibility var(--t1)}
+.wc .infotip:hover::after,.wc .infotip:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.wc .infotip:hover::before,.wc .infotip:focus-visible::before{opacity:1;visibility:visible}
+.wc .infotip.l::after{left:-10px;transform:translate(0,-4px)}.wc .infotip.l:hover::after,.wc .infotip.l:focus-visible::after{transform:none}.wc .infotip.l::before{left:9px}
+.wc .infotip.r::after{left:auto;right:-10px;transform:translate(0,-4px)}.wc .infotip.r:hover::after,.wc .infotip.r:focus-visible::after{transform:none}.wc .infotip.r::before{left:auto;right:9px;margin-left:0}
+@media (prefers-reduced-motion:reduce){.wc .infotip::after,.wc .infotip::before{transition:none}}
 .wc .wh-ttl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wc .wh-month{padding:2px 11px;border-radius:999px;background:var(--accent-soft);color:var(--accent-text);font-size:13px;font-weight:700}
 .wc .wh-unk{padding:1px 9px;border-radius:999px;background:var(--md-soft);color:var(--md);font-size:12px;font-weight:700}
 .wc .wh-ck-h{display:flex;align-items:center;gap:2px}
