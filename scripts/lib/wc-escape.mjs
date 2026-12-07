@@ -229,6 +229,7 @@ export const URL_ATTR_OK = {
   'schedule/gcal.js': [/^esc\(gcalUrl\(/], // https://calendar.google.com 고정
   'chat/ui.js': [/^esc\(f\.href\)$/], // 대용량 첨부: 수집기가 https 그룹웨어 하위 도메인만 남긴다
   'schedule/gsync.js': [/^esc\(["']https:\/\/calendar\.google\.com\//], // 고정 주소 + encodeURIComponent
+  'policy/policy.js': [/^esc\(href\)$/], // href 는 R.policyBillUrl·R.policyLawUrl 만 만든다(https://likms.assembly.go.kr·https://www.law.go.kr 고정 주소 + encodeURIComponent)
 };
 // R2(독립 검토 반영): 템플릿을 구문 트리로 읽는다(정규식 안의 // 등에 헷갈리지 않음). 속성 이름 앞은 공백·따옴표여야 한다(data-href 는 제외).
 // 값이 고정 글자로 시작하고 그 글자가 주소 방식(https: 등)이나 /·#·? 로 시작하면 뒤에 끼운 값으로 javascript: 를 만들 수 없으므로 통과.

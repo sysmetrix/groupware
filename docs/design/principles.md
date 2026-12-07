@@ -56,7 +56,7 @@
 | 예산 집행 | 내 사업(사업 상세는 그 안의 상세) · 카드·세금계산서 · 재단 전체 | budget |
 | 결재·메일 | 결재·문서유통 · 메일 · 알림 | approval, mail, notifications |
 | 찾기 | 통합검색 · 결재문서 · 사람·조직 | search, docs, people |
-| 보고 | 보고서 · 현황 차트 | report, overview |
+| 보고 | 보고서 · 현황 차트 · 정책 동향(v1.91, 국가 공공데이터) | report, overview, policy |
 | 설정 | 설정 · 구글 연동 (자동화 관리 포함) | settings, gsync |
 
 화면 id는 지우지 않고 `VIEW_PARENT`로 상위 메뉴에 묶는다. 화면 제목은 상위 메뉴 이름이다.

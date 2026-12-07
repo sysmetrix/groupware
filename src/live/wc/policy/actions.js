@@ -1,0 +1,19 @@
+// GW 비서 · 보고 > 정책 동향 화면의 처리기 (v1.91).
+// core/events.js 의 default 가 data-act 이름으로 HOME_ACTS 를 부른다. 처리기는 (el, v, e) 를 받는다.
+// Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
+  HOME_ACTS.polTopic = (el, v, e) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; p.topic = v; p.more = 20; p.customOpen = false; renderMain(); };
+  HOME_ACTS.polCustomOpen = (el, v, e) => { const p = policyState(); p.customOpen = true; renderMain(); setTimeout(() => { const i = $('#polCustom'); if (i) i.focus(); }, 0); };
+  HOME_ACTS.polCustomClose = (el, v, e) => { const p = policyState(); p.customOpen = false; renderMain(); };
+  HOME_ACTS.polCustomApply = (el, v, e) => {
+    const p = policyState(), t = R.policyCustomTopic(($('#polCustom') || {}).value);
+    if (!t) { toast('두 글자 이상 낱말을 넣어 주세요.'); return; }
+    p.custom = t; p.topic = 'custom'; p.more = 20; p.customOpen = false; renderMain();
+  };
+  HOME_ACTS.polTab = (el, v, e) => { const p = policyState(); if (!['bill', 'law', 'ordin'].includes(v)) return; p.tab = v; p.more = 20; renderMain(); };
+  HOME_ACTS.polRegion = (el, v, e) => { const p = policyState(); if (!R.POLICY_REGIONS.some(r => r.id === v)) return; p.region = v; p.more = 20; renderMain(); };
+  HOME_ACTS.polMore = (el, v, e) => { const p = policyState(); p.more += 30; renderMain(); };
+  HOME_ACTS.polRefresh = (el, v, e) => { policyLoad(true); };
+  HOME_ACTS.polKeySave = (el, v, e) => { if (v === 'dataGo' || v === 'assembly') policyKeySave(v); };
+  HOME_ACTS.polKeyClear = (el, v, e) => { if (v === 'dataGo' || v === 'assembly') policyKeyClear(v); };
+  HOME_ACTS.polKeyFocus = (el, v, e) => { const d = $('.pol-set'); if (d) { d.open = true; d.scrollIntoView({block: 'center'}); } const i = $('#polKeyDataGo'); if (i) i.focus({preventScroll: true}); };
+  HOME_ACTS.polCopy = (el, v, e) => { const t = policyBrief(); if (!t) { toast('아직 받은 자료가 없어 복사할 문단이 없습니다.'); return; } copyText(t); };

@@ -14,7 +14,7 @@
     ['calendar', 'resource', '자원 예약', tabSel('resource'), 'aria-selected'], ['calendar', 'gcal', '구글 캘린더', 'button[aria-pressed][data-act="view"][data-v="gcal"]', 'aria-pressed'],
     ['approval', 'mail', '메일', tabSel('mail'), 'aria-selected'], ['approval', 'notifications', '알림', tabSel('notifications'), 'aria-selected'],
     ['search', 'docs', '결재문서 찾기', tabSel('docs'), 'aria-selected'], ['search', 'people', '사람·조직', tabSel('people'), 'aria-selected'],
-    ['report', 'overview', '현황 차트', tabSel('overview'), 'aria-selected'], ['settings', 'gsync', '구글 연동', tabSel('gsync'), 'aria-selected'],
+    ['report', 'overview', '현황 차트', tabSel('overview'), 'aria-selected'], ['report', 'policy', '정책 동향', tabSel('policy'), 'aria-selected'], ['settings', 'gsync', '구글 연동', tabSel('gsync'), 'aria-selected'],
   ];
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const checks = [];

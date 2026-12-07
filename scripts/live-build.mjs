@@ -41,8 +41,9 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1560KB(v1.82.0, 2026-12-07, 1540KB에서 상향: 사용자 요청 '홈 일정 그래프를 더 인터랙티브하게 살려라' — 하루 띠 줄(내 일정·자원·부서 사람)·빈 시간·고른 칸 자세히·다른 날 보기·마우스 시각 표시 약 +10KB. 옛 한 줄 일정 코드는 지웠다).
 // 1570KB(v1.86.0, 2026-12-07, 1560KB에서 상향: 사용자 요청 '할 일 첨부는 보거나 수정할 수 있어야 한다' — 첨부 미리보기 창·원본 내려받기·바꾸기·빼기 약 +6KB. v1.85.0 공휴일 반영으로 남은 여유가 0.4KB였다).
 // 1600KB(v1.90.0, 2026-12-08, 1590KB에서 상향: 할 일 목록·보드·개인 편집 사용성 개선(빈 상태, 오류 복구, 구분 표시)으로 약 3KB 늘어 사용자 결정으로 상향. 이전 기록: 1590KB(v1.88.0, 2026-12-08, 1570KB에서 상향: 사용자 요청 '연차·휴가 사용 내역을 엑셀·hwpx로 내려받을 수 있어야 한다' — 표를 엑셀·한글 문서로 만드는 doc-export.mjs(OWPML·SpreadsheetML 뼈대 글자) 약 +18KB. 다른 표 내려받기에도 다시 쓴다).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1600 * 1024;
-export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'changelog.mjs'];
+// 1625KB(v1.91.0, 2026-12-08, 1600KB에서 상향: 사용자 요청 '공공데이터·법제처로 지역·청소년·청년 정책 동향을 보는 페이지' — 보고 > 정책 동향 화면(policy/)·계산(policy-model.mjs)·둘러보기용 지어낸 자료 약 +19KB, 배포 번들 1619KB).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1625 * 1024;
+export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
 const lf = s => s.replace(/\r\n?/g, '\n');

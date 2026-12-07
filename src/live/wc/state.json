@@ -215,6 +215,9 @@
     "planHint": {
       "owner": "drafting"
     },
+    "policy": {
+      "owner": "policy"
+    },
     "raw": {
       "owner": "core"
     },
