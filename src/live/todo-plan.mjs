@@ -459,6 +459,8 @@ export function bpProjection({monthly = [], items = [], budget = 0, target = 100
 export const DM_TITLE = '[GW 비서] 확인 기록 - 지우지 마세요';
 const DM_MEMO = 'GW 비서가 집·사무실·노트북에서 할 일의 확인(끝냄) 표시를 맞추는 데 씁니다. 지우면 확인 표시가 각 PC에만 남습니다.';
 export const dmIsRecord = t => !!(t && !t.readonly && t.meta && t.meta.dm && typeof t.meta.dm === 'object' && !Array.isArray(t.meta.dm));
+// GW 비서가 다른 PC와 맞추려고 둔 기록 ToDo(확인 기록 dm, v1.95 정책 동향 설정 pol). 할 일 목록·알림·주간 실적에 넣지 않는다.
+export const tdIsSystemRecord = t => dmIsRecord(t) || !!(t && !t.readonly && t.meta && t.meta.pol && typeof t.meta.pol === 'object' && !Array.isArray(t.meta.pol));
 /** 기록(여러 개면 합쳐서)에서 {업무 키: 표시 시각(ms)}. 같은 키는 더 늦은 시각. 모양이 틀린 칸은 버린다. */
 export function dmRead(records = []) {
   const out = {};

@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | **core** | · | 7 | 24 | 12 | 3 | 8 | 37 | 6 | 11 | 12 | 14 | 1 |
 | **home** | 37 | · | 10 | 6 | 1 | 4 | 4 |  | 1 | 5 |  |  |
-| **todo** | 41 | 6 | · |  |  | 3 | 9 |  |  |  |  |  |
+| **todo** | 41 | 6 | · |  |  | 3 | 9 |  |  |  |  | 1 |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |
 | **attendance** | 35 | 4 |  | 4 | · |  | 4 | 6 |  | 2 |  |  |
 | **budget** | 31 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |
@@ -17,19 +17,19 @@
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |  |
 | **chat** | 42 | 5 | 12 | 9 | 4 | 4 | 19 | 7 | 3 | · |  |  |
 | **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 15 | · |  |
-| **policy** | 11 | 1 |  |  |  |  |  |  |  |  |  | · |
+| **policy** | 13 | 1 | 1 |  |  |  |  |  |  |  |  | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 443: 다른 영역 239, 같은 영역 다른 파일 155, 같은 파일 30, 조각 밖 19.
+전체 454: 다른 영역 242, 같은 영역 다른 파일 163, 같은 파일 30, 조각 밖 19.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
 | core | 58 | 33 | 16 | 2 | 7 |
 | home | 42 | 33 | 5 | 2 | 2 |
-| todo | 51 | 24 | 24 | 2 | 1 |
+| todo | 52 | 25 | 24 | 2 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
 | attendance | 27 | 13 | 14 | 0 | 0 |
 | budget | 42 | 28 | 13 | 1 | 0 |
@@ -38,7 +38,7 @@
 | safety | 7 | 6 | 0 | 1 | 0 |
 | chat | 135 | 52 | 69 | 14 | 0 |
 | settings | 26 | 22 | 2 | 0 | 2 |
-| policy | 1 | 0 | 0 | 0 | 1 |
+| policy | 11 | 2 | 8 | 0 | 1 |
 
 ## 뼈대(core)가 기능 영역을 부르는 곳 (135)
 
@@ -240,7 +240,7 @@
 | `todoCreate` | todo/todo.js | budget |
 | `todoEnter` | todo/todo-handlers.js | core |
 | `todoFind` | todo/todo.js | budget |
-| `todoGwOk` | todo/todo.js | chat, home |
+| `todoGwOk` | todo/todo.js | chat, home, policy |
 | `todoInput` | todo/todo-handlers.js | core |
 | `todoKanbanDrop` | todo/todo-views.js | core |
 | `todoLoad` | todo/todo.js | budget, chat, home |
@@ -498,10 +498,11 @@
 
 ### policy: 정책 동향: 국가 공공데이터(국회 법률안·법령·자치법규·인구)로 사회정책 흐름 보기(보고 > 정책 동향)
 
-공개 이름 1개.
+공개 이름 2개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
+| `policySyncIngest` | policy/sync.js | todo |
 | `vPolicy` | policy/policy.js | core |
 
 ## 화면 상태(S) 키의 주인

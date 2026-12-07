@@ -20,7 +20,7 @@
       const cur = Array.isArray(S.todos) ? S.todos.filter(t => t && !todoIsGwId(t.id)) : [];
       if (cur.length && !store.get('todosLegacy', null)) store.set('todosLegacy', cur);
       const c = store.get('gwTodoCache', null);
-      if (c && Array.isArray(c.items)) { TD.list = c.items.filter(t => !(R && typeof R.dmIsRecord === 'function' && R.dmIsRecord(t))); TD.at = c.at || ''; TD.cached = true; }
+      if (c && Array.isArray(c.items)) { TD.list = c.items.filter(t => !(R && typeof R.tdIsSystemRecord === 'function' && R.tdIsSystemRecord(t))); TD.at = c.at || ''; TD.cached = true; }
     } catch {}
   })();
 
@@ -55,9 +55,10 @@
         const r = await GW.todoList();
         if (owner !== currentKey || seq !== TD.seq) return;
         const all = r.todos.filter(x => Number(x.todoLevel) <= 1).map(todoNorm);
-        // v1.74: 확인 기록 ToDo 는 목록·알림·주간 실적에 넣지 않고 확인 표시 맞추기에만 쓴다
-        TD.list = all.filter(t => !R.dmIsRecord(t));
+        // v1.74: 확인 기록 ToDo 는 목록·알림·주간 실적에 넣지 않고 확인 표시 맞추기에만 쓴다(v1.95: 정책 동향 설정 기록도 같이 뺀다)
+        TD.list = all.filter(t => !R.tdIsSystemRecord(t));
         try { if (typeof doneSyncIngest === 'function') doneSyncIngest(all, r.complete !== false); } catch (e) { logError('done.sync', e.message); }
+        try { if (typeof policySyncIngest === 'function') policySyncIngest(all, r.complete !== false); } catch (e) { logError('policy.sync', e.message); }
         const ck = typeof R.contractCheckOnDemand === 'function' ? R.contractCheckOnDemand('todoList', r) : {ok: true};
         TD.at = r.at; TD.err = ''; TD.complete = r.complete !== false; TD.lastLoad = Date.now(); TD.cached = false; TD.notice = ck.ok ? '' : (typeof R.contractMessage === 'function' ? R.contractMessage(ck) : '');
         todoMirror(); todoCacheSave(); saveLocal();
@@ -187,7 +188,7 @@
         const hol = (S.raw && S.raw.data && S.raw.data.schedule && S.raw.data.schedule.holidays) || [];
         let made = 0;
         for (const t of R.tdRepeatDue(fresh, new Date()).slice(0, 5)) { try { if (await todoSpawnNext(t, hol)) made++; } catch (e) { logError('todo.repeat', e.message); } }
-        if (made) { const r = await GW.todoList(); TD.list = r.todos.filter(x => Number(x.todoLevel) <= 1).map(todoNorm).filter(t => !R.dmIsRecord(t)); TD.at = r.at; todoMirror(); todoCacheSave(); TD.notice = `반복 할 일 ${made}건의 다음 회차를 만들었습니다.`; }
+        if (made) { const r = await GW.todoList(); TD.list = r.todos.filter(x => Number(x.todoLevel) <= 1).map(todoNorm).filter(t => !R.tdIsSystemRecord(t)); TD.at = r.at; todoMirror(); todoCacheSave(); TD.notice = `반복 할 일 ${made}건의 다음 회차를 만들었습니다.`; }
       });
     } catch (e) { logError('todo.repeatSweep', e.message); }
     finally { todoRepeatRunning = false; }

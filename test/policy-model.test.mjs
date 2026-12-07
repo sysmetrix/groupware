@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {POLICY_TOPICS, policyCustomTopic, policyTopic, policyKeyClean, policyKeyMask, policyLawParse, policyBillsParse, policyMerge, policyMonths, policyMonthly, policyRise, policyRecentCount, policyRegionRows, POLICY_AGES, policyAgeSum, policyPopLegal, policyOdMonths, policyPopChange, policyLawUrl, policyBillUrl, policyFresh, policyBriefText, policyDateText} from '../src/live/policy-model.mjs';
+import {POLICY_TOPICS, policyCustomTopic, policyTopic, policyKeyClean, policyKeyMask, policyLawParse, policyBillsParse, policyMerge, policyMonths, policyMonthly, policyRise, policyRecentCount, policyRegionRows, POLICY_SYNC_TITLE, policySyncOverlay, policySyncDirty, policySyncIsRecord, policySyncNorm, policySyncRead, policySyncCompose, policySyncPick, POLICY_AGES, policyAgeSum, policyPopLegal, policyOdMonths, policyPopChange, policyLawUrl, policyBillUrl, policyFresh, policyBriefText, policyDateText} from '../src/live/policy-model.mjs';
 
 // 아래 응답은 형식만 실제와 같고 내용은 지어낸 것이다.
 const ORDIN_XML = `<?xml version="1.0" encoding="UTF-8"?><OrdinSearch><target>ordin</target><totalCnt>3</totalCnt><resultCode>00</resultCode><resultMsg>success</resultMsg>
@@ -118,4 +118,51 @@ test('보고서 문단: 계산한 숫자만, 출처 줄', () => {
   assert.match(t, /부천시 10대 인구는 2025년 11월 62,097명으로 2024년 12월보다 903명 줄었습니다/);
   assert.match(t, /출처: 열린국회정보/);
   assert.equal(policyBriefText({label: 'x'}), '');
+});
+
+test('다른 PC와 맞추기: 기록 읽기·쓰기, 나중에 고친 쪽이 이김, 옛 키는 올림', async () => {
+  const {tdFromGw, tdIsSystemRecord, dmIsRecord} = await import('../src/live/todo-plan.mjs');
+  const K1 = 'AbCdEfGh12345678ijklMNOP+/qrstu==', K2 = 'd74b52f3a3d340969a16879df76c1496';
+  assert.match(POLICY_SYNC_TITLE, /정책 동향 설정/);
+  const c = policySyncCompose({dataGo: K1, assembly: K2, custom: ['디지털', '성범죄'], region: 'gyeonggi', at: 1765000000000});
+  assert.equal(c.ok, true);
+  // 그룹웨어 ToDo 행으로 되돌려 읽기(지어낸 행)
+  const rec = tdFromGw({todoSeq: '9', todoName: POLICY_SYNC_TITLE, contents: c.text, todoStatus: '2', loginUserTodoOwnerYn: 'Y', loginUserTodoCreateYn: 'Y'});
+  assert.equal(policySyncIsRecord(rec), true);
+  assert.equal(tdIsSystemRecord(rec), true); assert.equal(dmIsRecord(rec), false); // 할 일 목록에서는 빠지고, 확인 기록과는 섞이지 않는다
+  assert.deepEqual(policySyncRead([rec]), {dataGo: K1, assembly: K2, custom: ['디지털', '성범죄'], region: 'gyeonggi', at: 1765000000000});
+  assert.equal(policySyncRead([]), null);
+  // 모양이 틀린 값은 버린다
+  assert.deepEqual(policySyncNorm({dataGo: '<x>', custom: ['<b>'], region: 'seoul', at: 'x'}), {dataGo: '', assembly: '', custom: [], region: '', at: 0});
+  const remote = policySyncRead([rec]);
+  // 기록이 더 새로우면 기록을 따른다
+  assert.equal(policySyncPick({dataGo: '', at: 1}, remote).from, 'remote');
+  // 이 PC가 더 새로우면 올린다(키를 뺀 것도)
+  const p2 = policySyncPick({...remote, dataGo: '', at: remote.at + 1000}, remote);
+  assert.equal(p2.from, 'local'); assert.equal(p2.push, true); assert.equal(p2.use.dataGo, '');
+  // 기록이 없고 이 PC에 키가 있으면 올린다, 아무것도 없으면 올리지 않는다
+  assert.equal(policySyncPick({dataGo: K1, at: 1}, null).push, true);
+  assert.equal(policySyncPick({at: 0}, null).push, false);
+  // 같은 값이면 쓰지 않는다
+  assert.deepEqual([policySyncPick({...remote, at: 5}, remote).from, policySyncPick({...remote, at: 5}, remote).push], ['same', false]);
+  // 기록 둘이면 나중 것
+  const old = tdFromGw({todoSeq: '3', todoName: POLICY_SYNC_TITLE, contents: policySyncCompose({dataGo: K2, at: 1700000000000}).text, todoStatus: '2'});
+  assert.equal(policySyncRead([old, rec]).dataGo, K1);
+});
+
+test('다른 PC와 맞추기: 바꾼 칸만 기록 위에 얹는다(키 없는 PC가 지역만 바꿔도 키를 지우지 않음)', () => {
+  const K1 = 'AbCdEfGh12345678ijklMNOP+/qrstu==', K2 = 'd74b52f3a3d340969a16879df76c1496';
+  const remote = {dataGo: K1, assembly: K2, custom: ['돌봄'], region: 'bucheon', at: 2000};
+  // 새 PC: 키 없음, 지역만 바꿈
+  const o1 = policySyncOverlay(remote, {region: 'gyeonggi', at: 1500});
+  assert.deepEqual([o1.dataGo, o1.assembly, o1.custom, o1.region], [K1, K2, ['돌봄'], 'gyeonggi']);
+  assert.equal(o1.at, 2001); // PC 시계가 늦어도 기록보다 나중으로
+  // 키를 일부러 뺀 것은 빈 값으로 올라간다
+  const o2 = policySyncOverlay(remote, {assembly: '', at: 3000});
+  assert.deepEqual([o2.dataGo, o2.assembly, o2.at], [K1, '', 3000]);
+  // 기록이 없으면 이 PC 값 위에
+  assert.equal(policySyncOverlay({dataGo: K1, at: 1}, {region: 'bucheon', at: 5}).dataGo, K1);
+  assert.equal(policySyncDirty({at: 5}), false);
+  assert.equal(policySyncDirty({region: 'bucheon', at: 5}), true);
+  assert.equal(policySyncDirty(null), false);
 });

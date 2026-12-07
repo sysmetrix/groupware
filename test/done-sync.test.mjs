@@ -131,7 +131,7 @@ test('화면 연결: 목록 줄·숨김 판정·다시 나오기·ToDo 목록 �
   assert.match(today, /data-act="batchDone"/);
   assert.match(storage, /const isHidden = k => !!S\.hidden\[k\] \|\| \(typeof doneHas === 'function' && doneHas\(k\)\)/);
   assert.match(views, /const resurfaced = k => isHidden\(k\) && !\(typeof doneHas === 'function' && doneHas\(k\)\)/);
-  assert.match(todo, /TD\.list = all\.filter\(t => !R\.dmIsRecord\(t\)\)/);
+  assert.match(todo, /TD\.list = all\.filter\(t => !R\.tdIsSystemRecord\(t\)\)/); // v1.95: 확인 기록(dmIsRecord)과 정책 동향 설정 기록을 함께 뺀다(todo-plan.mjs tdIsSystemRecord)
   assert.match(todo, /doneSyncIngest\(all, r\.complete !== false\)/);
 });
 
