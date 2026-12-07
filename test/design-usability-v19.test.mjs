@@ -75,7 +75,8 @@ test('글자 크기 설정은 화면 전체 배율로, 상세 팝업은 배율�
   const css = read('wc.css');
   assert.match(css, /\.wc\[data-fs="xl"\]\{zoom:1\.28\}/);
   assert.match(css, /\.wc\[data-fs\]\{--fs:14px\}/);
-  assert.match(css, /\.wc>#pane\{[^}]*width:min\(760px,calc\(100% - 48px\)\)[^}]*max-height:calc\(100% - 48px\)/);
+  assert.match(css, /\.wc>#pane\{[^}]*width:min\(760px,calc\(100% - 24px\)\)[^}]*max-height:54dvh/);
+  assert.match(css, /\.wc:not\(\.nopane\)>#main\{grid-area:4\/2\/5\/-1/);
   assert.doesNotMatch(read('wc/core/shell.js'), /id="split"/);
 });
 

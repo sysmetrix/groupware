@@ -2208,12 +2208,14 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @container (min-width:760px){.wc .hm3-grid:not(.solo)>.hm3-rail{grid-column:2;grid-row:1 / span 2}}
 .wc #hm .hmx-lg span{white-space:nowrap}
 
-/* 상세 팝업은 뒤의 목록 폭과 스크롤 위치를 그대로 둔다. */
-.wc:not(.nopane)::before{content:"";position:absolute;inset:0;z-index:22;background:rgba(15,18,24,.42)}
-.wc>#pane{position:absolute;inset:0;margin:auto;z-index:23;width:min(760px,calc(100% - 48px));height:max-content;max-height:calc(100% - 48px);min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh2)}
+/* Reserve a real row for the original view, not an obscured strip behind the dialog. */
+.wc:has(>#pane:not([hidden])){grid-template-rows:52px auto minmax(0,max-content) minmax(clamp(88px,30dvh,300px),1fr)}
+.wc:not(.nopane)>#nav{grid-row:2/5}
+.wc:not(.nopane)>#main{grid-area:4/2/5/-1;border-top:1px solid var(--line);padding-top:14px}
+.wc>#pane{grid-area:3/2/4/-1;justify-self:center;align-self:start;z-index:2;width:min(760px,calc(100% - 24px));max-height:54dvh;min-height:0;margin:8px 0 12px;overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line2);border-radius:14px;box-shadow:var(--sh-sm)}
 .wc>#pane[hidden]{display:none}
-.wc>#pane[data-mode="reader"]{width:min(1080px,calc(100% - 48px));height:min(850px,calc(100% - 48px))}
-.wc>#pane[data-mode="workspace"]{width:calc(100% - 24px);height:calc(100% - 24px);max-height:none;border-radius:10px}
+.wc>#pane[data-mode="reader"]{width:min(1080px,calc(100% - 24px));height:59dvh;max-height:59dvh}
+.wc>#pane[data-mode="workspace"]{width:calc(100% - 24px);height:61dvh;max-height:61dvh;border-radius:10px}
 .wc>#pane .ph.original{max-height:35%}
 .wc>#pane[data-mode="workspace"] .ph.original{flex:0 0 auto;max-height:none}
 .wc>#pane .top{justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -2221,4 +2223,5 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc>#pane .pane-actions{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto}
 .wc>#pane #dirtyNote{margin:0;border-radius:0;padding:6px 16px;font-size:13px}
 .wc>#pane .frame iframe[hidden]{display:none}
-@media(max-width:640px){.wc>#pane,.wc>#pane[data-mode]{width:calc(100% - 16px);max-height:calc(100% - 16px)}.wc>#pane[data-mode="reader"],.wc>#pane[data-mode="workspace"]{height:calc(100% - 16px)}.wc>#pane .top .t{flex-basis:100%}.wc>#pane .top{padding:8px 12px}.wc>#pane .mbody,.wc>#pane .frame:not(.idle){min-height:100px}}
+@media(max-width:640px){.wc:not(.nopane)>#nav{grid-row:4/5}.wc>#pane,.wc>#pane[data-mode]{grid-column:1/-1;width:calc(100% - 16px);margin:6px 0 8px}.wc>#pane .top .t{flex-basis:100%}.wc>#pane .top{padding:8px 12px}.wc>#pane .mbody,.wc>#pane .frame:not(.idle){min-height:100px}}
+@media(max-width:480px){.wc:has(>#pane:not([hidden])){grid-template-rows:auto auto minmax(0,max-content) minmax(clamp(88px,30dvh,300px),1fr)}}

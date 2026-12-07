@@ -34,7 +34,7 @@
   document.addEventListener('keydown', onDocKey, true);
   // 창 크기를 끄는 동안 쏟아지는 resize 를 한 화면 그리기에 한 번으로 줄인다.
   let lookRaf = 0;
-  const onResize = () => { if (lookRaf) return; lookRaf = requestAnimationFrame(() => { lookRaf = 0; applyLook(); }); };
+  const onResize = () => { if (lookRaf) return; lookRaf = requestAnimationFrame(() => { lookRaf = 0; applyLook(); keepPaneContext(); }); };
   window.addEventListener('resize', onResize);
   // 할 일 밖의 목록(결재·메일·알림·검색 결과 등): J/K는 다음·이전 줄로 초점을 옮기고, 줄에 초점이 있을 때는 방향키도 같다. 열기는 Enter(줄의 기본 동작).
   function listNav(c, e) {

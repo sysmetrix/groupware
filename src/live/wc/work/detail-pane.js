@@ -1,7 +1,14 @@
 // GW 비서 · detail pane
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ---------- detail pane ----------
-  let paneOpener90 = null, paneOpenerKey90 = null;
+  let paneOpener90 = null, paneOpenerKey90 = null, paneListPosition = null;
+  function keepPaneContext() {
+    if ($('#pane').hidden) return;
+    const main = $('#main'), row = main.querySelector('.sel[data-act]');
+    if (!row) return;
+    const item = row.getBoundingClientRect(), list = main.getBoundingClientRect();
+    if (item.top < list.top || item.bottom > list.bottom) main.scrollTop += item.top - list.top - 12;
+  }
   const paneFocusKeys = ['act', 'k', 'v', 'uid', 'box', 'id', 'kind', 'i', 'url'];
   function rememberPaneOpener() {
     if (!$('#pane').hidden || paneOpener90 || !(S.sel || S.pane.url || S.focus)) return;
@@ -14,7 +21,9 @@
     const show = !!(S.sel || S.pane.url || S.focus);
     const wasOpen = !pane.hidden;
     if (show) rememberPaneOpener();
+    const main = $('#main');
     if (show !== wasOpen) {
+      if (show) paneListPosition = {view: S.view, scroll: main.scrollTop};
       for (const el of root.querySelectorAll('#wc > header, #wc > #nav, #wc > #main, #wc > #band')) el.inert = show || !!$('#wc > .td-workspace');
     }
     pane.hidden = !show;
@@ -22,6 +31,8 @@
     if (!show) {
       pane.innerHTML = ''; S.pane.mounted = '';
       if (wasOpen) {
+        if (paneListPosition?.view === S.view) main.scrollTop = paneListPosition.scroll;
+        paneListPosition = null;
         const original = paneOpener90?.isConnected ? paneOpener90 : null;
         const replacement = paneOpenerKey90 && [...root.querySelectorAll('#main [data-act], #nav [data-act], header [data-act]')].find(e => paneFocusKeys.every((k, i) => e.dataset[k] === paneOpenerKey90[i]));
         (original || replacement || $('#main'))?.focus({preventScroll: true});
@@ -84,6 +95,7 @@
     if (!S.pane.url) frame.innerHTML = mailBody ? '' : `<div class="fe">${info.url ? `<div>${ic('ext', 'style="width:30px;height:30px"')}</div><div>그룹웨어 원래 화면을 여기에 열어 그대로 처리할 수 있습니다.<br><span class="muted">원래 화면의 버튼(결재·접수·배부·발송·보내기)은 실제로 처리됩니다.</span></div>${hasInlineOpen ? '<div class="muted">위의 원문 열기 버튼을 이용하세요.</div>' : '<button class="btn primary" data-act="paneOpenMain">원래 화면 열기</button>'}` : '<div class="muted">이 항목은 열 화면이 없습니다.</div>'}</div>`;
     $('#fbar').innerHTML = focusBar();
     const af = $('#autofill'); if (af) af.innerHTML = autoFillBar();
+    if (!wasOpen || previousMode !== mode) keepPaneContext();
   }
   // Trusted edits and silent editor/autofill changes must both survive navigation.
   // v1.15.0: 비서가 채운 입력 창이 사라지면(등록·보내기·취소 뒤) '입력 중' 표시를 거둔다. stillOpen()이 거짓이 될 때까지 2초마다 본다(최대 30분).
