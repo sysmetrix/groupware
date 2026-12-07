@@ -65,7 +65,7 @@ export function appInfoIndex(apps = []) {
   for (const r of expandPlanned(apps, {fromYmd: '20200101', toYmd: '20991231', todayYmd: '20200101', includePast: true})) (idx[`${r.emp}|${r.date}`] = idx[`${r.emp}|${r.date}`] || []).push({...r.info, name: r.name, dept: r.dept});
   return idx;
 }
-const kindOfItem = item => /휴가|연차|반차|병가|공가|대체휴가|보상휴가/.test(item) ? 'leave' : /출장|교육/.test(item) ? 'trip' : /연장근무|휴일근무|조기근무|시간외\s*근무/.test(item) ? 'ot' : '';
+const kindOfItem = item => /휴가|연차|반차|병가|공가|대체휴가|보상휴가|(?<!관)외출|조퇴/.test(item) ? 'leave' : /출장|교육/.test(item) ? 'trip' : /연장근무|휴일근무|조기근무|시간외\s*근무/.test(item) ? 'ot' : '';
 function pickInfo(idx, r) {
   const list = idx && idx[`${r.emp}|${r.date}`];
   if (!list || !list.length) return null;
@@ -81,7 +81,8 @@ export function classifyTeamRow(r, now = new Date()) {
 function classifyCore(r, now = new Date()) {
   const item = String(r.item || '');
   let kind = '';
-  if (/휴가|연차|반차|병가|공가|대체휴가|보상휴가/.test(item)) kind = 'leave';
+  // v1.83.2: 외출·조퇴도 그 시간 동안 자리를 비운 것이라 휴가와 같이 센다(홈 하루 띠에 내 외출이 안 보이던 것, 사용자 지적 2026-12-07). '관외출장'의 '외출'은 제외.
+  if (/휴가|연차|반차|병가|공가|대체휴가|보상휴가|(?<!관)외출|조퇴/.test(item)) kind = 'leave';
   else if (/출장|교육/.test(item)) kind = 'trip';
   else if (/연장근무|휴일근무|조기근무|시간외\s*근무/.test(item)) kind = 'ot';
   if (!kind) return null;

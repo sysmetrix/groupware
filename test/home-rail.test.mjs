@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as model from '../src/live/home-model.mjs';
+import {buildTeamCalendar} from '../src/live/attendance-model.mjs';
 
 const read = p => readFileSync(new URL('../src/live/' + p, import.meta.url), 'utf8');
 const home = read('wc/work/approval-mail.js') + '\n' + read('wc/home/home-view.js');
@@ -52,6 +53,16 @@ test('부서 사람은 띠의 줄로 보이고, 같은 내용의 자리 비움 �
   assert.match(h, /data-tip="종일 가나다 연차"/);
   assert.match(h, /data-tip="13:00~17:00 라마바 출장"/);
   assert.doesNotMatch(h, /hm-away-k/);
+});
+
+test('내 외출은 내 일정 줄에 그 시간으로 보이고, 빈 시간에서 빠진다(v1.83.2)', () => {
+  const rows = [{emp: 'me', name: '나', dept: '', date: '20261116', item: '외출', mine: true, info: {time: '14:00~15:00', place: '', reason: ''}}];
+  const cal = buildTeamCalendar(rows, new Date('2026-11-16T09:00:00+09:00'));
+  const c = setup([], {team: {202611: {busy: false, cal}}});
+  const h = c.homeDashHtml(c.homeData());
+  const lane = (h.match(/<div class="dr-lane dr-lane-m">[\s\S]*?<\/div><\/div>/) || [''])[0];
+  assert.match(lane, /data-tip="14:00~15:00 외출"/);
+  assert.doesNotMatch(h, /data-tip="13:00~18:00 빈 시간"/);
 });
 
 test('칸·빈 시간을 고르면 자세히와 다음 동작이 붙고, 다시 누르면 닫힌다', () => {
