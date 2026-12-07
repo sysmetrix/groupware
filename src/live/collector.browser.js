@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.83.3';
+  const VERSION = '1.84.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -323,9 +323,20 @@
   }
 
   async function collectSchedule(ctx, opt) {
-    const companyInfo = {compSeq: ctx.compSeq, groupSeq: ctx.groupSeq, deptSeq: ctx.deptSeq, emailAddr: ctx.emailAddr, emailDomain: ctx.emailDomain};
     const now = new Date();
-    const start = ymd(now), end = ymd(addDays(now, opt.days));
+    return scheduleBetween(ctx, ymd(now), ymd(addDays(now, opt.days)));
+  }
+  // v1.84: 홈 하루 띠가 아무 날로나 넘겨 볼 수 있게, 정해진 기간(YYYYMMDD~YYYYMMDD, 최대 62일)의 그룹웨어 일정을 같은 방식으로 읽는다(읽기 전용).
+  async function scheduleRange({from, to} = {}) {
+    const f = String(from || '').replace(/\D/g, ''), e = String(to || from || '').replace(/\D/g, '');
+    if (!/^\d{8}$/.test(f) || !/^\d{8}$/.test(e) || e < f) throw new Error('BAD_RANGE');
+    const span = (Date.UTC(+e.slice(0, 4), +e.slice(4, 6) - 1, +e.slice(6)) - Date.UTC(+f.slice(0, 4), +f.slice(4, 6) - 1, +f.slice(6))) / 86400000;
+    if (span > 62) throw new Error('BAD_RANGE');
+    findClient();
+    return scheduleBetween(context(), f, e);
+  }
+  async function scheduleBetween(ctx, start, end) {
+    const companyInfo = {compSeq: ctx.compSeq, groupSeq: ctx.groupSeq, deptSeq: ctx.deptSeq, emailAddr: ctx.emailAddr, emailDomain: ctx.emailDomain};
     const cals = await call('/schres/sc111A02', {companyInfo, calType: '', langCode: ctx.langCode});
     const calendars = arr(cals && cals.resultList).filter(c => c.displayYn !== 'N').map(c => ({seq: str(c.mcalSeq, 20), type: str(c.calType, 4), title: str(c.calTitle, 60), writable: c.calRwGbn === 'w'}));
     const calList = calendars.map(c => ({mcalSeq: c.seq, calType: c.type, adminYn: c.writable ? 'Y' : 'N', color: ''}));
@@ -1436,7 +1447,7 @@
   }
 
   window.BWYFGW = Object.freeze({
-    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, teamAttendance, teamPlanned, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
+    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
     context: () => { const c = context(); return {name: c.name, deptName: c.deptName, compName: c.compName, duty: c.duty, position: c.position}; },
     readOnlyEndpoints: () => [...READ_ONLY], routes: ROUTES, links: LINKS, searchLabels: SEARCH_LABELS, defaults: DEFAULTS,
   });

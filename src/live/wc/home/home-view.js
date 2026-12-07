@@ -121,23 +121,36 @@
   const homeD8 = (base, n) => new Date(Date.UTC(+base.slice(0, 4), +base.slice(4, 6) - 1, +base.slice(6, 8)) + n * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
   const homeMinHm = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
   const homeHmMin = s => { const m = /^(\d{2}):(\d{2})/.exec(String(s || '')); return m ? +m[1] * 60 + +m[2] : null; };
-  // 앞으로 볼 수 있는 날 수: 그룹웨어 일정을 읽어 둔 마지막 날까지(최대 6일 뒤).
-  function homeRailMax() {
-    const sc = S.raw && S.raw.data && S.raw.data.schedule, end = String(sc && sc.end || '').replace(/-/g, '').slice(0, 8), t8 = R.kstNow(new Date()).date.replace(/-/g, '');
-    let n = 0;
-    while (n < 6 && /^\d{8}$/.test(end) && homeD8(t8, n + 1) <= end) n++;
-    return n;
+  // v1.84: 날짜는 앞뒤로 자유롭게(1년 안) 넘긴다. 처음 읽어 둔 범위(오늘~14일 뒤) 밖의 날은 그 달의 그룹웨어 일정을 한 번 읽어 10분 동안 쓴다.
+  const HOME_RAIL_SPAN = 366;
+  function homeRailMax() { return HOME_RAIL_SPAN; }
+  const homeRailOff = () => Math.min(Math.max(-HOME_RAIL_SPAN, homeRailSt.off | 0), HOME_RAIL_SPAN);
+  const homeRailSched = {};
+  function homeRailFetch(mk) {
+    const c = homeRailSched[mk];
+    if (c && (c.busy || Date.now() - c.at < 10 * 60000)) return c;
+    if (typeof GW === 'undefined' || !GW || typeof GW.scheduleRange !== 'function') { homeRailSched[mk] = {busy: false, err: '일정 조회 기능을 쓸 수 없습니다', at: Date.now(), events: [], holidays: []}; return homeRailSched[mk]; }
+    const last = new Date(Date.UTC(+mk.slice(0, 4), +mk.slice(4, 6), 0)).getUTCDate();
+    const owner = currentKey, slot = homeRailSched[mk] = {busy: true, err: '', at: 0, events: [], holidays: []};
+    GW.scheduleRange({from: mk + '01', to: mk + String(last).padStart(2, '0')}).then(r => { slot.events = Array.isArray(r && r.events) ? r.events : []; slot.holidays = Array.isArray(r && r.holidays) ? r.holidays : []; }, e => { slot.err = '이 달의 그룹웨어 일정을 읽지 못했습니다'; logError('home.railSched', e && e.message); }).finally(() => {
+      slot.busy = false; slot.at = Date.now();
+      if (owner === currentKey && S.view === 'home' && typeof homeRailPaint === 'function') homeRailPaint();
+    });
+    return slot;
   }
-  const homeRailOff = () => Math.min(Math.max(0, homeRailSt.off | 0), homeRailMax());
   // 다른 날 보기: 그날의 내 그룹웨어 일정·승인 시간외·내 휴가·출장과 부서 자리 비움(오늘 카드와 같은 기준). 자원 예약은 오늘만 읽는다.
   function homeRailOtherDay(d8) {
     const out = {timeline: [], away: [], overtime: [], holidays: [], otUnknown: true, teamUnknown: true, unknown: true};
     const schedule = S.raw && S.raw.data && S.raw.data.schedule;
     const start = String(schedule && schedule.start || '').replace(/-/g, '').slice(0, 8), end = String(schedule && schedule.end || '').replace(/-/g, '').slice(0, 8);
-    out.unknown = !schedule || !Array.isArray(schedule.events) || !start || !end || d8 < start || d8 > end;
+    const inRange = !!(schedule && Array.isArray(schedule.events) && start && end && d8 >= start && d8 <= end);
+    const month = inRange ? null : homeRailFetch(d8.slice(0, 6));
+    const src = inRange ? schedule : month && !month.busy && !month.err ? month : null;
+    out.loading = !!(month && month.busy); out.loadErr = month && month.err ? month.err : '';
+    out.unknown = !src;
     if (!out.unknown) {
-      out.holidays = (Array.isArray(schedule.holidays) ? schedule.holidays : []).filter(h => String(h.date || '').replace(/-/g, '').slice(0, 8) === d8);
-      for (const e of schedule.events) {
+      out.holidays = (Array.isArray(src.holidays) ? src.holidays : []).filter(h => String(h.date || '').replace(/-/g, '').slice(0, 8) === d8);
+      for (const e of src.events) {
         const s = String(e.start || ''), z = String(e.end || e.start || '');
         if (s.slice(0, 8) <= d8 && z.slice(0, 8) >= d8) {
           const first = s.slice(0, 8) === d8, last = z.slice(0, 8) === d8, all = !!e.allDay || (!first && !last);
@@ -192,7 +205,7 @@
       if (!rr.blocks.length && !rr.outside) rr.blocks = [{left: 0, width: 100, label: lab, time: '종일', kind: 'away', done: false}];
       lanes.push({k: 'a' + i, name: String(x.name || ''), kind: '자리 비움', r: rr, person: true});
     });
-    const gaps = !restDay && typeof R.homeFreeGaps === 'function' ? R.homeFreeGaps(v.timeline, {startMin: wh.startMin, endMin: wh.endMin, nowMin: today ? nowMin : null}).slice(0, 6) : [];
+    const gaps = !restDay && off >= 0 && typeof R.homeFreeGaps === 'function' ? R.homeFreeGaps(v.timeline, {startMin: wh.startMin, endMin: wh.endMin, nowMin: today ? nowMin : null}).slice(0, 6) : [];
     homeRailLast.gaps = gaps;
     const sel = homeRailSt.sel, canRes = typeof allowed !== 'function' || allowed('resource');
     const state = (from, to) => !today ? '' : to <= nowMin ? '지남' : from <= nowMin ? '진행 중' : homeDur(from - nowMin) + ' 뒤';
@@ -227,9 +240,11 @@
         pick = pickBox(kind, b.label, sub, L.k === 'r' ? (canRes ? `<button type="button" class="hm-link" data-act="homeRailRes" data-v="${esc(d8)}" data-s="" data-e="">자원 예약 보기</button>` : '') : calBtn(L.person ? '근태 달력에서 보기' : '달력에서 보기'));
       }
     }
-    const dayName = today ? '오늘' : off === 1 ? '내일' : off === 2 ? '모레' : `${off}일 뒤`;
+    const dayName = today ? '오늘' : off === 1 ? '내일' : off === 2 ? '모레' : off === -1 ? '어제' : off === -2 ? '그제' : off > 0 ? `${off}일 뒤` : `${-off}일 전`;
     const dl = `${+d8.slice(4, 6)}/${+d8.slice(6)}${di && di.dow ? `(${di.dow})` : ''}`;
-    const nav = `<div class="dr-top"><div class="dr-nav" role="group" aria-label="볼 날 고르기"><button type="button" class="dr-nb" data-act="homeRailDay" data-v="-1" aria-label="전날 보기"${off ? '' : ' disabled'}>‹</button><b class="dr-day" aria-live="polite">${esc(dayName)} <span>${esc(dl)}</span></b><button type="button" class="dr-nb" data-act="homeRailDay" data-v="1" aria-label="다음 날 보기"${off < max ? '' : ' disabled'}>›</button>${off ? '<button type="button" class="hm-link dr-back" data-act="homeRailDay" data-v="0">오늘로</button>' : ''}</div><div class="dr-lg" aria-hidden="true"><span><i class="dr-lg-e"></i>일정</span><span><i class="dr-lg-a"></i>부재·시간외</span>${lanes.some(x => x.k === 'r') ? '<span><i class="dr-lg-c"></i>자원</span>' : ''}${gaps.length ? '<span><i class="dr-lg-f"></i>빈 시간</span>' : ''}</div></div>`;
+    const iso = `${d8.slice(0, 4)}-${d8.slice(4, 6)}-${d8.slice(6)}`;
+    const pickDay = typeof dateField === 'function' ? dateField('hmRailDate', iso, '볼 날', {cls: 'dr-date'}) : `<b class="dr-day">${esc(dl)}</b>`;
+    const nav = `<div class="dr-top"><div class="dr-nav" role="group" aria-label="볼 날 고르기"><button type="button" class="dr-nb" data-act="homeRailDay" data-v="-1" aria-label="전날 보기"${off > -HOME_RAIL_SPAN ? '' : ' disabled'}>‹</button>${pickDay}<button type="button" class="dr-nb" data-act="homeRailDay" data-v="1" aria-label="다음 날 보기"${off < HOME_RAIL_SPAN ? '' : ' disabled'}>›</button><span class="dr-rel${today ? ' on' : ''}" aria-live="polite">${esc(dayName)}</span>${off ? '<button type="button" class="hm-link dr-back" data-act="homeRailDay" data-v="0">오늘로</button>' : ''}</div><div class="dr-lg" aria-hidden="true"><span><i class="dr-lg-e"></i>일정</span><span><i class="dr-lg-a"></i>부재·시간외</span>${lanes.some(x => x.k === 'r') ? '<span><i class="dr-lg-c"></i>자원</span>' : ''}${gaps.length ? '<span><i class="dr-lg-f"></i>빈 시간</span>' : ''}</div></div>`;
     const notes = [];
     if (r.allDay.length) notes.push(`<span class="dr-allday"><i aria-hidden="true"></i>종일 <b>${esc(r.allDay.slice(0, 2).join(', '))}</b>${r.allDay.length > 2 ? ` 외 ${r.allDay.length - 2}건` : ''}</span>`);
     if (today) {
@@ -237,7 +252,9 @@
       if (!d.otUnknown && (!restDay || overtime.length) && r.leftMin) notes.push(`<span>${useOtEnd ? '승인 시간외 종료' : '기본 근무 종료'}까지 <b>${homeDur(r.leftMin)}</b>${useOtEnd ? ` (예정 ${esc(String(Math.floor(end / 60) % 24).padStart(2, '0') + ':' + String(end % 60).padStart(2, '0'))}${end >= 1440 ? ' 다음 날' : ''})` : ` (${wh.end} 기준)`}</span>`);
       if (d.otUnknown) notes.push('<span>시간외 신청 확인 중 또는 조회 불가</span>');
     } else {
-      if (v.unknown) notes.push('<span>이 날의 그룹웨어 일정은 아직 읽지 않았습니다</span>');
+      if (v.loading) notes.push('<span>이 날의 그룹웨어 일정을 불러오는 중입니다</span>');
+      else if (v.loadErr) notes.push(`<span>${esc(v.loadErr)}</span>`);
+      else if (v.unknown) notes.push('<span>이 날의 그룹웨어 일정은 아직 읽지 않았습니다</span>');
       else if (!r.blocks.length && !r.allDay.length) notes.push('<span>시간이 정해진 일정이 없습니다</span>');
       if (restDay) notes.push(`<span>${di.weekend ? '주말입니다' : `그룹웨어 휴일 기록: ${esc(di.holiday)}`}</span>`);
       if (v.teamUnknown) notes.push('<span>부서 자리 비움은 아직 확인하지 못했습니다</span>');
@@ -248,7 +265,7 @@
     const free = gaps.length ? `<div class="dr-free"><span class="dr-free-k">${today ? '남은 빈 시간' : '빈 시간'}</span>${gaps.slice(0, 3).map((g, i) => `<button type="button" class="dr-fc${sel === 'g.' + i ? ' on' : ''}" data-act="homeRailSel" data-v="g.${i}" aria-pressed="${sel === 'g.' + i}">${esc(g.from)}~${esc(g.to)}</button>`).join('')}${gaps.length > 3 ? `<span class="dr-free-m">외 ${gaps.length - 3}곳</span>` : ''}</div>` : restDay || (today && nowMin >= wh.endMin) ? '' : '<div class="dr-free"><span class="dr-free-k">빈 시간</span><span class="dr-free-m">근무 시간 안에 30분 넘게 빈 곳이 없습니다</span></div>';
     const tl = !today && typeof R.homeTimelineCompact === 'function' ? R.homeTimelineCompact(v.timeline, 5) : null;
     const list = tl && tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(x => `<li class="hm-tl-${esc(x.kind)}"><span class="hm-tl-t">${x.allDay ? '종일' : esc(x.from) + (x.to ? '~' + esc(x.to) : '')}</span><span class="hm-tl-l">${esc(x.label)}</span></li>`).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건</div>` : ''}` : '';
-    const over = `<div class="dr-over" aria-hidden="true">${today ? `<i class="dr-veil" id="drPast" style="width:${r.now.left}%"></i>` : ''}${band ? `<i class="dr-band" style="left:${P(band[0])}%;width:${Math.max(0.6, +(P(band[1]) - P(band[0])).toFixed(2))}%"></i>` : ''}${today && r.now.inRange ? `<div class="dr-now${r.now.edge ? ' dr-edge-' + r.now.edge : ''}" id="drNow" style="left:${r.now.left}%"><b>${esc(r.now.label)}</b></div>` : ''}<div class="dr-hover" id="drHover" hidden><b></b></div></div>`;
+    const over = `<div class="dr-over" aria-hidden="true">${today ? `<i class="dr-veil" id="drPast" style="width:${r.now.left}%"></i>` : ''}${band ? `<i class="dr-band" style="left:${P(band[0])}%;width:${Math.max(0.6, +(P(band[1]) - P(band[0])).toFixed(2))}%"></i>` : ''}${today && r.now.inRange ? `<div class="dr-now${r.now.edge ? ' dr-edge-' + r.now.edge : ''}" id="drNow" style="left:${r.now.left}%"><b><span class="dr-hm">${esc(r.now.label)}</span><span class="dr-ss"></span></b></div>` : ''}<div class="dr-hover" id="drHover" hidden><b></b></div></div>`;
     return `<div class="dr dr2" id="dayRail" role="group" aria-label="${esc(`${dayName} ${dl} 시간표 (${startH}시부터 ${endH}시)`)}" data-sh="${startH}" data-eh="${endH}" style="--hrs:${endH - startH}">${nav}<div class="dr-body"><div class="dr-lanes">${lanes.map(laneHtml).join('')}</div>${over}<div class="dr-ticks" aria-hidden="true">${r.ticks.map((t, ti, all) => `<span class="dr-tick${t.h % 2 && ti && ti < all.length - 1 ? ' dr-odd' : ''}" style="left:${t.left}%">${t.h}</span>`).join('')}</div></div>${pick}${free}${notes.length ? `<div class="dr-note">${notes.join('')}</div>` : ''}${list}</div>`;
   }
   // 고른 칸만 바뀌면 하루 띠만 다시 그리고, 누른 단추로 초점을 돌려준다(홈 전체를 다시 그리지 않는다).
@@ -277,18 +294,25 @@
     homeRailSt.sel = gi >= 0 ? 'g.' + gi : 't.' + m;
     homeRailPaint('homeRailSel', '');
   };
-  HOME_ACTS.homeRailDay = (el, v) => {
-    const n = Number(v);
-    homeRailSt.off = n === 0 ? 0 : Math.min(Math.max(0, homeRailOff() + (n < 0 ? -1 : 1)), homeRailMax());
+  // 볼 날 바꾸기(‹ › 단추·날짜 고르기 공용). 그 달의 직원 근태와 그룹웨어 일정을 읽기 시작하고 띠만 다시 그린다.
+  function homeRailGo(off, focusV) {
+    homeRailSt.off = Math.min(Math.max(-HOME_RAIL_SPAN, off | 0), HOME_RAIL_SPAN);
     homeRailSt.sel = '';
     const d8 = homeD8(R.kstNow(new Date()).date.replace(/-/g, ''), homeRailSt.off);
     try { if (typeof ensureTeam === 'function') ensureTeam(d8.slice(0, 6)); } catch (err) { logError('home.rail', err.message); }
-    if (typeof homePartialRefresh === 'function' && homePartialRefresh()) {
+    if (typeof homePartialRefresh === 'function' && homePartialRefresh() && focusV !== undefined) {
       const nbs = [...root.querySelectorAll('#dayRail [data-act="homeRailDay"]')].filter(b => !b.disabled);
-      const nb = nbs.find(b => b.dataset.v === String(v)) || nbs[0];
+      const nb = nbs.find(b => b.dataset.v === String(focusV)) || nbs[0];
       if (nb) nb.focus({preventScroll: true});
     }
-  };
+  }
+  HOME_ACTS.homeRailDay = (el, v) => { const n = Number(v); homeRailGo(n === 0 ? 0 : homeRailOff() + (n < 0 ? -1 : 1), v); };
+  // 날짜 고르기(core/date-picker.js)가 숨은 칸 #hmRailDate에 값을 넣고 change를 보낸다. home/home-rail.js가 받아 여기로 넘긴다.
+  function homeRailPickDate(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) return;
+    const t0 = Date.parse(R.kstNow(new Date()).date + 'T00:00:00Z'), t1 = Date.parse(iso + 'T00:00:00Z');
+    if (Number.isFinite(t1)) homeRailGo(Math.round((t1 - t0) / 86400000));
+  }
   HOME_ACTS.homeRailCal = (el, v) => {
     if (typeof calendarResetOffset === 'function') calendarResetOffset();
     const t8 = R.kstNow(new Date()).date.replace(/-/g, '');

@@ -41,3 +41,8 @@
     const all = [...rail.querySelectorAll('.dr-b')], i = all.indexOf(t), n = all[i + (e.key === 'ArrowLeft' ? -1 : 1)];
     if (n) { e.preventDefault(); n.focus(); }
   });
+  // v1.84 날짜 고르기: 하루 띠의 날짜 단추(#hmRailDate)에서 고른 날로 넘긴다.
+  root.addEventListener('change', e => {
+    const t = e.composedPath()[0];
+    if (t && t.id === 'hmRailDate' && typeof homeRailPickDate === 'function') homeRailPickDate(t.value);
+  });

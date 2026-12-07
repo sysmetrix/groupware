@@ -13,7 +13,7 @@ function setup(events = [], extra = {}) {
   const S = {mailSearch: {seq: 0}, a: {failed: [], approval: {lists: {submitted: {docs: []}}}}, raw: {data: {schedule: {start: '20261116', end: '20261122', events, holidays: []}}, status: {}}, team: {202611: {busy: false, cal: {byDate: {}, depts: []}}}, homeRes: {day: '20261116', items: [], busy: false, partial: false}, ...extra};
   const c = {S, Date, currentKey: 'u1', fmtDays: x => String(x) + '일', ensureTeam() {}, homeResEnsure() {}, logError() {}, mineVisible: () => [], visibleActions: () => [], isMine: () => true, stateOf: x => x.state, esc: x => String(x).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[ch]), STATE_NAME: {}, $: () => null,
     R: {...model, kstNow: () => ({date: '2026-11-16'}), teamHomeSummary: () => ({leave: [], trip: []})}, go: v => { S.view = v; }};
-  vm.runInNewContext(home + '\nthis.acts = HOME_ACTS;', c);
+  vm.runInNewContext(home + '\nthis.acts = HOME_ACTS; this.homeRailPickDate = homeRailPickDate;', c);
   return c;
 }
 
@@ -70,7 +70,7 @@ test('칸·빈 시간을 고르면 자세히와 다음 동작이 붙고, 다시 
   const d = c.homeData();
   c.acts.homeRailDay(null, '1');
   let h = c.homeDashHtml(d);
-  assert.match(h, /내일 <span>11\/17\(화\)<\/span>/);
+  assert.match(h, /class="dr-rel"[^>]*>내일</);
   assert.match(h, /data-v="g\.0" aria-pressed="false">09:00~10:00</);
   assert.match(h, /<span class="hm-tl-l">주간 회의<\/span>/, '다른 날 목록은 띠 안에서 보인다');
   assert.match(h, /자원 예약은 오늘만 보여 드립니다/);
@@ -85,16 +85,29 @@ test('칸·빈 시간을 고르면 자세히와 다음 동작이 붙고, 다시 
   c.acts.homeRailSel(null, 'g.1');
   assert.doesNotMatch(c.homeDashHtml(d), /class="dr-pick"/);
   c.acts.homeRailDay(null, '0');
-  assert.match(c.homeDashHtml(d), /오늘 <span>11\/16\(월\)<\/span>/);
+  assert.match(c.homeDashHtml(d), /class="dr-rel on"[^>]*>오늘</);
 });
 
-test('일정 범위 밖으로는 넘기지 않고, 그룹웨어 글자는 이스케이프한다', () => {
+test('읽어 둔 범위 밖(지난날·먼 날)도 넘겨 보고, 그 달 일정을 따로 읽는다. 그룹웨어 글자는 이스케이프한다', async () => {
   const c = setup([{start: '202611161000', end: '202611161100', title: '<b>회의</b>', allDay: false}]);
+  const asked = [];
+  c.GW = {scheduleRange: async q => { asked.push(q); return {events: [{start: '202610201400', end: '202610201500', title: '지난 회의', allDay: false}], holidays: []}; }};
   const d = c.homeData();
-  for (let i = 0; i < 9; i++) c.acts.homeRailDay(null, '1');
-  const h = c.homeDashHtml(d);
-  assert.match(h, /6일 뒤 <span>11\/22\(일\)<\/span>/);
-  assert.match(h, /data-v="1" aria-label="다음 날 보기" disabled/);
+  c.acts.homeRailDay(null, '-1');
+  let h = c.homeDashHtml(d);
+  assert.match(h, /class="dr-rel"[^>]*>어제</);
+  assert.doesNotMatch(h, /data-v="-1" aria-label="전날 보기" disabled/);
+  assert.match(h, /불러오는 중/);
+  assert.equal(JSON.stringify(asked), JSON.stringify([{from: '20261101', to: '20261130'}]));
+  for (let i = 0; i < 26; i++) c.acts.homeRailDay(null, '-1');
+  c.homeDashHtml(d);
+  await new Promise(r => setTimeout(r, 0));
+  h = c.homeDashHtml(d);
+  assert.match(h, /27일 전/);
+  assert.match(h, /data-tip="14:00~15:00 지난 회의"/);
+  assert.doesNotMatch(h, /남은 빈 시간|class="dr-gap/, '지난날에는 빈 시간을 보이지 않는다');
+  c.homeRailPickDate('2026-11-16');
+  assert.match(c.homeDashHtml(d), /class="dr-rel on"[^>]*>오늘</);
   c.acts.homeRailDay(null, '0');
   const t = c.homeDashHtml(d);
   assert.doesNotMatch(t, /<b>회의<\/b>/);
