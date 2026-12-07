@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {POLICY_TOPICS, policyCustomTopic, policyTopic, policyKeyClean, policyKeyMask, policyLawParse, policyBillsParse, policyMerge, policyMonths, policyMonthly, policyRise, policyRecentCount, policyRegionRows, policyPopRows, policyPopChange, policyLawUrl, policyBillUrl, policyFresh, policyBriefText, policyDateText} from '../src/live/policy-model.mjs';
+import {POLICY_TOPICS, policyCustomTopic, policyTopic, policyKeyClean, policyKeyMask, policyLawParse, policyBillsParse, policyMerge, policyMonths, policyMonthly, policyRise, policyRecentCount, policyRegionRows, POLICY_AGES, policyAgeSum, policyPopLegal, policyOdMonths, policyPopChange, policyLawUrl, policyBillUrl, policyFresh, policyBriefText, policyDateText} from '../src/live/policy-model.mjs';
 
 // 아래 응답은 형식만 실제와 같고 내용은 지어낸 것이다.
 const ORDIN_XML = `<?xml version="1.0" encoding="UTF-8"?><OrdinSearch><target>ordin</target><totalCnt>3</totalCnt><resultCode>00</resultCode><resultMsg>success</resultMsg>
@@ -75,15 +75,31 @@ test('최근 n일 건수, 지자체 거르기', () => {
   assert.deepEqual(policyRegionRows([{org: '경기도 부천시'}, {org: '경기도 가나시'}], 'bucheon').length, 1);
 });
 
-test('인구: 시 합계 행만, 경기도는 구 행을 빼고 더하기', () => {
-  const it = (ym, sgg, tot, m10, f10) => ({statsYm: ym, ctpvNm: '경기도', sggNm: sgg, totNmprCnt: String(tot), male10AgeNmprCnt: String(m10), feml10AgeNmprCnt: String(f10), male20AgeNmprCnt: '1', feml20AgeNmprCnt: '1', male30AgeNmprCnt: '0', feml30AgeNmprCnt: '0'});
-  const items = [it('202510', '가나시', 1000, 50, 50), it('202510', '가나시 동구', 600, 30, 30), it('202510', '다라군', 200, 10, 10), it('202511', '가나시', 990, 49, 49), it('202511', '다라군', 210, 10, 11)];
-  assert.deepEqual(policyPopRows(items, '가나시'), [{ym: '202510', total: 1000, a10: 100, a20: 2, a30: 0}, {ym: '202511', total: 990, a10: 98, a20: 2, a30: 0}]);
-  assert.equal(policyPopRows(items, '경기도')[0].total, 1200);
+test('인구: 청소년 9~24세·청년 19~34세를 1세 단위로 더하고, 행정기관코드 앞자리로 지역 합계', () => {
+  assert.deepEqual(POLICY_AGES, {youth: [9, 24], young: [19, 34]});
+  // 지어낸 행: 나이마다 남 1·여 2명
+  const row = (code, ym, extra = {}) => { const r = {행정기관코드: code, 기준연월: ym, 계: 0}; for (let a = 0; a <= 110; a++) { r[a + '세남자'] = 1; r[a + '세여자'] = 2; } r.계 = 333; return Object.assign(r, extra); };
+  assert.equal(policyAgeSum(row('1', '2026-11'), 9, 24), 16 * 3);
+  assert.equal(policyAgeSum(row('1', '2026-11'), 19, 34), 16 * 3);
+  assert.equal(policyAgeSum({'9세남자': '5'}, 9, 9), 5);
+  const rows = [row('4111051000', '2026-11'), row('4119052000', '2026-11'), row('4119053000', '2026-11', {'9세남자': 11}), row('4121051000', '2026-11')];
+  assert.deepEqual(policyPopLegal(rows, '4119'), {ym: '202611', total: 666, youth: 96 + 10, young: 96, dongs: 2});
+  assert.equal(policyPopLegal(rows, '9999'), null);
   assert.equal(policyMonths('202511', 13)[0], '202411'); // 1년 전 같은 달
-  const c = policyPopChange(policyPopRows(items, '가나시'), 'a10');
-  assert.equal(c.diff, -2);
-  assert.equal(policyPopChange([], 'a10'), null);
+  const c = policyPopChange([{ym: '202511', youth: 100}, {ym: '202611', youth: 98}], 'youth');
+  assert.equal(c.diff, -2); assert.equal(c.from, '202511');
+  assert.equal(policyPopChange([], 'youth'), null);
+});
+
+test('자동변환 API 명세에서 달별 주소 찾기(요약 끝 기준일)', () => {
+  const doc = {paths: {
+    '/15097972/v1/uddi:bbb-2': {get: {summary: '예시_인구수_20261130'}},
+    '/15097972/v1/uddi:aaa-1': {get: {summary: '예시_인구수_20251130'}},
+    '/15097972/v1/uddi:ccc-3': {get: {summary: '날짜 없음'}},
+    '/javascript:alert(1)': {get: {summary: '예시_20240131'}},
+  }};
+  assert.deepEqual(policyOdMonths(doc), [{ym: '202511', path: '/15097972/v1/uddi:aaa-1'}, {ym: '202611', path: '/15097972/v1/uddi:bbb-2'}]);
+  assert.deepEqual(policyOdMonths(null), []);
 });
 
 test('바로가기 주소는 고정 주소 + 인코딩, 캐시 신선도, 날짜 글자', () => {
