@@ -5,7 +5,9 @@
 //  - 열린국회정보 의원 발의 법률안(open.assembly.go.kr nzmimeepazxkubdpn): JSON. 키 없이는 건수와 최근 5건만 온다.
 //  - 법제처 국가법령정보 공유서비스(apis.data.go.kr/1170000/law): XML. data.go.kr 판은 sort·공포일 범위·지자체 변수를 무시하고
 //    이름 검색어만 받는다. 그래서 지자체는 검색어 앞에 붙이고("부천시 청소년"), 날짜 정렬·월별 묶음은 여기서 한다. 목록은 현행본만이다.
-//  - 행정안전부 성/연령별 주민등록 인구(apis.data.go.kr/1741000/admmSexdAgePpltn): JSON. 한 번에 3개월까지, 한 달에 6~8초로 느리다.
+//  - 행정안전부 지역별(행정동) 성별 연령별 주민등록 인구수(data.go.kr 15097972, api.odcloud.kr 자동변환 API): 행정동 행마다 0세~110세 1세 단위 남녀 인구.
+//    달마다 따로인 주소(uddi)는 명세(infuser.odcloud.kr/oas/docs)의 요약 '_YYYYMMDD'로 찾는다. 조건 거르기가 없고 한 번에 1,000행까지라,
+//    행정기관코드 오름차순인 점을 써서 부천시(4119) 행이 든 쪽만 찾아 받는다. 청소년 9~24세(청소년기본법)·청년 19~34세(청년기본법).
 // 실제 기관·사람 자료는 저장소에 넣지 않는다. 시험의 예시는 지어낸 것이다.
 
 export const POLICY_TOPICS = [
@@ -134,20 +136,31 @@ export function policyRegionRows(rows, region) {
   return (rows || []).filter(x => region === 'gyeonggi' ? String(x.org || '').trim() === '경기도' : String(x.org || '').includes(r.prefix));
 }
 
-// 인구 응답(시군구 행, 여러 달) → 달별 {ym, total, a10, a20, a30}. sgg: '부천시' 같은 시 이름(구 행은 빼고 시 합계 행만).
-// sgg 가 '경기도' 면 구 행(이름에 띄어쓰기)이 아닌 시·군 행을 더한다.
-export function policyPopRows(items, sgg) {
-  const by = new Map();
-  for (const i of items || []) {
-    const name = String(i.sggNm || '').trim(), ym = String(i.statsYm || '');
-    if (!/^\d{6}$/.test(ym) || !name) continue;
-    if (sgg === '경기도' ? (String(i.ctpvNm || '') !== '경기도' || /\s/.test(name)) : name !== sgg) continue;
-    const n = k => (Number(i['male' + k + 'AgeNmprCnt']) || 0) + (Number(i['feml' + k + 'AgeNmprCnt']) || 0);
-    const o = by.get(ym) || {ym, total: 0, a10: 0, a20: 0, a30: 0};
-    o.total += Number(i.totNmprCnt) || 0; o.a10 += n(10); o.a20 += n(20); o.a30 += n(30);
-    by.set(ym, o);
+// 법정 연령: 청소년기본법 제3조(9세 이상 24세 이하), 청년기본법 제3조(19세 이상 34세 이하).
+export const POLICY_AGES = {youth: [9, 24], young: [19, 34]};
+// 한 행(행정동)의 from~to세 남녀 합.
+export function policyAgeSum(row, from, to) {
+  let n = 0;
+  for (let a = from; a <= to; a++) n += (Number(row && row[a + '세남자']) || 0) + (Number(row && row[a + '세여자']) || 0);
+  return n;
+}
+// 행정동 행 → 한 지역(행정기관코드 앞자리) 합계 {ym, total, youth, young, dongs}. 해당 행이 없으면 null.
+export function policyPopLegal(rows, codePrefix) {
+  const mine = (rows || []).filter(r => String(r && r['행정기관코드'] || '').startsWith(codePrefix));
+  if (!mine.length) return null;
+  const ym = String(mine[0]['기준연월'] || '').replace(/\D/g, '').slice(0, 6);
+  const o = {ym, total: 0, youth: 0, young: 0, dongs: mine.length};
+  for (const r of mine) { o.total += Number(r['계']) || 0; o.youth += policyAgeSum(r, ...POLICY_AGES.youth); o.young += policyAgeSum(r, ...POLICY_AGES.young); }
+  return o;
+}
+// 자동변환 API 명세 → 달별 주소 [{ym, path}] (오래된 달 먼저). 요약 끝의 _YYYYMMDD(기준일)로 달을 정한다.
+export function policyOdMonths(doc) {
+  const out = new Map();
+  for (const [path, v] of Object.entries((doc && doc.paths) || {})) {
+    const m = String((v && v.get && v.get.summary) || '').match(/_(\d{6})\d{2}\s*$/);
+    if (m && /^\/\d+\/v\d+\/uddi:[\w-]+$/.test(path)) out.set(m[1], path);
   }
-  return [...by.values()].sort((a, b) => a.ym.localeCompare(b.ym));
+  return [...out.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([ym, path]) => ({ym, path}));
 }
 // 처음 달 대비 끝 달 변화.
 export function policyPopChange(rows, key) {
