@@ -41,14 +41,19 @@
     const p = R.leaveRequestPreview({kind: st.kind, start: st.s, end: st.e, ledger, holidays: hol, fresh});
     const days = n => fmtDays(n / 480);
     const stamp = new Date(raw?.collectedAt);
-    const source = p.balance !== null && Number.isFinite(+stamp) ? ` · ${R.kstNow(stamp).date} ${hhmm(stamp)} 조회` : '';
+    const balances = String(ledger?.year) === year ? ledger.balances : null;
+    const source = balances && Number.isFinite(+stamp) ? ` · ${R.kstNow(stamp).date} ${hhmm(stamp)} 조회` : '';
+    const overview = [['basic', '기본연차'], ['reward', '보상휴가'], ['change', '대체휴가']].map(([key, label]) => {
+      const active = key === p.key, value = balances?.[key];
+      return `<div${active ? ' class="att-leave-current"' : ''}><dt>${esc(label)}${active ? '<span class="vh"> (선택한 휴가의 차감 항목)</span>' : ''}</dt><dd>${esc(Number.isFinite(value) ? fmtDays(value) : '확인 필요')}</dd></div>`;
+    }).join('');
     const state = leave.state === 'loading' ? '원장을 새로 조회 중입니다.' : leave.state === 'error' ? (p.balance === null ? '원장을 조회하지 못했습니다.' : '새로 조회하지 못해 이전 잔여를 표시합니다.') : p.balance === null && p.issue !== 'year' ? `${year}년 원장 잔여를 확인하지 못했습니다.` : '';
     const issues = {dates: '신청 날짜를 확인해 주세요.', year: '연도가 다른 기간은 나누어 확인해 주세요.', holidays: hol === false ? '휴일을 확인하지 못해 차감을 계산하지 않았습니다.' : '휴일을 확인 중입니다.', noWorkdays: '선택한 기간에 근무일이 없습니다.', time: '시작·종료 시각을 확인해 주세요.', hours: '09:00~18:00 밖의 차감은 그룹웨어에서 확인해 주세요.', lunch: '점심시간만 선택했습니다.', reward: '보상휴가의 신청일수는 그룹웨어 신청서에서 확인해 주세요.'};
     const pending = p.pending > 0 ? `결재 중 ${days(p.pending)}은 유형별 잔여에 반영되지 않아 신청 후 잔여를 확정할 수 없습니다.` : p.balance !== null && p.pending === null ? '결재 중 차감 여부를 확인하지 못했습니다.' : '';
     const shortage = fresh && p.deduction !== null && p.balance !== null && p.deduction > p.balance;
     const notes = [state, issues[p.issue], pending, shortage ? `${days(p.deduction - p.balance)} ${p.pending > 0 ? '이상 ' : ''}부족합니다.` : '', p.deduction !== null ? '주말·휴일 제외 · 1일 8시간 · 최종 차감은 그룹웨어 기준' : ''].filter(Boolean).join(' ');
     const after = p.after === null || shortage ? '확인 필요' : days(p.after);
-    return `<b>${esc(p.label || '휴가')} 잔여</b>${source ? `<span class="muted">${esc(source)}</span>` : ''}<dl><div><dt>신청 전</dt><dd>${esc(p.balance === null ? '확인 필요' : days(p.balance))}</dd></div><div><dt>예상 차감</dt><dd>${esc(p.deduction === null ? '확인 필요' : days(p.deduction))}</dd></div><div><dt>신청 후 예상</dt><dd>${esc(shortage ? '잔여 부족' : after)}</dd></div></dl>${notes ? `<div class="muted">${esc(notes)}</div>` : ''}`;
+    return `<b>유형별 휴가 잔여</b>${source ? `<span class="muted">${esc(source)}</span>` : ''}<dl aria-label="유형별 남은 휴가">${overview}</dl><div class="att-leave-impact"><b>${esc(p.label || '휴가')}에서 차감</b><span>예상 차감 <strong>${esc(p.deduction === null ? '확인 필요' : days(p.deduction))}</strong></span><span>신청 후 예상 <strong>${esc(shortage ? '잔여 부족' : after)}</strong></span></div>${notes ? `<div class="muted">${esc(notes)}</div>` : ''}`;
   }
 
   function attReadBinder() {
