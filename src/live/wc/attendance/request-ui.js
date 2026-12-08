@@ -48,10 +48,10 @@
       return `<div${active ? ' class="att-leave-current"' : ''}><dt>${esc(label)}${active ? '<span class="vh"> (선택한 휴가의 차감 항목)</span>' : ''}</dt><dd>${esc(Number.isFinite(value) ? fmtDays(value) : '확인 필요')}</dd></div>`;
     }).join('');
     const state = leave.state === 'loading' ? '원장을 새로 조회 중입니다.' : leave.state === 'error' ? (p.balance === null ? '원장을 조회하지 못했습니다.' : '새로 조회하지 못해 이전 잔여를 표시합니다.') : p.balance === null && p.issue !== 'year' ? `${year}년 원장 잔여를 확인하지 못했습니다.` : '';
-    const issues = {dates: '신청 날짜를 확인해 주세요.', year: '연도가 다른 기간은 나누어 확인해 주세요.', holidays: hol === false ? '휴일을 확인하지 못해 차감을 계산하지 않았습니다.' : '휴일을 확인 중입니다.', noWorkdays: '선택한 기간에 근무일이 없습니다.', time: '시작·종료 시각을 확인해 주세요.', hours: '09:00~18:00 밖의 차감은 그룹웨어에서 확인해 주세요.', lunch: '점심시간만 선택했습니다.', reward: '보상휴가의 신청일수는 그룹웨어 신청서에서 확인해 주세요.'};
+    const issues = {dates: '신청 날짜를 확인해 주세요.', year: '연도가 다른 기간은 나누어 확인해 주세요.', holidays: hol === false ? '휴일을 확인하지 못해 차감을 계산하지 않았습니다.' : '휴일을 확인 중입니다.', noWorkdays: '선택한 기간에 근무일이 없습니다.', time: '시작·종료 시각을 확인해 주세요.', hours: '09:00~18:00 밖의 차감은 그룹웨어에서 확인해 주세요.', lunch: '점심시간만 선택했습니다.'};
     const pending = p.pending > 0 ? `결재 중 ${days(p.pending)}은 유형별 잔여에 반영되지 않아 신청 후 잔여를 확정할 수 없습니다.` : p.balance !== null && p.pending === null ? '결재 중 차감 여부를 확인하지 못했습니다.' : '';
     const shortage = fresh && p.deduction !== null && p.balance !== null && p.deduction > p.balance;
-    const notes = [state, issues[p.issue], pending, shortage ? `${days(p.deduction - p.balance)} ${p.pending > 0 ? '이상 ' : ''}부족합니다.` : '', p.deduction !== null ? '주말·휴일 제외 · 1일 8시간 · 최종 차감은 그룹웨어 기준' : ''].filter(Boolean).join(' ');
+    const notes = [state, issues[p.issue], pending, shortage ? `${days(p.deduction - p.balance)} ${p.pending > 0 ? '이상 ' : ''}부족합니다.` : '', p.deduction !== null ? (st.kind === '보상휴가' ? '주말·휴일·점심시간 제외 · 최종 차감은 그룹웨어 기준' : '주말·휴일 제외 · 1일 8시간 · 최종 차감은 그룹웨어 기준') : ''].filter(Boolean).join(' ');
     const after = p.after === null || shortage ? '확인 필요' : days(p.after);
     return `<b>유형별 휴가 잔여</b>${source ? `<span class="muted">${esc(source)}</span>` : ''}<dl aria-label="유형별 남은 휴가">${overview}</dl><div class="att-leave-impact"><b>${esc(p.label || '휴가')}에서 차감</b><span>예상 차감 <strong>${esc(p.deduction === null ? '확인 필요' : days(p.deduction))}</strong></span><span>신청 후 예상 <strong>${esc(shortage ? '잔여 부족' : after)}</strong></span></div>${notes ? `<div class="muted">${esc(notes)}</div>` : ''}`;
   }
@@ -70,8 +70,8 @@
     const m = String(hm || '').match(/^(\d{2}):(\d{2})$/);
     return m ? Number(m[1]) * 60 + Number(m[2]) : null;
   }
-  function attFromMin(total) {
-    const clamped = Math.max(0, Math.min(23 * 60 + 50, Math.round(total / 10) * 10));
+  function attFromMin(total, step = 10) {
+    const clamped = Math.max(0, Math.min(1440 - step, Math.round(total / step) * step));
     return String(Math.floor(clamped / 60)).padStart(2, '0') + ':' + String(clamped % 60).padStart(2, '0');
   }
   function attShiftIso(iso, deltaDays) {
@@ -107,6 +107,10 @@
         {label: '오후 14~18', s: '14:00', e: '18:00'},
       ];
     }
+    if (type === 'leave' && kind === '보상휴가') return [
+      {label: '30분', s: '17:30', e: '18:00'}, {label: '1시간', s: '17:00', e: '18:00'},
+      {label: '종일 09~18', s: '09:00', e: '18:00'},
+    ];
     if (type === 'leave' && kind === '외출') {
       return [
         {label: '+1시간', rel: 60},
@@ -185,22 +189,23 @@
     const eHm = fixed ? te : (st.e ? String(st.e).slice(11, 16) : '');
     const days = attDayCount(d1, d2);
     const datePart = d1 ? (d2 && d2 !== d1 ? `${attShortDate(d1)} ~ ${attShortDate(d2)} (${days}일)` : attShortDate(d1)) : '날짜 미선택';
-    const timePart = fixed ? `${ts}~${te}` : (eHm ? `${sHm}~${eHm}${attDurText(sHm, eHm) ? ' · ' + attDurText(sHm, eHm) : ''}` : (st.type === 'overtime' ? `${sHm} ~ 태깅 기준` : sHm));
+    const duration = st.kind === '보상휴가' ? '' : attDurText(sHm, eHm);
+    const timePart = fixed ? `${ts}~${te}` : (eHm ? `${sHm}~${eHm}${duration ? ' · ' + duration : ''}` : (st.type === 'overtime' ? `${sHm} ~ 태깅 기준` : sHm));
     const kindLabel = st.type === 'overtime' ? `${st.kind}(${st.pay})` : st.kind;
     return `${kindLabel} · ${datePart} · ${timePart}`;
   }
 
   // 2단 시/분 퀵 피커 팝오버 HTML
-  function attTimePickerPopover(which, curHm, showEarly) {
+  function attTimePickerPopover(which, curHm, showEarly, reward = false) {
     const curH = /^\d{2}:\d{2}$/.test(curHm || '') ? curHm.slice(0, 2) : '09';
     const curM = /^\d{2}:\d{2}$/.test(curHm || '') ? curHm.slice(3, 5) : '00';
     const hours = showEarly ? Array.from({length: 24}, (_, i) => String(i).padStart(2, '0')) : Array.from({length: 18}, (_, i) => String(i + 6).padStart(2, '0'));
-    const mins = ['00', '10', '20', '30', '40', '50'];
+    const mins = Array.from({length: reward ? 12 : 6}, (_, i) => String(i * (reward ? 5 : 10)).padStart(2, '0'));
     const title = which === 's' ? '시작 시각' : '종료 시각';
     return `<div class="att-tp-pop" role="dialog" aria-label="${title} 선택" data-att-tp="${which}">`
       + `<div class="att-tp-head"><b>${title}</b><div class="att-tp-head-acts"><button type="button" class="att-tp-link" data-att-act="tpEarly">${showEarly ? '06~23시만' : '00~05시 포함'}</button><button type="button" class="att-tp-close" data-att-act="tpClose" aria-label="시각 선택 닫기">×</button></div></div>`
       + `<div class="att-tp-sec"><span class="att-tp-lbl">시</span><div class="att-tp-hours">${hours.map(h => `<button type="button" class="att-tp-cell${h === curH ? ' on' : ''}" data-att-act="tpHour" data-w="${which}" data-v="${h}" aria-pressed="${h === curH}">${h}시</button>`).join('')}</div></div>`
-      + `<div class="att-tp-sec"><span class="att-tp-lbl">분</span><div class="att-tp-mins">${mins.map(m => `<button type="button" class="att-tp-cell${m === curM ? ' on' : ''}" data-att-act="tpMin" data-w="${which}" data-v="${m}" aria-pressed="${m === curM}">:${m}</button>`).join('')}</div></div>`
+      + `<div class="att-tp-sec"><span class="att-tp-lbl">분</span><div class="att-tp-mins">${mins.map(m => `<button type="button" class="att-tp-cell${m === curM ? ' on' : ''}" data-att-act="tpMin" data-w="${which}" data-v="${m}" aria-pressed="${m === curM}">:${m}</button>`).join('')}${reward ? [-1, 1].map(n => `<button type="button" class="att-tp-cell" data-att-act="tpMinuteStep" data-w="${which}" data-v="${n}">${n > 0 ? '+' : ''}${n}분</button>`).join('') : ''}</div></div>`
       + `</div>`;
   }
 
@@ -234,7 +239,8 @@
     const td = typeof today === 'function' ? today() : R.kstNow(new Date()).date;
     const qChips = attDateQuickChips(td);
     const days = attDayCount(d1, d2);
-    const dur = attDurText(sHm, eHm);
+    const reward = st.kind === '보상휴가';
+    const dur = reward ? '' : attDurText(sHm, eHm);
 
     // 숨은 input: #att_s, #att_e (기존 read() 및 검증 로직 100% 호환)
     const hiddenInputs = `<input type="hidden" id="att_s" value="${esc(d1 ? d1 + 'T' + (sHm || '09:00') : '')}">`
@@ -267,9 +273,9 @@
       + `<button type="button" class="att-time-btn${ui.tp === 's' ? ' open' : ''}" data-att-act="tpToggle" data-w="s" aria-expanded="${ui.tp === 's'}" aria-label="시작 시각 ${esc(sHm)}">${ic('clock')}<span class="att-time-val">${esc(sHm || '09:00')}</span></button>`
       + `<span class="att-range-sep" aria-hidden="true">~</span>`
       + `<button type="button" class="att-time-btn${ui.tp === 'e' ? ' open' : ''}${endEmpty ? ' empty' : ''}" data-att-act="tpToggle" data-w="e" aria-expanded="${ui.tp === 'e'}" aria-label="종료 시각 ${esc(eHm || '태깅 기준')}">${ic('clock')}<span class="att-time-val">${esc(eHm || '태깅 기준')}</span></button>`
-      + `<div class="att-steppers" role="group" aria-label="종료 시각 30분 조절"><button type="button" class="att-step-btn" data-att-act="timeStep" data-v="-30" title="30분 줄이기" aria-label="종료 시각 30분 줄이기">-30분</button><button type="button" class="att-step-btn" data-att-act="timeStep" data-v="30" title="30분 늘리기" aria-label="종료 시각 30분 늘리기">+30분</button>${st.type === 'overtime' && eHm ? `<button type="button" class="att-step-btn ghost" data-att-act="timeClear" title="종료 시각 비우기">비움</button>` : ''}</div>`
+      + `<div class="att-steppers" role="group" aria-label="종료 시각 조절"><button type="button" class="att-step-btn" data-att-act="timeStep" data-v="-30" title="30분 줄이기" aria-label="종료 시각 30분 줄이기">-30분</button><button type="button" class="att-step-btn" data-att-act="timeStep" data-v="30" title="30분 늘리기" aria-label="종료 시각 30분 늘리기">+30분</button>${st.type === 'overtime' && eHm ? `<button type="button" class="att-step-btn ghost" data-att-act="timeClear" title="종료 시각 비우기">비움</button>` : ''}</div>`
       + `</div>`
-      + (ui.tp ? attTimePickerPopover(ui.tp, ui.tp === 's' ? sHm : (eHm || attFromMin((sMin || 540) + 60)), ui.tpEarly) : '')
+      + (ui.tp ? attTimePickerPopover(ui.tp, ui.tp === 's' ? sHm : (eHm || attFromMin((sMin || 540) + 60)), ui.tpEarly, reward) : '')
       + attTimelineHtml(sHm, eHm)
       + `</div>`;
 

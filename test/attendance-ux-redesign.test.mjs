@@ -39,6 +39,7 @@ test('시간 프리셋·소요시간·다일 판정 순수 함수가 유형별�
 
   assert.equal(api.attCanMultiDay('trip', '관내출장'), true);
   assert.equal(api.attCanMultiDay('leave', '연차'), true);
+  assert.equal(api.attCanMultiDay('leave', '보상휴가'), true);
   assert.equal(api.attCanMultiDay('leave', '오전반차'), false);
   assert.equal(api.attCanMultiDay('leave', '외출'), false);
   assert.equal(api.attCanMultiDay('overtime', '연장근무'), false);
@@ -62,6 +63,12 @@ test('고정 시간 휴가는 시간 선택기를 숨기고 고정 배지만 표
   assert.match(tripHtml, /att-tp-pop/);
   assert.equal((tripHtml.match(/data-att-act="tpHour"/g) || []).length, 18); // 기본 06~23시
   assert.equal((tripHtml.match(/data-att-act="tpMin"/g) || []).length, 6);   // 00~50분 10분 단위
+
+  const rewardHtml = api.attScheduleSectionHtml({type: 'leave', kind: '보상휴가', s: '2026-12-03T16:45', e: '2026-12-03T18:00'}, {tp: 's'}, false, '09:00', '10:00');
+  assert.match(rewardHtml, /시작 시각 16:45/);
+  assert.match(rewardHtml, /data-att-act="tpMin" data-w="s" data-v="45"/);
+  assert.match(rewardHtml, /data-att-act="tpMinuteStep" data-w="s" data-v="-1"/);
+  assert.equal(api.attFromMin(16 * 60 + 44, 1), '16:44');
 
   const earlyPop = api.attTimePickerPopover('s', '04:30', true);
   assert.equal((earlyPop.match(/data-att-act="tpHour"/g) || []).length, 24);

@@ -10,7 +10,7 @@ test('휴가 유형에 해당하는 원장만 분 단위로 비교한다', () =>
   for (const [kind, key, balance, deduction, after] of [
     ['연차', 'basic', 1110, 480, 630], ['오전반차', 'basic', 1110, 240, 870],
     ['오후반차', 'basic', 1110, 240, 870], ['대체휴가', 'change', 480, 480, 0],
-    ['보상휴가', 'reward', 75, null, null], ['오전반차(보상)', 'reward', 75, 240, -165],
+    ['보상휴가', 'reward', 75, 480, -405], ['오전반차(보상)', 'reward', 75, 240, -165],
     ['오후반차(보상)', 'reward', 75, 240, -165],
   ]) {
     const p = preview({kind});
@@ -31,6 +31,16 @@ test('외출과 조퇴는 점심시간을 빼고 분 단위로 계산한다', ()
   assert.equal(preview({kind: '외출', start: '2026-12-08T12:00', end: '2026-12-08T13:00'}).issue, 'lunch');
   assert.equal(preview({kind: '조퇴', end: '2026-12-08T18:10'}).issue, 'hours');
   assert.equal(preview({kind: '조퇴', end: '2026-12-07T18:10'}).issue, 'time');
+});
+
+test('보상휴가는 분 단위로 보상 잔여에서만 차감하며 여러 날은 근무일별 같은 시간으로 센다', () => {
+  const reward = (start, end, opt) => preview({kind: '보상휴가', start, end, ...opt});
+  const exact = reward('2026-12-08T16:45', '2026-12-08T18:00');
+  assert.deepEqual([exact.key, exact.deduction, exact.after], ['reward', 75, 0]);
+  assert.equal(reward('2026-12-08T16:44', '2026-12-08T18:00').after, -1);
+  assert.equal(reward('2026-12-08T11:45', '2026-12-08T13:15').deduction, 30);
+  assert.equal(reward('2026-12-08T12:15', '2026-12-08T12:45').issue, 'lunch');
+  assert.equal(reward('2026-12-24T10:00', '2026-12-28T17:01', {holidays: workHoursKrHolidays('20261224', '20261228')}).deduction, 722);
 });
 
 test('자료가 불확실하거나 신청 연도가 다르면 잔여를 확정하지 않는다', () => {
