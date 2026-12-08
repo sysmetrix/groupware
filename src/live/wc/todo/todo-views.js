@@ -247,6 +247,13 @@ ${list.length ? `<p class="muted">${personalTodoIncomplete() ? '확인된 ' : ''
     else { const t = todoFind(TD.sel); if (!t) return; const m = TD.edMeta || t.meta || {}; TD.edMeta = {...m, ln: (m.ln || []).filter((_, k) => k !== i)}; }
     TD.dirty = true; todoRefreshSections();
   };
+  // 연결한 문서를 새 탭으로 연다(같은 출처 주소만). 고치던 내용은 그대로 남는다.
+  HOME_ACTS.tdLinkTab = el => {
+    const t = TD.sel === 'new' ? TD.draft : todoFind(TD.sel);
+    const lm = (TD.sel !== 'new' && TD.edMeta) || (t && t.meta) || {}; const l = (lm.ln || [])[Number(el.dataset.i)];
+    if (l && l.u && typeof HOME_ACTS.tdMemoLinkTab === 'function') HOME_ACTS.tdMemoLinkTab({dataset: {url: l.u}});
+    else toast('이 항목은 열 수 있는 주소가 없습니다. 그룹웨어에서 찾아 주세요.');
+  };
   HOME_ACTS.tdLinkOpen = el => {
     const t = TD.sel === 'new' ? TD.draft : todoFind(TD.sel);
     const lm = (TD.sel !== 'new' && TD.edMeta) || (t && t.meta) || {}; const l = (lm.ln || [])[Number(el.dataset.i)]; if (!l) return;

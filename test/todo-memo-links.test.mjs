@@ -58,3 +58,10 @@ test('화면: 편집기와 읽기 전용에 바로 가기 칸이 있고, 처리�
   const inp = readFileSync(new URL('../src/live/wc/todo/todo-handlers.js', import.meta.url), 'utf8');
   assert.match(inp, /t\.id === 'tdeMemo' && !composing/);
 });
+test('연결한 문서 칸: 새 탭 버튼이 있고 처리기는 연결 주소를 같은 출처 검사로 연다', () => {
+  const ed = readFileSync(new URL('../src/live/wc/todo/editor.js', import.meta.url), 'utf8');
+  assert.match(ed, /data-act="tdLinkTab" data-i="\$\{i\}"/);
+  const views = readFileSync(new URL('../src/live/wc/todo/todo-views.js', import.meta.url), 'utf8');
+  const h = handlerOf('tdLinkTab', views);
+  assert.match(h, /HOME_ACTS\.tdMemoLinkTab\(\{dataset: \{url: l\.u\}\}\)/);
+});
