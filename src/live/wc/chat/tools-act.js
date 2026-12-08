@@ -4,7 +4,6 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
   const chatDow = iso => new Date(iso + 'T00:00:00Z').getUTCDay();
-  function chatBizDays(a, b) { let n = 0; for (let t = Date.parse(a + 'T00:00:00Z'), z = Date.parse(b + 'T00:00:00Z'); t <= z; t += 86400000) { const d = new Date(t).getUTCDay(); if (d !== 0 && d !== 6) n++; } return n; }
   const chatNeedDate = ex => ({ok: false, text: `어느 날짜인지 알려 주세요. 예) ${ex}`});
   // URL만으로 자동 기입의 성공을 판단하지 않는다. 확인된 결과가 없으면 성공으로 보고하지 않는다.
   const chatAttResult = (name, outcome) => {
@@ -33,15 +32,9 @@
       const kind = ['연차', '오전반차', '오후반차', '대체휴가', '보상휴가'].includes(a.kind) ? a.kind : '연차';
       const warn = chatDateWarn(iso, end);
       if (end && end < iso) return {ok: false, text: '종료일이 시작일보다 빠릅니다. 날짜를 다시 알려 주세요.'};
-      const lv = S.raw && S.raw.data && S.raw.data.leave;
-      if (kind === '연차') {
-        const basic = lv && chatModuleOk('leave') && lv.balances?.basic;
-        if (!Number.isFinite(basic) || lv.breakdown?.inApproval !== 0) warn.push('기본연차 잔여를 확정할 수 없어 신청서에서 확인해 주세요.');
-        else if (chatBizDays(iso, end || iso) > basic) warn.push(`남은 기본연차(${fmtDays(basic)})보다 많이 쓰는 신청입니다.`);
-      }
       const reason = String(a.reason || '').slice(0, 100);
-      return {ok: true, text: `${chatSpan(iso, end)} ${kind} 신청을 준비했습니다. 아직 아무것도 제출하지 않았습니다. 확인 카드 다음 화면에서 내용을 확인하고 기록물철을 고르면 신청완료와 결재 팝업 열기를 진행합니다. 최종 결재는 직접 하세요.`, cards: [{type: 'confirm', title: '휴가 신청서 준비', risk: 'low', rows: [['종류', kind], ['기간', chatSpan(iso, end)], ['사유', reason || '신청서에서 입력']], warn: warn.join(' '), confirmLabel: '신청서 열고 채우기', cancelLabel: '취소',
-        onConfirm: async () => { const outcome = await quickAttendanceApplication('leave', {date: iso, to: end, kind, reason, skipModal: true}); return chatAttResult('휴가 신청서', outcome); }}]};
+      return {ok: true, text: `${chatSpan(iso, end)} ${kind} 신청을 준비했습니다. 다음 화면에서 잔여를 확인하세요. 거기서 신청서 채우기를 누르면 신청완료 후 결재 팝업을 엽니다. 아직 제출하지 않았으며 최종 결재는 직접 하세요.`, cards: [{type: 'confirm', title: '휴가 신청서 준비', risk: 'low', rows: [['종류', kind], ['기간', chatSpan(iso, end)], ['사유', reason || '신청서에서 입력']], warn: warn.join(' '), confirmLabel: '잔여 확인하고 준비하기', cancelLabel: '취소',
+        onConfirm: async () => { const outcome = await quickAttendanceApplication('leave', {date: iso, to: end, kind, reason}); return chatAttResult('휴가 신청서', outcome); }}]};
     },
   });
 

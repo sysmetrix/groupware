@@ -78,14 +78,16 @@ test('attendance callbacks distinguish successful, partial, failed and cancelled
   }
 });
 
-test('연차 신청은 기본연차만 비교하며 결재 중이거나 잔여 미상일 때는 확정하지 않는다', async () => {
-  const {tools, S, c} = setup();
-  Object.assign(c, {chatDateArg: x => x, today: () => '2026-11-16', fmtDays: n => n + '일', chatModuleOk: () => true});
-  const lv = {remaining: 6, balances: {basic: 0, reward: 4, change: 2}, breakdown: {inApproval: 0}};
-  S.raw = {data: {leave: lv}};
-  const warning = async () => (await tools.get('prepare_leave_request').run({date: '2026-11-16'})).cards[0].warn;
-  assert.match(await warning(), /기본연차\(0일\)/);
-  lv.balances.basic = 1; assert.equal(await warning(), '');
-  lv.breakdown.inApproval = 0.5; assert.match(await warning(), /확정할 수 없어/);
-  lv.breakdown.inApproval = 0; lv.balances = null; assert.match(await warning(), /확정할 수 없어/);
+test('대화는 과거 잔여나 주중 일수로 부족을 단정하지 않고 신청 준비 창으로 안내한다', async () => {
+  const {tools, S, c, calls} = setup();
+  Object.assign(c, {chatDateArg: x => x, today: () => '2026-12-08', quickAttendanceApplication: async (...args) => calls.push(args)});
+  S.raw = {data: {leave: {balances: {basic: 0}, breakdown: {inApproval: 0}}}};
+  const r = await tools.get('prepare_leave_request').run({date: '2026-12-25', end_date: '2026-12-28'});
+  assert.match(r.text, /다음 화면에서 잔여를 확인.*신청완료 후 결재 팝업/);
+  assert.doesNotMatch(r.cards[0].warn, /부족|잔여/);
+  assert.equal(calls.length, 0);
+  await r.cards[0].onConfirm();
+  assert.equal(calls[0][0], 'leave');
+  assert.equal(calls[0][1].to, '2026-12-28');
+  assert.equal(calls[0][1].skipModal, undefined);
 });
