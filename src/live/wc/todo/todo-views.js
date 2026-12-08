@@ -237,8 +237,12 @@ ${list.length ? `<p class="muted">${personalTodoIncomplete() ? '확인된 ' : ''
   HOME_ACTS.tdLinkAdd = el => {
     const c = todoLinkCandidates(TD.linkQ)[Number(el.dataset.i)]; if (!c) return;
     const link = {t: c.t === 'mail' ? 'mail' : 'doc', k: c.k, ti: c.ti, u: c.u || undefined, no: c.no || undefined, mb: c.mb || undefined, uid: c.uid || undefined};
-    if (TD.sel === 'new') { const d = {...(TD.draft || {meta: {}}), ...todoDraftFromEditor()}; d.meta = {...(d.meta || {}), ln: [...((d.meta && d.meta.ln) || []), link].slice(0, 5)}; TD.draft = d; }
-    else { const t = todoFind(TD.sel); if (!t) return; const m = TD.edMeta || t.meta || {}; TD.edMeta = {...m, ln: [...(m.ln || []).filter(x => x.k !== link.k), link].slice(0, 5)}; }
+    const max = R.TD_MAX_LN, cur = TD.sel === 'new' ? ((TD.draft && TD.draft.meta && TD.draft.meta.ln) || []) : (() => { const t = todoFind(TD.sel); return t ? ((TD.edMeta || t.meta || {}).ln || []) : null; })();
+    if (!cur) return;
+    if (cur.some(x => x.k === link.k)) { TD.linkOpen = false; todoRefreshSections(); toast('이미 연결된 문서입니다.'); return; }
+    if (cur.length >= max) { toast('연결은 ' + max + '개까지 둘 수 있습니다. 쓰지 않는 연결을 끊고 다시 연결하세요.'); return; }
+    if (TD.sel === 'new') { const d = {...(TD.draft || {meta: {}}), ...todoDraftFromEditor()}; d.meta = {...(d.meta || {}), ln: [...cur, link]}; TD.draft = d; }
+    else { const t = todoFind(TD.sel); const m = TD.edMeta || t.meta || {}; TD.edMeta = {...m, ln: [...cur, link]}; }
     TD.linkOpen = false; TD.dirty = true; todoRefreshSections(); toast('연결했습니다. [저장]을 누르면 그룹웨어에 남습니다.');
   };
   HOME_ACTS.tdLinkDel = el => {

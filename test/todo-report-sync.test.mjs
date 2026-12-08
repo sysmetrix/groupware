@@ -65,9 +65,9 @@ test('결과보고가 올라간 계획서의 안 끝낸 할 일은 끝낼 제안
   assert.equal(done.finish.length, 0);
 });
 
-test('결과보고 연결은 5개까지, 같은 문서는 한 번만', () => {
-  const m = T.tdReportLink({ln: [{k: 'u:1'}, {k: 'u:2'}, {k: 'u:3'}, {k: 'u:4'}, {k: 'u:5'}]}, {id: '9', docNo: '전략경영실-1', title: '결과보고', url: 'https://x/'});
-  assert.equal(m.ln.length, 5); assert.equal(m.ln.at(-1).k, 'u:9');
+test('결과보고 연결은 10개까지, 같은 문서는 한 번만', () => {
+  const m = T.tdReportLink({ln: Array.from({length: 10}, (_, i) => ({k: 'u:' + (i + 1)}))}, {id: '9', docNo: '전략경영실-1', title: '결과보고', url: 'https://x/'});
+  assert.equal(m.ln.length, 10); assert.equal(m.ln.at(-1).k, 'u:9');
   const again = T.tdReportLink(m, {id: '9', docNo: '전략경영실-1', title: '결과보고', url: 'https://x/'});
   assert.equal(again.ln.filter(l => l.k === 'u:9').length, 1);
 });
