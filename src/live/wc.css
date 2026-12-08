@@ -2455,3 +2455,4 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .set-issues{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 4px!important;padding:9px 14px}
 .wc .set-issues ul{display:flex;flex-wrap:wrap;flex:1;gap:2px 14px;margin:0;padding:0;list-style:none}
 .wc .set-issues .btn{margin-left:auto}
+.wc .set .si.si-off{display:none}.wc .set-shell[data-find] .set .si.si-off{display:grid}
