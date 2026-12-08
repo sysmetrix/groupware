@@ -1961,7 +1961,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .att-leave-preview [role=status]>span{display:block}
 .wc .att-leave-preview dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:7px 0}
 .wc .att-leave-preview dl>div{padding:4px 6px;border:1px solid var(--line);border-radius:6px}
-.wc .att-leave-preview .att-leave-current{border-color:var(--ac);background:var(--ac-soft)}
+.wc .att-leave-preview .att-leave-current{border-color:var(--pri);background:var(--accent-soft)}
 .wc .att-leave-preview dt{color:var(--muted);font-size:12px}
 .wc .att-leave-preview dd{margin:0;font-weight:700}
 .wc .att-leave-impact{display:flex;flex-wrap:wrap;gap:2px 12px;margin:4px 0}
