@@ -108,6 +108,9 @@
     const core = t => R.patternTokens(R.planToResultTitle(t).replace(/\s*(운영|참가)?\s*결과보고.*$/, '')).join(' ');
     for (const d of docs) { if (!/결과보고/.test(d.title)) continue; for (const r of d.refs || []) { const m = String(r).match(/^(\S+?)\(/); if (m) reportedNos.add(m[1]); } reportedCores.add(core(d.title)); }
     const pending = plans.filter(p => !p.docNo || !reportedNos.has(p.docNo)).map(p => ({...p, similarReport: !!core(p.title) && reportedCores.has(core(p.title))})).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    // 할 일 영역(결과보고 할 일 만들기)이 쓴다: 결과보고 연결 여부를 가린 전체 계획서와 결과보고 문서(참조 번호 포함)
+    pending.allPlans = plans.map(p => ({...p, reported: !!(p.docNo && reportedNos.has(p.docNo)), similarReport: !!core(p.title) && reportedCores.has(core(p.title))}));
+    pending.reportDocs = docs.filter(d => /결과보고/.test(d.title || ''));
     pending.totalPlans = plans.length; pending.excludedCount = plans.length - pending.length; pending.learnedCount = allLearned.length;
     pending.learnErrors = (lr && lr.errors) || 0; pending.learnLeft = (lr && lr.left) || 0;
     return pending;

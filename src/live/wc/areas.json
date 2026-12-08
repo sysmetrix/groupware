@@ -201,6 +201,7 @@
         "autoStartDraft",
         "draftTempUrl",
         "fillDraft",
+    "getPendingPlansList",
         "installGuard",
         "learnPatterns",
         "learning",
