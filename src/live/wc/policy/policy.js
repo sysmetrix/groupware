@@ -270,8 +270,15 @@
     const counts = {bill: cacheBill ? (cacheBill.full ? cacheBill.rows.length : cacheBill.total) : null, law: cacheLaw ? cacheLaw.rows.length : null, ordin: cacheOrd ? cacheOrd.rows.length : null};
     const tabs = [['bill', '법률안'], ['law', '법령'], ['ordin', '자치법규']].map(([id, n]) => `<button role="tab" aria-selected="${p.tab === id}" class="${p.tab === id ? 'on' : ''}" data-act="polTab" data-v="${id}">${n}${counts[id] !== null ? `<span class="c">${polNum(counts[id])}</span>` : ''}</button>`).join('');
     const regions = p.tab === 'ordin' ? `<div class="seg" role="group" aria-label="자치법규 지역">${R.POLICY_REGIONS.map(r => `<button class="${p.region === r.id ? 'on' : ''}" aria-pressed="${p.region === r.id}" data-act="polRegion" data-v="${esc(r.id)}">${esc(r.label)}</button>`).join('')}</div>` : '';
-    const foot = `<p class="muted pol-note">출처: 열린국회정보(의원 발의 법률안), 법제처 국가법령정보 공유서비스(현행 법령·자치법규, 공포일은 마지막 제·개정일), 행정안전부 지역별(행정동) 성별 연령별 주민등록 인구(1세 단위 행정동 자료를 부천시로 더함, 청소년 9~24세는 청소년기본법·청년 19~34세는 청년기본법 기준). 이름에 낱말이 들어간 것만 셉니다. 같은 조건은 6시간 동안 다시 받지 않습니다.</p>`;
-    return `${pgh('보고', '')}${head}${keyBox}${failBox}<div class="pol-stats">${bills}${laws}${ords}${people}</div><div class="pol-grid">${trend}${polRiseCard()}</div><section class="pol-sec" aria-label="자료 목록"><div class="pol-sec-h"><div class="seg" role="tablist" aria-label="자료 종류">${tabs}</div>${regions}</div>${polList(p.tab, topic, region)}</section>${foot}`;
+    const scope = `<div class="card2"><ul><li><b>법률안</b> · 열린국회정보의 제22대 의원 발의 법률안입니다. 달별 추이는 이번 달까지, 늘어난 주제는 지난달까지 비교합니다.</li><li><b>법령·자치법규</b> · 법제처 국가법령정보 공유서비스의 현행본입니다. 공포일은 마지막 제·개정일입니다.</li><li><b>부천시 인구</b> · 행정안전부의 행정동별 주민등록 인구를 1세 단위로 합산합니다. 청소년은 9~24세(청소년기본법), 청년은 19~34세(청년기본법)입니다.</li></ul><p class="muted pol-note">법률안·법령·자치법규는 이름에 검색 낱말이 들어간 자료만 셉니다. 같은 조건의 조회 결과는 6시간 동안 재사용합니다(인구는 최대 1주일).</p></div>`;
+    const sections = [
+      ['pol-summary', '주제 요약', `${head}${keyBox}${failBox}<div class="pol-stats">${bills}${laws}${ords}${people}</div>`],
+      ['pol-scope', '출처와 분석 범위', scope],
+      ['pol-compare', '주제별 비교', `<div class="pol-grid">${trend}${polRiseCard()}</div>`],
+      ['pol-list', '자료 목록', `<div class="pol-sec-h"><div class="seg" role="tablist" aria-label="자료 종류">${tabs}</div>${regions}</div>${polList(p.tab, topic, region)}`],
+    ];
+    const jump = sections.map(([id, label]) => `<button type="button" class="chip" data-act="setJump" data-v="${id}">${label}</button>`).join('');
+    return `${pgh('보고', esc(topic.label))}<div class="pol-jump acts" role="navigation" aria-label="정책 동향 바로가기">${jump}</div>${sections.map(([id, label, body]) => `<section class="pol-sec" id="${id}" aria-labelledby="${id}-title"><h2 id="${id}-title">${label}</h2>${body}</section>`).join('')}`;
   }
   function policyBrief() {
     const p = policyState(), topic = polTopicNow(), region = R.POLICY_REGIONS.find(r => r.id === p.region) || R.POLICY_REGIONS[0], t8 = polYmd8();

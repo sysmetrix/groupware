@@ -2,15 +2,22 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ----- 보고서 -----
   function vReport() {
-    const w = reportState(), a = S.a, range = w.range;
-    const draft = !!S.weekly.trim(), period = draft && R.weeklyDraftPeriod(S.weekly);
+    const w = reportState(), range = w.range, summary = S.a.summary;
+    const draft = !!S.weekly.trim();
     const saved = S.storageError ? '저장 실패 · 내용을 복사하세요' : draft ? '이 브라우저에 저장됨' : '작성 전';
-    const btn = (act, label) => `<button type="button" class="btn sm" data-act="${act}">${label}</button>`;
-    return `${pgh('보고', '주간 보고와 오늘 업무')}
-<div class="rp-layout"><section class="rp-sec" aria-labelledby="rpWeeklyTitle"><div class="rp-h"><div><h2 id="rpWeeklyTitle">주간 업무 실적 초안</h2><p>선택한 기간의 상신·접수 자료로 작성합니다. 그룹웨어에는 제출되지 않습니다.</p></div><span class="saved on" id="wkSaved" role="status">${saved}</span></div>
-<div class="rp-range" role="group" aria-label="조회 기간"><div class="acts">${[['week','이번 주'],['last','지난주'],['recent','최근 7일']].map(([v,t])=>`<button type="button" class="btn sm" data-act="wkPreset" data-v="${v}">${t}</button>`).join('')}</div><div class="rp-dates"><div class="rp-date"><span class="muted">시작일</span>${typeof dateField === 'function' ? dateField('wkFrom', range.from, '시작일', {maxOf: 'wkTo'}) : `<input class="inp" type="date" id="${'wkFrom'}" value="${esc(range.from)}" aria-label="시작일">`}</div><div class="rp-date"><span class="muted">종료일</span>${typeof dateField === 'function' ? dateField('wkTo', range.to, '종료일', {minOf: 'wkFrom'}) : `<input class="inp" type="date" id="${'wkTo'}" value="${esc(range.to)}" aria-label="종료일">`}</div><button type="button" class="btn sm primary" data-act="mkWeekly" ${w.busy ? 'disabled' : ''}>${w.busy ? '조회 중…' : '이 기간으로 초안 만들기'}</button></div><p id="wkStatus" class="muted" role="status">${esc(w.note)}</p></div>
-<div class="rp-editor"><div class="rp-h"><label for="weekly"><b>초안 편집</b> ${period ? `<span class="rp-period">${esc(period.label)}${period.stale ? ' · 지난 초안' : ''}</span>` : ''}</label><div class="acts">${btn('richWeekly','주간 초안 복사')}${btn('dlWeekly','초안 TXT 저장')}${store.get('weeklyRecovery', null)?.text?.trim() ? btn('recoverWeekly','이전 초안 복구') : ''}</div></div><textarea id="weekly" aria-label="주간 업무 실적 초안 편집" rows="12" spellcheck="false" placeholder="기간을 골라 초안을 만들거나 직접 작성하세요.">${esc(S.weekly)}</textarea></div></section>
-<section class="rp-sec" aria-labelledby="rpBriefTitle"><div class="rp-h"><div><h2 id="rpBriefTitle">오늘 브리핑</h2><p>${esc(briefCoverage('최근 조회 목록'))}</p></div><div class="acts">${btn('richBrief','브리핑 요약 복사')}${btn('printBrief','인쇄·PDF')}${btn('dlBrief','브리핑 HTML 저장')}${btn('csvQueue','할 일 목록 CSV')}</div></div><div class="rp-metrics">${[['처리·확인',a.summary.mine?.total],['급한 일',a.summary.mine?.urgent],['참고',a.summary.ref]].map(([t,n])=>`<div><span>${t}</span><b>${n ?? '—'}</b></div>`).join('')}</div><details id="briefDetails" ${w.details ? 'open' : ''}><summary>상세 브리핑 보기</summary><div class="rp-preview">${w.details ? briefFrame() : ''}</div></details></section></div>`;
+    const btn = (act, label, disabled = false) => `<button type="button" class="btn sm" data-act="${act}" ${disabled ? 'disabled' : ''}>${label}</button>`;
+    return `${pgh('보고')}
+<div class="rp-layout"><section class="rp-sec" aria-labelledby="rpWeeklyTitle">
+  <div class="rp-h"><h2 id="rpWeeklyTitle">주간 업무 실적 초안</h2><p>상신·접수 자료 기준 · 그룹웨어에 제출되지 않음</p></div>
+  <div class="rp-range" role="group" aria-label="조회 기간"><div class="rp-row"><h3>조회 기간</h3><div class="acts">${[['week','이번 주'],['last','지난주'],['recent','최근 7일']].map(([v,t])=>`<button type="button" class="btn sm" data-act="wkPreset" data-v="${v}" aria-pressed="${w.preset === v}">${t}</button>`).join('')}</div></div>
+  <div class="rp-dates"><div class="rp-date"><span class="muted">시작일</span>${typeof dateField === 'function' ? dateField('wkFrom', range.from, '시작일', {maxOf: 'wkTo'}) : `<input class="inp" type="date" id="${'wkFrom'}" value="${esc(range.from)}" aria-label="시작일">`}</div><div class="rp-date"><span class="muted">종료일</span>${typeof dateField === 'function' ? dateField('wkTo', range.to, '종료일', {minOf: 'wkFrom'}) : `<input class="inp" type="date" id="${'wkTo'}" value="${esc(range.to)}" aria-label="종료일">`}</div><button type="button" class="btn primary" data-act="mkWeekly" ${w.busy ? 'disabled' : ''}>${w.busy ? '조회 중…' : '이 기간으로 초안 만들기'}</button></div><p id="wkStatus" class="muted" role="status">${esc(w.note)}</p></div>
+  <div class="rp-editor"><div class="rp-row"><h3><label for="weekly">초안 편집</label></h3><span class="rp-save" id="wkSaved" role="status" data-error="${!!S.storageError}">${saved}</span></div><p id="wkPeriod" class="rp-period" role="status">${esc(reportPeriodNote(S.weekly, range))}</p>
+  <textarea id="weekly" aria-label="주간 업무 실적 초안 편집" aria-describedby="wkPeriod" rows="12" spellcheck="false" placeholder="기간을 골라 초안을 만들거나 직접 작성하세요.">${esc(S.weekly)}</textarea>
+  <div class="acts">${btn('richWeekly','주간 초안 복사',!draft)}${btn('dlWeekly','초안 TXT 저장',!draft)}${store.get('weeklyRecovery', null)?.text?.trim() ? btn('recoverWeekly','이전 초안 복구') : ''}</div></div></section>
+<section class="rp-sec rp-brief" aria-labelledby="rpBriefTitle"><div class="rp-h"><h2 id="rpBriefTitle">오늘 브리핑</h2><p>${esc(briefCoverage('최근 조회 목록'))}</p></div>
+  <dl class="rp-metrics">${[['처리·확인',summary.mine?.total],['그중 급한 일',summary.mine?.urgent],['참고',summary.ref]].map(([t,n])=>`<div><dt>${t}</dt><dd>${Number.isFinite(n) ? n+'건' : '미확인'}</dd></div>`).join('')}</dl>
+  <details id="briefDetails" ${w.details ? 'open' : ''}><summary>상세 브리핑 보기</summary><div class="rp-preview">${w.details ? briefFrame() : ''}</div></details>
+  <div class="acts">${btn('richBrief','브리핑 요약 복사')}</div><details class="rp-export"><summary>인쇄·파일 저장</summary><div class="acts">${btn('printBrief','인쇄·PDF')}${btn('dlBrief','브리핑 HTML 저장')}${btn('csvQueue','할 일 목록 CSV')}</div></details></section></div>`;
   }
   const briefFrame = () => '<iframe id="briefFrame" class="rp-frame" title="상세 브리핑" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>';
   function renderBriefFrame() {
