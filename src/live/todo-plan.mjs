@@ -559,25 +559,24 @@ const tdRptHasLink = (todo, plan) => {
 };
 /**
  * 계획서 → 보고서 할 일 제안.
- *  plans: [{id, docNo, title, date, body?, reported, similarReport}] (결과보고 연결 여부는 호출한 쪽이 이미 가렸다)
- *  reports: [{id, docNo, title, date, refs: ['전략경영실-1(2026. 1. 2., "제목")']}]
+ *  plans: [{id, docNo, title, date, body?, similarReport}] (올해 기안한 일반기안문 계획서)
+ *  reports: [{id, docNo, title, date, refs: ['전략경영실-1(2026. 1. 2., "제목")']}] 결과보고 문서(참조 번호 포함)
  *  todos: 내 할 일(tdFromGw 결과). 반환 {create:[…], finish:[…], skipped:{existing, similar}}
+ * 결과보고로 치는 것은 참조 번호가 계획서와 맞고 제목에 중간·상반기·하반기·분기가 없는 문서뿐이다(연중 계획의 중간보고로 끝낸 것으로 보지 않는다).
+ * 한 할 일에 계획서가 여럿 연결돼 있으면 모두 결과보고가 올라갔을 때만 끝내자고 제안한다.
  * create 항목은 만들 할 일(title, start, due, memo, meta), finish 항목은 이미 있는 할 일을 끝내고 결과보고를 연결할 제안이다.
  */
+const TD_RPT_INTERIM = /중간|상반기|하반기|분기|반기/;
 export function tdReportSync({plans = [], reports = [], todos = [], today = '', origin = ''} = {}) {
   const mine = (todos || []).filter(t => !t.parent && !t.readonly && String(t.title || '').startsWith(TD_RPT_PREFIX));
   const url = id => `${origin}/#/popup?MicroModuleCode=ea&diKeyCode=${encodeURIComponent(id)}&callComp=UCAP001`;
-  const create = [], finish = [], skipped = {existing: 0, similar: 0};
-  const reportOf = p => (reports || []).find(r => p.docNo && (r.refs || []).some(x => String(x).match(/^(\S+?)\(/)?.[1] === p.docNo));
+  const create = [], finish = [], skipped = {existing: 0, similar: 0}, byTodo = new Map();
+  const finalReportOf = p => (reports || []).find(r => !TD_RPT_INTERIM.test(r.title || '') && p.docNo && (r.refs || []).some(x => String(x).match(/^(\S+?)\(/)?.[1] === p.docNo));
   for (const p of plans || []) {
     const name = tdReportName(p.title), existing = mine.find(t => tdRptHasLink(t, p) || (name && tdRptNorm(t.title.slice(TD_RPT_PREFIX.length, -1)) === tdRptNorm(name)));
-    const rep = p.reported ? reportOf(p) : null;
-    if (existing) {
-      if (!existing.done && rep) finish.push({todoId: existing.id, title: existing.title, planId: p.id, planNo: p.docNo, report: {id: rep.id, docNo: rep.docNo, title: rep.title, date: tdIso(rep.date), url: url(rep.id)}});
-      else skipped.existing++;
-      continue;
-    }
-    if (p.reported) continue;
+    const rep = finalReportOf(p);
+    if (existing) { skipped.existing++; const e = byTodo.get(existing.id) || {todo: existing, items: []}; e.items.push({p, rep}); byTodo.set(existing.id, e); continue; }
+    if (rep) continue;
     if (p.similarReport) { skipped.similar++; continue; }
     const end = tdPlanEnd(p.body, p.date), due = tdReportDue(end, today), planDate = tdIso(p.date);
     const facts = String(p.body || '').split(/\r?\n/).map(l => l.match(/^\s*(?:[가-하]|\d{1,2})[.)]\s*(?:운영|참가|행사|교육|회의|추진)?\s*(?:일시|일정|기간|날짜)\s*[:：]\s*(.+)$/)).find(Boolean);
@@ -586,10 +585,14 @@ export function tdReportSync({plans = [], reports = [], todos = [], today = '', 
     create.push({planId: p.id, planNo: p.docNo, planTitle: String(p.title || '').trim(), title: `${TD_RPT_PREFIX}${name || String(p.title || '').trim()})`.slice(0, 100), start: due, due, end, late, memo,
       meta: {ln: [{t: 'doc', k: 'u:' + p.id, ti: ('[계획서] ' + String(p.title || '').trim()).slice(0, 70), no: p.docNo || undefined, u: url(p.id)}]}});
   }
+  for (const {todo, items} of byTodo.values()) {
+    if (todo.done || !items.length || !items.every(x => x.rep)) continue;
+    const rep = items.map(x => x.rep).sort((a, b) => (tdIso(b.date) < tdIso(a.date) ? -1 : 1))[0];
+    finish.push({todoId: todo.id, title: todo.title, planId: items[0].p.id, planNo: items[0].p.docNo, report: {id: rep.id, docNo: rep.docNo, title: rep.title, date: tdIso(rep.date), url: url(rep.id)}});
+  }
   create.sort((a, b) => (a.end || '9999') < (b.end || '9999') ? -1 : 1);
   return {create, finish, skipped};
-}
-/** 끝낼 할 일에 결과보고 연결을 더한 새 meta(연결은 5개까지, 같은 문서는 한 번만). */
+}/** 끝낼 할 일에 결과보고 연결을 더한 새 meta(연결은 5개까지, 같은 문서는 한 번만). */
 export function tdReportLink(meta = {}, report = {}) {
   const ln = (Array.isArray(meta.ln) ? meta.ln : []).filter(l => l && l.k !== 'u:' + report.id);
   ln.push({t: 'doc', k: 'u:' + report.id, ti: ('[결과보고] ' + String(report.title || '').trim()).slice(0, 70), no: report.docNo || undefined, u: report.url});
