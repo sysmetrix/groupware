@@ -6,9 +6,9 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 7 | 24 | 12 | 3 | 8 | 37 | 6 | 11 | 12 | 14 | 1 |
-| **home** | 37 | · | 10 | 6 | 1 | 4 | 4 |  | 1 | 5 |  |  |
-| **todo** | 41 | 6 | · |  |  | 3 | 9 |  |  |  |  | 1 |
+| **core** | · | 7 | 25 | 12 | 3 | 8 | 37 | 6 | 11 | 12 | 15 | 1 |
+| **home** | 37 | · | 10 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  |  |
+| **todo** | 41 | 6 | · |  |  | 3 | 9 | 2 |  |  |  | 1 |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |
 | **attendance** | 35 | 4 |  | 4 | · |  | 4 | 6 |  | 2 |  |  |
 | **budget** | 31 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |
@@ -16,31 +16,31 @@
 | **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |  |
 | **chat** | 42 | 5 | 12 | 9 | 4 | 4 | 19 | 7 | 3 | · |  |  |
-| **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 15 | · | 1 |
+| **settings** | 51 | 2 | 2 |  |  | 1 |  |  | 1 | 15 | · | 1 |
 | **policy** | 14 | 1 | 1 |  |  |  |  |  |  |  |  | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 459: 다른 영역 243, 같은 영역 다른 파일 167, 같은 파일 30, 조각 밖 19.
+전체 474: 다른 영역 250, 같은 영역 다른 파일 175, 같은 파일 30, 조각 밖 19.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 58 | 33 | 16 | 2 | 7 |
-| home | 42 | 33 | 5 | 2 | 2 |
-| todo | 52 | 25 | 24 | 2 | 1 |
+| core | 60 | 35 | 16 | 2 | 7 |
+| home | 43 | 34 | 5 | 2 | 2 |
+| todo | 56 | 27 | 26 | 2 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
-| attendance | 27 | 13 | 14 | 0 | 0 |
+| attendance | 32 | 14 | 18 | 0 | 0 |
 | budget | 42 | 28 | 13 | 1 | 0 |
 | work | 24 | 9 | 5 | 5 | 5 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
-| chat | 135 | 52 | 69 | 14 | 0 |
-| settings | 27 | 23 | 2 | 0 | 2 |
+| chat | 136 | 52 | 70 | 14 | 0 |
+| settings | 29 | 24 | 3 | 0 | 2 |
 | policy | 15 | 2 | 12 | 0 | 1 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (135)
+## 뼈대(core)가 기능 영역을 부르는 곳 (137)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -117,6 +117,7 @@
 | `saveSettingField` | settings/report-settings.js | core/events.js |
 | `settingsFind` | settings/report-settings.js | core/events.js |
 | `settingsImport` | settings/report-settings.js | core/events.js |
+| `settingsPaneApply` | settings/report-settings.js | core/views.js |
 | `urgentWordAdd` | settings/report-settings.js | core/timers-keys.js |
 | `vReport` | settings/report-settings.js | core/views.js |
 | `vSettings` | settings/report-settings.js | core/views.js |
@@ -129,6 +130,7 @@
 | `focusPrev` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `hide` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `markDoneKeys` | todo/hide-snooze-undo.js | core/timers-keys.js |
+| `personalHomeDue` | todo/todo-views.js | core/views.js |
 | `pushUndo` | todo/hide-snooze-undo.js | core/data.js, core/events.js |
 | `snooze` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `startFocus` | todo/hide-snooze-undo.js | core/overlays.js, core/timers-keys.js |
@@ -226,7 +228,7 @@
 | `focusPrev` | todo/hide-snooze-undo.js | core |
 | `hide` | todo/hide-snooze-undo.js | core |
 | `markDoneKeys` | todo/hide-snooze-undo.js | chat, core |
-| `personalHomeDue` | todo/todo-views.js | chat, home |
+| `personalHomeDue` | todo/todo-views.js | chat, core, home |
 | `personalTodoIncomplete` | todo/todo-views.js | home |
 | `pushUndo` | todo/hide-snooze-undo.js | core, settings |
 | `resetQueueMarks` | todo/hide-snooze-undo.js | settings |
@@ -386,7 +388,7 @@
 
 ### drafting: 기안 준비: 기안 패턴 학습·자동 입력, 지급·물품, 운영계획, 결과보고
 
-공개 이름 22개.
+공개 이름 23개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -395,9 +397,10 @@
 | `autoStartDraft` | drafting/payment-goods.js | chat, core |
 | `draftTempUrl` | drafting/temp-save.js | attendance |
 | `fillDraft` | drafting/draft-engine.js | work |
+| `getPendingPlansList` | drafting/draft-engine.js | home, todo |
 | `installGuard` | drafting/draft-engine.js | attendance, budget, chat, safety |
 | `learning` | drafting/draft-engine.js | safety |
-| `learnPatterns` | drafting/draft-engine.js | budget |
+| `learnPatterns` | drafting/draft-engine.js | budget, todo |
 | `openDraftFrame` | drafting/draft-engine.js | work |
 | `openPaymentHub` | drafting/payment-goods.js | budget, core |
 | `openResultPlanPicker` | drafting/draft-engine.js | chat, core |
@@ -477,7 +480,7 @@
 
 ### settings: 설정·보고서·자동화
 
-공개 이름 14개.
+공개 이름 15개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -492,6 +495,7 @@
 | `saveSettingField` | settings/report-settings.js | core |
 | `settingsFind` | settings/report-settings.js | core |
 | `settingsImport` | settings/report-settings.js | core |
+| `settingsPaneApply` | settings/report-settings.js | core |
 | `urgentWordAdd` | settings/report-settings.js | core |
 | `vReport` | settings/report-settings.js | core |
 | `vSettings` | settings/report-settings.js | core |

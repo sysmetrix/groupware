@@ -294,7 +294,7 @@
         "saveSettingField",
         "settingsFind",
         "settingsImport",
-        "settingsSpy",
+        "settingsPaneApply",
         "urgentWordAdd",
         "vReport",
         "vSettings"
