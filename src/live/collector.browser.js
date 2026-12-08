@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.97.0';
+  const VERSION = '1.98.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -357,7 +357,8 @@
     if (!/^\d{8}$/.test(String(from)) || !/^\d{8}$/.test(String(to)) || String(to) < String(from)) throw new GwError('BAD_INPUT', '조회 기간이 올바르지 않습니다');
     const ctx = context();
     const rows = await call('/gw/APIHandler/gw114A14', {startDate: String(from), endDate: String(to), compSeq: ctx.compSeq});
-    return arr(rows).map(h => ({date: str(h.h_day, 8), title: str(h.title, 60)})).filter(h => /^\d{8}$/.test(h.date));
+    if (!Array.isArray(rows) || rows.some(h => !/^\d{8}$/.test(String(h?.h_day)))) throw new GwError('QUERY_FAILED', '그룹웨어 휴일 목록을 확인하지 못했습니다');
+    return rows.map(h => ({date: str(h.h_day, 8), title: str(h.title, 60)}));
   }
 
   async function attendanceDays({from, to} = {}) {
@@ -773,8 +774,8 @@
     };
   }
 
-  async function collectLeave(ctx) {
-    const year = kstParts().y;
+  async function collectLeave(ctx, opt) {
+    const year = /^\d{4}$/.test(String(opt?.leaveYear)) ? String(opt.leaveYear) : kstParts().y;
     const [sumRaw, usesRaw] = await Promise.all([
       call('/personal/hpd0550/0hp00002', {ycYy: year}),
       call('/personal/hpd0550/0hp00003', {ycYy: year, applyStDt: `${year}0101`, applyEdDt: `${year}1231`}).catch(() => []),

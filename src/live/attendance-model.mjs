@@ -2,6 +2,51 @@
 // import 줄은 Node(시험·스크립트)용이다. 빌드는 이 줄을 지우고 briefing.mjs와 한 범위로 이어 붙인다.
 import {attNonWorkday, dayNumber, fmtYmd, kstNow} from './briefing.mjs';
 
+const LEAVE_PREVIEW_TYPES = {
+  연차: ['basic', '기본연차', 480], 오전반차: ['basic', '기본연차', 240], 오후반차: ['basic', '기본연차', 240],
+  외출: ['basic', '기본연차', 0], 조퇴: ['basic', '기본연차', 0], 대체휴가: ['change', '대체휴가', 480],
+  보상휴가: ['reward', '보상휴가', 480], '오전반차(보상)': ['reward', '보상휴가', 240], '오후반차(보상)': ['reward', '보상휴가', 240],
+};
+const leaveIsoDay = iso => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return NaN;
+  const d = new Date(iso + 'T00:00:00Z');
+  return Number.isFinite(+d) && d.toISOString().slice(0, 10) === iso ? +d : NaN;
+};
+
+/** 미리보기용 차감(분). 개인별 근무 일정 및 최종 차감은 그룹웨어 신청서에서 확인한다. */
+export function leaveRequestPreview({kind, start, end, ledger, holidays, fresh = false}) {
+  const [key, label, unit] = Object.hasOwn(LEAVE_PREVIEW_TYPES, kind) ? LEAVE_PREVIEW_TYPES[kind] : [];
+  const year = start.slice(0, 4), to = unit === 480 ? end : start;
+  const a = leaveIsoDay(start.slice(0, 10)), b = leaveIsoDay(to.slice(0, 10));
+  const sameYear = year === to.slice(0, 4), matching = sameYear && String(ledger?.year) === year;
+  const minutes = val => Number.isFinite(val) ? Math.round(val * 480) : null;
+  const balance = matching ? minutes(ledger.balances?.[key]) : null;
+  const pending = matching ? minutes(ledger.breakdown?.inApproval) : null;
+  const result = {key, label, balance, pending, deduction: null, after: null, issue: ''};
+  if (!key || !(a <= b)) return {...result, issue: 'dates'};
+  if (!sameYear) return {...result, issue: 'year'};
+  if (!Array.isArray(holidays)) return {...result, issue: 'holidays'};
+  const rest = new Set(holidays.map(d => d.date));
+  let workdays = 0;
+  for (let t = a; t <= b; t += 86400000) {
+    const d = new Date(t);
+    if (d.getUTCDay() % 6 && !rest.has(d.toISOString().slice(0, 10).replace(/-/g, ''))) workdays++;
+  }
+  if (!workdays) return {...result, issue: 'noWorkdays'};
+  // 원장에는 보상휴가 이름 그대로 반일 사용도 있어 신청일수를 고정하지 않는다.
+  if (kind === '보상휴가') return {...result, issue: 'reward'};
+  let deduction = unit * workdays;
+  if (unit === 0) {
+    const clock = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t) ? +t.slice(0, 2) * 60 + +t.slice(3) : NaN;
+    const s = clock(start.slice(11)), e = clock(end.slice(11));
+    if (end.slice(0, 10) !== start.slice(0, 10) || !(s < e)) return {...result, issue: 'time'};
+    if (s < 540 || e > 1080) return {...result, issue: 'hours'};
+    deduction = e - s - Math.max(0, Math.min(e, 780) - Math.max(s, 720));
+    if (!deduction) return {...result, issue: 'lunch'};
+  }
+  return {...result, deduction, after: fresh && pending === 0 && balance !== null ? balance - deduction : null};
+}
+
 // ---------------------------------------------------------------------------
 // 근태신청 제목: 내 지난 근태 문서 제목에서 규칙(형식·종류별 문구·이름)을 읽어 새 신청의 제목을 정한다.
 // 지난 제목 예: "(11-09)대체휴가(이름)", "(10-08~10-09)관외출장(이름)", "(10-21)시간외근무신청(이름)"

@@ -6,6 +6,56 @@
   const ATT_MULTI_KINDS = new Set(['관내출장', '관외출장', '연차', '대체휴가', '보상휴가']);
   const attCanMultiDay = (type, kind) => type === 'trip' || (type === 'leave' && ATT_MULTI_KINDS.has(kind));
 
+  const attLeaveEnd = st => attCanMultiDay(st.type, st.kind) ? st.e : st.s;
+  function attLoadLeavePreview(st, leave, update, retry) {
+    const year = st.s.slice(0, 4);
+    if (!/^\d{4}$/.test(year) || year !== attLeaveEnd(st).slice(0, 4) || !attLeaveOwner(leave)) return;
+    if (leave.year !== year || retry && leave.state !== 'loading') {
+      const seq = leave.seq = (leave.seq || 0) + 1;
+      leave.year = year;
+      leave.state = 'loading';
+      Promise.resolve().then(() => GW.collect({modules: ['leave'], leaveYear: year})).then(r => {
+        if (leave.seq !== seq) return;
+        if (!attLeaveOwner(leave, r) || !r?.status?.leave?.ok || String(r.data?.leave?.year) !== year) throw new Error('leave');
+        leave.snapshot = r;
+        leave.state = 'fresh';
+      }).catch(() => { if (leave.seq === seq) leave.state = 'error'; }).finally(update);
+    }
+    if (!leave.holidays.has(year) || retry && leave.holidays.get(year) === false) {
+      leave.holidays.set(year, null);
+      Promise.resolve().then(() => GW.holidays({from: year + '0101', to: year + '1231'})).then(list => {
+        leave.holidays.set(year, Array.isArray(list) ? [...list, ...R.workHoursKrHolidays(year + '0101', year + '1231')] : false);
+      }).catch(() => { leave.holidays.set(year, false); }).finally(update);
+    }
+  }
+  function attLeaveOwner(leave, raw) {
+    const id = String(raw?.principal?.empSeq || raw?.principal?.loginId || '').replace(/[^0-9A-Za-z_-]/g, '');
+    return (typeof getUserKey !== 'function' || leave.owner === getUserKey() && leave.owner !== 'default') && (!raw || id === leave.owner);
+  }
+  function attLeavePreviewHtml(st, leave) {
+    if (typeof R.leaveRequestPreview !== 'function') return '';
+    if (!attLeaveOwner(leave)) return '현재 계정의 잔여를 확인할 수 없습니다.';
+    const raw = leave.snapshot, year = st.s.slice(0, 4), hol = leave.holidays.get(year);
+    const ledger = raw?.status?.leave?.ok && attLeaveOwner(leave, raw) ? raw.data?.leave : null;
+    const fresh = leave.year === year && leave.state === 'fresh';
+    const p = R.leaveRequestPreview({kind: st.kind, start: st.s, end: st.e, ledger, holidays: hol, fresh});
+    const days = n => fmtDays(n / 480);
+    const stamp = new Date(raw?.collectedAt);
+    const balances = String(ledger?.year) === year ? ledger.balances : null;
+    const source = balances && Number.isFinite(+stamp) ? ` · ${R.kstNow(stamp).date} ${hhmm(stamp)} 조회` : '';
+    const overview = [['basic', '기본연차'], ['reward', '보상휴가'], ['change', '대체휴가']].map(([key, label]) => {
+      const active = key === p.key, value = balances?.[key];
+      return `<div${active ? ' class="att-leave-current"' : ''}><dt>${esc(label)}${active ? '<span class="vh"> (선택한 휴가의 차감 항목)</span>' : ''}</dt><dd>${esc(Number.isFinite(value) ? fmtDays(value) : '확인 필요')}</dd></div>`;
+    }).join('');
+    const state = leave.state === 'loading' ? '원장을 새로 조회 중입니다.' : leave.state === 'error' ? (p.balance === null ? '원장을 조회하지 못했습니다.' : '새로 조회하지 못해 이전 잔여를 표시합니다.') : p.balance === null && p.issue !== 'year' ? `${year}년 원장 잔여를 확인하지 못했습니다.` : '';
+    const issues = {dates: '신청 날짜를 확인해 주세요.', year: '연도가 다른 기간은 나누어 확인해 주세요.', holidays: hol === false ? '휴일을 확인하지 못해 차감을 계산하지 않았습니다.' : '휴일을 확인 중입니다.', noWorkdays: '선택한 기간에 근무일이 없습니다.', time: '시작·종료 시각을 확인해 주세요.', hours: '09:00~18:00 밖의 차감은 그룹웨어에서 확인해 주세요.', lunch: '점심시간만 선택했습니다.', reward: '보상휴가의 신청일수는 그룹웨어 신청서에서 확인해 주세요.'};
+    const pending = p.pending > 0 ? `결재 중 ${days(p.pending)}은 유형별 잔여에 반영되지 않아 신청 후 잔여를 확정할 수 없습니다.` : p.balance !== null && p.pending === null ? '결재 중 차감 여부를 확인하지 못했습니다.' : '';
+    const shortage = fresh && p.deduction !== null && p.balance !== null && p.deduction > p.balance;
+    const notes = [state, issues[p.issue], pending, shortage ? `${days(p.deduction - p.balance)} ${p.pending > 0 ? '이상 ' : ''}부족합니다.` : '', p.deduction !== null ? '주말·휴일 제외 · 1일 8시간 · 최종 차감은 그룹웨어 기준' : ''].filter(Boolean).join(' ');
+    const after = p.after === null || shortage ? '확인 필요' : days(p.after);
+    return `<b>유형별 휴가 잔여</b>${source ? `<span class="muted">${esc(source)}</span>` : ''}<dl aria-label="유형별 남은 휴가">${overview}</dl><div class="att-leave-impact"><b>${esc(p.label || '휴가')}에서 차감</b><span>예상 차감 <strong>${esc(p.deduction === null ? '확인 필요' : days(p.deduction))}</strong></span><span>신청 후 예상 <strong>${esc(shortage ? '잔여 부족' : after)}</strong></span></div>${notes ? `<div class="muted">${esc(notes)}</div>` : ''}`;
+  }
+
   function attReadBinder() {
     try {
       const v = LS.get(ATT_BINDER_KEY) || '';

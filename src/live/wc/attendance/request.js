@@ -34,6 +34,16 @@
       const ov = $('#overlay');
       delete ov.dataset.attFocused;
       const ui = {tp: '', tpEarly: false};
+      const leave = {owner: typeof getUserKey === 'function' ? getUserKey() : '', snapshot: S.raw, state: '', holidays: new Map()};
+      const paintLeave = () => {
+        const box = $('#att_leave_preview');
+        if (!settled && box && typeof attLeavePreviewHtml === 'function') box.innerHTML = attLeavePreviewHtml(st, leave);
+      };
+      const loadLeave = (retry = false) => {
+        if (st.type !== 'leave' || typeof attLoadLeavePreview !== 'function') return;
+        attLoadLeavePreview(st, leave, paintLeave, retry);
+        paintLeave();
+      };
       const kindOf = () => (st.type === 'overtime' && st.pay === '보상' ? st.kind + '(보상)' : st.kind);
       const multiOf = () => (typeof attCanMultiDay === 'function' ? attCanMultiDay(st.type, st.kind) : st.type !== 'overtime');
       const setDefaults = () => {
@@ -86,13 +96,14 @@
           + choices('att_type', '신청 유형', ATT_TYPES, st.type, 'att-choice-primary att-seg')
           + '<div class="att-sec att-kind-row">' + choices('att_kind', '종류', ATT_KINDS[st.type].map(k => [k, k]), st.kind, 'att-choice-compact')
           + (st.type === 'overtime' ? choices('att_pay', '구분', [['수당', '수당'], ['보상', '보상']], st.pay, 'att-choice-compact att-pay-inline') : '') + '</div>'
+          + (st.type === 'leave' ? '<section class="att-leave-preview" aria-label="휴가 잔여"><div id="att_leave_preview" role="status"></div><button type="button" class="btn sm ghost" data-att-act="leaveRefresh">잔여 새로 확인</button></section>' : '')
           + '<div class="att-sec">' + schedHtml + alertHtml + '</div>'
           + '<div class="att-sec">' + detailHtml + '</div>'
           + '<div class="att-sec att-meta-sec">'
           + choices('att_binder', '기록물철', attBinders().map(b => [b, b.slice(6, -1)]), st.binder || '', 'att-choice-compact att-binder-row')
           + '<div class="att-title-wrap"><div class="att-title-head"><label for="att_title" class="att-field-lbl">신청 제목</label><span class="att-basis" id="att_basis">' + esc(st.basis || '자동 생성') + '</span></div>' + inp('att_title', st.title, '') + '</div>'
           + '</div></div>'
-          + '<div class="att-foot"><div class="att-foot-msg"><div id="att_err" role="alert"></div><span class="att-hint">결재 팝업 열기까지 진행 · 최종 결재는 직접</span></div><div class="att-foot-acts"><button type="button" class="btn" id="askNo">취소</button><button type="button" class="btn primary" id="askOk">신청서 채우기</button></div></div>'
+          + '<div class="att-foot"><div class="att-foot-msg"><div id="att_err" role="alert"></div><span class="att-hint">신청완료 후 결재 팝업을 엽니다 · 최종 결재는 직접</span></div><div class="att-foot-acts"><button type="button" class="btn" id="askNo">취소</button><button type="button" class="btn primary" id="askOk">신청서 채우기</button></div></div>'
           + '</div></div>';
 
         const bodyEl = ov.querySelector('.att-body');
@@ -124,6 +135,7 @@
             if (!btn) return;
             const act = btn.dataset.attAct;
             if (act === 'closeDlg') { done(null); return; }
+            if (act === 'leaveRefresh') { loadLeave(true); return; }
             read();
             if (act === 'quickDate') {
               const iso = btn.dataset.v;
@@ -219,6 +231,10 @@
         on('#askNo', 'click', () => done(null));
         on('#askOk', 'click', () => {
           read();
+          if (st.type === 'leave' && typeof attLeaveOwner === 'function') {
+            if (leave.owner && !attLeaveOwner(leave)) { err('계정이 바뀌었습니다. 신청 창을 다시 열어 주세요.'); return; }
+            if (leave.year === st.s.slice(0, 4) && (leave.state === 'loading' || leave.holidays.get(leave.year) === null)) { err('잔여와 휴일 조회가 끝난 뒤 다시 눌러 주세요.'); return; }
+          }
           if (!attBinders().includes(st.binder)) { err('기록물철을 선택해 주세요.'); return; }
           const [dS, tS] = [String(st.s).slice(0, 10), String(st.s).slice(11, 16)], [dE, tE] = [String(st.e || '').slice(0, 10), String(st.e || '').slice(11, 16)];
           const fix = attTimesOf(st.type, st.kind)[2];
@@ -242,6 +258,7 @@
           else if (st.type === 'leave') done({...common, reason: st.reason});
           else done({...common, pay: st.pay === '보상' ? '보상근무 신청' : '수당근무 신청', reason: st.reason});
         });
+        loadLeave();
         obs.observe(ov, {childList: true});
         if (!ov.dataset.attFocused) { ov.dataset.attFocused = '1'; setTimeout(() => { const i = ov.querySelector('input[name="att_type"]:checked'); if (i) i.focus(); }, 30); }
       };
