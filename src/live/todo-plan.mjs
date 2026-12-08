@@ -596,10 +596,12 @@ const tdRptHasLink = (todo, plan) => {
  * create 항목은 만들 할 일(title, start, due, memo, meta), finish 항목은 이미 있는 할 일을 끝내고 결과보고를 연결할 제안이다.
  */
 const TD_RPT_INTERIM = /중간|상반기|하반기|분기|반기/;
+// 만든 할 일 메모의 첫 줄(일정이 끝났는지 따라 바뀐다)
+const tdRptHead = (end, today, docNo) => `▶ 결과보고 미작성 · ${end && end < tdIso(today) ? '일정 종료' : end ? `일정 ~${end.slice(5).replace('-', '/')}` : '일정 미확인'} · ${docNo || '문서번호 없음'}`;
 export function tdReportSync({plans = [], reports = [], todos = [], today = '', origin = ''} = {}) {
   const mine = (todos || []).filter(t => !t.parent && !t.readonly && String(t.title || '').startsWith(TD_RPT_PREFIX));
   const url = id => `${origin}/#/popup?MicroModuleCode=ea&diKeyCode=${encodeURIComponent(id)}&callComp=UCAP001`;
-  const create = [], finish = [], skipped = {existing: 0, similar: 0}, byTodo = new Map();
+  const create = [], finish = [], refresh = [], skipped = {existing: 0, similar: 0}, byTodo = new Map();
   const finalReportOf = p => (reports || []).find(r => !TD_RPT_INTERIM.test(r.title || '') && p.docNo && (r.refs || []).some(x => String(x).match(/^(\S+?)\(/)?.[1] === p.docNo));
   for (const p of plans || []) {
     const name = tdReportName(p.title), existing = mine.find(t => tdRptHasLink(t, p) || (name && tdRptNorm(t.title.slice(TD_RPT_PREFIX.length, -1)) === tdRptNorm(name)));
@@ -610,17 +612,21 @@ export function tdReportSync({plans = [], reports = [], todos = [], today = '', 
     const end = tdPlanEnd(p.body, p.date), due = tdReportDue(end, today), planDate = tdIso(p.date);
     const facts = String(p.body || '').split(/\r?\n/).map(l => l.match(/^\s*(?:[가-하]|\d{1,2})[.)]\s*(?:운영|참가|행사|교육|회의|추진)?\s*(?:일시|일정|기간|날짜)\s*[:：]\s*(.+)$/)).find(Boolean);
     const late = !!end && end < tdIso(today);
-    const memo = [`▶ 결과보고 미작성 · ${late ? '일정 종료' : end ? `일정 ~${end.slice(5).replace('-', '/')}` : '일정 미확인'} · ${p.docNo || '문서번호 없음'}`, '', `■ 사업명: ${String(p.title || '').trim()}`, `■ 계획서: ${p.docNo || '-'}${planDate ? ` (${planDate})` : ''}`, facts ? `■ 일정: ${facts[1].replace(/\s+/g, ' ').trim().slice(0, 80)}` : '', '', '※ GW 비서가 계획서를 찾아 만든 할 일입니다.'].filter((x, i, a) => x !== '' || (a[i - 1] !== '' && i)).join('\n');
+    const memo = [tdRptHead(end, today, p.docNo), '', `■ 사업명: ${String(p.title || '').trim()}`, `■ 계획서: ${p.docNo || '-'}${planDate ? ` (${planDate})` : ''}`, facts ? `■ 일정: ${facts[1].replace(/\s+/g, ' ').trim().slice(0, 80)}` : '', '', '※ GW 비서가 계획서를 찾아 만든 할 일입니다.'].filter((x, i, a) => x !== '' || (a[i - 1] !== '' && i)).join('\n');
     create.push({planId: p.id, planNo: p.docNo, planTitle: String(p.title || '').trim(), title: `${TD_RPT_PREFIX}${name || String(p.title || '').trim()})`.slice(0, 100), start: due, due, end, late, memo,
       meta: {ln: [{t: 'doc', k: 'u:' + p.id, ti: ('[계획서] ' + String(p.title || '').trim()).slice(0, 70), no: p.docNo || undefined, u: url(p.id)}]}});
   }
   for (const {todo, items} of byTodo.values()) {
+    // 메모 갱신: GW 비서가 만든 메모(표식이 있는 것)만, 일정을 알 때 첫 줄이 달라졌으면 그 줄만 바꾼다
+    const mm = String(todo.memo || '').split('\n'), p0 = items[0] && items[0].p, e0 = p0 && tdPlanEnd(p0.body, p0.date);
+    if (!todo.done && items.length === 1 && !items[0].rep && e0 && /^▶ 결과보고 미작성 · /.test(mm[0]) && mm.some(l => l.startsWith('※ GW 비서가 계획서를')) && mm[0] !== tdRptHead(e0, today, p0.docNo))
+      refresh.push({todoId: todo.id, title: todo.title, from: mm[0], to: tdRptHead(e0, today, p0.docNo), memo: [tdRptHead(e0, today, p0.docNo), ...mm.slice(1)].join('\n')});
     if (todo.done || !items.length || !items.every(x => x.rep)) continue;
     const rep = items.map(x => x.rep).sort((a, b) => (tdIso(b.date) < tdIso(a.date) ? -1 : 1))[0];
     finish.push({todoId: todo.id, title: todo.title, planId: items[0].p.id, planNo: items[0].p.docNo, report: {id: rep.id, docNo: rep.docNo, title: rep.title, date: tdIso(rep.date), url: url(rep.id)}});
   }
   create.sort((a, b) => (a.end || '9999') < (b.end || '9999') ? -1 : 1);
-  return {create, finish, skipped};
+  return {create, finish, refresh, skipped};
 }/** 끝낼 할 일에 결과보고 연결을 더한 새 meta(연결은 10개까지, 같은 문서는 한 번만). */
 export function tdReportLink(meta = {}, report = {}) {
   const ln = (Array.isArray(meta.ln) ? meta.ln : []).filter(l => l && l.k !== 'u:' + report.id);
