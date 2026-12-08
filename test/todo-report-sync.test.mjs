@@ -46,7 +46,7 @@ test('결과보고가 없는 계획서는 보고서 할 일로 제안한다(연�
 test('이미 할 일이 있거나 결과보고가 있거나 비슷한 보고가 있으면 만들지 않는다', () => {
   const todos = [{id: 'td1', title: '보고서(2026. 『성장판』)', done: false, meta: {}}];
   assert.equal(T.tdReportSync({plans: [plan()], todos, today: NOW, origin: O}).create.length, 0);
-  assert.equal(T.tdReportSync({plans: [plan({reported: true})], todos: [], today: NOW, origin: O}).create.length, 0);
+  assert.equal(T.tdReportSync({plans: [plan()], reports: [{id: '7', docNo: '전략경영실-9', title: '2026. 『성장판』 운영 결과보고', date: '2026-12-01', refs: ['전략경영실-8330(2026. 11. 16., "x")']}], todos: [], today: NOW, origin: O}).create.length, 0);
   const sim = T.tdReportSync({plans: [plan({similarReport: true})], todos: [], today: NOW, origin: O});
   assert.equal(sim.create.length, 0); assert.equal(sim.skipped.similar, 1);
   const byLink = [{id: 'td2', title: '보고서(다른 이름)', done: false, meta: {ln: [{k: 'u:100'}]}}];
@@ -82,4 +82,20 @@ test('결과보고 할 일 찾기: 버튼·조각·처리기·드래프트 연�
   assert.match(rs, /learnPatterns\(\{limit: 12, budgetMs: 60000, quiet: true, onlyPlanReport: true\}\)/);
   assert.match(rd('drafting/draft-engine.js'), /pending\.allPlans = /);
   assert.match(rd('areas.json'), /"getPendingPlansList"/);
+});
+test('중간·상반기 보고만 있으면 결과보고로 치지 않는다(만들기는 하고 끝내지는 않는다)', () => {
+  const interim = [{id: '300', docNo: '전략경영실-6382', title: '2026년 KPI 상반기 추진 현황 결과보고', date: '2026-09-02', refs: ['전략경영실-8330(2026. 11. 16., "x")']}];
+  assert.equal(T.tdReportSync({plans: [plan()], reports: interim, todos: [], today: NOW, origin: O}).create.length, 1);
+  const todos = [{id: 'td1', title: '보고서(2026. 『성장판』)', done: false, meta: {ln: [{k: 'u:100'}]}}];
+  assert.equal(T.tdReportSync({plans: [plan()], reports: interim, todos, today: NOW, origin: O}).finish.length, 0);
+});
+
+test('계획서가 여럿 연결된 할 일은 모두 결과보고가 올라갔을 때만 끝내자고 한다', () => {
+  const todos = [{id: 'td1', title: '보고서(AX)', done: false, meta: {ln: [{k: 'u:100'}, {k: 'u:101'}]}}];
+  const plans = [plan(), plan({id: '101', docNo: '전략경영실-8331', title: '다른 운영계획'})];
+  const rep = (no, id) => ({id, docNo: '전략경영실-' + id, title: '결과보고', date: '2026-12-01', refs: [`${no}(2026. 11. 16., "x")`]});
+  const one = T.tdReportSync({plans, reports: [rep('전략경영실-8330', '900')], todos, today: NOW, origin: O});
+  assert.equal(one.finish.length, 0);
+  const both = T.tdReportSync({plans, reports: [rep('전략경영실-8330', '900'), rep('전략경영실-8331', '901')], todos, today: NOW, origin: O});
+  assert.equal(both.finish.length, 1); assert.equal(both.finish[0].todoId, 'td1');
 });
