@@ -68,7 +68,7 @@
   };
   HOME_ACTS.goApproval = (el, v, e) => { if (go('approval') && v) { S.apTab = v; S.apTabPinned = true; renderMain(); } };
   HOME_ACTS.selDeadline = (el, v, e) => { if (el.dataset.k && S.a.actions.some(x => x.key === el.dataset.k)) { if (go('today')) selectAction(el.dataset.k); } else { S.search.kw = relatedQ(el.dataset.title); runSearch(['doc', 'mail', 'board', 'file']); } };
-  HOME_ACTS.selAction = (el, v, e) => { const path = e.composedPath(); if (path.some(n => n && n.tagName === 'INPUT')) return; selectAction(el.dataset.k); };
+  HOME_ACTS.selAction = (el, v, e) => { const path = e.composedPath(); if (path.some(n => n && (n.tagName === 'INPUT' || n.classList?.contains('task-pick')))) return; selectAction(el.dataset.k); };
   HOME_ACTS.boardMove = (el, v, e) => { boardMove(el.dataset.k); };
   HOME_ACTS.boardMoveTo = (el, v, e) => { closeOverlay(); dropTo(el.dataset.k, v); };
   HOME_ACTS.apTab = (el, v, e) => { S.apTab = v; S.apTabPinned = true; renderMain(); };

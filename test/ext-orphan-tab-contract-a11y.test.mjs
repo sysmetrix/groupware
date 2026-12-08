@@ -39,11 +39,13 @@ test('P2-3: contractCheck 근태 days·month 보강 및 contractCheckOnDemand 5�
   assert.equal(contractCheckOnDemand('search', {groups: {}}).ok, true);
 });
 
-test('P2-5: 외부 FAB 기관 청록 브랜드·12px+ 폰트 및 모달 포커스 트랩·메뉴 화살표 탐색', async () => {
+test('P2-5: 외부 FAB 공식 CI와 키보드 초점·12px+ 폰트 및 모달 포커스 트랩·메뉴 화살표 탐색', async () => {
   const shell = await read('src/live/wc/core/shell.js');
   const ov = await read('src/live/wc/core/overlays.js');
   assert.doesNotMatch(shell, /#6366f1|#a5b4ff|13\.5px|12\.5px|font:[^;]*11px/);
-  assert.match(shell, /#16667c/);
+  assert.match(shell, /data:image\/png;base64,/);
+  assert.match(shell, /fab = document.createElement\('button'\)/);
+  assert.match(shell, /#bwyfgw-wc-fab:focus-visible\{outline:3px/);
   assert.match(ov, /<div class="menu new-menu" role="menu"/);
   assert.match(ov, /<div class="menu" role="menu" aria-label="보기 및 도구"/);
   assert.match(ov, /if \(e\.key === 'Tab'\)/);

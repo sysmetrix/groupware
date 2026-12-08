@@ -185,6 +185,7 @@ export async function readSources(root = ROOT) {
     css: await read('wc.css'),
     parts: await Promise.all(partNames.map(async file => ({file, src: await read(`wc/${file}`)}))),
     template: await read('workcenter.browser.js'),
+    brand: partNames.includes('core/shell.js') ? await fs.readFile(path.join(live, 'ext', 'bwyf-ci-ui.png'), 'base64').catch(e => { if (e.code !== 'ENOENT') throw e; }) : undefined,
     // 순수 로직 모듈: briefing.mjs 뒤에 이어 붙여 한 범위(R.*)로 내보낸다. 이름이 겹치지 않도록 home-model은 hm*, chat은 ch* 접두를 쓴다.
     // 모듈끼리는 Node용으로 "import {이름} from './x.mjs'"만 쓸 수 있고, 번들에서는 그 줄을 지운다(R1 6단계).
     briefing: [await read('briefing.mjs'), ...(await Promise.all(EXTRA_MODULES.map(f => read(f).catch(() => ''))))].join('\n'),
@@ -421,7 +422,7 @@ export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS) {
 }
 
 /** Assembles the bundle text from sources. Pure: same input, same output. Returns a line map for error reporting. */
-export function assemble({collector, css, parts, template, briefing: briefingSrc}) {
+export function assemble({collector, css, parts, template, briefing: briefingSrc, brand}) {
   if (parts.length < 10) throw new Error('work center parts missing');
   collector = trimIndentLines(stripCommentLines(collector));
   const trimmedBriefing = trimChangelog(briefingSrc, CHANGELOG_DETAIL, CHANGELOG_SHIP);
@@ -455,6 +456,11 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
     if (part.src.includes('/*@WC_TEXT@*/')) throw new Error(`invalid WC_TEXT in ${part.file}`);
   }
   // R2: 화면 조각의 긴 글자(따옴표 문자열·${} 없는 템플릿, PACK_MIN_CHARS자 이상)도 같은 압축 묶음에 넣는다. 값은 그대로 되살아나고(packCss 가 확인), 줄 수도 그대로 둔다.
+  const shell = parts.find(p => p.file === 'core/shell.js');
+  if (shell?.src.includes('/*@WC_CI@*/')) {
+    if (!brand?.startsWith('iVBORw0KGgo')) throw new Error('GW 비서 CI PNG가 없습니다');
+    shell.src = shell.src.replace('/*@WC_CI@*/', () => brand);
+  }
   for (const part of parts) part.src = packLongStrings(part.src, texts, part.file);
   let cssExpr;
   if (texts.length === 1) cssExpr = packCss(wcCssSlim);

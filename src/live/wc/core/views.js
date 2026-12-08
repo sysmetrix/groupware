@@ -130,11 +130,15 @@
     try { const on = $('#orgName'), nm = POLICY.orgName || (S.raw && S.raw.principal && S.raw.principal.compName) || ''; if (on && nm && on.textContent !== nm) on.textContent = nm; } catch {}
     // v1.9.1: 종은 통합알림 화면을 연다. 숫자도 통합알림의 안 읽음 수(조회한 최근 100건 기준)로 맞춘다.
     { const unread = typeof ntfUnread === 'function' ? ntfUnread() : null, bl = $('#bell'); htmlSet(bl, `${ic('bell')}${unread ? `<span class="dot" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>` : ''}`); attrSet(bl, 'aria-label', unread ? `통합알림, 최근 조회분에서 안 읽음 ${unread}건` : '통합알림'); attrSet(bl, 'title', unread ? `통합알림 · 최근 100건 중 안 읽음 ${unread}건` : '통합알림'); if (S.a && typeof notificationsBackground === 'function') notificationsBackground(); if (bl.dataset.unread !== String(unread)) { bl.dataset.unread = String(unread); renderNav(); } }
-    const urgent = S.a ? mineVisible().filter(x => ['overdue', 'urgent'].includes(stateOf(x))).length : 0;
-    const total = S.a ? mineVisible().length : 0;
-    { const st = !S.a ? 'idle' : urgent ? 'urgent' : total ? 'todo' : 'ok'; const sum = !S.a ? '불러오는 중' : urgent ? `급한 일 ${urgent}건 · 전체 ${total}건` : total ? `처리할 일 ${total}건` : '오늘 처리할 일 없음'; fab.dataset.st = st;
-      const sig = `${VERSION}|${st}|${sum}|${urgent || total || 'ok'}`;
-      if (fab.dataset.sig !== sig) { fab.dataset.sig = sig; fab.innerHTML = `<span class="lg">${mascotImage}</span><span class="t">GW 비서</span><span class="v" title="설치된 버전">v${esc(VERSION)}</span><span class="sm">${sum}</span>${S.a ? `<span class="b">${urgent || total || '✓'}</span>` : ''}<kbd>Alt G</kbd>`; } }
+    const items = S.a ? mineVisible() : [];
+    const urgent = items.filter(x => ['overdue', 'urgent'].includes(stateOf(x))).length, total = items.length;
+    const incomplete = S.error || S.a?.failed?.length;
+    const st = incomplete ? 'unknown' : !S.a ? 'idle' : urgent ? 'urgent' : total ? 'todo' : 'ok', count = urgent || total;
+    const sum = incomplete ? (S.error ? '처리할 일의 최신 건수를 확인하지 못했습니다' : '일부 업무를 읽지 못해 전체 건수를 확인하지 못했습니다') : !S.a ? (S.loading ? '처리할 일을 불러오는 중입니다' : '처리할 일을 아직 불러오지 않았습니다') : urgent ? '급한 일 ' + urgent + '건 · 전체 ' + total + '건' : total ? '처리할 일 ' + total + '건' : '오늘 처리할 일 없음';
+    if (fab.dataset.st !== st) fab.dataset.st = st;
+    const badge = incomplete ? '!' : count ? (count > 99 ? '99+' : String(count)) : S.a ? '✓' : '…';
+    if (fabBadge.textContent !== badge) fabBadge.textContent = badge;
+    if (fabSummary.textContent !== sum) fabSummary.textContent = sum;
   }
   // 설치된 버전과 갱신 상태(왼쪽 메뉴 아래 · 접힌 런처 버튼).
   function versionInfo() {
