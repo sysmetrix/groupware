@@ -260,7 +260,7 @@
     const ids = aiPolicyHost() ? ['gemini'] : ['gemini', 'openai', 'claude'];
     const lab = p => (R.AI_PROVIDER_LABEL && R.AI_PROVIDER_LABEL[p]) || p;
     const def = p => p === 'gemini' ? '자동 선택' : (typeof R.aiDefaultModel === 'function' ? R.aiDefaultModel(p) : '');
-    return `<div class="ai-provs" role="list" aria-label="연결한 AI">${ids.map(p => { const x = by[p]; return `<div class="ai-prov${x ? ' on' : ''}" role="listitem"><b>${esc(lab(p))}</b><span class="muted">${x ? '연결됨 · ' + esc(x.model || def(p)) : '연결 안 됨'}</span>${x ? (x.primary ? '<span class="chip">기본 AI</span>' : `<button class="btn sm ghost" data-act="aiPrimary" data-v="${p}">기본으로</button>`) + `<button class="btn sm ghost danger" data-act="aiForgetOne" data-v="${p}" aria-label="${esc(lab(p))} 키 지우기">지우기</button>` : ''}</div>`; }).join('')}</div><div class="muted" style="font-size:12px;margin-top:4px">기본 AI는 일반 대화에 씁니다. 여러 곳을 연결하면 에이전트 팀이 역할별로 나눠 쓰고, 한 곳이 한도에 닿으면 다른 곳으로 이어서 답합니다.</div>`;
+    return `<div class="ai-provs" role="list" aria-label="연결한 AI">${ids.map(p => { const x = by[p]; return `<div class="ai-prov${x ? ' on' : ''}" role="listitem"><b>${esc(lab(p))}</b><span class="muted">${x ? '연결됨 · ' + esc(x.model || def(p)) : '연결 안 됨'}</span>${x ? (x.primary ? '<span class="chip">기본 AI</span>' : `<button class="btn sm ghost" data-act="aiPrimary" data-v="${p}">기본으로</button>`) + `<button class="btn sm ghost danger" data-act="aiForgetOne" data-v="${p}" aria-label="${esc(lab(p))} 키 지우기">지우기</button>` : `<button class="btn sm" data-act="aiGuide" data-v="${p}" aria-label="${esc(lab(p))} 연결하기">연결하기</button>`}</div>`; }).join('')}</div><div class="muted" style="font-size:12px;margin-top:4px">기본 AI는 일반 대화에 씁니다. 여러 곳을 연결하면 에이전트 팀이 역할별로 나눠 쓰고, 한 곳이 한도에 닿으면 다른 곳으로 이어서 답합니다.</div>`;
   }
 
   function aiSetup(msg = '') {
@@ -273,30 +273,55 @@
       ${aiConnectHtml(msg)}`);
   }
   // 키 넣기 안내와 입력칸: 처음 연결 창(aiSetup)과 키 없는 'AI 설정' 화면(aiSettingsEmpty)이 같이 쓴다.
-  function aiConnectHtml(msg = '') {
-    return `
-      <div style="font-weight:600;margin-bottom:2px">Gemini 키 만들기</div>
-      <ol style="line-height:2;padding-left:20px;margin:0 0 10px">
-        <li>아래 버튼을 눌러 구글 AI 스튜디오를 엽니다. 구글 로그인이 되어 있어야 합니다.<br><a class="btn primary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">${ic('ext')}API 키 발급 페이지 열기</a></li>
-        <li>화면의 <b>“API 키 만들기(Create API key)”</b> 버튼을 누릅니다. 프로젝트를 고르라고 하면 <b>“새 프로젝트에서 API 키 만들기”</b>를 선택합니다.</li>
-        <li>만들어진 키(<b>AIza</b> 또는 <b>AQ.</b>로 시작하는 긴 글자) 옆의 <b>복사</b> 아이콘을 누릅니다.</li>
-        <li>여기에 붙여넣고 <b>연결 시험</b>을 누릅니다.</li>
-      </ol>
-      ${aiPolicyHost() ? '' : `<details style="margin:0 0 10px"><summary style="cursor:pointer;font-weight:600">ChatGPT(OpenAI) 키를 쓰려면</summary><ol style="line-height:2;padding-left:20px;margin:6px 0 0">
-        <li>OpenAI 플랫폼에 로그인하고 결제 수단(크레딧)을 등록합니다.<br><a class="btn" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">${ic('ext')}ChatGPT 키 발급 페이지 열기</a></li>
-        <li><b>“Create new secret key”</b>를 눌러 키를 만들고, <b>sk-</b>로 시작하는 키를 복사합니다. ChatGPT 유료 구독과 API 요금은 따로입니다.</li>
-        <li>아래 칸에 붙여넣고 <b>연결 시험</b>을 누릅니다. 모델은 ${esc(R.OPENAI_DEFAULT_MODEL || '')}부터 씁니다.</li>
-      </ol>${(() => { const ex = typeof extInfo === 'function' ? extInfo() : {present: false}; return ex.present && !ex.openai ? `<div class="box warn" style="margin-top:6px">지금 확장 프로그램(${esc(ex.version ? 'v' + ex.version : '예전 판')})은 ChatGPT 키를 저장하지 못합니다. 시작 페이지에서 새 확장 파일을 받아 바꾼 뒤 확장 페이지에서 새로고침하세요.</div>` : ''; })()}</details>`}
-      ${aiPolicyHost() ? '' : `<details style="margin:0 0 10px"><summary style="cursor:pointer;font-weight:600">Claude 키를 쓰려면</summary><ol style="line-height:2;padding-left:20px;margin:6px 0 0">
-        <li>Anthropic 콘솔에 로그인하고 결제 수단을 등록합니다.<br><a class="btn" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">${ic('ext')}Claude 키 발급 페이지 열기</a></li>
-        <li><b>“Create Key”</b>를 눌러 키를 만들고, <b>sk-ant-</b>로 시작하는 키를 복사합니다.</li>
-        <li>아래 칸에 붙여넣고 <b>연결 시험</b>을 누릅니다. 모델은 ${esc(R.CLAUDE_DEFAULT_MODEL)}을 씁니다.</li>
-      </ol></details>`}
-      <div style="display:flex;gap:8px"><input id="aiKey" class="inp" style="flex:1;height:40px" type="password" placeholder="${aiPolicyHost() ? 'AIza 또는 AQ. 로 시작하는 키 붙여넣기' : 'Gemini(AIza·AQ.), ChatGPT(sk-), Claude(sk-ant-) 키 붙여넣기'}" autocomplete="off" aria-label="AI API 키"><button class="btn primary" data-act="aiSaveKey">연결 시험</button></div>
-      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--fg)"><input type="checkbox" id="aiSessionOnly"> 공용 PC 보호: 브라우저를 닫으면 키 자동 삭제 (세션 전용)</label>
-      ${msg ? `<div class="box warn" style="margin-top:10px">${esc(msg)}</div>` : ''}
-      <div class="muted" style="font-size:12px;margin-top:10px">${aiConnected().length ? '이미 연결한 회사와 다른 회사의 키를 넣으면 추가로 연결되고 기본 AI는 그대로입니다. 같은 회사의 키를 넣으면 그 키로 바뀝니다. ' : ''}기본 설정은 이 PC의 브라우저에만 저장되며, 위 체크를 켜면 이번 세션에만 임시 보관됩니다. 키가 새어 나갔다고 느끼면 즉시 폐기하고 새로 만드세요.</div>`;
+  // 세 회사(Gemini·ChatGPT·Claude)가 같은 네 단계(열기 → 만들기 → 복사 → 붙여넣기)를 쓰고, 위 탭으로 회사만 바꾼다(v1.98.3).
+  let aiGuideSel = 'gemini';
+  function aiGuideSteps(p) {
+    const ex = typeof extInfo === 'function' ? extInfo() : {present: false};
+    const open = (label, href) => `<a class="btn" ${href} target="_blank" rel="noopener">${ic('ext')}${label}</a>`;
+    if (p === 'openai') return [
+      ['발급 페이지 열기', 'OpenAI 플랫폼에 로그인하고 결제 수단(크레딧)을 등록해 둡니다. ChatGPT 유료 구독과 API 요금은 따로입니다.', open('ChatGPT 키 발급 페이지 열기', 'href="https://platform.openai.com/api-keys"')],
+      ['키 만들기', '<b>“Create new secret key”</b>를 누릅니다.' + (ex.present && !ex.openai ? `<div class="box warn" style="margin-top:6px;padding:8px 10px">지금 확장 프로그램(${esc(ex.version ? 'v' + ex.version : '예전 판')})은 ChatGPT 키를 저장하지 못합니다. 시작 페이지에서 새 확장 파일을 받아 바꾼 뒤 확장 페이지에서 새로고침하세요.</div>` : ''), ''],
+      ['키 복사', `<b>sk-</b>로 시작하는 긴 글자를 복사합니다. 모델은 ${esc(R.OPENAI_DEFAULT_MODEL || '')}부터 씁니다.`, ''],
+    ];
+    if (p === 'claude') return [
+      ['발급 페이지 열기', 'Anthropic 콘솔에 로그인하고 결제 수단을 등록해 둡니다.', open('Claude 키 발급 페이지 열기', 'href="https://console.anthropic.com/settings/keys"')],
+      ['키 만들기', '<b>“Create Key”</b>를 누릅니다.', ''],
+      ['키 복사', `<b>sk-ant-</b>로 시작하는 긴 글자를 복사합니다. 모델은 ${esc(R.CLAUDE_DEFAULT_MODEL)}을 씁니다.`, ''],
+    ];
+    return [
+      ['발급 페이지 열기', '구글 AI 스튜디오가 열립니다. 구글 로그인이 되어 있어야 합니다.', open('API 키 발급 페이지 열기', 'href="https://aistudio.google.com/apikey"')],
+      ['키 만들기', '<b>“API 키 만들기(Create API key)”</b>를 누릅니다. 프로젝트를 고르라고 하면 <b>“새 프로젝트에서 API 키 만들기”</b>를 선택합니다.', ''],
+      ['키 복사', '<b>AIza</b> 또는 <b>AQ.</b>로 시작하는 긴 글자 옆의 <b>복사</b> 아이콘을 누릅니다.', ''],
+    ];
   }
+  function aiConnectHtml(msg = '') {
+    const only = aiPolicyHost();
+    const tabs = [['gemini', 'Gemini', '무료 사용량 있음'], ['openai', 'ChatGPT', '사용한 만큼 요금'], ['claude', 'Claude', '사용한 만큼 요금']].filter(t => !only || t[0] === 'gemini');
+    const sel = tabs.some(t => t[0] === aiGuideSel) ? aiGuideSel : 'gemini';
+    const stepLi = (n, t, d, a) => `<li class="ai-st"><span class="ai-n">${n}</span><div><div class="ai-t">${t}</div>${d ? `<p>${d}</p>` : ''}${a}</div></li>`;
+    return `<div class="ai-conn">
+      ${only ? '' : `<div class="ai-tabs" role="tablist" aria-label="연결할 AI 고르기">${tabs.map(t => `<button type="button" class="ai-tab" role="tab" id="aiTab-${t[0]}" aria-selected="${t[0] === sel}" aria-controls="aiPane-${t[0]}" data-act="aiGuide" data-v="${t[0]}">${t[1]}<small>${t[2]}</small></button>`).join('')}</div>`}
+      ${tabs.map(t => `<ol class="ai-steps ai-pane" role="tabpanel" id="aiPane-${t[0]}" aria-label="${t[1]} 키 만들기"${t[0] === sel ? '' : ' hidden'}>${aiGuideSteps(t[0]).map((s, i) => stepLi(i + 1, s[0], s[1], s[2])).join('')}</ol>`).join('')}
+      <div class="ai-steps"><div class="ai-st last"><span class="ai-n">4</span><div><div class="ai-t">붙여넣고 연결 시험</div>
+        <div class="ai-keyrow"><input id="aiKey" class="inp" type="password" placeholder="${only ? 'AIza 또는 AQ. 로 시작하는 키 붙여넣기' : 'Gemini(AIza·AQ.), ChatGPT(sk-), Claude(sk-ant-) 키 붙여넣기'}" autocomplete="off" aria-label="AI API 키"><button class="btn primary" data-act="aiSaveKey">연결 시험</button></div>
+        <label class="ai-sess"><input type="checkbox" id="aiSessionOnly"> 공용 PC 보호: 브라우저를 닫으면 키 자동 삭제 (세션 전용)</label>
+        ${msg ? `<div class="box warn" style="margin-top:10px">${esc(msg)}</div>` : ''}
+        <div class="muted ai-note">${aiConnected().length ? '이미 연결한 회사와 다른 회사의 키를 넣으면 추가로 연결되고 기본 AI는 그대로입니다. 같은 회사의 키를 넣으면 그 키로 바뀝니다. ' : ''}기본 설정은 이 PC의 브라우저에만 저장되며, 위 체크를 켜면 이번 세션에만 임시 보관됩니다. 키가 새어 나갔다고 느끼면 즉시 폐기하고 새로 만드세요.</div>
+      </div></div></div>
+    </div>`;
+  }
+  // 위 탭을 바꾼다(화면을 다시 그리지 않아 이미 붙여넣은 키는 그대로). 연결 화면이 없으면 먼저 연다(회사별 연결 줄의 [연결하기]).
+  function aiGuideTab(p) {
+    if (!['gemini', 'openai', 'claude'].includes(p) || (p !== 'gemini' && aiPolicyHost())) return;
+    aiGuideSel = p;
+    if (!$('.ai-conn')) { aiSetup(); }
+    const root = $('.ai-conn');
+    if (!root) return;
+    root.querySelectorAll('.ai-tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === p)));
+    root.querySelectorAll('.ai-pane').forEach(o => { o.hidden = o.id !== 'aiPane-' + p; });
+    if (typeof root.scrollIntoView === 'function') root.scrollIntoView({block: 'nearest'});
+  }
+
   // 키가 하나도 없을 때의 'AI 설정' 화면: 연결된 PC와 같은 틀(제목·회사별 연결 상태·메일 본문 허용)에 키 넣기 칸을 붙인다.
   function aiSettingsEmpty(msg = '') {
     S.paletteOpen = true;
@@ -416,6 +441,7 @@
       const em = typeof aiScrub === 'function' ? aiScrub(e.message) : String(e.message || '');
       logError('aiSaveKey', em);
       const msg = e.extOld ? e.message : e.status === 400 || e.status === 401 || e.status === 403 ? '키가 거절되었습니다. 키를 다시 복사해 붙여넣거나 새 키를 만들어 보세요. (' + em.slice(0, 80) + ')' : '연결하지 못했습니다: ' + em.slice(0, 120);
+      aiGuideSel = prov;
       if (live()) aiSetup(msg); else toast('AI 연결 시험 실패: ' + msg);
     }
   }
