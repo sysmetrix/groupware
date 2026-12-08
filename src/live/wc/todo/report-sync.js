@@ -2,7 +2,7 @@
 // 결과보고가 이미 올라간 할 일은 끝내자고 제안한다. 고르고 눌러야만 쓴다(미리보기 → 확인).
 // 판정은 todo-plan.mjs 의 tdReportSync(순수 함수)가 하고, 이 조각은 화면과 쓰기만 맡는다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
-  const RPS = {run: 0, busy: false, loading: false, sug: null, pickC: new Set(), pickF: new Set(), seen: new Set(), msg: '', note: '', stats: null};
+  const RPS = {run: 0, busy: false, loading: false, sug: null, pickC: new Set(), pickF: new Set(), pickR: new Set(), seen: new Set(), msg: '', note: '', stats: null};
   const RPS_LABEL = 'aria-label="결과보고 할 일 찾기"';
   const rpsAlive = () => !!$('#overlay .dlg[' + RPS_LABEL + ']');
   function rpsCompute() {
@@ -17,6 +17,7 @@
     RPS.sug = c ? c.sug : null; RPS.stats = c ? {total: c.total, learned: c.learned} : null;
     for (const x of RPS.sug ? RPS.sug.create : []) { const k = 'c' + x.planId; if (!RPS.seen.has(k)) { RPS.seen.add(k); RPS.pickC.add(x.planId); } }
     for (const x of RPS.sug ? RPS.sug.finish : []) { const k = 'f' + x.todoId; if (!RPS.seen.has(k)) { RPS.seen.add(k); RPS.pickF.add(x.todoId); } }
+    for (const x of RPS.sug ? RPS.sug.refresh : []) { const k = 'r' + x.todoId; if (!RPS.seen.has(k)) { RPS.seen.add(k); RPS.pickR.add(x.todoId); } }
     rpsRender();
   }
   const rpsDue = x => `${x.late ? '일정 종료' : x.end ? '일정 ' + x.end.slice(5).replace('-', '/') + '까지' : '일정 미확인'} · 기한 ${x.due.slice(5).replace('-', '/')}`;
@@ -25,11 +26,12 @@
     if (!s) return `<p class="muted">${RPS.loading ? '내 할 일을 불러오는 중입니다…' : '할 일 또는 계획서 목록을 읽지 못했습니다. 그룹웨어를 새로고침한 뒤 다시 열어 주세요.'}</p>`;
     const create = s.create.length ? `<h3>새로 만들 할 일 <span class="muted">${s.create.length}건</span></h3><div class="rs-list" role="group" aria-label="새로 만들 할 일">${s.create.map(x => `<label class="rs-row"><input type="checkbox" data-act="rsPickC" data-k="${esc(x.planId)}" ${RPS.pickC.has(x.planId) ? 'checked' : ''} ${RPS.busy ? 'disabled' : ''}><span class="rs-main"><b>${esc(x.title)}</b><span class="rs-sub">${esc(x.planNo || '문서번호 없음')} · ${esc(rpsDue(x))}</span></span></label>`).join('')}</div>` : `<p class="muted">${RPS.loading ? '계획서를 확인하는 중입니다…' : '새로 만들 할 일이 없습니다.'}</p>`;
     const fin = s.finish.length ? `<h3>끝낼 할 일 <span class="muted">${s.finish.length}건 · 결과보고가 올라갔습니다</span></h3><div class="rs-list" role="group" aria-label="끝낼 할 일">${s.finish.map(x => `<label class="rs-row"><input type="checkbox" data-act="rsPickF" data-k="${esc(x.todoId)}" ${RPS.pickF.has(x.todoId) ? 'checked' : ''} ${RPS.busy ? 'disabled' : ''}><span class="rs-main"><b>${esc(x.title)}</b><span class="rs-sub">결과보고 ${esc(x.report.docNo || '')} (${esc(x.report.date.slice(5).replace('-', '/'))}) 연결 후 완료 처리</span></span></label>`).join('')}</div>` : '';
+    const ref = s.refresh.length ? `<h3>메모 첫 줄을 고칠 할 일 <span class="muted">${s.refresh.length}건 · 일정이 바뀌었습니다</span></h3><div class="rs-list" role="group" aria-label="메모를 고칠 할 일">${s.refresh.map(x => `<label class="rs-row"><input type="checkbox" data-act="rsPickR" data-k="${esc(x.todoId)}" ${RPS.pickR.has(x.todoId) ? 'checked' : ''} ${RPS.busy ? 'disabled' : ''}><span class="rs-main"><b>${esc(x.title)}</b><span class="rs-sub">${esc(x.from)} → ${esc(x.to)}</span></span></label>`).join('')}</div>` : '';
     const sk = s.skipped.existing || s.skipped.similar ? `<p class="muted rs-note">이미 할 일이 있어 건너뜀 ${s.skipped.existing}건${s.skipped.similar ? ` · 비슷한 결과보고가 있어 제외 ${s.skipped.similar}건` : ''}</p>` : '';
-    return create + fin + sk;
+    return create + fin + ref + sk;
   }
   function rpsFootHtml() {
-    const n = RPS.pickC.size + RPS.pickF.size, avail = (RPS.sug ? RPS.sug.create.length + RPS.sug.finish.length : 0);
+    const n = RPS.pickC.size + RPS.pickF.size + RPS.pickR.size, avail = (RPS.sug ? RPS.sug.create.length + RPS.sug.finish.length + RPS.sug.refresh.length : 0);
     return `<button class="btn" data-act="closeOverlay">닫기</button><button class="btn primary" data-act="rsApply" id="rsGo" ${RPS.busy || !n || !avail ? 'disabled' : ''}>${RPS.busy ? '처리 중…' : `선택한 ${n}건 처리`}</button>`;
   }
   function rpsHtml() {
@@ -55,7 +57,7 @@ ${RPS.msg ? `<p class="rs-msg" role="status">${esc(RPS.msg)}</p>` : ''}
     if (typeof getPendingPlansList !== 'function' || typeof learnPatterns !== 'function') { toast('이 화면에서는 계획서를 찾을 수 없습니다.'); return; }
     closeOverlay(); S.paletteOpen = true;
     const run = ++RPS.run;
-    Object.assign(RPS, {busy: false, loading: true, sug: null, msg: '', note: '', stats: null}); RPS.pickC.clear(); RPS.pickF.clear(); RPS.seen.clear();
+    Object.assign(RPS, {busy: false, loading: true, sug: null, msg: '', note: '', stats: null}); RPS.pickC.clear(); RPS.pickF.clear(); RPS.pickR.clear(); RPS.seen.clear();
     $('#overlay').innerHTML = rpsHtml();
     try { await todoLoad({force: true}); } catch (e) { logError('todo.report.load', e.message); }
     if (run !== RPS.run || !rpsAlive()) return;
@@ -70,10 +72,10 @@ ${RPS.msg ? `<p class="rs-msg" role="status">${esc(RPS.msg)}</p>` : ''}
   async function rpsApply() {
     if (RPS.busy) return;
     RPS.busy = true; RPS.msg = ''; rpsRender();
-    const out = {made: 0, done: 0, fail: []};
+    const out = {made: 0, done: 0, memo: 0, fail: []};
     try {
       await todoLoad({force: true});
-      const c = rpsCompute(), s = c ? c.sug : {create: [], finish: []};
+      const c = rpsCompute(), s = c ? c.sug : {create: [], finish: [], refresh: []};
       for (const x of s.create.filter(x => RPS.pickC.has(x.planId))) {
         const r = await todoCreate({title: x.title, start: x.start, due: x.due, memo: x.memo, meta: x.meta, dday: true});
         if (r.ok) out.made++; else { out.fail.push(`${x.title}: ${r.text || '저장하지 못했습니다'}`); if (r.uncertain) break; }
@@ -85,15 +87,20 @@ ${RPS.msg ? `<p class="rs-msg" role="status">${esc(RPS.msg)}</p>` : ''}
         if (!sv.ok) { out.fail.push(`${f.title}: ${sv.text || '연결을 저장하지 못했습니다'}`); continue; }
         try { await GW.todoSetDone(f.todoId, true); out.done++; } catch (e) { out.fail.push(`${f.title}: 연결은 했지만 완료 처리에 실패했습니다`); }
       }
+      for (const x of s.refresh.filter(x => RPS.pickR.has(x.todoId))) {
+        const sv = await todoSave(x.todoId, {memo: x.memo});
+        if (sv.ok) out.memo++; else out.fail.push(`${x.title}: ${sv.text || '메모를 저장하지 못했습니다'}`);
+      }
       await todoLoad({force: true});
     } catch (e) { logError('todo.report.apply', e.message); out.fail.push(todoErr(e)); }
     finally { RPS.busy = false; }
-    RPS.msg = [out.made && `할 일 ${out.made}건을 만들었습니다.`, out.done && `${out.done}건을 완료 처리했습니다.`, out.fail.length && `실패 ${out.fail.length}건: ${out.fail.join(' / ')}`].filter(Boolean).join(' ') || '처리한 것이 없습니다.';
-    RPS.pickC.clear(); RPS.pickF.clear(); RPS.seen.clear();
+    RPS.msg = [out.made && `할 일 ${out.made}건을 만들었습니다.`, out.done && `${out.done}건을 완료 처리했습니다.`, out.memo && `메모 ${out.memo}건을 고쳤습니다.`, out.fail.length && `실패 ${out.fail.length}건: ${out.fail.join(' / ')}`].filter(Boolean).join(' ') || '처리한 것이 없습니다.';
+    RPS.pickC.clear(); RPS.pickF.clear(); RPS.pickR.clear(); RPS.seen.clear();
     if (typeof renderMain === 'function' && S.view === 'mytodo') renderMain();
     rpsRefresh();
   }
   HOME_ACTS.tdReportOpen = () => { todoReportOpen(); };
   HOME_ACTS.rsPickC = el => { if (el.checked) RPS.pickC.add(el.dataset.k); else RPS.pickC.delete(el.dataset.k); const f = $('#rsFoot'); if (f) f.innerHTML = rpsFootHtml(); };
   HOME_ACTS.rsPickF = el => { if (el.checked) RPS.pickF.add(el.dataset.k); else RPS.pickF.delete(el.dataset.k); const f = $('#rsFoot'); if (f) f.innerHTML = rpsFootHtml(); };
+  HOME_ACTS.rsPickR = el => { if (el.checked) RPS.pickR.add(el.dataset.k); else RPS.pickR.delete(el.dataset.k); const f = $('#rsFoot'); if (f) f.innerHTML = rpsFootHtml(); };
   HOME_ACTS.rsApply = () => { rpsApply(); };

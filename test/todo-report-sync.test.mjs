@@ -76,7 +76,7 @@ test('결과보고 할 일 찾기: 버튼·조각·처리기·드래프트 연�
   assert.match(rd('todo/todo.js'), /data-act="tdReportOpen"/);
   assert.ok(JSON.parse(rd('manifest.json')).parts.includes('todo/report-sync.js'));
   const rs = rd('todo/report-sync.js');
-  for (const a of ['tdReportOpen', 'rsPickC', 'rsPickF', 'rsApply']) assert.match(rs, new RegExp('HOME_ACTS\\.' + a + ' = '));
+  for (const a of ['tdReportOpen', 'rsPickC', 'rsPickF', 'rsPickR', 'rsApply']) assert.match(rs, new RegExp('HOME_ACTS\\.' + a + ' = '));
   assert.match(rs, /R\.tdReportSync\(/);
   assert.match(rs, /R\.tdReportLink\(/);
   assert.match(rs, /learnPatterns\(\{limit: 12, budgetMs: 60000, quiet: true, onlyPlanReport: true\}\)/);
@@ -98,4 +98,21 @@ test('계획서가 여럿 연결된 할 일은 모두 결과보고가 올라갔�
   assert.equal(one.finish.length, 0);
   const both = T.tdReportSync({plans, reports: [rep('전략경영실-8330', '900'), rep('전략경영실-8331', '901')], todos, today: NOW, origin: O});
   assert.equal(both.finish.length, 1); assert.equal(both.finish[0].todoId, 'td1');
+});
+test('메모 갱신: GW 비서가 만든 메모의 첫 줄만, 일정이 끝났을 때 바꾼다', () => {
+  const body = '  라. 운영일정: 2026. 12. 20.(일) 15:00~18:00';
+  const made = T.tdReportSync({plans: [plan({body})], todos: [], today: '2026-12-01', origin: O}).create[0];
+  assert.match(made.memo, /^▶ 결과보고 미작성 · 일정 ~12\/20 · /);
+  const todo = {id: 'td1', title: made.title, done: false, memo: made.memo, meta: made.meta};
+  const pl = [plan({body})];
+  assert.equal(T.tdReportSync({plans: pl, todos: [todo], today: '2026-12-10', origin: O}).refresh.length, 0);
+  const r = T.tdReportSync({plans: pl, todos: [todo], today: '2026-12-21', origin: O}).refresh;
+  assert.equal(r.length, 1);
+  assert.match(r[0].to, /^▶ 결과보고 미작성 · 일정 종료 · 전략경영실-8330/);
+  assert.equal(r[0].memo.split('\n').slice(1).join('\n'), made.memo.split('\n').slice(1).join('\n'));
+  // 사용자가 직접 쓴 메모, 끝낸 할 일, 일정을 모르는 계획은 건드리지 않는다
+  const own = {...todo, memo: '▶ 결과보고 미작성 · 일정 ~12/20 · 내가 쓴 글'};
+  assert.equal(T.tdReportSync({plans: pl, todos: [own], today: '2026-12-21', origin: O}).refresh.length, 0);
+  assert.equal(T.tdReportSync({plans: pl, todos: [{...todo, done: true}], today: '2026-12-21', origin: O}).refresh.length, 0);
+  assert.equal(T.tdReportSync({plans: [plan({body: ''})], todos: [todo], today: '2026-12-21', origin: O}).refresh.length, 0);
 });

@@ -49,7 +49,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1646KB(v1.98.2, 2026-12-08, 1644KB에서 상향: 비서 대화·명령창에서 보상휴가 시간을 신청 창으로 넘기는 검증과 안내 약 +0.4KB, 여유가 없었다).
 // 1648KB(2026-12-08, 1646KB에서 상향: 사용자 요청 '기안문 바로 가기 링크를 탭으로' - 할 일 메모 속 그룹웨어 주소를 눌러 새 탭·처리 창으로 여는 바로 가기 칸 약 +0.7KB, 여유가 없었다).
 // 1660KB(v1.100.0, 2026-12-08, 1648KB에서 상향: 사용자 요청 '계획서를 찾아 결과보고 할 일을 자동으로 만드는 버튼' - 결과보고 할 일 찾기 창(todo/report-sync.js)과 판정 함수 tdReportSync 약 +9.5KB).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1660 * 1024;
+// 1662KB(v1.103.0, 2026-12-08, 1660KB에서 상향: 사용자 요청 '메모 갱신 버튼' - 결과보고 할 일 찾기 창에 메모 첫 줄 갱신 칸(refresh)과 판정 약 +1.1KB, 여유 0.2KB였다).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1662 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
