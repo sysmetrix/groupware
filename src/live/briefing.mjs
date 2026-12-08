@@ -19,8 +19,6 @@ export const isNoiseMail = m => {
   if (TRUSTED_MAIL.test(e)) return PROMO_SENDER.test(e);
   return PROMO_SENDER.test(e) || /^\s*[\u{1F000}-\u{1FAFF}]/u.test(s);
 };
-const PRIORITY_ORDER = {high: 0, medium: 1, low: 2};
-
 const pad = n => String(n).padStart(2, '0');
 export function kstNow(now = new Date()) {
   const k = new Date(now.getTime() + 9 * 3600_000);
@@ -687,7 +685,6 @@ export function nextState(raw, prev = null) {
 // ---------- rendering ----------
 const kstText = iso => { if (!iso) return '-'; const k = kstNow(new Date(iso)); return `${k.date} ${pad(k.hh)}:${pad(k.mm)}`; };
 const ddayText = n => n === 0 ? 'D-day' : n > 0 ? `D-${n}` : `D+${-n}`;
-const PRI_LABEL = {high: '긴급', medium: '보통', low: '참고'};
 export const STATE_LABEL = {overdue: '기한 지남', urgent: '급함', todo: '할 일', check: '확인 필요', confirm: '끝났는지 확인', wait: '기다리는 중', info: '참고'};
 
 export function renderMarkdown(a) {

@@ -83,7 +83,7 @@
   }
   // 머리말: 날짜와 요일, 인사, 한 줄 상황. 주말에는 다음 평일에 이어 봐도 된다고만 알리고 근무 여부는 단정하지 않는다.
   function homeHeadHtml(d) {
-    const hour = new Date(Date.now() + 9 * 3600000).getUTCHours();
+    const hour = R.kstNow(new Date()).hh;
     const name = (S.raw && S.raw.principal && S.raw.principal.name) || '';
     const day = typeof R.homeDayInfo === 'function' ? R.homeDayInfo({date: R.kstNow(new Date()).date, holidays: d.holidays || []}) : {label: '', weekend: false, holiday: '', nextLabel: ''};
     const g = R.homeGreeting({hour, name, urgent: d.urgent, total: d.urgent + d.todo + d.check, loading: !d.loaded, weekend: day.weekend, nextLabel: day.nextLabel});
@@ -92,13 +92,13 @@
     if (d.loaded && d.taskGaps) { g.sub = '일부 자료를 읽지 못해 할 일 현황이 불완전할 수 있습니다'; g.tone = 'warn'; }
     // v1.81: 제목은 늘 같은 '오늘의 업무'가 아니라 지금 상황 한 문장(디자인 원칙 '홈에 적용한 모습'). 날짜와 인사는 그 위 작은 글씨.
     const p = homePersonal();
-    const h = typeof R.homeHeadline === 'function' ? R.homeHeadline({loading: !d.loaded && !S.error, error: !d.loaded && !!S.error, overdue: d.mine.filter(x => stateOf(x) === 'overdue').length, urgent: d.urgent, total: d.urgent + d.todo + d.check, personalLate: p && p.late ? p.late.length : 0, taskGaps: d.loaded && d.taskGaps, weekend: day.weekend, nextLabel: day.nextLabel}) : {text: g.sub || '오늘의 업무', tone: g.tone};
+    const h = typeof R.homeHeadline === 'function' ? R.homeHeadline({loading: !d.loaded && !S.error, error: !d.loaded && !!S.error, overdue: d.mine.filter(x => stateOf(x) === 'overdue').length, urgent: d.urgent, total: d.urgent + d.todo + d.check, personalLate: p && p.late ? p.late.length : 0, personalToday: p && p.due ? p.due.length : 0, taskGaps: d.loaded && d.taskGaps, weekend: day.weekend, nextLabel: day.nextLabel}) : {text: g.sub || '오늘의 업무', tone: g.tone};
     return `<div class="hm-head"><div class="hm-eyebrow">${esc(day.label)}${day.weekend ? ' · 주말' : ''}${g.title ? ' · ' + esc(g.title) : ''}</div><h1 class="hm-headline hm-tone-${esc(h.tone)}">${esc(h.text)}</h1></div>`;
   }
 
   // 하루 띠: 08~19시를 한 줄로 놓고 오늘 일정과 내 부재를 칸으로, 지금 시각을 바늘로 보여 준다(계산은 R.homeDayRail).
   // 칸을 누르면 일정 달력으로 간다. 바늘은 wc/core/motion.js가 1분마다 옮긴다.
-  const homeNowMin = () => { const k = new Date(Date.now() + 9 * 3600000); return k.getUTCHours() * 60 + k.getUTCMinutes(); };
+  const homeNowMin = () => { const k = R.kstNow(new Date()); return k.hh * 60 + k.mm; };
   // 지문 시각 HH:MM. 수집기는 HHMM·HHMMSS·YYYYMMDDHHMM 중 하나로 줄 수 있어 숫자만 보고 고른다.
   const homeHm = s => { const n = String(s || '').replace(/\D/g, ''), x = n.length >= 12 ? n.slice(8, 12) : n.length >= 4 ? n.slice(0, 4) : ''; return /^([01]\d|2[0-3])[0-5]\d$/.test(x) ? x.slice(0, 2) + ':' + x.slice(2) : ''; };
   function homeLiveTick() {
@@ -383,7 +383,7 @@
     const sum = (S.a && S.a.summary) || {};
     const sig = (id, icon, k, v) => `<button class="hm-sig" data-act="homeTile" data-v="${id}" aria-label="${esc(k + ' ' + v)}">${typeof ic === 'function' ? ic(icon) : ''}<span class="hm-sig-k">${esc(k)}</span><b class="hm-sig-v">${esc(v)}</b></button>`;
     // v1.81: 0건인 신호는 숨긴다(빈 칸 세 개가 같은 모양으로 늘어서지 않게). 모두 0건이면 구역을 그리지 않는다.
-    const items = [homeRiskSig(), d.unread === 0 ? '' : sig('mail', 'mail', '안 읽은 메일', d.unread == null ? '확인 불가' : '조회분 ' + d.unread + '건'), sum.pending !== undefined && sum.pending !== 0 ? sig('approval', 'doc', '내가 결재할 문서', sum.pending == null ? '확인 불가' : sum.pending + '건') : ''].filter(Boolean);
+    const items = [homeRiskSig(), d.unread === 0 ? '' : sig('mail', 'mail', '안 읽은 메일', d.unread == null ? '확인 불가' : '최근 메일 중 ' + d.unread + '건'), sum.pending !== undefined && sum.pending !== 0 ? sig('approval', 'doc', '내가 결재할 문서', sum.pending == null ? '확인 불가' : sum.pending + '건') : ''].filter(Boolean);
     if (!items.length) return '';
     return `<section class="hm-card hm-sigs" aria-label="업무 참고 현황"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">챙겨 둘 것</h3></div><div class="hm-sig-l">${items.join('')}</div></section>`;
   }

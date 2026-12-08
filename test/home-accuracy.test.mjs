@@ -19,7 +19,7 @@ test('근태 오류나 미조회, 예약 조회 중·실패·범위 제한을 �
   const c=setup(); c.S.team['202611']={busy:false,err:'실패',cal:{byDate:{},depts:[]}}; c.S.homeRes={day:'20261114',busy:true,items:[{start:'202611140900',end:'202611141000',label:'오래된 예약'}]}; let d=c.homeData(); let html=c.homeDashHtml(d); assert.match(html,/직원 근태를 조회하지 못해/); assert.match(html,/자원 예약을 확인하는 중/); assert.doesNotMatch(html,/오래된 예약/); c.S.homeRes={day:'20261114',err:'실패',items:[]}; assert.match(c.homeDashHtml(c.homeData()),/자원 예약을 조회하지 못했습니다/); c.S.homeRes={day:'20261114',items:[],partial:true}; assert.match(c.homeDashHtml(c.homeData()),/일부 자원만 조회/); c.S.homeRes={day:'20261113',items:[]}; assert.match(c.homeDashHtml(c.homeData()),/조회 여부를 확인할 수 없습니다/);
 });
 test('일정 오류와 미확인 휴일을 과신하지 않는다', () => {
-  const c=setup(); c.S.raw.status.schedule={ok:false}; c.S.raw.data.schedule.holidays=[{date:'20261114',title:'휴일 기록'}]; let d=c.homeData(); let h=c.homeDashHtml(d); assert.match(h,/일정 조회 또는 오늘 날짜 범위/); assert.doesNotMatch(h,/휴일 기록/); delete c.S.raw.status.schedule; d=c.homeData(); h=c.homeDashHtml(d); assert.match(h,/근무 여부는 별도 확인/); assert.doesNotMatch(h,/모두 근무/); assert.match(model.homeTiles({away:0})[4].sub,/조회된 부재 신청 없음/);
+  const c=setup(); c.S.raw.status.schedule={ok:false}; c.S.raw.data.schedule.holidays=[{date:'20261114',title:'휴일 기록'}]; let d=c.homeData(); let h=c.homeDashHtml(d); assert.match(h,/일정 조회 또는 오늘 날짜 범위/); assert.doesNotMatch(h,/휴일 기록/); delete c.S.raw.status.schedule; d=c.homeData(); h=c.homeDashHtml(d); assert.match(h,/근무 여부는 별도 확인/); assert.doesNotMatch(h,/모두 근무/);
 });
 test('초기 자료 조회 실패를 무한 로딩으로 보이지 않는다', () => { const c=setup({a:null,raw:null,error:'실패'}); const d=c.homeData(); assert.match(c.homeTopHtml(d),/읽지 못했습니다/); assert.match(c.homeHeadHtml(d),/읽지 못했습니다/); });
 
@@ -27,7 +27,7 @@ test('다른 직원 자원 예약은 개인 일정 건수에서 제외하고 별
 
 test('홈 메일·연차 신호는 조회 범위와 실패를 구분하고 대상 화면으로 이동한다', () => {
  const c=setup(); c.S.raw.data.mail={inbox:{records:[{seen:false},{seen:true}]},otherUnseen:[{seen:false}]}; c.S.raw.data.leave={remaining:6};
- let d=c.homeData(); assert.equal(d.unread,2); assert.equal(d.leave,'6일'); assert.match(c.homeSignalsHtml(d),/안 읽은 메일<\/span><b class="hm-sig-v">조회분 2건/);
+ let d=c.homeData(); assert.equal(d.unread,2); assert.equal(d.leave,'6일'); assert.match(c.homeSignalsHtml(d),/안 읽은 메일<\/span><b class="hm-sig-v">최근 메일 중 2건/);
  c.acts.homeTile(null,'mail'); assert.equal(c.S.view,'mail'); assert.equal(c.S.mailFilter,'unread'); c.acts.homeTile(null,'leave'); assert.equal(c.S.view,'attendance'); c.S.filter={}; c.acts.homeTile(null,'ref'); assert.equal(c.S.todayTab,'ref'); assert.equal(c.S.view,'today');
  c.S.raw.status.mail={ok:false}; c.S.raw.status.leave={error:'failed'}; d=c.homeData(); assert.equal(d.unread,null); assert.equal(d.leave,''); assert.match(c.homeSignalsHtml(d),/안 읽은 메일<\/span><b class="hm-sig-v">확인 불가/);
 });

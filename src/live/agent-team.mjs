@@ -5,7 +5,7 @@
 // 흐름: 조정 담당(계획) → 전문 담당 1~3명이 동시에 조회 → 정리 담당(하나의 답) → 검토 담당(근거 확인·고침) → 필요하면 한 번 다시 계획.
 // import 줄은 Node(시험·스크립트)용이다. 빌드는 이 줄을 지우고 다른 모듈과 한 범위로 이어 붙인다.
 import {isGeminiKey} from './briefing.mjs';
-import {isClaudeKey, isClaudeModel, CLAUDE_DEFAULT_MODEL, chatSanitizeText, CHAT_PROMPT_BOUNDARY, CHAT_EVIDENCE_RULE, CHAT_CONFIRM_RULE, CHAT_ANSWER_STYLE} from './chat-llm.mjs';
+import {isClaudeKey, isClaudeModel, CLAUDE_DEFAULT_MODEL, chatSanitizeText, chSchemaLower, CHAT_PROMPT_BOUNDARY, CHAT_EVIDENCE_RULE, CHAT_CONFIRM_RULE, CHAT_ANSWER_STYLE} from './chat-llm.mjs';
 
 // ---------- AI 회사(제공자) ----------
 export const AI_PROVIDERS = ['gemini', 'openai', 'claude'];
@@ -42,13 +42,6 @@ export function aiDefaultModel(provider, tier = 'fast') {
 
 // ---------- OpenAI(ChatGPT) 형식 변환 ----------
 // 화면과 채팅 엔진은 Gemini 형식으로 요청을 만들고 읽는다. OpenAI 키를 쓰면 보내기 직전에 Chat Completions 형식으로 바꾸고, 답을 다시 Gemini 모양으로 바꾼다.
-const oaSchema = s => {
-  if (!s || typeof s !== 'object') return s;
-  if (Array.isArray(s)) return s.map(oaSchema);
-  const o = {};
-  for (const [k, v] of Object.entries(s)) o[k] = k === 'type' && typeof v === 'string' ? v.toLowerCase() : k === 'properties' && v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([pk, pv]) => [pk, oaSchema(pv)])) : (k === 'items' ? oaSchema(v) : v);
-  return o;
-};
 const oaText = parts => (parts || []).filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('');
 /** 최신 추론형 모델(gpt-5.1 이후, gpt-6 계열)은 Chat Completions에서 도구 호출을 쓰려면 추론을 끈다(reasoning_effort: none). */
 export const openaiNeedsNoReasoning = m => /^gpt-(?:5\.[1-9]|[6-9])/.test(String(m || ''));
@@ -90,7 +83,7 @@ export function openaiFromGemini(body = {}, model = OPENAI_DEFAULT_MODEL) {
   }
   const fns = (body.tools || []).flatMap(x => x.functionDeclarations || []);
   if (fns.length) {
-    out.tools = fns.map(f => ({type: 'function', function: {name: f.name, description: f.description || f.name, parameters: f.parameters ? {...oaSchema(f.parameters), type: 'object'} : {type: 'object', properties: {}}}}));
+    out.tools = fns.map(f => ({type: 'function', function: {name: f.name, description: f.description || f.name, parameters: f.parameters ? {...chSchemaLower(f.parameters), type: 'object'} : {type: 'object', properties: {}}}}));
     const mode = body.toolConfig && body.toolConfig.functionCallingConfig && body.toolConfig.functionCallingConfig.mode;
     if (mode === 'ANY') out.tool_choice = 'required';
     else if (mode === 'NONE') out.tool_choice = 'none';
@@ -141,7 +134,6 @@ export function teamToolsFor(agentId, registered = []) {
   return a.tools.filter(n => have.has(n) && !TEAM_EXCLUDED_TOOLS.includes(n));
 }
 // 팀 안에서 맡는 역할. 조정(plan) → 조회(work) → 정리(write) → 검토(check).
-export const TEAM_ROLES = ['plan', 'work', 'write', 'check'];
 export const TEAM_ROLE_LABEL = {plan: '조정 담당', work: '전문 담당', write: '정리 담당', check: '검토 담당'};
 
 // ---------- 언제 팀으로 일하나 ----------

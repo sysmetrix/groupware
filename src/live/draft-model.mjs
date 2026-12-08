@@ -70,33 +70,6 @@ const HANG_LIMIT_PT = 440; // 본문 폭(약 482pt)보다 여유를 두어, 줄�
 //  1) "1. <계획서 시행번호(시행일)>호와 관련입니다."  2) "2. <사업명> <운영|참가> 결과를 다음과 같이 보고합니다."
 //  3) 계획서의 항목(사 업 명, 운영일정, ...)을 라벨 그대로 가나다 순으로 복사(참가인원의 ※ 비고는 삭제)
 //  4) 빈 줄 + "붙임  결과보고서 1부.  끝."  5) 줄이 넘어갈 항목은 96pt 내어쓰기(HStyle0 + margin-left 96pt, text-indent -96pt, 왼쪽 정렬)
-export function buildResultBody(planBody = '', {runday = '', docNo = '', planTitle = ''} = {}) {
-  const src = String(planBody).split(/\r?\n/);
-  const start = src.findIndex(l => /^ {2}(?:[가-하]|\d{1,2})\.\s+\S/.test(l));
-  const items = [];
-  const notes = [];
-  if (start >= 0) {
-    let n = 0;
-    for (let i = start; i < src.length; i++) {
-      const l = src[i];
-      if (/^\s*붙임/.test(l)) break;
-      if (!l.trim()) continue;
-      const m = l.match(/^ {2}(?:[가-하]|\d{1,2})\.\s+(.*)$/);
-      if (m) {
-        let body = m[1];
-        if (/^(참가인원|인\s*원|참\s*가\s*인\s*원)\s*:/.test(body)) { body = body.replace(/\s*※.*$/, ''); notes.push('참가인원 실적 확인'); }
-        items.push(`  ${ordKo(n++)}. ${body}`);
-      } else items.push(l);
-    }
-  }
-  const t = String(planTitle).replace(/\s*\d+기(?=\s*(운영|참가))/, '');
-  const kind = /참가\s*(계획|결과)/.test(t) ? '참가' : /운영\s*(계획|결과)/.test(t) ? '운영' : '추진';
-  const name = t.replace(/\s*(운영|참가)\s*(계획|결과보고)(\(안\)|\(변경\))?\s*$/, '').replace(/\s*(시행|추진|실시)?계획(\(안\))?\s*$/, '').trim();
-  const ref = formatRunRef(runday) || docNo;
-  const lines = [`1. ${ref}호와 관련입니다.`, `2. ${name} ${kind} 결과를 다음과 같이 보고합니다.`, ...items, '', '붙임  결과보고서 1부.  끝.'];
-  const hang = lines.map(l => /^ {2}(?:[가-하])\.\s/.test(l) && textWidthPt(l) > HANG_LIMIT_PT);
-  return {lines, text: lines.join('\r\n'), hang, notes: [...new Set(notes)]};
-}
 // 새 운영/참가 계획서의 뼈대: 같은 유형(운영 vs 참가)의 과거 계획서를 우선 참고하고, keepContent=true면 기존 본문 내용을 살린다.
 export function buildPlanSkeleton(model, {title = '', sourceDoc = null, keepContent = false} = {}) {
   const kind = /참가\s*계획/.test(title) ? '참가' : '운영';

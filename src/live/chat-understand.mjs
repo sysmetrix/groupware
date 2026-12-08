@@ -2,8 +2,6 @@
 // 우선순위 이유. 의도 판정(읽기 요청·지시어)과 중복 호출 정리는 chat.mjs가 맡는다.
 // briefing.mjs 뒤에 이어 붙어 한 범위로 번들되므로 import 금지, 비공개 이름은 cu 접두, 내보내기 이름은 cuXxx.
 // DOM·window·저장소·네트워크에 접근하지 않는다.
-export const CU_VERSION = 1;
-
 const cuStr = (v, n = 200) => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const cuIso = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); if (!m) return ''; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? m[0] : ''; };
 

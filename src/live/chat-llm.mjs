@@ -49,11 +49,12 @@ export function chatParseResponse(j) {
 export const CLAUDE_DEFAULT_MODEL = 'claude-haiku-5-5';
 export const isClaudeKey = k => /^sk-ant-[0-9A-Za-z_-]{20,300}$/.test(String(k || '').trim());
 export const isClaudeModel = m => /^claude-[0-9A-Za-z.-]{1,80}$/.test(String(m || ''));
-const clSchema = s => {
+/** 도구 매개변수 스키마의 type을 소문자로(OpenAI·Claude 공통). */
+export const chSchemaLower = s => {
   if (!s || typeof s !== 'object') return s;
-  if (Array.isArray(s)) return s.map(clSchema);
+  if (Array.isArray(s)) return s.map(chSchemaLower);
   const o = {};
-  for (const [k, v] of Object.entries(s)) o[k] = k === 'type' && typeof v === 'string' ? v.toLowerCase() : k === 'properties' && v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([pk, pv]) => [pk, clSchema(pv)])) : (k === 'items' ? clSchema(v) : v);
+  for (const [k, v] of Object.entries(s)) o[k] = k === 'type' && typeof v === 'string' ? v.toLowerCase() : k === 'properties' && v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([pk, pv]) => [pk, chSchemaLower(pv)])) : (k === 'items' ? chSchemaLower(v) : v);
   return o;
 };
 const clText = parts => (parts || []).filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('');
@@ -95,7 +96,7 @@ export function claudeFromGemini(body = {}, model = CLAUDE_DEFAULT_MODEL) {
   out.messages = msgs;
   const fns = (body.tools || []).flatMap(x => x.functionDeclarations || []);
   if (fns.length) {
-    out.tools = fns.map(f => ({name: f.name, description: f.description || f.name, input_schema: f.parameters ? {...clSchema(f.parameters), type: 'object'} : {type: 'object', properties: {}}}));
+    out.tools = fns.map(f => ({name: f.name, description: f.description || f.name, input_schema: f.parameters ? {...chSchemaLower(f.parameters), type: 'object'} : {type: 'object', properties: {}}}));
     const mode = body.toolConfig && body.toolConfig.functionCallingConfig && body.toolConfig.functionCallingConfig.mode;
     if (mode === 'ANY') out.tool_choice = {type: 'any'};
     else if (mode === 'NONE') out.tool_choice = {type: 'none'};
@@ -117,7 +118,6 @@ export function claudeToGemini(j) {
 }
 
 // ---------- 개인정보 가림 (외부 AI로 나가기 전) ----------
-const CH_DROP_KEYS = /^(body|html|bodyText|snippet|account|accountNo|계좌|fp|fingerprint|come|leaveTm|otMin|holiOtMin|password|token|key)$/i;
 export function chatSanitizeText(s, max = 120) {
   let t = String(s ?? '');
   t = t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '***@***')
@@ -126,15 +126,6 @@ export function chatSanitizeText(s, max = 120) {
     .replace(/\d{2,6}(?:-\d{2,8}){1,4}(?:-\d{1,8})?/g, m => (/^\d{4}-\d{1,2}-\d{1,2}$/.test(m) ? m : m.replace(/\D/g, '').length >= 8 ? '***' : m))
     .replace(/\d{9,}/g, '***');
   return t.length > max ? t.slice(0, max) + '…' : t;
-}
-export function chatSanitizeForLlm(v, depth = 0) {
-  if (v === null || v === undefined) return v;
-  if (typeof v === 'string') return chatSanitizeText(v);
-  if (typeof v === 'number' || typeof v === 'boolean') return v;
-  if (depth > 4) return undefined;
-  if (Array.isArray(v)) return v.slice(0, 20).map(x => chatSanitizeForLlm(x, depth + 1));
-  if (typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) { if (CH_DROP_KEYS.test(k) || typeof x === 'function') continue; o[k] = chatSanitizeForLlm(x, depth + 1); } return o; }
-  return undefined;
 }
 
 // ---------- 오류 문구 ----------

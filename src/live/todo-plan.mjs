@@ -5,11 +5,12 @@
 const TD_MARK_RE = /⟦gwb:(\{[\s\S]*?\})⟧/g;
 const TD_HEAD = '— GW 비서 정보(이 아래는 고치지 마세요) —';
 const TD_MAX_CONTENTS = 1500;
+import {kstNow} from './briefing.mjs';
 const tdPad = n => String(n).padStart(2, '0');
 const tdIso = s => { const t = String(s || '').replace(/[^0-9]/g, ''); return t.length >= 8 ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}` : ''; };
 const tdDayNum = iso => Math.floor(Date.parse(iso + 'T00:00:00Z') / 86400000);
 const tdFromNum = n => new Date(n * 86400000).toISOString().slice(0, 10);
-const tdToday = now => { const k = new Date(now.getTime() + 9 * 3600000); return `${k.getUTCFullYear()}-${tdPad(k.getUTCMonth() + 1)}-${tdPad(k.getUTCDate())}`; };
+const tdToday = now => kstNow(now).date;
 const tdValidIso = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && tdFromNum(tdDayNum(s)) === s;
 const tdWon = n => Math.round(Number(n) || 0).toLocaleString('ko-KR');
 const tdMd = iso => iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : '';
