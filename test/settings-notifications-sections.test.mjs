@@ -47,7 +47,7 @@ test('설정 옮기기: 추천 질문·알림 시간·끈 알림 종류·대화 
 
 test('화면 조각 연결: 비서·AI 구역, 대화창 끄기, 추천 질문, 알림 종류가 같은 키를 쓴다', () => {
   const set = read('settings/report-settings.js');
-  assert.match(set, /id="set-ai"/); assert.match(set, /\['set-ai', '비서·AI'\]/);
+  assert.match(set, /id="set-ai"/); assert.match(set, /\['set-ai', '비서·AI', /);
   assert.match(set, /data-k="homeShow\.chat"|sw\('homeShow\.chat'/);
   assert.match(set, /filter\(\(\[id\]\) => id !== 'chat'\)/, '홈 구역 목록에는 대화창을 중복해 두지 않는다');
   for (const k of ['chatSave', 'chatChips', 'notifyHours', 'notifyOff']) assert.ok(set.includes(`'${k}'`), k + ' 저장·초기화 연결');
