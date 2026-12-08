@@ -1,6 +1,14 @@
 // GW 비서 · 할 일 영역의 화면 처리기 (R1 4b, 2026-12-05). core/events.js 의 case 에서 옮겼다.
 // core/events.js 는 이 이름들을 HOME_ACTS 로 넘기기만 한다. 처리기는 (el, v, e) 를 받으며, 예전 case 의 break 는 return 이다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
+  // 메모 속 그룹웨어 주소를 새 탭으로 연다. 같은 출처의 주소만 열고, 막히면 알린다. 고치던 내용은 그대로 남는다.
+  HOME_ACTS.tdMemoLinkTab = (el) => {
+    const link = R.tdMemoLinks(el.dataset.url || '', location.origin)[0];
+    if (!link) { toast('허용되지 않은 주소는 열지 않습니다.'); return; }
+    const w = window.open(link.url, '_blank');
+    if (!w) { toast('새 탭이 막혔습니다. 팝업 허용 후 다시 눌러 주세요.'); return; }
+    try { w.opener = null; } catch {}
+  };
   HOME_ACTS.markDone = (el, v, e) => { e.stopPropagation(); markDoneKeys([el.dataset.k]); };
   HOME_ACTS.rmSnooze = (el) => { snooze([el.dataset.k]); closeOverlay(); };
   HOME_ACTS.rmTodo = (el) => { const x = S.a.actions.find(a => a.key === el.dataset.k); closeOverlay(); if (x) addTodo(x.title, x.deadline && x.deadline.date || '', x.kind, x.url, x.key); };

@@ -123,7 +123,7 @@
     return `<div class="td-ed-h"><h2>받은 할 일</h2><div class="acts">${t.canProgress ? `<button class="btn sm primary" data-act="tdRoSave" data-id="${esc(t.id)}">진행률 저장</button>` : ''}<button class="btn sm ghost" data-act="tdClose" aria-label="닫기">${ic('x')}닫기</button></div></div>
 <h3 class="td-ro-t">${todoImpBadge(t)}${esc(t.title)}</h3>${todoEditorInfoHtml(t)}
 <p class="muted">${t.due ? `기간 ${esc(todoPeriod(t))} · ${esc(todoDdayText(t.due))}` : '기한 없음'}</p>
-${t.memo ? `<div class="td-ro-memo">${esc(t.memo).replace(/\n/g, '<br>')}</div>` : ''}
+${t.memo ? `<div class="td-ro-memo">${esc(t.memo).replace(/\n/g, '<br>')}</div>${typeof todoMemoLinksHtml === 'function' ? todoMemoLinksHtml(t.memo) : ''}` : ''}
 ${(t.checklist || []).length ? `<div class="td-sec"><h3>하위 ToDo <span class="muted">${t.checklist.filter(c => c.done).length}/${t.checklist.length}</span></h3>${t.checklist.map(c => `<div class="td-cl ${c.done ? 'done' : ''}"><span>${c.done ? '✓ ' : ''}${esc(c.title)}</span></div>`).join('')}</div>` : ''}
 <div class="td-sec td-attachments"><h3>첨부파일</h3><div id="tdeExistingFiles" aria-live="polite">${todoExistingFilesHtml(t)}</div></div>
 ${todoCommentsHtml(t)}

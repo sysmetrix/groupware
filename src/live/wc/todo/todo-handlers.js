@@ -185,6 +185,7 @@
     if (t.id === 'tdeBulk') { if (typeof todoBulkPreview === 'function') todoBulkPreview(); return; }
     if (t.id === 'tdeRate') { const o = $('#tdeRateV'); if (o) o.textContent = t.value + '%'; }
     if (t.id === 'tdeHours') t.dataset.changed = '1';
+    if (t.id === 'tdeMemo' && !composing && typeof todoMemoLinksRefresh === 'function') todoMemoLinksRefresh();
     if (todoDirtyField(t.id)) TD.dirty = true;
   }
   function todoEnter(t) {
