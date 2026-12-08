@@ -9,6 +9,7 @@
   HOME_ACTS.clearHistory = async (el, v, e) => { if (await cAct(el, '작업 기록 지우기', '자동 작업 감사 기록을 모두 지울까요? 되돌릴 수 없습니다.', '지우기', true)) { store.del('actionHistory'); logActionRecord({command: '작업 내역 초기화', type: '관리', summary: '사용자가 이전 감사 기록을 삭제했습니다.', status: 'cleared', verified: true}); openActionHistory(); toast('이전 기록을 지우고 초기화 이력을 남겼습니다.'); } };
   HOME_ACTS.openAi = (el, v, e) => { openAi(); };
   HOME_ACTS.aiSetup = (el, v, e) => { aiSetup(); };
+  HOME_ACTS.aiGuide = (el, v, e) => { if (typeof aiGuideTab === 'function') aiGuideTab(v); };
   HOME_ACTS.aiSaveKey = (el, v, e) => { aiSaveKey(); };
   HOME_ACTS.aiAsk = (el, v, e) => { aiAsk(el.dataset.q || ''); };
   HOME_ACTS.aiForget = (el, v, e) => { aiForget(); };

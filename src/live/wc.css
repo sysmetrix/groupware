@@ -750,6 +750,28 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .ai-prov b{min-width:150px}
 .wc .ai-prov .muted{flex:1;min-width:120px}
 .wc .ai-prov.on{border-color:var(--line2)}
+/* AI 연결 안내: 회사 탭 + 같은 네 단계(v1.98.3) */
+.wc .ai-conn{margin-top:4px}
+.wc .ai-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:12px;background:var(--soft)}
+.wc .ai-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:50px;padding:6px 8px;border:0;border-radius:9px;background:transparent;color:var(--fg-secondary);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.wc .ai-tab small{font-size:12px;font-weight:500;color:var(--muted)}
+.wc .ai-tab:hover{background:var(--bg-subtle)}
+.wc .ai-tab[aria-selected="true"]{background:var(--card);color:var(--fg);box-shadow:var(--sh-sm)}
+.wc .ai-tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.wc .ai-steps{list-style:none;margin:16px 0 0;padding:0}
+.wc .ai-steps+.ai-steps{margin-top:0}
+.wc .ai-pane[hidden]{display:none}
+.wc .ai-st{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;position:relative;padding-bottom:18px}
+.wc .ai-st::before{content:"";position:absolute;left:13px;top:32px;bottom:4px;width:2px;border-radius:2px;background:var(--line)}
+.wc .ai-st.last{padding-bottom:0}.wc .ai-st.last::before{display:none}
+.wc .ai-n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-text);font-size:13px;font-weight:700}
+.wc .ai-t{font-size:14px;font-weight:700;line-height:28px}
+.wc .ai-st p{margin:0 0 8px;color:var(--fg-secondary);font-size:13px;line-height:1.65}
+.wc .ai-st .btn{margin-top:2px}
+.wc .ai-keyrow{display:flex;gap:8px;margin-top:2px}
+.wc .ai-keyrow .inp{flex:1;min-width:0;height:40px}
+.wc .ai-sess{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--fg-secondary)}
+.wc .ai-note{font-size:12px;line-height:1.6;margin-top:10px}
 .wc .ch-past{background:transparent;border-style:dashed}
 .wc .ch-past summary{color:var(--muted);font-weight:600}
 .wc .ch-past[open]{display:flex;flex-direction:column;gap:16px;padding-bottom:12px}
