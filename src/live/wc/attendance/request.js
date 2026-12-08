@@ -22,7 +22,7 @@
   // 종류별 기본 시각 [시작, 종료, 신청서에서 시간이 고정되는가]. 고정 종류는 신청서의 시간칸이 잠겨 있어 날짜만 반영한다.
   // 기록물철: 설정 > 근태 신청 기록물철의 부서 이름(없으면 재단 기본 두 곳)으로 `근무상황부(부서)` 목록을 만든다.
   const attBinders = () => { const l = (typeof S === 'object' && S && S.settings && Array.isArray(S.settings.attBinders) ? S.settings.attBinders : []).filter(x => typeof x === 'string' && /^[^()\s][^()]{0,28}$/.test(x)).slice(0, 6).map(x => '근무상황부(' + x + ')'); return l.length ? l : ['근무상황부(전략기획부)', '근무상황부(경영지원부)']; };
-  const ATT_TIMES = {trip: ['09:00', '18:00', false], 연차: ['09:00', '18:00', true], 오전반차: ['09:00', '14:00', true], 오후반차: ['14:00', '18:00', true], 대체휴가: ['09:00', '18:00', true], 보상휴가: ['09:00', '18:00', true], '오전반차(보상)': ['09:00', '14:00', true], '오후반차(보상)': ['14:00', '18:00', true], 외출: ['09:00', '10:00', false], 조퇴: ['16:00', '18:00', false], 연장근무: ['18:00', '21:00', false], 휴일근무: ['09:00', '18:00', false], 조기근무: ['07:00', '09:00', false]};
+  const ATT_TIMES = {trip: ['09:00', '18:00', false], 연차: ['09:00', '18:00', true], 오전반차: ['09:00', '14:00', true], 오후반차: ['14:00', '18:00', true], 대체휴가: ['09:00', '18:00', true], 보상휴가: ['09:00', '10:00', false], '오전반차(보상)': ['09:00', '14:00', true], '오후반차(보상)': ['14:00', '18:00', true], 외출: ['09:00', '10:00', false], 조퇴: ['16:00', '18:00', false], 연장근무: ['18:00', '21:00', false], 휴일근무: ['09:00', '18:00', false], 조기근무: ['07:00', '09:00', false]};
   const attTimesOf = (type, kind) => ATT_TIMES[type === 'trip' ? 'trip' : kind] || ['09:00', '18:00', false];
   // 날짜 검증·연도 판단은 parseKoreanDate 한 곳에서 한다(2/30 거부, 적은 연도 우선). '11-20'만 여기서 11/20으로 바꿔 넘긴다.
   const attYmd = s => { const v = String(s || '').trim(); const p = v && parseKoreanDate(v.replace(/^(\d{1,2})-(\d{1,2})$/, '$1/$2')); return p ? p.iso : ''; };
@@ -44,6 +44,7 @@
         attLoadLeavePreview(st, leave, paintLeave, retry);
         paintLeave();
       };
+      const minuteStep = () => st.type === 'leave' && st.kind === '보상휴가' ? 1 : 10;
       const kindOf = () => (st.type === 'overtime' && st.pay === '보상' ? st.kind + '(보상)' : st.kind);
       const multiOf = () => (typeof attCanMultiDay === 'function' ? attCanMultiDay(st.type, st.kind) : st.type !== 'overtime');
       const setDefaults = () => {
@@ -89,7 +90,6 @@
             + field('업무내용 <span class="att-opt">비우면 출장목적과 같게</span>', inp('att_content', st.content, '예) 청소년 정책 협의 회의 참석'))
             + choices('att_tr', '교통수단', [['', '선택 안 함'], ...ATT_TRANSPORTS.map(t => [t, t])], st.transport, 'att-choice-compact')
           : field('비고(사유) <span class="att-opt">선택</span>', inp('att_reason', st.reason, st.type === 'overtime' ? '예) 결과보고서 작성' : '예) 개인 사유'));
-
         ov.innerHTML = '<div class="modal" data-act="closeOverlay"><div class="dlg att-dlg" data-stop="1" role="dialog" aria-label="근태 신청 준비">'
           + '<div class="att-head"><div class="att-head-main"><h2>근태 신청 준비</h2><div class="att-summary" id="att_summary" aria-live="polite">' + esc(summaryTxt) + '</div></div><button type="button" class="btn icon ghost att-x" data-att-act="closeDlg" aria-label="닫기">' + ic('x') + '</button></div>'
           + '<div class="att-body">'
@@ -105,15 +105,13 @@
           + '</div></div>'
           + '<div class="att-foot"><div class="att-foot-msg"><div id="att_err" role="alert"></div><span class="att-hint">신청완료 후 결재 팝업을 엽니다 · 최종 결재는 직접</span></div><div class="att-foot-acts"><button type="button" class="btn" id="askNo">취소</button><button type="button" class="btn primary" id="askOk">신청서 채우기</button></div></div>'
           + '</div></div>';
-
         const bodyEl = ov.querySelector('.att-body');
         if (bodyEl && prevScroll) bodyEl.scrollTop = prevScroll;
         const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
         const err = t => { const x = $('#att_err'); if (x) x.textContent = t; };
         const dlg = ov.querySelector('.att-dlg');
-
-        ov.querySelectorAll('input[name="att_type"]').forEach(b => b.addEventListener('change', () => { read(); st.type = b.value; st.kind = ATT_KINDS[st.type][0]; st.titleTouched = false; ui.tp = ''; setDefaults(); retitle(); paint(); ov.querySelector('input[name="att_type"]:checked')?.focus(); }));
-        ov.querySelectorAll('input[name="att_kind"]').forEach(b => b.addEventListener('change', () => { read(); ui.tp = ''; setDefaults(); retitle(); paint(); ov.querySelector('input[name="att_kind"]:checked')?.focus(); }));
+        ov.querySelectorAll('input[name="att_type"]').forEach(b => b.addEventListener('change', () => { read(); if (st.kind === '보상휴가') st.timeTouched = false; st.type = b.value; st.kind = ATT_KINDS[st.type][0]; st.titleTouched = false; ui.tp = ''; setDefaults(); retitle(); paint(); ov.querySelector('input[name="att_type"]:checked')?.focus(); }));
+        ov.querySelectorAll('input[name="att_kind"]').forEach(b => b.addEventListener('change', () => { const wasReward = st.kind === '보상휴가'; read(); if (wasReward || st.kind === '보상휴가') st.timeTouched = false; ui.tp = ''; setDefaults(); retitle(); paint(); ov.querySelector('input[name="att_kind"]:checked')?.focus(); }));
         ov.querySelectorAll('input[name="att_pay"]').forEach(b => b.addEventListener('change', () => { read(); retitle(); paint(); ov.querySelector('input[name="att_pay"]:checked')?.focus(); }));
         ov.querySelectorAll('input[name="att_binder"]').forEach(b => b.addEventListener('change', () => { read(); err(''); }));
         for (const did of ['#att_s_d', '#att_e_d']) on(did, 'change', () => {
@@ -128,7 +126,6 @@
           retitle(); paint();
         });
         on('#att_title', 'input', () => { const v = ($('#att_title').value || '').trim(); st.titleTouched = !!v; if (!v) retitle(); });
-
         if (dlg) {
           dlg.addEventListener('click', e => {
             const btn = e.target.closest('[data-att-act]');
@@ -160,7 +157,7 @@
               if (!p) return;
               if (p.rel && typeof attToMin === 'function' && typeof attFromMin === 'function') {
                 const sMin = attToMin(String(st.s || '').slice(11, 16)) ?? 540;
-                applyTime(attFromMin(sMin), attFromMin(sMin + p.rel));
+                applyTime(attFromMin(sMin, minuteStep()), attFromMin(sMin + p.rel, minuteStep()));
               } else {
                 applyTime(p.s, p.e);
               }
@@ -175,19 +172,20 @@
             }
             if (act === 'tpEarly') { ui.tpEarly = !ui.tpEarly; paint(); return; }
             if (act === 'tpClose') { ui.tp = ''; paint(); return; }
-            if (act === 'tpHour' || act === 'tpMin') {
+            if (act === 'tpHour' || act === 'tpMin' || act === 'tpMinuteStep') {
               const w = btn.dataset.w, val = btn.dataset.v;
               const curS = String(st.s || '').slice(11, 16) || '09:00';
               const curE = st.e ? String(st.e).slice(11, 16) : '';
               const base = w === 's' ? curS : (curE || curS);
-              const nextHm = act === 'tpHour' ? val + ':' + base.slice(3, 5) : base.slice(0, 2) + ':' + val;
+              if (act === 'tpMinuteStep' && !(typeof attToMin === 'function' && typeof attFromMin === 'function')) return;
+              const nextHm = act === 'tpMinuteStep' ? attFromMin(Math.max(540, Math.min(1080, attToMin(base) + Number(val))), 1) : act === 'tpHour' ? val + ':' + base.slice(3, 5) : base.slice(0, 2) + ':' + val;
               if (w === 's') {
                 let nextE = curE;
                 if (typeof attToMin === 'function' && typeof attFromMin === 'function') {
                   const oldS = attToMin(curS), oldE = attToMin(curE), newS = attToMin(nextHm);
                   if (newS != null && oldE != null && oldE <= newS) {
                     const keep = (oldS != null && oldE > oldS) ? (oldE - oldS) : 60;
-                    nextE = attFromMin(newS + keep);
+                    nextE = attFromMin(newS + keep, minuteStep());
                   }
                 }
                 applyTime(nextHm, nextE);
@@ -195,15 +193,16 @@
                 applyTime(null, nextHm);
               }
               if (act === 'tpMin') ui.tp = '';
-              paint(); return;
+              paint(); if (act === 'tpMinuteStep') ov.querySelector(`[data-att-act="tpMinuteStep"][data-v="${Number(val)}"]`)?.focus(); return;
             }
             if (act === 'timeStep') {
               if (typeof attToMin !== 'function' || typeof attFromMin !== 'function') return;
               const delta = Number(btn.dataset.v) || 0;
               const sMin = attToMin(String(st.s || '').slice(11, 16)) ?? 540;
               const eMin = st.e ? (attToMin(String(st.e).slice(11, 16)) ?? (sMin + 60)) : (sMin + 60);
-              const nextE = Math.max(sMin + 10, Math.min(23 * 60 + 50, eMin + delta));
-              applyTime(null, attFromMin(nextE));
+              const step = minuteStep();
+              const nextE = Math.max(sMin + step, Math.min(step === 1 ? 1080 : 23 * 60 + 50, eMin + delta));
+              applyTime(null, attFromMin(nextE, step));
               paint(); return;
             }
             if (act === 'timeClear') { applyTime(null, ''); ui.tp = ''; paint(); return; }
@@ -227,7 +226,6 @@
             if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); $('#askOk')?.click(); }
           });
         }
-
         on('#askNo', 'click', () => done(null));
         on('#askOk', 'click', () => {
           read();
@@ -251,11 +249,15 @@
             time = {s: a, e: b};
           }
           if (st.type === 'leave' && (st.kind === '외출' || st.kind === '조퇴') && from !== to) { err(st.kind + '은 하루 안에서만 신청할 수 있어요.'); return; }
+          if (st.kind === '보상휴가' && (tS < '09:00' || tE > '18:00' || tS >= '12:00' && tE <= '13:00')) { err('보상휴가는 근무시간(09:00~18:00) 안에서 점심시간 외 시간을 포함해 선택해 주세요.'); return; }
           if (st.type === 'overtime') to = from;
           if (typeof attSaveBinder === 'function') attSaveBinder(st.binder);
           const common = {type: st.type, kind: st.kind, from, to, time, title: st.title, binder: st.binder};
           if (st.type === 'trip') done({...common, visit: st.visit, purpose: st.purpose, content: st.content || st.purpose, transport: st.transport});
-          else if (st.type === 'leave') done({...common, reason: st.reason});
+          else if (st.type === 'leave') {
+            const deduction = st.kind === '보상휴가' && typeof R.leaveRequestPreview === 'function' ? R.leaveRequestPreview({kind: st.kind, start: st.s, end: st.e, holidays: leave.holidays.get(from.slice(0, 4))}).deduction : null;
+            done({...common, reason: st.reason, ...(deduction === null ? {} : {deduction})});
+          }
           else done({...common, pay: st.pay === '보상' ? '보상근무 신청' : '수당근무 신청', reason: st.reason});
         });
         loadLeave();
@@ -292,7 +294,7 @@
     const tr = ATT_TRANSPORTS.find(t => String(preset.transport || '').includes(t.slice(0, 2))) || '';
     const savedBinder = typeof attReadBinder === 'function' ? attReadBinder() : '';
     const st = {type, kind, pay: /보상/.test(String(preset.pay || '') + pk) ? '보상' : '수당', s: d0 + 'T09:00', e: d1 + 'T18:00', visit: preset.visit || '', purpose: preset.purpose || '', content: preset.content || '', reason: preset.reason || '', transport: tr, binder: preset.binder || savedBinder, title: '', basis: '', titleTouched: false, timeTouched: !!tp};
-    if (tp) { st.s = d0 + 'T' + hh(tp[1], tp[2]); st.e = d0 + 'T' + hh(tp[3], tp[4]); }
+    if (tp) { st.s = d0 + 'T' + hh(tp[1], tp[2]); st.e = (kind === '보상휴가' ? d1 : d0) + 'T' + hh(tp[3], tp[4]); }
     const spec = await askAttendance(st, model);
     if (!spec) return;
     return fillAttendanceForm(spec);
@@ -500,11 +502,16 @@
         const regOk = hasReg();
         step('일별 업무계획 등록', regOk, regOk ? '일정등록으로 일별 계획을 넣었습니다' : '일정등록을 확인하지 못했습니다(화면에서 [일정등록]을 누르세요)');
       } else if (spec.type === 'leave') {
-        const kb = btn(spec.kind); if (kb) { kb.click(); await waitFor(() => selectedChoice(kb), 900, 40); } step('휴가구분', selectedChoice(kb), spec.kind + ' (선택 반영 확인 필요 시 직접 확인)');
+        const kb = btn(spec.kind); if (kb) { if (spec.kind === '보상휴가') press(kb); else kb.click(); await waitFor(() => selectedChoice(btn(spec.kind)), 900, 40); } step('휴가구분', selectedChoice(btn(spec.kind)), spec.kind + ' (선택 반영 확인 필요 시 직접 확인)');
         step('휴가기간', await setDates('휴가기간', spec.from, spec.to), spec.from === spec.to ? spec.from : `${spec.from} ~ ${spec.to}`);
         { const dup = (await waitFor(() => infoDlgs().length, 550, 40)) ? await dismissInfo() : ''; if (dup) step('중복 근태', false, '같은 기간에 이미 근태가 있습니다: ' + (dupOf(dup) || '화면의 중복근태 목록 확인'), 1); }
         if (spec.time) step('시작/종료시간', await setTimes('시작/종료시간', spec.time), hm(spec.time.s) + '~' + hm(spec.time.e));
         if (spec.reason) { const i = rowInputs('비고(사유)')[0]; if (i) await type(i, spec.reason); step('비고(사유)', !!(i && rowInputs('비고(사유)')[0].value === spec.reason), spec.reason); } else step('비고(사유)', false, '비어 있음(직접 입력)');
+        if (Number.isFinite(spec.deduction)) {
+          const applied = () => (rowInputs('신청시간')[0]?.value || '').match(/^(\d+)시간\s*(\d+)분$/);
+          const matches = await waitFor(() => { const m = applied(); return m && +m[1] * 60 + +m[2] === spec.deduction; }, 2200, 70);
+          step('보상휴가 차감', matches, matches ? applied()?.[0] : '미리보기와 그룹웨어 신청시간이 일치하지 않습니다. 화면에서 확인해 주세요.', 1);
+        }
         const days = (rowInputs('신청일수')[0] || {}).value || '';
         if (days) step('신청일수', true, `${days}일 (화면 계산)`, 1);
       } else {
