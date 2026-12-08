@@ -2456,3 +2456,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .set-issues ul{display:flex;flex-wrap:wrap;flex:1;gap:2px 14px;margin:0;padding:0;list-style:none}
 .wc .set-issues .btn{margin-left:auto}
 .wc .set .si.si-off{display:none}.wc .set-shell[data-find] .set .si.si-off{display:grid}
+/* 설정의 자동화 구역도 다른 구역과 같은 카드 모양과 제목 크기로 */
+.wc .set-body>.set-auto>.hm-card{padding:16px 20px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.wc .set-body>.set-auto .hm-card-h{margin-bottom:10px}
+.wc .set-body>.set-auto .hm-card-k{font-size:15px;font-weight:700;color:var(--fg)}
+@container (max-width:860px){.wc .set-body>.set-auto>.hm-card{padding:14px 16px}}
