@@ -277,8 +277,8 @@
       ['pol-compare', '주제별 비교', `<div class="pol-grid">${trend}${polRiseCard()}</div>`],
       ['pol-list', '자료 목록', `<div class="pol-sec-h"><div class="seg" role="tablist" aria-label="자료 종류">${tabs}</div>${regions}</div>${polList(p.tab, topic, region)}`],
     ];
-    const jump = sections.map(([id, label]) => `<button type="button" class="chip" data-act="setJump" data-v="${id}">${label}</button>`).join('');
-    return `${pgh('보고', esc(topic.label))}<div class="pol-jump acts" role="navigation" aria-label="정책 동향 바로가기">${jump}</div>${sections.map(([id, label, body]) => `<section class="pol-sec" id="${id}" aria-labelledby="${id}-title"><h2 id="${id}-title">${label}</h2>${body}</section>`).join('')}`;
+    const jump = sections.map(([id, label]) => `<button type="button" class="chip" data-act="polJump" data-v="${id}">${label}</button>`).join('');
+    return `${pgh('보고', esc(topic.label))}<div class="pol-jump acts" role="navigation" aria-label="정책 동향 바로가기">${jump}</div>${sections.map(([id, label, body]) => `<section class="pol-sec" id="${id}" aria-labelledby="${id}-title"><h2 tabindex="-1" id="${id}-title">${label}</h2>${body}</section>`).join('')}`;
   }
   function policyBrief() {
     const p = policyState(), topic = polTopicNow(), region = R.POLICY_REGIONS.find(r => r.id === p.region) || R.POLICY_REGIONS[0], t8 = polYmd8();

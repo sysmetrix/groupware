@@ -13,6 +13,7 @@
   };
   HOME_ACTS.polTab = (el, v, e) => { const p = policyState(); if (!['bill', 'law', 'ordin'].includes(v)) return; p.tab = v; p.more = 20; renderMain(); };
   HOME_ACTS.polRegion = (el, v, e) => { const p = policyState(); if (!R.POLICY_REGIONS.some(r => r.id === v)) return; p.region = v; p.more = 20; if (typeof policyLocalChange === 'function') policyLocalChange({region: v}); renderMain(); };
+  HOME_ACTS.polJump = (el, v) => { root.getElementById(v + '-title')?.focus(); };
   HOME_ACTS.polMore = (el, v, e) => { const p = policyState(); p.more += 30; renderMain(); };
   HOME_ACTS.polRefresh = (el, v, e) => { policyLoad(true); };
   HOME_ACTS.polKeySave = (el, v, e) => { if (v === 'dataGo' || v === 'assembly') policyKeySave(v); };
