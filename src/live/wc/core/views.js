@@ -131,7 +131,9 @@
     // v1.9.1: 종은 통합알림 화면을 연다. 숫자도 통합알림의 안 읽음 수(조회한 최근 100건 기준)로 맞춘다.
     { const unread = typeof ntfUnread === 'function' ? ntfUnread() : null, bl = $('#bell'); htmlSet(bl, `${ic('bell')}${unread ? `<span class="dot" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>` : ''}`); attrSet(bl, 'aria-label', unread ? `통합알림, 최근 조회분에서 안 읽음 ${unread}건` : '통합알림'); attrSet(bl, 'title', unread ? `통합알림 · 최근 100건 중 안 읽음 ${unread}건` : '통합알림'); if (S.a && typeof notificationsBackground === 'function') notificationsBackground(); if (bl.dataset.unread !== String(unread)) { bl.dataset.unread = String(unread); renderNav(); } }
     const items = S.a ? mineVisible() : [];
-    const urgent = items.filter(x => ['overdue', 'urgent'].includes(stateOf(x))).length, total = items.length;
+    // 개인 할 일 중 오늘 마감·기한 지남도 같이 센다(홈 제목과 같은 기준). 개인 목록을 못 읽었으면 그룹웨어 건수만 쓴다.
+    const pd = typeof personalHomeDue === 'function' && typeof TD === 'object' && TD ? personalHomeDue() : null, pn = pd && pd.known ? pd.n : 0;
+    const urgent = items.filter(x => ['overdue', 'urgent'].includes(stateOf(x))).length + pn, total = items.length + pn;
     const incomplete = S.error || S.a?.failed?.length;
     const st = incomplete ? 'unknown' : !S.a ? 'idle' : urgent ? 'urgent' : total ? 'todo' : 'ok', count = urgent || total;
     const sum = incomplete ? (S.error ? '처리할 일의 최신 건수를 확인하지 못했습니다' : '일부 업무를 읽지 못해 전체 건수를 확인하지 못했습니다') : !S.a ? (S.loading ? '처리할 일을 불러오는 중입니다' : '처리할 일을 아직 불러오지 않았습니다') : urgent ? '급한 일 ' + urgent + '건 · 전체 ' + total + '건' : total ? '처리할 일 ' + total + '건' : '오늘 처리할 일 없음';

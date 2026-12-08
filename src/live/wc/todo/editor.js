@@ -21,7 +21,9 @@
     // 받은 메일(처리할 일에 없는 메일도). 여는 것은 메일 읽기 화면이며, 안 읽은 메일은 열기 전에 묻는다(openItem).
     const ml = S.raw && S.raw.data && S.raw.data.mail;
     for (const m of [...((ml && ml.inbox && ml.inbox.records) || []), ...((ml && ml.otherUnseen) || [])]) if (m && m.uid) items.push({t: 'mail', k: `mail:${m.box || 'INBOX'}:${m.uid}`, ti: String(m.subject || '(제목 없음)').slice(0, 80), mb: m.box || 'INBOX', uid: String(m.uid), sub: '메일 · ' + String(m.from || '').slice(0, 20)});
-    const seen = new Set();
+    // 이미 연결한 문서는 후보에서 뺀다(같은 문서를 또 고르지 않게)
+    const cur = TD.sel === 'new' ? (TD.draft && TD.draft.meta) : (TD.edMeta || (todoFind(TD.sel) || {}).meta);
+    const seen = new Set(((cur && cur.ln) || []).map(l => l.k));
     return items.filter(i => i.ti && !seen.has(i.k) && seen.add(i.k) && (!s || `${i.ti} ${i.no || ''} ${i.sub || ''}`.toLowerCase().includes(s))).slice(0, 10);
   }
   // v1.86 첨부 고치기: TD.edAdd(파일 선택으로 더할 파일), TD.edDrop([{sn, name, swap}] 뺄 기존 첨부와 그 자리에 올릴 고친 파일). 올릴 파일 묶음은 TD.edFiles 하나로 맞춘다.
@@ -89,7 +91,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   }
   function todoLinksHtml(t) {
     const m = (TD.sel !== 'new' && TD.edMeta) || (t && t.meta) || {}, ln = m.ln || [], lq = TD.linkQ || '';
-    return `<h3>연결한 문서·메일</h3>${ln.length ? `<div class="td-lns">${ln.map((l, i) => `<div class="td-ln"><button class="btn sm ghost td-ln-t" data-act="tdLinkOpen" data-i="${i}" title="이 창 안의 처리 창에서 엽니다">${ic(l.t === 'mail' ? 'mail' : 'doc')}${esc(l.no ? l.no + ' ' : '')}${esc(l.ti || '(제목 없음)')}</button>${l.t !== 'mail' && l.u ? `<button class="btn sm td-ln-go" data-act="tdLinkTab" data-i="${i}" title="새 탭에서 엽니다">${ic('ext')}기안문 바로가기</button>` : ''}<button class="btn sm ghost td-ln-x" data-act="tdLinkDel" data-i="${i}" aria-label="연결 끊기">${ic('x')}</button></div>`).join('')}</div>` : '<p class="muted">없음</p>'}<div class="bar"><label for="tdeLinkQ" class="vh">연결할 문서 찾기</label><input class="inp grow" id="tdeLinkQ" placeholder="처리할 일·내 상신문서·받은 메일 제목으로 찾기" value="${esc(lq)}" autocomplete="off"><button class="btn sm" data-act="tdLinkFind">찾기</button></div>${TD.linkOpen ? `<div class="td-lc">${todoLinkCandidates(lq).map((c, i) => `<button class="btn sm ghost" data-act="tdLinkAdd" data-i="${i}">${esc(c.sub ? c.sub + ' · ' : '')}${esc(c.ti)}</button>`).join('') || '<p class="muted">찾은 항목이 없습니다.</p>'}</div>` : ''}`;
+    return `<h3>연결한 문서·메일 <span class="muted">${ln.length}/${R.TD_MAX_LN}</span></h3>${ln.length ? `<div class="td-lns">${ln.map((l, i) => `<div class="td-ln"><button class="btn sm ghost td-ln-t" data-act="tdLinkOpen" data-i="${i}" title="이 창 안의 처리 창에서 엽니다">${ic(l.t === 'mail' ? 'mail' : 'doc')}${esc(l.no ? l.no + ' ' : '')}${esc(l.ti || '(제목 없음)')}</button>${l.t !== 'mail' && l.u ? `<button class="btn sm td-ln-go" data-act="tdLinkTab" data-i="${i}" title="새 탭에서 엽니다">${ic('ext')}기안문 바로가기</button>` : ''}<button class="btn sm ghost td-ln-x" data-act="tdLinkDel" data-i="${i}" aria-label="연결 끊기">${ic('x')}</button></div>`).join('')}</div>` : '<p class="muted">없음</p>'}<div class="bar"><label for="tdeLinkQ" class="vh">연결할 문서 찾기</label><input class="inp grow" id="tdeLinkQ" placeholder="처리할 일·내 상신문서·받은 메일 제목으로 찾기" value="${esc(lq)}" autocomplete="off"><button class="btn sm" data-act="tdLinkFind">찾기</button></div>${TD.linkOpen ? `<div class="td-lc">${todoLinkCandidates(lq).map((c, i) => `<button class="btn sm ghost" data-act="tdLinkAdd" data-i="${i}">${esc(c.sub ? c.sub + ' · ' : '')}${esc(c.ti)}</button>`).join('') || '<p class="muted">찾은 항목이 없습니다.</p>'}</div>` : ''}`;
   }
   // 체크리스트·연결 칸만 다시 그린다(고치던 제목·메모는 그대로)
   function todoRefreshSections() {

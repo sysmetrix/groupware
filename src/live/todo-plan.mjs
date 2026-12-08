@@ -5,6 +5,8 @@
 const TD_MARK_RE = /⟦gwb:(\{[\s\S]*?\})⟧/g;
 const TD_HEAD = '— GW 비서 정보(이 아래는 고치지 마세요) —';
 const TD_MAX_CONTENTS = 1500;
+export const TD_MAX_LN = 10; // 연결 문서·메일 최대 개수(저장은 짧은 묶음이라 1,500자 안에서 10개까지 들어간다)
+const TD_LN_ORIGIN = 'https://gw.bwyf.or.kr';
 import {kstNow} from './briefing.mjs';
 const tdPad = n => String(n).padStart(2, '0');
 const tdIso = s => { const t = String(s || '').replace(/[^0-9]/g, ''); return t.length >= 8 ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}` : ''; };
@@ -25,12 +27,35 @@ export function tdMetaParse(contents = '') {
   const m = all.length ? all[all.length - 1] : null;
   const cut = text.indexOf(TD_HEAD);
   let meta = {}, broken = false;
-  if (m) { try { const j = JSON.parse(m[1]); if (j && typeof j === 'object' && !Array.isArray(j)) meta = j; else broken = true; } catch { broken = true; } }
+  if (m) { try { const j = JSON.parse(m[1]); if (j && typeof j === 'object' && !Array.isArray(j)) { meta = j; if (Array.isArray(j.ln)) j.ln = j.ln.map(a => tdLnUnpack(a)).filter(Boolean); } else broken = true; } catch { broken = true; } }
   else if (cut >= 0) broken = true;
   const before = cut >= 0 && (!m || cut < m.index) ? text.slice(0, cut) : m ? text.slice(0, m.index) : text;
   const after = m ? text.slice(m.index + m[0].length).trim() : '';
   const memo = [before.replace(/\s+$/, ''), after].filter(Boolean).join('\n');
   return {memo, meta, broken, hasBlock: !!m || cut >= 0};
+}
+// 연결 문서·메일은 저장할 때 짧은 묶음으로 줄인다: [종류(d 문서·m 메일), 키, 문서번호, 제목 앞 24자, (키에서 만들 수 없는 주소·메일 상자·번호)]
+// 그룹웨어 원본 화면(D-day 카드)은 이 글자를 그대로 보여 주므로 가능한 한 짧게 둔다. 옛 객체 모양도 그대로 읽는다.
+const tdLnPath = id => `/#/popup?MicroModuleCode=ea&diKeyCode=${encodeURIComponent(id)}&callComp=UCAP001`;
+export function tdLnPack(l) {
+  if (!l || typeof l !== 'object') return null;
+  const mail = l.t === 'mail', ti = String(l.ti || '').slice(0, 24), no = String(l.no || '');
+  if (mail) return ['m', String(l.k || ''), no, ti, String(l.mb || 'INBOX'), String(l.uid || '')];
+  const id = /^u:(\d+)$/.exec(String(l.k || ''));
+  const derived = !!(id && l.u && String(l.u).replace(/^https?:\/\/[^/]+/, '') === tdLnPath(id[1]));
+  const out = ['d', String(l.k || ''), no, ti];
+  if (!derived && l.u) out.push(String(l.u).replace(/^https?:\/\/gw\.bwyf\.or\.kr/, ''));
+  return out;
+}
+export function tdLnUnpack(a, origin) {
+  if (a && typeof a === 'object' && !Array.isArray(a)) return a; // 옛 모양(객체)
+  if (!Array.isArray(a) || !a[1]) return null;
+  const k = String(a[1]), o = origin || (typeof location === 'object' && location && location.origin) || TD_LN_ORIGIN;
+  if (a[0] === 'm') return {t: 'mail', k, ti: a[3] || '(메일)', no: a[2] || undefined, mb: a[4] || 'INBOX', uid: a[5] || undefined};
+  const id = /^u:(\d+)$/.exec(k);
+  const rest = a[4] ? String(a[4]) : '';
+  const u = rest ? (/^https?:/.test(rest) ? rest : o + rest) : id ? o + tdLnPath(id[1]) : undefined;
+  return {t: 'doc', k, ti: a[3] || a[2] || '(제목 없음)', no: a[2] || undefined, u};
 }
 export function tdRepeatLabel(rp) {
   if (!rp || typeof rp !== 'object') return '';
@@ -45,7 +70,8 @@ export function tdMetaLines(meta = {}) {
   const b = meta.b;
   if (b && b.c) out.push(`예산: ${b.h || ''} ${b.n || b.c} ${tdWon(b.a)}원${b.d ? ` (${tdMd(b.d)} 예정)` : ''}${b.st === 'done' ? ' · 집행됨' : ''}`.replace(/\s+/g, ' '));
   if (b && b.pd) out.push('근거 계획서: ' + b.pd);
-  for (const l of (Array.isArray(meta.ln) ? meta.ln : []).slice(0, 5)) out.push('연결: ' + (l.no || l.ti || l.t || '').toString().slice(0, 60));
+  const names = (Array.isArray(meta.ln) ? meta.ln : []).slice(0, TD_MAX_LN).map(l => String((l && (l.no || l.ti || l.t)) || '').slice(0, 24)).filter(Boolean);
+  if (names.length) out.push('연결: ' + names.join(' · '));
   return out;
 }
 // 저장할 내용 칸 문자열. 정보가 없으면 메모만 둔다. 너무 길면 {ok:false}.
@@ -55,8 +81,10 @@ export function tdMetaCompose(memo = '', meta = {}) {
   const m = String(memo || '').replace(/\r\n/g, '\n').replace(/\s+$/, '');
   const keys = Object.keys(clean).filter(k => k !== 'v');
   if (!keys.length) return {ok: m.length <= TD_MAX_CONTENTS, text: m, length: m.length};
+  const lines = tdMetaLines(clean); // 사람이 읽는 줄은 줄이기 전 모양으로 만든다
+  if (Array.isArray(clean.ln)) clean.ln = clean.ln.slice(0, TD_MAX_LN).map(l => Array.isArray(l) ? l : tdLnPack(l)).filter(Boolean);
   clean.v = 1;
-  const text = `${m ? m + '\n\n' : ''}${TD_HEAD}\n${tdMetaLines(clean).join('\n')}${tdMetaLines(clean).length ? '\n' : ''}⟦gwb:${JSON.stringify(clean)}⟧`;
+  const text = `${m ? m + '\n\n' : ''}${TD_HEAD}\n${lines.join('\n')}${lines.length ? '\n' : ''}⟦gwb:${JSON.stringify(clean)}⟧`;
   return {ok: text.length <= TD_MAX_CONTENTS, text, length: text.length};
 }
 
@@ -593,9 +621,9 @@ export function tdReportSync({plans = [], reports = [], todos = [], today = '', 
   }
   create.sort((a, b) => (a.end || '9999') < (b.end || '9999') ? -1 : 1);
   return {create, finish, skipped};
-}/** 끝낼 할 일에 결과보고 연결을 더한 새 meta(연결은 5개까지, 같은 문서는 한 번만). */
+}/** 끝낼 할 일에 결과보고 연결을 더한 새 meta(연결은 10개까지, 같은 문서는 한 번만). */
 export function tdReportLink(meta = {}, report = {}) {
   const ln = (Array.isArray(meta.ln) ? meta.ln : []).filter(l => l && l.k !== 'u:' + report.id);
   ln.push({t: 'doc', k: 'u:' + report.id, ti: ('[결과보고] ' + String(report.title || '').trim()).slice(0, 70), no: report.docNo || undefined, u: report.url});
-  return {...meta, ln: ln.slice(-5)};
+  return {...meta, ln: ln.slice(-TD_MAX_LN)};
 }
