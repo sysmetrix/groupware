@@ -483,3 +483,34 @@ export function dmCompose(map = {}) {
   while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (make(mid).ok) lo = mid; else hi = mid - 1; }
   return {text: make(lo).text, kept: lo, dropped: ents.length - lo};
 }
+
+// ---------- 메모 속 그룹웨어 주소 → 바로 가기 ----------
+// 메모에 붙여 둔 그룹웨어 주소(기안문 팝업 등)를 찾아 눌러 열 수 있는 목록으로 만든다.
+// origin 과 같은 출처의 http(s) 주소만 돌려준다(다른 사이트 주소·javascript: 는 버린다). 같은 주소는 한 번만, 12개까지.
+// label 은 버튼 이름, hint 는 주소 바로 앞 줄(예: '계획서: 전략경영실-8330 (2026-11-16)')에서 뽑은 설명이다.
+export function tdMemoLinks(memo = '', origin = '') {
+  let host = '';
+  try { host = new URL(String(origin || '')).host; } catch { return []; }
+  if (!host) return [];
+  const lines = String(memo || '').replace(/\r\n/g, '\n').split('\n');
+  const out = [], seen = new Set();
+  let prev = '';
+  for (const line of lines) {
+    const found = [...line.matchAll(/https?:\/\/[^\s<>"'`「」『』]+/g)];
+    for (const m of found) {
+      const raw = m[0].replace(/[)\].,;:!?、。]+$/, '');
+      let u; try { u = new URL(raw); } catch { continue; }
+      if (!/^https?:$/.test(u.protocol) || u.host !== host || u.username || u.password || seen.has(u.href)) continue;
+      seen.add(u.href);
+      const q = u.hash.includes('?') ? new URLSearchParams(u.hash.slice(u.hash.indexOf('?') + 1)) : new URLSearchParams();
+      const doc = q.get('callComp') === 'UCAP001' || q.get('MicroModuleCode') === 'ea';
+      const todo = q.get('MicroModuleCode') === 'kiss' || q.get('callComp') === 'UGAP012';
+      const before = line.slice(0, m.index).replace(/^[\s■·▶•\-]+/, '').trim();
+      const hint = (before || prev).replace(/^[\s■·▶•\-]+/, '').replace(/\s+/g, ' ').slice(0, 60);
+      out.push({url: u.href, kind: doc ? 'doc' : todo ? 'todo' : 'gw', label: doc ? '기안문 바로가기' : todo ? '할 일 바로가기' : '그룹웨어 화면 바로가기', hint});
+      if (out.length >= 12) return out;
+    }
+    if (line.trim() && !found.length) prev = line.trim();
+  }
+  return out;
+}
