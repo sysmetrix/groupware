@@ -2452,3 +2452,6 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
   .wc .si-adv{margin:0 -16px}.wc .si-adv>summary{padding:12px 16px}.wc .si-adv>.si{margin:0 16px}
 }
 @media (max-width:640px){.wc .att-choices.set-seg{flex-wrap:wrap}}
+.wc .set-issues{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 4px!important;padding:9px 14px}
+.wc .set-issues ul{display:flex;flex-wrap:wrap;flex:1;gap:2px 14px;margin:0;padding:0;list-style:none}
+.wc .set-issues .btn{margin-left:auto}
