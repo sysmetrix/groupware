@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.98.3';
+  const VERSION = '1.98.4';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -1040,7 +1040,7 @@
 
   // Mail detail: attachments, big-file links and the groupware read-view URL.
   // WARNING: the groupware marks a mail as read when its detail is fetched, so this refuses
-  // unread mails unless the caller explicitly accepts that (after asking the user).
+  // unread mails unless the caller explicitly accepts that (the mail pane accepts it when the user opens the mail, v1.98.4).
   async function mailDetail({uid, seen, allowMarkRead = false} = {}) {
     if (!uid) throw new GwError('BAD_ARG', 'uid가 필요합니다.');
     if (seen !== true && !allowMarkRead) throw new GwError('WOULD_MARK_READ', '안 읽은 메일은 상세를 열면 읽음으로 바뀝니다.');

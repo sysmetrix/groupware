@@ -31,7 +31,7 @@
   HOME_ACTS.dlFile = (el, v, e) => { downloadMailFile(el.dataset.uid, Number(el.dataset.i), el); };
   HOME_ACTS.dlAll = async (el, v, e) => { const c = S.mailDet[el.dataset.uid]; el.disabled = true; let ok = 0; for (let i = 0; i < c.files.length; i++) { if (await downloadMailFile(el.dataset.uid, i, root.querySelector('[data-act="dlFile"][data-uid="' + CSS.escape(el.dataset.uid) + '"][data-i="' + i + '"]'))) ok++; } el.disabled = false; toast('첨부 ' + ok + '/' + c.files.length + '개를 받았습니다. 브라우저 다운로드 폴더를 확인하세요.'); };
   HOME_ACTS.docPreviewRetry = (el, v, e) => { if (S.pane.preview) previewCache.delete(S.pane.preview.key); S.pane.preview = null; renderPane(); };
-  HOME_ACTS.mailDetailRetry = (el, v, e) => { const m = findMail(el.dataset.box, el.dataset.uid); if (m) { delete S.mailDet[m.uid]; loadMailDetail(m); renderPane(); } };
+  HOME_ACTS.mailDetailRetry = (el, v, e) => { const m = findMail(el.dataset.box, el.dataset.uid) || (el.dataset.uid ? {uid: el.dataset.uid, box: el.dataset.box || 'INBOX'} : null); if (m) { delete S.mailDet[m.uid]; loadMailDetail(m, !m.seen); renderPane(); } };
   HOME_ACTS.rmMute = (el, v, e) => { openMenu('mute:' + el.dataset.k); };
   HOME_ACTS.rmMine = (el, v, e) => { openMenu('mine:' + el.dataset.k); };
   HOME_ACTS.rmWindow = (el, v, e) => { const x = S.a.actions.find(a => a.key === el.dataset.k); closeOverlay(); if (x) openWindow(x.url, x); };
@@ -43,7 +43,6 @@
       }
   };
   HOME_ACTS.delRule = (el, v, e) => { const r = rel(); r[el.dataset.l].splice(Number(el.dataset.i), 1); saveLocal(); if (S.raw) reanalyze(); render(); };
-  HOME_ACTS.mailDetail = (el, v, e) => { const m = findMail(el.dataset.box, el.dataset.uid); if (m) loadMailDetail(m, true); };
   HOME_ACTS.searchExample = (el, v, e) => { S.search.kw = el.dataset.v; runSearch(); };
   HOME_ACTS.toggleApprovalNav = (el, v, e) => { approvalNavOpen = !approvalNavOpen; renderNav(); };
   HOME_ACTS.bellOpen = (el, v, e) => { const i = Number(el.dataset.i); closeOverlay(); openNotification(i); };

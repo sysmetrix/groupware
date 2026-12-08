@@ -248,14 +248,14 @@
       if (!x) return {title: '항목이 목록에서 사라졌습니다', body: '<div class="box okb">그룹웨어에서 처리됐거나 조건이 바뀌었습니다. 새로고침 후 목록에서 다시 선택하세요.</div>'};
       const why = `${x.context && x.type !== 'attendance' ? `<div class="box tip" style="margin-top:8px">${esc(x.context)}</div>` : ''}${x.scope === 'ref' && x.refReason ? `<div class="box" style="margin-top:8px"><b>참고로 분류한 이유</b> ${esc(x.refReason)} <button class="btn sm" data-act="rowMenu" data-k="${esc(x.key)}">내 일로 지정</button></div>` : ''}${x.why && x.why.length ? `<div class="muted" style="margin-top:6px">판단 근거: ${esc(x.why.join(', '))}</div>` : ''}`;
       if (x.type === 'doc') return docPane(findDoc(x.ref.kind, x.ref.docId) || {title: x.title, url: x.url, docId: x.ref.docId}, x.ref.kind, x, why);
-      if (x.type === 'mail') return mailPane(findMail(x.ref.box, x.ref.uid), x, why);
+      if (x.type === 'mail') return mailPane(findMail(x.ref.box, x.ref.uid) || mailStub(x.ref), x, why);
       if (x.type === 'notice') return {title: x.title, url: x.url, body: `${why}<div class="kv"><b>구분</b><span>${esc(x.kind)}</span><b>작성</b><span>${esc(x.detail)}</span><b>등록</b><span>${esc(x.when)}</span></div><div class="mail-unread-bar" style="margin-top:8px"><span class="mail-unread-t">원문 열람 시 읽음 처리 · 조회수 반영</span></div>${actsFor(x.url, {key: x.key, q: relatedQ(x.title), title: x.title, unread: true, what: '게시글'})}<div class="box" id="extract">${extractHtml()}</div>`};
       if (x.type === 'attendance') return {title: x.title, url: x.url, body: `<div class="kv"><b>그룹웨어 기록</b><span>${esc(x.att ? `${x.att.result}${x.att.status ? `(${x.att.status})` : ''}${x.att.item ? ` · ${x.att.item}` : ''}` : x.detail)}</span>${(() => { if (GW.teamPlanned) loadApps().catch(() => {}); const ai = x.ref && x.ref.date ? myAppInfos(String(x.ref.date).replace(/-/g, '')) : null; return ai && ai.length ? `<b>신청 내용</b><span>${appInfoHtml(ai)}</span>` : ''; })()}<b>알아 둘 것</b><span>${esc(x.context || x.detail)}</span></div><div class="muted">${x.att && x.att.nonWork && !/연장근무/.test(x.att.item || '') ? `근무일이 아닌 날의 휴일근무·시간외 신청일이라 출근·퇴근 지문 기록을 확인해 주세요.` : `시간외 신청일의 퇴근 지문 기록을 확인해 주세요.`} 이 화면의 확인 표시는 그룹웨어 기록을 변경하지 않습니다.</div>${actsFor(x.url, {key: x.key, title: '근태신청', primaryLabel: '근태신청 화면 열기', extra: `<button class="btn" data-act="markDone" data-k="${esc(x.key)}">${ic('check')}확인했습니다</button>`})}<div class="acts" style="margin-top:4px"><button class="btn sm ghost" data-act="goAttendanceDay" data-v="${esc(x.ref.date)}">${ic('cal')}근태 달력에서 이 날 보기</button></div>`};
       if (x.type === 'conflict') return {title: x.title, url: x.url, body: `${why}<div class="box warn"><b>휴가일 마감</b> ${esc(x.detail)}</div>${actsFor(x.url, {key: x.key, title: x.title})}`};
       return {title: x.title, url: x.url, body: `${why}<div class="kv"><b>구분</b><span>${esc(x.area)} · ${esc(x.kind)}</span><b>내용</b><span>${esc(x.detail)}</span></div>${actsFor(x.url, {key: x.key, title: x.title})}`};
     }
     if (sel.type === 'doc') { const d = findDoc(sel.kind, sel.docId) || (S.apMore[sel.kind] || []).find(x => x.docId === sel.docId); return docPane(d || {title: '문서', docId: sel.docId}, sel.kind, null, ''); }
-    if (sel.type === 'mail') return mailPane(findMail(sel.box, sel.uid), null, '');
+    if (sel.type === 'mail') return mailPane(findMail(sel.box, sel.uid) || mailStub(sel), null, '');
     if (sel.type === 'search') return searchPane(sel.item);
     if (sel.type === 'ledger') {
       const r = sel.row;
@@ -368,8 +368,9 @@
     S.mailDet = S.mailDet || {};
     const c = S.mailDet[m.uid];
     if (!c) {
-      if (m.seen) { setTimeout(() => loadMailDetail(m), 0); return `<div class="sec"><div class="sh">${ic('mail')}본문·첨부파일</div><div class="sk"></div><div class="sk" style="width:70%"></div></div>`; }
-      return `<div class="sec"><div class="sh">${ic('clip')}본문·첨부파일</div><div class="mail-unread-bar"><span class="mail-unread-t">안 읽음 · 열면 읽음 처리</span><button class="btn sm ch-btn-chic" data-act="mailDetail" data-uid="${esc(m.uid)}" data-box="${esc(m.box)}">본문·첨부 보기</button></div></div>`;
+      // v1.98.4: 안 읽은 메일도 창을 열면 같은 방식으로 본문을 바로 보인다(그룹웨어 원래 화면처럼 이때 읽음으로 바뀐다). 예전에는 버튼을 눌러야 해서 메일마다 모양이 달랐다.
+      setTimeout(() => loadMailDetail(m, !m.seen), 0);
+      return `<div class="sec"><div class="sh">${ic('mail')}본문·첨부파일</div><div class="sk"></div><div class="sk" style="width:70%"></div></div>`;
     }
     if (c.error) return `<div class="sec"><div class="sh">${ic('clip')}첨부파일</div><div class="box errb" style="margin-top:0">본문과 첨부를 불러오지 못했습니다(${esc(c.error)}). <button class="btn sm" data-act="mailDetailRetry" data-uid="${esc(m.uid)}" data-box="${esc(m.box)}">다시 시도</button></div></div>`;
     const n = c.files.length + c.bigFiles.length;
@@ -386,6 +387,7 @@
     const ur = m.seen ? '' : 'data-unread="1" data-what="메일"';
     const c = S.mailDet && S.mailDet[m.uid];
     const ready = !!(c && !c.error);
+    if (m.stub && ready) { m.subject = m.subject || c.subject; m.from = m.from || c.from; m.date = m.date || c.date || ''; m.seen = true; }
     const people = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\s*,\s*/g, ', ').trim();
     const clip = s => s.length > 90 ? s.slice(0, 90) + '…' : s;
     const to = ready ? people(c.to) : '', cc = ready ? people(c.cc) : '';
@@ -393,9 +395,9 @@
     // 본문은 처리 창 아래쪽의 스크립트가 막힌 틀에 원래 모양대로 싣는다. 문서는 한 번만 만들어 둔다.
     if (ready && !c.view) c.view = R.mailBodyDoc({html: c.html, plain: c.plain || c.text, inline: c.inline, origin: location.origin});
     const view = ready ? c.view : null;
-    const notes = view ? [view.tooLong || c.htmlTooLong ? '본문이 너무 길어 글자만 보여 드립니다. 원래 모양은 원문 화면에서 확인하세요.' : '', view.missing ? `본문 그림 ${view.missing}개를 불러오지 못했습니다. 원문 화면에서 확인하세요.` : ''].filter(Boolean) : [];
-    const state = `${m.seen ? '읽음' : '안 읽음'}${m.answered ? ' · 답장함' : ''}${m.forwarded ? ' · 전달함' : ''}`;
-    const kv = `<div class="kv"><b>보낸 사람</b><span>${esc(m.from)} <span class="muted">${esc(m.fromEmail)}</span></span>${to ? `<b>받는 사람</b><span title="${esc(to)}">${esc(clip(to))}</span>` : ''}${cc ? `<b>참조</b><span title="${esc(cc)}">${esc(clip(cc))}</span>` : ''}<b>받은 시각</b><span>${esc(m.date.slice(0, 16))} · ${state}</span></div>`;
+    const notes = view ? [c.wasUnread && !m.stub ? '안 읽은 메일이라 열면서 그룹웨어에서 읽음으로 바뀌었습니다.' : '', view.tooLong || c.htmlTooLong ? '본문이 너무 길어 글자만 보여 드립니다. 원래 모양은 원문 화면에서 확인하세요.' : '', view.missing ? `본문 그림 ${view.missing}개를 불러오지 못했습니다. 원문 화면에서 확인하세요.` : ''].filter(Boolean) : [];
+    const state = [m.stub && !ready ? '' : m.seen ? '읽음' : '안 읽음', m.answered ? '답장함' : '', m.forwarded ? '전달함' : ''].filter(Boolean).join(' · ');
+    const kv = `<div class="kv"><b>보낸 사람</b><span>${esc(m.from)} <span class="muted">${esc(m.fromEmail)}</span></span>${to ? `<b>받는 사람</b><span title="${esc(to)}">${esc(clip(to))}</span>` : ''}${cc ? `<b>참조</b><span title="${esc(cc)}">${esc(clip(cc))}</span>` : ''}<b>받은 시각</b><span>${esc(String(m.date || '').slice(0, 16))}${state ? ' · ' + state : ''}</span></div>`;
     const sm = ready ? ' sm' : '';
     const replyBtn = `<button class="btn${sm} ${ready ? 'primary' : ''}" data-act="openUrl" data-url="${esc(GW.links.compose('re', m))}" data-title="답장: ${esc(m.subject)}" ${ur} title="받는 사람·제목이 채워진 답장 창이 열립니다. 실제 발송은 그 창에서 보내기를 눌러야 처리됩니다.">${ic('mail')}답장 쓰기</button>`;
     const reply = `<button class="btn${sm}" data-act="openUrl" data-url="${esc(GW.links.compose('reall', m))}" data-title="전체 답장: ${esc(m.subject)}" ${ur}>전체 답장</button><button class="btn${sm}" data-act="openUrl" data-url="${esc(GW.links.compose('fw', m))}" data-title="전달: ${esc(m.subject)}" ${ur}>전달</button>`;
@@ -426,16 +428,11 @@ ${mailFilesBox(m)}
       return {title: it.title, url: it.url, body: `<div class="kv">${meta}<b>첨부</b><span>${it.files.map(f => esc(f.name)).join('<br>') || '-'}</span></div>${dl.length ? `<div class="box tip"><b>본문 기한</b> ${dl.map(d => `<span class="pill ${d.dday <= 1 ? 'solid' : 'medium'}" title="${esc(d.context)}">${esc(d.date.slice(5))} ${ddayText(d.dday)}</span>`).join('')}</div>` : ''}<div class="box"><b>본문 미리보기</b> <span class="muted">열람 기록 없음</span><div class="pv">${hl((it.text || it.snippet || '').slice(0, 4000), kw)}</div></div>${actsFor(it.url, {q: relatedQ(it.title), title: it.title})}<div id="caseFlow"></div><div class="box" id="extract">${extractHtml()}</div>`};
     }
     if (it.type === 'file') return {title: it.name, url: it.url, body: `<div class="kv"><b>출처</b><span>${esc(it.parent)}</span><b>올린 사람</b><span>${esc(it.owner)}</span><b>일자</b><span>${esc(it.date)}</span><b>크기</b><span>${won(it.size)} B</span></div>${actsFor(it.url, {q: relatedQ(it.parent), title: it.name})}<div class="box tip">첨부파일 미리보기(그룹웨어 문서 뷰어)가 열립니다.</div>`};
-    if (it.type === 'mail') {
-      const det = S.mailDet && S.mailDet[it.uid];
-      const readUrl = det && det.readUrl;
-      const openBtn = readUrl
-        ? `<button class="btn primary" data-act="openUrl" data-url="${esc(readUrl)}" data-title="메일 원문: ${esc(it.subject)}">${ic('ext')}메일 원문 보기</button>`
-        : `<button class="btn primary" data-act="mailOpenItem" data-box="${esc(it.box || '')}" data-uid="${esc(it.uid)}">${ic('ext')}메일 원문 보기</button>`;
-      return {title: it.subject || '(제목 없음)', url: readUrl || S.a.mail.url, body: `<div class="kv"><b>메일함</b><span>${esc(it.box)}</span><b>보낸 사람</b><span>${esc(it.from)}</span><b>받는 사람</b><span>${esc(it.to)}</span><b>일시</b><span>${esc(it.date)}</span></div><div class="box">${hl(it.snippet, kw)}</div><div class="acts">${openBtn}<button class="btn" data-act="openUrl" data-url="${esc(GW.links.compose('re', it))}" data-title="답장">답장 쓰기</button><button class="btn" data-act="openUrl" data-url="${esc(GW.links.compose('fw', it))}" data-title="전달">전달</button></div>${actsFor(S.a.mail.url, {q: relatedQ(it.subject), title: '받은메일함'})}`};
-    }
+    if (it.type === 'mail') return mailPane({uid: it.uid, box: it.box || 'INBOX', subject: it.subject, from: it.from, fromEmail: '', date: it.date || '', preview: it.snippet || '', stub: true}, null, '');
     return {title: it.title || it.name, url: '', body: `<div class="box">${esc(it.snippet || '')}</div>`};
   }
+  // 받은메일함 목록에 없는 메일(다른 메일함·검색 결과)도 본문을 읽어 같은 창으로 보이기 위한 임시 기록. 제목·보낸 사람은 본문을 읽은 뒤 채운다.
+  const mailStub = r => r && r.uid ? {uid: String(r.uid), box: r.box || 'INBOX', subject: '', from: '', fromEmail: '', date: '', preview: '', stub: true} : null;
   const findDoc = (kind, id) => ((S.a.approval.lists[kind] || {}).docs || []).find(d => d.docId === id);
   const findMail = (box, uid) => [...(S.raw.data.mail?.inbox.records || []), ...(S.raw.data.mail?.otherUnseen || [])].find(m => (!box || m.box === box) && m.uid === uid);
 
