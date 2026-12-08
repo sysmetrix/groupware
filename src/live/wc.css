@@ -1367,23 +1367,24 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .ntf-time{font-size:13px;color:var(--muted);text-align:right;white-space:nowrap}
 .wc .ntf-acts{display:flex;gap:4px;justify-content:flex-end}
 @container (max-width:680px){.wc .ntf-row{grid-template-columns:minmax(0,1fr) auto}.wc .ntf-type,.wc .ntf-time{display:none}}
-/* 보고 작업: 넓을 때 초안 옆에 요약, 좁을 때 세로로 */
-.wc .rp-layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);align-items:start;gap:16px}
-.wc .rp-sec{min-width:0;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--card)}
-.wc .rp-h,.wc .rp-dates{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
-.wc .rp-h :is(p,h2),.wc .rp-h .acts,.wc .rp-range .acts{margin:0}
-.wc .rp-h p{color:var(--muted);font-size:13px;margin-top:4px}
-.wc .rp-range{padding:12px;margin:12px 0;background:var(--soft);border-radius:8px}
-.wc .rp-dates{justify-content:start;align-items:end;margin-top:8px}
-.wc .rp-dates label{display:grid;gap:4px;font-size:13px}.wc .rp-dates input{min-width:0;max-width:100%}
-.wc #wkStatus{margin:8px 0 0}.wc #wkStatus:empty{margin:0}
-.wc .rp-editor textarea{width:100%;min-height:210px;resize:vertical;margin-top:8px;line-height:1.7}
-.wc .rp-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
-.wc .rp-metrics div{display:grid;gap:3px;background:var(--soft);padding:8px;border-radius:6px;color:var(--muted);font-size:12px}
-.wc .rp-metrics b{color:var(--fg);font-size:19px;font-variant-numeric:tabular-nums}
-.wc #briefDetails summary{cursor:pointer;padding:8px;font-weight:650}
-.wc .rp-frame{display:block;width:100%}
-@container (max-width:960px){.wc .rp-layout{grid-template-columns:minmax(0,1fr)}}
+/* 보고서: 작성과 검토는 한 흐름, 브리핑은 별도의 읽기 영역 */
+.wc .pol-jump{margin-bottom:20px}
+.wc .rp-flow{display:grid;grid-template-columns:7em 1fr 4em;align-items:center;width:100%;text-align:left;gap:6px;margin:3px 0}.wc .rp-flow b{text-align:right}
+.wc .rp-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);align-items:start;gap:32px}
+.wc .rp-sec{min-width:0}.wc .rp-brief{border-inline-start:1px solid var(--line);padding-inline-start:24px}
+.wc .rp-h h2,.wc .rp-row h3,.wc .rp-range .acts{margin:0}.wc .rp-row h3{font-size:15px}
+.wc .rp-h p,.wc .rp-period,.wc .rp-save{color:var(--muted);font-size:13px;line-height:1.55}.wc .rp-h p,.wc .rp-period{margin:4px 0 0}.wc .rp-save[data-error="true"]{color:var(--hi);font-weight:700}
+.wc .rp-range{margin:16px 0 20px;padding:14px 16px;background:var(--soft);border-radius:8px}
+.wc .rp-row,.wc .rp-dates{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.wc .rp-range [aria-pressed="true"]{background:var(--sel);border-color:var(--accent);color:var(--accent);font-weight:700}
+.wc .rp-dates{justify-content:start;align-items:end;margin-top:12px}
+.wc #wkStatus{margin:8px 0 0}.wc #wkStatus:empty,.wc .rp-period:empty{margin:0}
+.wc .rp-editor textarea{display:block;width:100%;min-height:210px;resize:vertical;margin:8px 0;line-height:1.7;padding:12px 14px}
+.wc .rp-sec .btn{min-height:34px}
+.wc .rp-metrics{margin:16px 0 8px}.wc .rp-metrics>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:8px 0}.wc .rp-metrics dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.wc .rp-brief summary{cursor:pointer;padding:8px 0;font-weight:650}.wc .rp-export summary{color:var(--muted);font-size:13px}
+@container (max-width:960px){.wc .rp-layout{grid-template-columns:minmax(0,1fr)}.wc .rp-brief{padding:20px 0 0;border-inline-start:none;border-top:1px solid var(--line)}}
+@container (max-width:580px){.wc .rp-range{padding:12px}.wc .rp-dates .primary{width:100%}}
 /* 예산: 월별 집행을 아직 안 불렀으면 좁은 칸 */
 .wc .budget-cards:has(.bm-empty){grid-template-columns:minmax(0,2fr) minmax(220px,1fr)}
 @container (max-width:760px){.wc .budget-cards:has(.bm-empty){grid-template-columns:minmax(0,1fr)}}
@@ -1412,7 +1413,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .cal .c.today{background:transparent;box-shadow:none}.wc .cal .c.picked,.wc .cal .c.picked.today{background:var(--sel);box-shadow:inset 0 0 0 2px var(--accent)}
 .wc .cal .ev{height:auto;white-space:normal;word-break:keep-all;line-height:1.35;padding-top:2px;padding-bottom:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .wc .mail-ads{margin-top:14px}.wc .mail-ads>summary{cursor:pointer;color:var(--muted);font-size:13px;padding:8px 4px;border-top:1px solid var(--line)}
-.wc .rp-frame{height:auto;min-height:200px;border:0;border-radius:0;background:transparent}.wc .rp-period{font-size:13px;font-weight:500}
+.wc .rp-frame{display:block;width:100%;height:auto;min-height:200px;border:0;border-radius:0;background:transparent}
 @media (max-width:640px){.wc header{flex-wrap:nowrap;gap:4px;padding:0 8px;overflow:visible}.wc header #bell .dot{top:3px;right:-6px;min-width:16px;height:16px;line-height:16px;padding:0 4px}.wc header .srch{flex:1 1 auto}.wc header .srch input{min-width:0;width:100%}.wc header .demo-pill{display:none}.wc header .hb[data-act="menuNew"]{font-size:0;gap:0;width:36px;flex:0 0 36px;padding:0;justify-content:center}.wc header .hb.back{font-size:0;gap:0;width:36px;flex:0 0 36px;padding:0;margin-left:0;justify-content:center;overflow:hidden}.wc header .hb.icon{flex:0 0 34px}}
 @media (max-width:640px){.wc header .hb[data-act="menuNew"] .i{width:17px;height:17px}.wc nav a{position:relative}.wc nav a .n{position:absolute;top:1px;right:2px;margin:0;padding:0 4px;min-width:0;height:17px;line-height:17px;font-size:12px}}
 .wc[data-fs]{--fs:14px}.wc[data-fs="s"]{zoom:.93}.wc[data-fs="l"]{zoom:1.14}.wc[data-fs="xl"]{zoom:1.28}

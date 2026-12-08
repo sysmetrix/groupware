@@ -276,21 +276,42 @@
     const iso = offset => new Date(base + offset * 86400000).toISOString().slice(0,10);
     return {from: iso(preset === 'last' ? -dow-6 : preset === 'recent' ? -6 : 1-dow), to: iso(preset === 'last' ? -dow-2 : 0)};
   }
+  function reportPeriodNote(text, range) {
+    if (!text.trim()) return '';
+    const m = text.match(/^\[보고 기간: (\d{8}) ~ (\d{8})\]/m);
+    if (m) {
+      const iso = d => d.slice(0,4) + '-' + d.slice(4,6) + '-' + d.slice(6);
+      const from = iso(m[1]), to = iso(m[2]);
+      return '초안 기간: ' + from + ' ~ ' + to + (from !== range.from || to !== range.to ? ' · 조회 기간과 다름' : '');
+    }
+    const p = R.weeklyDraftPeriod(text);
+    if (!p) return '초안에 보고 기간이 표시되어 있지 않습니다.';
+    const md = d => Number(d.slice(5,7)) + '/' + Number(d.slice(8,10));
+    const different = range.from && range.to && p.label !== md(range.from) + '~' + md(range.to);
+    return '초안 기간: ' + p.label + (p.stale ? ' · 지난 초안' : '') + (different ? ' · 조회 기간과 다름' : '');
+  }
+  function reportEditorSync(range) {
+    const p = $('#wkPeriod');
+    if (p) { const label = reportPeriodNote(S.weekly, range); if (label !== p.textContent) p.textContent = label; }
+    for (const el of root.querySelectorAll?.('[data-act="richWeekly"],[data-act="dlWeekly"]') || []) el.disabled = !S.weekly.trim();
+  }
   function reportState() {
-    if (!report || report.owner !== currentKey) report = {owner: currentKey, range: reportRange('week'), note: '', busy: false};
+    if (!report || report.owner !== currentKey) report = {owner: currentKey, range: reportRange('week'), preset: 'week', note: '', busy: false};
     return report;
   }
   function reportPreset(v) {
     const w = reportState();
-    w.range = reportRange(v);
+    w.range = reportRange(v); w.preset = v;
     $('#wkFrom').value = w.range.from; $('#wkTo').value = w.range.to; if (typeof dateFieldSync === 'function') { dateFieldSync('wkFrom'); dateFieldSync('wkTo'); }
-    if (!w.busy) reportStatus(w, '');
+    reportStatus(w, w.busy ? w.note : '');
   }
   function reportStatus(w, note) {
     w.note = note;
     if (S.view !== 'report') return;
     const status = $('#wkStatus'), b = root.querySelector('[data-act="mkWeekly"]');
     if (status) status.textContent = note;
+    for (const el of root.querySelectorAll?.('[data-act="wkPreset"]') || []) el.setAttribute('aria-pressed', String(el.dataset.v === w.preset));
+    reportEditorSync(w.range);
     if (b) { b.disabled = w.busy; b.textContent = w.busy ? '조회 중…' : '이 기간으로 초안 만들기'; }
   }
   async function makeWeekly() {
