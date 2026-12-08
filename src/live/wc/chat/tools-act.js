@@ -23,8 +23,8 @@
 
   chatRegisterTool({
     name: 'prepare_leave_request', label: '휴가 신청 준비', kind: 'act',
-    description: '휴가·반차 신청을 준비한다. 확인 카드만 만들며 제출하지 않는다. date 필수(YYYY-MM-DD), end_date 선택, kind: 연차|오전반차|오후반차|대체휴가|보상휴가.',
-    params: {type: 'object', properties: {date: {type: 'string'}, end_date: {type: 'string'}, kind: {type: 'string', enum: ['연차', '오전반차', '오후반차', '대체휴가', '보상휴가']}, reason: {type: 'string'}}, required: ['date']},
+    description: '휴가·반차 신청을 준비한다. 확인 카드만 만들며 제출하지 않는다. date 필수(YYYY-MM-DD), end_date 선택, kind: 연차|오전반차|오후반차|대체휴가|보상휴가. 보상휴가만 start/end(HH:MM, 09:00~18:00 안)로 시간을 정할 수 있다.',
+    params: {type: 'object', properties: {date: {type: 'string'}, end_date: {type: 'string'}, kind: {type: 'string', enum: ['연차', '오전반차', '오후반차', '대체휴가', '보상휴가']}, start: {type: 'string'}, end: {type: 'string'}, reason: {type: 'string'}}, required: ['date']},
     run: async a => {
       if (!a.date) return chatNeedDate('11/12 연차 신청해줘');
       const iso = chatDateArg(a.date), end = a.end_date ? chatDateArg(a.end_date) : '';
@@ -33,8 +33,15 @@
       const warn = chatDateWarn(iso, end);
       if (end && end < iso) return {ok: false, text: '종료일이 시작일보다 빠릅니다. 날짜를 다시 알려 주세요.'};
       const reason = String(a.reason || '').slice(0, 100);
-      return {ok: true, text: `${chatSpan(iso, end)} ${kind} 신청을 준비했습니다. 다음 화면에서 잔여를 확인하세요. 거기서 신청서 채우기를 누르면 신청완료 후 결재 팝업을 엽니다. 아직 제출하지 않았으며 최종 결재는 직접 하세요.`, cards: [{type: 'confirm', title: '휴가 신청서 준비', risk: 'low', rows: [['종류', kind], ['기간', chatSpan(iso, end)], ['사유', reason || '신청서에서 입력']], warn: warn.join(' '), confirmLabel: '잔여 확인하고 준비하기', cancelLabel: '취소',
-        onConfirm: async () => { const outcome = await quickAttendanceApplication('leave', {date: iso, to: end, kind, reason}); return chatAttResult('휴가 신청서', outcome); }}]};
+      const hm = /^([01]\d|2[0-3]):[0-5]\d$/, ts = hm.test(a.start || '') ? a.start : '', te = hm.test(a.end || '') ? a.end : '';
+      if (kind === '보상휴가' && (ts || te)) {
+        if (!ts || !te) return {ok: false, text: '보상휴가 시간은 시작과 종료를 함께 알려 주세요. 예) 오후 4시 45분부터 6시까지'};
+        if (ts >= te) return {ok: false, text: '시작 시각이 종료 시각보다 늦습니다. 시간을 다시 알려 주세요.'};
+        if (ts < '09:00' || te > '18:00' || ts >= '12:00' && te <= '13:00') return {ok: false, text: '보상휴가는 근무시간(09:00~18:00) 안에서 정하고, 점심시간(12~13시)만은 고를 수 없습니다.'};
+      } else if (ts || te) warn.push('시간 지정은 보상휴가에서만 할 수 있어 무시했습니다.');
+      const leaveTime = kind === '보상휴가' && ts && te ? `${ts}~${te}` : '';
+      return {ok: true, text: `${chatSpan(iso, end)} ${kind}${leaveTime ? ' ' + leaveTime : ''} 신청을 준비했습니다. 다음 화면에서 잔여를 확인하세요. 거기서 신청서 채우기를 누르면 신청완료 후 결재 팝업을 엽니다. 아직 제출하지 않았으며 최종 결재는 직접 하세요.`, cards: [{type: 'confirm', title: '휴가 신청서 준비', risk: 'low', rows: [['종류', kind], ['기간', chatSpan(iso, end)], ...(kind === '보상휴가' ? [['시간', leaveTime || '신청 창에서 정하기']] : []), ['사유', reason || '신청서에서 입력']], warn: warn.join(' '), confirmLabel: '잔여 확인하고 준비하기', cancelLabel: '취소',
+        onConfirm: async () => { const outcome = await quickAttendanceApplication('leave', {date: iso, to: end, kind, reason, time: leaveTime}); return chatAttResult('휴가 신청서', outcome); }}]};
     },
   });
 

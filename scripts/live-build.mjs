@@ -46,7 +46,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1635KB(v1.95.0, 2026-12-08, 1630KB에서 상향: 사용자 요청 '다른 컴퓨터에서도 정책 동향이 자동으로 동기화' — 인증키·주제를 그룹웨어 개인 ToDo 기록으로 맞추는 policy/sync.js 약 +5KB).
 // 1640KB(v1.96.0, 2026-12-08, 1635KB에서 상향: 사용자 지적 '연결 설정을 하단 토글로 허접하게 만들지 말고 제대로' — 자료별 연결 창·발급 안내·맞춤 상태(policy/connect.js) 약 +5KB).
 // 1644KB(2026-12-08, 1640KB에서 상향: 신청 창의 휴가 원장 재조회와 유형별 차감 미리보기).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1644 * 1024;
+// 1646KB(v1.98.2, 2026-12-08, 1644KB에서 상향: 비서 대화·명령창에서 보상휴가 시간을 신청 창으로 넘기는 검증과 안내 약 +0.4KB, 여유가 없었다).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1646 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";

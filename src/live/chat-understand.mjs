@@ -538,7 +538,7 @@ export function cuCommandRoute(text, {intent = null} = {}) {
     const kinds = ['오전반차', '오후반차', '대체휴가', '보상휴가', '외출', '조퇴', '연차'];
     const flat = t.replace(/\s+/g, '');
     const kind = kinds.find(k => flat.includes(k)) || (/반차/.test(flat) ? '' : /휴가|연가/.test(flat) ? '연차' : '');
-    return route('leave', 'leave', {kind, time: /외출|조퇴/.test(flat) ? cuCommandTime(t) : ''});
+    return route('leave', 'leave', {kind, time: /외출|조퇴|보상휴가/.test(flat) ? cuCommandTime(t) : ''});
   }
   if (ot) {
     const holiday = /(휴일|주말|토요일|일요일|토\s*근무|일\s*근무|당직|대체\s*근무)/.test(t);
