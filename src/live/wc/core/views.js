@@ -236,6 +236,7 @@
     el.scrollTop = scroll;
     if (S.view === 'notifications' && NTF.items === null && !NTF.loading && !NTF.error) { loadNotifications(); return; }
     if (S.view === 'report') renderBriefFrame();
+    if (S.view === 'settings' && typeof settingsSpy === 'function') settingsSpy();
     if (S.view === 'budget' && !S.budget.table && !S.budget.busy) loadBudget();
     if (S.view === 'attendance' && !S.att.rows && !S.att.busy && !S.att.error) loadAttendance();
     if (S.view === 'attendance' && GW.teamPlanned) loadApps().catch(() => {});
