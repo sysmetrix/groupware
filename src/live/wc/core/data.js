@@ -51,7 +51,11 @@
     const owner = currentKey;
     GW.frequentForms().then(l => { if (owner !== currentKey) return; const list = Array.isArray(l) ? l : (l && l.list) || []; S.forms = {list, at: Date.now()}; if (!store.set('forms', S.forms)) S.storageError = true; }).catch(() => {});
   }
-  function logError(where, msg) { S.errors = [...(S.errors || []), {at: Date.now(), where, msg: String(msg).slice(0, 300)}].slice(-30); store.set('errors', S.errors); }
+  // 새로고침·페이지 이동 때 진행 중이던 요청이 끊기는 것은 오류가 아니다. 떠나는 중에 나온 '연결 끊김' 메시지는 기록하지 않는다(설정의 '확인이 필요합니다'가 거짓으로 뜨지 않게).
+  let leavingAt = 0;
+  if (typeof window === 'object' && window && typeof window.addEventListener === 'function') { const leave = () => { leavingAt = Date.now(); }; window.addEventListener('beforeunload', leave); window.addEventListener('pagehide', leave); }
+  const leaveNoise = msg => leavingAt > 0 && Date.now() - leavingAt < 3000 && /Failed to fetch|NetworkError|Load failed|aborted|Failed to execute 'fetch'/i.test(String(msg));
+  function logError(where, msg) { if (leaveNoise(msg)) return; S.errors = [...(S.errors || []), {at: Date.now(), where, msg: String(msg).slice(0, 300)}].slice(-30); store.set('errors', S.errors); }
   function ingest(raw, options = {}) {
     if (raw && raw.principal && (raw.principal.empSeq || raw.principal.loginId)) {
       const pKey = String(raw.principal.empSeq || raw.principal.loginId).replace(/[^0-9A-Za-z_-]/g, '');
