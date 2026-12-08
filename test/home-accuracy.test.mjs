@@ -38,3 +38,9 @@ test('메일 조회분은 같은 함·UID만 중복 제거하고 부분 실패�
   assert.equal(c.mailSnapshot().unread,2); m.partial=true; assert.equal(c.mailSnapshot().unread,null);
   assert.equal(c.mailSnapshot().rows.length,2);
 });
+
+test('홈 제목은 먼저 할 일과 같은 기준으로 개인 오늘 마감도 센다 (personalHomeDue().today)', () => {
+  const c = setup(); c.TD = {}; c.personalHomeDue = () => ({late: [], today: [{}, {}, {}]});
+  const h = c.homeHeadHtml(c.homeData());
+  assert.match(h, /처리·확인할 일 3건이 있습니다 \(개인 오늘 마감\)/);
+});
