@@ -35,7 +35,7 @@
     const more = m.ready && typeof aiConnected === 'function' ? aiConnected().filter(x => !x.primary).map(x => (R.AI_PROVIDER_SHORT && R.AI_PROVIDER_SHORT[x.id]) || x.id) : [];
     return m.ready ? `AI 연결됨${m.model ? ' · ' + m.model : ''}${more.length ? ' · 추가 연결: ' + more.join(', ') : ''}.` : (aiUseSw() && aiSwErrMsg()) || 'AI가 연결되어 있지 않아 정해진 문장 위주로 답합니다.';
   }
-  function aiStatusPaint() { try { const el = typeof $ === 'function' ? $('[data-live="ai-line"]') : null; if (el) el.textContent = aiStatusLine(); } catch {} }
+  function aiStatusPaint() { try { const el = typeof $ === 'function' ? $('[data-live="ai-line"]') : null; if (el) el.textContent = aiStatusLine(); if (typeof settingsRailPaint === 'function') settingsRailPaint(); } catch {} }
   // 확장 프로그램 판: bridge.js가 data-bwyfgw-ext에 적는다(v1.68.0부터). 다리는 있는데 판 표시가 없으면 그보다 옛 확장이다.
   // 화면(핵심 번들)은 스스로 최신이 되지만 압축해제로 설치한 확장 파일은 바뀌지 않으므로, 확장과 주고받는 방식이 바뀔 때만 아래 최소 판을 올린다.
   function extInfo() {

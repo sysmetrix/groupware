@@ -249,6 +249,7 @@
         "aiConsentIds",
         "aiOnUserSwitch",
         "aiReady",
+        "chatMode",
         "aiRecipient",
         "aiSaveKey",
         "aiSessKey",
@@ -295,6 +296,7 @@
         "settingsFind",
         "settingsImport",
         "settingsPaneApply",
+        "settingsRailPaint",
         "urgentWordAdd",
         "vReport",
         "vSettings"

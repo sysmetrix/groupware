@@ -94,7 +94,7 @@
       const st = S.settings; // 설정 객체가 바뀔 수 있으니 부를 때마다 최신 것을 쓴다
     const fontName = {s: '작게', m: '보통', l: '크게', xl: '아주 크게'}[st.fontSize] || '보통';
     const wh = typeof workHours === 'function' ? workHours() : {start: '09:00', end: '18:00'};
-    const aiOn = typeof aiConnected === 'function' ? aiConnected().length > 0 : false;
+    const aiOn = typeof chatMode === 'function' ? !!chatMode().ready : (typeof aiConnected === 'function' && aiConnected().length > 0);
     const changedN = sec => sec && typeof R.setxSectionChanged === 'function' && R.SETX_SECTIONS && R.SETX_SECTIONS[sec] ? R.setxSectionChanged(S.settings, sec).length : 0;
     const panes = [
       ['set-work', '업무·조회', (Number(st.refreshMin) ? st.refreshMin + '분마다 새로고침' : '자동 새로고침 꺼짐') + ' · 메일 ' + (Number(st.mailCount) || 100) + '통', 'work'],
@@ -238,8 +238,12 @@ ${row('설치', (hasMini ? '이 브라우저에 설치되어 있습니다. 그�
   const secBarHtml = sec => { const n = typeof R.setxSectionChanged === 'function' ? R.setxSectionChanged(S.settings, sec).length : 0; return n ? `<div class="set-sec-bar"><span class="muted">기본값과 다른 설정 ${n}개</span><button class="btn sm ghost" data-act="setSecReset" data-v="${sec}">이 구역 기본값으로</button></div>` : ''; };
   // 설정을 바꾸면 화면 전체를 다시 그리지 않고 구역 머리의 '다른 설정 N개' 표시만 고친다.
   let settingsJumpBuild = null;
-  function settingsSecBars() {
+  // 왼쪽 메뉴의 상태 줄·점만 다시 그린다(설정을 바꿨을 때, 확장의 AI 상태 답이 늦게 왔을 때).
+  function settingsRailPaint() {
     try { const j = root.querySelector('.set-jump'); if (j && typeof settingsJumpBuild === 'function') j.innerHTML = settingsJumpBuild(); } catch (e) { if (typeof logError === 'function') logError('setRail', e.message); }
+  }
+  function settingsSecBars() {
+    settingsRailPaint();
     try { if (!R.SETX_SECTIONS) return; for (const sec of Object.keys(R.SETX_SECTIONS)) { const el = $('#set-' + sec); if (!el) continue; const old = el.querySelector(':scope > .set-sec-bar'), h = el.querySelector(':scope > h2'), html = secBarHtml(sec); if (old) old.remove(); if (html && h) h.insertAdjacentHTML('afterend', html); } } catch (e) { if (typeof logError === 'function') logError('setSecBars', e.message); }
   }
   async function settingsSecDefaults(sec) {
