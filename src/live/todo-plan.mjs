@@ -514,3 +514,84 @@ export function tdMemoLinks(memo = '', origin = '') {
   }
   return out;
 }
+
+// ---------- 결과보고 할 일 만들기: 계획서를 찾아 `보고서(사업명)` 할 일로 (v1.100) ----------
+// 입력은 결재 화면에서 읽은 문서뿐이다. DOM·저장소를 쓰지 않는다.
+const TD_RPT_PREFIX = '보고서(';
+/** 계획서 제목 → 사업명: 끝의 '운영 계획'·'계획(안)'을 떼고, 참가 계획은 '참가'로 둔다. */
+export function tdReportName(title = '') {
+  return String(title || '').trim().replace(/\s+/g, ' ').replace(/(연간)\s*운영\s*계획(\(안\))?$/, '$1 운영')
+    .replace(/\s+운영\s*계획(\(안\))?$/, '').replace(/\s*참가\s*계획(\(안\))?$/, ' 참가').replace(/\s*계획(\(안\))?$/, '').trim();
+}
+const tdRptNorm = s => String(s || '').replace(/[\s「」『』"'‘’“”()\[\]·.,:;~\-]/g, '').toLowerCase();
+/** 계획서 본문의 일시·일정·기간 줄에서 가장 늦은 날짜(YYYY-MM-DD). 못 찾으면 ''. */
+export function tdPlanEnd(body = '', fallbackIso = '') {
+  const fb = tdIso(fallbackIso);
+  for (const raw of String(body || '').split(/\r?\n/)) {
+    const m = raw.match(/^\s*(?:[가-하]|\d{1,2})[.)]\s*(?:운영|참가|행사|교육|회의|추진)?\s*(?:일시|일정|기간|날짜)\s*[:：]\s*(.+)$/);
+    if (!m) continue;
+    const v = m[1], found = [];
+    let y = Number((fb || '').slice(0, 4)) || 0, lastM = 0;
+    for (const t of v.matchAll(/(?:(\d{4})\s*\.\s*)?(\d{1,2})\s*\.\s*(\d{1,2})\s*\./g)) {
+      if (t[1]) y = Number(t[1]);
+      const mo = Number(t[2]), d = Number(t[3]);
+      if (!y || mo < 1 || mo > 12 || d < 1 || d > 31) continue;
+      if (!t[1] && lastM && mo < lastM) y += 1;
+      lastM = mo; found.push(`${y}-${tdPad(mo)}-${tdPad(d)}`);
+    }
+    const ok = found.filter(tdValidIso).sort();
+    if (ok.length) return ok[ok.length - 1];
+  }
+  return '';
+}
+/** 결과보고 기한: 일정이 끝난 뒤 7일, 이미 지났으면 오늘. 일정을 모르면 오늘부터 7일 뒤. */
+export function tdReportDue(end = '', today = '') {
+  const t = tdIso(today), e = tdIso(end);
+  if (!t) return '';
+  const plus = iso => tdFromNum(tdDayNum(iso) + 7);
+  if (!e) return plus(t);
+  const due = plus(e);
+  return due < t ? t : due;
+}
+const tdRptHasLink = (todo, plan) => {
+  const ln = (todo && todo.meta && Array.isArray(todo.meta.ln)) ? todo.meta.ln : [];
+  return ln.some(l => l && ((plan.id && l.k === 'u:' + plan.id) || (plan.id && String(l.u || '').includes('diKeyCode=' + plan.id + '&')) || (plan.docNo && l.no === plan.docNo)));
+};
+/**
+ * 계획서 → 보고서 할 일 제안.
+ *  plans: [{id, docNo, title, date, body?, reported, similarReport}] (결과보고 연결 여부는 호출한 쪽이 이미 가렸다)
+ *  reports: [{id, docNo, title, date, refs: ['전략경영실-1(2026. 1. 2., "제목")']}]
+ *  todos: 내 할 일(tdFromGw 결과). 반환 {create:[…], finish:[…], skipped:{existing, similar}}
+ * create 항목은 만들 할 일(title, start, due, memo, meta), finish 항목은 이미 있는 할 일을 끝내고 결과보고를 연결할 제안이다.
+ */
+export function tdReportSync({plans = [], reports = [], todos = [], today = '', origin = ''} = {}) {
+  const mine = (todos || []).filter(t => !t.parent && !t.readonly && String(t.title || '').startsWith(TD_RPT_PREFIX));
+  const url = id => `${origin}/#/popup?MicroModuleCode=ea&diKeyCode=${encodeURIComponent(id)}&callComp=UCAP001`;
+  const create = [], finish = [], skipped = {existing: 0, similar: 0};
+  const reportOf = p => (reports || []).find(r => p.docNo && (r.refs || []).some(x => String(x).match(/^(\S+?)\(/)?.[1] === p.docNo));
+  for (const p of plans || []) {
+    const name = tdReportName(p.title), existing = mine.find(t => tdRptHasLink(t, p) || (name && tdRptNorm(t.title.slice(TD_RPT_PREFIX.length, -1)) === tdRptNorm(name)));
+    const rep = p.reported ? reportOf(p) : null;
+    if (existing) {
+      if (!existing.done && rep) finish.push({todoId: existing.id, title: existing.title, planId: p.id, planNo: p.docNo, report: {id: rep.id, docNo: rep.docNo, title: rep.title, date: tdIso(rep.date), url: url(rep.id)}});
+      else skipped.existing++;
+      continue;
+    }
+    if (p.reported) continue;
+    if (p.similarReport) { skipped.similar++; continue; }
+    const end = tdPlanEnd(p.body, p.date), due = tdReportDue(end, today), planDate = tdIso(p.date);
+    const facts = String(p.body || '').split(/\r?\n/).map(l => l.match(/^\s*(?:[가-하]|\d{1,2})[.)]\s*(?:운영|참가|행사|교육|회의|추진)?\s*(?:일시|일정|기간|날짜)\s*[:：]\s*(.+)$/)).find(Boolean);
+    const late = !!end && end < tdIso(today);
+    const memo = [`▶ 결과보고 미작성 · ${late ? '일정 종료' : end ? `일정 ~${end.slice(5).replace('-', '/')}` : '일정 미확인'} · ${p.docNo || '문서번호 없음'}`, '', `■ 사업명: ${String(p.title || '').trim()}`, `■ 계획서: ${p.docNo || '-'}${planDate ? ` (${planDate})` : ''}`, facts ? `■ 일정: ${facts[1].replace(/\s+/g, ' ').trim().slice(0, 80)}` : '', '', '※ GW 비서가 계획서를 찾아 만든 할 일입니다.'].filter((x, i, a) => x !== '' || (a[i - 1] !== '' && i)).join('\n');
+    create.push({planId: p.id, planNo: p.docNo, planTitle: String(p.title || '').trim(), title: `${TD_RPT_PREFIX}${name || String(p.title || '').trim()})`.slice(0, 100), start: due, due, end, late, memo,
+      meta: {ln: [{t: 'doc', k: 'u:' + p.id, ti: ('[계획서] ' + String(p.title || '').trim()).slice(0, 70), no: p.docNo || undefined, u: url(p.id)}]}});
+  }
+  create.sort((a, b) => (a.end || '9999') < (b.end || '9999') ? -1 : 1);
+  return {create, finish, skipped};
+}
+/** 끝낼 할 일에 결과보고 연결을 더한 새 meta(연결은 5개까지, 같은 문서는 한 번만). */
+export function tdReportLink(meta = {}, report = {}) {
+  const ln = (Array.isArray(meta.ln) ? meta.ln : []).filter(l => l && l.k !== 'u:' + report.id);
+  ln.push({t: 'doc', k: 'u:' + report.id, ti: ('[결과보고] ' + String(report.title || '').trim()).slice(0, 70), no: report.docNo || undefined, u: report.url});
+  return {...meta, ln: ln.slice(-5)};
+}
