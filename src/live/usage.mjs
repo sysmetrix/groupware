@@ -10,7 +10,8 @@ const US_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const US_MAX_KEYS_PER_DAY = 400;
 
 /** 한국 시간 기준 날짜(YYYY-MM-DD). */
-export function usageDay(now = Date.now()) { return new Date(Number(now) + 9 * 3600000).toISOString().slice(0, 10); }
+import {kstNow} from './briefing.mjs';
+export function usageDay(now = Date.now()) { return kstNow(new Date(Number(now))).date; }
 
 /** 저장된 값이 깨졌거나 예전 모양이어도 쓸 수 있는 모양으로 고친다. 이름 규칙에 안 맞는 키는 버린다. */
 export function usageNormalize(log) {

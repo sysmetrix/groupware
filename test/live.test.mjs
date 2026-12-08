@@ -463,29 +463,10 @@ test('safe draft links: interlocked forms (36, 40, 1007, 1012) route to safe mod
   assert.ok(stdUrl.includes('tiKeyCode=mg_20160303185413307'), 'general form opens direct draft popup');
 });
 // ---- 기안 패턴(조직 서식 학습) ----
-import {patternTokens, buildPatternModel, predictDraftMeta, formatRunRef, planToResultTitle, buildResultBody, textWidthPt, buildPlanSkeleton, moneyKo, buildPaymentProposalBody, pendingPayments, sha256Hex, chainAudit, verifyAudit, normalizePolicy, featureAllowed, purgeExpired, compareVersions, maskSensitive, classifyTeamRow, buildTeamCalendar, checkPaymentEntry, maskAccount, isGeminiKey, buildAiContext, expandPlanned, freeSlots, validateBooking, timeOptions, bookingSpanOnDay, buildDayTimeline, stalledSubmitted, wrapUpModel} from '../src/live/briefing.mjs';
+import {patternTokens, buildPatternModel, predictDraftMeta, formatRunRef, planToResultTitle, textWidthPt, buildPlanSkeleton, moneyKo, buildPaymentProposalBody, pendingPayments, sha256Hex, chainAudit, verifyAudit, normalizePolicy, featureAllowed, purgeExpired, compareVersions, maskSensitive, classifyTeamRow, buildTeamCalendar, checkPaymentEntry, maskAccount, isGeminiKey, buildAiContext, expandPlanned, freeSlots, validateBooking, timeOptions, bookingSpanOnDay, stalledSubmitted} from '../src/live/briefing.mjs';
 
 const PLAN_BODY = ['1. 가나부-1613(2026. 3. 4.)호와 관련입니다.', '2. 2026년『시험 사업』을 다음과 같이 운영하고자 합니다.', '  가. 사 업 명: 2026년『시험 사업』', '  나. 운영일정: 2026. 11. 1.(일) 14:00~16:30', '  다. 운영장소: 시험센터 2층', '  라. 참가인원: 연 40명(실 40명) ※ 선착순 접수', '  마. 주요내용: 아주 긴 설명이 이어지는 항목입니다 아주 긴 설명이 이어지는 항목입니다 아주 긴 설명이 이어지는 항목입니다 아주 긴 설명이 이어지는 항목입니다', '  바. 소요예산: 비예산', '', '붙임  운영계획서 1부.  끝.'].join('\r\n');
 
-test('org pattern: result body follows real plan->result conversion rules', () => {
-  const r = buildResultBody(PLAN_BODY, {runday: '가나부-7679 (2026.10.03)', planTitle: '2026년『시험 사업』 운영계획'});
-  assert.equal(r.lines[0], '1. 가나부-7679(2026. 10. 3.)호와 관련입니다.');
-  assert.equal(r.lines[1], '2. 2026년『시험 사업』 운영 결과를 다음과 같이 보고합니다.');
-  assert.equal(r.lines[2], '  가. 사 업 명: 2026년『시험 사업』');
-  assert.equal(r.lines[5], '  라. 참가인원: 연 40명(실 40명)'); // ※ 비고 삭제
-  assert.equal(r.lines[r.lines.length - 2], '');
-  assert.equal(r.lines[r.lines.length - 1], '붙임  결과보고서 1부.  끝.');
-  assert.deepEqual(r.notes, ['참가인원 실적 확인']);
-  assert.equal(r.text.includes('\r\n'), true);
-  // 긴 항목만 내어쓰기 대상
-  assert.equal(r.hang[6], true);
-  assert.equal(r.hang[2], false);
-});
-test('org pattern: numbered plan items are re-lettered and 참가 wording is used', () => {
-  const plan = ['재단의 역량 강화를 위해 다음과 같이 교육에 참가하고자 합니다.', '  1. 교 육 명: 2026년 시험교육 2기', '  2. 일    시: 2026. 8. 24.(월)', '  3. 참 가 비: 없음', '', '붙임  안내문 1부.  끝.'].join('\r\n');
-  const r = buildResultBody(plan, {runday: '가나부-5967 (2026.08.18)', planTitle: '2026년 시험교육 2기 참가 계획'});
-  assert.deepEqual(r.lines, ['1. 가나부-5967(2026. 8. 18.)호와 관련입니다.', '2. 2026년 시험교육 참가 결과를 다음과 같이 보고합니다.', '  가. 교 육 명: 2026년 시험교육 2기', '  나. 일    시: 2026. 8. 24.(월)', '  다. 참 가 비: 없음', '', '붙임  결과보고서 1부.  끝.']);
-});
 test('org pattern: titles, run refs and width model', () => {
   assert.equal(planToResultTitle('2026년『A』 운영계획'), '2026년『A』 운영 결과보고');
   assert.equal(planToResultTitle('2026년 B 참가 계획'), '2026년 B 참가 결과보고');
@@ -683,23 +664,11 @@ test('review v5.6 fixes: planned range clip, half-day keys, strict amounts, real
   assert.equal(classifyTeamRow({item: '시간외근무', mine: true, date: '20261110', appStart: '1800', appEnd: '2000'}, now).kind, 'ot');
 });
 
-test('home day helpers: timeline clipping, stalled submissions, wrap-up reminder', () => {
+test('home day helpers: stalled submissions', () => {
   const now = new Date('2026-11-09T17:40:00+09:00');
-  const tl = buildDayTimeline([
-    {start: '202611090700', end: '202611091000', label: '일찍 시작', kind: 'etc'},
-    {start: '202611091300', end: '202611091800', label: '차량', kind: 'car'},
-    {start: '202611091900', end: '202611092100', label: '저녁', kind: 'etc'},
-    {start: '202611080900', end: '202611080930', label: '어제', kind: 'etc'},
-    {start: '202611090000', end: '202611092359', label: '종일', kind: 'etc', allDay: true},
-  ], '20261109', now);
-  assert.deepEqual(tl.segs.map(s => [s.a, s.z]), [[480, 600], [780, 1080]]);
-  assert.equal(tl.nowMin, 17 * 60 + 40); assert.equal(tl.allDay.length, 1);
   const docs = [{title: '가', status: '결재중(이승봉)', date: '2026-11-04 10:00:00'}, {title: '나', status: '결재완료(이은경)', date: '2026-10-01 10:00:00'}, {title: '다', status: '결재중(이은경)', date: '2026-11-09 08:00:00'}, {title: '라', status: '반려(이승봉)', date: '2026-10-20 10:00:00'}];
   const s = stalledSubmitted(docs, now);
   assert.equal(s.length, 1); assert.equal(s[0].who, '이승봉'); assert.equal(s[0].age, 5);
-  const w = wrapUpModel({now, ownOtToday: {from: '18:00', to: '21:00'}});
-  assert.equal(w.active, true); assert.match(w.otReminder, /18:00~21:00/);
-  assert.equal(wrapUpModel({now: new Date('2026-11-09T10:00:00+09:00')}).active, false);
 });
 
 test('v0.30 usability: promo mail detection, command detection, palette/keyboard wiring in the bundle', async () => {

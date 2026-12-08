@@ -95,7 +95,7 @@ export function searchBudget(records = [], query = '', {max = 300} = {}) {
 // ---------------------------------------------------------------------------
 // 입력 금액은 숫자(쉼표·원 허용)만 인정한다. '-100', '1e6', '1.5'는 거부.
 const strictWon = s => { const t = String(s ?? '').replace(/[,\s]|원$/g, ''); return /^\d+$/.test(t) && Number.isSafeInteger(Number(t)) && Number(t) > 0 ? Number(t) : 0; };
-const validYmd = s => { const t = String(s || '').replace(/\D/g, ''); if (t.length !== 8) return false; const d = new Date(Date.UTC(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6))); return d.toISOString().slice(0, 10).replace(/-/g, '') === t; };
+export const validYmd = s => { const t = String(s || '').replace(/\D/g, ''); if (t.length !== 8) return false; const d = new Date(Date.UTC(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6))); return d.toISOString().slice(0, 10).replace(/-/g, '') === t; };
 export function checkPaymentEntry(entry = {}, planned = 0, now = new Date()) {
   const today = kstNow(now).date.replace(/-/g, '');
   const errors = [], warns = [];

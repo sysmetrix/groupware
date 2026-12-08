@@ -4,8 +4,6 @@
 //  - 메모 서식: 근태 "{결재문서제목}, {문서번호}\n- 출장목적/근무내용/휴고사유: …", 그 밖은 출처 메타데이터 표준.
 //  - 등록은 사용자가 구글 일정 작성 화면에서 [저장]을 직접 누른다(사전 승인 원칙). 이 모듈은 URL과 메모를 만들 뿐이다.
 // briefing.mjs 뒤에 이어 붙어 한 범위로 번들되므로 import 금지, 비공개 이름은 gs 접두, 내보내기 이름은 gsyncXxx.
-export const GSYNC_VERSION = 1;
-
 export const GSYNC_LAYERS = {attend: '5 BWYF 근태', personal: '4 BWYF 개인', dept: '3 BWYF 부서'};
 const gsDow = ymd => '일월화수목금토'[new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8))).getUTCDay()];
 const gsDash = ymd => `${ymd.slice(0, 4)}.${ymd.slice(4, 6)}.${ymd.slice(6, 8)}(${gsDow(ymd)})`;

@@ -20,6 +20,10 @@ test('근태 한 줄: 확인하지 못한 값은 확인 불가로 남기고, 근
   assert.equal(home.homeHeadline({personalLate: 2, total: 2}).text, '기한 지난 개인 할 일 2건이 있습니다');
   assert.equal(home.homeHeadline({total: 4, taskGaps: true}).tone, 'warn');
   assert.equal(home.homeHeadline({}).text, '지금 처리할 일이 없습니다');
+  assert.equal(home.homeHeadline({total: 1, personalToday: 4}).text, '처리·확인할 일 5건이 있습니다 (그룹웨어 1 · 개인 오늘 마감 4)');
+  assert.equal(home.homeHeadline({personalToday: 2}).text, '처리·확인할 일 2건이 있습니다 (개인 오늘 마감)');
+  assert.equal(home.homeAttendanceLine({remaining: null, nowMin: 18 * 60 + 33, hours: '09:00~18:00'}).text, '근무 시간 09:00~18:00 (끝남)');
+  assert.equal(home.homeAttendanceLine({remaining: null, nowMin: 600, hours: '09:00~18:00'}).text, '근무 시간 09:00~18:00');
   assert.equal(home.homeHeadline({loading: true}).text, '그룹웨어 자료를 읽는 중입니다');
   const cards = home.homeBudgetCards([{project: 'A', rows: [{budget: 1000000, executed: 855000}]}], 93.2);
   assert.equal(home.homeBudgetLine({cards, money: home.homeMoneyShort, pct: x => x + '%'}).text, '집행 85.5% · 올해 경과 93.2% · 남은 15만');

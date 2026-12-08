@@ -52,7 +52,6 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
   ${hiddenN || f.showHidden ? `<button class="chip ${f.showHidden ? 'on' : ''}" aria-pressed="${!!f.showHidden}" data-act="showHidden" title="이 화면에서 숨기거나 내일로 미룬 항목">${ic('eye')}숨긴 항목 ${hiddenN}</button>` : ''}
 </div>
 
-<p class="muted lean-note">‘선택’은 여러 건을 처리할 때 사용합니다. ${src === 'all' ? '‘완료 처리’는 개인 할 일을 완료하고, ‘기한을 내일로’는 오늘이거나 지난 기한을 바꿉니다.' : '항목 제목을 누르면 상세 내용을 볼 수 있습니다.'}</p>
 <div id="batch">${batchBar()}</div>
 <div id="qlist">${queueRows()}</div>`;
   }
@@ -134,7 +133,7 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
     const done = !ref && !doneMk && (typeof doneOffered === 'function' ? doneOffered(x) : st === 'confirm');
     const tip = [x.title, head, ...facts].filter(Boolean).join(' · ');
     return `<div class="row lean ${ref ? 'ref' : ''} ${S.sel && S.sel.key === x.key ? 'sel' : ''} ${isHidden(x.key) || isSnoozed(x.key) ? 'hid' : ''} ${S.multi.has(x.key) ? 'multi' : ''}" role="listitem" tabindex="0" data-act="selAction" data-k="${k}" title="${esc(tip)}">
-      ${ref ? `<span class="type-icon">${ic(typeIcon)}</span>` : `<label class="task-pick"><input class="ck" type="checkbox" data-act="multi" data-k="${k}" ${S.multi.has(x.key) ? 'checked' : ''} aria-label="선택: ${esc(x.title)} (여러 건 처리용)"><span>선택</span></label>`}
+      ${ref ? `<span class="type-icon">${ic(typeIcon)}</span>` : `<label class="task-pick"><input class="ck" type="checkbox" data-act="multi" data-k="${k}" ${S.multi.has(x.key) ? 'checked' : ''} aria-label="선택: ${esc(x.title)} (여러 건 처리용)"></label>`}
       <span class="bdg ${ref ? 'info' : st}">${ref ? '참고' : STATE_NAME[st]}</span>
       <div class="mn"><span class="t">${S.newKeys.has(x.key) ? '<span class="bdg new">새</span> ' : ''}${esc(x.title)}</span><span class="what ${ref ? '' : st}">${esc(head)}</span></div>
       ${dl}${note ? `<span class="bdg tag">${esc(note)}</span>` : ''}

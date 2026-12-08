@@ -46,7 +46,6 @@ test('직원 근태 오류는 홈 자리 비움 현황에서 조회 실패로 �
     esc: x => String(x),
     R: {
       kstNow: () => ({date: '2026-11-14'}),
-      homeTiles: () => [{id: 'away', tone: 'normal', label: '자리 비움', value: '0', sub: '정상'}],
       homeNextAction: () => null, homeTimelineCompact: () => ({rows: [], more: 0}), homeAwayLine: () => '',
     },
   };

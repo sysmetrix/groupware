@@ -7,10 +7,7 @@ export * from './chat-auto.mjs';
 export * from './chat-llm.mjs';
 export * from './chat-flow.mjs';
 
-export const CHAT_VERSION = 1;
-
 // ---------- 날짜 (KST) ----------
-const chDay = n => Math.floor(n / 86400000);
 const chKst = now => { const k = new Date((now instanceof Date ? now : new Date(now)).getTime() + 9 * 3600000); return {y: k.getUTCFullYear(), m: k.getUTCMonth() + 1, d: k.getUTCDate(), dow: k.getUTCDay()}; };
 const chIso = ms => new Date(ms).toISOString().slice(0, 10);
 const chUtc = (y, m, d) => Date.UTC(y, m - 1, d);
@@ -198,7 +195,6 @@ export function chatExtractPerson(text) {
   return m && !CH_STOP.has(m[1]) && !CH_TITLE_ONLY.test(m[1]) && !/^(내|제|우리|담당|부서|직원)$/.test(m[1]) ? m[1] : '';
 }
 const CH_VIEWS = [[/결재|문서유통/, 'approval'], [/메일/, 'mail'], [/검색/, 'search'], [/보드/, 'board'], [/구글/, 'gcal'], [/캘린더|달력/, 'calendar'], [/예산/, 'budget'], [/근태|연차/, 'attendance'], [/자원|차량|예약/, 'resource'], [/차트|현황/, 'overview'], [/보고서/, 'report'], [/설정/, 'settings'], [/할 ?일 ?목록|오늘 할 일/, 'today'], [/홈/, 'home']];
-const chHas = (t, re) => re.test(t);
 // 하소연·잊음 혼잣말: 문장 끝이 감정·잊음 표현일 때만. 질문·지시가 섞이면 해당하지 않는다.
 const CH_ASK_RE = /[?？]|알려|보여|줘|추가|적어|넣어|등록|메모|신청|뭐|뭘|언제|어떻게|왜|몇|어디/;
 const CH_FORGET_RE = /(?:까먹(?:네|는다|어|었(?:어|네|다)|겠(?:어|네|다))|깜[빡박](?:했(?:어|네|다)|하네|해|한다)?|잊어\s*(?:버려|버리네|버렸(?:어|네|다))|잊었(?:어|네|다))(?:요)?(?:\s*(?:진짜|정말))?[.!~…\s]*$/;

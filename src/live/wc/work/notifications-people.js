@@ -4,6 +4,11 @@
   const notificationLabel = type => ({EAPPROVAL:'전자결재', MAIL:'메일', BOARD:'게시판', RESOURCE:'자원', SCHEDULE:'일정', WORK:'업무관리', HPD:'급여·인사', TALK:'대화', REPORT:'보고', KISS:'업무관리'}[type] || type || '기타');
   // '[과접수도착] 발송처:…' → '과접수도착'. 메일은 머리글이 제목과 같아 빼고, 대괄호가 없으면 비운다.
   const notificationTag = x => { const m = String(x?.head || '').match(/^\[([^\]]{1,20})\]/); return m && x.type !== 'MAIL' ? m[1].replace(/\s*알림$/, '') : ''; };
+  /** 알림을 최근 것부터. 시각을 못 읽은 것은 뒤로, 같은 시각은 받은 순서대로. */
+  function notificationsNewestFirst(list) {
+    const key = x => { const t = notificationTime(x.time); return /^\d{4}\.\d{2}\.\d{2}/.test(t) ? t.replace(/\D/g, '').padEnd(12, '0') : ''; };
+    return list.map((x, i) => ({x, i, k: key(x)})).sort((a, b) => (a.k ? 0 : 1) - (b.k ? 0 : 1) || (a.k < b.k ? 1 : a.k > b.k ? -1 : a.i - b.i));
+  }
   function notificationTime(value) {
     const s = String(value || '');
     if (/^\d{12}/.test(s)) return s.slice(0,4)+'.'+s.slice(4,6)+'.'+s.slice(6,8)+' '+s.slice(8,10)+':'+s.slice(10,12);
@@ -39,8 +44,7 @@
   let ntfPopBusy = false;
   function ntfPopHtml() {
     const list = NTF.items || [], unread = list.filter(x => !x.read).length;
-    const key = x => { const t = notificationTime(x.time); return /^\d{4}\.\d{2}\.\d{2}/.test(t) ? t.replace(/\D/g, '').padEnd(12, '0') : ''; };
-    const sorted = list.map((x, i) => ({x, i, k: key(x)})).sort((a, b) => (a.k ? 0 : 1) - (b.k ? 0 : 1) || (a.k < b.k ? 1 : a.k > b.k ? -1 : a.i - b.i));
+    const sorted = notificationsNewestFirst(list);
     const fresh = sorted.filter(({x}) => !x.read).slice(0, 8), rest = sorted.filter(({x}) => x.read).slice(0, Math.max(0, 5 - fresh.length));
     const d = new Date(), today = d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0');
     const when = x => { const t = notificationTime(x.time); return /^\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}/.test(t) ? (t.slice(0, 10) === today ? t.slice(11) : t.slice(5, 10).replace('.', '/')) : ''; };
@@ -90,8 +94,7 @@
     if (currentKey !== getUserKey()) return pgh('결재·메일') + '<div class="box warn" role="alert">계정이 변경되었습니다. 새로고침 후 확인하세요.</div>';
     const list = NTF.items || [], unread = list.filter(x => !x.read).length;
     const types = [...new Set(list.map(x => x.type || '기타'))];
-    const timeKey = x => { const t = notificationTime(x.time); return /^\d{4}\.\d{2}\.\d{2}/.test(t) ? t.replace(/\D/g, '').padEnd(12, '0') : ''; };
-    const filtered = list.map((x,i)=>({x,i,k:timeKey(x)})).sort((a,b) => (a.k ? 0 : 1) - (b.k ? 0 : 1) || (a.k < b.k ? 1 : a.k > b.k ? -1 : a.i - b.i)).filter(({x}) => (NTF.filter === 'all' || !x.read) && (NTF.type === 'all' || (x.type || '기타') === NTF.type) && (!NTF.search || [x.title,x.head,x.who,x.dept].some(v => String(v || '').toLowerCase().includes(NTF.search))));
+    const filtered = notificationsNewestFirst(list).filter(({x}) => (NTF.filter === 'all' || !x.read) && (NTF.type === 'all' || (x.type || '기타') === NTF.type) && (!NTF.search || [x.title,x.head,x.who,x.dept].some(v => String(v || '').toLowerCase().includes(NTF.search))));
     const pages = Math.max(1, Math.ceil(filtered.length / 25)); NTF.page = Math.min(pages, Math.max(1, Math.floor(Number(NTF.page) || 1)));
     const start = (NTF.page - 1) * 25, visible = filtered.slice(start, start + 25);
     const chip = (act, value, label, active) => `<button class="chip ${active ? 'on' : ''}" data-act="${act}" data-v="${esc(value)}" aria-pressed="${active}">${esc(label)}</button>`;

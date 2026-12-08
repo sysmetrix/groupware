@@ -269,9 +269,9 @@
       t.memo ? `<span class="td-memo-snip">${esc(t.memo.split('\n')[0].replace(/https?:\/\/\S+/g, '(링크)').slice(0, 40))}</span>` : '',
     ].filter(Boolean).join('');
     const completion = t.done ? '완료 취소' : '완료 처리';
-    const chk = t.canProgress ? `<button type="button" class="btn sm td-complete" data-act="tdToggle" data-id="${esc(t.id)}" aria-label="${completion}: ${esc(t.title)}">${ic('check')}${completion}</button>` : `<span class="td-fixed">${t.done ? '완료' : '미완료'} · 변경 불가</span>`;
-    const pick = opts && opts.pick === true ? `<label class="task-pick"><input class="ck" type="checkbox" data-act="multi" data-k="td:${esc(t.id)}" ${S.multi.has('td:' + t.id) ? 'checked' : ''} aria-label="선택: ${esc(t.title)} (여러 건 처리용)"><span>선택</span></label>` : '';
-    const later = typeof todoCanLater === 'function' && todoCanLater(t) ? `<button type="button" class="btn sm td-later" data-act="tdLater" data-id="${esc(t.id)}" aria-label="기한을 내일로: ${esc(t.title)}">${ic('cal')}기한을 내일로</button>` : '';
+    const chk = t.canProgress ? `<button type="button" class="btn sm td-complete" data-act="tdToggle" data-id="${esc(t.id)}" aria-label="${completion}: ${esc(t.title)}">${ic('check')}${t.done ? '완료 취소' : '완료'}</button>` : `<span class="td-fixed">${t.done ? '완료' : '미완료'} · 변경 불가</span>`;
+    const pick = opts && opts.pick === true ? `<label class="task-pick"><input class="ck" type="checkbox" data-act="multi" data-k="td:${esc(t.id)}" ${S.multi.has('td:' + t.id) ? 'checked' : ''} aria-label="선택: ${esc(t.title)} (여러 건 처리용)"></label>` : '';
+    const later = typeof todoCanLater === 'function' && todoCanLater(t) ? `<button type="button" class="btn sm td-later" data-act="tdLater" data-id="${esc(t.id)}" aria-label="기한을 내일로: ${esc(t.title)}" title="기한을 내일로">${ic('cal')}내일로</button>` : '';
     const expanded = !!TD.expanded?.[t.id], panelId = `td-tree-${esc(t.id)}`;
     const toggle = cl.length ? `<button type="button" class="btn sm td-expand" data-act="tdExpand" data-id="${esc(t.id)}" aria-expanded="${expanded}" aria-controls="${panelId}" aria-label="${esc(t.title)} 체크리스트: ${cl.length}개 중 ${cd}개 완료"><span class="td-expand-label">체크리스트</span><span class="td-expand-count">${cd}/${cl.length}</span><span class="td-expand-chevron"></span></button>` : '';
     const items = cl.length ? `<div class="td-tree" id="${panelId}"${expanded ? '' : ' hidden'}><p class="td-tree-hint">체크하면 그룹웨어에 바로 저장됩니다.</p><ul class="td-tree-list" role="list" aria-label="하위 항목">${cl.map(c => todoChecklistItem(t, c, {inList: true})).join('')}</ul></div>` : '';

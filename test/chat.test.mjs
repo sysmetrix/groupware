@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chatRankModels, chatCooldownFor, chatComposePrompt, chatExtractPerson, chatParseDate, chatParseTime, chatParseRange, chatIntent, chatFollowupIntent, chatExtractName, chatToGeminiTools, chatParseResponse, chatSanitizeForLlm, chatSanitizeText, chatErrorMessage, chatBuildRequest, chatSystemPrompt, CHAT_COMPOSE_SYSTEM, CHAT_REPHRASE_SYSTEM} from '../src/live/chat.mjs';
+import {chatRankModels, chatCooldownFor, chatComposePrompt, chatExtractPerson, chatParseDate, chatParseTime, chatParseRange, chatIntent, chatFollowupIntent, chatExtractName, chatToGeminiTools, chatParseResponse, chatSanitizeText, chatErrorMessage, chatBuildRequest, chatSystemPrompt, CHAT_COMPOSE_SYSTEM, CHAT_REPHRASE_SYSTEM} from '../src/live/chat.mjs';
 
 // 2026-11-10 (화) 12:00 KST
 const NOW = new Date('2026-11-10T12:00:00+09:00');
@@ -90,15 +90,6 @@ test('chatIntent: arguments are extracted', () => {
   assert.equal(chatIntent('다음 주 관외출장 신청', NOW).args.scope, '관외');
   assert.equal(chatExtractName('오늘 누가 출장이야'), '');
   assert.equal(chatExtractName('홍미소 팀장 내일 자리에 있어'), '홍미소');
-});
-
-test('chatSanitizeForLlm: strips bodies, accounts, emails, phones, others fingerprints; truncates', () => {
-  const s = chatSanitizeForLlm({title: '문의 test@bwyf.or.kr 010-1234-5678', body: '비밀', snippet: 'x', account: '110-123-456789', come: '0859', list: [{leaveTm: '1900', name: '가', note: '계좌 110-123-456789 로 이체'}], long: 'ㄱ'.repeat(300), n: 3});
-  assert.equal(s.body, undefined); assert.equal(s.snippet, undefined); assert.equal(s.account, undefined); assert.equal(s.come, undefined);
-  assert.match(s.title, /\*\*\*@\*\*\*/); assert.match(s.title, /\*\*\*-\*\*\*\*-\*\*\*\*/);
-  assert.equal(s.list[0].leaveTm, undefined); assert.match(s.list[0].note, /\*\*\*/);
-  assert.ok(s.long.length <= 121); assert.equal(s.n, 3);
-  assert.equal(chatSanitizeText('결재 2026-11-10 완료'), '결재 2026-11-10 완료'); // 날짜는 계좌로 오인하지 않는다
 });
 
 test('chatToGeminiTools and chatBuildRequest', () => {

@@ -43,7 +43,6 @@ test('unknown schedule propagates to tile and briefing, and invalid coverage hid
  assert.match(c.homeTopHtml(d),/일부 미확인/);assert.match(c.homeDashHtml(d),/일정 조회 또는 오늘 날짜 범위/);assert.doesNotMatch(c.chatBriefHtml(),/ch-fact|\d+건/,'the chat opener repeats no numbers; tiles and cards own them');
  assert.doesNotMatch(c.homeDashHtml(d),/조회된 그룹웨어 일정이 없습니다/);
  assert.equal(model.homeBriefing({events:null}).facts[0].value,'확인 불가');
- assert.equal(model.homeTiles({events:null})[3].value,'–');
 });
 test('partial task failure does not announce a verified empty list of work',()=>{
  const {c,S}=setup();S.raw.status.mail={ok:false};assert.doesNotMatch(c.chatBriefHtml(),/새로 도착한 처리할 일이 없습니다/);assert.match(c.chatBriefHtml(),/확인된 처리할 일이 없습니다/);

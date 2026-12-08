@@ -15,8 +15,6 @@
 //  - 오늘·앞날은 지문이 아직 다 없으므로 필요한 지문이 없으면 신청 시간을 예정치로 센다. 지문을 조회하지 못한 날도 신청대로 센다.
 //  - 자정을 넘는 시간외(22:00~01:00)는 신청 시간 안에서 지문만큼 인정하고, 시간은 모두 신청 시작일에 넣는다(새벽 퇴근 지문 인식).
 //  - 시간은 신청서처럼 점심(12~13시)을 빼고 정시간 단위로 내림한다(13:30~18:00 → 4시간).
-export const WORK_HOURS_VERSION = 2;
-
 const whMin = t => { const m = /^(\d{1,2}):?(\d{2})$/.exec(String(t || '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const whSpanHours = (a, b) => (b > a ? Math.floor((b - a - Math.max(0, Math.min(b, 780) - Math.max(a, 720))) / 60) : 0);
 function whHours(time, fallback = 0) {

@@ -1,8 +1,8 @@
 // GW 비서 · 자원 예약 및 오늘 타임라인 순수 모델
-// 브라우저 번들(scripts/live-build.mjs)과 Node ESM 테스트 양쪽에서 외부 import 없이 동작한다.
+// 브라우저 번들에서는 import 줄이 지워지고 한 범위로 이어 붙는다(budget-model.mjs가 앞에 온다).
+import {kstNow} from './briefing.mjs';
+import {validYmd} from './budget-model.mjs';
 
-const resKst = (now = new Date()) => { const d = new Date(now.getTime() + 9 * 3600000); return {date: d.toISOString().slice(0, 10), hh: d.getUTCHours(), mm: d.getUTCMinutes()}; };
-const resValidYmd = s => { const t = String(s || '').replace(/\D/g, ''); if (t.length !== 8) return false; const d = new Date(Date.UTC(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6))); return d.toISOString().slice(0, 10).replace(/-/g, '') === t; };
 const toMin = hhmm => { const m = String(hhmm || '').match(/^(\d{2}):?(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 export const minToHm = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
 // 예약 한 건(YYYYMMDDHHmm 시작·끝)이 지정한 날과 겹치는 분 구간을 돌려준다(여러 날 예약도 처리).
@@ -26,13 +26,13 @@ export function timeOptions({from = '07:00', to = '22:00', step = 30} = {}) { co
 export function validateBooking({title = '', date = '', start = '', end = '', now = new Date(), limitMin = 0} = {}) {
   const errors = [];
   if (!String(title).trim()) errors.push('예약명을 입력하세요');
-  if (!resValidYmd(String(date).replace(/-/g, ''))) errors.push('날짜를 선택하세요');
+  if (!validYmd(String(date).replace(/-/g, ''))) errors.push('날짜를 선택하세요');
   const hmOk = s => /^([01]\d|2[0-3]):?[0-5]\d$/.test(String(s || ''));
   const a = hmOk(start) ? toMin(start) : null, z = hmOk(end) ? toMin(end) : null;
   if (a === null || z === null) errors.push('시작·종료 시각을 선택하세요');
   else if (z <= a) errors.push('종료 시각이 시작보다 뒤여야 합니다');
   else if (limitMin > 0 && z - a > limitMin) errors.push(`최대 ${limitMin / 60}시간까지만 예약할 수 있습니다`);
-  const k = resKst(now), today = k.date.replace(/-/g, ''), d8 = String(date).replace(/-/g, '');
+  const k = kstNow(now), today = k.date.replace(/-/g, ''), d8 = String(date).replace(/-/g, '');
   if (a !== null && (d8 < today || (d8 === today && a < k.hh * 60 + k.mm))) errors.push('이미 지난 시각은 예약할 수 없습니다');
   return {ok: errors.length === 0, errors, start12: d8 + String(start).replace(':', ''), end12: d8 + String(end).replace(':', '')};
 }
@@ -155,7 +155,7 @@ export function resConflict(bookings = [], date, start, end) {
 }
 /** 기본 예약 시간: 오늘이면 지금 뒤의 30분 단위, 다른 날이면 09:00부터 len분(기본 1시간). 겹치면 그날의 다음 빈 칸으로 옮기고, 남은 빈 칸이 없으면 null. */
 export function resDefaultTimes({date = '', bookings = [], now = new Date(), len = 60, dayStart = 9 * 60} = {}) {
-  const k = resKst(now), today = k.date.replace(/-/g, '');
+  const k = kstNow(now), today = k.date.replace(/-/g, '');
   const LO = 6 * 60, HI = 23 * 60 + 30;
   const s = Math.max(LO, String(date) === today ? Math.ceil((k.hh * 60 + k.mm + 1) / 30) * 30 : dayStart);
   for (let t = s; t + 30 <= HI; t += 30) {
@@ -177,17 +177,17 @@ export function validatePeriodBooking({title = '', startDate = '', startTime = '
   const errors = [], sd = String(startDate).replace(/-/g, ''), ed = String(endDate).replace(/-/g, '');
   if (!String(title).trim()) errors.push('예약명을 입력하세요');
   const hmOk = s => /^([01]\d|2[0-3]):?[0-5]\d$/.test(String(s || ''));
-  if (!resValidYmd(sd) || !resValidYmd(ed)) errors.push('시작일·종료일을 선택하세요');
+  if (!validYmd(sd) || !validYmd(ed)) errors.push('시작일·종료일을 선택하세요');
   if (!hmOk(startTime) || !hmOk(endTime)) errors.push('시작·종료 시각을 선택하세요');
   const start12 = sd + String(startTime).replace(':', ''), end12 = ed + String(endTime).replace(':', '');
   if (!errors.some(x => /선택/.test(x))) {
-    const k = resKst(now), today = k.date.replace(/-/g, ''), nowK = today + String(k.hh).padStart(2, '0') + String(k.mm).padStart(2, '0');
+    const k = kstNow(now), today = k.date.replace(/-/g, ''), nowK = today + String(k.hh).padStart(2, '0') + String(k.mm).padStart(2, '0');
     if (end12 <= start12) errors.push('끝나는 때가 시작보다 뒤여야 합니다');
     else if (resDayDiff(sd, ed) + 1 > maxDays) errors.push(`기간은 ${maxDays}일까지 예약할 수 있습니다`);
     if (start12 < nowK) errors.push('이미 지난 시각은 예약할 수 없습니다');
     else if (resDayDiff(today, sd) > aheadDays) errors.push(`시작일은 ${aheadDays}일 안이어야 합니다`);
   }
-  return {ok: errors.length === 0, errors, start12, end12, days: resValidYmd(sd) && resValidYmd(ed) ? resDayDiff(sd, ed) + 1 : 0};
+  return {ok: errors.length === 0, errors, start12, end12, days: validYmd(sd) && validYmd(ed) ? resDayDiff(sd, ed) + 1 : 0};
 }
 /** [start12, end12)와 겹치는 예약 하나(없으면 null). 끝나는 시각에 시작하면 겹치지 않는다. */
 export function resConflictRange(bookings = [], start12 = '', end12 = '') {
@@ -201,8 +201,8 @@ export function resConflictRange(bookings = [], start12 = '', end12 = '') {
  */
 export function resDefaultPeriod({date = '', bookings = [], now = new Date(), days = 7, startTime = '09:00', endTime = '18:00'} = {}) {
   const d0 = String(date).replace(/-/g, '');
-  if (!resValidYmd(d0) || !(days >= 1)) return null;
-  const k = resKst(now), today = k.date.replace(/-/g, '');
+  if (!validYmd(d0) || !(days >= 1)) return null;
+  const k = kstNow(now), today = k.date.replace(/-/g, '');
   let sd = d0 < today ? today : d0;
   for (let i = 0; i < 24; i++) {
     let st = startTime;
@@ -216,20 +216,3 @@ export function resDefaultPeriod({date = '', bookings = [], now = new Date(), da
   return null;
 }
 
-const DAY_LO = 8 * 60, DAY_HI = 19 * 60;
-// items: {start:'YYYYMMDDHHmm', end, label, kind}. 오늘과 겹치는 구간만 08:00~19:00 안으로 잘라 돌려준다.
-export function buildDayTimeline(items = [], ymd, now = new Date()) {
-  const segs = [], allDay = [];
-  for (const it of Array.isArray(items) ? items : []) {
-    if (!it) continue;
-    if (it.allDay) { if (String(it.start || '').slice(0, 8) <= ymd && String(it.end || it.start || '').slice(0, 8) >= ymd) allDay.push({label: it.label, kind: it.kind}); continue; }
-    const sp = bookingSpanOnDay({start: it.start, end: it.end}, ymd);
-    if (!sp) continue;
-    const a = Math.max(DAY_LO, sp[0]), z = Math.min(DAY_HI, sp[1]);
-    if (z <= a) continue;
-    segs.push({a, z, from: minToHm(sp[0]), to: minToHm(sp[1] === 1440 ? 1439 : sp[1]), label: it.label, kind: it.kind || 'etc'});
-  }
-  segs.sort((x, y) => x.a - y.a || x.z - y.z);
-  const k = resKst(now), nowMin = k.date.replace(/-/g, '') === ymd ? k.hh * 60 + k.mm : null;
-  return {segs, allDay, lo: DAY_LO, hi: DAY_HI, nowMin: nowMin !== null && nowMin >= DAY_LO && nowMin <= DAY_HI ? nowMin : null};
-}

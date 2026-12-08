@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {homeGreeting, homeTiles, homeNextAction, homeTimelineCompact, homeAwayLine} from '../src/live/home-model.mjs';
+import {homeGreeting, homeNextAction, homeTimelineCompact, homeAwayLine} from '../src/live/home-model.mjs';
 
 test('homeGreeting: time of day, urgent/total/loading/empty', () => {
   assert.equal(homeGreeting({hour: 9, name: '한서진', urgent: 2, total: 5}).title, '좋은 아침입니다, 한서진 님');
@@ -9,17 +9,6 @@ test('homeGreeting: time of day, urgent/total/loading/empty', () => {
   assert.equal(homeGreeting({hour: 10}).sub, '지금 처리할 일이 없습니다');
   assert.equal(homeGreeting({loading: true}).tone, 'info');
   assert.equal(homeGreeting({hour: 'x', name: '  '}).title.includes('님'), false);
-});
-
-test('homeTiles: always 5 stable tiles, dashes while loading, safe on garbage', () => {
-  const t = homeTiles({urgent: 2, todo: 3, check: 1, wait: 1, events: 4, away: 2});
-  assert.deepEqual(t.map(x => x.id), ['urgent', 'todo', 'wait', 'schedule', 'away']);
-  assert.equal(t[0].value, 2); assert.equal(t[0].tone, 'urgent'); assert.equal(t[1].value, 6); assert.match(t[1].sub, /확인 필요 1건/);
-  const z = homeTiles({}); assert.equal(z[0].value, 0); assert.equal(z[0].tone, 'ok'); assert.equal(z[1].tone, 'ok');
-  assert.match(z.find(x => x.id === 'schedule').label, /그룹웨어/);
-  assert.match(z.find(x => x.id === 'schedule').sub, /구글 일정 별도/);
-  assert.equal(homeTiles({loaded: false})[0].value, '–');
-  assert.equal(homeTiles({urgent: -3, todo: 'abc'})[0].value, 0);
 });
 
 test('homeNextAction: highest priority state wins, long titles are cut, empty -> null', () => {

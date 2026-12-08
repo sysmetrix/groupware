@@ -2,7 +2,6 @@
 // 원칙: 그룹웨어에 새 요청을 만들지 않는다(검색 결과만 다룬다) / 구분은 문서 양식과 본문 머리의 "수신자" 줄로 추정하며 화면에 추정임을 밝힌다.
 // 이 파일은 briefing.mjs 뒤에 이어 붙어 한 범위로 번들되므로 import 없이, 이름은 df* 접두를 쓴다.
 
-export const DF_VERSION = 2;
 export const DF_KINDS = [['draft', '기안'], ['recv', '접수'], ['send', '발송'], ['unknown', '확인 불가']];
 export const DF_KIND_NAME = {draft: '기안', recv: '접수', send: '발송', unknown: '확인 불가'};
 

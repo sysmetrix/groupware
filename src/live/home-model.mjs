@@ -2,8 +2,6 @@
 // briefing.mjs 뒤에 이어 붙어 한 범위로 번들되므로 import 금지, 비공개 이름은 hmo 접두, 내보내기 이름은 homeXxx.
 import {dayNumber, kstNow} from './briefing.mjs';
 
-export const HOME_MODEL_VERSION = 1;
-
 const hmoN = v => (Number.isFinite(Number(v)) ? Math.max(0, Math.trunc(Number(v))) : 0);
 const hmoCut = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
@@ -17,19 +15,6 @@ export function homeGreeting({hour = 9, name = '', urgent = 0, total = 0, loadin
   const later = weekend && nextLabel ? ` · 다음 평일 ${nextLabel}에 이어서 보셔도 됩니다` : '';
   const sub = loading ? '그룹웨어 자료를 읽는 중입니다' : u ? `바로 처리할 일 ${u}건이 있습니다` : t ? `남은 처리·확인할 일은 ${t}건입니다${later}` : '지금 처리할 일이 없습니다';
   return {title, sub, tone: loading ? 'info' : u ? 'urgent' : t ? 'todo' : 'ok'};
-}
-
-/** 핵심 타일: 값이 0이어도 자리는 유지(위치가 바뀌면 혼란스럽다). view는 눌렀을 때 이동할 곳. */
-export function homeTiles({urgent = 0, todo = 0, check = 0, wait = 0, events = 0, away = 0, loaded = true} = {}) {
-  const v = x => (loaded && x != null ? hmoN(x) : '–');
-  const open = hmoN(urgent) + hmoN(todo) + hmoN(check);
-  return [
-    {id: 'urgent', label: '급한 일', value: v(urgent), sub: hmoN(urgent) ? '기한이 지났거나 오늘까지' : '없음', tone: loaded && hmoN(urgent) ? 'urgent' : 'ok', view: 'today'},
-    {id: 'todo', label: '내가 처리·확인할 일', value: v(open), sub: hmoN(check) ? `확인 필요 ${hmoN(check)}건 포함` : '조회된 처리·확인 항목', tone: loaded && open ? 'todo' : 'ok', view: 'today'},
-    {id: 'wait', label: '기다리는 중', value: v(wait), sub: '조회된 대기 항목 · 처리할 일과 별도', tone: 'info', view: 'today'},
-    {id: 'schedule', label: '오늘 그룹웨어 일정', value: v(events), sub: hmoN(events) ? '구글 일정 제외' : '구글 일정 별도 확인', tone: 'info', view: 'calendar'},
-    {id: 'away', label: '오늘 자리 비움', value: v(away), sub: hmoN(away) ? '조회된 휴가·출장·교육' : '조회된 부재 신청 없음', tone: 'info', view: 'calendar'},
-  ];
 }
 
 const HMO_ORDER = ['overdue', 'urgent', 'todo', 'check', 'confirm'];
@@ -193,15 +178,17 @@ export function homeBriefing({urgent = 0, total = 0, wait = 0, events = 0, away 
  * v1.81 홈 맨 위 한 문장: 인사 대신 지금 상황. 기한 지남 → 급함 → 개인 기한 지남 → 남은 일 → 없음.
  * overdue는 urgent에 포함된 수(그룹웨어 기한 지남), personalLate는 개인 할 일 기한 지남 수.
  */
-export function homeHeadline({loading = false, error = false, overdue = 0, urgent = 0, total = 0, personalLate = 0, taskGaps = false, weekend = false, nextLabel = ''} = {}) {
+export function homeHeadline({loading = false, error = false, overdue = 0, urgent = 0, total = 0, personalLate = 0, personalToday = 0, taskGaps = false, weekend = false, nextLabel = ''} = {}) {
   if (error) return {text: '그룹웨어 자료를 읽지 못했습니다', tone: 'warn'};
   if (loading) return {text: '그룹웨어 자료를 읽는 중입니다', tone: 'info'};
-  const o = hmoN(overdue), u = hmoN(urgent), p = hmoN(personalLate), t = hmoN(total);
+  const o = hmoN(overdue), u = hmoN(urgent), p = hmoN(personalLate), t = hmoN(total), pt = hmoN(personalToday);
   const gap = taskGaps ? ' (일부 자료 미확인)' : '';
   if (o) return {text: `기한 지난 일 ${o}건이 있습니다${gap}`, tone: 'urgent'};
   if (u) return {text: `바로 처리할 일 ${u}건이 있습니다${gap}`, tone: 'urgent'};
   if (p) return {text: `기한 지난 개인 할 일 ${p}건이 있습니다${gap}`, tone: 'urgent'};
-  if (t) return {text: `처리·확인할 일 ${t}건이 있습니다${weekend && nextLabel ? ` · 다음 평일 ${nextLabel}에 이어서 보셔도 됩니다` : ''}${gap}`, tone: taskGaps ? 'warn' : 'todo'};
+  // 홈 '먼저 할 일'은 개인 오늘 마감도 고르므로 제목 숫자에도 넣고, 출처별로 나눠 적는다.
+  const split = t && pt ? ` (그룹웨어 ${t} · 개인 오늘 마감 ${pt})` : pt ? ' (개인 오늘 마감)' : '';
+  if (t || pt) return {text: `처리·확인할 일 ${t + pt}건이 있습니다${split}${weekend && nextLabel ? ` · 다음 평일 ${nextLabel}에 이어서 보셔도 됩니다` : ''}${gap}`, tone: taskGaps ? 'warn' : 'todo'};
   return {text: taskGaps ? '확인된 처리할 일이 없습니다 (일부 자료 미확인)' : '지금 처리할 일이 없습니다', tone: taskGaps ? 'warn' : 'ok'};
 }
 /** v1.81 홈 '오늘 현황' 예산 줄 한 줄(큰 숫자 대신). */
@@ -231,7 +218,8 @@ export function homeAttendanceLine({come = '', leave = '', error = false, workda
   if (remaining !== null) parts.push(remaining ? `남은 연차 ${remaining}` : '남은 연차 확인 불가');
   if (hmoN(check)) parts.push(`확인할 근태 ${hmoN(check)}건`);
   // v1.81: 출근 전 등 보일 것이 없으면 줄이 비지 않게 근무 시간을 보인다('출근 기록 없음'이라고 단정하지 않는다).
-  if (!parts.length && hours) parts.push(`근무 시간 ${hours}`);
+  const endMin = hmoMin(String(hours || '').split('~')[1] || '');
+  if (!parts.length && hours) parts.push(`근무 시간 ${hours}${workday && endMin !== null && Number.isFinite(nowMin) && nowMin >= endMin ? ' (끝남)' : ''}`);
   return {text: parts.join(' · '), tone: hmoN(check) ? 'todo' : 'info', live: !error && !leave && m !== null};
 }
 /** 금액을 짧게: 1.2억 · 6,124만 · 8,500원 (화면 한 줄에 여러 사업을 놓을 때 쓴다) */
@@ -377,12 +365,5 @@ export function stalledSubmitted(docs = [], now = new Date(), {days = 2} = {}) {
   }
   return out.sort((a, b) => b.age - a.age);
 }
-// 퇴근 정리(17:30 이후): 오늘 시간외 신청이 있으면 퇴근 지문 알림, 내일 일정·부재
-export function wrapUpModel({now = new Date(), ownOtToday = null, tomorrowItems = [], tomorrowAway = [], pendingMine = 0} = {}) {
-  const k = kstNow(now);
-  const active = k.hh * 60 + k.mm >= 17 * 60 + 30;
-  return {active, otReminder: ownOtToday ? `오늘 시간외 신청(${ownOtToday.from}~${ownOtToday.to})이 있습니다. 퇴근 전 지문을 꼭 찍으세요.` : '', tomorrow: (Array.isArray(tomorrowItems) ? tomorrowItems : []).slice(0, 6), away: (Array.isArray(tomorrowAway) ? tomorrowAway : []).slice(0, 8), pendingMine};
-}
-
 // 헤더 검색창 Enter: 업무 지시처럼 보이면 빠른 업무 실행(명령 콘솔), 아니면 통합검색.
 export const looksLikeCommand = q => /(작성|기안|신청|예약|회신|답장)\s*(해\s*줘|해\s*주세요|하기|해)$|(작성|기안|신청|예약|회신|답장)\s*(해\s*줘|해\s*주세요)|올려\s*줘|만들어\s*줘|써\s*줘|보내\s*줘|확인해\s*줘|확인해\s*주세요|준비해\s*줘|보냈는지/.test(String(q || '').trim());
