@@ -113,7 +113,7 @@ test('할 일 부모에 완료·제목·펼침을 분리하고 0/4 진행과 연
   vm.runInContext(part('  function todoChecklistItem(', '  function todoListHtml()'),ctx);
   const parent={id:'td1',title:'<할 일>',canProgress:true,done:false,checklist:Array.from({length:4},(_,i)=>({id:`td${i+2}`,title:`항목 ${i+1}`,writable:true}))};
   const closed=ctx.todoRow(parent);
-  assert.match(closed,/data-act="tdToggle".*data-act="tdSel".*data-act="tdExpand"/);
+  assert.match(closed,/data-act="tdSel".*data-act="tdToggle".*data-act="tdExpand"/);
   assert.match(closed,/aria-expanded="false" aria-controls="td-tree-td1" aria-label="&lt;할 일> 체크리스트: 4개 중 0개 완료"/);
   assert.match(closed,/>0\/4</); assert.doesNotMatch(closed,/체크 0\/4/);
   assert.match(closed,/id="td-tree-td1" hidden>.*<ul class="td-tree-list"/);

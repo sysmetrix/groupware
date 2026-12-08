@@ -24,7 +24,7 @@ test('화면에 들어올 때: 결재는 처리 대기부터(고정하지 않음
 });
 
 test('go()와 주소로 바로 열기가 같은 기본값을 쓰고, [오늘]은 오늘 날짜를 고른다', () => {
-  assert.match(views, /S\.apTabPinned = false;\n\s+viewDefaults\(v\);/);
+  assert.match(views, /S\.apTabPinned = false;\r?\n\s+viewDefaults\(v\);/);
   assert.match(read('core/lifecycle.js'), /typeof viewDefaults === 'function'\) viewDefaults\(target\)/);
   assert.match(handlerSource(), /(?:case 'calToday':|HOME_ACTS\.calToday = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) S\.cal\.offset = 0; teamCfg\(\)\.day = today\(\)\.replace\(\/-\/g, ''\);/);
   // 홈의 '결재 대기'처럼 다른 탭이 필요한 곳은 go() 뒤에 탭을 다시 정한다

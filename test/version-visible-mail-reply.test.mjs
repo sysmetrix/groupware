@@ -30,7 +30,7 @@ test('side menu and launcher button carry the installed version, header keeps on
   assert.match(read('core/shell.js'), /data-act="openCmd"[^>]*>.*AI 지시<\/button>/);
   const views = read('core/views.js');
   assert.match(views, /class="navver \$\{v\.state\}"/);
-  assert.match(views, /<span class="v" title="설치된 버전">v\$\{esc\(VERSION\)\}<\/span>/);
+  assert.match(read('core/shell.js'), /<span class="v" title="설치된 버전">v' \+ esc\(VERSION\) \+ '<\/span>/);
   const events = handlerSource();
   assert.match(events, /(?:case 'openCmd':|HOME_ACTS\.openCmd = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) openCommandConsole\(\); (?:break;|\};)/);
 });

@@ -177,7 +177,13 @@ test('개인 ToDo 줄: 선택 상자는 요청할 때만, 내일로 버튼은 �
   const t = {id: 'a', title: '가', due: '2026-12-08', canProgress: true, done: false, meta: {}, checklist: []};
   assert.doesNotMatch(ctx.row(t), /data-act="multi"/);
   assert.match(ctx.row(t, {pick: true}), /data-act="multi" data-k="td:a" checked/);
-  assert.match(ctx.row(t), /data-act="tdLater"/);
+  assert.match(ctx.row(t, {pick: true}), /<label class="task-pick">[\s\S]*?<span>선택<\/span><\/label>/);
+  assert.match(ctx.row(t), /data-act="tdToggle"[^>]*aria-label="완료 처리: 가">완료 처리<\/button>/);
+  assert.match(ctx.row({...t, done: true}), /data-act="tdToggle"[^>]*>완료 취소<\/button>/);
+  assert.doesNotMatch(ctx.row({...t, canProgress: false}), /data-act="tdToggle"/);
+  assert.match(ctx.row({...t, canProgress: false}), /미완료 · 변경 불가/);
+  assert.match(ctx.row(t), /data-act="tdLater"[^>]*>기한을 내일로<\/button>/);
+  assert.match(ctx.row({...t, due: '2026-12-07'}), /data-act="tdLater"/);
   for (const x of [{due: '2026-12-09'}, {due: ''}, {readonly: true}, {done: true}]) assert.doesNotMatch(ctx.row({...t, ...x}), /data-act="tdLater"/, JSON.stringify(x));
 });
 

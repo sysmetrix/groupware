@@ -237,11 +237,11 @@ test('홈 먼저 할 일: 개인 ToDo 카드에만 hm-next-p 표시를 붙이고
   assert.doesNotMatch(css, /\.wc \.desk \.hm-next\{[^}]*background:var\(--pri\)/);
 });
 
-test('상단 닫기 버튼 툴팁이 실제 최소화 런처 위치(화면 오른쪽 아래)와 일치한다', () => {
+test('상단 닫기 버튼 툴팁이 좌우로 옮길 수 있는 런처와 단축키를 안내한다', () => {
   const shell = read('core/shell.js');
   assert.match(shell, /#bwyfgw-wc-fab\{position:fixed;right:22px;bottom:150px;/);
   const closeTag = (shell.match(/<button class="hb back" data-act="close"[^>]*>/) || [''])[0];
   assert.ok(closeTag, '닫기 버튼 태그가 있어야 한다');
-  assert.match(closeTag, /화면 오른쪽 아래 'GW 비서' 버튼이나 Alt\+G로 다시 열기/);
+  assert.match(closeTag, /화면 가장자리의 'GW 비서' 버튼이나 Alt\+G로 다시 열기/);
   assert.doesNotMatch(closeTag, /화면 위 가운데/);
 });

@@ -52,6 +52,7 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
   ${hiddenN || f.showHidden ? `<button class="chip ${f.showHidden ? 'on' : ''}" aria-pressed="${!!f.showHidden}" data-act="showHidden" title="이 화면에서 숨기거나 내일로 미룬 항목">${ic('eye')}숨긴 항목 ${hiddenN}</button>` : ''}
 </div>
 
+<p class="muted lean-note">‘선택’은 여러 건을 처리할 때 사용합니다. ${src === 'all' ? '‘완료 처리’는 개인 할 일을 완료하고, ‘기한을 내일로’는 오늘이거나 지난 기한을 바꿉니다.' : '항목 제목을 누르면 상세 내용을 볼 수 있습니다.'}</p>
 <div id="batch">${batchBar()}</div>
 <div id="qlist">${queueRows()}</div>`;
   }
@@ -133,7 +134,7 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
     const done = !ref && !doneMk && (typeof doneOffered === 'function' ? doneOffered(x) : st === 'confirm');
     const tip = [x.title, head, ...facts].filter(Boolean).join(' · ');
     return `<div class="row lean ${ref ? 'ref' : ''} ${S.sel && S.sel.key === x.key ? 'sel' : ''} ${isHidden(x.key) || isSnoozed(x.key) ? 'hid' : ''} ${S.multi.has(x.key) ? 'multi' : ''}" role="listitem" tabindex="0" data-act="selAction" data-k="${k}" title="${esc(tip)}">
-      ${ref ? `<span class="type-icon">${ic(typeIcon)}</span>` : `<input class="ck" type="checkbox" data-act="multi" data-k="${k}" ${S.multi.has(x.key) ? 'checked' : ''} aria-label="${esc(x.title)} 선택" title="여러 건 선택">`}
+      ${ref ? `<span class="type-icon">${ic(typeIcon)}</span>` : `<label class="task-pick"><input class="ck" type="checkbox" data-act="multi" data-k="${k}" ${S.multi.has(x.key) ? 'checked' : ''} aria-label="선택: ${esc(x.title)} (여러 건 처리용)"><span>선택</span></label>`}
       <span class="bdg ${ref ? 'info' : st}">${ref ? '참고' : STATE_NAME[st]}</span>
       <div class="mn"><span class="t">${S.newKeys.has(x.key) ? '<span class="bdg new">새</span> ' : ''}${esc(x.title)}</span><span class="what ${ref ? '' : st}">${esc(head)}</span></div>
       ${dl}${note ? `<span class="bdg tag">${esc(note)}</span>` : ''}
@@ -153,9 +154,21 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
     if (!S.multi.size) return '';
     const td = [...S.multi].filter(k => String(k).startsWith('td:')).length, gw = S.multi.size - td;
     const gwTip = td ? ' title="선택한 그룹웨어 업무에만 적용됩니다"' : '';
-    return `<div class="batch"><b>${S.multi.size}건 선택됨${gw && td ? ` (그룹웨어 ${gw} · 개인 ${td})` : ''}</b>${gw ? `<button class="btn sm primary" data-act="batchFocus"${gwTip}>${ic('play')}선택한 것 하나씩 처리</button><button class="btn sm" data-act="batchSnooze"${gwTip}>내일 다시 보기</button><button class="btn sm" data-act="batchTodo"${gwTip}>할 일에 추가</button><button class="btn sm" data-act="batchDone"${gwTip}>확인함</button><button class="btn sm" data-act="batchHide"${gwTip}>숨기기</button><button class="btn sm" data-act="batchCsv"${gwTip}>엑셀로 저장</button>` : ''}${td ? `<button class="btn sm${gw ? '' : ' primary'}" data-act="batchTdDone">개인 끝냄</button><button class="btn sm" data-act="batchTdLater" title="오늘까지인 개인 할 일을 내일로 미룹니다">개인 내일로</button>` : ''}<button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>`;
+    return `<div class="batch"><b>${S.multi.size}건 선택됨${gw && td ? ` (그룹웨어 ${gw} · 개인 ${td})` : ''}</b>${gw ? `<button class="btn sm primary" data-act="batchFocus"${gwTip}>${ic('play')}선택한 것 하나씩 처리</button><button class="btn sm" data-act="batchSnooze"${gwTip}>내일 다시 보기</button><button class="btn sm" data-act="batchTodo"${gwTip}>할 일에 추가</button><button class="btn sm" data-act="batchDone"${gwTip}>확인함</button><button class="btn sm" data-act="batchHide"${gwTip}>숨기기</button><button class="btn sm" data-act="batchCsv"${gwTip}>엑셀로 저장</button>` : ''}${td ? `<button class="btn sm${gw ? '' : ' primary'}" data-act="batchTdDone">개인 할 일 완료 처리</button><button class="btn sm" data-act="batchTdLater" title="오늘까지인 개인 할 일을 내일로 미룹니다">개인 할 일 기한을 내일로</button>` : ''}<button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>`;
   }
-  const refreshQueue = () => { const count = $('#todayPersonalCount'); if (count) count.textContent = todayPersonalLabel(todayPersonal()); const l = $('#qlist'); if (l) l.innerHTML = queueRows(); const b = $('#batch'); if (b) b.innerHTML = batchBar(); renderNav(); renderHead(); };
+  const refreshQueue = () => {
+    const count = $('#todayPersonalCount'); if (count) count.textContent = todayPersonalLabel(todayPersonal());
+    const l = $('#qlist'), active = root.activeElement, id = active?.dataset.id, act = active?.dataset.act;
+    const restore = l?.contains(active) && id && ['tdSel', 'tdToggle', 'tdLater'].includes(act);
+    if (l) l.innerHTML = queueRows();
+    const b = $('#batch'); if (b) b.innerHTML = batchBar();
+    if (restore) {
+      const row = [...l.querySelectorAll('.td-main[data-id]')].find(el => el.dataset.id === id);
+      const same = row?.parentElement.querySelector('[data-act="' + act + '"]');
+      (same || row || l.querySelector('.td-main, .row[tabindex]') || $('#qfilter'))?.focus({preventScroll: true});
+    }
+    renderNav(); renderHead();
+  };
   // ---------- 다른 영역이 할 일 목록의 출처·탭을 바꿀 때 쓰는 창구(R2: S.todoSrc·S.todayTab·S.filter 는 홈 영역만 바꾼다) ----------
   function todaySetSource(src) { S.todoSrc = src; if (typeof todoSrcRemember === 'function') todoSrcRemember(src); if (src === 'all') { S.filter = {...S.filter, area: 'all'}; S.todayTab = 'mine'; } }
   function todayShowReference() { S.filter = {...S.filter, level: 'all', area: 'all', q: '', onlyNew: false, showHidden: false}; S.todoSrc = 'gw'; S.todayTab = 'ref'; }
