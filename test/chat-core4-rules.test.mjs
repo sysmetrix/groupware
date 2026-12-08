@@ -25,6 +25,11 @@ test('a sigh about resting is not a leave request, but a date or leave word stil
   assert.deepEqual([tool('내일 쉬고 싶어'), args('내일 쉬고 싶어').date], ['prepare_leave_request', '2026-11-17']);
 });
 
+test('compensatory leave keeps the spoken time but other leave kinds do not', () => {
+  assert.deepEqual([tool('내일 보상휴가 오후 4시 45분부터 6시까지 쓸게'), args('내일 보상휴가 오후 4시 45분부터 6시까지 쓸게').kind, args('내일 보상휴가 오후 4시 45분부터 6시까지 쓸게').start, args('내일 보상휴가 오후 4시 45분부터 6시까지 쓸게').end], ['prepare_leave_request', '보상휴가', '16:45', '18:00']);
+  for (const q of ['내일 보상휴가 쓸게', '내일 연차 쓸게 4시 부터 6시까지', '내일 보상 오후반차 쓸게 2시부터 6시까지']) assert.equal(args(q).start, undefined, q);
+});
+
 test('weekday spans and colloquial day names reach the leave request', () => {
   assert.deepEqual(args('다음 주 월화 연차 신청해줘'), {date: '2026-11-23', end_date: '2026-11-24', kind: '연차'});
   assert.deepEqual(args('이번 주 화~목 휴가 올려줘'), {date: '2026-11-17', end_date: '2026-11-19', kind: '연차'});

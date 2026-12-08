@@ -31,7 +31,7 @@ test('P1-3: 근태 채팅은 인자가 충분해도 기록물철 선택을 위�
   const act = await read('src/live/wc/chat/tools-act.js');
   const att = await read('src/live/wc/attendance/request.js');
   assert.match(act, /잔여 확인하고 준비하기/);
-  assert.match(act, /quickAttendanceApplication\('leave', \{date: iso, to: end, kind, reason\}\)/);
+  assert.match(act, /quickAttendanceApplication\('leave', \{date: iso, to: end, kind, reason, time: leaveTime\}\)/);
   assert.match(act, /skipModal: !!\(place && reason\)/);
   assert.match(att, /const spec = await askAttendance\(st, model\)/);
   assert.match(att, /기록물철을 선택해 주세요/);

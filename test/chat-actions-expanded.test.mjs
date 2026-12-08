@@ -78,6 +78,21 @@ test('attendance callbacks distinguish successful, partial, failed and cancelled
   }
 });
 
+test('보상휴가 시간은 시작·종료가 올바를 때만 신청 창으로 넘긴다', async () => {
+  const {tools, c, calls} = setup();
+  Object.assign(c, {chatDateArg: x => x, today: () => '2026-12-08', quickAttendanceApplication: async (...args) => calls.push(args)});
+  const run = a => tools.get('prepare_leave_request').run({date: '2026-12-09', kind: '보상휴가', ...a});
+  const ok = await run({start: '16:45', end: '18:00'});
+  assert.equal(ok.cards[0].rows[2].join(': '), '시간: 16:45~18:00');
+  await ok.cards[0].onConfirm();
+  assert.equal(calls[0][1].time, '16:45~18:00');
+  for (const a of [{start: '16:45'}, {start: '18:00', end: '17:00'}, {start: '08:30', end: '10:00'}, {start: '12:10', end: '12:50'}, {start: '17:00', end: '18:30'}]) assert.equal((await run(a)).ok, false, JSON.stringify(a));
+  const other = await run({kind: '연차', start: '16:45', end: '18:00'});
+  assert.match(other.cards[0].warn, /보상휴가에서만/);
+  await other.cards[0].onConfirm();
+  assert.equal(calls[1][1].time, '');
+});
+
 test('대화는 과거 잔여나 주중 일수로 부족을 단정하지 않고 신청 준비 창으로 안내한다', async () => {
   const {tools, S, c, calls} = setup();
   Object.assign(c, {chatDateArg: x => x, today: () => '2026-12-08', quickAttendanceApplication: async (...args) => calls.push(args)});
