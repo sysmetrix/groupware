@@ -67,6 +67,7 @@
         "todoOpen",
         "todoRefreshList",
         "todoRow",
+        "todoTitleHtml",
         "todoSrcRemember",
         "todoSave",
         "todoToggle",
