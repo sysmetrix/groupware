@@ -26,7 +26,11 @@ test('근태 한 줄: 확인하지 못한 값은 확인 불가로 남기고, 근
   assert.equal(home.homeAttendanceLine({remaining: null, nowMin: 600, hours: '09:00~18:00'}).text, '근무 시간 09:00~18:00');
   assert.equal(home.homeHeadline({loading: true}).text, '그룹웨어 자료를 읽는 중입니다');
   const cards = home.homeBudgetCards([{project: 'A', rows: [{budget: 1000000, executed: 855000}]}], 93.2);
-  assert.equal(home.homeBudgetLine({cards, money: home.homeMoneyShort, pct: x => x + '%'}).text, '집행 85.5% · 올해 경과 93.2% · 남은 15만');
+  const deadline = {phase: 'inner', label: '회계마감 12/15(화)까지 영업일 4일(오늘 포함)'};
+  const line = home.homeBudgetLine({cards, money: home.homeMoneyShort, pct: x => x + '%', deadline});
+  assert.equal(line.text, '집행 85.5% · 회계마감 12/15(화)까지 영업일 4일(오늘 포함) · 남은 15만'); assert.equal(line.tone, 'warn'); // 마감 3영업일 전부터 잔액이 남으면 주의
+  assert.equal(home.homeBudgetLine({cards, money: home.homeMoneyShort, pct: x => x + '%', deadline: {phase: 'far', label: '회계마감 12/15(화)까지 영업일 80일'}}).tone, 'info');
+  assert.doesNotMatch(home.homeBudgetLine({cards, money: home.homeMoneyShort}).text, /경과/);
   assert.match(home.homeBudgetLine({cards: home.homeBudgetCards([], 50)}).text, /관심 사업 없음/);
   assert.equal(home.homeBudgetLine({unknown: true}).tone, 'warn');
   assert.equal(home.homeAttendanceLine({come: '08:50', leave: '18:20', remaining: null}).text, '출근 08:50 · 퇴근 18:20 · 출근부터 9시간 30분');
