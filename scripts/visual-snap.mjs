@@ -63,7 +63,6 @@ export const SCREENS = [
   over('changelog', 'home', [C(MENU_VIEW), C('#overlay [data-act="openChangelog"]')]),
   over('ai-cmd', 'home', [C('[data-act="openCmd"]')]),
   over('notice', 'home', [{until: '[data-act="govAck"]'}], {notice: true}),
-  over('coach', 'home', [C(MENU_VIEW), C('#overlay [data-act="coach"]'), {until: '[data-act="coachNext"], [data-act="coachEnd"]', ms: 4000}, {wait: 400}]),
   over('toast', 'home', [{until: '.toast', ms: 8000}, {wait: 300}], {toast: true}),
   // 설정 안의 창
   over('settings-data', 'settings', [C('#main [data-act="openData"]')]),
