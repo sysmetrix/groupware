@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.105.1';
+  const VERSION = '1.105.2';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -1488,6 +1488,26 @@
       status, data,
     };
   }
+
+  // ---------- 첫 로그인 대기 ----------
+  // 로그인 직후에는 그룹웨어 화면(APP_NOT_LOADED)과 로그인 정보(NOT_LOGGED_IN)가 한참 뒤에야 준비된다. 이 두 오류는 요청을 보내기 전에 나므로,
+  // 읽기 전용 조회는 준비될 때까지 기다렸다가 다시 시도한다(최대 2분). 영역마다 따로 재시도를 만들지 않아도 첫 로그인에서 조회가 비지 않는다.
+  // 쓰기·읽음 표시·파일 내려받기는 사람이 화면을 연 뒤에 하는 일이라 기다리지 않는다(목록에 넣지 않는다).
+  const READY_WAIT_MS = 120000, READY_STEP_MS = 800;
+  const isWaitingErr = e => !!e && (e.code === 'APP_NOT_LOADED' || e.code === 'NOT_LOGGED_IN');
+  function whenReady(fn) {
+    return async function (...args) {
+      const t0 = Date.now();
+      for (;;) {
+        try { return await fn.apply(this, args); }
+        catch (e) {
+          if (!isWaitingErr(e) || Date.now() - t0 >= READY_WAIT_MS) throw e;
+          await new Promise(r => setTimeout(r, READY_STEP_MS));
+        }
+      }
+    };
+  }
+  ;[search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages] = [search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages].map(whenReady);
 
   window.BWYFGW = Object.freeze({
     version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
