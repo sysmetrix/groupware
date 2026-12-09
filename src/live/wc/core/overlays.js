@@ -113,13 +113,12 @@
 <h3>용어</h3><p><span class="term">배부</span> 외부 공문을 담당 부서로 나누는 일 · <span class="term">부서 접수</span> 부서 문서를 담당자가 받는 일 · <span class="term">열람</span> 참고용 문서 · <span class="term">발송 대기</span> 결재 후 내보낼 문서 · <span class="term">근무일대체</span> 휴일 근무 대신 다른 날 쉬는 것</p>
 <h3>안전</h3><p>목록·검색·미리보기는 그룹웨어를 바꾸지 않습니다. 작업창의 원래 화면 버튼은 실제로 처리되니 확인 후 누르세요. 안 읽은 문서를 열 때는 읽음 기록 전에 먼저 묻습니다.</p>
 <h3>단축키</h3><p><kbd>1</kbd>~<kbd>9</kbd> 메뉴 · <kbd>H</kbd> 홈 · <kbd>J</kbd>/<kbd>K</kbd> 이동 · <kbd>Enter</kbd> 내용 보기 · <kbd>E</kbd> 확인함 · <kbd>X</kbd> 숨기기 · <kbd>S</kbd> 미루기 · <kbd>T</kbd> 할 일 · <kbd>F</kbd> 연속 처리 · <kbd>R</kbd> 새로고침 · <kbd>/</kbd> 검색 · <kbd>Shift</kbd>+<kbd>D</kbd> 다크/라이트 · <kbd>Ctrl</kbd>+<kbd>K</kbd> 명령 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기 · <kbd>Alt</kbd>+<kbd>G</kbd> 열기·닫기 (한글 입력 상태에서도 동작)</p>
-<p><button class="btn primary" data-act="closeHelp">닫기</button> <button class="btn" data-act="coach">처음 안내 다시 보기</button> <span class="muted">Esc로도 닫힙니다</span></p></div></div>`;
-    if (!S.settings.tourDone) { S.settings.tourDone = true; saveLocal(); }
+<p><button class="btn primary" data-act="closeHelp">닫기</button> <span class="muted">Esc로도 닫힙니다</span></p></div></div>`;
   }
   async function openMenu(which, anchor) {
     if (S.menuOpen === which) { closeOverlay(); return; }
     lastOverlayFocus = anchor || root.activeElement;
-    S.menuOpen = which; S.paletteOpen = false; S.helpOpen = false; S.coach = null;
+    S.menuOpen = which; S.paletteOpen = false; S.helpOpen = false;
     if (which === 'new') {
       const action = (type, label, desc, icon, extra = '') => `<button type="button" class="new-action" role="menuitem" data-act="${type}" ${extra}><span class="new-icon">${ic(icon)}</span><span class="new-copy"><b>${label}</b><small>${desc}</small></span></button>`;
       $('#overlay').innerHTML = `<div class="menu new-menu" role="menu" data-stop="1" aria-label="새로 만들기"><div class="new-heading"><strong>새로 만들기</strong><span>업무에 필요한 작업을 선택하세요</span></div><div class="new-section">전자결재</div>
@@ -155,7 +154,7 @@
       $('#overlay').innerHTML = `<div class="menu" data-stop="1" style="right:auto;left:50%;top:30%;transform:translateX(-50%);min-width:360px"><div class="mh">${head}</div><div class="mi" data-act="relAdd" data-l="${list}" data-t="key" data-v="${esc(key)}" data-label="${esc(x.title.slice(0, 40))}">이 항목만 <span class="muted">${esc(x.title.slice(0, 28))}</span></div>${who ? `<div class="mi" data-act="relAdd" data-l="${list}" data-t="sender" data-v="${esc(who)}" data-label="보낸 곳: ${esc(who)}">보낸 곳이 ‘${esc(who)}’인 항목 모두</div>` : ''}${RULE_KIND[x.base] ? `<div class="mi" data-act="relAdd" data-l="${list}" data-t="kind" data-v="${esc(x.base)}" data-label="종류: ${esc(kindName)}">‘${esc(kindName)}’ 종류 모두</div>` : ''}<div class="mi muted" data-act="closeOverlay">취소</div></div>`;
     } else if (which === 'view') {
       const fsName = {s: '작게', m: '보통', l: '크게', xl: '아주 크게'};
-      $('#overlay').innerHTML = `<div class="menu" role="menu" aria-label="보기 및 도구" data-stop="1"><div class="mh">글자 크기: ${fsName[S.settings.fontSize] || '보통'}</div><div class="mi" role="menuitem" data-act="fsUp">가+ 글자 크게</div><div class="mi" role="menuitem" data-act="fsDown">가− 글자 작게</div><div class="mi" role="menuitem" data-act="theme">${ic(S.settings.theme === 'dark' ? 'sun' : 'moon')}${S.settings.theme === 'dark' ? '밝은 화면으로' : '어두운 화면으로'}</div><div class="mi" role="menuitem" data-act="help">${ic('help')}사용법·용어·단축키</div><div class="mi" role="menuitem" data-act="coach">${ic('play')}처음 안내 다시 보기</div><div class="mi" role="menuitem" data-act="openHistory">${ic('clock')}자동화 작업 내역</div><div class="mi" role="menuitem" data-act="openChangelog">${ic('doc')}업데이트 내역 <span class="muted">v${esc(VERSION)}</span></div><div class="mi" role="menuitem" data-act="openPalette">${ic('search')}명령 찾기 <span class="muted">Ctrl+K</span></div><div class="mi" role="menuitem" data-act="view" data-v="settings">${ic('gear')}설정</div></div>`;
+      $('#overlay').innerHTML = `<div class="menu" role="menu" aria-label="보기 및 도구" data-stop="1"><div class="mh">글자 크기: ${fsName[S.settings.fontSize] || '보통'}</div><div class="mi" role="menuitem" data-act="fsUp">가+ 글자 크게</div><div class="mi" role="menuitem" data-act="fsDown">가− 글자 작게</div><div class="mi" role="menuitem" data-act="theme">${ic(S.settings.theme === 'dark' ? 'sun' : 'moon')}${S.settings.theme === 'dark' ? '밝은 화면으로' : '어두운 화면으로'}</div><div class="mi" role="menuitem" data-act="help">${ic('help')}사용법·용어·단축키</div><div class="mi" role="menuitem" data-act="openHistory">${ic('clock')}자동화 작업 내역</div><div class="mi" role="menuitem" data-act="openChangelog">${ic('doc')}업데이트 내역 <span class="muted">v${esc(VERSION)}</span></div><div class="mi" role="menuitem" data-act="openPalette">${ic('search')}명령 찾기 <span class="muted">Ctrl+K</span></div><div class="mi" role="menuitem" data-act="view" data-v="settings">${ic('gear')}설정</div></div>`;
     } else if (which === 'bell') {
       // v1.19.0: 종을 누르면 통합알림 미리보기 팝업. 안 읽은 알림을 먼저 보여 주고, 전체는 '통합알림 전체 보기'로 간다.
       const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
@@ -165,26 +164,6 @@
       setTimeout(() => { if (S.menuOpen === 'bell') ($('#overlay .ntf-pop .ntf-pi') || $('#overlay .ntf-pop button'))?.focus(); }, 0);
     }
     $('#overlay').querySelectorAll('.mi[data-act]').forEach(el => { if (!el.hasAttribute('role')) el.setAttribute('role', 'button'); el.tabIndex = 0; });
-  }
-  // 3-step on-screen guide pointing at the real controls.
-  const COACH = [
-    {sel: '#hm .hm-next, #hm .hm-headline, #qlist .row', title: '① 오늘 상황과 먼저 할 일', text: '급한 일부터 한눈에 보여 줍니다. 항목을 누르면 화면 위쪽 작업창에 자세한 내용이 열립니다.'},
-    {sel: '#hm .hm3-rail, #nav [data-v="today"]', title: '② 하루 일정 띠와 핵심 메뉴', text: '하루 띠에서 일정·자원을 보고 빈 시간을 눌러 예약합니다. 왼쪽 메뉴(숫자 1~9)로 화면을 옮깁니다.'},
-    {sel: 'header [data-act="openCmd"], #hm .hm3-chat', title: '③ 비서에게 묻기와 AI 지시', text: '홈 대화창이나 위쪽 "AI 지시"로 업무를 묻거나 기안·신청 준비를 시킵니다.'},
-    {sel: 'header .back', title: '④ 그룹웨어로 돌아가기', text: '원래 그룹웨어로 돌아갑니다. 다시 열 때는 오른쪽 아래 "GW 비서" 버튼이나 Alt+G를 누르세요.'},
-  ];
-  function startCoach() { closeOverlay(); if (S.view !== 'home') go('home'); S.coach = {i: 0}; drawCoach(); }
-  function coachNext() { if (!S.coach) return; S.coach.i++; if (S.coach.i >= COACH.length) endCoach(); else drawCoach(); }
-  function endCoach() { S.coach = null; $('#overlay').innerHTML = ''; if (!S.settings.tourDone) { S.settings.tourDone = true; saveLocal(); } }
-  function drawCoach() {
-    const step = COACH[S.coach.i];
-    const target = root.querySelector(step.sel);
-    const hr = wcEl.getBoundingClientRect();
-    const r = target ? target.getBoundingClientRect() : {left: hr.width / 2 - 100, top: hr.height / 2 - 30, width: 200, height: 60, right: hr.width / 2 + 100, bottom: hr.height / 2 + 30};
-    const left = Math.max(12, Math.min(hr.width - 340, r.left - hr.left));
-    const below = r.bottom - hr.top + 12 + 190 < hr.height;
-    const top = below ? r.bottom - hr.top + 12 : Math.max(12, r.top - hr.top - 190);
-    $('#overlay').innerHTML = `<div class="coach-hole" style="left:${r.left - hr.left - 6}px;top:${r.top - hr.top - 6}px;width:${r.width + 12}px;height:${r.height + 12}px"></div><div class="coach" role="dialog" aria-label="${esc(step.title)}" style="left:${left}px;top:${top}px"><div class="st">${S.coach.i + 1} / ${COACH.length}</div><b>${esc(step.title)}</b><div>${esc(step.text)}</div><div class="acts"><button class="btn primary" data-act="coachNext">${S.coach.i === COACH.length - 1 ? '시작하기' : '다음'}</button><button class="btn ghost" style="color:#fff" data-act="coachEnd">건너뛰기</button></div></div>`;
   }
   function askConfirm(title, message, okLabel = '확인', danger = false) {
     return new Promise(res => {
@@ -207,7 +186,7 @@
     return askConfirm(title, message, okLabel, danger);
   }
   function closeOverlay() {
-    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.coach = null; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false');
+    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false');
     if (lastOverlayFocus && lastOverlayFocus.isConnected && typeof lastOverlayFocus.focus === 'function') { try { lastOverlayFocus.focus(); } catch {} }
     lastOverlayFocus = null;
   }

@@ -13,7 +13,7 @@ test('묶음 A: 사용법·코치마크·설치 문구가 현재 공간 구조(�
 
   assert.doesNotMatch(overlays, /오른쪽에 내용이 나옵니다|오른쪽에 자세한 내용이 나옵니다/);
   assert.match(overlays, /화면 위쪽 작업창에 자세한 내용이 열리고/);
-  assert.match(overlays, /function startCoach\(\) \{ closeOverlay\(\); if \(S\.view !== 'home'\) go\('home'\);/);
+  assert.doesNotMatch(overlays, /startCoach|COACH|data-act="coach"/);
   assert.doesNotMatch(overlays, /add\('AI 도우미'/);
   assert.doesNotMatch(overlays, /action\('openAi','AI 도우미'/);
   assert.match(overlays, /add\('AI 연결 설정'/);

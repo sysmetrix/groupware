@@ -26,8 +26,8 @@
     const v = actEl ? actEl.dataset.v : '';
 
     if (AUTO.running && $('#recplay') && !hasStop) { recAbort(); toast('재생 중지를 요청했습니다.'); return; }
-    // 1. If any overlay, dropdown menu, modal, or coachmark is open, clicking outside it closes it IMMEDIATELY
-    if ((S.menuOpen || S.paletteOpen || S.helpOpen || S.coach) && !hasStop) {
+    // 1. If any overlay, dropdown menu, modal, or modal is open, clicking outside it closes it IMMEDIATELY
+    if ((S.menuOpen || S.paletteOpen || S.helpOpen) && !hasStop) {
       if (!['menuNew', 'menuBell', 'menuView', 'help', 'openPalette', 'rowMenu'].includes(act)) {
         if (S.paletteOpen && typeof overlayDiscardAsk === 'function' && overlayDiscardAsk()) return;
         closeOverlay();
@@ -51,9 +51,6 @@
       case 'home': goHome(); break;
       case 'copyErrors': copyText((S.errors || []).map(x => `${new Date(x.at).toISOString()} ${x.where}: ${x.msg}`).join('\n')); break;
       case 'rowMenu': e.stopPropagation(); if (S.menuOpen === 'row:' + el.dataset.k) closeOverlay(); else { closeOverlay(); openMenu('row:' + el.dataset.k, el); } break;
-      case 'coach': startCoach(); break;
-      case 'coachNext': coachNext(); break;
-      case 'coachEnd': endCoach(); break;
     case 'openChangelog': openChangelog(); break;
       case 'view': closeOverlay(); if (v === 'mail') openUnreadMail(); else go(v); break;
       case 'help': toggleHelp(); break;

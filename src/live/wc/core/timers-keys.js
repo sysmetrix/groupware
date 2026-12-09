@@ -74,7 +74,6 @@
     if (t.id === 'tdeSubEdit' && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); HOME_ACTS[e.key === 'Enter' ? 'tdSubEditSave' : 'tdSubEditCancel'](); return; }
     if (e.key === 'Escape') {
       if (AUTO.running && $('#recplay')) { e.preventDefault(); recAbort(); toast('재생 중지를 요청했습니다.'); return; }
-      if (S.coach) { endCoach(); return; }
       if (S.paletteOpen || S.helpOpen || S.menuOpen) { closeOverlay(); return; }
       if (typing) { t.blur(); return; }
       if (S.pane.previewBack) { e.preventDefault(); returnFromOriginalScreen(); return; }
@@ -86,7 +85,6 @@
     // 팔레트 키 처리는 진짜 명령 팔레트(#palq)가 열려 있을 때만. 다른 대화상자(AI·지급·기록기 등)도 paletteOpen을 쓰므로
     // 거기서 Enter를 누르면 팔레트 항목이 실행되던 문제를 막는다.
     if (S.paletteOpen && $('#palq')) { paletteKey(e); return; }
-    if (S.coach) { if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); coachNext(); } return; }
     if (!typing && (e.key === 'Enter' || e.key === ' ') && t.dataset && t.dataset.act && t.tagName !== 'BUTTON' && t.tagName !== 'A' || (!typing && (e.key === 'Enter' || e.key === ' ') && t.tagName === 'A' && !t.href)) { e.preventDefault(); t.click(); return; }
     if (typing && t.id === 'chInput') { chatKey(e, t); return; } // AI 채팅 입력창: Enter 전송, Shift+Enter 줄바꿈, 위 화살표로 직전 질문
     if (typing) {

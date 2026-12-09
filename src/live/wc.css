@@ -146,9 +146,6 @@ mark{background:#fff1a8;color:inherit;border-radius:2px}.wc.dark mark{background
 .menu{position:absolute;right:14px;color:var(--fg);min-width:280px;max-height:70vh;overflow:auto;z-index:25}
 .menu .mi{cursor:pointer;display:flex;align-items:center;gap:10px}.menu .mh{padding:8px 12px 4px}
 .menu .mi.danger{color:var(--hi)}
-.coach{position:absolute;z-index:35;background:#172340;color:#fff;border-radius:12px;padding:14px 16px;width:320px;box-shadow:0 18px 40px rgba(0,0,0,.35);font-size:14px;line-height:1.6}
-.coach b{font-size:15px}.coach .acts{margin-top:10px}.coach .btn{height:30px}.wc .coach .btn.btn.primary{background:#fff;color:#172340;border-color:#fff}.coach .st{opacity:.75;font-size:12px}
-.coach-hole{position:absolute;z-index:34;border-radius:10px;box-shadow:0 0 0 9999px rgba(10,15,25,.45);pointer-events:none;transition:all .2s}
 kbd{font:12px monospace;border-bottom-width:2px;padding:1px 5px}
 .batch{position:sticky;top:-20px;z-index:3;background:#fffbea;border:1px solid #f0d68a;border-radius:10px;padding:8px 12px;margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.wc.dark .batch{background:#3a3220;border-color:#5a4718}
 .term{border-bottom:1px dotted var(--muted);cursor:help}
