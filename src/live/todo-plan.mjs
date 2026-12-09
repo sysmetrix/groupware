@@ -94,7 +94,7 @@ export function tdFromGw(r = {}) {
   const kids = Array.isArray(r.children) ? r.children : [];
   const due = tdIso(r.endDate) || tdIso(r.startDate);
   return {
-    id: String(r.todoSeq || ''), title: String(r.todoName || '').trim(), due, start: tdIso(r.startDate), contents: String(r.contents || ''),
+    id: String(r.todoSeq || ''), title: String(r.todoName || '').trim(), ...(({kind, name, detail}) => ({kind, biz: kind ? name : '', detail}))(tdTitleParse(r.todoName)), due, start: tdIso(r.startDate), contents: String(r.contents || ''),
     done: String(r.todoStatus) === '2' || Number(r.processRate) >= 100, doneDate: tdIso(r.completeDate),
     imp: tdImpOf(r.importDegree), important: tdImpOf(r.importDegree) !== '0', rate: tdRateOf(r), memo, meta, broken,
     created: tdIso(r.createDate), modified: tdIso(r.modifyDate), level: Number(r.todoLevel) || 1, parent: String(r.prtSeq || ''),
@@ -186,6 +186,91 @@ export function tdParseBulk(text, now = new Date()) {
     if (p.title) rows.push({...p, title: p.title.slice(0, 100), line: n});
   }
   return {rows: rows.slice(0, 30), more: Math.max(0, rows.length - 30)};
+}
+
+// ---------- 업무 종류(탭)와 사업·과업명 (v1.108) ----------
+// 제목은 '종류(사업·과업명) 세부' 한 가지 모양이다. 그룹웨어 ToDo에는 분류 칸이 없어 제목이 PC·모바일에서 함께 보이는 유일한 자리이고,
+// 결과보고 찾기와 점검 엑셀이 이미 '보고서(…)'를 읽는다. 화면에서는 종류를 탭으로 고르고 사업·과업명과 세부를 따로 쓴다.
+// 종류는 상신 문서 197건(2026-09~12)의 제목·서식에서 반복되는 업무 순서를 따랐다:
+// 운영·참가계획(일반기안문) → 물품 구입·제작(물품매입품의) → 지급 건의·지출결의 → 협조·참석 요청 → 결과보고.
+export const TD_KINDS = ['보고서', '계획서', '구매', '지급', '제작', '요청', '제출', '회의'];
+export const TD_KIND_HINT = {보고서: '결과·실적·분석 보고', 계획서: '운영·참가·시행 계획', 구매: '물품 구입·임차·대관 품의', 지급: '지급 건의·지출결의(강사비·수당)', 제작: '홍보물·현수막·배너 제작', 요청: '협조·참석·홍보 요청 공문', 제출: '실적·자료 제출(받은 공문 회신)', 회의: '회의·워크숍·행사 준비'};
+const tdBalanced = s => { let d = 0; for (const c of String(s)) { if (c === '(') d++; else if (c === ')' && --d < 0) return false; } return d === 0; };
+// '보고서(사업명) 세부' → {kind, name, detail}. 종류 낱말로 시작하지 않으면 kind '' 이고 제목 전체가 name.
+export function tdTitleParse(title = '') {
+  const s = String(title || '').replace(/\s+/g, ' ').trim();
+  const m = s.match(new RegExp(`^(${TD_KINDS.join('|')})\\(`));
+  if (m) {
+    let d = 0;
+    for (let i = m[1].length; i < s.length; i++) {
+      if (s[i] === '(') d++;
+      else if (s[i] === ')' && --d === 0) { const name = s.slice(m[1].length + 1, i).trim(); if (name) return {kind: m[1], name, detail: s.slice(i + 1).trim()}; break; }
+    }
+  }
+  return {kind: '', name: s, detail: ''};
+}
+// {kind, name, detail} → 저장할 제목(100자까지). 종류가 없으면 이름과 세부를 이어 붙인다.
+export function tdTitleCompose({kind = '', name = '', detail = ''} = {}) {
+  const one = s => String(s || '').replace(/\s+/g, ' ').trim();
+  let n = one(name); const d = one(detail);
+  if (!TD_KINDS.includes(kind)) return [n, d].filter(Boolean).join(' ').slice(0, 100);
+  if (!tdBalanced(n)) n = n.replace(/[()]/g, '');
+  const out = n ? `${kind}(${n})${d ? ' ' + d : ''}` : d ? `${kind}(${d.replace(/[()]/g, '')})` : '';
+  return out.slice(0, 100);
+}
+const TD_KIND_RULES = [['보고서', /보고(서)?(?!\s*요청)/], ['계획서', /계획(서|안)?(\s*\(안\))?(\s|$|\()/], ['지급', /지급|지출|결의|정산|수당|강사비|사례비|입금/], ['구매', /구입|구매|품의|임차|대관|견적|발주/], ['제작', /제작|인쇄|디자인|현수막|배너|상장|리플릿|포스터/], ['요청', /(협조|참석|홍보)\s*요청|요청\s*$/], ['제출', /제출|회신|취합/], ['회의', /회의|워크숍|간담회|포럼|설명회|발대식|성과공유회/]];
+const TD_KIND_TAIL = {제작: /\s*(제작|인쇄)$/, 지급: /\s*(지급(\s*건의)?|결의)$/, 구매: /\s*(구입|구매|임차|품의)$/, 제출: /\s*제출$/, 요청: /\s*(협조\s*)?요청$/};
+// 낱말로 종류를 짐작한다. 못 정하면 ''. (정리 창의 첫 제안용이고, 사람이 바꿀 수 있다.)
+export function tdKindGuess(title = '') {
+  const s = String(title || '');
+  const hit = TD_KIND_RULES.find(([, re]) => re.test(s));
+  return hit ? hit[0] : '';
+}
+export const tdBizKey = s => String(s || '').replace(/20\d\d\s*년?/g, '').replace(/[\s「」『』"'‘’“”()\[\]·・.,:;~\-_]/g, '').toLowerCase();
+export const tdBizShort = (s, n = 18) => { const t = String(s || '').replace(/^20\d\d\s*년?\.?\s*/, '').replace(/[「」『』“”"]/g, '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+// 종류가 없는 제목 → 이 형식으로 고친 제안. bizNames: 이미 쓰는 사업·과업명(첫 낱말이 그 안에 들어 있으면 같은 이름으로 맞춘다).
+export function tdTitleFix(title = '', bizNames = []) {
+  const p = tdTitleParse(title);
+  if (p.kind) return {...p, title: tdTitleCompose(p), guessed: false, same: true};
+  const s = p.name, kind = tdKindGuess(s);
+  if (!kind) return {kind: '', name: s, detail: '', title: s, guessed: false, same: true};
+  const tail = TD_KIND_TAIL[kind], pm = s.match(/^(.*?)\s*\((.+)\)\s*$/);
+  let name = pm ? pm[1].trim() : s, detail = pm ? pm[2].trim() : '';
+  const first = name.split(' ')[0], fk = tdBizKey(first);
+  const known = fk.length >= 3 ? bizNames.find(n => tdBizKey(n).includes(fk)) : '';
+  if (known) { detail = [name.slice(first.length).replace(tail || /$^/, '').trim(), detail].filter(Boolean).join(' '); name = known; }
+  else if (tail) { const cut = name.replace(tail, '').trim(); if (cut.length >= 2) name = cut; }
+  const out = {kind, name, detail};
+  return {...out, title: tdTitleCompose(out), guessed: true, same: false};
+}
+// 사업·과업명(이름)별 개수. 같은 사업이 '2026년「…」'처럼 조금 다르게 적혀도 하나로 센다(대표 이름은 가장 많이 쓴 것).
+export function tdBizList(list = []) {
+  const m = new Map();
+  for (const t of list) {
+    if (!t || !t.biz) continue;
+    const k = tdBizKey(t.biz); if (!k) continue;
+    const e = m.get(k) || {key: k, n: 0, names: new Map()};
+    e.n++; e.names.set(t.biz, (e.names.get(t.biz) || 0) + 1); m.set(k, e);
+  }
+  return [...m.values()].map(e => ({key: e.key, n: e.n, name: [...e.names.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0][0]})).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ko'));
+}
+export function tdKindCounts(list = []) {
+  const out = {'': 0}; for (const k of TD_KINDS) out[k] = 0;
+  for (const t of list) out[t && TD_KINDS.includes(t.kind) ? t.kind : '']++;
+  return out;
+}
+// 한 사업의 흐름: 종류별 {n 전체, done 끝낸 것}. 있는 종류만 TD_KINDS 순서로.
+export function tdFlow(list = [], bizKey = '') {
+  const mine = list.filter(t => t && t.biz && tdBizKey(t.biz) === bizKey);
+  return TD_KINDS.map(k => { const g = mine.filter(t => t.kind === k); return {kind: k, n: g.length, done: g.filter(t => t.done).length}; }).filter(x => x.n);
+}
+// 흐름에서 빠진 단계: 계획서·보고서는 사업마다 있어야 하고, 구매·제작이 있으면 지급도 따라온다(상신 문서의 반복 순서).
+export function tdFlowMissing(flow = []) {
+  const has = k => flow.some(x => x.kind === k), out = [];
+  if (!has('계획서')) out.push('계획서');
+  if ((has('구매') || has('제작')) && !has('지급')) out.push('지급');
+  if (!has('보고서')) out.push('보고서');
+  return out;
 }
 
 // ---------- 일정표(그룹웨어 간트 보기에 해당) ----------
