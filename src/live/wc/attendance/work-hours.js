@@ -91,7 +91,7 @@
   }
   function workHoursView(month) {
     const p = R.kstNow(new Date()), cutoff = new Date(Date.UTC(p.y, p.m - 1, p.d - 150)).toISOString().slice(0, 10).replace(/-/g, '');
-    const head = '<section class="wh" aria-label="주차별 근무시간">';
+    const head = '<section class="wh" aria-label="주차별 근무시간" data-att-sec="wh">';
     if (!appsReady() || !(S.att && S.att.rows) || S.att.busy) return `${head}<div class="wh-head"><h2>주차별 근무시간</h2></div><div class="muted" role="status">근태 신청 내역을 읽는 중입니다…</div></section>`;
     if (S.att.error) return '';
     const r = workHoursCalc(month);

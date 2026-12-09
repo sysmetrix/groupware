@@ -23,5 +23,10 @@
     } catch (e) { toast('파일을 만들지 못했습니다: ' + String((e && e.message) || e).slice(0, 80)); }
   };
   HOME_ACTS.attHistToggle = (el, v, e) => { S.att.histAll = !S.att.histAll; renderMain(); root.querySelector('[data-act=attHistToggle]')?.focus(); };
-  HOME_ACTS.attDay = (el, v, e) => { S.att.day = S.att.day === v ? '' : v; renderMain(); };
+  HOME_ACTS.attDay = (el, v, e) => {
+    S.att.day = S.att.day === v ? '' : v; renderMain();
+    // 좁은 창에서는 날짜 상세가 달력 아래에 있어 고른 즉시 보이게 한다
+    if (S.att.day && typeof matchMedia === 'function' && matchMedia('(max-width:760px)').matches) root.querySelector('.att-day-preview')?.scrollIntoView({block: 'nearest'});
+  };
+  HOME_ACTS.attJump = (el, v, e) => { root.querySelector('[data-att-sec=' + JSON.stringify(String(v).replace(/[^a-z]/g, '')) + ']')?.scrollIntoView({block: 'start'}); };
   HOME_ACTS.csvAtt = (el, v, e) => { download(`근태_${S.att.month}.csv`, R.toCsv(S.att.rows, [{label: '날짜', value: r => ymd8(r.date)}, {label: '근무유형', key: 'workType'}, {label: '출결', key: 'result'}, {label: '근태항목', key: 'item'}, {label: '상태', key: 'status'}, {label: '출근', value: r => hm4(r.come)}, {label: '퇴근', value: r => hm4(r.leave)}, {label: '인정(분)', key: 'recognizedMin'}]), 'text/csv;charset=utf-8'); };
