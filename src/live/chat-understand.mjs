@@ -353,13 +353,11 @@ export function cuRisks(items = [], {today = '', until = ''} = {}) {
   }
   return out.sort((p, q) => p.level - q.level);
 }
-/** 관심 사업 예산 상태: 집행률과 연간 경과율 차이로 느림(−20%p 이하)·빠름(+15%p 이상)·보통. projects: [{name, budget, executed, balance, rate}] */
-export function cuBudgetHealth(projects = [], elapsed = 0) {
-  const e = Number(elapsed) || 0;
-  return (Array.isArray(projects) ? projects : []).filter(p => p && Number(p.budget) > 0).map(p => {
-    const rate = Number(p.rate) || 0, gap = Math.round((rate - e) * 10) / 10;
-    return {name: cuStr(p.name, 40), budget: Number(p.budget), executed: Number(p.executed) || 0, balance: Number(p.balance) || 0, rate, gap, flag: gap <= -20 ? 'slow' : gap >= 15 ? 'fast' : Number(p.balance) < 0 ? 'over' : 'ok'};
-  }).sort((p, q) => Math.abs(q.gap) - Math.abs(p.gap));
+/** 실집행 상태만 정리한다. 경과율로 빠름·느림을 판정하거나 계획 없는 잔액을 추정하지 않는다. */
+export function cuBudgetHealth(projects = []) {
+  return (Array.isArray(projects) ? projects : []).filter(p => p && Number(p.budget) > 0).map(p => ({
+    name: cuStr(p.name, 40), budget: Number(p.budget), executed: Number(p.executed) || 0, balance: Number(p.balance) || 0, rate: Number(p.rate) || 0, flag: Number(p.balance) < 0 ? 'over' : 'ok'
+  })).sort((p, q) => (p.flag === 'over' ? 0 : 1) - (q.flag === 'over' ? 0 : 1));
 }
 
 // ---------- 자유 질문 2차 (v0.93.0): 문서 금액, 공지 관련성 ----------

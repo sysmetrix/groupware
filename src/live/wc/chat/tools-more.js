@@ -309,10 +309,10 @@
       // v1.24: 사업 이름이나 코드(전략경영실운영, A201)를 물으면 과목을 나열하지 않고 사업 전체 합계(재단 전체 화면과 같은 계산)를 먼저 답한다.
       const proj = typeof R.budgetPickProject === 'function' ? R.budgetPickProject(R.budgetProjectTotals(all), q) : null;
       if (proj) {
-        const el = S.a && S.a.budget ? S.a.budget.elapsedPct : null;
-        return {ok: true, text: `${proj.name}(${proj.project}) 사업 전체: 예산 ${won(proj.budget)}원 · 집행 ${won(proj.executed)}원(${pct(proj.rate)}) · 잔액 ${won(proj.balance)}원입니다.${el != null ? ` (올해 경과율 ${el}%)` : ''}
+        const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null;
+        return {ok: true, text: `${proj.name}(${proj.project}) 사업 전체: 예산 ${won(proj.budget)}원 · 집행 ${won(proj.executed)}원(${pct(proj.rate)}) · 잔액 ${won(proj.balance)}원입니다.${dl ? ` ${dl.label}.` : ''}
 과목별 잔액은 “${proj.name} 출장비 잔액”처럼 과목 이름을 붙여 물어봐 주세요.`,
-          data: {project: proj.project, name: proj.name, budget: proj.budget, executed: proj.executed, balance: proj.balance, rate: proj.rate, elapsed_pct: el},
+          data: {project: proj.project, name: proj.name, budget: proj.budget, executed: proj.executed, balance: proj.balance, rate: proj.rate},
           cards: [{type: 'list', title: `${proj.name} · 관별`, items: proj.top.map(r => ({title: r.name, sub: `예산 ${won(r.budget)}원 · 집행 ${won(r.executed)}원 / 잔액 ${won(r.balance)}원`, badge: pct(r.rate), tone: 'info'}))}, nav]};
       }
       let res = R.searchBudget(recs, q, {max: 8});

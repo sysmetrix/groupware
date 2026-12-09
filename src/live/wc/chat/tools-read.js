@@ -295,26 +295,31 @@
     },
   });
 
+  function chatBudgetDeadline() {
+    if (typeof R.budgetDeadline !== 'function' || typeof R.kstNow !== 'function') return null;
+    const p = R.kstNow(new Date());
+    return R.budgetDeadline(p, typeof R.workHoursKrHolidays === 'function' ? R.workHoursKrHolidays(`${p.y}0101`, `${p.y}1231`) : []);
+  }
   chatRegisterTool({
     name: 'get_budget', label: '예산 확인', kind: 'read',
     description: '예산 집행 현황(지정 사업 또는 관심 사업의 예산·집행·잔액·집행률)을 알려주고 예산 화면으로 안내한다.',
     params: {type: 'object', properties: {project: {type: 'string'}}},
     run: async a => {
       if (!S.a) return chatNotReady();
-      const el = S.a.budget && S.a.budget.elapsedPct, projects = S.a.budget && S.a.budget.projects || [];
+      const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null, projects = S.a.budget && S.a.budget.projects || [];
       const q = String(a.project || '').replace(/\s+/g, '').toLowerCase();
       const hit = q ? projects.find(p => !p.error && (String(p.project || '').toLowerCase().includes(q) || String(p.label || '').replace(/\s+/g, '').toLowerCase().includes(q))) : projects.find(p => !p.error && p.rows && p.rows.length);
       if (hit && hit.rows && hit.rows.length) {
         const top = hit.rows[0], nm = (S.settings.budget.find(b => b.project === hit.project) || {}).label || hit.label || hit.project;
         const subs = hit.rows.filter(r => r.level === '세').slice(0, 5);
         const subTxt = subs.length ? '\n' + subs.map(r => `• ${r.name}: 집행 ${won(r.executed)}원 (${pct(r.rate)}) / 잔액 ${won(r.balance)}원`).join('\n') : '';
-        return {ok: true, text: `${nm}(${hit.project}) 예산 ${won(top.budget)}원 · 집행 ${won(top.executed)}원(${pct(top.rate)}) · 잔액 ${won(top.balance)}원입니다.${el !== undefined && el !== null ? ` (올해 경과율 ${el}%)` : ''}${subTxt}`, llm: `예산 ${won(top.budget)}원 · 집행 ${won(top.executed)}원(${pct(top.rate)}) · 잔액 ${won(top.balance)}원${el !== undefined && el !== null ? ` (경과율 ${el}%)` : ''}.`, data: {project: hit.project, name: nm, budget: top.budget, executed: top.executed, balance: top.balance, rate: top.rate, elapsed_pct: el, details: subs.map(r => ({code: r.code, name: r.name, executed: r.executed, balance: r.balance, rate: r.rate}))}, cards: [{type: 'nav', label: '예산 집행 화면 열기', view: 'budget'}]};
+        return {ok: true, text: `${nm}(${hit.project}) 예산 ${won(top.budget)}원 · 집행 ${won(top.executed)}원(${pct(top.rate)}) · 잔액 ${won(top.balance)}원입니다.${dl ? ` ${dl.label}.` : ''}${subTxt}`, llm: `예산 ${won(top.budget)}원 · 집행 ${won(top.executed)}원(${pct(top.rate)}) · 실제 잔액 ${won(top.balance)}원. ${dl ? dl.label + '.' : '회계마감 미확인.'} 계획 없는 잔액은 별도 확인 필요.`, data: {project: hit.project, name: nm, budget: top.budget, executed: top.executed, balance: top.balance, rate: top.rate, details: subs.map(r => ({code: r.code, name: r.name, executed: r.executed, balance: r.balance, rate: r.rate}))}, cards: [{type: 'nav', label: '예산 집행 화면 열기', view: 'budget'}]};
       }
       // 관심 사업에서 못 찾은 이름은 재단 전체 사업의 예산 과목에서 찾는다.
       const qq = String(a.project || '').replace(/(예산|집행률?|잔액|현황|얼마나?|남았어?|남은|어때|알려\s*줘|보여\s*줘|확인|해\s*줘|좀|[?？])/g, ' ').replace(/\s+/g, ' ').trim();
       if (qq.length >= 2 && CHAT_TOOLS.has('search_budget')) return CHAT_TOOLS.get('search_budget').run({query: qq});
       const pinned = (S.settings.budget || []).map(b => b.label || b.project).filter(Boolean);
-      return {ok: true, text: `${el !== undefined && el !== null ? `올해 경과율은 ${el}%입니다. ` : ''}${pinned.length ? `관심 사업: ${pinned.slice(0, 5).join(', ')}. ` : ''}사업별 집행액은 예산 집행 화면에서 확인하세요.`, llm: `올해 경과율 ${el !== undefined && el !== null ? `${el}%` : '확인 불가'}, 관심 사업 ${pinned.length}개.`, data: {elapsed_pct: el, pinned}, cards: [{type: 'nav', label: '예산 집행 화면 열기', view: 'budget'}]};
+      return {ok: true, text: `${dl ? dl.label + '. ' : ''}${pinned.length ? `관심 사업: ${pinned.slice(0, 5).join(', ')}. ` : ''}사업별 집행액과 계획 없는 잔액은 예산 집행 화면에서 확인하세요.`, llm: `${dl ? dl.label : '회계마감 미확인'}, 관심 사업 ${pinned.length}개. 계획 없는 잔액 미확인.`, data: {pinned}, cards: [{type: 'nav', label: '예산 집행 화면 열기', view: 'budget'}]};
     },
   });
 

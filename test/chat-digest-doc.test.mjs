@@ -254,10 +254,10 @@ test('cuRisks: 지난 기한·휴가 전 기한·오래 안 읽은 요청 메일
   assert.ok(before.some(x => x.key === 'a' && x.level === 2 && /11\/27까지 회신해 두면/.test(x.why.join(' '))));
 });
 
-test('cuBudgetHealth: 경과율 대비 느림·빠름·초과를 가리고 차이가 큰 순으로', () => {
-  const h = CU.cuBudgetHealth([{name: 'A', budget: 100, executed: 60, balance: 40, rate: 60}, {name: 'B', budget: 100, executed: 99, balance: 1, rate: 99}, {name: 'C', budget: 100, executed: 85, balance: 15, rate: 85}, {name: 'D', budget: 0}], 85);
-  assert.deepEqual(h.map(x => [x.name, x.flag]), [['A', 'slow'], ['B', 'ok'], ['C', 'ok']]);
-  assert.equal(CU.cuBudgetHealth([{name: 'E', budget: 100, executed: 120, balance: -20, rate: 120}], 85)[0].flag, 'fast');
+test('cuBudgetHealth: 경과율 비교 없이 실제 초과만 표시한다', () => {
+  const h = CU.cuBudgetHealth([{name: 'A', budget: 100, executed: 20, balance: 80, rate: 20}, {name: 'E', budget: 100, executed: 120, balance: -20, rate: 120}], 85);
+  assert.deepEqual(h.map(x => [x.name, x.flag]), [['E', 'over'], ['A', 'ok']]);
+  assert.ok(h.every(x => !('gap' in x)));
 });
 
 // ---------- v0.92.0 저장 공간 ----------

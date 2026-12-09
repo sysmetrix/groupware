@@ -82,18 +82,18 @@
     };
   } }
 
-  // 예산: "내가 맡은 사업 예산 괜찮아?"처럼 사업 이름이 없으면 관심 사업 전체의 집행 상태(경과율 대비)를 답한다
+  // 예산: 사업 이름이 없으면 확인된 실집행과 회계마감을 답한다. 집행률만으로 계획 없는 잔액을 추정하지 않는다.
   { const def = CHAT_TOOLS.get('get_budget'); if (def) { const run0 = def.run; def.run = async (a, ctx) => {
     const rest = String(a.project || '').replace(/(이번\s*달|이번\s*년|올해|지금|현재|요즘|최근|요새|내가|제가|맡은|담당|담당한|우리|내|저희|사업들?|예산|집행률?|괜찮[가-힣]*|어때|어떤가요?|잘|되고|되는지|돼|있어|있나|현황|전체|부서|관심|상태|좀|해\s*줘|알려\s*줘|봐\s*줘|확인|[?？!.,])/g, ' ').replace(/\s+/g, '').trim();
     if (rest.length >= 2 || !S.a || !S.a.budget) return run0(a, ctx);
-    const el = Number(S.a.budget.elapsedPct) || 0;
-    const list = (S.a.budget.projects || []).filter(p => !p.error && p.rows && p.rows.length).map(p => { const top = p.rows[0]; return {name: (S.settings.budget.find(b => b.project === p.project) || {}).label || p.label || p.project, budget: top.budget, executed: top.executed, balance: top.balance, rate: top.rate}; });
+    const projects = S.a.budget.projects || [], failed = projects.filter(p => p.error || !p.rows || !p.rows.length).length;
+    const list = projects.filter(p => !p.error && p.rows && p.rows.length).map(p => { const top = p.rows[0]; return {name: (S.settings.budget.find(b => b.project === p.project) || {}).label || p.label || p.project, budget: top.budget, executed: top.executed, balance: top.balance, rate: top.rate}; });
     const nav = {type: 'nav', label: '예산 집행 화면 열기', view: 'budget'};
-    if (!list.length) return {ok: true, text: '관심 사업이 정해져 있지 않아 사업별 상태를 볼 수 없습니다. 예산 화면에서 내 사업을 관심 사업으로 추가하거나 사업 이름으로 물어봐 주세요.', data: {count: 0}, cards: [nav]};
-    const h = R.cuBudgetHealth(list, el), slow = h.filter(x => x.flag === 'slow'), fast = h.filter(x => x.flag === 'fast'), over = h.filter(x => x.flag === 'over');
-    const text = `관심 사업 ${h.length}개의 집행 상태입니다(올해 경과율 ${el}%). ${slow.length || fast.length || over.length ? [slow.length ? `집행이 느린 사업 ${slow.length}개` : '', fast.length ? `빠른 사업 ${fast.length}개` : '', over.length ? `잔액이 마이너스인 사업 ${over.length}개` : ''].filter(Boolean).join(', ') + '가 있습니다.' : '모두 경과율과 비슷한 속도로 집행되고 있습니다.'}\n느림: 경과율보다 20%p 이상 낮음, 빠름: 15%p 이상 높음. 연말 일괄 집행 사업은 느리게 보일 수 있습니다.`;
-    return {ok: true, text, llm: `관심 사업 ${h.length}개: 느림 ${slow.length}, 빠름 ${fast.length}, 경과율 ${el}%.`, data: {count: h.length, elapsed_pct: el},
-      cards: [{type: 'list', title: '관심 사업 집행 상태', items: h.slice(0, 8).map(x => ({title: x.name, sub: `집행 ${pct(x.rate)} (경과율 대비 ${x.gap >= 0 ? '+' : ''}${x.gap}%p) · 잔액 ${won(x.balance)}원`, badge: {slow: '느림', fast: '빠름', over: '초과', ok: '보통'}[x.flag], tone: x.flag === 'ok' ? 'ok' : x.flag === 'slow' ? 'todo' : 'urgent'}))}, nav]};
+    if (!list.length) return {ok: false, text: failed ? '관심 사업 예산을 읽지 못했습니다. 예산 화면에서 다시 확인해 주세요.' : '확인된 관심 사업이 없습니다. 예산 화면에서 내 사업을 추가해 주세요.', cards: [nav]};
+    const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null, over = list.filter(x => Number(x.balance) < 0).length;
+    const text = `확인된 관심 사업 ${list.length}개의 실집행 현황입니다. ${dl ? dl.label + '.' : '회계마감일은 확인하지 못했습니다.'}${over ? ` 실제 잔액 초과 ${over}개가 있습니다.` : ''}${failed ? ` ${failed}개 사업은 읽지 못해 제외했습니다.` : ''} 계획 없는 잔액과 불용 위험은 집행 계획·결의 내역 확인 후 예산 화면에서 확인해 주세요.`;
+    return {ok: true, text, llm: `확인된 관심 사업 ${list.length}개, 실제 잔액 초과 ${over}개. ${dl ? dl.label : '회계마감 미확인'}. ${failed ? `미조회 ${failed}개. ` : ''}계획 없는 잔액·불용 위험 미확인.`, data: {count: list.length, failed, over},
+      cards: [{type: 'list', title: '관심 사업 실집행', items: list.slice(0, 8).map(x => ({title: x.name, sub: `집행 ${pct(x.rate)} · 실제 잔액 ${won(x.balance)}원`, ...(Number(x.balance) < 0 ? {badge: '초과', tone: 'urgent'} : {})}))}, nav]};
   }; } }
 
   // "○○ 건 마감 언제야 / 어떻게 처리해?" — 메일에서 못 찾으면 문서(공문·결재)에서 찾는다
