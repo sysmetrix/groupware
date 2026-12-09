@@ -69,6 +69,20 @@
   function plainWorkday(r, dow, apps) {
     return !!r && dow >= 1 && dow <= 5 && !r.holiday && !/휴일|휴가|조퇴|지각/.test(String(r.result || '')) && !(apps || []).some(x => LEAVE_LIKE.test(x.item));
   }
+  // 날짜에 마우스나 키보드 초점이 닿으면 상단 패널에 해당 날짜의 안전하게 생성된 내용을 복사한다.
+  function attPreviewShow(el) {
+    const panel = root.querySelector('.att-day-preview'), content = el.querySelector('template');
+    if (!panel || !content || panel.dataset.date === el.dataset.attPreview) return;
+    panel.replaceChildren(content.content.cloneNode(true));
+    panel.dataset.date = el.dataset.attPreview;
+    root.querySelectorAll('.att .c.is-preview').forEach(n => n.classList.remove('is-preview'));
+    el.classList.add('is-preview');
+  }
+  if (typeof root === 'object' && root && root.addEventListener) {
+    const previewAt = e => e.composedPath().find(n => n && n.dataset && n.dataset.attPreview);
+    root.addEventListener('pointerover', e => { const el = previewAt(e); if (el) attPreviewShow(el); });
+    root.addEventListener('focusin', e => { const el = previewAt(e); if (el) attPreviewShow(el); });
+  }
   function vAttendance() {
     const at = S.raw.data.attendance, st = S.att, status = S.raw.status?.leave;
     const lv = !S.error && !S.raw.sessionExpired && status?.ok !== false && !status?.error && S.raw.data.leave;
@@ -99,8 +113,7 @@
     };
     for (const u of Array.isArray(lv?.history) ? lv.history : []) addLeaveRange(u);
     const t8 = today().replace(/-/g, '');
-    const cellInfo = d8 => R.appInfoLine((myAppInfos(d8) || [])[0] || null);
-    const cellTime = d8 => ((myAppInfos(d8) || [])[0] || {}).time || '';
+    let selectedPreview = '';
     const cells = [], holMap = new Map(); // v1.85 공휴일 이름(그룹웨어 휴일 목록 우선, 법정 공휴일 보충)
     for (const h of typeof whHolidays === 'function' ? whHolidays(month) : []) { const k = String(h.date || '').replace(/-/g, '').slice(0, 8); if (!holMap.has(k)) holMap.set(k, h.title || '휴일'); }
     for (let i = 0; i < startDow; i++) cells.push('<div></div>');
@@ -108,7 +121,13 @@
       const d8 = `${month}${String(dnum).padStart(2, '0')}`;
       const r = byDate.get(d8);
       const appsOnDay = myAppInfos(d8) || [];
-      const itemTxt = (r && r.item) || (appsOnDay[0] ? appsOnDay[0].item : '');
+      // 시간외·휴가 등을 빠짐없이 보이고 관내출장은 맨 뒤에 둔다. 이름과 시간은 같은 신청에서 가져온다.
+      const shown = appsOnDay.filter(x => x && x.item).map((x, index) => ({...x, index})).sort((a, b) => Number(/관내출장/.test(a.item)) - Number(/관내출장/.test(b.item)) || a.index - b.index);
+      if (r && r.item && !shown.some(x => x.item === r.item)) shown.push({item: r.item, time: '', recordOnly: true});
+      shown.sort((a, b) => Number(/관내출장/.test(a.item)) - Number(/관내출장/.test(b.item)));
+      const previewLabel = `${ymd8(d8)} ${shown.map(x => [x.item, x.time].filter(Boolean).join(' ')).join(', ')}`;
+      const previewCards = shown.map(x => `<article class="att-preview-item"><div class="att-preview-item-head"><b>${esc(x.item)}</b><span class="att-preview-state">${x.recordOnly ? '근태 기록' : x.pending ? '신청 상태 확인 필요' : '승인 완료'}</span></div>${x.time ? `<div class="att-preview-time">${esc(x.time)}</div>` : ''}${x.place ? `<div><span class="muted">장소</span> ${esc(x.place)}</div>` : ''}${x.reason ? `<div><span class="muted">사유</span> ${esc(x.reason)}</div>` : ''}</article>`).join('');
+      const preview = `<div class="att-preview-head"><div><span class="att-preview-kicker">날짜별 근태</span><strong>${esc(ymd8(d8))}</strong></div><span class="att-preview-count">${shown.length}건</span></div>${r ? `<div class="att-preview-record">그룹웨어 근태 기록 · ${esc([r.result, r.item, r.status].filter(Boolean).join(' · '))}${r.leave ? ` · 퇴근 ${esc(hm4(r.leave))}` : ''}</div>` : ''}<div class="att-preview-items">${previewCards || '<p class="muted">조회된 신청 내역이 없습니다.</p>'}</div>`;
       const dow = new Date(y, mo - 1, dnum).getDay();
       const worked = r && (!!r.come || (/정상/.test(r.result) && !/휴일/.test(r.result)));
       const plain = plainWorkday(r, dow, appsOnDay); // 평소 근무하는 평일은 출퇴근 지문이 없어도 정상 근무
@@ -116,8 +135,9 @@
       const pastNoRow = !r && !hn && d8 < t8 && dow >= 1 && dow <= 5 && !leaveDays.has(d8) && !appsOnDay.some(x => LEAVE_LIKE.test(x.item)); // 근태 자료가 아직 안 들어온 지난 평일(어제 등)도 같다
       const cls = leaveDays.has(d8) ? 'lv' : !r ? (pastNoRow ? 'okd' : dow === 0 || dow === 6 || (hn && !appsOnDay.length) ? 'off' : appsOnDay.length ? 'lv' : '') : bad.has(d8) ? 'bad' : plain ? 'okd' : worked ? (/정상/.test(r.result) ? 'okd' : 'part') : r.holiday || /휴일/.test(r.result) ? 'off' : 'part';
       const label0 = leaveDays.has(d8) ? '휴가' : !r ? (pastNoRow ? '근무' : dow === 0 || dow === 6 ? '휴일' : appsOnDay.length ? '신청' : '') : bad.has(d8) ? (bad.get(d8).missing || ['퇴근']).join('·') + ' 지문 확인 필요' : worked || plain ? '근무' : r.holiday || /휴일/.test(r.result) ? '휴일' : r.item ? '' : !r.come && !r.leave ? '' : String(r.result || '').trim().slice(0, 8);
-      const label = hn && (!label0 || label0 === '휴일') ? hn : label0; // v1.25: 출퇴근 기록이 없는 평일은 표시하지 않는다(지문은 시간외·휴일근무 날만 확인)
-      cells.push(`<div class="c ${cls} ${st.day === d8 ? 'sel' : ''} ${d8 === t8 ? 'today' : ''}" role="button" tabindex="0" data-act="attDay" data-v="${d8}" title="${esc(r ? `그룹웨어 원본: ${r.result} ${r.item || ''} ${r.status || ''}${cellInfo(d8) ? ' · ' + cellInfo(d8) : ''}` : cellInfo(d8) || '')}"><b>${dnum}</b>${d8 === t8 ? ' <span class="muted">오늘</span>' : ''}<div class="${label === '근무' || label === '휴일' ? 'vh' : 'muted'}" style="font-size:12px">${esc(label)}</div>${itemTxt ? `<div style="font-size:12px">${esc(itemTxt)}${cellTime(d8) ? ' <span class="muted">' + esc(cellTime(d8)) + '</span>' : ''}</div>` : ''}</div>`);
+      const label = hn && (!label0 || label0 === '휴일') ? hn : label0;
+      if (st.day === d8) selectedPreview = preview; // v1.25: 출퇴근 기록이 없는 평일은 표시하지 않는다(지문은 시간외·휴일근무 날만 확인)
+      cells.push(`<div class="c ${cls} ${st.day === d8 ? 'sel' : ''} ${d8 === t8 ? 'today' : ''}" role="button" tabindex="0" data-act="attDay" data-v="${d8}" data-att-preview="${d8}" aria-label="${esc(`${previewLabel}${d8 === t8 ? ' 오늘' : ''}${label ? ' · ' + label : ''}`)}"><b>${dnum}</b>${d8 === t8 ? ' <span class="muted">오늘</span>' : ''}<div class="${label === '근무' || label === '휴일' ? 'vh' : 'muted'}" style="font-size:12px">${esc(label)}</div>${shown.map(x => `<div style="font-size:12px">${esc(x.item)}${x.time ? ' <span class="muted">' + esc(x.time) + '</span>' : ''}</div>`).join('')}<template>${preview}</template></div>`);
     }
     const selRow = st.day ? byDate.get(st.day) : null;
     const isWork = S.a.today ? S.a.today.isWorkday : true;
@@ -154,6 +174,7 @@ ${attActs.length && unavailable ? '<div class="box warn" role="status">일부 �
 <section aria-label="월별 근태 달력"><h2>월별 근태 달력</h2>
 <div class="bar"><span class="cal-nav" role="group" aria-label="근태 달력 월 이동"><button class="btn sm icon" data-act="attMonth" data-v="${prevM}" aria-label="이전 달">${ic('back')}</button><b class="cal-month" aria-live="polite">${y}년 ${mo}월</b><button class="btn sm icon" data-act="attMonth" data-v="${nextM}" aria-label="다음 달" style="transform:scaleX(-1)">${ic('back')}</button><button class="btn sm ${month === thisM ? 'on' : ''}" data-act="attMonth" data-v="${thisM}">이번 달</button></span>${st.rows && st.rows.length && !st.busy && !st.error ? `<button class="btn sm" data-act="csvAtt">${ic('down')}이 달 근태 CSV 저장</button>` : ''}</div>
 <div class="legend">${legend.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>
+<div class="att-day-preview" role="region" aria-label="날짜별 근태 미리보기" aria-live="polite" data-date="${esc(selectedPreview ? st.day : '')}">${selectedPreview || '<div class="att-preview-empty"><b>날짜별 근태 미리보기</b><span>날짜에 마우스를 올리거나 키보드로 선택하면 내용을 볼 수 있습니다.</span></div>'}</div>
 ${isFutureMonth ? `<div class="muted">예정된 달 ${tip('날짜를 눌러 신청 내역을 확인하거나 근태 신청을 준비할 수 있습니다.', 'l')}</div>` : month === thisM ? `<div class="muted">지문 확인 기준 ${tip('시간외·휴일근무 지문 확인은 신청일 기준 최근 150일 내 신청과 어제까지의 자료 기준입니다.', 'l')}</div>` : ''}
 ${st.error ? `<div class="box warn">근태 자료를 읽지 못해 확인할 수 없습니다. <button class="btn sm" data-act="attMonth" data-v="${esc(month)}">다시 조회</button></div>` : st.busy ? `<div class="att">${'<div class="sk" style="height:72px;margin:0"></div>'.repeat(14)}</div>` : `<div class="att">${WD.map(w => `<div class="h">${w}</div>`).join('')}${cells.join('')}</div>`}
 ${dayBox}</section>
