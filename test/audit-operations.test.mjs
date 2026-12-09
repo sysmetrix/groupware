@@ -29,6 +29,27 @@ test('attendance separates checks, original record and monthly export', () => {
   assert.doesNotMatch(vAttendance(), /data-act="csvAtt"|그룹웨어 근태 상태 정상/);
 });
 
+test('근태 달력은 여러 근태를 표시하고 관내출장을 마지막에 둔다', () => {
+  const S = {raw:{data:{attendance:{requestUrl:'/apply'}}}, a:{actions:[]}, att:{month:'202612', rows:[{date:'20261201', result:'미인정', item:'관내출장', leave:'2113'}], day:'20261201'}};
+  const entries = [{item:'관내출장', time:'09:30~17:00'}, {item:'연장근무', time:'18:00~21:00'}];
+  const {vAttendance} = use('attendance/attendance', 'vAttendance', {S, today:()=> '2026-12-09',
+    R:{kstNow:()=> ({y:2026,m:12,d:9}), appInfoLine:i=>i?.time || ''}, hm4:String, fmtDays:String, mins:String,
+    ymd8:String, workHoursView:()=>'', workHoursToDate:()=>null, tip:t=>t, myAppInfos:d=>d === '20261201' ? entries : [],
+    appInfoHtml:a=>a.map(i=>`${i.item} ${i.time}`).join(' / '), WD:[], appsReady:()=>true});
+  const html = vAttendance();
+  const cell = html.match(/<div class="c [^\"]*" role="button"[^>]*data-v="20261201"[\s\S]*?<\/div><\/div>/)?.[0] || '';
+  assert.match(cell, /연장근무[^<]* <span class="muted">18:00~21:00/);
+  assert.match(cell, /연장근무[\s\S]*18:00~21:00[\s\S]*관내출장[\s\S]*09:30~17:00/);
+  assert.match(html, /신청 내용[\s\S]*관내출장 09:30~17:00 \/ 연장근무 18:00~21:00/);
+  entries.push({item:'외출',time:'10:00~11:00'}, {item:'조퇴',time:'16:00~17:00'}, {item:'연차',time:'09:00~18:00'});
+  const multiple = vAttendance();
+  const multiCell = multiple.match(/<div class="c [^\"]*" role="button"[^>]*data-v="20261201"[\s\S]*?(?=<div class="c |<\/div>\s*<div class="box)/)?.[0] || '';
+  assert.match(multiCell, /연장근무[\s\S]*외출[\s\S]*조퇴[\s\S]*연차[\s\S]*관내출장/);
+  entries.splice(1);
+  const withoutOt = vAttendance();
+  assert.match(withoutOt, />관내출장 <span class="muted">09:30~17:00/);
+});
+
 test('recent alert copy is contextual and a cancelled open leaves read state alone', () => {
   let accept = false;
   const writes = [];
