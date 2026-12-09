@@ -1,0 +1,142 @@
+// Independent extension page only. Never bridge requests from a web page.
+import {reviewSkill, MAX_SKILL_BYTES} from './skill-review.mjs';
+export const LIMITS = Object.freeze({ bytes: 262144, tools: 100, text: 1000, timeout: 15000 });
+export function validateEndpoint(input) {
+  if (typeof input !== 'string' || input.length > 2048 || input !== input.trim() || /[\x00-\x20\x7f]/.test(input) || !/^https:\/\/[^/?#@]+(?:[/?#]|$)/i.test(input)) throw new Error('invalid');
+  let u;
+  try { u = new URL(input); } catch { throw new Error('invalid'); }
+  const host = u.hostname.toLowerCase();
+  // URL canonicalizes alternate IPv4 spellings. Also reject all IPv6 literals.
+  if (u.protocol !== 'https:' || u.username || u.password || u.hash || u.search ||
+      input.includes('#') || input.includes('?') || host.startsWith('[') ||
+      /^(?:\d+\.)*\d+$/.test(host) || host === 'localhost' || host.endsWith('.localhost') ||
+      host.endsWith('.') || !host.includes('.') || host.endsWith('.local') || host.endsWith('.internal')) throw new Error('invalid');
+  return { url: u.href, permission: 'https://' + host + '/*' };
+}
+async function readLimited(response) {
+  const length = response.headers.get('content-length');
+  if (length && (!/^\d+$/.test(length) || Number(length) > LIMITS.bytes)) throw new Error('response');
+  if (!response.body) throw new Error('response');
+  const reader = response.body.getReader(); let total = 0; const parts = [];
+  try {
+    while (true) { const {done, value} = await reader.read(); if (done) break; total += value.byteLength; if (total > LIMITS.bytes) throw new Error('response'); parts.push(value); }
+  } finally { await reader.cancel().catch(() => {}); }
+  const bytes = new Uint8Array(total); let offset = 0;
+  for (const part of parts) { bytes.set(part, offset); offset += part.byteLength; }
+  return new TextDecoder('utf-8', {fatal:true}).decode(bytes);
+}
+async function readSseRpc(response, id) {
+  const length = response.headers.get('content-length');
+  if (length && (!/^\d+$/.test(length) || Number(length) > LIMITS.bytes)) throw new Error('response');
+  if (!response.body) throw new Error('response');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8', {fatal:true});
+  let total = 0, pending = '', data = [];
+  function lineReceived(line) {
+    if (line === '') {
+      if (!data.length) return undefined;
+      const message = JSON.parse(data.join('\n')); data = [];
+      if (!message || message.jsonrpc !== '2.0' || message.id !== id) return undefined;
+      if (message.error || !message.result || typeof message.result !== 'object') throw new Error('response');
+      return message.result;
+    }
+    if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
+    else if (line === 'data') data.push('');
+    return undefined;
+  }
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) throw new Error('response');
+      total += value.byteLength;
+      if (total > LIMITS.bytes) throw new Error('response');
+      pending += decoder.decode(value, {stream:true});
+      let match;
+      while ((match = /\r\n|\r|\n/.exec(pending))) {
+        // Hold a trailing CR until the next chunk to distinguish CRLF.
+        if (match[0] === '\r' && match.index === pending.length - 1) break;
+        const result = lineReceived(pending.slice(0, match.index));
+        pending = pending.slice(match.index + match[0].length);
+        if (result !== undefined) return result;
+      }
+    }
+  } finally { reader.cancel().catch(() => {}); }
+}
+function parseRpc(text, type, id) {
+  let messages;
+  if (type.includes('application/json')) messages = [JSON.parse(text)];
+  else if (type.includes('text/event-stream')) {
+    messages = text.split(/\r?\n\r?\n/).map(block => block.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n')).filter(Boolean).map(data => JSON.parse(data));
+  } else throw new Error('response');
+  const matches = messages.filter(m => m && m.jsonrpc === '2.0' && m.id === id);
+  if (matches.length !== 1 || matches[0].error || !matches[0].result || typeof matches[0].result !== 'object') throw new Error('response');
+  return matches[0].result;
+}
+export async function testConnection(endpoint, fetchImpl = fetch) {
+  const {url} = validateEndpoint(endpoint);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), LIMITS.timeout);
+  let session = ''; let version = '';
+  async function send(method, params, id) {
+    const headers = {'Content-Type':'application/json', 'Accept':'application/json, text/event-stream'};
+    if (session) headers['Mcp-Session-Id'] = session;
+    if (version) headers['MCP-Protocol-Version'] = version;
+    const message = {jsonrpc:'2.0', method}; if (params !== undefined) message.params = params; if (id !== undefined) message.id = id;
+    const response = await fetchImpl(url, {method:'POST', headers, body:JSON.stringify(message), credentials:'omit', redirect:'error', cache:'no-store', referrerPolicy:'no-referrer', signal:controller.signal});
+    if (!response.ok || response.redirected) throw new Error('response');
+    const receivedSession = response.headers.get('mcp-session-id');
+    if (receivedSession !== null) {
+      if (!/^[\x21-\x7e]{1,256}$/.test(receivedSession) || (session && session !== receivedSession)) throw new Error('response');
+      session = receivedSession;
+    }
+    if (id === undefined) { if (response.body) await readLimited(response); return; }
+    const type = (response.headers.get('content-type') || '').toLowerCase();
+    if (type.includes('text/event-stream')) return readSseRpc(response, id);
+    return parseRpc(await readLimited(response), type, id);
+  }
+  try {
+    const init = await send('initialize', {protocolVersion:'2025-03-26', capabilities:{}, clientInfo:{name:'GW Assistant Connection Test', version:'1.0.0'}}, 1);
+    if (init.protocolVersion !== '2025-03-26' && init.protocolVersion !== '2024-11-05') throw new Error('response');
+    version = init.protocolVersion;
+    await send('notifications/initialized');
+    const result = await send('tools/list', {}, 2);
+    if (!Array.isArray(result.tools) || result.tools.length > LIMITS.tools || result.nextCursor != null) throw new Error('response');
+    return result.tools.map(tool => {
+      if (!tool || typeof tool.name !== 'string' || !tool.name || tool.name.length > LIMITS.text || (tool.description !== undefined && (typeof tool.description !== 'string' || tool.description.length > LIMITS.text))) throw new Error('response');
+      return {name:tool.name, description:tool.description || ''};
+    });
+  } finally { clearTimeout(timer); }
+}
+export function setupUI(doc, extension, run = testConnection) {
+  const input = doc.getElementById('endpoint'), button = doc.getElementById('connect'), status = doc.getElementById('status'), list = doc.getElementById('tools');
+  button.addEventListener('click', () => {
+    let endpoint;
+    try { endpoint = validateEndpoint(input.value); } catch { list.replaceChildren(); status.textContent = '공개 HTTPS 주소를 확인해 주세요. 사용자정보, 쿼리, fragment, IP 주소 및 localhost는 사용할 수 없습니다.'; return; }
+    button.disabled = true; list.replaceChildren(); status.textContent = '호스트 권한을 요청하는 중입니다.';
+    // Must be invoked directly during the user's click, before any await.
+    let permission;
+    try { permission = extension.permissions.request({origins:[endpoint.permission]}); }
+    catch { button.disabled = false; status.textContent = '권한을 요청하지 못했습니다. 확장 프로그램 설정을 확인해 주세요.'; return; }
+    Promise.resolve(permission).then(async granted => {
+      if (!granted) { status.textContent = '호스트 접근 권한이 허용되지 않았습니다.'; return; }
+      status.textContent = '서버에 연결하는 중입니다.';
+      const tools = await run(endpoint.url);
+      for (const tool of tools) { const li = doc.createElement('li'); li.textContent = tool.name + (tool.description ? ' — ' + tool.description : ''); list.appendChild(li); }
+      status.textContent = '연결 성공. 도구 ' + tools.length + '개를 확인했습니다. 아래 설명은 신뢰할 수 없는 서버 제공 내용입니다.';
+    }).catch(() => { list.replaceChildren(); status.textContent = '연결에 실패했습니다. 서버 설정, 네트워크 또는 응답 형식을 확인해 주세요.'; }).finally(() => { button.disabled = false; });
+  });
+}
+export function setupSkillUI(doc) {
+  const file = doc.getElementById('skill-file'), button = doc.getElementById('review-skill'), status = doc.getElementById('skill-status');
+  button.addEventListener('click', async () => {
+    const f = file.files && file.files[0];
+    if (!f || f.name.toLowerCase() !== 'skill.md' || f.size > MAX_SKILL_BYTES) { status.textContent = '64KB 이하 SKILL.md 파일을 선택해 주세요.'; return; }
+    try {
+      const result = reviewSkill(await f.text(), '사용자가 선택한 파일');
+      if (!result.ok) { status.textContent = '지원하지 않는 서식이거나 파일이 올바르지 않습니다. 설치·실행하지 않았습니다.'; return; }
+      const labels = {'authority-or-priority': '권한·지시 변경', 'secret-exfiltration': '비밀정보 관련', 'script-or-command': '명령·스크립트'};
+      status.textContent = `이름: ${result.untrusted.name} · 경고: ${result.warnings.length ? result.warnings.map(w => labels[w]).join(', ') : '탐지된 항목 없음'}. 안전을 보장하지 않으며 설치·실행하지 않았습니다.`;
+    } catch { status.textContent = '파일을 읽지 못했습니다. 설치·실행하지 않았습니다.'; }
+  });
+}
+if (typeof document !== 'undefined' && typeof chrome !== 'undefined' && globalThis.location?.protocol === 'chrome-extension:') { setupUI(document, chrome); setupSkillUI(document); }
