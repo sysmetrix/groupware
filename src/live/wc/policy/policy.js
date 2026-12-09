@@ -197,7 +197,7 @@
       const parts = await Promise.all(topic.words.map(w => polAsmFeed(kind, w, keys.assembly))), bad = parts.find(x => !x.ok);
       return bad || {ok: true, capped: parts.some(x => x.capped), rows: R.policyMerge(parts.map(x => x.rows))};
     }, kind === 'notice' ? 3600_000 : POL_TTL));
-    if (keys.dataGo) jobs.push(() => polLoadOne('benefit:' + polCk(topic), topic.words.concat(topic.news || []).join(',') + '|b1', force, () => polBenefitFeed(topic, keys.dataGo), POL_TTL));
+    if (keys.dataGo) jobs.push(() => polLoadOne('benefit:' + polCk(topic), topic.words.concat(topic.news || []).join(',') + '|b2', force, () => polBenefitFeed(topic, keys.dataGo), POL_TTL));
     if (keys.dataGo) jobs.push(() => polLoadOne('govall', 'f2', force, () => polGovAll(keys.dataGo), 3600_000));
     if (keys.dataGo) {
       jobs.push(() => polLoadOne('law:' + polCk(topic), topic.words.join(','), force, async () => {

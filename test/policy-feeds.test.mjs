@@ -108,3 +108,8 @@ test('정부24 공공서비스 범위: 부천시 출연기관(재단)도 부천�
   const rows = [{id: 'f1', name: '청소년 상담', sum: '청소년', org: '(재)부천시여성청소년재단', orgType: '지방출자_출연기관', date: '20260101'}, {id: 'f2', name: '청소년 상담', sum: '청소년', org: '(재)안양시청소년재단', orgType: '지방출자_출연기관', date: '20261201'}, {id: 'c1', name: '청소년', sum: '', org: '여가부', orgType: '중앙행정기관', date: '20261201'}];
   assert.deepEqual(policyBenefitScope(rows, ['청소년']).map(r => r.id), ['f1', 'c1']);
 });
+
+test('정부24 지원유형의 || 구분은 가운뎃점으로', () => {
+  const r = policyBenefitParse({data: [{'서비스ID': 'z1', '서비스명': '청소년 상담', '소관기관명': '여가부', '지원유형': '기타||서비스(의료)||현물', '신청기한': '상시신청'}]});
+  assert.equal(r.rows[0].sub, '여가부 · 기타·서비스(의료)·현물 · 상시신청');
+});

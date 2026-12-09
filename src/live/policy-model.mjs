@@ -381,7 +381,7 @@ export function policyBenefitParse(body) {
     const id = String(r['서비스ID'] || ''), name = clip(r['서비스명'], 90), org = clip(r['소관기관명'], 30), orgType = clip(r['소관기관유형'], 20);
     if (!id || !name) return null;
     const end = clip(r['신청기한'], 40);
-    return {id, name, org, orgType, sum: clip(String(r['지원대상'] || r['서비스목적요약'] || '').replace(/[○●ㆍ·▪■□◦]/g, ' '), 110), date: polDate8(String(r['수정일시'] || r['등록일시'] || '').replace(/\D/g, '').slice(0, 8)), sub: [org, clip(r['지원유형'], 20), end && end !== '상시신청' ? '신청 ' + end : end].filter(Boolean).join(' · '), url: polHttps(r['상세조회URL'], ['plus.gov.kr', 'www.gov.kr']) || polHttps(`https://www.gov.kr/portal/rcvfvrSvc/dtlEx/${encodeURIComponent(id)}`, ['www.gov.kr'])};
+    return {id, name, org, orgType, sum: clip(String(r['지원대상'] || r['서비스목적요약'] || '').replace(/[○●ㆍ·▪■□◦]/g, ' '), 110), date: polDate8(String(r['수정일시'] || r['등록일시'] || '').replace(/\D/g, '').slice(0, 8)), sub: [org, clip(String(r['지원유형'] || '').replace(/\s*\|\|\s*/g, '·'), 30), end && end !== '상시신청' ? '신청 ' + end : end].filter(Boolean).join(' · '), url: polHttps(r['상세조회URL'], ['plus.gov.kr', 'www.gov.kr']) || polHttps(`https://www.gov.kr/portal/rcvfvrSvc/dtlEx/${encodeURIComponent(id)}`, ['www.gov.kr'])};
   }).filter(Boolean);
   return {ok: true, total: Number(j.matchCount !== undefined ? j.matchCount : j.totalCount) || rows.length, rows};
 }
