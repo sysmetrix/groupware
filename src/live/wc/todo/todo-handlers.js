@@ -157,6 +157,7 @@
   };
   // 편집기의 선택 칸(반복 방식)과 찾기 입력
   function todoChange(t) {
+    if (/^tdeBulk(Due|Imp)$/.test(t.id || '')) { if (typeof todoBulkPreview === 'function') todoBulkPreview(); return; }
     if (t.id === 'tdeFiles') {
       if (TD.saving) return;
       TD.edAdd = Array.from(t.files || []); todoFilesSync(); TD.dirty = true;
@@ -182,7 +183,7 @@
   }
   function todoInput(t, composing = false) {
     if (t.id === 'tdQ') { if (!composing) { TD.q = t.value; todoRefreshList(); } return; }
-    if (t.id === 'tdeBulk') { if (typeof todoBulkPreview === 'function') todoBulkPreview(); return; }
+    if (/^tdeBulk/.test(t.id || '')) { if (typeof todoBulkPreview === 'function') todoBulkPreview(); return; }
     if (t.id === 'tdeRate') { const o = $('#tdeRateV'); if (o) o.textContent = t.value + '%'; }
     if (t.id === 'tdeHours') t.dataset.changed = '1';
     if (t.id === 'tdeMemo' && !composing && typeof todoMemoLinksRefresh === 'function') todoMemoLinksRefresh();

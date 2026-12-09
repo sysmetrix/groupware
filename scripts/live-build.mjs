@@ -53,7 +53,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1664KB(v1.104.1, 2026-12-09, 1662KB에서 상향: 설정 화면을 구역별 한 창·상태 메뉴·고급 접기로 재구성하며 설정 화면 CSS와 구역 전환 코드 예산을 약 0.35KB 넘었고, 올린 뒤 여유는 약 1.7KB).
 // 1674KB(v1.106.10, 2026-12-10, 1672KB에서 상향: 사용자 요청 '다가오는 일정·기한 표가 허접하다' - 날짜별 아젠다 목록(schedule/calendar.js)과 .ag-* CSS 약 +2.3KB로 예산을 약 0.3KB 넘었고, 올린 뒤 여유는 약 1.7KB).
 // 1702KB(v1.107.0, 2026-12-10, 1674KB에서 상향: 사용자 요청 '정책 동향·관련 뉴스·날씨를 홈에서' - 홈 카드 3개(policy/policy-home.js, outlook/outlook.js)·계산(outlook-model.mjs)·CSS 약 +25KB를 설명·주석을 뺀 뒤 배포 번들 1699KB로 맞췄고, 여유는 약 2.5KB).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1702 * 1024;
+// 1706KB(v1.107.1, 2026-12-10, 1702KB에서 상향: 사용자 요청 '할 일 여러 개 추가의 사용성과 디자인' - 읽은 결과 미리보기·줄 빼기·기본 기한/중요도·지난 날짜 표시(todo/todo-views.js)와 CSS 약 +4KB로 예산을 약 0.8KB 넘었고, 올린 뒤 여유는 약 3KB).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1706 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";

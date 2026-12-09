@@ -92,6 +92,7 @@
     if (!typing && typeof gridKeyNav === 'function' && gridKeyNav(e, t)) return; // 근태·일정 달력 날짜 칸 방향키
     if (!typing && (e.key === 'Enter' || e.key === ' ') && t.dataset && t.dataset.act && t.tagName !== 'BUTTON' && t.tagName !== 'A' || (!typing && (e.key === 'Enter' || e.key === ' ') && t.tagName === 'A' && !t.href)) { e.preventDefault(); t.click(); return; }
     if (typing && t.id === 'chInput') { chatKey(e, t); return; } // AI 채팅 입력창: Enter 전송, Shift+Enter 줄바꿈, 위 화살표로 직전 질문
+    if (t.id === 'tdeBulk' && e.key === 'Enter' && (e.ctrlKey || e.metaKey) && typeof HOME_ACTS.tdBulkSave === 'function') { e.preventDefault(); const go = $('#tdBulkGo'); if (go && !go.disabled) HOME_ACTS.tdBulkSave(go); return; }
     if (typing) {
       if (e.key !== 'Enter') return;
       if (t.id === 'notificationsQuery') { e.preventDefault(); notificationsSearch(); return; }

@@ -249,6 +249,7 @@ test('v1.20 여러 개 추가: 글머리를 떼고 빈 줄을 건너뛰며 30줄
   assert.equal(r.rows[1].imp, '3'); assert.equal(r.rows[0].due, '2026-11-27');
   const many = T.tdParseBulk(Array.from({length: 33}, (_, i) => `일 ${i + 1}`).join('\n'), NOW);
   assert.equal(many.rows.length, 30); assert.equal(many.more, 3);
+  assert.deepEqual(r.rows.map(x => x.line), [0, 2, 3, 4, 5], '빈 줄을 건너뛰어도 행마다 원래 줄 번호를 남긴다');
 });
 
 test('v1.20 일정표: 기간 막대를 보이는 칸에 맞춰 자른다', () => {

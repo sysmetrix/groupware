@@ -174,14 +174,16 @@ export function tdParseQuick(text, now = new Date()) {
   if (m && m[1].trim().length >= 2) { const d = tdWordDue(m[2], now); if (d) { due = d; s = m[1].trim(); } }
   return {title: s, start, due, imp};
 }
-// 여러 줄을 한 번에: 글머리(-, •, ·, *, 1., 1), □, ☐, [ ])를 떼고 빈 줄은 건너뛴다. 30줄까지.
+// 여러 줄을 한 번에: 글머리(-, •, ·, *, 1., 1), □, ☐, [ ])를 떼고 빈 줄은 건너뛴다. 30줄까지. 행마다 원래 줄 번호(line, 0부터)를 남겨 미리보기에서 그 줄을 뺄 수 있게 한다.
 export function tdParseBulk(text, now = new Date()) {
   const rows = [];
-  for (const raw of String(text || '').replace(/\r\n/g, '\n').split('\n')) {
+  const src = String(text || '').replace(/\r\n/g, '\n').split('\n');
+  for (let n = 0; n < src.length; n++) {
+    const raw = src[n];
     const line = raw.replace(/^\s*(?:[-•·*▪◦]|\d{1,3}[.)]|[□☐■]|\[\s?[xX ]?\s?\])\s*/, '').trim();
     if (!line) continue;
     const p = tdParseQuick(line, now);
-    if (p.title) rows.push({...p, title: p.title.slice(0, 100)});
+    if (p.title) rows.push({...p, title: p.title.slice(0, 100), line: n});
   }
   return {rows: rows.slice(0, 30), more: Math.max(0, rows.length - 30)};
 }

@@ -135,24 +135,36 @@ ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeR
   // ---------- 여러 개 추가(그룹웨어 '일괄등록'을 엑셀 없이) ----------
   function todoBulkOpen() {
     closeOverlay(); S.paletteOpen = true;
-    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-label="할 일 여러 개 추가" style="width:min(680px,94vw)"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 style="margin-top:0">할 일 여러 개 추가</h2>
-<p class="muted">한 줄에 하나씩 쓰거나 메모·메일에서 목록을 붙여 넣으세요. 글머리(-, •, 1.)는 떼고, 끝의 날짜('금요일', '11/28', '11/24~11/28')와 '!긴급'·'!즉시'·'!중요'를 읽습니다. 날짜가 없는 항목은 오늘 시작·종료합니다. 30줄까지.</p>
-<label for="tdeBulk" class="vh">할 일 목록</label><textarea class="inp td-bulk" id="tdeBulk" rows="8" placeholder="- 자문회의 자료 준비 금요일\n- 결과보고서 초안 11/24~11/28 !긴급\n- 다과 견적 받기"></textarea>
-<div id="tdBulkPrev" class="td-bulk-prev" aria-live="polite"></div>
-<div class="acts" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="closeOverlay">취소</button><button class="btn primary" data-act="tdBulkSave" id="tdBulkGo" disabled>추가</button></div></div></div>`;
+    const dueNow = (($('#tdQuickDue') || {}).value) || today(), impNow = (($('#tdQuickImp') || {}).value) || '0';
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg td-bulk-dlg" data-stop="1" role="dialog" aria-label="할 일 여러 개 추가"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
+<h2>할 일 여러 개 추가</h2>
+<p class="muted td-bulk-help">한 줄에 하나씩 쓰거나, 메모·메일의 목록을 붙여 넣으세요. 오른쪽에서 어떻게 읽었는지 바로 확인합니다.</p>
+<div class="td-bulk-grid">
+<div class="td-bulk-in"><div class="td-bulk-lh"><label for="tdeBulk">할 일 목록</label><span id="tdBulkCnt" class="muted">0/30줄</span></div>
+<textarea class="inp td-bulk" id="tdeBulk" rows="9" placeholder="자문회의 자료 준비 금요일&#10;결과보고서 초안 11/24~11/28 !긴급&#10;다과 견적 받기"></textarea>
+<div class="td-bulk-tips">줄 끝에 쓰면 자동으로 읽습니다 <code>금요일</code><code>11/28</code><code>11/24~11/28</code><code>!중요</code><code>!긴급</code><code>!즉시</code> 글머리(-, 1.)는 떼어 냅니다.</div>
+<div class="td-bulk-def"><b>쓰지 않은 줄은</b>${todoDateField('tdeBulkDue', dueNow, '기본 기한')}<label for="tdeBulkImp" class="vh">기본 중요도</label><select class="inp" id="tdeBulkImp" aria-label="기본 중요도">${R.TD_IMPS.slice().reverse().map(([v, n]) => `<option value="${v}"${v === impNow ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><span class="muted">로 추가</span></div></div>
+<div class="td-bulk-out"><div class="td-bulk-lh"><b>추가될 할 일</b><span id="tdBulkSum" class="muted"></span></div><div id="tdBulkPrev" class="td-bulk-prev" aria-live="polite"></div></div>
+</div>
+<div class="acts td-bulk-acts"><span class="muted">Ctrl+Enter로 바로 추가</span><span class="sp"></span><button class="btn" data-act="closeOverlay">취소</button><button class="btn primary" data-act="tdBulkSave" id="tdBulkGo" disabled>추가</button></div></div></div>`;
+    todoBulkPreview();
     setTimeout(() => $('#tdeBulk')?.focus(), 30);
   }
   function todoBulkPreview() {
     const box = $('#tdBulkPrev'), go = $('#tdBulkGo'); if (!box) return;
-    const parsed = R.tdParseBulk(($('#tdeBulk') || {}).value || '');
-    const rows = parsed.rows.map(r => ({...r, due: r.due || today(), start: r.start || r.due || today()})), more = parsed.more;
-    box.innerHTML = rows.length ? `<p class="muted">${rows.length}건을 그룹웨어 ToDo에 추가합니다${more ? ` (31줄째부터 ${more}건은 빠집니다)` : ''}.</p><ol>${rows.map(r => `<li>${r.imp !== '0' ? `<span class="td-imp-b td-imp-${esc(r.imp)}">${esc(R.tdImpLabel(r.imp))}</span>` : ''}${esc(r.title)}${r.due ? ` <span class="muted">· ${esc(r.start && r.start !== r.due ? todoMd(r.start) + '~' : '')}${esc(todoMd(r.due))}</span>` : ''}</li>`).join('')}</ol>` : '';
+    const {rows, more} = todoBulkRows();
+    const wd = iso => '일월화수목금토'[new Date(iso + 'T00:00:00Z').getUTCDay()] || '';
+    const when = r => (r.start !== r.due ? todoMd(r.start) + '~' : '') + todoMd(r.due) + ' (' + wd(r.due) + ')';
+    const row = (r, i) => `<li class="td-bp-row"><span class="td-bp-n">${i + 1}</span><div class="td-bp-m"><span class="td-bp-t">${esc(r.title)}</span><span class="td-bp-s">${r.imp !== '0' ? `<span class="td-imp-b td-imp-${esc(r.imp)}">${esc(R.tdImpLabel(r.imp))}</span>` : ''}<span class="td-bp-d${r.own ? '' : ' def'}">${esc(when(r))}${r.own ? '' : ' · 기본'}</span>${r.due < today() ? '<span class="td-bp-past">지난 날짜</span>' : ''}</span></div><button type="button" class="btn icon ghost sm td-bp-x" data-act="tdBulkDrop" data-v="${+r.line}" aria-label="${esc(r.title)} 빼기" title="이 줄 빼기">${ic('x')}</button></li>`;
+    box.innerHTML = rows.length ? `<ol class="td-bp">${rows.map(row).join('')}</ol>${more ? `<p class="td-bp-warn">31번째 줄부터 ${more}건은 한 번에 추가되지 않습니다. 나눠서 추가하세요.</p>` : ''}` : '<div class="td-bp-empty"><b>아직 읽은 줄이 없습니다</b><span>왼쪽에 쓰거나 붙여 넣으면 여기에 한 건씩 나타납니다.</span></div>';
+    const cnt = $('#tdBulkCnt'), sum = $('#tdBulkSum');
+    if (cnt) cnt.textContent = `${rows.length + more}/30줄`;
+    if (sum) sum.textContent = rows.length ? `${rows.length}건` : '';
     if (go) { go.disabled = !rows.length; go.textContent = rows.length ? `${rows.length}건 추가` : '추가'; }
   }
   async function todoBulkSave(el) {
     if (TD.bulkBusy) return;
-    const {rows: parsedRows} = R.tdParseBulk(($('#tdeBulk') || {}).value || '');
-    const rows = parsedRows.map(r => ({...r, due: r.due || today(), start: r.start || r.due || today()}));
+    const rows = todoBulkRows().rows;
     if (!rows.length) return;
     if (!todoGwOk()) { toast('그룹웨어 ToDo에 연결하지 못했습니다. 그룹웨어를 새로고침한 뒤 다시 시도하세요.'); return; }
     TD.bulkBusy = true; if (el) { el.disabled = true; el.innerHTML = '<span class="spin"></span> 저장 중…'; }
@@ -178,6 +190,13 @@ ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeR
     toast(unkNote ? `${ok}건 추가 완료 · ${unkNote}` : `그룹웨어 ToDo에 ${ok}건을 추가했습니다.`);
   }
 
+  // 줄을 읽은 결과에 '쓰지 않은 줄' 기본 기한·중요도를 채운다(own: 줄에 직접 쓴 날짜). 미리보기와 저장이 같은 계산을 쓴다.
+  function todoBulkRows() {
+    const dv = (($('#tdeBulkDue') || {}).value) || '', df = {due: /^\d{4}-\d{2}-\d{2}$/.test(dv) ? dv : today(), imp: (($('#tdeBulkImp') || {}).value) || '0'};
+    const p = R.tdParseBulk((($('#tdeBulk') || {}).value) || '');
+    return {more: p.more || 0, rows: p.rows.map(r => { const due = r.due || df.due; return {...r, own: !!r.due, due, start: r.start || due, imp: r.imp && r.imp !== '0' ? r.imp : df.imp}; })};
+  }
+
   // ---------- 처리기 ----------
   HOME_ACTS.tdView = (el, v) => { if (typeof todoCanChangeView === 'function' && !todoCanChangeView()) return; if (!TODO_VIEWS.some(x => x[0] === v)) return; TD.view = v; S.multi?.clear(); todoPrefsSave(); renderMain(); root.querySelector(`[data-act="tdView"][data-v="${v}"]`)?.focus(); };
   HOME_ACTS.tdTl = (el, v) => { const n = Number(v) || 0; TD.tlFrom = n ? todoAddDays(TD.tlFrom || todoMonday(today()), n) : ''; todoRefreshList(); root.querySelector(`[data-act=tdTl][data-v="${n}"]`)?.focus(); };
@@ -186,6 +205,8 @@ ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeR
   HOME_ACTS.tdCopyLink = el => { const u = GW.todoLink ? GW.todoLink(el.dataset.id) : ''; if (!u) return; if (typeof copyText === 'function') copyText(u); else { try { navigator.clipboard.writeText(u); toast('링크를 복사했습니다.'); } catch { toast(u); } } };
   HOME_ACTS.tdBulk = () => todoBulkOpen();
   HOME_ACTS.tdBulkSave = el => todoBulkSave(el);
+  // 미리보기에서 ✕: 그 줄을 입력칸에서 지운다
+  HOME_ACTS.tdBulkDrop = (el, v) => { const ta = $('#tdeBulk'); if (!ta) return; const n = Number(v); ta.value = ta.value.replace(/\r\n/g, '\n').split('\n').filter((_, i) => i !== n).join('\n'); todoBulkPreview(); ta.focus(); };
 
   // ---------- 퇴근 전 마무리·예전 할 일 옮기기 (todo/todo.js에서 옮김) ----------
   // 퇴근 전 마무리 창: 오늘까지인데 끝내지 않은 일을 끝냄·다음 평일로·날짜 지정으로 정리
