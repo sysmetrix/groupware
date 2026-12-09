@@ -117,7 +117,10 @@
   }
   async function openMenu(which, anchor) {
     if (S.menuOpen === which) { closeOverlay(); return; }
-    lastOverlayFocus = anchor || root.activeElement;
+    // 메뉴 안에서 다시 여는 경우(글자 크기·화면 모드)는 처음 눌렀던 단추를 기억해 둔다. 안의 항목은 곧 사라지기 때문이다.
+    const inMenu = !anchor && root.activeElement && root.activeElement.closest && root.activeElement.closest('#overlay');
+    const keepAct = inMenu ? root.activeElement.dataset && root.activeElement.dataset.act : '';
+    if (!inMenu) lastOverlayFocus = anchor || root.activeElement;
     S.menuOpen = which; S.paletteOpen = false; S.helpOpen = false;
     if (which === 'new') {
       const action = (type, label, desc, icon, extra = '') => `<button type="button" class="new-action" role="menuitem" data-act="${type}" ${extra}><span class="new-icon">${ic(icon)}</span><span class="new-copy"><b>${label}</b><small>${desc}</small></span></button>`;
@@ -132,7 +135,6 @@
         ${action('quickAtt','시간외·휴일근무','신청 일시와 사유 준비','clock','data-t="overtime"')}
         ${action('goResource','자원 예약','공용차량·회의실 현황 확인','car')}
         <div class="new-section">기타</div>
-        ${action('openCmd','AI 업무 지시','질문·조회·기안 준비 시키기','star')}
         ${action('openRec','기록기','자주 하는 화면 작업 기록','play')}
         ${action('openUrl','전자결재 전체 양식','양식함에서 직접 선택','doc', 'data-url="'+esc(GW.links.route(GW.routes.draft))+'" data-title="결재작성"')}
         ${action('openUrl','새 메일 쓰기','메일 작성 화면 열기','mail', 'data-url="'+esc(GW.links.compose('plain'))+'" data-title="새 메일 쓰기"')}
@@ -164,6 +166,12 @@
       setTimeout(() => { if (S.menuOpen === 'bell') ($('#overlay .ntf-pop .ntf-pi') || $('#overlay .ntf-pop button'))?.focus(); }, 0);
     }
     $('#overlay').querySelectorAll('.mi[data-act]').forEach(el => { if (!el.hasAttribute('role')) el.setAttribute('role', 'button'); el.tabIndex = 0; });
+    // v1.106.7: 새로 만들기·더 보기도 알림처럼 열면 첫 항목으로 초점이 가고(방향키로 이동, timers-keys), 단추에 열림 상태를 알린다.
+    if (which === 'new' || which === 'view') {
+      root.querySelector(which === 'new' ? 'header [data-act=menuNew]' : 'header [data-act=menuView]')?.setAttribute('aria-expanded', 'true');
+      const items = [...root.querySelectorAll('#overlay .menu [role=menuitem]')];
+      (items.find(e => keepAct && e.dataset.act === keepAct) || items[0])?.focus({preventScroll: true});
+    }
   }
   function askConfirm(title, message, okLabel = '확인', danger = false) {
     return new Promise(res => {
@@ -186,7 +194,7 @@
     return askConfirm(title, message, okLabel, danger);
   }
   function closeOverlay() {
-    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false');
+    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false'); root.querySelectorAll('header [data-act=menuNew], header [data-act=menuView]').forEach(b => b.setAttribute('aria-expanded', 'false'));
     if (lastOverlayFocus && lastOverlayFocus.isConnected && typeof lastOverlayFocus.focus === 'function') { try { lastOverlayFocus.focus(); } catch {} }
     lastOverlayFocus = null;
   }
