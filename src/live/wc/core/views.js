@@ -29,6 +29,45 @@
       for (const t of tabs) t.tabIndex = t === first ? 0 : -1;
     }
   }
+  // v1.106.6 키보드 사용: 날짜 격자(근태·일정 달력)는 탭 정지점이 한 칸이고 방향키로 옮긴다(core/events.js). 고른 날, 없으면 오늘, 없으면 첫 날이 정지점이다.
+  const gridStop = c => (c.hasAttribute('tabindex') ? c : c.querySelector('.dn button'));
+  function normalizeGrids(el) {
+    for (const grid of el.querySelectorAll('.att, .cal')) {
+      const cells = [...grid.querySelectorAll(':scope > .c[data-v]')].filter(c => /^\d{8}$/.test(c.dataset.v) && gridStop(c));
+      const first = cells.find(c => c.matches('.sel, .picked')) || cells.find(c => c.matches('.today')) || cells[0];
+      for (const c of cells) gridStop(c).tabIndex = c === first ? 0 : -1;
+    }
+  }
+  // 방향키: 좌우 하루, 위아래 한 주, Home·End는 그 달의 처음·끝. 처리했으면 true(handleKey가 호출한다).
+  function gridKeyNav(e, t) {
+    const gc = t.closest && t.closest('.att > .c[data-v], .cal > .c[data-v]');
+    if (!gc || !/^\d{8}$/.test(gc.dataset.v) || gridStop(gc) !== t || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return false;
+    e.preventDefault();
+    const cells = [...gc.parentElement.querySelectorAll(':scope > .c[data-v]')].filter(c => /^\d{8}$/.test(c.dataset.v) && gridStop(c)), v = gc.dataset.v;
+    let to = e.key === 'Home' ? cells[0] : e.key === 'End' ? cells[cells.length - 1] : null;
+    if (!to) {
+      const d = new Date(Date.UTC(+v.slice(0, 4), +v.slice(4, 6) - 1, +v.slice(6, 8) + {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[e.key]));
+      const k = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+      to = cells.find(c => c.dataset.v === k);
+    }
+    if (to && to !== gc) { gridStop(gc).tabIndex = -1; const s = gridStop(to); s.tabIndex = 0; s.focus(); }
+    return true;
+  }
+  // 다시 그린 뒤에도 키보드 초점을 같은 단추에 둔다(필터 칩·월 이동·날짜 칸·선택 상자). 탭은 renderMain에서 따로 되돌린다.
+  const focusSig = e => Object.entries(e.dataset).map(([k, v]) => k + '=' + v).join('|');
+  const focusLabel = e => e.getAttribute('aria-label') || e.textContent.trim().slice(0, 40);
+  function focusKeep(el) {
+    const f = root.activeElement;
+    if (!f || !el.contains(f) || f.closest('[role=tab]') || !f.dataset || !f.dataset.act) return null;
+    const ok = f.tagName === 'BUTTON' || f.tagName === 'A' || f.getAttribute('role') === 'button' || (f.tagName === 'INPUT' && /^(checkbox|radio)$/.test(f.type));
+    return ok ? {sig: focusSig(f), label: focusLabel(f), tag: f.tagName} : null;
+  }
+  function focusBack(el, k) {
+    if (!k || (root.activeElement && el.contains(root.activeElement))) return;
+    const same = [...el.querySelectorAll('[data-act]')].filter(e => e.tagName === k.tag && focusSig(e) === k.sig);
+    const act = (k.sig.match(/^act=([^|]*)/) || [])[1], alt = () => [...el.querySelectorAll('[data-act]')].filter(e => e.tagName === k.tag && e.dataset.act === act && focusLabel(e) === k.label); // 값이 바뀐 같은 단추(이전·다음 달)
+    (same.find(e => focusLabel(e) === k.label) || same[0] || alt()[0])?.focus({preventScroll: true});
+  }
   function viewTabs() {
     const tab = (id, label, n) => `<button role="tab" aria-selected="${S.view === id}" class="${S.view === id ? 'on' : ''}" data-act="view" data-v="${id}">${label}${n ? `<span class="c">${n}</span>` : ''}</button>`;
     // 같은 탭 안에서 출처만 바꾸는 화면(할 일의 개인 ToDo, 달력의 구글 캘린더)은 탭을 나누지 않고 하나의 탭을 고른 것으로 본다.
@@ -225,16 +264,19 @@
     const scroll = el.scrollTop;
     if (S.view === 'home' && typeof homePartialRefresh === 'function' && homePartialRefresh()) return; // 홈이 이미 그려져 있으면 입력창을 건드리지 않고 요약만 갱신
     const fn = {notifications: vNotifications, people: vPeople, docs: vDocs, home: vHome, today: vToday, overview: vOverview, approval: vApproval, mail: vMail, search: vSearch, board: vBoard, mytodo: vMyTodo, calendar: vCalendar, gcal: vGcal, gsync: vGsync, budget: vBudget, attendance: vAttendance, resource: vResource, report: vReport, settings: vSettings, policy: typeof vPolicy === 'function' ? vPolicy : vToday}[S.view] || vToday;
+    const keptFocus = focusKeep(el);
     const focusedTab = root.activeElement?.closest('[role=tab]');
     const tabGroup = focusedTab?.closest('[role=tablist]');
     const tabGroupIndex = [...el.querySelectorAll('[role=tablist]')].indexOf(tabGroup);
     el.innerHTML = fn();
     { const vt = viewTabs(); if (vt) { const ph = el.querySelector(':scope > .pgh'); if (ph) ph.insertAdjacentHTML('afterend', vt); else el.insertAdjacentHTML('afterbegin', vt); } }
     normalizeTabs(el);
+    normalizeGrids(el);
     if (tabGroupIndex >= 0) {
       const tabs = el.querySelectorAll('[role=tablist]')[tabGroupIndex]?.querySelectorAll('[role=tab]');
       if (tabs) ([...tabs].find(t => t.dataset.act === focusedTab.dataset.act && t.dataset.v === focusedTab.dataset.v && t.tabIndex === 0) || [...tabs].find(t => t.tabIndex === 0))?.focus({preventScroll: true});
     }
+    focusBack(el, keptFocus);
     el.scrollTop = scroll;
     if (S.view === 'notifications' && NTF.items === null && !NTF.loading && !NTF.error) { loadNotifications(); return; }
     if (S.view === 'report') renderBriefFrame();
