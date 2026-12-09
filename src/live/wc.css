@@ -84,7 +84,7 @@ th{position:sticky;top:0;z-index:1}
 tr.click{cursor:pointer}
 .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.nowrap{white-space:nowrap}
 .lv-관 td,.lv-항 td{font-weight:700}.lv-목 td:first-child{padding-left:26px}.lv-세 td:first-child{padding-left:40px}
-.rate{margin-top:4px;position:relative}.rate i{display:block;height:100%;background:var(--accent)}.rate i.low{background:#d98200}.rate i.over{background:var(--hi)}.rate b{position:absolute;top:-4px;width:2px;height:14px;background:var(--fg);opacity:.6}
+.rate{margin-top:4px;position:relative}.rate i{display:block;height:100%;background:var(--accent)}.rate i.over{background:var(--hi)}
 /* cards & charts */
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:16px}
 
@@ -365,13 +365,12 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .budget-bar-row:hover,.wc .budget-month:hover{background:var(--soft)}
 .wc .budget-bar-label{grid-column:1/-1;overflow-wrap:anywhere}
 .wc .budget-bar-track{position:relative;align-self:center;height:10px;background:var(--soft);border:1px solid var(--line2);border-radius:6px}
-.wc .budget-bar-fill{display:block;height:100%;background:var(--accent);border-radius:6px}.wc .budget-bar-fill.over{background:var(--hi)}.wc .budget-bar-fill.low{background:var(--md)}
-.wc .budget-bar-marker{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--fg)}
+.wc .budget-bar-fill{display:block;height:100%;background:var(--accent);border-radius:6px}.wc .budget-bar-fill.over{background:var(--hi)}
 .wc .budget-bar-rate{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.wc .budget-bar-amount{grid-column:1/-1;color:var(--muted);font-size:12px}
 .wc .budget-months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px;min-width:0}
 .wc .budget-month{min-width:0;border:0;border-radius:5px;background:transparent;color:var(--fg);font:inherit;font-size:12px;text-align:center;padding:4px 0;cursor:pointer}
 .wc .budget-month[aria-pressed=true] .budget-month-bar{background:var(--hi)}.wc .budget-month.failed{cursor:default;color:var(--muted)}
-.wc .budget-month-plot{display:flex;align-items:end;justify-content:center;height:105px;border-bottom:1px solid var(--line2)}.wc .budget-month-bar{width:65%;min-width:4px;background:var(--accent);border-radius:3px 3px 0 0}.wc .budget-month-value{display:none}
+.wc .budget-month-plot{position:relative;display:flex;align-items:end;justify-content:center;height:105px;border-bottom:1px solid var(--line2)}.wc .budget-month-bar{width:65%;min-width:4px;background:var(--accent);border-radius:3px 3px 0 0}.wc .budget-month-value{display:none}
 .wc .budget-chart :is(button,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:700px){.wc .budget-cards{grid-template-columns:minmax(0,1fr)}.wc .budget-months{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:12px}.wc .budget-month-plot{height:75px}}
 /* Keyboard navigation and readable status contrast */
@@ -2698,3 +2697,4 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .td-fx-ed{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.8fr);gap:8px;align-items:center;padding-left:28px}.wc .td-fx-ed .inp{height:34px;font-size:13px;min-width:0}
 .wc .td-fx-to{padding-left:28px;font-size:13px;overflow-wrap:anywhere}.wc .td-fx-to b{font-weight:700}
 @container (max-width:760px){.wc .td-fx-ed{grid-template-columns:minmax(0,1fr)}}
+.wc .budget-month-prev{position:absolute;left:12%;right:12%;height:0;border-top:2px dashed var(--muted);pointer-events:none}
