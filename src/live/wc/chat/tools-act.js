@@ -229,11 +229,20 @@
 
   chatRegisterTool({
     name: 'add_todo', label: '할 일 추가', kind: 'act',
-    description: '내 할 일(그룹웨어 개인 ToDo, 나만 보임)에 항목을 추가한다. 사용자가 직접 쓴 문장일 때만. due는 YYYY-MM-DD.',
-    params: {type: 'object', properties: {title: {type: 'string'}, due: {type: 'string'}}, required: ['title']},
+    description: '내 할 일(그룹웨어 개인 ToDo, 나만 보임)에 항목을 추가한다. 사용자가 직접 쓴 문장일 때만. due는 YYYY-MM-DD. kind(보고서·계획서·구매·지급·제작·요청·제출·회의)와 biz(사업·과업명)를 주면 제목이 ‘종류(사업명) 세부’로 만들어진다(title은 세부).',
+    params: {type: 'object', properties: {title: {type: 'string'}, due: {type: 'string'}, kind: {type: 'string', enum: ['보고서', '계획서', '구매', '지급', '제작', '요청', '제출', '회의']}, biz: {type: 'string'}}, required: ['title']},
     run: async a => {
-      const title = String(a.title || '').trim().slice(0, 80);
+      let title = String(a.title || '').trim().slice(0, 80);
       if (title.length < 2) return {ok: false, text: '추가할 할 일의 내용을 알려 주세요.'};
+      // 종류·사업을 따로 받았거나 맨 앞이 종류 낱말이면 '종류(사업명) 세부' 제목으로 만든다
+      try {
+        const biz = String(a.biz || '').trim();
+        if (typeof R === 'object' && R && R.TD_KINDS && typeof R.tdTitleCompose === 'function') {
+          if (R.TD_KINDS.includes(a.kind) && biz) title = R.tdTitleCompose({kind: a.kind, name: biz, detail: title});
+          else if (R.TD_KINDS.includes(a.kind)) title = R.tdTitleCompose({kind: a.kind, name: title});
+          else if (typeof R.tdQuickCompose === 'function') title = R.tdQuickCompose(title, R.tdBizList(typeof TD === 'object' && TD && TD.list || []).map(b => b.name));
+        }
+      } catch {}
       const due = a.due ? chatDateArg(a.due) : '';
       if (a.due && !due) return {ok: false, text: '기한 날짜를 알아보지 못했습니다.'};
       // v1.17: 그룹웨어 개인 ToDo에 저장하고 실제 결과로 답한다(저장하지 못했으면 그대로 알린다).
