@@ -17,7 +17,7 @@ test('묶음 A: 사용법·코치마크·설치 문구가 현재 공간 구조(�
   assert.doesNotMatch(overlays, /add\('AI 도우미'/);
   assert.doesNotMatch(overlays, /action\('openAi','AI 도우미'/);
   assert.match(overlays, /add\('AI 연결 설정'/);
-  assert.match(overlays, /action\('openCmd','AI 업무 지시'/);
+  assert.doesNotMatch(overlays, /action\('openCmd','AI 업무 지시'/); // v1.106.7: 머리줄의 AI 지시와 겹쳐 새로 만들기 메뉴에서 뺐다
 
   assert.doesNotMatch(settings, /화면 위 가운데 "GW 비서" 버튼/);
   assert.match(settings, /화면 오른쪽 아래 "GW 비서" 버튼/);
