@@ -264,6 +264,7 @@ export const POLICY_FEEDS = {
   petition: {label: '청원', code: 'nvqbafvaajdiqhehi', key: 'asm', hint: '국회에 계류 중인 청원'},
   report: {label: '연구보고서', code: 'nxlcxbbkapsrjayur', key: 'asm', hint: '국회입법조사처 이슈와 논점'},
   gov: {label: '정부 발표', key: 'dataGo', hint: '정책브리핑 정책뉴스(최근 30일)'},
+  benefit: {label: '지원 서비스', key: 'dataGo', hint: '정부24 공공서비스(혜택) 중 서비스 이름에 주제 낱말이 든 것(청년·청소년 지원, 신청 방법 포함)'},
   survey: {label: '조사 문항', key: 'dataGo', hint: '청소년정책연구원 아동·청소년·청년 조사 문항 검색(패널·실태조사 7종)'},
 };
 const polHttps = (u, hosts) => { try { const x = new URL(String(u || '').replace(/^http:\/\//i, 'https://')); return x.protocol === 'https:' && hosts.includes(x.hostname) ? x.href : ''; } catch { return ''; } };
@@ -310,6 +311,7 @@ export function policyDday(due8, today8) {
 // 입법예고는 마감 임박(가까운 마감) 순, 다른 피드는 최신 순. 마감이 지난 입법예고는 뺀다.
 export function policyFeedSort(kind, rows, today8) {
   const list = (rows || []).slice();
+  if (kind === 'benefit') return list.sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9) || (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
   if (kind === 'notice') return list.filter(r => r.due && policyDday(r.due, today8) >= 0).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
   return list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
 }
@@ -363,4 +365,34 @@ export function policySurveyParse(body) {
   }).filter(Boolean);
   const seen = new Set();
   return {ok: true, total: Number(b.totalCount) || rows.length, rows: rows.filter(r => (seen.has(r.id) ? false : seen.add(r.id))).sort((a, c) => c.year - a.year || a.name.localeCompare(c.name))};
+}
+// 정부24 공공서비스(혜택) 목록(공공데이터포털 15113968, api.odcloud.kr/api/gov24/v3/serviceList) → {ok, total, rows}.
+// 오류는 {code, msg} 모양이다(-4 등록되지 않은 인증키, -401 권한 없음). 상세 주소는 정부24(www.gov.kr) 것만 남긴다.
+export function policyBenefitParse(body) {
+  const j = body && typeof body === 'object' ? body : null;
+  if (!j) return {ok: false, total: 0, rows: [], msg: '공공서비스 자료를 읽지 못했습니다.'};
+  if (j.code !== undefined && !Array.isArray(j.data)) {
+    const m = String(j.msg || '');
+    return {ok: false, total: 0, rows: [], msg: /등록되지 않은|인증키|권한|-4$|^-4|-401/.test(m + String(j.code)) ? "이 자료의 활용신청이 필요합니다(공공데이터포털 '활용신청', 자동 승인)." : m || `결과 코드 ${j.code}`};
+  }
+  if (!Array.isArray(j.data)) return {ok: false, total: 0, rows: [], msg: '공공서비스 자료를 읽지 못했습니다.'};
+  const clip = (s, n) => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  const rows = j.data.map(r => {
+    const id = String(r['서비스ID'] || ''), name = clip(r['서비스명'], 90), org = clip(r['소관기관명'], 30), orgType = clip(r['소관기관유형'], 20);
+    if (!id || !name) return null;
+    const end = clip(r['신청기한'], 40);
+    return {id, name, org, orgType, sum: clip(String(r['지원대상'] || r['서비스목적요약'] || '').replace(/[○●ㆍ·▪■□◦]/g, ' '), 110), date: polDate8(String(r['수정일시'] || r['등록일시'] || '').replace(/\D/g, '').slice(0, 8)), sub: [org, clip(r['지원유형'], 20), end && end !== '상시신청' ? '신청 ' + end : end].filter(Boolean).join(' · '), url: polHttps(r['상세조회URL'], ['plus.gov.kr', 'www.gov.kr']) || polHttps(`https://www.gov.kr/portal/rcvfvrSvc/dtlEx/${encodeURIComponent(id)}`, ['www.gov.kr'])};
+  }).filter(Boolean);
+  return {ok: true, total: Number(j.matchCount !== undefined ? j.matchCount : j.totalCount) || rows.length, rows};
+}
+
+// 정부24 공공서비스는 전국 지자체 것이 섞여 오므로 부천 재단에 쓸모 있는 범위만 남긴다: 중앙행정기관, 경기도, 부천시(region 앞글자, 기본 '경기도 부천시').
+// 순서는 부천시 → 경기도 → 중앙행정기관(rank 0·1·2), 같은 범위에서는 최근 수정 순. words 는 주제 낱말: 이름·대상에 하나라도 들어야 한다(부천 전체 목록에서 걸러 올 때 쓴다).
+export function policyBenefitScope(rows, words, city = '부천시') {
+  const ws = (words || []).map(w => String(w).toLowerCase().replace(/\s+/g, '')).filter(Boolean);
+  const hit = r => !ws.length || ws.some(w => (r.name + (r.sum || '')).toLowerCase().replace(/\s+/g, '').includes(w));
+  const rank = r => (r.orgType === '시군구' && (r.org || '').endsWith(city) ? 0 : r.orgType === '광역시도' && r.org === '경기도' ? 1 : r.orgType === '중앙행정기관' ? 2 : -1);
+  const seen = new Set();
+  return (rows || []).map(r => ({...r, rank: rank(r)})).filter(r => r.rank >= 0 && hit(r) && !seen.has(r.id) && seen.add(r.id))
+    .sort((a, b) => a.rank - b.rank || (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
 }
