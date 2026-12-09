@@ -31,5 +31,21 @@
   check('3일 예보 보기', root.querySelectorAll('#hmWx .wx-days li').length === 3);
   $('#hmInfo [data-act="newsScope"][data-v="local"]').click();
   check('부천 소식으로 바꿔도 목록 유지', root.querySelectorAll('#hmInfo .nw-row').length > 0 && $('#hmInfo [data-act="newsScope"][data-v="local"]').getAttribute('aria-pressed') === 'true');
-  return {steps};
+  // v1.108 정책 피드: 홈 카드의 자료 종류와 정책 동향 화면의 새 탭
+  $('#hmInfo [data-act="hmPolSrc"][data-v="notice"]').click();
+  check('입법예고: D-일수가 마감 임박 순', root.querySelectorAll('#hmInfo .hmp-feed .hmp-row').length >= 3 && /^D-\d+$|오늘 마감/.test($('#hmInfo .hmp-feed .hmp-d').textContent.trim()));
+  const dd = [...root.querySelectorAll('#hmInfo .hmp-feed .hmp-d')].map(e => (/오늘/.test(e.textContent) ? 0 : +e.textContent.replace(/\D/g, '')));
+  check('입법예고 마감 순서 정렬', dd.every((v, i) => i === 0 || dd[i - 1] <= v));
+  $('#hmInfo [data-act="hmPolSrc"][data-v="gov"]').click();
+  check('정부 발표 목록', root.querySelectorAll('#hmInfo .hmp-feed .hmp-row, #hmInfo .hm-empty').length > 0 && $('#hmInfo [data-act="hmPolSrc"][data-v="gov"]').getAttribute('aria-pressed') === 'true');
+  $('#hmInfo [data-act="hmPolTopic"][data-v="ai"]').click();
+  check('AI·AX 주제 선택', $('#hmInfo .hm-pol .chip.on').textContent === 'AI·AX');
+  $('#hmInfo [data-act="hmPolOpen"][data-v="gov"]').click();
+  await waitFor('#pol-list');
+  check('전체 보기로 정책 동향 정부 발표 탭', $('[role="tab"][data-act="polTab"][aria-selected="true"]').textContent.startsWith('정부 발표'));
+  $('[data-act="polTab"][data-v="survey"]').click();
+  check('조사 문항 탭 검색칸', !!$('#polSv'));
+  $('[data-act="polSurveyGo"][data-v="우울"]').click();
+  await waitFor('#pol-list .pol-row');
+  check('조사 문항 결과', root.querySelectorAll('#pol-list .pol-row').length === 3 && /우울/.test($('#pol-list .pol-t').textContent));  return {steps};
 })();

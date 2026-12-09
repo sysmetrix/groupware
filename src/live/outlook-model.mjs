@@ -86,7 +86,7 @@ export function outlookPlaceName(j) {
 
 // 뉴스 검색어: 주제 낱말(최대 3개)을 OR 로 묶는다. region 이 있으면 지역 이름을 함께 넣는다(지역 소식). 최근 14일.
 export function outlookNewsQuery(words, region) {
-  const w = (words || []).map(x => String(x || '').replace(/[()"'<>&:]/g, ' ').trim()).filter(Boolean).slice(0, 3);
+  const w = (words || []).map(x => String(x || '').replace(/[()"'<>&:]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 3).map(x => (x.includes(' ') ? '"' + x + '"' : x));
   if (!w.length) return '';
   const core = w.length > 1 ? '(' + w.join(' OR ') + ')' : w[0];
   return region ? `${region} ${core} when:14d` : `${core} 정책 when:14d`;
