@@ -49,9 +49,8 @@ export function budgetProjectTotals(all = {}) {
 /** 질문 남은 말(예: "A201 야", "전략경영실운영")에서 사업 하나를 고른다. 낱말 하나가 사업 코드와 같거나 사업 이름 전체와 같을 때만. 여럿이면 null. */
 export function budgetPickProject(totals = [], query = '') {
   const n = s => String(s || '').replace(/\s+/g, '').toLowerCase();
-  const toks = String(query || '').split(/\s+/).map(n).filter(t => t.length >= 3);
-  const whole = n(query);
-  const hits = (Array.isArray(totals) ? totals : []).filter(x => !x.income && (toks.some(t => t === n(x.project) || t === n(x.name)) || (whole.length >= 4 && whole === n(x.name))));
+  const whole = n(query).replace(/(?:야|요)$/, '');
+  const hits = (Array.isArray(totals) ? totals : []).filter(x => !x.income && whole.length >= 3 && (whole === n(x.project) || whole === n(x.name)));
   return hits.length === 1 ? hits[0] : null;
 }
 /**
