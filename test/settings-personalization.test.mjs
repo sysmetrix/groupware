@@ -24,7 +24,8 @@ test('홈 구역: 알려진 id만, 중복 제거', () => {
   assert.deepEqual(homeHiddenCards({homeHide: ['budget', 'budget', 'x', 'chat']}), ['budget', 'chat']);
   assert.deepEqual(homeHiddenCards({}), []);
   assert.deepEqual(homeHiddenCards({homeHide: 'budget'}), []);
-  assert.equal(HOME_CARDS.length, 6);
+  assert.equal(HOME_CARDS.length, 9);
+  assert.ok(['weather', 'policy', 'news'].every(id => HOME_CARDS.some(c => c[0] === id)), '날씨·정책 동향·관련 뉴스는 끌 수 있는 홈 구역이다');
   assert.ok(!HOME_CARDS.some(c => ['first', 'core', 'next'].includes(c[0])), '먼저 할 일·오늘 현황은 끌 수 없다');
   assert.ok(HOME_START_VIEWS.includes('home') && HOME_START_VIEWS.includes('last'));
 });

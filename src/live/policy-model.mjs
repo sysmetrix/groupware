@@ -238,3 +238,20 @@ export function policyBriefText(o) {
   if (lines.length) lines.push(`(출처: 열린국회정보·법제처 국가법령정보·행정안전부 주민등록 인구, ${o.at || ''} 조회)`);
   return lines.join('\n');
 }
+
+// 홈 '정책 동향' 카드용 요약(v1.107). cache 는 화면이 받아 둔 법률안 묶음 {full, total, rows}. 계산만 하고 그리지 않는다.
+// 월별 막대는 12개월(이번 달 포함, 이번 달은 집계 중), 늘어남 판단은 지난달까지(partial). 키 없이 받은 자료(full=false)는 건수만 말한다.
+export function policyHomeSummary(cache, todayYmd8, popChange) {
+  if (!cache || !Array.isArray(cache.rows)) return null;
+  const t8 = polDate8(todayYmd8), ym = t8.slice(0, 6);
+  const full = !!cache.full;
+  const latest = cache.rows.filter(r => r && r.name).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 3);
+  const series = full ? policyMonthly(cache.rows, ym, 12) : [];
+  const rise = full ? policyRise(policyMonthly(cache.rows, ym, 13), {partial: true}) : null;
+  return {
+    total: Number(cache.total) || cache.rows.length, full, approx: !!cache.approx,
+    recent3: full ? policyRecentCount(cache.rows, t8, 91) : null,
+    series, ym, max: Math.max(1, ...series.map(x => x.n)), rise, latest,
+    pop: popChange && Number.isFinite(popChange.b) ? popChange : null,
+  };
+}

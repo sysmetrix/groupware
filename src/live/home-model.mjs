@@ -324,7 +324,7 @@ export function homeLeaveMonths(history = [], year = '', today = '') {
 // ---- v1.53.0 개인화: 시작 화면·홈 구성·근무시간 -------------------------------------------------
 export const HOME_START_VIEWS = ['home', 'today', 'calendar', 'attendance', 'budget', 'approval', 'last'];
 /** 홈에서 끌 수 있는 구역. 먼저 할 일과 오늘 현황은 홈의 뼈대라 끌 수 없다. */
-export const HOME_CARDS = [['signals', '챙겨 둘 것'], ['budget', '예산 집행률'], ['today', '오늘 일정 띠'], ['resources', '오늘 자원 예약'], ['leave', '잔여 연차'], ['chat', '비서에게 묻기']];
+export const HOME_CARDS = [['signals', '챙겨 둘 것'], ['budget', '예산 집행률'], ['today', '오늘 일정 띠'], ['resources', '오늘 자원 예약'], ['leave', '잔여 연차'], ['weather', '날씨'], ['policy', '정책 동향'], ['news', '관련 뉴스'], ['chat', '비서에게 묻기']];
 /** 근무시간 설정(HH:MM)을 검증해 돌려준다. 형식이 틀리거나 종료가 시작보다 이르면 기본 09:00~18:00. */
 export function homeWorkHours(st = {}) {
   const ok = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v), m = v => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));

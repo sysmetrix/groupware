@@ -173,6 +173,9 @@
     "open": {
       "owner": "core"
     },
+    "outlook": {
+      "owner": "outlook"
+    },
     "paletteOpen": {
       "owner": "core",
       "writers": [

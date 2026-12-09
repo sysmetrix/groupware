@@ -53,7 +53,7 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1664KB(v1.104.1, 2026-12-09, 1662KB에서 상향: 설정 화면을 구역별 한 창·상태 메뉴·고급 접기로 재구성하며 설정 화면 CSS와 구역 전환 코드 예산을 약 0.35KB 넘었고, 올린 뒤 여유는 약 1.7KB).
 // 1674KB(v1.106.10, 2026-12-10, 1672KB에서 상향: 사용자 요청 '다가오는 일정·기한 표가 허접하다' - 날짜별 아젠다 목록(schedule/calendar.js)과 .ag-* CSS 약 +2.3KB로 예산을 약 0.3KB 넘었고, 올린 뒤 여유는 약 1.7KB).
 export const MAX_SHIPPED_BUNDLE_BYTES = 1674 * 1024;
-export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
+export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
 const lf = s => s.replace(/\r\n?/g, '\n');
