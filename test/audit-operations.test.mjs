@@ -40,7 +40,8 @@ test('근태 달력은 여러 근태를 표시하고 관내출장을 마지막�
   const cell = html.match(/<div class="c [^\"]*" role="button"[^>]*data-v="20261201"[\s\S]*?<\/div><\/div>/)?.[0] || '';
   assert.match(cell, /class="att-cell-name">연장근무<\/span><span class="att-cell-time">18:00~21:00/);
   assert.match(cell, /연장근무[\s\S]*18:00~21:00[\s\S]*관내출장[\s\S]*09:30~17:00/);
-  assert.match(html, /신청 내용[\s\S]*관내출장 09:30~17:00 \/ 연장근무 18:00~21:00/);
+  assert.match(html, /class="att-day-preview"[\s\S]*att-preview-item[\s\S]*연장근무[\s\S]*18:00~21:00[\s\S]*관내출장[\s\S]*09:30~17:00[\s\S]*att-preview-foot[\s\S]*그룹웨어에서 이 날짜 근태신청/);
+  assert.equal((html.match(/data-act="quickAtt" data-t="leave"/g) || []).length, 2); // 상단 신청 준비 + 날짜 상세 한 곳(예전처럼 둘로 나뉘지 않는다)
   assert.match(html, /class="att-workspace"[\s\S]*class="att-calendar-pane"[\s\S]*class="att-day-preview"/);
   assert.match(html, /class="att-day-preview"[^>]*data-date="20261201"[\s\S]*연장근무/);
   assert.doesNotMatch(source('attendance/attendance'), /addEventListener\('pointerover'/);
