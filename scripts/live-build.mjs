@@ -648,6 +648,9 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
     // 구글 캘린더 대조(calendar.google.com 읽기 전용) 및 AI 도우미(generativelanguage.googleapis.com, api.openai.com, api.anthropic.com 중 연결한 곳, API 키를 서비스 워커에 격리).
     // gw.bwyf.or.kr: 확장 새로고침·업데이트 때 이미 열린 그룹웨어 탭에 새 다리(bridge.js)를 다시 넣기 위한 것(콘텐츠 스크립트와 같은 범위).
     permissions: ['scripting', 'storage'],
+    // MCP 연결 점검은 확장 전용 화면에서 사용자가 지정한 HTTPS 호스트만 선택적으로 승인한다.
+    optional_host_permissions: ['https://*/*'],
+    options_page: 'agent-hub.html',
     host_permissions: ['https://calendar.google.com/*', 'https://generativelanguage.googleapis.com/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*', 'https://gw.bwyf.or.kr/*'],
     background: {service_worker: 'background.js'},
     content_scripts: [
@@ -666,6 +669,8 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
     if (err) throw new Error(`${f} 문법 오류: ${err.message}`);
     await fs.writeFile(path.join(extDir, f), text.replace(/\r\n/g, '\n'));
   }
+  for (const f of ['agent-hub.html', 'agent-hub.js']) await fs.copyFile(path.join(root, 'src', 'live', 'ext', f), path.join(extDir, f));
+  await fs.copyFile(path.join(root, 'src', 'live', 'ext', 'skill-review.mjs'), path.join(extDir, 'skill-review.mjs'));
   await fs.writeFile(path.join(extDir, 'gw-live.js'), bundle);
 
   const guard = `if(location.origin!=='https://gw.bwyf.or.kr'){alert('그룹웨어(gw.bwyf.or.kr)에 로그인한 화면에서 눌러 주세요.');return;}`;

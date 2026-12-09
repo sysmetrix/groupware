@@ -21,9 +21,11 @@ test('start page ships the bookmark, the extension zip and a version file that m
     assert.ok(bundle.subarray(0, 120).toString().includes(`live bundle v${cur.version}`), 'auto-update reads the version from the banner');
     const zip = await fs.readFile(path.join(dir, 'pages', 'gw-bisu-extension.zip'));
     assert.equal(zip.readUInt32LE(0), 0x04034b50);
-    for (const n of ['manifest.json', 'mount.js', 'gw-live.js', 'policy.js']) assert.ok(zip.includes(Buffer.from(`gw-bisu-extension/${n}`)), n);
+    for (const n of ['manifest.json', 'mount.js', 'gw-live.js', 'policy.js', 'agent-hub.html', 'agent-hub.js', 'skill-review.mjs']) assert.ok(zip.includes(Buffer.from(`gw-bisu-extension/${n}`)), n);
     const html = await fs.readFile(path.join(dir, 'pages', 'index.html'), 'utf8');
     assert.match(html, /href="gw-bisu-extension\.zip" download/);
+    assert.match(html, /확장 프로그램 옵션/);
+    assert.match(html, /policy\.js/);
     assert.match(html, /href="javascript:/);
     assert.ok(html.includes(`v${cur.version}`));
   } finally { await fs.rm(dir, {recursive: true, force: true}); }
