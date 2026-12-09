@@ -386,12 +386,12 @@ export function policyBenefitParse(body) {
   return {ok: true, total: Number(j.matchCount !== undefined ? j.matchCount : j.totalCount) || rows.length, rows};
 }
 
-// 정부24 공공서비스는 전국 지자체 것이 섞여 오므로 부천 재단에 쓸모 있는 범위만 남긴다: 중앙행정기관, 경기도, 부천시(region 앞글자, 기본 '경기도 부천시').
+// 정부24 공공서비스는 전국 지자체 것이 섞여 오므로 부천 재단에 쓸모 있는 범위만 남긴다: 중앙행정기관, 경기도, 부천시(시 본청과 (재)부천시여성청소년재단 같은 부천시 출연기관).
 // 순서는 부천시 → 경기도 → 중앙행정기관(rank 0·1·2), 같은 범위에서는 최근 수정 순. words 는 주제 낱말: 이름·대상에 하나라도 들어야 한다(부천 전체 목록에서 걸러 올 때 쓴다).
 export function policyBenefitScope(rows, words, city = '부천시') {
   const ws = (words || []).map(w => String(w).toLowerCase().replace(/\s+/g, '')).filter(Boolean);
   const hit = r => !ws.length || ws.some(w => (r.name + (r.sum || '')).toLowerCase().replace(/\s+/g, '').includes(w));
-  const rank = r => (r.orgType === '시군구' && (r.org || '').endsWith(city) ? 0 : r.orgType === '광역시도' && r.org === '경기도' ? 1 : r.orgType === '중앙행정기관' ? 2 : -1);
+  const rank = r => ((r.orgType === '시군구' || r.orgType === '지방출자_출연기관') && (r.org || '').includes(city) ? 0 : r.orgType === '광역시도' && r.org === '경기도' ? 1 : r.orgType === '중앙행정기관' ? 2 : -1);
   const seen = new Set();
   return (rows || []).map(r => ({...r, rank: rank(r)})).filter(r => r.rank >= 0 && hit(r) && !seen.has(r.id) && seen.add(r.id))
     .sort((a, b) => a.rank - b.rank || (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
