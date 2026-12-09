@@ -28,7 +28,7 @@ async function load({connected = ['gemini', 'claude'], settings = {}, reply, sin
     aiRequest: async () => { throw new Error('모델 목록을 다시 묻지 않는다'); },
     logActionRecord: r => logs.push(r), logError() {}, $: () => null, esc: x => String(x ?? ''), ic: () => '', fetch: async () => { throw new Error('직접 호출 금지'); }};
   vm.createContext(ctx);
-  vm.runInContext(ui + '\n' + engine + '\n' + team + '\nthis.api={chatSend,chatState,chatRegisterTool,chatRunAi,teamWanted,teamTraceHtml,teamAreaCheck,teamAreaBtn,chatGeminiAny,teamDraftResult,teamDraftPlanReview};this.chatStop=chatStop;', ctx);
+  vm.runInContext(ui + '\n' + engine + '\n' + team + '\nthis.api={chatSend,chatState,chatRegisterTool,chatRunAi,teamWanted,teamTraceHtml,teamAreaCheck,teamAreaBtn,chatGeminiAny,teamDraftResult,teamDraftPlanReview,teamWorker};this.chatStop=chatStop;', ctx);
   const reg = (name, kind, out) => ctx.api.chatRegisterTool({name, label: name, kind, params: {type: 'object', properties: {}}, run: async a => { runs.push(name); return out; }});
   reg('get_leave_status', 'read', {ok: true, text: '연차 잔여 7일(화면 전용)'});
   reg('get_budget', 'read', {ok: true, text: '잔액 1,250,000원 · 집행률 42%', llm: '잔액 1,250,000원, 집행률 42%'});
@@ -50,6 +50,38 @@ const roleReply = (over = {}) => ({sys, user, body}) => {
 };
 const J = x => JSON.parse(JSON.stringify(x));
 const Q = '다음 주 출장 가기 전에 연차랑 예산 잔액 같이 점검해줘';
+
+test('팀: 같은 도구가 동시에 요청되면 진행 중인 결과를 공유하고 한 번만 실행한다', async () => {
+  const t = await load({reply: ({sys, body}) => /팀의 예산 담당/.test(sys) && !(body.contents || []).some(c => (c.parts || []).some(p => p.functionResponse)) ? call(['get_budget']) : txt('완료')});
+  let count = 0, release;
+  const gate = new Promise(resolve => { release = resolve; });
+  t.api.chatRegisterTool({name: 'get_budget', label: '예산', kind: 'read', params: {type: 'object', properties: {}}, run: async () => { count++; await gate; return {ok: true, text: '화면 결과', llm: '잔액 100원'}; }});
+  const run = {trace: {steps: []}, cfg: {maxCalls: 8, review: false}, calls: 0, connected: ['gemini'], ctl: new AbortController(), done: new Map(), stopped: () => false};
+  const ai = {tools: [], cards: []};
+  const a = t.api.teamWorker({agent: 'money', task: '예산 확인'}, '예산 확인', ai, run);
+  const b = t.api.teamWorker({agent: 'money', task: '예산 확인'}, '예산 확인', ai, run);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(count, 1, '첫 호출이 진행 중이어도 두 번째 호출을 실행하지 않는다');
+  release();
+  const [one, two] = await Promise.all([a, b]);
+  assert.equal(one.ok, true);
+  assert.equal(two.ok, true);
+  assert.equal(count, 1);
+});
+
+test('팀: 같은 담당의 일부 도구가 실패하면 정리 근거와 사용자 경고에 남긴다', async () => {
+  const base = roleReply();
+  const t = await load({reply: x => {
+    if (/팀의 예산 담당/.test(x.sys) && !(x.body.contents || []).some(c => (c.parts || []).some(p => p.functionResponse))) return call(['get_budget'], ['get_unresolved_evidence']);
+    return base(x);
+  }});
+  t.api.chatRegisterTool({name: 'get_unresolved_evidence', label: '증빙', kind: 'read', params: {type: 'object', properties: {}}, run: async () => ({ok: false, text: '조회 실패'})});
+  await t.api.chatSend(Q);
+  const m = t.api.chatState().msgs.at(-1);
+  const writer = t.calls.find(c => /담당별 보고/.test(c.user) && !/검토 담당/.test(c.sys));
+  assert.match(writer.user, /일부 도구 확인 실패: get_unresolved_evidence/);
+  assert.ok(m.cards.some(c => c.type === 'note' && /일부 확인 실패/.test(c.text) && /예산 담당/.test(c.text)));
+});
 
 test('팀: 조정 → 전문 담당(동시) → 정리 → 검토 순서로 일하고 진행 단계를 남긴다', async () => {
   const t = await load({reply: roleReply()});

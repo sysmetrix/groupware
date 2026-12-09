@@ -257,6 +257,8 @@ export function teamEvidenceText(findings = [], max = 4000) {
   return findings.map(f => {
     const a = teamAgent(f.agent);
     const lines = (f.facts || []).map(x => chatSanitizeText(x, 500));
+    if (f.err) lines.unshift('추가 확인 중단');
+    if (f.failed && f.failed.length) lines.unshift(`일부 도구 확인 실패: ${f.failed.join(', ')}`);
     if (f.shown) lines.unshift('(상세 결과는 화면 카드로 사용자에게 바로 보여 줌 — 내용은 전달되지 않음)');
     if (!lines.length) lines.push(f.ok === false ? '확인하지 못함' : '전달된 내용 없음');
     return `## ${a ? a.name : f.agent}\n${lines.join('\n')}`.slice(0, share);
