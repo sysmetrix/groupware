@@ -14,7 +14,7 @@
     const sum = R.policyHomeSummary(cache, t8, ch);
     const chips = R.POLICY_TOPICS.concat(p.custom ? [{...p.custom, id: 'custom'}] : []).map(t => `<button class="chip ${p.topic === t.id ? 'on' : ''}" aria-pressed="${p.topic === t.id}" data-act="hmPolTopic" data-v="${esc(t.id)}">${esc(t.label)}</button>`).join('');
     const src = R.POLICY_FEEDS[p.homeSrc] ? p.homeSrc : 'bill';
-    const seg = `<div class="wx-seg hmp-src" role="group" aria-label="자료 종류">${[['bill', '법률안'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구'], ['gov', '정부 발표']].map(([id, n]) => `<button class="${src === id ? 'on' : ''}" aria-pressed="${src === id}" data-act="hmPolSrc" data-v="${id}">${n}</button>`).join('')}</div>`;
+    const seg = `<div class="wx-seg hmp-src" role="group" aria-label="자료 종류">${[['bill', '법률안'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구'], ['gov', '정부 발표'], ['benefit', '지원']].map(([id, n]) => `<button class="${src === id ? 'on' : ''}" aria-pressed="${src === id}" data-act="hmPolSrc" data-v="${id}">${n}</button>`).join('')}</div>`;
     const head = `<div class="hm-card-h"><h3 class="hm-card-k">정책 동향 <span class="hm-sub">· ${src === 'bill' ? '제22대 국회 법률안' : esc(R.POLICY_FEEDS[src].hint)}</span></h3><button class="hm-link" data-act="hmPolOpen" data-v="${src}">전체 보기</button></div><div class="hmp-chips" role="group" aria-label="정책 주제">${chips}</div>${seg}`;
     const wrap = body => `<section class="hm-card hm-pol" aria-label="정책 동향">${head}${body}</section>`;
     if (src !== 'bill') return wrap(homeFeedHtml(src, topic, p, keys, t8, demo));
@@ -65,7 +65,7 @@
     try { if (typeof policySyncPull === 'function') await policySyncPull(); } catch { /* 동기화 실패는 받기를 막지 않는다 */ }
     const p = policyState(), keys = polKeys(), topic = polTopicNow(), c = p.cache['bill:' + polCk(topic)];
     if (p.busy || (!window.BWYFGW_DEMO && p.tried.has(polTrySig()))) return;
-    const stale = !c || (keys.dataGo && (!polPopOk(p.cache.pop) || !p.cache.govall)) || (keys.assembly && !p.cache['notice:' + polCk(topic)]) || Date.now() - (c.at || 0) > POL_TTL;
+    const stale = !c || (keys.dataGo && (!polPopOk(p.cache.pop) || !p.cache.govall || !p.cache['benefit:' + polCk(topic)])) || (keys.assembly && !p.cache['notice:' + polCk(topic)]) || Date.now() - (c.at || 0) > POL_TTL;
     if (window.BWYFGW_DEMO ? !c : stale) policyLoad(false);
   }
   const hmpRepaint = () => { if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); };

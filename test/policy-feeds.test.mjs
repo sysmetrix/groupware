@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {POLICY_FEEDS, policyAsmParse, policyNoticeRow, policyPetitionRow, policyReportRow, policyFeedRows, policyDday, policyDdayText, policyFeedSort, policyDataGoError, policyGovParse, policyGovFilter, policySurveyParse, policyTopic} from '../src/live/policy-model.mjs';
+import {POLICY_FEEDS, policyAsmParse, policyNoticeRow, policyPetitionRow, policyReportRow, policyFeedRows, policyDday, policyDdayText, policyFeedSort, policyDataGoError, policyGovParse, policyGovFilter, policySurveyParse, policyBenefitParse, policyBenefitScope, policyTopic} from '../src/live/policy-model.mjs';
 import {outlookNewsQuery} from '../src/live/outlook-model.mjs';
 
 const asm = (code, rows, total = rows.length, res = {CODE: 'INFO-000', MESSAGE: '정상 처리되었습니다.'}) => ({[code]: [{head: [{list_total_count: total}, {RESULT: res}]}, {row: rows}]});
@@ -62,7 +62,7 @@ test('AI·AX 주제와 뉴스 검색어: 여러 낱말은 따옴표로 묶는다
   const ai = policyTopic('ai');
   assert.equal(ai.label, 'AI·AX'); assert.ok(ai.words.includes('인공지능')); assert.ok(ai.news.length >= 2);
   assert.equal(outlookNewsQuery(ai.news, ''), '("공공 AX" OR "인공지능 정책" OR "AI 기본법") 정책 when:14d');
-  assert.deepEqual(Object.keys(POLICY_FEEDS), ['notice', 'petition', 'report', 'gov', 'survey']);
+  assert.deepEqual(Object.keys(POLICY_FEEDS), ['notice', 'petition', 'report', 'gov', 'benefit', 'survey']);
 });
 
 test('받아 둔 정책뉴스 거르기: 띄어쓰기 무시·대소문자 무시', () => {
@@ -82,4 +82,24 @@ test('조사 문항 응답: 문항 내용·연도·응답자, 같은 줄 하나�
   assert.equal(policySurveyParse({response: {header: {resultCode: '0000'}, body: {totalCount: 1, items: {item: item('단건', 2021, '대1')}}}}).rows.length, 1);
   assert.match(policySurveyParse({OpenAPI_ServiceResponse: {cmmMsgHeader: {errMsg: 'SERVICE_KEY_IS_NOT_REGISTERED_ERROR', returnAuthMsg: '등록되지 않은 서비스키'}}}).msg, /활용신청/);
   assert.equal(policySurveyParse(null).ok, false);
+});
+
+test('정부24 공공서비스 목록: 이름·대상·기관·신청기한·정부24 주소만, 오류는 활용신청 안내', () => {
+  const row = (id, n, over = {}) => ({'서비스ID': id, '서비스명': n, '지원대상': '만 19세~34세 청년', '서비스목적요약': '요약', '소관기관명': '고용노동부', '지원유형': '현금', '신청기한': '상시신청', '수정일시': '20261201120000', '상세조회URL': 'https://www.gov.kr/portal/rcvfvrSvc/dtlEx/' + id, ...over});
+  const r = policyBenefitParse({page: 1, perPage: 100, totalCount: 20000, currentCount: 3, matchCount: 3, data: [row('A1', '청년 도약 계좌'), row('A2', '', {}), row('A3', '청년 면접수당', {'신청기한': '2026-12-31', '상세조회URL': 'http://evil.example/x'})]});
+  assert.equal(r.ok, true); assert.equal(r.total, 3); assert.equal(r.rows.length, 2);
+  assert.equal(r.rows[0].date, '20261201'); assert.equal(r.rows[0].sub, '고용노동부 · 현금 · 상시신청'); assert.equal(r.rows[0].sum, '만 19세~34세 청년');
+  assert.match(r.rows[0].url, /^https:\/\/www\.gov\.kr\//); assert.equal(r.rows[1].sub, '고용노동부 · 현금 · 신청 2026-12-31');
+  assert.match(r.rows[1].url, /^https:\/\/www\.gov\.kr\/portal\/rcvfvrSvc\/dtlEx\/A3$/);
+  assert.match(policyBenefitParse({code: -4, msg: '등록되지 않은 인증키 입니다.'}).msg, /활용신청/);
+  assert.match(policyBenefitParse({code: -401, msg: 'Unauthorized'}).msg, /활용신청/);
+  assert.equal(policyBenefitParse(null).ok, false); assert.equal(policyBenefitParse({}).ok, false);
+});
+
+test('정부24 공공서비스 범위: 부천시 → 경기도 → 중앙행정기관, 다른 지자체는 뺀다', () => {
+  const mk = (id, org, orgType, date, name = '청년 지원') => ({id, name, sum: '청년', org, orgType, date, sub: org});
+  const rows = [mk('c1', '고용노동부', '중앙행정기관', '20261101'), mk('g1', '경기도', '광역시도', '20261001'), mk('b1', '경기도 부천시', '시군구', '20260801'), mk('x1', '경기도 안양시', '시군구', '20261201'), mk('x2', '서울특별시 성동구', '시군구', '20261201'), mk('c1', '고용노동부', '중앙행정기관', '20261101'), {...mk('b2', '경기도 부천시', '시군구', '20261105', '부천 산모 지원'), sum: '산모'}];
+  assert.deepEqual(policyBenefitScope(rows, []).map(r => r.id), ['b2', 'b1', 'g1', 'c1']);
+  assert.deepEqual(policyBenefitScope(rows, ['청년']).map(r => r.id), ['b1', 'g1', 'c1']);
+  assert.deepEqual(policyBenefitScope(rows, ['산모']).map(r => r.id), ['b2']);
 });
