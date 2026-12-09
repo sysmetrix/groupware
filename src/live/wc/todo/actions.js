@@ -27,7 +27,7 @@
   HOME_ACTS.batchTdDone = async () => {
     const ts = multiTdIds().map(todoFind).filter(t => t && t.canProgress && !t.done);
     if (!ts.length) { toast('끝낼 수 있는 개인 할 일이 없습니다.'); return; }
-    S.multi.clear(); refreshQueue();
+    S.multi.clear(); refreshQueue(); if (typeof todoRefreshList === 'function') todoRefreshList();
     const ok = []; let text = '';
     for (const t of ts) { const r = await todoToggle(t.id, true); if (r.ok) ok.push({id: t.id, rep: !!(t.meta && t.meta.rp)}); else text = r.text; }
     if (!ok.length) { toast(text); return; }
@@ -52,7 +52,7 @@
   HOME_ACTS.batchTdLater = () => {
     const all = multiTdIds().map(todoFind).filter(Boolean), ts = all.filter(todoCanLater);
     if (!ts.length) { toast('내일로 미룰 수 있는 할 일이 없습니다(기한이 오늘이거나 지난 것만).'); return; }
-    S.multi.clear(); refreshQueue(); todoLaterRun(ts, all.length - ts.length);
+    S.multi.clear(); refreshQueue(); if (typeof todoRefreshList === 'function') todoRefreshList(); todoLaterRun(ts, all.length - ts.length);
   };
   HOME_ACTS.focusStart = (el) => { startFocus(); };
   HOME_ACTS.focusList = (el) => { const l = S.a.approval.lists[S.apTab]; const ks = [...((l && l.docs) || []), ...(S.apMore[S.apTab] || [])].map(d => `doc:${S.apTab}:${d.docId}`).filter(k => S.a.actions.some(a => a.key === k)); if (!ks.length) { toast('이 목록의 문서는 처리할 일로 분류되지 않았습니다. 행의 버튼으로 하나씩 여세요.'); return; } startFocus(ks); };
