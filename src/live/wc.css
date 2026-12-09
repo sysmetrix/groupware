@@ -251,8 +251,8 @@ td,th{border-bottom:1px solid var(--line)}
 .ev.e{background:rgba(91,95,240,.12);color:#4547c9}.ev.d{background:rgba(229,72,77,.12);color:#c2272d}.ev.t{background:rgba(245,166,35,.16);color:#8a5a00}.ev.h{background:var(--soft);color:var(--muted)}.ev.a{background:rgba(245,166,35,.16);color:#8a5a00}
 .wc.dark .ev.e{background:rgba(139,147,255,.18);color:#b7bcff}.wc.dark .ev.d{background:rgba(255,122,128,.16);color:#ff9fa3}.wc.dark .ev.t,.wc.dark .ev.a{background:rgba(255,196,107,.16);color:#ffd28a}.wc.dark .ev.h{background:var(--soft);color:var(--muted)}
 /* team attendance layer */
-.ev.tl{background:rgba(59,130,246,.14);color:#1d5fd6}.ev.tt{background:rgba(19,160,111,.14);color:#0b7a53}.ev.to{background:rgba(139,92,246,.14);color:#6a3fd1}.ev.tn{background:var(--soft);color:var(--muted)}.ev.tw{background:rgba(229,72,77,.16);color:#c2272d;font-weight:700}
-.wc.dark .ev.tl{background:rgba(96,165,250,.18);color:#9cc6ff}.wc.dark .ev.tt{background:rgba(74,222,159,.15);color:#7be6b8}.wc.dark .ev.to{background:rgba(167,139,250,.18);color:#c9b8ff}.wc.dark .ev.tw{background:rgba(255,122,128,.2);color:#ff9fa3}
+.ev.tm-l{background:rgba(59,130,246,.14);color:#1d5fd6}.ev.tm-t{background:rgba(19,160,111,.14);color:#0b7a53}.ev.tm-o{background:rgba(139,92,246,.14);color:#6a3fd1}.ev.tm-n{background:var(--soft);color:var(--muted)}.ev.tm-w{background:rgba(229,72,77,.16);color:#c2272d;font-weight:700}
+.wc.dark .ev.tm-l{background:rgba(96,165,250,.18);color:#9cc6ff}.wc.dark .ev.tm-t{background:rgba(74,222,159,.15);color:#7be6b8}.wc.dark .ev.tm-o{background:rgba(167,139,250,.18);color:#c9b8ff}.wc.dark .ev.tm-w{background:rgba(255,122,128,.2);color:#ff9fa3}
 
 .teambar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .teambar .chk{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);cursor:pointer}
@@ -2422,3 +2422,6 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .att-fp-ok{display:flex;align-items:center;gap:6px;margin:0 0 16px;font-size:13px;color:var(--muted)}.wc .att-fp-ok::before{content:"✓";color:var(--ok);font-weight:700}
 .wc .att-preview-foot{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13px}.wc .att-preview-status{color:var(--fg-secondary)}.wc .att-preview-miss{color:var(--md);font-weight:700}.wc .att-preview-foot .acts{display:flex;flex-wrap:wrap;gap:6px}
 .wc .card2 .ct small{font-size:12px;font-weight:400}
+/* v1.106.5 비서 전체 화면 점검 */
+.wc .tg{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}.wc .tg>b{font-size:13px;font-weight:700;color:var(--muted)}
+.wc .bar:has(>.tg){gap:10px 28px}

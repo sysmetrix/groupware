@@ -85,6 +85,7 @@
     // 팔레트 키 처리는 진짜 명령 팔레트(#palq)가 열려 있을 때만. 다른 대화상자(AI·지급·기록기 등)도 paletteOpen을 쓰므로
     // 거기서 Enter를 누르면 팔레트 항목이 실행되던 문제를 막는다.
     if (S.paletteOpen && $('#palq')) { paletteKey(e); return; }
+    if (!typing && typeof gridKeyNav === 'function' && gridKeyNav(e, t)) return; // 근태·일정 달력 날짜 칸 방향키
     if (!typing && (e.key === 'Enter' || e.key === ' ') && t.dataset && t.dataset.act && t.tagName !== 'BUTTON' && t.tagName !== 'A' || (!typing && (e.key === 'Enter' || e.key === ' ') && t.tagName === 'A' && !t.href)) { e.preventDefault(); t.click(); return; }
     if (typing && t.id === 'chInput') { chatKey(e, t); return; } // AI 채팅 입력창: Enter 전송, Shift+Enter 줄바꿈, 위 화살표로 직전 질문
     if (typing) {
