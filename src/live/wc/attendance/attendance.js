@@ -69,20 +69,6 @@
   function plainWorkday(r, dow, apps) {
     return !!r && dow >= 1 && dow <= 5 && !r.holiday && !/휴일|휴가|조퇴|지각/.test(String(r.result || '')) && !(apps || []).some(x => LEAVE_LIKE.test(x.item));
   }
-  // 날짜에 마우스나 키보드 초점이 닿으면 상단 패널에 해당 날짜의 안전하게 생성된 내용을 복사한다.
-  function attPreviewShow(el) {
-    const panel = root.querySelector('.att-day-preview'), content = el.querySelector('template');
-    if (!panel || !content || panel.dataset.date === el.dataset.attPreview) return;
-    panel.replaceChildren(content.content.cloneNode(true));
-    panel.dataset.date = el.dataset.attPreview;
-    root.querySelectorAll('.att .c.is-preview').forEach(n => n.classList.remove('is-preview'));
-    el.classList.add('is-preview');
-  }
-  if (typeof root === 'object' && root && root.addEventListener) {
-    const previewAt = e => e.composedPath().find(n => n && n.dataset && n.dataset.attPreview);
-    root.addEventListener('pointerover', e => { const el = previewAt(e); if (el) attPreviewShow(el); });
-    root.addEventListener('focusin', e => { const el = previewAt(e); if (el) attPreviewShow(el); });
-  }
   function vAttendance() {
     const at = S.raw.data.attendance, st = S.att, status = S.raw.status?.leave;
     const lv = !S.error && !S.raw.sessionExpired && status?.ok !== false && !status?.error && S.raw.data.leave;
@@ -137,7 +123,7 @@
       const label0 = leaveDays.has(d8) ? '휴가' : !r ? (pastNoRow ? '근무' : dow === 0 || dow === 6 ? '휴일' : appsOnDay.length ? '신청' : '') : bad.has(d8) ? (bad.get(d8).missing || ['퇴근']).join('·') + ' 지문 확인 필요' : worked || plain ? '근무' : r.holiday || /휴일/.test(r.result) ? '휴일' : r.item ? '' : !r.come && !r.leave ? '' : String(r.result || '').trim().slice(0, 8);
       const label = hn && (!label0 || label0 === '휴일') ? hn : label0;
       if (st.day === d8) selectedPreview = preview; // v1.25: 출퇴근 기록이 없는 평일은 표시하지 않는다(지문은 시간외·휴일근무 날만 확인)
-      cells.push(`<div class="c ${cls} ${st.day === d8 ? 'sel' : ''} ${d8 === t8 ? 'today' : ''}" role="button" tabindex="0" data-act="attDay" data-v="${d8}" data-att-preview="${d8}" aria-label="${esc(`${previewLabel}${d8 === t8 ? ' 오늘' : ''}${label ? ' · ' + label : ''}`)}"><b>${dnum}</b>${d8 === t8 ? ' <span class="muted">오늘</span>' : ''}<div class="${label === '근무' || label === '휴일' ? 'vh' : 'muted'}" style="font-size:12px">${esc(label)}</div>${shown.map(x => `<div style="font-size:12px">${esc(x.item)}${x.time ? ' <span class="muted">' + esc(x.time) + '</span>' : ''}</div>`).join('')}<template>${preview}</template></div>`);
+      cells.push(`<div class="c ${cls} ${st.day === d8 ? 'sel' : ''} ${d8 === t8 ? 'today' : ''}" role="button" tabindex="0" data-act="attDay" data-v="${d8}" data-att-preview="${d8}" aria-label="${esc(`${previewLabel}${d8 === t8 ? ' 오늘' : ''}${label ? ' · ' + label : ''}`)}"><b>${dnum}</b>${d8 === t8 ? ' <span class="muted">오늘</span>' : ''}<div class="${label === '근무' || label === '휴일' ? 'vh' : 'muted'}" style="font-size:12px">${esc(label)}</div>${shown.map(x => `<div style="font-size:12px">${esc(x.item)}${x.time ? ' <span class="muted">' + esc(x.time) + '</span>' : ''}</div>`).join('')}</div>`);
     }
     const selRow = st.day ? byDate.get(st.day) : null;
     const isWork = S.a.today ? S.a.today.isWorkday : true;
@@ -174,10 +160,8 @@ ${attActs.length && unavailable ? '<div class="box warn" role="status">일부 �
 <section aria-label="월별 근태 달력"><h2>월별 근태 달력</h2>
 <div class="bar"><span class="cal-nav" role="group" aria-label="근태 달력 월 이동"><button class="btn sm icon" data-act="attMonth" data-v="${prevM}" aria-label="이전 달">${ic('back')}</button><b class="cal-month" aria-live="polite">${y}년 ${mo}월</b><button class="btn sm icon" data-act="attMonth" data-v="${nextM}" aria-label="다음 달" style="transform:scaleX(-1)">${ic('back')}</button><button class="btn sm ${month === thisM ? 'on' : ''}" data-act="attMonth" data-v="${thisM}">이번 달</button></span>${st.rows && st.rows.length && !st.busy && !st.error ? `<button class="btn sm" data-act="csvAtt">${ic('down')}이 달 근태 CSV 저장</button>` : ''}</div>
 <div class="legend">${legend.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>
-<div class="att-day-preview" role="region" aria-label="날짜별 근태 미리보기" aria-live="polite" data-date="${esc(selectedPreview ? st.day : '')}">${selectedPreview || '<div class="att-preview-empty"><b>날짜별 근태 미리보기</b><span>날짜에 마우스를 올리거나 키보드로 선택하면 내용을 볼 수 있습니다.</span></div>'}</div>
 ${isFutureMonth ? `<div class="muted">예정된 달 ${tip('날짜를 눌러 신청 내역을 확인하거나 근태 신청을 준비할 수 있습니다.', 'l')}</div>` : month === thisM ? `<div class="muted">지문 확인 기준 ${tip('시간외·휴일근무 지문 확인은 신청일 기준 최근 150일 내 신청과 어제까지의 자료 기준입니다.', 'l')}</div>` : ''}
-${st.error ? `<div class="box warn">근태 자료를 읽지 못해 확인할 수 없습니다. <button class="btn sm" data-act="attMonth" data-v="${esc(month)}">다시 조회</button></div>` : st.busy ? `<div class="att">${'<div class="sk" style="height:72px;margin:0"></div>'.repeat(14)}</div>` : `<div class="att">${WD.map(w => `<div class="h">${w}</div>`).join('')}${cells.join('')}</div>`}
-${dayBox}</section>
+<div class="att-workspace"><div class="att-calendar-pane">${st.error ? `<div class="box warn">근태 자료를 읽지 못해 확인할 수 없습니다. <button class="btn sm" data-act="attMonth" data-v="${esc(month)}">다시 조회</button></div>` : st.busy ? `<div class="att">${'<div class="sk" style="height:72px;margin:0"></div>'.repeat(14)}</div>` : `<div class="att">${WD.map(w => `<div class="h">${w}</div>`).join('')}${cells.join('')}</div>`}</div><div class="att-day-preview" role="region" aria-label="날짜별 근태 미리보기" aria-live="polite" data-date="${esc(selectedPreview ? st.day : '')}">${selectedPreview || '<div class="att-preview-empty"><b>날짜별 근태 미리보기</b><span>날짜를 선택하면 해당 날짜의 모든 근태를 볼 수 있습니다.</span></div>'}</div></div>${dayBox}</section>
 ${workHoursView(month)}
 <section aria-label="올해 연차·휴가 사용 내역"><div class="bar" style="margin-bottom:6px"><h2 style="margin:0">올해 연차·휴가 사용 내역 <span class="muted">${Array.isArray(lv?.history) ? histAll.length + '건' : '확인 불가'}</span></h2>${histFiltered.length ? `<span class="acts"><button class="btn sm" data-act="attHistFile" data-v="xlsx" title="${selectedKind ? esc(selectedKind) + ' ' : ''}${histFiltered.length}건을 엑셀로">${ic('down')}엑셀</button><button class="btn sm" data-act="attHistFile" data-v="hwpx" title="${selectedKind ? esc(selectedKind) + ' ' : ''}${histFiltered.length}건을 한글 문서로">${ic('down')}한글(hwpx)</button></span>` : ''}</div>${histPartial ? `<p class="muted">전체 ${lv.usedCount}건 중 최근 조회된 ${lv.history.length}건 기준입니다. 유형별 건수·일수와 비중도 이 범위 기준입니다.</p>` : ''}<div class="att-total" aria-label="연차 사용 및 잔여 현황"><span>받은 연차 <b>${Number.isFinite(lv?.granted) ? fmtDays(lv.granted) : '확인 불가'}</b></span><span>사용 <b>${Number.isFinite(lv?.used) ? fmtDays(lv.used) : '확인 불가'}</b></span><span>남은 연차 <b>${Number.isFinite(lv?.remaining) ? fmtDays(lv.remaining) : '확인 불가'}</b></span><span class="muted">${leaveTypesText(lv)}</span></div>${kindCards}${Array.isArray(lv?.history) && lv.history.length !== histAll.length ? '<p class="muted">형식이 잘못된 내역은 집계에서 제외했습니다.</p>' : ''}${histAll.length ? `<p class="att-hist-result" aria-live="polite">${selectedKind ? esc(selectedKind) : '전체'} ${histFiltered.length}건 중 ${histShown.length}건 표시</p>` : ''}${histShown.length ? attHistListHtml(histShown, histFiltered.length, !!st.histAll) : `<p class="muted">${Array.isArray(lv?.history) ? histPartial ? '조회된 연차·휴가 내역이 없습니다.' : '올해 사용한 연차·휴가 내역이 없습니다.' : '연차 사용 내역을 확인하지 못했습니다.'}</p>`}</section>`;
   }

@@ -41,6 +41,9 @@ test('근태 달력은 여러 근태를 표시하고 관내출장을 마지막�
   assert.match(cell, /연장근무[^<]* <span class="muted">18:00~21:00/);
   assert.match(cell, /연장근무[\s\S]*18:00~21:00[\s\S]*관내출장[\s\S]*09:30~17:00/);
   assert.match(html, /신청 내용[\s\S]*관내출장 09:30~17:00 \/ 연장근무 18:00~21:00/);
+  assert.match(html, /class="att-workspace"[\s\S]*class="att-calendar-pane"[\s\S]*class="att-day-preview"/);
+  assert.match(html, /class="att-day-preview"[^>]*data-date="20261201"[\s\S]*연장근무/);
+  assert.doesNotMatch(source('attendance/attendance'), /addEventListener\('pointerover'/);
   entries.push({item:'외출',time:'10:00~11:00'}, {item:'조퇴',time:'16:00~17:00'}, {item:'연차',time:'09:00~18:00'});
   const multiple = vAttendance();
   const multiCell = multiple.match(/<div class="c [^\"]*" role="button"[^>]*data-v="20261201"[\s\S]*?(?=<div class="c |<\/div>\s*<div class="box)/)?.[0] || '';
