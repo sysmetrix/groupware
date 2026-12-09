@@ -34,12 +34,12 @@ small{display:block;color:#626d7a;overflow-wrap:anywhere;margin-top:18px;font-si
 <h1>GW 비서 시작하기<span class="ver">v${version}</span></h1>
 <p class="lead">재단 그룹웨어 위에서 내 할 일·결재·메일·일정을 한 화면에 모아 봅니다. 쓰는 PC마다 아래 둘 중 하나를 한 번만 해 두면 됩니다.</p>
 <section class="card"><span class="tag">권장 · PC마다 한 번</span><h2>확장 프로그램으로 설치</h2>
-<p class="why">그룹웨어를 열면 <b>“GW 비서” 버튼이 항상 떠 있고</b>, 새 버전이 나오면 <b>저절로 바뀝니다</b>. 다시 설치할 일이 없습니다.</p>
+<p class="why">그룹웨어를 열면 <b>“GW 비서” 버튼이 항상 떠 있고</b>, 화면 기능은 새 버전으로 자동 갱신됩니다. 확장 프로그램 자체의 파일이나 권한이 바뀐 경우에는 확장 파일을 별도로 교체해야 합니다.</p>
 <ol><li><a class="btn" href="gw-bisu-extension.zip" download>확장 프로그램 내려받기 (zip)</a><br>내려받은 파일의 압축을 풀어 지워지지 않을 곳에 둡니다. 예) <code>문서\\gw-bisu-extension</code></li>
 <li>Chrome 주소창에 <code>chrome://extensions</code>를 입력해 엽니다. (Edge는 <code>edge://extensions</code>)</li>
 <li>오른쪽 위 <b>개발자 모드</b>를 켜고, <b>압축해제된 확장 프로그램을 로드합니다</b>를 눌러 방금 푼 <code>gw-bisu-extension</code> 폴더를 고릅니다.</li>
 <li><a href="https://gw.bwyf.or.kr/" target="_blank" rel="noopener">그룹웨어</a>를 열거나 새로고침(F5)하면 오른쪽 아래에 <b>GW 비서</b> 버튼이 나타납니다.</li></ol>
-<div class="note"><b>예전에 확장 프로그램을 설치해 두었다면</b> 이번 한 번만 새 것으로 바꿔 주세요(예전 것은 스스로 최신화하지 못합니다). <code>chrome://extensions</code>에서 예전 “GW 비서”를 <b>삭제</b>한 뒤 위 순서대로 다시 설치하면 됩니다. 설정과 할 일은 그대로 남습니다.<br>Chrome이 시작할 때 “개발자 모드 확장 프로그램” 안내를 띄울 수 있습니다. 닫고 쓰시면 됩니다.</div></section>
+<div class="note"><b>기존에 압축해제로 설치했다면</b> 확장을 삭제하거나 다시 등록하지 마세요. 기존 확장 폴더를 백업하고 새 파일을 같은 폴더에 복사하되 <code>policy.js</code>는 덮어쓰지 않은 뒤, <code>chrome://extensions</code>에서 GW 비서를 새로고침하세요. 확장 파일 변경은 화면 자동 갱신과 별개입니다.<br><b>MCP 목록·스킬 파일 검토</b>는 최신 확장 설치 후 <code>chrome://extensions</code> → GW 비서 세부정보 → 확장 프로그램 옵션에서 엽니다. MCP 도구 실행이나 스킬 설치 기능은 아닙니다.<br>Chrome이 시작할 때 “개발자 모드 확장 프로그램” 안내를 띄울 수 있습니다. 닫고 쓰시면 됩니다.</div></section>
 <section class="card"><span class="tag alt">설치 없이</span><h2>북마크로 열기</h2>
 <p class="why">확장 프로그램을 설치할 수 없는 PC에서 씁니다. 누를 때마다 최신 버전이 열리지만, <b>그룹웨어를 새로 열 때마다 북마크를 눌러야 버튼이 나타납니다.</b></p>
 <ol><li>북마크바가 보이지 않으면 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>를 누릅니다.</li>

@@ -109,6 +109,14 @@ export async function testConnection(endpoint, fetchImpl = fetch) {
 }
 export function setupUI(doc, extension, run = testConnection) {
   const input = doc.getElementById('endpoint'), button = doc.getElementById('connect'), status = doc.getElementById('status'), list = doc.getElementById('tools');
+  const revoke = doc.getElementById('revoke');
+  if (revoke) revoke.addEventListener('click', async () => {
+    try {
+      const endpoint = validateEndpoint(input.value);
+      const removed = await extension.permissions.remove({origins:[endpoint.permission]});
+      status.textContent = removed ? '해당 호스트의 선택적 권한을 해제했습니다. 다른 기능도 이 권한을 사용했다면 다시 허용해야 할 수 있습니다.' : '권한을 해제하지 못했습니다. 확장 프로그램 설정을 확인해 주세요.';
+    } catch { status.textContent = '주소 또는 권한 설정을 확인해 주세요.'; }
+  });
   button.addEventListener('click', () => {
     let endpoint;
     try { endpoint = validateEndpoint(input.value); } catch { list.replaceChildren(); status.textContent = '공개 HTTPS 주소를 확인해 주세요. 사용자정보, 쿼리, fragment, IP 주소 및 localhost는 사용할 수 없습니다.'; return; }
@@ -122,8 +130,8 @@ export function setupUI(doc, extension, run = testConnection) {
       status.textContent = '서버에 연결하는 중입니다.';
       const tools = await run(endpoint.url);
       for (const tool of tools) { const li = doc.createElement('li'); li.textContent = tool.name + (tool.description ? ' — ' + tool.description : ''); list.appendChild(li); }
-      status.textContent = '연결 성공. 도구 ' + tools.length + '개를 확인했습니다. 아래 설명은 신뢰할 수 없는 서버 제공 내용입니다.';
-    }).catch(() => { list.replaceChildren(); status.textContent = '연결에 실패했습니다. 서버 설정, 네트워크 또는 응답 형식을 확인해 주세요.'; }).finally(() => { button.disabled = false; });
+      status.textContent = '도구 목록 조회 성공: ' + tools.length + '개. 도구 실행이나 비서 연결은 지원하지 않습니다.';
+    }).catch(() => { list.replaceChildren(); status.textContent = '목록 조회에 실패했습니다. 서버와 네트워크를 확인해 주세요.'; }).finally(() => { button.disabled = false; });
   });
 }
 export function setupSkillUI(doc) {
