@@ -107,7 +107,7 @@
     const agent = R.teamAgent(step.agent);
     const tr = {role: 'work', agent: step.agent, label: agent ? agent.name : step.agent, task: step.task, state: 'run', note: '', t0: Date.now()};
     run.trace.steps.push(tr); chatRefresh();
-    const f = {agent: step.agent, ok: false, facts: [], shown: false, local: []};
+    const f = {agent: step.agent, ok: false, facts: [], failed: [], shown: false, local: []};
     const names = R.teamToolsFor(step.agent, [...CHAT_TOOLS.keys()]);
     if (!names.length) { tr.state = 'skip'; tr.note = '쓸 도구 없음'; return f; }
     try {
@@ -127,11 +127,14 @@
           if (run.stopped()) return f;
           if (!names.includes(call.name)) { resp.push({functionResponse: {name: call.name, response: {result: {ok: false, text: '이 담당이 쓸 수 없는 도구입니다.'}}}}); continue; }
           const ck = R.chatCallKey(call.name, call.args), dup = run.done.get(ck);
-          const res = dup || await chatExec(call.name, call.args, ai, {userText: text, viaAi: true, auto: !!run.auto});
-          if (!dup) run.done.set(ck, res);
+          // 완료 결과가 아니라 진행 중인 Promise를 먼저 등록한다. 병렬 담당이 같은 도구를 동시에 골라도 한 번만 실행한다.
+          const pending = dup || chatExec(call.name, call.args, ai, {userText: text, viaAi: true, auto: !!run.auto});
+          if (!dup) run.done.set(ck, pending);
+          const res = await pending;
           if (run.stopped()) return f;
           const safe = res.ok && CHAT_LLM_SUMMARY.has(call.name) && typeof res.llm === 'string' && !!res.llm.trim();
           if (res.ok) f.ok = true;
+          else if (!f.failed.includes(call.name)) f.failed.push(call.name);
           if (safe) f.facts.push(`${(CHAT_TOOLS.get(call.name) || {}).label || call.name}: ${R.chatSanitizeText(res.llm, 500)}`);
           else if (res.ok) f.shown = true;
           if (res.text && !dup && !f.local.includes(res.text)) f.local.push(res.text);
@@ -236,6 +239,8 @@
       const unknown = R.teamGroundCheck(answer, [text, chatNowStr(), ...findings.flatMap(f => f.facts)]);
       if (unknown.length) ai.cards.push({type: 'note', tone: 'warn', text: `근거에서 찾지 못한 숫자가 있습니다(${unknown.join(', ')}). 원문으로 확인해 주세요.`});
     }
+    const incomplete = findings.filter(f => f.failed.length || f.err);
+    if (incomplete.length) ai.cards.push({type: 'note', tone: 'warn', text: `일부 확인 실패: ${incomplete.map(f => (R.teamAgent(f.agent) || {}).name || f.agent).join(', ')}`});
     const shown = findings.filter(f => f.shown && f.local.length);
     if (written) {
       // v1.81: 담당별 원래 결과는 답 글에 이어 붙이지 않고 '자세히 보기'로 접는다(정리 답과 같은 말이 두 번 보이지 않게). 화면 전용이며 대화 기록에도 저장하지 않는다.

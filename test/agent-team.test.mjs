@@ -142,6 +142,14 @@ test('정리·검토에 넘기는 근거는 가림 처리된 요약뿐이고 화
   assert.match(recent, /2026-12-08 근태 확인[\s\S]*메일 확인/);
 });
 
+test('부분 조회 뒤 담당 오류도 정리 근거에서 확인 실패로 표시한다', () => {
+  const evidence = T.teamEvidenceText([{agent: 'money', facts: ['예산 확인'], err: new Error('secret')}]);
+  assert.match(evidence, /추가 확인 중단/);
+  assert.doesNotMatch(evidence, /secret/);
+  const long = T.teamEvidenceText([{agent: 'money', facts: ['가'.repeat(500), '나'.repeat(500), '다'.repeat(500)], failed: ['get_budget']}, {agent: 'work', facts: []}, {agent: 'docs', facts: []}]);
+  assert.match(long, /일부 도구 확인 실패: get_budget/);
+});
+
 test('진행 기록 요약과 감사 기록 문장', () => {
   const tr = {calls: 5, startedAt: 1000, endedAt: 10200, steps: [{role: 'plan', state: 'ok', provider: 'claude'}, {role: 'work', agent: 'people', state: 'ok', provider: 'gemini'}, {role: 'work', agent: 'money', state: 'err', provider: 'gemini', note: '한도'}, {role: 'check', state: 'ok', provider: 'claude'}]};
   assert.equal(T.teamTraceSummary(tr), '담당 2명 · AI 호출 5회 · 9.2초 · Claude·Gemini');
