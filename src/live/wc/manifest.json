@@ -92,6 +92,8 @@
     "policy/policy.js",
     "policy/sync.js",
     "policy/connect.js",
-    "policy/actions.js"
+    "policy/actions.js",
+    "policy/policy-home.js",
+    "outlook/outlook.js"
   ]
 }

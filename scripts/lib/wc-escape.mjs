@@ -232,6 +232,8 @@ export const URL_ATTR_OK = {
   'chat/ui.js': [/^esc\(f\.href\)$/], // 대용량 첨부: 수집기가 https 그룹웨어 하위 도메인만 남긴다
   'schedule/gsync.js': [/^esc\(["']https:\/\/calendar\.google\.com\//], // 고정 주소 + encodeURIComponent
   'policy/connect.js': [/^esc\(href\)$/], // href 는 POL_SOURCES 표의 고정 https 주소(data.go.kr·open.assembly.go.kr 발급 안내)만
+  'policy/policy-home.js': [/^esc\(href\)$/], // href 는 R.policyBillUrl 만 만든다(https://likms.assembly.go.kr 고정 주소 + encodeURIComponent)
+  'outlook/outlook.js': [/^esc\(r\.link\)$/], // r.link 는 R.outlookNewsParse 가 https:// 로 시작하는 것만 남긴다(뉴스 기사 주소)
   'policy/policy.js': [/^esc\(href\)$/], // href 는 R.policyBillUrl·R.policyLawUrl 만 만든다(https://likms.assembly.go.kr·https://www.law.go.kr 고정 주소 + encodeURIComponent)
 };
 // R2(독립 검토 반영): 템플릿을 구문 트리로 읽는다(정규식 안의 // 등에 헷갈리지 않음). 속성 이름 앞은 공백·따옴표여야 한다(data-href 는 제외).

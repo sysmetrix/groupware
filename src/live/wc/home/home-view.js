@@ -458,10 +458,31 @@
   // 넓은 화면: 왼쪽은 인사 → 지금 할 일 → 숫자 줄 → 대화, 오른쪽은 오늘 일정과 참고. 좁은 화면에서는 같은 순서로 한 줄로 쌓인다(순서는 CSS order).
   function vHome() {
     const d = homeData();
+    homeInfoKick();
     // v1.23: 왼쪽은 먼저 할 일 → 오늘 현황(핵심 4), 오른쪽은 오늘 일정과 참고. 비서 대화는 아직 기능이 부족해 맨 아래에 둔다.
     // '바로 시작' 버튼은 핵심 4 줄의 주 동작(휴가 신청 준비 등)과 머리줄 '새로 만들기'(결과보고·출장)가 맡는다.
-    return `<div class="hm desk hm3" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div><div class="hm3-grid${['today', 'resources', 'leave'].every(x => hmOff(x)) ? ' solo' : ''}"><div class="hm3-main"><div id="hmTop">${homeTopHtml(d)}</div></div><aside class="hm3-rail" aria-label="오늘 일정과 참고"><h2 class="desk-ref vh">일정과 참고</h2><div id="hmDash">${homeDashHtml(d)}</div></aside>${hmOff('chat') ? '' : `<section class="hm3-chat" aria-label="비서에게 묻기">${typeof chatView === 'function' ? chatView() : ''}</section>`}</div></div>`;
+    return `<div class="hm desk hm3" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div><div class="hm3-grid${['today', 'resources', 'leave', 'weather'].every(x => hmOff(x)) ? ' solo' : ''}"><div class="hm3-main"><div id="hmTop">${homeTopHtml(d)}</div><div id="hmInfo">${homeInfoHtml()}</div></div><aside class="hm3-rail" aria-label="오늘 일정과 참고"><h2 class="desk-ref vh">일정과 참고</h2><div id="hmWx">${homeWxHtml()}</div><div id="hmDash">${homeDashHtml(d)}</div></aside>${hmOff('chat') ? '' : `<section class="hm3-chat" aria-label="비서에게 묻기">${typeof chatView === 'function' ? chatView() : ''}</section>`}</div></div>`;
     // v1.81: 비서 대화는 왼쪽 단 맨 아래(두 단일 때 오른쪽 단 길이와 상관없이 현황 바로 밑). 한 단이면 일정·참고 다음 맨 아래.
+  }
+  // v1.107: 정책 동향·관련 뉴스(왼쪽 열 #hmInfo)와 날씨(오른쪽 열 #hmWx). 자료는 outlook/·policy/policy-home.js 가 받아 두고, 도착하면 homeInfoRefresh 로 이 두 구역만 다시 그린다.
+  // 그룹웨어 자료(homeData)와 무관해 homePartialRefresh 는 건드리지 않는다. 숨긴 구역은 그리지도, 받지도 않는다.
+  const homeInfoHtml = () => (hmOff('policy') || typeof policyHomeHtml !== 'function' ? '' : policyHomeHtml()) + (hmOff('news') || typeof outlookNewsHtml !== 'function' ? '' : outlookNewsHtml());
+  const homeWxHtml = () => (hmOff('weather') || typeof weatherHomeHtml !== 'function' ? '' : weatherHomeHtml());
+  function homeInfoRefresh() {
+    if (S.view !== 'home') return;
+    const info = $('#hmInfo'), wx = $('#hmWx');
+    if (info) homeReplaceHtml(info, homeInfoHtml());
+    if (wx) homeReplaceHtml(wx, homeWxHtml());
+  }
+  // 홈에 들어온 뒤 한 번 받기를 시작한다(화면을 먼저 그리고 1초 뒤). 같은 조건에서 이미 받아 둔 자료는 각 조각이 다시 받지 않는다.
+  let homeInfoTimer = 0;
+  function homeInfoKick() {
+    clearTimeout(homeInfoTimer);
+    homeInfoTimer = setTimeout(() => {
+      if (S.view !== 'home') return;
+      if (!hmOff('policy') && typeof policyHomeKick === 'function') policyHomeKick();
+      if ((!hmOff('weather') || !hmOff('news')) && typeof outlookKick === 'function') outlookKick();
+    }, 1000);
   }
   // 홈이 이미 그려져 있으면 입력창을 건드리지 않고 머리말과 요약만 새로 그린다(비동기 자료가 도착할 때 입력 중 포커스를 잃지 않게). 그렸으면 true.
   // Replacing summary regions must not discard the keyboard user's current control.

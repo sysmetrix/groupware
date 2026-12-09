@@ -1,0 +1,65 @@
+// GW 비서 · 홈의 '정책 동향' 카드 (v1.107, 2026-12-10 사용자 요청 '정책 동향을 홈 화면에서 핵심만 인터랙티브하게').
+// 보고 > 정책 동향(policy.js)이 받아 둔 자료(S.policy.cache)를 그대로 쓴다: 같은 주제·같은 6시간 보관·같은 키. 홈에서 새로 만든 자료는 없다.
+// 주제 칩을 누르면 그 주제로 바뀌고(정책 동향 화면과 뉴스 카드도 같이), 달별 막대를 누르면 그 달에 발의된 법률안만 아래에 모아 본다.
+// 계산은 R.policyHomeSummary(policy-model.mjs). 인증키가 없으면 열린국회 건수(주제별 막대)만 보이고 키를 연결하는 길을 알린다.
+// 확인하지 못한 값은 0이 아니라 '받지 못함'으로 보인다. 받은 글자는 신뢰하지 않고 esc() 한다.
+// Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
+
+  const policyHomeTopic = () => polTopicNow();
+  const hmpMon = ym => `${+String(ym).slice(4, 6)}월`;
+  const hmpDay = d => `${String(d).slice(4, 6)}.${String(d).slice(6, 8)}`;
+  function policyHomeHtml() {
+    const p = policyState(), keys = polKeys(), topic = polTopicNow(), cache = p.cache['bill:' + polCk(topic)], err = p.err['bill:' + polCk(topic)], t8 = polYmd8(), demo = !!window.BWYFGW_DEMO;
+    const pop = polPopOk(p.cache.pop), age = polAge(topic), ch = pop ? R.policyPopChange(pop.bucheon, age[0]) : null;
+    const sum = R.policyHomeSummary(cache, t8, ch);
+    const chips = R.POLICY_TOPICS.concat(p.custom ? [{...p.custom, id: 'custom'}] : []).map(t => `<button class="chip ${p.topic === t.id ? 'on' : ''}" aria-pressed="${p.topic === t.id}" data-act="hmPolTopic" data-v="${esc(t.id)}">${esc(t.label)}</button>`).join('');
+    const head = `<div class="hm-card-h"><h3 class="hm-card-k">정책 동향 <span class="hm-sub">· 제22대 국회 법률안</span></h3><button class="hm-link" data-act="hmPolOpen">전체 보기</button></div><div class="hmp-chips" role="group" aria-label="정책 주제">${chips}</div>`;
+    const wrap = body => `<section class="hm-card hm-pol" aria-label="정책 동향">${head}${body}</section>`;
+    if (!sum) {
+      if (err) return wrap(`<div class="hm-empty">${esc(err)} <button class="hm-link" data-act="hmPolRefresh">다시 받기</button></div>`);
+      return wrap(`<div class="hmp-skel" aria-busy="true"><i></i><i></i><i></i></div>`);
+    }
+    const sel = p.homeSel && sum.series.some(x => x.ym === p.homeSel) ? p.homeSel : '';
+    const rise = sum.rise && sum.rise.rising ? '<span class="hmp-up">늘어남</span>' : '';
+    const kpi = (k, v, s, cls = '') => `<div class="hmp-kpi ${cls}"><span class="hmp-k">${esc(k)}</span><b class="hmp-v">${esc(v)}</b><span class="hmp-s">${s}</span></div>`;
+    const k1 = kpi('발의 법률안', polNum(sum.total) + '건', sum.full ? `최근 3개월 ${esc(polNum(sum.recent3))}건 ${rise}` : '이름 기준 · 키 없이 받은 건수');
+    const k2 = sum.full && sum.rise && sum.rise.enough ? kpi('월평균 발의', sum.rise.recentAvg.toFixed(1) + '건', esc(`최근 3개월 · 앞선 9개월 ${sum.rise.baseAvg.toFixed(1)}건`)) : kpi('월평균 발의', '–', sum.full ? '비교할 달이 부족합니다' : '열린국회 키를 연결하면 보입니다');
+    const pc = sum.pop;
+    const k3 = pc ? kpi(`부천시 ${age[1]}`, polNum(pc.b) + '명', esc(`${pc.diff >= 0 ? '+' : ''}${polNum(pc.diff)}명${pc.pct !== null ? ` (${pc.pct >= 0 ? '+' : ''}${pc.pct.toFixed(1)}%)` : ''} · ${polYmText(pc.from)} 대비`), pc.diff < 0 ? 'down' : '') : kpi('부천시 인구', '–', !keys.dataGo && !demo ? '공공데이터를 연결하면 보입니다' : p.err.pop ? '조회 못 함' : '받는 중');
+    // 차트: 키가 있으면 달별 막대(누르면 그 달 보기), 없으면 주제별 건수 막대(누르면 그 주제로)
+    let chart;
+    if (sum.full) {
+      const bars = sum.series.map(x => { const h = Math.max(4, Math.round(x.n / sum.max * 100)), part = x.ym === sum.ym, on = sel === x.ym; return `<button type="button" class="hmp-b ${on ? 'on' : ''} ${part ? 'part' : ''}" style="--h:${h}%" aria-pressed="${on}" data-act="hmPolBar" data-v="${esc(x.ym)}" title="${esc(polYmText(x.ym))} ${x.n}건${part ? ' (이번 달, 집계 중)' : ''}" aria-label="${esc(`${polYmText(x.ym)} ${x.n}건${part ? ' 집계 중' : ''}, 누르면 그 달 법률안 보기`)}"><span class="hmp-track"><i><em>${x.n}</em></i></span><span class="hmp-m">${esc(hmpMon(x.ym))}</span></button>`; }).join('');
+      chart = `<div class="hmp-chart" role="group" aria-label="달별 법률안 발의 건수">${bars}</div>`;
+    } else {
+      const rows = R.POLICY_TOPICS.map(t => [t, p.cache['bill:' + polCk(t)]]), max = Math.max(1, ...rows.map(([, c]) => (c && c.total) || 0));
+      chart = `<div class="hmp-tot" role="group" aria-label="주제별 법률안 수">${rows.map(([t, c]) => `<button type="button" class="hmp-t ${p.topic === t.id ? 'on' : ''}" data-act="hmPolTopic" data-v="${esc(t.id)}" aria-label="${esc(t.label + ' ' + (c ? polNum(c.total) + '건' : '조회 못 함'))}"><span>${esc(t.label)}</span><i style="--w:${c ? Math.max(2, Math.round(c.total / max * 100)) : 2}%"></i><b>${c ? polNum(c.total) : '–'}</b></button>`).join('')}</div><p class="hmp-cta">열린국회 키를 연결하면 달별 추이와 늘어난 주제를 볼 수 있습니다. <button class="hm-link" data-act="polConnOpen" data-v="assembly">열린국회 연결</button></p>`;
+    }
+    // 목록: 달을 골랐으면 그 달 법률안, 아니면 최근 발의 3건
+    const rowsAll = cache.rows.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const list = sel ? rowsAll.filter(r => String(r.date || '').startsWith(sel)) : rowsAll;
+    const shown = list.slice(0, sel ? 5 : 3);
+    const listH = sel ? `<div class="hmp-lh"><b>${esc(polYmText(sel))} 발의 법률안 ${esc(polNum(list.length))}건</b><button class="hm-link" data-act="hmPolBar" data-v="${esc(sel)}">선택 해제</button></div>` : `<div class="hmp-lh"><b>최근 발의</b></div>`;
+    const li = shown.length ? `<ul class="hmp-list">${shown.map(r => { const href = R.policyBillUrl(r.id); return `<li><a class="hmp-row" href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span class="hmp-d">${esc(hmpDay(r.date))}</span><span class="hmp-t2">${esc(r.name)}</span><span class="hmp-c">${esc(r.committee || '소관위 미정')}</span></a></li>`; }).join('')}</ul>${list.length > shown.length ? `<button class="hm-link" data-act="hmPolOpen">전체 ${esc(polNum(list.length))}건 보기</button>` : ''}` : `<div class="hm-empty">${sel ? '그 달에 발의된 법률안이 없습니다.' : '받은 법률안이 없습니다.'}</div>`;
+    const fail = err ? `<p class="wx-note" role="status">${esc(err)} (보이는 숫자는 ${esc(polAt(cache.at))} 자료)</p>` : '';
+    const foot = `<div class="nw-foot muted"><span>${esc(polAt(cache.at))} 기준 · 열린국회정보${pop ? '·행정안전부' : ''}${p.busy ? ' · 받는 중' : ''}</span><button class="hm-link" data-act="hmPolRefresh" ${p.busy ? 'disabled' : ''}>새로 받기</button></div>`;
+    return wrap(`<div class="hmp-kpis">${k1}${k2}${k3}</div>${chart}${listH}${li}${fail}${foot}`);
+  }
+  // 홈이 그려진 뒤 부른다: 다른 PC에서 넣은 키를 먼저 따라잡고, 이 주제의 자료가 없거나 오래됐을 때만 받는다(같은 조건에서는 한 번만).
+  async function policyHomeKick() {
+    try { if (typeof policySyncPull === 'function') await policySyncPull(); } catch { /* 동기화 실패는 받기를 막지 않는다 */ }
+    const p = policyState(), keys = polKeys(), topic = polTopicNow(), c = p.cache['bill:' + polCk(topic)];
+    if (p.busy || (!window.BWYFGW_DEMO && p.tried.has(polTrySig()))) return;
+    const stale = !c || (keys.dataGo && !polPopOk(p.cache.pop)) || Date.now() - (c.at || 0) > POL_TTL;
+    if (window.BWYFGW_DEMO ? !c : stale) policyLoad(false);
+  }
+  const hmpRepaint = () => { if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); };
+  HOME_ACTS.hmPolTopic = (el, v) => {
+    const p = policyState();
+    if (v === 'custom' ? !p.custom : !R.policyTopic(v, p.custom)) return;
+    p.topic = v; p.more = 20; p.homeSel = ''; p.customOpen = false;
+    hmpRepaint(); policyHomeKick(); if (typeof outlookNewsKick === 'function') outlookNewsKick();
+  };
+  HOME_ACTS.hmPolBar = (el, v) => { const p = policyState(); p.homeSel = p.homeSel === v ? '' : v; hmpRepaint(); };
+  HOME_ACTS.hmPolRefresh = () => { policyLoad(true); };
+  HOME_ACTS.hmPolOpen = () => { go('policy'); };
