@@ -199,7 +199,7 @@
     if (today && (d.resources || []).length) lanes.push({k: 'r', name: '자원', kind: '자원 예약 (직원 전체)', r: R.homeDayRail(d.resources, opt)});
     const people = (v.away || []).filter(x => x && !x.mine), shown = people.slice(0, 4);
     shown.forEach((x, i) => {
-      const t = String(x.time || ''), lab = `${x.name} ${String(x.label || '').replace(/^(관내|관외)/, '').trim()}`.trim();
+      const t = String(x.time || ''), lab = String(x.label || '').replace(/^(관내|관외)/, '').trim() || '자리 비움'; // 줄 이름에 사람이 있으므로 칸에는 사유(출장·외출)만 적는다
       const it = {from: t.slice(0, 5), to: t.slice(6, 11), label: lab, allDay: !t, kind: 'away'};
       const rr = R.homeDayRail([it], opt);
       if (!rr.blocks.length && !rr.outside) rr.blocks = [{left: 0, width: 100, label: lab, time: '종일', kind: 'away', done: false}];
@@ -210,12 +210,27 @@
     const sel = homeRailSt.sel, canRes = typeof allowed !== 'function' || allowed('resource');
     const state = (from, to) => !today ? '' : to <= nowMin ? '지남' : from <= nowMin ? '진행 중' : homeDur(from - nowMin) + ' 뒤';
     const blockHtml = (L, b, i) => {
-      const id = L.k + '.' + i, on = sel === id, tip = (b.time === '종일' ? '종일 ' : b.time + ' ') + b.label;
-      return `<button type="button" class="dr-b dr-${b.kind}${b.done ? ' dr-done' : ''}${b.width >= 24 ? ' dr-wide' : ''}${on ? ' on' : ''}" style="left:${b.left}%;width:${b.width}%;--i:${i}" data-act="homeRailSel" data-v="${esc(id)}" data-tip="${esc(tip)}" aria-pressed="${on}" aria-label="${esc(L.kind + ', ' + tip + (b.done ? ' (지남)' : ''))}">${esc(b.label)}</button>`;
+      const id = L.k + '.' + i, on = sel === id, tip = (b.time === '종일' ? '종일 ' : b.time + ' ') + (L.person ? L.name + ' ' : '') + b.label;
+      return `<button type="button" class="dr-b dr-${b.kind}${b.done ? ' dr-done' : ''}${b.width >= 24 ? ' dr-wide' : ''}${on ? ' on' : ''}" style="left:${b.left}%;width:${b.width}%;--i:${i}" data-act="homeRailSel" data-v="${esc(id)}" data-tip="${esc(tip)}" aria-pressed="${on}" aria-label="${esc(L.kind + ', ' + tip + (b.done ? ' (지남)' : ''))}"><span class="dr-bt">${esc(b.label)}</span></button>`;
     };
     // v1.83 다듬기: 줄마다 둥근 자기 띠(시간 눈금 선 포함). 내 일정 줄에만 점심 빗금과 빈 시간(누를 수 있는 점선 칸)을 놓는다.
-    const gapHtml = (g, i) => { const a = P(homeHmMin(g.from)), w = +(P(homeHmMin(g.to)) - a).toFixed(2), on = sel === 'g.' + i; return `<button type="button" class="dr-gap${on ? ' on' : ''}${w >= 14 ? ' dr-wide' : ''}" style="left:${a}%;width:${w}%" data-act="homeRailSel" data-v="g.${i}" data-tip="${esc(g.from + '~' + g.to + ' 빈 시간')}" aria-label="${esc('빈 시간 ' + g.from + '~' + g.to)}"><span>빈 시간</span></button>`; };
-    const laneHtml = L => `<div class="dr-lane${L.main ? ' dr-lane-m' : ''}"><span class="dr-lk"${L.person ? ` title="${esc(L.name)}"` : ''}>${esc(L.person ? L.name.slice(0, 4) : L.name)}</span><div class="dr-track"${L.main ? ` data-act="homeRailAt" data-v="${esc(d8)}" title="빈 곳을 누르면 그 시각을 고릅니다"` : ''}>${L.main ? `<i class="dr-lunch" style="left:${r.lunch.left}%;width:${r.lunch.width}%" aria-hidden="true"></i>${gaps.map(gapHtml).join('')}` : ''}${L.r.blocks.map((b, i) => blockHtml(L, b, i)).join('')}</div></div>`;
+    const gapHtml = (g, i) => { const a = P(homeHmMin(g.from)), w = +(P(homeHmMin(g.to)) - a).toFixed(2), on = sel === 'g.' + i; return `<button type="button" class="dr-gap${on ? ' on' : ''}${w >= 14 ? ' dr-wide' : ''}" style="left:${a}%;width:${w}%" data-act="homeRailSel" data-v="g.${i}" data-tip="${esc(g.from + '~' + g.to + ' 빈 시간')}" aria-label="${esc('빈 시간 ' + g.from + '~' + g.to)}"></button>`; };
+    // 좁은 칸(너비 24% 미만)은 칸 안에 글자가 들어가지 않으므로, 이웃 칸과 겹치지 않는 쪽 빈자리에 이름을 옆에 적는다. 이웃도 좁은 칸이면 사이 빈자리를 반씩 나눈다(서로 겹치지 않게).
+    // 자리가 10% 미만이면 생략한다(칸을 누르면 자세히가 나온다).
+    const narrowCaps = L => {
+      const idOf = i => L.k + '.' + i;
+      const bs = L.r.blocks.map(b => ({b, l: Math.max(0, Math.min(100, b.left)), e: Math.max(0, Math.min(100, b.left + b.width)), narrow: b.width < 24 && !!String(b.label || '').trim()}));
+      return bs.map((x, i) => {
+        if (!x.narrow) return '';
+        const others = bs.filter((_, j) => j !== i);
+        const pv = others.filter(o => o.e <= x.l + 0.01).sort((p, q) => q.e - p.e)[0], nx = others.filter(o => o.l >= x.e - 0.01).sort((p, q) => p.l - q.l)[0];
+        const lr = +((x.l - (pv ? pv.e : 0)) / (pv && pv.narrow ? 2 : 1)).toFixed(2), rr = +(((nx ? nx.l : 100) - x.e) / (nx && nx.narrow ? 2 : 1)).toFixed(2);
+        if (Math.max(rr, lr) < 10) return '';
+        const k = `dr-cap dr-cap-${rr >= lr ? 'r' : 'l'} dr-cap-${esc(x.b.kind)}" data-for="${idOf(i)}`;
+        return rr >= lr ? `<span class="${k}" style="left:${x.e}%;max-width:${rr}%" aria-hidden="true">${esc(x.b.label)}</span>` : `<span class="${k}" style="right:${+(100 - x.l).toFixed(2)}%;max-width:${lr}%" aria-hidden="true">${esc(x.b.label)}</span>`;
+      }).join('');
+    };
+    const laneHtml = L => `<div class="dr-lane${L.main ? ' dr-lane-m' : ''}"><span class="dr-lk"${L.person ? ` title="${esc(L.name)}"` : ''}>${esc(L.person ? L.name.slice(0, 4) : L.name)}</span><div class="dr-track"${L.main ? ` data-act="homeRailAt" data-v="${esc(d8)}" title="빈 곳을 누르면 그 시각을 고릅니다"` : ''}>${L.main ? `<i class="dr-lunch" style="left:${r.lunch.left}%;width:${r.lunch.width}%" aria-hidden="true"></i>${gaps.map(gapHtml).join('')}` : ''}${L.r.blocks.map((b, i) => blockHtml(L, b, i)).join('')}${narrowCaps(L)}</div></div>`;
     // 고른 것: 칸(줄.순번) · 빈 시간(g.순번) · 내 일정 줄의 한 시각(t.분)
     const [sk, si] = String(sel || '').split('.');
     let pick = '', band = null;
@@ -269,6 +284,19 @@
     return `<div class="dr dr2" id="dayRail" role="group" aria-label="${esc(`${dayName} ${dl} 시간표 (${startH}시부터 ${endH}시)`)}" data-sh="${startH}" data-eh="${endH}" style="--hrs:${endH - startH}">${nav}<div class="dr-body"><div class="dr-lanes">${lanes.map(laneHtml).join('')}</div>${over}<div class="dr-ticks" aria-hidden="true">${r.ticks.map((t, ti, all) => `<span class="dr-tick${t.h % 2 && ti && ti < all.length - 1 ? ' dr-odd' : ''}" style="left:${t.left}%">${t.h}</span>`).join('')}</div></div>${pick}${free}${notes.length ? `<div class="dr-note">${notes.join('')}</div>` : ''}${list}</div>`;
   }
   // 고른 칸만 바뀌면 하루 띠만 다시 그리고, 누른 단추로 초점을 돌려준다(홈 전체를 다시 그리지 않는다).
+  // 좁은 칸 안에 글자가 실제로 들어가면(글자 너비 + 여백이 칸 너비 이하) 칸 안에 쓰고 옆 이름은 숨긴다. 너비는 화면에서 재야 하므로 그릴 때마다·창 크기가 바뀔 때 부른다.
+  function homeRailFit(scope) {
+    const rail = scope && (scope.id === 'dayRail' ? scope : scope.querySelector && scope.querySelector('#dayRail'));
+    if (!rail) return;
+    const caps = [...rail.querySelectorAll('.dr-cap')];
+    rail.querySelectorAll('.dr-b:not(.dr-wide)').forEach(b => {
+      const t = b.querySelector('.dr-bt');
+      if (!t) return;
+      const fit = t.scrollWidth + 8 <= b.clientWidth;
+      b.classList.toggle('dr-fit', fit);
+      caps.forEach(c => { if (c.dataset.for === b.dataset.v) c.hidden = fit; });
+    });
+  }
   function homeRailPaint(focusAct, focusV) {
     const box = $('#hmRailBox');
     if (!box || !homeRailLast) return;

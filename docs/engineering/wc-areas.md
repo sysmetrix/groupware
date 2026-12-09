@@ -6,11 +6,11 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 7 | 26 | 12 | 3 | 8 | 37 | 6 | 11 | 13 | 15 | 1 |
+| **core** | · | 8 | 26 | 12 | 3 | 8 | 37 | 6 | 11 | 13 | 15 | 1 |
 | **home** | 37 | · | 11 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  |  |
 | **todo** | 41 | 6 | · |  |  | 3 | 9 | 2 |  |  |  | 1 |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |
-| **attendance** | 35 | 4 |  | 4 | · |  | 4 | 6 |  | 2 |  |  |
+| **attendance** | 35 | 4 |  | 3 | · |  | 4 | 6 |  | 2 |  |  |
 | **budget** | 31 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |
 | **work** | 49 | 2 | 5 | 4 | 1 |  | · | 6 | 1 |  |  |  |
 | **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |
@@ -23,15 +23,15 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 489: 다른 영역 257, 같은 영역 다른 파일 181, 같은 파일 32, 조각 밖 19.
+전체 492: 다른 영역 259, 같은 영역 다른 파일 181, 같은 파일 32, 조각 밖 20.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 64 | 38 | 17 | 2 | 7 |
+| core | 66 | 40 | 17 | 2 | 7 |
 | home | 45 | 36 | 5 | 2 | 2 |
 | todo | 59 | 27 | 28 | 3 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
-| attendance | 32 | 14 | 18 | 0 | 0 |
+| attendance | 33 | 14 | 18 | 0 | 1 |
 | budget | 42 | 28 | 13 | 1 | 0 |
 | work | 24 | 9 | 5 | 5 | 5 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
@@ -40,7 +40,7 @@
 | settings | 31 | 25 | 3 | 1 | 2 |
 | policy | 15 | 2 | 12 | 0 | 1 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (139)
+## 뼈대(core)가 기능 영역을 부르는 곳 (140)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -80,6 +80,7 @@
 | `homeLiveTick` | home/home-view.js | core/motion.js |
 | `homeNowMin` | home/home-view.js | core/motion.js |
 | `homePartialRefresh` | home/home-view.js | core/views.js |
+| `homeRailFit` | home/home-view.js | core/shell.js, core/timers-keys.js |
 | `refreshQueue` | home/today.js | core/events.js |
 | `vHome` | home/home-view.js | core/views.js |
 | `vToday` | home/today.js | core/views.js |
@@ -190,7 +191,7 @@
 
 ### home: 홈: 먼저 할 일, 오늘 현황(핵심 4), 홈 카드
 
-공개 이름 16개.
+공개 이름 17개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -201,6 +202,7 @@
 | `homeLiveTick` | home/home-view.js | core |
 | `homeNowMin` | home/home-view.js | attendance, chat, core |
 | `homePartialRefresh` | home/home-view.js | budget, core, settings, todo |
+| `homeRailFit` | home/home-view.js | core |
 | `homeReplaceHtml` | home/home-view.js | chat |
 | `refreshQueue` | home/today.js | core, todo |
 | `shortWhen` | home/today.js | work |
@@ -268,7 +270,7 @@
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
-| `appInfoHtml` | schedule/calendar.js | attendance, work |
+| `appInfoHtml` | schedule/calendar.js | work |
 | `appsReady` | schedule/calendar.js | attendance |
 | `calendarResetOffset` | schedule/calendar.js | home |
 | `calendarSetDay` | schedule/calendar.js | home |
@@ -518,7 +520,7 @@
 
 ## 화면 상태(S) 키의 주인
 
-`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 83개 가운데 여러 영역이 바꾸는 키 13개.
+`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 82개 가운데 여러 영역이 바꾸는 키 13개.
 
 | 키 | 주인 | 함께 바꾸는 영역 | 함께 바꾸는 이유 | 읽는 영역 수 |
 |---|---|---|---|---|
@@ -540,7 +542,6 @@
 | `S.budget` | budget |  |  | 4 |
 | `S.cal` | schedule |  |  | 2 |
 | `S.chat` | chat |  |  | 3 |
-| `S.coach` | core |  |  | 1 |
 | `S.contract` | core |  |  | 2 |
 | `S.docs` | work |  |  | 2 |
 | `S.error` | core |  |  | 7 |
