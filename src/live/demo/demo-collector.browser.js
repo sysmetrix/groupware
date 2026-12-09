@@ -307,9 +307,13 @@
   const ymd8 = off => day(off).replace(/-/g, '');
   const TODOS = [
     {todoSeq: 'td901', todoName: '주간 업무 실적 정리', endDate: ymd8(0), startDate: ymd8(0), todoStatus: '0', importDegree: '1', contents: '', createDate: ymd8(-3), children: []},
-    {todoSeq: 'td902', todoName: '자문회의 다과 결의', endDate: ymd8(5), startDate: ymd8(5), todoStatus: '0', importDegree: '0', contents: '견적 2곳 비교\n\n— GW 비서 정보(이 아래는 고치지 마세요) —\n⟦gwb:{"b":{"p":"Y101","h":"사111","c":"사1111110","n":"회의비","a":150000,"d":"' + day(5) + '","st":"plan"},"v":1}⟧', createDate: ymd8(-1), children: [{todoSeq: 'td903', todoName: '견적 받기', todoStatus: '2', todoLevel: 2}, {todoSeq: 'td904', todoName: '품의', todoStatus: '0', todoLevel: 2}]},
+    {todoSeq: 'td902', todoName: '구매(청소년 동아리 연합 발표회) 다과 견적', endDate: ymd8(5), startDate: ymd8(5), todoStatus: '0', importDegree: '0', contents: '견적 2곳 비교\n\n— GW 비서 정보(이 아래는 고치지 마세요) —\n⟦gwb:{"b":{"p":"Y101","h":"사111","c":"사1111110","n":"회의비","a":150000,"d":"' + day(5) + '","st":"plan"},"v":1}⟧', createDate: ymd8(-1), children: [{todoSeq: 'td903', todoName: '견적 받기', todoStatus: '2', todoLevel: 2}, {todoSeq: 'td904', todoName: '품의', todoStatus: '0', todoLevel: 2}]},
+    {todoSeq: 'td903', todoName: '계획서(진로교실) 운영계획 상신', startDate: ymd8(-1), endDate: ymd8(1), todoStatus: '0', importDegree: '2', contents: '', createDate: ymd8(-6), children: []},
+    {todoSeq: 'td904', todoName: '지급(진로교실) 강사비', startDate: ymd8(3), endDate: ymd8(3), todoStatus: '0', importDegree: '0', contents: '', createDate: ymd8(-2), children: []},
+    {todoSeq: 'td908', todoName: '제작(청소년 동아리 연합 발표회) 현수막', startDate: ymd8(1), endDate: ymd8(2), todoStatus: '0', importDegree: '3', contents: '', createDate: ymd8(-2), children: []},
+    {todoSeq: 'td909', todoName: '진로교실 강사 섭외 회신 요청', startDate: ymd8(6), endDate: ymd8(6), todoStatus: '0', importDegree: '0', contents: '', createDate: ymd8(-2), children: []},
     {todoSeq: 'td905', todoName: '월간 예산 점검', endDate: ymd8(-1), startDate: ymd8(-1), todoStatus: '0', importDegree: '0', contents: '\n\n— GW 비서 정보(이 아래는 고치지 마세요) —\n반복: 매월 말일\n⟦gwb:{"rp":{"f":"m","md":-1},"sid":"sdemo","v":1}⟧', createDate: ymd8(-30), children: []},
-    {todoSeq: 'td906', todoName: '사업 결과보고서 작성', startDate: ymd8(-2), endDate: ymd8(4), todoStatus: '1', rate: 40, importDegree: '3', contents: '통계표 추가', createDate: ymd8(-4), modifyDate: ymd8(0), fileCount: 1, replyCount: 2, dDayYn: 'Y', children: []},
+    {todoSeq: 'td906', todoName: '보고서(청소년 동아리 연합 발표회) 결과보고서 작성', startDate: ymd8(-2), endDate: ymd8(4), todoStatus: '1', rate: 40, importDegree: '3', contents: '통계표 추가', createDate: ymd8(-4), modifyDate: ymd8(0), fileCount: 1, replyCount: 2, dDayYn: 'Y', children: []},
     {todoSeq: 'td907', todoName: '참여기구 명단 회신', startDate: ymd8(2), endDate: ymd8(2), todoStatus: '0', importDegree: '2', contents: '', createDate: ymd8(-1), createEmpSeq: 'other', createEmpName: '홍담당', loginUserTodoCreateYn: 'N', children: []},
   ];
   const tdAll = () => TODOS.flatMap(t => [t, ...(t.children || [])]);

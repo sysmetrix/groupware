@@ -258,3 +258,40 @@ test('v1.20 일정표: 기간 막대를 보이는 칸에 맞춰 자른다', () =
   assert.deepEqual(bars.map(b => [b.t.id, b.col, b.span, b.cutL, b.cutR]), [['a', 0, 3, true, false], ['b', 7, 1, false, false]]);
   assert.deepEqual(T.tdTimeline(L, 'bad'), []);
 });
+
+test('v1.108 업무 종류: 제목 "종류(사업명) 세부"를 읽고 다시 만든다', () => {
+  assert.deepEqual(T.tdTitleParse('보고서(2026년 재단 성과(KPI)관리 시스템 구축·운영 - 3분기 KPI 실적)'), {kind: '보고서', name: '2026년 재단 성과(KPI)관리 시스템 구축·운영 - 3분기 KPI 실적', detail: ''});
+  assert.deepEqual(T.tdTitleParse('지급(소셜리빙랩) 강사비 3차'), {kind: '지급', name: '소셜리빙랩', detail: '강사비 3차'});
+  assert.deepEqual(T.tdTitleParse('소셜리빙랩 상장 제작'), {kind: '', name: '소셜리빙랩 상장 제작', detail: ''});
+  assert.deepEqual(T.tdTitleParse('보고서(괄호 안 닫히지 않음'), {kind: '', name: '보고서(괄호 안 닫히지 않음', detail: ''});
+  assert.equal(T.tdTitleCompose({kind: '구매', name: '발표회', detail: '다과'}), '구매(발표회) 다과');
+  assert.equal(T.tdTitleCompose({kind: '', name: '발표회', detail: '다과'}), '발표회 다과');
+  assert.equal(T.tdTitleCompose({kind: '제작', name: '', detail: ''}), '');
+  const t = '보고서(A(B)) 세부'; assert.equal(T.tdTitleCompose(T.tdTitleParse(t)), t, '읽고 다시 만들어도 같다');
+  assert.ok(T.tdTitleCompose({kind: '보고서', name: '가'.repeat(150)}).length <= 100);
+  const g = T.tdFromGw({todoSeq: '1', todoName: '구매(발표회) 다과 견적', endDate: '20261210'});
+  assert.deepEqual([g.kind, g.biz, g.detail, g.title], ['구매', '발표회', '다과 견적', '구매(발표회) 다과 견적']);
+  assert.deepEqual([T.tdFromGw({todoSeq: '2', todoName: '메모'}).kind, T.tdFromGw({todoSeq: '2', todoName: '메모'}).biz], ['', '']);
+});
+test('v1.108 업무 종류: 낱말로 종류를 짐작하고 이미 쓰는 사업명에 맞춘다', () => {
+  const biz = ['2026년「청년 참여 사회혁신 소셜리빙랩」'];
+  assert.equal(T.tdKindGuess('소셜리빙랩 상장 제작'), '제작');
+  assert.equal(T.tdKindGuess('강사비 지급 건의'), '지급');
+  assert.equal(T.tdKindGuess('운영물품 구입'), '구매');
+  assert.equal(T.tdKindGuess('참여공모 설문 설계'), '');
+  const a = T.tdTitleFix('소셜리빙랩 상장 제작', biz);
+  assert.deepEqual([a.kind, a.name, a.detail, a.guessed], ['제작', biz[0], '상장', true]);
+  const b = T.tdTitleFix('참여공모 설문 설계', biz);
+  assert.deepEqual([b.title, b.same], ['참여공모 설문 설계', true], '짐작하지 못하면 그대로');
+  const c = T.tdTitleFix('보고서(가나다) 초안', biz); assert.equal(c.same, true);
+});
+test('v1.108 업무 종류: 사업별 개수·진행 단계·빠진 단계', () => {
+  const L = [{biz: '2026년 소셜리빙랩', kind: '계획서', done: true}, {biz: '소셜리빙랩', kind: '구매', done: false}, {biz: '2026 소셜리빙랩', kind: '보고서', done: false}, {biz: '진로교실', kind: '보고서', done: false}, {biz: '', kind: '', done: false}];
+  const list = T.tdBizList(L);
+  assert.deepEqual(list.map(x => x.n), [3, 1], '연도·띄어쓰기만 다른 같은 사업은 하나로 센다');
+  assert.deepEqual(T.tdKindCounts(L), {'': 1, 보고서: 2, 계획서: 1, 구매: 1, 지급: 0, 제작: 0, 요청: 0, 제출: 0, 회의: 0});
+  const fl = T.tdFlow(L, list[0].key);
+  assert.deepEqual(fl.map(x => [x.kind, x.n, x.done]), [['보고서', 1, 0], ['계획서', 1, 1], ['구매', 1, 0]].sort((p, q) => T.TD_KINDS.indexOf(p[0]) - T.TD_KINDS.indexOf(q[0])));
+  assert.deepEqual(T.tdFlowMissing(fl), ['지급'], '구매가 있으면 지급이 따라온다');
+  assert.deepEqual(T.tdFlowMissing([{kind: '계획서'}, {kind: '보고서'}]), []);
+});

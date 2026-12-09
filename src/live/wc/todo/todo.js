@@ -4,7 +4,7 @@
 // 설계: docs/design/todo-budget-plan.md
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const TD = {list: null, at: '', busy: null, err: '', sel: '', filter: 'open', q: '', saving: false, seq: 0, lastLoad: 0, dirty: false, complete: true, notice: '', view: 'list', sort: 'smart', imp: 'all', doneSpan: 'month'};
+  const TD = {list: null, at: '', busy: null, err: '', sel: '', filter: 'open', q: '', saving: false, seq: 0, lastLoad: 0, dirty: false, complete: true, notice: '', view: 'list', sort: 'smart', imp: 'all', doneSpan: 'month', kind: '', biz: '', bizName: '', bizAll: false};
   // 보기·정렬·중요도 거르기는 이 PC에 기억한다(그룹웨어 화면의 필터 기억과 같은 방식)
   try { const p = typeof store === 'object' ? store.get('tdPrefs', null) : null; if (p && typeof p === 'object') for (const k of ['view', 'sort', 'imp', 'doneSpan', 'src']) if (typeof p[k] === 'string') TD[k] = p[k]; } catch {}
   const todoPrefsSave = () => { try { store.set('tdPrefs', {view: TD.view, sort: TD.sort, imp: TD.imp, doneSpan: TD.doneSpan, src: TD.src || 'all'}); } catch {} };
@@ -215,9 +215,11 @@
   const TODO_PRIMARY_FILTERS = [['open', '남은 일'], ['due', '오늘·지난 기한'], ['late', '지연'], ['doing', '진행'], ['todo', '예정'], ['done', '끝낸 일'], ['all', '전체']];
   const TODO_EXTRA_FILTERS = [['important', '중요도 있음'], ['mine-other', '받은 ToDo'], ['plan', '예산 계획'], ['repeat', '반복']];
   const TODO_FILTERS = [...TODO_PRIMARY_FILTERS, ...TODO_EXTRA_FILTERS];
-  function todoFiltered() {
+  function todoFiltered(skip = {}) {
     const q = TD.q.trim().toLowerCase(), t0 = today();
     return (TD.list || []).filter(t => {
+      if (!skip.kind && TD.kind && (TD.kind === '-' ? !!t.kind : t.kind !== TD.kind)) return false;
+      if (!skip.biz && TD.biz && R.tdBizKey(t.biz) !== TD.biz) return false;
       if (q && !(`${t.title} ${t.memo} ${(t.meta && t.meta.b && t.meta.b.n) || ''} ${t.creatorName || ''} ${t.projectName || ''}`.toLowerCase().includes(q))) return false;
       if (TD.imp !== 'all' && t.imp !== TD.imp) return false;
       switch (TD.filter) {
@@ -277,7 +279,7 @@
     const expanded = !!TD.expanded?.[t.id], panelId = `td-tree-${esc(t.id)}`;
     const toggle = cl.length ? `<button type="button" class="btn sm td-expand" data-act="tdExpand" data-id="${esc(t.id)}" aria-expanded="${expanded}" aria-controls="${panelId}" aria-label="${esc(t.title)} 체크리스트: ${cl.length}개 중 ${cd}개 완료"><span class="td-expand-label">체크리스트</span><span class="td-expand-count">${cd}/${cl.length}</span><span class="td-expand-chevron"></span></button>` : '';
     const items = cl.length ? `<div class="td-tree" id="${panelId}"${expanded ? '' : ' hidden'}><p class="td-tree-hint">체크하면 그룹웨어에 바로 저장됩니다.</p><ul class="td-tree-list" role="list" aria-label="하위 항목">${cl.map(c => todoChecklistItem(t, c, {inList: true})).join('')}</ul></div>` : '';
-    return `<div role="listitem" ${cl.length ? `class="td-with-tree${expanded ? ' is-open' : ''}"` : ''}><div class="td-row td-task ${t.done ? 'done' : ''} ${TD.sel === t.id ? 'sel' : ''}">${pick}<button type="button" class="td-main" data-act="tdSel" data-id="${esc(t.id)}"><span class="td-t">${todoImpBadge(t)}${esc(t.title)}</span>${sub ? `<span class="td-sub">${sub}</span>` : ''}</button><div class="td-actions">${chk}${later}${toggle}</div></div>${items}</div>`;
+    return `<div role="listitem" ${cl.length ? `class="td-with-tree${expanded ? ' is-open' : ''}"` : ''}><div class="td-row td-task ${t.done ? 'done' : ''} ${TD.sel === t.id ? 'sel' : ''}">${pick}<button type="button" class="td-main" data-act="tdSel" data-id="${esc(t.id)}"><span class="td-t" title="${esc(t.title)}">${todoImpBadge(t)}${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</span>${sub ? `<span class="td-sub">${sub}</span>` : ''}</button><div class="td-actions">${chk}${later}${toggle}</div></div>${items}</div>`;
   }
   function todoListHtml() {
     if (!TD.list) {
@@ -289,7 +291,7 @@
     if (TD.view === 'timeline' && typeof todoTimelineHtml === 'function') return todoTimelineHtml(list);
     if (!list.length) {
       const incomplete = TD.cached || TD.complete === false || TD.err;
-      const title = incomplete ? '전체 목록을 확인할 수 없습니다' : !TD.list.length ? '개인 할 일이 없습니다' : TD.q.trim() || TD.imp !== 'all' ? '조건에 맞는 개인 할 일이 없습니다' : TD.filter === 'open' ? '남은 개인 할 일이 없습니다' : TD.filter === 'done' ? '선택한 기간에 끝낸 개인 할 일이 없습니다' : '현재 조건에 맞는 개인 할 일이 없습니다';
+      const title = incomplete ? '전체 목록을 확인할 수 없습니다' : !TD.list.length ? '개인 할 일이 없습니다' : TD.q.trim() || TD.imp !== 'all' || TD.kind || TD.biz ? '조건에 맞는 개인 할 일이 없습니다' : TD.filter === 'open' ? '남은 개인 할 일이 없습니다' : TD.filter === 'done' ? '선택한 기간에 끝낸 개인 할 일이 없습니다' : '현재 조건에 맞는 개인 할 일이 없습니다';
       const hint = incomplete ? '새로 읽어 최신 목록을 확인하세요.' : TD.list.length ? '조건을 바꿔 보세요.' : '위 칸에 쓰고 Enter를 누르세요.';
       return `<div class="empty" role="status"><div class="ill">${ic(incomplete ? 'alert' : 'check')}</div><b>${title}</b>${hint}</div>`;
     }
@@ -328,11 +330,13 @@
     const filt = TODO_PRIMARY_FILTERS.filter(([k]) => k !== 'late' || sc?.late > 0 || TD.filter === 'late').map(filtBtn).join('');
     const extraHit = TODO_EXTRA_FILTERS.find(([k]) => TD.filter === k);
     const advOn = !!(extraHit || TD.sort !== 'smart' || TD.imp !== 'all' || TD.doneSpan !== 'month');
-    return `${pgh('할 일', s ? `${TD.cached || TD.complete === false || TD.err ? '조회된 ' : ''}미완료 ${s.total}건${s.late ? ` · 지난 기한 ${s.late}` : ''}${s.today ? ` · 오늘 ${s.today}` : ''}` : '', `<button class="btn sm ${wrapN ? '' : 'ghost'}" data-act="tdWrap">${ic('clock')}퇴근 전 마무리${wrapN ? ` ${wrapN}` : ''}</button><button class="btn sm" data-act="tdReload" aria-label="그룹웨어 ToDo 새로 읽기">${ic('refresh')}새로 읽기</button><button class="btn sm" data-act="openUrl" data-url="${esc(GW.links.route(GW.routes.schedule))}" data-title="그룹웨어 일정·ToDo">${ic('ext')}그룹웨어 ToDo</button>`)}
+    return `${pgh('할 일', s ? `${TD.cached || TD.complete === false || TD.err ? '조회된 ' : ''}미완료 ${s.total}건${s.late ? ` · 지난 기한 ${s.late}` : ''}${s.today ? ` · 오늘 ${s.today}` : ''}` : '', `${typeof todoFixBtnHtml === 'function' ? todoFixBtnHtml() : ''}<button class="btn sm ${wrapN ? '' : 'ghost'}" data-act="tdWrap">${ic('clock')}퇴근 전 마무리${wrapN ? ` ${wrapN}` : ''}</button><button class="btn sm" data-act="tdReload" aria-label="그룹웨어 ToDo 새로 읽기">${ic('refresh')}새로 읽기</button><button class="btn sm" data-act="openUrl" data-url="${esc(GW.links.route(GW.routes.schedule))}" data-title="그룹웨어 일정·ToDo">${ic('ext')}그룹웨어 ToDo</button>`)}
 <div class="bar td-top">${typeof todoSrcSeg === 'function' ? todoSrcSeg() : ''}${typeof todoViewSeg === 'function' ? todoViewSeg() : ''}<label for="tdQ" class="vh">할 일 찾기</label><input class="inp" id="tdQ" placeholder="찾기(제목·메모·준 사람)" value="${esc(TD.q)}" style="width:190px"><span class="muted td-status" id="tdStatus" role="status">${todoStatusHtml()}</span></div>
-<div class="bar td-add"><label for="tdQuick" class="vh">새 할 일</label><input class="inp grow" id="tdQuick" placeholder="할 일을 쓰고 Enter (예: '11/28', '11/24~11/28', '!긴급')" title="날짜를 쓰지 않으면 오늘 기한이며 '11/24~11/28'·'!긴급'을 함께 쓸 수 있습니다." autocomplete="off">${todoDateField('tdQuickDue', today(), '기한')}<label for="tdQuickImp" class="vh">중요도</label><select class="inp" id="tdQuickImp" aria-label="중요도">${R.TD_IMPS.slice().reverse().map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select><button class="btn primary" data-act="tdAdd">${ic('plus')}추가</button><button class="btn" data-act="tdNew">자세히</button><button class="btn" data-act="tdBulk">여러 개</button>${typeof getPendingPlansList === 'function' ? `<button class="btn" data-act="tdReportOpen" title="결과보고가 없는 내 계획서를 찾아 할 일로 만듭니다">${ic('doc')}결과보고 찾기</button>` : ''}</div>
+<div class="bar td-add"><label for="tdQuick" class="vh">새 할 일</label><input class="inp grow" id="tdQuick" placeholder="${esc(typeof todoQuickPlaceholder === 'function' ? todoQuickPlaceholder() : '할 일을 쓰고 Enter')}" title="날짜를 쓰지 않으면 오늘 기한이며 '11/24~11/28'·'!긴급'을 함께 쓸 수 있습니다." autocomplete="off">${todoDateField('tdQuickDue', today(), '기한')}<label for="tdQuickImp" class="vh">중요도</label><select class="inp" id="tdQuickImp" aria-label="중요도">${R.TD_IMPS.slice().reverse().map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select><button class="btn primary" data-act="tdAdd">${ic('plus')}추가</button><button class="btn" data-act="tdNew">자세히</button><button class="btn" data-act="tdBulk">여러 개</button>${typeof getPendingPlansList === 'function' ? `<button class="btn" data-act="tdReportOpen" title="결과보고가 없는 내 계획서를 찾아 할 일로 만듭니다">${ic('doc')}결과보고 찾기</button>` : ''}</div>
+<div class="bar td-qk" id="tdQuickKind">${typeof todoQuickKindHtml === 'function' ? todoQuickKindHtml() : ''}</div>
 ${legacy.length ? `<div class="box warn td-legacy">이 PC에만 저장된 예전 할 일 ${legacy.length}건이 있습니다. 그룹웨어 ToDo로 옮기면 다른 PC와 모바일에서도 보입니다. <button class="btn sm primary" data-act="tdMigrate">그룹웨어 ToDo로 옮기기</button> <button class="btn sm ghost" data-act="tdMigrateSkip">옮기지 않고 지우기</button></div>` : ''}
 <div class="bar td-tools"><div class="seg" role="group" aria-label="할 일 거르기">${filt}</div><details class="td-adv"${advOn ? ' open' : ''}><summary class="btn sm ghost">상세 조건${extraHit ? ' · ' + esc(extraHit[1]) : ''}</summary><div class="td-adv-body"><div class="seg" role="group" aria-label="속성별 거르기">${TODO_EXTRA_FILTERS.map(filtBtn).join('')}</div><label class="td-sel">정렬 <select class="inp" id="tdSort">${R.TD_SORTS.map(([v, n]) => `<option value="${v}" ${TD.sort === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label class="td-sel">중요도 <select class="inp" id="tdImpF"><option value="all">모두</option>${R.TD_IMPS.map(([v, n]) => `<option value="${v}" ${TD.imp === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label class="td-sel">끝낸 일 <select class="inp" id="tdDoneSpan">${[['week', '최근 1주'], ['month', '최근 1달'], ['all', '전체']].map(([v, n]) => `<option value="${v}"${TD.doneSpan === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div></details></div>
+<div id="tdKinds" class="td-kinds">${typeof todoKindBarHtml === 'function' ? todoKindBarHtml() : ''}</div>
 <div id="tdBatch">${todoBatchHtml()}</div>
 <div class="td-wrap"><div id="tdList">${todoListHtml()}</div></div>${TD.sel ? `<div class="td-workspace"><section class="td-ed" id="tdEd" role="dialog" aria-modal="true" aria-label="할 일 자세히" tabindex="-1">${todoEditorHtml()}</section></div>` : ''}`;
   }

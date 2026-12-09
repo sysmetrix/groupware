@@ -4,7 +4,7 @@
   HOME_ACTS.tdReload = async () => { if (TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) return; const ok = await todoLoad({force: true, sweep: false}); if (ok && TD.complete && !TD.err) { TD.subUnknown = {}; TD.subErrors = {}; TD.subAddUncertain = false; if (TD.subAddError) TD.subAddError = '목록을 확인한 뒤 다시 시도하세요.'; if (TD.sel && TD.sel !== 'new' && !TD.editBase && todoFind(TD.sel)) TD.editBase = {...todoFind(TD.sel)}; todoRefreshList(); const ed = $('#tdEd'); if (ed && !$('#tdeCl') && TD.sel !== 'new') todoRerenderEditor(); else todoRefreshSections(); } };
   HOME_ACTS.tdFilter = (el, v) => { if (!todoCanChangeView()) return; if (TODO_FILTERS.some(f => f[0] === v) || R.TD_STATES.some(f => f[0] === v)) { TD.filter = v; renderMain(); root.querySelector(`[data-act="tdFilter"][data-v="${v}"]`)?.focus(); } };
   HOME_ACTS.tdAdd = () => todoQuickAdd();
-  HOME_ACTS.tdNew = () => { const q = ($('#tdQuick') || {}).value || ''; const sp = todoSplitQuick(q); const sel = ($('#tdQuickImp') || {}).value || '0'; const picked = ($('#tdQuickDue') || {}).value || ''; const due = ($('#tdQuickDue') || {}).dataset?.userSet ? picked : sp.due || today(); TD.pendingDraft = {title: sp.title, due, start: sp.due === due && sp.start ? sp.start : due, imp: sel !== '0' ? sel : sp.imp || '0', memo: '', meta: {}, checklist: []}; todoOpen('new'); TD.pendingDraft = null; };
+  HOME_ACTS.tdNew = () => { const q = ($('#tdQuick') || {}).value || ''; const sp = todoSplitQuick(q); const sel = ($('#tdQuickImp') || {}).value || '0'; const picked = ($('#tdQuickDue') || {}).value || ''; const due = ($('#tdQuickDue') || {}).dataset?.userSet ? picked : sp.due || today(); TD.pendingDraft = {title: typeof todoQuickTitle === 'function' ? todoQuickTitle(sp.title) : sp.title, due, start: sp.due === due && sp.start ? sp.start : due, imp: sel !== '0' ? sel : sp.imp || '0', memo: '', meta: {}, checklist: []}; todoOpen('new'); TD.pendingDraft = null; };
   HOME_ACTS.tdSel = (el) => todoOpen(el.dataset.id);
   HOME_ACTS.tdFileOpen = el => openWindow(el.dataset.url);
   // v1.86 첨부: 미리보기(할 일 창 위)·내려받기(원본 파일)·바꾸기(고친 파일로)·빼기·되돌리기. 빼기·바꾸기는 저장할 때만 그룹웨어에 반영된다.
@@ -184,6 +184,8 @@
   function todoInput(t, composing = false) {
     if (t.id === 'tdQ') { if (!composing) { TD.q = t.value; todoRefreshList(); } return; }
     if (/^tdeBulk/.test(t.id || '')) { if (typeof todoBulkPreview === 'function') todoBulkPreview(); return; }
+    if (/^tdeFx/.test(t.id || '')) { if (typeof todoFixInput === 'function') todoFixInput(t); return; }
+    if ((t.id === 'tdeBiz' || t.id === 'tdeDet') && typeof todoTitleSync === 'function') todoTitleSync();
     if (t.id === 'tdeRate') { const o = $('#tdeRateV'); if (o) o.textContent = t.value + '%'; }
     if (t.id === 'tdeHours') t.dataset.changed = '1';
     if (t.id === 'tdeMemo' && !composing && typeof todoMemoLinksRefresh === 'function') todoMemoLinksRefresh();

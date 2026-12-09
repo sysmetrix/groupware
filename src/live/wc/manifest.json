@@ -71,6 +71,7 @@
     "budget/budget-home.js",
     "chat/tools-free-time.js",
     "todo/todo-views.js",
+    "todo/kinds.js",
     "todo/report-sync.js",
     "todo/actions.js",
     "budget/card.js",

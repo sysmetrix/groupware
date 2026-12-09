@@ -59,7 +59,7 @@
 
     const bv = b && b.c ? (opts.find(o => o.v === `${b.p || ''}|${b.h || ''}|${b.c}`) || {}).v || '' : '';
     return `<div class="td-ed-h"><h2>${isNew ? '새 할 일' : '할 일 자세히'}</h2><div class="acts"><button class="btn sm primary" data-act="tdSave" title="저장 (Ctrl+Enter)" ${TD.saving ? 'disabled' : ''}>${TD.saving ? '저장 중…' : '저장'}</button><button class="btn sm ghost" data-act="tdClose" aria-label="닫기">${ic('x')}닫기</button></div></div>
-<label class="td-f">제목<input class="inp" id="tdeTitle" required value="${esc(t.title)}" maxlength="100" autocomplete="off"></label>
+${typeof todoTitleFieldsHtml === 'function' ? todoTitleFieldsHtml(t) : `<label class="td-f">제목<input class="inp" id="tdeTitle" required value="${esc(t.title)}" maxlength="100" autocomplete="off"></label>`}
 ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : ''}
 <div class="td-f2"><div class="td-f">시작일${todoDateField('tdeStart', t.start || t.due || '', '시작일')}</div><div class="td-f">기한(종료일)${todoDateField('tdeDue', t.due || '', '기한(종료일)')}</div></div>
 <div class="td-f2"><label class="td-f">중요도<select class="inp" id="tdeImp">${R.TD_IMPS.slice().reverse().map(([v, n]) => `<option value="${v}" ${(t.imp || (t.important ? '2' : '0')) === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>${isNew ? '' : `<label class="td-f">진행률 <b id="tdeRateV">${Number(t.rate) || 0}%</b><input class="td-range" type="range" id="tdeRate" min="0" max="100" step="10" value="${Number(t.rate) || 0}"></label>`}</div>
@@ -99,12 +99,12 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     const a = $('#tdeCl'); if (a) { const input = $('#tdeSub'); const focused = input && root.activeElement === input, start = focused ? input.selectionStart : null, end = focused ? input.selectionEnd : null; if (input && !TD.subAdding) TD.subDraft = input.value; a.innerHTML = todoChecklistHtml(t, isNew); const next = $('#tdeSub'); if (focused && next) { next.focus(); if (start != null) next.setSelectionRange(start, end); } }
     const b = $('#tdeLn'); if (b) b.innerHTML = todoLinksHtml(t);
   }
-  const todoDirtyField = id => /^tde/.test(id || '') && !/^(tdeLinkQ|tdeBulk\w*)$/.test(id);
+  const todoDirtyField = id => /^tde/.test(id || '') && !/^(tdeLinkQ|tdeBulk\w*|tdeFx\w*)$/.test(id);
   // 편집기 값 → 저장할 값. 잘못된 값은 {err}
   function todoReadEditor() {
     const v = id => (($('#' + id) || {}).value || '').trim();
     const title = v('tdeTitle');
-    if (!title) return {err: '제목을 입력하세요.', field: '#tdeTitle'};
+    if (!title) return {err: '제목을 입력하세요.', field: $('#tdeBiz') ? '#tdeBiz' : '#tdeTitle'};
     const due = v('tdeDue');
     const repV = v('tdeRep');
     let rp = null;
@@ -210,7 +210,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     }
     if (e.key === 'Escape' && target?.id !== 'tdeSubEdit') { e.preventDefault(); e.stopImmediatePropagation(); HOME_ACTS.tdClose(); return; }
     // Ctrl+Enter·Ctrl+S, 제목 칸의 Enter는 저장(글자 조합 중에는 위에서 이미 걸러짐)
-    if (((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || String(e.key).toLowerCase() === 's')) || (e.key === 'Enter' && !e.shiftKey && target?.id === 'tdeTitle')) { e.preventDefault(); e.stopImmediatePropagation(); todoSaveEditor(); return; }
+    if (((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || String(e.key).toLowerCase() === 's')) || (e.key === 'Enter' && !e.shiftKey && /^tde(Title|Biz|Det)$/.test(target?.id || ''))) { e.preventDefault(); e.stopImmediatePropagation(); todoSaveEditor(); return; }
     if (e.key !== 'Tab') return;
     const items = [...ed.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], summary, [tabindex]:not([tabindex="-1"])')].filter(x => x.getClientRects().length && !x.closest('[inert]'));
     const i = items.indexOf(root.activeElement);
@@ -266,7 +266,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     }
     if (typeof bpEnsurePinnedRows === 'function') bpEnsurePinnedRows().then(() => { if (S.view === 'mytodo' && TD.sel && !TD.dirty) todoRerenderEditor(); });
     if (S.view !== 'mytodo') go('mytodo'); else renderMain();
-    setTimeout(() => { const ed = $('#tdEd'); if (ed) ((id === 'new' && $('#tdeTitle')) || ed.querySelector('[data-act=tdClose]') || ed).focus(); }, 30);
+    setTimeout(() => { const ed = $('#tdEd'); if (ed) ((id === 'new' && ($('#tdeBiz') || $('#tdeTitle'))) || ed.querySelector('[data-act=tdClose]') || ed).focus(); }, 30);
   }
   // 빠른 추가: 끝에 붙은 날짜 말("금요일", "다음주 월요일", "11/28", "내일")을 기한으로 읽는다
   // 빠른 추가: 끝에 붙은 날짜 말(기한)·기간(11/24~11/28)·중요도(!긴급)를 읽는다(todo-plan.mjs tdParseQuick)
@@ -274,14 +274,15 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   async function todoQuickAdd() {
     const i = $('#tdQuick'); if (!i || TD.adding) return;
     const raw = i.value.trim();
-    if (!raw) { i.focus(); toast('할 일을 입력하세요.'); return; }
+    if (!raw && !(typeof todoQKind === 'function' && todoQKind() && todoQBiz())) { i.focus(); toast('할 일을 입력하세요.'); return; }
     const sp = todoSplitQuick(raw);
+    const qTitle = typeof todoQuickTitle === 'function' ? todoQuickTitle(sp.title) : sp.title;
     const picked = ($('#tdQuickDue') || {}).value || '';
     const due = ($('#tdQuickDue') || {}).dataset?.userSet ? picked : sp.due || today();
     const start = sp.due === due && sp.start ? sp.start : due;
     const sel = ($('#tdQuickImp') || {}).value || '0', importance = sel !== '0' ? sel : sp.imp || '0';
     i.disabled = true; TD.adding = true;
-    const r = await todoCreate({title: sp.title, due, start, importance}).finally(() => { TD.adding = false; });
+    const r = await todoCreate({title: qTitle, due, start, importance}).finally(() => { TD.adding = false; });
     const i2 = $('#tdQuick'); if (i2) i2.disabled = false;
     if (r.ok) { const q = $('#tdQuick'); if (q) q.value = ''; const d = $('#tdQuickDue'); if (d) { d.value = today(); delete d.dataset.userSet; if (typeof dateFieldSync === 'function') dateFieldSync('tdQuickDue'); } const c = $('#tdQuickImp'); if (c) c.value = '0'; toast(`그룹웨어 ToDo에 추가했습니다${due ? ` (${sp.start && due === sp.due && sp.start !== due ? '기간 ' + todoMd(sp.start) + '~' : '기한 '}${todoMd(due)})` : ''}${importance !== '0' ? ' · ' + R.tdImpLabel(importance) : ''}.`); }
     else toast(r.text);

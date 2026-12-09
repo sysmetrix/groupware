@@ -136,6 +136,7 @@ ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeR
   function todoBulkOpen() {
     closeOverlay(); S.paletteOpen = true;
     const dueNow = (($('#tdQuickDue') || {}).value) || today(), impNow = (($('#tdQuickImp') || {}).value) || '0';
+    TD.bulkKind = typeof todoQKind === 'function' ? todoQKind() : '';
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg td-bulk-dlg" data-stop="1" role="dialog" aria-label="할 일 여러 개 추가"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
 <h2>할 일 여러 개 추가</h2>
 <p class="muted td-bulk-help">한 줄에 하나씩 쓰거나, 메모·메일의 목록을 붙여 넣으세요. 오른쪽에서 어떻게 읽었는지 바로 확인합니다.</p>
@@ -143,13 +144,15 @@ ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeR
 <div class="td-bulk-in"><div class="td-bulk-lh"><label for="tdeBulk">할 일 목록</label><span id="tdBulkCnt" class="muted">0/30줄</span></div>
 <textarea class="inp td-bulk" id="tdeBulk" rows="9" placeholder="자문회의 자료 준비 금요일&#10;결과보고서 초안 11/24~11/28 !긴급&#10;다과 견적 받기"></textarea>
 <div class="td-bulk-tips">줄 끝에 쓰면 자동으로 읽습니다 <code>금요일</code><code>11/28</code><code>11/24~11/28</code><code>!중요</code><code>!긴급</code><code>!즉시</code> 글머리(-, 1.)는 떼어 냅니다.</div>
-<div class="td-bulk-def"><b>쓰지 않은 줄은</b>${todoDateField('tdeBulkDue', dueNow, '기본 기한')}<label for="tdeBulkImp" class="vh">기본 중요도</label><select class="inp" id="tdeBulkImp" aria-label="기본 중요도">${R.TD_IMPS.slice().reverse().map(([v, n]) => `<option value="${v}"${v === impNow ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><span class="muted">로 추가</span></div></div>
+<div class="td-bulk-def"><b>쓰지 않은 줄은</b>${todoDateField('tdeBulkDue', dueNow, '기본 기한')}<label for="tdeBulkImp" class="vh">기본 중요도</label><select class="inp" id="tdeBulkImp" aria-label="기본 중요도">${R.TD_IMPS.slice().reverse().map(([v, n]) => `<option value="${v}"${v === impNow ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><span class="muted">로 추가</span></div>
+<div class="td-bulk-def td-bulk-kd" id="tdBulkKinds"><b>종류</b>${todoBulkKindsHtml()}</div></div>
 <div class="td-bulk-out"><div class="td-bulk-lh"><b>추가될 할 일</b><span id="tdBulkSum" class="muted"></span></div><div id="tdBulkPrev" class="td-bulk-prev" aria-live="polite"></div></div>
 </div>
 <div class="acts td-bulk-acts"><span class="muted">Ctrl+Enter로 바로 추가</span><span class="sp"></span><button class="btn" data-act="closeOverlay">취소</button><button class="btn primary" data-act="tdBulkSave" id="tdBulkGo" disabled>추가</button></div></div></div>`;
     todoBulkPreview();
     setTimeout(() => $('#tdeBulk')?.focus(), 30);
   }
+  const todoBulkKindsHtml = () => R.TD_KINDS.map(k => `<button type="button" class="td-kt sm${TD.bulkKind === k ? ' on' : ''}" data-k="${esc(k)}" data-act="tdBulkKind" data-v="${esc(k)}" aria-pressed="${TD.bulkKind === k}" title="${esc(R.TD_KIND_HINT[k])}">${esc(k)}</button>`).join('') + '<span class="muted">줄에 이미 종류가 있으면 그대로 둡니다</span>';
   function todoBulkPreview() {
     const box = $('#tdBulkPrev'), go = $('#tdBulkGo'); if (!box) return;
     const {rows, more} = todoBulkRows();
@@ -194,7 +197,8 @@ ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeR
   function todoBulkRows() {
     const dv = (($('#tdeBulkDue') || {}).value) || '', df = {due: /^\d{4}-\d{2}-\d{2}$/.test(dv) ? dv : today(), imp: (($('#tdeBulkImp') || {}).value) || '0'};
     const p = R.tdParseBulk((($('#tdeBulk') || {}).value) || '');
-    return {more: p.more || 0, rows: p.rows.map(r => { const due = r.due || df.due; return {...r, own: !!r.due, due, start: r.start || due, imp: r.imp && r.imp !== '0' ? r.imp : df.imp}; })};
+    const kd = TD.bulkKind || '', ttl = r => kd && typeof R.tdTitleParse === 'function' && !R.tdTitleParse(r.title).kind ? R.tdTitleCompose({kind: kd, name: r.title}) : r.title;
+    return {more: p.more || 0, rows: p.rows.map(r => { const due = r.due || df.due; return {...r, title: ttl(r), own: !!r.due, due, start: r.start || due, imp: r.imp && r.imp !== '0' ? r.imp : df.imp}; })};
   }
 
   // ---------- 처리기 ----------
@@ -205,6 +209,7 @@ ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeR
   HOME_ACTS.tdCopyLink = el => { const u = GW.todoLink ? GW.todoLink(el.dataset.id) : ''; if (!u) return; if (typeof copyText === 'function') copyText(u); else { try { navigator.clipboard.writeText(u); toast('링크를 복사했습니다.'); } catch { toast(u); } } };
   HOME_ACTS.tdBulk = () => todoBulkOpen();
   HOME_ACTS.tdBulkSave = el => todoBulkSave(el);
+  HOME_ACTS.tdBulkKind = (el, v) => { TD.bulkKind = TD.bulkKind === v ? '' : v; const b = $('#tdBulkKinds'); if (b) b.innerHTML = '<b>종류</b>' + todoBulkKindsHtml(); todoBulkPreview(); };
   // 미리보기에서 ✕: 그 줄을 입력칸에서 지운다
   HOME_ACTS.tdBulkDrop = (el, v) => { const ta = $('#tdeBulk'); if (!ta) return; const n = Number(v); ta.value = ta.value.replace(/\r\n/g, '\n').split('\n').filter((_, i) => i !== n).join('\n'); todoBulkPreview(); ta.focus(); };
 

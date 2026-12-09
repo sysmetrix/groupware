@@ -32,9 +32,12 @@ test('자세히 쓰기 날짜 표시 및 일괄 추가의 기본 날짜가 연�
   assert.equal((bulk.match(/todoBulkRows\(\)/g) || []).length, 3, '정의 1 + 미리보기·저장');
   const a = bulk.indexOf('  function todoBulkRows()'), b = bulk.indexOf('  // ---------- 처리기 ----------');
   const inputs = {tdeBulk: {value: '- 자료 준비\n\n결과보고 11/28 !긴급'}, tdeBulkDue: {value: '2026-12-01'}, tdeBulkImp: {value: '2'}};
-  const c = {R, today: () => '2026-11-24', $: s => inputs[s.slice(1)]};
+  const c = {R, TD: {}, today: () => '2026-11-24', $: s => inputs[s.slice(1)]};
   vm.createContext(c); vm.runInContext(bulk.slice(a, b) + '\n;globalThis.out = todoBulkRows();', c);
   const [x, y] = c.out.rows;
   assert.deepEqual([x.title, x.due, x.start, x.imp, x.own, x.line], ['자료 준비', '2026-12-01', '2026-12-01', '2', false, 0]);
   assert.deepEqual([y.title, y.imp, y.own, y.line], ['결과보고', '3', true, 2]);
+  // 종류를 고르면 종류가 없는 줄만 '종류(이름)'으로, 이미 쓴 종류는 그대로
+  c.TD.bulkKind = '구매'; inputs.tdeBulk.value = '발표회 다과\n보고서(발표회) 초안'; vm.runInContext(bulk.slice(a, b) + '\n;globalThis.out2 = todoBulkRows();', c);
+  assert.deepEqual(c.out2.rows.map(r => r.title), ['구매(발표회 다과)', '보고서(발표회) 초안']);
 });
