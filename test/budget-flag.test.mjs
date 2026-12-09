@@ -11,9 +11,9 @@ test('잔액 0 → 다 씀(보통), 잔액이 남은 95% 이상 → 거의 다 �
   assert.equal(budgetFlag({budget: 100, executed: 50, balance: 50, rate: 50}), null);
   assert.equal(budgetFlag({budget: 0, executed: 0, balance: 0, rate: 0}), null, '예산이 없는 과목은 다 씀이 아니다');
   assert.deepEqual(budgetFlag({budget: 100, executed: 100, rate: 100}), {label: '다 씀', tone: 'tag'}, '잔액 칸이 없으면 예산-집행으로 본다');
-  assert.deepEqual(budgetFlag({budget: 100, executed: 10, balance: 90, rate: 10, level: '세'}, 90), {label: '덜 씀', tone: 'tag'});
-  assert.equal(budgetFlag({budget: 100, executed: 10, balance: 90, rate: 10, level: '항'}, 90), null);
-  assert.equal(budgetFlag({budget: 100, executed: 10, balance: 90, rate: 10, level: '세'}, null), null);
+  // v1.107.1: '덜 씀'은 폐지(연말에 몰아 집행하는 재단에서 직선 시간 기준은 거짓 경보)
+  assert.equal(budgetFlag({budget: 100, executed: 10, balance: 90, rate: 10, level: '세'}, 94), null);
+  assert.equal(budgetFlag({budget: 100, executed: 10, balance: 90, rate: 10, level: '세'}, 90), null);
 });
 
 test('사업 상세 표와 재단 전체 표가 같은 판정을 쓴다', () => {

@@ -55,8 +55,41 @@ export function budgetPickProject(totals = [], query = '') {
   return hits.length === 1 ? hits[0] : null;
 }
 /**
+ * v1.107.1 회계마감: 재단은 해마다 12월 15일에 회계를 마감한다(사용자 확인 2026-12-10). 마감 뒤 남은 잔액은 불용이므로,
+ * 직선 시간(올해 경과율)이 아니라 이 마감일까지 남은 영업일이 예산 판단의 기준이다. 마감일이 쉬는 날이면 앞 영업일이 실제 마감이다.
+ * now = {y, m, d}(한국 시간), holidays = ['YYYYMMDD', ...](법정 공휴일). 영업일은 토·일·공휴일을 뺀 날. bizAfter는 오늘을 뺀 남은 영업일, bizLeft는 오늘(영업일이면)을 더한 수.
+ * phase: far(60일 넘게 남음) · risk(60일 이내) · inner(마감 3영업일 전부터) · past(마감 뒤).
+ */
+export const BUDGET_CLOSE = {m: 12, d: 15}, BUDGET_RISK_DAYS = 60, BUDGET_INNER_BIZ = 3, BUDGET_RISK_MIN = 100000;
+export function budgetDeadline(now = {}, holidays = []) {
+  const y = Number(now.y), m = Number(now.m), d = Number(now.d);
+  if (![y, m, d].every(Number.isFinite)) return null;
+  const hol = new Set((holidays || []).map(h => String(h && h.date ? h.date : h).replace(/\D/g, '').slice(0, 8)));
+  const key = t => { const x = new Date(t); return `${x.getUTCFullYear()}${String(x.getUTCMonth() + 1).padStart(2, '0')}${String(x.getUTCDate()).padStart(2, '0')}`; };
+  const off = t => { const w = new Date(t).getUTCDay(); return w === 0 || w === 6 || hol.has(key(t)); };
+  const DAY = 86400000, today = Date.UTC(y, m - 1, d);
+  let close = Date.UTC(y, BUDGET_CLOSE.m - 1, BUDGET_CLOSE.d);
+  while (off(close)) close -= DAY;
+  const daysLeft = Math.round((close - today) / DAY);
+  let bizAfter = 0;
+  for (let t = today + DAY; t <= close; t += DAY) if (!off(t)) bizAfter++;
+  const todayBiz = !off(today) && today <= close, bizLeft = bizAfter + (todayBiz ? 1 : 0);
+  const phase = daysLeft < 0 ? 'past' : bizAfter <= BUDGET_INNER_BIZ ? 'inner' : daysLeft <= BUDGET_RISK_DAYS ? 'risk' : 'far';
+  const md = `${new Date(close).getUTCMonth() + 1}/${new Date(close).getUTCDate()}(${'일월화수목금토'[new Date(close).getUTCDay()]})`;
+  const label = phase === 'past' ? `올해 회계마감(${md})이 지났습니다` : `회계마감 ${md}까지 ${daysLeft === 0 ? '오늘이 마감일입니다' : `영업일 ${bizLeft}일${todayBiz ? '(오늘 포함)' : ''}`}`;
+  return {close: key(close), daysLeft, bizAfter, bizLeft, todayBiz, phase, label};
+}
+/** 계획 없는 잔액(예산 − 계획 반영 예상)이 마감 60일 안에 기준 이상 남았으면 '불용 위험'. 마감 3영업일 전부터는 급함(urgent), 그 전은 주의(check). */
+export function budgetUnusedRisk(unplanned, deadline) {
+  const u = Number(unplanned);
+  if (!deadline || !Number.isFinite(u) || u < BUDGET_RISK_MIN) return null;
+  if (deadline.phase === 'inner') return {label: '불용 위험', tone: 'urgent'};
+  return deadline.phase === 'risk' ? {label: '불용 위험', tone: 'check'} : null;
+}
+/**
  * v1.25.1 예산 과목 표시(예산 집행 표의 도장). 잔액이 0인 과목은 '거의 다 씀'이 아니라 '다 씀'이고, 주의 색이 아닌 보통 도장이다(전액 집행은 정상일 수 있다).
- * 초과(잔액 < 0) → 다 씀(잔액 0) → 거의 다 씀(집행률 95% 이상, 잔액 남음) → 덜 씀(목·세, 올해 경과율보다 35%p 낮음) 순서.
+ * 초과(잔액 < 0) → 다 씀(잔액 0) → 거의 다 씀(집행률 95% 이상, 잔액 남음) 순서. v1.107.1: '덜 씀'(올해 경과율보다 35%p 낮음)은 폐지했다 —
+ * 연말에 몰아 집행하는 재단에서는 직선 시간이 기준이 될 수 없다. 대신 계획 없는 잔액과 회계마감을 보는 budgetUnusedRisk를 쓴다.
  */
 export function budgetFlag(r = {}, elapsedPct = null) {
   const budget = Number(r.budget) || 0, executed = Number(r.executed) || 0;
@@ -65,7 +98,6 @@ export function budgetFlag(r = {}, elapsedPct = null) {
   if (balance < 0) return {label: '초과', tone: 'urgent'};
   if (budget > 0 && balance === 0) return {label: '다 씀', tone: 'tag'};
   if (budget > 0 && rate >= 95) return {label: '거의 다 씀', tone: 'check'};
-  if (budget > 0 && ['목', '세'].includes(r.level) && elapsedPct !== null && elapsedPct !== undefined && Number.isFinite(Number(elapsedPct)) && rate < Number(elapsedPct) - 35) return {label: '덜 씀', tone: 'tag'};
   return null;
 }
 const BGT_LV = {세: 3, 목: 2, 항: 1, 관: 0};
