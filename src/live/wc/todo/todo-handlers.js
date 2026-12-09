@@ -200,3 +200,6 @@
     setInterval(() => { if (document.visibilityState === 'visible' && todoGwOk() && S.a) todoLoad({force: true}); }, 5 * 60000);
     setTimeout(() => { if (todoGwOk()) todoLoad({force: true}); }, 2500);
   }
+  // 첫 로그인처럼 그룹웨어 화면이 늦게 떠서 위의 첫 읽기가 실패했거나 아직 한 번도 읽지 못했으면, 자료 읽기가 성공한 바로 이때 개인 할 일도 읽는다.
+  // (예전에는 저장해 둔 목록이 있으면 새로 읽지 않아, 할 일 화면에서 직접 읽기 버튼을 눌러야 했다.)
+  function todoAfterRefresh() { if (todoGwOk() && !TD.busy && (!TD.lastLoad || TD.err)) todoLoad({force: true, sweep: false}).catch(() => {}); }

@@ -84,11 +84,11 @@ test('새 탭: 로그인 정보가 아직 없으면(NOT_LOGGED_IN) 오류로 멈
   assert.equal(ctx.S.error, '');
 });
 
-test('정말 로그아웃이면 세 번 다시 읽은 뒤 오류를 한 번만 남긴다', async () => {
+test('정말 로그아웃이면 열두 번(약 1분 반) 다시 읽은 뒤 오류를 한 번만 남긴다', async () => {
   const ctx = firstLoadCtx({keys: ['default'], collect: () => { const e = new Error('그룹웨어에 로그인되어 있지 않습니다.'); e.code = 'NOT_LOGGED_IN'; throw e; }});
   await ctx.refresh({silent: true});
-  for (let i = 0; i < 4; i++) { const fn = ctx.calls.timers[i]; if (fn) { await fn(); await new Promise(r => setImmediate(r)); } else await ctx.refresh({silent: true}); }
-  assert.equal(ctx.calls.timers.length, 3);
+  for (let i = 0; i < 13; i++) { const fn = ctx.calls.timers[i]; if (fn) { await fn(); await new Promise(r => setImmediate(r)); } else await ctx.refresh({silent: true}); }
+  assert.equal(ctx.calls.timers.length, 12);
   assert.equal(ctx.calls.logged.length, 1);
   assert.match(ctx.S.error, /로그인되어 있지 않습니다/);
 });

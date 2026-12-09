@@ -51,6 +51,7 @@
         "startFocus",
         "stopFocus",
         "todoAddFrom",
+        "todoAfterRefresh",
         "todoBriefLines",
         "todoChange",
         "todoCreate",

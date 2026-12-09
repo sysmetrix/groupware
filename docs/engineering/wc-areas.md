@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 7 | 25 | 12 | 3 | 8 | 37 | 6 | 11 | 12 | 15 | 1 |
+| **core** | · | 7 | 26 | 12 | 3 | 8 | 37 | 6 | 11 | 12 | 15 | 1 |
 | **home** | 37 | · | 10 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  |  |
 | **todo** | 41 | 6 | · |  |  | 3 | 9 | 2 |  |  |  | 1 |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |
@@ -16,18 +16,18 @@
 | **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |  |
 | **chat** | 42 | 5 | 12 | 9 | 4 | 4 | 19 | 7 | 3 | · | 1 |  |
-| **settings** | 51 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  |
+| **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  |
 | **policy** | 14 | 1 | 1 |  |  |  |  |  |  |  |  | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 477: 다른 영역 252, 같은 영역 다른 파일 175, 같은 파일 31, 조각 밖 19.
+전체 479: 다른 영역 253, 같은 영역 다른 파일 176, 같은 파일 31, 조각 밖 19.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 60 | 35 | 16 | 2 | 7 |
+| core | 62 | 36 | 17 | 2 | 7 |
 | home | 43 | 34 | 5 | 2 | 2 |
 | todo | 56 | 27 | 26 | 2 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
@@ -40,7 +40,7 @@
 | settings | 31 | 25 | 3 | 1 | 2 |
 | policy | 15 | 2 | 12 | 0 | 1 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (137)
+## 뼈대(core)가 기능 영역을 부르는 곳 (138)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -136,6 +136,7 @@
 | `startFocus` | todo/hide-snooze-undo.js | core/overlays.js, core/timers-keys.js |
 | `stopFocus` | todo/hide-snooze-undo.js | core/lifecycle.js, core/timers-keys.js, core/views.js |
 | `TD` | todo/todo.js | core/views.js |
+| `todoAfterRefresh` | todo/todo-handlers.js | core/data.js |
 | `todoChange` | todo/todo-handlers.js | core/events.js |
 | `todoEnter` | todo/todo-handlers.js | core/timers-keys.js |
 | `todoInput` | todo/todo-handlers.js | core/events.js |
@@ -211,7 +212,7 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 42개.
+공개 이름 43개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -237,6 +238,7 @@
 | `stopFocus` | todo/hide-snooze-undo.js | core, work |
 | `TD` | todo/todo.js | budget, chat, core, home |
 | `todoAddFrom` | todo/editor.js | chat |
+| `todoAfterRefresh` | todo/todo-handlers.js | core |
 | `todoBriefLines` | todo/editor.js | chat |
 | `todoChange` | todo/todo-handlers.js | core |
 | `todoCreate` | todo/todo.js | budget |
