@@ -44,8 +44,8 @@
     add('시간외·휴일근무 신청', '근태신청', () => quickAttendanceApplication('overtime'), '연장 야근');
     if (allowed('googleCalendar')) add('구글 일정', '내 Google 캘린더 보기', () => go('gcal'), '구글 캘린더 google calendar 내 일정 스케줄');
     add('차량 예약', '자원 예약', () => go('resource'), '관용차 자원 예약');
-    if (allowed('aiAssistant')) add('AI 도우미', '우선순위·질문', () => openAi(), 'gemini 인공지능');
-    if (allowed('aiConsole')) add('AI 업무 지시', '입력한 말로 일 시키기', () => openCommandConsole(qq), '명령 콘솔 지시 빠른 업무 실행');
+    if (allowed('aiConsole')) add('AI 업무 지시', '입력한 말로 질문·일 시키기', () => openCommandConsole(qq), 'ai 도우미 비서 명령 콘솔 지시 빠른 업무 실행');
+    if (allowed('aiAssistant')) add('AI 연결 설정', 'Gemini · ChatGPT · Claude 키 관리', () => openAi(true), 'ai 설정 gemini chatgpt claude 인공지능 키');
     add('업데이트 내역', '버전', () => openChangelog(), '버전 변경');
     add('데이터 관리', '저장한 자료', () => openDataCenter(), '삭제 개인정보');
     add('진단', '오류·상태', () => openDiag(), '오류 문제');
@@ -104,15 +104,15 @@
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-label="사용법"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}` + /*@WC_TEXT@*/`</button><h2 style="margin-top:0">GW 비서 사용법</h2>
 <p><b>메뉴</b> 왼쪽 위에서부터 홈, 자주 쓰는 네 가지(할 일 · 일정·예약 · 근태·연차 · 예산 집행), 그리고 결재·메일(결재·메일·알림) · 찾기(통합검색·결재문서·사람) · 보고 순서입니다. <kbd>Alt</kbd>+<kbd>1</kbd>~<kbd>9</kbd>로 위에서부터 차례로 엽니다.</p>
 <p><b>1. 오늘 할 일</b>에는 <b>내가 처리해야 할 일</b>만 급한 순서로 나옵니다. 위 숫자(급한 일·할 일·확인 필요·끝났는지 확인)를 누르면 그것만 봅니다. 나와 직접 관련이 적은 항목은 맨 아래 <b>참고</b>에 접혀 있습니다.</p>
-<p><b>2. 줄을 누르면</b> 오른쪽에 내용이 나옵니다. <b>열기</b> 또는 <b>원래 화면 열기</b>를 누르면 그룹웨어 원래 화면이 옆에 열리고, 그 화면의 버튼으로 결재·접수·배부·발송·답장을 합니다.</p>
+<p><b>2. 줄을 누르면</b> 화면 위쪽 작업창에 자세한 내용이 열리고 목록은 아래에 남습니다. <b>원래 화면 열기</b>로 그룹웨어 화면을 그 자리에 띄우고, <b>크게 보기</b>로 넓혀 결재·접수·배부·발송·답장을 합니다.</p>
 <p><b>3. 메일 첨부</b>는 상세 창의 <b>받기</b>(또는 <b>모두 받기</b>)로 바로 내려받습니다.</p>
 <p><b>4. 하나씩 처리하기</b>를 누르면 처리할 일을 차례로 엽니다. 처리 후 초록 버튼을 누르면 그룹웨어에서 실제로 처리됐는지 확인합니다.</p>
 <p><b>5. 줄 오른쪽 ⋯</b>에서 내일 다시 보기, 할 일 보드에 추가, 숨기기, 나와 상관없음(같은 보낸 곳·종류 모두 빼기)을 고릅니다. 실수했으면 <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</p>
-<p><b>개인 ToDo</b>는 할 일 메뉴 목록에 그룹웨어 업무와 함께 나오며, 위의 '개인'을 누르면 개인 ToDo만 봅니다. 그룹웨어 개인 ToDo에 저장되어 다른 PC·모바일에서도 같습니다. 끝에 '금요일'처럼 쓰면 기한이 되고, 반복·체크리스트·예산 연결은 줄을 눌러 고칩니다. 예산 집행의 '집행 계획·예상' 탭에서 계획을 넣으면 예상 집행률이 나옵니다.</p>
-<p><b>6. 돌아가기</b> 왼쪽 위 <b>GW 비서</b>는 첫 화면, 오른쪽 위 <b>그룹웨어로 돌아가기</b>는 원래 그룹웨어입니다. 다시 열 때는 화면 오른쪽 아래의 <b>GW 비서</b> 버튼(끌어서 옮겼다면 그 자리)이나 <kbd>Alt</kbd>+<kbd>G</kbd>.</p>
-<h3>용어</h3><p><span class="term">배부</span> 기관 밖에서 온 공문을 담당 부서로 나눠 보내는 일 · <span class="term">부서 접수</span> 부서로 온 문서를 담당자가 받는 일 · <span class="term">열람</span> 참고하라고 보내 준 문서 · <span class="term">발송 대기</span> 결재가 끝나 밖으로 보낼 차례인 문서 · <span class="term">근무일대체</span> 휴일 근무 대신 다른 날 쉬는 것</p>
-<h3>안전</h3><p>이 화면이 자료를 읽을 때(목록·검색·미리보기)는 그룹웨어를 바꾸지 않습니다. 처리 창에 열린 그룹웨어 화면의 버튼은 실제로 처리되니 평소처럼 확인하고 누르세요. 미열람 문서를 처리 창에 열면 열람으로 기록되어 미리 물어봅니다.</p>
-<h3>단축키</h3><p><kbd>J</kbd>/<kbd>K</kbd> 이동 · <kbd>Enter</kbd> 내용 보기 · <kbd>X</kbd> 숨기기 · <kbd>S</kbd> 미루기 · <kbd>T</kbd> 할 일 · <kbd>F</kbd> 연속 처리 · <kbd>R</kbd> 새로고침 · <kbd>/</kbd> 검색 · <kbd>Shift</kbd>+<kbd>D</kbd> 다크/라이트 · <kbd>Ctrl</kbd>+<kbd>K</kbd> 명령 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기 · <kbd>Alt</kbd>+<kbd>G</kbd> 열기·닫기 (한글 입력 상태에서도 동작)</p>
+<p><b>개인 ToDo</b>는 그룹웨어 개인 ToDo와 연동되어 다른 PC·모바일에서도 같습니다. 끝에 '금요일'처럼 쓰면 기한이 되고, 반복·체크리스트·문서·예산 연결은 줄을 눌러 고칩니다.</p>
+<p><b>6. 돌아가기</b> 왼쪽 위 <b>GW 비서</b>는 첫 화면, 오른쪽 위 <b>그룹웨어로 돌아가기</b>는 원래 그룹웨어입니다. 다시 열 때는 화면 오른쪽 아래 <b>GW 비서</b> 버튼이나 <kbd>Alt</kbd>+<kbd>G</kbd>.</p>
+<h3>용어</h3><p><span class="term">배부</span> 외부 공문을 담당 부서로 나누는 일 · <span class="term">부서 접수</span> 부서 문서를 담당자가 받는 일 · <span class="term">열람</span> 참고용 문서 · <span class="term">발송 대기</span> 결재 후 내보낼 문서 · <span class="term">근무일대체</span> 휴일 근무 대신 다른 날 쉬는 것</p>
+<h3>안전</h3><p>목록·검색·미리보기는 그룹웨어를 바꾸지 않습니다. 작업창의 원래 화면 버튼은 실제로 처리되니 확인 후 누르세요. 안 읽은 문서를 열 때는 읽음 기록 전에 먼저 묻습니다.</p>
+<h3>단축키</h3><p><kbd>1</kbd>~<kbd>9</kbd> 메뉴 · <kbd>H</kbd> 홈 · <kbd>J</kbd>/<kbd>K</kbd> 이동 · <kbd>Enter</kbd> 내용 보기 · <kbd>E</kbd> 확인함 · <kbd>X</kbd> 숨기기 · <kbd>S</kbd> 미루기 · <kbd>T</kbd> 할 일 · <kbd>F</kbd> 연속 처리 · <kbd>R</kbd> 새로고침 · <kbd>/</kbd> 검색 · <kbd>Shift</kbd>+<kbd>D</kbd> 다크/라이트 · <kbd>Ctrl</kbd>+<kbd>K</kbd> 명령 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기 · <kbd>Alt</kbd>+<kbd>G</kbd> 열기·닫기 (한글 입력 상태에서도 동작)</p>
 <p><button class="btn primary" data-act="closeHelp">닫기</button> <button class="btn" data-act="coach">처음 안내 다시 보기</button> <span class="muted">Esc로도 닫힙니다</span></p></div></div>`;
     if (!S.settings.tourDone) { S.settings.tourDone = true; saveLocal(); }
   }
@@ -133,7 +133,7 @@
         ${action('quickAtt','시간외·휴일근무','신청 일시와 사유 준비','clock','data-t="overtime"')}
         ${action('goResource','자원 예약','공용차량·회의실 현황 확인','car')}
         <div class="new-section">기타</div>
-        ${action('openAi','AI 도우미','업무 질문과 우선순위 확인','star')}
+        ${action('openCmd','AI 업무 지시','질문·조회·기안 준비 시키기','star')}
         ${action('openRec','기록기','자주 하는 화면 작업 기록','play')}
         ${action('openUrl','전자결재 전체 양식','양식함에서 직접 선택','doc', 'data-url="'+esc(GW.links.route(GW.routes.draft))+'" data-title="결재작성"')}
         ${action('openUrl','새 메일 쓰기','메일 작성 화면 열기','mail', 'data-url="'+esc(GW.links.compose('plain'))+'" data-title="새 메일 쓰기"')}
@@ -168,12 +168,12 @@
   }
   // 3-step on-screen guide pointing at the real controls.
   const COACH = [
-    {sel: '#qlist .row, #qlist .empty', title: '① 처리할 일', text: '내가 처리해야 할 일만 급한 순서로 한 줄씩 모았습니다. 줄을 누르면 오른쪽에 자세한 내용이 나옵니다.'},
-    {sel: '#pane .btn.primary, #qlist .row', title: '② 원래 화면에서 처리', text: '줄을 고른 뒤 상세 창의 "원래 화면 열기"를 누르면 그룹웨어 원래 화면이 열립니다. 거기 있는 결재·접수·보내기 버튼으로 평소처럼 처리하세요.'},
-    {sel: 'header .home', title: '③ 처음 화면', text: '언제든 왼쪽 위 "GW 비서"를 누르면 이 첫 화면으로 돌아옵니다.'},
-    {sel: 'header .back', title: '④ 그룹웨어로 돌아가기', text: '오른쪽 위 버튼을 누르면 원래 그룹웨어 화면으로 돌아갑니다. 다시 열 때는 화면 오른쪽 아래의 "GW 비서" 버튼(또는 Alt+G)을 누르세요.'},
+    {sel: '#hm .hm-next, #hm .hm-headline, #qlist .row', title: '① 오늘 상황과 먼저 할 일', text: '급한 일부터 한눈에 보여 줍니다. 항목을 누르면 화면 위쪽 작업창에 자세한 내용이 열립니다.'},
+    {sel: '#hm .hm3-rail, #nav [data-v="today"]', title: '② 하루 일정 띠와 핵심 메뉴', text: '하루 띠에서 일정·자원을 보고 빈 시간을 눌러 예약합니다. 왼쪽 메뉴(숫자 1~9)로 화면을 옮깁니다.'},
+    {sel: 'header [data-act="openCmd"], #hm .hm3-chat', title: '③ 비서에게 묻기와 AI 지시', text: '홈 대화창이나 위쪽 "AI 지시"로 업무를 묻거나 기안·신청 준비를 시킵니다.'},
+    {sel: 'header .back', title: '④ 그룹웨어로 돌아가기', text: '원래 그룹웨어로 돌아갑니다. 다시 열 때는 오른쪽 아래 "GW 비서" 버튼이나 Alt+G를 누르세요.'},
   ];
-  function startCoach() { closeOverlay(); if (S.view !== 'today') go('today'); S.coach = {i: 0}; drawCoach(); }
+  function startCoach() { closeOverlay(); if (S.view !== 'home') go('home'); S.coach = {i: 0}; drawCoach(); }
   function coachNext() { if (!S.coach) return; S.coach.i++; if (S.coach.i >= COACH.length) endCoach(); else drawCoach(); }
   function endCoach() { S.coach = null; $('#overlay').innerHTML = ''; if (!S.settings.tourDone) { S.settings.tourDone = true; saveLocal(); } }
   function drawCoach() {

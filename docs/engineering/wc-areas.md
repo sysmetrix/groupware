@@ -6,8 +6,8 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 7 | 26 | 12 | 3 | 8 | 37 | 6 | 11 | 12 | 15 | 1 |
-| **home** | 37 | · | 10 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  |  |
+| **core** | · | 7 | 26 | 12 | 3 | 8 | 37 | 6 | 11 | 13 | 15 | 1 |
+| **home** | 37 | · | 11 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  |  |
 | **todo** | 41 | 6 | · |  |  | 3 | 9 | 2 |  |  |  | 1 |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |
 | **attendance** | 35 | 4 |  | 4 | · |  | 4 | 6 |  | 2 |  |  |
@@ -23,24 +23,24 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 479: 다른 영역 253, 같은 영역 다른 파일 176, 같은 파일 31, 조각 밖 19.
+전체 489: 다른 영역 257, 같은 영역 다른 파일 181, 같은 파일 32, 조각 밖 19.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 62 | 36 | 17 | 2 | 7 |
-| home | 43 | 34 | 5 | 2 | 2 |
-| todo | 56 | 27 | 26 | 2 | 1 |
+| core | 64 | 38 | 17 | 2 | 7 |
+| home | 45 | 36 | 5 | 2 | 2 |
+| todo | 59 | 27 | 28 | 3 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
 | attendance | 32 | 14 | 18 | 0 | 0 |
 | budget | 42 | 28 | 13 | 1 | 0 |
 | work | 24 | 9 | 5 | 5 | 5 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
-| chat | 137 | 53 | 70 | 14 | 0 |
+| chat | 140 | 53 | 73 | 14 | 0 |
 | settings | 31 | 25 | 3 | 1 | 2 |
 | policy | 15 | 2 | 12 | 0 | 1 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (138)
+## 뼈대(core)가 기능 영역을 부르는 곳 (139)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -63,6 +63,7 @@
 | `CHAT_TOOLS` | chat/engine.js | core/usage.js |
 | `chatDayTimer` | chat/ui.js | core/lifecycle.js |
 | `chatKey` | chat/ui.js | core/timers-keys.js |
+| `chatNoteFromView` | chat/ui.js | core/views.js |
 | `chatSend` | chat/engine.js | core/timers-keys.js |
 | `executeCommandWorkflow` | chat/command-console.js | core/timers-keys.js |
 | `getActionHistory` | chat/command-console.js | core/overlays.js |
@@ -212,7 +213,7 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 43개.
+공개 이름 44개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -250,6 +251,7 @@
 | `todoLoad` | todo/todo.js | budget, chat, home |
 | `todoNavDue` | todo/editor.js | core |
 | `todoOpen` | todo/editor.js | budget, chat |
+| `todoRefreshList` | todo/todo.js | home |
 | `todoRow` | todo/todo.js | home |
 | `todoSave` | todo/todo.js | budget, core |
 | `todoSrcRemember` | todo/todo.js | home |
@@ -461,6 +463,7 @@
 | `chatDayTimer` | chat/ui.js | core |
 | `chatKey` | chat/ui.js | core |
 | `chatMode` | chat/engine.js | settings |
+| `chatNoteFromView` | chat/ui.js | core |
 | `chatRefresh` | chat/ui.js | home, settings |
 | `chatRegisterTool` | chat/engine.js | budget, settings |
 | `chatSave` | chat/engine.js | settings |

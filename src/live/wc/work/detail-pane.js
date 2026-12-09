@@ -29,6 +29,7 @@
     pane.hidden = !show;
     wcEl.classList.toggle('nopane', !show);
     if (!show) {
+      S.pane.tall = false; pane.classList.remove('tall');
       pane.innerHTML = ''; S.pane.mounted = '';
       if (wasOpen) {
         if (paneListPosition?.view === S.view) main.scrollTop = paneListPosition.scroll;
@@ -48,6 +49,7 @@
     const mode = S.pane.url ? (S.pane.expanded || isViewer || S.focus ? 'workspace' : 'reader') : mailBody ? 'reader' : 'summary';
     const previousMode = pane.dataset.mode;
     pane.dataset.mode = mode;
+    pane.classList.toggle('tall', !!(S.pane.tall && mode !== 'summary'));
     ph.className = 'ph' + (S.pane.url ? ' original' : mailBody ? ' mhead' : ' min');
     const active = root.activeElement;
     const activeAct = active && ph.contains(active) && active.dataset.act;
@@ -55,7 +57,7 @@
     const x = selectedAction();
     const st = x ? stateOf(x) : '';
     htmlSet(ph, `<div class="top"><div class="t" id="paneName">${esc(isViewer ? '문서 미리보기' : info.title || '선택한 항목')}</div>
-<div class="pane-actions">${S.pane.url && !S.pane.previewBack ? `<button class="btn sm ghost" data-act="returnOriginalScreen" title="원본 화면을 닫고 이전 목록 또는 상세로 돌아가기">${ic('back')}이전으로</button>` : ''}${S.pane.previewBack ? `<button class="btn sm ghost" data-act="returnAttachmentPreview" title="첨부 미리보기 전의 메일 처리 화면으로 돌아가기">${ic('back')}이전 메일 처리 화면으로</button>` : ''}${paneHref ? `<a class="btn sm ghost" href="${esc(paneHref)}" target="_blank"${/^https:\/\/gw\.bwyf\.or\.kr\//i.test(S.pane.url) ? '' : ' rel="noopener"'} title="새 창으로 열기">${ic('ext')}새 창</a>` : ''}<button class="btn sm ghost" data-act="closePane" title="상세 창 닫기 (Esc)">${ic('x')}닫기</button></div></div>
+<div class="pane-actions">${S.pane.url && !S.pane.previewBack ? `<button class="btn sm ghost" data-act="returnOriginalScreen" title="원본 화면을 닫고 이전 목록 또는 상세로 돌아가기">${ic('back')}이전으로</button>` : ''}${S.pane.previewBack ? `<button class="btn sm ghost" data-act="returnAttachmentPreview" title="첨부 미리보기 전의 메일 처리 화면으로 돌아가기">${ic('back')}이전 메일 처리 화면으로</button>` : ''}${paneHref ? `<a class="btn sm ghost" href="${esc(paneHref)}" target="_blank"${/^https:\/\/gw\.bwyf\.or\.kr\//i.test(S.pane.url) ? '' : ' rel="noopener"'} title="새 창으로 열기">${ic('ext')}새 창</a>` : ''}${mode !== 'summary' ? `<button class="btn sm ghost" data-act="paneTall" aria-pressed="${!!S.pane.tall}" title="${S.pane.tall ? '기본 높이로' : '전체 높이로'}">${S.pane.tall ? '기본 크기' : '크게 보기'}</button>` : ''}<button class="btn sm ghost" data-act="closePane" title="상세 창 닫기 (Esc)">${ic('x')}닫기</button></div></div>
 <div class="box warn" id="dirtyNote" style="display:${S.pane.dirty ? 'block' : 'none'}">${ic('alert')} 원래 화면에 입력 중입니다. 보내기·저장·상신 전에 다른 곳으로 옮기면 먼저 여쭤봅니다.</div>
 <div class="in"${mode === 'workspace' ? ' hidden' : ''}>${x ? `<div class="state"><span class="bdg ${st}">${STATE_NAME[st]}</span>${x.headline ? `<b class="${['overdue', 'urgent'].includes(st) ? 'err' : ''}">${esc(x.headline)}</b>` : ''}</div>` : ''}${info.body || ''}</div>`);
     ph.scrollTop = previousMode === mode ? keepScroll : 0;
@@ -182,7 +184,7 @@
     };
     w.close = function () {
       if (!live()) return nativeClose.call(w);
-      S.pane.dirty = false; delete S.pane.previewBack; S.pane.url = ''; S.pane.expanded = false; render();
+      S.pane.dirty = false; delete S.pane.previewBack; S.pane.url = ''; S.pane.expanded = false; S.pane.tall = false; render();
       toast('그룹웨어 화면이 닫혔습니다. 처리 결과는 목록을 새로 읽어 확인합니다.');
       setTimeout(() => { try { refresh({silent: true}); } catch {} }, 1200);
     };
@@ -505,7 +507,7 @@ ${mailFilesBox(m)}
     S.sel = back ? back.sel : (S.sel && S.sel.type === 'frame' ? null : S.sel);
     if (back) S.view = back.view;
     delete S.pane.originalBack;
-    S.pane.url = ''; S.pane.expanded = false; S.pane.extract = null;
+    S.pane.url = ''; S.pane.expanded = false; S.pane.tall = false; S.pane.extract = null;
     render();
     return true;
   }

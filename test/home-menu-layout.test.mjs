@@ -64,7 +64,7 @@ test('할 일 한 목록: 출처 눌림 버튼(전체·그룹웨어·개인), �
   assert.match(today, /function todayAllRows\(all, lvl, gaps\)/);
   assert.match(today, /개인 ToDo · 내일 이후·기한 없음/);
   assert.match(today, /if \(S\.todoSrc === 'gw' && \(S\.todayTab \|\| 'mine'\) === 'ref'\)/, '부서 참고는 그룹웨어 보기에서만');
-  assert.match(todoSource(), /typeof todoSrcSeg === 'function' \? `<div class="bar">\$\{todoSrcSeg\(\)\}<\/div>`/);
+  assert.match(todoSource(), /<div class="bar td-top">\$\{typeof todoSrcSeg === 'function' \? todoSrcSeg\(\) : ''\}/);
   assert.match(read('wc/todo/todo-views.js'), /HOME_ACTS\.todoSrc = \(el, v\) => \{\n    if \(v === 'mine'\) \{ go\('mytodo'\); return; \}/);
   for (const n of ["todoSrc","calReserve"]) assert.ok(isRegistered(n), n + ' 처리기 등록'); assert.ok(defaultDispatch());
 });

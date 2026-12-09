@@ -61,11 +61,12 @@
     const fromNav = active?.closest('#nav a');
     const fromViewTabs = active?.closest('.vtabs');
     if (changed) {
+      if (S.view === 'home' && typeof chatNoteFromView === 'function') chatNoteFromView('');
       S.apTabPinned = false;
       viewDefaults(v);
       if (typeof carrySearchInputs === 'function') carrySearchInputs(S.view, v);
     }
-    S.view = v; S.multi.clear(); S.pane.expanded = false;
+    S.view = v; S.multi.clear(); S.pane.expanded = false; S.pane.tall = false;
     if (S.settings.startView === 'last' && changed) store.set('lastView', v);
     writeViewUrl(v);
     render();
@@ -81,7 +82,8 @@
     if (S.focus) { stopFocus(); if (S.focus) return; }
     if (!leavePane()) return;
     closeOverlay();
-    S.sel = null; S.pane.url = ''; S.pane.expanded = false; S.multi.clear();
+    S.sel = null; S.pane.url = ''; S.pane.expanded = false; S.pane.tall = false; S.multi.clear();
+    if (typeof chatNoteFromView === 'function') chatNoteFromView('');
     S.filter = {...S.filter, area: 'all', level: 'all', onlyNew: false, q: '', showHidden: false};
     go('home');
     const mm = $('#main'); if (mm) mm.scrollTop = 0;

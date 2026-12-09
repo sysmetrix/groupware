@@ -22,7 +22,7 @@
     if (S.view !== 'today') go('today'); else renderMain();
   };
 
-  const TODO_VIEWS = [['list', '목록'], ['kanban', '칸반'], ['timeline', '일정표']];
+  const TODO_VIEWS = [['list', '목록'], ['kanban', '진행률 보드'], ['timeline', '일정표']];
   function todoViewSeg() {
     return `<div class="seg" role="group" aria-label="개인 ToDo 보기 방식">${TODO_VIEWS.map(([k, n]) => `<button class="${TD.view === k ? 'on' : ''}" aria-pressed="${TD.view === k}" data-act="tdView" data-v="${k}">${esc(n)}</button>`).join('')}</div>`;
   }
@@ -179,7 +179,7 @@ ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeR
   }
 
   // ---------- 처리기 ----------
-  HOME_ACTS.tdView = (el, v) => { if (typeof todoCanChangeView === 'function' && !todoCanChangeView()) return; if (!TODO_VIEWS.some(x => x[0] === v)) return; TD.view = v; todoPrefsSave(); renderMain(); root.querySelector(`[data-act="tdView"][data-v="${v}"]`)?.focus(); };
+  HOME_ACTS.tdView = (el, v) => { if (typeof todoCanChangeView === 'function' && !todoCanChangeView()) return; if (!TODO_VIEWS.some(x => x[0] === v)) return; TD.view = v; S.multi?.clear(); todoPrefsSave(); renderMain(); root.querySelector(`[data-act="tdView"][data-v="${v}"]`)?.focus(); };
   HOME_ACTS.tdTl = (el, v) => { const n = Number(v) || 0; TD.tlFrom = n ? todoAddDays(TD.tlFrom || todoMonday(today()), n) : ''; todoRefreshList(); root.querySelector(`[data-act=tdTl][data-v="${n}"]`)?.focus(); };
   HOME_ACTS.tdKanMove = async el => { await todoKanbanDrop(el.dataset.id, el.dataset.v); };
   HOME_ACTS.tdRoSave = async el => { const v = Number((($('#tdeRate') || {}).value) || 0); el.disabled = true; const r = await todoSetRate(el.dataset.id, v); toast(r.ok ? `진행률 ${v}%를 그룹웨어에 저장했습니다.` : r.text); if (S.view === 'mytodo') renderMain(); };

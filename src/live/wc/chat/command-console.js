@@ -163,7 +163,7 @@
         <div class="dlg hist-dialog" data-stop="1" role="dialog" aria-label="작업 내역 및 자동화 검증 로그">
           <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
-            <div class="cmd-logo" style="background:#10b981">${ic('check')}</div>
+            <div class="cmd-logo cmd-logo-ok">${ic('check')}</div>
             <div>
               <h2 style="margin:0;font-size:19px">자동화 작업 내역 및 검증 로그</h2>
               <div class="muted">지시 작업의 실행 단계와 결과입니다 (최근 ${history.length}건). “결과 확인됨”은 결과를 실제로 다시 읽어 확인한 작업에만 붙습니다.</div>
@@ -375,8 +375,10 @@
     const toChat = () => {
       if (typeof chatSend !== 'function') { toast('비서 대화를 열 수 없습니다.'); return; }
       if (typeof chatState === 'function' && chatState().busy) { toast('비서가 답변을 만드는 중입니다. 끝난 뒤 다시 지시해 주세요.'); return; }
+      const from = S.view && S.view !== 'home' ? S.view : '';
       closeOverlay();
       if (go('home') === false) return;
+      if (from && typeof chatNoteFromView === 'function') chatNoteFromView(from);
       chatSend(q);
       queueMicrotask(() => { const sec = $('#chLog')?.closest('.hm3-chat'); if (sec && typeof sec.scrollIntoView === 'function') sec.scrollIntoView({block: 'nearest'}); });
     };

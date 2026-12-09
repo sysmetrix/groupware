@@ -7,11 +7,14 @@
   HOME_ACTS.multi = (el, v, e) => { {
         e.stopPropagation();
         const k = el.dataset.k;
-        if (e.shiftKey && S.lastClickKey) { const q = [...root.querySelectorAll('#qlist input.ck[data-k]')].map(x => x.dataset.k); const a = q.indexOf(S.lastClickKey), b = q.indexOf(k); if (a >= 0 && b >= 0) for (const kk of q.slice(Math.min(a, b), Math.max(a, b) + 1)) S.multi.add(kk); }
+        const box = S.view === 'mytodo' ? '#tdList' : '#qlist';
+        if (e.shiftKey && S.lastClickKey) { const q = [...root.querySelectorAll(`${box} input.ck[data-k]`)].map(x => x.dataset.k); const a = q.indexOf(S.lastClickKey), b = q.indexOf(k); if (a >= 0 && b >= 0) for (const kk of q.slice(Math.min(a, b), Math.max(a, b) + 1)) S.multi.add(kk); }
         else if (S.multi.has(k)) S.multi.delete(k); else S.multi.add(k);
-        S.lastClickKey = k; refreshQueue(); root.querySelector(`#qlist input.ck[data-k="${CSS.escape(k)}"]`)?.focus(); return;
+        S.lastClickKey = k;
+        if (S.view === 'mytodo' && typeof todoRefreshList === 'function') todoRefreshList(); else refreshQueue();
+        root.querySelector(`${box} input.ck[data-k="${CSS.escape(k)}"]`)?.focus(); return;
       }
   };
   HOME_ACTS.batchCsv = (el, v, e) => { const rows = S.a.actions.filter(x => S.multi.has(x.key)); download(`선택항목_${today()}.csv`, R.toCsv(rows, csvCols), 'text/csv;charset=utf-8'); };
-  HOME_ACTS.batchClear = (el, v, e) => { S.multi.clear(); refreshQueue(); };
+  HOME_ACTS.batchClear = (el, v, e) => { S.multi.clear(); if (S.view === 'mytodo' && typeof todoRefreshList === 'function') todoRefreshList(); else refreshQueue(); };
   HOME_ACTS.csvQueue = (el, v, e) => { download(`할일목록_${today()}.csv`, R.toCsv(queue(), csvCols), 'text/csv;charset=utf-8'); };
