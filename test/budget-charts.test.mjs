@@ -22,7 +22,7 @@ test('상위 12개와 나머지를 제공하고 레이블을 구분한다',()=>{
 test('정렬을 선택하면 세목 순서가 바뀌고 선택 상태를 표시한다',()=>{
  const byRate=charts(14,'rate').barChart; assert.match(byRate, /value="rate" selected/); assert.match(byRate.split('<details')[0], /A · 1\)/);
  const byName=charts(14,'name').barChart; assert.match(byName, /value="name" selected/); assert.match(byName.split('<details')[0], /A · 1\)/);
- assert.match(byRate, /결의 내역 보기/); assert.match(byRate, /경과율과의 차이가 곧 지연을 뜻하지는 않습니다/);
+ assert.match(byRate, /결의 내역 보기/); assert.match(byRate, /집행률이 낮다고 지연은 아닙니다/); // v1.108.2: 경과 세로선을 없애면서 문구도 바꿨다
 });
 test('월별 차트는 버튼과 선택 상태 및 실패를 구분한다',()=>{
  const {monthChart}=charts();assert.match(monthChart,/<button type="button" class="budget-month" data-act="budgetMonth" data-v="01" aria-pressed="true"/);assert.match(monthChart,/1월 집행 120원/);assert.match(monthChart,/2월 조회 실패/);assert.doesNotMatch(monthChart,/data-v="02"/);assert.match(monthChart,/3월 집행 0원/);

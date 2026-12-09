@@ -79,6 +79,18 @@ export function budgetDeadline(now = {}, holidays = []) {
   const label = phase === 'past' ? `올해 회계마감(${md})이 지났습니다` : `회계마감 ${md}까지 ${daysLeft === 0 ? '오늘이 마감일입니다' : `영업일 ${bizLeft}일${todayBiz ? '(오늘 포함)' : ''}`}`;
   return {close: key(close), daysLeft, bizAfter, bizLeft, todayBiz, phase, label};
 }
+/**
+ * v1.108.2 작년 같은 시기 비교. cur·prev는 1~12월 집행액 배열(읽지 못한 달은 null), upTo는 마지막으로 끝난 달(1~12).
+ * 올해와 작년의 1월~upTo월 누계를 견주어 {cur, prev, ratio(올해/작년)}를 돌려준다. 어느 한쪽이라도 그 달 안에 읽지 못한 달이 있거나 작년 누계가 0 이하면 null.
+ * 직선 시간이 아니라 이 재단의 지난해 곡선을 기준으로 삼아, 연말에 몰아 집행하는 사업이 평소대로면 '늦음'으로 보이지 않게 한다.
+ */
+export function budgetYoY(cur = [], prev = [], upTo = 12) {
+  const n = Math.max(1, Math.min(12, Math.floor(Number(upTo) || 0)));
+  if (!Array.isArray(cur) || !Array.isArray(prev) || cur.length < n || prev.length < n) return null;
+  let c = 0, p = 0;
+  for (let i = 0; i < n; i++) { if (!Number.isFinite(cur[i]) || !Number.isFinite(prev[i])) return null; c += cur[i]; p += prev[i]; }
+  return p > 0 ? {upTo: n, cur: c, prev: p, ratio: c / p} : null;
+}
 /** 계획 없는 잔액(예산 − 계획 반영 예상)이 마감 60일 안에 기준 이상 남았으면 '불용 위험'. 마감 3영업일 전부터는 급함(urgent), 그 전은 주의(check). */
 export function budgetUnusedRisk(unplanned, deadline) {
   const u = Number(unplanned);

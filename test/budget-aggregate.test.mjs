@@ -65,5 +65,6 @@ test('사업 전체 월별 직접 호출은 API 요청을 차단하고 단위사
   const calls=[], messages=[]; const S={view:'other',budget:{project:'P',filter:'',table:{year:2026},mreq:0}};
   const ctx={S,GW:{budgetMonthly:async x=>{calls.push(x);return {months:[]};}},renderMain(){},toast:x=>messages.push(x)};
   vm.createContext(ctx); vm.runInContext(code+'\nthis.load=loadMonthly;',ctx); await ctx.load(); assert.equal(calls.length,0); assert.match(messages[0],/단위사업/);
-  S.budget.filter='항'; await ctx.load(); assert.equal(calls.length,1); assert.equal(calls[0].code,'항');
+  S.budget.filter='항'; await ctx.load(); assert.equal(calls.length,2); assert.equal(calls[0].code,'항'); // v1.108.2: 작년 월별(year-1)도 함께 읽는다
+  assert.deepEqual(calls.map(c=>c.year).sort(),[2025,2026]);
 });
