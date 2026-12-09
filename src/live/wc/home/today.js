@@ -50,6 +50,7 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
   ${tab === 'mine' && (f.level === 'all' || f.level === 'urgent') && !f.showHidden ? `<button class="chip ${f.level === 'urgent' ? 'on' : ''}" aria-pressed="${f.level === 'urgent'}" data-act="stateFilter" data-v="urgent">${src === 'all' ? '급한 일·오늘까지' : '급한 일만'}</button>` : ''}
   ${f.level !== 'all' && (f.level !== 'urgent' || f.showHidden) ? `<button class="chip on" data-act="stateFilter" data-v="all" title="이 조건 풀기">${esc(STATE_GROUP[f.level] || '')}만 ${ic('x')}</button>` : ''}
   ${hiddenN || f.showHidden ? `<button class="chip ${f.showHidden ? 'on' : ''}" aria-pressed="${!!f.showHidden}" data-act="showHidden" title="이 화면에서 숨기거나 내일로 미룬 항목">${ic('eye')}숨긴 항목 ${hiddenN}</button>` : ''}
+  <span id="focusSlot" class="today-focus">${focusBtnHtml()}</span>
 </div>
 
 <div id="batch">${batchBar()}</div>
@@ -63,12 +64,16 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
     const mine = all.filter(x => isMine(x) && (lvl === 'wait' ? stateOf(x) === 'wait' : stateOf(x) !== 'wait')).filter(x => lvl === 'all' || (lvl === 'urgent' ? ['overdue', 'urgent'].includes(stateOf(x)) : stateOf(x) === lvl));
     return ['urgent', 'todo', 'check', 'confirm', 'wait'].flatMap(st => mine.filter(x => STATE_GROUP[stateOf(x)] === STATE_GROUP[st]));
   }
+  // v1.106.11: '하나씩 처리'는 필터줄 오른쪽 끝에 둔다(예전엔 목록 위에 혼자 한 줄을 차지했다). 필터가 바뀌면 refreshQueue가 이 자리만 다시 그린다.
+  const focusBtnHtml = () => {
+    const f = S.filter, can = !f.showHidden && todayQueue().some(x => isMine(x) && ['doc', 'mail', 'attendance', 'conflict', 'notice'].includes(x.type));
+    return can ? `<button class="btn sm" data-act="focusStart" title="차례로 처리 (F)">${ic('play')}그룹웨어 하나씩 처리</button>` : '';
+  };
   const queueRows = () => {
     const all = todayQueue();
     const f = S.filter, filtered = f.q.trim() || f.level !== 'all' || f.area !== 'all' || f.showHidden || f.onlyNew;
-    const canFocus = !f.showHidden && all.some(x => isMine(x) && ['doc', 'mail', 'attendance', 'conflict', 'notice'].includes(x.type));
     const shown = all.length + (todoSrcNow() === 'all' && !f.showHidden ? (p => p.late.length + p.due.length + p.later.length)(todayPersonalShown(f.level)) : 0);
-    const tools = filtered || canFocus ? `<div class="today-results">${filtered ? `<span class="muted" role="status">조건에 맞는 ${shown}건</span><button class="linkbtn" data-act="todayReset">검색·필터 초기화</button>` : ''}${canFocus ? `<button class="btn sm" data-act="focusStart" title="차례로 처리 (F)">${ic('play')}그룹웨어 하나씩 처리</button>` : ''}</div>` : '';
+    const tools = filtered ? `<div class="today-results"><span class="muted" role="status">조건에 맞는 ${shown}건</span><button class="linkbtn" data-act="todayReset">검색·필터 초기화</button></div>` : '';
     return tools + todayResults(all);
   };
   function todayResults(all) {
@@ -160,6 +165,7 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
     const l = $('#qlist'), active = root.activeElement, id = active?.dataset.id, act = active?.dataset.act;
     const restore = l?.contains(active) && id && ['tdSel', 'tdToggle', 'tdLater'].includes(act);
     if (l) l.innerHTML = queueRows();
+    { const fs = $('#focusSlot'); if (fs) htmlSet(fs, focusBtnHtml()); }
     const b = $('#batch'); if (b) b.innerHTML = batchBar();
     if (restore) {
       const row = [...l.querySelectorAll('.td-main[data-id]')].find(el => el.dataset.id === id);
