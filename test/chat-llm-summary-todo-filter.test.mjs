@@ -14,11 +14,11 @@ test('P1-4 완결: get_budget·get_resource_status·get_work_hours가 비식별 
   assert.match(moreTools, /const llm = `\$\{mLabel\} 근무시간 확정 집계/);
 });
 
-test('P1-5 완결: vMyTodo 필터·도구 통합(td-tools) 및 900px 이하 --navW:64px 자동 축소', async () => {
+test('P1-5 완결: vMyTodo 필터·도구 통합(td-tools) 및 900px 이하 --navW:72px 자동 축소', async () => {
   const todo = todoSource();
   const css = await read('src/live/wc.css');
   assert.match(todo, /<div class="bar td-tools"><div class="seg" role="group" aria-label="할 일 거르기">/);
-  assert.match(css, /@media\(max-width:900px\)\{\.wc\{--navW:64px\}/);
+  assert.match(css, /@media\(max-width:900px\)\{\.wc\{--navW:72px\}/);
 });
 
 test('P1-2·P0-2 완결: patterns 캐시 TTL 필터링 및 canvasClick 확인 게이트', async () => {

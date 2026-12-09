@@ -77,16 +77,17 @@ test('메뉴 안 탭: 결재·메일 / 찾기 / 설정 > 구글 연동, 달력 �
   assert.match(v, /tabOf\(\['calendar', 'gcal'\], '달력'\)/);
   assert.match(v, /aria-label="달력 출처"/);
   // 결재·메일 메뉴 숫자: 결재 대기와 안 읽은 메일(조회분)을 따로 쓴다
-  assert.match(v, /'결재 ' \+ ap/);
-  assert.match(v, /'메일 ' \+ ml/);
+  assert.match(v, /parts: \{ap, rec, ml\}/); // v1.106.9: 메뉴에는 합계 한 숫자, 종류별 건수는 펼침 목록과 말풍선
+  assert.match(v, /subLink\('결재 대기'/);
+  assert.match(v, /subLink\('메일', 'view', 'mail'/);
   assert.match(v, /lists\.myReceipt/);
   assert.match(v, /receipt\.error \? null/);
-  assert.match(v, /'내 접수 ' \+ rec/);
+  assert.match(v, /subLink\('내 접수 대기'/);
   assert.match(v, /내 접수 대기 확인 불가/);
   assert.match(v, /data-act="toggleApprovalNav" aria-expanded=/);
-  assert.match(v, /data-act="goApproval" data-v="submitted"/);
-  assert.match(v, /data-act="goApproval" data-v="myReceipt"/);
-  assert.match(v, /data-act="view" data-v="mail"/);
+  assert.match(v, /subLink\('내 상신문서', 'goApproval', 'submitted'\)/);
+  assert.match(v, /subLink\('내 접수 대기', 'goApproval', 'myReceipt'/);
+  assert.match(v, /subLink\('메일', 'view', 'mail'/);
   assert.match(handlerSource(), /(?:case 'toggleApprovalNav':|HOME_ACTS\.toggleApprovalNav = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) approvalNavOpen = !approvalNavOpen; renderNav\(\)/);
   assert.match(v, /if \(v === 'approval'\) \{ S\.apTab = 'pending'; S\.apTabPinned = false;/, '처리 대기 탭부터 연다(v1.50)');
 });
