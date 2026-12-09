@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {POLICY_FEEDS, policyAsmParse, policyNoticeRow, policyPetitionRow, policyReportRow, policyFeedRows, policyDday, policyDdayText, policyFeedSort, policyDataGoError, policyGovParse, policyGovFilter, policySurveyParse, policyBenefitParse, policyBenefitScope, policyTopic} from '../src/live/policy-model.mjs';
+import {POLICY_FEEDS, policyAsmParse, policyNoticeRow, policyPetitionRow, policyReportRow, policyFeedRows, policyDday, policyDdayText, policyFeedSort, policyDataGoError, policyGovParse, policyGovFilter, policySurveyParse, policyBenefitParse, policyBenefitScope, policyBenefitDue, policyTopic} from '../src/live/policy-model.mjs';
 import {outlookNewsQuery} from '../src/live/outlook-model.mjs';
 
 const asm = (code, rows, total = rows.length, res = {CODE: 'INFO-000', MESSAGE: '정상 처리되었습니다.'}) => ({[code]: [{head: [{list_total_count: total}, {RESULT: res}]}, {row: rows}]});
@@ -112,4 +112,16 @@ test('정부24 공공서비스 범위: 부천시 출연기관(재단)도 부천�
 test('정부24 지원유형의 || 구분은 가운뎃점으로', () => {
   const r = policyBenefitParse({data: [{'서비스ID': 'z1', '서비스명': '청소년 상담', '소관기관명': '여가부', '지원유형': '기타||서비스(의료)||현물', '신청기한': '상시신청'}]});
   assert.equal(r.rows[0].sub, '여가부 · 기타·서비스(의료)·현물 · 상시신청');
+});
+
+test('정부24 신청기한 글에서 마지막 날짜를 찾고, 마감 지난 지원 서비스는 목록에서 뺀다', () => {
+  assert.equal(policyBenefitDue('2026.05.04~2026.05.20'), '20260520');
+  assert.equal(policyBenefitDue('신청기간 : 2026. 1. 15. ~ 11. 30.'), '20261130');
+  assert.equal(policyBenefitDue('2026-12-31까지'), '20261231');
+  assert.equal(policyBenefitDue('상시신청'), '');
+  assert.equal(policyBenefitDue('40세 미만 어업경영 3년 이하까지 신청'), '');
+  assert.equal(policyBenefitDue('1.15 ~ 2.20'), '');
+  const r = policyBenefitParse({data: [{'서비스ID': 'a', '서비스명': '지난 사업', '신청기한': '2025.11.14.까지'}, {'서비스ID': 'b', '서비스명': '진행 사업', '신청기한': '2026.12.20까지'}, {'서비스ID': 'c', '서비스명': '상시 사업', '신청기한': '상시신청'}]});
+  assert.deepEqual(r.rows.map(x => x.due), ['20251114', '20261220', '']);
+  assert.deepEqual(policyFeedSort('benefit', r.rows.map(x => ({...x, rank: 2})), '20261210').map(x => x.id).sort(), ['b', 'c']);
 });
