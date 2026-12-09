@@ -2597,24 +2597,30 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 /* 메뉴 폭: 1050px 이하에서도 결재·메일 이름·건수·펼침 단추가 한 줄에 들어가게 204px(전엔 168px). 접으면 72px 막대. */
 @media(min-width:901px) and (max-width:1050px){#wc{--navW:204px}}
 #wc.navmini{--navW:72px}
-/* v1.106.9 머리줄 왼쪽 위 브랜드: 기관명을 빼고 로고와 'GW 비서'만 둔다. 올리면 로고가 살짝 튀고 알약 배경이 생기며, 읽는 중이면 로고 둘레가 돈다. */
-#wc header .home{position:relative;flex:0 0 calc(var(--navW) - 58px);height:40px;margin-left:10px;padding:0 12px 0 6px;gap:10px;border-radius:12px;transition:background var(--t1),transform var(--t1) var(--e-out)}
+/* v1.110.0 머리줄 왼쪽 위 브랜드: 로고와 재단 이름을 접은 메뉴에서도 늘 보인다. 올리면 로고가 튀고 둘째 줄이 'GW 비서'에서 '처음 화면으로'로 바뀐다. 읽는 중이면 로고 둘레가 돌고, 10분 넘게 새로 읽지 않았으면 호박색 점이 붙는다. */
+#wc header .home{position:relative;flex:0 0 auto;min-width:0;max-width:300px;height:44px;margin-left:10px;padding:0 14px 0 6px;gap:11px;border-radius:12px;transition:background var(--t1),transform var(--t1) var(--e-out)}
 #wc header .home:hover{background:var(--soft)}
+#wc header .home:active{transform:scale(.97)}
 #wc header .home:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#wc header .home .logo{position:relative;width:32px;height:32px;flex:0 0 32px;border-radius:10px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line),var(--sh-sm);transition:transform var(--t2,.22s) var(--e-pop,cubic-bezier(.34,1.56,.64,1)),box-shadow var(--t1)}
-#wc header .home .logo img{width:22px;height:22px;object-fit:contain}
+#wc header .home .logo{position:relative;width:34px;height:34px;flex:0 0 34px;border-radius:11px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line),var(--sh-sm);transition:transform .22s var(--e-pop,cubic-bezier(.34,1.56,.64,1)),box-shadow var(--t1)}
+#wc header .home .logo img{width:24px;height:24px;object-fit:contain}
 #wc header .home:hover .logo{transform:translateY(-1px) rotate(-8deg) scale(1.08);box-shadow:inset 0 0 0 1px var(--line2),0 4px 10px -4px rgba(17,27,32,.28)}
-#wc header .home .brand-name{display:block;overflow:visible}
-#wc header .home .brand-name b{display:block;font-size:17px;font-weight:800;letter-spacing:-.04em;line-height:1;color:var(--fg)}
-#wc header .home .brand-name em{font-style:normal;color:var(--accent)}
+#wc header .home .brand-name{display:grid;gap:2px;min-width:0;text-align:left}
+#wc header .home .brand-name b{display:block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:800;letter-spacing:-.035em;line-height:1.15;color:var(--fg)}
+#wc header .home .brand-name small{position:relative;display:block;height:15px;overflow:hidden;font-size:12px;font-weight:650;line-height:15px;color:var(--accent-text);letter-spacing:0}
+#wc header .home .bn-a,#wc header .home .bn-b{display:block;white-space:nowrap;transition:transform .22s var(--e-out),opacity .22s}
+#wc header .home .bn-b{position:absolute;left:0;top:0;color:var(--muted);transform:translateY(100%);opacity:0}
+#wc header .home:is(:hover,:focus-visible) .bn-a{transform:translateY(-100%);opacity:0}
+#wc header .home:is(:hover,:focus-visible) .bn-b{transform:none;opacity:1}
 #wc header .home[data-st="stale"] .logo::after{content:"";position:absolute;right:-3px;bottom:-3px;width:10px;height:10px;border-radius:50%;background:var(--md);box-shadow:0 0 0 2px var(--card)}
-#wc header .home[data-st="loading"] .logo::before{content:"";position:absolute;inset:-4px;border-radius:13px;border:2px solid transparent;border-top-color:var(--accent);border-right-color:var(--accent)}
+#wc header .home[data-st="loading"] .logo::before{content:"";position:absolute;inset:-4px;border-radius:14px;border:2px solid transparent;border-top-color:var(--accent);border-right-color:var(--accent)}
 @media(prefers-reduced-motion:no-preference){#wc header .home[data-st="loading"] .logo::before{animation:brandSpin .9s linear infinite}}
 @keyframes brandSpin{to{transform:rotate(360deg)}}
-#wc header .home[data-tip]:is(:hover,:focus-visible)::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);left:0;z-index:60;width:max-content;max-width:260px;padding:7px 10px;border-radius:8px;background:var(--fg);color:var(--card);font-size:12px;font-weight:500;letter-spacing:0;line-height:1.45;white-space:normal;text-align:left;box-shadow:0 6px 18px rgba(0,0,0,.18);pointer-events:none}
-#wc.navmini header .home{flex:0 0 auto;padding:0 6px}
-#wc.navmini header .brand-name{display:none}
-@media(max-width:900px){#wc header .home{flex:0 0 auto;padding:0 6px}#wc header .home .brand-name{display:none}}
+@media(prefers-reduced-motion:reduce){#wc header .home:hover .logo{transform:none}#wc header .home :is(.bn-a,.bn-b){transition:none}}
+#wc header{transition:box-shadow .2s}#wc header.scrolled{box-shadow:0 8px 18px -14px rgba(17,27,32,.45)}
+#wc header .srch:focus-within{box-shadow:0 0 0 2px var(--accent-soft);border-color:var(--accent)}#wc header .srch kbd{transition:opacity .15s}#wc header .srch:focus-within kbd{opacity:0}
+@media(max-width:1100px){#wc header .home .brand-name small{display:none}#wc header .home .brand-name b{max-width:140px;font-size:14px}}
+@media(max-width:900px){#wc header .home{padding:0 6px}#wc header .home .brand-name{display:none}}
 /* v1.106.9 다가오는 일정·기한 아젠다: 날짜별 묶음. 왼쪽 날짜 블록 + 오른쪽 항목(종류별 왼쪽 띠) */
 .wc .ag{display:flex;flex-direction:column;margin-top:6px}
 .wc .ag-day{display:grid;grid-template-columns:84px minmax(0,1fr);gap:0 18px;padding:14px 0;border-bottom:1px solid var(--line)}
