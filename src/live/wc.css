@@ -1974,6 +1974,11 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @container (max-width:560px){.wc .hmp-t{grid-template-columns:80px minmax(0,1fr) 40px}.wc .hmp-chart{gap:2px}.wc .hmp-m:nth-child(even){font-size:12px}}
 @media (prefers-reduced-motion:reduce){.wc .hmp-track i{transition:none}.wc .wx-skel i,.wc .nw-skel i,.wc .hmp-skel i{animation:none}}
 
+/* v1.108 정책 피드(입법예고·청원·연구·정부 발표): 홈 카드 자료 종류 선택과 D-일수 */
+.wc .pol-dd{font-weight:700;color:var(--accent-text);font-variant-numeric:tabular-nums}.wc .pol-dd.hot{color:var(--hi)}
+.wc .hmp-src{margin:-4px 0 12px;max-width:100%;overflow-x:auto}.wc .hmp-src button{white-space:nowrap}
+.wc .hmp-feed .hmp-row{grid-template-columns:64px minmax(0,1fr)}.wc .hmp-feed .hmp-d{white-space:nowrap}
+
 /* 근태 신청 준비 모달: 세그먼트 탭, 퀵 피커, 타임라인 + 결과보고·운영계획 모달 공용 */
 .wc .att-dlg,.wc .rpt-pick-dlg,.wc .rpt-review,.wc .pl-dlg{max-height:92vh;padding:0;display:flex;flex-direction:column;overflow:hidden;border-radius:16px}
 .wc .att-dlg{width:min(620px,95vw)}.wc .rpt-pick-dlg{width:min(700px,95vw);max-height:88vh}.wc .rpt-review{width:min(1040px,95vw)}.wc .pl-dlg{width:min(1140px,96vw);height:min(840px,92vh)}

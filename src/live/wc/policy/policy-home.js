@@ -13,8 +13,11 @@
     const pop = polPopOk(p.cache.pop), age = polAge(topic), ch = pop ? R.policyPopChange(pop.bucheon, age[0]) : null;
     const sum = R.policyHomeSummary(cache, t8, ch);
     const chips = R.POLICY_TOPICS.concat(p.custom ? [{...p.custom, id: 'custom'}] : []).map(t => `<button class="chip ${p.topic === t.id ? 'on' : ''}" aria-pressed="${p.topic === t.id}" data-act="hmPolTopic" data-v="${esc(t.id)}">${esc(t.label)}</button>`).join('');
-    const head = `<div class="hm-card-h"><h3 class="hm-card-k">정책 동향 <span class="hm-sub">· 제22대 국회 법률안</span></h3><button class="hm-link" data-act="hmPolOpen">전체 보기</button></div><div class="hmp-chips" role="group" aria-label="정책 주제">${chips}</div>`;
+    const src = R.POLICY_FEEDS[p.homeSrc] ? p.homeSrc : 'bill';
+    const seg = `<div class="wx-seg hmp-src" role="group" aria-label="자료 종류">${[['bill', '법률안'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구'], ['gov', '정부 발표']].map(([id, n]) => `<button class="${src === id ? 'on' : ''}" aria-pressed="${src === id}" data-act="hmPolSrc" data-v="${id}">${n}</button>`).join('')}</div>`;
+    const head = `<div class="hm-card-h"><h3 class="hm-card-k">정책 동향 <span class="hm-sub">· ${src === 'bill' ? '제22대 국회 법률안' : esc(R.POLICY_FEEDS[src].hint)}</span></h3><button class="hm-link" data-act="hmPolOpen" data-v="${src}">전체 보기</button></div><div class="hmp-chips" role="group" aria-label="정책 주제">${chips}</div>${seg}`;
     const wrap = body => `<section class="hm-card hm-pol" aria-label="정책 동향">${head}${body}</section>`;
+    if (src !== 'bill') return wrap(homeFeedHtml(src, topic, p, keys, t8, demo));
     if (!sum) {
       if (err) return wrap(`<div class="hm-empty">${esc(err)} <button class="hm-link" data-act="hmPolRefresh">다시 받기</button></div>`);
       return wrap(`<div class="hmp-skel" aria-busy="true"><i></i><i></i><i></i></div>`);
@@ -45,12 +48,24 @@
     const foot = `<div class="nw-foot muted"><span>${esc(polAt(cache.at))} 기준 · 열린국회정보${pop ? '·행정안전부' : ''}${p.busy ? ' · 받는 중' : ''}</span><button class="hm-link" data-act="hmPolRefresh" ${p.busy ? 'disabled' : ''}>새로 받기</button></div>`;
     return wrap(`<div class="hmp-kpis">${k1}${k2}${k3}</div>${chart}${listH}${li}${fail}${foot}`);
   }
+  // 입법예고·청원·연구·정부 발표: 위쪽 5건. 입법예고는 마감 임박 순에 D-일수, 3일 이내는 붉게. 목록 줄은 정책 동향 화면과 같은 polFeedLi.
+  function homeFeedHtml(src, topic, p, keys, t8, demo) {
+    const f = R.POLICY_FEEDS[src], c = polFeedCache(src, topic), err = polFeedErr(src, topic);
+    const need = f.key === 'asm' ? !keys.assembly : !keys.dataGo;
+    if (need && !demo) return `<div class="hmp-cta">${f.key === 'asm' ? '열린국회 키를 연결하면' : '공공데이터 키를 연결하면'} ${esc(f.label)}을(를) 볼 수 있습니다. <button class="hm-link" data-act="polConnOpen" data-v="${f.key === 'asm' ? 'assembly' : 'dataGo'}">데이터 연결하기</button></div>`;
+    if (!c) return err ? `<div class="hm-empty">${esc(err)} <button class="hm-link" data-act="hmPolRefresh">다시 받기</button></div>` : `<div class="hmp-skel" aria-busy="true"><i></i><i></i><i></i></div>`;
+    const rows = R.policyFeedSort(src, c.rows, t8), soon = src === 'notice' ? rows.filter(r => R.policyDday(r.due, t8) <= 7).length : 0;
+    const sum = src === 'notice' ? `<div class="hmp-lh"><b>의견 받는 중 ${esc(polNum(rows.length))}건${soon ? ` · 7일 안 마감 ${esc(polNum(soon))}건` : ''}</b></div>` : `<div class="hmp-lh"><b>${esc(f.label)} ${esc(polNum(rows.length))}건</b></div>`;
+    const li = rows.length ? `<ul class="hmp-list hmp-feed">${rows.slice(0, 5).map(r => polFeedLi(r, src, t8, 'hmp-row')).join('')}</ul>${rows.length > 5 ? `<button class="hm-link" data-act="hmPolOpen" data-v="${src}">전체 ${esc(polNum(rows.length))}건 보기</button>` : ''}` : `<div class="hm-empty">${src === 'notice' ? '지금 의견을 받는 입법예고가 없습니다.' : '해당하는 자료가 없습니다.'}</div>`;
+    const fail = err ? `<p class="wx-note" role="status">${esc(err)} (보이는 목록은 ${esc(polAt(c.at))} 자료)</p>` : '';
+    return `${sum}${li}${fail}<div class="nw-foot muted"><span>${esc(polAt(c.at))} 기준 · ${f.key === 'asm' ? '열린국회정보' : '정책브리핑'}${p.busy ? ' · 받는 중' : ''}</span><button class="hm-link" data-act="hmPolRefresh" ${p.busy ? 'disabled' : ''}>새로 받기</button></div>`;
+  }
   // 홈이 그려진 뒤 부른다: 다른 PC에서 넣은 키를 먼저 따라잡고, 이 주제의 자료가 없거나 오래됐을 때만 받는다(같은 조건에서는 한 번만).
   async function policyHomeKick() {
     try { if (typeof policySyncPull === 'function') await policySyncPull(); } catch { /* 동기화 실패는 받기를 막지 않는다 */ }
     const p = policyState(), keys = polKeys(), topic = polTopicNow(), c = p.cache['bill:' + polCk(topic)];
     if (p.busy || (!window.BWYFGW_DEMO && p.tried.has(polTrySig()))) return;
-    const stale = !c || (keys.dataGo && !polPopOk(p.cache.pop)) || Date.now() - (c.at || 0) > POL_TTL;
+    const stale = !c || (keys.dataGo && (!polPopOk(p.cache.pop) || !p.cache.govall)) || (keys.assembly && !p.cache['notice:' + polCk(topic)]) || Date.now() - (c.at || 0) > POL_TTL;
     if (window.BWYFGW_DEMO ? !c : stale) policyLoad(false);
   }
   const hmpRepaint = () => { if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); };
@@ -62,4 +77,5 @@
   };
   HOME_ACTS.hmPolBar = (el, v) => { const p = policyState(); p.homeSel = p.homeSel === v ? '' : v; hmpRepaint(); };
   HOME_ACTS.hmPolRefresh = () => { policyLoad(true); };
-  HOME_ACTS.hmPolOpen = () => { go('policy'); };
+  HOME_ACTS.hmPolSrc = (el, v) => { const p = policyState(); if (v !== 'bill' && !R.POLICY_FEEDS[v]) return; p.homeSrc = v; hmpRepaint(); policyHomeKick(); };
+  HOME_ACTS.hmPolOpen = (el, v) => { const p = policyState(); if (R.POLICY_FEEDS[v]) { p.tab = v; p.more = 20; } else if (v === 'bill') { p.tab = 'bill'; p.more = 20; } go('policy'); };

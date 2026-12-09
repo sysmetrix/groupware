@@ -13,7 +13,7 @@ const bills = (total, rows) => ({nzmimeepazxkubdpn: [{head: [{list_total_count: 
 const bill = (id, name, dt) => ({BILL_ID: id, BILL_NO: '22' + id, BILL_NAME: name, PROPOSE_DT: dt, COMMITTEE: '예시위원회', PROPOSER: '홍길동의원 등 10인'});
 
 test('주제: 기본 5개, 직접 입력은 낱말 3개까지·특수문자 제거', () => {
-  assert.deepEqual(POLICY_TOPICS.map(t => t.label), ['청소년', '청년', '여성·양성평등', '지역', '돌봄·고립']);
+  assert.deepEqual(POLICY_TOPICS.map(t => t.label), ['청소년', '청년', '여성·양성평등', '지역', '돌봄·고립', 'AI·AX']);
   assert.deepEqual(policyCustomTopic(' 디지털  성범죄,<b>  가 마을 공동체 기본소득 ').words, ['디지털', '성범죄', '마을']);
   assert.equal(policyCustomTopic('   a  '), null);
   assert.equal(policyTopic('young').label, '청년');

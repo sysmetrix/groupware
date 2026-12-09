@@ -11,7 +11,7 @@
     if (typeof policyLocalChange === 'function') policyLocalChange({custom: t.words}); // 다른 PC에도 같은 주제
     renderMain();
   };
-  HOME_ACTS.polTab = (el, v, e) => { const p = policyState(); if (!['bill', 'law', 'ordin'].includes(v)) return; p.tab = v; p.more = 20; renderMain(); };
+  HOME_ACTS.polTab = (el, v, e) => { const p = policyState(); if (!['bill', 'law', 'ordin', 'notice', 'petition', 'report', 'gov', 'survey'].includes(v)) return; p.tab = v; p.more = 20; renderMain(); };
   HOME_ACTS.polRegion = (el, v, e) => { const p = policyState(); if (!R.POLICY_REGIONS.some(r => r.id === v)) return; p.region = v; p.more = 20; if (typeof policyLocalChange === 'function') policyLocalChange({region: v}); renderMain(); };
   HOME_ACTS.polJump = (el, v) => { root.getElementById(v + '-title')?.focus(); };
   HOME_ACTS.polMore = (el, v, e) => { const p = policyState(); p.more += 30; renderMain(); };
@@ -23,3 +23,4 @@
   HOME_ACTS.polConnCancel = (el, v, e) => { const c = polConn(); c.edit = ''; c.msg = {}; polConnRender(); };
   HOME_ACTS.polSyncNow = async (el, v, e) => { const s = polSyncState(); s.last = 0; await policySyncPull(); await polSyncPush(); polConnRender(); };
   HOME_ACTS.polCopy = (el, v, e) => { const t = policyBrief(); if (!t) { toast('아직 받은 자료가 없어 복사할 문단이 없습니다.'); return; } copyText(t); };
+  HOME_ACTS.polSurveyGo = (el, v) => { const kw = v || ($('#polSv') || {}).value; if (!String(kw || '').trim()) { toast('찾을 낱말을 넣어 주세요.'); return; } policyState().more = 20; polSurveyLoad(kw); };

@@ -17,6 +17,7 @@ export const POLICY_TOPICS = [
   {id: 'women', label: '여성·양성평등', words: ['여성', '양성평등', '성평등']},
   {id: 'local', label: '지역', words: ['지역']},
   {id: 'care', label: '돌봄·고립', words: ['돌봄', '고립', '은둔']},
+  {id: 'ai', label: 'AI·AX', words: ['인공지능', '지능정보', '디지털'], news: ['공공 AX', '인공지능 정책', 'AI 기본법']}, // news: 뉴스·정부 발표 검색어(법률안 이름 낱말과 다르다)
 ];
 export const POLICY_REGIONS = [
   {id: 'bucheon', label: '부천시', prefix: '부천시'},
@@ -254,4 +255,112 @@ export function policyHomeSummary(cache, todayYmd8, popChange) {
     series, ym, max: Math.max(1, ...series.map(x => x.n)), rise, latest,
     pop: popChange && Number.isFinite(popChange.b) ? popChange : null,
   };
+}
+
+// ---------- v1.108 정책 피드: 입법예고·청원·국회입법조사처 보고서(열린국회), 정책브리핑 정책뉴스·청소년정책연구원 조사(공공데이터포털) ----------
+// 모두 '목록 한 줄' 모양 {id, name, date(YYYYMMDD), sub, url, due?}으로 줄여, 화면은 한 가지 줄 그리기로 보인다. 계산만 하고 DOM·저장소·네트워크는 쓰지 않는다.
+export const POLICY_FEEDS = {
+  notice: {label: '입법예고', code: 'nknalejkafmvgzmpt', key: 'asm', hint: '진행 중인 법률안 입법예고(의견 제출 마감 순)'},
+  petition: {label: '청원', code: 'nvqbafvaajdiqhehi', key: 'asm', hint: '국회에 계류 중인 청원'},
+  report: {label: '연구보고서', code: 'nxlcxbbkapsrjayur', key: 'asm', hint: '국회입법조사처 이슈와 논점'},
+  gov: {label: '정부 발표', key: 'dataGo', hint: '정책브리핑 정책뉴스(최근 30일)'},
+  survey: {label: '조사 문항', key: 'dataGo', hint: '청소년정책연구원 아동·청소년·청년 조사 문항 검색(패널·실태조사 7종)'},
+};
+const polHttps = (u, hosts) => { try { const x = new URL(String(u || '').replace(/^http:\/\//i, 'https://')); return x.protocol === 'https:' && hosts.includes(x.hostname) ? x.href : ''; } catch { return ''; } };
+// 열린국회 공통 JSON → {ok, total, rows(원본 행), msg}. 자료 없음(INFO-200)은 0건.
+export function policyAsmParse(json, code) {
+  const j = json && typeof json === 'object' ? json : {};
+  const blk = j[code];
+  if (!Array.isArray(blk)) {
+    const r = j.RESULT || {};
+    if (r.CODE === 'INFO-200') return {ok: true, total: 0, rows: [], msg: ''};
+    return {ok: false, total: 0, rows: [], msg: /ERROR-290|ERROR-300|INFO-100/.test(r.CODE || '') ? '열린국회 인증키가 맞지 않습니다.' : /INFO-300|ERROR-337/.test(r.CODE || '') ? '열린국회 조회 한도를 넘었습니다.' : r.MESSAGE || '국회 자료를 읽지 못했습니다.'};
+  }
+  const head = (blk[0] && blk[0].head) || [];
+  const total = Number((head.find(h => h && h.list_total_count !== undefined) || {}).list_total_count) || 0;
+  const res = (head.find(h => h && h.RESULT) || {}).RESULT || {};
+  if (res.CODE && res.CODE !== 'INFO-000') return {ok: res.CODE === 'INFO-200', total: 0, rows: [], msg: res.CODE === 'INFO-200' ? '' : res.MESSAGE || res.CODE};
+  return {ok: true, total, rows: (blk[1] && blk[1].row) || [], msg: ''};
+}
+// 입법예고: 날짜는 의견 제출 마감일(due), 링크는 국회 입법예고시스템.
+export function policyNoticeRow(r) {
+  const id = String(r.BILL_ID || ''), name = String(r.BILL_NAME || '');
+  if (!id || !name) return null;
+  return {id, name, date: polDate8(r.NOTI_ED_DT), due: polDate8(r.NOTI_ED_DT), sub: [r.CURR_COMMITTEE || '소관위 미정', String(r.PROPOSER || '').replace(/\s+/g, ' '), r.PROPOSER_KIND_CD].filter(Boolean).join(' · '), url: polHttps(r.LINK_URL, ['pal.assembly.go.kr', 'likms.assembly.go.kr'])};
+}
+export function policyPetitionRow(r) {
+  const id = String(r.BILL_ID || ''), name = String(r.BILL_NAME || '');
+  if (!id || !name) return null;
+  return {id, name, date: polDate8(r.PROPOSE_DT), sub: [r.CURR_COMMITTEE || '소관위 미정', r.APPROVER ? r.APPROVER + ' 소개' : ''].filter(Boolean).join(' · '), url: policyBillUrl(id)};
+}
+export function policyReportRow(r) {
+  const name = String(r.BOOKNM || '').replace(/\s+/g, ' ').trim(), url = polHttps(r.PDFFILEURL, ['www.nars.go.kr']);
+  if (!name) return null;
+  return {id: name + polDate8(r.INSERTDT), name, date: polDate8(r.INSERTDT), sub: '국회입법조사처 · 이슈와 논점', url};
+}
+const POLICY_ROW = {notice: policyNoticeRow, petition: policyPetitionRow, report: policyReportRow};
+export const policyFeedRows = (kind, rows) => (rows || []).map(POLICY_ROW[kind] || (() => null)).filter(Boolean);
+// 마감까지 남은 날(오늘이면 0). 날짜가 없으면 null.
+export function policyDday(due8, today8) {
+  const a = polDate8(due8), b = polDate8(today8);
+  if (!a || !b) return null;
+  const ms = d => Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8));
+  return Math.round((ms(a) - ms(b)) / 86400000);
+}
+// 입법예고는 마감 임박(가까운 마감) 순, 다른 피드는 최신 순. 마감이 지난 입법예고는 뺀다.
+export function policyFeedSort(kind, rows, today8) {
+  const list = (rows || []).slice();
+  if (kind === 'notice') return list.filter(r => r.due && policyDday(r.due, today8) >= 0).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
+  return list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
+}
+export const policyDdayText = d => (d === null || d === undefined ? '' : d === 0 ? '오늘 마감' : d > 0 ? `D-${d}` : '마감');
+
+// 공공데이터포털 공통: 키·오류를 한국어로. XML 오류 본문과 JSON 오류 본문을 모두 읽는다. 정상이면 null.
+export function policyDataGoError(body) {
+  const s = typeof body === 'string' ? body : JSON.stringify(body || {});
+  if (!/OpenAPI_ServiceResponse|returnAuthMsg|errMsg/.test(s)) return null;
+  const why = (s.match(/returnAuthMsg[">:\s]+([^<"]+)/) || s.match(/errMsg[">:\s]+([^<"]+)/) || [])[1] || '알 수 없는 오류';
+  if (/NOT_REGISTERED|등록되지 않은|PERMISSION_DENIED|SERVICE_ACCESS_DENIED/i.test(s)) return "이 자료의 활용신청이 필요합니다(공공데이터포털 '활용신청', 자동 승인).";
+  if (/LIMITED|초과/.test(s)) return '오늘 조회 한도를 넘었습니다.';
+  return why.trim();
+}
+// 정책브리핑 정책뉴스(XML) → {ok, rows:[{id,name,date,sub,url}]}. 부처·원문 주소가 있으면 붙인다. 제목에 낱말(words)이 하나라도 들어간 기사만(없으면 전부).
+export function policyGovParse(xml, words) {
+  const s = String(xml || '');
+  if (!s.trim()) return {ok: false, rows: [], msg: '응답이 비어 있습니다.'};
+  const err = policyDataGoError(s);
+  if (err) return {ok: false, rows: [], msg: err};
+  const ws = (words || []).map(w => String(w).toLowerCase()).filter(Boolean);
+  const rows = [];
+  for (const m of s.matchAll(/<NewsItem>([\s\S]*?)<\/NewsItem>/g)) {
+    const b = m[1], name = polTag(b, 'Title');
+    if (!name) continue;
+    const sum = polTag(b, 'SubTitle1').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().slice(0, 110), hay = (name + ' ' + sum).toLowerCase();
+    if (ws.length && !ws.some(w => hay.includes(w))) continue;
+    const d = polTag(b, 'ApproveDate').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    rows.push({id: polTag(b, 'NewsItemId') || name, name, sum, date: d ? d[3] + d[1] + d[2] : '', sub: [polTag(b, 'MinisterCode'), polTag(b, 'GroupingCode') === 'fact' ? '사실은 이렇습니다' : ''].filter(Boolean).join(' · ') || '정책브리핑', url: polHttps(polTag(b, 'OriginalUrl'), ['www.korea.kr'])});
+  }
+  return {ok: true, rows};
+}
+
+// 받아 둔 정책뉴스 목록에서 주제 낱말(띄어쓰기 무시)이 제목·부처에 든 것만.
+export function policyGovFilter(rows, words) {
+  const ws = (words || []).map(w => String(w).toLowerCase().replace(/\s+/g, '')).filter(Boolean);
+  return (rows || []).filter(r => !ws.length || ws.some(w => (r.name + (r.sum || '') + (r.sub || '')).toLowerCase().replace(/\s+/g, '').includes(w)));
+}
+// 청소년정책연구원 조사 문항 통합조회(JSON) → {ok, total, rows:[{id,name,year,sub,url}]}. name 은 문항 내용.
+export function policySurveyParse(body) {
+  const err = policyDataGoError(body);
+  if (err) return {ok: false, total: 0, rows: [], msg: err};
+  const b = (body && body.response && body.response.body) || null, h = (body && body.response && body.response.header) || {};
+  if (!b) return {ok: false, total: 0, rows: [], msg: '조사 문항 자료를 읽지 못했습니다.'};
+  if (h.resultCode && h.resultCode !== '0000' && h.resultCode !== '00') return {ok: false, total: 0, rows: [], msg: h.resultMsg || `결과 코드 ${h.resultCode}`};
+  const raw = b.items && b.items.item, list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  const rows = list.map(r => {
+    const name = String(r.cbookQitemCn || '').replace(/\s+/g, ' ').trim();
+    if (!name) return null;
+    return {id: `${r.opnDataCd || ''}|${r.srvyQitemId || ''}|${r.srvyYr || ''}|${r.rspnsMnbdNm || ''}`, name, year: Number(r.srvyYr) || 0, sub: [r.otptDataSeNm, r.rspnsMnbdNm, r.otptCtgryNm].map(x => String(x || '').trim()).filter(Boolean).join(' · '), url: 'https://www.nypi.re.kr/archive/mps'};
+  }).filter(Boolean);
+  const seen = new Set();
+  return {ok: true, total: Number(b.totalCount) || rows.length, rows: rows.filter(r => (seen.has(r.id) ? false : seen.add(r.id))).sort((a, c) => c.year - a.year || a.name.localeCompare(c.name))};
 }
