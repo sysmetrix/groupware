@@ -99,7 +99,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     const a = $('#tdeCl'); if (a) { const input = $('#tdeSub'); const focused = input && root.activeElement === input, start = focused ? input.selectionStart : null, end = focused ? input.selectionEnd : null; if (input && !TD.subAdding) TD.subDraft = input.value; a.innerHTML = todoChecklistHtml(t, isNew); const next = $('#tdeSub'); if (focused && next) { next.focus(); if (start != null) next.setSelectionRange(start, end); } }
     const b = $('#tdeLn'); if (b) b.innerHTML = todoLinksHtml(t);
   }
-  const todoDirtyField = id => /^tde/.test(id || '') && !/^(tdeLinkQ|tdeBulk)$/.test(id);
+  const todoDirtyField = id => /^tde/.test(id || '') && !/^(tdeLinkQ|tdeBulk\w*)$/.test(id);
   // 편집기 값 → 저장할 값. 잘못된 값은 {err}
   function todoReadEditor() {
     const v = id => (($('#' + id) || {}).value || '').trim();
