@@ -141,7 +141,7 @@
     const rest = await Promise.all(more), lists = firsts.slice(0, -1).concat(rest).filter(x => x.ok).map(x => x.rows);
     const local = R.policyBenefitScope(firsts[firsts.length - 1].rows, words);
     const rows = R.policyBenefitScope(lists.flat().concat(local), []);
-    return {ok: true, capped: false, rows: rows.slice(0, 300).map(r => ({id: r.id, name: r.name, org: r.org, orgType: r.orgType, sum: r.sum, date: r.date, sub: r.sub, url: r.url, rank: r.rank}))};
+    return {ok: true, capped: false, rows: rows.slice(0, 300).map(r => ({id: r.id, name: r.name, org: r.org, orgType: r.orgType, due: r.due, sum: r.sum, date: r.date, sub: r.sub, url: r.url, rank: r.rank}))};
   }
   // 청소년정책연구원 조사 문항 검색(공공데이터포털 15154907). 결과는 이 화면에서만 들고 있고 저장하지 않는다.
   async function polSurveyLoad(kw) {
@@ -197,7 +197,7 @@
       const parts = await Promise.all(topic.words.map(w => polAsmFeed(kind, w, keys.assembly))), bad = parts.find(x => !x.ok);
       return bad || {ok: true, capped: parts.some(x => x.capped), rows: R.policyMerge(parts.map(x => x.rows))};
     }, kind === 'notice' ? 3600_000 : POL_TTL));
-    if (keys.dataGo) jobs.push(() => polLoadOne('benefit:' + polCk(topic), topic.words.concat(topic.news || []).join(',') + '|b2', force, () => polBenefitFeed(topic, keys.dataGo), POL_TTL));
+    if (keys.dataGo) jobs.push(() => polLoadOne('benefit:' + polCk(topic), topic.words.concat(topic.news || []).join(',') + '|b3', force, () => polBenefitFeed(topic, keys.dataGo), POL_TTL));
     if (keys.dataGo) jobs.push(() => polLoadOne('govall', 'f2', force, () => polGovAll(keys.dataGo), 3600_000));
     if (keys.dataGo) {
       jobs.push(() => polLoadOne('law:' + polCk(topic), topic.words.join(','), force, async () => {

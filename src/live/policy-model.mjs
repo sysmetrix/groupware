@@ -311,7 +311,7 @@ export function policyDday(due8, today8) {
 // 입법예고는 마감 임박(가까운 마감) 순, 다른 피드는 최신 순. 마감이 지난 입법예고는 뺀다.
 export function policyFeedSort(kind, rows, today8) {
   const list = (rows || []).slice();
-  if (kind === 'benefit') return list.sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9) || (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
+  if (kind === 'benefit') return list.filter(r => !r.due || r.due >= polDate8(today8)).sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9) || (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
   if (kind === 'notice') return list.filter(r => r.due && policyDday(r.due, today8) >= 0).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
   return list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
 }
@@ -366,6 +366,20 @@ export function policySurveyParse(body) {
   const seen = new Set();
   return {ok: true, total: Number(b.totalCount) || rows.length, rows: rows.filter(r => (seen.has(r.id) ? false : seen.add(r.id))).sort((a, c) => c.year - a.year || a.name.localeCompare(c.name))};
 }
+// 신청기한 글(예: '2026.05.04~2026.05.20', '신청기간 : 2026. 1. 15. ~ 11. 30.', '상시신청')에서 마지막 날짜를 찾는다. 연도가 있는 날짜만 믿고, 없으면 ''.
+// '2026. 1. 15. ~ 11. 30.'처럼 뒤쪽 날짜에 연도가 없으면 앞쪽 연도를 이어 쓴다.
+export function policyBenefitDue(text) {
+  const s = String(text || '');
+  let year = 0, last = '';
+  for (const m of s.matchAll(/(?:(\d{4})\s*[.\-/년]\s*)?(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/g)) {
+    if (m[1]) year = +m[1];
+    if (!year) continue;
+    const mo = +m[2], d = +m[3];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
+    last = String(year) + String(mo).padStart(2, '0') + String(d).padStart(2, '0');
+  }
+  return last;
+}
 // 정부24 공공서비스(혜택) 목록(공공데이터포털 15113968, api.odcloud.kr/api/gov24/v3/serviceList) → {ok, total, rows}.
 // 오류는 {code, msg} 모양이다(-4 등록되지 않은 인증키, -401 권한 없음). 상세 주소는 정부24(www.gov.kr) 것만 남긴다.
 export function policyBenefitParse(body) {
@@ -380,8 +394,8 @@ export function policyBenefitParse(body) {
   const rows = j.data.map(r => {
     const id = String(r['서비스ID'] || ''), name = clip(r['서비스명'], 90), org = clip(r['소관기관명'], 30), orgType = clip(r['소관기관유형'], 20);
     if (!id || !name) return null;
-    const end = clip(r['신청기한'], 40);
-    return {id, name, org, orgType, sum: clip(String(r['지원대상'] || r['서비스목적요약'] || '').replace(/[○●ㆍ·▪■□◦]/g, ' '), 110), date: polDate8(String(r['수정일시'] || r['등록일시'] || '').replace(/\D/g, '').slice(0, 8)), sub: [org, clip(String(r['지원유형'] || '').replace(/\s*\|\|\s*/g, '·'), 30), end && end !== '상시신청' ? '신청 ' + end : end].filter(Boolean).join(' · '), url: polHttps(r['상세조회URL'], ['plus.gov.kr', 'www.gov.kr']) || polHttps(`https://www.gov.kr/portal/rcvfvrSvc/dtlEx/${encodeURIComponent(id)}`, ['www.gov.kr'])};
+    const end = clip(r['신청기한'], 40), due = policyBenefitDue(r['신청기한']);
+    return {id, name, org, orgType, due, sum: clip(String(r['지원대상'] || r['서비스목적요약'] || '').replace(/[○●ㆍ·▪■□◦]/g, ' '), 110), date: polDate8(String(r['수정일시'] || r['등록일시'] || '').replace(/\D/g, '').slice(0, 8)), sub: [org, clip(String(r['지원유형'] || '').replace(/\s*\|\|\s*/g, '·'), 30), end && end !== '상시신청' ? '신청 ' + end : end].filter(Boolean).join(' · '), url: polHttps(r['상세조회URL'], ['plus.gov.kr', 'www.gov.kr']) || polHttps(`https://www.gov.kr/portal/rcvfvrSvc/dtlEx/${encodeURIComponent(id)}`, ['www.gov.kr'])};
   }).filter(Boolean);
   return {ok: true, total: Number(j.matchCount !== undefined ? j.matchCount : j.totalCount) || rows.length, rows};
 }
