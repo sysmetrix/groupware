@@ -7,36 +7,21 @@ import {OWNERS_SRC} from './lib/storage.mjs';
 
 const proj = (project, filter, label, budget, executed, extra = {}) => ({project, filter, label, rows: [{code: filter || project, name: label, budget, executed}], ...extra});
 
-test('예산 집행률 카드: 사업별 집행률·잔액·경과율 비교 상태', () => {
+test('예산 집행률 카드: 사업별 집행률·잔액·초과·거의 다 씀 상태(경과율 비교는 쓰지 않는다)', () => {
   const v = model.homeBudgetCards([
     proj('A', 'a1', '사업 가', 1000, 760),
     proj('B', '', '사업 나', 1000, 400),
     proj('C', '', '사업 다', 1000, 1100),
     proj('D', '', '사업 라', 1000, 960),
   ], 50);
-  assert.deepEqual(v.items.map(x => x.state), ['fast', 'ok', 'over', 'full']);
-  assert.equal(v.items[0].rate, 76); assert.equal(v.items[0].left, 240); assert.equal(v.items[0].gap, 26);
-  assert.equal(v.total.rate, 80.5); assert.equal(v.total.left, 780);
-  assert.equal(v.elapsed, 50);
+  assert.deepEqual(v.items.map(x => x.state), ['ok', 'ok', 'over', 'full']); // v1.109.3: 빠름·느림 폐지(연말에 몰아 집행하는 재단)
+  assert.equal(v.items[0].rate, 76); assert.equal(v.items[0].left, 240); assert.equal(v.items[0].gap, undefined);
+  assert.equal(v.total.rate, 80.5); assert.equal(v.total.left, 780); assert.equal(v.total.gap, undefined);
 });
 
-test('예산 집행률 카드: 경과율보다 35%p 넘게 낮으면 느림, 경과율을 모르면 비교하지 않는다', () => {
-  assert.equal(model.homeBudgetCards([proj('A', '', 'a', 1000, 100)], 80).items[0].state, 'slow');
-  const noEl = model.homeBudgetCards([proj('A', '', 'a', 1000, 100)], null).items[0];
-  assert.equal(noEl.state, 'ok'); assert.equal(noEl.gap, null); assert.equal(noEl.tip, '');
-});
-
-test('예산 집행률 카드: 연말에는 느림 기준이 좁아진다(35→15%p)', () => {
-  assert.equal(model.homeBudgetSlowGap(null), -35);
-  assert.equal(model.homeBudgetSlowGap(50), -35);
-  assert.equal(model.homeBudgetSlowGap(80), -30);
-  assert.equal(model.homeBudgetSlowGap(92.3), -15);
-  // 12월(경과 92.3%): 68.5%(-23.8%p)는 느림, 77.5%(-14.8%p)는 아직 보통
-  const dec = model.homeBudgetCards([proj('A', '', '가', 1000, 685), proj('B', '', '나', 1000, 775)], 92.3);
-  assert.deepEqual(dec.items.map(x => x.state), ['slow', 'ok']);
-  assert.equal(dec.slowGap, -15);
-  // 같은 집행률도 연중(경과 50%)에는 느림이 아니다
-  assert.equal(model.homeBudgetCards([proj('A', '', '가', 1000, 250)], 50).items[0].state, 'ok');
+test('예산 집행률 카드: 집행률이 낮아도 느림 표시를 하지 않는다(경과율을 알아도 같다)', () => {
+  for (const el of [null, 50, 80, 92.3]) { const it = model.homeBudgetCards([proj('A', '', 'a', 1000, 100)], el).items[0]; assert.equal(it.state, 'ok'); assert.equal(it.tip, ''); }
+  assert.equal(model.homeBudgetSlowGap, undefined);
 });
 
 test('예산 집행률 카드: 조회 실패·예산 0원은 합계에서 빼고 0%로 꾸미지 않는다', () => {
@@ -110,7 +95,7 @@ test('홈 예산 카드: 담당사업이 없으면 안내와 열기 버튼, 있�
   const html = c.budget({loaded: true, budgetProjects: [proj('A', 'a1', '사업 <가>', 1000, 760), proj('B', '', '나', 2000, 500)], elapsedPct: 50});
   assert.match(html, /사업 &lt;가&gt;/); assert.doesNotMatch(html, /사업 <가>/); assert.doesNotMatch(html, /hmx-big/);
   assert.match(html, /data-act="homeBudOpen" data-p="A" data-f="a1"/);
-  assert.match(html, /class="hmx-el" style="left:50%"/);
+  assert.doesNotMatch(html, /hmx-el/); // v1.109.3: 올해 경과 기준선 폐지
   c.HOME_ACTS.homeBudOpen({dataset: {p: 'A', f: 'a1'}});
   assert.deepEqual(c.calls, [['go', 'budget'], ['bOpen', 'A', 'a1']]); assert.equal(c.S.budget.mode, 'detail');
 });

@@ -14,9 +14,6 @@
     const money = typeof R.homeMoneyShort === 'function' ? R.homeMoneyShort : x => String(x);
     const head = `<div class="hm-card-h"><h3 class="hm-card-k hm-today-k">사업별 예산 집행률</h3>${v.empty ? '' : `<div class="hmx-seg" role="group" aria-label="보기 방식">${[['rate', '집행률'], ['left', '남은 예산']].map(([k, n]) => `<button type="button" class="${homeBudView === k ? 'on' : ''}" aria-pressed="${homeBudView === k}" data-act="homeBudView" data-v="${k}">${n}</button>`).join('')}</div>`}</div>`;
     if (v.empty || v.items.length < 2) return '';
-    // 사업마다 막대 위에 올해 경과(남은 예산 보기에서는 남은 기간) 기준선을 긋는다.
-    const el = v.elapsed, base = el === null ? null : homeBudView === 'left' ? +(100 - el).toFixed(1) : el;
-    const mark = el === null ? '' : `<b class="hmx-el" style="left:${Math.min(100, Math.max(0, base))}%" title="${homeBudView === 'left' ? '올해 남은 기간' : '올해 경과'} ${base}%"></b>`;
     const row = x => {
       if (x.state === 'error') return `<li><button type="button" class="hmx-bi hmx-s-error" data-act="homeBudOpen" data-p="${esc(x.project)}" data-f="${esc(x.filter)}" aria-label="${esc(x.name + ', ' + x.label)}"><span class="hmx-bn">${esc(x.name)}</span><span class="hmx-bv">${esc(x.label)}</span><span class="hmx-bs">${esc(x.tip)}</span></button></li>`;
       const showLeft = homeBudView === 'left';
@@ -24,7 +21,7 @@
       const w = showLeft ? Math.max(0, 100 - x.rate) : Math.min(100, x.rate);
       const sub = showLeft ? `예산 ${money(x.budget)} · 집행 ${money(x.executed)} (${pct(x.rate)})` : `집행 ${money(x.executed)} / 예산 ${money(x.budget)} · 남은 ${money(x.left)}`;
       const aria = `${x.name}, 집행률 ${pct(x.rate)}, 예산 ${money(x.budget)} 중 ${money(x.executed)} 집행, 남은 예산 ${money(x.left)}${x.tip ? ', ' + x.tip : ''}, ${x.label}. 누르면 사업 상세`;
-      return `<li><button type="button" class="hmx-bi hmx-s-${x.state}" data-act="homeBudOpen" data-p="${esc(x.project)}" data-f="${esc(x.filter)}" title="${esc(x.tip)}" aria-label="${esc(aria)}"><span class="hmx-bn">${esc(x.name)}</span><span class="hmx-bv">${esc(val)}</span><span class="hmx-bar" aria-hidden="true"><i style="--w:${w}%"></i>${mark}</span><span class="hmx-bs">${esc(sub)}${x.state === 'ok' ? '' : `<em class="hmx-tag">${esc(x.label)}</em>`}</span></button></li>`;
+      return `<li><button type="button" class="hmx-bi hmx-s-${x.state}" data-act="homeBudOpen" data-p="${esc(x.project)}" data-f="${esc(x.filter)}" title="${esc(x.tip)}" aria-label="${esc(aria)}"><span class="hmx-bn">${esc(x.name)}</span><span class="hmx-bv">${esc(val)}</span><span class="hmx-bar" aria-hidden="true"><i style="--w:${w}%"></i></span><span class="hmx-bs">${esc(sub)}${x.state === 'ok' ? '' : `<em class="hmx-tag">${esc(x.label)}</em>`}</span></button></li>`;
     };
     const ea = typeof exaHomeCount === 'function' ? exaHomeCount() : null;
     const card = ea && (ea.decide || ea.todo) ? `<div class="hmx-note">지출 점검: 먼저 판단할 일 ${ea.decide}건 · 바로 할 수 있는 일 ${ea.todo}건 <button type="button" class="hm-link" data-act="expAudit">보기</button></div>` : d.cardOpen > 0 ? `<div class="hmx-note">이번 달 결의 전 카드 사용 ${d.cardOpen}건이 있습니다.</div>` : '';

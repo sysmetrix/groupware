@@ -192,18 +192,18 @@ export function homeHeadline({loading = false, error = false, overdue = 0, urgen
   return {text: taskGaps ? '확인된 처리할 일이 없습니다 (일부 자료 미확인)' : '지금 처리할 일이 없습니다', tone: taskGaps ? 'warn' : 'ok'};
 }
 /** v1.81 홈 '오늘 현황' 예산 줄 한 줄(큰 숫자 대신). */
-export function homeBudgetLine({unknown = false, cards = null, money = String, pct = x => x + '%'} = {}) {
+export function homeBudgetLine({unknown = false, cards = null, money = String, pct = x => x + '%', deadline = null} = {}) {
   if (unknown) return {text: '예산 자료를 확인하지 못했습니다', tone: 'warn'};
   if (!cards || cards.empty) return {text: '관심 사업 없음 · 예산 화면에서 내 사업에 별을 누르면 여기에 보입니다', tone: 'info'};
   const t = cards.total;
   if (!t) return {text: '관심 사업 예산을 읽지 못했습니다', tone: 'warn'};
   const parts = [`집행 ${pct(t.rate)}`];
-  if (cards.elapsed !== null && cards.elapsed !== undefined) parts.push(`올해 경과 ${cards.elapsed}%`);
+  if (deadline && deadline.label) parts.push(deadline.label); // v1.109.3: 올해 경과율 대신 회계마감(12/15)까지 남은 영업일
   parts.push(`남은 ${money(t.left)}`);
   if (t.count > 1) parts.push(`사업 ${t.count}개 합계`);
   if (cards.failed) parts.push(`${cards.failed}개 사업 미확인`);
-  const over = (cards.items || []).some(x => x.state === 'over'), slow = t.gap !== null && t.gap <= (cards.slowGap ?? -35);
-  return {text: parts.join(' · '), tone: over ? 'urgent' : slow || cards.failed ? 'warn' : 'info'};
+  const over = (cards.items || []).some(x => x.state === 'over'), closing = !!deadline && deadline.phase === 'inner' && t.left > 0;
+  return {text: parts.join(' · '), tone: over ? 'urgent' : closing || cards.failed ? 'warn' : 'info'};
 }
 export function homeAttendanceLine({come = '', leave = '', error = false, workday = true, remaining = '', check = 0, nowMin = null, hours = ''} = {}) {
   const parts = [], m = hmoMin(come), l = hmoMin(leave);
@@ -234,23 +234,11 @@ export function homeMoneyShort(n) {
 
 /**
  * v1.47 홈 '내 담당사업 예산 집행률' 카드. projects는 수집기가 읽은 관심 사업 예산(누계)이고 홈은 새로 조회하지 않는다.
- * 사업마다 rows[0]이 그 사업(또는 단위사업) 합계다. 상태는 올해 경과율과 견주어 정한다(초과 → 거의 다 씀 → 경과보다 빠름 → 경과보다 느림 → 보통).
+ * 사업마다 rows[0]이 그 사업(또는 단위사업) 합계다. 상태는 초과 → 거의 다 씀 → 순조(v1.109.3: 올해 경과율과 견주는 '빠름·느림'은 폐지, 회계마감 기준은 budgetDeadline).
  * nameOf(p)가 있으면 사업 이름을 그것으로 만든다.
  */
-/**
- * v1.69 '경과보다 느림' 기준(%p, 음수). 연초·중반은 -35이고, 남은 기간이 짧아질수록 좁혀 연말에는 -15까지 내려간다
- * (남은 기간 비율 × 1.5, 15~35 사이). 12월에 20%p 덜 쓴 사업을 '순조'로 보여 주지 않기 위한 것. 경과율을 모르면 -35.
- */
-export function homeBudgetSlowGap(elapsedPct) {
-  const el = Number(elapsedPct);
-  if (elapsedPct === null || elapsedPct === undefined || elapsedPct === '' || !Number.isFinite(el)) return -35;
-  return -Math.max(15, Math.min(35, Math.round((100 - el) * 1.5)));
-}
-
-export function homeBudgetCards(projects = [], elapsedPct = null, nameOf = null) {
+export function homeBudgetCards(projects = [], elapsedPct = null, nameOf = null) { // elapsedPct는 예전 호출 모양을 지키려고 받기만 한다(v1.109.3: 직선 시간 기준을 쓰지 않는다)
   const list = (Array.isArray(projects) ? projects : []).filter(Boolean);
-  const el = elapsedPct === null || elapsedPct === undefined || elapsedPct === '' || !Number.isFinite(Number(elapsedPct)) ? null : Number(elapsedPct);
-  const slowGap = homeBudgetSlowGap(el);
   const r1 = x => Math.round(x * 10) / 10;
   const items = list.map((p, i) => {
     const name = (typeof nameOf === 'function' && nameOf(p)) || p.label || p.filter || p.project || `사업 ${i + 1}`;
@@ -259,19 +247,16 @@ export function homeBudgetCards(projects = [], elapsedPct = null, nameOf = null)
     const budget = top ? Number(top.budget) : NaN, executed = top ? Number(top.executed) : NaN;
     if (!top || !Number.isFinite(budget) || !Number.isFinite(executed)) return {...base, state: 'error', label: '조회 실패', tip: '이 사업의 예산을 읽지 못했습니다'};
     if (!(budget > 0)) return {...base, state: 'error', label: '예산 0원', budget, executed, tip: '읽힌 예산이 0원이라 집행률을 낼 수 없습니다'};
-    const left = budget - executed, rate = r1(executed / budget * 100), gap = el === null ? null : r1(rate - el);
+    const left = budget - executed, rate = r1(executed / budget * 100);
     let state = 'ok', label = '순조';
     if (left < 0) { state = 'over'; label = '초과'; }
     else if (rate >= 95) { state = 'full'; label = '거의 다 씀'; }
-    else if (gap !== null && gap >= 10) { state = 'fast'; label = '경과보다 빠름'; }
-    else if (gap !== null && gap <= slowGap) { state = 'slow'; label = '경과보다 느림'; }
-    const tip = gap === null ? '' : `올해 경과 ${el}%보다 ${Math.abs(gap)}%p ${gap >= 0 ? '높음' : '낮음'}`;
-    return {...base, state, label, budget, executed, left, rate, leftRate: r1(Math.max(0, left) / budget * 100), gap, tip};
+    return {...base, state, label, budget, executed, left, rate, leftRate: r1(Math.max(0, left) / budget * 100), tip: ''};
   });
   const ok = items.filter(x => x.state !== 'error');
   const budget = ok.reduce((s, x) => s + x.budget, 0), executed = ok.reduce((s, x) => s + x.executed, 0);
-  const total = ok.length && budget > 0 ? {budget, executed, left: budget - executed, rate: r1(executed / budget * 100), count: ok.length, gap: el === null ? null : r1(r1(executed / budget * 100) - el)} : null;
-  return {empty: !list.length, items, total, failed: items.length - ok.length, elapsed: el, slowGap};
+  const total = ok.length && budget > 0 ? {budget, executed, left: budget - executed, rate: r1(executed / budget * 100), count: ok.length} : null;
+  return {empty: !list.length, items, total, failed: items.length - ok.length};
 }
 
 /**
