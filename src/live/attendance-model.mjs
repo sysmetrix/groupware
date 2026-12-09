@@ -185,9 +185,9 @@ export function expandPlanned(apps = [], {fromYmd, toYmd, todayYmd, meCd = '', i
     if (!a) continue;
     const s = String(a.startDt || a.atDt || ''), e = String(a.endDt || a.startDt || a.atDt || '');
     if (!/^\d{8}$/.test(s) || !/^\d{8}$/.test(e)) continue;
+    if (a.deleteReqYn === 'Y' || a.docdelYn === 'N') continue;
     const key = [a.empCd, a.appDt, a.appSq, s, e, a.atNm, a.startTm, a.endTm].join('|');
     if (seen.has(key)) continue; seen.add(key);
-    if (a.deleteReqYn === 'Y' || a.docdelYn === 'N') continue;
     const leaveLike = /휴가|연차|반차|병가|공가|보상|대체/.test(String(a.atNm || ''));
     // 조회 범위와 오늘로 먼저 잘라서(수개월짜리 신청도 안전하게) 하루씩 펼친다
     const lo = Math.max(toDay(s), toDay(String(fromYmd)), includePast ? -Infinity : toDay(String(todayYmd))), hi = Math.min(toDay(e), toDay(String(toYmd)));

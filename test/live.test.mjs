@@ -7,6 +7,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {cleanTitle, fmtDays, analyze, nextState, renderHtml, renderMarkdown, extractDeadline, extractAllDeadlines, attendanceAnomalies, recommendRouting, weeklyReport, toCsv} from '../src/live/briefing.mjs';
 import {buildReport} from '../scripts/live-report.mjs';
+import {workHoursMonth} from '../src/live/work-hours.mjs';
 
 const NOW = new Date('2026-11-09T00:30:00Z'); // 2026-11-09 09:30 KST
 const ORIGIN = 'https://gw.bwyf.or.kr';
@@ -147,6 +148,32 @@ test('attendance collection scopes overtime to self and preserves read failures'
   const failed = await loadCollector({userInfo, respond: p => p === '/human/hrd0220/0hr00001' ? Promise.reject(new Error('offline')) : Promise.resolve({resultCode: 0, resultData: p === '/human/hrd0410/selectTab2' ? [] : {}})});
   const second = await failed.api.collect({modules: ['attendance']});
   assert.ok(second.data.attendance.overtime.appsError);
+});
+
+test('teamPlanned preserves each work date and time in a multi-day application while merging matching sources', async () => {
+  const common = {empCd: 'test1', atNm: '연장근무', appDt: '20261201', appSq: '42', approState: '1', startTm: '1800', endTm: '2100'};
+  const rows = ['20261209', '20261210', '20261211'].map(startDt => ({...common, startDt, endDt: startDt}));
+  const sameDay = {...rows[0], startTm: '2200', endTm: '2300'};
+  const {api} = await loadCollector({respond: p => Promise.resolve({resultCode: 0, resultData: p === '/human/hrd0220/0hr00001' ? [...rows, sameDay] : p === '/human/hrd1130/0hr00004' ? [{...rows[1], startTm: '', endTm: '', approState: '', biztrDc: '가상 장소'}] : []})});
+  const result = await api.teamPlanned();
+  assert.equal(result.apps.length, 4);
+  assert.deepEqual(Array.from(result.apps, a => `${a.startDt}:${a.startTm}`).sort(), ['20261209:1800', '20261209:2200', '20261210:1800', '20261211:1800']);
+  assert.equal(result.apps.find(a => a.startDt === '20261210').place, '가상 장소');
+  const allIdx = appInfoIndex(result.apps);
+  assert.equal(allIdx['test1|20261209'].length, 2);
+  const allHours = workHoursMonth({month: '202612', infosOf: d => allIdx[`test1|${d}`] || [], today: '20261209'});
+  assert.equal(allHours.weeks.flatMap(w => w.days).find(x => x.date === '20261209').ot, 4);
+  const idx = appInfoIndex(result.apps.filter(a => a.startTm === '1800'));
+  const hours = workHoursMonth({month: '202612', infosOf: d => idx[`test1|${d}`] || [], today: '20261209'});
+  for (const d of ['20261209', '20261210', '20261211']) {
+    assert.equal(idx[`test1|${d}`].length, 1);
+    assert.equal(hours.weeks.flatMap(w => w.days).find(x => x.date === d).ot, 3);
+  }
+  const stale = {...rows[0], deleteReqYn: 'Y'};
+  const mixed = await loadCollector({respond: p => Promise.resolve({resultCode: 0, resultData: p === '/human/hrd0220/0hr00001' ? [stale, rows[0]] : []})});
+  const mixedRows = (await mixed.api.teamPlanned()).apps;
+  assert.equal(mixedRows.length, 2);
+  assert.equal(appInfoIndex(mixedRows)['test1|20261209'].length, 1);
 });
 
 test('collector only calls allow-listed read endpoints', async () => {
