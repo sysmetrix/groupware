@@ -134,6 +134,8 @@
     if (e.key === 'Enter' && t.id === 'ledgerQuery') { e.preventDefault(); S.budget.ledgerQuery = t.value; S.budget.ledgerPage = 1; renderMain(); return; }
     if ((e.key === 'Enter' || e.key === ' ') && t.hasAttribute?.('data-budget-key')) { e.preventDefault(); t.click(); }
   });
+  // v1.110.0 머리줄: 본문을 내리면 머리줄 아래에 옅은 그림자가 생겨 위계가 보인다(맨 위에서는 없음).
+  root.addEventListener('scroll', e => { const m = e.target; if (!m || m.id !== 'main') return; const h = root.querySelector('header'), on = m.scrollTop > 4; if (h && h.classList.contains('scrolled') !== on) h.classList.toggle('scrolled', on); }, true);
   // Drag & drop: board columns and calendar dates.
   root.addEventListener('dragstart', e => { const n = e.composedPath().find(x => x && x.dataset && x.dataset.drag); if (n) { e.dataTransfer.setData('text/plain', n.dataset.drag); e.dataTransfer.effectAllowed = 'move'; } });
   root.addEventListener('dragover', e => { const z = e.composedPath().find(x => x && x.dataset && (x.dataset.drop || x.dataset.dropDate)); if (z) { e.preventDefault(); z.classList.add('drop'); } });

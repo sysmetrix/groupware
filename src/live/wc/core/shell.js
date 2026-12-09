@@ -159,7 +159,7 @@
   const tip = (text, cls = '') => `<span class="infotip ${cls}" tabindex="0" role="note" aria-label="${esc(text)}" data-tip="${esc(text)}">i</span>`;
   const ic = (n, extra = '') => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${ICONS[n] || ''}</svg>`;
   root.innerHTML = `<style>${WC_CSS}</style><div class="wc nopane" id="wc" role="region" aria-label="GW 비서"><header role="banner">
-<button class="skip-main" data-act="skipMain">본문으로 건너뛰기</button><button class="home" data-act="home" data-tip="처음 화면(오늘 할 일)으로 · H" aria-label="GW 비서 처음 화면"><span class="logo">${brandImage}</span><span class="brand-name"><b>GW <em>비서</em></b></span></button>
+<button class="skip-main" data-act="skipMain">본문으로 건너뛰기</button><button class="home" data-act="home" aria-label="GW 비서 처음 화면 (H)"><span class="logo">${brandImage}</span><span class="brand-name"><b id="orgName">부천여성청소년재단</b><small><span class="bn-a">GW 비서</span><span class="bn-b">처음 화면으로 · H</span></small></span></button>
 <button class="hb icon navtg" data-act="navMini" id="navTg" title="왼쪽 메뉴 접기·펴기" aria-label="왼쪽 메뉴 접기·펴기" aria-expanded="true" aria-controls="nav" aria-pressed="false">${ic('side')}</button>
 <label class="srch" title="통합검색 또는 명령 (Ctrl+K)">${ic('search')}<input id="gsearch" placeholder="메일·문서·사람 검색 또는 명령" autocomplete="off" aria-label="통합검색"><kbd>Ctrl K</kbd></label>
 <span class="sp"></span>${window.BWYFGW_DEMO ? '<span class="demo-pill" title="로그인 없이 살펴보는 화면입니다. 보이는 기관·사람·문서·금액은 모두 지어낸 것이며 그룹웨어에는 아무 요청도 보내지 않습니다.">둘러보기 · 지어낸 자료</span>' : ''}
