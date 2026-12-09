@@ -142,13 +142,24 @@
     eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
     side: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M9 4.5v15"/>',
+    // v1.106.9 사이드바용 아이콘: 같은 선 굵기에 옅은 면을 깔아 한 벌로 보이게 한다(활성일 때 면이 진해짐, wc.css '[fill-opacity]').
+    'n-home': '<path fill="currentColor" fill-opacity=".14" d="M4.5 11.2 12 4.5l7.5 6.7V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19z"/><path d="M3 11.8 12 3.8l9 8"/><path d="M10 20.5v-4.2a2 2 0 0 1 4 0v4.2"/>',
+    'n-todo': '<rect fill="currentColor" fill-opacity=".14" x="4" y="3.5" width="16" height="17" rx="3.2"/><path d="m8 9 1.5 1.5L12 7.8M8 15l1.5 1.5L12 13.8M14.5 9.2H17M14.5 15.2H17"/>',
+    'n-cal': '<rect fill="currentColor" fill-opacity=".14" x="3.5" y="5" width="17" height="15.5" rx="3.2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" stroke-width="2.4"/>',
+    'n-clock': '<circle fill="currentColor" fill-opacity=".14" cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/>',
+    'n-wallet': '<rect fill="currentColor" fill-opacity=".14" x="3.5" y="7" width="17" height="13" rx="3.2"/><path d="M6.5 7 15 4.2a1.5 1.5 0 0 1 1.9 1V7"/><path d="M20.5 12.5h-4a1.75 1.75 0 0 0 0 3.5h4"/><path d="M16.6 14.25h.01" stroke-width="2.4"/>',
+    'n-doc': '<path fill="currentColor" fill-opacity=".14" d="M6.8 3.5h7.7L19 8v11a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 .8-1.5z"/><path d="M14.5 3.5V8H19"/><path d="m9 14.3 2.2 2.2 4-4.4"/>',
+    'n-find': '<circle fill="currentColor" fill-opacity=".14" cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5.1 5.1"/>',
+    'n-report': '<rect fill="currentColor" fill-opacity=".14" x="3.5" y="3.5" width="17" height="17" rx="3.2"/><path d="M8 16.5v-4M12 16.5v-9M16 16.5v-6"/>',
+    chev: '<path d="m6.5 9.5 5.5 5.5 5.5-5.5"/>',
     spark: '<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M19 15.5v4M17 17.5h4"/>',
   };
+  ICONS['n-gear'] = ICONS.gear.replace('<path d=', '<path fill="currentColor" fill-opacity=".14" d='); // 같은 톱니 모양을 한 번만 적는다(258자 넘는 되풀이는 CSS 포장의 풀기 식 오류를 건드린다)
   // 설명 글줄 대신 ⓘ에 둔다: 마우스를 올리거나 키보드 초점을 주면 말풍선이 뜬다(CSS만으로 그린다). cls: 'l' 왼쪽 정렬, 'r' 오른쪽 정렬
   const tip = (text, cls = '') => `<span class="infotip ${cls}" tabindex="0" role="note" aria-label="${esc(text)}" data-tip="${esc(text)}">i</span>`;
   const ic = (n, extra = '') => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${ICONS[n] || ''}</svg>`;
   root.innerHTML = `<style>${WC_CSS}</style><div class="wc nopane" id="wc" role="region" aria-label="GW 비서"><header role="banner">
-<button class="skip-main" data-act="skipMain">본문으로 건너뛰기</button><button class="home" data-act="home" title="처음 화면(오늘 할 일)으로 · H" aria-label="GW 비서 처음 화면"><span class="logo">${brandImage}</span><span class="brand-name"><b>GW 비서</b><small id="orgName">부천여성청소년재단</small></span></button>
+<button class="skip-main" data-act="skipMain">본문으로 건너뛰기</button><button class="home" data-act="home" data-tip="처음 화면(오늘 할 일)으로 · H" aria-label="GW 비서 처음 화면"><span class="logo">${brandImage}</span><span class="brand-name"><b>GW <em>비서</em></b></span></button>
 <button class="hb icon navtg" data-act="navMini" id="navTg" title="왼쪽 메뉴 접기·펴기" aria-label="왼쪽 메뉴 접기·펴기" aria-expanded="true" aria-controls="nav" aria-pressed="false">${ic('side')}</button>
 <label class="srch" title="통합검색 또는 명령 (Ctrl+K)">${ic('search')}<input id="gsearch" placeholder="메일·문서·사람 검색 또는 명령" autocomplete="off" aria-label="통합검색"><kbd>Ctrl K</kbd></label>
 <span class="sp"></span>${window.BWYFGW_DEMO ? '<span class="demo-pill" title="로그인 없이 살펴보는 화면입니다. 보이는 기관·사람·문서·금액은 모두 지어낸 것이며 그룹웨어에는 아무 요청도 보내지 않습니다.">둘러보기 · 지어낸 자료</span>' : ''}

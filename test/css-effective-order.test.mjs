@@ -27,14 +27,15 @@ function topLevelRules(css) {
 
 test('900px collapse of the side menu comes after every unconditional .wc{--navW} definition', async () => {
   const css = await read();
-  const collapse = css.lastIndexOf('@media(max-width:900px){.wc{--navW:64px}');
+  const collapse = css.lastIndexOf('@media(max-width:900px){.wc{--navW:72px}');
   assert.ok(collapse > 0, '900px 축소 규칙이 있다');
   const plain = topLevelRules(css).filter(([sel, body]) => sel.split(',').map(s => s.trim()).includes('.wc') && /--navW\s*:/.test(body));
   assert.ok(plain.length, '넓은 화면용 --navW 정의를 찾았다');
   assert.ok(collapse > plain.at(-1)[2], '축소 규칙이 넓은 화면용 정의보다 뒤에 있어야 이긴다');
 });
 
-test('narrow menu shows counts as dots that have a size', async () => {
+test('narrow menu keeps the count as a small numbered pill on the icon (not a size-less dot)', async () => {
   const css = await read();
-  assert.match(css, /@media\(max-width:900px\)\{\.wc nav a\.nav-counted \.n,[^{]*\{[^}]*width:7px;height:7px/);
+  assert.match(css, /@media\(max-width:900px\)\{[\s\S]*#wc nav a \.n\{position:absolute;top:2px;right:5px;width:max-content;min-width:18px;height:18px/);
+  assert.doesNotMatch(css, /nav-counted/);
 });

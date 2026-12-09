@@ -168,8 +168,8 @@
     { const mc = 'stat' + (age !== null && age >= 10 ? ' stale' : ''); if (m.className !== mc) m.className = mc; }
     attrSet(m, 'data-tip', S.loading ? '자료를 읽는 중입니다' : S.lastRefresh ? `${hhmm(S.lastRefresh)} 기준${age >= 10 ? ` · ${age}분 지난 자료입니다` : ''} · 누르면 지금 다시 읽습니다 (R)` : '지금 다시 읽기 (R)');
     htmlSet(m, S.loading ? '<span class="spin"></span> 읽는 중' : S.lastRefresh ? `${ic('refresh')}${hhmm(S.lastRefresh)} 기준${age ? ` · ${age}분 전` : ''}` : `${ic('refresh')}새로고침`);
-    // 기관명: 관리자 정책 > 로그인한 사용자의 소속 기관 > 기본 문구
-    try { const on = $('#orgName'), nm = POLICY.orgName || (S.raw && S.raw.principal && S.raw.principal.compName) || ''; if (on && nm && on.textContent !== nm) on.textContent = nm; } catch {}
+    // v1.106.9: 로고 옆 상태 표시. 읽는 중이면 로고 둘레가 돌고, 10분 넘게 새로 읽지 않았으면 모서리에 호박색 점이 붙는다(갱신 시각 단추와 같은 기준).
+    { const hb = $('header .home'), st = S.loading ? 'loading' : age !== null && age >= 10 ? 'stale' : ''; if (hb && (hb.dataset.st || '') !== st) { if (st) hb.dataset.st = st; else delete hb.dataset.st; } }
     // v1.9.1: 종은 통합알림 화면을 연다. 숫자도 통합알림의 안 읽음 수(조회한 최근 100건 기준)로 맞춘다.
     { const unread = typeof ntfUnread === 'function' ? ntfUnread() : null, bl = $('#bell'); htmlSet(bl, `${ic('bell')}${unread ? `<span class="dot" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>` : ''}`); attrSet(bl, 'aria-label', unread ? `통합알림, 최근 조회분에서 안 읽음 ${unread}건` : '통합알림'); attrSet(bl, 'title', unread ? `통합알림 · 최근 100건 중 안 읽음 ${unread}건` : '통합알림'); if (S.a && typeof notificationsBackground === 'function') notificationsBackground(); if (bl.dataset.unread !== String(unread)) { bl.dataset.unread = String(unread); renderNav(); } }
     const items = S.a ? mineVisible() : [];
@@ -211,7 +211,7 @@
     htmlSet(b, parts.join(''));
   }
   const MODNAME = {mail: '메일', approval: '전자결재', notice: '공지', schedule: '일정', attendance: '근태', leave: '연차', budget: '예산', alerts: '알림'};
-  const VIEW_ICON = {notifications: 'bell', people: 'user', docs: 'search', home: 'home', today: 'inbox', overview: 'chart', approval: 'doc', mail: 'mail', search: 'expand', board: 'board', mytodo: 'check', calendar: 'cal', gcal: 'gcal', gsync: 'gcal', budget: 'wallet', attendance: 'clock', resource: 'car', report: 'report', settings: 'gear', policy: 'spark'};
+  const VIEW_ICON = {notifications: 'bell', people: 'user', docs: 'search', home: 'n-home', today: 'n-todo', overview: 'chart', approval: 'n-doc', mail: 'mail', search: 'n-find', board: 'board', mytodo: 'check', calendar: 'n-cal', gcal: 'gcal', gsync: 'gcal', budget: 'n-wallet', attendance: 'n-clock', resource: 'car', report: 'n-report', settings: 'n-gear', policy: 'spark'};
   let approvalNavOpen = false;
   function renderNav() {
     const u = S.a ? S.a.unknown : {};
@@ -219,27 +219,31 @@
     const urgent = mine.filter(x => ['overdue', 'urgent'].includes(stateOf(x))).length;
     const byArea = a => mine.filter(x => x.area === a).length;
     const counts = {
-      today: S.a ? (() => { const td = typeof todoNavDue === 'function' ? todoNavDue() : []; const late = td.some(t => R.dday(t.due) < 0); return {n: mine.length || td.length, text: [mine.length ? String(mine.length) : '', td.length ? '오늘 ' + td.length : ''].filter(Boolean), cls: urgent || late ? 'hot' : 'mine', tip: '그룹웨어 처리·확인 ' + mine.length + '건 · 오늘까지인 개인 할 일 ' + td.length + '건' + (typeof TD === 'object' && (!TD.list || TD.cached || TD.complete === false || TD.err) ? ' (개인 목록 전체 확인 전)' : '')}; })() : null,
+      today: S.a ? (() => { const td = typeof todoNavDue === 'function' ? todoNavDue() : []; const late = td.some(t => R.dday(t.due) < 0); return {n: mine.length + td.length, cls: urgent || late ? 'hot' : 'mine', tip: '그룹웨어 처리·확인 ' + mine.length + '건 · 오늘까지인 개인 할 일 ' + td.length + '건' + (typeof TD === 'object' && (!TD.list || TD.cached || TD.complete === false || TD.err) ? ' (개인 목록 전체 확인 전)' : '')}; })() : null,
       // 결재·메일: 결재 대기와 안 읽은 메일(조회분)을 따로 쓴다. 조회 범위가 달라 한 숫자로 합치지 않는다.
       approval: S.a ? (() => {
         const lists = S.a.approval?.lists || {}, pending = lists.pending, receipt = lists.myReceipt;
         const ap = u.approval || !pending || pending.error ? null : (pending.total ?? pending.docs?.length ?? null);
         const rec = u.approval || !receipt || receipt.error ? null : (receipt.total ?? receipt.docs?.length ?? null);
         const ml = mailSnapshot().unread;
-        const text = [ap == null ? '결재 확인 불가' : ap ? '결재 ' + ap : '', rec == null ? '접수 확인 불가' : rec ? '내 접수 ' + rec : '', ml == null ? '메일 확인 불가' : ml ? '메일 ' + ml : ''].filter(Boolean);
-        return {n: text.length ? (ap || 0) + (rec || 0) + (ml || 0) || '?' : 0, text, cls: ap || rec || ml ? 'mine' : '', tip: (ap == null ? '결재 대기 확인 불가' : '결재 대기 ' + ap + '건') + ' · ' + (rec == null ? '내 접수 대기 확인 불가' : '내 접수 대기 ' + rec + '건') + ' · ' + (ml == null ? '안 읽은 메일 확인 불가' : '안 읽은 메일 조회분 ' + ml + '건')};
+        // 메뉴에는 합계 한 숫자만 둔다(종류별 건수는 말풍선과 펼침 목록). 하나라도 확인하지 못했으면 '+'를 붙여 최소 건수임을 알린다.
+        const unknown = ap == null || rec == null || ml == null, sum = (ap || 0) + (rec || 0) + (ml || 0);
+        return {n: sum || unknown ? (sum || '?') + (sum && unknown ? '+' : '') : 0, parts: {ap, rec, ml}, cls: ap || rec || ml ? 'mine' : '', tip: (ap == null ? '결재 대기 확인 불가' : '결재 대기 ' + ap + '건') + ' · ' + (rec == null ? '내 접수 대기 확인 불가' : '내 접수 대기 ' + rec + '건') + ' · ' + (ml == null ? '안 읽은 메일 확인 불가' : '안 읽은 메일 조회분 ' + ml + '건')};
       })() : null,
       attendance: S.a ? {n: byArea('근태'), cls: byArea('근태') ? 'mine' : '', tip: '지문 확인 ' + byArea('근태') + '건'} : null,
       calendar: S.a ? (() => { const n = mine.filter(x => x.deadline && x.deadline.dday >= 0 && x.deadline.dday <= 7).length; return {n, cls: n ? 'mine' : '', tip: '7일 안 기한 ' + n + '건'}; })() : null,
     };
     // 읽히는 이름은 보이는 메뉴 이름으로 시작한다(WCAG 2.5.3). 숫자 뜻은 뒤에 붙인다.
+    // 결재·메일 펼침 목록의 한 줄: 건수는 있으면(0 포함) 오른쪽에, 읽지 못했으면 '?'로 보인다(null이면 건수 없는 줄).
+    const subLink = (label, act, v, n) => `<button type="button" data-act="${act}" data-v="${v}"${n === undefined ? '' : ` aria-label="${esc(label + ', ' + (n === null ? '확인 불가' : n + '건'))}"`}>${esc(label)}${n === undefined ? '' : `<b${n ? ' class="has"' : ''}>${n === null ? '?' : n}</b>`}</button>`;
     const item = v => {
       const i = VIEWS.indexOf(v), c = counts[v.id], shown = c && c.n !== '' && c.n !== 0;
       const active = navView() === v.id;
       const tip = shown ? c.tip || (c.n === '?' ? '확인 불가' : c.n + '건') : '';
-      const link = `<a href="${esc(viewUrl(v.id))}" data-act="view" data-v="${v.id}" class="${active ? 'on' : ''}${shown && c.text ? ' nav-counted' : ''}" ${active ? 'aria-current="page"' : ''} aria-label="${esc(v.label + (tip ? ', ' + tip : ''))}" title="${esc(v.label + (i < 9 ? ' (Alt+' + (i + 1) + ')' : '') + (tip ? ' · ' + tip : ''))}">${ic(VIEW_ICON[v.id])}<span class="lb">${esc(v.label)}</span>${shown ? `<span class="n ${c.cls || ''}" aria-hidden="true">${c.text ? c.text.map(t => '<span>' + esc(t) + '</span>').join('') : c.n}</span>` : ''}</a>`;
+      const badge = shown ? `<span class="n ${c.cls || ''}" aria-hidden="true">${esc(c.n)}</span>` : '';
+      const link = `<a href="${esc(viewUrl(v.id))}" data-act="view" data-v="${v.id}" class="${active ? 'on' : ''}" ${active ? 'aria-current="page"' : ''} aria-label="${esc(v.label + (tip ? ', ' + tip : ''))}" title="${esc(v.label + (i < 9 ? ' (Alt+' + (i + 1) + ')' : '') + (tip ? ' · ' + tip : ''))}">${ic(VIEW_ICON[v.id])}<span class="lb">${esc(v.label)}</span>${badge}</a>`;
       if (v.id !== 'approval') return link;
-      return `<div class="nav-ap-row">${link}<button class="nav-ap-toggle" type="button" data-act="toggleApprovalNav" aria-expanded="${approvalNavOpen}" aria-controls="navApprovalLinks" aria-label="결재·메일 바로가기 ${approvalNavOpen ? '접기' : '펼치기'}">${approvalNavOpen ? '▴' : '▾'}</button></div><div id="navApprovalLinks" class="nav-ap-sub" ${approvalNavOpen ? '' : 'hidden'}><button type="button" data-act="goApproval" data-v="submitted">내 상신문서</button><button type="button" data-act="goApproval" data-v="myReceipt">내 접수 대기</button><button type="button" data-act="view" data-v="mail">메일</button></div>`;
+      return `<div class="nav-ap-row">${link}<button class="nav-ap-toggle" type="button" data-act="toggleApprovalNav" aria-expanded="${approvalNavOpen}" aria-controls="navApprovalLinks" aria-label="결재·메일 바로가기 ${approvalNavOpen ? '접기' : '펼치기'}">${ic('chev')}</button></div><div id="navApprovalLinks" class="nav-ap-sub" ${approvalNavOpen ? '' : 'hidden'}>${subLink('결재 대기', 'goApproval', 'pending', c && c.parts && c.parts.ap)}${subLink('내 접수 대기', 'goApproval', 'myReceipt', c && c.parts && c.parts.rec)}${subLink('내 상신문서', 'goApproval', 'submitted')}${subLink('메일', 'view', 'mail', c && c.parts && c.parts.ml)}</div>`;
     };
     const topViews = VIEWS.filter(v => !VIEW_PARENT[v.id] && v.id !== 'settings');
     const settingsView = VIEWS.find(v => v.id === 'settings');
@@ -253,7 +257,7 @@
     const nav = $('#nav'), focused = root.activeElement?.closest('#nav a'), toggleFocused = root.activeElement?.dataset.act === 'toggleApprovalNav';
     const top = nav.scrollTop;
     // 같은 메뉴면 다시 그리지 않는다(자동 새로고침·탭 복귀 때 메뉴 깜빡임 방지). 초점과 스크롤도 그대로 남는다.
-    if (!htmlSet(nav, navGroups + '<div class="sep"></div>' + (settingsView ? item(settingsView) : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" title="설치된 버전과 업데이트 내역"><span class="lb"><span><b>v${esc(VERSION)}</b>${v.label ? ' · ' + esc(v.label) : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })())) return;
+    if (!htmlSet(nav, navGroups + '<div class="sep"></div>' + (settingsView ? item(settingsView) : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" title="설치된 버전과 업데이트 내역" aria-label="${esc('설치된 버전 v' + VERSION + (v.label ? ', ' + v.label : '') + (v.applied ? ', ' + v.applied + ' 적용' : '') + '. 업데이트 내역 열기')}"><span class="lb"><span class="vl"><i class="vdot" aria-hidden="true"></i><b><span class="vv">v</span>${esc(VERSION)}</b>${v.label ? `<span class="vs"> · ${esc(v.label)}</span>` : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })())) return;
     nav.scrollTop = top;
     if (toggleFocused) nav.querySelector('[data-act="toggleApprovalNav"]')?.focus({preventScroll: true});
     else if (focused) nav.querySelector(focused.dataset.v ? `a[data-v="${focused.dataset.v}"]` : '.navver')?.focus({preventScroll: true});
