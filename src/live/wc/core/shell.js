@@ -168,6 +168,7 @@
     if (!el) return false;
     if (htmlLast.get(el) === html) return false;
     el.innerHTML = html; htmlLast.set(el, html);
+    if (typeof homeRailFit === 'function') homeRailFit(el);
     return true;
   }
   const attrSet = (el, k, v) => { if (el && el.getAttribute(k) !== v) el.setAttribute(k, v); };
