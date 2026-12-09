@@ -86,10 +86,12 @@
   { const def = CHAT_TOOLS.get('get_budget'); if (def) { const run0 = def.run; def.run = async (a, ctx) => {
     const rest = String(a.project || '').replace(/(이번\s*달|이번\s*년|올해|지금|현재|요즘|최근|요새|내가|제가|맡은|담당|담당한|우리|내|저희|사업들?|예산|집행률?|괜찮[가-힣]*|어때|어떤가요?|잘|되고|되는지|돼|있어|있나|현황|전체|부서|관심|상태|좀|해\s*줘|알려\s*줘|봐\s*줘|확인|[?？!.,])/g, ' ').replace(/\s+/g, '').trim();
     if (rest.length >= 2 || !S.a || !S.a.budget) return run0(a, ctx);
-    const projects = S.a.budget.projects || [], failed = projects.filter(p => p.error || !p.rows || !p.rows.length).length;
-    const list = projects.filter(p => !p.error && p.rows && p.rows.length).map(p => { const top = p.rows[0]; return {name: (S.settings.budget.find(b => b.project === p.project) || {}).label || p.label || p.project, budget: top.budget, executed: top.executed, balance: top.balance, rate: top.rate}; });
+    const projects = S.a.budget.projects || [];
+    const rowFor = p => p.filter ? (p.rows || []).find(r => r.code === p.filter) : p.total;
+    const failed = projects.filter(p => p.error || !rowFor(p)).length;
+    const list = projects.filter(p => !p.error && rowFor(p)).map(p => { const top = rowFor(p); return {name: p.label || p.filter || p.project, budget: top.budget, executed: top.executed, balance: top.balance, rate: top.rate}; });
     const nav = {type: 'nav', label: '예산 집행 화면 열기', view: 'budget'};
-    if (!list.length) return {ok: false, text: failed ? '관심 사업 예산을 읽지 못했습니다. 예산 화면에서 다시 확인해 주세요.' : '확인된 관심 사업이 없습니다. 예산 화면에서 내 사업을 추가해 주세요.', cards: [nav]};
+    if (!list.length) return {ok: false, text: failed || (S.a.unknown && S.a.unknown.budget) || (S.settings.budget || []).length ? '관심 사업 예산을 읽지 못했습니다. 예산 화면에서 다시 확인해 주세요.' : '확인된 관심 사업이 없습니다. 예산 화면에서 내 사업을 추가해 주세요.', cards: [nav]};
     const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null, over = list.filter(x => Number(x.balance) < 0).length;
     const text = `확인된 관심 사업 ${list.length}개의 실집행 현황입니다. ${dl ? dl.label + '.' : '회계마감일은 확인하지 못했습니다.'}${over ? ` 실제 잔액 초과 ${over}개가 있습니다.` : ''}${failed ? ` ${failed}개 사업은 읽지 못해 제외했습니다.` : ''} 계획 없는 잔액과 불용 위험은 집행 계획·결의 내역 확인 후 예산 화면에서 확인해 주세요.`;
     return {ok: true, text, llm: `확인된 관심 사업 ${list.length}개, 실제 잔액 초과 ${over}개. ${dl ? dl.label : '회계마감 미확인'}. ${failed ? `미조회 ${failed}개. ` : ''}계획 없는 잔액·불용 위험 미확인.`, data: {count: list.length, failed, over},

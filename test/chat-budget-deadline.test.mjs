@@ -18,12 +18,13 @@ function load(projects, pins = []) {
 }
 
 test('AI 예산 전체 현황: 회계마감과 실집행만 제시하고 계획 없는 잔액은 미확인', async () => {
-  const tool = load([{project:'A',rows:[{budget:1000000,executed:200000,balance:800000,rate:20}]},{project:'B',error:true}], [{project:'A',label:'사업 A'}]);
+  const tool = load([{project:'A',total:{budget:1000000,executed:200000,balance:800000,rate:20},rows:[{budget:10,executed:2,balance:8,rate:20}]},{project:'B',error:true}], [{project:'A',label:'사업 A'}]);
   const r = await tool.run({project:''}, {});
   assert.match(r.text, /회계마감 12\/15/);
   assert.match(r.text, /1개 사업은 읽지 못해 제외/);
   assert.match(r.text, /계획 없는 잔액/);
   assert.match(r.llm, /미확인/);
+  assert.match(r.cards[0].items[0].sub, /800000원/, '첫 과목이 아닌 사업 합계를 사용');
   assert.doesNotMatch(JSON.stringify(r), /경과율|느림|빠름|elapsed_pct/);
 });
 

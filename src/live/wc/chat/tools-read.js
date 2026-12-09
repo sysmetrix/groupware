@@ -308,9 +308,12 @@
       if (!S.a) return chatNotReady();
       const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null, projects = S.a.budget && S.a.budget.projects || [];
       const q = String(a.project || '').replace(/\s+/g, '').toLowerCase();
-      const hit = q ? projects.find(p => !p.error && (String(p.project || '').toLowerCase().includes(q) || String(p.label || '').replace(/\s+/g, '').toLowerCase().includes(q))) : projects.find(p => !p.error && p.rows && p.rows.length);
-      if (hit && hit.rows && hit.rows.length) {
-        const top = hit.rows[0], nm = (S.settings.budget.find(b => b.project === hit.project) || {}).label || hit.label || hit.project;
+      const matches = q ? projects.filter(p => !p.error && (String(p.project || '').toLowerCase().includes(q) || String(p.label || '').replace(/\s+/g, '').toLowerCase().includes(q))) : projects.filter(p => !p.error);
+      if (q && matches.length > 1) return {ok: false, text: '일치하는 관심 사업이 여러 개입니다. 사업 코드나 구분되는 이름을 알려 주세요.'};
+      const hit = matches.length === 1 ? matches[0] : null;
+      const top = hit && (hit.filter ? (hit.rows || []).find(r => r.code === hit.filter) : hit.total);
+      if (hit && top) {
+        const nm = hit.label || hit.filter || hit.project;
         const subs = hit.rows.filter(r => r.level === '세').slice(0, 5);
         const subTxt = subs.length ? '\n' + subs.map(r => `• ${r.name}: 집행 ${won(r.executed)}원 (${pct(r.rate)}) / 잔액 ${won(r.balance)}원`).join('\n') : '';
         return {ok: true, text: `${nm}(${hit.project}) 예산 ${won(top.budget)}원 · 집행 ${won(top.executed)}원(${pct(top.rate)}) · 잔액 ${won(top.balance)}원입니다.${dl ? ` ${dl.label}.` : ''}${subTxt}`, llm: `예산 ${won(top.budget)}원 · 집행 ${won(top.executed)}원(${pct(top.rate)}) · 실제 잔액 ${won(top.balance)}원. ${dl ? dl.label + '.' : '회계마감 미확인.'} 계획 없는 잔액은 별도 확인 필요.`, data: {project: hit.project, name: nm, budget: top.budget, executed: top.executed, balance: top.balance, rate: top.rate, details: subs.map(r => ({code: r.code, name: r.name, executed: r.executed, balance: r.balance, rate: r.rate}))}, cards: [{type: 'nav', label: '예산 집행 화면 열기', view: 'budget'}]};
