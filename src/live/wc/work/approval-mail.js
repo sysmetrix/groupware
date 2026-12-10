@@ -21,6 +21,19 @@
     } catch (err) { if (owner === currentKey && epoch === S.apEpoch) toast(err.message); }
     finally { if (owner === currentKey && epoch === S.apEpoch) { S.apBusy[tab] = false; renderMain(); } }
   }
+  // v1.111: 결재 상태를 색만이 아니라 모양(아이콘)과 글자로도 구분하는 칩. 괄호 안 이름은 그룹웨어가 붙인 값을 그대로 보인다.
+  const AP_ST_ICON = {going: 'clock', done: 'check', rejected: 'x', draft: 'doc'};
+  function apStatusChip(info) {
+    const k = R.AP_STATUS_KINDS.includes(info.kind) ? info.kind : 'wait';
+    return `<span class="ap-chip ap-c-${k}">${AP_ST_ICON[k] ? ic(AP_ST_ICON[k]) : ''}${esc(info.label)}</span>${info.who ? `<span class="ap-who muted">${esc(info.who)}</span>` : ''}`;
+  }
+  function apStatusStrip(sum, pick, partial) {
+    const total = sum.total || 1;
+    const seg = R.AP_STATUS_KINDS.filter(k => sum.count[k]).map(k => `<i class="ap-c-${k}" style="flex:${sum.count[k]} 1 0" title="${R.AP_STATUS_NAME[k]} ${sum.count[k]}건"></i>`).join('') + (sum.count.other ? `<i class="ap-c-wait" style="flex:${sum.count.other} 1 0"></i>` : '');
+    const label = R.AP_STATUS_KINDS.filter(k => sum.count[k]).map(k => `${R.AP_STATUS_NAME[k]} ${sum.count[k]}건`).join(', ');
+    const btn = (k, n, c) => `<button role="tab" aria-selected="${pick === k}" class="${pick === k ? 'on' : ''}" data-act="apStatus" data-v="${k}">${k !== 'all' && AP_ST_ICON[k] ? `<span class="ap-dot ap-c-${k}"></span>` : ''}${n}<span class="c">${c}</span></button>`;
+    return `<div class="ap-sum"><div class="ap-bar" role="img" aria-label="${esc('불러온 ' + sum.total + '건 중 ' + label)}">${seg}</div><div class="seg" role="tablist" aria-label="결재 상태로 거르기">${btn('all', '전체', sum.total)}${R.AP_STATUS_KINDS.filter(k => sum.count[k]).map(k => btn(k, R.AP_STATUS_NAME[k], sum.count[k])).join('')}</div>${partial ? '<span class="muted ap-part">불러온 문서 기준 · 더 보기로 늘리면 건수도 늘어납니다</span>' : ''}</div>`;
+  }
   function vApproval() {
     const lists = S.a.approval.lists, counts = S.a.approval.counts;
     const workflow = [['pending', '결재 대기'], ['myReceipt', '내 접수 대기'], ['deptWaiting', '부서 접수 대기'], ['distWaiting', '배부 대기'], ['sendWaiting', '발송 대기']];
@@ -37,7 +50,12 @@
     }
     const l = lists[S.apTab];
     const more = S.apMore[S.apTab] || [];
-    const docs = l && !l.error ? [...l.docs, ...more] : [];
+    const allDocs = l && !l.error ? [...l.docs, ...more] : [];
+    // v1.111: 상태가 둘 이상 섞인 목록(내 상신문서 등)은 결재중·결재완료·반려 건수를 막대와 거르기 단추로 보인다. 접수·배부 대기 목록은 단계 글자 그대로 둔다.
+    const stView = !AP_STATUS[S.apTab];
+    const stSum = stView ? R.approvalStatusSummary(allDocs) : null;
+    const stPick = stSum && stSum.multi && (S.apStatus || {})[S.apTab] && stSum.count[(S.apStatus || {})[S.apTab]] ? (S.apStatus || {})[S.apTab] : 'all';
+    const docs = stPick === 'all' ? allDocs : allDocs.filter(d => R.approvalStatus(d).kind === stPick);
     const otherQueueUnknown = workflow.some(([k]) => !lists[k] || lists[k].error);
     const withRec = ['distWaiting', 'deptWaiting'].includes(S.apTab);
     const hist = S.routing ? (S.apTab === 'distWaiting' ? S.routing.dist : S.routing.dept) : [];
@@ -50,16 +68,19 @@
       const recHtml = !withRec ? '' : !S.routing ? (routingFailedRecently() ? '<span class="muted">이력을 읽지 못함</span>' : '<span class="spin"></span>') : rec.group && rec.group.targets.length >= 2 ? `<b>${rec.group.targets.length}곳 함께</b><div class="muted">${esc(rec.group.targets.slice(0, 3).join(', '))}${rec.group.targets.length > 3 ? ' 외' : ''}</div>` : rec.length ? rec.map(r => `<div class="nowrap">${esc(r.name)} <span class="muted" title="비슷한 문서 ${r.of}건 가운데 ${r.count}건을 이곳에 배부·접수">· ${r.of}건 중 ${r.count}건</span></div>`).join('') : '<span class="muted">비슷한 이력 없음</span>';
       const docPrefix = (String(d.docNo || '').match(/^([가-힣A-Za-z0-9()]+?)-\d+/) || [])[1] || '';
       const senderDisp = [d.sendDept, d.sender && d.sender !== d.sendDept ? d.sender : '', docPrefix && docPrefix !== d.sender && docPrefix !== d.sendDept ? docPrefix : ''].filter(Boolean).join(' · ') || d.drafter || d.drafterDept || '';
-      return `<tr class="click ${S.sel && S.sel.type === 'doc' && S.sel.docId === d.docId ? 'sel' : ''}" data-act="selDoc" data-kind="${S.apTab}" data-id="${esc(d.docId)}" tabindex="0"><td><div style="font-weight:700">${esc(title)}</div><div class="muted">${d.unread ? '<span class="unseen">아직 안 봄</span>' : ''}${esc(d.docNo)}${d.attachments ? ` · 첨부 ${d.attachments}` : ''}</div><div class="muted ap-narrow">${esc(senderDisp)} · ${esc(AP_STATUS[S.apTab] || d.status)}</div></td><td class="ap-from">${esc(senderDisp)}</td><td class="nowrap ap-st">${esc(AP_STATUS[S.apTab] || d.status)}</td>${withRec ? `<td class="ap-rec">${recHtml}</td>` : ''}<td class="nowrap">${esc(approvalDate(d.date))}</td><td class="nowrap"><button class="btn sm ${roleMine === false || S.apTab === 'submitted' || S.apTab === 'viewing' ? '' : 'primary'}" data-act="apOpen" data-kind="${S.apTab}" data-id="${esc(d.docId)}" aria-label="${esc(`${verb}: ${title}${d.docNo ? ' · ' + d.docNo : ''}`)}">${verb}</button></td></tr>`;
+      const stI = stView ? R.approvalStatus(d) : null;
+      const stHtml = stI ? apStatusChip(stI) : esc(AP_STATUS[S.apTab] || d.status);
+      return `<tr class="click ${stI ? 'ap-k-' + stI.kind : ''} ${S.sel && S.sel.type === 'doc' && S.sel.docId === d.docId ? 'sel' : ''}" data-act="selDoc" data-kind="${S.apTab}" data-id="${esc(d.docId)}" tabindex="0"><td><div style="font-weight:700">${esc(title)}</div><div class="muted">${d.unread ? '<span class="unseen">아직 안 봄</span>' : ''}${esc(d.docNo)}${d.attachments ? ` · 첨부 ${d.attachments}` : ''}</div><div class="muted ap-narrow">${esc(senderDisp)} · ${stHtml}</div></td><td class="ap-from">${esc(senderDisp)}</td><td class="nowrap ap-st">${stHtml}</td>${withRec ? `<td class="ap-rec">${recHtml}</td>` : ''}<td class="nowrap">${esc(approvalDate(d.date))}</td><td class="nowrap"><button class="btn sm ${roleMine === false || S.apTab === 'submitted' || S.apTab === 'viewing' ? '' : 'primary'}" data-act="apOpen" data-kind="${S.apTab}" data-id="${esc(d.docId)}" aria-label="${esc(`${verb}: ${title}${d.docNo ? ' · ' + d.docNo : ''}`)}">${verb}</button></td></tr>`;
     }).join('');
     const total = l ? (l.total ?? l.docs.length) : 0;
     const note = roleMine === false ? `<div class="box" style="margin:0 0 12px">이 목록은 설정상 <b>참고</b>(부서 담당자가 처리)로 분류되어 그룹웨어 처리·확인 목록에는 나오지 않습니다. 내 업무라면 <a class="btn sm" data-act="view" data-v="settings">설정에서 바꾸기</a></div>` : '';
     const tabGroup = (label, items) => `<div class="tg"><b>${label}</b><div class="seg" role="tablist" aria-label="${label}">${items.map(([k, n]) => { const c = lists[k]; const cnt = c && !c.error ? c.total ?? c.docs.length : '?'; return `<button role="tab" aria-selected="${S.apTab === k}" class="${S.apTab === k ? 'on' : ''}" data-act="apTab" data-v="${k}">${n}<span class="c">${cnt}</span></button>`; }).join('')}</div></div>`;
     return `${pgh('결재·메일', '', `${l ? `<button class="btn sm" data-act="openUrl" data-url="${esc(l.url)}" data-title="그룹웨어 결재 목록">${ic('ext')}그룹웨어 목록</button>` : ''}${docs.length && isWorkflow && roleMine !== false ? `<button class="btn sm primary" data-act="focusList">${ic('play')}이 목록 하나씩 처리</button>` : ''}`)}
 <div class="bar">${tabGroup('처리 대기', workflow)}${tabGroup('상신·열람 내역', history)}</div>
+${stSum && stSum.multi ? apStatusStrip(stSum, stPick, allDocs.length < total) : ''}
 ${note}
-${!l || l.error ? `<div class="box errb" role="status">${esc(l?.message || '이 결재 목록을 읽지 못했습니다.')} <button class="btn sm" data-act="refresh">다시 시도</button></div>` : docs.length ? `<table class="apt"><tr><th>제목</th><th class="ap-from">보낸 곳·기안</th><th class="ap-st">상태</th>${withRec ? `<th class="ap-rec" title="최근 180일 동안 제목 주제가 비슷한 문서가 어디로 갔는지 센 값">비슷한 문서 배부처</th>` : ''}<th>${AP_DATES[S.apTab] || '문서 일자'}</th><th>열기</th></tr>${rows}</table>` : `<div class="list"><div class="empty"><b>${esc((tabs.find(t => t[0] === S.apTab) || [])[1] || '')} ${total ? '문서를 아직 표시하지 못했습니다' : '조회 범위에 문서가 없습니다'}</b>${isWorkflow && otherQueueUnknown ? '<p>다른 처리 목록 중 일부를 확인할 수 없습니다.</p>' : ''}</div></div>`}
-${l && !l.error && docs.length < total ? `<div class="acts"><button class="btn" data-act="apMore" ${S.apBusy[S.apTab] ? 'disabled' : ''}>${S.apBusy[S.apTab] ? '읽는 중…' : '더 보기'} (${docs.length}/${total})</button></div>` : ''}
+${!l || l.error ? `<div class="box errb" role="status">${esc(l?.message || '이 결재 목록을 읽지 못했습니다.')} <button class="btn sm" data-act="refresh">다시 시도</button></div>` : docs.length ? `<table class="apt"><tr><th>제목</th><th class="ap-from">보낸 곳·기안</th><th class="ap-st">상태</th>${withRec ? `<th class="ap-rec" title="최근 180일 동안 제목 주제가 비슷한 문서가 어디로 갔는지 센 값">비슷한 문서 배부처</th>` : ''}<th>${AP_DATES[S.apTab] || '문서 일자'}</th><th>열기</th></tr>${rows}</table>` : `<div class="list"><div class="empty"><b>${esc((tabs.find(t => t[0] === S.apTab) || [])[1] || '')} ${allDocs.length && stPick !== 'all' ? `불러온 목록에 ${esc(R.AP_STATUS_NAME[stPick])} 문서가 없습니다` : total ? '문서를 아직 표시하지 못했습니다' : '조회 범위에 문서가 없습니다'}</b>${isWorkflow && otherQueueUnknown ? '<p>다른 처리 목록 중 일부를 확인할 수 없습니다.</p>' : ''}</div></div>`}
+${l && !l.error && allDocs.length < total ? `<div class="acts"><button class="btn" data-act="apMore" ${S.apBusy[S.apTab] ? 'disabled' : ''}>${S.apBusy[S.apTab] ? '읽는 중…' : '더 보기'} (${allDocs.length}/${total})</button></div>` : ''}
 <details style="margin-top:18px"><summary class="muted" style="cursor:pointer">그룹웨어 메뉴별 건수</summary><table style="margin-top:8px"><tr><th>메뉴</th><th class="num">건수</th></tr>${counts.map(c => `<tr><td>${esc(c.name)}</td><td class="num">${c.count}</td></tr>`).join('')}</table></details>`;
   }
 

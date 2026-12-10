@@ -2735,3 +2735,27 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 
 .wc .ntf-row{grid-template-columns:68px minmax(0,1fr) 48px auto}
 .wc .ntf-acts{flex-wrap:nowrap;white-space:nowrap}.wc .ntf-acts .btn .i{width:14px;height:14px;margin-right:3px}
+
+/* v1.111 결재 상태 시각화: 색 + 아이콘 + 글자로 구분(색만으로 구분하지 않는다). 칩은 .bdg 와 같은 높이·모서리. */
+.wc .ap-chip{vertical-align:middle;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:700;line-height:1;white-space:nowrap;background:var(--soft);color:var(--muted)}
+.wc .ap-chip .i{width:13px;height:13px;flex:0 0 auto}
+.wc .ap-chip.ap-c-going{background:var(--accent-soft);color:var(--accent-text,var(--accent))}
+.wc .ap-chip.ap-c-done{background:var(--ok-soft);color:var(--ok-text,var(--ok))}
+.wc .ap-chip.ap-c-rejected{background:var(--hi-soft);color:var(--hi)}
+.wc .ap-chip.ap-c-draft{background:var(--md-soft);color:var(--md)}
+.wc .ap-who{vertical-align:middle;margin-left:6px;font-size:12px;white-space:nowrap}
+.wc table.apt tr[class*="ap-k-"] td:first-child{box-shadow:inset 3px 0 0 var(--line)}
+.wc table.apt tr.ap-k-going td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.wc table.apt tr.ap-k-done td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
+.wc table.apt tr.ap-k-rejected td:first-child{box-shadow:inset 3px 0 0 var(--hi)}
+.wc table.apt tr.ap-k-draft td:first-child{box-shadow:inset 3px 0 0 var(--md)}
+.wc .ap-sum{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px}
+.wc .ap-bar{display:flex;flex:1 1 220px;min-width:160px;max-width:420px;height:10px;border-radius:5px;overflow:hidden;background:var(--soft);gap:2px}
+.wc .ap-bar i{display:block;min-width:4px}
+.wc .ap-bar i.ap-c-going,.wc .ap-dot.ap-c-going{background:var(--accent)}
+.wc .ap-bar i.ap-c-done,.wc .ap-dot.ap-c-done{background:var(--ok)}
+.wc .ap-bar i.ap-c-rejected,.wc .ap-dot.ap-c-rejected{background:var(--hi)}
+.wc .ap-bar i.ap-c-draft,.wc .ap-dot.ap-c-draft{background:var(--md)}
+.wc .ap-bar i.ap-c-wait{background:var(--line)}
+.wc .ap-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.wc .ap-part{font-size:12px}

@@ -28,6 +28,9 @@
     "apTab": {
       "owner": "work"
     },
+    "apStatus": {
+      "owner": "work"
+    },
     "apTabPinned": {
       "owner": "work"
     },
