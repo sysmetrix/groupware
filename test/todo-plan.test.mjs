@@ -295,3 +295,12 @@ test('v1.108 업무 종류: 사업별 개수·진행 단계·빠진 단계', () 
   assert.deepEqual(T.tdFlowMissing(fl), ['지급'], '구매가 있으면 지급이 따라온다');
   assert.deepEqual(T.tdFlowMissing([{kind: '계획서'}, {kind: '보고서'}]), []);
 });
+
+test('v1.109.9 말로 쓴 할 일: 맨 앞 종류 낱말을 종류로 읽고 이미 쓰는 사업명에 맞춘다', () => {
+  const biz = ['2026년「청년 참여 사회혁신 소셜리빙랩」', '청소년 동아리 연합 발표회'];
+  assert.equal(T.tdQuickCompose('구매 발표회 다과 견적', biz), '구매(청소년 동아리 연합 발표회) 다과 견적');
+  assert.equal(T.tdQuickCompose('지급 소셜리빙랩 강사비', biz), '지급(2026년「청년 참여 사회혁신 소셜리빙랩」) 강사비');
+  assert.equal(T.tdQuickCompose('제작 상장'), '제작(상장)');
+  assert.equal(T.tdQuickCompose('보고서(가나다) 초안', biz), '보고서(가나다) 초안', '이미 종류가 있으면 그대로');
+  assert.equal(T.tdQuickCompose('내일 회의 준비', biz), '내일 회의 준비', '맨 앞이 종류 낱말이 아니면 그대로');
+});

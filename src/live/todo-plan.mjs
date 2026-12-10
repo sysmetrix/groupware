@@ -243,6 +243,18 @@ export function tdTitleFix(title = '', bizNames = []) {
   const out = {kind, name, detail};
   return {...out, title: tdTitleCompose(out), guessed: true, same: false};
 }
+// 말로 쓴 할 일 → 저장할 제목. '구매 발표회 다과'처럼 맨 앞이 종류 낱말이면 '구매(발표회) 다과'로 만든다.
+// 뒤따르는 첫 낱말이 이미 쓰는 사업명에 들어 있으면(bizNames) 그 사업명으로 맞춘다. 종류 낱말이 없으면 그대로 둔다.
+export function tdQuickCompose(text = '', bizNames = []) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (tdTitleParse(s).kind) return s;
+  const m = s.match(new RegExp('^(' + TD_KINDS.join('|') + ')\\s+(.+)$'));
+  if (!m) return s;
+  const rest = m[2], first = rest.split(' ')[0], fk = tdBizKey(first);
+  const known = fk.length >= 3 ? bizNames.find(n => tdBizKey(n).includes(fk)) : '';
+  if (known) return tdTitleCompose({kind: m[1], name: known, detail: rest.slice(first.length).trim()});
+  return tdTitleCompose({kind: m[1], name: rest});
+}
 // 사업·과업명(이름)별 개수. 같은 사업이 '2026년「…」'처럼 조금 다르게 적혀도 하나로 센다(대표 이름은 가장 많이 쓴 것).
 export function tdBizList(list = []) {
   const m = new Map();
