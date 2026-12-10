@@ -309,10 +309,10 @@
       // v1.24: 사업 이름이나 코드(전략경영실운영, A201)를 물으면 과목을 나열하지 않고 사업 전체 합계(재단 전체 화면과 같은 계산)를 먼저 답한다.
       const proj = typeof R.budgetPickProject === 'function' ? R.budgetPickProject(R.budgetProjectTotals(all), q) : null;
       if (proj) {
-        const el = S.a && S.a.budget ? S.a.budget.elapsedPct : null;
-        return {ok: true, text: `${proj.name}(${proj.project}) 사업 전체: 예산 ${won(proj.budget)}원 · 집행 ${won(proj.executed)}원(${pct(proj.rate)}) · 잔액 ${won(proj.balance)}원입니다.${el != null ? ` (올해 경과율 ${el}%)` : ''}
+        const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null;
+        return {ok: true, text: `${proj.name}(${proj.project}) 사업 전체: 예산 ${won(proj.budget)}원 · 집행 ${won(proj.executed)}원(${pct(proj.rate)}) · 잔액 ${won(proj.balance)}원입니다.${dl ? ` ${dl.label}.` : ''}
 과목별 잔액은 “${proj.name} 출장비 잔액”처럼 과목 이름을 붙여 물어봐 주세요.`,
-          data: {project: proj.project, name: proj.name, budget: proj.budget, executed: proj.executed, balance: proj.balance, rate: proj.rate, elapsed_pct: el},
+          data: {project: proj.project, name: proj.name, budget: proj.budget, executed: proj.executed, balance: proj.balance, rate: proj.rate},
           cards: [{type: 'list', title: `${proj.name} · 관별`, items: proj.top.map(r => ({title: r.name, sub: `예산 ${won(r.budget)}원 · 집행 ${won(r.executed)}원 / 잔액 ${won(r.balance)}원`, badge: pct(r.rate), tone: 'info'}))}, nav]};
       }
       let res = R.searchBudget(recs, q, {max: 8});
@@ -326,7 +326,7 @@
       // 사업(단위사업·항/관) 이름 자체를 물었으면 그 사업 전체 합계를 먼저 답한다(v0.86.0: 세목만 나열하던 문제).
       const qn = q.replace(/\s+/g, ''), units = qn.length >= 3 ? recs.filter(r => !r.empty && (r.level === '항' || r.level === '관') && r.name.replace(/\s+/g, '').includes(qn)) : [];
       const unit = units.length === 1 ? units[0] : null;
-      const unitTxt = unit ? `${unit.name}(${unit.projectName || unit.project}) 사업 전체: 예산 ${won(unit.budget)}원 · 집행 ${won(unit.executed)}원(${pct(unit.rate)}) · 잔액 ${won(unit.balance)}원입니다.\n` : '';
+      const unitTxt = unit ? `${unit.name}(${unit.projectName || unit.project}) ${unit.level} 과목: 예산 ${won(unit.budget)}원 · 집행 ${won(unit.executed)}원(${pct(unit.rate)}) · 잔액 ${won(unit.balance)}원입니다.\n` : '';
       const limit = failed ? `\n확인 제한: 사업 ${failed}개는 읽지 못해 결과에서 빠졌을 수 있습니다.` : '';
       if (!res.rows.length) return {ok: true, text: `“${q}”에 해당하는 예산 과목을 찾지 못했습니다. 과목 이름의 일부나 사업 코드로 다시 물어봐 주세요.${limit}`, data: {count: 0}, cards: [nav]};
       { const seen = new Map(); for (const r of res.rows) { const k = `${r.project}|${r.budget}|${r.executed}|${r.balance}`, p = seen.get(k); if (!p || (({세: 3, 목: 2, 항: 1, 관: 0})[r.level] || 0) > (({세: 3, 목: 2, 항: 1, 관: 0})[p.level] || 0)) seen.set(k, r); } const kept = [...seen.values()]; if (kept.length < res.rows.length) { res = {...res, rows: kept, total: res.total - (res.rows.length - kept.length)}; if (deptNote) deptNote = deptNote.replace(/에서는 \d+건/, `에서는 ${res.total}건`); } }

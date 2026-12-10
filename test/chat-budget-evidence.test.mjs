@@ -20,6 +20,7 @@ test('사업 합계: 재단 전체 화면과 같은 관 단위 합, 세입·실�
   assert.equal(t[1].income, true);
   assert.equal(budgetPickProject(t, '전략경영실운영').project, 'A201');
   assert.equal(budgetPickProject(t, 'A201 야').project, 'A201');
+  assert.equal(budgetPickProject(t, 'A201 출장비'), null, '과목어가 있으면 사업 전체를 과목 답으로 주지 않는다');
   assert.equal(budgetPickProject(t, '세입'), null, '세입 사업은 지출 합계로 답하지 않는다');
   assert.equal(budgetPickProject(t, '출장비'), null, '과목 이름은 사업으로 고르지 않는다');
 });
