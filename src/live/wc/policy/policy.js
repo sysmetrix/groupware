@@ -1,4 +1,4 @@
-// GW 비서 · 보고 > 정책 동향 (v1.91, 2026-12-08 사용자 요청 '공공데이터·법제처로 지역·청소년·청년 정책 동향을 보는 페이지')
+// GW 비서 · 정책 동향(왼쪽 메뉴) (v1.91, 2026-12-08 사용자 요청 '공공데이터·법제처로 지역·청소년·청년 정책 동향을 보는 페이지')
 // 국가 공공데이터(열린국회 법률안, 법제처 법령·자치법규, 행안부 주민등록 인구)를 그룹웨어 화면에서 바로 읽어 주제별 흐름을 보여 준다.
 // 계산(달별 묶기, 늘어남 판단, 지역 거르기, 인구 집계, 보고서 문단)은 R.policyXxx(policy-model.mjs)에 있고 여기서는 받기·그리기만 한다.
 // 그룹웨어 자료를 쓰지 않으며 외부로 보내는 것은 검색어와 사용자가 넣은 공공데이터 인증키뿐이다. 받은 글자는 신뢰하지 않고 esc() 한다.
@@ -24,13 +24,27 @@
     if (!S.policy) {
       const visit = R.policyVisitNext(store.get('policyVisit', null), polYmd8()); // 지난 방문일: 같은 날 다시 열어도 이전 날을 유지한다(새 자료 표시용)
       store.set('policyVisit', visit);
-      S.policy = {topic: 'youth', custom: null, customOpen: false, tab: 'bill', region: 'bucheon', more: 20, busy: 0, cache: store.get('policyCache', {}) || {}, err: {}, tried: new Set(), prev: visit.prev, q: '', mon: '', st: '', gt: {}};
+      const last = store.get('policyView', null) || {}; // v1.115: 마지막으로 보던 주제·탭을 이 PC에서 이어 연다(직접 입력 주제는 아래 polApplyView 뒤에 확인)
+      S.policy = {topic: R.policyTopic(last.topic, null) ? last.topic : last.topic === 'custom' ? 'custom' : 'youth', custom: null, customOpen: false, tab: POL_TABS.some(t => t[0] === last.tab) ? last.tab : 'bill', region: 'bucheon', more: 20, busy: 0, cache: store.get('policyCache', {}) || {}, err: {}, tried: new Set(), prev: visit.prev, q: '', mon: '', st: '', gt: {}};
       if (typeof polLocal === 'function' && typeof polApplyView === 'function') polApplyView(polLocal()); // 지역·직접 입력 주제는 다른 PC와 맞춘 값으로 시작
+      if (S.policy.topic === 'custom' && !(S.policy.custom && S.policy.custom.words)) S.policy.topic = 'youth';
     }
     return S.policy;
   }
   // 캐시 이름: 직접 입력 주제는 기본 주제와 이름이 같아도 섞이지 않게 앞에 '직접:'을 붙인다.
   const polCk = t => (t && t.custom ? '직접:' : '') + (t ? t.label : '');
+  // v1.115 마지막으로 본 주제·탭 기억(바뀌었을 때만 쓴다). 주제·탭을 바꾸는 곳(정책 동향 화면, 홈 카드)이 부른다.
+  function polViewSave() { const p = S.policy; if (!p) return; const v = {topic: p.topic, tab: p.tab}, s = JSON.stringify(v); if (s !== polViewSave.last) { polViewSave.last = s; store.set('policyView', v); } }
+  // v1.115 왼쪽 메뉴 숫자: 관심 주제 전체에서 의견 제출이 7일 안에 끝나는 입법예고(같은 법안은 한 번). 받아 둔 목록만 쓰고, 아직 받은 것이 없으면 숫자를 보이지 않는다.
+  function policyNavCount() {
+    const p = S.policy;
+    if (!p) return null;
+    const t8 = polYmd8(), seen = new Map();
+    for (const [k, c] of Object.entries(p.cache)) if (k.startsWith('notice:') && c && Array.isArray(c.rows)) for (const r of c.rows) if (r.due && R.policyDday(r.due, t8) >= 0 && R.policyDday(r.due, t8) <= 7) seen.set(r.id, R.policyDday(r.due, t8));
+    if (!seen.size) return null;
+    const soon = Math.min(...seen.values());
+    return {n: seen.size, cls: soon <= 3 ? 'hot' : 'mine', tip: `의견 제출이 7일 안에 끝나는 입법예고 ${seen.size}건 (가장 빠른 것 ${R.policyDdayText(soon)})`};
+  }
   const polKeys = () => { const k = store.get('policyKeys', {}) || {}; return {dataGo: R.policyKeyClean(k.dataGo), assembly: R.policyKeyClean(k.assembly)}; };
   const polTopicNow = () => { const p = policyState(); return R.policyTopic(p.topic, p.custom) || R.POLICY_TOPICS[0]; };
   const polYmd8 = () => today().replace(/-/g, '');
@@ -221,7 +235,7 @@
   async function policyLoad(force = false) {
     const p = policyState();
     if (p.busy) { if (force) p.again = true; return; }
-    if (window.BWYFGW_DEMO) { p.tried.add(polTrySig()); polDemo(); if (S.view === 'policy') renderMain(); else if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); return; }
+    if (window.BWYFGW_DEMO) { p.tried.add(polTrySig()); polDemo(); if (S.view === 'policy') renderMain(); else if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); if (typeof renderNav === 'function') renderNav(); return; }
     const keys = polKeys(), topic = polTopicNow(), region = R.POLICY_REGIONS.find(r => r.id === p.region) || R.POLICY_REGIONS[0];
     p.tried.add(polTrySig());
     p.busy = 1;
@@ -264,7 +278,7 @@
     }
     // 동시에 3개까지
     let i = 0;
-    const policyPaint = () => { if (S.view === 'policy') renderMain(); else if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); };
+    const policyPaint = () => { if (S.view === 'policy') renderMain(); else if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); if (typeof renderNav === 'function') renderNav(); /* 왼쪽 메뉴의 마감 임박 숫자 */ };
     try { policyPaint(); await Promise.all(Array.from({length: 3}, async () => { while (i < jobs.length) { const j = jobs[i++]; try { await j(); } catch { /* 한 묶음 실패는 그 칸에만 보인다 */ } } })); }
     finally { p.busy = 0; }
     if (p.again) { p.again = false; policyLoad(true); return; }
@@ -449,6 +463,8 @@
     const cacheBill = p.cache['bill:' + polCk(topic)], cacheLaw = p.cache['law:' + polCk(topic)], cacheOrd = p.cache['ordin:' + region.id + ':' + polCk(topic)], cacheAll = p.cache['ordinAll:' + polCk(topic)], pop = polPopOk(p.cache.pop);
     const needLoad = !p.busy && !p.tried.has(polTrySig()) && (!cacheBill || window.BWYFGW_DEMO || (keys.dataGo && (!cacheLaw || !cacheOrd || polStale('pop', polSigPop()) || !p.cache.govall || polStale('benefit:' + polCk(topic), polSigBenefit(topic)) || polStale('rule:' + polCk(topic), polSigRule(topic)) || polStale('expc:' + polCk(topic), polSigRule(topic)))) || (keys.assembly && !p.cache['notice:' + polCk(topic)]) || Date.now() - Math.min(...[cacheBill, cacheLaw, cacheOrd].filter(Boolean).map(c => c.at || 0)) > POL_TTL);
     if (needLoad) setTimeout(() => policyLoad(false), 0);
+    polViewSave();
+    { const b = policyNavCount(), sig = b ? b.n + b.cls : ''; if (sig !== vPolicy.nav) { vPolicy.nav = sig; setTimeout(() => { if (typeof renderNav === 'function') renderNav(); }, 0); } } // 이 화면을 열면서 메뉴 숫자가 달라졌으면 메뉴만 다시 그린다
     if (typeof policySyncPull === 'function') setTimeout(() => policySyncPull(), 0); // 다른 PC에서 넣은 키 따라잡기(10분에 한 번)
     const ats = [cacheBill, cacheLaw, cacheOrd].filter(Boolean).map(c => c.at);
     const t8 = polYmd8(), demo = !!window.BWYFGW_DEMO, noKey = !keys.dataGo && !demo;
@@ -492,7 +508,7 @@
       ['pol-list', '자료 목록', `<div class="pol-sec-h">${groups}<div class="seg" role="tablist" aria-label="자료 종류">${tabs}</div>${regions}</div>${filterBar}<div id="polListBody">${polList(p.tab, topic, region)}</div>`],
     ];
     const jump = sections.map(([id, label]) => `<button type="button" class="chip" data-act="polJump" data-v="${id}">${label}</button>`).join('');
-    return `${pgh('보고', esc(topic.label))}<div class="pol-jump acts" role="navigation" aria-label="정책 동향 바로가기">${jump}</div>${sections.map(([id, label, body]) => `<section class="pol-sec" id="${id}" aria-labelledby="${id}-title"><h2 tabindex="-1" id="${id}-title">${label}</h2>${body}</section>`).join('')}`;
+    return `${pgh('정책 동향', esc(topic.label))}<div class="pol-jump acts" role="navigation" aria-label="정책 동향 바로가기">${jump}</div>${sections.map(([id, label, body]) => `<section class="pol-sec" id="${id}" aria-labelledby="${id}-title"><h2 tabindex="-1" id="${id}-title">${label}</h2>${body}</section>`).join('')}`;
   }
   function policyBrief() {
     const p = policyState(), topic = polTopicNow(), region = R.POLICY_REGIONS.find(r => r.id === p.region) || R.POLICY_REGIONS[0], t8 = polYmd8();

@@ -1,7 +1,7 @@
-// GW 비서 · 보고 > 정책 동향 화면의 처리기 (v1.91, v1.95 다른 PC와 맞추기).
+// GW 비서 · 정책 동향(왼쪽 메뉴) 화면의 처리기 (v1.91, v1.95 다른 PC와 맞추기).
 // core/events.js 의 default 가 data-act 이름으로 HOME_ACTS 를 부른다. 처리기는 (el, v, e) 를 받는다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
-  HOME_ACTS.polTopic = (el, v, e) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; p.topic = v; p.more = 20; p.customOpen = false; p.mon = ''; p.st = ''; renderMain(); };
+  HOME_ACTS.polTopic = (el, v, e) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; p.topic = v; p.more = 20; p.customOpen = false; p.mon = ''; p.st = ''; polViewSave(); renderMain(); };
   HOME_ACTS.polCustomOpen = (el, v, e) => { const p = policyState(); p.customOpen = true; renderMain(); setTimeout(() => { const i = $('#polCustom'); if (i) i.focus(); }, 0); };
   HOME_ACTS.polCustomClose = (el, v, e) => { const p = policyState(); p.customOpen = false; renderMain(); };
   HOME_ACTS.polCustomApply = (el, v, e) => {

@@ -7,12 +7,15 @@
     if (!$(sel)) throw Error('화면에 없음: ' + sel);
     return $(sel);
   };
-  (await waitFor('nav [data-v="report"]')).click();
-  (await waitFor('[role="tab"][data-v="policy"]')).click();
+  (await waitFor('nav a[data-v="policy"]')).click();
   await waitFor('#pol-list .pol-row');
   const steps = [];
   const check = (name, ok) => steps.push({journey: '정책 동향', name, ok: !!ok});
-  check('탭 제목과 선택 주제', $('#main h1').textContent === '보고' && $('#main .pgh .sub').textContent === '청소년');
+  check('왼쪽 메뉴에서 열린 정책 동향: 제목·선택 주제·메뉴 표시', $('#main h1').textContent === '정책 동향' && $('#main .pgh .sub').textContent === '청소년' && $('nav a[data-v="policy"]').getAttribute('aria-current') === 'page' && !$('#main [role="tab"][data-v="policy"]'));
+  check('왼쪽 메뉴 숫자: 7일 안 마감 입법예고', /^\d+$/.test(($('nav a[data-v="policy"] .n') || {}).textContent || ''));
+  $('[data-act="polTopic"][data-v="young"]').click();
+  check('마지막 본 주제를 기억', JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /policyView$/.test(k)) || 'x') || '{}').topic === 'young');
+  $('[data-act="polTopic"][data-v="youth"]').click();
   const sections = [...root.querySelectorAll('#main section.pol-sec')];
   check('출처를 비교와 자료 목록보다 먼저 표시', sections.map(s => s.id).join(',') === 'pol-summary,pol-scope,pol-compare,pol-list');
   check('출처와 비교 기준 표시', ['열린국회정보', '법제처', '행정안전부', '지난달까지'].every(t => $('#pol-scope').textContent.includes(t)));

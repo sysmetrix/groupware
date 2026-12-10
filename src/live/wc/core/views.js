@@ -6,11 +6,13 @@
     // 배열 순서가 Alt+숫자 순서다. 왼쪽 메뉴 9개가 먼저, 메뉴 안 탭으로 들어가는 화면이 뒤에 온다.
     {id: 'home', label: '홈'}, {id: 'today', label: '할 일'}, {id: 'calendar', label: '일정·예약'}, {id: 'attendance', label: '근태·연차'}, {id: 'budget', label: '예산 집행'},
     {id: 'approval', label: '결재·메일'}, {id: 'search', label: '찾기'}, {id: 'report', label: '보고'}, {id: 'settings', label: '설정'},
+    // v1.115: 정책 동향은 보고 안의 탭에서 왼쪽 메뉴로 나왔다(문서·소통 묶음, 보고 바로 아래). Alt+1~9는 그대로라 열 번째인 이 메뉴에는 Alt 번호가 없고 Ctrl+K·홈 카드로 연다.
+    {id: 'policy', label: '정책 동향'},
     {id: 'mail', label: '메일'}, {id: 'notifications', label: '알림'}, {id: 'mytodo', label: '개인 ToDo'}, {id: 'board', label: '보드'}, {id: 'resource', label: '자원 예약'}, {id: 'gcal', label: '구글 캘린더'},
-    {id: 'gsync', label: '구글 연동'}, {id: 'docs', label: '결재문서 찾기'}, {id: 'people', label: '사람·조직'}, {id: 'overview', label: '현황 차트'}, {id: 'policy', label: '정책 동향'},
+    {id: 'gsync', label: '구글 연동'}, {id: 'docs', label: '결재문서 찾기'}, {id: 'people', label: '사람·조직'}, {id: 'overview', label: '현황 차트'},
   ];
   // 메뉴에 따로 두지 않고 상위 화면 안의 탭으로 들어가는 화면(기능과 화면 id는 그대로, 메뉴만 합침). 옛 주소(gw-view)·비서 open_view도 이 표로 새 메뉴 안에서 열린다.
-  const VIEW_PARENT = {mail: 'approval', notifications: 'approval', mytodo: 'today', board: 'today', resource: 'calendar', gcal: 'calendar', gsync: 'settings', docs: 'search', people: 'search', overview: 'report', policy: 'report'};
+  const VIEW_PARENT = {mail: 'approval', notifications: 'approval', mytodo: 'today', board: 'today', resource: 'calendar', gcal: 'calendar', gsync: 'settings', docs: 'search', people: 'search', overview: 'report'};
   // 시작 화면: 이 페이지에서 처음 열 때만 적용한다(이미 열어 쓰던 화면은 그대로). 고른 화면이 없어졌거나 막혔으면 홈.
   function startViewPick() {
     let v = S.settings.startView; if (v === 'last') v = store.get('lastView', 'home');
@@ -77,7 +79,7 @@
     if (p === 'calendar') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="일정 및 예약">${tabOf(['calendar', 'gcal'], '달력')}${allowed('resource') ? tab('resource', '자원 예약') : ''}</div>${allowed('googleCalendar') && ['calendar', 'gcal'].includes(S.view) ? `<div class="seg" role="group" aria-label="달력 출처">${[['calendar', '그룹웨어'], ['gcal', '구글 캘린더']].map(([id, n]) => `<button class="${S.view === id ? 'on' : ''}" aria-pressed="${S.view === id}" data-act="view" data-v="${id}">${n}</button>`).join('')}</div>` : ''}</div>`;
     if (p === 'approval') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="결재 메일 알림">${tab('approval', '결재·문서유통')}${tab('mail', '메일')}${tab('notifications', '알림')}</div></div>`;
     if (p === 'search') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="찾는 자료">${tab('search', '통합검색')}${tab('docs', '결재문서 (기안·접수·발송)')}${tab('people', '사람·조직')}</div></div>`;
-    if (p === 'report') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="보고 및 현황">${tab('report', '보고서')}${tab('overview', '현황 차트')}${tab('policy', '정책 동향')}</div></div>`;
+    if (p === 'report') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="보고 및 현황">${tab('report', '보고서')}${tab('overview', '현황 차트')}</div></div>`;
     if (p === 'settings' && allowed('googleCalendar')) return `<div class="vtabs"><div class="seg" role="tablist" aria-label="설정 구분">${tab('settings', '설정')}${tab('gsync', '구글 연동')}</div></div>`;
     return '';
   }
@@ -237,6 +239,7 @@
       })() : null,
       attendance: S.a ? {n: byArea('근태'), cls: byArea('근태') ? 'mine' : '', tip: '지문 확인 ' + byArea('근태') + '건'} : null,
       calendar: S.a ? (() => { const n = mine.filter(x => x.deadline && x.deadline.dday >= 0 && x.deadline.dday <= 7).length; return {n, cls: n ? 'mine' : '', tip: '7일 안 기한 ' + n + '건'}; })() : null,
+      policy: typeof policyNavCount === 'function' ? policyNavCount() : null, // v1.115: 받아 둔 자료로만 센다(메뉴를 그리려고 바깥에 호출하지 않는다)
     };
     // 읽히는 이름은 보이는 메뉴 이름으로 시작한다(WCAG 2.5.3). 숫자 뜻은 뒤에 붙인다.
     // 결재·메일 펼침 목록의 한 줄: 건수는 있으면(0 포함) 오른쪽에, 읽지 못했으면 '?'로 보인다(null이면 건수 없는 줄).
@@ -253,7 +256,7 @@
     const topViews = VIEWS.filter(v => !VIEW_PARENT[v.id] && v.id !== 'settings');
     const settingsView = VIEWS.find(v => v.id === 'settings');
     // 메뉴 묶음: 매일 보는 것 → 처리하는 업무 → 찾아보는 자료 → 사람. 어디에도 없는 화면은 마지막 묶음에 붙는다.
-    const NAV_GROUPS = [['', ['home']], ['핵심', ['today', 'calendar', 'attendance', 'budget']], ['문서·소통', ['approval', 'search', 'report']]];
+    const NAV_GROUPS = [['', ['home']], ['핵심', ['today', 'calendar', 'attendance', 'budget']], ['문서·소통', ['approval', 'search', 'report', 'policy']]];
     const grouped = new Set(NAV_GROUPS.flatMap(g => g[1]));
     const navGroups = NAV_GROUPS.map(([label, ids], gi) => {
       const vs = topViews.filter(v => ids.includes(v.id) || (gi === NAV_GROUPS.length - 1 && !grouped.has(v.id)));
