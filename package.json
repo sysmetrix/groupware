@@ -1,6 +1,6 @@
 {
   "name": "groupware-assistant",
-  "version": "1.110.4",
+  "version": "1.110.5",
   "private": true,
   "type": "module",
   "description": "GW 비서: 더존 Amaranth 10 그룹웨어 위에서 도는 브라우저 업무 비서",

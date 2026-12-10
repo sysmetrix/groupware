@@ -30,12 +30,31 @@
     }
     return null;
   }
-  async function autoFillMail(templateType, custom = null) {
+  // 'ai'는 메일 본문을 읽어 맞춤 초안을 쓴다. AI를 쓸 수 없으면(한도·오류·전송 거절·미연결) 간결한 기본 문안으로 이어서 넣는다.
+  async function autoFillMail(templateType, custom = null, anchor = null) {
     if (S.pane.fillBusy) return false;
     S.pane.fillBusy = true;
-    try { return await autoFillMailRun(templateType, custom); } finally { S.pane.fillBusy = false; }
+    try {
+      let note = '';
+      if (templateType === 'ai') {
+        const m = paneMailRef();
+        const plainNote = why => `${why} 간결한 기본 문안을 넣었습니다. 괄호 안내를 지우고 내용을 적어 주세요.`;
+        if (!m && isMailCompose(S.pane.url)) {
+          // 목록에서 고른 메일이 없는 직접 열린 답장 화면: 원문을 읽을 수 없으니 답장 제목만 보고 기본 문안을 넣는다.
+          const subj = (() => { try { return [...($('#frame iframe')?.contentDocument?.querySelectorAll('input[type=text],input:not([type])') || [])].map(i => i.value || '').find(v => /^\s*(re|fw|fwd)\s*:/i.test(v)) || ''; } catch { return ''; } })().replace(/^\s*((re|fw|fwd|전달|회신|답장)\s*:\s*)+/i, '').trim();
+          templateType = 'custom'; custom = R.cuPlainReply({subject: subj}); note = plainNote('원본 메일을 읽지 못해');
+        } else if (!m) { toast('답장할 메일을 먼저 고르세요. 메일 목록에서 메일을 누른 뒤 초안 버튼을 누르면 됩니다.'); return false; }
+        else {
+          toast('메일을 읽고 답장 초안을 쓰는 중입니다…');
+          const x = {ref: {box: m.box, uid: m.uid}, title: m.subject || ''};
+          const d = typeof cuMailDraftFor === 'function' ? await cuMailDraftFor(x, {anchor}) : {lines: R.cuPlainReply({subject: x.title}), note: plainNote('AI를 쓸 수 없어')};
+          templateType = 'custom'; custom = d.lines; note = d.note;
+        }
+      }
+      return await autoFillMailRun(templateType, custom, note);
+    } finally { S.pane.fillBusy = false; }
   }
-  async function autoFillMailRun(templateType, custom = null) {
+  async function autoFillMailRun(templateType, custom = null, note = '') {
     // 메일 읽기 화면이나 빈 처리 창에서 눌러도, 고른 메일의 답장 화면을 처리 창에 먼저 연다.
     if (!isMailCompose(S.pane.url)) {
       const m = paneMailRef();
@@ -50,38 +69,28 @@
     const d = f?.contentDocument;
     if (!ready || !d) { toast('메일 편집기가 아직 준비되지 않았습니다. 답장 화면이 다 뜬 뒤 회신문 버튼을 다시 누르세요.'); return false; }
 
-    const item = paneMailRef();
-    const typedSubject = (() => { try { return [...d.querySelectorAll('input[type=text],input:not([type])')].map(i => i.value || '').find(v => /^\s*(re|fw|fwd)\s*:/i.test(v)) || ''; } catch { return ''; } })();
-    const originTitle = ((item && (item.subject || item.title)) || typedSubject || '').replace(/^\s*((re|fw|fwd|전달|회신|답장)\s*:\s*)+/i, '').trim();
     const myName = (S.raw && S.raw.principal && S.raw.principal.name) || '';
     const myDept = (S.raw && S.raw.principal && S.raw.principal.deptName) || '';
-    const myDuty = (S.raw && S.raw.principal && (S.raw.principal.duty || S.raw.principal.position)) || '';
-    const me = [myDept, myName, myDuty].filter(Boolean).join(' ') || '담당자';
     // 인사말은 직위 없이 두 줄: '안녕하세요.' / '전략경영실 홍길동입니다.'
     const greetMe = [myDept, myName].filter(Boolean).join(' ') || '담당자';
     const hasAttach = (() => { try { const fd = f.contentDocument; return !!(fd && fd.querySelector('[class*=attach] li, [class*=file] li, .fileName, .file-name')); } catch { return false; } })();
     if ((() => { let hit = false; const look = doc => { if (!doc || hit) return; if (doc.querySelector('[data-bwyfgw-tpl]')) { hit = true; return; } for (const i of doc.querySelectorAll('iframe')) { try { look(i.contentDocument); } catch {} } }; look(d); return hit; })()) { if (!confirm('이미 넣은 회신 문구가 있습니다. 새 문구로 바꿀까요?')) return; }
-    const todayStr = R.kstNow(new Date()).date;
-
+    // 고정 문안도 받는 사람이 이미 아는 정보(메일 제목·날짜·제출자)를 되풀이하지 않는다. 필요한 내용만 바로 쓴다.
     let bodyText = '';
     if (templateType === 'confirm') {
       bodyText = `<p>안녕하세요.</p>
 <p>${esc(greetMe)}입니다.</p>
 <p><br></p>
-<p>보내주신 <b>“${esc(originTitle)}”</b> 건과 관련하여 담당 사항에 대한 확인 및 검토를 완료하였음을 회신드립니다.</p>
-<p>&nbsp; 1. 확인 일자: ${esc(todayStr)}</p>
-<p>&nbsp; 2. 확인 결과: (확인한 내용을 적으세요)</p>
+<p>보내주신 메일 확인했습니다.</p>
+<p>(확인한 내용을 적으세요)</p>
 <p><br></p>
 <p>감사합니다.</p><p><br></p>`;
     } else if (templateType === 'submit') {
       bodyText = `<p>안녕하세요.</p>
 <p>${esc(greetMe)}입니다.</p>
 <p><br></p>
-<p>요청하신 <b>“${esc(originTitle)}”</b> 관련 자료를 아래와 같이 작성하여 제출합니다.</p>
-<p>&nbsp; 1. 제출 건명: ${esc(originTitle)}</p>
-<p>&nbsp; 2. 제출 일자: ${esc(todayStr)}</p>
-<p>&nbsp; 3. 제출자: ${esc(me)}</p>
-<p>&nbsp; 4. 비고: ${hasAttach ? '세부 사항은 첨부파일을 참조하여 주시기 바랍니다.' : '(첨부파일을 붙이거나 내용을 적으세요)'}</p>
+<p>요청하신 자료를 보내드립니다.</p>
+<p>${hasAttach ? '첨부파일을 확인해 주시기 바랍니다.' : '(첨부파일을 붙이거나 내용을 적으세요)'}</p>
 <p><br></p>
 <p>감사합니다.</p><p><br></p>`;
     } else if (templateType === 'custom' && Array.isArray(custom) && custom.length) {
@@ -96,11 +105,13 @@ ${custom.slice(0, 12).map(l => `<p>${esc(String(l).slice(0, 400))}</p>`).join('\
       bodyText = `<p>안녕하세요.</p>
 <p>${esc(greetMe)}입니다.</p>
 <p><br></p>
-<p>보내주신 <b>“${esc(originTitle)}”</b> 건과 관련하여, 부서 내 추가 검토 및 자료 취합 일정으로 인하여 부득이하게 제출 기한의 조정을 요청드리고자 합니다.</p>
+<p>부서 내 추가 검토와 자료 취합에 시간이 필요해 제출 기한 조정을 요청드립니다.</p>
 <p>&nbsp; - 기존 기한: (공지된 기한)</p>
 <p>&nbsp; - 요청 기한: (요청할 기한)</p>
 <p><br></p>
-<p>일정에 차질을 드려 양해 부탁드리며, 신속히 검토하여 제출하도록 하겠습니다. 감사합니다.</p><p><br></p>`;
+<p>일정에 차질을 드려 죄송합니다. 신속히 검토하여 제출하겠습니다.</p>
+<p><br></p>
+<p>감사합니다.</p><p><br></p>`;
     }
 
     const put = () => {
@@ -118,7 +129,7 @@ ${custom.slice(0, 12).map(l => `<p>${esc(String(l).slice(0, 400))}</p>`).join('\
     if (injected) { await new Promise(r => setTimeout(r, 900)); if (S.pane.url !== url) return false; if (!has()) injected = put() && has(); }
     if (injected && typeof markPaneDirty === 'function') { const pf = $('#frame iframe'); if (pf) markPaneDirty(pf); clearDirtyWhenGone(doc => !!mailEditorBody(doc)); }
     const sec = injected && typeof secureMailOn === 'function' && secureMailOn() ? SECURE_NOTE : '';
-    if (injected && templateType === 'custom') toast('초안을 본문 맨 위에 넣었습니다. 사실관계와 (확인 필요) 칸을 확인한 뒤 직접 보내세요.' + sec);
+    if (injected && templateType === 'custom') toast((note || '초안을 본문 맨 위에 넣었습니다. 사실관계와 (확인 필요) 칸을 확인한 뒤 직접 보내세요.') + sec);
     else if (injected) toast(`회신 문구를 본문 맨 위에 넣었습니다. 괄호 칸을 채우고${templateType === 'submit' && !hasAttach ? ' 첨부파일을 붙인 뒤' : ''} 직접 보내세요.` + sec);
     else toast('메일 편집기를 찾지 못했습니다. 답장 화면이 다 뜬 뒤 회신문 버튼을 다시 누르세요.');
     return injected;
@@ -148,7 +159,7 @@ ${custom.slice(0, 12).map(l => `<p>${esc(String(l).slice(0, 400))}</p>`).join('\
       // 답장 쓰기 화면이면 바로 넣고, 읽기 화면이면 고른 메일의 답장 화면을 이 창에 연 뒤 넣는다.
       const compose = isMailCompose(u);
       if (compose ? /mailKind=(plain|fw|fwd)(&|$)/.test(u) : !paneMailRef()) return ''; // 새 메일·전달에는 "보내주신 … 건" 회신문이 맞지 않는다
-      return `<div class="autofill-bar"><span class="lbl">${ic('star')} ${compose ? '회신 자동 기입:' : '답장 화면을 열고 회신문 넣기:'}</span><button class="btn sm" data-act="autoFillMail" data-v="confirm">${ic('mail')}확인 회신문</button><button class="btn sm" data-act="autoFillMail" data-v="submit">${ic('mail')}자료 제출 회신문</button><button class="btn sm" data-act="autoFillMail" data-v="extend">${ic('mail')}기한 연장 요청</button></div>`;
+      return `<div class="autofill-bar"><span class="lbl">${ic('star')} ${compose ? '회신 자동 기입:' : '답장 화면을 열고 회신문 넣기:'}</span><button class="btn sm primary" data-act="autoFillMail" data-v="ai" title="메일 본문을 읽어 맞춤 초안을 씁니다. AI를 쓸 수 없으면 간결한 기본 문안을 넣습니다">${ic('mail')}답장 초안 쓰기</button><button class="btn sm" data-act="autoFillMail" data-v="confirm">${ic('mail')}확인 회신문</button><button class="btn sm" data-act="autoFillMail" data-v="submit">${ic('mail')}자료 제출 회신문</button><button class="btn sm" data-act="autoFillMail" data-v="extend">${ic('mail')}기한 연장 요청</button></div>`;
     }
     if (isDraft) {
       return `<div class="autofill-bar"><span class="lbl">${ic('star')} 새로 쓰기 (내 결재문서 패턴):</span><button class="btn sm primary" data-act="quickDraft" data-t="result">${ic('doc')}결과보고(계획서 선택)</button><button class="btn sm" data-act="quickDraft" data-t="plan">${ic('doc')}계획서</button><button class="btn sm" data-act="quickDraft" data-t="goods">${ic('doc')}물품구입</button></div>`;

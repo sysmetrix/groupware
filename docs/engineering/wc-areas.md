@@ -12,10 +12,10 @@
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |  |
 | **attendance** | 35 | 4 |  | 3 | · |  | 4 | 6 |  | 2 |  |  |  |
 | **budget** | 31 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
-| **work** | 49 | 2 | 5 | 4 | 1 |  | · | 6 | 1 |  |  |  |  |
+| **work** | 50 | 2 | 5 | 4 | 1 |  | · | 6 | 1 | 1 |  |  |  |
 | **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |  |  |
-| **chat** | 42 | 5 | 12 | 9 | 4 | 4 | 19 | 7 | 3 | · | 1 |  |  |
+| **chat** | 43 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 1 |  |  |
 | **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  |  |
 | **policy** | 15 | 2 | 1 |  |  |  |  |  |  |  |  | · | 1 |
 | **outlook** | 7 | 2 |  |  |  |  |  |  |  |  |  | 1 | · |
@@ -24,7 +24,7 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 525: 다른 영역 269, 같은 영역 다른 파일 203, 같은 파일 32, 조각 밖 21.
+전체 537: 다른 영역 277, 같은 영역 다른 파일 206, 같은 파일 33, 조각 밖 21.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
@@ -34,10 +34,10 @@
 | schedule | 5 | 5 | 0 | 0 | 0 |
 | attendance | 33 | 14 | 18 | 0 | 1 |
 | budget | 44 | 28 | 15 | 1 | 0 |
-| work | 24 | 9 | 5 | 5 | 5 |
+| work | 31 | 16 | 5 | 5 | 5 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
-| chat | 140 | 53 | 73 | 14 | 0 |
+| chat | 145 | 54 | 76 | 15 | 0 |
 | settings | 31 | 25 | 3 | 1 | 2 |
 | policy | 20 | 6 | 13 | 0 | 1 |
 | outlook | 3 | 2 | 0 | 0 | 1 |
@@ -94,7 +94,7 @@
 | `govPurge` | safety/governance.js | core/lifecycle.js, core/storage.js |
 | `openDataCenter` | safety/governance.js | core/overlays.js |
 | `openDiag` | safety/governance.js | core/overlays.js |
-| `POLICY` | safety/governance.js | core/lifecycle.js |
+| `POLICY` | safety/governance.js | core/lifecycle.js, core/views.js |
 | `recAbort` | safety/recorder.js | core/events.js, core/timers-keys.js |
 | `showNoticeIfNeeded` | safety/governance.js | core/lifecycle.js |
 | `updateStop` | safety/governance.js | core/lifecycle.js |
@@ -326,7 +326,6 @@
 | `bmName` | budget/budget-home.js | home |
 | `bpChange` | budget/plan.js | todo |
 | `bpEnsurePinnedRows` | budget/plan.js | todo |
-| `bpForecastFor` | budget/plan.js | chat |
 | `bpRows` | budget/plan.js | todo |
 | `budgetForgetTable` | budget/budget-home.js | settings |
 | `budgetQuery` | budget/budget.js | core |
@@ -448,7 +447,7 @@
 
 ### chat: 비서 대화·AI: 대화 화면, 엔진, 도구, 이해 기능, AI 지시창
 
-공개 이름 37개.
+공개 이름 38개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -476,6 +475,7 @@
 | `chatSend` | chat/engine.js | core, home, settings |
 | `chatState` | chat/engine.js | home, settings |
 | `chatView` | chat/ui.js | home |
+| `cuMailDraftFor` | chat/understand.js | work |
 | `cuRiskItemsCached` | chat/quality.js | home |
 | `executeCommandWorkflow` | chat/command-console.js | core |
 | `extInfo` | chat/ai.js | safety, schedule, settings |
