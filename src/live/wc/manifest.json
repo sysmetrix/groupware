@@ -94,6 +94,7 @@
     "policy/youth.js",
     "policy/modes.js",
     "policy/board.js",
+    "policy/dash.js",
     "policy/pop.js",
     "policy/sync.js",
     "policy/connect.js",

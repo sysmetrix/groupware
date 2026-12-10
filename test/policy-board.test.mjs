@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {POLICY_MODES, policyModeOk, policyModeNorm, policyBoard, policyAllFeed} from '../src/live/policy-model.mjs';
+import {policyBoard, policyAllFeed} from '../src/live/policy-model.mjs';
 
 // 아래 자료는 모두 지어낸 것이다.
 const T = '20261210';
@@ -17,12 +17,6 @@ const base = () => ({
   facility: [{name: '재단센터', ours: true, type: '수련관', cap: 300, url: 'https://www.bwyf.or.kr/a', act: {grade: '우수'}}, {name: '다른센터', ours: false, type: '문화의집', cap: 100, url: '', act: null}],
   cert: [row('c1', '인증 가', '20261125', {org: '재단센터', price: 0}), row('c2', '인증 나', '20261105', {org: '재단센터', price: 10000})],
   statN: 111, miss: {},
-});
-
-test('모드는 네 개: 한눈에·자료·재단·지역·보고서·근거, 예전 trend 는 한눈에로', () => {
-  assert.deepEqual(POLICY_MODES.map(m => m[0]), ['brief', 'library', 'local', 'report']);
-  assert.deepEqual(['brief', 'library', 'trend', 'x', undefined].map(policyModeOk), [true, true, false, false, false]);
-  assert.deepEqual(['trend', 'brief', 'report', 'zzz', '', null].map(policyModeNorm), ['brief', 'brief', 'report', 'brief', 'brief', 'brief']);
 });
 
 test('현황판: 중요한 순서의 묶음과 줄, 줄마다 건수·최근·한 줄 요약·미리보기', () => {

@@ -14,20 +14,23 @@
   const mode = async id => { $(`[data-act="polMode"][data-v="${id}"]`).click(); await tick(); };
   (await waitFor('nav a[data-v="policy"]')).click();
   await waitFor('#pol-brief .pol-board');
-  await waitFor('#pol-s-read .pol-narr li');
+  await waitFor('#pol-brief .pol-kpis .pol-kpi');
   await tick(150);
 
   // ---- 머리줄 ----
   check('왼쪽 메뉴에서 열린 정책 동향: 제목·선택 주제·메뉴 표시', $('#main h1').textContent === '정책 동향' && $('#main .pgh .sub').textContent === '청소년' && $('nav a[data-v="policy"]').getAttribute('aria-current') === 'page' && !$('#main [role="tab"][data-v="policy"]'));
   check('왼쪽 메뉴 숫자: 7일 안 마감 입법예고', /^\d+$/.test(($('nav a[data-v="policy"] .n') || {}).textContent || ''));
-  check('보기 방식 네 모드(한눈에가 먼저)', all('.pol-modes [role="tab"]').map(b => b.textContent.replace(/\d+$/, '')).join(',') === '한눈에,자료,재단·지역,보고서·근거' && $('.pol-modes [aria-selected="true"]').dataset.v === 'brief');
+  check('보기 방식 다섯 모드(대시보드가 먼저)', all('.pol-modes [role="tab"]').map(b => b.textContent.replace(/\d+$/, '')).join(',') === '대시보드,추이,자료,재단·지역,보고서·근거' && $('.pol-modes [aria-selected="true"]').dataset.v === 'brief');
   $('[data-act="polTopic"][data-v="young"]').click(); await tick();
   check('마지막 본 주제를 기억', JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /policyView$/.test(k)) || 'x') || '{}').topic === 'young');
   $('[data-act="polTopic"][data-v="youth"]').click(); await tick();
 
-  // ---- 한눈에: 바로가기·결론·현황판 ----
-  check('한눈에: 바로가기 줄과 일곱 구역(결론·현황판·새 자료·해석·주제 비교·추이·인구)', all('#pol-brief .pol-idx [data-act="polJump"]').map(b => b.textContent).join(',') === '결론,현황판,새 자료,해석,주제 비교,추이,인구' && ['lead', 'board', 'new', 'read', 'cmp', 'trend', 'pop'].every(id => !!$('#pol-s-' + id)));
-  check('한눈에: 한 줄 결론과 핵심 카드', /^‘청소년’: /.test(($('#pol-s-lead .pol-lead') || {}).textContent || '') && all('#pol-s-lead .pol-hi-c').length >= 3);
+  // ---- 대시보드: 줄글 없이 숫자·그림 ----
+  const kp = all('#pol-brief .pol-kpis .pol-kpi');
+  check('대시보드: 지표 카드(큰 숫자·보조 한 줄)가 눌러서 갈 수 있게 보임', kp.length >= 6 && kp.every(k => k.querySelector('.pol-kpi-v') && k.querySelector('.pol-kpi-s') && k.dataset.act === 'polNarrGo') && /^‘청소년’: /.test(($('#pol-brief .pol-lead') || {}).textContent || ''), 'dbg ' + kp.length);
+  check('대시보드: 카드 안의 작은 그림(막대·띠·선)', !!$('#pol-brief .pol-kpi .pol-mb') && !!$('#pol-brief .pol-kpi .pol-duebar') && !!$('#pol-brief .pol-kpi .pol-stk') && !!$('#pol-brief .pol-kpi .pol-line'));
+  check('대시보드에는 줄글 해석이 없음(보고서·근거 탭으로 옮김)', !$('#pol-brief .pol-narr') && !$('#pol-brief .pol-idx') && !/이렇게 읽습니다/.test($('#pol-brief').textContent));
+  check('대시보드: 달별 막대·마감 띠·처리 도넛·주제별 막대', all('#pol-brief [data-act="polMon"]').length === 12 && !$('#pol-brief table.pol-chart-t, #pol-brief details') && all('#pol-brief .pol-duebar.big i').length >= 1 && all('#pol-brief svg circle.pol-dn').length >= 2 && !!$('#pol-brief [data-act="polSt"]') && all('#pol-brief .pol-tb li').length === 6);
   const gl = all('#pol-brief .pol-board tbody .pol-bg').map(x => x.textContent);
   check('현황판: 중요한 순서의 여섯 묶음', gl.join(',') === '지금 확인,국회,법령·제도,지원·정부,현장(부천시),조사·통계');
   check('현황판: 줄마다 건수·가장 최근·한눈에 요약', all('#pol-brief .pol-board .pol-br').length === 14 && all('#pol-brief .pol-board .pol-br').every(r => r.querySelector('.pol-bnum') && r.querySelector('.pol-bd') && r.querySelector('.pol-bg2')) && /7일 안 마감/.test($('#pol-brief .pol-board .pol-br.hot').textContent));
@@ -36,13 +39,14 @@
   check('현황판: 법률안 줄을 누르면 이동 없이 그 자리에서 3건 펼침', all('#pol-brief .pol-bpre').length === 2 && $('#pol-brief [data-act="polBoardOpen"][data-v="bill"]').getAttribute('aria-expanded') === 'true' && $('.pol-modes [aria-selected="true"]').dataset.v === 'brief');
   $('#pol-brief [data-act="polBoardOpen"][data-v="bill"]').click(); await tick();
   check('현황판: 다시 누르면 접힘', all('#pol-brief .pol-bpre').length === 1);
-  check('바로가기: 추이 구역으로 이동', (() => { $('#pol-brief .pol-idx [data-v="pol-s-trend"]').click(); return !!$('#pol-s-trend table, #pol-s-trend svg'); })());
-  check('한눈에: 새 자료·해석 문장 판단 기준', /지난 방문 이후 새 자료/.test($('#pol-s-new').parentElement.textContent) && all('#pol-s-read .pol-narr li').length >= 5 && /기준: /.test($('#pol-s-read').textContent));
+  check('대시보드: 지난 방문 이후 새 자료 카드', /지난 방문 이후 새 자료/.test($('#pol-brief').textContent));
+  $('#pol-brief .pol-kpi[data-v^="trend"]').click(); await tick();
+  check('지표 카드를 누르면 추이 탭으로', $('.pol-modes [aria-selected="true"]').dataset.v === 'trend' && !!$('#pol-trend table.pol-matrix'));
 
-  // ---- 추이(한눈에 안) ----
-  const mrows = all('#pol-brief table.pol-matrix tbody tr');
-  check('주제 비교표(주제별 12개월 막대·흐름·입법예고)', mrows.length === 6 && mrows.every(r => r.querySelector('svg.pol-spark')) && /늘어남|보통|줄어듦/.test(mrows[0].textContent) && /읽는 법/.test($('#pol-s-cmp').textContent));
-  check('추이: 달별 막대·처리 현황·주간 정부 발표·마감 분포', all('#pol-s-trend [data-act="polMon"]').length === 12 && !!$('#pol-s-trend [data-act="polSt"]') && !!$('#pol-s-trend .pol-wks') && all('#pol-s-trend .pol-due-c').length === 4);
+  // ---- 추이 탭 ----
+  const mrows = all('#pol-trend table.pol-matrix tbody tr');
+  check('주제 비교표(주제별 12개월 막대·흐름·입법예고)', mrows.length === 6 && mrows.every(r => r.querySelector('svg.pol-spark')) && /늘어남|보통|줄어듦/.test(mrows[0].textContent) && /읽는 법/.test($('#pol-trend').textContent));
+  check('추이: 달별 막대·처리 현황·주간 정부 발표·마감 분포', all('#pol-trend [data-act="polMon"]').length === 12 && !!$('#pol-trend [data-act="polSt"]') && !!$('#pol-trend .pol-wks') && all('#pol-trend .pol-due-c').length === 4);
   const pc = $('#pol-s-pop .pol-popw');
   check('인구 추이: 그래프와 표가 접힘 없이 함께 보임(토글 아님)', !!pc && !!$('#pol-s-pop svg.pol-popsvg polyline') && !pc.closest('details') && !pc.parentElement.querySelector('details') && all('#pol-s-pop table.pol-popt tbody tr').length >= 20 && /▲|▼/.test(pc.textContent) && /최고/.test($('#pol-s-pop .pol-popsum').textContent));
   check('월별 표 머리: 전 달·전년 같은 달 대비와 다른 나이 무리', /달,청소년 인구\(명\),전 달 대비,증감률,전년 같은 달 대비,청년,전체/.test(all('#pol-s-pop table.pol-popt thead th').map(x => x.textContent).join(',')));
@@ -53,16 +57,19 @@
   $('#pol-s-pop [data-act="polPopUnit"][data-v="m"]').click(); await tick();
   $('#pol-s-pop [data-act="polPopAge"][data-v="youth"]').click(); await tick();
   check('월별로 되돌림(단위 선택 기억)', $('#pol-s-pop [data-act="polPopUnit"][data-v="m"]').getAttribute('aria-pressed') === 'true' && JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /policyView$/.test(k)) || 'x') || '{}').popu === 'm');
-  all('#pol-brief table.pol-matrix tbody tr')[1].querySelector('[data-act="polTopic"]').click(); await tick();
-  check('주제 비교표에서 다른 주제로 바꿈', $('#main .pgh .sub').textContent === '청년' && $('#pol-brief table.pol-matrix tbody tr.on').textContent.startsWith('청년'));
+  all('#pol-trend table.pol-matrix tbody tr')[1].querySelector('[data-act="polTopic"]').click(); await tick();
+  check('주제 비교표에서 다른 주제로 바꿈', $('#main .pgh .sub').textContent === '청년' && $('#pol-trend table.pol-matrix tbody tr.on').textContent.startsWith('청년'));
   $('[data-act="polTopic"][data-v="youth"]').click(); await tick();
-  $('#pol-brief .pol-narr [data-act="polNarrGo"][data-v^="library|notice"]').click(); await tick();
+  $('#pol-trend [data-act="polTopic"][data-v="youth"]').click(); await tick();
+  await mode('report');
+  check('보고서·근거: 해석 문장(판단 기준 포함)이 이 탭에 있음', all('#pol-report .pol-narr li').length >= 5 && /기준: /.test($('#pol-report .pol-narr').textContent));
+  $('#pol-report .pol-narr [data-act="polNarrGo"][data-v^="library|notice"]').click(); await tick();
   check('해석 문장의 [보기]로 자료 입법예고 탭', $('.pol-modes [aria-selected="true"]').dataset.v === 'library' && $('#pol-list [role="tab"][aria-selected="true"]').dataset.v === 'notice' && all('#polListBody .pol-row').length > 0);
   await mode('brief');
   $('#pol-brief .pol-board [data-act="polNarrGo"][data-v="library|law"]').click(); await tick();
   check('현황판 [전체]로 자료 법령 탭', $('#pol-list [role="tab"][aria-selected="true"]').dataset.v === 'law' && all('#polListBody .pol-row').length > 0);
   await mode('brief');
-  $('#pol-s-trend [data-act="polMon"]').click(); await tick();
+  $('#pol-brief [data-act="polMon"]').click(); await tick();
   check('달별 막대를 누르면 자료의 그 달 법률안만 거름', $('.pol-modes [aria-selected="true"]').dataset.v === 'library' && $('#pol-list [role="tab"][aria-selected="true"]').dataset.v === 'bill' && !!$('#pol-list [data-act="polMonClear"]'));
   $('#pol-list [data-act="polMonClear"]').click(); await tick();
 
