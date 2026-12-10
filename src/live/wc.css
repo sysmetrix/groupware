@@ -2850,3 +2850,16 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .pol-fdet .acts{position:relative;align-items:center}.wc .pol-fdet .pol-pin{position:static;transform:none}
 @container (max-width:760px){.wc .pol-frow{grid-template-columns:1fr auto;grid-template-areas:"d a" "t t" "s s"}.wc .pol-fdet{padding-left:12px}}
 @media (max-width:760px){.wc .pol-fdet{padding-left:12px}}
+/* v1.120 인구 추이: 월별·연도별 그래프와 표(policy/pop.js) */
+.wc .pol-popctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:2px 0 10px}
+.wc .pol-popsum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 6px;font-size:13px}
+.wc .pol-popk b{font-variant-numeric:tabular-nums;font-size:15px}
+.wc .pol-popk .up,.wc .pol-popt td.up{color:var(--accent-text,var(--accent))}.wc .pol-popk .down,.wc .pol-popt td.down{color:var(--md)}
+.wc .pol-popsvg{display:block;margin:2px 0 0}
+.wc .pol-axis{margin:2px 0 10px}
+.wc .pol-popw{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.wc .pol-popt{min-width:100%}.wc .pol-popt thead th{position:sticky;top:0;z-index:1}
+.wc .pol-popt tbody tr:nth-child(even){background:var(--soft)}
+.wc .pol-popt tbody th{min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wc .pol-popt td b{font-variant-numeric:tabular-nums}
+.wc .pol-popfoot{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:space-between;margin:8px 0 2px;font-size:12px}
