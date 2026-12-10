@@ -40,5 +40,5 @@
     return `<p class="muted pol-note">받아 둔 ${esc(polNum(all.length))}건을 한 목록으로 모았습니다${polFiltered('all') ? ` · ${esc(polNum(rows.length))}건 표시` : ''}. 종류를 고르지 않고 낱말로 바로 찾을 수 있고, 위 종류 탭을 누르면 그 종류만 봅니다.</p><ul class="pol-list">${li}</ul>${rows.length > shown.length ? `<div class="acts"><button class="btn sm ghost" data-act="polMore">더 보기 (${polNum(rows.length - shown.length)}건 남음)</button></div>` : ''}`;
   }
   HOME_ACTS.polBoardOpen = (el, v) => { const p = policyState(); if (!p.bopen) p.bopen = new Set(['notice']); if (p.bopen.has(v)) p.bopen.delete(v); else p.bopen.add(v); renderMain(); };
-  HOME_ACTS.polJump = (el, v) => { const e = root.getElementById(String(v || '')); if (e) { e.scrollIntoView({block: 'start', behavior: 'smooth'}); const h = e.querySelector('h3'); if (h) h.focus({preventScroll: true}); } };
+  const polJumpTo = id => { const e = root.getElementById(String(id || '')); if (e) { e.scrollIntoView({block: 'start', behavior: 'smooth'}); const h = e.querySelector('h3'); if (h) h.focus({preventScroll: true}); } };
   HOME_ACTS.polSort = (el, v) => { const p = policyState(); p.sort = ['new', 'old', 'name'].includes(v) ? v : 'new'; p.more = 20; renderMain(); };

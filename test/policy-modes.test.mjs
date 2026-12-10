@@ -65,7 +65,7 @@ test('해석 문장: 기준을 밝히고, 받지 못한 자료는 문장을 만�
   assert.match(by.pop.text, /4명\(4\.0%\) 줄었습니다/); assert.equal(by.pop.tone, 'down');
   assert.match(by.facility.text, /재단 운영이 5곳.*모두 우수\(2025년\)/); assert.match(by.cert.text, /15개.*2026-11-25/);
   assert.deepEqual(by.notice.go, {mode: 'library', tab: 'notice'});
-  assert.deepEqual([by.bill.go, by.status.go, by.pop.go], [{mode: 'brief', at: 'trend'}, {mode: 'brief', at: 'trend'}, {mode: 'brief', at: 'pop'}]);
+  assert.deepEqual([by.bill.go, by.status.go, by.pop.go], [{mode: 'trend'}, {mode: 'trend'}, {mode: 'trend', at: 'pop'}]);
   assert.deepEqual(policyNarrative({label: '청소년', t8: T}), []);
   assert.deepEqual(policyNarrative({label: '청소년'}), []);
   assert.match(policyNarrative({label: '청소년', t8: T, trend: policyTopicTrend(flat(), YM)})[0].text, /큰 변화는 없습니다\(기준: 늘어남은 1\.5배 이상/);
