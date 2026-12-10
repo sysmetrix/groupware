@@ -6,13 +6,13 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 8 | 26 | 12 | 3 | 8 | 37 | 6 | 11 | 13 | 15 | 1 |  |
+| **core** | · | 8 | 27 | 12 | 3 | 8 | 38 | 6 | 11 | 13 | 15 | 1 |  |
 | **home** | 37 | · | 12 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 41 | 6 | · |  |  | 3 | 9 | 2 |  |  |  | 1 |  |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |  |
 | **attendance** | 35 | 4 |  | 3 | · |  | 4 | 6 |  | 2 |  |  |  |
 | **budget** | 31 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
-| **work** | 50 | 2 | 5 | 4 | 1 |  | · | 6 | 1 | 1 |  |  |  |
+| **work** | 50 | 2 | 9 | 4 | 1 |  | · | 6 | 1 | 1 |  |  |  |
 | **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |  |  |
 | **chat** | 43 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 1 |  |  |
@@ -24,17 +24,17 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 537: 다른 영역 277, 같은 영역 다른 파일 206, 같은 파일 33, 조각 밖 21.
+전체 542: 다른 영역 282, 같은 영역 다른 파일 206, 같은 파일 33, 조각 밖 21.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 67 | 40 | 18 | 2 | 7 |
+| core | 69 | 42 | 18 | 2 | 7 |
 | home | 48 | 39 | 5 | 2 | 2 |
 | todo | 78 | 28 | 46 | 3 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
 | attendance | 33 | 14 | 18 | 0 | 1 |
 | budget | 44 | 28 | 15 | 1 | 0 |
-| work | 31 | 16 | 5 | 5 | 5 |
+| work | 34 | 19 | 5 | 5 | 5 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
 | chat | 145 | 54 | 76 | 15 | 0 |
@@ -42,7 +42,7 @@
 | policy | 20 | 6 | 13 | 0 | 1 |
 | outlook | 3 | 2 | 0 | 0 | 1 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (140)
+## 뼈대(core)가 기능 영역을 부르는 곳 (142)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -146,6 +146,7 @@
 | `todoInput` | todo/todo-handlers.js | core/events.js |
 | `todoKanbanDrop` | todo/todo-views.js | core/events.js |
 | `todoNavDue` | todo/editor.js | core/views.js |
+| `todoOpen` | todo/editor.js | core/overlays.js |
 | `todoSave` | todo/todo.js | core/events.js |
 | `todoWeeklyFor` | todo/editor.js | core/overlays.js |
 | `undo` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
@@ -162,6 +163,7 @@
 | `leavePane` | work/detail-pane.js | core/events.js, core/lifecycle.js, core/timers-keys.js, core/views.js |
 | `loadNotifications` | work/notifications-people.js | core/views.js |
 | `mailSnapshot` | work/approval-mail.js | core/views.js |
+| `mineFind` | work/search-board.js | core/overlays.js |
 | `notificationsBackground` | work/notifications-people.js | core/views.js |
 | `notificationsSearch` | work/notifications-people.js | core/timers-keys.js |
 | `NTF` | work/notifications-people.js | core/data.js, core/events.js, core/overlays.js, core/views.js |
@@ -242,7 +244,7 @@
 | `snooze` | todo/hide-snooze-undo.js | chat, core |
 | `startFocus` | todo/hide-snooze-undo.js | core |
 | `stopFocus` | todo/hide-snooze-undo.js | core, work |
-| `TD` | todo/todo.js | budget, chat, core, home |
+| `TD` | todo/todo.js | budget, chat, core, home, work |
 | `todoAddFrom` | todo/editor.js | chat |
 | `todoAfterRefresh` | todo/todo-handlers.js | core |
 | `todoBriefLines` | todo/editor.js | chat |
@@ -250,12 +252,12 @@
 | `todoCreate` | todo/todo.js | budget |
 | `todoEnter` | todo/todo-handlers.js | core |
 | `todoFind` | todo/todo.js | budget |
-| `todoGwOk` | todo/todo.js | chat, home, policy |
+| `todoGwOk` | todo/todo.js | chat, home, policy, work |
 | `todoInput` | todo/todo-handlers.js | core |
 | `todoKanbanDrop` | todo/todo-views.js | core |
-| `todoLoad` | todo/todo.js | budget, chat, home |
+| `todoLoad` | todo/todo.js | budget, chat, home, work |
 | `todoNavDue` | todo/editor.js | core |
-| `todoOpen` | todo/editor.js | budget, chat |
+| `todoOpen` | todo/editor.js | budget, chat, core, work |
 | `todoRefreshList` | todo/todo.js | home |
 | `todoRow` | todo/todo.js | home |
 | `todoSave` | todo/todo.js | budget, core |
@@ -340,7 +342,7 @@
 
 ### work: 결재·메일·문서: 목록, 처리 창, 메일 쓰기, 접수 준비, 통합검색, 알림·사람 찾기
 
-공개 이름 50개.
+공개 이름 51개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -364,6 +366,7 @@
 | `mailToDraft` | work/detail-pane.js | chat |
 | `markPaneDirty` | work/detail-pane.js | attendance, chat, drafting |
 | `marksRead` | work/detail-pane.js | chat, todo |
+| `mineFind` | work/search-board.js | core |
 | `notificationsBackground` | work/notifications-people.js | core |
 | `notificationsSearch` | work/notifications-people.js | core |
 | `NTF` | work/notifications-people.js | core |
@@ -538,7 +541,7 @@
 
 ## 화면 상태(S) 키의 주인
 
-`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 83개 가운데 여러 영역이 바꾸는 키 13개.
+`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 84개 가운데 여러 영역이 바꾸는 키 13개.
 
 | 키 | 주인 | 함께 바꾸는 영역 | 함께 바꾸는 이유 | 읽는 영역 수 |
 |---|---|---|---|---|
@@ -551,6 +554,7 @@
 | `S.apMore` | work |  |  | 3 |
 | `S.apPages` | work |  |  | 2 |
 | `S.apTab` | work |  |  | 3 |
+| `S.apStatus` | work |  |  | 1 |
 | `S.apTabPinned` | work |  |  | 2 |
 | `S.appsC` | schedule |  |  | 3 |
 | `S.att` | attendance |  |  | 2 |

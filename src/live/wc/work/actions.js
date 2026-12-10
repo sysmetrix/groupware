@@ -91,7 +91,9 @@
   HOME_ACTS.selMail = (el, v, e) => { if (!leavePane()) return; S.sel = {type: 'mail', box: el.dataset.box, uid: el.dataset.uid}; S.pane.url = ''; renderMain(); renderPane(); };
   HOME_ACTS.selMailSearch = (el, v, e) => { if (!leavePane()) return; const it = (S.mailSearch.res && S.mailSearch.res.groups.mail.items || []).find(x => x.uid === el.dataset.uid); if (it) { S.sel = {type: 'search', item: it}; S.pane.url = ''; renderPane(); } };
   HOME_ACTS.clearMailSearch = (el, v, e) => { S.mailSearch = {kw: '', res: null}; renderMain(); };
-  HOME_ACTS.stype = (el, v, e) => { S.search.types = S.search.types.includes(v) ? S.search.types.filter(t => t !== v) : [...S.search.types, v]; renderMain(); };
+  HOME_ACTS.stype = (el, v, e) => { if (v === 'mine') S.search.noMine = !S.search.noMine; else S.search.types = S.search.types.includes(v) ? S.search.types.filter(t => t !== v) : [...S.search.types, v]; renderMain(); };
+  HOME_ACTS.mineOpen = (el, v, e) => { if (!leavePane()) return; if (typeof todoOpen === 'function') todoOpen(el.dataset.id); };
+  HOME_ACTS.mineMore = (el, v, e) => { S.search.mineShow = (S.search.mineShow || 8) + 20; renderMain(); };
   HOME_ACTS.doSearch = (el, v, e) => { searchFromInputs(); };
   HOME_ACTS.searchMore = (el, v, e) => { searchMore(el.dataset.t); };
   HOME_ACTS.selSearch = (el, v, e) => { if (!leavePane()) return; const g = S.search.res && S.search.res.groups[el.dataset.t]; const it = g && g.items.find(x => (x.docId || x.uid || x.id || x.fileId) === el.dataset.id); if (it) { S.sel = {type: 'search', item: it}; S.pane.url = ''; S.pane.extract = null; renderMain(); renderPane(); } };
