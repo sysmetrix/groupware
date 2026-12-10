@@ -5,10 +5,10 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
   const POL_SOURCES = [
-    {id: 'dataGo', name: '공공데이터포털', need: '필수', gives: '법제처 현행 법령·자치법규, 행안부 1세 단위 주민등록 인구(청소년 9~24세·청년 19~34세), 정책브리핑 정책뉴스(정부 발표), 청소년정책연구원 조사 문항', icon: 'doc',
+    {id: 'dataGo', name: '공공데이터포털', need: '필수', gives: '법제처 현행 법령·자치법규·행정규칙·법령해석례, 행안부 1세 단위 주민등록 인구(청소년 9~24세·청년 19~34세, 행정동별), 정책브리핑 정책뉴스(정부 발표), 청소년정책연구원 조사 문항, 정부24 공공서비스와 복지로 복지서비스(지원 서비스)', icon: 'doc',
       steps: [
         {t: '공공데이터포털에 로그인합니다(네이버 간편 로그인 가능).', links: [['https://www.data.go.kr/', '공공데이터포털 열기']]},
-        {t: '네 자료에서 각각 [활용신청]을 누릅니다. 모두 바로 승인됩니다(앞의 둘은 필수, 뒤의 둘은 정부 발표·조사 문항 탭에 쓰입니다).', links: [['https://www.data.go.kr/data/15000115/openapi.do', '법제처 국가법령정보 공유서비스'], ['https://www.data.go.kr/data/15097972/fileData.do', '행안부 행정동 성별 연령별 인구수(오픈 API 탭)'], ['https://www.data.go.kr/data/15095335/openapi.do', '정책브리핑 정책뉴스'], ['https://www.data.go.kr/data/15154907/openapi.do', '청소년정책연구원 아동·청소년·청년 데이터 통합조회']]},
+        {t: '일곱 자료에서 각각 [활용신청]을 누릅니다. 모두 바로 승인됩니다(앞의 둘은 필수, 나머지는 정부 발표·조사 문항·지원 서비스 탭에 쓰입니다. 행정규칙·법령해석은 법제처 신청 하나로 함께 됩니다).', links: [['https://www.data.go.kr/data/15000115/openapi.do', '법제처 국가법령정보 공유서비스'], ['https://www.data.go.kr/data/15097972/fileData.do', '행안부 행정동 성별 연령별 인구수(오픈 API 탭)'], ['https://www.data.go.kr/data/15095335/openapi.do', '정책브리핑 정책뉴스'], ['https://www.data.go.kr/data/15154907/openapi.do', '청소년정책연구원 아동·청소년·청년 데이터 통합조회'], ['https://www.data.go.kr/data/15113968/openapi.do', '정부24 공공서비스(혜택)'], ['https://www.data.go.kr/data/15108347/openapi.do', '복지로 지자체복지서비스'], ['https://www.data.go.kr/data/15090532/openapi.do', '복지로 중앙부처복지서비스']]},
         {t: "마이페이지 > 활용신청 현황에서 '일반 인증키(Decoding)'를 복사해 아래 칸에 붙여 넣습니다.", links: [['https://www.data.go.kr/iim/api/selectAcountList.do', '활용신청 현황 열기']]},
       ]},
     {id: 'assembly', name: '열린국회정보', need: '선택', gives: '제22대 국회 의원 발의 법률안 전체와 달별 추이·늘어난 주제, 진행 중 입법예고(의견 제출 마감), 청원, 국회입법조사처 이슈와 논점. 키가 없으면 주제별 건수와 최근 5건만 보입니다.', icon: 'board',

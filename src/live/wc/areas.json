@@ -316,7 +316,8 @@
         "vPolicy",
         "policyHomeHtml",
         "policyHomeKick",
-        "policyHomeTopic"
+        "policyHomeTopic",
+        "polFilterInput"
       ]
     },
     "outlook": {

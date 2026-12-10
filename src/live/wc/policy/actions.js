@@ -1,7 +1,7 @@
 // GW 비서 · 보고 > 정책 동향 화면의 처리기 (v1.91, v1.95 다른 PC와 맞추기).
 // core/events.js 의 default 가 data-act 이름으로 HOME_ACTS 를 부른다. 처리기는 (el, v, e) 를 받는다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
-  HOME_ACTS.polTopic = (el, v, e) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; p.topic = v; p.more = 20; p.customOpen = false; renderMain(); };
+  HOME_ACTS.polTopic = (el, v, e) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; p.topic = v; p.more = 20; p.customOpen = false; p.mon = ''; p.st = ''; renderMain(); };
   HOME_ACTS.polCustomOpen = (el, v, e) => { const p = policyState(); p.customOpen = true; renderMain(); setTimeout(() => { const i = $('#polCustom'); if (i) i.focus(); }, 0); };
   HOME_ACTS.polCustomClose = (el, v, e) => { const p = policyState(); p.customOpen = false; renderMain(); };
   HOME_ACTS.polCustomApply = (el, v, e) => {
@@ -11,7 +11,16 @@
     if (typeof policyLocalChange === 'function') policyLocalChange({custom: t.words}); // 다른 PC에도 같은 주제
     renderMain();
   };
-  HOME_ACTS.polTab = (el, v, e) => { const p = policyState(); if (!['bill', 'law', 'ordin', 'notice', 'petition', 'report', 'gov', 'survey'].includes(v)) return; p.tab = v; p.more = 20; renderMain(); };
+  // v1.114: 'benefit'(지원 서비스)가 빠져 있어 이 탭을 눌러도 아무 일도 일어나지 않던 것을 고침. 탭 목록은 POL_TABS 한 곣에서 만든다.
+  HOME_ACTS.polTab = (el, v, e) => { const p = policyState(), g = POL_GROUPS.find(x => x[1].includes(v)); if (!g) return; p.tab = v; p.gt[g[0]] = v; p.more = 20; renderMain(); };
+  // 핵심 한눈에 카드·달 막대·처리 현황이 자료 목록을 여는 길: 탭을 고르고 목록 제목으로 초점을 옮긴다.
+  const polOpenList = (tab, keep) => { const p = policyState(), g = POL_GROUPS.find(x => x[1].includes(tab)); if (!g) return; p.tab = tab; p.gt[g[0]] = tab; p.more = 20; if (!keep) { p.q = ''; p.mon = ''; p.st = ''; } renderMain(); setTimeout(() => root.getElementById('pol-list-title')?.focus(), 0); };
+  HOME_ACTS.polGo = (el, v) => polOpenList(v, false);
+  HOME_ACTS.polMon = (el, v) => { const p = policyState(); if (!/^\d{6}$/.test(v || '')) return; p.mon = p.mon === v ? '' : v; polOpenList('bill', true); };
+  HOME_ACTS.polSt = (el, v) => { const p = policyState(); if (!v) return; p.st = p.st === v ? '' : v; polOpenList('bill', true); };
+  HOME_ACTS.polMonClear = () => { const p = policyState(); p.mon = ''; p.more = 20; renderMain(); };
+  HOME_ACTS.polStClear = () => { const p = policyState(); p.st = ''; p.more = 20; renderMain(); };
+  HOME_ACTS.polFilterClear = () => { const p = policyState(); p.q = ''; p.mon = ''; p.st = ''; p.more = 20; renderMain(); };
   HOME_ACTS.polRegion = (el, v, e) => { const p = policyState(); if (!R.POLICY_REGIONS.some(r => r.id === v)) return; p.region = v; p.more = 20; if (typeof policyLocalChange === 'function') policyLocalChange({region: v}); renderMain(); };
   HOME_ACTS.polJump = (el, v) => { root.getElementById(v + '-title')?.focus(); };
   HOME_ACTS.polMore = (el, v, e) => { const p = policyState(); p.more += 30; renderMain(); };

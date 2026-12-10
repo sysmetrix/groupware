@@ -58,7 +58,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1740KB(v1.109.0, 2026-12-10, 1720KB에서 상향: 사용자 요청 '할 일 업무 종류 탭·사업별 보기·제목 정리' - 종류·사업 모델(todo-plan.mjs) 약 +5KB, 종류 탭·사업 거르기·진행 단계·제목 정리 창(todo/kinds.js) 약 +11KB와 CSS 약 +5KB로 예산을 약 16KB 넘었고, 올린 뒤 여유는 약 3KB).
 // 1746KB(v1.109.1, 2026-12-10, 1740KB에서 상향: 사용자 요청 '온통청년 등 청년 정책 연결 구현' - 온통청년은 CORS 403·심사 승인 키라 직접 호출이 안 되어, 같은 공공데이터 키로 청년·청소년 지원 정책을 주는 정부24 공공서비스 피드(policy/policy.js 로더·탭, policy-model.mjs 파서·범위) 약 +2KB로 예산을 약 0.8KB 넘었고, 올린 뒤 여유는 약 5KB).
 // 1756KB(v1.111.0, 2026-12-10, 1752KB에서 상향: 사용자 요청 '결재 상태 탭이 결재중·결재완료 등을 시각화' - 결재 상태 종류 판정(briefing.mjs) 약 +1.5KB, 상태 칩·비율 막대·거르기 단추(work/approval-mail.js)와 CSS 약 +2.5KB로 예산을 5바이트 넘었고, 올린 뒤 여유는 약 4KB).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1760 * 1024;
+// 1780KB(v1.114.0, 2026-12-10, 1760KB에서 상향: 사용자 요청 '정책 동향 페이지 고도화와 추가 공공데이터' - 법제처 행정규칙·법령해석례와 복지로 복지서비스 파서·로더(policy-model.mjs·policy/policy.js) 약 +6KB, 핵심 한눈에·달별 막대 거르기·처리 현황·인구 추이·행정동 순위·묶음 탭·거르기 칸(policy/policy.js)과 CSS 약 +12KB로 예산을 약 17KB 넘었고, 올린 뒤 여유는 약 3KB).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1780 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";

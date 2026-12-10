@@ -87,6 +87,7 @@
     else if (t.id === 'setFind') settingsFind(t.value);
     else if (t.id === 'qfilter') { S.filter.q = t.value; if (!e.isComposing) refreshQueue(); }
     else if (t.id === 'dfIn') { dfState().filter.q = t.value; if (!e.isComposing) dfRefreshList(); }
+    else if (t.id === 'polQ' && typeof polFilterInput === 'function') polFilterInput(t, !!e.isComposing);
     else if (t.id === 'bq') { S.budget.q = t.value; }
     else if (t.id === 'bAllFilter' && typeof bmFilterRows === 'function') { if (!e.isComposing) bmFilterRows(t.value); else BM.q = t.value; }
     else if (t.id === 'cduQ' && typeof cduInput === 'function') cduInput(t, !!e.isComposing);
@@ -103,7 +104,7 @@
     else if (t.id === 'weekly') { const shown = t.dataset.prev ?? t.defaultValue; if (S.weekly && S.weekly !== shown) store.set('weeklyRecovery', {at: Date.now(), text: S.weekly}); /* 다른 탭에서 바뀐 초안을 덮기 전에 보관 */ S.weekly = t.value; t.dataset.prev = t.value; const saved = saveLocal(); const w = $('#wkSaved'); if (w) { w.dataset.error = String(!saved); const label = !saved ? '저장 실패 · 내용을 복사하세요' : t.value.trim() ? '이 브라우저에 저장됨' : '작성 전'; if (w.textContent !== label) w.textContent = label; } if (typeof reportEditorSync === 'function') reportEditorSync(reportState().range); }
     else if (t.id === 'palq') palRender(t.value);
   });
-  root.addEventListener('compositionend', e => { const t = e.composedPath()[0]; if (t.id === 'peopleFilter') { PEOPLE.localFilter = t.value; peopleFilterRows(); return; } if (t.id === 'cduQ' && typeof cduInput === 'function') { cduInput(t, false); return; } if (t.id === 'etxQ' && typeof etxInput === 'function') { etxInput(t, false); return; } if (t.id === 'qfilter') { S.filter.q = t.value; refreshQueue(); } else if (t.id === 'dfIn') { dfState().filter.q = t.value; dfRefreshList(); } });
+  root.addEventListener('compositionend', e => { const t = e.composedPath()[0]; if (t.id === 'polQ' && typeof polFilterInput === 'function') { polFilterInput(t, false); return; } if (t.id === 'peopleFilter') { PEOPLE.localFilter = t.value; peopleFilterRows(); return; } if (t.id === 'cduQ' && typeof cduInput === 'function') { cduInput(t, false); return; } if (t.id === 'etxQ' && typeof etxInput === 'function') { etxInput(t, false); return; } if (t.id === 'qfilter') { S.filter.q = t.value; refreshQueue(); } else if (t.id === 'dfIn') { dfState().filter.q = t.value; dfRefreshList(); } });
   root.addEventListener('toggle', e => {
     const d = e.target;
     if (d.id !== 'briefDetails' || !d.isConnected) return;
