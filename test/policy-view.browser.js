@@ -36,7 +36,19 @@
   const mrows = all('#pol-trend table.pol-matrix tbody tr');
   check('추이: 주제 비교표(주제별 12개월 막대·흐름·입법예고)', mrows.length === 6 && mrows.every(r => r.querySelector('svg.pol-spark')) && /늘어남|보통|줄어듦/.test(mrows[0].textContent) && /읽는 법/.test($('#pol-trend').textContent));
   check('추이: 달별 막대·처리 현황·주간 정부 발표·마감 분포', all('#pol-trend [data-act="polMon"]').length === 12 && !!$('#pol-trend [data-act="polSt"]') && !!$('#pol-trend .pol-wks') && all('#pol-trend .pol-due-c').length === 4);
-  mrows[1].querySelector('[data-act="polTopic"]').click(); await tick();
+  const pc = $('#pol-trend .pol-popw');
+  check('인구 추이: 그래프와 표가 접힘 없이 함께 보임(토글 아님)', !!pc && !!$('#pol-trend svg.pol-popsvg polyline') && !pc.closest('details') && !pc.parentElement.querySelector('details') && all('#pol-trend table.pol-popt tbody tr').length >= 20 && /▲|▼/.test(pc.textContent) && /최고/.test($('#pol-trend .pol-popsum').textContent));
+  const mHead = all('#pol-trend table.pol-popt thead th').map(x => x.textContent).join(',');
+  check('월별 표 머리: 전 달·전년 같은 달 대비와 다른 나이 무리', /달,청소년 인구\(명\),전 달 대비,증감률,전년 같은 달 대비,청년,전체/.test(mHead));
+  $('#pol-trend [data-act="polPopUnit"][data-v="y"]').click(); await tick();
+  const yHead = all('#pol-trend table.pol-popt thead th').map(x => x.textContent).join(',');
+  check('연도별로 바꾸면 해마다 한 줄·전년 대비 표', /^연도,청소년 인구\(명\),전년 대비,증감률,청년,전체$/.test(yHead) && all('#pol-trend table.pol-popt tbody tr').length >= 3 && all('#pol-trend table.pol-popt tbody tr').length <= 6 && /^20\d\d년/.test($('#pol-trend table.pol-popt tbody th').textContent));
+  $('#pol-trend [data-act="polPopAge"][data-v="total"]').click(); await tick();
+  check('나이 무리를 전체로 바꾸면 표 머리와 값이 바뀜', /^연도,전체 인구\(명\)/.test(all('#pol-trend table.pol-popt thead th').map(x => x.textContent).join(',')) && /\d{3},\d{3}/.test($('#pol-trend table.pol-popt tbody td b').textContent));
+  $('#pol-trend [data-act="polPopUnit"][data-v="m"]').click(); await tick();
+  $('#pol-trend [data-act="polPopAge"][data-v="youth"]').click(); await tick();
+  check('월별로 되돌림(단위 선택 기억)', $('#pol-trend [data-act="polPopUnit"][data-v="m"]').getAttribute('aria-pressed') === 'true' && JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /policyView$/.test(k)) || 'x') || '{}').popu === 'm');
+  all('#pol-trend table.pol-matrix tbody tr')[1].querySelector('[data-act="polTopic"]').click(); await tick();
   check('주제 비교표에서 다른 주제로 바꿈', $('#main .pgh .sub').textContent === '청년' && $('#pol-trend table.pol-matrix tbody tr.on').textContent.startsWith('청년'));
   $('[data-act="polTopic"][data-v="youth"]').click(); await tick();
   const big = all('#pol-trend [data-act="polMon"]').reduce((m, x) => (Number(x.querySelector('em').textContent) > Number(m.querySelector('em').textContent) ? x : m));
@@ -100,7 +112,7 @@
 
   // ---- 재단·지역 ----
   await mode('local');
-  check('재단·지역: 지표 카드·시설 표·인구 추이', all('#pol-local .pol-stats5 .pol-stat').length === 5 && all('#pol-local table.pol-tbl tbody tr').length === 3 && !!$('#pol-local svg polyline') && all('#pol-local [data-act="polNarrGo"]').length >= 4);
+  check('재단·지역: 지표 카드·시설 표·인구 추이', all('#pol-local .pol-stats5 .pol-stat').length === 5 && all('#pol-local table.pol-tbl:not(.pol-popt) tbody tr').length === 3 && !!$('#pol-local svg polyline') && all('#pol-local [data-act="polNarrGo"]').length >= 4);
   check('재단·지역 시설 표: 홈페이지·지도 바로가기', !!$('#pol-local table.pol-tbl a[href^="https://www.w3.org"]') && all('#pol-local table.pol-tbl a[href^="https://map.kakao.com/link/"]').length === 3);
   $('#pol-local [data-act="polFacGo"]').click(); await tick();
   check('[상세]로 자료실 청소년 시설이 열리고 그 시설이 펼쳐짐', $('.pol-modes [aria-selected="true"]').dataset.v === 'library' && $('#pol-list [role="tab"][aria-selected="true"]').dataset.v === 'facility' && !!$('#polListBody .pol-fli.open .pol-fdet'));

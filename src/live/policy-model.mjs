@@ -148,7 +148,9 @@ export const POLICY_AGES = {youth: [9, 24], young: [19, 34]};
 // 한 행(행정동)의 from~to세 남녀 합.
 export function policyAgeSum(row, from, to) {
   let n = 0;
-  for (let a = from; a <= to; a++) n += (Number(row && row[a + '세남자']) || 0) + (Number(row && row[a + '세여자']) || 0);
+  // 열 이름이 2023년 무렵 바뀌었다: 예전 달은 '만10세남자', 새 달은 '10세남자'. 둘 다 읽는다.
+  const g = k => (row && (row[k] !== undefined ? row[k] : row['만' + k]));
+  for (let a = from; a <= to; a++) n += (Number(g(a + '세남자')) || 0) + (Number(g(a + '세여자')) || 0);
   return n;
 }
 // 행정동 행 → 한 지역(행정기관코드 앞자리) 합계 {ym, total, youth, young, dongs}. 해당 행이 없으면 null.
@@ -791,4 +793,46 @@ export function policyTelText(raw) {
   const d = String(raw == null ? '' : raw).replace(/\D/g, '');
   const m = d.match(/^(02)(\d{3,4})(\d{4})$/) || d.match(/^(0\d{2})(\d{3,4})(\d{4})$/) || d.match(/^(1\d{3})(\d{4})$/);
   return m ? m.slice(1).join('-') : String(raw || '').trim();
+}
+
+// ---------- v1.120 부천시 인구: 월별·연도별 시계열과 표 ----------
+// months = {YYYYMM: {total, youth, young}}. 기본 7개 달(policyPopLegal 행)과 더 받은 달(popx)을 합친다.
+export function policyPopMonths(rows, extra) {
+  const m = {};
+  for (const [ym, v] of Object.entries(extra || {})) if (/^\d{6}$/.test(ym) && v && Number.isFinite(v.total)) m[ym] = {total: v.total, youth: v.youth, young: v.young};
+  for (const r of rows || []) if (r && /^\d{6}$/.test(String(r.ym)) && Number.isFinite(r.total)) m[r.ym] = {total: r.total, youth: r.youth, young: r.young};
+  return m;
+}
+// 더 받을 달 목록: 최근 maxMonths 개 달 + 해마다 마지막 달(연도별 보기용) 가운데 아직 없는 것. list = policyOdMonths 결과(오래된 달 먼저).
+export function policyPopWanted(list, have, maxMonths = 24) {
+  const all = (list || []).filter(x => x && /^\d{6}$/.test(x.ym)), want = new Set(all.slice(-maxMonths).map(x => x.ym)), lastOf = {};
+  for (const x of all) lastOf[x.ym.slice(0, 4)] = x.ym;
+  for (const ym of Object.values(lastOf)) want.add(ym);
+  return all.filter(x => want.has(x.ym) && !(have && have[x.ym]));
+}
+// 시계열: unit 'm'(월별, 최근 maxMonths 개) | 'y'(연도별, 해마다 마지막 달). key 'youth'|'young'|'total'. 오래된 달 먼저.
+export function policyPopSeries(months, unit, key, maxMonths = 24) {
+  const k = ['youth', 'young', 'total'].includes(key) ? key : 'total', yms = Object.keys(months || {}).sort();
+  const pick = unit === 'y' ? Object.values(yms.reduce((o, ym) => { o[ym.slice(0, 4)] = ym; return o; }, {})).sort() : yms.slice(-maxMonths);
+  return pick.map(ym => ({ym, label: unit === 'y' ? (ym.slice(4) === '12' ? `${ym.slice(0, 4)}년` : `${ym.slice(0, 4)}년(${+ym.slice(4)}월)`) : `${ym.slice(2, 4)}.${ym.slice(4)}`, v: months[ym][k], youth: months[ym].youth, young: months[ym].young, total: months[ym].total}));
+}
+const polPrevYear = ym => String(+ym.slice(0, 4) - 1) + ym.slice(4);
+// 표: 최신 달이 맨 위. diff·pct 는 앞 점(월별은 전 달, 연도별은 전년) 대비, yoy 는 월별에서만 1년 전 같은 달 대비.
+export function policyPopTable(points, unit, months, key) {
+  const k = ['youth', 'young', 'total'].includes(key) ? key : 'total', rows = (points || []).map((pt, i) => {
+    const prev = i ? points[i - 1].v : null, y1 = unit === 'm' && months && months[polPrevYear(pt.ym)] ? months[polPrevYear(pt.ym)][k] : null;
+    return {...pt, diff: prev === null ? null : pt.v - prev, pct: prev ? (pt.v - prev) / prev * 100 : null, yoy: y1 === null ? null : pt.v - y1, yoyPct: y1 ? (pt.v - y1) / y1 * 100 : null};
+  });
+  return rows.reverse();
+}
+// 그래프 위 요약: 최신 값, 기간 처음 대비, 최고·최저.
+export function policyPopSummary(points) {
+  if (!points || points.length < 2) return null;
+  const first = points[0], last = points[points.length - 1], hi = points.reduce((a, b) => (b.v > a.v ? b : a)), lo = points.reduce((a, b) => (b.v < a.v ? b : a));
+  return {last, first, diff: last.v - first.v, pct: first.v ? (last.v - first.v) / first.v * 100 : null, hi, lo};
+}
+// 표를 엑셀·보고서에 붙여 넣을 탭 구분 글.
+export function policyPopTsv(rows, unit, ageLabel) {
+  const f = x => (x === null || x === undefined ? '' : String(x)), h = ['기간', ageLabel + ' 인구(명)', unit === 'y' ? '전년 대비 증감' : '전 달 대비 증감', unit === 'y' ? '전년 대비 증감률(%)' : '전 달 대비 증감률(%)'].concat(unit === 'm' ? ['전년 같은 달 대비 증감', '전년 같은 달 대비 증감률(%)'] : []);
+  return [h].concat((rows || []).map(r => [r.label, r.v, f(r.diff), r.pct === null ? '' : r.pct.toFixed(2)].concat(unit === 'm' ? [f(r.yoy), r.yoyPct === null ? '' : r.yoyPct.toFixed(2)] : []))).map(l => l.join('\t')).join('\n');
 }

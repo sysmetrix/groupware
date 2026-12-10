@@ -93,6 +93,7 @@
     "policy/policy.js",
     "policy/youth.js",
     "policy/modes.js",
+    "policy/pop.js",
     "policy/sync.js",
     "policy/connect.js",
     "policy/actions.js",
