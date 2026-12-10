@@ -140,7 +140,7 @@ test('names are read from the real source: views, parents, buttons and every reg
   const names = codeNames(model, analyze(model));
   assert.equal(names.views.length, new Set(names.views.map(v => v.id)).size);
   for (const [child, parent] of Object.entries(names.viewParent)) assert.ok(names.views.some(v => v.id === child) && names.views.some(v => v.id === parent), child);
-  assert.deepEqual(names.views.filter(v => !names.viewParent[v.id]).map(v => v.id).sort(), ['approval', 'attendance', 'budget', 'calendar', 'home', 'report', 'search', 'settings', 'today']);
+  assert.deepEqual(names.views.filter(v => !names.viewParent[v.id]).map(v => v.id).sort(), ['approval', 'attendance', 'budget', 'calendar', 'home', 'policy', 'report', 'search', 'settings', 'today']);
   // 정의(function chatRegisterTool)와 존재 확인(typeof)을 뺀 모든 호출. 'if (…) chatRegisterTool({' 형태도 센다.
   const calls = model.parts.reduce((a, p) => a + [...p.raw.matchAll(/(?<!function )chatRegisterTool\(/g)].length, 0);
   assert.equal(names.tools.length, calls, '등록한 도구를 모두 읽어야 한다');

@@ -1,4 +1,4 @@
-// GW 비서 · 사회정책 동향(보고 > 정책 동향)의 순수 함수. 화면/DOM/브라우저 값에 의존하지 않는다.
+// GW 비서 · 사회정책 동향(정책 동향(왼쪽 메뉴))의 순수 함수. 화면/DOM/브라우저 값에 의존하지 않는다.
 // briefing.mjs 뒤에 이어 붙어 한 범위로 번들되므로 import 금지, 비공개 이름은 pol 접두, 내보내기 이름은 policyXxx.
 //
 // 출처(2026-12-08 실제 호출로 확인):
@@ -52,9 +52,8 @@ const polUnxml = s => String(s || '').replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&').trim();
 const polTag = (xml, tag) => { const m = String(xml).match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`)); return m ? polUnxml(m[1]) : ''; };
 
-// 법제처(data.go.kr) 목록 XML → {ok, total, rows, msg}. kind: 'law'(법령) | 'ordin'(자치법규)
-export function policyLawParse(xml, kind) {
-  const s = String(xml || '');
+// 법제처 응답 머리 검사: 오류면 {ok:false,...}, 정상이면 null.
+function polLawHead(s) {
   if (!s.trim()) return {ok: false, total: 0, rows: [], msg: '응답이 비어 있습니다.'};
   if (/<OpenAPI_ServiceResponse>/.test(s)) {
     const why = polTag(s, 'returnAuthMsg') || polTag(s, 'errMsg') || '알 수 없는 오류';
@@ -62,6 +61,12 @@ export function policyLawParse(xml, kind) {
   }
   const code = polTag(s, 'resultCode');
   if (code && code !== '00') return {ok: false, total: 0, rows: [], msg: polTag(s, 'resultMsg') || `결과 코드 ${code}`};
+  return null;
+}
+// 법제처(data.go.kr) 목록 XML → {ok, total, rows, msg}. kind: 'law'(법령) | 'ordin'(자치법규)
+export function policyLawParse(xml, kind) {
+  const s = String(xml || ''), bad = polLawHead(s);
+  if (bad) return bad;
   const total = Number(polTag(s, 'totalCnt')) || 0;
   const rows = [];
   for (const m of s.matchAll(/<law id="\d+">([\s\S]*?)<\/law>/g)) {
@@ -147,12 +152,14 @@ export function policyAgeSum(row, from, to) {
   return n;
 }
 // 행정동 행 → 한 지역(행정기관코드 앞자리) 합계 {ym, total, youth, young, dongs}. 해당 행이 없으면 null.
-export function policyPopLegal(rows, codePrefix) {
+export function policyPopLegal(rows, codePrefix, withDongs = false) {
   const mine = (rows || []).filter(r => String(r && r['행정기관코드'] || '').startsWith(codePrefix));
   if (!mine.length) return null;
   const ym = String(mine[0]['기준연월'] || '').replace(/\D/g, '').slice(0, 6);
   const o = {ym, total: 0, youth: 0, young: 0, dongs: mine.length};
   for (const r of mine) { o.total += Number(r['계']) || 0; o.youth += policyAgeSum(r, ...POLICY_AGES.youth); o.young += policyAgeSum(r, ...POLICY_AGES.young); }
+  // 행정동별(v1.114): 가장 최근 달만. n 이름, y 청소년, g 청년, t 전체.
+  if (withDongs) o.dl = mine.map(r => ({n: String(r['읍면동명'] || '').trim(), y: policyAgeSum(r, ...POLICY_AGES.youth), g: policyAgeSum(r, ...POLICY_AGES.young), t: Number(r['계']) || 0})).filter(d => d.n);
   return o;
 }
 // 자동변환 API 명세 → 달별 주소 [{ym, path}] (오래된 달 먼저). 요약 끝의 _YYYYMMDD(기준일)로 달을 정한다.
@@ -236,7 +243,9 @@ export function policyBriefText(o) {
   if (o.laws && o.laws.ok) lines.push(`이름에 '${o.label}'이(가) 들어간 현행 법령은 ${o.laws.total}개이며, 최근 1년 안에 제·개정된 것은 ${o.laws.recent1y}개입니다.`);
   if (o.ordins && o.ordins.ok) lines.push(`${o.ordins.region}의 관련 현행 자치법규는 ${o.ordins.count}건이며, 최근 1년 안에 제·개정된 것은 ${o.ordins.recent1y}건입니다.`);
   if (o.pop && o.pop.change) { const c = o.pop.change; lines.push(`${o.pop.region} ${o.pop.ageLabel} 인구는 ${ym(c.to)} ${c.b.toLocaleString('ko-KR')}명으로 ${ym(c.from)}보다 ${Math.abs(c.diff).toLocaleString('ko-KR')}명 ${c.diff < 0 ? '줄었' : '늘었'}습니다.`); }
-  if (lines.length) lines.push(`(출처: 열린국회정보·법제처 국가법령정보·행정안전부 주민등록 인구, ${o.at || ''} 조회)`);
+  if (o.notices && o.notices.n) lines.push(`의견 제출을 받고 있는 관련 입법예고는 ${o.notices.n}건입니다${o.notices.soon ? `(7일 안 마감 ${o.notices.soon}건)` : ''}.`);
+  if (o.benefits && o.benefits.n) lines.push(`정부24·복지로에 안내된 관련 지원 서비스는 ${o.benefits.n}건이며, 부천시 서비스가 ${o.benefits.local}건 포함됩니다.`);
+  if (lines.length) lines.push(`(출처: 열린국회정보·법제처 국가법령정보·행정안전부 주민등록 인구${o.notices || o.benefits ? '·정부24·복지로' : ''}, ${o.at || ''} 조회)`);
   return lines.join('\n');
 }
 
@@ -264,7 +273,9 @@ export const POLICY_FEEDS = {
   petition: {label: '청원', code: 'nvqbafvaajdiqhehi', key: 'asm', hint: '국회에 계류 중인 청원'},
   report: {label: '연구보고서', code: 'nxlcxbbkapsrjayur', key: 'asm', hint: '국회입법조사처 이슈와 논점'},
   gov: {label: '정부 발표', key: 'dataGo', hint: '정책브리핑 정책뉴스(최근 30일)'},
-  benefit: {label: '지원 서비스', key: 'dataGo', hint: '정부24 공공서비스(혜택) 중 서비스 이름에 주제 낱말이 든 것(청년·청소년 지원, 신청 방법 포함)'},
+  benefit: {label: '지원 서비스', key: 'dataGo', hint: '정부24 공공서비스와 복지로 복지서비스(지자체·중앙부처) 가운데 이름·대상에 주제 낱말이 든 것(부천시 → 경기도 → 중앙 순)'},
+  rule: {label: '행정규칙', key: 'dataGo', hint: '법제처 행정규칙(고시·훈령·예규) 중 이름에 주제 낱말이 든 현행 규칙'},
+  expc: {label: '법령해석', key: 'dataGo', hint: '법제처 법령해석례(지자체·부처의 질의와 법제처 회신) 중 안건명에 주제 낱말이 든 것'},
   survey: {label: '조사 문항', key: 'dataGo', hint: '청소년정책연구원 아동·청소년·청년 조사 문항 검색(패널·실태조사 7종)'},
 };
 const polHttps = (u, hosts) => { try { const x = new URL(String(u || '').replace(/^http:\/\//i, 'https://')); return x.protocol === 'https:' && hosts.includes(x.hostname) ? x.href : ''; } catch { return ''; } };
@@ -404,9 +415,107 @@ export function policyBenefitParse(body) {
 // 순서는 부천시 → 경기도 → 중앙행정기관(rank 0·1·2), 같은 범위에서는 최근 수정 순. words 는 주제 낱말: 이름·대상에 하나라도 들어야 한다(부천 전체 목록에서 걸러 올 때 쓴다).
 export function policyBenefitScope(rows, words, city = '부천시') {
   const ws = (words || []).map(w => String(w).toLowerCase().replace(/\s+/g, '')).filter(Boolean);
-  const hit = r => !ws.length || ws.some(w => (r.name + (r.sum || '')).toLowerCase().replace(/\s+/g, '').includes(w));
+  const hit = r => !ws.length || ws.some(w => (r.name + (r.sum || '') + (r.tag || '')).toLowerCase().replace(/\s+/g, '').includes(w)); // tag: 복지로의 생애주기(예: 청소년·청년)도 주제 판정에 쓴다
   const rank = r => ((r.orgType === '시군구' || r.orgType === '지방출자_출연기관') && (r.org || '').includes(city) ? 0 : r.orgType === '광역시도' && r.org === '경기도' ? 1 : r.orgType === '중앙행정기관' ? 2 : -1);
-  const seen = new Set();
-  return (rows || []).map(r => ({...r, rank: rank(r)})).filter(r => r.rank >= 0 && hit(r) && !seen.has(r.id) && seen.add(r.id))
+  const seen = new Set(), nm = r => r.rank + '|' + String(r.name || '').replace(/\s+/g, '');
+  return (rows || []).map(r => ({...r, rank: rank(r)})).filter(r => r.rank >= 0 && hit(r) && !seen.has(r.id) && !seen.has(nm(r)) && seen.add(r.id) && seen.add(nm(r)))
     .sort((a, b) => a.rank - b.rank || (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
+}
+
+// ---------- v1.114 정책 동향 고도화: 행정규칙·법령해석·복지로 복지서비스·인구 추이·처리 현황·핵심 한눈에 ----------
+// 법제처 행정규칙(고시·훈령·예규, admrul)·법령해석례(expc) 목록 XML → {ok, total, rows:[{id,name,date,sub,url}]}. 같은 공공데이터 키로 받는다(2026-12-10 실측).
+export function policyRuleParse(xml, kind) {
+  const s = String(xml || ''), bad = polLawHead(s);
+  if (bad) return bad;
+  const tag = kind === 'expc' ? 'expc' : 'admrul', rows = [];
+  for (const m of s.matchAll(new RegExp(`<${tag} id="\\d+">([\\s\\S]*?)</${tag}>`, 'g'))) {
+    const b = m[1];
+    if (kind === 'expc') {
+      const name = polTag(b, '안건명').replace(/\s+/g, ' '), id = polTag(b, '법령해석례일련번호'), ask = polTag(b, '질의기관명'), ans = polTag(b, '회신기관명');
+      if (name && id) rows.push({id, name, date: polDate8(polTag(b, '회신일자')), sub: [ask && ask + ' 질의', ans && ans + ' 회신', polTag(b, '안건번호')].filter(Boolean).join(' · '), url: 'https://www.law.go.kr/LSW/expcInfoP.do?expcSeq=' + encodeURIComponent(id)});
+    } else {
+      const name = polTag(b, '행정규칙명'), id = polTag(b, '행정규칙일련번호') || polTag(b, '행정규칙ID');
+      if (name && id) rows.push({id, name, date: polDate8(polTag(b, '발령일자')), sub: [polTag(b, '행정규칙종류'), polTag(b, '소관부처명'), polTag(b, '제개정구분명')].filter(Boolean).join(' · '), url: 'https://www.law.go.kr/LSW/admRulInfoP.do?admRulSeq=' + encodeURIComponent(id)});
+    }
+  }
+  return {ok: true, total: Number(polTag(s, 'totalCnt')) || rows.length, rows};
+}
+
+// 복지로(한국사회보장정보원) 복지서비스 목록 XML → {ok, total, rows}. kind: 'local'(지자체복지서비스, 15108347) | 'central'(중앙부처복지서비스, 15090532).
+// 행은 정부24 공공서비스(policyBenefitParse)와 같은 모양이라 policyBenefitScope 로 같이 거른다(부천시 → 경기도 → 중앙). 신청기한은 목록에 없다.
+export function policyWelfareParse(xml, kind) {
+  const s = String(xml || '');
+  if (!s.trim()) return {ok: false, total: 0, rows: [], msg: '응답이 비어 있습니다.'};
+  const err = policyDataGoError(s);
+  if (err) return {ok: false, total: 0, rows: [], msg: err};
+  const code = polTag(s, 'resultCode');
+  if (code && code !== '0' && code !== '00') return {ok: false, total: 0, rows: [], msg: polTag(s, 'resultMessage') || `결과 코드 ${code}`};
+  const clip = (t, n) => String(t || '').replace(/<[^>]+>/g, ' ').replace(/[○●ㆍ·▪■□◦？]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  const rows = [];
+  for (const m of s.matchAll(/<servList>([\s\S]*?)<\/servList>/g)) {
+    const b = m[1], sid = polTag(b, 'servId'), name = clip(polTag(b, 'servNm'), 90);
+    if (!sid || !name) continue;
+    const local = kind !== 'central', sgg = polTag(b, 'sggNm'), ctpv = polTag(b, 'ctpvNm');
+    const org = local ? [ctpv, sgg].filter(Boolean).join(' ') : polTag(b, 'jurMnofNm');
+    const dept = local ? clip(polTag(b, 'bizChrDeptNm'), 40) : [polTag(b, 'jurMnofNm'), polTag(b, 'jurOrgNm')].filter(Boolean).join(' ');
+    const life = polTag(b, local ? 'lifeNmArray' : 'lifeArray'), cyc = polTag(b, 'sprtCycNm'), how = [polTag(b, 'srvPvsnNm'), cyc === '월' ? '매월' : cyc === '년' ? '매년' : cyc].filter(Boolean).join(' · ');
+    rows.push({id: sid, name, org, orgType: local ? (sgg ? '시군구' : '광역시도') : '중앙행정기관', due: '', sum: clip(polTag(b, 'servDgst'), 110), tag: life, date: polDate8(polTag(b, local ? 'lastModYmd' : 'svcfrstRegTs')), sub: [dept, life, how, '복지로'].filter(Boolean).join(' · '), url: polHttps(polTag(b, 'servDtlLink'), ['www.bokjiro.go.kr'])});
+  }
+  return {ok: true, total: Number(polTag(s, 'totalCount')) || rows.length, rows};
+}
+
+// 법률안 처리 현황: 결과가 비어 있으면 '계류 중'. 소관 위원회도 센다(많은 순).
+export function policyBillStats(rows) {
+  const st = new Map(), cm = new Map();
+  for (const r of rows || []) {
+    const s = r.result || '계류 중', c = r.committee || '소관위 미정';
+    st.set(s, (st.get(s) || 0) + 1); cm.set(c, (cm.get(c) || 0) + 1);
+  }
+  const arr = m => [...m.entries()].map(([label, n]) => ({label, n})).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+  return {total: (rows || []).length, status: arr(st), committees: arr(cm)};
+}
+
+// 행정동별 인구 상위(key: 'y' 청소년 | 'g' 청년 | 't' 전체). 이름 순 보조 정렬.
+export function policyDongTop(dl, key, n = 8) {
+  const k = ['y', 'g', 't'].includes(key) ? key : 't', list = (dl || []).filter(d => d && Number.isFinite(d[k]));
+  const sum = list.reduce((a, d) => a + d[k], 0);
+  return {sum, top: list.slice().sort((a, b) => b[k] - a[k] || a.n.localeCompare(b.n)).slice(0, n).map(d => ({n: d.n, v: d[k], pct: sum ? d[k] / sum * 100 : 0}))};
+}
+
+// 새 자료: 마지막 방문일(YYYYMMDD) 뒤에 나온(date 가 더 큰) 건수. 방문 기록이 없으면 null(비교할 기준이 없다).
+export const policyNewCount = (rows, prevVisit8) => (polDate8(prevVisit8) ? (rows || []).filter(r => r && r.date && r.date > polDate8(prevVisit8)).length : null);
+// 마지막 방문일 갱신: 같은 날 다시 열어도 '지난 방문'은 오늘이 아니라 이전 날을 유지한다. visit = {cur, prev}.
+export function policyVisitNext(visit, today8) {
+  const t = polDate8(today8), v = visit && typeof visit === 'object' ? visit : {};
+  if (!t) return {cur: polDate8(v.cur), prev: polDate8(v.prev)};
+  if (polDate8(v.cur) === t) return {cur: t, prev: polDate8(v.prev)};
+  return {cur: t, prev: polDate8(v.cur)};
+}
+
+// 핵심 한눈에: 지금 주제에서 눈여겨볼 것 최대 6개. o = {t8, bills{full,total,rows}, notices[], petitions[], reports[], gov[], benefits[], popChange, ageLabel, prevVisit}
+// 각 항목 {id, tab(자료 목록에서 열 탭), tone('up'|'hot'|''), k(이름표), t(한 줄 핵심), s(보조 줄)}. 받지 못한 자료는 항목을 만들지 않는다(0건으로 말하지 않는다).
+export function policyHighlights(o) {
+  const out = [], t8 = polDate8(o && o.t8), num = n => Number(n).toLocaleString('ko-KR');
+  if (!t8) return out;
+  const b = o.bills;
+  if (b && b.full) {
+    const series = policyMonthly(b.rows, t8.slice(0, 6), 13), rise = policyRise(series, {partial: true}), r3 = policyRecentCount(b.rows, t8, 91);
+    if (rise.enough) out.push({id: 'bill', tab: 'bill', tone: rise.rising ? 'up' : '', k: '법률안', t: `최근 3개월 ${r3}건 · 월 ${rise.recentAvg.toFixed(1)}건`, s: rise.baseAvg > 0 ? `앞선 9개월(월 ${rise.baseAvg.toFixed(1)}건)의 ${(rise.recentAvg / rise.baseAvg).toFixed(1)}배${rise.rising ? ' · 늘어남' : ''}` : '앞선 9개월은 0건'});
+  }
+  if (Array.isArray(o.notices) && o.notices.length) {
+    const rows = policyFeedSort('notice', o.notices, t8), soon = rows.filter(r => policyDday(r.due, t8) <= 7);
+    if (rows.length) out.push({id: 'notice', tab: 'notice', tone: soon.length ? 'hot' : '', k: '입법예고', t: `의견 받는 중 ${rows.length}건`, s: soon.length ? `7일 안 마감 ${soon.length}건 · 가장 빠른 ${policyDdayText(policyDday(rows[0].due, t8))}` : `가장 빠른 마감 ${policyDdayText(policyDday(rows[0].due, t8))}`});
+  }
+  if (Array.isArray(o.benefits) && o.benefits.length) {
+    const rows = policyFeedSort('benefit', o.benefits, t8), by = [0, 1, 2].map(k => rows.filter(r => r.rank === k).length);
+    if (rows.length) out.push({id: 'benefit', tab: 'benefit', tone: '', k: '지원 서비스', t: `${num(rows.length)}건 안내`, s: `부천시 ${by[0]}건 · 경기도 ${by[1]}건 · 중앙 ${by[2]}건`});
+  }
+  if (Array.isArray(o.gov) && o.gov.length) out.push({id: 'gov', tab: 'gov', tone: '', k: '정부 발표', t: `최근 30일 ${num(o.gov.length)}건`, s: String(o.gov[0].name || '').slice(0, 34)});
+  const pv = polDate8(o.prevVisit);
+  if (pv) {
+    const by = [['bill', '법률안', b && b.rows], ['petition', '청원', o.petitions], ['report', '연구보고서', o.reports], ['gov', '정부 발표', o.gov]].map(([tab, n, rows]) => ({tab, n, c: policyNewCount(rows, pv) || 0})).filter(x => x.c > 0).sort((a, c) => c.c - a.c);
+    const sum = by.reduce((a, x) => a + x.c, 0);
+    if (sum) out.unshift({id: 'new', tab: by[0].tab, tone: 'up', k: '새 자료', t: `지난 방문(${pv.slice(4, 6)}.${pv.slice(6)}) 이후 ${num(sum)}건`, s: by.slice(0, 3).map(x => `${x.n} ${x.c}`).join(' · ')});
+  }
+  return out.slice(0, 6);
 }

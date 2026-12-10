@@ -5,7 +5,7 @@
 (async () => {
   const SIDEBAR = [
     ['home', '홈'], ['today', '할 일'], ['calendar', '일정·예약'], ['attendance', '근태·연차'], ['budget', '예산 집행'],
-    ['approval', '결재·메일'], ['search', '찾기'], ['report', '보고'], ['settings', '설정'],
+    ['approval', '결재·메일'], ['search', '찾기'], ['report', '보고'], ['settings', '설정'], ['policy', '정책 동향'],
   ];
   // [상위 메뉴, 화면 id, 이름, 여는 버튼 선택자, 고른 상태 속성]. 출처만 바꾸는 화면(개인 ToDo, 구글 캘린더)은 탭이 아니라 눌림 버튼이다.
   const tabSel = id => `button[role="tab"][data-act="view"][data-v="${id}"]`;
@@ -14,7 +14,7 @@
     ['calendar', 'resource', '자원 예약', tabSel('resource'), 'aria-selected'], ['calendar', 'gcal', '구글 캘린더', 'button[aria-pressed][data-act="view"][data-v="gcal"]', 'aria-pressed'],
     ['approval', 'mail', '메일', tabSel('mail'), 'aria-selected'], ['approval', 'notifications', '알림', tabSel('notifications'), 'aria-selected'],
     ['search', 'docs', '결재문서 찾기', tabSel('docs'), 'aria-selected'], ['search', 'people', '사람·조직', tabSel('people'), 'aria-selected'],
-    ['report', 'overview', '현황 차트', tabSel('overview'), 'aria-selected'], ['report', 'policy', '정책 동향', tabSel('policy'), 'aria-selected'], ['settings', 'gsync', '구글 연동', tabSel('gsync'), 'aria-selected'],
+    ['report', 'overview', '현황 차트', tabSel('overview'), 'aria-selected'], ['settings', 'gsync', '구글 연동', tabSel('gsync'), 'aria-selected'],
   ];
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const checks = [];
@@ -31,7 +31,7 @@
     const nav = root?.querySelector('#nav');
     const main = root?.querySelector('#main');
     check('workcenter shadow root is available', !!root, root ? '' : '업무센터가 열리지 않았습니다');
-    check('sidebar has exactly 9 items', !!nav && nav.querySelectorAll('a[data-act="view"]').length === 9, nav ? String(nav.querySelectorAll('a[data-act="view"]').length) : 'nav 없음');
+    check('sidebar has exactly 10 items', !!nav && nav.querySelectorAll('a[data-act="view"]').length === 10, nav ? String(nav.querySelectorAll('a[data-act="view"]').length) : 'nav 없음');
     if (!root || !nav || !main) return finish();
 
     const visibleErrors = () => [...root.querySelectorAll('[role="alert"], .err, .errb')]

@@ -2774,3 +2774,26 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc:has(>#pane:not([hidden]):not([inert])){cursor:pointer}
 .wc:has(>#pane:not([hidden]):not([inert]))>:is(#main,#nav)[inert]{opacity:.55;transition:opacity var(--t2,.15s)}
 .wc>#pane{cursor:auto}
+/* v1.114 정책 동향 고도화: 핵심 한눈에·달별 막대 단추·처리 현황·인구 추이·거르기 */
+.wc .pol-hi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px;margin:0 0 12px}
+.wc .pol-hi-c{display:flex;flex-direction:column;gap:3px;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);text-align:left;font:inherit;color:var(--fg);box-shadow:inset 3px 0 0 var(--line2)}
+.wc button.pol-hi-c{cursor:pointer}.wc button.pol-hi-c:hover{background:var(--soft)}.wc .pol-hi-c:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wc .pol-hi-c.up{box-shadow:inset 3px 0 0 var(--accent)}.wc .pol-hi-c.hot{box-shadow:inset 3px 0 0 var(--hi)}.wc .pol-hi-c.down{box-shadow:inset 3px 0 0 var(--md)}
+.wc .pol-hi-k{font-size:12px;font-weight:700;color:var(--muted)}.wc .pol-hi-t{font-size:15px;font-weight:700;line-height:1.4;font-variant-numeric:tabular-nums}.wc .pol-hi-s{font-size:12px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.wc .pol-hi-c.hot .pol-hi-s{color:var(--hi)}
+.wc .pol-bars{margin:2px 0 8px}
+.wc .pol-new{margin-right:4px;vertical-align:1px}
+.wc .pol-warn{color:var(--md);font-weight:600}
+.wc .pol-filter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}.wc .pol-filter .inp{width:min(340px,100%);height:36px;font-size:14px}.wc .pol-filter .chip .i{width:12px;height:12px;margin-left:4px}
+.wc .pol-stbar{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;margin:4px 0 10px;background:var(--soft)}
+.wc .pol-seg{display:block;min-width:4px}.wc .pol-seg.pend,.wc .pol-dot2.pend{background:var(--accent)}.wc .pol-seg.ok,.wc .pol-dot2.ok{background:var(--ok)}.wc .pol-seg.off,.wc .pol-dot2.off{background:var(--line2)}.wc .pol-seg.oth,.wc .pol-dot2.oth{background:var(--md)}
+.wc .pol-stleg{display:flex;flex-wrap:wrap;gap:4px 6px;margin-bottom:6px}
+.wc .pol-leg{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:none;font:inherit;font-size:13px;color:var(--fg);cursor:pointer}.wc .pol-leg:hover{background:var(--soft)}.wc .pol-leg.on{border-color:var(--accent);background:var(--accent-soft)}.wc .pol-leg b{font-variant-numeric:tabular-nums}
+.wc .pol-dot2{width:8px;height:8px;border-radius:50%;flex:none}
+.wc .pol-cmh{margin:10px 0 4px}
+.wc .pol-cm{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.wc .pol-cm li{display:grid;grid-template-columns:minmax(72px,120px) minmax(0,1fr) auto auto;align-items:center;gap:8px;font-size:13px}
+.wc .pol-cm li>i{display:block;height:9px;width:var(--w);min-width:3px;border-radius:5px;background:var(--accent)}
+.wc .pol-cm-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wc .pol-cm b{font-variant-numeric:tabular-nums}.wc .pol-cm .muted{font-size:12px;min-width:38px;text-align:right}
+@container (max-width:760px){.wc .pol-cm li{grid-template-columns:minmax(64px,96px) minmax(0,1fr) auto auto}}
+.wc .pol-col{display:flex;flex-direction:column;gap:12px;min-width:0}.wc .pol-grid>.pol-col:only-child{grid-column:1/-1}

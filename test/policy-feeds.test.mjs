@@ -62,7 +62,7 @@ test('AI·AX 주제와 뉴스 검색어: 여러 낱말은 따옴표로 묶는다
   const ai = policyTopic('ai');
   assert.equal(ai.label, 'AI·AX'); assert.ok(ai.words.includes('인공지능')); assert.ok(ai.news.length >= 2);
   assert.equal(outlookNewsQuery(ai.news, ''), '("공공 AX" OR "인공지능 정책" OR "AI 기본법") 정책 when:14d');
-  assert.deepEqual(Object.keys(POLICY_FEEDS), ['notice', 'petition', 'report', 'gov', 'benefit', 'survey']);
+  assert.deepEqual(Object.keys(POLICY_FEEDS), ['notice', 'petition', 'report', 'gov', 'benefit', 'rule', 'expc', 'survey']);
 });
 
 test('받아 둔 정책뉴스 거르기: 띄어쓰기 무시·대소문자 무시', () => {

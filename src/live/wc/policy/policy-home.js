@@ -1,5 +1,5 @@
 // GW 비서 · 홈의 '정책 동향' 카드 (v1.107, 2026-12-10 사용자 요청 '정책 동향을 홈 화면에서 핵심만 인터랙티브하게').
-// 보고 > 정책 동향(policy.js)이 받아 둔 자료(S.policy.cache)를 그대로 쓴다: 같은 주제·같은 6시간 보관·같은 키. 홈에서 새로 만든 자료는 없다.
+// 정책 동향(왼쪽 메뉴)(policy.js)이 받아 둔 자료(S.policy.cache)를 그대로 쓴다: 같은 주제·같은 6시간 보관·같은 키. 홈에서 새로 만든 자료는 없다.
 // 주제 칩을 누르면 그 주제로 바뀌고(정책 동향 화면과 뉴스 카드도 같이), 달별 막대를 누르면 그 달에 발의된 법률안만 아래에 모아 본다.
 // 계산은 R.policyHomeSummary(policy-model.mjs). 인증키가 없으면 열린국회 건수(주제별 막대)만 보이고 키를 연결하는 길을 알린다.
 // 확인하지 못한 값은 0이 아니라 '받지 못함'으로 보인다. 받은 글자는 신뢰하지 않고 esc() 한다.
@@ -72,10 +72,11 @@
   HOME_ACTS.hmPolTopic = (el, v) => {
     const p = policyState();
     if (v === 'custom' ? !p.custom : !R.policyTopic(v, p.custom)) return;
-    p.topic = v; p.more = 20; p.homeSel = ''; p.customOpen = false;
+    p.topic = v; p.more = 20; p.homeSel = ''; p.customOpen = false; p.mon = ''; p.st = '';
+    if (typeof polViewSave === 'function') polViewSave();
     hmpRepaint(); policyHomeKick(); if (typeof outlookNewsKick === 'function') outlookNewsKick();
   };
   HOME_ACTS.hmPolBar = (el, v) => { const p = policyState(); p.homeSel = p.homeSel === v ? '' : v; hmpRepaint(); };
   HOME_ACTS.hmPolRefresh = () => { policyLoad(true); };
   HOME_ACTS.hmPolSrc = (el, v) => { const p = policyState(); if (v !== 'bill' && !R.POLICY_FEEDS[v]) return; p.homeSrc = v; hmpRepaint(); policyHomeKick(); };
-  HOME_ACTS.hmPolOpen = (el, v) => { const p = policyState(); if (R.POLICY_FEEDS[v]) { p.tab = v; p.more = 20; } else if (v === 'bill') { p.tab = 'bill'; p.more = 20; } go('policy'); };
+  HOME_ACTS.hmPolOpen = (el, v) => { const p = policyState(); if (R.POLICY_FEEDS[v]) { p.tab = v; p.more = 20; } else if (v === 'bill') { p.tab = 'bill'; p.more = 20; } p.q = ''; p.mon = ''; p.st = ''; go('policy'); };
