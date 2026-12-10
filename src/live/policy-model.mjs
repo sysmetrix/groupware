@@ -511,6 +511,7 @@ export function policyHighlights(o) {
     if (rows.length) out.push({id: 'benefit', tab: 'benefit', tone: '', k: '지원 서비스', t: `${num(rows.length)}건 안내`, s: `부천시 ${by[0]}건 · 경기도 ${by[1]}건 · 중앙 ${by[2]}건`});
   }
   if (o.facility && o.facility.n) out.push({id: 'facility', tab: 'facility', tone: '', k: '청소년 시설', t: `부천시 ${o.facility.n}곳${o.facility.ours ? ` · 재단 운영 ${o.facility.ours}곳` : ''}`, s: o.facility.grade ? `안전 종합평가 ${o.facility.grade}(${o.facility.yr}년)` : '안전 평가는 시설 목록에서'});
+  if (o.cert && o.cert.n) out.push({id: 'cert', tab: 'cert', tone: '', k: '인증 프로그램', t: `부천시 ${o.cert.n}개`, s: o.cert.last ? `가장 최근 등록 ${policyDateText(o.cert.last)}` : '청소년 활동 인증'});
   if (Array.isArray(o.gov) && o.gov.length) out.push({id: 'gov', tab: 'gov', tone: '', k: '정부 발표', t: `최근 30일 ${num(o.gov.length)}건`, s: String(o.gov[0].name || '').slice(0, 34)});
   const pv = polDate8(o.prevVisit);
   if (pv) {
@@ -572,4 +573,62 @@ export const policyVoteText = v => (v ? `본회의 ${policyDateText(v.d)} ${v.r 
 export function policyFacilitySummary(view) {
   const v = view || [], ours = v.filter(r => r.ours), gs = [...new Set(ours.map(r => r.act && r.act.grade).filter(Boolean))], ys = [...new Set(ours.map(r => r.act && r.act.yr).filter(Boolean))];
   return {n: v.length, ours: ours.length, grade: gs.length === 1 && ours.every(r => r.act && r.act.grade) ? '모두 ' + gs[0] : '', yr: ys.length === 1 ? ys[0] : ''};
+}
+
+// ---------- v1.117 청소년 활동 인증프로그램·청소년 종합 실태조사 통계 ----------
+// 성평등가족부 청소년 활동정보 인증프로그램(공공데이터포털 15069276, apis.data.go.kr/1383000/YouthActivInfoCertiSrvc2/getCertiProgrmList, XML만).
+// 항목: nums 인증번호, organNm 기관, pgmNm 프로그램, price 참가비(원), sdate 등록일(YYYY/MM/DD), target 참가대상. 시도(sido)·시군구(sigungu) 거르기가 된다(경기도 936건·부천시 15건, 2026-12-10 실측).
+export function policyCertParse(xml) {
+  const s = String(xml || '');
+  if (!s.trim()) return {ok: false, total: 0, rows: [], msg: '응답이 비어 있습니다.'};
+  const err = policyDataGoError(s);
+  if (err) return {ok: false, total: 0, rows: [], msg: err};
+  const code = polTag(s, 'resultCode');
+  if (code && code !== '00') return {ok: false, total: 0, rows: [], msg: polTag(s, 'resultMsg') || `결과 코드 ${code}`};
+  const clip = (t, n) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const rows = [];
+  for (const m of s.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const b = m[1], id = polTag(b, 'nums'), name = clip(polTag(b, 'pgmNm'), 90);
+    if (!id || !name) continue;
+    const price = Number(String(polTag(b, 'price')).replace(/\D/g, ''));
+    rows.push({id, name, org: clip(polTag(b, 'organNm'), 40), price: Number.isFinite(price) ? price : null, target: clip(polTag(b, 'target'), 30), date: polDate8(polTag(b, 'sdate'))});
+  }
+  return {ok: true, total: Number(polTag(s, 'totalCount')) || rows.length, rows, msg: ''};
+}
+// 청소년 종합 실태조사 통계 데이터(15125173, apis.data.go.kr/1383000/cois/MogefSurvYouthTotStatsDataService/getMogefSurvYouthTotStatsDataList, type=json).
+// 자료는 2020년 조사 한 해 32,431줄·통계 111개다. 거르기는 통계명(statsNm) 정확히 같은 것만 되고 한 번에 1,000줄까지 받는다.
+// 줄: 대분류(전체·연령별·성별 …) · 중분류(소계·집단) · 소분류1·2 · 문항 · 값. 줄이 많아 짧은 키로 줄인다 {c, m, s1, s2, q, v}.
+export function policyStatParse(body) {
+  const err = policyDataGoError(body);
+  if (err) return {ok: false, total: 0, rows: [], msg: err};
+  const r = body && body.response, h = (r && r.header) || {}, b = r && r.body;
+  if (!b) return {ok: false, total: 0, rows: [], msg: '실태조사 통계를 읽지 못했습니다.'};
+  if (h.resultCode !== undefined && String(h.resultCode) !== '0' && String(h.resultCode) !== '00') return {ok: false, total: 0, rows: [], msg: h.resultMsg || `결과 코드 ${h.resultCode}`};
+  const raw = b.items && b.items.item, list = Array.isArray(raw) ? raw : raw ? [raw] : [], s = x => String(x == null ? '' : x).trim();
+  return {ok: true, total: Number(b.totalCount) || list.length, rows: list.map(x => ({n: s(x.statsNm), y: s(x.exmnYr), c: s(x.lclsfNm), m: s(x.mclsfNm), s1: s(x.sclsf1Nm), s2: s(x.sclsf2Nm), q: s(x.qitemCn), v: s(x.dataVl)})), msg: ''};
+}
+// 통계 이름 목록(검색용): 줄들에서 통계명과 줄 수만 모은다. acc 는 {이름: 줄 수}, 계속 합쳐 간다.
+export function policyStatIndexAdd(acc, rows) {
+  for (const r of rows || []) if (r && r.n) acc[r.n] = (acc[r.n] || 0) + 1;
+  return acc;
+}
+export const policyStatIndexList = acc => Object.entries(acc || {}).map(([n, c]) => [n, c]).sort((a, b) => a[0].localeCompare(b[0], 'ko'));
+// 한 통계의 표: 거르는 기준(대분류) 목록과, 고른 기준의 열(중분류)·행(소분류·문항). 값이 비어 있으면 '–'.
+export function policyStatTable(rows, group) {
+  const list = (rows || []).filter(r => r && r.q !== undefined), groups = [...new Set(list.map(r => r.c).filter(Boolean))];
+  const g = groups.includes(group) ? group : groups.includes('전체') ? '전체' : groups[0] || '';
+  const inG = list.filter(r => r.c === g), cols = [...new Set(inG.map(r => r.m || '소계'))];
+  const lines = new Map();
+  for (const r of inG) {
+    const label = [r.s1, r.s2, r.q].filter(Boolean).join(' · ') || '(항목 없음)', ln = lines.get(label) || {label, vals: {}};
+    ln.vals[r.m || '소계'] = r.v === '' ? '–' : r.v;
+    lines.set(label, ln);
+  }
+  return {groups, group: g, cols, lines: [...lines.values()].map(l => ({label: l.label, vals: cols.map(c => (l.vals[c] === undefined ? '–' : l.vals[c]))})), year: (inG[0] || list[0] || {}).y || ''};
+}
+// 인증프로그램 보기: 지역 구분은 받을 때 정했으므로 여기서는 참가비 글자와 재단 운영 기관 표시만.
+export const policyCertPrice = p => (p === null || p === undefined ? '' : p === 0 ? '무료' : `${Number(p).toLocaleString('ko-KR')}원`);
+export function policyCertView(rows, oursNames) {
+  const ours = new Set(oursNames || []);
+  return (rows || []).map(r => ({...r, ours: ours.has(r.org)})).sort((a, b) => (b.ours ? 1 : 0) - (a.ours ? 1 : 0) || (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
 }
