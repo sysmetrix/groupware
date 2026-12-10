@@ -2526,7 +2526,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media(max-width:900px){.wc header .hb[data-act="openCmd"] span,.wc header .hb[data-act="menuNew"] span{display:inline}}
 @media(max-width:640px){.wc header [data-act="openCmd"]{display:inline-flex;font-size:0;gap:0;width:36px;flex:0 0 36px;padding:0;justify-content:center}.wc header [data-act="openCmd"] .i{width:17px;height:17px}}
 @media(max-width:480px){.wc header .stat{display:none}}
-@media(max-width:1200px){.wc header .srch kbd{display:none}.wc .demo-pill{font-size:0;padding:0 9px}.wc .demo-pill::before{content:'둘러보기';font-size:12px}}
+@media(max-width:1200px){.wc header .srch kbd{display:none}.wc header .demo-pill{font-size:0;padding:0 9px}.wc header .demo-pill::before{content:'둘러보기';font-size:12px}}
 
 /* v1.106.9 사이드바: 숫자 배지 한 개·아이콘 한 벌(옅은 면)·좁은 폭은 아이콘+이름의 세로 막대·결재 펼침 목록에 종류별 건수 */
 #wc nav{padding:12px 10px 10px}
@@ -2702,3 +2702,11 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .td-fx-to{padding-left:28px;font-size:13px;overflow-wrap:anywhere}.wc .td-fx-to b{font-weight:700}
 @container (max-width:760px){.wc .td-fx-ed{grid-template-columns:minmax(0,1fr)}}
 .wc .budget-month-prev{position:absolute;left:12%;right:12%;height:0;border-top:2px dashed var(--muted);pointer-events:none}
+/* v1.110.1 머리줄 계정 칩: 동그란 이름 첫 글자 + 이름. 1200px 이하는 동그라미만, 640px 이하는 숨김. */
+#wc header .acct{gap:8px;padding:0 10px 0 4px;border-radius:999px}
+#wc header .acct[hidden]{display:none}
+#wc header .acct .av{display:grid;place-items:center;flex:0 0 26px;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent-text);font-size:13px;font-weight:800;line-height:1}
+#wc header .acct .an{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:650;color:var(--fg-secondary)}
+#wc header .acct:hover .an{color:var(--fg)}
+@media(max-width:1200px){#wc header .acct{padding:0 4px}#wc header .acct .an{display:none}}
+@media(max-width:640px){#wc header .acct{display:none}}
