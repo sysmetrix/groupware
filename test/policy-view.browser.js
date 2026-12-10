@@ -52,6 +52,12 @@
   check('정부·지원 묶음에 정부 발표와 지원 서비스', !!tabBtn('gov') && !!tabBtn('benefit') && !tabBtn('bill'));
   tabBtn('benefit').click(); await tick();
   check('지원 서비스 탭이 열림', tabBtn('benefit').getAttribute('aria-selected') === 'true' && count() > 0);
+  tabBtn('facility').click(); await tick();
+  check('청소년 시설 탭: 재단 운영 표시·안전 평가 줄', tabBtn('facility').getAttribute('aria-selected') === 'true' && count() === 3 && !!$('#polListBody .bdg.check') && /안전 종합평가 우수/.test($('#polListBody').textContent));
+  check('핵심 한눈에: 청소년 시설 카드', !!$('#pol-summary [data-act="polGo"][data-v="facility"]'));
+  $('[data-act="polRegion"][data-v="gyeonggi"]').click(); await tick();
+  check('시설 지역을 경기도 전체로', count() === 4 && $('[data-act="polRegion"][data-v="gyeonggi"]').textContent.trim() === '경기도 전체');
+  $('[data-act="polRegion"][data-v="bucheon"]').click(); await tick();
   group('법령').click(); await tick();
   tabBtn('rule').click(); await tick();
   check('행정규칙 탭 자료', tabBtn('rule').getAttribute('aria-selected') === 'true' && count() > 0);

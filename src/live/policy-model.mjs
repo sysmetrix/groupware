@@ -510,6 +510,7 @@ export function policyHighlights(o) {
     const rows = policyFeedSort('benefit', o.benefits, t8), by = [0, 1, 2].map(k => rows.filter(r => r.rank === k).length);
     if (rows.length) out.push({id: 'benefit', tab: 'benefit', tone: '', k: '지원 서비스', t: `${num(rows.length)}건 안내`, s: `부천시 ${by[0]}건 · 경기도 ${by[1]}건 · 중앙 ${by[2]}건`});
   }
+  if (o.facility && o.facility.n) out.push({id: 'facility', tab: 'facility', tone: '', k: '청소년 시설', t: `부천시 ${o.facility.n}곳${o.facility.ours ? ` · 재단 운영 ${o.facility.ours}곳` : ''}`, s: o.facility.grade ? `안전 종합평가 ${o.facility.grade}(${o.facility.yr}년)` : '안전 평가는 시설 목록에서'});
   if (Array.isArray(o.gov) && o.gov.length) out.push({id: 'gov', tab: 'gov', tone: '', k: '정부 발표', t: `최근 30일 ${num(o.gov.length)}건`, s: String(o.gov[0].name || '').slice(0, 34)});
   const pv = polDate8(o.prevVisit);
   if (pv) {
@@ -518,4 +519,57 @@ export function policyHighlights(o) {
     if (sum) out.unshift({id: 'new', tab: by[0].tab, tone: 'up', k: '새 자료', t: `지난 방문(${pv.slice(4, 6)}.${pv.slice(6)}) 이후 ${num(sum)}건`, s: by.slice(0, 3).map(x => `${x.n} ${x.c}`).join(' · ')});
   }
   return out.slice(0, 6);
+}
+
+// ---------- v1.116 청소년 시설(수련시설)·수련활동 신고·본회의 표결 ----------
+// 성평등가족부 청소년수련시설(공공데이터포털 15109777, apis.data.go.kr/1383000/gmis/teenTrftServiceV2/getTeenTrftListV2): 시도·시군구로 거른다(경기 200곳, 부천 6곳, 2026-12-10 실측).
+// 응답은 {response:{header:{resultCode:'0'}, body:{totalCount, items:{item:[…]}}}}. 홈페이지 주소는 외부 임의 주소라 링크로 쓰지 않는다.
+export function policyFacilityParse(json) {
+  const r = json && json.response;
+  if (!r || !r.header) return {ok: false, total: 0, rows: [], msg: '청소년 시설 자료를 읽지 못했습니다.'};
+  if (String(r.header.resultCode) !== '0' && String(r.header.resultCode) !== '00') return {ok: false, total: 0, rows: [], msg: /NO_OPENAPI|SERVICE_KEY|등록되지|NOT_REGISTERED/i.test(JSON.stringify(r.header)) ? "이 자료의 활용신청이 필요합니다(공공데이터포털 '활용신청', 자동 승인)." : r.header.resultMsg || `결과 코드 ${r.header.resultCode}`};
+  const raw = r.body && r.body.items && r.body.items.item, list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
+  const rows = list.map(x => {
+    const name = clip(x.fcltNm, 40);
+    if (!name) return null;
+    const op = clip(x.operMbyCn, 40);
+    return {id: name + '|' + clip(x.sggNm, 12), name, type: clip(x.fcltTypeNm, 10), own: clip(x.fndnSbjtCn, 8), pub: clip(x.instlTypeCn, 6), op, mode: clip(x.operModeCn, 6), sgg: clip(x.sggNm, 12), ctpv: clip(x.ctpvNm, 8), addr: clip(x.roadNmAddr || x.lotnoAddr, 60), tel: clip(x.rprsTelno, 16), cap: Number(x.cpctCnt) || 0, stay: Number(x.stayCpctCnt) || 0, since: polDate8(x.frstRegYmd), ours: /부천여성청소년재단/.test(op)};
+  }).filter(Boolean);
+  return {ok: true, total: Number(r.body && r.body.totalCount) || rows.length, rows, msg: ''};
+}
+// 한국청소년활동진흥원 신고프로그램·수련시설 정보(15156313, apis.data.go.kr/B552713/svc002/getYthActvtyRprtPrgmTrFcltyInfo, 응답 {header:{resultCode:'A01001'},body:{items:{item}}}).
+// 한 활동이 처리 단계(신고접수·수리·변경…)마다 여러 줄로 오므로 건수는 '활동 이름' 기준으로만 센다. 시설별로 모아 {활동 수, 인증 활동 수, 안전 종합평가 등급·연도}만 남긴다.
+export function policyActAgg(pages) {
+  const by = new Map();
+  for (const it of [].concat(...(pages || []).map(p => { const raw = p && p.body && p.body.items && p.body.items.item; return Array.isArray(raw) ? raw : raw ? [raw] : []; }))) {
+    const f = String(it.fcltNm || '').trim();
+    if (!f) continue;
+    const a = by.get(f) || {acts: new Set(), cert: new Set(), yr: '', grade: ''};
+    const nm = String(it.trnActvNm || '').trim();
+    if (nm) { a.acts.add(nm); if (it.certYn === 'Y') a.cert.add(nm); }
+    const yr = String(it.evlYr || '');
+    if (it.snthsEvlGrd && yr >= a.yr) { a.yr = yr; a.grade = String(it.snthsEvlGrd).trim().slice(0, 8); }
+    by.set(f, a);
+  }
+  return Object.fromEntries([...by.entries()].map(([f, a]) => [f, {n: a.acts.size, cert: a.cert.size, grade: a.grade, yr: a.yr}]));
+}
+export const policyActOk = json => !!(json && json.header && /^A0100[01]$|^0+$/.test(String(json.header.resultCode)));
+// 시설 목록(지역별) + 활동 집계 붙이기. region: 'bucheon' | 'gyeonggi'. 재단 운영 시설이 먼저, 그다음 시설 종류·이름 순.
+export function policyFacilityView(rows, act, region) {
+  const ra = POLICY_REGIONS.find(r => r.id === region) || POLICY_REGIONS[0];
+  return (rows || []).filter(r => region === 'gyeonggi' || r.sgg === ra.prefix).map(r => ({...r, act: act && act[r.name] ? act[r.name] : null}))
+    .sort((a, b) => (b.ours ? 1 : 0) - (a.ours ? 1 : 0) || (region === 'gyeonggi' ? a.sgg.localeCompare(b.sgg) : 0) || a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+}
+// 열린국회 의안별 표결현황(ncocpgfiaoituanbr) 행 → {의안ID: {d: 처리일, y: 찬성, n: 반대, b: 기권, r: 결과}}.
+export function policyVoteMap(rows) {
+  const m = {};
+  for (const r of rows || []) { const id = String(r.BILL_ID || ''); if (id) m[id] = {d: polDate8(r.PROC_DT), y: Number(r.YES_TCNT) || 0, n: Number(r.NO_TCNT) || 0, b: Number(r.BLANK_TCNT) || 0, r: String(r.PROC_RESULT_CD || '')}; }
+  return m;
+}
+export const policyVoteText = v => (v ? `본회의 ${policyDateText(v.d)} ${v.r || '처리'} · 찬성 ${v.y} · 반대 ${v.n} · 기권 ${v.b}` : '');
+// 시설 요약(핵심 한눈에): 부천시 시설 수, 재단 운영 수, 재단 운영 시설의 안전 종합평가 등급(모두 같을 때만 '모두 X', 다르면 비움).
+export function policyFacilitySummary(view) {
+  const v = view || [], ours = v.filter(r => r.ours), gs = [...new Set(ours.map(r => r.act && r.act.grade).filter(Boolean))], ys = [...new Set(ours.map(r => r.act && r.act.yr).filter(Boolean))];
+  return {n: v.length, ours: ours.length, grade: gs.length === 1 && ours.every(r => r.act && r.act.grade) ? '모두 ' + gs[0] : '', yr: ys.length === 1 ? ys[0] : ''};
 }
