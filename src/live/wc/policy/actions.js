@@ -12,7 +12,13 @@
     renderMain();
   };
   // v1.114: 'benefit'(지원 서비스)가 빠져 있어 이 탭을 눌러도 아무 일도 일어나지 않던 것을 고침. 탭 목록은 POL_TABS 한 곣에서 만든다.
-  HOME_ACTS.polTab = (el, v, e) => { const p = policyState(), g = POL_GROUPS.find(x => x[1].includes(v)); if (!g) return; p.tab = v; p.gt[g[0]] = v; p.more = 20; renderMain(); };
+  HOME_ACTS.polTab = (el, v, e) => { const p = policyState(), g = POL_GROUPS.find(x => x[1].includes(v)); if (!g) return; p.tab = v; p.gt[g[0]] = v; p.more = 20; renderMain(); if (v === 'stat') polStatEnsure(false); };
+  // v1.117 실태조사 통계: 통계 고르기·목록으로·나누는 기준·추천 낱말·다시 받기
+  HOME_ACTS.polStatPick = (el, v) => { const i = Number(v); if (Number.isInteger(i)) polStatLoad(i); };
+  HOME_ACTS.polStatBack = () => { const p = policyState(); p.stx = null; p.more = 20; renderMain(); };
+  HOME_ACTS.polStatGroup = (el, v) => { const p = policyState(); if (!p.stx || !p.stx.rows) return; const g = R.policyStatTable(p.stx.rows, '').groups[Number(v)]; if (g) { p.stx.g = g; p.more = 20; renderMain(); } };
+  HOME_ACTS.polStatKw = (el, v) => { const p = policyState(); p.q = p.q === v ? '' : String(v || ''); p.more = 20; renderMain(); };
+  HOME_ACTS.polStatRetry = () => { const p = policyState(); p.err.statidx = ''; polStatEnsure(true); };
   // 핵심 한눈에 카드·달 막대·처리 현황이 자료 목록을 여는 길: 탭을 고르고 목록 제목으로 초점을 옮긴다.
   const polOpenList = (tab, keep) => { const p = policyState(), g = POL_GROUPS.find(x => x[1].includes(tab)); if (!g) return; p.tab = tab; p.gt[g[0]] = tab; p.more = 20; if (!keep) { p.q = ''; p.mon = ''; p.st = ''; } renderMain(); setTimeout(() => root.getElementById('pol-list-title')?.focus(), 0); };
   HOME_ACTS.polGo = (el, v) => polOpenList(v, false);
