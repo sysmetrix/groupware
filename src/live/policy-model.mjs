@@ -641,8 +641,10 @@ export function policyCertView(rows, oursNames) {
 
 // ---------- v1.118 정책 동향 모드화: 브리핑·추이·재단·지역·자료실·보고서 ----------
 // 화면을 '무엇을 하려는지'에 따라 다섯 모드로 나눈다. 아래는 모드가 쓰는 계산(순수 함수)이다. 화면·저장소·네트워크는 쓰지 않는다.
-export const POLICY_MODES = [['brief', '브리핑'], ['trend', '추이'], ['local', '재단·지역'], ['library', '자료실'], ['report', '보고서·근거']];
+// v1.121: 클릭해서 찾아가는 단계를 줄이려고 브리핑과 추이를 '한눈에' 한 화면으로 합쳤다(결론→현황판→새 자료→해석→주제 비교→추이 차트 순서, 위쪽 바로가기). 예전 'trend' 값은 'brief'로 본다.
+export const POLICY_MODES = [['brief', '한눈에'], ['library', '자료'], ['local', '재단·지역'], ['report', '보고서·근거']];
 export const policyModeOk = m => POLICY_MODES.some(x => x[0] === m);
+export const policyModeNorm = m => (m === 'trend' ? 'brief' : policyModeOk(m) ? m : 'brief');
 // 줄어듦 판단(늘어남 policyRise 의 반대): 앞선 9개월 월평균이 2건 이상이고 최근 3개월 월평균이 그 2/3 이하.
 export const POLICY_COOL = {ratio: 0.67, minBase: 2};
 const polF1 = n => (Math.round(n * 10) / 10).toFixed(1);
@@ -700,12 +702,12 @@ export function policyNarrative(o) {
     const ratio = tr.avgBase > 0 ? `${polF1(tr.avgRecent / tr.avgBase)}배` : '';
     const first = tr.avgBase > 0 ? `‘${L}’ 법률안은 최근 3개월 월 ${polF1(tr.avgRecent)}건으로, 앞선 9개월(월 ${polF1(tr.avgBase)}건)의 ${ratio}입니다.` : `‘${L}’ 법률안은 앞선 9개월에는 없다가 최근 3개월에 ${num(tr.recent3)}건이 나왔습니다.`;
     const why = tr.level === 'up' ? ' 뚜렷하게 늘었습니다(기준: 1.5배 이상이고 3개월 5건 이상).' : tr.level === 'down' ? ' 눈에 띄게 줄었습니다(기준: 앞선 9개월 월 2건 이상에서 2/3 이하).' : ' 큰 변화는 없습니다(기준: 늘어남은 1.5배 이상이고 5건 이상, 줄어듦은 2/3 이하).';
-    out.push({id: 'bill', g: 'law', tone: tr.level === 'up' ? 'up' : tr.level === 'down' ? 'down' : '', text: first + why, go: {mode: 'trend', tab: 'bill'}});
+    out.push({id: 'bill', g: 'law', tone: tr.level === 'up' ? 'up' : tr.level === 'down' ? 'down' : '', text: first + why, go: {mode: 'brief', at: 'trend'}});
   }
   const st = o.bills && o.bills.length ? policyBillStats(o.bills) : null;
   if (st && st.total) {
     const n = l => (st.status.find(x => x.label === l) || {n: 0}).n, pend = n('계류 중'), ok = st.status.filter(x => /가결/.test(x.label)).reduce((a, x) => a + x.n, 0), off = st.status.filter(x => /폐기|철회|부결/.test(x.label)).reduce((a, x) => a + x.n, 0), top = st.committees[0];
-    out.push({id: 'status', g: 'law', tone: '', text: `22대 국회에서 이 주제의 법률안 ${num(st.total)}건 중 계류 중 ${num(pend)}건(${Math.round(pend / st.total * 100)}%), 가결 ${num(ok)}건, 폐기·철회 ${num(off)}건입니다.${pend / st.total >= 0.7 ? ' 대부분 아직 심사 중이라 시행까지는 시간이 걸립니다.' : ''}${top ? ` 소관은 ${top.label}에 ${num(top.n)}건(${Math.round(top.n / st.total * 100)}%)이 모여 있습니다.` : ''}`, go: {mode: 'trend', tab: 'bill'}});
+    out.push({id: 'status', g: 'law', tone: '', text: `22대 국회에서 이 주제의 법률안 ${num(st.total)}건 중 계류 중 ${num(pend)}건(${Math.round(pend / st.total * 100)}%), 가결 ${num(ok)}건, 폐기·철회 ${num(off)}건입니다.${pend / st.total >= 0.7 ? ' 대부분 아직 심사 중이라 시행까지는 시간이 걸립니다.' : ''}${top ? ` 소관은 ${top.label}에 ${num(top.n)}건(${Math.round(top.n / st.total * 100)}%)이 모여 있습니다.` : ''}`, go: {mode: 'brief', at: 'trend'}});
   }
   if (Array.isArray(o.notices)) {
     const rows = policyFeedSort('notice', o.notices, t8), soon = rows.filter(r => policyDday(r.due, t8) <= 7);
@@ -724,7 +726,7 @@ export function policyNarrative(o) {
     if (rows.length) out.push({id: 'benefit', g: 'support', tone: '', text: `신청할 수 있는 관련 지원 서비스가 ${num(rows.length)}건(부천시 ${by[0]}건, 경기도 ${by[1]}건, 중앙부처 ${by[2]}건)입니다.`, go: {mode: 'library', tab: 'benefit'}});
   }
   const pc = o.popChange;
-  if (pc && Number.isFinite(pc.b)) out.push({id: 'pop', g: 'local', tone: pc.diff < 0 ? 'down' : '', text: `부천시 ${o.ageLabel || '인구'}는 ${num(pc.b)}명으로, ${String(pc.from).slice(0, 4)}년 ${+String(pc.from).slice(4, 6)}월보다 ${num(Math.abs(pc.diff))}명${pc.pct !== null && pc.pct !== undefined ? `(${Math.abs(pc.pct).toFixed(1)}%)` : ''} ${pc.diff < 0 ? '줄었습니다' : '늘었습니다'}.`, go: {mode: 'trend'}});
+  if (pc && Number.isFinite(pc.b)) out.push({id: 'pop', g: 'local', tone: pc.diff < 0 ? 'down' : '', text: `부천시 ${o.ageLabel || '인구'}는 ${num(pc.b)}명으로, ${String(pc.from).slice(0, 4)}년 ${+String(pc.from).slice(4, 6)}월보다 ${num(Math.abs(pc.diff))}명${pc.pct !== null && pc.pct !== undefined ? `(${Math.abs(pc.pct).toFixed(1)}%)` : ''} ${pc.diff < 0 ? '줄었습니다' : '늘었습니다'}.`, go: {mode: 'brief', at: 'pop'}});
   const f = o.facility;
   if (f && f.n) out.push({id: 'facility', g: 'local', tone: '', text: `부천시 청소년수련시설은 ${num(f.n)}곳이고 이 중 재단 운영이 ${num(f.ours)}곳입니다.${f.grade ? ` 재단 운영 시설의 안전 종합평가는 ${f.grade}(${f.yr}년)입니다.` : ''}`, go: {mode: 'local'}});
   if (o.cert && o.cert.n) out.push({id: 'cert', g: 'local', tone: '', text: `부천시 청소년 활동 인증프로그램은 ${num(o.cert.n)}개입니다${o.cert.last ? `(가장 최근 등록 ${policyDateText(o.cert.last)})` : ''}.`, go: {mode: 'library', tab: 'cert'}});
@@ -835,4 +837,63 @@ export function policyPopSummary(points) {
 export function policyPopTsv(rows, unit, ageLabel) {
   const f = x => (x === null || x === undefined ? '' : String(x)), h = ['기간', ageLabel + ' 인구(명)', unit === 'y' ? '전년 대비 증감' : '전 달 대비 증감', unit === 'y' ? '전년 대비 증감률(%)' : '전 달 대비 증감률(%)'].concat(unit === 'm' ? ['전년 같은 달 대비 증감', '전년 같은 달 대비 증감률(%)'] : []);
   return [h].concat((rows || []).map(r => [r.label, r.v, f(r.diff), r.pct === null ? '' : r.pct.toFixed(2)].concat(unit === 'm' ? [f(r.yoy), r.yoyPct === null ? '' : r.yoyPct.toFixed(2)] : []))).map(l => l.join('\t')).join('\n');
+}
+
+// ---------- v1.121 한눈에: 자료 현황판과 모아보기 ----------
+const polLatest = rows => (rows || []).reduce((m, r) => (r && r.date && r.date > m ? r.date : m), '');
+const polNewest = (rows, n, url, sub) => (rows || []).filter(r => r && r.name).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name)).slice(0, n).map(r => ({name: String(r.name), date: r.date || '', when: policyDateText(r.date), url: (url ? url(r) : r.url) || '', sub: String((sub ? sub(r) : r.sub) || '')}));
+// 현황판: 자료 종류를 중요한 순서(지금 확인 → 국회 → 법령·제도 → 지원·정부 → 현장 → 조사·통계)로 한 표에 늘어놓는다.
+// o = {t8, youth, bills:{full,total,rows}|null, law, ordin, rule, expc, notice, petition, report, gov, benefit, facility(시설 보기 줄)|null, cert(부천 인증 줄)|null, statN, miss:{종류id: '연결 필요'|'받는 중'|'조회 못 함'}}
+// 받지 못한 종류는 n:null 과 state 로 보이고 0건이라고 말하지 않는다. 줄 {id(=자료 탭), label, n, latest, gist, tone, top:[{name, when, url, sub}], state}.
+export function policyBoard(o) {
+  const t8 = polDate8(o && o.t8);
+  if (!t8) return [];
+  const num = n => Number(n).toLocaleString('ko-KR'), miss = (o && o.miss) || {};
+  const R1 = (id, label, rows, f) => (Array.isArray(rows) ? {id, label, n: rows.length, latest: polLatest(rows), tone: '', state: '', ...f(rows)} : {id, label, n: null, latest: '', gist: '', tone: '', top: [], state: miss[id] || '받는 중'});
+  const g = [];
+  const nt = Array.isArray(o.notice) ? policyFeedSort('notice', o.notice, t8) : null;
+  g.push({id: 'now', label: '지금 확인', rows: [R1('notice', '입법예고(의견 제출 중)', nt, rows => { const soon = rows.filter(r => policyDday(r.due, t8) <= 7).length; return {latest: '', tone: soon ? 'hot' : '', gist: rows.length ? (soon ? `7일 안 마감 ${soon}건 · 가장 빠른 ${policyDdayText(policyDday(rows[0].due, t8))}` : `가장 빠른 마감 ${policyDdayText(policyDday(rows[0].due, t8))}`) : '의견을 받는 입법예고가 없습니다', top: rows.slice(0, 3).map(r => ({name: r.name, date: r.due, when: policyDdayText(policyDday(r.due, t8)), url: r.url || '', sub: r.sub || ''}))}; })]});
+  const b = o.bills, full = b && b.full;
+  g.push({id: 'law', label: '국회', rows: [
+    R1('bill', '법률안(22대)', b && Array.isArray(b.rows) ? b.rows : null, rows => { const st = full ? policyBillStats(rows) : null, pend = st ? (st.status.find(x => x.label === '계류 중') || {n: 0}).n : 0; return {n: full ? rows.length : Number(b.total) || rows.length, latest: full ? polLatest(rows) : '', gist: full ? `최근 3개월 ${num(policyRecentCount(rows, t8, 91))}건 · 계류 중 ${st && st.total ? Math.round(pend / st.total * 100) : 0}%` : '키 없이 받은 건수(최근 5건만 보임)', top: polNewest(rows, 3, r => policyBillUrl(r.id), r => [r.committee, r.result].filter(Boolean).join(' · '))}; }),
+    R1('petition', '청원(계류)', o.petition, rows => ({gist: rows.length ? `가장 최근 ${policyDateText(polLatest(rows))}` : '계류 중인 청원이 없습니다', top: polNewest(rows, 3)})),
+    R1('report', '국회입법조사처 보고서', o.report, rows => ({gist: '이슈와 논점', top: polNewest(rows, 3)})),
+  ]});
+  g.push({id: 'rules', label: '법령·제도', rows: [
+    R1('law', '현행 법령', o.law, rows => ({gist: `최근 1년 제·개정 ${num(policyRecentCount(rows, t8, 365))}개`, top: polNewest(rows, 3, r => policyLawUrl('law', r.name), r => [r.type, r.change, r.org].filter(Boolean).join(' · '))})),
+    R1('ordin', '부천시 자치법규', o.ordin, rows => ({gist: `최근 1년 제·개정 ${num(policyRecentCount(rows, t8, 365))}건`, top: polNewest(rows, 3, r => policyLawUrl('ordin', r.name), r => [r.type, r.change].filter(Boolean).join(' · '))})),
+    R1('rule', '행정규칙(고시·훈령·예규)', o.rule, rows => ({gist: `최근 1년 발령 ${num(policyRecentCount(rows, t8, 365))}건`, top: polNewest(rows, 3)})),
+    R1('expc', '법령해석례', o.expc, rows => ({gist: `최근 1년 회신 ${num(policyRecentCount(rows, t8, 365))}건`, top: polNewest(rows, 3)})),
+  ]});
+  const bn = Array.isArray(o.benefit) ? policyFeedSort('benefit', o.benefit, t8) : null, gv = Array.isArray(o.gov) ? o.gov : null;
+  g.push({id: 'support', label: '지원·정부', rows: [
+    R1('gov', '정부 발표(30일)', gv, rows => { const w = policyWeekly(rows, t8, 4), a = w[3].n + w[2].n, c = w[1].n + w[0].n; return {gist: `최근 2주 ${a}건(그 앞 2주 ${c}건)`, top: polNewest(rows, 3, null, r => r.sub)}; }),
+    R1('benefit', '지원 서비스', bn, rows => ({latest: '', gist: `부천시 ${rows.filter(r => r.rank === 0).length} · 경기도 ${rows.filter(r => r.rank === 1).length} · 중앙 ${rows.filter(r => r.rank === 2).length}`, top: rows.slice(0, 3).map(r => ({name: r.name, date: '', when: '', url: r.url || '', sub: r.sub || ''}))})),
+  ]});
+  if (o.youth) g.push({id: 'field', label: '현장(부천시)', rows: [
+    R1('facility', '청소년수련시설', Array.isArray(o.facility) ? o.facility : null, rows => { const ours = rows.filter(r => r.ours), gs = [...new Set(ours.map(r => r.act && r.act.grade).filter(Boolean))]; return {latest: '', gist: `재단 운영 ${ours.length}곳${gs.length === 1 && ours.every(r => r.act && r.act.grade) ? ' · 안전 종합평가 모두 ' + gs[0] : ''}`, top: rows.slice(0, 3).map(r => ({name: (r.ours ? '[재단] ' : '') + r.name, date: '', when: '', url: r.url || '', sub: [r.type, r.cap ? '정원 ' + num(r.cap) + '명' : ''].filter(Boolean).join(' · ')}))}; }),
+    R1('cert', '청소년 활동 인증프로그램', Array.isArray(o.cert) ? o.cert : null, rows => ({gist: rows.length ? `가장 최근 등록 ${policyDateText(polLatest(rows))}` : '인증프로그램이 없습니다', top: polNewest(rows, 3, null, r => [r.org, policyCertPrice(r.price)].filter(Boolean).join(' · '))})),
+  ]});
+  g.push({id: 'research', label: '조사·통계', rows: [
+    Number.isFinite(o.statN) ? {id: 'stat', label: '청소년 종합 실태조사 통계', n: o.statN, latest: '', gist: '2020년 조사 · 낱말로 찾아 성별·연령별 표로', tone: '', top: [], state: ''} : {id: 'stat', label: '청소년 종합 실태조사 통계', n: null, latest: '', gist: '', tone: '', top: [], state: miss.stat || '열면 목록을 만듭니다'},
+    {id: 'survey', label: '청소년정책연구원 조사 문항', n: null, latest: '', gist: '낱말(우울·스마트폰 등)로 문항 검색', tone: '', top: [], state: '검색형'},
+  ]});
+  return g;
+}
+// 모아보기: 여러 종류의 받아 둔 목록을 한 줄 모양으로 합쳐 최신순(기본)으로 보인다. kind 는 탭 id, label 은 화면 이름. 날짜 없는 것은 맨 뒤.
+export function policyAllFeed(o, perKind = 300) {
+  const out = [], add = (tab, label, rows, f) => { for (const r of (rows || []).slice(0, perKind)) { if (!r || !r.name) continue; const x = f(r); out.push({tab, label, name: String(r.name), date: r.date || '', sub: String(x.sub || ''), url: x.url || ''}); } };
+  const b = o && o.bills;
+  add('bill', '법률안', b && b.rows, r => ({sub: [r.committee, r.result].filter(Boolean).join(' · '), url: policyBillUrl(r.id)}));
+  add('notice', '입법예고', o && o.notice, r => ({sub: r.due ? '의견 제출 ~' + policyDateText(r.due) : '', url: r.url}));
+  add('petition', '청원', o && o.petition, r => ({sub: r.sub, url: r.url}));
+  add('report', '연구보고서', o && o.report, r => ({sub: r.sub, url: r.url}));
+  add('law', '법령', o && o.law, r => ({sub: [r.type, r.change, r.org].filter(Boolean).join(' · '), url: policyLawUrl('law', r.name)}));
+  add('ordin', '자치법규', o && o.ordin, r => ({sub: [r.type, r.change, r.org].filter(Boolean).join(' · '), url: policyLawUrl('ordin', r.name)}));
+  add('rule', '행정규칙', o && o.rule, r => ({sub: r.sub, url: r.url}));
+  add('expc', '법령해석', o && o.expc, r => ({sub: r.sub, url: r.url}));
+  add('gov', '정부 발표', o && o.gov, r => ({sub: r.sub, url: r.url}));
+  add('benefit', '지원 서비스', o && o.benefit, r => ({sub: r.sub, url: r.url}));
+  add('cert', '인증 프로그램', o && o.cert, r => ({sub: [r.org, policyCertPrice(r.price), r.target].filter(Boolean).join(' · '), url: ''}));
+  return out.sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name, 'ko')); // 최신순(날짜 없는 것은 뒤)
 }

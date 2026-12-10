@@ -13,8 +13,8 @@
   const POL_OD_DOC = 'https://infuser.odcloud.kr/oas/docs?namespace=15097972/v1'; // 달별 주소 목록(명세)
   const POL_POP_CODE = '4119'; // 부천시 행정기관코드 앞자리
   const POL_ASM_BASE = 'https://open.assembly.go.kr/portal/openapi/'; // 입법예고·청원·입법조사처 보고서(같은 열린국회 키)
-  const POL_TABS = [['bill', '법률안'], ['law', '법령'], ['ordin', '자치법규'], ['rule', '행정규칙'], ['expc', '법령해석'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구보고서'], ['gov', '정부 발표'], ['benefit', '지원 서비스'], ['facility', '청소년 시설'], ['cert', '인증 프로그램'], ['stat', '실태조사 통계'], ['survey', '조사 문항']];
-  const POL_GROUPS = [['국회', ['bill', 'notice', 'petition', 'report']], ['법령', ['law', 'ordin', 'rule', 'expc']], ['정부·지원', ['gov', 'benefit', 'facility', 'cert']], ['조사', ['survey', 'stat']]];
+  const POL_TABS = [['all', '전체 최신'], ['bill', '법률안'], ['law', '법령'], ['ordin', '자치법규'], ['rule', '행정규칙'], ['expc', '법령해석'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구보고서'], ['gov', '정부 발표'], ['benefit', '지원 서비스'], ['facility', '청소년 시설'], ['cert', '인증 프로그램'], ['stat', '실태조사 통계'], ['survey', '조사 문항']];
+  const POL_GROUPS = [['모아보기', ['all']], ['국회', ['bill', 'notice', 'petition', 'report']], ['법령', ['law', 'ordin', 'rule', 'expc']], ['정부·지원', ['gov', 'benefit', 'facility', 'cert']], ['조사', ['survey', 'stat']]];
   const POL_GOV = 'https://apis.data.go.kr/1371000/policyNewsService2/policyNewsList2'; // 정책브리핑 정책뉴스(공공데이터포털 키, 활용신청 자동 승인)
   // 캐시 식별자: 조회 방식을 바꾸면 올려서 다른 PC도 다시 받게 한다. 지원 서비스 b4(v1.114 복지로 추가), 규칙·해석 r1, 인구 od2(v1.114 두 달 → 두 달 간격 7개 달과 행정동).
   const polSigBenefit = t => t.words.concat(t.news || []).join(',') + '|b4';
@@ -28,7 +28,7 @@
       const visit = R.policyVisitNext(store.get('policyVisit', null), polYmd8()); // 지난 방문일: 같은 날 다시 열어도 이전 날을 유지한다(새 자료 표시용)
       store.set('policyVisit', visit);
       const last = store.get('policyView', null) || {}; // v1.115: 마지막으로 보던 주제·탭을 이 PC에서 이어 연다(직접 입력 주제는 아래 polApplyView 뒤에 확인)
-      S.policy = {topic: R.policyTopic(last.topic, null) ? last.topic : last.topic === 'custom' ? 'custom' : 'youth', custom: null, customOpen: false, tab: POL_TABS.some(t => t[0] === last.tab) ? last.tab : 'bill', mode: R.policyModeOk(last.mode) ? last.mode : 'brief', popu: last.popu === 'y' ? 'y' : 'm', popAge: '', basket: R.policyBasketClean(store.get('policyBasket', [])), snap: store.get('policySnap', null), region: 'bucheon', more: 20, busy: 0, cache: store.get('policyCache', {}) || {}, err: {}, tried: new Set(), prev: visit.prev, q: '', mon: '', st: '', gt: {}};
+      S.policy = {topic: R.policyTopic(last.topic, null) ? last.topic : last.topic === 'custom' ? 'custom' : 'youth', custom: null, customOpen: false, tab: POL_TABS.some(t => t[0] === last.tab) ? last.tab : 'all', mode: R.policyModeNorm(last.mode), sort: 'new', popu: last.popu === 'y' ? 'y' : 'm', popAge: '', basket: R.policyBasketClean(store.get('policyBasket', [])), snap: store.get('policySnap', null), region: 'bucheon', more: 20, busy: 0, cache: store.get('policyCache', {}) || {}, err: {}, tried: new Set(), prev: visit.prev, q: '', mon: '', st: '', gt: {}};
       if (typeof polLocal === 'function' && typeof polApplyView === 'function') polApplyView(polLocal()); // 지역·직접 입력 주제는 다른 PC와 맞춘 값으로 시작
       if (S.policy.topic === 'custom' && !(S.policy.custom && S.policy.custom.words)) S.policy.topic = 'youth';
     }
@@ -355,7 +355,14 @@
     if (tab === 'bill' && p.mon) list = list.filter(x => String(x.date || '').startsWith(p.mon));
     if (tab === 'bill' && p.st) list = list.filter(x => (x.result || '계류 중') === p.st);
     if (q) list = list.filter(x => polQNorm([x.name, x.sub, x.sum, x.committee, x.org, x.result, x.op, x.addr, x.type, x.target].join(' ')).includes(q));
-    return list;
+    return polSortRows(list, tab);
+  }
+  // v1.121 정렬: 날짜가 있는 목록(전체·법률안·법령·자치법규·행정규칙·법령해석·청원·보고서·정부 발표·인증)만 최신순(기본)·오래된순·이름순. 입법예고(마감 임박순)·지원 서비스(부천→경기→중앙)·시설은 제 순서를 지킨다.
+  const POL_SORTABLE = ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'petition', 'report', 'gov', 'cert'];
+  function polSortRows(rows, tab) {
+    const p = policyState();
+    if (!POL_SORTABLE.includes(tab) || p.sort === 'new' || !p.sort) return rows;
+    return rows.slice().sort(p.sort === 'old' ? (a, b) => (a.date || '9').localeCompare(b.date || '9') || a.name.localeCompare(b.name, 'ko') : (a, b) => a.name.localeCompare(b.name, 'ko') || (b.date || '').localeCompare(a.date || ''));
   }
   const polFilterText = () => { const p = policyState(); return [p.mon ? `${polYmText(p.mon)} 발의` : '', p.st ? `처리 결과 '${p.st}'` : '', p.q.trim() ? `낱말 '${p.q.trim()}'` : ''].filter(Boolean).join(' · '); };
   const polNoMatch = () => `<div class="empty pol-empty"><b>조건에 맞는 자료가 없습니다</b>${esc(polFilterText())}<div class="acts" style="justify-content:center"><button class="btn sm" data-act="polFilterClear">거르기 풀기</button></div></div>`;
@@ -400,6 +407,7 @@
   function polList(tab, topic, region) {
     const p = policyState(), key = (tab === 'ordin' ? 'ordin:' + region.id : tab) + ':' + polCk(topic), c = p.cache[key], err = p.err[key];
     const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts" style="justify-content:center">${button}</div>`}</div>`;
+    if (tab === 'all' && typeof polAllView === 'function') return polAllView();
     if (tab === 'survey') return polSurveyList();
     if (tab === 'facility' && typeof polFacilityList === 'function') return polFacilityList();
     if (tab === 'cert' && typeof polCertList === 'function') return polCertList();

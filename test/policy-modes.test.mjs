@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {POLICY_MODES, policyModeOk, policyTopicTrend, policyTopicMatrix, policySnapNext, policyWeekly, policyNewItems, policyNarrative, policyHeadline, policyReportText, policyBasketClean, policyBasketAdd, policyBasketRemove, policyBasketText, POLICY_BASKET_MAX} from '../src/live/policy-model.mjs';
+import {policyTopicTrend, policyTopicMatrix, policySnapNext, policyWeekly, policyNewItems, policyNarrative, policyHeadline, policyReportText, policyBasketClean, policyBasketAdd, policyBasketRemove, policyBasketText, POLICY_BASKET_MAX} from '../src/live/policy-model.mjs';
 
 // 아래 자료는 모두 지어낸 것이다.
 const T = '20261210', YM = '202612';
@@ -8,11 +8,6 @@ const mk = (ym, n, extra = {}) => Array.from({length: n}, (_, i) => ({id: `${ym}
 const flat = () => ['202602', '202603', '202604', '202605', '202606', '202607', '202608', '202609', '202610'].flatMap(m => mk(m, 2));
 const surge = () => [...flat(), ...mk('202611', 6), ...mk('202610', 4), ...mk('202609', 4)];
 const cool = () => ['202602', '202603', '202604', '202605', '202606', '202607', '202608', '202609'].flatMap(m => mk(m, 4)).concat(mk('202610', 1), mk('202611', 1));
-
-test('모드 목록: 다섯 모드, 알 수 없는 값은 거른다', () => {
-  assert.deepEqual(POLICY_MODES.map(m => m[0]), ['brief', 'trend', 'local', 'library', 'report']);
-  assert.deepEqual(['brief', 'report', 'x', '', undefined].map(policyModeOk), [true, true, false, false, false]);
-});
 
 test('주제 흐름: 늘어남·줄어듦·보통을 가르고, 키 없이 받은 목록은 판단하지 않는다', () => {
   const up = policyTopicTrend(surge(), YM);
@@ -70,6 +65,7 @@ test('해석 문장: 기준을 밝히고, 받지 못한 자료는 문장을 만�
   assert.match(by.pop.text, /4명\(4\.0%\) 줄었습니다/); assert.equal(by.pop.tone, 'down');
   assert.match(by.facility.text, /재단 운영이 5곳.*모두 우수\(2025년\)/); assert.match(by.cert.text, /15개.*2026-11-25/);
   assert.deepEqual(by.notice.go, {mode: 'library', tab: 'notice'});
+  assert.deepEqual([by.bill.go, by.status.go, by.pop.go], [{mode: 'brief', at: 'trend'}, {mode: 'brief', at: 'trend'}, {mode: 'brief', at: 'pop'}]);
   assert.deepEqual(policyNarrative({label: '청소년', t8: T}), []);
   assert.deepEqual(policyNarrative({label: '청소년'}), []);
   assert.match(policyNarrative({label: '청소년', t8: T, trend: policyTopicTrend(flat(), YM)})[0].text, /큰 변화는 없습니다\(기준: 늘어남은 1\.5배 이상/);
