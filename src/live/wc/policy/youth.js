@@ -148,6 +148,21 @@
     return `${back}<h3 class="pol-sth">${esc(x.name)}</h3><p class="muted pol-note">청소년 종합 실태조사 ${esc(t.year || '2020')}년 · 성평등가족부 · 값은 원자료 그대로(대부분 %). 비어 있는 값은 –.</p>${g}<div class="pol-tbl-w"><table class="pol-tbl" aria-label="${esc(x.name)}"><thead><tr><th scope="col">항목</th>${th}</tr></thead><tbody>${tr}</tbody></table></div>${t.lines.length > shown.length ? `<div class="acts"><button class="btn sm ghost" data-act="polMore">더 보기 (${polNum(t.lines.length - shown.length)}줄 남음)</button></div>` : ''}`;
   }
   // v1.116 청소년 시설 목록: 부천시(재단 운영 시설이 먼저) 또는 경기도 전체. 부천시 시설에는 안전 종합평가 등급과 신고된 수련활동 수(이름 기준, 처리 단계별 중복 제외)가 붙는다.
+  // v1.119: 이름을 누르면 시설 홈페이지(새 창), [지도]는 카카오맵, [상세]는 그 자리에서 펼쳐 운영·연락·시간·안전평가 분야별 등급·신고 활동·인증 프로그램을 본다.
+  // 링크 단추 묶음(홈페이지·지도). 주소는 R.policySafeUrl(http/https만)·R.policyMapUrl(카카오맵 고정 주소)이 만든 값이다. 재단·지역 모드의 시설 표도 쓴다.
+  function polFacLinks(r) {
+    const home = r.url, map = R.policyMapUrl(r.name, r.lat, r.lon, r.addr);
+    return (home ? `<a class="btn sm ghost" href="${esc(home)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.name + ' 홈페이지(새 창)')}">홈페이지${ic('ext')}</a>` : '') + (map ? `<a class="btn sm ghost" href="${esc(map)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.name + ' 지도(새 창)')}">지도${ic('ext')}</a>` : '');
+  }
+  function polFacDetail(r) {
+    const p = policyState(), a = r.act, kv = (k, v) => (v ? `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>` : '');
+    const det = a && a.det ? Object.entries(a.det).map(([k, v]) => k + ' ' + v).join(' · ') : '';
+    const cr = p.cache.cert, certs = cr ? (cr.bucheon || []).concat(cr.gyeonggi || []).filter(x => x.org === r.name).filter((x, i, l) => l.findIndex(y => y.id === x.id) === i) : [];
+    const acts = a && a.names && a.names.length ? `<div><dt>신고된 수련활동</dt><dd>${esc(polNum(a.n))}개${a.cert ? esc(' · 인증 ' + a.cert + '개') : ''}<ul class="pol-fl">${a.names.slice(0, 6).map(n => `<li>${esc(n)}</li>`).join('')}</ul>${a.n > 6 ? '<span class="muted">처음 6개만 보입니다</span>' : ''}</dd></div>` : '';
+    const cl = certs.length ? `<div><dt>인증 프로그램</dt><dd><ul class="pol-fl">${certs.slice(0, 5).map(x => `<li>${esc(x.name)}<span class="muted">${esc(' · ' + [R.policyCertPrice(x.price), x.target].filter(Boolean).join(' · '))}</span></li>`).join('')}</ul>${certs.length > 5 ? `<span class="muted">${esc(polNum(certs.length - 5))}개 더 · 자료실 인증 프로그램에서 봅니다</span>` : ''}</dd></div>` : '';
+    const pin = typeof polPin === 'function' ? polPin('청소년수련시설', '성평등가족부', r.name + ' 청소년수련시설', '', r.url) : '';
+    return `<div class="pol-fdet" role="region" aria-label="${esc(r.name + ' 상세')}"><dl>${kv('운영', [r.mode, r.op].filter(Boolean).join(' '))}${kv('설치', [r.own, r.pub].filter(Boolean).join(' · '))}${kv('주소', r.addr)}${kv('전화', R.policyTelText(r.tel))}${kv('팩스', R.policyTelText(r.fax))}${kv('운영시간', r.hours)}${kv('휴관', r.hol)}${kv('주차', r.park)}${kv('정원', r.cap ? polNum(r.cap) + '명' + (r.stay ? ' (숙박 ' + polNum(r.stay) + '명)' : '') : '')}${kv('최초 등록', r.since ? R.policyDateText(r.since) : '')}${kv('안전 종합평가', a && a.grade ? a.grade + '(' + a.yr + '년)' + (det ? ' · 분야별 ' + det : '') : '')}${acts}${cl}</dl><div class="acts">${polFacLinks(r)}${pin}<button type="button" class="btn sm ghost" data-act="polFacOpen" data-v="${esc(r.id)}">접기</button></div></div>`;
+  }
   function polFacilityList() {
     const p = policyState(), keys = polKeys(), c = p.cache.facility, err = p.err.facility, demo = !!window.BWYFGW_DEMO;
     const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts" style="justify-content:center">${button}</div>`}</div>`;
@@ -158,9 +173,13 @@
     if (!rows.length) return empty('해당하는 시설이 없습니다', '이 지역의 수련시설 자료가 없습니다.');
     const shown = rows.slice(0, p.more);
     const li = shown.map(r => {
-      const a = r.act, sub = [r.own, r.op ? (r.mode ? r.mode + ' ' : '') + r.op : '', r.cap ? `정원 ${polNum(r.cap)}명` : '', wide ? r.sgg : '', r.addr, r.tel, a && a.grade ? `안전 종합평가 ${a.grade}(${a.yr}년)` : '', a ? `신고된 수련활동 ${polNum(a.n)}개(이름 기준)${a.cert ? ' · 인증 ' + a.cert + '개' : ''}` : ''].filter(Boolean).join(' · ');
-      return `<li><div class="pol-row"><span class="pol-d">${esc(r.type)}</span><span class="pol-t">${r.ours ? '<span class="bdg check">재단 운영</span> ' : ''}${esc(r.name)}</span><span class="pol-sub">${esc(sub)}</span></div></li>`;
+      const a = r.act, open = p.fx === r.id, sub = [r.own, r.op ? (r.mode ? r.mode + ' ' : '') + r.op : '', r.cap ? `정원 ${polNum(r.cap)}명` : '', wide ? r.sgg : '', r.addr, R.policyTelText(r.tel), a && a.grade ? `안전 종합평가 ${a.grade}(${a.yr}년)` : '', a ? `신고된 수련활동 ${polNum(a.n)}개(이름 기준)${a.cert ? ' · 인증 ' + a.cert + '개' : ''}` : ''].filter(Boolean).join(' · ');
+      const nm = r.url ? `<a class="pol-nm" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="홈페이지 열기(새 창)">${esc(r.name)}${ic('ext')}</a>` : esc(r.name);
+      return `<li class="pol-li pol-fli ${open ? 'open' : ''}"><div class="pol-row pol-frow"><span class="pol-d">${esc(r.type)}</span><span class="pol-t">${r.ours ? '<span class="bdg check">재단 운영</span> ' : ''}${nm}</span><span class="pol-sub">${esc(sub)}</span><span class="pol-fa">${polFacLinks({...r, url: ''})}<button type="button" class="btn sm ghost" data-act="polFacOpen" data-v="${esc(r.id)}" aria-expanded="${open}">${open ? '접기' : '상세'}</button></span></div>${open ? polFacDetail(r) : ''}</li>`;
     }).join('');
     const warn = (c.notes || []).map(n => `<span class="pol-warn">${esc(n)}</span> `).join('');
-    return `<p class="muted pol-note">${esc(wide ? '경기도 청소년수련시설 전체' : '부천시 청소년수련시설')}(성평등가족부) · 안전 평가와 수련활동 신고는 한국청소년활동진흥원 자료. ${warn}${polFiltered('facility') ? `${esc(polNum(rows.length))}곳 표시(전체 ${esc(polNum(all.length))}곳). ` : ''}${esc(polAt(c.at))} 기준.</p><ul class="pol-list">${li}</ul>${rows.length > shown.length ? `<div class="acts"><button class="btn sm ghost" data-act="polMore">더 보기 (${polNum(rows.length - shown.length)}곳 남음)</button></div>` : ''}`;
+    return `<p class="muted pol-note">${esc(wide ? '경기도 청소년수련시설 전체' : '부천시 청소년수련시설')}(성평등가족부) · 이름을 누르면 시설 홈페이지, [상세]에서 운영·연락·안전 평가·신고 활동을 봅니다. 안전 평가와 수련활동 신고는 한국청소년활동진흥원 자료. ${warn}${polFiltered('facility') ? `${esc(polNum(rows.length))}곳 표시(전체 ${esc(polNum(all.length))}곳). ` : ''}${esc(polAt(c.at))} 기준.</p><ul class="pol-list">${li}</ul>${rows.length > shown.length ? `<div class="acts"><button class="btn sm ghost" data-act="polMore">더 보기 (${polNum(rows.length - shown.length)}곳 남음)</button></div>` : ''}`;
   }
+  HOME_ACTS.polFacOpen = (el, v) => { const p = policyState(); p.fx = p.fx === v ? '' : String(v || ''); polListPaint(); };
+  // 재단·지역의 시설 표에서 [상세]: 자료실 청소년 시설 탭을 부천시로 열고 그 시설을 펼친다.
+  HOME_ACTS.polFacGo = (el, v) => { const p = policyState(), g = POL_GROUPS.find(x => x[1].includes('facility')); p.mode = 'library'; p.tab = 'facility'; if (g) p.gt[g[0]] = 'facility'; p.region = 'bucheon'; p.q = ''; p.fx = String(v || ''); p.more = 20; renderMain(); setTimeout(() => { const e = root.querySelector('.pol-fli.open'); if (e) e.scrollIntoView({block: 'center'}); }, 0); };

@@ -67,6 +67,11 @@
   check('지원 서비스 탭이 열림', tabBtn('benefit').getAttribute('aria-selected') === 'true' && count() > 0);
   tabBtn('facility').click(); await tick();
   check('청소년 시설 탭: 재단 운영 표시·안전 평가 줄', count() === 3 && !!$('#polListBody .bdg.check') && /안전 종합평가 우수/.test($('#polListBody').textContent));
+  check('시설 이름은 홈페이지 링크(새 창)·지도 단추', !!$('#polListBody a.pol-nm[href^="https://www.w3.org"][target="_blank"][rel~="noopener"]') && all('#polListBody a[href^="https://map.kakao.com/link/"]').length === 3);
+  $('#polListBody [data-act="polFacOpen"][data-v^="예시청소년센터"]').click(); await tick();
+  check('[상세]를 누르면 운영·연락·시간·안전 평가 분야별·신고 활동이 펼쳐짐', !!$('#polListBody .pol-fdet') && /032-000-0000/.test($('#polListBody .pol-fdet').textContent) && /화-토 09:00~21:00/.test($('#polListBody .pol-fdet').textContent) && /건축 A/.test($('#polListBody .pol-fdet').textContent) && /예시 체험 활동 가/.test($('#polListBody .pol-fdet').textContent) && $('#polListBody .pol-frow [data-act="polFacOpen"][aria-expanded="true"]'));
+  $('#polListBody .pol-fdet [data-act="polFacOpen"]').click(); await tick();
+  check('[접기]로 닫힘', !$('#polListBody .pol-fdet'));
   $('[data-act="polRegion"][data-v="gyeonggi"]').click(); await tick();
   check('시설 지역을 경기도 전체로', count() === 4 && $('[data-act="polRegion"][data-v="gyeonggi"]').textContent.trim() === '경기도 전체');
   $('[data-act="polRegion"][data-v="bucheon"]').click(); await tick();
@@ -96,6 +101,10 @@
   // ---- 재단·지역 ----
   await mode('local');
   check('재단·지역: 지표 카드·시설 표·인구 추이', all('#pol-local .pol-stats5 .pol-stat').length === 5 && all('#pol-local table.pol-tbl tbody tr').length === 3 && !!$('#pol-local svg polyline') && all('#pol-local [data-act="polNarrGo"]').length >= 4);
+  check('재단·지역 시설 표: 홈페이지·지도 바로가기', !!$('#pol-local table.pol-tbl a[href^="https://www.w3.org"]') && all('#pol-local table.pol-tbl a[href^="https://map.kakao.com/link/"]').length === 3);
+  $('#pol-local [data-act="polFacGo"]').click(); await tick();
+  check('[상세]로 자료실 청소년 시설이 열리고 그 시설이 펼쳐짐', $('.pol-modes [aria-selected="true"]').dataset.v === 'library' && $('#pol-list [role="tab"][aria-selected="true"]').dataset.v === 'facility' && !!$('#polListBody .pol-fli.open .pol-fdet'));
+  await mode('local');
 
   // ---- 보고서·근거 ----
   await mode('report');

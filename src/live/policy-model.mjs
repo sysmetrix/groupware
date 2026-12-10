@@ -535,7 +535,7 @@ export function policyFacilityParse(json) {
     const name = clip(x.fcltNm, 40);
     if (!name) return null;
     const op = clip(x.operMbyCn, 40);
-    return {id: name + '|' + clip(x.sggNm, 12), name, type: clip(x.fcltTypeNm, 10), own: clip(x.fndnSbjtCn, 8), pub: clip(x.instlTypeCn, 6), op, mode: clip(x.operModeCn, 6), sgg: clip(x.sggNm, 12), ctpv: clip(x.ctpvNm, 8), addr: clip(x.roadNmAddr || x.lotnoAddr, 60), tel: clip(x.rprsTelno, 16), cap: Number(x.cpctCnt) || 0, stay: Number(x.stayCpctCnt) || 0, since: polDate8(x.frstRegYmd), ours: /부천여성청소년재단/.test(op)};
+    return {id: name + '|' + clip(x.sggNm, 12), name, type: clip(x.fcltTypeNm, 10), own: clip(x.fndnSbjtCn, 8), pub: clip(x.instlTypeCn, 6), op, mode: clip(x.operModeCn, 6), sgg: clip(x.sggNm, 12), ctpv: clip(x.ctpvNm, 8), addr: clip(x.roadNmAddr || x.lotnoAddr, 60), tel: clip(x.rprsTelno, 16), fax: clip(x.fxno, 16), hours: clip(x.operHrCn, 120), hol: clip(x.hldyCn, 40), park: x.pknFcltYn === 'Y' ? '가능' : x.pknFcltYn === 'N' ? '불가' : '', lat: Number(x.lat) || 0, lon: Number(x.lot) || 0, url: policySafeUrl(x.hmpgAddr), cap: Number(x.cpctCnt) || 0, stay: Number(x.stayCpctCnt) || 0, since: polDate8(x.frstRegYmd), ours: /부천여성청소년재단/.test(op)};
   }).filter(Boolean);
   return {ok: true, total: Number(r.body && r.body.totalCount) || rows.length, rows, msg: ''};
 }
@@ -546,14 +546,18 @@ export function policyActAgg(pages) {
   for (const it of [].concat(...(pages || []).map(p => { const raw = p && p.body && p.body.items && p.body.items.item; return Array.isArray(raw) ? raw : raw ? [raw] : []; }))) {
     const f = String(it.fcltNm || '').trim();
     if (!f) continue;
-    const a = by.get(f) || {acts: new Set(), cert: new Set(), yr: '', grade: ''};
+    const a = by.get(f) || {acts: new Set(), cert: new Set(), yr: '', grade: '', det: {}};
     const nm = String(it.trnActvNm || '').trim();
     if (nm) { a.acts.add(nm); if (it.certYn === 'Y') a.cert.add(nm); }
     const yr = String(it.evlYr || '');
-    if (it.snthsEvlGrd && yr >= a.yr) { a.yr = yr; a.grade = String(it.snthsEvlGrd).trim().slice(0, 8); }
+    if (it.snthsEvlGrd && yr >= a.yr) {
+      a.yr = yr; a.grade = String(it.snthsEvlGrd).trim().slice(0, 8);
+      // 분야별 등급(건축·토목·소방·가스·위생·기계): '해당없음'은 뺀다. 영문 필드 이름(arch·civil·ff·gas·san·mchn)이 분명한 것만 쓴다.
+      a.det = Object.fromEntries([['건축', it.archEvlGrd], ['토목', it.civilEvlGrd], ['소방', it.ffEvlGrd], ['가스', it.gasEvlGrd], ['위생', it.sanEvlGrd], ['기계', it.mchnEvlGrd]].map(([k, v]) => [k, String(v == null ? '' : v).trim().slice(0, 8)]).filter(([, v]) => v && v !== '해당없음'));
+    }
     by.set(f, a);
   }
-  return Object.fromEntries([...by.entries()].map(([f, a]) => [f, {n: a.acts.size, cert: a.cert.size, grade: a.grade, yr: a.yr}]));
+  return Object.fromEntries([...by.entries()].map(([f, a]) => [f, {n: a.acts.size, cert: a.cert.size, grade: a.grade, yr: a.yr, det: a.det, names: [...a.acts].slice(0, 8).map(x => x.slice(0, 60))}]));
 }
 export const policyActOk = json => !!(json && json.header && /^A0100[01]$|^0+$/.test(String(json.header.resultCode)));
 // 시설 목록(지역별) + 활동 집계 붙이기. region: 'bucheon' | 'gyeonggi'. 재단 운영 시설이 먼저, 그다음 시설 종류·이름 순.
@@ -760,4 +764,31 @@ export function policyBasketText(list, at) {
   if (!cur.length) return '';
   const mark = n => (n <= 20 ? String.fromCharCode(0x2460 + n - 1) : `${n}.`);
   return `[참고 자료]\n${cur.map((x, i) => `${mark(i + 1)} ${x.t}${x.s || x.d ? ` (${[x.s, x.d ? policyDateText(x.d) : ''].filter(Boolean).join(', ')})` : ''}${x.u ? ' ' + x.u : ''}`).join('\n')}${at ? `\n(조회 ${at})` : ''}`;
+}
+
+// ---------- v1.119 시설 링크: 홈페이지·지도·전화 ----------
+// 공공데이터의 홈페이지 칸은 손으로 적은 글이라 'www.x.kr', 'http//:x.kr', '정보없음' 같은 값이 섞여 있다. 쓸 수 있는 http(s) 주소만 남기고, 머리가 없으면 http:// 를 붙인다(기관 누리집 중 https 가 없는 곳이 많다).
+export function policySafeUrl(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s || s.length > 200 || /\s/.test(s)) return '';
+  const m = s.match(/^(https?)?[:/]*(.+)$/i);
+  if (!m) return '';
+  try {
+    const x = new URL((m[1] || 'http').toLowerCase() + '://' + m[2]);
+    if (x.username || x.password || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(x.hostname)) return '';
+    return x.href;
+  } catch { return ''; }
+}
+// 지도 링크(카카오맵, 키 없이 열림). 좌표가 우리나라 안이면 위치로, 아니면 주소 검색으로. 둘 다 없으면 ''.
+export function policyMapUrl(name, lat, lon, addr) {
+  const n = String(name || '').replace(/[,/\\?#]/g, ' ').trim();
+  if (Number.isFinite(lat) && Number.isFinite(lon) && lat > 33 && lat < 39 && lon > 124 && lon < 132 && n) return 'https://map.kakao.com/link/map/' + encodeURIComponent(n) + ',' + lat + ',' + lon;
+  const a = String(addr || '').replace(/[/\\?#]/g, ' ').trim();
+  return a ? 'https://map.kakao.com/link/search/' + encodeURIComponent(a) : '';
+}
+// 전화번호 모양 다듬기: 0323263856 → 032-326-3856, 025503600 → 02-550-3600. 모르는 모양은 그대로.
+export function policyTelText(raw) {
+  const d = String(raw == null ? '' : raw).replace(/\D/g, '');
+  const m = d.match(/^(02)(\d{3,4})(\d{4})$/) || d.match(/^(0\d{2})(\d{3,4})(\d{4})$/) || d.match(/^(1\d{3})(\d{4})$/);
+  return m ? m.slice(1).join('-') : String(raw || '').trim();
 }

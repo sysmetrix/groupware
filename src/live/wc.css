@@ -2837,3 +2837,16 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media (max-width:760px){.wc .pol-wks{height:100px}.wc .pol-due{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .wc .pol-tbl thead th:first-child{text-align:left}.wc .pol-matrix tbody th{min-width:96px}
 .wc .pol-wks{margin-top:26px}
+/* v1.119 시설 링크·상세 */
+.wc .pol-frow{grid-template-columns:92px minmax(0,1fr) auto;grid-template-areas:"d t a" ". s s"}
+.wc .pol-fa{grid-area:a;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.wc .pol-fa .btn .i{width:12px;height:12px;margin-left:3px}
+.wc .pol-nm{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line2)}.wc .pol-nm:hover{color:var(--accent);border-bottom-color:var(--accent)}.wc .pol-nm .i{width:12px;height:12px;margin-left:3px;color:var(--muted)}
+.wc .pol-fli.open{background:var(--soft);border-radius:8px}
+.wc .pol-fdet{padding:4px 12px 14px 104px}
+.wc .pol-fdet dl{margin:0 0 10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:8px 18px}
+.wc .pol-fdet dl>div{min-width:0}.wc .pol-fdet dt{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:2px}.wc .pol-fdet dd{margin:0;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.wc .pol-fdet .pol-fl{margin:4px 0 0;padding-left:18px;font-size:13px}
+.wc .pol-fdet .acts{position:relative;align-items:center}.wc .pol-fdet .pol-pin{position:static;transform:none}
+@container (max-width:760px){.wc .pol-frow{grid-template-columns:1fr auto;grid-template-areas:"d a" "t t" "s s"}.wc .pol-fdet{padding-left:12px}}
+@media (max-width:760px){.wc .pol-fdet{padding-left:12px}}
