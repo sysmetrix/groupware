@@ -12,7 +12,7 @@
   function openPalette(q = '') {
     lastOverlayFocus = root.activeElement;
     S.paletteOpen = true; S.menuOpen = ''; S.helpOpen = false;
-    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg pal" data-stop="1"><input id="palq" placeholder="무엇을 할까요? 예) 결재, 사업 예산, 지난달 근태, 새 메일, 문서번호, 회의록" value="${esc(q)}" autocomplete="off"><div id="pallist" style="margin-top:8px"></div><div class="muted" style="margin-top:6px">↑↓ 이동 · Enter 실행 · Esc 닫기</div></div></div>`;
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg pal" data-stop="1"><input id="palq" placeholder="무엇을 할까요? 예) 결재, 사업 예산, 지난달 근태, 할 일 제목, 문서번호, 회의록" value="${esc(q)}" autocomplete="off"><div id="pallist" style="margin-top:8px"></div><div class="muted" style="margin-top:6px">↑↓ 이동 · Enter 실행 · Esc 닫기</div></div></div>`;
     const inp = $('#palq');
     inp.focus(); inp.setSelectionRange(q.length, q.length);
     palRender(q);
@@ -73,6 +73,13 @@
     palItems = cmds.map(c => { const s = fuzzy(c.text, q.trim()); const ri = recent.indexOf(c.label); return {...c, s: s > 0 && ri >= 0 ? s + (q.trim() ? 8 : 50) - ri : (!q.trim() && c.work === 2 ? 20 : s)}; }).filter(c => c.s > 0).sort((a, b) => b.s - a.s).slice(0, 14);
     if (q.trim().length >= 2 && !palItems.some(c => c.label.startsWith('통합검색'))) palItems.push(cmds.find(c => c.label.startsWith('통합검색')));
     palItems = palItems.filter(Boolean);
+    // 같은 검색어로 내 할 일(끝낸 일 포함) 여섯 건까지 바로 열린다. 더 많은 결과·다른 자료는 '통합검색' 줄이 맡는다.
+    const mine = q.trim().length >= 2 && typeof mineFind === 'function' ? mineFind(q.trim(), 6) : null;
+    if (mine && mine.items.length) {
+      const md = d => String(d || '').slice(5, 10).replace('-', '/');
+      const si = palItems.findIndex(c => c.label.startsWith('통합검색'));
+      palItems.splice(si + 1, 0, ...mine.items.map(x => ({label: x.title, hint: x.done ? `끝낸 일${x.doneDate ? ' · ' + md(x.doneDate) : ''}` : `할 일${x.due ? ' · 기한 ' + md(x.due) : ''}`, icon: 'n-todo', run: () => { if (typeof todoOpen === 'function') todoOpen(x.id); }})));
+    }
     palIndex = 0;
     $('#pallist').innerHTML = palItems.map((c, i) => `<div class="it ${i === palIndex ? 'on' : ''}" data-act="palRun" data-i="${i}">${ic(c.icon || 'play')}<span class="lb">${esc(c.label)}</span><span class="k">${esc(c.hint)}</span></div>`).join('') || '<div class="muted">해당하는 명령이 없습니다.</div>';
   }

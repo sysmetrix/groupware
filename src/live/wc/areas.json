@@ -163,6 +163,7 @@
         "loadMailDetail",
         "loadNotifications",
         "keepPaneContext",
+        "mineFind",
         "mailDetRemember",
         "mailSnapshot",
         "mailToDraft",

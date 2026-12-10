@@ -732,3 +732,57 @@ export function tdReportLink(meta = {}, report = {}) {
   ln.push({t: 'doc', k: 'u:' + report.id, ti: ('[결과보고] ' + String(report.title || '').trim()).slice(0, 70), no: report.docNo || undefined, u: report.url});
   return {...meta, ln: ln.slice(-TD_MAX_LN)};
 }
+
+// ---------- 통합검색: GW 비서 안의 자료(할 일)를 함께 찾기 ----------
+// 그룹웨어 색인(결재문서·메일 등)에 없는 할 일(끝낸 일 포함)을 같은 검색어로 함께 보여 주기 위한 순수 판정. 띄어 쓴 낱말은 모두 들어 있어야 한다(AND).
+export const lfTokens = q => String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+const lfOne = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+/** 본문에서 첫 낱말 주변 조각(앞뒤 span 글자)을 잘라 보인다. 없으면 빈 글자. */
+export function lfSnippet(text, tokens, span = 28) {
+  const s = lfOne(text), low = s.toLowerCase();
+  let at = -1;
+  for (const t of tokens) { const i = low.indexOf(t); if (i >= 0 && (at < 0 || i < at)) at = i; }
+  if (at < 0) return '';
+  const from = Math.max(0, at - span), to = Math.min(s.length, at + span + 12);
+  return (from > 0 ? '…' : '') + s.slice(from, to) + (to < s.length ? '…' : '');
+}
+/**
+ * 할 일(끝낸 일 전부 포함)에서 q 를 찾는다. todos 는 tdFromGw 모양. 일정은 그룹웨어 색인(검색 종류 '일정')이 더 넓게 찾으므로 여기서 다루지 않는다.
+ * 돌려주는 값: {items, total}. items 는 limit 건까지, total 은 맞은 전체 건수.
+ * 순서: 제목에 맞은 것 → 그 밖의 칸에 맞은 것, 같으면 안 끝낸 일 먼저(기한 가까운 순), 끝낸 일은 최근 순.
+ */
+export function localFind({todos = [], q = '', limit = 30} = {}) {
+  const tk = lfTokens(q);
+  if (!tk.length) return {items: [], total: 0};
+  const cap = Math.max(1, Number(limit) || 30);
+  const td = [];
+  for (const t of Array.isArray(todos) ? todos : []) {
+    if (!t || !t.id || !t.title) continue;
+    const meta = t.meta && typeof t.meta === 'object' ? t.meta : {};
+    const links = (Array.isArray(meta.ln) ? meta.ln : []).map(l => lfOne(l && (l.ti || l.t) || '') + ' ' + lfOne(l && l.no || ''));
+    const fields = [
+      ['제목', lfOne(t.title), 10], ['사업', lfOne(t.biz) + ' ' + lfOne(t.detail) + ' ' + lfOne(meta.b && (meta.b.n || meta.b.c) || ''), 4],
+      ['사람', lfOne(t.creatorName) + ' ' + lfOne(t.ownerName) + ' ' + lfOne(t.projectName), 3],
+      ['체크리스트', (t.checklist || []).map(c => lfOne(c && c.title)).join(' / '), 3], ['연결 문서', links.join(' / '), 3], ['메모', lfOne(t.memo), 1],
+    ];
+    let score = 0, ok = true;
+    const where = new Set();
+    for (const k of tk) {
+      let best = 0, bestName = '';
+      for (const [name, text, w] of fields) if (text && text.toLowerCase().includes(k) && w > best) { best = w; bestName = name; }
+      if (!best) { ok = false; break; }
+      score += best; where.add(bestName);
+    }
+    if (!ok) continue;
+    const hitTitle = tk.every(k => lfOne(t.title).toLowerCase().includes(k));
+    const nonTitle = fields.find(([n, text]) => n !== '제목' && text && tk.some(k => text.toLowerCase().includes(k)));
+    td.push({
+      kind: 'todo', id: String(t.id), title: lfOne(t.title), due: t.due || '', done: !!t.done, doneDate: t.doneDate || '', imp: t.imp || '0', rate: Number(t.rate) || 0,
+      readonly: !!t.readonly, by: lfOne(t.creatorName), plan: !!(meta.b && meta.b.c), hit: hitTitle ? '제목' : [...where].filter(n => n !== '제목')[0] || '제목',
+      snippet: hitTitle || !nonTitle ? '' : lfSnippet(nonTitle[1], tk), score: score + (hitTitle ? 20 : 0),
+    });
+  }
+  td.sort((a, b) => b.score - a.score || Number(a.done) - Number(b.done)
+    || (a.done ? String(b.doneDate || b.due).localeCompare(String(a.doneDate || a.due)) : String(a.due || '9999').localeCompare(String(b.due || '9999'))));
+  return {items: td.slice(0, cap), total: td.length};
+}

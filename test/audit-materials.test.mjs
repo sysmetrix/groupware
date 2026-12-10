@@ -12,12 +12,13 @@ const esc = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<'
 const html = {esc, pgh: (title, sub = '', actions = '') => `<h1>${title}</h1>${sub}${actions}`, ic: () => '', hl: esc, ymd8: esc, shortWhen: esc};
 
 function searchFixture(responses) {
-  const S = {view: 'search', search: {kw: '', period: '', types: ['doc', 'mail'], more: {}}, raw: {principal: {deptName: '전략경영실'}}};
+  const S = {view: 'search', search: {kw: '', period: '', types: ['doc', 'mail'], more: {}, init: true}, raw: {principal: {deptName: '전략경영실'}}};
   const inputs = {}, calls = [];
-  const R = {...docs, kstNow: d => ({date: new Date(d.getTime() + 9 * 3600000).toISOString().slice(0, 10)})};
-  const ctx = {...html, S, R, GW: {searchLabels: {doc: '문서', mail: '메일'}, search: async (kw, opts) => { calls.push({kw, ...opts}); return {keyword: kw, groups: responses.shift()}; }}, $: sel => inputs[sel], render() {}, renderMain() {}, toast() {}, go: v => { S.view = v; }, store: {get: (_, fallback) => fallback, set() {}}};
+  const R = {...plans, ...docs, dday: () => 0, kstNow: d => ({date: new Date(d.getTime() + 9 * 3600000).toISOString().slice(0, 10)})};
+  const TD = {list: [], complete: true};
+  const ctx = {...html, S, R, TD, GW: {searchLabels: {doc: '문서', mail: '메일'}, search: async (kw, opts) => { calls.push({kw, ...opts}); return {keyword: kw, groups: responses.shift()}; }}, $: sel => inputs[sel], render() {}, renderMain() {}, toast() {}, go: v => { S.view = v; }, store: {get: (_, fallback) => fallback, set() {}}};
   const api = runInNewContext(section('work/search-board.js', '  // ----- 할 일 보드') + read('work/docs.js') + '\n({carrySearchInputs, runSearch, searchMore, vSearch, dfRun, dfState, dfChange, vDocs});', ctx);
-  return {S, inputs, calls, ...api};
+  return {S, inputs, calls, TD, ...api};
 }
 const doc = {docId: 'd1', title: '감사 계획', form: '접수문서', dept: '전략경영실'};
 const found = {items: [doc], total: 2, reliableTotal: 2};
@@ -55,6 +56,24 @@ test('integrated search distinguishes confirmed zero from unavailable sources or
   assert.doesNotMatch(h.vSearch(), /이 범위에서 결과 0건/);
 });
 
+test('integrated search also finds my to-dos (including finished ones) and shows when they could not be read', async () => {
+  const h = searchFixture([{doc: zero, mail: zero}, {doc: zero, mail: zero}, {doc: zero, mail: zero}]);
+  h.TD.list = [{id: 't1', title: '감사 자료 취합', due: '2026-12-09', done: false, memo: '', meta: {}, checklist: []}, {id: 't2', title: '지난 감사 자료 정리', done: true, doneDate: '2026-03-01', due: '2026-03-01', memo: '', meta: {}, checklist: []}];
+  const fresh = searchFixture([]); fresh.S.search.init = false; fresh.vSearch();
+  assert.ok(fresh.S.search.types.includes('schedule')); // 일정은 처음부터 찾을 곳에 들어 있다
+  h.S.search.kw = '감사 자료'; await h.runSearch();
+  const v = h.vSearch();
+  assert.match(v, /내 할 일 <span class="muted">2건/);
+  assert.match(v, /data-act="mineOpen" data-id="t1"/); assert.match(v, /data-act="mineOpen" data-id="t2"/);
+  assert.match(v, /<span class="bdg tag">끝낸 일<\/span>/);
+  assert.doesNotMatch(v, /이 범위에서 결과 0건/);
+  // 내 할 일 칩을 끄면 그 묶음은 찾지도 보이지도 않는다
+  h.S.search.noMine = true; await h.runSearch();
+  assert.doesNotMatch(h.vSearch(), /data-act="mineOpen"/);
+  // 할 일 목록을 읽지 못했으면 0건이 아니라 조회 실패로 보인다
+  h.S.search.noMine = false; h.TD.list = null; await h.runSearch();
+  assert.match(h.vSearch(), /내 할 일 <span class="muted">조회 실패/); assert.match(h.vSearch(), /일부 조회 실패 또는 범위 미확인/);
+});
 test('approval document pagination keeps edited inputs, type text and prior rows on failure', async () => {
   const h = searchFixture([{doc: found}, {doc: {...zero, error: true, message: '접근 오류'}}, {doc: {...zero, reliableTotal: null}}]);
   await h.dfRun('원래 검색');
