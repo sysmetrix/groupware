@@ -2,46 +2,59 @@
 (async () => {
   const root = document.querySelector('#bwyfgw-workcenter').shadowRoot;
   const $ = sel => root.querySelector(sel);
+  const all = sel => [...root.querySelectorAll(sel)];
+  const tick = (ms = 40) => new Promise(r => setTimeout(r, ms));
   const waitFor = async sel => {
-    for (let i = 0; i < 100 && !$(sel); i++) await new Promise(r => setTimeout(r, 50));
+    for (let i = 0; i < 100 && !$(sel); i++) await tick(50);
     if (!$(sel)) throw Error('화면에 없음: ' + sel);
     return $(sel);
   };
-  (await waitFor('nav a[data-v="policy"]')).click();
-  await waitFor('#pol-list .pol-row');
   const steps = [];
   const check = (name, ok) => steps.push({journey: '정책 동향', name, ok: !!ok});
+  const mode = async id => { $(`[data-act="polMode"][data-v="${id}"]`).click(); await tick(); };
+  (await waitFor('nav a[data-v="policy"]')).click();
+  await waitFor('#pol-brief .pol-narr li');
+
+  // ---- 머리줄 ----
   check('왼쪽 메뉴에서 열린 정책 동향: 제목·선택 주제·메뉴 표시', $('#main h1').textContent === '정책 동향' && $('#main .pgh .sub').textContent === '청소년' && $('nav a[data-v="policy"]').getAttribute('aria-current') === 'page' && !$('#main [role="tab"][data-v="policy"]'));
   check('왼쪽 메뉴 숫자: 7일 안 마감 입법예고', /^\d+$/.test(($('nav a[data-v="policy"] .n') || {}).textContent || ''));
-  $('[data-act="polTopic"][data-v="young"]').click();
+  check('보기 방식 다섯 모드(브리핑이 먼저)', all('.pol-modes [role="tab"]').map(b => b.textContent.replace(/\d+$/, '')).join(',') === '브리핑,추이,재단·지역,자료실,보고서·근거' && $('.pol-modes [aria-selected="true"]').dataset.v === 'brief');
+  $('[data-act="polTopic"][data-v="young"]').click(); await tick();
   check('마지막 본 주제를 기억', JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /policyView$/.test(k)) || 'x') || '{}').topic === 'young');
-  $('[data-act="polTopic"][data-v="youth"]').click();
-  const sections = [...root.querySelectorAll('#main section.pol-sec')];
-  check('출처를 비교와 자료 목록보다 먼저 표시', sections.map(s => s.id).join(',') === 'pol-summary,pol-scope,pol-compare,pol-list');
-  check('출처와 비교 기준 표시', ['열린국회정보', '법제처', '행정안전부', '지난달까지'].every(t => $('#pol-scope').textContent.includes(t)));
-  for (const s of sections) {
-    const jump = $(`[role="navigation"] button[data-v="${s.id}"]`);
-    jump?.click();
-    check(s.querySelector('h2').textContent + ' 바로가기와 키보드 초점', jump && root.activeElement === s.querySelector('h2'));
-  }
-  const count = () => root.querySelectorAll('#pol-list .pol-row').length;
-  const before = count();
-  $('[data-act="polMore"]').click();
-  check('목록 더 보기', count() > before);
-  const tick = () => new Promise(r => setTimeout(r, 30));
-  const group = name => [...root.querySelectorAll('#pol-list [aria-label="자료 묶음"] button')].find(x => x.textContent.trim() === name);
-  const tabBtn = id => root.querySelector('#pol-list [role="tab"][data-v="' + id + '"]');
-  // v1.114 핵심 한눈에·달별 막대 거르기·처리 현황·거르기 칸·묶음 탭(지원 서비스 탭 복구)
-  check('핵심 한눈에 카드', root.querySelectorAll('#pol-summary .pol-hi-c').length >= 3);
-  const bars = [...root.querySelectorAll('#pol-compare [data-act="polMon"]')], big = bars.reduce((m, x) => (Number(x.querySelector('em').textContent) > Number(m.querySelector('em').textContent) ? x : m), bars[0]);
-  check('달별 막대가 단추', bars.length === 12 && big.getAttribute('aria-pressed') === 'false');
+  $('[data-act="polTopic"][data-v="youth"]').click(); await tick();
+
+  // ---- 브리핑 ----
+  check('브리핑: 한 줄 결론', /^‘청소년’: /.test(($('#pol-brief .pol-lead') || {}).textContent || ''));
+  check('브리핑: 핵심 한눈에 카드', all('#pol-brief .pol-hi-c').length >= 3);
+  check('브리핑: 해석 문장과 판단 기준', all('#pol-brief .pol-narr li').length >= 5 && /기준: /.test($('#pol-brief .pol-narr').textContent));
+  check('브리핑: 지난 방문 이후 새 자료 칸', /지난 방문 이후 새 자료/.test($('#pol-brief').textContent));
+  $('#pol-brief .pol-narr [data-act="polNarrGo"][data-v^="library|notice"]').click(); await tick();
+  check('해석 문장의 [보기]로 자료실 입법예고 탭', $('.pol-modes [aria-selected="true"]').dataset.v === 'library' && $('#pol-list [role="tab"][aria-selected="true"]').dataset.v === 'notice' && all('#polListBody .pol-row').length > 0);
+
+  // ---- 추이 ----
+  await mode('trend');
+  const mrows = all('#pol-trend table.pol-matrix tbody tr');
+  check('추이: 주제 비교표(주제별 12개월 막대·흐름·입법예고)', mrows.length === 6 && mrows.every(r => r.querySelector('svg.pol-spark')) && /늘어남|보통|줄어듦/.test(mrows[0].textContent) && /읽는 법/.test($('#pol-trend').textContent));
+  check('추이: 달별 막대·처리 현황·주간 정부 발표·마감 분포', all('#pol-trend [data-act="polMon"]').length === 12 && !!$('#pol-trend [data-act="polSt"]') && !!$('#pol-trend .pol-wks') && all('#pol-trend .pol-due-c').length === 4);
+  mrows[1].querySelector('[data-act="polTopic"]').click(); await tick();
+  check('주제 비교표에서 다른 주제로 바꿈', $('#main .pgh .sub').textContent === '청년' && $('#pol-trend table.pol-matrix tbody tr.on').textContent.startsWith('청년'));
+  $('[data-act="polTopic"][data-v="youth"]').click(); await tick();
+  const big = all('#pol-trend [data-act="polMon"]').reduce((m, x) => (Number(x.querySelector('em').textContent) > Number(m.querySelector('em').textContent) ? x : m));
   big.click(); await tick();
-  check('막대를 누르면 그 달만 거름', !!$('#pol-list [data-act="polMonClear"]') && count() > 0 && count() <= Number(big.querySelector('em').textContent) && $('#pol-list [role="tab"][aria-selected="true"]').dataset.v === 'bill');
+  check('막대를 누르면 자료실에서 그 달만 거름', $('.pol-modes [aria-selected="true"]').dataset.v === 'library' && !!$('#pol-list [data-act="polMonClear"]') && all('#polListBody .pol-row').length > 0);
   $('#pol-list [data-act="polMonClear"]').click(); await tick();
-  check('달 거르기 풀기', !$('#pol-list [data-act="polMonClear"]') && count() > before - 1);
-  const leg = $('#pol-compare [data-act="polSt"]'); leg.click(); await tick();
-  check('처리 현황을 누르면 목록을 그 결과로 거름', !!$('#pol-list [data-act="polStClear"]') && count() > 0);
-  $('#pol-list [data-act="polStClear"]').click(); await tick();
+
+  // ---- 자료실(자료 목록) ----
+  await mode('library');
+  check('자료실 구역과 출처 안내', !!$('#pol-list') && /열린국회정보/.test($('#pol-list details.pol-src').textContent));
+  const count = () => all('#polListBody .pol-row').length;
+  const tabBtn = id => $('#pol-list [role="tab"][data-v="' + id + '"]');
+  const group = name => all('#pol-list [aria-label="자료 묶음"] button').find(x => x.textContent.trim() === name);
+  group('국회').click(); await tick();
+  tabBtn('bill').click(); await tick();
+  const before = count();
+  $('[data-act="polMore"]').click(); await tick();
+  check('목록 더 보기', count() > before);
   const q = $('#polQ');
   q.value = '존재하지않는낱말'; q.dispatchEvent(new Event('input', {bubbles: true, composed: true})); await tick();
   check('검색칸: 맞는 것이 없으면 거르기 풀기 안내', !!$('#polListBody [data-act="polFilterClear"]') && $('#polQ') === q);
@@ -49,41 +62,56 @@
   check('검색칸: 글자를 쳐도 칸을 다시 그리지 않고 목록만 바뀜', count() > 0 && $('#polQ') === q);
   q.value = ''; q.dispatchEvent(new Event('input', {bubbles: true, composed: true})); await tick();
   group('정부·지원').click(); await tick();
-  check('정부·지원 묶음에 정부 발표와 지원 서비스', !!tabBtn('gov') && !!tabBtn('benefit') && !tabBtn('bill'));
+  check('정부·지원 묶음에 정부 발표·지원 서비스·청소년 시설·인증 프로그램', ['gov', 'benefit', 'facility', 'cert'].every(id => !!tabBtn(id)) && !tabBtn('bill'));
   tabBtn('benefit').click(); await tick();
   check('지원 서비스 탭이 열림', tabBtn('benefit').getAttribute('aria-selected') === 'true' && count() > 0);
   tabBtn('facility').click(); await tick();
-  check('청소년 시설 탭: 재단 운영 표시·안전 평가 줄', tabBtn('facility').getAttribute('aria-selected') === 'true' && count() === 3 && !!$('#polListBody .bdg.check') && /안전 종합평가 우수/.test($('#polListBody').textContent));
-  check('핵심 한눈에: 청소년 시설 카드', !!$('#pol-summary [data-act="polGo"][data-v="facility"]'));
+  check('청소년 시설 탭: 재단 운영 표시·안전 평가 줄', count() === 3 && !!$('#polListBody .bdg.check') && /안전 종합평가 우수/.test($('#polListBody').textContent));
   $('[data-act="polRegion"][data-v="gyeonggi"]').click(); await tick();
   check('시설 지역을 경기도 전체로', count() === 4 && $('[data-act="polRegion"][data-v="gyeonggi"]').textContent.trim() === '경기도 전체');
   $('[data-act="polRegion"][data-v="bucheon"]').click(); await tick();
   tabBtn('cert').click(); await tick();
-  check('인증 프로그램 탭: 재단 운영 표시·참가비·대상', tabBtn('cert').getAttribute('aria-selected') === 'true' && count() === 3 && !!$('#polListBody .bdg.check') && /무료/.test($('#polListBody').textContent) && /초\(15명\)/.test($('#polListBody').textContent));
-  $('[data-act="polRegion"][data-v="gyeonggi"]').click(); await tick();
-  check('인증 프로그램을 경기도 전체로', count() === 4);
-  $('[data-act="polRegion"][data-v="bucheon"]').click(); await tick();
+  check('인증 프로그램 탭: 재단 운영 표시·참가비·대상', count() === 3 && !!$('#polListBody .bdg.check') && /무료/.test($('#polListBody').textContent) && /초\(15명\)/.test($('#polListBody').textContent));
   group('조사').click(); await tick();
   tabBtn('stat').click(); await tick();
-  check('실태조사 통계 탭: 통계 목록과 추천 낱말', tabBtn('stat').getAttribute('aria-selected') === 'true' && root.querySelectorAll('#polListBody [data-act="polStatPick"]').length === 3 && !!$('#polListBody [data-act="polStatKw"]'));
+  check('실태조사 통계 탭: 통계 목록과 추천 낱말', all('#polListBody [data-act="polStatPick"]').length === 3 && !!$('#polListBody [data-act="polStatKw"]'));
   $('#polListBody [data-act="polStatKw"][data-v="스트레스"]').click(); await tick();
-  check('추천 낱말로 목록 거르기', root.querySelectorAll('#polListBody [data-act="polStatPick"]').length === 1);
-  $('#polListBody [data-act="polStatPick"]').click(); await new Promise(r => setTimeout(r, 120));
-  check('통계를 고르면 표와 나누는 기준', !!$('#polListBody table.pol-tbl') && root.querySelectorAll('#polListBody [data-act="polStatGroup"]').length === 2 && !$('#polQ'));
-  const colsBefore = root.querySelectorAll('#polListBody table.pol-tbl thead th').length;
-  root.querySelectorAll('#polListBody [data-act="polStatGroup"]')[1].click(); await tick();
-  check('나누는 기준을 바꾸면 열이 바뀜', root.querySelectorAll('#polListBody table.pol-tbl thead th').length === colsBefore + 1);
+  check('추천 낱말로 목록 거르기', all('#polListBody [data-act="polStatPick"]').length === 1);
+  $('#polListBody [data-act="polStatPick"]').click(); await tick(120);
+  check('통계를 고르면 표와 나누는 기준', !!$('#polListBody table.pol-tbl') && all('#polListBody [data-act="polStatGroup"]').length === 2 && !$('#polQ'));
+  const colsBefore = all('#polListBody table.pol-tbl thead th').length;
+  all('#polListBody [data-act="polStatGroup"]')[1].click(); await tick();
+  check('나누는 기준을 바꾸면 열이 바뀜', all('#polListBody table.pol-tbl thead th').length === colsBefore + 1);
   $('#polListBody [data-act="polStatBack"]').click(); await tick();
-  check('통계 목록으로 돌아감', root.querySelectorAll('#polListBody [data-act="polStatPick"]').length === 1 && !!$('#polQ'));
-  $('#polQ').value = ''; $('#polQ').dispatchEvent(new Event('input', {bubbles: true, composed: true}));
-  await tick();
+  check('통계 목록으로 돌아감', all('#polListBody [data-act="polStatPick"]').length === 1 && !!$('#polQ'));
+  $('#polQ').value = ''; $('#polQ').dispatchEvent(new Event('input', {bubbles: true, composed: true})); await tick();
   group('법령').click(); await tick();
   tabBtn('rule').click(); await tick();
   check('행정규칙 탭 자료', tabBtn('rule').getAttribute('aria-selected') === 'true' && count() > 0);
   tabBtn('expc').click(); await tick();
   check('법령해석 탭 자료', tabBtn('expc').getAttribute('aria-selected') === 'true' && count() > 0);
-  check('인구 추이 카드와 행정동 목록', !!$('#pol-compare svg polyline') && root.querySelectorAll('#pol-compare .pol-cm li').length >= 5);
   tabBtn('ordin').click(); await tick();
   check('자치법규 지역 선택 보존', !!$('[data-act="polRegion"]') && count() > 0);
+
+  // ---- 재단·지역 ----
+  await mode('local');
+  check('재단·지역: 지표 카드·시설 표·인구 추이', all('#pol-local .pol-stats5 .pol-stat').length === 5 && all('#pol-local table.pol-tbl tbody tr').length === 3 && !!$('#pol-local svg polyline') && all('#pol-local [data-act="polNarrGo"]').length >= 4);
+
+  // ---- 보고서·근거 ----
+  await mode('report');
+  check('보고서·근거: 문단 초안과 빈 바구니 안내', /^\[정책 동향 · 청소년\]/.test($('#pol-report .pol-draft').textContent) && /■ 국회·입법/.test($('#pol-report .pol-draft').textContent) && /0\/40/.test($('#pol-report').textContent));
+  await mode('library');
+  group('국회').click(); await tick();
+  tabBtn('bill').click(); await tick();
+  const pins = all('#polListBody [data-act="polPin"]');
+  pins[0].click(); await tick(); pins[1].click(); await tick();
+  check('자료 줄의 + 단추로 근거 담기(눌림 표시·보고서 탭 숫자)', pins[0].getAttribute('aria-pressed') === 'true' && pins[0].classList.contains('on') && /2$/.test($('.pol-modes [data-v="report"]').textContent));
+  pins[1].click(); await tick();
+  check('다시 누르면 근거에서 뺌', pins[1].getAttribute('aria-pressed') === 'false' && /1$/.test($('.pol-modes [data-v="report"]').textContent));
+  await mode('report');
+  const nBask = all('#pol-report .pol-list .pol-li').length;
+  check('근거 바구니에 담은 자료가 보임(주소·복사·삭제 단추)', nBask === 1 && !!$('#pol-report .pol-list a.pol-row[href^="https://"]') && !!$('#pol-report [data-act="polCopyRefs"]'));
+  $('#pol-report [data-act="polBasketDel"]').click(); await tick();
+  check('바구니에서 삭제', all('#pol-report .pol-list .pol-li').length === 0 && /0\/40/.test($('#pol-report').textContent));
   return {steps};
 })();

@@ -91,6 +91,8 @@
     "safety/actions.js",
     "attendance/actions.js",
     "policy/policy.js",
+    "policy/youth.js",
+    "policy/modes.js",
     "policy/sync.js",
     "policy/connect.js",
     "policy/actions.js",

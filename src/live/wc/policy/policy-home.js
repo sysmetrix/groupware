@@ -79,4 +79,4 @@
   HOME_ACTS.hmPolBar = (el, v) => { const p = policyState(); p.homeSel = p.homeSel === v ? '' : v; hmpRepaint(); };
   HOME_ACTS.hmPolRefresh = () => { policyLoad(true); };
   HOME_ACTS.hmPolSrc = (el, v) => { const p = policyState(); if (v !== 'bill' && !R.POLICY_FEEDS[v]) return; p.homeSrc = v; hmpRepaint(); policyHomeKick(); };
-  HOME_ACTS.hmPolOpen = (el, v) => { const p = policyState(); if (R.POLICY_FEEDS[v]) { p.tab = v; p.more = 20; } else if (v === 'bill') { p.tab = 'bill'; p.more = 20; } p.q = ''; p.mon = ''; p.st = ''; go('policy'); };
+  HOME_ACTS.hmPolOpen = (el, v) => { const p = policyState(); if (R.POLICY_FEEDS[v]) { p.tab = v; p.more = 20; } else if (v === 'bill') { p.tab = 'bill'; p.more = 20; } p.q = ''; p.mon = ''; p.st = ''; p.mode = 'library'; go('policy'); };

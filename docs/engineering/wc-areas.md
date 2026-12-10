@@ -17,14 +17,14 @@
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |  |  |
 | **chat** | 43 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 1 |  |  |
 | **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  |  |
-| **policy** | 17 | 2 | 1 |  |  |  |  |  |  |  |  | · | 1 |
+| **policy** | 16 | 2 | 1 |  |  |  |  |  |  |  |  | · | 1 |
 | **outlook** | 7 | 2 |  |  |  |  |  |  |  |  |  | 1 | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 549: 다른 영역 288, 같은 영역 다른 파일 207, 같은 파일 33, 조각 밖 21.
+전체 564: 다른 영역 288, 같은 영역 다른 파일 222, 같은 파일 33, 조각 밖 21.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
@@ -39,7 +39,7 @@
 | safety | 7 | 6 | 0 | 1 | 0 |
 | chat | 145 | 54 | 76 | 15 | 0 |
 | settings | 31 | 25 | 3 | 1 | 2 |
-| policy | 24 | 9 | 14 | 0 | 1 |
+| policy | 39 | 9 | 29 | 0 | 1 |
 | outlook | 3 | 2 | 0 | 0 | 1 |
 
 ## 뼈대(core)가 기능 영역을 부르는 곳 (144)
@@ -88,7 +88,7 @@
 | `vToday` | home/today.js | core/views.js |
 | `polFilterInput` | policy/policy.js | core/events.js |
 | `policyNavCount` | policy/policy.js | core/views.js |
-| `vPolicy` | policy/policy.js | core/views.js |
+| `vPolicy` | policy/modes.js | core/views.js |
 | `allowed` | safety/governance.js | core/overlays.js, core/timers-keys.js, core/views.js |
 | `autoUpdate` | safety/governance.js | core/lifecycle.js |
 | `autoUpdateApply` | safety/governance.js | core/lifecycle.js |
@@ -530,7 +530,7 @@
 | `policyHomeTopic` | policy/policy-home.js | outlook |
 | `policyNavCount` | policy/policy.js | core |
 | `policySyncIngest` | policy/sync.js | todo |
-| `vPolicy` | policy/policy.js | core |
+| `vPolicy` | policy/modes.js | core |
 
 ### outlook: 홈의 현위치 날씨(Open-Meteo)와 관련 뉴스(Google 뉴스 RSS): 받기·그리기, 키 없이 쓰는 바깥 자료
 
