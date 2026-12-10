@@ -14,7 +14,9 @@
   await waitFor('#hmWx .wx-temp');
   await waitFor('#hmInfo .nw-row');
   check('달별 막대 12개', root.querySelectorAll('#hmInfo [data-act="hmPolBar"]').length === 12);
-  check('날씨 기온·시간별 12칸·미세먼지 표시', $('#hmWx .wx-temp').textContent.trim().endsWith('°') && root.querySelectorAll('#hmWx .wx-hours li').length === 12 && !!$('#hmWx .wx-air .wx-chip'));
+  check('날씨는 3일 예보가 기본이고 시간별 탭은 오른쪽', root.querySelectorAll('#hmWx .wx-days li').length === 3 && [...root.querySelectorAll('#hmWx [data-act="wxTab"]')].map(b => b.dataset.v).join() === 'days,hours');
+  $('#hmWx [data-act="wxTab"][data-v="hours"]').click();
+  check('날씨 기온·시간별 12칸(가로 스크롤 없음)·미세먼지 표시', $('#hmWx .wx-temp').textContent.trim().endsWith('°') && root.querySelectorAll('#hmWx .wx-hours li').length === 12 && $('#hmWx .wx-hours').scrollWidth <= $('#hmWx .wx-hours').clientWidth + 1 && !!$('#hmWx .wx-air .wx-chip'));
   check('뉴스 5건과 더 보기', root.querySelectorAll('#hmInfo .nw-row').length === 5 && !!$('#hmInfo [data-act="newsMore"]'));
   const link = $('#hmInfo .nw-row');
   check('뉴스 링크는 새 탭·noopener', link.target === '_blank' && /noopener/.test(link.rel) && /^https:/.test(link.href));
@@ -28,7 +30,7 @@
   $('#hmInfo [data-act="newsMore"]').click();
   check('뉴스 더 보기', root.querySelectorAll('#hmInfo .nw-row').length === 6);
   $('#hmWx [data-act="wxTab"][data-v="days"]').click();
-  check('3일 예보 보기', root.querySelectorAll('#hmWx .wx-days li').length === 3);
+  check('3일 예보 다시 보기', root.querySelectorAll('#hmWx .wx-days li').length === 3);
   $('#hmInfo [data-act="newsScope"][data-v="local"]').click();
   check('부천 소식으로 바꿔도 목록 유지', root.querySelectorAll('#hmInfo .nw-row').length > 0 && $('#hmInfo [data-act="newsScope"][data-v="local"]').getAttribute('aria-pressed') === 'true');
   // v1.108 정책 피드: 홈 카드의 자료 종류와 정책 동향 화면의 새 탭

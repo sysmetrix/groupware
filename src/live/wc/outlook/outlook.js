@@ -10,7 +10,7 @@
   function outlookState() {
     if (!S.outlook) {
       const c = store.get('outlookCache', {}) || {};
-      S.outlook = {wx: c.wx || null, wxBusy: false, wxErr: '', wxTab: 'hours', loc: R.outlookLocClean(store.get('outlookLoc', null)) || {...R.OUTLOOK_DEFAULT_LOC}, locBusy: false, locNote: '', news: c.news || {}, newsBusy: false, newsErr: '', scope: 'nation', newsOpen: false, kicked: 0};
+      S.outlook = {wx: c.wx || null, wxBusy: false, wxErr: '', wxTab: 'days', loc: R.outlookLocClean(store.get('outlookLoc', null)) || {...R.OUTLOOK_DEFAULT_LOC}, locBusy: false, locNote: '', news: c.news || {}, newsBusy: false, newsErr: '', scope: 'nation', newsOpen: false, kicked: 0};
     }
     return S.outlook;
   }
@@ -120,8 +120,8 @@
     const air = w.air ? `${w.air.pm10 !== null ? wxChip('미세먼지 ' + w.air.pm10Label, w.air.pm10) : ''}${w.air.pm25 !== null ? wxChip('초미세 ' + w.air.pm25Label, w.air.pm25) : ''}` : '';
     const facts = `<div class="wx-facts"><span>강수확률 <b>${esc(td.pop === null || td.pop === undefined ? '–' : td.pop + '%')}</b></span><span>습도 <b>${esc(n.hum === null ? '–' : n.hum + '%')}</b></span><span>바람 <b>${esc(n.wind === null ? '–' : n.wind + 'm/s')}</b></span>${td.sunrise ? `<span>일출 <b>${esc(td.sunrise)}</b> · 일몰 <b>${esc(td.sunset)}</b></span>` : ''}</div>`;
     const tip = R.outlookAdvice(w);
-    const tab = o.wxTab === 'days' ? 'days' : 'hours';
-    const seg = `<div class="wx-seg" role="group" aria-label="예보 보기"><button class="${tab === 'hours' ? 'on' : ''}" aria-pressed="${tab === 'hours'}" data-act="wxTab" data-v="hours">시간별</button><button class="${tab === 'days' ? 'on' : ''}" aria-pressed="${tab === 'days'}" data-act="wxTab" data-v="days">3일</button></div>`;
+    const tab = o.wxTab === 'hours' ? 'hours' : 'days'; // v1.111.1: 3일이 기본, 시간별은 오른쪽 탭
+    const seg = `<div class="wx-seg" role="group" aria-label="예보 보기"><button class="${tab === 'days' ? 'on' : ''}" aria-pressed="${tab === 'days'}" data-act="wxTab" data-v="days">3일</button><button class="${tab === 'hours' ? 'on' : ''}" aria-pressed="${tab === 'hours'}" data-act="wxTab" data-v="hours">시간별</button></div>`;
     const hrs = w.hours.slice(0, 12);
     const hourly = `<ul class="wx-hours" aria-label="시간별 예보">${hrs.map((h, i) => { return `<li><span class="wx-h">${i === 0 ? '지금' : h.hh + '시'}</span>${olIcon(R.outlookWx(h.code, h.day).kind)}<b class="wx-t">${esc(olDeg(h.temp))}</b><span class="wx-bar" style="--p:${h.pop || 0}%" aria-hidden="true"><i></i></span><span class="wx-pop ${h.pop >= 50 ? 'hi' : ''}">${h.pop === null ? '–' : h.pop + '%'}</span></li>`; }).join('')}</ul>`;
     const daily = `<ul class="wx-days" aria-label="3일 예보">${w.days.map((d, i) => { const dw = R.outlookWx(d.code, true); return `<li><span class="wx-dn">${i === 0 ? '오늘' : i === 1 ? '내일' : esc(olDow(d.date) + '요일')}</span>${olIcon(dw.kind)}<span class="wx-dl">${esc(dw.label)}</span><span class="wx-pop ${d.pop >= 50 ? 'hi' : ''}">${d.pop === null ? '–' : d.pop + '%'}</span><b>${esc(olDeg(d.min))} <em>/</em> ${esc(olDeg(d.max))}</b></li>`; }).join('')}</ul>`;
