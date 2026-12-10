@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {handlerSource} from './lib/handlers.mjs';
+import {cuPlainReply, cuParseReply, CU_REPLY_SYSTEM, cuReplyUserPrompt, cuMaskBody} from '../src/live/chat-understand.mjs';
 
 const read = f => fs.readFileSync(new URL(`../src/live/wc/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 function pick(file, head) {
@@ -184,11 +185,11 @@ function editorBody(text = '원문 인용') {
     dispatchEvent: () => { body.events++; }};
   return body;
 }
-function fillEnv({url, sel, body = null, openOk = true, subjectInput = ''} = {}) {
+function fillEnv({url, sel, body = null, openOk = true, subjectInput = '', extra = {}} = {}) {
   const editorDoc = body ? {body, designMode: 'off', querySelectorAll: () => []} : null;
   const doc = {querySelectorAll: sel0 => (sel0 === 'iframe' ? (editorDoc ? [{contentDocument: editorDoc}] : []) : /input/.test(sel0) ? (subjectInput ? [{value: subjectInput}] : []) : []), querySelector: () => null};
   const frame = {contentDocument: doc};
-  const g = mailEnv({toast: spy(), esc, confirm: spy(() => true), Event: class { constructor(t) { this.type = t; } }, R: {kstNow: () => ({date: '2026-11-14'})}, GW: {links: {compose: (kind, m) => `${REPLY}#${kind}:${m.uid}`}}, $: () => frame});
+  const g = mailEnv({toast: spy(), esc, confirm: spy(() => true), Event: class { constructor(t) { this.type = t; } }, R: {kstNow: () => ({date: '2026-11-14'}), cuPlainReply}, ...extra, GW: {links: {compose: (kind, m) => `${REPLY}#${kind}:${m.uid}`}}, $: () => frame});
   g.S = {sel, pane: {url, fillBusy: false}, raw: {principal: {name: '홍길동', deptName: '기획팀', duty: '대리'}}};
   g.openUrl = spy((u) => { if (openOk) g.S.pane.url = u; return openOk; });
   return {g, fn: run(g, FILL, 'autoFillMail')};
@@ -216,18 +217,18 @@ test('template is inserted only after the editor has settled, with the mail titl
   assert.equal(await fn('confirm'), true);
   assert.match(body.tpl, /data-bwyfgw-tpl="1"/);
   assert.match(body.tpl, /<p>안녕하세요\.<\/p>\n<p>기획팀 홍길동입니다\.<\/p>/);
-  assert.match(body.tpl, /“자료 요청”/);
-  assert.match(body.tpl, /확인 일자: 2026-11-14/);
+  assert.match(body.tpl, /보내주신 메일 확인했습니다/);
+  assert.doesNotMatch(body.tpl, /자료 요청|확인 일자|제출 일자|제출자|제출 건명/); // 받는 사람이 아는 정보는 되풀이하지 않는다
   assert.equal(body.events, 1);
   assert.match(g.toast.calls.at(-1)[0], /회신 문구를 본문 맨 위에 넣었습니다/);
 });
 
-test('with no list selection the title comes from the reply subject, never an empty quote', async () => {
+test('standard submit text goes straight to the point without repeating title, date or sender', async () => {
   const body = editorBody();
   const {fn} = fillEnv({url: REPLY, sel: {type: 'frame', url: REPLY}, body, subjectInput: 'Re: FW: 예산 자료 제출 요청'});
   assert.equal(await fn('submit'), true);
-  assert.match(body.tpl, /“예산 자료 제출 요청”/);
-  assert.doesNotMatch(body.tpl, /“”/);
+  assert.match(body.tpl, /요청하신 자료를 보내드립니다/);
+  assert.doesNotMatch(body.tpl, /예산 자료 제출 요청|제출 일자|제출자|제출 건명|“”/);
 });
 
 // ---------- other repaired buttons ----------
@@ -269,4 +270,120 @@ test('AI request uses a fresh abort signal per model so a timeout can move on to
 
 test('attendance request started from the calendar keeps the picked day', () => {
   assert.match(read('attendance/request.js'), /const d0 = attYmd\(preset\.date\) \|\| selDate \|\| pickedDay \|\| (wkNext \|\| )?today/);
+});
+
+// ---------- mail: 본문 맞춤 답장 초안, AI를 쓸 수 없으면 간결한 기본 문안 ----------
+test('기본 답장 문안은 요청에 맞춰 한두 문장과 괄호 안내만 둔다(제목·일자·보낸 사람을 되풀이하지 않는다)', () => {
+  const subject = '[검토요청]2026년 부서 연간결과보고서 작성 양식 검토 및 의견 요청';
+  assert.deepEqual(cuPlainReply({subject}), ['보내주신 내용을 검토했습니다.', '(검토 의견을 적으세요)']);
+  assert.deepEqual(cuPlainReply({subject: '정산 자료 제출 요청'}), ['요청하신 자료를 보내드립니다.', '(첨부파일을 붙이거나 내용을 적으세요)']);
+  assert.deepEqual(cuPlainReply({subject: '12월 회의 참석 안내'}), ['메일 잘 확인했습니다.', '(참석 여부 등 회신 내용을 적으세요)']);
+  assert.deepEqual(cuPlainReply({subject: '공지'}), ['메일 잘 확인했습니다.', '(회신 내용을 적으세요)']);
+  assert.doesNotMatch(cuPlainReply({subject}).join('\n'), /2026|연간결과보고서|제출 일자|제출자/);
+});
+
+test('AI 답장 지시문은 아는 정보 되풀이와 항목 나열 양식을 막고, 지어낸 의견 대신 괄호 안내를 남기게 한다', () => {
+  assert.match(CU_REPLY_SYSTEM, /되풀이하지 않는다/);
+  assert.match(CU_REPLY_SYSTEM, /제출 건명·제출 일자·제출자/);
+  assert.match(CU_REPLY_SYSTEM, /검토 의견·첨부를 만들지 않는다/);
+  assert.match(CU_REPLY_SYSTEM, /\(검토 의견을 적으세요\)/);
+  assert.deepEqual(cuParseReply('양식을 검토했습니다.\n(검토 의견을 적으세요)'), ['양식을 검토했습니다.', '(검토 의견을 적으세요)']);
+});
+
+test('답장 초안 쓰기 버튼: 메일 본문 맞춤 초안을 넣고 인사·맺음만 붙인다', async () => {
+  const body = editorBody();
+  const cuMailDraftFor = spy(async () => ({via: 'ai', lines: ['양식을 검토했습니다.', '(검토 의견을 적으세요)'], note: ''}));
+  const {g, fn} = fillEnv({url: READ, sel: {type: 'mail', box: 'INBOX', uid: '7'}, body, extra: {cuMailDraftFor}});
+  assert.equal(await fn('ai', null, 'anchor-el'), true);
+  assert.deepEqual({...cuMailDraftFor.calls[0][0].ref}, {box: 'INBOX', uid: '7'});
+  assert.equal(cuMailDraftFor.calls[0][1].anchor, 'anchor-el');
+  assert.match(body.tpl, /<p>안녕하세요\.<\/p>\n<p>기획팀 홍길동입니다\.<\/p>/);
+  assert.match(body.tpl, /<p>양식을 검토했습니다\.<\/p>/);
+  assert.match(body.tpl, /<p>\(검토 의견을 적으세요\)<\/p>/);
+  assert.match(body.tpl, /감사합니다/);
+  assert.doesNotMatch(body.tpl, /자료 요청|제출 일자|제출자/);
+  assert.match(g.toast.calls.at(-1)[0], /초안을 본문 맨 위에 넣었습니다/);
+});
+
+test('AI를 쓸 수 없으면(한도·오류·거절) 막히지 않고 기본 문안을 넣고 이유를 알린다', async () => {
+  const body = editorBody();
+  const note = 'AI 초안을 만들지 못해(요청 한도 초과) 간결한 기본 문안을 넣었습니다. 괄호 안내를 지우고 내용을 적어 주세요.';
+  const cuMailDraftFor = spy(async () => ({via: 'plain', lines: cuPlainReply({subject: '정산 자료 제출 요청'}), note}));
+  const {g, fn} = fillEnv({url: READ, sel: {type: 'mail', box: 'INBOX', uid: '7'}, body, extra: {cuMailDraftFor}});
+  assert.equal(await fn('ai'), true);
+  assert.match(body.tpl, /요청하신 자료를 보내드립니다/);
+  assert.match(g.toast.calls.at(-1)[0], /요청 한도 초과.*기본 문안을 넣었습니다/);
+  // AI 기능 자체가 없는 화면에서도 같은 기본 문안으로 이어 쓴다
+  const body2 = editorBody();
+  const plainOnly = fillEnv({url: READ, sel: {type: 'mail', box: 'INBOX', uid: '7'}, body: body2});
+  assert.equal(await plainOnly.fn('ai'), true);
+  assert.match(body2.tpl, /요청하신 자료를 보내드립니다/);
+  assert.match(plainOnly.g.toast.calls.at(-1)[0], /기본 문안을 넣었습니다/);
+});
+
+test('목록에서 고른 메일 없이 열린 답장 화면은 답장 제목만 보고 기본 문안을 넣는다', async () => {
+  const body = editorBody();
+  const {g, fn} = fillEnv({url: REPLY, sel: {type: 'frame', url: REPLY}, body, subjectInput: 'Re: [검토요청] 양식 검토 및 의견 요청'});
+  assert.equal(await fn('ai'), true);
+  assert.match(body.tpl, /보내주신 내용을 검토했습니다/);
+  assert.doesNotMatch(body.tpl, /양식 검토 및 의견 요청/);
+  assert.match(g.toast.calls.at(-1)[0], /원본 메일을 읽지 못해/);
+  const none = fillEnv({url: READ, sel: {type: 'frame', url: READ}});
+  assert.equal(await none.fn('ai'), false);
+  assert.match(none.g.toast.calls[0][0], /답장할 메일을 먼저 고르세요/);
+});
+
+// cuMailDraftFor: AI 호출과 실패 시 기본 문안
+function draftEnv({aiOk = true, mode = 'always', det = {subject: '[검토요청] 양식 검토 및 의견 요청', text: '양식을 검토하고 의견을 주세요.'}, gemini = async () => '양식을 검토했습니다.\n(검토 의견을 적으세요)', confirmOk = true} = {}) {
+  const g = {cuLoad: spy(async () => ({det})), cuBodyText: d => d.text, logError: spy(), cuAiOk: () => aiOk, cuMode: () => mode, aiRecipient: () => 'Google Gemini',
+    confirmAct: spy(async () => confirmOk), cuFocus: () => null, cuGeminiText: spy(gemini), cuAiErr: e => (e && e.status === 429 ? '요청 한도 초과' : '오류'),
+    R: {cuPlainReply, cuParseReply, CU_REPLY_SYSTEM, cuReplyUserPrompt, cuMaskBody}};
+  return {g, fn: run(g, [pick('chat/understand.js', 'async function cuMailDraftFor(')], 'cuMailDraftFor')};
+}
+const MAIL_X = {ref: {box: 'INBOX', uid: '7'}, title: '양식 검토 요청'};
+
+test('cuMailDraftFor: AI 초안이 되면 그대로 쓰고, 한도·오류·빈 응답이면 기본 문안으로 넘어간다', async () => {
+  const ok = draftEnv();
+  const a = await ok.fn(MAIL_X, {});
+  assert.equal(a.via, 'ai');
+  assert.deepEqual(a.lines, ['양식을 검토했습니다.', '(검토 의견을 적으세요)']);
+  assert.equal(ok.g.confirmAct.calls.length, 0); // '항상 허용'이면 다시 묻지 않는다
+  const limit = draftEnv({gemini: async () => { throw Object.assign(new Error('quota'), {status: 429}); }});
+  const b = await limit.fn(MAIL_X, {});
+  assert.equal(b.via, 'plain');
+  assert.deepEqual(b.lines, ['보내주신 내용을 검토했습니다.', '(검토 의견을 적으세요)']);
+  assert.match(b.note, /요청 한도 초과.*기본 문안/);
+  const empty = await draftEnv({gemini: async () => '안녕하십니까.\n감사합니다.'}).fn(MAIL_X, {});
+  assert.equal(empty.via, 'plain');
+  assert.match(empty.note, /빈 초안/);
+});
+
+test('cuMailDraftFor: 연결 안 됨·본문 못 읽음·전송 거절이면 본문을 외부로 보내지 않고 기본 문안을 쓴다', async () => {
+  const off = draftEnv({aiOk: false});
+  const a = await off.fn(MAIL_X, {});
+  assert.equal(a.via, 'plain');
+  assert.equal(off.g.cuGeminiText.calls.length, 0);
+  assert.match(a.note, /AI를 쓸 수 없어/);
+  const noBody = draftEnv({det: null});
+  const b = await noBody.fn(MAIL_X, {});
+  assert.equal(b.via, 'plain');
+  assert.equal(noBody.g.cuGeminiText.calls.length, 0);
+  assert.match(b.note, /본문을 읽지 못해/);
+  const ask = draftEnv({mode: 'ask', confirmOk: false});
+  const c = await ask.fn(MAIL_X, {anchor: 'btn'});
+  assert.equal(c.via, 'plain');
+  assert.equal(ask.g.cuGeminiText.calls.length, 0);
+  assert.equal(ask.g.confirmAct.calls[0][0], 'btn');
+  assert.match(ask.g.confirmAct.calls[0][2], /Google Gemini.*취소하면 보내지 않고 기본 문안/);
+  const agreed = draftEnv({mode: 'ask', confirmOk: true});
+  assert.equal((await agreed.fn(MAIL_X, {})).via, 'ai');
+  const alreadyAsked = draftEnv({mode: 'ask'});
+  assert.equal((await alreadyAsked.fn(MAIL_X, {asked: true})).via, 'ai');
+  assert.equal(alreadyAsked.g.confirmAct.calls.length, 0); // 채팅 확인 카드에서 이미 확인한 경우
+});
+
+test('회신 버튼 줄에 본문 맞춤 초안 버튼이 먼저 놓인다', () => {
+  const bar = run(mailEnv({ic: () => '', esc, S: {pane: {url: READ}, sel: {type: 'mail', box: 'INBOX', uid: '7'}}}), [...MAILREF, pick('work/mail-compose.js', 'function autoFillBar(')], 'autoFillBar')();
+  assert.match(bar, /data-act="autoFillMail" data-v="ai"[^>]*>[^<]*<?[^>]*>?[\s\S]*?답장 초안 쓰기/);
+  assert.ok(bar.indexOf('data-v="ai"') < bar.indexOf('data-v="confirm"'));
 });

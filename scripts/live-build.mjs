@@ -57,7 +57,7 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1720KB(v1.108.0, 2026-12-10, 1706KB에서 상향: 사용자 요청 '국회·청소년정책연구원·청년·정부 AI 공공데이터 연결 고도화' - 입법예고·청원·연구보고서·정부 발표(정책브리핑)·조사 문항(청소년정책연구원) 피드와 홈 카드 자료 종류 선택(policy/policy.js·policy-home.js·policy-model.mjs) 약 +13KB, 여유 약 2KB).
 // 1740KB(v1.109.0, 2026-12-10, 1720KB에서 상향: 사용자 요청 '할 일 업무 종류 탭·사업별 보기·제목 정리' - 종류·사업 모델(todo-plan.mjs) 약 +5KB, 종류 탭·사업 거르기·진행 단계·제목 정리 창(todo/kinds.js) 약 +11KB와 CSS 약 +5KB로 예산을 약 16KB 넘었고, 올린 뒤 여유는 약 3KB).
 // 1746KB(v1.109.1, 2026-12-10, 1740KB에서 상향: 사용자 요청 '온통청년 등 청년 정책 연결 구현' - 온통청년은 CORS 403·심사 승인 키라 직접 호출이 안 되어, 같은 공공데이터 키로 청년·청소년 지원 정책을 주는 정부24 공공서비스 피드(policy/policy.js 로더·탭, policy-model.mjs 파서·범위) 약 +2KB로 예산을 약 0.8KB 넘었고, 올린 뒤 여유는 약 5KB).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1746 * 1024;
+export const MAX_SHIPPED_BUNDLE_BYTES = 1752 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";

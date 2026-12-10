@@ -271,6 +271,7 @@
         "chatSend",
         "chatState",
         "chatView",
+        "cuMailDraftFor",
         "cuRiskItemsCached",
         "executeCommandWorkflow",
         "extInfo",

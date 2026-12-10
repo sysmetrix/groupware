@@ -4,7 +4,7 @@
   HOME_ACTS.apOpen = (el, v, e) => { e.stopPropagation(); const d = findDoc(el.dataset.kind, el.dataset.id) || (S.apMore[el.dataset.kind] || []).find(x => x.docId === el.dataset.id); if (!d || !leavePane()) return; S.sel = {type: 'doc', kind: el.dataset.kind, docId: d.docId}; S.pane.url = ''; renderMain(); if (openUrl(d.url, {title: d.title, unread: d.unread}) && el.dataset.kind === 'myReceipt') prepareMyReceipt(S.pane.url, d.docId); };
   HOME_ACTS.mailToDraft = (el, v, e) => { mailToDraft(el.dataset.uid); };
   HOME_ACTS.expBarClear = (el, v, e) => { S.expBar = null; renderPane(); toast('지출 값 복사 막대를 지웠습니다.'); };
-  HOME_ACTS.autoFillMail = (el, v, e) => { autoFillMail(v); };
+  HOME_ACTS.autoFillMail = (el, v, e) => { autoFillMail(v, null, el); };
   HOME_ACTS.autoFillAtt = (el, v, e) => { autoFillAtt(); };
   HOME_ACTS.paneOpenMain = (el, v, e) => { {
         const x = selectedAction();

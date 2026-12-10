@@ -134,21 +134,37 @@
   }
 
   // AI 답장 초안 → 답장 창에 넣기(보내지 않음)
-  async function cuReplyDraft(x, q, points, allow = null) {
-    if (!cuAiOk()) return {ok: false, text: 'AI가 연결되어 있지 않거나 설정에서 꺼져 있습니다.'};
-    const {det} = await cuLoad(x, true);
-    if (!det || det.error) return {ok: false, text: '메일 본문을 읽지 못해 초안을 만들지 않았습니다.'};
-    const body = cuBodyText(det), f = cuFocus(), asks = f && String(f.uid) === String(x.ref.uid) && f.ai ? f.ai.asks : [];
+  // 답장 초안 한 곳: AI로 메일 본문에 맞춘 초안을 쓰되, 연결 안 됨·한도·오류·전송 거절이면 막히지 않고
+  // 제목·날짜·제출자를 되풀이하지 않는 간결한 기본 문안(R.cuPlainReply)으로 이어서 쓴다. 보내지 않는다. asked=true면 이미 전송 확인을 받은 것이다.
+  async function cuMailDraftFor(x, {points = '', allow = null, asked = false, anchor = null} = {}) {
+    let det = null, body = '';
+    try { const r = await cuLoad(x, true); det = r.det && !r.det.error ? r.det : null; if (det) body = cuBodyText(det); } catch (e) { logError('cu.draftLoad', e.message); }
+    const subject = (det && det.subject) || x.title || '';
+    const plain = why => ({via: 'plain', lines: R.cuPlainReply({subject, body}), note: `${why} 간결한 기본 문안을 넣었습니다. 괄호 안내를 지우고 내용을 적어 주세요.`});
+    if (!cuAiOk()) return plain('AI를 쓸 수 없어(연결 안 됨 또는 꺼짐)');
+    if (!body) return plain('메일 본문을 읽지 못해');
+    if (!asked && cuMode() === 'ask') {
+      const to = typeof aiRecipient === 'function' ? aiRecipient(false, allow) : 'Google Gemini';
+      const ok = typeof confirmAct === 'function' ? await confirmAct(anchor, 'AI로 답장 초안 쓰기', `이 메일 한 통의 본문(이메일·전화·계좌 가림)을 ${to}로 보내 답장 초안을 만듭니다. 취소하면 보내지 않고 기본 문안을 넣습니다.`, 'AI 초안') : true;
+      if (!ok) return plain('AI 전송을 취소해');
+    }
+    const f = cuFocus(), asks = f && String(f.uid) === String(x.ref.uid) && f.ai ? f.ai.asks : [];
     let lines;
-    try { lines = R.cuParseReply(await cuGeminiText(R.CU_REPLY_SYSTEM, R.cuReplyUserPrompt({subject: R.cuMaskBody(det.subject || x.title, 200), body: R.cuMaskBody(body, 4000), points: R.cuMaskBody(points || '', 300), asks}), false, 800, allow)); }
-    catch (e) { logError('cu.reply', e.message); return {ok: false, text: 'AI 초안을 만들지 못했습니다: ' + cuAiErr(e) + ' “표준 문구로 답장 창 열기”를 대신 쓸 수 있습니다.'}; }
-    if (!lines.length) return {ok: false, text: 'AI가 빈 초안을 돌려주었습니다. 표준 문구로 답장 창을 열어 주세요.'};
+    try { lines = R.cuParseReply(await cuGeminiText(R.CU_REPLY_SYSTEM, R.cuReplyUserPrompt({subject: R.cuMaskBody(subject, 200), body: R.cuMaskBody(body, 4000), points: R.cuMaskBody(points || '', 300), asks}), false, 800, allow)); }
+    catch (e) { logError('cu.reply', e.message); return plain(`AI 초안을 만들지 못해(${cuAiErr(e)})`); }
+    if (!lines.length) return plain('AI가 빈 초안을 돌려줘');
+    return {via: 'ai', lines, note: ''};
+  }
+  async function cuReplyDraft(x, q, points, allow = null) {
+    const d = await cuMailDraftFor(x, {points, allow, asked: true});
     cuSetFocus(x);
-    const r = await cmdMailReplyTo(String(q || '채팅 요청'), 'custom', x, lines);
-    const shown = {type: 'note', sensitive: true, tone: 'info', text: `**AI 초안**\n${lines.join('\n')}`};
-    if (r !== 'filled' && r !== 'opened') { copyText(lines.join('\n')); return {ok: false, text: '답장 창을 열지 않았습니다(작성 중인 화면을 지켰거나 취소). 초안은 복사해 두었습니다.', cards: [shown]}; }
-    if (r === 'opened') { copyText(lines.join('\n')); return {ok: true, text: '답장 창은 열었지만 초안을 넣지 못했습니다. 초안을 복사해 두었으니 본문에 붙여넣기(Ctrl+V) 하세요. [보내기]는 직접 누릅니다.', cards: [shown]}; }
-    return {ok: true, text: 'AI 초안을 답장 본문 맨 위에 넣었습니다. (확인 필요) 칸과 사실관계를 고친 뒤 [보내기]는 직접 누르세요.', cards: [shown]};
+    const r = await cmdMailReplyTo(String(q || '채팅 요청'), 'custom', x, d.lines);
+    const label = d.via === 'ai' ? 'AI 초안' : '기본 문안';
+    const shown = {type: 'note', sensitive: true, tone: 'info', text: `**${label}**\n${d.lines.join('\n')}`};
+    const lead = d.note ? d.note.replace(/\s*괄호 안내를 지우고.*$/, '') + ' ' : '';
+    if (r !== 'filled' && r !== 'opened') { copyText(d.lines.join('\n')); return {ok: false, text: '답장 창을 열지 않았습니다(작성 중인 화면을 지켰거나 취소). 초안은 복사해 두었습니다.', cards: [shown]}; }
+    if (r === 'opened') { copyText(d.lines.join('\n')); return {ok: true, text: `${lead}답장 창은 열었지만 초안을 넣지 못했습니다. 초안을 복사해 두었으니 본문에 붙여넣기(Ctrl+V) 하세요. [보내기]는 직접 누릅니다.`, cards: [shown]}; }
+    return {ok: true, text: d.via === 'ai' ? 'AI 초안을 답장 본문 맨 위에 넣었습니다. (확인 필요) 칸과 사실관계를 고친 뒤 [보내기]는 직접 누르세요.' : `${d.note} [보내기]는 직접 누르세요.`, cards: [shown]};
   }
 
   chatRegisterTool({
