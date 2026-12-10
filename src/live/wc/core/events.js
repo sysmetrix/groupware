@@ -33,6 +33,11 @@
         closeOverlay();
       }
     }
+    // v1.111.2: 처리 창(aria-modal)이 열리면 뒤 화면은 inert 라 클릭이 막힌다. 창 바깥 빈 배경을 누르면 창을 닫는다(입력 중이면 leavePane 이 묻는다).
+    if (!actEl && e.button === 0 && path[0] === wcEl) {
+      const pn = $('#pane');
+      if (pn && !pn.hidden && !pn.inert && !S.focus && !S.menuOpen && !S.paletteOpen && !S.helpOpen && !$('#overlay .modal, #overlay .menu') && !$('#wc > .td-workspace')) { HOME_ACTS.closePane(pn, '', e); return; }
+    }
     if (!actEl) return;
     if (act === 'view' && actEl.matches('a[href]')) {
       if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;

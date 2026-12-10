@@ -90,6 +90,12 @@
       click($('#pane [data-act="returnOriginalScreen"]'));
       check('원문에서 이전 상세로 돌아옴', pane2?.dataset.mode === 'summary' && !$('#pane #frame iframe') && main().inert);
     } else check('원문 열기 경로가 있음', false);
+    if (pane2) {
+      check('처리 창이 열린 동안 뒤 화면은 눌리지 않음', main().inert === true);
+      $('#wc').dispatchEvent(new MouseEvent('click', {bubbles: true, composed: true}));
+      await until(() => $('#pane').hidden ? true : null, 3000);
+      check('창 바깥 배경을 누르면 처리 창이 닫히고 뒤 화면이 다시 눌림', $('#pane').hidden && !main().inert);
+    }
   }
   check('GW 비서 안에 상신·결재·삭제 버튼이 없음', noDanger().length === 0, noDanger().map(text).join(','));
   await closeAll();

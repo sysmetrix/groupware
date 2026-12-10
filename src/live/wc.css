@@ -2759,3 +2759,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .ap-bar i.ap-c-wait{background:var(--line)}
 .wc .ap-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 .wc .ap-part{font-size:12px}
+
+/* v1.111.2 처리 창이 열린 동안 뒤 화면은 눌리지 않으므로, 흐리게 보여 주고 바깥을 누르면 닫힌다는 것을 손 모양으로 알린다. */
+.wc:has(>#pane:not([hidden]):not([inert])){cursor:pointer}
+.wc:has(>#pane:not([hidden]):not([inert]))>:is(#main,#nav)[inert]{opacity:.55;transition:opacity var(--t2,.15s)}
+.wc>#pane{cursor:auto}
