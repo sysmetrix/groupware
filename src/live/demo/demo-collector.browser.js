@@ -216,10 +216,12 @@
       mail: mail(), approval: approval(), notice: notice(), schedule: schedule(), attendance: attendance(), leave: leave(),
       budget: {projects: targets.map(t => { const p = budgetTable(BUDGETS[t.project] ? t : DEFAULTS.budget[0]); return t.filter ? p : {...p, rows: p.rows.filter(r => ['관', '항'].includes(r.level))}; }), skipped: !targets.length || undefined, url: LINKS.route(ROUTES.budget)},
       alerts: {alerts: [
-        {type: 'EAPPROVAL', subType: 'EA101', head: '결재 요청', title: '시설 안전점검 결과 보고 (긴급 보수 필요)', docNo: '시설운영팀-0611', who: '윤태호', dept: '시설운영팀', time: at(0, '08:55'), read: false, url: ''},
-        {type: 'MAIL', subType: 'MA001', head: '새 메일', title: '[요청] 청소년 프로그램 만족도 조사 결과 제출', docNo: '', who: '한지우', dept: '정책연구팀', time: at(0, '09:12'), read: false, url: ''},
-        {type: 'BOARD', subType: 'BO001', head: '새 공지', title: '[필독] 연말정산 간소화 자료 제출 안내', docNo: '', who: '박서준', dept: '경영지원팀', time: at(-1, '09:00'), read: true, url: ''},
-      ]},
+        {id: 'demoAlert-001', type: 'EAPPROVAL', subType: 'EA101', head: '결재 요청', title: '시설 안전점검 결과 보고 (긴급 보수 필요)', docNo: '시설운영팀-0611', who: '윤태호', dept: '시설운영팀', time: at(0, '08:55'), read: false, url: ''},
+        {id: 'demoAlert-002', type: 'MAIL', subType: 'MA001', head: '새 메일', title: '[요청] 청소년 프로그램 만족도 조사 결과 제출', docNo: '', who: '한지우', dept: '정책연구팀', time: at(0, '09:12'), read: false, url: ''},
+        {id: 'demoAlert-003', type: 'BOARD', subType: 'BO001', head: '새 공지', title: '[필독] 연말정산 간소화 자료 제출 안내', docNo: '', who: '박서준', dept: '경영지원팀', time: at(-1, '09:00'), read: true, url: ''},
+        {id: 'demoAlert-004', type: 'MAIL', subType: 'MA001', head: '새 메일', title: '진로교실 강사 섭외 관련 회신 부탁드립니다', docNo: '', who: '김하늘', dept: '운영지원팀', time: at(0, '08:20'), read: false, url: ''},
+        {id: 'demoAlert-005', type: 'EAPPROVAL', subType: 'EA101', head: '결재 요청', title: '운영위원회 회의 자료 검토 요청 (12.14. 기한)', docNo: '운영팀-0720', who: '박서준', dept: '운영팀', time: at(0, '07:50'), read: false, url: ''},
+      ].map(a => ({...a, read: a.read || demoReadAlerts.has(a.id)}))},
     };
     const status = Object.fromEntries(Object.keys(data).map((k, i) => [k, {ok: true, ms: 40 + i * 17}]));
     return {schemaVersion: 1, collector: VERSION, origin: ORIGIN, collectedAt: new Date().toISOString(), durationMs: Math.round(performance.now() - started), sessionExpired: false,
@@ -303,6 +305,7 @@
   const notHere = what => async () => { await wait(60); throw Object.assign(new Error(`둘러보기에서는 ${what} 수 없습니다. 실제 그룹웨어에서 사용하세요.`), {code: 'DEMO'}); };
 
   // v1.17 둘러보기용 개인 ToDo(이 탭의 메모리에만 남는다, 지어낸 자료)
+  const demoReadAlerts = new Set();
   let tdSeq = 900;
   const ymd8 = off => day(off).replace(/-/g, '');
   const TODOS = [
@@ -327,7 +330,7 @@
     todoSetProgress: async (id, rate) => { await wait(100); const t = tdAll().find(x => x.todoSeq === id); if (!t) throw new Error('없음'); t.rate = Number(rate); t.todoStatus = rate >= 100 ? '2' : rate > 0 ? '1' : '0'; t.completeDate = rate >= 100 ? ymd8(0) : ''; return {ok: true, id, rate: Number(rate), status: t.todoStatus}; },
     todoSetImportance: async (id, importance) => { await wait(80); const t = tdAll().find(x => x.todoSeq === id); if (!t) throw new Error('없음'); t.importDegree = String(importance); return {ok: true, id, importance: String(importance)}; },
     todoSetDone: async (id, done = true) => { await wait(100); const t = tdAll().find(x => x.todoSeq === id); if (!t) throw new Error('없음'); t.todoStatus = done ? '2' : '0'; t.rate = done ? 100 : 0; t.completeDate = done ? ymd8(0) : ''; return {ok: true, id, done}; },
-    readAlert: async id => { await wait(50); return {ok: true, id: String(id || '')}; },
+    readAlert: async id => { await wait(50); demoReadAlerts.add(String(id || '')); return {ok: true, id: String(id || '')}; },
     todoDelete: async id => { await wait(100); const i = TODOS.findIndex(x => x.todoSeq === id); if (i >= 0) TODOS.splice(i, 1); else for (const t of TODOS) t.children = t.children.filter(c => c.todoSeq !== id); return {ok: true, id}; },
     todoLink: id => '#demo-todo-' + id,
     todoComments: async id => { await wait(80); return {comments: id === 'td906' ? [{id: 'c1', who: '홍길동', dept: '전략기획팀', at: day(-1) + ' 10:12:00', deleted: false, reply: false, mine: true, text: '통계표 초안 올렸습니다.', files: 0}, {id: 'c2', who: '홍담당', dept: '청소년사업팀', at: day(0) + ' 09:03:00', deleted: false, reply: true, mine: false, text: '시설 이용 수치도 넣어 주세요.', files: 0}] : [], more: false}; },

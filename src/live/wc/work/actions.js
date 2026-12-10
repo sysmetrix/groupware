@@ -48,6 +48,18 @@
   HOME_ACTS.bellOpen = (el, v, e) => { const i = Number(el.dataset.i); closeOverlay(); openNotification(i); };
   HOME_ACTS.bellAll = (el, v, e) => { closeOverlay(); if (go('notifications')) { NTF.filter = el.dataset.v === 'unread' ? 'unread' : 'all'; NTF.page = 1; loadNotifications(); } };
   HOME_ACTS.bellRefresh = (el, v, e) => { ntfPopRefresh(true); };
+  // v1.110.4: 읽음 처리(원문을 열지 않는다). 하나는 바로, 여럿은 확인 줄을 한 번 거친다.
+  HOME_ACTS.bellRead = (el, v, e) => { const x = NTF.items && NTF.items[Number(el.dataset.i)]; if (x) ntfMarkRead([x]); };
+  HOME_ACTS.bellType = (el, v, e) => { NTF.popType = v || 'all'; NTF.popConfirm = false; ntfPopDraw(); $('#overlay .ntf-tc.on')?.focus(); };
+  HOME_ACTS.bellReadAll = (el, v, e) => { const n = ntfUnreadIn(ntfPopType()).filter(x => x.id).length; if (!n) return; if (n === 1) { ntfMarkRead(ntfUnreadIn(ntfPopType())); return; } NTF.popConfirm = true; ntfPopDraw(); $('#overlay [data-act="bellReadAllYes"]')?.focus(); };
+  HOME_ACTS.bellReadAllNo = (el, v, e) => { NTF.popConfirm = false; ntfPopDraw(); $('#overlay [data-act="bellReadAll"]')?.focus(); };
+  HOME_ACTS.bellReadAllYes = async (el, v, e) => { const items = ntfUnreadIn(ntfPopType()).filter(x => x.id); NTF.popConfirm = false; await ntfMarkRead(items); $('#overlay [data-act="bellReadAll"], #overlay .ntf-pl button')?.focus(); };
+  HOME_ACTS.notificationRead = (el, v, e) => { const x = NTF.items && NTF.items[Number(el.dataset.i)]; if (x) ntfMarkRead([x]); };
+  HOME_ACTS.notificationsReadAll = async (el, v, e) => {
+    const items = ntfScopeUnread(); if (!items.length) return;
+    const ok = typeof askConfirm === 'function' ? await askConfirm('안 읽음 알림을 읽음으로 바꿉니다', `지금 조건에 맞는 안 읽음 알림 ${items.length}건을 읽음으로 바꿉니다. 원문은 열지 않으며, 그룹웨어 알림 목록에도 읽음으로 남습니다.`, '읽음 처리') : true;
+    if (ok) ntfMarkRead(items);
+  };
   HOME_ACTS.notificationsLoad = (el, v, e) => { loadNotifications(); };
   HOME_ACTS.notificationsFilter = (el, v, e) => { NTF.filter = v; NTF.page = 1; renderMain(); };
   HOME_ACTS.notificationsType = (el, v, e) => { NTF.type = v; NTF.page = 1; renderMain(); };

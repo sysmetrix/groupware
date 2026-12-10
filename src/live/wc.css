@@ -2710,3 +2710,28 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 #wc header .acct:hover .an{color:var(--fg)}
 @media(max-width:1200px){#wc header .acct{padding:0 4px}#wc header .acct .an{display:none}}
 @media(max-width:640px){#wc header .acct{display:none}}
+
+
+/* v1.110.4 알림 읽음 처리: 종 팝업 줄 오른쪽 읽음 단추, 유형 칸·모두 읽음 줄, 확인 줄 */
+.wc .ntf-pw{position:relative;display:flex;align-items:flex-start;border-radius:8px;transition:background var(--t1)}
+.wc .ntf-pw:hover,.wc .ntf-pw:focus-within{background:var(--soft)}
+.wc .ntf-pw .ntf-pi{flex:1;min-width:0;width:auto}
+.wc .ntf-pw .ntf-pi:hover{background:transparent}
+.wc .ntf-ck{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:6px 6px 0 0;padding:0;border:1px solid transparent;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;opacity:0;transition:opacity var(--t1),background var(--t1),color var(--t1)}
+.wc .ntf-ck .i{width:16px;height:16px}
+.wc .ntf-pw:hover .ntf-ck,.wc .ntf-pw:focus-within .ntf-ck,.wc .ntf-ck:focus-visible{opacity:1}
+.wc .ntf-ck:hover{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok-text,var(--ok));border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
+.wc .ntf-ck:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (hover:none){.wc .ntf-ck{opacity:1}}
+.wc .ntf-pk{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.wc .ntf-pk .sp{flex:1}
+.wc .ntf-tc{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border:0;border-radius:999px;background:var(--soft);color:var(--fg);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.wc .ntf-tc .c{color:var(--muted);font-weight:500}
+.wc .ntf-tc:hover{background:color-mix(in srgb,var(--accent) 10%,var(--soft))}
+.wc .ntf-tc.on{background:color-mix(in srgb,var(--accent) 16%,var(--card));color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.wc .ntf-tc:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wc .ntf-pk .btn .i{width:14px;height:14px;margin-right:4px}
+.wc .ntf-pc2{justify-content:space-between;font-size:13px;background:color-mix(in srgb,var(--accent) 7%,transparent)}.wc .ntf-pc2 span{flex:1;min-width:0}
+
+.wc .ntf-row{grid-template-columns:68px minmax(0,1fr) 48px auto}
+.wc .ntf-acts{flex-wrap:nowrap;white-space:nowrap}.wc .ntf-acts .btn .i{width:14px;height:14px;margin-right:3px}

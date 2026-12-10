@@ -17,7 +17,7 @@ function load(items, {at = new Date().toISOString(), error = ''} = {}) {
     cut('  let ntfPopBusy', '  function ntfPopDraw'),
     'this.NTF = NTF; this.ntfPopHtml = ntfPopHtml;'
   ].join('\n');
-  const ctx = vm.createContext({URL, location: {href: 'https://gw.example/#/', origin: 'https://gw.example'}, esc: s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), hhmm: d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')});
+  const ctx = vm.createContext({URL, location: {href: 'https://gw.example/#/', origin: 'https://gw.example'}, esc: s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), ic: n => '<svg data-i="' + n + '"></svg>', hhmm: d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')});
   vm.runInContext(code, ctx);
   ctx.NTF.items = items; ctx.NTF.at = items ? at : ''; ctx.NTF.error = error;
   return ctx;
@@ -63,3 +63,59 @@ test('종 팝업: 종 버튼·이벤트·닫기 연결', () => {
   assert.match(ov, /which === 'bell'[\s\S]*ntfPopHtml\(\)[\s\S]*ntfPopRefresh\(false\)/);
   assert.match(ov, /function closeOverlay\(\) \{\s*[^\n]*\$\('#bell'\)\?\.setAttribute\('aria-expanded', 'false'\)/);
 });
+
+// ---------- v1.110.4 읽음 처리 ----------
+function markCtx(items, {fail = []} = {}) {
+  const src = read('wc/work/notifications-people.js');
+  const a = src.indexOf('  let ntfMarking'), b = src.indexOf('  function ntfPopHtml');
+  assert.ok(a >= 0 && b > a);
+  const calls = [], toasts = [];
+  const NTF = {items, popType: 'all'};
+  const ctx = vm.createContext({NTF, S: {menuOpen: '', view: 'home'}, currentKey: 'u1', toast: m => toasts.push(m), renderHead() {}, renderMain() {}, ntfPopDraw() {},
+    GW: {readAlert: async id => { calls.push(id); if (fail.includes(id)) throw new Error('x'); return {ok: true}; }}});
+  vm.runInContext(src.slice(a, b) + '\nthis.ntfMarkRead = ntfMarkRead; this.ntfUnreadIn = ntfUnreadIn; this.ntfPopType = ntfPopType;', ctx);
+  return {ctx, calls, toasts, NTF};
+}
+const al = (id, type, read = false) => ({id, type, title: '알림 ' + id, time: '202611200900', read});
+
+test('읽음 처리: 고른 것만 바꾸고 한 건당 한 번 부르며, 실패한 것은 안 읽음으로 되돌린다', async () => {
+  const items = [al('a1xxxxxx', 'MAIL'), al('a2xxxxxx', 'MAIL'), al('a3xxxxxx', 'EAPPROVAL'), al('a4xxxxxx', 'MAIL', true)];
+  const m = markCtx(items, {fail: ['a2xxxxxx']});
+  const r = await m.ctx.ntfMarkRead(m.ctx.ntfUnreadIn('MAIL'));
+  assert.deepEqual([...m.calls].sort(), ['a1xxxxxx', 'a2xxxxxx'], '이미 읽은 것·다른 유형은 부르지 않는다');
+  assert.equal(r.ok, 1); assert.equal(r.fail, 1);
+  assert.deepEqual(items.map(x => x.read), [true, false, false, true], '실패한 a2는 다시 안 읽음, 다른 유형 a3은 그대로');
+  assert.match(m.toasts.join(' '), /1건을 읽음으로 바꿨고 1건은 바꾸지 못했습니다/);
+});
+
+test('읽음 처리: ID가 없는 알림과 이미 읽은 알림은 부르지 않고, 연결이 없으면 하지 않는다', async () => {
+  const m = markCtx([{type: 'MAIL', title: 'ID 없음', read: false}, al('r1xxxxxx', 'MAIL', true)]);
+  const r = await m.ctx.ntfMarkRead(m.NTF.items);
+  assert.equal(m.calls.length, 0); assert.equal(r.ok, 0);
+  assert.match(m.toasts.join(' '), /읽음으로 바꿀 알림이 없습니다/);
+  const n = markCtx([al('n1xxxxxx', 'MAIL')]); n.ctx.GW = {};
+  const r2 = await n.ctx.ntfMarkRead(n.NTF.items);
+  assert.equal(r2.fail, 1); assert.equal(n.NTF.items[0].read, false, '연결이 없으면 읽음으로 바꾸지 않는다');
+});
+
+test('종 팝업: 읽음 단추·유형 칸·모두 읽음·확인 줄', () => {
+  const ctx = load([{...alert(1, false), id: 'x1xxxxxx'}, {...alert(2, false, {type: 'EAPPROVAL'}), id: 'x2xxxxxx'}, {...alert(3, true), id: 'x3xxxxxx'}]);
+  let html = ctx.ntfPopHtml();
+  assert.match(html, /class="ntf-pw"/);
+  assert.equal((html.match(/data-act="bellRead"/g) || []).length, 2, '안 읽은 줄에만 읽음 단추');
+  assert.match(html, /data-act="bellType" data-v="all"[\s\S]*data-act="bellType" data-v="MAIL"[\s\S]*data-act="bellType" data-v="EAPPROVAL"/);
+  assert.match(html, /data-act="bellReadAll"[^>]*>[\s\S]*모두 읽음/);
+  ctx.NTF.popType = 'MAIL'; html = ctx.ntfPopHtml();
+  assert.doesNotMatch(html, /알림 2/, '유형을 고르면 그 유형만 보인다');
+  assert.match(html, /메일 읽음/);
+  ctx.NTF.popConfirm = true; html = ctx.ntfPopHtml();
+  assert.match(html, /<b>1건<\/b>을 읽음으로 바꿉니다[\s\S]*data-act="bellReadAllYes"[\s\S]*data-act="bellReadAllNo"/);
+  ctx.NTF.popType = 'HPD'; ctx.NTF.popConfirm = false; html = ctx.ntfPopHtml();
+  assert.match(html, /모두 읽음/, '안 읽은 알림이 없는 유형을 가리키면 전체로 돌아간다');
+});
+
+test('종 팝업: 읽음 처리 처리기 연결', () => {
+  const ev = handlerSource();
+  for (const act of ['bellRead', 'bellType', 'bellReadAll', 'bellReadAllYes', 'bellReadAllNo', 'notificationRead', 'notificationsReadAll']) assert.match(ev, new RegExp(`HOME_ACTS\\.${act} = `), act);
+});
+

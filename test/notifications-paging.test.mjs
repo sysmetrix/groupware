@@ -11,7 +11,7 @@ function harness(overrides = {}) {
     currentKey:'A', getUserKey:() => 'A', S:{view:'people'}, GW:{},
     esc: value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
     pgh: (title, subtitle = '', actions = '') => title + subtitle + actions,
-    renderMain: () => {}, toast: () => {}, openUrl: () => {},
+    renderMain: () => {}, toast: () => {}, openUrl: () => {}, ic: () => '',
     root:{querySelectorAll:() => []}, $: id => elements[id], ...overrides,
   });
   vm.runInContext(source + '\n globalThis.api = {NTF, PEOPLE, vNotifications, notificationsSearch, notificationsPage, openNotification, loadNotifications, vPeople, peopleFilterRows, peopleSearch, peopleDept, peopleLoadTree};', context);
