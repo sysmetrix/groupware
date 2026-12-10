@@ -79,6 +79,6 @@ test('실시간 표시: 30초 주기로 하루 띠·근태 줄·오늘 근태를
 test('홈 대화 칸: 늘어나는 상자 안에서 눌려 사라지지 않게 높이를 준다', () => {
   const css = read('wc.css');
   assert.match(css, /\.wc \.hm3 #chLog\{flex:none;height:auto;min-height:0;max-height:none\}/);
-  assert.match(css, /\.wc \.hm3 #chLog:has\(\.ch-msg:not\(\.ch-brief\)\)\{height:clamp\(280px,calc\(100vh - 420px\),560px\);overflow-y:auto\}/);
+  assert.match(css, /\.wc \.hm3 #chLog:has\(> \.ch-msg:not\(\.ch-brief\)\),\.wc \.hm3 #chLog:has\(> \.ch-past\[open\]\)\{height:clamp\(280px,calc\(100vh - 420px\),560px\);overflow-y:auto\}/);
   assert.match(read('wc/chat/ui.js'), /sec\.contains\(root\.activeElement\)[^\n]*scrollIntoView\(\{block: 'nearest'\}\)/);
 });

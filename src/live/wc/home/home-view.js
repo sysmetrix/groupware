@@ -86,7 +86,8 @@
     const hour = R.kstNow(new Date()).hh;
     const name = (S.raw && S.raw.principal && S.raw.principal.name) || '';
     const day = typeof R.homeDayInfo === 'function' ? R.homeDayInfo({date: R.kstNow(new Date()).date, holidays: d.holidays || []}) : {label: '', weekend: false, holiday: '', nextLabel: ''};
-    const g = R.homeGreeting({hour, name, urgent: d.urgent, total: d.urgent + d.todo + d.check, loading: !d.loaded, weekend: day.weekend, nextLabel: day.nextLabel});
+    const nowM = R.kstNow(new Date()), nowMin = nowM.hh * 60 + nowM.mm;
+    const g = R.homeGreeting({hour, name, urgent: d.urgent, total: d.urgent + d.todo + d.check, loading: !d.loaded, weekend: day.weekend, nextLabel: day.nextLabel, overtime: (d.overtime || []).some(o => o.from <= nowMin && nowMin < o.end)});
     if (d.loaded) g.sub = '';
     if (!d.loaded && S.error) g.sub = '그룹웨어 자료를 읽지 못했습니다';
     if (d.loaded && d.taskGaps) { g.sub = '일부 자료를 읽지 못해 할 일 현황이 불완전할 수 있습니다'; g.tone = 'warn'; }
@@ -387,8 +388,8 @@
     const gap = d.taskGaps ? '확인된 ' : '';
     const todoTxt = [`그룹웨어 ${gap}처리·확인 ${d.mine.length}건`, d.urgent ? `우선 ${d.urgent}건` : '', d.wait ? `기다리는 중 ${d.wait}건` : '', p ? p.text : ''].filter(Boolean).join(' · ') + (d.taskGaps ? ' (일부 자료 누락 가능)' : '');
     const teamGap = d.teamLoading || d.teamError || d.teamUnknown;
-    const schedTxt = [d.scheduleUnknown ? '오늘 일정 일부 미확인' : `오늘 그룹웨어 일정 ${d.events.length}건${teamGap || d.otUnknown ? ' (일부 미확인)' : ''}`, d.teamError ? '자리 비움 조회 실패' : d.teamLoading ? '자리 비움 확인 중' : d.teamUnknown ? '자리 비움 확인 불가' : `자리 비움 ${d.away.length}명`, d.resUnknown ? '' : `자원 예약 ${d.resources.length}건${d.resPartial ? '(일부 자원)' : ''}`].filter(Boolean).join(' · ');
-    homeAttLast = {come: homeHm(d.attToday && d.attToday.come), leave: homeHm(d.attToday && d.attToday.leave), error: !d.attToday || !!d.attToday.error, workday: d.workday, remaining: null, check: d.attCheck};
+    const schedTxt = [d.scheduleUnknown ? '오늘 일정 일부 미확인' : `오늘 그룹웨어 일정 ${d.events.length}건${teamGap || d.otUnknown ? ' (일부 미확인)' : ''}`, d.teamError ? '자리 비움 조회 실패' : d.teamLoading ? '자리 비움 확인 중' : d.teamUnknown ? '자리 비움 확인 불가' : `자리 비움 ${d.away.filter(x => x && !x.mine).length}명`, d.resUnknown ? '' : `자원 예약 ${d.resources.length}건${d.resPartial ? '(일부 자원)' : ''}`].filter(Boolean).join(' · ');
+    homeAttLast = {come: homeHm(d.attToday && d.attToday.come), leave: homeHm(d.attToday && d.attToday.leave), error: !d.attToday || !!d.attToday.error, workday: d.workday, remaining: null, check: d.attCheck, overtime: d.overtime || []};
     // v1.81: 출근 전에는 근태 줄이 비어 '근태 근태 열기'만 보였다. 근무 시간을 보이고, 연차 카드를 끈 경우에만 남은 연차를 함께 보인다.
     const whx = typeof hmWh === 'function' ? hmWh() : {start: '09:00', end: '18:00'};
     homeAttLast.hours = `${whx.start}~${whx.end}`;
@@ -461,7 +462,7 @@
     homeInfoKick();
     // v1.23: 왼쪽은 먼저 할 일 → 오늘 현황(핵심 4), 오른쪽은 오늘 일정과 참고. 비서 대화는 아직 기능이 부족해 맨 아래에 둔다.
     // '바로 시작' 버튼은 핵심 4 줄의 주 동작(휴가 신청 준비 등)과 머리줄 '새로 만들기'(결과보고·출장)가 맡는다.
-    return `<div class="hm desk hm3" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div><div class="hm3-grid${['today', 'resources', 'leave', 'weather'].every(x => hmOff(x)) ? ' solo' : ''}"><div class="hm3-main"><div id="hmTop">${homeTopHtml(d)}</div><div id="hmInfo">${homeInfoHtml()}</div></div><aside class="hm3-rail" aria-label="오늘 일정과 참고"><h2 class="desk-ref vh">일정과 참고</h2><div id="hmWx">${homeWxHtml()}</div><div id="hmDash">${homeDashHtml(d)}</div></aside>${hmOff('chat') ? '' : `<section class="hm3-chat" aria-label="비서에게 묻기">${typeof chatView === 'function' ? chatView() : ''}</section>`}</div></div>`;
+    return `<div class="hm desk hm3" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div><div class="hm3-grid${['today', 'resources', 'leave', 'weather'].every(x => hmOff(x)) ? ' solo' : ''}"><div class="hm3-main"><div id="hmTop">${homeTopHtml(d)}</div></div><aside class="hm3-rail" aria-label="오늘 일정과 참고"><h2 class="desk-ref vh">일정과 참고</h2><div id="hmDash">${homeDashHtml(d)}</div><div id="hmWx">${homeWxHtml()}</div></aside>${hmOff('chat') ? '' : `<section class="hm3-chat" aria-label="비서에게 묻기">${typeof chatView === 'function' ? chatView() : ''}</section>`}<div class="hm3-info" id="hmInfo">${homeInfoHtml()}</div></div></div>`;
     // v1.81: 비서 대화는 왼쪽 단 맨 아래(두 단일 때 오른쪽 단 길이와 상관없이 현황 바로 밑). 한 단이면 일정·참고 다음 맨 아래.
   }
   // v1.107: 정책 동향·관련 뉴스(왼쪽 열 #hmInfo)와 날씨(오른쪽 열 #hmWx). 자료는 outlook/·policy/policy-home.js 가 받아 두고, 도착하면 homeInfoRefresh 로 이 두 구역만 다시 그린다.

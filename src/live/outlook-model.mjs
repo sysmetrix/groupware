@@ -58,6 +58,9 @@ export function outlookAdvice(w) {
   const rn = next.find(h => outlookIsRain(h.code) && (h.pop === null || h.pop >= 50)) || next.find(h => (h.pop || 0) >= 60);
   if (rn) return nowWet ? '지금 비가 오고 있습니다. 우산을 챙기세요.' : `${at(rn)}쯤 비 예보가 있습니다. 우산을 챙기세요.`;
   if (nowWet) return '지금 비가 오고 있습니다. 우산을 챙기세요.';
+  // v1.113: 앞으로 12시간에는 비가 없어도(이미 지났거나 밤) 오늘 하루 예보가 비·눈이면 '주의할 날씨 없음'이라고 하지 않는다.
+  const day0 = w.days && w.days[0];
+  if (day0 && (day0.pop || 0) >= 60) return outlookIsSnow(day0.code) ? `오늘 눈 예보가 있습니다(강수확률 ${day0.pop}%). 미끄럼에 주의하세요.` : `오늘 비 예보가 있습니다(강수확률 ${day0.pop}%). 우산을 챙기세요.`;
   if (w.air && w.air.worst >= 2) return `미세먼지가 '${w.air.worstLabel}' 수준입니다. 마스크를 챙기고 환기는 짧게 하세요.`;
   const t = w.now.feels !== null ? w.now.feels : w.now.temp, today = w.days && w.days[0];
   if (t <= 0) return '체감 기온이 영하입니다. 따뜻하게 입고 나가세요.';
