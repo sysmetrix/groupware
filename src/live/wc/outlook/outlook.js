@@ -146,7 +146,11 @@
     if (!force && c && Date.now() - c.at < OL_NEWS_TTL) return;
     o.newsBusy = true; o.newsErr = ''; olRepaint();
     try {
-      // 무료 변환 서비스라 가끔 429·503 으로 막힌다: 두 번 더 기다렸다 다시 받고, 그래도 안 되면 이미 받아 둔 목록을 그대로 둔다.\n      let r = {error: ''};\n      for (let i = 0; i < 3; i++) { r = await olGet(R.outlookNewsUrl(q.query), 15000); if (!r.error || !/응답 (429|5\d\d)|연결하지|늦어/.test(r.error)) break; await new Promise(res => setTimeout(res, 1500 * (i + 1))); }\n      const rows = r.error ? null : R.outlookNewsParse(r.body);\n      if (rows) { o.news[q.query] = {at: Date.now(), rows}; olSave(); } else o.newsErr = /응답 (429|5\d\d)/.test(r.error || '') ? '뉴스 서비스가 잠시 혼잡합니다. 조금 뒤 다시 받아 주세요.' : r.error || '뉴스를 읽지 못했습니다.';
+      // 무료 변환 서비스라 가끔 429·503 으로 막힌다: 두 번 더 기다렸다 다시 받고, 그래도 안 되면 이미 받아 둔 목록을 그대로 둔다.
+      let r = {error: ''};
+      for (let i = 0; i < 3; i++) { r = await olGet(R.outlookNewsUrl(q.query), 8000); if (!r.error || !/응답 (429|5\d\d)|연결하지|늦어/.test(r.error)) break; await new Promise(res => setTimeout(res, 1500 * (i + 1))); }
+      const rows = r.error ? null : R.outlookNewsParse(r.body);
+      if (rows) { o.news[q.query] = {at: Date.now(), rows}; olSave(); } else o.newsErr = /응답 (429|5\d\d)/.test(r.error || '') ? '뉴스 서비스가 잠시 혼잡합니다. 조금 뒤 다시 받아 주세요.' : r.error || '뉴스를 읽지 못했습니다.';
     } catch (e) { o.newsErr = '뉴스를 읽지 못했습니다.'; logError('outlook.news', e.message); }
     finally { o.newsBusy = false; olRepaint(); }
   }
