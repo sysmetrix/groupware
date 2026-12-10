@@ -227,7 +227,7 @@
     history: store.get('history', []), routing: store.get('routing', null), forms: store.get('forms', null),
     raw: null, a: null, view: 'home', loading: false, error: '', lastRefresh: null, pendingRefresh: false,
     filter: {area: 'all', level: 'all', q: '', onlyNew: false, showHidden: false}, multi: new Set(), lastClickKey: '',
-    apTab: 'pending', apMore: {}, apPages: {}, apBusy: {}, apEpoch: 0, mailFilter: 'all', mailGroup: false,
+    apTab: 'pending', apStatus: {}, apMore: {}, apPages: {}, apBusy: {}, apEpoch: 0, mailFilter: 'all', mailGroup: false,
     sel: null, pane: {url: '', mounted: '', expanded: false, extract: null, preview: null},
     focus: null,
     search: {kw: '', types: ['doc', 'mail', 'board', 'file', 'person'], period: '', res: null, busy: false, more: {}}, mailSearch: {kw: '', res: null},

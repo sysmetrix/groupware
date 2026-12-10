@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as home from '../src/live/home-model.mjs';
 import * as todo from '../src/live/todo-plan.mjs';
+import {approvalStatus, approvalStatusSummary, AP_STATUS_KINDS, AP_STATUS_NAME} from '../src/live/briefing.mjs';
 import {handlerSource} from './lib/handlers.mjs';
 
 const source = ['home/today', 'work/approval-mail', 'home/home-view', 'todo/todo-views'].map(name =>
@@ -30,7 +31,7 @@ function setup() {
     S, TD, visibleActions, isMine, stateOf: x => x.state, queue: visibleActions,
     mineVisible: () => visibleActions().filter(x => isMine(x) && x.state !== 'wait'),
     STATE_NAME, STATE_GROUP: {...STATE_NAME, overdue: STATE_NAME.urgent},
-    R: {...home, ...todo, kstNow: () => ({date: day}), isNoiseMail: x => x.subject.includes('광고')},
+    R: {...home, ...todo, approvalStatus, approvalStatusSummary, AP_STATUS_KINDS, AP_STATUS_NAME, kstNow: () => ({date: day}), isNoiseMail: x => x.subject.includes('광고')},
     GW: {links: {compose: () => ''}}, ic: () => '', esc: x => String(x ?? '').replaceAll('"', '&quot;'),
     today: () => day, isHidden: () => false, isSnoozed: () => false, todoMd: String,
     todoNavDue: () => todo.tdWrapUp(TD.list, new Date(day+'T03:00:00Z')).filter(t => !t.readonly),

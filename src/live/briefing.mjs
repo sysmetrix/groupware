@@ -19,6 +19,30 @@ export const isNoiseMail = m => {
   if (TRUSTED_MAIL.test(e)) return PROMO_SENDER.test(e);
   return PROMO_SENDER.test(e) || /^\s*[\u{1F000}-\u{1FAFF}]/u.test(s);
 };
+// 결재 상태 글자('결재중(홍길동)', '결재완료(김길동)')를 화면 표시용 종류로 나눈다(v1.111).
+// going=결재중, done=결재완료, rejected=반려·회수·취소, draft=임시보관, wait=접수·배부·발송 대기 같은 그 밖의 단계. 괄호 안 이름은 그룹웨어가 붙인 값을 그대로 보인다(누구의 차례인지 따로 해석하지 않는다).
+export const AP_STATUS_KINDS = ['going', 'done', 'rejected', 'draft'];
+export const AP_STATUS_NAME = {going: '결재중', done: '결재완료', rejected: '반려·회수', draft: '임시보관'};
+export function approvalStatus(doc) {
+  const raw = String((doc && doc.status) || '').replace(/\s+/g, ' ').trim();
+  const m = raw.match(/^([^()（）]*?)\s*[(（]([^()（）]*)[)）]?\s*$/);
+  const label = (m ? m[1] : raw).trim(), who = m ? m[2].trim() : '';
+  const code = String((doc && doc.statusCode) || '');
+  let kind = 'wait';
+  if (/반려|회수|취소|삭제|부결/.test(raw)) kind = 'rejected';
+  else if (/임시|보관|상신\s*(전|대기)/.test(raw)) kind = 'draft';
+  else if (/완료|종결|결재됨|승인/.test(raw) || (!raw && code === '008')) kind = 'done';
+  else if (/결재\s*중|진행|상신|합의\s*중|검토\s*중/.test(raw) || (!raw && code === '002')) kind = 'going';
+  return {kind, label: label || raw || AP_STATUS_NAME[kind] || '', who};
+}
+// 목록 안 문서의 상태별 건수와 비율. 종류가 둘 이상일 때만 요약을 보일 가치가 있다(multi).
+export function approvalStatusSummary(docs) {
+  const list = Array.isArray(docs) ? docs : [];
+  const count = {going: 0, done: 0, rejected: 0, draft: 0, other: 0};
+  for (const d of list) { const k = approvalStatus(d).kind; count[AP_STATUS_KINDS.includes(k) ? k : 'other']++; }
+  const kinds = AP_STATUS_KINDS.filter(k => count[k] > 0);
+  return {total: list.length, count, kinds, multi: kinds.length + (count.other ? 1 : 0) >= 2 && kinds.length >= 1};
+}
 const pad = n => String(n).padStart(2, '0');
 export function kstNow(now = new Date()) {
   const k = new Date(now.getTime() + 9 * 3600_000);
