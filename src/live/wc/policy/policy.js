@@ -19,7 +19,7 @@
   // 캐시 식별자: 조회 방식을 바꾸면 올려서 다른 PC도 다시 받게 한다. 지원 서비스 b4(v1.114 복지로 추가), 규칙·해석 r1, 인구 od2(v1.114 두 달 → 두 달 간격 7개 달과 행정동).
   const polSigBenefit = t => t.words.concat(t.news || []).join(',') + '|b4';
   const polSigRule = t => t.words.join(',') + '|r1';
-  const polSigFac = 'fa1';
+  const polSigFac = 'fa2';
   const polSigCert = 'ce1';
   const polStatStale = () => { const c = S.policy && S.policy.cache.statidx; return !c || c.sig !== 'si1' || !Array.isArray(c.list) || Date.now() - (c.at || 0) > 30 * 86400_000; };
   const polSigPop = () => 'od2|' + polPrevYm();
@@ -308,7 +308,7 @@
       for (const r of R.POLICY_REGIONS) p.cache['ordin:' + r.id + ':' + polCk(t)] = {ok: true, at: Date.now(), sig: 'demo', rows: mk(5, i => ({id: 'O' + i, name: `${r.prefix} ${t.words[0]} 예시 조례`, date: day(i, 5), change: '일부개정', org: r.id === 'gyeonggi' ? '경기도' : '경기도 부천시', type: '조례'}))};
       p.cache['ordinAll:' + polCk(t)] = {ok: true, at: Date.now(), sig: 'demo', total: 1234, rows: []};
     }
-    p.cache.facility = {ok: true, at: Date.now(), sig: 'demo', notes: [], rows: [['예시청소년센터', '수련관', true, 300], ['예시문화의집', '문화의집', true, 200], ['예시청소년수련원', '수련원', false, 120]].map(([name, type, ours, cap]) => ({id: name + '|부천시', name, type, own: '시립', pub: '공공', op: ours ? '(재)부천여성청소년재단' : '예시단체', mode: '위탁', sgg: '부천시', ctpv: '경기', addr: '경기도 부천시 예시로 1', tel: '0320000000', cap, stay: 0, since: '20100101', ours})).concat([{id: '예시경기시설|수원시', name: '예시경기시설', type: '수련관', own: '시립', pub: '공공', op: '예시단체', mode: '위탁', sgg: '수원시', ctpv: '경기', addr: '경기도 수원시 예시로 2', tel: '', cap: 100, stay: 0, since: '', ours: false}]), act: {'예시청소년센터': {n: 22, cert: 2, grade: '우수', yr: '2025'}, '예시문화의집': {n: 11, cert: 0, grade: '우수', yr: '2025'}}};
+    p.cache.facility = {ok: true, at: Date.now(), sig: 'demo', notes: [], rows: [['예시청소년센터', '수련관', true, 300], ['예시문화의집', '문화의집', true, 200], ['예시청소년수련원', '수련원', false, 120]].map(([name, type, ours, cap]) => ({id: name + '|부천시', name, type, own: '시립', pub: '공공', op: ours ? '(재)부천여성청소년재단' : '예시단체', mode: '위탁', sgg: '부천시', ctpv: '경기', addr: '경기도 부천시 예시로 1', tel: '0320000000', fax: '0320000001', hours: '화-토 09:00~21:00', hol: '월/공휴일', park: '가능', lat: 37.49, lon: 126.76, url: ours ? 'https://www.w3.org/youth' : '', cap, stay: 0, since: '20100101', ours})).concat([{id: '예시경기시설|수원시', name: '예시경기시설', type: '수련관', own: '시립', pub: '공공', op: '예시단체', mode: '위탁', sgg: '수원시', ctpv: '경기', addr: '경기도 수원시 예시로 2', tel: '', cap: 100, stay: 0, since: '', ours: false}]), act: {'예시청소년센터': {n: 22, cert: 2, grade: '우수', yr: '2025', det: {건축: 'A', 소방: '적합'}, names: ['예시 체험 활동 가', '예시 체험 활동 나']}, '예시문화의집': {n: 11, cert: 0, grade: '우수', yr: '2025', det: {}, names: []}}};
     p.cache.cert = {ok: true, at: Date.now(), sig: 'ce1', notes: [], total: {bucheon: 3, gyeonggi: 4}, bucheon: [['예시청소년센터', '예시 업사이클링 체험', 0], ['예시문화의집', '예시 코딩 캠프', 10000], ['예시청소년센터', '예시 기후 행동 프로젝트', 0]].map(([org, name, price], i) => ({id: 'C' + i, name, org, price, target: '초(15명)중(10명)', date: R.policyMonths(polPrevYm(), 2)[1] + String(10 + i)})), gyeonggi: ['가', '나', '다', '라'].map((o, i) => ({id: 'G' + i, name: `예시 경기 프로그램 ${o}`, org: `예시${o}수련관`, price: 5000 * i, target: '중(20명)', date: R.policyMonths(polPrevYm(), 2)[1] + String(20 + i)}))};
     p.cache.statidx = {ok: true, at: Date.now(), sig: 'si1', year: '2020', list: [['예시 만족도', 60], ['예시 스트레스', 40], ['예시 학업중단 사유', 80]]};
     const dayN = k => new Date(Date.now() + 9 * 3600_000 + k * 86400_000).toISOString().slice(0, 10).replace(/-/g, '');

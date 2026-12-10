@@ -22,8 +22,8 @@ export const ESCAPING_HELPERS = {
   'todo/editor.js': ['todoMemoLinksHtml'], // 주소·라벨·설명을 모두 esc() 한다(주소는 같은 출처만 통과)
   'todo/todo-views.js': ['todoMemoLinksHtml'], // editor.js 의 같은 도우미(메모 글은 esc() 거친 값만 낸다)
   'home/home-view.js': ['row'], // key·text 를 esc() 한다(v·tone·act 는 화면 코드가 만든 값만 넘긴다)
-  'policy/modes.js': ['polPin'], // polPin 은 kind·src·name·date·url 을 모두 esc() 한다(근거 담기 단추의 data-* 값)
-  'policy/youth.js': ['polPin'], // modes.js 의 같은 도우미
+  'policy/modes.js': ['polPin', 'polFacLinks'], // polPin 은 kind·src·name·date·url 을 모두 esc() 한다(근거 담기 단추의 data-* 값)
+  'policy/youth.js': ['polPin', 'polFacLinks', 'polFacDetail'], // modes.js 의 같은 도우미
   'policy/policy.js': ['polPin'], // modes.js 의 같은 도우미
 };
 /** expr 에서 안전한 함수 호출(괄호 짝까지)을 지운다. */
@@ -236,7 +236,8 @@ export const URL_ATTR_OK = {
   'schedule/gsync.js': [/^esc\(["']https:\/\/calendar\.google\.com\//], // 고정 주소 + encodeURIComponent
   'policy/connect.js': [/^esc\(href\)$/], // href 는 POL_SOURCES 표의 고정 https 주소(data.go.kr·open.assembly.go.kr 발급 안내)만
   'policy/policy-home.js': [/^esc\(href\)$/],
-  'policy/modes.js': [/^esc\(x\.url\)$/, /^esc\(x\.u\)$/], // x.url 은 R.policyNewItems(법률안은 R.policyBillUrl, 나머지는 파서가 https 호스트만 남긴 주소), x.u 는 R.policyBasketClean 이 https 만 남긴 주소 // href 는 R.policyBillUrl 만 만든다(https://likms.assembly.go.kr 고정 주소 + encodeURIComponent)
+  'policy/modes.js': [/^esc\(x\.url\)$/, /^esc\(x\.u\)$/],
+  'policy/youth.js': [/^esc\(home\)$/, /^esc\(map\)$/, /^esc\(r\.url\)$/], // home 은 R.policySafeUrl(http·https 만), map 은 R.policyMapUrl(카카오맵 고정 주소 + encodeURIComponent) // x.url 은 R.policyNewItems(법률안은 R.policyBillUrl, 나머지는 파서가 https 호스트만 남긴 주소), x.u 는 R.policyBasketClean 이 https 만 남긴 주소 // href 는 R.policyBillUrl 만 만든다(https://likms.assembly.go.kr 고정 주소 + encodeURIComponent)
   'outlook/outlook.js': [/^esc\(r\.link\)$/], // r.link 는 R.outlookNewsParse 가 https:// 로 시작하는 것만 남긴다(뉴스 기사 주소)
   'policy/policy.js': [/^esc\(href\)$/, /^esc\(r\.url\)$/], // r.url 은 R.policySurveyParse 의 고정 https://www.nypi.re.kr 주소만. href 는 R.policyBillUrl·R.policyLawUrl 만 만든다(https://likms.assembly.go.kr·https://www.law.go.kr 고정 주소 + encodeURIComponent)
 };

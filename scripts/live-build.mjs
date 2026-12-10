@@ -62,7 +62,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1790KB(v1.116.0, 2026-12-10, 1780KB에서 상향: 사용자 요청 '다른 출처의 공공데이터 연결' - 성평등가족부 청소년수련시설·청소년활동진흥원 수련활동 신고(시설 안전 평가) 시설 탭(policy/policy.js 로더·목록)과 열린국회 본회의 표결 줄(policy-model.mjs 파서) 약 +6KB로 예산을 약 6KB 넘었고, 올린 뒤 여유는 약 4KB).
 // 1802KB(v1.117.0, 2026-12-10, 1790KB에서 상향: 사용자 요청 '청소년 종합 실태조사 통계·인증프로그램 연결' - 인증프로그램 탭·목록(policy/policy.js, policy-model.mjs 파서)과 실태조사 통계 목록·표(policy/policy.js)와 CSS 약 +8KB로 예산을 약 8KB 넘었고, 올린 뒤 여유는 약 4KB).
 // 1822KB(v1.118.0, 2026-12-10, 1802KB에서 상향: 사용자 요청 '정책 동향 모드화·재구조화로 논리력·설명력·트렌드성·활용성 극대화' - 다섯 모드 화면(policy/modes.js)과 해석 문장·주제 비교·스냅샷·근거 바구니 계산(policy-model.mjs)과 CSS 약 +17KB로 예산을 약 17KB 넘었고, 올린 뒤 여유는 약 3KB).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1822 * 1024;
+// 1828KB(v1.119.0, 2026-12-10, 1822KB에서 상향: 사용자 요청 '시설을 누르면 홈페이지로 가는 등 고도화' - 시설 홈페이지·지도 링크, 펼침 상세(운영·연락·시간·안전평가 분야별·신고 활동·인증 프로그램), 안전한 주소·지도·전화 변환(policy-model.mjs)과 CSS 약 +2.5KB로 예산을 약 2.3KB 넘었고, 올린 뒤 여유는 약 3.5KB).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1828 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
