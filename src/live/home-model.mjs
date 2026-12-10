@@ -6,9 +6,10 @@ const hmoN = v => (Number.isFinite(Number(v)) ? Math.max(0, Math.trunc(Number(v)
 const hmoCut = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
 /** 시각(0~23)과 상황에 맞는 인사와 한 줄 요약 */
-export function homeGreeting({hour = 9, name = '', urgent = 0, total = 0, loading = false, weekend = false, nextLabel = ''} = {}) {
+export function homeGreeting({hour = 9, name = '', urgent = 0, total = 0, loading = false, weekend = false, nextLabel = '', overtime = false} = {}) {
   const h = hmoN(hour);
-  const hi = h < 5 ? '늦은 시간이네요' : h < 12 ? '좋은 아침입니다' : h < 18 || weekend ? '안녕하세요' : '수고하셨습니다';
+  // v1.113: 승인 시간외 근무 중에는 '수고하셨습니다'(끝났다는 말)를 쓰지 않는다.
+  const hi = overtime ? '연장근무 중이시네요' : h < 5 ? '늦은 시간이네요' : h < 12 ? '좋은 아침입니다' : h < 18 || weekend ? '안녕하세요' : '수고하셨습니다';
   const who = String(name || '').trim();
   const title = who ? `${hi}, ${who} 님` : hi;
   const u = hmoN(urgent), t = hmoN(total);
@@ -205,7 +206,7 @@ export function homeBudgetLine({unknown = false, cards = null, money = String, p
   const over = (cards.items || []).some(x => x.state === 'over'), closing = !!deadline && deadline.phase === 'inner' && t.left > 0;
   return {text: parts.join(' · '), tone: over ? 'urgent' : closing || cards.failed ? 'warn' : 'info'};
 }
-export function homeAttendanceLine({come = '', leave = '', error = false, workday = true, remaining = '', check = 0, nowMin = null, hours = ''} = {}) {
+export function homeAttendanceLine({come = '', leave = '', error = false, workday = true, remaining = '', check = 0, nowMin = null, hours = '', overtime = []} = {}) {
   const parts = [], m = hmoMin(come), l = hmoMin(leave);
   if (error) parts.push('오늘 출퇴근 기록 확인 불가');
   else {
@@ -214,6 +215,12 @@ export function homeAttendanceLine({come = '', leave = '', error = false, workda
     if (leave) parts.push(`퇴근 ${leave}`);
     else if (m !== null && Number.isFinite(nowMin) && nowMin >= m) { const d = Math.round(nowMin) - m; parts.push(`출근 후 ${d >= 60 ? Math.floor(d / 60) + '시간' + (d % 60 ? ' ' + (d % 60) + '분' : '') : d + '분'}`); }
     if (l !== null && m !== null && l > m) { const d = l - m; parts.push(`출근부터 ${Math.floor(d / 60)}시간${d % 60 ? ' ' + (d % 60) + '분' : ''}`); }
+  }
+  // v1.113: 지금 승인된 시간외 근무 중이면 종료 시각과 남은 시간을 보인다('근무 시간 09:00~18:00 (끝남)'만 보이던 것).
+  const ot = Number.isFinite(nowMin) ? (Array.isArray(overtime) ? overtime : []).find(o => o && Number.isFinite(o.from) && Number.isFinite(o.end) && o.from <= nowMin && nowMin < o.end) : null;
+  if (ot) {
+    const left = Math.ceil(ot.end - nowMin), e = Math.min(ot.end, 1440) % 1440;
+    parts.push(`연장근무 ${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}까지 ${left >= 60 ? Math.floor(left / 60) + '시간' + (left % 60 ? ' ' + (left % 60) + '분' : '') : left + '분'} 남음`);
   }
   if (remaining !== null) parts.push(remaining ? `남은 연차 ${remaining}` : '남은 연차 확인 불가');
   if (hmoN(check)) parts.push(`확인할 근태 ${hmoN(check)}건`);
@@ -289,7 +296,7 @@ export function homeLeaveRing(lv) {
  * 올해 월별 휴가 사용(승인 완료 / 아직 안 지남 / 결재 중). history 항목은 start(YYYYMMDD)·days·approved.
  * 다음 승인 휴가 한 건(next)도 함께 돌려준다. today는 YYYY-MM-DD 또는 YYYYMMDD.
  */
-export function homeLeaveMonths(history = [], year = '', today = '') {
+export function homeLeaveMonths(history = [], year = '', today = '', nowHm = '') {
   const y = String(year || String(today).replace(/-/g, '').slice(0, 4));
   const t = String(today || '').replace(/-/g, '').slice(0, 8);
   const months = Array.from({length: 12}, (_, i) => ({m: i + 1, done: 0, planned: 0, pending: 0}));
@@ -298,8 +305,11 @@ export function homeLeaveMonths(history = [], year = '', today = '') {
     const s = String(u && u.start || '').replace(/\D/g, '').slice(0, 8), days = Number(u && u.days);
     if (s.length < 8 || s.slice(0, 4) !== y || !Number.isFinite(days) || days <= 0) continue;
     const row = months[Number(s.slice(4, 6)) - 1];
+    // v1.113: 오늘 안에 이미 끝난 시간 단위 휴가(예: 09:00~10:00)는 '다음 휴가'가 아니라 사용 완료다.
+    const e8 = String(u.end || '').replace(/\D/g, '').slice(0, 8), eTm = String(u.endTime || '').replace(/\D/g, '').slice(0, 4), nh = String(nowHm || '').replace(/\D/g, '').slice(0, 4);
+    const over = !!t && s === t && (!e8 || e8 === t) && eTm.length === 4 && nh.length === 4 && eTm <= nh;
     if (!u.approved) row.pending += days;
-    else if (t && s >= t) { row.planned += days; if (!next || s < next.start) next = {start: s, days, kind: String(u.kind || '휴가')}; }
+    else if (t && s >= t && !over) { row.planned += days; if (!next || s < next.start) next = {start: s, days, kind: String(u.kind || '휴가')}; }
     else row.done += days;
   }
   const max = Math.max(1, ...months.map(x => x.done + x.planned + x.pending));

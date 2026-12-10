@@ -46,7 +46,7 @@
     const C = 2 * Math.PI * 48;
     const arcs = ring.segs.map(s => { const len = Math.max(0, s.pct / 100 * C - (ring.segs.length > 1 ? 2 : 0)); return `<circle class="hmx-arc" data-k="${s.key}" cx="60" cy="60" r="48" fill="none" stroke="${LV_COLOR[s.key]}" stroke-width="12" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-(s.from / 100 * C) - 1).toFixed(2)}" transform="rotate(-90 60 60)"><title>${esc(s.label + ' ' + fmtDays(s.days))}</title></circle>`; }).join('');
     const legend = ring.segs.map(s => `<li><button type="button" class="hmx-lg" data-k="${s.key}" data-act="homeTile" data-v="leave" aria-label="${esc(s.label + ' ' + fmtDays(s.days))}"><i style="background:${LV_COLOR[s.key]}" aria-hidden="true"></i><span>${esc(s.label)}</span><b>${esc(fmtDays(s.days))}</b></button></li>`).join('');
-    const mo = typeof R.homeLeaveMonths === 'function' ? R.homeLeaveMonths(lv.history, lv.year, today()) : {months: [], any: false, next: null, max: 1};
+    const mo = typeof R.homeLeaveMonths === 'function' ? R.homeLeaveMonths(lv.history, lv.year, today(), (typeof R.kstNow === 'function' ? (k => String(k.hh).padStart(2, '0') + String(k.mm).padStart(2, '0'))(R.kstNow(new Date())) : '')) : {months: [], any: false, next: null, max: 1};
     const curM = Number(today().slice(5, 7));
     const bars = mo.any ? `<div class="hmx-mo" role="group" aria-label="월별 휴가 사용"><div class="hmx-mo-b">${mo.months.map(x => {
       const tot = x.done + x.planned + x.pending, tip = `${x.m}월 ` + (tot ? [x.done && `사용 ${fmtDays(x.done)}`, x.planned && `예정 ${fmtDays(x.planned)}`, x.pending && `결재 중 ${fmtDays(x.pending)}`].filter(Boolean).join(' · ') : '사용 없음');
