@@ -40,24 +40,56 @@
       if (result.status?.alerts?.ok && Array.isArray(result.data?.alerts?.alerts)) { NTF.items = result.data.alerts.alerts; NTF.at = result.collectedAt; NTF.error = ''; renderHead(); }
     } catch {}
   }
-  // v1.19.0: 머리글 종 팝업. 안 읽은 알림(최대 8건)을 먼저, 모자라면 최근 알림으로 5건까지 채운다. 여기서는 읽음 처리하지 않는다.
+  // v1.19.0: 머리글 종 팝업. 안 읽은 알림(최대 8건)을 먼저, 모자라면 최근 알림으로 5건까지 채운다. 알림을 눌러 열기 전에는 읽음 처리하지 않고, 읽음 단추를 눌렀을 때만 바꾼다.
   let ntfPopBusy = false;
+  // v1.110.4: 읽음 처리. 알림을 열면 읽음이 되는 것(v1.19.1)에 더해, 종 팝업과 통합알림 화면에서 원문을 열지 않고 읽음으로만 바꿀 수 있다.
+  // 사용자가 단추를 눌렀을 때만 그룹웨어에 쓴다(readAlert). 화면 숫자는 먼저 줄이고, 못 바꾼 것만 다시 안 읽음으로 되돌린다.
+  let ntfMarking = false;
+  const ntfPopType = () => { const t = NTF.popType || 'all'; return t === 'all' || (NTF.items || []).some(x => !x.read && (x.type || '기타') === t) ? t : 'all'; };
+  const ntfUnreadIn = type => (NTF.items || []).filter(x => !x.read && (type === 'all' || (x.type || '기타') === type));
+  async function ntfMarkRead(items) {
+    const todo = (items || []).filter(x => x && !x.read && x.id);
+    if (!todo.length) { if (typeof toast === 'function') toast('읽음으로 바꿀 알림이 없습니다.'); return {ok: 0, fail: 0}; }
+    if (ntfMarking) return {ok: 0, fail: 0};
+    if (typeof GW !== 'object' || !GW || typeof GW.readAlert !== 'function') { if (typeof toast === 'function') toast('그룹웨어에 연결하지 못해 읽음 처리를 하지 못했습니다.'); return {ok: 0, fail: todo.length}; }
+    const owner = currentKey; ntfMarking = true;
+    todo.forEach(x => { x.read = true; });
+    if (typeof renderHead === 'function') renderHead();
+    if (S.menuOpen === 'bell') ntfPopDraw(); if (S.view === 'notifications') renderMain();
+    const failed = []; let next = 0;
+    const worker = async () => { while (next < todo.length) { const x = todo[next++]; try { await GW.readAlert(x.id); } catch { failed.push(x); } } };
+    try { await Promise.all(Array.from({length: Math.min(4, todo.length)}, worker)); }
+    finally { ntfMarking = false; }
+    if (owner !== currentKey) return {ok: todo.length - failed.length, fail: failed.length};
+    failed.forEach(x => { x.read = false; });
+    if (typeof renderHead === 'function') renderHead();
+    if (S.menuOpen === 'bell') ntfPopDraw(); if (S.view === 'notifications') renderMain();
+    if (typeof toast === 'function') toast(failed.length ? `${todo.length - failed.length}건을 읽음으로 바꿨고 ${failed.length}건은 바꾸지 못했습니다. 다시 시도해 주세요.` : todo.length === 1 ? '읽음으로 바꿨습니다.' : `${todo.length}건을 읽음으로 바꿨습니다.`);
+    return {ok: todo.length - failed.length, fail: failed.length};
+  }
   function ntfPopHtml() {
     const list = NTF.items || [], unread = list.filter(x => !x.read).length;
-    const sorted = notificationsNewestFirst(list);
+    const pt = ntfPopType(), sorted = notificationsNewestFirst(list).filter(({x}) => pt === 'all' || (x.type || '기타') === pt);
     const fresh = sorted.filter(({x}) => !x.read).slice(0, 8), rest = sorted.filter(({x}) => x.read).slice(0, Math.max(0, 5 - fresh.length));
+    const scope = ntfUnreadIn(pt).filter(x => x.id).length;
     const d = new Date(), today = d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0');
     const when = x => { const t = notificationTime(x.time); return /^\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}/.test(t) ? (t.slice(0, 10) === today ? t.slice(11) : t.slice(5, 10).replace('.', '/')) : ''; };
     const row = ({x, i}) => {
       const title = x.title || x.head || '(제목 없음)', meta = [notificationLabel(x.type), notificationTag(x), x.who || x.dept].filter(Boolean).join(' · ');
       const act = notificationUrl(x) ? `data-act="bellOpen" data-i="${i}"` : 'data-act="nativeNotifications"';
       const hint = notificationUrl(x) ? '원문 열기' : '그룹웨어 알림 목록에서 보기';
-      return `<button type="button" class="ntf-pi${x.read ? '' : ' unread'}" ${act} title="${esc(title)} · ${hint}"><i class="ntf-dot${x.read ? ' off' : ''}" aria-hidden="true"></i><span class="ntf-pc"><b>${esc(title)}</b><small>${x.read ? '' : '<span class="vh">안 읽음 · </span>'}${esc(meta)}</small></span><span class="ntf-pt">${esc(when(x))}</span></button>`;
+      const btn = `<button type="button" class="ntf-pi${x.read ? '' : ' unread'}" ${act} title="${esc(title)} · ${hint}"><i class="ntf-dot${x.read ? ' off' : ''}" aria-hidden="true"></i><span class="ntf-pc"><b>${esc(title)}</b><small>${x.read ? '' : '<span class="vh">안 읽음 · </span>'}${esc(meta)}</small></span><span class="ntf-pt">${esc(when(x))}</span></button>`;
+      return `<div class="ntf-pw">${btn}${!x.read && x.id ? `<button type="button" class="ntf-ck" data-act="bellRead" data-i="${i}" aria-label="${esc(title)} 읽음으로 표시" title="읽음으로 표시(원문은 열지 않습니다)">${ic('check')}</button>` : ''}</div>`;
     };
     const body = NTF.items === null ? (NTF.error && !ntfPopBusy ? `<div class="ntf-pe" role="alert">알림을 불러오지 못했습니다. <button class="btn sm" data-act="bellRefresh">다시 시도</button></div>` : '<div class="ntf-pe" role="status">그룹웨어 알림을 읽고 있습니다…</div>')
       : (fresh.length ? '<div class="ntf-ps">안 읽음</div>' + fresh.map(row).join('') : '<div class="ntf-pe">새 알림이 없습니다.</div>') + (rest.length ? '<div class="ntf-ps">최근 알림</div>' + rest.map(row).join('') : '');
-    const more = unread > fresh.length ? ` · 안 읽음 ${unread - fresh.length}건 더` : '';
-    return `<div class="menu ntf-pop" data-stop="1" role="dialog" aria-label="통합알림 미리보기" style="${NTF.popPos || ''}"><div class="ntf-ph"><strong>통합알림</strong><span aria-live="polite">${NTF.items === null ? '' : unread ? '안 읽음 ' + unread + '건' : '모두 읽음'}</span><button type="button" class="btn sm ghost" data-act="bellRefresh" ${ntfPopBusy ? 'disabled' : ''} aria-label="알림 새로고침">${ntfPopBusy ? '확인 중…' : '새로고침'}</button></div><div class="ntf-pl">${body}</div><div class="ntf-pf"><span class="muted">${NTF.at ? '조회 ' + esc(hhmm(new Date(NTF.at))) + more : ''}</span><button type="button" class="btn sm" data-act="bellAll" data-v="${unread ? 'unread' : 'all'}">최근 알림 목록 보기</button></div></div>`;
+    const inType = ntfUnreadIn(pt).length, more = inType > fresh.length ? ` · ${pt === 'all' ? '' : notificationLabel(pt) + ' '}안 읽음 ${inType - fresh.length}건 더` : '';
+    // 유형 칸: 안 읽은 알림이 있는 유형만(전체 포함). 모두 읽음은 고른 유형 안에서만 일한다.
+    const types = [...new Set(list.filter(x => !x.read).map(x => x.type || '기타'))];
+    const chip = (v, label, n) => `<button type="button" class="ntf-tc${pt === v ? ' on' : ''}" data-act="bellType" data-v="${esc(v)}" aria-pressed="${pt === v}">${esc(label)}<span class="c">${n}</span></button>`;
+    const tools = NTF.items === null || !unread ? '' : NTF.popConfirm ? `<div class="ntf-pk ntf-pc2" role="alert"><span><b>${scope}건</b>을 읽음으로 바꿉니다. 원문은 열지 않습니다.</span><button type="button" class="btn sm primary" data-act="bellReadAllYes" ${ntfMarking ? 'disabled' : ''}>읽음 처리</button><button type="button" class="btn sm ghost" data-act="bellReadAllNo">취소</button></div>`
+      : `<div class="ntf-pk" role="group" aria-label="유형별 거르기">${types.length > 1 ? chip('all', '전체', unread) + types.map(t => chip(t, notificationLabel(t), list.filter(x => !x.read && (x.type || '기타') === t).length)).join('') : ''}<span class="sp"></span><button type="button" class="btn sm" data-act="bellReadAll" ${scope && !ntfMarking ? '' : 'disabled'} title="${pt === 'all' ? '안 읽음 전부' : esc(notificationLabel(pt)) + ' 안 읽음'}을 읽음으로 표시">${ic('check')}${pt === 'all' ? '모두 읽음' : esc(notificationLabel(pt)) + ' 읽음'}</button></div>`;
+    return `<div class="menu ntf-pop" data-stop="1" role="dialog" aria-label="통합알림 미리보기" style="${NTF.popPos || ''}"><div class="ntf-ph"><strong>통합알림</strong><span aria-live="polite">${NTF.items === null ? '' : unread ? '안 읽음 ' + unread + '건' : '모두 읽음'}</span><button type="button" class="btn sm ghost" data-act="bellRefresh" ${ntfPopBusy ? 'disabled' : ''} aria-label="알림 새로고침">${ntfPopBusy ? '확인 중…' : '새로고침'}</button></div>${tools}<div class="ntf-pl">${body}</div><div class="ntf-pf"><span class="muted">${NTF.at ? '조회 ' + esc(hhmm(new Date(NTF.at))) + more : ''}</span><button type="button" class="btn sm" data-act="bellAll" data-v="${unread ? 'unread' : 'all'}">최근 알림 목록 보기</button></div></div>`;
   }
   function ntfPopDraw() {
     if (S.menuOpen !== 'bell') return;
@@ -80,6 +112,8 @@
     } catch (e) { if (owner === currentKey) { NTF.error = String(e.message || e); if (NTF.items && force) toast('알림을 새로 읽지 못했습니다. 이전에 받은 목록을 보여 줍니다.'); } }
     finally { ntfPopBusy = false; if (owner === currentKey) { renderHead(); ntfPopDraw(); } }
   }
+  // 통합알림 화면에서 지금 고른 유형·검색에 맞는 안 읽음(읽음 처리 대상)
+  const ntfScopeUnread = () => (NTF.items || []).filter(x => !x.read && x.id && (NTF.type === 'all' || (x.type || '기타') === NTF.type) && (!NTF.search || [x.title, x.head, x.who, x.dept].some(v => String(v || '').toLowerCase().includes(NTF.search))));
   function notificationsSearch() {
     NTF.query = String($('#notificationsQuery')?.value ?? NTF.query); NTF.search = NTF.query.trim().toLowerCase(); NTF.page = 1; renderMain();
   }
@@ -103,11 +137,11 @@
       const time = notificationTime(x.time), day = /^\d{4}\.\d{2}\.\d{2}/.test(time) ? time.slice(0,10) : '날짜 미상';
       const heading = day !== previousDay ? '<h2 class="ntf-day">'+esc(day)+'</h2>' : ''; previousDay = day;
       const title = x.title || x.head || '(제목 없음)', headCore = String(x.head || '').replace(/^\[[^\]]*\]\s*/, ''), meta = [x.head && headCore && !title.includes(headCore) ? x.head : '', x.dept, x.who, day === '날짜 미상' ? time : ''].filter(Boolean).join(' · ');
-      return heading + `<article class="ntf-row${x.read ? '' : ' unread'}"><span class="ntf-type">${esc(notificationLabel(x.type))}</span><div class="ntf-main"><b class="ntf-t"><i class="ntf-dot${x.read ? ' off' : ''}" aria-hidden="true"></i>${esc(title)}</b><span class="ntf-meta"><span class="vh">${x.read ? '읽음' : '안 읽음'} · </span>${esc(meta)}</span></div><span class="ntf-time">${esc(day === '날짜 미상' ? '' : time.slice(11))}</span><span class="ntf-acts">${notificationUrl(x) ? `<button class="btn sm" data-act="notificationOpen" data-i="${i}" aria-label="${esc(title === '(제목 없음)' ? '알림' : title)} 원문 열기">원문 열기</button>` : '<button class="btn sm ghost" data-act="nativeNotifications" title="원문 연결을 확인할 수 없어 그룹웨어 알림 목록을 엽니다">그룹웨어에서 보기</button>'}<button class="btn sm ghost" data-act="copy" data-v="${esc(title)}" aria-label="${esc(title)} 알림 제목 복사">제목 복사</button></span></article>`;
+      return heading + `<article class="ntf-row${x.read ? '' : ' unread'}"><span class="ntf-type">${esc(notificationLabel(x.type))}</span><div class="ntf-main"><b class="ntf-t"><i class="ntf-dot${x.read ? ' off' : ''}" aria-hidden="true"></i>${esc(title)}</b><span class="ntf-meta"><span class="vh">${x.read ? '읽음' : '안 읽음'} · </span>${esc(meta)}</span></div><span class="ntf-time">${esc(day === '날짜 미상' ? '' : time.slice(11))}</span><span class="ntf-acts">${!x.read && x.id ? `<button class="btn sm ghost" data-act="notificationRead" data-i="${i}" aria-label="${esc(title === '(제목 없음)' ? '알림' : title)} 읽음으로 표시" title="원문을 열지 않고 읽음으로 표시">${ic('check')}읽음</button>` : ''}${notificationUrl(x) ? `<button class="btn sm" data-act="notificationOpen" data-i="${i}" aria-label="${esc(title === '(제목 없음)' ? '알림' : title)} 원문 열기">원문 열기</button>` : '<button class="btn sm ghost" data-act="nativeNotifications" title="원문 연결을 확인할 수 없어 그룹웨어 알림 목록을 엽니다">그룹웨어에서 보기</button>'}<button class="btn sm ghost" data-act="copy" data-v="${esc(title)}" aria-label="${esc(title)} 알림 제목 복사">제목 복사</button></span></article>`;
     }).join('');
     const pager = `<nav class="bar" aria-label="알림 페이지"><button class="btn sm" data-act="notificationsPage" data-v="${NTF.page-1}" ${NTF.page===1?'disabled':''}>이전</button><span role="status" aria-live="polite">${filtered.length ? start+1 : 0}–${Math.min(start+25,filtered.length)} / 조건에 맞는 ${filtered.length}건 · ${NTF.page}/${pages}페이지</span><button class="btn sm" data-act="notificationsPage" data-v="${NTF.page+1}" ${NTF.page===pages?'disabled':''}>다음</button></nav>`;
-    return pgh('결재·메일', '그룹웨어의 최근 알림 최대 100건 · 검색·복사만으로는 읽음 처리되지 않습니다.', `<button class="btn" data-act="notificationsLoad" ${NTF.loading?'disabled':''}>${NTF.loading?'불러오는 중…':'새로고침'}</button>`) +
-      `<div class="bar">${chip('notificationsFilter','all','조회한 알림 '+(NTF.items === null ? '—' : list.length),NTF.filter==='all')}${chip('notificationsFilter','unread','안 읽음 '+(NTF.items === null ? '—' : unread),NTF.filter==='unread')}</div><div class="bar">${chip('notificationsType','all','모든 유형',NTF.type==='all')}${types.map(t=>chip('notificationsType',t,notificationLabel(t),NTF.type===t)).join('')}</div><div class="bar"><label for="notificationsQuery">최근 조회 범위에서 검색</label><input class="inp grow" id="notificationsQuery" placeholder="제목, 발신자, 부서" value="${esc(NTF.query)}"><button class="btn" data-act="notificationsSearch">검색</button></div>${NTF.at ? `<p class="muted">조회 시각: ${esc(new Date(NTF.at).toLocaleString('ko-KR'))}</p>` : ''}<p class="muted">표시된 건수는 그룹웨어 전체 알림 수가 아닌 조회 범위의 건수입니다.</p><section aria-label="알림 조회 결과" aria-busy="${NTF.loading}">${NTF.loading ? '<div class="box" role="status">그룹웨어 알림을 읽고 있습니다…</div>' : NTF.error ? `<div class="box errb" role="alert">알림을 불러오지 못했습니다: ${esc(NTF.error)} <button class="btn sm" data-act="notificationsLoad">다시 시도</button></div>` : NTF.items === null ? '<div class="box" role="status">새로고침을 눌러 그룹웨어 알림을 불러오세요.</div>' : rows ? rows + pager : '<div class="box" role="status">조건에 맞는 알림이 없습니다. 검색어나 필터를 바꿔 보세요.</div>'}</section>`;
+    return pgh('결재·메일', '그룹웨어의 최근 알림 최대 100건 · 검색·복사만으로는 읽음 처리되지 않습니다.', `${unread ? `<button class="btn" data-act="notificationsReadAll" ${ntfMarking || !ntfScopeUnread().length ? 'disabled' : ''} title="지금 고른 유형·검색에 맞는 안 읽음을 원문을 열지 않고 읽음으로 표시합니다">${ic('check')}안 읽음 ${ntfScopeUnread().length}건 읽음 처리</button>` : ''}<button class="btn" data-act="notificationsLoad" ${NTF.loading?'disabled':''}>${NTF.loading?'불러오는 중…':'새로고침'}</button>`) +
+      `<div class="bar">${chip('notificationsFilter','all','조회한 알림 '+(NTF.items === null ? '—' : list.length),NTF.filter==='all')}${chip('notificationsFilter','unread','안 읽음 '+(NTF.items === null ? '—' : unread),NTF.filter==='unread')}</div><div class="bar">${chip('notificationsType','all','모든 유형',NTF.type==='all')}${types.map(t=>chip('notificationsType',t,notificationLabel(t),NTF.type===t)).join('')}</div><div class="bar"><label for="notificationsQuery">최근 조회 범위에서 검색</label><input class="inp grow" id="notificationsQuery" placeholder="제목, 발신자, 부서" value="${esc(NTF.query)}"><button class="btn" data-act="notificationsSearch">검색</button></div>${NTF.at ? `<p class="muted">조회 시각: ${esc(new Date(NTF.at).toLocaleString('ko-KR'))}</p>` : ''}<p class="muted">표시된 건수는 그룹웨어 전체 알림 수가 아닌 조회 범위의 건수입니다.</p><section aria-label="알림 조회 결과" aria-busy="${NTF.loading}">${NTF.loading ? '<div class="box" role="status">그룹웨어 알림을 읽고 있습니다…</div>' : NTF.error ? `<div class="box errb" role="alert">알림을 불러오지 못했습니다: ${esc(NTF.error)} <button class="btn sm" data-act="notificationsLoad">다시 시도</button></div>` : NTF.items === null ? '<div class="box" role="status">새로고침을 눌러 그룹웨어 알림을 불러오세요.</div>' : rows ? rows + pager : `<div class="box" role="status">${NTF.filter === 'unread' && NTF.type === 'all' && !NTF.search ? '안 읽은 알림이 없습니다. 모두 읽음 상태입니다.' : '조건에 맞는 알림이 없습니다. 검색어나 필터를 바꿔 보세요.'}</div>`}</section>`;
   }
   function openNotification(i) {
     if (currentKey !== getUserKey()) return;
