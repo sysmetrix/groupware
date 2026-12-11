@@ -112,7 +112,13 @@ test('approval keeps workflow/history routing keys and gives open buttons docume
   const c = setup();
   c.lists.submitted.docs = [doc('1'), doc('2')];
   assert.match(c.vApproval(), /aria-label="상신·열람 내역".+aria-label="처리 대기"/);
-  assert.match(c.vApproval(), /data-v="submitted">내 상신문서.+data-v="viewing">열람문서/);
+  assert.match(c.vApproval(), /data-v="submitted">내 상신문서.+data-v="viewing">열람문서.+data-v="departmentDocs">부서문서함<span class="c">\?<\/span>.+aria-label="처리 대기"/s, '부서문서함은 열람문서의 오른쪽(읽지 못하면 건수 ?)');
+  c.lists.departmentDocs = {docs: [doc('7')], total: 57};
+  assert.match(c.vApproval(), /data-v="departmentDocs">부서문서함<span class="c">57<\/span>/);
+  c.S.apTab = 'departmentDocs'; c.S.apTabPinned = true;
+  const dd = c.vApproval();
+  assert.match(dd, /data-kind="departmentDocs" data-id="7"/); assert.match(dd, /<button class="btn sm " data-act="apOpen" data-kind="departmentDocs"/, '부서문서함은 열기 단추를 강조하지 않는다');
+  delete c.lists.departmentDocs; c.S.apTab = 'submitted'; c.S.apTabPinned = false;
   assert.equal(c.S.apTab, 'submitted'); // 처리할 문서가 하나도 없다고 확인되면 내 상신문서로 연다(v1.50)
   // v1.126: 내 접수 대기가 있을 때만 그 탭을 강조(다른 탭은 강조하지 않고, 0건이면 강조 없음)
   assert.doesNotMatch(c.vApproval(), /class="[^"]*\bhot\b/);

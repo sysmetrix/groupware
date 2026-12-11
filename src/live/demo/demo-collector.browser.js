@@ -89,6 +89,10 @@
       doc('viewing', `개인정보 보호 교육 이수 안내 (${md(workday(6))}까지)`, {drafter: '이도윤', drafterDept: '경영지원팀', unread: true, date: at(-2, '10:00'), docNo: '경영지원팀-0915', status: '결재완료'}),
       doc('viewing', `직원 건강검진 실시 계획`, {drafter: '이도윤', drafterDept: '경영지원팀', unread: false, date: at(-6, '10:00'), docNo: '경영지원팀-0902', status: '결재완료'}),
     ];
+    const departmentDocs = [
+      doc('departmentDocs', `2026년 청소년사업팀 하반기 운영 결과 보고`, {drafter: '박서준', drafterDept: ME.deptName, date: at(-3, '16:00'), docNo: '청소년사업팀-1480', status: '결재완료(사무국장)', statusCode: '008'}),
+      doc('departmentDocs', `진로교실 강사비 지급 결의`, {drafter: '이도윤', drafterDept: ME.deptName, date: at(-9, '11:30'), docNo: '청소년사업팀-1462', status: '결재완료(팀장)', statusCode: '008'}),
+    ];
     return {
       url: LINKS.route(ROUTES.approvalHome),
       counts: [['11000200', '임시보관문서', 2], ['11000300', '상신문서', 3], ['11000400', '반려/회수문서', 1], ['11000500', '열람문서', 2, 38], ['11000700', '대기문서', pending.length], ['11000900', '완료문서', 0],
@@ -96,6 +100,7 @@
       lists: {
         pending: list('결재 대기', '11000700', pending), myReceipt: list('내 접수 대기', '11002200', myReceipt), deptWaiting: list('부서 접수 대기', '11002300', deptWaiting), distWaiting: list('배부 대기', '11002700', distWaiting),
         sendWaiting: list('발송 대기', '11001700', sendWaiting), submitted: list('내 상신문서', '11000300', submitted, 41), viewing: list('열람문서', '11000500', viewing, 38),
+        departmentDocs: list('부서문서함', '11003600', departmentDocs, 57),
       },
     };
   }
