@@ -55,6 +55,42 @@ test('부서 사람은 띠의 줄로 보이고, 같은 내용의 자리 비움 �
   assert.doesNotMatch(h, /hm-away-k/);
 });
 
+test('같은 직원의 여러 부재를 한 줄에 표시하고, 직원 수와 나머지 인원을 정확히 센다', () => {
+  const c = setup();
+  c.R.teamHomeSummary = () => ({leave: [
+    {emp: '1', name: '가나다', dept: '부서', label: '외출', time: '09:00~11:00'},
+    {emp: '1', name: '가나다', dept: '부서', label: '조퇴', time: '16:00~18:00'},
+    ...['2', '3', '4', '5'].map((emp, i) => ({emp, name: '직원' + i, dept: '부서', label: '연차'}))
+  ], trip: []});
+  const h = c.homeDashHtml(c.homeData());
+  assert.equal((h.match(/title="가나다">가나다/g) || []).length, 1);
+  assert.match(h, /data-tip="09:00~11:00 가나다 외출"/);
+  assert.match(h, /data-tip="16:00~18:00 가나다 조퇴"/);
+  assert.match(h, /자리 비움 외 1명 보기/);
+  assert.doesNotMatch(h, /title="직원3"/);
+});
+
+test('같은 사람의 겹친 부재와 종일 부재는 한 줄 안에서 각각 선택할 수 있다', () => {
+  const c = setup();
+  c.R.teamHomeSummary = () => ({leave: [
+    {emp: '1', name: '가나다', label: '외출', time: '09:00~11:00'},
+    {emp: '1', name: '가나다', label: '조퇴', time: '10:00~12:00'},
+    {emp: '1', name: '가나다', label: '연차'}
+  ], trip: []});
+  const d = c.homeData(), h = c.homeDashHtml(d);
+  assert.equal((h.match(/title="가나다">가나다/g) || []).length, 1);
+  assert.match(h, /style="height:62px"/);
+  for (let i = 0; i < 3; i++) assert.match(h, new RegExp(`data-v="a0\\.${i}"`));
+  c.acts.homeRailSel(null, 'a0.1');
+  assert.match(c.homeDashHtml(d), /dr-pick[\s\S]*조퇴[\s\S]*10:00~12:00/);
+});
+
+test('동명이인은 직원 번호가 다르면 서로 다른 줄에 표시한다', () => {
+  const c = setup();
+  c.R.teamHomeSummary = () => ({leave: [{emp: '1', name: '가나다', dept: '부서', label: '외출', time: '09:00~11:00'}, {emp: '2', name: '가나다', dept: '부서', label: '조퇴', time: '16:00~18:00'}], trip: []});
+  assert.equal((c.homeDashHtml(c.homeData()).match(/title="가나다">가나다/g) || []).length, 2);
+});
+
 test('내 외출은 내 일정 줄에 그 시간으로 보이고, 빈 시간에서 빠진다(v1.83.2)', () => {
   const rows = [{emp: 'me', name: '나', dept: '', date: '20261116', item: '외출', mine: true, info: {time: '14:00~15:00', place: '', reason: ''}}];
   const cal = buildTeamCalendar(rows, new Date('2026-11-16T09:00:00+09:00'));
