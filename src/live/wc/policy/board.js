@@ -9,8 +9,8 @@
   function polBoardInput(c) {
     const p = c.p, k = polCk(c.topic), noAsm = !c.keys.assembly && !c.demo, miss = {}, why = (id, needKey, key) => { miss[id] = needKey ? '연결 필요' : p.err[key] ? '조회 못 함' : '받는 중'; };
     const feed = (id, needAsm) => { const r = c.rows(id); if (!r) why(id, needAsm ? noAsm : c.noKey, id + ':' + k); return r; };
-    const fc = p.cache.facility, ce = p.cache.cert, f = fc && fc.rows ? c.fview : null, cr = ce && ce.bucheon ? ce.bucheon : null;
-    if (!f) why('facility', c.noKey, 'facility'); if (!cr) why('cert', c.noKey, 'cert');
+    const fc = c.youth ? p.cache.facility : null, ce = c.youth ? p.cache.cert : null, f = fc && fc.rows ? c.fview : null, cr = ce && ce.bucheon ? ce.bucheon : null; // v1.144: 청소년 자료는 청소년 주제에서만(이전에 받아 둔 저장본이 다른 주제의 '전체 최신'에 섞이지 않게)
+    if (c.youth) { if (!f) why('facility', c.noKey, 'facility'); if (!cr) why('cert', c.noKey, 'cert'); }
     const law = c.law && c.law.rows ? c.law.rows : null, ordin = p.cache['ordin:bucheon:' + k], ord = ordin && ordin.rows ? ordin.rows : null;
     if (!law) why('law', c.noKey, 'law:' + k); if (!ord) why('ordin', c.noKey, 'ordin:bucheon:' + k);
     if (!c.bill) why('bill', false, 'bill:' + k);

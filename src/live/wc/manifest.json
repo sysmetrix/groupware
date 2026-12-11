@@ -92,6 +92,7 @@
     "attendance/actions.js",
     "policy/policy.js",
     "policy/youth.js",
+    "policy/field.js",
     "policy/modes.js",
     "policy/board.js",
     "policy/dash.js",
