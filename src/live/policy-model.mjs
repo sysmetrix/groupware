@@ -1212,3 +1212,141 @@ export function policyKpis(o) {
   if (f && f.n) out.push({id: 'field', label: '청소년 시설(부천시)', value: num(f.n) + '곳', sub: `재단 운영 ${num(f.ours)}곳${o.certN ? ` · 인증 프로그램 ${num(o.certN)}개` : ''}`, tone: '', badge: f.grade ? '안전 ' + f.grade.replace(/^모두 /, '') : '', viz: null, go: {mode: 'local'}});
   return out;
 }
+
+// ---------- v1.144 대상·분야별 하위 탭(현장 탭) ----------
+// 설계: D:\Coding\Aside\2026-12-11_정책동향_대상별탭_설계\설계.md
+// 자료 종류 탭 가운데 청소년 시설·인증 프로그램·실태조사 통계는 청소년 자료이고, 조사 문항은 청소년·청년·아동 조사다. 다른 주제에서는 보이지 않고,
+// 대신 주제마다 이름이 다른 "현장" 탭(시설·기관 바로가기, 활용신청이 된 공공데이터, 관련 통계 찾기)을 둔다. 계산만 하며 DOM·저장소·네트워크는 쓰지 않는다.
+const POL_TAB_BASE = ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'petition', 'report', 'gov', 'benefit'];
+const POL_SURVEY_TOPICS = ['youth', 'young', 'child']; // 청소년정책연구원 아동·청소년·청년 조사
+/** 그 주제에서 보이는 자료 종류 탭 id(차례는 화면 묶음 순서를 따로 정한다). 모르는 주제(직접 입력 포함)는 공통 + 현장. */
+export function policyTabsFor(topicId) {
+  const t = String(topicId || '');
+  const ids = POL_TAB_BASE.slice();
+  if (t === 'youth') ids.push('facility', 'cert'); else ids.push('field');
+  if (POL_SURVEY_TOPICS.includes(t)) ids.push('survey');
+  if (t === 'youth') ids.push('stat');
+  return ids;
+}
+export const policyTabOk = (topicId, tab) => policyTabsFor(topicId).includes(String(tab || ''));
+/** 보던 탭이 이 주제에 없으면 '전체 최신'으로. */
+export const policyTabFit = (topicId, tab) => (policyTabOk(topicId, tab) ? String(tab) : 'all');
+
+// 공식 누리집 바로가기. 2026-12-11 직접 응답(200)을 확인한 주소만 둔다. 시설 "검색 결과"가 아니라 그 시설·서비스를 찾는 공식 입구다.
+const polLnk = (n, u, d) => ({n, u, d});
+export const POLICY_LINKS = {
+  childInfo: polLnk('어린이집 정보공개 포털', 'https://info.childcare.go.kr', '어린이집 위치·평가·안전'),
+  childLove: polLnk('아이사랑(임신육아종합포털)', 'https://www.childcare.go.kr', '보육 서비스·육아 정보'),
+  idolbom: polLnk('아이돌봄서비스', 'https://idolbom.go.kr', '아이 돌보미 신청'),
+  familyNet: polLnk('가족센터', 'https://www.familynet.or.kr', '가족센터 위치·프로그램'),
+  danuri: polLnk('다문화 가족지원 포털 다누리', 'https://www.liveinkorea.kr', '다문화가족 정착 지원'),
+  womenCareer: polLnk('여성경력온센터', 'https://saeil.mogef.go.kr', '경력단절 여성 취업 지원'),
+  women1366: polLnk('여성폭력 사이버 상담', 'https://www.women1366.kr', '폭력 피해 상담·지원기관'),
+  mogef: polLnk('성평등가족부', 'https://www.mogef.go.kr', '성평등·가족 정책 공지'),
+  koddi: polLnk('한국장애인개발원', 'https://www.koddi.or.kr', '장애인 복지·정책 정보'),
+  kead: polLnk('한국장애인고용공단', 'https://www.kead.or.kr', '장애인 구인·구직'),
+  seniorJob: polLnk('노인일자리여기', 'https://www.seniorro.or.kr', '노인 일자리 사업'),
+  kordi: polLnk('한국노인인력개발원', 'https://www.kordi.or.kr', '노인 일자리 정책·통계'),
+  bokjiro: polLnk('복지로', 'https://www.bokjiro.go.kr', '복지 서비스 신청·시설'),
+  youthCenter: polLnk('온통청년', 'https://www.youthcenter.go.kr', '청년정책·공간·일자리'),
+  ggoomgil: polLnk('꿈길', 'https://www.ggoomgil.go.kr', '진로체험 기관·신청'),
+  career: polLnk('커리어넷', 'https://www.career.go.kr', '진로검사·직업 정보'),
+  work24: polLnk('고용24', 'https://www.work24.go.kr', '구인·구직·직업훈련'),
+  kstartup: polLnk('K-Startup', 'https://www.k-startup.go.kr', '창업 지원사업 공고'),
+  ncmh: polLnk('국립정신건강센터', 'https://www.ncmh.go.kr', '정신건강 정보·센터 안내'),
+  kfsp: polLnk('한국생명존중희망재단', 'https://www.kfsp.or.kr', '자살예방 상담·사업'),
+  safe182: polLnk('안전Dream', 'https://www.safe182.go.kr', '아동·여성 안전 정보'),
+  culture: polLnk('문화포털', 'https://www.culture.go.kr', '공연·전시 정보'),
+  mnuri: polLnk('문화누리카드', 'https://www.mnuri.kr', '문화누리카드 안내'),
+  humanRights: polLnk('국가인권위원회', 'https://www.humanrights.go.kr', '인권 상담·진정'),
+  myhome: polLnk('마이홈포털', 'https://www.myhome.go.kr', '공공임대·주거 지원'),
+  nia: polLnk('한국지능정보사회진흥원(NIA)', 'https://www.nia.or.kr', 'AI·디지털 격차 사업'),
+  index: polLnk('지표누리(e-나라지표)', 'https://www.index.go.kr', '분야별 국가 지표'),
+};
+// 공공데이터포털 오픈API(활용신청 자동 승인). 응답 항목명은 공공데이터포털 문서의 영문 항목명(2026-12-11 확인)이다.
+// 활용신청이 안 된 키는 "등록되지 않은 서비스키"(403)가 돌아와 화면에 신청 방법이 보인다. style: 'std' 표준데이터(시도·시군구 조건 있음), 'hp' 건강증진센터(조건 없음, 받아서 주소로 거름).
+export const POLICY_LIVE = {
+  localChild: {name: '지역아동센터', unit: '곳', ds: '15129438', api: 'https://api.data.go.kr/openapi/tn_pubr_public_local_child_center_api', page: 'https://www.data.go.kr/data/15129438/openapi.do', style: 'std', org: '보건복지부·지방자치단체'},
+  disabProg: {name: '장애인복지관 운영 프로그램', unit: '개', ds: '15155700', api: 'https://api.data.go.kr/openapi/tn_pubr_public_disabled_welfare_center_program_api', page: 'https://www.data.go.kr/data/15155700/openapi.do', style: 'std', org: '보건복지부·지방자치단체'},
+  hpCenter: {name: '건강증진센터(정신건강복지센터 등)', unit: '곳', ds: '15021137', api: 'https://api.data.go.kr/openapi/tn_pubr_public_hp_cnter_api', page: 'https://www.data.go.kr/data/15021137/openapi.do', style: 'hp', org: '보건복지부·지방자치단체'},
+};
+const polFd = (label, intro, links, live = []) => ({label, intro, links, live});
+export const POLICY_FIELD = {
+  young: polFd('청년 공간·일자리', '청년 정책·공간·일자리는 온통청년에서 한곳에 찾습니다. 19~24세는 청소년 시설·인증도 쓸 수 있습니다(주제를 청소년으로).', ['youthCenter', 'work24', 'kstartup']),
+  child: polFd('아동·보육 시설', '지역아동센터(공공데이터)와 어린이집 정보공개 포털에서 아동·보육 시설을 찾습니다.', ['childInfo', 'childLove', 'idolbom'], ['localChild']),
+  women: polFd('여성 지원 기관', '경력단절 여성 지원, 폭력 피해 지원기관, 가족센터를 찾습니다.', ['womenCareer', 'women1366', 'familyNet', 'mogef']),
+  family: polFd('가족·다문화 센터', '가족센터와 다문화가족 정착 지원 정보를 찾습니다.', ['familyNet', 'danuri', 'childLove']),
+  disab: polFd('장애인 시설·프로그램', '장애인복지관 운영 프로그램(공공데이터)과 장애인 고용·복지 기관을 찾습니다.', ['koddi', 'kead', 'bokjiro'], ['disabProg']),
+  senior: polFd('노인 일자리·시설', '노인 일자리와 노인복지 시설·서비스를 찾습니다.', ['seniorJob', 'kordi', 'bokjiro']),
+  edu: polFd('진로·학습 기관', '진로체험 기관과 진로 검사·정보를 찾습니다.', ['ggoomgil', 'career']),
+  job: polFd('일자리·창업 지원', '일자리·직업훈련·창업 지원 정보를 찾습니다.', ['work24', 'kstartup', 'youthCenter']),
+  care: polFd('돌봄·마음건강 기관', '건강증진센터·정신건강복지센터(공공데이터)와 복지 서비스를 찾습니다. 고립·은둔 여부는 통계로 알 수 없어 기관 안내 중심입니다.', ['bokjiro', 'ncmh'], ['hpCenter']),
+  health: polFd('마음건강 기관', '건강증진센터·정신건강복지센터(공공데이터)와 자살예방 상담 기관을 찾습니다.', ['ncmh', 'kfsp'], ['hpCenter']),
+  safety: polFd('안전·폭력예방 기관', '폭력 피해 상담·지원기관과 아동 안전 정보를 찾습니다.', ['women1366', 'safe182', 'mogef']),
+  culture: polFd('문화·여가', '문화 행사와 문화누리카드 정보를 찾습니다.', ['culture', 'mnuri']),
+  rights: polFd('인권·권리 기관', '인권 상담·진정과 교육 자료를 찾습니다.', ['humanRights']),
+  housing: polFd('주거 지원', '공공임대·청약 등 주거 지원 정보를 찾습니다.', ['myhome']),
+  ai: polFd('AI·디지털 기관', 'AI·지능정보 정책과 디지털 격차 해소 사업을 찾습니다.', ['nia']),
+  local: polFd('지역 현장·통계', '지역 주제는 특정 시설이 없어 관련 통계 바로가기만 있습니다.', ['index']),
+  climate: polFd('환경·기후 통계', '확인된 기관 누리집이 없어 관련 통계 바로가기만 있습니다.', ['index']),
+};
+/** 그 주제의 현장 탭 구성 {label, intro, links:[링크], live:[소스 id], statUrl, statLabel}. 직접 입력 주제는 통계 찾기만. 청소년은 null(기존 시설·인증 탭). */
+export function policyFieldFor(topicId, words) {
+  const id = String(topicId || '');
+  if (id === 'youth') return null;
+  const f = POLICY_FIELD[id] || polFd('통계 찾기', '이 주제의 현장 기관 목록은 따로 없어 관련 통계를 찾는 바로가기를 둡니다.', []);
+  return {label: f.label, intro: f.intro, links: f.links.map(k => POLICY_LINKS[k]).filter(Boolean), live: f.live.filter(k => POLICY_LIVE[k]), statUrl: policyStatUrl(words), statLabel: String((words || [])[0] || '').slice(0, 20)};
+}
+/** KOSIS 국가통계포털 검색 주소. 낱말은 글자·길이를 제한한다. 쓸 낱말이 없으면 ''. */
+export function policyStatUrl(words) {
+  const q = (Array.isArray(words) ? words : []).map(w => String(w || '').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 2).join(' ').slice(0, 40);
+  return q ? 'https://kosis.kr/search/search.do?query=' + encodeURIComponent(q) : '';
+}
+
+const polFdClip = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const polFdNum = v => { const n = Number(String(v == null ? '' : v).replace(/,/g, '')); return Number.isFinite(n) && String(v).trim() !== '' ? n : null; };
+const polFdDate = v => { const d = String(v == null ? '' : v).replace(/\D/g, ''); return d.length >= 8 ? d.slice(0, 8) : ''; };
+const polFdItems = body => {
+  const it = body && body.items;
+  const raw = Array.isArray(it) ? it : it && Array.isArray(it.item) ? it.item : it && it.item ? [it.item] : it && typeof it === 'object' && Object.keys(it).length ? [it] : [];
+  return raw.filter(x => x && typeof x === 'object');
+};
+/** 현장 공공데이터 응답 → {ok, total, rows, msg}. 응답이 약속된 모양이 아니면 읽지 못했다고 하고, 짐작한 값을 만들지 않는다. */
+export function policyFieldParse(json, srcId) {
+  const src = POLICY_LIVE[srcId];
+  const need = "이 자료의 활용신청이 필요합니다(공공데이터포털 '활용신청', 자동 승인).";
+  if (!src) return {ok: false, total: 0, rows: [], msg: '알 수 없는 자료입니다.'};
+  const e = json && json.OpenAPI_ServiceResponse && json.OpenAPI_ServiceResponse.cmmMsgHeader;
+  if (e) return {ok: false, total: 0, rows: [], msg: /NOT_REGISTERED|ACCESS_DENIED|등록되지/i.test(JSON.stringify(e)) ? need : polFdClip(e.returnAuthMsg || e.errMsg, 80) || '자료를 읽지 못했습니다.'};
+  const r = json && json.response;
+  if (!r || typeof r !== 'object' || !r.header) return {ok: false, total: 0, rows: [], msg: '자료를 읽지 못했습니다(응답 모양이 달랐습니다).'};
+  const code = String(r.header.resultCode == null ? '' : r.header.resultCode);
+  if (code === '03') return {ok: true, total: 0, rows: [], msg: ''};
+  if (code !== '00' && code !== '0') return {ok: false, total: 0, rows: [], msg: /SERVICE_KEY|NOT_REGISTERED|ACCESS_DENIED|등록되지/i.test(JSON.stringify(r.header)) ? need : polFdClip(r.header.resultMsg, 80) || '자료를 읽지 못했습니다.'};
+  const body = r.body || {}, total = polFdNum(body.totalCount) ?? 0;
+  const rows = polFdItems(body).slice(0, 1500).map(x => polFdRow(x, srcId)).filter(Boolean);
+  return {ok: true, total, rows, msg: ''};
+}
+function polFdRow(x, srcId) {
+  if (srcId === 'localChild') {
+    const name = polFdClip(x.CNTR_NM, 40); if (!name) return null;
+    return {name, type: polFdClip(x.OPER_INST_TYPE, 12), ctpv: polFdClip(x.CTPV_NM, 12), sgg: polFdClip(x.SGG_NM, 14), addr: polFdClip(x.LCTN_ROAD_NM || x.LCTN_LOTNO_ADDR, 70), tel: polFdClip(x.TELNO, 20), cap: polFdNum(x.PSCP_CNT), now: polFdNum(x.NOW_NOPE), staff: polFdNum(x.TNOEMP), date: polFdDate(x.DATA_CRTR_YMD), lat: polFdNum(x.LAT), lon: polFdNum(x.LOT), note: ''};
+  }
+  if (srcId === 'disabProg') {
+    const name = polFdClip(x.PRGRM_NM, 50); if (!name) return null;
+    const amt = polFdNum(x.UTZTN_AMT);
+    return {name, type: polFdClip(x.WLFC_NM, 30), ctpv: polFdClip(x.CTPV_NM, 12), sgg: polFdClip(x.SGG_NM, 14), addr: polFdClip(x.LCTN_ROAD_NM_ADDR || x.LCTN_LOTNO_ADDR, 70), tel: polFdClip(x.TELNO, 20), cap: null, now: null, staff: null, date: polFdDate(x.DATA_CRTR_YMD), lat: polFdNum(x.LAT), lon: polFdNum(x.LOT), note: [polFdClip(x.UTZTN_TRGT_NM, 20), polFdClip(x.UTZTN_TRGT_DTL_CND_NM, 24), amt === null ? '' : amt === 0 ? '무료' : amt.toLocaleString('ko-KR') + '원'].filter(Boolean).join(' · ')};
+  }
+  if (srcId === 'hpCenter') {
+    const name = polFdClip(x.hpCnterNm, 40); if (!name) return null;
+    const addr = polFdClip(x.rdnmadr || x.lnmadr, 70), parts = addr.split(' ');
+    return {name, type: polFdClip(x.hpCnterSe, 14), ctpv: parts[0] || '', sgg: parts[1] || '', addr, tel: polFdClip(x.operPhoneNumber || x.phoneNumber, 20), cap: null, now: null, staff: null, date: polFdDate(x.referenceDate), lat: polFdNum(x.latitude), lon: polFdNum(x.longitude), note: [polFdClip(x.hpCnterJob, 60), x.operOpenHhmm && x.operColseHhmm ? polFdClip(x.operOpenHhmm, 5) + '~' + polFdClip(x.operColseHhmm, 5) : ''].filter(Boolean).join(' · ')};
+  }
+  return null;
+}
+/** 지역으로 거른 현장 표 줄. region: 'bucheon'(부천시) | 'gyeonggi'(경기도 전체). 이름순. */
+const polFdSgg = r => String(r.sgg || String(r.addr || '').split(' ')[1] || '');
+export function policyFieldView(rows, region) {
+  const gg = region === 'gyeonggi';
+  return (Array.isArray(rows) ? rows : []).filter(r => r && (gg ? /^경기/.test(r.ctpv || r.addr || '') : /부천시/.test(r.sgg || '') || (!r.sgg && /부천시/.test(r.addr || '')))).slice().sort((a, b) => (gg ? polFdSgg(a).localeCompare(polFdSgg(b)) : 0) || a.name.localeCompare(b.name));
+}

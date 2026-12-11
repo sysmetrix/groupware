@@ -13,8 +13,8 @@
   const POL_OD_DOC = 'https://infuser.odcloud.kr/oas/docs?namespace=15097972/v1'; // 달별 주소 목록(명세)
   const POL_POP_CODE = '4119'; // 부천시 행정기관코드 앞자리
   const POL_ASM_BASE = 'https://open.assembly.go.kr/portal/openapi/'; // 입법예고·청원·입법조사처 보고서(같은 열린국회 키)
-  const POL_TABS = [['all', '전체 최신'], ['bill', '법률안'], ['law', '법령'], ['ordin', '자치법규'], ['rule', '행정규칙'], ['expc', '법령해석'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구보고서'], ['gov', '정부 발표'], ['benefit', '지원 서비스'], ['facility', '청소년 시설'], ['cert', '인증 프로그램'], ['stat', '실태조사 통계'], ['survey', '조사 문항']];
-  const POL_GROUPS = [['모아보기', ['all']], ['국회', ['bill', 'notice', 'petition', 'report']], ['법령', ['law', 'ordin', 'rule', 'expc']], ['정부·지원', ['gov', 'benefit', 'facility', 'cert']], ['조사', ['survey', 'stat']]];
+  const POL_TABS = [['all', '전체 최신'], ['bill', '법률안'], ['law', '법령'], ['ordin', '자치법규'], ['rule', '행정규칙'], ['expc', '법령해석'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구보고서'], ['gov', '정부 발표'], ['benefit', '지원 서비스'], ['facility', '청소년 시설'], ['cert', '인증 프로그램'], ['field', '현장'], ['stat', '실태조사 통계'], ['survey', '조사 문항']];
+  const POL_GROUPS = [['모아보기', ['all']], ['국회', ['bill', 'notice', 'petition', 'report']], ['법령', ['law', 'ordin', 'rule', 'expc']], ['정부·지원', ['gov', 'benefit', 'facility', 'cert', 'field']], ['조사', ['survey', 'stat']]];
   const POL_GOV = 'https://apis.data.go.kr/1371000/policyNewsService2/policyNewsList2'; // 정책브리핑 정책뉴스(공공데이터포털 키, 활용신청 자동 승인)
   // 캐시 식별자: 조회 방식을 바꾸면 올려서 다른 PC도 다시 받게 한다. 지원 서비스 b4(v1.114 복지로 추가), 규칙·해석 r1, 인구 od2(v1.114 두 달 → 두 달 간격 7개 달과 행정동).
   const polSigBenefit = t => t.words.concat(t.news || []).join(',') + '|b4';
@@ -60,8 +60,8 @@
   const polCompareTopics = p => R.policyCompareTopics(p.topic, p.custom, t => !!p.cache['bill:' + polCk(t)]);
   // v1.123 받기 진행 표시: 처음 여는 사람이 멈춘 것으로 오해하지 않도록 무엇을 받는 중인지, 몇 개 중 몇 개를 받았는지 보인다.
   // 묶음은 캐시 이름 앞부분으로 정한다. 인구 더 받기·표결은 뒤에서 천천히 받는 것이라 세지 않는다.
-  const POL_STEPS = [['bill', '국회 법률안'], ['asm', '입법예고·청원·보고서'], ['law', '법령·자치법규'], ['gov', '정부 발표·지원 서비스'], ['fac', '청소년 시설·인증'], ['pop', '부천시 인구']];
-  const POL_STEP_OF = {bill: 'bill', notice: 'asm', petition: 'asm', report: 'asm', law: 'law', ordin: 'law', ordinAll: 'law', rule: 'law', expc: 'law', benefit: 'gov', govall: 'gov', cert: 'fac', facility: 'fac', pop: 'pop'};
+  const POL_STEPS = [['bill', '국회 법률안'], ['asm', '입법예고·청원·보고서'], ['law', '법령·자치법규'], ['gov', '정부 발표·지원 서비스'], ['fac', '시설·기관'], ['pop', '부천시 인구']];
+  const POL_STEP_OF = {bill: 'bill', notice: 'asm', petition: 'asm', report: 'asm', law: 'law', ordin: 'law', ordinAll: 'law', rule: 'law', expc: 'law', benefit: 'gov', govall: 'gov', cert: 'fac', facility: 'fac', 'field:localChild': 'fac', 'field:disabProg': 'fac', 'field:hpCenter': 'fac', pop: 'pop'};
   const polJob = (name, sig, force, job, ttl) => ({name, run: () => polLoadOne(name, sig, force, job, ttl)});
   function polProgInit(jobs) {
     const steps = {}; let n = 0;
@@ -357,8 +357,10 @@
       return bad || {ok: true, capped: parts.some(x => x.capped), rows: R.policyMerge(parts.map(x => x.rows))};
     }, kind === 'notice' ? 3600_000 : POL_TTL));
     if (keys.dataGo) jobs.push(polJob('benefit:' + polCk(topic), polSigBenefit(topic), force, () => polBenefitFeed(topic, keys.dataGo), POL_TTL));
-    if (keys.dataGo && typeof polCertLoad === 'function') jobs.push(polJob('cert', polSigCert, force, () => polCertLoad(keys.dataGo), 6 * 3600_000));
-    if (keys.dataGo && typeof polFacilityLoad === 'function') jobs.push(polJob('facility', polSigFac, force, () => polFacilityLoad(keys.dataGo), 24 * 3600_000));
+    // v1.144 대상별 탭: 청소년 시설·인증은 청소년 주제에서만 받는다(다른 주제는 약 30쪽 호출을 아낀다). 다른 주제는 그 주제의 현장 공공데이터만 받는다.
+    if (keys.dataGo && topic.id === 'youth' && typeof polCertLoad === 'function') jobs.push(polJob('cert', polSigCert, force, () => polCertLoad(keys.dataGo), 6 * 3600_000));
+    if (keys.dataGo && topic.id === 'youth' && typeof polFacilityLoad === 'function') jobs.push(polJob('facility', polSigFac, force, () => polFacilityLoad(keys.dataGo), 24 * 3600_000));
+    if (keys.dataGo && typeof polFieldLoad === 'function') { const ff = R.policyFieldFor(topic.id, topic.words); for (const id of (ff && ff.live) || []) jobs.push(polJob('field:' + id, POL_FIELD_SIG + '|' + id, force, () => polFieldLoad(id, keys.dataGo), 12 * 3600_000)); }
     if (keys.assembly && typeof polVoteLoad === 'function') jobs.push(async () => { if (p.vote && !force) return; const r = await polVoteLoad(keys.assembly); if (r.ok) p.vote = r.map; });
     if (keys.dataGo) for (const kind of ['rule', 'expc']) jobs.push(polJob(kind + ':' + polCk(topic), polSigRule(topic), force, () => polRuleFeed(kind === 'expc' ? 'expc' : 'admrul', topic.words, keys.dataGo), POL_TTL));
     if (keys.dataGo) jobs.push(polJob('govall', 'f2', force, () => polGovAll(keys.dataGo), 3600_000));
@@ -426,6 +428,9 @@
   // 둘러보기(데모): 지어낸 자료만 쓴다. 바깥에 호출하지 않는다.
   function polDemo() {
     const p = policyState(), cur = polTopicNow();
+    // v1.144 현장 탭 둘러보기 자료: 이 주제의 공공데이터 표(지어낸 것)와, 마지막 자료는 '활용신청 필요' 상태를 보인다.
+    { const ff = R.policyFieldFor(cur.id, cur.words), mkRow = (name, type, sgg, extra) => ({name, type, ctpv: '경기도', sgg, addr: '경기도 ' + sgg + ' 예시로 ' + (name.length + 3), tel: '0320000000', cap: null, now: null, staff: null, date: '20261101', lat: null, lon: null, note: '', ...extra});
+      ((ff && ff.live) || []).forEach((id, i, a) => { if (id === 'hpCenter') { p.err['field:' + id] = "이 자료의 활용신청이 필요합니다(공공데이터포털 '활용신청', 자동 승인)."; return; } if (!p.cache['field:' + id]) p.cache['field:' + id] = {ok: true, at: Date.now(), sig: 'demo', notes: [], total: 3, rows: [mkRow('예시 ' + R.POLICY_LIVE[id].name + ' 가', '법인', '부천시', {cap: 29, now: 25, staff: 3}), mkRow('예시 ' + R.POLICY_LIVE[id].name + ' 나', '개인', '부천시', {cap: 30, now: 30, staff: 4}), mkRow('예시 ' + R.POLICY_LIVE[id].name + ' 다', '법인', '시흥시', {cap: 20, now: 18, staff: 2})]}; }); }
     if (p.cache.demo && p.cache['bill:' + polCk(cur)]) return;
     const end = polPrevYm(), months = R.policyMonths(end, 12), mk = (n, f) => Array.from({length: n}, (_, i) => f(i));
     const day = (i, k) => months[(i * 7 + k) % 12] + String(1 + (i * 5) % 27).padStart(2, '0');
@@ -504,7 +509,7 @@
     let list = rows || [];
     if (tab === 'bill' && p.mon) list = list.filter(x => String(x.date || '').startsWith(p.mon));
     if (tab === 'bill' && p.st) list = list.filter(x => (x.result || '계류 중') === p.st);
-    if (q) list = list.filter(x => polQNorm([x.name, x.sub, x.sum, x.committee, x.org, x.result, x.op, x.addr, x.type, x.target].join(' ')).includes(q));
+    if (q) list = list.filter(x => polQNorm([x.name, x.sub, x.sum, x.committee, x.org, x.result, x.op, x.addr, x.type, x.target, x.note].join(' ')).includes(q));
     return polSortRows(list, tab);
   }
   // v1.121 정렬: 날짜가 있는 목록(전체·법률안·법령·자치법규·행정규칙·법령해석·청원·보고서·정부 발표·인증)만 최신순(기본)·오래된순·이름순. 입법예고(마감 임박순)·지원 서비스(부천→경기→중앙)·시설은 제 순서를 지킨다.
@@ -561,6 +566,7 @@
     if (tab === 'survey') return polSurveyList();
     if (tab === 'facility' && typeof polFacilityList === 'function') return polFacilityList();
     if (tab === 'cert' && typeof polCertList === 'function') return polCertList();
+    if (tab === 'field' && typeof polFieldList === 'function') return polFieldList();
     if (tab === 'stat' && typeof polStatView === 'function') return polStatView();
     if (R.POLICY_FEEDS[tab]) return polFeedList(tab, topic);
     if (tab !== 'bill' && !polKeys().dataGo && !window.BWYFGW_DEMO) return empty('공공데이터 연결이 필요합니다', '키를 연결하면 법령·자치법규를 볼 수 있습니다.', '<button class="btn sm primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button>');

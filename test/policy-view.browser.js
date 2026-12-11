@@ -145,6 +145,20 @@
   const count = () => all('#polListBody .pol-row').length;
   const tabBtn = id => $('#pol-list [role="tab"][data-v="' + id + '"]');
   check('자료: 모든 종류 탭이 한 줄에 보임(묶음을 따로 고르지 않음)', ['all', 'bill', 'notice', 'petition', 'report', 'law', 'ordin', 'rule', 'expc', 'gov', 'benefit', 'facility', 'cert', 'stat', 'survey'].every(id => !!tabBtn(id)) && !$('#pol-list [aria-label="자료 묶음"]') && all('#pol-list .pol-tgl').map(x => x.textContent).join(',') === '국회,법령,정부·지원,조사');
+  // ---- 대상·분야별 하위 탭(v1.144): 청소년 전용 탭은 청소년에서만, 다른 주제는 이름이 다른 현장 탭 ----
+  $('[data-act="polTopic"][data-v="senior"]').click(); await tick(300);
+  check('노인·세대: 청소년 전용 탭과 조사 문항은 없고 현장 탭(노인 일자리·시설)이 있음', ['facility', 'cert', 'stat', 'survey'].every(id => !tabBtn(id)) && !!tabBtn('field') && tabBtn('field').textContent.startsWith('노인 일자리·시설'));
+  tabBtn('field').click(); await tick();
+  check('현장 탭: 공식 누리집 바로가기(새 창)와 KOSIS 통계 찾기', all('#polListBody .pol-fl').length >= 3 && all('#polListBody .pol-fl').every(a => a.getAttribute('rel') === 'noopener noreferrer' && a.target === '_blank' && /^https:\/\//.test(a.href)) && !!$('#polListBody .pol-fl[href^="https://kosis.kr/search/search.do?query="]'));
+  $('[data-act="polTopic"][data-v="child"]').click(); await tick(300);
+  check('아동·보육: 조사 문항이 있고 현장 탭에 지역아동센터 표(부천시 2곳)', !!tabBtn('survey') && !tabBtn('facility') && tabBtn('field').textContent.startsWith('아동·보육 시설') && (tabBtn('field').click(), true));
+  await tick();
+  check('지역아동센터 표와 지도 링크', all('#polListBody .pol-row').length === 2 && /지역아동센터/.test($('#polListBody').textContent) && all('#polListBody .pol-row a[href^="https://map.kakao.com/"]').length === 2);
+  $('[data-act="polTopic"][data-v="care"]').click(); await tick(300);
+  tabBtn('field').click(); await tick();
+  check('건강증진센터는 활용신청 전이면 이유와 신청 바로가기를 보임(빈 화면이 아님)', /활용신청이 필요/.test($('#polListBody').textContent) && !!$('#polListBody a[href^="https://www.data.go.kr/data/15021137/"]'));
+  $('[data-act="polTopic"][data-v="youth"]').click(); await tick(300);
+  check('현장 탭에서 청소년으로 바꾸면 전체 최신으로 돌아오고 청소년 탭이 다시 보임', tabBtn('all').getAttribute('aria-selected') === 'true' && !tabBtn('field') && ['facility', 'cert', 'stat', 'survey'].every(id => !!tabBtn(id)));
   tabBtn('all').click(); await tick();
   for (let i = 0; i < 8 && $('#polListBody [data-act="polMore"]'); i++) { $('#polListBody [data-act="polMore"]').click(); await tick(); }
   check('전체 최신: 여러 종류가 한 목록(종류 이름표)', count() >= 60 && new Set(all('#polListBody .pol-t .bdg').map(x => x.textContent)).size >= 4, 'dbg ' + count() + ' ' + [...new Set(all('#polListBody .pol-t .bdg').map(x => x.textContent))].join('/'));
