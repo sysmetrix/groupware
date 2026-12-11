@@ -2959,3 +2959,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media (max-width:760px){.wc .pol-pg{grid-template-columns:1fr}.wc .pol-pgl{padding-top:0}.wc .pol-pick>.pol-custom{margin-left:0}.wc .pol-now{margin-left:0}}
 @container (max-width:760px){.wc .pol-pg{grid-template-columns:1fr}.wc .pol-pgl{padding-top:0}.wc .pol-pick>.pol-custom{margin-left:0}.wc .pol-now{margin-left:0}}
 .wc .pol-sep{flex:none;width:1px;height:20px;margin:0 4px;background:var(--line2)}
+
+/* v1.126 결재·메일: 내 접수 대기가 있으면 그 탭만 강조(점 + 굵은 글씨 + 숫자 바탕). 색만으로 알리지 않는다 */
+.wc .seg button.hot::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--accent);vertical-align:2px}
+.wc .seg button.hot:not(.on){color:var(--accent-text,var(--accent));font-weight:700}
+.wc .seg button.hot .c{padding:0 6px;border-radius:999px;background:var(--accent-soft);color:var(--accent-text,var(--accent));font-weight:700}
