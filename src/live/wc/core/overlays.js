@@ -21,7 +21,7 @@
     const cmds = [];
     const qq = q.trim();
     const add = (label, hint, run, extra = '', icon = 'play') => cmds.push({label, hint, run, icon, text: label + ' ' + hint + ' ' + extra});
-    const VIEW_WORDS = {docs: '문서 찾기 부서 문서 기안 접수 발송 시행 공문 검색 재단 전체', today: '할 일 오늘 긴급 대시보드', approval: '배부 접수 결재 발송 열람 공문 문서유통', mail: '메일 답장 받은메일', search: '검색 찾기', board: '할 일 계획 보드', calendar: '일정 달력 기한', gcal: '구글 일정 캘린더 google calendar 내 일정', gsync: '구글 동기화 캘린더 올리기 등록 연동 근태 출장 시간외', budget: '예산 집행 결의 예실', attendance: '근태 연차 휴가 출근 퇴근', report: '보고서 주간 브리핑 실적', settings: '설정 글자 테마 알림', notifications: '통합알림 알림 안 읽음', people: '조직 사람 직원 조직도 연락처', mytodo: '내 할 일 개인 todo', resource: '회의실 차량 자원 예약', overview: '현황 차트 통계', policy: '정책 국회 법률안 입법예고 청원 청소년 청년 여성 지역 돌봄 인공지능 공공데이터 복지 지원 서비스 법령 조례 인구 뉴스 동향'};
+    const VIEW_WORDS = {docs: '문서 찾기 부서 문서 기안 접수 발송 시행 공문 검색 재단 전체', today: '할 일 오늘 긴급 대시보드', approval: '배부 접수 결재 발송 열람 공문 문서유통', mail: '메일 답장 받은메일', search: '검색 찾기', board: '할 일 계획 보드', calendar: '일정 달력 기한', gcal: '구글 일정 캘린더 google calendar 내 일정', gsync: '구글 동기화 캘린더 올리기 등록 연동 근태 출장 시간외', budget: '예산 집행 결의 예실', attendance: '근태 연차 휴가 출근 퇴근', report: '보고서 주간 브리핑 실적', settings: '설정 글자 테마 알림', notifications: '통합알림 알림 안 읽음', people: '조직 사람 직원 조직도 연락처', mytodo: '내 할 일 개인 todo', resource: '회의실 차량 자원 예약', overview: '업무 현황 차트 현황 통계', policy: '정책 국회 법률안 입법예고 청원 청소년 청년 여성 지역 돌봄 인공지능 공공데이터 복지 지원 서비스 법령 조례 인구 뉴스 동향'};
     for (const v of VIEWS) add(`${v.label}`, '화면으로 이동', () => go(v.id), VIEW_WORDS[v.id] || '', VIEW_ICON[v.id]);
     add('연속 처리 시작', '처리할 일을 하나씩', () => startFocus(), '처리 모드');
     add('새로고침', '자료 다시 읽기', () => refresh());
@@ -32,7 +32,7 @@
     add('근태 지난달 보기', '근태·연차', () => { if (!go('attendance')) return; const p = R.kstNow(new Date()); const d = new Date(Date.UTC(p.y, p.m - 2, 1)); loadAttendance(`${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`); });
     for (const p of S.settings.budget) add(`예산 ${p.project} ${p.filter || ''}`, p.label || '예산 집행', () => { if (!go('budget')) return; S.budget.mode = 'detail'; S.budget.project = p.project; S.budget.filter = p.filter || ''; S.budget.table = null; renderMain(); });
     add('카드 사용내역', '예산 집행 · 결의 전 법인카드', () => { if (!go('budget')) return; S.budget.mode = 'card'; renderMain(); }, '법인카드 카드승인 승인내역 지출결의');
-    add('주간 업무 실적 초안', '보고서', () => { if (go('report')) (root.querySelector('[data-act="dpOpen"][data-id="wkFrom"]') || $('#wkFrom'))?.focus(); }, '보고');
+    add('업무 실적 초안(주간·월간)', '보고서', () => { if (go('report')) (root.querySelector('[data-act="dpOpen"][data-id="wkFrom"]') || $('#wkFrom'))?.focus(); }, '보고');
     add('오늘 브리핑 한글용 복사', '보고서', () => copyRich(briefHtml(), R.renderMarkdown(S.a)));
     add('새로 만들기', '기안·신청·메일 메뉴', () => openMenu('new', root.querySelector('[data-act=menuNew]')), '기안 작성 신청');
     add('결과보고 작성', '내 계획서에서 이어서', () => openResultPlanPicker(), '결과 보고 기안');
@@ -268,6 +268,9 @@
   function reportRange(preset, now = new Date()) {
     const {y,m,d} = R.kstNow(now), base = Date.UTC(y,m-1,d), dow = new Date(base).getUTCDay() || 7;
     const iso = offset => new Date(base + offset * 86400000).toISOString().slice(0,10);
+    // v1.141: 이번 달(1일~오늘), 지난달(1일~말일). 월간 보고용.
+    if (preset === 'month') return {from: new Date(Date.UTC(y, m - 1, 1)).toISOString().slice(0, 10), to: iso(0)};
+    if (preset === 'lastmonth') return {from: new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10), to: new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10)};
     return {from: iso(preset === 'last' ? -dow-6 : preset === 'recent' ? -6 : 1-dow), to: iso(preset === 'last' ? -dow-2 : 0)};
   }
   function reportPeriodNote(text, range) {
@@ -276,13 +279,21 @@
     if (m) {
       const iso = d => d.slice(0,4) + '-' + d.slice(4,6) + '-' + d.slice(6);
       const from = iso(m[1]), to = iso(m[2]);
-      return '초안 기간: ' + from + ' ~ ' + to + (from !== range.from || to !== range.to ? ' · 조회 기간과 다름' : '');
+      return '초안 기간: ' + from + ' ~ ' + to + (from !== range.from || to !== range.to ? ' · 조회 기간과 다름' : '') + reportAgeNote(text);
     }
     const p = R.weeklyDraftPeriod(text);
     if (!p) return '초안에 보고 기간이 표시되어 있지 않습니다.';
     const md = d => Number(d.slice(5,7)) + '/' + Number(d.slice(8,10));
     const different = range.from && range.to && p.label !== md(range.from) + '~' + md(range.to);
     return '초안 기간: ' + p.label + (p.stale ? ' · 지난 초안' : '') + (different ? ' · 조회 기간과 다름' : '');
+  }
+  // v1.141: 초안 머리의 '자료 조회 기준' 시각이 한 시간 넘게 지났으면 알려 준다(자료가 그사이 바뀌었을 수 있다).
+  function reportAgeNote(text) {
+    const m = String(text || '').match(/^\[자료 조회 기준: (\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}) KST\]/m);
+    if (!m) return '';
+    const at = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]), mins = Math.round((Date.now() + 9 * 3600000 - at) / 60000);
+    if (!(mins >= 60)) return '';
+    return ' \u00b7 자료는 ' + m[4] + ':' + m[5] + ' 기준(' + (mins >= 1440 ? Math.floor(mins / 1440) + '일' : Math.floor(mins / 60) + '시간') + ' 전)이라 다시 만들면 최신으로 바뀝니다';
   }
   function reportEditorSync(range) {
     const p = $('#wkPeriod');

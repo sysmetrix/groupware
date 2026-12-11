@@ -9,7 +9,7 @@
     // v1.115: 정책 동향은 보고 안의 탭에서 왼쪽 메뉴로 나왔다(문서·소통 묶음, 보고 바로 아래). Alt+1~9는 그대로라 열 번째인 이 메뉴에는 Alt 번호가 없고 Ctrl+K·홈 카드로 연다.
     {id: 'policy', label: '정책 동향'},
     {id: 'mail', label: '메일'}, {id: 'notifications', label: '알림'}, {id: 'mytodo', label: '개인 ToDo'}, {id: 'board', label: '보드'}, {id: 'resource', label: '자원 예약'}, {id: 'gcal', label: '구글 캘린더'},
-    {id: 'gsync', label: '구글 연동'}, {id: 'docs', label: '결재문서 찾기'}, {id: 'people', label: '사람·조직'}, {id: 'overview', label: '현황 차트'},
+    {id: 'gsync', label: '구글 연동'}, {id: 'docs', label: '결재문서 찾기'}, {id: 'people', label: '사람·조직'}, {id: 'overview', label: '업무 현황'},
   ];
   // 메뉴에 따로 두지 않고 상위 화면 안의 탭으로 들어가는 화면(기능과 화면 id는 그대로, 메뉴만 합침). 옛 주소(gw-view)·비서 open_view도 이 표로 새 메뉴 안에서 열린다.
   const VIEW_PARENT = {mail: 'approval', notifications: 'approval', mytodo: 'today', board: 'today', resource: 'calendar', gcal: 'calendar', gsync: 'settings', docs: 'search', people: 'search', overview: 'report'};
@@ -82,7 +82,7 @@
     if (p === 'calendar') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="일정 및 예약">${tabOf(['calendar', 'gcal'], '달력')}${allowed('resource') ? tab('resource', '자원 예약') : ''}</div>${allowed('googleCalendar') && ['calendar', 'gcal'].includes(S.view) ? `<div class="seg" role="group" aria-label="달력 출처">${[['calendar', '그룹웨어'], ['gcal', '구글 캘린더']].map(([id, n]) => `<button class="${S.view === id ? 'on' : ''}" aria-pressed="${S.view === id}" data-act="view" data-v="${id}">${n}</button>`).join('')}</div>` : ''}</div>`;
     if (p === 'approval') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="결재 메일 알림">${tab('approval', '결재·문서유통')}${tab('mail', '메일')}${tab('notifications', '알림')}</div></div>`;
     if (p === 'search') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="찾는 자료">${tab('search', '통합검색')}${tab('docs', '결재문서 (기안·접수·발송)')}${tab('people', '사람·조직')}</div></div>`;
-    if (p === 'report') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="보고 및 현황">${tab('report', '보고서')}${tab('overview', '현황 차트')}</div></div>`;
+    if (p === 'report') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="보고 및 현황">${tab('report', '보고서')}${tab('overview', '업무 현황')}</div></div>`;
     if (p === 'settings' && allowed('googleCalendar')) return `<div class="vtabs"><div class="seg" role="tablist" aria-label="설정 구분">${tab('settings', '설정')}${tab('gsync', '구글 연동')}</div></div>`;
     return '';
   }
@@ -302,6 +302,7 @@
     if (S.view === 'attendance' && GW.teamPlanned) loadApps().catch(() => {});
     if (S.view === 'gsync' && GW.teamPlanned) loadApps().catch(() => {});
     if (S.view === 'resource') resEnsure();
+    if (S.view === 'overview' && typeof ovLoad === 'function') ovLoad(); // 업무 현황: 최근 8주 상신을 한 번 읽는다
     if (typeof apMoreWatch === 'function') apMoreWatch(); // 결재 목록 끝에 닿으면 다음 쪽을 자동으로 이어 불러온다(없으면 해제)
     if (S.view === 'approval' && ['distWaiting', 'deptWaiting'].includes(S.apTab) && !S.routing && !routingBusy() && !routingFailedRecently()) loadRouting().then(() => { if (S.view === 'approval') renderMain(); });
   }

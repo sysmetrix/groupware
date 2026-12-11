@@ -2,7 +2,7 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ----- 현황 (charts moved off the home screen) -----
   function vOverview() {
-    return `${pgh('보고')}<div class="cards">${chartDeadlines()}${chartFlow()}${chartAttendance()}${chartBudget()}${chartTrend()}</div>`;
+    return `${pgh('보고')}<div class="cards">${chartDeadlines()}${chartFlow()}${chartWeekly()}${chartAttendance()}${chartBudget()}${chartTrend()}</div>`;
   }
 
   // All interactive SVG marks have an equivalent native button in a data table.
@@ -23,14 +23,57 @@
     }).join('');
     return `${chartHead('결재·문서유통 흐름','항목을 누르면 목록')}${bars}${chartTable('결재·문서유통 흐름', ['종류', '건수'], rows.map(([k,n,v]) => [k === 'progress' ? esc(n) + ' (집계 전용)' : chartButton('goApproval', `data-v="${k}"`, n), v === null ? '확인 불가' : esc(v)]))}</div>`;
   }
+  // v1.141: 점을 누르는 타임라인(점 하나뿐이면 거의 빈 그림) 대신, 가까운 기한을 날짜순 목록으로 보인다. 휴가가 낀 날은 표시한다.
   function chartDeadlines() {
-    const items = S.a.deadlines.filter(x => x.dday >= -1 && x.dday <= 14);
-    const W = 280, x0 = 10, w = 260;
-    const pos = d => x0 + (Math.max(-1, Math.min(14, d)) + 1) / 15 * w;
+    const items = S.a.deadlines.filter(x => x.dday >= -1 && x.dday <= 14).slice().sort((p, q) => p.dday - q.dday);
     const off = new Set((S.raw.data.leave?.upcoming || []).map(u => R.dday(ymd8(u.start))));
-    const ticks = Array.from({length: 16}, (_, i) => i - 1).map(d => `<line x1="${pos(d)}" x2="${pos(d)}" y1="34" y2="40" stroke="var(--line2)"/>${d % 7 === 0 ? `<text x="${pos(d)}" y="52" font-size="12" text-anchor="middle" fill="var(--fg)">${d === 0 ? '오늘' : `+${d}`}</text>` : ''}${off.has(d) ? `<rect x="${pos(d) - 8}" y="8" width="16" height="30" rx="3" fill="var(--ok-soft)"><title>휴가</title></rect>` : ''}`).join('');
-    const dots = items.map((x, i) => `<circle class="hit" role="button" tabindex="0" aria-label="${esc(x.date + ' ' + x.title)}" data-act="selDeadline" data-k="${esc(x.key || '')}" data-title="${esc(x.title)}" cx="${pos(x.dday)}" cy="${30 - (i % 3) * 8}" r="5" fill="${x.dday <= 1 ? 'var(--hi)' : x.dday <= 3 ? 'var(--md)' : 'var(--accent)'}"><title>${esc(`${x.date}${x.time ? ' ' + x.time : ''} ${ddayText(x.dday)} · ${x.title}`)}</title></circle>`).join('');
-    return `${chartHead(`2주 기한`,`${items.length}건 · 점을 누르면 항목`)}<svg viewBox="0 0 ${W} 58" width="100%" height="64"><line x1="${x0}" x2="${x0 + w}" y1="37" y2="37" stroke="var(--line2)"/>${ticks}${dots}</svg>${chartTable('2주 기한', ['날짜', '항목'], items.map(x => [esc(x.date), chartButton('selDeadline', `data-k="${esc(x.key || '')}" data-title="${esc(x.title)}"`, x.title)]))}</div>`;
+    const rows = items.slice(0, 6).map(x => '<button type="button" class="btn sm rp-flow ov-dl" data-act="selDeadline" data-k="' + esc(x.key || '') + '" data-title="' + esc(x.title) + '"><span class="ov-dd ' + (x.dday <= 1 ? 'hi' : x.dday <= 3 ? 'md' : '') + '">' + esc(ddayText(x.dday)) + '</span><span class="ov-t">' + esc(x.title) + '</span><span class="muted">' + esc(x.date) + (off.has(x.dday) ? ' · 휴가' : '') + '</span></button>').join('');
+    const more = items.length > 6 ? '<div class="muted ov-more">외 ' + (items.length - 6) + '건 · 아래 표에서 모두 볼 수 있습니다</div>' : '';
+    return chartHead('다가오는 기한', items.length ? items.length + '건 · 항목을 누르면 열림' : '2주 안 기한 없음') + (rows || '<p class="muted">앞으로 2주 안에 확인된 기한이 없습니다.</p>') + more + (items.length ? chartTable('2주 기한', ['날짜', '항목'], items.map(x => [esc(x.date), chartButton('selDeadline', 'data-k="' + esc(x.key || '') + '" data-title="' + esc(x.title) + '"', x.title)])) : '') + '</div>';
+  }
+  // v1.141: 최근 8주 상신 건수(주 시작 월요일)와 양식별 상위 5개. 다른 화면에 없는 정보다. 자료는 화면을 열 때 한 번 읽어 10분 동안 쓴다(ovLoad).
+  function chartWeekly() {
+    const o = S.ovSub;
+    if (!o) return '';
+    if (o.busy && !o.docs) return chartHead('최근 8주 상신', '읽는 중…') + '<p class="muted"><span class="spin"></span> 최근 8주 상신 문서를 읽고 있습니다.</p></div>';
+    if (!o.docs) return o.err ? chartHead('최근 8주 상신', '읽지 못함') + '<p class="muted">상신 문서를 읽지 못했습니다. 잠시 뒤 다시 열어 보세요.</p></div>' : '';
+    const t0 = new Date(), base = Date.UTC(t0.getFullYear(), t0.getMonth(), t0.getDate()), dow = (new Date(base).getUTCDay() + 6) % 7, thisMon = base - dow * 86400000;
+    const weeks = Array.from({length: 8}, (_, i) => thisMon - (7 - i) * 7 * 86400000), n = weeks.map(() => 0), forms = new Map();
+    for (const d of o.docs) {
+      const m = String(d.date || '').replace(/\D/g, '').match(/^(\d{4})(\d{2})(\d{2})/); if (!m) continue;
+      const at = Date.UTC(+m[1], +m[2] - 1, +m[3]), wi = weeks.findIndex(w => at >= w && at < w + 7 * 86400000);
+      if (wi < 0) continue;
+      n[wi]++; const f = String(d.form || '기타').replace(/\(.*$/, '').trim() || '기타'; forms.set(f, (forms.get(f) || 0) + 1);
+    }
+    const max = Math.max(1, ...n), label = w => { const x = new Date(w); return (x.getUTCMonth() + 1) + '/' + x.getUTCDate(); };
+    const bars = n.map((v, i) => { const h = Math.round(38 * v / max); return '<g><title>' + label(weeks[i]) + ' 주 ' + v + '건</title><rect x="' + (8 + i * 32) + '" y="' + (56 - h) + '" width="24" height="' + h + '" rx="3" fill="' + (i === 7 ? 'var(--accent)' : 'var(--line2)') + '"/><text x="' + (20 + i * 32) + '" y="' + (53 - h) + '" font-size="12" text-anchor="middle" fill="var(--fg)">' + (v || '') + '</text><text x="' + (20 + i * 32) + '" y="72" font-size="12" text-anchor="middle" fill="var(--muted)">' + label(weeks[i]) + '</text></g>'; }).join('');
+    const top = [...forms.entries()].sort((p, q) => q[1] - p[1]).slice(0, 5), fmax = Math.max(1, ...top.map(x => x[1]));
+    const frows = top.map(([k, v]) => '<div class="rp-flow"><span>' + esc(k) + '</span><span class="budget-bar-track" aria-hidden="true"><span class="budget-bar-fill" style="width:' + (100 * v / fmax) + '%"></span></span><b>' + v + '건</b></div>').join('');
+    const total = n.reduce((p, q) => p + q, 0), note = o.partial ? '최근 ' + o.docs.length + '건까지만 읽음' : '합계 ' + total + '건';
+    return chartHead('최근 8주 상신', note + ' · 막대 아래는 주 시작일(월)') + '<svg role="img" aria-label="주별 상신 건수, 자세한 수치는 아래 데이터 표" viewBox="0 0 270 78" width="100%" height="96">' + bars + '</svg>' + (frows ? '<div class="ov-sub">양식별 상위 5</div>' + frows : '') + chartTable('최근 8주 상신', ['주 시작', '건수'], weeks.map((w, i) => [esc(label(w)), esc(n[i])])) + '</div>';
+  }
+  // 화면을 열 때 부른다(views.js). 10분 안에 읽은 자료가 있으면 다시 읽지 않는다. 실패하면 그 화면에서는 다시 시도하지 않는다.
+  async function ovLoad() {
+    if (S.view !== 'overview') return;
+    const o = S.ovSub, owner = currentKey, epoch = S.apEpoch;
+    if (o && (o.busy || o.err || (o.docs && Date.now() - o.at < 600000))) return;
+    S.ovSub = {...(o || {}), busy: true, err: false};
+    renderMain();
+    try {
+      const docs = []; let partial = false;
+      for (let page = 1; page <= 5; page++) {
+        const r = await GW.approvalPage('submitted', page, {days: 56, size: 100});
+        if (owner !== currentKey || epoch !== S.apEpoch) return;
+        docs.push(...r.docs);
+        if (r.docs.length < 100) break;
+        if (page === 5) partial = true;
+      }
+      S.ovSub = {docs, at: Date.now(), partial, busy: false};
+    } catch (err) {
+      if (owner !== currentKey || epoch !== S.apEpoch) return;
+      S.ovSub = {...(S.ovSub || {}), busy: false, err: true};
+    }
+    if (S.view === 'overview') renderMain();
   }
   function chartBudget() {
     const p = S.a.budget.projects.find(x => !x.error && x.rows.length);
@@ -67,9 +110,10 @@
       const label = bad.has(r.date) ? '확인 필요' : result;
       const bg = bad.has(r.date) ? 'var(--hi-soft)' : worked(r) && /정상/.test(r.result) ? 'var(--ok-soft)' : holiday && !worked(r) ? 'var(--soft)' : 'var(--md-soft)';
       const detail = [ymd8(r.date), label, label !== result && result, r.item, r.status].filter(Boolean).join(' · ');
-      return `<button type="button" class="btn sm" data-act="goAttendanceDay" data-v="${esc(r.date)}" aria-label="${esc(detail)}" title="${esc(detail)}" style="grid-area:${Math.floor(i / 7) + 1}/${i % 7 + 1};display:block;height:auto;padding:3px 1px;white-space:normal;overflow-wrap:anywhere;background:${bg}"><b>${Number(r.date.slice(6))}</b><br>${esc(label)}</button>`;
+      return `<button type="button" class="btn sm" data-act="goAttendanceDay" data-v="${esc(r.date)}" aria-label="${esc(detail)}" title="${esc(detail)}" style="grid-area:${Math.floor(i / 7) + 1}/${i % 7 + 1};${typeof today === 'function' && today().replace(/-/g, '') === r.date ? 'outline:2px solid var(--accent);outline-offset:-2px;' : ''}display:block;height:auto;padding:3px 1px;white-space:normal;overflow-wrap:anywhere;background:${bg}"><b>${Number(r.date.slice(6))}</b><br>${esc(label)}</button>`;
     }).join('');
-    return `${chartHead(`${month.slice(0,4)}년 ${month.slice(4)}월 근태`,`날짜를 누르면 상세`)}<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:8px">${cells}</div>${chartTable('조회된 근태', ['날짜', '결과'], allDays.map(r => [chartButton('goAttendanceDay', `data-v="${esc(r.date)}"`, ymd8(r.date)), esc(r.result || '확인 불가')]))}</div>`;
+    const wd = '<div aria-hidden="true" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:3px;font-size:12px;text-align:center;color:var(--muted)">' + ['일', '월', '화', '수', '목', '금', '토'].map((x, i) => '<span' + (i === 0 || i === 6 ? ' style="opacity:.7"' : '') + '>' + x + '</span>').join('') + '</div>';
+    return `${chartHead(`${month.slice(0,4)}년 ${month.slice(4)}월 근태`,`날짜를 누르면 상세`)}${wd}<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:8px">${cells}</div>${chartTable('조회된 근태', ['날짜', '결과'], allDays.map(r => [chartButton('goAttendanceDay', `data-v="${esc(r.date)}"`, ymd8(r.date)), esc(r.result || '확인 불가')]))}</div>`;
   }
   function chartTrend() {
     const h = S.history.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date)).slice().sort((a,b) => a.date.localeCompare(b.date)).slice(-14);

@@ -350,7 +350,7 @@ export function recommendRouting(doc, history = [], {target = 'toDept', limit = 
 
 // v1.9.0: 저장된 주간 초안의 기간(머리줄 '□ 주간 업무 실적 (11.1. ~ 11.8.)')과 지난 날수. 끝난 지 7일이 넘으면 stale.
 export function weeklyDraftPeriod(text, now = new Date()) {
-  const m = String(text || '').match(/주간 업무 실적 \((\d{1,2})\.(\d{1,2})\.\s*~\s*(\d{1,2})\.(\d{1,2})\.\)/);
+  const m = String(text || '').match(/(?:주간|월간|기간) 업무 실적 \((\d{1,2})\.(\d{1,2})\.\s*~\s*(\d{1,2})\.(\d{1,2})\.\)/);
   if (!m) return null;
   const k = new Date(now.getTime() + 9 * 3600000), y = k.getUTCFullYear(), t0 = Date.UTC(y, k.getUTCMonth(), k.getUTCDate());
   let end = Date.UTC(y, +m[3] - 1, +m[4]); if (end > t0) end = Date.UTC(y - 1, +m[3] - 1, +m[4]);
@@ -382,7 +382,10 @@ export function weeklyReport({submitted = [], receipts = [], me = '', from = '',
   const personal = submitted.filter(d => isPersonal(d));
   const done = work.filter(d => /완료|종결/.test(d.status) || d.statusCode === '008');
   const going = work.filter(d => !done.includes(d));
-  const lines = [`□ 주간 업무 실적 (${md(from)} ~ ${md(to)})${me ? ` — ${me}` : ''}`, ''];
+  // 7일 이내는 주간, 25일 이상은 월간, 그 사이는 기간 업무 실적(v1.141). 저장된 옛 초안의 '주간' 머리도 weeklyDraftPeriod 가 그대로 읽는다.
+  const spanDays = from && to ? Math.round((Date.UTC(+to.slice(0, 4), +to.slice(4, 6) - 1, +to.slice(6, 8)) - Date.UTC(+from.slice(0, 4), +from.slice(4, 6) - 1, +from.slice(6, 8))) / 86400000) + 1 : 7;
+  const kindWord = spanDays <= 7 ? '주간' : spanDays >= 25 ? '월간' : '기간';
+  const lines = [`□ ${kindWord} 업무 실적 (${md(from)} ~ ${md(to)})${me ? ` — ${me}` : ''}`, ''];
   lines.push(`○ 기안·보고 ${work.length}건 (결재완료 ${done.length}, 진행 ${going.length})`);
   const grouped = new Map();
   const projOf = t => { const m = String(t || '').replace(/\s+/g, '').match(/[『「]([^』」]{2,40})[』」]/); return m ? m[1].replace(/[‘’'"]/g, '') : ''; };
