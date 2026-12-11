@@ -17,9 +17,20 @@
       const docs = new Map([...l.docs, ...(S.apMore[tab] || [])].map(d => [d.docId, d]));
       for (const d of r.docs) if (!docs.has(d.docId)) docs.set(d.docId, d);
       const first = new Set(l.docs.map(d => d.docId));
+      const before = (S.apMore[tab] || []).length;
       S.apMore[tab] = [...docs.values()].filter(d => !first.has(d.docId)); S.apPages[tab] = page;
-    } catch (err) { if (owner === currentKey && epoch === S.apEpoch) toast(err.message); }
+      if (S.apMore[tab].length === before) S.apFail = {...S.apFail, [tab]: 'end'}; // 새 문서가 하나도 없으면 더 이상 자동으로 이어 불러오지 않는다(총건수와 안 맞는 경우 무한 반복 방지)
+    } catch (err) { if (owner === currentKey && epoch === S.apEpoch) { S.apFail = {...S.apFail, [tab]: true}; toast(err.message); } } // 실패하면 자동 이어불러오기를 멈추고 [더 보기] 단추로 다시 시도한다
     finally { if (owner === currentKey && epoch === S.apEpoch) { S.apBusy[tab] = false; renderMain(); } }
+  }
+  // v1.134: 목록 끝(#apMoreEnd[data-auto])이 보이면 다음 쪽을 자동으로 불러온다. 화면을 다시 그릴 때마다 새로 걸고, 실패한 탭은 걸지 않는다(무한 재시도 방지).
+  let apWatch = null;
+  function apMoreWatch() {
+    if (apWatch) { apWatch.disconnect(); apWatch = null; }
+    const end = S.view === 'approval' ? $('#apMoreEnd[data-auto]') : null;
+    if (!end || typeof IntersectionObserver !== 'function') return;
+    apWatch = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting) && !S.apBusy[S.apTab] && !(S.apFail || {})[S.apTab]) loadApprovalMore(); }, {root: $('#main'), rootMargin: '0px 0px 360px 0px'});
+    apWatch.observe(end);
   }
   // v1.111: 결재 상태를 색만이 아니라 모양(아이콘)과 글자로도 구분하는 칩. 괄호 안 이름은 그룹웨어가 붙인 값을 그대로 보인다.
   const AP_ST_ICON = {going: 'clock', done: 'check', rejected: 'x', draft: 'doc'};
@@ -27,12 +38,18 @@
     const k = R.AP_STATUS_KINDS.includes(info.kind) ? info.kind : 'wait';
     return `<span class="ap-chip ap-c-${k}">${AP_ST_ICON[k] ? ic(AP_ST_ICON[k]) : ''}${esc(info.label)}</span>${info.who ? `<span class="ap-who muted">${esc(info.who)}</span>` : ''}`;
   }
-  function apStatusStrip(sum, pick, partial) {
+  // 위젯 왼쪽 탭에 이미 건수가 보이는 메뉴는 빼고, 그 밖 그룹웨어 메뉴(임시보관·반려/회수 등) 건수만 작은 칩으로 보인다. 0건은 숨긴다.
+  const AP_MENU_IN_TABS = new Set(['상신문서', '열람문서', '대기문서', '내접수문서', '부서대기문서', '배부대기문서', '발송대기문서']);
+  function apMenuChips(counts) {
+    const items = (counts || []).filter(c => c && c.count > 0 && !AP_MENU_IN_TABS.has(c.name) && !/^\d+$/.test(String(c.name)));
+    return items.length ? `<span class="ap-mc" role="group" aria-label="그룹웨어 메뉴별 건수">${items.map(c => `<span title="${esc('그룹웨어 ' + c.name + ' ' + c.count + '건')}">${esc(String(c.name).replace(/문서$/, ''))} <b>${c.count}</b></span>`).join('')}</span>` : '';
+  }
+  function apStatusStrip(sum, pick, partial, extra = '') {
     const total = sum.total || 1;
     const seg = R.AP_STATUS_KINDS.filter(k => sum.count[k]).map(k => `<i class="ap-c-${k}" style="flex:${sum.count[k]} 1 0" title="${R.AP_STATUS_NAME[k]} ${sum.count[k]}건"></i>`).join('') + (sum.count.other ? `<i class="ap-c-wait" style="flex:${sum.count.other} 1 0"></i>` : '');
     const label = R.AP_STATUS_KINDS.filter(k => sum.count[k]).map(k => `${R.AP_STATUS_NAME[k]} ${sum.count[k]}건`).join(', ');
     const btn = (k, n, c) => `<button role="tab" aria-selected="${pick === k}" class="${pick === k ? 'on' : ''}" data-act="apStatus" data-v="${k}">${k !== 'all' && AP_ST_ICON[k] ? `<span class="ap-dot ap-c-${k}"></span>` : ''}${n}<span class="c">${c}</span></button>`;
-    return `<div class="ap-sum"><div class="ap-bar" role="img" aria-label="${esc('불러온 ' + sum.total + '건 중 ' + label)}">${seg}</div><div class="seg" role="tablist" aria-label="결재 상태로 거르기">${btn('all', '전체', sum.total)}${R.AP_STATUS_KINDS.filter(k => sum.count[k]).map(k => btn(k, R.AP_STATUS_NAME[k], sum.count[k])).join('')}</div>${partial ? '<span class="muted ap-part">불러온 문서 기준 · 더 보기로 늘리면 건수도 늘어납니다</span>' : ''}</div>`;
+    return `<div class="ap-sum"><div class="ap-bar" role="img" aria-label="${esc('불러온 ' + sum.total + '건 중 ' + label)}">${seg}</div><div class="seg" role="tablist" aria-label="결재 상태로 거르기">${btn('all', '전체', sum.total)}${R.AP_STATUS_KINDS.filter(k => sum.count[k]).map(k => btn(k, R.AP_STATUS_NAME[k], sum.count[k])).join('')}</div>${partial ? '<span class="muted ap-part">불러온 문서 기준 · 스크롤하면 이어서 불러옵니다</span>' : ''}${extra}</div>`;
   }
   function vApproval() {
     const lists = S.a.approval.lists, counts = S.a.approval.counts;
@@ -76,12 +93,11 @@
     const note = roleMine === false ? `<div class="box" style="margin:0 0 12px">이 목록은 설정상 <b>참고</b>(부서 담당자가 처리)로 분류되어 그룹웨어 처리·확인 목록에는 나오지 않습니다. 내 업무라면 <a class="btn sm" data-act="view" data-v="settings">설정에서 바꾸기</a></div>` : '';
     const tabGroup = (label, items) => `<div class="tg"><b>${label}</b><div class="seg" role="tablist" aria-label="${label}">${items.map(([k, n]) => { const c = lists[k]; const cnt = c && !c.error ? c.total ?? c.docs.length : '?', hot = k === 'myReceipt' && Number(cnt) > 0; return `<button role="tab" aria-selected="${S.apTab === k}" class="${[S.apTab === k ? 'on' : '', hot ? 'hot' : ''].filter(Boolean).join(' ')}" data-act="apTab" data-v="${k}"${hot ? ` title="${esc('내 접수 대기 ' + cnt + '건')}"` : ''}>${n}<span class="c">${cnt}</span></button>`; }).join('')}</div></div>`;
     return `${pgh('결재·메일', '', `${l ? `<button class="btn sm" data-act="openUrl" data-url="${esc(l.url)}" data-title="그룹웨어 결재 목록">${ic('ext')}그룹웨어 목록</button>` : ''}${docs.length && isWorkflow && roleMine !== false ? `<button class="btn sm primary" data-act="focusList">${ic('play')}이 목록 하나씩 처리</button>` : ''}`)}
-<div class="bar">${tabGroup('상신·열람 내역', history)}${tabGroup('처리 대기', workflow)}</div>
-${stSum && stSum.multi ? apStatusStrip(stSum, stPick, allDocs.length < total) : ''}
+<div class="ap-head"><div class="bar">${tabGroup('상신·열람 내역', history)}${tabGroup('처리 대기', workflow)}</div>
+${stSum && stSum.multi ? apStatusStrip(stSum, stPick, allDocs.length < total, apMenuChips(counts)) : apMenuChips(counts) ? `<div class="ap-sum">${apMenuChips(counts)}</div>` : ''}</div>
 ${note}
 ${!l || l.error ? `<div class="box errb" role="status">${esc(l?.message || '이 결재 목록을 읽지 못했습니다.')} <button class="btn sm" data-act="refresh">다시 시도</button></div>` : docs.length ? `<table class="apt"><tr><th>제목</th><th class="ap-from">보낸 곳·기안</th><th class="ap-st">상태</th>${withRec ? `<th class="ap-rec" title="최근 180일 동안 제목 주제가 비슷한 문서가 어디로 갔는지 센 값">비슷한 문서 배부처</th>` : ''}<th>${AP_DATES[S.apTab] || '문서 일자'}</th><th>열기</th></tr>${rows}</table>` : `<div class="list"><div class="empty"><b>${esc((tabs.find(t => t[0] === S.apTab) || [])[1] || '')} ${allDocs.length && stPick !== 'all' ? `불러온 목록에 ${esc(R.AP_STATUS_NAME[stPick])} 문서가 없습니다` : total ? '문서를 아직 표시하지 못했습니다' : '조회 범위에 문서가 없습니다'}</b>${isWorkflow && otherQueueUnknown ? '<p>다른 처리 목록 중 일부를 확인할 수 없습니다.</p>' : ''}</div></div>`}
-${l && !l.error && allDocs.length < total ? `<div class="acts"><button class="btn" data-act="apMore" ${S.apBusy[S.apTab] ? 'disabled' : ''}>${S.apBusy[S.apTab] ? '읽는 중…' : '더 보기'} (${allDocs.length}/${total})</button></div>` : ''}
-<details style="margin-top:18px"><summary class="muted" style="cursor:pointer">그룹웨어 메뉴별 건수</summary><table style="margin-top:8px"><tr><th>메뉴</th><th class="num">건수</th></tr>${counts.map(c => `<tr><td>${esc(c.name)}</td><td class="num">${c.count}</td></tr>`).join('')}</table></details>`;
+${l && !l.error && allDocs.length < total ? (S.apFail || {})[S.apTab] === 'end' ? `<div class="acts ap-end muted" id="apMoreEnd">더 불러올 문서가 없습니다 · ${allDocs.length}/${total}건</div>` : (S.apFail || {})[S.apTab] ? `<div class="acts ap-end" id="apMoreEnd"><button class="btn" data-act="apMore">다시 불러오기 (${allDocs.length}/${total})</button></div>` : `<div class="acts ap-end muted" id="apMoreEnd" data-auto="1" role="status">${S.apBusy[S.apTab] ? '<span class="spin"></span> 이어서 읽는 중… ' : '아래로 내리면 이어서 불러옵니다 · '}${allDocs.length}/${total}건</div>` : ''}`;
   }
 
   // ----- 메일 -----

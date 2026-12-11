@@ -84,7 +84,7 @@
   HOME_ACTS.boardMoveTo = (el, v, e) => { closeOverlay(); dropTo(el.dataset.k, v); };
   HOME_ACTS.apTab = (el, v, e) => { S.apTab = v; S.apTabPinned = true; renderMain(); };
   HOME_ACTS.apStatus = (el, v, e) => { S.apStatus = {...S.apStatus, [S.apTab]: v === 'all' ? '' : v}; renderMain(); };
-  HOME_ACTS.apMore = async (el, v, e) => { await loadApprovalMore(); };
+  HOME_ACTS.apMore = async (el, v, e) => { S.apFail = {...S.apFail, [S.apTab]: false}; await loadApprovalMore(); };
   HOME_ACTS.selDoc = (el, v, e) => { HOME_ACTS.apOpen(el, v, e); };
   HOME_ACTS.reloadRouting = async (el, v, e) => { toast('배부·접수 이력을 읽는 중…'); await loadRouting(true); render(); };
   HOME_ACTS.mailFilter = (el, v, e) => { S.mailFilter = v; S.mailFilterAuto = false; renderMain(); };

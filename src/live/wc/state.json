@@ -16,6 +16,9 @@
     "apBusy": {
       "owner": "work"
     },
+    "apFail": {
+      "owner": "work"
+    },
     "apEpoch": {
       "owner": "core"
     },
