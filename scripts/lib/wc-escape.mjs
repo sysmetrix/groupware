@@ -21,10 +21,9 @@ export const ESCAPING_HELPERS = {
   'budget/expense.js': ['expField', 'cp'], // expField 는 val·ph 를 esc() 한다(label 은 고정 문구만 넘긴다), cp 는 둘 다 esc()
   'todo/editor.js': ['todoMemoLinksHtml'], // 주소·라벨·설명을 모두 esc() 한다(주소는 같은 출처만 통과)
   'todo/todo-views.js': ['todoMemoLinksHtml'], // editor.js 의 같은 도우미(메모 글은 esc() 거친 값만 낸다)
-  'policy/youth.js': ['kv'], // 인증 프로그램·시설 상세의 kv(항목, 값)는 둘 다 esc() 한다
   'home/home-view.js': ['row'], // key·text 를 esc() 한다(v·tone·act 는 화면 코드가 만든 값만 넘긴다)
   'policy/modes.js': ['polPin', 'polFacLinks'], // polPin 은 kind·src·name·date·url 을 모두 esc() 한다(근거 담기 단추의 data-* 값)
-  'policy/youth.js': ['polPin', 'polFacLinks', 'polFacDetail'],
+  'policy/youth.js': ['polPin', 'polFacLinks', 'polFacDetail', 'polCertDetail', 'kv'], // kv(항목, 값)는 둘 다 esc() 한다
   'policy/dash.js': ['polPin'], // polPin 은 값을 모두 esc() 한다(v1.122 대시보드의 새 자료 줄)
   'policy/board.js': ['polPin', 'polPre'], // polPin 은 값을 모두 esc(), polPre 는 이름·날짜·주소·설명을 모두 esc() 한다(주소는 파서가 https 호스트만 남긴 값) // modes.js 의 같은 도우미
   'policy/policy.js': ['polPin'], // modes.js 의 같은 도우미
