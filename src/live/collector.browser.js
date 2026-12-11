@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.139.1';
+  const VERSION = '1.140.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -1261,14 +1261,49 @@
     return {from, to, dist: dist.filter(r => r.toDept), dept: dept.filter(r => r.toEmp), fetchedAt: new Date().toISOString()};
   }
 
-  // Next pages of an approval list (더 보기).
-  async function approvalPage(kind, page = 2, {days = 92, size = 30, query = ''} = {}) {
+  // 결재 목록 상세검색: 그룹웨어 화면(상신문서·부서문서함)의 조회 조건과 같은 서버 매개변수다(2026-12-11 실화면에서 확인).
+  // 검색은 서버가 거르고 한 쪽(기본 30건)씩만 받으므로 목록이 수천 건이어도 빠르다. 화면에서 온 글자는 제어문자를 빼고 80자로 자른 뒤에만 싣는다.
+  const AP_SEARCH_FIELDS = {
+    submitted: {query: ['sAll'], title: ['diTitle', 'c_dititle'], docNo: ['riDocNum', 'docNum'], form: ['sTiName', 'tiname', 'tiName'], sender: ['riSender', 'orgdept']},
+    departmentDocs: {query: ['sAll'], title: ['diTitle', 'c_dititle'], docNo: ['riDocNum', 'docNum'], form: ['sTiName', 'tiname', 'tiName'], sender: ['riSender', 'orgdept'], drafter: ['sDrafter', 'sDrafterUser', 'draftUserName'], owner: ['sOwner'], last: ['searchLastEmp'], sendDocNo: ['riSendDocNum']},
+  };
+  const AP_SEARCH_STATUS = {going: 'stateApproval', hold: 'stateHold', done: 'stateApprovalEnd', deleted: 'stateDelete'};
+  const AP_SEARCH_FLAG = {
+    submitted: {make: {sDocFlag: '000'}, recv: {sDocFlag: '001'}},
+    departmentDocs: {inner: {sDocFlag: '000', riKind: '000'}, send: {sDocFlag: '000', riKind: "'001', '004', '005', '006', '007'"}, recv: {sDocFlag: '001'}},
+  };
+  function approvalSearchBody(kind, {query = '', filters = null} = {}) {
+    const out = {}, def = AP_SEARCH_FIELDS[kind];
+    if (!def) return out;
+    const clean = v => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const src = {query, ...(filters && typeof filters === 'object' ? filters : {})};
+    for (const [k, params] of Object.entries(def)) { const v = clean(src[k]); if (v) for (const p of params) out[p] = v; }
+    if (kind === 'submitted' && AP_SEARCH_STATUS[src.status]) out.selectStatus = AP_SEARCH_STATUS[src.status];
+    const fl = (AP_SEARCH_FLAG[kind] || {})[src.flag];
+    if (fl) Object.assign(out, fl);
+    return out;
+  }
+  // 직접 고른 기간(YYYY-MM-DD). 최대 3년(1095일), 시작이 끝보다 뒤면 오류.
+  function approvalSearchRange(from, to, days, now) {
+    const re = /^(\d{4})-(\d{2})-(\d{2})$/, a = re.exec(String(from || '')), b = re.exec(String(to || ''));
+    if (!a && !b) return {from: ymd(addDays(now, -days)), to: ymd(now)};
+    const toDate = m => { const t = Date.UTC(+m[1], +m[2] - 1, +m[3]), d = new Date(t); return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? t : NaN; };
+    const f = a ? toDate(a) : NaN, t = b ? toDate(b) : NaN, today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const lo = Number.isFinite(f) ? f : today - days * 86400000, hi = Number.isFinite(t) ? Math.min(t, today) : today;
+    if (lo > hi) throw new GwError('BAD_QUERY', '기간의 시작일이 끝날보다 뒤입니다.');
+    if ((hi - lo) / 86400000 > 1095) throw new GwError('BAD_QUERY', '검색 기간은 최대 3년입니다.');
+    const s = t => new Date(t).toISOString().slice(0, 10).replace(/-/g, '');
+    return {from: s(lo), to: s(hi)};
+  }
+
+  // Next pages of an approval list (더 보기). query·filters·from·to 는 상신문서·부서문서함 검색용.
+  async function approvalPage(kind, page = 2, {days = 92, size = 30, query = '', filters = null, from: fromIn = '', to: toIn = ''} = {}) {
     const def = APPROVAL_LISTS.find(d => d.key === kind);
     if (!def) throw new GwError('BAD_QUERY', `알 수 없는 목록: ${kind}`);
     const ctx = context();
     const now = new Date();
-    const from = ymd(addDays(now, -days)), to = ymd(now);
-    const body = {...approvalBase(ctx, from, to, size), page: String(page), nMenuID: def.menu, pageCode: def.page, periodPicker: def.period, sortField: def.period, topSort: def.period, ...(def.extra || {}), ...(kind === 'departmentDocs' && query ? {sAll: query} : {})};
+    const {from, to} = approvalSearchRange(fromIn, toIn, days, now);
+    const body = {...approvalBase(ctx, from, to, size), page: String(page), nMenuID: def.menu, pageCode: def.page, periodPicker: def.period, sortField: def.period, topSort: def.period, ...(def.extra || {}), ...approvalSearchBody(kind, {query, filters})};
     const raw = await call(def.api, body);
     const {list, total} = firstList(raw);
     // Only an explicit, valid totalCount and an actual list establish completeness.

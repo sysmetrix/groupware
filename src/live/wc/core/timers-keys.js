@@ -98,6 +98,7 @@
       if (t.id === 'notificationsQuery') { e.preventDefault(); notificationsSearch(); return; }
       if (t.id === 'urgentAdd') { e.preventDefault(); urgentWordAdd(); return; }
       if ((t.id === 'polAgeFrom' || t.id === 'polAgeTo') && typeof HOME_ACTS.polAgeApply === 'function') { e.preventDefault(); HOME_ACTS.polAgeApply(); return; } // 정책 동향 인구 연령 직접 지정: Enter로 적용
+      if (t.classList && t.classList.contains('apf-in') && typeof apFGo === 'function') { e.preventDefault(); apFGo(); return; } // 결재 목록 상세검색 칸: Enter로 조회
       if (t.id === 'polCustom' && e.key === 'Enter' && typeof HOME_ACTS.polCustomApply === 'function') { e.preventDefault(); HOME_ACTS.polCustomApply(t, '', e); return; } // 정책 동향 직접 입력칸: Enter로 찾기
       if (t.id === 'peopleQuery') { e.preventDefault(); PEOPLE.query = t.value; peopleSearch(); return; }
       if (t.id === 'bq') { e.preventDefault(); S.budget.q = t.value; budgetQuery(); return; }
