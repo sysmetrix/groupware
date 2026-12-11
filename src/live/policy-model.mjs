@@ -1267,7 +1267,7 @@ export const POLICY_LINKS = {
 // 활용신청이 안 된 키는 "등록되지 않은 서비스키"(403)가 돌아와 화면에 신청 방법이 보인다. style: 'std' 표준데이터(시도·시군구 조건 있음), 'hp' 건강증진센터(조건 없음, 받아서 주소로 거름).
 export const POLICY_LIVE = {
   localChild: {name: '지역아동센터', unit: '곳', ds: '15129438', api: 'https://api.data.go.kr/openapi/tn_pubr_public_local_child_center_api', page: 'https://www.data.go.kr/data/15129438/openapi.do', style: 'std', org: '보건복지부·지방자치단체'},
-  disabProg: {name: '장애인복지관 운영 프로그램', unit: '개', ds: '15155700', api: 'https://api.data.go.kr/openapi/tn_pubr_public_disabled_welfare_center_program_api', page: 'https://www.data.go.kr/data/15155700/openapi.do', style: 'std', org: '보건복지부·지방자치단체'},
+  disabProg: {name: '장애인복지관 운영 프로그램', unit: '개', ds: '15155700', api: 'https://api.data.go.kr/openapi/tn_pubr_public_disabled_welfare_center_program_api', page: 'https://www.data.go.kr/data/15155700/openapi.do', style: 'std', org: '보건복지부·지방자치단체', cover: '자료를 올린 일부 지방자치단체(2026-12 기준 경기도는 이천시 등)만 들어 있어, 없는 지역은 "자료 없음"이 아니라 아직 올리지 않은 것일 수 있습니다.'},
   hpCenter: {name: '건강증진센터(정신건강복지센터 등)', unit: '곳', ds: '15021137', api: 'https://api.data.go.kr/openapi/tn_pubr_public_hp_cnter_api', page: 'https://www.data.go.kr/data/15021137/openapi.do', style: 'hp', org: '보건복지부·지방자치단체'},
 };
 const polFd = (label, intro, links, live = []) => ({label, intro, links, live});
@@ -1311,15 +1311,16 @@ const polFdItems = body => {
   const raw = Array.isArray(it) ? it : it && Array.isArray(it.item) ? it.item : it && it.item ? [it.item] : it && typeof it === 'object' && Object.keys(it).length ? [it] : [];
   return raw.filter(x => x && typeof x === 'object');
 };
-/** 현장 공공데이터 응답 → {ok, total, rows, msg}. 응답이 약속된 모양이 아니면 읽지 못했다고 하고, 짐작한 값을 만들지 않는다. */
+/** 현장 공공데이터 응답 → {ok, total, rows, msg}. 실제 응답(2026-12-12 확인)은 {header, body:{items:{item:[…]}, totalCount}} 모양이고 항목명은 camelCase(cntrNm)다(문서는 대문자 CNTR_NM). 둘 다 읽는다.
+ *  응답이 약속된 모양이 아니면 읽지 못했다고 하고, 짐작한 값을 만들지 않는다. */
 export function policyFieldParse(json, srcId) {
   const src = POLICY_LIVE[srcId];
   const need = "이 자료의 활용신청이 필요합니다(공공데이터포털 '활용신청', 자동 승인).";
   if (!src) return {ok: false, total: 0, rows: [], msg: '알 수 없는 자료입니다.'};
   const e = json && json.OpenAPI_ServiceResponse && json.OpenAPI_ServiceResponse.cmmMsgHeader;
   if (e) return {ok: false, total: 0, rows: [], msg: /NOT_REGISTERED|ACCESS_DENIED|등록되지/i.test(JSON.stringify(e)) ? need : polFdClip(e.returnAuthMsg || e.errMsg, 80) || '자료를 읽지 못했습니다.'};
-  const r = json && json.response;
-  if (!r || typeof r !== 'object' || !r.header) return {ok: false, total: 0, rows: [], msg: '자료를 읽지 못했습니다(응답 모양이 달랐습니다).'};
+  const r = json && typeof json === 'object' ? (json.response && typeof json.response === 'object' ? json.response : json) : null;
+  if (!r || !r.header || typeof r.header !== 'object') return {ok: false, total: 0, rows: [], msg: '자료를 읽지 못했습니다(응답 모양이 달랐습니다).'};
   const code = String(r.header.resultCode == null ? '' : r.header.resultCode);
   if (code === '03') return {ok: true, total: 0, rows: [], msg: ''};
   if (code !== '00' && code !== '0') return {ok: false, total: 0, rows: [], msg: /SERVICE_KEY|NOT_REGISTERED|ACCESS_DENIED|등록되지/i.test(JSON.stringify(r.header)) ? need : polFdClip(r.header.resultMsg, 80) || '자료를 읽지 못했습니다.'};
@@ -1327,20 +1328,23 @@ export function policyFieldParse(json, srcId) {
   const rows = polFdItems(body).slice(0, 1500).map(x => polFdRow(x, srcId)).filter(Boolean);
   return {ok: true, total, rows, msg: ''};
 }
+// 같은 칸을 camelCase(실제)와 대문자 밑줄(문서) 두 이름으로 찾는다.
+const polFdGet = (x, ...names) => { for (const n of names) { if (x[n] != null && x[n] !== '') return x[n]; const u = n.replace(/[A-Z]/g, c => '_' + c).toUpperCase(); if (x[u] != null && x[u] !== '') return x[u]; } return ''; };
 function polFdRow(x, srcId) {
+  const g = (...n) => polFdGet(x, ...n);
   if (srcId === 'localChild') {
-    const name = polFdClip(x.CNTR_NM, 40); if (!name) return null;
-    return {name, type: polFdClip(x.OPER_INST_TYPE, 12), ctpv: polFdClip(x.CTPV_NM, 12), sgg: polFdClip(x.SGG_NM, 14), addr: polFdClip(x.LCTN_ROAD_NM || x.LCTN_LOTNO_ADDR, 70), tel: polFdClip(x.TELNO, 20), cap: polFdNum(x.PSCP_CNT), now: polFdNum(x.NOW_NOPE), staff: polFdNum(x.TNOEMP), date: polFdDate(x.DATA_CRTR_YMD), lat: polFdNum(x.LAT), lon: polFdNum(x.LOT), note: ''};
+    const name = polFdClip(g('cntrNm'), 40); if (!name) return null;
+    return {name, type: polFdClip(g('operInstType'), 12), ctpv: polFdClip(g('ctpvNm'), 12), sgg: polFdClip(g('sggNm'), 14), addr: polFdClip(g('lctnRoadNm') || g('lctnLotnoAddr'), 70), tel: polFdClip(g('telno'), 20), cap: polFdNum(g('pscpCnt')), now: polFdNum(g('nowNope')), staff: polFdNum(g('tnoemp')), date: polFdDate(g('dataCrtrYmd')), lat: polFdNum(g('lat')), lon: polFdNum(g('lot')), note: ''};
   }
   if (srcId === 'disabProg') {
-    const name = polFdClip(x.PRGRM_NM, 50); if (!name) return null;
-    const amt = polFdNum(x.UTZTN_AMT);
-    return {name, type: polFdClip(x.WLFC_NM, 30), ctpv: polFdClip(x.CTPV_NM, 12), sgg: polFdClip(x.SGG_NM, 14), addr: polFdClip(x.LCTN_ROAD_NM_ADDR || x.LCTN_LOTNO_ADDR, 70), tel: polFdClip(x.TELNO, 20), cap: null, now: null, staff: null, date: polFdDate(x.DATA_CRTR_YMD), lat: polFdNum(x.LAT), lon: polFdNum(x.LOT), note: [polFdClip(x.UTZTN_TRGT_NM, 20), polFdClip(x.UTZTN_TRGT_DTL_CND_NM, 24), amt === null ? '' : amt === 0 ? '무료' : amt.toLocaleString('ko-KR') + '원'].filter(Boolean).join(' · ')};
+    const name = polFdClip(g('prgrmNm'), 50); if (!name) return null;
+    const amt = polFdNum(g('utztnAmt')), time = g('utztnBgngTm') && g('utztnEndTm') ? polFdClip(g('utztnBgngTm'), 5) + '~' + polFdClip(g('utztnEndTm'), 5) : '';
+    return {name, type: polFdClip(g('wlfcNm'), 30), ctpv: polFdClip(g('ctpvNm'), 12), sgg: polFdClip(g('sggNm'), 14), addr: polFdClip(g('lctnRoadNmAddr') || g('lctnLotnoAddr'), 70), tel: polFdClip(g('telno'), 20), cap: null, now: null, staff: null, date: polFdDate(g('dataCrtrYmd')), lat: polFdNum(g('lat')), lon: polFdNum(g('lot')), note: [polFdClip(g('utztnTrgtNm'), 20), polFdClip(g('utztnTrgtDtlCndNm'), 24), polFdClip(g('utztnDtlCn'), 20), time, amt === null ? '' : amt === 0 ? '무료' : amt.toLocaleString('ko-KR') + '원'].filter(Boolean).join(' · ')};
   }
   if (srcId === 'hpCenter') {
-    const name = polFdClip(x.hpCnterNm, 40); if (!name) return null;
-    const addr = polFdClip(x.rdnmadr || x.lnmadr, 70), parts = addr.split(' ');
-    return {name, type: polFdClip(x.hpCnterSe, 14), ctpv: parts[0] || '', sgg: parts[1] || '', addr, tel: polFdClip(x.operPhoneNumber || x.phoneNumber, 20), cap: null, now: null, staff: null, date: polFdDate(x.referenceDate), lat: polFdNum(x.latitude), lon: polFdNum(x.longitude), note: [polFdClip(x.hpCnterJob, 60), x.operOpenHhmm && x.operColseHhmm ? polFdClip(x.operOpenHhmm, 5) + '~' + polFdClip(x.operColseHhmm, 5) : ''].filter(Boolean).join(' · ')};
+    const name = polFdClip(g('hpCnterNm'), 40); if (!name) return null;
+    const addr = polFdClip(g('rdnmadr') || g('lnmadr'), 70), parts = addr.split(' ');
+    return {name, type: polFdClip(g('hpCnterSe'), 14), ctpv: parts[0] || '', sgg: parts[1] || '', addr, tel: polFdClip(g('operPhoneNumber') || g('phoneNumber'), 20), cap: null, now: null, staff: null, date: polFdDate(g('referenceDate')), lat: polFdNum(g('latitude')), lon: polFdNum(g('longitude')), note: [polFdClip(g('hpCnterJob'), 60), g('operOpenHhmm') && g('operColseHhmm') ? polFdClip(g('operOpenHhmm'), 5) + '~' + polFdClip(g('operColseHhmm'), 5) : ''].filter(Boolean).join(' · ')};
   }
   return null;
 }

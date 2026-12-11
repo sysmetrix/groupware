@@ -41,7 +41,7 @@
     if (!c) return head + (p.busy ? `<div class="list">${'<div class="sk row"></div>'.repeat(3)}</div>` : note(`<b>아직 받지 않았습니다</b><div class="acts" style="justify-content:center"><button class="btn sm" data-act="polRefresh">받기</button></div>`));
     const all = R.policyFieldView(c.rows, p.region), rows = polFilterRows(all, 'field');
     if (all.length && !rows.length) return head + polNoMatch();
-    if (!rows.length) return head + note(`<b>${esc(polFieldRegionLabel(p))}에는 자료가 없습니다</b>${p.region === 'bucheon' ? '경기도 전체로 바꿔 보세요.' : ''}`);
+    if (!rows.length) return head + note(`<b>${esc(polFieldRegionLabel(p))}에는 자료가 없습니다</b>${src.cover ? esc(src.cover) + ' ' : ''}${p.region === 'bucheon' ? '경기도 전체로 바꿔 보세요.' : ''}`);
     const wide = p.region === 'gyeonggi', shown = rows.slice(0, p.more);
     const li = shown.map(r => {
       const sub = [r.note, r.cap !== null && r.cap !== undefined ? `정원 ${polNum(r.cap)}명${r.now !== null && r.now !== undefined ? ` · 현원 ${polNum(r.now)}명` : ''}` : '', r.staff !== null && r.staff !== undefined ? `종사자 ${polNum(r.staff)}명` : '', wide ? r.sgg : '', r.addr, R.policyTelText(r.tel)].filter(Boolean).join(' · ');
