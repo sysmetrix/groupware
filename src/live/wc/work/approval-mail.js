@@ -4,27 +4,114 @@
   const AP_VERB = {myReceipt: '접수하기', distWaiting: '배부하기', deptWaiting: '접수하기', pending: '결재하기', sendWaiting: '발송하기', viewing: '열람하기', submitted: '열기', departmentDocs: '열기'};
   const AP_STATUS = {myReceipt: '접수 전', distWaiting: '배부 전', deptWaiting: '접수 전'};
   const AP_DATES = {pending: '작성일', sendWaiting: '작성일', submitted: '작성일', departmentDocs: '작성일'};
-  // v1.137: 찾기. 부서문서함(수천 건)은 그룹웨어에 물어보고(서버 검색), 나머지는 불러온 목록 안에서 거른다.
+  // v1.139: 기안 찾기. 상신문서·부서문서함은 그룹웨어 화면의 조회 조건(기간·제목·문서번호·양식·발송처·결재상태 등)을 서버에 그대로 넘겨 찾는다.
+  // 서버가 거르고 한 쪽(30건)씩만 받으므로 수천 건이어도 빠르고, 아래로 내리면 이어서 불러온다. 같은 조건은 5분 동안 다시 묻지 않는다.
+  // 나머지 목록(대기·열람 등)은 불러온 문서 안에서 거른다.
+  const AP_SERVER = ['submitted', 'departmentDocs'];
+  const AP_SPAN = 1095, AP_CACHE_MS = 300000;
+  const AP_FIELDS = {
+    submitted: [['title', '제목'], ['docNo', '문서번호'], ['form', '문서양식'], ['sender', '발송처']],
+    departmentDocs: [['title', '제목'], ['docNo', '문서번호'], ['sendDocNo', '발신문서번호'], ['form', '문서양식'], ['drafter', '기안자'], ['owner', '담당자'], ['last', '최종결재자'], ['sender', '발송처']],
+  };
+  const AP_STATE_OPTS = [['', '전체'], ['going', '결재중'], ['hold', '결재보류'], ['done', '결재완료'], ['deleted', '삭제']];
+  const AP_FLAG_OPTS = {submitted: [['', '모든문서'], ['make', '생산문서'], ['recv', '접수문서']], departmentDocs: [['', '모든문서'], ['inner', '내부문서'], ['send', '발송문서'], ['recv', '접수문서']]};
+  const apCache = new Map();
   const apQueryOf = tab => String((S.apQ || {})[tab] || '').trim();
-  const apList = tab => { const s = tab === 'departmentDocs' && apQueryOf(tab) ? (S.apSrch || {})[tab] : null; return s || S.a?.approval?.lists?.[tab]; };
+  const apIsoDay = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const apDefRange = () => { const n = new Date(); return {from: apIsoDay(new Date(n.getFullYear(), n.getMonth(), n.getDate() - AP_SPAN)), to: apIsoDay(n)}; };
+  // 지금 걸린 조건(빈 값은 뺀 것). 기간은 기본값(최근 3년)과 같으면 조건으로 세지 않는다.
+  function apConds(tab) {
+    const f = (S.apF || {})[tab] || {}, out = {};
+    for (const [k] of (AP_FIELDS[tab] || [])) if (String(f[k] || '').trim()) out[k] = String(f[k]).trim();
+    if (f.status) out.status = f.status;
+    if (f.flag) out.flag = f.flag;
+    const d = apDefRange();
+    if (f.from && f.from > d.from) out.from = f.from;
+    if (f.to && f.to < d.to) out.to = f.to;
+    return out;
+  }
+  const apActive = tab => AP_SERVER.includes(tab) && !!(apQueryOf(tab) || Object.keys(apConds(tab)).length);
+  const apList = tab => (apActive(tab) && (S.apSrch || {})[tab]) || S.a?.approval?.lists?.[tab];
   const apMatch = (d, q) => { const w = q.toLowerCase().split(/\s+/).filter(Boolean), hay = [d.title, d.docNo, d.drafter, d.drafterDept, d.sender, d.form, d.approver].join(' ').toLowerCase(); return w.every(x => hay.includes(x)); };
-  async function apSearch(text) {
-    const tab = S.apTab, q = String(text || '').trim().slice(0, 100), owner = currentKey, epoch = S.apEpoch;
-    S.apQ = {...S.apQ, [tab]: q}; S.apMore[tab] = []; S.apPages[tab] = 1; S.apFail = {...S.apFail, [tab]: false};
-    if (tab !== 'departmentDocs') { renderMain(); return; }
-    if (!q) { const s = {...S.apSrch}; delete s[tab]; S.apSrch = s; renderMain(); return; }
-    const base = S.a?.approval?.lists?.[tab] || {};
-    S.apSrch = {...S.apSrch, [tab]: {label: base.label || '부서문서함', url: base.url || '', query: q, docs: [], total: null, loading: true}};
+  const apOpts = tab => { const c = apConds(tab), {from, to, ...filters} = c; return {query: apQueryOf(tab), filters, from: from || '', to: to || '', days: AP_SPAN}; };
+  // 조건 요약 글자(결과 줄에 보인다)
+  function apCondText(tab) {
+    const c = apConds(tab), q = apQueryOf(tab), out = [];
+    if (q) out.push('키워드 “' + q + '”');
+    if (c.from || c.to) out.push('기간 ' + (c.from || apDefRange().from) + ' ~ ' + (c.to || apDefRange().to));
+    for (const [k, n] of (AP_FIELDS[tab] || [])) if (c[k]) out.push(n + ' “' + c[k] + '”');
+    if (c.status) out.push((AP_STATE_OPTS.find(o => o[0] === c.status) || [])[1] || '');
+    if (c.flag) out.push(((AP_FLAG_OPTS[tab] || []).find(o => o[0] === c.flag) || [])[1] || '');
+    return out.filter(Boolean).join(' · ');
+  }
+  // 조건이 바뀌었을 때 서버에 묻는다. 조건이 모두 비었으면 원래 목록으로 돌아간다.
+  async function apRun(tab) {
+    const owner = currentKey, epoch = S.apEpoch;
+    S.apMore[tab] = []; S.apPages[tab] = 1; S.apFail = {...S.apFail, [tab]: false};
+    if (!apActive(tab)) { const s = {...S.apSrch}; delete s[tab]; S.apSrch = s; renderMain(); return; }
+    const opts = apOpts(tab), key = tab + '|' + JSON.stringify(opts), hit = apCache.get(key), base = S.a?.approval?.lists?.[tab] || {};
+    if (hit && Date.now() - hit.at < AP_CACHE_MS) { S.apSrch = {...S.apSrch, [tab]: {...hit.res, key, opts}}; renderMain(); return; }
+    S.apSrch = {...S.apSrch, [tab]: {label: base.label || '', url: base.url || '', key, opts, docs: [], total: null, loading: true}};
     renderMain();
+    const mine = () => owner === currentKey && epoch === S.apEpoch && (S.apSrch[tab] || {}).key === key;
     try {
-      const r = await GW.approvalPage(tab, 1, {query: q, days: 1095});
-      if (owner !== currentKey || epoch !== S.apEpoch || apQueryOf(tab) !== q) return;
-      S.apSrch = {...S.apSrch, [tab]: {...S.apSrch[tab], docs: r.docs, total: r.total ?? r.docs.length, loading: false}};
+      const r = await GW.approvalPage(tab, 1, opts);
+      if (!mine()) return;
+      const res = {label: base.label || '', url: base.url || '', docs: r.docs, total: r.total ?? r.docs.length, from: r.from, to: r.to};
+      apCache.set(key, {at: Date.now(), res}); if (apCache.size > 16) apCache.delete(apCache.keys().next().value);
+      S.apSrch = {...S.apSrch, [tab]: {...res, key, opts}};
     } catch (err) {
-      if (owner !== currentKey || epoch !== S.apEpoch || apQueryOf(tab) !== q) return;
-      S.apSrch = {...S.apSrch, [tab]: {...S.apSrch[tab], docs: [], total: 0, loading: false, error: 'SEARCH', message: err.message}};
+      if (!mine()) return;
+      S.apSrch = {...S.apSrch, [tab]: {label: base.label || '', url: base.url || '', key, opts, docs: [], total: 0, error: 'SEARCH', message: err.message || '검색하지 못했습니다.'}};
     }
     renderMain();
+  }
+  // 위쪽 한 줄 검색 칸(키워드). 상신문서·부서문서함은 서버 검색, 그 밖은 불러온 목록 안에서 거른다.
+  async function apSearch(text) {
+    const tab = S.apTab, q = String(text || '').trim().slice(0, 100);
+    S.apQ = {...S.apQ, [tab]: q};
+    if (!AP_SERVER.includes(tab)) { S.apMore[tab] = []; S.apPages[tab] = 1; renderMain(); return; }
+    await apRun(tab);
+  }
+  // 상세검색 칸: 입력한 값을 초안(S.apFD)에 읽어 둔다. 화면을 다시 그리기 전에 부르면 쓰던 글자가 사라지지 않는다.
+  function apFRead() {
+    const tab = S.apTab; if (!S.apFOpen || !AP_SERVER.includes(tab)) return;
+    const d = {...((S.apFD || {})[tab] || {})};
+    for (const [k] of AP_FIELDS[tab]) { const el = $('#apf_' + k); if (el) d[k] = el.value.trim().slice(0, 80); }
+    const fr = $('#apfFrom'), to = $('#apfTo'); if (fr) d.from = fr.value; if (to) d.to = to.value;
+    S.apFD = {...S.apFD, [tab]: d};
+  }
+  function apFToggle() {
+    const tab = S.apTab; if (!AP_SERVER.includes(tab)) return;
+    if (S.apFOpen) apFRead(); else S.apFD = {...S.apFD, [tab]: {...((S.apF || {})[tab] || {})}};
+    S.apFOpen = !S.apFOpen; renderMain();
+    if (S.apFOpen) $('#apf_title')?.focus();
+  }
+  function apFSeg(k, v) { apFRead(); const tab = S.apTab; S.apFD = {...S.apFD, [tab]: {...((S.apFD || {})[tab] || {}), [k]: v}}; renderMain(); }
+  async function apFGo() {
+    const tab = S.apTab; if (!AP_SERVER.includes(tab)) return;
+    apFRead();
+    const d = {...((S.apFD || {})[tab] || {})};
+    if (d.from && d.to && d.from > d.to) { toast('기간의 시작일이 끝날보다 뒤입니다.'); return; }
+    S.apF = {...S.apF, [tab]: d}; S.apFOpen = false;
+    await apRun(tab);
+  }
+  async function apFReset() {
+    const tab = S.apTab;
+    S.apF = {...S.apF, [tab]: {}}; S.apFD = {...S.apFD, [tab]: {}}; S.apQ = {...S.apQ, [tab]: ''}; S.apFOpen = false;
+    await apRun(tab);
+  }
+  // 상세검색 칸 그리기(상신문서·부서문서함)
+  function apFPanel(tab) {
+    const d = (S.apFD || {})[tab] || {}, def = apDefRange(), segs = (k, opts) => '<div class="seg" role="radiogroup" aria-label="' + (k === 'status' ? '결재상태' : '문서 구분') + '">' + opts.map(([v, n]) => '<button type="button" role="radio" aria-checked="' + ((d[k] || '') === v) + '" class="' + ((d[k] || '') === v ? 'on' : '') + '" data-act="apFSeg" data-k="' + k + '" data-v="' + v + '">' + n + '</button>').join('') + '</div>';
+    const field = ([k, n]) => '<label class="apf-f"><span>' + n + '</span><input class="inp apf-in" id="apf_' + k + '" type="text" maxlength="80" autocomplete="off" value="' + esc(d[k] || '') + '"></label>';
+    const lo = apIsoDay(new Date(Date.now() - AP_SPAN * 86400000)), hi = def.to;
+    return '<div class="apf box" id="apFPanel" role="search" aria-label="기안 상세검색">'
+      + '<div class="apf-row"><span class="apf-l">기간</span>' + dateField('apfFrom', d.from || def.from, '검색 시작일', {min: lo, max: hi, maxOf: 'apfTo'}) + '<span class="muted">~</span>' + dateField('apfTo', d.to || def.to, '검색 종료일', {min: lo, max: hi, minOf: 'apfFrom'}) + '<span class="muted apf-note">최대 3년</span></div>'
+      + '<div class="apf-grid">' + AP_FIELDS[tab].map(field).join('') + '</div>'
+      + (tab === 'submitted' ? '<div class="apf-row"><span class="apf-l">결재상태</span>' + segs('status', AP_STATE_OPTS) + '</div>' : '')
+      + '<div class="apf-row"><span class="apf-l">문서 구분</span>' + segs('flag', AP_FLAG_OPTS[tab]) + '</div>'
+      + '<div class="acts"><button type="button" class="btn primary" data-act="apFGo">' + ic('search') + '조회</button><button type="button" class="btn" data-act="apFReset">조건 지우기</button><button type="button" class="btn" data-act="apFToggle">닫기</button><span class="muted">Enter로도 조회합니다</span></div></div>';
   }
   const approvalDate = value => String(value || '').replace(/^(\d{4})[-./]?(\d{2})[-./]?(\d{2})(?:[ T].*|\d{4,6})?$/, '$1-$2-$3') || '–';
   async function loadApprovalMore() {
@@ -34,7 +121,7 @@
     const page = (S.apPages[tab] || 1) + 1;
     S.apBusy[tab] = true; renderMain();
     try {
-      const r = await GW.approvalPage(tab, page, l.query ? {query: l.query, days: 1095} : undefined);
+      const r = await GW.approvalPage(tab, page, l.opts);
       if (owner !== currentKey || epoch !== S.apEpoch || apList(tab) !== l) return;
       const docs = new Map([...l.docs, ...(S.apMore[tab] || [])].map(d => [d.docId, d]));
       for (const d of r.docs) if (!docs.has(d.docId)) docs.set(d.docId, d);
@@ -85,7 +172,7 @@
     const btn = (k, n, c, cls) => `<button role="tab" aria-selected="${pick === k}" class="${pick === k ? 'on' : ''}" data-act="apStatus" data-v="${k}">${cls ? `<span class="ap-dot ap-c-${cls}"></span>` : ''}${n}<span class="c">${c}</span></button>`;
     return `<div class="ap-sum"><div class="ap-bar" role="img" aria-label="${esc('불러온 ' + docs.length + '건 중 ' + kinds.map(([k, n]) => n + ' ' + count[k] + '건').join(', '))}">${seg}</div><div class="seg" role="tablist" aria-label="문서 구분으로 거르기">${btn('all', '전체', docs.length)}${kinds.map(([k, n, c]) => btn(k, n, count[k], c)).join('')}</div>${partial ? '<span class="muted ap-part">불러온 문서 기준 · 스크롤하면 이어서 불러옵니다</span>' : ''}${extra}</div>`;
   }
-  const srchPeriod = (l, searching) => searching ? '최근 3년 안에서 찾음' : l && l.from && l.to ? `조회 기간 ${approvalDate(l.from)} ~ ${approvalDate(l.to)}` : '';
+  const srchPeriod = l => l && l.from && l.to ? `조회 기간 ${approvalDate(l.from)} ~ ${approvalDate(l.to)}` : '';
   function vApproval() {
     const lists = S.a.approval.lists, counts = S.a.approval.counts;
     const workflow = [['pending', '결재 대기'], ['myReceipt', '내 접수 대기'], ['deptWaiting', '부서 접수 대기'], ['distWaiting', '배부 대기'], ['sendWaiting', '발송 대기']];
@@ -100,8 +187,8 @@
       // 처리할 문서가 하나도 없다고 확인됐을 때만 내 상신문서로 연다(못 읽은 목록이 있으면 대기 탭에 남아 오류를 보여 준다)
       else if (workflow.every(([k]) => !lists[k] || (!lists[k].error && !lists[k].docs.length))) S.apTab = 'submitted';
     }
-    const isDept = S.apTab === 'departmentDocs', q = apQueryOf(S.apTab);
-    const l = isDept && q ? apList(S.apTab) : lists[S.apTab];
+    const isDept = S.apTab === 'departmentDocs', q = apQueryOf(S.apTab), serverTab = AP_SERVER.includes(S.apTab), searching = apActive(S.apTab);
+    const l = apList(S.apTab);
     const more = S.apMore[S.apTab] || [];
     const allDocs = l && !l.error ? [...l.docs, ...more] : [];
     // v1.111: 상태가 둘 이상 섞인 목록(내 상신문서 등)은 결재중·결재완료·반려 건수를 막대와 거르기 단추로 보인다. 접수·배부 대기 목록은 단계 글자 그대로 둔다.
@@ -111,7 +198,7 @@
     const flagSum = isDept && allDocs.some(d => apFlagOf(d) === 'recv') && allDocs.some(d => apFlagOf(d) === 'prod');
     const flagPick = isDept && flagSum && ['prod', 'recv'].includes((S.apStatus || {})[S.apTab]) ? S.apStatus[S.apTab] : 'all';
     let docs = isDept ? (flagPick === 'all' ? allDocs : allDocs.filter(d => apFlagOf(d) === flagPick)) : stPick === 'all' ? allDocs : allDocs.filter(d => R.approvalStatus(d).kind === stPick);
-    if (q && !isDept) docs = docs.filter(d => apMatch(d, q));
+    if (q && !serverTab) docs = docs.filter(d => apMatch(d, q));
     const otherQueueUnknown = workflow.some(([k]) => !lists[k] || lists[k].error);
     const withRec = ['distWaiting', 'deptWaiting'].includes(S.apTab);
     const hist = S.routing ? (S.apTab === 'distWaiting' ? S.routing.dist : S.routing.dept) : [];
@@ -132,13 +219,19 @@
     const note = roleMine === false ? `<div class="box" style="margin:0 0 12px">이 목록은 설정상 <b>참고</b>(부서 담당자가 처리)로 분류되어 그룹웨어 처리·확인 목록에는 나오지 않습니다. 내 업무라면 <a class="btn sm" data-act="view" data-v="settings">설정에서 바꾸기</a></div>` : '';
     const tabGroup = (label, items) => `<div class="tg"><b>${label}</b><div class="seg" role="tablist" aria-label="${label}">${items.map(([k, n]) => { const c = lists[k]; const cnt = c && !c.error ? c.total ?? c.docs.length : '?', hot = k === 'myReceipt' && Number(cnt) > 0; return `<button role="tab" aria-selected="${S.apTab === k}" class="${[S.apTab === k ? 'on' : '', hot ? 'hot' : ''].filter(Boolean).join(' ')}" data-act="apTab" data-v="${k}"${hot ? ` title="${esc('내 접수 대기 ' + cnt + '건')}"` : ''}>${n}<span class="c">${cnt}</span></button>`; }).join('')}</div></div>`;
     // 건수는 조회 기간 안의 값이다(기본 최근 92일). 기간을 밝혀 두어 부서문서함 같은 큰 목록의 총건수를 전체로 오해하지 않게 한다.
-    const period = srchPeriod(l, isDept && q);
-    return `${pgh('결재·메일', period, `<label class="ap-q"><input class="inp" id="apQuery" aria-label="문서 찾기" type="search" value="${esc(q)}" maxlength="100" autocomplete="off" placeholder="${isDept ? '부서문서함 전체에서 찾기 (제목·문서번호, Enter)' : '불러온 문서에서 찾기 (제목·번호·기안자)'}"></label>${l ? `<button class="btn sm" data-act="openUrl" data-url="${esc(l.url)}" data-title="그룹웨어 결재 목록">${ic('ext')}그룹웨어 목록</button>` : ''}${docs.length && isWorkflow && roleMine !== false ? `<button class="btn sm primary" data-act="focusList">${ic('play')}이 목록 하나씩 처리</button>` : ''}`)}
+    const period = srchPeriod(l);
+    const condN = Object.keys(apConds(S.apTab)).length;
+    const searchTools = `<label class="ap-q"><input class="inp" id="apQuery" aria-label="문서 찾기" type="search" value="${esc(q)}" maxlength="100" autocomplete="off" placeholder="${serverTab ? '키워드로 찾기 (제목·내용, Enter)' : '불러온 문서에서 찾기 (제목·번호·기안자)'}"></label>${serverTab ? `<button class="btn sm ${S.apFOpen || condN ? 'on' : ''}" data-act="apFToggle" aria-expanded="${!!S.apFOpen}" aria-controls="apFPanel">${ic('search')}상세검색${condN ? ` <span class="c">${condN}</span>` : ''}</button>` : ''}`;
+    const found = l && l.loading ? '찾는 중…' : `${(serverTab ? (l && l.total != null ? l.total : docs.length) : docs.length)}건`;
+    const qNote = searching || (q && !serverTab) ? `<div class="muted ap-qnote" role="status"><span class="ap-qc">${serverTab ? esc(apCondText(S.apTab)) + ' · 그룹웨어 ' + (isDept ? '부서문서함' : '상신문서') + ' 전체에서' : '“' + esc(q) + '” 불러온 문서 중'}</span> <b>${found}</b>${serverTab ? '<button class="btn sm" data-act="apFToggle">조건 바꾸기</button><button class="btn sm" data-act="apFReset">검색 지우기</button>' : '<button class="btn sm" data-act="apQClear">검색 지우기</button>'}</div>` : '';
+    const emptyMsg = searching || q ? '검색 결과가 없습니다' : allDocs.length && !isDept && stPick !== 'all' ? `불러온 목록에 ${esc(R.AP_STATUS_NAME[stPick])} 문서가 없습니다` : allDocs.length && isDept && flagPick !== 'all' ? '불러온 목록에 이 구분의 문서가 없습니다' : total ? '문서를 아직 표시하지 못했습니다' : '조회 범위에 문서가 없습니다';
+    return `${pgh('결재·메일', period, `${searchTools}${l && l.url ? `<button class="btn sm" data-act="openUrl" data-url="${esc(l.url)}" data-title="그룹웨어 결재 목록">${ic('ext')}그룹웨어 목록</button>` : ''}${docs.length && isWorkflow && roleMine !== false ? `<button class="btn sm primary" data-act="focusList">${ic('play')}이 목록 하나씩 처리</button>` : ''}`)}
 <div class="ap-head"><div class="bar">${tabGroup('상신·열람 내역', history)}${tabGroup('처리 대기', workflow)}</div>
 ${isDept && flagSum ? apFlagStrip(allDocs, flagPick, allDocs.length < total, apMenuChips(counts)) : stSum && stSum.multi && !isDept ? apStatusStrip(stSum, stPick, allDocs.length < total, apMenuChips(counts)) : apMenuChips(counts) ? `<div class="ap-sum">${apMenuChips(counts)}</div>` : ''}</div>
+${serverTab && S.apFOpen ? apFPanel(S.apTab) : ''}
 ${note}
-${q ? `<div class="muted ap-qnote" role="status">“${esc(q)}” ${isDept ? '부서문서함 전체에서' : '불러온 문서 중'} ${l && l.loading ? '찾는 중…' : (isDept ? (l && l.total != null ? l.total : docs.length) : docs.length) + '건'} <button class="btn sm" data-act="apQClear">검색 지우기</button></div>` : ''}
-${l && l.loading ? '<div class="list"><div class="empty" role="status"><span class="spin"></span> 부서문서함에서 찾는 중…</div></div>' : !l || l.error ? `<div class="box errb" role="status">${esc(l?.message || '이 결재 목록을 읽지 못했습니다.')} <button class="btn sm" data-act="refresh">다시 시도</button></div>` : docs.length ? `<table class="apt"><tr><th>제목</th><th class="ap-from">보낸 곳·기안</th><th class="ap-st">상태</th>${withRec ? `<th class="ap-rec" title="최근 180일 동안 제목 주제가 비슷한 문서가 어디로 갔는지 센 값">비슷한 문서 배부처</th>` : ''}<th>${AP_DATES[S.apTab] || '문서 일자'}</th><th>열기</th></tr>${rows}</table>` : `<div class="list"><div class="empty"><b>${esc((tabs.find(t => t[0] === S.apTab) || [])[1] || '')} ${q ? '검색 결과가 없습니다' : allDocs.length && !isDept && stPick !== 'all' ? `불러온 목록에 ${esc(R.AP_STATUS_NAME[stPick])} 문서가 없습니다` : allDocs.length && isDept && flagPick !== 'all' ? '불러온 목록에 이 구분의 문서가 없습니다' : total ? '문서를 아직 표시하지 못했습니다' : '조회 범위에 문서가 없습니다'}</b>${isWorkflow && otherQueueUnknown ? '<p>다른 처리 목록 중 일부를 확인할 수 없습니다.</p>' : ''}</div></div>`}
+${qNote}
+${l && l.loading ? `<div class="list"><div class="empty" role="status"><span class="spin"></span> ${isDept ? '부서문서함' : '상신문서'}에서 찾는 중…</div></div>` : !l || l.error ? `<div class="box errb" role="status">${esc(l?.message || '이 결재 목록을 읽지 못했습니다.')} <button class="btn sm" data-act="${searching ? 'apFToggle' : 'refresh'}">${searching ? '조건 바꾸기' : '다시 시도'}</button></div>` : docs.length ? `<table class="apt"><tr><th>제목</th><th class="ap-from">보낸 곳·기안</th><th class="ap-st">상태</th>${withRec ? `<th class="ap-rec" title="최근 180일 동안 제목 주제가 비슷한 문서가 어디로 갔는지 센 값">비슷한 문서 배부처</th>` : ''}<th>${AP_DATES[S.apTab] || '문서 일자'}</th><th>열기</th></tr>${rows}</table>` : `<div class="list"><div class="empty"><b>${esc((tabs.find(t => t[0] === S.apTab) || [])[1] || '')} ${emptyMsg}</b>${isWorkflow && otherQueueUnknown ? '<p>다른 처리 목록 중 일부를 확인할 수 없습니다.</p>' : ''}</div></div>`}
 ${l && !l.error && allDocs.length < total ? (S.apFail || {})[S.apTab] === 'end' ? `<div class="acts ap-end muted" id="apMoreEnd">더 불러올 문서가 없습니다 · ${allDocs.length}/${total}건</div>` : (S.apFail || {})[S.apTab] ? `<div class="acts ap-end" id="apMoreEnd"><button class="btn" data-act="apMore">다시 불러오기 (${allDocs.length}/${total})</button></div>` : `<div class="acts ap-end muted" id="apMoreEnd" data-auto="1" role="status">${S.apBusy[S.apTab] ? '<span class="spin"></span> 이어서 읽는 중… ' : '아래로 내리면 이어서 불러옵니다 · '}${allDocs.length}/${total}건</div>` : ''}`;
   }
 
@@ -238,4 +331,4 @@ ${snapshot.unread == null && !rows.length ? '' : listHtml}
     finally { if (valid()) { st.busy = false; if (S.view === 'mail') renderMain(); } }
   }
   // 다른 영역이 결재함 탭을 고를 때 쓰는 창구(R2: S.apTab 은 결재·메일 영역만 바꾼다). 고른 탭은 빈 목록이어도 유지한다.
-  function approvalSetTab(tab) { S.apTab = tab; S.apTabPinned = true; }
+  function approvalSetTab(tab) { S.apTab = tab; S.apTabPinned = true; S.apFOpen = false; }

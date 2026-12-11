@@ -72,7 +72,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1896KB(v1.137.0, 2026-12-11, 1892KB에서 상향: 사용자 지적 '부서문서함도 내 문서함과 같이, 미흡한 부분도 개선' - 부서문서함 상태·기안자·문서 구분 막대와 결재 목록 찾기(서버 검색 포함)가 약 +1.5KB로 예산을 약 1.4KB 넘었고, 올린 뒤 여유는 약 2.6KB).
 // 1900KB(v1.138.0, 2026-12-11, 1892KB에서 상향: 사용자 지적 '지역 인구가 대상별로 적합하게 바뀌지 않고 일률적' - 주제(대상)마다 나이·성별 무리와 근거(policy-model.mjs), 무리 고르기·여성 칸(pop.js·policy.js)으로 약 +5KB, 올린 뒤 여유는 약 3KB).
 // 1905KB(v1.139.0, 2026-12-11): 위 두 작업(부서문서함 +1.5KB, 대상별 인구 +5KB)을 함께 합친 값이라 1900KB를 넘어 올림.
-export const MAX_SHIPPED_BUNDLE_BYTES = 1905 * 1024;
+// 1909KB(v1.140.0, 2026-12-11, 1905KB에서 상향: 사용자 지적 '그룹웨어에는 기안 검색이 있는데 비서에는 없다' - 상신문서·부서문서함 상세검색(기간·제목·문서번호·양식·발송처·결재상태·기안자 등, 서버 조회·5분 캐시)과 수집기 검색 조건 변환이 약 +5KB로 예산을 약 2.5KB 넘었고, 올린 뒤 여유는 약 1.5KB).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1909 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";

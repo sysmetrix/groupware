@@ -3047,3 +3047,13 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .ap-q{flex:0 0 260px}.wc .ap-q .inp{width:100%;height:32px}.wc .pgh .tools:has(>.ap-q){flex-wrap:nowrap;align-items:center}
 .wc .ap-mcl{align-self:center;padding-right:2px;color:var(--muted)}
 .wc .ap-qnote{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:13px}
+/* v1.139 기안 상세검색 칸 */
+.wc .apf{display:grid;gap:12px;margin:0 0 14px;padding:14px 16px}
+.wc .apf-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.wc .apf-l{min-width:56px;font-size:13px;font-weight:700;color:var(--muted)}
+.wc .apf-note{font-size:12px}
+.wc .apf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px}
+.wc .apf-f{display:grid;gap:3px;font-size:13px;color:var(--muted)}
+.wc .apf-f .inp{width:100%;height:34px}
+.wc .btn.on{border-color:var(--accent);color:var(--accent)}
+.wc .ap-qc{color:var(--fg)}

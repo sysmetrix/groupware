@@ -35,9 +35,9 @@ function setup() {
     GW: {links: {compose: () => ''}}, ic: () => '', esc: x => String(x ?? '').replaceAll('"', '&quot;'),
     today: () => day, isHidden: () => false, isSnoozed: () => false, todoMd: String,
     todoNavDue: () => todo.tdWrapUp(TD.list, new Date(day+'T03:00:00Z')).filter(t => !t.readonly),
-    pgh: (title, sub, tools) => '<h1>' + title + '</h1>' + (sub || '') + (tools || ''),
+    $: () => null, dateField: (id, v) => '<i data-date="' + id + '">' + v + '</i>', pgh: (title, sub, tools) => '<h1>' + title + '</h1>' + (sub || '') + (tools || ''),
   };
-  vm.runInNewContext(source + '\nthis.view = {vToday, todayQueue, queueRows, batchBar, homeData, homeTopHtml, vApproval, vMail, todoTimelineHtml, apSearch};', c);
+  vm.runInNewContext(source + '\nthis.view = {vToday, todayQueue, queueRows, batchBar, homeData, homeTopHtml, vApproval, vMail, todoTimelineHtml, apSearch, apFToggle, apFSeg, apFGo, apFReset, apConds};', c);
   return {...c.view, S, TD, lists, ctx: c};
 }
 
@@ -174,7 +174,7 @@ test('approval v1.137: department box looks like my submitted list, and has sear
   assert.match(html, /부천시장\/청년청소년과 → 박하나/, '접수문서는 보낸 곳 → 담당');
   assert.match(html, /ap-chip ap-c-done.*결재완료/s);
   assert.match(html, /aria-label="문서 구분으로 거르기".+생산문서<span class="c">1<\/span>.+접수문서<span class="c">1<\/span>/s, '생산·접수 막대와 거르기');
-  assert.match(html, /<th>작성일<\/th>/); assert.match(html, /id="apQuery"[^>]*placeholder="부서문서함 전체에서/);
+  assert.match(html, /<th>작성일<\/th>/); assert.match(html, /id="apQuery"[^>]*placeholder="키워드로 찾기/); assert.match(html, /data-act="apFToggle"[^>]*aria-expanded="false"/);
   c.S.apStatus = {departmentDocs: 'recv'};
   html = c.vApproval(); assert.match(html, /접수 2/); assert.doesNotMatch(html, /생산 1<\/div>/);
   c.S.apStatus = {};
@@ -183,15 +183,50 @@ test('approval v1.137: department box looks like my submitted list, and has sear
   Object.assign(c.ctx, {currentKey: 'u', renderMain() {}, toast() {}});
   c.ctx.GW.approvalPage = async (kind, page, opt) => { calls.push([kind, page, opt]); return {docs: [prod('9')], total: 1}; };
   await c.apSearch('건강검진');
-  assert.equal(JSON.stringify(calls[0]), JSON.stringify(['departmentDocs', 1, {query: '건강검진', days: 1095}]));
-  html = c.vApproval(); assert.match(html, /“건강검진” 부서문서함 전체에서 1건/); assert.match(html, /생산 9/); assert.doesNotMatch(html, /생산 1</);
-  assert.match(html, /data-act="apQClear"/);
-  await c.apSearch(''); html = c.vApproval(); assert.match(html, /생산 1/); assert.doesNotMatch(html, /apQClear/);
+  assert.equal(JSON.stringify(calls[0]), JSON.stringify(['departmentDocs', 1, {query: '건강검진', filters: {}, from: '', to: '', days: 1095}]));
+  html = c.vApproval(); assert.match(html, /키워드 “건강검진” · 그룹웨어 부서문서함 전체에서.*<b>1건<\/b>/s); assert.match(html, /생산 9/); assert.doesNotMatch(html, /생산 1</);
+  assert.match(html, /data-act="apFReset">검색 지우기/);
+  await c.apSearch(''); html = c.vApproval(); assert.match(html, /생산 1/); assert.doesNotMatch(html, /apFReset/);
   // 다른 탭은 불러온 문서 안에서 거른다(서버 호출 없음)
-  c.S.apTab = 'submitted'; c.lists.submitted = {docs: [{...doc('1'), title: '휴가 신청'}, {...doc('2'), title: '출장 보고'}], total: 2};
+  c.S.apTab = 'viewing'; c.lists.viewing = {docs: [{...doc('1'), title: '휴가 신청'}, {...doc('2'), title: '출장 보고'}], total: 2};
   calls.length = 0; await c.apSearch('출장');
   html = c.vApproval(); assert.match(html, /출장 보고/); assert.doesNotMatch(html, /휴가 신청/); assert.equal(calls.length, 0);
   await c.apSearch('없는말'); assert.match(c.vApproval(), /검색 결과가 없습니다/);
+});
+
+test('approval v1.139: detail search panel for submitted/department docs', async () => {
+  const c = setup();
+  Object.assign(c.ctx, {currentKey: 'u', renderMain() {}, toast() {}});
+  c.S.apTab = 'submitted'; c.S.apTabPinned = true; c.S.apPages = {}; c.S.apEpoch = 0; c.S.apFail = {}; c.S.apQ = {}; c.S.apF = {}; c.S.apFD = {}; c.S.apSrch = {};
+  c.lists.submitted = {docs: [{...doc('1'), status: '결재중(팀장)'}], total: 1, label: '내 상신문서', url: ''};
+  let html = c.vApproval();
+  assert.match(html, /data-act="apFToggle"[^>]*aria-expanded="false"/); assert.doesNotMatch(html, /id="apFPanel"/);
+  const calls = [];
+  c.ctx.GW.approvalPage = async (kind, page, opt) => { calls.push([kind, page, opt]); return {docs: [{...doc('7'), title: '지급 결의', status: '결재완료(팀장)'}], total: 26, from: '20260101', to: '20261211'}; };
+  // 열기: 상세검색 칸이 보이고 탭에 맞는 칸만 있다
+  c.apFToggle(); html = c.vApproval();
+  assert.match(html, /id="apFPanel"/); assert.match(html, /id="apf_title"/); assert.match(html, /id="apf_sender"/); assert.doesNotMatch(html, /id="apf_drafter"/, '상신문서에는 기안자 칸이 없다');
+  assert.match(html, /data-date="apfFrom"/); assert.match(html, /aria-label="결재상태".+결재중.+결재보류.+결재완료.+삭제/s); assert.match(html, /모든문서.+생산문서.+접수문서/s);
+  // 결재상태 고르기는 서버를 부르지 않고 초안만 바꾼다
+  c.apFSeg('status', 'done'); assert.equal(calls.length, 0); assert.match(c.vApproval(), /aria-checked="true" class="on" data-act="apFSeg" data-k="status" data-v="done"/);
+  c.S.apFD.submitted.title = '결의'; c.S.apFD.submitted.from = '2026-01-01';
+  await c.apFGo();
+  assert.equal(calls.length, 1);
+  assert.equal(JSON.stringify(calls[0]), JSON.stringify(['submitted', 1, {query: '', filters: {title: '결의', status: 'done'}, from: '2026-01-01', to: '', days: 1095}]));
+  assert.equal(c.S.apFOpen, false, '조회하면 칸은 접히고 조건 요약이 나온다');
+  html = c.vApproval();
+  assert.match(html, /기간 2026-01-01 ~ \d{4}-\d{2}-\d{2} · 제목 “결의” · 결재완료 · 그룹웨어 상신문서 전체에서.*<b>26건<\/b>/s);
+  assert.match(html, /지급 결의/); assert.doesNotMatch(html, /문서 &quot;가&quot;/); assert.match(html, /조건 바꾸기/); assert.match(html, /<span class="c">3<\/span>/, '조건 개수 표시(기간·제목·상태)');
+  // 같은 조건을 다시 돌리면 5분 안에는 서버를 다시 부르지 않는다
+  await c.apSearch(''); await c.apFGo(); assert.equal(calls.length, 1, '캐시');
+  // 이어불러오기도 같은 조건을 쓴다
+  c.ctx.loadApprovalMore && await c.ctx.loadApprovalMore();
+  // 초기화
+  await c.apFReset(); html = c.vApproval(); assert.doesNotMatch(html, /그룹웨어 상신문서 전체에서/); assert.match(html, /문서 &quot;가&quot;/);
+  // 기간이 거꾸로면 막는다
+  c.apFToggle(); c.S.apFD.submitted.from = '2026-05-01'; c.S.apFD.submitted.to = '2026-02-01'; calls.length = 0;
+  const toasts = []; c.ctx.toast = m => toasts.push(m);
+  await c.apFGo(); assert.equal(calls.length, 0); assert.match(toasts[0] || '', /시작일이 끝날보다 뒤/);
 });
 
 test('recent Mail scope and one-step ad filtering preserve partial results', () => {
