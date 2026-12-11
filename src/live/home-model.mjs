@@ -70,6 +70,21 @@ const hmoHm = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n 
  * 하루 띠: 근무 시간대(기본 08~19시)를 한 줄로 놓았을 때 일정 칸·점심·지금 바늘이 놓일 위치(%)를 계산한다.
  * 시간이 정해진 일정만 칸이 되고, 종일 일정은 이름만 따로 돌려준다. 띠 밖(이른 아침·밤)의 일정은 개수만 센다.
  */
+// v1.147 하루 띠가 보일 시간 범위: 시작은 근무 시작(기본 8시), 끝은 '늦어도 22시'다. 예전에는 근무 종료(18시)에서 한 시간을 더한 19시까지라
+// 퇴근 뒤 일정이 있어도 띠 밖 일정 'N건'으로만 보였다. 이 화면을 보고 있다면 아직 퇴근 전이라 보고, 저녁 일정(최대 22시)과 시간외근무·그 뒤의 일정은 24시까지 늘려 모두 칸으로 보인다.
+//  items 는 그날의 시간 일정({from,to}), workEndMin 은 근무 종료(또는 시간외 끝) 분, minEndH 는 최소 끝 시각(기본 22). 반환 {startH, endH}.
+export function homeRailHours(items = [], {startMin = 480, workEndMin = 1080, minEndH = 22, nowMin = -1} = {}) {
+  let end = Math.max(Number(minEndH) || 22, Math.ceil((Number(workEndMin) || 0) / 60) + 1);
+  for (const it of (Array.isArray(items) ? items : []).filter(Boolean)) {
+    if (it.allDay) continue;
+    const f = hmoMin(it.from);
+    if (f === null) continue;
+    const t0 = hmoMin(it.to), t = t0 !== null && t0 > f ? t0 : f + 30;
+    end = Math.max(end, Math.ceil(t / 60));
+  }
+  if (nowMin >= 0) end = Math.max(end, Math.ceil((nowMin + 1) / 60));
+  return {startH: Math.min(8, Math.floor((Number(startMin) || 0) / 60)), endH: Math.min(24, end)};
+}
 export function homeDayRail(items = [], {nowMin = 540, startH = 8, endH = 19, workEndH = 18, workEndMin = null} = {}) {
   const s = hmoN(startH) * 60, e = Math.max(s + 60, hmoN(endH) * 60), span = e - s;
   const pct = m => +(((Math.min(e, Math.max(s, m)) - s) / span) * 100).toFixed(2);
