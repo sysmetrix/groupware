@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 8 | 27 | 13 | 3 | 8 | 39 | 6 | 11 | 13 | 15 | 4 |  |
+| **core** | · | 8 | 27 | 13 | 3 | 8 | 39 | 6 | 11 | 13 | 15 | 5 |  |
 | **home** | 37 | · | 12 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 41 | 6 | · |  |  | 3 | 9 | 2 |  |  |  | 1 |  |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |  |
@@ -24,11 +24,11 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 583: 다른 영역 291, 같은 영역 다른 파일 234, 같은 파일 33, 조각 밖 25.
+전체 586: 다른 영역 292, 같은 영역 다른 파일 236, 같은 파일 33, 조각 밖 25.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 75 | 48 | 18 | 2 | 7 |
+| core | 76 | 49 | 18 | 2 | 7 |
 | home | 48 | 39 | 5 | 2 | 2 |
 | todo | 78 | 28 | 46 | 3 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
@@ -39,10 +39,10 @@
 | safety | 7 | 6 | 0 | 1 | 0 |
 | chat | 145 | 54 | 76 | 15 | 0 |
 | settings | 31 | 25 | 3 | 1 | 2 |
-| policy | 55 | 9 | 41 | 0 | 5 |
+| policy | 57 | 9 | 43 | 0 | 5 |
 | outlook | 3 | 2 | 0 | 0 | 1 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (147)
+## 뼈대(core)가 기능 영역을 부르는 곳 (148)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -86,6 +86,7 @@
 | `refreshQueue` | home/today.js | core/events.js |
 | `vHome` | home/home-view.js | core/views.js |
 | `vToday` | home/today.js | core/views.js |
+| `polAgeInput` | policy/pop.js | core/events.js |
 | `polCustomInput` | policy/actions.js | core/events.js |
 | `polFilterInput` | policy/policy.js | core/events.js |
 | `policyNavCount` | policy/policy.js | core/views.js |
@@ -525,10 +526,11 @@
 
 ### policy: 정책 동향: 국가 공공데이터(국회 법률안·법령·자치법규·인구)로 사회정책 흐름 보기(정책 동향(왼쪽 메뉴))
 
-공개 이름 8개.
+공개 이름 9개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
+| `polAgeInput` | policy/pop.js | core |
 | `polCustomInput` | policy/actions.js | core |
 | `polFilterInput` | policy/policy.js | core |
 | `policyHomeHtml` | policy/policy-home.js | home |
