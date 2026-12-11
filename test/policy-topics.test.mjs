@@ -13,6 +13,8 @@ test('주제 넓히기: 기본 여섯 + 넓힌 열두 주제가 겹치지 않고
   assert.deepEqual([...grouped].sort(), [...ids].sort());
   for (const t of all) { assert.ok(t.words.length >= 1 && t.words.length <= 3, t.id); assert.ok(t.words.every(w => w.length >= 2), t.id); }
   assert.equal(policyTopic('child', null).label, '아동·보육');
+  // 한 주제 안에서 한 낱말이 다른 낱말을 포함하면 중복 조회이므로 허용하지 않는다
+  for (const t of all) for (const a of t.words) for (const b of t.words) if (a !== b) assert.ok(!a.includes(b), `${t.id}: '${a}'이 '${b}'를 포함`);
   assert.equal(policyTopic('nope', null), null);
 });
 

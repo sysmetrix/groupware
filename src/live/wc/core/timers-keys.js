@@ -97,6 +97,7 @@
       if (e.key !== 'Enter') return;
       if (t.id === 'notificationsQuery') { e.preventDefault(); notificationsSearch(); return; }
       if (t.id === 'urgentAdd') { e.preventDefault(); urgentWordAdd(); return; }
+      if (t.id === 'polCustom' && e.key === 'Enter' && typeof HOME_ACTS.polCustomApply === 'function') { e.preventDefault(); HOME_ACTS.polCustomApply(t, '', e); return; } // 정책 동향 직접 입력칸: Enter로 찾기
       if (t.id === 'peopleQuery') { e.preventDefault(); PEOPLE.query = t.value; peopleSearch(); return; }
       if (t.id === 'bq') { e.preventDefault(); S.budget.q = t.value; budgetQuery(); return; }
       if (t.id === 'ledgerQuery') { e.preventDefault(); S.budget.ledgerQuery = t.value; S.budget.ledgerPage = 1; renderMain(); return; }

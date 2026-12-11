@@ -2,12 +2,12 @@
 // core/events.js 의 default 가 data-act 이름으로 HOME_ACTS 를 부른다. 처리기는 (el, v, e) 를 받는다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   HOME_ACTS.polTopic = (el, v, e) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; p.topic = v; p.more = 20; p.customOpen = false; p.mon = ''; p.st = ''; polViewSave(); renderMain(); };
-  HOME_ACTS.polCustomOpen = (el, v, e) => { const p = policyState(); p.customOpen = true; renderMain(); setTimeout(() => { const i = $('#polCustom'); if (i) i.focus(); }, 0); };
-  HOME_ACTS.polCustomClose = (el, v, e) => { const p = policyState(); p.customOpen = false; renderMain(); };
+  // v1.127 직접 입력칸은 늘 보인다. 쓰던 글자는 화면이 다시 그려져도 남도록 customDraft 에 둔다.
+  function polCustomInput(t) { policyState().customDraft = t.value; }
   HOME_ACTS.polCustomApply = (el, v, e) => {
     const p = policyState(), t = R.policyCustomTopic(($('#polCustom') || {}).value);
-    if (!t) { toast('두 글자 이상 낱말을 넣어 주세요.'); return; }
-    p.custom = t; p.topic = 'custom'; p.more = 20; p.customOpen = false;
+    if (!t) { toast('두 글자 이상 낱말을 넣어 주세요.'); const i = $('#polCustom'); if (i) i.focus(); return; }
+    p.custom = t; p.topic = 'custom'; p.more = 20; p.customOpen = false; p.customDraft = undefined; p.mon = ''; p.st = ''; polViewSave();
     if (typeof policyLocalChange === 'function') policyLocalChange({custom: t.words}); // 다른 PC에도 같은 주제
     renderMain();
   };

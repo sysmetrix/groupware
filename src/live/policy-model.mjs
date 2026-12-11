@@ -14,7 +14,7 @@ import {tdMetaCompose} from './todo-plan.mjs';
 export const POLICY_TOPICS = [
   {id: 'youth', label: '청소년', words: ['청소년']},
   {id: 'young', label: '청년', words: ['청년']},
-  {id: 'women', label: '여성·양성평등', words: ['여성', '양성평등', '성평등']},
+  {id: 'women', label: '여성·양성평등', words: ['여성', '성평등']}, // '성평등'이 '양성평등'을 포함하므로 둘을 따로 조회하지 않는다
   {id: 'local', label: '지역', words: ['지역']},
   {id: 'care', label: '돌봄·고립', words: ['돌봄', '고립', '은둔']},
   {id: 'ai', label: 'AI·AX', words: ['인공지능', '지능정보', '디지털'], news: ['공공 AX', '인공지능 정책', 'AI 기본법']}, // news: 뉴스·정부 발표 검색어(법률안 이름 낱말과 다르다)
@@ -24,15 +24,15 @@ export const POLICY_TOPICS = [
 export const POLICY_TOPICS_MORE = [
   {id: 'child', label: '아동·보육', words: ['아동', '보육', '영유아']},
   {id: 'family', label: '가족·다문화', words: ['가족', '다문화', '한부모']},
-  {id: 'disab', label: '장애·포용', words: ['장애인', '장애']},
-  {id: 'senior', label: '노인·세대', words: ['노인', '고령', '세대']},
+  {id: 'disab', label: '장애·포용', words: ['장애']}, // '장애'가 '장애인'을 포함하므로 한 낱말로 충분하다
+  {id: 'senior', label: '노인·세대', words: ['노인', '고령', '어르신']},
   {id: 'edu', label: '교육·진로', words: ['교육', '진로']},
   {id: 'job', label: '일자리·창업', words: ['일자리', '고용', '창업']},
   {id: 'health', label: '건강·마음', words: ['정신건강', '자살예방']},
   {id: 'safety', label: '안전·폭력예방', words: ['폭력', '학대', '스토킹']},
   {id: 'culture', label: '문화·여가', words: ['문화예술', '여가', '체육']},
-  {id: 'rights', label: '인권·참여', words: ['인권', '참여']},
-  {id: 'housing', label: '주거·복지', words: ['주거', '복지']},
+  {id: 'rights', label: '인권·권리', words: ['인권', '권리']},
+  {id: 'housing', label: '주거', words: ['주거', '주택']},
   {id: 'climate', label: '환경·기후', words: ['기후', '환경', '탄소중립']},
 ];
 // 고르는 화면의 묶음(제목, 주제 id 차례). 직접 입력은 화면에서 따로 붙인다.
@@ -670,7 +670,7 @@ export function policyCertView(rows, oursNames) {
 // 화면을 '무엇을 하려는지'에 따라 다섯 모드로 나눈다. 아래는 모드가 쓰는 계산(순수 함수)이다. 화면·저장소·네트워크는 쓰지 않는다.
 // v1.121: 클릭해서 찾아가는 단계를 줄이려고 브리핑과 추이를 '한눈에' 한 화면으로 합쳤다(결론→현황판→새 자료→해석→주제 비교→추이 차트 순서, 위쪽 바로가기). 예전 'trend' 값은 'brief'로 본다.
 // v1.122: 첫 화면은 줄글 없이 눈으로 읽는 대시보드(지표 카드·미니 차트·마감 띠·처리 도넛·주제 비교), 자세한 것은 탭(추이·자료·재단·지역·보고서·근거)에서 본다. 해석 문장은 보고서·근거 탭으로 옮겼다.
-export const POLICY_MODES = [['brief', '대시보드'], ['trend', '추이'], ['library', '자료'], ['local', '재단·지역'], ['report', '보고서·근거']];
+export const POLICY_MODES = [['brief', '대시보드'], ['trend', '추이'], ['library', '자료'], ['pop', '부천시 인구'], ['local', '재단·지역'], ['report', '보고서·근거']];
 export const policyModeOk = m => POLICY_MODES.some(x => x[0] === m);
 export const policyModeNorm = m => (policyModeOk(m) ? m : 'brief');
 // 줄어듦 판단(늘어남 policyRise 의 반대): 앞선 9개월 월평균이 2건 이상이고 최근 3개월 월평균이 그 2/3 이하.
@@ -754,7 +754,7 @@ export function policyNarrative(o) {
     if (rows.length) out.push({id: 'benefit', g: 'support', tone: '', text: `신청할 수 있는 관련 지원 서비스가 ${num(rows.length)}건(부천시 ${by[0]}건, 경기도 ${by[1]}건, 중앙부처 ${by[2]}건)입니다.`, go: {mode: 'library', tab: 'benefit'}});
   }
   const pc = o.popChange;
-  if (pc && Number.isFinite(pc.b)) out.push({id: 'pop', g: 'local', tone: pc.diff < 0 ? 'down' : '', text: `부천시 ${o.ageLabel || '인구'}는 ${num(pc.b)}명으로, ${String(pc.from).slice(0, 4)}년 ${+String(pc.from).slice(4, 6)}월보다 ${num(Math.abs(pc.diff))}명${pc.pct !== null && pc.pct !== undefined ? `(${Math.abs(pc.pct).toFixed(1)}%)` : ''} ${pc.diff < 0 ? '줄었습니다' : '늘었습니다'}.`, go: {mode: 'trend', at: 'pop'}});
+  if (pc && Number.isFinite(pc.b)) out.push({id: 'pop', g: 'local', tone: pc.diff < 0 ? 'down' : '', text: `부천시 ${o.ageLabel || '인구'}는 ${num(pc.b)}명으로, ${String(pc.from).slice(0, 4)}년 ${+String(pc.from).slice(4, 6)}월보다 ${num(Math.abs(pc.diff))}명${pc.pct !== null && pc.pct !== undefined ? `(${Math.abs(pc.pct).toFixed(1)}%)` : ''} ${pc.diff < 0 ? '줄었습니다' : '늘었습니다'}.`, go: {mode: 'pop', at: 'pop'}});
   const f = o.facility;
   if (f && f.n) out.push({id: 'facility', g: 'local', tone: '', text: `부천시 청소년수련시설은 ${num(f.n)}곳이고 이 중 재단 운영이 ${num(f.ours)}곳입니다.${f.grade ? ` 재단 운영 시설의 안전 종합평가는 ${f.grade}(${f.yr}년)입니다.` : ''}`, go: {mode: 'local'}});
   if (o.cert && o.cert.n) out.push({id: 'cert', g: 'local', tone: '', text: `부천시 청소년 활동 인증프로그램은 ${num(o.cert.n)}개입니다${o.cert.last ? `(가장 최근 등록 ${policyDateText(o.cert.last)})` : ''}.`, go: {mode: 'library', tab: 'cert'}});
@@ -959,7 +959,7 @@ export function policyKpis(o) {
     out.push({id: 'benefit', label: '지원 서비스', value: num(rows.length), sub: `부천시 ${by[0]} · 경기도 ${by[1]} · 중앙 ${by[2]}`, tone: '', badge: '', viz: rows.length ? {type: 'stack', segs: [{k: 'pend', label: '부천시', n: by[0]}, {k: 'ok', label: '경기도', n: by[1]}, {k: 'oth', label: '중앙', n: by[2]}].filter(x => x.n > 0)} : null, go: {mode: 'library', tab: 'benefit'}});
   }
   const pc = o.popChange;
-  if (pc && Number.isFinite(pc.b)) out.push({id: 'pop', label: `부천시 ${o.ageLabel || '인구'}`, value: num(pc.b) + '명', sub: `${pc.diff >= 0 ? '+' : ''}${num(pc.diff)}명${pc.pct !== null && pc.pct !== undefined ? ` (${pc.pct >= 0 ? '+' : ''}${pc.pct.toFixed(1)}%)` : ''} · 1년 전보다`, tone: pc.diff < 0 ? 'down' : 'up', badge: pc.diff < 0 ? '감소' : '증가', viz: Array.isArray(o.popPts) && o.popPts.length > 2 ? {type: 'spark', series: o.popPts.map(x => x.v), note: '인구 추이', zoom: true} : null, go: {mode: 'trend', at: 'pop'}});
+  if (pc && Number.isFinite(pc.b)) out.push({id: 'pop', label: `부천시 ${o.ageLabel || '인구'}`, value: num(pc.b) + '명', sub: `${pc.diff >= 0 ? '+' : ''}${num(pc.diff)}명${pc.pct !== null && pc.pct !== undefined ? ` (${pc.pct >= 0 ? '+' : ''}${pc.pct.toFixed(1)}%)` : ''} · 1년 전보다`, tone: pc.diff < 0 ? 'down' : 'up', badge: pc.diff < 0 ? '감소' : '증가', viz: Array.isArray(o.popPts) && o.popPts.length > 2 ? {type: 'spark', series: o.popPts.map(x => x.v), note: '인구 추이', zoom: true} : null, go: {mode: 'pop', at: 'pop'}});
   const f = o.facility;
   if (f && f.n) out.push({id: 'field', label: '청소년 시설(부천시)', value: num(f.n) + '곳', sub: `재단 운영 ${num(f.ours)}곳${o.certN ? ` · 인증 프로그램 ${num(o.certN)}개` : ''}`, tone: '', badge: f.grade ? '안전 ' + f.grade.replace(/^모두 /, '') : '', viz: null, go: {mode: 'local'}});
   return out;

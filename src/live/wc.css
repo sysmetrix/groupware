@@ -2964,3 +2964,9 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .seg button.hot::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--accent);vertical-align:2px}
 .wc .seg button.hot:not(.on){color:var(--accent-text,var(--accent));font-weight:700}
 .wc .seg button.hot .c{padding:0 6px;border-radius:999px;background:var(--accent-soft);color:var(--accent-text,var(--accent));font-weight:700}
+
+/* v1.127 정책 동향: 직접 입력칸은 늘 보이는 입력칸이다(비면 안내 글자). 인구는 [부천시 인구] 한 곳 */
+.wc .pol-cin{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.wc .pol-cin .inp{width:min(280px,60vw);height:32px;font-size:13px;border-radius:999px;padding:0 14px}
+.wc .pol-cin.on .inp{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.wc .pol-cin .inp::placeholder{color:var(--muted);opacity:1}
