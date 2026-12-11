@@ -15,14 +15,14 @@
       const dow = (startDow + dnum - 1) % 7;
       const its = items.filter(x => x.date === iso);
       const d8 = iso.replace(/-/g, ''), tm = teamOf(d8);
-      cells.push(`<div class="c ${iso === t0 ? 'today' : ''} ${S.cal.day === d8 ? 'picked' : ''} ${dow === 0 || its.some(x => x.cls === 'h') ? 'sun' : dow === 6 ? 'sat' : ''}" data-drop-date="${iso}" data-act="calDay" data-v="${d8}"><div class="dn"><button type="button" class="btn sm ghost" data-cal-date="${iso}" data-act="calDay" data-v="${d8}" aria-label="${iso} 상세 내역 보기, 직원 근태 ${tm.length}건, 일정·기한 ${its.length}건" aria-expanded="${S.cal.day === d8}" ${iso === t0 ? 'aria-current="date"' : ''}>${dnum}</button>${iso === t0 ? '<span class="vh">오늘</span>' : ''}</div>${tm.slice(0, its.length ? 2 : 3).map(teamChip).join('')}${its.slice(0, tm.length ? 1 : 3).map(it => `<button type="button" class="ev ${it.cls}" ${it.todo ? `draggable="true" data-drag="todo:${esc(it.todo)}"` : ''} data-act="${hasTarget(it) ? 'calItem' : 'calDay'}" data-v="${d8}" data-k="${esc(it.key || '')}" data-url="${esc(it.url || '')}" title="${esc(it.tag + ' · ' + it.text)}">${esc(it.text)}</button>`).join('')}${(() => { const tMore = tm.length - (its.length ? 2 : 3), eMore = its.length - (tm.length ? 1 : 3); return tMore > 0 || eMore > 0 ? `<span class="muted cal-more">${[tMore > 0 ? `직원 +${tMore}명` : '', eMore > 0 ? `일정 외 ${eMore}건` : ''].filter(Boolean).join(' · ')}</span>` : ''; })()}</div>`);
+      cells.push(`<div class="c ${iso === t0 ? 'today' : ''} ${S.cal.day === d8 ? 'picked' : ''} ${dow === 0 || its.some(x => x.cls === 'h') ? 'sun' : dow === 6 ? 'sat' : ''}" data-drop-date="${iso}" data-act="calDay" data-v="${d8}"><div class="dn"><button type="button" class="btn sm ghost" data-cal-date="${iso}" data-act="calDay" data-v="${d8}" aria-label="${iso} 상세 내역 보기, 직원 근태 ${tm.length}건, 일정·기한 ${its.length}건" aria-expanded="${S.cal.day === d8}" ${iso === t0 ? 'aria-current="date"' : ''}>${dnum}</button>${iso === t0 ? '<span class="vh">오늘</span>' : ''}</div>${tm.map(teamChip).join('')}${its.map(it => `<button type="button" class="ev ${it.cls}" ${it.todo ? `draggable="true" data-drag="todo:${esc(it.todo)}"` : ''} data-act="${hasTarget(it) ? 'calItem' : 'calDay'}" data-v="${d8}" data-k="${esc(it.key || '')}" data-url="${esc(it.url || '')}" title="${esc(it.tag + ' · ' + it.text)}">${esc(it.text)}</button>`).join('')}</div>`);
     }
     const upcoming = items.filter(x => x.date >= t0 && x.cls !== 'h').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 12);
     // v1.9.0: 달력에 보이는 직원 휴가·출장도 앞으로 7일은 날짜별 한 줄로 보탠다(달력과 목록이 서로 다른 말을 하지 않게).
     const teamSoon = [];
-    for (let i = 0; i < 7; i++) { const dt = new Date(Date.parse(t0 + 'T00:00:00Z') + i * 86400000).toISOString().slice(0, 10), d8 = dt.replace(/-/g, ''); const l = (teamEntries(d8.slice(0, 6)).byDate[d8] || []).filter(x => x.kind === 'leave' || x.kind === 'trip'); if (l.length) teamSoon.push({date: dt, d8, l: l.sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0))}); }
-    const teamRows = teamSoon.map(g => ({date: g.date, pri: 1, html: `<div class="ag-row ag-team" role="button" tabindex="0" data-act="calDay" data-v="${g.d8}"><span class="ag-tag">직원 근태</span><span class="ag-t">${esc(g.l.slice(0, 3).map(x => `${x.name}${x.mine ? '(나)' : ''} ${x.label}`).join(' · '))}${g.l.length > 3 ? ` 외 ${g.l.length - 3}명` : ''}</span></div>`}));
-    const legend = [['e', '일정'], ['l', '내 휴가'], ['d', '기한'], ['a', '근태 확인·출장'], ['t', '내 할 일(끌어서 날짜 변경)'], ['h', '휴일'], ['tm-l', '직원 휴가'], ['tm-t', '직원 출장·교육'], ['tm-o', '내 시간외 퇴근 확인됨'], ['tm-w', '내 시간외·휴일근무 지문 확인 필요'], ['n', '칩 기호: ✓ 퇴근 지문 확인 · ✗ 지문 없음 · 예정 확인 전']];
+    for (let i = 0; i < 7; i++) { const dt = new Date(Date.parse(t0 + 'T00:00:00Z') + i * 86400000).toISOString().slice(0, 10), d8 = dt.replace(/-/g, ''); const l = (teamEntries(d8.slice(0, 6)).byDate[d8] || []).filter(x => x.kind); if (l.length) teamSoon.push({date: dt, d8, l: l.sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0))}); }
+    const teamRows = teamSoon.map(g => ({date: g.date, pri: 1, html: `<div class="ag-row ag-team" role="button" tabindex="0" data-act="calDay" data-v="${g.d8}"><span class="ag-tag">직원 근태</span><span class="ag-t">${esc(g.l.map(x => `${x.name}${x.mine ? '(나)' : ''} ${x.kind === 'ot' ? x.label + (x.state === 'miss' ? ' ✗' : x.state === 'ok' ? ' ✓' : '') : x.label}${x.time ? ' ' + x.time : ''}`).join(' · '))}</span></div>`}));
+    const legend = [['e', '일정'], ['l', '내 휴가'], ['d', '기한'], ['a', '근태 확인·출장'], ['t', '내 할 일(끌어서 날짜 변경)'], ['h', '휴일'], ['tm-l', '직원 휴가'], ['tm-t', '직원 출장·교육'], ['tm-o', '내 시간외 퇴근 확인됨'], ['tm-w', '내 시간외·휴일근무 지문 확인 필요'], ['tm-s', '근무일대체'], ['n', '칩 기호: ✓ 퇴근 지문 확인 · ✗ 지문 없음 · 예정 확인 전']];
     // v1.106.9: 날짜별로 묶은 아젠다. 왼쪽에 날짜·남은 날, 오른쪽에 그날의 일정·기한·할 일·직원 근태(내 것 먼저).
     const DOW = ['일', '월', '화', '수', '목', '금', '토'];
     const agRows = [...teamRows, ...upcoming.map(it => ({date: it.date, pri: 0, html: `<div class="ag-row ag-${it.cls === 'd' ? (R.dday(it.date) <= 1 ? 'urgent' : 'due') : it.cls === 't' ? 'todo' : it.cls === 'a' ? 'att' : it.cls === 'h' ? 'ref' : 'ev'}" role="button" tabindex="0" data-act="${hasTarget(it) ? 'calItem' : 'calDay'}" data-v="${it.date.replace(/-/g, '')}" data-k="${esc(it.key || '')}" data-url="${esc(it.url || '')}"><span class="ag-tag">${esc(it.tag.split(' · ')[0])}</span><span class="ag-t">${esc(it.text)}</span></div>`}))].sort((a, b) => a.date.localeCompare(b.date) || a.pri - b.pri);
@@ -54,7 +54,7 @@ ${S.cal.opts ? `<div class="legend">${legend.map(([c, n]) => `<span><i class="ev
 
   // ----- 직원 근태 레이어 (휴가·출장·시간외 퇴근 지문) -----
   const TEAM_STATE = {ok: ['✓', '퇴근 지문 확인'], miss: ['✗', '지문 없음'], short: ['!', '신청 종료 전 퇴근'], wait: ['예정', '아직 진행 전'], info: ['', '']};
-  function teamCfg() { const cs = S.cal; cs.layers = cs.layers || {leave: true, trip: true, ot: true}; cs.day = cs.day || ''; return cs; }
+  function teamCfg() { const cs = S.cal; cs.layers = cs.layers || {leave: true, trip: true, ot: true, swap: true}; if (cs.layers.swap === undefined) cs.layers.swap = true; cs.day = cs.day || ''; return cs; }
   // R2: 다른 영역(홈)이 달력에서 고를 날을 정할 때 부르는 주인 함수(YYYYMMDD, 빈 값이면 고르지 않음).
   function calendarSetDay(d8) { teamCfg().day = d8; }
   function monthKey() { const b = new Date(); b.setDate(1); b.setMonth(b.getMonth() + S.cal.offset); return `${b.getFullYear()}${String(b.getMonth() + 1).padStart(2, '0')}`; }
@@ -87,9 +87,10 @@ ${S.cal.opts ? `<div class="legend">${legend.map(([c, n]) => `<span><i class="ev
     const yest = R.kstNow(new Date(Date.now() - 86400000)).date.replace(/-/g, ''); // 근태 기록 조회는 오늘을 포함하면 빈 결과가 나와 어제까지만 읽는다
     const past = mk + '01' <= yest ? GW.teamAttendance({from: mk + '01', to: monthEnd < yest ? monthEnd : yest}) : Promise.resolve([]);
     const appsP = GW.teamPlanned ? loadApps() : Promise.reject(new Error('직원 근태 신청 조회 기능을 사용할 수 없습니다'));
-    const planned = appsP.then(p => (p && monthEnd >= todayY ? R.expandPlanned(p.apps, {fromYmd: mk + '01', toYmd: monthEnd, todayYmd: todayY, meCd: p.me}) : []));
+    // v1.148 지난 날도 신청 현황(includePast)으로 채우고, 일별 기록은 지문과 신청 없는 날의 기록으로 합친다(R.mergeAttendanceRows). 근태가 둘 이상인 날 하나만 보이던 것을 고쳤다.
+    const planned = appsP.then(p => (p ? R.expandPlanned(p.apps, {fromYmd: mk + '01', toYmd: monthEnd, todayYmd: todayY, meCd: p.me, includePast: true}) : []));
     Promise.all([past, planned, appsP])
-      .then(([rows, fut, ap]) => { if (owner !== currentKey) return; const all = [...rows, ...fut]; S.team[mk] = {busy: false, rows: all, err: '', cal: R.buildTeamCalendar(all, new Date(), ap && ap.idx), at: Date.now(), asOf: todayY === R.kstNow(new Date()).date.replace(/-/g, '') ? R.kstNow(new Date()).date : todayY, user: currentKey, planned: fut.length}; })
+      .then(([rows, fut, ap]) => { if (owner !== currentKey) return; const all = R.mergeAttendanceRows(rows, fut, {todayYmd: todayY}); S.team[mk] = {busy: false, rows: all, err: '', cal: R.buildTeamCalendar(all, new Date(), ap && ap.idx), at: Date.now(), asOf: todayY === R.kstNow(new Date()).date.replace(/-/g, '') ? R.kstNow(new Date()).date : todayY, user: currentKey, planned: fut.length}; })
       .catch(e => { if (owner !== currentKey) return; S.team[mk] = {busy: false, rows: null, err: String(e.message || e).slice(0, 80), at: Date.now(), user: currentKey}; logError('team', e.message); })
       .finally(() => { if (S.view === 'calendar' || S.view === 'today' || S.view === 'home') renderMain(); });
   }
@@ -108,16 +109,16 @@ ${S.cal.opts ? `<div class="legend">${legend.map(([c, n]) => `<span><i class="ev
   const teamOf = d8 => (teamEntries(monthKey()).byDate[d8] || []);
   function teamChip(x) {
     const st = TEAM_STATE[x.state] || TEAM_STATE.info;
-    const cls = x.kind === 'leave' ? 'tm-l' : x.kind === 'trip' ? 'tm-t' : x.state === 'ok' ? 'tm-o' : x.state === 'wait' ? 'tm-n' : 'tm-w';
+    const cls = x.kind === 'leave' ? 'tm-l' : x.kind === 'trip' ? 'tm-t' : x.kind === 'swap' ? 'tm-s' : x.state === 'ok' ? 'tm-o' : x.state === 'wait' ? 'tm-n' : 'tm-w';
     const txt = x.kind === 'ot' ? `${x.name} 시간외 ${st[0]}` : `${x.name} ${x.label.replace(/^(관내|관외)/, '$1 ')}`;
     return `<span class="ev ${cls} ${x.mine ? 'me' : ''}" title="${esc(x.name + ' · ' + x.dept + ' · ' + x.label + (x.detail ? ' · ' + x.detail : ''))}">${esc(txt)}</span>`;
   }
   function teamBar(y, mo) {
     const cfg = teamCfg(), mk = monthKey(), t = (S.team || {})[mk] || {};
     const te = teamEntries(mk);
-    const lay = [['leave', '휴가'], ['trip', '출장·교육'], ['ot', '내 시간외 퇴근']];
+    const lay = [['leave', '휴가'], ['trip', '출장·교육'], ['ot', '내 시간외·휴일근무'], ['swap', '근무일대체']];
     const quiet = !t.busy && !t.err;
-    const status = t.busy ? '<span class="muted"><span class="spin"></span> 직원 근태를 불러오는 중…</span>' : t.err ? `<span class="muted">직원 근태를 읽지 못했습니다(${esc(t.err)}) <button class="btn sm" data-act="calTeamReload">다시</button></span>` : t.rows ? `<span class="muted">직원 ${new Set(t.rows.map(r => r.emp)).size}명 · 읽기 전용 · 휴가·출장·시간외만 표시</span>` : '';
+    const status = t.busy ? '<span class="muted"><span class="spin"></span> 직원 근태를 불러오는 중…</span>' : t.err ? `<span class="muted">직원 근태를 읽지 못했습니다(${esc(t.err)}) <button class="btn sm" data-act="calTeamReload">다시</button></span>` : t.rows ? `<span class="muted">직원 ${new Set(t.rows.map(r => r.emp)).size}명 · 읽기 전용 · 휴가·출장·교육·시간외·휴일근무·근무일대체를 신청 현황대로 모두 표시</span>` : '';
     const pr = te.problems;
     return `${S.cal.opts || !quiet ? `<div class="teambar">${S.cal.opts ? `<div class="seg">${lay.map(([k, n]) => `<button class="${cfg.layers[k] ? 'on' : ''}" data-act="calLayer" data-v="${k}">${n}</button>`).join('')}</div>
       <div class="seg"><button class="${!effDept(te.depts) ? 'on' : ''}" data-act="calDept" data-v="">전체 부서</button>${te.depts.map(d => `<button class="${effDept(te.depts) === d ? 'on' : ''}" data-act="calDept" data-v="${esc(d)}">${esc(d.replace(/청소년센터|여성청소년센터/, m => m))}</button>`).join('')}</div>
@@ -131,7 +132,7 @@ ${S.cal.opts ? `<div class="legend">${legend.map(([c, n]) => `<span><i class="ev
     const day = new Date(Number(d8.slice(0, 4)), Number(d8.slice(4, 6)) - 1, Number(d8.slice(6, 8)));
     const l = teamOf(d8), its = (items || []).filter(x => x.date === iso), t = (S.team || {})[d8.slice(0, 6)] || {};
     const status = t.busy ? '직원 근태를 불러오는 중입니다.' : t.err ? '직원 근태를 읽지 못했습니다. 보기 설정에서 다시 조회해 주세요.' : !t.cal ? '직원 근태를 확인하지 못했습니다.' : '';
-    const grp = [['ot', '시간외 근무'], ['leave', '휴가'], ['trip', '출장·교육']];
+    const grp = [['ot', '시간외·휴일근무'], ['leave', '휴가'], ['trip', '출장·교육'], ['swap', '근무일대체']];
     const row = it => `<div class="cal-day-item"><span class="bdg tag">${esc(it.tag)}</span> ${hasTarget(it) ? `<button type="button" class="cal-day-link" data-act="calItem" data-k="${esc(it.key || '')}" data-url="${esc(it.url || '')}">${esc(it.title || it.text)}</button>` : `<b>${esc(it.title || it.text)}</b>`}${it.when ? `<div class="muted">${esc(it.when)}</div>` : ''}${it.place ? `<div><span class="muted">장소</span> ${esc(it.place)}</div>` : ''}${it.people ? `<div><span class="muted">참석자</span> ${esc(it.people)}</div>` : ''}</div>`;
     return `<aside class="box cal-day" aria-label="${esc(iso)} 상세 내역"><div class="cal-day-head"><div><h2>${esc(iso)} (${WD[day.getDay()]})</h2><span class="muted">표시 중인 내역 ${its.length + l.length}건</span></div>${typeof allowed === 'function' && allowed('resource') ? `<button type="button" class="btn sm" data-act="calReserve" data-v="${esc(String(iso).replace(/-/g, ''))}">이 날 자원 예약</button>` : ''}<button type="button" class="btn sm ghost" data-act="calDay" data-v="" aria-label="날짜 상세 닫기">닫기</button></div>
       ${status ? `<p class="muted" role="status">${esc(status)}</p>` : ''}

@@ -3099,3 +3099,13 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .pol-fl{display:grid;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);text-decoration:none}
 .wc .pol-fl:hover{border-color:var(--accent)}.wc .pol-fl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wc .pol-fl b{display:flex;align-items:center;gap:6px;font-size:14px}.wc .pol-fl span{font-size:13px;color:var(--muted);line-height:1.45}
+
+/* v1.148 근태: 근무일대체 칩, 결재 중인 시간외(점선), 겹치는 칸을 쌓은 줄 */
+.ev.tm-s{background:color-mix(in srgb,var(--md) 16%,transparent);color:color-mix(in srgb,var(--md) 70%,var(--fg))}
+.wc.dark .ev.tm-s{background:color-mix(in srgb,var(--md) 22%,transparent);color:var(--md)}
+.wc .cal .c .ev{white-space:normal;overflow-wrap:anywhere}
+.wc .dr-b.dr-otp{background:color-mix(in srgb,var(--md) 18%,transparent);box-shadow:inset 0 0 0 1.5px var(--md);color:var(--md);font-weight:700}
+.wc .dr2 .dr-b.dr-otp{background:color-mix(in srgb,var(--md) 18%,transparent);color:var(--md)}
+.wc .dr-cap-otp{color:var(--md)}
+.wc .hm-tl-otp .hm-tl-t{color:var(--md)}
+.wc .dr2 .dr-lane-m .dr-track{min-height:38px}

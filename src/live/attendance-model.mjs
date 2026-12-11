@@ -109,7 +109,10 @@ export function appInfoIndex(apps = []) {
   for (const r of expandPlanned(apps, {fromYmd: '20200101', toYmd: '20991231', todayYmd: '20200101', includePast: true})) (idx[`${r.emp}|${r.date}`] = idx[`${r.emp}|${r.date}`] || []).push({...r.info, name: r.name, dept: r.dept});
   return idx;
 }
-const kindOfItem = item => /휴가|연차|반차|병가|공가|대체휴가|보상휴가|(?<!관)외출|조퇴/.test(item) ? 'leave' : /출장|교육/.test(item) ? 'trip' : /연장근무|휴일근무|조기근무|시간외\s*근무/.test(item) ? 'ot' : '';
+// v1.148 근태 종류: 휴가·출장(교육 포함)·시간외(연장·휴일·조기)에 근무일대체를 더했다. 근무일대체는 휴일에 일하고 다른 날을 쉬는 것(또는 그 반대)으로, 예전에는 어느 화면에도 나오지 않았다.
+// 선택적 근로시간제('1개월단위'·'3개월단위')는 하루 일정이 아니라 몇 달짜리 근무제 적용 기간이라 달력에 올리지 않는다(날마다 찍히면 오히려 가린다).
+export const attKindOf = item => (/근무일\s*대체/.test(item) ? 'swap' : /휴가|연차|반차|병가|공가|대체휴가|보상휴가|(?<!관)외출|조퇴/.test(item) ? 'leave' : /출장|교육/.test(item) ? 'trip' : /연장근무|휴일근무|조기근무|시간외\s*근무/.test(item) ? 'ot' : '');
+const kindOfItem = attKindOf;
 function pickInfo(idx, r) {
   const list = idx && idx[`${r.emp}|${r.date}`];
   if (!list || !list.length) return null;
@@ -124,11 +127,8 @@ export function classifyTeamRow(r, now = new Date()) {
 }
 function classifyCore(r, now = new Date()) {
   const item = String(r.item || '');
-  let kind = '';
   // v1.83.2: 외출·조퇴도 그 시간 동안 자리를 비운 것이라 휴가와 같이 센다(홈 하루 띠에 내 외출이 안 보이던 것, 사용자 지적 2026-12-07). '관외출장'의 '외출'은 제외.
-  if (/휴가|연차|반차|병가|공가|대체휴가|보상휴가|(?<!관)외출|조퇴/.test(item)) kind = 'leave';
-  else if (/출장|교육/.test(item)) kind = 'trip';
-  else if (/연장근무|휴일근무|조기근무|시간외\s*근무/.test(item)) kind = 'ot';
+  const kind = attKindOf(item);
   if (!kind) return null;
   const base = {kind, label: item, name: r.name, dept: r.dept, date: r.date, mine: !!r.mine, emp: r.emp};
   if (kind !== 'ot') return {...base, state: 'info', detail: ''};
@@ -158,7 +158,7 @@ export function buildTeamCalendar(rows = [], now = new Date(), idx = null) {
     (byDate[c.date] = byDate[c.date] || []).push(c);
     if (c.kind === 'ot' && c.state === 'miss') problems.push(c);
   }
-  const order = {ot: 0, leave: 1, trip: 2};
+  const order = {ot: 0, leave: 1, trip: 2, swap: 3};
   for (const d of Object.keys(byDate)) byDate[d].sort((a, b) => (b.mine - a.mine) || (order[a.kind] - order[b.kind]) || String(a.name ?? '').localeCompare(String(b.name ?? ''), 'ko'));
   problems.sort((a, b) => (b.mine - a.mine) || b.date.localeCompare(a.date));
   return {byDate, problems, depts: [...new Set(rows.map(r => r.dept).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'))};
@@ -170,7 +170,7 @@ export function teamHomeSummary(cal, now = new Date()) {
   const day = (cal && cal.byDate && cal.byDate[today]) || [];
   const from = new Date(now.getTime() - 7 * 86400000), f8 = kstNow(from).date.replace(/-/g, '');
   const problems = ((cal && cal.problems) || []).filter(p => p.date >= f8 && p.date <= today);
-  return {leave: day.filter(x => x.kind === 'leave'), trip: day.filter(x => x.kind === 'trip'), ot: day.filter(x => x.kind === 'ot'), problems};
+  return {leave: day.filter(x => x.kind === 'leave'), trip: day.filter(x => x.kind === 'trip'), ot: day.filter(x => x.kind === 'ot'), swap: day.filter(x => x.kind === 'swap'), problems};
 }
 
 // ---------------------------------------------------------------------------
@@ -209,6 +209,30 @@ export function expandPlanned(apps = [], {fromYmd, toYmd, todayYmd, meCd = '', i
       if (leaveLike && s !== e && (dow === 0 || dow === 6)) continue; // 여러 날 휴가는 주말을 쉬는 날로 세지 않는다(출장·휴일근무는 주말도 포함)
       out.push({emp: String(a.empCd || ''), name: a.korNm || a.empNm || '', dept: a.deptNm || '', date: ymd, item: a.atNm || '', appStart: a.startTm || '', appEnd: a.endTm || '', come: '', leave: '', fingerprintChecked: false, result: '', mine: !!meCd && String(a.empCd) === String(meCd), pending: String(a.approState) !== '1', info: appInfo(a)});
     }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// v1.148 지난 날의 근태: '일별 근태 기록'(직원·날짜마다 한 줄, 대표 근태 하나만 담김)과 '근태 신청 현황'(신청마다 한 줄)을 합친다.
+// 예전에는 지난 날을 일별 기록만으로 그려서, 같은 날 출장과 연장근무·조퇴처럼 근태가 둘 이상이면 하나만 보이고 나머지(특히 시간외·휴일근무)가 사라졌다
+// (2026-12-12 실제 자료: 12/1·12/10·12/11·11/19 등 내 시간외가 달력에서 빠짐). 신청 현황을 모두 살리고, 일별 기록은 지문(출근·퇴근)과 신청이 없는 날의 기록을 채운다.
+//  daily: 일별 기록 행, planned: expandPlanned 행(includePast), todayYmd: 오늘(이전 날짜에만 지문을 붙인다). 반환: 달력(buildTeamCalendar)에 넣을 행.
+export function mergeAttendanceRows(daily = [], planned = [], {todayYmd = ''} = {}) {
+  const split = r => String(r.item || '').split(/\s*[,;/+·]\s*/).filter(Boolean);
+  const have = new Set(), dayRow = new Map();
+  const nm = s => String(s || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '');
+  for (const p of planned || []) { if (attKindOf(String(p.item || ''))) for (const it of split(p)) have.add(`${p.emp}|${p.date}|${nm(it)}`); }
+  for (const r of daily || []) { const k = `${r.emp}|${r.date}`; if (!dayRow.has(k)) dayRow.set(k, r); }
+  const out = [];
+  for (const r of daily || []) {
+    const parts = split(r), keep = parts.filter(it => !attKindOf(it) || !have.has(`${r.emp}|${r.date}|${nm(it)}`));
+    if (!keep.length) continue; // 신청 현황에 같은 이름의 근태가 있으면 그쪽(시간·장소·사유까지 있는 것)을 쓴다
+    out.push(keep.length === parts.length ? r : {...r, item: keep.join(', ')});
+  }
+  for (const p of planned || []) {
+    const d = p.date < String(todayYmd || '99999999') ? dayRow.get(`${p.emp}|${p.date}`) : null;
+    out.push(d ? {...p, come: d.come || '', leave: d.leave || '', fingerprintChecked: true, result: d.result || '', otMin: d.otMin, holiOtMin: d.holiOtMin, recognizedMin: d.recognizedMin} : p);
   }
   return out;
 }
