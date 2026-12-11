@@ -155,6 +155,9 @@ test('approval v1.134: sticky head, auto-continue sentinel, compact menu chips',
   html = c.vApproval();
   assert.doesNotMatch(html, /data-auto="1"/, '실패한 탭은 자동으로 다시 걸지 않는다');
   assert.match(html, /data-act="apMore">다시 불러오기 \(2\/5\)/);
+  c.lists.submitted.docs = [{...doc('1'), status: ''}];
+  assert.doesNotMatch(c.vApproval(), /<span class="ap-chip ap-c-wait"><\/span>/, '상태 글자가 없으면 빈 칩을 그리지 않는다');
+  c.lists.submitted.docs = [doc('1'), doc('2')];
   c.S.apFail = {}; c.lists.submitted.total = 2;
   assert.doesNotMatch(c.vApproval(), /apMoreEnd/, '다 불러왔으면 끝점도 없다');
 });

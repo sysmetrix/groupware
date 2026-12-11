@@ -36,6 +36,7 @@
   const AP_ST_ICON = {going: 'clock', done: 'check', rejected: 'x', draft: 'doc'};
   function apStatusChip(info) {
     const k = R.AP_STATUS_KINDS.includes(info.kind) ? info.kind : 'wait';
+    if (!info.label) return '<span class="muted" title="이 목록은 결재 상태를 알려 주지 않습니다">–</span>'; // 부서문서함처럼 상태 글자가 없으면 빈 칩 대신 대시
     return `<span class="ap-chip ap-c-${k}">${AP_ST_ICON[k] ? ic(AP_ST_ICON[k]) : ''}${esc(info.label)}</span>${info.who ? `<span class="ap-who muted">${esc(info.who)}</span>` : ''}`;
   }
   // 위젯 왼쪽 탭에 이미 건수가 보이는 메뉴는 빼고, 그 밖 그룹웨어 메뉴(임시보관·반려/회수 등) 건수만 작은 칩으로 보인다. 0건은 숨긴다.

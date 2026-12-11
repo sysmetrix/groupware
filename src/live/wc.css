@@ -2979,3 +2979,5 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .ap-mc{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:auto;font-size:12px;color:var(--muted)}
 .wc .ap-mc>span{padding:2px 9px;border:1px solid var(--line);border-radius:999px;white-space:nowrap}.wc .ap-mc b{color:var(--fg);font-weight:700}
 .wc .ap-end{justify-content:center;padding:14px 0 6px;font-size:13px}
+/* v1.135 결재 목록은 이어 불러올 때마다 다시 그려지므로 들어오는 애니메이션(wcIn)을 끈다(깜빡임·머리 고정 영역이 비쳐 보이는 문제). */
+.wc main:has(>.ap-head)>*{animation:none}
