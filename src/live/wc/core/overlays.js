@@ -116,10 +116,10 @@
 <p><b>4. 하나씩 처리하기</b>를 누르면 처리할 일을 차례로 엽니다. 처리 후 초록 버튼을 누르면 그룹웨어에서 실제로 처리됐는지 확인합니다.</p>
 <p><b>5. 줄 오른쪽 ⋯</b>에서 내일 다시 보기, 할 일 보드에 추가, 숨기기, 나와 상관없음(같은 보낸 곳·종류 모두 빼기)을 고릅니다. 실수했으면 <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</p>
 <p><b>개인 ToDo</b>는 그룹웨어 개인 ToDo와 연동되어 다른 PC·모바일에서도 같습니다. 위쪽 <b>종류 탭</b>(보고서·계획서·구매·지급·제작·요청·제출·회의)과 <b>사업·과업</b> 단추로 걸러 보고, 종류를 고른 채 쓰면 제목이 '종류(사업명) 세부'로 만들어집니다. 끝에 '금요일'처럼 쓰면 기한이 되고, 반복·체크리스트·문서·예산 연결은 줄을 눌러 고칩니다.</p>
-<p><b>6. 돌아가기</b> 왼쪽 위 <b>GW 비서</b>는 첫 화면, 오른쪽 위 <b>그룹웨어로 돌아가기</b>는 원래 그룹웨어입니다. 다시 열 때는 화면 오른쪽 아래 <b>GW 비서</b> 버튼이나 <kbd>Alt</kbd>+<kbd>G</kbd>.</p>
+<p><b>6. 돌아가기</b> 왼쪽 위 <b>GW 비서</b>는 첫 화면, 오른쪽 위 <b>그룹웨어로 돌아가기</b>는 원래 그룹웨어입니다. 다시 열 때는 화면 오른쪽 아래 <b>GW 비서</b> 버튼이나 <kbd>Alt</kbd>+<kbd>&#96;</kbd>(숫자 1 왼쪽 키).</p>
 <h3>용어</h3><p><span class="term">배부</span> 외부 공문을 담당 부서로 나누는 일 · <span class="term">부서 접수</span> 부서 문서를 담당자가 받는 일 · <span class="term">열람</span> 참고용 문서 · <span class="term">발송 대기</span> 결재 후 내보낼 문서 · <span class="term">근무일대체</span> 휴일 근무 대신 다른 날 쉬는 것</p>
 <h3>안전</h3><p>목록과 검색 자체는 열람 기록을 남기지 않습니다. 결재문서를 열면 열람 기록이 남을 수 있습니다. 작업창의 원래 화면 버튼은 실제로 처리되니 확인 후 누르세요.</p>
-<h3>단축키</h3><p><kbd>1</kbd>~<kbd>9</kbd> 메뉴 · <kbd>H</kbd> 홈 · <kbd>J</kbd>/<kbd>K</kbd> 이동 · <kbd>Enter</kbd> 내용 보기 · <kbd>E</kbd> 확인함 · <kbd>X</kbd> 숨기기 · <kbd>S</kbd> 미루기 · <kbd>T</kbd> 할 일 · <kbd>F</kbd> 연속 처리 · <kbd>R</kbd> 새로고침 · <kbd>/</kbd> 검색 · <kbd>Shift</kbd>+<kbd>D</kbd> 다크/라이트 · <kbd>Ctrl</kbd>+<kbd>K</kbd> 명령 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기 · <kbd>Alt</kbd>+<kbd>G</kbd> 열기·닫기 (한글 입력 상태에서도 동작)</p>
+<h3>단축키</h3><p><kbd>1</kbd>~<kbd>9</kbd> 메뉴 · <kbd>H</kbd> 홈 · <kbd>J</kbd>/<kbd>K</kbd> 이동 · <kbd>Enter</kbd> 내용 보기 · <kbd>E</kbd> 확인함 · <kbd>X</kbd> 숨기기 · <kbd>S</kbd> 미루기 · <kbd>T</kbd> 할 일 · <kbd>F</kbd> 연속 처리 · <kbd>R</kbd> 새로고침 · <kbd>/</kbd> 검색 · <kbd>Shift</kbd>+<kbd>D</kbd> 다크/라이트 · <kbd>Ctrl</kbd>+<kbd>K</kbd> 명령 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기 · <kbd>Alt</kbd>+<kbd>&#96;</kbd> 열기·닫기 (한글 입력 상태에서도 동작)</p>
 <p><button class="btn primary" data-act="closeHelp">닫기</button> <span class="muted">Esc로도 닫힙니다</span></p></div></div>`;
   }
   async function openMenu(which, anchor) {

@@ -88,7 +88,7 @@
       const onKey = e => {
         if (!dlg.isConnected || e.isComposing || e.keyCode === 229) return;
         const target = e.composedPath?.()[0], top = target?.closest?.('[role="dialog"], dialog[open]');
-        if (e.altKey && e.code === 'KeyG') { e.preventDefault(); e.stopPropagation(); status.textContent = '검토를 마치거나 취소한 뒤 다른 화면을 여세요.'; return; }
+        if (e.altKey && e.code === 'Backquote') { e.preventDefault(); e.stopPropagation(); status.textContent = '검토를 마치거나 취소한 뒤 다른 화면을 여세요.'; return; }
         if (typeof dpIsOpen === 'function' && dpIsOpen() || top && top !== dlg) return;
         if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); e.stopPropagation(); status.textContent = '검토를 마치거나 취소한 뒤 다른 화면을 여세요.'; return; }
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); submit(); return; }

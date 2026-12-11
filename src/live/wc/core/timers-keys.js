@@ -28,7 +28,7 @@
   }
   const pendingTimer = setInterval(autoApplyPending, 1000);
   const onDocKey = e => {
-    if (e.altKey && e.code === 'KeyG') { e.preventDefault(); e.stopPropagation(); if (!S.open) open(); else if (leavePane()) close(); return; }
+    if (e.altKey && e.code === 'Backquote') { e.preventDefault(); e.stopPropagation(); if (!S.open) open(); else if (leavePane()) close(); return; }
     if (S.open) handleKey(e);
   };
   document.addEventListener('keydown', onDocKey, true);
