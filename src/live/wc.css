@@ -3005,7 +3005,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .pol-band{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;padding:0;border:0;background:transparent;cursor:pointer;font:inherit}
 .wc .pol-band i{display:block;width:100%;height:var(--h);min-height:3px;border-radius:3px 3px 1px 1px;background:var(--line2);transition:background .15s}
 .wc .pol-band.in i{background:var(--accent)}.wc .pol-band:hover i{background:var(--muted)}.wc .pol-band.in:hover i{background:var(--accent)}
-.wc .pol-band em{font-style:normal;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.wc .pol-band em{font-style:normal;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .wc .pol-band:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .wc .pol-hbar{display:inline-block;vertical-align:middle;width:min(120px,28%);height:8px;margin-right:10px;border-radius:4px;background:var(--soft)}.wc .pol-hbar i{display:block;height:100%;width:var(--w);border-radius:4px;background:var(--accent)}
 .wc .pol-popt tr.on th,.wc .pol-popt tr.on td{background:var(--accent-soft)}
