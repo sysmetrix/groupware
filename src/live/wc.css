@@ -3081,3 +3081,10 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .pol-draft{max-height:520px;overflow:auto}
 @media (max-width:760px){.wc .pol-wf{grid-template-columns:repeat(2,minmax(0,1fr))}.wc .pol-bi-f{grid-template-columns:1fr}.wc .pol-li>.pol-row{padding-right:8px;padding-bottom:40px}.wc .pol-pin{top:auto;bottom:6px;transform:none;right:8px}}
 @container (max-width:760px){.wc .pol-wf{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* v1.141 구글 캘린더 높이 조절: 칸마다 보이는 일정 수를 고르거나 막대를 끌어 높이를 바꾼다 */
+.wc .gc-size{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0 0 4px}
+.wc .gc-size-t{font-size:13px;font-weight:700;color:var(--muted)}
+.wc .gc-size input[type=range]{flex:1 1 220px;min-width:160px;max-width:520px;accent-color:var(--accent);height:28px}
+.wc .gc-size-o{font-size:13px;font-variant-numeric:tabular-nums;color:var(--fg);min-width:130px}
+.wc .gc-size-n{margin:0 0 8px;font-size:12px}
