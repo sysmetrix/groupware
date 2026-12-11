@@ -14,8 +14,8 @@ function make(handler) {
   vm.createContext(ctx); vm.runInContext(code + '\nthis.load = polFieldLoad;', ctx);
   return {load: ctx.load, calls};
 }
-const std = (n, o = {}) => Array.from({length: n}, (_, i) => ({CNTR_NM: '센터' + i, CTPV_NM: o.ctpv || '경기도', SGG_NM: o.sgg || '부천시', LCTN_ROAD_NM: '경기도 부천시 x', PSCP_CNT: 20}));
-const page = (items, total) => ({body: {response: {header: {resultCode: '00'}, body: {items, totalCount: total}}}});
+const std = (n, o = {}) => Array.from({length: n}, (_, i) => ({cntrNm: '센터' + i, ctpvNm: o.ctpv || '경기도', sggNm: o.sgg || '부천시', lctnRoadNm: '경기도 부천시 x', pscpCnt: 20}));
+const page = (items, total) => ({body: {header: {resultCode: '00', resultMsg: 'NORMAL SERVICE.'}, body: {items: {item: items}, totalCount: String(total)}}}); // 실제 응답 모양
 
 test('표준데이터(지역아동센터): 경기도 조건으로 받고, 경기도 줄만 보관한다', async () => {
   const h = make(u => page([...std(2), ...std(1, {ctpv: '서울특별시', sgg: '강남구'})], 3));

@@ -48,19 +48,26 @@ test('바로가기 주소는 2026-12-11 응답을 확인한 https 누리집만�
   assert.ok(decodeURIComponent(policyStatUrl(['가'.repeat(100)]).split('query=')[1]).length <= 40, '낱말은 40자까지');
 });
 
-const ok = (items, code = '00', total = items.length) => ({response: {header: {resultCode: code, resultMsg: 'NORMAL_CODE'}, body: {items, totalCount: String(total), pageNo: '1', numOfRows: '1000'}}});
+// 실제 응답 모양(2026-12-12 확인): 바깥 response 없이 {header, body:{items:{item:[...]}, totalCount}}, 항목명은 camelCase. 내용은 지어낸 것.
+const ok = (items, code = '00', total = items.length) => ({header: {resultCode: code, resultMsg: 'NORMAL SERVICE.'}, body: {items: {item: items}, totalCount: String(total), pageNo: '1', numOfRows: '1000'}});
 
-test('지역아동센터 응답 해석: 항목명 매핑·숫자·날짜·제어문자 정리', () => {
-  const r = policyFieldParse(ok([{CNTR_NM: '예시\u0000센터', CTPV_NM: '경기도', SGG_NM: '부천시', LCTN_ROAD_NM: '경기도 부천시 예시로 1', TELNO: '032-000-0000', PSCP_CNT: '29', NOW_NOPE: '25', TNOEMP: '3', OPER_INST_TYPE: '법인', DATA_CRTR_YMD: '2026-11-12', LAT: '37.5', LOT: '126.7'}, {CNTR_NM: ''}]), 'localChild');
-  assert.equal(r.ok, true); assert.equal(r.rows.length, 1, '이름 없는 줄은 버린다');
+test('지역아동센터 응답 해석(실제 모양): 항목명 매핑·숫자·날짜·제어문자 정리', () => {
+  const r = policyFieldParse(ok([{cntrNm: '예시\u0000센터', ctpvNm: '경기도', sggNm: '부천시', lctnRoadNm: '경기도 부천시 예시로 1', lctnLotnoAddr: '경기도 부천시 예시동 1', telno: '032-000-0000', pscpCnt: '29', nowNope: '25', tnoemp: '3', operInstType: '법인', dataCrtrYmd: '2026-11-12', lat: '37.5', lot: '126.7'}, {cntrNm: ''}]), 'localChild');
+  assert.equal(r.ok, true); assert.equal(r.rows.length, 1, '이름 없는 줄은 버린다'); assert.equal(r.total, 2);
   assert.deepEqual({...r.rows[0]}, {name: '예시 센터', type: '법인', ctpv: '경기도', sgg: '부천시', addr: '경기도 부천시 예시로 1', tel: '032-000-0000', cap: 29, now: 25, staff: 3, date: '20261112', lat: 37.5, lon: 126.7, note: ''});
 });
 
+test('문서의 대문자 항목명(CNTR_NM)과 옛 response 바깥 껍질도 읽는다', () => {
+  const r = policyFieldParse({response: ok([{CNTR_NM: '예시센터', CTPV_NM: '경기도', SGG_NM: '부천시', PSCP_CNT: '10'}])}, 'localChild');
+  assert.deepEqual([r.ok, r.rows[0].name, r.rows[0].sgg, r.rows[0].cap], [true, '예시센터', '부천시', 10]);
+});
+
 test('장애인복지관 프로그램·건강증진센터 해석, items 모양이 달라도(item 배열·단일 객체) 읽는다', () => {
-  const d = policyFieldParse({response: {header: {resultCode: '00'}, body: {items: {item: [{PRGRM_NM: '언어 재활', WLFC_NM: '예시복지관', CTPV_NM: '경기도', SGG_NM: '부천시', UTZTN_TRGT_NM: '장애인', UTZTN_AMT: '0', TELNO: '032-111-2222'}]}, totalCount: 1}}}, 'disabProg');
-  assert.equal(d.rows[0].name, '언어 재활'); assert.equal(d.rows[0].type, '예시복지관'); assert.equal(d.rows[0].note, '장애인 · 무료');
-  const h = policyFieldParse({response: {header: {resultCode: '00'}, body: {items: {hpCnterNm: '부천시정신건강복지센터', hpCnterSe: '정신보건', rdnmadr: '경기도 부천시 길주로 1', operPhoneNumber: '032-345-6789', hpCnterJob: '재가정신질환자 등록관리', operOpenHhmm: '09:00', operColseHhmm: '18:00', referenceDate: '2026-07-11', latitude: '37.50', longitude: '126.76'}, totalCount: 1}}}, 'hpCenter');
-  assert.deepEqual([h.rows[0].ctpv, h.rows[0].sgg, h.rows[0].tel, h.rows[0].note], ['경기도', '부천시', '032-345-6789', '재가정신질환자 등록관리 · 09:00~18:00']);
+  const d = policyFieldParse(ok([{prgrmNm: '언어 재활', wlfcNm: '예시복지관', ctpvNm: '경기도', sggNm: '예시시', lctnRoadNmAddr: '경기도 예시시 예시로 5', utztnTrgtNm: '일반인+장애인', utztnTrgtDtlCndNm: '모든장애인', utztnDtlCn: '월 2회', utztnBgngTm: '09:00', utztnEndTm: '18:00', utztnAmt: '0', telno: '031-111-2222', dataCrtrYmd: '2026-04-16'}]), 'disabProg');
+  assert.equal(d.rows[0].name, '언어 재활'); assert.equal(d.rows[0].type, '예시복지관'); assert.equal(d.rows[0].addr, '경기도 예시시 예시로 5'); assert.equal(d.rows[0].note, '일반인+장애인 · 모든장애인 · 월 2회 · 09:00~18:00 · 무료');
+  assert.equal(policyFieldParse({header: {resultCode: '00'}, body: {items: {item: {prgrmNm: '단일', wlfcNm: 'a'}}, totalCount: 1}}, 'disabProg').rows[0].name, '단일');
+  const h = policyFieldParse({header: {resultCode: '00'}, body: {items: {item: [{hpCnterNm: '예시시정신건강복지센터', hpCnterSe: '정신보건', rdnmadr: '경기도 예시시 길 1', operPhoneNumber: '031-345-6789', hpCnterJob: '재가정신질환자 등록관리', operOpenHhmm: '09:00', operColseHhmm: '18:00', referenceDate: '2026-07-11', latitude: '37.50', longitude: '126.76'}]}, totalCount: 1}}, 'hpCenter');
+  assert.deepEqual([h.rows[0].ctpv, h.rows[0].sgg, h.rows[0].tel, h.rows[0].note], ['경기도', '예시시', '031-345-6789', '재가정신질환자 등록관리 · 09:00~18:00']);
 });
 
 test('응답 오류: 활용신청 전(403 본문)·자료 없음(03)·이상한 모양은 거짓 값을 만들지 않는다', () => {
@@ -68,8 +75,9 @@ test('응답 오류: 활용신청 전(403 본문)·자료 없음(03)·이상한 
   assert.equal(need.ok, false); assert.match(need.msg, /활용신청이 필요/);
   assert.equal(policyFieldParse({OpenAPI_ServiceResponse: {cmmMsgHeader: {errMsg: 'LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR', returnAuthMsg: '일일 한도 초과'}}}, 'localChild').msg, '일일 한도 초과');
   const none = policyFieldParse(ok([], '03'), 'localChild'); assert.deepEqual([none.ok, none.total, none.rows.length], [true, 0, 0]);
-  for (const bad of [null, undefined, 'x', {}, {response: {}}, {response: {header: {resultCode: '00'}}}]) { const r = policyFieldParse(bad, 'localChild'); assert.equal(r.rows.length, 0); }
-  assert.equal(policyFieldParse(null, 'localChild').ok, false); assert.equal(policyFieldParse({response: {header: {resultCode: '00'}}}, 'localChild').total, 0);
+  assert.deepEqual([policyFieldParse({header: {resultCode: '03', resultMsg: 'NODATA_ERROR'}, body: null}, 'disabProg').ok, policyFieldParse({header: {resultCode: '03'}, body: null}, 'disabProg').total], [true, 0], '실제 자료 없음 응답(body: null)');
+  for (const bad of [null, undefined, 'x', {}, {response: {}}, {header: 'x'}]) { const r = policyFieldParse(bad, 'localChild'); assert.equal(r.rows.length, 0); assert.equal(r.ok, false, JSON.stringify(bad)); }
+  assert.deepEqual([policyFieldParse({header: {resultCode: '00'}}, 'localChild').ok, policyFieldParse({header: {resultCode: '00'}}, 'localChild').total], [true, 0]);
   assert.equal(policyFieldParse(ok([{CNTR_NM: 'a'}]), 'nope').ok, false);
   assert.equal(policyFieldParse(ok([{CNTR_NM: 'a'}], '10'), 'localChild').ok, false);
 });
