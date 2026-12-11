@@ -149,7 +149,7 @@
     const px = p.cache.popx, loading = d.legacy && (p.popxBusy || (px && px.sig === 'px0'));
     const note = loading ? `<span class="pol-warn"><span class="spin"></span> 더 많은 달을 받는 중입니다${px && px.total ? ` (${esc(px.done || 0)}/${esc(px.total)})` : ''}. 받는 대로 그래프와 표가 늘어납니다.</span>` : d.legacy && p.err.popx ? `<span class="pol-warn">${esc('더 많은 달을 받지 못했습니다: ' + p.err.popx)} <button class="btn sm" data-act="polRefresh">다시 받기</button></span>` : d.legacy && px && px.fail ? `<span class="pol-warn">${esc(px.fail)}개 달은 읽지 못해 빠져 있습니다.</span>` : !d.legacy ? '<span class="muted">경기도 자료는 두 달 간격 7개 시점(최근 1년)입니다. 부천시 기본 보기는 24개 달까지 봅니다.</span>' : '';
     const sub = d.legacy ? (m ? '월별 · 최근 24개 달까지' : '연도별 · 해마다 마지막 달') : '두 달 간격 · 최근 1년';
-    const main = `<div class="card2 pol-wide"><div class="ct"><span>${esc(d.reg.label)} ${esc(polAgeShort(d.age))} 인구 추이</span><span class="muted">${esc(sub)} · 행정안전부 주민등록</span></div>${polPopAgeCtl(p, d, g)}${lead}${summary}${polPopSvg(d)}<p class="muted pol-note pol-axis">세로 눈금은 0부터가 아니라 이 기간의 최저~최고 범위를 넓혀 그린 것이라 작은 변화도 크게 보입니다. 표의 값을 함께 보세요.</p><div class="pol-tbl-w pol-popw"><table class="pol-tbl pol-popt" aria-label="${esc(`${d.reg.label} ${d.age} 인구 ${m ? '월별' : '연도별'} 표`)}"><thead>${head}</thead><tbody>${body}</tbody></table></div><div class="pol-popfoot">${note}<span class="muted">▲ 늘어남 · ▼ 줄어듦 · 최신이 위</span></div></div>`;
+    const main = `<div class="card2 pol-wide"><div class="ct"><span>${esc(d.reg.label)} ${esc(polAgeShort(d.age))} 인구 추이</span><span class="muted">${esc(sub)} · 행정안전부 주민등록</span></div>${polPopAgeCtl(p, d, g)}${lead}${summary}<div class="pol-popbody"><div class="pol-popviz">${polPopSvg(d)}<p class="muted pol-note pol-axis">세로 눈금은 0부터가 아니라 이 기간의 최저~최고 범위를 넓혀 그린 것이라 작은 변화도 크게 보입니다. 표의 값을 함께 보세요.</p></div><div class="pol-popdata"><div class="pol-tbl-w pol-popw"><table class="pol-tbl pol-popt" aria-label="${esc(`${d.reg.label} ${d.age} 인구 ${m ? '월별' : '연도별'} 표`)}"><thead>${head}</thead><tbody>${body}</tbody></table></div><div class="pol-popfoot">${note}<span class="muted">▲ 늘어남 · ▼ 줄어듦 · 최신이 위</span></div></div></div></div>`;
     // 부천시 기본 보기에서 경기도 자료가 아직 없으면 예전의 행정동 상위 목록을 보인다
     let dong = '';
     if (!g && d.reg.id === R.POLICY_POP_DEFAULT && pop) {
@@ -157,7 +157,7 @@
       dong = dt && dt.top.length ? `<div class="card2"><div class="ct"><span>행정동별 ${esc(polAgeShort(d.age))} 상위 ${esc(dt.top.length)}</span><span class="muted">${esc(polYmText(last.ym))} 기준</span></div><ul class="pol-cm">${dt.top.map(x => `<li><span class="pol-cm-n">${esc(x.n)}</span><i style="--w:${Math.max(3, Math.round(x.v / dt.top[0].v * 100))}%"></i><b>${esc(polNum(x.v))}명</b><span class="muted">${esc(x.pct.toFixed(1))}%</span></li>`).join('')}</ul></div>` : '';
     }
     const more = g ? polPopBandsCard(g, d) + polPopDongCard(g, d, p) + polPopCompareCard(g, d, p) : (!window.BWYFGW_DEMO && !c.noKey ? `<div id="polGProg" class="pol-prog">${p.err.popg ? `<span>${ic('alert')}</span> 시·군 자료를 받지 못했습니다: ${esc(p.err.popg)} <button class="btn sm" data-act="polPopgRetry">다시 받기</button>` : '<span class="spin"></span> <b>행정동·시·군 비교 자료를 받는 중</b> <span class="muted">처음에는 20초쯤 걸립니다</span>'}</div>` : '');
-    return `<div class="pol-pophead">${pick}</div>${main}${more}${dong}`;
+    return `<div class="pol-pophead">${pick}</div>${main}${more ? `<div class="pol-popgrid">${more}</div>` : ''}${dong}`;
   }
   // ---- 처리기 ----
   const polPopSave = () => { if (typeof polViewSave === 'function') polViewSave(); };
