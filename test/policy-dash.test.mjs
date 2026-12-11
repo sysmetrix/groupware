@@ -7,9 +7,9 @@ const T = '20261210', YM = '202612';
 const mk = (ym, n, extra = {}) => Array.from({length: n}, (_, i) => ({id: `${ym}-${i}`, name: `법안 ${ym}-${i}`, date: ym + '10', ...extra}));
 const bills = () => [...['202602', '202603', '202604', '202605', '202606', '202607', '202608', '202609', '202610'].flatMap(m => mk(m, 2)), ...mk('202611', 6, {result: '원안가결'}), ...mk('202610', 4, {result: '대안반영폐기'})];
 
-test('모드 여섯: 대시보드가 첫째, 인구는 따로, 모르는 값은 대시보드로', () => {
-  assert.deepEqual(POLICY_MODES.map(m => m[0]), ['brief', 'trend', 'library', 'pop', 'local', 'report']);
-  assert.deepEqual(POLICY_MODES.map(m => m[1]), ['대시보드', '추이', '자료', '부천시 인구', '재단·지역', '보고서·근거']);
+test('모드 다섯: 대시보드가 첫째, 인구는 지역·인구 안에, 모르는 값은 대시보드로', () => {
+  assert.deepEqual(POLICY_MODES.map(m => m[0]), ['brief', 'trend', 'library', 'local', 'report']);
+  assert.deepEqual(POLICY_MODES.map(m => m[1]), ['대시보드', '추이', '자료', '지역·인구', '보고서·근거']);
   assert.deepEqual(['trend', 'brief', 'report', 'zzz', '', null, undefined].map(policyModeNorm), ['trend', 'brief', 'report', 'brief', 'brief', 'brief', 'brief']);
   assert.deepEqual(['brief', 'trend', 'x'].map(policyModeOk), [true, true, false]);
 });
@@ -35,7 +35,7 @@ test('지표 카드: 큰 숫자·보조·작은 그림·갈 곳, 받지 못한 �
   assert.deepEqual([k.gov.value, k.gov.sub, k.gov.viz.bars.length], ['3', '최근 2주 1건 · 그 앞 2주 2건', 4]);
   assert.equal(k.gov.badge, '줄어듦');
   assert.deepEqual([k.benefit.value, k.benefit.sub, k.benefit.viz.segs.map(x => x.n)], ['3', '부천시 1 · 경기도 0 · 중앙 2', [1, 2]]);
-  assert.deepEqual([k.pop.value, k.pop.tone, k.pop.badge, k.pop.sub, k.pop.go], ['98,515명', 'down', '감소', '-4,518명 (-4.4%) · 1년 전보다', {mode: 'pop', at: 'pop'}]);
+  assert.deepEqual([k.pop.value, k.pop.tone, k.pop.badge, k.pop.sub, k.pop.go], ['98,515명', 'down', '감소', '-4,518명 (-4.4%) · 1년 전보다', {mode: 'local', at: 'pop'}]);
   assert.deepEqual([k.field.value, k.field.sub, k.field.badge], ['6곳', '재단 운영 5곳 · 인증 프로그램 15개', '안전 우수']);
   // 받지 못한 자료는 카드를 만들지 않는다. 키 없이 받은 법률안은 숫자만(그림 없음).
   assert.deepEqual(policyKpis({t8: T}).map(x => x.id), []);

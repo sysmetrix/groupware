@@ -89,6 +89,7 @@
     else if (t.id === 'dfIn') { dfState().filter.q = t.value; if (!e.isComposing) dfRefreshList(); }
     else if (t.id === 'polQ' && typeof polFilterInput === 'function') polFilterInput(t, !!e.isComposing);
     else if (t.id === 'polCustom' && typeof polCustomInput === 'function') polCustomInput(t);
+    else if ((t.id === 'polAgeFrom' || t.id === 'polAgeTo') && typeof polAgeInput === 'function') polAgeInput(t);
     else if (t.id === 'bq') { S.budget.q = t.value; }
     else if (t.id === 'bAllFilter' && typeof bmFilterRows === 'function') { if (!e.isComposing) bmFilterRows(t.value); else BM.q = t.value; }
     else if (t.id === 'cduQ' && typeof cduInput === 'function') cduInput(t, !!e.isComposing);

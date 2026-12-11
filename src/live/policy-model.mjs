@@ -670,7 +670,7 @@ export function policyCertView(rows, oursNames) {
 // 화면을 '무엇을 하려는지'에 따라 다섯 모드로 나눈다. 아래는 모드가 쓰는 계산(순수 함수)이다. 화면·저장소·네트워크는 쓰지 않는다.
 // v1.121: 클릭해서 찾아가는 단계를 줄이려고 브리핑과 추이를 '한눈에' 한 화면으로 합쳤다(결론→현황판→새 자료→해석→주제 비교→추이 차트 순서, 위쪽 바로가기). 예전 'trend' 값은 'brief'로 본다.
 // v1.122: 첫 화면은 줄글 없이 눈으로 읽는 대시보드(지표 카드·미니 차트·마감 띠·처리 도넛·주제 비교), 자세한 것은 탭(추이·자료·재단·지역·보고서·근거)에서 본다. 해석 문장은 보고서·근거 탭으로 옮겼다.
-export const POLICY_MODES = [['brief', '대시보드'], ['trend', '추이'], ['library', '자료'], ['pop', '부천시 인구'], ['local', '재단·지역'], ['report', '보고서·근거']];
+export const POLICY_MODES = [['brief', '대시보드'], ['trend', '추이'], ['library', '자료'], ['local', '지역·인구'], ['report', '보고서·근거']];
 export const policyModeOk = m => POLICY_MODES.some(x => x[0] === m);
 export const policyModeNorm = m => (policyModeOk(m) ? m : 'brief');
 // 줄어듦 판단(늘어남 policyRise 의 반대): 앞선 9개월 월평균이 2건 이상이고 최근 3개월 월평균이 그 2/3 이하.
@@ -730,16 +730,16 @@ export function policyNarrative(o) {
     const ratio = tr.avgBase > 0 ? `${polF1(tr.avgRecent / tr.avgBase)}배` : '';
     const first = tr.avgBase > 0 ? `‘${L}’ 법률안은 최근 3개월 월 ${polF1(tr.avgRecent)}건으로, 앞선 9개월(월 ${polF1(tr.avgBase)}건)의 ${ratio}입니다.` : `‘${L}’ 법률안은 앞선 9개월에는 없다가 최근 3개월에 ${num(tr.recent3)}건이 나왔습니다.`;
     const why = tr.level === 'up' ? ' 뚜렷하게 늘었습니다(기준: 1.5배 이상이고 3개월 5건 이상).' : tr.level === 'down' ? ' 눈에 띄게 줄었습니다(기준: 앞선 9개월 월 2건 이상에서 2/3 이하).' : ' 큰 변화는 없습니다(기준: 늘어남은 1.5배 이상이고 5건 이상, 줄어듦은 2/3 이하).';
-    out.push({id: 'bill', g: 'law', tone: tr.level === 'up' ? 'up' : tr.level === 'down' ? 'down' : '', text: first + why, go: {mode: 'trend'}});
+    out.push({id: 'bill', g: 'law', tone: tr.level === 'up' ? 'up' : tr.level === 'down' ? 'down' : '', text: first + why, v: {level: tr.level, recent3: tr.recent3, avgRecent: tr.avgRecent, avgBase: tr.avgBase, ratio: tr.avgBase > 0 ? tr.avgRecent / tr.avgBase : null, total: tr.total}, go: {mode: 'trend'}});
   }
   const st = o.bills && o.bills.length ? policyBillStats(o.bills) : null;
   if (st && st.total) {
     const n = l => (st.status.find(x => x.label === l) || {n: 0}).n, pend = n('계류 중'), ok = st.status.filter(x => /가결/.test(x.label)).reduce((a, x) => a + x.n, 0), off = st.status.filter(x => /폐기|철회|부결/.test(x.label)).reduce((a, x) => a + x.n, 0), top = st.committees[0];
-    out.push({id: 'status', g: 'law', tone: '', text: `22대 국회에서 이 주제의 법률안 ${num(st.total)}건 중 계류 중 ${num(pend)}건(${Math.round(pend / st.total * 100)}%), 가결 ${num(ok)}건, 폐기·철회 ${num(off)}건입니다.${pend / st.total >= 0.7 ? ' 대부분 아직 심사 중이라 시행까지는 시간이 걸립니다.' : ''}${top ? ` 소관은 ${top.label}에 ${num(top.n)}건(${Math.round(top.n / st.total * 100)}%)이 모여 있습니다.` : ''}`, go: {mode: 'trend'}});
+    out.push({id: 'status', g: 'law', tone: '', v: {total: st.total, pend, pct: Math.round(pend / st.total * 100), ok, off}, text: `22대 국회에서 이 주제의 법률안 ${num(st.total)}건 중 계류 중 ${num(pend)}건(${Math.round(pend / st.total * 100)}%), 가결 ${num(ok)}건, 폐기·철회 ${num(off)}건입니다.${pend / st.total >= 0.7 ? ' 대부분 아직 심사 중이라 시행까지는 시간이 걸립니다.' : ''}${top ? ` 소관은 ${top.label}에 ${num(top.n)}건(${Math.round(top.n / st.total * 100)}%)이 모여 있습니다.` : ''}`, go: {mode: 'trend'}});
   }
   if (Array.isArray(o.notices)) {
     const rows = policyFeedSort('notice', o.notices, t8), soon = rows.filter(r => policyDday(r.due, t8) <= 7);
-    if (rows.length) out.push({id: 'notice', g: 'law', tone: soon.length ? 'hot' : '', text: `의견을 받고 있는 입법예고가 ${num(rows.length)}건입니다.${soon.length ? ` 7일 안에 마감되는 것이 ${soon.length}건이고 가장 빠른 것은 ${policyDdayText(policyDday(rows[0].due, t8))}입니다.` : ` 가장 빠른 마감은 ${policyDdayText(policyDday(rows[0].due, t8))}입니다.`}`, go: {mode: 'library', tab: 'notice'}});
+    if (rows.length) out.push({id: 'notice', g: 'law', tone: soon.length ? 'hot' : '', v: {n: rows.length, soon: soon.length, d: policyDday(rows[0].due, t8)}, text: `의견을 받고 있는 입법예고가 ${num(rows.length)}건입니다.${soon.length ? ` 7일 안에 마감되는 것이 ${soon.length}건이고 가장 빠른 것은 ${policyDdayText(policyDday(rows[0].due, t8))}입니다.` : ` 가장 빠른 마감은 ${policyDdayText(policyDday(rows[0].due, t8))}입니다.`}`, go: {mode: 'library', tab: 'notice'}});
   }
   if (Array.isArray(o.petitions) && o.petitions.length) {
     const last = o.petitions.map(r => r.date || '').sort().pop();
@@ -747,29 +747,41 @@ export function policyNarrative(o) {
   }
   if (Array.isArray(o.gov) && o.gov.length) {
     const w = policyWeekly(o.gov, t8, 4), recent = w[3].n + w[2].n, before = w[1].n + w[0].n;
-    out.push({id: 'gov', g: 'support', tone: '', text: `최근 4주 정부 발표(정책브리핑) ${num(recent + before)}건 중 최근 2주 ${num(recent)}건으로, 그 앞 2주(${num(before)}건)보다 ${recent > before ? '늘었습니다' : recent < before ? '줄었습니다' : '같습니다'}.`, go: {mode: 'library', tab: 'gov'}});
+    out.push({id: 'gov', g: 'support', tone: '', v: {recent, before}, text: `최근 4주 정부 발표(정책브리핑) ${num(recent + before)}건 중 최근 2주 ${num(recent)}건으로, 그 앞 2주(${num(before)}건)보다 ${recent > before ? '늘었습니다' : recent < before ? '줄었습니다' : '같습니다'}.`, go: {mode: 'library', tab: 'gov'}});
   }
   if (Array.isArray(o.benefits) && o.benefits.length) {
     const rows = policyFeedSort('benefit', o.benefits, t8), by = [0, 1, 2].map(k => rows.filter(r => r.rank === k).length);
-    if (rows.length) out.push({id: 'benefit', g: 'support', tone: '', text: `신청할 수 있는 관련 지원 서비스가 ${num(rows.length)}건(부천시 ${by[0]}건, 경기도 ${by[1]}건, 중앙부처 ${by[2]}건)입니다.`, go: {mode: 'library', tab: 'benefit'}});
+    if (rows.length) out.push({id: 'benefit', g: 'support', tone: '', v: {n: rows.length, city: by[0]}, text: `신청할 수 있는 관련 지원 서비스가 ${num(rows.length)}건(부천시 ${by[0]}건, 경기도 ${by[1]}건, 중앙부처 ${by[2]}건)입니다.`, go: {mode: 'library', tab: 'benefit'}});
   }
   const pc = o.popChange;
-  if (pc && Number.isFinite(pc.b)) out.push({id: 'pop', g: 'local', tone: pc.diff < 0 ? 'down' : '', text: `부천시 ${o.ageLabel || '인구'}는 ${num(pc.b)}명으로, ${String(pc.from).slice(0, 4)}년 ${+String(pc.from).slice(4, 6)}월보다 ${num(Math.abs(pc.diff))}명${pc.pct !== null && pc.pct !== undefined ? `(${Math.abs(pc.pct).toFixed(1)}%)` : ''} ${pc.diff < 0 ? '줄었습니다' : '늘었습니다'}.`, go: {mode: 'pop', at: 'pop'}});
+  if (pc && Number.isFinite(pc.b)) out.push({id: 'pop', g: 'local', tone: pc.diff < 0 ? 'down' : '', v: {diff: pc.diff, pct: pc.pct, b: pc.b, rel: !!o.popRelevant, age: o.ageLabel || '', region: o.regionLabel || '부천시'}, text: `${o.regionLabel || '부천시'} ${o.ageLabel || '인구'}는 ${num(pc.b)}명으로, ${String(pc.from).slice(0, 4)}년 ${+String(pc.from).slice(4, 6)}월보다 ${num(Math.abs(pc.diff))}명${pc.pct !== null && pc.pct !== undefined ? `(${Math.abs(pc.pct).toFixed(1)}%)` : ''} ${pc.diff < 0 ? '줄었습니다' : '늘었습니다'}.`, go: {mode: 'local', at: 'pop'}});
   const f = o.facility;
   if (f && f.n) out.push({id: 'facility', g: 'local', tone: '', text: `부천시 청소년수련시설은 ${num(f.n)}곳이고 이 중 재단 운영이 ${num(f.ours)}곳입니다.${f.grade ? ` 재단 운영 시설의 안전 종합평가는 ${f.grade}(${f.yr}년)입니다.` : ''}`, go: {mode: 'local'}});
   if (o.cert && o.cert.n) out.push({id: 'cert', g: 'local', tone: '', text: `부천시 청소년 활동 인증프로그램은 ${num(o.cert.n)}개입니다${o.cert.last ? `(가장 최근 등록 ${policyDateText(o.cert.last)})` : ''}.`, go: {mode: 'library', tab: 'cert'}});
   return out;
 }
-// 한 줄 결론: 해석 문장들의 tone 으로 한 문장을 만든다. 근거가 없으면 ''.
+// 한 줄 결론(v1.133): 가장 먼저 볼 것부터 최대 두 문장으로, 숫자를 넣어 말한다. 예전에는 입법 관심·마감·인구를 고정된 세 문장에 보통/늘고/줄고만 바꿔 넣어서 주제와 날이 달라도 같은 말이 나왔고,
+// 숫자가 없어 '보통 수준'이 무슨 뜻인지 알 수 없었으며, 주제와 상관없는 인구가 늘 붙어 있었다. 이제:
+//  1) 지금 할 일(7일 안 마감 입법예고)  2) 법률안 흐름(숫자·배수)  3) 정부 발표의 달라짐  4) 계류 비율이 높을 때  5) 주제와 관련 있을 때만 인구(1% 이상 변할 때)
+// 문장 두 개를 채우지 못하면 '눈에 띄는 변화는 없습니다'와 가진 숫자를 말한다. 근거가 없으면 ''.
+export function policyHeadParts(label, narr) {
+  if (!narr || !narr.length) return [];
+  const by = id => narr.find(x => x.id === id), num = n => Number(n).toLocaleString('ko-KR'), out = [], b = by('bill'), n = by('notice'), g = by('gov'), st = by('status'), pop = by('pop'), bv = (b && b.v) || {};
+  if (n && n.v && n.v.soon) out.push({w: 9, tone: 'hot', go: n.go, text: `7일 안에 마감되는 입법예고가 ${num(n.v.soon)}건입니다(가장 빠른 것 ${policyDdayText(n.v.d)}). 의견 제출 여부를 먼저 확인하세요`});
+  if (b && b.v) {
+    if (bv.level === 'up') out.push({w: 8, tone: 'up', go: b.go, text: `법률안이 최근 3개월 ${num(bv.recent3)}건으로 앞선 9개월 월평균의 ${polF1(bv.ratio)}배로 늘었습니다`});
+    else if (bv.level === 'down') out.push({w: 7, tone: 'down', go: b.go, text: `법률안이 최근 3개월 ${num(bv.recent3)}건으로 앞선 9개월 월평균의 ${polF1(bv.ratio)}배로 줄었습니다`});
+    else out.push({w: 3, tone: '', go: b.go, text: `법률안은 최근 3개월 ${num(bv.recent3)}건으로 평소(월 ${polF1(bv.avgBase)}건) 수준입니다`});
+  }
+  if (g && g.v && g.v.recent + g.v.before >= 3 && (g.v.recent >= g.v.before * 2 || g.v.before >= g.v.recent * 2)) out.push({w: 6, tone: '', go: g.go, text: `정부 발표가 최근 2주 ${num(g.v.recent)}건으로 그 앞 2주(${num(g.v.before)}건)보다 ${g.v.recent > g.v.before ? '늘었습니다' : '줄었습니다'}`});
+  if (st && st.v && st.v.total >= 5 && st.v.pct >= 70) out.push({w: 2, tone: '', go: st.go, text: `22대 법률안 ${num(st.v.total)}건 중 ${st.v.pct}%가 아직 계류 중이라 시행까지는 시간이 걸립니다`});
+  if (pop && pop.v && pop.v.rel && pop.v.pct !== null && pop.v.pct !== undefined && Math.abs(pop.v.pct) >= 1) out.push({w: 4, tone: pop.v.diff < 0 ? 'down' : 'up', go: pop.go, text: `${pop.v.region || '부천시'} ${pop.v.age || '인구'}는 1년 전보다 ${Math.abs(pop.v.pct).toFixed(1)}% ${pop.v.diff < 0 ? '줄었습니다' : '늘었습니다'}`});
+  if (!out.length) { const facts = []; if (b && b.v && b.v.total !== undefined) facts.push(`법률안 ${num(b.v.total)}건`); if (n && n.v) facts.push(`의견 받는 입법예고 ${num(n.v.n)}건`); return [{w: 0, tone: '', calm: true, go: null, text: `눈에 띄는 변화는 없습니다${facts.length ? ' (' + facts.join(', ') + ')' : ''}`}]; }
+  return out.sort((x, y) => y.w - x.w).slice(0, 2);
+}
 export function policyHeadline(label, narr) {
-  const by = id => (narr || []).find(x => x.id === id);
-  if (!narr || !narr.length) return '';
-  const b = by('bill'), n = by('notice'), parts = [];
-  if (b) parts.push(`입법 관심은 ${b.tone === 'up' ? '늘고 있습니다' : b.tone === 'down' ? '줄고 있습니다' : '보통 수준입니다'}`);
-  if (n) parts.push(n.tone === 'hot' ? '곧 마감되는 입법예고가 있어 확인이 필요합니다' : '급한 입법예고 마감은 없습니다');
-  const pop = by('pop');
-  if (pop) parts.push(`부천시 인구는 ${pop.tone === 'down' ? '줄고' : '늘고'} 있습니다`);
-  return parts.length ? `‘${label}’: ${parts.join('. ')}.` : '';
+  const parts = policyHeadParts(label, narr);
+  return parts.length ? `‘${label}’: ${parts.map(x => x.text).join('. ')}.` : '';
 }
 // 보고서 문단: 해석 문장을 묶음(입법·제도 / 지역 현황 / 지원·정책 발표)별로 옮긴다. 출처 줄과 조회 시각을 붙인다.
 export function policyReportText(label, narr, at) {
@@ -842,14 +854,14 @@ export function policyPopWanted(list, have, maxMonths = 24) {
 }
 // 시계열: unit 'm'(월별, 최근 maxMonths 개) | 'y'(연도별, 해마다 마지막 달). key 'youth'|'young'|'total'. 오래된 달 먼저.
 export function policyPopSeries(months, unit, key, maxMonths = 24) {
-  const k = ['youth', 'young', 'total'].includes(key) ? key : 'total', yms = Object.keys(months || {}).sort();
+  const k = ['youth', 'young', 'total', 'rng'].includes(key) ? key : 'total', yms = Object.keys(months || {}).sort();
   const pick = unit === 'y' ? Object.values(yms.reduce((o, ym) => { o[ym.slice(0, 4)] = ym; return o; }, {})).sort() : yms.slice(-maxMonths);
   return pick.map(ym => ({ym, label: unit === 'y' ? (ym.slice(4) === '12' ? `${ym.slice(0, 4)}년` : `${ym.slice(0, 4)}년(${+ym.slice(4)}월)`) : `${ym.slice(2, 4)}.${ym.slice(4)}`, v: months[ym][k], youth: months[ym].youth, young: months[ym].young, total: months[ym].total}));
 }
 const polPrevYear = ym => String(+ym.slice(0, 4) - 1) + ym.slice(4);
 // 표: 최신 달이 맨 위. diff·pct 는 앞 점(월별은 전 달, 연도별은 전년) 대비, yoy 는 월별에서만 1년 전 같은 달 대비.
 export function policyPopTable(points, unit, months, key) {
-  const k = ['youth', 'young', 'total'].includes(key) ? key : 'total', rows = (points || []).map((pt, i) => {
+  const k = ['youth', 'young', 'total', 'rng'].includes(key) ? key : 'total', rows = (points || []).map((pt, i) => {
     const prev = i ? points[i - 1].v : null, y1 = unit === 'm' && months && months[polPrevYear(pt.ym)] ? months[polPrevYear(pt.ym)][k] : null;
     return {...pt, diff: prev === null ? null : pt.v - prev, pct: prev ? (pt.v - prev) / prev * 100 : null, yoy: y1 === null ? null : pt.v - y1, yoyPct: y1 ? (pt.v - y1) / y1 * 100 : null};
   });
@@ -865,6 +877,139 @@ export function policyPopSummary(points) {
 export function policyPopTsv(rows, unit, ageLabel) {
   const f = x => (x === null || x === undefined ? '' : String(x)), h = ['기간', ageLabel + ' 인구(명)', unit === 'y' ? '전년 대비 증감' : '전 달 대비 증감', unit === 'y' ? '전년 대비 증감률(%)' : '전 달 대비 증감률(%)'].concat(unit === 'm' ? ['전년 같은 달 대비 증감', '전년 같은 달 대비 증감률(%)'] : []);
   return [h].concat((rows || []).map(r => [r.label, r.v, f(r.diff), r.pct === null ? '' : r.pct.toFixed(2)].concat(unit === 'm' ? [f(r.yoy), r.yoyPct === null ? '' : r.yoyPct.toFixed(2)] : []))).map(l => l.join('\t')).join('\n');
+}
+
+// ---------- v1.133 지역 인구: 경기도 시·군, 연령 직접 지정, 행정동 표, 시·군 비교 ----------
+// 행안부 주민등록 인구(행정동·1세 단위)는 전국 자료라 지역은 행정기관코드 앞자리·시군구명으로 가른다. 기본 지역은 부천시.
+// 시·군 이름은 자료의 시군구명 첫 낱말('수원시 장안구' → '수원시')로 맞추므로 코드는 보이는 순서와 확인용이다.
+export const POLICY_POP_AREAS = ['서부', '북부', '남부', '동부'];
+const polPR = (code, name, area) => ({id: 'c' + code, label: name, code, name, area});
+export const POLICY_POP_REGIONS = [
+  polPR('4119', '부천시', '서부'), polPR('4139', '시흥시', '서부'), polPR('4121', '광명시', '서부'), polPR('4157', '김포시', '서부'), polPR('4127', '안산시', '서부'), polPR('4117', '안양시', '서부'), polPR('4141', '군포시', '서부'), polPR('4143', '의왕시', '서부'), polPR('4129', '과천시', '서부'),
+  polPR('4128', '고양시', '북부'), polPR('4148', '파주시', '북부'), polPR('4115', '의정부시', '북부'), polPR('4163', '양주시', '북부'), polPR('4125', '동두천시', '북부'), polPR('4165', '포천시', '북부'), polPR('4180', '연천군', '북부'), polPR('4182', '가평군', '북부'), polPR('4136', '남양주시', '북부'), polPR('4131', '구리시', '북부'),
+  polPR('4111', '수원시', '남부'), polPR('4113', '성남시', '남부'), polPR('4146', '용인시', '남부'), polPR('4159', '화성시', '남부'), polPR('4137', '오산시', '남부'), polPR('4122', '평택시', '남부'), polPR('4155', '안성시', '남부'),
+  polPR('4145', '하남시', '동부'), polPR('4161', '광주시', '동부'), polPR('4150', '이천시', '동부'), polPR('4167', '여주시', '동부'), polPR('4183', '양평군', '동부'),
+];
+export const POLICY_POP_GG = {id: 'gg', label: '경기도 전체', code: '41', name: '경기도', area: ''};
+export const POLICY_POP_DEFAULT = 'c4119';
+export const policyPopRegion = id => (id === 'gg' ? POLICY_POP_GG : POLICY_POP_REGIONS.find(r => r.id === id) || null);
+export const policyPopRegionNorm = id => (policyPopRegion(id) ? id : POLICY_POP_DEFAULT);
+// 같은 권역의 다른 시·군(비교 후보로 한 번에 담기)
+export const policyPopSameArea = id => { const r = policyPopRegion(id); return r && r.area ? POLICY_POP_REGIONS.filter(x => x.area === r.area && x.id !== id).map(x => x.id) : []; };
+// 비교에 담은 시·군을 고른 모양으로: 알려진 시·군, 중복 없음, 지금 보는 지역 제외, 최대 max개.
+export const policyPopCmpNorm = (list, cur, max = 4) => [...new Set((Array.isArray(list) ? list : []).filter(x => x !== cur && POLICY_POP_REGIONS.some(r => r.id === x)))].slice(0, max);
+// 연령 범위: 0~110세, 앞이 뒤보다 크면 서로 바꾼다. 쓸 수 없으면 null.
+export function policyPopRangeNorm(from, to) {
+  if (from === null || to === null || from === undefined || to === undefined) return null;
+  const a = Math.round(Number(from)), b = Math.round(Number(to));
+  if (!Number.isFinite(a) || !Number.isFinite(b) || String(from).trim() === '' || String(to).trim() === '') return null;
+  const lo = Math.max(0, Math.min(110, Math.min(a, b))), hi = Math.max(0, Math.min(110, Math.max(a, b)));
+  return {from: lo, to: hi};
+}
+export const policyPopRangeLabel = (from, to) => (from === 0 && to >= 110 ? '전체' : from === POLICY_AGES.youth[0] && to === POLICY_AGES.youth[1] ? '청소년(9~24세)' : from === POLICY_AGES.young[0] && to === POLICY_AGES.young[1] ? '청년(19~34세)' : to >= 110 ? `${from}세 이상` : from === to ? `${from}세` : `${from}~${to}세`);
+// 한 행(행정동)의 나이별 인구 111칸(0~109세, 110세 이상). 남녀 합. 열 이름은 policyAgeSum 과 같이 두 가지를 읽는다.
+export function policyPopAges(row) {
+  const out = [], g = k => (row && (row[k] !== undefined ? row[k] : row['만' + k]));
+  for (let a = 0; a <= 109; a++) out.push((Number(g(a + '세남자')) || 0) + (Number(g(a + '세여자')) || 0));
+  out.push((Number(g('110세이상 남자')) || Number(g('110세이상남자')) || Number(g('110세남자')) || 0) + (Number(g('110세이상 여자')) || Number(g('110세이상여자')) || Number(g('110세여자')) || 0));
+  return out;
+}
+export const policyPopAgesPack = ages => (Array.isArray(ages) ? ages : []).map(n => (Number(n) || 0).toString(36)).join(',');
+export const policyPopAgesUnpack = s => (typeof s === 'string' && s ? s.split(',').map(x => parseInt(x, 36) || 0) : []);
+// 나이 합: from~to세(둘 다 포함, 110은 110세 이상).
+export function policyPopRangeSum(ages, from, to) {
+  let n = 0;
+  for (let a = Math.max(0, from); a <= Math.min(110, to); a++) n += Number(ages && ages[a]) || 0;
+  return n;
+}
+// 5살 묶음(0~4, 5~9, … 100세 이상) 인구: 그림과 연령 범위 고르기에 쓴다.
+export function policyPopBands(ages, step = 5) {
+  const out = [];
+  for (let a = 0; a <= 100; a += step) { const to = a >= 100 ? 110 : a + step - 1; out.push({from: a, to, label: a >= 100 ? '100+' : String(a), n: policyPopRangeSum(ages, a, to)}); }
+  return out;
+}
+// 행정동 행 전체 → 시·군별 합계. rows 는 한 달(여러 시·군이 섞여도 됨). 반환 {ym, cities: {시·군 이름: {code, total, youth, young, ages[111], n, dl:[{n, t, a(묶음)}]}}}
+// 시·군 이름은 시군구명 첫 낱말, 구가 있는 시('수원시 장안구')는 동 이름 앞에 구를 붙인다.
+export function policyPopCities(rows, withDongs = false) {
+  const cities = {};
+  let ym = '';
+  for (const r of rows || []) {
+    if (!r || !r['행정기관코드']) continue;
+    // 시군구명 열이 없는 옛 달은 행정기관코드 앞 네 자리로 시·군을 찾는다(구 이름은 알 수 없다)
+    const sg = String(r['시군구명'] || '').trim() || ((POLICY_POP_REGIONS.find(x => String(r['행정기관코드']).startsWith(x.code)) || {}).name || '');
+    if (!sg) continue;
+    const [name, ...gu] = sg.split(/\s+/), c = cities[name] || (cities[name] = {code: String(r['행정기관코드']).slice(0, 4), total: 0, youth: 0, young: 0, ages: new Array(111).fill(0), n: 0, dl: []});
+    ym = ym || String(r['기준연월'] || '').replace(/\D/g, '').slice(0, 6);
+    const ages = policyPopAges(r);
+    c.total += Number(r['계']) || 0; c.n++;
+    for (let i = 0; i <= 110; i++) c.ages[i] += ages[i];
+    if (withDongs) { const dn = String(r['읍면동명'] || '').trim(); if (dn) c.dl.push({n: (gu.length ? gu.join(' ') + ' ' : '') + dn, t: Number(r['계']) || 0, a: policyPopAgesPack(ages)}); }
+  }
+  for (const c of Object.values(cities)) { c.youth = policyPopRangeSum(c.ages, ...POLICY_AGES.youth); c.young = policyPopRangeSum(c.ages, ...POLICY_AGES.young); }
+  return {ym, cities};
+}
+// 달별 시·군 합계 모음(policyPopCities 결과 여러 달, 오래된 달 먼저) → 저장 모양
+// {yms:[...], cities:{이름:{code, rows:[{ym,total,a(묶음)}]}}, dongs:{이름:[{n,t,a}]}} (행정동은 마지막 달만)
+export function policyPopGBuild(months) {
+  const list = (months || []).filter(m => m && m.ym && m.cities), out = {yms: list.map(m => m.ym), cities: {}, dongs: {}};
+  for (const m of list) for (const [name, c] of Object.entries(m.cities)) {
+    const o = out.cities[name] || (out.cities[name] = {code: c.code, rows: []});
+    o.rows.push({ym: m.ym, total: c.total, a: policyPopAgesPack(c.ages)});
+  }
+  const last = list[list.length - 1];
+  if (last) for (const [name, c] of Object.entries(last.cities)) if (c.dl && c.dl.length) out.dongs[name] = c.dl;
+  return out;
+}
+// 저장된 시·군 자료가 쓸 만한 모양인지.
+export const policyPopGOk = g => !!(g && Array.isArray(g.yms) && g.yms.length >= 2 && g.cities && typeof g.cities === 'object' && Object.keys(g.cities).length >= 5);
+// 한 지역(시·군 이름 또는 '경기도')의 달별 {ym: {total, youth, young, rng, ages}}. rng 는 range({from,to}) 연령의 합. 경기도는 모든 시·군의 합.
+export function policyPopGMonths(g, name, range) {
+  if (!policyPopGOk(g)) return {};
+  const rg = range && Number.isFinite(range.from) ? range : {from: 0, to: 110}, out = {};
+  const add = (ym, total, ages) => {
+    const o = out[ym] || (out[ym] = {total: 0, youth: 0, young: 0, rng: 0, ages: new Array(111).fill(0)});
+    o.total += total; for (let i = 0; i <= 110; i++) o.ages[i] += ages[i] || 0;
+  };
+  const names = name === '경기도' ? Object.keys(g.cities) : [name];
+  for (const nm of names) for (const r of (g.cities[nm] || {rows: []}).rows) add(r.ym, r.total, policyPopAgesUnpack(r.a));
+  for (const o of Object.values(out)) { o.youth = policyPopRangeSum(o.ages, ...POLICY_AGES.youth); o.young = policyPopRangeSum(o.ages, ...POLICY_AGES.young); o.rng = policyPopRangeSum(o.ages, rg.from, rg.to); }
+  return out;
+}
+// 가장 최근 달의 나이별 111칸(지역 합계).
+export function policyPopGAges(g, name) {
+  const m = policyPopGMonths(g, name, null), yms = Object.keys(m).sort();
+  return yms.length ? m[yms[yms.length - 1]].ages : [];
+}
+// 행정동 표: 선택 연령 합과 전체, 선택 비율. sort 'n'(인구) | 'r'(연령 비율) | 'name'. 반환 {rows:[{n, v, t, share(지역 안 비중%), ratio(그 동 인구 중 선택 연령 %)}], sum}
+export function policyPopDongTable(dl, range, sort = 'n') {
+  const rg = range || {from: 0, to: 110}, rows = (dl || []).map(d => ({n: d.n, v: policyPopRangeSum(policyPopAgesUnpack(d.a), rg.from, rg.to), t: d.t})), sum = rows.reduce((a, r) => a + r.v, 0);
+  for (const r of rows) { r.share = sum ? r.v / sum * 100 : 0; r.ratio = r.t ? r.v / r.t * 100 : 0; }
+  rows.sort(sort === 'name' ? (a, b) => a.n.localeCompare(b.n, 'ko') : sort === 'r' ? (a, b) => b.ratio - a.ratio || b.v - a.v : (a, b) => b.v - a.v || a.n.localeCompare(b.n, 'ko'));
+  return {rows, sum};
+}
+// 시·군 표(경기도 전체 보기): 모든 시·군의 선택 연령 인구, 1년(맨 처음 시점) 대비.
+export function policyPopCityTable(g, range, sort = 'n') {
+  if (!policyPopGOk(g)) return [];
+  const rows = Object.keys(g.cities).map(nm => {
+    const m = policyPopGMonths(g, nm, range), yms = Object.keys(m).sort(), a = m[yms[0]], b = m[yms[yms.length - 1]];
+    return {name: nm, v: b.rng, t: b.total, diff: b.rng - a.rng, pct: a.rng ? (b.rng - a.rng) / a.rng * 100 : null, from: yms[0], to: yms[yms.length - 1]};
+  });
+  rows.sort(sort === 'pct' ? (x, y) => (y.pct ?? -1e9) - (x.pct ?? -1e9) : sort === 'name' ? (x, y) => x.name.localeCompare(y.name, 'ko') : (x, y) => y.v - x.v);
+  return rows;
+}
+// 시·군 비교: items=[{id,label,pts:[{ym,v}]}]. 모두에 있는 달만 쓰고 첫 시점을 100으로 맞춘 지수와 변화를 준다. 증감률 큰 순.
+export function policyPopCompare(items) {
+  const list = (items || []).filter(x => x && Array.isArray(x.pts) && x.pts.length >= 2);
+  if (list.length < 1) return null;
+  const common = list.map(x => new Set(x.pts.map(p => p.ym))).reduce((a, s) => new Set([...a].filter(y => s.has(y))));
+  const yms = [...common].sort();
+  if (yms.length < 2) return null;
+  const lines = list.map(x => {
+    const by = Object.fromEntries(x.pts.map(p => [p.ym, p.v])), first = by[yms[0]], last = by[yms[yms.length - 1]];
+    return {id: x.id, label: x.label, vals: yms.map(y => by[y]), idx: yms.map(y => (first ? by[y] / first * 100 : 100)), first, last, diff: last - first, pct: first ? (last - first) / first * 100 : null};
+  });
+  const ranked = lines.slice().sort((a, b) => (b.pct ?? -1e9) - (a.pct ?? -1e9)).map((l, i) => ({...l, rank: i + 1}));
+  return {yms, lines, ranked};
 }
 
 // ---------- v1.121 한눈에: 자료 현황판과 모아보기 ----------
@@ -959,7 +1104,7 @@ export function policyKpis(o) {
     out.push({id: 'benefit', label: '지원 서비스', value: num(rows.length), sub: `부천시 ${by[0]} · 경기도 ${by[1]} · 중앙 ${by[2]}`, tone: '', badge: '', viz: rows.length ? {type: 'stack', segs: [{k: 'pend', label: '부천시', n: by[0]}, {k: 'ok', label: '경기도', n: by[1]}, {k: 'oth', label: '중앙', n: by[2]}].filter(x => x.n > 0)} : null, go: {mode: 'library', tab: 'benefit'}});
   }
   const pc = o.popChange;
-  if (pc && Number.isFinite(pc.b)) out.push({id: 'pop', label: `부천시 ${o.ageLabel || '인구'}`, value: num(pc.b) + '명', sub: `${pc.diff >= 0 ? '+' : ''}${num(pc.diff)}명${pc.pct !== null && pc.pct !== undefined ? ` (${pc.pct >= 0 ? '+' : ''}${pc.pct.toFixed(1)}%)` : ''} · 1년 전보다`, tone: pc.diff < 0 ? 'down' : 'up', badge: pc.diff < 0 ? '감소' : '증가', viz: Array.isArray(o.popPts) && o.popPts.length > 2 ? {type: 'spark', series: o.popPts.map(x => x.v), note: '인구 추이', zoom: true} : null, go: {mode: 'pop', at: 'pop'}});
+  if (pc && Number.isFinite(pc.b)) out.push({id: 'pop', label: `부천시 ${o.ageLabel || '인구'}`, value: num(pc.b) + '명', sub: `${pc.diff >= 0 ? '+' : ''}${num(pc.diff)}명${pc.pct !== null && pc.pct !== undefined ? ` (${pc.pct >= 0 ? '+' : ''}${pc.pct.toFixed(1)}%)` : ''} · 1년 전보다`, tone: pc.diff < 0 ? 'down' : 'up', badge: pc.diff < 0 ? '감소' : '증가', viz: Array.isArray(o.popPts) && o.popPts.length > 2 ? {type: 'spark', series: o.popPts.map(x => x.v), note: '인구 추이', zoom: true} : null, go: {mode: 'local', at: 'pop'}});
   const f = o.facility;
   if (f && f.n) out.push({id: 'field', label: '청소년 시설(부천시)', value: num(f.n) + '곳', sub: `재단 운영 ${num(f.ours)}곳${o.certN ? ` · 인증 프로그램 ${num(o.certN)}개` : ''}`, tone: '', badge: f.grade ? '안전 ' + f.grade.replace(/^모두 /, '') : '', viz: null, go: {mode: 'local'}});
   return out;
