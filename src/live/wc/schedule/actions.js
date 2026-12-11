@@ -5,7 +5,7 @@
   HOME_ACTS.gcalMode = (el, v, e) => { gcalCfg().mode = v; saveLocal(); renderMain(); };
   HOME_ACTS.gcalSave = (el, v, e) => { gcalSave(); };
   HOME_ACTS.gcalCancel = (el, v, e) => { S.gcalEdit = false; S.gcalPick = null; renderMain(); };
-  HOME_ACTS.gcalEdit = (el, v, e) => { S.gcalEdit = true; S.gcalPick = null; renderMain(); };
+  HOME_ACTS.gcalEdit = (el, v, e) => { S.gcalEdit = true; S.gcalPick = null; renderMain(); if (gcalHasListBridge() && gcalCfg().email) gcalLoad(gcalCfg().email); };
   HOME_ACTS.gcalLoad = (el, v, e) => { gcalLoad(); };
   HOME_ACTS.gcalPickTog = (el, v, e) => { gcalPickToggle(el); };
   HOME_ACTS.gcalPickClear = (el, v, e) => { gcalPickClear(); };

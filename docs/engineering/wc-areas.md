@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 8 | 27 | 12 | 3 | 8 | 38 | 6 | 11 | 13 | 15 | 3 |  |
+| **core** | · | 8 | 27 | 13 | 3 | 8 | 38 | 6 | 11 | 13 | 15 | 3 |  |
 | **home** | 37 | · | 12 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 41 | 6 | · |  |  | 3 | 9 | 2 |  |  |  | 1 |  |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |  |
@@ -24,11 +24,11 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 576: 다른 영역 288, 같은 영역 다른 파일 234, 같은 파일 33, 조각 밖 21.
+전체 581: 다른 영역 289, 같은 영역 다른 파일 234, 같은 파일 33, 조각 밖 25.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 72 | 45 | 18 | 2 | 7 |
+| core | 73 | 46 | 18 | 2 | 7 |
 | home | 48 | 39 | 5 | 2 | 2 |
 | todo | 78 | 28 | 46 | 3 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
@@ -39,10 +39,10 @@
 | safety | 7 | 6 | 0 | 1 | 0 |
 | chat | 145 | 54 | 76 | 15 | 0 |
 | settings | 31 | 25 | 3 | 1 | 2 |
-| policy | 51 | 9 | 41 | 0 | 1 |
+| policy | 55 | 9 | 41 | 0 | 5 |
 | outlook | 3 | 2 | 0 | 0 | 1 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (144)
+## 뼈대(core)가 기능 영역을 부르는 곳 (145)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -100,6 +100,7 @@
 | `recAbort` | safety/recorder.js | core/events.js, core/timers-keys.js |
 | `showNoticeIfNeeded` | safety/governance.js | core/lifecycle.js |
 | `updateStop` | safety/governance.js | core/lifecycle.js |
+| `gcalEmailChanged` | schedule/gcal.js | core/events.js |
 | `gsyncPick` | schedule/gsync.js | core/events.js |
 | `loadApps` | schedule/calendar.js | core/views.js |
 | `resEnsure` | schedule/resource.js | core/views.js |
@@ -274,7 +275,7 @@
 
 ### schedule: 일정·예약: 달력, 직원 근태 레이어, 자원 예약, 구글 캘린더
 
-공개 이름 25개.
+공개 이름 26개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -284,6 +285,7 @@
 | `calendarSetDay` | schedule/calendar.js | home |
 | `effDept` | schedule/calendar.js | home |
 | `ensureTeam` | schedule/calendar.js | chat, home |
+| `gcalEmailChanged` | schedule/gcal.js | core |
 | `gsyncGet` | schedule/gsync.js | chat |
 | `gsyncMd` | schedule/gsync.js | chat |
 | `gsyncPick` | schedule/gsync.js | core |
@@ -545,7 +547,7 @@
 
 ## 화면 상태(S) 키의 주인
 
-`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 84개 가운데 여러 영역이 바꾸는 키 13개.
+`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 85개 가운데 여러 영역이 바꾸는 키 13개.
 
 | 키 | 주인 | 함께 바꾸는 영역 | 함께 바꾸는 이유 | 읽는 영역 수 |
 |---|---|---|---|---|
@@ -579,6 +581,7 @@
 | `S.focus` | todo |  |  | 6 |
 | `S.forms` | safety |  |  | 2 |
 | `S.gcalEdit` | schedule |  |  | 1 |
+| `S.gcalPick` | schedule |  |  | 2 |
 | `S.goods` | drafting |  |  | 1 |
 | `S.gsync` | schedule |  |  | 2 |
 | `S.helpOpen` | core | attendance, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 3 |

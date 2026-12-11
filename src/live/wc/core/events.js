@@ -128,6 +128,7 @@
     if (t.id === 'resTitle') { resSyncForm(); const rs = resState(); if (rs.confirm) rs.rev++; } // 저장 중 새 입력은 이전 요청 완료로 지우지 않는다
     if (t.id === 'resStart' || t.id === 'resEnd' || t.id === 'resDesc') { const rs = resState(); if (t.id !== 'resDesc') rs.form.auto = false; resSyncForm(); if (rs.check) { rs.check = null; renderMain(); } else if (typeof resPaintStatus === 'function') resPaintStatus(); }
     if (t.id === 'setImportFile') settingsImport(t);
+    if (t.id === 'gcalEmail' && typeof gcalEmailChanged === 'function') { gcalEmailChanged(t); return; }
     if (t.classList && t.classList.contains('setc')) saveSettingField(t);
     if (t.dataset && t.dataset.b) saveBudgetRows();
     if (t.dataset && t.dataset.gsl) gsyncPick(t.dataset.gsl, t.value);

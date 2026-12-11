@@ -65,10 +65,14 @@
       window.postMessage({bwyfgw: 'gcal-list', id, want}, location.origin);
     });
   }
-  async function gcalLoad() {
+  // 이메일 칸을 벗어날 때(값이 바뀔 때) 목록을 자동으로 불러온다. 형식이 맞지 않으면 조용히 기다린다.
+  function gcalEmailChanged(el) {
+    if (gcalHasListBridge() && gcalIdOk(String(el.value || '').trim())) gcalLoad();
+  }
+  async function gcalLoad(emailArg) {
     const pk = gcalPickState();
     if (pk.busy) return;
-    const typed = ($('#gcalEmail') || {}).value ? $('#gcalEmail').value.trim() : '';
+    const typed = typeof emailArg === 'string' ? emailArg.trim() : (($('#gcalEmail') || {}).value ? $('#gcalEmail').value.trim() : '');
     if (!gcalIdOk(typed)) { toast('구글 이메일 형식이 맞지 않습니다.'); return; }
     const email = typed.toLowerCase(), c = gcalCfg();
     pk.email = typed; pk.text = ($('#gcalExtra') || {}).value != null ? $('#gcalExtra').value : pk.text;
@@ -120,6 +124,11 @@
     }
     return `<div style="display:flex;flex-direction:column;gap:8px"><div>${btn}</div>${err}${body}</div>`;
   }
+  // 캘린더 ID를 직접 적는 칸. 목록 불러오기가 되는 확장에서는 접어 둔다(고르기가 기본).
+  function gcalManual(textVal) {
+    const ta = `<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)">캘린더 목록과 색 (한 줄에 하나: 캘린더ID 색상 이름)<textarea class="inp" id="gcalExtra" rows="9" style="font-family:inherit" placeholder="name@gmail.com #e7ba51 일상&#10;xxxx@group.calendar.google.com #489160 성장">${esc(textVal)}</textarea></label><div class="muted" style="font-size:12px">색상(#e7ba51 같은 6자리)과 이름은 생략해도 됩니다. 색은 구글 캘린더 화면의 색과 같게 적으면 원본처럼 구분됩니다. 캘린더 ID는 구글 캘린더 → 해당 캘린더 설정 → "캘린더 통합"에 있습니다.</div>`;
+    return gcalHasListBridge() ? `<details><summary style="cursor:pointer;font-size:12px;color:var(--muted)">캘린더 ID를 직접 입력하기(고급)</summary>${ta}</details>` : ta;
+  }
   function vGcal() {
     if (!allowed('googleCalendar')) return pgh('일정·예약', '관리자 설정으로 꺼져 있습니다', '');
     const c = gcalCfg();
@@ -131,8 +140,8 @@
       <div class="box" id="gcalSetup"><div style="display:flex;flex-direction:column;gap:10px;max-width:700px">
         <label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)">내 구글 계정 이메일<input class="inp" id="gcalEmail" type="email" value="${esc(emailVal)}" placeholder="예) name@gmail.com" style="height:36px"></label>
         ${gcalPickHtml(pk)}
-        ${pk.list ? '' : `<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)">캘린더 목록과 색 (한 줄에 하나: 캘린더ID 색상 이름)<textarea class="inp" id="gcalExtra" rows="9" style="font-family:inherit" placeholder="name@gmail.com #e7ba51 일상&#10;xxxx@group.calendar.google.com #489160 성장">${esc(textVal)}</textarea></label>`}
-        <div class="muted" style="font-size:12px">${gcalHasListBridge() ? '이메일을 적고 [내 캘린더 불러오기]를 누르면 구글에 있는 캘린더 중 이 화면에 볼 것을 고를 수 있습니다(이메일만 넣으면 구글이 기본 캘린더 하나만 보여 줍니다). ' : ''}${pk.list ? '' : '색상(#e7ba51 같은 6자리)과 이름은 생략해도 됩니다.'} 색은 구글 캘린더 화면의 색과 같게 적으면 원본처럼 구분됩니다. 캘린더 ID는 구글 캘린더 → 해당 캘린더 설정 → "캘린더 통합"에 있습니다. 다른 PC에서 이미 설정했다면 입력하지 말고 설정 → “다른 PC로 설정 옮기기”에서 파일로 가져오세요. 이 브라우저에서 구글에 로그인되어 있어야 하며, 일정 내용은 GW 비서에 저장되지 않고 구글 화면이 그대로 표시됩니다.</div>
+        ${pk.list ? '' : gcalManual(textVal)}
+        <div class="muted" style="font-size:12px">${gcalHasListBridge() ? '이메일을 적으면 구글에 있는 캘린더 목록이 자동으로 나타나고, 이 화면에 볼 것을 고를 수 있습니다(이메일만 저장하면 구글이 기본 캘린더 하나만 보여 줍니다). ' : ''}다른 PC에서 이미 설정했다면 입력하지 말고 설정 → “다른 PC로 설정 옮기기”에서 파일로 가져오세요. 이 브라우저에서 구글에 로그인되어 있어야 하며, 일정 내용은 GW 비서에 저장되지 않고 구글 화면이 그대로 표시됩니다.</div>
         <div class="acts"><button class="btn primary" data-act="gcalSave">저장하고 보기</button>${c.email ? '<button class="btn" data-act="gcalCancel">취소</button>' : ''}</div>
       </div></div>`;
     }
