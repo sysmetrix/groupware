@@ -46,13 +46,13 @@ export function homeTimelineCompact(items = [], max = 5) {
 
 const hmoMin = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); return m && (+m[1] < 24 || (+m[1] === 24 && +m[2] === 0)) && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
 /** 본인의 승인된 시간외 신청만 오늘에 반영한다. 자정 이후 종료는 다음 날 분으로 나타낸다. */
-export function homeOvertime(apps = [], {date = '', me = ''} = {}) {
+function hmoOvertimeCore(apps, {date = '', me = ''} = {}, states = ['1']) {
   const day = String(date).replace(/-/g, '');
   if (!/^\d{8}$/.test(day) || !me || !Array.isArray(apps)) return [];
   const parse = x => { const s = String(x || ''); return /^\d{4}$/.test(s) ? hmoMin(s.slice(0, 2) + ':' + s.slice(2)) : null; };
   const seen = new Set(), out = [];
   for (const a of apps) {
-    if (!a || String(a.empCd || '') !== String(me) || String(a.approState) !== '1' || a.deleteReqYn === 'Y' || a.docdelYn === 'N' || !/연장근무|휴일근무|조기근무|시간외\s*근무/.test([a.atNm, a.atItemNm].join(' '))) continue;
+    if (!a || String(a.empCd || '') !== String(me) || !states.includes(String(a.approState)) || a.deleteReqYn === 'Y' || a.docdelYn === 'N' || !/연장근무|휴일근무|조기근무|시간외\s*근무/.test([a.atNm, a.atItemNm].join(' '))) continue;
     const s = String(a.startDt || a.atDt || ''), e = String(a.endDt || s), from = parse(a.startTm), to = parse(a.endTm);
     if (!/^\d{8}$/.test(s) || !/^\d{8}$/.test(e) || e < s || s > day || from === null || from >= 1440 || to === null || (from === 0 && to === 0)) continue;
     const ordinal = x => { const d = Date.UTC(+x.slice(0, 4), +x.slice(4, 6) - 1, +x.slice(6, 8)); return new Date(d).toISOString().slice(0, 10).replace(/-/g, '') === x ? d / 86400000 : NaN; };
@@ -65,6 +65,9 @@ export function homeOvertime(apps = [], {date = '', me = ''} = {}) {
   }
   return out.sort((a, b) => a.from - b.from || a.end - b.end);
 }
+export const homeOvertime = (apps = [], o = {}) => hmoOvertimeCore(apps, o, ['1']);
+// v1.148 결재가 끝나지 않은(결재 중) 내 시간외·휴일근무 신청. 승인된 것과 섞지 않고 따로 받아 '(결재 중)'으로 보인다(예전에는 결재 중이면 홈에 아예 안 보였다).
+export const homeOvertimePending = (apps = [], o = {}) => hmoOvertimeCore(apps, o, ['0']).map(x => ({...x, pending: true}));
 const hmoHm = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
 /**
  * 하루 띠: 근무 시간대(기본 08~19시)를 한 줄로 놓았을 때 일정 칸·점심·지금 바늘이 놓일 위치(%)를 계산한다.
@@ -96,7 +99,7 @@ export function homeDayRail(items = [], {nowMin = 540, startH = 8, endH = 19, wo
     if (it.allDay || f === null) { allDay.push(hmoCut(it.label, 24)); continue; }
     const t0 = hmoMin(it.to), t = t0 !== null && t0 > f ? t0 : f + 30;
     if (t <= s || f >= e) { outside++; continue; }
-    blocks.push({left: pct(f), width: +(pct(t) - pct(f)).toFixed(2), label: hmoCut(it.label, 40), time: hmoHm(f) + '~' + hmoHm(t), kind: ['away', 'car', 'ot'].includes(it.kind) ? it.kind : 'etc', done: t <= now, fromMin: f});
+    blocks.push({left: pct(f), width: +(pct(t) - pct(f)).toFixed(2), label: hmoCut(it.label, 40), time: hmoHm(f) + '~' + hmoHm(t), kind: ['away', 'car', 'ot', 'otp'].includes(it.kind) ? it.kind : 'etc', done: t <= now, fromMin: f});
   }
   blocks.sort((a, b) => a.fromMin - b.fromMin || b.width - a.width);
   const next = blocks.find(b => b.fromMin > now) || null;
