@@ -70,7 +70,7 @@ test('같은 직원의 여러 부재를 한 줄에 표시하고, 직원 수와 �
   assert.doesNotMatch(h, /title="직원3"/);
 });
 
-test('같은 사람의 겹친 부재와 종일 부재는 한 줄 안에서 각각 선택할 수 있다', () => {
+test('같은 사람의 겹친 부재와 종일 부재는 한 칸에 묶고 세부 시간을 보존한다', () => {
   const c = setup();
   c.R.teamHomeSummary = () => ({leave: [
     {emp: '1', name: '가나다', label: '외출', time: '09:00~11:00'},
@@ -79,10 +79,23 @@ test('같은 사람의 겹친 부재와 종일 부재는 한 줄 안에서 각�
   ], trip: []});
   const d = c.homeData(), h = c.homeDashHtml(d);
   assert.equal((h.match(/title="가나다">가나다/g) || []).length, 1);
-  assert.match(h, /style="height:62px"/);
-  for (let i = 0; i < 3; i++) assert.match(h, new RegExp(`data-v="a0\\.${i}"`));
-  c.acts.homeRailSel(null, 'a0.1');
-  assert.match(c.homeDashHtml(d), /dr-pick[\s\S]*조퇴[\s\S]*10:00~12:00/);
+  assert.doesNotMatch(h, /style="height:62px"/);
+  assert.match(h, /data-v="a0\.0"/);
+  assert.doesNotMatch(h, /data-v="a0\.1"/);
+  c.acts.homeRailSel(null, 'a0.0');
+  const selected = c.homeDashHtml(d);
+  for (const detail of ['외출 09:00~11:00', '조퇴 10:00~12:00', '연차 종일']) assert.ok(selected.includes(detail));
+});
+
+test('같은 시각의 중복 출장과 휴가는 한 칸이며 종류를 중복하지 않는다', () => {
+  const c = setup();
+  c.R.teamHomeSummary = () => ({leave: [{emp: '1', name: '가나다', label: '대체휴가', time: '09:00~18:00'}], trip: [
+    {emp: '1', name: '가나다', label: '관외출장', time: '09:00~18:00'},
+    {emp: '1', name: '가나다', label: '관외출장', time: '09:00~18:00'}
+  ]});
+  const h = c.homeDashHtml(c.homeData());
+  assert.equal((h.match(/data-v="a0\.\d+"/g) || []).length, 1);
+  assert.match(h, /가나다 대체휴가 · 출장/);
 });
 
 test('동명이인은 직원 번호가 다르면 서로 다른 줄에 표시한다', () => {

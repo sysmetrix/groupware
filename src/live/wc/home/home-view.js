@@ -214,15 +214,23 @@
       });
       const rr = R.homeDayRail(entries, opt);
       for (const it of entries.filter(x => x.allDay)) rr.blocks.push({left: 0, width: 100, label: it.label, time: '종일', kind: 'away', done: false});
-      // 겹치는 시간대는 같은 사람의 줄 안에서 위아래로 나누어 각 칸을 누를 수 있게 한다.
-      const ends = [];
-      for (const b of rr.blocks) {
-        let level = ends.findIndex(end => end <= b.left);
-        if (level < 0) level = ends.length;
-        ends[level] = b.left + b.width;
-        b.railLevel = level;
+      // 같은 시간대의 부재는 한 칸으로 묶고 종류는 모두 남긴다. 중복 항목은 이름을 한 번만 보여 준다.
+      const merged = [];
+      for (const b of rr.blocks.sort((a, z) => a.left - z.left || z.width - a.width)) {
+        const prev = merged[merged.length - 1];
+        if (!prev || b.left >= prev.left + prev.width - 0.001) { merged.push({...b, labels: [b.label], times: [b.time], details: [b.label + ' ' + b.time]}); continue; }
+        prev.width = Math.max(prev.left + prev.width, b.left + b.width) - prev.left;
+        if (!prev.labels.includes(b.label)) prev.labels.push(b.label);
+        prev.times.push(b.time);
+        if (!prev.details.includes(b.label + ' ' + b.time)) prev.details.push(b.label + ' ' + b.time);
+        prev.done = prev.done && b.done;
       }
-      lanes.push({k: 'a' + i, name: person.name, kind: '자리 비움', r: rr, person: true, levels: ends.length});
+      rr.blocks = merged.map(b => {
+        const timed = b.times.filter(t => t !== '종일').map(t => t.split('~').map(homeHmMin));
+        const time = b.times.includes('종일') ? '종일' : homeMinHm(Math.min(...timed.map(t => t[0]))) + '~' + homeMinHm(Math.max(...timed.map(t => t[1])));
+        return {...b, time, label: b.labels.join(' · '), detail: b.details.join(' · ')};
+      });
+      lanes.push({k: 'a' + i, name: person.name, kind: '자리 비움', r: rr, person: true});
     });
     const gaps = !restDay && off >= 0 && typeof R.homeFreeGaps === 'function' ? R.homeFreeGaps(v.timeline, {startMin: wh.startMin, endMin: wh.endMin, nowMin: today ? nowMin : null}).slice(0, 6) : [];
     homeRailLast.gaps = gaps;
@@ -230,7 +238,7 @@
     const state = (from, to) => !today ? '' : to <= nowMin ? '지남' : from <= nowMin ? '진행 중' : homeDur(from - nowMin) + ' 뒤';
     const blockHtml = (L, b, i) => {
       const id = L.k + '.' + i, on = sel === id, tip = (b.time === '종일' ? '종일 ' : b.time + ' ') + (L.person ? L.name + ' ' : '') + b.label;
-      return `<button type="button" class="dr-b dr-${b.kind}${b.done ? ' dr-done' : ''}${b.width >= 24 ? ' dr-wide' : ''}${on ? ' on' : ''}" style="left:${b.left}%;width:${b.width}%;--i:${i}${L.person && L.levels > 1 ? `;top:${3 + b.railLevel * 20}px;height:16px;bottom:auto` : ''}" data-act="homeRailSel" data-v="${esc(id)}" data-tip="${esc(tip)}" aria-pressed="${on}" aria-label="${esc(L.kind + ', ' + tip + (b.done ? ' (지남)' : ''))}"><span class="dr-bt">${esc(b.label)}</span></button>`;
+      return `<button type="button" class="dr-b dr-${b.kind}${b.done ? ' dr-done' : ''}${b.width >= 24 ? ' dr-wide' : ''}${on ? ' on' : ''}" style="left:${b.left}%;width:${b.width}%;--i:${i}" data-act="homeRailSel" data-v="${esc(id)}" data-tip="${esc(tip)}" aria-pressed="${on}" aria-label="${esc(L.kind + ', ' + tip + (b.done ? ' (지남)' : ''))}"><span class="dr-bt">${esc(b.label)}</span></button>`;
     };
     // v1.83 다듬기: 줄마다 둥근 자기 띠(시간 눈금 선 포함). 내 일정 줄에만 점심 빗금과 빈 시간(누를 수 있는 점선 칸)을 놓는다.
     const gapHtml = (g, i) => { const a = P(homeHmMin(g.from)), w = +(P(homeHmMin(g.to)) - a).toFixed(2), on = sel === 'g.' + i; return `<button type="button" class="dr-gap${on ? ' on' : ''}${w >= 14 ? ' dr-wide' : ''}" style="left:${a}%;width:${w}%" data-act="homeRailSel" data-v="g.${i}" data-tip="${esc(g.from + '~' + g.to + ' 빈 시간')}" aria-label="${esc('빈 시간 ' + g.from + '~' + g.to)}"></button>`; };
@@ -249,7 +257,7 @@
         return rr >= lr ? `<span class="${k}" style="left:${x.e}%;max-width:${rr}%" aria-hidden="true">${esc(x.b.label)}</span>` : `<span class="${k}" style="right:${+(100 - x.l).toFixed(2)}%;max-width:${lr}%" aria-hidden="true">${esc(x.b.label)}</span>`;
       }).join('');
     };
-    const laneHtml = L => `<div class="dr-lane${L.main ? ' dr-lane-m' : ''}"><span class="dr-lk"${L.person ? ` title="${esc(L.name)}"` : ''}>${esc(L.person ? L.name.slice(0, 4) : L.name)}</span><div class="dr-track"${L.person && L.levels > 1 ? ` style="height:${L.levels * 20 + 2}px"` : ''}${L.main ? ` data-act="homeRailAt" data-v="${esc(d8)}" title="빈 곳을 누르면 그 시각을 고릅니다"` : ''}>${L.main ? `<i class="dr-lunch" style="left:${r.lunch.left}%;width:${r.lunch.width}%" aria-hidden="true"></i>${gaps.map(gapHtml).join('')}` : ''}${L.r.blocks.map((b, i) => blockHtml(L, b, i)).join('')}${L.person && L.levels > 1 ? '' : narrowCaps(L)}</div></div>`;
+    const laneHtml = L => `<div class="dr-lane${L.main ? ' dr-lane-m' : ''}"><span class="dr-lk"${L.person ? ` title="${esc(L.name)}"` : ''}>${esc(L.person ? L.name.slice(0, 4) : L.name)}</span><div class="dr-track"${L.main ? ` data-act="homeRailAt" data-v="${esc(d8)}" title="빈 곳을 누르면 그 시각을 고릅니다"` : ''}>${L.main ? `<i class="dr-lunch" style="left:${r.lunch.left}%;width:${r.lunch.width}%" aria-hidden="true"></i>${gaps.map(gapHtml).join('')}` : ''}${L.r.blocks.map((b, i) => blockHtml(L, b, i)).join('')}${narrowCaps(L)}</div></div>`;
     // 고른 것: 칸(줄.순번) · 빈 시간(g.순번) · 내 일정 줄의 한 시각(t.분)
     const [sk, si] = String(sel || '').split('.');
     let pick = '', band = null;
@@ -270,7 +278,7 @@
         const [fa, za] = b.time === '종일' ? [S0, endH * 60] : b.time.split('~').map(homeHmMin);
         band = [fa, za];
         const kind = L.main ? (b.kind === 'ot' ? '승인된 시간외 근무' : b.kind === 'away' ? '내 휴가·출장' : '그룹웨어 일정') : L.kind;
-        const sub = [b.time === '종일' ? '종일' : b.time, b.time === '종일' ? '' : state(fa, za)].filter(Boolean).join(' · ');
+        const sub = [b.time === '종일' ? '종일' : b.time, b.time === '종일' ? '' : state(fa, za), L.person && b.details && b.details.length > 1 ? b.detail : ''].filter(Boolean).join(' · ');
         pick = pickBox(kind, b.label, sub, L.k === 'r' ? (canRes ? `<button type="button" class="hm-link" data-act="homeRailRes" data-v="${esc(d8)}" data-s="" data-e="">자원 예약 보기</button>` : '') : calBtn(L.person ? '근태 달력에서 보기' : '달력에서 보기'));
       }
     }
