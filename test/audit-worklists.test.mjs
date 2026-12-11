@@ -37,7 +37,7 @@ function setup() {
     todoNavDue: () => todo.tdWrapUp(TD.list, new Date(day+'T03:00:00Z')).filter(t => !t.readonly),
     pgh: (title, sub, tools) => '<h1>' + title + '</h1>' + (sub || '') + (tools || ''),
   };
-  vm.runInNewContext(source + '\nthis.view = {vToday, todayQueue, queueRows, batchBar, homeData, homeTopHtml, vApproval, vMail, todoTimelineHtml};', c);
+  vm.runInNewContext(source + '\nthis.view = {vToday, todayQueue, queueRows, batchBar, homeData, homeTopHtml, vApproval, vMail, todoTimelineHtml, apSearch};', c);
   return {...c.view, S, TD, lists, ctx: c};
 }
 
@@ -160,6 +160,38 @@ test('approval v1.134: sticky head, auto-continue sentinel, compact menu chips',
   c.lists.submitted.docs = [doc('1'), doc('2')];
   c.S.apFail = {}; c.lists.submitted.total = 2;
   assert.doesNotMatch(c.vApproval(), /apMoreEnd/, '다 불러왔으면 끝점도 없다');
+});
+
+test('approval v1.137: department box looks like my submitted list, and has search', async () => {
+  const c = setup();
+  c.S.apTab = 'departmentDocs'; c.S.apTabPinned = true; c.S.apPages = {}; c.S.apEpoch = 0; c.S.apFail = {};
+  const prod = id => ({docId: id, title: '생산 ' + id, docNo: '전략-' + id, date: day, drafter: '박하나', drafterDept: '전략경영실', sender: '', status: '결재완료(이은경)', statusCode: '008', flag: '생산문서'});
+  const recv = id => ({...prod(id), title: '접수 ' + id, sender: '부천시장/청년청소년과', status: '접수완료(이강인)', flag: '접수문서'});
+  c.lists.departmentDocs = {docs: [prod('1'), recv('2')], total: 50, label: '부서문서함', url: ''};
+  let html = c.vApproval();
+  assert.doesNotMatch(html, /- ·|>-</, "'-' 값이 화면에 나오지 않는다");
+  assert.match(html, /박하나 · 전략경영실/, '생산문서는 기안자·부서');
+  assert.match(html, /부천시장\/청년청소년과 → 박하나/, '접수문서는 보낸 곳 → 담당');
+  assert.match(html, /ap-chip ap-c-done.*결재완료/s);
+  assert.match(html, /aria-label="문서 구분으로 거르기".+생산문서<span class="c">1<\/span>.+접수문서<span class="c">1<\/span>/s, '생산·접수 막대와 거르기');
+  assert.match(html, /<th>작성일<\/th>/); assert.match(html, /id="apQuery"[^>]*placeholder="부서문서함 전체에서/);
+  c.S.apStatus = {departmentDocs: 'recv'};
+  html = c.vApproval(); assert.match(html, /접수 2/); assert.doesNotMatch(html, /생산 1<\/div>/);
+  c.S.apStatus = {};
+  // 서버 검색(부서문서함): 전체에서 물어본다
+  const calls = [];
+  Object.assign(c.ctx, {currentKey: 'u', renderMain() {}, toast() {}});
+  c.ctx.GW.approvalPage = async (kind, page, opt) => { calls.push([kind, page, opt]); return {docs: [prod('9')], total: 1}; };
+  await c.apSearch('건강검진');
+  assert.equal(JSON.stringify(calls[0]), JSON.stringify(['departmentDocs', 1, {query: '건강검진', days: 1095}]));
+  html = c.vApproval(); assert.match(html, /“건강검진” 부서문서함 전체에서 1건/); assert.match(html, /생산 9/); assert.doesNotMatch(html, /생산 1</);
+  assert.match(html, /data-act="apQClear"/);
+  await c.apSearch(''); html = c.vApproval(); assert.match(html, /생산 1/); assert.doesNotMatch(html, /apQClear/);
+  // 다른 탭은 불러온 문서 안에서 거른다(서버 호출 없음)
+  c.S.apTab = 'submitted'; c.lists.submitted = {docs: [{...doc('1'), title: '휴가 신청'}, {...doc('2'), title: '출장 보고'}], total: 2};
+  calls.length = 0; await c.apSearch('출장');
+  html = c.vApproval(); assert.match(html, /출장 보고/); assert.doesNotMatch(html, /휴가 신청/); assert.equal(calls.length, 0);
+  await c.apSearch('없는말'); assert.match(c.vApproval(), /검색 결과가 없습니다/);
 });
 
 test('recent Mail scope and one-step ad filtering preserve partial results', () => {

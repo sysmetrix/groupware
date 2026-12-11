@@ -90,8 +90,9 @@
       doc('viewing', `직원 건강검진 실시 계획`, {drafter: '이도윤', drafterDept: '경영지원팀', unread: false, date: at(-6, '10:00'), docNo: '경영지원팀-0902', status: '결재완료'}),
     ];
     const departmentDocs = [
-      doc('departmentDocs', `2026년 청소년사업팀 하반기 운영 결과 보고`, {drafter: '박서준', drafterDept: ME.deptName, date: at(-3, '16:00'), docNo: '청소년사업팀-1480', status: '결재완료(사무국장)', statusCode: '008'}),
-      doc('departmentDocs', `진로교실 강사비 지급 결의`, {drafter: '이도윤', drafterDept: ME.deptName, date: at(-9, '11:30'), docNo: '청소년사업팀-1462', status: '결재완료(팀장)', statusCode: '008'}),
+      doc('departmentDocs', `2026년 청소년사업팀 하반기 운영 결과 보고`, {drafter: '박서준', drafterDept: ME.deptName, date: at(-3, '16:00'), docNo: '청소년사업팀-1480', status: '결재완료(사무국장)', statusCode: '008', flag: '생산문서'}),
+      doc('departmentDocs', `진로교실 강사비 지급 결의`, {drafter: '이도윤', drafterDept: ME.deptName, date: at(-9, '11:30'), docNo: '청소년사업팀-1462', status: '결재완료(팀장)', statusCode: '008', flag: '생산문서'}),
+      doc('departmentDocs', `2027년 청소년 참여예산 협조 요청`, {drafter: '박서준', drafterDept: ME.deptName, sender: '예시시청/청년청소년과', date: at(-5, '09:30'), docNo: '청소년사업팀-1470', status: '접수완료(팀장)', statusCode: '008', flag: '접수문서'}),
     ];
     return {
       url: LINKS.route(ROUTES.approvalHome),
@@ -391,7 +392,7 @@
     expenseList: async () => { await wait(); return []; }, // 둘러보기: 지난 결의서 없음(결의서 자동 작성은 실제 그룹웨어에서만)
     tempDocs: async () => { await wait(); return []; }, // 둘러보기: 임시보관문서 없음(임시저장은 실제 그룹웨어에서만)
     submittedRange: async () => { await wait(); return {from: day(-7), to: day(0), docs: approval().lists.submitted.docs}; },
-    approvalPage: async (kind, page = 2) => { await wait(); const names = ['청소년 방과후 아카데미 운영 보고', '자원봉사 활동 확인서 발급 대장', '상반기 사업 평가 결과 보고', '청소년증 발급 현황 보고', '프로그램 참가자 보험 가입']; return {kind, page, total: 41, docs: page > 3 ? [] : names.map((t, i) => doc(kind, `${t} (${page}쪽-${i + 1})`, {drafter: ME.name, drafterDept: ME.deptName, status: '결재완료(팀장)', statusCode: '008', date: at(-20 * page - i)}))}; },
+    approvalPage: async (kind, page = 2, opt = {}) => { await wait(); if (opt && opt.query) { const q = String(opt.query), hits = approval().lists.departmentDocs.docs.filter(d => d.title.includes(q) || String(d.docNo).includes(q)); return {kind, page, total: hits.length, docs: page > 1 ? [] : hits}; } const names = ['청소년 방과후 아카데미 운영 보고', '자원봉사 활동 확인서 발급 대장', '상반기 사업 평가 결과 보고', '청소년증 발급 현황 보고', '프로그램 참가자 보험 가입']; return {kind, page, total: 41, docs: page > 3 ? [] : names.map((t, i) => doc(kind, `${t} (${page}쪽-${i + 1})`, {drafter: ME.name, drafterDept: ME.deptName, status: '결재완료(팀장)', statusCode: '008', date: at(-20 * page - i)}))}; },
     approvalFallback: async () => ({candidates: [], coverage: {}, complete: false, reason: 'incomplete'}),
     docPreview: async ({docNo = '', title = ''} = {}) => { await wait(); return {found: true, type: 'doc', docNo, title, form: '일반기안문', date: dash(), drafter: '', dept: '', files: [], snippet: '', text: `1. 관련: ${docNo || '내부 계획'}\n2. ${title} 건에 대하여 아래와 같이 보고합니다.\n  가. 일시: ${md(workday(3))} 14:00\n  나. 장소: 다목적홀\n  다. 소요 예산: 금 1,250,000원\n3. 회신 기한: ${md(workday(3))}까지\n\n(둘러보기용으로 지어낸 본문입니다.)`}; },
     frequentForms: async () => { await wait(); return [['F100', '일반기안문', 14], ['1007', '지출결의서', 9], ['40', '출장신청서', 6], ['36', '휴가신청서', 5], ['F210', '행사 결과 보고', 3], ['F220', '물품 구입 품의', 2]].map(([formId, name, count]) => { const isHr = /휴가|출장/.test(name), isErp = /지출결의/.test(name); return {formId, name, count, last: at(-count), isHr, isErp, isStandalone: !isHr && !isErp, url: LINKS.draft(formId, name)}; }); },

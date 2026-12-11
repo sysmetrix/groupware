@@ -3,17 +3,39 @@
   // ----- 결재·문서유통 -----
   const AP_VERB = {myReceipt: '접수하기', distWaiting: '배부하기', deptWaiting: '접수하기', pending: '결재하기', sendWaiting: '발송하기', viewing: '열람하기', submitted: '열기', departmentDocs: '열기'};
   const AP_STATUS = {myReceipt: '접수 전', distWaiting: '배부 전', deptWaiting: '접수 전'};
-  const AP_DATES = {pending: '작성일', sendWaiting: '작성일', submitted: '작성일'};
+  const AP_DATES = {pending: '작성일', sendWaiting: '작성일', submitted: '작성일', departmentDocs: '작성일'};
+  // v1.137: 찾기. 부서문서함(수천 건)은 그룹웨어에 물어보고(서버 검색), 나머지는 불러온 목록 안에서 거른다.
+  const apQueryOf = tab => String((S.apQ || {})[tab] || '').trim();
+  const apList = tab => { const s = tab === 'departmentDocs' && apQueryOf(tab) ? (S.apSrch || {})[tab] : null; return s || S.a?.approval?.lists?.[tab]; };
+  const apMatch = (d, q) => { const w = q.toLowerCase().split(/\s+/).filter(Boolean), hay = [d.title, d.docNo, d.drafter, d.drafterDept, d.sender, d.form, d.approver].join(' ').toLowerCase(); return w.every(x => hay.includes(x)); };
+  async function apSearch(text) {
+    const tab = S.apTab, q = String(text || '').trim().slice(0, 100), owner = currentKey, epoch = S.apEpoch;
+    S.apQ = {...S.apQ, [tab]: q}; S.apMore[tab] = []; S.apPages[tab] = 1; S.apFail = {...S.apFail, [tab]: false};
+    if (tab !== 'departmentDocs') { renderMain(); return; }
+    if (!q) { const s = {...S.apSrch}; delete s[tab]; S.apSrch = s; renderMain(); return; }
+    const base = S.a?.approval?.lists?.[tab] || {};
+    S.apSrch = {...S.apSrch, [tab]: {label: base.label || '부서문서함', url: base.url || '', query: q, docs: [], total: null, loading: true}};
+    renderMain();
+    try {
+      const r = await GW.approvalPage(tab, 1, {query: q, days: 1095});
+      if (owner !== currentKey || epoch !== S.apEpoch || apQueryOf(tab) !== q) return;
+      S.apSrch = {...S.apSrch, [tab]: {...S.apSrch[tab], docs: r.docs, total: r.total ?? r.docs.length, loading: false}};
+    } catch (err) {
+      if (owner !== currentKey || epoch !== S.apEpoch || apQueryOf(tab) !== q) return;
+      S.apSrch = {...S.apSrch, [tab]: {...S.apSrch[tab], docs: [], total: 0, loading: false, error: 'SEARCH', message: err.message}};
+    }
+    renderMain();
+  }
   const approvalDate = value => String(value || '').replace(/^(\d{4})[-./]?(\d{2})[-./]?(\d{2})(?:[ T].*|\d{4,6})?$/, '$1-$2-$3') || '–';
   async function loadApprovalMore() {
     const tab = S.apTab, owner = currentKey, epoch = S.apEpoch;
-    const l = S.a?.approval?.lists?.[tab];
-    if (!l || l.error || S.apBusy[tab]) return;
+    const l = apList(tab);
+    if (!l || l.error || l.loading || S.apBusy[tab]) return;
     const page = (S.apPages[tab] || 1) + 1;
     S.apBusy[tab] = true; renderMain();
     try {
-      const r = await GW.approvalPage(tab, page);
-      if (owner !== currentKey || epoch !== S.apEpoch) return;
+      const r = await GW.approvalPage(tab, page, l.query ? {query: l.query, days: 1095} : undefined);
+      if (owner !== currentKey || epoch !== S.apEpoch || apList(tab) !== l) return;
       const docs = new Map([...l.docs, ...(S.apMore[tab] || [])].map(d => [d.docId, d]));
       for (const d of r.docs) if (!docs.has(d.docId)) docs.set(d.docId, d);
       const first = new Set(l.docs.map(d => d.docId));
@@ -43,7 +65,7 @@
   const AP_MENU_IN_TABS = new Set(['상신문서', '열람문서', '대기문서', '내접수문서', '부서대기문서', '배부대기문서', '발송대기문서']);
   function apMenuChips(counts) {
     const items = (counts || []).filter(c => c && c.count > 0 && !AP_MENU_IN_TABS.has(c.name) && !/^\d+$/.test(String(c.name)));
-    return items.length ? `<span class="ap-mc" role="group" aria-label="그룹웨어 메뉴별 건수">${items.map(c => `<span title="${esc('그룹웨어 ' + c.name + ' ' + c.count + '건')}">${esc(String(c.name).replace(/문서$/, ''))} <b>${c.count}</b></span>`).join('')}</span>` : '';
+    return items.length ? `<span class="ap-mc" role="group" aria-label="그룹웨어 메뉴별 건수"><span class="ap-mcl">그룹웨어 현황</span>${items.map(c => `<span title="${esc('그룹웨어 ' + c.name + ' ' + c.count + '건')}">${esc(String(c.name).replace(/문서$/, ''))} <b>${c.count}</b></span>`).join('')}</span>` : '';
   }
   function apStatusStrip(sum, pick, partial, extra = '') {
     const total = sum.total || 1;
@@ -52,6 +74,18 @@
     const btn = (k, n, c) => `<button role="tab" aria-selected="${pick === k}" class="${pick === k ? 'on' : ''}" data-act="apStatus" data-v="${k}">${k !== 'all' && AP_ST_ICON[k] ? `<span class="ap-dot ap-c-${k}"></span>` : ''}${n}<span class="c">${c}</span></button>`;
     return `<div class="ap-sum"><div class="ap-bar" role="img" aria-label="${esc('불러온 ' + sum.total + '건 중 ' + label)}">${seg}</div><div class="seg" role="tablist" aria-label="결재 상태로 거르기">${btn('all', '전체', sum.total)}${R.AP_STATUS_KINDS.filter(k => sum.count[k]).map(k => btn(k, R.AP_STATUS_NAME[k], sum.count[k])).join('')}</div>${partial ? '<span class="muted ap-part">불러온 문서 기준 · 스크롤하면 이어서 불러옵니다</span>' : ''}${extra}</div>`;
   }
+  // 부서문서함에는 결재 상태가 하나뿐이라 진행 막대는 생산문서·접수문서 비율으로 보인다(거르기 값은 prod·recv).
+  const AP_FLAGS = [['prod', '생산문서', 'done'], ['recv', '접수문서', 'going']];
+  const apFlagOf = d => d.flag === '접수문서' ? 'recv' : 'prod';
+  function apFlagStrip(docs, pick, partial, extra = '') {
+    const count = {prod: 0, recv: 0};
+    for (const d of docs) count[apFlagOf(d)]++;
+    const kinds = AP_FLAGS.filter(([k]) => count[k]);
+    const seg = kinds.map(([k, n, c]) => `<i class="ap-c-${c}" style="flex:${count[k]} 1 0" title="${n} ${count[k]}건"></i>`).join('');
+    const btn = (k, n, c, cls) => `<button role="tab" aria-selected="${pick === k}" class="${pick === k ? 'on' : ''}" data-act="apStatus" data-v="${k}">${cls ? `<span class="ap-dot ap-c-${cls}"></span>` : ''}${n}<span class="c">${c}</span></button>`;
+    return `<div class="ap-sum"><div class="ap-bar" role="img" aria-label="${esc('불러온 ' + docs.length + '건 중 ' + kinds.map(([k, n]) => n + ' ' + count[k] + '건').join(', '))}">${seg}</div><div class="seg" role="tablist" aria-label="문서 구분으로 거르기">${btn('all', '전체', docs.length)}${kinds.map(([k, n, c]) => btn(k, n, count[k], c)).join('')}</div>${partial ? '<span class="muted ap-part">불러온 문서 기준 · 스크롤하면 이어서 불러옵니다</span>' : ''}${extra}</div>`;
+  }
+  const srchPeriod = (l, searching) => searching ? '최근 3년 안에서 찾음' : l && l.from && l.to ? `조회 기간 ${approvalDate(l.from)} ~ ${approvalDate(l.to)}` : '';
   function vApproval() {
     const lists = S.a.approval.lists, counts = S.a.approval.counts;
     const workflow = [['pending', '결재 대기'], ['myReceipt', '내 접수 대기'], ['deptWaiting', '부서 접수 대기'], ['distWaiting', '배부 대기'], ['sendWaiting', '발송 대기']];
@@ -66,14 +100,18 @@
       // 처리할 문서가 하나도 없다고 확인됐을 때만 내 상신문서로 연다(못 읽은 목록이 있으면 대기 탭에 남아 오류를 보여 준다)
       else if (workflow.every(([k]) => !lists[k] || (!lists[k].error && !lists[k].docs.length))) S.apTab = 'submitted';
     }
-    const l = lists[S.apTab];
+    const isDept = S.apTab === 'departmentDocs', q = apQueryOf(S.apTab);
+    const l = isDept && q ? apList(S.apTab) : lists[S.apTab];
     const more = S.apMore[S.apTab] || [];
     const allDocs = l && !l.error ? [...l.docs, ...more] : [];
     // v1.111: 상태가 둘 이상 섞인 목록(내 상신문서 등)은 결재중·결재완료·반려 건수를 막대와 거르기 단추로 보인다. 접수·배부 대기 목록은 단계 글자 그대로 둔다.
     const stView = !AP_STATUS[S.apTab];
     const stSum = stView ? R.approvalStatusSummary(allDocs) : null;
     const stPick = stSum && stSum.multi && (S.apStatus || {})[S.apTab] && stSum.count[(S.apStatus || {})[S.apTab]] ? (S.apStatus || {})[S.apTab] : 'all';
-    const docs = stPick === 'all' ? allDocs : allDocs.filter(d => R.approvalStatus(d).kind === stPick);
+    const flagSum = isDept && allDocs.some(d => apFlagOf(d) === 'recv') && allDocs.some(d => apFlagOf(d) === 'prod');
+    const flagPick = isDept && flagSum && ['prod', 'recv'].includes((S.apStatus || {})[S.apTab]) ? S.apStatus[S.apTab] : 'all';
+    let docs = isDept ? (flagPick === 'all' ? allDocs : allDocs.filter(d => apFlagOf(d) === flagPick)) : stPick === 'all' ? allDocs : allDocs.filter(d => R.approvalStatus(d).kind === stPick);
+    if (q && !isDept) docs = docs.filter(d => apMatch(d, q));
     const otherQueueUnknown = workflow.some(([k]) => !lists[k] || lists[k].error);
     const withRec = ['distWaiting', 'deptWaiting'].includes(S.apTab);
     const hist = S.routing ? (S.apTab === 'distWaiting' ? S.routing.dist : S.routing.dept) : [];
@@ -85,7 +123,7 @@
       const rec = withRec && hist.length ? R.recommendRouting(d, hist, {target, limit: 2}) : Object.assign([], {group: null});
       const recHtml = !withRec ? '' : !S.routing ? (routingFailedRecently() ? '<span class="muted">이력을 읽지 못함</span>' : '<span class="spin"></span>') : rec.group && rec.group.targets.length >= 2 ? `<b>${rec.group.targets.length}곳 함께</b><div class="muted">${esc(rec.group.targets.slice(0, 3).join(', '))}${rec.group.targets.length > 3 ? ' 외' : ''}</div>` : rec.length ? rec.map(r => `<div class="nowrap">${esc(r.name)} <span class="muted" title="비슷한 문서 ${r.of}건 가운데 ${r.count}건을 이곳에 배부·접수">· ${r.of}건 중 ${r.count}건</span></div>`).join('') : '<span class="muted">비슷한 이력 없음</span>';
       const docPrefix = (String(d.docNo || '').match(/^([가-힣A-Za-z0-9()]+?)-\d+/) || [])[1] || '';
-      const senderDisp = [d.sendDept, d.sender && d.sender !== d.sendDept ? d.sender : '', docPrefix && docPrefix !== d.sender && docPrefix !== d.sendDept ? docPrefix : ''].filter(Boolean).join(' · ') || d.drafter || d.drafterDept || '';
+      const senderDisp = isDept ? (d.flag === '접수문서' && d.sender ? `${d.sender} → ${d.drafter || d.drafterDept || ''}` : [d.drafter, d.drafterDept].filter(Boolean).join(' · ')) : [d.sendDept, d.sender && d.sender !== d.sendDept ? d.sender : '', docPrefix && docPrefix !== d.sender && docPrefix !== d.sendDept ? docPrefix : ''].filter(Boolean).join(' · ') || d.drafter || d.drafterDept || '';
       const stI = stView ? R.approvalStatus(d) : null;
       const stHtml = stI ? apStatusChip(stI) : esc(AP_STATUS[S.apTab] || d.status);
       return `<tr class="click ${stI ? 'ap-k-' + stI.kind : ''} ${S.sel && S.sel.type === 'doc' && S.sel.docId === d.docId ? 'sel' : ''}" data-act="selDoc" data-kind="${S.apTab}" data-id="${esc(d.docId)}" tabindex="0"><td><div style="font-weight:700">${esc(title)}</div><div class="muted">${d.unread ? '<span class="unseen">아직 안 봄</span>' : ''}${esc(d.docNo)}${d.attachments ? ` · 첨부 ${d.attachments}` : ''}</div><div class="muted ap-narrow">${esc(senderDisp)} · ${stHtml}</div></td><td class="ap-from">${esc(senderDisp)}</td><td class="nowrap ap-st">${stHtml}</td>${withRec ? `<td class="ap-rec">${recHtml}</td>` : ''}<td class="nowrap">${esc(approvalDate(d.date))}</td><td class="nowrap"><button class="btn sm ${roleMine === false || ['submitted', 'viewing', 'departmentDocs'].includes(S.apTab) ? '' : 'primary'}" data-act="apOpen" data-kind="${S.apTab}" data-id="${esc(d.docId)}" aria-label="${esc(`${verb}: ${title}${d.docNo ? ' · ' + d.docNo : ''}`)}">${verb}</button></td></tr>`;
@@ -93,11 +131,14 @@
     const total = l ? (l.total ?? l.docs.length) : 0;
     const note = roleMine === false ? `<div class="box" style="margin:0 0 12px">이 목록은 설정상 <b>참고</b>(부서 담당자가 처리)로 분류되어 그룹웨어 처리·확인 목록에는 나오지 않습니다. 내 업무라면 <a class="btn sm" data-act="view" data-v="settings">설정에서 바꾸기</a></div>` : '';
     const tabGroup = (label, items) => `<div class="tg"><b>${label}</b><div class="seg" role="tablist" aria-label="${label}">${items.map(([k, n]) => { const c = lists[k]; const cnt = c && !c.error ? c.total ?? c.docs.length : '?', hot = k === 'myReceipt' && Number(cnt) > 0; return `<button role="tab" aria-selected="${S.apTab === k}" class="${[S.apTab === k ? 'on' : '', hot ? 'hot' : ''].filter(Boolean).join(' ')}" data-act="apTab" data-v="${k}"${hot ? ` title="${esc('내 접수 대기 ' + cnt + '건')}"` : ''}>${n}<span class="c">${cnt}</span></button>`; }).join('')}</div></div>`;
-    return `${pgh('결재·메일', '', `${l ? `<button class="btn sm" data-act="openUrl" data-url="${esc(l.url)}" data-title="그룹웨어 결재 목록">${ic('ext')}그룹웨어 목록</button>` : ''}${docs.length && isWorkflow && roleMine !== false ? `<button class="btn sm primary" data-act="focusList">${ic('play')}이 목록 하나씩 처리</button>` : ''}`)}
+    // 건수는 조회 기간 안의 값이다(기본 최근 92일). 기간을 밝혀 두어 부서문서함 같은 큰 목록의 총건수를 전체로 오해하지 않게 한다.
+    const period = srchPeriod(l, isDept && q);
+    return `${pgh('결재·메일', period, `<label class="ap-q"><input class="inp" id="apQuery" aria-label="문서 찾기" type="search" value="${esc(q)}" maxlength="100" autocomplete="off" placeholder="${isDept ? '부서문서함 전체에서 찾기 (제목·문서번호, Enter)' : '불러온 문서에서 찾기 (제목·번호·기안자)'}"></label>${l ? `<button class="btn sm" data-act="openUrl" data-url="${esc(l.url)}" data-title="그룹웨어 결재 목록">${ic('ext')}그룹웨어 목록</button>` : ''}${docs.length && isWorkflow && roleMine !== false ? `<button class="btn sm primary" data-act="focusList">${ic('play')}이 목록 하나씩 처리</button>` : ''}`)}
 <div class="ap-head"><div class="bar">${tabGroup('상신·열람 내역', history)}${tabGroup('처리 대기', workflow)}</div>
-${stSum && stSum.multi ? apStatusStrip(stSum, stPick, allDocs.length < total, apMenuChips(counts)) : apMenuChips(counts) ? `<div class="ap-sum">${apMenuChips(counts)}</div>` : ''}</div>
+${isDept && flagSum ? apFlagStrip(allDocs, flagPick, allDocs.length < total, apMenuChips(counts)) : stSum && stSum.multi && !isDept ? apStatusStrip(stSum, stPick, allDocs.length < total, apMenuChips(counts)) : apMenuChips(counts) ? `<div class="ap-sum">${apMenuChips(counts)}</div>` : ''}</div>
 ${note}
-${!l || l.error ? `<div class="box errb" role="status">${esc(l?.message || '이 결재 목록을 읽지 못했습니다.')} <button class="btn sm" data-act="refresh">다시 시도</button></div>` : docs.length ? `<table class="apt"><tr><th>제목</th><th class="ap-from">보낸 곳·기안</th><th class="ap-st">상태</th>${withRec ? `<th class="ap-rec" title="최근 180일 동안 제목 주제가 비슷한 문서가 어디로 갔는지 센 값">비슷한 문서 배부처</th>` : ''}<th>${AP_DATES[S.apTab] || '문서 일자'}</th><th>열기</th></tr>${rows}</table>` : `<div class="list"><div class="empty"><b>${esc((tabs.find(t => t[0] === S.apTab) || [])[1] || '')} ${allDocs.length && stPick !== 'all' ? `불러온 목록에 ${esc(R.AP_STATUS_NAME[stPick])} 문서가 없습니다` : total ? '문서를 아직 표시하지 못했습니다' : '조회 범위에 문서가 없습니다'}</b>${isWorkflow && otherQueueUnknown ? '<p>다른 처리 목록 중 일부를 확인할 수 없습니다.</p>' : ''}</div></div>`}
+${q ? `<div class="muted ap-qnote" role="status">“${esc(q)}” ${isDept ? '부서문서함 전체에서' : '불러온 문서 중'} ${l && l.loading ? '찾는 중…' : (isDept ? (l && l.total != null ? l.total : docs.length) : docs.length) + '건'} <button class="btn sm" data-act="apQClear">검색 지우기</button></div>` : ''}
+${l && l.loading ? '<div class="list"><div class="empty" role="status"><span class="spin"></span> 부서문서함에서 찾는 중…</div></div>' : !l || l.error ? `<div class="box errb" role="status">${esc(l?.message || '이 결재 목록을 읽지 못했습니다.')} <button class="btn sm" data-act="refresh">다시 시도</button></div>` : docs.length ? `<table class="apt"><tr><th>제목</th><th class="ap-from">보낸 곳·기안</th><th class="ap-st">상태</th>${withRec ? `<th class="ap-rec" title="최근 180일 동안 제목 주제가 비슷한 문서가 어디로 갔는지 센 값">비슷한 문서 배부처</th>` : ''}<th>${AP_DATES[S.apTab] || '문서 일자'}</th><th>열기</th></tr>${rows}</table>` : `<div class="list"><div class="empty"><b>${esc((tabs.find(t => t[0] === S.apTab) || [])[1] || '')} ${q ? '검색 결과가 없습니다' : allDocs.length && !isDept && stPick !== 'all' ? `불러온 목록에 ${esc(R.AP_STATUS_NAME[stPick])} 문서가 없습니다` : allDocs.length && isDept && flagPick !== 'all' ? '불러온 목록에 이 구분의 문서가 없습니다' : total ? '문서를 아직 표시하지 못했습니다' : '조회 범위에 문서가 없습니다'}</b>${isWorkflow && otherQueueUnknown ? '<p>다른 처리 목록 중 일부를 확인할 수 없습니다.</p>' : ''}</div></div>`}
 ${l && !l.error && allDocs.length < total ? (S.apFail || {})[S.apTab] === 'end' ? `<div class="acts ap-end muted" id="apMoreEnd">더 불러올 문서가 없습니다 · ${allDocs.length}/${total}건</div>` : (S.apFail || {})[S.apTab] ? `<div class="acts ap-end" id="apMoreEnd"><button class="btn" data-act="apMore">다시 불러오기 (${allDocs.length}/${total})</button></div>` : `<div class="acts ap-end muted" id="apMoreEnd" data-auto="1" role="status">${S.apBusy[S.apTab] ? '<span class="spin"></span> 이어서 읽는 중… ' : '아래로 내리면 이어서 불러옵니다 · '}${allDocs.length}/${total}건</div>` : ''}`;
   }
 

@@ -3043,3 +3043,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
   .wc .pol-grid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
   .wc .pol-pick{padding:16px 20px}
 }
+/* v1.137 결재 목록 찾기·그룹웨어 현황 이름표·검색 안내 */
+.wc .ap-q{flex:0 0 260px}.wc .ap-q .inp{width:100%;height:32px}.wc .pgh .tools:has(>.ap-q){flex-wrap:nowrap;align-items:center}
+.wc .ap-mcl{align-self:center;padding-right:2px;color:var(--muted)}
+.wc .ap-qnote{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:13px}

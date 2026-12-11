@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.137.0';
+  const VERSION = '1.138.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -256,6 +256,15 @@
       // 열람문서 rows carry the reader's empSeq in riReadYn once read and '' before.
       unread: r.riReadYn === 'N' || r.readYn === 'N' || r.rsReadYn === 'N' || (kind === 'viewing' && !r.riReadYn),
     };
+    // 그룹웨어는 값이 없는 칸에 '-'를 돌려준다. 화면에 '- · 부서'처럼 나오지 않게 빈 글자로 바꾼다.
+    for (const k of ['sender', 'sendOrg', 'sendDept']) if (doc[k] === '-') doc[k] = '';
+    // 부서문서함은 종결된 문서만 있고 결재 상태 글자를 주지 않는다. 종결일이 있으면 내 상신문서와 같은 모양(결재완료·최종 결재자)으로 보여 준다.
+    if (kind === 'departmentDocs') {
+      doc.flag = str(r.diDocFlagName, 10);
+      const who = str(r.lastEmpName, 40), ended = String(r.diEndDay || '').trim() && String(r.diEndDay).trim() !== '-';
+      doc.approver = who;
+      if (ended) { doc.status = (doc.flag === '접수문서' ? '접수완료' : '결재완료') + (who ? `(${who})` : ''); doc.statusCode = '008'; }
+    }
     doc.url = LINKS.doc(doc, kind);
     return doc;
   };

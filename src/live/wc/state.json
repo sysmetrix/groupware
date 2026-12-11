@@ -19,6 +19,12 @@
     "apFail": {
       "owner": "work"
     },
+    "apQ": {
+      "owner": "work"
+    },
+    "apSrch": {
+      "owner": "work"
+    },
     "apEpoch": {
       "owner": "core"
     },
