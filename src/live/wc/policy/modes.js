@@ -45,9 +45,10 @@
   const polBasketKey = (t, d) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 160) + '|' + String(d || '').replace(/\D/g, '').slice(0, 8);
   const polPinned = (t, d) => { const k = polBasketKey(t, d); return policyState().basket.some(x => x.t + '|' + x.d === k); };
   // 근거 담기 단추(보고서 근거 바구니). 자료 한 줄 옆에 둔다.
-  function polPin(kind, src, name, date, url) {
+  const polPinInner = on => `${ic(on ? 'check' : 'plus')}<span>${on ? '담김' : '담기'}</span>`;
+  function polPin(kind, src, name, date, url, extra) {
     const on = polPinned(name, date);
-    return `<button type="button" class="pol-pin ${on ? 'on' : ''}" aria-pressed="${on}" data-act="polPin" data-k="${esc(kind)}" data-s="${esc(src)}" data-t="${esc(name)}" data-d="${esc(date || '')}" data-u="${esc(url || '')}" title="보고서 근거에 담기" aria-label="${esc((on ? '근거에서 빼기: ' : '보고서 근거에 담기: ') + name)}">${ic(on ? 'check' : 'plus')}</button>`;
+    return `<button type="button" class="pol-pin ${on ? 'on' : ''}" aria-pressed="${on}" data-act="polPin" data-k="${esc(kind)}" data-s="${esc(src)}" data-t="${esc(name)}" data-d="${esc(date || '')}" data-u="${esc(url || '')}" data-x="${esc(extra || '')}" title="${on ? '근거에서 빼려면 다시 누르세요' : '보고서 근거에 담기(보고서·근거 탭에서 메모를 달아 초안을 만듭니다)'}" aria-label="${esc((on ? '근거에서 빼기: ' : '보고서 근거에 담기: ') + name)}">${polPinInner(on)}</button>`;
   }
   function polCtx() {
     const p = policyState(), keys = polKeys(), topic = polTopicNow(), region = R.POLICY_REGIONS.find(r => r.id === p.region) || R.POLICY_REGIONS[0], t8 = polYmd8(), ym = t8.slice(0, 6), k = polCk(topic), demo = !!window.BWYFGW_DEMO;
@@ -98,7 +99,7 @@
   function polHeadHtml(c) {
     const p = c.p, ats = [c.bill, c.law, c.ord].filter(Boolean).map(x => x.at);
     const pick = polPickHtml(p, c.topic);
-    const bar = `${pick}<div class="pol-bar"><div class="pol-tools"><span class="muted pol-asof">${p.busy ? '<span class="spin"></span> 받는 중' : ats.length ? esc(polAt(Math.min(...ats))) + ' 기준' : ''}</span><button class="btn sm" data-act="polRefresh" ${p.busy ? 'disabled' : ''}>${ic('refresh')}새로 받기</button><button class="btn sm ghost" data-act="polCopy">보고서 문단 복사</button>${typeof polConnButton === 'function' ? polConnButton() : ''}</div></div>`;
+    const bar = `${pick}<div class="pol-bar"><div class="pol-tools"><span class="muted pol-asof">${p.busy ? '<span class="spin"></span> 받는 중' : ats.length ? esc(polAt(Math.min(...ats))) + ' 기준' : ''}</span><button class="btn sm" data-act="polRefresh" ${p.busy ? 'disabled' : ''}>${ic('refresh')}새로 받기</button><button class="btn sm ${p.basket.length ? 'primary' : 'ghost'}" id="polBaskChip" data-act="polMode" data-v="report" ${p.basket.length ? '' : 'hidden'}>${ic('doc')}근거 ${p.basket.length}건 · 초안 만들기</button><button class="btn sm ghost" data-act="polCopy">보고서 초안 복사</button>${typeof polConnButton === 'function' ? polConnButton() : ''}</div></div>`;
     const modes = `<div class="pol-modebar"><div class="seg pol-modes" role="tablist" aria-label="보기 방식">${R.POLICY_MODES.map(([id, n]) => `<button role="tab" id="polmode-${id}" aria-selected="${p.mode === id}" class="${p.mode === id ? 'on' : ''}" data-act="polMode" data-v="${id}" title="${esc(POL_MODE_HINT[id])}">${esc(n)}${id === 'report' && p.basket.length ? `<span class="c">${p.basket.length}</span>` : ''}</button>`).join('')}</div><span class="muted pol-modehint">${esc(POL_MODE_HINT[p.mode])}</span></div>`;
     const keyBox = c.noKey ? `<div class="pol-connect-cta" role="note"><div class="pol-cta-ic" aria-hidden="true">${ic('spark')}</div><div class="pol-cta-b"><b>공공데이터를 연결하면 법령·자치법규·인구도 볼 수 있습니다</b><span class="muted">지금은 법률안만 표시합니다. 연결한 키는 다른 PC에서도 함께 씁니다.</span></div><button class="btn primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button></div>` : '';
     const bErr = p.err['bill:' + polCk(c.topic)], lawErr = p.err['law:' + polCk(c.topic)], oErr = p.err['ordin:' + c.region.id + ':' + polCk(c.topic)], pErr = p.err.pop;
@@ -174,18 +175,29 @@
     const regions = ['ordin', 'facility', 'cert'].includes(p.tab) ? `<div class="seg" role="group" aria-label="${p.tab === 'ordin' ? '자치법규 지역' : '시설·프로그램 지역'}">${R.POLICY_REGIONS.map(r => `<button class="${p.region === r.id ? 'on' : ''}" aria-pressed="${p.region === r.id}" data-act="polRegion" data-v="${esc(r.id)}">${esc(p.tab !== 'ordin' && r.id === 'gyeonggi' ? '경기도 전체' : r.label)}</button>`).join('')}</div>` : '';
     return `${bar}${regions ? `<div class="pol-sec-h">${regions}</div>` : ''}${filterBar}<div id="polListBody">${polList(p.tab, topic, region)}</div><details class="pol-src"><summary>출처와 분석 범위</summary><div class="card2">${POL_SCOPE}</div></details>`;
   }
-  // ---- 모드 5: 보고서·근거 ----
-  function polReportText(c) {
-    const t = R.policyReportText(c.topic.label, c.narr, polAt(Date.now()));
-    return t;
+  // ---- 모드 5: 보고서·근거 (v1.140 근거 노트) ----
+  // 흐름: ① 자료·목록에서 [담기] → ② 여기서 자료마다 '이 자료로 말하려는 것'(메모)과 들어갈 자리를 정한다 → ③ 시사점·제안을 직접 쓴다 → ④ 초안을 복사해 한글 문서에 붙인다.
+  // 초안은 받은 숫자로 만든 해석 문장 + 담은 근거(메모·번호) + 시사점 + 참고 자료로, 자리(법적 근거·동향·현황·현장·지원)별 개조식이다. 시사점은 사람이 쓴다(판단은 자동으로 만들지 않는다).
+  const polInsightAll = () => store.get('policyInsight', {}) || {};
+  const polInsightGet = topic => String(polInsightAll()[polCk(topic)] || '');
+  const polDraftOf = c => R.policyBriefDraft({label: c.topic.label, at: polAt(Date.now()), narr: c.narr, basket: c.p.basket, insight: polInsightGet(c.topic)});
+  function polReportSteps(b, d) {
+    const st = [['자료 담기', b.length > 0, b.length ? `${b.length}건 담음` : '자료·목록의 [담기]'], ['메모·자리', b.length > 0 && d.noMemo === 0, b.length ? (d.noMemo ? `메모 없는 근거 ${d.noMemo}건` : '모두 메모 있음') : '자료를 담은 뒤'], ['시사점 쓰기', !d.noInsight, d.noInsight ? '직접 작성' : '작성함'], ['복사', false, '한글 문서에 붙이기']];
+    return `<ol class="pol-wf" aria-label="보고서 작성 순서">${st.map(([n, done, sub], i) => `<li class="${done ? 'done' : ''}"><span class="pol-wf-n" aria-hidden="true">${done ? ic('check') : i + 1}</span><span class="pol-wf-t"><b>${esc(n)}</b><span class="muted">${esc(sub)}</span></span></li>`).join('')}</ol>`;
   }
   function polReportMode(c) {
-    const p = c.p, text = polReportText(c), b = p.basket;
-    const draft = text ? `<div class="card2"><div class="ct"><span>보고서 문단 초안</span><span class="muted">해석 문장을 묶음별로 옮겼습니다 · 수치는 조회 시점 값</span></div><pre class="pol-draft">${esc(text)}</pre><div class="acts"><button class="btn sm primary" data-act="polCopy">문단 복사${b.length ? '(참고 자료 포함)' : ''}</button></div></div>` : '<div class="card2"><p class="muted pol-note">자료를 받으면 보고서 문단 초안이 여기에 생깁니다.</p></div>';
-    const li = b.map((x, i) => `<li class="pol-li">${x.u ? `<a class="pol-row" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">` : '<div class="pol-row">'}<span class="pol-d">${esc(x.d ? R.policyDateText(x.d) : '')}</span><span class="pol-t"><span class="bdg info">${esc(x.k || '자료')}</span> ${esc(x.t)}</span><span class="pol-sub">${esc(x.s)}</span>${x.u ? ic('ext') + '</a>' : '</div>'}<button type="button" class="pol-pin on" data-act="polBasketDel" data-v="${i}" aria-label="${esc('근거에서 빼기: ' + x.t)}">${ic('x')}</button></li>`).join('');
-    const bask = `<div class="card2"><div class="ct"><span>근거 바구니 <b class="pol-cnt">${b.length}/${R.POLICY_BASKET_MAX}</b></span><span class="muted">이 PC에만 저장 · 다른 PC와 맞추지 않습니다</span></div>${b.length ? `<ul class="pol-list">${li}</ul><div class="acts"><button class="btn sm primary" data-act="polCopyRefs">참고 자료 복사</button><button class="btn sm ghost danger" data-act="polBasketClear">모두 비우기</button></div>` : `<p class="muted pol-note">보고서에 쓸 자료를 모아 두는 곳입니다. 브리핑·자료실의 자료 줄 오른쪽 ${esc('+')} 단추를 누르면 여기에 담기고, 복사하면 번호·출처·날짜·주소가 붙은 참고 자료 글이 됩니다.</p>`}</div>`;
-    const narr = c.narr.length ? `<div class="card2"><div class="ct"><span>해석 문장</span><span class="muted">숫자 규칙으로 만든 설명 · 판단 기준을 문장에 적었습니다</span></div><ul class="pol-narr">${c.narr.map(n => `<li class="${esc(n.tone)}"><span class="pol-nd" aria-hidden="true"></span><span class="pol-nt">${esc(n.text)}</span>${n.go ? `<button type="button" class="btn sm ghost" data-act="polNarrGo" data-v="${esc(n.go.mode + '|' + (n.go.tab || '') + '|' + (n.go.at || ''))}">보기</button>` : ''}</li>`).join('')}</ul></div>` : '';
-    return `<div class="pol-grid"><div class="pol-col">${draft}${narr}</div><div class="pol-col">${bask}</div></div>`;
+    const p = c.p, b = p.basket, d = polDraftOf(c), secName = id => (R.POLICY_BASKET_SECTIONS.find(x => x[0] === id) || [0, ''])[1];
+    const warn = [b.length && d.noMemo ? `메모가 없는 근거 ${d.noMemo}건은 제목이 그대로 들어갑니다.` : '', d.noInsight ? '시사점·제안이 비어 있어 \'(직접 작성)\'으로 남습니다.' : ''].filter(Boolean);
+    const draft = `<div class="card2"><div class="ct"><span>보고서 초안 · 개조식</span><span class="muted">수치는 조회 시점 값 · 근거 번호는 아래 참고 자료와 같습니다</span></div><label class="pol-insl" for="polInsight"><b>시사점·제안</b> <span class="muted">(직접 작성 · 한 줄에 하나씩 · 초안에 들어갑니다)</span></label><textarea id="polInsight" class="inp pol-insight" rows="3" maxlength="900" placeholder="이 자료로 말하려는 결론이나 제안을 적으세요. 예) 청소년 참여 기구 운영 근거가 강화되고 있어 내년 계획에 반영 필요">${esc(polInsightGet(c.topic))}</textarea><pre id="polDraft" class="pol-draft" aria-label="보고서 초안 미리보기">${esc(d.text)}</pre><p id="polDraftWarn" class="muted pol-note">${esc(warn.join(' '))}</p><div class="acts"><button class="btn sm primary" data-act="polCopy">초안 복사</button><button class="btn sm" data-act="polCopyRefs" ${b.length ? '' : 'disabled'}>참고 자료만 복사</button></div></div>`;
+    const grp = R.POLICY_BASKET_SECTIONS.map(([id, name]) => {
+      const items = b.map((x, i) => [x, i]).filter(([x]) => x.g === id);
+      if (!items.length) return '';
+      const li = items.map(([x, i]) => `<li class="pol-li pol-bi"><div class="pol-bi-h"><span class="bdg info">${esc(x.k || '자료')}</span>${x.u ? `<a class="pol-bt" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" title="원문 열기(새 창)">${esc(x.t)}${ic('ext')}</a>` : `<span class="pol-bt">${esc(x.t)}</span>`}<span class="muted pol-bs">${esc([x.s, x.d ? R.policyDateText(x.d) : '', x.x].filter(Boolean).join(' · '))}</span><button type="button" class="pol-pin on pol-pin-x" data-act="polBasketDel" data-v="${i}" aria-label="${esc('근거에서 빼기: ' + x.t)}" title="근거에서 빼기">${ic('x')}</button></div><div class="pol-bi-f"><input class="inp pol-memo" type="text" maxlength="140" data-i="${i}" value="${esc(x.m)}" placeholder="이 자료로 말하려는 것(한 줄)" title="초안에 이 문장이 들어갑니다" aria-label="${esc('메모: ' + x.t)}"><select class="f pol-sec-sel" data-i="${i}" aria-label="${esc('들어갈 자리: ' + x.t)}">${R.POLICY_BASKET_SECTIONS.map(([sid, sn]) => `<option value="${sid}" ${sid === x.g ? 'selected' : ''}>${esc(sn)}</option>`).join('')}</select></div></li>`).join('');
+      return `<div class="pol-bg3"><b>${esc(name)}</b><span class="c">${items.length}</span></div><ul class="pol-list">${li}</ul>`;
+    }).join('');
+    const bask = `<div class="card2"><div class="ct"><span>근거 노트 <b class="pol-cnt">${b.length}/${R.POLICY_BASKET_MAX}</b></span><span class="muted">이 PC에만 저장 · 다른 PC와 맞추지 않습니다</span></div>${b.length ? `${grp}<div class="acts"><button class="btn sm ghost danger" data-act="polBasketClear">모두 비우기</button></div>` : `<p class="muted pol-note">보고서에 쓸 자료를 모으는 곳입니다. 자료·대시보드의 줄 오른쪽 <b>담기</b>를 누르면 이곳에 쌓입니다. 담은 자료마다 <b>이 자료로 말하려는 것</b>을 한 줄 적고 들어갈 자리(법적 근거·동향·현황·현장·지원)를 고르면, 왼쪽 초안이 번호가 붙은 개조식 문서로 만들어집니다.</p>`}</div>`;
+    const narr = c.narr.length ? `<div class="card2"><div class="ct"><span>해석 문장</span><span class="muted">숫자 규칙으로 만든 설명 · 판단 기준을 문장에 적었습니다 · 초안에 들어갑니다</span></div><ul class="pol-narr">${c.narr.map(n => `<li class="${esc(n.tone)}"><span class="pol-nd" aria-hidden="true"></span><span class="pol-nt">${esc(n.text)}</span>${n.go ? `<button type="button" class="btn sm ghost" data-act="polNarrGo" data-v="${esc(n.go.mode + '|' + (n.go.tab || '') + '|' + (n.go.at || ''))}">보기</button>` : ''}</li>`).join('')}</ul></div>` : '';
+    return `${polReportSteps(b, d)}<div class="pol-grid"><div class="pol-col">${draft}${narr}</div><div class="pol-col">${bask}</div></div>`;
   }
   // ---- 화면 합치기 ----
   function vPolicy() {
@@ -204,20 +216,25 @@
     return `${pgh('정책 동향', esc(topic.label))}${polHeadHtml(c)}<section class="pol-sec" id="${id}" role="tabpanel" aria-labelledby="polmode-${p.mode}">${body}</section>`;
   }
   // ---- 처리기 ----
-  const polBasketBadge = () => { const t = root.querySelector('[data-act="polMode"][data-v="report"]'), n = policyState().basket.length; if (t) t.innerHTML = '보고서·근거' + (n ? `<span class="c">${n}</span>` : ''); };
+  const polBasketBadge = () => { const t = root.querySelector('.pol-modes [data-act="polMode"][data-v="report"]'), n = policyState().basket.length; if (t) t.innerHTML = '보고서·근거' + (n ? `<span class="c">${n}</span>` : ''); const ch = root.getElementById('polBaskChip'); if (ch) { ch.hidden = !n; ch.className = 'btn sm ' + (n ? 'primary' : 'ghost'); ch.innerHTML = `${ic('doc')}근거 ${n}건 · 초안 만들기`; } };
   function polBasketSave() { store.set('policyBasket', policyState().basket); polBasketBadge(); }
   HOME_ACTS.polMode = (el, v) => { const p = policyState(); if (!R.policyModeOk(v)) return; p.mode = v; p.more = 20; renderMain(); if (v === 'library' && p.tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
   HOME_ACTS.polNarrGo = (el, v) => { const p = policyState(), [mode, tab, at] = String(v || '').split('|'); if (!R.policyModeOk(mode)) return; p.mode = mode; if (mode === 'local' && at === 'pop') p.localSub = 'pop'; if (tab && POL_TABS.some(t => t[0] === tab)) { const g = POL_GROUPS.find(x => x[1].includes(tab)); p.tab = tab; if (g) p.gt[g[0]] = tab; p.q = ''; p.mon = ''; p.st = ''; } p.more = 20; renderMain(); if (at) setTimeout(() => polJumpTo('pol-s-' + at), 0); if (mode === 'library' && tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
   HOME_ACTS.polPin = (el) => {
     const p = policyState(), d = el.dataset, k = polBasketKey(d.t, d.d), i = p.basket.findIndex(x => x.t + '|' + x.d === k);
     if (i >= 0) { p.basket = R.policyBasketRemove(p.basket, i); toast('근거에서 뺐습니다.'); }
-    else { const r = R.policyBasketAdd(p.basket, {t: d.t, s: d.s, d: d.d, u: d.u, k: d.k}); if (!r.added) { toast(r.why === 'full' ? `근거는 최대 ${R.POLICY_BASKET_MAX}개까지 담을 수 있습니다.` : r.why === 'dup' ? '이미 담은 자료입니다.' : '담을 수 없는 자료입니다.'); return; } p.basket = r.list; toast('보고서 근거에 담았습니다.'); }
+    else { const r = R.policyBasketAdd(p.basket, {t: d.t, s: d.s, d: d.d, u: d.u, k: d.k, x: d.x}); if (!r.added) { toast(r.why === 'full' ? `근거는 최대 ${R.POLICY_BASKET_MAX}개까지 담을 수 있습니다.` : r.why === 'dup' ? '이미 담은 자료입니다.' : '담을 수 없는 자료입니다.'); return; } p.basket = r.list; toast(p.basket.length === 1 ? '근거에 담았습니다. 위의 [근거 1건 · 초안 만들기]에서 메모를 달고 초안을 만드세요.' : `근거에 담았습니다(${p.basket.length}건).`); }
     polBasketSave();
     const on = i < 0;
     el.classList.toggle('on', on); el.setAttribute('aria-pressed', String(on)); el.setAttribute('aria-label', (on ? '근거에서 빼기: ' : '보고서 근거에 담기: ') + (d.t || ''));
-    el.innerHTML = ic(on ? 'check' : 'plus');
+    el.innerHTML = polPinInner(on);
   };
+  // 쓰는 중에는 화면을 다시 그리지 않고 초안 미리보기만 고친다(초점·커서 유지).
+  function polDraftPaint() { const c = polCtx(), d = polDraftOf(c), pre = root.getElementById('polDraft'), w = root.getElementById('polDraftWarn'); if (pre) pre.textContent = d.text; if (w) w.textContent = [d.n && d.noMemo ? `메모가 없는 근거 ${d.noMemo}건은 제목이 그대로 들어갑니다.` : '', d.noInsight ? "시사점·제안이 비어 있어 '(직접 작성)'으로 남습니다." : ''].filter(Boolean).join(' '); const li = root.querySelectorAll('.pol-wf li'); if (li.length === 4) { li[1].classList.toggle('done', d.n > 0 && d.noMemo === 0); li[2].classList.toggle('done', !d.noInsight); const sub = li[1].querySelector('.muted'); if (sub) sub.textContent = d.n ? (d.noMemo ? `메모 없는 근거 ${d.noMemo}건` : '모두 메모 있음') : '자료를 담은 뒤'; const s2 = li[2].querySelector('.muted'); if (s2) s2.textContent = d.noInsight ? '직접 작성' : '작성함'; } }
+  function polMemoInput(t) { const p = policyState(), i = Number(t.dataset.i); if (!Number.isInteger(i) || !p.basket[i]) return; p.basket = R.policyBasketSet(p.basket, i, {m: t.value}); store.set('policyBasket', p.basket); polDraftPaint(); }
+  function polInsightInput(t) { const all = {...polInsightAll(), [polCk(polTopicNow())]: String(t.value || '').slice(0, 900)}; store.set('policyInsight', all); polDraftPaint(); }
+  function polSecChange(t) { const p = policyState(), i = Number(t.dataset.i); if (!Number.isInteger(i) || !p.basket[i]) return; p.basket = R.policyBasketSet(p.basket, i, {g: t.value}); polBasketSave(); renderMain(); }
   HOME_ACTS.polBasketDel = (el, v) => { const p = policyState(), i = Number(v); if (!Number.isInteger(i)) return; p.basket = R.policyBasketRemove(p.basket, i); polBasketSave(); renderMain(); };
   HOME_ACTS.polBasketClear = () => { const p = policyState(); if (!p.basket.length || !confirm(`담아 둔 근거 ${p.basket.length}개를 모두 비울까요?`)) return; p.basket = []; polBasketSave(); renderMain(); };
   HOME_ACTS.polCopyRefs = () => { const t = R.policyBasketText(policyState().basket, polAt(Date.now())); if (!t) { toast('담아 둔 근거가 없습니다.'); return; } copyText(t); };
-  HOME_ACTS.polCopy = () => { const c = polCtx(), t = polReportText(c), r = R.policyBasketText(c.p.basket, polAt(Date.now())), all = [t, r].filter(Boolean).join('\n\n'); if (!all) { toast('아직 받은 자료가 없어 복사할 문단이 없습니다.'); return; } copyText(all); };
+  HOME_ACTS.polCopy = () => { const c = polCtx(), d = polDraftOf(c); if (!c.narr.length && !d.n) { toast('아직 받은 자료가 없어 복사할 초안이 없습니다. 자료를 받거나 근거를 담아 주세요.'); return; } copyText(d.text); if (d.noInsight || (d.n && d.noMemo)) toast(`초안을 복사했습니다. ${d.noInsight ? '시사점·제안이 비어 있습니다. ' : ''}${d.n && d.noMemo ? `메모 없는 근거 ${d.noMemo}건` : ''}`.trim()); };

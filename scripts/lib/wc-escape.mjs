@@ -23,7 +23,7 @@ export const ESCAPING_HELPERS = {
   'todo/todo-views.js': ['todoMemoLinksHtml'], // editor.js 의 같은 도우미(메모 글은 esc() 거친 값만 낸다)
   'home/home-view.js': ['row'], // key·text 를 esc() 한다(v·tone·act 는 화면 코드가 만든 값만 넘긴다)
   'policy/modes.js': ['polPin', 'polFacLinks'], // polPin 은 kind·src·name·date·url 을 모두 esc() 한다(근거 담기 단추의 data-* 값)
-  'policy/youth.js': ['polPin', 'polFacLinks', 'polFacDetail'],
+  'policy/youth.js': ['polPin', 'polFacLinks', 'polFacDetail', 'polCertDetail', 'kv'], // kv(항목, 값)는 둘 다 esc() 한다
   'policy/dash.js': ['polPin'], // polPin 은 값을 모두 esc() 한다(v1.122 대시보드의 새 자료 줄)
   'policy/board.js': ['polPin', 'polPre'], // polPin 은 값을 모두 esc(), polPre 는 이름·날짜·주소·설명을 모두 esc() 한다(주소는 파서가 https 호스트만 남긴 값) // modes.js 의 같은 도우미
   'policy/policy.js': ['polPin'], // modes.js 의 같은 도우미
@@ -241,7 +241,7 @@ export const URL_ATTR_OK = {
   'policy/modes.js': [/^esc\(x\.url\)$/, /^esc\(x\.u\)$/],
   'policy/dash.js': [/^esc\(r\.url\)$/, /^esc\(x\.url\)$/], // r.url 은 입법예고 줄(파서가 허용 호스트만 남긴 주소), x.url 은 R.policyNewItems 가 만든 값(법률안·청원·보고서·정부 발표의 같은 파서 주소)
   'policy/board.js': [/^esc\(x\.url\)$/], // x.url 은 R.policyBoard·R.policyAllFeed 가 만든 값(법률안·법령은 고정 https 주소, 나머지는 파서가 허용 호스트만 남긴 주소)
-  'policy/youth.js': [/^esc\(home\)$/, /^esc\(map\)$/, /^esc\(r\.url\)$/], // home 은 R.policySafeUrl(http·https 만), map 은 R.policyMapUrl(카카오맵 고정 주소 + encodeURIComponent) // x.url 은 R.policyNewItems(법률안은 R.policyBillUrl, 나머지는 파서가 https 호스트만 남긴 주소), x.u 는 R.policyBasketClean 이 https 만 남긴 주소 // href 는 R.policyBillUrl 만 만든다(https://likms.assembly.go.kr 고정 주소 + encodeURIComponent)
+  'policy/youth.js': [/^esc\(home\)$/, /^esc\(map\)$/, /^esc\(r\.url\)$/, /^esc\(srch2?\)$/], // srch 는 R.policySearchUrl(네이버 검색 고정 주소 + encodeURIComponent) // home 은 R.policySafeUrl(http·https 만), map 은 R.policyMapUrl(카카오맵 고정 주소 + encodeURIComponent) // x.url 은 R.policyNewItems(법률안은 R.policyBillUrl, 나머지는 파서가 https 호스트만 남긴 주소), x.u 는 R.policyBasketClean 이 https 만 남긴 주소 // href 는 R.policyBillUrl 만 만든다(https://likms.assembly.go.kr 고정 주소 + encodeURIComponent)
   'outlook/outlook.js': [/^esc\(r\.link\)$/], // r.link 는 R.outlookNewsParse 가 https:// 로 시작하는 것만 남긴다(뉴스 기사 주소)
   'policy/policy.js': [/^esc\(href\)$/, /^esc\(r\.url\)$/], // r.url 은 R.policySurveyParse 의 고정 https://www.nypi.re.kr 주소만. href 는 R.policyBillUrl·R.policyLawUrl 만 만든다(https://likms.assembly.go.kr·https://www.law.go.kr 고정 주소 + encodeURIComponent)
 };

@@ -73,7 +73,9 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1900KB(v1.138.0, 2026-12-11, 1892KB에서 상향: 사용자 지적 '지역 인구가 대상별로 적합하게 바뀌지 않고 일률적' - 주제(대상)마다 나이·성별 무리와 근거(policy-model.mjs), 무리 고르기·여성 칸(pop.js·policy.js)으로 약 +5KB, 올린 뒤 여유는 약 3KB).
 // 1905KB(v1.139.0, 2026-12-11): 위 두 작업(부서문서함 +1.5KB, 대상별 인구 +5KB)을 함께 합친 값이라 1900KB를 넘어 올림.
 // 1909KB(v1.140.0, 2026-12-11, 1905KB에서 상향: 사용자 지적 '그룹웨어에는 기안 검색이 있는데 비서에는 없다' - 상신문서·부서문서함 상세검색(기간·제목·문서번호·양식·발송처·결재상태·기안자 등, 서버 조회·5분 캐시)과 수집기 검색 조건 변환이 약 +5KB로 예산을 약 2.5KB 넘었고, 올린 뒤 여유는 약 1.5KB).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1909 * 1024;
+// 1912KB(v1.140.0, 2026-12-11, 1905KB에서 상향: 사용자 지적 '인증 프로그램은 눌러도 내용을 못 보고, 보고서 근거 체크가 무슨 의미인지 모르겠다, 실무에 쓰이게' - 인증 프로그램 상세·검색(policy/youth.js), 근거 노트(자리·메모·시사점)와 번호 붙은 개조식 초안(policy/modes.js, policy-model.mjs)과 CSS로 약 +5KB, 올린 뒤 여유는 약 2KB).
+// 1918KB(v1.141.0, 2026-12-11): 결재 상세검색(+5KB)과 정책 동향 근거 노트(+7KB)를 함께 합친 값이라 1912KB를 넘어 올림.
+export const MAX_SHIPPED_BUNDLE_BYTES = 1918 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
