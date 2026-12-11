@@ -91,6 +91,7 @@
     else if (t.id === 'polCustom' && typeof polCustomInput === 'function') polCustomInput(t);
     else if (t.classList && t.classList.contains('pol-memo') && typeof polMemoInput === 'function') polMemoInput(t);
     else if (t.id === 'polInsight' && typeof polInsightInput === 'function') polInsightInput(t);
+    else if (t.id === 'gcalH' && typeof gcalHInput === 'function') gcalHInput(t, false);
     else if ((t.id === 'polAgeFrom' || t.id === 'polAgeTo') && typeof polAgeInput === 'function') polAgeInput(t);
     else if (t.id === 'bq') { S.budget.q = t.value; }
     else if (t.id === 'bAllFilter' && typeof bmFilterRows === 'function') { if (!e.isComposing) bmFilterRows(t.value); else BM.q = t.value; }
@@ -121,6 +122,7 @@
     if (t.id && t.id.startsWith('df') && dfChange(t)) return;
     if (t.id && /^(tde\w*|tdQ|tdQuickDue|tdSort|tdImpF|tdDoneSpan|bpTarget|bpClose)$/.test(t.id) && typeof todoChange === 'function') { todoChange(t); return; }
     if (t.classList && t.classList.contains('pol-sec-sel') && typeof polSecChange === 'function') { polSecChange(t); return; }
+    if (t.id === 'gcalH' && typeof gcalHInput === 'function') { gcalHInput(t, true); return; }
     if (t.id === 'speriod') S.search.period = t.value;
     if ((t.id === 'bSel' || t.id === 'bAllSort') && typeof bmChange === 'function') { bmChange(t); return; }
     if (t.id === 'bproj' && t.value === '__custom') { S.budget.custom = true; renderMain(); }

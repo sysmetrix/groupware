@@ -2,6 +2,7 @@
 // core/events.js 의 default 가 data-act 이름으로 HOME_ACTS 를 부른다. 처리기는 (el, v, e) 를 받으며, 예전 case 의 break 는 return 이다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   HOME_ACTS.goResource = (el, v, e) => { closeOverlay(); go('resource'); };
+  HOME_ACTS.gcalSize = (el, v) => { const c = gcalCfg(); if (v === 'auto') delete c.h; else { const n = Number(v); if (!(n >= 1)) return; c.h = gcalHForPerCell(n); } gcalApplyH(true); };
   HOME_ACTS.gcalMode = (el, v, e) => { gcalCfg().mode = v; saveLocal(); renderMain(); };
   HOME_ACTS.gcalSave = (el, v, e) => { gcalSave(); };
   HOME_ACTS.gcalCancel = (el, v, e) => { S.gcalEdit = false; S.gcalPick = null; renderMain(); };
@@ -10,7 +11,7 @@
   HOME_ACTS.gcalPickTog = (el, v, e) => { gcalPickToggle(el); };
   HOME_ACTS.gcalPickClear = (el, v, e) => { gcalPickClear(); };
   HOME_ACTS.gcalNew = (el, v, e) => { gcalOpenTab('https://calendar.google.com/calendar/u/0/r/eventedit'); };
-  HOME_ACTS.gcalOpen = (el, v, e) => { gcalOpenTab('https://calendar.google.com/calendar/u/0/r/' + ({MONTH: 'month', AGENDA: 'agenda'}[gcalCfg().mode] || 'week')); };
+  HOME_ACTS.gcalOpen = (el, v, e) => { gcalOpenTab('https://calendar.google.com/calendar/u/0/r/' + ({WEEK: 'week', AGENDA: 'agenda'}[gcalCfg().mode] || 'month')); };
   HOME_ACTS.resSel = (el, v, e) => { resSel(el.dataset.v); };
   HOME_ACTS.resDay = (el, v, e) => { resDay(el.dataset.v); };
   HOME_ACTS.resFree = (el, v, e) => { resFree(el.dataset.s, el.dataset.e); };

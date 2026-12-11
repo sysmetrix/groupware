@@ -81,6 +81,7 @@
     "schedule": {
       "role": "일정·예약: 달력, 직원 근태 레이어, 자원 예약, 구글 캘린더",
       "exports": [
+        "gcalHInput",
         "appInfoHtml",
         "appsReady",
         "calendarResetOffset",
