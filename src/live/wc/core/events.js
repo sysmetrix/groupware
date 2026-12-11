@@ -135,6 +135,7 @@
   root.addEventListener('keydown', e => {
     const t = e.composedPath()[0];
     if (e.isComposing) return;
+    if (e.key === 'Enter' && t.id === 'polCustom' && typeof HOME_ACTS.polCustomApply === 'function') { e.preventDefault(); HOME_ACTS.polCustomApply(t, '', e); return; }
     if (e.key === 'Enter' && t.id === 'peopleQuery') { e.preventDefault(); PEOPLE.query = t.value; peopleSearch(); return; }
     if (e.key === 'Enter' && t.id === 'bq') { e.preventDefault(); S.budget.q = t.value; budgetQuery(); return; }
     if (e.key === 'Enter' && t.id === 'ledgerQuery') { e.preventDefault(); S.budget.ledgerQuery = t.value; S.budget.ledgerPage = 1; renderMain(); return; }

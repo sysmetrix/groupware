@@ -40,7 +40,7 @@
   }
   // 주제 비교 막대: 최근 3개월 발의 건수를 주제별 가로 막대로. 이름을 누르면 그 주제로 바꾼다.
   function polTopicBars(c) {
-    const p = c.p, ts = R.POLICY_TOPICS.concat(p.custom ? [{...p.custom, id: 'custom'}] : []);
+    const p = c.p, ts = polCompareTopics(p);
     const m = R.policyTopicMatrix(ts.map(t => ({id: t.id, label: t.label, bills: p.cache['bill:' + polCk(t)] || null, notices: (p.cache['notice:' + polCk(t)] || {}).rows || null})), c.ym, c.t8, p.snap && p.snap.prev), full = m.filter(r => r.trend && r.trend.full);
     if (!full.length) return '';
     const max = Math.max(1, ...full.map(r => r.trend.recent3)), LV = {up: ['늘어남', 'check'], down: ['줄어듦', 'info'], flat: ['', '']};
@@ -58,6 +58,6 @@
     const kpis = R.policyKpis({t8: c.t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), gov: c.rows('gov'), benefits: c.rows('benefit'), popPts, popChange: c.pc, ageLabel: c.age[1], facility: c.fac, certN: c.cert ? c.cert.n : 0});
     const full = c.bill && c.bill.full, left = full ? polTrendChart(topic, c.bill, {table: false}) : polTotalsChart();
     const grid = (a, b) => (a || b ? `<div class="pol-grid2">${a}${b}</div>` : '');
-    const kp = kpis.length ? `<div class="pol-kpis">${kpis.map(polKpiHtml).join('')}</div>` : `<div class="card2"><p class="muted pol-note">${p.busy ? '자료를 받는 중입니다.' : '받은 자료가 아직 없습니다. 위의 [새로 받기]나 데이터 연결을 확인해 보세요.'}</p></div>`;
+    const kp = kpis.length ? `<div class="pol-kpis">${kpis.map(polKpiHtml).join('')}</div>` : `<div class="empty pol-empty"><b>${p.busy ? '자료를 받는 중입니다' : p.err['bill:' + polCk(topic)] ? '이 주제의 법률안을 받지 못했습니다' : '받은 자료가 아직 없습니다'}</b>${p.busy ? '' : esc(p.err['bill:' + polCk(topic)] || '다시 받거나 데이터 연결을 확인해 보세요.')}${p.busy ? '' : '<div class="acts"><button class="btn primary" data-act="polRefresh">다시 받기</button></div>'}</div>`;
     return `${head ? `<p class="pol-lead">${esc(head)}</p>` : ''}${kp}${grid(left, polDueCard(c))}${grid(polDonutCard(c), polTopicBars(c))}${polNewCard(c)}<h3 class="pol-bh">자료 현황 한 표</h3>${polBoardHtml(c)}<p class="muted pol-note">종류 이름을 누르면 그 자리에서 최근 3건이 펼쳐지고, [전체]를 누르면 자료 탭으로 갑니다. 줄은 중요한 순서입니다. 숫자의 판단 기준과 해석 문장은 [보고서·근거] 탭에 있습니다.</p>`;
   }

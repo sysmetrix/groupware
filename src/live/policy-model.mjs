@@ -19,6 +19,33 @@ export const POLICY_TOPICS = [
   {id: 'care', label: '돌봄·고립', words: ['돌봄', '고립', '은둔']},
   {id: 'ai', label: 'AI·AX', words: ['인공지능', '지능정보', '디지털'], news: ['공공 AX', '인공지능 정책', 'AI 기본법']}, // news: 뉴스·정부 발표 검색어(법률안 이름 낱말과 다르다)
 ];
+// v1.123 주제 넓히기: 기본 여섯 주제는 늘어남 비교의 기준이라 처음부터 모두 받고, 아래 주제는 고를 때 그 주제만 받는다(호출 한도 보호).
+// 낱말은 법률안·법령 이름에 들어가는 말이다(이름에 낱말이 든 것만 센다). 너무 흔한 낱말은 피한다.
+export const POLICY_TOPICS_MORE = [
+  {id: 'child', label: '아동·보육', words: ['아동', '보육', '영유아']},
+  {id: 'family', label: '가족·다문화', words: ['가족', '다문화', '한부모']},
+  {id: 'disab', label: '장애·포용', words: ['장애인', '장애']},
+  {id: 'senior', label: '노인·세대', words: ['노인', '고령', '세대']},
+  {id: 'edu', label: '교육·진로', words: ['교육', '진로']},
+  {id: 'job', label: '일자리·창업', words: ['일자리', '고용', '창업']},
+  {id: 'health', label: '건강·마음', words: ['정신건강', '자살예방']},
+  {id: 'safety', label: '안전·폭력예방', words: ['폭력', '학대', '스토킹']},
+  {id: 'culture', label: '문화·여가', words: ['문화예술', '여가', '체육']},
+  {id: 'rights', label: '인권·참여', words: ['인권', '참여']},
+  {id: 'housing', label: '주거·복지', words: ['주거', '복지']},
+  {id: 'climate', label: '환경·기후', words: ['기후', '환경', '탄소중립']},
+];
+// 고르는 화면의 묶음(제목, 주제 id 차례). 직접 입력은 화면에서 따로 붙인다.
+export const POLICY_TOPIC_GROUPS = [
+  ['대상', ['youth', 'young', 'child', 'women', 'family', 'disab', 'senior']],
+  ['분야', ['edu', 'job', 'care', 'health', 'safety', 'culture', 'rights', 'housing', 'local', 'ai', 'climate']],
+];
+export const policyTopicAll = () => POLICY_TOPICS.concat(POLICY_TOPICS_MORE);
+// 비교표·막대에 올릴 주제: 기본 여섯 + 지금 고른 주제(기본이 아니면) + 이미 받아 둔 넓힌 주제 + 직접 입력. has(주제)는 받아 둔 자료가 있는지.
+export function policyCompareTopics(curId, custom, has) {
+  const more = POLICY_TOPICS_MORE.filter(t => t.id === curId || (typeof has === 'function' && has(t)));
+  return POLICY_TOPICS.concat(more, custom && custom.words ? [{...custom, id: 'custom'}] : []);
+}
 export const POLICY_REGIONS = [
   {id: 'bucheon', label: '부천시', prefix: '부천시'},
   {id: 'gyeonggi', label: '경기도(도 단위)', prefix: '경기도'},
@@ -34,7 +61,7 @@ export function policyCustomTopic(text) {
 }
 export function policyTopic(id, custom) {
   if (id === 'custom') return custom && custom.words && custom.words.length ? custom : null;
-  return POLICY_TOPICS.find(t => t.id === id) || null;
+  return policyTopicAll().find(t => t.id === id) || null;
 }
 
 // 공공데이터포털 인증키: 'Decoding' 키를 쓴다. 'Encoding' 키(%2B 등)를 넣으면 풀어서 쓴다. 쓸 수 없으면 ''.

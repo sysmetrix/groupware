@@ -67,7 +67,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1846KB(v1.121.0, 2026-12-10, 1836KB에서 상향: 사용자 지적 '클릭해서 찾아가 보기가 어려워졌다, 정렬되고 한눈에 파악되게' - 한눈에 한 화면(자료 현황판·바로가기·새 자료·해석·주제 비교·추이)과 모아보기·평평한 자료 탭·정렬(policy/board.js·modes.js)과 현황판 계산(policy-model.mjs)과 CSS 약 +14KB(옛 추이 모드·묶음 단계·요약 카드 삭제분 뺌)로 예산을 약 6.5KB 넘었고, 올린 뒤 여유는 약 3.5KB).
 // 1853KB(v1.122.0, 2026-12-10, 1846KB에서 상향: 사용자 지적 '줄글은 안 읽게 된다, 시각화해서 한눈에 볼 수 있는 대시보드로, 자세한 것은 탭에서' - 지표 카드·마감 띠·처리 도넛·주제 막대(policy/dash.js)와 지표 계산(policy-model.mjs)과 CSS 약 +9KB(옛 브리핑 화면 삭제분 뺌)로 예산을 약 4KB 넘었고, 올린 뒤 여유는 약 3KB).
 // 1858KB(v1.123.0, 2026-12-11, 1853KB에서 상향: 사용자 지적 '구글 계정만 넣으면 캘린더가 하나만 보인다, 이메일을 넣으면 고를 수 있어야 한다' - 구글 캘린더 목록 불러오기·고르기 화면(schedule/gcal.js)과 확장 읽기(ext/background.js·bridge.js) 약 +5KB로 예산을 약 2KB 넘었고, 올린 뒤 여유는 약 2.7KB).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1858 * 1024;
+// 1864KB(v1.124.0, 2026-12-11, 1858KB에서 상향: 사용자 지적 '주제가 선택인지 안 보이고 주제가 좁고 처음 받을 때 로딩 화면이 없어 불안하다' - 주제 12개 추가와 고르기 화면, 받는 중 진행 화면(policy/modes.js·policy.js)과 CSS 약 +4KB로 예산을 넘겨 올림, 올린 뒤 여유는 약 3KB).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1864 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
