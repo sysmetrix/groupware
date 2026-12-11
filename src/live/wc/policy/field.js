@@ -25,6 +25,8 @@
     return {ok: true, total: r.total, cut: r.cut, rows: r.rows.filter(x => /^경기/.test(x.ctpv || x.addr)), notes: r.cut ? ['자료가 많아 앞부분만 받았습니다.'] : []};
   }
   const polFieldKey = id => 'field:' + id;
+  // 이 주제의 현장 공공데이터 가운데 아직 안 받았거나 오래된 것이 있나(활용신청 전이라 오류가 있으면 자동으로 다시 묻지 않는다: [다시 받기]로만)
+  const polFieldStale = (topic, p) => { const f = R.policyFieldFor(topic.id, topic.words); return !!(f && f.live.some(id => !p.err[polFieldKey(id)] && polStale(polFieldKey(id), POL_FIELD_SIG + '|' + id))); };
   const polFieldRegionLabel = p => (p.region === 'gyeonggi' ? '경기도 전체' : '부천시');
   // 한 자료(지역아동센터 등)의 표. 상태에 따라 연결 안내·신청 안내·받는 중·표를 보인다.
   function polFieldSection(id) {

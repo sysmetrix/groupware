@@ -219,7 +219,7 @@
   // ---- 화면 합치기 ----
   function vPolicy() {
     const c = polCtx(), p = c.p, keys = c.keys, topic = c.topic, region = c.region;
-    const needLoad = !p.busy && !p.tried.has(polTrySig()) && (!c.bill || c.demo || (keys.dataGo && (!c.law || !c.ord || polStale('pop', polSigPop()) || !p.cache.govall || polStale('benefit:' + polCk(topic), polSigBenefit(topic)) || polStale('rule:' + polCk(topic), polSigRule(topic)) || polStale('expc:' + polCk(topic), polSigRule(topic)) || polStale('facility', polSigFac) || polStale('cert', polSigCert) || (typeof polSigPopx === 'function' && polStale('popx', polSigPopx())))) || (keys.assembly && !p.cache['notice:' + polCk(topic)]) || Date.now() - Math.min(...[c.bill, c.law, c.ord].filter(Boolean).map(x => x.at || 0)) > POL_TTL);
+    const needLoad = !p.busy && !p.tried.has(polTrySig()) && (!c.bill || c.demo || (keys.dataGo && (!c.law || !c.ord || polStale('pop', polSigPop()) || !p.cache.govall || polStale('benefit:' + polCk(topic), polSigBenefit(topic)) || polStale('rule:' + polCk(topic), polSigRule(topic)) || polStale('expc:' + polCk(topic), polSigRule(topic)) || (topic.id === 'youth' && (polStale('facility', polSigFac) || polStale('cert', polSigCert))) || polFieldStale(topic, p) || (typeof polSigPopx === 'function' && polStale('popx', polSigPopx())))) || (keys.assembly && !p.cache['notice:' + polCk(topic)]) || Date.now() - Math.min(...[c.bill, c.law, c.ord].filter(Boolean).map(x => x.at || 0)) > POL_TTL);
     if (needLoad) setTimeout(() => policyLoad(false), 0);
     polViewSave();
     polSnapTick(c);
