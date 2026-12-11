@@ -12,7 +12,7 @@
     const p = policyState(), keys = polKeys(), topic = polTopicNow(), cache = p.cache['bill:' + polCk(topic)], err = p.err['bill:' + polCk(topic)], t8 = polYmd8(), demo = !!window.BWYFGW_DEMO;
     const pop = polPopOk(p.cache.pop), age = polAge(topic), ch = pop ? R.policyPopChange(pop.bucheon, age[0]) : null;
     const sum = R.policyHomeSummary(cache, t8, ch);
-    const chips = R.POLICY_TOPICS.concat(p.custom ? [{...p.custom, id: 'custom'}] : []).map(t => `<button class="chip ${p.topic === t.id ? 'on' : ''}" aria-pressed="${p.topic === t.id}" data-act="hmPolTopic" data-v="${esc(t.id)}">${esc(t.label)}</button>`).join('');
+    const chips = polCompareTopics(p).map(t => `<button class="chip ${p.topic === t.id ? 'on' : ''}" aria-pressed="${p.topic === t.id}" data-act="hmPolTopic" data-v="${esc(t.id)}">${esc(t.label)}</button>`).join('');
     const src = R.POLICY_FEEDS[p.homeSrc] ? p.homeSrc : 'bill';
     const seg = `<div class="wx-seg hmp-src" role="group" aria-label="자료 종류">${[['bill', '법률안'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구'], ['gov', '정부 발표'], ['benefit', '지원']].map(([id, n]) => `<button class="${src === id ? 'on' : ''}" aria-pressed="${src === id}" data-act="hmPolSrc" data-v="${id}">${n}</button>`).join('')}</div>`;
     const head = `<div class="hm-card-h"><h3 class="hm-card-k">정책 동향 <span class="hm-sub">· ${src === 'bill' ? '제22대 국회 법률안' : esc(R.POLICY_FEEDS[src].hint)}</span></h3><button class="hm-link" data-act="hmPolOpen" data-v="${src}">전체 보기</button></div><div class="hmp-chips" role="group" aria-label="정책 주제">${chips}</div>${seg}`;
@@ -35,7 +35,7 @@
       const bars = sum.series.map(x => { const h = Math.max(4, Math.round(x.n / sum.max * 100)), part = x.ym === sum.ym, on = sel === x.ym; return `<button type="button" class="hmp-b ${on ? 'on' : ''} ${part ? 'part' : ''}" style="--h:${h}%" aria-pressed="${on}" data-act="hmPolBar" data-v="${esc(x.ym)}" title="${esc(polYmText(x.ym))} ${x.n}건${part ? ' (이번 달, 집계 중)' : ''}" aria-label="${esc(`${polYmText(x.ym)} ${x.n}건${part ? ' 집계 중' : ''}, 누르면 그 달 법률안 보기`)}"><span class="hmp-track"><i><em>${x.n}</em></i></span><span class="hmp-m">${esc(hmpMon(x.ym))}</span></button>`; }).join('');
       chart = `<div class="hmp-chart" role="group" aria-label="달별 법률안 발의 건수">${bars}</div>`;
     } else {
-      const rows = R.POLICY_TOPICS.map(t => [t, p.cache['bill:' + polCk(t)]]), max = Math.max(1, ...rows.map(([, c]) => (c && c.total) || 0));
+      const rows = polCompareTopics(p).map(t => [t, p.cache['bill:' + polCk(t)]]), max = Math.max(1, ...rows.map(([, c]) => (c && c.total) || 0));
       chart = `<div class="hmp-tot" role="group" aria-label="주제별 법률안 수">${rows.map(([t, c]) => `<button type="button" class="hmp-t ${p.topic === t.id ? 'on' : ''}" data-act="hmPolTopic" data-v="${esc(t.id)}" aria-label="${esc(t.label + ' ' + (c ? polNum(c.total) + '건' : '조회 못 함'))}"><span>${esc(t.label)}</span><i style="--w:${c ? Math.max(2, Math.round(c.total / max * 100)) : 2}%"></i><b>${c ? polNum(c.total) : '–'}</b></button>`).join('')}</div><p class="hmp-cta">열린국회 키를 연결하면 달별 추이와 늘어난 주제를 볼 수 있습니다. <button class="hm-link" data-act="polConnOpen" data-v="assembly">열린국회 연결</button></p>`;
     }
     // 목록: 달을 골랐으면 그 달 법률안, 아니면 최근 발의 3건

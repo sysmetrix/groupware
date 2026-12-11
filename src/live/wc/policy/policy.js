@@ -53,6 +53,51 @@
   const polYmd8 = () => today().replace(/-/g, '');
   const polPrevYm = () => { const t = polYmd8(), y = +t.slice(0, 4), m = +t.slice(4, 6); return m === 1 ? `${y - 1}12` : `${y}${String(m - 1).padStart(2, '0')}`; };
 
+  // v1.123 받을 주제: 기본 여섯은 늘어남 비교의 기준이라 늘 받고, 넓힌 주제·직접 입력은 고른 주제 하나만 더 받는다.
+  const polLoadTopics = topic => (R.POLICY_TOPICS.some(t => t.id === topic.id) ? R.POLICY_TOPICS : [...R.POLICY_TOPICS, topic]);
+  // 비교표·막대에 올릴 주제(기본 여섯 + 고른 주제 + 이미 받아 둔 넓힌 주제 + 직접 입력)
+  const polCompareTopics = p => R.policyCompareTopics(p.topic, p.custom, t => !!p.cache['bill:' + polCk(t)]);
+  // v1.123 받기 진행 표시: 처음 여는 사람이 멈춘 것으로 오해하지 않도록 무엇을 받는 중인지, 몇 개 중 몇 개를 받았는지 보인다.
+  // 묶음은 캐시 이름 앞부분으로 정한다. 인구 더 받기·표결은 뒤에서 천천히 받는 것이라 세지 않는다.
+  const POL_STEPS = [['bill', '국회 법률안'], ['asm', '입법예고·청원·보고서'], ['law', '법령·자치법규'], ['gov', '정부 발표·지원 서비스'], ['fac', '청소년 시설·인증'], ['pop', '부천시 인구']];
+  const POL_STEP_OF = {bill: 'bill', notice: 'asm', petition: 'asm', report: 'asm', law: 'law', ordin: 'law', ordinAll: 'law', rule: 'law', expc: 'law', benefit: 'gov', govall: 'gov', cert: 'fac', facility: 'fac', pop: 'pop'};
+  const polJob = (name, sig, force, job, ttl) => ({name, run: () => polLoadOne(name, sig, force, job, ttl)});
+  function polProgInit(jobs) {
+    const steps = {}; let n = 0;
+    for (const j of jobs) {
+      if (typeof j === 'function') continue;
+      const id = POL_STEP_OF[String(j.name).split(':')[0]];
+      if (!id) continue;
+      j.step = id; n++;
+      steps[id] = steps[id] || {label: POL_STEPS.find(s => s[0] === id)[1], n: 0, done: 0, fail: 0, run: 0};
+      steps[id].n++;
+    }
+    return {t0: Date.now(), end: 0, n, done: 0, steps, order: POL_STEPS.map(s => s[0]).filter(id => steps[id])};
+  }
+  function polProgMark(j, phase) {
+    const pg = policyState().prog, s = pg && j.step ? pg.steps[j.step] : null;
+    if (!s) return;
+    if (phase === 'run') { s.run++; return; }
+    s.run--; s.done++; pg.done++;
+    if (policyState().err[j.name]) s.fail++;
+  }
+  // 진행 표시 안쪽 글: 화면 전체를 다시 그리지 않고 이 칸만 고친다(글쓰는 중에도 안전).
+  function polProgInner(p, big) {
+    const pg = p.prog;
+    if (!pg || !pg.n) return '';
+    const pct = Math.min(100, Math.round(pg.done / pg.n * 100)), sec = Math.max(0, Math.round(((pg.end || Date.now()) - pg.t0) / 1000));
+    const track = `<div class="pol-track" aria-hidden="true"><i style="width:${pct}%"></i></div>`;
+    if (!big) { const cur = pg.order.map(id => pg.steps[id]).find(s => s.done < s.n); return `<span class="spin" aria-hidden="true"></span><span class="pol-prog-t"><b>최신 자료를 확인하는 중</b>${cur ? ` · ${esc(cur.label)}` : ''} <span class="muted">${esc(pg.done)}/${esc(pg.n)}</span></span>${track}`; }
+    const rows = pg.order.map(id => { const s = pg.steps[id], st = s.done >= s.n ? (s.fail ? 'fail' : 'ok') : s.run || s.done ? 'run' : 'wait', tx = {ok: '받음', fail: '일부 못 받음', run: '받는 중', wait: '기다리는 중'}[st]; return `<li class="${st}"><span class="pol-ic" aria-hidden="true">${st === 'ok' ? ic('check') : st === 'fail' ? ic('alert') : st === 'run' ? '<span class="spin"></span>' : ''}</span><span class="pol-st-n">${esc(s.label)}</span><span class="muted">${tx}${st === 'run' && s.n > 1 ? ` ${s.done}/${s.n}` : ''}</span></li>`; }).join('');
+    return `<div class="pol-ld-top"><span class="pol-ld-pct">${esc(pct)}%</span><div class="pol-ld-t"><b>'${esc(polTopicNow().label)}' 자료를 받는 중입니다</b><span class="muted">${esc(pg.done)}/${esc(pg.n)}개 받음 · ${esc(sec)}초 지남</span></div></div>${track}<ul class="pol-steps2">${rows}</ul>`;
+  }
+  function polProgPaint() {
+    const el = root.getElementById && root.getElementById('polProg');
+    if (!el) return;
+    const p = policyState(), html = polProgInner(p, el.classList.contains('big'));
+    if (html && el._polH !== html) { el._polH = html; el.innerHTML = html; }
+  }
+
   // 받기: 15초 제한. 실패는 {error} 로 돌려준다(던지지 않음).
   async function polFetch(url, as, ms = 15000) {
     const ac = typeof AbortController === 'function' ? new AbortController() : null;
@@ -244,8 +289,8 @@
     p.busy = 1;
     const jobs = [];
     // 법률안: 늘어난 주제를 고르려면 기본 주제 모두가 필요하다(+ 직접 입력 주제)
-    for (const t of [...R.POLICY_TOPICS, ...(topic.custom ? [topic] : [])]) {
-      jobs.push(() => polLoadOne('bill:' + polCk(t), `${t.words.join(',')}|${keys.assembly ? 'k' : '-'}`, force, async () => {
+    for (const t of polLoadTopics(topic)) {
+      jobs.push(polJob('bill:' + polCk(t), `${t.words.join(',')}|${keys.assembly ? 'k' : '-'}`, force, async () => {
         const parts = await Promise.all(t.words.map(w => polBillsWord(w, keys.assembly)));
         const bad = parts.find(x => !x.ok);
         if (bad) return bad;
@@ -254,40 +299,59 @@
       }));
     }
     // v1.108 정책 피드(현재 주제만): 입법예고·청원·입법조사처 보고서는 열린국회 키, 정부 발표(정책뉴스)는 공공데이터 키
-    if (keys.assembly) for (const kind of ['notice', 'petition', 'report']) jobs.push(() => polLoadOne(kind + ':' + polCk(topic), topic.words.join(',') + '|f1', force, async () => {
+    if (keys.assembly) for (const kind of ['notice', 'petition', 'report']) jobs.push(polJob(kind + ':' + polCk(topic), topic.words.join(',') + '|f1', force, async () => {
       const parts = await Promise.all(topic.words.map(w => polAsmFeed(kind, w, keys.assembly))), bad = parts.find(x => !x.ok);
       return bad || {ok: true, capped: parts.some(x => x.capped), rows: R.policyMerge(parts.map(x => x.rows))};
     }, kind === 'notice' ? 3600_000 : POL_TTL));
-    if (keys.dataGo) jobs.push(() => polLoadOne('benefit:' + polCk(topic), polSigBenefit(topic), force, () => polBenefitFeed(topic, keys.dataGo), POL_TTL));
-    if (keys.dataGo && typeof polCertLoad === 'function') jobs.push(() => polLoadOne('cert', polSigCert, force, () => polCertLoad(keys.dataGo), 6 * 3600_000));
-    if (keys.dataGo && typeof polFacilityLoad === 'function') jobs.push(() => polLoadOne('facility', polSigFac, force, () => polFacilityLoad(keys.dataGo), 24 * 3600_000));
+    if (keys.dataGo) jobs.push(polJob('benefit:' + polCk(topic), polSigBenefit(topic), force, () => polBenefitFeed(topic, keys.dataGo), POL_TTL));
+    if (keys.dataGo && typeof polCertLoad === 'function') jobs.push(polJob('cert', polSigCert, force, () => polCertLoad(keys.dataGo), 6 * 3600_000));
+    if (keys.dataGo && typeof polFacilityLoad === 'function') jobs.push(polJob('facility', polSigFac, force, () => polFacilityLoad(keys.dataGo), 24 * 3600_000));
     if (keys.assembly && typeof polVoteLoad === 'function') jobs.push(async () => { if (p.vote && !force) return; const r = await polVoteLoad(keys.assembly); if (r.ok) p.vote = r.map; });
-    if (keys.dataGo) for (const kind of ['rule', 'expc']) jobs.push(() => polLoadOne(kind + ':' + polCk(topic), polSigRule(topic), force, () => polRuleFeed(kind === 'expc' ? 'expc' : 'admrul', topic.words, keys.dataGo), POL_TTL));
-    if (keys.dataGo) jobs.push(() => polLoadOne('govall', 'f2', force, () => polGovAll(keys.dataGo), 3600_000));
+    if (keys.dataGo) for (const kind of ['rule', 'expc']) jobs.push(polJob(kind + ':' + polCk(topic), polSigRule(topic), force, () => polRuleFeed(kind === 'expc' ? 'expc' : 'admrul', topic.words, keys.dataGo), POL_TTL));
+    if (keys.dataGo) jobs.push(polJob('govall', 'f2', force, () => polGovAll(keys.dataGo), 3600_000));
     if (keys.dataGo) {
-      jobs.push(() => polLoadOne('law:' + polCk(topic), topic.words.join(','), force, async () => {
+      jobs.push(polJob('law:' + polCk(topic), topic.words.join(','), force, async () => {
         const parts = await Promise.all(topic.words.map(w => polLawWord('law', w, keys.dataGo, 5)));
         const bad = parts.find(x => !x.ok);
         return bad || {ok: true, rows: R.policyMerge(parts.map(x => x.rows)).map(polTrimLaw), capped: parts.some(x => x.capped)};
       }));
-      jobs.push(() => polLoadOne('ordin:' + region.id + ':' + polCk(topic), topic.words.join(','), force, async () => {
+      jobs.push(polJob('ordin:' + region.id + ':' + polCk(topic), topic.words.join(','), force, async () => {
         const parts = await Promise.all(topic.words.map(w => polLawWord('ordin', region.prefix + ' ' + w, keys.dataGo, 5)));
         const bad = parts.find(x => !x.ok);
         return bad || {ok: true, rows: R.policyRegionRows(R.policyMerge(parts.map(x => x.rows)), region.id).map(polTrimLaw), capped: parts.some(x => x.capped)};
       }));
-      jobs.push(() => polLoadOne('ordinAll:' + polCk(topic), topic.words.join(','), force, async () => {
+      jobs.push(polJob('ordinAll:' + polCk(topic), topic.words.join(','), force, async () => {
         const parts = await Promise.all(topic.words.map(w => polLawWord('ordin', w, keys.dataGo, 0)));
         const bad = parts.find(x => !x.ok);
         return bad || {ok: true, total: parts.reduce((a, x) => a + x.total, 0), approx: topic.words.length > 1, rows: []};
       }));
-      jobs.push(() => polLoadOne('pop', polSigPop(), force, () => polPopLoad(keys.dataGo), 7 * 86400_000)); // 인구는 달마다 바뀌므로(sig = 지난달) 일주일 동안 다시 받지 않는다
+      jobs.push(polJob('pop', polSigPop(), force, () => polPopLoad(keys.dataGo), 7 * 86400_000)); // 인구는 달마다 바뀌므로(sig = 지난달) 일주일 동안 다시 받지 않는다
     }
     if (keys.dataGo && typeof polPopxLoad === 'function') jobs.push(() => polPopxLoad(keys.dataGo, force)); // 인구 더 받기(월별 24개 달·연도별)는 가장 마지막에, 뒤에서 천천히
+    // v1.123 지금 보는 주제의 법률안·입법예고·정부 발표·법령을 먼저 받는다(첫 화면이 빨리 채워지도록). 받기 순서만 바뀌고 받는 것은 같다.
+    const prio = j => { const n = typeof j === 'function' ? '' : j.name, ck = polCk(topic); return n === 'bill:' + ck ? 0 : n === 'notice:' + ck || n === 'govall' || n === 'law:' + ck ? 1 : typeof j === 'function' ? 3 : 2; };
+    jobs.sort((a, b) => prio(a) - prio(b));
+    p.prog = polProgInit(jobs);
+    p.progTimer = setInterval(polProgPaint, 1000);
     // 동시에 3개까지
-    let i = 0;
+    let i = 0, lastPaint = Date.now();
     const policyPaint = () => { if (S.view === 'policy') renderMain(); else if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); if (typeof renderNav === 'function') renderNav(); /* 왼쪽 메뉴의 마감 임박 숫자 */ };
-    try { policyPaint(); await Promise.all(Array.from({length: 3}, async () => { while (i < jobs.length) { const j = jobs[i++]; try { await j(); } catch { /* 한 묶음 실패는 그 칸에만 보인다 */ } } })); }
-    finally { p.busy = 0; }
+    const typing = () => { const a = root.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+    try {
+      policyPaint();
+      await Promise.all(Array.from({length: 3}, async () => {
+        while (i < jobs.length) {
+          const j = jobs[i++];
+          try { if (typeof j === 'function') await j(); else { polProgMark(j, 'run'); polProgPaint(); await j.run(); } } catch { /* 한 묶음 실패는 그 칸에만 보인다 */ }
+          if (typeof j !== 'function') {
+            polProgMark(j, 'done');
+            // 화면 전체는 3초에 한 번까지만 다시 그린다. 글을 쓰는 중이면 건너뛰고 진행 표시만 고친다.
+            if (S.view === 'policy' && !typing() && Date.now() - lastPaint > 3000) { lastPaint = Date.now(); policyPaint(); } else polProgPaint();
+          }
+        }
+      }));
+    }
+    finally { p.busy = 0; clearInterval(p.progTimer); p.progTimer = 0; if (p.prog) p.prog.end = Date.now(); }
     if (p.again) { p.again = false; policyLoad(true); return; }
     policyPaint();
   }
@@ -299,7 +363,7 @@
     if (p.cache.demo && p.cache['bill:' + polCk(cur)]) return;
     const end = polPrevYm(), months = R.policyMonths(end, 12), mk = (n, f) => Array.from({length: n}, (_, i) => f(i));
     const day = (i, k) => months[(i * 7 + k) % 12] + String(1 + (i * 5) % 27).padStart(2, '0');
-    const topics = [...R.POLICY_TOPICS, ...(cur.custom ? [cur] : [])];
+    const topics = polLoadTopics(cur);
     for (const [ti, t] of topics.entries()) {
       const n = [42, 30, 24, 60, 18][ti] || 12;
       p.cache['bill:' + polCk(t)] = {ok: true, full: true, total: n, at: Date.now(), sig: 'demo', rows: R.policyMerge([mk(n, i => ({id: `D${ti}-${i}`, name: `${t.words[0]} 예시 지원법 일부개정법률안`, date: ti === 4 && i < 9 ? months[11 - (i % 3)] + '10' : day(i, ti), committee: i % 3 ? '예시위원회' : '다른예시위원회', result: i % 7 === 0 ? '수정가결' : i % 4 === 0 ? '대안반영폐기' : ''}))])};
