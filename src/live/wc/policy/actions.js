@@ -14,6 +14,7 @@
     renderMain();
   };
   // v1.114: 'benefit'(지원 서비스)가 빠져 있어 이 탭을 눌러도 아무 일도 일어나지 않던 것을 고침. 탭 목록은 POL_TABS 한 곣에서 만든다.
+  HOME_ACTS.polLocalSub = (el, v) => { const p = policyState(); p.localSub = v === 'found' ? 'found' : 'pop'; p.mode = 'local'; polViewSave(); renderMain(); };
   HOME_ACTS.polTab = (el, v, e) => { const p = policyState(), g = POL_GROUPS.find(x => x[1].includes(v)); if (!g) return; p.tab = v; p.gt[g[0]] = v; p.more = 20; renderMain(); if (v === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
   // v1.117 실태조사 통계: 통계 고르기·목록으로·나누는 기준·추천 낱말·다시 받기
   HOME_ACTS.polStatPick = (el, v) => { const i = Number(v); if (Number.isInteger(i) && typeof polStatLoad === 'function') polStatLoad(i); };

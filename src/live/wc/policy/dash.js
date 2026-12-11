@@ -53,11 +53,12 @@
     return `<div class="card2"><div class="ct"><span>지난 방문 이후 새 자료</span><span class="muted">${p.prev ? esc(R.policyDateText(p.prev)) + ' 이후' : ''}</span></div>${!p.prev ? '<p class="muted pol-note">처음 열어서 비교할 기준이 없습니다. 다음에 열 때부터 새로 나온 자료를 보여 드립니다.</p>' : items.length ? `<ul class="pol-list">${li}</ul>` : '<p class="muted pol-note">새로 나온 자료가 없습니다.</p>'}</div>`;
   }
   function polDashMode(c) {
-    const p = c.p, topic = c.topic, head = R.policyHeadline(topic.label, c.narr);
+    const p = c.p, topic = c.topic, parts = R.policyHeadParts(topic.label, c.narr);
     const months = typeof polPopAll === 'function' && c.pop ? polPopAll(c.pop) : null, popPts = months ? R.policyPopSeries(months, 'm', c.age[0], 24) : null;
     const kpis = R.policyKpis({t8: c.t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), gov: c.rows('gov'), benefits: c.rows('benefit'), popPts, popChange: c.pc, ageLabel: c.age[1], facility: c.fac, certN: c.cert ? c.cert.n : 0});
     const full = c.bill && c.bill.full, left = full ? polTrendChart(topic, c.bill, {table: false}) : polTotalsChart();
     const grid = (a, b) => (a || b ? `<div class="pol-grid2">${a}${b}</div>` : '');
     const kp = kpis.length ? `<div class="pol-kpis">${kpis.map(polKpiHtml).join('')}</div>` : `<div class="empty pol-empty"><b>${p.busy ? '자료를 받는 중입니다' : p.err['bill:' + polCk(topic)] ? '이 주제의 법률안을 받지 못했습니다' : '받은 자료가 아직 없습니다'}</b>${p.busy ? '' : esc(p.err['bill:' + polCk(topic)] || '다시 받거나 데이터 연결을 확인해 보세요.')}${p.busy ? '' : '<div class="acts"><button class="btn primary" data-act="polRefresh">다시 받기</button></div>'}</div>`;
-    return `${head ? `<p class="pol-lead">${esc(head)}</p>` : ''}${kp}${grid(left, polDueCard(c))}${grid(polDonutCard(c), polTopicBars(c))}${polNewCard(c)}<h3 class="pol-bh">자료 현황 한 표</h3>${polBoardHtml(c)}<p class="muted pol-note">종류 이름을 누르면 그 자리에서 최근 3건이 펼쳐지고, [전체]를 누르면 자료 탭으로 갑니다. 줄은 중요한 순서입니다. 숫자의 판단 기준과 해석 문장은 [보고서·근거] 탭에 있습니다.</p>`;
+    const lead = parts.length ? `<section class="pol-lead2" aria-label="${esc('‘' + topic.label + '’ 핵심')}"><div class="pol-lead2-h"><span class="pol-lead2-t">‘${esc(topic.label)}’ 지금 볼 것</span><span class="muted">받은 자료의 숫자로 만든 요약입니다</span></div><ul>${parts.map(x => `<li class="${esc(x.tone || '')}${x.calm ? ' calm' : ''}"><span class="pol-nd" aria-hidden="true"></span><span class="pol-nt">${esc(x.text)}.</span>${x.go ? `<button type="button" class="btn sm ghost" data-act="polNarrGo" data-v="${esc(polGoV(x.go))}">보기</button>` : ''}</li>`).join('')}</ul></section>` : '';
+    return `${lead}${kp}${grid(left, polDueCard(c))}${grid(polDonutCard(c), polTopicBars(c))}${polNewCard(c)}<h3 class="pol-bh">자료 현황 한 표</h3>${polBoardHtml(c)}<p class="muted pol-note">종류 이름을 누르면 그 자리에서 최근 3건이 펼쳐지고, [전체]를 누르면 자료 탭으로 갑니다. 줄은 중요한 순서입니다. 숫자의 판단 기준과 해석 문장은 [보고서·근거] 탭에 있습니다.</p>`;
   }

@@ -23,12 +23,13 @@
   const polSigCert = 'ce1';
   const polStatStale = () => { const c = S.policy && S.policy.cache.statidx; return !c || c.sig !== 'si1' || !Array.isArray(c.list) || Date.now() - (c.at || 0) > 30 * 86400_000; };
   const polSigPop = () => 'od2|' + polPrevYm();
+  const polSigPopg = () => 'pg1|' + polPrevYm();
   function policyState() {
     if (!S.policy) {
       const visit = R.policyVisitNext(store.get('policyVisit', null), polYmd8()); // 지난 방문일: 같은 날 다시 열어도 이전 날을 유지한다(새 자료 표시용)
       store.set('policyVisit', visit);
       const last = store.get('policyView', null) || {}; // v1.115: 마지막으로 보던 주제·탭을 이 PC에서 이어 연다(직접 입력 주제는 아래 polApplyView 뒤에 확인)
-      S.policy = {topic: R.policyTopic(last.topic, null) ? last.topic : last.topic === 'custom' ? 'custom' : 'youth', custom: null, customOpen: false, tab: POL_TABS.some(t => t[0] === last.tab) ? last.tab : 'all', mode: R.policyModeNorm(last.mode), sort: 'new', popu: last.popu === 'y' ? 'y' : 'm', popAge: '', basket: R.policyBasketClean(store.get('policyBasket', [])), snap: store.get('policySnap', null), region: 'bucheon', more: 20, busy: 0, cache: store.get('policyCache', {}) || {}, err: {}, tried: new Set(), prev: visit.prev, q: '', mon: '', st: '', gt: {}};
+      S.policy = {topic: R.policyTopic(last.topic, null) ? last.topic : last.topic === 'custom' ? 'custom' : 'youth', custom: null, customOpen: false, tab: POL_TABS.some(t => t[0] === last.tab) ? last.tab : 'all', mode: R.policyModeNorm(last.mode), sort: 'new', popu: last.popu === 'y' ? 'y' : 'm', popAge: ['youth', 'young', 'total', 'rng'].includes(last.pa) ? last.pa : '', popReg: R.policyPopRegionNorm(last.pr), popRange: last.pg && R.policyPopRangeNorm(last.pg.from, last.pg.to) || {from: 10, to: 19}, popCmp: R.policyPopCmpNorm(last.pc, R.policyPopRegionNorm(last.pr)), popSort: 'n', localSub: last.ls === 'found' ? 'found' : 'pop', popg: (g => (R.policyPopGOk(g) ? g : null))(store.get('policyPopG', null)), basket: R.policyBasketClean(store.get('policyBasket', [])), snap: store.get('policySnap', null), region: 'bucheon', more: 20, busy: 0, cache: store.get('policyCache', {}) || {}, err: {}, tried: new Set(), prev: visit.prev, q: '', mon: '', st: '', gt: {}};
       if (typeof polLocal === 'function' && typeof polApplyView === 'function') polApplyView(polLocal()); // 지역·직접 입력 주제는 다른 PC와 맞춘 값으로 시작
       if (S.policy.topic === 'custom' && !(S.policy.custom && S.policy.custom.words)) S.policy.topic = 'youth';
     }
@@ -37,7 +38,7 @@
   // 캐시 이름: 직접 입력 주제는 기본 주제와 이름이 같아도 섞이지 않게 앞에 '직접:'을 붙인다.
   const polCk = t => (t && t.custom ? '직접:' : '') + (t ? t.label : '');
   // v1.115 마지막으로 본 주제·탭 기억(바뀌었을 때만 쓴다). 주제·탭을 바꾸는 곳(정책 동향 화면, 홈 카드)이 부른다.
-  function polViewSave() { const p = S.policy; if (!p) return; const v = {topic: p.topic, tab: p.tab, mode: p.mode, popu: p.popu}, s = JSON.stringify(v); if (s !== polViewSave.last) { polViewSave.last = s; store.set('policyView', v); } }
+  function polViewSave() { const p = S.policy; if (!p) return; const v = {topic: p.topic, tab: p.tab, mode: p.mode, popu: p.popu, pa: p.popAge, pr: p.popReg, pg: p.popRange, pc: p.popCmp, ls: p.localSub}, s = JSON.stringify(v); if (s !== polViewSave.last) { polViewSave.last = s; store.set('policyView', v); } }
   // v1.115 왼쪽 메뉴 숫자: 관심 주제 전체에서 의견 제출이 7일 안에 끝나는 입법예고(같은 법안은 한 번). 받아 둔 목록만 쓰고, 아직 받은 것이 없으면 숫자를 보이지 않는다.
   function policyNavCount() {
     const p = S.policy;
@@ -153,7 +154,7 @@
     return {ok: true, rows: body.data, total: Number(body.totalCount) || 0};
   }
   const polCode = r => String((r && r['행정기관코드']) || '');
-  async function polOdRegion(key, path, prefix) {
+  async function polOdRegion(key, path, prefix, maxPages = 5) {
     const lo = prefix.padEnd(10, '0'), hi = String(Number(prefix) + 1).padEnd(10, '0'), got = new Map();
     const get = async pg => { if (!got.has(pg)) got.set(pg, await polOdPage(key, path, pg)); return got.get(pg); };
     const first = await get(1);
@@ -162,7 +163,7 @@
     let lo2 = 1, hi2 = pages; // 마지막 행 코드가 lo 이상인 첫 쪽
     while (lo2 < hi2) { const m = (lo2 + hi2) >> 1, r = await get(m); if (!r.ok) return r; if (polCode(r.rows[r.rows.length - 1]) >= lo) hi2 = m; else lo2 = m + 1; }
     const rows = [];
-    for (let pg = lo2; pg <= pages && pg < lo2 + 5; pg++) { const r = await get(pg); if (!r.ok) return r; rows.push(...r.rows); if (polCode(r.rows[r.rows.length - 1]) >= hi) break; }
+    for (let pg = lo2; pg <= pages && pg < lo2 + maxPages; pg++) { const r = await get(pg); if (!r.ok) return r; rows.push(...r.rows); if (polCode(r.rows[r.rows.length - 1]) >= hi) break; }
     return {ok: true, rows};
   }
   // 가장 최근 달과 1년 전 같은 달. 결과는 [{ym, total, youth(9~24세), young(19~34세), dongs}] (오래된 달 먼저).
@@ -178,6 +179,52 @@
     if (bad) return bad;
     const rows = got.map((g, i) => (g.ok ? R.policyPopLegal(g.rows, POL_POP_CODE, i === got.length - 1) : null)).filter(Boolean);
     return rows.length ? {ok: true, bucheon: rows} : {ok: false, msg: '부천시 인구 자료를 찾지 못했습니다.'};
+  }
+  // v1.133 경기도 시·군 인구: 경기도(코드 41) 행정동 전체를 두 달 간격 7개 달 받아 시·군별로 묶는다(달마다 약 13번 호출). 지역을 바꾸거나 시·군을 비교하거나
+  // 연령을 직접 정할 때만 받고(지역 탭의 인구 화면이 열릴 때), 부천시 기본 보기는 이것 없이도 보인다. 7일 동안 다시 받지 않는다. 이 PC에만 저장한다(policyPopG).
+  const polPopgFresh = () => { const g = policyState().popg; return !!(g && R.policyPopGOk(g) && g.sig === polSigPopg() && Date.now() - (g.at || 0) < 7 * 86400_000); };
+  function polPopgSave() { const g = policyState().popg; try { if (!store.set('policyPopG', g)) store.set('policyPopG', null); } catch { /* 저장 공간이 모자라면 이 화면을 닫을 때까지만 쓴다 */ } }
+  function polPopgProgPaint() {
+    const el = root.getElementById && root.getElementById('polGProg'), pg = policyState().popgProg;
+    if (!el || !pg) return;
+    const pct = pg.n ? Math.round(pg.done / pg.n * 100) : 0, html = `<span class="spin" aria-hidden="true"></span><b>경기도 시·군 인구를 받는 중</b> <span class="muted">${esc(pg.done)}/${esc(pg.n || '?')}개 달 · 처음에는 20초쯤 걸립니다</span><span class="pol-track" aria-hidden="true"><i style="width:${pct}%"></i></span>`;
+    if (el._h !== html) { el._h = html; el.innerHTML = html; }
+  }
+  async function polPopgLoad(key, force) {
+    const p = policyState();
+    if (p.popgBusy) return;
+    if (window.BWYFGW_DEMO) { if (!p.popg) { p.popg = polDemoPopg(); } return; }
+    if (!key || (!force && polPopgFresh())) return;
+    p.popgBusy = 1; p.err.popg = ''; p.popgProg = {done: 0, n: 0};
+    const paint = () => { if (S.view === 'policy') renderMain(); };
+    try {
+      paint();
+      const d = await polFetch(POL_OD_DOC, 'json', 20000);
+      if (d.error) throw new Error('인구 자료 목록을 읽지 못했습니다: ' + d.error);
+      const months = R.policyOdMonths(d.body);
+      if (!months.length) throw new Error('인구 자료 목록이 비어 있습니다.');
+      const yms = R.policyMonths(months[months.length - 1].ym, 13), list = [0, 2, 4, 6, 8, 10, 12].map(i => months.find(m => m.ym === yms[i])).filter(Boolean);
+      p.popgProg.n = list.length; polPopgProgPaint();
+      const got = [];
+      for (let i = 0; i < list.length; i += 3) {
+        const batch = list.slice(i, i + 3), rs = await Promise.all(batch.map(m => polOdRegion(key, m.path, '41', 10)));
+        rs.forEach((g, k) => { got.push({ym: batch[k].ym, g, last: i + k === list.length - 1}); p.popgProg.done++; });
+        polPopgProgPaint();
+      }
+      const first = got[0], lastg = got[got.length - 1], bad = !first.g.ok ? first.g : !lastg.g.ok ? lastg.g : null;
+      if (bad) throw new Error(bad.msg || '경기도 인구를 읽지 못했습니다.');
+      const parsed = got.filter(x => x.g.ok).map(x => R.policyPopCities(x.g.rows, x.last)), g = R.policyPopGBuild(parsed);
+      if (!g.cities['부천시']) throw new Error('경기도 자료에서 부천시를 찾지 못했습니다.');
+      p.popg = {...g, sig: polSigPopg(), at: Date.now()};
+      polPopgSave();
+    } catch (e) { p.err.popg = String((e && e.message) || e); }
+    finally { p.popgBusy = 0; paint(); }
+  }
+  // 지역 탭의 인구 화면이 열렸을 때 필요하면 받는다(경기도 자료가 없거나 오래됐을 때, 부천시 기본 보기 외의 것을 쓸 때).
+  function polPopgEnsure() {
+    const p = policyState(), k = polKeys().dataGo;
+    if (p.popgBusy || p.popgTried || !k || polPopgFresh()) return;
+    p.popgTried = true; polPopgLoad(k, false);
   }
   // v1.108 정책 피드. 낱말마다 받아 합친다(같은 id 한 번). 입법예고·청원은 열린국회 키가 있어야 전체가 온다(키 없이는 5건뿐이라 받지 않는다).
   async function polAsmFeed(kind, word, key) {
@@ -357,6 +404,19 @@
   }
   // 자동으로 받기는 같은 조건(주제·지역·키 유무)에서 한 번만 한다. 실패해도 되풀이하지 않고 [새로 받기]를 기다린다.
   const polTrySig = () => { const p = policyState(), k = polKeys(), t = polTopicNow(); return [t.label, t.words.join(','), p.region, k.dataGo ? 'd' : '-', k.assembly ? 'a' : '-'].join('|'); };
+  // 둘러보기용 지어낸 경기도 시·군 인구(결정된 값이라 시험이 같은 값을 본다)
+  function polDemoPopg() {
+    const yms = R.policyMonths(polPrevYm(), 13), picks = [0, 2, 4, 6, 8, 10, 12].map(i => yms[i]), shape = a => Math.round(900 * Math.exp(-(((a - 40) / 24) ** 2)) + 120 + (a < 20 ? 150 : 0));
+    const cities = {}, dongs = {};
+    R.POLICY_POP_REGIONS.forEach((r, i) => {
+      const scale = 0.6 + ((i * 7) % 11) / 8, trend = (((i * 5) % 9) - 4) / 400;
+      const rows = picks.map((ym, k) => { const ages = Array.from({length: 111}, (_, a) => Math.round(shape(a) * scale * (1 + trend * (k - 6)))); return {ym, total: ages.reduce((x, y) => x + y, 0), a: R.policyPopAgesPack(ages)}; });
+      cities[r.name] = {code: r.code, rows};
+      const base = R.policyPopAgesUnpack(rows[rows.length - 1].a), nd = 6 + (i % 5), w = Array.from({length: nd}, (_, j) => 1 + ((j * 3) % nd) / nd), W = w.reduce((x, y) => x + y, 0);
+      dongs[r.name] = w.map((wj, j) => { const ages = base.map(n => Math.round(n * wj / W)); return {n: `${r.name === '부천시' ? '' : r.name + ' '}예시${j + 1}동`, t: ages.reduce((x, y) => x + y, 0), a: R.policyPopAgesPack(ages)}; });
+    });
+    return {yms: picks, cities, dongs, sig: polSigPopg(), at: Date.now()};
+  }
   // 둘러보기(데모): 지어낸 자료만 쓴다. 바깥에 호출하지 않는다.
   function polDemo() {
     const p = policyState(), cur = polTopicNow();
@@ -388,6 +448,7 @@
     const m26 = R.policyMonths(polPrevYm(), 26), fx = k => ({total: 765000 + (25 - k) * 500, youth: 118000 + (25 - k) * 230, young: 171000 + (25 - k) * 280}), dongNames = ['예시1동', '예시2동', '예시3동', '예시4동', '예시5동', '예시6동', '예시7동', '예시8동', '예시9동'];
     p.cache.pop = {ok: true, at: Date.now(), sig: 'demo', bucheon: [13, 15, 17, 19, 21, 23, 25].map(k => ({ym: m26[k], ...fx(k), dongs: 37, ...(k === 25 ? {dl: dongNames.map((n, j) => ({n, y: 5200 - j * 380, g: 7400 - j * 520, t: 30000 - j * 1800}))} : {})}))};
     { const ms = {}; m26.forEach((ym, k) => { ms[ym] = fx(k); }); for (const y of [2022, 2023]) ms[y + '12'] = {total: 790000 - (2025 - y) * 6000, youth: 128000 - (2025 - y) * 5200, young: 180000 - (2025 - y) * 4300}; p.cache.popx = {ok: true, at: Date.now(), sig: 'px1|' + polPrevYm(), months: ms, total: 0, done: 0, fail: 0}; }
+    if (!p.popg) p.popg = polDemoPopg();
     p.cache.demo = {at: Date.now()};
   }
 

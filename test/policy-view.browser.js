@@ -11,6 +11,7 @@
   };
   const steps = [];
   const check = (name, ok, dbg) => steps.push({journey: '정책 동향', name: dbg && !ok ? name + ' [' + dbg + ']' : name, ok: !!ok});
+  const th0 = () => [...$('#pol-s-pop table.pol-popt').querySelectorAll('thead th')].map(x => x.textContent).join(',');
   const mode = async id => { $(`[data-act="polMode"][data-v="${id}"]`).click(); await tick(); };
   (await waitFor('nav a[data-v="policy"]')).click();
   await waitFor('#pol-brief .pol-board');
@@ -20,7 +21,7 @@
   // ---- 머리줄 ----
   check('왼쪽 메뉴에서 열린 정책 동향: 제목·선택 주제·메뉴 표시', $('#main h1').textContent === '정책 동향' && $('#main .pgh .sub').textContent === '청소년' && $('nav a[data-v="policy"]').getAttribute('aria-current') === 'page' && !$('#main [role="tab"][data-v="policy"]'));
   check('왼쪽 메뉴 숫자: 7일 안 마감 입법예고', /^\d+$/.test(($('nav a[data-v="policy"] .n') || {}).textContent || ''));
-  check('보기 방식 여섯 모드(대시보드가 먼저, 인구는 따로)', all('.pol-modes [role="tab"]').map(b => b.textContent.replace(/\d+$/, '')).join(',') === '대시보드,추이,자료,부천시 인구,재단·지역,보고서·근거' && $('.pol-modes [aria-selected="true"]').dataset.v === 'brief');
+  check('보기 방식 다섯 모드(대시보드가 먼저, 인구는 지역·인구 안에)', all('.pol-modes [role="tab"]').map(b => b.textContent.replace(/\d+$/, '')).join(',') === '대시보드,추이,자료,지역·인구,보고서·근거' && $('.pol-modes [aria-selected="true"]').dataset.v === 'brief');
   $('[data-act="polTopic"][data-v="young"]').click(); await tick();
   check('마지막 본 주제를 기억', JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /policyView$/.test(k)) || 'x') || '{}').topic === 'young');
   $('[data-act="polTopic"][data-v="youth"]').click(); await tick();
@@ -38,7 +39,7 @@
   check('직접 입력칸은 다른 주제를 골라도 칩은 남고, 칸은 늘 빈 칸(이전에 쓴 글자가 채워지지 않음)', !!$('.pol-pick .pol-chip[data-v="custom"]') && !!$('#polCustom') && $('#polCustom').value === '' && $('#polCustom').placeholder !== '');
   // ---- 대시보드: 줄글 없이 숫자·그림 ----
   const kp = all('#pol-brief .pol-kpis .pol-kpi');
-  check('대시보드: 지표 카드(큰 숫자·보조 한 줄)가 눌러서 갈 수 있게 보임', kp.length >= 6 && kp.every(k => k.querySelector('.pol-kpi-v') && k.querySelector('.pol-kpi-s') && k.dataset.act === 'polNarrGo') && /^‘청소년’: /.test(($('#pol-brief .pol-lead') || {}).textContent || ''), 'dbg ' + kp.length);
+  check('대시보드: 지표 카드(큰 숫자·보조 한 줄)가 눌러서 갈 수 있게 보임', kp.length >= 6 && kp.every(k => k.querySelector('.pol-kpi-v') && k.querySelector('.pol-kpi-s') && k.dataset.act === 'polNarrGo') && /‘청소년’ 지금 볼 것/.test(($('#pol-brief .pol-lead2') || {}).textContent || '') && all('#pol-brief .pol-lead2 li').length >= 1 && all('#pol-brief .pol-lead2 li').length <= 2 && !/입법 관심은/.test($('#pol-brief .pol-lead2').textContent) && /\d/.test($('#pol-brief .pol-lead2').textContent), 'dbg ' + kp.length);
   check('대시보드: 카드 안의 작은 그림(막대·띠·선)', !!$('#pol-brief .pol-kpi .pol-mb') && !!$('#pol-brief .pol-kpi .pol-duebar') && !!$('#pol-brief .pol-kpi .pol-stk') && !!$('#pol-brief .pol-kpi .pol-line'));
   check('대시보드에는 줄글 해석이 없음(보고서·근거 탭으로 옮김)', !$('#pol-brief .pol-narr') && !$('#pol-brief .pol-idx') && !/이렇게 읽습니다/.test($('#pol-brief').textContent));
   check('대시보드: 달별 막대·마감 띠·처리 도넛·주제별 막대', all('#pol-brief [data-act="polMon"]').length === 12 && !$('#pol-brief table.pol-chart-t, #pol-brief details') && all('#pol-brief .pol-duebar.big i').length >= 1 && all('#pol-brief svg circle.pol-dn').length >= 2 && !!$('#pol-brief [data-act="polSt"]') && all('#pol-brief .pol-tb li').length === 8); // 기본 여섯 + 앞에서 본 아동·보육 + 직접 입력한 주제
@@ -58,18 +59,50 @@
   const mrows = all('#pol-trend table.pol-matrix tbody tr');
   check('주제 비교표(주제별 12개월 막대·흐름·입법예고)', mrows.length === 8 && mrows.every(r => r.querySelector('svg.pol-spark')) && /늘어남|보통|줄어듦/.test(mrows[0].textContent) && /읽는 법/.test($('#pol-trend').textContent));
   check('추이: 달별 막대·처리 현황·주간 정부 발표·마감 분포', all('#pol-trend [data-act="polMon"]').length === 12 && !!$('#pol-trend [data-act="polSt"]') && !!$('#pol-trend .pol-wks') && all('#pol-trend .pol-due-c').length === 4);
-  check('추이에는 인구가 없음(인구는 [부천시 인구] 한 곳)', !$('#pol-trend #pol-s-pop') && !$('#pol-trend .pol-popw'));
-  await mode('pop');
+  check('추이에는 인구가 없음(인구는 [지역·인구] 한 곳)', !$('#pol-trend #pol-s-pop') && !$('#pol-trend .pol-popw'));
+  await mode('local');
   const pc = $('#pol-s-pop .pol-popw');
-  check('인구 추이: 그래프와 표가 접힘 없이 함께 보임(토글 아님)', !!pc && !!$('#pol-s-pop svg.pol-popsvg polyline') && !pc.closest('details') && !pc.parentElement.querySelector('details') && all('#pol-s-pop table.pol-popt tbody tr').length >= 20 && /▲|▼/.test(pc.textContent) && /최고/.test($('#pol-s-pop .pol-popsum').textContent));
-  check('월별 표 머리: 전 달·전년 같은 달 대비와 다른 나이 무리', /달,청소년 인구\(명\),전 달 대비,증감률,전년 같은 달 대비,청년,전체/.test(all('#pol-s-pop table.pol-popt thead th').map(x => x.textContent).join(',')));
+  check('인구 추이: 그래프와 표가 접힘 없이 함께 보임(토글 아님)', !!pc && !!$('#pol-s-pop svg.pol-popsvg polyline') && !pc.closest('details') && !pc.parentElement.querySelector('details') && [...$('#pol-s-pop table.pol-popt').querySelectorAll('tbody tr')].length >= 20 && /▲|▼/.test(pc.textContent) && /최고/.test($('#pol-s-pop .pol-popsum').textContent));
+  check('월별 표 머리: 전 달·전년 같은 달 대비와 다른 나이 무리', /달,청소년 인구\(명\),전 달 대비,증감률,전년 같은 달 대비,청년,전체/.test(th0()));
   $('#pol-s-pop [data-act="polPopUnit"][data-v="y"]').click(); await tick();
-  check('연도별로 바꾸면 해마다 한 줄·전년 대비 표', /^연도,청소년 인구\(명\),전년 대비,증감률,청년,전체$/.test(all('#pol-s-pop table.pol-popt thead th').map(x => x.textContent).join(',')) && all('#pol-s-pop table.pol-popt tbody tr').length >= 3 && all('#pol-s-pop table.pol-popt tbody tr').length <= 6);
+  check('연도별로 바꾸면 해마다 한 줄·전년 대비 표', /^연도,청소년 인구\(명\),전년 대비,증감률,청년,전체$/.test(th0()) && [...$('#pol-s-pop table.pol-popt').querySelectorAll('tbody tr')].length >= 3 && [...$('#pol-s-pop table.pol-popt').querySelectorAll('tbody tr')].length <= 6);
   $('#pol-s-pop [data-act="polPopAge"][data-v="total"]').click(); await tick();
-  check('나이 무리를 전체로 바꾸면 표 머리와 값이 바뀜', /^연도,전체 인구\(명\)/.test(all('#pol-s-pop table.pol-popt thead th').map(x => x.textContent).join(',')) && /\d{3},\d{3}/.test($('#pol-s-pop table.pol-popt tbody td b').textContent));
+  check('나이 무리를 전체로 바꾸면 표 머리와 값이 바뀜', /^연도,전체 인구\(명\)/.test(th0()) && /\d{3},\d{3}/.test($('#pol-s-pop table.pol-popt tbody td b').textContent));
   $('#pol-s-pop [data-act="polPopUnit"][data-v="m"]').click(); await tick();
   $('#pol-s-pop [data-act="polPopAge"][data-v="youth"]').click(); await tick();
   check('월별로 되돌림(단위 선택 기억)', $('#pol-s-pop [data-act="polPopUnit"][data-v="m"]').getAttribute('aria-pressed') === 'true' && JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /policyView$/.test(k)) || 'x') || '{}').popu === 'm');
+  // ---- 지역 고르기·연령 직접 지정·행정동·비교(v1.133) ----
+  check('지역·인구: 기본은 부천시(기본 표시), 지역 바꾸기 단추', /부천시/.test($('#pol-local .pol-rcur').textContent) && /기본/.test($('#pol-local .pol-rcur').textContent) && !!$('#pol-local [data-act="polPopRegOpen"]'));
+  $('#pol-local [data-act="polPopRegOpen"]').click(); await tick();
+  check('지역 바꾸기: 경기도 전체와 권역별 시·군 31곳', all('#pol-local .pol-pophead .pol-rpanel [data-act="polPopReg"]').length === 32 && all('#pol-local .pol-pophead .pol-rpanel .pol-pgl').map(x => x.textContent).join(',') === '전체,서부,북부,남부,동부');
+  $('#pol-local [data-act="polPopReg"][data-v="c4139"]').click(); await tick(200);
+  check('시흥시를 고르면 제목·표·행정동 표가 시흥시로 바뀜', /시흥시/.test($('#pol-local .pol-rcur').textContent) && !$('#pol-local .pol-pophead .pol-rpanel') && /시흥시 청소년 인구 추이/.test($('#pol-s-pop .ct').textContent) && all('#pol-s-pop table[aria-label="시흥시 행정동별 인구 표"] tbody tr').length >= 6);
+  check('연령대별 막대 21개, 고른 나이(청소년)에 해당하는 막대가 진하게', all('#pol-s-pop .pol-band').length === 21 && all('#pol-s-pop .pol-band.in').length >= 2);
+  $('#pol-s-pop [data-act="polPopBand"][data-v="10-14"]').click(); await tick();
+  check('막대를 누르면 그 나이로 직접 지정(입력칸에 10~14, 표 머리도 바뀜)', $('#polAgeFrom').value === '10' && $('#polAgeTo').value === '14' && /10~14세 인구/.test(th0()) && $('#pol-s-pop [data-act="polPopAge"][data-v="rng"]').getAttribute('aria-pressed') === 'true');
+  const setIn = (id, v) => { const i = $('#' + id); i.focus(); i.value = v; i.dispatchEvent(new Event('input', {bubbles: true, composed: true})); };
+  setIn('polAgeFrom', '30'); setIn('polAgeTo', '20'); await tick();
+  await mode('trend'); await mode('local');
+  check('연령 입력 중 화면이 다시 그려져도 쓰던 값이 남음', $('#polAgeFrom').value === '30' && $('#polAgeTo').value === '20');
+  $('#pol-s-pop [data-act="polAgeApply"]').click(); await tick();
+  check('앞뒤가 바뀐 나이는 바로잡아 20~30세로 적용', /20~30세 인구/.test(th0()) && $('#polAgeFrom').value === '20' && $('#polAgeTo').value === '30');
+  setIn('polAgeFrom', ''); $('#pol-s-pop [data-act="polAgeApply"]').click(); await tick();
+  check('빈 나이는 적용하지 않고 이전 값을 지킴', /20~30세 인구/.test(th0()));
+  $('#pol-s-pop [data-act="polPopCmpArea"]').click(); await tick();
+  const ct = all('#pol-s-pop table[aria-label="시·군 비교 표"] tbody tr');
+  check('같은 권역 담기: 시흥시+4곳+경기도 합계를 비교(순위 표·겹친 선 그래프)', ct.length === 6 && all('#pol-s-pop svg polyline.pol-cl').length === 6 && ct.some(r => /경기도 합계/.test(r.textContent)) && all('#pol-s-pop [data-act="polPopCmp"][aria-pressed="true"]').length === 4 && /\d\/6/.test(ct[0].textContent));
+  $('#pol-s-pop [data-act="polPopCmpClear"]').click(); await tick();
+  check('비교 비우기: 시흥시와 경기도 합계만', all('#pol-s-pop table[aria-label="시·군 비교 표"] tbody tr').length === 2);
+  $('#pol-local [data-act="polPopRegOpen"]').click(); await tick();
+  $('#pol-local [data-act="polPopReg"][data-v="gg"]').click(); await tick(200);
+  const cities = all('#pol-s-pop table[aria-label="경기도 시·군별 인구 표"] tbody tr');
+  check('경기도 전체: 시·군별 표 31곳(이름을 누르면 그 시·군), 비교 카드는 없음', cities.length === 31 && !!cities[0].querySelector('[data-act="polPopReg"]') && !$('#pol-s-pop [data-act="polPopCmpArea"]'));
+  $('#pol-s-pop [data-act="polPopSort"][data-v="pct"]').click(); await tick();
+  check('증감률 높은 순 정렬', (() => { const v = all('#pol-s-pop table[aria-label="경기도 시·군별 인구 표"] tbody tr td:nth-child(4)').map(x => parseFloat(x.textContent)); return v.length === 31 && v.every((x, i) => i === 0 || v[i - 1] >= x); })());
+  $('#pol-local [data-act="polPopRegOpen"]').click(); await tick();
+  $('#pol-local [data-act="polPopReg"][data-v="c4119"]').click(); await tick(200);
+  $('#pol-s-pop [data-act="polPopAge"][data-v="youth"]').click(); await tick();
+  check('부천시로 돌아오면 기본 보기(월별·연도별 단추가 다시 보임)', /기본/.test($('#pol-local .pol-rcur').textContent) && !!$('#pol-s-pop [data-act="polPopUnit"]'));
   await mode('trend');
   all('#pol-trend table.pol-matrix tbody tr')[1].querySelector('[data-act="polTopic"]').click(); await tick();
   check('주제 비교표에서 다른 주제로 바꿈', $('#main .pgh .sub').textContent === '청년' && $('#pol-trend table.pol-matrix tbody tr.on').textContent.startsWith('청년'));
@@ -154,7 +187,8 @@
 
   // ---- 재단·지역 ----
   await mode('local');
-  check('재단·지역: 지표 카드 4칸·시설 표, 인구는 [부천시 인구]로 안내(여기에는 없음)', all('#pol-local .pol-stats .pol-stat').length === 4 && all('#pol-local table.pol-tbl:not(.pol-popt) tbody tr').length === 3 && !$('#pol-local .pol-popw') && !!$('#pol-local [data-act="polMode"][data-v="pop"]') && all('#pol-local [data-act="polNarrGo"]').length >= 4);
+  $('#pol-local [data-act="polLocalSub"][data-v="found"]').click(); await tick();
+  check('지역·인구 > 재단 시설·지원: 지표 카드 4칸·시설 표, 인구는 [인구]로 안내(여기에는 없음)', all('#pol-local .pol-stats .pol-stat').length === 4 && all('#pol-local table.pol-tbl:not(.pol-popt) tbody tr').length === 3 && !$('#pol-local .pol-popw') && !!$('#pol-local [data-act="polLocalSub"][data-v="pop"]') && all('#pol-local [data-act="polNarrGo"]').length >= 4);
   check('재단·지역 시설 표: 홈페이지·지도 바로가기', !!$('#pol-local table.pol-tbl a[href^="https://www.w3.org"]') && all('#pol-local table.pol-tbl a[href^="https://map.kakao.com/link/"]').length === 3);
   $('#pol-local [data-act="polFacGo"]').click(); await tick();
   check('[상세]로 자료 청소년 시설이 열리고 그 시설이 펼쳐짐', $('.pol-modes [aria-selected="true"]').dataset.v === 'library' && $('#pol-list [role="tab"][aria-selected="true"]').dataset.v === 'facility' && !!$('#polListBody .pol-fli.open .pol-fdet'));

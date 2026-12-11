@@ -32,14 +32,14 @@
   }
 
   // ---------- v1.118 모드 ----------
-  const POL_MODE_HINT = {brief: '숫자·그림으로 한눈에 보는 대시보드', trend: '주제 비교·달별 흐름·처리 현황 등 자세한 추이', library: '모든 자료를 한 목록 또는 종류별로 찾기·정렬', pop: '부천시 인구(월별·연도별·행정동별). 주제와 상관없는 한 곳', local: '부천시 시설·인증 프로그램·지원 서비스·자치법규', report: '보고서에 쓸 문단과 근거 만들기'};
+  const POL_MODE_HINT = {brief: '숫자·그림으로 한눈에 보는 대시보드', trend: '주제 비교·달별 흐름·처리 현황 등 자세한 추이', library: '모든 자료를 한 목록 또는 종류별로 찾기·정렬', local: '지역별 인구(경기도 시·군, 연령 직접 지정, 행정동, 비교)와 재단 시설·인증·지원 서비스', report: '보고서에 쓸 문단과 근거 만들기'};
   const POL_WHY = {
     matrix: '주제마다 22대 국회 법률안의 월별 발의 건수를 같은 기준으로 비교합니다. 최근 3개월 월평균이 앞선 9개월의 1.5배 이상이고 5건 이상이면 늘어남, 앞선 9개월 월 2건 이상에서 2/3 이하로 줄면 줄어듦입니다. 법안 이름에 주제 낱말이 든 것만 세므로 내용상 관련 있는 법안이 빠질 수 있습니다.',
     bills: '막대를 누르면 그 달에 발의된 법률안만 자료실에서 봅니다. 이번 달은 아직 끝나지 않아 옅게 칠했고 늘어남 판단에서도 뺍니다.',
     status: '발의된 법안이 어디까지 갔는지 보여 줍니다. 계류 중은 아직 위원회에서 심사 중이라는 뜻이며, 대부분의 법안이 여기에 머뭅니다.',
     gov: '정책브리핑이 낸 보도·정책뉴스 가운데 주제 낱말이 든 것을 7일 단위로 센 것입니다(최근 30일만 받습니다). 정부가 얼마나 자주 이 주제를 다루는지 가늠하는 용도입니다.',
     notice: '입법예고는 의견을 낼 수 있는 기간입니다. 마감이 가까운 것부터 챙기면 됩니다.',
-    pop: '행정안전부 주민등록 인구에서 부천시 행정동을 합한 값입니다(청소년 9~24세, 청년 19~34세). 월별은 최근 24개 달, 연도별은 해마다 마지막 달이며 법안 건수와는 직접 비교하지 않습니다.',
+    pop: '행정안전부 주민등록 인구에서 고른 시·군(기본 부천시)의 행정동을 합한 값입니다(청소년 9~24세, 청년 19~34세, 그 밖의 나이는 직접 지정). 부천시 기본 보기는 월별 최근 24개 달·연도별 해마다 마지막 달, 다른 시·군은 두 달 간격 7개 시점입니다. 비교는 첫 시점을 100으로 맞춘 지수이며 법안 건수와는 직접 비교하지 않습니다.',
   };
   const polWhy = k => `<p class="muted pol-why">읽는 법 · ${esc(POL_WHY[k])}</p>`;
   const polBasketKey = (t, d) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 160) + '|' + String(d || '').replace(/\D/g, '').slice(0, 8);
@@ -59,7 +59,7 @@
     c.fac = c.youth && c.fview ? R.policyFacilitySummary(c.fview) : null;
     c.cert = c.youth && ce && ce.bucheon ? {n: ce.bucheon.length, last: ce.bucheon.reduce((m, r) => (r.date > m ? r.date : m), '')} : null;
     c.trend = c.bill ? R.policyTopicTrend(c.bill.rows, ym, !!c.bill.full) : null;
-    c.narr = R.policyNarrative({label: topic.label, t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), petitions: c.rows('petition'), gov: c.rows('gov'), benefits: c.rows('benefit'), popChange: c.pc, ageLabel: c.age[1], facility: c.fac, cert: c.cert});
+    c.narr = R.policyNarrative({label: topic.label, t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), petitions: c.rows('petition'), gov: c.rows('gov'), benefits: c.rows('benefit'), popChange: c.pc, ageLabel: c.age[1], regionLabel: '부천시', popRelevant: c.youth, facility: c.fac, cert: c.cert});
     return c;
   }
   // 지난 방문 대비 증감을 위해 주제별 법률안 총수를 하루에 한 번 남긴다(이 PC에만).
@@ -133,20 +133,14 @@
     const left = [c.bill && c.bill.full ? polTrendChart(c.topic, c.bill) + polWhy('bills') : polTotalsChart()].join(''), right = [c.bill && c.bill.full ? polStatusCard(c.topic, c.bill) + polWhy('status') : '', polWeeklyCard(c), polNoticeCard(c)].join('');
     return `${polMatrixCard(c)}<div class="pol-grid"><div class="pol-col">${left}</div>${right.trim() ? `<div class="pol-col">${right}</div>` : ''}</div>`;
   }
-  // ---- 모드: 부천시 인구 (v1.127) ----
-  // 인구는 주제와 상관없는 부천시 자료라 한 곳에만 둔다(예전에는 대시보드·추이·재단·지역에 되풀이해 나왔다). 나이 무리만 고른다(기본: 청소년 주제는 청소년, 청년 주제는 청년, 그 밖은 전체).
-  function polPopMode(c) {
-    const p = c.p, pErr = p.err.pop;
-    const card = c.pop && typeof polPopCard === 'function' ? polPopCard(c.topic, c.pop) : '';
-    const pn = c.narr.find(n => n.id === 'pop');
-    const read = pn && card ? `<div class="card2"><div class="ct"><span>이렇게 읽습니다</span></div><ul class="pol-narr"><li class="${esc(pn.tone)}"><span class="pol-nd" aria-hidden="true"></span><span class="pol-nt">${esc(pn.text)}</span></li></ul></div>` : '';
-    if (card) return `${read}<div id="pol-s-pop">${card}${polWhy('pop')}</div><p class="muted pol-note">인구는 주제와 상관없이 부천시 전체 자료입니다. 위의 나이 무리(청소년·청년·전체)만 바꿔 보면 됩니다.</p>`;
-    if (c.noKey) return `<div class="empty pol-empty"><b>부천시 인구는 공공데이터 연결 뒤에 볼 수 있습니다</b>행정안전부 주민등록 인구(행정동별 1세 단위)를 받습니다.<div class="acts"><button class="btn primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button></div></div>`;
-    if (p.busy && !pErr) return `<div class="empty pol-empty"><span class="spin"></span> <b>부천시 인구를 받는 중입니다</b>행정동별 1세 단위 자료라 처음에는 시간이 걸립니다.</div>`;
-    return `<div class="empty pol-empty"><b>${pErr ? '부천시 인구를 받지 못했습니다' : '아직 받은 인구 자료가 없습니다'}</b>${esc(pErr || '새로 받아 보세요.')}<div class="acts"><button class="btn primary" data-act="polRefresh">다시 받기</button></div></div>`;
-  }
-  // ---- 모드 3: 재단·지역 ----
+  // ---- 모드 3: 지역·인구 ----
+  // 위쪽 소탭: [인구](지역 고르기·나이·행정동·비교) | [재단 시설·지원](부천시 시설·인증·지원 서비스·자치법규). 인구는 이곳 한 곳에만 있다.
   function polLocalMode(c) {
+    const p = c.p, sub = p.localSub === 'found' ? 'found' : 'pop';
+    const tabs = `<div class="seg pol-subtabs" role="tablist" aria-label="지역 보기">${[['pop', '인구'], ['found', '재단 시설·지원']].map(([id, n]) => `<button role="tab" aria-selected="${sub === id}" class="${sub === id ? 'on' : ''}" data-act="polLocalSub" data-v="${id}">${esc(n)}</button>`).join('')}</div>`;
+    return `${tabs}${sub === 'pop' ? `<div id="pol-s-pop">${polPopView(c)}${polWhy('pop')}</div>` : polFoundMode(c)}`;
+  }
+  function polFoundMode(c) {
     const p = c.p, t8 = c.t8, noKey = c.noKey, k = polCk(c.topic), go = (tab, label) => `<button type="button" class="btn sm" data-act="polNarrGo" data-v="library|${esc(tab)}">${esc(label)}</button>`;
     const bench = p.cache['benefit:' + k], bRows = bench && bench.rows ? R.policyFeedSort('benefit', bench.rows, t8) : null, ordB = p.cache['ordin:bucheon:' + k];
     const fview = c.fview, ours = fview ? fview.filter(r => r.ours) : [];
@@ -159,7 +153,7 @@
     const facTbl = fview && fview.length ? `<div class="card2"><div class="ct"><span>부천시 청소년수련시설</span><span class="muted">성평등가족부 · 안전 평가와 수련활동은 청소년활동진흥원</span></div><div class="pol-tbl-w"><table class="pol-tbl"><thead><tr><th scope="col">시설</th><th scope="col">유형</th><th scope="col">정원</th><th scope="col">안전 종합평가</th><th scope="col">신고된 수련활동</th><th scope="col">인증</th><th scope="col">바로가기</th></tr></thead><tbody>${fview.map(r => `<tr><th scope="row">${r.ours ? '<span class="bdg check">재단</span> ' : ''}${esc(r.name)}</th><td>${esc(r.type)}</td><td>${esc(polNum(r.cap))}명</td><td>${r.act && r.act.grade ? esc(r.act.grade + '(' + r.act.yr + ')') : '–'}</td><td>${r.act ? esc(polNum(r.act.n)) + '개' : '–'}</td><td>${r.act ? esc(polNum(r.act.cert)) + '개' : '–'}</td><td class="pol-fa">${typeof polFacLinks === 'function' ? polFacLinks(r) : ''}<button type="button" class="btn sm ghost" data-act="polFacGo" data-v="${esc(r.id)}">상세</button></td></tr>`).join('')}</tbody></table></div><p class="muted pol-note">신고된 수련활동은 같은 활동이 처리 단계마다 여러 줄로 와서 이름 기준으로 센 값입니다.</p></div>` : '';
     const lt = c.narr.filter(n => n.g === 'local' && n.id !== 'pop'); // 인구 문장은 [부천시 인구]에서 읽는다
     const read = lt.length ? `<div class="card2"><div class="ct"><span>이렇게 읽습니다</span></div><ul class="pol-narr">${lt.map(n => `<li class="${esc(n.tone)}"><span class="pol-nd" aria-hidden="true"></span><span class="pol-nt">${esc(n.text)}</span></li>`).join('')}</ul></div>` : '';
-    return `${read}<div class="pol-stats">${cards}</div><div class="pol-go acts">${go('facility', '청소년 시설 목록')}${go('cert', '인증 프로그램')}${go('benefit', '지원 서비스')}${go('ordin', '자치법규')}<button type="button" class="btn sm" data-act="polMode" data-v="pop">부천시 인구</button></div><div class="pol-grid"><div class="pol-col">${facTbl}</div></div>`;
+    return `${read}<div class="pol-stats">${cards}</div><div class="pol-go acts">${go('facility', '청소년 시설 목록')}${go('cert', '인증 프로그램')}${go('benefit', '지원 서비스')}${go('ordin', '자치법규')}<button type="button" class="btn sm" data-act="polLocalSub" data-v="pop">지역 인구</button></div><div class="pol-grid"><div class="pol-col">${facTbl}</div></div>`;
   }
   // ---- 모드 4: 자료실 ----
   const POL_SCOPE = `<ul><li>열린국회정보: 22대 의원 발의 법률안. 달별 추이는 이번 달까지, 늘어난 주제는 지난달까지. 처리 현황(계류·가결·폐기)과 소관 위원회는 그 법률안의 결과 칸을 셉니다. 본회의 표결은 의안별 표결현황을 붙입니다.</li><li>법제처 국가법령정보 공유서비스: 현행 법령·자치법규·행정규칙(고시·훈령·예규)·법령해석례. 공포·발령·회신일은 마지막 일자입니다.</li><li>성평등가족부 청소년수련시설·청소년 활동 인증프로그램·청소년 종합 실태조사 통계(2020년 한 해, 통계 111개), 한국청소년활동진흥원 수련활동 신고·시설 평가: 부천시·경기도 시설 목록, 재단 운영 시설 표시, 안전 종합평가 등급, 신고된 수련활동 수(이름 기준).</li><li>복지로(한국사회보장정보원) 복지서비스: 부천시 지자체 서비스 전부와 경기도·중앙부처 서비스 중 주제 낱말이 든 것. 정부24 공공서비스와 같은 이름은 한 번만 보입니다.</li><li>행정안전부 주민등록 인구: 부천시 행정동별 1세 단위 합계. 청소년 9~24세(청소년기본법), 청년 19~34세(청년기본법).</li><li>열린국회정보(키 필요): 진행 중 입법예고(의견 제출 마감일 기준 D-일수), 계류 청원, 국회입법조사처 이슈와 논점. 주제 낱말이 이름에 든 것만 보입니다.</li><li>정책브리핑 정책뉴스: 최근 30일 정부 발표 가운데 주제 낱말(AI·AX는 '공공 AX' 등 별도 낱말)이 제목·요약·부처에 든 것.</li><li>한국청소년정책연구원 조사 문항: 아동·청소년·청년 패널·실태조사 7종의 문항을 낱말로 검색. 원자료는 한국 아동·청소년·청년 데이터 아카이브에서 신청합니다.</li></ul><p class="muted pol-note">법률안·법령·자치법규는 이름 기준입니다. 같은 조회 결과는 6시간(인구는 최대 1주일) 재사용합니다.</p><p class="muted pol-note">바로가기(원문 사이트): <a href="https://www.youthcenter.go.kr/youthPolicy/ythPlcyTotalSearch/ythPlcyList" target="_blank" rel="noopener noreferrer">온통청년 청년정책</a> · <a href="https://www.nypi.re.kr/archive/mps" target="_blank" rel="noopener noreferrer">청소년 데이터 아카이브</a> · <a href="https://www.korea.kr/briefing/policyBriefingList.do" target="_blank" rel="noopener noreferrer">정책브리핑</a> · <a href="https://pal.assembly.go.kr/napal/main/main.do" target="_blank" rel="noopener noreferrer">국회 입법예고</a></p>`;
@@ -202,9 +196,10 @@
     polSnapTick(c);
     if (p.tab === 'stat' && p.mode === 'library' && typeof polStatEnsure === 'function') setTimeout(() => polStatEnsure(false), 0); // 마지막에 보던 탭이 실태조사 통계면 목록을 이어서 준비
     { const b = policyNavCount(), sig = b ? b.n + b.cls : ''; if (sig !== vPolicy.nav) { vPolicy.nav = sig; setTimeout(() => { if (typeof renderNav === 'function') renderNav(); }, 0); } } // 이 화면을 열면서 메뉴 숫자가 달라졌으면 메뉴만 다시 그린다
+    if (p.mode === 'local' && p.localSub !== 'found' && typeof polPopgEnsure === 'function') setTimeout(() => polPopgEnsure(), 0); // 지역·인구 화면이 열리면 경기도 시·군 자료를 받는다(부천시 기본 보기는 기다리지 않음)
     if (typeof policySyncPull === 'function') setTimeout(() => policySyncPull(), 0); // 다른 PC에서 넣은 키 따라잡기(10분에 한 번)
     const first = p.mode === 'brief' && !c.bill && !c.demo && (p.busy || needLoad); // 처음 여는 주제: 받는 동안 빈 화면 대신 진행 화면
-    const body = first ? polLoadingHtml(c) : {brief: typeof polDashMode === 'function' ? polDashMode : () => '', trend: polTrendMode, pop: polPopMode, local: polLocalMode, library: polLibraryMode, report: polReportMode}[p.mode](c);
+    const body = first ? polLoadingHtml(c) : {brief: typeof polDashMode === 'function' ? polDashMode : () => '', trend: polTrendMode, local: polLocalMode, library: polLibraryMode, report: polReportMode}[p.mode](c);
     const id = p.mode === 'library' ? 'pol-list' : 'pol-' + p.mode;
     return `${pgh('정책 동향', esc(topic.label))}${polHeadHtml(c)}<section class="pol-sec" id="${id}" role="tabpanel" aria-labelledby="polmode-${p.mode}">${body}</section>`;
   }
@@ -212,7 +207,7 @@
   const polBasketBadge = () => { const t = root.querySelector('[data-act="polMode"][data-v="report"]'), n = policyState().basket.length; if (t) t.innerHTML = '보고서·근거' + (n ? `<span class="c">${n}</span>` : ''); };
   function polBasketSave() { store.set('policyBasket', policyState().basket); polBasketBadge(); }
   HOME_ACTS.polMode = (el, v) => { const p = policyState(); if (!R.policyModeOk(v)) return; p.mode = v; p.more = 20; renderMain(); if (v === 'library' && p.tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
-  HOME_ACTS.polNarrGo = (el, v) => { const p = policyState(), [mode, tab, at] = String(v || '').split('|'); if (!R.policyModeOk(mode)) return; p.mode = mode; if (tab && POL_TABS.some(t => t[0] === tab)) { const g = POL_GROUPS.find(x => x[1].includes(tab)); p.tab = tab; if (g) p.gt[g[0]] = tab; p.q = ''; p.mon = ''; p.st = ''; } p.more = 20; renderMain(); if (at) setTimeout(() => polJumpTo('pol-s-' + at), 0); if (mode === 'library' && tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
+  HOME_ACTS.polNarrGo = (el, v) => { const p = policyState(), [mode, tab, at] = String(v || '').split('|'); if (!R.policyModeOk(mode)) return; p.mode = mode; if (mode === 'local' && at === 'pop') p.localSub = 'pop'; if (tab && POL_TABS.some(t => t[0] === tab)) { const g = POL_GROUPS.find(x => x[1].includes(tab)); p.tab = tab; if (g) p.gt[g[0]] = tab; p.q = ''; p.mon = ''; p.st = ''; } p.more = 20; renderMain(); if (at) setTimeout(() => polJumpTo('pol-s-' + at), 0); if (mode === 'library' && tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
   HOME_ACTS.polPin = (el) => {
     const p = policyState(), d = el.dataset, k = polBasketKey(d.t, d.d), i = p.basket.findIndex(x => x.t + '|' + x.d === k);
     if (i >= 0) { p.basket = R.policyBasketRemove(p.basket, i); toast('근거에서 뺐습니다.'); }
