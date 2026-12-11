@@ -111,9 +111,16 @@ test('선택 막대는 그룹웨어·개인 선택을 나눠 보여 주고, 화�
 test('approval keeps workflow/history routing keys and gives open buttons document names', () => {
   const c = setup();
   c.lists.submitted.docs = [doc('1'), doc('2')];
-  assert.match(c.vApproval(), /aria-label="처리 대기".+aria-label="상신·열람 내역"/);
+  assert.match(c.vApproval(), /aria-label="상신·열람 내역".+aria-label="처리 대기"/);
   assert.match(c.vApproval(), /data-v="submitted">내 상신문서.+data-v="viewing">열람문서/);
   assert.equal(c.S.apTab, 'submitted'); // 처리할 문서가 하나도 없다고 확인되면 내 상신문서로 연다(v1.50)
+  // v1.126: 내 접수 대기가 있을 때만 그 탭을 강조(다른 탭은 강조하지 않고, 0건이면 강조 없음)
+  assert.doesNotMatch(c.vApproval(), /class="[^"]*\bhot\b/);
+  c.lists.myReceipt = {docs: [doc('9')], total: 1};
+  const hotHtml = c.vApproval();
+  assert.match(hotHtml, /class="hot" data-act="apTab" data-v="myReceipt" title="내 접수 대기 1건"/);
+  assert.equal((hotHtml.match(/class="[^"]*\bhot\b/g) || []).length, 1);
+  delete c.lists.myReceipt;
   c.S.apTab = 'pending';
   c.lists.deptWaiting.error = true;
   assert.match(c.vApproval(), /다른 처리 목록 중 일부를 확인할 수 없습니다/);
