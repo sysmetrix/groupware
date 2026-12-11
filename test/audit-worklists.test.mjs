@@ -140,6 +140,25 @@ test('approval keeps workflow/history routing keys and gives open buttons docume
   assert.match(c.vApproval(), /결재 목록을 읽지 못했습니다/);
 });
 
+test('approval v1.134: sticky head, auto-continue sentinel, compact menu chips', () => {
+  const c = setup();
+  c.S.apTab = 'submitted'; c.S.apTabPinned = true;
+  c.lists.submitted = {docs: [doc('1'), doc('2')], total: 5};
+  c.S.a.approval.counts = [{name: '임시보관문서', count: 2}, {name: '반려/회수문서', count: 0}, {name: '상신문서', count: 9}, {name: '완료문서', count: 4}, {name: '11009999', count: 3}];
+  let html = c.vApproval();
+  assert.match(html, /<div class="ap-head"><div class="bar">.+<\/div>\s*<div class="ap-sum"><span class="ap-mc"/s, '탭 묶음과 메뉴 칩이 고정 머리 안에 있다');
+  assert.match(html, /임시보관 <b>2<\/b>.+완료 <b>4<\/b>/s);
+  assert.doesNotMatch(html, /반려\/회수 <b>|상신 <b>9|11009999|<details/, '0건·이미 탭에 있는 메뉴·알 수 없는 메뉴는 빼고, 옳 건수 표는 없애다');
+  assert.match(html, /id="apMoreEnd" data-auto="1"[^>]*>.*2\/5건/s, '더 있으면 자동 이어불러오기 끝점');
+  assert.doesNotMatch(html, /data-act="apMore"/);
+  c.S.apFail = {submitted: true};
+  html = c.vApproval();
+  assert.doesNotMatch(html, /data-auto="1"/, '실패한 탭은 자동으로 다시 걸지 않는다');
+  assert.match(html, /data-act="apMore">다시 불러오기 \(2\/5\)/);
+  c.S.apFail = {}; c.lists.submitted.total = 2;
+  assert.doesNotMatch(c.vApproval(), /apMoreEnd/, '다 불러왔으면 끝점도 없다');
+});
+
 test('recent Mail scope and one-step ad filtering preserve partial results', () => {
   const c = setup(), m = c.S.raw.data.mail;
   m.inbox.records = [mail('업무'), mail('광고 A')];

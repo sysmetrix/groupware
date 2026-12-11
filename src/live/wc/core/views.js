@@ -302,6 +302,7 @@
     if (S.view === 'attendance' && GW.teamPlanned) loadApps().catch(() => {});
     if (S.view === 'gsync' && GW.teamPlanned) loadApps().catch(() => {});
     if (S.view === 'resource') resEnsure();
+    if (typeof apMoreWatch === 'function') apMoreWatch(); // 결재 목록 끝에 닿으면 다음 쪽을 자동으로 이어 불러온다(없으면 해제)
     if (S.view === 'approval' && ['distWaiting', 'deptWaiting'].includes(S.apTab) && !S.routing && !routingBusy() && !routingFailedRecently()) loadRouting().then(() => { if (S.view === 'approval') renderMain(); });
   }
   // v1.80.0: 핵심 화면(할 일·일정·근태·예산·결재메일) 머리에 'AI 팀 점검' 단추를 붙인다(AI 연결·에이전트 팀 켬일 때만, chat/team.js).
