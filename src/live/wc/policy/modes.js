@@ -75,9 +75,9 @@
   function polPickHtml(p, topic) {
     const chip = t => { const on = p.topic === t.id; return `<button type="button" class="chip pol-chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="polTopic" data-v="${esc(t.id)}" title="${esc('찾는 낱말: ' + t.words.join(', '))}">${on ? ic('check') : ''}${esc(t.label)}</button>`; };
     const lastG = R.POLICY_TOPIC_GROUPS.length - 1, on = p.topic === 'custom', cust = p.custom;
-    // 직접 입력칸: 늘 보이고, 비어 있으면 안내 글자(placeholder)가 보인다. 쓰던 글자는 화면이 다시 그려져도 남는다(customDraft).
-    const val = typeof p.customDraft === 'string' ? p.customDraft : (cust ? cust.words.join(' ') : '');
-    const cchip = cust ? `<button type="button" class="chip pol-chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="polTopic" data-v="custom" title="${esc('찾는 낱말: ' + cust.words.join(', '))}">${on ? ic('check') : ''}${esc(cust.label)}</button>` : '';
+    // 직접 입력칸: 늘 보이고 처음엔 늘 비어 있다(안내 글자만 보임). 이전에 찾은 주제는 칩으로 남고 칸에는 채우지 않는다. 쓰는 중인 글자만 화면을 다시 그려도 남는다(customDraft).
+    const val = typeof p.customDraft === 'string' ? p.customDraft : '';
+    const cchip = cust ? `<button type="button" class="chip pol-chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="polTopic" data-v="custom" title="${esc('찾는 낱말: ' + cust.words.join(', '))}">${on ? ic('check') : ''}${esc(cust.label)}</button><button type="button" class="pol-chipx" data-act="polCustomClear" aria-label="${esc('직접 입력한 주제 지우기: ' + cust.label)}" title="이 주제 지우기">${ic('x')}</button>` : '';
     const cin = `<div class="pol-cin ${on ? 'on' : ''}"><input id="polCustom" class="inp" type="text" maxlength="60" autocomplete="off" placeholder="직접 입력 (예: 디지털 성범죄)" value="${esc(val)}" aria-label="직접 입력할 주제. 낱말을 띄어 쓰면 함께 찾습니다(최대 3개). Enter로 찾습니다."><button type="button" class="btn sm primary" data-act="polCustomApply">찾기</button></div>`;
     const groups = R.POLICY_TOPIC_GROUPS.map(([name, ids], gi) => `<div class="pol-pg"><span class="pol-pgl">${esc(name)}</span><div class="pol-chips">${ids.map(id => R.policyTopic(id, null)).filter(Boolean).map(chip).join('')}${gi === lastG ? `<span class="pol-sep" aria-hidden="true"></span>${cchip}${cin}` : ''}</div></div>`).join('');
     return `<div class="pol-pick" role="group" aria-label="주제 선택"><div class="pol-pick-h"><b>주제 선택</b><span class="muted">누르면 아래 자료가 모두 그 주제로 바뀝니다. 없는 주제는 분야 줄 끝에서 직접 입력하세요(낱말을 띄어 쓰면 함께 찾습니다)</span><span class="pol-now">${ic('check')}선택됨 <b>${esc(topic.label)}</b></span></div>${groups}</div>`;

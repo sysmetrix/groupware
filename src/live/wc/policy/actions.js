@@ -4,10 +4,12 @@
   HOME_ACTS.polTopic = (el, v, e) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; p.topic = v; p.more = 20; p.customOpen = false; p.mon = ''; p.st = ''; polViewSave(); renderMain(); };
   // v1.127 직접 입력칸은 늘 보인다. 쓰던 글자는 화면이 다시 그려져도 남도록 customDraft 에 둔다.
   function polCustomInput(t) { policyState().customDraft = t.value; }
+  // 저장해 둔 직접 입력 주제를 지운다(다른 PC에도 반영). 지금 그 주제를 보고 있었다면 청소년으로 돌아간다.
+  HOME_ACTS.polCustomClear = () => { const p = policyState(); p.custom = null; p.customDraft = ''; if (p.topic === 'custom') { p.topic = 'youth'; p.more = 20; p.mon = ''; p.st = ''; } polViewSave(); if (typeof policyLocalChange === 'function') policyLocalChange({custom: []}); renderMain(); };
   HOME_ACTS.polCustomApply = (el, v, e) => {
     const p = policyState(), t = R.policyCustomTopic(($('#polCustom') || {}).value);
     if (!t) { toast('두 글자 이상 낱말을 넣어 주세요.'); const i = $('#polCustom'); if (i) i.focus(); return; }
-    p.custom = t; p.topic = 'custom'; p.more = 20; p.customOpen = false; p.customDraft = undefined; p.mon = ''; p.st = ''; polViewSave();
+    p.custom = t; p.topic = 'custom'; p.more = 20; p.customOpen = false; p.customDraft = ''; p.mon = ''; p.st = ''; polViewSave(); // 적용하면 칸은 다시 빈 칸(찾은 주제는 칩으로 남는다)
     if (typeof policyLocalChange === 'function') policyLocalChange({custom: t.words}); // 다른 PC에도 같은 주제
     renderMain();
   };

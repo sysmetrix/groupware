@@ -2970,3 +2970,6 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .pol-cin .inp{width:min(280px,60vw);height:32px;font-size:13px;border-radius:999px;padding:0 14px}
 .wc .pol-cin.on .inp{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .wc .pol-cin .inp::placeholder{color:var(--muted);opacity:1}
+.wc .pol-chipx{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;margin-left:-4px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer}
+.wc .pol-chipx:hover{background:var(--soft);color:var(--fg)}.wc .pol-chipx .i{width:12px;height:12px}
+.wc .pol-chipx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

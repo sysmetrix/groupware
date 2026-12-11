@@ -35,7 +35,7 @@
   $('#polCustom').dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, composed: true})); await tick(200);
   check('직접 입력: 빈 칸에서 시작해 쓰고 Enter로 찾으면 그 주제로 바뀌고 칩이 생김', $('#main .pgh .sub').textContent === '디지털·성범죄' && $('.pol-pick .pol-chip.on').dataset.v === 'custom' && /디지털/.test($('.pol-pick .pol-chip.on').textContent));
   $('[data-act="polTopic"][data-v="youth"]').click(); await tick(200);
-  check('직접 입력칸은 다른 주제를 골라도 칩과 칸이 함께 남음', !!$('.pol-pick .pol-chip[data-v="custom"]') && !!$('#polCustom'));
+  check('직접 입력칸은 다른 주제를 골라도 칩은 남고, 칸은 늘 빈 칸(이전에 쓴 글자가 채워지지 않음)', !!$('.pol-pick .pol-chip[data-v="custom"]') && !!$('#polCustom') && $('#polCustom').value === '' && $('#polCustom').placeholder !== '');
   // ---- 대시보드: 줄글 없이 숫자·그림 ----
   const kp = all('#pol-brief .pol-kpis .pol-kpi');
   check('대시보드: 지표 카드(큰 숫자·보조 한 줄)가 눌러서 갈 수 있게 보임', kp.length >= 6 && kp.every(k => k.querySelector('.pol-kpi-v') && k.querySelector('.pol-kpi-s') && k.dataset.act === 'polNarrGo') && /^‘청소년’: /.test(($('#pol-brief .pol-lead') || {}).textContent || ''), 'dbg ' + kp.length);
@@ -159,6 +159,10 @@
   $('#pol-local [data-act="polFacGo"]').click(); await tick();
   check('[상세]로 자료 청소년 시설이 열리고 그 시설이 펼쳐짐', $('.pol-modes [aria-selected="true"]').dataset.v === 'library' && $('#pol-list [role="tab"][aria-selected="true"]').dataset.v === 'facility' && !!$('#polListBody .pol-fli.open .pol-fdet'));
   await mode('local');
+
+  // ---- 직접 입력 주제 지우기 ----
+  $('.pol-pick [data-act="polCustomClear"]').click(); await tick(200);
+  check('직접 입력한 주제 지우기: 칩이 사라지고 칸은 비어 있음', !$('.pol-pick .pol-chip[data-v="custom"]') && !$('.pol-pick [data-act="polCustomClear"]') && $('#polCustom').value === '');
 
   // ---- 보고서·근거 ----
   await mode('report');
