@@ -10,7 +10,7 @@
   const hmpDay = d => `${String(d).slice(4, 6)}.${String(d).slice(6, 8)}`;
   function policyHomeHtml() {
     const p = policyState(), keys = polKeys(), topic = polTopicNow(), cache = p.cache['bill:' + polCk(topic)], err = p.err['bill:' + polCk(topic)], t8 = polYmd8(), demo = !!window.BWYFGW_DEMO;
-    const pop = polPopOk(p.cache.pop), age = polAge(topic), ch = pop ? R.policyPopChange(pop.bucheon, age[0]) : null;
+    const pop = polPopOk(p.cache.pop), age = polAge(topic), ch = polPopChangeFor(topic);
     const sum = R.policyHomeSummary(cache, t8, ch);
     const chips = polCompareTopics(p).map(t => `<button class="chip ${p.topic === t.id ? 'on' : ''}" aria-pressed="${p.topic === t.id}" data-act="hmPolTopic" data-v="${esc(t.id)}">${esc(t.label)}</button>`).join('');
     const src = R.POLICY_FEEDS[p.homeSrc] ? p.homeSrc : 'bill';
@@ -72,7 +72,7 @@
   HOME_ACTS.hmPolTopic = (el, v) => {
     const p = policyState();
     if (v === 'custom' ? !p.custom : !R.policyTopic(v, p.custom)) return;
-    p.topic = v; p.more = 20; p.homeSel = ''; p.customOpen = false; p.mon = ''; p.st = '';
+    p.topic = v; p.popAge = ''; p.more = 20; p.homeSel = ''; p.customOpen = false; p.mon = ''; p.st = '';
     if (typeof polViewSave === 'function') polViewSave();
     hmpRepaint(); policyHomeKick(); if (typeof outlookNewsKick === 'function') outlookNewsKick();
   };

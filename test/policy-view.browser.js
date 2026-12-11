@@ -63,9 +63,9 @@
   await mode('local');
   const pc = $('#pol-s-pop .pol-popw');
   check('인구 추이: 그래프와 표가 접힘 없이 함께 보임(토글 아님)', !!pc && !!$('#pol-s-pop svg.pol-popsvg polyline') && !pc.closest('details') && !pc.parentElement.querySelector('details') && [...$('#pol-s-pop table.pol-popt').querySelectorAll('tbody tr')].length >= 20 && /▲|▼/.test(pc.textContent) && /최고/.test($('#pol-s-pop .pol-popsum').textContent));
-  check('월별 표 머리: 전 달·전년 같은 달 대비와 다른 나이 무리', /달,청소년 인구\(명\),전 달 대비,증감률,전년 같은 달 대비,청년,전체/.test(th0()));
+  check('월별 표 머리: 전 달·전년 같은 달 대비와 전체 인구·전체 중 비율', /달,청소년 인구\(명\),전 달 대비,증감률,전년 같은 달 대비,전체 인구,전체 중 비율/.test(th0()));
   $('#pol-s-pop [data-act="polPopUnit"][data-v="y"]').click(); await tick();
-  check('연도별로 바꾸면 해마다 한 줄·전년 대비 표', /^연도,청소년 인구\(명\),전년 대비,증감률,청년,전체$/.test(th0()) && [...$('#pol-s-pop table.pol-popt').querySelectorAll('tbody tr')].length >= 3 && [...$('#pol-s-pop table.pol-popt').querySelectorAll('tbody tr')].length <= 6);
+  check('연도별로 바꾸면 해마다 한 줄·전년 대비 표', /^연도,청소년 인구\(명\),전년 대비,증감률,전체 인구,전체 중 비율$/.test(th0()) && [...$('#pol-s-pop table.pol-popt').querySelectorAll('tbody tr')].length >= 3 && [...$('#pol-s-pop table.pol-popt').querySelectorAll('tbody tr')].length <= 6);
   $('#pol-s-pop [data-act="polPopAge"][data-v="total"]').click(); await tick();
   check('나이 무리를 전체로 바꾸면 표 머리와 값이 바뀜', /^연도,전체 인구\(명\)/.test(th0()) && /\d{3},\d{3}/.test($('#pol-s-pop table.pol-popt tbody td b').textContent));
   $('#pol-s-pop [data-act="polPopUnit"][data-v="m"]').click(); await tick();
@@ -103,6 +103,26 @@
   $('#pol-local [data-act="polPopReg"][data-v="c4119"]').click(); await tick(200);
   $('#pol-s-pop [data-act="polPopAge"][data-v="youth"]').click(); await tick();
   check('부천시로 돌아오면 기본 보기(월별·연도별 단추가 다시 보임)', /기본/.test($('#pol-local .pol-rcur').textContent) && !!$('#pol-s-pop [data-act="polPopUnit"]'));
+  // ---- 대상(주제)별 인구 무리(v1.138): 주제마다 기본 나이·성별이 다르다 ----
+  const grpBtns = () => all('#pol-s-pop [data-act="polPopAge"]').map(b => b.textContent);
+  $('[data-act="polTopic"][data-v="senior"]').click(); await tick(300);
+  check('대상별: 노인·세대는 65세 이상을 기본으로 보고, 고르는 무리·근거가 주제에 맞게 바뀜', /부천시 65세 이상 인구 추이/.test($('#pol-s-pop .ct').textContent) && grpBtns().join('|').includes('65세 이상 · 기본') && grpBtns().some(x => /^85세 이상/.test(x)) && grpBtns().some(x => /^여성 65세 이상/.test(x)) && !grpBtns().some(x => /^초등/.test(x)) && /노인복지법/.test($('#pol-s-pop .pol-popwhy').textContent) && /전체 인구,전체 중 비율/.test(th0()));
+  $('[data-act="polTopic"][data-v="women"]').click(); await tick(300);
+  check('대상별: 여성·양성평등은 여성 인구를 기본으로 보고, 연령대 막대도 여성 값(모두 진하게)', /부천시 여성 인구 추이/.test($('#pol-s-pop .ct').textContent) && grpBtns().some(x => /^가임기 여성/.test(x)) && all('#pol-s-pop .pol-band.in').length === 21 && /여성 연령대별 인구/.test($('#pol-s-pop').textContent));
+  $('[data-act="polTopic"][data-v="care"]').click(); await tick(300);
+  check('대상별: 돌봄·고립은 영유아와 65세 이상을 합친 돌봄 대상, 알 수 없는 것은 알려 줌', /돌봄 대상 인구 추이/.test($('#pol-s-pop .ct').textContent) && /고립·은둔 여부는 인구 자료로 알 수 없어/.test($('#pol-s-pop .pol-popwhy').textContent) && all('#pol-s-pop .pol-band.in').length >= 2 && all('#pol-s-pop .pol-band.in').length < 21);
+  $('[data-act="polTopic"][data-v="disab"]').click(); await tick(300);
+  check('대상별: 장애·포용은 장애 여부가 이 자료에 없다고 알리고 전체를 기본으로', /장애 여부는 주민등록 연령별 자료에 없습니다/.test($('#pol-s-pop .pol-popwhy').textContent) && /부천시 전체 인구 추이/.test($('#pol-s-pop .ct').textContent) && !/전체 중 비율/.test(th0()));
+  $('#pol-s-pop [data-act="polPopAge"][data-v="rng"]').click(); await tick(200);
+  check('직접 지정에는 성별 고르기가 붙음', all('#pol-s-pop [data-act="polPopSex"]').length === 3);
+  $('#pol-s-pop [data-act="polPopSex"][data-v="f"]').click(); await tick(200);
+  check('여성으로 직접 지정하면 제목에 여성이 붙음', /여성/.test($('#pol-s-pop .ct').textContent) && $('#pol-s-pop [data-act="polPopSex"][data-v="f"]').getAttribute('aria-pressed') === 'true');
+  $('[data-act="polTopic"][data-v="women"]').click(); await tick(300);
+  await mode('brief');
+  check('대시보드의 인구 카드도 대상에 맞는 무리(부천시 여성)를 따름', all('#pol-brief .pol-kpi').some(k => /부천시 여성/.test(k.textContent)));
+  await mode('local');
+  $('[data-act="polTopic"][data-v="youth"]').click(); await tick(300);
+  check('청소년으로 돌아오면 기본 무리(청소년)로 다시 시작(다른 주제에서 고른 무리가 남지 않음)', /부천시 청소년 인구 추이/.test($('#pol-s-pop .ct').textContent) && $('#pol-s-pop [data-act="polPopAge"][aria-pressed="true"]').dataset.v === 'youth');
   await mode('trend');
   all('#pol-trend table.pol-matrix tbody tr')[1].querySelector('[data-act="polTopic"]').click(); await tick();
   check('주제 비교표에서 다른 주제로 바꿈', $('#main .pgh .sub').textContent === '청년' && $('#pol-trend table.pol-matrix tbody tr.on').textContent.startsWith('청년'));

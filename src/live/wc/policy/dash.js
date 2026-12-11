@@ -54,7 +54,7 @@
   }
   function polDashMode(c) {
     const p = c.p, topic = c.topic, parts = R.policyHeadParts(topic.label, c.narr);
-    const months = typeof polPopAll === 'function' && c.pop ? polPopAll(c.pop) : null, popPts = months ? R.policyPopSeries(months, 'm', c.age[0], 24) : null;
+    const popPts = polPopSeriesFor(topic);
     const kpis = R.policyKpis({t8: c.t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), gov: c.rows('gov'), benefits: c.rows('benefit'), popPts, popChange: c.pc, ageLabel: c.age[1], facility: c.fac, certN: c.cert ? c.cert.n : 0});
     const full = c.bill && c.bill.full, left = full ? polTrendChart(topic, c.bill, {table: false}) : polTotalsChart();
     const grid = (a, b) => (a || b ? `<div class="pol-grid2">${a}${b}</div>` : '');

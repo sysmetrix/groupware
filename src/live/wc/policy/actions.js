@@ -1,7 +1,7 @@
 // GW 비서 · 정책 동향(왼쪽 메뉴) 화면의 처리기 (v1.91, v1.95 다른 PC와 맞추기).
 // core/events.js 의 default 가 data-act 이름으로 HOME_ACTS 를 부른다. 처리기는 (el, v, e) 를 받는다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
-  HOME_ACTS.polTopic = (el, v, e) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; p.topic = v; p.more = 20; p.customOpen = false; p.mon = ''; p.st = ''; polViewSave(); renderMain(); };
+  HOME_ACTS.polTopic = (el, v, e) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; p.topic = v; p.popAge = ''; p.popRangeDraft = null; p.more = 20; p.customOpen = false; p.mon = ''; p.st = ''; polViewSave(); renderMain(); };
   // v1.127 직접 입력칸은 늘 보인다. 쓰던 글자는 화면이 다시 그려져도 남도록 customDraft 에 둔다.
   function polCustomInput(t) { policyState().customDraft = t.value; }
   // 저장해 둔 직접 입력 주제를 지운다(다른 PC에도 반영). 지금 그 주제를 보고 있었다면 청소년으로 돌아간다.
@@ -9,7 +9,7 @@
   HOME_ACTS.polCustomApply = (el, v, e) => {
     const p = policyState(), t = R.policyCustomTopic(($('#polCustom') || {}).value);
     if (!t) { toast('두 글자 이상 낱말을 넣어 주세요.'); const i = $('#polCustom'); if (i) i.focus(); return; }
-    p.custom = t; p.topic = 'custom'; p.more = 20; p.customOpen = false; p.customDraft = ''; p.mon = ''; p.st = ''; polViewSave(); // 적용하면 칸은 다시 빈 칸(찾은 주제는 칩으로 남는다)
+    p.custom = t; p.topic = 'custom'; p.popAge = ''; p.more = 20; p.customOpen = false; p.customDraft = ''; p.mon = ''; p.st = ''; polViewSave(); // 적용하면 칸은 다시 빈 칸(찾은 주제는 칩으로 남는다)
     if (typeof policyLocalChange === 'function') policyLocalChange({custom: t.words}); // 다른 PC에도 같은 주제
     renderMain();
   };

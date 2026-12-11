@@ -754,7 +754,7 @@ export function policyNarrative(o) {
     if (rows.length) out.push({id: 'benefit', g: 'support', tone: '', v: {n: rows.length, city: by[0]}, text: `신청할 수 있는 관련 지원 서비스가 ${num(rows.length)}건(부천시 ${by[0]}건, 경기도 ${by[1]}건, 중앙부처 ${by[2]}건)입니다.`, go: {mode: 'library', tab: 'benefit'}});
   }
   const pc = o.popChange;
-  if (pc && Number.isFinite(pc.b)) out.push({id: 'pop', g: 'local', tone: pc.diff < 0 ? 'down' : '', v: {diff: pc.diff, pct: pc.pct, b: pc.b, rel: !!o.popRelevant, age: o.ageLabel || '', region: o.regionLabel || '부천시'}, text: `${o.regionLabel || '부천시'} ${o.ageLabel || '인구'}는 ${num(pc.b)}명으로, ${String(pc.from).slice(0, 4)}년 ${+String(pc.from).slice(4, 6)}월보다 ${num(Math.abs(pc.diff))}명${pc.pct !== null && pc.pct !== undefined ? `(${Math.abs(pc.pct).toFixed(1)}%)` : ''} ${pc.diff < 0 ? '줄었습니다' : '늘었습니다'}.`, go: {mode: 'local', at: 'pop'}});
+  if (pc && Number.isFinite(pc.b)) out.push({id: 'pop', g: 'local', tone: pc.diff < 0 ? 'down' : '', v: {diff: pc.diff, pct: pc.pct, b: pc.b, rel: !!o.popRelevant, age: o.ageLabel || '', region: o.regionLabel || '부천시'}, text: `${o.regionLabel || '부천시'} ${o.ageLabel ? o.ageLabel + ' 인구' : '인구'}는 ${num(pc.b)}명으로, ${String(pc.from).slice(0, 4)}년 ${+String(pc.from).slice(4, 6)}월보다 ${num(Math.abs(pc.diff))}명${pc.pct !== null && pc.pct !== undefined ? `(${Math.abs(pc.pct).toFixed(1)}%)` : ''} ${pc.diff < 0 ? '줄었습니다' : '늘었습니다'}.`, go: {mode: 'local', at: 'pop'}});
   const f = o.facility;
   if (f && f.n) out.push({id: 'facility', g: 'local', tone: '', text: `부천시 청소년수련시설은 ${num(f.n)}곳이고 이 중 재단 운영이 ${num(f.ours)}곳입니다.${f.grade ? ` 재단 운영 시설의 안전 종합평가는 ${f.grade}(${f.yr}년)입니다.` : ''}`, go: {mode: 'local'}});
   if (o.cert && o.cert.n) out.push({id: 'cert', g: 'local', tone: '', text: `부천시 청소년 활동 인증프로그램은 ${num(o.cert.n)}개입니다${o.cert.last ? `(가장 최근 등록 ${policyDateText(o.cert.last)})` : ''}.`, go: {mode: 'library', tab: 'cert'}});
@@ -775,7 +775,7 @@ export function policyHeadParts(label, narr) {
   }
   if (g && g.v && g.v.recent + g.v.before >= 3 && (g.v.recent >= g.v.before * 2 || g.v.before >= g.v.recent * 2)) out.push({w: 6, tone: '', go: g.go, text: `정부 발표가 최근 2주 ${num(g.v.recent)}건으로 그 앞 2주(${num(g.v.before)}건)보다 ${g.v.recent > g.v.before ? '늘었습니다' : '줄었습니다'}`});
   if (st && st.v && st.v.total >= 5 && st.v.pct >= 70) out.push({w: 2, tone: '', go: st.go, text: `22대 법률안 ${num(st.v.total)}건 중 ${st.v.pct}%가 아직 계류 중이라 시행까지는 시간이 걸립니다`});
-  if (pop && pop.v && pop.v.rel && pop.v.pct !== null && pop.v.pct !== undefined && Math.abs(pop.v.pct) >= 1) out.push({w: 4, tone: pop.v.diff < 0 ? 'down' : 'up', go: pop.go, text: `${pop.v.region || '부천시'} ${pop.v.age || '인구'}는 1년 전보다 ${Math.abs(pop.v.pct).toFixed(1)}% ${pop.v.diff < 0 ? '줄었습니다' : '늘었습니다'}`});
+  if (pop && pop.v && pop.v.rel && pop.v.pct !== null && pop.v.pct !== undefined && Math.abs(pop.v.pct) >= 1) out.push({w: 4, tone: pop.v.diff < 0 ? 'down' : 'up', go: pop.go, text: `${pop.v.region || '부천시'} ${pop.v.age ? pop.v.age + ' 인구' : '인구'}는 1년 전보다 ${Math.abs(pop.v.pct).toFixed(1)}% ${pop.v.diff < 0 ? '줄었습니다' : '늘었습니다'}`});
   if (!out.length) { const facts = []; if (b && b.v && b.v.total !== undefined) facts.push(`법률안 ${num(b.v.total)}건`); if (n && n.v) facts.push(`의견 받는 입법예고 ${num(n.v.n)}건`); return [{w: 0, tone: '', calm: true, go: null, text: `눈에 띄는 변화는 없습니다${facts.length ? ' (' + facts.join(', ') + ')' : ''}`}]; }
   return out.sort((x, y) => y.w - x.w).slice(0, 2);
 }
@@ -928,8 +928,15 @@ export function policyPopBands(ages, step = 5) {
   for (let a = 0; a <= 100; a += step) { const to = a >= 100 ? 110 : a + step - 1; out.push({from: a, to, label: a >= 100 ? '100+' : String(a), n: policyPopRangeSum(ages, a, to)}); }
   return out;
 }
-// 행정동 행 전체 → 시·군별 합계. rows 는 한 달(여러 시·군이 섞여도 됨). 반환 {ym, cities: {시·군 이름: {code, total, youth, young, ages[111], n, dl:[{n, t, a(묶음)}]}}}
+// 행정동 행 → 한 지역 합계. 나이별 인구는 전체(ages)와 여성(fem) 두 줄로 쌓는다(남성 = 전체 − 여성). v1.138: 주제(대상)마다 알맞은 나이·성별 무리를 보기 위해 여성 칸을 더했다.
+// 반환 {ym, cities: {시·군 이름: {code, total, youth, young, ages[111], fem[111], n, dl:[{n, t, a(묶음), f(묶음)}]}}}
 // 시·군 이름은 시군구명 첫 낱말, 구가 있는 시('수원시 장안구')는 동 이름 앞에 구를 붙인다.
+export function policyPopFem(row) {
+  const out = [], g = k => (row && (row[k] !== undefined ? row[k] : row['만' + k]));
+  for (let a = 0; a <= 109; a++) out.push(Number(g(a + '세여자')) || 0);
+  out.push(Number(g('110세이상 여자')) || Number(g('110세이상여자')) || Number(g('110세여자')) || 0);
+  return out;
+}
 export function policyPopCities(rows, withDongs = false) {
   const cities = {};
   let ym = '';
@@ -938,63 +945,120 @@ export function policyPopCities(rows, withDongs = false) {
     // 시군구명 열이 없는 옛 달은 행정기관코드 앞 네 자리로 시·군을 찾는다(구 이름은 알 수 없다)
     const sg = String(r['시군구명'] || '').trim() || ((POLICY_POP_REGIONS.find(x => String(r['행정기관코드']).startsWith(x.code)) || {}).name || '');
     if (!sg) continue;
-    const [name, ...gu] = sg.split(/\s+/), c = cities[name] || (cities[name] = {code: String(r['행정기관코드']).slice(0, 4), total: 0, youth: 0, young: 0, ages: new Array(111).fill(0), n: 0, dl: []});
+    const [name, ...gu] = sg.split(/\s+/), c = cities[name] || (cities[name] = {code: String(r['행정기관코드']).slice(0, 4), total: 0, youth: 0, young: 0, ages: new Array(111).fill(0), fem: new Array(111).fill(0), n: 0, dl: []});
     ym = ym || String(r['기준연월'] || '').replace(/\D/g, '').slice(0, 6);
-    const ages = policyPopAges(r);
+    const ages = policyPopAges(r), fem = policyPopFem(r);
     c.total += Number(r['계']) || 0; c.n++;
-    for (let i = 0; i <= 110; i++) c.ages[i] += ages[i];
-    if (withDongs) { const dn = String(r['읍면동명'] || '').trim(); if (dn) c.dl.push({n: (gu.length ? gu.join(' ') + ' ' : '') + dn, t: Number(r['계']) || 0, a: policyPopAgesPack(ages)}); }
+    for (let i = 0; i <= 110; i++) { c.ages[i] += ages[i]; c.fem[i] += fem[i]; }
+    if (withDongs) { const dn = String(r['읍면동명'] || '').trim(); if (dn) c.dl.push({n: (gu.length ? gu.join(' ') + ' ' : '') + dn, t: Number(r['계']) || 0, a: policyPopAgesPack(ages), f: policyPopAgesPack(fem)}); }
   }
   for (const c of Object.values(cities)) { c.youth = policyPopRangeSum(c.ages, ...POLICY_AGES.youth); c.young = policyPopRangeSum(c.ages, ...POLICY_AGES.young); }
   return {ym, cities};
 }
 // 달별 시·군 합계 모음(policyPopCities 결과 여러 달, 오래된 달 먼저) → 저장 모양
-// {yms:[...], cities:{이름:{code, rows:[{ym,total,a(묶음)}]}}, dongs:{이름:[{n,t,a}]}} (행정동은 마지막 달만)
+// {v:2, yms:[...], cities:{이름:{code, rows:[{ym,total,a,f}]}}, dongs:{이름:[{n,t,a,f}]}} (행정동은 마지막 달만)
 export function policyPopGBuild(months) {
-  const list = (months || []).filter(m => m && m.ym && m.cities), out = {yms: list.map(m => m.ym), cities: {}, dongs: {}};
+  const list = (months || []).filter(m => m && m.ym && m.cities), out = {v: 2, yms: list.map(m => m.ym), cities: {}, dongs: {}};
   for (const m of list) for (const [name, c] of Object.entries(m.cities)) {
     const o = out.cities[name] || (out.cities[name] = {code: c.code, rows: []});
-    o.rows.push({ym: m.ym, total: c.total, a: policyPopAgesPack(c.ages)});
+    o.rows.push({ym: m.ym, total: c.total, a: policyPopAgesPack(c.ages), f: policyPopAgesPack(c.fem)});
   }
   const last = list[list.length - 1];
   if (last) for (const [name, c] of Object.entries(last.cities)) if (c.dl && c.dl.length) out.dongs[name] = c.dl;
   return out;
 }
-// 저장된 시·군 자료가 쓸 만한 모양인지.
-export const policyPopGOk = g => !!(g && Array.isArray(g.yms) && g.yms.length >= 2 && g.cities && typeof g.cities === 'object' && Object.keys(g.cities).length >= 5);
-// 한 지역(시·군 이름 또는 '경기도')의 달별 {ym: {total, youth, young, rng, ages}}. rng 는 range({from,to}) 연령의 합. 경기도는 모든 시·군의 합.
-export function policyPopGMonths(g, name, range) {
+// 저장된 시·군 자료가 쓸 만한 모양인지(v:2 = 여성 칸 포함. 옛 저장본은 다시 받는다).
+export const policyPopGOk = g => !!(g && g.v === 2 && Array.isArray(g.yms) && g.yms.length >= 2 && g.cities && typeof g.cities === 'object' && Object.keys(g.cities).length >= 5);
+// ---------- v1.138 대상별 인구 무리 ----------
+// 주제(대상)마다 알맞은 나이·성별로 인구를 본다. 예전에는 청소년·청년 주제만 해당 나이를 보고 나머지는 모두 '전체'라 대상이 달라도 같은 화면이었다.
+// 무리 = {id, label, ranges:[[from,to]...](0~110, 110은 110세 이상), sex:'a'|'f'|'m'}. 기준은 법·통계 정의를 따르고, 주민등록 자료에 없는 것(장애 여부, 가구, 외국인)은 있는 것처럼 말하지 않는다.
+const polGrp1 = (id, label, ranges, sex = 'a') => ({id, label, ranges, sex});
+export const POLICY_POP_GROUPS = Object.fromEntries([
+  polGrp1('total', '전체', [[0, 110]]),
+  polGrp1('youth', '청소년(9~24세)', [[9, 24]]), polGrp1('young', '청년(19~34세)', [[19, 34]]),
+  polGrp1('child', '아동(0~17세)', [[0, 17]]), polGrp1('infant', '영유아(0~5세)', [[0, 5]]),
+  polGrp1('elem', '초등 연령(6~11세)', [[6, 11]]), polGrp1('midsch', '중학 연령(12~14세)', [[12, 14]]), polGrp1('highsch', '고교 연령(15~17세)', [[15, 17]]),
+  polGrp1('school', '학령인구(6~21세)', [[6, 21]]), polGrp1('univ', '대학 연령(18~21세)', [[18, 21]]),
+  polGrp1('y1529', '15~29세', [[15, 29]]), polGrp1('y1924', '19~24세', [[19, 24]]), polGrp1('y2529', '25~29세', [[25, 29]]), polGrp1('y3034', '30~34세', [[30, 34]]),
+  polGrp1('work', '생산연령(15~64세)', [[15, 64]]), polGrp1('parent', '양육 세대(30~49세)', [[30, 49]]), polGrp1('mid50', '신중년(50~64세)', [[50, 64]]),
+  polGrp1('senior', '65세 이상', [[65, 110]]), polGrp1('senior75', '75세 이상', [[75, 110]]), polGrp1('senior85', '85세 이상', [[85, 110]]),
+  polGrp1('care', '돌봄 대상(0~5세·65세 이상)', [[0, 5], [65, 110]]),
+  polGrp1('women', '여성', [[0, 110]], 'f'), polGrp1('wyouth', '여성 청소년·청년(9~34세)', [[9, 34]], 'f'), polGrp1('wfert', '가임기 여성(15~49세)', [[15, 49]], 'f'), polGrp1('wsenior', '여성 65세 이상', [[65, 110]], 'f'),
+].map(g => [g.id, g]));
+// 주제 id → {main: 기본으로 볼 무리, alts: 함께 고를 수 있는 무리, why: 왜 그 나이인지(근거), note: 이 자료로 알 수 없는 것}
+const POL_POP_PROFILES = {
+  youth: {main: 'youth', alts: ['elem', 'midsch', 'highsch', 'young'], why: '청소년기본법 제3조: 9세 이상 24세 이하'},
+  young: {main: 'young', alts: ['y1924', 'y2529', 'y3034', 'youth'], why: '청년기본법 제3조: 19세 이상 34세 이하'},
+  women: {main: 'women', alts: ['wyouth', 'wfert', 'wsenior'], why: '여성 인구(성별 칸)를 기본으로 봅니다. 가임기는 통계청 기준 15~49세'},
+  child: {main: 'child', alts: ['infant', 'elem', 'midsch', 'highsch'], why: '아동복지법: 18세 미만. 보육 대상은 영유아(0~5세)'},
+  family: {main: 'total', alts: ['child', 'parent', 'senior'], why: '가족 정책은 아동·양육 세대·고령 세대로 나눠 봅니다', note: '가구 수와 다문화(외국인) 인구는 이 자료에 없어 연령대로 대신 봅니다'},
+  disab: {main: 'total', alts: ['senior', 'work', 'child'], why: '장애 인구는 연령대로 짐작할 수 없어 전체를 기본으로 합니다', note: '장애 여부는 주민등록 연령별 자료에 없습니다. 등록장애인 수는 보건복지부 통계를 따로 봐야 합니다'},
+  senior: {main: 'senior', alts: ['senior75', 'senior85', 'mid50', 'wsenior'], why: '노인복지법·통계청 고령 인구 기준 65세 이상. 85세 이상은 돌봄 수요가 큽니다'},
+  edu: {main: 'school', alts: ['elem', 'midsch', 'highsch', 'univ'], why: '통계청 학령인구: 6~21세(초·중·고·대학 연령)'},
+  job: {main: 'work', alts: ['y1529', 'young', 'mid50'], why: '통계청 생산연령인구: 15~64세', note: '취업·창업 여부는 이 자료에 없어 일할 수 있는 나이의 인구만 봅니다'},
+  care: {main: 'care', alts: ['infant', 'senior', 'senior75'], why: '돌봄이 필요한 영유아(0~5세)와 65세 이상을 합쳐 봅니다', note: '고립·은둔 여부는 인구 자료로 알 수 없어 대상 연령만 봅니다'},
+  health: {main: 'total', alts: ['youth', 'young', 'senior'], why: '마음건강은 전 연령에 걸쳐 있어 전체를 기본으로 하고, 위기 연령대를 함께 봅니다'},
+  safety: {main: 'total', alts: ['child', 'women', 'senior'], why: '폭력·학대 예방의 주된 대상인 아동·여성·고령자를 함께 봅니다'},
+  culture: {main: 'total', alts: ['youth', 'young', 'senior'], why: '문화·여가는 전 연령에 걸쳐 있어 전체를 기본으로 합니다'},
+  rights: {main: 'total', alts: ['child', 'youth', 'senior'], why: '인권·권리는 전 연령에 걸쳐 있어 전체를 기본으로 하고, 아동·청소년·고령자를 함께 봅니다'},
+  housing: {main: 'total', alts: ['young', 'parent', 'senior'], why: '주거 수요가 큰 청년·양육 세대·고령자를 함께 봅니다', note: '주택·가구 수는 이 자료에 없습니다'},
+  climate: {main: 'total', alts: ['child', 'youth', 'senior'], why: '폭염·한파에 취약한 아동·고령 인구를 함께 봅니다'},
+  local: {main: 'total', alts: ['youth', 'young', 'senior'], why: '지역 전체 인구를 기본으로 합니다'},
+  ai: {main: 'total', alts: ['young', 'work', 'senior'], why: '디지털 격차를 가늠하려고 청년·생산연령·고령 인구를 함께 봅니다', note: '디지털 이용 능력은 이 자료에 없어 연령대만 봅니다'},
+};
+// 주제에 맞는 무리 묶음: {main, groups:[main, ...alts, 전체], why, note}. 모르는 주제(직접 입력)는 전체가 기본.
+export function policyPopProfile(topicId) {
+  const p = POL_POP_PROFILES[topicId] || {main: 'total', alts: ['youth', 'young', 'senior'], why: '직접 입력한 주제는 전체 인구를 기본으로 합니다'}, ids = [...new Set([p.main, ...p.alts, 'total'])];
+  return {main: POLICY_POP_GROUPS[p.main], groups: ids.map(id => POLICY_POP_GROUPS[id]), why: p.why, note: p.note || ''};
+}
+// 직접 지정 무리: range({from,to}) 한 구간과 성별('a'|'f'|'m').
+export function policyPopCustomGroup(range, sex = 'a') {
+  const r = range && Number.isFinite(range.from) && Number.isFinite(range.to) ? range : {from: 0, to: 110}, sx = sex === 'f' || sex === 'm' ? sex : 'a';
+  return {id: 'rng', label: (sx === 'f' ? '여성 ' : sx === 'm' ? '남성 ' : '') + policyPopRangeLabel(r.from, r.to), ranges: [[r.from, r.to]], sex: sx};
+}
+// 무리 정규화: 무리 객체·{from,to} 구간·없음(전체)을 모두 받는다.
+const polGrpNorm = x => (x && Array.isArray(x.ranges) ? x : x && Number.isFinite(x.from) ? {id: 'rng', label: '', ranges: [[x.from, x.to]], sex: 'a'} : POLICY_POP_GROUPS.total);
+// 나이 합 한 줄(전체·여성)로 무리의 인구: 남성 = 전체 − 여성.
+export function policyPopGroupSum(ages, fem, grp) {
+  const g = polGrpNorm(grp);
+  return g.ranges.reduce((s, [a, b]) => s + (g.sex === 'f' ? policyPopRangeSum(fem, a, b) : g.sex === 'm' ? policyPopRangeSum(ages, a, b) - policyPopRangeSum(fem, a, b) : policyPopRangeSum(ages, a, b)), 0);
+}
+export const policyPopGroupIsLegacy = grp => { const g = polGrpNorm(grp); return g.sex === 'a' && (g.id === 'youth' || g.id === 'young' || g.id === 'total'); };
+// 한 지역(시·군 이름 또는 '경기도')의 달별 {ym: {total, youth, young, rng, ages, fem}}. rng 는 무리(grp)의 인구. 경기도는 모든 시·군의 합.
+export function policyPopGMonths(g, name, grp) {
   if (!policyPopGOk(g)) return {};
-  const rg = range && Number.isFinite(range.from) ? range : {from: 0, to: 110}, out = {};
-  const add = (ym, total, ages) => {
-    const o = out[ym] || (out[ym] = {total: 0, youth: 0, young: 0, rng: 0, ages: new Array(111).fill(0)});
-    o.total += total; for (let i = 0; i <= 110; i++) o.ages[i] += ages[i] || 0;
+  const gp = polGrpNorm(grp), out = {};
+  const add = (ym, total, ages, fem) => {
+    const o = out[ym] || (out[ym] = {total: 0, youth: 0, young: 0, rng: 0, ages: new Array(111).fill(0), fem: new Array(111).fill(0)});
+    o.total += total; for (let i = 0; i <= 110; i++) { o.ages[i] += ages[i] || 0; o.fem[i] += fem[i] || 0; }
   };
   const names = name === '경기도' ? Object.keys(g.cities) : [name];
-  for (const nm of names) for (const r of (g.cities[nm] || {rows: []}).rows) add(r.ym, r.total, policyPopAgesUnpack(r.a));
-  for (const o of Object.values(out)) { o.youth = policyPopRangeSum(o.ages, ...POLICY_AGES.youth); o.young = policyPopRangeSum(o.ages, ...POLICY_AGES.young); o.rng = policyPopRangeSum(o.ages, rg.from, rg.to); }
+  for (const nm of names) for (const r of (g.cities[nm] || {rows: []}).rows) add(r.ym, r.total, policyPopAgesUnpack(r.a), policyPopAgesUnpack(r.f));
+  for (const o of Object.values(out)) { o.youth = policyPopRangeSum(o.ages, ...POLICY_AGES.youth); o.young = policyPopRangeSum(o.ages, ...POLICY_AGES.young); o.rng = policyPopGroupSum(o.ages, o.fem, gp); }
   return out;
 }
-// 가장 최근 달의 나이별 111칸(지역 합계).
-export function policyPopGAges(g, name) {
+// 가장 최근 달의 나이별 111칸(지역 합계). sex 'f' 여성, 'm' 남성, 그 밖은 전체.
+export function policyPopGAges(g, name, sex = 'a') {
   const m = policyPopGMonths(g, name, null), yms = Object.keys(m).sort();
-  return yms.length ? m[yms[yms.length - 1]].ages : [];
+  if (!yms.length) return [];
+  const o = m[yms[yms.length - 1]];
+  return sex === 'f' ? o.fem : sex === 'm' ? o.ages.map((n, i) => n - o.fem[i]) : o.ages;
 }
-// 행정동 표: 선택 연령 합과 전체, 선택 비율. sort 'n'(인구) | 'r'(연령 비율) | 'name'. 반환 {rows:[{n, v, t, share(지역 안 비중%), ratio(그 동 인구 중 선택 연령 %)}], sum}
-export function policyPopDongTable(dl, range, sort = 'n') {
-  const rg = range || {from: 0, to: 110}, rows = (dl || []).map(d => ({n: d.n, v: policyPopRangeSum(policyPopAgesUnpack(d.a), rg.from, rg.to), t: d.t})), sum = rows.reduce((a, r) => a + r.v, 0);
+// 행정동 표: 무리의 인구와 전체, 비중·비율. sort 'n'(인구) | 'r'(그 동 안 비율) | 'name'. 반환 {rows:[{n, v, t, share(지역 안 비중%), ratio(그 동 인구 중 무리 %)}], sum}
+export function policyPopDongTable(dl, grp, sort = 'n') {
+  const gp = polGrpNorm(grp), rows = (dl || []).map(d => ({n: d.n, v: policyPopGroupSum(policyPopAgesUnpack(d.a), policyPopAgesUnpack(d.f), gp), t: d.t})), sum = rows.reduce((a, r) => a + r.v, 0);
   for (const r of rows) { r.share = sum ? r.v / sum * 100 : 0; r.ratio = r.t ? r.v / r.t * 100 : 0; }
   rows.sort(sort === 'name' ? (a, b) => a.n.localeCompare(b.n, 'ko') : sort === 'r' ? (a, b) => b.ratio - a.ratio || b.v - a.v : (a, b) => b.v - a.v || a.n.localeCompare(b.n, 'ko'));
   return {rows, sum};
 }
-// 시·군 표(경기도 전체 보기): 모든 시·군의 선택 연령 인구, 1년(맨 처음 시점) 대비.
-export function policyPopCityTable(g, range, sort = 'n') {
+// 시·군 표(경기도 전체 보기): 모든 시·군의 무리 인구, 1년(맨 처음 시점) 대비, 그 시·군 안 비율.
+export function policyPopCityTable(g, grp, sort = 'n') {
   if (!policyPopGOk(g)) return [];
   const rows = Object.keys(g.cities).map(nm => {
-    const m = policyPopGMonths(g, nm, range), yms = Object.keys(m).sort(), a = m[yms[0]], b = m[yms[yms.length - 1]];
-    return {name: nm, v: b.rng, t: b.total, diff: b.rng - a.rng, pct: a.rng ? (b.rng - a.rng) / a.rng * 100 : null, from: yms[0], to: yms[yms.length - 1]};
+    const m = policyPopGMonths(g, nm, grp), yms = Object.keys(m).sort(), a = m[yms[0]], b = m[yms[yms.length - 1]];
+    return {name: nm, v: b.rng, t: b.total, ratio: b.total ? b.rng / b.total * 100 : 0, diff: b.rng - a.rng, pct: a.rng ? (b.rng - a.rng) / a.rng * 100 : null, from: yms[0], to: yms[yms.length - 1]};
   });
-  rows.sort(sort === 'pct' ? (x, y) => (y.pct ?? -1e9) - (x.pct ?? -1e9) : sort === 'name' ? (x, y) => x.name.localeCompare(y.name, 'ko') : (x, y) => y.v - x.v);
+  rows.sort(sort === 'pct' ? (x, y) => (y.pct ?? -1e9) - (x.pct ?? -1e9) : sort === 'name' ? (x, y) => x.name.localeCompare(y.name, 'ko') : sort === 'r' ? (x, y) => y.ratio - x.ratio : (x, y) => y.v - x.v);
   return rows;
 }
 // 시·군 비교: items=[{id,label,pts:[{ym,v}]}]. 모두에 있는 달만 쓰고 첫 시점을 100으로 맞춘 지수와 변화를 준다. 증감률 큰 순.
