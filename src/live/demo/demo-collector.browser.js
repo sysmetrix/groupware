@@ -391,7 +391,7 @@
       dept: [r('2025년 청소년 정책 참여기구 운영 실적 제출 요청', '경기도교육청', '청소년사업팀', ME.name, -160), r('청소년 참여기구 운영 실적 제출', '경기도교육청', '청소년사업팀', ME.name, -90), r('지역 청소년 안전망 실무협의회 개최', '여성가족부', '청소년사업팀', '정민재', -60)]}; },
     expenseList: async () => { await wait(); return []; }, // 둘러보기: 지난 결의서 없음(결의서 자동 작성은 실제 그룹웨어에서만)
     tempDocs: async () => { await wait(); return []; }, // 둘러보기: 임시보관문서 없음(임시저장은 실제 그룹웨어에서만)
-    submittedRange: async () => { await wait(); return {from: day(-7), to: day(0), docs: approval().lists.submitted.docs}; },
+    submittedRange: async (o = {}) => { await wait(); const ok8 = s => /^\d{8}$/.test(String(s || '')); return {from: ok8(o.from) ? o.from : day(-7), to: ok8(o.to) ? o.to : day(0), docs: approval().lists.submitted.docs}; },
     approvalPage: async (kind, page = 2, opt = {}) => {
       await wait();
       const flt = (opt && opt.filters) || {}, has = k => String(flt[k] || '').trim();

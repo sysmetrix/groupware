@@ -142,6 +142,9 @@
     "history": {
       "owner": "safety"
     },
+    "ovSub": {
+      "owner": "core"
+    },
     "homeRes": {
       "owner": "home"
     },
