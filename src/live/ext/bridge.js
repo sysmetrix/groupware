@@ -9,6 +9,7 @@
   var token = Math.random().toString(36).slice(2) + Date.now().toString(36);
   root.setAttribute('data-bwyfgw-bridge', token);
   root.setAttribute('data-bwyfgw-gcal', '1');
+  root.setAttribute('data-bwyfgw-gcal-list', '1');
   root.setAttribute('data-bwyfgw-ai', '1');
   // GW 비서 화면이 확장 판을 보고 "확장을 최신으로 바꿔 달라"고 알릴 수 있게 버전을 적어 둔다.
   try { var extVer = chrome.runtime.getManifest().version; if (typeof extVer === 'string' && /^\d+(\.\d+){0,3}$/.test(extVer)) root.setAttribute('data-bwyfgw-ext', extVer); } catch (e) { /* ignore */ }
@@ -35,6 +36,20 @@
       });
       port.onDisconnect.addListener(function () { finish({type: 'result', ok: false, error: 'disconnected'}); });
       port.postMessage({dates: dates, careful: m.careful === true, want: typeof m.want === 'string' ? m.want.slice(0, 200) : ''});
+      return;
+    }
+    // 내 구글 캘린더 목록(이름·ID·색) 읽기: 캘린더를 고르는 화면용. 읽기만 한다.
+    if (m.bwyfgw === 'gcal-list') {
+      var lDone = false;
+      function lReply(obj) { if (lDone) return; lDone = true; window.postMessage(Object.assign({bwyfgw: 'gcal-reply', id: m.id}, obj), location.origin); }
+      var lPort;
+      try { lPort = chrome.runtime.connect({name: 'gcal-list'}); } catch (e) { lReply({type: 'result', ok: false, error: 'no-extension'}); return; }
+      lPort.onMessage.addListener(function (r) {
+        if (!r || typeof r !== 'object' || r.type !== 'result') return;
+        lReply(r); try { lPort.disconnect(); } catch (e) { /* ignore */ }
+      });
+      lPort.onDisconnect.addListener(function () { lReply({type: 'result', ok: false, error: 'disconnected'}); });
+      lPort.postMessage({want: typeof m.want === 'string' ? m.want.slice(0, 200) : ''});
       return;
     }
     if (m.bwyfgw === 'ai-proxy') {

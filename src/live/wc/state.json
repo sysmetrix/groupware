@@ -101,6 +101,9 @@
     "gcalEdit": {
       "owner": "schedule"
     },
+    "gcalPick": {
+      "owner": "schedule"
+    },
     "goods": {
       "owner": "drafting"
     },
