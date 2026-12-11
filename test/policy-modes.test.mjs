@@ -109,7 +109,7 @@ test('한 줄 결론: 숫자가 들어가고 급한 것이 먼저이며, 주제�
   // 마감이 없으면 법률안 흐름이 먼저, 그 다음은 인구(주제와 관련 있고 1% 이상 변했을 때만)
   const calm = [up[0], {id: 'notice', tone: '', v: {n: 3, soon: 0, d: 12}}, up[2]];
   const b = policyHeadParts('청소년', calm);
-  assert.match(b[0].text, /늘었습니다/); assert.match(b[1].text, /부천시 청소년\(9~24세\)는 1년 전보다 4\.4% 줄었습니다/);
+  assert.match(b[0].text, /늘었습니다/); assert.match(b[1].text, /부천시 청소년\(9~24세\) 인구는 1년 전보다 4\.4% 줄었습니다/);
   // 인구가 그 주제와 상관없으면(rel false) 말하지 않는다. 법률안이 평소 수준이면 평소 수치로 말한다
   const ai = [{id: 'bill', tone: '', v: {level: 'flat', recent3: 4, avgRecent: 1.3, avgBase: 1.2, ratio: 1.1, total: 20}}, {id: 'pop', tone: 'down', v: {diff: -400, pct: -4.4, rel: false, age: '전체'}}];
   const c = policyHeadParts('AI·AX', ai);

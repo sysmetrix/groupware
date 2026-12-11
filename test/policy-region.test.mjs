@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {POLICY_POP_REGIONS, POLICY_POP_AREAS, POLICY_POP_GG, POLICY_POP_DEFAULT, policyPopRegion, policyPopRegionNorm, policyPopSameArea, policyPopCmpNorm, policyPopRangeNorm, policyPopRangeLabel, policyPopAges, policyPopAgesPack, policyPopAgesUnpack, policyPopRangeSum, policyPopBands, policyPopCities, policyPopGBuild, policyPopGOk, policyPopGMonths, policyPopGAges, policyPopDongTable, policyPopCityTable, policyPopCompare, policyPopSeries, policyPopTable} from '../src/live/policy-model.mjs';
+import {POLICY_POP_REGIONS, POLICY_POP_AREAS, POLICY_POP_GG, POLICY_POP_DEFAULT, policyPopRegion, policyPopRegionNorm, policyPopSameArea, policyPopCmpNorm, policyPopRangeNorm, policyPopRangeLabel, policyPopAges, policyPopAgesPack, policyPopAgesUnpack, policyPopRangeSum, policyPopBands, policyPopCities, policyPopGBuild, policyPopGOk, policyPopGMonths, policyPopGAges, policyPopDongTable, policyPopCityTable, policyPopCompare, policyPopSeries, policyPopTable, POLICY_POP_GROUPS, POLICY_TOPICS, POLICY_TOPICS_MORE, policyPopProfile, policyPopCustomGroup, policyPopGroupSum, policyPopGroupIsLegacy, policyPopFem} from '../src/live/policy-model.mjs';
 
 // 아래 행정동 자료는 모두 지어낸 것이다. 열 이름은 행안부 자료 명세(시도명·시군구명·읍면동명·N세남자·N세여자·110세이상 여자)와 같다.
 const row = (code, sg, dong, ym, per = {}) => { const r = {행정기관코드: code, 기준연월: ym, 시도명: '경기도', 시군구명: sg, 읍면동명: dong, 계: 0}; let sum = 0; for (let a = 0; a <= 109; a++) { const n = per[a] ?? 1; r[a + '세남자'] = n; r[a + '세여자'] = n; sum += 2 * n; } r['110세이상 남자'] = 0; r['110세이상 여자'] = 1; sum += 1; r.계 = sum; return r; };
@@ -105,4 +105,57 @@ test('직접 지정 연령도 시계열·표에 쓰인다(rng)', () => {
   assert.deepEqual(pts.map(p => p.v), [40, 48, 56]);
   const tb = policyPopTable(pts, 'm', m, 'rng');
   assert.equal(tb[0].v, 56); assert.equal(tb[0].diff, 8);
+});
+
+// ---------- v1.138 대상별 인구 무리 ----------
+test('대상별 무리: 모든 주제가 기본 무리를 갖고, 무리는 실제로 있는 것이며 겹침이 없다', () => {
+  const ids = [...POLICY_TOPICS, ...POLICY_TOPICS_MORE].map(x => x.id).concat('custom', '없는주제');
+  for (const id of ids) {
+    const p = policyPopProfile(id);
+    assert.ok(p.main && p.main.id, id); assert.ok(p.groups.length >= 3, id); assert.equal(p.groups[0].id, p.main.id); assert.ok(p.groups.some(g => g.id === 'total'), id);
+    assert.equal(new Set(p.groups.map(g => g.id)).size, p.groups.length, id); assert.ok(p.why.length > 5, id);
+    for (const g of p.groups) { assert.ok(g.ranges.every(([a, b]) => a >= 0 && b <= 110 && a <= b), g.id); assert.ok(['a', 'f', 'm'].includes(g.sex), g.id); assert.ok(g.label, g.id); }
+  }
+});
+
+test('대상별 무리: 주제마다 다른 기본 무리를 본다(청소년·청년만 달랐던 것을 넓혔다)', () => {
+  const main = id => policyPopProfile(id).main;
+  assert.equal(main('youth').id, 'youth'); assert.equal(main('young').id, 'young'); assert.equal(main('child').id, 'child'); assert.equal(main('senior').id, 'senior'); assert.equal(main('edu').id, 'school'); assert.equal(main('job').id, 'work'); assert.equal(main('care').id, 'care');
+  assert.deepEqual([main('women').sex, main('women').id], ['f', 'women']);
+  assert.equal(new Set([...POLICY_TOPICS, ...POLICY_TOPICS_MORE].map(x => policyPopProfile(x.id).main.id)).size >= 9, true); // 기본 무리가 아홉 가지로 다르다(전체 포함)
+  // 법·통계 기준 나이
+  assert.deepEqual([main('youth').ranges, main('young').ranges, main('child').ranges, main('senior').ranges[0][0], main('job').ranges], [[[9, 24]], [[19, 34]], [[0, 17]], 65, [[15, 64]]]);
+  // 이 자료로 알 수 없는 것은 알 수 없다고 적는다(장애·가구·고립·취업·디지털)
+  for (const id of ['disab', 'family', 'care', 'job', 'ai', 'housing']) assert.ok(policyPopProfile(id).note.length > 5, id);
+  assert.equal(policyPopProfile('youth').note, '');
+});
+
+test('무리 인구: 여성은 여성 칸, 남성은 전체 − 여성, 돌봄 대상은 두 구간의 합', () => {
+  const r = {행정기관코드: '4119051000', 기준연월: '202611', 시군구명: '부천시', 읍면동명: '가동', 계: 0};
+  for (let a = 0; a <= 109; a++) { r[a + '세남자'] = a === 3 ? 4 : 1; r[a + '세여자'] = a === 3 ? 6 : 2; }
+  r['110세이상 남자'] = 0; r['110세이상 여자'] = 3;
+  const ages = policyPopAges(r), fem = policyPopFem(r);
+  assert.equal(fem[3], 6); assert.equal(fem[110], 3); assert.equal(ages[3], 10);
+  const sum = g => policyPopGroupSum(ages, fem, POLICY_POP_GROUPS[g]);
+  assert.equal(sum('infant'), ages.slice(0, 6).reduce((x, y) => x + y, 0)); assert.equal(sum('senior'), ages.slice(65).reduce((x, y) => x + y, 0));
+  assert.equal(sum('care'), sum('infant') + sum('senior')); assert.equal(sum('women'), fem.reduce((x, y) => x + y, 0));
+  assert.equal(policyPopGroupSum(ages, fem, {ranges: [[0, 110]], sex: 'm'}), ages.reduce((x, y) => x + y, 0) - fem.reduce((x, y) => x + y, 0));
+  assert.equal(sum('wsenior'), fem.slice(65).reduce((x, y) => x + y, 0));
+  // 옛 모양({from,to})과 없음(전체)도 받는다
+  assert.equal(policyPopGroupSum(ages, fem, {from: 3, to: 3}), 10); assert.equal(policyPopGroupSum(ages, fem, null), ages.reduce((x, y) => x + y, 0));
+  const c = policyPopCustomGroup({from: 15, to: 49}, 'f'); assert.deepEqual([c.id, c.label, c.sex], ['rng', '여성 15~49세', 'f']); assert.equal(policyPopCustomGroup({from: 0, to: 110}, 'x').sex, 'a');
+  assert.deepEqual([policyPopGroupIsLegacy(POLICY_POP_GROUPS.youth), policyPopGroupIsLegacy(POLICY_POP_GROUPS.women), policyPopGroupIsLegacy(POLICY_POP_GROUPS.senior), policyPopGroupIsLegacy(c)], [true, false, false, false]);
+});
+
+test('경기도 자료에서 대상별 무리의 달별 값·동 표·시·군 표가 성별까지 맞는다', () => {
+  const mk = (code, sg, dong, ym, male, female) => { const r = {행정기관코드: code, 기준연월: ym, 시도명: '경기도', 시군구명: sg, 읍면동명: dong, 계: 0}; let s = 0; for (let a = 0; a <= 109; a++) { r[a + '세남자'] = male; r[a + '세여자'] = female; s += male + female; } r['110세이상 남자'] = 0; r['110세이상 여자'] = 0; r.계 = s; return r; };
+  const month = (ym, bm, bf) => policyPopCities([mk('4119051000', '부천시', '가동', ym, bm, bf), mk('4119052000', '부천시', '나동', ym, bm, bf), ...[0, 1, 2, 3, 4].map(i => mk('413' + i + '051000', '가짜' + i + '시', '동', ym, 1, 1))], ym === '202611');
+  const g = policyPopGBuild([month('202511', 2, 3), month('202611', 2, 5)]);
+  assert.equal(g.v, 2); assert.equal(policyPopGOk(g), true); assert.equal(policyPopGOk({...g, v: 1}), false); assert.equal(policyPopGOk(JSON.parse(JSON.stringify(g))), true);
+  const wom = policyPopGMonths(g, '부천시', POLICY_POP_GROUPS.women), man = policyPopGMonths(g, '부천시', {ranges: [[0, 110]], sex: 'm'});
+  assert.deepEqual([wom['202511'].rng, wom['202611'].rng], [3 * 110 * 2, 5 * 110 * 2]); assert.deepEqual([man['202511'].rng, man['202611'].rng], [2 * 110 * 2, 2 * 110 * 2]);
+  const td = policyPopDongTable(g.dongs['부천시'], POLICY_POP_GROUPS.women); assert.equal(td.sum, 5 * 110 * 2); assert.ok(td.rows.every(x => Math.abs(x.ratio - 5 / 7 * 100) < 0.5)); // 동 안 여성 비율 5/7
+  const ct = policyPopCityTable(g, POLICY_POP_GROUPS.women, 'pct'); assert.equal(ct[0].name, '부천시'); assert.ok(ct[0].pct > 60); assert.ok(Math.abs(ct[0].ratio - 5 / 7 * 100) < 0.5);
+  assert.equal(policyPopCityTable(g, POLICY_POP_GROUPS.women, 'r')[0].name, '부천시');
+  assert.deepEqual(policyPopGAges(g, '부천시', 'f').slice(0, 2), [10, 10]); assert.deepEqual(policyPopGAges(g, '부천시', 'm').slice(0, 2), [4, 4]);
 });

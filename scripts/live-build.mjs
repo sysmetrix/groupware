@@ -70,7 +70,9 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1864KB(v1.124.0, 2026-12-11, 1858KB에서 상향: 사용자 지적 '주제가 선택인지 안 보이고 주제가 좁고 처음 받을 때 로딩 화면이 없어 불안하다' - 주제 12개 추가와 고르기 화면, 받는 중 진행 화면(policy/modes.js·policy.js)과 CSS 약 +4KB로 예산을 넘겨 올림, 올린 뒤 여유는 약 3KB).
 // 1892KB(v1.133.0, 2026-12-11, 1864KB에서 상향: 사용자 요청 '지역을 넓혀 다른 시·군과 세부 탐색, 인구를 한 곳으로, 핵심 문장 개선, 레이아웃 고도화' - 경기도 시·군 인구 받기·연령 직접 지정·행정동 표·비교(policy/pop.js·policy.js)와 시·군 계산(policy-model.mjs)과 CSS 약 +24KB로 예산을 넘겨 올림, 올린 뒤 여유는 약 3KB).
 // 1896KB(v1.137.0, 2026-12-11, 1892KB에서 상향: 사용자 지적 '부서문서함도 내 문서함과 같이, 미흡한 부분도 개선' - 부서문서함 상태·기안자·문서 구분 막대와 결재 목록 찾기(서버 검색 포함)가 약 +1.5KB로 예산을 약 1.4KB 넘었고, 올린 뒤 여유는 약 2.6KB).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1896 * 1024;
+// 1900KB(v1.138.0, 2026-12-11, 1892KB에서 상향: 사용자 지적 '지역 인구가 대상별로 적합하게 바뀌지 않고 일률적' - 주제(대상)마다 나이·성별 무리와 근거(policy-model.mjs), 무리 고르기·여성 칸(pop.js·policy.js)으로 약 +5KB, 올린 뒤 여유는 약 3KB).
+// 1905KB(v1.139.0, 2026-12-11): 위 두 작업(부서문서함 +1.5KB, 대상별 인구 +5KB)을 함께 합친 값이라 1900KB를 넘어 올림.
+export const MAX_SHIPPED_BUNDLE_BYTES = 1905 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
