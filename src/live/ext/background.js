@@ -214,6 +214,78 @@ async function readDays(dates, careful, onProgress, aborted, want = '') {
   return {days, why, loginError, accounts: [...accounts], mismatch, accountUnknown};
 }
 
+// 내 구글 캘린더 목록(설정 화면의 "내 캘린더"·"다른 캘린더")에서 이름·ID·색만 읽는다. 구글 탭 안에서 실행되는 자기 완결 함수다.
+// 줄 항목의 data-calendarid는 캘린더 ID를 base64(URL 안전)로 감싼 값이다. 목록에서 숨긴 캘린더는 눈 모양 아이콘(visibility_off)으로 알아본다.
+function readCalList() {
+  const mail = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+  let account = '';
+  for (const e of document.querySelectorAll('[data-email], a[aria-label], button[aria-label]')) {
+    if (e.closest('[role="main"]')) continue;
+    const lab = e.getAttribute('aria-label') || '', de = e.getAttribute('data-email') || '';
+    if (!de && !(/accounts\.google\.com/.test(e.getAttribute('href') || '') || /^(Google|구글)/.test(lab))) continue;
+    const m = (de + ' ' + lab).match(mail);
+    if (m) { account = m[0].toLowerCase(); break; }
+  }
+  const hex = c => { const m = String(c || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/); return m ? '#' + [m[1], m[2], m[3]].map(n => (+n).toString(16).padStart(2, '0')).join('') : ''; };
+  const cals = [];
+  for (const t of document.querySelectorAll('[role="treeitem"][data-calendarid]')) {
+    const b = String(t.getAttribute('data-calendarid') || '').replace(/-/g, '+').replace(/_/g, '/');
+    let id = '';
+    try { id = atob(b + '==='.slice((b.length + 3) % 4)); } catch (e) { continue; }
+    const sw = t.querySelector('div[style*="background-color"]');
+    const ic = t.querySelector('i');
+    cals.push({id, name: String(t.getAttribute('aria-label') || '').trim(), color: sw ? hex(getComputedStyle(sw).backgroundColor) : '', hidden: !!(ic && /visibility_off/.test(ic.textContent || ''))});
+  }
+  return {cals, account, host: location.host, href: location.href};
+}
+const CAL_ID_RE = /^[A-Za-z0-9._#+-]+@[A-Za-z0-9._-]+$/;
+async function listCalendars(want) {
+  let tab;
+  try { tab = await chrome.tabs.create({url: `https://${CAL_HOST}/calendar/u/0/r/settings`, active: false}); await trackTab(tab.id, true); } catch (e) { return {ok: false, error: 'failed'}; }
+  try {
+    const t0 = Date.now();
+    let last = '', stable = 0;
+    while (Date.now() - t0 < 30000) {
+      await sleep(500);
+      let r;
+      try { const out = await Promise.race([chrome.scripting.executeScript({target: {tabId: tab.id}, func: readCalList}), sleep(8000).then(() => { throw new Error('script-hang'); })]); r = out && out[0] && out[0].result; } catch (e) { continue; }
+      if (!r) continue;
+      if (r.host !== CAL_HOST) return {ok: false, error: 'login'};
+      const cals = [], seen = new Set();
+      for (const c of r.cals) {
+        if (!CAL_ID_RE.test(c.id) || c.id.length > 200 || seen.has(c.id)) continue;
+        seen.add(c.id);
+        cals.push({id: c.id, name: c.name.slice(0, 60), color: /^#[0-9a-f]{6}$/.test(c.color) ? c.color : '', hidden: !!c.hidden});
+      }
+      const key = JSON.stringify(cals);
+      stable = cals.length && key === last ? stable + 1 : 0;
+      last = key;
+      if (cals.length && stable >= 3) {
+        // 설정한 구글 계정과 다른 계정이 열려 있으면 그 계정의 캘린더를 내 것으로 담지 않도록 멈춘다.
+        if (want && r.account && r.account !== want) return {ok: false, error: 'account', account: r.account, want};
+        return {ok: true, calendars: cals.slice(0, 60), account: r.account || '', accountVerified: !!r.account && (!want || r.account === want)};
+      }
+    }
+    return {ok: false, error: 'timeout'};
+  } finally { try { await chrome.tabs.remove(tab.id); } catch (e) { /* 이미 닫힘 */ } await trackTab(tab.id, false); }
+}
+async function handleCalListPort(port) {
+  let gone = false;
+  port.onDisconnect.addListener(() => { gone = true; });
+  const send = m => { if (!gone) { try { port.postMessage(m); } catch (e) { /* ignore */ } } };
+  port.onMessage.addListener(async msg => {
+    if (busy) { send({type: 'result', ok: false, error: 'busy'}); return; }
+    busy = true;
+    try {
+      await cleanupOrphanTabs(true);
+      const want = msg && typeof msg.want === 'string' && msg.want.length <= 200 && GOOGLE_MAIL_RE.test(msg.want.trim()) ? msg.want.trim().toLowerCase() : '';
+      send(Object.assign({type: 'result'}, await listCalendars(want)));
+    } catch (e) {
+      send({type: 'result', ok: false, error: 'failed'});
+    } finally { busy = false; }
+  });
+}
+
 async function handleAiPort(port) {
   let gone = false;
   let activeCtl = null;
@@ -378,6 +450,7 @@ async function handleAiPort(port) {
 chrome.runtime.onConnect.addListener(port => {
   if (!port.sender || port.sender.origin !== GW_ORIGIN) { try { port.disconnect(); } catch (e) { /* ignore */ } return; }
   if (port.name === 'ai-proxy') { handleAiPort(port); return; }
+  if (port.name === 'gcal-list') { handleCalListPort(port); return; }
   if (port.name !== 'gcal-read') { try { port.disconnect(); } catch (e) { /* ignore */ } return; }
   let gone = false;
   port.onDisconnect.addListener(() => { gone = true; });
