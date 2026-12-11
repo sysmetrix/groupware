@@ -11,7 +11,7 @@
   fab.id = 'bwyfgw-wc-fab';
   fab.type = 'button';
   fab.setAttribute('aria-label', 'GW 비서 열기');
-  fab.setAttribute('aria-keyshortcuts', 'Alt+G');
+  fab.setAttribute('aria-keyshortcuts', 'Alt+`');
   fab.setAttribute('aria-describedby', 'bwyfgw-wc-fab-summary');
   // Register in the document font set: the work center itself lives in Shadow DOM.
   // The official OFL 1.1 font is optional; blocked networks retain system-font fallback.
@@ -72,12 +72,12 @@
   fab.addEventListener('dblclick', e => { if (!e.altKey) return; try { LS.del('bwyfgw:fabpos'); } catch {} fabDock('right'); });
   const onFabResize = () => { if (!dragSt && fab.style.top) fabDock(fab.dataset.side, parseFloat(fab.style.top)); else fabTipPosition(); };
   window.addEventListener('resize', onFabResize);
-  fab.innerHTML = '<span class="lg">' + brandImage + '</span><span class="t">GW 비서<span class="v" title="설치된 버전">v' + esc(VERSION) + '</span></span><span class="b" aria-hidden="true">…</span><span class="sm" id="bwyfgw-wc-fab-summary"><span>처리할 일을 아직 불러오지 않았습니다</span><small>Alt+G로 열기</small></span>';
+  fab.innerHTML = '<span class="lg">' + brandImage + '</span><span class="t">GW 비서<span class="v" title="설치된 버전">v' + esc(VERSION) + '</span></span><span class="b" aria-hidden="true">…</span><span class="sm" id="bwyfgw-wc-fab-summary"><span>처리할 일을 아직 불러오지 않았습니다</span><small>Alt+&#96; 로 열기</small></span>';
   const fabBadge = fab.querySelector('.b'), fabSummary = fab.querySelector('.sm span');
   // One-time bubble after closing: tells where the work center went.
   const tipBubble = document.createElement('div');
   tipBubble.style.cssText = 'position:fixed;right:22px;bottom:70px;z-index:2147483500;background:#202124;color:#fff;font:13px "Malgun Gothic",sans-serif;padding:9px 13px;border-radius:9px;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none;max-width:280px;line-height:1.5';
-  tipBubble.textContent = 'GW 비서는 화면 가장자리의 "GW 비서" 버튼(또는 Alt+G)으로 다시 엽니다.';
+  tipBubble.textContent = 'GW 비서는 화면 가장자리의 "GW 비서" 버튼(또는 Alt+`, 숫자 1 왼쪽 키)으로 다시 엽니다.';
   let tipTimer = 0;
   fab.addEventListener('click', e => { if ((wasDrag && e.detail > 0) || e.altKey) return; open(); });
   document.body.append(host, fab, tipBubble);
@@ -169,7 +169,7 @@
 <button class="hb icon" data-act="menuBell" id="bell" title="통합알림" aria-label="통합알림" aria-haspopup="dialog" aria-expanded="false">${ic('bell')}</button>
 <button class="hb icon" data-act="menuView" title="더 보기: 화면 모드·글자 크기·사용법·작업 내역·업데이트 내역" aria-label="더 보기" aria-haspopup="menu" aria-expanded="false">${ic('more')}</button>
 <button class="hb acct" id="acct" data-act="view" data-v="settings" hidden></button>
-<button class="hb back" data-act="close" aria-label="그룹웨어로 돌아가기" data-tip="GW 비서를 접고 원래 그룹웨어 화면으로 (화면 가장자리의 'GW 비서' 버튼이나 Alt+G로 다시 열기)">${ic('back')}그룹웨어로 돌아가기</button></header>
+<button class="hb back" data-act="close" aria-label="그룹웨어로 돌아가기" data-tip="GW 비서를 접고 원래 그룹웨어 화면으로 (화면 가장자리의 'GW 비서' 버튼이나 Alt+&#96;로 다시 열기)">${ic('back')}그룹웨어로 돌아가기</button></header>
 <div class="band" id="band" role="status" aria-live="polite"></div><div class="vh" id="srAnnounce" role="status" aria-live="polite"></div><nav id="nav" aria-label="GW 비서 메뉴"></nav><main id="main" tabindex="-1"></main><aside id="pane" role="dialog" aria-modal="true" aria-labelledby="paneName" hidden data-stop="1"></aside><div id="overlay"></div><div id="dpLayer"></div></div>`;
   const $ = sel => root.querySelector(sel);
   const wcEl = $('#wc');

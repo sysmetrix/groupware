@@ -242,6 +242,6 @@ test('상단 닫기 버튼 툴팁이 좌우로 옮길 수 있는 런처와 단�
   assert.match(shell, /#bwyfgw-wc-fab\{position:fixed;right:22px;bottom:150px;/);
   const closeTag = (shell.match(/<button class="hb back" data-act="close"[^>]*>/) || [''])[0];
   assert.ok(closeTag, '닫기 버튼 태그가 있어야 한다');
-  assert.match(closeTag, /화면 가장자리의 'GW 비서' 버튼이나 Alt\+G로 다시 열기/);
+  assert.match(closeTag, /화면 가장자리의 'GW 비서' 버튼이나 Alt\+&#96;로 다시 열기/);
   assert.doesNotMatch(closeTag, /화면 위 가운데/);
 });
