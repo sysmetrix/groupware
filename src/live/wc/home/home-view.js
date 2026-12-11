@@ -191,7 +191,8 @@
     const otEnd = activeOt.length ? Math.max(...activeOt.map(x => x.end)) : 0;
     const wh = hmWh(), useOtEnd = activeOt.length > 0 && (restDay || otEnd >= wh.endMin);
     const end = useOtEnd ? otEnd : wh.endMin;
-    const startH = Math.min(8, Math.floor(wh.startMin / 60)), endH = Math.min(24, Math.max(19, Math.ceil(end / 60)));
+    // v1.147: 늦어도 22시까지 보이고(그 뒤 일정·시간외·지금 시각이 있으면 24시까지), 퇴근 뒤 일정도 칸으로 보인다.
+    const {startH, endH} = R.homeRailHours(v.timeline, {startMin: wh.startMin, workEndMin: end, nowMin});
     const opt = {nowMin, startH, endH, workEndMin: useOtEnd || wh.custom ? end : null};
     const r = R.homeDayRail(v.timeline, opt);
     const S0 = startH * 60, span = (endH - startH) * 60, P = m => +(((Math.min(endH * 60, Math.max(S0, m)) - S0) / span) * 100).toFixed(2);
