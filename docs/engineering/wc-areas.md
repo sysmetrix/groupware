@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 8 | 27 | 13 | 3 | 8 | 39 | 6 | 11 | 13 | 15 | 5 |  |
+| **core** | · | 8 | 27 | 13 | 3 | 8 | 40 | 6 | 11 | 13 | 15 | 5 |  |
 | **home** | 37 | · | 12 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 41 | 6 | · |  |  | 3 | 9 | 2 |  |  |  | 1 |  |
 | **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |  |
@@ -24,11 +24,11 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 586: 다른 영역 292, 같은 영역 다른 파일 236, 같은 파일 33, 조각 밖 25.
+전체 587: 다른 영역 293, 같은 영역 다른 파일 236, 같은 파일 33, 조각 밖 25.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 76 | 49 | 18 | 2 | 7 |
+| core | 77 | 50 | 18 | 2 | 7 |
 | home | 48 | 39 | 5 | 2 | 2 |
 | todo | 78 | 28 | 46 | 3 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
@@ -42,7 +42,7 @@
 | policy | 57 | 9 | 43 | 0 | 5 |
 | outlook | 3 | 2 | 0 | 0 | 1 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (148)
+## 뼈대(core)가 기능 영역을 부르는 곳 (149)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -158,6 +158,7 @@
 | `vBoard` | todo/board.js | core/views.js |
 | `vMyTodo` | todo/todo.js | core/views.js |
 | `apMoreWatch` | work/approval-mail.js | core/views.js |
+| `apSearch` | work/approval-mail.js | core/events.js |
 | `carrySearchInputs` | work/search-board.js | core/views.js |
 | `dfChange` | work/docs.js | core/events.js |
 | `dfRefreshList` | work/docs.js | core/events.js |
@@ -349,12 +350,13 @@
 
 ### work: 결재·메일·문서: 목록, 처리 창, 메일 쓰기, 접수 준비, 통합검색, 알림·사람 찾기
 
-공개 이름 52개.
+공개 이름 53개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `apMoreWatch` | work/approval-mail.js | core |
 | `approvalSetTab` | work/approval-mail.js | chat, home |
+| `apSearch` | work/approval-mail.js | core |
 | `autoFillMail` | work/mail-compose.js | chat |
 | `carrySearchInputs` | work/search-board.js | core |
 | `clearDirtyWhenGone` | work/detail-pane.js | chat |
@@ -553,7 +555,7 @@
 
 ## 화면 상태(S) 키의 주인
 
-`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 86개 가운데 여러 영역이 바꾸는 키 13개.
+`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 88개 가운데 여러 영역이 바꾸는 키 13개.
 
 | 키 | 주인 | 함께 바꾸는 영역 | 함께 바꾸는 이유 | 읽는 영역 수 |
 |---|---|---|---|---|
@@ -563,6 +565,8 @@
 | `S.aiSettingsOnly` | chat |  |  | 1 |
 | `S.apBusy` | work |  |  | 2 |
 | `S.apFail` | work |  |  | 2 |
+| `S.apQ` | work |  |  | 2 |
+| `S.apSrch` | work |  |  | 2 |
 | `S.apEpoch` | core |  |  | 3 |
 | `S.apMore` | work |  |  | 3 |
 | `S.apPages` | work |  |  | 2 |

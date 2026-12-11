@@ -227,7 +227,7 @@
     history: store.get('history', []), routing: store.get('routing', null), forms: store.get('forms', null),
     raw: null, a: null, view: 'home', loading: false, error: '', lastRefresh: null, pendingRefresh: false,
     filter: {area: 'all', level: 'all', q: '', onlyNew: false, showHidden: false}, multi: new Set(), lastClickKey: '',
-    apTab: 'pending', apStatus: {}, apMore: {}, apPages: {}, apBusy: {}, apFail: {}, apEpoch: 0, mailFilter: 'all', mailGroup: false,
+    apTab: 'pending', apStatus: {}, apMore: {}, apPages: {}, apBusy: {}, apFail: {}, apQ: {}, apSrch: {}, apEpoch: 0, mailFilter: 'all', mailGroup: false,
     sel: null, pane: {url: '', mounted: '', expanded: false, extract: null, preview: null},
     focus: null,
     search: {kw: '', types: ['doc', 'mail', 'board', 'file', 'person'], period: '', res: null, busy: false, more: {}}, mailSearch: {kw: '', res: null},
@@ -253,7 +253,7 @@
     S.errors = store.get('errors', []);
   }
   function clearUserViews() {
-    S.apMore = {}; S.apPages = {}; S.apBusy = {}; S.apFail = {}; S.apEpoch++; S.gsync = null; S.gcalPick = null; // 앞 계정의 구글 대조·캘린더 고르기 화면 상태(계정·오류·목록)를 남기지 않는다
+    S.apMore = {}; S.apPages = {}; S.apBusy = {}; S.apFail = {}; S.apQ = {}; S.apSrch = {}; S.apEpoch++; S.gsync = null; S.gcalPick = null; // 앞 계정의 구글 대조·캘린더 고르기 화면 상태(계정·오류·목록)를 남기지 않는다
     S.sel = null; S.pane = {url: '', mounted: '', expanded: false, extract: null, preview: null};
     S.focus = null; S.multi.clear(); S.undo = []; S.raw = null; S.a = null;
     previewCache.clear(); routingFailAt = 0; S.mailDet = {}; S.mailDetBusy = {}; S.bodyOpen = false;

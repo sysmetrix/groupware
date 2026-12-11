@@ -69,7 +69,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1858KB(v1.123.0, 2026-12-11, 1853KB에서 상향: 사용자 지적 '구글 계정만 넣으면 캘린더가 하나만 보인다, 이메일을 넣으면 고를 수 있어야 한다' - 구글 캘린더 목록 불러오기·고르기 화면(schedule/gcal.js)과 확장 읽기(ext/background.js·bridge.js) 약 +5KB로 예산을 약 2KB 넘었고, 올린 뒤 여유는 약 2.7KB).
 // 1864KB(v1.124.0, 2026-12-11, 1858KB에서 상향: 사용자 지적 '주제가 선택인지 안 보이고 주제가 좁고 처음 받을 때 로딩 화면이 없어 불안하다' - 주제 12개 추가와 고르기 화면, 받는 중 진행 화면(policy/modes.js·policy.js)과 CSS 약 +4KB로 예산을 넘겨 올림, 올린 뒤 여유는 약 3KB).
 // 1892KB(v1.133.0, 2026-12-11, 1864KB에서 상향: 사용자 요청 '지역을 넓혀 다른 시·군과 세부 탐색, 인구를 한 곳으로, 핵심 문장 개선, 레이아웃 고도화' - 경기도 시·군 인구 받기·연령 직접 지정·행정동 표·비교(policy/pop.js·policy.js)와 시·군 계산(policy-model.mjs)과 CSS 약 +24KB로 예산을 넘겨 올림, 올린 뒤 여유는 약 3KB).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1892 * 1024;
+// 1896KB(v1.137.0, 2026-12-11, 1892KB에서 상향: 사용자 지적 '부서문서함도 내 문서함과 같이, 미흡한 부분도 개선' - 부서문서함 상태·기안자·문서 구분 막대와 결재 목록 찾기(서버 검색 포함)가 약 +1.5KB로 예산을 약 1.4KB 넘었고, 올린 뒤 여유는 약 2.6KB).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1896 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";

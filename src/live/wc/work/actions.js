@@ -83,6 +83,7 @@
   HOME_ACTS.boardMove = (el, v, e) => { boardMove(el.dataset.k); };
   HOME_ACTS.boardMoveTo = (el, v, e) => { closeOverlay(); dropTo(el.dataset.k, v); };
   HOME_ACTS.apTab = (el, v, e) => { S.apTab = v; S.apTabPinned = true; renderMain(); };
+  HOME_ACTS.apQClear = (el, v, e) => { apSearch(''); };
   HOME_ACTS.apStatus = (el, v, e) => { S.apStatus = {...S.apStatus, [S.apTab]: v === 'all' ? '' : v}; renderMain(); };
   HOME_ACTS.apMore = async (el, v, e) => { S.apFail = {...S.apFail, [S.apTab]: false}; await loadApprovalMore(); };
   HOME_ACTS.selDoc = (el, v, e) => { HOME_ACTS.apOpen(el, v, e); };
