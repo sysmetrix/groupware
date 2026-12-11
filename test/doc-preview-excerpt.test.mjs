@@ -33,13 +33,9 @@ test('document search index preserves available newlines while masking secrets',
   const r=c.run('doc',{docContents:'첫 줄\r\npassword: secret\r마지막 줄',docTitle:'제목'},'제목');
   assert.equal(r.text,'첫 줄\npassword: [MASKED]\n마지막 줄');
 });
-test('preview UI identifies excerpts, distinct failures, waiting and explicit retry', () => {
+test('document detail no longer performs an index excerpt lookup', () => {
   const src=read('wc/work/detail-pane.js');
-  const block=src.slice(src.indexOf('    const waiting ='),src.indexOf('    const warn =',src.indexOf('    const waiting =')));
-  const run = new Function('d','kind','S','previewKey','currentKey','R','esc','ddayText','loadPreview','$','renderPane',block+'\nreturn pvBox;');
-  const base={pane:{},sel:{}}; const invoke=pv=>{base.pane.preview={key:'k',data:pv};return run({title:'제목'},'pending',base,()=> 'k','A',{extractAllDeadlines:()=>[]},s=>String(s),()=>'',()=>{},()=>{},()=>{});};
-  assert.match(invoke({found:true,text:'첫 줄\n둘째 줄'}),/평문 색인/); assert.match(invoke({found:true,text:'a\nb'}),/white-space:pre-wrap/);
-  assert.match(invoke({found:false,reason:'error'}),/오류/); assert.match(invoke({found:false,reason:'ambiguous'}),/확실히 구분/); assert.match(invoke({found:false,reason:'incomplete'}),/불완전/); assert.match(invoke({found:false}),/data-act="docPreviewRetry"/);
-  assert.match(run({title:'t'},'distWaiting',base,()=> 'k','A',{},String,()=>'',()=>{throw Error('unexpected lookup');},()=>{},()=>{}),/조회하지 않습니다/);
-  assert.match(handlerSource(),/(?:case 'docPreviewRetry':|HOME_ACTS\.docPreviewRetry = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?)/);
+  const doc=src.slice(src.indexOf('  function docPane('),src.indexOf('  function actsFor('));
+  assert.doesNotMatch(doc,/loadPreview|pvBox|색인 발췌/);
+  assert.doesNotMatch(handlerSource(),/HOME_ACTS\.docPreviewRetry/);
 });

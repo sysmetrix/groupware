@@ -60,9 +60,11 @@
     const list = main().getBoundingClientRect(), box = p.getBoundingClientRect(), shell = $('#wc');
     return list.top >= box.bottom && list.height >= Math.min(140, shell.clientHeight * .2) && getComputedStyle(shell, '::before').content === 'none';
   };
-  check('상세 아래 원래 화면이 어둡게 가려지지 않고 유지됨', pane1?.dataset.mode === 'summary' && viewBelow(pane1) && main().inert && main().clientWidth === mainWidth);
+  check('결재 원본이 바로 열리고 아래 화면이 유지됨', pane1?.dataset.mode === 'workspace' && !!pane1.querySelector('iframe') && viewBelow(pane1) && main().inert && main().clientWidth === mainWidth);
   root.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true, cancelable: true}));
-  check('Esc로 닫으면 배경이 다시 동작', pane1?.hidden && !main().inert);
+  check('Esc로 문서 정보로 돌아옴', !pane1?.hidden && pane1?.dataset.mode === 'summary');
+  root.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true, cancelable: true}));
+  check('다시 Esc를 누르면 배경이 동작', pane1?.hidden && !main().inert);
   await closeAll();
   check('상세를 닫으면 추천 버튼으로 포커스가 돌아옴', root.activeElement?.dataset.act === 'homeNext', root.activeElement?.outerHTML?.slice(0,80));
   const leaveStart = $('.hmx-leave [data-act="quickAtt"][data-t="leave"]');
