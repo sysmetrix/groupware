@@ -110,7 +110,7 @@
     let body = '';
     if (pk.list) {
       const rows = pk.list.map((x, i) => {
-        const note = x.lock ? '기본 캘린더(항상 포함)' : x.birthday ? '생일(표시되지 않을 수 있음)' : x.hidden ? '구글 목록에서 숬김' : '';
+        const note = x.lock ? '기본 캘린더(항상 포함)' : x.birthday ? '생일(표시되지 않을 수 있음)' : x.hidden ? '구글 목록에서 숨김' : '';
         return `<label style="display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer"><input type="checkbox" data-act="gcalPickTog" data-v="${i}"${x.on ? ' checked' : ''}${x.lock ? ' disabled' : ''}><i style="width:12px;height:12px;border-radius:3px;display:inline-block;background:${x.color || '#9aa0a6'}"></i><span>${esc(x.name || x.id)}</span>${note ? `<span class="muted" style="font-size:12px">${esc(note)}</span>` : ''}</label>`;
       }).join('');
       body = `<div class="muted" style="font-size:12px">${esc(pk.forEmail)} 계정의 캘린더 ${pk.list.length}개를 읽었습니다. 이 화면에 표시할 캘린더를 고르세요(최대 12개). 색은 구글 캘린더와 같습니다. <b id="gcalPickCount">${gcalPickCount(pk)}개 선택</b></div>
