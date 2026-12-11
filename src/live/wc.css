@@ -3022,3 +3022,24 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .pol-cl.l3{stroke:var(--hi);}.wc circle.pol-cd.l3{fill:var(--hi)}.wc i.pol-cd.l3{background:var(--hi)}
 .wc .pol-cl.l4{stroke:var(--fg);stroke-dasharray:6 4;}.wc circle.pol-cd.l4{fill:var(--fg)}.wc i.pol-cd.l4{background:var(--fg)}
 .wc .pol-cl.l5{stroke:var(--muted);stroke-dasharray:6 4;}.wc circle.pol-cd.l5{fill:var(--muted)}.wc i.pol-cd.l5{background:var(--muted)}
+
+/* v1.137 넓은 화면: 본문이 1280px에서 멈춰 오른쪽이 비던 것을, 화면 너비(main 안쪽 너비)가 넓을수록 함께 넓어지게 한다.
+   정책 동향은 제한 없이 채우고, 카드들은 열을 늘려 가로로 나란히 놓는다. 좁은 화면은 그대로다. */
+@container (min-width:1400px){
+  .wc main>*{max-width:min(100%,1760px)}
+  .wc .hm,.wc .hm.desk{max-width:min(100%,1840px)}
+  .wc main:has(.pol-modebar)>*{max-width:none}
+}
+.wc .pol-popgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(600px,100%),1fr));gap:12px;align-items:start;margin:12px 0}
+.wc .pol-popgrid>.card2{margin:0;min-width:0}.wc .pol-popgrid>.pol-prog{grid-column:1/-1;margin:0}
+.wc .pol-popbody{display:block}
+@container (min-width:1500px){
+  .wc .pol-popbody{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:start}
+  .wc .pol-popdata .pol-popw{max-height:460px}
+  .wc .pol-kpis{grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+  .wc .pol-grid2{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+}
+@container (min-width:1900px){
+  .wc .pol-grid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+  .wc .pol-pick{padding:16px 20px}
+}
