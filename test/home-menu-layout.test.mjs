@@ -93,7 +93,7 @@ test('메뉴 안 탭: 결재·메일 / 찾기 / 설정 > 구글 연동, 달력 �
   assert.match(v, /subLink\('내 접수 대기', 'goApproval', 'myReceipt'/);
   assert.match(v, /subLink\('메일', 'view', 'mail'/);
   assert.match(handlerSource(), /(?:case 'toggleApprovalNav':|HOME_ACTS\.toggleApprovalNav = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) approvalNavOpen = !approvalNavOpen; renderNav\(\)/);
-  assert.match(v, /if \(v === 'approval'\) \{ S\.apTab = 'pending'; S\.apTabPinned = false;/, '처리 대기 탭부터 연다(v1.50)');
+  assert.match(v, /if \(v === 'approval'\) \{ S\.apTab = 'submitted'; S\.apTabPinned = false;/, '내 상신문서부터 연다(v1.126)');
 });
 
 test('일정·근태·예산 다음 단계: 달력 → 자원 예약, 근태 신청 준비, 증빙 → 지출결의 준비', () => {
