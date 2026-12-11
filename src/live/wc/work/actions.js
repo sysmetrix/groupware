@@ -1,7 +1,7 @@
 // GW 비서 · 결재·메일·문서 영역의 화면 처리기 (R1 4b, 2026-12-05). core/events.js 의 case 에서 옮겼다.
 // core/events.js 의 default 가 data-act 이름으로 HOME_ACTS 를 부른다. 처리기는 (el, v, e) 를 받으며, 예전 case 의 break 는 return 이다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
-  HOME_ACTS.apOpen = (el, v, e) => { e.stopPropagation(); const d = findDoc(el.dataset.kind, el.dataset.id) || (S.apMore[el.dataset.kind] || []).find(x => x.docId === el.dataset.id); if (!d || !leavePane()) return; S.sel = {type: 'doc', kind: el.dataset.kind, docId: d.docId}; S.pane.url = ''; renderMain(); if (openUrl(d.url, {title: d.title, unread: d.unread}) && el.dataset.kind === 'myReceipt') prepareMyReceipt(S.pane.url, d.docId); };
+  HOME_ACTS.apOpen = (el, v, e) => { e.stopPropagation(); const d = findDoc(el.dataset.kind, el.dataset.id) || (S.apMore[el.dataset.kind] || []).find(x => x.docId === el.dataset.id); if (!d || !leavePane()) return; if (!d.url) { toast('문서 원본 주소를 확인하지 못했습니다.'); return; } S.sel = {type: 'doc', kind: el.dataset.kind, docId: d.docId}; S.pane.url = ''; renderMain(); if (openUrl(d.url, {title: d.title}) && el.dataset.kind === 'myReceipt') prepareMyReceipt(S.pane.url, d.docId); };
   HOME_ACTS.mailToDraft = (el, v, e) => { mailToDraft(el.dataset.uid); };
   HOME_ACTS.expBarClear = (el, v, e) => { S.expBar = null; renderPane(); toast('지출 값 복사 막대를 지웠습니다.'); };
   HOME_ACTS.autoFillMail = (el, v, e) => { autoFillMail(v, null, el); };
@@ -28,9 +28,9 @@
   HOME_ACTS.pvFile = async (el, v, e) => { const c = S.mailDet && S.mailDet[el.dataset.uid]; const f = c && c.files[Number(el.dataset.i)]; if (!f || el.disabled) return; const source = {sel: S.sel, url: S.pane.url}; const request = ++attachmentPreviewRequest; const current = () => request === attachmentPreviewRequest && S.sel === source.sel && S.pane.url === source.url; el.disabled = true; try { const u = await GW.mailAttachmentPreview({uid: el.dataset.uid, sn: f.sn, account: c.account}); if (current()) enterAttachmentPreview(u); } catch (err) { if (current()) toast('미리보기를 열지 못했습니다: ' + err.message); } finally { el.disabled = false; } };
   HOME_ACTS.returnAttachmentPreview = (el, v, e) => { returnFromAttachmentPreview(); };
   HOME_ACTS.returnOriginalScreen = (el, v, e) => { returnFromOriginalScreen(); };
+  HOME_ACTS.retryOriginal = () => { if (!S.pane.url || !leavePane()) return; S.pane.mounted = ''; renderPane(); };
   HOME_ACTS.dlFile = (el, v, e) => { downloadMailFile(el.dataset.uid, Number(el.dataset.i), el); };
   HOME_ACTS.dlAll = async (el, v, e) => { const c = S.mailDet[el.dataset.uid]; el.disabled = true; let ok = 0; for (let i = 0; i < c.files.length; i++) { if (await downloadMailFile(el.dataset.uid, i, root.querySelector('[data-act="dlFile"][data-uid="' + CSS.escape(el.dataset.uid) + '"][data-i="' + i + '"]'))) ok++; } el.disabled = false; toast('첨부 ' + ok + '/' + c.files.length + '개를 받았습니다. 브라우저 다운로드 폴더를 확인하세요.'); };
-  HOME_ACTS.docPreviewRetry = (el, v, e) => { if (S.pane.preview) previewCache.delete(S.pane.preview.key); S.pane.preview = null; renderPane(); };
   HOME_ACTS.mailDetailRetry = (el, v, e) => { const m = findMail(el.dataset.box, el.dataset.uid) || (el.dataset.uid ? {uid: el.dataset.uid, box: el.dataset.box || 'INBOX'} : null); if (m) { delete S.mailDet[m.uid]; loadMailDetail(m, !m.seen); renderPane(); } };
   HOME_ACTS.rmMute = (el, v, e) => { openMenu('mute:' + el.dataset.k); };
   HOME_ACTS.rmMine = (el, v, e) => { openMenu('mine:' + el.dataset.k); };
@@ -79,13 +79,13 @@
   };
   HOME_ACTS.goApproval = (el, v, e) => { if (go('approval') && v) { S.apTab = v; S.apTabPinned = true; renderMain(); } };
   HOME_ACTS.selDeadline = (el, v, e) => { if (el.dataset.k && S.a.actions.some(x => x.key === el.dataset.k)) { if (go('today')) selectAction(el.dataset.k); } else { S.search.kw = relatedQ(el.dataset.title); runSearch(['doc', 'mail', 'board', 'file']); } };
-  HOME_ACTS.selAction = (el, v, e) => { const path = e.composedPath(); if (path.some(n => n && (n.tagName === 'INPUT' || n.classList?.contains('task-pick')))) return; selectAction(el.dataset.k); };
+  HOME_ACTS.selAction = (el, v, e) => { const path = e.composedPath(); if (path.some(n => n && (n.tagName === 'INPUT' || n.classList?.contains('task-pick')))) return; selectAction(el.dataset.k, {openDocument: true}); };
   HOME_ACTS.boardMove = (el, v, e) => { boardMove(el.dataset.k); };
   HOME_ACTS.boardMoveTo = (el, v, e) => { closeOverlay(); dropTo(el.dataset.k, v); };
   HOME_ACTS.apTab = (el, v, e) => { S.apTab = v; S.apTabPinned = true; renderMain(); };
   HOME_ACTS.apStatus = (el, v, e) => { S.apStatus = {...S.apStatus, [S.apTab]: v === 'all' ? '' : v}; renderMain(); };
   HOME_ACTS.apMore = async (el, v, e) => { await loadApprovalMore(); };
-  HOME_ACTS.selDoc = (el, v, e) => { if (!leavePane()) return; S.sel = {type: 'doc', kind: el.dataset.kind, docId: el.dataset.id}; S.pane.url = ''; S.pane.extract = null; S.pane.preview = null; renderMain(); renderPane(); };
+  HOME_ACTS.selDoc = (el, v, e) => { HOME_ACTS.apOpen(el, v, e); };
   HOME_ACTS.reloadRouting = async (el, v, e) => { toast('배부·접수 이력을 읽는 중…'); await loadRouting(true); render(); };
   HOME_ACTS.mailFilter = (el, v, e) => { S.mailFilter = v; S.mailFilterAuto = false; renderMain(); };
   HOME_ACTS.selMail = (el, v, e) => { if (!leavePane()) return; S.sel = {type: 'mail', box: el.dataset.box, uid: el.dataset.uid}; S.pane.url = ''; renderMain(); renderPane(); };
@@ -96,7 +96,7 @@
   HOME_ACTS.mineMore = (el, v, e) => { S.search.mineShow = (S.search.mineShow || 8) + 20; renderMain(); };
   HOME_ACTS.doSearch = (el, v, e) => { searchFromInputs(); };
   HOME_ACTS.searchMore = (el, v, e) => { searchMore(el.dataset.t); };
-  HOME_ACTS.selSearch = (el, v, e) => { if (!leavePane()) return; const g = S.search.res && S.search.res.groups[el.dataset.t]; const it = g && g.items.find(x => (x.docId || x.uid || x.id || x.fileId) === el.dataset.id); if (it) { S.sel = {type: 'search', item: it}; S.pane.url = ''; S.pane.extract = null; renderMain(); renderPane(); } };
+  HOME_ACTS.selSearch = (el, v, e) => { if (!leavePane()) return; const g = S.search.res && S.search.res.groups[el.dataset.t]; const it = g && g.items.find(x => (x.docId || x.uid || x.id || x.fileId) === el.dataset.id); if (it) { if (it.type === 'doc' && !it.url) { toast('문서 원본 주소를 확인하지 못했습니다.'); return; } S.sel = {type: 'search', item: it}; S.pane.url = ''; S.pane.extract = null; renderMain(); if (it.type === 'doc') openUrl(it.url, {title: it.title}); else renderPane(); } };
   HOME_ACTS.related = (el, v, e) => { S.search.kw = el.dataset.q; runSearch(['doc', 'board', 'mail', 'file']); };
   HOME_ACTS.paneCaseFlow = (el, v, e) => { loadCaseFlow(el.dataset.q || ''); };
   HOME_ACTS.openUrl = (el, v, e) => { closeOverlay(); openUrl(el.dataset.url, {title: el.dataset.title || el.textContent.trim(), unread: (el.dataset.unread ?? '') === '1', what: el.dataset.what || '문서'}); };
