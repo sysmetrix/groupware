@@ -792,8 +792,18 @@ export function policyReportText(label, narr, at) {
 // 근거 바구니: 보고서에 쓸 자료를 담아 둔다(이 PC에만 저장). 같은 제목·날짜는 한 번만, 최대 POLICY_BASKET_MAX개, 주소는 https 만.
 export const POLICY_BASKET_MAX = 40;
 const polBasketUrl = u => { try { const x = new URL(String(u || '')); return x.protocol === 'https:' ? x.href : ''; } catch { return ''; } };
+// v1.140 근거 바구니 → 근거 노트: 자료마다 '보고서의 어느 자리에 쓸지(g)'와 '이 자료로 말하려는 것(m, 한 줄)'을 붙인다. 제목만 모아 두면 쓸 수 없다는 지적(사용자 2026-12-11)에서.
+//  g 가 비어 있으면 자료 종류(k)로 자리를 정한다: 법령·자치법규·행정규칙·법령해석 → 법적 근거, 법률안·입법예고·청원·연구보고서·정부 발표 → 동향, 지원 서비스 → 지원·사업, 인증프로그램·시설 → 현장·사례, 통계 → 현황.
+export const POLICY_BASKET_SECTIONS = [['law', '법적 근거·제도'], ['trend', '입법·정책 동향'], ['stat', '현황·통계'], ['field', '현장·사례'], ['support', '지원·사업 연계']];
+const POL_BK_AUTO = {'법령': 'law', '자치법규': 'law', '행정규칙': 'law', '법령해석': 'law', '법률안': 'trend', '입법예고': 'trend', '청원': 'trend', '연구보고서': 'trend', '정부 발표': 'trend', '지원 서비스': 'support', '인증프로그램': 'field', '청소년수련시설': 'field', '통계': 'stat', '실태조사': 'stat'};
+export const policyBasketSection = kind => POL_BK_AUTO[String(kind || '').trim()] || 'trend';
+const polBkSecOk = g => POLICY_BASKET_SECTIONS.some(x => x[0] === g);
 export function policyBasketClean(raw) {
-  return (Array.isArray(raw) ? raw : []).map(x => x && typeof x === 'object' ? {t: String(x.t || '').replace(/\s+/g, ' ').trim().slice(0, 160), s: String(x.s || '').trim().slice(0, 60), d: polDate8(x.d), u: polBasketUrl(x.u), k: String(x.k || '').slice(0, 12)} : null).filter(x => x && x.t).slice(0, POLICY_BASKET_MAX);
+  return (Array.isArray(raw) ? raw : []).map(x => {
+    if (!x || typeof x !== 'object') return null;
+    const k = String(x.k || '').slice(0, 12);
+    return {t: String(x.t || '').replace(/\s+/g, ' ').trim().slice(0, 160), s: String(x.s || '').trim().slice(0, 60), d: polDate8(x.d), u: polBasketUrl(x.u), k, x: String(x.x || '').replace(/\s+/g, ' ').trim().slice(0, 100), m: String(x.m || '').replace(/\s+/g, ' ').trim().slice(0, 140), g: polBkSecOk(x.g) ? x.g : policyBasketSection(k)};
+  }).filter(x => x && x.t).slice(0, POLICY_BASKET_MAX);
 }
 export function policyBasketAdd(list, item) {
   const cur = policyBasketClean(list), it = policyBasketClean([item])[0];
@@ -803,11 +813,40 @@ export function policyBasketAdd(list, item) {
   return {list: [...cur, it], added: true, why: ''};
 }
 export const policyBasketRemove = (list, i) => policyBasketClean(list).filter((x, k) => k !== i);
+// 메모(m)·자리(g)만 바꾼다. 모르는 자리는 무시한다.
+export function policyBasketSet(list, i, patch) {
+  const cur = policyBasketClean(list);
+  if (!cur[i] || !patch) return cur;
+  return cur.map((x, k) => (k === i ? {...x, ...(typeof patch.m === 'string' ? {m: patch.m} : {}), ...(polBkSecOk(patch.g) ? {g: patch.g} : {})} : x)).map(x => policyBasketClean([x])[0]);
+}
+const polBkLine = (x, n) => `[${n}] ${x.t}${x.s || x.d ? ` (${[x.s, x.d ? policyDateText(x.d) : ''].filter(Boolean).join(', ')})` : ''}${x.x ? ' · ' + x.x : ''}${x.u ? ' ' + x.u : ''}`;
 export function policyBasketText(list, at) {
   const cur = policyBasketClean(list);
   if (!cur.length) return '';
   const mark = n => (n <= 20 ? String.fromCharCode(0x2460 + n - 1) : `${n}.`);
-  return `[참고 자료]\n${cur.map((x, i) => `${mark(i + 1)} ${x.t}${x.s || x.d ? ` (${[x.s, x.d ? policyDateText(x.d) : ''].filter(Boolean).join(', ')})` : ''}${x.u ? ' ' + x.u : ''}`).join('\n')}${at ? `\n(조회 ${at})` : ''}`;
+  return `[참고 자료]\n${cur.map((x, i) => `${mark(i + 1)} ${x.t}${x.s || x.d ? ` (${[x.s, x.d ? policyDateText(x.d) : ''].filter(Boolean).join(', ')})` : ''}${x.x ? ' · ' + x.x : ''}${x.u ? ' ' + x.u : ''}`).join('\n')}${at ? `\n(조회 ${at})` : ''}`;
+}
+// 보고서 초안(개조식). 받은 숫자로 만든 해석 문장(narr)과 담아 둔 근거(basket, 자리·메모 포함), 직접 쓴 시사점(insight)을 한 문서로 묶는다.
+//  □ 자리 제목 / ○ 문장 [근거 번호] … / 참고 자료 [번호] 제목 (출처, 날짜) · 보충 주소. 복사해서 한글 문서에 붙인다.
+//  해석 문장의 묶음(g)은 law → 입법·정책 동향, local → 현황·통계, support → 지원·사업 연계 로 간다. 근거의 번호는 자리 차례로 매긴다.
+//  반환 {text, secs:[{id,title,lines:[{text,n}]}], refs:[근거], noMemo(메모 없는 근거 수), noInsight(시사점이 비었는지), n(근거 수)}
+export function policyBriefDraft(o) {
+  const label = String((o && o.label) || ''), at = o && o.at ? String(o.at) : '', basket = policyBasketClean(o && o.basket), narr = (o && o.narr) || [], insight = String((o && o.insight) || '').replace(/\r/g, '').split('\n').map(x => x.trim()).filter(Boolean);
+  const NG = {law: 'trend', support: 'support', local: 'stat'}, secs = POLICY_BASKET_SECTIONS.map(([id, title]) => ({id, title, lines: []})), by = Object.fromEntries(secs.map(x => [x.id, x]));
+  for (const n of narr) { const sec = by[NG[n.g]]; if (sec && n.text) sec.lines.push({text: String(n.text), n: 0}); }
+  const refs = [];
+  for (const sec of secs) for (const x of basket) if (x.g === sec.id) { refs.push(x); sec.lines.push({text: x.m || x.t, n: refs.length}); }
+  const out = [`[정책 동향 · ${label}]${at ? ` ${at} 조회 기준` : ''}`];
+  for (const sec of secs) if (sec.lines.length) { out.push(`□ ${sec.title}`); for (const l of sec.lines) out.push(`  ○ ${l.text}${l.n ? ` [${l.n}]` : ''}`); }
+  out.push('□ 시사점·제안');
+  if (insight.length) for (const l of insight) out.push(`  ○ ${l}`); else out.push('  ○ (직접 작성)');
+  if (refs.length) { out.push('참고 자료'); refs.forEach((x, i) => out.push(polBkLine(x, i + 1))); }
+  return {text: out.join('\n'), secs: secs.filter(x => x.lines.length), refs, noMemo: refs.filter(x => !x.m).length, noInsight: !insight.length, n: refs.length};
+}
+// 인증프로그램처럼 공공데이터에 상세 주소가 없는 자료를 확인할 수 있게, 이름과 기관으로 검색하는 바로가기(네이버 검색, 키 없이 열림).
+export function policySearchUrl(...words) {
+  const q = words.map(w => String(w || '').replace(/[<>"'`&]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ').slice(0, 120);
+  return q ? 'https://search.naver.com/search.naver?query=' + encodeURIComponent(q) : '';
 }
 
 // ---------- v1.119 시설 링크: 홈페이지·지도·전화 ----------

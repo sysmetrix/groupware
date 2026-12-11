@@ -241,7 +241,7 @@ export const URL_ATTR_OK = {
   'policy/modes.js': [/^esc\(x\.url\)$/, /^esc\(x\.u\)$/],
   'policy/dash.js': [/^esc\(r\.url\)$/, /^esc\(x\.url\)$/], // r.url 은 입법예고 줄(파서가 허용 호스트만 남긴 주소), x.url 은 R.policyNewItems 가 만든 값(법률안·청원·보고서·정부 발표의 같은 파서 주소)
   'policy/board.js': [/^esc\(x\.url\)$/], // x.url 은 R.policyBoard·R.policyAllFeed 가 만든 값(법률안·법령은 고정 https 주소, 나머지는 파서가 허용 호스트만 남긴 주소)
-  'policy/youth.js': [/^esc\(home\)$/, /^esc\(map\)$/, /^esc\(r\.url\)$/], // home 은 R.policySafeUrl(http·https 만), map 은 R.policyMapUrl(카카오맵 고정 주소 + encodeURIComponent) // x.url 은 R.policyNewItems(법률안은 R.policyBillUrl, 나머지는 파서가 https 호스트만 남긴 주소), x.u 는 R.policyBasketClean 이 https 만 남긴 주소 // href 는 R.policyBillUrl 만 만든다(https://likms.assembly.go.kr 고정 주소 + encodeURIComponent)
+  'policy/youth.js': [/^esc\(home\)$/, /^esc\(map\)$/, /^esc\(r\.url\)$/, /^esc\(srch2?\)$/], // srch 는 R.policySearchUrl(네이버 검색 고정 주소 + encodeURIComponent) // home 은 R.policySafeUrl(http·https 만), map 은 R.policyMapUrl(카카오맵 고정 주소 + encodeURIComponent) // x.url 은 R.policyNewItems(법률안은 R.policyBillUrl, 나머지는 파서가 https 호스트만 남긴 주소), x.u 는 R.policyBasketClean 이 https 만 남긴 주소 // href 는 R.policyBillUrl 만 만든다(https://likms.assembly.go.kr 고정 주소 + encodeURIComponent)
   'outlook/outlook.js': [/^esc\(r\.link\)$/], // r.link 는 R.outlookNewsParse 가 https:// 로 시작하는 것만 남긴다(뉴스 기사 주소)
   'policy/policy.js': [/^esc\(href\)$/, /^esc\(r\.url\)$/], // r.url 은 R.policySurveyParse 의 고정 https://www.nypi.re.kr 주소만. href 는 R.policyBillUrl·R.policyLawUrl 만 만든다(https://likms.assembly.go.kr·https://www.law.go.kr 고정 주소 + encodeURIComponent)
 };

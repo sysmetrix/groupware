@@ -106,6 +106,17 @@
     return {ok: true, map: R.policyVoteMap(rows)};
   }
   // v1.117 청소년 활동 인증프로그램 목록(성평등가족부 인증): 부천시 또는 경기도 최근 등록 400개. 재단이 운영하는 시설(청소년 시설 탭 기준)이 연 프로그램에는 '재단 운영'.
+  // v1.140 인증 프로그램 상세: 공공데이터에 상세 주소가 없어서 제목을 눌러도 확인할 수 없던 것을, 받은 항목을 모두 펼치고 같은 기관의 시설 정보·다른 프로그램·검색 바로가기를 붙인다.
+  function polCertDetail(r, all) {
+    const p = policyState(), kv = (k, v) => (v ? `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>` : '');
+    const f = p.cache.facility, fac = f && f.rows ? R.policyFacilityView(f.rows, f.act, 'gyeonggi').find(x => x.name === r.org) : null;
+    const others = (all || []).filter(x => x.org === r.org && x.id !== r.id), srch = R.policySearchUrl(r.name, r.org), srch2 = R.policySearchUrl(r.org);
+    const home = fac ? R.policySafeUrl(fac.url) : '', map = fac ? R.policyMapUrl(fac.name, fac.lat, fac.lon, fac.addr) : '';
+    const ol = others.length ? `<div><dt>같은 기관의 다른 인증 프로그램</dt><dd><ul class="pol-fl">${others.slice(0, 5).map(x => `<li>${esc(x.name)}<span class="muted">${esc(' · ' + [R.policyCertPrice(x.price), x.target].filter(Boolean).join(' · '))}</span></li>`).join('')}</ul>${others.length > 5 ? `<span class="muted">${esc(polNum(others.length - 5))}개 더</span>` : ''}</dd></div>` : '';
+    const pin = typeof polPin === 'function' ? polPin('인증프로그램', '성평등가족부', r.name + '(' + r.org + ')', r.date, '', [R.policyCertPrice(r.price), r.target].filter(Boolean).join(' · ')) : '';
+    return `<div class="pol-fdet" role="region" aria-label="${esc(r.name + ' 상세')}"><dl>${kv('프로그램', r.name)}${kv('운영 기관', r.org)}${r.ours ? kv('재단', '재단 운영 시설의 프로그램입니다') : ''}${kv('참가비', R.policyCertPrice(r.price))}${kv('참가 대상', r.target)}${kv('인증 번호', r.id)}${kv('인증 등록일', r.date ? R.policyDateText(r.date) : '')}${fac ? kv('기관 주소', fac.addr) + kv('기관 전화', R.policyTelText(fac.tel)) + kv('운영시간', fac.hours) + kv('휴관', fac.hol) : ''}${ol}</dl><p class="muted pol-note">공공데이터(성평등가족부)가 주는 항목은 여기까지입니다. 프로그램 내용과 신청은 아래 [이름으로 검색]이나 기관 홈페이지에서 확인하세요.</p><div class="acts"><a class="btn sm primary" href="${esc(srch)}" target="_blank" rel="noopener noreferrer">이름으로 검색${ic('ext')}</a><a class="btn sm" href="${esc(srch2)}" target="_blank" rel="noopener noreferrer">기관 검색${ic('ext')}</a>${home ? `<a class="btn sm" href="${esc(home)}" target="_blank" rel="noopener noreferrer">기관 홈페이지${ic('ext')}</a>` : ''}${map ? `<a class="btn sm" href="${esc(map)}" target="_blank" rel="noopener noreferrer">지도${ic('ext')}</a>` : ''}${pin}<button type="button" class="btn sm ghost" data-act="polCertOpen" data-v="${esc(r.id)}">접기</button></div></div>`;
+  }
+  HOME_ACTS.polCertOpen = (el, v) => { const p = policyState(); p.cx = p.cx === v ? '' : String(v || ''); polListPaint(); };
   function polCertList() {
     const p = policyState(), keys = polKeys(), c = p.cache.cert, err = p.err.cert, demo = !!window.BWYFGW_DEMO;
     const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts" style="justify-content:center">${button}</div>`}</div>`;
@@ -116,7 +127,10 @@
     if (all.length && !rows.length) return polNoMatch();
     if (!rows.length) return empty('해당하는 프로그램이 없습니다', '이 지역의 인증프로그램 자료가 없습니다.');
     const shown = rows.slice(0, p.more);
-    const li = shown.map(r => `<li class="pol-li"><div class="pol-row"><span class="pol-d">${esc(R.policyDateText(r.date))}</span><span class="pol-t">${r.ours ? '<span class="bdg check">재단 운영</span> ' : ''}${esc(r.name)}</span><span class="pol-sub">${esc([r.org, R.policyCertPrice(r.price), r.target].filter(Boolean).join(' · '))}</span></div>${typeof polPin === 'function' ? polPin('인증프로그램', '성평등가족부', r.name + '(' + r.org + ')', r.date, '') : ''}</li>`).join('');
+    const li = shown.map(r => {
+      const open = p.cx === r.id, srch = R.policySearchUrl(r.name, r.org), extra = [R.policyCertPrice(r.price), r.target].filter(Boolean).join(' · ');
+      return `<li class="pol-li pol-fli ${open ? 'open' : ''}"><div class="pol-row pol-frow"><span class="pol-d">${esc(R.policyDateText(r.date))}</span><span class="pol-t">${r.ours ? '<span class="bdg check">재단 운영</span> ' : ''}<button type="button" class="pol-nm-btn" data-act="polCertOpen" data-v="${esc(r.id)}" aria-expanded="${open}" title="눌러서 내용 보기">${esc(r.name)}</button></span><span class="pol-sub">${esc([r.org, extra].filter(Boolean).join(' · '))}</span><span class="pol-fa"><a class="btn sm ghost" href="${esc(srch)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.name + ' 검색(새 창)')}">검색${ic('ext')}</a><button type="button" class="btn sm ghost" data-act="polCertOpen" data-v="${esc(r.id)}" aria-expanded="${open}">${open ? '접기' : '상세'}</button>${typeof polPin === 'function' ? polPin('인증프로그램', '성평등가족부', r.name + '(' + r.org + ')', r.date, '', extra) : ''}</span></div>${open ? polCertDetail(r, all) : ''}</li>`;
+    }).join('');
     const warn = (c.notes || []).map(n => `<span class="pol-warn">${esc(n)}</span> `).join('');
     return `<p class="muted pol-note">${esc(wide ? '경기도 최근 등록 인증프로그램(' + polNum(c.total.gyeonggi) + '개 중 최근 ' + polNum(c.gyeonggi.length) + '개)' : '부천시 청소년 활동 인증프로그램 ' + polNum(c.total.bucheon) + '개')} · 성평등가족부 · 날짜는 인증 등록일. ${warn}${polFiltered('cert') ? `${esc(polNum(rows.length))}개 표시(전체 ${esc(polNum(all.length))}개). ` : ''}${esc(polAt(c.at))} 기준.</p><ul class="pol-list">${li}</ul>${rows.length > shown.length ? `<div class="acts"><button class="btn sm ghost" data-act="polMore">더 보기 (${polNum(rows.length - shown.length)}개 남음)</button></div>` : ''}`;
   }

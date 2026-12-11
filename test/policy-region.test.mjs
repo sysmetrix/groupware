@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {POLICY_POP_REGIONS, POLICY_POP_AREAS, POLICY_POP_GG, POLICY_POP_DEFAULT, policyPopRegion, policyPopRegionNorm, policyPopSameArea, policyPopCmpNorm, policyPopRangeNorm, policyPopRangeLabel, policyPopAges, policyPopAgesPack, policyPopAgesUnpack, policyPopRangeSum, policyPopBands, policyPopCities, policyPopGBuild, policyPopGOk, policyPopGMonths, policyPopGAges, policyPopDongTable, policyPopCityTable, policyPopCompare, policyPopSeries, policyPopTable, POLICY_POP_GROUPS, POLICY_TOPICS, POLICY_TOPICS_MORE, policyPopProfile, policyPopCustomGroup, policyPopGroupSum, policyPopGroupIsLegacy, policyPopFem} from '../src/live/policy-model.mjs';
+import {POLICY_POP_REGIONS, POLICY_POP_AREAS, POLICY_POP_GG, POLICY_POP_DEFAULT, policyPopRegion, policyPopRegionNorm, policyPopSameArea, policyPopCmpNorm, policyPopRangeNorm, policyPopRangeLabel, policyPopAges, policyPopAgesPack, policyPopAgesUnpack, policyPopRangeSum, policyPopBands, policyPopCities, policyPopGBuild, policyPopGOk, policyPopGMonths, policyPopGAges, policyPopDongTable, policyPopCityTable, policyPopCompare, policyPopSeries, policyPopTable, POLICY_POP_GROUPS, POLICY_TOPICS, POLICY_TOPICS_MORE, policyPopProfile, policyPopCustomGroup, policyPopGroupSum, policyPopGroupIsLegacy, policyPopFem, policyBasketClean, policyBasketAdd, policyBasketSet, policyBasketSection, POLICY_BASKET_SECTIONS, policyBriefDraft, policySearchUrl} from '../src/live/policy-model.mjs';
 
 // 아래 행정동 자료는 모두 지어낸 것이다. 열 이름은 행안부 자료 명세(시도명·시군구명·읍면동명·N세남자·N세여자·110세이상 여자)와 같다.
 const row = (code, sg, dong, ym, per = {}) => { const r = {행정기관코드: code, 기준연월: ym, 시도명: '경기도', 시군구명: sg, 읍면동명: dong, 계: 0}; let sum = 0; for (let a = 0; a <= 109; a++) { const n = per[a] ?? 1; r[a + '세남자'] = n; r[a + '세여자'] = n; sum += 2 * n; } r['110세이상 남자'] = 0; r['110세이상 여자'] = 1; sum += 1; r.계 = sum; return r; };
@@ -158,4 +158,47 @@ test('경기도 자료에서 대상별 무리의 달별 값·동 표·시·군 �
   const ct = policyPopCityTable(g, POLICY_POP_GROUPS.women, 'pct'); assert.equal(ct[0].name, '부천시'); assert.ok(ct[0].pct > 60); assert.ok(Math.abs(ct[0].ratio - 5 / 7 * 100) < 0.5);
   assert.equal(policyPopCityTable(g, POLICY_POP_GROUPS.women, 'r')[0].name, '부천시');
   assert.deepEqual(policyPopGAges(g, '부천시', 'f').slice(0, 2), [10, 10]); assert.deepEqual(policyPopGAges(g, '부천시', 'm').slice(0, 2), [4, 4]);
+});
+
+// ---------- v1.140 근거 노트와 보고서 초안 ----------
+test('근거 자리: 종류로 자동 분류하고, 메모·자리는 바꿀 수 있으며 모르는 자리는 무시한다', () => {
+  assert.deepEqual(POLICY_BASKET_SECTIONS.map(x => x[0]), ['law', 'trend', 'stat', 'field', 'support']);
+  assert.deepEqual(['법령', '자치법규', '법률안', '입법예고', '정부 발표', '지원 서비스', '인증프로그램', '청소년수련시설', '모르는'].map(policyBasketSection), ['law', 'law', 'trend', 'trend', 'trend', 'support', 'field', 'field', 'trend']);
+  const a = policyBasketAdd([], {t: '예시 인증', s: '성평등가족부', k: '인증프로그램', x: '무료 · 초(15명)'});
+  assert.equal(a.added, true); assert.deepEqual([a.list[0].g, a.list[0].m, a.list[0].x], ['field', '', '무료 · 초(15명)']);
+  const b = policyBasketSet(a.list, 0, {m: '  현장 사례  로 쓴다 ', g: 'zzz'});
+  assert.deepEqual([b[0].m, b[0].g], ['현장 사례 로 쓴다', 'field']); // 모르는 자리는 무시, 메모는 공백 정리
+  assert.equal(policyBasketSet(b, 0, {g: 'law'})[0].g, 'law'); assert.equal(policyBasketSet(b, 5, {m: 'x'}).length, 1); assert.equal(policyBasketSet(b, 0, {m: 'a'.repeat(300)})[0].m.length, 140);
+  // 옛 저장본(m·g 없음)도 읽는다
+  assert.equal(policyBasketClean([{t: '옛 자료', k: '법령'}])[0].g, 'law');
+  assert.equal(policyBasketAdd(a.list, {t: '예시 인증'}).added, false); // 제목·날짜가 같으면 중복으로 보고 막는다
+});
+
+test('보고서 초안: 자리별 개조식, 근거 번호가 자리 차례로 붙고 참고 자료와 맞으며, 시사점은 사람이 쓴다', () => {
+  let bk = [];
+  for (const it of [{t: '청소년기본법', s: '법제처', d: '20260101', u: 'https://law.example/a', k: '법령'}, {t: '청소년참여 법안', s: '열린국회정보', d: '20261105', k: '법률안'}, {t: '예시 인증', s: '성평등가족부', k: '인증프로그램', x: '무료'}]) bk = policyBasketAdd(bk, it).list;
+  bk = policyBasketSet(bk, 0, {m: '청소년 활동의 법적 근거'});
+  const narr = [{g: 'law', text: '법률안이 늘었습니다.'}, {g: 'local', text: '인구가 줄었습니다.'}, {g: 'support', text: '지원 서비스가 3건입니다.'}];
+  const d = policyBriefDraft({label: '청소년', at: '12/11 09:00', narr, basket: bk, insight: '  첫째 제안 \n\n둘째 제안'});
+  assert.equal(d.n, 3); assert.equal(d.noMemo, 2); assert.equal(d.noInsight, false);
+  const L = d.text.split('\n');
+  assert.equal(L[0], '[정책 동향 · 청소년] 12/11 09:00 조회 기준');
+  const at = s => L.findIndex(x => x === s);
+  assert.ok(at('□ 법적 근거·제도') < at('□ 입법·정책 동향') && at('□ 입법·정책 동향') < at('□ 현황·통계') && at('□ 현황·통계') < at('□ 현장·사례') && at('□ 현장·사례') < at('□ 지원·사업 연계') && at('□ 지원·사업 연계') < at('□ 시사점·제안') && at('□ 시사점·제안') < at('참고 자료'));
+  assert.equal(L[at('□ 법적 근거·제도') + 1], '  ○ 청소년 활동의 법적 근거 [1]'); // 메모가 문장
+  assert.deepEqual(L.slice(at('□ 입법·정책 동향') + 1, at('□ 현황·통계')), ['  ○ 법률안이 늘었습니다.', '  ○ 청소년참여 법안 [2]']); // 메모 없으면 제목, 해석 문장 뒤에 근거
+  assert.deepEqual(L.slice(at('□ 시사점·제안') + 1, at('참고 자료')), ['  ○ 첫째 제안', '  ○ 둘째 제안']);
+  assert.deepEqual(L.slice(at('참고 자료') + 1), ['[1] 청소년기본법 (법제처, 2026-01-01) https://law.example/a', '[2] 청소년참여 법안 (열린국회정보, 2026-11-05)', '[3] 예시 인증 (성평등가족부) · 무료']);
+  // 시사점이 없으면 직접 작성 안내를 남기고, 근거가 없으면 참고 자료 부분이 없다
+  const e = policyBriefDraft({label: 'AI·AX', narr: [], basket: [], insight: ''});
+  assert.equal(e.noInsight, true); assert.match(e.text, /○ \(직접 작성\)/); assert.doesNotMatch(e.text, /참고 자료/); assert.equal(e.n, 0);
+  // 자리를 바꾸면 번호도 그 차례로 다시 매겨진다
+  const moved = policyBriefDraft({label: 'x', narr: [], basket: policyBasketSet(bk, 2, {g: 'law'}), insight: 'a'});
+  assert.match(moved.text, /□ 법적 근거·제도\n  ○ 청소년 활동의 법적 근거 \[1\]\n  ○ 예시 인증 \[2\]/);
+});
+
+test('이름으로 검색 바로가기: 공공데이터에 상세 주소가 없는 자료용(고정 주소·인코딩·위험 글자 제거·빈 값은 빈 주소)', () => {
+  assert.equal(policySearchUrl('예시 업사이클링 체험', '예시청소년센터'), 'https://search.naver.com/search.naver?query=' + encodeURIComponent('예시 업사이클링 체험 예시청소년센터'));
+  assert.equal(policySearchUrl('a<b>"c', "d'e&f"), 'https://search.naver.com/search.naver?query=' + encodeURIComponent('a b c d e f'));
+  assert.equal(policySearchUrl('', null), ''); assert.equal(decodeURIComponent(policySearchUrl('가'.repeat(300)).split('query=')[1]).length, 120);
 });
