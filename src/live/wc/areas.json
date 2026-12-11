@@ -319,6 +319,7 @@
         "policyHomeKick",
         "policyHomeTopic",
         "polFilterInput",
+        "polCustomInput",
         "policyNavCount"
       ]
     },
