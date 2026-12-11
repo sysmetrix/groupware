@@ -181,7 +181,20 @@ export function expandPlanned(apps = [], {fromYmd, toYmd, todayYmd, meCd = '', i
   const toDay = s => Math.floor(Date.parse(fmtYmd(s) + 'T00:00:00Z') / 86400000);
   const ymdOf = n => new Date(n * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
   const seen = new Set();
-  for (const a of Array.isArray(apps) ? apps : []) {
+  // 승인된 취소(음수 근태량)는 같은 직원·종류·기간·시간의 원 신청과 1:1로 상쇄한다.
+  // 정확한 대응이 여러 건이면 임의로 삭제하지 않는다. 취소 신청 자체는 자리 비움이 아니다.
+  const input = (Array.isArray(apps) ? apps : []).filter(Boolean);
+  const negative = a => Number(a.appTm) < 0 || Number(a.appDy) < 0;
+  const identity = a => [a.empCd, a.atNm, a.startDt, a.endDt || a.startDt, a.startTm, a.endTm].map(x => String(x || ''));
+  const cancelled = new Set();
+  for (const a of input.filter(x => negative(x) && String(x.approState) === '1')) {
+    const key = identity(a);
+    if (key.some(x => !x)) continue;
+    const matches = input.filter(x => !negative(x) && !cancelled.has(x) && String(x.approState) === '1' && identity(x).every((v, i) => v === key[i]) && Number(x.appTm) === -Number(a.appTm) && Number(x.appDy) === -Number(a.appDy));
+    if (matches.length === 1) cancelled.add(matches[0]);
+  }
+  for (const a of input) {
+    if (negative(a) || cancelled.has(a)) continue;
     if (!a) continue;
     const s = String(a.startDt || a.atDt || ''), e = String(a.endDt || a.startDt || a.atDt || '');
     if (!/^\d{8}$/.test(s) || !/^\d{8}$/.test(e)) continue;
