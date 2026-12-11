@@ -88,6 +88,7 @@
     else if (t.id === 'qfilter') { S.filter.q = t.value; if (!e.isComposing) refreshQueue(); }
     else if (t.id === 'dfIn') { dfState().filter.q = t.value; if (!e.isComposing) dfRefreshList(); }
     else if (t.id === 'polQ' && typeof polFilterInput === 'function') polFilterInput(t, !!e.isComposing);
+    else if (t.id === 'polCustom' && typeof polCustomInput === 'function') polCustomInput(t);
     else if (t.id === 'bq') { S.budget.q = t.value; }
     else if (t.id === 'bAllFilter' && typeof bmFilterRows === 'function') { if (!e.isComposing) bmFilterRows(t.value); else BM.q = t.value; }
     else if (t.id === 'cduQ' && typeof cduInput === 'function') cduInput(t, !!e.isComposing);
@@ -136,7 +137,6 @@
   root.addEventListener('keydown', e => {
     const t = e.composedPath()[0];
     if (e.isComposing) return;
-    if (e.key === 'Enter' && t.id === 'polCustom' && typeof HOME_ACTS.polCustomApply === 'function') { e.preventDefault(); HOME_ACTS.polCustomApply(t, '', e); return; }
     if (e.key === 'Enter' && t.id === 'peopleQuery') { e.preventDefault(); PEOPLE.query = t.value; peopleSearch(); return; }
     if (e.key === 'Enter' && t.id === 'bq') { e.preventDefault(); S.budget.q = t.value; budgetQuery(); return; }
     if (e.key === 'Enter' && t.id === 'ledgerQuery') { e.preventDefault(); S.budget.ledgerQuery = t.value; S.budget.ledgerPage = 1; renderMain(); return; }

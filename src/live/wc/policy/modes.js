@@ -32,7 +32,7 @@
   }
 
   // ---------- v1.118 모드 ----------
-  const POL_MODE_HINT = {brief: '숫자·그림으로 한눈에 보는 대시보드', trend: '주제 비교·달별 흐름·처리 현황·인구 표 등 자세한 추이', library: '모든 자료를 한 목록 또는 종류별로 찾기·정렬', local: '부천시·재단 현황 보기', report: '보고서에 쓸 문단과 근거 만들기'};
+  const POL_MODE_HINT = {brief: '숫자·그림으로 한눈에 보는 대시보드', trend: '주제 비교·달별 흐름·처리 현황 등 자세한 추이', library: '모든 자료를 한 목록 또는 종류별로 찾기·정렬', pop: '부천시 인구(월별·연도별·행정동별). 주제와 상관없는 한 곳', local: '부천시 시설·인증 프로그램·지원 서비스·자치법규', report: '보고서에 쓸 문단과 근거 만들기'};
   const POL_WHY = {
     matrix: '주제마다 22대 국회 법률안의 월별 발의 건수를 같은 기준으로 비교합니다. 최근 3개월 월평균이 앞선 9개월의 1.5배 이상이고 5건 이상이면 늘어남, 앞선 9개월 월 2건 이상에서 2/3 이하로 줄면 줄어듦입니다. 법안 이름에 주제 낱말이 든 것만 세므로 내용상 관련 있는 법안이 빠질 수 있습니다.',
     bills: '막대를 누르면 그 달에 발의된 법률안만 자료실에서 봅니다. 이번 달은 아직 끝나지 않아 옅게 칠했고 늘어남 판단에서도 뺍니다.',
@@ -74,12 +74,13 @@
   // 주제 고르기: 칩이 눌러서 고르는 것임이 보이도록 '주제 선택' 제목과 고른 주제(✓ + 진한 바탕)를 함께 보인다. 대상·분야·직접 입력 세 줄.
   function polPickHtml(p, topic) {
     const chip = t => { const on = p.topic === t.id; return `<button type="button" class="chip pol-chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="polTopic" data-v="${esc(t.id)}" title="${esc('찾는 낱말: ' + t.words.join(', '))}">${on ? ic('check') : ''}${esc(t.label)}</button>`; };
-    const lastG = R.POLICY_TOPIC_GROUPS.length - 1;
-    const on = p.topic === 'custom', cust = p.custom;
-    const cbtn = `<button type="button" class="chip pol-chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="${cust && !on ? 'polTopic' : 'polCustomOpen'}" data-v="custom" title="${esc(cust ? '찾는 낱말: ' + cust.words.join(', ') : '원하는 낱말을 직접 넣어 찾습니다')}">${on ? ic('check') : cust ? '' : ic('plus')}${cust ? esc(cust.label) : '직접 입력'}</button>${cust ? '<button type="button" class="btn sm ghost" data-act="polCustomOpen">바꾸기</button>' : ''}`;
-    const form = p.customOpen ? `<div class="pol-custom"><input id="polCustom" class="inp grow" maxlength="60" placeholder="낱말을 띄어 쓰면 함께 찾습니다 (최대 3개, 예: 디지털 성범죄)" value="${esc(cust ? cust.words.join(' ') : '')}" aria-label="직접 입력할 주제"><button class="btn sm primary" data-act="polCustomApply">찾기</button><button class="btn sm ghost" data-act="polCustomClose">닫기</button></div>` : '';
-    const groups = R.POLICY_TOPIC_GROUPS.map(([name, ids], gi) => `<div class="pol-pg"><span class="pol-pgl">${esc(name)}</span><div class="pol-chips">${ids.map(id => R.policyTopic(id, null)).filter(Boolean).map(chip).join('')}${gi === lastG ? `<span class="pol-sep" aria-hidden="true"></span>${cbtn}` : ''}</div></div>`).join('');
-    return `<div class="pol-pick" role="group" aria-label="주제 선택"><div class="pol-pick-h"><b>주제 선택</b><span class="muted">누르면 아래 자료가 모두 그 주제로 바뀝니다</span><span class="pol-now">${ic('check')}선택됨 <b>${esc(topic.label)}</b></span></div>${groups}${form}</div>`;
+    const lastG = R.POLICY_TOPIC_GROUPS.length - 1, on = p.topic === 'custom', cust = p.custom;
+    // 직접 입력칸: 늘 보이고, 비어 있으면 안내 글자(placeholder)가 보인다. 쓰던 글자는 화면이 다시 그려져도 남는다(customDraft).
+    const val = typeof p.customDraft === 'string' ? p.customDraft : (cust ? cust.words.join(' ') : '');
+    const cchip = cust ? `<button type="button" class="chip pol-chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="polTopic" data-v="custom" title="${esc('찾는 낱말: ' + cust.words.join(', '))}">${on ? ic('check') : ''}${esc(cust.label)}</button>` : '';
+    const cin = `<div class="pol-cin ${on ? 'on' : ''}"><input id="polCustom" class="inp" type="text" maxlength="60" autocomplete="off" placeholder="직접 입력 (예: 디지털 성범죄)" value="${esc(val)}" aria-label="직접 입력할 주제. 낱말을 띄어 쓰면 함께 찾습니다(최대 3개). Enter로 찾습니다."><button type="button" class="btn sm primary" data-act="polCustomApply">찾기</button></div>`;
+    const groups = R.POLICY_TOPIC_GROUPS.map(([name, ids], gi) => `<div class="pol-pg"><span class="pol-pgl">${esc(name)}</span><div class="pol-chips">${ids.map(id => R.policyTopic(id, null)).filter(Boolean).map(chip).join('')}${gi === lastG ? `<span class="pol-sep" aria-hidden="true"></span>${cchip}${cin}` : ''}</div></div>`).join('');
+    return `<div class="pol-pick" role="group" aria-label="주제 선택"><div class="pol-pick-h"><b>주제 선택</b><span class="muted">누르면 아래 자료가 모두 그 주제로 바뀝니다. 없는 주제는 분야 줄 끝에서 직접 입력하세요(낱말을 띄어 쓰면 함께 찾습니다)</span><span class="pol-now">${ic('check')}선택됨 <b>${esc(topic.label)}</b></span></div>${groups}</div>`;
   }
   // 받는 중 표시줄(자료가 이미 있을 때 머리줄 아래에 얇게). 대시보드에서 자료가 아직 없으면 아래 큰 화면이 대신한다.
   function polProgBanner(c) {
@@ -130,7 +131,19 @@
   }
   function polTrendMode(c) {
     const left = [c.bill && c.bill.full ? polTrendChart(c.topic, c.bill) + polWhy('bills') : polTotalsChart()].join(''), right = [c.bill && c.bill.full ? polStatusCard(c.topic, c.bill) + polWhy('status') : '', polWeeklyCard(c), polNoticeCard(c)].join('');
-    return `${polMatrixCard(c)}<div class="pol-grid"><div class="pol-col">${left}</div>${right.trim() ? `<div class="pol-col">${right}</div>` : ''}</div>${c.pop && typeof polPopCard === 'function' ? `<div id="pol-s-pop">${polPopCard(c.topic, c.pop)}${polWhy('pop')}</div>` : ''}`;
+    return `${polMatrixCard(c)}<div class="pol-grid"><div class="pol-col">${left}</div>${right.trim() ? `<div class="pol-col">${right}</div>` : ''}</div>`;
+  }
+  // ---- 모드: 부천시 인구 (v1.127) ----
+  // 인구는 주제와 상관없는 부천시 자료라 한 곳에만 둔다(예전에는 대시보드·추이·재단·지역에 되풀이해 나왔다). 나이 무리만 고른다(기본: 청소년 주제는 청소년, 청년 주제는 청년, 그 밖은 전체).
+  function polPopMode(c) {
+    const p = c.p, pErr = p.err.pop;
+    const card = c.pop && typeof polPopCard === 'function' ? polPopCard(c.topic, c.pop) : '';
+    const pn = c.narr.find(n => n.id === 'pop');
+    const read = pn && card ? `<div class="card2"><div class="ct"><span>이렇게 읽습니다</span></div><ul class="pol-narr"><li class="${esc(pn.tone)}"><span class="pol-nd" aria-hidden="true"></span><span class="pol-nt">${esc(pn.text)}</span></li></ul></div>` : '';
+    if (card) return `${read}<div id="pol-s-pop">${card}${polWhy('pop')}</div><p class="muted pol-note">인구는 주제와 상관없이 부천시 전체 자료입니다. 위의 나이 무리(청소년·청년·전체)만 바꿔 보면 됩니다.</p>`;
+    if (c.noKey) return `<div class="empty pol-empty"><b>부천시 인구는 공공데이터 연결 뒤에 볼 수 있습니다</b>행정안전부 주민등록 인구(행정동별 1세 단위)를 받습니다.<div class="acts"><button class="btn primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button></div></div>`;
+    if (p.busy && !pErr) return `<div class="empty pol-empty"><span class="spin"></span> <b>부천시 인구를 받는 중입니다</b>행정동별 1세 단위 자료라 처음에는 시간이 걸립니다.</div>`;
+    return `<div class="empty pol-empty"><b>${pErr ? '부천시 인구를 받지 못했습니다' : '아직 받은 인구 자료가 없습니다'}</b>${esc(pErr || '새로 받아 보세요.')}<div class="acts"><button class="btn primary" data-act="polRefresh">다시 받기</button></div></div>`;
   }
   // ---- 모드 3: 재단·지역 ----
   function polLocalMode(c) {
@@ -138,16 +151,15 @@
     const bench = p.cache['benefit:' + k], bRows = bench && bench.rows ? R.policyFeedSort('benefit', bench.rows, t8) : null, ordB = p.cache['ordin:bucheon:' + k];
     const fview = c.fview, ours = fview ? fview.filter(r => r.ours) : [];
     const cards = [
-      c.pc ? polStat(`부천시 ${c.age[1]}`, polNum(c.pc.b) + '명', `${polYmText(c.pc.from)} 대비 ${c.pc.diff >= 0 ? '+' : ''}${polNum(c.pc.diff)}명 · ${polYmText(c.pc.to)} 기준`) : polStat('부천시 인구', '–', noKey ? '데이터를 연결하면 보입니다' : '받는 중', 'busy'),
       fview ? polStat('청소년수련시설', polNum(fview.length) + '곳', `재단 운영 ${ours.length}곳${c.fac && c.fac.grade ? ' · 안전 종합평가 ' + c.fac.grade : ''}`) : polStat('청소년수련시설', '–', noKey ? '데이터를 연결하면 보입니다' : '받는 중', 'busy'),
       c.cert || (p.cache.cert && p.cache.cert.bucheon) ? polStat('인증 프로그램', polNum(p.cache.cert.bucheon.length) + '개', '부천시 · 성평등가족부 인증') : polStat('인증 프로그램', '–', noKey ? '데이터를 연결하면 보입니다' : '받는 중', 'busy'),
       bRows ? polStat('관련 지원 서비스', polNum(bRows.filter(r => r.rank === 0).length) + '건', `부천시 서비스 · 경기도 ${bRows.filter(r => r.rank === 1).length}건 · 중앙 ${bRows.filter(r => r.rank === 2).length}건`) : polStat('관련 지원 서비스', '–', noKey ? '데이터를 연결하면 보입니다' : '받는 중', 'busy'),
       ordB ? polStat('부천시 자치법규', polNum(ordB.rows.length) + '건', `최근 1년 제·개정 ${R.policyRecentCount(ordB.rows, t8, 365)}건`) : polStat('부천시 자치법규', '–', noKey ? '데이터를 연결하면 보입니다' : '받는 중', 'busy'),
     ].join('');
     const facTbl = fview && fview.length ? `<div class="card2"><div class="ct"><span>부천시 청소년수련시설</span><span class="muted">성평등가족부 · 안전 평가와 수련활동은 청소년활동진흥원</span></div><div class="pol-tbl-w"><table class="pol-tbl"><thead><tr><th scope="col">시설</th><th scope="col">유형</th><th scope="col">정원</th><th scope="col">안전 종합평가</th><th scope="col">신고된 수련활동</th><th scope="col">인증</th><th scope="col">바로가기</th></tr></thead><tbody>${fview.map(r => `<tr><th scope="row">${r.ours ? '<span class="bdg check">재단</span> ' : ''}${esc(r.name)}</th><td>${esc(r.type)}</td><td>${esc(polNum(r.cap))}명</td><td>${r.act && r.act.grade ? esc(r.act.grade + '(' + r.act.yr + ')') : '–'}</td><td>${r.act ? esc(polNum(r.act.n)) + '개' : '–'}</td><td>${r.act ? esc(polNum(r.act.cert)) + '개' : '–'}</td><td class="pol-fa">${typeof polFacLinks === 'function' ? polFacLinks(r) : ''}<button type="button" class="btn sm ghost" data-act="polFacGo" data-v="${esc(r.id)}">상세</button></td></tr>`).join('')}</tbody></table></div><p class="muted pol-note">신고된 수련활동은 같은 활동이 처리 단계마다 여러 줄로 와서 이름 기준으로 센 값입니다.</p></div>` : '';
-    const lt = c.narr.filter(n => n.g === 'local');
+    const lt = c.narr.filter(n => n.g === 'local' && n.id !== 'pop'); // 인구 문장은 [부천시 인구]에서 읽는다
     const read = lt.length ? `<div class="card2"><div class="ct"><span>이렇게 읽습니다</span></div><ul class="pol-narr">${lt.map(n => `<li class="${esc(n.tone)}"><span class="pol-nd" aria-hidden="true"></span><span class="pol-nt">${esc(n.text)}</span></li>`).join('')}</ul></div>` : '';
-    return `${read}<div class="pol-stats pol-stats5">${cards}</div><div class="pol-go acts">${go('facility', '청소년 시설 목록')}${go('cert', '인증 프로그램')}${go('benefit', '지원 서비스')}${go('ordin', '자치법규')}</div><div class="pol-grid"><div class="pol-col">${facTbl}${c.pop && typeof polPopCard === 'function' ? polPopCard(c.topic, c.pop) + polWhy('pop') : ''}</div></div>`;
+    return `${read}<div class="pol-stats">${cards}</div><div class="pol-go acts">${go('facility', '청소년 시설 목록')}${go('cert', '인증 프로그램')}${go('benefit', '지원 서비스')}${go('ordin', '자치법규')}<button type="button" class="btn sm" data-act="polMode" data-v="pop">부천시 인구</button></div><div class="pol-grid"><div class="pol-col">${facTbl}</div></div>`;
   }
   // ---- 모드 4: 자료실 ----
   const POL_SCOPE = `<ul><li>열린국회정보: 22대 의원 발의 법률안. 달별 추이는 이번 달까지, 늘어난 주제는 지난달까지. 처리 현황(계류·가결·폐기)과 소관 위원회는 그 법률안의 결과 칸을 셉니다. 본회의 표결은 의안별 표결현황을 붙입니다.</li><li>법제처 국가법령정보 공유서비스: 현행 법령·자치법규·행정규칙(고시·훈령·예규)·법령해석례. 공포·발령·회신일은 마지막 일자입니다.</li><li>성평등가족부 청소년수련시설·청소년 활동 인증프로그램·청소년 종합 실태조사 통계(2020년 한 해, 통계 111개), 한국청소년활동진흥원 수련활동 신고·시설 평가: 부천시·경기도 시설 목록, 재단 운영 시설 표시, 안전 종합평가 등급, 신고된 수련활동 수(이름 기준).</li><li>복지로(한국사회보장정보원) 복지서비스: 부천시 지자체 서비스 전부와 경기도·중앙부처 서비스 중 주제 낱말이 든 것. 정부24 공공서비스와 같은 이름은 한 번만 보입니다.</li><li>행정안전부 주민등록 인구: 부천시 행정동별 1세 단위 합계. 청소년 9~24세(청소년기본법), 청년 19~34세(청년기본법).</li><li>열린국회정보(키 필요): 진행 중 입법예고(의견 제출 마감일 기준 D-일수), 계류 청원, 국회입법조사처 이슈와 논점. 주제 낱말이 이름에 든 것만 보입니다.</li><li>정책브리핑 정책뉴스: 최근 30일 정부 발표 가운데 주제 낱말(AI·AX는 '공공 AX' 등 별도 낱말)이 제목·요약·부처에 든 것.</li><li>한국청소년정책연구원 조사 문항: 아동·청소년·청년 패널·실태조사 7종의 문항을 낱말로 검색. 원자료는 한국 아동·청소년·청년 데이터 아카이브에서 신청합니다.</li></ul><p class="muted pol-note">법률안·법령·자치법규는 이름 기준입니다. 같은 조회 결과는 6시간(인구는 최대 1주일) 재사용합니다.</p><p class="muted pol-note">바로가기(원문 사이트): <a href="https://www.youthcenter.go.kr/youthPolicy/ythPlcyTotalSearch/ythPlcyList" target="_blank" rel="noopener noreferrer">온통청년 청년정책</a> · <a href="https://www.nypi.re.kr/archive/mps" target="_blank" rel="noopener noreferrer">청소년 데이터 아카이브</a> · <a href="https://www.korea.kr/briefing/policyBriefingList.do" target="_blank" rel="noopener noreferrer">정책브리핑</a> · <a href="https://pal.assembly.go.kr/napal/main/main.do" target="_blank" rel="noopener noreferrer">국회 입법예고</a></p>`;
@@ -192,7 +204,7 @@
     { const b = policyNavCount(), sig = b ? b.n + b.cls : ''; if (sig !== vPolicy.nav) { vPolicy.nav = sig; setTimeout(() => { if (typeof renderNav === 'function') renderNav(); }, 0); } } // 이 화면을 열면서 메뉴 숫자가 달라졌으면 메뉴만 다시 그린다
     if (typeof policySyncPull === 'function') setTimeout(() => policySyncPull(), 0); // 다른 PC에서 넣은 키 따라잡기(10분에 한 번)
     const first = p.mode === 'brief' && !c.bill && !c.demo && (p.busy || needLoad); // 처음 여는 주제: 받는 동안 빈 화면 대신 진행 화면
-    const body = first ? polLoadingHtml(c) : {brief: typeof polDashMode === 'function' ? polDashMode : () => '', trend: polTrendMode, local: polLocalMode, library: polLibraryMode, report: polReportMode}[p.mode](c);
+    const body = first ? polLoadingHtml(c) : {brief: typeof polDashMode === 'function' ? polDashMode : () => '', trend: polTrendMode, pop: polPopMode, local: polLocalMode, library: polLibraryMode, report: polReportMode}[p.mode](c);
     const id = p.mode === 'library' ? 'pol-list' : 'pol-' + p.mode;
     return `${pgh('정책 동향', esc(topic.label))}${polHeadHtml(c)}<section class="pol-sec" id="${id}" role="tabpanel" aria-labelledby="polmode-${p.mode}">${body}</section>`;
   }
