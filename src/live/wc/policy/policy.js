@@ -310,6 +310,12 @@
   }
   // 피드 묶음 읽기: 정부 발표는 'govall' 에서 주제로 거른다.
   const polFeedCache = (kind, topic) => { const p = policyState(), c = kind === 'gov' ? p.cache.govall : p.cache[kind + ':' + polCk(topic)]; return c ? (kind === 'gov' ? {...c, rows: R.policyGovFilter(c.rows, topic.news || topic.words)} : c) : null; };
+  // 홈 뉴스 카드용: 받아 둔 정책브리핑 발표를 주제로 거른 뉴스 줄(받아 둔 것이 없으면 null). v1.143
+  function policyGovNews(topic) {
+    const c = policyState().cache.govall;
+    if (!c || !Array.isArray(c.rows) || !topic) return null;
+    return R.outlookNewsFromGov(R.policyGovFilter(c.rows, topic.news || topic.words), 10);
+  }
   const polFeedErr = (kind, topic) => policyState().err[kind === 'gov' ? 'govall' : kind + ':' + polCk(topic)];
   const polTrimBill = r => ({id: r.id, name: r.name, date: r.date, committee: r.committee, result: r.result});
   const polTrimLaw = r => ({id: r.id, name: r.name, date: r.date, change: r.change, org: r.org, type: r.type});
@@ -443,7 +449,7 @@
       p.cache['report:' + polCk(t)] = {ok: true, at: Date.now(), sig: 'demo', rows: [8, 40, 95].map((k, i) => ({id: 'R' + i, name: `${t.words[0]} 정책의 쟁점과 개선 과제 예시`, date: dayN(-k), sub: '국회입법조사처 · 이슈와 논점', url: ''}))};
     }
     for (const t of topics) p.cache['benefit:' + polCk(t)] = {ok: true, at: Date.now(), sig: 'demo', rows: [2, 9, 30].map((k, i) => ({id: 'B' + i, name: `${t.words[0]} 예시 지원금`, sum: `${t.words[0]} 예시 대상 · 소득 기준 예시`, date: dayN(-k), sub: i === 0 ? '경기도 부천시 예시과 · 청소년 · 현금지급 1회성 · 복지로' : '예시부 · 현금 · 상시신청', url: '', rank: i}))};
-    p.cache.govall = {ok: true, at: Date.now(), sig: 'demo', rows: topics.flatMap((t, ti) => [1, 3, 6].map((k, i) => ({id: 'G' + ti + i, name: `${(t.news || t.words)[0]} 지원 확대 예시 발표`, date: dayN(-k - ti), sub: '예시부', url: ''})))};
+    p.cache.govall = {ok: true, at: Date.now(), sig: 'demo', rows: topics.flatMap((t, ti) => [1, 3, 6].map((k, i) => ({id: 'G' + ti + i, name: `${(t.news || t.words)[0]} 지원 확대 예시 발표`, date: dayN(-k - ti), sub: '예시부', url: 'https://sysmetrix.github.io/groupware/'})))};
     for (const t of topics) for (const [kind, nm, sub] of [['rule', '예시 운영 고시', '예시부고시 · 예시부 · 일부개정'], ['expc', '예시 시설 위탁 여부 질의', '경기도 예시시 질의 · 법제처 회신 · 26-0001']]) p.cache[kind + ':' + polCk(t)] = {ok: true, at: Date.now(), sig: 'demo', rows: [5, 40, 120, 300].map((k, i) => ({id: kind + i, name: `${t.words[0]} ${nm} ${i + 1}`, date: dayN(-k), sub, url: ''}))};
     const m26 = R.policyMonths(polPrevYm(), 26), fx = k => ({total: 765000 + (25 - k) * 500, youth: 118000 + (25 - k) * 230, young: 171000 + (25 - k) * 280}), dongNames = ['예시1동', '예시2동', '예시3동', '예시4동', '예시5동', '예시6동', '예시7동', '예시8동', '예시9동'];
     p.cache.pop = {ok: true, at: Date.now(), sig: 'demo', bucheon: [13, 15, 17, 19, 21, 23, 25].map(k => ({ym: m26[k], ...fx(k), dongs: 37, ...(k === 25 ? {dl: dongNames.map((n, j) => ({n, y: 5200 - j * 380, g: 7400 - j * 520, t: 30000 - j * 1800}))} : {})}))};

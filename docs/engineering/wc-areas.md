@@ -18,13 +18,13 @@
 | **chat** | 43 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 1 |  |  |
 | **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  |  |
 | **policy** | 18 | 2 | 1 |  |  |  |  |  |  |  |  | · | 1 |
-| **outlook** | 7 | 2 |  |  |  |  |  |  |  |  |  | 1 | · |
+| **outlook** | 9 | 2 |  |  |  |  |  |  |  |  |  | 2 | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 596: 다른 영역 299, 같은 영역 다른 파일 239, 같은 파일 33, 조각 밖 25.
+전체 598: 다른 영역 300, 같은 영역 다른 파일 239, 같은 파일 33, 조각 밖 26.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
@@ -40,7 +40,7 @@
 | chat | 145 | 54 | 76 | 15 | 0 |
 | settings | 31 | 25 | 3 | 1 | 2 |
 | policy | 58 | 9 | 44 | 0 | 5 |
-| outlook | 3 | 2 | 0 | 0 | 1 |
+| outlook | 5 | 3 | 0 | 0 | 2 |
 
 ## 뼈대(core)가 기능 영역을 부르는 곳 (154)
 
@@ -535,13 +535,14 @@
 
 ### policy: 정책 동향: 국가 공공데이터(국회 법률안·법령·자치법규·인구)로 사회정책 흐름 보기(정책 동향(왼쪽 메뉴))
 
-공개 이름 12개.
+공개 이름 13개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `polAgeInput` | policy/pop.js | core |
 | `polCustomInput` | policy/actions.js | core |
 | `polFilterInput` | policy/policy.js | core |
+| `policyGovNews` | policy/policy.js | outlook |
 | `policyHomeHtml` | policy/policy-home.js | home |
 | `policyHomeKick` | policy/policy-home.js | home |
 | `policyHomeTopic` | policy/policy-home.js | outlook |
