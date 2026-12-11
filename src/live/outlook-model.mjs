@@ -94,23 +94,58 @@ export function outlookNewsQuery(words, region) {
   const core = w.length > 1 ? '(' + w.join(' OR ') + ')' : w[0];
   return region ? `${region} ${core} when:14d` : `${core} 정책 when:14d`;
 }
-export const outlookNewsUrl = query => 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent('https://news.google.com/rss/search?q=' + encodeURIComponent(query) + '&hl=ko&gl=KR&ceid=KR:ko');
+// v1.143 뉴스는 한 곳(rss2json)에만 기대서 그곳의 하루 한도(429)에 걸리면 '혼잡합니다'만 뜨고 계속 안 됐다(2026-12-11 실측: "You have reached today's limit of new feeds").
+// 이제 같은 Google 뉴스 RSS 를 서로 다른 경로로 동시에 받아 먼저 온 쪽을 쓰고(allorigins 는 원문 XML, rss2json 은 JSON), 그래도 안 되면 정책브리핑 공식 발표로 대신한다.
+const olGoogleRss = query => 'https://news.google.com/rss/search?q=' + encodeURIComponent(query) + '&hl=ko&gl=KR&ceid=KR:ko';
+export const outlookNewsUrl = query => 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(olGoogleRss(query));
+export const outlookNewsUrlAo = query => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(olGoogleRss(query));
 const olKey = s => String(s || '').replace(/[^0-9A-Za-z가-힣]/g, '').slice(0, 24);
+const olUnxml = s => String(s || '').replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&#(\d+);/g, (x, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+// 제목 겹침 제거·최신순·최대 max건. list = [{title, source, at, link}] (이미 거른 것)
+function olFinish(list, max) {
+  const seen = new Set();
+  return list.sort((a, b) => b.at - a.at).filter(r => { const k = olKey(r.title); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, max);
+}
 // rss2json 응답 → [{title, source, at, link}] 최신순, 제목 겹침 제거. 이상하면 null.
 export function outlookNewsParse(j, now = Date.now(), max = 10) {
   if (!j || j.status !== 'ok' || !Array.isArray(j.items)) return null;
-  const seen = new Set(), out = [];
+  const out = [];
   for (const it of j.items) {
     const raw = String((it && it.title) || '').replace(/\s+/g, ' ').trim(), link = String((it && it.link) || '').trim();
     if (!raw || !/^https:\/\//.test(link)) continue;
     const k = raw.lastIndexOf(' - '), title = k > 0 ? raw.slice(0, k).trim() : raw, source = k > 0 ? raw.slice(k + 3).trim() : '';
-    const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(String(it.pubDate || ''));
-    const at = m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : 0; // rss2json 은 UTC 로 준다
+    const mm = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(String(it.pubDate || ''));
+    const at = mm ? Date.UTC(+mm[1], +mm[2] - 1, +mm[3], +mm[4], +mm[5], +mm[6]) : 0; // rss2json 은 UTC 로 준다
     if (!title || (at && now - at > 31 * 86400_000)) continue;
     out.push({title, source: source.slice(0, 20), at, link});
   }
-  // 최신순으로 먼저 줄 세운 뒤 같은 제목은 가장 새 것 하나만 남긴다.
-  return out.sort((a, b) => b.at - a.at).filter(r => { const k = olKey(r.title); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, max);
+  return olFinish(out, max);
+}
+// Google 뉴스 RSS 원문(XML) → 같은 모양. <rss> 가 아니거나 항목 칸이 하나도 없으면 null(오류 화면·빈 응답을 기사 없음으로 잘못 보이지 않게).
+export function outlookNewsParseRss(xml, now = Date.now(), max = 10) {
+  const s = String(xml || '');
+  if (!/<rss[\s>]/.test(s) || !/<channel[\s>]/.test(s)) return null;
+  const out = [], tag = (b, t) => { const x = new RegExp('<' + t + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + t + '>').exec(b); return x ? olUnxml(x[1]) : ''; };
+  for (const x of s.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const b = x[1], raw = tag(b, 'title'), link = tag(b, 'link');
+    if (!raw || !/^https:\/\//.test(link)) continue;
+    const src = tag(b, 'source'), k = raw.lastIndexOf(' - '), title = k > 0 && (!src || raw.slice(k + 3).trim() === src) ? raw.slice(0, k).trim() : raw, source = src || (k > 0 ? raw.slice(k + 3).trim() : '');
+    const at = Date.parse(tag(b, 'pubDate')) || 0;
+    if (!title || /^-\s/.test(title) || (at && now - at > 31 * 86400_000)) continue;
+    out.push({title, source: source.slice(0, 20), at, link});
+  }
+  return olFinish(out, max);
+}
+// 정책브리핑 정책뉴스(공공데이터, policy/policy.js 가 받아 둔 govall 목록을 주제 낱말로 거른 것) → 뉴스 줄. 공식 발표라 언론 검색이 안 될 때 대신 보인다. 주소는 https 만.
+export function outlookNewsFromGov(rows, max = 10) {
+  const out = [];
+  for (const r of rows || []) {
+    const link = String((r && r.url) || '').trim(), title = String((r && r.name) || '').replace(/\s+/g, ' ').trim(), d = String((r && r.date) || '');
+    if (!title || !/^https:\/\//.test(link)) continue;
+    const at = /^\d{8}$/.test(d) ? Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), 0) : 0;
+    out.push({title, source: String((r && r.sub) || '정책브리핑').slice(0, 20), at, link});
+  }
+  return olFinish(out, max);
 }
 export function outlookAgo(at, now = Date.now()) {
   if (!at) return '';

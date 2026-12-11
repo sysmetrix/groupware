@@ -77,7 +77,9 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1918KB(v1.141.0, 2026-12-11): 결재 상세검색(+5KB)과 정책 동향 근거 노트(+7KB)를 함께 합친 값이라 1912KB를 넘어 올림.
 // 1921KB(v1.142.0, 2026-12-11, 1918KB에서 상향: 사용자 요청 '구글 캘린더 월 기본, 더보기가 안 나오게 높이 조절' - 높이 조절 줄(자동·5·8·12·20건·막대)과 처리기(schedule/gcal.js·actions.js) 약 +2KB, 올린 뒤 여유는 약 1.5KB).
 // 1924KB(v1.143.0, 2026-12-11, 1921KB에서 상향: 보고 메뉴 점검 - 월간 프리셋·초안 시각 안내와 업무 현황의 8주 상신 막대·양식별 TOP5·기한 목록·근태 요일 머리가 약 +2.5KB, 올린 뒤 여유는 약 0.5KB).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1924 * 1024;
+// 1925KB(v1.143.0, 2026-12-11, 1921KB에서 상향: 사용자 지적 '홈 관련 뉴스가 혼잡하다며 계속 안 된다' - 뉴스를 두 경로(allorigins·rss2json)로 동시에 받는 코드, RSS 원문 파서, 정부 발표 범위와 대체 표시(outlook/outlook.js·outlook-model.mjs)로 약 +2KB, 올린 뒤 여유는 약 2KB).
+// 1927KB(v1.144.0, 2026-12-11): 보고 메뉴 점검(+2.5KB)과 홈 뉴스(+2KB)를 함께 합친 값이라 1925KB를 넘어 올림.
+export const MAX_SHIPPED_BUNDLE_BYTES = 1927 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
