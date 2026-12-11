@@ -675,7 +675,7 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
     // MCP 연결 점검은 확장 전용 화면에서 사용자가 지정한 HTTPS 호스트만 선택적으로 승인한다.
     optional_host_permissions: ['https://*/*'],
     options_page: 'agent-hub.html',
-    host_permissions: ['https://calendar.google.com/*', 'https://generativelanguage.googleapis.com/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*', 'https://gw.bwyf.or.kr/*'],
+    host_permissions: ['https://calendar.google.com/*', 'https://news.google.com/*', 'https://generativelanguage.googleapis.com/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*', 'https://gw.bwyf.or.kr/*'],
     background: {service_worker: 'background.js'},
     content_scripts: [
       // MAIN world: runs in the page itself (needs the page's own groupware client); no string injection.

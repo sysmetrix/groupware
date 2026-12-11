@@ -286,6 +286,33 @@ async function handleCalListPort(port) {
   });
 }
 
+// v1.150 홈 '관련 뉴스' 읽기: 그룹웨어 화면은 다른 사이트(Google 뉴스)를 직접 읽을 수 없어 무료 중계 사이트(allorigins·rss2json)에 기대 왔는데,
+// 두 곳이 모두 막혀(하루 한도·응답 없음) 뉴스가 계속 안 받아졌다. 확장은 호스트 권한으로 직접 받을 수 있다.
+// 안전: 검색어(글자 1~120자)만 받아 Google 뉴스 RSS 검색 주소를 여기서 직접 만들고, 다른 주소는 받지 않는다. 쿠키·로그인 정보를 보내지 않고(credentials omit) 읽기만 한다.
+const NEWS_MAX_BYTES = 800000;
+const newsUrl = q => 'https://news.google.com/rss/search?q=' + encodeURIComponent(q) + '&hl=ko&gl=KR&ceid=KR:ko';
+async function newsRead(query) {
+  const q = typeof query === 'string' ? query.replace(/\s+/g, ' ').trim() : '';
+  if (!q || q.length > 120) return {ok: false, error: 'bad-query'};
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 15000) : 0;
+  try {
+    const r = await fetch(newsUrl(q), {credentials: 'omit', redirect: 'follow', signal: ctl ? ctl.signal : undefined});
+    if (!r.ok) return {ok: false, error: 'http-' + r.status};
+    const text = await r.text();
+    return {ok: true, text: text.length > NEWS_MAX_BYTES ? text.slice(0, NEWS_MAX_BYTES) : text};
+  } catch (e) { return {ok: false, error: e && e.name === 'AbortError' ? 'timeout' : 'failed'}; }
+  finally { if (timer) clearTimeout(timer); }
+}
+function handleNewsPort(port) {
+  let gone = false;
+  port.onDisconnect.addListener(() => { gone = true; });
+  port.onMessage.addListener(async msg => {
+    const res = await newsRead(msg && msg.query);
+    if (!gone) { try { port.postMessage(Object.assign({type: 'result'}, res)); } catch (e) { /* ignore */ } }
+  });
+}
+
 async function handleAiPort(port) {
   let gone = false;
   let activeCtl = null;
@@ -451,6 +478,7 @@ chrome.runtime.onConnect.addListener(port => {
   if (!port.sender || port.sender.origin !== GW_ORIGIN) { try { port.disconnect(); } catch (e) { /* ignore */ } return; }
   if (port.name === 'ai-proxy') { handleAiPort(port); return; }
   if (port.name === 'gcal-list') { handleCalListPort(port); return; }
+  if (port.name === 'news-read') { handleNewsPort(port); return; }
   if (port.name !== 'gcal-read') { try { port.disconnect(); } catch (e) { /* ignore */ } return; }
   let gone = false;
   port.onDisconnect.addListener(() => { gone = true; });

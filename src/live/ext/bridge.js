@@ -11,6 +11,7 @@
   root.setAttribute('data-bwyfgw-gcal', '1');
   root.setAttribute('data-bwyfgw-gcal-list', '1');
   root.setAttribute('data-bwyfgw-ai', '1');
+  root.setAttribute('data-bwyfgw-news', '1');
   // GW 비서 화면이 확장 판을 보고 "확장을 최신으로 바꿔 달라"고 알릴 수 있게 버전을 적어 둔다.
   try { var extVer = chrome.runtime.getManifest().version; if (typeof extVer === 'string' && /^\d+(\.\d+){0,3}$/.test(extVer)) root.setAttribute('data-bwyfgw-ext', extVer); } catch (e) { /* ignore */ }
   function isOwner() { try { return typeof root.getAttribute !== 'function' || root.getAttribute('data-bwyfgw-bridge') === token; } catch (e) { return true; } }
@@ -50,6 +51,21 @@
       });
       lPort.onDisconnect.addListener(function () { lReply({type: 'result', ok: false, error: 'disconnected'}); });
       lPort.postMessage({want: typeof m.want === 'string' ? m.want.slice(0, 200) : ''});
+      return;
+    }
+    // 홈 관련 뉴스: 검색어만 확장에 전하고 RSS 원문을 받아 돌려준다(읽기 전용).
+    if (m.bwyfgw === 'news-read') {
+      if (typeof m.query !== 'string' || !m.query || m.query.length > 120) return;
+      var nDone = false;
+      function nReply(obj) { if (nDone) return; nDone = true; window.postMessage(Object.assign({bwyfgw: 'news-reply', id: m.id}, obj), location.origin); }
+      var nPort;
+      try { nPort = chrome.runtime.connect({name: 'news-read'}); } catch (e) { nReply({type: 'result', ok: false, error: 'no-extension'}); return; }
+      nPort.onMessage.addListener(function (r) {
+        if (!r || typeof r !== 'object' || r.type !== 'result') return;
+        nReply(r); try { nPort.disconnect(); } catch (e) { /* ignore */ }
+      });
+      nPort.onDisconnect.addListener(function () { nReply({type: 'result', ok: false, error: 'disconnected'}); });
+      nPort.postMessage({query: m.query});
       return;
     }
     if (m.bwyfgw === 'ai-proxy') {

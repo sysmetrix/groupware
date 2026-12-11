@@ -166,7 +166,41 @@
       return rows.length ? {ok: true, id: src.id, name: src.name, rows} : {ok: false, empty: true, id: src.id, name: src.name, why: '기사 없음'};
     })();
   }
-  function olNewsRace(query) {
+  // v1.150 확장 직접 받기: 확장(GW 비서 도우미)이 Google 뉴스 RSS 를 직접 받아 준다. 무료 중계 사이트 두 곳이 모두 막혀 뉴스가 계속 안 받아지던 것(2026-12-12 실측: allorigins 응답 없음, rss2json 하루 한도)을 피한다.
+  // 확장이 예전 판이면(data-bwyfgw-news 표시가 없으면) 쓰지 않고 중계 사이트로만 받는다.
+  const olExtNewsOk = () => document.documentElement.getAttribute('data-bwyfgw-news') === '1';
+  const OL_EXT_ERR = {'no-extension': '확장이 응답하지 않음', disconnected: '확장 연결이 끊김', timeout: '확장이 받는 데 시간이 걸림', failed: '확장이 받지 못함', 'bad-query': '검색어 오류'};
+  function olExtText(query, ms = 18000) {
+    return new Promise(resolve => {
+      const id = 'nw' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      let timer, finished = false, tentative = null;
+      const done = r => { if (finished) return; finished = true; clearTimeout(timer); window.removeEventListener('message', on); resolve(r); };
+      const on = ev => {
+        const m = ev.data;
+        if (ev.source !== window || !m || m.bwyfgw !== 'news-reply' || m.id !== id || m.type !== 'result') return;
+        if (m.error === 'no-extension' && !tentative) { tentative = m; setTimeout(() => done(tentative), 600); return; } // 끊긴 옛 다리의 답은 잠시 미룬다
+        done(m);
+      };
+      window.addEventListener('message', on);
+      timer = setTimeout(() => done({ok: false, error: 'timeout'}), ms);
+      window.postMessage({bwyfgw: 'news-read', id, query}, location.origin);
+    });
+  }
+  async function olNewsExt(query) {
+    const name = '경로 0(확장 직접)';
+    const r = await olExtText(query);
+    if (!r.ok) return {ok: false, id: 'ext', name, why: /^http-(\d+)$/.test(r.error || '') ? '응답 ' + r.error.slice(5) : (OL_EXT_ERR[r.error] || '확장이 받지 못함')};
+    const rows = R.outlookNewsParseRss(r.text);
+    if (!rows) return {ok: false, id: 'ext', name, why: '응답 형식 오류'};
+    return rows.length ? {ok: true, id: 'ext', name, rows} : {ok: false, empty: true, id: 'ext', name, why: '기사 없음'};
+  }
+  async function olNewsRace(query) {
+    let extFail = null;
+    if (olExtNewsOk()) { const x = await olNewsExt(query); if (x.ok) return x; if (x.empty) return {ok: false, fails: [x]}; extFail = x; }
+    const res = await olNewsRaceProxy(query);
+    return res.ok || !extFail ? res : {ok: false, fails: [extFail, ...res.fails]};
+  }
+  function olNewsRaceProxy(query) {
     const ps = OL_NEWS_SRC.map(s => olNewsAttempt(s, query));
     return new Promise(res => { const fails = []; ps.forEach(p => p.then(x => { if (x.ok) res(x); else { fails.push(x); if (fails.length === ps.length) res({ok: false, fails}); } })); });
   }
@@ -184,7 +218,7 @@
       if (res.ok) { o.news[q.query] = {at: Date.now(), rows: res.rows, via: res.name}; olSave(); o.newsRetryN = 0; }
       else if (res.fails.every(f => f.empty)) { o.news[q.query] = {at: Date.now(), rows: [], via: ''}; olSave(); }
       else {
-        o.newsErr = '뉴스를 받는 ' + res.fails.length + '개 경로가 모두 응답하지 않았습니다(' + res.fails.map(f => f.name + ': ' + f.why).join(', ') + ').';
+        o.newsErr = '뉴스를 받는 ' + res.fails.length + '개 경로가 모두 응답하지 않았습니다(' + res.fails.map(f => f.name + ': ' + f.why).join(', ') + ').' + (olExtNewsOk() ? '' : ' 확장 프로그램을 최신으로 바꾸면(chrome://extensions 에서 GW 비서 새로고침) 확장이 직접 받아 훨씬 안정적입니다.');
         // 자동으로 다시 시도: 홈을 보고 있고 아직 3번 미만이면 40초 뒤(받아 둔 목록이 있어도 새 것을 얻으려고)
         if ((o.newsRetryN || 0) < 3) { o.newsRetryN = (o.newsRetryN || 0) + 1; clearTimeout(o.newsRetryT); o.newsRetryT = setTimeout(() => { if (S.view === 'home') newsLoad(true); }, 40_000); }
       }
