@@ -197,3 +197,27 @@
   HOME_ACTS.polFacOpen = (el, v) => { const p = policyState(); p.fx = p.fx === v ? '' : String(v || ''); polListPaint(); };
   // 재단·지역의 시설 표에서 [상세]: 자료실 청소년 시설 탭을 부천시로 열고 그 시설을 펼친다.
   HOME_ACTS.polFacGo = (el, v) => { const p = policyState(), g = POL_GROUPS.find(x => x[1].includes('facility')); p.mode = 'library'; p.tab = 'facility'; if (g) p.gt[g[0]] = 'facility'; p.region = 'bucheon'; p.q = ''; p.fx = String(v || ''); p.more = 20; renderMain(); setTimeout(() => { const e = root.querySelector('.pol-fli.open'); if (e) e.scrollIntoView({block: 'center'}); }, 0); };
+
+  let polKyci;
+  function polKyciList() {
+    if (!polKyci) { polKyci = {}; setTimeout(polKyciLoad, 0); }
+    if (polKyci.error) return '<p class="pol-note">상담·복지 자료를 받지 못했습니다. <button class="btn sm" data-act="polKyciRetry">다시 받기</button></p>';
+    if (!polKyci.catalog) return '<p role="status" class="pol-note">상담·복지 자료를 읽는 중입니다.</p>';
+    const {catalog, biblio, stats, asOf} = polKyci, p = policyState(), q = polQNorm(p.q);
+    const org = '한국청소년상담복지개발원';
+    const official = id => /^\d{8}$/.test(id) ? 'https://www.data.go.kr/data/' + id + '/fileData.do' : '';
+    const row = (name, sub, kyUrl, type) => `<li class="pol-li"><div class="pol-row"><span class="pol-t">${kyUrl ? `<a href="${esc(kyUrl)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>` : esc(name)}</span><span class="pol-sub">${esc(sub)}</span>${typeof polPin === 'function' ? polPin(type, org, name, '', kyUrl || official('15009633'), sub) : ''}</div></li>`;
+    const match = x => !q || polQNorm(x.join(' ')).includes(q);
+    const bib = biblio.filter(match), cats = catalog.filter(match), ss = stats.filter(([id, title]) => match(catalog.find(r => r[0] === id) || [title]));
+    const cells = (r, tag) => r.map(x => `<${tag}>${esc(x)}</${tag}>`).join('');
+    const tables = ss.map(([, title, [head, ...body]]) => `<details class="pol-src"><summary>${esc(title)}</summary><div class="pol-popscroll"><table aria-label="${esc(title)}"><thead><tr>${cells(head, 'th')}</tr></thead><tbody>${body.map(r => `<tr>${cells(r, 'td')}</tr>`).join('')}</tbody></table></div></details>`).join('');
+    const list = (label, rows) => `<h3>${esc(label)}</h3><ul class="pol-list">${rows.join('')}</ul>`;
+    return `<p class="muted pol-note">${org} · ${esc(asOf)} 수집. 전국·지역 집계의 범위는 원본을 확인하세요.</p>${!cats.length && !bib.length && !ss.length ? polNoMatch() : ''}${tables}${cats.length ? list('공개 자료 목록 ' + cats.length + '종', cats.map(([id, name, group]) => row(name, group + ' · 공공데이터포털 원본', official(id), '상담·복지 자료'))) : ''}${bib.length ? list('전문자료 ' + polNum(bib.length) + '건', bib.slice(0, p.more).map(([name, sub, u]) => row(name, sub, /^https:\/\/www\.kyci\.or\.kr\//i.test(u) ? u : '', '연구·전문자료'))) : ''}${bib.length > p.more ? '<button class="btn sm" data-act="polMore">전문자료 더 보기</button>' : ''}`;
+  }
+  async function polKyciLoad() {
+    const r = await polFetch(window.BWYFGW_DEMO ? './policy-kyci.json' : 'https://sysmetrix.github.io/groupware/policy-kyci.json', 'json');
+    const d = r.body;
+    polKyci = d && Array.isArray(d.catalog) && Array.isArray(d.biblio) && Array.isArray(d.stats) ? d : {error: true};
+    if (S.view === 'policy' && policyState().tab === 'kyci') polListPaint();
+  }
+  HOME_ACTS.polKyciRetry = () => { polKyci = null; polListPaint(); };

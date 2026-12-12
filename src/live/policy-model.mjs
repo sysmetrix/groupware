@@ -1227,6 +1227,7 @@ export function policyTabsFor(topicId) {
   if (t === 'youth') ids.push('facility', 'cert'); else ids.push('field');
   if (POL_SURVEY_TOPICS.includes(t)) ids.push('survey');
   if (t === 'youth') ids.push('stat');
+  if (['youth', 'child', 'health', 'care'].includes(t)) ids.push('kyci');
   return ids;
 }
 export const policyTabOk = (topicId, tab) => policyTabsFor(topicId).includes(String(tab || ''));
