@@ -7,7 +7,7 @@ import {handlerSource} from './lib/handlers.mjs';
 const views = readFileSync(new URL('../src/live/wc/core/views.js', import.meta.url), 'utf8');
 const events = handlerSource();
 test('cancelled navigation preserves current view and selection', () => {
-  const code = views.match(/const go = v => \{[\s\S]+?\n  };\r?\n/)[0];
+  const code = views.match(/const go = (?:\(v, opts\)|v) => \{[\s\S]+?\n  };\r?\n/)[0];
   const S = {view:'mail', sel:{key:'draft'}, pane:{url:'draft',expanded:true}, multi:new Set(['a'])};
   const context = {S, viewAvailable: () => true, leavePane:()=>false, render:()=>{throw Error('must not render')}, $:()=>null};
   vm.createContext(context); vm.runInContext(code + '\nthis.go=go;', context);
