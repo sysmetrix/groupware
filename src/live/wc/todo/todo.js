@@ -295,9 +295,11 @@
       const hint = incomplete ? '새로 읽어 최신 목록을 확인하세요.' : TD.list.length ? '조건을 바꿔 보세요.' : '위 칸에 쓰고 Enter를 누르세요.';
       return `<div class="empty" role="status"><div class="ill">${ic(incomplete ? 'alert' : 'check')}</div><b>${title}</b>${hint}</div>`;
     }
-    if (TD.filter === 'done' || TD.sort !== 'smart') return `<div class="td-list" role="list">${list.slice(0, 100).map(t => todoRow(t, {pick: true})).join('')}</div>`;
+    // v1.151 100건(묶음별 80건)을 넘으면 말없이 잘리던 것을, 아래로 내리면 100건씩 이어서 보이게 했다(끝낸 일 '전체' 기간 등).
+    const lim = TD.limit || 100, tdMore = n => n > lim ? `<div class="acts ap-end"><button class="btn sm ghost" data-act="tdMoreList" data-auto-more="1">${n - lim}건 더 있습니다 · 아래로 내리면 이어서 보입니다</button></div>` : '';
+    if (TD.filter === 'done' || TD.sort !== 'smart') return `<div class="td-list" role="list">${list.slice(0, lim).map(t => todoRow(t, {pick: true})).join('')}</div>${tdMore(list.length)}`;
     const groups = R.TD_BUCKETS.map(([k, n]) => [k, n, list.filter(t => R.tdBucketOf(t) === k)]).filter(g => g[2].length);
-    return groups.map(([k, n, g]) => `<section class="td-grp" aria-label="${esc(n)}"><h3 class="td-gh ${k === 'late' ? 'td-late' : ''}">${esc(n)} <span class="muted">${g.length}</span></h3><div class="td-list" role="list">${g.slice(0, 80).map(t => todoRow(t, {pick: true})).join('')}</div></section>`).join('');
+    return groups.map(([k, n, g]) => `<section class="td-grp" aria-label="${esc(n)}"><h3 class="td-gh ${k === 'late' ? 'td-late' : ''}">${esc(n)} <span class="muted">${g.length}</span></h3><div class="td-list" role="list">${g.slice(0, lim).map(t => todoRow(t, {pick: true})).join('')}</div>${tdMore(g.length)}</section>`).join('');
   }
   function todoBatchHtml() {
     if (TD.view !== 'list' || !TD.list || !S.multi?.size) return '';

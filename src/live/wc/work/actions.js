@@ -95,6 +95,7 @@
   HOME_ACTS.mailFilter = (el, v, e) => { S.mailFilter = v; S.mailFilterAuto = false; renderMain(); };
   HOME_ACTS.selMail = (el, v, e) => { if (!leavePane()) return; S.sel = {type: 'mail', box: el.dataset.box, uid: el.dataset.uid}; S.pane.url = ''; renderMain(); renderPane(); };
   HOME_ACTS.selMailSearch = (el, v, e) => { if (!leavePane()) return; const it = (S.mailSearch.res && S.mailSearch.res.groups.mail.items || []).find(x => x.uid === el.dataset.uid); if (it) { S.sel = {type: 'search', item: it}; S.pane.url = ''; renderPane(); } };
+  HOME_ACTS.mailSearchMore = () => { mailSearchMore(); };
   HOME_ACTS.clearMailSearch = (el, v, e) => { S.mailSearch = {kw: '', res: null}; renderMain(); };
   HOME_ACTS.stype = (el, v, e) => { if (v === 'mine') S.search.noMine = !S.search.noMine; else S.search.types = S.search.types.includes(v) ? S.search.types.filter(t => t !== v) : [...S.search.types, v]; renderMain(); };
   HOME_ACTS.mineOpen = (el, v, e) => { if (!leavePane()) return; if (typeof todoOpen === 'function') todoOpen(el.dataset.id); };
