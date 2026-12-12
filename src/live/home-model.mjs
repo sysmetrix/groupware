@@ -211,8 +211,8 @@ export function homeHeadline({loading = false, error = false, overdue = 0, urgen
   return {text: taskGaps ? '확인된 처리할 일이 없습니다 (일부 자료 미확인)' : '지금 처리할 일이 없습니다', tone: taskGaps ? 'warn' : 'ok'};
 }
 /** v1.81 홈 '오늘 현황' 예산 줄 한 줄(큰 숫자 대신). */
-export function homeBudgetLine({unknown = false, cards = null, money = String, pct = x => x + '%', deadline = null} = {}) {
-  if (unknown) return {text: '예산 자료를 확인하지 못했습니다', tone: 'warn'};
+export function homeBudgetLine({unknown = false, why = '', cards = null, money = String, pct = x => x + '%', deadline = null} = {}) {
+  if (unknown) return {text: (why === 'expired' ? '로그인이 끝나 ' : why === 'error' ? '그룹웨어에서 자료를 받지 못해 ' : '') + '예산 자료를 확인하지 못했습니다', tone: 'warn'};
   if (!cards || cards.empty) return {text: '관심 사업 없음 · 예산 화면에서 내 사업에 별을 누르면 여기에 보입니다', tone: 'info'};
   const t = cards.total;
   if (!t) return {text: '관심 사업 예산을 읽지 못했습니다', tone: 'warn'};

@@ -33,6 +33,7 @@
     out.workday = S.a.today ? S.a.today.isWorkday !== false : true;
     out.attCheck = mine.filter(x => x.area === '근태').length;
     out.budgetUnknown = !!(S.error || S.raw.sessionExpired || S.a.unknown?.budget || !Array.isArray(S.raw.data?.budget?.projects));
+    out.dataWhy = S.error ? 'error' : S.raw.sessionExpired ? 'expired' : ''; // 예산·연차를 '확인 못 함'으로만 두지 않고 이유를 알린다(연결 오류 / 로그인 끝남)
     out.budgetProjects = (S.a.budget && S.a.budget.projects) || [];
     out.elapsedPct = S.a.budget ? S.a.budget.elapsedPct : null;
     try { out.cardOpen = typeof CDU === 'object' && CDU && CDU.data && CDU.period === 'month' && Array.isArray(CDU.data.rows) ? CDU.data.rows.filter(r => r.status === 'open').length : null; } catch { out.cardOpen = null; }
@@ -445,7 +446,7 @@
     homeAttLast.hours = `${whx.start}~${whx.end}`;
     homeAttLast.remaining = hmOff('leave') ? (d.leave || '') : null;
     const att = typeof R.homeAttendanceLine === 'function' ? R.homeAttendanceLine({...homeAttLast, nowMin: homeNowMin()}) : {text: '', tone: 'info'};
-    const bud = typeof R.homeBudgetLine === 'function' && typeof R.homeBudgetCards === 'function' ? R.homeBudgetLine({deadline: typeof R.budgetDeadline === 'function' && typeof R.kstNow === 'function' ? (p => R.budgetDeadline(p, typeof R.workHoursKrHolidays === 'function' ? R.workHoursKrHolidays(`${p.y}0101`, `${p.y}1231`) : []))(R.kstNow(new Date())) : null, unknown: d.budgetUnknown, cards: d.budgetUnknown ? null : R.homeBudgetCards(d.budgetProjects, d.elapsedPct, p2 => (typeof bmName === 'function' ? bmName(p2) : '')), money: typeof R.homeMoneyShort === 'function' ? R.homeMoneyShort : String, pct: typeof pct === 'function' ? pct : x => x + '%'}) : null;
+    const bud = typeof R.homeBudgetLine === 'function' && typeof R.homeBudgetCards === 'function' ? R.homeBudgetLine({deadline: typeof R.budgetDeadline === 'function' && typeof R.kstNow === 'function' ? (p => R.budgetDeadline(p, typeof R.workHoursKrHolidays === 'function' ? R.workHoursKrHolidays(`${p.y}0101`, `${p.y}1231`) : []))(R.kstNow(new Date())) : null, unknown: d.budgetUnknown, why: d.dataWhy, cards: d.budgetUnknown ? null : R.homeBudgetCards(d.budgetProjects, d.elapsedPct, p2 => (typeof bmName === 'function' ? bmName(p2) : '')), money: typeof R.homeMoneyShort === 'function' ? R.homeMoneyShort : String, pct: typeof pct === 'function' ? pct : x => x + '%'}) : null;
     const row = (v, key, text, tone, act) => `<li class="hm3-row hm3-tone-${tone}"><button class="hm3-go" data-act="homeTile" data-v="${v}" aria-label="${esc(key + ', ' + text)}"><span class="hm3-k">${esc(key)}</span><span class="hm3-v"${v === 'leave' ? ' data-live="att"' : ''}>${esc(text)}</span></button>${act}</li>`;
     const btn = (attrs, label) => `<button class="ch-btn ch-btn-ghost hm3-act" ${attrs}>${label}</button>`;
     return `<section class="hm3-core" aria-label="오늘 현황"><h2 class="hm-card-k hm3-h">오늘 현황</h2><ul class="hm3-list">
