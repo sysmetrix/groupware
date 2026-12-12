@@ -80,12 +80,70 @@
     if (box && d) box.innerHTML = cduListHtml(R.cduView(d.rows, {state: CDU.state, card: CDU.card, q: CDU.q}));
   }
 
+  // 전표 창 크기: 전표가 딱 들어가는 바깥 창 크기를 잰다(가로가 정해진 뒤 세로를 다시 잰다)
+  function cduSlipNeed(w, d, withBar) {
+    const rc = d.querySelector('.receipt'), top = d.querySelector('.receipt .info1'), box = d.querySelector('.receipt .info2');
+    const cs = w.getComputedStyle(rc), num = k => parseFloat(cs[k]) || 0;
+    const padX = num('paddingLeft') + num('paddingRight') + 2, padY = num('paddingTop') + num('paddingBottom') + 2;
+    const textW = n => { const g = d.createRange(); g.selectNodeContents(n); return g.getBoundingClientRect().width; };
+    let inner = 0;
+    box.querySelectorAll('li').forEach(li => { inner = Math.max(inner, [...li.children].reduce((n, x) => n + textW(x), 0) + 40); });
+    const tops = [...top.children].filter(x => !x.querySelector('button')).reduce((n, x) => n + textW(x), 0);
+    inner = Math.max(inner, tops + 60);
+    return {
+      width: Math.min(w.screen.availWidth, Math.max(560, Math.ceil(inner + 15 + padX))) + (w.outerWidth - w.innerWidth),
+      height: Math.min(w.screen.availHeight, Math.ceil(top.getBoundingClientRect().height + box.getBoundingClientRect().height + padY + (withBar ? 46 : 0))) + (w.outerHeight - w.innerHeight)
+    };
+  }
+  // 전표 PNG: 그룹웨어 화면의 파란 틀(구멍 무늬)과 흰 전표 카드까지 같이 그린다
+  async function cduSlipPng(w, d) {
+    const rc = d.querySelector('.receipt'), blocks = [d.querySelector('.receipt .info1'), d.querySelector('.receipt .info2')];
+    if (!rc || blocks.some(x => !x)) throw new Error('전표가 아직 준비되지 않았습니다');
+    if (d.fonts) await d.fonts.ready;
+    if (blocks.some(x => x.querySelector('canvas,iframe,svg image,svg use,img:not([src*="ic_map_m_disable"])')) || [...blocks[0].parentElement.children].some(x => !blocks.includes(x) && x.offsetHeight)) throw new Error('이미지가 포함된 전표는 저장할 수 없습니다. 원본을 확인해 주세요.');
+    const rcs = w.getComputedStyle(rc), num = k => parseFloat(rcs[k]) || 0;
+    const dataUrl = async css => {
+      const u = (String(css).match(/url\(["']?([^"')]+)["']?\)/) || [])[1];
+      if (!u) return 'none';
+      const res = await w.fetch(u); if (!res.ok) throw new Error('전표 틀 그림을 읽지 못했습니다');
+      const blob = await res.blob();
+      return 'url("' + await new Promise((ok, no) => { const f = new w.FileReader(); f.onload = () => ok(f.result); f.onerror = () => no(new Error('전표 틀 그림을 읽지 못했습니다')); f.readAsDataURL(blob); }) + '")';
+    };
+    const holes = await dataUrl(rcs.backgroundImage), holesRight = await dataUrl(w.getComputedStyle(rc, '::after').backgroundImage);
+    const blockH = blocks.reduce((n, x) => n + Math.max(x.scrollHeight, x.getBoundingClientRect().height), 0);
+    const width = Math.ceil(rc.getBoundingClientRect().width), height = Math.ceil(num('paddingTop') + num('paddingBottom') + 2 + blockH);
+    if (width < 100 || height < 100 || width > 4000 || height > 4000) throw new Error('전표 크기를 확인할 수 없습니다');
+    const pb = w.getComputedStyle(rc, '::before'), pa = w.getComputedStyle(rc, '::after');
+    const frame = d.createElement('div'); frame.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+    frame.style.cssText = 'position:relative;box-sizing:border-box;overflow:hidden;width:' + width + 'px;height:' + height + 'px;border:' + rcs.border + ';padding:' + rcs.padding + ';background-color:' + rcs.backgroundColor + ';background-image:' + holes + ';background-repeat:repeat-y;background-position:0 0';
+    const card = d.createElement('div');
+    card.style.cssText = 'position:absolute;box-sizing:border-box;left:' + pb.left + ';right:' + pb.right + ';top:' + pb.top + ';bottom:' + pb.bottom + ';border:' + pb.border + ';border-radius:' + pb.borderRadius + ';background-color:' + pb.backgroundColor;
+    const right = d.createElement('div');
+    right.style.cssText = 'position:absolute;top:0;bottom:0;right:0;width:' + pa.width + ';background-image:' + holesRight + ';background-repeat:repeat-y;background-position:0 0';
+    const body = d.createElement('div'); body.style.cssText = 'position:relative';
+    for (const original of blocks) {
+      const clone = original.cloneNode(true), source = [original, ...original.querySelectorAll('*')], copies = [clone, ...clone.querySelectorAll('*')];
+      source.forEach((node, i) => { const style = w.getComputedStyle(node); copies[i].style.cssText = [...style].filter(k => !k.includes('image') && !k.includes('mask') && k !== 'content').map(k => k + ':' + style.getPropertyValue(k) + ';').join(''); });
+      clone.querySelectorAll('img,[data-orbit-component="OBTButton"]').forEach(x => x.remove());
+      if (original === blocks[0]) clone.querySelectorAll('strong').forEach(x => { x.style.width = 'auto'; x.style.whiteSpace = 'nowrap'; });
+      body.appendChild(clone);
+    }
+    frame.append(card, right, body);
+    const xml = new XMLSerializer().serializeToString(frame);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '"><foreignObject width="100%" height="100%">' + xml + '</foreignObject></svg>';
+    const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
+    const canvas = d.createElement('canvas'); canvas.width = width * 2; canvas.height = height * 2;
+    const ctx = canvas.getContext('2d'); ctx.scale(2, 2); ctx.drawImage(img, 0, 0);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png')); if (!blob) throw new Error('이미지를 만들지 못했습니다');
+    return blob;
+  }
+
   HOME_ACTS.cduSlip = el => {
     if (!cduSyncOwner() || el.dataset.owner !== CDU.owner) { toast('계정이 변경되어 카드 내역을 다시 확인해 주세요.'); return; }
     try {
       const u = new URL(el.dataset.url, location.origin);
       if (u.origin !== location.origin || u.pathname !== '/' || !u.hash.startsWith('#/popup?')) throw new Error('invalid');
-      const width = Math.min(820, screen.availWidth), height = Math.min(760, screen.availHeight);
+      const width = Math.min(620, screen.availWidth), height = Math.min(520, screen.availHeight);
       const w = window.open(u.href, '_blank', `popup=yes,width=${width},height=${height},resizable=yes,scrollbars=yes`);
       if (!w) { toast('팝업이 차단되었습니다. 브라우저에서 팝업을 허용해 주세요.'); return; }
       try { w.opener = null; } catch {}
@@ -98,45 +156,33 @@
           if (!box || !box.querySelectorAll('em').length || ![...box.querySelectorAll('em')].some(x => x.textContent.trim())) return;
           const top = d.querySelector('.receipt .info1');
           if (!top || !top.querySelector('strong')?.textContent.trim()) return;
-          const needed = Math.ceil((top ? top.scrollHeight : 0) + box.scrollHeight + 110 + (w.outerHeight - w.innerHeight));
-          const h = Math.min(screen.availHeight, Math.max(480, needed));
-          try { w.resizeTo(Math.min(screen.availWidth, 820), h); } catch {}
+          clearInterval(fit);
+          // 저장 줄은 전표 틀 오른쪽 위(사업장 이름 줄의 빈자리)에 둔다. 이름이 길어 겹치면 아래로 내린다
           const bar = d.createElement('div');
-          bar.style.cssText = 'position:fixed;right:16px;bottom:8px;z-index:2147483647;display:flex;align-items:center;gap:8px;font:12px sans-serif';
-          const label = d.createElement('span'); label.textContent = 'PNG에 카드번호가 포함됩니다'; label.style.cssText = 'background:#fff;color:#333;padding:5px;border-radius:4px';
-          const save = d.createElement('button'); save.textContent = 'PNG 저장'; save.style.cssText = 'background:#16596d;color:#fff;border:0;border-radius:7px;padding:9px 14px;cursor:pointer;font-weight:700';
+          bar.style.cssText = 'position:fixed;right:36px;top:16px;z-index:2147483647;display:flex;align-items:center;gap:8px;font:12px sans-serif';
+          const label = d.createElement('span'); label.textContent = 'PNG에 카드번호가 포함됩니다'; label.style.cssText = 'color:#555';
+          const save = d.createElement('button'); save.textContent = 'PNG 저장'; save.style.cssText = 'background:#16596d;color:#fff;border:0;border-radius:7px;padding:8px 14px;cursor:pointer;font-weight:700';
           save.onclick = async () => {
             if (!cduSyncOwner() || CDU.owner !== owner) { w.alert('계정이 변경되어 저장을 중단했습니다.'); return; }
             save.disabled = true;
             try {
-              const blocks = [d.querySelector('.receipt .info1'), d.querySelector('.receipt .info2')];
-              if (blocks.some(x => !x)) throw new Error('전표가 아직 준비되지 않았습니다');
-              if (d.fonts) await d.fonts.ready;
-              if (blocks.some(x => x.querySelector('canvas,iframe,svg image,svg use,img:not([src*="ic_map_m_disable"])')) || [...blocks[0].parentElement.children].some(x => !blocks.includes(x) && x.offsetHeight)) throw new Error('이미지가 포함된 전표는 저장할 수 없습니다. 원본을 확인해 주세요.');
-              const container = d.createElement('div'); container.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-              const width = Math.ceil(Math.max(...blocks.map(x => Math.max(x.scrollWidth, x.getBoundingClientRect().width)))), height = Math.ceil(blocks.reduce((n, x) => n + Math.max(x.scrollHeight, x.getBoundingClientRect().height), 0));
-              if (width < 100 || height < 100 || width > 4000 || height > 4000) throw new Error('전표 크기를 확인할 수 없습니다');
-              container.style.cssText = 'background:white;width:' + width + 'px;padding:20px;box-sizing:content-box';
-              for (const original of blocks) {
-                const clone = original.cloneNode(true), source = [original, ...original.querySelectorAll('*')], copies = [clone, ...clone.querySelectorAll('*')];
-                source.forEach((node, i) => { const style = w.getComputedStyle(node); copies[i].style.cssText = [...style].filter(k => !k.includes('image') && !k.includes('mask') && k !== 'content').map(k => k + ':' + style.getPropertyValue(k) + ';').join(''); });
-                clone.querySelectorAll('img,[data-orbit-component="OBTButton"]').forEach(x => x.remove());
-                if (original === blocks[0]) clone.querySelectorAll('strong').forEach(x => { x.style.width = 'auto'; x.style.whiteSpace = 'nowrap'; });
-                container.appendChild(clone);
-              }
-              const xml = new XMLSerializer().serializeToString(container);
-              const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + (width + 40) + '" height="' + (height + 40) + '"><foreignObject width="100%" height="100%">' + xml + '</foreignObject></svg>';
-              const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
-              const canvas = d.createElement('canvas'); canvas.width = (width + 40) * 2; canvas.height = (height + 40) * 2;
-              const ctx = canvas.getContext('2d'); ctx.scale(2, 2); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height); ctx.drawImage(img, 0, 0);
-              const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png')); if (!blob) throw new Error('이미지를 만들지 못했습니다');
+              const blob = await cduSlipPng(w, d);
               if (!cduSyncOwner() || CDU.owner !== owner) throw new Error('계정이 변경되었습니다');
               const url = URL.createObjectURL(blob), a = d.createElement('a'); a.href = url; a.download = '매출전표.png'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
             } catch (error) { w.alert('PNG 저장에 실패했습니다. ' + (error.message || '다시 시도해 주세요.')); }
             finally { save.disabled = false; }
           };
           bar.append(label, save); d.body.appendChild(bar);
-          clearInterval(fit);
+          try { const n = cduSlipNeed(w, d, false); w.resizeTo(n.width, n.height); } catch {}
+          setTimeout(() => {
+            try {
+              if (w.closed) return;
+              const g = d.createRange(); g.selectNodeContents(top.querySelector('strong'));
+              const overlap = g.getBoundingClientRect().right + 12 > bar.getBoundingClientRect().left;
+              if (overlap) { bar.style.top = 'auto'; bar.style.bottom = '14px'; }
+              const n = cduSlipNeed(w, d, overlap); w.resizeTo(n.width, n.height);
+            } catch {}
+          }, 250);
         } catch { if (tries > 80) clearInterval(fit); }
       }, 250);
     } catch { toast('매출전표 주소를 확인할 수 없습니다.'); }
