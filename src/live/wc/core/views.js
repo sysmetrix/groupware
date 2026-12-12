@@ -94,7 +94,7 @@
   function viewDefaults(v) {
     if (v === 'approval') { S.apTab = 'submitted'; S.apTabPinned = false; } // v1.126: 들어오면 내 상신문서부터(처리 대기 탭은 오른쪽, 내 접수 대기가 있으면 탭만 강조)
     if (v === 'calendar' && S.cal) { S.cal.offset = 0; S.cal.day = today().replace(/-/g, ''); }
-    if (v === 'budget' && typeof BM === 'object' && BM && BM.open) BM.open.clear(); // v1.25.2: 재단 전체 사업은 모두 접힌 채로 시작
+    if (v === 'budget' && typeof BM === 'object' && BM && BM.open) { BM.open.clear(); BM.ret = null; } // v1.25.2: 재단 전체 사업은 모두 접힌 채로 시작
   }
   const go = (v, opts) => {
     if (!viewAvailable(v)) return false;

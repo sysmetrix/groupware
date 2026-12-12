@@ -9,7 +9,7 @@ test('재단 전체 사업은 내 사업 여부로 펼치지 않는다', () => {
   const s = read('budget/budget-home.js');
   assert.doesNotMatch(s, /x\.mine \|\| BM\.q \? 'open'/);
   assert.match(s, /\$\{BM\.q \|\| BM\.open\.has\(x\.p\.project\) \? 'open' : ''\}/);
-  assert.match(s, /if \(v === 'all' && S\.budget\.mode !== 'all'\) BM\.open\.clear\(\);/);
+  assert.match(s, /if \(v === 'all' && S\.budget\.mode !== 'all' && !back\) BM\.open\.clear\(\);/); // 사업 상세에서 돌아올 때(back)는 펼침을 지키므로 제외
   assert.match(s, /root\.addEventListener\('toggle', e => \{ const d = e\.target; if \(!d \|\| !d\.matches \|\| !d\.matches\('\[data-bm-proj\]'\)/);
-  assert.match(read('core/views.js'), /if \(v === 'budget' && typeof BM === 'object' && BM && BM\.open\) BM\.open\.clear\(\);/);
+  assert.match(read('core/views.js'), /if \(v === 'budget' && typeof BM === 'object' && BM && BM\.open\) \{ BM\.open\.clear\(\); BM\.ret = null; \}/);
 });
