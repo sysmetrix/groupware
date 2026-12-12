@@ -39,7 +39,7 @@ test('그룹웨어 문서 보기 화면(editorView)은 입력으로 세지 않�
 });
 test('예산 집행 원장 줄은 결재문서 원본을 바로 연다', () => {
   const src = readFileSync(new URL('../src/live/wc/budget/actions.js', import.meta.url), 'utf8');
-  assert.match(src, /HOME_ACTS\.ledgerRow = [^\n]*findAndOpenDocNo\(r\.docNo, r\.desc, r\.date\)/);
+  assert.match(src, /HOME_ACTS\.ledgerRow = [\s\S]*?findAndOpenDocNo\(r\.docNo, r\.desc, r\.date\)/);
 });
 test('문서를 누르는 여러 영역이 같은 방식(원본 바로 열기)을 쓴다', () => {
   for (const [file, re] of [['chat/ui.js', /selectAction\(v, \{openDocument: true\}\)/], ['chat/ui.js', /selectAction\(itemKey, \{openDocument: true\}\)/], ['core/overlays.js', /selectAction\(x\.key, \{openDocument: true\}\)/], ['schedule/actions.js', /selectAction\(el\.dataset\.k, \{openDocument: true\}\)/], ['work/actions.js', /selDeadline[^\n]*openDocument: true/], ['todo/todo-views.js', /selectAction\(act\.key, \{openDocument: true\}\)/], ['todo/actions.js', /selectAction\(k, \{openDocument: true\}\)/], ['chat/open.js', /selectAction\(p\.x\.key, \{openDocument: true\}\)/]])

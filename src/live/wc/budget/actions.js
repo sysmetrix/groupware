@@ -33,7 +33,20 @@
   HOME_ACTS.ledgerPage = (el, v, e) => { S.budget.ledgerPage = Math.max(1, Number(v) || 1); renderMain(); };
   HOME_ACTS.ledgerSearch = (el, v, e) => { S.budget.ledgerQuery = root.querySelector('#ledgerQuery')?.value || ''; S.budget.ledgerPage = 1; renderMain(); };
   HOME_ACTS.ledgerSearchClear = (el, v, e) => { S.budget.ledgerQuery = ''; S.budget.ledgerPage = 1; renderMain(); root.querySelector('#ledgerQuery')?.focus(); };
-  HOME_ACTS.ledgerRow = (el, v, e) => { const r = S.budget?.ledger?.rows?.[Number(el.dataset.i)]; if (!r) { toast('결의 내역이 새로 고쳐졌습니다. 다시 조회해 주세요.'); return; } if (!leavePane()) return; S.sel = {type: 'ledger', row: r}; S.pane.url = ''; renderPane(); if (r.docNo && typeof findAndOpenDocNo === 'function') findAndOpenDocNo(r.docNo, r.desc, r.date); else if (!r.docNo && typeof findAndOpenDocByTitle === 'function') findAndOpenDocByTitle(r.desc, r.date); };
+  // 결의 줄을 누르면 정보 화면을 거치지 않고 "원본 문서를 찾는 중"만 보이다가 원본이 열린다. 못 찾았을 때만 정보와 이유를 보인다.
+  HOME_ACTS.ledgerRow = (el, v, e) => {
+    const r = S.budget?.ledger?.rows?.[Number(el.dataset.i)]; if (!r) { toast('결의 내역이 새로 고쳐졌습니다. 다시 조회해 주세요.'); return; } if (!leavePane()) return;
+    const sel = S.sel = {type: 'ledger', row: r}; S.pane.url = '';
+    const find = r.docNo && typeof findAndOpenDocNo === 'function' ? () => findAndOpenDocNo(r.docNo, r.desc, r.date) : !r.docNo && typeof findAndOpenDocByTitle === 'function' ? () => findAndOpenDocByTitle(r.desc, r.date) : null;
+    S.pane.finding = find ? sel : null; renderPane();
+    if (!find) return;
+    Promise.resolve(find()).catch(() => {}).then(() => {
+      if (S.pane.finding !== sel) return; S.pane.finding = null;
+      if (S.sel !== sel || S.pane.url) return;
+      const msg = $('#docNoResult') ? $('#docNoResult').innerHTML : ''; renderPane();
+      const out = $('#docNoResult'); if (out && msg && !/찾는 중/.test(msg)) out.innerHTML = msg;
+    });
+  };
   HOME_ACTS.csvBudget = (el, v, e) => { const t = S.budget.table; if (S.budget.busy || !t || t.error) return; download(`예산_${t.project}_${today()}.csv`, R.toCsv(t.rows, [{label: '구분', key: 'level'}, {label: '코드', key: 'code'}, {label: '과목', key: 'name'}, {label: '예산', key: 'budget'}, {label: '집행', key: 'executed'}, {label: '잔액', key: 'balance'}, {label: '집행률(%)', key: 'rate'}]), 'text/csv;charset=utf-8'); };
   HOME_ACTS.richBudget = (el, v, e) => { const t = S.budget.table; if (S.budget.busy || !t || t.error) return; const html = `<table border="1" cellspacing="0" cellpadding="4" style="border-collapse:collapse;font-size:10pt"><tr><th>과목</th><th>예산</th><th>집행</th><th>잔액</th><th>집행률</th></tr>${t.rows.map(r => `<tr><td>${esc(r.level)} ${esc(r.name)}</td><td align="right">${won(r.budget)}</td><td align="right">${won(r.executed)}</td><td align="right">${won(r.balance)}</td><td align="right">${pct(r.rate)}</td></tr>`).join('')}</table>`; copyRich(html, t.rows.map(r => `${r.level} ${r.name}\t${won(r.budget)}\t${won(r.executed)}\t${won(r.balance)}\t${pct(r.rate)}`).join('\n')); };
   HOME_ACTS.csvLedger = (el, v, e) => { const b = S.budget, l = b?.ledger; if (!l || !Array.isArray(l.rows)) { toast('결의 내역이 새로 고쳐졌습니다. 다시 조회해 주세요.'); return; } const month = b.month, rows = ledgerView(S.budget).map(({row}) => row); download(`결의내역_${l.bgtCd}${month ? '_' + month + '월' : ''}_${today()}.csv`, R.toCsv(rows, [{label: '결의일', value: r => ymd8(r.date)}, ...(l.bgtCd === '__ALL' ? [{label: '세목', key: 'name'}] : []), {label: '적요', key: 'desc'}, {label: '금액', key: 'amount'}, {label: '문서번호', key: 'docNo'}, {label: '작성', key: 'writer'}, {label: '전표', key: 'slip'}]), 'text/csv;charset=utf-8'); };

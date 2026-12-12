@@ -242,6 +242,9 @@
         if (out) out.innerHTML = `<div class="box warn">${esc(message)}</div>`; else toast(message);
         return;
       }
+      // 이미 읽어 둔 내 결재 목록에 같은 문서번호가 하나뿐이면 검색 없이 바로 연다
+      const known = [...new Map([...Object.values((S.a && S.a.approval && S.a.approval.lists) || {}).flatMap(l => (l && l.docs) || []), ...Object.values(S.apMore || {}).flatMap(l => l || [])].filter(d => d && d.docId && d.url && String(d.docNo || '').trim() === String(no || '').trim() && (!year || String(d.date || '').slice(0, 4) === year)).map(d => [d.docId, d])).values()];
+      if (known.length === 1 && openUrl(known[0].url, {title: known[0].title})) return;
       let p;
       try { p = await GW.docPreview({docNo: no, title: t, year}); }
       catch (e) { if (!year || !GW.approvalFallback) throw e; p = {found: false, reason: 'error'}; }
