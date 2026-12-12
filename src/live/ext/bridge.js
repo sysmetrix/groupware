@@ -98,4 +98,10 @@
       try { aPort.postMessage(payload); } catch (e) { aiFinish({type: 'result', ok: false, error: 'post-failed'}); try { aPort.disconnect(); } catch (e2) { /* ignore */ } }
     }
   });
+  // v1.162: 자동 교체로 확장 파일이 새 판이 됐으면 확장이 스스로 새로고침하도록 배경 작업에 확인을 부탁한다(열릴 때 한 번, 이후 10분마다. 화면은 바꾸지 않는다).
+  function selfCheck() { try { chrome.runtime.connect({name: 'self-check'}); } catch (e) { /* 확장이 끊겼으면 그만 */ } }
+  if (typeof setInterval === 'function') {
+    setTimeout(function () { if (isOwner()) selfCheck(); }, 5000);
+    var selfTimer = setInterval(function () { if (!isOwner()) { clearInterval(selfTimer); return; } selfCheck(); }, 600000);
+  }
 })();

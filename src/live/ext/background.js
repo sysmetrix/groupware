@@ -474,9 +474,38 @@ async function handleAiPort(port) {
   });
 }
 
+// v1.162: 자동 교체가 설치 폴더의 확장 파일을 새 판으로 바꿨는데 크롬이 아직 옛 판을 돌리고 있으면 스스로 새로고침한다(사람이 chrome://extensions 에서 [새로고침]을 누르지 않아도 된다).
+// 디스크의 manifest.json 버전이 실행 중인 버전보다 높을 때만 하고, 작업 중(구글 일정 읽기·AI 연결)이면 미루며, 같은 판으로는 한 시간에 한 번만 시도해 되풀이를 막는다. 그룹웨어 화면의 다리(bridge.js)가 열릴 때와 10분마다 부른다.
+const extNewer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 4; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
+let aiOpen = 0, selfRunning = false, selfSettleMs = 3000;
+const diskFile = f => fetch(chrome.runtime.getURL(f), {cache: 'no-store'});
+async function diskVersion() { const r = await diskFile('manifest.json'); return r.ok ? String((await r.json()).version || '') : ''; }
+// 확장을 새로고침하면 chrome.storage.session 이 지워져 '이번 세션만' 저장한 AI 키가 사라진다. 그런 키가 있으면 사람이 직접 새로고침할 때까지 미룬다.
+async function sessionHoldsKeys() { const ss = sessStore(); if (!ss) return false; const all = await ss.get(null); return Object.keys(all || {}).some(k => k.startsWith(AI_KEY_STORE)); }
+async function reloadIfDiskNewer() {
+  if (selfRunning || busy || aiOpen) return false; // 탭이 여러 개여도 한 번에 하나만
+  selfRunning = true;
+  try {
+    const running = chrome.runtime.getManifest().version, disk = await diskVersion();
+    if (!/^\d+(\.\d+){1,3}$/.test(disk) || !extNewer(disk, running)) return false;
+    // 교체가 파일을 하나씩 쓰는 도중에 읽지 않도록: 잠깐 뒤에도 같은 판이고 나머지 파일도 읽혀야 한다.
+    await new Promise(r => setTimeout(r, selfSettleMs));
+    if ((await diskVersion()) !== disk) return false;
+    for (const f of ['background.js', 'bridge.js', 'mount.js', 'gw-live.js']) { if (!(await diskFile(f)).ok) return false; }
+    if (await sessionHoldsKeys()) return false;
+    const K = 'selfReload', last = (await chrome.storage.local.get(K))[K] || {};
+    if (last.to === disk && Date.now() - (last.at || 0) < 3600_000) return false; // 같은 판으로 한 시간 안에 이미 시도했으면 되풀이하지 않는다
+    if (busy || aiOpen) return false; // 기다리는 사이 작업이 시작됐으면 미룬다
+    await chrome.storage.local.set({[K]: {to: disk, at: Date.now()}});
+    chrome.runtime.reload();
+    return true;
+  } catch (e) { return false; } finally { selfRunning = false; }
+}
+
 chrome.runtime.onConnect.addListener(port => {
   if (!port.sender || port.sender.origin !== GW_ORIGIN) { try { port.disconnect(); } catch (e) { /* ignore */ } return; }
-  if (port.name === 'ai-proxy') { handleAiPort(port); return; }
+  if (port.name === 'self-check') { reloadIfDiskNewer().then(() => { try { port.disconnect(); } catch (e) { /* ignore */ } }); return; }
+  if (port.name === 'ai-proxy') { aiOpen++; port.onDisconnect.addListener(() => { aiOpen = Math.max(0, aiOpen - 1); }); handleAiPort(port); return; }
   if (port.name === 'gcal-list') { handleCalListPort(port); return; }
   if (port.name === 'news-read') { handleNewsPort(port); return; }
   if (port.name !== 'gcal-read') { try { port.disconnect(); } catch (e) { /* ignore */ } return; }
