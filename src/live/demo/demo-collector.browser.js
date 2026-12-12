@@ -110,7 +110,7 @@
     let uid = 900;
     const m = (subject, from, when, extra = {}) => ({uid: String(++uid), box: 'INBOX', subject, from, fromEmail: 'sample@example.org', date: when, shortDate: when.slice(5, 16), seen: true, flagged: false, answered: false, forwarded: false, attach: false, size: 18000, preview: '', ...extra});
     const records = [
-      m(`[요청] 청소년 프로그램 만족도 조사 결과 제출 (~${md(workday(1))})`, '한지우', at(0, '09:12'), {seen: false, attach: true, preview: `안녕하세요. 정책연구팀 한지우입니다. 하반기 프로그램 만족도 조사 결과를 ${md(workday(1))}까지 첨부 양식에 맞춰 보내 주시기 바랍니다.`}),
+      m(`[요청] 청소년 프로그램 만족도 조사 결과 제출 (~${md(workday(2))})`, '한지우', at(0, '09:12'), {seen: false, attach: true, preview: `안녕하세요. 정책연구팀 한지우입니다. 하반기 프로그램 만족도 조사 결과를 ${md(workday(2))}까지 첨부 양식에 맞춰 보내 주시기 바랍니다.`}),
       m(`진로교실 강사 섭외 관련 회신 부탁드립니다`, '한빛중학교 이선생', at(0, '08:40'), {seen: false, preview: '11월 셋째 주 진로교실 일정과 강사 섭외 여부를 알려 주시면 학사 일정에 반영하겠습니다.'}),
       m(`운영위원회 회의 자료 검토 요청 (${md(workday(2))} 기한)`, '오세린', at(-1, '17:25'), {attach: true, preview: `첨부한 회의 자료 초안을 검토하시고 의견을 ${md(workday(2))}까지 주시기 바랍니다.`}),
       m(`Re: 동아리 연합 발표회 대관 가능 여부`, '윤태호', at(-1, '14:02'), {seen: false, preview: '문의하신 날짜에 다목적홀 대관 가능합니다. 음향 장비는 별도 신청이 필요합니다.'}),
