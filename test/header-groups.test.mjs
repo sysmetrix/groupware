@@ -30,8 +30,9 @@ test('더 보기 메뉴: 글자 크기는 한 줄(가−·가+), 설정은 왼�
   assert.match(css, /\.wc header \.hg\+\.hg::before\{/);
 });
 
-test('새로 만들기 메뉴: 설명문을 없애고 2열 타일로 정리하며, 근태 및 예약이 전자결재 위에 있고 근태 등록 하나로 합친다', () => {
-  const newMenu = overlays.slice(overlays.indexOf('aria-label="새로 만들기"'), overlays.indexOf("} else if (which.startsWith('row:'))"));
+test('빠른 작업 메뉴: 설명문을 없애고 2열 타일로 정리하며, 근태 및 예약이 전자결재 위에 있고 근태 등록 하나로 합친다', () => {
+  assert.match(shell, /data-act="menuNew"[^>]*>\$\{ic\('bolt'\)\}빠른 작업<\/button>/);
+  const newMenu = overlays.slice(overlays.indexOf('aria-label="빠른 작업"'), overlays.indexOf("} else if (which.startsWith('row:'))"));
   const attSec = newMenu.indexOf('<div class="new-section">근태 및 예약</div>');
   const draftSec = newMenu.indexOf('<div class="new-section">전자결재</div>');
   assert.ok(attSec > 0 && draftSec > attSec, '근태 및 예약이 전자결재 위에 있어야 한다');
@@ -40,4 +41,6 @@ test('새로 만들기 메뉴: 설명문을 없애고 2열 타일로 정리하�
   assert.doesNotMatch(newMenu, /action\('quickAtt','(?:출장 신청|휴가 신청|시간외·휴일근무)'/);
   assert.doesNotMatch(newMenu, /new-heading|<small>/);
   assert.match(newMenu, /class="new-grid"/);
+  assert.match(css, /@keyframes hdBell/);
+  assert.match(css, /prefers-reduced-motion:reduce\)\{\.wc header :is\(\.hb,\.stat,\.srch\) \.i/);
 });

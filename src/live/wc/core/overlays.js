@@ -34,7 +34,7 @@
     add('카드 사용내역', '예산 집행 · 결의 전 법인카드', () => { if (!go('budget')) return; S.budget.mode = 'card'; renderMain(); }, '법인카드 카드승인 승인내역 지출결의');
     add('업무 실적 초안(주간·월간)', '보고서', () => { if (go('report')) (root.querySelector('[data-act="dpOpen"][data-id="wkFrom"]') || $('#wkFrom'))?.focus(); }, '보고');
     add('오늘 브리핑 한글용 복사', '보고서', () => copyRich(briefHtml(), R.renderMarkdown(S.a)));
-    add('새로 만들기', '기안·신청·메일 메뉴', () => openMenu('new', root.querySelector('[data-act=menuNew]')), '기안 작성 신청');
+    add('빠른 작업', '근태·예약·기안·메일 메뉴', () => openMenu('new', root.querySelector('[data-act=menuNew]')), '새로 만들기 기안 작성 신청');
     add('결과보고 작성', '내 계획서에서 이어서', () => openResultPlanPicker(), '결과 보고 기안');
     add('운영·참가계획 작성', '과거 계획서 서식', () => autoStartDraft('plan'), '계획 기안');
     add('지급·지출 문서', '지급 건의·물품·지출결의', () => openPaymentHub(), '지출 지급 결의 카드 이체');
@@ -132,17 +132,17 @@
     S.menuOpen = which; S.paletteOpen = false; S.helpOpen = false;
     if (which === 'new') {
       const action = (type, label, icon, extra = '', cls = '') => `<button type="button" class="new-action${cls ? ' ' + cls : ''}" role="menuitem" data-act="${type}" ${extra}><span class="new-icon">${ic(icon)}</span><span class="new-label">${label}</span></button>`;
-      $('#overlay').innerHTML = `<div class="menu new-menu" role="menu" data-stop="1" aria-label="새로 만들기">${allowed('aiConsole') ? action('openCmd','AI에게 말로 맡기기','spark','data-first="1"','new-ai') : ''}<div class="new-section">근태 및 예약</div><div class="new-grid">
-        ${action('quickAtt','근태 등록','cal','data-t=""')}
+      $('#overlay').innerHTML = `<div class="menu new-menu" role="menu" data-stop="1" aria-label="빠른 작업">${allowed('aiConsole') ? action('openCmd','AI에게 말로 맡기기','spark','data-first="1"','new-ai') : ''}<div class="new-section">근태 및 예약</div><div class="new-grid">
+        ${action('quickAtt','근태 등록','clock','data-t=""')}
         ${action('goResource','자원 예약','car')}
       </div><div class="new-section">전자결재</div><div class="new-grid">
-        ${action('quickDraft','결과보고','doc','data-t="result"')}
+        ${action('quickDraft','결과보고','report','data-t="result"')}
         ${action('quickDraft','운영·참가계획','doc','data-t="plan"')}
-        ${action('quickDraft','물품매입품의','doc','data-t="goods"')}
+        ${action('quickDraft','물품매입품의','inbox','data-t="goods"')}
         ${action('openPay','지급·지출 문서','wallet')}
       </div><div class="new-foot"><div class="new-section">기타</div><div class="new-list">
         ${action('openRec','기록기','play','','new-sub')}
-        ${action('openUrl','전자결재 전체 양식','doc','data-url="'+esc(GW.links.route(GW.routes.draft))+'" data-title="결재작성"','new-sub')}
+        ${action('openUrl','전자결재 전체 양식','ext','data-url="'+esc(GW.links.route(GW.routes.draft))+'" data-title="결재작성"','new-sub')}
         ${action('openUrl','새 메일 쓰기','mail','data-url="'+esc(GW.links.compose('plain'))+'" data-title="새 메일 쓰기"','new-sub')}
       </div></div></div>`;
     } else if (which.startsWith('row:')) {

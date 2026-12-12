@@ -3137,3 +3137,25 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .menu .mrow .mrl{flex:1;white-space:nowrap}
 .wc .menu .mrow .mi{flex:0 0 auto;justify-content:center;min-width:44px;min-height:34px;padding:4px 10px;border:1px solid var(--line2);font-weight:600}
 .wc .menu .msep{height:1px;margin:6px 4px;background:var(--line)}
+
+/* 헤더 아이콘 인터랙션: 호버·열림·클릭 상태에 절제된 움직임을 준다 */
+.wc header :is(.hb,.stat) .i,.wc header .srch .i,.wc .new-action .new-icon,.wc .new-action .new-icon .i{transition:transform .22s cubic-bezier(.22,1,.36,1),color .18s ease,background .18s ease}
+.wc header :is(.hb,.stat):active .i{transform:scale(.92)}
+.wc header .hb[data-act="menuNew"][aria-expanded="true"],.wc header #bell[aria-expanded="true"],.wc header .hb[data-act="menuView"][aria-expanded="true"]{background:var(--accent-soft);color:var(--accent)}
+.wc header .hb[data-act="menuNew"]:is(:hover,:focus-visible) .i,.wc header .hb[data-act="menuNew"][aria-expanded="true"] .i{transform:scale(1.14) rotate(-8deg)}
+.wc header .navtg:is(:hover,:focus-visible) .i{transform:translateX(-1.5px)}
+.wc header .navtg[aria-pressed="true"]:is(:hover,:focus-visible) .i{transform:translateX(1.5px)}
+.wc header .srch:focus-within .i{color:var(--accent);transform:scale(1.08)}
+.wc header #meta:is(:hover,:focus-visible) .i{transform:rotate(90deg);color:var(--accent)}
+.wc header #meta:active .i{transform:rotate(180deg)}
+.wc header #bell .i{transform-origin:50% 20%}
+.wc header #bell:is(:hover,:focus-visible) .i{animation:hdBell .48s cubic-bezier(.22,1,.36,1)}
+@keyframes hdBell{0%,100%{transform:rotate(0)}22%{transform:rotate(13deg)}48%{transform:rotate(-11deg)}74%{transform:rotate(6deg)}}
+.wc header .hb[data-act="menuView"]:is(:hover,:focus-visible) .i{transform:scale(1.12)}
+.wc header .hb[data-act="menuView"][aria-expanded="true"] .i{transform:rotate(90deg)}
+.wc header .hb.back:is(:hover,:focus-visible) .i{transform:translateX(-3px)}
+.wc header .hb.acct .av{transition:transform .2s cubic-bezier(.22,1,.36,1)}
+.wc header .hb.acct:is(:hover,:focus-visible) .av{transform:scale(1.08)}
+.wc .new-action:is(:hover,:focus-visible) .new-icon{transform:scale(1.07)}
+.wc .new-action.new-ai:is(:hover,:focus-visible) .new-icon .i{transform:scale(1.12) rotate(12deg)}
+@media(prefers-reduced-motion:reduce){.wc header :is(.hb,.stat,.srch) .i,.wc header .hb.acct .av,.wc .new-action .new-icon,.wc .new-action .new-icon .i{transition:none!important;animation:none!important;transform:none!important}}
