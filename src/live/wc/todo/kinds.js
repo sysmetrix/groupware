@@ -28,6 +28,7 @@
   }
   HOME_ACTS.tdKind = (el, v) => { if (typeof todoCanChangeView === 'function' && !todoCanChangeView()) return; TD.kind = TD.kind === v ? '' : v; renderMain(); root.querySelector(`[data-act="tdKind"][data-v="${TD.kind}"]`)?.focus(); };
   HOME_ACTS.tdBiz = (el, v) => { if (typeof todoCanChangeView === 'function' && !todoCanChangeView()) return; const on = TD.biz === v; TD.biz = on ? '' : v; TD.bizName = on ? '' : (el.dataset.n || ''); renderMain(); root.querySelector(`[data-act="tdBiz"][data-v="${v}"]`)?.focus(); };
+  HOME_ACTS.tdMoreList = () => { TD.limit = (TD.limit || 100) + 100; if (typeof todoRefreshList === 'function') todoRefreshList(); if (typeof autoMoreWatch === 'function') autoMoreWatch(); };
   HOME_ACTS.tdBizMore = () => { TD.bizAll = !TD.bizAll; renderMain(); root.querySelector('[data-act="tdBizMore"]')?.focus(); };
   // 흐름에서 빠진 단계 추가: 빠른 추가 줄에 그 종류와 사업을 골라 두고 입력칸으로 간다
   HOME_ACTS.tdFlowAdd = (el, v) => { TD.kind = v; renderMain(); const i = $('#tdQuick'); if (i) { i.scrollIntoView({block: 'center'}); i.focus(); } };

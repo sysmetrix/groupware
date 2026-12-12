@@ -14,26 +14,26 @@ import {tdMetaCompose} from './todo-plan.mjs';
 export const POLICY_TOPICS = [
   {id: 'youth', label: '청소년', words: ['청소년']},
   {id: 'young', label: '청년', words: ['청년']},
-  {id: 'women', label: '여성·양성평등', words: ['여성', '성평등']}, // '성평등'이 '양성평등'을 포함하므로 둘을 따로 조회하지 않는다
-  {id: 'local', label: '지역', words: ['지역']},
-  {id: 'care', label: '돌봄·고립', words: ['돌봄', '고립', '은둔']},
+  {id: 'women', label: '여성·양성평등', words: ['여성', '성평등'], nq: ['성평등 정책', '여성 정책']}, // '성평등'이 '양성평등'을 포함하므로 둘을 따로 조회하지 않는다
+  {id: 'local', label: '지역', words: ['지역'], nq: ['지역사회 복지', '지방소멸 대응']},
+  {id: 'care', label: '돌봄·고립', words: ['돌봄', '고립', '은둔'], nq: ['통합돌봄', '고립 은둔 청년', '돌봄 정책']},
   {id: 'ai', label: 'AI·AX', words: ['인공지능', '지능정보', '디지털'], news: ['공공 AX', '인공지능 정책', 'AI 기본법']}, // news: 뉴스·정부 발표 검색어(법률안 이름 낱말과 다르다)
 ];
 // v1.123 주제 넓히기: 기본 여섯 주제는 늘어남 비교의 기준이라 처음부터 모두 받고, 아래 주제는 고를 때 그 주제만 받는다(호출 한도 보호).
 // 낱말은 법률안·법령 이름에 들어가는 말이다(이름에 낱말이 든 것만 센다). 너무 흔한 낱말은 피한다.
 export const POLICY_TOPICS_MORE = [
-  {id: 'child', label: '아동·보육', words: ['아동', '보육', '영유아']},
-  {id: 'family', label: '가족·다문화', words: ['가족', '다문화', '한부모']},
-  {id: 'disab', label: '장애·포용', words: ['장애']}, // '장애'가 '장애인'을 포함하므로 한 낱말로 충분하다
-  {id: 'senior', label: '노인·세대', words: ['노인', '고령', '어르신']},
-  {id: 'edu', label: '교육·진로', words: ['교육', '진로']},
-  {id: 'job', label: '일자리·창업', words: ['일자리', '고용', '창업']},
-  {id: 'health', label: '건강·마음', words: ['정신건강', '자살예방']},
-  {id: 'safety', label: '안전·폭력예방', words: ['폭력', '학대', '스토킹']},
-  {id: 'culture', label: '문화·여가', words: ['문화예술', '여가', '체육']},
-  {id: 'rights', label: '인권·권리', words: ['인권', '권리']},
-  {id: 'housing', label: '주거', words: ['주거', '주택']},
-  {id: 'climate', label: '환경·기후', words: ['기후', '환경', '탄소중립']},
+  {id: 'child', label: '아동·보육', words: ['아동', '보육', '영유아'], nq: ['아동 보육', '영유아 정책', '아이돌봄']},
+  {id: 'family', label: '가족·다문화', words: ['가족', '다문화', '한부모'], nq: ['다문화가족', '한부모 가족', '가족센터']},
+  {id: 'disab', label: '장애·포용', words: ['장애'], nq: ['장애인 정책', '장애인 복지']}, // '장애'가 '장애인'을 포함하므로 한 낱말로 충분하다
+  {id: 'senior', label: '노인·세대', words: ['노인', '고령', '어르신'], nq: ['노인 일자리', '고령사회 정책', '노인 돌봄']},
+  {id: 'edu', label: '교육·진로', words: ['교육', '진로'], nq: ['진로교육', '학교 밖 청소년', '교육 정책']},
+  {id: 'job', label: '일자리·창업', words: ['일자리', '고용', '창업'], nq: ['청년 일자리', '고용 정책', '창업 지원']},
+  {id: 'health', label: '건강·마음', words: ['정신건강', '자살예방'], nq: ['청소년 정신건강', '자살예방 정책', '마음건강']},
+  {id: 'safety', label: '안전·폭력예방', words: ['폭력', '학대', '스토킹'], nq: ['학교폭력', '스토킹 가정폭력', '아동학대 예방']},
+  {id: 'culture', label: '문화·여가', words: ['문화예술', '여가', '체육'], nq: ['청소년 문화예술', '문화 여가 정책']},
+  {id: 'rights', label: '인권·권리', words: ['인권', '권리'], nq: ['인권 정책', '청소년 참여권', '아동 권리']},
+  {id: 'housing', label: '주거', words: ['주거', '주택'], nq: ['청년 주거', '공공임대 주택', '주거 지원']},
+  {id: 'climate', label: '환경·기후', words: ['기후', '환경', '탄소중립'], nq: ['기후위기 대응', '탄소중립 정책', '환경 교육']},
 ];
 // 고르는 화면의 묶음(제목, 주제 id 차례). 직접 입력은 화면에서 따로 붙인다.
 export const POLICY_TOPIC_GROUPS = [
@@ -41,6 +41,7 @@ export const POLICY_TOPIC_GROUPS = [
   ['분야', ['edu', 'job', 'care', 'health', 'safety', 'culture', 'rights', 'housing', 'local', 'ai', 'climate']],
 ];
 export const policyTopicAll = () => POLICY_TOPICS.concat(POLICY_TOPICS_MORE);
+// nq: 홈 관련 뉴스 검색어(법률안 이름 낱말(words)은 기사 검색에는 너무 넓다: '체육'→스포츠 기사, '주택'·'권리'·'지역'은 무관한 기사). 없으면 news, 그것도 없으면 words.
 // 비교표·막대에 올릴 주제: 기본 여섯 + 지금 고른 주제(기본이 아니면) + 이미 받아 둔 넓힌 주제 + 직접 입력. has(주제)는 받아 둔 자료가 있는지.
 export function policyCompareTopics(curId, custom, has) {
   const more = POLICY_TOPICS_MORE.filter(t => t.id === curId || (typeof has === 'function' && has(t)));

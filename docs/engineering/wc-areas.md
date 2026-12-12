@@ -6,43 +6,43 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 8 | 27 | 14 | 3 | 8 | 41 | 6 | 11 | 13 | 15 | 8 |  |
-| **home** | 37 | · | 12 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
-| **todo** | 41 | 6 | · |  |  | 3 | 9 | 2 |  |  |  | 1 |  |
-| **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |  |
-| **attendance** | 35 | 4 |  | 3 | · |  | 4 | 6 |  | 2 |  |  |  |
-| **budget** | 31 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
-| **work** | 48 | 2 | 9 | 4 | 1 |  | · | 6 | 1 | 1 |  |  |  |
-| **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |  |
-| **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |  |  |
-| **chat** | 43 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 1 |  |  |
+| **core** | · | 8 | 27 | 14 | 3 | 8 | 42 | 6 | 11 | 13 | 16 | 8 |  |
+| **home** | 37 | · | 12 | 6 | 1 | 4 | 4 | 1 | 1 | 5 | 1 | 2 | 3 |
+| **todo** | 41 | 6 | · |  |  | 3 | 10 | 2 |  |  | 1 | 1 |  |
+| **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 | 1 |  |  |
+| **attendance** | 35 | 4 |  | 3 | · |  | 4 | 6 |  | 2 | 1 |  |  |
+| **budget** | 31 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 | 1 |  |  |
+| **work** | 48 | 2 | 9 | 4 | 1 |  | · | 6 | 1 | 1 | 1 |  |  |
+| **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 | 1 |  |  |
+| **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 | 1 |  |  |
+| **chat** | 43 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 2 |  |  |
 | **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  |  |
-| **policy** | 18 | 2 | 1 |  |  |  |  | 1 |  |  |  | · | 1 |
-| **outlook** | 9 | 2 |  |  |  |  |  |  |  |  |  | 2 | · |
+| **policy** | 18 | 2 | 1 |  |  |  |  | 1 |  |  | 1 | · | 1 |
+| **outlook** | 10 | 2 |  |  |  |  |  |  |  |  | 1 | 2 | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 600: 다른 영역 300, 같은 영역 다른 파일 241, 같은 파일 33, 조각 밖 26.
+전체 605: 다른 영역 302, 같은 영역 다른 파일 243, 같은 파일 33, 조각 밖 27.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 85 | 56 | 20 | 2 | 7 |
+| core | 86 | 57 | 20 | 2 | 7 |
 | home | 48 | 39 | 5 | 2 | 2 |
-| todo | 78 | 28 | 46 | 3 | 1 |
+| todo | 80 | 29 | 47 | 3 | 1 |
 | schedule | 5 | 5 | 0 | 0 | 0 |
 | attendance | 33 | 14 | 18 | 0 | 1 |
 | budget | 44 | 28 | 15 | 1 | 0 |
-| work | 34 | 19 | 5 | 5 | 5 |
+| work | 35 | 19 | 5 | 5 | 6 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
 | chat | 145 | 54 | 76 | 15 | 0 |
 | settings | 31 | 25 | 3 | 1 | 2 |
-| policy | 60 | 9 | 46 | 0 | 5 |
+| policy | 61 | 9 | 47 | 0 | 5 |
 | outlook | 5 | 3 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (154)
+## 뼈대(core)가 기능 영역을 부르는 곳 (156)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -126,6 +126,7 @@
 | `briefHtml` | settings/report-settings.js | core/overlays.js |
 | `renderBriefFrame` | settings/report-settings.js | core/events.js, core/views.js |
 | `reportCollectedAt` | settings/report-settings.js | core/overlays.js |
+| `row` | settings/report-settings.js | core/charts.js, core/events.js, core/storage.js, core/views.js |
 | `saveBudgetRows` | settings/report-settings.js | core/events.js |
 | `saveSettingField` | settings/report-settings.js | core/events.js |
 | `settingsFind` | settings/report-settings.js | core/events.js |
@@ -164,6 +165,7 @@
 | `apFGo` | work/approval-mail.js | core/timers-keys.js |
 | `apMoreWatch` | work/approval-mail.js | core/views.js |
 | `apSearch` | work/approval-mail.js | core/events.js |
+| `autoMoreWatch` | work/approval-mail.js | core/views.js |
 | `carrySearchInputs` | work/search-board.js | core/views.js |
 | `dfChange` | work/docs.js | core/events.js |
 | `dfRefreshList` | work/docs.js | core/events.js |
@@ -356,7 +358,7 @@
 
 ### work: 결재·메일·문서: 목록, 처리 창, 메일 쓰기, 접수 준비, 통합검색, 알림·사람 찾기
 
-공개 이름 54개.
+공개 이름 55개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -365,6 +367,7 @@
 | `approvalSetTab` | work/approval-mail.js | chat, home |
 | `apSearch` | work/approval-mail.js | core |
 | `autoFillMail` | work/mail-compose.js | chat |
+| `autoMoreWatch` | work/approval-mail.js | core, todo |
 | `carrySearchInputs` | work/search-board.js | core |
 | `clearDirtyWhenGone` | work/detail-pane.js | chat |
 | `dfChange` | work/docs.js | core |
@@ -523,6 +526,7 @@
 | `briefHtml` | settings/report-settings.js | core |
 | `renderBriefFrame` | settings/report-settings.js | core |
 | `reportCollectedAt` | settings/report-settings.js | core |
+| `row` | settings/report-settings.js | attendance, budget, chat, core, drafting, home, outlook, policy, safety, schedule, todo, work |
 | `saveBudgetRows` | settings/report-settings.js | core |
 | `saveSettingField` | settings/report-settings.js | core |
 | `settingsFind` | settings/report-settings.js | core |

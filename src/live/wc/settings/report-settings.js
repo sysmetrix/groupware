@@ -80,6 +80,13 @@
       return {allPct: Math.min(100, Math.round(all / 52428.8)), allKB: Math.round(all / 1024), synapKB: Math.round(synap / 1024), synapCnt};
     })();
     // 항목 한 줄: 제목과 짧은 설명(왼쪽), 조작(오른쪽). 설명이 길면 첫 문장만 보이고 나머지는 '자세히'로 접는다. 설명 안의 '||'는 접는 자리를 직접 정한다.
+    // v1.151 확장 기능 상태: 확장은 화면(번들)과 달리 자동으로 새 판이 되지 않아, 기능마다 흩어진 '확장이 예전 판' 안내를 한곳에서 보여 준다.
+    const extCapsHtml = () => {
+      const de = typeof document !== 'undefined' ? document.documentElement : null, at = k => (de && typeof de.getAttribute === 'function' ? de.getAttribute(k) : null), on = k => at(k) === '1', ver = at('data-bwyfgw-ext') || '';
+      if (!on('data-bwyfgw-gcal')) return '<span class="muted">확장 프로그램이 연결되어 있지 않습니다. 북마크로만 쓰는 중이면 구글 일정 읽기·AI 연결·뉴스 직접 받기는 쓸 수 없습니다.</span>';
+      const caps = [['구글 일정 읽기', true], ['캘린더 고르기', on('data-bwyfgw-gcal-list')], ['AI 연결', on('data-bwyfgw-ai')], ['뉴스 직접 받기', on('data-bwyfgw-news')]], miss = caps.filter(c => !c[1]);
+      return `<div><b>확장 ${ver ? 'v' + esc(ver) : '(판 표시 없음)'}</b> · ${caps.map(([n, ok]) => `<span class="${ok ? '' : 'muted'}">${esc(n)} ${ok ? '✓' : '없음'}</span>`).join(' · ')}</div>${miss.length ? '<div class="muted">없는 기능은 확장 파일이 예전 판이라서입니다. 최신 확장 파일로 바꾼 뒤 chrome://extensions 에서 GW 비서를 새로고침하고 그룹웨어를 F5 하세요.</div>' : ''}`;
+    };
     const row = (title, help = '', ctl = '', id = '', dep = '') => {
       let more = '';
       if (help.includes('||')) [help, more] = help.split('||');
@@ -167,6 +174,7 @@ ${row('기본값으로 되돌리기', '이 화면의 설정을 처음 값으로 
 <div class="set">${row('저장 내용', `내 localStorage 약 ${usedKB}KB · 브라우저 전체 약 ${originStat.allPct}% 사용${originStat.synapCnt ? ` · 문서 미리보기 캐시 ${originStat.synapCnt}건` : ''}.${S.storageError ? ' <b class="err">저장 공간이 부족합니다. 아래 버튼으로 캐시를 비우세요.</b>' : ''}||숨기기·미루기 표시, 로컬 할 일, 설정, 최근 처리 기록(최대 40일)과 배부 추천용 이력(12시간 보관)이 이 브라우저에 저장됩니다. 내 localStorage 약 ${usedKB}KB(IndexedDB 제외, 전체 자료는 데이터 관리에서 확인) · 브라우저 전체 localStorage(미리보기 캐시 포함) 약 ${originStat.allKB}K자(5M 한도의 ${originStat.allPct}%)${originStat.synapCnt ? ` · 그룹웨어 문서 미리보기 캐시 ${originStat.synapKB}K자(${originStat.synapCnt}건)` : ''}. 숨기기·미루기 초기화는 보드 계획·직접 추가한 할 일·기한을 지우지 않으며 되돌릴 수 있습니다. 미완성 예산 행은 저장 전 임시 편집값입니다. 로그인 정보는 저장하지 않습니다. 여러 사람이 쓰는 PC라면 다 쓴 뒤 지워 주세요.`, `<div class="acts"><button class="btn sm" data-act="resetDone">숨기기·미루기만 초기화</button><button class="btn sm" data-act="resetRouting">추천 이력 지우기</button>${originStat.synapCnt ? `<button class="btn sm" data-act="cleanSynap">문서 미리보기 캐시 정리 (${originStat.synapKB}K)</button>` : ''}</div>`)}${othersHtml}</div></section>
 <section aria-label="관리·진단" id="set-admin"><h2>관리·진단</h2><div class="set">
 ${row('관리·진단', '저장된 자료 확인·삭제, 감사 기록 무결성, 환경 진단을 볼 수 있습니다.', '<div class="acts"><button class="btn sm" data-act="openData">데이터 관리</button><button class="btn sm" data-act="openDiag">진단</button><button class="btn sm" data-act="openUsage">사용 기록</button><button class="btn sm" data-act="openChangelog">업데이트 내역</button></div>')}
+${row('확장 프로그램', '확장이 해 주는 일(구글 일정 읽기·캘린더 고르기·AI 연결·뉴스 직접 받기)이 지금 이 화면에서 쓸 수 있는지 한눈에 보여 줍니다. 빠진 것이 있으면 확장 파일이 예전 판입니다.', extCapsHtml())}
 ${row('설치', (hasMini ? '이 브라우저에 설치되어 있습니다. 그룹웨어 화면 오른쪽 아래 "GW 비서" 버튼(끌어서 옮겼다면 그 자리)이나 Alt+`(숫자 1 왼쪽 키)로 엽니다.' : '설치 북마크로 한 번 실행하면 이 브라우저에 저장됩니다.') + '||' + `GW 비서 ${VERSION} · 수집기 ${esc(GW.version)} · 조회 전용 연결 ${GW.readOnlyEndpoints().length}개${S.errors && S.errors.length ? ` · 최근 오류 ${S.errors.length}건 <button class="btn sm" data-act="copyErrors">오류 기록 복사</button>` : ''}`)}</div></section>
 <section aria-label="위험 구역"><h2>위험 구역</h2><div class="set">${row('이 브라우저의 내 자료 삭제', '이 브라우저에 저장된 내 GW 비서 설정·로컬 할 일·표시를 지웁니다. 그룹웨어 원본은 바뀌지 않으며, 삭제 전에 한 번 더 확인합니다.', '<div class="acts danger-zone"><button class="btn sm danger" data-act="resetAll">GW 비서 자료 모두 지우기</button></div>')}</div></section></div></div>`;
   }

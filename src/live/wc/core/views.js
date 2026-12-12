@@ -303,6 +303,7 @@
     if (S.view === 'gsync' && GW.teamPlanned) loadApps().catch(() => {});
     if (S.view === 'resource') resEnsure();
     if (S.view === 'overview' && typeof ovLoad === 'function') ovLoad(); // 업무 현황: 최근 8주 상신을 한 번 읽는다
+    if (typeof autoMoreWatch === 'function') autoMoreWatch(); // 찾기·문서 찾기·할 일 등 data-auto-more 줄이 보이면 이어서 불러온다
     if (typeof apMoreWatch === 'function') apMoreWatch(); // 결재 목록 끝에 닿으면 다음 쪽을 자동으로 이어 불러온다(없으면 해제)
     if (S.view === 'approval' && ['distWaiting', 'deptWaiting'].includes(S.apTab) && !S.routing && !routingBusy() && !routingFailedRecently()) loadRouting().then(() => { if (S.view === 'approval') renderMain(); });
   }

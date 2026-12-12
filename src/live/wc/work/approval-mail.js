@@ -141,6 +141,16 @@
     apWatch = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting) && !S.apBusy[S.apTab] && !(S.apFail || {})[S.apTab]) loadApprovalMore(); }, {root: $('#main'), rootMargin: '0px 0px 360px 0px'});
     apWatch.observe(end);
   }
+  // v1.151 범용 이어 불러오기: 목록 끝에 <button data-act="행동" data-auto-more> 줄을 두면 그 줄이 화면에 들어올 때 한 번 눌러 준다(사용자가 누른 것과 같다).
+  // 결재 목록(v1.134)에만 있던 '아래로 내리면 자동으로 이어서'를 찾기·문서 찾기·할 일·메일 검색에도 같게 쓴다. 불러오기가 실패하면 줄은 data-auto-more 없이 그려 무한 재시도를 막는다.
+  let autoWatch = null;
+  function autoMoreWatch() {
+    if (autoWatch) { autoWatch.disconnect(); autoWatch = null; }
+    const ends = typeof IntersectionObserver === 'function' ? [...document.querySelectorAll('#main [data-auto-more]')] : [];
+    if (!ends.length) return;
+    autoWatch = new IntersectionObserver(es => { for (const x of es) { if (!x.isIntersecting) continue; const el = x.target; if (autoWatch) autoWatch.unobserve(el); if (!el.disabled) el.click(); } }, {root: $('#main'), rootMargin: '0px 0px 360px 0px'});
+    ends.forEach(e => autoWatch.observe(e));
+  }
   // v1.111: 결재 상태를 색만이 아니라 모양(아이콘)과 글자로도 구분하는 칩. 괄호 안 이름은 그룹웨어가 붙인 값을 그대로 보인다.
   const AP_ST_ICON = {going: 'clock', done: 'check', rejected: 'x', draft: 'doc'};
   function apStatusChip(info) {
@@ -213,7 +223,7 @@
       const senderDisp = isDept ? (d.flag === '접수문서' && d.sender ? `${d.sender} → ${d.drafter || d.drafterDept || ''}` : [d.drafter, d.drafterDept].filter(Boolean).join(' · ')) : [d.sendDept, d.sender && d.sender !== d.sendDept ? d.sender : '', docPrefix && docPrefix !== d.sender && docPrefix !== d.sendDept ? docPrefix : ''].filter(Boolean).join(' · ') || d.drafter || d.drafterDept || '';
       const stI = stView ? R.approvalStatus(d) : null;
       const stHtml = stI ? apStatusChip(stI) : esc(AP_STATUS[S.apTab] || d.status);
-      return `<tr class="click ${stI ? 'ap-k-' + stI.kind : ''} ${S.sel && S.sel.type === 'doc' && S.sel.docId === d.docId ? 'sel' : ''}" data-act="selDoc" data-kind="${S.apTab}" data-id="${esc(d.docId)}" tabindex="0"><td><div style="font-weight:700">${esc(title)}</div><div class="muted">${d.unread ? '<span class="unseen">아직 안 봄</span>' : ''}${esc(d.docNo)}${d.attachments ? ` · 첨부 ${d.attachments}` : ''}</div><div class="muted ap-narrow">${esc(senderDisp)} · ${stHtml}</div></td><td class="ap-from">${esc(senderDisp)}</td><td class="nowrap ap-st">${stHtml}</td>${withRec ? `<td class="ap-rec">${recHtml}</td>` : ''}<td class="nowrap">${esc(approvalDate(d.date))}</td><td class="nowrap"><button class="btn sm ${roleMine === false || ['submitted', 'viewing', 'departmentDocs'].includes(S.apTab) ? '' : 'primary'}" data-act="apOpen" data-kind="${S.apTab}" data-id="${esc(d.docId)}" aria-label="${esc(`${verb}: ${title}${d.docNo ? ' · ' + d.docNo : ''}`)}">${verb}</button></td></tr>`;
+      return `<tr class="click ${stI ? 'ap-k-' + stI.kind : ''} ${S.sel && S.sel.type === 'doc' && S.sel.docId === d.docId ? 'sel' : ''}" data-act="selDoc" data-kind="${S.apTab}" data-id="${esc(d.docId)}" tabindex="0"><td><div style="font-weight:700">${esc(title)}</div><div class="muted">${d.unread ? '<span class="unseen">아직 안 봄</span>' : ''}${esc(d.docNo) || '문서번호 없음'}${d.attachments ? ` · 첨부 ${d.attachments}` : ''}</div><div class="muted ap-narrow">${senderDisp ? esc(senderDisp) + ' · ' : ''}${stHtml}</div></td><td class="ap-from">${esc(senderDisp) || '–'}</td><td class="nowrap ap-st">${stHtml}</td>${withRec ? `<td class="ap-rec">${recHtml}</td>` : ''}<td class="nowrap">${esc(approvalDate(d.date))}</td><td class="nowrap"><button class="btn sm ${roleMine === false || ['submitted', 'viewing', 'departmentDocs'].includes(S.apTab) ? '' : 'primary'}" data-act="apOpen" data-kind="${S.apTab}" data-id="${esc(d.docId)}" aria-label="${esc(`${verb}: ${title}${d.docNo ? ' · ' + d.docNo : ''}`)}">${verb}</button></td></tr>`;
     }).join('');
     const total = l ? (l.total ?? l.docs.length) : 0;
     const note = roleMine === false ? `<div class="box" style="margin:0 0 12px">이 목록은 설정상 <b>참고</b>(부서 담당자가 처리)로 분류되어 그룹웨어 처리·확인 목록에는 나오지 않습니다. 내 업무라면 <a class="btn sm" data-act="view" data-v="settings">설정에서 바꾸기</a></div>` : '';
@@ -224,7 +234,7 @@
     const searchTools = `<label class="ap-q"><input class="inp" id="apQuery" aria-label="문서 찾기" type="search" value="${esc(q)}" maxlength="100" autocomplete="off" placeholder="${serverTab ? '키워드로 찾기 (제목·내용, Enter)' : '불러온 문서에서 찾기 (제목·번호·기안자)'}"></label>${serverTab ? `<button class="btn sm ${S.apFOpen || condN ? 'on' : ''}" data-act="apFToggle" aria-expanded="${!!S.apFOpen}" aria-controls="apFPanel">${ic('search')}상세검색${condN ? ` <span class="c">${condN}</span>` : ''}</button>` : ''}`;
     const found = l && l.loading ? '찾는 중…' : `${(serverTab ? (l && l.total != null ? l.total : docs.length) : docs.length)}건`;
     const qNote = searching || (q && !serverTab) ? `<div class="muted ap-qnote" role="status"><span class="ap-qc">${serverTab ? esc(apCondText(S.apTab)) + ' · 그룹웨어 ' + (isDept ? '부서문서함' : '상신문서') + ' 전체에서' : '“' + esc(q) + '” 불러온 문서 중'}</span> <b>${found}</b>${serverTab ? '<button class="btn sm" data-act="apFToggle">조건 바꾸기</button><button class="btn sm" data-act="apFReset">검색 지우기</button>' : '<button class="btn sm" data-act="apQClear">검색 지우기</button>'}</div>` : '';
-    const emptyMsg = searching || q ? '검색 결과가 없습니다' : allDocs.length && !isDept && stPick !== 'all' ? `불러온 목록에 ${esc(R.AP_STATUS_NAME[stPick])} 문서가 없습니다` : allDocs.length && isDept && flagPick !== 'all' ? '불러온 목록에 이 구분의 문서가 없습니다' : total ? '문서를 아직 표시하지 못했습니다' : '조회 범위에 문서가 없습니다';
+    const emptyMsg = searching || q ? (q && !serverTab && allDocs.length < total ? `불러온 ${allDocs.length}건 중에는 없습니다 · 나머지 ${total - allDocs.length}건을 이어서 불러오며 찾습니다` : '검색 결과가 없습니다') : allDocs.length && !isDept && stPick !== 'all' ? `불러온 목록에 ${esc(R.AP_STATUS_NAME[stPick])} 문서가 없습니다` : allDocs.length && isDept && flagPick !== 'all' ? '불러온 목록에 이 구분의 문서가 없습니다' : total ? '문서를 아직 표시하지 못했습니다' : '조회 범위에 문서가 없습니다';
     return `${pgh('결재·메일', period, `${searchTools}${l && l.url ? `<button class="btn sm" data-act="openUrl" data-url="${esc(l.url)}" data-title="그룹웨어 결재 목록">${ic('ext')}그룹웨어 목록</button>` : ''}${docs.length && isWorkflow && roleMine !== false ? `<button class="btn sm primary" data-act="focusList">${ic('play')}이 목록 하나씩 처리</button>` : ''}`)}
 <div class="ap-head"><div class="bar">${tabGroup('상신·열람 내역', history)}${tabGroup('처리 대기', workflow)}</div>
 ${isDept && flagSum ? apFlagStrip(allDocs, flagPick, allDocs.length < total, apMenuChips(counts)) : stSum && stSum.multi && !isDept ? apStatusStrip(stSum, stPick, allDocs.length < total, apMenuChips(counts)) : apMenuChips(counts) ? `<div class="ap-sum">${apMenuChips(counts)}</div>` : ''}</div>
@@ -305,7 +315,7 @@ ${l && !l.error && allDocs.length < total ? (S.apFail || {})[S.apTab] === 'end' 
 <div class="bar"><div class="seg" role="tablist" aria-label="최근 조회 메일 거르기">${[['all', '최근 전체'], ['todo', '처리할 메일'], ['unread', '안 읽음'], ['attach', '첨부 있음'], ['other', '다른 메일함'], ['ads', '광고·소식만']].map(([k, n]) => `<button role="tab" aria-selected="${f === k}" class="${f === k ? 'on' : ''}" data-act="mailFilter" data-v="${k}">${n}</button>`).join('')}</div>
 <input class="inp grow" id="mailq" placeholder="메일 본문까지 검색 후 Enter" value="${esc(S.mailSearch.kw)}" aria-label="메일 검색">${S.mailSearch.busy ? '<span class="spin"></span><button class="btn sm" data-act="clearMailSearch">검색 취소</button>' : ''}</div>
 ${S.mailSearch.err ? `<div class="box errb" role="alert">${esc(S.mailSearch.err)}</div>` : ''}
-${sr ? `<h2>"${esc(sr.keyword)}" 검색 결과 ${sr.groups.mail?.total ?? 0}건 · ${(sr.groups.mail?.items || []).length}건 표시 <button class="btn sm ghost" data-act="clearMailSearch">${ic('x')}지우기</button></h2><div class="list">${(sr.groups.mail?.items || []).map(x => `<div class="row" ${mailSearchSelectable(x, sr.groups.mail.items) ? 'tabindex="0" data-act="selMailSearch"' : 'aria-disabled="true" title="메일 식별자가 불명확합니다. 그룹웨어 메일함에서 확인하세요."'} data-uid="${esc(x.uid)}" style="grid-template-columns:minmax(112px,160px) minmax(0,1fr) auto"><div>${esc(x.from)}</div><div class="mn"><div class="t">${hl(x.subject || '(제목 없음)', sr.keyword)}${mailSearchSelectable(x, sr.groups.mail.items) ? '' : ' · 식별 확인 필요'}</div><div class="fx">${hl(x.snippet, sr.keyword)}</div></div><div class="w">${esc(shortWhen(x.date))}</div></div>`).join('') || '<div class="empty"><b>결과가 없습니다</b>다른 단어로 찾아보세요.</div>'}</div>` : ''}
+${sr ? `<h2>"${esc(sr.keyword)}" 검색 결과 ${sr.groups.mail?.total ?? 0}건 · ${(sr.groups.mail?.items || []).length}건 표시 <button class="btn sm ghost" data-act="clearMailSearch">${ic('x')}지우기</button></h2><div class="list">${(sr.groups.mail?.items || []).map(x => `<div class="row" ${mailSearchSelectable(x, sr.groups.mail.items) ? 'tabindex="0" data-act="selMailSearch"' : 'aria-disabled="true" title="메일 식별자가 불명확합니다. 그룹웨어 메일함에서 확인하세요."'} data-uid="${esc(x.uid)}" style="grid-template-columns:minmax(112px,160px) minmax(0,1fr) auto"><div>${esc(x.from)}</div><div class="mn"><div class="t">${hl(x.subject || '(제목 없음)', sr.keyword)}${mailSearchSelectable(x, sr.groups.mail.items) ? '' : ' · 식별 확인 필요'}</div><div class="fx">${hl(x.snippet, sr.keyword)}</div></div><div class="w">${esc(shortWhen(x.date))}</div></div>`).join('') || '<div class="empty"><b>결과가 없습니다</b>다른 단어로 찾아보세요.</div>'}</div>${mailSearchMoreHtml(sr)}` : ''}
 <h2>최근 메일 · 최신순 <span class="muted" style="font-size:12px">조회된 ${rows.length}건</span></h2>
 ${snapshot.unread == null ? '<p role="status">메일함 일부를 확인할 수 없습니다. 새로 고침 후 다시 확인하세요.</p>' : ''}
 ${snapshot.unread == null && !rows.length ? '' : listHtml}
@@ -317,7 +327,7 @@ ${snapshot.unread == null && !rows.length ? '' : listHtml}
     const valid = () => owner === currentKey && S.mailSearch === st && st.seq === seq && (typeof getUserKey !== 'function' || getUserKey() === owner);
     if (!valid()) return;
     kw = String(kw ?? '').trim();
-    st.kw = kw; st.res = null; st.err = ''; st.busy = false;
+    st.kw = kw; st.res = null; st.err = ''; st.busy = false; st.page = 1; st.exhausted = false; st.moreErr = false; st.moreBusy = false;
     if (kw.length < 2) { toast('검색어를 두 글자 이상 입력하세요.'); if (S.view === 'mail') renderMain(); return; }
     st.busy = true; if (S.view === 'mail') renderMain();
     try {
@@ -329,6 +339,31 @@ ${snapshot.unread == null && !rows.length ? '' : listHtml}
       st.res = {...r, keyword: kw};
     } catch (e) { if (valid()) { st.err = String(e.message || e).slice(0, 160); toast('메일을 검색하지 못했습니다: ' + st.err); } }
     finally { if (valid()) { st.busy = false; if (S.view === 'mail') renderMain(); } }
+  }
+  // v1.151 메일 검색은 20건에서 끝났다('N건 중 20건 표시'인데 더 볼 길이 없음). 찾기 화면처럼 아래로 내리면 20건씩 이어서 불러온다.
+  function mailSearchMoreHtml(sr) {
+    const st = S.mailSearch, g = sr && sr.groups && sr.groups.mail; if (!g || !Array.isArray(g.items)) return '';
+    const can = !st.exhausted && (g.total == null ? g.items.length >= 20 : g.total > g.items.length);
+    if (!can) return '';
+    return `<div class="acts ap-end"><button class="btn sm ghost" data-act="mailSearchMore" ${st.moreErr ? '' : 'data-auto-more="1" '}${st.moreBusy ? 'disabled' : ''}>${st.moreBusy ? '<span class="spin"></span> 불러오는 중…' : st.moreErr ? '다시 불러오기' : '아래로 내리면 이어서 불러옵니다'}</button></div>`;
+  }
+  async function mailSearchMore() {
+    const st = S.mailSearch, owner = currentKey, sr = st.res, g = sr && sr.groups && sr.groups.mail, seq = st.seq;
+    if (!g || st.busy || st.moreBusy || st.exhausted) return;
+    const valid = () => owner === currentKey && S.mailSearch === st && st.seq === seq && (typeof getUserKey !== 'function' || getUserKey() === owner);
+    const page = (st.page || 1) + 1;
+    st.moreBusy = true; st.moreErr = false;
+    const mb = $('[data-act="mailSearchMore"]'); if (mb) { mb.disabled = true; mb.innerHTML = '<span class="spin"></span> 불러오는 중…'; }
+    try {
+      const r = await GW.search(sr.keyword, {types: ['mail'], pageSize: 20, page});
+      if (!valid()) return;
+      const n = r && r.groups && r.groups.mail;
+      if (!n || n.error || !Array.isArray(n.items)) throw new Error((n && n.message) || '다음 메일을 불러오지 못했습니다.');
+      const seen = new Set(g.items.map(x => x.uid + '|' + x.subject)), add = n.items.filter(x => !seen.has(x.uid + '|' + x.subject));
+      if (!add.length) st.exhausted = true;
+      g.items = [...g.items, ...add]; st.page = page;
+    } catch (e) { if (valid()) { st.moreErr = true; toast(String(e.message || e).slice(0, 100)); } }
+    finally { if (owner === currentKey && S.mailSearch === st) { st.moreBusy = false; if (valid() && S.view === 'mail') renderMain(); } }
   }
   // 다른 영역이 결재함 탭을 고를 때 쓰는 창구(R2: S.apTab 은 결재·메일 영역만 바꾼다). 고른 탭은 빈 목록이어도 유지한다.
   function approvalSetTab(tab) { S.apTab = tab; S.apTabPinned = true; S.apFOpen = false; }

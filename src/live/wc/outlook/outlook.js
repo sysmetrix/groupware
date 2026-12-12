@@ -148,7 +148,7 @@
   // 어떤 주제·범위의 검색인지: 정책 동향의 지금 주제(없으면 청소년)를 따른다. scope 'local' 이면 지역 이름(부천)을 앞에 붙인다.
   function newsQueryNow() {
     const o = outlookState(), topic = typeof policyHomeTopic === 'function' ? policyHomeTopic() : R.POLICY_TOPICS[0];
-    return {topic, query: R.outlookNewsQuery(topic.news || topic.words, o.scope === 'local' ? '부천' : ''), label: topic.label};
+    return {topic, query: R.outlookNewsQuery(topic.nq || topic.news || topic.words, o.scope === 'local' ? '부천' : ''), label: topic.label};
   }
   // v1.143 뉴스 받기: 같은 Google 뉴스 RSS 를 서로 다른 두 경로로 동시에 받아 먼저 온 쪽을 쓴다. 한 경로가 하루 한도(429)·접속 거부로 막혀도 다른 쪽이 받는다.
   //  allorigins: RSS 원문(XML, 느릴 수 있어 20초), rss2json: JSON(빠르지만 하루 한도가 있다). 기사가 0건이면 실패로 보고 다른 경로를 기다린다(모두 0건이면 '기사 없음').
