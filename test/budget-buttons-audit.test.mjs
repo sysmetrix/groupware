@@ -57,7 +57,8 @@ test('load, detail, document and external source actions call the correct target
   f.ctx.leavePane=()=>false; f.S.sel=null; await f.click('ledgerRow',{i:'0'}); assert.equal(f.S.sel,null);
   await f.click('findDocNo',{no:'D1',t:'출장',date:'20260101'}); await f.click('openUrl',{url:'https://example.com',title:'예실'});
   for(const name of ['loadMonthly','loadLedger','loadLedgerAll','pane','findDocNo','openUrl']) assert.ok(f.calls.some(x=>x[0]===name),name);
-  assert.deepEqual(f.calls.find(x=>x[0]==='findDocNo'),['findDocNo','D1','출장','20260101']);
+  assert.deepEqual(f.calls.find(x=>x[0]==='findDocNo'),['findDocNo','D2','회의','20260201'],'원장 줄을 누르면 결재문서 원본을 바로 찾아 연다');
+  assert.deepEqual(f.calls.filter(x=>x[0]==='findDocNo')[1],['findDocNo','D1','출장','20260101']);
 });
 test('exports use selected budget and filtered ledger, not current page only', async()=>{
   const f=fixture(); await f.click('csvBudget'); await f.click('richBudget'); assert.match(f.calls.find(x=>x[0]==='download')[1],/^예산_A_/); assert.match(f.calls.find(x=>x[0]==='copyRich')[1],/<table/);

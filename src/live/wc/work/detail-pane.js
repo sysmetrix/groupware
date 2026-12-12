@@ -110,16 +110,33 @@
   // v1.16.0: 메일 쓰기 창의 보안메일이 켜져 있는지(켜지면 그룹웨어가 '보안메일은 대용량 첨부만…'을 띄운다).
   const secureMailOn = () => { try { return /보안메일은 대용량 첨부만/.test($('#frame iframe').contentDocument.body.innerText); } catch { return false; } };
   const SECURE_NOTE = ' 보안메일이 켜져 있어 [보내기]를 누르면 비밀번호를 묻습니다. 필요 없으면 위의 보안메일 칸을 끄세요.';
+  // 결재가 끝나 고칠 수 없는 문서는 처리 창에서 입력할 것이 없다. 접수·배부·발송처럼 내가 이어서 처리할 문서는 끝난 문서가 아니다.
+  const PANE_ACTION_LISTS = ['pending', 'myReceipt', 'deptWaiting', 'distWaiting', 'sendWaiting'];
+  function paneDocDone() {
+    const keyOf = u => String(String(u || '').match(/diKeyCode=(\d+)/)?.[1] || '');
+    const key = keyOf(S.pane.url);
+    if (!key) return false;
+    const lists = (S.a && S.a.approval && S.a.approval.lists) || {};
+    const hit = [];
+    for (const [kind, l] of Object.entries(lists)) for (const d of ((l && l.docs) || [])) if (keyOf(d.url) === key) hit.push({kind, d});
+    for (const [kind, l] of Object.entries(S.apMore || {})) for (const d of (l || [])) if (keyOf(d.url) === key) hit.push({kind, d});
+    if (S.sel && S.sel.item && keyOf(S.sel.item.url) === key) hit.push({kind: 'search', d: S.sel.item});
+    return hit.length > 0 && hit.every(h => !PANE_ACTION_LISTS.includes(h.kind)) && hit.some(h => R.approvalStatus(h.d).kind === 'done');
+  }
   function markPaneDirty(f, url = S.pane.url) {
     if (!f || !f.isConnected || S.pane.url !== url) return;
+    if (typeof paneDocDone === 'function' && paneDocDone()) return;
     S.pane.dirty = true;
     const b = $('#dirtyNote'); if (b) b.style.display = 'block';
   }
   function watchDirty(f, url) {
     const seen = new WeakMap();
+    // 그룹웨어 문서 보기 화면(editorView)은 글을 다 그린 뒤 스스로 바뀐다. 사용자가 고친 것이 아니다.
+    const viewer = doc => /editorView\.html/.test((doc && doc.location && doc.location.href) || '');
     const valueOf = doc => {
+      if (viewer(doc)) return '[]';
       const values = [...doc.querySelectorAll('input,textarea,select,[contenteditable="true"]')]
-        .filter(el => !['hidden', 'password', 'button', 'submit'].includes(el.type))
+        .filter(el => !['hidden', 'password', 'button', 'submit', 'file'].includes(el.type))
         .map(el => [el.type, el.value, el.checked, el.isContentEditable ? el.innerHTML : null]);
       try { const ctrl = doc.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl;
         if (ctrl) values.push(['hwp', String(ctrl.GetFieldText('_F_CONTENTS_') || '')]);
@@ -128,6 +145,7 @@
     };
     const attach = doc => {
       if (!doc || seen.has(doc)) return;
+      if (viewer(doc)) { seen.set(doc, '[]'); return; }
       seen.set(doc, valueOf(doc));
       ['input', 'change', 'keydown', 'paste', 'drop'].forEach(ev => doc.addEventListener(ev, e => {
         if (!e.isTrusted) return;
@@ -194,9 +212,11 @@
   function leavePane() {
     const back = S.pane.previewBack;
     try { $('#frame iframe')?.__wcCheckDirty?.(); back?.frame?.__wcCheckDirty?.(); } catch {}
-    const dirty = S.pane.dirty || !!(back && back.dirty);
+    const done = typeof paneDocDone === 'function' && paneDocDone();
+    const dirty = !done && (S.pane.dirty || !!(back && back.dirty));
+    if (done) S.pane.dirty = false;
     if (!S.pane.url || !dirty) { delete S.pane.previewBack; return true; }
-    const ok = confirm('처리 창에 입력하던 내용이 있습니다(답장·의견·기안 등).\n보내기·저장·상신을 하지 않았다면 이동할 때 사라집니다.\n(메일은 그룹웨어 설정에 따라 임시보관함에 자동 저장됐을 수 있습니다.)\n그래도 이동할까요?');
+    const ok = confirm('입력하던 내용이 있습니다. 저장·상신 전에 닫으면 사라집니다. 닫을까요?');
     if (ok) { S.pane.dirty = false; delete S.pane.previewBack; }
     return ok;
   }

@@ -9,7 +9,7 @@
       return {ok: true, text: `“${chatCut(it.title, 50)}” 공지를 열까요? 열면 그룹웨어에서 읽음으로 바뀝니다.`, cards: [{type: 'confirm', variant: 'mail', risk: 'low', title: it.title || '(제목 없음)', badge: '공지', badgeTone: 'todo', warn: '열면 읽음 처리 · 상세 창에 표시', confirmLabel: '열기', cancelLabel: '닫기', onConfirm: async () => openUrl(it.url, {title: it.title}) === false ? {ok: false, text: '작성 중인 화면이 있어 열지 않았습니다.'} : {ok: true, text: '상세 창에 열었습니다.'}}]};
     }
     if (!a.query) return run0(a, ctx);
-    if (a.kind === 'doc') { const p = cuPickDoc({query: a.query}); if (p.x && p.x.key && S.a.actions.some(t => t.key === p.x.key)) { selectAction(p.x.key); return {ok: true, text: `“${chatCut(p.x.title, 50)}” 문서를 상세 창에 열었습니다.`}; } return {ok: true, text: `“${chatCut(a.query, 30)}” 문서를 내 할 일·결재 목록에서 바로 찾지 못했습니다. “${chatCut(a.query, 20)} 문서 찾아줘”로 검색한 뒤 번호로 열어 주세요.`}; }
+    if (a.kind === 'doc') { const p = cuPickDoc({query: a.query}); if (p.x && p.x.key && S.a.actions.some(t => t.key === p.x.key)) { selectAction(p.x.key, {openDocument: true}); return {ok: true, text: `“${chatCut(p.x.title, 50)}” 문서를 상세 창에 열었습니다.`}; } return {ok: true, text: `“${chatCut(a.query, 30)}” 문서를 내 할 일·결재 목록에서 바로 찾지 못했습니다. “${chatCut(a.query, 20)} 문서 찾아줘”로 검색한 뒤 번호로 열어 주세요.`}; }
     const p = cuPickMail({query: a.query});
     if (p.none) return {ok: true, text: `“${chatCut(a.query, 30)}”와 제목이 맞는 메일을 찾지 못했습니다.`, data: {count: 0}};
     if (p.choices) return p.choices.length ? cuChoices(p.choices, '을 열까요') : {ok: false, text: '열 메일이 없습니다.'};
