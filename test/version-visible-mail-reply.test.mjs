@@ -28,7 +28,7 @@ const PLAIN = 'https://gw.example/#popup?MicroModuleCode=mail&callComp=UDAP001&m
 test('side menu and launcher button carry the installed version, header keeps only the clean brand and AI action', () => {
   // header keeps only clean title without cluttering version chip
   assert.doesNotMatch(read('core/shell.js'), /id="verChip"/);
-  assert.match(read('core/shell.js'), /data-act="openCmd"[^>]*>.*AI 지시<\/button>/);
+  assert.match(read('core/overlays.js'), /action\('openCmd','AI에게 말로 맡기기'/);
   const views = read('core/views.js');
   assert.match(views, /class="navver \$\{v\.state\}"/);
   assert.match(read('core/shell.js'), /<span class="v" title="설치된 버전">v' \+ esc\(VERSION\) \+ '<\/span>/);
