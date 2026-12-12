@@ -45,3 +45,15 @@ test('문서를 누르는 여러 영역이 같은 방식(원본 바로 열기)�
   for (const [file, re] of [['chat/ui.js', /selectAction\(v, \{openDocument: true\}\)/], ['chat/ui.js', /selectAction\(itemKey, \{openDocument: true\}\)/], ['core/overlays.js', /selectAction\(x\.key, \{openDocument: true\}\)/], ['schedule/actions.js', /selectAction\(el\.dataset\.k, \{openDocument: true\}\)/], ['work/actions.js', /selDeadline[^\n]*openDocument: true/], ['todo/todo-views.js', /selectAction\(act\.key, \{openDocument: true\}\)/], ['todo/actions.js', /selectAction\(k, \{openDocument: true\}\)/], ['chat/open.js', /selectAction\(p\.x\.key, \{openDocument: true\}\)/]])
     assert.match(readFileSync(new URL('../src/live/wc/' + file, import.meta.url), 'utf8'), re, file);
 });
+test('문서 화면에 칸이 늦게 생겨도 고친 것으로 세지 않지만, 처음 있던 칸을 고치면 센다', () => {
+  const fields = [{tagName: 'INPUT', type: 'text', value: 'a', checked: false}], listeners = {};
+  const doc = {location: {href: 'https://gw.bwyf.or.kr/'}, querySelectorAll: s => s === 'iframe' ? [] : fields, querySelector: () => null, addEventListener: (n, fn) => listeners[n] = fn};
+  const frame = {isConnected: true, contentDocument: doc};
+  const S = {pane: {url: '/doc', dirty: false}};
+  const api = runInNewContext(GW_SEL_SRC + chunk(detail, '  function markPaneDirty', '  // 메일 쓰기') + chunk(detail, '  function leavePane()', '  // After the user') + ';({watchDirty,leavePane})', {S, $: s => s === '#frame iframe' ? frame : {style: {}}, setInterval: () => 1, clearInterval() {}, confirm: () => false});
+  api.watchDirty(frame, '/doc');
+  fields.push({tagName: 'DIV', type: undefined, value: undefined, checked: undefined, isContentEditable: true, innerHTML: '<p>늦게 그려짐</p>'});
+  assert.equal(api.leavePane(), true, '늦게 생긴 칸은 묻지 않는다');
+  fields[0].value = 'b';
+  assert.equal(api.leavePane(), false, '처음부터 있던 칸을 고치면 묻는다');
+});

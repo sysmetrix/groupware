@@ -82,7 +82,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1946KB(v1.145.0, 2026-12-12, 1927KB에서 상향: 사용자 지적 '인증 프로그램·청소년 시설은 청소년에만 해당하는데 모든 주제에 있다, 다른 대상은 상응하는 탭이 필요' - 주제별 탭 구성표와 현장 탭(18개 주제의 이름·소개·확인된 누리집 바로가기 27곳·공공데이터 3종 읽기·표·활용신청 안내), 청소년 자료 불러오기 제한이 약 +17.7KB. 대부분 한글 문구(글자당 3바이트)라 줄이기 어렵다).
 // 1950KB(v1.149.0, 2026-12-12, 1946KB에서 상향: 사용자 지적 '홈·일정 근태에 시간외·휴일근무가 빠지고 몇 개만 보인다' - 신청 현황과 일별 기록 합치기(mergeAttendanceRows), 근무일대체, 결재 중 시간외, 겹침 쌓기가 약 +3KB. 올린 뒤 여유는 약 1KB).
 // 1958KB(v1.151.0, 2026-12-12, 1950KB에서 상향: 사용자 요청 '오늘 한 개선을 같은 패턴의 다른 화면에도' - 범용 이어 불러오기(찾기·문서 찾기·메일 검색·할 일), 홈 정책 카드의 다른 주제·현장 바로가기·인구 받기, 주제별 뉴스 검색어 15개, 설정의 확장 기능 상태가 약 +6KB. 대부분 한글 문구(글자당 3바이트)라 줄이기 어렵다).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1958 * 1024;
+// 1960KB(v1.154.1, 2026-12-12, 1958KB에서 상향: 사용자 요청 '문서 닫을 때 경고가 길고 결재완료 문서에도 뜬다' - 결재완료 판정(paneDocDone)·칸별 기준 비교·원장 원본 열기와 업데이트 내역 문구가 약 +1KB로 예산을 120바이트 넘었고, 올린 뒤 여유는 약 1KB).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1960 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
