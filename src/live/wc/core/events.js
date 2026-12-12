@@ -28,7 +28,7 @@
     if (AUTO.running && $('#recplay') && !hasStop) { recAbort(); toast('재생 중지를 요청했습니다.'); return; }
     // 1. If any overlay, dropdown menu, modal, or modal is open, clicking outside it closes it IMMEDIATELY
     if ((S.menuOpen || S.paletteOpen || S.helpOpen) && !hasStop) {
-      if (!['menuNew', 'menuBell', 'menuView', 'help', 'openPalette', 'rowMenu'].includes(act)) {
+      if (!['menuNew', 'menuBell', 'menuView', 'menuAcct', 'help', 'openPalette', 'rowMenu'].includes(act)) {
         if (S.paletteOpen && typeof overlayDiscardAsk === 'function' && overlayDiscardAsk()) return;
         closeOverlay();
       }
@@ -72,6 +72,7 @@
       case 'area': S.filter.area = v; renderMain(); break;
       case 'showHidden': S.filter.showHidden = !S.filter.showHidden; renderMain(); break;
       case 'menuView': openMenu('view'); break;
+      case 'menuAcct': if (S.menuOpen === 'acct') closeOverlay(); else { closeOverlay(); openMenu('acct', el); } break;
       case 'copy': copyText(v); break;
       case 'toastUndo': undo(); root.querySelector('.toast')?.remove(); break;
       case 'toastClose': root.querySelector('.toast')?.remove(); break;

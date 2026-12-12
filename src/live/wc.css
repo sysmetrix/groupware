@@ -3141,7 +3141,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 /* 헤더 아이콘 인터랙션: 호버·열림·클릭 상태에 절제된 움직임을 준다 */
 .wc header :is(.hb,.stat) .i,.wc header .srch .i,.wc .new-action .new-icon,.wc .new-action .new-icon .i{transition:transform .22s cubic-bezier(.22,1,.36,1),color .18s ease,background .18s ease}
 .wc header :is(.hb,.stat):active .i{transform:scale(.92)}
-.wc header .hb[data-act="menuNew"][aria-expanded="true"],.wc header #bell[aria-expanded="true"],.wc header .hb[data-act="menuView"][aria-expanded="true"]{background:var(--accent-soft);color:var(--accent)}
+.wc header .hb[data-act="menuNew"][aria-expanded="true"],.wc header #bell[aria-expanded="true"],.wc header .hb[data-act="menuView"][aria-expanded="true"],.wc header #acct[aria-expanded="true"]{background:var(--accent-soft);color:var(--accent)}
 .wc header .hb[data-act="menuNew"]:is(:hover,:focus-visible) .i,.wc header .hb[data-act="menuNew"][aria-expanded="true"] .i{transform:scale(1.14) rotate(-8deg)}
 .wc header .navtg:is(:hover,:focus-visible) .i{transform:translateX(-1.5px)}
 .wc header .navtg[aria-pressed="true"]:is(:hover,:focus-visible) .i{transform:translateX(1.5px)}
@@ -3159,3 +3159,29 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .new-action:is(:hover,:focus-visible) .new-icon{transform:scale(1.07)}
 .wc .new-action.new-ai:is(:hover,:focus-visible) .new-icon .i{transform:scale(1.12) rotate(12deg)}
 @media(prefers-reduced-motion:reduce){.wc header :is(.hb,.stat,.srch) .i,.wc header .hb.acct .av,.wc .new-action .new-icon,.wc .new-action .new-icon .i{transition:none!important;animation:none!important;transform:none!important}}
+
+/* 내 카드 팝오버 (헤더 이름 칩) */
+.wc .acct-pop{width:min(340px,calc(100vw - 24px));min-width:0;max-width:340px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.wc .acct-hd{display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.wc .acct-av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent);font-size:16px;font-weight:700}
+.wc .acct-id{min-width:0;display:flex;flex-direction:column;gap:2px}
+.wc .acct-id b{font-size:15px;color:var(--fg);line-height:1.3}
+.wc .acct-role{font-size:12px;font-weight:500;color:var(--muted)}
+.wc .acct-org{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wc .acct-lid{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:2px}
+.wc .acct-cp{border:1px solid var(--line2);background:var(--card);color:var(--fg-secondary);border-radius:5px;padding:1px 6px;font-size:12px;cursor:pointer}
+.wc .acct-cp:hover{background:var(--soft);color:var(--fg)}
+.wc .acct-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.wc .acct-cell{padding:8px 10px;border-radius:9px;background:var(--soft);display:flex;flex-direction:column;gap:2px;min-width:0}
+.wc .acct-k{font-size:12px;color:var(--muted)}
+.wc .acct-v{font-size:13px;font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wc .acct-v.st-ok{color:var(--ok-text,var(--ok))}
+.wc .acct-v.st-warn{color:var(--md)}
+.wc .acct-v.st-err{color:var(--hi)}
+.wc .acct-tags{display:flex;flex-wrap:wrap;gap:6px}
+.wc .acct-tag{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--muted);font-weight:500}
+.wc .acct-tag.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.wc .acct-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:8px;border-top:1px solid var(--line)}
+.wc .acct-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--fg-secondary);font-size:12px;font-weight:600;cursor:pointer;transition:background .12s ease,border-color .12s ease,color .12s ease}
+.wc .acct-btn:hover{background:var(--soft);border-color:var(--accent-soft);color:var(--fg)}
+.wc .acct-btn .i{width:15px;height:15px;color:var(--accent)}

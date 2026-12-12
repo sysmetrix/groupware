@@ -170,6 +170,44 @@
       NTF.popConfirm = false; $('#overlay').innerHTML = ntfPopHtml(); $('#bell')?.setAttribute('aria-expanded', 'true');
       ntfPopRefresh(false);
       setTimeout(() => { if (S.menuOpen === 'bell') ($('#overlay .ntf-pop .ntf-pi') || $('#overlay .ntf-pop button'))?.focus(); }, 0);
+    } else if (which === 'acct') {
+      const pr = (S.raw && S.raw.principal) || {};
+      const nm = String(pr.name || '').trim() || '로그인 사용자';
+      const role = [pr.position, pr.duty].map(x => String(x || '').trim()).filter(Boolean).join(' · ');
+      const org = [pr.compName, pr.deptName].map(x => String(x || '').trim()).filter(Boolean).join(' · ');
+      const lid = String(pr.loginId || '').trim();
+      const hm = t => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 4 ? d.slice(0, 2) + ':' + d.slice(2, 4) : ''; };
+      const att = !S.error && !(S.raw && S.raw.sessionExpired) && S.raw && S.raw.data && S.raw.data.attendance ? S.raw.data.attendance.today : null;
+      const come = att && !att.error ? hm(att.come) : '', leaveT = att && !att.error ? hm(att.leave) : '';
+      const attTxt = !att || att.error ? '확인 못 함' : come ? (leaveT ? `출근 ${come} · 퇴근 ${leaveT}` : `출근 ${come}`) : '출근 기록 없음';
+      const lvSt = S.raw && S.raw.status && S.raw.status.leave;
+      const lv = !S.error && !(S.raw && S.raw.sessionExpired) && (!lvSt || (lvSt.ok !== false && !lvSt.error)) && S.raw && S.raw.data && S.raw.data.leave;
+      const lvTxt = lv && Number.isFinite(lv.remaining) ? fmtDays(lv.remaining) : '확인 못 함';
+      const expired = S.error === 'SESSION' || !!(S.raw && S.raw.sessionExpired);
+      const sessCls = expired ? 'err' : S.error ? 'warn' : 'ok';
+      const sessTxt = expired ? '로그인 만료' : S.error ? '연결 오류' : '연결됨';
+      const syncTxt = S.lastRefresh ? hhmm(S.lastRefresh) : '미확인';
+      const gcalOn = !!(S.settings && S.settings.gcalEmail);
+      const aiOn = !!(POLICY.aiEndpoint || (S.settings && (S.settings.aiKey || S.settings.openaiKey || S.settings.claudeKey)));
+      const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
+      const pos = r ? `top:${Math.round(r.bottom - hr.top + 6)}px;right:${Math.max(8, Math.round(hr.right - r.right))}px;left:auto` : '';
+      $('#overlay').innerHTML = `<div class="menu acct-pop" role="dialog" aria-label="내 정보 및 접속 상태" data-stop="1" style="${pos}">
+        <div class="acct-hd"><span class="acct-av" aria-hidden="true">${esc(nm.slice(0, 1))}</span><div class="acct-id"><b>${esc(nm)}${role ? ` <span class="acct-role">${esc(role)}</span>` : ''}</b>${org ? `<div class="acct-org">${esc(org)}</div>` : ''}${lid ? `<div class="acct-lid"><span>ID ${esc(lid)}</span><button type="button" class="acct-cp" data-act="copy" data-v="${esc(lid)}" aria-label="로그인 아이디 복사">복사</button></div>` : ''}</div></div>
+        <div class="acct-grid">
+          <div class="acct-cell"><span class="acct-k">오늘 근태</span><b class="acct-v">${esc(attTxt)}</b></div>
+          <div class="acct-cell"><span class="acct-k">남은 연차</span><b class="acct-v">${esc(lvTxt)}</b></div>
+          <div class="acct-cell"><span class="acct-k">그룹웨어 세션</span><b class="acct-v st-${sessCls}">${esc(sessTxt)}</b></div>
+          <div class="acct-cell"><span class="acct-k">마지막 동기화</span><b class="acct-v">${esc(syncTxt)}</b></div>
+        </div>
+        <div class="acct-tags"><span class="acct-tag${gcalOn ? ' on' : ''}">${gcalOn ? '구글 캘린더 연결됨' : '구글 캘린더 미연동'}</span><span class="acct-tag${aiOn ? ' on' : ''}">${aiOn ? 'AI 연결됨' : 'AI 미연결'}</span></div>
+        <div class="acct-acts">
+          <button type="button" class="acct-btn" data-act="view" data-v="attendance">${ic('clock')}근태·연차</button>
+          <button type="button" class="acct-btn" data-act="openHistory">${ic('doc')}작업 내역</button>
+          <button type="button" class="acct-btn" data-act="relogin">${ic('refresh')}세션 새로고침</button>
+        </div>
+      </div>`;
+      $('#acct')?.setAttribute('aria-expanded', 'true');
+      setTimeout(() => { if (S.menuOpen === 'acct') ($('#overlay .acct-pop button'))?.focus({preventScroll: true}); }, 0);
     }
     $('#overlay').querySelectorAll('.mi[data-act]').forEach(el => { if (!el.hasAttribute('role')) el.setAttribute('role', 'button'); el.tabIndex = 0; });
     // v1.106.7: 새로 만들기·더 보기도 알림처럼 열면 첫 항목으로 초점이 가고(방향키로 이동, timers-keys), 단추에 열림 상태를 알린다.
@@ -200,7 +238,7 @@
     return askConfirm(title, message, okLabel, danger);
   }
   function closeOverlay() {
-    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false'); root.querySelectorAll('header [data-act=menuNew], header [data-act=menuView]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false'); $('#acct')?.setAttribute('aria-expanded', 'false'); root.querySelectorAll('header [data-act=menuNew], header [data-act=menuView]').forEach(b => b.setAttribute('aria-expanded', 'false'));
     if (lastOverlayFocus && lastOverlayFocus.isConnected && typeof lastOverlayFocus.focus === 'function') { try { lastOverlayFocus.focus(); } catch {} }
     lastOverlayFocus = null;
   }
