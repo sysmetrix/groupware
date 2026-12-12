@@ -91,7 +91,7 @@
     const tops = [...top.children].filter(x => !x.querySelector('button')).reduce((n, x) => n + textW(x), 0);
     inner = Math.max(inner, tops + 60);
     return {
-      width: Math.min(w.screen.availWidth, Math.max(560, Math.ceil(inner + 15 + padX))) + (w.outerWidth - w.innerWidth),
+      width: Math.min(w.screen.availWidth, Math.max(380, Math.ceil(inner + 15 + padX))) + (w.outerWidth - w.innerWidth),
       height: Math.min(w.screen.availHeight, Math.ceil(top.getBoundingClientRect().height + box.getBoundingClientRect().height + padY + (withBar ? 46 : 0))) + (w.outerHeight - w.innerHeight)
     };
   }
@@ -143,7 +143,7 @@
     try {
       const u = new URL(el.dataset.url, location.origin);
       if (u.origin !== location.origin || u.pathname !== '/' || !u.hash.startsWith('#/popup?')) throw new Error('invalid');
-      const width = Math.min(620, screen.availWidth), height = Math.min(520, screen.availHeight);
+      const width = Math.min(420, screen.availWidth), height = Math.min(520, screen.availHeight);
       const w = window.open(u.href, '_blank', `popup=yes,width=${width},height=${height},resizable=yes,scrollbars=yes`);
       if (!w) { toast('팝업이 차단되었습니다. 브라우저에서 팝업을 허용해 주세요.'); return; }
       try { w.opener = null; } catch {}
@@ -160,7 +160,6 @@
           // 저장 줄은 전표 틀 오른쪽 위(사업장 이름 줄의 빈자리)에 둔다. 이름이 길어 겹치면 아래로 내린다
           const bar = d.createElement('div');
           bar.style.cssText = 'position:fixed;right:36px;top:16px;z-index:2147483647;display:flex;align-items:center;gap:8px;font:12px sans-serif';
-          const label = d.createElement('span'); label.textContent = 'PNG에 카드번호가 포함됩니다'; label.style.cssText = 'color:#555';
           const save = d.createElement('button'); save.textContent = 'PNG 저장'; save.style.cssText = 'background:#16596d;color:#fff;border:0;border-radius:7px;padding:8px 14px;cursor:pointer;font-weight:700';
           save.onclick = async () => {
             if (!cduSyncOwner() || CDU.owner !== owner) { w.alert('계정이 변경되어 저장을 중단했습니다.'); return; }
@@ -172,7 +171,7 @@
             } catch (error) { w.alert('PNG 저장에 실패했습니다. ' + (error.message || '다시 시도해 주세요.')); }
             finally { save.disabled = false; }
           };
-          bar.append(label, save); d.body.appendChild(bar);
+          bar.append(save); d.body.appendChild(bar);
           try { const n = cduSlipNeed(w, d, false); w.resizeTo(n.width, n.height); } catch {}
           setTimeout(() => {
             try {

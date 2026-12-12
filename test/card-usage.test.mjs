@@ -182,7 +182,7 @@ test('매출전표 화면: 금액 단추가 그룹웨어 전표 창을 연다', 
   assert.match(frag, /popup=yes,width=\$\{width\},height=\$\{height\}/);
   assert.match(frag, /w\.resizeTo\(/);
   assert.match(frag, /box\.getBoundingClientRect\(\)\.height/);
-  assert.match(frag, /PNG에 카드번호가 포함됩니다/);
+  assert.doesNotMatch(frag, /PNG에 카드번호가 포함됩니다/);
   assert.match(frag, /canvas\.toBlob\(resolve, 'image\/png'\)/);
   assert.match(frag, /function cduSlipNeed/);
   assert.match(frag, /function cduSlipPng/);
