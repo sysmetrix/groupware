@@ -1116,6 +1116,11 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b.dr-away{background:color-mix(in srgb,var(--md) 30%,transparent);color:var(--md);font-weight:700}
 .wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b.dr-car{background:color-mix(in srgb,var(--ok) 30%,transparent);color:var(--ok-text);font-weight:700}
 .wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b:hover,.wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b:focus-visible{top:2px;bottom:2px;filter:none;box-shadow:inset 0 0 0 1px currentColor}
+/* v1.162.3 하루 띠 막대(보이는 높이 16px)를 투명 테두리로 24px 버튼으로 키워 누르는 영역을 넓힌다. 배경은 안쪽(padding-box)만 칠해 모양은 그대로이고,
+   모서리 반지름은 테두리만큼 줄어드는 것을 세로축에 4px 더해 맞춘다(5px/9px). 호버는 테두리를 3px로 줄여 예전처럼 2px 커진다. */
+.wc .dr2 .dr-lane:not(.dr-lane-m) .dr-track{height:24px}
+.wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b{top:0;bottom:0;border:solid transparent;border-width:4px 0;border-radius:5px/9px;background-clip:padding-box!important} /* !important: .dr-away · .dr-car 등 종류별 background 단축 속성이 clip 을 border-box 로 되돌리는 것을 막는다 */
+.wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b:hover,.wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b:focus-visible{top:0;bottom:0;border-width:3px 0;border-radius:5px/8px}
 .wc .dr2 .dr-b:not(.dr-wide):not(.dr-fit) .dr-bt{position:absolute;visibility:hidden;white-space:nowrap;font-size:12px;pointer-events:none}
 .wc .dr2 .dr-b.dr-fit{padding:0 4px;font-size:12px;white-space:nowrap}
 .wc .dr2 .dr-cap[hidden]{display:none}
