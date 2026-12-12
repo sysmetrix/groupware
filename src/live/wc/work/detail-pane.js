@@ -130,23 +130,28 @@
     const b = $('#dirtyNote'); if (b) b.style.display = 'block';
   }
   function watchDirty(f, url) {
-    const seen = new WeakMap();
+    const seen = new WeakSet();
     // 그룹웨어 문서 보기 화면(editorView)은 글을 다 그린 뒤 스스로 바뀐다. 사용자가 고친 것이 아니다.
     const viewer = doc => /editorView\.html/.test((doc && doc.location && doc.location.href) || '');
-    const valueOf = doc => {
-      if (viewer(doc)) return '[]';
-      const values = [...doc.querySelectorAll('input,textarea,select,[contenteditable="true"]')]
-        .filter(el => !['hidden', 'password', 'button', 'submit', 'file'].includes(el.type))
-        .map(el => [el.type, el.value, el.checked, el.isContentEditable ? el.innerHTML : null]);
-      try { const ctrl = doc.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl;
-        if (ctrl) values.push(['hwp', String(ctrl.GetFieldText('_F_CONTENTS_') || '')]);
-      } catch {}
-      return JSON.stringify(values);
-    };
-    const attach = doc => {
+    // 칸마다 처음 본 값을 기준으로 삼는다. 문서 화면은 칸이 늦게 생기므로, 문서 전체를 한 번에 비교하면 늦게 생긴 칸이 고친 것으로 잡힌다.
+    const base = new WeakMap();
+    const fieldsOf = doc => viewer(doc) ? [] : [...doc.querySelectorAll('input,textarea,select,[contenteditable="true"]')]
+      .filter(el => !['hidden', 'password', 'button', 'submit', 'file'].includes(el.type));
+    const fieldValue = el => JSON.stringify([el.type, el.value, el.checked, el.isContentEditable ? el.innerHTML : null]);
+    const hwpValue = doc => { try { const ctrl = doc.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl; return ctrl ? String(ctrl.GetFieldText('_F_CONTENTS_') || '') : null; } catch { return null; } };
+    const hwpBase = new WeakMap();
+    // 처음 본 칸은 기준만 적고, compare 일 때 이미 기준이 있는 칸이 달라졌으면 true.
+    const changed = (doc, compare) => {
+      let diff = false;
+      for (const el of fieldsOf(doc)) { const v = fieldValue(el); if (!base.has(el)) base.set(el, v); else if (compare && base.get(el) !== v) diff = true; }
+      const h = hwpValue(doc);
+      if (h !== null) { if (!hwpBase.has(doc)) hwpBase.set(doc, h); else if (compare && hwpBase.get(doc) !== h) diff = true; }
+      return diff;
+    };    const attach = doc => {
       if (!doc || seen.has(doc)) return;
-      if (viewer(doc)) { seen.set(doc, '[]'); return; }
-      seen.set(doc, valueOf(doc));
+      seen.add(doc);
+      if (viewer(doc)) return;
+      changed(doc, false);
       ['input', 'change', 'keydown', 'paste', 'drop'].forEach(ev => doc.addEventListener(ev, e => {
         if (!e.isTrusted) return;
         if (ev === 'keydown' && !['Backspace', 'Delete', 'Enter'].includes(e.key) && !(e.key?.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey)) return;
@@ -159,7 +164,7 @@
       try { const walk = doc => {
         if (!doc) return;
         attach(doc);
-        if (compare && seen.get(doc) !== valueOf(doc)) markPaneDirty(f, url);
+        if (changed(doc, compare)) markPaneDirty(f, url);
         for (const i of doc.querySelectorAll('iframe')) { try { walk(i.contentDocument); } catch {} }
       }; walk(f.contentDocument); } catch {}
       return true;
