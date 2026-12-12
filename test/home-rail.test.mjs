@@ -122,6 +122,25 @@ test('직원 시간표와 선택 상세는 부재·근무·혼합을 같은 이�
   }
 });
 
+test('일정을 확인하지 못했으면 빈 시간을 만들지 않고, 확인된 0건은 기존대로 보인다', () => {
+  const gapUi = h => (h.match(/data-v="g\.\d+"/g) || []).length;
+  const ok = setup(), okHtml = ok.homeDashHtml(ok.homeData());
+  assert.equal(gapUi(okHtml), 4, '확인된 0건에는 빈 시간이 보인다');
+  const unknown = setup();
+  unknown.S.raw.data.schedule = undefined;
+  const uh = unknown.homeDashHtml(unknown.homeData());
+  assert.equal(gapUi(uh), 0);
+  assert.match(uh, /일정을 확인하지 못해 빈 시간을 계산하지 않았습니다/);
+  assert.doesNotMatch(uh, /근무 시간 안에 30분 넘게 빈 곳이 없습니다|이 시간 자원 예약/);
+  const day = setup();
+  day.GW = {scheduleRange: () => new Promise(() => {})};
+  const d = day.homeData();
+  day.acts.homeRailDay(null, '-1');
+  const loading = day.homeDashHtml(d);
+  assert.equal(gapUi(loading), 0, '다른 날을 읽는 중에는 빈 시간이 없다');
+  assert.match(loading, /불러오는 중/);
+});
+
 test('동명이인은 직원 번호가 다르면 서로 다른 줄에 표시한다', () => {
   const c = setup();
   c.R.teamHomeSummary = () => ({leave: [{emp: '1', name: '가나다', dept: '부서', label: '외출', time: '09:00~11:00'}, {emp: '2', name: '가나다', dept: '부서', label: '조퇴', time: '16:00~18:00'}], trip: []});
