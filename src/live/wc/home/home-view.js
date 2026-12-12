@@ -249,7 +249,8 @@
       });
       lanes.push({k: 'a' + i, name: person.name, r: rr, person: true});
     });
-    const gaps = !restDay && off >= 0 && typeof R.homeFreeGaps === 'function' ? R.homeFreeGaps(v.timeline, {startMin: wh.startMin, endMin: wh.endMin, nowMin: today ? nowMin : null}).slice(0, 6) : [];
+    const schedKnown = !(v.unknown || v.loading || v.loadErr); // 일정을 못 읽었는데 빈 시간을 계산하면 하루가 통째로 비어 보인다
+    const gaps = schedKnown && !restDay && off >= 0 && typeof R.homeFreeGaps === 'function' ? R.homeFreeGaps(v.timeline, {startMin: wh.startMin, endMin: wh.endMin, nowMin: today ? nowMin : null}).slice(0, 6) : [];
     homeRailLast.gaps = gaps;
     const sel = homeRailSt.sel, canRes = typeof allowed !== 'function' || allowed('resource');
     const state = (from, to) => !today ? '' : to <= nowMin ? '지남' : from <= nowMin ? '진행 중' : homeDur(from - nowMin) + ' 뒤';
@@ -324,7 +325,7 @@
     }
     if (people.length > 4) notes.push(`<button type="button" class="hm-link" data-act="homeRailPeople" aria-expanded="${!!homeRailSt.allPeople}">${homeRailSt.allPeople ? '4명만 보기' : `외 ${people.length - shown.length}명 모두 보기`}</button><button type="button" class="hm-link" data-act="homeRailCal" data-v="${esc(d8)}">달력에서 보기</button>`);
     if (r.outside) notes.push(`<span>이 시간대 밖 일정 ${r.outside}건</span>`);
-    const free = gaps.length ? `<div class="dr-free"><span class="dr-free-k">${today ? '남은 빈 시간' : '빈 시간'}</span>${gaps.slice(0, 3).map((g, i) => `<button type="button" class="dr-fc${sel === 'g.' + i ? ' on' : ''}" data-act="homeRailSel" data-v="g.${i}" aria-pressed="${sel === 'g.' + i}">${esc(g.from)}~${esc(g.to)}</button>`).join('')}${gaps.length > 3 ? `<span class="dr-free-m">외 ${gaps.length - 3}곳</span>` : ''}</div>` : restDay || (today && nowMin >= wh.endMin) ? '' : '<div class="dr-free"><span class="dr-free-k">빈 시간</span><span class="dr-free-m">근무 시간 안에 30분 넘게 빈 곳이 없습니다</span></div>';
+    const free = gaps.length ? `<div class="dr-free"><span class="dr-free-k">${today ? '남은 빈 시간' : '빈 시간'}</span>${gaps.slice(0, 3).map((g, i) => `<button type="button" class="dr-fc${sel === 'g.' + i ? ' on' : ''}" data-act="homeRailSel" data-v="g.${i}" aria-pressed="${sel === 'g.' + i}">${esc(g.from)}~${esc(g.to)}</button>`).join('')}${gaps.length > 3 ? `<span class="dr-free-m">외 ${gaps.length - 3}곳</span>` : ''}</div>` : restDay || (today && nowMin >= wh.endMin) ? '' : `<div class="dr-free"><span class="dr-free-k">빈 시간</span><span class="dr-free-m">${schedKnown ? '근무 시간 안에 30분 넘게 빈 곳이 없습니다' : '일정을 확인하지 못해 빈 시간을 계산하지 않았습니다'}</span></div>`;
     const tl = !today && typeof R.homeTimelineCompact === 'function' ? R.homeTimelineCompact(v.timeline, 30) : null;
     const list = tl && tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(x => `<li class="hm-tl-${esc(x.kind)}"><span class="hm-tl-t">${x.allDay ? '종일' : esc(x.from) + (x.to ? '~' + esc(x.to) : '')}</span><span class="hm-tl-l">${esc(x.label)}</span></li>`).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건</div>` : ''}` : '';
     const over = `<div class="dr-over" aria-hidden="true">${today ? `<i class="dr-veil" id="drPast" style="width:${r.now.left}%"></i>` : ''}${band ? `<i class="dr-band" style="left:${P(band[0])}%;width:${Math.max(0.6, +(P(band[1]) - P(band[0])).toFixed(2))}%"></i>` : ''}${today && r.now.inRange ? `<div class="dr-now${r.now.edge ? ' dr-edge-' + r.now.edge : ''}" id="drNow" style="left:${r.now.left}%"><b><span class="dr-hm">${esc(r.now.label)}</span><span class="dr-ss"></span></b></div>` : ''}<div class="dr-hover" id="drHover" hidden><b></b></div></div>`;
