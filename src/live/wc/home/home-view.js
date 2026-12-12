@@ -66,7 +66,7 @@
       const day = team.cal.byDate[t8] || [];
       for (const x of day) if (x.mine && x.kind !== 'ot') out.timeline.push(homeMineRow(x));
       const sum = R.teamHomeSummary(team.cal, new Date());
-      let aw = [...sum.leave, ...sum.trip];
+      let aw = [...sum.leave, ...sum.trip, ...(sum.ot || []).filter(x => !x.mine), ...(sum.swap || []).filter(x => !x.mine)]; // v1.153 주말·휴일에 일하는 직원(휴일근무·근무일대체)도 줄로 보인다
       const dp = typeof effDept === 'function' ? effDept(team.cal.depts) : '';
       if (dp) aw = aw.filter(x => x.dept === dp);
       out.away = aw;
@@ -183,7 +183,7 @@
     if (!out.teamUnknown) {
       const day = team.cal.byDate[d8] || [];
       for (const x of day) if (x.mine && x.kind !== 'ot') out.timeline.push(homeMineRow(x));
-      let aw = day.filter(x => x.kind === 'leave' || x.kind === 'trip');
+      let aw = day.filter(x => x.kind === 'leave' || x.kind === 'trip' || ((x.kind === 'ot' || x.kind === 'swap') && !x.mine));
       const dp = typeof effDept === 'function' ? effDept(team.cal.depts) : '';
       if (dp) aw = aw.filter(x => x.dept === dp);
       out.away = aw;
@@ -222,14 +222,14 @@
       if (!person) { person = {key, name: String(x.name || ''), items: []}; people.push(person); }
       person.items.push(x);
     }
-    const shown = people.slice(0, 4);
+    const shown = homeRailSt.allPeople ? people : people.slice(0, 4); // v1.153 4명에서 말없이 잘리던 것: '외 N명'을 눌러 모두 펼친다
     shown.forEach((person, i) => {
       const entries = person.items.map(x => {
         const t = String(x.time || ''), label = String(x.label || '').replace(/^(관내|관외)/, '').trim() || '자리 비움';
-        return {from: t.slice(0, 5), to: t.slice(6, 11), label, allDay: !t, kind: 'away'};
+        return {from: t.slice(0, 5), to: t.slice(6, 11), label, allDay: !t, kind: x.kind === 'ot' || x.kind === 'swap' ? 'car' : 'away'}; // 근무하는 사람은 부재가 아니라 근무(초록)로
       });
       const rr = R.homeDayRail(entries, opt);
-      for (const it of entries.filter(x => x.allDay)) rr.blocks.push({left: 0, width: 100, label: it.label, time: '종일', kind: 'away', done: false});
+      for (const it of entries.filter(x => x.allDay)) rr.blocks.push({left: 0, width: 100, label: it.label, time: '종일', kind: it.kind, done: false});
       // 같은 시간대의 부재는 한 칸으로 묶고 종류는 모두 남긴다. 중복 항목은 이름을 한 번만 보여 준다.
       const merged = [];
       for (const b of rr.blocks.sort((a, z) => a.left - z.left || z.width - a.width)) {
@@ -296,7 +296,7 @@
       if (b) {
         const [fa, za] = b.time === '종일' ? [S0, endH * 60] : b.time.split('~').map(homeHmMin);
         band = [fa, za];
-        const kind = L.main ? (b.kind === 'ot' ? '승인된 시간외·휴일근무' : b.kind === 'otp' ? '결재 중인 시간외·휴일근무' : b.kind === 'away' ? '내 휴가·출장' : '그룹웨어 일정') : L.kind;
+        const kind = L.person && b.kind === 'car' ? '시간외·휴일근무 · 근무일대체' : L.main ? (b.kind === 'ot' ? '승인된 시간외·휴일근무' : b.kind === 'otp' ? '결재 중인 시간외·휴일근무' : b.kind === 'away' ? '내 휴가·출장' : '그룹웨어 일정') : L.kind;
         const sub = [b.time === '종일' ? '종일' : b.time, b.time === '종일' ? '' : state(fa, za), L.person && b.details && b.details.length > 1 ? b.detail : ''].filter(Boolean).join(' · ');
         pick = pickBox(kind, b.label, sub, L.k === 'r' ? (canRes ? `<button type="button" class="hm-link" data-act="homeRailRes" data-v="${esc(d8)}" data-s="" data-e="">자원 예약 보기</button>` : '') : calBtn(L.person ? '근태 달력에서 보기' : '달력에서 보기'));
       }
@@ -321,7 +321,7 @@
       if (v.teamUnknown) notes.push('<span>부서 자리 비움은 아직 확인하지 못했습니다</span>');
       notes.push('<span>자원 예약은 오늘만 보여 드립니다</span>');
     }
-    if (people.length > shown.length) notes.push(`<button type="button" class="hm-link" data-act="homeRailCal" data-v="${esc(d8)}">자리 비움 외 ${people.length - shown.length}명 보기</button>`);
+    if (people.length > 4) notes.push(`<button type="button" class="hm-link" data-act="homeRailPeople" aria-expanded="${!!homeRailSt.allPeople}">${homeRailSt.allPeople ? '4명만 보기' : `외 ${people.length - shown.length}명 모두 보기`}</button><button type="button" class="hm-link" data-act="homeRailCal" data-v="${esc(d8)}">달력에서 보기</button>`);
     if (r.outside) notes.push(`<span>이 시간대 밖 일정 ${r.outside}건</span>`);
     const free = gaps.length ? `<div class="dr-free"><span class="dr-free-k">${today ? '남은 빈 시간' : '빈 시간'}</span>${gaps.slice(0, 3).map((g, i) => `<button type="button" class="dr-fc${sel === 'g.' + i ? ' on' : ''}" data-act="homeRailSel" data-v="g.${i}" aria-pressed="${sel === 'g.' + i}">${esc(g.from)}~${esc(g.to)}</button>`).join('')}${gaps.length > 3 ? `<span class="dr-free-m">외 ${gaps.length - 3}곳</span>` : ''}</div>` : restDay || (today && nowMin >= wh.endMin) ? '' : '<div class="dr-free"><span class="dr-free-k">빈 시간</span><span class="dr-free-m">근무 시간 안에 30분 넘게 빈 곳이 없습니다</span></div>';
     const tl = !today && typeof R.homeTimelineCompact === 'function' ? R.homeTimelineCompact(v.timeline, 30) : null;
@@ -351,6 +351,7 @@
     const t = focusAct && [...box.querySelectorAll('[data-act]')].find(el => el.dataset.act === focusAct && (el.dataset.v || '') === (focusV || ''));
     if (t) t.focus({preventScroll: true});
   }
+  HOME_ACTS.homeRailPeople = () => { homeRailSt.allPeople = !homeRailSt.allPeople; if (homeRailLast) { const box = $('#hmRailBox'); if (box) htmlSet(box, homeRailHtml(homeRailLast.d, homeRailLast.day)); } };
   HOME_ACTS.homeRailSel = (el, v) => {
     const id = String(v || '');
     const prev = homeRailSt.sel;
@@ -433,8 +434,9 @@
     const gap = d.taskGaps ? '확인된 ' : '';
     const todoTxt = [`그룹웨어 ${gap}처리·확인 ${d.mine.length}건`, d.urgent ? `우선 ${d.urgent}건` : '', d.wait ? `기다리는 중 ${d.wait}건` : '', p ? p.text : ''].filter(Boolean).join(' · ') + (d.taskGaps ? ' (일부 자료 누락 가능)' : '');
     const teamGap = d.teamLoading || d.teamError || d.teamUnknown;
-    const awayPeople = new Set(d.away.filter(x => x && !x.mine).map(x => x.emp ? 'id:' + String(x.emp) : 'name:' + String(x.name || '') + '\u0000' + String(x.dept || ''))).size;
-    const schedTxt = [d.scheduleUnknown ? '오늘 일정 일부 미확인' : `오늘 그룹웨어 일정 ${d.events.length}건${teamGap || d.otUnknown ? ' (일부 미확인)' : ''}`, d.teamError ? '자리 비움 조회 실패' : d.teamLoading ? '자리 비움 확인 중' : d.teamUnknown ? '자리 비움 확인 불가' : `자리 비움 ${awayPeople}명`, d.resUnknown ? '' : `자원 예약 ${d.resources.length}건${d.resPartial ? '(일부 자원)' : ''}`].filter(Boolean).join(' · ');
+    const awayPeople = new Set(d.away.filter(x => x && !x.mine && x.kind !== 'ot' && x.kind !== 'swap').map(x => x.emp ? 'id:' + String(x.emp) : 'name:' + String(x.name || '') + '\u0000' + String(x.dept || ''))).size;
+    const dutyPeople = new Set((d.away || []).filter(x => x && !x.mine && (x.kind === 'ot' || x.kind === 'swap')).map(x => x.emp ? 'id:' + String(x.emp) : 'name:' + String(x.name || ''))).size;
+    const schedTxt = [d.scheduleUnknown ? '오늘 일정 일부 미확인' : `오늘 그룹웨어 일정 ${d.events.length}건${teamGap || d.otUnknown ? ' (일부 미확인)' : ''}`, d.teamError ? '자리 비움 조회 실패' : d.teamLoading ? '자리 비움 확인 중' : d.teamUnknown ? '자리 비움 확인 불가' : `자리 비움 ${awayPeople}명`, dutyPeople ? `휴일·시간외 근무 ${dutyPeople}명` : '', d.resUnknown ? '' : `자원 예약 ${d.resources.length}건${d.resPartial ? '(일부 자원)' : ''}`].filter(Boolean).join(' · ');
     homeAttLast = {come: homeHm(d.attToday && d.attToday.come), leave: homeHm(d.attToday && d.attToday.leave), error: !d.attToday || !!d.attToday.error, workday: d.workday, remaining: null, check: d.attCheck, overtime: d.overtime || []};
     // v1.81: 출근 전에는 근태 줄이 비어 '근태 근태 열기'만 보였다. 근무 시간을 보이고, 연차 카드를 끈 경우에만 남은 연차를 함께 보인다.
     const whx = typeof hmWh === 'function' ? hmWh() : {start: '09:00', end: '18:00'};

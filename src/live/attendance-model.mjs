@@ -154,9 +154,10 @@ export function buildTeamCalendar(rows = [], now = new Date(), idx = null) {
     const r = r0.info ? r0 : {...r0, info: pickInfo(idx, r0)};
     const c = classifyTeamRow(r, now);
     if (!c) continue;
-    if (c.kind === 'ot' && !c.mine) continue; // 다른 직원의 시간외·지문은 표시하지 않는다(내 것만)
+    // v1.153 다른 직원의 시간외·휴일근무도 '그날 근무한다'는 사실로 보인다(주말 휴일근무가 홈·달력에 아무것도 안 나오던 것). 지문 판정은 내 것만 하므로 상태는 정보로 둔다.
+    if (c.kind === 'ot' && !c.mine) { c.state = 'info'; c.detail = c.info && c.info.time ? '신청 ' + c.info.time : ''; }
     (byDate[c.date] = byDate[c.date] || []).push(c);
-    if (c.kind === 'ot' && c.state === 'miss') problems.push(c);
+    if (c.kind === 'ot' && c.mine && c.state === 'miss') problems.push(c);
   }
   const order = {ot: 0, leave: 1, trip: 2, swap: 3};
   for (const d of Object.keys(byDate)) byDate[d].sort((a, b) => (b.mine - a.mine) || (order[a.kind] - order[b.kind]) || String(a.name ?? '').localeCompare(String(b.name ?? ''), 'ko'));

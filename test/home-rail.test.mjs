@@ -66,7 +66,7 @@ test('같은 직원의 여러 부재를 한 줄에 표시하고, 직원 수와 �
   assert.equal((h.match(/title="가나다">가나다/g) || []).length, 1);
   assert.match(h, /data-tip="09:00~11:00 가나다 외출"/);
   assert.match(h, /data-tip="16:00~18:00 가나다 조퇴"/);
-  assert.match(h, /자리 비움 외 1명 보기/);
+  assert.match(h, /외 1명 모두 보기/);
   assert.doesNotMatch(h, /title="직원3"/);
 });
 

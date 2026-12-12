@@ -17,7 +17,8 @@ test('시간외 퇴근 지문 누락만 문제로 분류하고 출근 지문과 
   assert.equal(classifyTeamRow(row({item: '조기근무', appStart: '0700', appEnd: '0900', leave: '0850'}), now).state, 'ok');
   const calendar = buildTeamCalendar([row({leave: '2000'}), row({}), row({mine: false}), row({item: '연차'})], now);
   assert.deepEqual(calendar.problems.map(x => x.state), ['miss']);
-  assert.equal(calendar.byDate['20261109'].length, 3);
+  assert.equal(calendar.byDate['20261109'].length, 4);
+  assert.deepEqual(calendar.byDate['20261109'].filter(x => !x.mine).map(x => x.kind + ':' + x.state), ['ot:info'], '다른 직원 시간외는 지문 판정 없이 정보로만 보인다');
 });
 
 test('신청 종료 전에는 대기하며 자정을 넘긴 시간외도 종료 후 누락만 확인한다', () => {
