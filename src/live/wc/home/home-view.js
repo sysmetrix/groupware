@@ -64,13 +64,13 @@
     const team = (S.team || {})[mk];
     if (team && !team.busy && !team.err && team.cal && team.cal.byDate) {
       const day = team.cal.byDate[t8] || [];
-      for (const x of day) if (x.mine && x.kind !== 'ot') out.timeline.push(x.kind === 'swap' ? {from: '', to: '', label: x.label, allDay: true, kind: 'etc'} : {from: x.time ? x.time.slice(0, 5) : '', to: x.time ? x.time.slice(6) : '', label: x.label + (x.place ? ' · ' + x.place : ''), allDay: !x.time, kind: 'away'});
+      for (const x of day) if (x.mine && x.kind !== 'ot') out.timeline.push(homeMineRow(x));
       const sum = R.teamHomeSummary(team.cal, new Date());
       let aw = [...sum.leave, ...sum.trip];
       const dp = typeof effDept === 'function' ? effDept(team.cal.depts) : '';
       if (dp) aw = aw.filter(x => x.dept === dp);
       out.away = aw;
-    }
+    } else for (const x of homeMineFromApps(t8)) out.timeline.push(homeMineRow(x)); // v1.152 부서 자료를 못 받아도(권한·오류·로딩) 내 휴가·출장·교육은 내 신청 현황에서 직접 보인다
     try { if (typeof homeResEnsure === 'function') homeResEnsure(); } catch (e) { logError('home.res', e.message); }
     const res = S.homeRes;
     out.resLoading = !!(res && res.busy);
@@ -142,6 +142,17 @@
     });
     return slot;
   }
+  // v1.152 홈의 내 근태 칸. 예전에는 휴가·출장·교육이 '부서 근태 달력' 자료(S.team)에만 의존해, 그 조회가 실패·지연·권한 없음이면 내 근태도 같이 사라졌다.
+  const homeMineRow = x => x.kind === 'swap' ? {from: '', to: '', label: x.label, allDay: true, kind: 'etc'} : {from: x.time ? x.time.slice(0, 5) : '', to: x.time ? x.time.slice(6) : '', label: x.label + (x.place ? ' · ' + x.place : ''), allDay: !x.time, kind: 'away'};
+  function homeMineFromApps(d8) {
+    try {
+      const apps = S.appsC && S.appsC.user === currentKey && S.appsC.data;
+      if (!apps || !apps.me || !Array.isArray(apps.apps) || typeof R.expandPlanned !== 'function') return [];
+      const rows = R.expandPlanned(apps.apps, {fromYmd: d8, toYmd: d8, todayYmd: R.kstNow(new Date()).date.replace(/-/g, ''), meCd: apps.me, includePast: true}).filter(r => r.mine);
+      const cal = R.buildTeamCalendar(rows, new Date(), apps.idx);
+      return (cal.byDate[d8] || []).filter(x => x.mine && x.kind !== 'ot');
+    } catch (e) { logError('home.mine', e.message); return []; }
+  }
   // 다른 날 보기: 그날의 내 그룹웨어 일정·승인 시간외·내 휴가·출장과 부서 자리 비움(오늘 카드와 같은 기준). 자원 예약은 오늘만 읽는다.
   function homeRailOtherDay(d8) {
     const out = {timeline: [], away: [], overtime: [], holidays: [], otUnknown: true, teamUnknown: true, unknown: true};
@@ -171,12 +182,12 @@
     out.teamUnknown = !(team && !team.busy && !team.err && team.cal && team.cal.byDate);
     if (!out.teamUnknown) {
       const day = team.cal.byDate[d8] || [];
-      for (const x of day) if (x.mine && x.kind !== 'ot') out.timeline.push(x.kind === 'swap' ? {from: '', to: '', label: x.label, allDay: true, kind: 'etc'} : {from: x.time ? x.time.slice(0, 5) : '', to: x.time ? x.time.slice(6) : '', label: x.label + (x.place ? ' · ' + x.place : ''), allDay: !x.time, kind: 'away'});
+      for (const x of day) if (x.mine && x.kind !== 'ot') out.timeline.push(homeMineRow(x));
       let aw = day.filter(x => x.kind === 'leave' || x.kind === 'trip');
       const dp = typeof effDept === 'function' ? effDept(team.cal.depts) : '';
       if (dp) aw = aw.filter(x => x.dept === dp);
       out.away = aw;
-    }
+    } else for (const x of homeMineFromApps(d8)) out.timeline.push(homeMineRow(x));
     return out;
   }
   // 하루 띠(v1.82 일정 그래프): 줄마다 '내 일정 · 자원 · 부서 사람'을 같은 시간 눈금 위에 놓는다. 칸을 누르면 아래에 자세히와 다음 동작,
@@ -184,9 +195,9 @@
   // 마우스를 올린 자리의 시각·일정은 home/home-rail.js가 띠 위에 보여 준다. 일정이 0건이어도 띠는 그린다(지금 시각과 빈 시간이 보이게).
   function homeRailHtml(d, day) {
     homeRailLast = {d, day, gaps: []};
-    if (!d.loaded || d.scheduleUnknown || typeof R.homeDayRail !== 'function') return '';
+    if (!d.loaded || typeof R.homeDayRail !== 'function') return ''; // v1.152 그룹웨어 일정(회의·행사) 조회가 안 돼도 내 시간외·근태 띠는 그린다
     const t8 = R.kstNow(new Date()).date.replace(/-/g, ''), max = homeRailMax(), off = homeRailOff(), today = !off, d8 = today ? t8 : homeD8(t8, off);
-    const v = today ? {timeline: d.timeline || [], away: d.away || [], overtime: d.overtime || [], otUnknown: !!d.otUnknown, teamUnknown: !!(d.teamUnknown || d.teamLoading || d.teamError), unknown: false} : homeRailOtherDay(d8);
+    const v = today ? {timeline: d.timeline || [], away: d.away || [], overtime: d.overtime || [], otUnknown: !!d.otUnknown, teamUnknown: !!(d.teamUnknown || d.teamLoading || d.teamError), unknown: !!d.scheduleUnknown} : homeRailOtherDay(d8);
     const di = today && day ? day : typeof R.homeDayInfo === 'function' ? R.homeDayInfo({date: `${d8.slice(0, 4)}-${d8.slice(4, 6)}-${d8.slice(6)}`, holidays: v.holidays || []}) : null;
     const restDay = !!(di && (di.weekend || di.holiday));
     const nowMin = today ? homeNowMin() : -1;
@@ -469,7 +480,7 @@
     const rowHtml = r => `<li class="hm-tl-${esc(r.kind)}"><span class="hm-tl-t">${r.allDay ? '종일' : esc(r.from) + (r.to ? '~' + esc(r.to) : '')}</span><span class="hm-tl-l">${esc(r.label)}</span></li>`;
     // v1.82: 하루 띠(일정 그래프)는 일정이 0건이어도 그린다. 다른 날을 보는 중이면 그날 목록은 띠 안에서 보이고, 아래 오늘 목록·안내는 감춘다.
     // 부서 사람이 띠의 줄로 보이면 '자리 비움' 글 줄은 겹치므로 뺀다.
-    const railOff = d.scheduleUnknown ? 0 : homeRailOff(), laneAway = !d.scheduleUnknown && d.away.some(x => x && !x.mine);
+    const railOff = homeRailOff(), laneAway = d.away.some(x => x && !x.mine);
     const tlHtml = `<section class="hm-card hm-today" aria-label="${railOff ? '다른 날 일정' : '오늘 일정'}"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">${railOff ? '그룹웨어 일정' : '오늘 그룹웨어 일정'}</h3><button class="hm-link" data-act="homeTile" data-v="schedule">달력 열기</button></div><div id="hmRailBox">${homeRailHtml(d, dayInfo)}</div>${railOff ? '' : `${holiday ? `<div class="hm-empty">그룹웨어 휴일 정보: ${esc(holiday)} (근무 여부는 별도 확인)</div>` : ''}${tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(rowHtml).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건 · <button class="hm-link" data-act="homeTile" data-v="schedule">일정 달력에서 보기</button></div>` : ''}` : d.scheduleUnknown || d.teamLoading || d.teamError || d.teamUnknown ? '<div class="hm-empty">일정 일부가 미확인입니다. 확인 후 다시 안내합니다.</div>' : '<div class="hm-empty">조회된 그룹웨어 일정이 없습니다. 구글 일정은 별도로 확인하세요.</div>'}${awayLine && !laneAway ? `<div class="hm-away"><span class="hm-away-k">자리 비움</span> ${esc(awayLine)}</div>` : ''}${d.teamError ? '<div class="hm-empty">직원 근태를 조회하지 못해 자리 비움 현황을 확인할 수 없습니다.</div>' : d.teamLoading ? '<div class="hm-empty">직원 근태를 확인하는 중입니다.</div>' : d.teamUnknown ? '<div class="hm-empty">직원 근태 조회 여부를 확인할 수 없습니다.</div>' : ''}${gaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}`}</section>`;
     const resources = R.homeTimelineCompact(d.resources, 5);
     function homeResSection() { return hmOff('resources') || (!resources.rows.length && !resourceGaps.length) ? '' : resourceHtml; }
