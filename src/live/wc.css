@@ -2232,13 +2232,17 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 /* v1.49 설명은 ⓘ에: 마우스를 올리거나 키보드 초점을 주면 말풍선이 뜬다(.infotip, core/shell.js 조각의 tip()) */
 .wc .infotip{position:relative;display:inline-grid;place-items:center;flex:none;width:18px;height:18px;margin-left:6px;border:1.5px solid var(--muted);border-radius:50%;color:var(--muted);font-size:12px;font-weight:700;font-style:normal;line-height:1;cursor:help;vertical-align:middle;transition:color var(--t1),border-color var(--t1),background var(--t1)}
 .wc .infotip:hover,.wc .infotip:focus-visible{color:var(--accent-text);border-color:var(--accent);background:var(--accent-soft);outline:none}
-.wc .infotip::after{content:attr(data-tip);position:absolute;z-index:60;top:calc(100% + 10px);left:50%;transform:translate(-50%,-4px);width:max-content;max-width:min(330px,72vw);padding:9px 12px;border-radius:9px;background:var(--fg);color:var(--card);font-size:13px;font-weight:500;line-height:1.55;letter-spacing:0;text-align:left;white-space:pre-line;pointer-events:none;opacity:0;visibility:hidden;box-shadow:var(--sh2);transition:opacity var(--t1),transform var(--t2) var(--e-out),visibility var(--t1)}
-.wc .infotip::before{content:"";position:absolute;z-index:61;top:calc(100% + 4px);left:50%;margin-left:-6px;border:6px solid transparent;border-bottom-color:var(--fg);border-top-width:0;opacity:0;visibility:hidden;transition:opacity var(--t1),visibility var(--t1)}
-.wc .infotip:hover::after,.wc .infotip:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
-.wc .infotip:hover::before,.wc .infotip:focus-visible::before{opacity:1;visibility:visible}
+.wc .infotip::after{content:attr(data-tip);position:absolute;z-index:60;top:calc(100% + 10px);left:50%;transform:translate(-50%,-4px);width:max-content;max-width:min(330px,72vw);padding:9px 12px;border-radius:9px;background:var(--fg);color:var(--card);font-size:13px;font-weight:500;line-height:1.55;letter-spacing:0;text-align:left;white-space:pre-line;pointer-events:none;display:none;opacity:1;box-shadow:var(--sh2);transition:opacity var(--t1),transform var(--t2) var(--e-out)} /* v1.162.2 숨은 말풍선도 자리를 차지해 좁은 화면에서 본문에 빈 가로 스크롤을 만들어, 평소에는 display:none 으로 두고 뜰 때만 보인다 */
+.wc .infotip::before{content:"";position:absolute;z-index:61;top:calc(100% + 4px);left:50%;margin-left:-6px;border:6px solid transparent;border-bottom-color:var(--fg);border-top-width:0;display:none;opacity:1;transition:opacity var(--t1)}
+.wc .infotip:hover::after,.wc .infotip:focus-visible::after{display:block;transform:translate(-50%,0);animation:wc-tip-c var(--t2) var(--e-out) both}
+.wc .infotip:hover::before,.wc .infotip:focus-visible::before{display:block;animation:wc-tip-f var(--t1) both}
+@keyframes wc-tip-c{from{opacity:0;transform:translate(-50%,-4px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes wc-tip-s{from{opacity:0;transform:translate(0,-4px)}to{opacity:1;transform:none}}
+@keyframes wc-tip-f{from{opacity:0}to{opacity:1}}
 .wc .infotip.l::after{left:-10px;transform:translate(0,-4px)}.wc .infotip.l:hover::after,.wc .infotip.l:focus-visible::after{transform:none}.wc .infotip.l::before{left:9px}
 .wc .infotip.r::after{left:auto;right:-10px;transform:translate(0,-4px)}.wc .infotip.r:hover::after,.wc .infotip.r:focus-visible::after{transform:none}.wc .infotip.r::before{left:auto;right:9px;margin-left:0}
-@media (prefers-reduced-motion:reduce){.wc .infotip::after,.wc .infotip::before{transition:none}}
+.wc .infotip.l:hover::after,.wc .infotip.l:focus-visible::after,.wc .infotip.r:hover::after,.wc .infotip.r:focus-visible::after{animation-name:wc-tip-s}
+@media (prefers-reduced-motion:reduce){.wc .infotip::after,.wc .infotip::before{transition:none;animation:none!important}}
 .wc .wh-ttl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wc .wh-month{padding:2px 11px;border-radius:999px;background:var(--accent-soft);color:var(--accent-text);font-size:13px;font-weight:700}
 .wc .wh-unk{padding:1px 9px;border-radius:999px;background:var(--md-soft);color:var(--md);font-size:12px;font-weight:700}
 .wc .wh-ck-h{display:flex;align-items:center;gap:2px}
