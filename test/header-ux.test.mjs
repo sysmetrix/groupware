@@ -31,13 +31,12 @@ test('갱신 시각은 말풍선으로 시각과 지난 시간을 알리고, 좁
   assert.match(css, /\.wc header :is\(\.stat,\.hb\)\[data-tip\]:is\(:hover,:focus-visible\)::after/);
 });
 
-test('좁은 폭에서도 AI 지시는 아이콘으로 남고, 돌아가기 단추는 말풍선과 이름을 가진다', () => {
-  assert.match(css, /@media\(max-width:640px\)\{\.wc header \[data-act="openCmd"\]\{display:inline-flex;font-size:0/);
+test('돌아가기 단추는 말풍선과 이름을 가진다', () => {
   assert.match(shell, /data-act="close" aria-label="그룹웨어로 돌아가기" data-tip=/);
-  assert.match(shell, /data-act="openCmd" data-tip=[^>]*aria-label="AI 지시"/);
 });
 
-test('머리줄에 있는 AI 지시는 새로 만들기 메뉴에서 중복으로 빼고, 검색칸의 Ctrl K 표시가 숨는 폭을 위해 더 보기에 명령 찾기를 남긴다', () => {
-  assert.doesNotMatch(overlays, /action\('openCmd'/);
+test('AI 지시는 머리줄 단추가 아니라 새로 만들기 메뉴 맨 위에서 열고, 검색칸의 Ctrl K 표시가 숨는 폭을 위해 더 보기에 명령 찾기를 남긴다', () => {
+  assert.doesNotMatch(shell, /data-act="openCmd"/);
+  assert.match(overlays, /<\/div>\$\{allowed\('aiConsole'\) \? action\('openCmd','AI에게 말로 맡기기'[^\n]*<div class="new-section">전자결재/);
   assert.match(overlays, /data-act="openPalette">\$\{ic\('search'\)\}명령 찾기 <span class="muted">Ctrl\+K/);
 });

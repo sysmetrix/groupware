@@ -770,7 +770,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc nav a svg{width:17px;height:17px;stroke-width:1.8;opacity:.85}.wc nav a:hover{border-color:var(--line)}.wc nav a.on{border-color:var(--line)}.wc nav a.on svg{color:var(--accent);opacity:1}.wc nav a .n{border-radius:6px;line-height:20px}.wc nav a .n.mine{background:var(--accent-soft)}.wc nav .foot a{min-height:34px;font-size:12px}
 @media(max-width:1200px){.wc header .srch{flex-basis:200px}.wc header [data-act="help"],.wc header [data-act="openHistory"]{display:none}.wc header .stat{display:none}}
 @media(max-width:1050px){.wc header .home .logo{flex-basis:33px}.wc header .back{margin-left:auto}}
-@media(max-width:900px){.wc nav .nav-label,.wc nav a .lb,.wc nav .foot{display:none}.wc nav a{justify-content:center}.wc header .srch{flex-basis:130px}.wc header .hb[data-act="openCmd"],.wc header .hb[data-act="menuNew"]{padding-left:8px;padding-right:8px}.wc header .hb[data-act="openCmd"] span,.wc header .hb[data-act="menuNew"] span{display:none}}
+@media(max-width:900px){.wc nav .nav-label,.wc nav a .lb,.wc nav .foot{display:none}.wc nav a{justify-content:center}.wc header .srch{flex-basis:130px}.wc header .hb[data-act="menuNew"]{padding-left:8px;padding-right:8px}.wc header .hb[data-act="menuNew"] span{display:none}}
 /* 대화상자와 작업 메뉴: 내용을 먼저 읽고 다음 행동을 고를 수 있게 정돈한다. */
 .wc .modal{padding:24px;align-items:center}
 .wc .modal.peek{align-items:flex-start}.wc .dlg{padding:26px;max-height:min(84vh,900px);line-height:1.65}.wc .dlg h2{font-size:19px;line-height:1.35;letter-spacing:-.025em;margin:0 42px 12px 0}.wc .dlg h3{font-size:14px;margin:24px 0 8px}.wc .dlg p{line-height:1.7;color:var(--fg)}.wc .dlg .x{top:16px;right:16px;border-radius:8px}.wc .dlg .acts{gap:8px}.wc .dlg .inp,.wc .dlg select,.wc .dlg textarea{border-radius:8px;min-height:40px}.wc .dlg input:focus,.wc .dlg select:focus,.wc .dlg textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
@@ -2533,8 +2533,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc header :is(.stat,.hb)[data-tip]:is(:hover,:focus-visible)::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);right:0;z-index:60;width:max-content;max-width:260px;padding:7px 10px;border-radius:8px;background:var(--fg);color:var(--card);font-size:12px;font-weight:500;line-height:1.45;white-space:normal;text-align:left;box-shadow:0 6px 18px rgba(0,0,0,.18);pointer-events:none}
 @media(min-width:901px){.wc header .hb.back{border-color:transparent;background:transparent}.wc header .hb.back:hover{background:var(--soft);border-color:transparent}}
 @media(max-width:1200px){.wc header .stat{display:inline-flex;justify-content:center;gap:0;width:34px;min-width:0;height:34px;padding:0;font-size:0}.wc header .stat .i{width:16px;height:16px}.wc header .stat .spin{margin:0}}
-@media(max-width:900px){.wc header .hb[data-act="openCmd"] span,.wc header .hb[data-act="menuNew"] span{display:inline}}
-@media(max-width:640px){.wc header [data-act="openCmd"]{display:inline-flex;font-size:0;gap:0;width:36px;flex:0 0 36px;padding:0;justify-content:center}.wc header [data-act="openCmd"] .i{width:17px;height:17px}}
+@media(max-width:900px){.wc header .hb[data-act="menuNew"] span{display:inline}}
 @media(max-width:480px){.wc header .stat{display:none}}
 @media(max-width:1200px){.wc header .srch kbd{display:none}.wc header .demo-pill{font-size:0;padding:0 9px}.wc header .demo-pill::before{content:'둘러보기';font-size:12px}}
 
@@ -3123,3 +3122,17 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 
 .wc .cal .ev.more{background:transparent;color:var(--accent);font-weight:700;border:1px dashed var(--line);cursor:pointer}.wc .cal .ev.more:hover{background:var(--soft)}
 @media(min-width:1051px){.cal-layout.has-day>.cal-day{position:sticky;top:8px;max-height:calc(100vh - 120px)}}
+
+/* v1.156.0 머리줄 정리: 하는 일(AI 지시·새로 만들기) · 상태(갱신·알림·더 보기) · 나(계정·그룹웨어) 세 묶음으로 나누고, 더 보기는 글자 크기를 한 줄로 줄인다. */
+.wc header .hg{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto}
+.wc header .hg+.hg{margin-left:6px}
+.wc header .hg+.hg::before{content:'';width:1px;height:18px;margin:0 8px 0 2px;background:var(--line2)}
+.wc header .hg-do .hb[data-act="menuNew"]{margin:0 0 0 2px}
+.wc header .hb.back{margin-left:0;box-shadow:none;border-radius:8px}
+.wc header .hg-me .acct{margin-right:2px}
+@media(max-width:1050px){.wc header .hg-do{margin-left:auto}.wc header .hb.back{margin-left:0}}
+@media(max-width:640px){.wc header .hg+.hg{margin-left:2px}.wc header .hg+.hg::before{margin:0 4px 0 0}}
+.wc .menu .mrow{display:flex;align-items:center;gap:4px;padding:2px 4px 2px 10px;font-size:14px}
+.wc .menu .mrow .mrl{flex:1;white-space:nowrap}
+.wc .menu .mrow .mi{flex:0 0 auto;justify-content:center;min-width:44px;min-height:34px;padding:4px 10px;border:1px solid var(--line2);font-weight:600}
+.wc .menu .msep{height:1px;margin:6px 4px;background:var(--line)}

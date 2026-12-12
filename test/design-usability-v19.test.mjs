@@ -44,10 +44,10 @@ test('광고성 메일은 업무 메일보다 아래 접힌 묶음으로 간다'
   assert.match(src, /work\.map\(rowHtml\)[\s\S]*ads\.map\(rowHtml\)/);
 });
 
-test('설정 화면에는 진한 주 버튼을 두지 않고, 머리글 AI 지시도 테두리 버튼이다', () => {
+test('설정 화면에는 진한 주 버튼을 두지 않고, 머리글 AI 지시도 테두리 버튼이다(v1.156: AI 지시는 새로 만들기 메뉴 첫 항목)', () => {
   const settings = read('wc/settings/report-settings.js').split('function vSettings')[1].split('function budgetSettingRows')[0];
   assert.doesNotMatch(settings, /btn sm primary/);
-  assert.match(read('wc/core/shell.js'), /<button class="hb" data-act="openCmd"/);
+  assert.match(read('wc/core/shell.js'), /<button class="hb" data-act="menuNew"/);
 });
 
 test('일정 목록은 앞으로 7일의 직원 휴가·출장도 날짜순으로 함께 보인다', () => {
