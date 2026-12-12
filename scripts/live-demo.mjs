@@ -85,17 +85,18 @@ export async function buildDemo(outDir = DEMO_OUT_DIR, root = ROOT) {
     fs.writeFile(path.join(outDir, 'gw-demo.js'), bundle),
     fs.writeFile(path.join(outDir, 'index.html'), demoPage(version)),
     fs.writeFile(path.join(outDir, 'pane.html'), PANE_PAGE),
+    fs.copyFile(path.join(root, 'src/pages/policy-kyci.json'), path.join(outDir, 'policy-kyci.json')),
   ]);
   return {outDir, version, kb: Math.round(bundle.length / 1024)};
 }
 
-const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8'};
+const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8'};
 /** 둘러보기 폴더의 세 파일만 내주는 loopback 전용 서버. 요청마다 다시 조립해 소스 수정이 새로고침만으로 반영된다. */
 export function serveDemo({outDir = DEMO_OUT_DIR, port = 3220, rebuild = true} = {}) {
   const server = http.createServer(async (req, res) => {
     try {
       const name = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname).replace(/^\/+/, '') || 'index.html';
-      if (!['index.html', 'gw-demo.js', 'pane.html'].includes(name)) { res.writeHead(404, {'content-type': 'text/plain; charset=utf-8'}); res.end('없는 주소입니다.'); return; }
+      if (!['index.html', 'gw-demo.js', 'pane.html', 'policy-kyci.json'].includes(name)) { res.writeHead(404, {'content-type': 'text/plain; charset=utf-8'}); res.end('없는 주소입니다.'); return; }
       if (rebuild && name === 'index.html') await buildDemo(outDir);
       const body = await fs.readFile(path.join(outDir, name));
       res.writeHead(200, {'content-type': TYPES[path.extname(name)], 'cache-control': 'no-store'});
