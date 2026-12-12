@@ -109,6 +109,7 @@
   HOME_ACTS.paneTall = () => { S.pane.tall = !S.pane.tall; renderPane(); if (!S.pane.tall) keepPaneContext(); root.querySelector('#ph [data-act="paneTall"]')?.focus({preventScroll: true}); };
   HOME_ACTS.closePane = (el, v, e) => { if (S.focus) { stopFocus(); return; } if (!leavePane()) return; S.pane.dirty = false; S.sel = null; S.pane.url = ''; S.pane.expanded = false; S.pane.tall = false; render(); };
   HOME_ACTS.findDocNo = (el, v, e) => { const row = el.closest?.('tr[data-act="ledgerRow"]'); if (row) { if (!leavePane()) return; const r = S.budget.ledger?.rows?.[Number(row.dataset.i)]; if (!r) { toast('결의 내역을 찾지 못했습니다. 다시 조회하세요.'); return; } S.sel = {type: 'ledger', row: r}; S.pane.url = ''; renderPane(); } if ('date' in el.dataset) findAndOpenDocNo(el.dataset.no, el.dataset.t, el.dataset.date); else findAndOpenDocNo(el.dataset.no, el.dataset.t); };
+  HOME_ACTS.findDocTitle = (el, v, e) => { if (typeof findAndOpenDocByTitle === 'function') findAndOpenDocByTitle(el.dataset.t, el.dataset.date || ''); };
   HOME_ACTS.resetRouting = (el, v, e) => { S.routing = null; store.del('routing'); toast('추천 이력을 지웠습니다.'); };
   HOME_ACTS.dfSearch = HOME_ACTS.dfChip = HOME_ACTS.dfMore = HOME_ACTS.dfKind = HOME_ACTS.dfDept = HOME_ACTS.dfReset = HOME_ACTS.dfSave = HOME_ACTS.dfUnsave = HOME_ACTS.dfSel = (el, v, e) => { const act = el.dataset.act; const actEl = el;
         dfAct(act, actEl, v); return; // 문서 찾기(35번 조각)

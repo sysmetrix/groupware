@@ -266,7 +266,32 @@
       }
     } catch (err) { if (!current()) return; if (out) out.innerHTML = `<p class="err">${esc(err.message)}</p>`; else toast('문서 검색 실패: ' + err.message); }
   }
-  function reportRange(preset, now = new Date()) {
+  // 문서번호가 아직 없는 결의(결재 중)는 제목으로 찾는다: 내 결재 목록에서 같은 제목이 하나면 바로 열고, 없으면 통합검색에서 제목이 같은 문서를 찾는다.
+  async function findAndOpenDocByTitle(t, rowDate = '') {
+    const request = ++docNoRequest, out = $('#docNoResult');
+    const source = {sel: S.sel, view: S.view, url: S.pane.url, user: currentKey};
+    const current = () => request === docNoRequest && S.sel === source.sel && S.view === source.view && S.pane.url === source.url && currentKey === source.user && (!out || $('#docNoResult') === out);
+    const say = m => { if (!current()) return; if (out) out.innerHTML = `<div class="box warn">${esc(m)}</div>`; else toast(m); };
+    const norm = s => String(s || '').replace(/\s/g, '');
+    const want = norm(t);
+    if (!want) { say('문서 제목을 확인할 수 없어 원본을 열지 않았습니다.'); return; }
+    if (out) out.innerHTML = '<p><span class="spin"></span> 문서를 찾는 중…</p>';
+    try {
+      const pool = [];
+      for (const l of Object.values((S.a && S.a.approval && S.a.approval.lists) || {})) for (const d of ((l && l.docs) || [])) pool.push(d);
+      for (const l of Object.values(S.apMore || {})) for (const d of (l || [])) pool.push(d);
+      let hits = [...new Map(pool.filter(d => d && d.docId && d.url && norm(d.title) === want).map(d => [d.docId, d])).values()];
+      const day = String(rowDate || '').replace(/\D/g, '').slice(0, 8);
+      if (hits.length > 1 && day) { const same = hits.filter(d => String(d.date || '').replace(/\D/g, '').slice(0, 8) === day); if (same.length) hits = same; }
+      if (hits.length === 1) { if (openUrl(hits[0].url, {title: hits[0].title})) return; say('문서를 열지 않았습니다.'); return; }
+      if (hits.length > 1) { say('같은 제목의 결재문서가 여러 건이라 자동으로 열지 않았습니다. 결재·메일의 내 상신문서에서 골라 주세요.'); return; }
+      const year = /^\d{4}/.test(day) ? day.slice(0, 4) : '';
+      const p = GW.docPreview ? await GW.docPreview({title: t, year}) : {found: false};
+      if (!current()) return;
+      if (p.found && p.url) { if (openUrl(p.url, {title: p.title})) return; say('문서를 열지 않았습니다.'); return; }
+      say(p.reason === 'ambiguous' ? '같은 제목의 문서가 여러 건이라 자동으로 열지 않았습니다.' : '아직 문서번호가 없는 결재 중 문서라 원본을 찾지 못했습니다. 결재·메일의 내 상신문서에서 열어 주세요.');
+    } catch (err) { if (!current()) return; say('문서 검색 실패: ' + (err && err.message ? err.message : '다시 시도해 주세요.')); }
+  }  function reportRange(preset, now = new Date()) {
     const {y,m,d} = R.kstNow(now), base = Date.UTC(y,m-1,d), dow = new Date(base).getUTCDay() || 7;
     const iso = offset => new Date(base + offset * 86400000).toISOString().slice(0,10);
     // v1.141: 이번 달(1일~오늘), 지난달(1일~말일). 월간 보고용.
