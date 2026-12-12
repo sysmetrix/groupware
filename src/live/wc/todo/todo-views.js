@@ -288,7 +288,7 @@ ${list.length ? `<p class="muted">${personalTodoIncomplete() ? '확인된 ' : ''
     const t = TD.sel === 'new' ? TD.draft : todoFind(TD.sel);
     const lm = (TD.sel !== 'new' && TD.edMeta) || (t && t.meta) || {}; const l = (lm.ln || [])[Number(el.dataset.i)]; if (!l) return;
     const act = S.a && S.a.actions.find(x => x.key === l.k);
-    if (act) { if (TD.dirty && !confirm('고치던 내용이 저장되지 않았습니다. 문서를 열면 이 화면을 떠납니다. 계속할까요?')) return; TD.dirty = false; if (go('today')) selectAction(act.key); return; }
+    if (act) { if (TD.dirty && !confirm('고치던 내용이 저장되지 않았습니다. 문서를 열면 이 화면을 떠납니다. 계속할까요?')) return; TD.dirty = false; if (go('today')) selectAction(act.key, {openDocument: true}); return; }
     if (l.t === 'mail' && l.uid && typeof openItem === 'function') { openItem({type: 'mail', ref: {box: l.mb || 'INBOX', uid: l.uid}, title: l.ti, url: S.a && S.a.mail && S.a.mail.url}); return; }
     if (l.u) openUrl(l.u, {title: l.ti || '연결 문서'});
     else toast('이 항목은 지금 목록에 없어 열 수 없습니다. 그룹웨어에서 찾아 주세요.');

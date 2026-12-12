@@ -30,4 +30,4 @@
   HOME_ACTS.calPrev = (el, v, e) => { S.cal.offset--; teamCfg().day = ''; renderMain(); };
   HOME_ACTS.calNext = (el, v, e) => { S.cal.offset++; teamCfg().day = ''; renderMain(); };
   HOME_ACTS.calToday = (el, v, e) => { S.cal.offset = 0; teamCfg().day = today().replace(/-/g, ''); renderMain(); };
-  HOME_ACTS.calItem = (el, v, e) => { if (el.dataset.k && S.a.actions.some(x => x.key === el.dataset.k)) { if (go('today')) selectAction(el.dataset.k); } else if (el.dataset.url) openUrl(el.dataset.url, {title: el.textContent.trim()}); };
+  HOME_ACTS.calItem = (el, v, e) => { if (el.dataset.k && S.a.actions.some(x => x.key === el.dataset.k)) { if (go('today')) selectAction(el.dataset.k, {openDocument: true}); } else if (el.dataset.url) openUrl(el.dataset.url, {title: el.textContent.trim()}); };

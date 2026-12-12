@@ -213,7 +213,7 @@
   HOME_ACTS.chatSetupAi = () => { if (typeof openAi === 'function') openAi(true); };
   HOME_ACTS.chatReturnView = () => { const fv = chatState().fromView; chatState().fromView = ''; if (fv) go(fv); };
   HOME_ACTS.chatFocus = () => chatFocusInput();
-  HOME_ACTS.chatOpenItem = (el, v) => { if (v && go('today')) selectAction(v); };
+  HOME_ACTS.chatOpenItem = (el, v) => { if (v && go('today')) selectAction(v, {openDocument: true}); };
   const chatFindMailCard = key => {
     const k = String(key || '');
     for (const m of [...chatState().msgs].reverse()) {
@@ -236,7 +236,7 @@
   HOME_ACTS.chatOpenMailPane = (el, v) => {
     const [box, uid, itemKey] = String(v || '').split('|');
     if (!uid) return;
-    if (itemKey && S.a && Array.isArray(S.a.actions) && S.a.actions.some(t => t.key === itemKey)) { selectAction(itemKey); return; }
+    if (itemKey && S.a && Array.isArray(S.a.actions) && S.a.actions.some(t => t.key === itemKey)) { selectAction(itemKey, {openDocument: true}); return; }
     if (typeof leavePane === 'function' && !leavePane()) { toast('작성 중인 화면이 있어 열지 않았습니다.'); return; }
     S.sel = {type: 'mail', box: box || 'INBOX', uid};
     if (typeof renderPane === 'function') renderPane();
