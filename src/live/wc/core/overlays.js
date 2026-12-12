@@ -131,22 +131,20 @@
     if (!inMenu) lastOverlayFocus = anchor || root.activeElement;
     S.menuOpen = which; S.paletteOpen = false; S.helpOpen = false;
     if (which === 'new') {
-      const action = (type, label, desc, icon, extra = '') => `<button type="button" class="new-action" role="menuitem" data-act="${type}" ${extra}><span class="new-icon">${ic(icon)}</span><span class="new-copy"><b>${label}</b><small>${desc}</small></span></button>`;
-      $('#overlay').innerHTML = `<div class="menu new-menu" role="menu" data-stop="1" aria-label="새로 만들기"><div class="new-heading"><strong>새로 만들기</strong><span>목록에서 고르거나, 말로 맡기세요</span></div>${allowed('aiConsole') ? action('openCmd','AI에게 말로 맡기기','기안·회신·신청을 문장으로 지시 (질문은 홈의 비서에게)','spark','data-first="1"') : ''}<div class="new-section">전자결재</div>
-        ${action('quickDraft','결과보고','계획서를 바탕으로 작성','doc','data-t="result"')}
-        ${action('quickDraft','운영·참가계획','이전 계획서 서식으로 작성','doc','data-t="plan"')}
-        ${action('quickDraft','물품매입품의','운영물품 구입 품의','doc','data-t="goods"')}
-        ${action('openPay','지급·지출 문서','지급 건의와 지출결의 준비','wallet')}
-        <div class="new-section">근태 및 예약</div>
-        ${action('quickAtt','출장 신청','관내·관외 출장 준비','car','data-t="trip"')}
-        ${action('quickAtt','휴가 신청','연차·반차·대체휴가 준비','cal','data-t="leave"')}
-        ${action('quickAtt','시간외·휴일근무','신청 일시와 사유 준비','clock','data-t="overtime"')}
-        ${action('goResource','자원 예약','공용차량·회의실 현황 확인','car')}
-        <div class="new-section">기타</div>
-        ${action('openRec','기록기','자주 하는 화면 작업 기록','play')}
-        ${action('openUrl','전자결재 전체 양식','양식함에서 직접 선택','doc', 'data-url="'+esc(GW.links.route(GW.routes.draft))+'" data-title="결재작성"')}
-        ${action('openUrl','새 메일 쓰기','메일 작성 화면 열기','mail', 'data-url="'+esc(GW.links.compose('plain'))+'" data-title="새 메일 쓰기"')}
-      </div>`;
+      const action = (type, label, icon, extra = '', cls = '') => `<button type="button" class="new-action${cls ? ' ' + cls : ''}" role="menuitem" data-act="${type}" ${extra}><span class="new-icon">${ic(icon)}</span><span class="new-label">${label}</span></button>`;
+      $('#overlay').innerHTML = `<div class="menu new-menu" role="menu" data-stop="1" aria-label="새로 만들기">${allowed('aiConsole') ? action('openCmd','AI에게 말로 맡기기','spark','data-first="1"','new-ai') : ''}<div class="new-section">근태 및 예약</div><div class="new-grid">
+        ${action('quickAtt','근태 등록','cal','data-t=""')}
+        ${action('goResource','자원 예약','car')}
+      </div><div class="new-section">전자결재</div><div class="new-grid">
+        ${action('quickDraft','결과보고','doc','data-t="result"')}
+        ${action('quickDraft','운영·참가계획','doc','data-t="plan"')}
+        ${action('quickDraft','물품매입품의','doc','data-t="goods"')}
+        ${action('openPay','지급·지출 문서','wallet')}
+      </div><div class="new-foot"><div class="new-section">기타</div><div class="new-list">
+        ${action('openRec','기록기','play','','new-sub')}
+        ${action('openUrl','전자결재 전체 양식','doc','data-url="'+esc(GW.links.route(GW.routes.draft))+'" data-title="결재작성"','new-sub')}
+        ${action('openUrl','새 메일 쓰기','mail','data-url="'+esc(GW.links.compose('plain'))+'" data-title="새 메일 쓰기"','new-sub')}
+      </div></div></div>`;
     } else if (which.startsWith('row:')) {
       const key = which.slice(4);
       const x = S.a.actions.find(a => a.key === key);

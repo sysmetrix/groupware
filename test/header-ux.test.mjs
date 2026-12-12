@@ -37,6 +37,6 @@ test('돌아가기 단추는 말풍선과 이름을 가진다', () => {
 
 test('AI 지시는 머리줄 단추가 아니라 새로 만들기 메뉴 맨 위에서 열고, 검색칸의 Ctrl K 표시가 숨는 폭을 위해 더 보기에 명령 찾기를 남긴다', () => {
   assert.doesNotMatch(shell, /data-act="openCmd"/);
-  assert.match(overlays, /<\/div>\$\{allowed\('aiConsole'\) \? action\('openCmd','AI에게 말로 맡기기'[^\n]*<div class="new-section">전자결재/);
+  assert.match(overlays, /aria-label="새로 만들기">\$\{allowed\('aiConsole'\) \? action\('openCmd','AI에게 말로 맡기기'[^\n]*<div class="new-section">근태 및 예약/);
   assert.match(overlays, /data-act="openPalette">\$\{ic\('search'\)\}명령 찾기 <span class="muted">Ctrl\+K/);
 });
