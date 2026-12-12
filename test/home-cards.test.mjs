@@ -106,6 +106,8 @@ test('홈 연차 카드: 고리·범례·월 막대, 자료가 없으면 확인 
   const html = c.leave({loaded: true, leaveInfo: lv});
   assert.match(html, /class="hmx-arc" data-k="basic"/); assert.match(html, /남은 연차/); assert.match(html, /다음 휴가 <b>12\/9\(수\)/); assert.match(html, /data-act="quickAtt" data-t="leave"/);
   assert.match(c.leave({loaded: true, leaveInfo: null}), /연차 현황을 확인할 수 없습니다/);
+assert.match(c.leave({loaded: true, leaveInfo: null, dataWhy: 'expired'}), /로그인이 끝나 연차 현황을 확인할 수 없습니다. 다시 로그인한/);
+assert.match(c.leave({loaded: true, leaveInfo: null, dataWhy: 'error'}), /자료를 받지 못해 연차 현황을 확인할 수 없습니다/);
   assert.doesNotMatch(c.leave({loaded: true, leaveInfo: {remaining: 6}}), /hmx-arc/);
 });
 

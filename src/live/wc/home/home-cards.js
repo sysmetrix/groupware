@@ -42,7 +42,7 @@
     if (!d.loaded || typeof R.homeLeaveRing !== 'function') return '';
     const lv = d.leaveInfo, ring = R.homeLeaveRing(lv);
     const head = `<div class="hm-card-h"><h3 class="hm-card-k hm-today-k">잔여 연차 현황</h3><button type="button" class="hm-link" data-act="homeTile" data-v="leave">근태·연차 열기</button></div>`;
-    if (!lv || !ring.ok) return `<section class="hm-card hmx-card hmx-leave" aria-label="잔여 연차 현황">${head}<div class="hm-empty">연차 현황을 확인할 수 없습니다. 그룹웨어를 새로 고친 뒤 다시 확인하세요.</div></section>`;
+    if (!lv || !ring.ok) return `<section class="hm-card hmx-card hmx-leave" aria-label="잔여 연차 현황">${head}<div class="hm-empty">${d.dataWhy === 'expired' ? '로그인이 끝나 연차 현황을 확인할 수 없습니다. 다시 로그인한 뒤 확인하세요.' : `${d.dataWhy === 'error' ? '그룹웨어에서 자료를 받지 못해 ' : ''}연차 현황을 확인할 수 없습니다. 그룹웨어를 새로 고친 뒤 다시 확인하세요.`}</div></section>`;
     const C = 2 * Math.PI * 48;
     const arcs = ring.segs.map(s => { const len = Math.max(0, s.pct / 100 * C - (ring.segs.length > 1 ? 2 : 0)); return `<circle class="hmx-arc" data-k="${s.key}" cx="60" cy="60" r="48" fill="none" stroke="${LV_COLOR[s.key]}" stroke-width="12" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-(s.from / 100 * C) - 1).toFixed(2)}" transform="rotate(-90 60 60)"><title>${esc(s.label + ' ' + fmtDays(s.days))}</title></circle>`; }).join('');
     const legend = ring.segs.map(s => `<li><button type="button" class="hmx-lg" data-k="${s.key}" data-act="homeTile" data-v="leave" aria-label="${esc(s.label + ' ' + fmtDays(s.days))}"><i style="background:${LV_COLOR[s.key]}" aria-hidden="true"></i><span>${esc(s.label)}</span><b>${esc(fmtDays(s.days))}</b></button></li>`).join('');
