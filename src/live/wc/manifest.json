@@ -93,6 +93,7 @@
     "policy/policy.js",
     "policy/youth.js",
     "policy/kyci.js",
+    "policy/facility.js",
     "policy/field.js",
     "policy/modes.js",
     "policy/board.js",
