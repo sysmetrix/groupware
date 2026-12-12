@@ -86,7 +86,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1964KB(v1.155.0, 2026-12-12, 1960KB에서 상향: 사용자 요청 '일정 달력의 스크롤 압박 해결' - 날짜 칸 묶기·줄 제한(calendar.js)과 모두 펼치기 설정, 하루 상세 고정 CSS 약 +1.5KB와 앞선 결의 원본 열기 수정으로 여유가 바닥나 상향했고, 올린 뒤 여유는 약 2.5KB).
 // 1968KB(v1.159.0, 2026-12-12, 1964KB에서 상향: 사용자 요청 '상담복지개발원 공공데이터 전부 반영' - 자료 31종은 번들 밖 정적 파일로 두고, 상담·복지 탭의 표·시설 목록 화면 코드(policy/kyci.js)만 약 +2.4KB라 올렸고, 올린 뒤 여유는 약 1.7KB).
 // 1969KB(v1.160.0, 2026-12-13, 1968KB에서 상향: 사용자 요청 '청소년 시설 통합·상담 통계 재구조화' - 시설 탭(facility.js)과 통계 탭(kyci.js) 화면 코드가 앞선 시설 목록 코드를 대체하고도 약 +0.2KB 늘고, 같은 날 들어온 머리줄 개편(v1.159.3)이 약 +0.2KB라 여유가 바닥나 상향했고, 올린 뒤 여유는 약 0.8KB. 자료 자체는 번들 밖 정적 파일).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1969 * 1024;
+// 1975KB(v1.161.0, 2026-12-13, 1969KB에서 상향: 사용자 요청 '헤더 빠른 작업·아이콘 인터랙션 개선 및 이름 영역 내 카드 팝오버 교체' - 헤더 아이콘 인터랙션 CSS와 내 카드 팝오버(core/overlays.js·wc.css) 약 +4.5KB로 예산을 넘어 상향했고, 올린 뒤 여유는 약 2.5KB).
+export const MAX_SHIPPED_BUNDLE_BYTES = 1975 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";

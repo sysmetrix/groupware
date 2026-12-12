@@ -34,7 +34,7 @@
     add('카드 사용내역', '예산 집행 · 결의 전 법인카드', () => { if (!go('budget')) return; S.budget.mode = 'card'; renderMain(); }, '법인카드 카드승인 승인내역 지출결의');
     add('업무 실적 초안(주간·월간)', '보고서', () => { if (go('report')) (root.querySelector('[data-act="dpOpen"][data-id="wkFrom"]') || $('#wkFrom'))?.focus(); }, '보고');
     add('오늘 브리핑 한글용 복사', '보고서', () => copyRich(briefHtml(), R.renderMarkdown(S.a)));
-    add('새로 만들기', '기안·신청·메일 메뉴', () => openMenu('new', root.querySelector('[data-act=menuNew]')), '기안 작성 신청');
+    add('빠른 작업', '근태·예약·기안·메일 메뉴', () => openMenu('new', root.querySelector('[data-act=menuNew]')), '새로 만들기 기안 작성 신청');
     add('결과보고 작성', '내 계획서에서 이어서', () => openResultPlanPicker(), '결과 보고 기안');
     add('운영·참가계획 작성', '과거 계획서 서식', () => autoStartDraft('plan'), '계획 기안');
     add('지급·지출 문서', '지급 건의·물품·지출결의', () => openPaymentHub(), '지출 지급 결의 카드 이체');
@@ -132,17 +132,17 @@
     S.menuOpen = which; S.paletteOpen = false; S.helpOpen = false;
     if (which === 'new') {
       const action = (type, label, icon, extra = '', cls = '') => `<button type="button" class="new-action${cls ? ' ' + cls : ''}" role="menuitem" data-act="${type}" ${extra}><span class="new-icon">${ic(icon)}</span><span class="new-label">${label}</span></button>`;
-      $('#overlay').innerHTML = `<div class="menu new-menu" role="menu" data-stop="1" aria-label="새로 만들기">${allowed('aiConsole') ? action('openCmd','AI에게 말로 맡기기','spark','data-first="1"','new-ai') : ''}<div class="new-section">근태 및 예약</div><div class="new-grid">
-        ${action('quickAtt','근태 등록','cal','data-t=""')}
+      $('#overlay').innerHTML = `<div class="menu new-menu" role="menu" data-stop="1" aria-label="빠른 작업">${allowed('aiConsole') ? action('openCmd','AI에게 말로 맡기기','spark','data-first="1"','new-ai') : ''}<div class="new-section">근태 및 예약</div><div class="new-grid">
+        ${action('quickAtt','근태 등록','clock','data-t=""')}
         ${action('goResource','자원 예약','car')}
       </div><div class="new-section">전자결재</div><div class="new-grid">
-        ${action('quickDraft','결과보고','doc','data-t="result"')}
+        ${action('quickDraft','결과보고','report','data-t="result"')}
         ${action('quickDraft','운영·참가계획','doc','data-t="plan"')}
-        ${action('quickDraft','물품매입품의','doc','data-t="goods"')}
+        ${action('quickDraft','물품매입품의','inbox','data-t="goods"')}
         ${action('openPay','지급·지출 문서','wallet')}
       </div><div class="new-foot"><div class="new-section">기타</div><div class="new-list">
         ${action('openRec','기록기','play','','new-sub')}
-        ${action('openUrl','전자결재 전체 양식','doc','data-url="'+esc(GW.links.route(GW.routes.draft))+'" data-title="결재작성"','new-sub')}
+        ${action('openUrl','전자결재 전체 양식','ext','data-url="'+esc(GW.links.route(GW.routes.draft))+'" data-title="결재작성"','new-sub')}
         ${action('openUrl','새 메일 쓰기','mail','data-url="'+esc(GW.links.compose('plain'))+'" data-title="새 메일 쓰기"','new-sub')}
       </div></div></div>`;
     } else if (which.startsWith('row:')) {
@@ -170,6 +170,44 @@
       NTF.popConfirm = false; $('#overlay').innerHTML = ntfPopHtml(); $('#bell')?.setAttribute('aria-expanded', 'true');
       ntfPopRefresh(false);
       setTimeout(() => { if (S.menuOpen === 'bell') ($('#overlay .ntf-pop .ntf-pi') || $('#overlay .ntf-pop button'))?.focus(); }, 0);
+    } else if (which === 'acct') {
+      const pr = (S.raw && S.raw.principal) || {};
+      const nm = String(pr.name || '').trim() || '로그인 사용자';
+      const role = [pr.position, pr.duty].map(x => String(x || '').trim()).filter(Boolean).join(' · ');
+      const org = [pr.compName, pr.deptName].map(x => String(x || '').trim()).filter(Boolean).join(' · ');
+      const lid = String(pr.loginId || '').trim();
+      const hm = t => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 4 ? d.slice(0, 2) + ':' + d.slice(2, 4) : ''; };
+      const att = !S.error && !(S.raw && S.raw.sessionExpired) && S.raw && S.raw.data && S.raw.data.attendance ? S.raw.data.attendance.today : null;
+      const come = att && !att.error ? hm(att.come) : '', leaveT = att && !att.error ? hm(att.leave) : '';
+      const attTxt = !att || att.error ? '확인 못 함' : come ? (leaveT ? `출근 ${come} · 퇴근 ${leaveT}` : `출근 ${come}`) : '출근 기록 없음';
+      const lvSt = S.raw && S.raw.status && S.raw.status.leave;
+      const lv = !S.error && !(S.raw && S.raw.sessionExpired) && (!lvSt || (lvSt.ok !== false && !lvSt.error)) && S.raw && S.raw.data && S.raw.data.leave;
+      const lvTxt = lv && Number.isFinite(lv.remaining) ? fmtDays(lv.remaining) : '확인 못 함';
+      const expired = S.error === 'SESSION' || !!(S.raw && S.raw.sessionExpired);
+      const sessCls = expired ? 'err' : S.error ? 'warn' : 'ok';
+      const sessTxt = expired ? '로그인 만료' : S.error ? '연결 오류' : '연결됨';
+      const syncTxt = S.lastRefresh ? hhmm(S.lastRefresh) : '미확인';
+      const gcalOn = !!(S.settings && S.settings.gcalEmail);
+      const aiOn = !!(POLICY.aiEndpoint || (S.settings && (S.settings.aiKey || S.settings.openaiKey || S.settings.claudeKey)));
+      const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
+      const pos = r ? `top:${Math.round(r.bottom - hr.top + 6)}px;right:${Math.max(8, Math.round(hr.right - r.right))}px;left:auto` : '';
+      $('#overlay').innerHTML = `<div class="menu acct-pop" role="dialog" aria-label="내 정보 및 접속 상태" data-stop="1" style="${pos}">
+        <div class="acct-hd"><span class="acct-av" aria-hidden="true">${esc(nm.slice(0, 1))}</span><div class="acct-id"><b>${esc(nm)}${role ? ` <span class="acct-role">${esc(role)}</span>` : ''}</b>${org ? `<div class="acct-org">${esc(org)}</div>` : ''}${lid ? `<div class="acct-lid"><span>ID ${esc(lid)}</span><button type="button" class="acct-cp" data-act="copy" data-v="${esc(lid)}" aria-label="로그인 아이디 복사">복사</button></div>` : ''}</div></div>
+        <div class="acct-grid">
+          <div class="acct-cell"><span class="acct-k">오늘 근태</span><b class="acct-v">${esc(attTxt)}</b></div>
+          <div class="acct-cell"><span class="acct-k">남은 연차</span><b class="acct-v">${esc(lvTxt)}</b></div>
+          <div class="acct-cell"><span class="acct-k">그룹웨어 세션</span><b class="acct-v st-${sessCls}">${esc(sessTxt)}</b></div>
+          <div class="acct-cell"><span class="acct-k">마지막 동기화</span><b class="acct-v">${esc(syncTxt)}</b></div>
+        </div>
+        <div class="acct-tags"><span class="acct-tag${gcalOn ? ' on' : ''}">${gcalOn ? '구글 캘린더 연결됨' : '구글 캘린더 미연동'}</span><span class="acct-tag${aiOn ? ' on' : ''}">${aiOn ? 'AI 연결됨' : 'AI 미연결'}</span></div>
+        <div class="acct-acts">
+          <button type="button" class="acct-btn" data-act="view" data-v="attendance">${ic('clock')}근태·연차</button>
+          <button type="button" class="acct-btn" data-act="openHistory">${ic('doc')}작업 내역</button>
+          <button type="button" class="acct-btn" data-act="relogin">${ic('refresh')}세션 새로고침</button>
+        </div>
+      </div>`;
+      $('#acct')?.setAttribute('aria-expanded', 'true');
+      setTimeout(() => { if (S.menuOpen === 'acct') ($('#overlay .acct-pop button'))?.focus({preventScroll: true}); }, 0);
     }
     $('#overlay').querySelectorAll('.mi[data-act]').forEach(el => { if (!el.hasAttribute('role')) el.setAttribute('role', 'button'); el.tabIndex = 0; });
     // v1.106.7: 새로 만들기·더 보기도 알림처럼 열면 첫 항목으로 초점이 가고(방향키로 이동, timers-keys), 단추에 열림 상태를 알린다.
@@ -200,7 +238,7 @@
     return askConfirm(title, message, okLabel, danger);
   }
   function closeOverlay() {
-    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false'); root.querySelectorAll('header [data-act=menuNew], header [data-act=menuView]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false'); $('#acct')?.setAttribute('aria-expanded', 'false'); root.querySelectorAll('header [data-act=menuNew], header [data-act=menuView]').forEach(b => b.setAttribute('aria-expanded', 'false'));
     if (lastOverlayFocus && lastOverlayFocus.isConnected && typeof lastOverlayFocus.focus === 'function') { try { lastOverlayFocus.focus(); } catch {} }
     lastOverlayFocus = null;
   }

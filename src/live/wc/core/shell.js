@@ -153,6 +153,7 @@
     'n-report': '<rect fill="currentColor" fill-opacity=".14" x="3.5" y="3.5" width="17" height="17" rx="3.2"/><path d="M8 16.5v-4M12 16.5v-9M16 16.5v-6"/>',
     chev: '<path d="m6.5 9.5 5.5 5.5 5.5-5.5"/>',
     spark: '<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M19 15.5v4M17 17.5h4"/>',
+    bolt: '<path d="M13 2 4.5 13.5h6.5L10 22l9.5-11.5H13z"/>',
   };
   ICONS['n-gear'] = ICONS.gear.replace('<path d=', '<path fill="currentColor" fill-opacity=".14" d='); // 같은 톱니 모양을 한 번만 적는다(258자 넘는 되풀이는 CSS 포장의 풀기 식 오류를 건드린다)
   // 설명 글줄 대신 ⓘ에 둔다: 마우스를 올리거나 키보드 초점을 주면 말풍선이 뜬다(CSS만으로 그린다). cls: 'l' 왼쪽 정렬, 'r' 오른쪽 정렬
@@ -163,11 +164,11 @@
 <button class="hb icon navtg" data-act="navMini" id="navTg" title="왼쪽 메뉴 접기·펴기" aria-label="왼쪽 메뉴 접기·펴기" aria-expanded="true" aria-controls="nav" aria-pressed="false">${ic('side')}</button>
 <label class="srch" title="통합검색 또는 명령 (Ctrl+K)">${ic('search')}<input id="gsearch" placeholder="메일·문서·할 일·사람 검색 또는 명령" autocomplete="off" aria-label="통합검색"><kbd>Ctrl K</kbd></label>
 <span class="sp"></span>${window.BWYFGW_DEMO ? '<span class="demo-pill" title="로그인 없이 살펴보는 화면입니다. 보이는 기관·사람·문서·금액은 모두 지어낸 것이며 그룹웨어에는 아무 요청도 보내지 않습니다.">둘러보기 · 지어낸 자료</span>' : ''}
-<span class="hg hg-do"><button class="hb" data-act="menuNew" title="새 메일·새 기안·근태신청, 말로 맡기기(AI 지시)" aria-haspopup="menu" aria-expanded="false">${ic('plus')}새로 만들기</button></span>
+<span class="hg hg-do"><button class="hb" data-act="menuNew" title="근태 등록·자원 예약·결재 기안·AI에게 말로 맡기기" aria-haspopup="menu" aria-expanded="false">${ic('bolt')}빠른 작업</button></span>
 <span class="hg hg-st"><button class="stat" id="meta" data-act="refresh" data-tip="지금 다시 읽기 (R)"></button>
 <button class="hb icon" data-act="menuBell" id="bell" title="통합알림" aria-label="통합알림" aria-haspopup="dialog" aria-expanded="false">${ic('bell')}</button>
 <button class="hb icon" data-act="menuView" title="더 보기: 화면 모드·글자 크기·사용법·작업 내역·업데이트 내역" aria-label="더 보기" aria-haspopup="menu" aria-expanded="false">${ic('more')}</button></span>
-<span class="hg hg-me"><button class="hb acct" id="acct" data-act="view" data-v="settings" hidden></button>
+<span class="hg hg-me"><button class="hb acct" id="acct" data-act="menuAcct" aria-haspopup="dialog" aria-expanded="false" hidden></button>
 <button class="hb back" data-act="close" aria-label="그룹웨어로 돌아가기" data-tip="GW 비서를 접고 원래 그룹웨어 화면으로 (화면 가장자리의 'GW 비서' 버튼이나 Alt+&#96;로 다시 열기)">${ic('back')}그룹웨어</button></span></header>
 <div class="band" id="band" role="status" aria-live="polite"></div><div class="vh" id="srAnnounce" role="status" aria-live="polite"></div><nav id="nav" aria-label="GW 비서 메뉴"></nav><main id="main" tabindex="-1"></main><aside id="pane" role="dialog" aria-modal="true" aria-labelledby="paneName" hidden data-stop="1"></aside><div id="overlay"></div><div id="dpLayer"></div></div>`;
   const $ = sel => root.querySelector(sel);
