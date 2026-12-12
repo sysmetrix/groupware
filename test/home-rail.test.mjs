@@ -98,6 +98,30 @@ test('같은 시각의 중복 출장과 휴가는 한 칸이며 종류를 중복
   assert.match(h, /가나다 대체휴가 · 출장/);
 });
 
+test('직원 시간표와 선택 상세는 부재·근무·혼합을 같은 이름으로 구분한다', () => {
+  const c = setup();
+  c.R.teamHomeSummary = () => ({leave: [
+    {emp: '1', name: '가나다', label: '연차', kind: 'leave'},
+    {emp: '2', name: '라마바', label: '휴일근무', kind: 'ot', time: '09:00~12:00'},
+    {emp: '2', name: '라마바', label: '근무일대체', kind: 'swap', time: '14:00~16:00'},
+    {emp: '3', name: '사아자', label: '휴일근무', kind: 'ot', time: '09:00~12:00'},
+    {emp: '3', name: '사아자', label: '외출', kind: 'leave', time: '10:00~11:00'}
+  ], trip: []});
+  const d = c.homeData(), h = c.homeDashHtml(d);
+  for (const [id, kind, tip] of [
+    ['a0.0', '자리 비움', '종일 가나다 연차'],
+    ['a1.0', '근무', '09:00~12:00 라마바 휴일근무'],
+    ['a1.1', '근무', '14:00~16:00 라마바 근무일대체'],
+    ['a2.0', '자리 비움·근무', '09:00~12:00 사아자 휴일근무 · 외출']
+  ]) {
+    assert.ok(h.includes(`aria-label="${kind}, ${tip}`), tip);
+    c.acts.homeRailSel(null, id);
+    const selected = c.homeDashHtml(d);
+    assert.ok(selected.includes(`<span class="dr-pick-k">${kind}</span>`), id);
+    if (id === 'a2.0') for (const detail of ['휴일근무 09:00~12:00', '외출 10:00~11:00']) assert.ok(selected.includes(detail));
+  }
+});
+
 test('동명이인은 직원 번호가 다르면 서로 다른 줄에 표시한다', () => {
   const c = setup();
   c.R.teamHomeSummary = () => ({leave: [{emp: '1', name: '가나다', dept: '부서', label: '외출', time: '09:00~11:00'}, {emp: '2', name: '가나다', dept: '부서', label: '조퇴', time: '16:00~18:00'}], trip: []});
