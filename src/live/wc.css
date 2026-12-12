@@ -2801,6 +2801,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .pol-btn:hover{background:var(--soft)}
 .wc .pol-sth{margin:4px 0 4px;font-size:16px}
 .wc .pol-tbl-w{overflow-x:auto;margin:8px 0}
+.wc .pol-ky th,.wc .pol-ky td{text-align:left;white-space:normal;min-width:70px;max-width:360px;vertical-align:top}.wc .pol-ky td.n{text-align:right;white-space:nowrap}
 .wc .pol-tbl{border-collapse:collapse;font-size:13px;min-width:100%}
 .wc .pol-tbl th,.wc .pol-tbl td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .wc .pol-tbl thead th{background:var(--soft);font-weight:700;color:var(--muted)}
