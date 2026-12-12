@@ -671,7 +671,7 @@ export function policyCertView(rows, oursNames) {
 // 화면을 '무엇을 하려는지'에 따라 다섯 모드로 나눈다. 아래는 모드가 쓰는 계산(순수 함수)이다. 화면·저장소·네트워크는 쓰지 않는다.
 // v1.121: 클릭해서 찾아가는 단계를 줄이려고 브리핑과 추이를 '한눈에' 한 화면으로 합쳤다(결론→현황판→새 자료→해석→주제 비교→추이 차트 순서, 위쪽 바로가기). 예전 'trend' 값은 'brief'로 본다.
 // v1.122: 첫 화면은 줄글 없이 눈으로 읽는 대시보드(지표 카드·미니 차트·마감 띠·처리 도넛·주제 비교), 자세한 것은 탭(추이·자료·재단·지역·보고서·근거)에서 본다. 해석 문장은 보고서·근거 탭으로 옮겼다.
-export const POLICY_MODES = [['brief', '대시보드'], ['trend', '추이'], ['library', '자료'], ['local', '지역·인구'], ['report', '보고서·근거']];
+export const POLICY_MODES = [['brief', '대시보드'], ['trend', '추이'], ['compare', '주제 비교'], ['library', '자료'], ['local', '지역·인구'], ['report', '보고서·근거']];
 export const policyModeOk = m => POLICY_MODES.some(x => x[0] === m);
 export const policyModeNorm = m => (policyModeOk(m) ? m : 'brief');
 // 줄어듦 판단(늘어남 policyRise 의 반대): 앞선 9개월 월평균이 2건 이상이고 최근 3개월 월평균이 그 2/3 이하.

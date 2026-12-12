@@ -7,11 +7,11 @@ const T = '20261210', YM = '202612';
 const mk = (ym, n, extra = {}) => Array.from({length: n}, (_, i) => ({id: `${ym}-${i}`, name: `법안 ${ym}-${i}`, date: ym + '10', ...extra}));
 const bills = () => [...['202602', '202603', '202604', '202605', '202606', '202607', '202608', '202609', '202610'].flatMap(m => mk(m, 2)), ...mk('202611', 6, {result: '원안가결'}), ...mk('202610', 4, {result: '대안반영폐기'})];
 
-test('모드 다섯: 대시보드가 첫째, 인구는 지역·인구 안에, 모르는 값은 대시보드로', () => {
-  assert.deepEqual(POLICY_MODES.map(m => m[0]), ['brief', 'trend', 'library', 'local', 'report']);
-  assert.deepEqual(POLICY_MODES.map(m => m[1]), ['대시보드', '추이', '자료', '지역·인구', '보고서·근거']);
+test('모드 여섯: 대시보드가 첫째, 주제 비교는 추이와 따로, 인구는 지역·인구 안에, 모르는 값은 대시보드로', () => {
+  assert.deepEqual(POLICY_MODES.map(m => m[0]), ['brief', 'trend', 'compare', 'library', 'local', 'report']);
+  assert.deepEqual(POLICY_MODES.map(m => m[1]), ['대시보드', '추이', '주제 비교', '자료', '지역·인구', '보고서·근거']);
   assert.deepEqual(['trend', 'brief', 'report', 'zzz', '', null, undefined].map(policyModeNorm), ['trend', 'brief', 'report', 'brief', 'brief', 'brief', 'brief']);
-  assert.deepEqual(['brief', 'trend', 'x'].map(policyModeOk), [true, true, false]);
+  assert.deepEqual(['brief', 'trend', 'compare', 'x'].map(policyModeOk), [true, true, true, false]);
 });
 
 test('마감 띠: 남은 날 순서, 지난 것은 빼고, 띠 밖은 개수만', () => {
