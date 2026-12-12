@@ -15,7 +15,7 @@
       const dow = (startDow + dnum - 1) % 7;
       const its = items.filter(x => x.date === iso);
       const d8 = iso.replace(/-/g, ''), tm = teamOf(d8);
-      cells.push(`<div class="c ${iso === t0 ? 'today' : ''} ${S.cal.day === d8 ? 'picked' : ''} ${dow === 0 || its.some(x => x.cls === 'h') ? 'sun' : dow === 6 ? 'sat' : ''}" data-drop-date="${iso}" data-act="calDay" data-v="${d8}"><div class="dn"><button type="button" class="btn sm ghost" data-cal-date="${iso}" data-act="calDay" data-v="${d8}" aria-label="${iso} 상세 내역 보기, 직원 근태 ${tm.length}건, 일정·기한 ${its.length}건" aria-expanded="${S.cal.day === d8}" ${iso === t0 ? 'aria-current="date"' : ''}>${dnum}</button>${iso === t0 ? '<span class="vh">오늘</span>' : ''}</div>${tm.map(teamChip).join('')}${its.map(it => `<button type="button" class="ev ${it.cls}" ${it.todo ? `draggable="true" data-drag="todo:${esc(it.todo)}"` : ''} data-act="${hasTarget(it) ? 'calItem' : 'calDay'}" data-v="${d8}" data-k="${esc(it.key || '')}" data-url="${esc(it.url || '')}" title="${esc(it.tag + ' · ' + it.text)}">${esc(it.text)}</button>`).join('')}</div>`);
+      cells.push(`<div class="c ${iso === t0 ? 'today' : ''} ${S.cal.day === d8 ? 'picked' : ''} ${dow === 0 || its.some(x => x.cls === 'h') ? 'sun' : dow === 6 ? 'sat' : ''}" data-drop-date="${iso}" data-act="calDay" data-v="${d8}"><div class="dn"><button type="button" class="btn sm ghost" data-cal-date="${iso}" data-act="calDay" data-v="${d8}" aria-label="${iso} 상세 내역 보기, 직원 근태 ${tm.length}건, 일정·기한 ${its.length}건" aria-expanded="${S.cal.day === d8}" ${iso === t0 ? 'aria-current="date"' : ''}>${dnum}</button>${iso === t0 ? '<span class="vh">오늘</span>' : ''}</div>${calCellHtml(tm, d8, its.map(it => `<button type="button" class="ev ${it.cls}" ${it.todo ? `draggable="true" data-drag="todo:${esc(it.todo)}"` : ''} data-act="${hasTarget(it) ? 'calItem' : 'calDay'}" data-v="${d8}" data-k="${esc(it.key || '')}" data-url="${esc(it.url || '')}" title="${esc(it.tag + ' · ' + it.text)}">${esc(it.text)}</button>`))}</div>`);
     }
     const upcoming = items.filter(x => x.date >= t0 && x.cls !== 'h').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 12);
     // v1.9.0: 달력에 보이는 직원 휴가·출장도 앞으로 7일은 날짜별 한 줄로 보탠다(달력과 목록이 서로 다른 말을 하지 않게).
@@ -113,6 +113,23 @@ ${S.cal.opts ? `<div class="legend">${legend.map(([c, n]) => `<span><i class="ev
     const txt = x.kind === 'ot' && x.mine ? `${x.name} 시간외 ${st[0]}` : `${x.name} ${x.label.replace(/^(관내|관외)/, '$1 ')}`;
     return `<span class="ev ${cls} ${x.mine ? 'me' : ''}" title="${esc(x.name + ' · ' + x.dept + ' · ' + x.label + (x.detail ? ' · ' + x.detail : ''))}">${esc(txt)}</span>`;
   }
+  // 날짜 칸이 길어져 달력이 세로로 끝없이 늘어나지 않게 한다: 같은 종류의 직원 근태는 한 칩('연장근무 6명')으로 묶고, 한 칸에 보이는 줄은 최대 5줄이며 나머지는 '+N건'을 눌러 하루 상세에서 본다.
+  // 내 일정·기한·내 근태가 먼저, 다른 직원은 그다음이다. '칸마다 모두 펼치기'를 켜면 예전처럼 전부 보인다.
+  const CAL_CELL_ROWS = 5;
+  function teamGroupChip(l, d8) {
+    const x = l[0], cls = x.kind === 'leave' ? 'tm-l' : x.kind === 'trip' ? 'tm-t' : x.kind === 'swap' ? 'tm-s' : 'tm-p';
+    return `<button type="button" class="ev ${cls}" data-act="calDay" data-v="${d8}" title="${esc(l.map(y => y.name).join(', '))}">${esc(x.label.replace(/^(관내|관외)/, '$1 '))} ${l.length}명</button>`;
+  }
+  function calCellHtml(tm, d8, itemChips) {
+    const rows = itemChips.map(html => ({n: 1, html}));
+    for (const x of tm.filter(y => y.mine)) rows.push({n: 1, html: teamChip(x)});
+    const groups = new Map();
+    for (const x of tm.filter(y => !y.mine)) { const k = x.kind + '|' + x.label; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
+    for (const l of [...groups.values()].sort((a, b) => b.length - a.length)) rows.push(l.length > 1 ? {n: l.length, html: teamGroupChip(l, d8)} : {n: 1, html: teamChip(l[0])});
+    if (teamCfg().full || rows.length <= CAL_CELL_ROWS) return rows.map(r => r.html).join('');
+    const hidden = rows.slice(CAL_CELL_ROWS - 1).reduce((n, r) => n + r.n, 0);
+    return rows.slice(0, CAL_CELL_ROWS - 1).map(r => r.html).join('') + `<button type="button" class="ev more" data-act="calDay" data-v="${d8}">+${hidden}건 더 보기</button>`;
+  }
   function teamBar(y, mo) {
     const cfg = teamCfg(), mk = monthKey(), t = (S.team || {})[mk] || {};
     const te = teamEntries(mk);
@@ -122,7 +139,7 @@ ${S.cal.opts ? `<div class="legend">${legend.map(([c, n]) => `<span><i class="ev
     const pr = te.problems;
     return `${S.cal.opts || !quiet ? `<div class="teambar">${S.cal.opts ? `<div class="seg">${lay.map(([k, n]) => `<button class="${cfg.layers[k] ? 'on' : ''}" data-act="calLayer" data-v="${k}">${n}</button>`).join('')}</div>
       <div class="seg"><button class="${!effDept(te.depts) ? 'on' : ''}" data-act="calDept" data-v="">전체 부서</button>${te.depts.map(d => `<button class="${effDept(te.depts) === d ? 'on' : ''}" data-act="calDept" data-v="${esc(d)}">${esc(d.replace(/청소년센터|여성청소년센터/, m => m))}</button>`).join('')}</div>
-      <label class="chk"><input type="checkbox" data-act="calMine" ${cfg.mine ? 'checked' : ''}> 내 것만</label>` : ''}${status}</div>` : ''}
+      <label class="chk"><input type="checkbox" data-act="calMine" ${cfg.mine ? 'checked' : ''}> 내 것만</label> <label class="chk"><input type="checkbox" data-act="calFull" ${cfg.full ? 'checked' : ''}> 칸마다 모두 펼치기</label>` : ''}${status}</div>` : ''}
       ${cfg.layers.ot && t.rows ? (pr.length ? `<div class="box warn tprob"><b>내 시간외·휴일근무 지문 확인 필요 ${pr.length}건</b> <span class="muted">(평일 시간외는 퇴근 지문, 근무일이 아닌 날의 시간외는 출근·퇴근 지문 확인)</span>${pr.slice(0, 4).map(p => `<div class="tp ${p.mine ? 'me' : ''}" role="button" tabindex="0" data-act="calDay" data-v="${p.date}"><span class="bdg ${p.state === 'miss' ? 'urgent' : 'check'}">${p.state === 'miss' ? '지문 없음' : '일찍 퇴근'}</span> <b>${esc(p.name)}</b>${p.mine ? ' (나)' : ''} <span class="muted">${esc(p.date.slice(4, 6))}/${esc(p.date.slice(6))} · ${esc(p.detail)}</span></div>`).join('')}${pr.length > 4 ? `<div class="muted">외 ${pr.length - 4}건은 날짜를 눌러 확인하세요</div>` : ''}</div>` : (S.cal.opts ? `<div class="muted tprob">조회된 내 시간외 신청일에 퇴근 지문 누락이 없습니다.</div>` : '')) : ''}`;
   }
   function teamDayPanel(items) {

@@ -3120,3 +3120,6 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc main:has(>.df-filters)>*{animation:none}
 /* v1.153 다른 직원의 시간외·휴일근무 칩(지문 판정 없이 '근무함'으로) */
 .ev.tm-p{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok-text)}
+
+.wc .cal .ev.more{background:transparent;color:var(--accent);font-weight:700;border:1px dashed var(--line);cursor:pointer}.wc .cal .ev.more:hover{background:var(--soft)}
+@media(min-width:1051px){.cal-layout.has-day>.cal-day{position:sticky;top:8px;max-height:calc(100vh - 120px)}}
