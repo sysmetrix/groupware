@@ -181,9 +181,14 @@ test('매출전표 화면: 금액 단추가 그룹웨어 전표 창을 연다', 
   assert.match(frag, /data-act="cduSlip" data-url="\$\{esc\(R\.cduSlipUrl/);
   assert.match(frag, /popup=yes,width=\$\{width\},height=\$\{height\}/);
   assert.match(frag, /w\.resizeTo\(/);
-  assert.match(frag, /box\.scrollHeight/);
+  assert.match(frag, /box\.getBoundingClientRect\(\)\.height/);
   assert.match(frag, /PNG에 카드번호가 포함됩니다/);
   assert.match(frag, /canvas\.toBlob\(resolve, 'image\/png'\)/);
+  assert.match(frag, /function cduSlipNeed/);
+  assert.match(frag, /function cduSlipPng/);
+  assert.match(frag, /getComputedStyle\(rc, '::before'\)/, 'PNG에 전표 틀(::before 카드)을 그린다');
+  assert.match(frag, /getComputedStyle\(rc, '::after'\)/, 'PNG에 오른쪽 구멍 무늬를 그린다');
+  assert.match(frag, /holes/);
   assert.match(frag, /CDU\.owner !== owner/);
   assert.match(frag, /이미지가 포함된 전표는 저장할 수 없습니다/);
   assert.match(frag, /if \(!w\).*팝업이 차단/);
