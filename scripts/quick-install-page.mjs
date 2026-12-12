@@ -60,6 +60,8 @@ await mkdir(out,{recursive:true});
 // 기능별 안내 페이지(src/pages): HTML 과 그림(img/)을 그대로 함께 게시한다.
 const pagesSrc = path.resolve('src/pages');
 await copyFile(path.join(pagesSrc, 'policy-kyci.json'), path.join(out, 'policy-kyci.json'));
+await mkdir(path.join(out, 'kyci'), {recursive: true});
+for (const n of await readdir(path.join(pagesSrc, 'kyci'))) await copyFile(path.join(pagesSrc, 'kyci', n), path.join(out, 'kyci', n));
 await mkdir(path.join(out, 'img'), {recursive: true});
 for (const n of await readdir(pagesSrc)) if (n.endsWith('.html')) await copyFile(path.join(pagesSrc, n), path.join(out, n));
 for (const n of await readdir(path.join(pagesSrc, 'img'))) await copyFile(path.join(pagesSrc, 'img', n), path.join(out, 'img', n));
