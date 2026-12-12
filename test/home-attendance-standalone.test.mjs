@@ -27,3 +27,11 @@ test('홈 코드: 부서 자료를 못 쓰면 내 신청에서, 일정 조회가
   assert.match(home, /const railOff = homeRailOff\(\)/);
   assert.match(home, /unknown: !!d\.scheduleUnknown/);
 });
+
+test('홈: 부재 줄은 4명에서 잘리지 않고 펼칠 수 있으며, 주말 휴일근무·근무일대체 직원도 줄로 보인다', () => {
+  assert.match(home, /HOME_ACTS\.homeRailPeople/);
+  assert.match(home, /homeRailSt\.allPeople \? people : people\.slice\(0, 4\)/);
+  assert.match(home, /sum\.ot \|\| \[\]\)\.filter\(x => !x\.mine\)/);
+  assert.match(home, /kind: x\.kind === 'ot' \|\| x\.kind === 'swap' \? 'car' : 'away'/);
+  assert.match(home, /휴일·시간외 근무/);
+});

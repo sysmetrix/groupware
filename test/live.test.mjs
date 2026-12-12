@@ -593,7 +593,8 @@ test('team calendar: classify leave/trip/overtime and check only for missing lea
   assert.equal(classifyTeamRow(row({item: '조기근무', appStart: '0700', appEnd: '0900', come: '', leave: '1805'}), now).state, 'ok'); // 출근 지문 없이도 퇴근만 본다
   assert.equal(classifyTeamRow(row({item: '조기근무', appStart: '0700', appEnd: '0900', come: '', leave: ''}), now).state, 'miss');
   const cal = buildTeamCalendar([row({leave: '2000', mine: true}), row({name: '다라', item: '연차', date: '20261105'}), row({name: '남', leave: '', mine: false})], now);
-  assert.equal(cal.problems.length, 0); assert.equal(cal.byDate['20261105'].length, 2); // 다른 직원의 시간외는 제외
+  assert.equal(cal.problems.length, 0); assert.equal(cal.byDate['20261105'].length, 3); // v1.153 다른 직원의 시간외도 '근무함'으로 보이되 지문 판정은 없다
+  assert.deepEqual(cal.byDate['20261105'].filter(x => x.kind === 'ot' && !x.mine).map(x => x.state), ['info']);
   assert.equal(cal.byDate['20261105'][0].mine, true);
 });
 

@@ -22,7 +22,7 @@
     const teamSoon = [];
     for (let i = 0; i < 7; i++) { const dt = new Date(Date.parse(t0 + 'T00:00:00Z') + i * 86400000).toISOString().slice(0, 10), d8 = dt.replace(/-/g, ''); const l = (teamEntries(d8.slice(0, 6)).byDate[d8] || []).filter(x => x.kind); if (l.length) teamSoon.push({date: dt, d8, l: l.sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0))}); }
     const teamRows = teamSoon.map(g => ({date: g.date, pri: 1, html: `<div class="ag-row ag-team" role="button" tabindex="0" data-act="calDay" data-v="${g.d8}"><span class="ag-tag">직원 근태</span><span class="ag-t">${esc(g.l.map(x => `${x.name}${x.mine ? '(나)' : ''} ${x.kind === 'ot' ? x.label + (x.state === 'miss' ? ' ✗' : x.state === 'ok' ? ' ✓' : '') : x.label}${x.time ? ' ' + x.time : ''}`).join(' · '))}</span></div>`}));
-    const legend = [['e', '일정'], ['l', '내 휴가'], ['d', '기한'], ['a', '근태 확인·출장'], ['t', '내 할 일(끌어서 날짜 변경)'], ['h', '휴일'], ['tm-l', '직원 휴가'], ['tm-t', '직원 출장·교육'], ['tm-o', '내 시간외 퇴근 확인됨'], ['tm-w', '내 시간외·휴일근무 지문 확인 필요'], ['tm-s', '근무일대체'], ['n', '칩 기호: ✓ 퇴근 지문 확인 · ✗ 지문 없음 · 예정 확인 전']];
+    const legend = [['e', '일정'], ['l', '내 휴가'], ['d', '기한'], ['a', '근태 확인·출장'], ['t', '내 할 일(끌어서 날짜 변경)'], ['h', '휴일'], ['tm-l', '직원 휴가'], ['tm-t', '직원 출장·교육'], ['tm-o', '내 시간외 퇴근 확인됨'], ['tm-w', '내 시간외·휴일근무 지문 확인 필요'], ['tm-p', '다른 직원 시간외·휴일근무'], ['tm-s', '근무일대체'], ['n', '칩 기호: ✓ 퇴근 지문 확인 · ✗ 지문 없음 · 예정 확인 전']];
     // v1.106.9: 날짜별로 묶은 아젠다. 왼쪽에 날짜·남은 날, 오른쪽에 그날의 일정·기한·할 일·직원 근태(내 것 먼저).
     const DOW = ['일', '월', '화', '수', '목', '금', '토'];
     const agRows = [...teamRows, ...upcoming.map(it => ({date: it.date, pri: 0, html: `<div class="ag-row ag-${it.cls === 'd' ? (R.dday(it.date) <= 1 ? 'urgent' : 'due') : it.cls === 't' ? 'todo' : it.cls === 'a' ? 'att' : it.cls === 'h' ? 'ref' : 'ev'}" role="button" tabindex="0" data-act="${hasTarget(it) ? 'calItem' : 'calDay'}" data-v="${it.date.replace(/-/g, '')}" data-k="${esc(it.key || '')}" data-url="${esc(it.url || '')}"><span class="ag-tag">${esc(it.tag.split(' · ')[0])}</span><span class="ag-t">${esc(it.text)}</span></div>`}))].sort((a, b) => a.date.localeCompare(b.date) || a.pri - b.pri);
@@ -109,14 +109,14 @@ ${S.cal.opts ? `<div class="legend">${legend.map(([c, n]) => `<span><i class="ev
   const teamOf = d8 => (teamEntries(monthKey()).byDate[d8] || []);
   function teamChip(x) {
     const st = TEAM_STATE[x.state] || TEAM_STATE.info;
-    const cls = x.kind === 'leave' ? 'tm-l' : x.kind === 'trip' ? 'tm-t' : x.kind === 'swap' ? 'tm-s' : x.state === 'ok' ? 'tm-o' : x.state === 'wait' ? 'tm-n' : 'tm-w';
-    const txt = x.kind === 'ot' ? `${x.name} 시간외 ${st[0]}` : `${x.name} ${x.label.replace(/^(관내|관외)/, '$1 ')}`;
+    const cls = x.kind === 'leave' ? 'tm-l' : x.kind === 'trip' ? 'tm-t' : x.kind === 'swap' ? 'tm-s' : x.kind === 'ot' && !x.mine ? 'tm-p' : x.state === 'ok' ? 'tm-o' : x.state === 'wait' ? 'tm-n' : 'tm-w';
+    const txt = x.kind === 'ot' && x.mine ? `${x.name} 시간외 ${st[0]}` : `${x.name} ${x.label.replace(/^(관내|관외)/, '$1 ')}`;
     return `<span class="ev ${cls} ${x.mine ? 'me' : ''}" title="${esc(x.name + ' · ' + x.dept + ' · ' + x.label + (x.detail ? ' · ' + x.detail : ''))}">${esc(txt)}</span>`;
   }
   function teamBar(y, mo) {
     const cfg = teamCfg(), mk = monthKey(), t = (S.team || {})[mk] || {};
     const te = teamEntries(mk);
-    const lay = [['leave', '휴가'], ['trip', '출장·교육'], ['ot', '내 시간외·휴일근무'], ['swap', '근무일대체']];
+    const lay = [['leave', '휴가'], ['trip', '출장·교육'], ['ot', '시간외·휴일근무'], ['swap', '근무일대체']];
     const quiet = !t.busy && !t.err;
     const status = t.busy ? '<span class="muted"><span class="spin"></span> 직원 근태를 불러오는 중…</span>' : t.err ? `<span class="muted">직원 근태를 읽지 못했습니다(${esc(t.err)}) <button class="btn sm" data-act="calTeamReload">다시</button></span>` : t.rows ? `<span class="muted">직원 ${new Set(t.rows.map(r => r.emp)).size}명 · 읽기 전용 · 휴가·출장·교육·시간외·휴일근무·근무일대체를 신청 현황대로 모두 표시</span>` : '';
     const pr = te.problems;
