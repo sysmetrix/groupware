@@ -176,26 +176,28 @@
     if (!force && cached && /^\d+\.\d+\.\d+$/.test(cached.latest || '') && Date.now() - cached.at < 3 * 60e3 && R.compareVersions(cached.latest, VERSION) >= 0) return cached; // 10분. 방금 갱신돼 설치본이 더 새것이면 다시 확인한다
     // 실패한 확인도 10분은 다시 요청하지 않는다(접속이 막힌 곳에서 열 때마다 기다리지 않게, 요청 한도도 아끼게).
     if (!force && cached && !cached.latest && cached.err && Date.now() - cached.at < 10 * 60e3) return cached;
-    // ① 배포 사이트(북마크 "GW 비서 열기"가 실제로 받아 오는 곳)의 버전이 기준이다. 릴리스를 따로 만들지 않아도 맞는다.
-    try {
-      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 6000);
-      const r = await fetch(UPDATE_BASE + 'current.json', {signal: ctl.signal, cache: 'no-store', credentials: 'omit', redirect: 'error'});
-      clearTimeout(tm);
-      const m = r.ok ? await r.json() : null;
-      if (m && /^\d+\.\d+\.\d+$/.test(m.version || '') && /^[a-f0-9]{64}$/.test(m.sha256 || '')) { const info = {at: Date.now(), latest: m.version, err: '', url: UPDATE_BASE, src: 'pages'}; store.set('updateInfo', info); return info; }
-    } catch { /* ②로 넘어간다 */ }
+    // 한 번 받는 데 10초까지 기다린다(본문까지 포함). 느린 접속에서 6초 만에 끊어 '확인하지 못했습니다'가 나오던 것을 줄인다(v1.157.1).
+    const get = async (url, opts) => { const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 10000); try { const r = await fetch(url, {...opts, signal: ctl.signal}); return {r, j: r.ok ? await r.json() : null}; } finally { clearTimeout(tm); } };
+    // 영어 시스템 문구(signal is aborted without reason 등)를 그대로 보이지 않는다.
+    const why = e => (e && e.name === 'AbortError' ? '응답이 늦어 기다리다 멈췄습니다' : e && e.name === 'TypeError' ? '접속하지 못했습니다' : String((e && e.message) || e).slice(0, 60));
+    // ① 배포 사이트(북마크 "GW 비서 열기"가 실제로 받아 오는 곳)의 버전이 기준이다. 릴리스를 따로 만들지 않아도 맞는다. 접속이 순간 끊겼을 수 있어 실패하면 한 번 더 시도한다.
+    let why1 = '';
+    for (let n = 0; n < 2; n++) {
+      try {
+        const {j: m} = await get(UPDATE_BASE + 'current.json', {cache: 'no-store', credentials: 'omit', redirect: 'error'});
+        if (m && /^\d+\.\d+\.\d+$/.test(m.version || '') && /^[a-f0-9]{64}$/.test(m.sha256 || '')) { const info = {at: Date.now(), latest: m.version, err: '', url: UPDATE_BASE, src: 'pages'}; store.set('updateInfo', info); return info; }
+        break; // 응답은 왔지만 버전이 없다(예전 배포): 다시 받아도 같으니 ②로
+      } catch (e) { why1 = why(e); }
+    }
     // ② 배포 사이트를 읽지 못하면 GitHub 릴리스로 확인한다.
     try {
-      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 6000);
-      const r = await fetch('https://api.github.com/repos/sysmetrix/groupware/releases/latest', {signal: ctl.signal, headers: {Accept: 'application/vnd.github+json'}});
-      clearTimeout(tm);
+      const {r, j} = await get('https://api.github.com/repos/sysmetrix/groupware/releases/latest', {headers: {Accept: 'application/vnd.github+json'}});
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json();
       const tag = String(j.tag_name || '').replace(/^v/, '');
       const info = {at: Date.now(), latest: /^\d+\.\d+\.\d+$/.test(tag) ? tag : '', err: /^\d+\.\d+\.\d+$/.test(tag) ? '' : `알 수 없는 릴리스 번호 ${tag.slice(0, 20) || '(없음)'}`, url: /^https:\/\/github\.com\/sysmetrix\//.test(j.html_url || '') ? j.html_url : ''};
       store.set('updateInfo', info);
       return info;
-    } catch (e) { const info = {at: Date.now(), latest: '', url: '', err: String(e.message || e).slice(0, 80)}; store.set('updateInfo', info); return info; }
+    } catch (e) { const info = {at: Date.now(), latest: '', url: '', err: (why1 ? `배포 사이트: ${why1} · GitHub: ` : '') + why(e)}; store.set('updateInfo', info); return info; }
   }
 
   // ---------- 데이터 관리 ----------
@@ -307,7 +309,7 @@
     renderHead(); renderNav();
     // 확인하지 못한 것을 "최신"이라고 말하지 않는다.
     if (!i) toast('업데이트 확인이 관리자 설정으로 꺼져 있어 확인하지 않았습니다.');
-    else if (!i.latest) toast(`업데이트를 확인하지 못했습니다${i.err ? `(${i.err})` : ''}.`);
+    else if (!i.latest) toast(`업데이트를 확인하지 못했습니다${i.err ? `(${i.err})` : ''}. 잠시 뒤 [업데이트 다시 확인]을 눌러 보세요.`);
     else if (R.compareVersions(i.latest, VERSION) > 0) toast(`새 버전 v${i.latest} 이 있습니다. 업데이트 내역에서 \"지금 바꾸기\"를 누르면 바로 바뀝니다.`);
     else toast(`최신 버전입니다(v${VERSION}).`);
     const redraw = () => { if (fromLog) openChangelog(); else { closeOverlay(); S.paletteOpen = true; drawDiag(); } };

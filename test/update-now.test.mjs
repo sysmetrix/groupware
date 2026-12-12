@@ -194,4 +194,14 @@ test('checkUpdate trusts the published site first and falls back to the GitHub r
   const down = make(async () => { throw new Error('network'); });
   const c = await down.fn(true);
   assert.equal(c.latest, ''); assert.match(c.err, /network/);
+  // v1.157.1: 시간이 지나 끊긴 경우(AbortError)는 영어 시스템 문구 대신 한국어로 알리고, 배포 사이트는 한 번 더 시도한 뒤 릴리스로 넘어간다
+  const slow = make(async () => { const e = new Error('signal is aborted without reason'); e.name = 'AbortError'; throw e; });
+  const d = await slow.fn(true);
+  assert.equal(d.latest, ''); assert.doesNotMatch(d.err, /signal is aborted/); assert.match(d.err, /배포 사이트: 응답이 늦어 기다리다 멈췄습니다 · GitHub: 응답이 늦어/);
+  assert.equal(slow.g.fetch.calls.length, 3, '배포 사이트 2번 + GitHub 1번');
+  // 첫 시도만 실패하면 다시 시도해 성공한다
+  let tries = 0;
+  const flaky = make(async () => { if (tries++ === 0) { const e = new Error('x'); e.name = 'AbortError'; throw e; } return res(JSON.stringify({sha256: 'c'.repeat(64), file: 'x', version: '0.72.0'})); });
+  const f = await flaky.fn(true);
+  assert.equal(f.latest, '0.72.0'); assert.equal(f.src, 'pages');
 });
