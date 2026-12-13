@@ -5,14 +5,22 @@
   // 대화창이 열리면 키보드 초점을 창 안으로 옮기고, 닫을 때 연 버튼으로 돌려준다(closeOverlay가 복원). 창이 직접 초점을 둔 경우는 건드리지 않는다.
   { const ovEl = $('#overlay'); if (ovEl && typeof MutationObserver === 'function') new MutationObserver(() => {
     if (!ovEl.firstElementChild) return;
+    overlayDialogA11y(ovEl);
     if (!lastOverlayFocus && root.activeElement && !ovEl.contains(root.activeElement)) lastOverlayFocus = root.activeElement;
     setTimeout(() => { const dlg = ovEl.querySelector('[role=dialog]'); if (dlg && !dlg.contains(root.activeElement)) { dlg.tabIndex = -1; try { dlg.focus({preventScroll: true}); } catch {} } }, 60);
   }).observe(ovEl, {childList: true}); }
+  // v1.166: 덮개의 모든 대화상자가 같은 계약을 갖게 한다. 열릴 때 aria-modal이 없으면 붙이고, 이름(aria-label·labelledby)이 없으면 창 안 제목(h2·h3·.ct·.mh)으로 정한다.
+  function overlayDialogA11y(ovEl) {
+    for (const dlg of ovEl.querySelectorAll('[role=dialog],[role=alertdialog]')) {
+      if (!dlg.getAttribute('aria-modal')) dlg.setAttribute('aria-modal', 'true');
+      if (!dlg.getAttribute('aria-label') && !dlg.getAttribute('aria-labelledby')) { const h = dlg.querySelector('h2,h3,.ct,.mh'), name = h ? String(h.textContent || '').replace(/\s+/g, ' ').trim() : ''; dlg.setAttribute('aria-label', name || '대화상자'); }
+    }
+  }
   const dispTitle = x => R.cleanTitle((x && x.title) || '');
   function openPalette(q = '') {
     lastOverlayFocus = root.activeElement;
     S.paletteOpen = true; S.menuOpen = ''; S.helpOpen = false;
-    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg pal" data-stop="1"><input id="palq" placeholder="무엇을 할까요? 예) 결재, 사업 예산, 지난달 근태, 할 일 제목, 문서번호, 회의록" value="${esc(q)}" autocomplete="off"><div id="pallist" style="margin-top:8px"></div><div class="muted" style="margin-top:6px">↑↓ 이동 · Enter 실행 · Esc 닫기</div></div></div>`;
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg pal" data-stop="1" role="dialog" aria-modal="true" aria-label="명령 찾기"><input id="palq" aria-label="명령 찾기" placeholder="무엇을 할까요? 예) 결재, 사업 예산, 할 일" value="${esc(q)}" autocomplete="off"><div id="pallist" style="margin-top:8px"></div><div class="muted" style="margin-top:6px">↑↓ 이동 · Enter 실행 · Esc 닫기</div></div></div>`;
     const inp = $('#palq');
     inp.focus(); inp.setSelectionRange(q.length, q.length);
     palRender(q);
@@ -20,7 +28,8 @@
   function palCommands(q) {
     const cmds = [];
     const qq = q.trim();
-    const add = (label, hint, run, extra = '', icon = 'play') => cmds.push({label, hint, run, icon, text: label + ' ' + hint + ' ' + extra});
+    const add = (label, hint, run, extra = '', icon = 'play') => cmds.push({label, hint: '', run, icon, text: label + ' ' + hint + ' ' + extra}); // 정해진 명령은 설명문을 보이지 않고 찾는 글자에만 쓴다(이름이 곧 설명)
+    const addShown = (label, hint, run, extra = '', icon = 'play') => { add(label, hint, run, extra, icon); cmds[cmds.length - 1].hint = hint; };
     const VIEW_WORDS = {docs: '문서 찾기 부서 문서 기안 접수 발송 시행 공문 검색 재단 전체', today: '할 일 오늘 긴급 대시보드', approval: '배부 접수 결재 발송 열람 공문 문서유통', mail: '메일 답장 받은메일', search: '검색 찾기', board: '할 일 계획 보드', calendar: '일정 달력 기한', gcal: '구글 일정 캘린더 google calendar 내 일정', gsync: '구글 동기화 캘린더 올리기 등록 연동 근태 출장 시간외', budget: '예산 집행 결의 예실', attendance: '근태 연차 휴가 출근 퇴근', report: '보고서 주간 브리핑 실적', settings: '설정 글자 테마 알림', notifications: '통합알림 알림 안 읽음', people: '조직 사람 직원 조직도 연락처', mytodo: '내 할 일 개인 todo', resource: '회의실 차량 자원 예약', overview: '업무 현황 차트 현황 통계', policy: '정책 국회 법률안 입법예고 청원 청소년 청년 여성 지역 돌봄 인공지능 공공데이터 복지 지원 서비스 법령 조례 인구 뉴스 동향 아동 보육 가족 다문화 장애 노인 세대 교육 진로 일자리 창업 건강 마음 안전 폭력 문화 여가 인권 주거 환경 기후 현장 시설 인증 프로그램 실태조사 행정동 경기도 시군 비교 보고서 근거 개조식 직접 입력'};
     for (const v of VIEWS) add(`${v.label}`, '화면으로 이동', () => go(v.id), VIEW_WORDS[v.id] || '', VIEW_ICON[v.id]);
     add('연속 처리 시작', '처리할 일을 하나씩', () => startFocus(), '처리 모드');
@@ -30,7 +39,7 @@
     add('전체 양식에서 기안', '결재작성', () => openUrl(GW.links.route(GW.routes.draft), {title: '결재작성'}), '기안 양식');
     add('근태신청', '출장·휴가·대체', () => openUrl(GW.links.route(GW.routes.attendanceRequest), {title: '근태신청'}), '휴가 출장');
     add('근태 지난달 보기', '근태·연차', () => { if (!go('attendance')) return; const p = R.kstNow(new Date()); const d = new Date(Date.UTC(p.y, p.m - 2, 1)); loadAttendance(`${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`); });
-    for (const p of S.settings.budget) add(`예산 ${p.project} ${p.filter || ''}`, p.label || '예산 집행', () => { if (!go('budget')) return; S.budget.mode = 'detail'; S.budget.project = p.project; S.budget.filter = p.filter || ''; S.budget.table = null; renderMain(); });
+    for (const p of S.settings.budget) addShown(`예산 ${p.project} ${p.filter || ''}`, p.label || '예산 집행', () => { if (!go('budget')) return; S.budget.mode = 'detail'; S.budget.project = p.project; S.budget.filter = p.filter || ''; S.budget.table = null; renderMain(); });
     add('카드 사용내역', '예산 집행 · 결의 전 법인카드', () => { if (!go('budget')) return; S.budget.mode = 'card'; renderMain(); }, '법인카드 카드승인 승인내역 지출결의');
     add('업무 실적 초안(주간·월간)', '보고서', () => { if (go('report')) (root.querySelector('[data-act="dpOpen"][data-id="wkFrom"]') || $('#wkFrom'))?.focus(); }, '보고');
     add('오늘 브리핑 한글용 복사', '보고서', () => copyRich(briefHtml(), R.renderMarkdown(S.a)));
@@ -53,7 +62,7 @@
     add('글자 크게', '보기', () => fontStep(1)); add('글자 작게', '보기', () => fontStep(-1));
     add(S.settings.theme === 'dark' ? '밝은 테마' : '어두운 테마', '보기', () => toggleTheme());
     add(S.settings.navMini ? '왼쪽 메뉴 펴기' : '왼쪽 메뉴 접기', '보기', () => HOME_ACTS.navMini());
-    for (const x of visibleActions().slice(0, 60)) { add(dispTitle(x), x.headline || x.kind, () => { if (go('today')) selectAction(x.key, {openDocument: true}); }, x.detail, {doc: 'doc', mail: 'mail', attendance: 'clock', notice: 'bell'}[x.type] || 'doc'); cmds[cmds.length - 1].work = isMine(x) ? 2 : 1; }
+    for (const x of visibleActions().slice(0, 60)) { addShown(dispTitle(x), x.headline || x.kind, () => { if (go('today')) selectAction(x.key, {openDocument: true}); }, x.detail, {doc: 'doc', mail: 'mail', attendance: 'clock', notice: 'bell'}[x.type] || 'doc'); cmds[cmds.length - 1].work = isMine(x) ? 2 : 1; }
     if (/^[A-Za-z]\d{3}$/.test(qq)) add(`예산 ${qq.toUpperCase()} 조회`, '프로젝트 코드', () => { if (!go('budget')) return; S.budget.mode = 'detail'; S.budget.project = qq.toUpperCase(); S.budget.filter = ''; S.budget.table = null; renderMain(); });
     if (/[가-힣A-Za-z0-9]+-\d{2,}/.test(qq)) add(`문서번호 ${qq} 찾아 열기`, '결재문서', () => findAndOpenDocNo(qq, ''));
     if (qq.length >= 2) add(`통합검색: ${qq}`, 'Enter', () => { S.search.kw = qq; runSearch(); }, qq);
