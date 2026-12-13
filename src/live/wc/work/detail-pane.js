@@ -430,7 +430,7 @@
       ? `<button class="btn${sm} ${ready || S.pane.url === c.readUrl ? '' : 'primary'}" data-act="openUrl" data-url="${esc(c.readUrl)}" data-title="메일 원문: ${esc(m.subject)}" title="그룹웨어의 메일 화면을 이 창에 엽니다">${ic('ext')}${ready ? '원문 화면' : '원문 화면 열기'}</button>`
       : `<button class="btn${sm} ${ready ? '' : 'primary'}" data-act="mailOpenItem" data-box="${esc(m.box || '')}" data-uid="${esc(m.uid)}">${ic('ext')}${ready ? '원문 화면' : '원문 화면 열기'}</button>`;
     if (ready) return {title: m.subject || '(제목 없음)', url: mailUrl, mailBody: {key: `${m.uid}:${view.kind}:${view.doc.length}`, doc: view.doc}, body: `${why || ''}${kv}
-${notes.map(t => `<div class="muted" style="margin-top:6px;font-size:12.5px">${ic('alert')} ${esc(t)}</div>`).join('')}
+${notes.map(t => `<div class="muted" style="margin-top:6px;font-size:13px">${ic('alert')} ${esc(t)}</div>`).join('')}
 <div class="acts">${replyBtn}${reply}${draftBtn}${flowBtn}${openOrigBtn}${moreBtn}</div>
 ${mailFilesBox(m)}
 <div id="caseFlow"></div>`};

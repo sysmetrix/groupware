@@ -507,9 +507,9 @@
       <div class="modal peek">
         <div class="dlg" data-stop="1" style="width:min(620px,94vw);padding:20px 24px;position:absolute;right:24px;bottom:24px;top:auto;left:auto;transform:none" role="dialog" aria-label="자동 기입 결과">
           <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
-          <h2 style="margin:0 0 4px;font-size:17px">${esc(head)}</h2>
+          <h2 style="margin:0 0 4px;font-size:16px">${esc(head)}</h2>
           <div class="muted" style="margin-bottom:10px">${esc(title)}<br>${esc(summary)}</div>
-          ${steps.map(s => `<div style="display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)"><b style="color:${s.ok ? 'var(--ok)' : 'var(--hi)'};width:18px">${s.ok ? '✓' : '✗'}</b><div><b>${esc(s.name)}</b><div class="muted" style="font-size:12.5px">${esc(s.detail)}</div></div></div>`).join('')}
+          ${steps.map(s => `<div style="display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)"><b style="color:${s.ok ? 'var(--ok)' : 'var(--hi)'};width:18px">${s.ok ? '✓' : '✗'}</b><div><b>${esc(s.name)}</b><div class="muted" style="font-size:13px">${esc(s.detail)}</div></div></div>`).join('')}
           ${got && !bodyFilled ? `<div class="box warn" style="margin-top:10px"><b>${esc(frameOnly)}</b></div>` : ''}
           ${notes.length ? `<div class="box warn" style="margin-top:10px">${notes.map(esc).join('<br>')}</div>` : ''}
           <div class="acts" style="margin-top:12px;justify-content:flex-end">${saved ? `<button class="btn sm primary" data-act="openTempDoc" data-id="${esc(saved.docId)}" data-url="${esc(draftTempUrl(saved.docId))}" data-title="임시저장 문서: ${esc(title)}">${ic('ext')}저장한 문서 열어 확인</button><button class="btn sm" data-act="closeHelp">닫기</button>` : '<button class="btn sm primary" data-act="closeHelp">확인하고 계속 작성</button>'}</div>

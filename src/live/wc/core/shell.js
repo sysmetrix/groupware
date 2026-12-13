@@ -76,7 +76,7 @@
   const fabBadge = fab.querySelector('.b'), fabSummary = fab.querySelector('.sm span');
   // One-time bubble after closing: tells where the work center went.
   const tipBubble = document.createElement('div');
-  tipBubble.style.cssText = 'position:fixed;right:22px;bottom:70px;z-index:2147483500;background:#202124;color:#fff;font:13px "Malgun Gothic",sans-serif;padding:9px 13px;border-radius:9px;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none;max-width:280px;line-height:1.5';
+  tipBubble.style.cssText = 'position:fixed;right:22px;bottom:70px;z-index:2147483500;background:#202124;color:#fff;font:13px "Malgun Gothic",sans-serif;padding:9px 13px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none;max-width:280px;line-height:1.5';
   tipBubble.textContent = 'GW 비서는 화면 가장자리의 "GW 비서" 버튼(또는 Alt+`, 숫자 1 왼쪽 키)으로 다시 엽니다.';
   let tipTimer = 0;
   fab.addEventListener('click', e => { if ((wasDrag && e.detail > 0) || e.altKey) return; open(); });
