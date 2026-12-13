@@ -3039,6 +3039,14 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
   .wc .hm,.wc .hm.desk{max-width:min(100%,1840px)}
   .wc main:has(.pol-modebar)>*{max-width:none}
 }
+/* v1.163 아주 넓은 화면(2000px 이상): 본문이 1760·1840px에서 멈춰 오른쪽 600px 가까이 비던 것을 2240·2320px까지 넓히고, 홈 아래 참고 카드는 세 줄로 놓는다. */
+@container (min-width:2000px){
+  .wc main>*{max-width:min(100%,2240px)}
+  .wc .hm,.wc .hm.desk{max-width:min(100%,2320px)}
+  .wc .hm3-info{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .wc main:has(.pol-modebar)>*{max-width:none}
+}
+.wc .pol-tb-n,.wc .td-main{min-height:24px}
 .wc .pol-popgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(600px,100%),1fr));gap:12px;align-items:start;margin:12px 0}
 .wc .pol-popgrid>.card2{margin:0;min-width:0}.wc .pol-popgrid>.pol-prog{grid-column:1/-1;margin:0}
 .wc .pol-popbody{display:block}
