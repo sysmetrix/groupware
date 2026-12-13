@@ -47,7 +47,7 @@
     for (const [k, c] of Object.entries(p.cache)) if (k.startsWith('notice:') && c && Array.isArray(c.rows)) for (const r of c.rows) if (r.due && R.policyDday(r.due, t8) >= 0 && R.policyDday(r.due, t8) <= 7) seen.set(r.id, R.policyDday(r.due, t8));
     if (!seen.size) return null;
     const soon = Math.min(...seen.values());
-    return {n: seen.size, cls: soon <= 3 ? 'hot' : 'mine', tip: `의견 제출이 7일 안에 끝나는 입법예고 ${seen.size}건 (가장 빠른 것 ${R.policyDdayText(soon)})`};
+    return {n: seen.size, cls: 'ref', tip: `의견 제출이 7일 안에 끝나는 입법예고 ${seen.size}건 (가장 빠른 것 ${R.policyDdayText(soon)})`};
   }
   const polKeys = () => { const k = store.get('policyKeys', {}) || {}; return {dataGo: R.policyKeyClean(k.dataGo), assembly: R.policyKeyClean(k.assembly)}; };
   const polTopicNow = () => { const p = policyState(); return R.policyTopic(p.topic, p.custom) || R.POLICY_TOPICS[0]; };
