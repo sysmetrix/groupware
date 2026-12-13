@@ -79,6 +79,9 @@
     "contract": {
       "owner": "core"
     },
+    "contractOd": {
+      "owner": "core"
+    },
     "docs": {
       "owner": "work"
     },

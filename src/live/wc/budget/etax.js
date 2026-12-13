@@ -24,7 +24,7 @@
       const d = await GW.etaxInvoices({from: p.from, to: p.to, state: 'all'});
       if (!etxSyncOwner() || ETX.owner !== owner || seq !== ETX.seq) return;
       ETX.data = d;
-      const ck = typeof R.contractCheckOnDemand === 'function' ? R.contractCheckOnDemand('etaxInvoices', d) : {ok: true};
+      const ck = typeof contractNote === 'function' ? contractNote('etaxInvoices', d) : typeof R.contractCheckOnDemand === 'function' ? R.contractCheckOnDemand('etaxInvoices', d) : {ok: true};
       ETX.warn = ck.ok ? '' : (typeof R.contractMessage === 'function' ? R.contractMessage(ck) : '');
     } catch (e) {
       if (!etxSyncOwner() || ETX.owner !== owner || seq !== ETX.seq) return;

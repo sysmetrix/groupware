@@ -94,7 +94,16 @@ export function contractCheckOnDemand(kind, payload) {
     else issues.push(...ctList('budget', '세금계산서', rows, ['date', 'supplier', 'sum']));
   } else if (kind === 'resourceList') {
     if (!Array.isArray(payload)) issues.push({area: 'schedule', where: '자원 목록', kind: 'bad-format', field: 'list', detail: '자원 목록 배열이 아닙니다'});
+    else if (!payload.length) issues.push({area: 'schedule', where: '자원 목록', kind: 'empty-list', detail: '자원(회의실·차량)을 하나도 읽지 못했습니다'}); // 수집기는 응답 모양이 달라도 빈 목록을 돌려주므로 비어 있으면 확인이 필요하다
     else issues.push(...ctList('schedule', '자원 목록', payload, ['resSeq', 'name']));
+  } else if (kind === 'resourceBookings') {
+    if (!Array.isArray(payload)) issues.push({area: 'schedule', where: '자원 예약 현황', kind: 'bad-format', field: 'list', detail: '자원 예약 목록 배열이 아닙니다'});
+    else issues.push(...ctList('schedule', '자원 예약 현황', payload, ['start', 'end'])); // 예약 줄에는 자원 번호가 빠질 수 있어 보지 않는다
+  } else if (kind === 'budgetLedger') {
+    const rows = payload && Array.isArray(payload.rows) ? payload.rows : null;
+    if (!rows) issues.push({area: 'budget', where: '예산 원장 내역', kind: 'bad-format', field: 'rows', detail: '원장 내역 배열이 없습니다'});
+    else if (!rows.length && Number(payload.sum) !== 0 && Number.isFinite(Number(payload.sum))) issues.push({area: 'budget', where: '예산 원장 내역', kind: 'empty-list', detail: `서버 합계는 ${payload.sum}인데 내역을 한 줄도 읽지 못했습니다`});
+    else issues.push(...ctList('budget', '예산 원장 내역', rows, ['date', 'code']));
   } else if (kind === 'todoList') {
     const todos = payload && Array.isArray(payload.todos) ? payload.todos : null;
     if (!todos) issues.push({area: 'todo', where: '개인 ToDo', kind: 'bad-format', field: 'todos', detail: 'ToDo 목록 배열이 없습니다'});
@@ -106,10 +115,27 @@ export function contractCheckOnDemand(kind, payload) {
   return {ok: issues.length === 0, issues, areas};
 }
 
+/** 진단 화면에 보일 이름. 온디맨드 조회는 화면을 열 때만 읽으므로 '아직 읽지 않음'도 상태다. */
+export const CONTRACT_OD_LABEL = {cardUsage: '카드 사용내역', etaxInvoices: '세금계산서', resourceList: '자원 목록', resourceBookings: '자원 예약 현황', todoList: '개인 ToDo', budgetLedger: '예산 원장 내역'};
+
+/**
+ * 화면별로 따로 읽은 자료의 모양 검사 결과 목록(진단용). records: {종류: {ok, at, issues:[{where, detail}]}}
+ * 돌려주는 값: [{kind, label, state: 'unread'|'ok'|'check', text}] — CONTRACT_OD_LABEL 순서.
+ */
+export function contractOdRows(records) {
+  const rec = records && typeof records === 'object' ? records : {};
+  return Object.keys(CONTRACT_OD_LABEL).map(kind => {
+    const r = rec[kind], label = CONTRACT_OD_LABEL[kind];
+    if (!r) return {kind, label, state: 'unread', text: '아직 이 화면을 열지 않았습니다'};
+    if (r.ok) return {kind, label, state: 'ok', text: '읽은 자료의 모양이 예전 그대로입니다'};
+    return {kind, label, state: 'check', text: ctArr(r.issues).slice(0, 2).map(i => `${i.where}: ${i.detail}`).join(' / ') || '확인이 필요합니다'};
+  });
+}
+
 /** 사용자에게 보일 한 줄. 문제가 없으면 빈 문자열. */
 export function contractMessage(result) {
   if (!result || result.ok || !result.areas || !result.areas.length) return '';
-  const extra = {todo: '할 일', search: '통합검색'};
+  const extra = {todo: '할 일', search: '통합검색'}; // (budget·schedule 등은 CONTRACT_AREA_LABEL)
   const names = result.areas.map(a => CONTRACT_AREA_LABEL[a] || extra[a] || a).join(', ');
   return `그룹웨어 화면이 바뀐 것으로 보입니다. ${names} 자료가 정확하지 않을 수 있으니 그룹웨어 원래 화면에서 확인해 주세요.`;
 }

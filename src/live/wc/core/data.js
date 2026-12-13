@@ -58,6 +58,14 @@
   if (typeof window === 'object' && window && typeof window.addEventListener === 'function') { const leave = () => { leavingAt = Date.now(); }; window.addEventListener('beforeunload', leave); window.addEventListener('pagehide', leave); }
   const leaveNoise = msg => leavingAt > 0 && Date.now() - leavingAt < 3000 && /Failed to fetch|NetworkError|Load failed|aborted|Failed to execute 'fetch'/i.test(String(msg));
   function logError(where, msg) { if (leaveNoise(msg)) return; S.errors = [...(S.errors || []), {at: Date.now(), where, msg: String(msg).slice(0, 300)}].slice(-30); store.set('errors', S.errors); }
+  // 화면을 열 때 따로 읽는 자료(카드·세금계산서·자원·ToDo·원장)의 모양을 검사하고 결과를 진단에 남긴다. 검사 함수가 없으면 문제없음으로 본다.
+  function contractNote(kind, payload) {
+    const ck = typeof R.contractCheckOnDemand === 'function' ? R.contractCheckOnDemand(kind, payload) : {ok: true, issues: []};
+    const prev = S.contractOd && S.contractOd[kind], sig = ck.ok ? '' : ck.issues.map(i => i.where + '/' + (i.field || i.kind)).join('|');
+    S.contractOd = {...(S.contractOd || {}), [kind]: {ok: ck.ok, at: Date.now(), sig, issues: ck.issues.slice(0, 3).map(i => ({where: i.where, detail: i.detail}))}};
+    if (sig && (!prev || prev.sig !== sig)) logError('자료 모양', ck.issues.slice(0, 3).map(i => `${i.area} ${i.field || i.kind}: ${i.detail}`).join(' / '));
+    return ck;
+  }
   function ingest(raw, options = {}) {
     if (raw && raw.principal && (raw.principal.empSeq || raw.principal.loginId)) {
       const pKey = String(raw.principal.empSeq || raw.principal.loginId).replace(/[^0-9A-Za-z_-]/g, '');
