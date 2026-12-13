@@ -2554,7 +2554,9 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 #wc nav a.on .i [fill-opacity]{fill-opacity:.26}
 #wc nav a .n{display:inline-flex;align-items:center;justify-content:center;flex:none;white-space:nowrap;min-width:22px;height:20px;margin-left:auto;padding:0 7px;border-radius:999px;background:var(--bg-subtle);color:var(--fg-secondary);font-size:12px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 #wc nav a .n.mine{background:var(--accent-soft);color:var(--accent-text)}
+/* v1.164 메뉴 배지: 빨간 숫자(hot)는 지금 처리할 일, 테두리만 있는 숫자(ref)는 참고 정보(정책 동향). */
 #wc nav a .n.hot{background:var(--hi);color:var(--pri-fg)}
+#wc nav a .n.ref{background:transparent;color:var(--accent-text);box-shadow:inset 0 0 0 1px var(--accent)}
 #wc nav a .lb{flex:1 1 auto;min-width:0}
 #wc .nav-ap-row{position:relative}
 #wc .nav-ap-row>a{padding-right:6px}
@@ -2584,6 +2586,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 #wc.navmini nav a .lb{display:block;flex:none;max-width:100%;font-size:12px;line-height:1.2;letter-spacing:-.04em;text-align:center}
 #wc.navmini nav a .n{position:absolute;top:2px;right:5px;width:max-content;min-width:18px;height:18px;white-space:nowrap;margin:0;padding:0 5px;background:var(--pri);color:var(--pri-fg);box-shadow:0 0 0 2px var(--bg)}
 #wc.navmini nav a .n.hot{background:var(--hi);color:var(--pri-fg)}
+#wc.navmini nav a .n.ref{background:var(--card);color:var(--pri);box-shadow:0 0 0 2px var(--bg),inset 0 0 0 1.5px var(--pri)}
 #wc.navmini nav .foot{display:block}
 #wc.navmini nav .foot .navver{flex-direction:column;justify-content:center;min-height:44px;padding:4px 0}
 #wc.navmini nav .foot .navver .vs,#wc.navmini nav .foot .navver small{display:none}
@@ -2601,6 +2604,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 #wc nav a .lb{display:block;flex:none;max-width:100%;font-size:12px;line-height:1.2;letter-spacing:-.04em;text-align:center}
 #wc nav a .n{position:absolute;top:2px;right:5px;width:max-content;min-width:18px;height:18px;white-space:nowrap;margin:0;padding:0 5px;background:var(--pri);color:var(--pri-fg);box-shadow:0 0 0 2px var(--bg)}
 #wc nav a .n.hot{background:var(--hi);color:var(--pri-fg)}
+#wc nav a .n.ref{background:var(--card);color:var(--pri);box-shadow:0 0 0 2px var(--bg),inset 0 0 0 1.5px var(--pri)}
 #wc nav .foot{display:block}
 #wc nav .foot .navver{flex-direction:column;justify-content:center;min-height:44px;padding:4px 0}
 #wc nav .foot .navver b{font-size:12px}
@@ -3202,3 +3206,5 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .acct-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--fg-secondary);font-size:12px;font-weight:600;cursor:pointer;transition:background .12s ease,border-color .12s ease,color .12s ease}
 .wc .acct-btn:hover{background:var(--soft);border-color:var(--accent-soft);color:var(--fg)}
 .wc .acct-btn .i{width:15px;height:15px;color:var(--accent)}
+/* v1.164 홈 오른쪽 레일이 길면 왼쪽 위 칸이 늘어나 빈 공간이 생기던 것: 남는 높이를 둘째 줄(대화 칸)이 받아 대화가 현황 바로 아래에 붙는다. */
+@container (min-width:760px){.wc .hm3-grid:not(.solo){grid-template-rows:auto 1fr auto}}
