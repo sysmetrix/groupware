@@ -24,7 +24,7 @@
       const d = await GW.cardUsage({from: p.from, to: p.to, state: 'all'});
       if (!cduSyncOwner() || CDU.owner !== owner || seq !== CDU.seq) return;
       CDU.data = d;
-      const ck = typeof R.contractCheckOnDemand === 'function' ? R.contractCheckOnDemand('cardUsage', d) : {ok: true};
+      const ck = typeof contractNote === 'function' ? contractNote('cardUsage', d) : typeof R.contractCheckOnDemand === 'function' ? R.contractCheckOnDemand('cardUsage', d) : {ok: true};
       CDU.warn = ck.ok ? '' : (typeof R.contractMessage === 'function' ? R.contractMessage(ck) : '');
       if (CDU.card && !d.rows.some(r => r.card === CDU.card)) CDU.card = '';
     } catch (e) {

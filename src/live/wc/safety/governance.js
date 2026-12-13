@@ -266,6 +266,7 @@
     const pat = store.get('patterns', null), n = pat && pat.docs ? Object.keys(pat.docs).length : 0;
     add('기안 패턴 학습', n > 0, n ? `${n}건 학습됨` : '아직 학습 전입니다(새로 만들기 → 결과보고를 열면 자동 학습)');
     add('그룹웨어 자료 모양', !S.contract || S.contract.ok, !S.contract ? '아직 자료를 읽지 않았습니다' : S.contract.ok ? '읽은 자료의 제목·날짜·번호가 예전 모양 그대로입니다' : S.contract.issues.slice(0, 4).map(i => `${R.CONTRACT_AREA_LABEL[i.area] || i.area} ${i.where}: ${i.detail}`).join(' / '));
+    if (typeof R.contractOdRows === 'function') for (const r of R.contractOdRows(S.contractOd)) add(`자료 모양 · ${r.label}`, r.state !== 'check', r.text);
     const au = auditState();
     { const p = typeof R.perfSummary === 'function' ? R.perfSummary(store.get('perf', [])) : {n: 0}, sec = ms => (ms / 1000).toFixed(1) + '초'; add('조회 속도', !p.n || p.median < 8000, p.n ? `최근 ${p.n}회 · 중앙값 ${sec(p.median)} · 최대 ${sec(p.max)} · 마지막 ${sec(p.last)}${p.worst ? ` · 가장 느린 영역 ${p.worst[0]} ${sec(p.worst[1])}` : ''}${p.failRuns ? ` · 일부 영역 실패 ${p.failRuns}회` : ''}` : '아직 기록이 없습니다(읽을 때마다 걸린 시간만 남기며, 사용 기록을 끄면 남기지 않습니다)'); }
     add('감사 기록 무결성', au.ok, au.ok ? `${au.checked}건 검증` : `이상 감지: ${au.reason}`);

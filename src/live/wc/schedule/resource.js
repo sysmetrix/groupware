@@ -178,7 +178,9 @@
     const fail = (field, e) => { if (active()) { s[field] = String(e?.message || e).slice(0, 100); logError('resource', s[field]); } };
     s.busy = true; s.err = ''; s.upcomingErr = ''; s.bookings = null; s.upcoming = null; s.check = null; s.span = null; s.spanErr = '';
     try {
-      const raw = s.list || (await GW.resourceList()).filter(r => r.useYn !== 'N');
+      let listRead = null;
+      const raw = s.list || (listRead = await GW.resourceList()).filter(r => r.useYn !== 'N');
+      if (listRead && typeof contractNote === 'function') contractNote('resourceList', listRead);
       const list = typeof R.resSortList === 'function' ? R.resSortList(raw) : raw; // 관용차량을 첫 번째로
       if (!active()) return;
       s.list = list;
@@ -196,6 +198,7 @@
       const read = async (field, err, from, to) => {
         try {
           const rows = await GW.resourceBookings({from, to, resSeqs: [q.sel]});
+          if (typeof contractNote === 'function') contractNote('resourceBookings', rows);
           if (active()) s[field] = resRows(rows, q.sel)
             .filter(b => b.start.slice(0, 8) <= to && (b.end.slice(0, 8) > from || R.bookingSpanOnDay(b, from)))
             .sort((a, b) => a.start.localeCompare(b.start));
