@@ -98,7 +98,7 @@
         <div class="dlg cmd-console" data-stop="1" role="dialog" aria-label="AI 업무 지시창">
           <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
           <div class="cmd-top">
-            <h2 style="margin:0;font-size:19px">AI 업무 지시</h2>
+            <h2 style="margin:0;font-size:18px">AI 업무 지시</h2>
             <div class="muted">말로 시키면 신청·기안 직전 화면까지 준비합니다. 상신·보내기는 직접 하세요.</div>
           </div>
 
@@ -165,7 +165,7 @@
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
             <div class="cmd-logo cmd-logo-ok">${ic('check')}</div>
             <div>
-              <h2 style="margin:0;font-size:19px">자동화 작업 내역 및 검증 로그</h2>
+              <h2 style="margin:0;font-size:18px">자동화 작업 내역 및 검증 로그</h2>
               <div class="muted">지시 작업의 실행 단계와 결과입니다 (최근 ${history.length}건). “결과 확인됨”은 결과를 실제로 다시 읽어 확인한 작업에만 붙습니다.</div>
             </div>
           </div>

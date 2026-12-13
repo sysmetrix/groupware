@@ -235,7 +235,7 @@
     const c = aiCfg();
     // v1.82.1: 키가 없어도 [AI 설정]은 같은 'AI 설정' 화면(회사별 연결 상태 + 키 넣기)을 연다. 예전에는 처음 연결 안내만 떠서, 키가 있는 PC와 화면이 달랐다(사용자 지적 2026-12-07).
     if (!c.key) { if (settingsOnly) aiSettingsEmpty(); else aiSetup(); return; }
-    const ctxHtml = `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">AI에게 보내는 내용 보기</summary><pre style="white-space:pre-wrap;font:inherit;font-size:12.5px;margin:6px 0 0">${esc(typeof R.chatSanitizeText === 'function' ? R.chatSanitizeText(aiContext(), 3500) : aiContext())}</pre><div class="muted" style="font-size:12px">업무 제목·상태·마감, 직원 부재 구분, 내 연차·근태 점검 요약을 보냅니다. 계정의 이름·기관·부서 항목은 보내지 않으며 연락처·계좌성 숫자는 가립니다. 메일 본문은 대화에서 메일 정리·AI 답장 초안을 고를 때 그 한 통만 가려서 보내며, 계좌번호·비밀번호는 보내지 않습니다.</div></details>`;
+    const ctxHtml = `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">AI에게 보내는 내용 보기</summary><pre style="white-space:pre-wrap;font:inherit;font-size:13px;margin:6px 0 0">${esc(typeof R.chatSanitizeText === 'function' ? R.chatSanitizeText(aiContext(), 3500) : aiContext())}</pre><div class="muted" style="font-size:12px">업무 제목·상태·마감, 직원 부재 구분, 내 연차·근태 점검 요약을 보냅니다. 계정의 이름·기관·부서 항목은 보내지 않으며 연락처·계좌성 숫자는 가립니다. 메일 본문은 대화에서 메일 정리·AI 답장 초안을 고를 때 그 한 통만 가려서 보내며, 계좌번호·비밀번호는 보내지 않습니다.</div></details>`;
     if (settingsOnly) {
       $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 style="margin:0 0 4px;font-size:18px">AI 설정</h2><div class="muted">${c.sessionOnly ? '세션 전용 · ' : ''}${c.viaSw ? '키는 확장 보안 저장소에 격리' : '키는 이 브라우저에만 저장'}</div>${aiProviderRowsHtml()}${typeof teamSettingsNote === 'function' ? teamSettingsNote() : ''}${cuBodyModeHtml()}${ctxHtml}<div class="acts"><button class="btn sm" data-act="aiSetup">${ic('plus')}다른 AI 연결·키 바꾸기</button><button class="btn sm ghost danger" data-act="aiForget">모든 키 지우기</button><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
       return;
@@ -326,7 +326,7 @@
   function aiSettingsEmpty(msg = '') {
     S.paletteOpen = true;
     S.aiSettingsOnly = true;
-    $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 style="margin:0 0 4px;font-size:18px">AI 설정</h2><div class="muted">아직 연결한 AI가 없어 정해진 문장 위주로 답합니다. 아래에서 키를 넣으면 바로 연결됩니다.</div>${aiProviderRowsHtml()}${typeof teamSettingsNote === 'function' ? teamSettingsNote() : ''}<h3 style="margin:18px 0 6px;font-size:15px">AI 연결하기</h3>${aiConnectHtml(msg)}${cuBodyModeHtml()}<div class="acts"><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
+    $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 style="margin:0 0 4px;font-size:18px">AI 설정</h2><div class="muted">아직 연결한 AI가 없어 정해진 문장 위주로 답합니다. 아래에서 키를 넣으면 바로 연결됩니다.</div>${aiProviderRowsHtml()}${typeof teamSettingsNote === 'function' ? teamSettingsNote() : ''}<h3 style="margin:18px 0 6px;font-size:14px">AI 연결하기</h3>${aiConnectHtml(msg)}${cuBodyModeHtml()}<div class="acts"><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
   }
 
   // path가 'claude/'로 시작하면 Anthropic, 'openai/'로 시작하면 OpenAI로 보낸다(예: 'claude/messages', 'openai/chat/completions'). opts.signal로 중단, opts.timeoutMs로 시간 제한.

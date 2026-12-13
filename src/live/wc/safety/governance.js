@@ -296,7 +296,7 @@
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(720px,95vw);padding:22px 24px;max-height:88vh;overflow:auto" role="dialog" aria-label="진단">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
       <h2 style="margin:0 0 4px;font-size:18px">진단</h2><div class="muted" style="margin-bottom:10px">문제가 생기면 이 보고서를 복사해 담당자에게 전달하세요. 이메일·전화번호·사번은 자동으로 가려집니다.</div>
-      ${rows.map(r => `<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><b style="width:20px;color:${r.ok ? 'var(--ok)' : 'var(--hi)'}">${r.ok ? '✓' : '!'}</b><div style="flex:1"><b>${esc(r.name)}</b><div class="muted" style="font-size:12.5px">${esc(r.detail)}</div></div></div>`).join('')}
+      ${rows.map(r => `<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><b style="width:20px;color:${r.ok ? 'var(--ok)' : 'var(--hi)'}">${r.ok ? '✓' : '!'}</b><div style="flex:1"><b>${esc(r.name)}</b><div class="muted" style="font-size:13px">${esc(r.detail)}</div></div></div>`).join('')}
       <div class="acts" style="margin-top:12px"><button class="btn sm primary" data-act="govCopyDiag">진단 보고서 복사</button><button class="btn sm" data-act="govUpdate">업데이트 다시 확인</button><button class="btn sm" data-act="openData">데이터 관리</button></div></div></div>`;
   }
   async function govUpdate() {
@@ -319,7 +319,7 @@
     if (S.settings.noticeAck === NOTICE_VER) return false;
     S.paletteOpen = true;
     $('#overlay').innerHTML = `<div class="modal"><div class="dlg" data-stop="1" style="width:min(640px,95vw);padding:24px 26px;max-height:88vh;overflow:auto" role="dialog" aria-label="사용 안내">
-      <h2 style="margin:0 0 8px;font-size:19px">GW 비서 사용 안내</h2>
+      <h2 style="margin:0 0 8px;font-size:18px">GW 비서 사용 안내</h2>
       <ul style="line-height:1.8;padding-left:18px;margin:0 0 10px">
         <li>이 도구는 <b>내 화면에서 조회</b>하고, 기안 화면에 <b>값을 채워 주는 보조 도구</b>입니다.</li>
         <li><b>상신·결재·발송·삭제는 하지 않습니다.</b> 기안 자동 입력은 칸을 다 채우고 다시 읽어 맞으면 <b>임시저장</b>까지 합니다. 임시보관문서에서 열어 확인한 뒤 결재는 본인이 합니다.</li>

@@ -145,7 +145,7 @@
     if (pk.list) {
       const rows = pk.list.map((x, i) => {
         const note = x.lock ? '기본 캘린더(항상 포함)' : x.birthday ? '생일(표시되지 않을 수 있음)' : x.hidden ? '구글 목록에서 숨김' : '';
-        return `<label style="display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer"><input type="checkbox" data-act="gcalPickTog" data-v="${i}"${x.on ? ' checked' : ''}${x.lock ? ' disabled' : ''}><i style="width:12px;height:12px;border-radius:3px;display:inline-block;background:${x.color || '#9aa0a6'}"></i><span>${esc(x.name || x.id)}</span>${note ? `<span class="muted" style="font-size:12px">${esc(note)}</span>` : ''}</label>`;
+        return `<label style="display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer"><input type="checkbox" data-act="gcalPickTog" data-v="${i}"${x.on ? ' checked' : ''}${x.lock ? ' disabled' : ''}><i style="width:12px;height:12px;border-radius:4px;display:inline-block;background:${x.color || '#9aa0a6'}"></i><span>${esc(x.name || x.id)}</span>${note ? `<span class="muted" style="font-size:12px">${esc(note)}</span>` : ''}</label>`;
       }).join('');
       body = `<div class="muted" style="font-size:12px">${esc(pk.forEmail)} 계정의 캘린더 ${pk.list.length}개를 읽었습니다. 이 화면에 표시할 캘린더를 고르세요(최대 12개). 색은 구글 캘린더와 같습니다. <b id="gcalPickCount">${gcalPickCount(pk)}개 선택</b></div>
         ${pk.verified ? '' : '<div class="muted" style="font-size:12px"><b>로그인된 구글 계정을 확인하지 못했습니다.</b> 입력한 이메일의 캘린더가 맞는지 확인해 주세요.</div>'}
@@ -176,7 +176,7 @@
       </div></div>`;
     }
     const list = gcalList(c);
-    const legend = list.filter(x => x.name || x.color).map(x => `<span style="display:inline-flex;align-items:center;gap:5px;margin:0 12px 4px 0"><i style="width:11px;height:11px;border-radius:3px;background:${gcalColorOk(x.color) ? x.color : '#9aa0a6'};display:inline-block"></i>${esc(x.name || x.id.replace(/@.*/, '').slice(0, 14))}</span>`).join('');
+    const legend = list.filter(x => x.name || x.color).map(x => `<span style="display:inline-flex;align-items:center;gap:5px;margin:0 12px 4px 0"><i style="width:11px;height:11px;border-radius:4px;background:${gcalColorOk(x.color) ? x.color : '#9aa0a6'};display:inline-block"></i>${esc(x.name || x.id.replace(/@.*/, '').slice(0, 14))}</span>`).join('');
     const tools = `<div class="seg" role="group" aria-label="구글 일정 보기 방식">${GCAL_MODES.map(([k, n]) => `<button class="${gcalModeOf(c) === k ? 'on' : ''}" aria-pressed="${gcalModeOf(c) === k}" data-act="gcalMode" data-v="${k}">${n}</button>`).join('')}</div>
       <button class="btn sm primary" data-act="gcalNew">${ic('plus')}새 일정</button>
       <button class="btn sm" data-act="gcalOpen">구글 캘린더 열기</button>
