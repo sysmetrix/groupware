@@ -27,3 +27,14 @@ test('기본 선택은 빈 핀을 건너뛰고 첫 유효 핀을 쓰며 원본�
   const ctx={S,GW:{budgetProject:async ({project})=>{calls.push(project);return {project,rows:[{code:'F',path:'F|'}]};}},renderMain(){},loadLedger(){}};
   vm.createContext(ctx); vm.runInContext(code+'\nthis.load=loadBudget;',ctx); await ctx.load(); assert.deepEqual(calls,['GOOD']); assert.equal(S.budget.filter,'F'); assert.equal(JSON.stringify(pins),before);
 });
+
+test('사업 목록 조회가 실패하면 실패했다고 기록하고, 다음 조회에서 성공하면 지운다', async () => {
+  let fail = true;
+  const S={view:'other',budget:{project:'P1',filter:'',table:null,full:null,catalog:null,seq:0,busy:false},settings:{budget:[]}};
+  const ctx={S,GW:{budgetCatalog:async()=>{ if (fail) throw new Error('net'); return [{project:'P1',name:'사업'}]; },budgetProject:async({project})=>({project,rows:[]})},renderMain(){},loadLedger(){}};
+  vm.createContext(ctx); vm.runInContext(code+'\nthis.load=loadBudget;',ctx);
+  await ctx.load();
+  assert.equal(S.budget.catalog, null); assert.equal(S.budget.catalogErr, true);
+  fail = false; await ctx.load();
+  assert.equal(S.budget.catalogErr, false); assert.equal(S.budget.catalog.length, 1);
+});

@@ -67,7 +67,7 @@
       return `<span class="chip ${on ? 'on' : ''}"><button type="button" class="btn sm ghost" data-act="bPick" data-p="${esc(p.project)}" data-f="${esc(p.filter || '')}" title="${esc(p.project + (p.filter ? ' · ' + p.filter : ''))}">${ic('star')}${esc(p.filter && p.label === '전략경영실운영' && p.filter === '노121' ? '젠더유스 거버넌스운영' : (p.label || p.filter || p.project))}</button><button class="btn sm ghost icon" style="height:24px;width:24px;margin-left:2px" data-act="bUnpin" data-i="${i}" title="내 관심 사업에서 빼기" aria-label="${esc((p.label || p.filter || p.project) + ' 관심 사업에서 빼기')}">${ic('x')}</button></span>`;
     }).join('');
     const picker = b.pickOpen && !searching ? `<div class="card2" style="margin-bottom:14px"><div class="ct"><span>사업·단위사업 고르기</span><button class="btn sm ghost" data-act="bTogglePick">${ic('x')}닫기</button></div>
-<div class="bar"><label class="muted">기관·부서 사업</label><select class="f" id="bCatProj" aria-label="기관·부서 사업">${(b.catalog || [{project: b.project, name: curName}]).map(p => `<option value="${esc(p.project)}" ${p.project === b.project ? 'selected' : ''}>${esc(p.name)} (${esc(p.project)})</option>`).join('')}</select>
+<div class="bar"><label class="muted">기관·부서 사업</label><select class="f" id="bCatProj" aria-label="기관·부서 사업">${(b.catalog || [{project: b.project, name: curName}]).map(p => `<option value="${esc(p.project)}" ${p.project === b.project ? 'selected' : ''}>${esc(p.name)} (${esc(p.project)})</option>`).join('')}</select>${b.catalogErr && !b.catalog ? '<span class="muted" role="status">사업 목록을 불러오지 못해 지금 사업만 보입니다. 새로고침하면 다시 시도합니다.</span>' : ''}
 <button class="btn sm ${!b.filter ? 'primary' : ''}" data-act="bPick" data-p="${esc(b.project)}" data-f="">이 사업 전체 보기</button>
 ${isPinned(b.project, '') ? '' : `<button class="btn sm" data-act="bPin" data-p="${esc(b.project)}" data-f="" data-l="${esc((curCat && curCat.name) || b.project)}">${ic('plus')}사업 전체를 내 목록에 추가</button>`}</div>
 <div class="bar"><label for="bPickFilter">단위사업 찾기</label><input class="inp grow" id="bPickFilter" placeholder="사업명 또는 코드로 찾기" autocomplete="off"></div><div class="muted" style="margin-bottom:6px">단위사업 이름을 누르면 조회하고, 별 버튼으로 관심 사업에 저장합니다.</div>
@@ -127,7 +127,7 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
     b.ledger = null; b.monthly = null; b.month = ''; b.monthlyBusy = false; b.mreq = (b.mreq || 0) + 1;
     if (S.view === 'budget') renderMain();
     if (!b.catalog) {
-      try { const catalog = await GW.budgetCatalog(); if (!valid()) return; b.catalog = catalog; } catch {}
+      try { const catalog = await GW.budgetCatalog(); if (!valid()) return; b.catalog = catalog; b.catalogErr = false; } catch { if (valid()) b.catalogErr = true; }
       if (!valid()) return;
     }
     if (!b.project) {
