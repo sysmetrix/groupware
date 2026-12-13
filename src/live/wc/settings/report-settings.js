@@ -106,21 +106,19 @@
     // 왼쪽 메뉴 단추들. 설정을 바꿀 때마다 settingsSecBars가 다시 만들어 상태 줄과 '기본값과 다른 설정' 점을 최신으로 둔다.
     const jumpBuild = () => {
       const st = S.settings; // 설정 객체가 바뀔 수 있으니 부를 때마다 최신 것을 쓴다
-    const fontName = {s: '작게', m: '보통', l: '크게', xl: '아주 크게'}[st.fontSize] || '보통';
-    const wh = typeof workHours === 'function' ? workHours() : {start: '09:00', end: '18:00'};
-    const aiOn = typeof chatMode === 'function' ? !!chatMode().ready : (typeof aiConnected === 'function' && aiConnected().length > 0);
     const changedN = sec => sec && typeof R.setxSectionChanged === 'function' && R.SETX_SECTIONS && R.SETX_SECTIONS[sec] ? R.setxSectionChanged(S.settings, sec).length : 0;
+    // v1.166: 왼쪽 메뉴에는 구역 이름만 둔다(예전의 '5분마다 새로고침 · 메일 100통' 같은 요약줄은 오른쪽 화면과 겹쳐 뺐다).
     const panes = [
-      ['set-work', '업무·조회', (Number(st.refreshMin) ? st.refreshMin + '분마다 새로고침' : '자동 새로고침 꺼짐') + ' · 메일 ' + (Number(st.mailCount) || 100) + '통', 'work'],
-      ['set-me', '내 화면', '근무 ' + wh.start + '–' + wh.end, 'me'],
-      ['set-ai', '비서·AI', aiOn ? 'AI 연결됨' : 'AI 연결 안 됨', 'ai'],
-      ['set-look', '화면·알림', '글자 ' + fontName + ' · 알림 ' + (st.notify ? '켜짐' : '꺼짐'), 'look'],
-      ['set-budget', '예산', '관심 사업 ' + (st.budget || []).length + '개'],
-      ...(typeof autoCardHtml === 'function' ? [['set-auto', '자동화', autoN ? '켜짐 ' + autoN + '개' : '없음']] : []),
-      ['set-manage', '데이터·관리', '저장 약 ' + usedKB + 'KB'],
+      ['set-work', '업무·조회', 'work'],
+      ['set-me', '내 화면', 'me'],
+      ['set-ai', '비서·AI', 'ai'],
+      ['set-look', '화면·알림', 'look'],
+      ['set-budget', '예산'],
+      ...(typeof autoCardHtml === 'function' ? [['set-auto', '자동화']] : []),
+      ['set-manage', '데이터·관리'],
     ];
       if (!panes.some(p => p[0] === settingsPane)) settingsPane = panes[0][0];
-      return `${panes.map(([id, n, sub, sec]) => `<button class="set-nl${id === settingsPane ? ' on' : ''}" data-act="setJump" data-v="${id}"${id === settingsPane ? ' aria-current="true"' : ''}><span class="set-nl-t">${n}${changedN(sec) ? '<i class="set-dot" title="기본값과 다른 설정이 있습니다" role="img" aria-label="기본값과 다른 설정 있음"></i>' : ''}</span><small>${esc(sub)}</small></button>`).join('')}`;
+      return `${panes.map(([id, n, sec]) => `<button class="set-nl${id === settingsPane ? ' on' : ''}" data-act="setJump" data-v="${id}"${id === settingsPane ? ' aria-current="true"' : ''}><span class="set-nl-t">${n}${changedN(sec) ? '<i class="set-dot" title="기본값과 다른 설정이 있습니다" role="img" aria-label="기본값과 다른 설정 있음"></i>' : ''}</span></button>`).join('')}`;
     };
     settingsJumpBuild = jumpBuild;
     const advChanged = (st.aiTeam && st.aiTeam !== 'auto') || st.aiTeamReview === false || (st.aiTeamMax && Number(st.aiTeamMax) !== 8) || (st.aiLead && st.aiLead !== 'auto') || (st.aiWorker && st.aiWorker !== 'auto') || st.aiLeadTier === 'fast';
