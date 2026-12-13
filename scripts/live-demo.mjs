@@ -8,7 +8,7 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ROOT, readSources, assemble, syntaxError} from './live-build.mjs';
+import {ROOT, readSources, assemble, finalizeChunk, syntaxError} from './live-build.mjs';
 
 export const DEMO_OUT_DIR = path.join(ROOT, 'build', 'demo');
 const lf = s => s.replace(/\r\n?/g, '\n');
@@ -77,11 +77,13 @@ export async function buildDemo(outDir = DEMO_OUT_DIR, root = ROOT) {
   const src = await readSources(root);
   const demoCollector = lf(await fs.readFile(path.join(root, 'src', 'live', 'demo', 'demo-collector.browser.js'), 'utf8'));
   const version = (src.template.match(/const VERSION = '([^']+)'/) || [])[1] || '';
-  const {bundle} = assemble({...src, collector: demoCollector.replace('/*@DEMO_VERSION@*/', version)});
+  const {bundle, chunk} = await finalizeChunk(assemble({...src, collector: demoCollector.replace('/*@DEMO_VERSION@*/', version)}, {chunk: true}), {minify: false});
   const err = syntaxError(bundle, 'gw-demo.js');
   if (err) throw new Error(`gw-demo.js 구문 오류 (${err.line}행): ${err.message}`);
   await fs.mkdir(outDir, {recursive: true});
+  for (const f of await fs.readdir(outDir)) if (/^gw-policy-[a-f0-9]{64}\.js$/.test(f) && (!chunk || f !== chunk.file)) await fs.rm(path.join(outDir, f));
   await Promise.all([
+    ...(chunk ? [fs.writeFile(path.join(outDir, chunk.file), chunk.text)] : []),
     fs.writeFile(path.join(outDir, 'gw-demo.js'), bundle),
     fs.writeFile(path.join(outDir, 'index.html'), demoPage(version)),
     fs.writeFile(path.join(outDir, 'pane.html'), PANE_PAGE),
@@ -97,7 +99,7 @@ export function serveDemo({outDir = DEMO_OUT_DIR, port = 3220, rebuild = true} =
   const server = http.createServer(async (req, res) => {
     try {
       const name = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname).replace(/^\/+/, '') || 'index.html';
-      if (!['index.html', 'gw-demo.js', 'pane.html', 'policy-kyci.json'].includes(name) && !/^kyci\/[\w-]+\.json\.gz$/.test(name)) { res.writeHead(404, {'content-type': 'text/plain; charset=utf-8'}); res.end('없는 주소입니다.'); return; }
+      if (!['index.html', 'gw-demo.js', 'pane.html', 'policy-kyci.json'].includes(name) && !/^kyci\/[\w-]+\.json\.gz$/.test(name) && !/^gw-policy-[a-f0-9]{64}\.js$/.test(name)) { res.writeHead(404, {'content-type': 'text/plain; charset=utf-8'}); res.end('없는 주소입니다.'); return; }
       if (rebuild && name === 'index.html') await buildDemo(outDir);
       const body = await fs.readFile(path.join(outDir, name));
       res.writeHead(200, {'content-type': TYPES[path.extname(name)], 'cache-control': 'no-store'});
