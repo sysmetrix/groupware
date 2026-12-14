@@ -160,7 +160,7 @@
           // 저장 줄은 전표 틀 오른쪽 위(사업장 이름 줄의 빈자리)에 둔다. 이름이 길어 겹치면 아래로 내린다
           const bar = d.createElement('div');
           bar.style.cssText = 'position:fixed;right:36px;top:16px;z-index:2147483647;display:flex;align-items:center;gap:8px;font:12px sans-serif';
-          const save = d.createElement('button'); save.textContent = 'PNG 저장'; save.style.cssText = 'background:#16596d;color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;font-weight:700';
+          const save = d.createElement('button'); save.textContent = 'PNG 저장'; save.style.cssText = 'background:#16596d;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:700';
           save.onclick = async () => {
             if (!cduSyncOwner() || CDU.owner !== owner) { w.alert('계정이 변경되어 저장을 중단했습니다.'); return; }
             save.disabled = true;

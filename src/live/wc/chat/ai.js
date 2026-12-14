@@ -235,20 +235,20 @@
     const c = aiCfg();
     // v1.82.1: 키가 없어도 [AI 설정]은 같은 'AI 설정' 화면(회사별 연결 상태 + 키 넣기)을 연다. 예전에는 처음 연결 안내만 떠서, 키가 있는 PC와 화면이 달랐다(사용자 지적 2026-12-07).
     if (!c.key) { if (settingsOnly) aiSettingsEmpty(); else aiSetup(); return; }
-    const ctxHtml = `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">AI에게 보내는 내용 보기</summary><pre style="white-space:pre-wrap;font:inherit;font-size:13px;margin:6px 0 0">${esc(typeof R.chatSanitizeText === 'function' ? R.chatSanitizeText(aiContext(), 3500) : aiContext())}</pre><div class="muted" style="font-size:12px">업무 제목·상태·마감, 직원 부재 구분, 내 연차·근태 점검 요약을 보냅니다. 계정의 이름·기관·부서 항목은 보내지 않으며 연락처·계좌성 숫자는 가립니다. 메일 본문은 대화에서 메일 정리·AI 답장 초안을 고를 때 그 한 통만 가려서 보내며, 계좌번호·비밀번호는 보내지 않습니다.</div></details>`;
+    const ctxHtml = `<details class="u-mt-10px"><summary class="muted u-cursor-pointer">AI에게 보내는 내용 보기</summary><pre style="white-space:pre-wrap;font:inherit;font-size:13px;margin:6px 0 0">${esc(typeof R.chatSanitizeText === 'function' ? R.chatSanitizeText(aiContext(), 3500) : aiContext())}</pre><div class="muted u-fs-12px">업무 제목·상태·마감, 직원 부재 구분, 내 연차·근태 점검 요약을 보냅니다. 계정의 이름·기관·부서 항목은 보내지 않으며 연락처·계좌성 숫자는 가립니다. 메일 본문은 대화에서 메일 정리·AI 답장 초안을 고를 때 그 한 통만 가려서 보내며, 계좌번호·비밀번호는 보내지 않습니다.</div></details>`;
     if (settingsOnly) {
-      $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 style="margin:0 0 4px;font-size:18px">AI 설정</h2><div class="muted">${c.sessionOnly ? '세션 전용 · ' : ''}${c.viaSw ? '키는 확장 보안 저장소에 격리' : '키는 이 브라우저에만 저장'}</div>${aiProviderRowsHtml()}${typeof teamSettingsNote === 'function' ? teamSettingsNote() : ''}${cuBodyModeHtml()}${ctxHtml}<div class="acts"><button class="btn sm" data-act="aiSetup">${ic('plus')}다른 AI 연결·키 바꾸기</button><button class="btn sm ghost danger" data-act="aiForget">모든 키 지우기</button><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
+      $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 class="u-m-0-0-4px u-fs-18px">AI 설정</h2><div class="muted">${c.sessionOnly ? '세션 전용 · ' : ''}${c.viaSw ? '키는 확장 보안 저장소에 격리' : '키는 이 브라우저에만 저장'}</div>${aiProviderRowsHtml()}${typeof teamSettingsNote === 'function' ? teamSettingsNote() : ''}${cuBodyModeHtml()}${ctxHtml}<div class="acts"><button class="btn sm" data-act="aiSetup">${ic('plus')}다른 AI 연결·키 바꾸기</button><button class="btn sm ghost danger" data-act="aiForget">모든 키 지우기</button><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
       return;
     }
     $('#overlay').innerHTML = aiShell(`
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><div class="cmd-logo">${ic('doc')}</div><div><h2 style="margin:0;font-size:18px">AI 도우미</h2><div class="muted">내 업무 요약을 보고 답합니다(실행 없이 제안만). 일정·예약·근태·예산 조회와 신청 준비는 홈의 ‘GW 비서에게 묻기’에서 바로 할 수 있습니다.</div></div></div>
-      <div class="acts" style="margin-top:0">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><div class="cmd-logo">${ic('doc')}</div><div><h2 class="u-m-0 u-fs-18px">AI 도우미</h2><div class="muted">내 업무 요약을 보고 답합니다(실행 없이 제안만). 일정·예약·근태·예산 조회와 신청 준비는 홈의 ‘GW 비서에게 묻기’에서 바로 할 수 있습니다.</div></div></div>
+      <div class="acts u-mt-0">
         <button class="btn" data-act="aiAsk" data-q="오늘 무엇부터 처리해야 하는지 우선순위를 정하고 이유를 한 줄씩 설명해 주세요.">오늘 우선순위 정리</button>
         <button class="btn" data-act="aiAsk" data-q="마감이 가까운 일과 놓치기 쉬운 일을 짚어 주세요.">마감·놓친 일 점검</button>
         <button class="btn" data-act="aiAsk" data-q="오늘 업무를 아침 브리핑처럼 5줄 이내로 요약해 주세요.">아침 브리핑</button>
         <button class="btn" data-act="aiAsk" data-q="오늘 직원 부재와 내 일정을 고려해 협조 요청이 필요한 일이 있는지 알려 주세요.">협조·부재 확인</button>
       </div>
-      <div style="display:flex;gap:8px;margin-top:12px"><input id="aiQ" class="inp" style="flex:1;height:40px" placeholder="무엇이든 물어보세요 (Enter로 보내기 · 앞 대화를 이어서 답합니다)" aria-label="AI에게 질문"><button class="btn primary" data-act="aiAsk">물어보기</button></div>
+      <div class="u-d-flex u-gap-8px u-mt-12px"><input id="aiQ" class="inp" style="flex:1;height:40px" placeholder="무엇이든 물어보세요 (Enter로 보내기 · 앞 대화를 이어서 답합니다)" aria-label="AI에게 질문"><button class="btn primary" data-act="aiAsk">물어보기</button></div>
       <div id="aiOut" class="box" style="margin-top:14px;min-height:80px;line-height:1.8"><span class="muted">질문을 고르거나 입력하세요.</span></div>
       ${ctxHtml}
       ${cuBodyModeHtml()}
@@ -260,15 +260,15 @@
     const ids = aiPolicyHost() ? ['gemini'] : ['gemini', 'openai', 'claude'];
     const lab = p => (R.AI_PROVIDER_LABEL && R.AI_PROVIDER_LABEL[p]) || p;
     const def = p => p === 'gemini' ? '자동 선택' : (typeof R.aiDefaultModel === 'function' ? R.aiDefaultModel(p) : '');
-    return `<div class="ai-provs" role="list" aria-label="연결한 AI">${ids.map(p => { const x = by[p]; return `<div class="ai-prov${x ? ' on' : ''}" role="listitem"><b>${esc(lab(p))}</b><span class="muted">${x ? '연결됨 · ' + esc(x.model || def(p)) : '연결 안 됨'}</span>${x ? (x.primary ? '<span class="chip">기본 AI</span>' : `<button class="btn sm ghost" data-act="aiPrimary" data-v="${p}">기본으로</button>`) + `<button class="btn sm ghost danger" data-act="aiForgetOne" data-v="${p}" aria-label="${esc(lab(p))} 키 지우기">지우기</button>` : `<button class="btn sm" data-act="aiGuide" data-v="${p}" aria-label="${esc(lab(p))} 연결하기">연결하기</button>`}</div>`; }).join('')}</div><div class="muted" style="font-size:12px;margin-top:4px">기본 AI는 일반 대화에 씁니다. 여러 곳을 연결하면 에이전트 팀이 역할별로 나눠 쓰고, 한 곳이 한도에 닿으면 다른 곳으로 이어서 답합니다.</div>`;
+    return `<div class="ai-provs" role="list" aria-label="연결한 AI">${ids.map(p => { const x = by[p]; return `<div class="ai-prov${x ? ' on' : ''}" role="listitem"><b>${esc(lab(p))}</b><span class="muted">${x ? '연결됨 · ' + esc(x.model || def(p)) : '연결 안 됨'}</span>${x ? (x.primary ? '<span class="chip">기본 AI</span>' : `<button class="btn sm ghost" data-act="aiPrimary" data-v="${p}">기본으로</button>`) + `<button class="btn sm ghost danger" data-act="aiForgetOne" data-v="${p}" aria-label="${esc(lab(p))} 키 지우기">지우기</button>` : `<button class="btn sm" data-act="aiGuide" data-v="${p}" aria-label="${esc(lab(p))} 연결하기">연결하기</button>`}</div>`; }).join('')}</div><div class="muted u-fs-12px u-mt-4px">기본 AI는 일반 대화에 씁니다. 여러 곳을 연결하면 에이전트 팀이 역할별로 나눠 쓰고, 한 곳이 한도에 닿으면 다른 곳으로 이어서 답합니다.</div>`;
   }
 
   function aiSetup(msg = '') {
     if (S.aiSettingsOnly && !aiCfg().key && $('#aiSettingsBox')) { aiSettingsEmpty(msg); return; }
     S.paletteOpen = true;
     $('#overlay').innerHTML = aiShell(`
-      <h2 style="margin:0 0 4px;font-size:18px">AI 연결 (처음 한 번, 약 3분)</h2>
-      <div class="muted" style="margin-bottom:12px">Google Gemini(무료 사용량 있음), OpenAI ChatGPT(사용한 만큼 요금), Anthropic Claude(사용한 만큼 요금)를 하나 이상 연결할 수 있습니다. 어느 쪽이든 민감한 내부 본문은 보내지 않도록 가림 처리됩니다. 개인 구글 계정 무료 등급은 서비스 개선에 활용될 수 있습니다.</div>
+      <h2 class="u-m-0-0-4px u-fs-18px">AI 연결 (처음 한 번, 약 3분)</h2>
+      <div class="muted u-mb-12px">Google Gemini(무료 사용량 있음), OpenAI ChatGPT(사용한 만큼 요금), Anthropic Claude(사용한 만큼 요금)를 하나 이상 연결할 수 있습니다. 어느 쪽이든 민감한 내부 본문은 보내지 않도록 가림 처리됩니다. 개인 구글 계정 무료 등급은 서비스 개선에 활용될 수 있습니다.</div>
       ${aiConnected().length ? aiProviderRowsHtml() + '<div style="height:10px"></div>' : ''}
       ${aiConnectHtml(msg)}`);
   }
@@ -280,7 +280,7 @@
     const open = (label, href) => `<a class="btn" ${href} target="_blank" rel="noopener">${ic('ext')}${label}</a>`;
     if (p === 'openai') return [
       ['발급 페이지 열기', 'OpenAI 플랫폼에 로그인하고 결제 수단(크레딧)을 등록해 둡니다. ChatGPT 유료 구독과 API 요금은 따로입니다.', open('ChatGPT 키 발급 페이지 열기', 'href="https://platform.openai.com/api-keys"')],
-      ['키 만들기', '<b>“Create new secret key”</b>를 누릅니다.' + (ex.present && !ex.openai ? `<div class="box warn" style="margin-top:6px;padding:8px 10px">지금 확장 프로그램(${esc(ex.version ? 'v' + ex.version : '예전 판')})은 ChatGPT 키를 저장하지 못합니다. 시작 페이지에서 새 확장 파일을 받아 바꾼 뒤 확장 페이지에서 새로고침하세요.</div>` : ''), ''],
+      ['키 만들기', '<b>“Create new secret key”</b>를 누릅니다.' + (ex.present && !ex.openai ? `<div class="box warn u-mt-6px u-p-8px-10px">지금 확장 프로그램(${esc(ex.version ? 'v' + ex.version : '예전 판')})은 ChatGPT 키를 저장하지 못합니다. 시작 페이지에서 새 확장 파일을 받아 바꾼 뒤 확장 페이지에서 새로고침하세요.</div>` : ''), ''],
       ['키 복사', `<b>sk-</b>로 시작하는 긴 글자를 복사합니다. 모델은 ${esc(R.OPENAI_DEFAULT_MODEL || '')}부터 씁니다.`, ''],
     ];
     if (p === 'claude') return [
@@ -305,7 +305,7 @@
       <div class="ai-steps"><div class="ai-st last"><span class="ai-n">4</span><div><div class="ai-t">붙여넣고 연결 시험</div>
         <div class="ai-keyrow"><input id="aiKey" class="inp" type="password" placeholder="${only ? 'AIza 또는 AQ. 로 시작하는 키 붙여넣기' : 'Gemini(AIza·AQ.), ChatGPT(sk-), Claude(sk-ant-) 키 붙여넣기'}" autocomplete="off" aria-label="AI API 키"><button class="btn primary" data-act="aiSaveKey">연결 시험</button></div>
         <label class="ai-sess"><input type="checkbox" id="aiSessionOnly"> 공용 PC 보호: 브라우저를 닫으면 키 자동 삭제 (세션 전용)</label>
-        ${msg ? `<div class="box warn" style="margin-top:10px">${esc(msg)}</div>` : ''}
+        ${msg ? `<div class="box warn u-mt-10px">${esc(msg)}</div>` : ''}
         <div class="muted ai-note">${aiConnected().length ? '이미 연결한 회사와 다른 회사의 키를 넣으면 추가로 연결되고 기본 AI는 그대로입니다. 같은 회사의 키를 넣으면 그 키로 바뀝니다. ' : ''}기본 설정은 이 PC의 브라우저에만 저장되며, 위 체크를 켜면 이번 세션에만 임시 보관됩니다. 키가 새어 나갔다고 느끼면 즉시 폐기하고 새로 만드세요.</div>
       </div></div></div>
     </div>`;
@@ -326,7 +326,7 @@
   function aiSettingsEmpty(msg = '') {
     S.paletteOpen = true;
     S.aiSettingsOnly = true;
-    $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 style="margin:0 0 4px;font-size:18px">AI 설정</h2><div class="muted">아직 연결한 AI가 없어 정해진 문장 위주로 답합니다. 아래에서 키를 넣으면 바로 연결됩니다.</div>${aiProviderRowsHtml()}${typeof teamSettingsNote === 'function' ? teamSettingsNote() : ''}<h3 style="margin:18px 0 6px;font-size:14px">AI 연결하기</h3>${aiConnectHtml(msg)}${cuBodyModeHtml()}<div class="acts"><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
+    $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 class="u-m-0-0-4px u-fs-18px">AI 설정</h2><div class="muted">아직 연결한 AI가 없어 정해진 문장 위주로 답합니다. 아래에서 키를 넣으면 바로 연결됩니다.</div>${aiProviderRowsHtml()}${typeof teamSettingsNote === 'function' ? teamSettingsNote() : ''}<h3 style="margin:18px 0 6px;font-size:14px">AI 연결하기</h3>${aiConnectHtml(msg)}${cuBodyModeHtml()}<div class="acts"><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
   }
 
   // path가 'claude/'로 시작하면 Anthropic, 'openai/'로 시작하면 OpenAI로 보낸다(예: 'claude/messages', 'openai/chat/completions'). opts.signal로 중단, opts.timeoutMs로 시간 제한.
@@ -460,7 +460,7 @@
       const text = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts || []).map(p => p.text || '').join('').trim();
       if (!text) throw new Error('답변이 비어 있습니다(안전 필터 또는 사용량 제한일 수 있습니다)');
       S.aiHist = [...(S.aiHist || []), {q, a: text.slice(0, 1500)}].slice(-4); const qi = $('#aiQ'); if (qi) qi.value = '';
-      if ($('#aiOut')) $('#aiOut').innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:6px">질문: ${esc(q.slice(0, 80))}</div>` + aiRich(text) + '<div class="muted" style="font-size:12px;margin-top:8px">AI 답변은 참고용입니다. 마감·금액은 원문으로 확인하세요.</div>';
+      if ($('#aiOut')) $('#aiOut').innerHTML = `<div class="muted u-fs-12px u-mb-6px">질문: ${esc(q.slice(0, 80))}</div>` + aiRich(text) + '<div class="muted u-fs-12px u-mt-8px">AI 답변은 참고용입니다. 마감·금액은 원문으로 확인하세요.</div>';
       logActionRecord({command: 'AI 질문: ' + q.slice(0, 60), type: 'AI', target: '', summary: 'AI 도우미 답변을 받았습니다(실행 없음).', steps: [], verified: true});
     } catch (e) {
       logError('aiAsk', e.message);
@@ -470,7 +470,7 @@
         else store.set('ai', {key: c.key, model: ''});
       }
       const msg = e.extOld ? e.message : e.status === 429 ? '사용량 한도에 잠시 닿았습니다. 1분 뒤 다시 시도하세요.' : (e.status === 400 && !aiIsClaude(c)) || e.status === 401 || e.status === 403 ? '키가 거절되었습니다. "키 바꾸기"로 다시 연결하세요.' : e.name === 'AbortError' ? '응답이 늦습니다. 잠시 뒤 다시 시도하세요.' : '답을 받지 못했습니다: ' + e.message.slice(0, 120);
-      if ($('#aiOut')) $('#aiOut').innerHTML = `<span style="color:var(--hi)">${esc(msg)}</span>`;
+      if ($('#aiOut')) $('#aiOut').innerHTML = `<span class="u-c-var-hi">${esc(msg)}</span>`;
     }
   }
   async function aiForget() { const ok = typeof askConfirm === 'function' ? await askConfirm('API 키 지우기', '저장된 모든 AI 키(Gemini·ChatGPT·Claude)를 지울까요?', '지우기', true) : confirm('저장된 API 키를 지울까요?'); if (ok) { if (typeof aiUseSw === 'function' && aiUseSw()) { await aiSwCall({op: 'clear'}).catch(() => {}); aiSwState = {...aiSwState, synced: true, hasKey: false, model: '', sessionOnly: false, providers: null, primary: ''}; } store.del('ai'); aiLocalMoreSet({}); try { sessionStorage.removeItem(aiSessKey()); } catch {} toast('키를 지웠습니다.'); aiSetup(); } }

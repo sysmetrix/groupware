@@ -407,6 +407,8 @@
     const ok = !missingAnchor.length && !missing.length;
     return {ok, isBody: 1, detail: ok ? `${cells.length}칸 기입` : `확인 필요: ${[...new Set(missingAnchor)].map(a => a.replace(/[\^$\\s+]/g, '')).join(', ')}${missing.length ? ' 칸에 들어가지 않은 값 ' + missing.slice(0, 4).join(', ') : ''}`};
   }
+  // 본문 필드(_F_CONTENTS_)가 있는지. 확인하지 못하면(FieldExist 가 없거나 예외) 있다고 본다(읽지 못한 것을 안전한 쪽으로 처리).
+  function bodyFieldPresent(ctrl) { try { return typeof ctrl.FieldExist === 'function' ? !!ctrl.FieldExist('_F_CONTENTS_') : true; } catch { return true; } }
   async function preflight(f, spec) {
     const d = f.contentDocument;
     if (!d) return '기안 화면이 열려 있지 않습니다.';
@@ -414,12 +416,15 @@
     if (allDlgs(d).length) return '열려 있는 팝업이 있습니다. 먼저 닫은 뒤 다시 실행하세요.';
     const ctrl = d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl;
     if (!ctrl) return '한글 편집기가 아직 준비되지 않았습니다. 잠시 후 다시 시도하세요.';
-    const t = d.querySelector(GW_SEL.draftTitle); let body = ''; try { body = String(ctrl.GetFieldText('_F_CONTENTS_') || '').trim(); } catch {}
+    const t = d.querySelector(GW_SEL.draftTitle); let body = '', bodyReadFail = false; try { body = String(ctrl.GetFieldText('_F_CONTENTS_') || '').trim(); } catch { bodyReadFail = bodyFieldPresent(ctrl); }
+    // v1.173: 본문 필드가 있는데 읽지 못한 것을 '비어 있음'으로 보면 이미 쓴 내용을 확인 없이 덮어쓸 수 있다. 읽지 못하면 멈춘다.
+    // 본문 필드가 없는 표 양식(물품매입품의 등)은 읽을 것이 없으므로 비어 있는 것으로 보고 그대로 진행한다.
+    if (bodyReadFail) return '한글 편집기의 본문을 읽지 못했습니다. 기존 내용을 덮어쓰지 않으려고 멈췄습니다. 잠시 후 다시 시도하세요.';
     const want = String((spec.body && spec.body.text) || '').replace(/\r\n?/g, '\n').trim();
     // 본문이 이미 있으면 바꿔 넣을 본문이 있든 없든 앱 확인창으로 묻는다(같은 본문을 다시 넣는 경우와 비서가 막 연 양식의 예시 글은 제외, 판단: R.draftOverwriteCheck). 확인창을 보는 동안 내용이 바뀌면 덮어쓰지 않는다.
     const w0 = f.contentWindow || {}, t0 = t ? t.value : '', chk = R.draftOverwriteCheck({curTitle: t0, curBody: body, newTitle: spec.title, newBody: want, filled: !!w0.__wcFilled, base: S.pane && S.pane.dirty ? null : (w0.__wcBase || null)}); if (!chk.ask) return '';
     const q = R.draftOverwriteMessage({curTitle: t0, curBody: body, newTitle: spec.title, reason: chk.reason}); let ok = false; try { ok = typeof askConfirm === 'function' ? await askConfirm(q.title, q.message, q.okLabel, true) : confirm(q.message); } catch { ok = false; } if (!ok) return R.DRAFT_OVERWRITE_CANCELLED;
-    let body2 = ''; try { body2 = String(ctrl.GetFieldText('_F_CONTENTS_') || '').trim(); } catch {} return f.contentDocument !== d || (t ? t.value : '') !== t0 || body2 !== body ? R.DRAFT_OVERWRITE_CHANGED : '';
+    let body2 = ''; try { body2 = String(ctrl.GetFieldText('_F_CONTENTS_') || '').trim(); } catch { if (bodyFieldPresent(ctrl)) return R.DRAFT_OVERWRITE_CHANGED; } return f.contentDocument !== d || (t ? t.value : '') !== t0 || body2 !== body ? R.DRAFT_OVERWRITE_CHANGED : '';
   }
   async function fillDraft(f, spec) {
     const d = f.contentDocument, w = f.contentWindow;
@@ -507,12 +512,12 @@
       <div class="modal peek">
         <div class="dlg" data-stop="1" style="width:min(620px,94vw);padding:20px 24px;position:absolute;right:24px;bottom:24px;top:auto;left:auto;transform:none" role="dialog" aria-label="자동 기입 결과">
           <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
-          <h2 style="margin:0 0 4px;font-size:16px">${esc(head)}</h2>
-          <div class="muted" style="margin-bottom:10px">${esc(title)}<br>${esc(summary)}</div>
-          ${steps.map(s => `<div style="display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)"><b style="color:${s.ok ? 'var(--ok)' : 'var(--hi)'};width:18px">${s.ok ? '✓' : '✗'}</b><div><b>${esc(s.name)}</b><div class="muted" style="font-size:13px">${esc(s.detail)}</div></div></div>`).join('')}
-          ${got && !bodyFilled ? `<div class="box warn" style="margin-top:10px"><b>${esc(frameOnly)}</b></div>` : ''}
-          ${notes.length ? `<div class="box warn" style="margin-top:10px">${notes.map(esc).join('<br>')}</div>` : ''}
-          <div class="acts" style="margin-top:12px;justify-content:flex-end">${saved ? `<button class="btn sm primary" data-act="openTempDoc" data-id="${esc(saved.docId)}" data-url="${esc(draftTempUrl(saved.docId))}" data-title="임시저장 문서: ${esc(title)}">${ic('ext')}저장한 문서 열어 확인</button><button class="btn sm" data-act="closeHelp">닫기</button>` : '<button class="btn sm primary" data-act="closeHelp">확인하고 계속 작성</button>'}</div>
+          <h2 class="u-m-0-0-4px u-fs-16px">${esc(head)}</h2>
+          <div class="muted u-mb-10px">${esc(title)}<br>${esc(summary)}</div>
+          ${steps.map(s => `<div style="display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)"><b style="color:${s.ok ? 'var(--ok)' : 'var(--hi)'};width:18px">${s.ok ? '✓' : '✗'}</b><div><b>${esc(s.name)}</b><div class="muted u-fs-13px">${esc(s.detail)}</div></div></div>`).join('')}
+          ${got && !bodyFilled ? `<div class="box warn u-mt-10px"><b>${esc(frameOnly)}</b></div>` : ''}
+          ${notes.length ? `<div class="box warn u-mt-10px">${notes.map(esc).join('<br>')}</div>` : ''}
+          <div class="acts u-mt-12px u-jc-flex-end">${saved ? `<button class="btn sm primary" data-act="openTempDoc" data-id="${esc(saved.docId)}" data-url="${esc(draftTempUrl(saved.docId))}" data-title="임시저장 문서: ${esc(title)}">${ic('ext')}저장한 문서 열어 확인</button><button class="btn sm" data-act="closeHelp">닫기</button>` : '<button class="btn sm primary" data-act="closeHelp">확인하고 계속 작성</button>'}</div>
         </div>
       </div>`;
   }

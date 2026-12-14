@@ -43,6 +43,8 @@ export const SCREENS = [
   view('approval', 'approval'), view('search', 'search'), view('report', 'report'), view('settings', 'settings'),
   // 메뉴 안의 탭
   view('mytodo', 'mytodo', {onSel: '[data-act="view"][data-v="today"][aria-selected="true"]'}), view('board', 'board'), view('gcal', 'gcal'), view('resource', 'resource'), view('mail', 'mail'), view('notifications', 'notifications'),
+  // 정책 동향은 별도 묶음을 받은 뒤에 그려지므로 모드 단추가 나타날 때까지 기다린다(v1.172).
+  view('policy', 'policy', {steps: [{until: '#main [data-act="polMode"]', ms: 8000}, {wait: 400}]}),
   view('docs', 'docs'), view('people', 'people'), view('overview', 'overview'), view('gsync', 'gsync'),
   // 화면 안의 작은 탭과 거르기
   view('today-src', 'today', {each: '#main [data-act="todoSrc"]'}),

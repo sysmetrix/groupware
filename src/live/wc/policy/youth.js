@@ -119,7 +119,7 @@
   HOME_ACTS.polCertOpen = (el, v) => { const p = policyState(); p.cx = p.cx === v ? '' : String(v || ''); polListPaint(); };
   function polCertList() {
     const p = policyState(), keys = polKeys(), c = p.cache.cert, err = p.err.cert, demo = !!window.BWYFGW_DEMO;
-    const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts" style="justify-content:center">${button}</div>`}</div>`;
+    const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts u-jc-center">${button}</div>`}</div>`;
     if (!keys.dataGo && !demo) return empty('공공데이터 연결이 필요합니다', '키를 연결하면 청소년 활동 인증프로그램을 볼 수 있습니다.', '<button class="btn sm primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button>');
     if (err || !c || !c.bucheon) return !err && p.busy ? `<div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>` : empty(err ? '조회 못 함' : '아직 받지 않았습니다', err || '', `<button class="btn sm" data-act="polRefresh">${err ? '다시 받기' : '받기'}</button>`);
     const f = p.cache.facility, ours = f && f.rows ? R.policyFacilityView(f.rows, f.act, 'bucheon').filter(r => r.ours).map(r => r.name) : [], wide = p.region === 'gyeonggi';
@@ -138,19 +138,19 @@
   const POL_STAT_KW = ['학업중단', '스트레스', '안녕감', '정책 사업', '시설 이용', '진로', '참여', '코로나'];
   function polStatView() {
     const p = policyState(), keys = polKeys(), c = p.cache.statidx, err = p.err.statidx, demo = !!window.BWYFGW_DEMO;
-    const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts" style="justify-content:center">${button}</div>`}</div>`;
+    const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts u-jc-center">${button}</div>`}</div>`;
     if (!keys.dataGo && !demo) return empty('공공데이터 연결이 필요합니다', '키를 연결하면 청소년 종합 실태조사 통계를 볼 수 있습니다.', '<button class="btn sm primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button>');
     if (p.stx) return polStatDetail();
     if (err) return empty('조회 못 함', err, '<button class="btn sm" data-act="polStatRetry">다시 받기</button>');
     if (!c || !Array.isArray(c.list)) return p.statBusy || p.busy ? `<div class="empty pol-empty"><span class="spin"></span> 통계 목록을 만드는 중입니다(처음 한 번만, 20초쯤).</div>` : empty('아직 받지 않았습니다', '', '<button class="btn sm" data-act="polStatRetry">받기</button>');
     const q = polQNorm(p.q), list = c.list.map(([n, k], i) => [n, k, i]).filter(([n]) => !q || polQNorm(n).includes(q));
-    const chips = `<div class="pol-chips" style="margin:0 0 10px">${POL_STAT_KW.map(w => `<button class="chip ${p.q === w ? 'on' : ''}" data-act="polStatKw" data-v="${esc(w)}">${esc(w)}</button>`).join('')}</div>`;
+    const chips = `<div class="pol-chips u-m-0-0-10px">${POL_STAT_KW.map(w => `<button class="chip ${p.q === w ? 'on' : ''}" data-act="polStatKw" data-v="${esc(w)}">${esc(w)}</button>`).join('')}</div>`;
     if (!list.length) return `${chips}<div class="empty pol-empty"><b>해당하는 통계가 없습니다</b>'${esc(p.q)}'이(가) 들어간 통계 이름이 없습니다. 더 짧은 낱말로 찾아 보세요.</div>`;
     const shown = list.slice(0, p.more + 20);
     return `${chips}<p class="muted pol-note">청소년 종합 실태조사(${esc(c.year || '2020')}년, 성평등가족부) 통계 ${esc(polNum(c.list.length))}개${q ? ' 중 ' + esc(polNum(list.length)) + '개' : ''}. 하나를 누르면 성별·연령별·지역규모별·가구소득별 표를 보여 드립니다.</p><ul class="pol-list">${shown.map(([n, k, i]) => `<li><button type="button" class="pol-row pol-btn" data-act="polStatPick" data-v="${i}"><span class="pol-d">${esc(polNum(k))}줄</span><span class="pol-t">${esc(n)}</span></button></li>`).join('')}</ul>${list.length > shown.length ? `<div class="acts"><button class="btn sm ghost" data-act="polMore">더 보기 (${polNum(list.length - shown.length)}개 남음)</button></div>` : ''}`;
   }
   function polStatDetail() {
-    const p = policyState(), x = p.stx, back = '<div class="acts" style="margin:0 0 8px"><button class="btn sm" data-act="polStatBack">← 통계 목록</button></div>';
+    const p = policyState(), x = p.stx, back = '<div class="acts u-m-0-0-8px"><button class="btn sm" data-act="polStatBack">← 통계 목록</button></div>';
     if (x.busy) return `${back}<div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>`;
     if (x.err || !x.rows) return `${back}<div class="empty pol-empty"><b>조회 못 함</b>${esc(x.err || '통계를 읽지 못했습니다.')}</div>`;
     const t = R.policyStatTable(x.rows, x.g);

@@ -235,6 +235,7 @@ export function unescapedAst(parts) {
 export const URL_ATTR_OK = {
   'core/views.js': [/^esc\(viewUrl\(/], // 업무센터 화면 주소(같은 출처 ?gw-view=)
   'work/detail-pane.js': [/^esc\(paneHref\)$/, /^esc\(paneUrlSafe\(/], // paneUrlSafe: 같은 출처·https 그룹웨어 하위 도메인·내부 Synap 만 통과(띄우는 자리에서 확인)
+  'work/mail-pane.js': [/^esc\(paneUrlSafe\(/], // 메일 처리 창(detail-pane.js 에서 옮김, v1.173): 같은 paneUrlSafe 를 거친다
   'schedule/gcal.js': [/^esc\(gcalUrl\(/], // https://calendar.google.com 고정
   'chat/ui.js': [/^esc\(f\.href\)$/], // 대용량 첨부: 수집기가 https 그룹웨어 하위 도메인만 남긴다
   'schedule/gsync.js': [/^esc\(["']https:\/\/calendar\.google\.com\//], // 고정 주소 + encodeURIComponent

@@ -17,6 +17,7 @@
     "attendance/attendance.js",
     "settings/report-settings.js",
     "work/detail-pane.js",
+    "work/mail-pane.js",
     "work/mail-compose.js",
     "todo/hide-snooze-undo.js",
     "core/overlays.js",
