@@ -114,6 +114,7 @@
       ['set-ai', '비서·AI', 'ai'],
       ['set-look', '화면·알림', 'look'],
       ['set-budget', '예산'],
+      ...(typeof extConnSection === 'function' && extConnSection() ? [['set-conn', '외부 연결']] : []),
       ...(typeof autoCardHtml === 'function' ? [['set-auto', '자동화']] : []),
       ['set-manage', '데이터·관리'],
     ];
@@ -164,6 +165,7 @@ ${row('키보드 단축키', '켜 두면 입력창 밖에서 1~9, H, R, E, X, S 
 <section aria-label="예산" id="set-budget"><h2>예산</h2><div class="set">
 ${row('예산 관심 사업', '예산 화면 맨 위에 늘 보이는 사업입니다. 사업 코드는 예실대비현황의 프로젝트 코드입니다.', `<div id="budgetRows">${budgetSettingRows().length ? '<div class="bar set-bh" aria-hidden="true"><span class="u-flex-1">이름</span><span style="width:110px">사업 코드</span><span class="u-w-130px">세부 코드(선택)</span><span style="width:30px"></span></div>' : ''}${budgetSettingRows().map((b, i) => [b, i]).sort((x, y) => (x[0].project ? 0 : 1) - (y[0].project ? 0 : 1) || x[1] - y[1]).map(([b, i]) => `<div class="bar"><input class="inp u-flex-1" data-b="label" aria-label="관심 사업 ${i + 1} 이름" data-i="${i}" value="${esc(b.label || '')}" placeholder="이름 (예: 전략경영실 운영)"><input class="inp" data-b="project" aria-label="관심 사업 ${i + 1} 코드" data-i="${i}" value="${esc(b.project)}" placeholder="사업 코드" style="width:110px" title="예실대비현황의 프로젝트 코드"><input class="inp u-w-130px" data-b="filter" aria-label="관심 사업 ${i + 1} 세부 코드" data-i="${i}" value="${esc(b.filter || '')}" placeholder="세부 코드"><button class="btn sm ghost icon" data-act="budgetRowDel" data-i="${i}" aria-label="관심 사업 ${i + 1} 삭제">${ic('x')}</button></div>`).join('')}</div><div class="acts"><button class="btn sm" data-act="budgetRowAdd">${ic('plus')}직접 추가</button><button class="btn sm" data-act="goBudgetPick">예산 화면에서 목록 보고 고르기</button></div>`)}
 </div></section>
+${typeof extConnSection === 'function' ? extConnSection() : ''}
 ${typeof autoCardHtml === 'function' ? `<div class="set-auto" id="set-auto">${autoCardHtml()}</div>` : ''}
 <section aria-label="다른 PC로 설정 옮기기" id="set-move"><h2>다른 PC로 설정 옮기기</h2>
 <div class="set">${row('설정 전용 파일', '지원되는 설정만 JSON 파일로 옮깁니다. 자료 백업이 아닙니다.||담당·화면·알림·예산·구글 일정 설정을 옮깁니다. 할 일 등 작업 자료, 그룹웨어 원본·로그인 정보, AI 키는 제외됩니다. 이메일·캘린더 ID가 포함될 수 있으니 공유하지 마세요.', `<div class="acts"><button class="btn sm" data-act="setExport">설정만 내보내기 (JSON)</button><button class="btn sm" data-act="setImport">설정 가져오기</button><input type="file" id="setImportFile" accept=".json,application/json" hidden></div>`)}
@@ -193,6 +195,7 @@ ${row('설치', (hasMini ? '이 브라우저에 설치되어 있습니다. 그�
   function settingsPaneApply() {
     const body = root.querySelector('.set-body'); if (!body) return;
     body.dataset.pane = settingsPane;
+    if (settingsPane === 'set-conn' && typeof extConnLoad === 'function') extConnLoad();
     const finding = !!root.querySelector('.set-shell[data-find]');
     for (const l of root.querySelectorAll('.set-rail .set-nl')) { const on = !finding && l.dataset.v === settingsPane; l.classList.toggle('on', on); if (on) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current'); }
   }

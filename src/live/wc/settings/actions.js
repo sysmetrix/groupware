@@ -4,6 +4,15 @@
   HOME_ACTS.recoverWeekly = async (el, v, e) => { const r = store.get('weeklyRecovery', null); if (r?.text?.trim() && await cAct(el, '이전 초안으로 바꾸기', '보관된 이전 초안으로 바꿀까요? 현재 초안도 복구본으로 보관합니다.', '바꾸기')) { const old = S.weekly; if (!store.set('weeklyRecovery', {at: Date.now(), text: old})) { toast('현재 초안을 보관할 수 없어 복구하지 않았습니다.'); return; } S.weekly = r.text; if (!saveLocal()) { S.weekly = old; store.set('weeklyRecovery', r); toast('저장하지 못해 복구하지 않았습니다.'); return; } renderMain(); toast('복구본을 불러왔습니다.'); } };
   HOME_ACTS.setExport = (el, v, e) => { settingsExport(); };
   HOME_ACTS.setJump = (el, v, e) => { settingsJump(v); };
+  HOME_ACTS.extConnNew = (el, v, e) => { extConnNew(); };
+  HOME_ACTS.extConnEdit = (el, v, e) => { extConnEdit(v); };
+  HOME_ACTS.extConnKind = (el, v, e) => { extConnKind(v); };
+  HOME_ACTS.extConnCancel = (el, v, e) => { extConnCancel(); };
+  HOME_ACTS.extConnSave = (el, v, e) => { extConnSave(); };
+  HOME_ACTS.extConnDel = (el, v, e) => { extConnDel(v, el); };
+  HOME_ACTS.extConnTest = (el, v, e) => { extConnTest(v); };
+  HOME_ACTS.extConnAllow = (el, v, e) => { extConnAllow(v); };
+  HOME_ACTS.extConnReload = (el, v, e) => { extConnLoad(); };
   HOME_ACTS.urgentAdd = (el, v, e) => { urgentWordAdd(); };
   HOME_ACTS.urgentDel = (el, v, e) => { urgentWordDel(Number(el.dataset.i)); };
   HOME_ACTS.notifyTest = (el, v, e) => { notifyTest(); };

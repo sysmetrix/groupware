@@ -41,7 +41,7 @@ export function verifyAudit(list = []) {
   }
   return {ok: true, checked: list.length, legacy: 0};
 }
-export const POLICY_FEATURES = ['briefing', 'teamAttendance', 'aiAssistant', 'resource', 'googleCalendar', 'draftResult', 'draftPlan', 'draftPay', 'draftGoods', 'recorder', 'aiConsole', 'updateCheck'];
+export const POLICY_FEATURES = ['briefing', 'teamAttendance', 'aiAssistant', 'resource', 'googleCalendar', 'draftResult', 'draftPlan', 'draftPay', 'draftGoods', 'recorder', 'aiConsole', 'updateCheck', 'externalConn'];
 export const DEFAULT_POLICY = {orgName: '', enabled: true, message: '', features: Object.fromEntries(POLICY_FEATURES.map(f => [f, true])), retentionDays: 90, requireAckVersion: '', recorderPlayConfirm: true, license: '', aiEndpoint: ''};
 // 관리자가 배포 폴더의 policy.js로 지정한 값을 검증·보정한다(알 수 없는 값은 무시, 안전한 쪽으로 기본값).
 export function normalizePolicy(p) {

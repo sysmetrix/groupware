@@ -2457,7 +2457,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .set-body>section[aria-label="위험 구역"]>h2{color:var(--hi)}
 .wc .set-body>section[aria-label="위험 구역"]>.set{border-top-color:color-mix(in srgb,var(--hi) 24%,var(--line))}
 /* 구역 전환: 찾는 동안(data-find)에는 모두 보이고, 아니면 고른 구역만 보인다. 구역 몇 개를 묶는 '데이터·관리'만 여러 카드다. */
-.wc .set-shell:not([data-find]) :is(.set-body[data-pane="set-work"]>:not(#set-work),.set-body[data-pane="set-me"]>:not(#set-me),.set-body[data-pane="set-ai"]>:not(#set-ai),.set-body[data-pane="set-look"]>:not(#set-look),.set-body[data-pane="set-budget"]>:not(#set-budget),.set-body[data-pane="set-auto"]>:not(#set-auto),.set-body[data-pane="set-manage"]>:not(#set-move):not(#set-data):not(#set-admin):not([aria-label="위험 구역"])){display:none}
+.wc .set-shell:not([data-find]) :is(.set-body[data-pane="set-work"]>:not(#set-work),.set-body[data-pane="set-me"]>:not(#set-me),.set-body[data-pane="set-ai"]>:not(#set-ai),.set-body[data-pane="set-look"]>:not(#set-look),.set-body[data-pane="set-budget"]>:not(#set-budget),.set-body[data-pane="set-auto"]>:not(#set-auto),.set-body[data-pane="set-conn"]>:not(#set-conn),.set-body[data-pane="set-manage"]>:not(#set-move):not(#set-data):not(#set-admin):not([aria-label="위험 구역"])){display:none}
 @media (prefers-reduced-motion:no-preference){.wc .set-body>*{animation:setIn .22s ease both}@keyframes setIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}}
 .wc .set .si{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 28px;padding:14px 0;border-bottom:1px solid var(--line)}
 .wc .set>.si:last-child,.wc .si-adv>.si:last-child{border-bottom:0}
@@ -3335,3 +3335,16 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media (max-height:780px){.wc .hm3-grid:not(.solo)>.hm3-chat{margin-top:12px}}
 /* v1.176 아주 낮은 화면(높이 720px 이하, 1100×700 등): '이어서 볼 일' 줄을 감추고 현황 줄 높이를 줄여 입력줄이 첫 화면에 들어오게 한다(감춘 줄의 내용은 할 일 목록에 있다). */
 @media (max-height:720px){.wc .hm-next-more{display:none}.wc .hm3-row{min-height:36px}.wc .hm3-go{padding-block:5px}.wc .hm-next-b{margin-block:2px}.wc .hm3-grid:not(.solo)>.hm3-chat{margin-top:8px}}
+
+/* v1.178 설정 > 외부 연결 */
+.wc .xc-h{margin:14px 0 4px;font-size:14px;font-weight:700;color:var(--fg)}
+.wc .xc-h:first-child{margin-top:0}
+.wc .set .xc-form{display:flex;flex-direction:column;align-items:stretch;gap:10px;width:min(560px,100%)}
+.wc .set .xc-form label{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:auto}
+.wc .set .xc-form label:has(>input[type=checkbox]){flex-direction:row;align-items:center;gap:6px}
+.wc .set .xc-form .inp,.wc .set .xc-form select{width:100%;max-width:none}
+.wc .set .xc-form textarea.inp{height:auto;min-height:0;resize:vertical}
+.wc .set .xc-form .acts label{flex:1 1 180px}
+.wc .xc-pre{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:var(--soft);color:var(--fg-secondary);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;max-height:140px;overflow:auto}
+.wc .xc-note{margin-top:12px;font-size:12px;line-height:1.6}
+.wc .chip.warn{background:var(--md-soft);color:var(--fg)}

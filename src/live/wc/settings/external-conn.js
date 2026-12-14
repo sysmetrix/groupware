@@ -1,0 +1,131 @@
+// GW 비서 · 설정 > 외부 연결 (v1.178). 읽기 전용 API 주소와 MCP 서버 주소를 등록·시험·조회한다.
+// 키와 연결 목록은 확장(background.js)만 가진다. 이 화면은 이름·주소·'키 저장됨'만 받고, 키는 저장할 때 한 번 보낼 뿐 되돌려 받지 않는다.
+// 호출은 읽기(GET)만이며, 비서가 부를 때는 확인 카드를 사용자가 직접 눌러야 한다(chat/tools-external.js). MCP 는 목록 보관과 도구 목록 시험(확장 설정 창)까지만 하고 도구를 실행하지 않는다.
+// Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
+
+  const EXTC = {list: null, loading: false, err: '', edit: '', test: {}, busy: ''};
+  let xcDraft = null;
+  const xcCapOk = () => typeof document !== 'undefined' && document.documentElement.getAttribute('data-bwyfgw-extconn') === '1';
+  const XC_ERR = {'no-extension': '확장이 응답하지 않습니다', disconnected: '확장 연결이 끊겼습니다', timeout: '시간이 지나도 응답이 없습니다', failed: '받지 못했습니다', 'no-owner': '로그인한 계정을 확인하지 못했습니다', 'no-storage': '확장 저장소를 쓸 수 없습니다',
+    'bad-input': '이름과 공개 HTTPS 주소를 확인해 주세요(IP 주소·localhost·쿼리·#는 쓸 수 없습니다)', 'bad-auth': '키 이름을 확인해 주세요(영문·숫자·-_.)', 'bad-key': '키는 8자 이상, 보이는 영문·숫자·기호만 쓸 수 있습니다', 'need-key': '키 값을 입력해 주세요', 'bad-params': '매개변수 이름이 겹치거나 형식이 맞지 않습니다',
+    'dup-name': '같은 이름의 연결이 이미 있습니다', 'too-many': '연결은 10개까지 둘 수 있습니다', 'not-found': '연결을 찾지 못했습니다', 'no-permission': '이 호스트의 접속 허용이 필요합니다. [허용]을 눌러 확장 설정 창에서 허용해 주세요', 'bad-param': '보내는 값이 너무 길거나 형식이 맞지 않습니다',
+    'bad-type': '지원하지 않는 응답 형식입니다(JSON·XML·텍스트만)', 'too-big': '응답이 너무 큽니다', 'use-hub': 'MCP 는 확장 설정 창에서 시험합니다', 'not-api': 'API 연결만 조회할 수 있습니다', 'bad-op': '지원하지 않는 요청입니다', 'no-gesture': '단추를 직접 눌러 주세요', 'no-tabs': '확장 설정 창을 열지 못했습니다'};
+  const xcErrText = e => { const s = String(e || ''); const m = /^http-(\d+)$/.exec(s); return m ? `서버가 ${m[1]} 오류를 돌려줬습니다${m[1] === '401' || m[1] === '403' ? '(키·권한 확인)' : ''}` : (XC_ERR[s] || '처리하지 못했습니다'); };
+  // 확장에 요청을 보내고 답을 기다린다(같은 id 한 번). 끊긴 옛 다리의 'no-extension' 답은 잠시 미룬다.
+  function xcAsk(op, payload = {}, ms = 20000) {
+    return new Promise(resolve => {
+      if (!xcCapOk()) { resolve({ok: false, error: 'no-extension'}); return; }
+      const id = 'xc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      let timer, finished = false, tentative = null;
+      const done = r => { if (finished) return; finished = true; clearTimeout(timer); window.removeEventListener('message', on); resolve(r); };
+      const on = ev => {
+        const m = ev.data;
+        if (ev.source !== window || !m || m.bwyfgw !== 'ext-conn-reply' || m.id !== id || m.type !== 'result') return;
+        if (m.error === 'no-extension' && !tentative) { tentative = m; setTimeout(() => done(tentative), 600); return; }
+        done(m);
+      };
+      window.addEventListener('message', on);
+      timer = setTimeout(() => done({ok: false, error: 'timeout'}), ms);
+      window.postMessage({bwyfgw: 'ext-conn', id, op, owner: currentKey, ...payload}, location.origin);
+    });
+  }
+  async function extConnList() { const r = await xcAsk('list'); if (r.ok) EXTC.list = r.list; return r; }
+  const extConnCall = (cid, values) => xcAsk('call', {cid, values: values || {}}, 25000);
+  function xcPaint() { xcReadForm(); const box = $('#extConnBox'); if (box) box.innerHTML = xcInner(); }
+  async function extConnLoad() {
+    if (EXTC.loading) return;
+    EXTC.loading = true; EXTC.err = ''; xcPaint();
+    const r = await extConnList();
+    EXTC.loading = false; if (!r.ok) EXTC.err = xcErrText(r.error);
+    xcPaint();
+  }
+  const xcRow = (title, help, ctl, wide) => `<div class="si${wide ? ' wide' : ''}"><div class="si-t"><b>${title}</b>${help ? `<span class="muted">${help}</span>` : ''}</div>${ctl ? `<div class="si-c">${ctl}</div>` : ''}</div>`;
+  function xcConnRow(c) {
+    const t = EXTC.test[c.id], api = c.kind === 'api';
+    const chips = [`<span class="chip">${api ? 'API' : 'MCP'}</span>`, api && c.authIn !== 'none' ? `<span class="chip">${c.hasKey ? '키 저장됨' : '키 없음'}</span>` : '', api ? `<span class="chip${c.perm ? '' : ' warn'}">${c.perm ? '접속 허용됨' : '접속 허용 필요'}</span>` : ''].join(' ');
+    const askLine = api && c.askParams.length ? `<div class="muted">비서가 채울 수 있는 값: ${c.askParams.map(esc).join(', ')}</div>` : '';
+    const res = t ? `<div class="muted" role="status">${t.ok ? '시험 성공' : '시험 실패'} · ${esc(t.text)}</div>${t.preview ? `<pre class="xc-pre">${esc(t.preview)}</pre>` : ''}` : '';
+    const acts = `<div class="acts">${api && !c.perm ? `<button class="btn sm" data-act="extConnAllow" data-v="${esc(c.id)}">허용</button>` : ''}<button class="btn sm" data-act="extConnTest" data-v="${esc(c.id)}"${EXTC.busy === c.id ? ' disabled' : ''}>${api ? (EXTC.busy === c.id ? '시험 중…' : '연결 시험') : 'MCP 도구 목록 시험'}</button><button class="btn sm ghost" data-act="extConnEdit" data-v="${esc(c.id)}">수정</button><button class="btn sm ghost" data-act="extConnDel" data-v="${esc(c.id)}">삭제</button></div>`;
+    return xcRow(`${esc(c.name)} ${chips}`, `${esc(c.host)}${esc(new URL(c.url).pathname === '/' ? '' : new URL(c.url).pathname)}`, `${askLine}${acts}${res}`, true);
+  }
+  function xcForm() {
+    const d = xcDraft; if (!d) return '';
+    const api = d.kind === 'api', edit = !!d.id;
+    return `<div class="si wide" id="xcForm"><div class="si-t"><b>${edit ? '연결 수정' : '새 연결 추가'}</b><span class="muted">읽기(GET)만 합니다. 키는 확장 안에만 저장되고 화면에는 다시 보이지 않습니다.</span></div><div class="si-c xc-form">
+      <div class="att-choices set-seg" role="radiogroup" aria-label="연결 종류"><label class="att-choice"><input type="radio" name="xcKindR" ${api ? 'checked' : ''} data-act="extConnKind" data-v="api"${edit ? ' disabled' : ''}><span>API(읽기)</span></label><label class="att-choice"><input type="radio" name="xcKindR" ${api ? '' : 'checked'} data-act="extConnKind" data-v="mcp"${edit ? ' disabled' : ''}><span>MCP 서버(목록만)</span></label></div>
+      <label class="muted">이름 <input class="inp" id="xcName" maxlength="30" value="${esc(d.name)}" placeholder="예: 공공데이터 청소년 통계" autocomplete="off"></label>
+      <label class="muted">${api ? '요청 주소(쿼리 없이 경로까지)' : 'MCP 서버 주소(Streamable HTTP)'} <input class="inp" id="xcUrl" maxlength="300" value="${esc(d.url)}" placeholder="${api ? '공개 HTTPS 주소. 예) apis.data.go.kr 의 서비스 경로' : '공개 HTTPS 주소. 인증이 필요한 서버는 지원하지 않습니다'}" autocomplete="off" spellcheck="false"></label>
+      ${api ? `<div class="acts u-ai-center"><label class="muted">키 방식 <select class="f" id="xcAuthIn" aria-label="키 방식"><option value="none"${d.authIn === 'none' ? ' selected' : ''}>키 없음</option><option value="query"${d.authIn === 'query' ? ' selected' : ''}>주소 뒤 매개변수</option><option value="header"${d.authIn === 'header' ? ' selected' : ''}>헤더</option></select></label>
+      <label class="muted">키 이름 <input class="inp" id="xcAuthName" maxlength="40" value="${esc(d.authName)}" placeholder="serviceKey / Authorization / X-API-Key" autocomplete="off" style="width:160px"></label></div>
+      <label class="muted">키 값 ${edit && d.hasKey ? '(비워 두면 저장된 키를 그대로 씁니다)' : ''} <input class="inp" id="xcKey" type="password" maxlength="300" value="${esc(d.key)}" autocomplete="new-password" data-1p-ignore data-lpignore="true" spellcheck="false" placeholder="헤더는 Bearer 등 앞 글자까지 함께"></label>
+      ${edit && d.hasKey ? `<label class="muted"><input type="checkbox" id="xcKeyClear"${d.keyClear ? ' checked' : ''}> 저장된 키 지우기</label>` : ''}
+      <label class="muted">고정 매개변수(한 줄에 이름=값 · 키는 여기에 적지 마세요) <textarea class="inp" id="xcParams" rows="3" maxlength="900" placeholder="type=json&#10;numOfRows=20">${esc(d.params)}</textarea></label>
+      <label class="muted">비서가 채울 수 있는 매개변수 이름(쉼표로 구분, 최대 6개) <input class="inp" id="xcAsk" maxlength="200" value="${esc(d.ask)}" placeholder="예: q, pageNo" autocomplete="off"></label>` : '<div class="muted">MCP 서버는 주소만 보관하고, 확장 설정 창에서 도구 목록을 확인합니다. 도구 실행·인증·비서 연결은 아직 지원하지 않습니다.</div>'}
+      <div class="acts"><button class="btn sm primary" data-act="extConnSave">${edit ? '수정 저장' : '저장'}</button><button class="btn sm ghost" data-act="extConnCancel">취소</button></div></div></div>`;
+  }
+  function xcInner() {
+    if (!xcCapOk()) return xcRow('확장 프로그램', '외부 연결은 확장 프로그램(GW 비서 도우미)이 대신 받아 옵니다.', '<span class="muted">이 기능을 쓰려면 확장 파일을 최신으로 바꾼 뒤 chrome://extensions 에서 GW 비서를 새로고침하고 그룹웨어를 F5 하세요.</span>');
+    const list = EXTC.list || [];
+    const body = EXTC.err ? `<div class="box warn" role="alert">${esc(EXTC.err)} <button class="btn sm" data-act="extConnReload">다시 시도</button></div>`
+      : EXTC.list === null ? '<div class="muted">불러오는 중…</div>'
+      : list.length ? list.map(xcConnRow).join('') : '<div class="muted">등록한 연결이 없습니다. 아래 [연결 추가]로 공공데이터 API 등을 등록하세요.</div>';
+    return `${xcRow('내가 등록한 연결', '비서에게 “○○ 연결로 조회해 줘”라고 하면 확인 카드를 만들고, 직접 누를 때만 요청합니다.', `<div class="acts"><button class="btn sm" data-act="extConnNew"${EXTC.list === null || list.length >= 10 ? ' disabled' : ''}>${ic('plus')}연결 추가</button><button class="btn sm ghost" data-act="extConnReload">새로 고침</button></div>`)}${body}${xcForm()}`;
+  }
+  function extConnSection() {
+    if (typeof allowed === 'function' && !allowed('externalConn')) return '';
+    const gcal = !!(S.settings && S.settings.gcalEmail);
+    const known = [xcRow('그룹웨어', '읽기 전용으로 조회합니다. 신청·예약은 확인 카드를 직접 눌러야 합니다.', ''), xcRow('구글 캘린더', gcal ? '연결됨 · 일정 읽기 전용' : '연동하지 않았습니다.', '<div class="acts"><button class="btn sm ghost" data-act="view" data-v="gsync">구글 연동 열기</button></div>'),
+      xcRow('AI', esc(typeof aiStatusLine === 'function' ? aiStatusLine() : 'AI가 연결되어 있지 않습니다.'), '<div class="acts"><button class="btn sm ghost" data-act="chatSetupAi">AI 설정 열기</button></div>'),
+      xcRow('공개 자료(자동 연결)', '구글 뉴스, 온통청년, 날씨(Open-Meteo), 정책 동향(열린국회정보·행정안전부 등)을 홈·정책 동향에서 읽기 전용으로 받습니다.', '')].join('');
+    return `<section aria-label="외부 연결" id="set-conn"><h2>외부 연결</h2><div class="set"><h3 class="xc-h">지금 쓰는 연결</h3>${known}<h3 class="xc-h">API · MCP 연결</h3><div id="extConnBox">${xcInner()}</div><div class="xc-note muted">모든 요청은 읽기(GET)만 하고 쿠키를 보내지 않으며, 응답은 크기·시간을 제한합니다. 키·응답 글은 그룹웨어 자료와 따로 보관하며 비서가 외부 AI에 보내지 않습니다. 주소 이름만으로는 서버가 공개망인지 확인할 수 없으니 믿을 수 있는 공공·재단 서버만 등록하세요.</div></div></section>`;
+  }
+  function xcReadForm() {
+    if (!xcDraft) return;
+    const v = id => { const el = $('#' + id); return el ? el.value : null; };
+    const set = (k, id) => { const x = v(id); if (x !== null) xcDraft[k] = x; };
+    set('name', 'xcName'); set('url', 'xcUrl'); set('authIn', 'xcAuthIn'); set('authName', 'xcAuthName'); set('key', 'xcKey'); set('params', 'xcParams'); set('ask', 'xcAsk');
+    const kc = $('#xcKeyClear'); if (kc) xcDraft.keyClear = !!kc.checked;
+  }
+  function extConnNew() { xcDraft = {id: '', kind: 'api', name: '', url: '', authIn: 'none', authName: '', key: '', hasKey: false, keyClear: false, params: '', ask: ''}; xcPaint(); const n = $('#xcName'); if (n) n.focus(); }
+  function extConnEdit(id) {
+    const c = (EXTC.list || []).find(x => x.id === id); if (!c) return;
+    xcDraft = {id: c.id, kind: c.kind, name: c.name, url: c.url, authIn: c.authIn, authName: c.authName, key: '', hasKey: c.hasKey, keyClear: false, params: c.params.map(p => p.k + '=' + p.v).join('\n'), ask: c.askParams.join(', ')};
+    xcPaint(); const n = $('#xcName'); if (n) n.focus();
+  }
+  function extConnKind(kind) { xcReadForm(); if (xcDraft && !xcDraft.id) { xcDraft.kind = kind === 'mcp' ? 'mcp' : 'api'; xcPaint(); } }
+  function extConnCancel() { xcDraft = null; xcPaint(); }
+  async function extConnSave() {
+    xcReadForm(); const d = xcDraft; if (!d) return;
+    const params = [];
+    for (const ln of String(d.params || '').split(/\r?\n/)) {
+      const t = ln.trim(); if (!t) continue;
+      const i = t.indexOf('=');
+      if (i < 1) { toast('고정 매개변수는 ‘이름=값’을 한 줄에 하나씩 적어 주세요.'); return; }
+      params.push({k: t.slice(0, i).trim(), v: t.slice(i + 1).trim()});
+    }
+    const ask = String(d.ask || '').split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
+    const conn = {id: d.id || undefined, kind: d.kind, name: d.name.trim(), url: d.url.trim(), authIn: d.kind === 'api' ? d.authIn : 'none', authName: d.authName.trim(), key: d.key, keyClear: !!d.keyClear, params, askParams: ask};
+    const r = await xcAsk('save', {conn});
+    if (!r.ok) { toast(xcErrText(r.error)); return; }
+    EXTC.list = r.list; xcDraft = null; delete EXTC.test[r.savedId];
+    xcPaint();
+    const c = r.list.find(x => x.id === r.savedId);
+    toast(c && c.kind === 'api' && !c.perm ? '저장했습니다. [허용]을 눌러 이 서버 접속을 허용해 주세요.' : '연결을 저장했습니다.');
+  }
+  async function extConnDel(id, el) {
+    const c = (EXTC.list || []).find(x => x.id === id); if (!c) return;
+    if (!(await cAct(el, '연결 삭제', `“${c.name}” 연결과 저장된 키를 지웁니다. 서버 접속 권한은 Chrome 확장 프로그램 설정에서 따로 해제할 수 있습니다. 계속할까요?`, '삭제', true))) return;
+    const r = await xcAsk('remove', {cid: id});
+    if (!r.ok) { toast(xcErrText(r.error)); return; }
+    EXTC.list = r.list; delete EXTC.test[id]; xcPaint(); toast('연결을 삭제했습니다.');
+  }
+  async function extConnTest(id) {
+    const c = (EXTC.list || []).find(x => x.id === id); if (!c) return;
+    if (c.kind === 'mcp') { const r = await xcAsk('openHub', {cid: id}); if (!r.ok) toast(xcErrText(r.error)); return; }
+    EXTC.busy = id; xcPaint();
+    const r = await xcAsk('test', {cid: id});
+    EXTC.busy = '';
+    EXTC.test[id] = r.ok ? {ok: true, text: `응답 ${r.status} · ${r.kind === 'json' ? 'JSON' : r.kind === 'xml' ? 'XML' : '텍스트'} · ${Math.round((r.bytes || 0) / 1024 * 10) / 10}KB`, preview: String(r.preview || '').replace(/\s+/g, ' ').slice(0, 300)} : {ok: false, text: xcErrText(r.error), preview: ''};
+    xcPaint();
+  }
+  async function extConnAllow(id) { const r = await xcAsk('openHub', {cid: id}); if (!r.ok) toast(xcErrText(r.error)); else toast('열린 확장 설정 창에서 [이 호스트 접근 허용]을 눌러 주세요. 허용한 뒤 여기서 [새로 고침]을 누르세요.'); }
