@@ -171,7 +171,7 @@
       $('#overlay').innerHTML = `<div class="menu" data-stop="1" style="right:auto;left:50%;top:30%;transform:translateX(-50%);min-width:360px"><div class="mh">${head}</div><div class="mi" data-act="relAdd" data-l="${list}" data-t="key" data-v="${esc(key)}" data-label="${esc(x.title.slice(0, 40))}">이 항목만 <span class="muted">${esc(x.title.slice(0, 28))}</span></div>${who ? `<div class="mi" data-act="relAdd" data-l="${list}" data-t="sender" data-v="${esc(who)}" data-label="보낸 곳: ${esc(who)}">보낸 곳이 ‘${esc(who)}’인 항목 모두</div>` : ''}${RULE_KIND[x.base] ? `<div class="mi" data-act="relAdd" data-l="${list}" data-t="kind" data-v="${esc(x.base)}" data-label="종류: ${esc(kindName)}">‘${esc(kindName)}’ 종류 모두</div>` : ''}<div class="mi muted" data-act="closeOverlay">취소</div></div>`;
     } else if (which === 'view') {
       const fsName = {s: '작게', m: '보통', l: '크게', xl: '아주 크게'};
-      $('#overlay').innerHTML = `<div class="menu" role="menu" aria-label="보기 및 도구" data-stop="1"><div class="mrow" role="group" aria-label="글자 크기"><span class="mrl">글자 크기 <span class="muted">${fsName[S.settings.fontSize] || '보통'}</span></span><div class="mi" role="menuitem" data-act="fsDown" aria-label="글자 작게" title="글자 작게">가−</div><div class="mi" role="menuitem" data-act="fsUp" aria-label="글자 크게" title="글자 크게">가+</div></div><div class="mi" role="menuitem" data-act="theme">${ic(S.settings.theme === 'dark' ? 'sun' : 'moon')}${S.settings.theme === 'dark' ? '밝은 화면으로' : '어두운 화면으로'}</div><div class="msep" role="separator"></div><div class="mi" role="menuitem" data-act="openPalette">${ic('search')}명령 찾기 <span class="muted">Ctrl+K</span></div><div class="mi" role="menuitem" data-act="help">${ic('help')}사용법·용어·단축키</div><div class="mi" role="menuitem" data-act="openHistory">${ic('clock')}자동화 작업 내역</div><div class="mi" role="menuitem" data-act="openChangelog">${ic('doc')}업데이트 내역 <span class="muted">v${esc(VERSION)}</span></div></div>`;
+      $('#overlay').innerHTML = `<div class="menu" role="menu" aria-label="보기 및 도구" data-stop="1">${S.raw && S.raw.principal && String(S.raw.principal.name || '').trim() ? `<div class="mi acct-entry" role="menuitem" data-act="menuAcct">${ic('user')}내 정보·접속 상태</div><div class="msep acct-entry" role="separator"></div>` : ''}<div class="mrow" role="group" aria-label="글자 크기"><span class="mrl">글자 크기 <span class="muted">${fsName[S.settings.fontSize] || '보통'}</span></span><div class="mi" role="menuitem" data-act="fsDown" aria-label="글자 작게" title="글자 작게">가−</div><div class="mi" role="menuitem" data-act="fsUp" aria-label="글자 크게" title="글자 크게">가+</div></div><div class="mi" role="menuitem" data-act="theme">${ic(S.settings.theme === 'dark' ? 'sun' : 'moon')}${S.settings.theme === 'dark' ? '밝은 화면으로' : '어두운 화면으로'}</div><div class="msep" role="separator"></div><div class="mi" role="menuitem" data-act="openPalette">${ic('search')}명령 찾기 <span class="muted">Ctrl+K</span></div><div class="mi" role="menuitem" data-act="help">${ic('help')}사용법·용어·단축키</div><div class="mi" role="menuitem" data-act="openHistory">${ic('clock')}자동화 작업 내역</div><div class="mi" role="menuitem" data-act="openChangelog">${ic('doc')}업데이트 내역 <span class="muted">v${esc(VERSION)}</span></div></div>`;
     } else if (which === 'bell') {
       // v1.19.0: 종을 누르면 통합알림 미리보기 팝업. 안 읽은 알림을 먼저 보여 주고, 전체는 '통합알림 전체 보기'로 간다.
       const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
@@ -184,36 +184,34 @@
       const nm = String(pr.name || '').trim() || '로그인 사용자';
       const role = [pr.position, pr.duty].map(x => String(x || '').trim()).filter(Boolean).join(' · ');
       const org = [pr.compName, pr.deptName].map(x => String(x || '').trim()).filter(Boolean).join(' · ');
-      const lid = String(pr.loginId || '').trim();
-      const hm = t => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 4 ? d.slice(0, 2) + ':' + d.slice(2, 4) : ''; };
-      const att = !S.error && !(S.raw && S.raw.sessionExpired) && S.raw && S.raw.data && S.raw.data.attendance ? S.raw.data.attendance.today : null;
-      const come = att && !att.error ? hm(att.come) : '', leaveT = att && !att.error ? hm(att.leave) : '';
-      const attTxt = !att || att.error ? '확인 못 함' : come ? (leaveT ? `출근 ${come} · 퇴근 ${leaveT}` : `출근 ${come}`) : '출근 기록 없음';
-      const lvSt = S.raw && S.raw.status && S.raw.status.leave;
-      const lv = !S.error && !(S.raw && S.raw.sessionExpired) && (!lvSt || (lvSt.ok !== false && !lvSt.error)) && S.raw && S.raw.data && S.raw.data.leave;
-      const lvTxt = lv && Number.isFinite(lv.remaining) ? fmtDays(lv.remaining) : '확인 못 함';
+      // v1.177: 내 카드는 홈·머리줄과 겹치던 칸(근태·연차·세션·동기화·ID)을 덜어 내고, 지금 할 일 한 줄·화면 모드·글자 크기·연결·바로가기를 둔다.
       const expired = S.error === 'SESSION' || !!(S.raw && S.raw.sessionExpired);
       const sessCls = expired ? 'err' : S.error ? 'warn' : 'ok';
       const sessTxt = expired ? '로그인 만료' : S.error ? '연결 오류' : '연결됨';
-      const syncTxt = S.lastRefresh ? hhmm(S.lastRefresh) : '미확인';
+      const syncTxt = S.lastRefresh ? hhmm(S.lastRefresh) : '';
       const gcalOn = !!(S.settings && S.settings.gcalEmail);
       const aiOn = !!(POLICY.aiEndpoint || (S.settings && (S.settings.aiKey || S.settings.openaiKey || S.settings.claudeKey)));
+      let nowTxt = '';
+      if (typeof homeData === 'function' && typeof R.homeHeadline === 'function') {
+        try { const d = homeData(); nowTxt = R.homeHeadline({loading: !d.loaded && !S.error, error: !d.loaded && !!S.error, overdue: d.mine.filter(x => stateOf(x) === 'overdue').length, urgent: d.urgent, total: d.urgent + d.todo + d.check, taskGaps: d.loaded && d.taskGaps}).text; } catch { nowTxt = ''; }
+      }
+      const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+      const histN = typeof getActionHistory === 'function' ? (getActionHistory() || []).filter(x => x && x.at >= day0.getTime()).length : 0;
+      const seg = (k, label, cur, opts) => `<div class="acct-seg" role="group" aria-label="${label}" data-k="${k}" style="--n:${opts.length};--i:${Math.max(0, opts.findIndex(o => o[0] === cur))}">${opts.map(([v, t, ico]) => `<button type="button" class="acct-opt" aria-pressed="${v === cur}" data-act="${k === 'theme' ? 'acctTheme' : 'acctFs'}" data-v="${v}">${ico ? ic(ico) : ''}${t}</button>`).join('')}</div>`;
+      const fsName = {s: '작게', m: '보통', l: '크게', xl: '아주 크게'};
+      const li = (act, v, icon, label, sub) => `<button type="button" class="acct-li" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${ic(icon)}<span class="acct-lt">${label}</span>${sub ? `<span class="acct-ls">${sub}</span>` : ''}${ic('chev')}</button>`;
+      const chip = (on, v, name) => `<button type="button" class="acct-chip${on ? ' on' : ''}" data-act="acctGo" data-v="${v}"><i aria-hidden="true"></i><span>${name} ${on ? '연결됨' : '연결하기'}</span></button>`;
       const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
-      const pos = r ? `top:${Math.round(r.bottom - hr.top + 6)}px;right:${Math.max(8, Math.round(hr.right - r.right))}px;left:auto` : '';
+      const pos = r && r.width ? `top:${Math.round(r.bottom - hr.top + 6)}px;right:${Math.max(8, Math.round(hr.right - r.right))}px;left:auto` : '';
       $('#overlay').innerHTML = `<div class="menu acct-pop" role="dialog" aria-label="내 정보 및 접속 상태" data-stop="1" style="${pos}">
-        <div class="acct-hd"><span class="acct-av" aria-hidden="true">${esc(nm.slice(0, 1))}</span><div class="acct-id"><b>${esc(nm)}${role ? ` <span class="acct-role">${esc(role)}</span>` : ''}</b>${org ? `<div class="acct-org">${esc(org)}</div>` : ''}${lid ? `<div class="acct-lid"><span>ID ${esc(lid)}</span><button type="button" class="acct-cp" data-act="copy" data-v="${esc(lid)}" aria-label="로그인 아이디 복사">복사</button></div>` : ''}</div></div>
-        <div class="acct-grid">
-          <div class="acct-cell"><span class="acct-k">오늘 근태</span><b class="acct-v">${esc(attTxt)}</b></div>
-          <div class="acct-cell"><span class="acct-k">남은 연차</span><b class="acct-v">${esc(lvTxt)}</b></div>
-          <div class="acct-cell"><span class="acct-k">그룹웨어 세션</span><b class="acct-v st-${sessCls}">${esc(sessTxt)}</b></div>
-          <div class="acct-cell"><span class="acct-k">마지막 동기화</span><b class="acct-v">${esc(syncTxt)}</b></div>
-        </div>
-        <div class="acct-tags"><span class="acct-tag${gcalOn ? ' on' : ''}">${gcalOn ? '구글 캘린더 연결됨' : '구글 캘린더 미연동'}</span><span class="acct-tag${aiOn ? ' on' : ''}">${aiOn ? 'AI 연결됨' : 'AI 미연결'}</span></div>
-        <div class="acct-acts">
-          <button type="button" class="acct-btn" data-act="view" data-v="attendance">${ic('clock')}근태·연차</button>
-          <button type="button" class="acct-btn" data-act="openHistory">${ic('doc')}작업 내역</button>
-          <button type="button" class="acct-btn" data-act="relogin">${ic('refresh')}세션 새로고침</button>
-        </div>
+        <div class="acct-hd"><span class="acct-av st-${sessCls}" role="img" aria-label="그룹웨어 ${sessTxt}" title="그룹웨어 ${sessTxt}">${esc(nm.slice(0, 1))}</span><div class="acct-id"><b>${esc(nm)}${role ? ` <span class="acct-role">${esc(role)}</span>` : ''}</b>${org ? `<div class="acct-org">${esc(org)}</div>` : ''}</div></div>
+        ${expired || S.error ? `<div class="acct-band ${sessCls}" role="alert"><span>${expired ? '그룹웨어 로그인이 끝났습니다. 다시 불러와 로그인해 주세요.' : '그룹웨어 연결에 문제가 있습니다.'}</span><button type="button" class="acct-bb" data-act="relogin">${ic('refresh')}다시 불러오기</button></div>` : ''}
+        ${nowTxt ? `<button type="button" class="acct-now" data-act="view" data-v="today"><span class="acct-now-k">지금</span><span class="acct-now-t">${esc(nowTxt)}</span>${ic('chev')}</button>` : ''}
+        <div class="acct-sec"><div class="acct-sl">화면 모드</div>${seg('theme', '화면 모드', S.settings.theme === 'dark' ? 'dark' : 'light', [['light', '밝게', 'sun'], ['dark', '어둡게', 'moon']])}</div>
+        <div class="acct-sec"><div class="acct-sl">글자 크기 <span class="acct-sv" data-acct-fs>${fsName[S.settings.fontSize] || '보통'}</span></div>${seg('fs', '글자 크기', S.settings.fontSize || 'm', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '아주 크게']])}</div>
+        <div class="acct-conn">${chip(gcalOn, 'gsync', '구글 캘린더')}${chip(aiOn, 'ai', 'AI')}</div>
+        <div class="acct-list">${li('view', 'settings', 'gear', '설정')}${li('openHistory', '', 'clock', '자동화 작업 내역', histN ? '오늘 ' + histN + '건' : '')}${li('help', '', 'help', '사용법·단축키')}${li('openChangelog', '', 'doc', '업데이트 내역', 'v' + esc(VERSION))}</div>
+        <div class="acct-foot"><span>Esc 닫기 · ↑↓ 이동</span>${syncTxt ? `<span>동기화 ${esc(syncTxt)}</span>` : ''}</div>
       </div>`;
       $('#acct')?.setAttribute('aria-expanded', 'true');
       setTimeout(() => { if (S.menuOpen === 'acct') ($('#overlay .acct-pop button'))?.focus({preventScroll: true}); }, 0);
@@ -269,6 +267,21 @@
     if (rec && typeof getActionHistory === 'function' && (getActionHistory()[0] || {}).id !== rec.id) return false;
     if (typeof toast === 'function') { toast(`${what} 결과는 자동화 작업 내역에 있습니다.`); root.querySelector('.toast')?.insertAdjacentHTML('beforeend', '<button data-act="openHistory">결과 보기</button>'); }
     return true;
+  }
+  // v1.177 내 카드: 고른 칸 표시만 옮기고(다시 그리지 않아 미끄러지는 움직임이 보인다) 값 글자를 맞춘다.
+  function acctSegSync() {
+    const pop = $('#overlay .acct-pop'); if (!pop) return;
+    pop.querySelectorAll('.acct-seg').forEach(g => {
+      const bs = [...g.querySelectorAll('.acct-opt')], cur = g.dataset.k === 'theme' ? (S.settings.theme === 'dark' ? 'dark' : 'light') : (S.settings.fontSize || 'm');
+      const i = Math.max(0, bs.findIndex(b => b.dataset.v === cur));
+      g.style.setProperty('--i', String(i)); bs.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
+    });
+    const fl = pop.querySelector('[data-acct-fs]'); if (fl) fl.textContent = ({s: '작게', m: '보통', l: '크게', xl: '아주 크게'})[S.settings.fontSize] || '보통';
+  }
+  function acctGo(v) {
+    closeOverlay();
+    if (v === 'gsync') { go(typeof allowed === 'function' && !allowed('googleCalendar') ? 'settings' : 'gsync'); return; }
+    go('settings'); if (typeof HOME_ACTS === 'object' && HOME_ACTS && typeof HOME_ACTS.setJump === 'function') setTimeout(() => HOME_ACTS.setJump(null, 'set-ai'), 0);
   }
   const fontStep = n => { const order = ['s', 'm', 'l', 'xl']; const i = Math.max(0, Math.min(3, order.indexOf(S.settings.fontSize) + n)); S.settings.fontSize = order[i]; saveLocal(); applyLook(); };
   const toggleTheme = () => { S.settings.theme = S.settings.theme === 'dark' ? 'light' : 'dark'; saveLocal(); applyLook(); };

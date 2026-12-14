@@ -69,8 +69,21 @@
       const items = [...root.querySelectorAll('#overlay .ntf-pop .ntf-pi')];
       if (items.length) { e.preventDefault(); const i = items.indexOf(root.activeElement); const n = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : i < 0 ? (e.key === 'ArrowDown' ? 0 : items.length - 1) : Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))); items[n].focus(); return; }
     }
+    if (S.menuOpen === 'acct' && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) { // v1.177 내 카드: 위아래는 줄 단위(고르는 칸 묶음은 한 곳으로 센다), 좌우는 고르는 칸 안에서 옮기며 바로 고른다
+      const pop = $('#overlay .acct-pop'), cur = root.activeElement;
+      if (pop && cur && pop.contains(cur)) {
+        const grp = cur.closest('.acct-seg');
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          if (grp) { e.preventDefault(); const bs = [...grp.querySelectorAll('.acct-opt')], n = bs.indexOf(cur) + (e.key === 'ArrowRight' ? 1 : -1); if (bs[n]) { bs[n].focus(); bs[n].click(); } }
+          return;
+        }
+        const stops = [...pop.querySelectorAll('button:not([disabled])')].filter(b => !b.closest('.acct-seg') || b.getAttribute('aria-pressed') === 'true');
+        const at = stops.indexOf(grp ? grp.querySelector('[aria-pressed="true"]') : cur), last = stops.length - 1;
+        if (stops.length) { e.preventDefault(); stops[e.key === 'Home' ? 0 : e.key === 'End' ? last : at < 0 ? 0 : (at + (e.key === 'ArrowDown' ? 1 : -1) + stops.length) % stops.length].focus(); return; }
+      }
+    }
     if ((S.menuOpen === 'new' || S.menuOpen === 'view') && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) { // 새로 만들기·더 보기 메뉴: 방향키로 항목 이동(가장자리에서 처음↔끝으로 돈다)
-      const items = [...root.querySelectorAll('#overlay .menu [role=menuitem]')];
+      const items = [...root.querySelectorAll('#overlay .menu [role=menuitem]')].filter(x => x.getClientRects().length);
       if (items.length) { e.preventDefault(); const i = items.indexOf(root.activeElement), last = items.length - 1; items[e.key === 'Home' ? 0 : e.key === 'End' ? last : i < 0 ? (e.key === 'ArrowDown' ? 0 : last) : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); return; }
     }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); openPalette(typing && t.id === 'gsearch' ? t.value : ''); return; }
