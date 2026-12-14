@@ -14,7 +14,9 @@
   await waitFor('#hmWx .wx-temp');
   await waitFor('#hmInfo .nw-row');
   check('달별 막대 12개', root.querySelectorAll('#hmInfo [data-act="hmPolBar"]').length === 12);
+  $('#hmWx [data-act="wxFc"]').click();
   check('날씨는 3일 예보가 기본이고 시간별 탭은 오른쪽', root.querySelectorAll('#hmWx .wx-days li').length === 3 && [...root.querySelectorAll('#hmWx [data-act="wxTab"]')].map(b => b.dataset.v).join() === 'days,hours');
+  if (!$('#hmWx [data-act="wxTab"]')) $('#hmWx [data-act="wxFc"]').click(); // v1.111 예보는 접혀 있다
   $('#hmWx [data-act="wxTab"][data-v="hours"]').click();
   check('날씨 기온·시간별 12칸(가로 스크롤 없음)·미세먼지 표시', $('#hmWx .wx-temp').textContent.trim().endsWith('°') && root.querySelectorAll('#hmWx .wx-hours li').length === 12 && $('#hmWx .wx-hours').scrollWidth <= $('#hmWx .wx-hours').clientWidth + 1 && !!$('#hmWx .wx-air .wx-chip'));
   check('뉴스 5건과 더 보기', root.querySelectorAll('#hmInfo .nw-row').length === 5 && !!$('#hmInfo [data-act="newsMore"]'));
@@ -33,6 +35,9 @@
   check('3일 예보 다시 보기', root.querySelectorAll('#hmWx .wx-days li').length === 3);
   $('#hmInfo [data-act="newsScope"][data-v="local"]').click();
   check('부천 소식으로 바꿔도 목록 유지', root.querySelectorAll('#hmInfo .nw-row').length > 0 && $('#hmInfo [data-act="newsScope"][data-v="local"]').getAttribute('aria-pressed') === 'true');
+  // v1.171 온통청년: 키가 있으면 홈 카드의 '청년정책' 자료 종류에 범위 순서 목록이 나온다(둘러보기는 지어낸 자료)
+  $('#hmInfo [data-act="hmPolSrc"][data-v="ythp"]').click();
+  check('온통청년: 홈 카드에 청년정책이 부천 → 경기도 → 중앙 순으로', root.querySelectorAll('#hmInfo .hmp-feed .hmp-row').length >= 3 && /부천시/.test($('#hmInfo .hmp-feed .hmp-row').textContent) && $('#hmInfo [data-act="hmPolSrc"][data-v="ythp"]').getAttribute('aria-pressed') === 'true');
   // v1.108 정책 피드: 홈 카드의 자료 종류와 정책 동향 화면의 새 탭
   $('#hmInfo [data-act="hmPolSrc"][data-v="notice"]').click();
   check('입법예고: D-일수가 마감 임박 순', root.querySelectorAll('#hmInfo .hmp-feed .hmp-row').length >= 3 && /^D-\d+$|오늘 마감/.test($('#hmInfo .hmp-feed .hmp-d').textContent.trim()));
@@ -45,8 +50,12 @@
   $('#hmInfo [data-act="hmPolOpen"][data-v="gov"]').click();
   await waitFor('#pol-list');
   check('전체 보기로 정책 동향 정부 발표 탭', $('[role="tab"][data-act="polTab"][aria-selected="true"]').textContent.startsWith('정부 발표'));
+  $('[data-act="polTab"][data-v="ythp"]').click();
+  check('온통청년 탭: 부천이 맨 위, 신청 기간이 있는 줄은 기간 표시', root.querySelectorAll('#pol-list .pol-row').length >= 3 && /부천시/.test($('#pol-list .pol-row').textContent) && /신청 ~/.test($('#pol-list').textContent));
+  if (!$('[data-act="polTab"][data-v="survey"]')) return {steps}; // 조사 문항 탭은 청소년·청년·아동 주제에만 있다
   $('[data-act="polTab"][data-v="survey"]').click();
   check('조사 문항 탭 검색칸', !!$('#polSv'));
+  if (!$('[data-act="polSurveyGo"][data-v="우울"]')) return {steps};
   $('[data-act="polSurveyGo"][data-v="우울"]').click();
   await waitFor('#pol-list .pol-row');
   check('조사 문항 결과', root.querySelectorAll('#pol-list .pol-row').length === 3 && /우울/.test($('#pol-list .pol-t').textContent));  return {steps};

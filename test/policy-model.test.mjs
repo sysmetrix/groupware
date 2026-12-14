@@ -124,16 +124,16 @@ test('다른 PC와 맞추기: 기록 읽기·쓰기, 나중에 고친 쪽이 이
   const {tdFromGw, tdIsSystemRecord, dmIsRecord} = await import('../src/live/todo-plan.mjs');
   const K1 = 'AbCdEfGh12345678ijklMNOP+/qrstu==', K2 = 'd74b52f3a3d340969a16879df76c1496';
   assert.match(POLICY_SYNC_TITLE, /정책 동향 설정/);
-  const c = policySyncCompose({dataGo: K1, assembly: K2, custom: ['디지털', '성범죄'], region: 'gyeonggi', at: 1765000000000});
+  const c = policySyncCompose({dataGo: K1, assembly: K2, youth: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', custom: ['디지털', '성범죄'], region: 'gyeonggi', at: 1765000000000});
   assert.equal(c.ok, true);
   // 그룹웨어 ToDo 행으로 되돌려 읽기(지어낸 행)
   const rec = tdFromGw({todoSeq: '9', todoName: POLICY_SYNC_TITLE, contents: c.text, todoStatus: '2', loginUserTodoOwnerYn: 'Y', loginUserTodoCreateYn: 'Y'});
   assert.equal(policySyncIsRecord(rec), true);
   assert.equal(tdIsSystemRecord(rec), true); assert.equal(dmIsRecord(rec), false); // 할 일 목록에서는 빠지고, 확인 기록과는 섞이지 않는다
-  assert.deepEqual(policySyncRead([rec]), {dataGo: K1, assembly: K2, custom: ['디지털', '성범죄'], region: 'gyeonggi', at: 1765000000000});
+  assert.deepEqual(policySyncRead([rec]), {dataGo: K1, assembly: K2, youth: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', custom: ['디지털', '성범죄'], region: 'gyeonggi', at: 1765000000000});
   assert.equal(policySyncRead([]), null);
   // 모양이 틀린 값은 버린다
-  assert.deepEqual(policySyncNorm({dataGo: '<x>', custom: ['<b>'], region: 'seoul', at: 'x'}), {dataGo: '', assembly: '', custom: [], region: '', at: 0});
+  assert.deepEqual(policySyncNorm({dataGo: '<x>', custom: ['<b>'], region: 'seoul', at: 'x'}), {dataGo: '', assembly: '', youth: '', custom: [], region: '', at: 0});
   const remote = policySyncRead([rec]);
   // 기록이 더 새로우면 기록을 따른다
   assert.equal(policySyncPick({dataGo: '', at: 1}, remote).from, 'remote');

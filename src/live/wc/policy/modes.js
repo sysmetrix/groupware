@@ -176,7 +176,7 @@
     const p = c.p, topic = c.topic, t8 = c.t8, region = c.region;
     const counts = {bill: c.bill ? (c.bill.full ? c.bill.rows.length : c.bill.total) : null, law: c.law ? c.law.rows.length : null, ordin: c.ord ? c.ord.rows.length : null};
     const counts2 = k => { const f = polFeedCache(k, topic); return f && f.rows ? (k === 'notice' ? R.policyFeedSort('notice', f.rows, t8).length : f.rows.length) : null; };
-    Object.assign(counts, {notice: counts2('notice'), petition: counts2('petition'), report: counts2('report'), gov: counts2('gov'), benefit: counts2('benefit'), rule: counts2('rule'), expc: counts2('expc'), cert: p.cache.cert && p.cache.cert.bucheon ? (p.region === 'gyeonggi' ? p.cache.cert.gyeonggi : p.cache.cert.bucheon).length : null, stat: p.cache.statidx && p.cache.statidx.list ? p.cache.statidx.list.length : null, facility: typeof polFxTotal === 'function' ? polFxTotal() : null, survey: p.sv && p.sv.rows ? p.sv.rows.length : null});
+    Object.assign(counts, {notice: counts2('notice'), petition: counts2('petition'), report: counts2('report'), gov: counts2('gov'), benefit: counts2('benefit'), ythp: counts2('ythp'), rule: counts2('rule'), expc: counts2('expc'), cert: p.cache.cert && p.cache.cert.bucheon ? (p.region === 'gyeonggi' ? p.cache.cert.gyeonggi : p.cache.cert.bucheon).length : null, stat: p.cache.statidx && p.cache.statidx.list ? p.cache.statidx.list.length : null, facility: typeof polFxTotal === 'function' ? polFxTotal() : null, survey: p.sv && p.sv.rows ? p.sv.rows.length : null});
     counts.all = R.policyAllFeed(polBoardInput(c)).length;
     const tabName = Object.fromEntries(POL_TABS), fld = R.policyFieldFor(topic.id, topic.words);
     if (fld) tabName.field = fld.label; // 현장 탭 이름은 주제마다 다르다(아동·보육 시설, 노인 일자리·시설 …)

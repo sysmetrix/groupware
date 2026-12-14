@@ -12,6 +12,7 @@
   root.setAttribute('data-bwyfgw-gcal-list', '1');
   root.setAttribute('data-bwyfgw-ai', '1');
   root.setAttribute('data-bwyfgw-news', '1');
+  root.setAttribute('data-bwyfgw-youth', '1');
   // GW 비서 화면이 확장 판을 보고 "확장을 최신으로 바꿔 달라"고 알릴 수 있게 버전을 적어 둔다.
   try { var extVer = chrome.runtime.getManifest().version; if (typeof extVer === 'string' && /^\d+(\.\d+){0,3}$/.test(extVer)) root.setAttribute('data-bwyfgw-ext', extVer); } catch (e) { /* ignore */ }
   function isOwner() { try { return typeof root.getAttribute !== 'function' || root.getAttribute('data-bwyfgw-bridge') === token; } catch (e) { return true; } }
@@ -66,6 +67,21 @@
       });
       nPort.onDisconnect.addListener(function () { nReply({type: 'result', ok: false, error: 'disconnected'}); });
       nPort.postMessage({query: m.query});
+      return;
+    }
+    // 온통청년 청년정책: 인증키 모양만 확인해 확장에 전하고, 부천 거주자용으로 거른 목록을 돌려받는다(읽기 전용).
+    if (m.bwyfgw === 'youth-read') {
+      if (typeof m.key !== 'string' || !/^[0-9A-Za-z-]{20,64}$/.test(m.key)) return;
+      var yDone = false;
+      function yReply(obj) { if (yDone) return; yDone = true; window.postMessage(Object.assign({bwyfgw: 'youth-reply', id: m.id}, obj), location.origin); }
+      var yPort;
+      try { yPort = chrome.runtime.connect({name: 'youth-read'}); } catch (e) { yReply({type: 'result', ok: false, error: 'no-extension'}); return; }
+      yPort.onMessage.addListener(function (r) {
+        if (!r || typeof r !== 'object' || r.type !== 'result') return;
+        yReply(r); try { yPort.disconnect(); } catch (e) { /* ignore */ }
+      });
+      yPort.onDisconnect.addListener(function () { yReply({type: 'result', ok: false, error: 'disconnected'}); });
+      yPort.postMessage({key: m.key, test: !!m.test});
       return;
     }
     if (m.bwyfgw === 'ai-proxy') {

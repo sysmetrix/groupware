@@ -4,7 +4,7 @@
 // 계산은 R.policyBoard·R.policyAllFeed(policy-model.mjs). 받지 못한 종류는 0건이 아니라 상태('연결 필요'·'받는 중'·'조회 못 함')로 보인다. 받은 글자는 esc() 한다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const POL_SRC = {bill: '열린국회정보', notice: '열린국회정보', petition: '열린국회정보', report: '국회입법조사처', law: '법제처', ordin: '법제처', rule: '법제처', expc: '법제처', gov: '정책브리핑', benefit: '정부24·복지로', facility: '성평등가족부', cert: '성평등가족부'};
+  const POL_SRC = {bill: '열린국회정보', notice: '열린국회정보', petition: '열린국회정보', report: '국회입법조사처', law: '법제처', ordin: '법제처', rule: '법제처', expc: '법제처', gov: '정책브리핑', benefit: '정부24·복지로', ythp: '온통청년', facility: '성평등가족부', cert: '성평등가족부'};
   // 현황판과 모아보기가 쓰는 입력: 주제 하나의 받아 둔 목록들(부천시 기준). 키가 없거나 못 받은 종류는 miss 에 이유를 적는다.
   function polBoardInput(c) {
     const p = c.p, k = polCk(c.topic), noAsm = !c.keys.assembly && !c.demo, miss = {}, why = (id, needKey, key) => { miss[id] = needKey ? '연결 필요' : p.err[key] ? '조회 못 함' : '받는 중'; };

@@ -33,10 +33,10 @@
   HOME_ACTS.polRegion = (el, v, e) => { const p = policyState(); if (!R.POLICY_REGIONS.some(r => r.id === v)) return; p.region = v; p.more = 20; if (typeof policyLocalChange === 'function') policyLocalChange({region: v}); renderMain(); };
   HOME_ACTS.polMore = (el, v, e) => { const p = policyState(); p.more += 30; renderMain(); };
   HOME_ACTS.polRefresh = (el, v, e) => { policyLoad(true); };
-  HOME_ACTS.polKeySave = (el, v, e) => { if (v === 'dataGo' || v === 'assembly') policyKeySave(v); };
-  HOME_ACTS.polKeyClear = (el, v, e) => { if (v === 'dataGo' || v === 'assembly') policyKeyClear(v); };
-  HOME_ACTS.polConnOpen = (el, v, e) => { openPolicyConnect(v === 'dataGo' || v === 'assembly' ? (polKeys()[v] ? '' : v) : ''); };
-  HOME_ACTS.polConnEdit = (el, v, e) => { if (v !== 'dataGo' && v !== 'assembly') return; const c = polConn(); c.edit = v; c.msg = {}; polConnRender(v === 'assembly' ? '#polKeyAssembly' : '#polKeyDataGo'); };
+  HOME_ACTS.polKeySave = (el, v, e) => { if (v === 'dataGo' || v === 'assembly' || v === 'youth') policyKeySave(v); };
+  HOME_ACTS.polKeyClear = (el, v, e) => { if (v === 'dataGo' || v === 'assembly' || v === 'youth') policyKeyClear(v); };
+  HOME_ACTS.polConnOpen = (el, v, e) => { openPolicyConnect(v === 'dataGo' || v === 'assembly' || v === 'youth' ? (polKeys()[v] ? '' : v) : ''); };
+  HOME_ACTS.polConnEdit = (el, v, e) => { if (v !== 'dataGo' && v !== 'assembly' && v !== 'youth') return; const c = polConn(); c.edit = v; c.msg = {}; polConnRender(polKeyInput(v)); };
   HOME_ACTS.polConnCancel = (el, v, e) => { const c = polConn(); c.edit = ''; c.msg = {}; polConnRender(); };
   HOME_ACTS.polSyncNow = async (el, v, e) => { const s = polSyncState(); s.last = 0; await policySyncPull(); await polSyncPush(); polConnRender(); };
   HOME_ACTS.polSurveyGo = (el, v) => { const kw = v || ($('#polSv') || {}).value; if (!String(kw || '').trim()) { toast('찾을 낱말을 넣어 주세요.'); return; } policyState().more = 20; polSurveyLoad(kw); };
