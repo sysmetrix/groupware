@@ -225,6 +225,15 @@
     if (ok) { S.pane.dirty = false; delete S.pane.previewBack; }
     return ok;
   }
+  // v1.170: 원본 화면이 열렸는데 오류 화면이거나 끝까지 빈 화면이면 알리고 진단에 남긴다(그룹웨어 주소·화면 구조가 바뀐 흔적). 권한 없음은 문서 상태라 안내만 한다.
+  function paneContractNote(text, tries) {
+    if (typeof contractNote !== 'function') return;
+    const ck = contractNote('paneOpen', {text, tries, max: 8});
+    const b = $('#dirtyNote');
+    if (!b) return;
+    if (ck.pane === 'denied') { b.style.display = 'block'; b.innerHTML = `${ic('alert')} 이 문서를 열람할 권한이 없거나 이미 삭제된 문서입니다.`; }
+    else if (!ck.ok) { b.style.display = 'block'; b.innerHTML = `${ic('alert')} 그룹웨어 원래 화면이 제대로 열리지 않았습니다(${esc(ck.issues[0].detail)}). 그룹웨어가 바뀌었을 수 있습니다. <button class="btn sm" data-act="retryOriginal">다시 시도</button>`; }
+  }
   // After the user opens a document, read its text (same origin) and pull out deadlines.
   function scanFrame(f, url, tries = 0) {
     if (!f.isConnected || url !== S.pane.url) return;
@@ -251,7 +260,8 @@
       toast('이 양식은 근태관리/회계 화면에서 상신해야 하는 연동 양식입니다. 관련 화면(근태신청/전체양식)을 이용하세요.');
       return;
     }
-    if (text.replace(/\s/g, '').length < 80 && tries < 8) { setTimeout(() => scanFrame(f, url, tries + 1), 1200); return; }
+    if (text.replace(/\s/g, '').length < 80 && tries < 8 && !/권한이 없/.test(text)) { setTimeout(() => scanFrame(f, url, tries + 1), 1200); return; }
+    paneContractNote(text, tries);
     const deadlines = R.extractAllDeadlines(text).filter(x => x.dday >= -1 && x.dday <= 120);
     const flat = text.replace(/\s+/g, ' ');
     const asks = (flat.match(/[^.。]*?(?:제출|회신|요청|협조|참석|신청)[^.。]{0,60}(?:바랍니다|주시기|요청드|부탁)/g) || []).slice(0, 3);

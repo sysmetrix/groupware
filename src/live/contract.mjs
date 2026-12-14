@@ -108,6 +108,12 @@ export function contractCheckOnDemand(kind, payload) {
     const todos = payload && Array.isArray(payload.todos) ? payload.todos : null;
     if (!todos) issues.push({area: 'todo', where: '개인 ToDo', kind: 'bad-format', field: 'todos', detail: 'ToDo 목록 배열이 없습니다'});
     else issues.push(...ctList('todo', '개인 ToDo', todos, ['todoSeq', 'todoName'])); // 목록(prj001A12)의 제목 칸은 todoName이다(todoTitle은 없어 늘 경고가 떴다)
+  } else if (kind === 'paneOpen') {
+    // 처리 창에 연 그룹웨어 원래 화면: payload {text: 화면 글자, tries: 다시 읽은 횟수, max: 최대 횟수}. 권한 없음은 문서 상태라 변경 신호가 아니다.
+    const text = String((payload && payload.text) || '').replace(/\s+/g, ' ').trim();
+    if (/(열람할 권한이 없|접근 권한이 없|권한이 없습니다)/.test(text)) return {ok: true, issues: [], areas: [], pane: 'denied'};
+    if (/(페이지를 찾을 수 없|404|Not Found|Internal Server Error|서버 오류|시스템 오류|오류가 발생)/i.test(text.slice(0, 600))) issues.push({area: 'approval', where: '원본 화면', kind: 'error-page', detail: '그룹웨어가 오류 화면을 보여 줍니다'});
+    else if (text.length < 80 && payload && payload.tries >= (payload.max || 8)) issues.push({area: 'approval', where: '원본 화면', kind: 'empty-pane', detail: '원본 화면이 열렸지만 내용을 읽지 못했습니다(빈 화면)'});
   } else if (kind === 'search') {
     if (!payload || !payload.groups || typeof payload.groups !== 'object') issues.push({area: 'search', where: '통합검색', kind: 'bad-format', field: 'groups', detail: '검색 결과 그룹이 없습니다'});
   }
@@ -116,7 +122,7 @@ export function contractCheckOnDemand(kind, payload) {
 }
 
 /** 진단 화면에 보일 이름. 온디맨드 조회는 화면을 열 때만 읽으므로 '아직 읽지 않음'도 상태다. */
-export const CONTRACT_OD_LABEL = {cardUsage: '카드 사용내역', etaxInvoices: '세금계산서', resourceList: '자원 목록', resourceBookings: '자원 예약 현황', todoList: '개인 ToDo', budgetLedger: '예산 원장 내역'};
+export const CONTRACT_OD_LABEL = {cardUsage: '카드 사용내역', etaxInvoices: '세금계산서', resourceList: '자원 목록', resourceBookings: '자원 예약 현황', paneOpen: '원본 화면 열기', todoList: '개인 ToDo', budgetLedger: '예산 원장 내역'};
 
 /**
  * 화면별로 따로 읽은 자료의 모양 검사 결과 목록(진단용). records: {종류: {ok, at, issues:[{where, detail}]}}
