@@ -92,6 +92,7 @@
     "safety/actions.js",
     "attendance/actions.js",
     "policy/policy.js",
+    "policy/demo.js",
     "policy/youth.js",
     "policy/kyci.js",
     "policy/facility.js",
