@@ -32,19 +32,33 @@ test('${} 없는 정적 인라인 style 속성은 170곳 이하', () => {
   assert.ok(n <= 170, `정적 인라인 style ${n}곳 (상한 170)`);
 });
 
-// v1.175: 색은 토큰(--변수)으로 쓰는 것이 원칙이다. 토큰 정의 밖의 16진 색 리터럴은 한 테마에서만 맞는 값이라(어두운 테마에서 따로 덮어쓰는 규칙이 이미 있음) 새로 늘리지 않는다.
-// #fff 는 --white 토큰(두 테마에서 같은 값)으로 모았다.
-test('토큰 정의 밖 16진 색 리터럴은 55곳 이하이고 #fff 는 없다', () => {
+// v1.176: 색은 토큰(--변수)으로만 쓴다. 토큰 정의(--이름: 값) 밖의 16진 색 리터럴은 없다(테마마다 다른 값은 .wc / .wc.dark 두 곳에서 정의).
+test('토큰 정의 밖 16진 색 리터럴은 없다', () => {
   const css = fs.readFileSync(path.join(root, 'wc.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  let n = 0, white = 0;
+  const bad = [];
   for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) for (const d of m[2].split(';')) {
     const k = d.indexOf(':'); if (k < 0) continue;
     if (d.slice(0, k).trim().startsWith('--')) continue;
-    for (const h of d.slice(k + 1).matchAll(/#[0-9a-fA-F]{3,8}\b/g)) { n++; if (/^#fff$/i.test(h[0])) white++; }
+    for (const h of d.slice(k + 1).matchAll(/#[0-9a-fA-F]{3,8}\b/g)) bad.push(m[1].trim().slice(0, 40) + ' ' + h[0]);
   }
-  assert.equal(white, 0, '#fff 는 var(--white)');
-  assert.ok(n <= 55, `토큰 밖 16진 색 ${n}곳 (상한 55)`);
+  assert.deepEqual(bad, []);
+});
+test('쓰는 색 토큰은 모두 정의돼 있다(어두운 테마 전용 토큰은 .wc.dark 규칙에서만 쓴다)', () => {
+  const css = fs.readFileSync(path.join(root, 'wc.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const defs = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/gi)].map(m => m[1]));
+  const lightDefs = new Set([...css.matchAll(/\.wc\{[^}]*\}/g)].flatMap(m => [...m[0].matchAll(/(--[a-z0-9-]+)\s*:/gi)].map(x => x[1])));
+  const missing = new Set(), darkOnlyInLight = new Set();
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) for (const u of m[2].matchAll(/var\((--[a-z0-9-]+)/gi)) {
+    if (!defs.has(u[1]) && !/^--(c|t1|t2|t3|e-out|e-pop|mpt|navW|r)$/.test(u[1]) && /^--(ev|batch|mark|att|ink|sw|ext|hit|brand|bad|dot|hb|toast)-/.test(u[1])) missing.add(u[1]);
+    if (/^--(att-(bad|lv|ok|part)-bg|ink-(warn|accent|danger)|sw-knob)$/.test(u[1]) && !/\.dark/.test(m[1]) && !lightDefs.has(u[1])) darkOnlyInLight.add(u[1] + ' @ ' + m[1].trim().slice(0, 30));
+  }
+  assert.deepEqual([...missing], []);
+  assert.deepEqual([...darkOnlyInLight], [], '어두운 테마 전용 토큰을 밝은 테마 규칙에서 씀');
 });
 test('낮은 화면(높이 780px 이하)에서는 현황과 대화 칸 간격을 줄인다', () => {
   assert.match(fs.readFileSync(path.join(root, 'wc.css'), 'utf8'), /@media \(max-height:780px\)\{\.wc \.hm3-grid:not\(\.solo\)>\.hm3-chat\{margin-top:12px\}\}/);
+});
+
+test('아주 낮은 화면(높이 720px 이하)에서는 이어서 볼 일 줄을 감추고 현황 줄을 줄인다', () => {
+  assert.match(fs.readFileSync(path.join(root, 'wc.css'), 'utf8'), /@media \(max-height:720px\)\{\.wc \.hm-next-more\{display:none\}\.wc \.hm3-row\{min-height:36px\}/);
 });
