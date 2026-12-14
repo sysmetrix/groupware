@@ -31,3 +31,20 @@ test('${} 없는 정적 인라인 style 속성은 170곳 이하', () => {
   for (const f of files.filter(f => f.endsWith('.js'))) n += (fs.readFileSync(f, 'utf8').match(/style="[^"$]*"/g) || []).length;
   assert.ok(n <= 170, `정적 인라인 style ${n}곳 (상한 170)`);
 });
+
+// v1.175: 색은 토큰(--변수)으로 쓰는 것이 원칙이다. 토큰 정의 밖의 16진 색 리터럴은 한 테마에서만 맞는 값이라(어두운 테마에서 따로 덮어쓰는 규칙이 이미 있음) 새로 늘리지 않는다.
+// #fff 는 --white 토큰(두 테마에서 같은 값)으로 모았다.
+test('토큰 정의 밖 16진 색 리터럴은 55곳 이하이고 #fff 는 없다', () => {
+  const css = fs.readFileSync(path.join(root, 'wc.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  let n = 0, white = 0;
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) for (const d of m[2].split(';')) {
+    const k = d.indexOf(':'); if (k < 0) continue;
+    if (d.slice(0, k).trim().startsWith('--')) continue;
+    for (const h of d.slice(k + 1).matchAll(/#[0-9a-fA-F]{3,8}\b/g)) { n++; if (/^#fff$/i.test(h[0])) white++; }
+  }
+  assert.equal(white, 0, '#fff 는 var(--white)');
+  assert.ok(n <= 55, `토큰 밖 16진 색 ${n}곳 (상한 55)`);
+});
+test('낮은 화면(높이 780px 이하)에서는 현황과 대화 칸 간격을 줄인다', () => {
+  assert.match(fs.readFileSync(path.join(root, 'wc.css'), 'utf8'), /@media \(max-height:780px\)\{\.wc \.hm3-grid:not\(\.solo\)>\.hm3-chat\{margin-top:12px\}\}/);
+});
