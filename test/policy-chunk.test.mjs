@@ -43,7 +43,7 @@ test('finalizeChunk: 파일 이름의 해시와 내용이 같고 본 번들이 �
 async function stubEnv({text, sha = null, fail = false}) {
   const hash = sha || crypto.createHash('sha256').update(text).digest('hex');
   const ctx = {
-    S: {view: 'policy'}, R: {POLICY_TOPICS: ['기본']}, HOME_ACTS: {}, painted: [], toasts: [], got: null,
+    S: {view: 'policy'}, R: {OUTLOOK_DEFAULT_TOPIC: '기본'}, HOME_ACTS: {}, painted: [], toasts: [], got: null,
     pgh: t => `<h1>${t}</h1>`, esc: s => String(s), renderNav() { ctx.painted.push('nav'); }, renderMain() { ctx.painted.push('main'); }, homeInfoRefresh() { ctx.painted.push('home'); },
     logError() {}, toast(m) { ctx.toasts.push(m); },
     TextEncoder, Response, AbortController, setTimeout, clearTimeout, Promise, Array, Uint8Array, crypto: crypto.webcrypto,
@@ -87,4 +87,52 @@ test('자리표시: 받기에 실패해도 화면 처리기는 알림을 보이�
   await ctx.HOME_ACTS.polTab(null, 'x', null);
   assert.equal(ctx.toasts.length, 1);
   assert.ok(ctx.HOME_ACTS.polTab.lazy, '처리기는 받는 동안의 자리표시');
+});
+
+// v1.174: 정책 계산 모듈(policy-model.mjs)도 본 번들에서 빼 정책 묶음 안에 넣는다.
+import * as policyModel from '../src/live/policy-model.mjs';
+import * as outlookModel from '../src/live/outlook-model.mjs';
+
+test('정책 계산 모듈은 본 번들에 없고 정책 묶음 안에 있으며, 묶음의 R 은 본 번들 R 과 합쳐진다', () => {
+  assert.doesNotMatch(asm.bundle, /function policyBillsParse\(/);
+  assert.doesNotMatch(asm.bundle, /const POLICY_TOPICS = \[/);
+  assert.match(asm.policyChunk.src, /function policyBillsParse\(/);
+  assert.match(asm.policyChunk.src, /const R = Object\.freeze\(\{\.\.\.__R0, \.\.\.__PM\}\)/);
+  assert.match(asm.policyChunk.src, /const __R0 = B\.R;/);
+  const mono = assemble(asmSources, {});
+  assert.match(mono.bundle, /function policyBillsParse\(/, '기본 조립(시험·검사용)은 한 덩어리 그대로');
+});
+
+test('본 번들 R 에는 정책 모델 이름이 없고(tdMetaCompose 는 묶음이 꺼내 쓰므로 있다), 본 번들 코드는 옮긴 이름을 쓰지 않는다', () => {
+  const m = asm.bundle.match(/window\.BWYFGW_REPORT = Object\.freeze\(\{([^}]*)\}\)/)[1];
+  assert.doesNotMatch(m, /\bpolicyBillsParse\b|\bPOLICY_TOPICS\b/);
+  assert.match(m, /\btdMetaCompose\b/);
+  assert.ok(Object.keys(policyModel).length > 100, '정책 모델 이름 수');
+});
+
+test('기본 주제(본 번들)는 정책 모델의 첫 주제와 같다', () => {
+  const t = policyModel.POLICY_TOPICS[0], d = outlookModel.OUTLOOK_DEFAULT_TOPIC;
+  assert.equal(d.id, t.id); assert.equal(d.label, t.label); assert.deepEqual([...d.words], [...t.words]);
+});
+
+test('모델을 분리한 묶음은 한 번 실행하면 R 에 정책 모델 이름이 들어 있다(합성 실행)', async () => {
+  const f = await finalizeChunk(asm, {minify: false});
+  const ctx = {window: {}};
+  vm.createContext(ctx);
+  vm.runInContext(f.chunk.text, ctx);
+  assert.equal(typeof ctx.window.BWYFGW_POLCH, 'function');
+  let seen = null;
+  const R0 = {tdMetaCompose: (memo, meta) => memo + JSON.stringify(meta), kstNow: () => ({date: '2026-12-14'})};
+  const B = new Proxy({R: R0}, {get: (t, k) => (k in t ? t[k] : (k === 'HOME_ACTS' ? {} : k === 'S' ? {policy: null, settings: {}, view: 'home'} : () => ({})))});
+  try { ctx.window.BWYFGW_POLCH(B); } catch (e) { seen = e; }
+  // 실행 중 오류가 나도 R 합치기(__PM) 단계까지는 지나야 한다: 오류가 R/__PM/tdMetaCompose 관련이면 실패
+  assert.doesNotMatch(String(seen && seen.message), /__PM|__R0|tdMetaCompose|is not defined.*policy[A-Z]/);
+});
+
+test('빌드 검사: 정책 모델이 본 번들 이름을 새로 쓰거나, 본 번들이 정책 모델 이름을 쓰면 빌드가 멈춘다', () => {
+  const pm2 = asmSources.policyModel + '\nexport function polBadUse() { return someBriefingOnly(1); }\n';
+  const bad1 = {...asmSources, policyModel: pm2, briefing: asmSources.briefing.replace(asmSources.policyModel, pm2)}; // 모델 원문은 briefing 안에 정확히 한 번 있어야 분리된다
+  assert.throws(() => assemble(bad1, {chunk: true}), /찾을 수 없는 이름을 씁니다: someBriefingOnly/);
+  const bad2 = {...asmSources, template: asmSources.template.replace('const GW = window.BWYFGW', 'const __x = R.policyBillsParse; const GW = window.BWYFGW')};
+  assert.throws(() => assemble(bad2, {chunk: true}), /본 번들이 아직 씁니다: policyBillsParse/);
 });

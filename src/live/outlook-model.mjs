@@ -3,6 +3,8 @@
 // DOM·저장소·네트워크를 쓰지 않는다. 최상위 비공개 이름은 ol 접두(번들에서 한 범위로 이어 붙음).
 
 // 부천시(재단 소재지) 기본 위치. 현재 위치를 쓸 수 없을 때(권한 거부·실패) 이 값으로 본다.
+// 정책 동향 묶음을 아직 받지 못했을 때 쓰는 기본 주제(정책 모델의 첫 주제와 같다: test/policy-chunk.test.mjs 가 지킨다).
+export const OUTLOOK_DEFAULT_TOPIC = Object.freeze({id: 'youth', label: '청소년', words: Object.freeze(['청소년'])});
 export const OUTLOOK_DEFAULT_LOC = {lat: 37.5, lon: 126.77, name: '부천시', src: 'default'};
 
 // WMO 날씨 부호 → 한국어 이름과 그림 종류. 그림 종류: sun moon partly partlyNight cloud fog rain snow thunder
