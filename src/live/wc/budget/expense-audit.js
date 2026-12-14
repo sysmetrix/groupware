@@ -29,7 +29,7 @@
   // 홈 화면이 이 조각보다 먼저 그려질 수 있어(함수는 끌어올려지지만 const 는 아직 없음) 저장 키를 글자로 쓴다.
   function exaHomeCount() { const l = store.get('expAuditLast', null); return l && Date.now() - l.at < 86400000 ? l : null; }
   setInterval(() => { const l = store.get(EXA_LAST, null); if (document.visibilityState === 'visible' && typeof currentKey !== 'undefined' && currentKey && (!l || Date.now() - l.at > 3 * 3600000)) exaLoad().then(() => { if (typeof homePartialRefresh === 'function') homePartialRefresh(); }).catch(() => {}); }, 1800000);
-  const exaShell = b => `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(760px,96vw);padding:22px 24px;max-height:90vh;overflow:auto" role="dialog" aria-label="지출 점검"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 style="margin:0 0 4px;font-size:18px">지출 점검</h2>${b}</div></div>`;
+  const exaShell = b => `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(760px,96vw);padding:22px 24px;max-height:90vh;overflow:auto" role="dialog" aria-label="지출 점검"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 class="u-m-0-0-4px u-fs-18px">지출 점검</h2>${b}</div></div>`;
   async function expAuditOpen() {
     if (gated('draftPay')) return;
     S.paletteOpen = true;
@@ -45,10 +45,10 @@
     const head = x => x.doc ? `${x.doc.title}` : x.card ? `${R.cduDayLabel(x.card.date)} ${x.card.merchant} ${expWon(Number(x.card.amount))}` : `${x.exp.title} (${exaDash8(x.exp.date)} 순번 ${x.exp.seq})`;
     const btn = (act, k, label, cls = '') => `<button class="btn sm ${cls}" data-act="${act}" data-k="${esc(k)}">${label}</button>`;
     const acts = x => (x.type === 'card' ? btn('exaPick', x.key, '건의·품의 고르기', 'primary') : x.type === 'stuck' ? `<button class="btn sm primary" data-act="openUrl" data-url="${esc(GW.links.route(GW.routes.expenseEntry))}" data-title="결의서입력 (예산집행)">${ic('ext')}결의서입력 열기</button>` : btn('exaWrite', x.key, x.card ? '이 카드로 결의서 작성' : x.type === 'pending' ? '지출 내역 입력' : '그래도 결의서 작성', x.type === 'ready' || x.type === 'candidate' ? 'primary' : '')) + btn('exaHide', x.key, x.type === 'card' ? '내 건 아님·숨기기' : '숨기기', 'ghost');
-    const row = x => `<div class="box" style="margin:6px 0"><span class="bdg tag">${esc(kw[x.type] || x.type)}</span> <b>${esc(head(x))}</b>${x.doc && x.doc.docNo ? ` <span class="muted">${esc(x.doc.docNo)}</span>` : ''}<div class="muted" style="font-size:13px;margin:3px 0">${esc(x.why)}</div><div class="acts" style="margin-top:4px">${acts(x)}</div></div>`;
+    const row = x => `<div class="box u-m-6px-0"><span class="bdg tag">${esc(kw[x.type] || x.type)}</span> <b>${esc(head(x))}</b>${x.doc && x.doc.docNo ? ` <span class="muted">${esc(x.doc.docNo)}</span>` : ''}<div class="muted" style="font-size:13px;margin:3px 0">${esc(x.why)}</div><div class="acts u-mt-4px">${acts(x)}</div></div>`;
     const sec = (lv, t) => { const l = rep.items.filter(x => x.level === lv); return l.length ? `<div class="sec"><div class="sh">${t} <span class="muted">(${l.length}건)</span></div>${l.map(row).join('')}</div>` : ''; };
     const body = rep.items.length ? sec('decide', '먼저 판단할 일') + sec('todo', '바로 할 수 있는 일') + sec('wait', '기다리는 일') : '<div class="box tip">판단하거나 처리할 지출결의 일이 없습니다.</div>';
-    $('#overlay').innerHTML = exaShell(`<div class="muted" style="margin-bottom:8px">결재 끝난 건의·품의, 최근 120일 결의 전 카드(부서 공용 카드 포함), 내 결의서를 대조했습니다. 결의서는 차장님이 고른 건만 만듭니다.</div>${errs.length ? `<div class="box warn">읽지 못한 자료: ${esc(errs.join(' / '))}</div>` : ''}${body}<div class="acts" style="margin-top:10px">${btn('exaRefresh', '', '다시 확인')}${rep.hidden ? btn('exaUnhide', '', `숨긴 ${rep.hidden}건 다시 보기`, 'ghost') : ''}</div>`);
+    $('#overlay').innerHTML = exaShell(`<div class="muted u-mb-8px">결재 끝난 건의·품의, 최근 120일 결의 전 카드(부서 공용 카드 포함), 내 결의서를 대조했습니다. 결의서는 차장님이 고른 건만 만듭니다.</div>${errs.length ? `<div class="box warn">읽지 못한 자료: ${esc(errs.join(' / '))}</div>` : ''}${body}<div class="acts u-mt-10px">${btn('exaRefresh', '', '다시 확인')}${rep.hidden ? btn('exaUnhide', '', `숨긴 ${rep.hidden}건 다시 보기`, 'ghost') : ''}</div>`);
   }
   const exaDash8 = s => `${String(s).slice(4, 6)}/${String(s).slice(6, 8)}`;
   const exaItem = k => exaCur && exaCur.rep.items.find(x => x.key === k);

@@ -98,7 +98,7 @@
         <div class="dlg cmd-console" data-stop="1" role="dialog" aria-label="AI 업무 지시창">
           <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
           <div class="cmd-top">
-            <h2 style="margin:0;font-size:18px">AI 업무 지시</h2>
+            <h2 class="u-m-0 u-fs-18px">AI 업무 지시</h2>
             <div class="muted">말로 시키면 신청·기안 직전 화면까지 준비합니다. 상신·보내기는 직접 하세요.</div>
           </div>
 
@@ -114,7 +114,7 @@
           <div class="cmd-list" role="list">${presetsHtml}</div>
 
           <div class="acts" style="margin-top:18px;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px">
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <div class="u-d-flex u-gap-8px u-flex-wrap-wrap">
               <button class="btn sm" data-act="openHistory">${ic('clock')}최근 자동화 작업 내역 (${getActionHistory().length}건)</button>
               <button class="btn sm" data-act="openChatHome">${ic('star')}홈 대화형 AI로 이동</button>
             </div>
@@ -140,9 +140,9 @@
     const rows = history.map(item => {
       const timeStr = new Date(item.at).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'});
       const stepsHtml = (item.steps || []).map(s => `<li>${esc(s)}</li>`).join('');
-      const badge = item.verified ? '<span class="bdg confirm" style="margin-left:auto">✓ 결과 확인됨</span>'
-        : item.status === 'error' ? '<span class="bdg urgent" style="margin-left:auto">✗ 실패</span>'
-        : '<span class="bdg tag" style="margin-left:auto">확인 필요</span>';
+      const badge = item.verified ? '<span class="bdg confirm u-ml-auto">✓ 결과 확인됨</span>'
+        : item.status === 'error' ? '<span class="bdg urgent u-ml-auto">✗ 실패</span>'
+        : '<span class="bdg tag u-ml-auto">확인 필요</span>';
       return `
         <div class="hist-card">
           <div class="hc-top">
@@ -162,10 +162,10 @@
       <div class="modal" data-act="closeOverlay">
         <div class="dlg hist-dialog" data-stop="1" role="dialog" aria-label="작업 내역 및 자동화 검증 로그">
           <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <div class="u-d-flex u-ai-center u-gap-10px u-mb-12px">
             <div class="cmd-logo cmd-logo-ok">${ic('check')}</div>
             <div>
-              <h2 style="margin:0;font-size:18px">자동화 작업 내역 및 검증 로그</h2>
+              <h2 class="u-m-0 u-fs-18px">자동화 작업 내역 및 검증 로그</h2>
               <div class="muted">지시 작업의 실행 단계와 결과입니다 (최근 ${history.length}건). “결과 확인됨”은 결과를 실제로 다시 읽어 확인한 작업에만 붙습니다.</div>
             </div>
           </div>
@@ -176,7 +176,7 @@
 
           <div class="acts" style="margin-top:16px;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px">
             <button class="btn sm danger ghost" data-act="clearHistory">내역 비우기</button>
-            <div style="display:flex;gap:8px">
+            <div class="u-d-flex u-gap-8px">
               <button class="btn sm primary" data-act="openCmd">${ic('star')}새 업무 지시하기</button>
               <button class="btn sm ghost" data-act="closeHelp">닫기 (Esc)</button>
             </div>
@@ -236,11 +236,11 @@
     const guess = parseKoreanDate('토요일');
     cmdStep('step1', '1. 날짜를 알아듣지 못했습니다. 아래에서 날짜를 골라 주세요', 'fail');
     const box = cmdResultBox(`<b>어느 날짜로 신청할까요?</b>
-      <div class="acts" style="margin-top:8px;align-items:center">
+      <div class="acts u-mt-8px u-ai-center">
         ${typeof dateField === 'function' ? dateField('cmdDate', guess ? guess.iso : '', '신청 날짜', {}) : ''}
         <button class="btn sm primary" id="cmdDateGo">이 날짜로 진행</button>
       </div>
-      <div class="muted" style="font-size:12px;margin-top:6px">다가오는 토요일을 미리 넣어 두었습니다. 다른 날이면 바꿔 주세요.</div>`, 'tip');
+      <div class="muted u-fs-12px u-mt-6px">다가오는 토요일을 미리 넣어 두었습니다. 다른 날이면 바꿔 주세요.</div>`, 'tip');
     if (!box) { toast('날짜를 알아듣지 못했습니다. 예: “이번주 토요일 휴일근무”처럼 날짜를 넣어 다시 지시하세요.'); return; }
     box.querySelector('#cmdDateGo').addEventListener('click', () => {
       const v = (box.querySelector('#cmdDate') || {}).value || '';
@@ -269,7 +269,7 @@
       cmdStep('step2', '2. 보낸메일함 최근 범위에서 찾지 못했습니다', 'fail');
       cmdResultBox(`<b>보낸메일함 최근 범위에서 찾지 못했습니다</b><br>
         · 찾은 제목: Re: ${esc(subject)}${since ? `<br>· 기준: ${esc(since)} 이후 보낸 메일` : ''}<br>
-        <span class="muted" style="font-size:12px">보낸메일함 최근 50건에서 같은 제목의 답장만 찾습니다. 제목을 바꿔 새 메일로 보냈다면 찾지 못할 수 있으니 보낸메일함에서 직접 확인하세요.</span>`, 'warn');
+        <span class="muted u-fs-12px">보낸메일함 최근 50건에서 같은 제목의 답장만 찾습니다. 제목을 바꿔 새 메일로 보냈다면 찾지 못할 수 있으니 보낸메일함에서 직접 확인하세요.</span>`, 'warn');
       logActionRecord({command: q, type: '검증', target: x.title, summary: '보낸메일함 최근 50건에서 이 메일의 답장을 찾지 못했습니다.', steps: [`원메일 제목: ${subject}`, since ? `기준 시각: ${since} 이후` : '기준 시각 없음'], verified: false});
       return;
     }
@@ -281,7 +281,7 @@
       `· 첨부: ${r.hasAttach ? '있음' : '없음'}`,
       r.size ? `· 메일 크기: ${esc(kb(r.size))}` : '',
     ].filter(Boolean).join('<br>');
-    cmdResultBox(`<b>✓ 보낸메일함에서 답장을 찾았습니다</b><br>${rows}<br><span class="muted" style="font-size:12px">첨부 파일의 내용(어느 시트를 채웠는지 등)은 확인하지 않았습니다. 필요하면 보낸 메일을 열어 직접 확인하세요.</span>`, 'okb');
+    cmdResultBox(`<b>✓ 보낸메일함에서 답장을 찾았습니다</b><br>${rows}<br><span class="muted u-fs-12px">첨부 파일의 내용(어느 시트를 채웠는지 등)은 확인하지 않았습니다. 필요하면 보낸 메일을 열어 직접 확인하세요.</span>`, 'okb');
     toast(`보낸메일함에서 답장을 찾았습니다${r.date ? ` (${r.date.slice(5, 16)})` : ''}.`);
     logActionRecord({
       command: q,
@@ -305,7 +305,7 @@
     const list = mailActions().slice(0, 8);
     cmdStep('step1', list.length ? (reply ? '1. 답장할 메일을 골라 주세요' : '1. 어느 메일의 답장을 확인할지 골라 주세요') : '1. 확인할 메일 항목이 없습니다', list.length ? 'info' : 'fail');
     const box = cmdResultBox(list.length
-      ? `<b>${reply ? '어느 메일에 답장할까요?' : '어느 메일의 답장을 확인할까요?'}</b><div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${list.map((x, i) => `<button class="btn sm" data-i="${i}" style="justify-content:flex-start;text-align:left;font-size:13px">${esc(x.title || '(제목 없음)')}</button>`).join('')}</div>`
+      ? `<b>${reply ? '어느 메일에 답장할까요?' : '어느 메일의 답장을 확인할까요?'}</b><div class="u-d-flex u-flex-direction-column u-gap-6px u-mt-8px">${list.map((x, i) => `<button class="btn sm" data-i="${i}" style="justify-content:flex-start;text-align:left;font-size:13px">${esc(x.title || '(제목 없음)')}</button>`).join('')}</div>`
       : '<b>확인할 메일 항목이 없습니다</b><br><span class="muted">오늘 할 일에서 메일을 선택한 뒤 다시 지시하세요.</span>', list.length ? 'tip' : 'warn');
     if (!box) { toast('확인할 메일을 먼저 선택하세요.'); return; }
     box.querySelectorAll('button[data-i]').forEach(b => b.addEventListener('click', () => onPick(list[Number(b.dataset.i)])));
@@ -424,7 +424,7 @@
   function cmdChooseDraft(q) {
     cmdStep('step1', '1. 어떤 문서를 쓸지 골라 주세요', 'info');
     const box = cmdResultBox(`<b>어떤 문서를 쓸까요?</b>
-      <div class="acts" style="margin-top:8px">
+      <div class="acts u-mt-8px">
         <button class="btn sm" data-k="result">결과보고</button>
         <button class="btn sm" data-k="plan">운영계획</button>
         <button class="btn sm" data-k="pay">지급 건의·품의·지출결의</button>

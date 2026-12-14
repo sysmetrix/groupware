@@ -26,7 +26,7 @@
     });
     return e;
   }
-  const polKyWait = e => (e.err ? `<div class="empty pol-empty"><b>자료를 받지 못했습니다</b>${esc(e.err)}<div class="acts" style="justify-content:center"><button class="btn sm" data-act="polKyciRetry" data-v="${esc(e.file)}">다시 받기</button></div></div>` : '<p role="status" class="muted pol-note">자료를 읽는 중입니다.</p>');
+  const polKyWait = e => (e.err ? `<div class="empty pol-empty"><b>자료를 받지 못했습니다</b>${esc(e.err)}<div class="acts u-jc-center"><button class="btn sm" data-act="polKyciRetry" data-v="${esc(e.file)}">다시 받기</button></div></div>` : '<p role="status" class="muted pol-note">자료를 읽는 중입니다.</p>');
   // 경기도·부천시 거르기: 시도 열이 있으면 그 열을 본다. 시·군 열이 없는 자료는 부천시를 고르면 경기도 전체다.
   const polKyIn = (f, r, reg) => {
     const g = f.region;

@@ -6,7 +6,7 @@
   }
 
   // All interactive SVG marks have an equivalent native button in a data table.
-  const chartHead = (title, note) => `<div class="card2"><div class="ct"><h2 style="margin:0">${esc(title)}</h2><span class="muted">${esc(note)}</span></div>`;
+  const chartHead = (title, note) => `<div class="card2"><div class="ct"><h2 class="u-m-0">${esc(title)}</h2><span class="muted">${esc(note)}</span></div>`;
   function chartTable(caption, headers, rows) {
     return '<details><summary>' + esc(caption) + ' 데이터 표</summary><table><caption>' + esc(caption) + '</caption><tr>' + headers.map(h => '<th scope="col">' + esc(h) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(v => '<td>' + v + '</td>').join('') + '</tr>').join('') + '</table></details>';
   }

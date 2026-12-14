@@ -21,7 +21,7 @@
     const regs = `<div class="seg" role="group" aria-label="지역">${POL_FX_MAIN.map(seg).join('')}<button class="${POL_FX_ETC.includes(polFx.reg) ? 'on' : ''}" aria-expanded="${etcOn}" data-act="polFxEtc">다른 광역 지자체</button>${seg(['nation', '전국'])}</div>${etcOn ? `<div class="seg" role="group" aria-label="다른 광역 지자체">${POL_FX_ETC.map(x => seg([x, x])).join('')}</div>` : ''}`;
     const rows = base.filter(r => is(r, polFx.type)).sort((a, b) => b[10] - a[10]);
     const head = `<p class="muted pol-note">${esc(polFxName(polFx.reg))} ${polNum(rows.length)}곳${q ? ' (낱말로 거른 결과)' : ''} · 성평등가족부·한국청소년상담복지개발원·한국청소년활동진흥원 공공데이터(${esc(f.asOf)} 수집) · 지도는 카카오맵, [상세]에서 운영·안전 평가·인력을 봅니다.</p>`;
-    if (!rows.length) return `${tabs}${regs}${head}${q ? polNoMatch() : `<div class="empty pol-empty"><b>${esc(polFxName(polFx.reg))}에는 이 유형의 시설이 없습니다</b>다른 유형이나 지역을 골라 보세요.<div class="acts" style="justify-content:center"><button class="btn sm" data-act="polFxReg" data-v="nation">전국 보기</button></div></div>`}`;
+    if (!rows.length) return `${tabs}${regs}${head}${q ? polNoMatch() : `<div class="empty pol-empty"><b>${esc(polFxName(polFx.reg))}에는 이 유형의 시설이 없습니다</b>다른 유형이나 지역을 골라 보세요.<div class="acts u-jc-center"><button class="btn sm" data-act="polFxReg" data-v="nation">전국 보기</button></div></div>`}`;
     const shown = rows.slice(0, p.more);
     const kv = (k, v) => (v ? `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>` : '');
     const go = (u, t, nm) => (u ? `<a class="btn sm ghost" href="${esc(u)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(nm + ' ' + t + '(새 창)')}">${t}${ic('ext')}</a>` : '');

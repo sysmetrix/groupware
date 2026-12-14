@@ -32,14 +32,14 @@
     const body = a.busy ? '<div class="muted" style="margin:14px 0">지난 결의서를 찾는 중…</div>'
       : a.err ? `<div class="box warn" style="margin:10px 0">결의서 목록을 읽지 못했습니다: ${esc(a.err)}</div>`
       : !a.cands.length ? '<div class="box warn" style="margin:10px 0">제목이 비슷한 내 지난 결의서(결재완료)를 최근 8개월에서 찾지 못했습니다. 결의서입력 화면에서 직접 작성하세요.</div>'
-      : `<div style="margin:8px 0 4px;font-weight:600">복사할 지난 결의서 (프로젝트·예산과목·결제수단을 이어받습니다)</div>${a.cands.map((c, i) => `<label class="box" style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer"><input type="radio" name="exq_pick" value="${i}" ${i === a.pick ? 'checked' : ''} data-act="expAutoPick" data-i="${i}"><span><b>${esc(c.title)}</b><br><span class="muted" style="font-size:12px">${esc(exqDash(c.date))} · 순번 ${esc(String(c.seq))} · ${expWon(c.amount)}${c.docNo ? ' · ' + esc(c.docNo) : ''}</span></span></label>`).join('')}`;
+      : `<div style="margin:8px 0 4px;font-weight:600">복사할 지난 결의서 (프로젝트·예산과목·결제수단을 이어받습니다)</div>${a.cands.map((c, i) => `<label class="box" style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer"><input type="radio" name="exq_pick" value="${i}" ${i === a.pick ? 'checked' : ''} data-act="expAutoPick" data-i="${i}"><span><b>${esc(c.title)}</b><br><span class="muted u-fs-12px">${esc(exqDash(c.date))} · 순번 ${esc(String(c.seq))} · ${expWon(c.amount)}${c.docNo ? ' · ' + esc(c.docNo) : ''}</span></span></label>`).join('')}`;
     const steps = ['고른 결의서를 오늘 날짜로 복사(금액 0)', `집행용도·예산과목비고: “${p.expenseTitle}”`, `복사된 채주 줄을 지우고 카드 승인 ${res.cards.length}건을 [카드승인내역]에서 연결`, `금액 대조: ${expWon(res.total)}`, '[결재상신] 창에서 기안 본문·기록물철·기본 결재라인·참조문서를 넣고 결재 창을 열어 둔 채 멈춤([결재]는 직접)'];
-    const transNote = res.trans.length ? `<div class="box warn" style="margin-top:8px">계좌이체 ${res.trans.length}건은 자동으로 넣지 않습니다. 결의서까지만 만들고 상신 창은 열지 않으니, 채주를 직접 넣은 뒤 결재상신하세요.</div>` : '';
-    $('#overlay').innerHTML = expShell(`<h2 style="margin:0 0 4px;font-size:18px">지출결의서 자동 작성</h2>
+    const transNote = res.trans.length ? `<div class="box warn u-mt-8px">계좌이체 ${res.trans.length}건은 자동으로 넣지 않습니다. 결의서까지만 만들고 상신 창은 열지 않으니, 채주를 직접 넣은 뒤 결재상신하세요.</div>` : '';
+    $('#overlay').innerHTML = expShell(`<h2 class="u-m-0-0-4px u-fs-18px">지출결의서 자동 작성</h2>
       <div class="muted">${esc(p.kind)} ${esc(p.docNo)} · 기록물철 ${esc(p.binder || '(없음)')}</div>${body}
       <ol style="margin:10px 0 0 18px;padding:0;font-size:13px">${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>${transNote}
-      <div class="acts" style="margin-top:14px">${a.cands.length && !a.busy ? `<button class="btn primary" data-act="expAutoRun">${ic('play')}이 결의서로 자동 작성</button>` : ''}<button class="btn ghost" data-act="expGo">뒤로</button></div>
-      <div class="muted" style="font-size:12px;margin-top:6px">작성하는 동안 처리 창의 결의서입력 화면을 누르지 마세요. 결재·상신은 하지 않습니다.</div>`);
+      <div class="acts u-mt-14px">${a.cands.length && !a.busy ? `<button class="btn primary" data-act="expAutoRun">${ic('play')}이 결의서로 자동 작성</button>` : ''}<button class="btn ghost" data-act="expGo">뒤로</button></div>
+      <div class="muted u-fs-12px u-mt-6px">작성하는 동안 처리 창의 결의서입력 화면을 누르지 마세요. 결재·상신은 하지 않습니다.</div>`);
   }
 
   async function expAutoRun() {

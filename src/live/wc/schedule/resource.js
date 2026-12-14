@@ -116,8 +116,8 @@
         <label class="res-f"><span>내용 <small class="muted">(선택)</small></span><input class="inp" id="resDesc" value="${esc(s.form.desc || '')}" placeholder="${appr ? '예) 행선지·목적 (승인 담당자가 봅니다)' : '예) 사용 목적'}" autocomplete="off"></label>
         <div class="res-act"><p id="resStatus" class="res-status res-${st.tone}" role="status" aria-live="polite">${st.tone === 'good' ? '✓ ' : st.tone === 'bad' ? '✗ ' : ''}${esc(st.text)}</p>
           <button class="btn primary" id="resBookBtn" data-act="resBook" ${!st.ok || s.confirm ? 'disabled' : ''}>${s.confirm ? '예약을 올리는 중…' : appr ? '예약 신청 (승인 요청)' : '예약하기'}</button></div>
-        ${s.check && !s.check.ok ? `<div role="alert" class="box warn" style="margin-top:10px">${s.check.errors.map(x => `<div>✗ ${esc(x)}</div>`).join('')}</div>` : ''}
-        ${s.done ? `<div role="status" aria-live="polite" class="box tip" style="margin-top:10px"><b>${esc(s.done.head)}</b> ${esc(s.done.text)}<div class="muted">${s.done.appr ? '승인되면 아래 내 예약 현황에서 ‘승인 완료’로 바뀝니다. ' : ''}변경·취소는 그룹웨어 자원 화면의 ‘나의예약현황’에서 합니다.</div></div>` : ''}
+        ${s.check && !s.check.ok ? `<div role="alert" class="box warn u-mt-10px">${s.check.errors.map(x => `<div>✗ ${esc(x)}</div>`).join('')}</div>` : ''}
+        ${s.done ? `<div role="status" aria-live="polite" class="box tip u-mt-10px"><b>${esc(s.done.head)}</b> ${esc(s.done.text)}<div class="muted">${s.done.appr ? '승인되면 아래 내 예약 현황에서 ‘승인 완료’로 바뀝니다. ' : ''}변경·취소는 그룹웨어 자원 화면의 ‘나의예약현황’에서 합니다.</div></div>` : ''}
       </section>`;
     const mine = s.mine, mineErr = s.mineErr;
     const inactive = b => ['RJ', 'CR', 'CA', 'AC'].includes(String(b.status || '').trim());
@@ -131,7 +131,7 @@
       : `<div class="bar"><div class="seg">${s.list.map(r => `<button class="${r.resSeq === s.sel ? 'on' : ''}" data-act="resSel" aria-pressed="${r.resSeq === s.sel}" data-v="${esc(r.resSeq)}">${esc(r.name)}</button>`).join('')}</div>
           <button class="btn sm icon" data-act="resDay" data-v="-1" aria-label="이전 날">${ic('back')}</button>
           ${typeof dateField === 'function' ? dateField('resDate', ymdDash(s.date), '예약 날짜', {}) : ''}
-          <button class="btn sm icon" data-act="resDay" data-v="1" aria-label="다음 날" style="transform:scaleX(-1)">${ic('back')}</button>
+          <button class="btn sm icon u-transform-scalex-1" data-act="resDay" data-v="1" aria-label="다음 날">${ic('back')}</button>
           <button class="btn sm" data-act="resDay" data-v="0">오늘</button></div>
         ${form}
         <div class="card2"><div class="ct">이 날의 예약 시간표 <span class="muted">빈 시간 기준 ${resWh().start}~${resWh().end}</span></div>

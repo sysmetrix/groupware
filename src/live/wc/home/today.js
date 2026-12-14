@@ -34,7 +34,7 @@
     const acnt = a => a === 'all' ? curList.length : curList.filter(x => x.area === a).length;
     const gaps = groupwareTaskGaps();
     const pt = src === 'all' ? todayPersonal() : null;
-    const sub = `${gaps ? '확인된 ' : ''}그룹웨어 처리·확인 ${mine.length}건${urgent ? ` · <b style="color:var(--hi)">급한 일 ${urgent}건</b>` : ''}${pt ? `<span id="todayPersonalCount">${esc(todayPersonalLabel(pt))}</span>` : ' · 개인 ToDo 제외'}`;
+    const sub = `${gaps ? '확인된 ' : ''}그룹웨어 처리·확인 ${mine.length}건${urgent ? ` · <b class="u-c-var-hi">급한 일 ${urgent}건</b>` : ''}${pt ? `<span id="todayPersonalCount">${esc(todayPersonalLabel(pt))}</span>` : ' · 개인 ToDo 제외'}`;
 
     return `${pgh('할 일', sub, typeof todoGwOk === 'function' && todoGwOk() ? `${typeof getPendingPlansList === 'function' ? `<button class="btn" data-act="tdReportOpen" title="내 계획서 중 결과보고가 없는 것을 찾아 보고서 할 일로 만듭니다">${ic('doc')}결과보고 할 일 찾기</button>` : ''}<button class="btn" data-act="tdNew">${ic('plus')}자세히 추가</button>` : '')}
 ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를 읽지 못해 확인된 항목만 표시합니다.</p>' : ''}
@@ -85,7 +85,7 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
     if (tab === 'ref') {
       const refs = all.filter(x => !isMine(x));
       if (!refs.length) {
-        return `<div class="list"><div class="empty"><div class="ill">${ic('check', 'style="width:36px;height:36px;color:var(--ok)"')}</div><b>${gaps ? '부서 참고 공문을 모두 확인할 수 없습니다' : '조건에 맞는 부서 참고 공문이 없습니다'}</b></div></div>`;
+        return `<div class="list"><div class="empty"><div class="ill u-w-36px u-h-36px u-c-var-ok">${ic('check', '')}</div><b>${gaps ? '부서 참고 공문을 모두 확인할 수 없습니다' : '조건에 맞는 부서 참고 공문이 없습니다'}</b></div></div>`;
       }
       return `<p class="muted lean-note">부서 문서담당자가 처리하는 공문입니다. 내 업무라면 줄 끝의 ⋯에서 “내 일로 지정”을 누르세요.</p><div class="list" role="list">${refs.map(x => actionRow(x, true)).join('')}</div>`;
     }
@@ -97,7 +97,7 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
       if (xs.length && !groups.some(g => g.name === STATE_GROUP[st])) groups.push({name: STATE_GROUP[st], xs});
     }
     const body = groups.map(g => `<div class="grp">${esc(g.name)}<span class="c">${g.xs.length}</span></div><div class="list" role="list">${g.xs.map(x => actionRow(x)).join('')}</div>`).join('');
-    const empty = !mine.length ? `<div class="list"><div class="empty"><div class="ill">${ic('check', 'style="width:36px;height:36px;color:var(--ok)"')}</div><b>${gaps ? '일부 자료를 읽지 못했습니다' : S.filter.showHidden ? '조건에 맞는 숨긴 항목이 없습니다' : S.filter.q || lvl !== 'all' || S.filter.area !== 'all' ? '조건에 맞는 항목이 없습니다' : '조회된 그룹웨어 처리·확인 항목이 없습니다'}</b>${gaps ? '전체 목록을 확인할 수 없습니다. 새로 고침 후 다시 확인하세요.' : ''}</div></div>` : '';
+    const empty = !mine.length ? `<div class="list"><div class="empty"><div class="ill u-w-36px u-h-36px u-c-var-ok">${ic('check', '')}</div><b>${gaps ? '일부 자료를 읽지 못했습니다' : S.filter.showHidden ? '조건에 맞는 숨긴 항목이 없습니다' : S.filter.q || lvl !== 'all' || S.filter.area !== 'all' ? '조건에 맞는 항목이 없습니다' : '조회된 그룹웨어 처리·확인 항목이 없습니다'}</b>${gaps ? '전체 목록을 확인할 수 없습니다. 새로 고침 후 다시 확인하세요.' : ''}</div></div>` : '';
     return empty + body;
   }
 
@@ -119,7 +119,7 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
     const later = pLater.length ? `<h2 class="grp">개인 ToDo · 내일 이후·기한 없음<span class="c">${pLater.length}</span></h2>${tdList(laterShown)}${pLater.length > TODAY_LATER_MAX ? `<p class="muted lean-note">외 ${pLater.length - TODAY_LATER_MAX}건 · <button class="linkbtn" data-act="todoSrc" data-v="mine">개인 ToDo 전체 보기</button></p>` : ''}` : '';
     const pNote = pt.state === 'loading' ? '<p class="muted lean-note" role="status">개인 ToDo를 읽는 중입니다.</p>' : pt.state === 'err' ? '<p class="muted lean-note" role="status">개인 ToDo를 읽지 못해 그룹웨어 업무만 보여 드립니다.</p>' : pt.state === 'partial' ? '<p class="muted lean-note" role="status">개인 ToDo는 확인된 목록만 보입니다.</p>' : '';
     if (!body && !later && pNote && !gaps) return pNote;
-    if (!body && !later) return `${pNote}<div class="list"><div class="empty"><div class="ill">${ic('check', 'style="width:36px;height:36px;color:var(--ok)"')}</div><b>${gaps ? '일부 자료를 읽지 못했습니다' : S.filter.q || lvl !== 'all' ? '조건에 맞는 할 일이 없습니다' : '조회된 할 일이 없습니다'}</b>${gaps ? '전체 목록을 확인할 수 없습니다. 새로 고침 후 다시 확인하세요.' : ''}</div></div>`;
+    if (!body && !later) return `${pNote}<div class="list"><div class="empty"><div class="ill u-w-36px u-h-36px u-c-var-ok">${ic('check', '')}</div><b>${gaps ? '일부 자료를 읽지 못했습니다' : S.filter.q || lvl !== 'all' ? '조건에 맞는 할 일이 없습니다' : '조회된 할 일이 없습니다'}</b>${gaps ? '전체 목록을 확인할 수 없습니다. 새로 고침 후 다시 확인하세요.' : ''}</div></div>`;
     return pNote + body + later;
   }
 

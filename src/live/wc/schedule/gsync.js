@@ -43,7 +43,7 @@
     const stale = gsyncIsStale(plan);
     const cmpBtn = plan ? gsyncCompareButton(st) : '';
     const head = pgh('설정', '', cmpBtn + (plan && plan.counts.ready && !stale ? `<button class="btn sm primary" data-act="gsyncNext">${ic('plus')}구글에 없는 일정 하나 열기</button>` : ''));
-    const rules = `<details class="box tip gs-rules"><summary style="cursor:pointer"><b>이렇게 올립니다</b></summary><ul><li>그룹웨어에 <b>결재완료</b>된 내 근태(출장·시간외·휴가)와 문서에서 읽은 기한만 후보가 됩니다. 결재 중인 건은 보류합니다.</li><li>근태는 <b>5 BWYF 근태</b>, 기한은 <b>4 BWYF 개인</b> 캘린더로 나눕니다(섞지 않습니다).</li><li>[구글에 올리기]를 누르면 내용이 채워진 구글 일정 작성 화면이 열립니다. <b>캘린더와 내용을 확인하고 [저장]은 직접 누르세요.</b> GW 비서는 대신 저장하지 않습니다.</li><li>이미 올렸는지는 <b>구글 캘린더를 실제로 읽어 대조</b>한 결과로 보여 줍니다(아래 대조 상태 참고). 대조하지 않은 건 “대조 전”이며 “등록 전”이라고 단정하지 않습니다.</li></ul></details>`;
+    const rules = `<details class="box tip gs-rules"><summary class="u-cursor-pointer"><b>이렇게 올립니다</b></summary><ul><li>그룹웨어에 <b>결재완료</b>된 내 근태(출장·시간외·휴가)와 문서에서 읽은 기한만 후보가 됩니다. 결재 중인 건은 보류합니다.</li><li>근태는 <b>5 BWYF 근태</b>, 기한은 <b>4 BWYF 개인</b> 캘린더로 나눕니다(섞지 않습니다).</li><li>[구글에 올리기]를 누르면 내용이 채워진 구글 일정 작성 화면이 열립니다. <b>캘린더와 내용을 확인하고 [저장]은 직접 누르세요.</b> GW 비서는 대신 저장하지 않습니다.</li><li>이미 올렸는지는 <b>구글 캘린더를 실제로 읽어 대조</b>한 결과로 보여 줍니다(아래 대조 상태 참고). 대조하지 않은 건 “대조 전”이며 “등록 전”이라고 단정하지 않습니다.</li></ul></details>`;
     if (!plan) return `${head}${rules}<div class="list">${'<div class="sk row"></div>'.repeat(4)}</div><p class="muted"><span class="spin"></span> 내 근태 신청 내역을 읽는 중입니다…</p>`;
     const googleCnt = plan.items.filter(i => i.state === 'synced' && i.verified === 'google').length;
     const userCnt = plan.items.filter(i => i.state === 'synced' && i.verified === 'user').length;
@@ -72,7 +72,7 @@
     };
     const busyBanner = st.busy ? '<div class="box warn" role="status" aria-live="polite"><b>구글 캘린더를 읽는 중입니다.</b> 읽을 때까지 아래 표시는 확정이 아니므로 등록하지 마세요. 읽는 동안 보이지 않는 탭이 잠시 열렸다 닫힙니다.</div>' : '';
     const ac = st.acct, acctBanner = !ac ? '' : !ac.email ? `<div class="box warn" role="status">로그인된 구글 계정을 화면에서 확인하지 못했습니다.${ac.want ? ` 설정한 계정(${esc(ac.want)})으로 로그인되어 있는지 직접 확인하세요.` : ''}</div>` : !ac.want ? `<div class="box warn" role="status">대조한 구글 계정은 ${esc(ac.email)}입니다. 설정에 내 구글 계정이 없어 내 계정이 맞는지 확인하지 못했습니다.</div>` : `<div class="muted" role="status">대조한 구글 계정: ${esc(ac.email)} (설정과 같음)</div>`;
-    return `${head}${busyBanner}${acctBanner}${staleBanner}${plan.unknownDates && plan.unknownDates.length ? `<div class="box warn" role="status">파싱·조회 미확인 ${plan.unknownDates.length}일: ${plan.unknownDates.map(d => esc(d)).join(', ')}. 해당 날짜는 비어 있거나 동기화 완료된 것으로 판단하지 않습니다.</div>` : ''}${cmpBanner}${diffBanner}${rules}${warn}${bar}${list.length ? `<div class="gs-list">${list.map(row).join('')}</div>` : `<div class="list"><div class="empty"><b>${st.status === 'todo' ? '구글에 없는 일정이 없습니다' : '해당하는 항목이 없습니다'}</b>${plan.compared ? '현재 필터에 해당하는 항목이 없습니다. 다른 상태·레이어와 미확인 날짜도 확인하세요.' : '구글 캘린더와 대조한 뒤 다시 확인하세요.'}</div></div>`}<p class="muted" style="margin-top:10px">부서 행사·공지(3 BWYF 부서)와 메신저 일정은 원문 확인이 필요해 자동으로 후보를 만들지 않습니다.</p>`;
+    return `${head}${busyBanner}${acctBanner}${staleBanner}${plan.unknownDates && plan.unknownDates.length ? `<div class="box warn" role="status">파싱·조회 미확인 ${plan.unknownDates.length}일: ${plan.unknownDates.map(d => esc(d)).join(', ')}. 해당 날짜는 비어 있거나 동기화 완료된 것으로 판단하지 않습니다.</div>` : ''}${cmpBanner}${diffBanner}${rules}${warn}${bar}${list.length ? `<div class="gs-list">${list.map(row).join('')}</div>` : `<div class="list"><div class="empty"><b>${st.status === 'todo' ? '구글에 없는 일정이 없습니다' : '해당하는 항목이 없습니다'}</b>${plan.compared ? '현재 필터에 해당하는 항목이 없습니다. 다른 상태·레이어와 미확인 날짜도 확인하세요.' : '구글 캘린더와 대조한 뒤 다시 확인하세요.'}</div></div>`}<p class="muted u-mt-10px">부서 행사·공지(3 BWYF 부서)와 메신저 일정은 원문 확인이 필요해 자동으로 후보를 만들지 않습니다.</p>`;
   }
 
   // ── 구글 캘린더 대조: 확장 프로그램(bridge.js → 서비스 워커)이 보이지 않는 탭에서 구글 일 보기를 읽어 온다(읽기 전용).
@@ -96,8 +96,8 @@
     return st.busy ? `<button class="btn sm" disabled>${st.busy.pass ? '다시 확인 ' : ''}${st.busy.done || 0}/${st.busy.total || '?'}일 읽는 중…</button>` : `<button class="btn sm" data-act="gsyncCompare">구글 캘린더와 지금 대조</button>`;
   }
   function gsyncCompareNote(st) {
-    if (gsyncHasBridge()) return `<div class="muted" style="margin-top:4px">[구글 캘린더와 지금 대조]를 누르면 보이지 않는 탭에서 후보 날짜의 구글 일정을 읽어 반영합니다(읽기만 하며 구글 캘린더는 바꾸지 않습니다). 구글에 로그인되어 있어야 합니다.${st.err ? `<br><b>${esc(st.err)}</b>` : ''}</div>`;
-    return `<div class="muted" style="margin-top:4px">이 화면의 확장 프로그램에는 대조 기능이 없습니다. 확장 프로그램을 최신판으로 새로고침하거나, Aside에게 “구글 캘린더와 대조해줘”라고 말하세요.</div>`;
+    if (gsyncHasBridge()) return `<div class="muted u-mt-4px">[구글 캘린더와 지금 대조]를 누르면 보이지 않는 탭에서 후보 날짜의 구글 일정을 읽어 반영합니다(읽기만 하며 구글 캘린더는 바꾸지 않습니다). 구글에 로그인되어 있어야 합니다.${st.err ? `<br><b>${esc(st.err)}</b>` : ''}</div>`;
+    return `<div class="muted u-mt-4px">이 화면의 확장 프로그램에는 대조 기능이 없습니다. 확장 프로그램을 최신판으로 새로고침하거나, Aside에게 “구글 캘린더와 대조해줘”라고 말하세요.</div>`;
   }
   const gsyncAcctMsg = (found, want) => `구글에 로그인된 계정(${found})이 설정한 내 구글 계정(${want})과 다릅니다. 다른 사람의 일정으로 대조하지 않도록 결과를 반영하지 않았습니다. 구글에서 ${want} 계정으로 로그인한 뒤 다시 눌러 주세요.`;
   function gsyncRead(dates, careful, onProgress, want = '') {

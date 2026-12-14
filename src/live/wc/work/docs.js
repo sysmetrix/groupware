@@ -63,7 +63,7 @@
   function dfListHtml() {
     const st = dfState(), f = st.filter;
     const list = R.dfApply(st.items, f);
-    if (!list.length) return `<div class="list"><div class="empty"><b>${st.items.length ? '불러온 결과 중 조건에 맞는 문서 0건' : st.totalUnknown || st.incomplete ? '이 범위의 결과 유무를 확인하지 못했습니다' : '이 검색 범위에서 결과 0건'}</b>${st.items.length ? '구분·부서·양식 조건을 풀어 보세요.' : '검색어나 기간을 바꿔 보세요.'}${st.items.length ? '<div class="acts" style="justify-content:center"><button class="btn sm" data-act="dfReset">조건 모두 풀기</button></div>' : ''}</div></div>`;
+    if (!list.length) return `<div class="list"><div class="empty"><b>${st.items.length ? '불러온 결과 중 조건에 맞는 문서 0건' : st.totalUnknown || st.incomplete ? '이 범위의 결과 유무를 확인하지 못했습니다' : '이 검색 범위에서 결과 0건'}</b>${st.items.length ? '구분·부서·양식 조건을 풀어 보세요.' : '검색어나 기간을 바꿔 보세요.'}${st.items.length ? '<div class="acts u-jc-center"><button class="btn sm" data-act="dfReset">조건 모두 풀기</button></div>' : ''}</div></div>`;
     const groups = f.sort === 'rel' ? [{label: '', items: list}] : R.dfMonths(list);
     return groups.map(g => `${g.label ? `<div class="grp">${esc(g.label)}<span class="c">${g.items.length}</span></div>` : ''}<div class="list" role="list">${g.items.map(d => dfRow(d, st.searched)).join('')}</div>`).join('');
   }
