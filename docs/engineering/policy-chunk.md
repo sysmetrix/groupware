@@ -16,7 +16,9 @@
 ## 새로 정책 밖에서 정책 이름을 부를 때
 다른 영역이 정책 조각의 이름을 새로 쓰면 빌드가 멈춘다("자리표시 동작을 STUBS 에 정해야 합니다"). 묶음이 아직 없을 때 무엇을 돌려줄지 정해 `scripts/lib/policy-chunk.mjs`의 `STUBS`에 적는다. 정책 조각이 본 번들의 새 `let` 이름을 쓰면 `LIVE_NAMES`에 읽는 방법을 정한다.
 
+## 정책 계산 모듈도 묶음 안에 (v1.174)
+`policy-model.mjs`(순수 함수 187개, minify 후 약 75KB)는 다른 모듈이 전혀 참조하지 않아 통째로 묶음으로 옮겼다. 묶음 안에서는 `R`을 '본 번들 R + 정책 모델'로 합친다(`const R = Object.freeze({...__R0, ...__PM})`). 정책 모델이 쓰는 본 번들 함수(`tdMetaCompose`)는 본 번들 R 에 강제로 남긴다. 본 번들이 정책 모델 이름(`R.이름` 또는 briefing 안의 맨 이름)을 쓰면 빌드가 멈춘다. 정책 묶음이 아직 없을 때의 기본 주제는 본 번들의 `OUTLOOK_DEFAULT_TOPIC`이다(`test/policy-chunk.test.mjs`가 첫 주제와 같은지 지킨다).
+
 ## 한계
-- 정책 계산 함수(`policy-model.mjs`의 `R.policy*`, 약 75KB)는 본 번들에 남아 있다(채팅·홈도 쓰므로). 옮기면 본 번들이 더 줄지만 별도 작업이다.
-- 정책 CSS도 본 번들(`wc.css`)에 있다.
-- 묶음 상한 `MAX_POLICY_CHUNK_BYTES`(200KB)는 본 번들 상한과 따로 지킨다.
+- 정책 CSS도 본 번들(`wc.css`)에 있다(CSS는 압축 묶음 한 덩어리라 나누지 않았다).
+- 묶음 상한 `MAX_POLICY_CHUNK_BYTES`(260KB, 현재 약 232KB)는 본 번들 상한과 따로 지킨다.

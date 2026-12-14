@@ -20,7 +20,7 @@ const STUBS = {
   }`,
   policyHomeHtml: `function policyHomeHtml() { return POLCH.ex ? POLCH.ex.policyHomeHtml() : ''; }`,
   policyHomeKick: `function policyHomeKick() { return POLCH.ex ? POLCH.ex.policyHomeKick() : polChunkLoad().then(() => POLCH.ex.policyHomeKick(), () => {}); }`,
-  policyHomeTopic: `function policyHomeTopic() { return POLCH.ex ? POLCH.ex.policyHomeTopic() : R.POLICY_TOPICS[0]; }`,
+  policyHomeTopic: `function policyHomeTopic() { return POLCH.ex ? POLCH.ex.policyHomeTopic() : R.OUTLOOK_DEFAULT_TOPIC; }`,
   policyGovNews: `function policyGovNews(...a) { return POLCH.ex ? POLCH.ex.policyGovNews(...a) : null; }`,
   policyNavCount: `function policyNavCount() { return POLCH.ex ? POLCH.ex.policyNavCount() : null; }`,
   policySyncIngest: `function policySyncIngest(...a) { if (POLCH.ex) return POLCH.ex.policySyncIngest(...a); POLCH.ingest = a; }`,
@@ -106,14 +106,20 @@ for (const n of ${JSON.stringify([...acts].sort())}) {
  * 조각 목록을 본 번들 쪽과 정책 묶음 쪽으로 나눈다.
  * @returns {null | {mainParts, chunk: {src, exports, acts, needs, residual}}} 정책 조각이 없으면 null
  */
-export function planPolicyChunk(parts, template, {packLongStrings, packCss}) {
+export function planPolicyChunk(parts, template, {packLongStrings, packCss}, model = null) {
   const first = parts.findIndex(p => p.file.startsWith(POLICY_DIR));
   if (first < 0) return null;
   const mainParts = parts.filter(p => !p.file.startsWith(POLICY_DIR));
   if (parts.slice(first, first + parts.length - mainParts.length).some(p => !p.file.startsWith(POLICY_DIR))) throw new Error('정책 조각은 manifest 에서 연달아 있어야 합니다');
   let usesKey = false;
   const cs = parts.filter(p => p.file.startsWith(POLICY_DIR)).map(p => { const r = rewriteLive(p.src); usesKey ||= r.used; return {file: p.file, src: r.src}; });
-  const ctexts = ['']; // 0번 칸은 본 번들에서 CSS 자리라 여기서도 비워 둔다(같은 해독기를 쓴다)
+  const ctexts = [''];
+  // 정책 계산 모듈(policy-model.mjs)은 본 번들에서 빼 묶음 안의 한 함수로 넣고, 묶음 안의 R 을 '본 번들 R + 정책 모델'로 합친다.
+  let modelCode = '';
+  if (model) {
+    const body = packLongStrings(model.body, ctexts, 'policy-model.mjs');
+    modelCode = `const __PM = (function (R) {\nconst {tdMetaCompose} = R;\n${body}\nreturn {${model.exports.join(', ')}};\n})(__R0);\nconst R = Object.freeze({...__R0, ...__PM});\n`;
+  } // 0번 칸은 본 번들에서 CSS 자리라 여기서도 비워 둔다(같은 해독기를 쓴다)
   for (const p of cs) p.src = packLongStrings(p.src, ctexts, p.file);
   const mainScan = mainParts.map(p => scan(p.src));
   const chunkScan = cs.map(p => scan(p.src));
@@ -129,7 +135,7 @@ export function planPolicyChunk(parts, template, {packLongStrings, packCss}) {
   const writes = needs.filter(n => chunkAssigned.has(n));
   if (writes.length) throw new Error(`정책 묶음이 본 번들 이름 ${writes.join(', ')} 에 값을 씁니다(묶음 안에서는 불가)`);
   const residual = [...chunkGlobals].filter(n => !needs.includes(n) && !chunkDeclared.has(n) && n !== 'wcPackedText').sort(); // 브라우저 기본 이름이어야 한다(시험이 목록을 지킨다)
-  const prologue = `'use strict';\nconst {${[...needs, ...(usesKey ? ['__polKey'] : [])].join(', ')}} = B;\n` + (ctexts.length > 1 ? `const wcPackedText = (${packCss(ctexts.join('\0'))}).split("\\x00");\n` : '');
+  const prologue = `'use strict';\nconst {${[...needs.filter(n => !(model && n === 'R')), ...(usesKey ? ['__polKey'] : [])].join(', ')}} = B;\n` + (model ? 'const __R0 = B.R;\n' : '') + (ctexts.length > 1 ? `const wcPackedText = (${packCss(ctexts.join('\0'))}).split("\\x00");\n` : '') + modelCode;
   const src = `window.BWYFGW_POLCH = function (B) {\n${prologue}${cs.map(p => p.src).join('\n')}\nreturn {${exports.join(', ')}};\n};\n`;
   const stub = {file: 'core/policy-lazy.generated.js', src: stubSource({exports, acts, needs, usesKey})};
   return {mainParts: [...mainParts.slice(0, first), stub, ...mainParts.slice(first)], chunk: {src, exports, acts: [...acts].sort(), needs, residual}};

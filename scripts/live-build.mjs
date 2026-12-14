@@ -88,8 +88,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1968KB(v1.159.0, 2026-12-12, 1964KB에서 상향: 사용자 요청 '상담복지개발원 공공데이터 전부 반영' - 자료 31종은 번들 밖 정적 파일로 두고, 상담·복지 탭의 표·시설 목록 화면 코드(policy/kyci.js)만 약 +2.4KB라 올렸고, 올린 뒤 여유는 약 1.7KB).
 // 1969KB(v1.160.0, 2026-12-13, 1968KB에서 상향: 사용자 요청 '청소년 시설 통합·상담 통계 재구조화' - 시설 탭(facility.js)과 통계 탭(kyci.js) 화면 코드가 앞선 시설 목록 코드를 대체하고도 약 +0.2KB 늘고, 같은 날 들어온 머리줄 개편(v1.159.3)이 약 +0.2KB라 여유가 바닥나 상향했고, 올린 뒤 여유는 약 0.8KB. 자료 자체는 번들 밖 정적 파일).
 // 1975KB(v1.161.0, 2026-12-13, 1969KB에서 상향: 사용자 요청 '헤더 빠른 작업·아이콘 인터랙션 개선 및 이름 영역 내 카드 팝오버 교체' - 헤더 아이콘 인터랙션 CSS와 내 카드 팝오버(core/overlays.js·wc.css) 약 +4.5KB로 예산을 넘어 상향했고, 올린 뒤 여유는 약 2.5KB).
-// 정책 동향 묶음(gw-policy-<sha>.js)의 크기 상한. 본 번들 상한과 따로 둔다(v1.167: 156KB로 시작, 200KB). 늘리려면 이유를 적는다.
-export const MAX_POLICY_CHUNK_BYTES = 200 * 1024;
+// 정책 동향 묶음(gw-policy-<sha>.js)의 크기 상한. 본 번들 상한과 따로 둔다(v1.167: 156KB로 시작해 200KB, v1.174: 정책 계산 모듈 약 75KB를 묶음으로 옮겨 260KB). 늘리려면 이유를 적는다.
+export const MAX_POLICY_CHUNK_BYTES = 260 * 1024;
 export const MAX_SHIPPED_BUNDLE_BYTES = 1975 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
@@ -234,6 +234,7 @@ export async function readSources(root = ROOT) {
     // 순수 로직 모듈: briefing.mjs 뒤에 이어 붙여 한 범위(R.*)로 내보낸다. 이름이 겹치지 않도록 home-model은 hm*, chat은 ch* 접두를 쓴다.
     // 모듈끼리는 Node용으로 "import {이름} from './x.mjs'"만 쓸 수 있고, 번들에서는 그 줄을 지운다(R1 6단계).
     briefing: [await read('briefing.mjs'), ...(await Promise.all(EXTRA_MODULES.map(f => read(f).catch(() => ''))))].join('\n'),
+    policyModel: await read('policy-model.mjs').catch(() => ''), // 묶음 분리(assemble 의 chunk 모드)에서 본 번들 briefing 에서 빼고 정책 묶음에 넣는다
   };
 }
 
@@ -467,9 +468,17 @@ export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS) {
 }
 
 /** Assembles the bundle text from sources. Pure: same input, same output. Returns a line map for error reporting. */
-export function assemble({collector, css, parts, template, briefing: briefingSrc, brand}, {chunk: wantChunk = false} = {}) {
+export function assemble({collector, css, parts, template, briefing: briefingSrc, brand, policyModel}, {chunk: wantChunk = false} = {}) {
   if (parts.length < 10) throw new Error('work center parts missing');
   collector = trimIndentLines(stripCommentLines(collector));
+  // v1.174: 묶음 모드에서는 정책 계산 모듈(policy-model.mjs)을 본 번들 briefing 에서 빼 정책 묶음으로 옮긴다. briefing 안에 원문이 정확히 한 번 있을 때만 한다.
+  let model = null;
+  if (wantChunk && policyModel && briefingSrc.split(policyModel).length === 2) {
+    briefingSrc = briefingSrc.split(policyModel).join('');
+    const m0 = trimIndentLines(stripCommentLines(policyModel)).replace(/^import[ \t]*\{[^}\n]*\}[ \t]*from[ \t]*'\.\/[\w-]+\.mjs';[ \t]*$/gm, '');
+    if (/^\s*import\s/m.test(m0)) throw new Error('policy-model.mjs must stay dependency-free to be bundled.');
+    model = {body: m0.replace(/^export\s+(?=(async\s+)?function|const|let|class)/gm, ''), exports: [...m0.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z0-9_]+)/gm)].map(x => x[1])};
+  }
   const trimmedBriefing = trimChangelog(briefingSrc, CHANGELOG_DETAIL, CHANGELOG_SHIP);
   {
     const mk = 'export const CHANGELOG = [\n', a = trimmedBriefing.indexOf(mk), b = a < 0 ? -1 : trimmedBriefing.indexOf('\n];', a);
@@ -479,7 +488,7 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
   parts = parts.map(p => ({...p, src: trimIndentLines(stripCommentLines(p.src))}));
   // v1.167: 정책 동향 조각은 본 번들 밖 묶음(gw-policy-<sha>.js)으로 뺀다(wantChunk 일 때만; 시험·검사는 기본으로 한 덩어리를 본다).
   let policyChunk = null;
-  if (wantChunk) { const plan = planPolicyChunk(parts, template, {packLongStrings, packCss}); if (plan) { parts = plan.mainParts; policyChunk = plan.chunk; } }
+  if (wantChunk) { const plan = planPolicyChunk(parts, template, {packLongStrings, packCss}, model); if (plan) { parts = plan.mainParts; policyChunk = plan.chunk; } }
   const halves = template.split(PARTS_MARK);
   if (halves.length !== 2) throw new Error('work center parts were not assembled (workcenter.browser.js needs exactly one /*@WC_PARTS@*/ marker)');
   const wcCss = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n+/g, '\n').replace(/^[ \t]+/gm, '').replace(/;\s+/g, ';').replace(/\{\s+/g, '{').replace(/\s+\}/g, '}')
@@ -535,7 +544,21 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
   const version = (workcenter.match(/const VERSION = '([^']+)'/) || [])[1] || '';
   // v1.0.0: 브라우저 쪽(R.이름)과 공개 API에서 실제로 부르는 것만 내보낸다. 나머지(노드 보고서·시험 전용)는 압축기가 지운다.
   const outside = collector + runner + workcenter + (policyChunk ? policyChunk.src : ''); // 정책 묶음이 R.이름 으로 부르는 순수 함수도 본 번들의 R 에 있어야 한다
-  const shipped = exported.filter(n => PUBLIC_REPORT_API.has(n) || new RegExp(`\\b(?:R|BWYFGW_REPORT)\\.${n}\\b`).test(outside));
+  if (model) {
+    // 모델이 묶음 안에서 본 번들 R 에서 꺼내 쓰는 이름만 허용한다(그 밖의 자유 변수는 묶음이 실행될 때 ReferenceError 가 되므로 빌드가 멈춘다).
+    const t = parseFragment(model.body), free = t.globals ? [...t.globals.keys()] : [], ok = new Set(['tdMetaCompose', 'Array', 'Boolean', 'Date', 'Error', 'JSON', 'Map', 'Math', 'Number', 'Object', 'Promise', 'RegExp', 'Set', 'String', 'Symbol', 'URL', 'URLSearchParams', 'Intl', 'isFinite', 'isNaN', 'parseFloat', 'parseInt', 'encodeURIComponent', 'decodeURIComponent', 'encodeURI', 'decodeURI', 'undefined', 'NaN', 'Infinity', 'TextEncoder', 'TextDecoder', 'window', 'console']);
+    const extra = free.filter(n => !ok.has(n));
+    if (extra.length) throw new Error(`정책 모델이 묶음 안에서 찾을 수 없는 이름을 씁니다: ${extra.slice(0, 8).join(', ')}`);
+  }
+  const forced = new Set(model ? ['tdMetaCompose'] : []); // 정책 모델이 묶음 안에서 R 에서 꺼내 쓰는 본 번들 함수
+  const shipped = exported.filter(n => PUBLIC_REPORT_API.has(n) || forced.has(n) || new RegExp(`\\b(?:R|BWYFGW_REPORT)\\.${n}\\b`).test(outside));
+  if (model) {
+    // 옮긴 이름을 본 번들이 아직 부르면 번들이 도는 중에 깨진다: R.이름 참조와 briefing 안의 맨 이름 참조를 모두 막는다.
+    const mainText = collector + runner + workcenter, declared = new Set();
+    walkAst(parseFragment(model.body), n => { if (/^Symbol(Defun|Const|Let|Var)$/.test(n.TYPE) && n.scope && n.scope.TYPE === 'Toplevel' || (/^Symbol(Defun|Const|Let|Var)$/.test(n.TYPE) && n.scope && n.scope.parent_scope && n.scope.parent_scope.TYPE === 'Toplevel' && n.scope.name && n.scope.name.name === 'boot')) declared.add(n.name); });
+    const bad = [...model.exports.filter(n => new RegExp(`\\b(?:R|BWYFGW_REPORT)\\.${n}\\b`).test(mainText)), ...[...declared].filter(n => new RegExp(`(?<![\\w$.])${n}(?![\\w$])`).test(briefing))];
+    if (bad.length) { const at = n => { for (const [lab, txt] of [['collector', collector], ['runner', runner], ['workcenter', workcenter], ['briefing', briefing]]) { const i = txt.search(new RegExp(`(?<![\\w$])${n}(?![\\w$])`)); if (i >= 0) return `${lab}: …${txt.slice(Math.max(0, i - 60), i + 40).replace(/\n/g, ' ')}…`; } return ''; }; throw new Error(`정책 묶음으로 옮긴 정책 모델 이름을 본 번들이 아직 씁니다: ${[...new Set(bad)].slice(0, 8).map(n => n + ' ← ' + at(n)).join(' | ')}`); }
+  }
   const segs = [
     {label: 'header', text: `/* BWYF groupware live bundle v${version} — generated by scripts/live-build.mjs */\n`},
     {label: 'collector.browser.js', text: `${collector}\n`},
