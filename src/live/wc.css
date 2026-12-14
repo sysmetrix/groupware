@@ -3208,3 +3208,29 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .acct-btn .i{width:15px;height:15px;color:var(--accent)}
 /* v1.164 홈 오른쪽 레일이 길면 왼쪽 위 칸이 늘어나 빈 공간이 생기던 것: 남는 높이를 둘째 줄(대화 칸)이 받아 대화가 현황 바로 아래에 붙는다. */
 @container (min-width:760px){.wc .hm3-grid:not(.solo){grid-template-rows:auto 1fr auto}}
+/* v1.171 홈 첫 화면: 오늘 현황 바로 아래에 '비서에게 묻기'를 두고, 대화가 비어 있으면 입력줄을 제목 바로 아래로 올린다(추천 칩·안내는 그 아래).
+   구조(DOM)는 그대로이고 .hm3-main·#hmTop 을 display:contents 로 풀어 격자 칸에 직접 놓는다. 좁은 화면(760px 미만)과 solo(오른쪽 열 없음)는 예전 그대로다. */
+@container (min-width:760px){
+.wc .hm3-grid:not(.solo) .hm3-main,.wc .hm3-grid:not(.solo) #hmTop{display:contents}
+.wc .hm3-grid:not(.solo){grid-template-areas:"next rail" "core rail" "chat rail" "sigs rail" "info info";grid-template-rows:auto auto auto 1fr auto}
+.wc .hm3-grid:not(.solo) #hmTop>.hm-next{grid-area:next}
+.wc .hm3-grid:not(.solo) #hmTop>.hm3-core{grid-area:core}
+.wc .hm3-grid:not(.solo) #hmTop>.hm-sigs{grid-area:sigs}
+.wc .hm3-grid:not(.solo)>.hm3-chat{grid-area:chat}
+.wc .hm3-grid:not(.solo)>.hm3-rail{grid-area:rail}
+.wc .hm3-grid:not(.solo) .ch:has(#chLog>.ch-welcome:only-child){display:flex;flex-direction:column}
+.wc .hm3-grid:not(.solo) .ch:has(#chLog>.ch-welcome:only-child) .ch-dock{order:1;display:flex;flex-direction:column}
+.wc .hm3-grid:not(.solo) .ch:has(#chLog>.ch-welcome:only-child) .ch-dock .ch-composer{order:-1}
+.wc .hm3-grid:not(.solo) .ch:has(#chLog>.ch-welcome:only-child) #chLog{order:2}
+}
+@media (max-height:800px){.wc .hm3-row{min-height:46px}.wc .hm3-go{padding-block:8px}}
+@media (max-height:780px){.wc .hm3-row{min-height:42px}}
+@media (max-height:740px){.wc .hm3-row{min-height:40px}}
+/* v1.171 근태 시간 합계 칩(키보드 초점을 받는 항목)을 누르는 영역 24px 이상으로 */
+.wc .wh-n{min-height:24px}
+/* v1.171 중간 폭: 본문 상한 해제가 컨테이너 폭 1400px부터라 1540px 화면(컨테이너 약 1390px)에서 본문이 1280px에 멈춰 오른쪽 13%가 비었다. 1300px부터 같은 규칙을 쓴다. */
+@container (min-width:1300px){
+  .wc main>*{max-width:min(100%,1760px)}
+  .wc .hm,.wc .hm.desk{max-width:min(100%,1840px)}
+  .wc main:has(.pol-modebar)>*{max-width:none}
+}
