@@ -17,23 +17,31 @@
         {t: '마이페이지 > 인증키 발급에서 활용용도를 적고 [인증키 발급요청]을 누릅니다. 바로 나옵니다.', links: [['https://open.assembly.go.kr/portal/openapi/openApiActKeyIssPage.do', '인증키 발급 페이지']]},
         {t: '발급내역의 32자 키를 복사해 아래 칸에 붙여 넣습니다.', links: []},
       ]},
+    {id: 'youth', name: '온통청년', need: '선택', gives: '온통청년 청년정책 가운데 부천시 거주자가 신청할 수 있는 것(부천시·경기도·중앙부처)과 신청 기간. 정책 동향의 \'온통청년\' 탭과 홈 카드에 나옵니다. 확장 프로그램이 최신 판이어야 합니다.', icon: 'spark',
+      steps: [
+        {t: '온통청년에 회원가입·로그인합니다(회원만 신청할 수 있습니다).', links: [['https://www.youthcenter.go.kr/', '온통청년 열기']]},
+        {t: "마이페이지 > OPEN API에서 '청년정책API'를 신청합니다. 사용목적에 기관명(예: 부천여성청소년재단)을 꼭 적어야 합니다. 담당자 심사 뒤 승인되면 신청목록의 [조회하기]에서 인증키를 볼 수 있습니다.", links: [['https://www.youthcenter.go.kr/myPage/openapi', 'OPEN API 신청·조회']]},
+        {t: '인증키(36자)를 복사해 아래 칸에 붙여 넣습니다.', links: []},
+      ]},
   ];
+  const polKeyInput = which => (which === 'assembly' ? '#polKeyAssembly' : which === 'youth' ? '#polKeyYouth' : '#polKeyDataGo');
+  const polKeyName = which => (which === 'assembly' ? '열린국회정보' : which === 'youth' ? '온통청년' : '공공데이터포털');
   const polConn = () => { const p = policyState(); if (!p.conn) p.conn = {edit: '', busy: '', msg: {}}; return p.conn; };
   // 머리줄 단추·설정 화면에 쓰는 한 줄 요약
   function policyConnSummary() {
-    const k = polKeys(), n = (k.dataGo ? 1 : 0) + (k.assembly ? 1 : 0);
-    return n === 2 ? '공공데이터·열린국회 연결됨' : k.dataGo ? '공공데이터 연결됨 · 열린국회 없음' : k.assembly ? '열린국회 연결됨 · 공공데이터 필요' : '연결 안 됨 · 국회 건수만';
+    const k = polKeys(), n = (k.dataGo ? 1 : 0) + (k.assembly ? 1 : 0), y = k.youth ? ' · 온통청년' : '';
+    return (n === 2 ? '공공데이터·열린국회 연결됨' : k.dataGo ? '공공데이터 연결됨 · 열린국회 없음' : k.assembly ? '열린국회 연결됨 · 공공데이터 필요' : '연결 안 됨 · 국회 건수만') + y;
   }
   function polConnButton() {
     const k = polKeys(), st = k.dataGo && k.assembly ? 'ok' : k.dataGo ? 'part' : 'off';
-    return `<button class="btn sm pol-connbtn" data-act="polConnOpen" data-st="${st}" aria-haspopup="dialog" title="${esc(policyConnSummary())}"><span class="pol-dot" aria-hidden="true"></span>데이터 연결<span class="muted">${(k.dataGo ? 1 : 0) + (k.assembly ? 1 : 0)}/2</span></button>`;
+    return `<button class="btn sm pol-connbtn" data-act="polConnOpen" data-st="${st}" aria-haspopup="dialog" title="${esc(policyConnSummary())}"><span class="pol-dot" aria-hidden="true"></span>데이터 연결<span class="muted">${(k.dataGo ? 1 : 0) + (k.assembly ? 1 : 0) + (k.youth ? 1 : 0)}/3</span></button>`;
   }
   function polSourceHtml(src) {
     const k = polKeys(), c = polConn(), key = k[src.id], editing = c.edit === src.id, busy = c.busy === src.id, msg = c.msg[src.id] || '';
     const status = key ? `<span class="pol-st on">연결됨 · 키 ${esc(R.policyKeyMask(key))}</span>` : `<span class="pol-st off">연결 안 됨</span>`;
     const acts = editing ? '' : key ? `<button class="btn sm" data-act="polConnEdit" data-v="${src.id}">키 바꾸기</button><button class="btn sm ghost danger" data-act="polKeyClear" data-v="${src.id}" aria-label="${esc(src.name)} 키 빼기">빼기</button>` : `<button class="btn sm primary" data-act="polConnEdit" data-v="${src.id}">${ic('plus')}키 넣기</button>`;
     const steps = editing && !key ? `<ol class="pol-steps" aria-label="${esc(src.name)} 키 받는 방법">${src.steps.map(st => `<li><div class="pol-step-b"><span>${esc(st.t)}</span>${st.links.length ? `<div class="pol-step-links">${st.links.map(([href, label]) => `<a class="pol-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}${ic('ext')}</a>`).join('')}</div>` : ''}</div></li>`).join('')}</ol>` : '';
-    const input = editing ? `<div class="pol-src-in">${steps}<div class="pol-src-row"><input id="${src.id === 'assembly' ? 'polKeyAssembly' : 'polKeyDataGo'}" class="inp grow" type="password" autocomplete="off" spellcheck="false" placeholder="${src.id === 'assembly' ? '32자 인증키 붙여넣기' : '일반 인증키(Decoding) 붙여넣기'}" aria-label="${esc(src.name)} 인증키" ${busy ? 'disabled' : ''}><button class="btn sm primary" data-act="polKeySave" data-v="${src.id}" ${busy ? 'disabled' : ''}>${busy ? '<span class="spin"></span> 시험 중' : '연결 시험'}</button><button class="btn sm ghost" data-act="polConnCancel" ${busy ? 'disabled' : ''}>취소</button></div></div>` : '';
+    const input = editing ? `<div class="pol-src-in">${steps}<div class="pol-src-row"><input id="${polKeyInput(src.id).slice(1)}" class="inp grow" type="password" autocomplete="off" spellcheck="false" placeholder="${src.id === 'assembly' ? '32자 인증키 붙여넣기' : src.id === 'youth' ? '온통청년 인증키(36자) 붙여넣기' : '일반 인증키(Decoding) 붙여넣기'}" aria-label="${esc(src.name)} 인증키" ${busy ? 'disabled' : ''}><button class="btn sm primary" data-act="polKeySave" data-v="${src.id}" ${busy ? 'disabled' : ''}>${busy ? '<span class="spin"></span> 시험 중' : '연결 시험'}</button><button class="btn sm ghost" data-act="polConnCancel" ${busy ? 'disabled' : ''}>취소</button></div></div>` : '';
     return `<li class="pol-src${key ? ' on' : ''}${editing ? ' editing' : ''}"><div class="pol-src-ic" aria-hidden="true">${ic(src.icon)}</div><div class="pol-src-b"><div class="pol-src-t"><b>${esc(src.name)}</b><span class="bdg ${src.need === '필수' ? 'check' : 'info'}">${esc(src.need)}</span>${status}</div><p class="pol-src-d">${esc(src.gives)}</p>${input}${msg ? `<p class="pol-src-msg" role="alert">${esc(msg)}</p>` : ''}</div><div class="pol-src-a">${acts}</div></li>`;
   }
   function polConnHtml() {
@@ -54,7 +62,7 @@
     c.edit = edit && POL_SOURCES.some(x => x.id === edit) ? edit : ''; c.busy = ''; c.msg = {};
     S.paletteOpen = true;
     $('#overlay').innerHTML = polConnHtml();
-    if (c.edit) setTimeout(() => { const i = $(c.edit === 'assembly' ? '#polKeyAssembly' : '#polKeyDataGo'); if (i) i.focus(); }, 0);
+    if (c.edit) setTimeout(() => { const i = $(polKeyInput(c.edit)); if (i) i.focus(); }, 0);
   }
   // 창이 열려 있을 때만 다시 그린다(입력 중인 키는 지키지 않는다: 저장 성공·취소 뒤에만 부름).
   function polConnRender(focus = '') {
@@ -64,24 +72,25 @@
   }
   // 인증키 넣고 시험: 시험이 실패하면 저장하지 않고 그 줄에 이유를 보인다.
   async function policyKeySave(which) {
-    const c = polConn(), el = $(which === 'assembly' ? '#polKeyAssembly' : '#polKeyDataGo'), key = R.policyKeyClean(el && el.value);
-    if (!key) { c.msg[which] = '인증키 모양이 아닙니다. 앞뒤 공백 없이 다시 붙여 넣어 주세요.'; polConnRender(which === 'assembly' ? '#polKeyAssembly' : '#polKeyDataGo'); return; }
+    const c = polConn(), el = $(polKeyInput(which)), key = R.policyKeyClean(el && el.value);
+    if (!key) { c.msg[which] = '인증키 모양이 아닙니다. 앞뒤 공백 없이 다시 붙여 넣어 주세요.'; polConnRender(polKeyInput(which)); return; }
     c.busy = which; c.msg[which] = '';
     // 시험하는 동안 입력칸만 잠근다(창을 다시 그리면 붙여 넣은 키가 지워지므로 그리지 않는다)
     for (const b of [el, ...root.querySelectorAll(`#polConnBox [data-v="${which}"], #polConnBox [data-act="polConnCancel"]`)]) if (b) b.disabled = true;
     const sb = root.querySelector(`#polConnBox [data-act="polKeySave"][data-v="${which}"]`); if (sb) sb.innerHTML = '<span class="spin"></span> 시험 중';
     // 열린국회는 키가 없거나 틀려도 시험용 5건을 줄 수 있어, 5건보다 많이 오는지로 확인한다.
-    const r = which === 'assembly' ? await polBillsWord('청소년', key).then(x => (x.ok && (x.rows.length > 5 || x.total <= 5)) ? x : {ok: false, msg: x.msg || '인증키가 맞지 않습니다.'}) : await polLawWord('law', '청소년', key, 1);
+    // 온통청년은 인증키를 검사하지 않고 아무 값에도 답한다(2026-12-14 실측). 그래서 시험은 확장이 온통청년에서 자료를 받아 오는지만 본다.
+    const r = which === 'assembly' ? await polBillsWord('청소년', key).then(x => (x.ok && (x.rows.length > 5 || x.total <= 5)) ? x : {ok: false, msg: x.msg || '인증키가 맞지 않습니다.'}) : which === 'youth' ? await polYouthAll(key, true) : await polLawWord('law', '청소년', key, 1);
     c.busy = '';
-    if (!r.ok) { c.msg[which] = '저장하지 않았습니다: ' + (r.msg || '시험 호출이 실패했습니다.') + (which === 'dataGo' ? ' 활용신청 직후라면 몇 분 뒤 다시 해 보세요.' : ''); polConnRender(which === 'assembly' ? '#polKeyAssembly' : '#polKeyDataGo'); return; }
+    if (!r.ok) { c.msg[which] = '저장하지 않았습니다: ' + (r.msg || '시험 호출이 실패했습니다.') + (which === 'dataGo' ? ' 활용신청 직후라면 몇 분 뒤 다시 해 보세요.' : ''); polConnRender(polKeyInput(which)); return; }
     if (!(typeof policyLocalChange === 'function' && policyLocalChange({[which]: key}))) { c.msg[which] = '이 브라우저의 저장 공간이 모자라 저장하지 못했습니다.'; polConnRender(); return; }
     c.edit = ''; c.msg = {};
-    toast(`${which === 'assembly' ? '열린국회정보' : '공공데이터포털'} 키를 연결했습니다. 다른 PC의 GW 비서에도 맞춥니다.`);
+    toast(`${polKeyName(which)} 키를 연결했습니다. 다른 PC의 GW 비서에도 맞춥니다.`);
     polConnRender();
     policyLoad(true);
   }
   function policyKeyClear(which) {
-    if (!confirm(`${which === 'assembly' ? '열린국회정보' : '공공데이터포털'} 키를 뺄까요? 다른 PC의 GW 비서에서도 빠집니다.`)) return;
+    if (!confirm(`${polKeyName(which)} 키를 뺄까요? 다른 PC의 GW 비서에서도 빠집니다.`)) return;
     if (typeof policyLocalChange === 'function') policyLocalChange({[which]: ''});
     toast('키를 뺐습니다. 다른 PC에서도 빠집니다.');
     polConnRender();

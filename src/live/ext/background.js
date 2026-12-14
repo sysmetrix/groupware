@@ -313,6 +313,51 @@ function handleNewsPort(port) {
   });
 }
 
+// v1.171 온통청년 청년정책 읽기: 온통청년 API 는 그룹웨어 화면에서 직접 부르면 CORS 로 막혀(403) 확장이 대신 받는다. 이 API 는 목록 거르기(plcyNm·zipCd 등)를 받지 않고
+// 한 번에 최대 1000건씩 전체 약 4000건을 주므로, 확장이 넉 장(최대 6쪽)을 받아 '부천시 거주자가 신청할 수 있는 것'(zipCd 에 부천 코드)만 필요한 칸만 남겨 돌려준다.
+// 안전: 인증키 모양(영문·숫자·-)만 받고 주소는 여기서 고정으로 만든다. 읽기(GET)만, 쿠키 없이(credentials omit). 키는 응답·오류 글에 넣지 않는다.
+const YOUTH_KEY_RE = /^[0-9A-Za-z-]{20,64}$/;
+const YOUTH_BASE = 'https://www.youthcenter.go.kr/go/ythip/getPlcy';
+const YOUTH_PAGE = 1000, YOUTH_MAX_PAGES = 6, YOUTH_MAX_CHARS = 6000000;
+const YOUTH_BUCHEON = /4119[0246]/;
+const yClip = (v, n) => String(v === null || v === undefined ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+function youthSlim(r) {
+  return {id: yClip(r.plcyNo, 30), name: yClip(r.plcyNm, 100), kw: yClip(r.plcyKywdNm, 80), sum: yClip(r.plcyExplnCn, 160), cat: yClip(r.lclsfNm, 20), cat2: yClip(r.mclsfNm, 20),
+    org: yClip(r.sprvsnInstCdNm, 50), op: yClip(r.operInstCdNm, 50), grp: yClip(r.pvsnInstGroupCd, 10), apl: yClip(r.aplyYmd, 40), seApl: yClip(r.aplyPrdSeCd, 10),
+    minAge: yClip(r.sprtTrgtMinAge, 4), maxAge: yClip(r.sprtTrgtMaxAge, 4), mod: yClip(r.lastMdfcnDt, 10), reg: yClip(r.frstRegDt, 10)};
+}
+async function youthRead(key, test) {
+  if (typeof key !== 'string' || !YOUTH_KEY_RE.test(key)) return {ok: false, error: 'bad-key'};
+  const size = test ? 1 : YOUTH_PAGE, rows = [];
+  let total = 0;
+  for (let page = 1; page <= (test ? 1 : YOUTH_MAX_PAGES); page++) {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 25000) : 0;
+    try {
+      const r = await fetch(YOUTH_BASE + '?apiKeyNm=' + key + '&pageNum=' + page + '&pageSize=' + size + '&rtnType=json', {credentials: 'omit', redirect: 'follow', signal: ctl ? ctl.signal : undefined});
+      if (!r.ok) return {ok: false, error: 'http-' + r.status};
+      const text = await r.text();
+      if (text.length > YOUTH_MAX_CHARS) return {ok: false, error: 'too-big'};
+      let j; try { j = JSON.parse(text); } catch (e) { return {ok: false, error: 'bad-json'}; }
+      if (!j || Number(j.resultCode) !== 200 || !j.result || !Array.isArray(j.result.youthPolicyList)) return {ok: false, error: 'api-' + yClip(j && j.resultCode, 6)};
+      total = Number(j.result.pagging && j.result.pagging.totCount) || total;
+      const list = j.result.youthPolicyList;
+      for (const x of list) if (x && YOUTH_BUCHEON.test(String(x.zipCd || ''))) rows.push(youthSlim(x));
+      if (test || list.length < size) break;
+    } catch (e) { return {ok: false, error: e && e.name === 'AbortError' ? 'timeout' : 'failed'}; }
+    finally { if (timer) clearTimeout(timer); }
+  }
+  return {ok: true, total, rows};
+}
+function handleYouthPort(port) {
+  let gone = false;
+  port.onDisconnect.addListener(() => { gone = true; });
+  port.onMessage.addListener(async msg => {
+    const res = await youthRead(msg && msg.key, !!(msg && msg.test));
+    if (!gone) { try { port.postMessage(Object.assign({type: 'result'}, res)); } catch (e) { /* ignore */ } }
+  });
+}
+
 async function handleAiPort(port) {
   let gone = false;
   let activeCtl = null;
@@ -508,6 +553,7 @@ chrome.runtime.onConnect.addListener(port => {
   if (port.name === 'ai-proxy') { aiOpen++; port.onDisconnect.addListener(() => { aiOpen = Math.max(0, aiOpen - 1); }); handleAiPort(port); return; }
   if (port.name === 'gcal-list') { handleCalListPort(port); return; }
   if (port.name === 'news-read') { handleNewsPort(port); return; }
+  if (port.name === 'youth-read') { handleYouthPort(port); return; }
   if (port.name !== 'gcal-read') { try { port.disconnect(); } catch (e) { /* ignore */ } return; }
   let gone = false;
   port.onDisconnect.addListener(() => { gone = true; });
