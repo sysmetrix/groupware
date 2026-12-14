@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {policyTabsFor, policyTabOk, policyTabFit, policyFieldFor, POLICY_FIELD, POLICY_LINKS, POLICY_LIVE, policyFieldParse, policyFieldView, policyStatUrl, policyTopicAll} from '../src/live/policy-model.mjs';
 
-const COMMON = ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'petition', 'report', 'gov', 'benefit'];
+const COMMON = ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'petition', 'report', 'gov', 'benefit', 'ythp'];
 
 test('청소년 전용 탭(시설·인증·실태조사 통계)은 청소년에서만, 조사 문항은 청소년·청년·아동에서만 보인다', () => {
   const ids = t => policyTabsFor(t);

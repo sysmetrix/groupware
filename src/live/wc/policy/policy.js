@@ -271,7 +271,7 @@
     return {fail: !good.length, msg: bad ? bad.msg : '', rows: good.flatMap(x => x.rows)};
   }
   // v1.171 온통청년 청년정책: 그룹웨어 화면에서는 CORS 로 막혀 확장(GW 비서 도우미)이 대신 받아 부천 거주자용만 돌려준다. 확장이 예전 판이면(data-bwyfgw-youth 표시 없음) 받지 않고 안내한다.
-  const polYouthExtOk = () => document.documentElement.getAttribute('data-bwyfgw-youth') === '1';
+  const polYouthExtOk = () => window.document.documentElement.getAttribute('data-bwyfgw-youth') === '1';
   function polYouthExt(key, test, ms = 60000) {
     return new Promise(resolve => {
       const id = 'yt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -285,7 +285,7 @@
       };
       window.addEventListener('message', on);
       timer = setTimeout(() => done({ok: false, error: 'timeout'}), ms);
-      window.postMessage({bwyfgw: 'youth-read', id, key, test: !!test}, location.origin);
+      window.postMessage({bwyfgw: 'youth-read', id, key, test: !!test}, window.location.origin);
     });
   }
   async function polYouthAll(key, test = false) {
