@@ -147,4 +147,29 @@ export function setupSkillUI(doc) {
     } catch { status.textContent = '파일을 읽지 못했습니다. 설치·실행하지 않았습니다.'; }
   });
 }
-if (typeof document !== 'undefined' && typeof chrome !== 'undefined' && globalThis.location?.protocol === 'chrome-extension:') { setupUI(document, chrome); setupSkillUI(document); }
+// v1.178 설정 > 외부 연결에서 넘어온 주소(#allow=호스트 / #mcp=주소)를 이 창에서 사용자가 직접 허용·시험하게 한다.
+// 접근 권한은 이 창의 단추를 누를 때만 요청한다(주소 이동만으로는 요청하지 않음).
+export function setupAllow(doc, extension, hash) {
+  const h = String(hash || '').replace(/^#/, ''), eq = h.indexOf('=');
+  if (eq < 1) return;
+  const kind = h.slice(0, eq);
+  let val = ''; try { val = decodeURIComponent(h.slice(eq + 1)); } catch { return; }
+  if (kind === 'mcp') {
+    try { validateEndpoint(val); } catch { return; }
+    const input = doc.getElementById('endpoint'); if (input) input.value = val;
+    return;
+  }
+  if (kind !== 'allow') return;
+  if (!/^[A-Za-z0-9.-]{3,253}$/.test(val)) return;
+  let endpoint; try { endpoint = validateEndpoint('https://' + val + '/'); } catch { return; }
+  const box = doc.getElementById('allow-box'), text = doc.getElementById('allow-text'), btn = doc.getElementById('allow-btn'), status = doc.getElementById('allow-status');
+  if (!box || !text || !btn || !status) return;
+  box.hidden = false;
+  text.textContent = 'GW 비서가 ' + new URL(endpoint.url).hostname + ' 에서 자료를 읽도록 허용할까요? 허용하면 이 호스트에 대해서만 읽기(GET) 요청을 보냅니다. 철회는 아래 MCP 칸의 권한 해제 또는 Chrome 확장 프로그램 설정에서 할 수 있습니다.';
+  btn.addEventListener('click', () => {
+    let p;
+    try { p = extension.permissions.request({origins: [endpoint.permission]}); } catch { status.textContent = '권한을 요청하지 못했습니다.'; return; }
+    Promise.resolve(p).then(g => { status.textContent = g ? '허용했습니다. GW 비서 설정 화면에서 연결 시험을 눌러 주세요.' : '허용하지 않았습니다.'; }).catch(() => { status.textContent = '권한을 요청하지 못했습니다.'; });
+  });
+}
+if (typeof document !== 'undefined' && typeof chrome !== 'undefined' && globalThis.location?.protocol === 'chrome-extension:') { setupUI(document, chrome); setupSkillUI(document); setupAllow(document, chrome, globalThis.location.hash); }

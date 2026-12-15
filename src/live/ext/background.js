@@ -358,6 +358,162 @@ function handleYouthPort(port) {
   });
 }
 
+// v1.178 외부 데이터 연결(API 읽기·MCP 주소 목록): 설정 > 외부 연결에서 사용자가 등록한 공개 HTTPS 주소를 확장이 대신 읽어 준다.
+// 안전: 읽기(GET)만, 쿠키 없이(credentials omit), 리디렉션 거부, 응답 크기·시간 제한. 인증 키는 이 확장 저장소에만 두고 화면에는 '저장됨'만 돌려주며,
+// 응답·오류 글에 키가 들어 있으면 가린다. 접속 권한(호스트)은 확장 설정 창(agent-hub)에서 사용자가 직접 허용한 곳만 쓴다. MCP 는 목록 보관만 하고 도구를 실행하지 않는다.
+const XC_MAX = 10, XC_FETCH_BYTES = 300000, XC_FETCH_MS = 15000;
+const XC_NAME_RE = /^[A-Za-z0-9_.-]{1,40}$/, XC_HDR_RE = /^[A-Za-z0-9-]{1,40}$/, XC_HDR_OK = /^(authorization|x-api-key|api-key|apikey|x-[a-z0-9-]*(key|token|auth)[a-z0-9-]*)$/i;
+const xcKey = owner => 'extConn:' + owner;
+const xcClip = (v, n) => String(v === null || v === undefined ? '' : v).slice(0, n);
+function xcCheckUrl(input) {
+  if (typeof input !== 'string' || input.length > 300 || input !== input.trim() || /[\x00-\x20\x7f]/.test(input) || !/^https:\/\/[^/?#@]+(?:[/?#]|$)/i.test(input)) return null;
+  let u; try { u = new URL(input); } catch (e) { return null; }
+  const host = u.hostname.toLowerCase();
+  if (u.protocol !== 'https:' || u.username || u.password || u.hash || u.search || input.includes('#') || input.includes('?') || host.startsWith('[') || /^(?:\d+\.)*\d+$/.test(host) ||
+    host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.') || !host.includes('.') || host.endsWith('.local') || host.endsWith('.internal') || host === 'gw.bwyf.or.kr' || u.port !== '' ||
+    /(^|\.)(nip\.io|sslip\.io|xip\.io|localtest\.me|lan|home\.arpa|corp|intranet|private|home)$/.test(host)) return null;
+  return {url: u.href, host, perm: 'https://' + host + '/*'};
+}
+function xcClean(c, old) {
+  if (!c || typeof c !== 'object') return {error: 'bad-input'};
+  const kind = c.kind === 'mcp' ? 'mcp' : c.kind === 'api' ? 'api' : '';
+  const name = xcClip(c.name, 30).trim(), chk = xcCheckUrl(typeof c.url === 'string' ? c.url.trim() : '');
+  if (!kind || !name || !chk) return {error: 'bad-input'};
+  const out = {id: old ? old.id : Math.random().toString(36).slice(2, 10), kind, name, url: chk.url, authIn: 'none', authName: '', key: '', params: [], askParams: []};
+  if (kind === 'api') {
+    out.authIn = c.authIn === 'query' ? 'query' : c.authIn === 'header' ? 'header' : 'none';
+    if (out.authIn !== 'none') {
+      out.authName = xcClip(c.authName, 40).trim();
+      if (out.authIn === 'query' ? !XC_NAME_RE.test(out.authName) : (!XC_HDR_RE.test(out.authName) || !XC_HDR_OK.test(out.authName))) return {error: 'bad-auth'};
+      const given = typeof c.key === 'string' ? c.key.trim() : '';
+      if (c.keyClear === true) out.key = '';
+      else if (given) { if (!/^[\x20-\x7e]{8,300}$/.test(given)) return {error: 'bad-key'}; out.key = given; }
+      else out.key = old && old.authIn === out.authIn && old.authName === out.authName && old.url && xcCheckUrl(old.url) && xcCheckUrl(old.url).host === chk.host ? old.key : '';
+      if (!out.key) return {error: 'need-key'};
+    }
+    const seen = new Set(out.authIn === 'query' ? [out.authName.toLowerCase()] : []);
+    for (const p of Array.isArray(c.params) ? c.params.slice(0, 8) : []) {
+      const k = xcClip(p && p.k, 40).trim(), v = xcClip(p && p.v, 120);
+      if (!k) continue;
+      if (!XC_NAME_RE.test(k) || /[\x00-\x1f\x7f]/.test(v) || seen.has(k.toLowerCase())) return {error: 'bad-params'};
+      seen.add(k.toLowerCase()); out.params.push({k, v});
+    }
+    for (const k0 of Array.isArray(c.askParams) ? c.askParams.slice(0, 6) : []) {
+      const k = xcClip(k0, 40).trim();
+      if (!k) continue;
+      if (!XC_NAME_RE.test(k) || seen.has(k.toLowerCase())) return {error: 'bad-params'};
+      seen.add(k.toLowerCase()); out.askParams.push(k);
+    }
+  }
+  return {conn: out, perm: chk.perm};
+}
+async function xcLoad(owner) { const ls = localStore(); if (!ls) return null; const r = await ls.get(xcKey(owner)); const v = r && r[xcKey(owner)]; return Array.isArray(v) ? v : []; }
+async function xcHasPerm(url) {
+  try { const chk = xcCheckUrl(url); if (!chk || !chrome.permissions || typeof chrome.permissions.contains !== 'function') return false; return !!(await chrome.permissions.contains({origins: [chk.perm]})); } catch (e) { return false; }
+}
+async function xcPub(c) {
+  const chk = xcCheckUrl(c.url);
+  return {id: c.id, kind: c.kind, name: c.name, url: c.url, host: chk ? chk.host : '', authIn: c.authIn, authName: c.authName, hasKey: !!c.key, params: c.params, askParams: c.askParams, perm: await xcHasPerm(c.url)};
+}
+function xcRedact(text, c) {
+  let t = String(text);
+  if (c && c.key) { const forms = new Set([c.key, encodeURIComponent(c.key)]); const sp = c.key.indexOf(' '); if (sp > 0 && c.key.length - sp - 1 >= 6) forms.add(c.key.slice(sp + 1)); try { forms.add(decodeURIComponent(c.key)); } catch (e) { /* ignore */ } for (const f of forms) if (f) t = t.split(f).join('●●●●'); }
+  return t;
+}
+function xcBuild(c, values) {
+  const q = [];
+  for (const p of c.params) q.push(encodeURIComponent(p.k) + '=' + encodeURIComponent(p.v));
+  for (const k of c.askParams) {
+    const v = values && typeof values[k] === 'string' ? values[k].trim() : '';
+    if (!v) continue;
+    if (v.length > 200 || /[\x00-\x1f\x7f]/.test(v)) return null;
+    q.push(encodeURIComponent(k) + '=' + encodeURIComponent(v));
+  }
+  const headers = {Accept: 'application/json, application/xml;q=0.9, text/*;q=0.8'};
+  if (c.authIn === 'query') q.push(encodeURIComponent(c.authName) + '=' + (/%[0-9A-Fa-f]{2}/.test(c.key) && /^[A-Za-z0-9._~%+\/=-]+$/.test(c.key) ? c.key : encodeURIComponent(c.key)));
+  if (c.authIn === 'header') headers[c.authName] = c.key;
+  return {url: c.url + (q.length ? '?' + q.join('&') : ''), headers};
+}
+async function xcReadCapped(r) {
+  const len = r.headers && typeof r.headers.get === 'function' ? r.headers.get('content-length') : null;
+  if (len && /^\d+$/.test(len) && Number(len) > XC_FETCH_BYTES * 4) return {tooBig: true};
+  if (r.body && typeof r.body.getReader === 'function') {
+    const reader = r.body.getReader(), dec = new TextDecoder('utf-8'); let total = 0, text = '', cut = false;
+    try { while (true) { const {done, value} = await reader.read(); if (done) break; total += value.byteLength; text += dec.decode(value, {stream: true}); if (total > XC_FETCH_BYTES) { cut = true; break; } } } finally { try { await reader.cancel(); } catch (e) { /* ignore */ } }
+    return {text: text + dec.decode(), bytes: total, cut};
+  }
+  const t = await r.text();
+  return {text: t.slice(0, XC_FETCH_BYTES), bytes: t.length, cut: t.length > XC_FETCH_BYTES};
+}
+async function xcFetch(c, values, maxText) {
+  if (!(await xcHasPerm(c.url))) return {ok: false, error: 'no-permission'};
+  const b = xcBuild(c, values);
+  if (!b) return {ok: false, error: 'bad-param'};
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null, timer = ctl ? setTimeout(() => ctl.abort(), XC_FETCH_MS) : 0;
+  try {
+    const r = await fetch(b.url, {method: 'GET', headers: b.headers, credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctl ? ctl.signal : undefined});
+    if (!r.ok) return {ok: false, error: 'http-' + r.status, status: r.status};
+    const ctype = String((r.headers && typeof r.headers.get === 'function' && r.headers.get('content-type')) || '').toLowerCase();
+    if (/html/.test(ctype) || (ctype && !/json|xml|text\/(plain|csv)|csv/.test(ctype))) return {ok: false, error: 'bad-type'};
+    const body = await xcReadCapped(r);
+    if (body.tooBig) return {ok: false, error: 'too-big'};
+    const text = xcRedact(body.text, c), kind = /json/.test(ctype) ? 'json' : /xml/.test(ctype) ? 'xml' : 'text';
+    return {ok: true, status: r.status, kind, bytes: body.bytes, text: text.slice(0, maxText), truncated: body.cut || text.length > maxText};
+  } catch (e) { return {ok: false, error: e && e.name === 'AbortError' ? 'timeout' : 'failed'}; }
+  finally { if (timer) clearTimeout(timer); }
+}
+async function xcOp(m) {
+  const owner = cleanOwner(m.owner);
+  if (!owner) return {ok: false, error: 'no-owner'};
+  try {
+    const list = await xcLoad(owner);
+    if (!list) return {ok: false, error: 'no-storage'};
+    const pubAll = async () => ({ok: true, list: await Promise.all(list.map(xcPub))});
+    if (m.op === 'list') return pubAll();
+    if (m.op === 'save') {
+      const old = typeof m.conn === 'object' && m.conn && typeof m.conn.id === 'string' ? list.find(x => x.id === m.conn.id) : null;
+      if (m.conn && m.conn.id && !old) return {ok: false, error: 'not-found'};
+      const r = xcClean(m.conn, old);
+      if (r.error) return {ok: false, error: r.error};
+      if (list.some(x => x.id !== r.conn.id && x.name.toLowerCase() === r.conn.name.toLowerCase())) return {ok: false, error: 'dup-name'};
+      if (!old && list.length >= XC_MAX) return {ok: false, error: 'too-many'};
+      if (old) list[list.indexOf(old)] = r.conn; else list.push(r.conn);
+      await localStore().set({[xcKey(owner)]: list});
+      return Object.assign(await pubAll(), {savedId: r.conn.id});
+    }
+    const c = typeof m.id === 'string' ? list.find(x => x.id === m.id) : null;
+    if (!c) return {ok: false, error: 'not-found'};
+    if (m.op === 'remove') { await localStore().set({[xcKey(owner)]: list.filter(x => x !== c)}); list.splice(list.indexOf(c), 1); return pubAll(); }
+    if (m.op === 'test') {
+      if (c.kind !== 'api') return {ok: false, error: 'use-hub'};
+      const r = await xcFetch(c, {}, 400);
+      return r.ok ? {ok: true, status: r.status, kind: r.kind, bytes: r.bytes, preview: r.text} : r;
+    }
+    if (m.op === 'call') {
+      if (c.kind !== 'api') return {ok: false, error: 'not-api'};
+      return xcFetch(c, m.values && typeof m.values === 'object' ? m.values : {}, 20000);
+    }
+    if (m.op === 'openHub') {
+      const chk = xcCheckUrl(c.url);
+      if (!chk || !chrome.tabs || typeof chrome.tabs.create !== 'function' || !chrome.runtime || typeof chrome.runtime.getURL !== 'function') return {ok: false, error: 'no-tabs'};
+      await chrome.tabs.create({url: chrome.runtime.getURL('agent-hub.html') + (c.kind === 'mcp' ? '#mcp=' + encodeURIComponent(c.url) : '#allow=' + encodeURIComponent(chk.host))});
+      return {ok: true};
+    }
+    return {ok: false, error: 'bad-op'};
+  } catch (e) { return {ok: false, error: 'failed'}; }
+}
+let xcChain = Promise.resolve();
+function handleExtConnPort(port) {
+  let gone = false;
+  port.onDisconnect.addListener(() => { gone = true; });
+  port.onMessage.addListener(async msg => {
+    const m = msg && typeof msg === 'object' ? msg : {};
+    const run = () => xcOp(m);
+    const res = m.op === 'save' || m.op === 'remove' ? await (xcChain = xcChain.then(run, run)) : await run();
+    if (!gone) { try { port.postMessage(Object.assign({type: 'result'}, res)); } catch (e) { /* ignore */ } }
+  });
+}
+
 async function handleAiPort(port) {
   let gone = false;
   let activeCtl = null;
@@ -554,6 +710,7 @@ chrome.runtime.onConnect.addListener(port => {
   if (port.name === 'gcal-list') { handleCalListPort(port); return; }
   if (port.name === 'news-read') { handleNewsPort(port); return; }
   if (port.name === 'youth-read') { handleYouthPort(port); return; }
+  if (port.name === 'ext-conn') { handleExtConnPort(port); return; }
   if (port.name !== 'gcal-read') { try { port.disconnect(); } catch (e) { /* ignore */ } return; }
   let gone = false;
   port.onDisconnect.addListener(() => { gone = true; });

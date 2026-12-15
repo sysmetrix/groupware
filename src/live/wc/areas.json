@@ -302,6 +302,10 @@
         "autoTimer",
         "briefFrame",
         "briefHtml",
+        "extConnCall",
+        "extConnList",
+        "extConnLoad",
+        "extConnSection",
         "renderBriefFrame",
         "reportCollectedAt",
         "saveBudgetRows",
@@ -312,7 +316,8 @@
         "settingsRailPaint",
         "urgentWordAdd",
         "vReport",
-        "vSettings"
+        "vSettings",
+        "xcErrText"
       ]
     },
     "policy": {
