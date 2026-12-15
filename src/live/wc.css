@@ -1778,8 +1778,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .att-choice input:focus-visible+span{outline:2px solid var(--accent);outline-offset:3px}
 .wc .att-choice input[type=radio]:checked+span::before{content:'✓';margin-right:7px;font-weight:800}
 .wc .att-choice input[type=checkbox]+span::before{content:'+';display:inline-grid;place-items:center;width:17px;height:17px;margin-right:7px;border:1px solid var(--line2);border-radius:8px;font-size:13px;line-height:1}.wc .att-choice input[type=checkbox]:checked+span::before{content:'✓';border-color:var(--pri);background:var(--pri);color:var(--pri-fg)}
-.wc .att-choice-primary .att-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.wc .att-choice-primary .att-choice span{width:100%;min-height:46px}
-@media(max-width:520px){.wc .att-choice-primary .att-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.wc .att-choice span{padding:8px 11px}}
+.wc .att-choice-primary .att-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.wc .att-choice-primary .att-choice span{width:100%;min-height:46px}
+@media(max-width:520px){.wc .att-choice-primary .att-choices{grid-template-columns:repeat(4,minmax(0,1fr))}.wc .att-choice span{padding:8px 11px}}
 
 /* 설정 화면(v1.41.0): 제목·설명은 왼쪽, 조작은 오른쪽. 켜고 끄는 항목은 스위치. */
 .wc .set-words{display:flex;flex-wrap:wrap;gap:6px}
@@ -2006,8 +2006,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .att-dlg .att-choice-label,.wc .att-sec-lbl,.wc .att-field-lbl,.wc .pl-lbl{font-size:12px;font-weight:700;color:var(--muted)}
 .wc .att-dlg .att-choice-label{margin-bottom:6px}.wc .att-seg .att-choice-label{display:none}
 .wc .att-seg .att-choices,.wc .pl-seg{display:grid;gap:4px;padding:4px;background:var(--bg-subtle);border:1px solid var(--line);border-radius:12px}
-.wc .att-seg .att-choices{grid-template-columns:repeat(3,minmax(0,1fr))}.wc .pl-seg{grid-template-columns:repeat(2,minmax(0,1fr))}
-.wc .att-seg .att-choice span,.wc .pl-seg-btn{width:100%;min-height:36px;padding:6px 10px;border:1px solid transparent;border-radius:8px;background:transparent;font-size:13px;font-weight:600;color:var(--fg-secondary);cursor:pointer}
+.wc .att-seg .att-choices{grid-template-columns:repeat(4,minmax(0,1fr))}.wc .pl-seg{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wc .att-seg .att-choice span,.wc .pl-seg-btn{width:100%;min-height:36px;padding:6px 4px;white-space:nowrap;text-align:center;border:1px solid transparent;border-radius:8px;background:transparent;font-size:13px;font-weight:600;color:var(--fg-secondary);cursor:pointer}
 .wc .att-seg .att-choice:hover span,.wc .pl-seg-btn:hover{background:var(--soft);color:var(--fg)}
 .wc .att-seg .att-choice input:checked+span,.wc .pl-seg-btn.on{background:var(--card);border-color:var(--line2);color:var(--accent-text);box-shadow:0 1px 3px rgba(0,0,0,.08);font-weight:700}
 .wc .att-seg .att-choice input[type=radio]:checked+span::before{display:none}
