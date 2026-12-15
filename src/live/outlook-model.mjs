@@ -165,9 +165,9 @@ export function outlookAgo(at, now = Date.now()) {
 // 입력은 화면이 모은 값뿐이다(keys: 키 있음 여부, cache/err: 정책 동향 묶음별 결과, wx·news: 날씨·뉴스 마지막 결과, pub: 게시 파일 확인 결과, ext: 확장 기능 여부).
 // 상태: ok 연결됨 · warn 일부 문제/일부 연결 안 됨 · err 받지 못함 · off 연결 안 됨 · idle 아직 받기 전 · demo 둘러보기 예시. 키가 있다는 것은 저장 때 시험 호출이 성공했다는 뜻이다.
 // (정책 동향 묶음은 본 번들이 직접 못 쓰므로 순수 함수를 본 번들 모듈인 여기에 둔다.)
-const OLPUB_ORGS = [['assembly', '국회·열린국회정보', 'assembly'], ['moleg', '법제처', 'dataGo'], ['korea', '정책브리핑', 'dataGo'], ['welfare', '복지로·정부24', 'dataGo'], ['mois', '행정안전부', 'dataGo'],
-  ['mogef', '성평등가족부', 'dataGo'], ['kyci', '한국청소년활동진흥원', 'kyci'], ['kywa', '한국청소년상담복지개발원', 'kywa'], ['nypi', '한국청소년정책연구원', 'nypi'], ['other', '분야별 공공기관', 'dataGo'],
-  ['youthcenter', '온통청년', 'youth'], ['openmeteo', 'Open-Meteo', 'weather'], ['gnews', '구글 뉴스', 'news']];
+const OLPUB_ORGS = [['assembly', '국회·열린국회정보', 'assembly', '국회'], ['moleg', '법제처', 'dataGo', '법제처'], ['korea', '정책브리핑', 'dataGo', '정책브리핑'], ['welfare', '복지로·정부24', 'dataGo', '복지로·정부24'], ['mois', '행정안전부', 'dataGo', '행정안전부'],
+  ['mogef', '성평등가족부', 'dataGo', '성평등가족부'], ['kyci', '한국청소년활동진흥원', 'kyci', '활동진흥원'], ['kywa', '한국청소년상담복지개발원', 'kywa', '상담복지개발원'], ['nypi', '한국청소년정책연구원', 'nypi', '정책연구원'], ['other', '분야별 공공기관', 'dataGo', '분야별 기관'],
+  ['youthcenter', '온통청년', 'youth', '온통청년'], ['openmeteo', 'Open-Meteo', 'weather', 'Open-Meteo'], ['gnews', '구글 뉴스', 'news', '구글 뉴스']];
 const OLPUB_PATHS = [['dataGo', '공공데이터포털 키', 'dataGo'], ['assembly', '열린국회정보 키', 'assembly'], ['youth', '온통청년 키 + 확장', 'youth'], ['pub', '게시 파일(키 없음)', 'kywa'], ['direct', '직접 받기(키 없음)', 'weather'], ['ext', '확장·중계 받기(키 없음)', 'news']];
 // 화면: [id, 이름, 묶음, 열 화면, 정책 동향 탭]
 const OLPUB_SCREENS = [['policy:bill', '법률안', '정책 동향 · 국회', 'policy', 'bill'], ['policy:notice', '입법예고', '정책 동향 · 국회', 'policy', 'notice'], ['policy:petition', '청원', '정책 동향 · 국회', 'policy', 'petition'], ['policy:report', '연구보고서', '정책 동향 · 국회', 'policy', 'report'],
@@ -191,14 +191,14 @@ const OLPUB_DS = [
 ];
 // 탭: [id, 이름, 종류, 거르는 방법, 주소, 설명, 꺼져 있을 때 안내]
 const OLPUB_TABS = [
-  ['dataGo', '공공데이터포털', 'path', d => d[3] === 'dataGo', 'apis.data.go.kr · api.odcloud.kr', '청소년 시설·활동, 법령·자치법규, 주민등록 인구, 정책뉴스, 지원 서비스, 조사 자료를 정책 동향·홈 카드에 읽기 전용으로 받습니다.', '키를 넣으면 청소년 시설·법령·인구 등을 받습니다(필수).'],
-  ['assembly', '열린국회정보', 'path', d => d[3] === 'assembly', 'open.assembly.go.kr', '22대 국회 발의 법률안, 입법예고, 청원, 입법조사처 보고서. 키가 없으면 건수와 최근 5건만 보입니다.', '키가 없으면 법률안 건수와 최근 5건만 보입니다(선택).'],
-  ['youth', '온통청년', 'path', d => d[3] === 'youth', 'www.youthcenter.go.kr (확장이 대신 받음)', '부천시 거주자가 신청할 수 있는 청년정책과 신청 기간.', '온통청년 인증키를 넣으면 청년정책 탭과 홈 카드가 채워집니다(선택).'],
-  ['nypi', '한국청소년정책연구원', 'org', d => d[2].includes('nypi'), 'apis.data.go.kr', '청소년·청년 조사 7종의 문항을 낱말로 찾습니다(정책 동향 > 조사 문항). 검색할 때만 호출합니다.', '공공데이터포털 키를 넣으면 조사 문항을 검색할 수 있습니다.'],
-  ['kyci', '한국청소년활동진흥원', 'org', d => d[2].includes('kyci'), 'apis.data.go.kr · sysmetrix.github.io', '수련활동 신고·시설 안전 평가(공공데이터포털 키)와 상담·활동 통계·시설 목록 파일데이터(게시 파일, 키 없음).', '게시 파일은 키 없이 받고, 수련활동 신고·시설 평가는 공공데이터포털 키가 필요합니다.'],
-  ['kywa', '한국청소년상담복지개발원', 'org', d => d[2].includes('kywa'), 'sysmetrix.github.io', '상담·복지 파일데이터 31종과 청소년 시설·기관 목록. 공공데이터포털 파일데이터를 변환해 게시한 것이라 키가 필요 없습니다.', ''],
-  ['weather', '날씨·공기질', 'free', d => d[3] === 'direct', 'api.open-meteo.com · air-quality-api.open-meteo.com', '홈 날씨 카드의 예보와 미세먼지. 키가 필요 없습니다. 위치 이름은 bigdatacloud 로 찾습니다.', ''],
-  ['news', '관련 뉴스', 'free', d => d[3] === 'ext', 'news.google.com (확장이 대신 받음)', '홈 관련 뉴스 카드. 키가 필요 없습니다. 확장이 없으면 중계 사이트로 받습니다.', ''],
+  ['dataGo', '공공데이터포털', 'path', d => d[3] === 'dataGo', 'apis.data.go.kr · api.odcloud.kr', '청소년 시설·활동, 법령·자치법규, 주민등록 인구, 정책뉴스, 지원 서비스, 조사 자료를 정책 동향·홈 카드에 읽기 전용으로 받습니다.', '키를 넣으면 청소년 시설·법령·인구 등을 받습니다(필수).', '공공데이터포털'],
+  ['assembly', '열린국회정보', 'path', d => d[3] === 'assembly', 'open.assembly.go.kr', '22대 국회 발의 법률안, 입법예고, 청원, 입법조사처 보고서. 키가 없으면 건수와 최근 5건만 보입니다.', '키가 없으면 법률안 건수와 최근 5건만 보입니다(선택).', '열린국회정보'],
+  ['youth', '온통청년', 'path', d => d[3] === 'youth', 'www.youthcenter.go.kr (확장이 대신 받음)', '부천시 거주자가 신청할 수 있는 청년정책과 신청 기간.', '온통청년 인증키를 넣으면 청년정책 탭과 홈 카드가 채워집니다(선택).', '온통청년'],
+  ['nypi', '한국청소년정책연구원', 'org', d => d[2].includes('nypi'), 'apis.data.go.kr', '청소년·청년 조사 7종의 문항을 낱말로 찾습니다(정책 동향 > 조사 문항). 검색할 때만 호출합니다.', '공공데이터포털 키를 넣으면 조사 문항을 검색할 수 있습니다.', '정책연구원'],
+  ['kyci', '한국청소년활동진흥원', 'org', d => d[2].includes('kyci'), 'apis.data.go.kr · sysmetrix.github.io', '수련활동 신고·시설 안전 평가(공공데이터포털 키)와 상담·활동 통계·시설 목록 파일데이터(게시 파일, 키 없음).', '게시 파일은 키 없이 받고, 수련활동 신고·시설 평가는 공공데이터포털 키가 필요합니다.', '활동진흥원'],
+  ['kywa', '한국청소년상담복지개발원', 'org', d => d[2].includes('kywa'), 'sysmetrix.github.io', '상담·복지 파일데이터 31종과 청소년 시설·기관 목록. 공공데이터포털 파일데이터를 변환해 게시한 것이라 키가 필요 없습니다.', '', '상담복지개발원'],
+  ['weather', '날씨·공기질', 'free', d => d[3] === 'direct', 'api.open-meteo.com · air-quality-api.open-meteo.com', '홈 날씨 카드의 예보와 미세먼지. 키가 필요 없습니다. 위치 이름은 bigdatacloud 로 찾습니다.', '', '날씨·공기질'],
+  ['news', '관련 뉴스', 'free', d => d[3] === 'ext', 'news.google.com (확장이 대신 받음)', '홈 관련 뉴스 카드. 키가 필요 없습니다. 확장이 없으면 중계 사이트로 받습니다.', '', '관련 뉴스'],
 ];
 export function outlookPublicMap({keys = {}, cache = {}, err = {}, vote = false, wx = null, wxErr = '', news = null, newsErr = '', pub = {}, ext = {}, demo = false} = {}) {
   const num = v => (Number.isFinite(v) ? v : 0), clip = (v, n) => String(v || '').slice(0, n);
@@ -244,18 +244,20 @@ export function outlookPublicMap({keys = {}, cache = {}, err = {}, vote = false,
   const dsOf = pred => OLPUB_DS.filter(pred).map(d => d[0]);
   const pathName = Object.fromEntries(OLPUB_PATHS.map(p => [p[0], p[1]])), orgName = Object.fromEntries(OLPUB_ORGS.map(o => [o[0], o[1]])), scrName = Object.fromEntries(OLPUB_SCREENS.map(s => [s[0], s[1]]));
   const view = d => ({...d, pathName: pathName[d.path], orgNames: d.orgs.map(o => orgName[o]), screenViews: d.screens.map(s => ({id: s, name: scrName[s]}))});
-  const tabs = OLPUB_TABS.map(([id, name, kind, pick, host, gives, offHint]) => {
-    const ids = OLPUB_DS.filter(pick).map(d => d[0]), n = node(ids, {id, name, kind, host, gives}), items = ids.map(i => view(dsById[i]));
+  const tabs = OLPUB_TABS.map(([id, name, kind, pick, host, gives, offHint, short]) => {
+    const ids = OLPUB_DS.filter(pick).map(d => d[0]), n = node(ids, {id, name, short, kind, host, gives}), items = ids.map(i => view(dsById[i]));
     const offNames = items.filter(i => i.state === 'off').map(i => i.name);
     const hint = n.state === 'off' ? offHint : n.state === 'warn' && offNames.length && !items.some(i => i.state === 'err' || i.state === 'warn') ? `키가 필요한 자료: ${offNames.join(', ')}. ${offHint}` : n.state === 'ok' && !Math.max(0, ...items.map(i => i.at)) && items.some(i => i.keyed) ? '키가 저장돼 있습니다. 정책 동향을 열면 자료를 받습니다.' : n.state === 'idle' ? '홈을 열면 처음 받습니다.' : '';
     return {...n, items, at: Math.max(0, ...items.map(i => i.at)), hint: demo ? '' : hint};
   });
-  const orgs = OLPUB_ORGS.map(([id, name, tab]) => node(dsOf(d => d[2].includes(id)), {id, name, tab}));
+  const orgs = OLPUB_ORGS.map(([id, name, tab, short]) => node(dsOf(d => d[2].includes(id)), {id, name, short, tab}));
   const paths = OLPUB_PATHS.map(([id, name, tab]) => node(dsOf(d => d[3] === id), {id, name, tab}));
-  const screens = OLPUB_SCREENS.map(([id, name, group, v, tab]) => node(dsOf(d => d[4].includes(id)), {id, name, group, view: v, tab}));
-  const edges = new Map();
-  const edge = (from, to, ds) => { const k = from + '>' + to; if (!edges.has(k)) edges.set(k, {from, to, ds: []}); edges.get(k).ds.push(ds); };
-  for (const d of OLPUB_DS) { for (const o of d[2]) edge('o:' + o, 'p:' + d[3], d[0]); for (const s of d[4]) edge('p:' + d[3], 's:' + s, d[0]); }
-  const edgeList = [...edges.values()].map(e => ({...e, state: agg(e.ds.map(i => dsById[i]))}));
-  return {tabs, orgs, paths, screens, edges: edgeList, datasets: dsViews.map(d => view(d))};
+  const screens = OLPUB_SCREENS.map(([id, name, group, v, tab]) => node(dsOf(d => d[4].includes(id)), {id, name, chip: v === 'home' ? '홈 · ' + name : name, group, view: v, tab}));
+  // 차선: 경로 하나마다 {경로 노드, 그 경로로 들어오는 기관들, 그 경로가 채우는 화면들}. 칩의 상태·강조는 그 차선의 자료만으로 계산한다(같은 기관·화면이 여러 차선에 나올 수 있다).
+  const lanes = OLPUB_PATHS.map(([pid, pname, ptab]) => {
+    const own = OLPUB_DS.filter(d => d[3] === pid), ids = own.map(d => d[0]);
+    const pick = (list, key) => list.filter(x => own.some(d => (key === 'o' ? d[2] : d[4]).includes(x[0]))).map(x => { const lds = own.filter(d => (key === 'o' ? d[2] : d[4]).includes(x[0])).map(d => d[0]); return key === 'o' ? node(lds, {id: x[0], name: x[1], short: x[3], tab: x[2]}) : node(lds, {id: x[0], name: x[1], chip: x[3] === 'home' ? '홈 · ' + x[1] : x[1], group: x[2], view: x[3], tab: x[4]}); });
+    return {...node(ids, {id: pid, name: pname, tab: ptab}), orgs: pick(OLPUB_ORGS, 'o'), screens: pick(OLPUB_SCREENS, 's')};
+  });
+  return {tabs, orgs, paths, screens, lanes, datasets: dsViews.map(d => view(d))};
 }

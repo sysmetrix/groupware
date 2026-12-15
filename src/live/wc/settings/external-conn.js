@@ -3,7 +3,7 @@
 // 호출은 읽기(GET)만이며, 비서가 부를 때는 확인 카드를 사용자가 직접 눌러야 한다(chat/tools-external.js). MCP 는 목록 보관과 도구 목록 시험(확장 설정 창)까지만 하고 도구를 실행하지 않는다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const EXTC = {list: null, loading: false, err: '', edit: '', test: {}, busy: '', pubTab: 'dataGo', pub: {}, pubAt: 0, pubBusy: false, map: null, ro: null};
+  const EXTC = {list: null, loading: false, err: '', edit: '', test: {}, busy: '', pubTab: 'dataGo', pub: {}, pubAt: 0, pubBusy: false, map: null};
   let xcDraft = null;
   const xcCapOk = () => typeof document !== 'undefined' && document.documentElement.getAttribute('data-bwyfgw-extconn') === '1';
   const XC_ERR = {'no-extension': '확장이 응답하지 않습니다', disconnected: '확장 연결이 끊겼습니다', timeout: '시간이 지나도 응답이 없습니다', failed: '받지 못했습니다', 'no-owner': '로그인한 계정을 확인하지 못했습니다', 'no-storage': '확장 저장소를 쓸 수 없습니다',
@@ -40,9 +40,11 @@
     EXTC.loading = false; if (!r.ok) EXTC.err = xcErrText(r.error);
     xcPaint();
   }
-  // v1.180 자동으로 받는 공개 자료: 기관·경로·화면을 노드로 잇는 연결도와, 출처별 탭(연결 상태). 둘 다 R.outlookPublicMap 한 번의 계산(EXTC.map)에서 나온다.
-  // 탭을 옮기거나 노드를 가리켜도 다시 계산하지 않고 강조 표시(클래스)만 바꾼다. 다시 계산하는 때는 설정 구역을 열 때와 게시 파일 확인이 끝났을 때뿐이다.
+  // v1.182 자동으로 받는 공개 자료: 요약 · 출처별 탭 · 연결 지도(경로별 차선). 모두 R.outlookPublicMap 한 번의 계산(EXTC.map)에서 나온다.
+  // 연결 지도는 경로마다 한 줄(차선)로 '기관 → 경로 → 화면'을 늘어놓아 한 화면에 들어오고, 줄이 엇갈리지 않아 그림을 따로 그리거나 크기를 재지 않는다.
+  // 탭을 옮기거나 칩을 가리켜도 다시 계산하지 않고 강조 클래스만 바꾼다. 다시 계산하는 때는 구역을 열 때와 게시 파일 확인이 끝났을 때뿐이다.
   const XC_PUB_BASE = 'https://sysmetrix.github.io/groupware/', XC_PUB_FILES = ['policy-kyci.json', 'kyci/fac.json.gz'];
+  const XC_LANE_ICON = {dataGo: 'doc', assembly: 'board', youth: 'spark', pub: 'inbox', direct: 'sun', ext: 'ext'};
   function xcAtText(at) {
     if (!at) return '';
     const d = new Date(at), n = new Date(), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
@@ -82,70 +84,66 @@
     if (i.onDemand) return '검색할 때만 받음';
     return i.at ? xcAtText(i.at) + ' 받음' : '아직 받지 않음';
   }
+  // 요약: 탭 상태를 네 묶음으로 세어 한 줄로 보인다.
+  function xcSummaryHtml(tabs) {
+    const n = f => tabs.filter(t => f(t.state)).length;
+    const pill = (cls, label, c) => (c ? `<span class="xc-pill st-${cls}"><i class="xc-dot" aria-hidden="true"></i>${label} <b>${c}</b></span>` : '');
+    const all = [pill('ok', '연결됨', n(s => s === 'ok')), pill('warn', '확인 필요', n(s => s === 'warn' || s === 'err')), pill('off', '연결 안 됨', n(s => s === 'off')), pill('idle', '받기 전', n(s => s === 'idle')), pill('demo', '예시', n(s => s === 'demo'))].join('');
+    return `<div class="xc-sum" role="group" aria-label="연결 요약">${all}<span class="muted xc-sum-t">출처 ${tabs.length}곳</span></div>`;
+  }
   function xcTabsHtml() {
     const m = xcMap(), tabs = m.tabs;
     if (!tabs.some(t => t.id === EXTC.pubTab)) EXTC.pubTab = tabs[0].id;
     const cur = tabs.find(t => t.id === EXTC.pubTab);
-    const strip = tabs.map((t, n) => `${n && tabs[n - 1].kind !== t.kind ? '<span class="xc-sep" role="presentation"></span>' : ''}<button type="button" role="tab" id="xcTab-${t.id}" class="xc-tab st-${t.state}" aria-selected="${t.id === cur.id}" aria-controls="xcPanel" tabindex="${t.id === cur.id ? 0 : -1}" data-act="extConnPubTab" data-v="${t.id}"><span class="xc-tn"><i class="xc-dot" aria-hidden="true"></i>${esc(t.name)}</span><span class="xc-ts">${esc(t.label)}</span></button>`).join('');
-    const items = cur.items.map(i => `<li class="st-${i.state}"><i class="xc-dot" aria-hidden="true"></i><div class="xc-ib"><span class="xc-in">${esc(i.name)}</span><span class="xc-ip muted">${esc(i.orgNames.join('·'))} → ${esc(i.pathName)}</span><span class="xc-is">${i.screenViews.map(s => `<button type="button" class="xc-scr" data-act="extConnShow" data-v="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</span><span class="muted xc-note-r">${esc(xcItemNote(i))}</span></div></li>`).join('');
-    const hasKey = cur.items.some(i => i.keyed), keyPath = cur.items.find(i => i.keyed);
-    const acts = hasKey && cur.state !== 'demo' ? `<button class="btn sm${cur.state === 'off' ? ' primary' : ''}" data-act="polConnOpen" data-v="${esc(keyPath.path)}">${cur.state === 'off' ? ic('plus') + '키 넣기' : '키 바꾸기'}</button>` : '';
+    const strip = tabs.map((t, n) => `${n && tabs[n - 1].kind !== t.kind ? '<span class="xc-sep" role="presentation"></span>' : ''}<button type="button" role="tab" id="xcTab-${t.id}" class="xc-tab st-${t.state}" aria-selected="${t.id === cur.id}" aria-controls="xcPanel" tabindex="${t.id === cur.id ? 0 : -1}" data-act="extConnPubTab" data-v="${t.id}" title="${esc(t.name)} · ${esc(t.label)}"><i class="xc-dot" aria-hidden="true"></i><span class="xc-tn">${esc(t.short)}</span><span class="xc-ts">${esc(t.label)}</span></button>`).join('');
+    const items = cur.items.map(i => `<li class="xc-it st-${i.state}"><div class="xc-it-h"><i class="xc-dot" aria-hidden="true"></i><b class="xc-in">${esc(i.name)}</b><span class="xc-note-r">${esc(xcItemNote(i))}</span></div><div class="xc-ip muted">${esc(i.orgNames.join(' · '))} <span aria-hidden="true">→</span> ${esc(i.pathName)}</div><div class="xc-is">${i.screenViews.map(s => `<button type="button" class="xc-scr" data-act="extConnShow" data-v="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div></li>`).join('');
+    const keyPath = cur.items.find(i => i.keyed);
+    const acts = keyPath && cur.state !== 'demo' ? `<button class="btn sm${cur.state === 'off' ? ' primary' : ''}" data-act="polConnOpen" data-v="${esc(keyPath.path)}">${cur.state === 'off' ? ic('plus') + '키 넣기' : '키 바꾸기'}</button>` : '';
     const when = cur.at ? `<span class="muted">마지막 받음 ${esc(xcAtText(cur.at))}</span>` : '';
-    const hint = cur.hint ? `<p class="muted" role="status">${esc(cur.hint)}</p>` : '';
+    const hint = cur.hint ? `<p class="xc-hint" role="status">${esc(cur.hint)}</p>` : '';
     return `<div class="xc-tabs" role="tablist" aria-label="자동으로 받는 공개 자료" data-pubtabs>${strip}</div>
-      <div class="xc-panel" role="tabpanel" id="xcPanel" aria-labelledby="xcTab-${cur.id}"><div class="xc-ph"><b>${esc(cur.name)}</b><span class="chip xc-chip st-${cur.state}">${esc(cur.label)}</span>${when}</div>
-      <p class="muted">${esc(cur.gives)}</p><p class="muted">주소: ${esc(cur.host)}</p>${hint}
-      <ul class="xc-items" aria-label="${esc(cur.name)} 자료별 상태">${items}</ul><div class="acts">${acts}</div></div>`;
+      <div class="xc-panel" role="tabpanel" id="xcPanel" aria-labelledby="xcTab-${cur.id}"><div class="xc-ph"><b>${esc(cur.name)}</b><span class="chip xc-chip st-${cur.state}">${esc(cur.label)}</span>${when}<span class="xc-acts">${acts}</span></div>
+      <p class="muted xc-gv">${esc(cur.gives)}</p><p class="muted xc-gv">주소: ${esc(cur.host)}</p>${hint}
+      <ul class="xc-items" aria-label="${esc(cur.name)} 자료별 상태">${items}</ul></div>`;
   }
   function xcMapHtml() {
     const m = xcMap();
-    const node = (k, n, act, v, extra = '') => `<button type="button" class="xc-node st-${n.state}" data-k="${k}:${n.id}" data-ds="${n.ds.join(',')}" data-act="${act}" data-v="${esc(v)}" aria-label="${esc(n.name)}, ${esc(n.label)}${extra}" title="${esc(n.name)} · ${esc(n.label)}"><i class="xc-dot" aria-hidden="true"></i><span>${esc(n.name)}</span></button>`;
-    let grp = '';
-    const scr = m.screens.map(s => { const head = s.group !== grp ? `<div class="xc-gh">${esc(s.group)}</div>` : ''; grp = s.group; return head + node('s', s, 'extConnShow', s.id, ' (누르면 그 화면을 엽니다)'); }).join('');
-    return `<div class="xc-cols"><svg class="xc-edges" aria-hidden="true" focusable="false"></svg>
-      <div class="xc-col" data-col="o"><div class="xc-gh">기관(출처)</div>${m.orgs.map(o => node('o', o, 'extConnPubTab', o.tab)).join('')}</div>
-      <div class="xc-col" data-col="p"><div class="xc-gh">연결 경로</div><div class="xc-pn">${m.paths.map(p => node('p', p, 'extConnPubTab', p.tab)).join('')}</div></div>
-      <div class="xc-col" data-col="s"><div class="xc-gh">보이는 화면</div>${scr}</div></div>`;
+    const chip = (n, label, act, v) => `<button type="button" class="xc-nd st-${n.state}" data-ds="${n.ds.join(',')}" data-act="${act}" data-v="${esc(v)}" aria-label="${esc(n.name)}, ${esc(n.label)}" title="${esc(n.name)} · ${esc(n.label)}"><i class="xc-dot" aria-hidden="true"></i>${esc(label)}</button>`;
+    const lane = l => `<div class="xc-lane st-${l.state}" data-ds="${l.ds.join(',')}"><div class="xc-grp xc-orgs" role="group" aria-label="${esc(l.name)}로 들어오는 기관">${l.orgs.map(o => chip(o, o.short, 'extConnPubTab', o.tab)).join('')}</div><span class="xc-ln" aria-hidden="true"></span>
+      <button type="button" class="xc-hub st-${l.state}" data-ds="${l.ds.join(',')}" data-act="extConnPubTab" data-v="${esc(l.tab)}" aria-label="${esc(l.name)}, ${esc(l.label)}" title="${esc(l.name)} · ${esc(l.label)}"><span class="xc-hi">${ic(XC_LANE_ICON[l.id] || 'doc')}</span><span class="xc-hn">${esc(l.name)}</span><span class="xc-hs"><i class="xc-dot" aria-hidden="true"></i>${esc(l.label)}</span></button><span class="xc-ln" aria-hidden="true"></span>
+      <div class="xc-grp xc-scrs" role="group" aria-label="${esc(l.name)}로 채워지는 화면">${l.screens.map(s => chip(s, s.chip, 'extConnShow', s.id)).join('')}</div></div>`;
+    return `<div class="xc-lh" aria-hidden="true"><span>출처 기관</span><span></span><span>연결 경로</span><span></span><span>보이는 화면</span></div>${m.lanes.map(lane).join('')}`;
   }
   function xcPubInner() {
-    return `<div id="xcTabsBox">${xcTabsHtml()}</div><details class="xc-map" open><summary>연결도 <span class="muted">기관 → 연결 경로 → 보이는 화면. 노드를 가리키면 이어진 줄이 강조되고, 기관·경로를 누르면 그 탭이, 화면을 누르면 그 화면이 열립니다.</span></summary><div class="xc-scroll"><div id="xcMap" class="xc-mapbox">${xcMapHtml()}</div></div></details>`;
+    return `<div id="xcSumBox">${xcSummaryHtml(xcMap().tabs)}</div><div class="xc-mapcap muted">칩을 가리키거나 키보드로 옮기면 이어진 기관·경로·화면이 강조됩니다. 기관·경로를 누르면 그 탭이, 화면을 누르면 그 화면이 열립니다.</div><div id="xcMap" class="xc-mapbox">${xcMapHtml()}</div><div id="xcTabsBox">${xcTabsHtml()}</div>`;
   }
-  // 강조: ids 는 자료 id 목록. 이 자료와 이어진 노드·줄만 진하게 하고 나머지는 흐리게 한다(다시 그리지 않는다).
+  // 강조: ids 는 자료 id 목록. 이 자료와 이어진 차선·칩만 진하게 하고 나머지는 흐리게 한다(다시 그리지 않는다).
   function xcMapFocus(ids) {
     const box = $('#xcMap'); if (!box) return;
-    const set = new Set(ids || []);
+    const set = new Set(ids || []), on = el => set.size > 0 && el.dataset.ds.split(',').some(d => set.has(d));
     box.classList.toggle('has-hl', set.size > 0);
-    box.querySelectorAll('.xc-node').forEach(n => n.classList.toggle('hl', set.size > 0 && n.dataset.ds.split(',').some(d => set.has(d))));
-    box.querySelectorAll('.xc-edge').forEach(e => e.classList.toggle('hl', set.size > 0 && e.dataset.ds.split(',').some(d => set.has(d))));
+    box.querySelectorAll('.xc-lane,.xc-nd,.xc-hub').forEach(el => el.classList.toggle('hl', on(el)));
   }
+  // 고른 탭의 차선에만 .sel 을 달아 둔다(좁은 폭에서는 이 차선만 펼친다. 가리키기 강조(.hl)와 따로 두어 마우스를 움직여도 펼침이 흔들리지 않는다).
+  function xcMapSel() { const box = $('#xcMap'); if (!box) return; const set = new Set(xcTabDs()); box.querySelectorAll('.xc-lane').forEach(l => l.classList.toggle('sel', l.dataset.ds.split(',').some(d => set.has(d)))); }
   const xcTabDs = () => { const t = xcMap().tabs.find(x => x.id === EXTC.pubTab); return t ? t.ds : []; };
-  function xcMapLayout() {
-    const box = $('#xcMap'), svg = box && box.querySelector('.xc-edges'); if (!svg) return;
-    const cols = box.querySelector('.xc-cols'), r0 = cols.getBoundingClientRect(); if (!r0.width) return;
-    svg.setAttribute('width', String(r0.width)); svg.setAttribute('height', String(r0.height)); svg.setAttribute('viewBox', `0 0 ${r0.width} ${r0.height}`);
-    const pos = {};
-    box.querySelectorAll('.xc-node').forEach(n => { const r = n.getBoundingClientRect(); pos[n.dataset.k] = {l: r.left - r0.left, r: r.right - r0.left, y: r.top - r0.top + r.height / 2}; });
-    svg.innerHTML = xcMap().edges.map(e => { const a = pos[e.from], b = pos[e.to]; if (!a || !b) return ''; const dx = Math.max(20, (b.l - a.r) / 2); return `<path class="xc-edge st-${e.state}" data-ds="${e.ds.join(',')}" d="M${a.r.toFixed(1)} ${a.y.toFixed(1)}C${(a.r + dx).toFixed(1)} ${a.y.toFixed(1)} ${(b.l - dx).toFixed(1)} ${b.y.toFixed(1)} ${b.l.toFixed(1)} ${b.y.toFixed(1)}"/>`; }).join('');
-    xcMapFocus(xcTabDs());
-  }
-  // 노드 위에 올리거나 초점이 가면 그 노드, 벗어나면 고른 탭 기준으로 강조한다.
+  // 칩 위에 올리거나 초점이 가면 그 칩, 벗어나면 고른 탭 기준으로 강조한다.
   function xcMapBind() {
     const box = $('#xcMap'); if (!box) return;
-    const on = e => { const n = e.target.closest && e.target.closest('.xc-node'); xcMapFocus(n ? n.dataset.ds.split(',') : xcTabDs()); };
+    const on = e => { const n = e.target.closest && e.target.closest('.xc-nd,.xc-hub'); xcMapFocus(n ? n.dataset.ds.split(',') : xcTabDs()); };
     box.addEventListener('pointerover', on); box.addEventListener('focusin', on); box.addEventListener('pointerleave', () => xcMapFocus(xcTabDs())); box.addEventListener('focusout', e => { if (!box.contains(e.relatedTarget)) xcMapFocus(xcTabDs()); });
-    if (typeof ResizeObserver === 'function') { if (EXTC.ro) EXTC.ro.disconnect(); EXTC.ro = new ResizeObserver(() => xcMapLayout()); EXTC.ro.observe(box); }
-    xcMapLayout();
+    xcMapFocus(xcTabDs()); xcMapSel();
   }
-  // 자료가 바뀌었을 때(구역을 열 때·게시 파일 확인 뒤): 다시 계산해 탭과 연결도를 함께 그린다.
+  // 자료가 바뀌었을 때(구역을 열 때·게시 파일 확인 뒤): 다시 계산해 요약·탭·연결 지도를 함께 그린다.
   function xcPubPaint() {
     const box = $('#extPubBox'); if (!box) return;
     xcMapCompute(); box.innerHTML = xcPubInner(); xcMapBind();
   }
-  // 탭만 옮길 때: 계산·연결도는 그대로 두고 탭 부분과 강조만 바꾼다.
+  // 탭만 옮길 때: 계산·연결 지도는 그대로 두고 탭 부분과 강조만 바꾼다.
   function extConnPubTab(id) {
     if (typeof id === 'string') EXTC.pubTab = id;
     const tb = $('#xcTabsBox'); if (tb) tb.innerHTML = xcTabsHtml(); else xcPubPaint();
-    xcMapFocus(xcTabDs());
+    xcMapFocus(xcTabDs()); xcMapSel();
     const t = $('#xcTab-' + EXTC.pubTab); if (t) t.focus();
   }
   function extConnShow(id) {
