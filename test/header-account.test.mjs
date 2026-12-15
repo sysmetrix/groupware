@@ -36,8 +36,14 @@ test('내 카드: 지금 한 줄(홈 제목과 같은 기준)·화면 모드·�
   assert.match(overlays, /data-act="view" data-v="today"/);
   assert.match(overlays, /\['light', '밝게', 'sun'\], \['dark', '어둡게', 'moon'\]/);
   assert.match(overlays, /\['s', '작게'\], \['m', '보통'\], \['l', '크게'\], \['xl', '아주 크게'\]/);
-  for (const act of ['acctGo', 'openHistory', 'openChangelog', 'help']) assert.ok(overlays.includes('data-act="' + act + '"') || overlays.includes("li('" + act + "'"), act);
+  for (const act of ['openHistory', 'openChangelog', 'help']) assert.ok(overlays.includes('data-act="' + act + '"') || overlays.includes("li('" + act + "'"), act);
+  assert.doesNotMatch(overlays.slice(overlays.indexOf('acct-list'), overlays.indexOf('</div>', overlays.indexOf('acct-list'))), /외부 연결|acctGo/);
   assert.match(overlays, /li\('view', 'settings', 'gear', '설정'\)/);
+  assert.match(overlays, /class="help-cards"/);
+  assert.match(overlays, /class="help-keygrid"/);
+  assert.match(overlays, /<kbd>Ctrl<\/kbd><kbd>K<\/kbd><span>명령 찾기/);
+  assert.match(css, /\.help-keygrid\{display:grid/);
+  assert.match(css, /@media\(max-width:640px\)\{\.wc \.help-dlg/);
 });
 
 test('내 카드: 화면 모드·글자 크기는 닫지 않고 그 자리에서 바뀌고, 처리기가 있다', () => {
