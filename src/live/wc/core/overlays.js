@@ -170,9 +170,6 @@
       const who = senderOf(x), kindName = RULE_KIND[x.base] || x.kind;
       const head = list === 'mute' ? '나와 상관없음: 목록에서 빼기 (설정에서 되돌릴 수 있음)' : '내 처리할 일로 옮기기';
       $('#overlay').innerHTML = `<div class="menu" data-stop="1" style="right:auto;left:50%;top:30%;transform:translateX(-50%);min-width:360px"><div class="mh">${head}</div><div class="mi" data-act="relAdd" data-l="${list}" data-t="key" data-v="${esc(key)}" data-label="${esc(x.title.slice(0, 40))}">이 항목만 <span class="muted">${esc(x.title.slice(0, 28))}</span></div>${who ? `<div class="mi" data-act="relAdd" data-l="${list}" data-t="sender" data-v="${esc(who)}" data-label="보낸 곳: ${esc(who)}">보낸 곳이 ‘${esc(who)}’인 항목 모두</div>` : ''}${RULE_KIND[x.base] ? `<div class="mi" data-act="relAdd" data-l="${list}" data-t="kind" data-v="${esc(x.base)}" data-label="종류: ${esc(kindName)}">‘${esc(kindName)}’ 종류 모두</div>` : ''}<div class="mi muted" data-act="closeOverlay">취소</div></div>`;
-    } else if (which === 'view') {
-      const fsName = {s: '작게', m: '보통', l: '크게', xl: '아주 크게'};
-      $('#overlay').innerHTML = `<div class="menu" role="menu" aria-label="보기 및 도구" data-stop="1">${S.raw && S.raw.principal && String(S.raw.principal.name || '').trim() ? `<div class="mi acct-entry" role="menuitem" data-act="menuAcct">${ic('user')}내 정보·접속 상태</div><div class="msep acct-entry" role="separator"></div>` : ''}<div class="mrow" role="group" aria-label="글자 크기"><span class="mrl">글자 크기 <span class="muted">${fsName[S.settings.fontSize] || '보통'}</span></span><div class="mi" role="menuitem" data-act="fsDown" aria-label="글자 작게" title="글자 작게">가−</div><div class="mi" role="menuitem" data-act="fsUp" aria-label="글자 크게" title="글자 크게">가+</div></div><div class="mi" role="menuitem" data-act="theme">${ic(S.settings.theme === 'dark' ? 'sun' : 'moon')}${S.settings.theme === 'dark' ? '밝은 화면으로' : '어두운 화면으로'}</div><div class="msep" role="separator"></div><div class="mi" role="menuitem" data-act="openPalette">${ic('search')}명령 찾기 <span class="muted">Ctrl+K</span></div><div class="mi" role="menuitem" data-act="help">${ic('help')}사용법·용어·단축키</div><div class="mi" role="menuitem" data-act="openHistory">${ic('clock')}자동화 작업 내역</div><div class="mi" role="menuitem" data-act="openChangelog">${ic('doc')}업데이트 내역 <span class="muted">v${esc(VERSION)}</span></div></div>`;
     } else if (which === 'bell') {
       // v1.19.0: 종을 누르면 통합알림 미리보기 팝업. 안 읽은 알림을 먼저 보여 주고, 전체는 '통합알림 전체 보기'로 간다.
       const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
@@ -219,8 +216,8 @@
     }
     $('#overlay').querySelectorAll('.mi[data-act]').forEach(el => { if (!el.hasAttribute('role')) el.setAttribute('role', 'button'); el.tabIndex = 0; });
     // v1.106.7: 새로 만들기·더 보기도 알림처럼 열면 첫 항목으로 초점이 가고(방향키로 이동, timers-keys), 단추에 열림 상태를 알린다.
-    if (which === 'new' || which === 'view') {
-      root.querySelector(which === 'new' ? 'header [data-act=menuNew]' : 'header [data-act=menuView]')?.setAttribute('aria-expanded', 'true');
+    if (which === 'new') {
+      root.querySelector('header [data-act=menuNew]')?.setAttribute('aria-expanded', 'true');
       const items = [...root.querySelectorAll('#overlay .menu [role=menuitem]')];
       (items.find(e => keepAct && e.dataset.act === keepAct) || items[0])?.focus({preventScroll: true});
     }
@@ -246,7 +243,7 @@
     return askConfirm(title, message, okLabel, danger);
   }
   function closeOverlay() {
-    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false'); $('#acct')?.setAttribute('aria-expanded', 'false'); root.querySelectorAll('header [data-act=menuNew], header [data-act=menuView]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false'); $('#acct')?.setAttribute('aria-expanded', 'false'); root.querySelectorAll('header [data-act=menuNew]').forEach(b => b.setAttribute('aria-expanded', 'false'));
     if (lastOverlayFocus && lastOverlayFocus.isConnected && typeof lastOverlayFocus.focus === 'function') { try { lastOverlayFocus.focus(); } catch {} }
     lastOverlayFocus = null;
   }

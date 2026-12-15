@@ -7,11 +7,11 @@ const wc = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'u
 const shell = wc('core/shell.js'), overlays = wc('core/overlays.js'), keys = wc('core/timers-keys.js'), views = wc('core/views.js');
 const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8');
 
-test('새로 만들기·더 보기 단추는 메뉴 단추임을 알리고 열림 상태를 갖는다', () => {
+test('빠른 작업은 메뉴 단추임을 알리고, 중복된 더 보기 메뉴는 없다', () => {
   assert.match(shell, /data-act="menuNew"[^>]*aria-haspopup="menu" aria-expanded="false"/);
-  assert.match(shell, /data-act="menuView"[^>]*aria-haspopup="menu" aria-expanded="false"/);
-  assert.match(overlays, /header \[data-act=menuNew\]' : 'header \[data-act=menuView\]'\)\?\.setAttribute\('aria-expanded', 'true'\)/);
-  assert.match(overlays, /header \[data-act=menuNew\], header \[data-act=menuView\]'\)\.forEach\(b => b\.setAttribute\('aria-expanded', 'false'\)\)/);
+  assert.doesNotMatch(shell, /data-act="menuView"/);
+  assert.match(overlays, /root\.querySelector\('header \[data-act=menuNew\]'\)\?\.setAttribute\('aria-expanded', 'true'\)/);
+  assert.match(overlays, /root\.querySelectorAll\('header \[data-act=menuNew\]'\)\.forEach\(b => b\.setAttribute\('aria-expanded', 'false'\)\)/);
 });
 
 test('메뉴를 열면 첫 항목으로 초점이 가고, 글자 크기·화면 모드로 다시 열어도 누른 항목에 남는다', () => {
@@ -19,8 +19,8 @@ test('메뉴를 열면 첫 항목으로 초점이 가고, 글자 크기·화면 
   assert.match(overlays, /if \(!inMenu\) lastOverlayFocus = anchor \|\| root\.activeElement;/);
 });
 
-test('방향키·Home·End로 메뉴 항목을 옮긴다(끝에서 처음으로 돈다)', () => {
-  assert.match(keys, /S\.menuOpen === 'new' \|\| S\.menuOpen === 'view'\) && \['ArrowDown', 'ArrowUp', 'Home', 'End'\]/);
+test('방향키·Home·End로 빠른 작업 메뉴 항목을 옮긴다(끝에서 처음으로 돈다)', () => {
+  assert.match(keys, /S\.menuOpen === 'new' && \['ArrowDown', 'ArrowUp', 'Home', 'End'\]/);
   assert.match(keys, /\(i \+ \(e\.key === 'ArrowDown' \? 1 : -1\) \+ items\.length\) % items\.length/);
 });
 
@@ -35,8 +35,8 @@ test('돌아가기 단추는 말풍선과 이름을 가진다', () => {
   assert.match(shell, /data-act="close" aria-label="그룹웨어로 돌아가기" data-tip=/);
 });
 
-test('AI 지시는 머리줄 단추가 아니라 새로 만들기 메뉴 맨 위에서 열고, 검색칸의 Ctrl K 표시가 숨는 폭을 위해 더 보기에 명령 찾기를 남긴다', () => {
+test('AI 지시는 빠른 작업 메뉴에서 열고, 메뉴 제거로 명령 찾기도 함께 제거한다', () => {
   assert.doesNotMatch(shell, /data-act="openCmd"/);
   assert.match(overlays, /aria-label="빠른 작업">\$\{allowed\('aiConsole'\) \? action\('openCmd','AI에게 말로 맡기기'[^\n]*<div class="new-section">근태 및 예약/);
-  assert.match(overlays, /data-act="openPalette">\$\{ic\('search'\)\}명령 찾기 <span class="muted">Ctrl\+K/);
+  assert.doesNotMatch(overlays, /data-act="openPalette"/);
 });

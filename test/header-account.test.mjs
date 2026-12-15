@@ -7,9 +7,10 @@ const wc = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'u
 const shell = wc('core/shell.js'), views = wc('core/views.js'), overlays = wc('core/overlays.js');
 const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8');
 
-test('계정 칩은 더 보기 단추 뒤, 돌아가기 단추 앞에 있고 처음엔 숨겨져 있다', () => {
-  const more = shell.indexOf('data-act="menuView"'), acct = shell.indexOf('id="acct"'), back = shell.indexOf('class="hb back"');
-  assert.ok(more > 0 && acct > more && back > acct);
+test('계정 칩은 더 보기 단추 없이 알림 뒤, 돌아가기 단추 앞에 있고 처음엔 숨겨져 있다', () => {
+  const bell = shell.indexOf('id="bell"'), acct = shell.indexOf('id="acct"'), back = shell.indexOf('class="hb back"');
+  assert.ok(bell > 0 && acct > bell && back > acct);
+  assert.doesNotMatch(shell, /data-act="menuView"/);
   assert.match(shell, /<button class="hb acct" id="acct" data-act="menuAcct" aria-haspopup="dialog" aria-expanded="false" hidden><\/button>/);
 });
 
@@ -48,11 +49,11 @@ test('내 카드: 화면 모드·글자 크기는 닫지 않고 그 자리에서
   assert.match(overlays, /setProperty\('--i'/);
 });
 
-test('내 카드: 방향키(위아래 줄 이동·좌우 고르기)와 640px 이하 더 보기 안의 내 정보 행', () => {
+test('내 카드: 방향키(위아래 줄 이동·좌우 고르기)와 작은 화면 접근성', () => {
   const keys = wc('core/timers-keys.js');
   assert.match(keys, /S\.menuOpen === 'acct' && \['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'\]/);
-  assert.match(overlays, /class="mi acct-entry" role="menuitem" data-act="menuAcct"/);
-  assert.match(css, /@media\(max-width:640px\)\{\.wc \.menu \.acct-entry\{display:flex\}/);
+  assert.doesNotMatch(overlays, /acct-entry/);
+  assert.match(css, /@media\(max-width:640px\)\{#wc header \.acct\{display:flex;/);
   assert.match(overlays, /r && r\.width/);
 });
 
@@ -61,8 +62,8 @@ test('내 카드: 모션은 움직임 줄이기에서 끈다', () => {
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.wc \.acct-pop,\.wc \.acct-pop \*\{animation:none!important/);
 });
 
-test('폭: 1200px 이하는 동그라미만, 640px 이하는 숨기고, 둘러보기 알약은 헤더 규칙으로 줄인다', () => {
+test('폭: 1200px 이하는 동그라미만, 640px 이하에서도 계정 칩은 보이고, 둘러보기 알약은 헤더 규칙으로 줄인다', () => {
   assert.match(css, /@media\(max-width:1200px\)\{#wc header \.acct\{padding:0 4px\}#wc header \.acct \.an\{display:none\}\}/);
-  assert.match(css, /@media\(max-width:640px\)\{#wc header \.acct\{display:none\}\}/);
+  assert.match(css, /@media\(max-width:640px\)\{#wc header \.acct\{display:flex;flex:0 0 34px;width:34px;height:34px;justify-content:center;padding:0\}#wc header \.acct \.av\{flex:0 0 26px\}\}/);
   assert.match(css, /\.wc header \.demo-pill\{font-size:0;padding:0 9px\}\.wc header \.demo-pill::before\{content:'둘러보기';font-size:12px\}\}/);
 });

@@ -47,7 +47,7 @@ test('P2-5: 외부 FAB 공식 CI와 키보드 초점·12px+ 폰트 및 모달 �
   assert.match(shell, /fab = document.createElement\('button'\)/);
   assert.match(shell, /#bwyfgw-wc-fab:focus-visible\{outline:3px/);
   assert.match(ov, /<div class="menu new-menu" role="menu"/);
-  assert.match(ov, /<div class="menu" role="menu" aria-label="보기 및 도구"/);
+  assert.doesNotMatch(ov, /aria-label="보기 및 도구"/);
   assert.match(ov, /if \(e\.key === 'Tab'\)/);
   assert.match(ov, /\['ArrowDown', 'ArrowUp', 'Home', 'End'\]/);
 });

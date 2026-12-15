@@ -13,7 +13,8 @@ test('머리줄 오른쪽은 새로 만들기 · 상태 · 나 세 묶음이고,
   const at = s => shell.indexOf(s);
   assert.ok(doG < at('data-act="menuNew"') && at('data-act="menuNew"') < stG);
   assert.ok(!shell.includes('data-act="openCmd"'), 'AI 지시 단추는 새로 만들기 메뉴로 합쳤다');
-  assert.ok(stG < at('id="meta"') && at('id="meta"') < at('id="bell"') && at('id="bell"') < at('data-act="menuView"') && at('data-act="menuView"') < meG);
+  assert.ok(stG < at('id="meta"') && at('id="meta"') < at('id="bell"') && at('id="bell"') < meG);
+  assert.doesNotMatch(shell, /data-act="menuView"/, '중복된 점 세 개 메뉴는 제거한다');
   assert.ok(meG < at('id="acct"') && at('id="acct"') < at('class="hb back"'));
   assert.equal((shell.match(/id="meta"/g) || []).length, 1);
 });
@@ -22,11 +23,9 @@ test('돌아가기 단추는 짧은 글자 "그룹웨어"로 보이되 이름과
   assert.match(shell, /aria-label="그룹웨어로 돌아가기"[^>]*>\$\{ic\('back'\)\}그룹웨어<\/button>/);
 });
 
-test('더 보기 메뉴: 글자 크기는 한 줄(가−·가+), 설정은 왼쪽 메뉴·계정 칩과 겹쳐 빼고, 항목은 구분선으로 나눈다', () => {
-  assert.match(overlays, /class="mrow" role="group" aria-label="글자 크기"/);
-  assert.match(overlays, /data-act="fsDown" aria-label="글자 작게"[^>]*>가−<\/div><div class="mi" role="menuitem" data-act="fsUp" aria-label="글자 크게"/);
-  assert.doesNotMatch(overlays, /aria-label="보기 및 도구"[^`]*data-v="settings"/);
-  assert.match(overlays, /class="msep" role="separator"/);
+test('더 보기 중복 항목은 사용자 메뉴로 통합되어 별도 보기 메뉴가 없다', () => {
+  assert.doesNotMatch(overlays, /aria-label="보기 및 도구"/);
+  assert.match(overlays, /acct-li/);
   assert.match(css, /\.wc header \.hg\+\.hg::before\{/);
 });
 

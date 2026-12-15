@@ -28,7 +28,7 @@
     if (AUTO.running && $('#recplay') && !hasStop) { recAbort(); toast('재생 중지를 요청했습니다.'); return; }
     // 1. If any overlay, dropdown menu, modal, or modal is open, clicking outside it closes it IMMEDIATELY
     if ((S.menuOpen || S.paletteOpen || S.helpOpen) && !hasStop) {
-      if (!['menuNew', 'menuBell', 'menuView', 'menuAcct', 'help', 'openPalette', 'rowMenu'].includes(act)) {
+      if (!['menuNew', 'menuBell', 'menuAcct', 'help', 'rowMenu'].includes(act)) {
         if (S.paletteOpen && typeof overlayDiscardAsk === 'function' && overlayDiscardAsk()) return;
         closeOverlay();
       }
@@ -64,14 +64,10 @@
       case 'closeHelp': case 'closeOverlay': closeOverlay(); break;
       case 'menuNew': openMenu('new'); break;
       case 'menuBell': if (S.menuOpen === 'bell') closeOverlay(); else { closeOverlay(); openMenu('bell', el); } break;
-      case 'fsUp': fontStep(1); if (S.menuOpen === 'view') { S.menuOpen = ''; openMenu('view'); } break;
-      case 'fsDown': fontStep(-1); if (S.menuOpen === 'view') { S.menuOpen = ''; openMenu('view'); } break;
-      case 'theme': toggleTheme(); toast(S.settings.theme === 'dark' ? '다크 모드' : '라이트 모드'); if (S.menuOpen === 'view') { S.menuOpen = ''; openMenu('view'); } break;
-      case 'openPalette': closeOverlay(); openPalette(''); break;
+      case 'theme': toggleTheme(); toast(S.settings.theme === 'dark' ? '다크 모드' : '라이트 모드'); break;
       case 'palRun': palExec(palItems[Number(el.dataset.i)]); break;
       case 'area': S.filter.area = v; renderMain(); break;
       case 'showHidden': S.filter.showHidden = !S.filter.showHidden; renderMain(); break;
-      case 'menuView': openMenu('view'); break;
       case 'menuAcct': if (S.menuOpen === 'acct') closeOverlay(); else { closeOverlay(); openMenu('acct', el); } break;
       case 'copy': copyText(v); break;
       case 'acctTheme': if (v === 'light' || v === 'dark') { if (S.settings.theme !== v) { S.settings.theme = v; saveLocal(); applyLook(); } acctSegSync(); } break;
