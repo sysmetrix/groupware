@@ -13,6 +13,7 @@
   HOME_ACTS.extConnTest = (el, v, e) => { extConnTest(v); };
   HOME_ACTS.extConnAllow = (el, v, e) => { extConnAllow(v); };
   HOME_ACTS.extConnPubTab = (el, v, e) => { extConnPubTab(v); };
+  HOME_ACTS.extConnShow = (el, v, e) => { extConnShow(v); };
   HOME_ACTS.extConnReload = (el, v, e) => { extConnLoad(); };
   HOME_ACTS.urgentAdd = (el, v, e) => { urgentWordAdd(); };
   HOME_ACTS.urgentDel = (el, v, e) => { urgentWordDel(Number(el.dataset.i)); };
