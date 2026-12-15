@@ -3,7 +3,7 @@
 // 호출은 읽기(GET)만이며, 비서가 부를 때는 확인 카드를 사용자가 직접 눌러야 한다(chat/tools-external.js). MCP 는 목록 보관과 도구 목록 시험(확장 설정 창)까지만 하고 도구를 실행하지 않는다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const EXTC = {list: null, loading: false, err: '', edit: '', test: {}, busy: '', pubTab: 'dataGo'};
+  const EXTC = {list: null, loading: false, err: '', edit: '', test: {}, busy: '', pubTab: 'dataGo', pub: {}, pubAt: 0, pubBusy: false, map: null, ro: null};
   let xcDraft = null;
   const xcCapOk = () => typeof document !== 'undefined' && document.documentElement.getAttribute('data-bwyfgw-extconn') === '1';
   const XC_ERR = {'no-extension': '확장이 응답하지 않습니다', disconnected: '확장 연결이 끊겼습니다', timeout: '시간이 지나도 응답이 없습니다', failed: '받지 못했습니다', 'no-owner': '로그인한 계정을 확인하지 못했습니다', 'no-storage': '확장 저장소를 쓸 수 없습니다',
@@ -33,14 +33,16 @@
   const extConnCall = (cid, values) => xcAsk('call', {cid, values: values || {}}, 25000);
   function xcPaint() { xcReadForm(); const box = $('#extConnBox'); if (box) box.innerHTML = xcInner(); }
   async function extConnLoad() {
-    xcPubPaint();
+    xcPubPaint(); xcPubCheck();
     if (EXTC.loading) return;
     EXTC.loading = true; EXTC.err = ''; xcPaint();
     const r = await extConnList();
     EXTC.loading = false; if (!r.ok) EXTC.err = xcErrText(r.error);
     xcPaint();
   }
-  // v1.179 자동으로 받는 공개 자료: 출처마다 탭 하나, 탭 글자에 연결 상태를 바로 보인다. 값은 policyPublicStatus(순수 함수)가 만든다.
+  // v1.180 자동으로 받는 공개 자료: 기관·경로·화면을 노드로 잇는 연결도와, 출처별 탭(연결 상태). 둘 다 R.outlookPublicMap 한 번의 계산(EXTC.map)에서 나온다.
+  // 탭을 옮기거나 노드를 가리켜도 다시 계산하지 않고 강조 표시(클래스)만 바꾼다. 다시 계산하는 때는 설정 구역을 열 때와 게시 파일 확인이 끝났을 때뿐이다.
+  const XC_PUB_BASE = 'https://sysmetrix.github.io/groupware/', XC_PUB_FILES = ['policy-kyci.json', 'kyci/fac.json.gz'];
   function xcAtText(at) {
     if (!at) return '';
     const d = new Date(at), n = new Date(), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
@@ -51,20 +53,43 @@
     const k = store.get('policyKeys', {}) || {}, p = S.policy, has = v => typeof v === 'string' && v.trim().length > 0;
     return {keys: {dataGo: has(k.dataGo), assembly: has(k.assembly), youth: has(k.youth)}, cache: (p && p.cache) || store.get('policyCache', {}) || {}, err: (p && p.err) || {}, vote: !!(p && p.vote), demo: !!window.BWYFGW_DEMO};
   }
-  function xcPubTabs() {
+  function xcMapCompute() {
     const out = typeof outlookStatusInput === 'function' ? outlookStatusInput() : {};
     const at = k => typeof document !== 'undefined' && document.documentElement.getAttribute(k) === '1';
-    return R.outlookPublicStatus({...xcPolicyInput(), ...out, ext: {youth: at('data-bwyfgw-youth'), news: at('data-bwyfgw-news')}});
+    EXTC.map = R.outlookPublicMap({...xcPolicyInput(), ...out, pub: EXTC.pub, ext: {youth: at('data-bwyfgw-youth'), news: at('data-bwyfgw-news')}});
+    return EXTC.map;
   }
-  function xcPubInner() {
-    const tabs = xcPubTabs();
+  const xcMap = () => EXTC.map || xcMapCompute();
+  // 게시 파일(키 없이 받는 상담복지개발원·활동진흥원 자료)은 사이트에 있는지만 가볍게(HEAD) 확인하고, 30분 안에는 다시 확인하지 않는다.
+  async function xcPubCheck() {
+    if (window.BWYFGW_DEMO || EXTC.pubBusy || (EXTC.pubAt && Date.now() - EXTC.pubAt < 30 * 60000)) return;
+    EXTC.pubBusy = true;
+    await Promise.all(XC_PUB_FILES.map(async f => {
+      const ac = typeof AbortController === 'function' ? new AbortController() : null, timer = ac ? setTimeout(() => ac.abort(), 8000) : 0;
+      try {
+        const r = await fetch(XC_PUB_BASE + f, {method: 'HEAD', cache: 'no-store', credentials: 'omit', signal: ac ? ac.signal : undefined});
+        const lm = Date.parse(r.headers.get('last-modified') || '');
+        EXTC.pub[f] = r.ok ? {ok: true, at: Number.isFinite(lm) ? lm : 0} : {ok: false, err: '응답 ' + r.status};
+      } catch (e) { EXTC.pub[f] = {ok: false, err: e && e.name === 'AbortError' ? '시간 초과' : '받지 못함'}; } finally { if (timer) clearTimeout(timer); }
+    }));
+    EXTC.pubAt = Date.now(); EXTC.pubBusy = false; xcPubPaint();
+  }
+  function xcItemNote(i) {
+    if (i.state === 'err' || i.state === 'warn') return (i.error || '받지 못했습니다') + (i.at ? ' · 마지막 성공 ' + xcAtText(i.at) : '');
+    if (i.state === 'off') return '키가 없어 받지 않음';
+    if (i.state === 'demo') return '예시 자료';
+    if (i.path === 'pub') return i.state === 'idle' ? '게시 파일 확인 중' : '게시 파일 확인됨' + (i.at ? ' · 사이트 갱신 ' + xcAtText(i.at) : '');
+    if (i.onDemand) return '검색할 때만 받음';
+    return i.at ? xcAtText(i.at) + ' 받음' : '아직 받지 않음';
+  }
+  function xcTabsHtml() {
+    const m = xcMap(), tabs = m.tabs;
     if (!tabs.some(t => t.id === EXTC.pubTab)) EXTC.pubTab = tabs[0].id;
     const cur = tabs.find(t => t.id === EXTC.pubTab);
-    const strip = tabs.map(t => `<button type="button" role="tab" id="xcTab-${t.id}" class="xc-tab st-${t.state}" aria-selected="${t.id === cur.id}" aria-controls="xcPanel" tabindex="${t.id === cur.id ? 0 : -1}" data-act="extConnPubTab" data-v="${t.id}"><span class="xc-tn"><i class="xc-dot" aria-hidden="true"></i>${esc(t.name)}</span><span class="xc-ts">${esc(t.label)}</span></button>`).join('');
-    const itemNote = i => (i.state === 'err' || i.state === 'warn' ? (i.error || '받지 못했습니다') + (i.at ? ' · 마지막 성공 ' + xcAtText(i.at) : '') : i.state === 'off' ? '연결 안 됨' : i.state === 'demo' ? '예시 자료' : i.at ? xcAtText(i.at) + ' 받음' : '아직 받지 않음');
-    const items = cur.items.map(i => `<li class="st-${i.state}"><i class="xc-dot" aria-hidden="true"></i><span class="xc-in">${esc(i.name)}</span><span class="muted">${esc(itemNote(i))}</span></li>`).join('');
-    const key = ['dataGo', 'assembly', 'youth'].includes(cur.id);
-    const acts = key && cur.state !== 'demo' ? `<button class="btn sm${cur.state === 'off' ? ' primary' : ''}" data-act="polConnOpen" data-v="${cur.id}">${cur.state === 'off' ? ic('plus') + '키 넣기' : '키 바꾸기'}</button><button class="btn sm ghost" data-act="view" data-v="policy">정책 동향 열기</button>` : '<button class="btn sm ghost" data-act="view" data-v="home">홈 열기</button>';
+    const strip = tabs.map((t, n) => `${n && tabs[n - 1].kind !== t.kind ? '<span class="xc-sep" role="presentation"></span>' : ''}<button type="button" role="tab" id="xcTab-${t.id}" class="xc-tab st-${t.state}" aria-selected="${t.id === cur.id}" aria-controls="xcPanel" tabindex="${t.id === cur.id ? 0 : -1}" data-act="extConnPubTab" data-v="${t.id}"><span class="xc-tn"><i class="xc-dot" aria-hidden="true"></i>${esc(t.name)}</span><span class="xc-ts">${esc(t.label)}</span></button>`).join('');
+    const items = cur.items.map(i => `<li class="st-${i.state}"><i class="xc-dot" aria-hidden="true"></i><div class="xc-ib"><span class="xc-in">${esc(i.name)}</span><span class="xc-ip muted">${esc(i.orgNames.join('·'))} → ${esc(i.pathName)}</span><span class="xc-is">${i.screenViews.map(s => `<button type="button" class="xc-scr" data-act="extConnShow" data-v="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</span><span class="muted xc-note-r">${esc(xcItemNote(i))}</span></div></li>`).join('');
+    const hasKey = cur.items.some(i => i.keyed), keyPath = cur.items.find(i => i.keyed);
+    const acts = hasKey && cur.state !== 'demo' ? `<button class="btn sm${cur.state === 'off' ? ' primary' : ''}" data-act="polConnOpen" data-v="${esc(keyPath.path)}">${cur.state === 'off' ? ic('plus') + '키 넣기' : '키 바꾸기'}</button>` : '';
     const when = cur.at ? `<span class="muted">마지막 받음 ${esc(xcAtText(cur.at))}</span>` : '';
     const hint = cur.hint ? `<p class="muted" role="status">${esc(cur.hint)}</p>` : '';
     return `<div class="xc-tabs" role="tablist" aria-label="자동으로 받는 공개 자료" data-pubtabs>${strip}</div>
@@ -72,8 +97,72 @@
       <p class="muted">${esc(cur.gives)}</p><p class="muted">주소: ${esc(cur.host)}</p>${hint}
       <ul class="xc-items" aria-label="${esc(cur.name)} 자료별 상태">${items}</ul><div class="acts">${acts}</div></div>`;
   }
-  function xcPubPaint() { const box = $('#extPubBox'); if (box) box.innerHTML = xcPubInner(); }
-  function extConnPubTab(id) { if (typeof id === 'string') EXTC.pubTab = id; xcPubPaint(); const t = $('#xcTab-' + EXTC.pubTab); if (t) t.focus(); }
+  function xcMapHtml() {
+    const m = xcMap();
+    const node = (k, n, act, v, extra = '') => `<button type="button" class="xc-node st-${n.state}" data-k="${k}:${n.id}" data-ds="${n.ds.join(',')}" data-act="${act}" data-v="${esc(v)}" aria-label="${esc(n.name)}, ${esc(n.label)}${extra}" title="${esc(n.name)} · ${esc(n.label)}"><i class="xc-dot" aria-hidden="true"></i><span>${esc(n.name)}</span></button>`;
+    let grp = '';
+    const scr = m.screens.map(s => { const head = s.group !== grp ? `<div class="xc-gh">${esc(s.group)}</div>` : ''; grp = s.group; return head + node('s', s, 'extConnShow', s.id, ' (누르면 그 화면을 엽니다)'); }).join('');
+    return `<div class="xc-cols"><svg class="xc-edges" aria-hidden="true" focusable="false"></svg>
+      <div class="xc-col" data-col="o"><div class="xc-gh">기관(출처)</div>${m.orgs.map(o => node('o', o, 'extConnPubTab', o.tab)).join('')}</div>
+      <div class="xc-col" data-col="p"><div class="xc-gh">연결 경로</div><div class="xc-pn">${m.paths.map(p => node('p', p, 'extConnPubTab', p.tab)).join('')}</div></div>
+      <div class="xc-col" data-col="s"><div class="xc-gh">보이는 화면</div>${scr}</div></div>`;
+  }
+  function xcPubInner() {
+    return `<div id="xcTabsBox">${xcTabsHtml()}</div><details class="xc-map" open><summary>연결도 <span class="muted">기관 → 연결 경로 → 보이는 화면. 노드를 가리키면 이어진 줄이 강조되고, 기관·경로를 누르면 그 탭이, 화면을 누르면 그 화면이 열립니다.</span></summary><div class="xc-scroll"><div id="xcMap" class="xc-mapbox">${xcMapHtml()}</div></div></details>`;
+  }
+  // 강조: ids 는 자료 id 목록. 이 자료와 이어진 노드·줄만 진하게 하고 나머지는 흐리게 한다(다시 그리지 않는다).
+  function xcMapFocus(ids) {
+    const box = $('#xcMap'); if (!box) return;
+    const set = new Set(ids || []);
+    box.classList.toggle('has-hl', set.size > 0);
+    box.querySelectorAll('.xc-node').forEach(n => n.classList.toggle('hl', set.size > 0 && n.dataset.ds.split(',').some(d => set.has(d))));
+    box.querySelectorAll('.xc-edge').forEach(e => e.classList.toggle('hl', set.size > 0 && e.dataset.ds.split(',').some(d => set.has(d))));
+  }
+  const xcTabDs = () => { const t = xcMap().tabs.find(x => x.id === EXTC.pubTab); return t ? t.ds : []; };
+  function xcMapLayout() {
+    const box = $('#xcMap'), svg = box && box.querySelector('.xc-edges'); if (!svg) return;
+    const cols = box.querySelector('.xc-cols'), r0 = cols.getBoundingClientRect(); if (!r0.width) return;
+    svg.setAttribute('width', String(r0.width)); svg.setAttribute('height', String(r0.height)); svg.setAttribute('viewBox', `0 0 ${r0.width} ${r0.height}`);
+    const pos = {};
+    box.querySelectorAll('.xc-node').forEach(n => { const r = n.getBoundingClientRect(); pos[n.dataset.k] = {l: r.left - r0.left, r: r.right - r0.left, y: r.top - r0.top + r.height / 2}; });
+    svg.innerHTML = xcMap().edges.map(e => { const a = pos[e.from], b = pos[e.to]; if (!a || !b) return ''; const dx = Math.max(20, (b.l - a.r) / 2); return `<path class="xc-edge st-${e.state}" data-ds="${e.ds.join(',')}" d="M${a.r.toFixed(1)} ${a.y.toFixed(1)}C${(a.r + dx).toFixed(1)} ${a.y.toFixed(1)} ${(b.l - dx).toFixed(1)} ${b.y.toFixed(1)} ${b.l.toFixed(1)} ${b.y.toFixed(1)}"/>`; }).join('');
+    xcMapFocus(xcTabDs());
+  }
+  // 노드 위에 올리거나 초점이 가면 그 노드, 벗어나면 고른 탭 기준으로 강조한다.
+  function xcMapBind() {
+    const box = $('#xcMap'); if (!box) return;
+    const on = e => { const n = e.target.closest && e.target.closest('.xc-node'); xcMapFocus(n ? n.dataset.ds.split(',') : xcTabDs()); };
+    box.addEventListener('pointerover', on); box.addEventListener('focusin', on); box.addEventListener('pointerleave', () => xcMapFocus(xcTabDs())); box.addEventListener('focusout', e => { if (!box.contains(e.relatedTarget)) xcMapFocus(xcTabDs()); });
+    if (typeof ResizeObserver === 'function') { if (EXTC.ro) EXTC.ro.disconnect(); EXTC.ro = new ResizeObserver(() => xcMapLayout()); EXTC.ro.observe(box); }
+    xcMapLayout();
+  }
+  // 자료가 바뀌었을 때(구역을 열 때·게시 파일 확인 뒤): 다시 계산해 탭과 연결도를 함께 그린다.
+  function xcPubPaint() {
+    const box = $('#extPubBox'); if (!box) return;
+    xcMapCompute(); box.innerHTML = xcPubInner(); xcMapBind();
+  }
+  // 탭만 옮길 때: 계산·연결도는 그대로 두고 탭 부분과 강조만 바꾼다.
+  function extConnPubTab(id) {
+    if (typeof id === 'string') EXTC.pubTab = id;
+    const tb = $('#xcTabsBox'); if (tb) tb.innerHTML = xcTabsHtml(); else xcPubPaint();
+    xcMapFocus(xcTabDs());
+    const t = $('#xcTab-' + EXTC.pubTab); if (t) t.focus();
+  }
+  function extConnShow(id) {
+    const s = xcMap().screens.find(x => x.id === id); if (!s) return;
+    if (!go(s.view)) return;
+    // 정책 동향은 '자료' 모드(library)에서 탭을 고른다. 청소년 시설·인증 탭은 청소년 주제에서만 있어 그 주제로 맞춘다. 인구 현황은 지역·인구 모드다.
+    // 정책 동향 조각은 화면을 처음 열 때 따로 받아 오므로, 처리기가 생길 때까지 잠깐(최대 약 3초) 기다렸다가 한 번만 부른다.
+    if (s.view !== 'policy') return;
+    let tries = 0;
+    const run = () => {
+      const H = typeof HOME_ACTS === 'object' ? HOME_ACTS : null;
+      if (!H || typeof H.polNarrGo !== 'function') { if (++tries < 25) setTimeout(run, 120); return; }
+      if (['facility', 'cert'].includes(s.tab) && typeof H.polTopic === 'function') H.polTopic(null, 'youth');
+      H.polNarrGo(null, s.tab ? 'library|' + s.tab : 'local||pop');
+    };
+    setTimeout(run, 0);
+  }
   const xcRow = (title, help, ctl, wide) => `<div class="si${wide ? ' wide' : ''}"><div class="si-t"><b>${title}</b>${help ? `<span class="muted">${help}</span>` : ''}</div>${ctl ? `<div class="si-c">${ctl}</div>` : ''}</div>`;
   function xcConnRow(c) {
     const t = EXTC.test[c.id], api = c.kind === 'api';
@@ -111,7 +200,7 @@
     const gcal = !!(S.settings && S.settings.gcalEmail);
     const known = [xcRow('그룹웨어', '읽기 전용으로 조회합니다. 신청·예약은 확인 카드를 직접 눌러야 합니다.', ''), xcRow('구글 캘린더', gcal ? '연결됨 · 일정 읽기 전용' : '연동하지 않았습니다.', '<div class="acts"><button class="btn sm ghost" data-act="view" data-v="gsync">구글 연동 열기</button></div>'),
       xcRow('AI', esc(typeof aiStatusLine === 'function' ? aiStatusLine() : 'AI가 연결되어 있지 않습니다.'), '<div class="acts"><button class="btn sm ghost" data-act="chatSetupAi">AI 설정 열기</button></div>'),].join('');
-    return `<section aria-label="외부 연결" id="set-conn"><h2>외부 연결</h2><div class="set"><h3 class="xc-h">지금 쓰는 연결</h3>${known}<h3 class="xc-h">자동으로 받는 공개 자료</h3><div id="extPubBox">${xcPubInner()}</div><h3 class="xc-h">API · MCP 연결</h3><div id="extConnBox">${xcInner()}</div><div class="xc-note muted">모든 요청은 읽기(GET)만 하고 쿠키를 보내지 않으며, 응답은 크기·시간을 제한합니다. 키·응답 글은 그룹웨어 자료와 따로 보관하며 비서가 외부 AI에 보내지 않습니다. 주소 이름만으로는 서버가 공개망인지 확인할 수 없으니 믿을 수 있는 공공·재단 서버만 등록하세요.</div></div></section>`;
+    return `<section aria-label="외부 연결" id="set-conn"><h2>외부 연결</h2><div class="set"><h3 class="xc-h">지금 쓰는 연결</h3>${known}<h3 class="xc-h">자동으로 받는 공개 자료</h3><div id="extPubBox">${(xcMapCompute(), xcPubInner())}</div><h3 class="xc-h">API · MCP 연결</h3><div id="extConnBox">${xcInner()}</div><div class="xc-note muted">모든 요청은 읽기(GET)만 하고 쿠키를 보내지 않으며, 응답은 크기·시간을 제한합니다. 키·응답 글은 그룹웨어 자료와 따로 보관하며 비서가 외부 AI에 보내지 않습니다. 주소 이름만으로는 서버가 공개망인지 확인할 수 없으니 믿을 수 있는 공공·재단 서버만 등록하세요.</div></div></section>`;
   }
   function xcReadForm() {
     if (!xcDraft) return;
