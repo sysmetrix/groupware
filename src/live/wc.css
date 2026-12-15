@@ -1961,7 +1961,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .hmp-b:hover{background:var(--soft)}
 .wc .hmp-track{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-top:18px;min-height:0}
 .wc .hmp-track i{position:relative;display:block;width:78%;max-width:30px;height:var(--h);border-radius:6px 6px 3px 3px;background:var(--accent);transition:transform .15s,opacity .15s}
-.wc .hmp-track em{position:absolute;left:50%;bottom:100%;transform:translate(-50%,-3px);font-style:normal;font-size:12px;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
+.wc .hmp-track em{position:absolute;left:50%;white-space:nowrap;bottom:100%;transform:translate(-50%,-3px);font-style:normal;font-size:12px;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
 .wc .hmp-m{font-size:12px;text-align:center;padding-bottom:4px}
 .wc .hmp-b:hover .hmp-track i{transform:translateY(-2px)}
 .wc .hmp-b.part .hmp-track i{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
