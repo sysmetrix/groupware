@@ -2731,7 +2731,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 #wc header .acct .an{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:650;color:var(--fg-secondary)}
 #wc header .acct:hover .an{color:var(--fg)}
 @media(max-width:1200px){#wc header .acct{padding:0 4px}#wc header .acct .an{display:none}}
-@media(max-width:640px){#wc header .acct{display:none}}
+@media(max-width:640px){#wc header .acct{display:flex;flex:0 0 34px;width:34px;height:34px;justify-content:center;padding:0}#wc header .acct .av{flex:0 0 26px}}
 
 
 /* v1.110.4 알림 읽음 처리: 종 팝업 줄 오른쪽 읽음 단추, 유형 칸·모두 읽음 줄, 확인 줄 */
