@@ -23,7 +23,7 @@
   } catch {}
   // 런처는 그룹웨어 문서에 있으므로 비서의 Shadow DOM과 별도로 꾸민다.
   function fabStyle() {
-    document.getElementById('bwyfgw-wc-fab-style')?.remove(); // 이전 버전 탭에서 갱신할 때도 새 런처 스타일을 씁니다.
+    const old = document.getElementById('bwyfgw-wc-fab-style');
     const st = document.createElement('style');
     st.id = 'bwyfgw-wc-fab-style';
     st.textContent = /*@WC_TEXT@*/`
@@ -50,6 +50,9 @@
 @media(prefers-reduced-motion:reduce){#bwyfgw-wc-fab{transition:none!important}}
 @media(forced-colors:active){#bwyfgw-wc-fab{border-color:ButtonText}#bwyfgw-wc-fab:focus-visible{outline-color:Highlight}}
 `;
+    // 2초마다 불리므로 내용이 같으면 그대로 둔다(지우고 다시 넣으면 화면이 깜빡인다). 이전 버전 탭에서 갱신할 때는 내용이 달라 새 스타일로 바뀐다.
+    if (old && old.textContent === st.textContent) return;
+    old?.remove();
     (document.head || document.documentElement).appendChild(st);
   }
   fabStyle();
