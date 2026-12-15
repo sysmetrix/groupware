@@ -44,3 +44,14 @@ test('홈 제목은 먼저 할 일과 같은 기준으로 개인 오늘 마감�
   const h = c.homeHeadHtml(c.homeData());
   assert.match(h, /처리·확인할 일 3건이 있습니다 \(개인 오늘 마감\)/);
 });
+test('예산 줄은 확인하지 못한 이유(연결 오류·로그인 끝남)를 구분한다', () => {
+  const line = (over, why) => model.homeBudgetLine({unknown: true, why, ...over});
+  assert.equal(line({}, '').text, '예산 자료를 확인하지 못했습니다');
+  assert.equal(line({}, 'expired').text, '로그인이 끝나 예산 자료를 확인하지 못했습니다');
+  assert.equal(line({}, 'error').text, '그룹웨어에서 자료를 받지 못해 예산 자료를 확인하지 못했습니다');
+  const expired = setup(); expired.S.raw.sessionExpired = true;
+  assert.equal(expired.homeData().dataWhy, 'expired');
+  const failed = setup(); failed.S.error = '실패';
+  assert.equal(failed.homeData().dataWhy, 'error');
+  assert.equal(setup().homeData().dataWhy, '');
+});

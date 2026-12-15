@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-const detail = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
+// 메일 처리 창 함수는 v1.172 에서 work/mail-pane.js 로 옮겼다(파일 길이 기준 600줄).
+const detail = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../src/live/wc/work/mail-pane.js', import.meta.url), 'utf8');
 const chunk = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
 
 // 안 읽은 메일도 읽은 메일처럼 창을 열면 본문을 자동으로 읽는다(예전에는 [본문·첨부 보기] 버튼을 눌러야 했다).

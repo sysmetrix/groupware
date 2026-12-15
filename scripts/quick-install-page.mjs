@@ -59,8 +59,31 @@ const currentMeta = {sha256: hash, file: `gw-live-${hash}.js`, version, ...(sig 
 await mkdir(out,{recursive:true});
 // 기능별 안내 페이지(src/pages): HTML 과 그림(img/)을 그대로 함께 게시한다.
 const pagesSrc = path.resolve('src/pages');
+await copyFile(path.join(pagesSrc, 'policy-kyci.json'), path.join(out, 'policy-kyci.json'));
+await mkdir(path.join(out, 'kyci'), {recursive: true});
+for (const n of await readdir(path.join(pagesSrc, 'kyci'))) await copyFile(path.join(pagesSrc, 'kyci', n), path.join(out, 'kyci', n));
 await mkdir(path.join(out, 'img'), {recursive: true});
 for (const n of await readdir(pagesSrc)) if (n.endsWith('.html')) await copyFile(path.join(pagesSrc, n), path.join(out, n));
 for (const n of await readdir(path.join(pagesSrc, 'img'))) await copyFile(path.join(pagesSrc, 'img', n), path.join(out, 'img', n));
+// v1.167: 정책 동향 묶음(gw-policy-<sha>.js). 본 번들이 파일 이름의 SHA-256 으로 부르므로 번들에 적힌 것과 같은 파일이 있어야 한다.
+const polFiles = (await readdir(live)).filter(n => /^gw-policy-[a-f0-9]{64}\.js$/.test(n));
+const polSha = (bundle.match(/gw-policy-/) ? (bundle.match(/[a-f0-9]{64}/g) || []).find(h => polFiles.includes(`gw-policy-${h}.js`)) : '') || '';
+if (bundle.includes('gw-policy-') && !polSha) throw Error('정책 동향 묶음 파일이 번들과 맞지 않습니다');
+if (polSha) { const text = await readFile(path.join(live, `gw-policy-${polSha}.js`), 'utf8'); if (createHash('sha256').update(text).digest('hex') !== polSha) throw Error('정책 동향 묶음 해시 불일치'); await writeFile(path.join(out, `gw-policy-${polSha}.js`), text); }
+// 지금 배포 중인 본 번들이 부르는 이전 묶음도 한 세대 더 올려 둔다(아직 업데이트하지 못한 PC가 정책 동향을 못 여는 일을 막는다). 받지 못하면 건너뛴다.
+if (polSha && process.env.CI) {
+  try {
+    const site = 'https://sysmetrix.github.io/groupware/';
+    const cur = await (await fetch(site + 'current.json', {cache: 'no-store'})).json();
+    const old = await (await fetch(site + cur.file, {cache: 'no-store'})).text();
+    for (const h of new Set(old.match(/[a-f0-9]{64}/g) || [])) {
+      if (h === polSha) continue;
+      const r = await fetch(site + `gw-policy-${h}.js`, {cache: 'no-store'});
+      if (!r.ok) continue;
+      const tx = await r.text();
+      if (createHash('sha256').update(tx).digest('hex') === h) await writeFile(path.join(out, `gw-policy-${h}.js`), tx);
+    }
+  } catch {}
+}
 await Promise.all([writeFile(path.join(out,'index.html'),html),writeFile(path.join(out,`gw-live-${hash}.js`),bundle),writeFile(path.join(out,'gw-bisu-extension.zip'),extZip),writeFile(path.join(out,'current.json'),JSON.stringify(currentMeta))]);
 console.log(JSON.stringify({page:path.join(out,'index.html'),hash,signed:!!sig,bookmarkBytes:bookmark.length}));

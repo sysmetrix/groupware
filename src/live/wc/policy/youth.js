@@ -119,7 +119,7 @@
   HOME_ACTS.polCertOpen = (el, v) => { const p = policyState(); p.cx = p.cx === v ? '' : String(v || ''); polListPaint(); };
   function polCertList() {
     const p = policyState(), keys = polKeys(), c = p.cache.cert, err = p.err.cert, demo = !!window.BWYFGW_DEMO;
-    const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts" style="justify-content:center">${button}</div>`}</div>`;
+    const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts u-jc-center">${button}</div>`}</div>`;
     if (!keys.dataGo && !demo) return empty('공공데이터 연결이 필요합니다', '키를 연결하면 청소년 활동 인증프로그램을 볼 수 있습니다.', '<button class="btn sm primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button>');
     if (err || !c || !c.bucheon) return !err && p.busy ? `<div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>` : empty(err ? '조회 못 함' : '아직 받지 않았습니다', err || '', `<button class="btn sm" data-act="polRefresh">${err ? '다시 받기' : '받기'}</button>`);
     const f = p.cache.facility, ours = f && f.rows ? R.policyFacilityView(f.rows, f.act, 'bucheon').filter(r => r.ours).map(r => r.name) : [], wide = p.region === 'gyeonggi';
@@ -138,19 +138,19 @@
   const POL_STAT_KW = ['학업중단', '스트레스', '안녕감', '정책 사업', '시설 이용', '진로', '참여', '코로나'];
   function polStatView() {
     const p = policyState(), keys = polKeys(), c = p.cache.statidx, err = p.err.statidx, demo = !!window.BWYFGW_DEMO;
-    const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts" style="justify-content:center">${button}</div>`}</div>`;
+    const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts u-jc-center">${button}</div>`}</div>`;
     if (!keys.dataGo && !demo) return empty('공공데이터 연결이 필요합니다', '키를 연결하면 청소년 종합 실태조사 통계를 볼 수 있습니다.', '<button class="btn sm primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button>');
     if (p.stx) return polStatDetail();
     if (err) return empty('조회 못 함', err, '<button class="btn sm" data-act="polStatRetry">다시 받기</button>');
     if (!c || !Array.isArray(c.list)) return p.statBusy || p.busy ? `<div class="empty pol-empty"><span class="spin"></span> 통계 목록을 만드는 중입니다(처음 한 번만, 20초쯤).</div>` : empty('아직 받지 않았습니다', '', '<button class="btn sm" data-act="polStatRetry">받기</button>');
     const q = polQNorm(p.q), list = c.list.map(([n, k], i) => [n, k, i]).filter(([n]) => !q || polQNorm(n).includes(q));
-    const chips = `<div class="pol-chips" style="margin:0 0 10px">${POL_STAT_KW.map(w => `<button class="chip ${p.q === w ? 'on' : ''}" data-act="polStatKw" data-v="${esc(w)}">${esc(w)}</button>`).join('')}</div>`;
+    const chips = `<div class="pol-chips u-m-0-0-10px">${POL_STAT_KW.map(w => `<button class="chip ${p.q === w ? 'on' : ''}" data-act="polStatKw" data-v="${esc(w)}">${esc(w)}</button>`).join('')}</div>`;
     if (!list.length) return `${chips}<div class="empty pol-empty"><b>해당하는 통계가 없습니다</b>'${esc(p.q)}'이(가) 들어간 통계 이름이 없습니다. 더 짧은 낱말로 찾아 보세요.</div>`;
     const shown = list.slice(0, p.more + 20);
     return `${chips}<p class="muted pol-note">청소년 종합 실태조사(${esc(c.year || '2020')}년, 성평등가족부) 통계 ${esc(polNum(c.list.length))}개${q ? ' 중 ' + esc(polNum(list.length)) + '개' : ''}. 하나를 누르면 성별·연령별·지역규모별·가구소득별 표를 보여 드립니다.</p><ul class="pol-list">${shown.map(([n, k, i]) => `<li><button type="button" class="pol-row pol-btn" data-act="polStatPick" data-v="${i}"><span class="pol-d">${esc(polNum(k))}줄</span><span class="pol-t">${esc(n)}</span></button></li>`).join('')}</ul>${list.length > shown.length ? `<div class="acts"><button class="btn sm ghost" data-act="polMore">더 보기 (${polNum(list.length - shown.length)}개 남음)</button></div>` : ''}`;
   }
   function polStatDetail() {
-    const p = policyState(), x = p.stx, back = '<div class="acts" style="margin:0 0 8px"><button class="btn sm" data-act="polStatBack">← 통계 목록</button></div>';
+    const p = policyState(), x = p.stx, back = '<div class="acts u-m-0-0-8px"><button class="btn sm" data-act="polStatBack">← 통계 목록</button></div>';
     if (x.busy) return `${back}<div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>`;
     if (x.err || !x.rows) return `${back}<div class="empty pol-empty"><b>조회 못 함</b>${esc(x.err || '통계를 읽지 못했습니다.')}</div>`;
     const t = R.policyStatTable(x.rows, x.g);
@@ -168,32 +168,3 @@
     const home = r.url, map = R.policyMapUrl(r.name, r.lat, r.lon, r.addr);
     return (home ? `<a class="btn sm ghost" href="${esc(home)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.name + ' 홈페이지(새 창)')}">홈페이지${ic('ext')}</a>` : '') + (map ? `<a class="btn sm ghost" href="${esc(map)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.name + ' 지도(새 창)')}">지도${ic('ext')}</a>` : '');
   }
-  function polFacDetail(r) {
-    const p = policyState(), a = r.act, kv = (k, v) => (v ? `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>` : '');
-    const det = a && a.det ? Object.entries(a.det).map(([k, v]) => k + ' ' + v).join(' · ') : '';
-    const cr = p.cache.cert, certs = cr ? (cr.bucheon || []).concat(cr.gyeonggi || []).filter(x => x.org === r.name).filter((x, i, l) => l.findIndex(y => y.id === x.id) === i) : [];
-    const acts = a && a.names && a.names.length ? `<div><dt>신고된 수련활동</dt><dd>${esc(polNum(a.n))}개${a.cert ? esc(' · 인증 ' + a.cert + '개') : ''}<ul class="pol-fl">${a.names.slice(0, 6).map(n => `<li>${esc(n)}</li>`).join('')}</ul>${a.n > 6 ? '<span class="muted">처음 6개만 보입니다</span>' : ''}</dd></div>` : '';
-    const cl = certs.length ? `<div><dt>인증 프로그램</dt><dd><ul class="pol-fl">${certs.slice(0, 5).map(x => `<li>${esc(x.name)}<span class="muted">${esc(' · ' + [R.policyCertPrice(x.price), x.target].filter(Boolean).join(' · '))}</span></li>`).join('')}</ul>${certs.length > 5 ? `<span class="muted">${esc(polNum(certs.length - 5))}개 더 · 자료실 인증 프로그램에서 봅니다</span>` : ''}</dd></div>` : '';
-    const pin = typeof polPin === 'function' ? polPin('청소년수련시설', '성평등가족부', r.name + ' 청소년수련시설', '', r.url) : '';
-    return `<div class="pol-fdet" role="region" aria-label="${esc(r.name + ' 상세')}"><dl>${kv('운영', [r.mode, r.op].filter(Boolean).join(' '))}${kv('설치', [r.own, r.pub].filter(Boolean).join(' · '))}${kv('주소', r.addr)}${kv('전화', R.policyTelText(r.tel))}${kv('팩스', R.policyTelText(r.fax))}${kv('운영시간', r.hours)}${kv('휴관', r.hol)}${kv('주차', r.park)}${kv('정원', r.cap ? polNum(r.cap) + '명' + (r.stay ? ' (숙박 ' + polNum(r.stay) + '명)' : '') : '')}${kv('최초 등록', r.since ? R.policyDateText(r.since) : '')}${kv('안전 종합평가', a && a.grade ? a.grade + '(' + a.yr + '년)' + (det ? ' · 분야별 ' + det : '') : '')}${acts}${cl}</dl><div class="acts">${polFacLinks(r)}${pin}<button type="button" class="btn sm ghost" data-act="polFacOpen" data-v="${esc(r.id)}">접기</button></div></div>`;
-  }
-  function polFacilityList() {
-    const p = policyState(), keys = polKeys(), c = p.cache.facility, err = p.err.facility, demo = !!window.BWYFGW_DEMO;
-    const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts" style="justify-content:center">${button}</div>`}</div>`;
-    if (!keys.dataGo && !demo) return empty('공공데이터 연결이 필요합니다', '키를 연결하면 청소년 수련시설을 볼 수 있습니다.', '<button class="btn sm primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button>');
-    if (err || !c) return !err && p.busy ? `<div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>` : empty(err ? '조회 못 함' : '아직 받지 않았습니다', err || '', `<button class="btn sm" data-act="polRefresh">${err ? '다시 받기' : '받기'}</button>`);
-    const all = R.policyFacilityView(c.rows, c.act, p.region), rows = polFilterRows(all, 'facility'), wide = p.region === 'gyeonggi';
-    if (all.length && !rows.length) return polNoMatch();
-    if (!rows.length) return empty('해당하는 시설이 없습니다', '이 지역의 수련시설 자료가 없습니다.');
-    const shown = rows.slice(0, p.more);
-    const li = shown.map(r => {
-      const a = r.act, open = p.fx === r.id, sub = [r.own, r.op ? (r.mode ? r.mode + ' ' : '') + r.op : '', r.cap ? `정원 ${polNum(r.cap)}명` : '', wide ? r.sgg : '', r.addr, R.policyTelText(r.tel), a && a.grade ? `안전 종합평가 ${a.grade}(${a.yr}년)` : '', a ? `신고된 수련활동 ${polNum(a.n)}개(이름 기준)${a.cert ? ' · 인증 ' + a.cert + '개' : ''}` : ''].filter(Boolean).join(' · ');
-      const nm = r.url ? `<a class="pol-nm" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="홈페이지 열기(새 창)">${esc(r.name)}${ic('ext')}</a>` : esc(r.name);
-      return `<li class="pol-li pol-fli ${open ? 'open' : ''}"><div class="pol-row pol-frow"><span class="pol-d">${esc(r.type)}</span><span class="pol-t">${r.ours ? '<span class="bdg check">재단 운영</span> ' : ''}${nm}</span><span class="pol-sub">${esc(sub)}</span><span class="pol-fa">${polFacLinks({...r, url: ''})}<button type="button" class="btn sm ghost" data-act="polFacOpen" data-v="${esc(r.id)}" aria-expanded="${open}">${open ? '접기' : '상세'}</button></span></div>${open ? polFacDetail(r) : ''}</li>`;
-    }).join('');
-    const warn = (c.notes || []).map(n => `<span class="pol-warn">${esc(n)}</span> `).join('');
-    return `<p class="muted pol-note">${esc(wide ? '경기도 청소년수련시설 전체' : '부천시 청소년수련시설')}(성평등가족부) · 이름을 누르면 시설 홈페이지, [상세]에서 운영·연락·안전 평가·신고 활동을 봅니다. 안전 평가와 수련활동 신고는 한국청소년활동진흥원 자료. ${warn}${polFiltered('facility') ? `${esc(polNum(rows.length))}곳 표시(전체 ${esc(polNum(all.length))}곳). ` : ''}${esc(polAt(c.at))} 기준.</p><ul class="pol-list">${li}</ul>${rows.length > shown.length ? `<div class="acts"><button class="btn sm ghost" data-act="polMore">더 보기 (${polNum(rows.length - shown.length)}곳 남음)</button></div>` : ''}`;
-  }
-  HOME_ACTS.polFacOpen = (el, v) => { const p = policyState(); p.fx = p.fx === v ? '' : String(v || ''); polListPaint(); };
-  // 재단·지역의 시설 표에서 [상세]: 자료실 청소년 시설 탭을 부천시로 열고 그 시설을 펼친다.
-  HOME_ACTS.polFacGo = (el, v) => { const p = policyState(), g = POL_GROUPS.find(x => x[1].includes('facility')); p.mode = 'library'; p.tab = 'facility'; if (g) p.gt[g[0]] = 'facility'; p.region = 'bucheon'; p.q = ''; p.fx = String(v || ''); p.more = 20; renderMain(); setTimeout(() => { const e = root.querySelector('.pol-fli.open'); if (e) e.scrollIntoView({block: 'center'}); }, 0); };

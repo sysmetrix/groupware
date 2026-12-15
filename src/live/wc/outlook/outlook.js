@@ -14,6 +14,8 @@
     }
     return S.outlook;
   }
+  // v1.179 설정 > 외부 연결의 '공개 자료' 탭이 쓰는 값: 날씨·뉴스의 마지막 결과
+  function outlookStatusInput() { const o = outlookState(); return {wx: o.wx ? {at: o.wx.at} : null, wxErr: o.wxErr || '', news: o.news || {}, newsErr: o.newsErr || ''}; }
   const olSave = () => { const o = outlookState(), keys = Object.keys(o.news).sort((a, b) => (o.news[b].at || 0) - (o.news[a].at || 0)).slice(0, OL_NEWS_KEEP); const news = {}; keys.forEach(k => { news[k] = o.news[k]; }); o.news = news; store.set('outlookCache', {wx: o.wx, news}); };
   const olRepaint = () => { if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); };
   // 원문 글자로 받는다(RSS XML 용). 실패는 {error} 로 돌려준다(던지지 않음).
@@ -147,7 +149,7 @@
   // ---------- 뉴스 ----------
   // 어떤 주제·범위의 검색인지: 정책 동향의 지금 주제(없으면 청소년)를 따른다. scope 'local' 이면 지역 이름(부천)을 앞에 붙인다.
   function newsQueryNow() {
-    const o = outlookState(), topic = typeof policyHomeTopic === 'function' ? policyHomeTopic() : R.POLICY_TOPICS[0];
+    const o = outlookState(), topic = typeof policyHomeTopic === 'function' ? policyHomeTopic() : R.OUTLOOK_DEFAULT_TOPIC;
     return {topic, query: R.outlookNewsQuery(topic.nq || topic.news || topic.words, o.scope === 'local' ? '부천' : ''), label: topic.label};
   }
   // v1.143 뉴스 받기: 같은 Google 뉴스 RSS 를 서로 다른 두 경로로 동시에 받아 먼저 온 쪽을 쓴다. 한 경로가 하루 한도(429)·접속 거부로 막혀도 다른 쪽이 받는다.

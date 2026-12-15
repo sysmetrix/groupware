@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import {gzipSync, deflateRawSync, constants as zc} from 'node:zlib';
 import {minifySafely, TERSER_VERSION} from './terser-minify.mjs';
 import {wcPartNames} from './lib/wc-parts.mjs';
+import {planPolicyChunk, SHA_TOKEN} from './lib/policy-chunk.mjs';
 import {foldGuards} from './lib/guards.mjs';
 import {parseFragment, walk as walkAst} from './lib/js-ast.mjs';
 
@@ -84,7 +85,12 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 1958KB(v1.151.0, 2026-12-12, 1950KB에서 상향: 사용자 요청 '오늘 한 개선을 같은 패턴의 다른 화면에도' - 범용 이어 불러오기(찾기·문서 찾기·메일 검색·할 일), 홈 정책 카드의 다른 주제·현장 바로가기·인구 받기, 주제별 뉴스 검색어 15개, 설정의 확장 기능 상태가 약 +6KB. 대부분 한글 문구(글자당 3바이트)라 줄이기 어렵다).
 // 1960KB(v1.154.1, 2026-12-12, 1958KB에서 상향: 사용자 요청 '문서 닫을 때 경고가 길고 결재완료 문서에도 뜬다' - 결재완료 판정(paneDocDone)·칸별 기준 비교·원장 원본 열기와 업데이트 내역 문구가 약 +1KB로 예산을 120바이트 넘었고, 올린 뒤 여유는 약 1KB).
 // 1964KB(v1.155.0, 2026-12-12, 1960KB에서 상향: 사용자 요청 '일정 달력의 스크롤 압박 해결' - 날짜 칸 묶기·줄 제한(calendar.js)과 모두 펼치기 설정, 하루 상세 고정 CSS 약 +1.5KB와 앞선 결의 원본 열기 수정으로 여유가 바닥나 상향했고, 올린 뒤 여유는 약 2.5KB).
-export const MAX_SHIPPED_BUNDLE_BYTES = 1964 * 1024;
+// 1968KB(v1.159.0, 2026-12-12, 1964KB에서 상향: 사용자 요청 '상담복지개발원 공공데이터 전부 반영' - 자료 31종은 번들 밖 정적 파일로 두고, 상담·복지 탭의 표·시설 목록 화면 코드(policy/kyci.js)만 약 +2.4KB라 올렸고, 올린 뒤 여유는 약 1.7KB).
+// 1969KB(v1.160.0, 2026-12-13, 1968KB에서 상향: 사용자 요청 '청소년 시설 통합·상담 통계 재구조화' - 시설 탭(facility.js)과 통계 탭(kyci.js) 화면 코드가 앞선 시설 목록 코드를 대체하고도 약 +0.2KB 늘고, 같은 날 들어온 머리줄 개편(v1.159.3)이 약 +0.2KB라 여유가 바닥나 상향했고, 올린 뒤 여유는 약 0.8KB. 자료 자체는 번들 밖 정적 파일).
+// 1975KB(v1.161.0, 2026-12-13, 1969KB에서 상향: 사용자 요청 '헤더 빠른 작업·아이콘 인터랙션 개선 및 이름 영역 내 카드 팝오버 교체' - 헤더 아이콘 인터랙션 CSS와 내 카드 팝오버(core/overlays.js·wc.css) 약 +4.5KB로 예산을 넘어 상향했고, 올린 뒤 여유는 약 2.5KB).
+// 정책 동향 묶음(gw-policy-<sha>.js)의 크기 상한. 본 번들 상한과 따로 둔다(v1.167: 156KB로 시작해 200KB, v1.174: 정책 계산 모듈 약 75KB를 묶음으로 옮겨 260KB). 늘리려면 이유를 적는다.
+export const MAX_POLICY_CHUNK_BYTES = 260 * 1024;
+export const MAX_SHIPPED_BUNDLE_BYTES = 1975 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
@@ -228,6 +234,7 @@ export async function readSources(root = ROOT) {
     // 순수 로직 모듈: briefing.mjs 뒤에 이어 붙여 한 범위(R.*)로 내보낸다. 이름이 겹치지 않도록 home-model은 hm*, chat은 ch* 접두를 쓴다.
     // 모듈끼리는 Node용으로 "import {이름} from './x.mjs'"만 쓸 수 있고, 번들에서는 그 줄을 지운다(R1 6단계).
     briefing: [await read('briefing.mjs'), ...(await Promise.all(EXTRA_MODULES.map(f => read(f).catch(() => ''))))].join('\n'),
+    policyModel: await read('policy-model.mjs').catch(() => ''), // 묶음 분리(assemble 의 chunk 모드)에서 본 번들 briefing 에서 빼고 정책 묶음에 넣는다
   };
 }
 
@@ -461,9 +468,17 @@ export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS) {
 }
 
 /** Assembles the bundle text from sources. Pure: same input, same output. Returns a line map for error reporting. */
-export function assemble({collector, css, parts, template, briefing: briefingSrc, brand}) {
+export function assemble({collector, css, parts, template, briefing: briefingSrc, brand, policyModel}, {chunk: wantChunk = false} = {}) {
   if (parts.length < 10) throw new Error('work center parts missing');
   collector = trimIndentLines(stripCommentLines(collector));
+  // v1.174: 묶음 모드에서는 정책 계산 모듈(policy-model.mjs)을 본 번들 briefing 에서 빼 정책 묶음으로 옮긴다. briefing 안에 원문이 정확히 한 번 있을 때만 한다.
+  let model = null;
+  if (wantChunk && policyModel && briefingSrc.split(policyModel).length === 2) {
+    briefingSrc = briefingSrc.split(policyModel).join('');
+    const m0 = trimIndentLines(stripCommentLines(policyModel)).replace(/^import[ \t]*\{[^}\n]*\}[ \t]*from[ \t]*'\.\/[\w-]+\.mjs';[ \t]*$/gm, '');
+    if (/^\s*import\s/m.test(m0)) throw new Error('policy-model.mjs must stay dependency-free to be bundled.');
+    model = {body: m0.replace(/^export\s+(?=(async\s+)?function|const|let|class)/gm, ''), exports: [...m0.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z0-9_]+)/gm)].map(x => x[1])};
+  }
   const trimmedBriefing = trimChangelog(briefingSrc, CHANGELOG_DETAIL, CHANGELOG_SHIP);
   {
     const mk = 'export const CHANGELOG = [\n', a = trimmedBriefing.indexOf(mk), b = a < 0 ? -1 : trimmedBriefing.indexOf('\n];', a);
@@ -471,6 +486,9 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
   }
   briefingSrc = trimIndentLines(stripCommentLines(trimmedBriefing));
   parts = parts.map(p => ({...p, src: trimIndentLines(stripCommentLines(p.src))}));
+  // v1.167: 정책 동향 조각은 본 번들 밖 묶음(gw-policy-<sha>.js)으로 뺀다(wantChunk 일 때만; 시험·검사는 기본으로 한 덩어리를 본다).
+  let policyChunk = null;
+  if (wantChunk) { const plan = planPolicyChunk(parts, template, {packLongStrings, packCss}, model); if (plan) { parts = plan.mainParts; policyChunk = plan.chunk; } }
   const halves = template.split(PARTS_MARK);
   if (halves.length !== 2) throw new Error('work center parts were not assembled (workcenter.browser.js needs exactly one /*@WC_PARTS@*/ marker)');
   const wcCss = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n+/g, '\n').replace(/^[ \t]+/gm, '').replace(/;\s+/g, ';').replace(/\{\s+/g, '{').replace(/\s+\}/g, '}')
@@ -525,8 +543,22 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
   const exported = [...briefingSrc.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z0-9_]+)/gm)].map(m => m[1]);
   const version = (workcenter.match(/const VERSION = '([^']+)'/) || [])[1] || '';
   // v1.0.0: 브라우저 쪽(R.이름)과 공개 API에서 실제로 부르는 것만 내보낸다. 나머지(노드 보고서·시험 전용)는 압축기가 지운다.
-  const outside = collector + runner + workcenter;
-  const shipped = exported.filter(n => PUBLIC_REPORT_API.has(n) || new RegExp(`\\b(?:R|BWYFGW_REPORT)\\.${n}\\b`).test(outside));
+  const outside = collector + runner + workcenter + (policyChunk ? policyChunk.src : ''); // 정책 묶음이 R.이름 으로 부르는 순수 함수도 본 번들의 R 에 있어야 한다
+  if (model) {
+    // 모델이 묶음 안에서 본 번들 R 에서 꺼내 쓰는 이름만 허용한다(그 밖의 자유 변수는 묶음이 실행될 때 ReferenceError 가 되므로 빌드가 멈춘다).
+    const t = parseFragment(model.body), free = t.globals ? [...t.globals.keys()] : [], ok = new Set(['tdMetaCompose', 'Array', 'Boolean', 'Date', 'Error', 'JSON', 'Map', 'Math', 'Number', 'Object', 'Promise', 'RegExp', 'Set', 'String', 'Symbol', 'URL', 'URLSearchParams', 'Intl', 'isFinite', 'isNaN', 'parseFloat', 'parseInt', 'encodeURIComponent', 'decodeURIComponent', 'encodeURI', 'decodeURI', 'undefined', 'NaN', 'Infinity', 'TextEncoder', 'TextDecoder', 'window', 'console']);
+    const extra = free.filter(n => !ok.has(n));
+    if (extra.length) throw new Error(`정책 모델이 묶음 안에서 찾을 수 없는 이름을 씁니다: ${extra.slice(0, 8).join(', ')}`);
+  }
+  const forced = new Set(model ? ['tdMetaCompose'] : []); // 정책 모델이 묶음 안에서 R 에서 꺼내 쓰는 본 번들 함수
+  const shipped = exported.filter(n => PUBLIC_REPORT_API.has(n) || forced.has(n) || new RegExp(`\\b(?:R|BWYFGW_REPORT)\\.${n}\\b`).test(outside));
+  if (model) {
+    // 옮긴 이름을 본 번들이 아직 부르면 번들이 도는 중에 깨진다: R.이름 참조와 briefing 안의 맨 이름 참조를 모두 막는다.
+    const mainText = collector + runner + workcenter, declared = new Set();
+    walkAst(parseFragment(model.body), n => { if (/^Symbol(Defun|Const|Let|Var)$/.test(n.TYPE) && n.scope && n.scope.TYPE === 'Toplevel' || (/^Symbol(Defun|Const|Let|Var)$/.test(n.TYPE) && n.scope && n.scope.parent_scope && n.scope.parent_scope.TYPE === 'Toplevel' && n.scope.name && n.scope.name.name === 'boot')) declared.add(n.name); });
+    const bad = [...model.exports.filter(n => new RegExp(`\\b(?:R|BWYFGW_REPORT)\\.${n}\\b`).test(mainText)), ...[...declared].filter(n => new RegExp(`(?<![\\w$.])${n}(?![\\w$])`).test(briefing))];
+    if (bad.length) { const at = n => { for (const [lab, txt] of [['collector', collector], ['runner', runner], ['workcenter', workcenter], ['briefing', briefing]]) { const i = txt.search(new RegExp(`(?<![\\w$])${n}(?![\\w$])`)); if (i >= 0) return `${lab}: …${txt.slice(Math.max(0, i - 60), i + 40).replace(/\n/g, ' ')}…`; } return ''; }; throw new Error(`정책 묶음으로 옮긴 정책 모델 이름을 본 번들이 아직 씁니다: ${[...new Set(bad)].slice(0, 8).map(n => n + ' ← ' + at(n)).join(' | ')}`); }
+  }
   const segs = [
     {label: 'header', text: `/* BWYF groupware live bundle v${version} — generated by scripts/live-build.mjs */\n`},
     {label: 'collector.browser.js', text: `${collector}\n`},
@@ -538,7 +570,25 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
   const lineMap = [];
   let line = 1;
   for (const s of segs) { const n = s.text.split('\n').length - 1; lineMap.push({label: s.label, start: line, end: line + Math.max(n, 1) - 1}); line += n; }
-  return {bundle, workcenter, exported, shipped, version, lineMap};
+  return {bundle, workcenter, exported, shipped, version, lineMap, policyChunk};
+}
+
+/**
+ * 정책 묶음을 압축하고 SHA-256 을 붙여 본 번들의 자리(SHA_TOKEN)를 채운다. policyChunk 가 없으면 그대로 돌려준다.
+ * minify=false 는 둘러보기(읽기 쉬운 조립본)용이다.
+ */
+export async function finalizeChunk(asm, {minify = true} = {}) {
+  if (!asm.policyChunk) return {bundle: asm.bundle, chunk: null};
+  if (asm.bundle.split(SHA_TOKEN).length !== 2) throw new Error('본 번들에서 정책 묶음 해시 자리를 한 곳만 찾지 못했습니다(글자 묶음에 들어갔을 수 있습니다)');
+  let text = asm.policyChunk.src;
+  if (minify) text = await minifySafely(foldGuards(text).code);
+  const hash = sha256(text);
+  if (minify && Buffer.byteLength(text, 'utf8') > MAX_POLICY_CHUNK_BYTES) throw new Error(`정책 묶음 ${Buffer.byteLength(text, 'utf8')} bytes > 상한 ${MAX_POLICY_CHUNK_BYTES} bytes`);
+  const syntax = syntaxError(text, 'gw-policy.js');
+  if (syntax) throw new Error(`정책 묶음 문법 오류: ${syntax.message}`);
+  const bad = text.match(/[\uFDD0-\uFDEF\uFFFE\uFFFF]/);
+  if (bad) throw new Error(`정책 묶음에 크롬이 거부하는 문자 U+${bad[0].charCodeAt(0).toString(16).toUpperCase()}가 있습니다`);
+  return {bundle: asm.bundle.split(SHA_TOKEN).join(hash), chunk: {file: `gw-policy-${hash}.js`, text, sha256: hash, bytes: Buffer.byteLength(text, 'utf8'), exports: asm.policyChunk.exports, acts: asm.policyChunk.acts}};
 }
 
 const sha256 = s => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
@@ -643,7 +693,9 @@ export function parseArgs(argv) {
 }
 
 export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROOT} = {}) {
-  const {bundle: assembledBundle, workcenter, exported, version, lineMap} = assemble(await readSources(root));
+  const asm = assemble(await readSources(root), {chunk: true});
+  const {workcenter, exported, version, lineMap} = asm;
+  const {bundle: assembledBundle, chunk} = await finalizeChunk(asm);
   // Parse before minifying so source errors retain deterministic, readable source-file line diagnostics.
   const assembledSyntax = syntaxError(assembledBundle, 'gw-live.js (assembled)');
   if (assembledSyntax) {
@@ -666,6 +718,9 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
   const hash = sha256(bundle);
   await fs.mkdir(extDir, {recursive: true});
   await fs.writeFile(path.join(outDir, 'gw-live.js'), bundle);
+  // 정책 동향 묶음: 본 번들이 SHA-256 으로 부르는 파일. 배포 사이트에 함께 올린다(scripts/quick-install-page.mjs). 이전 판 파일은 지운다.
+  for (const f of await fs.readdir(outDir)) if (/^gw-policy-[a-f0-9]{64}\.js$/.test(f) && (!chunk || f !== chunk.file)) await fs.rm(path.join(outDir, f));
+  if (chunk) await fs.writeFile(path.join(outDir, chunk.file), chunk.text);
   // Chrome/Edge extension (Manifest V3): loads the same bundle on gw.bwyf.or.kr and shows the launcher button.
   const verNum = (workcenter.match(/const VERSION = '([\d.]+)'/) || [])[1] || '4.0.0';
   await fs.writeFile(path.join(extDir, 'manifest.json'), JSON.stringify({
@@ -678,7 +733,7 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
     // MCP 연결 점검은 확장 전용 화면에서 사용자가 지정한 HTTPS 호스트만 선택적으로 승인한다.
     optional_host_permissions: ['https://*/*'],
     options_page: 'agent-hub.html',
-    host_permissions: ['https://calendar.google.com/*', 'https://news.google.com/*', 'https://generativelanguage.googleapis.com/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*', 'https://gw.bwyf.or.kr/*'],
+    host_permissions: ['https://calendar.google.com/*', 'https://news.google.com/*', 'https://www.youthcenter.go.kr/*', 'https://generativelanguage.googleapis.com/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*', 'https://gw.bwyf.or.kr/*'],
     background: {service_worker: 'background.js'},
     content_scripts: [
       // MAIN world: runs in the page itself (needs the page's own groupware client); no string injection.
@@ -713,7 +768,7 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
   await fs.writeFile(path.join(outDir, 'install.html'), installPage({install, mini, version: wcVersion, hash}));
   if (copyTo) { await fs.mkdir(copyTo, {recursive: true}); await fs.writeFile(path.join(copyTo, 'gw-live.js'), bundle); }
   await fs.writeFile(path.join(outDir, 'gw-live.sha256'), hash);
-  return {bundle: path.join(outDir, 'gw-live.js'), bundleBytes: shippedBytes, bundleKB: Math.round(shippedBytes / 1024), installKB: Math.round(install.length / 1024), miniKB: Math.round(mini.length / 1024), sha256: hash.slice(0, 12), version, policy: policy.action, terser: TERSER_VERSION, exported};
+  return {bundle: path.join(outDir, 'gw-live.js'), bundleBytes: shippedBytes, bundleKB: Math.round(shippedBytes / 1024), installKB: Math.round(install.length / 1024), miniKB: Math.round(mini.length / 1024), sha256: hash.slice(0, 12), version, policy: policy.action, terser: TERSER_VERSION, policyChunk: chunk ? {file: chunk.file, bytes: chunk.bytes, sha256: chunk.sha256.slice(0, 12)} : null, exported};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

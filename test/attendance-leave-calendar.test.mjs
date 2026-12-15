@@ -18,7 +18,7 @@ function attendanceHtml(history) {
 
 test('approved multi-day leave marks every date, including dates without attendance rows', () => {
   const html = attendanceHtml([{approved: true, days: 3, start: '20261105', end: '20261107', kind: '연차'}]);
-  for (const day of ['20261105', '20261106', '20261107']) assert.match(html, new RegExp(`<div class="c lv[^>]*data-v="${day}"[^>]*>[\\s\\S]*?<div class="muted" style="font-size:12px">휴가</div>`));
+  for (const day of ['20261105', '20261106', '20261107']) assert.match(html, new RegExp(`<div class="c lv[^>]*data-v="${day}"[^>]*>[\\s\\S]*?<div class="muted u-fs-12px">휴가</div>`));
 });
 
 test('unapproved or malformed leave periods do not color unrelated calendar dates as approved leave', () => {

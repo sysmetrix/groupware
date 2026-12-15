@@ -7,11 +7,10 @@ const wc = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'u
 const shell = wc('core/shell.js'), views = wc('core/views.js'), events = wc('core/events.js');
 const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8');
 
-test('로고 옆에 재단 이름과 둘째 줄(GW 비서 → 처음 화면으로)이 있고, 이름은 정책·소속 기관으로 채운다', () => {
-  assert.match(shell, /<span class="brand-name"><b id="orgName">[^<]+<\/b><small><span class="bn-a">GW 비서<\/span><span class="bn-b">처음 화면으로 · H<\/span><\/small><\/span>/);
+test('로고 옆에 BWYF와 둘째 줄(GW 비서 → 처음 화면으로)이 있고, 소속 기관명으로 덮어쓰지 않는다', () => {
+  assert.match(shell, /<span class="brand-name"><b id="orgName">BWYF<\/b><small><span class="bn-a">GW 비서<\/span><span class="bn-b">처음 화면으로 · H<\/span><\/small><\/span>/);
   assert.match(shell, /class="home" data-act="home" aria-label="GW 비서 처음 화면 \(H\)"/);
-  assert.match(views, /POLICY\.orgName \|\| \(S\.raw && S\.raw\.principal && S\.raw\.principal\.compName\)/);
-  assert.match(views, /on\.textContent = nm/);
+  assert.doesNotMatch(views, /#orgName/);
 });
 
 test('접은 메뉴(navmini)에서도 이름을 숨기지 않고, 900px 이하에서만 로고만 남긴다', () => {

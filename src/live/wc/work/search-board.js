@@ -10,7 +10,7 @@
         ...(r.groups?.doc?.items || []).map(x => ({kind: '결재', title: x.title, sub: x.docNo || x.drafter || '', date: String(x.date || '').slice(0, 10), url: x.url || ''})),
         ...(r.groups?.mail?.items || []).map(x => ({kind: '메일', title: x.subject, sub: x.from || '', date: String(x.date || '').slice(0, 10), url: ''})),
       ].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 8);
-      box.innerHTML = `<div class="box tip"><b>관련 사안 흐름</b> <span class="muted">“${esc(q)}” 기준 ${items.length}건</span>${items.length ? items.map(it => `<div class="trow"><span><span class="bdg tag">${esc(it.kind)}</span> ${esc(it.title)}${it.sub ? ` <span class="muted">(${esc(it.sub)})</span>` : ''}</span><span class="muted nowrap">${esc(it.date)}${it.url ? ` <button class="btn sm ghost" data-act="openUrl" data-url="${esc(it.url)}" data-title="${esc(it.title)}">열기</button>` : ''}</span></div>`).join('') : '<div class="muted" style="margin-top:4px">연결된 사안 문서를 찾지 못했습니다.</div>'}</div>`;
+      box.innerHTML = `<div class="box tip"><b>관련 사안 흐름</b> <span class="muted">“${esc(q)}” 기준 ${items.length}건</span>${items.length ? items.map(it => `<div class="trow"><span><span class="bdg tag">${esc(it.kind)}</span> ${esc(it.title)}${it.sub ? ` <span class="muted">(${esc(it.sub)})</span>` : ''}</span><span class="muted nowrap">${esc(it.date)}${it.url ? ` <button class="btn sm ghost" data-act="openUrl" data-url="${esc(it.url)}" data-title="${esc(it.title)}">열기</button>` : ''}</span></div>`).join('') : '<div class="muted u-mt-4px">연결된 사안 문서를 찾지 못했습니다.</div>'}</div>`;
     } catch (e) { box.innerHTML = `<div class="box warn">사안 흐름을 읽지 못했습니다: ${esc(e.message)}</div>`; }
   }
 
@@ -62,7 +62,7 @@
     const mineRow = x => {
       const late = !x.done && x.due && R.dday(x.due) < 0;
       const bits = [x.done ? '완료' + (x.doneDate ? ' ' + md(x.doneDate) : '') : x.due ? '기한 ' + md(x.due) + (late ? ` · ${-R.dday(x.due)}일 지남` : '') : '기한 없음', x.readonly && x.by ? esc(x.by) + '님이 준 할 일' : '', x.plan ? '예산 계획' : '', x.snippet ? `${esc(x.hit)} · ${hl(x.snippet, k1)}` : ''].filter(Boolean);
-      return `<div class="row" role="listitem" tabindex="0" data-act="mineOpen" data-id="${esc(x.id)}" style="grid-template-columns:90px 1fr auto"><span class="bdg tag">${x.done ? '끝낸 일' : '할 일'}</span><div class="mn"><div class="t">${hl(x.title, k1)}</div><div class="fx">${bits.join(' · ')}</div></div><div class="w">${esc(md(x.done ? x.doneDate || x.due : x.due))}</div></div>`;
+      return `<div class="row u-grid-template-columns-90px-1fr-auto" role="listitem" tabindex="0" data-act="mineOpen" data-id="${esc(x.id)}"><span class="bdg tag">${x.done ? '끝낸 일' : '할 일'}</span><div class="mn"><div class="t">${hl(x.title, k1)}</div><div class="fx">${bits.join(' · ')}</div></div><div class="w">${esc(md(x.done ? x.doneDate || x.due : x.due))}</div></div>`;
     };
     const mineGroup = () => {
       const m = s.mineRes; if (!m) return '';
@@ -72,7 +72,7 @@
       const note = [m.stale ? '그룹웨어에서 새로 읽지 못해 저장해 둔 목록으로 찾았습니다.' : '', m.partial ? '그룹웨어 ToDo를 끝까지 읽지 못해 일부만 찾았을 수 있습니다.' : '', s.searchQuery?.from ? '내 할 일은 기간과 관계없이 찾습니다.' : ''].filter(Boolean).join(' ');
       return head(m.total > shown ? `${m.total}건 중 ${shown}건 표시` : `${m.total}건`) + (m.total ? `<div class="list" role="list">${m.items.slice(0, shown).map(mineRow).join('')}</div>` + (more ? '<div class="acts ap-end"><button class="btn sm ghost" data-act="mineMore" data-auto-more="1">아래로 내리면 이어서 보입니다</button></div>' : '') : '<div class="muted">내 할 일(끝낸 일 포함)에서 결과 0건</div>') + (note ? `<p class="muted">${esc(note)}</p>` : '');
     };
-    const row = (t, id, pill, title, desc, when) => `<div class="row ${S.sel && S.sel.type === 'search' && S.sel.item && (S.sel.item.docId || S.sel.item.uid || S.sel.item.id || S.sel.item.fileId) === id ? 'sel' : ''}" role="listitem" tabindex="0" data-act="selSearch" data-t="${t}" data-id="${esc(id)}" style="grid-template-columns:90px 1fr auto"><span class="bdg tag">${esc(pill)}</span><div class="mn"><div class="t">${title}</div><div class="fx">${desc}</div></div><div class="w">${esc(when)}</div></div>`;
+    const row = (t, id, pill, title, desc, when) => `<div class="row ${S.sel && S.sel.type === 'search' && S.sel.item && (S.sel.item.docId || S.sel.item.uid || S.sel.item.id || S.sel.item.fileId) === id ? 'sel' : ''} u-grid-template-columns-90px-1fr-auto" role="listitem" tabindex="0" data-act="selSearch" data-t="${t}" data-id="${esc(id)}"><span class="bdg tag">${esc(pill)}</span><div class="mn"><div class="t">${title}</div><div class="fx">${desc}</div></div><div class="w">${esc(when)}</div></div>`;
     const byType = res?.groups || {}, groups = Object.values(byType), query = s.searchQuery;
     const gwOn = !!(query && query.types.length), mineN = s.mineRes && !s.mineRes.error ? s.mineRes.total : 0;
     const missing = !!res && ((gwOn && (query.types.some(t => !byType[t]) || !groups.length || groups.some(g => g.error || g.pageError || searchTotal(g) == null || ((g.exhausted || !g.items.length) && searchTotal(g) > g.items.length)))) || !!(s.mineRes && s.mineRes.error));
@@ -84,7 +84,7 @@
 <div class="bar"><span class="muted">찾을 곳</span><button class="chip ${mineOn(s) ? 'on' : ''}" data-act="stype" data-v="mine" aria-pressed="${mineOn(s)}">${mineOn(s) ? ic('check') : ''}내 할 일(끝낸 일 포함)</button>${types.map(k => `<button class="chip ${s.types.includes(k) ? 'on' : ''}" data-act="stype" data-v="${k}" aria-pressed="${s.types.includes(k)}">${s.types.includes(k) ? ic('check') : ''}${esc(searchTypeLabel(k))}</button>`).join('')}</div>
 ${busy}
 <p class="muted">계정에 보이는 그룹웨어 검색 색인 기준입니다. 결과가 없어도 권한 밖이거나 색인에 없는 자료의 존재 여부는 확인할 수 없습니다. 내 할 일은 이 비서가 읽어 둔 그룹웨어 ToDo에서 찾습니다.</p>
-${!res && !s.busy ? `<div class="card2"><div class="ct">이렇게 찾아보세요</div><div class="bar" style="margin:0">${['월간업무보고', '시간외근무', '노동이사제', '일상감사', ...(S.searchRecent || [])].filter((v, i, a) => a.indexOf(v) === i).slice(0, 8).map(k => `<button class="chip" data-act="searchExample" data-v="${esc(k)}">${ic('search')}${esc(k)}</button>`).join('')}</div><p class="muted" style="margin:10px 0 0">결재문서를 누르면 원본이 열리며 열람 기록이 남을 수 있습니다. 검색 자체는 열람 기록을 남기지 않습니다.</p></div>` : ''}
+${!res && !s.busy ? `<div class="card2"><div class="ct">이렇게 찾아보세요</div><div class="bar u-m-0">${['월간업무보고', '시간외근무', '노동이사제', '일상감사', ...(S.searchRecent || [])].filter((v, i, a) => a.indexOf(v) === i).slice(0, 8).map(k => `<button class="chip" data-act="searchExample" data-v="${esc(k)}">${ic('search')}${esc(k)}</button>`).join('')}</div><p class="muted" style="margin:10px 0 0">결재문서를 누르면 원본이 열리며 열람 기록이 남을 수 있습니다. 검색 자체는 열람 기록을 남기지 않습니다.</p></div>` : ''}
 ${res && !s.busy ? `<p role="status">“${esc(res.keyword)}” · ${query?.from ? `${searchDateText(query.from)} ~ ${searchDateText(query.to || '')}` : '전체 기간'}${zero ? ' · 이 범위에서 결과 0건' : count ? ` · ${count}건 확인` : ''}${missing ? ' · 일부 조회 실패 또는 범위 미확인' : ''}</p>` + [
       mineGroup(),
       group('doc', x => row('doc', x.docId, '결재문서', hl(x.title, res.keyword), `${x.form ? esc(x.form) + ' · ' : ''}${esc(x.docNo)} · ${esc(x.dept)} ${esc(x.drafter)} · ${hl(cleanSnip(x.snippet), res.keyword)}`, ymd8(x.date))),
@@ -92,8 +92,8 @@ ${res && !s.busy ? `<p role="status">“${esc(res.keyword)}” · ${query?.from 
       group('board', x => row('board', x.id, '게시판', hl(x.title, res.keyword), `${x.catTitle ? esc(x.catTitle) + ' · ' : ''}${esc(x.writer)} · ${hl(x.snippet, res.keyword)}`, String(x.date).slice(0, 10))),
       group('file', x => row('file', x.fileId, '첨부파일', hl(x.name, res.keyword), `${x.ext ? esc(x.ext.toUpperCase()) + ' · ' : ''}${esc(x.parent)} · ${esc(x.owner)}`, String(x.date).slice(0, 10))),
       group('schedule', x => row('schedule', x.id, '일정', hl(x.title, res.keyword), hl(x.snippet, res.keyword), String(x.start).slice(0, 10))),
-      group('person', x => `<div class="row" role="listitem" style="grid-template-columns:90px 1fr auto"><span class="bdg tag">사람</span><div class="mn"><div class="t">${esc(x.name)} ${esc(x.duty || x.position)}</div><div class="fx">${esc(x.dept)}${x.tel ? ' · ☎ ' + esc(x.tel) : ''}${x.email ? ' · ' + esc(x.email) : ''}</div></div><div>${x.email ? `<button class="btn sm" data-act="copy" data-v="${esc(x.email)}">메일 주소 복사</button>` : ''}</div></div>`),
-      group('contact', x => `<div class="row" role="listitem" style="grid-template-columns:90px 1fr auto"><span class="bdg tag">연락처</span><div class="mn"><div class="t">${esc(x.name)} ${esc(x.rank)}</div><div class="fx">${esc(x.company)} ${esc(x.dept)}${x.tel ? ' · ☎ ' + esc(x.tel) : ''}${x.email ? ' · ' + esc(x.email) : ''}</div></div><div></div></div>`),
+      group('person', x => `<div class="row u-grid-template-columns-90px-1fr-auto" role="listitem"><span class="bdg tag">사람</span><div class="mn"><div class="t">${esc(x.name)} ${esc(x.duty || x.position)}</div><div class="fx">${esc(x.dept)}${x.tel ? ' · ☎ ' + esc(x.tel) : ''}${x.email ? ' · ' + esc(x.email) : ''}</div></div><div>${x.email ? `<button class="btn sm" data-act="copy" data-v="${esc(x.email)}">메일 주소 복사</button>` : ''}</div></div>`),
+      group('contact', x => `<div class="row u-grid-template-columns-90px-1fr-auto" role="listitem"><span class="bdg tag">연락처</span><div class="mn"><div class="t">${esc(x.name)} ${esc(x.rank)}</div><div class="fx">${esc(x.company)} ${esc(x.dept)}${x.tel ? ' · ☎ ' + esc(x.tel) : ''}${x.email ? ' · ' + esc(x.email) : ''}</div></div><div></div></div>`),
     ].join('') : ''}`;
   }
   async function runSearch(types) {
@@ -104,7 +104,8 @@ ${res && !s.busy ? `<p role="status">“${esc(res.keyword)}” · ${query?.from 
     if (!selected.length && !mine) { toast('찾을 곳을 하나 이상 선택하세요.'); return; }
     const from = periodFrom(s.period);
     const seq = ++searchSeq, query = {kw, from, to: from ? R.kstNow(new Date()).date.replace(/-/g, '') : '', types: [...selected]};
-    s.busy = true; s.res = null; s.mineRes = null; s.mineShow = 8; s.moreBusy = {}; S.view = 'search'; render();
+    if (S.view !== 'search' && typeof pushViewHistory === 'function') pushViewHistory(S.view);
+    s.busy = true; s.res = null; s.mineRes = null; s.mineShow = 8; s.moreBusy = {}; S.view = 'search'; if (typeof writeViewUrl === 'function') writeViewUrl('search'); render();
     try {
       const mineP = mine ? mineSearchRun(kw) : Promise.resolve(null);
       const res = selected.length ? await GW.search(query.kw, {types: query.types, pageSize: 10, from: query.from, to: query.to}) : {keyword: kw, groups: {}};

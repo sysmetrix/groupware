@@ -59,7 +59,7 @@
         TD.list = all.filter(t => !R.tdIsSystemRecord(t));
         try { if (typeof doneSyncIngest === 'function') doneSyncIngest(all, r.complete !== false); } catch (e) { logError('done.sync', e.message); }
         try { if (typeof policySyncIngest === 'function') policySyncIngest(all, r.complete !== false); } catch (e) { logError('policy.sync', e.message); }
-        const ck = typeof R.contractCheckOnDemand === 'function' ? R.contractCheckOnDemand('todoList', r) : {ok: true};
+        const ck = typeof contractNote === 'function' ? contractNote('todoList', r) : typeof R.contractCheckOnDemand === 'function' ? R.contractCheckOnDemand('todoList', r) : {ok: true};
         TD.at = r.at; TD.err = ''; TD.complete = r.complete !== false; TD.lastLoad = Date.now(); TD.cached = false; TD.notice = ck.ok ? '' : (typeof R.contractMessage === 'function' ? R.contractMessage(ck) : '');
         todoMirror(); todoCacheSave(); saveLocal();
         if (sweep && TD.complete) await todoRepeatSweep();

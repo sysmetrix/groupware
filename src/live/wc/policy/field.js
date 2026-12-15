@@ -33,12 +33,12 @@
     const p = policyState(), keys = polKeys(), src = R.POLICY_LIVE[id], key = polFieldKey(id), c = p.cache[key], err = p.err[key], demo = !!window.BWYFGW_DEMO;
     const head = `<div class="pol-sec-h"><b>${esc(src.name)}</b><span class="muted">${esc(src.org)} · 공공데이터포털</span></div>`;
     const note = html => `<div class="empty pol-empty">${html}</div>`;
-    if (!keys.dataGo && !demo) return head + note('<b>공공데이터 연결이 필요합니다</b>키를 연결하면 부천시 자료를 표로 볼 수 있습니다.<div class="acts" style="justify-content:center"><button class="btn sm primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button></div>');
+    if (!keys.dataGo && !demo) return head + note('<b>공공데이터 연결이 필요합니다</b>키를 연결하면 부천시 자료를 표로 볼 수 있습니다.<div class="acts u-jc-center"><button class="btn sm primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button></div>');
     if (err) {
       const apply = /활용신청/.test(err);
-      return head + note(`<b>${apply ? '활용신청이 필요합니다' : '조회 못 함'}</b>${esc(err)}<div class="acts" style="justify-content:center">${apply ? `<a class="btn sm primary" href="${esc(src.page)}" target="_blank" rel="noopener noreferrer">활용신청 열기${ic('ext')}</a>` : ''}<button class="btn sm" data-act="polRefresh">다시 받기</button></div>${apply ? '<p class="muted pol-note">공공데이터포털에서 [활용신청]을 누르면 자동 승인되고, 같은 인증키로 바로 읽어 옵니다.</p>' : ''}`);
+      return head + note(`<b>${apply ? '활용신청이 필요합니다' : '조회 못 함'}</b>${esc(err)}<div class="acts u-jc-center">${apply ? `<a class="btn sm primary" href="${esc(src.page)}" target="_blank" rel="noopener noreferrer">활용신청 열기${ic('ext')}</a>` : ''}<button class="btn sm" data-act="polRefresh">다시 받기</button></div>${apply ? '<p class="muted pol-note">공공데이터포털에서 [활용신청]을 누르면 자동 승인되고, 같은 인증키로 바로 읽어 옵니다.</p>' : ''}`);
     }
-    if (!c) return head + (p.busy ? `<div class="list">${'<div class="sk row"></div>'.repeat(3)}</div>` : note(`<b>아직 받지 않았습니다</b><div class="acts" style="justify-content:center"><button class="btn sm" data-act="polRefresh">받기</button></div>`));
+    if (!c) return head + (p.busy ? `<div class="list">${'<div class="sk row"></div>'.repeat(3)}</div>` : note(`<b>아직 받지 않았습니다</b><div class="acts u-jc-center"><button class="btn sm" data-act="polRefresh">받기</button></div>`));
     const all = R.policyFieldView(c.rows, p.region), rows = polFilterRows(all, 'field');
     if (all.length && !rows.length) return head + polNoMatch();
     if (!rows.length) return head + note(`<b>${esc(polFieldRegionLabel(p))}에는 자료가 없습니다</b>${src.cover ? esc(src.cover) + ' ' : ''}${p.region === 'bucheon' ? '경기도 전체로 바꿔 보세요.' : ''}`);

@@ -23,7 +23,7 @@
     const fieldTab = topic.id === 'youth' ? 'facility' : 'field', fieldF = topic.id === 'youth' ? {label: '시설·인증'} : R.policyFieldFor(topic.id, topic.words);
     const fieldBtn = fieldF && R.policyTabOk(topic.id, fieldTab) ? `<button class="hm-link" data-act="hmPolOpen" data-v="${fieldTab}">${esc(fieldF.label)} →</button>` : '';
     const src = R.POLICY_FEEDS[p.homeSrc] ? p.homeSrc : 'bill';
-    const seg = `<div class="wx-seg hmp-src" role="group" aria-label="자료 종류">${[['bill', '법률안'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구'], ['gov', '정부 발표'], ['benefit', '지원']].map(([id, n]) => `<button class="${src === id ? 'on' : ''}" aria-pressed="${src === id}" data-act="hmPolSrc" data-v="${id}">${n}</button>`).join('')}</div>`;
+    const seg = `<div class="wx-seg hmp-src" role="group" aria-label="자료 종류">${[['bill', '법률안'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구'], ['gov', '정부 발표'], ['benefit', '지원'], ['ythp', '청년정책']].map(([id, n]) => `<button class="${src === id ? 'on' : ''}" aria-pressed="${src === id}" data-act="hmPolSrc" data-v="${id}">${n}</button>`).join('')}</div>`;
     const head = `<div class="hm-card-h"><h3 class="hm-card-k">정책 동향 <span class="hm-sub">· ${src === 'bill' ? '제22대 국회 법률안' : esc(R.POLICY_FEEDS[src].hint)}</span></h3><span class="hmp-hl">${fieldBtn}<button class="hm-link" data-act="hmPolOpen" data-v="${src}">전체 보기</button></span></div><div class="hmp-chips" role="group" aria-label="정책 주제">${chips}${moreChip}</div>${morePanel}${seg}`;
     const wrap = body => `<section class="hm-card hm-pol" aria-label="정책 동향">${head}${body}</section>`;
     if (src !== 'bill') return wrap(homeFeedHtml(src, topic, p, keys, t8, demo));
@@ -60,14 +60,14 @@
   // 입법예고·청원·연구·정부 발표: 위쪽 5건. 입법예고는 마감 임박 순에 D-일수, 3일 이내는 붉게. 목록 줄은 정책 동향 화면과 같은 polFeedLi.
   function homeFeedHtml(src, topic, p, keys, t8, demo) {
     const f = R.POLICY_FEEDS[src], c = polFeedCache(src, topic), err = polFeedErr(src, topic);
-    const need = f.key === 'asm' ? !keys.assembly : !keys.dataGo;
-    if (need && !demo) return `<div class="hmp-cta">${f.key === 'asm' ? '열린국회 키를 연결하면' : '공공데이터 키를 연결하면'} ${esc(f.label)}을(를) 볼 수 있습니다. <button class="hm-link" data-act="polConnOpen" data-v="${f.key === 'asm' ? 'assembly' : 'dataGo'}">데이터 연결하기</button></div>`;
+    const need = f.key === 'asm' ? !keys.assembly : f.key === 'youth' ? !keys.youth : !keys.dataGo, want = f.key === 'asm' ? 'assembly' : f.key === 'youth' ? 'youth' : 'dataGo';
+    if (need && !demo) return `<div class="hmp-cta">${f.key === 'asm' ? '열린국회 키를 연결하면' : f.key === 'youth' ? '온통청년 인증키를 연결하면' : '공공데이터 키를 연결하면'} ${esc(f.label)}을(를) 볼 수 있습니다. <button class="hm-link" data-act="polConnOpen" data-v="${want}">데이터 연결하기</button></div>`;
     if (!c) return err ? `<div class="hm-empty">${esc(err)} <button class="hm-link" data-act="hmPolRefresh">다시 받기</button></div>` : `<div class="hmp-skel" aria-busy="true"><i></i><i></i><i></i></div>`;
     const rows = R.policyFeedSort(src, c.rows, t8), soon = src === 'notice' ? rows.filter(r => R.policyDday(r.due, t8) <= 7).length : 0;
     const sum = src === 'notice' ? `<div class="hmp-lh"><b>의견 받는 중 ${esc(polNum(rows.length))}건${soon ? ` · 7일 안 마감 ${esc(polNum(soon))}건` : ''}</b></div>` : `<div class="hmp-lh"><b>${esc(f.label)} ${esc(polNum(rows.length))}건</b></div>`;
     const li = rows.length ? `<ul class="hmp-list hmp-feed">${rows.slice(0, 5).map(r => polFeedLi(r, src, t8, 'hmp-row')).join('')}</ul>${rows.length > 5 ? `<button class="hm-link" data-act="hmPolOpen" data-v="${src}">전체 ${esc(polNum(rows.length))}건 보기</button>` : ''}` : `<div class="hm-empty">${src === 'notice' ? '지금 의견을 받는 입법예고가 없습니다.' : '해당하는 자료가 없습니다.'}</div>`;
     const fail = err ? `<p class="wx-note" role="status">${esc(err)} (보이는 목록은 ${esc(polAt(c.at))} 자료)</p>` : '';
-    return `${sum}${li}${fail}<div class="nw-foot muted"><span>${esc(polAt(c.at))} 기준 · ${f.key === 'asm' ? '열린국회정보' : '정책브리핑'}${p.busy ? ' · 받는 중' : ''}</span><button class="hm-link" data-act="hmPolRefresh" ${p.busy ? 'disabled' : ''}>새로 받기</button></div>`;
+    return `${sum}${li}${fail}<div class="nw-foot muted"><span>${esc(polAt(c.at))} 기준 · ${f.key === 'asm' ? '열린국회정보' : f.key === 'youth' ? '온통청년' : '정책브리핑'}${p.busy ? ' · 받는 중' : ''}</span><button class="hm-link" data-act="hmPolRefresh" ${p.busy ? 'disabled' : ''}>새로 받기</button></div>`;
   }
   // 홈이 그려진 뒤 부른다: 다른 PC에서 넣은 키를 먼저 따라잡고, 이 주제의 자료가 없거나 오래됐을 때만 받는다(같은 조건에서는 한 번만).
   async function policyHomeKick() {

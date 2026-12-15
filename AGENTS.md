@@ -28,7 +28,7 @@ R1 리팩토링(v1.72.0)과 R2 정리는 끝났다. 그때 생긴 검사(영역 
 
 레벨은 파일 크기가 아니라 닿는 경계로 정한다(L0 탐색 ~ L5 설계). 레벨별 모델·effort·검증 표와 하위 에이전트에 넘기는 규칙은 `docs/engineering/work-levels.md`.
 
-L4 파일(한 줄 수정이어도 L4): `src/live/wc/` 아래 `core/storage.js`, `drafting/draft-engine.js`, `drafting/payment-goods.js`, `safety/recorder.js`, `safety/governance.js`, `chat/ai.js`, `chat/engine.js`, `chat/team.js`, `chat/tools-act.js`, 그리고 `src/live/wc/manifest.json`(이어 붙이는 순서), `core/gw-dom.js`(기안·기록기가 쓰는 그룹웨어 셀렉터), `src/live/collector.browser.js`, `src/live/ext/`, `scripts/live-build.mjs`, `scripts/lib/wc-parts.mjs`. L4는 전체 하네스, 다른 모델의 읽기 전용 검토, 사람 확인까지 거친다.
+L4 파일(한 줄 수정이어도 L4): `src/live/wc/` 아래 `core/storage.js`, `drafting/draft-engine.js`, `drafting/payment-goods.js`, `safety/recorder.js`, `safety/governance.js`, `chat/ai.js`, `chat/engine.js`, `chat/team.js`, `chat/tools-act.js`, 그리고 `src/live/wc/manifest.json`(이어 붙이는 순서), `core/gw-dom.js`(기안·기록기가 쓰는 그룹웨어 셀렉터), `src/live/collector.browser.js`, `src/live/ext/`, `scripts/live-build.mjs`, `scripts/lib/wc-parts.mjs`, `scripts/lib/policy-chunk.mjs`. L4는 전체 하네스, 다른 모델의 읽기 전용 검토, 사람 확인까지 거친다.
 
 ## 코드 규칙
 
@@ -43,6 +43,7 @@ L4 파일(한 줄 수정이어도 L4): `src/live/wc/` 아래 `core/storage.js`, 
 - 새 `data-act`에는 처리기를 함께 만든다. 기능 화면의 처리기는 그 영역의 `<영역>/actions.js`(또는 그 화면 조각)에 `HOME_ACTS.이름 = (el, v, e) => { … }`로 등록한다. `core/events.js`의 `switch`에는 뼈대 동작(새로 고침, 덮개·메뉴, 글자 크기 등)만 두고, 나머지는 `default`가 `HOME_ACTS`로 넘긴다. 하네스가 처리기 유무와 처리기가 읽는 `data-*` 값을 검사한다.
 - 글자는 12px 이상. 한국어 문구는 존댓말로 짧게, 전문용어 없이.
 - 새 외부 주소는 허용 목록에 이유와 함께 추가한다.
+- 정책 동향 조각(`wc/policy/`)은 빌드에서 본 번들 밖 묶음으로 나간다(`docs/engineering/policy-chunk.md`). 다른 영역이 정책 이름을 새로 부르면 빌드가 멈추므로 묶음이 없을 때의 동작(`STUBS`)을 정한다.
 
 ## 확인과 출시
 

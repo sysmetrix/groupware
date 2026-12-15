@@ -23,6 +23,8 @@ export const ESCAPING_HELPERS = {
   'todo/todo-views.js': ['todoMemoLinksHtml'], // editor.js 의 같은 도우미(메모 글은 esc() 거친 값만 낸다)
   'home/home-view.js': ['row'], // key·text 를 esc() 한다(v·tone·act 는 화면 코드가 만든 값만 넘긴다)
   'policy/modes.js': ['polPin', 'polFacLinks', 'go'], // polPin 은 kind·src·name·date·url 을 모두 esc() 한다(근거 담기 단추의 data-* 값). go(tab, label)는 둘 다 esc() 한다(현장 탭 이름은 주제 표의 고정 글자)
+  'policy/kyci.js': ['polPin'], // polPin 은 값을 모두 esc() 한다(자료 이름·기관·주소)
+  'policy/facility.js': ['polPin', 'go'], // polPin 은 값을 모두 esc(), go(주소, 글자, 이름)는 셋 다 esc() 한다
   'policy/youth.js': ['polPin', 'polFacLinks', 'polFacDetail', 'polCertDetail', 'kv'], // kv(항목, 값)는 둘 다 esc() 한다
   'policy/dash.js': ['polPin'], // polPin 은 값을 모두 esc() 한다(v1.122 대시보드의 새 자료 줄)
   'policy/board.js': ['polPin', 'polPre'], // polPin 은 값을 모두 esc(), polPre 는 이름·날짜·주소·설명을 모두 esc() 한다(주소는 파서가 https 호스트만 남긴 값) // modes.js 의 같은 도우미
@@ -233,6 +235,7 @@ export function unescapedAst(parts) {
 export const URL_ATTR_OK = {
   'core/views.js': [/^esc\(viewUrl\(/], // 업무센터 화면 주소(같은 출처 ?gw-view=)
   'work/detail-pane.js': [/^esc\(paneHref\)$/, /^esc\(paneUrlSafe\(/], // paneUrlSafe: 같은 출처·https 그룹웨어 하위 도메인·내부 Synap 만 통과(띄우는 자리에서 확인)
+  'work/mail-pane.js': [/^esc\(paneUrlSafe\(/], // 메일 처리 창(detail-pane.js 에서 옮김, v1.173): 같은 paneUrlSafe 를 거친다
   'schedule/gcal.js': [/^esc\(gcalUrl\(/], // https://calendar.google.com 고정
   'chat/ui.js': [/^esc\(f\.href\)$/], // 대용량 첨부: 수집기가 https 그룹웨어 하위 도메인만 남긴다
   'schedule/gsync.js': [/^esc\(["']https:\/\/calendar\.google\.com\//], // 고정 주소 + encodeURIComponent
@@ -242,6 +245,8 @@ export const URL_ATTR_OK = {
   'policy/dash.js': [/^esc\(r\.url\)$/, /^esc\(x\.url\)$/], // r.url 은 입법예고 줄(파서가 허용 호스트만 남긴 주소), x.url 은 R.policyNewItems 가 만든 값(법률안·청원·보고서·정부 발표의 같은 파서 주소)
   'policy/board.js': [/^esc\(x\.url\)$/], // x.url 은 R.policyBoard·R.policyAllFeed 가 만든 값(법률안·법령은 고정 https 주소, 나머지는 파서가 허용 호스트만 남긴 주소)
   'policy/field.js': [/^esc\(l\.u\)$/, /^esc\(src\.page\)$/, /^esc\(map\)$/], // l.u 는 R.POLICY_LINKS·R.policyStatUrl 의 고정 https 주소(2026-12-11 응답 확인한 공식 누리집·KOSIS 검색), src.page 는 R.POLICY_LIVE 의 data.go.kr 활용신청 주소, map 은 R.policyMapUrl(카카오맵 고정 주소 + encodeURIComponent)
+  'policy/kyci.js': [/^esc\(kyDoc\)$/, /^esc\(kyUrl\)$/],
+  'policy/facility.js': [/^esc\(u\)$/, /^esc\(kyUrl\)$/, /^esc\(kyMap\)$/], // u 는 go() 인자(R.policyMapUrl 카카오맵 고정 주소 또는 R.policySafeUrl http·https), kyUrl·kyMap 도 같은 값 // kyDoc 은 숫자 id 로 만든 공공데이터포털 고정 주소, kyUrl 은 R.policySafeUrl(http·https 만), kyMap 은 R.policyMapUrl(카카오맵 고정 주소), u 는 위 두 값(go 도우미 인자)
   'policy/youth.js': [/^esc\(home\)$/, /^esc\(map\)$/, /^esc\(r\.url\)$/, /^esc\(srch2?\)$/], // srch 는 R.policySearchUrl(네이버 검색 고정 주소 + encodeURIComponent) // home 은 R.policySafeUrl(http·https 만), map 은 R.policyMapUrl(카카오맵 고정 주소 + encodeURIComponent) // x.url 은 R.policyNewItems(법률안은 R.policyBillUrl, 나머지는 파서가 https 호스트만 남긴 주소), x.u 는 R.policyBasketClean 이 https 만 남긴 주소 // href 는 R.policyBillUrl 만 만든다(https://likms.assembly.go.kr 고정 주소 + encodeURIComponent)
   'outlook/outlook.js': [/^esc\(r\.link\)$/], // r.link 는 R.outlookNewsParse 가 https:// 로 시작하는 것만 남긴다(뉴스 기사 주소)
   'policy/policy.js': [/^esc\(href\)$/, /^esc\(r\.url\)$/], // r.url 은 R.policySurveyParse 의 고정 https://www.nypi.re.kr 주소만. href 는 R.policyBillUrl·R.policyLawUrl 만 만든다(https://likms.assembly.go.kr·https://www.law.go.kr 고정 주소 + encodeURIComponent)

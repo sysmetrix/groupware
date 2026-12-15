@@ -5,14 +5,22 @@
   // 대화창이 열리면 키보드 초점을 창 안으로 옮기고, 닫을 때 연 버튼으로 돌려준다(closeOverlay가 복원). 창이 직접 초점을 둔 경우는 건드리지 않는다.
   { const ovEl = $('#overlay'); if (ovEl && typeof MutationObserver === 'function') new MutationObserver(() => {
     if (!ovEl.firstElementChild) return;
+    overlayDialogA11y(ovEl);
     if (!lastOverlayFocus && root.activeElement && !ovEl.contains(root.activeElement)) lastOverlayFocus = root.activeElement;
     setTimeout(() => { const dlg = ovEl.querySelector('[role=dialog]'); if (dlg && !dlg.contains(root.activeElement)) { dlg.tabIndex = -1; try { dlg.focus({preventScroll: true}); } catch {} } }, 60);
   }).observe(ovEl, {childList: true}); }
+  // v1.166: 덮개의 모든 대화상자가 같은 계약을 갖게 한다. 열릴 때 aria-modal이 없으면 붙이고, 이름(aria-label·labelledby)이 없으면 창 안 제목(h2·h3·.ct·.mh)으로 정한다.
+  function overlayDialogA11y(ovEl) {
+    for (const dlg of ovEl.querySelectorAll('[role=dialog],[role=alertdialog]')) {
+      if (!dlg.getAttribute('aria-modal')) dlg.setAttribute('aria-modal', 'true');
+      if (!dlg.getAttribute('aria-label') && !dlg.getAttribute('aria-labelledby')) { const h = dlg.querySelector('h2,h3,.ct,.mh'), name = h ? String(h.textContent || '').replace(/\s+/g, ' ').trim() : ''; dlg.setAttribute('aria-label', name || '대화상자'); }
+    }
+  }
   const dispTitle = x => R.cleanTitle((x && x.title) || '');
   function openPalette(q = '') {
     lastOverlayFocus = root.activeElement;
     S.paletteOpen = true; S.menuOpen = ''; S.helpOpen = false;
-    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg pal" data-stop="1"><input id="palq" placeholder="무엇을 할까요? 예) 결재, 사업 예산, 지난달 근태, 할 일 제목, 문서번호, 회의록" value="${esc(q)}" autocomplete="off"><div id="pallist" style="margin-top:8px"></div><div class="muted" style="margin-top:6px">↑↓ 이동 · Enter 실행 · Esc 닫기</div></div></div>`;
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg pal" data-stop="1" role="dialog" aria-modal="true" aria-label="명령 찾기"><input id="palq" aria-label="명령 찾기" placeholder="무엇을 할까요? 예) 결재, 사업 예산, 할 일" value="${esc(q)}" autocomplete="off"><div id="pallist" class="u-mt-8px"></div><div class="muted u-mt-6px">↑↓ 이동 · Enter 실행 · Esc 닫기</div></div></div>`;
     const inp = $('#palq');
     inp.focus(); inp.setSelectionRange(q.length, q.length);
     palRender(q);
@@ -20,7 +28,8 @@
   function palCommands(q) {
     const cmds = [];
     const qq = q.trim();
-    const add = (label, hint, run, extra = '', icon = 'play') => cmds.push({label, hint, run, icon, text: label + ' ' + hint + ' ' + extra});
+    const add = (label, hint, run, extra = '', icon = 'play') => cmds.push({label, hint: '', run, icon, text: label + ' ' + hint + ' ' + extra}); // 정해진 명령은 설명문을 보이지 않고 찾는 글자에만 쓴다(이름이 곧 설명)
+    const addShown = (label, hint, run, extra = '', icon = 'play') => { add(label, hint, run, extra, icon); cmds[cmds.length - 1].hint = hint; };
     const VIEW_WORDS = {docs: '문서 찾기 부서 문서 기안 접수 발송 시행 공문 검색 재단 전체', today: '할 일 오늘 긴급 대시보드', approval: '배부 접수 결재 발송 열람 공문 문서유통', mail: '메일 답장 받은메일', search: '검색 찾기', board: '할 일 계획 보드', calendar: '일정 달력 기한', gcal: '구글 일정 캘린더 google calendar 내 일정', gsync: '구글 동기화 캘린더 올리기 등록 연동 근태 출장 시간외', budget: '예산 집행 결의 예실', attendance: '근태 연차 휴가 출근 퇴근', report: '보고서 주간 브리핑 실적', settings: '설정 글자 테마 알림', notifications: '통합알림 알림 안 읽음', people: '조직 사람 직원 조직도 연락처', mytodo: '내 할 일 개인 todo', resource: '회의실 차량 자원 예약', overview: '업무 현황 차트 현황 통계', policy: '정책 국회 법률안 입법예고 청원 청소년 청년 여성 지역 돌봄 인공지능 공공데이터 복지 지원 서비스 법령 조례 인구 뉴스 동향 아동 보육 가족 다문화 장애 노인 세대 교육 진로 일자리 창업 건강 마음 안전 폭력 문화 여가 인권 주거 환경 기후 현장 시설 인증 프로그램 실태조사 행정동 경기도 시군 비교 보고서 근거 개조식 직접 입력'};
     for (const v of VIEWS) add(`${v.label}`, '화면으로 이동', () => go(v.id), VIEW_WORDS[v.id] || '', VIEW_ICON[v.id]);
     add('연속 처리 시작', '처리할 일을 하나씩', () => startFocus(), '처리 모드');
@@ -30,11 +39,11 @@
     add('전체 양식에서 기안', '결재작성', () => openUrl(GW.links.route(GW.routes.draft), {title: '결재작성'}), '기안 양식');
     add('근태신청', '출장·휴가·대체', () => openUrl(GW.links.route(GW.routes.attendanceRequest), {title: '근태신청'}), '휴가 출장');
     add('근태 지난달 보기', '근태·연차', () => { if (!go('attendance')) return; const p = R.kstNow(new Date()); const d = new Date(Date.UTC(p.y, p.m - 2, 1)); loadAttendance(`${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`); });
-    for (const p of S.settings.budget) add(`예산 ${p.project} ${p.filter || ''}`, p.label || '예산 집행', () => { if (!go('budget')) return; S.budget.mode = 'detail'; S.budget.project = p.project; S.budget.filter = p.filter || ''; S.budget.table = null; renderMain(); });
+    for (const p of S.settings.budget) addShown(`예산 ${p.project} ${p.filter || ''}`, p.label || '예산 집행', () => { if (!go('budget')) return; S.budget.mode = 'detail'; S.budget.project = p.project; S.budget.filter = p.filter || ''; S.budget.table = null; renderMain(); });
     add('카드 사용내역', '예산 집행 · 결의 전 법인카드', () => { if (!go('budget')) return; S.budget.mode = 'card'; renderMain(); }, '법인카드 카드승인 승인내역 지출결의');
     add('업무 실적 초안(주간·월간)', '보고서', () => { if (go('report')) (root.querySelector('[data-act="dpOpen"][data-id="wkFrom"]') || $('#wkFrom'))?.focus(); }, '보고');
     add('오늘 브리핑 한글용 복사', '보고서', () => copyRich(briefHtml(), R.renderMarkdown(S.a)));
-    add('새로 만들기', '기안·신청·메일 메뉴', () => openMenu('new', root.querySelector('[data-act=menuNew]')), '기안 작성 신청');
+    add('빠른 작업', '근태·예약·기안·메일 메뉴', () => openMenu('new', root.querySelector('[data-act=menuNew]')), '새로 만들기 기안 작성 신청');
     add('결과보고 작성', '내 계획서에서 이어서', () => openResultPlanPicker(), '결과 보고 기안');
     add('운영·참가계획 작성', '과거 계획서 서식', () => autoStartDraft('plan'), '계획 기안');
     add('지급·지출 문서', '지급 건의·물품·지출결의', () => openPaymentHub(), '지출 지급 결의 카드 이체');
@@ -52,8 +61,9 @@
     add('도움말', '사용법·용어', () => toggleHelp(true));
     add('글자 크게', '보기', () => fontStep(1)); add('글자 작게', '보기', () => fontStep(-1));
     add(S.settings.theme === 'dark' ? '밝은 테마' : '어두운 테마', '보기', () => toggleTheme());
+    if (typeof extConnSection === 'function' && extConnSection()) add('외부 연결(API·MCP) 설정', '설정', () => { if (go('settings') && typeof HOME_ACTS === 'object' && HOME_ACTS && typeof HOME_ACTS.setJump === 'function') setTimeout(() => HOME_ACTS.setJump(null, 'set-conn'), 0); });
     add(S.settings.navMini ? '왼쪽 메뉴 펴기' : '왼쪽 메뉴 접기', '보기', () => HOME_ACTS.navMini());
-    for (const x of visibleActions().slice(0, 60)) { add(dispTitle(x), x.headline || x.kind, () => { if (go('today')) selectAction(x.key, {openDocument: true}); }, x.detail, {doc: 'doc', mail: 'mail', attendance: 'clock', notice: 'bell'}[x.type] || 'doc'); cmds[cmds.length - 1].work = isMine(x) ? 2 : 1; }
+    for (const x of visibleActions().slice(0, 60)) { addShown(dispTitle(x), x.headline || x.kind, () => { if (go('today')) selectAction(x.key, {openDocument: true}); }, x.detail, {doc: 'doc', mail: 'mail', attendance: 'clock', notice: 'bell'}[x.type] || 'doc'); cmds[cmds.length - 1].work = isMine(x) ? 2 : 1; }
     if (/^[A-Za-z]\d{3}$/.test(qq)) add(`예산 ${qq.toUpperCase()} 조회`, '프로젝트 코드', () => { if (!go('budget')) return; S.budget.mode = 'detail'; S.budget.project = qq.toUpperCase(); S.budget.filter = ''; S.budget.table = null; renderMain(); });
     if (/[가-힣A-Za-z0-9]+-\d{2,}/.test(qq)) add(`문서번호 ${qq} 찾아 열기`, '결재문서', () => findAndOpenDocNo(qq, ''));
     if (qq.length >= 2) add(`통합검색: ${qq}`, 'Enter', () => { S.search.kw = qq; runSearch(); }, qq);
@@ -93,7 +103,7 @@
     return new Promise(res => {
       S.paletteOpen = true; S.menuOpen = ''; S.helpOpen = false;
       const ov = $('#overlay');
-      ov.innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(560px,94vw);padding:22px 24px" role="dialog" aria-label="${esc(title)}"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 style="margin:0 0 6px;font-size:17px">${esc(title)}</h2>${desc ? `<div class="muted" style="margin-bottom:10px">${esc(desc)}</div>` : ''}${fields.map((f, i) => `<label style="display:flex;flex-direction:column;gap:4px;margin:10px 0 0;font-size:13px;color:var(--muted)">${esc(f.label)}<input class="inp" id="ask_${i}" type="${f.type || 'text'}" value="${esc(f.value || '')}" placeholder="${esc(f.placeholder || '')}" autocomplete="off" style="height:40px;font-size:14px;color:var(--fg)"></label>`).join('')}<div class="acts" style="justify-content:flex-end;margin-top:16px"><button class="btn" id="askNo">취소</button><button class="btn primary" id="askOk">${esc(okLabel)}</button></div></div></div>`;
+      ov.innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(560px,94vw);padding:22px 24px" role="dialog" aria-label="${esc(title)}"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 style="margin:0 0 6px;font-size:16px">${esc(title)}</h2>${desc ? `<div class="muted u-mb-10px">${esc(desc)}</div>` : ''}${fields.map((f, i) => `<label style="display:flex;flex-direction:column;gap:4px;margin:10px 0 0;font-size:13px;color:var(--muted)">${esc(f.label)}<input class="inp" id="ask_${i}" type="${f.type || 'text'}" value="${esc(f.value || '')}" placeholder="${esc(f.placeholder || '')}" autocomplete="off" style="height:40px;font-size:14px;color:var(--fg)"></label>`).join('')}<div class="acts u-jc-flex-end u-mt-16px"><button class="btn" id="askNo">취소</button><button class="btn primary" id="askOk">${esc(okLabel)}</button></div></div></div>`;
       let settled = false;
       const obs = new MutationObserver(() => { if (!ov.querySelector('#askOk') && !settled) { settled = true; obs.disconnect(); res(null); } });
       const done = v => { if (settled) return; settled = true; obs.disconnect(); closeOverlay(); res(v); };
@@ -108,20 +118,32 @@
     S.helpOpen = force === undefined ? !S.helpOpen : force; S.paletteOpen = false; S.menuOpen = '';
     if (!S.helpOpen) { closeOverlay(); return; }
     lastOverlayFocus = root.activeElement;
-    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-label="사용법"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}` + /*@WC_TEXT@*/`</button><h2 style="margin-top:0">GW 비서 사용법</h2>
-<p><b>메뉴</b> 왼쪽 위에서부터 홈, 자주 쓰는 네 가지(할 일 · 일정·예약 · 근태·연차 · 예산 집행), 그리고 결재·메일(결재·메일·알림) · 찾기(통합검색·결재문서·사람) · 보고 순서입니다. <kbd>Alt</kbd>+<kbd>1</kbd>~<kbd>9</kbd>로 위에서부터 차례로 엽니다.</p>
-<p><b>정책 동향</b>은 왼쪽 메뉴 또는 홈의 정책 동향 카드 [전체 보기]로 엽니다. 대상·분야 18개 주제(청소년·청년·아동·보육·노인·일자리·주거 등)와 직접 입력 낱말로 국회 법률안·입법예고·청원·연구·정부 발표·지원 정책을 보고, 주제마다 알맞은 <b>현장</b> 탭(시설·기관·공공데이터)과 <b>지역·인구</b>(부천시·경기도 시·군, 대상별 나이·성별)를 봅니다. 자료 줄의 [담기]로 근거를 모아 보고서·근거 탭에서 개조식 초안을 만듭니다. 홈에서는 [다른 주제]로 나머지 주제를 고르고 [현장 →]로 바로 갑니다.</p>
-<p><b>1. 오늘 할 일</b>에는 <b>내가 처리해야 할 일</b>만 급한 순서로 나옵니다. 위 숫자(급한 일·할 일·확인 필요·끝났는지 확인)를 누르면 그것만 봅니다. 나와 직접 관련이 적은 항목은 맨 아래 <b>참고</b>에 접혀 있습니다.</p>
-<p><b>2. 결재문서 줄을 누르면</b> 위쪽 작업창에 그룹웨어 원본이 바로 열리고 목록은 아래에 남습니다. <b>문서 정보</b>에서 관련 문서와 부가 기능을 확인하고, <b>크게 보기</b>로 화면을 넓힐 수 있습니다.</p>
-<p><b>3. 메일 첨부</b>는 상세 창의 <b>받기</b>(또는 <b>모두 받기</b>)로 바로 내려받습니다.</p>
-<p><b>4. 하나씩 처리하기</b>를 누르면 처리할 일을 차례로 엽니다. 처리 후 초록 버튼을 누르면 그룹웨어에서 실제로 처리됐는지 확인합니다.</p>
-<p><b>5. 줄 오른쪽 ⋯</b>에서 내일 다시 보기, 할 일 보드에 추가, 숨기기, 나와 상관없음(같은 보낸 곳·종류 모두 빼기)을 고릅니다. 실수했으면 <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</p>
-<p><b>개인 ToDo</b>는 그룹웨어 개인 ToDo와 연동되어 다른 PC·모바일에서도 같습니다. 위쪽 <b>종류 탭</b>(보고서·계획서·구매·지급·제작·요청·제출·회의)과 <b>사업·과업</b> 단추로 걸러 보고, 종류를 고른 채 쓰면 제목이 '종류(사업명) 세부'로 만들어집니다. 끝에 '금요일'처럼 쓰면 기한이 되고, 반복·체크리스트·문서·예산 연결은 줄을 눌러 고칩니다.</p>
-<p><b>6. 돌아가기</b> 왼쪽 위 <b>GW 비서</b>는 첫 화면, 오른쪽 위 <b>그룹웨어</b> 단추는 원래 그룹웨어입니다. 다시 열 때는 화면 오른쪽 아래 <b>GW 비서</b> 버튼이나 <kbd>Alt</kbd>+<kbd>&#96;</kbd>(숫자 1 왼쪽 키).</p>
-<h3>용어</h3><p><span class="term">배부</span> 외부 공문을 담당 부서로 나누는 일 · <span class="term">부서 접수</span> 부서 문서를 담당자가 받는 일 · <span class="term">열람</span> 참고용 문서 · <span class="term">발송 대기</span> 결재 후 내보낼 문서 · <span class="term">근무일대체</span> 휴일 근무 대신 다른 날 쉬는 것</p>
-<h3>안전</h3><p>목록과 검색 자체는 열람 기록을 남기지 않습니다. 결재문서를 열면 열람 기록이 남을 수 있습니다. 작업창의 원래 화면 버튼은 실제로 처리되니 확인 후 누르세요.</p>
-<h3>단축키</h3><p><kbd>1</kbd>~<kbd>9</kbd> 메뉴 · <kbd>H</kbd> 홈 · <kbd>J</kbd>/<kbd>K</kbd> 이동 · <kbd>Enter</kbd> 내용 보기 · <kbd>E</kbd> 확인함 · <kbd>X</kbd> 숨기기 · <kbd>S</kbd> 미루기 · <kbd>T</kbd> 할 일 · <kbd>F</kbd> 연속 처리 · <kbd>R</kbd> 새로고침 · <kbd>/</kbd> 검색 · <kbd>Shift</kbd>+<kbd>D</kbd> 다크/라이트 · <kbd>Ctrl</kbd>+<kbd>K</kbd> 명령 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기 · <kbd>Alt</kbd>+<kbd>&#96;</kbd> 열기·닫기 (한글 입력 상태에서도 동작)</p>
-<p><button class="btn primary" data-act="closeHelp">닫기</button> <span class="muted">Esc로도 닫힙니다</span></p></div></div>`;
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg help-dlg" data-stop="1" role="dialog" aria-label="사용법"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 class="u-mt-0">GW 비서 사용법</h2>
+<p class="help-lead">필요한 일을 고르고, 자료를 확인한 뒤 처리하세요.</p>
+<section class="help-section" aria-labelledby="help-start"><h3 id="help-start">빠르게 시작</h3><div class="help-cards">
+<div class="help-card"><span class="help-num">1</span><div><b>메뉴 열기</b><p>숫자 1–9를 눌러 메뉴를 열거나 왼쪽에서 선택</p></div></div>
+<div class="help-card"><span class="help-num">2</span><div><b>내용 찾기</b><p>위 검색창 또는 왼쪽 ‘찾기’에서 검색</p></div></div>
+<div class="help-card"><span class="help-num">3</span><div><b>원본 확인</b><p>문서·메일을 열고 그룹웨어 원문과 첨부 확인</p></div></div>
+<div class="help-card"><span class="help-num">4</span><div><b>안전하게 처리</b><p>미루기·숨기기·내 할 일 지정은 줄 오른쪽 메뉴</p></div></div>
+</div></section>
+<section class="help-section" aria-labelledby="help-special"><h3 id="help-special">자주 쓰는 화면</h3><div class="help-cards help-cards-3">
+<div class="help-card"><span class="help-icon">오늘</span><div><b>할 일</b><p>급한 순서로 확인하고, 처리 후 완료 여부를 확인</p></div></div>
+<div class="help-card"><span class="help-icon">정책</span><div><b>정책 동향</b><p>주제·자료를 고르고 ‘담기’로 근거 모으기</p></div></div>
+<div class="help-card"><span class="help-icon">개인</span><div><b>개인 ToDo</b><p>종류와 사업을 골라 추가, 반복·기한은 줄을 눌러 편집</p></div></div>
+</div></section>
+<section class="help-section" aria-labelledby="help-keys"><h3 id="help-keys">단축키</h3><div class="help-keygrid">
+<div class="help-key"><kbd>1–9</kbd><span>왼쪽 메뉴 열기</span></div><div class="help-key"><kbd>Alt</kbd><kbd>H</kbd><span>홈으로</span></div>
+<div class="help-key"><kbd>J</kbd><kbd>K</kbd><span>목록에서 이동</span></div><div class="help-key"><kbd>Enter</kbd><span>선택한 내용 열기</span></div>
+<div class="help-key"><kbd>E</kbd><span>확인함 표시</span></div><div class="help-key"><kbd>X</kbd><span>목록에서 숨기기</span></div>
+<div class="help-key"><kbd>S</kbd><span>내일 다시 보기</span></div><div class="help-key"><kbd>T</kbd><span>내 할 일로 추가</span></div>
+<div class="help-key"><kbd>F</kbd><span>연속 처리</span></div><div class="help-key"><kbd>R</kbd><span>새로고침</span></div>
+<div class="help-key"><kbd>Shift</kbd><kbd>/</kbd><span>도움말 열기</span></div>
+<div class="help-key"><kbd>/</kbd><span>검색</span></div><div class="help-key"><kbd>Ctrl</kbd><kbd>K</kbd><span>명령 찾기</span></div>
+<div class="help-key"><kbd>Shift</kbd><kbd>D</kbd><span>화면 밝기 전환</span></div><div class="help-key"><kbd>Ctrl</kbd><kbd>Z</kbd><span>마지막 동작 되돌리기</span></div>
+<div class="help-key"><kbd>Alt</kbd><kbd>&#96;</kbd><span>GW 비서 열기·닫기</span></div>
+</div><p class="help-note">한글 입력 중에도 열기·닫기 단축키가 동작합니다. 목록에서 문서를 열면 열람 기록이 남을 수 있습니다.</p></section>
+<p class="help-actions"><button class="btn primary" data-act="closeHelp">닫기</button><span class="muted">Esc로도 닫힙니다</span></p></div></div>`;
+
   }
   async function openMenu(which, anchor) {
     if (S.menuOpen === which) { closeOverlay(); return; }
@@ -131,22 +153,20 @@
     if (!inMenu) lastOverlayFocus = anchor || root.activeElement;
     S.menuOpen = which; S.paletteOpen = false; S.helpOpen = false;
     if (which === 'new') {
-      const action = (type, label, desc, icon, extra = '') => `<button type="button" class="new-action" role="menuitem" data-act="${type}" ${extra}><span class="new-icon">${ic(icon)}</span><span class="new-copy"><b>${label}</b><small>${desc}</small></span></button>`;
-      $('#overlay').innerHTML = `<div class="menu new-menu" role="menu" data-stop="1" aria-label="새로 만들기"><div class="new-heading"><strong>새로 만들기</strong><span>목록에서 고르거나, 말로 맡기세요</span></div>${allowed('aiConsole') ? action('openCmd','AI에게 말로 맡기기','기안·회신·신청을 문장으로 지시 (질문은 홈의 비서에게)','spark','data-first="1"') : ''}<div class="new-section">전자결재</div>
-        ${action('quickDraft','결과보고','계획서를 바탕으로 작성','doc','data-t="result"')}
-        ${action('quickDraft','운영·참가계획','이전 계획서 서식으로 작성','doc','data-t="plan"')}
-        ${action('quickDraft','물품매입품의','운영물품 구입 품의','doc','data-t="goods"')}
-        ${action('openPay','지급·지출 문서','지급 건의와 지출결의 준비','wallet')}
-        <div class="new-section">근태 및 예약</div>
-        ${action('quickAtt','출장 신청','관내·관외 출장 준비','car','data-t="trip"')}
-        ${action('quickAtt','휴가 신청','연차·반차·대체휴가 준비','cal','data-t="leave"')}
-        ${action('quickAtt','시간외·휴일근무','신청 일시와 사유 준비','clock','data-t="overtime"')}
-        ${action('goResource','자원 예약','공용차량·회의실 현황 확인','car')}
-        <div class="new-section">기타</div>
-        ${action('openRec','기록기','자주 하는 화면 작업 기록','play')}
-        ${action('openUrl','전자결재 전체 양식','양식함에서 직접 선택','doc', 'data-url="'+esc(GW.links.route(GW.routes.draft))+'" data-title="결재작성"')}
-        ${action('openUrl','새 메일 쓰기','메일 작성 화면 열기','mail', 'data-url="'+esc(GW.links.compose('plain'))+'" data-title="새 메일 쓰기"')}
-      </div>`;
+      const action = (type, label, icon, extra = '', cls = '') => `<button type="button" class="new-action${cls ? ' ' + cls : ''}" role="menuitem" data-act="${type}" ${extra}><span class="new-icon">${ic(icon)}</span><span class="new-label">${label}</span></button>`;
+      $('#overlay').innerHTML = `<div class="menu new-menu" role="menu" data-stop="1" aria-label="빠른 작업">${allowed('aiConsole') ? action('openCmd','AI에게 말로 맡기기','spark','data-first="1"','new-ai') : ''}<div class="new-section">근태 및 예약</div><div class="new-grid">
+        ${action('quickAtt','근태 등록','clock','data-t=""')}
+        ${action('goResource','자원 예약','car')}
+      </div><div class="new-section">전자결재</div><div class="new-grid">
+        ${action('quickDraft','결과보고','report','data-t="result"')}
+        ${action('quickDraft','운영·참가계획','doc','data-t="plan"')}
+        ${action('quickDraft','물품매입품의','inbox','data-t="goods"')}
+        ${action('openPay','지급·지출 문서','wallet')}
+      </div><div class="new-foot"><div class="new-section">기타</div><div class="new-list">
+        ${action('openRec','기록기','play','','new-sub')}
+        ${action('openUrl','전자결재 전체 양식','ext','data-url="'+esc(GW.links.route(GW.routes.draft))+'" data-title="결재작성"','new-sub')}
+        ${action('openUrl','새 메일 쓰기','mail','data-url="'+esc(GW.links.compose('plain'))+'" data-title="새 메일 쓰기"','new-sub')}
+      </div></div></div>`;
     } else if (which.startsWith('row:')) {
       const key = which.slice(4);
       const x = S.a.actions.find(a => a.key === key);
@@ -162,9 +182,6 @@
       const who = senderOf(x), kindName = RULE_KIND[x.base] || x.kind;
       const head = list === 'mute' ? '나와 상관없음: 목록에서 빼기 (설정에서 되돌릴 수 있음)' : '내 처리할 일로 옮기기';
       $('#overlay').innerHTML = `<div class="menu" data-stop="1" style="right:auto;left:50%;top:30%;transform:translateX(-50%);min-width:360px"><div class="mh">${head}</div><div class="mi" data-act="relAdd" data-l="${list}" data-t="key" data-v="${esc(key)}" data-label="${esc(x.title.slice(0, 40))}">이 항목만 <span class="muted">${esc(x.title.slice(0, 28))}</span></div>${who ? `<div class="mi" data-act="relAdd" data-l="${list}" data-t="sender" data-v="${esc(who)}" data-label="보낸 곳: ${esc(who)}">보낸 곳이 ‘${esc(who)}’인 항목 모두</div>` : ''}${RULE_KIND[x.base] ? `<div class="mi" data-act="relAdd" data-l="${list}" data-t="kind" data-v="${esc(x.base)}" data-label="종류: ${esc(kindName)}">‘${esc(kindName)}’ 종류 모두</div>` : ''}<div class="mi muted" data-act="closeOverlay">취소</div></div>`;
-    } else if (which === 'view') {
-      const fsName = {s: '작게', m: '보통', l: '크게', xl: '아주 크게'};
-      $('#overlay').innerHTML = `<div class="menu" role="menu" aria-label="보기 및 도구" data-stop="1"><div class="mrow" role="group" aria-label="글자 크기"><span class="mrl">글자 크기 <span class="muted">${fsName[S.settings.fontSize] || '보통'}</span></span><div class="mi" role="menuitem" data-act="fsDown" aria-label="글자 작게" title="글자 작게">가−</div><div class="mi" role="menuitem" data-act="fsUp" aria-label="글자 크게" title="글자 크게">가+</div></div><div class="mi" role="menuitem" data-act="theme">${ic(S.settings.theme === 'dark' ? 'sun' : 'moon')}${S.settings.theme === 'dark' ? '밝은 화면으로' : '어두운 화면으로'}</div><div class="msep" role="separator"></div><div class="mi" role="menuitem" data-act="openPalette">${ic('search')}명령 찾기 <span class="muted">Ctrl+K</span></div><div class="mi" role="menuitem" data-act="help">${ic('help')}사용법·용어·단축키</div><div class="mi" role="menuitem" data-act="openHistory">${ic('clock')}자동화 작업 내역</div><div class="mi" role="menuitem" data-act="openChangelog">${ic('doc')}업데이트 내역 <span class="muted">v${esc(VERSION)}</span></div></div>`;
     } else if (which === 'bell') {
       // v1.19.0: 종을 누르면 통합알림 미리보기 팝업. 안 읽은 알림을 먼저 보여 주고, 전체는 '통합알림 전체 보기'로 간다.
       const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
@@ -172,11 +189,47 @@
       NTF.popConfirm = false; $('#overlay').innerHTML = ntfPopHtml(); $('#bell')?.setAttribute('aria-expanded', 'true');
       ntfPopRefresh(false);
       setTimeout(() => { if (S.menuOpen === 'bell') ($('#overlay .ntf-pop .ntf-pi') || $('#overlay .ntf-pop button'))?.focus(); }, 0);
+    } else if (which === 'acct') {
+      const pr = (S.raw && S.raw.principal) || {};
+      const nm = String(pr.name || '').trim() || '로그인 사용자';
+      const role = [pr.position, pr.duty].map(x => String(x || '').trim()).filter(Boolean).join(' · ');
+      const org = [pr.compName, pr.deptName].map(x => String(x || '').trim()).filter(Boolean).join(' · ');
+      // v1.177: 내 카드는 홈·머리줄과 겹치던 칸(근태·연차·세션·동기화·ID)을 덜어 내고, 지금 할 일 한 줄·화면 모드·글자 크기·연결·바로가기를 둔다.
+      const expired = S.error === 'SESSION' || !!(S.raw && S.raw.sessionExpired);
+      const sessCls = expired ? 'err' : S.error ? 'warn' : 'ok';
+      const sessTxt = expired ? '로그인 만료' : S.error ? '연결 오류' : '연결됨';
+      const syncTxt = S.lastRefresh ? hhmm(S.lastRefresh) : '';
+      const gcalOn = !!(S.settings && S.settings.gcalEmail);
+      const aiOn = !!(POLICY.aiEndpoint || (S.settings && (S.settings.aiKey || S.settings.openaiKey || S.settings.claudeKey)));
+      let nowTxt = '';
+      if (typeof homeData === 'function' && typeof R.homeHeadline === 'function') {
+        try { const d = homeData(); nowTxt = R.homeHeadline({loading: !d.loaded && !S.error, error: !d.loaded && !!S.error, overdue: d.mine.filter(x => stateOf(x) === 'overdue').length, urgent: d.urgent, total: d.urgent + d.todo + d.check, taskGaps: d.loaded && d.taskGaps}).text; } catch { nowTxt = ''; }
+      }
+      const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+      const histN = typeof getActionHistory === 'function' ? (getActionHistory() || []).filter(x => x && x.at >= day0.getTime()).length : 0;
+      const seg = (k, label, cur, opts) => `<div class="acct-seg" role="group" aria-label="${label}" data-k="${k}" style="--n:${opts.length};--i:${Math.max(0, opts.findIndex(o => o[0] === cur))}">${opts.map(([v, t, ico]) => `<button type="button" class="acct-opt" aria-pressed="${v === cur}" data-act="${k === 'theme' ? 'acctTheme' : 'acctFs'}" data-v="${v}">${ico ? ic(ico) : ''}${t}</button>`).join('')}</div>`;
+      const fsName = {s: '작게', m: '보통', l: '크게', xl: '아주 크게'};
+      const li = (act, v, icon, label, sub) => `<button type="button" class="acct-li" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${ic(icon)}<span class="acct-lt">${label}</span>${sub ? `<span class="acct-ls">${sub}</span>` : ''}${ic('chev')}</button>`;
+      const chip = (on, v, name) => `<button type="button" class="acct-chip${on ? ' on' : ''}" data-act="acctGo" data-v="${v}"><i aria-hidden="true"></i><span>${name} ${on ? '연결됨' : '연결하기'}</span></button>`;
+      const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
+      const pos = r && r.width ? `top:${Math.round(r.bottom - hr.top + 6)}px;right:${Math.max(8, Math.round(hr.right - r.right))}px;left:auto` : '';
+      $('#overlay').innerHTML = `<div class="menu acct-pop" role="dialog" aria-label="내 정보 및 접속 상태" data-stop="1" style="${pos}">
+        <div class="acct-hd"><span class="acct-av st-${sessCls}" role="img" aria-label="그룹웨어 ${sessTxt}" title="그룹웨어 ${sessTxt}">${esc(nm.slice(0, 1))}</span><div class="acct-id"><b>${esc(nm)}${role ? ` <span class="acct-role">${esc(role)}</span>` : ''}</b>${org ? `<div class="acct-org">${esc(org)}</div>` : ''}</div></div>
+        ${expired || S.error ? `<div class="acct-band ${sessCls}" role="alert"><span>${expired ? '그룹웨어 로그인이 끝났습니다. 다시 불러와 로그인해 주세요.' : '그룹웨어 연결에 문제가 있습니다.'}</span><button type="button" class="acct-bb" data-act="relogin">${ic('refresh')}다시 불러오기</button></div>` : ''}
+        ${nowTxt ? `<button type="button" class="acct-now" data-act="view" data-v="today"><span class="acct-now-k">지금</span><span class="acct-now-t">${esc(nowTxt)}</span>${ic('chev')}</button>` : ''}
+        <div class="acct-sec"><div class="acct-sl">화면 모드</div>${seg('theme', '화면 모드', S.settings.theme === 'dark' ? 'dark' : 'light', [['light', '밝게', 'sun'], ['dark', '어둡게', 'moon']])}</div>
+        <div class="acct-sec"><div class="acct-sl">글자 크기 <span class="acct-sv" data-acct-fs>${fsName[S.settings.fontSize] || '보통'}</span></div>${seg('fs', '글자 크기', S.settings.fontSize || 'm', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '아주 크게']])}</div>
+        <div class="acct-conn">${chip(gcalOn, 'gsync', '구글 캘린더')}${chip(aiOn, 'ai', 'AI')}</div>
+        <div class="acct-list">${li('view', 'settings', 'gear', '설정')}${li('openHistory', '', 'clock', '자동화 작업 내역', histN ? '오늘 ' + histN + '건' : '')}${li('help', '', 'help', '사용법·단축키')}${li('openChangelog', '', 'doc', '업데이트 내역', 'v' + esc(VERSION))}</div>
+        <div class="acct-foot"><span>Esc 닫기 · ↑↓ 이동</span>${syncTxt ? `<span>동기화 ${esc(syncTxt)}</span>` : ''}</div>
+      </div>`;
+      $('#acct')?.setAttribute('aria-expanded', 'true');
+      setTimeout(() => { if (S.menuOpen === 'acct') ($('#overlay .acct-pop button'))?.focus({preventScroll: true}); }, 0);
     }
     $('#overlay').querySelectorAll('.mi[data-act]').forEach(el => { if (!el.hasAttribute('role')) el.setAttribute('role', 'button'); el.tabIndex = 0; });
     // v1.106.7: 새로 만들기·더 보기도 알림처럼 열면 첫 항목으로 초점이 가고(방향키로 이동, timers-keys), 단추에 열림 상태를 알린다.
-    if (which === 'new' || which === 'view') {
-      root.querySelector(which === 'new' ? 'header [data-act=menuNew]' : 'header [data-act=menuView]')?.setAttribute('aria-expanded', 'true');
+    if (which === 'new') {
+      root.querySelector('header [data-act=menuNew]')?.setAttribute('aria-expanded', 'true');
       const items = [...root.querySelectorAll('#overlay .menu [role=menuitem]')];
       (items.find(e => keepAct && e.dataset.act === keepAct) || items[0])?.focus({preventScroll: true});
     }
@@ -185,7 +238,7 @@
     return new Promise(res => {
       S.paletteOpen = true; S.menuOpen = ''; S.helpOpen = false;
       const ov = $('#overlay');
-      ov.innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(440px,92vw);padding:22px 24px" role="alertdialog" aria-label="${esc(title)}" aria-describedby="cfMsg"><h2 style="margin:0 0 8px;font-size:17px">${esc(title)}</h2><p id="cfMsg" style="margin:0 0 16px;font-size:14px;line-height:1.6;white-space:pre-line">${esc(message)}</p><div class="acts" style="justify-content:flex-end"><button class="btn" id="cfNo">취소</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfOk">${esc(okLabel)}</button></div></div></div>`;
+      ov.innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(440px,92vw);padding:22px 24px" role="alertdialog" aria-label="${esc(title)}" aria-describedby="cfMsg"><h2 class="u-m-0-0-8px u-fs-16px">${esc(title)}</h2><p id="cfMsg" style="margin:0 0 16px;font-size:14px;line-height:1.6;white-space:pre-line">${esc(message)}</p><div class="acts u-jc-flex-end"><button class="btn" id="cfNo">취소</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfOk">${esc(okLabel)}</button></div></div></div>`;
       let settled = false;
       const obs = new MutationObserver(() => { if (!ov.querySelector('#cfOk') && !settled) { settled = true; obs.disconnect(); res(false); } });
       const done = v => { if (settled) return; settled = true; obs.disconnect(); closeOverlay(); res(v); };
@@ -202,7 +255,7 @@
     return askConfirm(title, message, okLabel, danger);
   }
   function closeOverlay() {
-    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false'); root.querySelectorAll('header [data-act=menuNew], header [data-act=menuView]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false'); $('#acct')?.setAttribute('aria-expanded', 'false'); root.querySelectorAll('header [data-act=menuNew]').forEach(b => b.setAttribute('aria-expanded', 'false'));
     if (lastOverlayFocus && lastOverlayFocus.isConnected && typeof lastOverlayFocus.focus === 'function') { try { lastOverlayFocus.focus(); } catch {} }
     lastOverlayFocus = null;
   }
@@ -224,6 +277,21 @@
     if (rec && typeof getActionHistory === 'function' && (getActionHistory()[0] || {}).id !== rec.id) return false;
     if (typeof toast === 'function') { toast(`${what} 결과는 자동화 작업 내역에 있습니다.`); root.querySelector('.toast')?.insertAdjacentHTML('beforeend', '<button data-act="openHistory">결과 보기</button>'); }
     return true;
+  }
+  // v1.177 내 카드: 고른 칸 표시만 옮기고(다시 그리지 않아 미끄러지는 움직임이 보인다) 값 글자를 맞춘다.
+  function acctSegSync() {
+    const pop = $('#overlay .acct-pop'); if (!pop) return;
+    pop.querySelectorAll('.acct-seg').forEach(g => {
+      const bs = [...g.querySelectorAll('.acct-opt')], cur = g.dataset.k === 'theme' ? (S.settings.theme === 'dark' ? 'dark' : 'light') : (S.settings.fontSize || 'm');
+      const i = Math.max(0, bs.findIndex(b => b.dataset.v === cur));
+      g.style.setProperty('--i', String(i)); bs.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
+    });
+    const fl = pop.querySelector('[data-acct-fs]'); if (fl) fl.textContent = ({s: '작게', m: '보통', l: '크게', xl: '아주 크게'})[S.settings.fontSize] || '보통';
+  }
+  function acctGo(v) {
+    closeOverlay();
+    if (v === 'gsync') { go(typeof allowed === 'function' && !allowed('googleCalendar') ? 'settings' : 'gsync'); return; }
+    go('settings'); if (typeof HOME_ACTS === 'object' && HOME_ACTS && typeof HOME_ACTS.setJump === 'function') setTimeout(() => HOME_ACTS.setJump(null, v === 'conn' ? 'set-conn' : 'set-ai'), 0);
   }
   const fontStep = n => { const order = ['s', 'm', 'l', 'xl']; const i = Math.max(0, Math.min(3, order.indexOf(S.settings.fontSize) + n)); S.settings.fontSize = order[i]; saveLocal(); applyLook(); };
   const toggleTheme = () => { S.settings.theme = S.settings.theme === 'dark' ? 'light' : 'dark'; saveLocal(); applyLook(); };

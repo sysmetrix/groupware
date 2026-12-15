@@ -218,14 +218,14 @@ export const policySyncIsRecord = t => !!(t && !t.readonly && t.meta && t.meta.p
 export function policySyncNorm(o) {
   const x = o && typeof o === 'object' ? o : {};
   const custom = policyCustomTopic(Array.isArray(x.custom) ? x.custom.join(' ') : '');
-  return {dataGo: policyKeyClean(x.dataGo), assembly: policyKeyClean(x.assembly), custom: custom ? custom.words : [], region: POLICY_REGIONS.some(r => r.id === x.region) ? x.region : '', at: Number.isFinite(Number(x.at)) && Number(x.at) > 0 ? Number(x.at) : 0};
+  return {dataGo: policyKeyClean(x.dataGo), assembly: policyKeyClean(x.assembly), youth: policyKeyClean(x.youth), custom: custom ? custom.words : [], region: POLICY_REGIONS.some(r => r.id === x.region) ? x.region : '', at: Number.isFinite(Number(x.at)) && Number(x.at) > 0 ? Number(x.at) : 0};
 }
 // 기록(여러 개면 가장 나중 것) → 고른 모양, 없으면 null. 기록에는 짧은 이름(d·a·c·r·t)으로 둔다.
 export function policySyncRead(records = []) {
   let best = null;
   for (const r of Array.isArray(records) ? records : []) {
     if (!policySyncIsRecord(r)) continue;
-    const p = r.meta.pol, n = policySyncNorm({dataGo: p.d, assembly: p.a, custom: p.c, region: p.r, at: parseInt(String(p.t || ''), 36) * 1000});
+    const p = r.meta.pol, n = policySyncNorm({dataGo: p.d, assembly: p.a, youth: p.y, custom: p.c, region: p.r, at: parseInt(String(p.t || ''), 36) * 1000});
     if (!best || n.at > best.at) best = n;
   }
   return best;
@@ -233,11 +233,11 @@ export function policySyncRead(records = []) {
 // 저장할 내용 칸. {ok, text}
 export function policySyncCompose(state) {
   const n = policySyncNorm(state);
-  return tdMetaCompose(POLICY_SYNC_MEMO, {pol: {d: n.dataGo, a: n.assembly, c: n.custom, r: n.region, t: Math.floor((n.at || 0) / 1000).toString(36)}});
+  return tdMetaCompose(POLICY_SYNC_MEMO, {pol: {d: n.dataGo, a: n.assembly, y: n.youth, c: n.custom, r: n.region, t: Math.floor((n.at || 0) / 1000).toString(36)}});
 }
 // 이 PC에서 아직 올리지 않은 변경(dirty: 바꾼 칸만 + at)을 기록 값 위에 얹는다. 안 바꾼 칸은 기록(없으면 이 PC) 값을 둔다.
 // 키가 없는 새 PC가 지역만 바꿔도 다른 PC의 키를 지우지 않게 하려는 것. at 은 기록보다 늦게(PC 시계가 느려도 이기게) 잡는다.
-export const POLICY_SYNC_FIELDS = ['dataGo', 'assembly', 'custom', 'region'];
+export const POLICY_SYNC_FIELDS = ['dataGo', 'assembly', 'youth', 'custom', 'region'];
 export function policySyncOverlay(base, dirty) {
   const b = policySyncNorm(base), d = dirty && typeof dirty === 'object' ? dirty : {};
   const patch = {};
@@ -250,9 +250,9 @@ export const policySyncDirty = d => !!(d && typeof d === 'object' && POLICY_SYNC
 // 이 PC 값과 기록 값 가운데 쓸 것(올리지 않은 변경이 없을 때): {use, from: 'local'|'remote'|'same', push}. push 면 이 PC 값을 기록에 써야 한다.
 export function policySyncPick(local, remote) {
   const l = policySyncNorm(local), r = remote ? policySyncNorm(remote) : null;
-  const same = r && l.dataGo === r.dataGo && l.assembly === r.assembly && l.region === r.region && l.custom.join(' ') === r.custom.join(' ');
+  const same = r && l.dataGo === r.dataGo && l.assembly === r.assembly && l.youth === r.youth && l.region === r.region && l.custom.join(' ') === r.custom.join(' ');
   if (same) return {use: l.at >= r.at ? l : r, from: 'same', push: false};
-  if (!r) return {use: l, from: 'local', push: !!(l.at && (l.dataGo || l.assembly || l.custom.length || l.region))};
+  if (!r) return {use: l, from: 'local', push: !!(l.at && (l.dataGo || l.assembly || l.youth || l.custom.length || l.region))};
   if (l.at > r.at) return {use: l, from: 'local', push: true};
   return {use: r, from: 'remote', push: false};
 }
@@ -304,6 +304,7 @@ export const POLICY_FEEDS = {
   report: {label: '연구보고서', code: 'nxlcxbbkapsrjayur', key: 'asm', hint: '국회입법조사처 이슈와 논점'},
   gov: {label: '정부 발표', key: 'dataGo', hint: '정책브리핑 정책뉴스(최근 30일)'},
   benefit: {label: '지원 서비스', key: 'dataGo', hint: '정부24 공공서비스와 복지로 복지서비스(지자체·중앙부처) 가운데 이름·대상에 주제 낱말이 든 것(부천시 → 경기도 → 중앙 순)'},
+  ythp: {label: '온통청년', key: 'youth', hint: '온통청년 청년정책 가운데 부천시 거주자가 신청할 수 있는 것(부천시 → 경기도 → 중앙 순, 신청 기간이 지난 것은 숨김)'},
   rule: {label: '행정규칙', key: 'dataGo', hint: '법제처 행정규칙(고시·훈령·예규) 중 이름에 주제 낱말이 든 현행 규칙'},
   expc: {label: '법령해석', key: 'dataGo', hint: '법제처 법령해석례(지자체·부처의 질의와 법제처 회신) 중 안건명에 주제 낱말이 든 것'},
   survey: {label: '조사 문항', key: 'dataGo', hint: '청소년정책연구원 아동·청소년·청년 조사 문항 검색(패널·실태조사 7종)'},
@@ -352,7 +353,7 @@ export function policyDday(due8, today8) {
 // 입법예고는 마감 임박(가까운 마감) 순, 다른 피드는 최신 순. 마감이 지난 입법예고는 뺀다.
 export function policyFeedSort(kind, rows, today8) {
   const list = (rows || []).slice();
-  if (kind === 'benefit') return list.filter(r => !r.due || r.due >= polDate8(today8)).sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9) || (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
+  if (kind === 'benefit' || kind === 'ythp') return list.filter(r => !r.due || r.due >= polDate8(today8)).sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9) || (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
   if (kind === 'notice') return list.filter(r => r.due && policyDday(r.due, today8) >= 0).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
   return list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
 }
@@ -1218,7 +1219,7 @@ export function policyKpis(o) {
 // 설계: D:\Coding\Aside\2026-12-11_정책동향_대상별탭_설계\설계.md
 // 자료 종류 탭 가운데 청소년 시설·인증 프로그램·실태조사 통계는 청소년 자료이고, 조사 문항은 청소년·청년·아동 조사다. 다른 주제에서는 보이지 않고,
 // 대신 주제마다 이름이 다른 "현장" 탭(시설·기관 바로가기, 활용신청이 된 공공데이터, 관련 통계 찾기)을 둔다. 계산만 하며 DOM·저장소·네트워크는 쓰지 않는다.
-const POL_TAB_BASE = ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'petition', 'report', 'gov', 'benefit'];
+const POL_TAB_BASE = ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'petition', 'report', 'gov', 'benefit', 'ythp'];
 const POL_SURVEY_TOPICS = ['youth', 'young', 'child']; // 청소년정책연구원 아동·청소년·청년 조사
 /** 그 주제에서 보이는 자료 종류 탭 id(차례는 화면 묶음 순서를 따로 정한다). 모르는 주제(직접 입력 포함)는 공통 + 현장. */
 export function policyTabsFor(topicId) {
@@ -1227,6 +1228,7 @@ export function policyTabsFor(topicId) {
   if (t === 'youth') ids.push('facility', 'cert'); else ids.push('field');
   if (POL_SURVEY_TOPICS.includes(t)) ids.push('survey');
   if (t === 'youth') ids.push('stat');
+  if (['youth', 'child', 'health', 'care'].includes(t)) ids.push('kyci');
   return ids;
 }
 export const policyTabOk = (topicId, tab) => policyTabsFor(topicId).includes(String(tab || ''));
@@ -1354,4 +1356,52 @@ const polFdSgg = r => String(r.sgg || String(r.addr || '').split(' ')[1] || '');
 export function policyFieldView(rows, region) {
   const gg = region === 'gyeonggi';
   return (Array.isArray(rows) ? rows : []).filter(r => r && (gg ? /^경기/.test(r.ctpv || r.addr || '') : /부천시/.test(r.sgg || '') || (!r.sgg && /부천시/.test(r.addr || '')))).slice().sort((a, b) => (gg ? polFdSgg(a).localeCompare(polFdSgg(b)) : 0) || a.name.localeCompare(b.name));
+}
+
+// ---------- v1.171 온통청년 청년정책(확장이 받아 온 부천 거주자용 목록) ----------
+// 확장(ext/background.js youthRead)이 전체 약 4000건 가운데 zipCd 에 부천 코드가 든 것만 돌려준다. 여기서는 이름·기관을 보고 범위(부천시 0 → 경기도 1 → 중앙 2)를 정하고,
+// 다른 시·군·광역시 것(전국 지역 코드를 넣은 타 지자체 사업)은 뺀다. 계산만 하고 DOM·저장소·네트워크는 쓰지 않는다.
+const polYAplDue = s => { const m = String(s || '').match(/\d{8}/g); return m && m.length >= 2 ? m[m.length - 1] : ''; };
+export function policyYouthRank(org, op, grp) {
+  const o = String(org || ''), p = String(op || '');
+  if (/부천/.test(o + ' ' + p)) return 0;
+  if (/경기도/.test(o) && !/^(재단법인)?경기도\s+[가-힣]+(시|군)(\s|$)/.test(o)) return 1;
+  return grp === '0054001' ? 2 : -1;
+}
+const polYAge = (lo, hi) => { const a = Number(lo) || 0, b = Number(hi) || 0; if (!a && !b) return ''; if (a <= 1 && b >= 99) return ''; return b && a ? `만 ${a}~${b}세` : a ? `만 ${a}세 이상` : `만 ${b}세 이하`; };
+/** 확장이 준 행 → 목록 한 줄 {id, name, sum, kw, org, rank, due, date, sub, url}. 이름·번호가 없거나 범위 밖이면 null. */
+export function policyYouthRow(r) {
+  const x = r && typeof r === 'object' ? r : null;
+  if (!x) return null;
+  const id = String(x.id || '').replace(/[^0-9A-Za-z]/g, ''), name = String(x.name || '').trim(), org = String(x.org || x.op || '').trim();
+  const rank = policyYouthRank(x.org, x.op, x.grp);
+  if (!id || !name || rank < 0) return null;
+  const clip = (s, n) => String(s || '').replace(/<[^>]+>/g, ' ').replace(/[○●ㆍ▪■□◦]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  const cat = [x.cat, x.cat2].map(v => String(v || '').trim()).filter(Boolean).join('·'), age = polYAge(x.minAge, x.maxAge), due = polYAplDue(x.apl);
+  const aplText = due ? '신청 ~' + policyDateText(due) : '상시·기간 별도';
+  return {id, name: clip(name, 90), sum: clip(x.sum, 110), kw: clip(x.kw, 60), org: clip(org, 30), rank, due, date: polDate8(String(x.mod || x.reg || '').replace(/\D/g, '').slice(0, 8)),
+    sub: [clip(org, 30), cat, age, aplText].filter(Boolean).join(' · '), url: 'https://www.youthcenter.go.kr/youthPolicy/ythPlcyTotalSearch/ythPlcyDetail/' + id};
+}
+/** 확장이 받은 행들 → 목록(중복 번호 한 번). words 가 있으면 이름·키워드·설명 가운데 낱말이 하나라도 든 것만(띄어쓰기·대소문자 무시). all 이면 거르지 않는다. */
+export function policyYouthScope(rows, words, all = false) {
+  const ws = all ? [] : (words || []).map(w => String(w).toLowerCase().replace(/\s+/g, '')).filter(Boolean), seen = new Set(), out = [];
+  for (const raw of rows || []) {
+    const r = raw && raw.rank !== undefined && raw.sub ? raw : policyYouthRow(raw);
+    if (!r || seen.has(r.id)) continue;
+    if (ws.length && !ws.some(w => (r.name + r.kw + r.sum).toLowerCase().replace(/\s+/g, '').includes(w))) continue;
+    seen.add(r.id); out.push(r);
+  }
+  return out;
+}
+/** 확장 응답 → {ok, total, rows(받아 둘 줄), msg}. 오류 이름을 한국어로. */
+export function policyYouthParse(res) {
+  const r = res && typeof res === 'object' ? res : null;
+  if (!r) return {ok: false, total: 0, rows: [], msg: '확장이 응답하지 않았습니다.'};
+  if (!r.ok) {
+    const e = String(r.error || '');
+    const msg = e === 'no-extension' ? '확장 프로그램이 응답하지 않습니다. GW 비서 확장을 최신 판으로 바꿔 주세요.' : e === 'timeout' ? '온통청년이 늦게 응답해 멈췄습니다.' : /^http-(\d+)$/.test(e) ? '온통청년 응답 오류(' + e.slice(5) + ')' : e === 'bad-key' ? '온통청년 인증키 모양이 아닙니다.' : e === 'disconnected' ? '확장 연결이 끊겼습니다.' : e.startsWith('api-') ? '온통청년이 오류를 돌려 줬습니다(' + e.slice(4) + ').' : '온통청년 자료를 읽지 못했습니다.';
+    return {ok: false, total: 0, rows: [], msg};
+  }
+  const rows = (Array.isArray(r.rows) ? r.rows : []).map(policyYouthRow).filter(Boolean);
+  return {ok: true, total: Number(r.total) || rows.length, rows};
 }

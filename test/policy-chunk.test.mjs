@@ -1,0 +1,138 @@
+// v1.167: 정책 동향 묶음 분리. 본 번들에서 정책 조각이 빠지고, 별도 묶음이 SHA-256 으로 이어지며, 자리표시 동작이 맞는지 본다.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import vm from 'node:vm';
+import {fileURLToPath} from 'node:url';
+import {assemble, readSources, finalizeChunk} from '../scripts/live-build.mjs';
+import {stubSource, SHA_TOKEN} from '../scripts/lib/policy-chunk.mjs';
+
+const EXPORTS = ['polAgeInput', 'polCustomInput', 'polFilterInput', 'polInsightInput', 'polMemoInput', 'polSecChange', 'policyGovNews', 'policyHomeHtml', 'policyHomeKick', 'policyHomeTopic', 'policyNavCount', 'policySyncIngest', 'vPolicy'];
+const BROWSER = new Set(['AbortController', 'Array', 'Blob', 'Boolean', 'Date', 'DecompressionStream', 'Error', 'JSON', 'Map', 'Math', 'Number', 'Object', 'Promise', 'Response', 'Set', 'String', 'TextDecoder', 'Uint8Array', '__polKey', 'clearInterval', 'clearTimeout', 'confirm', 'encodeURIComponent', 'fetch', 'setInterval', 'setTimeout', 'undefined', 'window']);
+
+const asmSources = await readSources(fileURLToPath(new URL('..', import.meta.url)));
+const asm = assemble(asmSources, {chunk: true});
+
+test('정책 묶음: 바깥이 쓰는 이름 13개만 내보내고, 쓰는 본 번들 이름·브라우저 이름이 예상 밖으로 늘지 않는다', () => {
+  const c = asm.policyChunk;
+  assert.deepEqual(c.exports, [...EXPORTS].sort());
+  assert.deepEqual(c.residual.filter(n => !BROWSER.has(n)), [], '브라우저 기본 이름이 아닌 것이 섞였다(본 번들 이름이면 needs 에 들어가야 한다)');
+  assert.ok(c.acts.includes('polTopic') && c.acts.includes('hmPolTopic') && c.acts.length > 40);
+  assert.ok(!c.needs.includes('currentKey'), 'currentKey 는 값 복사가 아니라 호출(__polKey)로 읽는다');
+  assert.match(c.src, /__polKey\(\)/);
+});
+
+test('본 번들에는 정책 조각이 없고 자리표시와 해시 자리만 있다', () => {
+  assert.doesNotMatch(asm.bundle, /function polCtx\(/);
+  assert.doesNotMatch(asm.bundle, /function policyLoad\(/);
+  assert.equal(asm.bundle.split(SHA_TOKEN).length, 2, '해시 자리는 한 곳');
+  assert.match(asm.bundle, /function vPolicy\(\)/);
+  const mono = assemble(asmSources, {});
+  assert.match(mono.bundle, /function policyLoad\(/, '기본 조립(시험·검사용)은 한 덩어리 그대로');
+  assert.equal(mono.policyChunk, null);
+});
+
+test('finalizeChunk: 파일 이름의 해시와 내용이 같고 본 번들이 그 해시를 부른다', async () => {
+  const f = await finalizeChunk(asm, {minify: false});
+  assert.equal(f.chunk.file, `gw-policy-${f.chunk.sha256}.js`);
+  assert.equal(crypto.createHash('sha256').update(f.chunk.text).digest('hex'), f.chunk.sha256);
+  assert.ok(f.bundle.includes(f.chunk.sha256) && !f.bundle.includes(SHA_TOKEN));
+});
+
+// 자리표시 동작: 가짜 환경에서 본 번들 쪽 코드만 실행한다.
+async function stubEnv({text, sha = null, fail = false}) {
+  const hash = sha || crypto.createHash('sha256').update(text).digest('hex');
+  const ctx = {
+    S: {view: 'policy'}, R: {OUTLOOK_DEFAULT_TOPIC: '기본'}, HOME_ACTS: {}, painted: [], toasts: [], got: null,
+    pgh: t => `<h1>${t}</h1>`, esc: s => String(s), renderNav() { ctx.painted.push('nav'); }, renderMain() { ctx.painted.push('main'); }, homeInfoRefresh() { ctx.painted.push('home'); },
+    logError() {}, toast(m) { ctx.toasts.push(m); },
+    TextEncoder, Response, AbortController, setTimeout, clearTimeout, Promise, Array, Uint8Array, crypto: crypto.webcrypto,
+    fetch: async url => { ctx.fetched = url; return fail ? {ok: false, status: 404, text: async () => ''} : {ok: true, status: 200, text: async () => text}; },
+  };
+  ctx.window = ctx; ctx.BWYFGW_DEMO = true;
+  vm.createContext(ctx);
+  const code = stubSource({exports: EXPORTS, acts: ['polTab'], needs: [], usesKey: false}).split(SHA_TOKEN).join(hash);
+  vm.runInContext(`(function(){ ${code}\nthis.api = {polChunkLoad, vPolicy, policyHomeHtml, policyHomeKick, policyHomeTopic, policyGovNews, policyNavCount, policySyncIngest, polFilterInput, POLCH}; }).call(this)`, ctx);
+  return ctx;
+}
+const FAKE = 'window.BWYFGW_POLCH = function (B) { return {vPolicy: () => "<p>정책</p>", policyHomeHtml: () => "<b>카드</b>", policyHomeKick: () => "kick", policyHomeTopic: () => "t", policyGovNews: () => "n", policyNavCount: () => ({n: 2}), policySyncIngest: (...a) => { B.got = a; return 1; }, polFilterInput: () => "f", polAgeInput() {}, polCustomInput() {}, polInsightInput() {}, polMemoInput() {}, polSecChange() {}}; };';
+
+test('자리표시: 묶음이 없을 때의 값과, 받은 뒤 묶음으로 넘기는 동작', async () => {
+  const ctx = await stubEnv({text: FAKE});
+  const a = ctx.api;
+  assert.equal(a.policyHomeHtml(), '');
+  assert.equal(a.policyHomeTopic(), '기본');
+  assert.equal(a.policyGovNews('x'), null);
+  assert.equal(a.policyNavCount(), null);
+  assert.equal(a.polFilterInput(), undefined);
+  a.policySyncIngest([1], true); // 묶음이 오기 전 값은 기억해 두었다가 받은 뒤 넘긴다
+  assert.match(a.vPolicy(), /불러오는 중/);
+  await a.polChunkLoad();
+  assert.ok(ctx.fetched.endsWith('.js') && ctx.fetched.includes('gw-policy-'));
+  assert.equal(a.vPolicy(), '<p>정책</p>');
+  assert.equal(a.policyHomeHtml(), '<b>카드</b>');
+  assert.equal(a.policyNavCount().n, 2);
+  assert.deepEqual(ctx.painted.sort(), ['main', 'nav']);
+});
+
+test('자리표시: 해시가 다른 묶음은 실행하지 않고 오류와 다시 시도를 보인다', async () => {
+  const ctx = await stubEnv({text: FAKE, sha: 'a'.repeat(64)});
+  await assert.rejects(ctx.api.polChunkLoad(), /무결성/);
+  assert.match(ctx.api.vPolicy(), /불러오지 못했습니다[\s\S]*polChunkRetry/);
+  assert.equal(ctx.window.BWYFGW_POLCH, undefined, '검증 전에는 실행하지 않는다');
+});
+
+test('자리표시: 받기에 실패해도 화면 처리기는 알림을 보이고 멈추지 않는다', async () => {
+  const ctx = await stubEnv({text: FAKE, fail: true});
+  await ctx.HOME_ACTS.polTab(null, 'x', null);
+  assert.equal(ctx.toasts.length, 1);
+  assert.ok(ctx.HOME_ACTS.polTab.lazy, '처리기는 받는 동안의 자리표시');
+});
+
+// v1.174: 정책 계산 모듈(policy-model.mjs)도 본 번들에서 빼 정책 묶음 안에 넣는다.
+import * as policyModel from '../src/live/policy-model.mjs';
+import * as outlookModel from '../src/live/outlook-model.mjs';
+
+test('정책 계산 모듈은 본 번들에 없고 정책 묶음 안에 있으며, 묶음의 R 은 본 번들 R 과 합쳐진다', () => {
+  assert.doesNotMatch(asm.bundle, /function policyBillsParse\(/);
+  assert.doesNotMatch(asm.bundle, /const POLICY_TOPICS = \[/);
+  assert.match(asm.policyChunk.src, /function policyBillsParse\(/);
+  assert.match(asm.policyChunk.src, /const R = Object\.freeze\(\{\.\.\.__R0, \.\.\.__PM\}\)/);
+  assert.match(asm.policyChunk.src, /const __R0 = B\.R;/);
+  const mono = assemble(asmSources, {});
+  assert.match(mono.bundle, /function policyBillsParse\(/, '기본 조립(시험·검사용)은 한 덩어리 그대로');
+});
+
+test('본 번들 R 에는 정책 모델 이름이 없고(tdMetaCompose 는 묶음이 꺼내 쓰므로 있다), 본 번들 코드는 옮긴 이름을 쓰지 않는다', () => {
+  const m = asm.bundle.match(/window\.BWYFGW_REPORT = Object\.freeze\(\{([^}]*)\}\)/)[1];
+  assert.doesNotMatch(m, /\bpolicyBillsParse\b|\bPOLICY_TOPICS\b/);
+  assert.match(m, /\btdMetaCompose\b/);
+  assert.ok(Object.keys(policyModel).length > 100, '정책 모델 이름 수');
+});
+
+test('기본 주제(본 번들)는 정책 모델의 첫 주제와 같다', () => {
+  const t = policyModel.POLICY_TOPICS[0], d = outlookModel.OUTLOOK_DEFAULT_TOPIC;
+  assert.equal(d.id, t.id); assert.equal(d.label, t.label); assert.deepEqual([...d.words], [...t.words]);
+});
+
+test('모델을 분리한 묶음은 한 번 실행하면 R 에 정책 모델 이름이 들어 있다(합성 실행)', async () => {
+  const f = await finalizeChunk(asm, {minify: false});
+  const ctx = {window: {}};
+  vm.createContext(ctx);
+  vm.runInContext(f.chunk.text, ctx);
+  assert.equal(typeof ctx.window.BWYFGW_POLCH, 'function');
+  let seen = null;
+  const R0 = {tdMetaCompose: (memo, meta) => memo + JSON.stringify(meta), kstNow: () => ({date: '2026-12-14'})};
+  const B = new Proxy({R: R0}, {get: (t, k) => (k in t ? t[k] : (k === 'HOME_ACTS' ? {} : k === 'S' ? {policy: null, settings: {}, view: 'home'} : () => ({})))});
+  try { ctx.window.BWYFGW_POLCH(B); } catch (e) { seen = e; }
+  // 실행 중 오류가 나도 R 합치기(__PM) 단계까지는 지나야 한다: 오류가 R/__PM/tdMetaCompose 관련이면 실패
+  assert.doesNotMatch(String(seen && seen.message), /__PM|__R0|tdMetaCompose|is not defined.*policy[A-Z]/);
+});
+
+test('빌드 검사: 정책 모델이 본 번들 이름을 새로 쓰거나, 본 번들이 정책 모델 이름을 쓰면 빌드가 멈춘다', () => {
+  const pm2 = asmSources.policyModel + '\nexport function polBadUse() { return someBriefingOnly(1); }\n';
+  const bad1 = {...asmSources, policyModel: pm2, briefing: asmSources.briefing.replace(asmSources.policyModel, pm2)}; // 모델 원문은 briefing 안에 정확히 한 번 있어야 분리된다
+  assert.throws(() => assemble(bad1, {chunk: true}), /찾을 수 없는 이름을 씁니다: someBriefingOnly/);
+  const bad2 = {...asmSources, template: asmSources.template.replace('const GW = window.BWYFGW', 'const __x = R.policyBillsParse; const GW = window.BWYFGW')};
+  assert.throws(() => assemble(bad2, {chunk: true}), /본 번들이 아직 씁니다: policyBillsParse/);
+});

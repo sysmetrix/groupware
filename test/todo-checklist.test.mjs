@@ -80,7 +80,8 @@ test('체크리스트 부분 갱신 시 입력과 커서 및 포커스를 유지
 
 test('하위 항목 저장 중에는 확인 대화상자 없이 다른 화면으로 이동하지 않는다', async () => {
   const views=await fs.readFile(new URL('../src/live/wc/core/views.js',import.meta.url),'utf8');
-  const code=views.slice(views.indexOf('  const go = v => {'),views.indexOf('\n  };',views.indexOf('  const go = v => {'))+5);
+  const goStart=views.search(/  const go = (?:\(v, opts\)|v) => \{/);
+  const code=views.slice(goStart,views.indexOf('\n  };',goStart)+5);
   const S={view:'mytodo'}, TD={subAdding:true,dirty:true}; let confirms=0;
   const ctx=vm.createContext({S,TD,viewAvailable:()=>true,toast(){},confirm(){confirms++;return true;}});
   vm.runInContext(code+'; globalThis.goTest=go;',ctx); assert.equal(ctx.goTest('home'),false); assert.equal(S.view,'mytodo'); assert.equal(confirms,0);

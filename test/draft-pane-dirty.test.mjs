@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {GW_SEL_SRC} from './lib/storage.mjs';
 const detail = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
+const mailPane = readFileSync(new URL('../src/live/wc/work/mail-pane.js', import.meta.url), 'utf8'); // loadMailDetail 은 v1.172 에서 옮겼다
 const draft = readFileSync(new URL('../src/live/wc/drafting/draft-engine.js', import.meta.url), 'utf8');
 const chunk = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
 function dirtyHarness() {
@@ -40,7 +41,7 @@ test('programmatic autofill explicitly marks dirty and ignores stale frames', ()
 function mailHarness() {
   const pending = [], S = {apEpoch: 1, sel: null};
   const ctx = {S, currentKey: 'a', GW: {mailDetail: () => new Promise((resolve, reject) => pending.push({resolve, reject}))}, renderPane() {}};
-  const fn = runInNewContext(GW_SEL_SRC + chunk(detail, '  async function loadMailDetail', '  // The groupware') + ';loadMailDetail', ctx);
+  const fn = runInNewContext(GW_SEL_SRC + chunk(mailPane, '  async function loadMailDetail', '  // The groupware') + ';loadMailDetail', ctx);
   return {ctx, S, pending, load: fn};
 }
 test('detail epoch invalidation releases busy without swallowing the response', async () => {

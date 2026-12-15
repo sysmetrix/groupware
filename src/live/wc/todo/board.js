@@ -34,7 +34,7 @@
 <div class="d">${kind}${c.b === 'done' ? (todo ? ' · 완료' : ' · 숨김') : ''}</div>
 <div ${c.open ? `role="button" tabindex="0" data-act="boardCard" data-k="${k}" aria-label="${title} 내용 보기"` : ''}>${title}</div><div class="d">${esc(c.sub)}</div>
 ${c.locked ? '' : `<button class="btn sm" data-act="boardMove" data-k="${k}" aria-haspopup="dialog" aria-label="${title} 계획 이동">계획 이동</button>`}
-${todo ? `<div class="acts" style="margin-top:6px"><button class="btn sm" data-act="todoEdit" data-id="${esc(c.id.slice(5))}" aria-label="${title} 고치기">고치기</button><button class="btn sm danger" data-act="todoDel" data-id="${esc(c.id.slice(5))}" aria-label="${title} 지우기">지우기</button></div>` : ''}</div>`;
+${todo ? `<div class="acts u-mt-6px"><button class="btn sm" data-act="todoEdit" data-id="${esc(c.id.slice(5))}" aria-label="${title} 고치기">고치기</button><button class="btn sm danger" data-act="todoDel" data-id="${esc(c.id.slice(5))}" aria-label="${title} 지우기">지우기</button></div>` : ''}</div>`;
   }
   function vBoard() {
     const cards = [];

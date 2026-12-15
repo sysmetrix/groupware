@@ -37,7 +37,7 @@
   function teamSettingsNote() {
     const c = agentTeamCfg(), con = typeof aiConnected === 'function' ? aiConnected() : [];
     const mode = {auto: '여러 분야·계획 질문에만', always: 'AI로 넘어가는 모든 질문에', off: '쓰지 않음'}[c.mode];
-    return `<div class="box" style="margin-top:10px"><b>에이전트 팀</b> · ${esc(mode)}${c.mode === 'off' ? '' : ` · 답 검토 ${c.review ? '켬' : '끔'} · 질문당 AI 호출 최대 ${c.maxCalls}회`}<div class="muted" style="font-size:12px;margin-top:4px">조정·전문(일정·근태·메일·예산·업무)·정리·검토 담당이 나눠 처리합니다. ${con.length > 1 ? `연결한 ${esc(con.map(x => teamLabel(x.id)).join('·'))}를 역할별로 나눠 쓰고, 한 곳이 한도에 닿으면 다른 곳으로 이어 갑니다.` : '다른 회사 AI를 더 연결하면 역할별로 나눠 쓰고 한도에 닿을 때 서로 대신합니다.'} 바꾸기: 설정 → 비서·AI.</div></div>`;
+    return `<div class="box u-mt-10px"><b>에이전트 팀</b> · ${esc(mode)}${c.mode === 'off' ? '' : ` · 답 검토 ${c.review ? '켬' : '끔'} · 질문당 AI 호출 최대 ${c.maxCalls}회`}<div class="muted u-fs-12px u-mt-4px">조정·전문(일정·근태·메일·예산·업무)·정리·검토 담당이 나눠 처리합니다. ${con.length > 1 ? `연결한 ${esc(con.map(x => teamLabel(x.id)).join('·'))}를 역할별로 나눠 쓰고, 한 곳이 한도에 닿으면 다른 곳으로 이어 갑니다.` : '다른 회사 AI를 더 연결하면 역할별로 나눠 쓰고 한도에 닿을 때 서로 대신합니다.'} 바꾸기: 설정 → 비서·AI.</div></div>`;
   }
 
   // ---------- 회사·모델 고르기 ----------
@@ -296,7 +296,7 @@
     const ai = chatPush('ai', '', {state: 'pending'});
     st.activeReply = ai;
     S.paletteOpen = true;
-    const shell = body => `<div class="modal" data-act="closeOverlay"><div class="dlg team-area" data-stop="1" role="dialog" aria-label="AI 팀 점검 · ${esc(a.label)}" style="width:min(820px,96vw);padding:22px 24px;max-height:90vh;overflow:auto"><button class="btn icon ghost x" data-act="closeOverlay" aria-label="닫기">${typeof ic === 'function' ? ic('x') : '×'}</button><h2 style="margin:0 0 4px;font-size:18px">AI 팀 점검 · ${esc(a.label)}</h2><div class="muted" style="font-size:12px;margin-bottom:10px">조회만 합니다. 신청·예약은 확인 카드를 눌러야 진행됩니다. 질문과 조회 요약이 연결한 AI로 갑니다.</div><div class="ch team-area-body">${body}</div><div class="acts"><button class="btn sm" data-act="openChatHome">대화창에서 이어 묻기</button><button class="btn sm ghost" data-act="closeOverlay">닫기</button></div></div></div>`;
+    const shell = body => `<div class="modal" data-act="closeOverlay"><div class="dlg team-area u-w-min-820px-96vw u-p-22px-24px u-max-height-90vh u-overflow-auto" data-stop="1" role="dialog" aria-label="AI 팀 점검 · ${esc(a.label)}"><button class="btn icon ghost x" data-act="closeOverlay" aria-label="닫기">${typeof ic === 'function' ? ic('x') : '×'}</button><h2 class="u-m-0-0-4px u-fs-18px">AI 팀 점검 · ${esc(a.label)}</h2><div class="muted u-fs-12px u-mb-10px">조회만 합니다. 신청·예약은 확인 카드를 눌러야 진행됩니다. 질문과 조회 요약이 연결한 AI로 갑니다.</div><div class="ch team-area-body">${body}</div><div class="acts"><button class="btn sm" data-act="openChatHome">대화창에서 이어 묻기</button><button class="btn sm ghost" data-act="closeOverlay">닫기</button></div></div></div>`;
     const ov = () => (typeof $ === 'function' ? $('#overlay') : null);
     // 덮개는 내용이 바뀔 때만 다시 그린다(확인 카드를 누르는 중에 단추가 바뀌지 않게). 사용자가 닫거나 다른 창을 열면 그리지 않는다.
     // 끝난 뒤에도 덮개가 열려 있는 동안은 확인 카드 결과를 반영한다.
@@ -378,7 +378,7 @@
     } catch (e) { cs.state = 'err'; cs.note = '검토 실패'; }
     const unknown = R.teamGroundCheck(draft, [title, ...facts.map(([k, v]) => k + ' ' + v)]);
     run.trace.endedAt = Date.now();
-    if (typeof logActionRecord === 'function') { try { logActionRecord({command: 'AI 팀: 결과보고 문장 초안', type: 'AI', target: '', summary: '정리·검토 담당이 주요 성과 문장 초안을 만들었습니다(기안 반영은 사용자가 직접). ' + R.teamTraceSummary(run.trace), steps: R.teamTraceSteps(run.trace), verified: true}); } catch {} }
+    if (typeof logActionRecord === 'function') { try { logActionRecord({command: 'AI 팀: 결과보고 문장 초안', type: 'AI', target: '', summary: '정리·검토 담당이 주요 성과 문장 초안을 만들었습니다(기안 반영은 사용자가 직접). ' + R.teamTraceSummary(run.trace), steps: R.teamTraceSteps(run.trace), verified: true}); } catch (e) { if (typeof logError === 'function') logError('AI 팀 기록', String((e && e.message) || e)); } }
     return {ok: true, text: draft, issues, unknown, trace: run.trace};
   }
   /** 운영·참가계획 본문 검토: 검토 담당이 고칠 점 목록만 돌려준다(본문은 바꾸지 않는다). */
@@ -392,7 +392,7 @@
       const rv = R.teamParsePlanReview(teamText(await teamLlm('check', teamJsonBody(R.TEAM_PLAN_REVIEW_SYSTEM, R.teamPlanReviewPrompt(title, masked, chatNowStr()), 1200), run, cs)));
       cs.state = rv ? 'ok' : 'err'; run.trace.endedAt = Date.now();
       if (!rv) return {ok: false, text: '검토 답을 읽지 못했습니다. 다시 시도해 주세요.', trace: run.trace};
-      if (typeof logActionRecord === 'function') { try { logActionRecord({command: 'AI 팀: 계획서 검토', type: 'AI', target: '', summary: `검토 담당이 고칠 점 ${rv.items.length}개를 제안했습니다(본문은 바꾸지 않음). ` + R.teamTraceSummary(run.trace), steps: R.teamTraceSteps(run.trace), verified: true}); } catch {} }
+      if (typeof logActionRecord === 'function') { try { logActionRecord({command: 'AI 팀: 계획서 검토', type: 'AI', target: '', summary: `검토 담당이 고칠 점 ${rv.items.length}개를 제안했습니다(본문은 바꾸지 않음). ` + R.teamTraceSummary(run.trace), steps: R.teamTraceSteps(run.trace), verified: true}); } catch (e) { if (typeof logError === 'function') logError('AI 팀 기록', String((e && e.message) || e)); } }
       return {ok: true, items: rv.items, summary: rv.summary, trace: run.trace};
     } catch (e) { cs.state = 'err'; logError('teamPlanReview', String(e && e.message || e)); return {ok: false, text: R.chatErrorMessage(e.status || 0, e.message || '', e.kind || ''), trace: run.trace}; }
   }

@@ -176,7 +176,7 @@
     if (!force && cached && /^\d+\.\d+\.\d+$/.test(cached.latest || '') && Date.now() - cached.at < 3 * 60e3 && R.compareVersions(cached.latest, VERSION) >= 0) return cached; // 10분. 방금 갱신돼 설치본이 더 새것이면 다시 확인한다
     // 실패한 확인도 10분은 다시 요청하지 않는다(접속이 막힌 곳에서 열 때마다 기다리지 않게, 요청 한도도 아끼게).
     if (!force && cached && !cached.latest && cached.err && Date.now() - cached.at < 10 * 60e3) return cached;
-    // 한 번 받는 데 10초까지 기다린다(본문까지 포함). 느린 접속에서 6초 만에 끊어 '확인하지 못했습니다'가 나오던 것을 줄인다(v1.157.1).
+    // 한 번 받는 데 10초까지 기다린다(본문까지 포함). 느린 접속에서 6초 만에 끊어 '확인하지 못했습니다'가 나오던 것을 줄인다(v1.184.1).
     const get = async (url, opts) => { const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 10000); try { const r = await fetch(url, {...opts, signal: ctl.signal}); return {r, j: r.ok ? await r.json() : null}; } finally { clearTimeout(tm); } };
     // 영어 시스템 문구(signal is aborted without reason 등)를 그대로 보이지 않는다.
     const why = e => (e && e.name === 'AbortError' ? '응답이 늦어 기다리다 멈췄습니다' : e && e.name === 'TypeError' ? '접속하지 못했습니다' : String((e && e.message) || e).slice(0, 60));
@@ -225,15 +225,15 @@
     const au = auditState();
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(760px,95vw);padding:22px 24px;max-height:88vh;overflow:auto" role="dialog" aria-label="데이터 관리">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
-      <h2 style="margin:0 0 4px;font-size:18px">데이터 관리</h2>
-      <div class="muted" style="margin-bottom:10px">업무 자료는 이 브라우저(사용자별)에 저장되며, 사용자가 연결·실행한 경우에만 Gemini AI(가림 처리 적용)·구글 캘린더·GitHub 업데이트 확인과 통신합니다. 학습한 결재문서는 ${POLICY.retentionDays}일이 지나면 자동으로 지워집니다.</div>
-      <div class="box ${au.ok ? 'tip' : 'warn'}" style="margin-bottom:10px">감사 기록 무결성: <b>${au.ok ? '이상 없음' : '변조 또는 누락 의심 (' + esc(au.reason || '') + ')'}</b>${au.legacy ? ` · 이전 버전 기록 ${au.legacy}건은 검증 대상 아님` : ''}</div>
-      <table style="width:100%;border-collapse:collapse;font-size:13px"><tbody>
-      ${inv.map(r => `<tr style="border-top:1px solid var(--line)"><td style="padding:6px 4px"><b>${esc(r.label)}</b>${r.note ? `<div class="muted" style="font-size:12px">${esc(r.note)}</div>` : ''}</td><td style="text-align:right;white-space:nowrap">${r.kb}KB</td><td style="text-align:right">${['patterns', 'macros', 'errors', 'routing', 'forms', 'weekly'].includes(r.key) ? `<button class="btn sm danger ghost" data-act="govDel" data-k="${esc(r.key)}">지우기</button>` : ''}</td></tr>`).join('')}
+      <h2 class="u-m-0-0-4px u-fs-18px">데이터 관리</h2>
+      <div class="muted u-mb-10px">업무 자료는 이 브라우저(사용자별)에 저장되며, 사용자가 연결·실행한 경우에만 Gemini AI(가림 처리 적용)·구글 캘린더·GitHub 업데이트 확인과 통신합니다. 학습한 결재문서는 ${POLICY.retentionDays}일이 지나면 자동으로 지워집니다.</div>
+      <div class="box ${au.ok ? 'tip' : 'warn'} u-mb-10px">감사 기록 무결성: <b>${au.ok ? '이상 없음' : '변조 또는 누락 의심 (' + esc(au.reason || '') + ')'}</b>${au.legacy ? ` · 이전 버전 기록 ${au.legacy}건은 검증 대상 아님` : ''}</div>
+      <table class="u-w-100p u-border-collapse-collapse u-fs-13px"><tbody>
+      ${inv.map(r => `<tr class="u-border-top-1px-solid-var-line"><td style="padding:6px 4px"><b>${esc(r.label)}</b>${r.note ? `<div class="muted u-fs-12px">${esc(r.note)}</div>` : ''}</td><td class="u-ta-right u-ws-nowrap">${r.kb}KB</td><td class="u-ta-right">${['patterns', 'macros', 'errors', 'routing', 'forms', 'weekly'].includes(r.key) ? `<button class="btn sm danger ghost" data-act="govDel" data-k="${esc(r.key)}">지우기</button>` : ''}</td></tr>`).join('')}
       </tbody></table>
-      <div class="muted" style="margin-top:6px">내 자료 합계 약 ${Math.round(total)}KB (localStorage와 읽어 온 IndexedDB 자료 포함, 추정치). 브라우저 전체 localStorage 점유 ${(() => { let c = 0; try { for (const k of LS.indexKeys()) c += (LS.get(k) || '').length; } catch {} return `${Math.round(c / 1024)}K자 / ~5,120K자 (${Math.min(100, Math.round(c / 52428.8))}%)`; })()}</div>
-      <div class="acts" style="margin-top:12px"><button class="btn sm" data-act="cleanSynap">문서 미리보기 캐시 정리</button><button class="btn sm" data-act="govExportAudit">감사 기록 내보내기(JSON)</button><button class="btn sm" data-act="openDiag">진단 열기</button><button class="btn sm danger" data-act="resetAll">내 GW 비서 자료 모두 지우기</button></div>
-      <div class="muted" style="font-size:12px;margin-top:8px">공용 PC에서는 사용 후 위 버튼으로 모두 지워 주세요. 그룹웨어 비밀번호는 저장하지 않지만, 설정에 따라 AI 키(Gemini API 키 또는 Claude API 키)가 이 브라우저에 저장될 수 있습니다.</div></div></div>`;
+      <div class="muted u-mt-6px">내 자료 합계 약 ${Math.round(total)}KB (localStorage와 읽어 온 IndexedDB 자료 포함, 추정치). 브라우저 전체 localStorage 점유 ${(() => { let c = 0; try { for (const k of LS.indexKeys()) c += (LS.get(k) || '').length; } catch {} return `${Math.round(c / 1024)}K자 / ~5,120K자 (${Math.min(100, Math.round(c / 52428.8))}%)`; })()}</div>
+      <div class="acts u-mt-12px"><button class="btn sm" data-act="cleanSynap">문서 미리보기 캐시 정리</button><button class="btn sm" data-act="govExportAudit">감사 기록 내보내기(JSON)</button><button class="btn sm" data-act="openDiag">진단 열기</button><button class="btn sm danger" data-act="resetAll">내 GW 비서 자료 모두 지우기</button></div>
+      <div class="muted u-fs-12px u-mt-8px">공용 PC에서는 사용 후 위 버튼으로 모두 지워 주세요. 그룹웨어 비밀번호는 저장하지 않지만, 설정에 따라 AI 키(Gemini API 키 또는 Claude API 키)가 이 브라우저에 저장될 수 있습니다.</div></div></div>`;
   }
   function govDel(k) {
     const lab = (DATA_LABEL[k] || [k])[0];
@@ -268,6 +268,7 @@
     const pat = store.get('patterns', null), n = pat && pat.docs ? Object.keys(pat.docs).length : 0;
     add('기안 패턴 학습', n > 0, n ? `${n}건 학습됨` : '아직 학습 전입니다(새로 만들기 → 결과보고를 열면 자동 학습)');
     add('그룹웨어 자료 모양', !S.contract || S.contract.ok, !S.contract ? '아직 자료를 읽지 않았습니다' : S.contract.ok ? '읽은 자료의 제목·날짜·번호가 예전 모양 그대로입니다' : S.contract.issues.slice(0, 4).map(i => `${R.CONTRACT_AREA_LABEL[i.area] || i.area} ${i.where}: ${i.detail}`).join(' / '));
+    if (typeof R.contractOdRows === 'function') for (const r of R.contractOdRows(S.contractOd)) add(`자료 모양 · ${r.label}`, r.state !== 'check', r.text);
     const au = auditState();
     { const p = typeof R.perfSummary === 'function' ? R.perfSummary(store.get('perf', [])) : {n: 0}, sec = ms => (ms / 1000).toFixed(1) + '초'; add('조회 속도', !p.n || p.median < 8000, p.n ? `최근 ${p.n}회 · 중앙값 ${sec(p.median)} · 최대 ${sec(p.max)} · 마지막 ${sec(p.last)}${p.worst ? ` · 가장 느린 영역 ${p.worst[0]} ${sec(p.worst[1])}` : ''}${p.failRuns ? ` · 일부 영역 실패 ${p.failRuns}회` : ''}` : '아직 기록이 없습니다(읽을 때마다 걸린 시간만 남기며, 사용 기록을 끄면 남기지 않습니다)'); }
     add('감사 기록 무결성', au.ok, au.ok ? `${au.checked}건 검증` : `이상 감지: ${au.reason}`);
@@ -297,9 +298,9 @@
     const rows = diagChecks();
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(720px,95vw);padding:22px 24px;max-height:88vh;overflow:auto" role="dialog" aria-label="진단">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
-      <h2 style="margin:0 0 4px;font-size:18px">진단</h2><div class="muted" style="margin-bottom:10px">문제가 생기면 이 보고서를 복사해 담당자에게 전달하세요. 이메일·전화번호·사번은 자동으로 가려집니다.</div>
-      ${rows.map(r => `<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><b style="width:20px;color:${r.ok ? 'var(--ok)' : 'var(--hi)'}">${r.ok ? '✓' : '!'}</b><div style="flex:1"><b>${esc(r.name)}</b><div class="muted" style="font-size:12.5px">${esc(r.detail)}</div></div></div>`).join('')}
-      <div class="acts" style="margin-top:12px"><button class="btn sm primary" data-act="govCopyDiag">진단 보고서 복사</button><button class="btn sm" data-act="govUpdate">업데이트 다시 확인</button><button class="btn sm" data-act="openData">데이터 관리</button></div></div></div>`;
+      <h2 class="u-m-0-0-4px u-fs-18px">진단</h2><div class="muted u-mb-10px">문제가 생기면 이 보고서를 복사해 담당자에게 전달하세요. 이메일·전화번호·사번은 자동으로 가려집니다.</div>
+      ${rows.map(r => `<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><b style="width:20px;color:${r.ok ? 'var(--ok)' : 'var(--hi)'}">${r.ok ? '✓' : '!'}</b><div class="u-flex-1"><b>${esc(r.name)}</b><div class="muted u-fs-13px">${esc(r.detail)}</div></div></div>`).join('')}
+      <div class="acts u-mt-12px"><button class="btn sm primary" data-act="govCopyDiag">진단 보고서 복사</button><button class="btn sm" data-act="govUpdate">업데이트 다시 확인</button><button class="btn sm" data-act="openData">데이터 관리</button></div></div></div>`;
   }
   async function govUpdate() {
     // 누른 화면(업데이트 내역 또는 진단)을 그대로 다시 그린다.
@@ -321,7 +322,7 @@
     if (S.settings.noticeAck === NOTICE_VER) return false;
     S.paletteOpen = true;
     $('#overlay').innerHTML = `<div class="modal"><div class="dlg" data-stop="1" style="width:min(640px,95vw);padding:24px 26px;max-height:88vh;overflow:auto" role="dialog" aria-label="사용 안내">
-      <h2 style="margin:0 0 8px;font-size:19px">GW 비서 사용 안내</h2>
+      <h2 class="u-m-0-0-8px u-fs-18px">GW 비서 사용 안내</h2>
       <ul style="line-height:1.8;padding-left:18px;margin:0 0 10px">
         <li>이 도구는 <b>내 화면에서 조회</b>하고, 기안 화면에 <b>값을 채워 주는 보조 도구</b>입니다.</li>
         <li><b>상신·결재·발송·삭제는 하지 않습니다.</b> 기안 자동 입력은 칸을 다 채우고 다시 읽어 맞으면 <b>임시저장</b>까지 합니다. 임시보관문서에서 열어 확인한 뒤 결재는 본인이 합니다.</li>
@@ -330,7 +331,7 @@
         <li>자동 입력 결과는 단계별로 ✓/✗로 보고합니다. ✗ 항목과 금액·결재라인·기록물철은 반드시 직접 확인하세요.</li>
         ${POLICY.orgName ? `<li>배포 기관: ${esc(POLICY.orgName)}${POLICY.message ? ' · ' + esc(POLICY.message) : ''}</li>` : ''}
       </ul>
-      <div class="acts" style="justify-content:flex-end"><button class="btn primary" data-act="govAck">확인했습니다</button></div></div></div>`;
+      <div class="acts u-jc-flex-end"><button class="btn primary" data-act="govAck">확인했습니다</button></div></div></div>`;
     return true;
   }
   function govAck() { S.settings.noticeAck = NOTICE_VER; saveLocal(); closeOverlay(); }

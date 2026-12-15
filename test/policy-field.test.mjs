@@ -3,14 +3,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {policyTabsFor, policyTabOk, policyTabFit, policyFieldFor, POLICY_FIELD, POLICY_LINKS, POLICY_LIVE, policyFieldParse, policyFieldView, policyStatUrl, policyTopicAll} from '../src/live/policy-model.mjs';
 
-const COMMON = ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'petition', 'report', 'gov', 'benefit'];
+const COMMON = ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'petition', 'report', 'gov', 'benefit', 'ythp'];
 
 test('청소년 전용 탭(시설·인증·실태조사 통계)은 청소년에서만, 조사 문항은 청소년·청년·아동에서만 보인다', () => {
   const ids = t => policyTabsFor(t);
-  assert.deepEqual(ids('youth'), [...COMMON, 'facility', 'cert', 'survey', 'stat']);
+  assert.deepEqual(ids('youth'), [...COMMON, 'facility', 'cert', 'survey', 'stat', 'kyci']);
   assert.deepEqual(ids('young'), [...COMMON, 'field', 'survey']);
-  assert.deepEqual(ids('child'), [...COMMON, 'field', 'survey']);
-  for (const t of policyTopicAll().map(x => x.id).filter(x => !['youth', 'young', 'child'].includes(x)).concat('custom', '', undefined)) {
+  assert.deepEqual(ids('child'), [...COMMON, 'field', 'survey', 'kyci']);
+  assert.equal(policyTabOk('health', 'kyci'), true);
+  assert.equal(policyTabOk('care', 'kyci'), true);
+  assert.equal(policyTabOk('young', 'kyci'), false);
+  for (const t of policyTopicAll().map(x => x.id).filter(x => !['youth', 'young', 'child', 'health', 'care'].includes(x)).concat('custom', '', undefined)) {
     assert.deepEqual(ids(t), [...COMMON, 'field'], String(t));
     for (const only of ['facility', 'cert', 'stat', 'survey']) assert.equal(policyTabOk(t, only), false, `${t}에 ${only}`);
   }

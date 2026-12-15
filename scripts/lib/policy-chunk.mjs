@@ -1,0 +1,142 @@
+// 정책 동향 묶음 분리(빌드 전용, v1.167). 정책 동향 조각(src/live/wc/policy/*.js)을 본 번들 밖의 별도 파일(gw-policy-<sha256>.js)로 만든다.
+// 본 번들에는 바깥이 쓰는 이름만 같은 이름의 자리표시 함수로 남고, 처음 필요할 때 묶음을 받아(SHA-256 확인) 실행한다.
+// 소스(조각 파일)는 그대로다. 시험과 하네스는 조각을 따로 읽으므로 이 분리의 영향을 받지 않는다.
+// 분리 방법: 조각 본문을 한 함수 안에 그대로 두고, 본 번들 이름 가운데 쓰는 것만 인자(B)로 받는다. 이름 목록은 구문 트리로 계산한다.
+import {parseFragment, walk} from './js-ast.mjs';
+
+export const POLICY_DIR = 'policy/';
+// 글자 묶음(PACK_MIN_CHARS=13자 이상은 압축 묶음 안으로 들어가 찾을 수 없다)에 들어가지 않도록 13자보다 짧게 둔다.
+export const SHA_TOKEN = '@@PCSHA@@';
+// 본 번들에서 값이 바뀌는 이름(let)은 값 복사가 아니라 호출로 읽는다: 이름 → 묶음 안에서 대신 쓸 식.
+const LIVE_NAMES = new Map([['currentKey', '__polKey()']]);
+const OFF = '(function boot(){'.length;
+
+// 바깥(본 번들)이 부르는 이름의 자리표시 동작. 묶음이 없을 때의 값을 정한다. 목록에 없는 이름이 생기면 빌드를 멈춰 사람이 정하게 한다.
+const STUBS = {
+  vPolicy: `function vPolicy() {
+    if (POLCH.ex) return POLCH.ex.vPolicy();
+    if (!POLCH.err) polChunkLoad().catch(() => {});
+    return pgh('정책 동향') + (POLCH.err ? '<div class="empty pol-empty"><b>정책 동향을 불러오지 못했습니다</b>' + esc(POLCH.err) + '<div class="acts" style="justify-content:center"><button class="btn sm" data-act="polChunkRetry">다시 시도</button></div></div>' : '<div class="empty pol-empty" role="status">정책 동향을 불러오는 중입니다.</div>');
+  }`,
+  policyHomeHtml: `function policyHomeHtml() { return POLCH.ex ? POLCH.ex.policyHomeHtml() : ''; }`,
+  policyHomeKick: `function policyHomeKick() { return POLCH.ex ? POLCH.ex.policyHomeKick() : polChunkLoad().then(() => POLCH.ex.policyHomeKick(), () => {}); }`,
+  policyHomeTopic: `function policyHomeTopic() { return POLCH.ex ? POLCH.ex.policyHomeTopic() : R.OUTLOOK_DEFAULT_TOPIC; }`,
+  policyGovNews: `function policyGovNews(...a) { return POLCH.ex ? POLCH.ex.policyGovNews(...a) : null; }`,
+  policyNavCount: `function policyNavCount() { return POLCH.ex ? POLCH.ex.policyNavCount() : null; }`,
+  policySyncIngest: `function policySyncIngest(...a) { if (POLCH.ex) return POLCH.ex.policySyncIngest(...a); POLCH.ingest = a; }`,
+};
+const INPUT_STUB = /^(pol[A-Za-z]*Input|polSecChange)$/; // 정책 화면 입력칸 이벤트(화면이 있어야 일어나므로 묶음이 이미 있다)
+
+function scan(src) {
+  const ast = parseFragment(src);
+  let boot = null;
+  const assigned = new Set(), acts = new Set();
+  walk(ast, n => {
+    if (!boot && n.TYPE === 'Function' && n.name && n.name.name === 'boot') boot = n;
+    if (n.TYPE === 'Assign') {
+      const l = n.left;
+      if (l.TYPE === 'SymbolRef') assigned.add(l.name);
+      else if (l.TYPE === 'Dot' && l.expression.TYPE === 'SymbolRef' && l.expression.name === 'HOME_ACTS') acts.add(l.property);
+    } else if ((n.TYPE === 'UnaryPrefix' || n.TYPE === 'UnaryPostfix') && /^(\+\+|--)$/.test(n.operator) && n.expression.TYPE === 'SymbolRef') assigned.add(n.expression.name);
+  });
+  const declared = new Set(boot ? [...boot.variables.keys()] : []);
+  declared.delete('arguments'); declared.delete('boot');
+  return {ast, declared, globals: new Set(ast.globals ? [...ast.globals.keys()] : []), assigned, acts};
+}
+
+/** 값이 바뀌는 본 번들 이름(currentKey)을 묶음 안에서는 호출로 바꾼다. 구문 트리 위치로 바꾸므로 글자 안은 건드리지 않는다. */
+function rewriteLive(src) {
+  const ast = parseFragment(src);
+  const reps = [];
+  walk(ast, n => { if (n.TYPE === 'SymbolRef' && LIVE_NAMES.has(n.name) && n.thedef && n.thedef.undeclared) reps.push({at: n.start.pos - OFF, len: n.name.length, to: LIVE_NAMES.get(n.name)}); });
+  let out = src;
+  for (const r of reps.sort((a, b) => b.at - a.at)) out = out.slice(0, r.at) + r.to + out.slice(r.at + r.len);
+  return {src: out, used: reps.length > 0};
+}
+
+/** 본 번들 쪽 자리표시 코드(boot() 안에 들어간다). */
+export function stubSource({exports, acts, needs, usesKey}) {
+  const unknown = exports.filter(n => !STUBS[n] && !INPUT_STUB.test(n));
+  if (unknown.length) throw new Error(`정책 묶음 밖에서 쓰는 이름 ${unknown.join(', ')} 의 자리표시 동작을 scripts/lib/policy-chunk.mjs 의 STUBS 에 정해야 합니다`);
+  const stubs = exports.map(n => STUBS[n] || `function ${n}(...a) { return POLCH.ex ? POLCH.ex.${n}(...a) : undefined; }`);
+  const bridge = [...needs, ...(usesKey ? ['__polKey: () => currentKey'] : [])].join(', ');
+  return `const POLCH = {sha: '${SHA_TOKEN}', ex: null, p: null, err: '', ingest: null};
+function polBridge() { return {${bridge}}; }
+function polChunkLoad() {
+  if (POLCH.ex) return Promise.resolve(POLCH.ex);
+  if (POLCH.p) return POLCH.p;
+  POLCH.err = '';
+  const hex = async s => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), x => x.toString(16).padStart(2, '0')).join('');
+  POLCH.p = (async () => {
+    const key = '/bwyfgw-pol/' + POLCH.sha;
+    let src = '';
+    try { if (window.caches) { const c = await caches.open('bwyfgw-pol'); const r = await c.match(key); if (r) src = await r.text(); } } catch {}
+    if (src && await hex(src) !== POLCH.sha) src = '';
+    if (!src) {
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 20000);
+      try {
+        const r = await fetch((window.BWYFGW_DEMO ? './' : 'https://sysmetrix.github.io/groupware/') + 'gw-policy-' + POLCH.sha + '.js', {signal: ctl.signal, credentials: 'omit', redirect: 'error', cache: 'no-store'});
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        src = await r.text();
+      } finally { clearTimeout(to); }
+      if (await hex(src) !== POLCH.sha) throw new Error('정책 동향 묶음의 무결성을 확인하지 못했습니다');
+      try { if (window.caches) { const c = await caches.open('bwyfgw-pol'); for (const k of await c.keys()) await c.delete(k); await c.put(key, new Response(src, {headers: {'content-type': 'text/javascript; charset=utf-8'}})); } } catch {}
+    }
+    (0, eval)(src);
+    const make = window.BWYFGW_POLCH;
+    delete window.BWYFGW_POLCH;
+    if (typeof make !== 'function') throw new Error('정책 동향 묶음을 실행하지 못했습니다');
+    POLCH.ex = make(polBridge());
+    if (POLCH.ingest) { const a = POLCH.ingest; POLCH.ingest = null; try { POLCH.ex.policySyncIngest(...a); } catch (e) { logError('policy.chunk', e.message); } }
+    return POLCH.ex;
+  })().then(ex => { renderNav(); if (S.view === 'home') homeInfoRefresh(); else if (S.view === 'policy') renderMain(); return ex; }, e => { POLCH.err = String((e && e.message) || e); POLCH.p = null; if (S.view === 'policy') renderMain(); throw e; });
+  return POLCH.p;
+}
+${stubs.join('\n')}
+HOME_ACTS.polChunkRetry = () => { POLCH.err = ''; polChunkLoad().catch(() => {}); if (S.view === 'policy') renderMain(); };
+for (const n of ${JSON.stringify([...acts].sort())}) {
+  const lazy = (el, v, e) => polChunkLoad().then(() => { const h = HOME_ACTS[n]; if (typeof h === 'function' && !h.lazy) return h(el, v, e); }, () => { toast('정책 동향을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); });
+  lazy.lazy = 1;
+  HOME_ACTS[n] = lazy;
+}
+`;
+}
+
+/**
+ * 조각 목록을 본 번들 쪽과 정책 묶음 쪽으로 나눈다.
+ * @returns {null | {mainParts, chunk: {src, exports, acts, needs, residual}}} 정책 조각이 없으면 null
+ */
+export function planPolicyChunk(parts, template, {packLongStrings, packCss}, model = null) {
+  const first = parts.findIndex(p => p.file.startsWith(POLICY_DIR));
+  if (first < 0) return null;
+  const mainParts = parts.filter(p => !p.file.startsWith(POLICY_DIR));
+  if (parts.slice(first, first + parts.length - mainParts.length).some(p => !p.file.startsWith(POLICY_DIR))) throw new Error('정책 조각은 manifest 에서 연달아 있어야 합니다');
+  let usesKey = false;
+  const cs = parts.filter(p => p.file.startsWith(POLICY_DIR)).map(p => { const r = rewriteLive(p.src); usesKey ||= r.used; return {file: p.file, src: r.src}; });
+  const ctexts = [''];
+  // 정책 계산 모듈(policy-model.mjs)은 본 번들에서 빼 묶음 안의 한 함수로 넣고, 묶음 안의 R 을 '본 번들 R + 정책 모델'로 합친다.
+  let modelCode = '';
+  if (model) {
+    const body = packLongStrings(model.body, ctexts, 'policy-model.mjs');
+    modelCode = `const __PM = (function (R) {\nconst {tdMetaCompose} = R;\n${body}\nreturn {${model.exports.join(', ')}};\n})(__R0);\nconst R = Object.freeze({...__R0, ...__PM});\n`;
+  } // 0번 칸은 본 번들에서 CSS 자리라 여기서도 비워 둔다(같은 해독기를 쓴다)
+  for (const p of cs) p.src = packLongStrings(p.src, ctexts, p.file);
+  const mainScan = mainParts.map(p => scan(p.src));
+  const chunkScan = cs.map(p => scan(p.src));
+  const union = (list, key) => { const s = new Set(); for (const x of list) for (const n of x[key]) s.add(n); return s; };
+  const chunkDeclared = union(chunkScan, 'declared'), chunkGlobals = union(chunkScan, 'globals'), chunkAssigned = union(chunkScan, 'assigned'), acts = union(chunkScan, 'acts');
+  const mainDeclared = union(mainScan, 'declared'), mainGlobals = union(mainScan, 'globals'), mainAssigned = union(mainScan, 'assigned');
+  for (const n of ['GW', 'R', 'VERSION']) mainDeclared.add(n); // workcenter.browser.js 머리에서 선언한다
+  const inTemplate = n => new RegExp(`(?<![\\w$.])${n}(?![\\w$])`).test(template);
+  const exports = [...chunkDeclared].filter(n => mainGlobals.has(n) || inTemplate(n)).sort();
+  const needs = [...chunkGlobals].filter(n => mainDeclared.has(n) && !chunkDeclared.has(n) && n !== 'wcPackedText').sort();
+  const changing = needs.filter(n => mainAssigned.has(n));
+  if (changing.length) throw new Error(`정책 묶음이 쓰는 본 번들 이름 ${changing.join(', ')} 의 값이 바뀝니다. LIVE_NAMES(scripts/lib/policy-chunk.mjs)에 읽는 방법을 정하세요`);
+  const writes = needs.filter(n => chunkAssigned.has(n));
+  if (writes.length) throw new Error(`정책 묶음이 본 번들 이름 ${writes.join(', ')} 에 값을 씁니다(묶음 안에서는 불가)`);
+  const residual = [...chunkGlobals].filter(n => !needs.includes(n) && !chunkDeclared.has(n) && n !== 'wcPackedText').sort(); // 브라우저 기본 이름이어야 한다(시험이 목록을 지킨다)
+  const prologue = `'use strict';\nconst {${[...needs.filter(n => !(model && n === 'R')), ...(usesKey ? ['__polKey'] : [])].join(', ')}} = B;\n` + (model ? 'const __R0 = B.R;\n' : '') + (ctexts.length > 1 ? `const wcPackedText = (${packCss(ctexts.join('\0'))}).split("\\x00");\n` : '') + modelCode;
+  const src = `window.BWYFGW_POLCH = function (B) {\n${prologue}${cs.map(p => p.src).join('\n')}\nreturn {${exports.join(', ')}};\n};\n`;
+  const stub = {file: 'core/policy-lazy.generated.js', src: stubSource({exports, acts, needs, usesKey})};
+  return {mainParts: [...mainParts.slice(0, first), stub, ...mainParts.slice(first)], chunk: {src, exports, acts: [...acts].sort(), needs, residual}};
+}

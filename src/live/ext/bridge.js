@@ -12,6 +12,8 @@
   root.setAttribute('data-bwyfgw-gcal-list', '1');
   root.setAttribute('data-bwyfgw-ai', '1');
   root.setAttribute('data-bwyfgw-news', '1');
+  root.setAttribute('data-bwyfgw-youth', '1');
+  root.setAttribute('data-bwyfgw-extconn', '1');
   // GW 비서 화면이 확장 판을 보고 "확장을 최신으로 바꿔 달라"고 알릴 수 있게 버전을 적어 둔다.
   try { var extVer = chrome.runtime.getManifest().version; if (typeof extVer === 'string' && /^\d+(\.\d+){0,3}$/.test(extVer)) root.setAttribute('data-bwyfgw-ext', extVer); } catch (e) { /* ignore */ }
   function isOwner() { try { return typeof root.getAttribute !== 'function' || root.getAttribute('data-bwyfgw-bridge') === token; } catch (e) { return true; } }
@@ -53,6 +55,26 @@
       lPort.postMessage({want: typeof m.want === 'string' ? m.want.slice(0, 200) : ''});
       return;
     }
+    // v1.178 외부 데이터 연결: 설정 > 외부 연결의 등록·시험·조회 요청을 확장에 그대로 중계한다(허용한 동작 이름만, 크기 제한). 키는 확장 안에만 있고 답에는 돌아오지 않는다.
+    if (m.bwyfgw === 'ext-conn') {
+      var XOPS = {list: 1, save: 1, remove: 1, test: 1, call: 1, openHub: 1};
+      if (typeof m.op !== 'string' || !XOPS[m.op] || typeof m.owner !== 'string' || m.owner.length > 40) return;
+      // 목록 읽기 말고는 사용자가 방금 누른 단추(사용자 동작)가 있을 때만 중계한다: 페이지 안의 다른 스크립트가 혼자 반복 호출하는 것을 막는다.
+      if (m.op !== 'list' && !(typeof navigator !== 'undefined' && navigator.userActivation && navigator.userActivation.isActive)) { window.postMessage({bwyfgw: 'ext-conn-reply', id: m.id, type: 'result', ok: false, error: 'no-gesture'}, location.origin); return; }
+      var xBody; try { xBody = JSON.stringify({op: m.op, owner: m.owner, id: typeof m.cid === 'string' ? m.cid.slice(0, 20) : undefined, conn: m.conn && typeof m.conn === 'object' ? m.conn : undefined, values: m.values && typeof m.values === 'object' ? m.values : undefined}); } catch (e) { return; }
+      if (xBody.length > 8000) return;
+      var xDone = false;
+      function xReply(obj) { if (xDone) return; xDone = true; window.postMessage(Object.assign({bwyfgw: 'ext-conn-reply', id: m.id}, obj), location.origin); }
+      var xPort;
+      try { xPort = chrome.runtime.connect({name: 'ext-conn'}); } catch (e) { xReply({type: 'result', ok: false, error: 'no-extension'}); return; }
+      xPort.onMessage.addListener(function (r) {
+        if (!r || typeof r !== 'object' || r.type !== 'result') return;
+        xReply(r); try { xPort.disconnect(); } catch (e) { /* ignore */ }
+      });
+      xPort.onDisconnect.addListener(function () { xReply({type: 'result', ok: false, error: 'disconnected'}); });
+      xPort.postMessage(JSON.parse(xBody));
+      return;
+    }
     // 홈 관련 뉴스: 검색어만 확장에 전하고 RSS 원문을 받아 돌려준다(읽기 전용).
     if (m.bwyfgw === 'news-read') {
       if (typeof m.query !== 'string' || !m.query || m.query.length > 120) return;
@@ -66,6 +88,21 @@
       });
       nPort.onDisconnect.addListener(function () { nReply({type: 'result', ok: false, error: 'disconnected'}); });
       nPort.postMessage({query: m.query});
+      return;
+    }
+    // 온통청년 청년정책: 인증키 모양만 확인해 확장에 전하고, 부천 거주자용으로 거른 목록을 돌려받는다(읽기 전용).
+    if (m.bwyfgw === 'youth-read') {
+      if (typeof m.key !== 'string' || !/^[0-9A-Za-z-]{20,64}$/.test(m.key)) return;
+      var yDone = false;
+      function yReply(obj) { if (yDone) return; yDone = true; window.postMessage(Object.assign({bwyfgw: 'youth-reply', id: m.id}, obj), location.origin); }
+      var yPort;
+      try { yPort = chrome.runtime.connect({name: 'youth-read'}); } catch (e) { yReply({type: 'result', ok: false, error: 'no-extension'}); return; }
+      yPort.onMessage.addListener(function (r) {
+        if (!r || typeof r !== 'object' || r.type !== 'result') return;
+        yReply(r); try { yPort.disconnect(); } catch (e) { /* ignore */ }
+      });
+      yPort.onDisconnect.addListener(function () { yReply({type: 'result', ok: false, error: 'disconnected'}); });
+      yPort.postMessage({key: m.key, test: !!m.test});
       return;
     }
     if (m.bwyfgw === 'ai-proxy') {
@@ -98,4 +135,10 @@
       try { aPort.postMessage(payload); } catch (e) { aiFinish({type: 'result', ok: false, error: 'post-failed'}); try { aPort.disconnect(); } catch (e2) { /* ignore */ } }
     }
   });
+  // v1.162: 자동 교체로 확장 파일이 새 판이 됐으면 확장이 스스로 새로고침하도록 배경 작업에 확인을 부탁한다(열릴 때 한 번, 이후 10분마다. 화면은 바꾸지 않는다).
+  function selfCheck() { try { chrome.runtime.connect({name: 'self-check'}); } catch (e) { /* 확장이 끊겼으면 그만 */ } }
+  if (typeof setInterval === 'function') {
+    setTimeout(function () { if (isOwner()) selfCheck(); }, 5000);
+    var selfTimer = setInterval(function () { if (!isOwner()) { clearInterval(selfTimer); return; } selfCheck(); }, 600000);
+  }
 })();

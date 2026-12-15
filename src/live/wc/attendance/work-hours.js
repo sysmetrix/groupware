@@ -129,7 +129,7 @@ ${view === 'table' ? whTableHtml(r) : `<div class="wh-weeks">${rows}</div>`}${ch
     const b = 'border:1px solid #000;padding:4px 8px;text-align:center;', f = n => (n ? n : '-');
     const rows = r.weeks.map((w, i) => `<tr>${i === 0 ? `<td rowspan="${r.weeks.length}" style="${b}">${esc(S.raw?.principal?.name || '')}</td>` : ''}<td style="${b}">${w.label}</td><td style="${b}">${esc(w.range)}</td>${['normal', 'ot', 'duty', 'hol', 'etc'].map(k => `<td style="${b}">${w[k] || ''}</td>`).join('')}<td style="${b}">${f(w.total)}</td></tr>`).join('');
     const hd = ['이름', '주차', '해당일', '소정근로시간(정상근무)', '초과근무(시간)', '당직(시간)', '휴일근무(시간)', '기타(프리데이 대체근무 등)', '근무시간 계'].map(x => `<td style="${b}font-weight:bold;background:#ecf5e7">${x}</td>`).join('');
-    copyRich(`<table style="border-collapse:collapse;font-size:10pt"><tr>${hd}</tr>${rows}</table>`, R.workHoursTsv(r, S.raw?.principal?.name || ''));
+    copyRich(`<table class="u-border-collapse-collapse u-fs-10pt"><tr>${hd}</tr>${rows}</table>`, R.workHoursTsv(r, S.raw?.principal?.name || ''));
   };
   HOME_ACTS.whHl = (el, v) => { whUi.hl = whUi.hl === v ? '' : v; renderMain(); };
   HOME_ACTS.whWeek = (el, v) => { whUi.open[v] = !whUi.open[v]; renderMain(); };

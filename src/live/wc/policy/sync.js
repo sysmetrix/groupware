@@ -8,7 +8,7 @@
   // 이 PC 값. v1.91~1.94 에서 넣은 키(at 없음)는 '오래된 값'(at=1)으로 보아, 기록이 없으면 올리고 기록이 있으면 기록을 따른다.
   function polLocal() {
     const k = store.get('policyKeys', {}) || {}, n = R.policySyncNorm(k);
-    if (!n.at && (n.dataGo || n.assembly || n.custom.length || n.region)) n.at = 1;
+    if (!n.at && (n.dataGo || n.assembly || n.youth || n.custom.length || n.region)) n.at = 1;
     return n;
   }
   const polSyncState = () => { const p = policyState(); if (!p.sync) p.sync = {at: 0, busy: false, again: false, timer: 0, err: '', last: 0}; return p.sync; };
@@ -38,7 +38,7 @@
     store.set('policyKeys', remote);
     polApplyView(remote);
     const p = policyState();
-    if (before.dataGo !== remote.dataGo || before.assembly !== remote.assembly) { p.tried = new Set(); if (S.view === 'policy') policyLoad(true); }
+    if (before.dataGo !== remote.dataGo || before.assembly !== remote.assembly || before.youth !== remote.youth) { p.tried = new Set(); if (S.view === 'policy') policyLoad(true); }
     else if (S.view === 'policy') renderMain();
   }
   // 할 일 목록을 읽을 때마다 부른다(todo/todo.js todoLoad). 목록을 다 읽지 못했으면 기록이 없다고 단정하지 않는다.

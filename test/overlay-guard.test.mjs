@@ -342,7 +342,7 @@ test('기안 결과: 일부 단계가 실패했으면 채운 칸만 세어 알�
   assert.match(a.ctx.toasts[0], /본문은 직접 확인하세요/, '본문을 넣지 않았으면 그 안내도 남긴다');
   assert.doesNotMatch(a.ctx.toasts[0], /채웠습니다|기입 완료/);
   const b = reportCtx(); b.show('가나', steps, []);
-  assert.equal(numbersOf(b.ctx.overlay.innerHTML.match(/<div class="muted" style="margin-bottom:10px">[^]*?<\/div>/)[0]), '1/3개 항목 2개는');
+  assert.equal(numbersOf(b.ctx.overlay.innerHTML.match(/<div class="muted u-mb-10px">[^]*?<\/div>/)[0]), '1/3개 항목 2개는');
   assert.equal(numbersOf(a.logged[0].summary), '1/3개 항목 2개는');
   assert.equal(a.logged[0].status, 'partial');
 });

@@ -41,8 +41,9 @@
   { const def = CHAT_TOOLS.get('lookup_person'); if (def) { const run0 = def.run; def.run = async (a, ctx) => {
     const r = await run0(a, ctx);
     if (!r || !r.ok || !r.data || r.data.count !== 1 || /전화/.test(r.text || '')) return r;
-    try { const tree = await orgTree(), nm = String(a.name || '').replace(/\s+/g, '').replace(/(팀장|과장|차장|부장|실장|주임|주무관|대리|사원|님)+$/, ''); for (const d of tree) { if (!(r.text || '').includes(d.name)) continue; const m = (await orgMembers(d)).find(x => x.name === nm); if (m) return {...r, text: r.text + (telOf(m) ? ` · 전화 ${telOf(m)}` : ' · 조직도에 전화·내선이 등록되어 있지 않습니다') + (m.work ? `\n담당업무: ${chatCut(m.work, 80)}` : '')}; } } catch {}
-    return {...r, text: r.text + ' · 조직도에 전화가 등록되어 있지 않습니다'};
+    let lookupFailed = false;
+    try { const tree = await orgTree(), nm = String(a.name || '').replace(/\s+/g, '').replace(/(팀장|과장|차장|부장|실장|주임|주무관|대리|사원|님)+$/, ''); for (const d of tree) { if (!(r.text || '').includes(d.name)) continue; const m = (await orgMembers(d)).find(x => x.name === nm); if (m) return {...r, text: r.text + (telOf(m) ? ` · 전화 ${telOf(m)}` : ' · 조직도에 전화·내선이 등록되어 있지 않습니다') + (m.work ? `\n담당업무: ${chatCut(m.work, 80)}` : '')}; } } catch { lookupFailed = true; }
+    return {...r, text: r.text + (lookupFailed ? ' · 조직도를 읽지 못해 전화를 확인하지 못했습니다' : ' · 조직도에 전화가 등록되어 있지 않습니다')};
   }; } }
 
   chatRegisterTool({

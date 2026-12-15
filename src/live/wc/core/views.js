@@ -94,11 +94,12 @@
   function viewDefaults(v) {
     if (v === 'approval') { S.apTab = 'submitted'; S.apTabPinned = false; } // v1.126: 들어오면 내 상신문서부터(처리 대기 탭은 오른쪽, 내 접수 대기가 있으면 탭만 강조)
     if (v === 'calendar' && S.cal) { S.cal.offset = 0; S.cal.day = today().replace(/-/g, ''); }
-    if (v === 'budget' && typeof BM === 'object' && BM && BM.open) BM.open.clear(); // v1.25.2: 재단 전체 사업은 모두 접힌 채로 시작
+    if (v === 'budget' && typeof BM === 'object' && BM && BM.open) { BM.open.clear(); BM.ret = null; } // v1.25.2: 재단 전체 사업은 모두 접힌 채로 시작
   }
-  const go = v => {
+  const go = (v, opts) => {
     if (!viewAvailable(v)) return false;
-    const changed = S.view !== v;
+    const prevView = S.view;
+    const changed = prevView !== v;
     if (changed && S.view === 'mytodo' && typeof TD === 'object' && TD && (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean) || TD.dirty)) { if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) { toast('할 일을 저장 중입니다. 잠시 기다려 주세요.'); return false; } if (!confirm('할 일에 저장하지 않은 내용이 있습니다. 버리고 이동할까요?')) return false; TD.dirty = false; TD.sel = ''; TD.edFiles = null; TD.edAdd = null; TD.edDrop = null; }
     if (changed && !S.focus) { if (!leavePane()) return false; S.sel = null; S.pane.url = ''; }
     const active = root.activeElement;
@@ -109,6 +110,7 @@
       S.apTabPinned = false;
       viewDefaults(v);
       if (typeof carrySearchInputs === 'function') carrySearchInputs(S.view, v);
+      if (!(opts && opts.fromBack) && typeof pushViewHistory === 'function') pushViewHistory(prevView);
     }
     S.view = v; S.multi.clear(); S.pane.expanded = false; S.pane.tall = false;
     if (S.settings.startView === 'last' && changed) store.set('lastView', v);
@@ -173,11 +175,9 @@
     { const mc = 'stat' + (age !== null && age >= 10 ? ' stale' : ''); if (m.className !== mc) m.className = mc; }
     attrSet(m, 'data-tip', S.loading ? '자료를 읽는 중입니다' : S.lastRefresh ? `${hhmm(S.lastRefresh)} 기준${age >= 10 ? ` · ${age}분 지난 자료입니다` : ''} · 누르면 지금 다시 읽습니다 (R)` : '지금 다시 읽기 (R)');
     htmlSet(m, S.loading ? '<span class="spin"></span> 읽는 중' : S.lastRefresh ? `${ic('refresh')}${hhmm(S.lastRefresh)} 기준${age ? ` · ${age}분 전` : ''}` : `${ic('refresh')}새로고침`);
-    // 기관명: 관리자 정책 > 로그인한 사용자의 소속 기관 > 기본 문구(로고 옆, 접은 메뉴에서도 보인다)
-    try { const on = $('#orgName'), nm = POLICY.orgName || (S.raw && S.raw.principal && S.raw.principal.compName) || ''; if (on && nm && on.textContent !== nm) on.textContent = nm; } catch {}
     // v1.110.1 계정 칩: 지금 어느 계정으로 읽고 있는지 머리줄에서 바로 확인한다(이름·부서). 누르면 설정. 이름을 모르면 숨긴다.
     { const ac = $('#acct'), pr = S.raw && S.raw.principal, nm = pr && String(pr.name || '').trim(), dp = pr && String(pr.deptName || '').trim();
-      if (ac) { if (!nm) { if (!ac.hidden) ac.hidden = true; } else { ac.hidden = false; htmlSet(ac, `<span class="av" aria-hidden="true">${esc(nm.slice(0, 1))}</span><span class="an">${esc(nm)}</span>`); attrSet(ac, 'aria-label', `${nm}${dp ? ', ' + dp : ''}, 설정 열기`); attrSet(ac, 'data-tip', `${nm}${dp ? ' · ' + dp : ''} · 설정 열기`); } } }
+      if (ac) { if (!nm) { if (!ac.hidden) ac.hidden = true; } else { ac.hidden = false; const cst = S.error === 'SESSION' || (S.raw && S.raw.sessionExpired) ? 'err' : S.error ? 'warn' : ''; htmlSet(ac, `<span class="av"${cst ? ` data-st="${cst}"` : ''} aria-hidden="true">${esc(nm.slice(0, 1))}</span><span class="an">${esc(nm)}</span>`); attrSet(ac, 'aria-label', `${nm}${dp ? ', ' + dp : ''}, 내 정보·접속 상태 보기`); attrSet(ac, 'data-tip', `${nm}${dp ? ' · ' + dp : ''} · 내 정보·접속 상태`); } } }
     // v1.106.9: 로고 옆 상태 표시. 읽는 중이면 로고 둘레가 돌고, 10분 넘게 새로 읽지 않았으면 모서리에 호박색 점이 붙는다(갱신 시각 단추와 같은 기준).
     { const hb = $('header .home'), st = S.loading ? 'loading' : age !== null && age >= 10 ? 'stale' : ''; if (hb && (hb.dataset.st || '') !== st) { if (st) hb.dataset.st = st; else delete hb.dataset.st; } }
     // v1.9.1: 종은 통합알림 화면을 연다. 숫자도 통합알림의 안 읽음 수(조회한 최근 100건 기준)로 맞춘다.
@@ -276,7 +276,7 @@
   function renderMain() {
     rememberPaneOpener();
     const el = $('#main');
-    if (!S.a) { el.innerHTML = S.error && S.error !== 'SESSION' ? `<div class="empty"><div class="ill">${ic('alert')}</div><b>자료를 읽지 못했습니다</b>${esc(S.error)}<div class="acts" style="justify-content:center"><button class="btn primary" data-act="refresh">다시 시도</button></div></div>` : `<div class="pgh"><h1>그룹웨어 자료를 읽는 중입니다</h1><span class="spin"></span></div><div class="list">${'<div class="sk row"></div>'.repeat(6)}</div>`; return; }
+    if (!S.a) { el.innerHTML = S.error && S.error !== 'SESSION' ? `<div class="empty"><div class="ill">${ic('alert')}</div><b>자료를 읽지 못했습니다</b>${esc(S.error)}<div class="acts u-jc-center"><button class="btn primary" data-act="refresh">다시 시도</button></div></div>` : `<div class="pgh"><h1>그룹웨어 자료를 읽는 중입니다</h1><span class="spin"></span></div><div class="list">${'<div class="sk row"></div>'.repeat(6)}</div>`; return; }
     const scroll = el.scrollTop;
     if (S.view === 'home' && typeof homePartialRefresh === 'function' && homePartialRefresh()) return; // 홈이 이미 그려져 있으면 입력창을 건드리지 않고 요약만 갱신
     const fn = {notifications: vNotifications, people: vPeople, docs: vDocs, home: vHome, today: vToday, overview: vOverview, approval: vApproval, mail: vMail, search: vSearch, board: vBoard, mytodo: vMyTodo, calendar: vCalendar, gcal: vGcal, gsync: vGsync, budget: vBudget, attendance: vAttendance, resource: vResource, report: vReport, settings: vSettings, policy: typeof vPolicy === 'function' ? vPolicy : vToday}[S.view] || vToday;

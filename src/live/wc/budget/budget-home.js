@@ -7,7 +7,7 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
   // v1.25.2: open = 재단 전체에서 사용자가 펼친 사업(그 탭에 있는 동안만 기억, 다시 들어오면 모두 접힘)
-  const BM = {loading: new Set(), sort: 'order', q: '', open: new Set()};
+  const BM = {loading: new Set(), sort: 'order', q: '', open: new Set(), ret: null}; // ret: 목록에서 상세로 들어갈 때 기억하는 {mode, scroll, p}(돌아올 때 복원)
   // 관심 사업 목록 정리: 사업 코드가 빈 항목·같은 항목 겹침을 없앤다(예전 설정 가져오기 등으로 빈 항목이 남아 있었음).
   function bmCleanPins() {
     try {
@@ -35,7 +35,8 @@
   function budgetModeTabs() {
     const m = budgetMode(), on = ids => ids.includes(m);
     const tab = (ids, label) => `<button role="tab" aria-selected="${on(ids)}" class="${on(ids) ? 'on' : ''}" data-act="bMode" data-v="${ids[0]}">${label}</button>`;
-    const back = m === 'detail' ? `<button class="btn sm ghost" data-act="bMode" data-v="${bmPins().length ? 'mine' : 'all'}">${ic('back')}${bmPins().length ? '내 사업으로' : '재단 전체로'}</button><span class="muted bm-crumb">사업 상세</span>` : '';
+    const backTo = BM.ret ? BM.ret.mode : (bmPins().length ? 'mine' : 'all');
+    const back = m === 'detail' ? `<button class="btn sm ghost" data-act="bMode" data-v="${backTo}">${ic('back')}${backTo === 'mine' ? '내 사업으로' : '재단 전체로'}</button><span class="muted bm-crumb">사업 상세</span>` : '';
     const evid = on(['card', 'etax']) ? `<div class="seg" role="group" aria-label="증빙 종류">${[['card', '카드 사용내역'], ['etax', '세금계산서']].map(([k, n]) => `<button class="${m === k ? 'on' : ''}" aria-pressed="${m === k}" data-act="bMode" data-v="${k}">${n}</button>`).join('')}</div>` : '';
     return `<div class="vtabs"><div class="seg" role="tablist" aria-label="예산 집행 보기">${tab(['mine', 'detail'], '내 사업')}${tab(['card', 'etax'], '카드·세금계산서')}${tab(['all'], '재단 전체')}</div>${evid}${back}</div>`;
   }
@@ -72,7 +73,7 @@
     const T = {budget: sum('budget'), executed: sum('executed'), planned: sum('planned'), forecast: sum('forecast'), goal: sum('goal')};
     const rate = T.budget ? T.executed / T.budget * 100 : 0, frate = T.budget ? T.forecast / T.budget * 100 : 0;
     const head = pgh('예산 집행', pins.length ? `내 사업 ${pins.length}개` : '', `<button class="btn sm" data-act="bMineReload">${ic('refresh')}다시 읽기</button><button class="btn sm" data-act="openUrl" data-url="${esc(S.a.budget.url)}" data-title="예실대비현황">${ic('ext')}예실대비현황</button>`);
-    if (!pins.length) return `${head}${budgetModeTabs()}<div class="empty"><div class="ill">${ic('star')}</div><b>아직 내 사업이 없습니다</b>재단 전체에서 맡은 단위사업에 별을 누르면 여기서 한눈에 봅니다.<div class="acts" style="justify-content:center"><button class="btn primary" data-act="bMode" data-v="all">재단 전체 열기</button></div></div>`;
+    if (!pins.length) return `${head}${budgetModeTabs()}<div class="empty"><div class="ill">${ic('star')}</div><b>아직 내 사업이 없습니다</b>재단 전체에서 맡은 단위사업에 별을 누르면 여기서 한눈에 봅니다.<div class="acts u-jc-center"><button class="btn primary" data-act="bMode" data-v="all">재단 전체 열기</button></div></div>`;
     const tr = r => {
       const name = bmName(r.p);
       if (!r.c) return `<tr><td><button class="bm-name" data-act="bOpen" data-p="${esc(r.p.project)}" data-f="${esc(r.p.filter || '')}">${esc(name)}</button><div class="muted">${esc(r.p.project)}${r.p.filter ? ' · ' + esc(r.p.filter) : ''}</div></td><td colspan="7" class="muted">${r.err ? `<span class="err">읽지 못했습니다: ${esc(r.err)}</span>` : '<span class="spin"></span> 읽는 중…'}</td></tr>`;
@@ -142,15 +143,29 @@ ${incomes.length ? `<p class="muted bm-note">세입(수입) 사업 ${incomes.map
   // ---------- 처리기 ----------
   HOME_ACTS.bMode = (el, v) => {
     if (!['mine', 'detail', 'all', 'card', 'etax'].includes(v)) return;
-    if (v === 'all' && S.budget.mode !== 'all') BM.open.clear(); // 재단 전체에 새로 들어오면 내 사업이 있는 사업(전략경영실운영 등)도 접힌 채로 시작
+    const back = S.budget.mode === 'detail' && BM.ret && BM.ret.mode === v; // 상세에서 온 곳으로 돌아오는 길
+    const ret = back ? BM.ret : null;
+    if (v === 'all' && S.budget.mode !== 'all' && !back) BM.open.clear(); // 재단 전체에 새로 들어오면 내 사업이 있는 사업(전략경영실운영 등)도 접힌 채로 시작(상세에서 돌아올 때는 펼침을 그대로)
+    BM.ret = null;
     S.budget.mode = v;
     if (v !== 'all') { S.budget.q = ''; }
     renderMain();
+    if (back) {
+      // 눌렀던 사업 행으로 포커스와 스크롤을 되돌린다. 행이 없으면(검색·정렬로 사라짐) 탭에 둔다.
+      const q = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(ret.p) : ret.p.replace(/"/g, '');
+      const target = root.querySelector(`details[data-bm-proj][data-p="${q}"] summary`) || root.querySelector(`button[data-act="bOpen"][data-p="${q}"]`);
+      const m = $('#main');
+      if (target) target.focus({preventScroll: true}); else root.querySelector(`[data-act="bMode"][data-v="${v}"]`)?.focus();
+      if (m) m.scrollTop = ret.scroll;
+      return;
+    }
     root.querySelector(`[data-act="bMode"][data-v="${v}"]`)?.focus();
   };
   HOME_ACTS.bOpen = el => {
     const b = S.budget, p = el.dataset.p, f = el.dataset.f || '';
     if (!p) return;
+    const from = budgetMode(); // 목록(재단 전체·내 사업)에서 들어올 때만 돌아갈 곳을 기억한다
+    if (from !== 'detail' && (from === 'all' || from === 'mine')) { const mm = $('#main'); BM.ret = {mode: from, scroll: mm ? mm.scrollTop : 0, p}; }
     b.mode = 'detail'; b.q = '';
     if (el.dataset.t === 'plan') b.budgetTab = 'plan';
     else if (b.budgetTab === 'plan' && (b.project !== p || (b.filter || '') !== f)) b.budgetTab = 'subjects';

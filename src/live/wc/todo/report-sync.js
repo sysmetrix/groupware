@@ -36,12 +36,12 @@
   }
   function rpsHtml() {
     const st = RPS.stats ? `일반기안문 계획서 ${RPS.stats.total}건을 확인했습니다(올해 기안분).` : '';
-    return `<div class="modal" data-act="closeOverlay"><div class="dlg rs-dlg" data-stop="1" role="dialog" ${RPS_LABEL} style="width:min(680px,94vw)"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 style="margin-top:0">결과보고 할 일 찾기</h2>
+    return `<div class="modal" data-act="closeOverlay"><div class="dlg rs-dlg" data-stop="1" role="dialog" ${RPS_LABEL} style="width:min(680px,94vw)"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 class="u-mt-0">결과보고 할 일 찾기</h2>
 <p class="muted">내가 상신한 계획서 중 결과보고가 없는 것을 <b>보고서(사업명)</b> 할 일로 만듭니다. 계획서 링크가 함께 연결되고, 기한은 일정이 끝난 뒤 7일입니다(이미 지났으면 오늘).</p>
 ${RPS.loading ? `<p class="rs-prog" role="status">계획서와 결과보고를 확인하는 중입니다. 최대 1분 걸립니다. 저장된 결과를 먼저 보여 드립니다.</p>` : `<p class="muted" role="status">${esc(st)}${RPS.note ? ' ' + esc(RPS.note) : ''}</p>`}
 <div id="rsBody" aria-live="polite">${rpsBody()}</div>
 ${RPS.msg ? `<p class="rs-msg" role="status">${esc(RPS.msg)}</p>` : ''}
-<div class="acts rs-foot" style="justify-content:flex-end;margin-top:12px" id="rsFoot">${rpsFootHtml()}</div></div></div>`;
+<div class="acts rs-foot u-jc-flex-end u-mt-12px" id="rsFoot">${rpsFootHtml()}</div></div></div>`;
   }
   function rpsRender() {
     if (!rpsAlive()) return;

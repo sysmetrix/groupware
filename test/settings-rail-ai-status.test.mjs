@@ -4,10 +4,10 @@ import fs from 'node:fs';
 
 const rd = p => fs.readFileSync(new URL('../src/live/wc/' + p, import.meta.url), 'utf8');
 
-test('설정 왼쪽 메뉴의 AI 상태는 AI 연결 줄과 같은 판정을 쓰고, 확장 답이 늦게 오면 다시 그려진다', () => {
-  const set = rd('settings/report-settings.js'), ai = rd('chat/ai.js');
-  assert.match(set, /const aiOn = typeof chatMode === 'function' \? !!chatMode\(\)\.ready/);
-  assert.match(set, /function settingsRailPaint\(\)/);
-  assert.match(ai, /function aiStatusPaint\(\)[^\n]*settingsRailPaint\(\)/);
-  assert.match(set, /function settingsSecBars\(\) \{\s*settingsRailPaint\(\);/);
+test('설정 왼쪽 메뉴는 구역 이름만 보이고 요약 설명줄(small)을 두지 않는다', () => {
+  const set = rd('settings/report-settings.js');
+  const rail = set.match(/return `\$\{panes\.map\([\s\S]*?\.join\(''\)/)[0];
+  assert.doesNotMatch(rail, /<small>/, '메뉴 항목에 설명줄이 없다');
+  assert.match(rail, /class="set-nl-t"/);
+  assert.match(set, /function settingsRailPaint\(\)/, '메뉴를 다시 그리는 함수는 남긴다');
 });

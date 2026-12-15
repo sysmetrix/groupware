@@ -26,3 +26,18 @@ test('달력 칸·칩·다음 일정은 날짜 상세로 연결된다', () => {
   assert.match(src, /data-act="\$\{hasTarget\(it\) \? 'calItem' : 'calDay'\}"/);
   assert.match(handlerSource(), /(?:case 'calPrev':|HOME_ACTS\.calPrev = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) S\.cal\.offset--; teamCfg\(\)\.day = ''/);
 });
+test('날짜 상세를 닫으면 열었던 날짜 단추로 포커스가 돌아온다', () => {
+  const line = readFileSync(new URL('../src/live/wc/schedule/actions.js', import.meta.url), 'utf8').split('\n').find(l => l.includes('HOME_ACTS.calDay ='));
+  const focused = [], cf = {day: ''};
+  const ctx = {HOME_ACTS: {}, S: {cal: {offset: 0}}, Date, teamCfg: () => cf, renderMain() {}, $: sel => (/^\[data-cal-date\]/.test(sel) ? {focus: o => focused.push([sel, o.preventScroll])} : {scrollIntoView() {}})};
+  vm.createContext(ctx); vm.runInContext(line, ctx);
+  const click = v => ctx.HOME_ACTS.calDay({dataset: {v}}, v);
+  click('20261214');
+  assert.equal(cf.day, '20261214'); assert.equal(focused.length, 0, '열 때는 옮기지 않는다');
+  click('20261215');
+  assert.equal(focused.length, 0, '다른 날로 바꿀 때도 옮기지 않는다');
+  click('');
+  assert.equal(cf.day, ''); assert.deepEqual(focused, [['[data-cal-date][data-v="20261215"]', true]]);
+  click('');
+  assert.equal(focused.length, 1, '열려 있지 않으면 아무것도 하지 않는다');
+});

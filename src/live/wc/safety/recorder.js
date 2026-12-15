@@ -247,7 +247,7 @@
     let bar = root.querySelector('#recbar');
     if (!recorder) { if (bar) bar.remove(); return; }
     if (!bar) { bar = document.createElement('div'); bar.id = 'recbar'; bar.style.cssText = 'position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:#b3261e;color:#fff;border-radius:999px;padding:8px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.35);font-weight:700'; wcEl.append(bar); }
-    bar.innerHTML = `<span>● 기록 중 · ${recorder.count()}단계</span><button class="btn sm" data-act="recStop" style="height:28px">■ 정지·저장</button>`;
+    bar.innerHTML = `<span>● 기록 중 · ${recorder.count()}단계</span><button class="btn sm u-h-28px" data-act="recStop">■ 정지·저장</button>`;
   }
   function recStart() {
     if (gated('recorder')) return;
@@ -306,8 +306,8 @@
     if (!m) return;
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(780px,95vw);padding:22px 24px;max-height:88vh;overflow:auto" role="dialog" aria-label="기록 단계">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
-      <h2 style="margin:0 0 4px;font-size:18px">${esc(m.name)}</h2><div class="muted" style="margin-bottom:8px">입력 단계의 “변수로”를 누르면 값을 {{이름}}으로 바꿔, 재생할 때마다 새 값을 넣을 수 있습니다.</div>
-      ${m.steps.map((s, k) => `<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--line)"><span class="muted" style="width:28px">${k + 1}</span><span style="flex:1;min-width:0">${stepLabel(s)}</span>${s.type === 'type' || s.type === 'select' ? `<button class="btn sm" data-act="recVar" data-i="${i}" data-s="${k}">변수로</button>` : ''}<button class="btn sm ghost" data-act="recStepDel" data-i="${i}" data-s="${k}">삭제</button></div>`).join('')}
+      <h2 class="u-m-0-0-4px u-fs-18px">${esc(m.name)}</h2><div class="muted u-mb-8px">입력 단계의 “변수로”를 누르면 값을 {{이름}}으로 바꿔, 재생할 때마다 새 값을 넣을 수 있습니다.</div>
+      ${m.steps.map((s, k) => `<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--line)"><span class="muted u-w-28px">${k + 1}</span><span class="u-flex-1 u-minw-0">${stepLabel(s)}</span>${s.type === 'type' || s.type === 'select' ? `<button class="btn sm" data-act="recVar" data-i="${i}" data-s="${k}">변수로</button>` : ''}<button class="btn sm ghost" data-act="recStepDel" data-i="${i}" data-s="${k}">삭제</button></div>`).join('')}
       <div class="acts" style="margin-top:18px;justify-content:flex-end"><button class="btn sm" data-act="openRec">목록으로</button><button class="btn sm" data-act="recPlay" data-i="${i}" data-mode="step">한 단계씩 실행</button><button class="btn sm primary" data-act="recPlay" data-i="${i}" data-mode="auto">확인 후 실행</button></div></div></div>`;
   }
   function recVar(i, k) {
@@ -342,8 +342,8 @@
     for (const v of recVarsOf(m)) { const val = prompt(`“${v}” 값을 입력하세요.`, (m.vars || {})[v] ?? ''); if (val === null) return; vars[v] = val; }
     closeOverlay();
     const log = [];
-    const render = () => { const el = $('#recplay'); if (el) el.innerHTML = m.steps.map((s, k) => `<div style="display:flex;gap:8px;padding:3px 0;border-top:1px solid var(--line)"><b style="width:18px;color:${log[k] ? (log[k].ok ? 'var(--ok)' : 'var(--hi)') : 'var(--muted)'}">${log[k] ? (log[k].ok ? '✓' : '✗') : (k === log.length ? '▶' : '·')}</b><span style="flex:1">${stepLabel(s)}${log[k] && !log[k].ok ? `<div class="err" style="font-size:12px">${esc(log[k].detail)}</div>` : ''}</span></div>`).join(''); };
-    $('#overlay').innerHTML = `<div class="modal"><div class="dlg" data-stop="1" style="width:min(620px,94vw);padding:18px 22px;position:absolute;right:24px;bottom:24px;top:auto;left:auto;transform:none;max-height:70vh;overflow:auto" role="dialog" aria-label="기록 재생"><h2 id="recplayTitle" style="margin:0 0 6px;font-size:16px">▶ ${esc(m.name)} 재생 중</h2><div id="recplay"></div><div class="acts" style="margin-top:8px;justify-content:flex-end"><button class="btn sm danger" data-act="recAbort">중지</button><button class="btn sm primary" data-act="closeHelp" disabled>닫기</button></div></div></div>`;
+    const render = () => { const el = $('#recplay'); if (el) el.innerHTML = m.steps.map((s, k) => `<div style="display:flex;gap:8px;padding:3px 0;border-top:1px solid var(--line)"><b style="width:18px;color:${log[k] ? (log[k].ok ? 'var(--ok)' : 'var(--hi)') : 'var(--muted)'}">${log[k] ? (log[k].ok ? '✓' : '✗') : (k === log.length ? '▶' : '·')}</b><span class="u-flex-1">${stepLabel(s)}${log[k] && !log[k].ok ? `<div class="err u-fs-12px">${esc(log[k].detail)}</div>` : ''}</span></div>`).join(''); };
+    $('#overlay').innerHTML = `<div class="modal"><div class="dlg" data-stop="1" style="width:min(620px,94vw);padding:18px 22px;position:absolute;right:24px;bottom:24px;top:auto;left:auto;transform:none;max-height:70vh;overflow:auto" role="dialog" aria-label="기록 재생"><h2 id="recplayTitle" style="margin:0 0 6px;font-size:16px">▶ ${esc(m.name)} 재생 중</h2><div id="recplay"></div><div class="acts u-mt-8px u-jc-flex-end"><button class="btn sm danger" data-act="recAbort">중지</button><button class="btn sm primary" data-act="closeHelp" disabled>닫기</button></div></div></div>`;
     S.paletteOpen = true;
     render();
     player = createPlayer({getRootDocs: () => { const x = recFrameDocNow(); return x ? [x] : []; }, onProgress: (k, res) => { log[k] = res; render(); },
@@ -357,7 +357,7 @@
     const verified = !!(r.ok && hasAssert);
     const tEl = $('#recplayTitle');
     if (tEl) { tEl.textContent = `${r.ok ? (verified ? '✓' : '·') : '✗'} ${m.name} ${r.ok ? (verified ? '실행 및 검증 완료' : '실행 완료 (결과 직접 확인)') : `${r.at + 1}단계에서 중단`}`; tEl.style.color = r.ok ? 'var(--ok)' : 'var(--hi)'; }
-    if (!r.ok && r.results.length === 1 && !log.length) { const el = $('#recplay'); if (el) el.insertAdjacentHTML('afterbegin', `<div class="err" style="font-size:12px;margin-bottom:6px">${esc(r.results[0].detail)}</div>`); }
+    if (!r.ok && r.results.length === 1 && !log.length) { const el = $('#recplay'); if (el) el.insertAdjacentHTML('afterbegin', `<div class="err u-fs-12px u-mb-6px">${esc(r.results[0].detail)}</div>`); }
     $('#overlay').querySelector('[data-act="recAbort"]')?.remove();
     const closeButton = $('#overlay').querySelector('[data-act="closeHelp"]'); if (closeButton) closeButton.disabled = false;
     S.paletteOpen = true; // 끝난 뒤에는 Esc·바깥 클릭으로 닫히게

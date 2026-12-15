@@ -122,6 +122,25 @@ test('직원 시간표와 선택 상세는 부재·근무·혼합을 같은 이�
   }
 });
 
+test('일정을 확인하지 못했으면 빈 시간을 만들지 않고, 확인된 0건은 기존대로 보인다', () => {
+  const gapUi = h => (h.match(/data-v="g\.\d+"/g) || []).length;
+  const ok = setup(), okHtml = ok.homeDashHtml(ok.homeData());
+  assert.equal(gapUi(okHtml), 4, '확인된 0건에는 빈 시간이 보인다');
+  const unknown = setup();
+  unknown.S.raw.data.schedule = undefined;
+  const uh = unknown.homeDashHtml(unknown.homeData());
+  assert.equal(gapUi(uh), 0);
+  assert.match(uh, /일정을 확인하지 못해 빈 시간을 계산하지 않았습니다/);
+  assert.doesNotMatch(uh, /근무 시간 안에 30분 넘게 빈 곳이 없습니다|이 시간 자원 예약/);
+  const day = setup();
+  day.GW = {scheduleRange: () => new Promise(() => {})};
+  const d = day.homeData();
+  day.acts.homeRailDay(null, '-1');
+  const loading = day.homeDashHtml(d);
+  assert.equal(gapUi(loading), 0, '다른 날을 읽는 중에는 빈 시간이 없다');
+  assert.match(loading, /불러오는 중/);
+});
+
 test('동명이인은 직원 번호가 다르면 서로 다른 줄에 표시한다', () => {
   const c = setup();
   c.R.teamHomeSummary = () => ({leave: [{emp: '1', name: '가나다', dept: '부서', label: '외출', time: '09:00~11:00'}, {emp: '2', name: '가나다', dept: '부서', label: '조퇴', time: '16:00~18:00'}], trip: []});
@@ -193,4 +212,26 @@ test('움직임 조각: 마우스 시각 표시·←/→ 이동은 화면을 다
   assert.doesNotMatch(rail, /renderMain|homePartialRefresh|innerHTML/);
   assert.match(motion, /rail\.dataset\.sh/);
   assert.ok(manifest.indexOf('home/home-view.js') < manifest.indexOf('home/home-rail.js'));
+});
+
+test('일정 0건인데 띠에 근태(부재·근무) 줄이 있으면 빈 일정 문구가 근태 기준임을 밝힌다', () => {
+  const none = setup(), plain = none.homeDashHtml(none.homeData());
+  assert.match(plain, /조회된 그룹웨어 일정이 없습니다\. 구글 일정은 별도로 확인하세요\./, '띠에 줄이 없으면 기존 문구');
+  const c = setup();
+  c.R.teamHomeSummary = () => ({leave: [{emp: '2', name: '라마바', label: '휴일근무', kind: 'ot', time: '09:00~12:00'}], trip: []});
+  const h = c.homeDashHtml(c.homeData());
+  assert.match(h, /aria-label="근무, 09:00~12:00 라마바 휴일근무/, '띠에는 근무 줄이 보인다');
+  assert.match(h, /조회된 그룹웨어 일정은 없고, 띠의 부재·근무는 직원 근태 기준입니다\./);
+  assert.doesNotMatch(h, /조회된 그룹웨어 일정이 없습니다/);
+});
+
+test('메뉴의 정책 동향 배지는 참고 표시(ref)이며 처리할 일의 빨간 배지(hot)를 쓰지 않는다', () => {
+  const src = readFileSync(new URL('../src/live/wc/policy/policy.js', import.meta.url), 'utf8');
+  const fn = src.match(/function policyNavCount\(\) \{[\s\S]*?\n  \}\n/)[0];
+  const mk = soon => vm.runInNewContext(fn + '\npolicyNavCount()', {
+    S: {policy: {cache: {'notice:a': {rows: [{id: 'x', due: 'd'}]}}}}, polYmd8: () => '20261213',
+    R: {policyDday: () => soon, policyDdayText: n => n + '일 뒤'}
+  });
+  for (const soon of [0, 3, 7]) assert.equal(mk(soon).cls, 'ref', `마감 ${soon}일 남음`);
+  assert.equal(mk(8), null);
 });
