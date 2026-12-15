@@ -14,6 +14,8 @@
     }
     return S.outlook;
   }
+  // v1.179 설정 > 외부 연결의 '공개 자료' 탭이 쓰는 값: 날씨·뉴스의 마지막 결과
+  function outlookStatusInput() { const o = outlookState(); return {wx: o.wx ? {at: o.wx.at} : null, wxErr: o.wxErr || '', news: o.news || {}, newsErr: o.newsErr || ''}; }
   const olSave = () => { const o = outlookState(), keys = Object.keys(o.news).sort((a, b) => (o.news[b].at || 0) - (o.news[a].at || 0)).slice(0, OL_NEWS_KEEP); const news = {}; keys.forEach(k => { news[k] = o.news[k]; }); o.news = news; store.set('outlookCache', {wx: o.wx, news}); };
   const olRepaint = () => { if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); };
   // 원문 글자로 받는다(RSS XML 용). 실패는 {error} 로 돌려준다(던지지 않음).

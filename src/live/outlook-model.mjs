@@ -159,3 +159,54 @@ export function outlookAgo(at, now = Date.now()) {
   const k = new Date(at + 9 * 3600_000);
   return `${k.getUTCMonth() + 1}/${k.getUTCDate()}`;
 }
+
+// (정책 동향 묶음은 본 번들이 직접 못 쓰므로 순수 함수를 본 번들 모듈인 여기에 둔다) v1.179 설정 > 외부 연결 '공개 자료' 탭: 자동으로 받는 공공데이터를 출처(탭)별로 묶어 연결 상태를 만든다.
+// 입력은 화면이 모은 값뿐이다(keys: 키 있음 여부, cache/err: 정책 동향 묶음별 결과, wx·news: 날씨·뉴스 마지막 결과, ext: 확장 기능 여부).
+// 상태: ok 연결됨 · warn 일부 받지 못함 · err 받지 못함 · off 연결 안 됨 · demo 둘러보기 예시. 키가 있다는 것은 저장 때 시험 호출이 성공했다는 뜻이다.
+const OLPUB_GROUPS = {
+  dataGo: [['facility', /^facility$/, '청소년수련시설'], ['cert', /^cert$/, '청소년 활동 인증프로그램'], ['field', /^field:/, '주제별 현장 자료'], ['benefit', /^benefit:/, '정부24·복지로 지원 서비스'], ['govall', /^govall$/, '정책브리핑 정책뉴스'],
+    ['law', /^law:/, '법제처 현행 법령'], ['rule', /^(rule|expc):/, '행정규칙·법령해석례'], ['ordin', /^ordin(All)?:/, '자치법규'], ['pop', /^pop(x|g)?$/, '행안부 주민등록 인구'], ['statidx', /^statidx$/, '청소년 조사 문항']],
+  assembly: [['bill', /^bill:/, '의원 발의 법률안'], ['notice', /^notice:/, '입법예고'], ['petition', /^petition:/, '청원'], ['report', /^report:/, '입법조사처 보고서']],
+  youth: [['ythall', /^ythall$/, '온통청년 청년정책']],
+};
+const OLPUB_META = {
+  dataGo: {name: '공공데이터포털', host: 'apis.data.go.kr · api.odcloud.kr', gives: '청소년 시설·활동, 법령·자치법규, 주민등록 인구, 정책뉴스, 지원 서비스를 정책 동향·홈 카드에 읽기 전용으로 받습니다.', need: true},
+  assembly: {name: '열린국회정보', host: 'open.assembly.go.kr', gives: '22대 국회 발의 법률안, 입법예고, 청원, 입법조사처 보고서. 키가 없으면 건수와 최근 5건만 보입니다.', need: false},
+  youth: {name: '온통청년', host: 'www.youthcenter.go.kr (확장이 대신 받음)', gives: '부천시 거주자가 신청할 수 있는 청년정책과 신청 기간.', need: false},
+  weather: {name: '날씨·공기질', host: 'api.open-meteo.com · air-quality-api.open-meteo.com', gives: '홈 날씨 카드의 예보와 미세먼지. 키가 필요 없습니다. 위치 이름은 bigdatacloud 로 찾습니다.', need: false},
+  news: {name: '관련 뉴스', host: 'news.google.com (확장이 대신 받음)', gives: '홈 관련 뉴스 카드. 키가 필요 없습니다. 확장이 없으면 중계 사이트로 받습니다.', need: false},
+};
+export function outlookPublicStatus({keys = {}, cache = {}, err = {}, vote = false, wx = null, wxErr = '', news = null, newsErr = '', ext = {}, demo = false} = {}) {
+  const num = v => (Number.isFinite(v) ? v : 0);
+  const mk = (id, state, label, items, at, hint) => ({id, ...OLPUB_META[id], state, label, items, at: num(at), hint: hint || ''});
+  const tabs = [];
+  for (const id of ['dataGo', 'assembly', 'youth']) {
+    const has = !!keys[id];
+    const items = OLPUB_GROUPS[id].map(([gid, re, name]) => {
+      const names = [...new Set([...Object.keys(cache), ...Object.keys(err)])].filter(n => re.test(n));
+      const oks = names.filter(n => cache[n] && cache[n].ok !== false && !err[n]), bad = names.filter(n => err[n]);
+      const at = Math.max(0, ...names.map(n => num(cache[n] && cache[n].at)));
+      const hasVote = gid === 'bill' && vote;
+      const state = demo ? 'demo' : !has ? 'off' : bad.length && !oks.length ? 'err' : bad.length ? 'warn' : oks.length || hasVote ? 'ok' : 'idle';
+      return {id: gid, name, state, at, error: bad.length ? String(err[bad[0]]).slice(0, 80) : ''};
+    });
+    const at = Math.max(0, ...items.map(x => x.at));
+    const bad = items.filter(x => x.state === 'err' || x.state === 'warn').length, got = items.filter(x => x.state === 'ok' || x.state === 'warn').length;
+    const noExt = id === 'youth' && has && ext.youth === false;
+    const state = demo ? 'demo' : !has ? 'off' : noExt ? 'warn' : bad && !got ? 'err' : bad ? 'warn' : 'ok';
+    const label = demo ? '예시 자료' : !has ? '연결 안 됨' : noExt ? '확장 업데이트 필요' : state === 'err' ? '받지 못함' : state === 'warn' ? '일부 받지 못함' : '연결됨';
+    const hint = demo ? '' : !has ? (id === 'dataGo' ? '키를 넣으면 청소년 시설·법령·인구 등을 받습니다(필수).' : id === 'assembly' ? '키가 없으면 법률안 건수와 최근 5건만 보입니다(선택).' : '온통청년 인증키를 넣으면 청년정책 탭과 홈 카드가 채워집니다(선택).') : noExt ? '온통청년은 확장 프로그램이 대신 받습니다. 확장 파일을 최신으로 바꿔 주세요.' : state === 'ok' && !at ? '키가 저장돼 있습니다. 정책 동향을 열면 자료를 받습니다.' : '';
+    tabs.push(mk(id, state, label, items, at, hint));
+  }
+  {
+    const have = !!(wx && wx.at), state = demo ? 'demo' : wxErr && !have ? 'err' : wxErr ? 'warn' : have ? 'ok' : 'idle';
+    tabs.push(mk('weather', state, demo ? '예시 자료' : state === 'err' ? '받지 못함' : state === 'warn' ? '최근 갱신 실패' : state === 'idle' ? '아직 받기 전' : '연결됨', [{id: 'wx', name: '날씨·공기질 예보', state, at: num(wx && wx.at), error: String(wxErr || '').slice(0, 80)}], wx && wx.at, state === 'idle' ? '홈을 열면 처음 받습니다.' : ''));
+  }
+  {
+    const nk = news && typeof news === 'object' ? Object.keys(news) : [], at = Math.max(0, ...nk.map(k => num(news[k] && news[k].at))), have = at > 0;
+    const state = demo ? 'demo' : newsErr && !have ? 'err' : newsErr ? 'warn' : have ? 'ok' : 'idle';
+    const via = ext.news === false ? '확장이 예전 판이라 중계 사이트로 받습니다.' : '';
+    tabs.push(mk('news', state, demo ? '예시 자료' : state === 'err' ? '받지 못함' : state === 'warn' ? '최근 갱신 실패' : state === 'idle' ? '아직 받기 전' : '연결됨', [{id: 'rss', name: '구글 뉴스 검색(최근 2주)', state, at, error: String(newsErr || '').slice(0, 80)}], at, state === 'idle' ? '홈을 열면 처음 받습니다.' : via));
+  }
+  return tabs;
+}

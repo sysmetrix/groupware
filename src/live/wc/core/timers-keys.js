@@ -69,6 +69,10 @@
       const items = [...root.querySelectorAll('#overlay .ntf-pop .ntf-pi')];
       if (items.length) { e.preventDefault(); const i = items.indexOf(root.activeElement); const n = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : i < 0 ? (e.key === 'ArrowDown' ? 0 : items.length - 1) : Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))); items[n].focus(); return; }
     }
+    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) && t.getAttribute && t.getAttribute('role') === 'tab' && t.closest && t.closest('[data-pubtabs]')) { // v1.179 공개 자료 탭: 좌우 방향키로 옮기며 바로 고른다
+      const tabs = [...t.closest('[data-pubtabs]').querySelectorAll('[role=tab]')], i = tabs.indexOf(t), n = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : Math.max(0, Math.min(tabs.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)));
+      e.preventDefault(); if (tabs[n]) { tabs[n].click(); } return;
+    }
     if (S.menuOpen === 'acct' && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) { // v1.177 내 카드: 위아래는 줄 단위(고르는 칸 묶음은 한 곳으로 센다), 좌우는 고르는 칸 안에서 옮기며 바로 고른다
       const pop = $('#overlay .acct-pop'), cur = root.activeElement;
       if (pop && cur && pop.contains(cur)) {

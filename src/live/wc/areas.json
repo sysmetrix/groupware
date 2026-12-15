@@ -344,6 +344,7 @@
         "outlookKick",
         "outlookNewsHtml",
         "outlookNewsKick",
+        "outlookStatusInput",
         "weatherHomeHtml"
       ]
     }
