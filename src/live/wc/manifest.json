@@ -37,6 +37,7 @@
     "schedule/resource.js",
     "home/home-resource.js",
     "core/changelog.js",
+    "attendance/request-swap.js",
     "attendance/request.js",
     "attendance/request-ui.js",
     "schedule/gcal.js",

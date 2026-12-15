@@ -50,6 +50,7 @@
     add('근태 신청 (구분 선택)', '근태신청', () => quickAttendanceApplication(''), '출장 휴가 시간외 휴일근무 연차 반차 외출 조퇴');
     add('출장 신청', '근태신청', () => quickAttendanceApplication('trip'), '관내 관외 출장');
     add('연차·반차 신청', '근태신청', () => quickAttendanceApplication('leave'), '휴가 대체');
+    add('근무일대체 신청', '근태신청', () => quickAttendanceApplication('swap'), '휴일대체 휴일근무 대체휴가 대체휴무 근무변경');
     add('시간외·휴일근무 신청', '근태신청', () => quickAttendanceApplication('overtime'), '연장 야근');
     if (allowed('googleCalendar')) add('구글 일정', '내 Google 캘린더 보기', () => go('gcal'), '구글 캘린더 google calendar 내 일정 스케줄');
     add('차량 예약', '자원 예약', () => go('resource'), '관용차 자원 예약');

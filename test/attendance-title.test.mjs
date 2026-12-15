@@ -56,3 +56,9 @@ test('predictAttendanceTitle falls back to the category, then to a plain default
   assert.equal(predictAttendanceTitle(m, {type: 'leave', kind: '연차', from: ''}), null);
   assert.equal(predictAttendanceTitle(m, {type: 'leave', kind: '연차', from: '2026-11-12', to: '2026-11-10'}).title, '(11-12)연차(담당자)'); // 거꾸로 된 기간은 하루로
 });
+
+test('predictAttendanceTitle names a work-day swap by its holiday work date only', () => {
+  const m = learnAttendanceTitles(APPS, ME);
+  assert.equal(predictAttendanceTitle(m, {type: 'swap', kind: '대체휴무일 지정', from: '2026-12-26', to: '2026-12-29'}).title, '(12-26)휴일대체근무신청(담당자)');
+  assert.equal(predictAttendanceTitle(null, {type: 'swap', kind: '대체휴가 부여', from: '2026-12-26'}).title, '(12-26)휴일대체근무신청');
+});

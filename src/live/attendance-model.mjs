@@ -76,14 +76,15 @@ export function learnAttendanceTitles(apps = [], meCd = '') {
   return {n, name, kind: Object.fromEntries(Object.entries(kind).map(([k, v]) => [k, topOf(v)])), cat: Object.fromEntries(Object.entries(cat).map(([k, v]) => [k, topOf(v)]))};
 }
 const attMd = ymd => ymd.slice(5, 10);
-const CAT_LABEL = {trip: '출장', leave: '휴가', overtime: '시간외·휴일근무'};
+const CAT_LABEL = {trip: '출장', leave: '휴가', overtime: '시간외·휴일근무', swap: '근무일대체'};
 /** type: trip|leave|overtime, kind: 그룹웨어 근태항목명(관내출장·오전반차·연장근무(보상) …), from/to: YYYY-MM-DD */
 export function predictAttendanceTitle(model, {type = 'leave', kind = '', from = '', to = ''} = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return null;
-  const end = /^\d{4}-\d{2}-\d{2}$/.test(to) && to > from ? to : from;
+  const end = type !== 'swap' && /^\d{4}-\d{2}-\d{2}$/.test(to) && to > from ? to : from; // 근무일대체 제목은 휴일근무일 하나만 쓴다
   const m = model || {n: 0, name: '', kind: {}, cat: {}};
   let mid = kind, basis = '지난 신청 기록이 없어 기본 형식을 씁니다(확인 필요)';
   if (type === 'overtime') mid = '시간외근무신청';
+  if (type === 'swap') return {title: `(${attMd(from)})휴일대체근무신청${m.name ? `(${m.name})` : ''}`, basis: '그룹웨어 근무일대체 문서의 기본 제목(휴일대체근무신청)에 날짜를 붙였습니다', confidence: 'default'};
   const byKind = m.kind && m.kind[kind], byCat = m.cat && m.cat[type];
   if (byKind) { mid = byKind.mid; basis = `내 지난 “${kind}” 신청 ${byKind.count}건의 제목 형식과 같게 정했습니다`; }
   else if (byCat) { mid = type === 'leave' ? kind : byCat.mid; basis = `“${kind}” 신청 이력이 없어 내 지난 ${CAT_LABEL[type] || ''} 신청 ${byCat.count}건의 형식을 따랐습니다`; }

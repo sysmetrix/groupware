@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.184.1';
+  const VERSION = '1.185.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -75,7 +75,7 @@
     notice: '#/UF/UFA/UFA0000?specialLnb=Y&moduleCode=UF&menuCode=3000300_001008&pageCode=UFA3000',
     schedule: '#/UE/UEA/UEA0000?specialLnb=Y&moduleCode=UE&menuCode=UEA&pageCode=UEA0000',
     worktime: '#/HP/HPD0220/HPD0220',
-    attendanceRequest: '#/HP/HPD0110/HPD0110',
+    attendanceRequest: '#/HP/HPD0110/HPD0110', workChangeRequest: '#/HP/HPD0140/HPD0140',
     leave: '#/HP/HPD0550/HPD0550',
     budget: '#/HP/NPC2040/NCC0610',
     draft: '#/UC/UCA/UCA0000?specialLnb=Y&moduleCode=UC&menuCode=UCA&pageCode=UCA7000',
