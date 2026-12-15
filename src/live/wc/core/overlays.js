@@ -121,7 +121,7 @@
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg help-dlg" data-stop="1" role="dialog" aria-label="사용법"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 class="u-mt-0">GW 비서 사용법</h2>
 <p class="help-lead">필요한 일을 고르고, 자료를 확인한 뒤 처리하세요.</p>
 <section class="help-section" aria-labelledby="help-start"><h3 id="help-start">빠르게 시작</h3><div class="help-cards">
-<div class="help-card"><span class="help-num">1</span><div><b>메뉴 열기</b><p>Alt+1–9로 메뉴를 열거나 왼쪽에서 선택</p></div></div>
+<div class="help-card"><span class="help-num">1</span><div><b>메뉴 열기</b><p>숫자 1–9를 눌러 메뉴를 열거나 왼쪽에서 선택</p></div></div>
 <div class="help-card"><span class="help-num">2</span><div><b>내용 찾기</b><p>위 검색창 또는 왼쪽 ‘찾기’에서 검색</p></div></div>
 <div class="help-card"><span class="help-num">3</span><div><b>원본 확인</b><p>문서·메일을 열고 그룹웨어 원문과 첨부 확인</p></div></div>
 <div class="help-card"><span class="help-num">4</span><div><b>안전하게 처리</b><p>미루기·숨기기·내 할 일 지정은 줄 오른쪽 메뉴</p></div></div>
@@ -132,7 +132,7 @@
 <div class="help-card"><span class="help-icon">개인</span><div><b>개인 ToDo</b><p>종류와 사업을 골라 추가, 반복·기한은 줄을 눌러 편집</p></div></div>
 </div></section>
 <section class="help-section" aria-labelledby="help-keys"><h3 id="help-keys">단축키</h3><div class="help-keygrid">
-<div class="help-key"><kbd>Alt</kbd><kbd>1–9</kbd><span>왼쪽 메뉴 열기</span></div><div class="help-key"><kbd>Alt</kbd><kbd>H</kbd><span>홈으로</span></div>
+<div class="help-key"><kbd>1–9</kbd><span>왼쪽 메뉴 열기</span></div><div class="help-key"><kbd>Alt</kbd><kbd>H</kbd><span>홈으로</span></div>
 <div class="help-key"><kbd>J</kbd><kbd>K</kbd><span>목록에서 이동</span></div><div class="help-key"><kbd>Enter</kbd><span>선택한 내용 열기</span></div>
 <div class="help-key"><kbd>E</kbd><span>확인함 표시</span></div><div class="help-key"><kbd>X</kbd><span>목록에서 숨기기</span></div>
 <div class="help-key"><kbd>S</kbd><span>내일 다시 보기</span></div><div class="help-key"><kbd>T</kbd><span>내 할 일로 추가</span></div>

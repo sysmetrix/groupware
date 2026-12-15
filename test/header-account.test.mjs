@@ -42,6 +42,10 @@ test('내 카드: 지금 한 줄(홈 제목과 같은 기준)·화면 모드·�
   assert.match(overlays, /class="help-cards"/);
   assert.match(overlays, /class="help-keygrid"/);
   assert.match(overlays, /<kbd>Ctrl<\/kbd><kbd>K<\/kbd><span>명령 찾기/);
+  assert.match(overlays, /<kbd>1–9<\/kbd><span>왼쪽 메뉴 열기/);
+  assert.doesNotMatch(overlays, /Alt\+1–9|<kbd>Alt<\/kbd><kbd>1–9/);
+  const keyHandler = wc('core/timers-keys.js');
+  assert.match(keyHandler, /if \(\/\^Digit\[1-9\]\$\/\.test\(c\)\) \{ const v = VIEWS\[Number\(c\.slice\(5\)\) - 1\]; if \(v\) go\(v\.id\); return; \}/);
   assert.match(css, /\.help-keygrid\{display:grid/);
   assert.match(css, /@media\(max-width:640px\)\{\.wc \.help-dlg/);
 });
