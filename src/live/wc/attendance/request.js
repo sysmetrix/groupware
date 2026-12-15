@@ -2,10 +2,10 @@
 // 근태 입력 검증 후 신청완료와 결재상신 화면 열기까지만 진행한다. 최종 결재는 사용자가 직접 한다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const ATT_FORM = {trip: '출장신청서', leave: '연차휴가신청서', overtime: '연장근무신청서'};
-  const ATT_TYPES = [['trip', '출장'], ['leave', '휴가'], ['overtime', '시간외·휴일근무']];
+  const ATT_FORM = {trip: '출장신청서', leave: '연차휴가신청서', overtime: '연장근무신청서', swap: '근무일대체신청서'};
+  const ATT_TYPES = [['trip', '출장'], ['leave', '휴가'], ['overtime', '시간외·휴일근무'], ['swap', '근무일대체']];
   const ATT_LEAVE_KINDS = ['연차', '오전반차', '오후반차', '외출', '조퇴', '대체휴가', '보상휴가', '오전반차(보상)', '오후반차(보상)'];
-  const ATT_KINDS = {trip: ['관내출장', '관외출장'], leave: ATT_LEAVE_KINDS, overtime: ['연장근무', '휴일근무', '조기근무']};
+  const ATT_KINDS = {trip: ['관내출장', '관외출장'], leave: ATT_LEAVE_KINDS, overtime: ['연장근무', '휴일근무', '조기근무'], swap: ['대체휴가 부여', '대체휴무일 지정']};
   const ATT_TRANSPORTS = ['대중교통', '자가용', '관용차량'];
   // v1.12.0: 고른 기간(최대 14일)에 이미 낸 내 근태 신청을 찾아 한 줄로 알린다. 자료가 없으면 말하지 않는다.
   function attOverlapNote(st) {
@@ -23,7 +23,7 @@
   // 기록물철: 설정 > 근태 신청 기록물철의 부서 이름(없으면 재단 기본 두 곳)으로 `근무상황부(부서)` 목록을 만든다.
   const attBinders = () => { const l = (typeof S === 'object' && S && S.settings && Array.isArray(S.settings.attBinders) ? S.settings.attBinders : []).filter(x => typeof x === 'string' && /^[^()\s][^()]{0,28}$/.test(x)).slice(0, 6).map(x => '근무상황부(' + x + ')'); return l.length ? l : ['근무상황부(전략기획부)', '근무상황부(경영지원부)']; };
   const ATT_TIMES = {trip: ['09:00', '18:00', false], 연차: ['09:00', '18:00', true], 오전반차: ['09:00', '14:00', true], 오후반차: ['14:00', '18:00', true], 대체휴가: ['09:00', '18:00', true], 보상휴가: ['09:00', '10:00', false], '오전반차(보상)': ['09:00', '14:00', true], '오후반차(보상)': ['14:00', '18:00', true], 외출: ['09:00', '10:00', false], 조퇴: ['16:00', '18:00', false], 연장근무: ['18:00', '21:00', false], 휴일근무: ['09:00', '18:00', false], 조기근무: ['07:00', '09:00', false]};
-  const attTimesOf = (type, kind) => ATT_TIMES[type === 'trip' ? 'trip' : kind] || ['09:00', '18:00', false];
+  const attTimesOf = (type, kind) => type === 'swap' ? ['09:00', '18:00', true] : ATT_TIMES[type === 'trip' ? 'trip' : kind] || ['09:00', '18:00', false];
   // 날짜 검증·연도 판단은 parseKoreanDate 한 곳에서 한다(2/30 거부, 적은 연도 우선). '11-20'만 여기서 11/20으로 바꿔 넘긴다.
   const attYmd = s => { const v = String(s || '').trim(); const p = v && parseKoreanDate(v.replace(/^(\d{1,2})-(\d{1,2})$/, '$1/$2')); return p ? p.iso : ''; };
 
@@ -79,7 +79,7 @@
         const field = (label, inner, cls = '') => '<label class="att-field ' + cls + '"><span class="att-field-lbl">' + label + '</span>' + inner + '</label>';
         const choices = (id, label, opts, cur, level = '') => '<div class="att-choice-field ' + level + '"><div class="att-choice-label" id="' + id + '_label">' + esc(label) + '</div><div class="att-choices" role="radiogroup" aria-labelledby="' + id + '_label">' + opts.map(([v, t]) => '<label class="att-choice"><input type="radio" name="' + id + '" value="' + esc(v) + '"' + (v === cur ? ' checked' : '') + '><span>' + esc(t) + '</span></label>').join('') + '</div></div>';
         const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b; };
-        const wkWarn = st.type !== 'overtime' && [st.s, st.e].some(v => /^\d{4}-\d{2}-\d{2}/.test(v || '') && [0, 6].includes(new Date(String(v).slice(0, 10) + 'T00:00:00Z').getUTCDay())) ? '고른 날짜에 토·일요일이 들어 있습니다. 날짜를 확인하세요.' : '';
+        const wkWarn = st.type === 'swap' ? (typeof attSwapWarn === 'function' ? attSwapWarn(st) : '') : st.type !== 'overtime' && [st.s, st.e].some(v => /^\d{4}-\d{2}-\d{2}/.test(v || '') && [0, 6].includes(new Date(String(v).slice(0, 10) + 'T00:00:00Z').getUTCDay())) ? '고른 날짜에 토·일요일이 들어 있습니다. 날짜를 확인하세요.' : '';
         const note = attOverlapNote(st) + wkWarn;
         const fixedTip = fixed ? '“' + st.kind + '”' + josa(st.kind, '은', '는') + ' 신청서에서 시간이 ' + ts + '~' + te + '로 고정됩니다.' : '';
         const alertHtml = note.trim() ? '<div class="att-alert" id="att_note" role="status">' + esc(note.trim()) + '</div>' : '<div id="att_note" role="status" class="vh">' + esc(fixedTip) + '</div>';
@@ -89,7 +89,7 @@
           ? '<div class="att-grid2">' + field('방문처', inp('att_visit', st.visit, '예) 부천시청')) + field('출장목적', inp('att_purpose', st.purpose, '예) 업무 협의')) + '</div>'
             + field('업무내용 <span class="att-opt">비우면 출장목적과 같게</span>', inp('att_content', st.content, '예) 청소년 정책 협의 회의 참석'))
             + choices('att_tr', '교통수단', [['', '선택 안 함'], ...ATT_TRANSPORTS.map(t => [t, t])], st.transport, 'att-choice-compact')
-          : field('비고(사유) <span class="att-opt">선택</span>', inp('att_reason', st.reason, st.type === 'overtime' ? '예) 결과보고서 작성' : '예) 개인 사유'));
+          : field('비고(사유) <span class="att-opt">선택</span>', inp('att_reason', st.reason, st.type === 'overtime' ? '예) 결과보고서 작성' : st.type === 'swap' ? '예) 행사 운영을 위한 휴일 근무' : '예) 개인 사유'));
         ov.innerHTML = '<div class="modal" data-act="closeOverlay"><div class="dlg att-dlg" data-stop="1" role="dialog" aria-label="근태 신청 준비">'
           + '<div class="att-head"><div class="att-head-main"><h2>근태 신청 준비</h2><div class="att-summary" id="att_summary" aria-live="polite">' + esc(summaryTxt) + '</div></div><button type="button" class="btn icon ghost att-x" data-att-act="closeDlg" aria-label="닫기">' + ic('x') + '</button></div>'
           + '<div class="att-body">'
@@ -240,7 +240,7 @@
           const tm = s => { const m = String(s).match(/^(\d{2}):(\d{2})$/); return m ? [Number(m[1]), Number(m[2])] : null; };
           let from = dS, to = multiOf() ? (dE || dS) : dS, time = null;
           if (st.type !== 'overtime' && (!dE || !/^\d{2}:\d{2}$/.test(tE))) { err('종료 일시를 골라 주세요.'); return; }
-          if (to < from) { err('종료 일시가 시작 일시보다 빨라요.'); return; }
+          if (to < from || (st.type === 'swap' && multiOf() && to === from)) { err(st.type === 'swap' ? '대체휴무일은 휴일근무일과 다른 날로 골라 주세요.' : '종료 일시가 시작 일시보다 빨라요.'); return; }
           if (!fix && dE) {
             const a = tm(tS), b = tm(tE);
             if (!a || !b) { err('시각을 알아보지 못했습니다.'); return; }
@@ -258,7 +258,7 @@
             const deduction = st.kind === '보상휴가' && typeof R.leaveRequestPreview === 'function' ? R.leaveRequestPreview({kind: st.kind, start: st.s, end: st.e, holidays: leave.holidays.get(from.slice(0, 4))}).deduction : null;
             done({...common, reason: st.reason, ...(deduction === null ? {} : {deduction})});
           }
-          else done({...common, pay: st.pay === '보상' ? '보상근무 신청' : '수당근무 신청', reason: st.reason});
+          else done({...common, pay: st.pay === '보상' ? '보상근무 신청' : '수당근무 신청', reason: st.reason, titleTouched: st.titleTouched}); // 근무일대체도 여기로 온다(pay는 쓰지 않음)
         });
         loadLeave();
         obs.observe(ov, {childList: true});
@@ -279,8 +279,8 @@
     // 근태 달력에서 날짜를 고른 뒤 신청하면 그 날짜를 기본값으로 쓴다(오늘로 되돌아가지 않게).
     const pickedDay = S.view === 'attendance' && S.att && /^\d{8}$/.test(S.att.day || '') ? `${S.att.day.slice(0, 4)}-${S.att.day.slice(4, 6)}-${S.att.day.slice(6)}` : '';
     // v1.11.0: 주말엔 다음 평일
-    const wkNext = type !== 'overtime' && typeof R.homeDayInfo === 'function' ? (d => d.weekend ? d.next : '')(R.homeDayInfo({date: today})) : '';
-    const d0 = attYmd(preset.date) || selDate || pickedDay || wkNext || today, d1 = attYmd(preset.to) || d0;
+    const wkNext = type !== 'overtime' && type !== 'swap' && typeof R.homeDayInfo === 'function' ? (d => d.weekend ? d.next : '')(R.homeDayInfo({date: today})) : '';
+    const d0 = attYmd(preset.date) || selDate || pickedDay || wkNext || today; let d1 = attYmd(preset.to) || (type === 'swap' && typeof attSwapNextWorkday === 'function' ? attSwapNextWorkday(d0) : d0);
     // 내 지난 근태 신청 제목에서 제목 형식을 배운다(목록을 못 읽으면 기본 형식)
     const mark = typeof overlayMark === 'function' ? overlayMark() : 0;
     const ap = GW.teamPlanned ? await Promise.race([loadApps().catch(() => null), wait(700).then(() => null)]) : null;
@@ -288,7 +288,7 @@
     if (typeof overlayLive === 'function' && !overlayLive(mark)) { toast('다른 창이 열려 있어 근태 신청 창을 띄우지 않았습니다.'); return; }
     const model = ap ? R.learnAttendanceTitles(ap.apps, ap.me) : null;
     const pk = String(preset.kind || '').replace(/\s+/g, '');
-    const kind = type === 'trip' ? (/관외/.test(pk) ? '관외출장' : '관내출장') : type === 'leave' ? ([...ATT_LEAVE_KINDS].sort((x, y) => y.length - x.length).find(k => pk.includes(k)) || '연차') : (/휴일/.test(pk) ? '휴일근무' : /조기/.test(pk) ? '조기근무' : '연장근무');
+    const kind = type === 'trip' ? (/관외/.test(pk) ? '관외출장' : '관내출장') : type === 'leave' ? ([...ATT_LEAVE_KINDS].sort((x, y) => y.length - x.length).find(k => pk.includes(k)) || '연차') : type === 'swap' ? (/지정|휴무일/.test(pk) ? ATT_KINDS.swap[1] : ATT_KINDS.swap[0]) : (/휴일/.test(pk) ? '휴일근무' : /조기/.test(pk) ? '조기근무' : '연장근무');
     const tp = String(preset.time || '').match(/(\d{1,2}):?(\d{2})\s*[~\-–]\s*(\d{1,2}):?(\d{2})/);
     const hh = (h, m) => String(h).padStart(2, '0') + ':' + m;
     const tr = ATT_TRANSPORTS.find(t => String(preset.transport || '').includes(t.slice(0, 2))) || '';
@@ -407,7 +407,7 @@
   }
 
   async function fillAttendanceForm(spec) {
-    const url = GW.links.route(GW.routes.attendanceRequest);
+    const url = GW.links.route((spec.type === 'swap' && GW.routes.workChangeRequest) || GW.routes.attendanceRequest);
     if (!openUrl(url, {title: `근태신청: ${ATT_FORM[spec.type]}`})) return {status: 'cancelled'}; // 이동을 취소함(같은 화면이어도): 아무 칸도 건드리지 않는다
     S.pane.expanded = true; renderPane();
     toast(`${ATT_FORM[spec.type]}을 여는 중…`);
@@ -514,6 +514,7 @@
         }
         const days = (rowInputs('신청일수')[0] || {}).value || '';
         if (days) step('신청일수', true, `${days}일 (화면 계산)`, 1);
+      } else if (spec.type === 'swap' && typeof attSwapFill === 'function') { await attSwapFill({d, spec, step, btn, press, leaf, vis, rowInputs, type, setDates, infoDlgs, dismissInfo, dupOf, assertLive});
       } else {
         const radio = [...d.querySelectorAll('input[type=radio]')].filter(vis).find(r => { const lab = r.closest('label') || r.parentElement; return lab && (lab.innerText || '').trim() === spec.pay; }) || (() => { const l = leaf(d, spec.pay); return l && l.closest('label') && l.closest('label').querySelector('input[type=radio]'); })();
         if (radio) { radio.click(); await waitFor(() => radio.checked, 600, 40); } step('신청구분', !!(radio && radio.checked), spec.pay);
@@ -547,6 +548,7 @@
       Object.assign(steps[steps.length - 1], {ok: submitVerified, detail: submitVerified ? '상신정보와 결재상신 버튼을 확인했습니다' : '신청완료 결과를 확인하지 못했습니다. 중복 방지를 위해 다시 시도하지 말고 그룹웨어에서 확인하세요'});
       if (!submitVerified) throw new Error('신청 반영 여부 미확인');
       assertLive();
+      if (spec.type === 'swap' && (typeof attSwapTitle !== 'function' || !(await attSwapTitle({spec, step, rowInputs, type})))) throw new Error('제목 입력을 확인하지 못해 결재상신을 누르지 않았습니다');
       const approval = btn('결재상신');
       if (!approval || approval.disabled) throw new Error('결재상신 버튼을 찾지 못했습니다');
       // window.open의 반환 창만 추적한다. 미감지 시 성공으로 보지 않으며 재클릭하지 않는다.

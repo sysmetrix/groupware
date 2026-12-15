@@ -4,7 +4,8 @@
 
   const ATT_BINDER_KEY = 'gw_att_last_binder';
   const ATT_MULTI_KINDS = new Set(['관내출장', '관외출장', '연차', '대체휴가', '보상휴가']);
-  const attCanMultiDay = (type, kind) => type === 'trip' || (type === 'leave' && ATT_MULTI_KINDS.has(kind));
+  // 근무일대체는 '대체휴무일 지정'일 때만 두 번째 날짜(대체휴무일)를 쓴다. '대체휴가 부여'는 휴일근무일 하나와 일수다.
+  const attCanMultiDay = (type, kind) => type === 'trip' || (type === 'leave' && ATT_MULTI_KINDS.has(kind)) || (type === 'swap' && kind === '대체휴무일 지정');
 
   const attLeaveEnd = st => attCanMultiDay(st.type, st.kind) ? st.e : st.s;
   function attLoadLeavePreview(st, leave, update, retry) {
@@ -190,6 +191,7 @@
     const days = attDayCount(d1, d2);
     const datePart = d1 ? (d2 && d2 !== d1 ? `${attShortDate(d1)} ~ ${attShortDate(d2)} (${days}일)` : attShortDate(d1)) : '날짜 미선택';
     const duration = st.kind === '보상휴가' ? '' : attDurText(sHm, eHm);
+    if (st.type === 'swap') return multi ? `${st.kind} · 휴일근무 ${d1 ? attShortDate(d1) : '날짜 미선택'} → 대체휴무 ${d2 && d2 !== d1 ? attShortDate(d2) : '날짜 미선택'}` : `${st.kind} · 휴일근무 ${d1 ? attShortDate(d1) : '날짜 미선택'} · ${st.days || '1'}일`;
     const timePart = fixed ? `${ts}~${te}` : (eHm ? `${sHm}~${eHm}${duration ? ' · ' + duration : ''}` : (st.type === 'overtime' ? `${sHm} ~ 태깅 기준` : sHm));
     const kindLabel = st.type === 'overtime' ? `${st.kind}(${st.pay})` : st.kind;
     return `${kindLabel} · ${datePart} · ${timePart}`;
@@ -247,13 +249,14 @@
       + `<input type="hidden" id="att_e" value="${esc(eHm ? (d2 || d1) + 'T' + eHm : '')}">`;
 
     // 날짜 선택 줄
-    const dfS = typeof dateField === 'function' ? dateField('att_s_d', d1, '시작 날짜', {maxOf: multi ? 'att_e_d' : ''}) : '';
-    const dfE = multi && typeof dateField === 'function' ? dateField('att_e_d', d2, '종료 날짜', {minOf: 'att_s_d'}) : '';
+    const swap = st.type === 'swap';
+    const dfS = typeof dateField === 'function' ? dateField('att_s_d', d1, swap ? '휴일근무일' : '시작 날짜', {maxOf: multi && !swap ? 'att_e_d' : ''}) : '';
+    const dfE = multi && typeof dateField === 'function' ? dateField('att_e_d', d2, swap ? '대체휴무일' : '종료 날짜', swap ? {} : {minOf: 'att_s_d'}) : '';
     const dateQuickHtml = qChips.map(c => `<button type="button" class="att-qchip${d1 === c.iso && (!multi || d2 === c.iso) ? ' on' : ''}" data-att-act="quickDate" data-v="${c.iso}">${esc(c.label)}</button>`).join('')
-      + (multi ? [2, 3].map(n => `<button type="button" class="att-qchip${days === n ? ' on' : ''}" data-att-act="quickSpan" data-v="${n}">${n}일</button>`).join('') : '');
+      + (multi && !swap ? [2, 3].map(n => `<button type="button" class="att-qchip${days === n ? ' on' : ''}" data-att-act="quickSpan" data-v="${n}">${n}일</button>`).join('') : '');
 
-    const dateRow = `<div class="att-row-head"><span class="att-sec-lbl">${multi ? '기간' : '날짜'}</span><div class="att-qchips" role="group" aria-label="빠른 날짜 선택">${dateQuickHtml}</div></div>`
-      + `<div class="att-date-range${multi ? ' multi' : ''}">${dfS}${multi ? `<span class="att-range-sep" aria-hidden="true">→</span>${dfE}` : ''}${fixed ? `<span class="att-fixed-pill">${esc(ts)} ~ ${esc(te)} · 자동 고정</span>` : multi && days > 1 ? `<span class="att-badge">${days}일</span>` : ''}</div>`;
+    const dateRow = `<div class="att-row-head"><span class="att-sec-lbl">${swap ? '휴일근무일' : multi ? '기간' : '날짜'}</span><div class="att-qchips" role="group" aria-label="빠른 날짜 선택">${dateQuickHtml}</div></div>`
+      + `<div class="att-date-range${multi ? ' multi' : ''}">${dfS}${multi ? `<span class="att-range-sep" aria-hidden="true">${swap ? '→ 쉬는 날' : '→'}</span>${dfE}` : ''}${fixed ? `<span class="att-fixed-pill">${esc(ts)} ~ ${esc(te)} · 자동 고정</span>` : multi && !swap && days > 1 ? `<span class="att-badge">${days}일</span>` : ''}</div>`;
 
     if (fixed) return `<div class="att-sched">${hiddenInputs}${dateRow}</div>`;
 
