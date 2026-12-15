@@ -118,20 +118,32 @@
     S.helpOpen = force === undefined ? !S.helpOpen : force; S.paletteOpen = false; S.menuOpen = '';
     if (!S.helpOpen) { closeOverlay(); return; }
     lastOverlayFocus = root.activeElement;
-    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-label="사용법"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}` + /*@WC_TEXT@*/`</button><h2 class="u-mt-0">GW 비서 사용법</h2>
-<p><b>메뉴</b> 왼쪽 위에서부터 홈, 자주 쓰는 네 가지(할 일 · 일정·예약 · 근태·연차 · 예산 집행), 그리고 결재·메일(결재·메일·알림) · 찾기(통합검색·결재문서·사람) · 보고 순서입니다. <kbd>Alt</kbd>+<kbd>1</kbd>~<kbd>9</kbd>로 위에서부터 차례로 엽니다.</p>
-<p><b>정책 동향</b>은 왼쪽 메뉴 또는 홈의 정책 동향 카드 [전체 보기]로 엽니다. 대상·분야 18개 주제(청소년·청년·아동·보육·노인·일자리·주거 등)와 직접 입력 낱말로 국회 법률안·입법예고·청원·연구·정부 발표·지원 정책을 보고, 주제마다 알맞은 <b>현장</b> 탭(시설·기관·공공데이터)과 <b>지역·인구</b>(부천시·경기도 시·군, 대상별 나이·성별)를 봅니다. 자료 줄의 [담기]로 근거를 모아 보고서·근거 탭에서 개조식 초안을 만듭니다. 홈에서는 [다른 주제]로 나머지 주제를 고르고 [현장 →]로 바로 갑니다.</p>
-<p><b>1. 오늘 할 일</b>에는 <b>내가 처리해야 할 일</b>만 급한 순서로 나옵니다. 위 숫자(급한 일·할 일·확인 필요·끝났는지 확인)를 누르면 그것만 봅니다. 나와 직접 관련이 적은 항목은 맨 아래 <b>참고</b>에 접혀 있습니다.</p>
-<p><b>2. 결재문서 줄을 누르면</b> 위쪽 작업창에 그룹웨어 원본이 바로 열리고 목록은 아래에 남습니다. <b>문서 정보</b>에서 관련 문서와 부가 기능을 확인하고, <b>크게 보기</b>로 화면을 넓힐 수 있습니다.</p>
-<p><b>3. 메일 첨부</b>는 상세 창의 <b>받기</b>(또는 <b>모두 받기</b>)로 바로 내려받습니다.</p>
-<p><b>4. 하나씩 처리하기</b>를 누르면 처리할 일을 차례로 엽니다. 처리 후 초록 버튼을 누르면 그룹웨어에서 실제로 처리됐는지 확인합니다.</p>
-<p><b>5. 줄 오른쪽 ⋯</b>에서 내일 다시 보기, 할 일 보드에 추가, 숨기기, 나와 상관없음(같은 보낸 곳·종류 모두 빼기)을 고릅니다. 실수했으면 <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</p>
-<p><b>개인 ToDo</b>는 그룹웨어 개인 ToDo와 연동되어 다른 PC·모바일에서도 같습니다. 위쪽 <b>종류 탭</b>(보고서·계획서·구매·지급·제작·요청·제출·회의)과 <b>사업·과업</b> 단추로 걸러 보고, 종류를 고른 채 쓰면 제목이 '종류(사업명) 세부'로 만들어집니다. 끝에 '금요일'처럼 쓰면 기한이 되고, 반복·체크리스트·문서·예산 연결은 줄을 눌러 고칩니다.</p>
-<p><b>6. 돌아가기</b> 왼쪽 위 <b>GW 비서</b>는 첫 화면, 오른쪽 위 <b>그룹웨어</b> 단추는 원래 그룹웨어입니다. 다시 열 때는 화면 오른쪽 아래 <b>GW 비서</b> 버튼이나 <kbd>Alt</kbd>+<kbd>&#96;</kbd>(숫자 1 왼쪽 키).</p>
-<h3>용어</h3><p><span class="term">배부</span> 외부 공문을 담당 부서로 나누는 일 · <span class="term">부서 접수</span> 부서 문서를 담당자가 받는 일 · <span class="term">열람</span> 참고용 문서 · <span class="term">발송 대기</span> 결재 후 내보낼 문서 · <span class="term">근무일대체</span> 휴일 근무 대신 다른 날 쉬는 것</p>
-<h3>안전</h3><p>목록과 검색 자체는 열람 기록을 남기지 않습니다. 결재문서를 열면 열람 기록이 남을 수 있습니다. 작업창의 원래 화면 버튼은 실제로 처리되니 확인 후 누르세요.</p>
-<h3>단축키</h3><p><kbd>1</kbd>~<kbd>9</kbd> 메뉴 · <kbd>H</kbd> 홈 · <kbd>J</kbd>/<kbd>K</kbd> 이동 · <kbd>Enter</kbd> 내용 보기 · <kbd>E</kbd> 확인함 · <kbd>X</kbd> 숨기기 · <kbd>S</kbd> 미루기 · <kbd>T</kbd> 할 일 · <kbd>F</kbd> 연속 처리 · <kbd>R</kbd> 새로고침 · <kbd>/</kbd> 검색 · <kbd>Shift</kbd>+<kbd>D</kbd> 다크/라이트 · <kbd>Ctrl</kbd>+<kbd>K</kbd> 명령 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기 · <kbd>Alt</kbd>+<kbd>&#96;</kbd> 열기·닫기 (한글 입력 상태에서도 동작)</p>
-<p><button class="btn primary" data-act="closeHelp">닫기</button> <span class="muted">Esc로도 닫힙니다</span></p></div></div>`;
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg help-dlg" data-stop="1" role="dialog" aria-label="사용법"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 class="u-mt-0">GW 비서 사용법</h2>
+<p class="help-lead">필요한 일을 고르고, 자료를 확인한 뒤 처리하세요.</p>
+<section class="help-section" aria-labelledby="help-start"><h3 id="help-start">빠르게 시작</h3><div class="help-cards">
+<div class="help-card"><span class="help-num">1</span><div><b>메뉴 열기</b><p>Alt+1–9로 메뉴를 열거나 왼쪽에서 선택</p></div></div>
+<div class="help-card"><span class="help-num">2</span><div><b>내용 찾기</b><p>위 검색창 또는 왼쪽 ‘찾기’에서 검색</p></div></div>
+<div class="help-card"><span class="help-num">3</span><div><b>원본 확인</b><p>문서·메일을 열고 그룹웨어 원문과 첨부 확인</p></div></div>
+<div class="help-card"><span class="help-num">4</span><div><b>안전하게 처리</b><p>미루기·숨기기·내 할 일 지정은 줄 오른쪽 메뉴</p></div></div>
+</div></section>
+<section class="help-section" aria-labelledby="help-special"><h3 id="help-special">자주 쓰는 화면</h3><div class="help-cards help-cards-3">
+<div class="help-card"><span class="help-icon">오늘</span><div><b>할 일</b><p>급한 순서로 확인하고, 처리 후 완료 여부를 확인</p></div></div>
+<div class="help-card"><span class="help-icon">정책</span><div><b>정책 동향</b><p>주제·자료를 고르고 ‘담기’로 근거 모으기</p></div></div>
+<div class="help-card"><span class="help-icon">개인</span><div><b>개인 ToDo</b><p>종류와 사업을 골라 추가, 반복·기한은 줄을 눌러 편집</p></div></div>
+</div></section>
+<section class="help-section" aria-labelledby="help-keys"><h3 id="help-keys">단축키</h3><div class="help-keygrid">
+<div class="help-key"><kbd>Alt</kbd><kbd>1–9</kbd><span>왼쪽 메뉴 열기</span></div><div class="help-key"><kbd>Alt</kbd><kbd>H</kbd><span>홈으로</span></div>
+<div class="help-key"><kbd>J</kbd><kbd>K</kbd><span>목록에서 이동</span></div><div class="help-key"><kbd>Enter</kbd><span>선택한 내용 열기</span></div>
+<div class="help-key"><kbd>E</kbd><span>확인함 표시</span></div><div class="help-key"><kbd>X</kbd><span>목록에서 숨기기</span></div>
+<div class="help-key"><kbd>S</kbd><span>내일 다시 보기</span></div><div class="help-key"><kbd>T</kbd><span>내 할 일로 추가</span></div>
+<div class="help-key"><kbd>F</kbd><span>연속 처리</span></div><div class="help-key"><kbd>R</kbd><span>새로고침</span></div>
+<div class="help-key"><kbd>Shift</kbd><kbd>/</kbd><span>도움말 열기</span></div>
+<div class="help-key"><kbd>/</kbd><span>검색</span></div><div class="help-key"><kbd>Ctrl</kbd><kbd>K</kbd><span>명령 찾기</span></div>
+<div class="help-key"><kbd>Shift</kbd><kbd>D</kbd><span>화면 밝기 전환</span></div><div class="help-key"><kbd>Ctrl</kbd><kbd>Z</kbd><span>마지막 동작 되돌리기</span></div>
+<div class="help-key"><kbd>Alt</kbd><kbd>&#96;</kbd><span>GW 비서 열기·닫기</span></div>
+</div><p class="help-note">한글 입력 중에도 열기·닫기 단축키가 동작합니다. 목록에서 문서를 열면 열람 기록이 남을 수 있습니다.</p></section>
+<p class="help-actions"><button class="btn primary" data-act="closeHelp">닫기</button><span class="muted">Esc로도 닫힙니다</span></p></div></div>`;
+
   }
   async function openMenu(which, anchor) {
     if (S.menuOpen === which) { closeOverlay(); return; }
@@ -208,7 +220,7 @@
         <div class="acct-sec"><div class="acct-sl">화면 모드</div>${seg('theme', '화면 모드', S.settings.theme === 'dark' ? 'dark' : 'light', [['light', '밝게', 'sun'], ['dark', '어둡게', 'moon']])}</div>
         <div class="acct-sec"><div class="acct-sl">글자 크기 <span class="acct-sv" data-acct-fs>${fsName[S.settings.fontSize] || '보통'}</span></div>${seg('fs', '글자 크기', S.settings.fontSize || 'm', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '아주 크게']])}</div>
         <div class="acct-conn">${chip(gcalOn, 'gsync', '구글 캘린더')}${chip(aiOn, 'ai', 'AI')}</div>
-        <div class="acct-list">${li('view', 'settings', 'gear', '설정')}${typeof extConnSection === 'function' && extConnSection() ? li('acctGo', 'conn', 'ext', '외부 연결(API·MCP)') : ''}${li('openHistory', '', 'clock', '자동화 작업 내역', histN ? '오늘 ' + histN + '건' : '')}${li('help', '', 'help', '사용법·단축키')}${li('openChangelog', '', 'doc', '업데이트 내역', 'v' + esc(VERSION))}</div>
+        <div class="acct-list">${li('view', 'settings', 'gear', '설정')}${li('openHistory', '', 'clock', '자동화 작업 내역', histN ? '오늘 ' + histN + '건' : '')}${li('help', '', 'help', '사용법·단축키')}${li('openChangelog', '', 'doc', '업데이트 내역', 'v' + esc(VERSION))}</div>
         <div class="acct-foot"><span>Esc 닫기 · ↑↓ 이동</span>${syncTxt ? `<span>동기화 ${esc(syncTxt)}</span>` : ''}</div>
       </div>`;
       $('#acct')?.setAttribute('aria-expanded', 'true');

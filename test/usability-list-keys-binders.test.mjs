@@ -47,7 +47,7 @@ test('방향키는 줄에 초점이 있을 때만 가로채고, 그 밖의 키·
 test('J/K 연결: 할 일 밖의 화면에서만 호출하고 도움말에 적혀 있다', () => {
   const keys = read('wc/core/timers-keys.js');
   assert.ok(keys.includes("if (S.view !== 'today') { listNav(c, e); return; }"));
-  assert.ok(read('wc/core/overlays.js').includes('<kbd>J</kbd>/<kbd>K</kbd> 이동'));
+  assert.ok(read('wc/core/overlays.js').includes('<kbd>J</kbd><kbd>K</kbd><span>목록에서 이동'));
 });
 
 test('기록물철 설정: 옮기기 왕복·잘못된 값 거부, 화면 조각이 같은 목록을 쓴다', () => {

@@ -3398,3 +3398,22 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .xc-mapbox.has-hl .xc-edge{opacity:.18}
 .wc .xc-mapbox.has-hl .xc-edge.hl{opacity:1;stroke:var(--accent);stroke-width:2.4}
 @media(prefers-reduced-motion:reduce){.wc .xc-tab{transition:none}.wc .xc-tab:active{transform:none}.wc .xc-node,.wc .xc-edge,.wc .xc-scr{transition:none}}
+
+/* v1.181.0: compact visual help and shortcut guide */
+.wc .help-dlg{width:min(820px,94vw)}
+.wc .help-lead{margin:0 0 18px;padding:10px 13px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text);font-weight:650}
+.wc .help-section{margin:18px 0 0}.wc .help-section h3{margin:0 0 9px;font-size:14px;color:var(--fg)}
+.wc .help-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.wc .help-cards-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wc .help-card{display:flex;align-items:flex-start;gap:10px;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.wc .help-card b{display:block;font-size:13px;line-height:1.4}.wc .help-card p{margin:3px 0 0;color:var(--muted);font-size:12px;line-height:1.45}
+.wc .help-num,.wc .help-icon{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px;background:var(--accent-soft);color:var(--accent-text);font-size:12px;font-weight:800}
+.wc .help-num{border-radius:50%}.wc .help-icon{width:34px;font-size:12px}
+.wc .help-keygrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.wc .help-key{display:flex;align-items:center;gap:5px;min-width:0;min-height:38px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.wc .help-key kbd{flex:none;min-width:24px;text-align:center;padding:3px 6px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:8px;background:var(--card);color:var(--fg);font-size:12px;font-weight:700}
+.wc .help-key span{min-width:0;margin-left:auto;color:var(--fg-secondary);font-size:12px;line-height:1.3;text-align:right}
+.wc .help-note{margin:10px 0 0!important;color:var(--muted)!important;font-size:12px;line-height:1.5!important}
+.wc .help-actions{display:flex;align-items:center;gap:10px;margin:16px 0 0!important}
+@media(max-width:640px){.wc .help-dlg{padding:16px}.wc .help-cards,.wc .help-cards-3{grid-template-columns:1fr}.wc .help-keygrid{grid-template-columns:repeat(2,minmax(0,1fr))}.wc .help-key{gap:4px;padding:5px 6px}.wc .help-key span{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.wc .help-card{transition:none}}

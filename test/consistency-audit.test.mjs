@@ -59,7 +59,8 @@ test('설정에 확장 기능 상태가 보이고, 도움말·명령 팔레트�
   assert.match(src('settings/report-settings.js'), /data-bwyfgw-news/);
   const ov = src('core/overlays.js');
   assert.match(ov, /노인 세대 교육 진로 일자리 창업/);
-  assert.match(ov, /<b>정책 동향<\/b>은 왼쪽 메뉴/);
+  assert.match(ov, /<b>정책 동향<\/b>/);
+  assert.match(ov, /주제·자료를 고르고 ‘담기’로 근거 모으기/);
 });
 
 test('결재 목록: 보낸 곳·문서번호가 비어도 빈칸이 아니다', () => {
