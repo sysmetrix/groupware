@@ -88,8 +88,7 @@
 ${ready && ok.length && !T.planned ? '<p class="muted">남은 집행 계획을 넣으면 연말 예상이 여기에 보입니다.</p>' : `<p><b>연말 계획 반영 예상</b> · ${ready && ok.length ? `${won(T.forecast)}원 (${pct(frate)}) · 남은 계획 ${won(T.planned)}원 · 계획 없는 잔액 ${won(left)}원` : '예상에 필요한 자료 미확인'}</p>`}
 ${bmBar(rate, ready && T.budget ? T.planned / T.budget * 100 : 0, el)}
 <p class="muted">예실대비 세목 누계 · 사업별 자료 조회 기준은 아래 표에 표시합니다. ${bpPlanPurpose}${bpPlansPartial() ? ' 계획 자료가 이전 저장본이거나 일부만 확인되었습니다.' : ''}${ok.length < rows.length ? ` (${rows.length - ok.length}개 사업은 확인된 예산이 없어 합계에서 제외)` : ''}</p></section>
-<div class="bm-scroll"><table class="bm-tbl bm-mine-tbl"><tr><th scope="col">사업</th><th scope="col" class="num">예산</th><th scope="col" class="num">실집행</th><th scope="col">집행률</th><th scope="col" class="num">남은 계획</th><th scope="col" class="num">계획 반영 예상</th><th scope="col" class="num">계획 없는 잔액</th><th scope="col"></th></tr>${rows.map(tr).join('')}${ok.length > 1 ? `<tr class="sum"><td>합계</td><td class="num">${won(T.budget)}</td><td class="num">${won(T.executed)}</td><td class="bm-rate">${bmBar(rate, ready && T.budget ? T.planned / T.budget * 100 : 0, el)}<span>${pct(rate)}</span></td><td class="num">${ready ? won(T.planned) : '미확인'}</td><td class="num">${ready ? pct(frate) : '미확인'}</td><td class="num">${ready ? won(left) : '미확인'}</td><td></td></tr>` : ''}</table></div>
-<p class="muted td-hint">사업 이름을 누르면 사업 상세, [계획]은 그 사업의 집행 계획·예상으로 갑니다. 내 사업은 재단 전체 탭이나 사업 상세의 별로 더하고 뺍니다.</p>`;
+<div class="bm-scroll"><table class="bm-tbl bm-mine-tbl"><tr><th scope="col">사업</th><th scope="col" class="num">예산</th><th scope="col" class="num">실집행</th><th scope="col">집행률</th><th scope="col" class="num">남은 계획</th><th scope="col" class="num">계획 반영 예상</th><th scope="col" class="num">계획 없는 잔액</th><th scope="col"></th></tr>${rows.map(tr).join('')}${ok.length > 1 ? `<tr class="sum"><td>합계</td><td class="num">${won(T.budget)}</td><td class="num">${won(T.executed)}</td><td class="bm-rate">${bmBar(rate, ready && T.budget ? T.planned / T.budget * 100 : 0, el)}<span>${pct(rate)}</span></td><td class="num">${ready ? won(T.planned) : '미확인'}</td><td class="num">${ready ? pct(frate) : '미확인'}</td><td class="num">${ready ? won(left) : '미확인'}</td><td></td></tr>` : ''}</table></div>`;
   }
 
   // ---------- 재단 전체 ----------
@@ -124,7 +123,7 @@ ${bmBar(rate, ready && T.budget ? T.planned / T.budget * 100 : 0, el)}
 <div id="bmProjects">${sorted.filter(x => !x.income && !x.empty).map(proj).join('')}</div>
 ${incomes.length ? `<p class="muted bm-note">세입(수입) 사업 ${incomes.map(x => esc(x.p.name || x.p.project) + ' 수입 ' + won(x.executed) + '원').join(', ')}은 지출 집행이 아니라서 위 합계에서 뺐습니다.</p>` : ''}${empties.length ? `<p class="muted bm-note">올해 예산 자료가 없는 사업 ${empties.length}개: ${empties.map(x => esc(x.p.name || x.p.project)).join(', ')}</p>` : ''}
 <p class="muted" id="bmNoHit" hidden>찾는 사업이 없습니다. 세목 이름이면 오른쪽 '과목 검색'을 써 보세요.</p>
-<p class="muted td-hint">사업을 눌러 펼치고, 단위사업의 별로 내 사업에 더합니다. 인건비 등 모든 관을 합친 금액입니다.</p>`;
+<p class="muted td-hint">인건비 등 모든 관을 합친 금액입니다.</p>`;
   }
   // 찾기: 다시 그리지 않고 줄만 숨긴다(입력 중 글자가 끊기지 않게)
   function bmFilterRows(q) {
