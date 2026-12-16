@@ -34,7 +34,9 @@
     const acnt = a => a === 'all' ? curList.length : curList.filter(x => x.area === a).length;
     const gaps = groupwareTaskGaps();
     const pt = src === 'all' ? todayPersonal() : null;
-    const sub = `${gaps ? '확인된 ' : ''}그룹웨어 처리·확인 ${mine.length}건${urgent ? ` · <b class="u-c-var-hi">급한 일 ${urgent}건</b>` : ''}${pt ? `<span id="todayPersonalCount">${esc(todayPersonalLabel(pt))}</span>` : ' · 개인 ToDo 제외'}`;
+    // v1.189: 왼쪽 메뉴 숫자(그룹웨어 처리·확인 + 오늘까지인 개인 할 일)가 제목 숫자와 달라 보이던 것을 풀어 쓴다.
+    const navSum = gw => { const td = typeof todoNavDue === 'function' ? todoNavDue() : []; return td.length ? `<span class="muted"> · 메뉴 숫자 ${gw + td.length}건 = 그룹웨어 ${gw} + 오늘까지 개인 ${td.length}</span>` : ''; };
+    const sub = `${gaps ? '확인된 ' : ''}그룹웨어 처리·확인 ${mine.length}건${urgent ? ` · <b class="u-c-var-hi">급한 일 ${urgent}건</b>` : ''}${pt ? `<span id="todayPersonalCount">${esc(todayPersonalLabel(pt))}</span>` : ' · 개인 ToDo 제외'}${navSum(mine.length)}`;
 
     return `${pgh('할 일', sub, typeof todoGwOk === 'function' && todoGwOk() ? `${typeof getPendingPlansList === 'function' ? `<button class="btn" data-act="tdReportOpen" title="내 계획서 중 결과보고가 없는 것을 찾아 보고서 할 일로 만듭니다">${ic('doc')}결과보고 할 일 찾기</button>` : ''}<button class="btn" data-act="tdNew">${ic('plus')}자세히 추가</button>` : '')}
 ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를 읽지 못해 확인된 항목만 표시합니다.</p>' : ''}
