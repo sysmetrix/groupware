@@ -1728,6 +1728,9 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .td-actions .td-complete{background:var(--accent-soft);color:var(--accent-text)}
 .wc .td-actions .td-complete:hover{border-color:var(--accent)}
 .wc .td-actions .td-fixed{color:var(--muted);font-size:13px}
+.wc .td-row.td-task .td-complete,.wc .td-row.td-task .td-later{opacity:0;transition:opacity var(--t1)}
+.wc .td-row.td-task:hover .td-complete,.wc .td-row.td-task:hover .td-later,.wc .td-row.td-task:focus-within .td-complete,.wc .td-row.td-task:focus-within .td-later,.wc .td-row.td-task.sel .td-complete,.wc .td-row.td-task.sel .td-later{opacity:1}
+@media(hover:none){.wc .td-row.td-task .td-complete,.wc .td-row.td-task .td-later{opacity:1}}
 .wc #qlist .row.lean .qa{opacity:1;transition:none}
 @container (max-width:640px){
   .wc .td-row.td-task{flex-wrap:wrap;gap:4px 8px}
@@ -2685,7 +2688,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc [data-k="요청"]{--kc:color-mix(in srgb,var(--ok) 55%,var(--accent))}
 .wc [data-k="제출"]{--kc:color-mix(in srgb,var(--accent) 35%,var(--muted))}
 .wc [data-k="회의"]{--kc:color-mix(in srgb,var(--md) 55%,var(--ok))}
-.wc .td-kind{display:inline-block;margin-right:7px;padding:2px 7px;border-radius:8px;font-size:12px;font-weight:700;line-height:1.25;vertical-align:1px;color:color-mix(in srgb,var(--kc,var(--accent)) 78%,var(--fg));background:color-mix(in srgb,var(--kc,var(--accent)) 14%,transparent)}
+.wc .td-kind{display:inline-block;margin-right:8px;padding:0;font-size:13px;font-weight:600;line-height:1.25;vertical-align:baseline;color:var(--muted);background:none}
 .wc .td-biz{font-weight:700;letter-spacing:-.02em}
 .wc .td-det{margin-left:7px;color:var(--muted);font-weight:500}
 .wc .td-row.done .td-kind{opacity:.6}
