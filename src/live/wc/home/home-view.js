@@ -285,7 +285,7 @@
     const [sk, si] = String(sel || '').split('.');
     let pick = '', band = null;
     const resBtn = (a, z) => canRes ? `<button type="button" class="hm-link" data-act="homeRailRes" data-v="${esc(d8)}" data-s="${esc(a)}" data-e="${esc(z)}">이 시간 자원 예약</button>` : '';
-    const calBtn = label => `<button type="button" class="hm-link" data-act="homeRailCal" data-v="${esc(d8)}">${esc(label)}</button>`;
+    const calBtn = () => ''; // v1.188: 달력에서 보기 버튼 삭제(사용자 요청)
     const pickBox = (kind, title, sub, acts) => `<div class="dr-pick" role="status"><div class="dr-pick-b"><span class="dr-pick-k">${esc(kind)}</span><b>${esc(title)}</b>${sub ? `<span class="dr-pick-s">${esc(sub)}</span>` : ''}</div><div class="dr-pick-a">${acts}<button type="button" class="dr-pick-x" data-act="homeRailSel" data-v="" aria-label="자세히 닫기">닫기</button></div></div>`;
     if (sk === 'g' && gaps[+si]) {
       const g = gaps[+si], a = homeHmMin(g.from), z = Math.min(homeHmMin(g.to), a + 60);
@@ -324,7 +324,7 @@
       if (v.teamUnknown) notes.push('<span>부서 자리 비움은 아직 확인하지 못했습니다</span>');
       notes.push('<span>자원 예약은 오늘만 보여 드립니다</span>');
     }
-    if (people.length > 4) notes.push(`<button type="button" class="hm-link" data-act="homeRailPeople" aria-expanded="${!!homeRailSt.allPeople}">${homeRailSt.allPeople ? '4명만 보기' : `외 ${people.length - shown.length}명 모두 보기`}</button><button type="button" class="hm-link" data-act="homeRailCal" data-v="${esc(d8)}">달력에서 보기</button>`);
+    if (people.length > 4) notes.push(`<button type="button" class="hm-link hm-btn" data-act="homeRailPeople" aria-expanded="${!!homeRailSt.allPeople}">${homeRailSt.allPeople ? '4명만 보기' : `외 ${people.length - 4}명 모두 보기`}</button>`);
     if (r.outside) notes.push(`<span>이 시간대 밖 일정 ${r.outside}건</span>`);
     const free = gaps.length ? `<div class="dr-free"><span class="dr-free-k">${today ? '남은 빈 시간' : '빈 시간'}</span>${gaps.slice(0, 3).map((g, i) => `<button type="button" class="dr-fc${sel === 'g.' + i ? ' on' : ''}" data-act="homeRailSel" data-v="g.${i}" aria-pressed="${sel === 'g.' + i}">${esc(g.from)}~${esc(g.to)}</button>`).join('')}${gaps.length > 3 ? `<span class="dr-free-m">외 ${gaps.length - 3}곳</span>` : ''}</div>` : restDay || (today && nowMin >= wh.endMin) ? '' : `<div class="dr-free"><span class="dr-free-k">빈 시간</span><span class="dr-free-m">${schedKnown ? '근무 시간 안에 30분 넘게 빈 곳이 없습니다' : '일정을 확인하지 못해 빈 시간을 계산하지 않았습니다'}</span></div>`;
     const tl = !today && typeof R.homeTimelineCompact === 'function' ? R.homeTimelineCompact(v.timeline, 30) : null;
@@ -391,12 +391,6 @@
     const t0 = Date.parse(R.kstNow(new Date()).date + 'T00:00:00Z'), t1 = Date.parse(iso + 'T00:00:00Z');
     if (Number.isFinite(t1)) homeRailGo(Math.round((t1 - t0) / 86400000));
   }
-  HOME_ACTS.homeRailCal = (el, v) => {
-    if (typeof calendarResetOffset === 'function') calendarResetOffset();
-    const t8 = R.kstNow(new Date()).date.replace(/-/g, '');
-    if (/^\d{8}$/.test(String(v || '')) && String(v).slice(0, 6) === t8.slice(0, 6) && typeof calendarSetDay === 'function') calendarSetDay(String(v));
-    go('calendar');
-  };
   HOME_ACTS.homeRailRes = (el, v) => {
     const d8 = String(v || ''), s = el && el.dataset ? el.dataset.s : '', e = el && el.dataset ? el.dataset.e : '';
     if (!/^\d{8}$/.test(d8)) return;
@@ -451,7 +445,7 @@
     const btn = (attrs, label) => `<button class="ch-btn ch-btn-ghost hm3-act" ${attrs}>${label}</button>`;
     return `<section class="hm3-core" aria-label="오늘 현황"><h2 class="hm-card-k hm3-h">오늘 현황</h2><ul class="hm3-list">
       ${row('todo', '할 일', todoTxt, d.urgent ? 'urgent' : d.taskGaps ? 'warn' : 'info', btn('data-act="homeOpenToday"', '할 일 열기'))}
-      ${row('schedule', '일정·예약', schedTxt, d.scheduleUnknown || teamGap ? 'warn' : 'info', typeof allowed === 'function' && allowed('resource') ? btn('data-act="homeTile" data-v="reserve"', '예약하기') : btn('data-act="homeTile" data-v="schedule"', '달력 열기'))}
+      ${row('schedule', '일정·예약', schedTxt, d.scheduleUnknown || teamGap ? 'warn' : 'info', typeof allowed === 'function' && allowed('resource') ? btn('data-act="homeTile" data-v="reserve"', '예약하기') : '')}
       ${row('leave', '근태', att.text, att.tone, btn('data-act="homeTile" data-v="leave"', '근태 열기'))}
       ${bud && !hmOff('budget') ? row('budget', '예산 집행', bud.text, bud.tone, btn('data-act="openPay"', '지출결의 준비')) : ''}
     </ul></section>`;
@@ -486,7 +480,7 @@
     // v1.82: 하루 띠(일정 그래프)는 일정이 0건이어도 그린다. 다른 날을 보는 중이면 그날 목록은 띠 안에서 보이고, 아래 오늘 목록·안내는 감춘다.
     // 부서 사람이 띠의 줄로 보이면 '자리 비움' 글 줄은 겹치므로 뺀다.
     const railOff = homeRailOff(), laneAway = d.away.some(x => x && !x.mine);
-    const tlHtml = `<section class="hm-card hm-today" aria-label="${railOff ? '다른 날 일정' : '오늘 일정'}"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">${railOff ? '그룹웨어 일정' : '오늘 그룹웨어 일정'}</h3><button class="hm-link" data-act="homeTile" data-v="schedule">달력 열기</button></div><div id="hmRailBox">${homeRailHtml(d, dayInfo)}</div>${railOff ? '' : `${holiday ? `<div class="hm-empty">그룹웨어 휴일 정보: ${esc(holiday)} (근무 여부는 별도 확인)</div>` : ''}${tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(rowHtml).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건 · <button class="hm-link" data-act="homeTile" data-v="schedule">일정 달력에서 보기</button></div>` : ''}` : d.scheduleUnknown || d.teamLoading || d.teamError || d.teamUnknown ? '<div class="hm-empty">일정 일부가 미확인입니다. 확인 후 다시 안내합니다.</div>' : `<div class="hm-empty">${(d.away && d.away.length) || (d.overtime && d.overtime.length) ? '조회된 그룹웨어 일정은 없고, 띠의 부재·근무는 직원 근태 기준입니다. 구글 일정은 별도로 확인하세요.' : '조회된 그룹웨어 일정이 없습니다. 구글 일정은 별도로 확인하세요.'}</div>`}${awayLine && !laneAway ? `<div class="hm-away"><span class="hm-away-k">자리 비움</span> ${esc(awayLine)}</div>` : ''}${d.teamError ? '<div class="hm-empty">직원 근태를 조회하지 못해 자리 비움 현황을 확인할 수 없습니다.</div>' : d.teamLoading ? '<div class="hm-empty">직원 근태를 확인하는 중입니다.</div>' : d.teamUnknown ? '<div class="hm-empty">직원 근태 조회 여부를 확인할 수 없습니다.</div>' : ''}${gaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}`}</section>`;
+    const tlHtml = `<section class="hm-card hm-today" aria-label="${railOff ? '다른 날 일정' : '오늘 일정'}"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">${railOff ? '그룹웨어 일정' : '오늘 그룹웨어 일정'}</h3></div><div id="hmRailBox">${homeRailHtml(d, dayInfo)}</div>${railOff ? '' : `${holiday ? `<div class="hm-empty">그룹웨어 휴일 정보: ${esc(holiday)} (근무 여부는 별도 확인)</div>` : ''}${tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(rowHtml).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건 · <button class="hm-link" data-act="homeTile" data-v="schedule">일정 달력에서 보기</button></div>` : ''}` : d.scheduleUnknown || d.teamLoading || d.teamError || d.teamUnknown ? '<div class="hm-empty">일정 일부가 미확인입니다. 확인 후 다시 안내합니다.</div>' : `<div class="hm-empty">${(d.away && d.away.length) || (d.overtime && d.overtime.length) ? '조회된 그룹웨어 일정은 없고, 띠의 부재·근무는 직원 근태 기준입니다. 구글 일정은 별도로 확인하세요.' : '조회된 그룹웨어 일정이 없습니다. 구글 일정은 별도로 확인하세요.'}</div>`}${awayLine && !laneAway ? `<div class="hm-away"><span class="hm-away-k">자리 비움</span> ${esc(awayLine)}</div>` : ''}${d.teamError ? '<div class="hm-empty">직원 근태를 조회하지 못해 자리 비움 현황을 확인할 수 없습니다.</div>' : d.teamLoading ? '<div class="hm-empty">직원 근태를 확인하는 중입니다.</div>' : d.teamUnknown ? '<div class="hm-empty">직원 근태 조회 여부를 확인할 수 없습니다.</div>' : ''}${gaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}`}</section>`;
     const resources = R.homeTimelineCompact(d.resources, 5);
     function homeResSection() { return hmOff('resources') || (!resources.rows.length && !resourceGaps.length) ? '' : resourceHtml; }
     const resourceHtml = `<section class="hm-card hm-today hm-res" aria-label="오늘 자원 예약"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">오늘 자원 예약 (직원 전체)</h3></div>${resources.rows.length ? `<ul class="hm-tl">${resources.rows.map(r => `<li class="hm-tl-car"><span class="hm-tl-t">${esc(r.from)}${r.to ? '~' + esc(r.to) : ''}</span><span class="hm-tl-l">${esc(r.label)}</span></li>`).join('')}</ul>${resources.more ? `<div class="hm-more">외 ${resources.more}건</div>` : ''}` : resourceGaps.length ? '' : '<div class="hm-empty">조회된 자원 예약이 없습니다.</div>'}${resourceGaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}</section>`;

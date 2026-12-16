@@ -100,11 +100,11 @@ test('홈 예산 카드: 담당사업이 없으면 안내와 열기 버튼, 있�
   assert.deepEqual(c.calls, [['go', 'budget'], ['bOpen', 'A', 'a1']]); assert.equal(c.S.budget.mode, 'detail');
 });
 
-test('홈 연차 카드: 고리·범례·월 막대, 자료가 없으면 확인 불가를 알린다', () => {
+test('홈 연차 카드: 고리·범례, 자료가 없으면 확인 불가를 알린다', () => {
   const c = ctx();
   const lv = {year: '2026', granted: 19, used: 11, remaining: 8, balances: {basic: 6.5, reward: 1, change: 1}, breakdown: {inApproval: 0.5}, history: [{start: '20261209', days: 1, approved: true, kind: '연차'}]};
   const html = c.leave({loaded: true, leaveInfo: lv});
-  assert.match(html, /class="hmx-arc" data-k="basic"/); assert.match(html, /남은 연차/); assert.match(html, /다음 휴가 <b>12\/9\(수\)/); assert.match(html, /data-act="quickAtt" data-t="leave"/);
+  assert.match(html, /class="hmx-arc" data-k="basic"/); assert.match(html, /남은 연차/); assert.match(html, /다음 휴가 <b>12\/9\(수\)/); assert.doesNotMatch(html, /data-act="quickAtt"/, 'v1.188: 홈 연차 카드의 휴가 신청 준비 버튼은 없앴다'); assert.doesNotMatch(html, /월별 사용 보기/, 'v1.188: 월별 사용은 근태·연차 화면으로 옮겼다');
   assert.match(c.leave({loaded: true, leaveInfo: null}), /연차 현황을 확인할 수 없습니다/);
 assert.match(c.leave({loaded: true, leaveInfo: null, dataWhy: 'expired'}), /로그인이 끝나 연차 현황을 확인할 수 없습니다. 다시 로그인한/);
 assert.match(c.leave({loaded: true, leaveInfo: null, dataWhy: 'error'}), /자료를 받지 못해 연차 현황을 확인할 수 없습니다/);

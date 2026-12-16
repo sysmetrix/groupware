@@ -179,7 +179,7 @@
     t.setAttribute('role', err ? 'alert' : 'status');
     t.innerHTML = `<span>${esc(msg)}</span>${withUndo ? '<button data-act="toastUndo">되돌리기</button>' : err ? '<button data-act="toastClose" aria-label="알림 닫기">닫기</button>' : ''}`;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.remove(), withUndo ? 6000 : err ? 10000 : 3800);
+    toastTimer = setTimeout(() => t.remove(), withUndo ? 9000 : err ? 12000 : 6000);
   }
   const toastUndo = msg => toast(msg, true);
 

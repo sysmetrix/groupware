@@ -10,7 +10,7 @@
   function outlookState() {
     if (!S.outlook) {
       const c = store.get('outlookCache', {}) || {};
-      S.outlook = {wx: c.wx || null, wxBusy: false, wxErr: '', wxTab: 'days', loc: R.outlookLocClean(store.get('outlookLoc', null)) || {...R.OUTLOOK_DEFAULT_LOC}, locBusy: false, locNote: '', news: c.news || {}, newsBusy: false, newsErr: '', scope: 'nation', newsOpen: false, kicked: 0};
+      S.outlook = {newsOpen: true, wx: c.wx || null, wxBusy: false, wxErr: '', wxTab: 'days', loc: R.outlookLocClean(store.get('outlookLoc', null)) || {...R.OUTLOOK_DEFAULT_LOC}, locBusy: false, locNote: '', news: c.news || {}, newsBusy: false, newsErr: '', scope: 'nation', kicked: 0}; // v1.188: 관련 뉴스는 기본 10건(newsOpen: true)
     }
     return S.outlook;
   }
@@ -139,7 +139,7 @@
     const hourly = `<ul class="wx-hours" aria-label="시간별 예보">${hrs.map((h, i) => { return `<li><span class="wx-h">${i === 0 ? '지금' : h.hh + '시'}</span>${olIcon(R.outlookWx(h.code, h.day).kind)}<b class="wx-t">${esc(olDeg(h.temp))}</b><span class="wx-bar" style="--p:${h.pop || 0}%" aria-hidden="true"><i></i></span><span class="wx-pop ${h.pop >= 50 ? 'hi' : ''}">${h.pop === null ? '–' : h.pop + '%'}</span></li>`; }).join('')}</ul>`;
     const daily = `<ul class="wx-days" aria-label="3일 예보">${w.days.map((d, i) => { const dw = R.outlookWx(d.code, true); return `<li><span class="wx-dn">${i === 0 ? '오늘' : i === 1 ? '내일' : esc(olDow(d.date) + '요일')}</span>${olIcon(dw.kind)}<span class="wx-dl">${esc(dw.label)}</span><span class="wx-pop ${d.pop >= 50 ? 'hi' : ''}">${d.pop === null ? '–' : d.pop + '%'}</span><b>${esc(olDeg(d.min))} <em>/</em> ${esc(olDeg(d.max))}</b></li>`; }).join('')}</ul>`;
     const note = o.locNote ? `<p class="wx-note" role="status">${esc(o.locNote)}</p>` : !gps ? `<p class="wx-note">현재 위치를 허용하면 지금 계신 곳의 날씨를 보여 드립니다. <button class="hm-link" data-act="wxLocate">현재 위치로 보기</button></p>` : '';
-    return `<section class="hm-card hm-wx" aria-label="날씨">${head}${place}${hero}${air ? `<div class="wx-air">${air}</div>` : ''}${tip ? `<p class="wx-tip">${esc(tip)}</p>` : ''}${facts}<button type="button" class="hm-link wx-fc-t" data-act="wxFc" aria-expanded="${fcOpen}">${fcOpen ? '예보 접기' : '3일·시간별 예보 보기'}</button>${fcOpen ? `<div class="wx-sub">${seg}</div>${tab === 'hours' ? hourly : daily}` : ''}${note}<p class="wx-src-line muted">자료: Open-Meteo(예보·공기질)</p></section>`;
+    return `<section class="hm-card hm-wx" aria-label="날씨">${head}${place}${hero}${air ? `<div class="wx-air">${air}</div>` : ''}${tip ? `<p class="wx-tip">${esc(tip)}</p>` : ''}${facts}<button type="button" class="hm-link hm-btn wx-fc-t" data-act="wxFc" aria-expanded="${fcOpen}">${fcOpen ? '예보 접기' : '3일·시간별 예보 보기'}</button>${fcOpen ? `<div class="wx-sub">${seg}</div>${tab === 'hours' ? hourly : daily}` : ''}${note}<p class="wx-src-line muted">자료: Open-Meteo(예보·공기질)</p></section>`;
   }
   HOME_ACTS.wxLocate = () => { weatherLocate(false); };
   HOME_ACTS.wxRefresh = () => { weatherLoad(true); };
@@ -232,7 +232,7 @@
     const sc = [['nation', '정책 뉴스'], ['local', '부천 소식'], ['gov', '정부 발표']];
     const seg = `<div class="wx-seg" role="group" aria-label="뉴스 범위">${sc.map(([k, n]) => `<button class="${o.scope === k ? 'on' : ''}" aria-pressed="${o.scope === k}" data-act="newsScope" data-v="${k}">${n}</button>`).join('')}</div>`;
     const head = `<div class="hm-card-h"><h3 class="hm-card-k">관련 뉴스 <span class="hm-sub">· ${esc(q.label)}</span></h3>${seg}</div>`;
-    const list = (rows, more) => { const shown = rows.slice(0, o.newsOpen ? 10 : 5); return `<ul class="nw-list">${shown.map(r => `<li><a class="nw-row" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer"><span class="nw-t">${esc(r.title)}</span><span class="nw-m">${esc(r.source || '언론사 미상')}${r.at ? ' · ' + esc(R.outlookAgo(r.at, now)) : ''}</span></a></li>`).join('')}</ul>${rows.length > 5 ? `<button class="hm-link" data-act="newsMore">${o.newsOpen ? '접기' : `더 보기 (${rows.length - 5}건)`}</button>` : ''}`; };
+    const list = (rows, more) => { const shown = rows.slice(0, o.newsOpen ? 10 : 5); return `<ul class="nw-list">${shown.map(r => `<li><a class="nw-row" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer"><span class="nw-t">${esc(r.title)}</span><span class="nw-m">${esc(r.source || '언론사 미상')}${r.at ? ' · ' + esc(R.outlookAgo(r.at, now)) : ''}</span></a></li>`).join('')}</ul>${rows.length > 5 ? `<button type="button" class="hm-link hm-btn" data-act="newsMore">${o.newsOpen ? '접기' : `더 보기 (${rows.length - 5}건)`}</button>` : ''}`; };
     let body = '', foot = '', note = '';
     if (o.scope === 'gov') {
       // 정책브리핑 공식 발표: 언론 검색 경로와 상관없이 공공데이터로 받아 둔 것(정책 동향과 같은 자료)
@@ -256,7 +256,7 @@
     return `<section class="hm-card hm-news" aria-label="관련 뉴스">${head}${body}${note}<div class="nw-foot muted">${foot}${refresh}</div></section>`;
   }
   const polAtShort = at => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-  HOME_ACTS.newsScope = (el, v) => { if (!['nation', 'local', 'gov'].includes(v)) return; const o = outlookState(); o.scope = v; o.newsOpen = false; olRepaint(); newsLoad(false); };
+  HOME_ACTS.newsScope = (el, v) => { if (!['nation', 'local', 'gov'].includes(v)) return; const o = outlookState(); o.scope = v; o.newsOpen = true; olRepaint(); newsLoad(false); };
   HOME_ACTS.newsMore = () => { const o = outlookState(); o.newsOpen = !o.newsOpen; olRepaint(); };
   HOME_ACTS.newsRefresh = () => { outlookState().newsRetryN = 0; newsLoad(true); };
 

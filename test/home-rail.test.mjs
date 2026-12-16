@@ -169,7 +169,7 @@ test('칸·빈 시간을 고르면 자세히와 다음 동작이 붙고, 다시 
   c.acts.homeRailSel(null, 'm.0');
   h = c.homeDashHtml(d);
   assert.match(h, /class="dr-pick"[\s\S]*그룹웨어 일정[\s\S]*주간 회의[\s\S]*10:00~11:00/);
-  assert.match(h, /data-act="homeRailCal" data-v="20261117"/);
+  assert.doesNotMatch(h, /data-act="homeRailCal"/, 'v1.188: 홈의 달력에서 보기 버튼은 없앴다');
   c.acts.homeRailSel(null, 'g.1');
   h = c.homeDashHtml(d);
   assert.match(h, /11:00~12:00 비어 있음/);
