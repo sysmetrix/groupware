@@ -3479,3 +3479,5 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .att-sum .hmx-mo-l li{display:flex;gap:6px;align-items:baseline}
 .wc .att-sum .hmx-mo-u,.wc .att-sum .hmx-mo-t{color:var(--muted);font-size:13px;margin-top:6px}
 @media(max-width:760px){.wc main .att-sum{grid-template-columns:minmax(0,1fr)}}
+.wc main .att-sum>.att-mo-sec{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}
+.wc .att-mo-sec .att-mo-h{margin-top:0}
