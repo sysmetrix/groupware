@@ -3443,3 +3443,20 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .help-actions{display:flex;align-items:center;gap:10px;margin:16px 0 0!important}
 @media(max-width:640px){.wc .help-dlg{padding:16px}.wc .help-cards,.wc .help-cards-3{grid-template-columns:1fr}.wc .help-keygrid{grid-template-columns:repeat(2,minmax(0,1fr))}.wc .help-key{gap:4px;padding:5px 6px}.wc .help-key span{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.wc .help-card{transition:none}}
+
+/* 근태 위쪽 두 카드를 한 줄 요약 띠로(v1.187): 상자 대신 가는 선 */
+.wc .att-sum{gap:0;margin:8px 0 14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);align-items:stretch}
+.wc main>.att-sum{align-items:stretch}
+.wc .att-sum>.card2{border:0;border-radius:0;background:none;box-shadow:none;padding:12px 16px}
+.wc .att-sum>.card2+.card2{border-left:1px solid var(--line)}
+@media(max-width:760px){.wc .att-sum>.card2+.card2{border-left:0;border-top:1px solid var(--line)}}
+/* 달력 칸: 다른 직원의 근태 칩은 중립 색(색은 내 일정과 확인 필요에만), 더 보기는 테두리 없이 글자만(v1.187) */
+.wc .cal .c .ev.tm-l:not(.me),.wc .cal .c .ev.tm-t:not(.me),.wc .cal .c .ev.tm-p:not(.me),.wc .cal .c .ev.tm-s:not(.me),.wc .legend .ev.tm-l{background:var(--soft);color:var(--fg-secondary)}
+.wc .cal .ev.more{border:0}
+/* 보고: 조회 기간과 다른(지난) 초안은 눈에 띄게(v1.187) */
+.wc .rp-period.stale{color:var(--md);font-weight:600}
+/* 제목줄 도구: 진한 버튼(주된 동작)만 눈에 띄게, 나머지는 테두리 없는 글자 버튼(v1.187) */
+.wc .pgh .tools>.btn:not(.primary):not(.on){border-color:transparent;background:transparent;color:var(--fg-secondary)}
+.wc .pgh .tools>.btn:not(.primary):not(.on):hover{background:var(--bg-subtle);color:var(--fg)}
+/* 좁은 폭: 표·칩·머리줄이 화면 밖으로 밀리지 않게(v1.187) */
+@media(max-width:700px){.wc .wh-head,.wc .pgh .tools{min-width:0;max-width:100%}.wc .wh-acts{flex-wrap:wrap;min-width:0}.wc .pol-chips{min-width:0;max-width:100%}.wc .bm-scroll,.wc .ledger-scroll{max-width:100%;overflow-x:auto}.wc .set-nl-t{min-width:0;flex-wrap:wrap}.wc .set-nl{min-width:0}.wc .tools{flex-wrap:wrap;min-width:0}.wc table.apt{max-width:100%}}
