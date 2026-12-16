@@ -395,7 +395,7 @@
   }
   function reportEditorSync(range) {
     const p = $('#wkPeriod');
-    if (p) { const label = reportPeriodNote(S.weekly, range); if (label !== p.textContent) p.textContent = label; }
+    if (p) { const label = reportPeriodNote(S.weekly, range); if (label !== p.textContent) p.textContent = label; p.classList.toggle('stale', /조회 기간과 다름|지난 초안/.test(label)); }
     for (const el of root.querySelectorAll?.('[data-act="richWeekly"],[data-act="dlWeekly"]') || []) el.disabled = !S.weekly.trim();
   }
   function reportState() {
