@@ -32,7 +32,7 @@
 
     return `${pgh('일정·예약', '', `<span class="cal-nav" role="group" aria-label="보는 달"><button class="btn sm icon" data-act="calPrev" aria-label="이전 달">${ic('back')}</button><b class="cal-month" aria-live="polite">${y}년 ${mo + 1}월</b><button class="btn sm icon u-transform-scalex-1" data-act="calNext" aria-label="다음 달">${ic('back')}</button><button class="btn sm" data-act="calToday">이번 달</button></span><button class="btn sm ${S.cal.opts ? 'on' : ''}" data-act="calOpts" aria-expanded="${!!S.cal.opts}" title="표시할 종류·부서와 색 설명">${ic('eye')}보기 설정</button><button class="btn sm" data-act="openUrl" data-url="${esc(S.raw.data.schedule?.url || '')}" data-title="그룹웨어 일정">${ic('ext')}그룹웨어 일정</button>`)}
 ${teamBar(y, mo)}
-${S.cal.opts ? `<div class="legend">${legend.map(([c, n]) => `<span><i class="ev ${c}" style="display:inline-block;margin:0;padding:0;width:12px;height:12px"></i>${n}</span>`).join('')}</div>` : ''}
+${true ? `<div class="legend">${legend.map(([c, n]) => `<span><i class="ev ${c}" style="display:inline-block;margin:0;padding:0;width:12px;height:12px"></i>${n}</span>`).join('')}</div>` : ''}
 <div class="cal-layout ${S.cal.day ? 'has-day' : ''}"><div class="cal">${WD.map(w => `<div class="h">${w}</div>`).join('')}${cells.join('')}</div>${teamDayPanel(items)}</div>
 <h2>다가오는 일정·기한</h2>${agenda}`;
   }
