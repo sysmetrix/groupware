@@ -67,10 +67,8 @@
   check('다시 Esc를 누르면 배경이 동작', pane1?.hidden && !main().inert);
   await closeAll();
   check('상세를 닫으면 추천 버튼으로 포커스가 돌아옴', root.activeElement?.dataset.act === 'homeNext', root.activeElement?.outerHTML?.slice(0,80));
-  const leaveStart = $('.hmx-leave [data-act="quickAtt"][data-t="leave"]');
-  click(leaveStart); const prep = await until(() => $('[role="dialog"][aria-label="근태 신청 준비"]'));
-  check('홈에서 휴가 준비를 한 번에 시작', prep, '준비 창이 없습니다');
-  click(prep && [...prep.querySelectorAll('button')].find(b=>text(b)==='취소')); await wait(200);
+  // v1.188: 홈의 '휴가 신청 준비' 버튼은 없앴다(신청 준비는 근태·연차 화면의 신청 준비 줄에서 시작한다).
+  check('홈 연차 카드에 휴가 신청 준비 버튼이 없음', !$('.hmx-leave [data-act="quickAtt"]'), '버튼이 남아 있습니다');
   check('취소 후 홈 유지', !!$('#hm') && !$('.modal'), '취소 후 홈으로 돌아오지 않았습니다');
   check('결재·문서유통 화면으로 이동', await nav('approval'), '메뉴가 선택되지 않았습니다');
   const rows = await until(() => { const r = $$('#main [data-act="selDoc"], #main [data-act="apOpen"], #main .row'); return r.length ? r : null; }, 5000);
