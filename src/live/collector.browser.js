@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.187.0';
+  const VERSION = '1.187.1';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -168,7 +168,7 @@
     if (path === '/mail/mail002A01' && opts[INTERNAL_CALL] !== true) throw new GwError('USE_MAIL_DETAIL', '메일 상세는 읽음 보호 확인을 위해 mailDetail()로만 조회하세요.');
     return transport(path, body, opts);
   }
-  async function transport(path, body = {}, {timeoutMs = 15000, retries = 1, encrypt = false} = {}) {
+  async function transport(path, body = {}, {timeoutMs = 15000, retries = 3, encrypt = false} = {}) {
     const client = findClient();
     for (let attempt = 0; attempt <= retries; attempt++) {
       let timer;
@@ -189,8 +189,8 @@
         return r.resultData;
       } catch (e) {
         const err = parseRejection(e);
-        const transient = (err.code === 'TIMEOUT' || /50[0234]|network|fetch/i.test(err.message)) && attempt < retries && !WRITE_ALLOWED.has(path);
-        if (transient) { await new Promise(r => setTimeout(r, 350 * (attempt + 1))); continue; }
+        const transient = (err.code === 'TIMEOUT' || /50[0234]|network|fetch/i.test(err.message)) && attempt < (err.code === 'TIMEOUT' ? Math.min(retries, 1) : retries) && !WRITE_ALLOWED.has(path);
+        if (transient) { await new Promise(r => setTimeout(r, 500 * (attempt + 1) * (attempt + 1))); continue; }
         throw err;
       } finally { clearTimeout(timer); }
     }
