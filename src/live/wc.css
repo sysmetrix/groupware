@@ -2765,7 +2765,10 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .ap-chip{vertical-align:middle;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:8px;font-size:12px;font-weight:700;line-height:1;white-space:nowrap;background:var(--soft);color:var(--muted)}
 .wc .ap-chip .i{width:13px;height:13px;flex:0 0 auto}
 .wc .ap-chip.ap-c-going{background:var(--accent-soft);color:var(--accent-text,var(--accent))}
-.wc .ap-chip.ap-c-done{background:var(--ok-soft);color:var(--ok-text,var(--ok))}
+.wc .ap-chip.ap-c-done{background:none;padding:0;color:var(--muted)}
+.wc table.apt td:last-child>.btn:not(.primary){opacity:0;transition:opacity var(--t1)}
+.wc table.apt tr:hover td:last-child>.btn,.wc table.apt tr:focus-within td:last-child>.btn,.wc table.apt tr.sel td:last-child>.btn{opacity:1}
+@media(hover:none){.wc table.apt td:last-child>.btn:not(.primary){opacity:1}}
 .wc .ap-chip.ap-c-rejected{background:var(--hi-soft);color:var(--hi)}
 .wc .ap-chip.ap-c-draft{background:var(--md-soft);color:var(--md)}
 .wc .ap-who{vertical-align:middle;margin-left:6px;font-size:12px;white-space:nowrap}
