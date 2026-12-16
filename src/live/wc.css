@@ -1310,7 +1310,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc>header .hb[data-act="menuNew"],.wc.dark>header .hb[data-act="menuNew"]{background:transparent;color:var(--fg);border:1px solid var(--line2)}
 .wc>header .hb[data-act="menuNew"]:hover{background:var(--soft)}
 /* 알림 창: 아래 가운데가 아니라 머리글 바로 아래(작업 중인 카드·입력칸을 덮지 않게) */
-.wc .toast{top:64px;bottom:auto}
+.wc .toast{top:auto;bottom:24px}
 /* 홈: 다른 화면과 같은 왼쪽 시작선, 오른쪽 참고 묶음은 내용 높이만큼 */
 .wc .hm.desk{margin:0}
 .wc .desk #hmDash{align-items:start}
