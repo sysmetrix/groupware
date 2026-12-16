@@ -132,7 +132,7 @@
     const todayTxt = attTodayText();
     const wtd = workHoursToDate();
     const todayBox = !at?.today || at.today.error ? '오늘 근태 자료를 확인할 수 없습니다.' : todayTxt ? `<b data-live="att-today">${esc(todayTxt)}</b>` : `<span class="muted" data-live="att-today">${isWork ? '오늘 지문 기록이 아직 없습니다' : '오늘은 근무일이 아닙니다'}</span>`;
-    const legend = [['var(--ok-soft)', '정상 근무'], ['var(--md-soft)', '일부 근무(외출·조퇴 등)'], ['var(--accent-soft)', '휴가'], ['var(--soft)', '휴일'], ['var(--hi-soft)', '시간외·휴일근무 지문 확인 필요']];
+    const legend = [['var(--line2)', '정상 근무·휴일(점 없음)'], ['var(--md)', '일부 근무(외출·조퇴 등)'], ['var(--accent)', '휴가'], ['var(--hi)', '시간외·휴일근무 지문 확인 필요']];
     const attActs = S.a.actions.filter(x => x.type === 'attendance');
     // v1.23: 신청 준비(휴가·출장·시간외)를 근태 화면에서 바로 연다. 서식 확인 후 신청완료와 결재 팝업 열기까지 진행한다.
     const attReq = `<div class="bar att-req" role="group" aria-label="근태 신청 준비"><b>신청 준비</b>${[['leave', 'cal', '휴가'], ['trip', 'car', '출장'], ['overtime', 'clock', '시간외·휴일근무'], ['swap', 'cal', '근무일대체']].map(([t, i, n]) => `<button class="btn sm" data-act="quickAtt" data-t="${t}">${ic(i)}${n}</button>`).join('')}${tip('서식을 확인한 뒤 신청완료와 결재 팝업 열기까지 진행합니다.\n최종 결재는 직접 합니다.')}<span class="att-jump" role="group" aria-label="이 화면 바로가기">${[['cal', '달력'], ['wh', '주차별 근무시간'], ['hist', '연차 사용 내역']].map(([k, n]) => `<button type="button" data-act="attJump" data-v="${k}">${n}</button>`).join('')}</span></div>`;
