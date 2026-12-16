@@ -2177,7 +2177,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .wh-chip b{font-size:16px;min-width:1.2em;text-align:right}
 .wc .wh-chip:hover{border-color:var(--c);background:var(--card)}
 .wc .wh-chip.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card));box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 28%,transparent)}
-.wc .wh-chip.zero{opacity:.55}
+.wc .wh-chip.zero{opacity:.75}
 .wc .wh .c-normal{--c:var(--wh-normal)}.wc .wh .c-ot{--c:var(--wh-ot)}.wc .wh .c-duty{--c:var(--wh-duty)}.wc .wh .c-hol{--c:var(--wh-hol)}.wc .wh .c-etc{--c:var(--wh-etc)}
 .wc .wh-weeks{display:grid;gap:8px}
 .wc .wh-wk{border:1px solid var(--line);border-radius:12px;background:var(--bg);transition:border-color var(--t2),box-shadow var(--t2)}

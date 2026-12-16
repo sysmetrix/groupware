@@ -112,7 +112,7 @@
       const detail = [ymd8(r.date), label, label !== result && result, r.item, r.status].filter(Boolean).join(' · ');
       return `<button type="button" class="btn sm" data-act="goAttendanceDay" data-v="${esc(r.date)}" aria-label="${esc(detail)}" title="${esc(detail)}" style="grid-area:${Math.floor(i / 7) + 1}/${i % 7 + 1};${typeof today === 'function' && today().replace(/-/g, '') === r.date ? 'outline:2px solid var(--accent);outline-offset:-2px;' : ''}display:block;height:auto;padding:3px 1px;white-space:normal;overflow-wrap:anywhere;background:${bg}"><b>${Number(r.date.slice(6))}</b><br>${esc(label)}</button>`;
     }).join('');
-    const wd = '<div aria-hidden="true" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:3px;font-size:12px;text-align:center;color:var(--muted)">' + ['일', '월', '화', '수', '목', '금', '토'].map((x, i) => '<span' + (i === 0 || i === 6 ? ' style="opacity:.7"' : '') + '>' + x + '</span>').join('') + '</div>';
+    const wd = '<div aria-hidden="true" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:3px;font-size:12px;text-align:center;color:var(--muted)">' + ['일', '월', '화', '수', '목', '금', '토'].map((x, i) => '<span>' + x + '</span>').join('') + '</div>';
     return `${chartHead(`${month.slice(0,4)}년 ${month.slice(4)}월 근태`,`날짜를 누르면 상세`)}${wd}<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:8px">${cells}</div>${chartTable('조회된 근태', ['날짜', '결과'], allDays.map(r => [chartButton('goAttendanceDay', `data-v="${esc(r.date)}"`, ymd8(r.date)), esc(r.result || '확인 불가')]))}</div>`;
   }
   function chartTrend() {
