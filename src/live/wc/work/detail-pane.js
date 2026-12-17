@@ -408,6 +408,7 @@
     if (!S.sel) S.sel = {type: 'frame', title: title || '그룹웨어 화면', url};
     S.pane.url = url; S.pane.extract = null;
     S.pane.expanded = true;
+    if (/MicroModuleCode=ea|diKeyCode=|UCAP001/i.test(url) || S.sel?.type === 'doc' || S.sel?.item?.type === 'doc' || (S.sel?.type === 'action' && ['doc', 'approval'].includes(selectedAction()?.type))) S.pane.tall = true;
     renderPane();
     return true;
   }

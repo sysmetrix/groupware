@@ -20,38 +20,54 @@ const extFiles = await Promise.all((await readdir(extDir)).sort().map(async n =>
 if (!extFiles.some(f => f.name.endsWith('/manifest.json')) || !extFiles.some(f => f.name.endsWith('/mount.js'))) throw Error('Extension files missing');
 const extZip = zipSync(extFiles);
 const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GW 비서 시작하기</title><style>
-body{font-family:"Pretendard","Malgun Gothic",system-ui,sans-serif;background:#f2f3f5;color:#191f28;max-width:780px;margin:0 auto;padding:32px 20px 56px;line-height:1.7;word-break:keep-all}
-h1{font-size:26px;line-height:1.3;letter-spacing:-.03em;margin:0 0 6px}h2{font-size:18px;letter-spacing:-.02em;margin:0 0 4px}
-.lead{color:#4e5968;margin:0 0 22px}.ver{display:inline-block;font-size:13px;font-weight:600;color:#1f5eda;background:#e8f0ff;border-radius:999px;padding:1px 10px;margin-left:8px;vertical-align:3px}
-.card{background:#fff;border:1px solid #e9ebee;border-radius:16px;padding:24px 26px;margin:0 0 16px}
-.tag{display:inline-block;font-size:12.5px;font-weight:700;border-radius:6px;padding:1px 8px;margin-bottom:8px;background:#191f28;color:#fff}.tag.alt{background:#eef0f3;color:#4e5968}
-.why{color:#4e5968;margin:0 0 12px}ol{margin:0;padding-left:20px}li{margin:9px 0}
-.btn{display:inline-block;background:#191f28;color:#fff!important;text-decoration:none;border-radius:10px;padding:11px 20px;font-weight:700;margin:4px 0}.btn.drag{background:#1f5eda;cursor:grab}
-code,kbd{font-family:inherit;font-size:14px;background:#f4f5f7;border-radius:6px;padding:1px 7px}
-.note{background:#f4f5f7;border-radius:10px;padding:12px 14px;font-size:14.5px;color:#4e5968;margin-top:14px}
-small{display:block;color:#626d7a;overflow-wrap:anywhere;margin-top:18px;font-size:13px}
+:root{--bg:#F6F7F9;--card:#FFFFFF;--soft:#F2F4F7;--fg:#191F28;--muted:#6B7684;--line:#E6E9EE;--accent:#2463EB;--accent-soft:#EEF4FF;--accent-text:#1D4ED8;--pri:#191F28;--pri-fg:#FFFFFF}
+@media(prefers-color-scheme:dark){:root{--bg:#14161A;--card:#1D2026;--soft:#252932;--fg:#E8ECF2;--muted:#9CA6B4;--line:#2D323D;--accent:#5B8DEF;--accent-soft:rgba(91,141,239,.16);--accent-text:#8FB3FF;--pri:#E8ECF2;--pri-fg:#14161A}}
+*{box-sizing:border-box}
+body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:760px;margin:0 auto;padding:36px 20px 60px;line-height:1.65;word-break:keep-all}
+.hero{margin-bottom:24px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.hero-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+h1{font-size:26px;font-weight:750;line-height:1.25;letter-spacing:-.03em;margin:0}
+h2{font-size:17px;font-weight:700;letter-spacing:-.02em;margin:0 0 6px}
+.ver{display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:999px;font-size:13px;font-weight:700;color:var(--accent-text);background:var(--accent-soft)}
+.lead{color:var(--muted);font-size:15px;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin:0 0 14px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:700;margin-bottom:10px;background:var(--accent-soft);color:var(--accent-text)}
+.tag.alt{background:var(--soft);color:var(--muted)}
+.why{color:var(--muted);font-size:14px;margin:0 0 14px}
+ol{margin:0;padding-left:20px;font-size:14.5px}li{margin:8px 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 18px;border-radius:10px;background:var(--pri);color:var(--pri-fg)!important;text-decoration:none;font-size:14px;font-weight:700;transition:opacity .15s,transform .1s}
+.btn:hover{opacity:.9}.btn:active{transform:scale(.98)}
+.btn.drag{background:var(--accent);color:#fff!important;cursor:grab}
+code,kbd{font-family:inherit;font-size:13px;font-weight:600;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.note{background:var(--soft);border-radius:10px;padding:12px 14px;font-size:13.5px;color:var(--muted);margin-top:14px;line-height:1.6}
+.note b{color:var(--fg)}
+.info-list{margin:8px 0 0;padding-left:18px;font-size:14px;color:var(--muted)}
+.info-list li{margin:6px 0}
+small{display:block;color:var(--muted);overflow-wrap:anywhere;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:12px}
+a{color:var(--accent-text);text-underline-offset:2px}
 </style></head><body>
-<h1>GW 비서 시작하기<span class="ver">v${version}</span></h1>
-<p class="lead">재단 그룹웨어 위에서 내 할 일·결재·메일·일정을 한 화면에 모아 봅니다. 쓰는 PC마다 아래 둘 중 하나를 한 번만 해 두면 됩니다.</p>
+<header class="hero">
+  <div class="hero-top"><h1>GW 비서 시작하기</h1><span class="ver">v${version}</span></div>
+  <p class="lead">재단 그룹웨어 위에서 내 할 일·결재·메일·일정을 한 화면에 모아 봅니다. 쓰는 PC마다 아래 방법 중 하나를 한 번만 설정하면 됩니다.</p>
+</header>
 <section class="card"><span class="tag">권장 · PC마다 한 번</span><h2>확장 프로그램으로 설치</h2>
-<p class="why">그룹웨어를 열면 <b>“GW 비서” 버튼이 항상 떠 있고</b>, 화면 기능은 새 버전으로 자동 갱신됩니다. 확장 프로그램 자체의 파일이나 권한이 바뀐 경우에는 확장 파일을 별도로 교체해야 합니다.</p>
-<ol><li><a class="btn" href="gw-bisu-extension.zip" download>확장 프로그램 내려받기 (zip)</a><br>내려받은 파일의 압축을 풀어 지워지지 않을 곳에 둡니다. 예) <code>문서\\gw-bisu-extension</code></li>
-<li>Chrome 주소창에 <code>chrome://extensions</code>를 입력해 엽니다. (Edge는 <code>edge://extensions</code>)</li>
-<li>오른쪽 위 <b>개발자 모드</b>를 켜고, <b>압축해제된 확장 프로그램을 로드합니다</b>를 눌러 방금 푼 <code>gw-bisu-extension</code> 폴더를 고릅니다.</li>
-<li><a href="https://gw.bwyf.or.kr/" target="_blank" rel="noopener">그룹웨어</a>를 열거나 새로고침(F5)하면 오른쪽 아래에 <b>GW 비서</b> 버튼이 나타납니다.</li></ol>
-<div class="note"><b>기존에 압축해제로 설치했다면</b> 확장을 삭제하거나 다시 등록하지 마세요. 기존 확장 폴더를 백업하고 새 파일을 같은 폴더에 복사하되 <code>policy.js</code>는 덮어쓰지 않은 뒤, <code>chrome://extensions</code>에서 GW 비서를 새로고침하세요. 확장 파일 변경은 화면 자동 갱신과 별개입니다.<br><b>MCP 목록·스킬 파일 검토</b>는 최신 확장 설치 후 <code>chrome://extensions</code> → GW 비서 세부정보 → 확장 프로그램 옵션에서 엽니다. MCP 도구 실행이나 스킬 설치 기능은 아닙니다.<br>Chrome이 시작할 때 “개발자 모드 확장 프로그램” 안내를 띄울 수 있습니다. 닫고 쓰시면 됩니다.</div></section>
+  <p class="why">그룹웨어를 열면 <b>“GW 비서” 버튼이 항상 떠 있고</b>, 화면 기능은 새 버전으로 자동 갱신됩니다.</p>
+  <ol><li><div class="acts"><a class="btn" href="gw-bisu-extension.zip" download>확장 프로그램 내려받기 (zip)</a></div>내려받은 파일의 압축을 풀어 지워지지 않을 곳에 둡니다. 예) <code>문서\\gw-bisu-extension</code></li>
+  <li>Chrome 주소창에 <code>chrome://extensions</code>를 입력해 엽니다. (Edge는 <code>edge://extensions</code>)</li>
+  <li>오른쪽 위 <b>개발자 모드</b>를 켜고, <b>압축해제된 확장 프로그램을 로드합니다</b>를 눌러 방금 푼 <code>gw-bisu-extension</code> 폴더를 고릅니다.</li>
+  <li><a href="https://gw.bwyf.or.kr/" target="_blank" rel="noopener">그룹웨어</a>를 열거나 새로고침(F5)하면 오른쪽 아래에 <b>GW 비서</b> 버튼이 나타납니다.</li></ol>
+  <div class="note"><b>기존에 압축해제로 설치했다면</b> 확장을 삭제하거나 다시 등록하지 말고, 기존 폴더를 백업한 뒤 새 파일만 복사하세요(<code>policy.js</code>는 유지). 그다음 <code>chrome://extensions</code>에서 GW 비서를 새로고침하면 됩니다.</div></section>
 <section class="card"><span class="tag alt">설치 없이</span><h2>북마크로 열기</h2>
-<p class="why">확장 프로그램을 설치할 수 없는 PC에서 씁니다. 누를 때마다 최신 버전이 열리지만, <b>그룹웨어를 새로 열 때마다 북마크를 눌러야 버튼이 나타납니다.</b></p>
-<ol><li>북마크바가 보이지 않으면 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>를 누릅니다.</li>
-<li>아래 버튼을 북마크바로 <b>끌어다 놓습니다</b>.<br><a class="btn drag" href="${safe}" onclick="event.preventDefault();alert('이 버튼은 누르는 대신 북마크바로 끌어다 놓아 주세요.')">GW 비서 열기</a></li>
-<li><a href="https://gw.bwyf.or.kr/" target="_blank" rel="noopener">그룹웨어</a>에 로그인한 뒤 북마크바의 <b>GW 비서 열기</b>를 누릅니다.</li></ol></section>
-<section class="card"><span class="tag alt">안내</span><h2>기능별 안내</h2>
-<ul style="margin:6px 0 0;padding-left:20px"><li><a href="policy-data-guide.html">정책 동향 데이터 연결 안내</a> — 보고 &gt; 정책 동향에 공공데이터포털·열린국회정보 인증키를 넣는 방법, 다른 PC에서 같이 쓰기, 안 될 때</li></ul></section>
+  <p class="why">확장 프로그램을 설치할 수 없는 PC에서 씁니다. <b>그룹웨어를 새로 열 때마다 북마크를 눌러야</b> 버튼이 나타납니다.</p>
+  <ol><li>북마크바가 보이지 않으면 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>를 누릅니다.</li>
+  <li>아래 버튼을 북마크바로 <b>끌어다 놓습니다</b>.<div class="acts"><a class="btn drag" href="${safe}" onclick="event.preventDefault();alert('이 버튼은 누르는 대신 북마크바로 끌어다 놓아 주세요.')">GW 비서 열기</a></div></li>
+  <li><a href="https://gw.bwyf.or.kr/" target="_blank" rel="noopener">그룹웨어</a>에 로그인한 뒤 북마크바의 <b>GW 비서 열기</b>를 누릅니다.</li></ol></section>
 <section class="card"><h2>알아 둘 점</h2>
-<ul style="margin:6px 0 0;padding-left:20px"><li>새 버전은 배포 뒤 10분쯤 안에 각 PC가 알아채고, GW 비서를 쓰고 있지 않을 때(닫혀 있을 때나 그룹웨어를 새로 열 때) 바뀝니다. 쓰는 중에는 바뀌지 않습니다.</li>
-<li>설정·할 일·숨김 표시는 PC와 브라우저마다 따로 저장됩니다. 옮기려면 설정 → “다른 PC로 설정 옮기기”를 쓰세요.</li>
-<li>GW 비서는 이 페이지(GitHub Pages)에 게시된 코드를 그룹웨어 화면 안에서 실행합니다. 저장소와 배포 권한을 가진 계정을 보호해야 합니다. 해시 검사는 전송 중 바뀐 파일을 걸러 낼 뿐, 배포 계정이 침해된 경우를 막지는 못합니다. 업무자료나 비밀번호를 이 페이지로 보내지 않습니다.</li></ul>
-<small>현재 코드 v${version} · SHA-256 ${hash}<br>인터넷 연결과 최신 Chrome 또는 Edge가 필요합니다. 브라우저·기관 네트워크 정책에 따라 제한될 수 있습니다.</small></section>
+  <ul class="info-list"><li>새 버전은 배포 뒤 10분쯤 안에 각 PC가 알아채고, GW 비서를 쓰고 있지 않을 때(닫혀 있을 때나 그룹웨어를 새로 열 때) 자동으로 바뀝니다.</li>
+  <li>개인 설정과 숨김 표시는 PC마다 저장되며, 옮기려면 설정 → “다른 PC로 설정 옮기기”를 쓰세요.</li>
+  <li>업무자료나 비밀번호를 외부로 보내지 않으며, 해시 검사로 전송 중 변조를 확인합니다.</li></ul>
+  <small>현재 코드 v${version} · SHA-256 ${hash}</small></section>
 </body></html>`;
 const privKey = (process.env.GW_SIGN_PRIVATE_KEY || '').trim();
 const sig = privKey ? signBundle(bundle, privKey) : '';

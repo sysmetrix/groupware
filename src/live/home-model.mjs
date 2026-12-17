@@ -99,7 +99,7 @@ export function homeDayRail(items = [], {nowMin = 540, startH = 8, endH = 19, wo
     if (it.allDay || f === null) { allDay.push(hmoCut(it.label, 24)); continue; }
     const t0 = hmoMin(it.to), t = t0 !== null && t0 > f ? t0 : f + 30;
     if (t <= s || f >= e) { outside++; continue; }
-    blocks.push({left: pct(f), width: +(pct(t) - pct(f)).toFixed(2), label: hmoCut(it.label, 40), time: hmoHm(f) + '~' + hmoHm(t), kind: ['away', 'car', 'ot', 'otp'].includes(it.kind) ? it.kind : 'etc', done: t <= now, fromMin: f});
+    blocks.push({left: pct(f), width: +(pct(t) - pct(f)).toFixed(2), label: hmoCut(it.label, 40), time: hmoHm(f) + '~' + hmoHm(t), kind: ['away', 'car', 'ot', 'otp'].includes(it.kind) ? it.kind : 'etc', done: t <= now, fromMin: f, ...(it.place ? {place: hmoCut(it.place, 40)} : {}), ...(it.reason ? {reason: hmoCut(it.reason, 80)} : {})});
   }
   blocks.sort((a, b) => a.fromMin - b.fromMin || b.width - a.width);
   const next = blocks.find(b => b.fromMin > now) || null;

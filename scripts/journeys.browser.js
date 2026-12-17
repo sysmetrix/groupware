@@ -60,7 +60,9 @@
     const list = main().getBoundingClientRect(), box = p.getBoundingClientRect(), shell = $('#wc');
     return list.top >= box.bottom && list.height >= Math.min(140, shell.clientHeight * .2) && getComputedStyle(shell, '::before').content === 'none';
   };
-  check('결재 원본이 바로 열리고 아래 화면이 유지됨', pane1?.dataset.mode === 'workspace' && !!pane1.querySelector('iframe') && viewBelow(pane1) && main().inert && main().clientWidth === mainWidth);
+  check('결재 원본이 크게 보기로 바로 열리고 아래 화면이 유지됨', pane1?.dataset.mode === 'workspace' && !!pane1.querySelector('iframe') && pane1.classList.contains('tall') && main().inert);
+  click($('#pane [data-act="paneTall"]')); await wait(100);
+  check('기본 크기로 줄이면 아래 화면이 보임', viewBelow(pane1) && main().clientWidth === mainWidth);
   root.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true, cancelable: true}));
   check('Esc로 문서 정보로 돌아옴', !pane1?.hidden && pane1?.dataset.mode === 'summary');
   root.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true, cancelable: true}));
@@ -85,8 +87,10 @@
       try { click(original); } finally { window.confirm = conf; }
       const frame = await until(() => $('#pane #frame iframe'));
       const rect = pane2?.getBoundingClientRect();
-      const listRect = main().getBoundingClientRect(), selectedRect = main().querySelector('.sel[data-act="selDoc"]')?.getBoundingClientRect();
-      check('긴 원문 아래에 선택한 결재 행이 보임', frame && pane2?.dataset.mode === 'workspace' && viewBelow(pane2) && rect.width >= main().clientWidth - 32 && selectedRect && selectedRect.top >= listRect.top && selectedRect.bottom <= listRect.bottom);
+      check('결재 원문이 크게 보기로 열림', frame && pane2?.dataset.mode === 'workspace' && pane2.classList.contains('tall') && rect.width >= main().clientWidth - 32);
+      click($('#pane [data-act="paneTall"]')); await wait(100);
+      const listRect2 = main().getBoundingClientRect(), selectedRect2 = main().querySelector('.sel[data-act="selDoc"]')?.getBoundingClientRect();
+      check('기본 크기로 줄이면 아래에 선택한 결재 행이 보임', viewBelow(pane2) && selectedRect2 && selectedRect2.top >= listRect2.top && selectedRect2.bottom <= listRect2.bottom);
       click($('#pane [data-act="returnOriginalScreen"]'));
       check('원문에서 이전 상세로 돌아옴', pane2?.dataset.mode === 'summary' && !$('#pane #frame iframe') && main().inert);
     } else check('원문 열기 경로가 있음', false);

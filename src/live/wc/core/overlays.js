@@ -200,28 +200,19 @@
       const sessCls = expired ? 'err' : S.error ? 'warn' : 'ok';
       const sessTxt = expired ? '로그인 만료' : S.error ? '연결 오류' : '연결됨';
       const syncTxt = S.lastRefresh ? hhmm(S.lastRefresh) : '';
-      const gcalOn = !!(S.settings && S.settings.gcalEmail);
-      const aiOn = !!(POLICY.aiEndpoint || (S.settings && (S.settings.aiKey || S.settings.openaiKey || S.settings.claudeKey)));
-      let nowTxt = '';
-      if (typeof homeData === 'function' && typeof R.homeHeadline === 'function') {
-        try { const d = homeData(); nowTxt = R.homeHeadline({loading: !d.loaded && !S.error, error: !d.loaded && !!S.error, overdue: d.mine.filter(x => stateOf(x) === 'overdue').length, urgent: d.urgent, total: d.urgent + d.todo + d.check, taskGaps: d.loaded && d.taskGaps}).text; } catch { nowTxt = ''; }
-      }
       const day0 = new Date(); day0.setHours(0, 0, 0, 0);
       const histN = typeof getActionHistory === 'function' ? (getActionHistory() || []).filter(x => x && x.at >= day0.getTime()).length : 0;
       const seg = (k, label, cur, opts) => `<div class="acct-seg" role="group" aria-label="${label}" data-k="${k}" style="--n:${opts.length};--i:${Math.max(0, opts.findIndex(o => o[0] === cur))}">${opts.map(([v, t, ico]) => `<button type="button" class="acct-opt" aria-pressed="${v === cur}" data-act="${k === 'theme' ? 'acctTheme' : 'acctFs'}" data-v="${v}">${ico ? ic(ico) : ''}${t}</button>`).join('')}</div>`;
       const fsName = {s: '작게', m: '보통', l: '크게', xl: '아주 크게'};
       const li = (act, v, icon, label, sub) => `<button type="button" class="acct-li" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${ic(icon)}<span class="acct-lt">${label}</span>${sub ? `<span class="acct-ls">${sub}</span>` : ''}${ic('chev')}</button>`;
-      const chip = (on, v, name) => `<button type="button" class="acct-chip${on ? ' on' : ''}" data-act="acctGo" data-v="${v}"><i aria-hidden="true"></i><span>${name} ${on ? '연결됨' : '연결하기'}</span></button>`;
       const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
       const pos = r && r.width ? `top:${Math.round(r.bottom - hr.top + 6)}px;right:${Math.max(8, Math.round(hr.right - r.right))}px;left:auto` : '';
       $('#overlay').innerHTML = `<div class="menu acct-pop" role="dialog" aria-label="내 정보 및 접속 상태" data-stop="1" style="${pos}">
         <div class="acct-hd"><span class="acct-av st-${sessCls}" role="img" aria-label="그룹웨어 ${sessTxt}" title="그룹웨어 ${sessTxt}">${esc(nm.slice(0, 1))}</span><div class="acct-id"><b>${esc(nm)}${role ? ` <span class="acct-role">${esc(role)}</span>` : ''}</b>${org ? `<div class="acct-org">${esc(org)}</div>` : ''}</div></div>
         ${expired || S.error ? `<div class="acct-band ${sessCls}" role="alert"><span>${expired ? '그룹웨어 로그인이 끝났습니다. 다시 불러와 로그인해 주세요.' : '그룹웨어 연결에 문제가 있습니다.'}</span><button type="button" class="acct-bb" data-act="relogin">${ic('refresh')}다시 불러오기</button></div>` : ''}
-        ${nowTxt ? `<button type="button" class="acct-now" data-act="view" data-v="today"><span class="acct-now-k">지금</span><span class="acct-now-t">${esc(nowTxt)}</span>${ic('chev')}</button>` : ''}
         <div class="acct-sec"><div class="acct-sl">화면 모드</div>${seg('theme', '화면 모드', S.settings.theme === 'dark' ? 'dark' : 'light', [['light', '밝게', 'sun'], ['dark', '어둡게', 'moon']])}</div>
         <div class="acct-sec"><div class="acct-sl">글자 크기 <span class="acct-sv" data-acct-fs>${fsName[S.settings.fontSize] || '보통'}</span></div>${seg('fs', '글자 크기', S.settings.fontSize || 'm', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '아주 크게']])}</div>
-        <div class="acct-conn">${chip(gcalOn, 'gsync', '구글 캘린더')}${chip(aiOn, 'ai', 'AI')}</div>
-        <div class="acct-list">${li('view', 'settings', 'gear', '설정')}${li('openHistory', '', 'clock', '자동화 작업 내역', histN ? '오늘 ' + histN + '건' : '')}${li('help', '', 'help', '사용법·단축키')}${li('openChangelog', '', 'doc', '업데이트 내역', 'v' + esc(VERSION))}</div>
+        <div class="acct-list">${li('view', 'settings', 'gear', '설정')}${li('openHistory', '', 'clock', '자동화 작업 내역', histN ? '오늘 ' + histN + '건' : '')}${li('help', '', 'help', '사용법·단축키')}</div>
         <div class="acct-foot"><span>Esc 닫기 · ↑↓ 이동</span>${syncTxt ? `<span>동기화 ${esc(syncTxt)}</span>` : ''}</div>
       </div>`;
       $('#acct')?.setAttribute('aria-expanded', 'true');
@@ -288,11 +279,6 @@
       g.style.setProperty('--i', String(i)); bs.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
     });
     const fl = pop.querySelector('[data-acct-fs]'); if (fl) fl.textContent = ({s: '작게', m: '보통', l: '크게', xl: '아주 크게'})[S.settings.fontSize] || '보통';
-  }
-  function acctGo(v) {
-    closeOverlay();
-    if (v === 'gsync') { go(typeof allowed === 'function' && !allowed('googleCalendar') ? 'settings' : 'gsync'); return; }
-    go('settings'); if (typeof HOME_ACTS === 'object' && HOME_ACTS && typeof HOME_ACTS.setJump === 'function') setTimeout(() => HOME_ACTS.setJump(null, v === 'conn' ? 'set-conn' : 'set-ai'), 0);
   }
   const fontStep = n => { const order = ['s', 'm', 'l', 'xl']; const i = Math.max(0, Math.min(3, order.indexOf(S.settings.fontSize) + n)); S.settings.fontSize = order[i]; saveLocal(); applyLook(); };
   const toggleTheme = () => { S.settings.theme = S.settings.theme === 'dark' ? 'light' : 'dark'; saveLocal(); applyLook(); };

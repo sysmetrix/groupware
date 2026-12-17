@@ -72,7 +72,6 @@
       case 'copy': copyText(v); break;
       case 'acctTheme': if (v === 'light' || v === 'dark') { if (S.settings.theme !== v) { S.settings.theme = v; saveLocal(); applyLook(); } acctSegSync(); } break;
       case 'acctFs': if (['s', 'm', 'l', 'xl'].includes(v)) { if (S.settings.fontSize !== v) { S.settings.fontSize = v; saveLocal(); applyLook(); } acctSegSync(); } break;
-      case 'acctGo': acctGo(v); break;
       case 'toastUndo': undo(); root.querySelector('.toast')?.remove(); break;
       case 'toastClose': root.querySelector('.toast')?.remove(); break;
       default: { const h = Object.hasOwn(HOME_ACTS, act) ? HOME_ACTS[act] : null; if (typeof h === 'function') return h(actEl, v, e); break; } // 영역 처리기(<영역>/actions.js 와 각 조각의 HOME_ACTS 등록). 자기 속성인 함수만 부르고, 비동기 처리기의 약속을 돌려준다
