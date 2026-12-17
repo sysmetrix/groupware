@@ -193,7 +193,7 @@
     return !!x && x.scope !== 'ref';
   }
   function doneBtnHtml(x, cls = 'btn') {
-    if (!doneOffered(x) || doneHas(x.key) || isCompleted(x.key)) return '';
+    if (!doneOffered(x) || doneHas(x.key) || (typeof isCompleted === 'function' && isCompleted(x.key))) return '';
     return `<button class="${cls}" data-act="markDone" data-k="${esc(x.key)}" title="처리했으면 완료로 표시합니다. 완료 항목에서 다시 볼 수 있습니다(그룹웨어 기록은 바뀌지 않습니다).">${ic('check')}완료</button>`;
   }
   function doneSyncAdd(keys) {
