@@ -51,7 +51,8 @@ test('예산 화면: 경과 빨간 선과 선형 추정이 없고 마감 띠와 
   const home = wc('budget/budget-home.js'), det = wc('budget/budget.js'), css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8');
   assert.doesNotMatch(home, /<b style="left:/); assert.doesNotMatch(css, /\.bm-bar b\{/);
   assert.doesNotMatch(home, /올해 경과 \$\{/); assert.doesNotMatch(det, /연말 단순 추정|executed \/ f/);
-  assert.match(home, /bmDeadlineHtml\(dl\)\}\n<section class="bm-sum" aria-label="내 사업 합계"/);
+  assert.match(home, /bmDeadlineHtml\(dl\)\}\$\{grpBar\}/);
+  assert.match(home, /<section class="bm-sum" aria-label="\$\{esc\(sumTitle\)\}"/);
   assert.match(home, /R\.budgetUnusedRisk\(Math\.max\(0, f\.budget - f\.forecast\), dl\)/);
   assert.match(det, /bmDeadlineHtml\(bmDeadline\(\)\)/);
   assert.match(css, /\.wc \.bm-dl-inner\{background:var\(--hi-soft\)\}/);
