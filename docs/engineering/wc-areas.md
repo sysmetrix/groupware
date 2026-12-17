@@ -6,8 +6,8 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 28 | 14 | 3 | 8 | 42 | 6 | 11 | 13 | 16 | 8 |  |
-| **home** | 37 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
+| **core** | · | 9 | 29 | 14 | 3 | 8 | 42 | 6 | 11 | 13 | 16 | 8 |  |
+| **home** | 37 | · | 14 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 42 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
 | **schedule** | 29 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |  |
 | **attendance** | 35 | 4 |  | 3 | · |  | 4 | 6 |  | 2 |  |  |  |
@@ -42,7 +42,7 @@
 | policy | 62 | 9 | 48 | 0 | 5 |
 | outlook | 5 | 3 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (158)
+## 뼈대(core)가 기능 영역을 부르는 곳 (159)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -144,6 +144,7 @@
 | `focusNext` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `focusPrev` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `hide` | todo/hide-snooze-undo.js | core/timers-keys.js |
+| `isCompleted` | todo/hide-snooze-undo.js | core/views.js |
 | `markDoneKeys` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `personalHomeDue` | todo/todo-views.js | core/views.js |
 | `pushUndo` | todo/hide-snooze-undo.js | core/data.js, core/events.js |
@@ -236,7 +237,7 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 46개.
+공개 이름 47개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -252,6 +253,7 @@
 | `focusNext` | todo/hide-snooze-undo.js | core |
 | `focusPrev` | todo/hide-snooze-undo.js | core |
 | `hide` | todo/hide-snooze-undo.js | core |
+| `isCompleted` | todo/hide-snooze-undo.js | core, home |
 | `markDoneKeys` | todo/hide-snooze-undo.js | chat, core |
 | `personalHomeDue` | todo/todo-views.js | chat, core, home |
 | `personalTodoIncomplete` | todo/todo-views.js | home |
