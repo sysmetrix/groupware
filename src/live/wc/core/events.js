@@ -67,7 +67,7 @@
       case 'theme': toggleTheme(); toast(S.settings.theme === 'dark' ? '다크 모드' : '라이트 모드'); break;
       case 'palRun': palExec(palItems[Number(el.dataset.i)]); break;
       case 'area': S.filter.area = v; renderMain(); break;
-      case 'showHidden': S.filter.showHidden = !S.filter.showHidden; renderMain(); break;
+      case 'showHidden': S.filter.showHidden = v === 'done' ? (S.filter.showHidden === 'done' ? false : 'done') : (S.filter.showHidden === true ? false : true); renderMain(); break;
       case 'menuAcct': if (S.menuOpen === 'acct') closeOverlay(); else { closeOverlay(); openMenu('acct', el); } break;
       case 'copy': copyText(v); break;
       case 'acctTheme': if (v === 'light' || v === 'dark') { if (S.settings.theme !== v) { S.settings.theme = v; saveLocal(); applyLook(); } acctSegSync(); } break;

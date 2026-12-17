@@ -41,7 +41,7 @@
     if (!base || !f || f.err) return true;
     return Object.keys(todoEditorDiff(base, f)).length > 0;
   }
-  function todoForceClose() { todoSubEditEnd(); TD.sel = ''; if (typeof todoFilesReset === 'function') todoFilesReset(); else TD.edFiles = null; TD.dirty = false; TD.draft = null; TD.edMeta = null; todoCleanupWorkspace(); const previous = todoReturnFocus; todoReturnFocus = null; renderMain(); if (previous?.element?.isConnected) previous.element.focus(); else { const candidates = [...root.querySelectorAll('[data-act]')]; (candidates.find(x => x.dataset.act === previous?.act && (!previous.id || x.dataset.id === previous.id)) || root.querySelector('[data-act=tdNew]'))?.focus(); } }
+  function todoForceClose() { const wasOver = !!TD.over; todoSubEditEnd(); TD.sel = ''; if (typeof todoFilesReset === 'function') todoFilesReset(); else TD.edFiles = null; TD.dirty = false; TD.draft = null; TD.edMeta = null; todoCleanupWorkspace(); const previous = todoReturnFocus; todoReturnFocus = null; if (!wasOver) renderMain(); if (previous?.element?.isConnected) previous.element.focus(); else { const candidates = [...root.querySelectorAll('[data-act]')]; (candidates.find(x => x.dataset.act === previous?.act && (!previous.id || x.dataset.id === previous.id)) || root.querySelector('[data-act=tdNew]'))?.focus(); } }
   function todoAskClose() {
     closeOverlay(); S.paletteOpen = true;
     $('#overlay').innerHTML = `<div class="modal" data-act="tdAskStay"><div class="dlg" data-stop="1" role="alertdialog" aria-label="저장하지 않은 변경" style="width:min(440px,94vw)"><h2 class="u-mt-0">저장할까요?</h2><p>고친 내용이 아직 저장되지 않았습니다.</p><div class="acts u-jc-flex-end"><button class="btn" data-act="tdAskStay">계속 편집</button><button class="btn danger" data-act="tdAskDiscard">저장 안 함</button><button class="btn primary" data-act="tdAskSave">저장</button></div></div></div>`;
@@ -65,19 +65,20 @@
   HOME_ACTS.tdToggle = async el => {
     const id = el.dataset.id, t = todoFind(id); if (!t) return;
     const undoable = !t.done && !(t.meta && t.meta.rp); // 반복 ToDo는 다음 회차가 이미 만들어져 되돌리지 않는다
-    if (undoable) pushUndo('끝냄 표시');
+    if (undoable) pushUndo('완료 처리');
     const r = await todoToggle(id);
     if (!r.ok) { if (undoable) S.undo.pop(); toast(r.text); return; }
-    if (r.done && t.meta && t.meta.rp) toast(`끝냄으로 표시했습니다. 다음 회차(${R.tdRepeatLabel(t.meta.rp)})를 만듭니다.`);
-    else if (r.done) { const u = S.undo.at(-1); if (u) u.after = () => todoToggle(id, false); toastUndo('끝냄으로 표시했습니다(그룹웨어 ToDo 완료).'); }
-    else toast('끝냄을 취소했습니다.');
+    if (r.done && t.meta && t.meta.rp) toast(`완료했습니다. 다음 회차(${R.tdRepeatLabel(t.meta.rp)})를 만듭니다.`);
+    else if (r.done) { const u = S.undo.at(-1); if (u) u.after = () => todoToggle(id, false); toastUndo('완료했습니다(그룹웨어 ToDo 완료).'); }
+    else toast('완료를 취소했습니다.');
+    { const b = typeof root === 'object' && root ? root.querySelector('#tdEd [data-act=tdToggle]') : null; if (b && b.dataset.id === id) { const d = !!r.done; b.classList.toggle('on', d); b.setAttribute('aria-pressed', String(d)); b.innerHTML = ic('check') + (d ? '완료 취소' : '완료'); } }
   };
-  // 지우기 확인은 화면 안의 창으로 받는다(그 버튼을 누른 동작으로 지우기가 허용된다)
+  // 삭제 확인은 화면 안의 창으로 받는다(그 버튼을 누른 동작으로 삭제가 허용된다)
   HOME_ACTS.tdDel = el => {
     const t = todoFind(el.dataset.id); if (!t) return;
     if (t.readonly) { toast('다른 사람이 준 ToDo는 그룹웨어에서 처리해 주세요.'); return; }
     closeOverlay(); S.paletteOpen = true;
-    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-label="할 일 지우기" style="width:min(460px,94vw)"><h2 class="u-mt-0">할 일 지우기</h2><p>“${esc(t.title)}”을(를) 그룹웨어 ToDo에서 지웁니다.${(t.checklist || []).length ? ` 체크리스트 ${t.checklist.length}줄도 함께 지워집니다.` : ''}${t.meta && t.meta.b && t.meta.b.c ? ' 예산 집행 계획에서도 빠집니다.' : ''}</p><div class="acts u-jc-flex-end"><button class="btn" data-act="closeOverlay">취소</button><button class="btn danger" data-act="tdDelYes" data-id="${esc(t.id)}">지우기</button></div></div></div>`;
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-label="할 일 삭제" style="width:min(460px,94vw)"><h2 class="u-mt-0">할 일 삭제</h2><p>“${esc(t.title)}”을(를) 그룹웨어 ToDo에서 삭제합니다.${(t.checklist || []).length ? ` 체크리스트 ${t.checklist.length}줄도 함께 삭제됩니다.` : ''}${t.meta && t.meta.b && t.meta.b.c ? ' 예산 집행 계획에서도 빠집니다.' : ''}</p><div class="acts u-jc-flex-end"><button class="btn" data-act="closeOverlay">취소</button><button class="btn danger" data-act="tdDelYes" data-id="${esc(t.id)}">삭제</button></div></div></div>`;
     setTimeout(() => $('#overlay [data-act="tdDelYes"]')?.focus(), 30);
   };
   HOME_ACTS.tdDelYes = async el => {
@@ -85,7 +86,7 @@
     const mark = typeof overlayMark === 'function' ? overlayMark() : 0;
     const r = await todoRemove(id);
     if (typeof overlayLive !== 'function' || overlayLive(mark)) closeOverlay();
-    toast(r.ok ? '지웠습니다.' : r.text);
+    toast(r.ok ? '삭제했습니다.' : r.text);
   };
   HOME_ACTS.tdSubAdd = async () => {
     const i = $('#tdeSub'); const v = i ? i.value.trim() : '';

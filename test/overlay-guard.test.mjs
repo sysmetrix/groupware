@@ -222,7 +222,7 @@ test('할 일 지우기: 지우는 중 연 다른 창은 닫지 않고, 열어 �
   let p = yes(); openOther(ctx);
   d.resolve({ok: true}); await p;
   assert.equal(ctx.overlay.innerHTML, '<div>다른 창</div>');
-  assert.match(ctx.toasts.join(' '), /지웠습니다/);
+  assert.match(ctx.toasts.join(' '), /삭제했습니다/);
   ({ctx, yes, d} = delCtx());
   p = yes(); d.resolve({ok: true}); await p;
   assert.equal(ctx.overlay.innerHTML, '');

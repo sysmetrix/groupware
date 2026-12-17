@@ -372,6 +372,8 @@
   const hl = (text, kw) => { const t = String(text ?? ''); if (!kw) return esc(t); const i0 = []; const low = t.toLowerCase(), k = String(kw).toLowerCase(); let i = low.indexOf(k); while (i >= 0 && i0.length < 50) { i0.push(i); i = low.indexOf(k, i + k.length); } if (!i0.length) return esc(t); let out = '', p = 0; for (const s of i0) { out += esc(t.slice(p, s)) + `<mark>${esc(t.slice(s, s + k.length))}</mark>`; p = s + k.length; } return out + esc(t.slice(p)); };
   // v1.74: 확인(끝냄) 표시는 할 일 영역의 확인 기록(doneHas, 그룹웨어 ToDo로 PC 사이에 맞춤)에도 있다.
   const isHidden = k => !!S.hidden[k] || (typeof doneHas === 'function' && doneHas(k));
+  // 숨김·미룸이 아니라 완료로 가려진 항목인가(숨겨진 것 중에서만 센다: 되돌리기로 숨김이 풀리면 완료도 아니다)
+  const isCompleted = k => !!k && isHidden(k) && ((typeof doneHas === 'function' && doneHas(k)) || (typeof doneLocalMap === 'function' && Object.prototype.hasOwnProperty.call(doneLocalMap(), k)));
   const isSnoozed = k => S.snooze[k] && S.snooze[k] > Date.now();
   const tomorrow8 = () => { const t = new Date(); t.setDate(t.getDate() + 1); t.setHours(8, 0, 0, 0); return t.getTime(); };
   const uid = () => `t${Date.now()}${Math.random().toString(36).slice(2, 6)}`;

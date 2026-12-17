@@ -28,7 +28,7 @@
     const refN = visibleActions().filter(x => !isMine(x)).length;
     const f = S.filter;
     const tab = src === 'gw' ? S.todayTab || 'mine' : 'mine';
-    const hiddenN = S.a.actions.filter(x => isHidden(x.key) || isSnoozed(x.key)).length;
+    const doneN = S.a.actions.filter(x => isCompleted(x.key)).length, hiddenN = S.a.actions.filter(x => (isHidden(x.key) || isSnoozed(x.key)) && !isCompleted(x.key)).length;
     const curList = tab === 'mine' ? (f.level === 'wait' ? visibleActions().filter(x => isMine(x) && stateOf(x) === 'wait') : mine) : visibleActions().filter(x => !isMine(x));
     const areas = [['all', '전체'], ['메일', '메일'], ['결재', '결재'], ['근태', '근태'], ['공지', '공지']].filter(([a]) => a === 'all' || curList.some(x => x.area === a));
     const acnt = a => a === 'all' ? curList.length : curList.filter(x => x.area === a).length;
@@ -51,7 +51,7 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
   <label class="srch-in"><input type="search" class="inp grow" id="qfilter" placeholder="목록에서 검색" value="${esc(f.q)}" aria-label="목록에서 검색"></label>
   ${tab === 'mine' && (f.level === 'all' || f.level === 'urgent') && !f.showHidden ? `<button class="chip ${f.level === 'urgent' ? 'on' : ''}" aria-pressed="${f.level === 'urgent'}" data-act="stateFilter" data-v="urgent">${src === 'all' ? '급한 일·오늘까지' : '급한 일만'}</button>` : ''}
   ${f.level !== 'all' && (f.level !== 'urgent' || f.showHidden) ? `<button class="chip on" data-act="stateFilter" data-v="all" title="이 조건 풀기">${esc(STATE_GROUP[f.level] || '')}만 ${ic('x')}</button>` : ''}
-  ${hiddenN || f.showHidden ? `<button class="chip ${f.showHidden ? 'on' : ''}" aria-pressed="${!!f.showHidden}" data-act="showHidden" title="이 화면에서 숨기거나 내일로 미룬 항목">${ic('eye')}숨긴 항목 ${hiddenN}</button>` : ''}
+  ${doneN || f.showHidden === 'done' ? `<button class="chip ${f.showHidden === 'done' ? 'on' : ''}" aria-pressed="${f.showHidden === 'done'}" data-act="showHidden" data-v="done" title="완료로 표시한 항목">${ic('check')}완료 ${doneN}</button>` : ''}${hiddenN || f.showHidden === true ? `<button class="chip ${f.showHidden === true ? 'on' : ''}" aria-pressed="${f.showHidden === true}" data-act="showHidden" data-v="hide" title="이 화면에서 숨기거나 내일로 미룬 항목">${ic('eye')}숨긴 항목 ${hiddenN}</button>` : ''}
   <span id="focusSlot" class="today-focus">${focusBtnHtml()}</span>
 </div>
 
@@ -99,8 +99,15 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
       if (xs.length && !groups.some(g => g.name === STATE_GROUP[st])) groups.push({name: STATE_GROUP[st], xs});
     }
     const body = groups.map(g => `<div class="grp">${esc(g.name)}<span class="c">${g.xs.length}</span></div><div class="list" role="list">${g.xs.map(x => actionRow(x)).join('')}</div>`).join('');
-    const empty = !mine.length ? `<div class="list"><div class="empty"><div class="ill u-w-36px u-h-36px u-c-var-ok">${ic('check', '')}</div><b>${gaps ? '일부 자료를 읽지 못했습니다' : S.filter.showHidden ? '조건에 맞는 숨긴 항목이 없습니다' : S.filter.q || lvl !== 'all' || S.filter.area !== 'all' ? '조건에 맞는 항목이 없습니다' : '조회된 그룹웨어 처리·확인 항목이 없습니다'}</b>${gaps ? '전체 목록을 확인할 수 없습니다. 새로 고침 후 다시 확인하세요.' : ''}</div></div>` : '';
+    const empty = !mine.length ? (gaps ? todayEmpty('gap', '일부 자료를 읽지 못했습니다', '전체 목록을 확인할 수 없습니다. 새로 읽은 뒤 다시 확인해 주세요.') : S.filter.showHidden === 'done' ? todayEmpty('done', '완료한 항목이 없습니다', '항목을 완료로 표시하면 여기에 모입니다.') : S.filter.showHidden ? todayEmpty('filter', '숨긴 항목이 없습니다', '숨기거나 내일로 미룬 항목이 여기에 모입니다.') : S.filter.q || lvl !== 'all' || S.filter.area !== 'all' ? todayEmpty('filter', '조건에 맞는 항목이 없습니다', '조건을 풀면 전체 목록을 볼 수 있습니다.') : todayEmpty('none', '지금 처리할 그룹웨어 항목이 없습니다', '결재·메일·공지에서 확인할 일이 생기면 여기에 모입니다.')) : '';
     return empty + body;
+  }
+
+  // 빈 목록 안내: 원형 아이콘 + 제목 + 한 줄 설명 + 알맞은 단추(고정 문구만 쓰므로 esc로 한 번 거른다).
+  function todayEmpty(kind, title, hint) {
+    const ico = {none: 'inbox', filter: 'search', gap: 'alert', done: 'check'}[kind] || 'inbox';
+    const act = kind === 'filter' ? '<button class="btn sm" data-act="todayReset">조건 풀기</button>' : kind === 'gap' || kind === 'none' ? `<button class="btn sm" data-act="refresh">${ic('refresh')}새로 읽기</button>` : '';
+    return `<div class="list"><div class="empty empty-card ${kind}" role="status"><span class="empty-ic" aria-hidden="true">${ic(ico)}</span><b>${esc(title)}</b>${hint ? `<p>${esc(hint)}</p>` : ''}${act}</div></div>`;
   }
 
   // 전체 보기: 출처를 구별하고 기한이 지난 일과 오늘 마감을 먼저 보여 준다.
@@ -121,7 +128,7 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
     const later = pLater.length ? `<h2 class="grp">개인 ToDo · 내일 이후·기한 없음<span class="c">${pLater.length}</span></h2>${tdList(laterShown)}${pLater.length > TODAY_LATER_MAX ? `<p class="muted lean-note">외 ${pLater.length - TODAY_LATER_MAX}건 · <button class="linkbtn" data-act="todoSrc" data-v="mine">개인 ToDo 전체 보기</button></p>` : ''}` : '';
     const pNote = pt.state === 'loading' ? '<p class="muted lean-note" role="status">개인 ToDo를 읽는 중입니다.</p>' : pt.state === 'err' ? '<p class="muted lean-note" role="status">개인 ToDo를 읽지 못해 그룹웨어 업무만 보여 드립니다.</p>' : pt.state === 'partial' ? '<p class="muted lean-note" role="status">개인 ToDo는 확인된 목록만 보입니다.</p>' : '';
     if (!body && !later && pNote && !gaps) return pNote;
-    if (!body && !later) return `${pNote}<div class="list"><div class="empty"><div class="ill u-w-36px u-h-36px u-c-var-ok">${ic('check', '')}</div><b>${gaps ? '일부 자료를 읽지 못했습니다' : S.filter.q || lvl !== 'all' ? '조건에 맞는 할 일이 없습니다' : '조회된 할 일이 없습니다'}</b>${gaps ? '전체 목록을 확인할 수 없습니다. 새로 고침 후 다시 확인하세요.' : ''}</div></div>`;
+    if (!body && !later) return pNote + (gaps ? todayEmpty('gap', '일부 자료를 읽지 못했습니다', '전체 목록을 확인할 수 없습니다. 새로 읽은 뒤 다시 확인해 주세요.') : S.filter.q || lvl !== 'all' ? todayEmpty('filter', '조건에 맞는 할 일이 없습니다', '조건을 풀면 전체 목록을 볼 수 있습니다.') : todayEmpty('none', '지금 할 일이 없습니다', '그룹웨어 업무와 개인 ToDo에 처리할 일이 생기면 여기에 모입니다.'));
     return pNote + body + later;
   }
 
@@ -136,8 +143,8 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
     const head = ref ? (x.refReason || x.kind) : (x.headline || x.kind);
     const typeIcon = {doc: 'doc', mail: 'mail', notice: 'bell', attendance: 'clock', leave: 'cal', conflict: 'alert'}[x.type] || 'doc';
     const doneMk = typeof doneHas === 'function' && doneHas(x.key);
-    const note = isSnoozed(x.key) ? '내일 다시' : doneMk ? '확인함' : isHidden(x.key) ? (stale ? '숨겼지만 남음' : '숨김') : S.plan[x.key] ? (BUCKET_NAME[S.plan[x.key]] || '') : '';
-    const done = !ref && !doneMk && (typeof doneOffered === 'function' ? doneOffered(x) : st === 'confirm');
+    const note = isSnoozed(x.key) ? '내일 다시' : isCompleted(x.key) ? (stale ? '완료했지만 남음' : '완료') : isHidden(x.key) ? (stale ? '숨겼지만 남음' : '숨김') : S.plan[x.key] ? (BUCKET_NAME[S.plan[x.key]] || '') : '';
+    const done = !ref && !doneMk && !isCompleted(x.key) && (typeof doneOffered === 'function' ? doneOffered(x) : st === 'confirm');
     const tip = [x.title, head, ...facts].filter(Boolean).join(' · ');
     return `<div class="row lean ${ref ? 'ref' : ''} ${S.sel && S.sel.key === x.key ? 'sel' : ''} ${isHidden(x.key) || isSnoozed(x.key) ? 'hid' : ''} ${S.multi.has(x.key) ? 'multi' : ''}" role="listitem" tabindex="0" data-act="selAction" data-k="${k}" title="${esc(tip)}">
       ${ref ? `<span class="type-icon">${ic(typeIcon)}</span>` : `<label class="task-pick"><input class="ck" type="checkbox" data-act="multi" data-k="${k}" ${S.multi.has(x.key) ? 'checked' : ''} aria-label="선택: ${esc(x.title)} (여러 건 처리용)"></label>`}
@@ -145,7 +152,7 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
       <div class="mn"><span class="t">${S.newKeys.has(x.key) ? '<span class="bdg new">새</span> ' : ''}${esc(x.title)}</span><span class="what ${ref ? '' : st}">${esc(head)}</span></div>
       ${dl}${note ? `<span class="bdg tag">${esc(note)}</span>` : ''}
       <span class="w">${esc(shortWhen(x.when))}</span>
-      <span class="qa">${!ref && (isHidden(x.key) || isSnoozed(x.key)) ? `<button class="btn sm ghost icon" data-act="unhide" data-k="${k}" title="다시 목록에 보이기(확인함이면 다른 PC에서도)" aria-label="다시 보이기">${ic('eye')}</button>` : ''}${done ? `<button class="btn sm ghost icon" data-act="markDone" data-k="${k}" title="확인했으면 끝냄 표시(다른 PC·모바일에도 반영)" aria-label="확인함">${ic('check')}</button>` : ''}<button class="btn sm ghost icon" data-act="rowMenu" data-k="${k}" title="미루기·숨기기·할 일에 추가" aria-label="${esc(x.title)} 더 보기">${ic('more')}</button></span>
+      <span class="qa">${!ref && (isHidden(x.key) || isSnoozed(x.key)) ? `<button class="btn sm ghost icon" data-act="unhide" data-k="${k}" title="${isCompleted(x.key) ? '완료 취소(다른 PC에서도 다시 보입니다)' : '다시 목록에 보이기'}" aria-label="${isCompleted(x.key) ? '완료 취소' : '다시 보이기'}">${ic('eye')}</button>` : ''}${done ? `<button class="btn sm ghost icon" data-act="markDone" data-k="${k}" title="처리했으면 완료로 표시" aria-label="완료">${ic('check')}</button>` : ''}<button class="btn sm ghost icon" data-act="rowMenu" data-k="${k}" title="미루기·숨기기·할 일에 추가" aria-label="${esc(x.title)} 더 보기">${ic('more')}</button></span>
     </div>`;
   }
 

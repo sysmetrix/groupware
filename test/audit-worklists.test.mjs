@@ -33,7 +33,7 @@ function setup() {
     STATE_NAME, STATE_GROUP: {...STATE_NAME, overdue: STATE_NAME.urgent},
     R: {...home, ...todo, approvalStatus, approvalStatusSummary, AP_STATUS_KINDS, AP_STATUS_NAME, kstNow: () => ({date: day}), isNoiseMail: x => x.subject.includes('광고')},
     GW: {links: {compose: () => ''}}, ic: () => '', esc: x => String(x ?? '').replaceAll('"', '&quot;'),
-    today: () => day, isHidden: () => false, isSnoozed: () => false, todoMd: String,
+    today: () => day, isHidden: () => false, isCompleted: () => false, isSnoozed: () => false, todoMd: String,
     todoNavDue: () => todo.tdWrapUp(TD.list, new Date(day+'T03:00:00Z')).filter(t => !t.readonly),
     $: () => null, dateField: (id, v) => '<i data-date="' + id + '">' + v + '</i>', pgh: (title, sub, tools) => '<h1>' + title + '</h1>' + (sub || '') + (tools || ''),
   };
