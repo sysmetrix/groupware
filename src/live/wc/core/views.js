@@ -3,16 +3,15 @@
   // ---------- views ----------
   const VIEWS = [
     // v1.23: 핵심 4(할 일·일정·예약·근태·연차·예산 집행)를 홈 다음 1~5번(Alt+1~5)에 고정하고, 나머지는 '문서·소통'으로 내린다.
-    // 배열 순서가 Alt+숫자 순서다. 왼쪽 메뉴 9개가 먼저, 메뉴 안 탭으로 들어가는 화면이 뒤에 온다.
+    // v1.193: 사이드바 '찾기'를 '결재·메일' 안 탭으로 결합하고, '보고' 안에 '오늘 브리핑'을 독립 탭으로 격상했다.
     {id: 'home', label: '홈'}, {id: 'today', label: '할 일'}, {id: 'calendar', label: '일정·예약'}, {id: 'attendance', label: '근태·연차'}, {id: 'budget', label: '예산 집행'},
-    {id: 'approval', label: '결재·메일'}, {id: 'search', label: '찾기'}, {id: 'report', label: '보고'}, {id: 'settings', label: '설정'},
-    // v1.115: 정책 동향은 보고 안의 탭에서 왼쪽 메뉴로 나왔다(문서·소통 묶음, 보고 바로 아래). Alt+1~9는 그대로라 열 번째인 이 메뉴에는 Alt 번호가 없고 Ctrl+K·홈 카드로 연다.
-    {id: 'policy', label: '정책 동향'},
-    {id: 'mail', label: '메일'}, {id: 'notifications', label: '알림'}, {id: 'mytodo', label: '개인 ToDo'}, {id: 'board', label: '보드'}, {id: 'resource', label: '자원 예약'}, {id: 'gcal', label: '구글 캘린더'},
-    {id: 'gsync', label: '구글 연동'}, {id: 'docs', label: '결재문서 찾기'}, {id: 'people', label: '사람·조직'}, {id: 'overview', label: '업무 현황'},
+    {id: 'approval', label: '결재·메일'}, {id: 'report', label: '보고'}, {id: 'policy', label: '정책 동향'}, {id: 'settings', label: '설정'},
+    {id: 'mail', label: '메일'}, {id: 'notifications', label: '알림'}, {id: 'search', label: '통합검색'}, {id: 'docs', label: '결재문서 찾기'}, {id: 'people', label: '사람·조직'},
+    {id: 'mytodo', label: '개인 ToDo'}, {id: 'board', label: '보드'}, {id: 'resource', label: '자원 예약'}, {id: 'gcal', label: '구글 캘린더'},
+    {id: 'gsync', label: '구글 연동'}, {id: 'briefing', label: '오늘 브리핑'}, {id: 'overview', label: '업무 현황'},
   ];
   // 메뉴에 따로 두지 않고 상위 화면 안의 탭으로 들어가는 화면(기능과 화면 id는 그대로, 메뉴만 합침). 옛 주소(gw-view)·비서 open_view도 이 표로 새 메뉴 안에서 열린다.
-  const VIEW_PARENT = {mail: 'approval', notifications: 'approval', mytodo: 'today', board: 'today', resource: 'calendar', gcal: 'calendar', gsync: 'settings', docs: 'search', people: 'search', overview: 'report'};
+  const VIEW_PARENT = {mail: 'approval', notifications: 'approval', search: 'approval', docs: 'approval', people: 'approval', mytodo: 'today', board: 'today', resource: 'calendar', gcal: 'calendar', gsync: 'settings', briefing: 'report', overview: 'report'};
   // 시작 화면: 이 페이지에서 처음 열 때만 적용한다(이미 열어 쓰던 화면은 그대로). 고른 화면이 없어졌거나 막혔으면 홈.
   function startViewPick() {
     let v = S.settings.startView; if (v === 'last') v = store.get('lastView', 'home');
@@ -80,9 +79,8 @@
     const p = navView();
     if (p === 'today') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="할 일 보기 방식">${tabOf(['today', 'mytodo'], '목록')}${tab('board', '보드')}</div></div>`;
     if (p === 'calendar') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="일정 및 예약">${tabOf(['calendar', 'gcal'], '달력')}${allowed('resource') ? tab('resource', '자원 예약') : ''}</div>${allowed('googleCalendar') && ['calendar', 'gcal'].includes(S.view) ? `<div class="seg" role="group" aria-label="달력 출처">${[['calendar', '그룹웨어'], ['gcal', '구글 캘린더']].map(([id, n]) => `<button class="${S.view === id ? 'on' : ''}" aria-pressed="${S.view === id}" data-act="view" data-v="${id}">${n}</button>`).join('')}</div>` : ''}</div>`;
-    if (p === 'approval') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="결재 메일 알림">${tab('approval', '결재·문서유통')}${tab('mail', '메일')}${tab('notifications', '알림')}</div></div>`;
-    if (p === 'search') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="찾는 자료">${tab('search', '통합검색')}${tab('docs', '결재문서 (기안·접수·발송)')}${tab('people', '사람·조직')}</div></div>`;
-    if (p === 'report') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="보고 및 현황">${tab('report', '보고서')}${tab('overview', '업무 현황')}</div></div>`;
+    if (p === 'approval') return `<div class="vtabs ap-vtabs"><div class="seg" role="tablist" aria-label="결재 메일 알림">${tab('approval', '결재·문서유통')}${tab('mail', '메일')}${tab('notifications', '알림')}</div><div class="seg" role="tablist" aria-label="찾는 자료">${tab('search', '통합검색')}${tab('docs', '결재문서 찾기')}${tab('people', '사람·조직')}</div></div>`;
+    if (p === 'report') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="보고 및 현황">${tab('report', '보고서')}${tab('briefing', '오늘 브리핑')}${tab('overview', '업무 현황')}</div></div>`;
     if (p === 'settings' && allowed('googleCalendar')) return `<div class="vtabs"><div class="seg" role="tablist" aria-label="설정 구분">${tab('settings', '설정')}${tab('gsync', '구글 연동')}</div></div>`;
     return '';
   }
@@ -221,7 +219,7 @@
     htmlSet(b, parts.join(''));
   }
   const MODNAME = {mail: '메일', approval: '전자결재', notice: '공지', schedule: '일정', attendance: '근태', leave: '연차', budget: '예산', alerts: '알림'};
-  const VIEW_ICON = {notifications: 'bell', people: 'user', docs: 'search', home: 'n-home', today: 'n-todo', overview: 'chart', approval: 'n-doc', mail: 'mail', search: 'n-find', board: 'board', mytodo: 'check', calendar: 'n-cal', gcal: 'gcal', gsync: 'gcal', budget: 'n-wallet', attendance: 'n-clock', resource: 'car', report: 'n-report', settings: 'n-gear', policy: 'spark'};
+  const VIEW_ICON = {notifications: 'bell', people: 'user', docs: 'search', home: 'n-home', today: 'n-todo', briefing: 'n-report', overview: 'chart', approval: 'n-doc', mail: 'mail', search: 'n-find', board: 'board', mytodo: 'check', calendar: 'n-cal', gcal: 'gcal', gsync: 'gcal', budget: 'n-wallet', attendance: 'n-clock', resource: 'car', report: 'n-report', settings: 'n-gear', policy: 'spark'};
   let approvalNavOpen = false;
   function renderNav() {
     const u = S.a ? S.a.unknown : {};
@@ -259,7 +257,7 @@
     const topViews = VIEWS.filter(v => !VIEW_PARENT[v.id] && v.id !== 'settings');
     const settingsView = VIEWS.find(v => v.id === 'settings');
     // 메뉴 묶음: 매일 보는 것 → 처리하는 업무 → 찾아보는 자료 → 사람. 어디에도 없는 화면은 마지막 묶음에 붙는다.
-    const NAV_GROUPS = [['', ['home']], ['핵심', ['today', 'calendar', 'attendance', 'budget']], ['문서·소통', ['approval', 'search', 'report', 'policy']]];
+    const NAV_GROUPS = [['', ['home']], ['핵심', ['today', 'calendar', 'attendance', 'budget']], ['문서·소통', ['approval', 'report', 'policy']]];
     const grouped = new Set(NAV_GROUPS.flatMap(g => g[1]));
     const navGroups = NAV_GROUPS.map(([label, ids], gi) => {
       const vs = topViews.filter(v => ids.includes(v.id) || (gi === NAV_GROUPS.length - 1 && !grouped.has(v.id)));
@@ -279,7 +277,7 @@
     if (!S.a) { el.innerHTML = S.error && S.error !== 'SESSION' ? `<div class="empty"><div class="ill">${ic('alert')}</div><b>자료를 읽지 못했습니다</b>${esc(S.error)}<div class="acts u-jc-center"><button class="btn primary" data-act="refresh">다시 시도</button></div></div>` : `<div class="pgh"><h1>그룹웨어 자료를 읽는 중입니다</h1><span class="spin"></span></div><div class="list">${'<div class="sk row"></div>'.repeat(6)}</div>`; return; }
     const scroll = el.scrollTop;
     if (S.view === 'home' && typeof homePartialRefresh === 'function' && homePartialRefresh()) return; // 홈이 이미 그려져 있으면 입력창을 건드리지 않고 요약만 갱신
-    const fn = {notifications: vNotifications, people: vPeople, docs: vDocs, home: vHome, today: vToday, overview: vOverview, approval: vApproval, mail: vMail, search: vSearch, board: vBoard, mytodo: vMyTodo, calendar: vCalendar, gcal: vGcal, gsync: vGsync, budget: vBudget, attendance: vAttendance, resource: vResource, report: vReport, settings: vSettings, policy: typeof vPolicy === 'function' ? vPolicy : vToday}[S.view] || vToday;
+    const fn = {notifications: vNotifications, people: vPeople, docs: vDocs, home: vHome, today: vToday, briefing: typeof vBriefing === 'function' ? vBriefing : vReport, overview: vOverview, approval: vApproval, mail: vMail, search: vSearch, board: vBoard, mytodo: vMyTodo, calendar: vCalendar, gcal: vGcal, gsync: vGsync, budget: vBudget, attendance: vAttendance, resource: vResource, report: vReport, settings: vSettings, policy: typeof vPolicy === 'function' ? vPolicy : vToday}[S.view] || vToday;
     const keptFocus = focusKeep(el);
     const focusedTab = root.activeElement?.closest('[role=tab]');
     const tabGroup = focusedTab?.closest('[role=tablist]');
@@ -295,7 +293,7 @@
     focusBack(el, keptFocus);
     el.scrollTop = scroll;
     if (S.view === 'notifications' && NTF.items === null && !NTF.loading && !NTF.error) { loadNotifications(); return; }
-    if (S.view === 'report') renderBriefFrame();
+    if (S.view === 'briefing' && typeof renderBriefFrame === 'function') renderBriefFrame();
     if (S.view === 'settings' && typeof settingsPaneApply === 'function') settingsPaneApply();
     if (S.view === 'budget' && !S.budget.table && !S.budget.busy) loadBudget();
     if (S.view === 'attendance' && !S.att.rows && !S.att.busy && !S.att.error) loadAttendance();

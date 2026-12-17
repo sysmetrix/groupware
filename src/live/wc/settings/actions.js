@@ -22,12 +22,43 @@
   HOME_ACTS.setSecReset = (el, v, e) => { settingsSecDefaults(v); };
   HOME_ACTS.setImport = (el, v, e) => { const fi = $('#setImportFile'); if (fi) fi.click(); };
   HOME_ACTS.dlBrief = (el, v, e) => { download(`그룹웨어_브리핑_${today()}.html`, briefExportHtml(), 'text/html;charset=utf-8'); };
+  HOME_ACTS.dlBriefHwpx = (el, v, e) => {
+    try {
+      const t = briefExportTable(), bytes = R.docExportHwpx(t), name = `그룹웨어_브리핑_${today()}.hwpx`;
+      GW.saveBlob(new Blob([bytes], {type: 'application/hwp+zip'}), name);
+      toast(`한글(HWPX) 파일로 내려받았습니다: ${name}`);
+    } catch (err) { toast('한글 파일을 만들지 못했습니다: ' + String((err && err.message) || err).slice(0, 80)); }
+  };
+  HOME_ACTS.dlBriefXlsx = (el, v, e) => {
+    try {
+      const t = briefExportTable(), bytes = R.docExportXlsx(t), name = `그룹웨어_브리핑_${today()}.xlsx`;
+      GW.saveBlob(new Blob([bytes], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), name);
+      toast(`엑셀(XLSX) 파일로 내려받았습니다: ${name}`);
+    } catch (err) { toast('엑셀 파일을 만들지 못했습니다: ' + String((err && err.message) || err).slice(0, 80)); }
+  };
   HOME_ACTS.printBrief = (el, v, e) => { const w = window.open('', '_blank'); if (w) { w.document.write(briefExportHtml()); w.document.close(); setTimeout(() => w.print(), 400); } };
   HOME_ACTS.richBrief = (el, v, e) => { copyRich(briefHtml(), briefExportText()); };
   HOME_ACTS.mkWeekly = (el, v, e) => { makeWeekly(); };
   HOME_ACTS.wkPreset = (el, v, e) => { reportPreset(v); };
   HOME_ACTS.richWeekly = (el, v, e) => { if (!S.weekly.trim()) { toast('복사할 초안이 없습니다.'); return; } const text = weeklyExportText(); copyRich(weeklyHtml(text), text); };
-  HOME_ACTS.dlWeekly = (el, v, e) => { if (S.weekly.trim()) download(`주간업무실적_${today()}.txt`, weeklyExportText()); else toast('저장할 초안이 없습니다.'); };
+  HOME_ACTS.dlWeekly = (el, v, e) => { if (S.weekly.trim()) download(`업무실적보고서_${today()}.txt`, weeklyExportText()); else toast('저장할 초안이 없습니다.'); };
+  HOME_ACTS.dlWeeklyHtml = (el, v, e) => { if (S.weekly.trim()) download(`업무실적보고서_${today()}.html`, weeklyExportDocumentHtml(weeklyExportText()), 'text/html;charset=utf-8'); else toast('저장할 초안이 없습니다.'); };
+  HOME_ACTS.dlWeeklyHwpx = (el, v, e) => {
+    if (!S.weekly.trim()) { toast('저장할 초안이 없습니다.'); return; }
+    try {
+      const t = weeklyExportTable(), bytes = R.docExportHwpx(t), name = `업무실적보고서_${today()}.hwpx`;
+      GW.saveBlob(new Blob([bytes], {type: 'application/hwp+zip'}), name);
+      toast(`한글(HWPX) 파일로 내려받았습니다: ${name}`);
+    } catch (err) { toast('한글 파일을 만들지 못했습니다: ' + String((err && err.message) || err).slice(0, 80)); }
+  };
+  HOME_ACTS.dlWeeklyXlsx = (el, v, e) => {
+    if (!S.weekly.trim()) { toast('저장할 초안이 없습니다.'); return; }
+    try {
+      const t = weeklyExportTable(), bytes = R.docExportXlsx(t), name = `업무실적보고서_${today()}.xlsx`;
+      GW.saveBlob(new Blob([bytes], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), name);
+      toast(`엑셀(XLSX) 파일로 내려받았습니다: ${name}`);
+    } catch (err) { toast('엑셀 파일을 만들지 못했습니다: ' + String((err && err.message) || err).slice(0, 80)); }
+  };
   HOME_ACTS.budgetRowAdd = (el, v, e) => { budgetRowAdd(); };
   HOME_ACTS.budgetRowDel = (el, v, e) => { budgetRowDel(Number(el.dataset.i)); };
   HOME_ACTS.resetDone = (el, v, e) => { resetDoneMarks(); };

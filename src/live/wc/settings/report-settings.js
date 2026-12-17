@@ -1,23 +1,31 @@
 // GW 비서 · 보고서
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
-  // ----- 보고서 -----
+  // ----- 보고서 · 오늘 브리핑 -----
   function vReport() {
-    const w = reportState(), range = w.range, summary = S.a.summary;
+    const w = reportState(), range = w.range;
     const draft = !!S.weekly.trim();
     const saved = S.storageError ? '저장 실패 · 내용을 복사하세요' : draft ? '이 브라우저에 저장됨' : '작성 전';
-    const btn = (act, label, disabled = false) => `<button type="button" class="btn sm" data-act="${act}" ${disabled ? 'disabled' : ''}>${label}</button>`;
-    return `${pgh('보고')}
-<div class="rp-layout"><section class="rp-sec" aria-labelledby="rpWeeklyTitle">
-  <div class="rp-h"><h2 id="rpWeeklyTitle">업무 실적 초안</h2><p>상신·접수 자료 기준입니다. 그룹웨어에는 제출되지 않습니다.</p></div>
+    const btn = (act, label, disabled = false, cls = '') => `<button type="button" class="btn sm ${cls}" data-act="${act}" ${disabled ? 'disabled' : ''}>${label}</button>`;
+    return `${pgh('보고', '상신·접수 자료로 업무 실적 보고서를 만들고 한글(HWPX)·엑셀·HTML로 내려받습니다')}
+<div class="rp-single"><section class="rp-sec" aria-labelledby="rpWeeklyTitle">
+  <div class="rp-h"><h2 id="rpWeeklyTitle">업무 실적 초안</h2><p>그룹웨어 상신·접수 자료 기준입니다. 그룹웨어에는 제출되지 않습니다.</p></div>
   <div class="rp-range" role="group" aria-label="조회 기간"><div class="rp-row"><h3>조회 기간</h3><div class="acts">${[['week','이번 주'],['last','지난주'],['recent','최근 7일'],['month','이번 달'],['lastmonth','지난달']].map(([v,t])=>`<button type="button" class="btn sm" data-act="wkPreset" data-v="${v}" aria-pressed="${w.preset === v}">${t}</button>`).join('')}</div></div>
   <div class="rp-dates">${[['wkFrom',range.from,'시작일',{maxOf:'wkTo'}],['wkTo',range.to,'종료일',{minOf:'wkFrom'}]].map(([id,d,label,opt])=>`<div class="rp-date"><span class="muted">${label}</span>${typeof dateField === 'function' ? dateField(id,d,label,opt) : `<input type="date" id="${id}" value="${esc(d)}" aria-label="${label}">`}</div>`).join('')}<button type="button" class="btn primary" data-act="mkWeekly" ${w.busy ? 'disabled' : ''}>${w.busy ? '조회 중…' : '이 기간으로 초안 만들기'}</button></div><p id="wkStatus" class="muted" role="status">${esc(w.note)}</p></div>
   <div class="rp-editor"><div class="rp-row"><h3><label for="weekly">초안 편집</label></h3><span class="rp-save" id="wkSaved" role="status" data-error="${!!S.storageError}">${saved}</span></div><p id="wkPeriod" class="rp-period${typeof reportPeriodNote === 'function' && /조회 기간과 다름|지난 초안/.test(reportPeriodNote(S.weekly, range)) ? ' stale' : ''}" role="status">${esc(typeof reportPeriodNote === 'function' ? reportPeriodNote(S.weekly, range) : '')}</p>
-  <textarea id="weekly" aria-label="업무 실적 초안 편집" aria-describedby="wkPeriod" rows="12" spellcheck="false" placeholder="기간을 골라 초안을 만들거나 직접 작성하세요.">${esc(S.weekly)}</textarea>
-  <div class="acts">${btn('richWeekly','초안 복사',!draft)}${btn('dlWeekly','초안 TXT 저장',!draft)}${store.get('weeklyRecovery', null)?.text?.trim() ? btn('recoverWeekly','이전 초안 복구') : ''}</div></div></section>
-<section class="rp-sec rp-brief" aria-labelledby="rpBriefTitle"><div class="rp-h"><h2 id="rpBriefTitle">오늘 브리핑</h2><p>${esc(briefCoverage('최근 조회 목록'))}</p></div>
-  <dl class="rp-metrics">${[['처리·확인',summary.mine?.total],['그중 급한 일',summary.mine?.urgent],['참고',summary.ref]].map(([t,n])=>`<div><dt>${t}</dt><dd>${Number.isFinite(n) ? n+'건' : '미확인'}</dd></div>`).join('')}</dl>
-  <details id="briefDetails" ${w.details ? 'open' : ''}><summary>상세 브리핑 보기</summary><div class="rp-preview">${w.details ? briefFrame() : ''}</div></details>
-  <div class="acts">${btn('richBrief','브리핑 요약 복사')}</div><details class="rp-export"><summary>인쇄·파일 저장</summary><div class="acts">${btn('printBrief','인쇄·PDF')}${btn('dlBrief','브리핑 HTML 저장')}${btn('csvQueue','할 일 목록 CSV')}</div></details></section></div>`;
+  <textarea id="weekly" aria-label="업무 실적 초안 편집" aria-describedby="wkPeriod" rows="15" spellcheck="false" placeholder="기간을 골라 초안을 만들거나 직접 작성하세요.">${esc(S.weekly)}</textarea>
+  <div class="acts rp-dl-bar">${btn('richWeekly','초안 복사',!draft,'primary')}${btn('dlWeeklyHwpx',`${ic('down')}한글(HWPX)`,!draft)}${btn('dlWeeklyXlsx',`${ic('down')}엑셀(XLSX)`,!draft)}${btn('dlWeeklyHtml',`${ic('down')}HTML 저장`,!draft)}${btn('dlWeekly','TXT 저장',!draft)}${store.get('weeklyRecovery', null)?.text?.trim() ? btn('recoverWeekly','이전 초안 복구') : ''}</div></div></section></div>`;
+  }
+  function vBriefing() {
+    const summary = S.a.summary || {}, m = summary.mine || {};
+    const btn = (act, label, cls = '') => `<button type="button" class="btn sm ${cls}" data-act="${act}">${label}</button>`;
+    const lvRem = Number.isFinite(summary.leaveRemaining) ? fmtDays(summary.leaveRemaining) : '미확인';
+    return `${pgh('보고', '오늘 처리·확인할 일과 일정·근태·예산 브리핑을 바로 보고 문서로 내려받습니다')}
+<section class="rp-sec rp-brief rp-brief-full" aria-labelledby="rpBriefTitle">
+  <div class="rp-h"><h2 id="rpBriefTitle">오늘 브리핑</h2><p>${esc(briefCoverage('최근 조회 목록'))}</p></div>
+  <dl class="rp-metrics rp-metrics-4">${[['처리·확인', Number.isFinite(m.total) ? m.total + '건' : '미확인'], ['그중 급한 일', Number.isFinite(m.urgent) ? m.urgent + '건' : '미확인'], ['참고', Number.isFinite(summary.ref) ? summary.ref + '건' : '미확인'], ['남은 연차', lvRem]].map(([t, n]) => `<div><dt>${t}</dt><dd>${esc(n)}</dd></div>`).join('')}</dl>
+  <div class="acts rp-dl-bar">${btn('richBrief', '브리핑 요약 복사', 'primary')}${btn('dlBriefHwpx', `${ic('down')}한글(HWPX)`)}${btn('dlBriefXlsx', `${ic('down')}엑셀(XLSX)`)}${btn('dlBrief', `${ic('down')}HTML 저장`)}${btn('printBrief', '인쇄·PDF')}${btn('csvQueue', '할 일 목록 CSV')}</div>
+  <div class="rp-preview rp-preview-full">${briefFrame()}</div>
+</section>`;
   }
   const briefFrame = () => '<iframe id="briefFrame" class="rp-frame" title="상세 브리핑" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>';
   function renderBriefFrame() {
@@ -48,6 +56,49 @@
   }
   const briefExportHtml = () => R.renderHtml(S.a).replace('<h1>그룹웨어 업무 브리핑</h1>', title => `${title}<p class="muted">${esc(briefCoverage('브리핑 조회 자료 · 최근 목록 및 표시 한도 적용'))}</p>`);
   const briefExportText = () => briefCoverage('브리핑 조회 자료 · 요약 및 표시 한도 적용') + '\n\n' + R.renderMarkdown(S.a);
+  const weeklyExportDocumentHtml = text => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>업무 실적 보고서</title><style>body{font-family:'맑은 고딕','Malgun Gothic',sans-serif;max-width:860px;margin:32px auto;padding:0 20px;color:#111;line-height:1.7}h1{font-size:20px;margin:0 0 12px;border-bottom:2px solid #222;padding-bottom:8px}</style></head><body><h1>업무 실적 보고서</h1>${weeklyHtml(text)}</body></html>`;
+  function weeklyExportTable() {
+    const text = weeklyExportText();
+    const period = typeof R.weeklyDraftPeriod === 'function' ? R.weeklyDraftPeriod(text) : null;
+    const sub = [], rows = [];
+    for (const raw of text.split('\n')) {
+      const l = raw.trim();
+      if (!l) continue;
+      if (/^\[.+\]$/.test(l)) { sub.push(l.slice(1, -1)); continue; }
+      const kind = l.startsWith('□') ? '주요 영역' : l.startsWith('○') ? '세부 과업' : l.startsWith('-') ? '실적 내용' : l.startsWith('※') ? '참고' : '내용';
+      rows.push([kind, l]);
+    }
+    return {
+      title: `업무 실적 보고서${period?.label ? ' (' + period.label + ')' : ''}`,
+      sub: sub.length ? sub : ['GW 비서에서 내려받음'],
+      head: ['구분', '보고 내용'],
+      rows: rows.length ? rows : [['내용', text.trim() || '(내용 없음)']],
+      widths: [16, 78],
+      center: [0],
+      sheet: '업무 실적 보고서',
+    };
+  }
+  function briefExportTable() {
+    const a = S.a, m = a.summary?.mine || {}, visible = mineVisible();
+    const rows = visible.map(x => [
+      STATE_NAME[stateOf(x)] || '확인',
+      x.title || '',
+      x.headline || x.kind || '',
+      x.deadline ? x.deadline.date.slice(5) + ' ' + ddayText(x.deadline.dday) : '',
+    ]);
+    return {
+      title: `그룹웨어 업무 브리핑 (${today()})`,
+      sub: [
+        briefCoverage(`내 업무 ${visible.length}건 기준`),
+        `처리·확인 ${m.total ?? visible.length}건 (급함 ${m.urgent ?? 0} · 할 일 ${m.todo ?? 0} · 확인 ${m.check ?? 0}) · 참고 ${a.summary?.ref ?? 0}건 · 남은 연차 ${fmtDays(a.summary?.leaveRemaining)}`,
+      ],
+      head: ['구분', '제목 · 내용', '해야 할 일', '기한'],
+      rows: rows.length ? rows : [['안내', '오늘 처리할 업무가 없습니다.', '', '']],
+      widths: [12, 46, 22, 14],
+      center: [0, 3],
+      sheet: '오늘 브리핑',
+    };
+  }
   const briefHtml = () => {
     const a = S.a, m = a.summary.mine || {}, visible = mineVisible();
     const rows = visible.slice(0, 30).map(x => `<tr><td>${STATE_NAME[stateOf(x)]}</td><td>${esc(x.title)}</td><td>${esc(x.headline || x.kind)}</td><td>${esc(x.deadline ? x.deadline.date.slice(5) + ' ' + ddayText(x.deadline.dday) : '')}</td></tr>`).join('');
