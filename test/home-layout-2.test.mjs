@@ -8,7 +8,9 @@ const view = readFileSync(new URL('../src/live/wc/home/home-view.js', import.met
 
 test('홈 격자: 대화 칸은 오늘 현황과 놓치기 쉬운 일 사이 격자 칸에 놓인다(760px 이상, solo 제외)', () => {
   const blk = css.slice(css.indexOf('v1.171 홈 첫 화면'));
-  assert.match(blk, /grid-template-areas:"next rail" "core rail" "chat rail" "sigs rail" "info info"/);
+  assert.match(blk, /grid-template-areas:"next rail" "core rail" "bud rail" "chat rail" "sigs rail" "info info"/);
+  assert.match(blk, /#hmTop>\.hmx-budget\{grid-area:bud/, '사업별 예산 집행률은 대화 칸 바로 위에 놓인다');
+  assert.match(blk, /"next" "core" "bud" "sigs" "rail"/, '대화·정보를 끈 한 단 배치에도 예산 칸이 있다');
   assert.match(blk, /#hmTop>\.hm3-core\{grid-area:core\}/);
   assert.match(blk, /\.hm3-chat\{grid-area:chat\}/);
   assert.match(blk, /@container \(min-width:760px\)/);
