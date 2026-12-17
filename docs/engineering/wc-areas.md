@@ -6,43 +6,43 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 8 | 27 | 14 | 3 | 8 | 42 | 6 | 11 | 13 | 16 | 8 |  |
-| **home** | 37 | · | 12 | 6 | 1 | 4 | 4 | 1 | 1 | 5 | 1 | 2 | 3 |
-| **todo** | 41 | 6 | · |  |  | 3 | 10 | 2 |  |  | 1 | 1 |  |
-| **schedule** | 28 | 1 |  | · |  |  | 2 |  | 2 | 2 | 1 |  |  |
-| **attendance** | 35 | 4 |  | 3 | · |  | 4 | 6 |  | 2 | 1 |  |  |
-| **budget** | 31 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 | 1 |  |  |
-| **work** | 48 | 2 | 9 | 4 | 1 |  | · | 6 | 1 | 1 | 1 |  |  |
-| **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 | 1 |  |  |
-| **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 | 1 |  |  |
-| **chat** | 43 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 2 |  |  |
-| **settings** | 52 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  |  |
-| **policy** | 18 | 2 | 1 |  |  |  |  | 1 |  |  | 1 | · | 1 |
-| **outlook** | 10 | 2 |  |  |  |  |  |  |  |  | 1 | 2 | · |
+| **core** | · | 9 | 28 | 14 | 3 | 8 | 42 | 6 | 11 | 13 | 16 | 8 |  |
+| **home** | 37 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
+| **todo** | 42 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
+| **schedule** | 29 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |  |
+| **attendance** | 35 | 4 |  | 3 | · |  | 4 | 6 |  | 2 |  |  |  |
+| **budget** | 34 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
+| **work** | 52 | 2 | 9 | 4 | 1 |  | · | 6 | 1 | 1 |  |  |  |
+| **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |  |
+| **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |  |  |
+| **chat** | 43 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 4 |  |  |
+| **settings** | 54 | 2 | 2 |  |  | 1 |  |  | 1 | 15 | · |  | 1 |
+| **policy** | 19 | 2 | 1 |  |  |  |  | 1 |  |  |  | · | 1 |
+| **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 2 | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 605: 다른 영역 302, 같은 영역 다른 파일 243, 같은 파일 33, 조각 밖 27.
+전체 636: 다른 영역 322, 같은 영역 다른 파일 251, 같은 파일 35, 조각 밖 28.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 86 | 57 | 20 | 2 | 7 |
-| home | 48 | 39 | 5 | 2 | 2 |
-| todo | 80 | 29 | 47 | 3 | 1 |
-| schedule | 5 | 5 | 0 | 0 | 0 |
-| attendance | 33 | 14 | 18 | 0 | 1 |
-| budget | 44 | 28 | 15 | 1 | 0 |
-| work | 35 | 19 | 5 | 5 | 6 |
+| core | 92 | 62 | 21 | 2 | 7 |
+| home | 47 | 38 | 5 | 2 | 2 |
+| todo | 81 | 30 | 47 | 3 | 1 |
+| schedule | 7 | 7 | 0 | 0 | 0 |
+| attendance | 36 | 14 | 21 | 0 | 1 |
+| budget | 49 | 33 | 15 | 1 | 0 |
+| work | 40 | 22 | 5 | 7 | 6 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
-| chat | 145 | 54 | 76 | 15 | 0 |
-| settings | 31 | 25 | 3 | 1 | 2 |
-| policy | 61 | 9 | 47 | 0 | 5 |
+| chat | 149 | 58 | 76 | 15 | 0 |
+| settings | 36 | 26 | 6 | 1 | 3 |
+| policy | 62 | 9 | 48 | 0 | 5 |
 | outlook | 5 | 3 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (156)
+## 뼈대(core)가 기능 영역을 부르는 곳 (158)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -79,6 +79,7 @@
 | `payPlanChanged` | drafting/payment-goods.js | core/events.js |
 | `payRowsFollowPlan` | drafting/payment-goods.js | core/events.js |
 | `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/overlays.js, core/timers-keys.js, core/usage.js |
+| `homeData` | home/home-view.js | core/overlays.js |
 | `homeLiveTick` | home/home-view.js | core/motion.js |
 | `homeNowMin` | home/home-view.js | core/motion.js |
 | `homePartialRefresh` | home/home-view.js | core/views.js |
@@ -101,7 +102,7 @@
 | `govPurge` | safety/governance.js | core/lifecycle.js, core/storage.js |
 | `openDataCenter` | safety/governance.js | core/overlays.js |
 | `openDiag` | safety/governance.js | core/overlays.js |
-| `POLICY` | safety/governance.js | core/lifecycle.js, core/views.js |
+| `POLICY` | safety/governance.js | core/lifecycle.js, core/overlays.js |
 | `recAbort` | safety/recorder.js | core/events.js, core/timers-keys.js |
 | `showNoticeIfNeeded` | safety/governance.js | core/lifecycle.js |
 | `updateStop` | safety/governance.js | core/lifecycle.js |
@@ -124,9 +125,9 @@
 | `autoTimer` | settings/automation.js | core/lifecycle.js |
 | `briefFrame` | settings/report-settings.js | core/events.js |
 | `briefHtml` | settings/report-settings.js | core/overlays.js |
+| `extConnSection` | settings/external-conn.js | core/overlays.js |
 | `renderBriefFrame` | settings/report-settings.js | core/events.js, core/views.js |
 | `reportCollectedAt` | settings/report-settings.js | core/overlays.js |
-| `row` | settings/report-settings.js | core/charts.js, core/events.js, core/storage.js, core/views.js |
 | `saveBudgetRows` | settings/report-settings.js | core/events.js |
 | `saveSettingField` | settings/report-settings.js | core/events.js |
 | `settingsFind` | settings/report-settings.js | core/events.js |
@@ -152,6 +153,7 @@
 | `TD` | todo/todo.js | core/views.js |
 | `todoAfterRefresh` | todo/todo-handlers.js | core/data.js |
 | `todoChange` | todo/todo-handlers.js | core/events.js |
+| `todoCleanupWorkspace` | todo/editor.js | core/views.js |
 | `todoEnter` | todo/todo-handlers.js | core/timers-keys.js |
 | `todoInput` | todo/todo-handlers.js | core/events.js |
 | `todoKanbanDrop` | todo/todo-views.js | core/events.js |
@@ -215,7 +217,7 @@
 |---|---|---|
 | `actionRow` | home/today.js | attendance |
 | `HOME_ACTS` | home/home-view.js | attendance, budget, chat, core, drafting, outlook, policy, safety, schedule, settings, todo, work |
-| `homeData` | home/home-view.js | chat |
+| `homeData` | home/home-view.js | chat, core |
 | `homeHm` | home/home-view.js | attendance |
 | `homeInfoRefresh` | home/home-view.js | outlook, policy |
 | `homeLiveTick` | home/home-view.js | core |
@@ -234,7 +236,7 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 45개.
+공개 이름 46개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -263,6 +265,7 @@
 | `todoAfterRefresh` | todo/todo-handlers.js | core |
 | `todoBriefLines` | todo/editor.js | chat |
 | `todoChange` | todo/todo-handlers.js | core |
+| `todoCleanupWorkspace` | todo/editor.js | core |
 | `todoCreate` | todo/todo.js | budget |
 | `todoEnter` | todo/todo-handlers.js | core |
 | `todoFind` | todo/todo.js | budget |
@@ -270,7 +273,7 @@
 | `todoInput` | todo/todo-handlers.js | core |
 | `todoKanbanDrop` | todo/todo-views.js | core |
 | `todoLoad` | todo/todo.js | budget, chat, home, work |
-| `todoNavDue` | todo/editor.js | core |
+| `todoNavDue` | todo/editor.js | core, home |
 | `todoOpen` | todo/editor.js | budget, chat, core, work |
 | `todoRefreshList` | todo/todo.js | home |
 | `todoRow` | todo/todo.js | home |
@@ -379,7 +382,7 @@
 | `kb` | work/detail-pane.js | attendance, chat |
 | `keepPaneContext` | work/detail-pane.js | core |
 | `leavePane` | work/detail-pane.js | budget, chat, core, safety, todo |
-| `loadMailDetail` | work/detail-pane.js | chat |
+| `loadMailDetail` | work/mail-pane.js | chat |
 | `loadNotifications` | work/notifications-people.js | core |
 | `mailDetRemember` | work/detail-pane.js | chat |
 | `mailSnapshot` | work/approval-mail.js | chat, core, home |
@@ -490,7 +493,6 @@
 | `chatCut` | chat/tools-more.js | settings |
 | `chatDayTimer` | chat/ui.js | core |
 | `chatKey` | chat/ui.js | core |
-| `chatMode` | chat/engine.js | settings |
 | `chatNoteFromView` | chat/ui.js | core |
 | `chatRefresh` | chat/ui.js | home, settings |
 | `chatRegisterTool` | chat/engine.js | budget, settings |
@@ -515,7 +517,7 @@
 
 ### settings: 설정·보고서·자동화
 
-공개 이름 16개.
+공개 이름 21개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -524,9 +526,11 @@
 | `autoTimer` | settings/automation.js | core |
 | `briefFrame` | settings/report-settings.js | core |
 | `briefHtml` | settings/report-settings.js | core |
+| `extConnCall` | settings/external-conn.js | chat |
+| `extConnList` | settings/external-conn.js | chat |
+| `extConnSection` | settings/external-conn.js | core |
 | `renderBriefFrame` | settings/report-settings.js | core |
 | `reportCollectedAt` | settings/report-settings.js | core |
-| `row` | settings/report-settings.js | attendance, budget, chat, core, drafting, home, outlook, policy, safety, schedule, todo, work |
 | `saveBudgetRows` | settings/report-settings.js | core |
 | `saveSettingField` | settings/report-settings.js | core |
 | `settingsFind` | settings/report-settings.js | core |
@@ -536,6 +540,7 @@
 | `urgentWordAdd` | settings/report-settings.js | core |
 | `vReport` | settings/report-settings.js | core |
 | `vSettings` | settings/report-settings.js | core |
+| `xcErrText` | settings/external-conn.js | chat |
 
 ### policy: 정책 동향: 국가 공공데이터(국회 법률안·법령·자치법규·인구)로 사회정책 흐름 보기(정책 동향(왼쪽 메뉴))
 
@@ -559,18 +564,19 @@
 
 ### outlook: 홈의 현위치 날씨(Open-Meteo)와 관련 뉴스(Google 뉴스 RSS): 받기·그리기, 키 없이 쓰는 바깥 자료
 
-공개 이름 4개.
+공개 이름 5개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `outlookKick` | outlook/outlook.js | home |
 | `outlookNewsHtml` | outlook/outlook.js | home |
 | `outlookNewsKick` | outlook/outlook.js | policy |
+| `outlookStatusInput` | outlook/outlook.js | settings |
 | `weatherHomeHtml` | outlook/outlook.js | home |
 
 ## 화면 상태(S) 키의 주인
 
-`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 92개 가운데 여러 영역이 바꾸는 키 13개.
+`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 93개 가운데 여러 영역이 바꾸는 키 13개.
 
 | 키 | 주인 | 함께 바꾸는 영역 | 함께 바꾸는 이유 | 읽는 영역 수 |
 |---|---|---|---|---|
@@ -600,6 +606,7 @@
 | `S.cal` | schedule |  |  | 2 |
 | `S.chat` | chat |  |  | 3 |
 | `S.contract` | core |  |  | 2 |
+| `S.contractOd` | core |  |  | 2 |
 | `S.docs` | work |  |  | 2 |
 | `S.error` | core |  |  | 7 |
 | `S.errors` | safety |  |  | 3 |
@@ -640,7 +647,7 @@
 | `S.pendingRefresh` | core |  |  | 1 |
 | `S.plan` | todo |  |  | 3 |
 | `S.planHint` | drafting |  |  | 1 |
-| `S.policy` | policy |  |  | 1 |
+| `S.policy` | policy |  |  | 2 |
 | `S.raw` | core |  |  | 10 |
 | `S.res` | schedule |  |  | 2 |
 | `S.routing` | core | safety, work | 배부 추천 학습 자료: 결재 영역이 쌓고 안전·관리 영역이 보존기간으로 지운다 | 3 |
