@@ -968,6 +968,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .bdg.todo{background:var(--accent-soft);color:var(--accent)}
 .wc .bdg.new{background:var(--accent);color:var(--card)}
 .wc .bdg.date{background:var(--soft);border:0;color:var(--fg-secondary)}
+.wc .bdg.date.soon{background:var(--md-soft);color:var(--md);border:0}
 .wc .bdg.date.hot{background:var(--hi-soft);color:var(--hi);border:0}
 /* 상자 안의 상자를 없앤다: 안내 상자 안의 본문, 예산 요약의 숫자 칸 */
 .wc .box .body-text{border:0;background:var(--card)}
@@ -1577,7 +1578,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .ntf-pc small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wc .ntf-pt{font-size:12px;color:var(--muted);padding-top:1px;font-variant-numeric:tabular-nums}
 .wc .ntf-pf{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}.wc .ntf-pf .muted{font-size:12px}
 /* v1.20 할 일: 그룹웨어 ToDo와 같은 중요도·진행률·상태, 칸반·일정표 */
-.wc .td-imp-b{display:inline-block;font-size:12px;font-weight:700;line-height:1;padding:3px 6px;border-radius:8px;margin-right:6px;vertical-align:1px}
+.wc .td-imp-b{display:inline-block;font-size:12px;font-weight:700;line-height:1;padding:3px 7px;border-radius:8px;margin-right:8px;vertical-align:1px}
 .wc .td-imp-1{background:var(--hi);color:var(--card)}
 .wc .td-imp-3{background:var(--hi-soft);color:var(--hi)}
 .wc .td-imp-2{background:var(--md-soft);color:var(--md)}
@@ -1742,10 +1743,10 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 /* 할 일 전체 보기: 그룹웨어 줄 아래 개인 ToDo 줄이 같은 묶음 안에 이어진다 */
 .wc .today-td{margin:0 0 4px}
 .wc .today-td .td-row{align-items:center;min-height:44px;padding:6px 8px 6px 6px;gap:12px}
-.wc .today-td .td-main{flex-direction:row;align-items:baseline;gap:10px;overflow:hidden}
-.wc .today-td .td-t{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:500;letter-spacing:-.02em;line-height:1.5}
-.wc .today-td .td-sub{display:block;flex:0 1000 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wc .today-td .td-sub>span+span{margin-left:10px}
+.wc .today-td .td-main{flex-direction:column;align-items:flex-start;gap:4px;overflow:hidden}
+.wc .today-td .td-t{flex:0 1 auto;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:500;letter-spacing:-.02em;line-height:1.5}
+.wc .today-td .td-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%}
+.wc .today-td .td-sub>span+span{margin-left:0}
 .wc .td-row.td-task{align-items:center;gap:10px;min-height:48px}
 .wc .task-pick{display:inline-flex;flex:none;align-items:center;gap:5px;min-height:34px;padding:0 4px;border-radius:8px;color:var(--muted);cursor:pointer;white-space:nowrap;font-size:13px}
 .wc .task-pick .ck{width:17px;height:17px;margin:0;cursor:pointer;accent-color:var(--pri);opacity:1}
@@ -2718,7 +2719,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc [data-k="요청"]{--kc:color-mix(in srgb,var(--ok) 55%,var(--accent))}
 .wc [data-k="제출"]{--kc:color-mix(in srgb,var(--accent) 35%,var(--muted))}
 .wc [data-k="회의"]{--kc:color-mix(in srgb,var(--md) 55%,var(--ok))}
-.wc .td-kind{display:inline-block;margin-right:7px;padding:1px 8px;border-radius:8px;font-size:12px;font-weight:700;line-height:1.3;vertical-align:1px;color:color-mix(in srgb,var(--kc,var(--accent)) 78%,var(--fg));background:color-mix(in srgb,var(--kc,var(--accent)) 14%,transparent)}
+.wc .td-kind{display:inline-block;margin-right:8px;padding:2px 8px;border-radius:8px;font-size:12px;font-weight:700;line-height:1.3;vertical-align:1px;color:color-mix(in srgb,var(--kc,var(--accent)) 78%,var(--fg));background:color-mix(in srgb,var(--kc,var(--accent)) 14%,transparent)}
 .wc .td-biz{font-weight:700;letter-spacing:-.02em}
 .wc .td-det{margin-left:7px;color:var(--muted);font-weight:500}
 .wc .td-row.done .td-kind{opacity:.6}
@@ -3592,3 +3593,9 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .pol-catbar{display:flex;flex-wrap:wrap;margin-bottom:10px}
 .wc .pol-subbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .wc .pol-subbar .chip b{margin-left:3px;font-weight:700}
+
+/* v1.193.2: 할 일 기한 배지 분리·긴급도 차등, 메모·태그 시각 구분 */
+.wc .td-due-pill{flex:0 0 auto;padding:4px 9px;border-radius:8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.wc .td-due-pill .i{width:13px;height:13px}
+.wc .td-meta-tag{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:8px;background:var(--soft);color:var(--fg-secondary);font-size:12px;font-weight:600;white-space:nowrap}
+.wc .td-sub .td-memo-snip{display:inline-block;max-width:360px;padding:1px 7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
