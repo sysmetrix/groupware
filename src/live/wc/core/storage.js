@@ -214,14 +214,24 @@
     localBaseline = localValues();
     return true;
   }
-  const DEFAULT_SETTINGS = {refreshMin: 5, notify: false, budget: [], urgentWords: [], mailCount: 100, days: 14, fontSize: 'm', theme: 'light', paneWidth: 560, beginner: true, singleKeyShortcuts: true, navMini: true, startView: 'home', density: 'normal', homeHide: [], workStart: '09:00', workEnd: '18:00', attBinders: []};
+  const DEFAULT_SETTINGS = {refreshMin: 5, notify: false, budget: [], urgentWords: [], mailCount: 100, days: 14, fontSize: 'm', theme: 'light', paneWidth: 560, beginner: true, singleKeyShortcuts: true, navMini: true, startView: 'home', density: 'normal', homeHide: ['chat'], workStart: '09:00', workEnd: '18:00', attBinders: []};
+  const loadSettings = () => {
+    const raw = store.get('settings', {});
+    const st = {...DEFAULT_SETTINGS, budget: [], ...raw};
+    if (!raw.homeChatOffV1) {
+      const cur = Array.isArray(st.homeHide) ? st.homeHide : [];
+      if (!cur.includes('chat')) st.homeHide = [...cur, 'chat'];
+      st.homeChatOffV1 = true;
+    }
+    return st;
+  };
   // v1.61: 알림 받는 시간(설정). 'work'이면 근무일 근무시간에만 바탕화면 알림을 보낸다.
   const notifyOk = kind => { if (kind && S.settings && Array.isArray(S.settings.notifyOff) && S.settings.notifyOff.includes(kind)) return false; if (!S.settings || S.settings.notifyHours !== 'work') return true; const k = R.kstNow(new Date()), dow = new Date(k.date + 'T00:00:00Z').getUTCDay(), m = k.hh * 60 + k.mm, w = R.homeWorkHours(S.settings); return dow !== 0 && dow !== 6 && m >= w.startMin && m < w.endMin; };
   const workHours = () => R.homeWorkHours(S.settings), homeOff = id => R.homeHiddenCards(S.settings).includes(id);
   const migrateTodos = list => (Array.isArray(list) ? list : []).map((t, i) => ({id: t.id || `t${t.at || 0}_${i}`, title: t.title, due: t.due || '', status: t.status || (t.done ? 'done' : 'todo'), source: t.source || '', key: t.key || '', url: t.url || '', at: t.at || Date.now()}));
   const S = {
     userKey: currentKey,
-    settings: {...DEFAULT_SETTINGS, budget: [], ...store.get('settings', {})},
+    settings: loadSettings(),
     hidden: store.get('hidden', store.get('done', {})), snooze: store.get('snooze', {}), plan: store.get('plan', {}),
     todos: migrateTodos(store.get('todos', [])), newKeys: new Set(store.get('newKeys', [])), activity: store.get('activity', []), seenActivity: store.get('seenActivity', 0),
     history: store.get('history', []), routing: store.get('routing', null), forms: store.get('forms', null),
@@ -237,7 +247,7 @@
   };
   function reloadUserState() {
     S.userKey = currentKey;
-    S.settings = {...DEFAULT_SETTINGS, budget: [], ...store.get('settings', {})};
+    S.settings = loadSettings();
     S.aiHist = [];
     S.hidden = store.get('hidden', store.get('done', {}));
     S.snooze = store.get('snooze', {});
@@ -294,7 +304,7 @@
   }
   // Stored values read with the same clean-up as startup (defaults merged into settings, legacy 'done' marks, stable to-do ids).
   function loadLocal(k) {
-    if (k === 'settings') return {...DEFAULT_SETTINGS, budget: [], ...store.get('settings', {})};
+    if (k === 'settings') return loadSettings();
     if (k === 'hidden') return store.get('hidden', store.get('done', {}));
     if (k === 'todos') return migrateTodos(store.get('todos', []));
     return store.get(k, localEmpty[k]);
