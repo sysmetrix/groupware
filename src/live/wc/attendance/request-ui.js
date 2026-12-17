@@ -284,3 +284,23 @@
 
     return `<div class="att-sched">${hiddenInputs}${dateRow}${timeBar}</div>`;
   }
+
+  // 결재 팝업의 본문 편집기(dzeditor)가 신청 양식과 날짜를 실제로 보여 주는지 본다. 'ready' | 'wait'(편집기는 있으나 아직 비어 있음) | 'unknown'(편집기를 찾지 못함)
+  function attApprovalBodyState(pd, spec) {
+    const eds = [];
+    const walk = d => { try { for (const f of d.querySelectorAll('iframe')) { const c = f.contentDocument; if (!c) continue; if (/^dzeditor/.test(f.id || '')) eds.push(c); walk(c); } } catch {} };
+    walk(pd);
+    if (!eds.length) return 'unknown';
+    const expected = spec.type === 'trip' ? ['출장정보', '출장기간'] : spec.type === 'leave' ? ['휴가'] : ['근무'];
+    const date = String(spec.from || '').replace(/\D/g, '');
+    return eds.some(c => { const body = (c.body?.innerText || '').replace(/\s+/g, ''); return !!body && expected.every(x => body.includes(x)) && !!date && body.replace(/\D/g, '').includes(date); }) ? 'ready' : 'wait';
+  }
+
+  // 본문이 준비될 때까지 기다린 뒤 결과를 단계로 남긴다. 편집기가 비어 있다고 확인되면 던져서 임시저장을 막고, 편집기를 못 찾으면 기존처럼 저장을 시도한다.
+  async function attAwaitApprovalBody(pd, spec, step, assertLive) {
+    await waitFor(() => { assertLive(); return attApprovalBodyState(pd, spec) === 'ready'; }, 15000, 150);
+    const st = attApprovalBodyState(pd, spec);
+    step('결재 본문', st !== 'wait', st === 'ready' ? '신청 양식과 날짜를 확인했습니다' : st === 'unknown' ? '본문 편집기를 읽지 못해 확인 없이 저장을 시도합니다' : '결재 본문을 확인하지 못해 임시저장하지 않았습니다. 열린 창에서 직접 확인하세요', 1);
+    if (st === 'wait') throw new Error('결재 본문 준비 미확인');
+    assertLive();
+  }
