@@ -34,7 +34,7 @@
 1. 시작 전 `loop:once`로 기준선을 잡는다.
 2. 수정 -> `loop:once` -> 새로 깨진 항목이 있으면 그것만 고친다. 같은 항목을 3번 고쳐도 안 풀리면 접근을 바꾼다.
 3. 마무리 전 `npm run harness` 전체 통과 + 실화면 스모크 통과를 확인한다.
-4. 푸시 전 훅(`.githooks/pre-push`)이 전체 하네스를 자동 실행한다. 새 PC에서는 `git config core.hooksPath .githooks` 한 번. 받은 뒤 훅(`.githooks/post-merge`)은 main 을 받을 때 이 PC의 Aside 스킬 사본(gw-live.js)을 새 빌드로 바꾼다(`npm run skill:sync`, 스킬 폴더가 없으면 아무것도 안 함).
+4. 푸시 전 훅(`.githooks/pre-push`)은 빠른 하네스(`--fast`, 약 1분)만 자동 실행한다. 전체 단위 테스트·e2e는 PR의 CI(`ci.yml`)가 돌리므로 푸시 때 중복하지 않는다(2026-12-17). 마무리 전 전체 `npm run harness`는 필요할 때 직접 돌린다. 새 PC에서는 `git config core.hooksPath .githooks` 한 번. 받은 뒤 훅(`.githooks/post-merge`)은 main 을 받을 때 이 PC의 Aside 스킬 사본(gw-live.js)을 새 빌드로 바꾼다(`npm run skill:sync`, 스킬 폴더가 없으면 아무것도 안 함).
 5. 출시 뒤 실화면 점검: 그룹웨어 탭에서 `scripts/live-smoke.browser.js`를 돌린다(읽기 전용, 약 25초, 화면 9개·덮개 7개·오류 기록). 뒤에 있는 탭에서도 끝난다.
 
 ## 3. 실화면 스모크 (그룹웨어 탭에서 실행)
