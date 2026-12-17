@@ -7,13 +7,13 @@
   let homeBudView = 'rate';
   function homeBudgetHtml(d) {
     if (!d.loaded || typeof R.homeBudgetCards !== 'function') return '';
-    // v1.81: 합계(큰 숫자)는 '오늘 현황' 예산 줄로 옮겼다. 이 카드는 관심 사업이 둘 이상일 때 사업별 목록만 보인다.
+    // 합계는 '오늘 현황' 예산 줄에 보이고, 이 카드는 관심 사업이 하나여도 사업별 내역을 보인다.
     if (d.budgetUnknown) return '';
     const nameOf = p => (typeof bmName === 'function' ? bmName(p) : '');
     const v = R.homeBudgetCards(d.budgetProjects, d.elapsedPct, nameOf);
     const money = typeof R.homeMoneyShort === 'function' ? R.homeMoneyShort : x => String(x);
     const head = `<div class="hm-card-h"><h3 class="hm-card-k hm-today-k">사업별 예산 집행률</h3>${v.empty ? '' : `<div class="hmx-seg" role="group" aria-label="보기 방식">${[['rate', '집행률'], ['left', '남은 예산']].map(([k, n]) => `<button type="button" class="${homeBudView === k ? 'on' : ''}" aria-pressed="${homeBudView === k}" data-act="homeBudView" data-v="${k}">${n}</button>`).join('')}</div>`}</div>`;
-    if (v.empty || v.items.length < 2) return '';
+    if (v.empty || !v.items.length) return '';
     const row = x => {
       if (x.state === 'error') return `<li><button type="button" class="hmx-bi hmx-s-error" data-act="homeBudOpen" data-p="${esc(x.project)}" data-f="${esc(x.filter)}" aria-label="${esc(x.name + ', ' + x.label)}"><span class="hmx-bn">${esc(x.name)}</span><span class="hmx-bv">${esc(x.label)}</span><span class="hmx-bs">${esc(x.tip)}</span></button></li>`;
       const showLeft = homeBudView === 'left';

@@ -89,9 +89,12 @@ function ctx(extra = {}) {
 
 test('홈 예산 카드: 담당사업이 없으면 안내와 열기 버튼, 있으면 사업별 막대와 사업 상세 이동', () => {
   const c = ctx();
-  // v1.81: 합계는 '오늘 현황' 예산 줄이 맡고, 카드는 관심 사업이 둘 이상일 때 사업별 목록만(큰 숫자 없음).
+  // 합계는 '오늘 현황'에 두고, 관심 사업이 하나여도 상세 막대를 보여 준다.
   assert.equal(c.budget({loaded: true, budgetProjects: [], elapsedPct: 50}), '');
-  assert.equal(c.budget({loaded: true, budgetProjects: [proj('A', 'a1', '사업 <가>', 1000, 760)], elapsedPct: 50}), '');
+  const single = c.budget({loaded: true, budgetProjects: [proj('A', 'a1', '사업 <가>', 1000, 760)], elapsedPct: 50});
+  assert.match(single, /사업 &lt;가&gt;/);
+  assert.match(single, /76\.0%/);
+  assert.match(single, /data-act="homeBudOpen" data-p="A" data-f="a1"/);
   const html = c.budget({loaded: true, budgetProjects: [proj('A', 'a1', '사업 <가>', 1000, 760), proj('B', '', '나', 2000, 500)], elapsedPct: 50});
   assert.match(html, /사업 &lt;가&gt;/); assert.doesNotMatch(html, /사업 <가>/); assert.doesNotMatch(html, /hmx-big/);
   assert.match(html, /data-act="homeBudOpen" data-p="A" data-f="a1"/);
