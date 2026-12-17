@@ -2,6 +2,16 @@
 // 근태 입력 검증 후 신청완료와 결재상신 화면 열기까지만 진행한다. 최종 결재는 사용자가 직접 한다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
+  // 결재 팝업의 본문 편집기(dzeditor)가 신청 양식과 날짜를 실제로 보여 주는지 본다. 'ready' | 'wait'(편집기는 있으나 아직 비어 있음) | 'unknown'(편집기를 찾지 못함)
+  function attApprovalBodyState(pd, spec) {
+    const eds = [];
+    const walk = d => { try { for (const f of d.querySelectorAll('iframe')) { const c = f.contentDocument; if (!c) continue; if (/^dzeditor/.test(f.id || '')) eds.push(c); walk(c); } } catch {} };
+    walk(pd);
+    if (!eds.length) return 'unknown';
+    const expected = spec.type === 'trip' ? ['출장정보', '출장기간'] : spec.type === 'leave' ? ['휴가'] : ['근무'];
+    const date = String(spec.from || '').replace(/\D/g, '');
+    return eds.some(c => { const body = (c.body?.innerText || '').replace(/\s+/g, ''); return !!body && expected.every(x => body.includes(x)) && !!date && body.replace(/\D/g, '').includes(date); }) ? 'ready' : 'wait';
+  }
   const ATT_FORM = {trip: '출장신청서', leave: '연차휴가신청서', overtime: '연장근무신청서', swap: '근무일대체신청서'};
   const ATT_TYPES = [['trip', '출장'], ['leave', '휴가'], ['overtime', '시간외·휴일근무'], ['swap', '근무일대체']];
   const ATT_LEAVE_KINDS = ['연차', '오전반차', '오후반차', '외출', '조퇴', '대체휴가', '보상휴가', '오전반차(보상)', '오후반차(보상)'];
@@ -566,8 +576,12 @@
       pick.click();
       binderVerified = await attPickBinder(pd, inp, spec.binder, vis, assertLive);
       step('기록물철', binderVerified, binderVerified ? spec.binder + ' 반영 확인' : '선택 반영을 확인하지 못했습니다. 팝업에서 직접 확인하세요', 1);
-      // v1.75: 기록물철까지 맞으면 결재 대신 임시저장(상신 안 함). 근무일대체는 임시저장 없이 결재 팝업을 열어 둔 채 멈춘다(2026-12-15 사용자 지시).
+      // 기록물철보다 본문 편집기가 늦게 준비될 수 있다. 실제 양식과 신청 내용을 읽을 수 있을 때만 저장한다.
       if (binderVerified && spec.type !== 'swap' && typeof tempSaveDoc === 'function') {
+        await waitFor(() => { assertLive(); return attApprovalBodyState(pd, spec) === 'ready'; }, 15000, 150);
+        const bodyState = attApprovalBodyState(pd, spec);
+        step('결재 본문', bodyState !== 'wait', bodyState === 'ready' ? '신청 양식과 날짜를 확인했습니다' : bodyState === 'unknown' ? '본문 편집기를 읽지 못해 확인 없이 저장을 시도합니다' : '결재 본문을 확인하지 못해 임시저장하지 않았습니다. 열린 창에서 직접 확인하세요', 1);
+        if (bodyState === 'wait') throw new Error('결재 본문 준비 미확인');
         assertLive();
         const ts = await tempSaveDoc(pd, () => pop.closed || !pop.document || pop.document !== pd, '', null);
         savedDocId = ts.docId || '';

@@ -48,6 +48,7 @@
     const mailBody = !S.pane.url && info.mailBody ? info.mailBody : null;
     const mode = S.pane.url ? (S.pane.expanded || isViewer || S.focus ? 'workspace' : 'reader') : mailBody ? 'reader' : 'summary';
     const previousMode = pane.dataset.mode;
+    if (previousMode !== mode && mode !== 'summary') S.pane.tall = true;
     pane.dataset.mode = mode;
     pane.classList.toggle('tall', !!(S.pane.tall && mode !== 'summary'));
     ph.className = 'ph' + (S.pane.url ? ' original' : mailBody ? ' mhead' : ' min');
@@ -408,7 +409,7 @@
     if (!S.sel) S.sel = {type: 'frame', title: title || '그룹웨어 화면', url};
     S.pane.url = url; S.pane.extract = null;
     S.pane.expanded = true;
-    if (/MicroModuleCode=ea|diKeyCode=|UCAP001/i.test(url) || S.sel?.type === 'doc' || S.sel?.item?.type === 'doc' || (S.sel?.type === 'action' && ['doc', 'approval'].includes(selectedAction()?.type))) S.pane.tall = true;
+    S.pane.tall = true;
     renderPane();
     return true;
   }
