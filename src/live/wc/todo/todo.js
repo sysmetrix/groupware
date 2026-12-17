@@ -294,8 +294,8 @@
     const b = t.meta && t.meta.b, rp = t.meta && t.meta.rp, ln = (t.meta && t.meta.ln) || [];
     const cl = t.checklist || [], cd = cl.filter(c => c.done).length;
     const st = R.tdState(t), late = st === 'late';
-    const ddayN = t.due ? R.dday(t.due) : null;
-    const dueTone = !t.due || t.done ? '' : late || ddayN <= 1 ? 'hot' : ddayN <= 3 ? 'soon' : '';
+    const ddayN = t.due && typeof R.dday === 'function' ? R.dday(t.due) : null;
+    const dueTone = !t.due || t.done ? '' : late || (ddayN !== null && ddayN <= 1) ? 'hot' : ddayN !== null && ddayN <= 3 ? 'soon' : '';
     const dueText = t.due ? `${todoPeriod(t)} · ${late ? '지연 ' + todoDdayText(t.due) : todoDdayText(t.due)}` : '';
     const duePill = t.due ? `<span class="bdg date td-due-pill ${dueTone}" title="기한">${ic('clock')}${esc(dueText)}</span>` : '';
     const sub = [

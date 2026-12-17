@@ -3598,4 +3598,4 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .td-due-pill{flex:0 0 auto;padding:4px 9px;border-radius:8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 .wc .td-due-pill .i{width:13px;height:13px}
 .wc .td-meta-tag{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:8px;background:var(--soft);color:var(--fg-secondary);font-size:12px;font-weight:600;white-space:nowrap}
-.wc .td-sub .td-memo-snip{display:inline-block;max-width:360px;padding-left:8px;border-left:2px solid var(--line2);color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wc .td-sub .td-memo-snip{display:inline-block;max-width:360px;padding:1px 7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
