@@ -26,10 +26,10 @@ const el = {dataset: {id: 'td1'}};
 test('개인 ToDo 끝냄은 되돌리기를 제공하고, 되돌리면 그룹웨어 완료를 해제한다', async () => {
   const c = setup({done: false, meta: {}}, [{ok: true, done: true}, {ok: true, done: false}]);
   await c.HOME_ACTS.tdToggle(el);
-  assert.deepEqual(c.toasts.at(-1), ['undo', '끝냄으로 표시했습니다(그룹웨어 ToDo 완료).']);
+  assert.deepEqual(c.toasts.at(-1), ['undo', '완료했습니다(그룹웨어 ToDo 완료).']);
   c.undo(); await new Promise(setImmediate);
   assert.deepEqual(c.calls, [['td1', undefined], ['td1', false]]);
-  assert.match(c.toasts.at(-1)[1], /되돌렸습니다: 끝냄 표시/);
+  assert.match(c.toasts.at(-1)[1], /되돌렸습니다: 완료 처리/);
   assert.equal(c.S.undo.length, 0);
 });
 
@@ -48,5 +48,5 @@ test('반복 ToDo와 완료 해제는 되돌리기 항목을 만들지 않는다
   assert.equal(rep.S.undo.length, 0); assert.equal(rep.toasts.at(-1)[0], 'toast');
   const reopen = setup({done: true, meta: {}}, [{ok: true, done: false}]);
   await reopen.HOME_ACTS.tdToggle(el);
-  assert.equal(reopen.S.undo.length, 0); assert.equal(reopen.toasts.at(-1)[1], '끝냄을 취소했습니다.');
+  assert.equal(reopen.S.undo.length, 0); assert.equal(reopen.toasts.at(-1)[1], '완료를 취소했습니다.');
 });

@@ -3483,7 +3483,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .att-mo-sec .att-mo-h{margin-top:0}
 
 /* 빈 목록 안내(오늘·할 일): 원형 아이콘 + 제목 + 설명 + 단추를 한 덩어리로 */
-.wc .empty-card{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:460px;margin:28px auto;padding:36px 24px 30px;border:1px dashed var(--line);border-radius:14px;background:var(--card)}
+.wc .empty-card{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:460px;margin:28px auto;padding:36px 24px 30px;border:1px dashed var(--line);border-radius:12px;background:var(--card)}
 .wc .empty-card .empty-ic{display:grid;place-items:center;width:56px;height:56px;margin-bottom:8px;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
 .wc .empty-card .empty-ic .i{width:26px;height:26px}
 .wc .empty-card.gap .empty-ic{background:var(--md-soft);color:var(--md)}

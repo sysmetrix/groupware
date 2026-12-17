@@ -7,8 +7,8 @@
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | **core** | · | 9 | 29 | 14 | 3 | 8 | 42 | 6 | 11 | 13 | 16 | 8 |  |
-| **home** | 37 | · | 14 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
-| **todo** | 42 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
+| **home** | 38 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
+| **todo** | 43 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
 | **schedule** | 29 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |  |
 | **attendance** | 35 | 4 |  | 3 | · |  | 4 | 6 |  | 2 |  |  |  |
 | **budget** | 34 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
@@ -24,13 +24,13 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 636: 다른 영역 322, 같은 영역 다른 파일 251, 같은 파일 35, 조각 밖 28.
+전체 639: 다른 영역 324, 같은 영역 다른 파일 251, 같은 파일 36, 조각 밖 28.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 92 | 62 | 21 | 2 | 7 |
+| core | 94 | 64 | 21 | 2 | 7 |
 | home | 47 | 38 | 5 | 2 | 2 |
-| todo | 81 | 30 | 47 | 3 | 1 |
+| todo | 82 | 30 | 47 | 4 | 1 |
 | schedule | 7 | 7 | 0 | 0 | 0 |
 | attendance | 36 | 14 | 21 | 0 | 1 |
 | budget | 49 | 33 | 15 | 1 | 0 |
@@ -139,12 +139,12 @@
 | `addTodo` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `addTodoFromInput` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `doneHas` | todo/hide-snooze-undo.js | core/overlays.js, core/storage.js, core/views.js |
+| `doneLocalMap` | todo/hide-snooze-undo.js | core/storage.js |
 | `doneOffered` | todo/hide-snooze-undo.js | core/overlays.js |
 | `dropTo` | todo/board.js | core/events.js |
 | `focusNext` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `focusPrev` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `hide` | todo/hide-snooze-undo.js | core/timers-keys.js |
-| `isCompleted` | todo/hide-snooze-undo.js | core/views.js |
 | `markDoneKeys` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `personalHomeDue` | todo/todo-views.js | core/views.js |
 | `pushUndo` | todo/hide-snooze-undo.js | core/data.js, core/events.js |
@@ -237,7 +237,7 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 47개.
+공개 이름 46개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -247,13 +247,13 @@
 | `BUCKET_NAME` | todo/board.js | home |
 | `doneBtnHtml` | todo/hide-snooze-undo.js | work |
 | `doneHas` | todo/hide-snooze-undo.js | core, home |
+| `doneLocalMap` | todo/hide-snooze-undo.js | core |
 | `doneOffered` | todo/hide-snooze-undo.js | core, home |
 | `dropTo` | todo/board.js | core, work |
 | `focusBar` | todo/hide-snooze-undo.js | work |
 | `focusNext` | todo/hide-snooze-undo.js | core |
 | `focusPrev` | todo/hide-snooze-undo.js | core |
 | `hide` | todo/hide-snooze-undo.js | core |
-| `isCompleted` | todo/hide-snooze-undo.js | core, home |
 | `markDoneKeys` | todo/hide-snooze-undo.js | chat, core |
 | `personalHomeDue` | todo/todo-views.js | chat, core, home |
 | `personalTodoIncomplete` | todo/todo-views.js | home |

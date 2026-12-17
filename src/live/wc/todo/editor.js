@@ -180,15 +180,13 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     if (r.ok && !TD.editBase && TD.sel !== 'new') { TD.subRecovery ||= []; TD.subAddError ||= '저장된 할 일을 다시 읽지 못했습니다. 목록을 확인해 주세요.'; TD.dirty = true; }
     if (r.ok) { todoLoadFiles(TD.sel); toast(r.text || '그룹웨어 ToDo에 저장했습니다.'); }
     else { if (picker) picker.disabled = false; toast(r.text); }
-    if (todoEditorShown()) { if (r.ok) { if (S.view === 'mytodo') renderMain(); else todoRerenderEditor(); $('#tdEd [data-act=tdSave]')?.focus(); } else if (saveButton) { saveButton.disabled = false; saveButton.textContent = '저장'; } }
+    if (S.view === 'mytodo' || TD.over) { if (r.ok) { if (S.view === 'mytodo') renderMain(); else todoRerenderEditor(); $('#tdEd [data-act=tdSave]')?.focus(); } else if (saveButton) { saveButton.disabled = false; saveButton.textContent = '저장'; } }
   }
   function todoRerenderEditor() { const ed = $('#tdEd'); if (ed) { const active = root.activeElement, id = ed.contains(active) && active.id; ed.innerHTML = todoEditorHtml(); if (id) (root.getElementById(id) || ed).focus(); } }
   let todoReturnFocus = null, todoMainObserver = null;
   function todoSetBackgroundInert(on) {
     for (const el of root.querySelectorAll('#wc > header, #wc > nav, #wc > main, #wc > #pane, #wc > #band')) el.inert = on || (el.id !== 'pane' && !!$('#pane:not([hidden])'));
   }
-  // 편집창이 지금 화면 위에 떠 있는가: 내 할 일 화면이거나, 다른 화면 위에 그대로 띄운 경우(TD.over)
-  function todoEditorShown() { return S.view === 'mytodo' || !!TD.over; }
   // 화면을 바꾸지 않고 지금 화면 위에 편집창만 띄운다(닫으면 원래 자리에 그대로 남는다)
   function todoOverlayOpen() {
     const wc = $('#wc'); if (!wc) return;
@@ -210,7 +208,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   // 상위 다이얼로그와 날짜 선택기가 열렸을 때는 그 창이 키를 먼저 받는다.
   function todoWorkspaceKey(e) {
     const ed = $('#tdEd');
-    if (!ed || !todoEditorShown() || !S.open || e.isComposing || e.keyCode === 229 || (typeof dpIsOpen === 'function' && dpIsOpen()) || $('#overlay .modal .dlg, #overlay .menu')) return;
+    if (!ed || !(S.view === 'mytodo' || TD.over) || !S.open || e.isComposing || e.keyCode === 229 || (typeof dpIsOpen === 'function' && dpIsOpen()) || $('#overlay .modal .dlg, #overlay .menu')) return;
     const target = e.composedPath()[0], pv = $('#wc .td-pv');
     if (pv) { // 첨부 미리보기가 열려 있으면 Esc는 미리보기만 닫고, Tab은 미리보기 안에서 돈다
       if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); todoPreviewClose(); return; }
@@ -265,7 +263,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   function todoOpen(id) {
     if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean) || (TD.sel === id && TD.dirty)) return;
     if ((TD.dirty || TD.subEdit) && TD.sel && TD.sel !== id && !confirm('고치던 내용이 저장되지 않았습니다. 버리고 다른 할 일을 열까요?')) return;
-    if (!TD.sel) { const active = root.activeElement; todoReturnFocus = {element: active, act: active?.dataset?.act, id: active?.dataset?.id}; window.addEventListener('keydown', todoWorkspaceKey, true); todoMainObserver = new MutationObserver(() => { if (!TD.sel || !todoEditorShown()) todoCleanupWorkspace(); }); const main = $('#main'); if (main) todoMainObserver.observe(main, {childList: true}); }
+    if (!TD.sel) { const active = root.activeElement; todoReturnFocus = {element: active, act: active?.dataset?.act, id: active?.dataset?.id}; window.addEventListener('keydown', todoWorkspaceKey, true); todoMainObserver = new MutationObserver(() => { if (!TD.sel || !(S.view === 'mytodo' || TD.over)) todoCleanupWorkspace(); }); const main = $('#main'); if (main) todoMainObserver.observe(main, {childList: true}); }
     if (id === 'new' && TD.pendingDraft) { TD.draft = TD.pendingDraft; TD.pendingDraft = null; }
     todoSubEditEnd(); TD.sel = id; TD.subDraft = ''; TD.subAddError = ''; TD.subRecovery = null; TD.subAddUncertain = false; TD.uncertain = false; TD.editBase = id === 'new' ? null : {...todoFind(id)}; todoFilesReset(); todoPreviewClose(); TD.dirty = false; TD.linkOpen = false; TD.linkQ = ''; TD.edMeta = null; TD.hours = null; TD.fileView = {id, loading: true};
     if (id !== 'new' && todoGwOk()) {
@@ -273,7 +271,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
       const owner = currentKey, request = TD.fileView;
       GW.todoDetail(id).then(d => { if (currentKey !== owner || TD.sel !== id || TD.fileView !== request && TD.fileView?.generation !== request.generation) return; TD.hours = {id, value: String(d.manHour ?? '')}; const el = $('#tdeHours'); if (el && !el.dataset.changed) { el.value = TD.hours.value; el.disabled = false; } }).catch(() => { if (currentKey === owner && TD.sel === id && TD.fileView?.generation === request.generation) toast('투입공수를 불러오지 못했습니다. 다른 내용은 그대로 확인할 수 있습니다.'); });
     }
-    if (typeof bpEnsurePinnedRows === 'function') bpEnsurePinnedRows().then(() => { if (todoEditorShown() && TD.sel && !TD.dirty) todoRerenderEditor(); });
+    if (typeof bpEnsurePinnedRows === 'function') bpEnsurePinnedRows().then(() => { if ((S.view === 'mytodo' || TD.over) && TD.sel && !TD.dirty) todoRerenderEditor(); });
     if (S.view === 'mytodo') { TD.over = false; renderMain(); } else todoOverlayOpen(); // 화면은 그대로 두고 편집창만 띄운다
     setTimeout(() => { const ed = $('#tdEd'); if (ed) ((id === 'new' && ($('#tdeBiz') || $('#tdeTitle'))) || ed.querySelector('[data-act=tdClose]') || ed).focus(); }, 30);
   }

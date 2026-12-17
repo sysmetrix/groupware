@@ -162,7 +162,7 @@
   }
   function stopFocus() { if (!S.focus || S.focus.busy) return; if (!leavePane()) return; finishFocus(); }
   // 숨기기·미루기 표시를 모두 지운다(설정의 '초기화'가 부른다, R2: S.hidden 은 할 일 영역만 바꾼다).
-  function resetQueueMarks() { S.hidden = {}; S.snooze = {}; doneLocalMap(); doneLocalMap.s.map = {}; doneLocalSave(); if (typeof doneSyncRemove === 'function') doneSyncRemove(Object.keys(doneState().map)); } // 확인 기록도 비운다(모든 PC)
+  function resetQueueMarks() { S.hidden = {}; S.snooze = {}; if (typeof doneLocalMap === 'function') { doneLocalMap(); doneLocalMap.s.map = {}; doneLocalSave(); } if (typeof doneSyncRemove === 'function') doneSyncRemove(Object.keys(doneState().map)); } // 확인 기록도 비운다(모든 PC)
 
   // ---------- 확인(끝냄) 표시를 PC·모바일 사이에 맞추기 (v1.74) ----------
   // 진실의 원천은 그룹웨어 개인 ToDo의 '확인 기록' 하나(R.DM_TITLE, 정보 묶음 dm)다. 이 PC에는 읽은 기록과 아직 못 보낸 변경만 둔다.
@@ -181,8 +181,6 @@
   // 이 PC에서만 완료로 표시한 것(결재·접수 문서처럼 그룹웨어에서 처리해야 사라지는 업무). 숨김과 구별해 ‘완료’ 목록에 모은다.
   function doneLocalMap() { const g = doneLocalMap; if (!g.s || g.s.owner !== currentKey) { let c = null; try { c = store.get('doneLocal', null); } catch {} g.s = {owner: currentKey, map: c && typeof c === 'object' && !Array.isArray(c) ? {...c} : {}}; } return g.s.map; }
   const doneLocalSave = () => { try { store.set('doneLocal', doneLocalMap()); } catch {} };
-  // 숨김·미룸이 아니라 완료로 가려진 항목인가(숨겨진 것 중에서만 센다: 되돌리기로 숨김이 풀리면 완료도 아니다)
-  const isCompleted = k => !!k && isHidden(k) && (doneHas(k) || Object.prototype.hasOwnProperty.call(doneLocalMap(), k));
   // 기록하는 업무: 메일·공지·근태 확인·연차 등. 결재·접수 문서는 '끝났는지 확인'일 때만.
   function doneSyncable(k) {
     if (!k || k.startsWith('todo:')) return false;

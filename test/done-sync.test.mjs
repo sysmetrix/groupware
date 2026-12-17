@@ -115,15 +115,15 @@ test('결재·접수 문서는 기록하지 않고(그룹웨어에서 처리해�
   assert.equal(a.doneHas('doc:sent:2'), true, "'끝났는지 확인' 문서는 기록한다");
 });
 
-test('확인 단추: 메일·공지·끝났는지 확인·근태 확인에 있고, 결재 문서와 참고 항목에는 없다', () => {
+test('완료 단추: 참고 항목을 뺀 모든 그룹웨어 업무에 있다(결재 문서 포함)', () => {
   const a = pc(fakeGw());
   assert.equal(a.doneOffered({key: 'mail:INBOX:1', type: 'mail'}), true);
   assert.equal(a.doneOffered({key: 'notice:1', type: 'notice'}), true);
   assert.equal(a.doneOffered({key: 'doc:x:1', type: 'doc', state: 'confirm'}), true);
   assert.equal(a.doneOffered({key: 'att:20261202', type: 'attendance', state: 'check'}), true);
-  assert.equal(a.doneOffered({key: 'doc:pending:1', type: 'doc'}), false);
+  assert.equal(a.doneOffered({key: 'doc:pending:1', type: 'doc'}), true);
   assert.equal(a.doneOffered({key: 'mail:INBOX:2', type: 'mail', scope: 'ref'}), false);
-  assert.match(a.doneBtnHtml({key: 'mail:INBOX:1', type: 'mail'}), /data-act="markDone"[^>]*>.*확인함/);
+  assert.match(a.doneBtnHtml({key: 'mail:INBOX:1', type: 'mail'}), /data-act="markDone"[^>]*>.*완료/);
 });
 
 test('화면 연결: 목록 줄·숨김 판정·다시 나오기·ToDo 목록 제외', () => {

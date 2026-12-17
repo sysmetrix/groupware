@@ -41,7 +41,7 @@
     if (!base || !f || f.err) return true;
     return Object.keys(todoEditorDiff(base, f)).length > 0;
   }
-  function todoForceClose() { todoSubEditEnd(); TD.sel = ''; if (typeof todoFilesReset === 'function') todoFilesReset(); else TD.edFiles = null; TD.dirty = false; TD.draft = null; TD.edMeta = null; todoCleanupWorkspace(); const previous = todoReturnFocus; todoReturnFocus = null; if (S.view === 'mytodo') renderMain(); if (previous?.element?.isConnected) previous.element.focus(); else { const candidates = [...root.querySelectorAll('[data-act]')]; (candidates.find(x => x.dataset.act === previous?.act && (!previous.id || x.dataset.id === previous.id)) || root.querySelector('[data-act=tdNew]'))?.focus(); } }
+  function todoForceClose() { const wasOver = !!TD.over; todoSubEditEnd(); TD.sel = ''; if (typeof todoFilesReset === 'function') todoFilesReset(); else TD.edFiles = null; TD.dirty = false; TD.draft = null; TD.edMeta = null; todoCleanupWorkspace(); const previous = todoReturnFocus; todoReturnFocus = null; if (!wasOver) renderMain(); if (previous?.element?.isConnected) previous.element.focus(); else { const candidates = [...root.querySelectorAll('[data-act]')]; (candidates.find(x => x.dataset.act === previous?.act && (!previous.id || x.dataset.id === previous.id)) || root.querySelector('[data-act=tdNew]'))?.focus(); } }
   function todoAskClose() {
     closeOverlay(); S.paletteOpen = true;
     $('#overlay').innerHTML = `<div class="modal" data-act="tdAskStay"><div class="dlg" data-stop="1" role="alertdialog" aria-label="저장하지 않은 변경" style="width:min(440px,94vw)"><h2 class="u-mt-0">저장할까요?</h2><p>고친 내용이 아직 저장되지 않았습니다.</p><div class="acts u-jc-flex-end"><button class="btn" data-act="tdAskStay">계속 편집</button><button class="btn danger" data-act="tdAskDiscard">저장 안 함</button><button class="btn primary" data-act="tdAskSave">저장</button></div></div></div>`;
@@ -71,7 +71,7 @@
     if (r.done && t.meta && t.meta.rp) toast(`완료했습니다. 다음 회차(${R.tdRepeatLabel(t.meta.rp)})를 만듭니다.`);
     else if (r.done) { const u = S.undo.at(-1); if (u) u.after = () => todoToggle(id, false); toastUndo('완료했습니다(그룹웨어 ToDo 완료).'); }
     else toast('완료를 취소했습니다.');
-    { const b = root.querySelector('#tdEd [data-act=tdToggle]'); if (b && b.dataset.id === id) { const d = !!r.done; b.classList.toggle('on', d); b.setAttribute('aria-pressed', String(d)); b.innerHTML = ic('check') + (d ? '완료 취소' : '완료'); } }
+    { const b = typeof root === 'object' && root ? root.querySelector('#tdEd [data-act=tdToggle]') : null; if (b && b.dataset.id === id) { const d = !!r.done; b.classList.toggle('on', d); b.setAttribute('aria-pressed', String(d)); b.innerHTML = ic('check') + (d ? '완료 취소' : '완료'); } }
   };
   // 삭제 확인은 화면 안의 창으로 받는다(그 버튼을 누른 동작으로 삭제가 허용된다)
   HOME_ACTS.tdDel = el => {

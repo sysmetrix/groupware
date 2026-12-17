@@ -32,7 +32,6 @@
       "role": "할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표",
       "exports": [
         "BUCKET_NAME",
-        "isCompleted",
         "todoCleanupWorkspace",
         "TD",
         "addTodo",
