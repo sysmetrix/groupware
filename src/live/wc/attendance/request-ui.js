@@ -296,11 +296,77 @@
     return eds.some(c => { const body = (c.body?.innerText || '').replace(/\s+/g, ''); return !!body && expected.every(x => body.includes(x)) && !!date && body.replace(/\D/g, '').includes(date); }) ? 'ready' : 'wait';
   }
 
-  // 본문이 준비될 때까지 기다린 뒤 결과를 단계로 남긴다. 편집기가 비어 있다고 확인되면 던져서 임시저장을 막고, 편집기를 못 찾으면 기존처럼 저장을 시도한다.
+  // 본문이 준비될 때까지 기다린 뒤 결과를 단계로 남긴다. 편집기가 비어 있다고 확인되면 던져서 팝업 진행을 막고, 편집기를 못 찾으면 그대로 진행한다.
   async function attAwaitApprovalBody(pd, spec, step, assertLive) {
     await waitFor(() => { assertLive(); return attApprovalBodyState(pd, spec) === 'ready'; }, 15000, 150);
     const st = attApprovalBodyState(pd, spec);
-    step('결재 본문', st !== 'wait', st === 'ready' ? '신청 양식과 날짜를 확인했습니다' : st === 'unknown' ? '본문 편집기를 읽지 못해 확인 없이 저장을 시도합니다' : '결재 본문을 확인하지 못해 임시저장하지 않았습니다. 열린 창에서 직접 확인하세요', 1);
+    step('결재 본문', st !== 'wait', st === 'ready' ? '신청 양식과 날짜를 확인했습니다' : st === 'unknown' ? '본문 편집기를 읽지 못해 확인 없이 진행합니다' : '결재 본문을 확인하지 못했습니다. 열린 창에서 직접 확인하세요', 1);
     if (st === 'wait') throw new Error('결재 본문 준비 미확인');
     assertLive();
+  }
+
+  // 결재 팝업이 상신 완료 후 어색한 화면(권한 없음·완료 안내·빈 화면·이탈 주소)으로 바뀌었는지 판정한다.
+  function attPopupPostState(pop, pd) {
+    try {
+      if (!pop || pop.closed) return 'closed';
+      const d = pop.document;
+      if (!d) return 'closed';
+      const href = String(pop.location?.href || '');
+      if (href && href !== 'about:blank' && !/MicroModuleCode=ea|diKeyCode=|UCAP001/i.test(href) && !/popup/i.test(href)) return 'left';
+      if (d !== pd && !d.querySelector(GW_SEL.binderInput)) {
+        const txt = String(d.body?.innerText || '').replace(/\s+/g, ' ').trim();
+        if (!txt) return 'blank';
+        if (/열람할\s*권한이\s*없습니다|존재하지\s*않는\s*문서|상신\s*완료|상신되었습니다|결재가\s*완료/.test(txt)) return 'done';
+      }
+      if (d === pd && !d.querySelector(GW_SEL.binderInput)) {
+        const txt = String(d.body?.innerText || '').replace(/\s+/g, ' ').trim();
+        if (!txt) return 'blank';
+        if (/열람할\s*권한이\s*없습니다|존재하지\s*않는\s*문서|상신\s*완료|상신되었습니다|결재가\s*완료/.test(txt)) return 'done';
+      }
+    } catch { return 'closed'; }
+    return 'open';
+  }
+
+  // 열린 결재 팝업을 감시하다가 닫히거나 상신 후 이상 화면으로 넘어가면 정리하고, 실제 상신 여부를 확인해 알린다.
+  async function attWatchApprovalPopup(pop, pd, spec, knownSubIds) {
+    if (!pop) return;
+    const deadline = Date.now() + 30 * 60 * 1000;
+    let blankAt = 0;
+    while (Date.now() < deadline) {
+      await wait(700);
+      const st = attPopupPostState(pop, pd);
+      if (st === 'closed') break;
+      if (st === 'blank') {
+        if (!blankAt) blankAt = Date.now();
+        if (Date.now() - blankAt < 1800) continue;
+      } else { blankAt = 0; }
+      if (st === 'done' || st === 'left' || st === 'blank') {
+        try { pop.close(); } catch {}
+        break;
+      }
+    }
+    if (typeof GW !== 'object' || !GW || typeof GW.submittedRange !== 'function') {
+      if (typeof toast === 'function') toast('결재 팝업이 닫혔습니다. 내 상신문서에서 반영 여부를 확인하세요.');
+      return;
+    }
+    const known = knownSubIds instanceof Set ? knownSubIds : new Set();
+    const wantTitle = String(spec?.title || '').trim();
+    let hit = null;
+    for (let i = 0; i < 3 && !hit; i++) {
+      if (i) await wait(900);
+      try {
+        const res = await GW.submittedRange({days: 2, size: 50});
+        const docs = (res && res.docs) || [];
+        const added = docs.filter(x => x && x.id && !known.has(x.id));
+        hit = (wantTitle && added.find(x => String(x.title || '').trim() === wantTitle)) || added[0] || null;
+      } catch {}
+    }
+    if (hit) {
+      const label = String(hit.title || ATT_FORM[spec?.type] || '근태 신청').trim();
+      const status = hit.status ? ` (${hit.status})` : '';
+      if (typeof toast === 'function') toast(`결재 상신이 완료되었습니다: ${label}${status}`);
+      if (typeof refresh === 'function') setTimeout(() => { try { refresh({silent: true}); } catch {} }, 400);
+    } else if (typeof toast === 'function') {
+      toast('결재가 상신되지 않았습니다. 근태 신청 목록에서 [결재상신]을 다시 진행할 수 있습니다.');
+    }
   }

@@ -16,11 +16,31 @@ test('근태 결재 본문: 양식과 신청 날짜가 읽히면 ready, 편집�
   assert.equal(fn({querySelectorAll: () => []}, trip), 'unknown');
   assert.equal(fn(doc([ed('연차휴가 2026-12-21')]), {type: 'leave', from: '2026-12-21'}), 'ready');
 });
-test('본문이 비어 있다고 확인되면 임시저장을 시도하지 않고, 편집기를 못 찾으면 기존처럼 시도한다', () => {
+test('임시저장 없이 본문 준비를 확인한 뒤 팝업을 포커스하고 감시한다', () => {
   const call = src.indexOf('await attAwaitApprovalBody(pd, spec, step, assertLive);');
-  const save = src.indexOf('const ts = await tempSaveDoc(', call);
-  assert.ok(call > 0 && save > call);
-  const helper = uiSrc.slice(uiSrc.indexOf('async function attAwaitApprovalBody'));
+  const focus = src.indexOf('pop.focus()', call);
+  const watch = src.indexOf('attWatchApprovalPopup(pop, pd, spec, knownSubIds)');
+  assert.ok(call > 0 && focus > call && watch > call);
+  assert.doesNotMatch(src, /tempSaveDoc\(/);
+  const helper = uiSrc.slice(uiSrc.indexOf('async function attAwaitApprovalBody'), uiSrc.indexOf('  // 결재 팝업이 상신 완료 후'));
   assert.match(helper, /if \(st === 'wait'\) throw new Error\('결재 본문 준비 미확인'\)/);
   assert.doesNotMatch(helper, /st === 'unknown'\) throw/);
+});
+
+test('attPopupPostState: 상신 완료·권한 없음·빈 화면·이탈 주소를 감지하고 입력 화면은 유지한다', () => {
+  const postFn = vm.runInNewContext(
+    'const GW_SEL = {binderInput: ".binder"};\n' +
+    uiSrc.slice(uiSrc.indexOf('  function attPopupPostState'), uiSrc.indexOf('  // 열린 결재 팝업을 감시하다가')) +
+    '\nattPopupPostState'
+  );
+  const mkDoc = (hasBinder, text) => ({
+    querySelector: sel => (hasBinder && sel === '.binder' ? {} : null),
+    body: {innerText: text},
+  });
+  const pd = mkDoc(true, '결재상신');
+  assert.equal(postFn({closed: true}, pd), 'closed');
+  assert.equal(postFn({closed: false, document: pd, location: {href: 'https://gw.bwyf.or.kr/#/popup?MicroModuleCode=ea&diKeyCode=1'}}, pd), 'open');
+  assert.equal(postFn({closed: false, document: pd, location: {href: 'https://gw.bwyf.or.kr/#/home'}}, pd), 'left');
+  assert.equal(postFn({closed: false, document: mkDoc(false, '이 문서를 열람할 권한이 없습니다.'), location: {href: 'https://gw.bwyf.or.kr/#/popup?MicroModuleCode=ea&diKeyCode=1'}}, pd), 'done');
+  assert.equal(postFn({closed: false, document: mkDoc(false, ''), location: {href: 'https://gw.bwyf.or.kr/#/popup?MicroModuleCode=ea&diKeyCode=1'}}, pd), 'blank');
 });

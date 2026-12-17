@@ -67,8 +67,9 @@ test('GW 비서 버튼은 그룹웨어 아래 선택 막대(삭제·결재상신
 });
 
 test('임시저장 문서 열기 버튼은 임시보관함에 아직 있는지 먼저 확인한다', () => {
-  const engine = read('wc/drafting/draft-engine.js'), att = read('wc/attendance/request.js'), acts = read('wc/drafting/actions.js');
-  for (const s of [engine, att]) { assert.match(s, /data-act="openTempDoc" data-id=/); assert.doesNotMatch(s, /data-act="openUrl" data-url="\$\{esc\(draftTempUrl/); }
+  const engine = read('wc/drafting/draft-engine.js'), acts = read('wc/drafting/actions.js');
+  assert.match(engine, /data-act="openTempDoc" data-id=/);
+  assert.doesNotMatch(engine, /data-act="openUrl" data-url="\$\{esc\(draftTempUrl/);
   assert.match(acts, /HOME_ACTS\.openTempDoc = async/);
   assert.match(acts, /임시보관문서에 없습니다/);
 });
