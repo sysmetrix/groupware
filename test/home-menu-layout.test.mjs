@@ -76,7 +76,7 @@ test('할 일 한 목록: 출처 눌림 버튼(전체·그룹웨어·개인), �
 test('메뉴 안 탭: 결재·메일 / 찾기 / 설정 > 구글 연동, 달력 출처는 같은 탭 안 눌림 버튼', () => {
   const v = read('wc/core/views.js');
   assert.match(v, /tab\('approval', '결재·문서유통'\)\}\$\{tab\('mail', '메일'\)\}\$\{tab\('notifications', '알림'\)\}/);
-  assert.match(v, /tab\('search', '통합검색'\)\}\$\{tab\('docs', '결재문서 \(기안·접수·발송\)'\)\}\$\{tab\('people', '사람·조직'\)\}/);
+  assert.match(v, /tab\('search', '통합검색'\)\}\$\{tab\('docs', '결재문서 찾기'\)\}\$\{tab\('people', '사람·조직'\)\}/);
   assert.match(v, /p === 'settings' && allowed\('googleCalendar'\)/);
   assert.match(v, /tabOf\(\['calendar', 'gcal'\], '달력'\)/);
   assert.match(v, /aria-label="달력 출처"/);
