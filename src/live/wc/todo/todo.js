@@ -294,16 +294,19 @@
     const b = t.meta && t.meta.b, rp = t.meta && t.meta.rp, ln = (t.meta && t.meta.ln) || [];
     const cl = t.checklist || [], cd = cl.filter(c => c.done).length;
     const st = R.tdState(t), late = st === 'late';
+    const ddayN = t.due ? R.dday(t.due) : null;
+    const dueTone = !t.due || t.done ? '' : late || ddayN <= 1 ? 'hot' : ddayN <= 3 ? 'soon' : '';
+    const dueText = t.due ? `${todoPeriod(t)} · ${late ? '지연 ' + todoDdayText(t.due) : todoDdayText(t.due)}` : '';
+    const duePill = t.due ? `<span class="bdg date td-due-pill ${dueTone}" title="기한">${ic('clock')}${esc(dueText)}</span>` : '';
     const sub = [
-      t.due ? `<span class="${late ? 'td-late' : ''}">${esc(todoPeriod(t))} · ${esc(late ? '지연 ' + todoDdayText(t.due) : todoDdayText(t.due))}</span>` : '',
       st === 'doing' ? todoProg(t) : '',
-      t.readonly ? `<span>${esc(t.creatorName || '다른 사람')}님이 준 ToDo${t.projectName ? ' · ' + esc(t.projectName) : ''}</span>` : '',
-      rp ? `<span>${ic('refresh')}${esc(R.tdRepeatLabel(rp))}</span>` : '',
-      b && b.c ? `<span>예산 ${esc(b.n || b.c)} ${won(b.a)}원${b.st === 'done' ? ' · 집행됨' : ''}</span>` : '',
-      ln.length ? `<span>연결 ${ln.length}</span>` : '',
-      t.files ? `<span>${ic('clip')}첨부 ${t.files}</span>` : '',
-      t.replies ? `<span>댓글 ${t.replies}</span>` : '',
-      t.memo ? `<span class="td-memo-snip">${esc(t.memo.split('\n')[0].replace(/https?:\/\/\S+/g, '(링크)').slice(0, 40))}</span>` : '',
+      t.readonly ? `<span class="td-meta-tag">${esc(t.creatorName || '다른 사람')}님이 준 ToDo${t.projectName ? ' · ' + esc(t.projectName) : ''}</span>` : '',
+      rp ? `<span class="td-meta-tag">${ic('refresh')}${esc(R.tdRepeatLabel(rp))}</span>` : '',
+      b && b.c ? `<span class="td-meta-tag">예산 ${esc(b.n || b.c)} ${won(b.a)}원${b.st === 'done' ? ' · 집행됨' : ''}</span>` : '',
+      ln.length ? `<span class="td-meta-tag">연결 ${ln.length}</span>` : '',
+      t.files ? `<span class="td-meta-tag">${ic('clip')}첨부 ${t.files}</span>` : '',
+      t.replies ? `<span class="td-meta-tag">댓글 ${t.replies}</span>` : '',
+      t.memo ? `<span class="td-memo-snip" title="메모">${esc(t.memo.split('\n')[0].replace(/https?:\/\/\S+/g, '(링크)').slice(0, 48))}</span>` : '',
     ].filter(Boolean).join('');
     const completion = t.done ? '완료 취소' : '완료 처리';
     const chk = t.canProgress ? `<button type="button" class="btn sm td-complete" data-act="tdToggle" data-id="${esc(t.id)}" aria-label="${completion}: ${esc(t.title)}">${ic('check')}${t.done ? '완료 취소' : '완료'}</button>` : `<span class="td-fixed">${t.done ? '완료' : '미완료'} · 변경 불가</span>`;
@@ -312,7 +315,7 @@
     const expanded = !!TD.expanded?.[t.id], panelId = `td-tree-${esc(t.id)}`;
     const toggle = cl.length ? `<button type="button" class="btn sm td-expand" data-act="tdExpand" data-id="${esc(t.id)}" aria-expanded="${expanded}" aria-controls="${panelId}" aria-label="${esc(t.title)} 체크리스트: ${cl.length}개 중 ${cd}개 완료"><span class="td-expand-label">체크리스트</span><span class="td-expand-count">${cd}/${cl.length}</span><span class="td-expand-chevron"></span></button>` : '';
     const items = cl.length ? `<div class="td-tree" id="${panelId}"${expanded ? '' : ' hidden'}><p class="td-tree-hint">체크하면 그룹웨어에 바로 저장됩니다.</p><ul class="td-tree-list" role="list" aria-label="하위 항목">${cl.map(c => todoChecklistItem(t, c, {inList: true})).join('')}</ul></div>` : '';
-    return `<div role="listitem" ${cl.length ? `class="td-with-tree${expanded ? ' is-open' : ''}"` : ''}><div class="td-row td-task ${t.done ? 'done' : ''} ${TD.sel === t.id ? 'sel' : ''}">${pick}<button type="button" class="td-main" data-act="tdSel" data-id="${esc(t.id)}"><span class="td-t" title="${esc(t.title)}">${todoImpBadge(t)}${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</span>${sub ? `<span class="td-sub">${sub}</span>` : ''}</button><div class="td-actions">${chk}${later}${toggle}</div></div>${items}</div>`;
+    return `<div role="listitem" ${cl.length ? `class="td-with-tree${expanded ? ' is-open' : ''}"` : ''}><div class="td-row td-task ${t.done ? 'done' : ''} ${TD.sel === t.id ? 'sel' : ''}">${pick}<button type="button" class="td-main" data-act="tdSel" data-id="${esc(t.id)}"><span class="td-t" title="${esc(t.title)}">${todoImpBadge(t)}${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</span>${sub ? `<span class="td-sub">${sub}</span>` : ''}</button>${duePill}<div class="td-actions">${chk}${later}${toggle}</div></div>${items}</div>`;
   }
   function todoListHtml() {
     if (!TD.list) {
