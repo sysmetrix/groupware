@@ -31,13 +31,13 @@ test('내 카드: 겹치던 ID·근태·연차·세션·동기화 칸과 세션 
   assert.match(card, /expired \|\| S\.error \?/);
 });
 
-test('내 카드: 지금 한 줄(홈 제목과 같은 기준)·화면 모드·글자 크기·연결 칩·바로가기를 둔다', () => {
-  assert.match(overlays, /R\.homeHeadline\(\{loading: !d\.loaded/);
-  assert.match(overlays, /data-act="view" data-v="today"/);
+test('내 카드: 화면 모드·글자 크기·바로가기(설정·작업 내역·사용법)를 두고 할 일·연결 칩·업데이트 내역은 뺀다', () => {
+  assert.doesNotMatch(overlays, /data-act="view" data-v="today"/);
+  assert.doesNotMatch(overlays, /acct-conn|acctGo/);
   assert.match(overlays, /\['light', '밝게', 'sun'\], \['dark', '어둡게', 'moon'\]/);
   assert.match(overlays, /\['s', '작게'\], \['m', '보통'\], \['l', '크게'\], \['xl', '아주 크게'\]/);
-  for (const act of ['openHistory', 'openChangelog', 'help']) assert.ok(overlays.includes('data-act="' + act + '"') || overlays.includes("li('" + act + "'"), act);
-  assert.doesNotMatch(overlays.slice(overlays.indexOf('acct-list'), overlays.indexOf('</div>', overlays.indexOf('acct-list'))), /외부 연결|acctGo/);
+  for (const act of ['openHistory', 'help']) assert.ok(overlays.includes('data-act="' + act + '"') || overlays.includes("li('" + act + "'"), act);
+  assert.doesNotMatch(overlays.slice(overlays.indexOf('acct-list'), overlays.indexOf('</div>', overlays.indexOf('acct-list'))), /외부 연결|acctGo|openChangelog/);
   assert.match(overlays, /li\('view', 'settings', 'gear', '설정'\)/);
   assert.match(overlays, /class="help-cards"/);
   assert.match(overlays, /class="help-keygrid"/);
@@ -54,7 +54,6 @@ test('내 카드: 화면 모드·글자 크기는 닫지 않고 그 자리에서
   const ev = wc('core/events.js');
   assert.match(ev, /case 'acctTheme':[^\n]*applyLook\(\)[^\n]*acctSegSync\(\)/);
   assert.match(ev, /case 'acctFs':[^\n]*applyLook\(\)[^\n]*acctSegSync\(\)/);
-  assert.match(ev, /case 'acctGo': acctGo\(v\)/);
   assert.match(overlays, /function acctSegSync\(\)/);
   assert.match(overlays, /setProperty\('--i'/);
 });

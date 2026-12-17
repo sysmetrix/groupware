@@ -304,3 +304,22 @@ test('v1.109.9 말로 쓴 할 일: 맨 앞 종류 낱말을 종류로 읽고 이
   assert.equal(T.tdQuickCompose('보고서(가나다) 초안', biz), '보고서(가나다) 초안', '이미 종류가 있으면 그대로');
   assert.equal(T.tdQuickCompose('내일 회의 준비', biz), '내일 회의 준비', '맨 앞이 종류 낱말이 아니면 그대로');
 });
+
+test('이번 주 D-day 자동 켜짐: 이번 주·지난 기한만 고르고, 이미 켜짐·완료·읽기전용·본 적 있는 항목은 제외한다', () => {
+  const now = new Date('2026-12-17T01:00:00Z'); // 목요일(KST 12/17) -> 월 12/14 ~ 일 12/20
+  assert.deepEqual(T.tdWeekRange(now), {start: '2026-12-14', end: '2026-12-20'});
+  assert.equal(T.tdIsInThisWeek('2026-12-14', now), true);
+  assert.equal(T.tdIsInThisWeek('2026-12-20', now), true);
+  assert.equal(T.tdIsInThisWeek('2026-12-21', now), false);
+  const todos = [
+    {id: 'td1', title: '이번 주', due: '2026-12-18', dday: false, done: false, readonly: false},
+    {id: 'td2', title: '지난 기한', due: '2026-12-10', dday: false, done: false, readonly: false},
+    {id: 'td3', title: '다음 주', due: '2026-12-21', dday: false, done: false, readonly: false},
+    {id: 'td4', title: '이미 켜짐', due: '2026-12-18', dday: true, done: false, readonly: false},
+    {id: 'td5', title: '완료됨', due: '2026-12-18', dday: false, done: true, readonly: false},
+    {id: 'td6', title: '읽기전용', due: '2026-12-18', dday: false, done: false, readonly: true},
+    {id: 'td7', title: '사용자가 끔', due: '2026-12-18', dday: false, done: false, readonly: false},
+  ];
+  const due = T.tdDdayAutoDue(todos, now, {'td7:2026-12-18': 1});
+  assert.deepEqual(due.map(x => x.id), ['td1', 'td2']);
+});

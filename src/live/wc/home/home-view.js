@@ -144,7 +144,7 @@
     return slot;
   }
   // v1.152 홈의 내 근태 칸. 예전에는 휴가·출장·교육이 '부서 근태 달력' 자료(S.team)에만 의존해, 그 조회가 실패·지연·권한 없음이면 내 근태도 같이 사라졌다.
-  const homeMineRow = x => x.kind === 'swap' ? {from: '', to: '', label: x.label, allDay: true, kind: 'etc'} : {from: x.time ? x.time.slice(0, 5) : '', to: x.time ? x.time.slice(6) : '', label: x.label + (x.place ? ' · ' + x.place : ''), allDay: !x.time, kind: 'away'};
+  const homeMineRow = x => x.kind === 'swap' ? {from: '', to: '', label: x.label, allDay: true, kind: 'etc'} : {from: x.time ? x.time.slice(0, 5) : '', to: x.time ? x.time.slice(6) : '', label: x.label + (x.place ? ' · ' + x.place : ''), allDay: !x.time, kind: 'away', ...(x.place ? {place: x.place} : {}), ...(x.reason ? {reason: x.reason} : {})};
   function homeMineFromApps(d8) {
     try {
       const apps = S.appsC && S.appsC.user === currentKey && S.appsC.data;
@@ -227,26 +227,28 @@
     shown.forEach((person, i) => {
       const entries = person.items.map(x => {
         const t = String(x.time || ''), label = String(x.label || '').replace(/^(관내|관외)/, '').trim() || '자리 비움';
-        return {from: t.slice(0, 5), to: t.slice(6, 11), label, allDay: !t, kind: x.kind === 'ot' || x.kind === 'swap' ? 'car' : 'away'}; // 근무하는 사람은 부재가 아니라 근무(초록)로
+        return {from: t.slice(0, 5), to: t.slice(6, 11), label, allDay: !t, kind: x.kind === 'ot' || x.kind === 'swap' ? 'car' : 'away', place: x.place || '', reason: x.reason || ''}; // 근무하는 사람은 부재가 아니라 근무(초록)로
       });
       const rr = R.homeDayRail(entries, opt);
-      for (const it of entries.filter(x => x.allDay)) rr.blocks.push({left: 0, width: 100, label: it.label, time: '종일', kind: it.kind, done: false});
+      for (const it of entries.filter(x => x.allDay)) rr.blocks.push({left: 0, width: 100, label: it.label, time: '종일', kind: it.kind, done: false, ...(it.place ? {place: it.place} : {}), ...(it.reason ? {reason: it.reason} : {})});
       // 같은 시간대의 항목은 한 칸으로 묶되, 부재와 근무가 함께 있으면 둘 다 알린다.
       const merged = [];
       for (const b of rr.blocks.sort((a, z) => a.left - z.left || z.width - a.width)) {
         const prev = merged[merged.length - 1];
-        if (!prev || b.left >= prev.left + prev.width - 0.001) { merged.push({...b, labels: [b.label], times: [b.time], details: [b.label + ' ' + b.time]}); continue; }
+        if (!prev || b.left >= prev.left + prev.width - 0.001) { merged.push({...b, labels: [b.label], times: [b.time], details: [b.label + ' ' + b.time], places: b.place ? [b.place] : [], reasons: b.reason ? [b.reason] : []}); continue; }
         if (prev.kind !== b.kind) prev.mixed = true;
         prev.width = Math.max(prev.left + prev.width, b.left + b.width) - prev.left;
         if (!prev.labels.includes(b.label)) prev.labels.push(b.label);
         prev.times.push(b.time);
         if (!prev.details.includes(b.label + ' ' + b.time)) prev.details.push(b.label + ' ' + b.time);
+        if (b.place && !prev.places.includes(b.place)) prev.places.push(b.place);
+        if (b.reason && !prev.reasons.includes(b.reason)) prev.reasons.push(b.reason);
         prev.done = prev.done && b.done;
       }
       rr.blocks = merged.map(b => {
         const timed = b.times.filter(t => t !== '종일').map(t => t.split('~').map(homeHmMin));
         const time = b.times.includes('종일') ? '종일' : homeMinHm(Math.min(...timed.map(t => t[0]))) + '~' + homeMinHm(Math.max(...timed.map(t => t[1])));
-        return {...b, time, label: b.labels.join(' · '), detail: b.details.join(' · ')};
+        return {...b, time, label: b.labels.join(' · '), detail: b.details.join(' · '), place: b.places.join(' · '), reason: b.reasons.join(' · ')};
       });
       lanes.push({k: 'a' + i, name: person.name, r: rr, person: true});
     });
@@ -300,7 +302,7 @@
       if (b) {
         const [fa, za] = b.time === '종일' ? [S0, endH * 60] : b.time.split('~').map(homeHmMin);
         band = [fa, za];
-        const sub = [b.time === '종일' ? '종일' : b.time, b.time === '종일' ? '' : state(fa, za), L.person && b.details && b.details.length > 1 ? b.detail : ''].filter(Boolean).join(' · ');
+        const sub = [b.time === '종일' ? '종일' : b.time, b.time === '종일' ? '' : state(fa, za), L.person && b.details && b.details.length > 1 ? b.detail : '', b.place ? `장소: ${b.place}` : '', b.reason ? `내용: ${b.reason}` : ''].filter(Boolean).join(' · ');
         pick = pickBox(blockKind(L, b), b.label, sub, L.k === 'r' ? (canRes ? `<button type="button" class="hm-link" data-act="homeRailRes" data-v="${esc(d8)}" data-s="" data-e="">자원 예약 보기</button>` : '') : calBtn(L.person ? '근태 달력에서 보기' : '달력에서 보기'));
       }
     }

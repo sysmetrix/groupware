@@ -24,7 +24,7 @@ test('start page ships the bookmark, the extension zip and a version file that m
     for (const n of ['manifest.json', 'mount.js', 'gw-live.js', 'policy.js', 'agent-hub.html', 'agent-hub.js', 'skill-review.mjs']) assert.ok(zip.includes(Buffer.from(`gw-bisu-extension/${n}`)), n);
     const html = await fs.readFile(path.join(dir, 'pages', 'index.html'), 'utf8');
     assert.match(html, /href="gw-bisu-extension\.zip" download/);
-    assert.match(html, /확장 프로그램 옵션/);
+    assert.doesNotMatch(html, /기능별 안내/);
     assert.match(html, /policy\.js/);
     assert.match(html, /href="javascript:/);
     assert.ok(html.includes(`v${cur.version}`));

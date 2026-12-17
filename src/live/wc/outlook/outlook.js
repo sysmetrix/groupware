@@ -231,8 +231,9 @@
     const o = outlookState(), q = newsQueryNow(), c = o.news[q.query], now = Date.now(), gov = typeof policyGovNews === 'function' ? policyGovNews(q.topic) : null;
     const sc = [['nation', '정책 뉴스'], ['local', '부천 소식'], ['gov', '정부 발표']];
     const seg = `<div class="wx-seg" role="group" aria-label="뉴스 범위">${sc.map(([k, n]) => `<button class="${o.scope === k ? 'on' : ''}" aria-pressed="${o.scope === k}" data-act="newsScope" data-v="${k}">${n}</button>`).join('')}</div>`;
-    const head = `<div class="hm-card-h"><h3 class="hm-card-k">관련 뉴스 <span class="hm-sub">· ${esc(q.label)}</span></h3>${seg}</div>`;
-    const list = (rows, more) => { const shown = rows.slice(0, o.newsOpen ? 10 : 5); return `<ul class="nw-list">${shown.map(r => `<li><a class="nw-row" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer"><span class="nw-t">${esc(r.title)}</span><span class="nw-m">${esc(r.source || '언론사 미상')}${r.at ? ' · ' + esc(R.outlookAgo(r.at, now)) : ''}</span></a></li>`).join('')}</ul>${rows.length > 5 ? `<button type="button" class="hm-link hm-btn" data-act="newsMore">${o.newsOpen ? '접기' : `더 보기 (${rows.length - 5}건)`}</button>` : ''}`; };
+    const refresh = o.scope === 'gov' ? '' : `<button type="button" class="hm-link" data-act="newsRefresh" ${o.newsBusy ? 'disabled' : ''}>새로고침</button>`;
+    const head = `<div class="hm-card-h"><h3 class="hm-card-k">관련 뉴스 <span class="hm-sub">· ${esc(q.label)}</span></h3><span class="hmp-hl">${refresh}${seg}</span></div>`;
+    const list = (rows) => { const shown = rows.slice(0, 10); return `<ul class="nw-list">${shown.map(r => `<li><a class="nw-row" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer"><span class="nw-t">${esc(r.title)}</span><span class="nw-m">${esc(r.source || '언론사 미상')}${r.at ? ' · ' + esc(R.outlookAgo(r.at, now)) : ''}</span></a></li>`).join('')}</ul>`; };
     let body = '', foot = '', note = '';
     if (o.scope === 'gov') {
       // 정책브리핑 공식 발표: 언론 검색 경로와 상관없이 공공데이터로 받아 둔 것(정책 동향과 같은 자료)
@@ -252,12 +253,10 @@
       const onAlt = !rows && o.newsErr && o.scope === 'nation' && gov && gov.length;
       foot = onAlt ? `<span>정책브리핑 정책뉴스(공식 발표)로 대신 보이는 중${o.newsBusy ? ' · 언론 뉴스 받는 중' : ''}</span>` : `<span>${c ? esc(polAtShort(c.at)) + ' 기준 · ' : ''}Google 뉴스 검색(최근 2주)${c && c.via ? ' · ' + esc(c.via) : ''}${o.newsBusy ? ' · 받는 중' : ''}</span>`;
     }
-    const refresh = o.scope === 'gov' ? '' : `<button class="hm-link" data-act="newsRefresh" ${o.newsBusy ? 'disabled' : ''}>새로 받기</button>`;
-    return `<section class="hm-card hm-news" aria-label="관련 뉴스">${head}${body}${note}<div class="nw-foot muted">${foot}${refresh}</div></section>`;
+    return `<section class="hm-card hm-news" aria-label="관련 뉴스">${head}${body}${note}<div class="nw-foot muted">${foot}</div></section>`;
   }
   const polAtShort = at => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-  HOME_ACTS.newsScope = (el, v) => { if (!['nation', 'local', 'gov'].includes(v)) return; const o = outlookState(); o.scope = v; o.newsOpen = true; olRepaint(); newsLoad(false); };
-  HOME_ACTS.newsMore = () => { const o = outlookState(); o.newsOpen = !o.newsOpen; olRepaint(); };
+  HOME_ACTS.newsScope = (el, v) => { if (!['nation', 'local', 'gov'].includes(v)) return; const o = outlookState(); o.scope = v; olRepaint(); newsLoad(false); };
   HOME_ACTS.newsRefresh = () => { outlookState().newsRetryN = 0; newsLoad(true); };
 
   // 홈이 그려진 뒤 한 번(또는 주제를 바꿀 때) 부른다. 이미 받아 둔 자료는 다시 받지 않는다.

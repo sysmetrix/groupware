@@ -33,7 +33,8 @@ test('홈 정책 카드: 다른 주제 고르기·현장 바로가기·경기도
   assert.match(h, /data-v="\$\{fieldTab\}"/);
   assert.match(h, /v === 'field' \|\| v === 'facility'/);
   assert.match(h, /polPopgEnsure\(\)/);
-  assert.match(h, /data-v="bill">전체/);
+  assert.match(h, /data-act="hmPolRefresh"[^>]*>새로고침/);
+  assert.doesNotMatch(h, /data-v="bill">전체/);
   assert.match(src('outlook/outlook.js'), /topic\.nq \|\| topic\.news \|\| topic\.words/);
 });
 
