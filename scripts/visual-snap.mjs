@@ -161,6 +161,12 @@ const pageOpen = (screen, theme, deny, phase = 'open') => `(async () => {
     else if (st.wait) await wait(st.wait);
     else if (st.until) { if (!await until(() => $(st.until), st.ms || 4000)) return {ok: false, detail: '나타나지 않음: ' + st.until}; }
     else if (st.ask) {
+      if (!$('#chInput')) {
+        await click('nav a[data-act="view"][data-v="settings"]'); await wait(250);
+        await click('[data-act="setJump"][data-v="set-ai"]'); await wait(150);
+        await click('[data-k="homeShow.chat"]'); await wait(150);
+        await click('nav a[data-act="view"][data-v="home"]'); await wait(250);
+      }
       const input = await until(() => $('#chInput'), 4000); if (!input) return {ok: false, detail: '입력칸 없음'};
       const before = $$('.ch-msg').length;
       input.focus(); input.value = st.ask; input.dispatchEvent(new Event('input', {bubbles: true}));

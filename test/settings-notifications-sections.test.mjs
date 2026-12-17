@@ -61,14 +61,15 @@ test('구역별 기본값: 바뀐 설정만 세고 그 구역만 되돌리며 �
   assert.deepEqual(Object.keys(SETX_SECTIONS), ['work', 'me', 'ai', 'look']);
   for (const sec of Object.keys(SETX_SECTIONS)) assert.deepEqual(changed({}, sec), [], sec + ' 기본 상태');
   assert.deepEqual(changed({refreshMin: 5, mailCount: 100, roles: {deptReceiver: false}, autoUpdate: true, notify: false}, 'work'), [], '기본값과 같은 명시값은 변경이 아니다');
-  const st = {refreshMin: 10, roles: {deptReceiver: true}, density: 'compact', homeHide: ['budget', 'chat'], chatSave: false, notifyOff: ['todo'], theme: 'dark', autoUpdate: false, budget: [{project: 'A1'}], todos: 1};
+  const st = {refreshMin: 10, roles: {deptReceiver: true}, density: 'compact', homeHide: ['budget'], chatSave: false, notifyOff: ['todo'], theme: 'dark', autoUpdate: false, budget: [{project: 'A1'}], todos: 1};
   assert.deepEqual(changed(st, 'work'), ['roles', 'refreshMin']);
   assert.deepEqual(changed(st, 'me'), ['density', 'homeHide:rest']);
   assert.deepEqual(changed(st, 'ai'), ['homeHide:chat', 'chatSave']);
   assert.deepEqual(changed(st, 'look'), ['theme', 'notifyOff', 'autoUpdate']);
-  const pAi = reset(st, 'ai'); assert.deepEqual(pAi.homeHide, ['budget']); assert.ok('chatSave' in pAi && pAi.chatSave === undefined); assert.ok(!('density' in pAi));
-  const pMe = reset(st, 'me'); assert.deepEqual(pMe.homeHide, ['chat']); assert.equal(pMe.density, 'normal');
+  const pAi = reset(st, 'ai'); assert.deepEqual(pAi.homeHide, ['budget', 'chat']); assert.ok('chatSave' in pAi && pAi.chatSave === undefined); assert.ok(!('density' in pAi));
+  const pMe = reset(st, 'me'); assert.deepEqual(pMe.homeHide, []); assert.equal(pMe.density, 'normal');
   const both = reset({homeHide: ['budget', 'chat']}, 'me'); assert.deepEqual(both.homeHide, ['chat'], '내 화면만 되돌려도 대화창 끔은 유지');
+  const bothOn = reset({homeHide: ['budget']}, 'me'); assert.deepEqual(bothOn.homeHide, [], '내 화면만 되돌려도 대화창 켬은 유지');
   const pWork = reset(st, 'work'); assert.deepEqual(pWork, {roles: {}, refreshMin: 5});
   const pLook = reset(st, 'look'); assert.deepEqual(pLook, {theme: 'light', notifyOff: [], autoUpdate: undefined});
   assert.ok(!('budget' in pLook) && !('todos' in pLook));

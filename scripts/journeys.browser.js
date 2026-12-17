@@ -42,6 +42,7 @@
   check('홈이 그려짐', text(main()).length > 80, `글자 ${text(main()).length}`);
   check('지어낸 자료 표시가 보임', /둘러보기|지어낸/.test(text($('.wc'))), '둘러보기 표시가 없습니다');
   check('홈에 깨진 값 없음', !BAD.test(text(main())), (text(main()).match(BAD) || [])[0]);
+  check('홈 비서 대화창이 기본 꺼져 있음', !$('#chInput'), '기본 꺼짐 설정인데 입력칸이 보입니다');
   check('자료 모양 경고가 없음', !/화면이 바뀐 것으로/.test(text($('#band'))), text($('#band')));
 
   // ---------- 1. 홈 확인 뒤 결재 처리 ----------
@@ -114,8 +115,13 @@
   check('홈 메일 숫자를 누르면 안 읽음 필터가 열림', unreadTab, '안 읽음 필터가 선택되지 않았습니다');
   check('홈 수치와 안 읽음 목록의 행 수가 일치', Number.isInteger(unreadCount) && unreadCount === $$('#main [data-act="selMail"]').length, `홈 ${unreadCount}건 / 목록 ${$$('#main [data-act="selMail"]').length}건`);
 
-  // ---------- 5. 비서에게 묻기 (다른 여정이 비서를 쓰므로 먼저 확인) ----------
+  // ---------- 5. 비서에게 묻기 (다른 여정이 비서를 쓰므로 먼저 설정에서 켜고 확인) ----------
   journey = '5. 비서에게 묻기';
+  await nav('settings');
+  click($('[data-act="setJump"][data-v="set-ai"]'));
+  await wait(150);
+  click($('[data-k="homeShow.chat"]'));
+  await wait(150);
   await nav('home');
   await until(() => $('#chInput'), 5000);
   const a1 = await ask('오늘 일정 알려줘');
