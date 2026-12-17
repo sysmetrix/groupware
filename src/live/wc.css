@@ -1368,10 +1368,21 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 /* 날짜를 누르면 그 날의 상세 내역을 달력 옆에, 좁은 화면에서는 아래에 표시 */
 .cal-layout.has-day{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,320px);gap:12px;align-items:start}
 .cal-day{padding:16px;max-height:720px;overflow:auto;min-width:0}
-.cal-day-head{display:flex;justify-content:space-between;gap:8px;align-items:start}
-.cal-day h2{font-size:16px;margin:0}.cal-day h3{font-size:14px;margin:16px 0 5px}.cal-day p{font-size:12px}
-.cal-day-item{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere;line-height:1.6}
-.cal-day-item.me{background:var(--accent-soft);padding-left:8px}
+.cal-day-head{display:flex;justify-content:space-between;gap:8px;align-items:start;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.cal-day h2{font-size:16px;margin:0}.cal-day h3{font-size:13px;font-weight:700;margin:0}.cal-day p{font-size:12px}
+.cal-secs{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.cal-sec{--sc:var(--line2);border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.cal-sec-todo{--sc:var(--accent)}.cal-sec-sched{--sc:var(--ok)}.cal-sec-leave{--sc:var(--md)}.cal-sec-trip{--sc:var(--accent)}.cal-sec-ot{--sc:var(--hi)}.cal-sec-swap{--sc:var(--muted)}
+.cal-sec-h{display:flex;align-items:center;gap:7px;padding:7px 11px;background:color-mix(in srgb,var(--sc) 9%,var(--soft));border-bottom:1px solid var(--line)}
+.cal-sec-dot{width:8px;height:8px;border-radius:50%;background:var(--sc);flex:none}
+.cal-sec-c{margin-left:auto;font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--card);color:var(--muted);border:1px solid var(--line)}
+.cal-sec-b{padding:2px 10px}
+.cal-day-item{padding:8px 2px;border-top:1px solid var(--line);overflow-wrap:anywhere;line-height:1.55;font-size:13px}
+.cal-day-item:first-child{border-top:0}
+.cal-day-item-top{display:flex;flex-wrap:wrap;align-items:center;gap:5px 7px}
+.cal-day-lbl{font-weight:600;color:var(--fg)}
+.cal-day-meta{margin-top:2px;font-size:12px}
+.cal-day-item.me{background:color-mix(in srgb,var(--accent-soft) 65%,transparent);margin:0 -10px;padding:8px 12px}
 .cal-day-link{border:0;background:none;color:var(--accent);font:inherit;font-weight:600;text-align:left;cursor:pointer;text-decoration:underline;overflow-wrap:anywhere;padding:0}
 
 
@@ -2662,8 +2673,13 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media(max-width:900px){#wc header .home{padding:0 6px}#wc header .home .brand-name{display:none}}
 /* v1.106.9 다가오는 일정·기한 아젠다: 날짜별 묶음. 왼쪽 날짜 블록 + 오른쪽 항목(종류별 왼쪽 띠) */
 .wc .ag{display:flex;flex-direction:column;margin-top:6px}
-.wc .ag-day{display:grid;grid-template-columns:84px minmax(0,1fr);gap:0 18px;padding:14px 0;border-bottom:1px solid var(--line)}
-.wc .ag-day:last-child{border-bottom:0}
+.wc .ag{display:flex;flex-direction:column;gap:8px}
+.wc .ag-day{display:grid;grid-template-columns:84px minmax(0,1fr);gap:0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.wc .ag-day.today{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent-soft) 35%,var(--card))}
+.wc .ag-tag{flex:0 0 auto;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:700;background:var(--soft);color:var(--muted);white-space:nowrap}
+.wc .ag-chips{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.wc .ag-chip{display:inline-flex;align-items:center;padding:2px 8px;border-radius:8px;font-size:12px;background:var(--soft);color:var(--fg);border:1px solid var(--line)}
+.wc .ag-chip.me{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 35%,transparent);color:var(--accent-text);font-weight:600}
 .wc .ag-date{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding-left:6px}
 .wc .ag-date b{font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02em;color:var(--fg)}
 .wc .ag-date span{font-size:12px;color:var(--muted)}
@@ -2676,7 +2692,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .ag-row::before{content:"";position:absolute;left:2px;top:17px;width:6px;height:6px;border-radius:50%;background:var(--kc)}
 .wc .ag-row:hover{background:var(--soft)}
 .wc .ag-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.wc .ag-tag{flex:0 0 64px;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+.wc .ag-tag{flex:0 0 auto;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
 .wc .ag-t{min-width:0;font-size:14px;font-weight:500;letter-spacing:-.02em;line-height:1.5;color:var(--fg);overflow-wrap:anywhere}
 .wc .ag-todo{--kc:var(--accent)}.wc .ag-todo .ag-tag{color:var(--accent)}
 .wc .ag-due{--kc:var(--md)}.wc .ag-due .ag-tag{color:var(--md)}
@@ -3266,6 +3282,16 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .hm3-grid:not(.solo) #hmTop>.hm-sigs{grid-area:sigs}
 .wc .hm3-grid:not(.solo)>.hm3-chat{grid-area:chat}
 .wc .hm3-grid:not(.solo)>.hm3-rail{grid-area:rail}
+@container (min-width:760px){
+  .wc .hm3-grid.no-chat:not(.solo):not(.no-info){grid-template-areas:"next rail" "core rail" "sigs rail" "info rail";grid-template-rows:auto auto auto 1fr}
+  .wc .hm3-grid.no-chat:not(.solo):not(.no-info)>.hm3-info{margin-top:20px;grid-template-columns:minmax(0,1fr)}
+  .wc .hm3-grid.no-chat.no-info:not(.solo){grid-template-columns:minmax(0,1fr);grid-template-areas:"next" "core" "sigs" "rail";grid-template-rows:auto}
+  .wc .hm3-grid.no-chat.no-info:not(.solo)>.hm3-rail{grid-column:1;grid-row:auto;margin-top:20px;padding-left:0;border-left:0}
+  .wc .hm3-grid.no-chat.no-info:not(.solo) #hmDash,.wc .hm3-grid.no-chat.no-info:not(.solo) #hmWx{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;align-items:start}
+}
+.wc .btn-tool-ai,.wc .btn-tool-rpt{font-weight:650;border-color:color-mix(in srgb,var(--accent) 42%,var(--line2));background:var(--accent-soft);color:var(--accent-text);box-shadow:0 1px 2px rgba(16,24,40,.04);transition:background .15s,border-color .15s,transform .1s}
+.wc .btn-tool-ai:hover,.wc .btn-tool-rpt:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--card))}
+.wc .btn-tool-ai:active,.wc .btn-tool-rpt:active{transform:scale(.98)}
 .wc .hm3-grid:not(.solo) .ch:has(#chLog>.ch-welcome:only-child){display:flex;flex-direction:column}
 .wc .hm3-grid:not(.solo) .ch:has(#chLog>.ch-welcome:only-child) .ch-dock{order:1;display:flex;flex-direction:column}
 .wc .hm3-grid:not(.solo) .ch:has(#chLog>.ch-welcome:only-child) .ch-dock .ch-composer{order:-1}
@@ -3494,7 +3520,40 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .att-sum .hmx-mo-l li{display:flex;gap:6px;align-items:baseline}
 .wc .att-sum .hmx-mo-u,.wc .att-sum .hmx-mo-t{color:var(--muted);font-size:13px;margin-top:6px}
 @media(max-width:760px){.wc main .att-sum{grid-template-columns:minmax(0,1fr)}}
-.wc main .att-sum>.att-mo-sec{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}
+.wc .att-today-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 14px;margin:8px 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-size:13px}
+.wc .att-today-k{font-weight:700;color:var(--fg-secondary);flex:none}
+.wc .att-today-v{color:var(--fg)}.wc .att-today-m{margin-left:auto;color:var(--muted)}
+.wc main .att-sum.att-sum2{grid-template-columns:minmax(260px,1fr) minmax(280px,1.25fr)}
+.wc .att-lv-hero{display:flex;align-items:baseline;gap:10px;margin:4px 0 8px}
+.wc .att-lv-hero b{font-size:24px;font-weight:800;color:var(--accent-text);font-variant-numeric:tabular-nums}
+.wc .att-lv-hero span{font-size:12px;color:var(--muted)}
+.wc .att-lv-bar{height:8px;border-radius:999px;background:var(--soft);overflow:hidden;margin-bottom:10px;border:1px solid var(--line)}
+.wc .att-lv-bar i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.wc .att-lv-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.wc .att-lv-pills span{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:8px;background:var(--soft);border:1px solid var(--line);font-size:12px;color:var(--muted)}
+.wc .att-lv-pills b{color:var(--fg);font-weight:700}
+.wc .att-lv-pills .wait{border-color:color-mix(in srgb,var(--md) 40%,var(--line));color:var(--md)}
+.wc .att-lv-up{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.wc .att-lv-u{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:8px;background:var(--accent-soft);font-size:12px;color:var(--fg)}
+.wc .att-mo-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.wc .att-mo-top .att-mo-h{margin:0;font-size:14px}
+.wc .att-mo-leg{display:inline-flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.wc .att-mo-leg span{display:inline-flex;align-items:center;gap:4px}
+.wc .att-mo-leg i{display:inline-block;width:10px;height:10px;border-radius:4px}
+.wc .att-mo-leg .d,.wc .att-mo-track .d{background:var(--accent)}
+.wc .att-mo-leg .f,.wc .att-mo-track .f{background:color-mix(in srgb,var(--accent) 45%,var(--soft))}
+.wc .att-mo-leg .p,.wc .att-mo-track .p{background:var(--md)}
+.wc .att-mo-bars{display:flex;flex-direction:column;gap:6px}
+.wc .att-mo-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:12px}
+.wc .att-mo-row.now .att-mo-m{color:var(--accent-text);font-weight:700}
+.wc .att-mo-m{color:var(--muted);font-weight:600;text-align:right}
+.wc .att-mo-track{display:flex;height:10px;border-radius:999px;background:var(--soft);overflow:hidden}
+.wc .att-mo-track i{display:block;height:100%}
+.wc .att-mo-v{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wc .bm-grp-bar{flex-wrap:wrap;gap:6px;margin:8px 0 10px}
+.wc .bm-grp-sel{height:28px;font-size:12px;padding:0 6px;margin-right:4px;max-width:110px}
+.wc main .att-sum.att-sum2>.att-mo-sec{grid-column:auto;border-top:0;border-left:1px solid var(--line)}
+@media(max-width:760px){.wc main .att-sum.att-sum2{grid-template-columns:minmax(0,1fr)}.wc main .att-sum.att-sum2>.att-mo-sec{border-left:0;border-top:1px solid var(--line)}}
 .wc .att-mo-sec .att-mo-h{margin-top:0}
 
 /* 빈 목록 안내(오늘·할 일): 원형 아이콘 + 제목 + 설명 + 단추를 한 덩어리로 */

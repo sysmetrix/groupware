@@ -123,7 +123,7 @@
     if (t.classList && t.classList.contains('pol-sec-sel') && typeof polSecChange === 'function') { polSecChange(t); return; }
     if (t.id === 'gcalH' && typeof gcalHInput === 'function') { gcalHInput(t, true); return; }
     if (t.id === 'speriod') S.search.period = t.value;
-    if ((t.id === 'bSel' || t.id === 'bAllSort') && typeof bmChange === 'function') { bmChange(t); return; }
+    if ((t.id === 'bSel' || t.id === 'bAllSort' || (t.classList && t.classList.contains('bm-grp-sel'))) && typeof bmChange === 'function') { bmChange(t); return; }
     if (t.id === 'bproj' && t.value === '__custom') { S.budget.custom = true; renderMain(); }
     if (t.id === 'bproj' && t.value !== '__custom') { S.budget.custom = false; S.budget.mode = 'detail'; const [p, f] = t.value.split('|'); S.budget.project = p; S.budget.filter = f; loadBudget(); }
     if (t.id === 'bCatProj') { S.budget.mode = 'detail'; S.budget.project = t.value; S.budget.filter = ''; loadBudget(); }

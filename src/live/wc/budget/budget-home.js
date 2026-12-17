@@ -7,7 +7,8 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
   // v1.25.2: open = 재단 전체에서 사용자가 펼친 사업(그 탭에 있는 동안만 기억, 다시 들어오면 모두 접힘)
-  const BM = {loading: new Set(), sort: 'order', q: '', open: new Set(), ret: null}; // ret: 목록에서 상세로 들어갈 때 기억하는 {mode, scroll, p}(돌아올 때 복원)
+  const BM = {loading: new Set(), sort: 'order', q: '', open: new Set(), ret: null, group: ''}; // ret: 목록에서 상세로 들어갈 때 기억하는 {mode, scroll, p}(돌아올 때 복원)
+  const bmGroups = () => (Array.isArray(S.settings.budgetGroups) ? S.settings.budgetGroups : []).map(g => String(g || '').trim()).filter((g, i, a) => g && a.indexOf(g) === i);
   // 관심 사업 목록 정리: 사업 코드가 빈 항목·같은 항목 겹침을 없앤다(예전 설정 가져오기 등으로 빈 항목이 남아 있었음).
   function bmCleanPins() {
     try {
@@ -17,9 +18,9 @@
         if (!p || typeof p.project !== 'string' || !/^[A-Za-z0-9가-힣]+$/.test(p.project.trim())) continue;
         const k = p.project.trim() + '|' + String(p.filter || '').trim();
         if (seen.has(k)) continue;
-        seen.add(k); out.push({project: p.project.trim(), filter: String(p.filter || '').trim(), label: String(p.label || '').trim()});
+        seen.add(k); out.push({project: p.project.trim(), filter: String(p.filter || '').trim(), label: String(p.label || '').trim(), ...(p.group ? {group: String(p.group).trim()} : {})});
       }
-      if (out.length !== list.length || out.some((p, i) => p.project !== list[i].project || p.filter !== (list[i].filter || '') || p.label !== (list[i].label || ''))) { S.settings.budget = out; saveLocal(); }
+      if (out.length !== list.length || out.some((p, i) => p.project !== list[i].project || p.filter !== (list[i].filter || '') || p.label !== (list[i].label || '') || (p.group || '') !== (list[i].group || ''))) { S.settings.budget = out; saveLocal(); }
     } catch (e) { logError('budget.pins', e.message); }
   }
   if (typeof S === 'object' && S && S.settings) bmCleanPins();
@@ -63,7 +64,9 @@
     });
   }
   function vBudgetMine() {
-    const pins = bmPins(), el = S.a && S.a.budget ? S.a.budget.elapsedPct : null;
+    const allPins = bmPins(), groups = bmGroups(), el = S.a && S.a.budget ? S.a.budget.elapsedPct : null;
+    if (BM.group && BM.group !== '__none' && !groups.includes(BM.group)) BM.group = '';
+    const pins = !BM.group ? allPins : BM.group === '__none' ? allPins.filter(p => !p.group) : allPins.filter(p => p.group === BM.group);
     if (typeof TD === 'object' && !TD.list && !TD.busy && typeof todoLoad === 'function') todoLoad();
     bmEnsure();
     const rows = pins.map(p => { const k = bpKey(p.project, p.filter), loaded = !!BP.rows[k]; const c = loaded ? bpCompute(p.project, p.filter) : null; return {p, k, c, loading: BM.loading.has(k), err: BP.err[k]}; });
@@ -72,23 +75,26 @@
     const sum = key => ok.reduce((s, r) => s + (r.c.f[key] || 0), 0);
     const T = {budget: sum('budget'), executed: sum('executed'), planned: sum('planned'), forecast: sum('forecast'), goal: sum('goal')};
     const rate = T.budget ? T.executed / T.budget * 100 : 0, frate = T.budget ? T.forecast / T.budget * 100 : 0;
-    const head = pgh('예산 집행', pins.length ? `내 사업 ${pins.length}개` : '', `<button class="btn sm" data-act="bMineReload">${ic('refresh')}다시 읽기</button><button class="btn sm" data-act="openUrl" data-url="${esc(S.a.budget.url)}" data-title="예실대비현황">${ic('ext')}예실대비현황</button>`);
-    if (!pins.length) return `${head}${budgetModeTabs()}<div class="empty"><div class="ill">${ic('star')}</div><b>아직 내 사업이 없습니다</b>재단 전체에서 맡은 단위사업에 별을 누르면 여기서 한눈에 봅니다.<div class="acts u-jc-center"><button class="btn primary" data-act="bMode" data-v="all">재단 전체 열기</button></div></div>`;
+    const head = pgh('예산 집행', allPins.length ? `내 사업 ${allPins.length}개` : '', `<button class="btn sm" data-act="bMineReload">${ic('refresh')}다시 읽기</button><button class="btn sm" data-act="openUrl" data-url="${esc(S.a.budget.url)}" data-title="예실대비현황">${ic('ext')}예실대비현황</button>`);
+    if (!allPins.length) return `${head}${budgetModeTabs()}<div class="empty"><div class="ill">${ic('star')}</div><b>아직 내 사업이 없습니다</b>재단 전체에서 맡은 단위사업에 별을 누르면 여기서 한눈에 봅니다.<div class="acts u-jc-center"><button class="btn primary" data-act="bMode" data-v="all">재단 전체 열기</button></div></div>`;
+    const grpBar = `<div class="bar bm-grp-bar" role="group" aria-label="사업 그룹">${[['', '전체', allPins.length], ...(groups.length ? [['__none', '기본', allPins.filter(p => !p.group).length]] : []), ...groups.map(g => [g, g, allPins.filter(p => p.group === g).length])].map(([v, n, c]) => `<button type="button" class="chip ${BM.group === v ? 'on' : ''}" aria-pressed="${BM.group === v}" data-act="bmGrp" data-v="${esc(v)}">${esc(n)} <b>${c}</b></button>`).join('')}<button type="button" class="btn sm ghost" data-act="bmGrpAdd">${ic('plus')}그룹 추가</button>${BM.group && BM.group !== '__none' ? `<button type="button" class="btn sm ghost" data-act="bmGrpRename" data-v="${esc(BM.group)}">이름 변경</button><button type="button" class="btn sm ghost danger" data-act="bmGrpDel" data-v="${esc(BM.group)}">그룹 삭제</button>` : ''}</div>`;
+    const grpSel = r => groups.length ? `<select class="inp bm-grp-sel" data-p="${esc(r.p.project)}" data-f="${esc(r.p.filter || '')}" aria-label="${esc(bmName(r.p))} 그룹"><option value="">기본</option>${groups.map(g => `<option value="${esc(g)}" ${r.p.group === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>` : '';
     const tr = r => {
       const name = bmName(r.p);
       if (!r.c) return `<tr><td><button class="bm-name" data-act="bOpen" data-p="${esc(r.p.project)}" data-f="${esc(r.p.filter || '')}">${esc(name)}</button><div class="muted">${esc(r.p.project)}${r.p.filter ? ' · ' + esc(r.p.filter) : ''}</div></td><td colspan="7" class="muted">${r.err ? `<span class="err">읽지 못했습니다: ${esc(r.err)}</span>` : '<span class="spin"></span> 읽는 중…'}</td></tr>`;
       const f = r.c.f, warn = f.warnings.length, sug = Object.keys(r.c.sug || {}).length;
       const planPct = f.budget ? f.planned / f.budget * 100 : 0;
-      return `<tr class="bm-row"><td><button class="bm-name" data-act="bOpen" data-p="${esc(r.p.project)}" data-f="${esc(r.p.filter || '')}">${esc(name)}</button><div class="muted">${esc(r.p.project)}${r.p.filter ? ' · ' + esc(r.p.filter) : ' · 사업 전체'}${sug ? ` · <span class="bm-flag">짝 확인 ${sug}건</span>` : ''}${warn ? ` · <span class="err">확인할 것 ${warn}건</span>` : ''}</div><div class="muted">${budgetBasis(BP.basis[r.k]?.year, BP.basis[r.k]?.asOf)}</div>${r.err || r.c.led?.fails.length ? '<div class="err">일부 결의 자료 미확인</div>' : ''}</td><td class="num">${won(f.budget)}</td><td class="num">${won(f.executed)}</td><td class="bm-rate">${bmBar(f.rate, ready ? planPct : 0, el)}<span>${pct(f.rate)}</span></td><td class="num">${ready ? won(f.planned) : '미확인'}</td><td class="num ${f.forecastRate > 100.0001 ? 'err' : ''}">${ready ? pct(f.forecastRate) : '미확인'}</td><td class="num">${ready ? won(Math.max(0, f.budget - f.forecast)) : '미확인'}${ready && typeof R.budgetUnusedRisk === 'function' ? (rk => rk ? ` <span class="bdg ${esc(rk.tone)}">${esc(rk.label)}</span>` : '')(R.budgetUnusedRisk(Math.max(0, f.budget - f.forecast), dl)) : ''}</td><td class="nowrap"><button class="btn sm ghost" data-act="bOpen" data-p="${esc(r.p.project)}" data-f="${esc(r.p.filter || '')}" data-t="plan">계획</button><button class="btn sm ghost" data-act="bOpen" data-p="${esc(r.p.project)}" data-f="${esc(r.p.filter || '')}">상세 ›</button></td></tr>`;
+      return `<tr class="bm-row"><td><button class="bm-name" data-act="bOpen" data-p="${esc(r.p.project)}" data-f="${esc(r.p.filter || '')}">${esc(name)}</button><div class="muted">${esc(r.p.project)}${r.p.filter ? ' · ' + esc(r.p.filter) : ' · 사업 전체'}${sug ? ` · <span class="bm-flag">짝 확인 ${sug}건</span>` : ''}${warn ? ` · <span class="err">확인할 것 ${warn}건</span>` : ''}</div><div class="muted">${budgetBasis(BP.basis[r.k]?.year, BP.basis[r.k]?.asOf)}</div>${r.err || r.c.led?.fails.length ? '<div class="err">일부 결의 자료 미확인</div>' : ''}</td><td class="num">${won(f.budget)}</td><td class="num">${won(f.executed)}</td><td class="bm-rate">${bmBar(f.rate, ready ? planPct : 0, el)}<span>${pct(f.rate)}</span></td><td class="num">${ready ? won(f.planned) : '미확인'}</td><td class="num ${f.forecastRate > 100.0001 ? 'err' : ''}">${ready ? pct(f.forecastRate) : '미확인'}</td><td class="num">${ready ? won(Math.max(0, f.budget - f.forecast)) : '미확인'}${ready && typeof R.budgetUnusedRisk === 'function' ? (rk => rk ? ` <span class="bdg ${esc(rk.tone)}">${esc(rk.label)}</span>` : '')(R.budgetUnusedRisk(Math.max(0, f.budget - f.forecast), dl)) : ''}</td><td class="nowrap">${grpSel(r)}<button class="btn sm ghost" data-act="bOpen" data-p="${esc(r.p.project)}" data-f="${esc(r.p.filter || '')}" data-t="plan">계획</button><button class="btn sm ghost" data-act="bOpen" data-p="${esc(r.p.project)}" data-f="${esc(r.p.filter || '')}">상세 ›</button></td></tr>`;
     };
     const left = Math.max(0, T.budget - T.forecast), dl = bmDeadline();
-    return `${head}${budgetModeTabs()}${bmDeadlineHtml(dl)}
-<section class="bm-sum" aria-label="내 사업 합계"><div class="bm-big">내 사업 합계</div>
+    const sumTitle = !BM.group ? '내 사업 합계' : BM.group === '__none' ? '기본 사업 합계' : `${BM.group} 합계`;
+    return `${head}${budgetModeTabs()}${bmDeadlineHtml(dl)}${grpBar}
+${!pins.length ? `<div class="empty"><b>이 그룹에 등록된 사업이 없습니다</b>“전체”에서 사업 오른쪽의 그룹 선택으로 이 그룹에 담거나, “재단 전체”에서 TF·부서 사업을 추가하세요.</div>` : `<section class="bm-sum" aria-label="${esc(sumTitle)}"><div class="bm-big">${esc(sumTitle)}</div>
 <p><b>그룹웨어 실집행</b> · ${ok.length ? `예산 ${won(T.budget)}원 · 실집행 ${won(T.executed)}원 (${pct(rate)}) · 실제 잔액 ${won(T.budget - T.executed)}원` : '합계에 포함할 예산 자료 미확인'}</p>
 ${ready && ok.length && !T.planned ? '<p class="muted">남은 집행 계획을 넣으면 연말 예상이 여기에 보입니다.</p>' : `<p><b>연말 계획 반영 예상</b> · ${ready && ok.length ? `${won(T.forecast)}원 (${pct(frate)}) · 남은 계획 ${won(T.planned)}원 · 계획 없는 잔액 ${won(left)}원` : '예상에 필요한 자료 미확인'}</p>`}
 ${bmBar(rate, ready && T.budget ? T.planned / T.budget * 100 : 0, el)}
 <p class="muted">예실대비 세목 누계 · 사업별 자료 조회 기준은 아래 표에 표시합니다. ${bpPlanPurpose}${bpPlansPartial() ? ' 계획 자료가 이전 저장본이거나 일부만 확인되었습니다.' : ''}${ok.length < rows.length ? ` (${rows.length - ok.length}개 사업은 확인된 예산이 없어 합계에서 제외)` : ''}</p></section>
-<div class="bm-scroll"><table class="bm-tbl bm-mine-tbl"><tr><th scope="col">사업</th><th scope="col" class="num">예산</th><th scope="col" class="num">실집행</th><th scope="col">집행률</th><th scope="col" class="num">남은 계획</th><th scope="col" class="num">계획 반영 예상</th><th scope="col" class="num">계획 없는 잔액</th><th scope="col"></th></tr>${rows.map(tr).join('')}${ok.length > 1 ? `<tr class="sum"><td>합계</td><td class="num">${won(T.budget)}</td><td class="num">${won(T.executed)}</td><td class="bm-rate">${bmBar(rate, ready && T.budget ? T.planned / T.budget * 100 : 0, el)}<span>${pct(rate)}</span></td><td class="num">${ready ? won(T.planned) : '미확인'}</td><td class="num">${ready ? pct(frate) : '미확인'}</td><td class="num">${ready ? won(left) : '미확인'}</td><td></td></tr>` : ''}</table></div>`;
+<div class="bm-scroll"><table class="bm-tbl bm-mine-tbl"><tr><th scope="col">사업</th><th scope="col" class="num">예산</th><th scope="col" class="num">실집행</th><th scope="col">집행률</th><th scope="col" class="num">남은 계획</th><th scope="col" class="num">계획 반영 예상</th><th scope="col" class="num">계획 없는 잔액</th><th scope="col"></th></tr>${rows.map(tr).join('')}${ok.length > 1 ? `<tr class="sum"><td>합계</td><td class="num">${won(T.budget)}</td><td class="num">${won(T.executed)}</td><td class="bm-rate">${bmBar(rate, ready && T.budget ? T.planned / T.budget * 100 : 0, el)}<span>${pct(rate)}</span></td><td class="num">${ready ? won(T.planned) : '미확인'}</td><td class="num">${ready ? pct(frate) : '미확인'}</td><td class="num">${ready ? won(left) : '미확인'}</td><td></td></tr>` : ''}</table></div>`}`;
   }
 
   // ---------- 재단 전체 ----------
@@ -174,7 +180,39 @@ ${incomes.length ? `<p class="muted bm-note">세입(수입) 사업 ${incomes.map
   };
   HOME_ACTS.bMineReload = () => { for (const p of bmPins()) { const k = bpKey(p.project, p.filter); BP.rows[k] = null; BP.ledger[k] = null; BP.err[k] = ''; } if (typeof todoLoad === 'function') todoLoad({force: true, sweep: false}); renderMain(); };
   HOME_ACTS.bAllReload = () => { loadBudgetAll(true); };
+  HOME_ACTS.bmGrp = (el, v) => { BM.group = String(v || ''); renderMain(); };
+  HOME_ACTS.bmGrpAdd = async () => {
+    const raw = await askText('사업 그룹 추가', '그룹 이름 (예: TF 사업단, 참여기구, 청년사업)', '', 'TF 사업단');
+    const name = String(raw || '').trim().slice(0, 24);
+    if (!name) return;
+    const gs = bmGroups();
+    if (gs.includes(name)) { BM.group = name; renderMain(); return; }
+    S.settings.budgetGroups = [...gs, name]; saveLocal(); BM.group = name; renderMain(); toast(`‘${name}’ 그룹을 추가했습니다.`);
+  };
+  HOME_ACTS.bmGrpRename = async (el, v) => {
+    const old = String(v || '').trim(); if (!old) return;
+    const raw = await askText('그룹 이름 변경', '새 그룹 이름', old);
+    const name = String(raw || '').trim().slice(0, 24);
+    if (!name || name === old) return;
+    const gs = bmGroups(); if (gs.includes(name)) { toast('같은 이름의 그룹이 이미 있습니다.'); return; }
+    S.settings.budgetGroups = gs.map(g => g === old ? name : g);
+    for (const p of S.settings.budget || []) if (p && p.group === old) p.group = name;
+    BM.group = name; saveLocal(); renderMain();
+  };
+  HOME_ACTS.bmGrpDel = async (el, v) => {
+    const old = String(v || '').trim(); if (!old) return;
+    if (!(await confirmAct(el, '그룹 삭제', `‘${old}’ 그룹을 삭제할까요?\n이 그룹에 담긴 사업은 삭제되지 않고 ‘기본’으로 옮겨집니다.`, '삭제', true))) return;
+    S.settings.budgetGroups = bmGroups().filter(g => g !== old);
+    for (const p of S.settings.budget || []) if (p && p.group === old) delete p.group;
+    BM.group = ''; saveLocal(); renderMain(); toast(`‘${old}’ 그룹을 삭제했습니다.`);
+  };
   function bmChange(t) {
+    if (t.classList && t.classList.contains('bm-grp-sel')) {
+      const p = t.dataset.p, f = t.dataset.f || '', g = String(t.value || '').trim();
+      const item = (S.settings.budget || []).find(x => x && x.project === p && (x.filter || '') === f);
+      if (item) { if (g) item.group = g; else delete item.group; saveLocal(); renderMain(); }
+      return;
+    }
     if (t.id === 'bSel') {
       if (t.value === '__all') { S.budget.mode = 'all'; renderMain(); return; }
       const [p, f] = t.value.split('|'); HOME_ACTS.bOpen({dataset: {p, f: f || ''}});
