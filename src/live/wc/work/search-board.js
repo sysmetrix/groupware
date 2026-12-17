@@ -79,9 +79,11 @@
     const count = groups.reduce((n, g) => n + (g.error ? 0 : g.items.length), 0) + mineN;
     const zero = !!res && !missing && !mineN && groups.every(g => searchTotal(g) === 0);
     const busy = s.busy ? `<div class="list">${'<div class="sk row"></div>'.repeat(4)}</div><p class="muted"><span class="spin"></span> “${esc(s.kw)}” 검색 중입니다…</p>` : '';
-    return `${pgh('찾기', '결재문서·메일·할 일 등 여러 자료에서 한 번에 찾습니다')}
+    return `${pgh('결재·메일', '결재문서·메일·할 일·일정을 한 번에 찾습니다')}
+<section class="card2 ap-search-box" aria-label="통합검색">
 <div class="bar"><input class="inp grow" id="sq" placeholder="검색어 (예: 월간업무보고, 문서번호, 사람 이름)" value="${esc(s.kw)}" aria-label="검색어"><select class="f" id="speriod" aria-label="기간">${[['', '전체 기간'], ['1', '최근 1개월'], ['3', '최근 3개월'], ['12', '최근 1년']].map(([v, n]) => `<option value="${v}" ${s.period === v ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="btn primary" data-act="doSearch" ${s.busy ? 'disabled' : ''}>${ic('search')}검색</button></div>
-<div class="bar"><span class="muted">찾을 곳</span><button class="chip ${mineOn(s) ? 'on' : ''}" data-act="stype" data-v="mine" aria-pressed="${mineOn(s)}">${mineOn(s) ? ic('check') : ''}내 할 일(끝낸 일 포함)</button>${types.map(k => `<button class="chip ${s.types.includes(k) ? 'on' : ''}" data-act="stype" data-v="${k}" aria-pressed="${s.types.includes(k)}">${s.types.includes(k) ? ic('check') : ''}${esc(searchTypeLabel(k))}</button>`).join('')}</div>
+<div class="bar u-mb-0"><span class="muted">찾을 곳</span><button class="chip ${mineOn(s) ? 'on' : ''}" data-act="stype" data-v="mine" aria-pressed="${mineOn(s)}">${mineOn(s) ? ic('check') : ''}내 할 일(끝낸 일 포함)</button>${types.map(k => `<button class="chip ${s.types.includes(k) ? 'on' : ''}" data-act="stype" data-v="${k}" aria-pressed="${s.types.includes(k)}">${s.types.includes(k) ? ic('check') : ''}${esc(searchTypeLabel(k))}</button>`).join('')}</div>
+</section>
 ${busy}
 <p class="muted">계정에 보이는 그룹웨어 검색 색인 기준입니다. 결과가 없어도 권한 밖이거나 색인에 없는 자료의 존재 여부는 확인할 수 없습니다. 내 할 일은 이 비서가 읽어 둔 그룹웨어 ToDo에서 찾습니다.</p>
 ${!res && !s.busy ? `<div class="card2"><div class="ct">이렇게 찾아보세요</div><div class="bar u-m-0">${['월간업무보고', '시간외근무', '노동이사제', '일상감사', ...(S.searchRecent || [])].filter((v, i, a) => a.indexOf(v) === i).slice(0, 8).map(k => `<button class="chip" data-act="searchExample" data-v="${esc(k)}">${ic('search')}${esc(k)}</button>`).join('')}</div><p class="muted" style="margin:10px 0 0">결재문서를 누르면 원본이 열리며 열람 기록이 남을 수 있습니다. 검색 자체는 열람 기록을 남기지 않습니다.</p></div>` : ''}

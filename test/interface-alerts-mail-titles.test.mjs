@@ -49,7 +49,7 @@ test('화면 제목은 왼쪽 메뉴 이름과 같고, 하위 탭은 제목 아�
   assert.match(views, /el\.innerHTML = fn\(\);/);
   assert.match(views, /querySelector\(':scope > \.pgh'\)[\s\S]{0,80}insertAdjacentHTML\('afterend', vt\)/);
   // v1.23 메뉴 통폐합: 메뉴 안 탭으로 들어간 화면도 제목은 상위 메뉴 이름이다.
-  const labels = {'work/search-board.js':"pgh('찾기'", 'work/docs.js':"pgh('찾기'", 'settings/report-settings.js':"pgh('보고'", 'core/charts.js':"pgh('보고'", 'schedule/calendar.js':"pgh('일정·예약'", 'schedule/gcal.js':"pgh('일정·예약'", 'schedule/gsync.js':"pgh('설정'", 'schedule/resource.js':"pgh('일정·예약'", 'work/notifications-people.js':"pgh('찾기'", 'work/approval-mail.js':"pgh('결재·메일'"};
+  const labels = {'work/search-board.js':"pgh('결재·메일'", 'work/docs.js':"pgh('결재·메일'", 'settings/report-settings.js':"pgh('보고'", 'core/charts.js':"pgh('보고'", 'schedule/calendar.js':"pgh('일정·예약'", 'schedule/gcal.js':"pgh('일정·예약'", 'schedule/gsync.js':"pgh('설정'", 'schedule/resource.js':"pgh('일정·예약'", 'work/notifications-people.js':"pgh('결재·메일'", 'work/approval-mail.js':"pgh('결재·메일'"};
   for (const [f, needle] of Object.entries(labels)) assert.ok((await read('wc/' + f)).includes(needle), f + ' 제목');
   for (const old of ["pgh('통합알림'", "pgh('조직·사람'", "pgh('메일'", "pgh('결재·문서유통'", "pgh('보고·현황'"]) for (const f of ['work/approval-mail.js', 'work/notifications-people.js', 'settings/report-settings.js', 'core/charts.js']) assert.ok(!(await read('wc/' + f)).includes(old), f + ' 옛 제목 ' + old);
   const css = await read('wc.css');
