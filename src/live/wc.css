@@ -1582,7 +1582,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .td-sel .inp{height:32px;font-size:13px}
 .wc .td-range{width:100%;accent-color:var(--accent);margin:8px 0 2px}
 .wc .td-dd-wrap{margin:12px 0 0}
-.wc .td-dd{display:flex;align-items:center;gap:12px;width:100%;margin-right:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);transition:border-color .15s ease,background .15s ease,box-shadow .15s ease,transform .1s ease}
+.wc .td-dd{display:flex;align-items:center;gap:12px;width:100%;margin-right:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);transition:border-color .15s ease,background .15s ease,box-shadow .15s ease,transform .1s ease}
 .wc .td-dd .sw{left:12px;width:42px;height:24px}
 .wc .td-dd .sw-s{width:42px;height:24px}
 .wc .td-dd .sw:checked+.sw-s i{transform:translateX(18px)}
