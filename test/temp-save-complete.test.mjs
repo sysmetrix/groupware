@@ -42,10 +42,11 @@ test('임시저장: 경고창이 뜨고 창이 그대로면 실패로 알리고,
   assert.equal(r3.ok, true, '제목을 모를 때(근태 연동 결재)는 새로 생긴 문서'); assert.equal(r3.docId, '7');
 });
 
-test('연결: 모든 칸이 맞을 때만 임시저장, 근태 결재 팝업도 임시저장, 임시보관 목록은 읽기 전용 API', () => {
+test('연결: 모든 칸이 맞을 때만 임시저장, 근태는 임시저장 생략 후 팝업 유지·감시, 임시보관 목록은 읽기 전용 API', () => {
   assert.match(engine, /if \(!halted && !AUTO\.blocked\.length && steps\.every\(s => s\.ok\)\) await run\('임시저장'/);
   assert.match(engine, /확인이 필요한 항목이 있어 임시저장하지 않았습니다/);
-  assert.match(att, /const ts = await tempSaveDoc\(pd, \(\) => pop\.closed/);
+  assert.doesNotMatch(att, /tempSaveDoc\(/);
+  assert.match(att, /attWatchApprovalPopup\(pop, pd, spec, knownSubIds\)/);
   assert.match(collector, /async function tempDocs\(/);
   assert.match(collector, /nMenuID: '11000200', pageCode: 'UCA1010'.*searchSts: '001'/);
   assert.match(collector, /'\/ea\/ea038A09'/);
