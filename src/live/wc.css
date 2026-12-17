@@ -3600,3 +3600,15 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .td-due-pill .i{width:13px;height:13px}
 .wc .td-meta-tag{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:8px;background:var(--soft);color:var(--fg-secondary);font-size:12px;font-weight:600;white-space:nowrap}
 .wc .td-sub .td-memo-snip{display:inline-block;max-width:360px;padding:1px 7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* v1.193.9: 홈의 글자 링크(.hm-link, .hm3-act)를 단계별 버튼으로. 1단계(이동) 강조 윤곽, 2단계(기본) 윤곽, 3단계(새로고침 등 보조) 흐린 버튼 */
+.wc #hm .hm-link:not(.hm-btn),.wc #hm .hm3-act,.wc .hm-card .hm-link:not(.hm-btn),.wc .hm-empty .hm-link,.wc .wx-note .hm-link,.wc .hmp-cta .hm-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:var(--card);color:var(--fg-secondary);font-size:13px;font-weight:600;text-decoration:none;box-shadow:none;cursor:pointer;white-space:nowrap}
+.wc #hm .hm-link:not(.hm-btn):hover,.wc #hm .hm3-act:hover,.wc .hm-card .hm-link:not(.hm-btn):hover,.wc .hm-empty .hm-link:hover,.wc .wx-note .hm-link:hover,.wc .hmp-cta .hm-link:hover{background:var(--soft);border-color:var(--accent);color:var(--fg);text-decoration:none}
+.wc #hm .hm-link:not(.hm-btn):focus-visible,.wc #hm .hm3-act:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wc #hm .hm-link:disabled{opacity:.5;cursor:default}
+/* 1단계: 다른 화면으로 이동 */
+.wc #hm .hm-link[data-act="homeOpenToday"],.wc #hm .hm-link[data-act="homeTile"],.wc #hm .hm-link[data-act="hmPolOpen"],.wc #hm .hm-link[data-act="expAudit"],.wc #hm .hm3-act[data-act="homeOpenToday"],.wc #hm .hm3-act[data-act="homeTile"],.wc #hm .hm3-act[data-act="openPay"]{border-color:var(--accent);color:var(--accent-text,var(--accent));background:var(--accent-soft)}
+.wc #hm .hm-link[data-act="homeOpenToday"]:hover,.wc #hm .hm-link[data-act="homeTile"]:hover,.wc #hm .hm-link[data-act="hmPolOpen"]:hover,.wc #hm .hm-link[data-act="expAudit"]:hover,.wc #hm .hm3-act:hover{background:var(--accent-soft);color:var(--accent-text,var(--accent))}
+/* 3단계: 새로고침·다시 받기·선택 해제 같은 보조 동작 */
+.wc #hm .hm-link[data-act$="Refresh"],.wc #hm .hm-link[data-act="hmPolBar"],.wc #hm .hm-link[data-act="wxLocate"],.wc #hm .hm-link[data-act="polConnOpen"]{border-color:transparent;background:transparent;color:var(--muted);font-weight:550;min-height:28px;padding:0 10px}
+.wc #hm .hm-link[data-act$="Refresh"]:hover,.wc #hm .hm-link[data-act="hmPolBar"]:hover{background:var(--soft);border-color:var(--line);color:var(--fg)}
