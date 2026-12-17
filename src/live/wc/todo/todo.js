@@ -62,7 +62,7 @@
         const ck = typeof contractNote === 'function' ? contractNote('todoList', r) : typeof R.contractCheckOnDemand === 'function' ? R.contractCheckOnDemand('todoList', r) : {ok: true};
         TD.at = r.at; TD.err = ''; TD.complete = r.complete !== false; TD.lastLoad = Date.now(); TD.cached = false; TD.notice = ck.ok ? '' : (typeof R.contractMessage === 'function' ? R.contractMessage(ck) : '');
         todoMirror(); todoCacheSave(); saveLocal();
-        if (sweep && TD.complete) await todoRepeatSweep();
+        if (sweep && TD.complete) { await todoRepeatSweep(); await todoDdayWeekSweep(); }
         todoAlertSweep();
         return true;
       } catch (e) { if (owner === currentKey) { TD.err = String(e.message || e); if (!(e && e.code === 'APP_NOT_LOADED')) logError('todo.load', TD.err); } } // 화면이 덜 뜬 것은 다음 읽기에서 풀린다
@@ -192,6 +192,39 @@
       });
     } catch (e) { logError('todo.repeatSweep', e.message); }
     finally { todoRepeatRunning = false; }
+  }
+  function todoDdayMarkSeen(id, due) {
+    if (!id || !due || typeof store !== 'object') return;
+    try {
+      const seen = store.get('tdDdayAutoSeen', {}) || {};
+      seen[`${id}:${due}`] = 1;
+      const keys = Object.keys(seen);
+      if (keys.length > 300) for (const k of keys.slice(0, keys.length - 300)) delete seen[k];
+      store.set('tdDdayAutoSeen', seen);
+    } catch {}
+  }
+  let todoDdayRunning = false;
+  async function todoDdayWeekSweep() {
+    if (todoDdayRunning || !TD.list || typeof R.tdDdayAutoDue !== 'function') return;
+    const seen = (typeof store === 'object' && store.get('tdDdayAutoSeen', {})) || {};
+    const dueList = R.tdDdayAutoDue(TD.list, new Date(), seen).slice(0, 10);
+    if (!dueList.length) return;
+    todoDdayRunning = true;
+    let changed = 0;
+    try {
+      for (const t of dueList) {
+        todoDdayMarkSeen(t.id, t.due);
+        try {
+          await GW.todoUpdate(t.id, {dday: true});
+          t.dday = true;
+          changed++;
+        } catch (e) { logError('todo.ddayAuto', e.message); }
+      }
+      if (changed) {
+        todoCacheSave();
+        TD.notice = TD.notice ? `${TD.notice} · 이번 주 할 일 ${changed}건을 D-day에 자동 표시했습니다.` : `이번 주 할 일 ${changed}건을 첫 화면 D-day에 자동 표시했습니다.`;
+      }
+    } finally { todoDdayRunning = false; }
   }
   // 기한 알림: D-3·D-1·당일·지남을 하루 한 번. 바탕화면 알림은 설정의 '알림'을 켠 경우에만.
   function todoAlertSweep() {

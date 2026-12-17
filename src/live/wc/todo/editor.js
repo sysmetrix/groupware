@@ -47,6 +47,25 @@
       return `<div class="td-file-row${d ? ' off' : ''}">${ic('clip')}<span class="td-fn"><span>${esc(x.name)}${x.size ? ` <small class="muted">${sz(x.size)}</small>` : ''}</span>${note}</span><span class="td-fa">${acts}</span></div>`;
     }).join('') || '<p class="muted td-hint">첨부파일이 없습니다.</p>';
   }
+  function todoDdaySwitchSub(due, on) {
+    if (!due) return '기한을 넣으면 켤 수 있습니다 · 해당 주간 자동 켜짐';
+    const inWeek = typeof R === 'object' && R && typeof R.tdWeekRange === 'function' && due <= R.tdWeekRange().end;
+    if (inWeek) return on ? '이번 주 기한이라 자동으로 켜져 있습니다' : '이번 주 기한이지만 직접 껐습니다';
+    return on ? '기한 전부터 첫 화면 D-day에 보입니다' : '해당 주간이 되면 자동으로 켜집니다';
+  }
+  function todoDdaySyncUi({autoCheck = false} = {}) {
+    const sw = $('#tdeDday'), sub = $('#tdeDdaySub');
+    if (!sw) return;
+    const due = (($('#tdeDue') || {}).value || '').trim();
+    if (!due) {
+      sw.checked = false;
+      sw.disabled = true;
+    } else {
+      sw.disabled = false;
+      if (autoCheck && !sw.dataset.userSet && typeof R === 'object' && R && typeof R.tdWeekRange === 'function' && due <= R.tdWeekRange().end) sw.checked = true;
+    }
+    if (sub) sub.textContent = todoDdaySwitchSub(due, sw.checked);
+  }
   function todoFilesRefresh() { const t = todoFind(TD.sel), box = $('#tdeExistingFiles'), hint = $('#tdeFilesHint'); if (t && box) box.innerHTML = todoExistingFilesHtml(t); if (hint) hint.innerHTML = todoFilesHint(t); }
   function todoEditorHtml() {
     const isNew = TD.sel === 'new';
@@ -58,12 +77,13 @@
     const opts = todoBudgetOptions(b);
 
     const bv = b && b.c ? (opts.find(o => o.v === `${b.p || ''}|${b.h || ''}|${b.c}`) || {}).v || '' : '';
+    const ddDue = t.due || '', ddOn = !!ddDue && (isNew ? t.dday !== false : !!t.dday);
     return `<div class="td-ed-h"><h2>${isNew ? '새 할 일' : '할 일 자세히'}</h2><div class="acts">${isNew ? '' : `<button class="btn sm td-done-btn${t.done ? ' on' : ''}" data-act="tdToggle" data-id="${esc(t.id)}" aria-pressed="${!!t.done}" ${TD.saving ? 'disabled' : ''}>${ic('check')}${t.done ? '완료 취소' : '완료'}</button>`}<button class="btn sm primary" data-act="tdSave" title="저장 (Ctrl+Enter)" ${TD.saving ? 'disabled' : ''}>${TD.saving ? '저장 중…' : '저장'}</button><button class="btn sm ghost" data-act="tdClose" aria-label="닫기">${ic('x')}닫기</button></div></div>
 ${typeof todoTitleFieldsHtml === 'function' ? todoTitleFieldsHtml(t) : `<label class="td-f">제목<input class="inp" id="tdeTitle" required value="${esc(t.title)}" maxlength="100" autocomplete="off"></label>`}
 ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : ''}
 <div class="td-f2"><div class="td-f">시작일${todoDateField('tdeStart', t.start || t.due || '', '시작일')}</div><div class="td-f">기한(종료일)${todoDateField('tdeDue', t.due || '', '기한(종료일)')}</div></div>
 <div class="td-f2"><label class="td-f">중요도<select class="inp" id="tdeImp">${R.TD_IMPS.slice().reverse().map(([v, n]) => `<option value="${v}" ${(t.imp || (t.important ? '2' : '0')) === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>${isNew ? '' : `<label class="td-f">진행률 <b id="tdeRateV">${Number(t.rate) || 0}%</b><input class="td-range" type="range" id="tdeRate" min="0" max="100" step="10" value="${Number(t.rate) || 0}"></label>`}</div>
-<label class="chk td-dd"><input type="checkbox" id="tdeDday" ${(isNew ? t.dday !== false : t.dday) ? 'checked' : ''}> 그룹웨어 첫 화면 D-day에 보이기</label>
+<div class="td-dd-wrap"><label class="sw-l td-dd" for="tdeDday"><input class="sw" type="checkbox" id="tdeDday" ${ddOn ? 'checked' : ''} ${ddDue ? '' : 'disabled'}><span class="sw-s" aria-hidden="true"><i></i></span><span class="td-dd-copy"><span class="td-dd-title">그룹웨어 첫 화면 D-day에 보이기</span><span class="td-dd-sub" id="tdeDdaySub">${esc(todoDdaySwitchSub(ddDue, ddOn))}</span></span><span class="sw-t td-dd-state" aria-hidden="true"></span></label></div>
 <details class="td-more" ${rp ? 'open' : ''}><summary>반복 설정</summary><label class="td-f">반복<select class="inp" id="tdeRep"><option value="">반복 안 함</option><option value="wd" ${repV === 'wd' ? 'selected' : ''}>평일 매일</option><option value="w" ${repV === 'w' ? 'selected' : ''}>매주 요일</option><option value="m" ${repV === 'm' ? 'selected' : ''}>매월 날짜</option><option value="me" ${repV === 'me' ? 'selected' : ''}>매월 말일</option></select></label>
 <div class="td-rep-w" id="tdeRepW" ${repV === 'w' ? '' : 'hidden'} role="group" aria-label="반복 요일">${[1, 2, 3, 4, 5, 6, 0].map(n => `<label class="chk"><input type="checkbox" id="tdeW${n}" ${rp && rp.f === 'w' && (rp.wd || []).includes(n) ? 'checked' : ''}> ${TODO_WD[n]}</label>`).join('')}</div>
 <label class="td-f" id="tdeRepM" ${repV === 'm' ? '' : 'hidden'}>매월 며칠<input class="inp" type="number" id="tdeMd" min="1" max="31" value="${rp && rp.f === 'm' && rp.md > 0 ? rp.md : ''}"></label>
@@ -176,6 +196,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     if (TD.sel === 'new') { r = await todoCreate({...f, checklist: (TD.draft && TD.draft.checklist) || []}); if (r.ok) { TD.sel = r.id; TD.draft = null; TD.editBase = todoFind(r.id) ? {...todoFind(r.id)} : null; if (r.remaining?.length) { TD.subRecovery = r.remaining; TD.subAddError = '일부 항목을 저장하지 못했거나 결과를 확인하지 못했습니다. 아래 내용을 보존했습니다. 중복 방지를 위해 목록을 확인해 주세요.'; } } }
     else { const t = todoFind(TD.sel), base = TD.editBase; const changed = !t || !base || ['title','due','start','contents','imp','rate','dday','files'].some(k => (t[k] ?? '') !== (base[k] ?? '')); if (changed) r = {ok: false, text: '다른 곳에서 할 일이 바뀌었습니다. 입력 내용을 확인한 뒤 닫고 다시 열어 주세요.'}; else { const d = todoEditorDiff(base, f); r = Object.keys(d).length ? await todoSave(TD.sel, d) : {ok: true, text: '바뀐 내용이 없습니다.'}; } }
     if (editor) editor.inert = false;
+    if (r.ok && !f.dday && f.due && typeof todoDdayMarkSeen === 'function') todoDdayMarkSeen(TD.sel, f.due);
     TD.saving = false; TD.dirty = !r.ok || !!r.remaining?.length; TD.uncertain = !!r.uncertain; if (r.ok) { TD.edMeta = null; todoFilesReset(); if (!TD.cached && !TD.err && TD.complete && todoFind(TD.sel)) TD.editBase = {...todoFind(TD.sel)}; }
     if (r.ok && !TD.editBase && TD.sel !== 'new') { TD.subRecovery ||= []; TD.subAddError ||= '저장된 할 일을 다시 읽지 못했습니다. 목록을 확인해 주세요.'; TD.dirty = true; }
     if (r.ok) { todoLoadFiles(TD.sel); toast(r.text || '그룹웨어 ToDo에 저장했습니다.'); }

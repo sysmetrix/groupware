@@ -173,6 +173,8 @@
     }
     if (t.id === 'tdQuickDue') { t.dataset.userSet = '1'; return; }
     if (/^bp/.test(t.id) && typeof bpChange === 'function') { bpChange(t); return; }
+    if (t.id === 'tdeDday') { t.dataset.userSet = '1'; if (typeof todoDdaySyncUi === 'function') todoDdaySyncUi(); TD.dirty = true; return; }
+    if (t.id === 'tdeDue') { if (typeof todoDdaySyncUi === 'function') todoDdaySyncUi({autoCheck: true}); TD.dirty = true; return; }
     if (t.id === 'tdeRep') { const v = t.value; const w = $('#tdeRepW'), m = $('#tdeRepM'); if (w) w.hidden = v !== 'w'; if (m) m.hidden = v !== 'm'; TD.dirty = true; return; }
     if (t.id === 'tdeBud') { const d = $('#tdeBudDate'); if (d && !d.value) { d.value = (($('#tdeDue') || {}).value || ''); if (typeof dateFieldSync === 'function') dateFieldSync('tdeBudDate'); } TD.dirty = true; return; }
     if (t.id === 'tdeSubEdit') { if (TD.subEdit) TD.subEdit.value = t.value; return; }

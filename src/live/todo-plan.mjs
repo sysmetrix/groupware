@@ -345,6 +345,27 @@ export function tdRepeatDue(todos = [], now = new Date()) {
   return [...latest.values()].filter(t => t.done && t.meta.rp && !nxSet(t.meta.nx) && !t.meta.stop && !open.has(t.meta.sid));
 }
 
+export function tdWeekRange(now = new Date()) {
+  const t0 = tdToday(now);
+  const wd = new Date(t0 + 'T00:00:00Z').getUTCDay();
+  const mon = tdDayNum(t0) - ((wd + 6) % 7);
+  return {start: tdFromNum(mon), end: tdFromNum(mon + 6)};
+}
+export function tdIsInThisWeek(iso = '', now = new Date()) {
+  const d = tdIso(iso);
+  if (!d || !tdValidIso(d)) return false;
+  const {start, end} = tdWeekRange(now);
+  return d >= start && d <= end;
+}
+export function tdDdayAutoDue(todos = [], now = new Date(), seen = {}) {
+  const {end} = tdWeekRange(now), s = seen && typeof seen === 'object' ? seen : {};
+  return (Array.isArray(todos) ? todos : []).filter(t => {
+    if (!t || !t.id || t.done || t.readonly || t.dday || !t.due || tdIsSystemRecord(t)) return false;
+    const due = tdIso(t.due);
+    return !!due && tdValidIso(due) && due <= end && !s[`${t.id}:${due}`];
+  });
+}
+
 // ---------- 점검 ----------
 export function tdBucketOf(t, now = new Date()) {
   if (t.done) return 'done';
