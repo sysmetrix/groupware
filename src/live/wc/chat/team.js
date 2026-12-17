@@ -271,7 +271,7 @@
   function teamAreaBtn(area) {
     if (!area || !R.TEAM_AREAS || !R.TEAM_AREAS[area]) return '';
     if (typeof aiReady !== 'function' || !aiReady() || agentTeamCfg().mode === 'off') return '';
-    return `<button class="btn sm" data-act="teamArea" data-v="${esc(area)}" title="${esc(R.TEAM_AREAS[area].label)} 화면을 AI 에이전트 팀이 점검합니다(조회만, 외부 AI 사용)">AI 팀 점검</button>`;
+    return `<button class="btn sm btn-tool-ai" data-act="teamArea" data-v="${esc(area)}" title="${esc(R.TEAM_AREAS[area].label)} 화면을 AI 에이전트 팀이 점검합니다(조회만, 외부 AI 사용)">${ic('spark')}AI 팀 점검</button>`;
   }
   // 점검은 비서 대화 기록에 남기고(이어 묻기 가능), 진행과 답은 덮개 창에서 바로 보인다.
   let teamAreaAgreed = '';

@@ -54,8 +54,14 @@
     return `<div class="wh-day${d.rest ? ' rest' : ''}${d.total ? '' : ' none'}${hn ? ' hd' : ''}"><span class="wh-dd">${WH_DOW[d.dow]} <small>${dm}</small></span>${hn ? `<span class="wh-hn">${esc(hn)}</span>` : ''}${d.rest && !d.total ? '<span class="wh-dh muted">휴일</span>' : `<span class="wh-dh">${d.total ? d.total + '시간' : '-'}</span>`}<span class="wh-mini">${whSegs(d)}</span>${d.tags.length ? `<span class="wh-tags">${d.tags.map(t => `<small>${esc(t)}</small>`).join('')}</span>` : ''}</div>`;
   }
   const whCell = v => (v ? v : '-');
-  // 소정근로 칸에 마우스를 올리면 줄어든 까닭을 띄운다(data-why → whWhyShow). 글자는 그룹웨어 신청 이름이라 esc()를 거친다
+  // 소정근로 및 초과근무·당직·휴일근무·기타 칸에 마우스를 올리면 상세 내역을 띄운다(data-why → whWhyShow).
   const whWhyAttr = w => { const t = R.workHoursNormalWhy(w); return t ? ` data-why="${esc(t)}"` : ''; };
+  const whCatWhyAttr = (obj, k, isMonth = false) => {
+    if (k === 'normal') return whWhyAttr(isMonth ? whMonthCut(obj) : obj);
+    const days = isMonth ? (obj.weeks || []).flatMap(w => w.days || []) : (obj.days || []);
+    const hits = days.filter(d => d && d[k] > 0).map(d => `${Number(d.date.slice(4, 6))}/${Number(d.date.slice(6, 8))}(${WH_DOW[d.dow]}) ${d[k]}시간${d.tags?.length ? ' · ' + d.tags.join(', ') : ''}`);
+    return hits.length ? ` data-why="${esc(hits.join('\n'))}"` : '';
+  };
   const whHolHtml = w => (w.holidays && w.holidays.length ? `<small class="wh-hol">${w.holidays.map(h => esc(`${Number(h.date.slice(4, 6))}/${Number(h.date.slice(6, 8))} ${h.title}`)).join(', ')}</small>` : '');
   // 표는 가로 스크롤 상자, 막대는 overflow 안이라 CSS 말풍선이 잘린다. 말풍선 하나를 section.wh 기준 자리에 띄운다.
   function whWhyHide() { const p = root.querySelector('.wh-why-pop'); if (p) p.hidden = true; }
@@ -79,11 +85,11 @@
     const th = (k, n) => `<th scope="col" class="num c-${k}">${n}</th>`;
     const body = r.weeks.map((w, i) => {
       const open = !!whUi.open[w.range];
-      const tds = WH_CATS.map(([k]) => `<td class="num c-${k}${w[k] ? '' : ' zero'}${k === 'normal' && w.cuts.length ? ' wh-cut' : ''}"${k === 'normal' ? whWhyAttr(w) : ''}>${whCell(w[k])}</td>`).join('');
+      const tds = WH_CATS.map(([k]) => `<td class="num c-${k}${w[k] ? '' : ' zero'}${k === 'normal' && w.cuts.length ? ' wh-cut' : ''}"${whCatWhyAttr(w, k)}>${whCell(w[k])}</td>`).join('');
       return `<tr class="wh-tr${open ? ' open' : ''}" data-act="whWeek" data-v="${esc(w.range)}" tabindex="0" role="button" aria-expanded="${open}">${i === 0 ? `<th scope="rowgroup" class="wh-who" rowspan="${r.weeks.length + 1 + r.weeks.filter(x => whUi.open[x.range]).length}">${esc(S.raw?.principal?.name || '')}</th>` : ''}<th scope="row">${w.label}${w.total > 52 ? '<span class="wh-warn" title="주 52시간(소정 40 + 연장 12)을 넘었습니다">52h 초과</span>' : ''}</th><td>${esc(w.range)}${whHolHtml(w)}</td>${tds}<td class="num wh-tot">${whCell(w.total)}</td></tr>${open ? `<tr class="wh-dtr"><td colspan="8"><div class="wh-days">${w.days.map(whDayHtml).join('')}</div></td></tr>` : ''}`;
     }).join('');
     const t = r.total;
-    return `<div class="wh-tbl-wrap" role="region" aria-label="주차별 근무시간 표" tabindex="0"><table class="wh-tbl"><thead><tr><th scope="col">이름</th><th scope="col">주차</th><th scope="col">해당일</th>${th('normal', '소정근로시간<br>(정상근무)')}${th('ot', '초과근무<br>(시간)')}${th('duty', '당직<br>(시간)')}${th('hol', '휴일근무<br>(시간)')}${th('etc', '기타(프리데이<br>대체근무 등)')}<th scope="col" class="num wh-tot">근무시간 계</th></tr></thead><tbody>${body}<tr class="wh-sumrow"><th scope="row" colspan="2">합계</th>${WH_CATS.map(([k]) => `<td class="num c-${k}${t[k] ? '' : ' zero'}"${k === 'normal' ? whWhyAttr(whMonthCut(r)) : ''}>${whCell(t[k])}</td>`).join('')}<td class="num wh-tot">${whCell(t.total)}</td></tr></tbody></table></div>`;
+    return `<div class="wh-tbl-wrap" role="region" aria-label="주차별 근무시간 표" tabindex="0"><table class="wh-tbl"><thead><tr><th scope="col">이름</th><th scope="col">주차</th><th scope="col">해당일</th>${th('normal', '소정근로시간<br>(정상근무)')}${th('ot', '초과근무<br>(시간)')}${th('duty', '당직<br>(시간)')}${th('hol', '휴일근무<br>(시간)')}${th('etc', '기타(프리데이<br>대체근무 등)')}<th scope="col" class="num wh-tot">근무시간 계</th></tr></thead><tbody>${body}<tr class="wh-sumrow"><th scope="row" colspan="2">합계</th>${WH_CATS.map(([k]) => `<td class="num c-${k}${t[k] ? '' : ' zero'}"${whCatWhyAttr(r, k, true)}>${whCell(t[k])}</td>`).join('')}<td class="num wh-tot">${whCell(t.total)}</td></tr></tbody></table></div>`;
   }
   // 달 합계용: 주마다 빠진 시간을 모아 하나의 주처럼 넘긴다
   function whMonthCut(r) {
@@ -99,11 +105,11 @@
     const t = r.total, scale = Math.max(40, ...r.weeks.map(w => w.total));
     const anim = whUi.shown !== month; whUi.shown = month;
     const mcut = whMonthCut(r);
-    const chips = WH_CATS.map(([k, n]) => `<button class="wh-chip c-${k}${t[k] ? '' : ' zero'}${whUi.hl === k ? ' on' : ''}" data-act="whHl" data-v="${k}" aria-pressed="${whUi.hl === k}"${k === 'normal' ? whWhyAttr(mcut) : ' title="눌러서 이 항목만 강조"'}><i></i><span>${n}</span><b>${t[k] || '-'}</b></button>`).join('');
+    const chips = WH_CATS.map(([k, n]) => `<button class="wh-chip c-${k}${t[k] ? '' : ' zero'}${whUi.hl === k ? ' on' : ''}" data-act="whHl" data-v="${k}" aria-pressed="${whUi.hl === k}"${whCatWhyAttr(r, k, true) || ' title="눌러서 이 항목만 강조"'}><i></i><span>${n}</span><b>${t[k] || '-'}</b></button>`).join('');
     const view = S.settings && S.settings.whView === 'table' ? 'table' : 'card';
     const rows = r.weeks.map(w => {
       const open = !!whUi.open[w.range];
-      const nums = WH_CATS.filter(([k]) => w[k] > 0 || (k === 'normal' && w.base)).map(([k, n]) => k === 'normal' ? `<span class="wh-n c-normal${w.cuts.length ? ' wh-cut' : ''}" tabindex="0"${whWhyAttr(w)}><i></i>${n} ${w[k]}${w.cuts.length ? ` <small>(−${w.base - w.normal})</small>` : ''}</span>` : `<span class="wh-n c-${k}"><i></i>${n} ${w[k]}</span>`).join('');
+      const nums = WH_CATS.filter(([k]) => w[k] > 0 || (k === 'normal' && w.base)).map(([k, n]) => k === 'normal' ? `<span class="wh-n c-normal${w.cuts.length ? ' wh-cut' : ''}" tabindex="0"${whWhyAttr(w)}><i></i>${n} ${w[k]}${w.cuts.length ? ` <small>(−${w.base - w.normal})</small>` : ''}</span>` : `<span class="wh-n c-${k}" tabindex="0"${whCatWhyAttr(w, k)}><i></i>${n} ${w[k]}</span>`).join('');
       return `<div class="wh-wk${open ? ' open' : ''}"><button class="wh-row" data-act="whWeek" data-v="${esc(w.range)}" aria-expanded="${open}" aria-label="${w.label} ${esc(w.range)} 합계 ${w.total}시간, 눌러서 일별 보기"><span class="wh-name"><b>${w.label}</b><small>${esc(w.range)}</small>${whHolHtml(w)}${w.total > 52 ? '<span class="wh-warn" title="주 52시간(소정 40 + 연장 12)을 넘었습니다">52h 초과</span>' : ''}</span><span class="wh-track"><span class="wh-bar" style="width:${(w.total / scale * 100).toFixed(1)}%">${whSegs(w) || '<span class="muted">-</span>'}</span><span class="wh-ref" style="left:${(40 / scale * 100).toFixed(1)}%"></span></span><span class="wh-sum"><b>${w.total || '-'}</b><small>시간</small></span><span class="wh-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>${nums ? `<div class="wh-nums">${nums}</div>` : ''}${open ? `<div class="wh-days">${w.days.map(whDayHtml).join('')}</div>` : ''}</div>`;
     }).join('');
     const markBtn = (k, m, n) => `<button class="${k.mark === m ? 'on' : ''}" data-act="whMark" data-d="${k.date}" data-v="${m}" aria-pressed="${k.mark === m}">${n}</button>`;
