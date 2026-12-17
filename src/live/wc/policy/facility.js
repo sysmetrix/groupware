@@ -6,6 +6,10 @@
   const polFx = {type: 'all', reg: 'bucheon', etc: false};
   const POL_FX_MAIN = [['bucheon', '부천시'], ['경기', '경기도'], ['서울', '서울시'], ['인천', '인천시']];
   const POL_FX_ETC = ['부산', '대구', '대전', '울산', '세종', '강원', '충북', '충남', '전북', '경북', '경남', '제주', '전남광주'];
+  // 시설 정렬: 수련관 → 문화의집 → 기타 수련시설 → 상담복지센터 → 학교밖(꿈드림)센터 → 쉼터 → 자립지원 (재단 운영 시설이 먼저)
+  const POL_FX_ORDER = ['trn', 'cnsl', 'drm', 'shl', 'ind'];
+  const polFxRank = r => r[0] === 'trn' ? (/수련관/.test(r[1]) ? 0 : /문화의집/.test(r[1]) ? 1 : 2) : 3 + POL_FX_ORDER.indexOf(r[0]);
+  const polFxTypeList = types => POL_FX_ORDER.filter(k => types[k]).map(k => [k, types[k]]).concat(Object.entries(types).filter(([k]) => !POL_FX_ORDER.includes(k)));
   const polFxTotal = () => { const c = polKy.c['kyci/fac.json.gz']; return c && c.d ? c.d.rows.length : null; };
   const polFxIn = (r, reg) => reg === 'nation' || (reg === 'bucheon' ? r[3] === '경기' && /^부천/.test(r[4]) : r[3] === reg);
   const polFxName = reg => (POL_FX_MAIN.find(x => x[0] === reg) || [0, reg === 'nation' ? '전국' : reg])[1];
@@ -15,11 +19,11 @@
     const f = c.d, p = policyState(), q = polQNorm(p.q);
     const base = f.rows.filter(r => polFxIn(r, polFx.reg) && (!q || polQNorm(r[1] + r[2] + r[4] + r[5]).includes(q)));
     const is = (r, k) => k === 'all' || (k === 'ours' ? r[10] : r[0] === k);
-    const tabs = `<div class="pol-tabbar" role="tablist" aria-label="시설 유형">${[['all', '전체'], ['ours', '재단 운영'], ...Object.entries(f.types)].map(([k, nm]) => `<button role="tab" aria-selected="${polFx.type === k}" class="${polFx.type === k ? 'on' : ''}" data-act="polFxType" data-v="${esc(k)}">${esc(nm)}<span class="c">${polNum(base.filter(r => is(r, k)).length)}</span></button>`).join('')}</div>`;
+    const tabs = `<div class="pol-tabbar" role="tablist" aria-label="시설 유형">${[['all', '전체'], ['ours', '재단 운영'], ...polFxTypeList(f.types)].map(([k, nm]) => `<button role="tab" aria-selected="${polFx.type === k}" class="${polFx.type === k ? 'on' : ''}" data-act="polFxType" data-v="${esc(k)}">${esc(nm)}<span class="c">${polNum(base.filter(r => is(r, k)).length)}</span></button>`).join('')}</div>`;
     const seg = ([id, nm]) => `<button class="${polFx.reg === id ? 'on' : ''}" aria-pressed="${polFx.reg === id}" data-act="polFxReg" data-v="${esc(id)}">${esc(nm)}<span class="c">${polNum(f.rows.filter(r => polFxIn(r, id)).length)}</span></button>`;
     const etcOn = polFx.etc;
     const regs = `<div class="seg" role="group" aria-label="지역">${POL_FX_MAIN.map(seg).join('')}<button class="${POL_FX_ETC.includes(polFx.reg) ? 'on' : ''}" aria-expanded="${etcOn}" data-act="polFxEtc">다른 광역 지자체</button>${seg(['nation', '전국'])}</div>${etcOn ? `<div class="seg" role="group" aria-label="다른 광역 지자체">${POL_FX_ETC.map(x => seg([x, x])).join('')}</div>` : ''}`;
-    const rows = base.filter(r => is(r, polFx.type)).sort((a, b) => b[10] - a[10]);
+    const rows = base.filter(r => is(r, polFx.type)).sort((a, b) => (b[10] - a[10]) || (polFxRank(a) - polFxRank(b)) || String(a[2]).localeCompare(String(b[2]), 'ko'));
     const head = `<p class="muted pol-note">${esc(polFxName(polFx.reg))} ${polNum(rows.length)}곳${q ? ' (낱말로 거른 결과)' : ''} · 성평등가족부·한국청소년상담복지개발원·한국청소년활동진흥원 공공데이터(${esc(f.asOf)} 수집) · 지도는 카카오맵, [상세]에서 운영·안전 평가·인력을 봅니다.</p>`;
     if (!rows.length) return `${tabs}${regs}${head}${q ? polNoMatch() : `<div class="empty pol-empty"><b>${esc(polFxName(polFx.reg))}에는 이 유형의 시설이 없습니다</b>다른 유형이나 지역을 골라 보세요.<div class="acts u-jc-center"><button class="btn sm" data-act="polFxReg" data-v="nation">전국 보기</button></div></div>`}`;
     const shown = rows.slice(0, p.more);
