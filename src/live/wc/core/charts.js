@@ -7,13 +7,13 @@
     const anomN = (S.a.anomalies || []).length;
     const el = S.a.budget?.elapsedPct;
     const strip = `<div class="ov-kpis" role="region" aria-label="업무 현황 요약"><div class="ov-kpi"><span>결재 대기</span><b>${Number.isFinite(pendN) ? pendN + '건' : '—'}</b></div><div class="ov-kpi"><span>2주 안 기한</span><b>${dlN}건</b></div><div class="ov-kpi"><span>근태 확인 필요</span><b>${anomN}건</b></div><div class="ov-kpi"><span>연간 경과율</span><b>${Number.isFinite(el) ? el + '%' : '—'}</b></div></div>`;
-    return `${pgh('보고', '결재·기한·상신 추이·근태·예산 현황을 한눈에 점검합니다')}${strip}<div class="cards">${chartDeadlines()}${chartFlow()}${chartWeekly()}${chartAttendance()}${chartBudget()}${chartTrend()}</div>`;
+    return `${pgh('보고', '결재·기한·상신 추이·근태·예산 현황을 한눈에 점검합니다')}${strip}<div class="cards ov-cards">${chartDeadlines()}${chartFlow()}${chartWeekly()}${chartAttendance()}${chartBudget()}${chartTrend()}</div>`;
   }
 
   // All interactive SVG marks have an equivalent native button in a screen-reader table (no toggle clutter).
   const chartHead = (title, note) => `<div class="card2"><div class="ct"><h2 class="u-m-0">${esc(title)}</h2><span class="muted">${esc(note)}</span></div>`;
   function chartTable(caption, headers, rows) {
-    return '<table class="sr-only"><caption>' + esc(caption) + '</caption><tr>' + headers.map(h => '<th scope="col">' + esc(h) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(v => '<td>' + v + '</td>').join('') + '</tr>').join('') + '</table>';
+    return '<table class="vh"><caption>' + esc(caption) + '</caption><tr>' + headers.map(h => '<th scope="col">' + esc(h) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(v => '<td>' + v + '</td>').join('') + '</tr>').join('') + '</table>';
   }
   const chartButton = (act, data, label) => '<button type="button" class="btn sm ghost" data-act="' + act + '" ' + data + '>' + esc(label) + '</button>';
   // ----- charts (inline SVG, clickable) -----
