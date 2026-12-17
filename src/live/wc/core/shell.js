@@ -167,7 +167,7 @@
 <button class="hb icon navtg" data-act="navMini" id="navTg" title="왼쪽 메뉴 접기·펴기" aria-label="왼쪽 메뉴 접기·펴기" aria-expanded="true" aria-controls="nav" aria-pressed="false">${ic('side')}</button>
 <label class="srch" title="통합검색 또는 명령 (Ctrl+K)">${ic('search')}<input id="gsearch" placeholder="메일·문서·할 일·사람 검색 또는 명령" autocomplete="off" aria-label="통합검색"><kbd>Ctrl K</kbd></label>
 <span class="sp"></span>${window.BWYFGW_DEMO ? '<span class="demo-pill" title="로그인 없이 살펴보는 화면입니다. 보이는 기관·사람·문서·금액은 모두 지어낸 것이며 그룹웨어에는 아무 요청도 보내지 않습니다.">둘러보기 · 지어낸 자료</span>' : ''}
-<span class="hg hg-do"><button class="hb" data-act="menuNew" title="근태 등록·자원 예약·결재 기안·AI에게 말로 맡기기" aria-haspopup="menu" aria-expanded="false">${ic('bolt')}빠른 작업</button></span>
+<span class="hg hg-do"><button class="hb" data-act="openHistory" title="자동화 작업 내역 보기">${ic('clock')}작업 내역</button><button class="hb" data-act="menuNew" title="근태 등록·자원 예약·결재 기안·AI에게 말로 맡기기" aria-haspopup="menu" aria-expanded="false">${ic('bolt')}빠른 작업</button></span>
 <span class="hg hg-st"><button class="stat" id="meta" data-act="refresh" data-tip="지금 다시 읽기 (R)"></button>
 <button class="hb icon" data-act="menuBell" id="bell" title="통합알림" aria-label="통합알림" aria-haspopup="dialog" aria-expanded="false">${ic('bell')}</button>
 </span>

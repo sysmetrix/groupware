@@ -566,9 +566,9 @@
       pick.click();
       binderVerified = await attPickBinder(pd, inp, spec.binder, vis, assertLive);
       step('기록물철', binderVerified, binderVerified ? spec.binder + ' 반영 확인' : '선택 반영을 확인하지 못했습니다. 팝업에서 직접 확인하세요', 1);
-      // v1.75: 기록물철까지 맞으면 결재 대신 임시저장(상신 안 함). 근무일대체는 임시저장 없이 결재 팝업을 열어 둔 채 멈춘다(2026-12-15 사용자 지시).
+      // 기록물철보다 본문 편집기가 늦게 준비될 수 있다. 실제 양식과 신청 내용을 읽을 수 있을 때만 저장한다.
       if (binderVerified && spec.type !== 'swap' && typeof tempSaveDoc === 'function') {
-        assertLive();
+        await attAwaitApprovalBody(pd, spec, step, assertLive);
         const ts = await tempSaveDoc(pd, () => pop.closed || !pop.document || pop.document !== pd, '', null);
         savedDocId = ts.docId || '';
         step('임시저장', !!ts.ok, ts.detail, 1);
