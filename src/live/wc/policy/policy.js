@@ -29,7 +29,8 @@
       const visit = R.policyVisitNext(store.get('policyVisit', null), polYmd8()); // 지난 방문일: 같은 날 다시 열어도 이전 날을 유지한다(새 자료 표시용)
       store.set('policyVisit', visit);
       const last = store.get('policyView', null) || {}; // v1.115: 마지막으로 보던 주제·탭을 이 PC에서 이어 연다(직접 입력 주제는 아래 polApplyView 뒤에 확인)
-      S.policy = {topic: R.policyTopic(last.topic, null) ? last.topic : last.topic === 'custom' ? 'custom' : 'youth', role: ['plan', 'public-management'].includes(last.role) ? last.role : 'field', custom: null, customOpen: false, tab: POL_TABS.some(t => t[0] === last.tab) ? last.tab : 'all', mode: R.policyModeNorm(last.mode), sort: 'new', popu: last.popu === 'y' ? 'y' : 'm', popAge: last.pa === 'rng' || (typeof last.pa === 'string' && Object.hasOwn(R.POLICY_POP_GROUPS, last.pa)) ? last.pa : '', popSex: last.sx === 'f' || last.sx === 'm' ? last.sx : 'a', popReg: R.policyPopRegionNorm(last.pr), popRange: last.pg && R.policyPopRangeNorm(last.pg.from, last.pg.to) || {from: 10, to: 19}, popCmp: R.policyPopCmpNorm(last.pc, R.policyPopRegionNorm(last.pr)), popSort: 'n', localSub: last.ls === 'pop' || last.ls === 'found' ? last.ls : '', popg: (g => (R.policyPopGOk(g) ? g : null))(store.get('policyPopG', null)), basket: R.policyBasketClean(store.get('policyBasket', [])), snap: store.get('policySnap', null), region: 'bucheon', more: 20, busy: 0, cache: store.get('policyCache', {}) || {}, err: {}, tried: new Set(), prev: visit.prev, q: '', mon: '', st: '', gt: {}};
+      S.policy = {topic: R.policyTopic(last.topic, null) ? last.topic : last.topic === 'custom' ? 'custom' : 'youth', role: R.policyRoleNorm(last.role), custom: null, customOpen: false, tab: POL_TABS.some(t => t[0] === last.tab) ? last.tab : 'all', mode: R.policyModeNorm(last.mode), sort: 'new', popu: last.popu === 'y' ? 'y' : 'm', popAge: last.pa === 'rng' || (typeof last.pa === 'string' && Object.hasOwn(R.POLICY_POP_GROUPS, last.pa)) ? last.pa : '', popSex: last.sx === 'f' || last.sx === 'm' ? last.sx : 'a', popReg: R.policyPopRegionNorm(last.pr), popRange: last.pg && R.policyPopRangeNorm(last.pg.from, last.pg.to) || {from: 10, to: 19}, popCmp: R.policyPopCmpNorm(last.pc, R.policyPopRegionNorm(last.pr)), popSort: 'n', localSub: last.ls === 'pop' || last.ls === 'found' ? last.ls : '', popg: (g => (R.policyPopGOk(g) ? g : null))(store.get('policyPopG', null)), basket: R.policyBasketClean(store.get('policyBasket', [])), snap: store.get('policySnap', null), region: 'bucheon', more: 20, busy: 0, cache: store.get('policyCache', {}) || {}, err: {}, tried: new Set(), prev: visit.prev, q: '', mon: '', st: '', gt: {}};
+      S.policy.mode = R.policyModeFit(S.policy.role, S.policy.mode); // 저장된 보기가 이 관점에 없으면(공공·경영의 지역 등) 오늘의 동향으로
       if (typeof polLocal === 'function' && typeof polApplyView === 'function') polApplyView(polLocal()); // 지역·직접 입력 주제는 다른 PC와 맞춘 값으로 시작
       if (S.policy.topic === 'custom' && !(S.policy.custom && S.policy.custom.words)) S.policy.topic = 'youth';
     }
@@ -50,7 +51,9 @@
     return {n: seen.size, cls: 'ref', tip: `의견 제출이 7일 안에 끝나는 입법예고 ${seen.size}건 (가장 빠른 것 ${R.policyDdayText(soon)})`};
   }
   const polKeys = () => { const k = store.get('policyKeys', {}) || {}; return {dataGo: R.policyKeyClean(k.dataGo), assembly: R.policyKeyClean(k.assembly), youth: R.policyKeyClean(k.youth)}; };
-  const polTopicNow = () => { const p = policyState(); return R.policyTopic(p.topic, p.custom) || R.POLICY_TOPICS[0]; };
+  // polTopicBase: 사람이 고른 주제(홈 카드와 저장은 이것). polTopicNow: 정책 동향 화면이 지금 보는 주제 — 공공·경영 관점에서는 '출자·출연 기관 운영' 하나로 정해진다(고른 주제는 건드리지 않는다).
+  const polTopicBase = () => { const p = policyState(); return R.policyTopic(p.topic, p.custom) || R.POLICY_TOPICS[0]; };
+  const polTopicNow = () => (policyState().role === 'public-management' ? R.POLICY_TOPIC_MGMT : polTopicBase());
   const polYmd8 = () => today().replace(/-/g, '');
   const polPrevYm = () => { const t = polYmd8(), y = +t.slice(0, 4), m = +t.slice(4, 6); return m === 1 ? `${y - 1}12` : `${y}${String(m - 1).padStart(2, '0')}`; };
 
@@ -367,7 +370,9 @@
     p.busy = 1;
     const jobs = [];
     // 법률안: 늘어난 주제를 고르려면 기본 주제 모두가 필요하다(+ 직접 입력 주제)
-    for (const t of polLoadTopics(topic)) {
+    const base = polTopicBase(), loadTopics = [...polLoadTopics(topic)]; // 복사본에 더한다(polLoadTopics 는 공용 기본 목록을 그대로 돌려줄 수 있다)
+    if (!loadTopics.some(t => t.id === base.id)) loadTopics.push(base); // 공공·경영 관점이어도 홈 카드는 고른 주제를 보여 준다
+    for (const t of loadTopics) {
       jobs.push(polJob('bill:' + polCk(t), `${t.words.join(',')}|${keys.assembly ? 'k' : '-'}`, force, async () => {
         const parts = await Promise.all(t.words.map(w => polBillsWord(w, keys.assembly)));
         const bad = parts.find(x => !x.ok);
@@ -377,11 +382,11 @@
       }));
     }
     // v1.108 정책 피드(현재 주제만): 입법예고·청원·입법조사처 보고서는 열린국회 키, 정부 발표(정책뉴스)는 공공데이터 키
-    if (keys.assembly) for (const kind of ['notice', 'petition', 'report']) jobs.push(polJob(kind + ':' + polCk(topic), topic.words.join(',') + '|f1', force, async () => {
+    if (keys.assembly) for (const kind of (topic.id === 'mgmt' ? ['notice'] : ['notice', 'petition', 'report'])) jobs.push(polJob(kind + ':' + polCk(topic), topic.words.join(',') + '|f1', force, async () => {
       const parts = await Promise.all(topic.words.map(w => polAsmFeed(kind, w, keys.assembly))), bad = parts.find(x => !x.ok);
       return bad || {ok: true, capped: parts.some(x => x.capped), rows: R.policyMerge(parts.map(x => x.rows))};
     }, kind === 'notice' ? 3600_000 : POL_TTL));
-    if (keys.dataGo) jobs.push(polJob('benefit:' + polCk(topic), polSigBenefit(topic), force, () => polBenefitFeed(topic, keys.dataGo), POL_TTL));
+    if (keys.dataGo && topic.id !== 'mgmt') jobs.push(polJob('benefit:' + polCk(topic), polSigBenefit(topic), force, () => polBenefitFeed(topic, keys.dataGo), POL_TTL));
     if (keys.dataGo && p.role === 'public-management' && typeof polPublicManagementLoad === 'function') jobs.push(polJob('public-management', 'pm2', force, () => polPublicManagementLoad(keys.dataGo), POL_TTL));
     if (keys.youth) jobs.push(polJob('ythall', 'y1|' + polYmd8(), force, () => polYouthAll(keys.youth), POL_TTL));
     // v1.144 대상별 탭: 청소년 시설·인증은 청소년 주제에서만 받는다(다른 주제는 약 30쪽 호출을 아낀다). 다른 주제는 그 주제의 현장 공공데이터만 받는다.

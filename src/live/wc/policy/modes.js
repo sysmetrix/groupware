@@ -32,7 +32,6 @@
   }
 
   // ---------- v1.118 모드 ----------
-  const POL_MODE_HINT = {brief: '현장 지원·입법예고·법안 추이를 관점별로 한눈에 봅니다', local: '부천시 시설·지원 서비스와 연령별 인구 변화', library: '지원·법령·연구·통계 자료를 5개 묶음으로 바로 찾기', report: '근거를 모아 보고서 초안 만들기'};
   const POL_WHY = {
     matrix: '주제마다 22대 국회 법률안의 월별 발의 건수를 같은 기준으로 비교합니다. 최근 3개월 월평균이 앞선 9개월의 1.5배 이상이고 5건 이상이면 늘어남, 앞선 9개월 월 2건 이상에서 2/3 이하로 줄면 줄어듦입니다. 법안 이름에 주제 낱말이 든 것만 세므로 내용상 관련 있는 법안이 빠질 수 있습니다.',
     bills: '막대를 누르면 그 달에 발의된 법률안만 자료실에서 봅니다. 이번 달은 아직 끝나지 않아 옅게 칠했고 늘어남 판단에서도 뺍니다.',
@@ -61,6 +60,8 @@
     c.cert = c.youth && ce && ce.bucheon ? {n: ce.bucheon.length, last: ce.bucheon.reduce((m, r) => (r.date > m ? r.date : m), '')} : null;
     c.trend = c.bill ? R.policyTopicTrend(c.bill.rows, ym, !!c.bill.full) : null;
     c.narr = R.policyNarrative({label: topic.label, t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), petitions: c.rows('petition'), gov: c.rows('gov'), benefits: c.rows('benefit'), popChange: c.pc, ageLabel: c.age[1], regionLabel: '부천시', popRelevant: polTopicGroup(topic).id !== 'total', facility: c.fac, cert: c.cert});
+    const keepNarr = R.policyRole(p.role).narr;
+    if (keepNarr) c.narr = c.narr.filter(n => keepNarr.includes(n.id)); // 관점에 맞는 해석 문장만(공공·경영에서 인구·지원 서비스 문장 제외)
     return c;
   }
   // 지난 방문 대비 증감을 위해 주제별 법률안 총수를 하루에 한 번 남긴다(이 PC에만).
@@ -98,10 +99,10 @@
   // ---- 머리줄(주제·도구·연결 상태)과 모드 막대 ----
   function polHeadHtml(c) {
     const p = c.p, ats = [c.bill, c.law, c.ord].filter(Boolean).map(x => x.at);
-    const pick = p.mode === 'compare' ? '' : polPickHtml(p, c.topic);
-    const roleSeg = `<fieldset class="pol-role" style="border:0;padding:0;margin:0"><legend class="muted">① 관점 선택</legend><div class="seg" role="group" aria-label="정책 자료를 볼 관점">${[['field', '시설·현장'], ['plan', '정책·기획'], ['public-management', '공공·경영']].map(([v, n]) => `<button type="button" class="${p.role === v ? 'on' : ''}" aria-pressed="${p.role === v}" data-act="polRole" data-v="${v}">${n}</button>`).join('')}</div></fieldset>`;
-    const bar = `${pick}<div class="pol-bar">${roleSeg}<div class="pol-tools"><span class="muted pol-asof">${p.busy ? '<span class="spin"></span> 받는 중' : ats.length ? esc(polAt(Math.min(...ats))) + ' 기준' : ''}</span><button class="btn sm" data-act="polRefresh" ${p.busy ? 'disabled' : ''}>${ic('refresh')}새로 받기</button><button type="button" class="btn sm ghost" data-act="polCompareOpen" title="모든 주제의 법률안 추이를 한 표로 비교합니다">${ic('bar')}주제 비교</button><button class="btn sm ${p.basket.length ? 'primary' : 'ghost'}" id="polBaskChip" data-act="polMode" data-v="report" ${p.basket.length ? '' : 'hidden'}>${ic('doc')}근거 ${p.basket.length}건 · 초안 만들기</button><button class="btn sm ghost" data-act="polCopy">보고서 초안 복사</button>${typeof polConnButton === 'function' ? polConnButton() : ''}</div></div>`;
-    const modes = `<div class="pol-modebar"><div><span class="muted">② 자료 보기·활용</span><div class="seg pol-modes" role="tablist" aria-label="정책 자료 보기·활용">${R.POLICY_MODES.map(([id, n]) => `<button role="tab" id="polmode-${id}" aria-selected="${p.mode === id}" class="${p.mode === id ? 'on' : ''}" data-act="polMode" data-v="${id}" title="${esc(POL_MODE_HINT[id])}">${esc(n)}${id === 'report' && p.basket.length ? `<span class="c">${p.basket.length}</span>` : ''}</button>`).join('')}</div></div><span class="muted pol-modehint">${esc(POL_MODE_HINT[p.mode])}</span></div>`;
+    const pm = p.role === 'public-management', rl = R.policyRole(p.role), pick = pm ? '' : polPickHtml(p, c.topic); // 공공·경영은 주제가 정해져 있어 고르는 줄이 없다
+    const roleSeg = `<div class="pol-role" role="group" aria-label="정책 자료를 볼 관점"><span class="muted">관점</span><div class="seg">${R.POLICY_ROLES.map(({id: v, name: n}) => `<button type="button" class="${p.role === v ? 'on' : ''}" aria-pressed="${p.role === v}" data-act="polRole" data-v="${v}">${n}</button>`).join('')}</div></div>`;
+    const bar = `${pick}<div class="pol-bar">${roleSeg}<div class="pol-tools"><span class="muted pol-asof">${p.busy ? '<span class="spin"></span> 받는 중' : ats.length ? esc(polAt(Math.min(...ats))) + ' 기준' : ''}</span><button class="btn sm" data-act="polRefresh" ${p.busy ? 'disabled' : ''}>${ic('refresh')}새로 받기</button>${pm ? '' : `<button type="button" class="btn sm ghost" data-act="polCompareOpen" title="모든 주제의 법률안 추이를 한 표로 비교합니다">${ic('bar')}주제 비교</button>`}<button class="btn sm ${p.basket.length ? 'primary' : 'ghost'}" id="polBaskChip" data-act="polMode" data-v="report" ${p.basket.length ? '' : 'hidden'}>${ic('doc')}근거 ${p.basket.length}건 · 초안 만들기</button><button class="btn sm ghost" data-act="polCopy">보고서 초안 복사</button>${typeof polConnButton === 'function' ? polConnButton() : ''}</div></div>`;
+    const modes = `<div class="pol-modebar"><div><span class="muted">보기</span><div class="seg pol-modes" role="tablist" aria-label="${esc(rl.name)} 관점의 보기">${rl.modes.map(([id, n, hint]) => `<button role="tab" id="polmode-${id}" aria-selected="${p.mode === id}" class="${p.mode === id ? 'on' : ''}" data-act="polMode" data-v="${id}" title="${esc(hint)}">${esc(n)}${id === 'report' && p.basket.length ? `<span class="c">${p.basket.length}</span>` : ''}</button>`).join('')}</div></div><span class="muted pol-modehint">${esc(R.policyModeHint(p.role, p.mode))}</span></div>`;
     const keyBox = c.noKey ? `<div class="pol-connect-cta" role="note"><div class="pol-cta-ic" aria-hidden="true">${ic('spark')}</div><div class="pol-cta-b"><b>공공데이터를 연결하면 법령·자치법규·인구도 볼 수 있습니다</b><span class="muted">지금은 법률안만 표시합니다. 연결한 키는 다른 PC에서도 함께 씁니다.</span></div><button class="btn primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button></div>` : '';
     const bErr = p.err['bill:' + polCk(c.topic)], lawErr = p.err['law:' + polCk(c.topic)], oErr = p.err['ordin:' + c.region.id + ':' + polCk(c.topic)], pErr = p.err.pop;
     const fails = [['법률안', bErr, c.bill], ['법령', lawErr, c.law], ['자치법규', oErr, c.ord], ['인구', pErr, c.pop]].filter(([, e, x]) => e && x);
@@ -140,7 +141,7 @@
   // ---- 모드 3: 지역·인구 ----
   // 위쪽 소탭: [인구](지역 고르기·나이·행정동·비교) | [재단 시설·지원](부천시 시설·인증·지원 서비스·자치법규). 인구는 이곳 한 곳에만 있다.
   function polLocalMode(c) {
-    const p = c.p, sub = p.localSub === 'pop' || p.localSub === 'found' ? p.localSub : (p.role === 'plan' ? 'pop' : 'found');
+    const p = c.p, sub = p.localSub === 'pop' || p.localSub === 'found' ? p.localSub : (R.policyRole(p.role).local || 'found');
     const tabs = `<div class="seg pol-subtabs" role="tablist" aria-label="지역 보기">${[['found', c.youth ? '부천 시설·지원' : '부천 현장·지원'], ['pop', '부천시 인구']].map(([id, n]) => `<button role="tab" aria-selected="${sub === id}" class="${sub === id ? 'on' : ''}" data-act="polLocalSub" data-v="${id}">${esc(n)}</button>`).join('')}</div>`;
     return `${tabs}${sub === 'pop' ? `<div id="pol-s-pop">${polPopView(c)}</div>` : polFoundMode(c)}`;
   }
@@ -185,13 +186,7 @@
     if (!tabIds.has(p.tab)) { p.tab = 'all'; polViewSave(); } // 주제를 바꿨는데 보던 탭이 이 주제에 없으면 전체 최신으로
     const live0 = fld && fld.live.length ? fld.live.map(id => p.cache['field:' + id]).find(x => x && x.rows) : null;
     if (live0 && fld.live.length === 1) counts.field = R.policyFieldView(live0.rows, p.region).length;
-    const LIB_CATS = [
-      ['all', '전체 최신', ['all']],
-      ['support', '지원·청년·현장', ['benefit', 'ythp', 'facility', 'cert', 'field']],
-      ['law', '법령·입법예고·조례', ['notice', 'ordin', 'bill', 'law', 'rule', 'expc']],
-      ['gov', '정부·연구', ['gov', 'report', 'petition']],
-      ['stat', '통계·조사', ['stat', 'survey', 'kyci']],
-    ].map(([id, n, ids]) => [id, n, ids.filter(x => tabIds.has(x))]).filter(([, , ids]) => ids.length);
+    const LIB_CATS = R.policyLibCats(p.role, [...tabIds]); // 묶음 차례는 관점마다 다르다(시설·현장은 지원 먼저, 정책·기획은 법령·입법 먼저)
     const activeCat = LIB_CATS.find(([, , ids]) => ids.includes(p.tab)) || LIB_CATS[0];
     const catBar = `<div class="seg pol-catbar" role="tablist" aria-label="자료 묶음">${LIB_CATS.map(([id, n, ids]) => { const on = activeCat && activeCat[0] === id, tot = ids.reduce((s, x) => s + (Number.isFinite(counts[x]) ? counts[x] : 0), 0); return `<button role="tab" aria-selected="${on}" class="${on ? 'on' : ''}" data-act="polTab" data-v="${esc(ids[0])}">${esc(n)}${tot ? `<span class="c">${polNum(tot)}</span>` : ''}</button>`; }).join('')}</div>`;
     const subBar = activeCat && activeCat[2].length > 1 ? `<div class="pol-subbar" role="tablist" aria-label="세부 자료">${activeCat[2].map(id => `<button role="tab" aria-selected="${p.tab === id}" class="chip ${p.tab === id ? 'on' : ''}" data-act="polTab" data-v="${id}">${esc(tabName[id])}${counts[id] !== null && counts[id] !== undefined ? ` <b>${polNum(counts[id])}</b>` : ''}</button>`).join('')}</div>` : '';
@@ -207,13 +202,13 @@
   // 초안은 받은 숫자로 만든 해석 문장 + 담은 근거(메모·번호) + 시사점 + 참고 자료로, 자리(법적 근거·동향·현황·현장·지원)별 개조식이다. 시사점은 사람이 쓴다(판단은 자동으로 만들지 않는다).
   const polInsightAll = () => store.get('policyInsight', {}) || {};
   const polInsightGet = topic => String(polInsightAll()[polCk(topic)] || '');
-  const polDraftOf = c => R.policyBriefDraft({label: c.topic.label, at: polAt(Date.now()), narr: c.narr, basket: c.p.basket, insight: polInsightGet(c.topic)});
+  const polDraftOf = c => R.policyBriefDraft({label: c.topic.label, role: c.p.role, at: polAt(Date.now()), narr: c.narr, mgmt: typeof polPmLines === 'function' && c.p.role === 'public-management' ? polPmLines(c) : null, basket: c.p.basket, insight: polInsightGet(c.topic)});
   function polReportSteps(b, d) {
     const st = [['자료 담기', b.length > 0, b.length ? `${b.length}건 담음` : '자료·목록의 [담기]'], ['메모·자리', b.length > 0 && d.noMemo === 0, b.length ? (d.noMemo ? `메모 없는 근거 ${d.noMemo}건` : '모두 메모 있음') : '자료를 담은 뒤'], ['시사점 쓰기', !d.noInsight, d.noInsight ? '직접 작성' : '작성함'], ['복사', false, '한글 문서에 붙이기']];
     return `<ol class="pol-wf" aria-label="보고서 작성 순서">${st.map(([n, done, sub], i) => `<li class="${done ? 'done' : ''}"><span class="pol-wf-n" aria-hidden="true">${done ? ic('check') : i + 1}</span><span class="pol-wf-t"><b>${esc(n)}</b><span class="muted">${esc(sub)}</span></span></li>`).join('')}</ol>`;
   }
   function polReportMode(c) {
-    const p = c.p, b = p.basket, d = polDraftOf(c), secName = id => (R.POLICY_BASKET_SECTIONS.find(x => x[0] === id) || [0, ''])[1];
+    const p = c.p, rl = R.policyRole(p.role), pmLines = typeof polPmLines === 'function' && p.role === 'public-management' ? polPmLines(c) : [], b = p.basket, d = polDraftOf(c), secName = id => (R.POLICY_BASKET_SECTIONS.find(x => x[0] === id) || [0, ''])[1];
     const warn = [b.length && d.noMemo ? `메모가 없는 근거 ${d.noMemo}건은 제목이 그대로 들어갑니다.` : '', d.noInsight ? '시사점·제안이 비어 있어 \'(직접 작성)\'으로 남습니다.' : ''].filter(Boolean);
     const draft = `<div class="card2"><div class="ct"><span>보고서 초안 · 개조식</span><span class="muted">수치는 조회 시점 값 · 근거 번호는 아래 참고 자료와 같습니다</span></div><label class="pol-insl" for="polInsight"><b>시사점·제안</b> <span class="muted">(직접 작성 · 한 줄에 하나씩 · 초안에 들어갑니다)</span></label><textarea id="polInsight" class="inp pol-insight" rows="3" maxlength="900" placeholder="이 자료로 말하려는 결론이나 제안을 적으세요. 예) 청소년 참여 기구 운영 근거가 강화되고 있어 내년 계획에 반영 필요">${esc(polInsightGet(c.topic))}</textarea><pre id="polDraft" class="pol-draft" aria-label="보고서 초안 미리보기">${esc(d.text)}</pre><p id="polDraftWarn" class="muted pol-note">${esc(warn.join(' '))}</p><div class="acts"><button class="btn sm primary" data-act="polCopy">초안 복사</button><button class="btn sm" data-act="polCopyRefs" ${b.length ? '' : 'disabled'}>참고 자료만 복사</button></div></div>`;
     const grp = R.POLICY_BASKET_SECTIONS.map(([id, name]) => {
@@ -223,12 +218,15 @@
       return `<div class="pol-bg3"><b>${esc(name)}</b><span class="c">${items.length}</span></div><ul class="pol-list">${li}</ul>`;
     }).join('');
     const bask = `<div class="card2"><div class="ct"><span>근거 노트 <b class="pol-cnt">${b.length}/${R.POLICY_BASKET_MAX}</b></span><span class="muted">이 PC에만 저장 · 다른 PC와 맞추지 않습니다</span></div>${b.length ? `${grp}<div class="acts"><button class="btn sm ghost danger" data-act="polBasketClear">모두 비우기</button></div>` : `<p class="muted pol-note">보고서에 쓸 자료를 모으는 곳입니다. 자료·대시보드의 줄 오른쪽 <b>담기</b>를 누르면 이곳에 쌓입니다. 담은 자료마다 <b>이 자료로 말하려는 것</b>을 한 줄 적고 들어갈 자리(법적 근거·동향·현황·현장·지원)를 고르면, 왼쪽 초안이 번호가 붙은 개조식 문서로 만들어집니다.</p>`}</div>`;
-    const narr = c.narr.length ? `<div class="card2"><div class="ct"><span>해석 문장</span><span class="muted">숫자 규칙으로 만든 설명 · 판단 기준을 문장에 적었습니다 · 초안에 들어갑니다</span></div><ul class="pol-narr">${c.narr.map(n => `<li class="${esc(n.tone)}"><span class="pol-nd" aria-hidden="true"></span><span class="pol-nt">${esc(n.text)}</span>${n.go ? `<button type="button" class="btn sm ghost" data-act="polNarrGo" data-v="${esc(n.go.mode + '|' + (n.go.tab || '') + '|' + (n.go.at || ''))}">보기</button>` : ''}</li>`).join('')}</ul></div>` : '';
-    return `${polReportSteps(b, d)}<div class="pol-grid"><div class="pol-col">${draft}${narr}</div><div class="pol-col">${bask}</div></div>`;
+    const GO = p.role === 'plan' ? ['law', 'local', 'support'] : ['support', 'local', 'law'], narrAll = [...pmLines.map(text => ({tone: '', text})), ...[...c.narr].sort((x, y) => GO.indexOf(x.g) - GO.indexOf(y.g))]; // 해석 문장도 관점이 앞세우는 묶음부터
+    const narr = narrAll.length ? `<div class="card2"><div class="ct"><span>${pmLines.length ? '경영 비교 해석' : '해석 문장'}</span><span class="muted">숫자 규칙으로 만든 설명 · 판단 기준을 문장에 적었습니다 · 초안에 들어갑니다</span></div><ul class="pol-narr">${narrAll.map(n => `<li class="${esc(n.tone)}"><span class="pol-nd" aria-hidden="true"></span><span class="pol-nt">${esc(n.text)}</span>${n.go ? `<button type="button" class="btn sm ghost" data-act="polNarrGo" data-v="${esc(n.go.mode + '|' + (n.go.tab || '') + '|' + (n.go.at || ''))}">보기</button>` : ''}</li>`).join('')}</ul></div>` : '';
+    const intro = `<p class="muted pol-note pol-rolehint">${esc(rl.name)} 관점 초안은 <b>${esc(rl.order.slice(0, 2).map(id => id === 'mgmt' ? '경영 비교(공시)' : (R.POLICY_BASKET_SECTIONS.find(x => x[0] === id) || [0, id])[1]).join(' → '))}</b> 순으로 앞세웁니다.</p>`;
+    return `${intro}${polReportSteps(b, d)}<div class="pol-grid"><div class="pol-col">${draft}${narr}</div><div class="pol-col">${bask}</div></div>`;
   }
   // ---- 화면 합치기 ----
   function vPolicy() {
     const c = polCtx(), p = c.p, keys = c.keys, topic = c.topic, region = c.region;
+    if (R.policyModeFit(p.role, p.mode) !== p.mode) p.mode = R.policyModeFit(p.role, p.mode);
     const needLoad = !p.busy && !p.tried.has(polTrySig()) && (!c.bill || c.demo || (keys.dataGo && (!c.law || !c.ord || polStale('pop', polSigPop()) || !p.cache.govall || polStale('benefit:' + polCk(topic), polSigBenefit(topic)) || polStale('rule:' + polCk(topic), polSigRule(topic)) || polStale('expc:' + polCk(topic), polSigRule(topic)) || (topic.id === 'youth' && (polStale('facility', polSigFac) || polStale('cert', polSigCert))) || polFieldStale(topic, p) || (typeof polSigPopx === 'function' && polStale('popx', polSigPopx())))) || (keys.assembly && !p.cache['notice:' + polCk(topic)]) || Date.now() - Math.min(...[c.bill, c.law, c.ord].filter(Boolean).map(x => x.at || 0)) > POL_TTL);
     if (needLoad) setTimeout(() => policyLoad(false), 0);
     polViewSave();
@@ -237,16 +235,17 @@
     { const b = policyNavCount(), sig = b ? b.n + b.cls : ''; if (sig !== vPolicy.nav) { vPolicy.nav = sig; setTimeout(() => { if (typeof renderNav === 'function') renderNav(); }, 0); } } // 이 화면을 열면서 메뉴 숫자가 달라졌으면 메뉴만 다시 그린다
     if (((p.mode === 'local' && p.localSub !== 'found') || !R.policyPopGroupIsLegacy(polTopicGroup(topic))) && typeof polPopgEnsure === 'function') setTimeout(() => polPopgEnsure(), 0); // 지역·인구 화면이 열리면 경기도 시·군 자료를 받는다(부천시 기본 보기는 기다리지 않음)
     if (typeof policySyncPull === 'function') setTimeout(() => policySyncPull(), 0); // 다른 PC에서 넣은 키 따라잡기(10분에 한 번)
-    const first = p.mode === 'brief' && !c.bill && !c.demo && (p.busy || needLoad); // 처음 여는 주제: 받는 동안 빈 화면 대신 진행 화면
+    const first = p.mode === 'brief' && p.role !== 'public-management' && !c.bill && !c.demo && (p.busy || needLoad); // 처음 여는 주제: 받는 동안 빈 화면 대신 진행 화면
     const body = first ? polLoadingHtml(c) : {brief: typeof polDashMode === 'function' ? polDashMode : () => '', local: polLocalMode, library: polLibraryMode, report: polReportMode}[p.mode]?.(c) || (typeof polDashMode === 'function' ? polDashMode(c) : '');
     const id = p.mode === 'library' ? 'pol-list' : 'pol-' + p.mode;
     return `${pgh('정책 동향', p.mode === 'compare' ? '모든 주제' : esc(topic.label))}${polHeadHtml(c)}<section class="pol-sec" id="${id}" role="tabpanel" aria-labelledby="polmode-${p.mode}">${body}</section>`;
   }
   // ---- 처리기 ----
-  const polBasketBadge = () => { const t = root.querySelector('.pol-modes [data-act="polMode"][data-v="report"]'), n = policyState().basket.length; if (t) t.innerHTML = '보고서·근거' + (n ? `<span class="c">${n}</span>` : ''); const ch = root.getElementById('polBaskChip'); if (ch) { ch.hidden = !n; ch.className = 'btn sm ' + (n ? 'primary' : 'ghost'); ch.innerHTML = `${ic('doc')}근거 ${n}건 · 초안 만들기`; } };
+  const polBasketBadge = () => { const t = root.querySelector('.pol-modes [data-act="polMode"][data-v="report"]'), n = policyState().basket.length; if (t) t.innerHTML = esc(R.policyModeLabel(policyState().role, 'report')) + (n ? `<span class="c">${n}</span>` : ''); const ch = root.getElementById('polBaskChip'); if (ch) { ch.hidden = !n; ch.className = 'btn sm ' + (n ? 'primary' : 'ghost'); ch.innerHTML = `${ic('doc')}근거 ${n}건 · 초안 만들기`; } };
   function polBasketSave() { store.set('policyBasket', policyState().basket); polBasketBadge(); }
-  HOME_ACTS.polMode = (el, v) => { const p = policyState(); if (!R.policyModeOk(v)) return; p.mode = v; p.more = 20; polViewSave(); renderMain(); if (v === 'library' && p.tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
-  HOME_ACTS.polRole = (el, v) => { const p = policyState(); if (!['field', 'plan', 'public-management'].includes(v)) return; p.role = v; polViewSave(); renderMain(); if (v === 'public-management' && typeof policyLoad === 'function') policyLoad(false); };
+  HOME_ACTS.polMode = (el, v) => { const p = policyState(); if (R.policyModeFit(p.role, v) !== v) return; p.mode = v; p.more = 20; polViewSave(); renderMain(); if (v === 'library' && p.tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
+  // 관점을 바꾸면 보던 보기는 그대로 두고(그 관점에 없는 보기만 오늘의 동향으로), 지역 칸·자료 종류·거름은 그 관점의 처음 자리로 돌린다.
+  HOME_ACTS.polRole = (el, v) => { const p = policyState(); if (!R.policyRoleOk(v) || v === p.role) return; p.role = v; p.mode = R.policyModeFit(v, p.mode); p.localSub = ''; p.tab = R.policyRoleTab(v, polTopicNow().id); p.q = ''; p.mon = ''; p.st = ''; p.more = 20; polViewSave(); renderMain(); if (v === 'public-management' && typeof policyLoad === 'function') policyLoad(false); };
   HOME_ACTS.polCompareOpen = () => {
     const ov = $('#overlay'); if (!ov) return;
     if (typeof closeOverlay === 'function') closeOverlay();
@@ -254,7 +253,7 @@
     ov.innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg u-w-min-820px-96vw u-p-22px-24px u-max-height-90vh u-overflow-auto" data-stop="1" role="dialog" aria-label="전체 주제 비교"><div class="td-ed-h"><h2>전체 주제 비교</h2><button class="btn sm ghost" data-act="closeHelp" aria-label="닫기">${ic('x')}닫기</button></div>${polMatrixCard(polCtx())}</div></div>`;
   };
   HOME_ACTS.polCmpPick = (el, v) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; if (typeof closeOverlay === 'function') closeOverlay(); p.mode = 'brief'; HOME_ACTS.polTopic(el, v); };
-  HOME_ACTS.polNarrGo = (el, v) => { const p = policyState(), [mode, tab, at] = String(v || '').split('|'); if (!R.policyModeOk(mode)) return; p.mode = mode; if (mode === 'local' && at === 'pop') p.localSub = 'pop'; if (tab && POL_TABS.some(t => t[0] === tab)) { const g = POL_GROUPS.find(x => x[1].includes(tab)); p.tab = tab; if (g) p.gt[g[0]] = tab; p.q = ''; p.mon = ''; p.st = ''; } p.more = 20; renderMain(); if (at) setTimeout(() => polJumpTo('pol-s-' + at), 0); if (mode === 'library' && tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
+  HOME_ACTS.polNarrGo = (el, v) => { const p = policyState(), [mode, tab, at] = String(v || '').split('|'); if (!R.policyModeOk(mode)) return; p.mode = R.policyModeFit(p.role, mode); if (mode === 'local' && at === 'pop') p.localSub = 'pop'; if (tab && POL_TABS.some(t => t[0] === tab)) { const g = POL_GROUPS.find(x => x[1].includes(tab)); p.tab = tab; if (g) p.gt[g[0]] = tab; p.q = ''; p.mon = ''; p.st = ''; } p.more = 20; renderMain(); if (at) setTimeout(() => polJumpTo('pol-s-' + at), 0); if (mode === 'library' && tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
   HOME_ACTS.polPin = (el) => {
     const p = policyState(), d = el.dataset, k = polBasketKey(d.t, d.d), i = p.basket.findIndex(x => x.t + '|' + x.d === k);
     if (i >= 0) { p.basket = R.policyBasketRemove(p.basket, i); toast('근거에서 뺐습니다.'); }
@@ -272,4 +271,4 @@
   HOME_ACTS.polBasketDel = (el, v) => { const p = policyState(), i = Number(v); if (!Number.isInteger(i)) return; p.basket = R.policyBasketRemove(p.basket, i); polBasketSave(); renderMain(); };
   HOME_ACTS.polBasketClear = () => { const p = policyState(); if (!p.basket.length || !confirm(`담아 둔 근거 ${p.basket.length}개를 모두 비울까요?`)) return; p.basket = []; polBasketSave(); renderMain(); };
   HOME_ACTS.polCopyRefs = () => { const t = R.policyBasketText(policyState().basket, polAt(Date.now())); if (!t) { toast('담아 둔 근거가 없습니다.'); return; } copyText(t); };
-  HOME_ACTS.polCopy = () => { const c = polCtx(), d = polDraftOf(c); if (!c.narr.length && !d.n) { toast('아직 받은 자료가 없어 복사할 초안이 없습니다. 자료를 받거나 근거를 담아 주세요.'); return; } copyText(d.text); if (d.noInsight || (d.n && d.noMemo)) toast(`초안을 복사했습니다. ${d.noInsight ? '시사점·제안이 비어 있습니다. ' : ''}${d.n && d.noMemo ? `메모 없는 근거 ${d.noMemo}건` : ''}`.trim()); };
+  HOME_ACTS.polCopy = () => { const c = polCtx(), d = polDraftOf(c); if (!d.secs.length) { toast('아직 받은 자료가 없어 복사할 초안이 없습니다. 자료를 받거나 근거를 담아 주세요.'); return; } copyText(d.text); if (d.noInsight || (d.n && d.noMemo)) toast(`초안을 복사했습니다. ${d.noInsight ? '시사점·제안이 비어 있습니다. ' : ''}${d.n && d.noMemo ? `메모 없는 근거 ${d.noMemo}건` : ''}`.trim()); };

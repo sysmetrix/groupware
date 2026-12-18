@@ -25,7 +25,8 @@
     if (p.cache.demo && p.cache['bill:' + polCk(cur)]) return;
     const end = polPrevYm(), months = R.policyMonths(end, 12), mk = (n, f) => Array.from({length: n}, (_, i) => f(i));
     const day = (i, k) => months[(i * 7 + k) % 12] + String(1 + (i * 5) % 27).padStart(2, '0');
-    const topics = polLoadTopics(cur);
+    const topics = [...polLoadTopics(cur)];
+    if (!topics.some(t => t.id === polTopicBase().id)) topics.push(polTopicBase()); // 공공·경영 관점이어도 홈 카드는 고른 주제를 보여 준다
     for (const [ti, t] of topics.entries()) {
       const n = [42, 30, 24, 60, 18][ti] || 12;
       p.cache['bill:' + polCk(t)] = {ok: true, full: true, total: n, at: Date.now(), sig: 'demo', rows: R.policyMerge([mk(n, i => ({id: `D${ti}-${i}`, name: `${t.words[0]} 예시 지원법 일부개정법률안`, date: ti === 4 && i < 9 ? months[11 - (i % 3)] + '10' : day(i, ti), committee: i % 3 ? '예시위원회' : '다른예시위원회', result: i % 7 === 0 ? '수정가결' : i % 4 === 0 ? '대안반영폐기' : ''}))])};
