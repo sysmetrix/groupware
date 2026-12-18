@@ -16,7 +16,8 @@ test('공공·경영 관점은 저장·복구되고 전용 자료 화면과 두 
   assert.match(policy, /keys\.dataGo && p\.role === 'public-management'/);
   assert.match(modes, /\['public-management', '공공·경영'\]/);
   assert.match(modes, /p\.role === 'public-management'/);
-  assert.match(modes, /public-management'\]\) return;[\s\S]*?p\.mode = 'local'/);
+  assert.match(modes, /\['field', 'plan', 'public-management'\]\.includes\(v\)/);
+  assert.match(modes, /if \(v === 'public-management'\) p\.mode = 'local'/);
   assert.match(manifest, /policy\/public-management\.js/);
   assert.match(source, /openApiIptFincMngGoal/);
   assert.match(source, /openApiIptMemberStatus/);
