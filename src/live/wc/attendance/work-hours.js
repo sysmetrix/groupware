@@ -107,6 +107,7 @@
     const mcut = whMonthCut(r);
     const chips = WH_CATS.map(([k, n]) => `<button class="wh-chip c-${k}${t[k] ? '' : ' zero'}${whUi.hl === k ? ' on' : ''}" data-act="whHl" data-v="${k}" aria-pressed="${whUi.hl === k}"${whCatWhyAttr(r, k, true) || ' title="눌러서 이 항목만 강조"'}><i></i><span>${n}</span><b>${t[k] || '-'}</b></button>`).join('');
     const view = S.settings && S.settings.whView === 'table' ? 'table' : 'card';
+    if (whUi.hl == null) whUi.hl = ''; // 기본은 전체 보기
     const rows = r.weeks.map(w => {
       const open = !!whUi.open[w.range];
       const nums = WH_CATS.filter(([k]) => w[k] > 0 || (k === 'normal' && w.base)).map(([k, n]) => k === 'normal' ? `<span class="wh-n c-normal${w.cuts.length ? ' wh-cut' : ''}" tabindex="0"${whWhyAttr(w)}><i></i>${n} ${w[k]}${w.cuts.length ? ` <small>(−${w.base - w.normal})</small>` : ''}</span>` : `<span class="wh-n c-${k}" tabindex="0"${whCatWhyAttr(w, k)}><i></i>${n} ${w[k]}</span>`).join('');
@@ -124,7 +125,7 @@
       r.estimated ? '오늘 이후 날짜는 평일·신청 기준 예정치입니다.' : '',
       month + '01' < cutoff ? '신청 조회 범위(최근 150일)를 벗어난 달은 값이 비어 있을 수 있습니다.' : '',
     ].filter(Boolean);
-    return `${head.replace('class="wh"', `class="wh${anim ? ' wh-anim' : ''}" data-hl="${whUi.hl}"`)}<div class="wh-head"><div class="wh-ttl"><h2>주차별 근무시간</h2><span class="wh-month">${esc(month.slice(0, 4))}년 ${Number(month.slice(4, 6))}월</span>${tip('주를 누르면 일별로 펼쳐집니다.\n점선은 주 40시간입니다.\n항목 알약을 누르면 그 항목만 강조됩니다.\n\n' + notes.join('\n'), 'l')}</div><div class="wh-acts"><span class="wh-tog wh-view" role="group" aria-label="보기 방식">${[['card', '카드'], ['table', '표']].map(([m, n]) => `<button class="${view === m ? 'on' : ''}" data-act="whView" data-v="${m}" aria-pressed="${view === m}">${n}</button>`).join('')}</span><button class="btn sm" data-act="whXlsx" data-v="${esc(month)}">${ic('down')}엑셀 내려받기</button><button class="btn sm" data-act="whRich" data-v="${esc(month)}">한글·워드용 복사</button><button class="btn sm" data-act="whTsv" data-v="${esc(month)}">탭으로 복사</button></div></div>
+    return `${head.replace('class="wh"', `class="wh${anim ? ' wh-anim' : ''}" data-hl="${whUi.hl}"`)}<div class="wh-head"><div class="wh-ttl"><h2>주차별 근무시간</h2><span class="wh-month">${esc(month.slice(0, 4))}년 ${Number(month.slice(4, 6))}월</span>${tip('주를 누르면 일별로 펼쳐집니다.\n점선은 주 40시간입니다.\n항목 알약을 누르면 그 항목만 강조됩니다.\n\n' + notes.join('\n'), 'l')}</div><div class="wh-acts"><button class="btn sm ${whUi.hl === '' ? 'primary' : ''}" data-act="whHl" data-v="all" aria-pressed="${whUi.hl === ''}">전체 보기</button><span class="wh-tog wh-view" role="group" aria-label="보기 방식">${[['card', '카드'], ['table', '표']].map(([m, n]) => `<button class="${view === m ? 'on' : ''}" data-act="whView" data-v="${m}" aria-pressed="${view === m}">${n}</button>`).join('')}</span><button class="btn sm" data-act="whXlsx" data-v="${esc(month)}">${ic('down')}엑셀 내려받기</button><button class="btn sm" data-act="whRich" data-v="${esc(month)}">한글·워드용 복사</button><button class="btn sm" data-act="whTsv" data-v="${esc(month)}">탭으로 복사</button></div></div>
 <div class="wh-kpis"><div class="wh-total"><span>총 근무시간</span><b>${t.total || '-'}</b><small>시간 · 주평균 ${(t.total / r.weeks.length).toFixed(1).replace(/\.0$/, '')}</small></div><div class="wh-chips" role="group" aria-label="항목별 합계(시간)">${chips}</div></div>
 ${view === 'table' ? whTableHtml(r) : `<div class="wh-weeks">${rows}</div>`}${checks}<div class="wh-why-pop" role="tooltip" hidden></div></section>`;
   }
@@ -137,7 +138,7 @@ ${view === 'table' ? whTableHtml(r) : `<div class="wh-weeks">${rows}</div>`}${ch
     const hd = ['이름', '주차', '해당일', '소정근로시간(정상근무)', '초과근무(시간)', '당직(시간)', '휴일근무(시간)', '기타(프리데이 대체근무 등)', '근무시간 계'].map(x => `<td style="${b}font-weight:bold;background:#ecf5e7">${x}</td>`).join('');
     copyRich(`<table class="u-border-collapse-collapse u-fs-10pt"><tr>${hd}</tr>${rows}</table>`, R.workHoursTsv(r, S.raw?.principal?.name || ''));
   };
-  HOME_ACTS.whHl = (el, v) => { whUi.hl = whUi.hl === v ? '' : v; renderMain(); };
+  HOME_ACTS.whHl = (el, v) => { whUi.hl = v === 'all' || whUi.hl === v ? '' : v; renderMain(); };
   HOME_ACTS.whWeek = (el, v) => { whUi.open[v] = !whUi.open[v]; renderMain(); };
   HOME_ACTS.whTsv = (el, v) => {
     const r = workHoursCalc(v || S.att.month);

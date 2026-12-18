@@ -263,7 +263,9 @@
     const blockHtml = (L, b, i) => {
       const st = L.stack, rowStyle = st && st.rows > 1 ? `;top:calc(${(st.row[i] * 100 / st.rows).toFixed(2)}% + 2px);bottom:calc(${(100 - (st.row[i] + 1) * 100 / st.rows).toFixed(2)}% + 2px)` : '';
       const id = L.k + '.' + i, on = sel === id, tip = (b.time === '종일' ? '종일 ' : b.time + ' ') + (L.person ? L.name + ' ' : '') + b.label;
-      return `<button type="button" class="dr-b dr-${b.kind}${b.done ? ' dr-done' : ''}${b.width >= 24 ? ' dr-wide' : ''}${on ? ' on' : ''}" style="left:${b.left}%;width:${b.width}%;--i:${i}${rowStyle}" data-act="homeRailSel" data-v="${esc(id)}" data-tip="${esc(tip)}" aria-pressed="${on}" aria-label="${esc(blockKind(L, b) + ', ' + tip + (b.done ? ' (지남)' : ''))}"><span class="dr-bt">${esc(b.label)}</span></button>`;
+      const hoverRows = [['이름', L.person ? L.name : ''], ['근태명', b.label], ['장소', b.place || ''], ['내용', b.reason || '']].filter(([, val]) => val);
+      const hover = hoverRows.length ? `<span class="dr-hover-card" role="tooltip">${hoverRows.map(([k, val]) => `<span><b>${esc(k)}</b>${esc(val)}</span>`).join('')}</span>` : '';
+      return `<button type="button" class="dr-b dr-${b.kind}${b.done ? ' dr-done' : ''}${b.width >= 24 ? ' dr-wide' : ''}${on ? ' on' : ''}" style="left:${b.left}%;width:${b.width}%;--i:${i}${rowStyle}" data-act="homeRailSel" data-v="${esc(id)}" data-tip="${esc(tip)}" aria-pressed="${on}" aria-label="${esc(blockKind(L, b) + ', ' + tip + (b.done ? ' (지남)' : ''))}"><span class="dr-bt">${esc(b.label)}</span>${hover}</button>`;
     };
     // v1.83 다듬기: 줄마다 둥근 자기 띠(시간 눈금 선 포함). 내 일정 줄에만 점심 빗금과 빈 시간(누를 수 있는 점선 칸)을 놓는다.
     const gapHtml = (g, i) => { const a = P(homeHmMin(g.from)), w = +(P(homeHmMin(g.to)) - a).toFixed(2), on = sel === 'g.' + i; return `<button type="button" class="dr-gap${on ? ' on' : ''}${w >= 14 ? ' dr-wide' : ''}" style="left:${a}%;width:${w}%" data-act="homeRailSel" data-v="g.${i}" data-tip="${esc(g.from + '~' + g.to + ' 빈 시간')}" aria-label="${esc('빈 시간 ' + g.from + '~' + g.to)}"></button>`; };
@@ -302,8 +304,18 @@
       if (b) {
         const [fa, za] = b.time === '종일' ? [S0, endH * 60] : b.time.split('~').map(homeHmMin);
         band = [fa, za];
-        const sub = [b.time === '종일' ? '종일' : b.time, b.time === '종일' ? '' : state(fa, za), L.person && b.details && b.details.length > 1 ? b.detail : '', b.place ? `장소: ${b.place}` : '', b.reason ? `내용: ${b.reason}` : ''].filter(Boolean).join(' · ');
-        pick = pickBox(blockKind(L, b), b.label, sub, L.k === 'r' ? (canRes ? `<button type="button" class="hm-link" data-act="homeRailRes" data-v="${esc(d8)}" data-s="" data-e="">자원 예약 보기</button>` : '') : calBtn(L.person ? '근태 달력에서 보기' : '달력에서 보기'));
+        const meta = [b.time === '종일' ? '종일' : b.time, b.time === '종일' ? '' : state(fa, za)].filter(Boolean);
+        const details = L.person && b.details && b.details.length > 1 ? b.details : [b.time === '종일' ? b.label + ' 종일' : b.label + ' ' + b.time];
+        const detailRows = [
+          L.person ? ['이름', L.name] : [],
+          ['구분', blockKind(L, b)],
+          ['근태명', b.label],
+          ['시간', details.join(' · ')],
+          b.place ? ['장소', b.place] : [],
+          b.reason ? ['내용', b.reason] : []
+        ].filter(x => x.length);
+        pick = pickBox(blockKind(L, b), b.label, '', L.k === 'r' ? (canRes ? `<button type="button" class="hm-link" data-act="homeRailRes" data-v="${esc(d8)}" data-s="" data-e="">자원 예약 보기</button>` : '') : calBtn(L.person ? '근태 달력에서 보기' : '달력에서 보기'));
+        pick = pick.replace('</div><div class="dr-pick-a">', `<dl class="dr-pick-details">${detailRows.map(([k, val]) => `<div><dt>${esc(k)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl></div><div class="dr-pick-a">`);
       }
     }
     const dayName = today ? '오늘' : off === 1 ? '내일' : off === 2 ? '모레' : off === -1 ? '어제' : off === -2 ? '그제' : off > 0 ? `${off}일 뒤` : `${-off}일 전`;
@@ -482,7 +494,7 @@
     // v1.82: 하루 띠(일정 그래프)는 일정이 0건이어도 그린다. 다른 날을 보는 중이면 그날 목록은 띠 안에서 보이고, 아래 오늘 목록·안내는 감춘다.
     // 부서 사람이 띠의 줄로 보이면 '자리 비움' 글 줄은 겹치므로 뺀다.
     const railOff = homeRailOff(), laneAway = d.away.some(x => x && !x.mine);
-    const tlHtml = `<section class="hm-card hm-today" aria-label="${railOff ? '다른 날 일정' : '오늘 일정'}"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">${railOff ? '그룹웨어 일정' : '오늘 그룹웨어 일정'}</h3></div><div id="hmRailBox">${homeRailHtml(d, dayInfo)}</div>${railOff ? '' : `${holiday ? `<div class="hm-empty">그룹웨어 휴일 정보: ${esc(holiday)} (근무 여부는 별도 확인)</div>` : ''}${tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(rowHtml).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건 · <button class="hm-link" data-act="homeTile" data-v="schedule">일정 달력에서 보기</button></div>` : ''}` : d.scheduleUnknown || d.teamLoading || d.teamError || d.teamUnknown ? '<div class="hm-empty">일정 일부가 미확인입니다. 확인 후 다시 안내합니다.</div>' : `<div class="hm-empty">${(d.away && d.away.length) || (d.overtime && d.overtime.length) ? '조회된 그룹웨어 일정은 없고, 띠의 부재·근무는 직원 근태 기준입니다. 구글 일정은 별도로 확인하세요.' : '조회된 그룹웨어 일정이 없습니다. 구글 일정은 별도로 확인하세요.'}</div>`}${awayLine && !laneAway ? `<div class="hm-away"><span class="hm-away-k">자리 비움</span> ${esc(awayLine)}</div>` : ''}${d.teamError ? '<div class="hm-empty">직원 근태를 조회하지 못해 자리 비움 현황을 확인할 수 없습니다.</div>' : d.teamLoading ? '<div class="hm-empty">직원 근태를 확인하는 중입니다.</div>' : d.teamUnknown ? '<div class="hm-empty">직원 근태 조회 여부를 확인할 수 없습니다.</div>' : ''}${gaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}`}</section>`;
+    const tlHtml = `<section class="hm-card hm-today" aria-label="${railOff ? '다른 날 일정' : '오늘 일정'}"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">${railOff ? '그룹웨어 일정' : '근태 · 자원 일정'}</h3></div><div id="hmRailBox">${homeRailHtml(d, dayInfo)}</div>${railOff ? '' : `${holiday ? `<div class="hm-empty">그룹웨어 휴일 정보: ${esc(holiday)} (근무 여부는 별도 확인)</div>` : ''}${tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(rowHtml).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건 · <button class="hm-link" data-act="homeTile" data-v="schedule">일정 달력에서 보기</button></div>` : ''}` : d.scheduleUnknown || d.teamLoading || d.teamError || d.teamUnknown ? '<div class="hm-empty">일정 일부가 미확인입니다. 확인 후 다시 안내합니다.</div>' : `<div class="hm-empty">${(d.away && d.away.length) || (d.overtime && d.overtime.length) ? '조회된 그룹웨어 일정은 없고, 띠의 부재·근무는 직원 근태 기준입니다. 구글 일정은 별도로 확인하세요.' : '조회된 그룹웨어 일정이 없습니다. 구글 일정은 별도로 확인하세요.'}</div>`}${awayLine && !laneAway ? `<div class="hm-away"><span class="hm-away-k">자리 비움</span> ${esc(awayLine)}</div>` : ''}${d.teamError ? '<div class="hm-empty">직원 근태를 조회하지 못해 자리 비움 현황을 확인할 수 없습니다.</div>' : d.teamLoading ? '<div class="hm-empty">직원 근태를 확인하는 중입니다.</div>' : d.teamUnknown ? '<div class="hm-empty">직원 근태 조회 여부를 확인할 수 없습니다.</div>' : ''}${gaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}`}</section>`;
     const resources = R.homeTimelineCompact(d.resources, 5);
     function homeResSection() { return hmOff('resources') || (!resources.rows.length && !resourceGaps.length) ? '' : resourceHtml; }
     const resourceHtml = `<section class="hm-card hm-today hm-res" aria-label="오늘 자원 예약"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">오늘 자원 예약 (직원 전체)</h3></div>${resources.rows.length ? `<ul class="hm-tl">${resources.rows.map(r => `<li class="hm-tl-car"><span class="hm-tl-t">${esc(r.from)}${r.to ? '~' + esc(r.to) : ''}</span><span class="hm-tl-l">${esc(r.label)}</span></li>`).join('')}</ul>${resources.more ? `<div class="hm-more">외 ${resources.more}건</div>` : ''}` : resourceGaps.length ? '' : '<div class="hm-empty">조회된 자원 예약이 없습니다.</div>'}${resourceGaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}</section>`;
