@@ -67,6 +67,7 @@
     return `<div class="card2"><div class="ct"><span>시설·현장 바로 보기</span><span class="muted">부천시 지원·시설·조례 중심</span></div><div class="acts">${items}</div></div>`;
   }
   function polDashMode(c) {
+    if (c.p.role === 'public-management' && typeof polPublicManagementView === 'function') return polPublicManagementView(c);
     const p = c.p, topic = c.topic, parts = R.policyHeadParts(topic.label, c.narr), isField = p.role !== 'plan';
     const popPts = polPopSeriesFor(topic);
     const kpis = R.policyKpis({t8: c.t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), gov: c.rows('gov'), benefits: c.rows('benefit'), popPts, popChange: c.pc, ageLabel: c.age[1], facility: c.fac, certN: c.cert ? c.cert.n : 0});

@@ -8,19 +8,20 @@
     ['재무관리목표', 'https://apis.data.go.kr/B551982/openApiIptFincMngGoal/openXmlIptFincMngGoal'],
     ['인원현황', 'https://apis.data.go.kr/B551982/openApiIptMemberStatus/openXmlIptMemberStatus'],
   ];
-  const POL_PM_PER = 1000, POL_PM_PAGES = 30;
+  const POL_PM_PER = 1000, POL_PM_PAGES = 10; // 인원현황은 한 번(870곳), 재무관리목표는 286줄이라 한 쪽에 다 온다. 응답의 totalCount 는 실제 건수와 어긋나므로 믿지 않고 '꽉 차지 않은 쪽'에서 끝낸다.
   // 한 API 의 한 회계연도를 모두 받는다. 쪽 수는 응답의 totalCount 로 정하고, 한도에 걸리면 capped 로 알린다.
   async function polPmYear(url, key, year) {
-    const rows = []; let total = 0;
+    const rows = []; let capped = false;
     for (let pageNo = 1; pageNo <= POL_PM_PAGES; pageNo++) {
       const res = await polFetch(url + '?' + polQs({serviceKey: key, pageNo, numOfRows: POL_PM_PER, type: 'xml', ac_year: year}), 'text', 25000);
       if (res.error) return {ok: false, msg: res.error};
       const pg = R.policyPmParse(res.body);
       if (!pg.ok) return pg;
-      total = pg.total; rows.push(...pg.rows);
-      if (!pg.rows.length || rows.length >= total) break;
+      rows.push(...pg.rows);
+      if (pg.rows.length < POL_PM_PER) break;
+      if (pageNo === POL_PM_PAGES) capped = true;
     }
-    return {ok: true, rows, capped: rows.length < total};
+    return {ok: true, rows, capped};
   }
   // 지난해 자료가 아직 공시되지 않았으면 그 전 해로 한 번 물러선다.
   async function polPmApi(url, key) {
@@ -53,16 +54,16 @@
     const scope = p.pmScope === 'top' ? 'top' : 'peer', v = R.policyPmView(cache.fin, cache.mem, scope, self), n = x => (Number.isFinite(x) ? polNum(x) : '–');
     const sm = v.selfMem, sf = v.selfFin;
     const cards = [
-      sm ? polStat('우리 재단 정원', n(sm.total) + '명', `일반정규직 ${n(sm.regular)} · 무기계약직 ${n(sm.fixed)} · ${cache.memYear}년`) : polStat('우리 재단 정원', '–', `${cache.memYear}년 자료에 '${self}'가 없습니다(기관명 표기 차이일 수 있습니다)`, 'err'),
+      sm ? polStat('우리 재단 정원', n(sm.total) + '명', `일반정규직 ${n(sm.regular)} · 무기계약직 ${n(sm.fixed)} · ${cache.memYear}년`) : polStat('우리 재단 정원', '–', `${cache.memYear}년 인원현황에 '${self}'가 없습니다`, 'err'),
       polStat('비교 기관 정원(중앙값)', v.peerHeadMedian === null ? '–' : n(Math.round(v.peerHeadMedian)) + '명', `이름에 여성·청소년이 든 ${n(v.peerN)}곳`),
-      sf && sf.ratio !== null ? polStat('우리 재단 부채비율', String(sf.ratio), `재무관리목표 · 목표 연도 ${sf.goalYear || '–'}`) : polStat('우리 재단 부채비율', '–', '재무관리목표 자료에 없습니다'),
-      polStat('비교 기관 부채비율(중앙값)', v.peerRatioMedian === null ? '–' : String(Math.round(v.peerRatioMedian * 10) / 10), '이름에 여성·청소년이 든 기관'),
+      sf && sf.ratio !== null ? polStat('우리 재단 부채비율', String(sf.ratio), `재무관리목표 · 목표 연도 ${sf.goalYear || '–'}`) : polStat('우리 재단 부채비율', '–', `재무관리목표는 전국 ${n(cache.nFin)}개 기관만 공시합니다(우리 재단은 대상이 아닙니다)`),
+      polStat('비교 기관 부채비율(중앙값)', v.peerRatioMedian === null ? '–' : String(Math.round(v.peerRatioMedian * 10) / 10), v.peerRatioMedian === null ? (v.peerRatioN ? `재무관리목표를 공시한 비교 기관이 ${n(v.peerRatioN)}곳뿐이라 중앙값은 내지 않습니다(3곳 이상 필요)` : '재무관리목표를 공시한 비교 기관이 없습니다') : `재무관리목표를 공시한 여성·청소년 기관 ${n(v.peerRatioN)}곳`),
     ].join('');
     const chip = (id, label) => `<button type="button" class="chip ${scope === id ? 'on' : ''}" aria-pressed="${scope === id}" data-act="polPmScope" data-v="${id}">${esc(label)}</button>`;
     const row = (cells, mine) => `<tr${mine ? ' class="on"' : ''}>${cells}</tr>`;
-    const th = name => `<th scope="row">${name === self ? '<span class="bdg check">우리 재단</span> ' : ''}${esc(name)}</th>`;
-    const memTbl = v.memRows.length ? `<div class="pol-tbl-w"><table class="pol-tbl"><caption class="pol-sr">인원현황(정원)</caption><thead><tr><th scope="col">기관</th><th scope="col">일반정규직 정원</th><th scope="col">무기계약직 정원</th><th scope="col">합계</th></tr></thead><tbody>${v.memRows.map(r => row(th(r.name) + `<td>${n(r.regular)}</td><td>${n(r.fixed)}</td><td><b>${n(r.total)}</b></td>`, r.name === self)).join('')}</tbody></table></div>` : '<p class="muted pol-note">이 범위에 해당하는 기관의 인원현황이 없습니다.</p>';
-    const finTbl = v.finRows.length ? `<div class="pol-tbl-w"><table class="pol-tbl"><caption class="pol-sr">재무관리목표</caption><thead><tr><th scope="col">기관</th><th scope="col">목표 연도</th><th scope="col">자산</th><th scope="col">부채</th><th scope="col">자본</th><th scope="col">부채비율</th><th scope="col">매출</th><th scope="col">영업손익</th><th scope="col">당기순손익</th></tr></thead><tbody>${v.finRows.map(r => row(th(r.name) + `<td>${esc(r.goalYear || '–')}</td><td>${n(r.assets)}</td><td>${n(r.debt)}</td><td>${n(r.capital)}</td><td>${r.ratio === null ? '–' : esc(r.ratio)}</td><td>${n(r.sales)}</td><td>${n(r.opProfit)}</td><td>${n(r.netIncome)}</td>`, r.name === self)).join('')}</tbody></table></div>` : '<p class="muted pol-note">이 범위에 해당하는 기관의 재무관리목표가 없습니다.</p>';
+    const isMe = name => R.policyPmIsSelf(name, self), th = name => `<th scope="row">${isMe(name) ? '<span class="bdg check">우리 재단</span> ' : ''}${esc(name)}</th>`;
+    const memTbl = v.memRows.length ? `<div class="pol-tbl-w"><table class="pol-tbl"><caption class="pol-sr">인원현황(정원)</caption><thead><tr><th scope="col">기관</th><th scope="col">일반정규직 정원</th><th scope="col">무기계약직 정원</th><th scope="col">합계</th></tr></thead><tbody>${v.memRows.map(r => row(th(r.name) + `<td>${n(r.regular)}</td><td>${n(r.fixed)}</td><td><b>${n(r.total)}</b></td>`, isMe(r.name))).join('')}</tbody></table></div>` : '<p class="muted pol-note">이 범위에 해당하는 기관의 인원현황이 없습니다.</p>';
+    const finTbl = v.finRows.length ? `<div class="pol-tbl-w"><table class="pol-tbl"><caption class="pol-sr">재무관리목표</caption><thead><tr><th scope="col">기관</th><th scope="col">목표 연도</th><th scope="col">자산</th><th scope="col">부채</th><th scope="col">자본</th><th scope="col">부채비율</th><th scope="col">매출</th><th scope="col">영업손익</th><th scope="col">당기순손익</th></tr></thead><tbody>${v.finRows.map(r => row(th(r.name) + `<td>${esc(r.goalYear || '–')}</td><td>${n(r.assets)}</td><td>${n(r.debt)}</td><td>${n(r.capital)}</td><td>${r.ratio === null ? '–' : esc(r.ratio)}</td><td>${n(r.sales)}</td><td>${n(r.opProfit)}</td><td>${n(r.netIncome)}</td>`, isMe(r.name))).join('')}</tbody></table></div>` : '<p class="muted pol-note">이 범위에 해당하는 기관의 재무관리목표가 없습니다.</p>';
     const capNote = cache.capped ? '<p class="muted pol-note">받을 수 있는 쪽 수의 한도에 걸려 일부 기관이 빠졌을 수 있습니다.</p>' : '';
     return `<div class="pol-stats">${cards}</div><div class="seg" role="group" aria-label="비교 범위">${chip('peer', '우리 재단 + 여성·청소년 기관')}${chip('top', '정원 큰 50곳')}</div>
       <section class="card2 pol-wide"><div class="ct"><span>인원현황(정원)</span><span class="muted">${esc(cache.memYear)}년 · 전국 ${n(cache.nMem)}개 기관 중</span></div>${memTbl}</section>

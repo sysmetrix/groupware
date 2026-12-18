@@ -1408,8 +1408,11 @@ export function policyYouthParse(res) {
 
 // ---------- v1.196 공공·경영: 지방출자·출연기관 재무관리목표·인원현황(행정안전부 한국지역정보개발원, 공공데이터포털 15162416·15156857) ----------
 // 항목 이름은 공공데이터포털 Swagger 명세(2026-12-18 확인)를 그대로 쓴다. 응답 뿌리는 openXml…-header / openXml…-body 이고, 키가 등록되지 않으면 OpenAPI_ServiceResponse 로 온다.
-export const POLICY_PM_SELF = '부천여성청소년재단';
-export const policyPmPeer = name => /여성|청소년/.test(String(name || ''));
+export const POLICY_PM_SELF = '부천시여성청소년재단'; // 공시상 이름(2026-12-18 실제 응답에서 확인)
+// 같은 기관이 '재단법인 ', '(재)' 같은 앞말과 띄어쓰기만 달리 올라오므로 비교는 이 열쇠로 한다.
+export const policyPmKey = name => String(name || '').replace(/^\s*(?:재단법인|사단법인|\(재\)|\(사\))\s*/, '').replace(/\s+/g, '');
+export const policyPmIsSelf = (name, self = POLICY_PM_SELF) => policyPmKey(name) === policyPmKey(self);
+export const policyPmPeer = name => /여성|청소년/.test(String(name || '')) && !policyPmIsSelf(name);
 const PM_ENT = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'"};
 const pmText = s => String(s ?? '').replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => (e[0] === '#' ? String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : PM_ENT[e.toLowerCase()] ?? m)).trim();
 const pmTag = (xml, name) => { const m = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, 'i').exec(xml); return m ? pmText(m[1]) : null; };
@@ -1438,8 +1441,8 @@ const pmHead = m => (m.regular || 0) + (m.fixed || 0);
 /** 받은 전체 줄에서 화면에 쓸 기관만 남긴다(저장 공간 보호): 우리 재단, 이름에 여성·청소년이 든 기관, 정원 큰 상위 50곳. */
 export function policyPmTrim(finRows, memRows, self = POLICY_PM_SELF) {
   const fin = (finRows || []).map(policyPmFin).filter(r => r.name), mem = (memRows || []).map(policyPmMem).filter(r => r.name);
-  const keep = new Set([self]);
-  for (const r of [...fin, ...mem]) if (policyPmPeer(r.name)) keep.add(r.name);
+  const keep = new Set();
+  for (const r of [...fin, ...mem]) if (policyPmIsSelf(r.name, self) || policyPmPeer(r.name)) keep.add(r.name);
   for (const m of [...mem].sort((a, b) => pmHead(b) - pmHead(a)).slice(0, 50)) keep.add(m.name);
   return {fin: fin.filter(r => keep.has(r.name)), mem: mem.filter(r => keep.has(r.name)), nFin: new Set(fin.map(r => r.name)).size, nMem: new Set(mem.map(r => r.name)).size};
 }
@@ -1450,10 +1453,11 @@ const pmMedian = xs => { const v = xs.filter(Number.isFinite).sort((a, b) => a -
 export function policyPmView(fin, mem, scope = 'peer', self = POLICY_PM_SELF) {
   const fins = pmPickFin(fin || []), mems = mem || [];
   const topNames = new Set([...mems].sort((a, b) => pmHead(b) - pmHead(a)).slice(0, 50).map(m => m.name));
-  const inScope = n => (scope === 'top' ? topNames.has(n) : n === self || policyPmPeer(n));
-  const order = (a, b) => (a.name === self ? -1 : b.name === self ? 1 : 0) || a.name.localeCompare(b.name, 'ko');
+  const isSelf = n => policyPmIsSelf(n, self);
+  const inScope = n => (scope === 'top' ? topNames.has(n) : isSelf(n) || policyPmPeer(n));
+  const order = (a, b) => (isSelf(a.name) ? -1 : isSelf(b.name) ? 1 : 0) || a.name.localeCompare(b.name, 'ko');
   const finRows = fins.filter(r => inScope(r.name)).sort(order), memRows = mems.filter(r => inScope(r.name)).map(r => ({...r, total: pmHead(r)})).sort(scope === 'top' ? (a, b) => b.total - a.total : order);
-  const peers = n => n !== self && policyPmPeer(n), selfMem = mems.find(r => r.name === self), selfFin = fins.find(r => r.name === self);
-  const peerHead = mems.filter(r => peers(r.name)).map(pmHead), peerRatio = fins.filter(r => peers(r.name)).map(r => r.ratio);
-  return {finRows, memRows, selfMem: selfMem ? {...selfMem, total: pmHead(selfMem)} : null, selfFin: selfFin || null, peerN: new Set(mems.filter(r => peers(r.name)).map(r => r.name)).size, peerHeadMedian: pmMedian(peerHead), peerRatioMedian: pmMedian(peerRatio)};
+  const peers = n => !isSelf(n) && policyPmPeer(n), selfMem = mems.find(r => isSelf(r.name)), selfFin = fins.find(r => isSelf(r.name));
+  const peerHead = mems.filter(r => peers(r.name)).map(pmHead), peerRatio = fins.filter(r => peers(r.name)).map(r => r.ratio).filter(Number.isFinite); // 표본이 적으면 중앙값이 뜻이 없어(부채비율은 자본잠식이면 음수) 3곳부터 낸다
+  return {finRows, memRows, selfName: self, selfMem: selfMem ? {...selfMem, total: pmHead(selfMem)} : null, selfFin: selfFin || null, peerN: new Set(mems.filter(r => peers(r.name)).map(r => r.name)).size, peerHeadMedian: pmMedian(peerHead), peerRatioN: peerRatio.length, peerRatioMedian: peerRatio.length >= 3 ? pmMedian(peerRatio) : null};
 }
