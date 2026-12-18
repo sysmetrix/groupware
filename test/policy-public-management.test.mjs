@@ -83,9 +83,9 @@ test('연결: 호출 주소는 명세의 작업 경로까지 붙고, 관점 저�
   assert.match(pm, /R\.policyPmParse/);
   assert.doesNotMatch(pm, /DOMParser|querySelector\('body'\)/);
   assert.match(pm, /cleaneye\.go\.kr[\s\S]*alio\.go\.kr/);
-  assert.match(policy, /\['plan', 'public-management'\]\.includes\(last\.role\)/);
+  assert.match(policy, /role: R\.policyRoleNorm\(last\.role\)/); // 저장된 관점을 읽어 온다
   assert.match(policy, /keys\.dataGo && p\.role === 'public-management'/);
-  assert.match(modes, /\['public-management', '공공·경영'\]/);
+  assert.match(modes, /R\.POLICY_ROLES\.map/); // 관점 버튼은 관점 정의에서 만든다
   assert.doesNotMatch(modes, /public-management'\) p\.mode/); // 관점 버튼은 보기 탭을 바꾸지 않는다
   assert.doesNotMatch(modes, /polModeName|polModeHint/);
   assert.match(await src('src/live/wc/policy/dash.js'), /role === 'public-management'[\s\S]{0,120}polPublicManagementView/);

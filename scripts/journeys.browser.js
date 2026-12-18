@@ -324,23 +324,51 @@
   check('관점 선택에 시설·현장, 정책·기획, 공공·경영이 있음', polRoles.join(',') === 'field,plan,public-management', polRoles.join(','));
   const selMode = () => ($('.pol-modes [aria-selected="true"]') || {dataset: {}}).dataset.v;
   const urlBefore = location.href;
+  const TABS = {field: '오늘 챙길 것,시설·지원,지원 자료,현장 보고', plan: '정책 흐름,지역·인구,법령·입법,기획 보고', 'public-management': '경영 비교,규정·근거,경영 보고'};
+  const pickRole = r => click($(`.pol-role [data-act="polRole"][data-v="${r}"]`));
+  const goMode = async m => { click($(`.pol-modes [data-act="polMode"][data-v="${m}"]`)); await wait(450); };
+  const legends = [...root.querySelectorAll('.pol-role > .muted, .pol-modebar > div > .muted')].map(text);
+  check('머리줄의 이름은 짧게 \'관점\'과 \'보기\'임', legends.join(',') === '관점,보기' && !/자료 보기·활용|관점 선택/.test(text($('.pol-bar')) + text($('.pol-modebar'))), legends.join(','));
+  // 1) 보기 탭의 이름·구성이 관점마다 다르다
+  for (const role of polRoles) {
+    pickRole(role); await wait(500);
+    const names = $$('.pol-modes [role="tab"]').map(b => text(b).replace(/\d+$/, '')).join(',');
+    check(`${role} 관점의 보기 탭: ${TABS[role]}`, names === TABS[role], names);
+  }
+  // 2) 관점을 눌러도 보던 보기가 그대로이다(그 관점에 없는 보기만 오늘의 동향으로)
   for (const mode of ['brief', 'local', 'library', 'report']) {
-    click($(`.pol-modes [data-act="polMode"][data-v="${mode}"]`)); await wait(400);
+    pickRole('field'); await wait(300); await goMode(mode);
     for (const role of polRoles) {
-      click($(`.pol-role [data-act="polRole"][data-v="${role}"]`)); await wait(500);
-      const roleName = text($(`.pol-role [data-act="polRole"][data-v="${role}"]`)), sec = $('.pol-sec');
-      check(`${roleName} 관점을 눌러도 보던 보기(${mode})가 그대로임`, selMode() === mode && text($('#main h1')) === '정책 동향' && location.href === urlBefore, `보기 ${selMode()} / 제목 ${text($('#main h1'))}`);
-      check(`${roleName} 관점의 ${mode} 보기가 비어 있지 않고 깨지지 않음`, sec && text(sec).length > 40 && !BAD.test(text(sec)), `${mode}: ${text(sec).slice(0, 100)}`);
+      pickRole(role); await wait(500);
+      const has = $$('.pol-modes [data-act="polMode"]').some(b => b.dataset.v === mode), want = has ? mode : 'brief', sec = $('.pol-sec');
+      check(`${mode} 보기에서 ${role} 관점을 눌러도 ${has ? '보던 보기가 그대로임' : '없는 보기만 오늘의 동향으로 감'}`, selMode() === want && text($('#main h1')) === '정책 동향' && location.href === urlBefore, `보기 ${selMode()} 기대 ${want}`);
+      check(`${role} 관점의 ${want} 보기가 비어 있지 않고 깨지지 않음`, sec && text(sec).length > 40 && !BAD.test(text(sec)), `${want}: ${text(sec).slice(0, 100)}`);
     }
   }
-  click($(`.pol-modes [data-act="polMode"][data-v="brief"]`)); await wait(300);
-  click($('.pol-role [data-act="polRole"][data-v="public-management"]'));
+  // 3) 같은 보기도 관점마다 내용이 다르다
+  const seen = {};
+  for (const mode of ['library', 'report']) { seen[mode] = {}; for (const role of polRoles) { pickRole(role); await wait(400); await goMode(mode); seen[mode][role] = text($('.pol-sec')); } check(`${mode} 보기의 내용이 세 관점에서 모두 다름`, new Set(Object.values(seen[mode])).size === 3, Object.values(seen[mode]).map(s => s.length).join('/')); }
+  const libFirst = {};
+  for (const role of polRoles) { pickRole(role); await wait(400); await goMode('library'); libFirst[role] = {cats: $$('.pol-catbar [role="tab"]').map(b => text(b).replace(/\d+$/, '')).join('>'), tab: ($('.pol-subbar .chip.on') || {dataset: {}}).dataset.v, hint: text($('.pol-modehint'))}; }
+  check('자료 찾기: 시설·현장은 지원·청년·현장 묶음이 먼저, 정책·기획과 공공·경영은 법령·입법예고·조례가 먼저', /^전체 최신>지원·청년·현장/.test(libFirst.field.cats) && /^전체 최신>법령·입법예고·조례/.test(libFirst.plan.cats) && /^전체 최신>법령·입법예고·조례/.test(libFirst['public-management'].cats), JSON.stringify(libFirst));
+  check('자료 찾기: 관점을 바꾸면 처음 열리는 종류가 다름(지원 서비스 / 입법예고 / 법령)', libFirst.field.tab === 'benefit' && libFirst.plan.tab === 'notice' && libFirst['public-management'].tab === 'law', JSON.stringify(Object.fromEntries(Object.entries(libFirst).map(([k, v]) => [k, v.tab]))));
+  check('보기 줄의 설명이 관점마다 다르고 자료 찾기 설명이 그 관점에 맞음', new Set(polRoles.map(r => libFirst[r].hint)).size === 3 && /지원 서비스/.test(libFirst.field.hint) && /입법예고/.test(libFirst.plan.hint) && /법령·조례/.test(libFirst['public-management'].hint), JSON.stringify(polRoles.map(r => libFirst[r].hint)));
+  for (const role of polRoles) { pickRole(role); await wait(400); await goMode('report'); const nm = role === 'field' ? '시설·현장' : role === 'plan' ? '정책·기획' : '공공·경영'; check(`보고서 초안 제목에 ${nm} 관점이 적힘`, new RegExp('· ' + nm + ' 관점\\]').test(($('#polDraft') || {}).textContent || ''), ($('#polDraft') || {}).textContent); }
+  pickRole('field'); await wait(300); await goMode('local'); const subF = ($('.pol-subtabs .on') || {dataset: {}}).dataset.v; pickRole('plan'); await wait(500); const subP = ($('.pol-subtabs .on') || {dataset: {}}).dataset.v;
+  check('지역 보기: 시설·현장은 시설·지원 칸, 정책·기획은 인구 칸이 먼저 열림', subF === 'found' && subP === 'pop', subF + '/' + subP);
+  // 4) 공공·경영
+  await goMode('brief'); pickRole('field'); await wait(300);
+  check('시설·현장·정책·기획에는 주제 고르는 줄이 있고, 공공·경영에는 없음', !!$('.pol-pick'), '');
+  pickRole('public-management');
   const pm = await until(() => { const s = $('#pol-brief'); return s && /우리 재단 정원/.test(text(s)) ? s : null; }, 6000);
-  check('공공·경영 관점은 오늘의 동향 자리에 우리 재단 정원·비교 기관 중앙값 요약과 인원현황·재무관리목표 표를 보여 줌', pm && $$('#pol-brief table.pol-tbl').length === 2 && $$('#pol-brief table.pol-tbl tbody tr').length >= 5 && /비교 기관 정원\(중앙값\)/.test(text(pm)) && !BAD.test(text(pm)), text($('#main')).slice(0, 160));
+  check('공공·경영에는 주제 고르는 줄과 주제 비교 단추가 없음', !$('.pol-pick') && !$('[data-act="polCompareOpen"]'), '');
+  check('공공·경영 관점은 해석 문장·우리 재단 정원·비교 기관 중앙값 요약과 인원현황·재무관리목표 표를 보여 줌', pm && /이렇게 읽습니다/.test(text(pm)) && /\d+위/.test(text(pm)) && $$('#pol-brief table.pol-tbl').length === 2 && $$('#pol-brief table.pol-tbl tbody tr').length >= 5 && /비교 기관 정원\(중앙값\)/.test(text(pm)) && !BAD.test(text(pm)), text($('#main')).slice(0, 160));
   check('공공·경영 표의 첫 줄이 우리 재단이고 원문(클린아이·ALIO) 링크가 있음', pm && /우리 재단\s*부천시여성청소년재단/.test(text($('#pol-brief table.pol-tbl tbody tr'))) && !!$('#pol-brief a[href*="cleaneye.go.kr"]') && !!$('#pol-brief a[href*="alio.go.kr"]'), text($('#pol-brief table.pol-tbl tbody tr')));
   click($('#pol-brief [data-act="polPmScope"][data-v="top"]')); await wait(400);
   check('정원 큰 50곳으로 바꾸면 정원 큰 순으로 정렬되어 보이고 화면은 그대로임', selMode() === 'brief' && (() => { const t0 = $$('#pol-brief table.pol-tbl')[0]; if (!t0) return false; const v = [...t0.querySelectorAll('tbody tr td:last-child')].map(x => Number(text(x).replace(/,/g, ''))); return v.length >= 3 && v.every((x, i) => i === 0 || v[i - 1] >= x); })(), text($('#pol-brief table.pol-tbl')));
   click($('#pol-brief [data-act="polPmScope"][data-v="peer"]')); await wait(200);
+  await goMode('report'); check('공공·경영 보고서 초안 첫 절이 경영 비교(공시)이고 우리 재단 정원 문장이 들어 있음', /□ 경영 비교\(공시\)\s*\n\s*○ 정원은/.test(($('#polDraft') || {}).textContent || ''), (($('#polDraft') || {}).textContent || '').slice(0, 200));
+  check('공공·경영 초안에는 부천시 인구·지원 서비스 문장이 들어가지 않음', !/부천시 .*인구는|지원 서비스가/.test(($('#polDraft') || {}).textContent || ''), (($('#polDraft') || {}).textContent || '').slice(0, 300));
   click($('.pol-role [data-act="polRole"][data-v="field"]')); await wait(300);
   await nav('home');
 

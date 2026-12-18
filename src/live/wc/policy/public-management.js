@@ -42,6 +42,12 @@
     const t = R.policyPmTrim(fin.rows, mem.rows);
     return {ok: true, fin: t.fin, mem: t.mem, nFin: t.nFin, nMem: t.nMem, finYear: fin.year, memYear: mem.year, capped: !!(fin.capped || mem.capped)};
   }
+  // 경영 비교 해석 문장(화면과 보고서 초안이 같은 문장을 쓴다). 자료를 받기 전이면 빈 목록.
+  function polPmNarrOf(c) {
+    const cache = c.p.cache['public-management'];
+    return cache ? R.policyPmNarr(R.policyPmView(cache.fin, cache.mem, 'peer', R.POLICY_PM_SELF), {memYear: cache.memYear, nFin: cache.nFin}) : [];
+  }
+  const polPmLines = c => polPmNarrOf(c).map(x => x.text);
   HOME_ACTS.polPmScope = (el, v) => { const p = policyState(); p.pmScope = v === 'top' ? 'top' : 'peer'; renderMain(); };
   function polPublicManagementView(c) {
     const p = c.p, cache = p.cache['public-management'], err = p.err['public-management'], key = polKeys().dataGo, self = R.POLICY_PM_SELF;
@@ -65,7 +71,8 @@
     const memTbl = v.memRows.length ? `<div class="pol-tbl-w"><table class="pol-tbl"><caption class="pol-sr">인원현황(정원)</caption><thead><tr><th scope="col">기관</th><th scope="col">일반정규직 정원</th><th scope="col">무기계약직 정원</th><th scope="col">합계</th></tr></thead><tbody>${v.memRows.map(r => row(th(r.name) + `<td>${n(r.regular)}</td><td>${n(r.fixed)}</td><td><b>${n(r.total)}</b></td>`, isMe(r.name))).join('')}</tbody></table></div>` : '<p class="muted pol-note">이 범위에 해당하는 기관의 인원현황이 없습니다.</p>';
     const finTbl = v.finRows.length ? `<div class="pol-tbl-w"><table class="pol-tbl"><caption class="pol-sr">재무관리목표</caption><thead><tr><th scope="col">기관</th><th scope="col">목표 연도</th><th scope="col">자산</th><th scope="col">부채</th><th scope="col">자본</th><th scope="col">부채비율</th><th scope="col">매출</th><th scope="col">영업손익</th><th scope="col">당기순손익</th></tr></thead><tbody>${v.finRows.map(r => row(th(r.name) + `<td>${esc(r.goalYear || '–')}</td><td>${n(r.assets)}</td><td>${n(r.debt)}</td><td>${n(r.capital)}</td><td>${r.ratio === null ? '–' : esc(r.ratio)}</td><td>${n(r.sales)}</td><td>${n(r.opProfit)}</td><td>${n(r.netIncome)}</td>`, isMe(r.name))).join('')}</tbody></table></div>` : '<p class="muted pol-note">이 범위에 해당하는 기관의 재무관리목표가 없습니다.</p>';
     const capNote = cache.capped ? '<p class="muted pol-note">받을 수 있는 쪽 수의 한도에 걸려 일부 기관이 빠졌을 수 있습니다.</p>' : '';
-    return `<div class="pol-stats">${cards}</div><div class="seg" role="group" aria-label="비교 범위">${chip('peer', '우리 재단 + 여성·청소년 기관')}${chip('top', '정원 큰 50곳')}</div>
+    const read = polPmNarrOf(c), readCard = read.length ? `<div class="card2"><div class="ct"><span>이렇게 읽습니다</span><span class="muted">공시 숫자로 만든 설명 · 기준을 문장에 적었습니다 · 보고서 초안에 들어갑니다</span></div><ul class="pol-narr">${read.map(x => `<li class="${esc(x.tone)}"><span class="pol-nd" aria-hidden="true"></span><span class="pol-nt">${esc(x.text)}</span></li>`).join('')}</ul></div>` : '';
+    return `${readCard}<div class="pol-stats">${cards}</div><div class="seg" role="group" aria-label="비교 범위">${chip('peer', '우리 재단 + 여성·청소년 기관')}${chip('top', '정원 큰 50곳')}</div>
       <section class="card2 pol-wide"><div class="ct"><span>인원현황(정원)</span><span class="muted">${esc(cache.memYear)}년 · 전국 ${n(cache.nMem)}개 기관 중</span></div>${memTbl}</section>
       <section class="card2 pol-wide"><div class="ct"><span>재무관리목표</span><span class="muted">${esc(cache.finYear)}년 · 전국 ${n(cache.nFin)}개 기관 중</span></div>${finTbl}<p class="muted pol-note">금액 단위와 목표 연도의 뜻은 공시 원자료(클린아이)를 확인해 주세요. 한 기관에 목표 연도가 여럿이면 회계연도와 같은 줄을, 없으면 가장 이른 줄을 보입니다.</p></section>
       ${capNote}<p class="muted pol-note">지방출자·출연기관 경영공시(행정안전부·한국지역정보개발원). 비교 기관은 기관 이름에 '여성' 또는 '청소년'이 든 곳이며 사업 성격이 같다는 뜻은 아닙니다. 인원현황은 정원이며 실제 현원과 다를 수 있습니다.</p>${links}`;

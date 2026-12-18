@@ -5,11 +5,11 @@
 // 확인하지 못한 값은 0이 아니라 '받지 못함'으로 보인다. 받은 글자는 신뢰하지 않고 esc() 한다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const policyHomeTopic = () => polTopicNow();
+  const policyHomeTopic = () => polTopicBase();
   const hmpMon = ym => `${+String(ym).slice(4, 6)}월`;
   const hmpDay = d => `${String(d).slice(4, 6)}.${String(d).slice(6, 8)}`;
   function policyHomeHtml() {
-    const p = policyState(), keys = polKeys(), topic = polTopicNow(), cache = p.cache['bill:' + polCk(topic)], err = p.err['bill:' + polCk(topic)], t8 = polYmd8(), demo = !!window.BWYFGW_DEMO;
+    const p = policyState(), keys = polKeys(), topic = polTopicBase(), cache = p.cache['bill:' + polCk(topic)], err = p.err['bill:' + polCk(topic)], t8 = polYmd8(), demo = !!window.BWYFGW_DEMO;
     const pop = polPopOk(p.cache.pop), age = polAge(topic), ch = polPopChangeFor(topic);
     const sum = R.policyHomeSummary(cache, t8, ch);
     const chips = polCompareTopics(p).map(t => `<button class="chip ${p.topic === t.id ? 'on' : ''}" aria-pressed="${p.topic === t.id}" data-act="hmPolTopic" data-v="${esc(t.id)}">${esc(t.label)}</button>`).join('');
@@ -72,7 +72,7 @@
   // 홈이 그려진 뒤 부른다: 다른 PC에서 넣은 키를 먼저 따라잡고, 이 주제의 자료가 없거나 오래됐을 때만 받는다(같은 조건에서는 한 번만).
   async function policyHomeKick() {
     try { if (typeof policySyncPull === 'function') await policySyncPull(); } catch { /* 동기화 실패는 받기를 막지 않는다 */ }
-    const p = policyState(), keys = polKeys(), topic = polTopicNow(), c = p.cache['bill:' + polCk(topic)];
+    const p = policyState(), keys = polKeys(), topic = polTopicBase(), c = p.cache['bill:' + polCk(topic)];
     if (p.busy || (!window.BWYFGW_DEMO && p.tried.has(polTrySig()))) return;
     const stale = !c || (keys.dataGo && (!polPopOk(p.cache.pop) || !p.cache.govall || !p.cache['benefit:' + polCk(topic)])) || (keys.assembly && !p.cache['notice:' + polCk(topic)]) || Date.now() - (c.at || 0) > POL_TTL;
     if (window.BWYFGW_DEMO ? !c : stale) policyLoad(false);

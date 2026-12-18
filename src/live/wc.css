@@ -3049,7 +3049,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc main:has(>.ap-head)>*{animation:none}
 
 /* v1.133 정책 동향: 핵심 카드, 지역·인구(지역 고르기·연령대 막대·행정동 표·시·군 비교), 모드 막대 고정 */
-.wc .pol-modebar{position:sticky;top:-30px;z-index:5;margin:0 0 14px;padding:8px 0;background:var(--bg,var(--card));border-bottom:1px solid var(--line)}
+.wc .pol-modebar{position:sticky;top:-30px;z-index:5;margin:0 0 14px;padding:8px 12px;background:var(--bg,var(--card));border-bottom:1px solid var(--line)}
 .wc .pol-lead2{margin:0 0 14px;padding:14px 18px;border-radius:var(--r);background:var(--accent-soft)}
 .wc .pol-lead2-h{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;margin:0 0 8px}
 .wc .pol-lead2-t{font-size:13px;font-weight:700;color:var(--accent-text,var(--accent))}.wc .pol-lead2-h .muted{font-size:12px}
@@ -3608,7 +3608,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .ov-cards .rp-flow{grid-template-columns:9.5em 1fr 3.8em}
 .wc .ov-cards div.rp-flow{padding:0 10px;min-height:30px;font-size:13px;color:var(--muted)}
 .wc .ov-cards .rp-flow.ov-dl{grid-template-columns:auto minmax(0,1fr) auto}
-.wc .pol-role{margin-right:auto}
+.wc .pol-role{margin-right:auto;display:flex;align-items:center;gap:8px}
 .wc .pol-catbar{display:flex;flex-wrap:wrap;margin-bottom:10px}
 .wc .pol-subbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .wc .pol-subbar .chip b{margin-left:3px;font-weight:700}

@@ -40,6 +40,8 @@ export const POLICY_TOPIC_GROUPS = [
   ['대상', ['youth', 'young', 'child', 'women', 'family', 'disab', 'senior']],
   ['분야', ['edu', 'job', 'care', 'health', 'safety', 'culture', 'rights', 'housing', 'local', 'ai', 'climate']],
 ];
+// '공공·경영' 관점이 보는 주제(주제 고르기에는 나오지 않는다). 낱말은 2026-12-18 실제 검색으로 확인: 법령 '출자·출연'→지방자치단체 출자·출연 기관의 운영에 관한 법률, 자치법규 '부천시 출연'→우리 재단 설립·운영 조례 포함 7건.
+export const POLICY_TOPIC_MGMT = {id: 'mgmt', label: '출자·출연 기관 운영', words: ['출자·출연', '출연'], nq: ['출자출연기관 운영', '출연기관 경영평가']};
 export const policyTopicAll = () => POLICY_TOPICS.concat(POLICY_TOPICS_MORE);
 // nq: 홈 관련 뉴스 검색어(법률안 이름 낱말(words)은 기사 검색에는 너무 넓다: '체육'→스포츠 기사, '주택'·'권리'·'지역'은 무관한 기사). 없으면 news, 그것도 없으면 words.
 // 비교표·막대에 올릴 주제: 기본 여섯 + 지금 고른 주제(기본이 아니면) + 이미 받아 둔 넓힌 주제 + 직접 입력. has(주제)는 받아 둔 자료가 있는지.
@@ -62,6 +64,7 @@ export function policyCustomTopic(text) {
 }
 export function policyTopic(id, custom) {
   if (id === 'custom') return custom && custom.words && custom.words.length ? custom : null;
+  if (id === 'mgmt') return POLICY_TOPIC_MGMT;
   return policyTopicAll().find(t => t.id === id) || null;
 }
 
@@ -834,11 +837,15 @@ export function policyBasketText(list, at) {
 //  반환 {text, secs:[{id,title,lines:[{text,n}]}], refs:[근거], noMemo(메모 없는 근거 수), noInsight(시사점이 비었는지), n(근거 수)}
 export function policyBriefDraft(o) {
   const label = String((o && o.label) || ''), at = o && o.at ? String(o.at) : '', basket = policyBasketClean(o && o.basket), narr = (o && o.narr) || [], insight = String((o && o.insight) || '').replace(/\r/g, '').split('\n').map(x => x.trim()).filter(Boolean);
-  const NG = {law: 'trend', support: 'support', local: 'stat'}, secs = POLICY_BASKET_SECTIONS.map(([id, title]) => ({id, title, lines: []})), by = Object.fromEntries(secs.map(x => [x.id, x]));
+  const role = o && o.role ? policyRole(o.role) : null, mg = (o && Array.isArray(o.mgmt) ? o.mgmt : []).map(x => String(x || '').trim()).filter(Boolean);
+  const NG = {law: 'trend', support: 'support', local: 'stat'}, secs = POLICY_BASKET_SECTIONS.map(([id, title]) => ({id, title, lines: []}));
+  if (mg.length) secs.unshift({id: 'mgmt', title: '경영 비교(공시)', lines: mg.map(text => ({text, n: 0}))});
+  if (role) secs.sort((a, b) => (role.order.indexOf(a.id) + 1 || 99) - (role.order.indexOf(b.id) + 1 || 99)); // 관점마다 앞세우는 절이 다르다(안정 정렬)
+  const by = Object.fromEntries(secs.map(x => [x.id, x]));
   for (const n of narr) { const sec = by[NG[n.g]]; if (sec && n.text) sec.lines.push({text: String(n.text), n: 0}); }
   const refs = [];
   for (const sec of secs) for (const x of basket) if (x.g === sec.id) { refs.push(x); sec.lines.push({text: x.m || x.t, n: refs.length}); }
-  const out = [`[정책 동향 · ${label}]${at ? ` ${at} 조회 기준` : ''}`];
+  const out = [`[정책 동향 · ${label}${role ? ' · ' + role.name + ' 관점' : ''}]${at ? ` ${at} 조회 기준` : ''}`];
   for (const sec of secs) if (sec.lines.length) { out.push(`□ ${sec.title}`); for (const l of sec.lines) out.push(`  ○ ${l.text}${l.n ? ` [${l.n}]` : ''}`); }
   out.push('□ 시사점·제안');
   if (insight.length) for (const l of insight) out.push(`  ○ ${l}`); else out.push('  ○ (직접 작성)');
@@ -1224,6 +1231,7 @@ const POL_SURVEY_TOPICS = ['youth', 'young', 'child']; // 청소년정책연구�
 /** 그 주제에서 보이는 자료 종류 탭 id(차례는 화면 묶음 순서를 따로 정한다). 모르는 주제(직접 입력 포함)는 공통 + 현장. */
 export function policyTabsFor(topicId) {
   const t = String(topicId || '');
+  if (t === 'mgmt') return ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'gov']; // 청원·보고서·지원 서비스·현장은 이 주제와 무관
   const ids = POL_TAB_BASE.slice();
   if (t === 'youth') ids.push('facility', 'cert'); else ids.push('field');
   if (POL_SURVEY_TOPICS.includes(t)) ids.push('survey');
@@ -1459,5 +1467,49 @@ export function policyPmView(fin, mem, scope = 'peer', self = POLICY_PM_SELF) {
   const finRows = fins.filter(r => inScope(r.name)).sort(order), memRows = mems.filter(r => inScope(r.name)).map(r => ({...r, total: pmHead(r)})).sort(scope === 'top' ? (a, b) => b.total - a.total : order);
   const peers = n => !isSelf(n) && policyPmPeer(n), selfMem = mems.find(r => isSelf(r.name)), selfFin = fins.find(r => isSelf(r.name));
   const peerHead = mems.filter(r => peers(r.name)).map(pmHead), peerRatio = fins.filter(r => peers(r.name)).map(r => r.ratio).filter(Number.isFinite); // 표본이 적으면 중앙값이 뜻이 없어(부채비율은 자본잠식이면 음수) 3곳부터 낸다
-  return {finRows, memRows, selfName: self, selfMem: selfMem ? {...selfMem, total: pmHead(selfMem)} : null, selfFin: selfFin || null, peerN: new Set(mems.filter(r => peers(r.name)).map(r => r.name)).size, peerHeadMedian: pmMedian(peerHead), peerRatioN: peerRatio.length, peerRatioMedian: peerRatio.length >= 3 ? pmMedian(peerRatio) : null};
+  const peerMems = mems.filter(r => peers(r.name)), selfHead = selfMem ? pmHead(selfMem) : null, shares = peerMems.filter(r => pmHead(r) > 0).map(r => (r.fixed || 0) / pmHead(r));
+  return {rank: selfHead === null ? null : 1 + peerMems.filter(r => pmHead(r) > selfHead).length, rankOf: peerMems.length + (selfMem ? 1 : 0), selfShare: selfHead > 0 ? (selfMem.fixed || 0) / selfHead : null, peerShareN: shares.length, peerShareMedian: shares.length >= 3 ? pmMedian(shares) : null, finRows, memRows, selfName: self, selfMem: selfMem ? {...selfMem, total: pmHead(selfMem)} : null, selfFin: selfFin || null, peerN: new Set(mems.filter(r => peers(r.name)).map(r => r.name)).size, peerHeadMedian: pmMedian(peerHead), peerRatioN: peerRatio.length, peerRatioMedian: peerRatio.length >= 3 ? pmMedian(peerRatio) : null};
+}
+// ---------- v1.196 관점별 보기 ----------
+// 관점(시설·현장 / 정책·기획 / 공공·경영)마다 '보기' 탭의 이름·구성, 자료 찾기의 처음 자리·묶음 차례, 보고서 초안의 절 차례가 다르다.
+// modes: [보기 id, 탭 이름, 한 줄 설명]. 보기 id 는 저장값(brief·local·library·report)을 그대로 쓴다. 공공·경영에는 지역·시설 보기가 없다.
+// narr: 이 관점의 해석 문장·초안에 남길 문장 id(없으면 모두). 공공·경영에는 부천시 인구·지원 서비스·시설 문장이 맞지 않아 입법·정부 발표만 남긴다.
+// tab: 이 관점으로 바꿀 때 자료 찾기가 처음 여는 종류. cats: 자료 묶음 차례. local: 지역 보기의 처음 칸. order: 보고서 초안에서 앞세우는 절.
+export const POLICY_ROLES = [
+  {id: 'field', name: '시설·현장', modes: [['brief', '오늘 챙길 것', '마감이 가까운 입법예고와 새 자료, 부천시 지원 현황을 한눈에 봅니다'], ['local', '시설·지원', '부천시 시설·인증 프로그램·지원 서비스·자치법규'], ['library', '지원 자료', '지원 서비스·청년정책·시설·인증을 먼저 보여 줍니다'], ['report', '현장 보고', '현장 사례와 지원 연계를 앞세운 보고서 초안을 만듭니다']], tab: 'benefit', cats: ['support', 'law', 'gov', 'stat'], local: 'found', order: ['field', 'support', 'stat', 'trend', 'law']},
+  {id: 'plan', name: '정책·기획', modes: [['brief', '정책 흐름', '법률안 추이·처리 현황·입법예고 마감과 주제 비교를 봅니다'], ['local', '지역·인구', '부천시와 경기도 시·군의 연령별 인구 변화'], ['library', '법령·입법', '입법예고·법률안·법령·자치법규를 먼저 보여 줍니다'], ['report', '기획 보고', '법적 근거와 입법 동향을 앞세운 보고서 초안을 만듭니다']], tab: 'notice', cats: ['law', 'gov', 'stat', 'support'], local: 'pop', order: ['law', 'trend', 'stat', 'support', 'field']},
+  {id: 'public-management', name: '공공·경영', modes: [['brief', '경영 비교', '우리 재단과 지방 출자·출연기관의 정원·재무 공시를 견줍니다'], ['library', '규정·근거', '출자·출연 기관 운영에 쓰는 법령·조례·행정규칙·해석'], ['report', '경영 보고', '경영 비교 요약과 근거를 묶은 보고서 초안을 만듭니다']], tab: 'law', cats: ['law', 'gov'], local: '', order: ['mgmt', 'law', 'trend', 'stat', 'support', 'field'], narr: ['bill', 'status', 'notice', 'petition', 'gov']},
+];
+export const policyRole = id => POLICY_ROLES.find(r => r.id === id) || POLICY_ROLES[0];
+export const policyRoleOk = id => POLICY_ROLES.some(r => r.id === id);
+export const policyRoleNorm = id => (policyRoleOk(id) ? id : POLICY_ROLES[0].id);
+/** 그 관점에 있는 보기만 허용한다. 없는 보기(공공·경영의 지역·시설 등)는 '오늘의 동향'으로. */
+export const policyModeFit = (role, mode) => (policyRole(role).modes.some(m => m[0] === mode) ? mode : 'brief');
+export const policyModeLabel = (role, mode) => (policyRole(role).modes.find(m => m[0] === mode) || [0, ''])[1];
+export const policyModeHint = (role, mode) => (policyRole(role).modes.find(m => m[0] === mode) || [0, '', ''])[2];
+// 자료 찾기의 묶음(화면 이름, 들어 있는 종류). 관점이 차례를 정한다('전체 최신'은 늘 맨 앞).
+export const POLICY_LIB_CATS = [['all', '전체 최신', ['all']], ['support', '지원·청년·현장', ['benefit', 'ythp', 'facility', 'cert', 'field']], ['law', '법령·입법예고·조례', ['notice', 'ordin', 'bill', 'law', 'rule', 'expc']], ['gov', '정부·연구', ['gov', 'report', 'petition']], ['stat', '통계·조사', ['stat', 'survey', 'kyci']]];
+/** tabIds: 그 주제에서 보이는 종류. 관점의 차례로 늘어놓고, 비는 묶음은 뺀다. */
+export function policyLibCats(role, tabIds) {
+  const has = new Set(tabIds || []), order = ['all', ...policyRole(role).cats];
+  const rank = id => (order.includes(id) ? order.indexOf(id) : order.length);
+  return POLICY_LIB_CATS.map(([id, name, ids]) => [id, name, ids.filter(x => has.has(x))]).filter(([, , ids]) => ids.length).sort((a, b) => rank(a[0]) - rank(b[0]));
+}
+/** 관점을 바꿀 때 자료 찾기가 처음 여는 종류(그 주제에 없으면 '전체 최신'). */
+export const policyRoleTab = (role, topicId) => policyTabFit(topicId, policyRole(role).tab);
+const pmFmtN = x => String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/** 경영 비교 해석 문장. v = policyPmView 결과, o = {memYear, nFin}. 기준을 문장에 적는다. */
+export function policyPmNarr(v, o = {}) {
+  const out = [], yr = o.memYear ? o.memYear + '년 ' : '';
+  if (!v || !v.selfMem) return [{id: 'pm-self', g: 'mgmt', tone: 'warn', text: `${yr}인원현황에서 '${(v && v.selfName) || POLICY_PM_SELF}'를 찾지 못했습니다.`}];
+  const t = v.selfMem.total;
+  if (v.peerHeadMedian !== null && v.peerHeadMedian > 0) out.push({id: 'pm-head', g: 'mgmt', tone: '', text: `정원은 ${pmFmtN(t)}명으로 이름에 여성·청소년이 든 ${pmFmtN(v.rankOf)}개 기관(우리 재단 포함) 가운데 ${v.rank}위이고, 비교 기관 중앙값 ${pmFmtN(v.peerHeadMedian)}명의 ${(t / v.peerHeadMedian).toFixed(1)}배입니다(${yr}인원현황 기준).`});
+  else out.push({id: 'pm-head', g: 'mgmt', tone: '', text: `정원은 ${pmFmtN(t)}명입니다(${yr}인원현황 기준, 비교할 기관이 없습니다).`});
+  if (v.selfShare !== null && v.peerShareMedian !== null) {
+    const a = Math.round(v.selfShare * 100), b = Math.round(v.peerShareMedian * 100), d = a - b;
+    out.push({id: 'pm-fixed', g: 'mgmt', tone: '', text: `무기계약직 비중은 ${a}%로 비교 기관 중앙값 ${b}%보다 ${Math.abs(d) < 3 ? '비슷합니다' : d > 0 ? '높습니다' : '낮습니다'}(정원 기준, 비교 기관 ${pmFmtN(v.peerShareN)}곳).`});
+  }
+  if (!v.selfFin) out.push({id: 'pm-fin', g: 'mgmt', tone: '', text: `재무관리목표는 전국 ${pmFmtN(o.nFin || 0)}개 기관만 공시해 우리 재단은 대상이 아니므로 부채비율은 견줄 수 없습니다.`});
+  else if (v.selfFin.ratio !== null) out.push({id: 'pm-fin', g: 'mgmt', tone: '', text: `재무관리목표의 부채비율은 ${v.selfFin.ratio}입니다(목표 연도 ${v.selfFin.goalYear || '–'}).`});
+  return out;
 }
