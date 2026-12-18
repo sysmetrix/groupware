@@ -382,7 +382,7 @@
       return bad || {ok: true, capped: parts.some(x => x.capped), rows: R.policyMerge(parts.map(x => x.rows))};
     }, kind === 'notice' ? 3600_000 : POL_TTL));
     if (keys.dataGo) jobs.push(polJob('benefit:' + polCk(topic), polSigBenefit(topic), force, () => polBenefitFeed(topic, keys.dataGo), POL_TTL));
-    if (keys.dataGo && p.role === 'public-management' && typeof polPublicManagementLoad === 'function') jobs.push(polJob('public-management', 'pm1', force, () => polPublicManagementLoad(keys.dataGo), POL_TTL));
+    if (keys.dataGo && p.role === 'public-management' && typeof polPublicManagementLoad === 'function') jobs.push(polJob('public-management', 'pm2', force, () => polPublicManagementLoad(keys.dataGo), POL_TTL));
     if (keys.youth) jobs.push(polJob('ythall', 'y1|' + polYmd8(), force, () => polYouthAll(keys.youth), POL_TTL));
     // v1.144 대상별 탭: 청소년 시설·인증은 청소년 주제에서만 받는다(다른 주제는 약 30쪽 호출을 아낀다). 다른 주제는 그 주제의 현장 공공데이터만 받는다.
     if (keys.dataGo && topic.id === 'youth' && typeof polCertLoad === 'function') jobs.push(polJob('cert', polSigCert, force, () => polCertLoad(keys.dataGo), 6 * 3600_000));

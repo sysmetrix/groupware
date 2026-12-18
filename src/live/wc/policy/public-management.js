@@ -1,43 +1,71 @@
-// 지방출자·출연기관 재무관리목표·인원현황 (행정안전부 한국지역정보개발원).
+// GW 비서 · 정책 동향 '공공·경영' 관점: 지방출자·출연기관 재무관리목표·인원현황 (행정안전부 한국지역정보개발원, 공공데이터포털 15162416·15156857)
+// 기관 단위 공시 자료만 쓴다(개인별 인사 자료 없음). 읽는 곳은 공공데이터포털 한 곳이며 공공데이터 인증키를 그대로 쓴다. 두 API 모두 [활용신청]이 따로 필요하다.
+// 항목 이름·응답 모양은 포털 Swagger 명세를 따른다. 읽기·집계는 R.policyPm*(policy-model.mjs, 시험 있음)에 있고 여기서는 받기와 그리기만 한다.
+// 받지 못한 자료는 0이 아니라 이유와 함께 '조회 못 함'으로 보인다. 받은 글자는 esc() 한다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
-  const POL_PM = [['재무관리목표', 'https://apis.data.go.kr/B551982/openApiIptFincMngGoal', 'https://www.data.go.kr/data/15162416/openapi.do'], ['인원현황', 'https://apis.data.go.kr/B551982/openApiIptMemberStatus', 'https://www.data.go.kr/data/15156857/openapi.do']];
-  const polPmParse = text => {
-    const xml = new DOMParser().parseFromString(String(text || ''), 'application/xml');
-    if (xml.querySelector('parsererror')) return {ok: false, msg: '자료 형식을 읽지 못했습니다.'};
-    const code = xml.querySelector('resultCode')?.textContent?.trim();
-    if (code && code !== '00' && code !== '0' && code !== '0000') return {ok: false, msg: xml.querySelector('resultMsg')?.textContent?.trim() || `자료 응답 오류(${code})`};
-    const body = xml.querySelector('body');
-    if (!body) return {ok: false, msg: xml.querySelector('resultMsg')?.textContent?.trim() || '자료 응답에 본문이 없습니다.'};
-    const entries = [...body.querySelectorAll('item')];
-    const rows = (entries.length ? entries : [...body.children].filter(x => x.children.length)).map(row => Object.fromEntries([...row.children].map(x => [x.tagName.toUpperCase(), x.textContent.trim()])));
-    const total = Number(xml.querySelector('totalCount')?.textContent || rows.length);
-    return {ok: true, total, rows: rows.map(r => ({name: r.ENT_NAME || r.ENT_NM || r.INST_NM || r.기관명 || '', year: r.AC_YEAR || r.ac_year || '', fields: r}))};
-  };
-  async function polPublicManagementLoad(key) {
-    const year = String(new Date().getFullYear() - 1), results = await Promise.all(POL_PM.map(async ([name, api]) => {
-      const rows = []; let total = 0;
-      for (let pageNo = 1; pageNo <= 10 && (pageNo === 1 || rows.length < total); pageNo++) {
-        const url = api + '?' + polQs({serviceKey: key, pageNo, numOfRows: 300, type: 'xml', ac_year: year});
-        const res = await polFetch(url, 'text', 25000);
-        if (res.error) return {ok: false, msg: res.error};
-        const page = polPmParse(res.body);
-        if (!page.ok) return page;
-        total = page.total; rows.push(...page.rows);
-        if (!page.rows.length) break;
-      }
-      return {ok: true, total, rows};
-    }));
-    const failed = results.findIndex(x => !x.ok);
-    if (failed >= 0) return {ok: false, msg: `${POL_PM[failed][0]}: ${results[failed].msg} (공공데이터포털에서 해당 API 활용신청 여부를 확인해 주세요)`};
-    return {ok: true, year, items: results.map((r, i) => ({name: POL_PM[i][0], total: r.total, rows: r.rows})), at: Date.now()};
+
+  const POL_PM = [
+    ['재무관리목표', 'https://apis.data.go.kr/B551982/openApiIptFincMngGoal/openXmlIptFincMngGoal'],
+    ['인원현황', 'https://apis.data.go.kr/B551982/openApiIptMemberStatus/openXmlIptMemberStatus'],
+  ];
+  const POL_PM_PER = 1000, POL_PM_PAGES = 30;
+  // 한 API 의 한 회계연도를 모두 받는다. 쪽 수는 응답의 totalCount 로 정하고, 한도에 걸리면 capped 로 알린다.
+  async function polPmYear(url, key, year) {
+    const rows = []; let total = 0;
+    for (let pageNo = 1; pageNo <= POL_PM_PAGES; pageNo++) {
+      const res = await polFetch(url + '?' + polQs({serviceKey: key, pageNo, numOfRows: POL_PM_PER, type: 'xml', ac_year: year}), 'text', 25000);
+      if (res.error) return {ok: false, msg: res.error};
+      const pg = R.policyPmParse(res.body);
+      if (!pg.ok) return pg;
+      total = pg.total; rows.push(...pg.rows);
+      if (!pg.rows.length || rows.length >= total) break;
+    }
+    return {ok: true, rows, capped: rows.length < total};
   }
+  // 지난해 자료가 아직 공시되지 않았으면 그 전 해로 한 번 물러선다.
+  async function polPmApi(url, key) {
+    const y0 = new Date().getFullYear() - 1;
+    let last = null;
+    for (const year of [y0, y0 - 1]) {
+      const r = await polPmYear(url, key, String(year));
+      if (!r.ok) return r;
+      last = {...r, year: String(year)};
+      if (r.rows.length) return last;
+    }
+    return last;
+  }
+  async function polPublicManagementLoad(key) {
+    const [fin, mem] = await Promise.all(POL_PM.map(([, url]) => polPmApi(url, key)));
+    const bad = [['재무관리목표', fin], ['인원현황', mem]].filter(([, r]) => !r.ok);
+    if (bad.length) return {ok: false, msg: bad.map(([n, r]) => `${n}: ${r.msg}`).join(' / ')};
+    const t = R.policyPmTrim(fin.rows, mem.rows);
+    return {ok: true, fin: t.fin, mem: t.mem, nFin: t.nFin, nMem: t.nMem, finYear: fin.year, memYear: mem.year, capped: !!(fin.capped || mem.capped)};
+  }
+  HOME_ACTS.polPmScope = (el, v) => { const p = policyState(); p.pmScope = v === 'top' ? 'top' : 'peer'; renderMain(); };
   function polPublicManagementView(c) {
-    const cache = c.p.cache['public-management'], err = c.p.err['public-management'], key = polKeys().dataGo;
-    const links = `<p class="muted pol-note">원자료: <a href="https://www.cleaneye.go.kr/user/iptItemGongsi.do" target="_blank" rel="noopener noreferrer">클린아이 지방출자·출연기관 공시</a> · <a href="https://www.alio.go.kr/guide/managementDisclosure.do" target="_blank" rel="noopener noreferrer">ALIO 공시항목 안내</a></p><p class="muted pol-note">재무관리목표는 당해연도 기준 자료이며 재무제표 확정 결산값과 다를 수 있습니다. 인원현황은 정원 지표로 실제 현원과 구분됩니다.</p>`;
-    if (!key) return `<div class="empty pol-empty"><b>공공데이터포털 연결이 필요합니다</b>인증키를 연결하면 지방 출자·출연기관의 재무관리목표와 인원현황을 조회합니다.<div class="acts u-jc-center"><button class="btn sm primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button></div>${links}</div>`;
-    if (err) return `<div class="empty pol-empty"><b>조회하지 못했습니다</b>${esc(err)}<div class="acts u-jc-center"><button class="btn sm" data-act="polRefresh">다시 조회</button></div>${links}</div>`;
-    if (!cache && c.p.busy) return `<p class="muted pol-note" role="status">지방 출자·출연기관 자료를 조회하고 있습니다. 페이지 이동을 제한해 호출 수를 줄였습니다.</p>${links}`;
-    if (!cache) return `<p class="muted pol-note" role="status">${c.p.busy ? '지방 출자·출연기관 자료를 조회하고 있습니다.' : '자료가 아직 없습니다. 새로 받기를 눌러 주세요.'}</p>${links}`;
-    const cards = cache.items.map(item => `<section class="card2 pol-wide"><div class="ct"><span>${esc(item.name)}</span><span class="muted">${esc(cache.year)}년 · ${polNum(item.total)}건</span></div>${item.rows.length ? `<div class="pol-tbl-w"><table class="pol-tbl"><thead><tr>${Object.keys(item.rows[0].fields).filter(k => !/^기관명$|^AC_YEAR$|^ac_year$/.test(k)).map(k => `<th scope="col">${esc(k)}</th>`).join('')}</tr></thead><tbody>${item.rows.slice(0, 100).map(row => `<tr>${Object.entries(row.fields).filter(([k]) => !/^기관명$|^AC_YEAR$|^ac_year$/.test(k)).map(([, v]) => `<td>${esc(v || '–')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${item.total > 100 ? `<p class="muted pol-note">화면에는 첫 100건만 표시합니다.</p>` : ''}` : '<p class="muted pol-note">해당 연도에 공개된 행이 없습니다.</p>'}</section>`).join('');
-    return `<p class="muted pol-note">행정안전부 한국지역정보개발원 공개자료 · ${esc(cache.year)}년 기준 · 기관명·재무관리 목표와 인력 정원을 확인합니다.</p>${cards}${links}`;
+    const p = c.p, cache = p.cache['public-management'], err = p.err['public-management'], key = polKeys().dataGo, self = R.POLICY_PM_SELF;
+    const apply = `<div class="acts u-jc-center"><a class="btn sm" href="https://www.data.go.kr/data/15162416/openapi.do" target="_blank" rel="noopener noreferrer">재무관리목표 활용신청${ic('ext')}</a><a class="btn sm" href="https://www.data.go.kr/data/15156857/openapi.do" target="_blank" rel="noopener noreferrer">인원현황 활용신청${ic('ext')}</a></div>`;
+    const links = `<p class="muted pol-note">원자료: <a href="https://www.cleaneye.go.kr/user/iptItemGongsi.do" target="_blank" rel="noopener noreferrer">클린아이 지방출자·출연기관 공시</a> · <a href="https://www.alio.go.kr/guide/managementDisclosure.do" target="_blank" rel="noopener noreferrer">ALIO 공시항목 안내</a> (중앙 공공기관)</p>`;
+    if (!key && !c.demo) return `<div class="empty pol-empty"><b>공공데이터포털 연결이 필요합니다</b>인증키를 연결하면 지방 출자·출연기관의 재무관리목표와 인원현황을 우리 재단과 견주어 볼 수 있습니다.<div class="acts u-jc-center"><button class="btn sm primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button></div>${links}</div>`;
+    if (err) return `<div class="empty pol-empty"><b>조회하지 못했습니다</b>${esc(err)}<div class="acts u-jc-center"><button class="btn sm" data-act="polRefresh">다시 조회</button></div>${apply}${links}</div>`;
+    if (!cache && !c.demo && !p.busy && !p.pmTried) { p.pmTried = true; setTimeout(() => policyLoad(false), 0); }
+    if (!cache) return `<p class="muted pol-note" role="status">지방 출자·출연기관 자료를 조회하고 있습니다.</p>${links}`;
+    const scope = p.pmScope === 'top' ? 'top' : 'peer', v = R.policyPmView(cache.fin, cache.mem, scope, self), n = x => (Number.isFinite(x) ? polNum(x) : '–');
+    const sm = v.selfMem, sf = v.selfFin;
+    const cards = [
+      sm ? polStat('우리 재단 정원', n(sm.total) + '명', `일반정규직 ${n(sm.regular)} · 무기계약직 ${n(sm.fixed)} · ${cache.memYear}년`) : polStat('우리 재단 정원', '–', `${cache.memYear}년 자료에 '${self}'가 없습니다(기관명 표기 차이일 수 있습니다)`, 'err'),
+      polStat('비교 기관 정원(중앙값)', v.peerHeadMedian === null ? '–' : n(Math.round(v.peerHeadMedian)) + '명', `이름에 여성·청소년이 든 ${n(v.peerN)}곳`),
+      sf && sf.ratio !== null ? polStat('우리 재단 부채비율', String(sf.ratio), `재무관리목표 · 목표 연도 ${sf.goalYear || '–'}`) : polStat('우리 재단 부채비율', '–', '재무관리목표 자료에 없습니다'),
+      polStat('비교 기관 부채비율(중앙값)', v.peerRatioMedian === null ? '–' : String(Math.round(v.peerRatioMedian * 10) / 10), '이름에 여성·청소년이 든 기관'),
+    ].join('');
+    const chip = (id, label) => `<button type="button" class="chip ${scope === id ? 'on' : ''}" aria-pressed="${scope === id}" data-act="polPmScope" data-v="${id}">${esc(label)}</button>`;
+    const row = (cells, mine) => `<tr${mine ? ' class="on"' : ''}>${cells}</tr>`;
+    const th = name => `<th scope="row">${name === self ? '<span class="bdg check">우리 재단</span> ' : ''}${esc(name)}</th>`;
+    const memTbl = v.memRows.length ? `<div class="pol-tbl-w"><table class="pol-tbl"><caption class="pol-sr">인원현황(정원)</caption><thead><tr><th scope="col">기관</th><th scope="col">일반정규직 정원</th><th scope="col">무기계약직 정원</th><th scope="col">합계</th></tr></thead><tbody>${v.memRows.map(r => row(th(r.name) + `<td>${n(r.regular)}</td><td>${n(r.fixed)}</td><td><b>${n(r.total)}</b></td>`, r.name === self)).join('')}</tbody></table></div>` : '<p class="muted pol-note">이 범위에 해당하는 기관의 인원현황이 없습니다.</p>';
+    const finTbl = v.finRows.length ? `<div class="pol-tbl-w"><table class="pol-tbl"><caption class="pol-sr">재무관리목표</caption><thead><tr><th scope="col">기관</th><th scope="col">목표 연도</th><th scope="col">자산</th><th scope="col">부채</th><th scope="col">자본</th><th scope="col">부채비율</th><th scope="col">매출</th><th scope="col">영업손익</th><th scope="col">당기순손익</th></tr></thead><tbody>${v.finRows.map(r => row(th(r.name) + `<td>${esc(r.goalYear || '–')}</td><td>${n(r.assets)}</td><td>${n(r.debt)}</td><td>${n(r.capital)}</td><td>${r.ratio === null ? '–' : esc(r.ratio)}</td><td>${n(r.sales)}</td><td>${n(r.opProfit)}</td><td>${n(r.netIncome)}</td>`, r.name === self)).join('')}</tbody></table></div>` : '<p class="muted pol-note">이 범위에 해당하는 기관의 재무관리목표가 없습니다.</p>';
+    const capNote = cache.capped ? '<p class="muted pol-note">받을 수 있는 쪽 수의 한도에 걸려 일부 기관이 빠졌을 수 있습니다.</p>' : '';
+    return `<div class="pol-stats">${cards}</div><div class="seg" role="group" aria-label="비교 범위">${chip('peer', '우리 재단 + 여성·청소년 기관')}${chip('top', '정원 큰 50곳')}</div>
+      <section class="card2 pol-wide"><div class="ct"><span>인원현황(정원)</span><span class="muted">${esc(cache.memYear)}년 · 전국 ${n(cache.nMem)}개 기관 중</span></div>${memTbl}</section>
+      <section class="card2 pol-wide"><div class="ct"><span>재무관리목표</span><span class="muted">${esc(cache.finYear)}년 · 전국 ${n(cache.nFin)}개 기관 중</span></div>${finTbl}<p class="muted pol-note">금액 단위와 목표 연도의 뜻은 공시 원자료(클린아이)를 확인해 주세요. 한 기관에 목표 연도가 여럿이면 회계연도와 같은 줄을, 없으면 가장 이른 줄을 보입니다.</p></section>
+      ${capNote}<p class="muted pol-note">지방출자·출연기관 경영공시(행정안전부·한국지역정보개발원). 비교 기관은 기관 이름에 '여성' 또는 '청소년'이 든 곳이며 사업 성격이 같다는 뜻은 아닙니다. 인원현황은 정원이며 실제 현원과 다를 수 있습니다.</p>${links}`;
   }

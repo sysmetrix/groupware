@@ -8,7 +8,7 @@ import {assemble, readSources, finalizeChunk} from '../scripts/live-build.mjs';
 import {stubSource, SHA_TOKEN} from '../scripts/lib/policy-chunk.mjs';
 
 const EXPORTS = ['polAgeInput', 'polCustomInput', 'polFilterInput', 'polInsightInput', 'polMemoInput', 'polSecChange', 'policyGovNews', 'policyHomeHtml', 'policyHomeKick', 'policyHomeTopic', 'policyNavCount', 'policySyncIngest', 'vPolicy'];
-const BROWSER = new Set(['AbortController', 'Array', 'Blob', 'Boolean', 'Date', 'DOMParser', 'DecompressionStream', 'Error', 'JSON', 'Map', 'Math', 'Number', 'Object', 'Promise', 'Response', 'Set', 'String', 'TextDecoder', 'Uint8Array', '__polKey', 'clearInterval', 'clearTimeout', 'confirm', 'encodeURIComponent', 'fetch', 'setInterval', 'setTimeout', 'undefined', 'window']);
+const BROWSER = new Set(['AbortController', 'Array', 'Blob', 'Boolean', 'Date', 'DecompressionStream', 'Error', 'JSON', 'Map', 'Math', 'Number', 'Object', 'Promise', 'Response', 'Set', 'String', 'TextDecoder', 'Uint8Array', '__polKey', 'clearInterval', 'clearTimeout', 'confirm', 'encodeURIComponent', 'fetch', 'setInterval', 'setTimeout', 'undefined', 'window']);
 
 const asmSources = await readSources(fileURLToPath(new URL('..', import.meta.url)));
 const asm = assemble(asmSources, {chunk: true});
