@@ -100,6 +100,7 @@
     "policy/kyci.js",
     "policy/facility.js",
     "policy/field.js",
+    "policy/public-management.js",
     "policy/modes.js",
     "policy/board.js",
     "policy/dash.js",

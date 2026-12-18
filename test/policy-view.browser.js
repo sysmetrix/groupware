@@ -22,6 +22,11 @@
   check('왼쪽 메뉴에서 열린 정책 동향: 제목·선택 주제·메뉴 표시', $('#main h1').textContent === '정책 동향' && $('#main .pgh .sub').textContent === '청소년' && $('nav a[data-v="policy"]').getAttribute('aria-current') === 'page' && !$('#main [role="tab"][data-v="policy"]'));
   check('왼쪽 메뉴 숫자: 7일 안 마감 입법예고', /^\d+$/.test(($('nav a[data-v="policy"] .n') || {}).textContent || ''));
   check('보기 방식 여섯 모드(대시보드가 먼저, 주제 비교는 추이와 따로, 인구는 지역·인구 안에)', all('.pol-modes [role="tab"]').map(b => b.textContent.replace(/\d+$/, '')).join(',') === '대시보드,추이,주제 비교,자료,지역·인구,보고서·근거' && $('.pol-modes [aria-selected="true"]').dataset.v === 'brief');
+  check('관점 선택: 시설·현장·정책·기획·공공·경영 세 가지', all('.pol-role [data-act="polRole"]').map(b => b.textContent).join(',') === '시설·현장,정책·기획,공공·경영');
+  $('[data-act="polRole"][data-v="public-management"]').click(); await tick(200);
+  check('공공·경영 관점은 지역·인구 모드에서 기관 공시 자료·출처 안내를 표시', $('.pol-role [aria-pressed="true"]').dataset.v === 'public-management' && /공공데이터포털 연결이 필요합니다|재무관리목표|조회하지 못했습니다/.test($('#pol-local').textContent) && /클린아이/.test($('#pol-local').textContent) && /ALIO/.test($('#pol-local').textContent));
+  check('공공·경영 관점 저장', JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /policyView$/.test(k)) || 'x') || '{}').role === 'public-management');
+  $('[data-act="polRole"][data-v="field"]').click(); await tick(100);
   $('[data-act="polTopic"][data-v="young"]').click(); await tick();
   check('마지막 본 주제를 기억', JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /policyView$/.test(k)) || 'x') || '{}').topic === 'young');
   $('[data-act="polTopic"][data-v="youth"]').click(); await tick();

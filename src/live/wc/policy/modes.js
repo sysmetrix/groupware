@@ -99,7 +99,7 @@
   function polHeadHtml(c) {
     const p = c.p, ats = [c.bill, c.law, c.ord].filter(Boolean).map(x => x.at);
     const pick = p.mode === 'compare' ? '' : polPickHtml(p, c.topic);
-    const roleSeg = `<fieldset class="pol-role" style="border:0;padding:0;margin:0"><legend class="muted">① 관점 선택</legend><div class="seg" role="group" aria-label="정책 자료를 볼 관점">${[['field', '시설·현장'], ['plan', '정책·기획']].map(([v, n]) => `<button type="button" class="${p.role === v ? 'on' : ''}" aria-pressed="${p.role === v}" data-act="polRole" data-v="${v}">${n}</button>`).join('')}</div></fieldset>`;
+    const roleSeg = `<fieldset class="pol-role" style="border:0;padding:0;margin:0"><legend class="muted">① 관점 선택</legend><div class="seg" role="group" aria-label="정책 자료를 볼 관점">${[['field', '시설·현장'], ['plan', '정책·기획'], ['public-management', '공공·경영']].map(([v, n]) => `<button type="button" class="${p.role === v ? 'on' : ''}" aria-pressed="${p.role === v}" data-act="polRole" data-v="${v}">${n}</button>`).join('')}</div></fieldset>`;
     const bar = `${pick}<div class="pol-bar">${roleSeg}<div class="pol-tools"><span class="muted pol-asof">${p.busy ? '<span class="spin"></span> 받는 중' : ats.length ? esc(polAt(Math.min(...ats))) + ' 기준' : ''}</span><button class="btn sm" data-act="polRefresh" ${p.busy ? 'disabled' : ''}>${ic('refresh')}새로 받기</button><button type="button" class="btn sm ghost" data-act="polCompareOpen" title="모든 주제의 법률안 추이를 한 표로 비교합니다">${ic('bar')}주제 비교</button><button class="btn sm ${p.basket.length ? 'primary' : 'ghost'}" id="polBaskChip" data-act="polMode" data-v="report" ${p.basket.length ? '' : 'hidden'}>${ic('doc')}근거 ${p.basket.length}건 · 초안 만들기</button><button class="btn sm ghost" data-act="polCopy">보고서 초안 복사</button>${typeof polConnButton === 'function' ? polConnButton() : ''}</div></div>`;
     const modes = `<div class="pol-modebar"><div><span class="muted">② 자료 보기·활용</span><div class="seg pol-modes" role="tablist" aria-label="정책 자료 보기·활용">${R.POLICY_MODES.map(([id, n]) => `<button role="tab" id="polmode-${id}" aria-selected="${p.mode === id}" class="${p.mode === id ? 'on' : ''}" data-act="polMode" data-v="${id}" title="${esc(POL_MODE_HINT[id])}">${esc(n)}${id === 'report' && p.basket.length ? `<span class="c">${p.basket.length}</span>` : ''}</button>`).join('')}</div></div><span class="muted pol-modehint">${esc(POL_MODE_HINT[p.mode])}</span></div>`;
     const keyBox = c.noKey ? `<div class="pol-connect-cta" role="note"><div class="pol-cta-ic" aria-hidden="true">${ic('spark')}</div><div class="pol-cta-b"><b>공공데이터를 연결하면 법령·자치법규·인구도 볼 수 있습니다</b><span class="muted">지금은 법률안만 표시합니다. 연결한 키는 다른 PC에서도 함께 씁니다.</span></div><button class="btn primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button></div>` : '';
@@ -140,7 +140,9 @@
   // ---- 모드 3: 지역·인구 ----
   // 위쪽 소탭: [인구](지역 고르기·나이·행정동·비교) | [재단 시설·지원](부천시 시설·인증·지원 서비스·자치법규). 인구는 이곳 한 곳에만 있다.
   function polLocalMode(c) {
-    const p = c.p, sub = p.localSub === 'pop' || p.localSub === 'found' ? p.localSub : (p.role === 'plan' ? 'pop' : 'found');
+    const p = c.p;
+    if (p.role === 'public-management') return typeof polPublicManagementView === 'function' ? polPublicManagementView(c) : '';
+    const sub = p.localSub === 'pop' || p.localSub === 'found' ? p.localSub : (p.role === 'plan' ? 'pop' : 'found');
     const tabs = `<div class="seg pol-subtabs" role="tablist" aria-label="지역 보기">${[['found', c.youth ? '부천 시설·지원' : '부천 현장·지원'], ['pop', '부천시 인구']].map(([id, n]) => `<button role="tab" aria-selected="${sub === id}" class="${sub === id ? 'on' : ''}" data-act="polLocalSub" data-v="${id}">${esc(n)}</button>`).join('')}</div>`;
     return `${tabs}${sub === 'pop' ? `<div id="pol-s-pop">${polPopView(c)}</div>` : polFoundMode(c)}`;
   }
@@ -246,7 +248,7 @@
   const polBasketBadge = () => { const t = root.querySelector('.pol-modes [data-act="polMode"][data-v="report"]'), n = policyState().basket.length; if (t) t.innerHTML = '보고서·근거' + (n ? `<span class="c">${n}</span>` : ''); const ch = root.getElementById('polBaskChip'); if (ch) { ch.hidden = !n; ch.className = 'btn sm ' + (n ? 'primary' : 'ghost'); ch.innerHTML = `${ic('doc')}근거 ${n}건 · 초안 만들기`; } };
   function polBasketSave() { store.set('policyBasket', policyState().basket); polBasketBadge(); }
   HOME_ACTS.polMode = (el, v) => { const p = policyState(); if (!R.policyModeOk(v)) return; p.mode = v; p.more = 20; polViewSave(); renderMain(); if (v === 'library' && p.tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
-  HOME_ACTS.polRole = (el, v) => { const p = policyState(); if (v !== 'field' && v !== 'plan') return; p.role = v; polViewSave(); renderMain(); };
+  HOME_ACTS.polRole = (el, v) => { const p = policyState(); if (!['field', 'plan', 'public-management'].includes(v)) return; p.role = v; if (v === 'public-management') p.mode = 'local'; polViewSave(); renderMain(); if (v === 'public-management' && typeof policyLoad === 'function') policyLoad(false); };
   HOME_ACTS.polCompareOpen = () => {
     const ov = $('#overlay'); if (!ov) return;
     if (typeof closeOverlay === 'function') closeOverlay();
