@@ -64,7 +64,7 @@
       go('ordin', '부천시 자치법규', ord.length),
       `<button type="button" class="btn sm primary" data-act="polMode" data-v="local">부천 현장·인구 자세히 →</button>`,
     ].filter(Boolean).join('');
-    return `<div class="card2"><div class="ct"><span>현장·상담 바로 보기</span><span class="muted">부천시 지원·시설·조례 중심</span></div><div class="acts">${items}</div></div>`;
+    return `<div class="card2"><div class="ct"><span>시설·현장 바로 보기</span><span class="muted">부천시 지원·시설·조례 중심</span></div><div class="acts">${items}</div></div>`;
   }
   function polDashMode(c) {
     const p = c.p, topic = c.topic, parts = R.policyHeadParts(topic.label, c.narr), isField = p.role !== 'plan';
@@ -74,8 +74,9 @@
     const grid = (a, b) => (a || b ? `<div class="pol-grid2">${a}${b}</div>` : '');
     const kp = kpis.length ? `<div class="pol-kpis">${kpis.map(polKpiHtml).join('')}</div>` : `<div class="empty pol-empty"><b>${p.busy ? '자료를 받는 중입니다' : p.err['bill:' + polCk(topic)] ? '이 주제의 법률안을 받지 못했습니다' : '받은 자료가 아직 없습니다'}</b>${p.busy ? '' : esc(p.err['bill:' + polCk(topic)] || '다시 받거나 데이터 연결을 확인해 보세요.')}${p.busy ? '' : '<div class="acts"><button class="btn primary" data-act="polRefresh">다시 받기</button></div>'}</div>`;
     const lead = parts.length ? `<section class="pol-lead2" aria-label="${esc('‘' + topic.label + '’ 핵심')}"><div class="pol-lead2-h"><span class="pol-lead2-t">‘${esc(topic.label)}’ 지금 볼 것</span><span class="muted">${isField ? '현장·상담 실무 기준 요약' : '기획·정책 추이 기준 요약'}</span></div><ul>${parts.slice(0, 3).map(x => `<li class="${esc(x.tone || '')}${x.calm ? ' calm' : ''}"><span class="pol-nd" aria-hidden="true"></span><span class="pol-nt">${esc(x.text)}.</span>${x.go ? `<button type="button" class="btn sm ghost" data-act="polNarrGo" data-v="${esc(polGoV(x.go))}">보기</button>` : ''}</li>`).join('')}</ul></section>` : '';
-    if (isField) {
-      return `${lead}${polFieldQuickCard(c)}${grid(polNewCard(c), polDueCard(c))}<h3 class="pol-bh">자료 현황 한 표</h3>${polBoardHtml(c)}${grid(left, polTopicBars(c))}`;
-    }
-    return `${lead}${kp}${grid(left, polDueCard(c))}${grid(polDonutCard(c), polTopicBars(c))}${polNewCard(c)}<h3 class="pol-bh">자료 현황 한 표</h3>${polBoardHtml(c)}`;
+    const dashboard = isField
+      ? `${lead}${polFieldQuickCard(c)}${grid(polNewCard(c), polDueCard(c))}<h3 class="pol-bh">자료 현황 한 표</h3>${polBoardHtml(c)}`
+      : `${lead}${kp}${grid(left, polDueCard(c))}${grid(polDonutCard(c), polTopicBars(c))}${polNewCard(c)}<h3 class="pol-bh">자료 현황 한 표</h3>${polBoardHtml(c)}`;
+    const oldCharts = `<details class="card2"><summary><b>이전 차트·분석 모음</b><span class="muted">필요할 때 펼쳐 보기 · 월별 발의, 처리 현황, 주제 비교, 정부 발표, 마감·지표</span></summary><div class="pol-grid">${c.bill && c.bill.full ? polTrendChart(topic, c.bill) + polWhy('bills') + polStatusCard(topic, c.bill) + polWhy('status') : polTotalsChart()}${polDonutCard(c)}${polTopicBars(c)}${polWeeklyCard(c)}${polDueCard(c)}${polNoticeCard(c)}${kp.length ? `<div class="pol-kpis">${kp.map(polKpiHtml).join('')}</div>` : ''}</div></details>`;
+    return `${dashboard}${oldCharts}`;
   }
