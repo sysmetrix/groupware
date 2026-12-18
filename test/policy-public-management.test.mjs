@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-import {policyPmParse, policyPmNum, policyPmFin, policyPmMem, policyPmTrim, policyPmView, policyPmPeer, POLICY_PM_SELF} from '../src/live/policy-model.mjs';
+import {policyPmParse, policyPmNum, policyPmFin, policyPmMem, policyPmTrim, policyPmView, policyPmPeer, policyPmKey, policyPmIsSelf, POLICY_PM_SELF} from '../src/live/policy-model.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = f => readFile(path.join(root, f), 'utf8');
@@ -49,7 +49,9 @@ test('줄이기와 화면 자료: 우리 재단·여성·청소년 기관·정�
   assert.equal(v.selfMem.total, 24);
   assert.equal(v.peerN, 2);
   assert.equal(v.peerHeadMedian, 45);
-  assert.equal(v.peerRatioMedian, 15);
+  assert.deepEqual([v.peerRatioN, v.peerRatioMedian], [2, null]); // 비교 기관 2곳이라 중앙값을 내지 않는다
+  const v3 = policyPmView([...t.fin, {name: '다청소년재단', year: '2025', goalYear: '2025', ratio: 30}], t.mem, 'peer');
+  assert.deepEqual([v3.peerRatioN, v3.peerRatioMedian], [3, 20]);
   assert.equal(v.selfFin.goalYear, '2025'); // 목표 연도가 회계연도와 같은 줄을 쓴다
   assert.equal(v.finRows[0].name, POLICY_PM_SELF);
   assert.equal(v.finRows.length, 3);
@@ -61,17 +63,31 @@ test('줄이기와 화면 자료: 우리 재단·여성·청소년 기관·정�
   assert.deepEqual([empty.selfMem, empty.peerHeadMedian, empty.memRows.length], [null, null, 0]);
 });
 
+test('기관명: 공시상 이름은 부천시여성청소년재단이고, 앞말·띄어쓰기가 달라도 같은 기관으로 본다', () => {
+  assert.equal(POLICY_PM_SELF, '부천시여성청소년재단');
+  assert.equal(policyPmKey('재단법인 부천시여성청소년재단'), policyPmKey('(재)부천시 여성청소년재단'));
+  assert.ok(policyPmIsSelf('재단법인 부천시여성청소년재단'));
+  assert.ok(!policyPmIsSelf('부천여성청소년재단')); // 예전에 잘못 쓰던 이름은 우리 재단으로 치지 않는다
+  assert.ok(!policyPmIsSelf('경기도여성가족재단') && !policyPmIsSelf('부천문화재단'));
+  assert.ok(!policyPmPeer(POLICY_PM_SELF) && policyPmPeer('재단법인 파주시청소년재단')); // 우리 재단은 비교 기관에서 빠진다
+  const v = policyPmView([], [{name: '재단법인 부천시여성청소년재단', year: '2025', regular: 40, fixed: 2}, {name: '재단법인 파주시청소년재단', year: '2025', regular: 20, fixed: 0}], 'peer');
+  assert.deepEqual([v.selfMem && v.selfMem.total, v.peerN, v.peerHeadMedian], [42, 1, 20]);
+});
+
 test('연결: 호출 주소는 명세의 작업 경로까지 붙고, 관점 저장·화면 이동·읽기 전용 호출만 쓴다', async () => {
   const pm = await src('src/live/wc/policy/public-management.js'), policy = await src('src/live/wc/policy/policy.js'), modes = await src('src/live/wc/policy/modes.js'), manifest = await src('src/live/wc/manifest.json');
   assert.match(pm, /openApiIptFincMngGoal\/openXmlIptFincMngGoal/);
   assert.match(pm, /openApiIptMemberStatus\/openXmlIptMemberStatus/);
   assert.match(pm, /serviceKey: key[\s\S]*ac_year/);
+  assert.match(pm, /pg\.rows\.length < POL_PM_PER\) break/); // totalCount 는 실제 건수와 어긋나므로 믿지 않는다
   assert.match(pm, /R\.policyPmParse/);
   assert.doesNotMatch(pm, /DOMParser|querySelector\('body'\)/);
   assert.match(pm, /cleaneye\.go\.kr[\s\S]*alio\.go\.kr/);
   assert.match(policy, /\['plan', 'public-management'\]\.includes\(last\.role\)/);
   assert.match(policy, /keys\.dataGo && p\.role === 'public-management'/);
   assert.match(modes, /\['public-management', '공공·경영'\]/);
-  assert.match(modes, /if \(v === 'public-management'\) p\.mode = 'local'/);
+  assert.doesNotMatch(modes, /public-management'\) p\.mode/); // 관점 버튼은 보기 탭을 바꾸지 않는다
+  assert.doesNotMatch(modes, /polModeName|polModeHint/);
+  assert.match(await src('src/live/wc/policy/dash.js'), /role === 'public-management'[\s\S]{0,120}polPublicManagementView/);
   assert.match(manifest, /policy\/public-management\.js/);
 });
