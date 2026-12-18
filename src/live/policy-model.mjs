@@ -1405,3 +1405,55 @@ export function policyYouthParse(res) {
   const rows = (Array.isArray(r.rows) ? r.rows : []).map(policyYouthRow).filter(Boolean);
   return {ok: true, total: Number(r.total) || rows.length, rows};
 }
+
+// ---------- v1.196 공공·경영: 지방출자·출연기관 재무관리목표·인원현황(행정안전부 한국지역정보개발원, 공공데이터포털 15162416·15156857) ----------
+// 항목 이름은 공공데이터포털 Swagger 명세(2026-12-18 확인)를 그대로 쓴다. 응답 뿌리는 openXml…-header / openXml…-body 이고, 키가 등록되지 않으면 OpenAPI_ServiceResponse 로 온다.
+export const POLICY_PM_SELF = '부천여성청소년재단';
+export const policyPmPeer = name => /여성|청소년/.test(String(name || ''));
+const PM_ENT = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'"};
+const pmText = s => String(s ?? '').replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => (e[0] === '#' ? String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : PM_ENT[e.toLowerCase()] ?? m)).trim();
+const pmTag = (xml, name) => { const m = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, 'i').exec(xml); return m ? pmText(m[1]) : null; };
+const PM_GATE = {'30': '이 API의 활용신청이 필요합니다(공공데이터포털에서 신청하고 승인되면 같은 키로 바로 쓸 수 있습니다).', '12': '요청 주소가 맞지 않습니다. GW 비서를 최신 판으로 바꿔 주세요.', '22': '오늘 호출 한도를 넘었습니다. 내일 다시 시도해 주세요.', '31': '이 키는 사용이 중지되었습니다.', '32': '이 키로는 이 서버에서 호출할 수 없습니다(허용 IP 설정).'};
+/** XML 문자열 → {ok, code, msg, total, rows:[{TAG: 값}]}. DOM 없이 읽는다(시험 가능). */
+export function policyPmParse(xml) {
+  const t = String(xml ?? '');
+  if (!t.trim()) return {ok: false, msg: '응답이 비어 있습니다.', rows: [], total: 0};
+  if (/<OpenAPI_ServiceResponse[\s>]/i.test(t)) {
+    const code = pmTag(t, 'returnReasonCode') || '', raw = pmTag(t, 'returnAuthMsg') || pmTag(t, 'errMsg') || '';
+    return {ok: false, code, msg: PM_GATE[code] || `${raw || '공공데이터포털 오류'}(${code || '코드 없음'})`, rows: [], total: 0};
+  }
+  const code = pmTag(t, 'resultCode');
+  if (code === null && !/<item[\s>]/i.test(t)) return {ok: false, msg: '자료 형식을 읽지 못했습니다.', rows: [], total: 0};
+  const n = Number(code);
+  if (code !== null && !(n === 0 || n === 3)) return {ok: false, code, msg: `${pmTag(t, 'resultMsg') || '응답 오류'}(${code})`, rows: [], total: 0};
+  const rows = [...t.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].map(m => { const o = {}; for (const f of m[1].matchAll(/<([A-Za-z_][\w.-]*)(?:\s[^>]*)?>([\s\S]*?)<\/\1>|<([A-Za-z_][\w.-]*)\s*\/>/g)) o[f[1] || f[3]] = f[1] ? pmText(f[2]) : ''; return o; });
+  return {ok: true, code: code ?? '', msg: '', total: Number(pmTag(t, 'totalCount')) || rows.length, perPage: Number(pmTag(t, 'numOfRows')) || 0, rows};
+}
+export const policyPmNum = v => { const s = String(v ?? '').replace(/[,\s]/g, ''); if (!s || s === '-') return null; const n = Number(s); return Number.isFinite(n) ? n : null; };
+/** 재무관리목표 한 줄(명세 항목: ENT_NAME·ACCYEAR·GOAL_ACCYEAR·FINC_ASTS·FINC_LBLT·FINC_CPTL·FINC_LBLT_RT·MNGM_SLS_AMT·MNGM_SLS_PTLS·MNGM_NCMLOS). */
+export const policyPmFin = r => ({name: String(r.ENT_NAME || '').trim(), year: String(r.ACCYEAR || ''), goalYear: String(r.GOAL_ACCYEAR || ''), assets: policyPmNum(r.FINC_ASTS), debt: policyPmNum(r.FINC_LBLT), capital: policyPmNum(r.FINC_CPTL), ratio: policyPmNum(r.FINC_LBLT_RT), sales: policyPmNum(r.MNGM_SLS_AMT), opProfit: policyPmNum(r.MNGM_SLS_PTLS), netIncome: policyPmNum(r.MNGM_NCMLOS)});
+/** 인원현황 한 줄(AC_YEAR·ENT_NAME·IL_PERSON 일반정규직 정원·SANG_PERSON 무기계약직 정원). */
+export const policyPmMem = r => ({name: String(r.ENT_NAME || '').trim(), year: String(r.AC_YEAR || ''), regular: policyPmNum(r.IL_PERSON), fixed: policyPmNum(r.SANG_PERSON)});
+const pmHead = m => (m.regular || 0) + (m.fixed || 0);
+/** 받은 전체 줄에서 화면에 쓸 기관만 남긴다(저장 공간 보호): 우리 재단, 이름에 여성·청소년이 든 기관, 정원 큰 상위 50곳. */
+export function policyPmTrim(finRows, memRows, self = POLICY_PM_SELF) {
+  const fin = (finRows || []).map(policyPmFin).filter(r => r.name), mem = (memRows || []).map(policyPmMem).filter(r => r.name);
+  const keep = new Set([self]);
+  for (const r of [...fin, ...mem]) if (policyPmPeer(r.name)) keep.add(r.name);
+  for (const m of [...mem].sort((a, b) => pmHead(b) - pmHead(a)).slice(0, 50)) keep.add(m.name);
+  return {fin: fin.filter(r => keep.has(r.name)), mem: mem.filter(r => keep.has(r.name)), nFin: new Set(fin.map(r => r.name)).size, nMem: new Set(mem.map(r => r.name)).size};
+}
+// 한 기관의 재무 줄이 여럿(목표 회계연도별)이면 목표 연도가 회계연도와 같은 줄, 없으면 가장 이른 목표 연도 줄을 쓴다.
+const pmPickFin = rows => { const by = new Map(); for (const r of rows) { const a = by.get(r.name); if (!a || (r.goalYear === r.year && a.goalYear !== a.year) || (a.goalYear !== a.year && r.goalYear < a.goalYear)) by.set(r.name, r); } return [...by.values()]; };
+const pmMedian = xs => { const v = xs.filter(Number.isFinite).sort((a, b) => a - b); if (!v.length) return null; const h = v.length >> 1; return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2; };
+/** 화면 데이터: scope 'peer'(우리 재단+이름에 여성·청소년) | 'top'(정원 큰 50곳). 요약은 비교 기관(우리 재단 제외) 중앙값과 견준다. */
+export function policyPmView(fin, mem, scope = 'peer', self = POLICY_PM_SELF) {
+  const fins = pmPickFin(fin || []), mems = mem || [];
+  const topNames = new Set([...mems].sort((a, b) => pmHead(b) - pmHead(a)).slice(0, 50).map(m => m.name));
+  const inScope = n => (scope === 'top' ? topNames.has(n) : n === self || policyPmPeer(n));
+  const order = (a, b) => (a.name === self ? -1 : b.name === self ? 1 : 0) || a.name.localeCompare(b.name, 'ko');
+  const finRows = fins.filter(r => inScope(r.name)).sort(order), memRows = mems.filter(r => inScope(r.name)).map(r => ({...r, total: pmHead(r)})).sort(scope === 'top' ? (a, b) => b.total - a.total : order);
+  const peers = n => n !== self && policyPmPeer(n), selfMem = mems.find(r => r.name === self), selfFin = fins.find(r => r.name === self);
+  const peerHead = mems.filter(r => peers(r.name)).map(pmHead), peerRatio = fins.filter(r => peers(r.name)).map(r => r.ratio);
+  return {finRows, memRows, selfMem: selfMem ? {...selfMem, total: pmHead(selfMem)} : null, selfFin: selfFin || null, peerN: new Set(mems.filter(r => peers(r.name)).map(r => r.name)).size, peerHeadMedian: pmMedian(peerHead), peerRatioMedian: pmMedian(peerRatio)};
+}

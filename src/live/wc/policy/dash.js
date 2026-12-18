@@ -77,6 +77,6 @@
     const dashboard = isField
       ? `${lead}${polFieldQuickCard(c)}${grid(polNewCard(c), polDueCard(c))}<h3 class="pol-bh">자료 현황 한 표</h3>${polBoardHtml(c)}`
       : `${lead}${kp}${grid(left, polDueCard(c))}${grid(polDonutCard(c), polTopicBars(c))}${polNewCard(c)}<h3 class="pol-bh">자료 현황 한 표</h3>${polBoardHtml(c)}`;
-    const oldCharts = `<details class="card2"><summary><b>이전 차트·분석 모음</b><span class="muted">필요할 때 펼쳐 보기 · 월별 발의, 처리 현황, 주제 비교, 정부 발표, 마감·지표</span></summary><div class="pol-grid">${c.bill && c.bill.full ? polTrendChart(topic, c.bill) + polWhy('bills') + polStatusCard(topic, c.bill) + polWhy('status') : polTotalsChart()}${polDonutCard(c)}${polTopicBars(c)}${polWeeklyCard(c)}${polDueCard(c)}${polNoticeCard(c)}${kp.length ? `<div class="pol-kpis">${kp.map(polKpiHtml).join('')}</div>` : ''}</div></details>`;
+    const oldCharts = `<details class="card2"><summary><b>이전 차트·분석 모음</b><span class="muted">필요할 때 펼쳐 보기 · 월별 발의, 처리 현황, 주제 비교, 정부 발표, 마감·지표</span></summary><div class="pol-grid">${c.bill && c.bill.full ? polTrendChart(topic, c.bill) + polWhy('bills') + polStatusCard(topic, c.bill) + polWhy('status') : polTotalsChart()}${polDonutCard(c)}${polTopicBars(c)}${polWeeklyCard(c)}${polDueCard(c)}${polNoticeCard(c)}${kpis.length ? `<div class="pol-kpis">${kpis.map(polKpiHtml).join('')}</div>` : ''}</div></details>`;
     return `${dashboard}${oldCharts}`;
   }

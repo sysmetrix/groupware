@@ -313,6 +313,37 @@
   await closeAll();
   check('준비 창을 닫으면 홈이 그대로 있음', !!$('#hm') && !$('[role="dialog"][aria-label="지급 문서"]'), '창이 닫히지 않았습니다');
 
+  // ---------- 7. 정책 동향: 화면이 실제로 그려지고(2026-12-18 v1.194.0 대시보드 먹통 사고), 관점·보기를 바꿔도 깨지지 않는가 ----------
+  journey = '7. 정책 동향';
+  await nav('policy');
+  const polBoard = await until(() => $('#pol-brief .pol-board'), 15000);
+  check('정책 동향을 열면 제목과 오늘의 동향 대시보드가 그려짐', text($('#main h1')) === '정책 동향' && !!polBoard, `제목 "${text($('#main h1'))}" / ${text(main()).slice(0, 80)}`);
+  check('정책 동향 대시보드에 지표 카드가 보임', $$('#pol-brief .pol-kpi, #pol-brief .pol-lead2, #pol-brief .pol-qk').length > 0, text($('#pol-brief')).slice(0, 120));
+  check('정책 동향에 깨진 값·불러오기 실패 문구가 없음', !BAD.test(text(main())) && !/불러오지 못했습니다|불러오는 중입니다/.test(text(main())), (text(main()).match(BAD) || [])[0] || text(main()).slice(0, 100));
+  const polRoles = $$('.pol-role [data-act="polRole"]').map(b => b.dataset.v);
+  check('관점 선택에 시설·현장, 정책·기획, 공공·경영이 있음', polRoles.join(',') === 'field,plan,public-management', polRoles.join(','));
+  for (const role of polRoles) {
+    click($(`.pol-role [data-act="polRole"][data-v="${role}"]`)); await wait(600);
+    const roleName = text($(`.pol-role [data-act="polRole"][data-v="${role}"]`));
+    if (role === 'public-management') {
+      const pm = await until(() => { const s = $('#pol-local'); return s && /우리 재단 정원/.test(text(s)) ? s : null; }, 6000);
+      check('공공·경영 관점은 우리 재단 정원·비교 기관 중앙값 요약과 인원현황·재무관리목표 표를 보여 줌', pm && $$('#pol-local table.pol-tbl').length === 2 && $$('#pol-local table.pol-tbl tbody tr').length >= 5 && /비교 기관 정원\(중앙값\)/.test(text(pm)) && !BAD.test(text(pm)), text($('#main')).slice(0, 160));
+      check('공공·경영 표의 첫 줄이 우리 재단이고 원문(클린아이·ALIO) 링크가 있음', pm && /우리 재단\s*부천여성청소년재단/.test(text($('#pol-local table.pol-tbl tbody tr'))) && !!$('#pol-local a[href*="cleaneye.go.kr"]') && !!$('#pol-local a[href*="alio.go.kr"]'), text($('#pol-local table.pol-tbl tbody tr')));
+      click($('#pol-local [data-act="polPmScope"][data-v="top"]')); await wait(400);
+      check('정원 큰 50곳으로 바꾸면 정원 큰 순으로 정렬되어 보임', (() => { const t0 = $$('#pol-local table.pol-tbl')[0]; if (!t0) return false; const v = [...t0.querySelectorAll('tbody tr td:last-child')].map(x => Number(text(x).replace(/,/g, ''))); return v.length >= 3 && v.every((x, i) => i === 0 || v[i - 1] >= x); })(), text($('#pol-local table.pol-tbl')));
+      click($('#pol-local [data-act="polPmScope"][data-v="peer"]')); await wait(200);
+    } else {
+      for (const mode of ['brief', 'local', 'library', 'report']) {
+        click($(`.pol-modes [data-act="polMode"][data-v="${mode}"]`)); await wait(500);
+        const sec = $('.pol-sec');
+        check(`${roleName} 관점의 ${mode} 보기가 비어 있지 않고 깨지지 않음`, sec && text(sec).length > 40 && !BAD.test(text(sec)) && text($('#main h1')) === '정책 동향', `${mode}: ${text(sec).slice(0, 100)}`);
+      }
+      click($('.pol-modes [data-act="polMode"][data-v="brief"]')); await wait(400);
+    }
+  }
+  click($('.pol-role [data-act="polRole"][data-v="field"]')); await wait(300);
+  await nav('home');
+
   // ---------- 마무리: 사용 기록이 이름과 횟수만 남겼는가, 오류가 쌓이지 않았는가 ----------
   journey = '마무리';
   await wait(4500);
