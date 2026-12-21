@@ -79,10 +79,10 @@
     { id: 'plan_draft', tag: '기안', label: '운영계획서 기안', desc: '지난 계획서 서식으로 제목·기본항목·본문 뼈대를 기입 (항목 값은 직접 확인)', icon: 'doc', query: '운영계획서 기안문 작성' },
     { id: 'budget_draft', tag: '예산', label: '예산 집행·지급 문서', desc: '지급 건의·물품매입 품의·지출결의서 차례를 확인하고 작성 화면으로 이동', icon: 'wallet', query: '예산 집행 지급 품의 작성' },
     { id: 'sent_check', tag: '검증', label: '보낸메일함 답장 확인', desc: '선택한(또는 고른) 메일의 답장을 보낸메일함에서 실제로 찾아 날짜·수신자·첨부 여부를 표시', icon: 'check', query: '주당근무시간 보낸메일함에서 보냈는지 확인' },
-    { id: 'att_sat', tag: '근태', label: '이번주 토요일 휴일근무', desc: '이번 주 토요일로 연장근무신청서(휴일근무)를 채웁니다. 시간·사유를 확인받고 [신청완료] 직전에서 멈춤', icon: 'clock', query: '이번주 토요일 휴일근무 올려줘' },
+    { id: 'att_sat', tag: '근태', label: '이번주 토요일 휴일근무', desc: '이번 주 토요일로 연장근무신청서(휴일근무)를 채우고 [신청완료]·[결재상신] 뒤 전자결재 팝업의 기록물철까지 맞춥니다 (최종 [결재]는 직접)', icon: 'clock', query: '이번주 토요일 휴일근무 올려줘' },
     { id: 'mail_confirm', tag: '메일', label: '확인 회신문', desc: '선택한(또는 고른) 메일의 답장 화면을 열고 확인 회신 문구를 넣습니다 (보내기는 직접)', icon: 'mail', query: '시간외근무 확인 회신문 작성' },
     { id: 'mail_submit', tag: '메일', label: '자료 제출용 회신문', desc: '답장 화면에 제출 건명·제출자·첨부 안내 문구를 넣습니다 (첨부·보내기는 직접)', icon: 'mail', query: '자료 제출용 회신문 작성' },
-    { id: 'att_trip', tag: '근태', label: '관내출장 신청', desc: '날짜·방문처·목적을 확인받아 출장신청서를 채우고 일별 계획까지 등록 ([신청완료]는 직접)', icon: 'clock', query: '관내출장신청' },
+    { id: 'att_trip', tag: '근태', label: '관내출장 신청', desc: '날짜·방문처·목적을 확인받아 출장신청서와 일별 계획을 채우고 [신청완료]·[결재상신] 뒤 전자결재 팝업의 기록물철까지 맞춥니다 (최종 [결재]는 직접)', icon: 'clock', query: '관내출장신청' },
   ];
 
   // Open Command Console Dialog
@@ -99,7 +99,7 @@
           <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
           <div class="cmd-top">
             <h2 class="u-m-0 u-fs-18px">AI 업무 지시</h2>
-            <div class="muted">말로 시키면 신청·기안 직전 화면까지 준비합니다. 상신·보내기는 직접 하세요.</div>
+            <div class="muted">말로 시키면 결재·기안 직전 화면까지 준비합니다. 최종 결재·상신·보내기는 직접 하세요.</div>
           </div>
 
           <div class="cmd-input-box">
@@ -227,7 +227,7 @@
   async function cmdHolidayWork(q, parsed, pre = {}) {
     cmdStep('step1', `1. 날짜: ${parsed.label}`, 'done');
     closeOverlay();
-    // 값을 확인하는 입력창을 띄운 뒤 연장근무신청서(휴일근무)를 채우고 [신청완료] 직전에서 멈춘다
+    // 값을 확인하는 입력창을 띄운 뒤 연장근무신청서(휴일근무)를 채우고 [신청완료]·[결재상신]으로 전자결재 팝업을 열어 기록물철까지 맞춘다. 최종 [결재]는 사용자가 직접 누른다
     await quickAttendanceApplication('overtime', {kind: '휴일근무', date: parsed.iso, time: pre.time || '', pay: pre.pay || ''});
   }
 
@@ -388,7 +388,7 @@
     };
 
     switch (plan.route) {
-      // 근태: 값을 확인하는 창을 띄운 뒤 신청서를 채우고 [신청완료] 직전에서 멈춘다
+      // 근태: 값을 확인하는 창을 띄운 뒤 신청서를 채우고 [신청완료]·[결재상신]으로 전자결재 팝업을 열어 기록물철까지 맞춘다. 최종 [결재]는 사용자가 직접 누른다
       case 'overtime':
         if (pre.kind === '휴일근무' && !parsedDate) { cmdAskDate(q, p => cmdHolidayWork(q, p, pre)); return; }
         if (pre.kind === '휴일근무') { await cmdHolidayWork(q, parsedDate, pre); return; }
