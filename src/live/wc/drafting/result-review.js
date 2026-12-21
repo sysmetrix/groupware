@@ -54,16 +54,16 @@
       const reset = () => { aiBox.innerHTML = `<button type="button" class="btn sm" id="rptAiGo">AI 팀으로 '주요 성과' 문장 쓰기</button><span class="muted">정리 담당이 위 실적으로 문장을 쓰고 검토 담당이 실적과 대조합니다.</span>`; aiBox.querySelector('#rptAiGo').onclick = ask; };
       const run = async () => {
         aiBox.innerHTML = '<p class="muted"><span class="spin"></span> 정리 담당이 쓰고 검토 담당이 대조하는 중…</p>';
-        const t = inputs[4], before = t.value;
+        const t = inputs[4], before = inputs.map(input => input.value);
         const r = await teamDraftResult(plan.title, factsNow(), consent || {});
         if (!dlg.isConnected || (consent && consent.owner !== S.userKey)) return;
         if (!r.ok) { aiBox.innerHTML = `<p class="rpt-ai-err">${esc(r.text || '초안을 만들지 못했습니다.')}</p>`; setTimeout(() => { if (dlg.isConnected) reset(); }, 4000); return; }
-        // 기다리는 동안 사용자가 그 칸을 고쳤으면 덮어쓰지 않고 '칸에 넣기' 단추로만 보여 준다.
+        // 기다리는 동안 실적이 바뀌었으면 이전 실적으로 만든 초안은 '칸에 넣기' 단추로만 보여 준다.
         const put = () => { t.value = r.text; update({target: t}); t.classList.add('from-plan'); t.title = 'AI 팀 초안입니다. 실제와 다르면 고치세요.'; };
-        const edited = t.value !== before;
+        const edited = inputs.some((input, i) => input.value !== before[i]);
         if (!edited) put();
         const notes = [...(r.issues || []).map(x => '검토: ' + x), ...((r.unknown || []).length ? ['실적에서 찾지 못한 숫자: ' + r.unknown.join(', ')] : [])];
-        aiBox.innerHTML = (edited ? `<p class="rpt-ai-ok">기다리는 동안 '주요 성과·특이사항' 칸을 고치셔서 덮어쓰지 않았습니다. AI 팀 초안:</p><pre class="rpt-ai-pre">${esc(r.text)}</pre><button type="button" class="btn sm" id="rptAiPut">칸에 넣기</button> ` : `<p class="rpt-ai-ok">'주요 성과·특이사항' 칸에 AI 팀 초안을 넣었습니다. 실제와 맞는지 확인하고 고쳐 주세요.${r.trace ? ' · ' + esc(R.teamTraceSummary(r.trace)) : ''}</p>`) + `${notes.length ? `<ul class="rpt-ai-notes">${notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<button type="button" class="btn sm ghost" id="rptAiGo">다시 쓰기</button>`;
+        aiBox.innerHTML = (edited ? `<p class="rpt-ai-ok">입력한 실적이 바뀌어 자동으로 넣지 않았습니다. 다시 만들거나 확인 후 넣으세요</p><pre class="rpt-ai-pre">${esc(r.text)}</pre><button type="button" class="btn sm" id="rptAiPut">칸에 넣기</button> ` : `<p class="rpt-ai-ok">'주요 성과·특이사항' 칸에 AI 팀 초안을 넣었습니다. 실제와 맞는지 확인하고 고쳐 주세요.${r.trace ? ' · ' + esc(R.teamTraceSummary(r.trace)) : ''}</p>`) + `${notes.length ? `<ul class="rpt-ai-notes">${notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<button type="button" class="btn sm ghost" id="rptAiGo">다시 쓰기</button>`;
         aiBox.querySelector('#rptAiGo').onclick = ask;
         const pb = aiBox.querySelector('#rptAiPut'); if (pb) pb.onclick = () => { put(); pb.remove(); };
       };
