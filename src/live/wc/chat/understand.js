@@ -159,17 +159,26 @@
   async function cuReplyDraft(x, q, points, allow = null) {
     const d = await cuMailDraftFor(x, {points, allow, asked: true});
     cuSetFocus(x);
-    const r = typeof cmdMailReplyTo === 'function' ? await cmdMailReplyTo(String(q || '채팅 요청'), 'custom', x, d.lines, 're', d.via) : 'cancel';
+    const body = d.lines.join('\n');
     const label = d.via === 'ai' ? 'AI 초안' : '기본 문안';
     const basis = d.basis ? [
       `메일 「${cuCut(d.basis.subject, 40) || '(제목 없음)'}」 본문(가림 처리)`,
       ...(d.basis.hasPoints ? ['말씀하신 요점'] : []),
       ...(d.basis.asks ? [`메일에서 정리한 요청 ${d.basis.asks}건`] : []),
     ].join(' · ') : '없음(기본 문안)';
-    const shown = {type: 'note', sensitive: true, tone: 'info', text: `**${label}**\n${d.lines.join('\n')}\n근거: ${basis}`};
+    const shown = {type: 'note', sensitive: true, tone: 'info', text: `**${label}**\n${body}\n근거: ${basis}`};
+    if (d.via === 'ai') {
+      const preview = body.length > 1200 ? body.slice(0, 1200) + '…' : body;
+      const ok = typeof confirmAct === 'function' ? await confirmAct(null, 'AI 초안 확인', preview, '답장 창에 넣기') : true;
+      if (!ok) {
+        if (typeof copyText === 'function') copyText(body);
+        return {ok: false, text: '초안을 넣지 않았습니다. 초안은 복사해 두었습니다.', cards: [shown]};
+      }
+    }
+    const r = typeof cmdMailReplyTo === 'function' ? await cmdMailReplyTo(String(q || '채팅 요청'), 'custom', x, d.lines, 're', d.via) : 'cancel';
     const lead = d.note ? d.note.replace(/\s*괄호 안내를 지우고.*$/, '') + ' ' : '';
-    if (r !== 'filled' && r !== 'opened') { copyText(d.lines.join('\n')); return {ok: false, text: '답장 창을 열지 않았습니다(작성 중인 화면을 지켰거나 취소). 초안은 복사해 두었습니다.', cards: [shown]}; }
-    if (r === 'opened') { copyText(d.lines.join('\n')); return {ok: true, text: `${lead}답장 창은 열었지만 초안을 넣지 못했습니다. 초안을 복사해 두었으니 본문에 붙여넣기(Ctrl+V) 하세요. [보내기]는 직접 누릅니다.`, cards: [shown]}; }
+    if (r !== 'filled' && r !== 'opened') { if (typeof copyText === 'function') copyText(body); return {ok: false, text: '답장 창을 열지 않았습니다(작성 중인 화면을 지켰거나 취소). 초안은 복사해 두었습니다.', cards: [shown]}; }
+    if (r === 'opened') { if (typeof copyText === 'function') copyText(body); return {ok: true, text: `${lead}답장 창은 열었지만 초안을 넣지 못했습니다. 초안을 복사해 두었으니 본문에 붙여넣기(Ctrl+V) 하세요. [보내기]는 직접 누릅니다.`, cards: [shown]}; }
     return {ok: true, text: d.via === 'ai' ? 'AI 초안을 답장 본문 맨 위에 넣었습니다. (확인 필요) 칸과 사실관계를 고친 뒤 [보내기]는 직접 누르세요.' : `${d.note} [보내기]는 직접 누르세요.`, cards: [shown]};
   }
 

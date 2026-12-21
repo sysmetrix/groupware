@@ -48,6 +48,16 @@
           toast('메일을 읽고 답장 초안을 쓰는 중입니다…');
           const x = {ref: {box: m.box, uid: m.uid}, title: m.subject || ''};
           const d = typeof cuMailDraftFor === 'function' ? await cuMailDraftFor(x, {anchor}) : {lines: R.cuPlainReply({subject: x.title}), note: plainNote('AI를 쓸 수 없어')};
+          if (d && d.via === 'ai') {
+            const body = (d.lines || []).join('\n');
+            const preview = body.length > 1200 ? body.slice(0, 1200) + '…' : body;
+            const ok = typeof confirmAct === 'function' ? await confirmAct(anchor, 'AI 초안 확인', preview, '답장 창에 넣기') : true;
+            if (!ok) {
+              if (typeof copyText === 'function') copyText(body);
+              toast('초안을 넣지 않았습니다. 초안은 복사해 두었습니다.');
+              return false;
+            }
+          }
           templateType = 'custom'; custom = d.lines; note = d.note;
         }
       }
