@@ -96,3 +96,19 @@ test('명령줄은 허용 경로 인자가 빠지면 사용법을 보여 주고 
   assert.equal(result.status, 2, result.stderr);
   assert.match(result.stderr, /사용: node scripts\/orch-scope\.mjs/);
 });
+
+test('changedFiles는 committedOnly이면 커밋된 변경만 모은다(미커밋·미추적 제외)', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'orch-scope-committed-'));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  const g = (...a) => execFileSync('git', a, {cwd: dir, encoding: 'utf8'});
+  g('init', '-q'); g('config', 'user.name', '시험'); g('config', 'user.email', 'test@example.invalid');
+  writeFileSync(join(dir, 'a.txt'), 'a'); g('add', '-A'); g('commit', '-q', '-m', 'base');
+  const base = g('rev-parse', 'HEAD').trim();
+  writeFileSync(join(dir, 'b.txt'), 'b'); g('add', '-A'); g('commit', '-q', '-m', 'committed');
+  writeFileSync(join(dir, 'a.txt'), 'changed'); writeFileSync(join(dir, 'junk.tmp'), 'x');
+  assert.deepEqual(changedFiles(dir, base, {committedOnly: true}), ['b.txt']);
+  assert.deepEqual([...new Set(changedFiles(dir, base))].sort(), ['a.txt', 'b.txt', 'junk.tmp']);
+  const run = (...extra) => spawnSync(process.execPath, [scopeScript, ...extra, dir, base, 'b.txt'], {encoding: 'utf8'});
+  assert.equal(run('--committed').status, 0);
+  assert.equal(run().status, 1);
+});
