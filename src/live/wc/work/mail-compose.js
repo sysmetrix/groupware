@@ -45,9 +45,26 @@
           templateType = 'custom'; custom = R.cuPlainReply({subject: subj}); note = plainNote('원본 메일을 읽지 못해');
         } else if (!m) { toast('답장할 메일을 먼저 고르세요. 메일 목록에서 메일을 누른 뒤 초안 버튼을 누르면 됩니다.'); return false; }
         else {
-          toast('메일을 읽고 답장 초안을 쓰는 중입니다…');
+          if (typeof toast === 'function') toast('메일을 읽고 답장 초안을 쓰는 중입니다…');
+          const startUrl = S.pane.url;
           const x = {ref: {box: m.box, uid: m.uid}, title: m.subject || ''};
           const d = typeof cuMailDraftFor === 'function' ? await cuMailDraftFor(x, {anchor}) : {lines: R.cuPlainReply({subject: x.title}), note: plainNote('AI를 쓸 수 없어')};
+          if (d && d.via === 'ai') {
+            const body = (d.lines || []).join('\n');
+            const preview = body.length > 1200 ? body.slice(0, 1200) + '…' : body;
+            const ok = typeof confirmAct === 'function' ? await confirmAct(anchor, 'AI 초안 확인', preview, '답장 창에 넣기') : true;
+            if (!ok) {
+              if (typeof copyText === 'function') copyText(body);
+              if (typeof toast === 'function') toast('초안을 넣지 않았습니다. 초안은 복사해 두었습니다.');
+              return false;
+            }
+            const cur = typeof paneMailRef === 'function' ? paneMailRef() : null;
+            if (!cur || cur.box !== m.box || cur.uid !== m.uid || S.pane.url !== startUrl) {
+              if (typeof copyText === 'function') copyText(body);
+              if (typeof toast === 'function') toast('화면이 바뀌어 초안을 넣지 않았습니다. 초안은 복사해 두었습니다.');
+              return false;
+            }
+          }
           templateType = 'custom'; custom = d.lines; note = d.note;
         }
       }

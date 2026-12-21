@@ -296,7 +296,7 @@
   function cmdPickMail(q, onPick, {reply = false} = {}) {
     const sel = cmdSelectedMail();
     if (sel) return onPick(sel);
-    const toks = cmdKeywords(q).filter(t => !reply || !/^(회신문|회신|작성|문구|제출용|제출|자료|기한|연장|요청|넣어|써|확인|표준)$/.test(t));
+    const toks = cmdKeywords(q).filter(t => !reply || !/^(회신문|회신|작성|문구|제출용|제출|자료|기한|연장|요청|넣어|써|써줘|확인|표준)$/.test(t));
     if (toks.length) {
       const mine = mailActions(); // 숨기거나 참고로 내려간 메일도 지시문 낱말이 맞으면 대상으로 삼는다
       const scored = mine.map(x => { const t = String(x.title || '').replace(/\s+/g, ''); return {x, n: toks.filter(k => t.includes(k)).length}; }).filter(o => o.n > 0).sort((a, b) => b.n - a.n);
@@ -315,11 +315,7 @@
   async function cmdMailReply(q, template) {
     const sel = cmdSelectedMail();
     if (sel) return cmdMailReplyTo(q, template, sel);
-    const toks = cmdKeywords(q).filter(t => !/^(회신문|회신|작성|문구|제출용|제출|자료|기한|연장|요청|넣어|써|확인|표준)$/.test(t));
-    if (toks.length) return cmdPickMail(q, x => cmdMailReplyTo(q, template, x), {reply: true});
-    const x0 = (typeof mineVisible === 'function' ? mineVisible() : []).find(a => a.type === 'mail');
-    if (!x0) return cmdPickMail(q, x => cmdMailReplyTo(q, template, x), {reply: true});
-    return cmdMailReplyTo(q, template, x0);
+    return cmdPickMail(q, x => cmdMailReplyTo(q, template, x), {reply: true});
   }
   async function cmdMailReplyTo(q, template, x, custom = null, kind = 're', via = 'plain') {
     closeOverlay();
