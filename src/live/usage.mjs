@@ -24,7 +24,7 @@ export function usageNormalize(log) {
       const src = kinds[kind];
       if (!src || typeof src !== 'object') continue;
       for (const [k, n] of Object.entries(src)) {
-        if (!US_KEY_RE.test(k) || !Number.isFinite(n) || n <= 0) continue;
+        if (!US_KEY_RE.test(k) || !Number.isFinite(n) || n < 1) continue;
         (d[kind] ||= {})[k] = Math.min(Math.floor(n), 1e6);
       }
     }
