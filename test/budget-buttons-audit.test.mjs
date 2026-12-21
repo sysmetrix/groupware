@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {handlerSource, caseText, isRegistered} from './lib/handlers.mjs';
 import {OWNERS_SRC} from './lib/storage.mjs';
+import {budgetRate} from '../src/live/briefing.mjs';
 
 const events = handlerSource();
 const ui = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url), 'utf8');
@@ -13,7 +14,7 @@ function fixture() {
   const rows = [{date:'20260101',desc:'출장',amount:10,docNo:'D1',writer:'홍길동',slip:'S1'},{date:'20260201',desc:'회의',amount:20,docNo:'D2'}];
   const S = {budget:{project:'A',filter:'',q:'',pickOpen:false,month:'',ledgerPage:3,ledgerQuery:'',budgetTab:'subjects',table:{project:'A',rows:[{level:'세',code:'C',name:'여비',budget:100,executed:10,balance:90,rate:10}]},ledger:{bgtCd:'__ALL',rows}},settings:{budget:[]},pane:{url:'old'}};
   const call = name => (...args) => calls.push([name,...args]);
-  const ctx = {S,root:{querySelector:s=>inputs[s.slice(1)]},el:{dataset:{}},e:{stopPropagation:call('stop')},v:'',renderMain:call('render'),renderPane:call('pane'),loadBudget:call('loadBudget'),loadLedger:call('loadLedger'),loadLedgerAll:call('loadLedgerAll'),loadMonthly:call('loadMonthly'),loadBudgetAll:call('loadBudgetAll'),budgetQuery:call('budgetQuery'),toast:m=>messages.push(m),saveLocal:()=>{calls.push(['save']); return true;},findAndOpenDocNo:call('findDocNo'),closeOverlay:call('closeOverlay'),openUrl:call('openUrl'),leavePane:()=>true,download:call('download'),copyRich:call('copyRich'),today:()=> '20261114',esc:x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),won:String,pct:x=>x+'%',ymd8:String,R:{toCsv:(data,columns)=>{calls.push(['csv',data,columns]);return 'CSV';}}};
+  const ctx = {S,root:{querySelector:s=>inputs[s.slice(1)]},el:{dataset:{}},e:{stopPropagation:call('stop')},v:'',renderMain:call('render'),renderPane:call('pane'),loadBudget:call('loadBudget'),loadLedger:call('loadLedger'),loadLedgerAll:call('loadLedgerAll'),loadMonthly:call('loadMonthly'),loadBudgetAll:call('loadBudgetAll'),budgetQuery:call('budgetQuery'),toast:m=>messages.push(m),saveLocal:()=>{calls.push(['save']); return true;},findAndOpenDocNo:call('findDocNo'),closeOverlay:call('closeOverlay'),openUrl:call('openUrl'),leavePane:()=>true,download:call('download'),copyRich:call('copyRich'),today:()=> '20261114',esc:x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),won:String,pct:x=>x+'%',ymd8:String,R:{toCsv:(data,columns)=>{calls.push(['csv',data,columns]);return 'CSV';},budgetRate}};
   const helper = ui.slice(ui.indexOf('  function ledgerView('),ui.indexOf('  function vBudget()'));
   vm.createContext(ctx); vm.runInContext(OWNERS_SRC + '\n' + helper,ctx);
   ctx.root.querySelectorAll = () => ctx._budgetInputs || [];

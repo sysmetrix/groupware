@@ -2160,6 +2160,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .hmx-bs{grid-column:1/-1;font-size:12px;line-height:1.5;color:var(--muted)}
 .wc .hmx-tag{margin-left:8px;padding:0 6px;border-radius:8px;background:var(--md-soft);color:var(--md);font-size:12px;font-style:normal;font-weight:700;white-space:nowrap}
 .wc .hmx-s-full{--bc:var(--md)}
+.wc .hmx-s-spent .hmx-tag{background:var(--soft);color:var(--muted)}
 .wc .hmx-s-over{--bc:var(--hi)}
 .wc .hmx-s-over .hmx-bv{color:var(--hi)}
 .wc .hmx-s-over .hmx-tag{background:var(--hi-soft);color:var(--hi)}

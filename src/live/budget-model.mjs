@@ -25,7 +25,7 @@ export function budgetRecords(all = {}) {
   const mk = (r, p, empty) => {
     const codes = String(r.path || '').split('|').filter(Boolean);
     const trail = codes.slice(0, -1).map(c => clean(names[c])).filter(Boolean);
-    return {project: p ? p.project : '', projectName: p ? p.name : '', level: r.level, code: r.code, name: clean(r.name), trail, hang: codes[1] || (r.level === '항' ? r.code : ''), budget: r.budget, executed: r.executed, balance: r.balance, rate: r.rate, empty};
+    return {project: p ? p.project : '', projectName: p ? p.name : '', level: r.level, code: r.code, name: clean(r.name), trail, hang: codes[1] || (r.level === '항' ? r.code : ''), budget: r.budget, executed: r.executed, balance: r.balance, rate: budgetRate(r.executed, r.budget), empty};
   };
   const out = [];
   for (const p of all.projects || []) for (const r of p.rows || []) out.push(mk(r, p, false));
@@ -34,9 +34,10 @@ export function budgetRecords(all = {}) {
 }
 /** 표시용 집행률. 잔액이 있으면 반올림해도 100.0%로 표시하지 않는다. */
 export function budgetRate(executed, budget) {
-  if (!(budget > 0)) return 0;
-  const rate = Math.round(executed / budget * 1000) / 10;
-  return Number(executed) < Number(budget) ? Math.min(99.9, rate) : rate;
+  const e = Number(executed), b = Number(budget);
+  if (!Number.isFinite(e) || !Number.isFinite(b) || b <= 0) return 0;
+  const rate = Math.round(e / b * 1000) / 10;
+  return e < b ? Math.min(99.9, rate) : rate;
 }
 
 /**
