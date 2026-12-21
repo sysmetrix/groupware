@@ -15,4 +15,6 @@ AGENTS.md(=CLAUDE.md)에서 옮긴 표다(2026-12-06). L4 파일 목록은 AGENT
 
 L4 파일(한 줄 수정이어도 L4): `src/live/wc/` 아래 `core/storage.js`, `drafting/draft-engine.js`, `drafting/payment-goods.js`, `safety/recorder.js`, `safety/governance.js`, `chat/ai.js`, `chat/engine.js`, `chat/tools-act.js`, 그리고 `src/live/wc/manifest.json`(이어 붙이는 순서), `core/gw-dom.js`(기안·기록기가 쓰는 그룹웨어 셀렉터), `src/live/collector.browser.js`, `src/live/ext/`, `scripts/live-build.mjs`, `scripts/lib/wc-parts.mjs`.
 
+이 표의 모델(Haiku·Sonnet·Opus)과 effort는 **Claude 하위 에이전트용**이다. Codex·agy 같은 다른 도구 배정은 `docs/orchestration/README.md`와 `TRIAL.md`가 정한다(레벨은 그대로 적용하고, L4는 작성자와 다른 도구가 읽기 전용으로 검토한다).
+
 하위 에이전트에 일을 넘길 때 이 표로 모델과 effort를 정한다. max effort와 다중 에이전트 전면 검토는 릴리스 묶음마다 한 번만 한다. 병렬로 쓰게 할 때는 파일 소유권 표를 먼저 만든다(`docs/design/home/00-CONTRACT.md` 방식).

@@ -89,7 +89,7 @@
     const projects = S.a.budget.projects || [];
     const rowFor = p => p.filter ? (p.rows || []).find(r => r.code === p.filter) : p.total;
     const failed = projects.filter(p => p.error || !rowFor(p)).length;
-    const list = projects.filter(p => !p.error && rowFor(p)).map(p => { const top = rowFor(p); return {name: p.label || p.filter || p.project, budget: top.budget, executed: top.executed, balance: top.balance, rate: top.rate}; });
+    const list = projects.filter(p => !p.error && rowFor(p)).map(p => { const top = rowFor(p); return {name: p.label || p.filter || p.project, budget: top.budget, executed: top.executed, balance: top.balance, rate: typeof R === 'object' && R && typeof R.budgetRate === 'function' ? R.budgetRate(top.executed, top.budget) : (top.budget > 0 ? top.executed / top.budget * 100 : 0)}; });
     const nav = {type: 'nav', label: '예산 집행 화면 열기', view: 'budget'};
     if (!list.length) return {ok: false, text: failed || (S.a.unknown && S.a.unknown.budget) || (S.settings.budget || []).length ? '관심 사업 예산을 읽지 못했습니다. 예산 화면에서 다시 확인해 주세요.' : '확인된 관심 사업이 없습니다. 예산 화면에서 내 사업을 추가해 주세요.', cards: [nav]};
     const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null, over = list.filter(x => Number(x.balance) < 0).length;

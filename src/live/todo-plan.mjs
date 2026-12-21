@@ -8,6 +8,7 @@ const TD_MAX_CONTENTS = 1500;
 export const TD_MAX_LN = 10; // 연결 문서·메일 최대 개수(저장은 짧은 묶음이라 1,500자 안에서 10개까지 들어간다)
 const TD_LN_ORIGIN = 'https://gw.bwyf.or.kr';
 import {kstNow} from './briefing.mjs';
+import {budgetRate} from './budget-model.mjs';
 const tdPad = n => String(n).padStart(2, '0');
 const tdIso = s => { const t = String(s || '').replace(/[^0-9]/g, ''); return t.length >= 8 ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}` : ''; };
 const tdDayNum = iso => Math.floor(Date.parse(iso + 'T00:00:00Z') / 86400000);
@@ -568,13 +569,13 @@ export function bpForecast({rows = [], plans = [], pending = {}, target = 100, c
     const forecast = r.executed + r.planned;
     const over = forecast - r.budget;
     if (over > 0 && r.planned > 0) warn.push({kind: 'over', code: r.code, text: `${r.name}: 계획이 예산보다 ${tdWon(over)}원 많습니다`});
-    return {...r, forecast, rate: r.budget ? r.executed / r.budget * 100 : 0, forecastRate: r.budget ? forecast / r.budget * 100 : 0, unplanned: Math.max(0, r.budget - forecast)};
+    return {...r, forecast, rate: budgetRate(r.executed, r.budget), forecastRate: r.budget ? forecast / r.budget * 100 : 0, unplanned: Math.max(0, r.budget - forecast)};
   });
   const sum = k => subjects.reduce((s, r) => s + r[k], 0);
   const budget = sum('budget'), executed = sum('executed'), planned = sum('planned'), forecast = executed + planned;
   const goal = budget * (Number(target) || 100) / 100;
   return {
-    budget, executed, planned, pending: sum('pending'), forecast, rate: budget ? executed / budget * 100 : 0, forecastRate: budget ? forecast / budget * 100 : 0,
+    budget, executed, planned, pending: sum('pending'), forecast, rate: budgetRate(executed, budget), forecastRate: budget ? forecast / budget * 100 : 0,
     target: Number(target) || 100, goal, gap: goal - forecast, close, subjects, items: items.sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999'))), warnings: warn,
   };
 }

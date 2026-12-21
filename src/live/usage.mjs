@@ -24,7 +24,7 @@ export function usageNormalize(log) {
       const src = kinds[kind];
       if (!src || typeof src !== 'object') continue;
       for (const [k, n] of Object.entries(src)) {
-        if (!US_KEY_RE.test(k) || !Number.isFinite(n) || n <= 0) continue;
+        if (!US_KEY_RE.test(k) || !Number.isFinite(n) || n < 1) continue;
         (d[kind] ||= {})[k] = Math.min(Math.floor(n), 1e6);
       }
     }
@@ -40,8 +40,9 @@ export function usageBump(log, kind, key, now = Date.now()) {
   const day = usageDay(now);
   const d = cur.days[day] ||= {};
   const bucket = d[kind] ||= {};
-  if (!(key in bucket) && Object.values(d).reduce((a, b) => a + Object.keys(b).length, 0) >= US_MAX_KEYS_PER_DAY) return cur;
-  bucket[key] = (bucket[key] || 0) + 1;
+  const hasKey = Object.hasOwn(bucket, key);
+  if (!hasKey && Object.values(d).reduce((a, b) => a + Object.keys(b).length, 0) >= US_MAX_KEYS_PER_DAY) return cur;
+  bucket[key] = (hasKey ? bucket[key] : 0) + 1;
   // 오래된 날은 지운다
   const cut = usageDay(Number(now) - USAGE_KEEP_DAYS * 86400000);
   for (const k of Object.keys(cur.days)) if (k < cut) delete cur.days[k];
@@ -75,7 +76,7 @@ export const USAGE_JOURNEYS = [
 export function usageSummary(log, {now = Date.now(), days = 28, views = []} = {}) {
   const cur = usageNormalize(log);
   const to = usageDay(now), from = usageDay(Number(now) - (Math.max(1, days) - 1) * 86400000);
-  const sum = Object.fromEntries(USAGE_KINDS.map(k => [k, {}]));
+  const sum = Object.fromEntries(USAGE_KINDS.map(k => [k, Object.create(null)]));
   let activeDays = 0;
   for (const [day, kinds] of Object.entries(cur.days)) {
     if (day < from || day > to) continue;
@@ -84,10 +85,10 @@ export function usageSummary(log, {now = Date.now(), days = 28, views = []} = {}
   }
   const rank = o => Object.entries(o).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const total = o => Object.values(o).reduce((a, b) => a + b, 0);
-  const tools = {...sum.tool};
+  const tools = Object.assign(Object.create(null), sum.tool);
   for (const [k, n] of Object.entries(sum.toolAi)) tools[k] = (tools[k] || 0) + n;
   const okTools = Object.fromEntries(Object.entries(tools).filter(([k]) => !k.endsWith(':err')));
-  const pick = (o, names) => names.includes('*') ? total(o) : names.reduce((a, n) => a + (o[n] || 0), 0);
+  const pick = (o, names) => names.includes('*') ? total(o) : names.reduce((a, n) => a + (Object.hasOwn(o, n) ? o[n] : 0), 0);
   const journeys = USAGE_JOURNEYS.map(j => ({id: j.id, label: j.label, etc: j.etc, views: pick(sum.view, j.view), acts: pick(sum.act, j.act), tools: pick(okTools, j.tool)})).map(j => ({...j, total: j.views + j.acts + j.tools}));
   const confirmOk = sum.act.chatConfirm || 0, confirmCancel = sum.act.chatCancel || 0;
   const confirmTotal = confirmOk + confirmCancel;
@@ -108,7 +109,7 @@ export function usageReport(log, {now = Date.now(), days = 28, views = [], versi
   const s = usageSummary(log, {now, days, views});
   const table = (rows, n = 15) => rows.length ? rows.slice(0, n).map(([k, v]) => `- ${k}: ${v}`).join('\n') : '- (없음)';
   const errs = (Array.isArray(errors) ? errors : []).filter(e => e && Number(e.at) >= Number(now) - days * 86400000);
-  const byWhere = {};
+  const byWhere = Object.create(null);
   for (const e of errs) { const w = String(e.where || '').replace(/[^\w가-힣 .:-]/g, '').slice(0, 40) || '(알 수 없음)'; byWhere[w] = (byWhere[w] || 0) + 1; }
   const lines = etc => s.journeys.filter(j => j.etc === etc).map(j => `- ${j.label}: ${j.total}회 (화면 ${j.views}, 버튼 ${j.acts}, 비서 도구 ${j.tools})`);
   return [
@@ -172,7 +173,7 @@ export function perfSummary(list) {
   const l = (Array.isArray(list) ? list : []).filter(x => x && Number.isFinite(x.ms));
   if (!l.length) return {n: 0};
   const ms = l.map(x => x.ms).sort((a, b) => a - b), med = ms.length % 2 ? ms[(ms.length - 1) / 2] : Math.round((ms[ms.length / 2 - 1] + ms[ms.length / 2]) / 2);
-  const slow = {};
+  const slow = Object.create(null);
   for (const x of l) for (const [name, t] of Array.isArray(x.top) ? x.top : []) if (US_AREA_RE.test(String(name))) slow[name] = Math.max(slow[name] || 0, Number(t) || 0);
   const worst = Object.entries(slow).sort((a, b) => b[1] - a[1])[0] || null;
   return {n: l.length, median: med, max: ms[ms.length - 1], last: l[l.length - 1].ms, failRuns: l.filter(x => x.fail > 0).length, worst};

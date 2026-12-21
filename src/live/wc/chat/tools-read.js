@@ -2,6 +2,7 @@
 // 모든 숫자는 '오늘 할 일'과 같은 기준(mineVisible, stateOf). 아직 읽지 못한 자료는 빈 결과로 단정하지 않고 "불러오는 중"이라고 답한다.
 // `llm` 필드는 외부 AI에 돌려줄 짧은 문장(개인정보 최소화)이고, `text`는 화면에 보이는 답이다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
+const bRateRead = (executed, budget) => typeof R === 'object' && R && typeof R.budgetRate === 'function' ? R.budgetRate(executed, budget) : (budget > 0 ? executed / budget * 100 : 0); // 집행률 표시(모델이 없는 조각 시험에서는 원래 계산)
 
   const chatSleep = ms => new Promise(r => setTimeout(r, ms));
   async function chatWait(cond, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (cond()) return true; await chatSleep(200); } return !!cond(); }
@@ -315,8 +316,9 @@
       if (hit && top) {
         const nm = hit.label || hit.filter || hit.project;
         const subs = hit.rows.filter(r => r.level === '세').slice(0, 5);
-        const subTxt = subs.length ? '\n' + subs.map(r => `• ${r.name}: 집행 ${won(r.executed)}원 (${pct(r.rate)}) / 잔액 ${won(r.balance)}원`).join('\n') : '';
-        return {ok: true, text: `${nm}(${hit.project}) 예산 ${won(top.budget)}원 · 집행 ${won(top.executed)}원(${pct(top.rate)}) · 잔액 ${won(top.balance)}원입니다.${dl ? ` ${dl.label}.` : ''}${subTxt}`, llm: `예산 ${won(top.budget)}원 · 집행 ${won(top.executed)}원(${pct(top.rate)}) · 실제 잔액 ${won(top.balance)}원. ${dl ? dl.label + '.' : '회계마감 미확인.'} 계획 없는 잔액은 별도 확인 필요.`, data: {project: hit.project, name: nm, budget: top.budget, executed: top.executed, balance: top.balance, rate: top.rate, details: subs.map(r => ({code: r.code, name: r.name, executed: r.executed, balance: r.balance, rate: r.rate}))}, cards: [{type: 'nav', label: '예산 집행 화면 열기', view: 'budget'}]};
+        const topRate = bRateRead(top.executed, top.budget);
+        const subTxt = subs.length ? '\n' + subs.map(r => `• ${r.name}: 집행 ${won(r.executed)}원 (${pct(bRateRead(r.executed, r.budget))}) / 잔액 ${won(r.balance)}원`).join('\n') : '';
+        return {ok: true, text: `${nm}(${hit.project}) 예산 ${won(top.budget)}원 · 집행 ${won(top.executed)}원(${pct(topRate)}) · 잔액 ${won(top.balance)}원입니다.${dl ? ` ${dl.label}.` : ''}${subTxt}`, llm: `예산 ${won(top.budget)}원 · 집행 ${won(top.executed)}원(${pct(topRate)}) · 실제 잔액 ${won(top.balance)}원. ${dl ? dl.label + '.' : '회계마감 미확인.'} 계획 없는 잔액은 별도 확인 필요.`, data: {project: hit.project, name: nm, budget: top.budget, executed: top.executed, balance: top.balance, rate: topRate, details: subs.map(r => ({code: r.code, name: r.name, executed: r.executed, balance: r.balance, rate: bRateRead(r.executed, r.budget)}))}, cards: [{type: 'nav', label: '예산 집행 화면 열기', view: 'budget'}]};
       }
       // 관심 사업에서 못 찾은 이름은 재단 전체 사업의 예산 과목에서 찾는다.
       const qq = String(a.project || '').replace(/(예산|집행률?|잔액|현황|얼마나?|남았어?|남은|어때|알려\s*줘|보여\s*줘|확인|해\s*줘|좀|[?？])/g, ' ').replace(/\s+/g, ' ').trim();

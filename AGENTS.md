@@ -6,6 +6,14 @@
 
 평가와 앞으로의 방향, 여러 작업자로 묶음을 도는 고도화 순환(5절)은 `docs/engineering/direction.md`, 고치고 확인하는 순환은 `docs/engineering/HARNESS.md`, 화면 기준은 `docs/design/principles.md`, AI 비서 기준은 `docs/ai-success-criteria.md`, 에이전트 팀과 여러 AI 회사 연결은 `docs/engineering/agent-team.md`에 있다.
 
+## AI 팀 운영 (Claude 조정 · Codex · agy)
+
+- 절차의 정본은 `docs/engineering/direction.md` 5절, 도구별 호출·권한·복제본 위치는 `docs/orchestration/README.md`, 카드 양식은 `docs/orchestration/TASK_TEMPLATE.md`, 시험 기록은 `docs/orchestration/TRIAL.md`다. 여기에는 요약만 둔다.
+- **Claude = 조정자**: 인터뷰, 카드 분해, 통합, 독립 검토 지정, `push`·`bump`·`docs/`·PR. **Codex·agy = 작업자**: 카드 하나를 독립 clone에서 구현하고 자기 브랜치에 커밋한다.
+- 작업자는 `push`·`bump`·`docs/` 변경을 하지 않고, 카드의 `소유 파일` 밖과 L4 파일(카드에 이름과 승인 표시가 있을 때만 예외)을 고치지 않는다. 막히면 멈추고 `막힘`으로 보고한다.
+- L2 이상이거나 모호한 지시는 코드 전에 인터뷰한다(목적, 완성 장면, 제약, 실패 모습, 검증, 우선순위). 추천 기본값을 붙여 한 번에 묻는다.
+- 하지 않은 일을 했다고 쓰지 않는다. 확인하지 못한 것은 `확인하지 못한 것`에 적고, 비용·한도처럼 모르는 값은 추정하지 않는다.
+
 ## 지금의 방향
 
 R1 리팩토링(v1.72.0)과 R2 정리는 끝났다. 그때 생긴 검사(영역 경계, 화면 상태 주인, 저장소 창구, HTML 이스케이프, 그룹웨어 셀렉터)는 계속 지킨다. 경과는 `docs/engineering/direction.md` 6·7절.
