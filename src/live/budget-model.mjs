@@ -32,6 +32,13 @@ export function budgetRecords(all = {}) {
   for (const r of all.empty || []) out.push(mk(r, null, true));
   return out;
 }
+/** 표시용 집행률. 잔액이 있으면 반올림해도 100.0%로 표시하지 않는다. */
+export function budgetRate(executed, budget) {
+  if (!(budget > 0)) return 0;
+  const rate = Math.round(executed / budget * 1000) / 10;
+  return Number(executed) < Number(budget) ? Math.min(99.9, rate) : rate;
+}
+
 /**
  * v1.24 budgetAll() 결과 → 사업별 합계. 예산 집행 > 재단 전체 화면과 같은 계산(관 단위 합, 세입 사업은 income).
  * 조회 실패한 사업은 빼고, 사업마다 관 단위 내역(top)을 함께 돌려준다.
@@ -42,8 +49,11 @@ export function budgetProjectTotals(all = {}) {
     const gw = (p.rows || []).filter(r => r.level === '관' && (r.budget || r.executed));
     const budget = gw.reduce((s, r) => s + (Number(r.budget) || 0), 0), executed = gw.reduce((s, r) => s + (Number(r.executed) || 0), 0);
     const income = /세입/.test(p.name || '') || (!budget && executed > 0);
-    const rate = budget ? Math.round(executed / budget * 1000) / 10 : 0;
-    return {project: String(p.project || ''), name: clean(p.name), budget, executed, balance: budget - executed, rate, income, top: gw.map(r => ({code: r.code, name: clean(r.name), budget: Number(r.budget) || 0, executed: Number(r.executed) || 0, balance: (Number(r.budget) || 0) - (Number(r.executed) || 0), rate: Number(r.budget) ? Math.round(Number(r.executed) / Number(r.budget) * 1000) / 10 : 0}))};
+    const top = gw.map(r => {
+      const budget = Number(r.budget) || 0, executed = Number(r.executed) || 0;
+      return {code: r.code, name: clean(r.name), budget, executed, balance: budget - executed, rate: budgetRate(executed, budget)};
+    });
+    return {project: String(p.project || ''), name: clean(p.name), budget, executed, balance: budget - executed, rate: budgetRate(executed, budget), income, top};
   });
 }
 /** 질문 남은 말(예: "A201 야", "전략경영실운영")에서 사업 하나를 고른다. 낱말 하나가 사업 코드와 같거나 사업 이름 전체와 같을 때만. 여럿이면 null. */
@@ -105,10 +115,9 @@ export function budgetUnusedRisk(unplanned, deadline) {
 export function budgetFlag(r = {}, elapsedPct = null) {
   const budget = Number(r.budget) || 0, executed = Number(r.executed) || 0;
   const balance = Number.isFinite(Number(r.balance)) && r.balance !== null && r.balance !== '' ? Number(r.balance) : budget - executed;
-  const rate = Number.isFinite(Number(r.rate)) ? Number(r.rate) : budget ? executed / budget * 100 : 0;
   if (balance < 0) return {label: '초과', tone: 'urgent'};
   if (budget > 0 && balance === 0) return {label: '다 씀', tone: 'tag'};
-  if (budget > 0 && rate >= 95) return {label: '거의 다 씀', tone: 'check'};
+  if (balance > 0 && budgetRate(executed, budget) >= 95) return {label: '거의 다 씀', tone: 'check'};
   return null;
 }
 const BGT_LV = {세: 3, 목: 2, 항: 1, 관: 0};

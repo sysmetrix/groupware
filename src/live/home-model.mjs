@@ -1,6 +1,7 @@
 // GW 비서 · 홈 모델(순수 함수). 화면/DOM/브라우저 값에 의존하지 않는다.
 // briefing.mjs 뒤에 이어 붙어 한 범위로 번들되므로 import 금지, 비공개 이름은 hmo 접두, 내보내기 이름은 homeXxx.
 import {dayNumber, kstNow} from './briefing.mjs';
+import {budgetFlag, budgetRate} from './budget-model.mjs';
 
 const hmoN = v => (Number.isFinite(Number(v)) ? Math.max(0, Math.trunc(Number(v))) : 0);
 const hmoCut = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -259,7 +260,7 @@ export function homeMoneyShort(n) {
 
 /**
  * v1.47 홈 '내 담당사업 예산 집행률' 카드. projects는 수집기가 읽은 관심 사업 예산(누계)이고 홈은 새로 조회하지 않는다.
- * 사업마다 rows[0]이 그 사업(또는 단위사업) 합계다. 상태는 초과 → 거의 다 씀 → 순조(v1.109.3: 올해 경과율과 견주는 '빠름·느림'은 폐지, 회계마감 기준은 budgetDeadline).
+ * 사업마다 rows[0]이 그 사업(또는 단위사업) 합계다. 표시 문구는 예산 과목표와 같은 budgetFlag를 쓴다.
  * nameOf(p)가 있으면 사업 이름을 그것으로 만든다.
  */
 export function homeBudgetCards(projects = [], elapsedPct = null, nameOf = null) { // elapsedPct는 예전 호출 모양을 지키려고 받기만 한다(v1.109.3: 직선 시간 기준을 쓰지 않는다)
@@ -272,15 +273,15 @@ export function homeBudgetCards(projects = [], elapsedPct = null, nameOf = null)
     const budget = top ? Number(top.budget) : NaN, executed = top ? Number(top.executed) : NaN;
     if (!top || !Number.isFinite(budget) || !Number.isFinite(executed)) return {...base, state: 'error', label: '조회 실패', tip: '이 사업의 예산을 읽지 못했습니다'};
     if (!(budget > 0)) return {...base, state: 'error', label: '예산 0원', budget, executed, tip: '읽힌 예산이 0원이라 집행률을 낼 수 없습니다'};
-    const left = budget - executed, rate = r1(executed / budget * 100);
-    let state = 'ok', label = '순조';
-    if (left < 0) { state = 'over'; label = '초과'; }
-    else if (rate >= 95) { state = 'full'; label = '거의 다 씀'; }
+    const left = budget - executed, rate = budgetRate(executed, budget);
+    const flag = budgetFlag({budget, executed, balance: left});
+    const state = {urgent: 'over', check: 'full', tag: 'spent'}[flag?.tone] || 'ok';
+    const label = flag?.label || '순조';
     return {...base, state, label, budget, executed, left, rate, leftRate: r1(Math.max(0, left) / budget * 100), tip: ''};
   });
   const ok = items.filter(x => x.state !== 'error');
   const budget = ok.reduce((s, x) => s + x.budget, 0), executed = ok.reduce((s, x) => s + x.executed, 0);
-  const total = ok.length && budget > 0 ? {budget, executed, left: budget - executed, rate: r1(executed / budget * 100), count: ok.length} : null;
+  const total = ok.length && budget > 0 ? {budget, executed, left: budget - executed, rate: budgetRate(executed, budget), count: ok.length} : null;
   return {empty: !list.length, items, total, failed: items.length - ok.length};
 }
 
