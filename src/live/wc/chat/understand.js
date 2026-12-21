@@ -149,18 +149,24 @@
       if (!ok) return plain('AI 전송을 취소해');
     }
     const f = cuFocus(), asks = f && String(f.uid) === String(x.ref.uid) && f.ai ? f.ai.asks : [];
+    const maskedSubject = R.cuMaskBody(subject, 200), maskedPoints = R.cuMaskBody(points || '', 300);
     let lines;
-    try { lines = R.cuParseReply(await cuGeminiText(R.CU_REPLY_SYSTEM, R.cuReplyUserPrompt({subject: R.cuMaskBody(subject, 200), body: R.cuMaskBody(body, 4000), points: R.cuMaskBody(points || '', 300), asks}), false, 800, allow)); }
+    try { lines = R.cuParseReply(await cuGeminiText(R.CU_REPLY_SYSTEM, R.cuReplyUserPrompt({subject: maskedSubject, body: R.cuMaskBody(body, 4000), points: maskedPoints, asks}), false, 800, allow)); }
     catch (e) { logError('cu.reply', e.message); return plain(`AI 초안을 만들지 못해(${cuAiErr(e)})`); }
     if (!lines.length) return plain('AI가 빈 초안을 돌려줘');
-    return {via: 'ai', lines, note: ''};
+    return {via: 'ai', lines, note: '', basis: {subject: maskedSubject, hasPoints: !!maskedPoints, asks: asks.length}};
   }
   async function cuReplyDraft(x, q, points, allow = null) {
     const d = await cuMailDraftFor(x, {points, allow, asked: true});
     cuSetFocus(x);
-    const r = await cmdMailReplyTo(String(q || '채팅 요청'), 'custom', x, d.lines);
+    const r = typeof cmdMailReplyTo === 'function' ? await cmdMailReplyTo(String(q || '채팅 요청'), 'custom', x, d.lines, 're', d.via) : 'cancel';
     const label = d.via === 'ai' ? 'AI 초안' : '기본 문안';
-    const shown = {type: 'note', sensitive: true, tone: 'info', text: `**${label}**\n${d.lines.join('\n')}`};
+    const basis = d.basis ? [
+      `메일 「${cuCut(d.basis.subject, 40) || '(제목 없음)'}」 본문(가림 처리)`,
+      ...(d.basis.hasPoints ? ['말씀하신 요점'] : []),
+      ...(d.basis.asks ? [`메일에서 정리한 요청 ${d.basis.asks}건`] : []),
+    ].join(' · ') : '없음(기본 문안)';
+    const shown = {type: 'note', sensitive: true, tone: 'info', text: `**${label}**\n${d.lines.join('\n')}\n근거: ${basis}`};
     const lead = d.note ? d.note.replace(/\s*괄호 안내를 지우고.*$/, '') + ' ' : '';
     if (r !== 'filled' && r !== 'opened') { copyText(d.lines.join('\n')); return {ok: false, text: '답장 창을 열지 않았습니다(작성 중인 화면을 지켰거나 취소). 초안은 복사해 두었습니다.', cards: [shown]}; }
     if (r === 'opened') { copyText(d.lines.join('\n')); return {ok: true, text: `${lead}답장 창은 열었지만 초안을 넣지 못했습니다. 초안을 복사해 두었으니 본문에 붙여넣기(Ctrl+V) 하세요. [보내기]는 직접 누릅니다.`, cards: [shown]}; }
