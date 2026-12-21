@@ -363,13 +363,16 @@
     if (m) {
       const iso = d => d.slice(0,4) + '-' + d.slice(4,6) + '-' + d.slice(6);
       const from = iso(m[1]), to = iso(m[2]);
-      return '초안 기간: ' + from + ' ~ ' + to + (from !== range.from || to !== range.to ? ' · 조회 기간과 다름' : '') + reportAgeNote(text);
+      const curFrom = range && range.from, curTo = range && range.to;
+      const different = !!(curFrom && curTo && (from !== curFrom || to !== curTo));
+      return '초안 기간: ' + from + ' ~ ' + to + (different ? ' · 조회 기간과 다름(지금 ' + curFrom + ' ~ ' + curTo + ')' : '') + reportAgeNote(text) + (different ? ' — [이 기간으로 초안 만들기]를 누르면 새로 만듭니다' : '');
     }
     const p = R.weeklyDraftPeriod(text);
     if (!p) return '초안에 보고 기간이 표시되어 있지 않습니다.';
     const md = d => Number(d.slice(5,7)) + '/' + Number(d.slice(8,10));
-    const different = range.from && range.to && p.label !== md(range.from) + '~' + md(range.to);
-    return '초안 기간: ' + p.label + (p.stale ? ' · 지난 초안' : '') + (different ? ' · 조회 기간과 다름' : '');
+    const curLabel = range && range.from && range.to ? md(range.from) + '~' + md(range.to) : '';
+    const different = !!curLabel && p.label !== curLabel;
+    return '초안 기간: ' + p.label + (p.stale ? ' · 지난 초안' : '') + (different ? ' · 조회 기간과 다름(지금 ' + curLabel + ') — [이 기간으로 초안 만들기]를 누르면 새로 만듭니다' : '');
   }
   // v1.141: 초안 머리의 '자료 조회 기준' 시각이 한 시간 넘게 지났으면 알려 준다(자료가 그사이 바뀌었을 수 있다).
   function reportAgeNote(text) {
