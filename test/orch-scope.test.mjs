@@ -21,3 +21,9 @@ test('허용 밖 파일이 있으면 ok가 false이고 목록을 돌려준다', 
 test('변경이 없으면 ok다', () => {
   assert.deepEqual(scopeCheck([], ['a']), {files: [], outside: [], ok: true});
 });
+
+test('폴더 허용은 접두사만 인정한다(경로 중간에 같은 이름이 있어도 허용하지 않는다)', () => {
+  assert.equal(allowedBy('src/live/usage.mjs', 'src/live/'), true);
+  assert.equal(allowedBy('other/src/live/usage.mjs', 'src/live/'), false);
+  assert.equal(allowedBy('docs/src/live/a.md', 'src/live/'), false);
+});
