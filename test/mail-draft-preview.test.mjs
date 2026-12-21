@@ -50,17 +50,19 @@ function chatEnv({aiReply = '보내주신 자료를 확인했습니다.\n내일 
   return {api, confirms, replies, copied};
 }
 
-function composeEnv({draft, confirmResult = true} = {}) {
+function composeEnv({draft, confirmResult = true, onConfirm = null, mailRef = {box: 'INBOX', uid: '12', subject: '협조 요청'}, withToast = true} = {}) {
   const confirms = [], runs = [], copied = [], toasts = [];
-  const S = {pane: {fillBusy: false, url: 'https://gw.example/mail/read'}};
-  const api = vm.runInNewContext(composePart + '\n;({autoFillMail})', {
+  const S = {pane: {fillBusy: false, url: 'https://gw.example/mail/read?uid=12'}};
+  let currentMail = mailRef;
+  const ctx = {
     R,
     S,
-    paneMailRef: () => ({box: 'INBOX', uid: '12', subject: '협조 요청'}),
+    paneMailRef: () => currentMail,
     isMailCompose: () => false,
     cuMailDraftFor: async () => draft,
     confirmAct: async (anchor, title, message, okLabel) => {
       confirms.push({anchor, title, message, okLabel});
+      if (onConfirm) onConfirm({S, setMail: next => { currentMail = next; }});
       return confirmResult;
     },
     autoFillMailRun: async (templateType, custom, note) => {
@@ -68,8 +70,9 @@ function composeEnv({draft, confirmResult = true} = {}) {
       return true;
     },
     copyText: text => copied.push(text),
-    toast: msg => toasts.push(msg),
-  });
+  };
+  if (withToast) ctx.toast = msg => toasts.push(msg);
+  const api = vm.runInNewContext(composePart + '\n;({autoFillMail})', ctx);
   return {api, S, confirms, runs, copied, toasts};
 }
 
@@ -182,6 +185,57 @@ test('메일 화면 경로: 1,200자를 넘는 AI 초안은 미리보기에서 �
   assert.equal(confirms[0].message, full.slice(0, 1200) + '…');
   assert.equal(runs.length, 0);
   assert.deepEqual(copied, [full]);
+});
+
+test('메일 화면 경로: 확인 창이 떠 있는 동안 다른 메일로 바뀌면 승인해도 편집기에 넣지 않고 복사·안내한다', async () => {
+  const lines = ['이전 메일의 AI 초안입니다.'];
+  const {api, S, confirms, runs, copied, toasts} = composeEnv({
+    draft: {via: 'ai', lines, note: ''},
+    confirmResult: true,
+    onConfirm: ({setMail}) => {
+      setMail({box: 'INBOX', uid: '99', subject: '다른 메일'});
+    },
+  });
+  const ok = await api.autoFillMail('ai', null, null);
+  assert.equal(ok, false);
+  assert.equal(S.pane.fillBusy, false);
+  assert.equal(confirms.length, 1);
+  assert.equal(runs.length, 0);
+  assert.deepEqual(copied, [lines.join('\n')]);
+  assert.ok(toasts.includes('화면이 바뀌어 초안을 넣지 않았습니다. 초안은 복사해 두었습니다.'));
+});
+
+test('메일 화면 경로: 확인 창이 떠 있는 동안 처리 창 URL이 바뀌면 승인해도 편집기에 넣지 않고 복사·안내한다', async () => {
+  const lines = ['이전 화면의 AI 초안입니다.'];
+  const {api, S, confirms, runs, copied, toasts} = composeEnv({
+    draft: {via: 'ai', lines, note: ''},
+    confirmResult: true,
+    onConfirm: ({S: state}) => {
+      state.pane.url = 'https://gw.example/mail/read?uid=99';
+    },
+  });
+  const ok = await api.autoFillMail('ai', null, null);
+  assert.equal(ok, false);
+  assert.equal(S.pane.fillBusy, false);
+  assert.equal(confirms.length, 1);
+  assert.equal(runs.length, 0);
+  assert.deepEqual(copied, [lines.join('\n')]);
+  assert.ok(toasts.includes('화면이 바뀌어 초안을 넣지 않았습니다. 초안은 복사해 두었습니다.'));
+});
+
+test('메일 화면 경로: toast가 없는 격리 환경에서도 취소 분기가 예외 없이 복사하고 종료한다', async () => {
+  const lines = ['확인했습니다.'];
+  const {api, S, confirms, runs, copied} = composeEnv({
+    draft: {via: 'ai', lines, note: ''},
+    confirmResult: false,
+    withToast: false,
+  });
+  const ok = await api.autoFillMail('ai', null, null);
+  assert.equal(ok, false);
+  assert.equal(S.pane.fillBusy, false);
+  assert.equal(confirms.length, 1);
+  assert.equal(runs.length, 0);
+  assert.deepEqual(copied, [lines.join('\n')]);
 });
 
 test('askConfirm은 초안 본문의 HTML 특수문자를 이스케이프해 표시한다', async () => {
