@@ -40,8 +40,9 @@ export function usageBump(log, kind, key, now = Date.now()) {
   const day = usageDay(now);
   const d = cur.days[day] ||= {};
   const bucket = d[kind] ||= {};
-  if (!(key in bucket) && Object.values(d).reduce((a, b) => a + Object.keys(b).length, 0) >= US_MAX_KEYS_PER_DAY) return cur;
-  bucket[key] = (bucket[key] || 0) + 1;
+  const hasKey = Object.hasOwn(bucket, key);
+  if (!hasKey && Object.values(d).reduce((a, b) => a + Object.keys(b).length, 0) >= US_MAX_KEYS_PER_DAY) return cur;
+  bucket[key] = (hasKey ? bucket[key] : 0) + 1;
   // 오래된 날은 지운다
   const cut = usageDay(Number(now) - USAGE_KEEP_DAYS * 86400000);
   for (const k of Object.keys(cur.days)) if (k < cut) delete cur.days[k];
