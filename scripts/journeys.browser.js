@@ -378,10 +378,11 @@
   check('머리줄의 이름은 짧게 \'관점\'과 \'보기\'임', legends.join(',') === '관점,보기' && !/자료 보기·활용|관점 선택/.test(text($('.pol-bar')) + text($('.pol-modebar'))), legends.join(','));
   // 0) 시설·현장 첫 화면: 한 문장 → 챙길 목록, 접힌 주제 줄
   check('시설·현장 첫 화면이 한 문장으로 시작하고 챙길 목록이 보임', text($('#pol-brief .pol-ff-h')).length > 8 && $$('#pol-brief .pol-ff-todo .pol-li').length > 0, text($('#pol-brief .pol-ff-h')));
-  check('주제 줄은 접혀 있고 [주제 바꾸기]로 펼쳐짐', $('#polPickBtn') && $('#polPickBtn').getAttribute('aria-expanded') === 'false' && $('#polPickBody').hidden && click($('#polPickBtn')) && $('#polPickBtn').getAttribute('aria-expanded') === 'true' && $$('.pol-pick [data-act="polTopic"]').length >= 18, '');
+  check('분야·직접 입력 펼치기', $('#polPickBtn') && $('#polPickBtn').getAttribute('aria-expanded') === 'false' && $('#polPickBody').hidden && click($('#polPickBtn')) && $('#polPickBtn').getAttribute('aria-expanded') === 'true' && $$('.pol-pick [data-act="polTopic"]').length >= 18, '');
   click($('.pol-pick [data-act="polTopic"][data-v="young"]')); await wait(500);
-  check('주제를 고르면 바뀌고 다시 접힘', text($('.pol-pick-h > b')) === '청년' && $('#polPickBody').hidden && !BAD.test(text($('.pol-sec'))), text($('.pol-pick-h')));
-  click($('#polPickBtn')); await wait(150); click($('.pol-pick [data-act="polTopic"][data-v="youth"]')); await wait(500);
+  check('주제를 고르면 바뀌고 다시 접힘', !!$('.pol-pick [aria-pressed="true"][data-v="young"]') && $('#polPickBody').hidden && !BAD.test(text($('.pol-sec'))), text($('.pol-pick')));
+  click($('.pol-pick [data-act="polTopic"][data-v="youth"]')); await wait(500);
+  check('접힌 상태에서 청소년으로 바로 전환', !!$('.pol-pick [data-v="youth"][aria-pressed="true"]') && $('#polPickBody').hidden, '');
   // 1) 보기 탭의 이름·구성이 관점마다 다르다
   for (const role of polRoles) {
     pickRole(role); await wait(500);
