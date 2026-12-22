@@ -26,7 +26,7 @@ test('현황판: 중요한 순서의 묶음과 줄, 줄마다 건수·최근·�
   assert.deepEqual([by.notice.n, by.notice.tone, by.notice.gist], [2, 'hot', '7일 안 마감 1건 · 가장 빠른 D-2']);
   assert.deepEqual(by.notice.top.map(x => [x.name, x.when]), [['예고 가', 'D-2'], ['예고 나', 'D-20']]);
   assert.deepEqual([by.bill.n, by.bill.latest, by.bill.top.map(x => x.name)], [4, '20261201', ['가 법안', '나 법안', '다 법안']]);
-  assert.match(by.bill.gist, /최근 3개월 \d+건 · 계류 중 50%/);
+  assert.match(by.bill.gist, /최근 3개월 \d+건\(이번 달 제외\) · 계류 중 50%/);
   assert.match(by.bill.top[0].url, /^https:\/\/likms\.assembly\.go\.kr\/bill\/billDetail\.do\?billId=b1/);
   assert.equal(by.petition.gist, '가장 최근 2026-08-11'); assert.equal(by.report.top[0].url, 'https://www.nars.go.kr/a');
   assert.deepEqual([by.law.n, by.law.gist, by.ordin.n, by.rule.gist, by.expc.n, by.expc.gist], [1, '최근 1년 제·개정 1개', 1, '최근 1년 발령 1건', 0, '최근 1년 회신 0건']);

@@ -105,7 +105,7 @@ test('홈 정책 요약: 키가 있으면 12개월 막대·늘어남, 없으면 
   assert.equal(s.max, 4);
   assert.equal(s.latest.length, 3);
   assert.equal(s.latest[0].date, '20261201');
-  assert.equal(s.recent3, 10);
+  assert.equal(s.recent3, 9); // 9·10·11월(이번 달 제외, 정책 동향 화면과 같은 기준)
   assert.ok(s.pop && s.pop.b === 100);
   const k = policyHomeSummary({full: false, total: 42, rows: rows.slice(0, 5)}, '20261210', null);
   assert.equal(k.series.length, 0);
