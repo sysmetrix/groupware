@@ -93,6 +93,19 @@ test('대조 재시도 실패와 전부 미확인은 이전 성공을 덮어쓰�
   }
 });
 
+test('다시 읽기가 늦거나 덜 그려져도 첫 회차에서 확인한 결과는 반영한다', async () => {
+  const code = readFileSync(new URL('../src/live/wc/schedule/gsync.js', import.meta.url), 'utf8');
+  const first = {ok:true,account:'a@example.com',accountVerified:true,days:{'20261115':[],'20261116':null}};
+  for (const second of [{ok:false,error:'timeout'},{ok:true,account:'',accountVerified:false,days:{'20261116':null}}]) {
+    let saved; const responses=[first,second];
+    const ctx={responses,S:{settings:{gcal:{email:'a@example.com'}},appsC:{user:'u',data:{}},open:false},currentKey:'u',HOME_ACTS:{},
+      store:{get:()=>saved,set:(_k,v)=>{saved=v;return true}},renderMain:()=>{},toast:()=>{},document:{documentElement:{getAttribute:()=> '1'}},
+      gcalList:()=>[],R:{gsyncNeedDates:items=>items.map(i=>i.d),gsyncNormalizeExisting,gsyncPlan:()=>({items:[],counts:{}})}};
+    vm.createContext(ctx);vm.runInContext(code+"\ngsyncGet = existing => ({items: existing ? [{state:'synced',d:'20261115'},{state:'unverified',d:'20261116'}] : [{state:'unverified',d:'20261115'},{state:'unverified',d:'20261116'}], counts:{}}); gsyncRead = async () => responses.shift() || {ok:false,error:'timeout'}; this.run=gsyncCompare; this.state=gsyncState;",ctx);
+    await ctx.run(); assert.ok(saved, JSON.stringify(second)); assert.deepEqual([saved.dates,saved.unknownDates],[['20261115'],['20261116']]); assert.equal(ctx.state().err,'');
+  }
+});
+
 test('대조 성공 시 확인 범위와 미확인 날짜를 따로 저장한다', async () => {
   const code=readFileSync(new URL('../src/live/wc/schedule/gsync.js',import.meta.url),'utf8'); let saved, n=0;
   const ctx={S:{settings:{gcal:{email:'a@example.com'}},appsC:{user:'u',data:{}},open:false},currentKey:'u',HOME_ACTS:{},

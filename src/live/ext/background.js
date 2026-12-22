@@ -171,7 +171,7 @@ async function readOne(tabId, ymd, careful) {
   // 이 PC의 시계로 '오늘'을 판단하면 자정을 넘길 때 앞서 읽던 어제 화면을 오늘 것으로 잘못 받을 수 있다.
   const titleIs = t => { const m = /(\d{4})년 (\d{1,2})월 (\d{1,2})일/.exec(t || ''); return !!m && m[1] + m[2].padStart(2, '0') + m[3].padStart(2, '0') === ymd; };
   const t0 = Date.now();
-  let last = '', stable = 0, why = 'no-render';
+  let last = '', stable = 0, why = 'no-render', acctAt = 0;
   while (Date.now() - t0 < (careful ? 40000 : 30000)) {
     await sleep(400);
     let r;
@@ -186,20 +186,24 @@ async function readOne(tabId, ymd, careful) {
     stable = key === last ? stable + 1 : 0;
     last = key;
     const el = Date.now() - t0;
+    // 위쪽 계정 단추가 아직 없으면 화면이 덜 그려진 것이다. 이때의 '일정 0건'을 믿으면 있는 일정을 없다고 하게 되므로 받지 않고, 끝내 안 보이면 읽지 못한 날로 둔다(천천히 다시 읽는다).
+    if (!r.account) { why = 'no-account'; if (r.main && el >= (careful ? 30000 : 15000)) return {error: 'timeout', why}; continue; }
+    if (!acctAt) acctAt = Date.now(); // 계정 단추가 일정보다 먼저 그려질 수 있어, 빈 날은 단추가 보인 뒤에도 잠시 더 비어 있을 때만 받는다
     if (r.texts.length && stable >= (careful ? 10 : 6) && el >= (careful ? 6000 : 3500)) return {texts: r.texts, account: r.account || ''};
-    if (!r.texts.length && r.main && el >= (careful ? 14000 : 9000)) return {texts: [], account: r.account || ''};
+    if (!r.texts.length && r.main && el >= (careful ? 14000 : 9000) && Date.now() - acctAt >= (careful ? 5000 : 3000)) return {texts: [], account: r.account || ''};
   }
   return {error: 'timeout', why};
 }
 
 async function readDays(dates, careful, onProgress, aborted, want = '') {
   const days = {}, why = {}, queue = dates.slice(), accounts = new Set();
-  let done = 0, loginError = false, mismatch = '', accountUnknown = false;
+  let done = 0, loginError = false, mismatch = '', accountUnknown = false, noAcct = 0;
   const tabs = [];
   const worker = async () => {
     let tab;
     try { tab = await chrome.tabs.create({url: 'about:blank', active: false}); tabs.push(tab.id); await trackTab(tab.id, true); } catch (e) { return; }
-    while (queue.length && !aborted() && !loginError && !mismatch) {
+    // 처음 네 날에서 모두 계정 단추를 못 찾으면 더 읽어도 같으므로 멈춘다(계정을 확인하지 못했다는 안내가 빨리 나온다).
+    while (queue.length && !aborted() && !loginError && !mismatch && !(noAcct >= WORKERS && !accounts.size)) {
       const ymd = queue.shift();
       const r = await readOne(tab.id, ymd, careful);
       if (r.error === 'login') loginError = true;
@@ -208,6 +212,7 @@ async function readDays(dates, careful, onProgress, aborted, want = '') {
       if (Array.isArray(r.texts) && !r.account) accountUnknown = true;
       days[ymd] = r.texts || null; // null = 읽지 못함(대조 화면에서 "미확인"으로 남는다)
       if (r.why) why[ymd] = r.why;
+      if (r.why === 'no-account') noAcct++;
       done++;
       onProgress(done, dates.length);
     }

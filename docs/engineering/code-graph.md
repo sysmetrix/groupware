@@ -53,7 +53,7 @@ flowchart LR
   mchat_team_js["chat/team<br/>401줄"]
   mchat_tools_read_js["chat/tools-read<br/>475줄"]
   mchat_tools_act_js["chat/tools-act<br/>302줄"]
-  mschedule_gsync_js["schedule/gsync<br/>213줄"]
+  mschedule_gsync_js["schedule/gsync<br/>215줄"]
   mwork_docs_js["work/docs<br/>135줄"]
   mchat_tools_more_js["chat/tools-more<br/>453줄"]
   msettings_automation_js["settings/automation<br/>362줄"]
@@ -875,7 +875,7 @@ flowchart LR
 | chat/team.js | 401 | 24 |
 | chat/tools-read.js | 475 | 11 |
 | chat/tools-act.js | 302 | 7 |
-| schedule/gsync.js | 213 | 23 |
+| schedule/gsync.js | 215 | 23 |
 | work/docs.js | 135 | 13 |
 | chat/tools-more.js | 453 | 13 |
 | settings/automation.js | 362 | 30 |

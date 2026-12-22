@@ -132,7 +132,7 @@ test('계획서 읽기: 금액·부기 세목·행사일', () => {
 
 test('계획서 후보: 이미 결의된 금액을 빼고 남은 금액', () => {
   const ledger = [{date: '20261118', desc: '2026. 청소년 성장 자문회의 참석수당 지급', amount: 1200000, code: '가1001010'}, {date: '20260310', desc: '자문회의 다과', amount: 50000, code: '가1001110'}];
-  const c = T.bpPlanCandidates({docs: [DOC, {title: '다른 결과보고', body: ''}], rows: ROWS, ledger, year: 2026, taken: []});
+  const c = T.bpPlanCandidates({docs: [DOC, {title: '다른 결과보고', body: ''}], rows: ROWS, ledger, year: 2026, taken: [], now: new Date('2026-11-25T03:00:00Z')});
   assert.equal(c.length, 1);
   assert.equal(c[0].spent, 1200000);
   assert.equal(c[0].remain, 100000);

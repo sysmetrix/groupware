@@ -15,7 +15,7 @@ function fakePort(origin, name = 'gcal-read') {
     postMessage: m => sent.push(m), disconnect() { onDis.fire(); }, _msg: m => onMsg.fire(m), _dis: () => onDis.fire()};
 }
 
-async function loadBackground(dayTexts, {landed = u => u, title = '', speed = 1} = {}) {
+async function loadBackground(dayTexts, {landed = u => u, title = '', speed = 1, paint = () => true} = {}) {
   // speed: 시간 제한까지 기다리는 시험을 빨리 끝내기 위해 확장 안의 시계와 대기를 함께 빠르게 돌린다.
   const t0 = Date.now(), Clock = speed === 1 ? Date : class extends Date { static now() { return t0 + (Date.now() - t0) * speed; } };
   const onConnect = listeners(), onUpdated = listeners(), created = [], removed = [], visited = [];
@@ -34,7 +34,8 @@ async function loadBackground(dayTexts, {landed = u => u, title = '', speed = 1}
       const ymd = m ? m[1] + String(m[2]).padStart(2, '0') + String(m[3]).padStart(2, '0') : '';
       const spec = dayTexts[ymd];
       if (spec === 'login') return [{result: {texts: [], host: 'accounts.google.com', main: true}}];
-      return [{result: {texts: spec || [], host: 'calendar.google.com', href: landed(t.url), title, main: true}}];
+      const drawn = paint(ymd, visited.filter(u => u === t.url).length); // 덜 그려진 화면: 계정 단추도 일정도 아직 없다
+      return [{result: {texts: drawn ? spec || [] : [], host: 'calendar.google.com', href: landed(t.url), title, main: true, account: drawn ? 'me@gmail.com' : ''}}];
     }},
   };
   const ctx = vm.createContext({chrome, setTimeout: (f, ms) => setTimeout(f, ms / speed), clearTimeout, Date: Clock, JSON, Promise, Array, Set, Object, Error, URL, RegExp, String});
@@ -71,6 +72,16 @@ test('background: 구글이 날짜를 뗀 오늘 주소는 화면 제목의 날�
   assert.deepEqual(await run('20261222', 'Google Calendar - 2026년 12월 22일 (화요일), 오늘'), [ev]);
   assert.equal(await run('20261223', 'Google Calendar - 2026년 12월 22일 (화요일), 오늘'), null, '자정을 넘겨도 어제 화면을 오늘 것으로 받지 않는다');
   assert.equal(await run('20261222', 'Google Calendar'), null, '날짜를 확인할 수 없으면 확인하지 못한 날로 둔다');
+});
+
+test('background: 덜 그려진 화면을 일정 없는 날로 받지 않고, 다른 날의 결과와 계정 확인은 살린다', async () => {
+  const ev = '09:00~18:00, 관내출장(8), 캘린더: 5 BWYF 근태, 위치 없음, 2026년 12월 24일 관내출장(8) 09:00~18:00';
+  const bg = await loadBackground({20261223: [], 20261224: [ev], 20270106: [ev]}, {speed: 40, paint: d => d !== '20270106'});
+  const port = fakePort('https://gw.bwyf.or.kr'); bg.connect(port); port._msg({dates: ['20261223', '20261224', '20270106']});
+  await until(() => port.sent.some(m => m.type === 'result'));
+  const res = port.sent.at(-1);
+  assert.deepEqual(JSON.parse(JSON.stringify([res.days['20261223'], res.days['20261224'], res.days['20270106']])), [[], [ev], null]);
+  assert.equal(res.why['20270106'], 'no-account'); assert.equal(res.accountVerified, true, '한 날을 못 읽었다고 전체 대조를 버리지 않는다');
 });
 
 test('background: rejects other origins, bad dates, too many dates; reports login', async () => {
