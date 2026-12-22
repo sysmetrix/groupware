@@ -3082,6 +3082,11 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .pol-lead2 .pol-nd{margin-top:9px}.wc .pol-lead2 li.up .pol-nd{background:var(--accent)}.wc .pol-lead2 li.hot .pol-nd{background:var(--hi)}.wc .pol-lead2 li.down .pol-nd{background:var(--md)}
 .wc .pol-lead2 li.hot .pol-nt{color:var(--hi)}
 .wc .pol-subtabs{margin:0 0 12px}
+/* v1.208 분석 모음(policy/insight.js) */
+.wc .pol-an>.card2{margin:0 0 14px}.wc .pol-an h3{font-size:14px}.wc .pol-an-h{margin:14px 0 4px;font-size:13px}
+.wc .pol-an-say{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:14px;line-height:1.6}
+.wc .pol-an-u{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px}
+.wc .pol-an .pol-d .hot{color:var(--hi)}
 .wc .pol-pophead{margin:0 0 12px}
 .wc .pol-rbar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
 .wc .pol-rcur{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wc .pol-rcur b{font-size:16px}

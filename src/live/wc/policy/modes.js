@@ -11,6 +11,7 @@
   function polTrendChart(topic, bills, opts) {
     const p = policyState(), ym = polYmd8().slice(0, 6), s = R.policyMonthly(bills.rows, ym, 12), max = Math.max(1, ...s.map(x => x.n));
     const bars = s.map(x => { const h = Math.max(4, Math.round(x.n / max * 100)), part = x.ym === ym, on = p.mon === x.ym; return `<button type="button" class="hmp-b ${on ? 'on' : ''} ${part ? 'part' : ''}" style="--h:${h}%" aria-pressed="${on}" data-act="polMon" data-v="${esc(x.ym)}" title="${esc(polYmText(x.ym))} ${x.n}건${part ? ' (이번 달, 집계 중)' : ''}" aria-label="${esc(`${polYmText(x.ym)} ${x.n}건${part ? ' 집계 중' : ''}, 누르면 그 달 법률안만 보기`)}"><span class="hmp-track"><i><em>${x.n}</em></i></span><span class="hmp-m">${esc(polYmText(x.ym))}</span></button>`; }).join('');
+    if (opts && opts.bare) return `<div class="hmp-chart pol-bars" role="group" aria-label="달별 법률안 발의 건수">${bars}</div>`; // 분석 모음: 제목·표는 그 카드가 붙인다
     return `<div class="card2 pol-wide"><div class="ct"><span>'${esc(topic.label)}' 법률안 달별 발의</span><span class="muted">제22대 국회 · 이름 기준 · 막대를 누르면 그 달만 · 이번 달은 옅게</span></div><div class="hmp-chart pol-bars" role="group" aria-label="달별 법률안 발의 건수">${bars}</div>${opts && opts.table === false ? '' : chartTable('달별 발의 건수', ['달', '건수'], s.map(x => [esc(polYmText(x.ym)), esc(x.n)]))}</div>`;
   }
   // 달별 흐름을 그릴 수 없을 때(키 없음, 이 주제를 못 받음): 주제별 전체 건수 막대와 그 까닭. 이미 연결한 사람에게 키를 연결하라고 하지 않는다.
@@ -206,12 +207,13 @@
     if (needLoad) setTimeout(() => policyLoad(false), 0);
     polViewSave();
     polSnapTick(c);
+    if (typeof polPastTick === 'function') polPastTick(c);
     if (p.tab === 'stat' && p.mode === 'library' && typeof polStatEnsure === 'function') setTimeout(() => polStatEnsure(false), 0); // 마지막에 보던 탭이 실태조사 통계면 목록을 이어서 준비
     { const b = policyNavCount(), sig = b ? b.n + b.cls : ''; if (sig !== vPolicy.nav) { vPolicy.nav = sig; setTimeout(() => { if (typeof renderNav === 'function') renderNav(); }, 0); } } // 이 화면을 열면서 메뉴 숫자가 달라졌으면 메뉴만 다시 그린다
     if (((p.mode === 'local' && p.localSub !== 'found') || !R.policyPopGroupIsLegacy(polTopicGroup(topic))) && typeof polPopgEnsure === 'function') setTimeout(() => polPopgEnsure(), 0); // 지역·인구 화면이 열리면 경기도 시·군 자료를 받는다(부천시 기본 보기는 기다리지 않음)
     if (typeof policySyncPull === 'function') setTimeout(() => policySyncPull(), 0); // 다른 PC에서 넣은 키 따라잡기(10분에 한 번)
     const first = p.mode === 'brief' && p.role !== 'public-management' && !c.bill && !c.demo && (p.busy || needLoad); // 처음 여는 주제: 받는 동안 빈 화면 대신 진행 화면
-    const body = first ? polLoadingHtml(c) : {brief: typeof polDashMode === 'function' ? polDashMode : () => '', local: polLocalMode, library: polLibraryMode, report: polReportMode}[p.mode]?.(c) || (typeof polDashMode === 'function' ? polDashMode(c) : '');
+    const body = first ? polLoadingHtml(c) : {brief: typeof polDashMode === 'function' ? polDashMode : () => '', local: polLocalMode, library: polLibraryMode, insight: typeof polInsightMode === 'function' ? polInsightMode : () => '', report: polReportMode}[p.mode]?.(c) || (typeof polDashMode === 'function' ? polDashMode(c) : '');
     const id = p.mode === 'library' ? 'pol-list' : 'pol-' + p.mode;
     return `${pgh('정책 동향', p.mode === 'compare' ? '모든 주제' : esc(topic.label))}${polHeadHtml(c)}<section class="pol-sec" id="${id}" role="tabpanel" aria-labelledby="polmode-${p.mode}">${body}</section>`;
   }
@@ -232,7 +234,7 @@
   HOME_ACTS.polPin = (el) => {
     const p = policyState(), d = el.dataset, k = polBasketKey(d.t, d.d), i = p.basket.findIndex(x => x.t + '|' + x.d === k);
     if (i >= 0) { p.basket = R.policyBasketRemove(p.basket, i); toast('근거에서 뺐습니다.'); }
-    else { const r = R.policyBasketAdd(p.basket, {t: d.t, s: d.s, d: d.d, u: d.u, k: d.k, x: d.x}); if (!r.added) { toast(r.why === 'full' ? `근거는 최대 ${R.POLICY_BASKET_MAX}개까지 담을 수 있습니다.` : r.why === 'dup' ? '이미 담은 자료입니다.' : '담을 수 없는 자료입니다.'); return; } p.basket = r.list; toast(p.basket.length === 1 ? '근거에 담았습니다. 위의 [근거 1건 · 초안 만들기]에서 메모를 달고 초안을 만드세요.' : `근거에 담았습니다(${p.basket.length}건).`); }
+    else { const r = R.policyBasketAdd(p.basket, {t: d.t, s: d.s, d: d.d, u: d.u, k: d.k, x: d.x, m: d.m}); if (!r.added) { toast(r.why === 'full' ? `근거는 최대 ${R.POLICY_BASKET_MAX}개까지 담을 수 있습니다.` : r.why === 'dup' ? '이미 담은 자료입니다.' : '담을 수 없는 자료입니다.'); return; } p.basket = r.list; toast(p.basket.length === 1 ? '근거에 담았습니다. 위의 [근거 1건 · 초안 만들기]에서 메모를 달고 초안을 만드세요.' : `근거에 담았습니다(${p.basket.length}건).`); }
     polBasketSave();
     const on = i < 0;
     el.classList.toggle('on', on); el.setAttribute('aria-pressed', String(on)); el.setAttribute('aria-label', (on ? '근거에서 빼기: ' : '보고서 근거에 담기: ') + (d.t || ''));

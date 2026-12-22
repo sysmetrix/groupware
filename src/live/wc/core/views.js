@@ -60,7 +60,7 @@
   function focusKeep(el) {
     const f = root.activeElement;
     // v1.127: 정책 동향 직접 입력칸은 글을 쓰는 중에 화면이 다시 그려져도 초점과 커서 자리를 지킨다
-    if (f && /^pol(Custom|AgeFrom|AgeTo)$/.test(f.id || '') && el.contains(f)) return {input: f.id, s: f.selectionStart, e: f.selectionEnd};
+    if (f && /^pol(Custom|AgeFrom|AgeTo|PastQ)$/.test(f.id || '') && el.contains(f)) return {input: f.id, s: f.selectionStart, e: f.selectionEnd};
     if (!f || !el.contains(f) || f.closest('[role=tab]') || !f.dataset || !f.dataset.act) return null;
     const ok = f.tagName === 'BUTTON' || f.tagName === 'A' || f.getAttribute('role') === 'button' || (f.tagName === 'INPUT' && /^(checkbox|radio)$/.test(f.type));
     return ok ? {sig: focusSig(f), label: focusLabel(f), tag: f.tagName} : null;

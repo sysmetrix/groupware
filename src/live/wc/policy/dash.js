@@ -109,6 +109,7 @@
       c.youth ? go('cert', '인증 프로그램', c.cert ? c.cert.n : null) : '',
       go('ordin', '부천시 자치법규', ord && ord.rows ? ord.rows.length : null).replace('polNarrGo', 'polOrdinCity'),
       '<button type="button" class="btn sm ghost" data-act="polMode" data-v="local">부천 현장·인구 자세히</button>',
+      '<button type="button" class="btn sm ghost" data-act="polMode" data-v="insight">분석 모음</button>',
     ].join('');
     return `<div class="pol-qk" role="group" aria-label="바로가기">${items}</div>`;
   }
@@ -120,12 +121,13 @@
     if (c.keys.dataGo && !p.busy && !p.tried.has(polTrySig()) && !R.policyFresh(p.cache['ordin:bucheon:' + polCk(c.topic)], c.topic.words.join(','), Date.now(), POL_TTL)) setTimeout(() => policyLoad(false), 0);
     return `<div class="pol-ff">${polFieldTodo(c, st('notice'), st('mnotice'))}${polFieldFac(c)}<div class="pol-ff-two">${polFieldSupport(c, st('benefit'))}${polFieldPop(c)}</div>${polFieldLinks(c)}${polBoardFold(c)}</div>`;
   }
+  // 지표 카드 계산. 정책·기획 첫 화면과 분석 모음(시설·현장)이 함께 쓴다.
+  const polKpisOf = c => R.policyKpis({t8: c.t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), mnotices: c.rows('mnotice'), gov: c.rows('gov'), benefits: c.rows('benefit'), popPts: polPopSeriesFor(c.topic), popChange: c.pc, ageLabel: c.age[1], facility: c.fac, certN: c.cert ? c.cert.n : 0});
   function polDashMode(c) {
     if (c.p.role === 'public-management' && typeof polPublicManagementView === 'function') return polPublicManagementView(c);
     if (c.p.role !== 'plan') return polFieldDash(c);
     const p = c.p, topic = c.topic, parts = R.policyHeadParts(topic.label, c.narr);
-    const popPts = polPopSeriesFor(topic), due = polDueCard(c);
-    const kpis = R.policyKpis({t8: c.t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), mnotices: c.rows('mnotice'), gov: c.rows('gov'), benefits: c.rows('benefit'), popPts, popChange: c.pc, ageLabel: c.age[1], facility: c.fac, certN: c.cert ? c.cert.n : 0}).filter(k => !(due && k.id === 'notice')); // 입법예고는 바로 아래 마감 띠가 이름까지 보인다
+    const due = polDueCard(c), kpis = polKpisOf(c).filter(k => !(due && k.id === 'notice')); // 입법예고는 바로 아래 마감 띠가 이름까지 보인다
     const full = c.bill && c.bill.full, left = full ? polTrendChart(topic, c.bill, {table: false}) : polTotalsChart();
     const grid = (a, b) => (a || b ? `<div class="pol-grid2">${a}${b}</div>` : '');
     const kp = kpis.length ? `<div class="pol-kpis">${kpis.map(polKpiHtml).join('')}</div>` : `<div class="empty pol-empty"><b>${p.busy ? '자료를 받는 중입니다' : p.err['bill:' + polCk(topic)] ? '이 주제의 법률안을 받지 못했습니다' : '받은 자료가 아직 없습니다'}</b>${p.busy ? '' : esc(p.err['bill:' + polCk(topic)] || '다시 받거나 데이터 연결을 확인해 보세요.')}${p.busy ? '' : '<div class="acts"><button class="btn primary" data-act="polRefresh">다시 받기</button></div>'}</div>`;
