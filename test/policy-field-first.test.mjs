@@ -1,0 +1,250 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import * as R from '../src/live/policy-model.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const src = f => readFile(path.join(root, 'src/live/wc/policy', f), 'utf8');
+
+// 아래 자료는 모두 지어낸 것이다.
+const T = '20261222', PV = '20261220';
+const notice = (id, due, name = '예시 법률안 ' + id) => ({id, name, date: due, due, sub: '예시위원회', url: 'https://pal.assembly.go.kr/x?id=' + id});
+const EMPTY = {t8: T, prevVisit: PV, notices: [], noticePrev: [], bills: [], petitions: [], reports: [], gov: [], laws: [], ordins: [], rules: [], expcs: []};
+const lead = (o, state) => R.policyFieldLead(R.policyFieldFeed({...EMPTY, ...o}), state).text;
+const ordins = [{id: 'O1', name: '예시시 예시 조례', date: '20261221', type: '조례', change: '제정'}], rules = [{id: 'R1', name: '예시 고시', date: '20261222', url: 'https://www.law.go.kr/a', sub: '고시'}];
+
+test('한 문장: 가장 가까운 마감일의 건수와 새 자료 건수를 말한다(오늘·내일·며칠 뒤)', () => {
+  const four = ['a', 'b', 'c', 'd'].map(i => notice(i, '20261223')), prev = {noticePrev: ['a', 'b', 'c', 'd', 'e']};
+  assert.equal(lead({...prev, notices: [...four, notice('e', '20261227')], ordins, rules}), '내일 마감되는 입법예고 4건, 새 자료 2건이 있습니다');
+  assert.equal(lead({...prev, notices: [notice('a', T)], ordins}), '오늘 마감되는 입법예고 1건, 새 자료 1건이 있습니다');
+  assert.equal(lead({...prev, notices: [notice('a', '20261225')]}), '3일 뒤 마감되는 입법예고 1건이 있고, 새 자료는 없습니다');
+  assert.equal(lead({...prev, notices: [notice('a', '20261229')], ordins}), '7일 뒤 마감되는 입법예고 1건, 새 자료 1건이 있습니다');
+});
+
+test('한 문장: 7일 안 마감이나 새 자료가 없을 때', () => {
+  assert.equal(lead({notices: [notice('a', '20261230')], noticePrev: ['a'], ordins}), '7일 안에 마감되는 입법예고는 없고, 새 자료 1건이 있습니다');
+  assert.equal(lead({notices: [notice('a', '20261221')], noticePrev: ['a']}), '7일 안에 마감되는 입법예고와 새 자료가 없습니다'); // 마감이 지난 것은 세지 않는다
+});
+
+test('한 문장: 받지 못한 자료를 없다고 말하지 않는다', () => {
+  assert.equal(lead({notices: null, ordins}, '받는 중'), '새 자료 1건이 있습니다');
+  assert.equal(lead({notices: null}, '받는 중'), '입법예고를 받는 중입니다');
+  assert.equal(lead({notices: null}, '연결 필요'), '입법예고를 보려면 열린국회 연결이 필요합니다');
+  assert.equal(lead({notices: null}, '조회 못 함'), '입법예고를 조회하지 못했습니다');
+  const none = R.policyFieldFeed({t8: T, prevVisit: PV});
+  assert.deepEqual([none.due, none.news, none.items], [null, null, []]);
+  assert.equal(R.policyFieldLead(none, '받는 중').text, '자료를 받는 중입니다');
+  // 일부만 받았으면 '새 자료는 없습니다'라고 하지 않고, 세지 않은 종류를 밝힌다
+  const part = R.policyFieldLead(R.policyFieldFeed({...EMPTY, notices: [notice('a', '20261223')], noticePrev: ['a'], laws: null, gov: undefined}));
+  assert.equal(part.text, '내일 마감되는 입법예고 1건이 있습니다');
+  assert.match(part.notes.join(' '), /받지 못한 자료는 새 자료에 세지 않았습니다\(정부 발표, 법령\)/);
+  // 처음 연 날은 비교할 기준이 없다
+  const first = R.policyFieldLead(R.policyFieldFeed({...EMPTY, prevVisit: '', ordins}));
+  assert.equal(first.text, '7일 안에 마감되는 입법예고가 없습니다');
+  assert.match(first.notes[0], /비교할 기준이 없습니다/);
+  for (const o of [undefined, {}, {t8: ''}, {t8: T}]) assert.doesNotMatch(JSON.stringify(R.policyFieldLead(R.policyFieldFeed(o))), /undefined|NaN|null/);
+});
+
+test('목록: 마감이 가까운 순 뒤에 새 자료, 같은 자료는 한 번만', () => {
+  const f = R.policyFieldFeed({...EMPTY, notices: [notice('b', '20261226'), notice('a', '20261223'), notice('a', '20261223'), notice('z', '20270110')], noticePrev: ['b'],
+    bills: [{id: 'a', name: '예시 법률안 a', date: '20261221'}, {id: 'z', name: '예시 법률안 z', date: '20261221'}, {id: 'n', name: '새 법률안', date: '20261221', committee: '예시위원회'}], ordins: [...ordins, ...ordins], rules});
+  // a 는 새로 올라왔지만 마감 줄에 이미 있고, a·z 의 법률안은 같은 의안의 입법예고가 있어 뺀다
+  assert.deepEqual(f.items.map(x => [x.when, x.kind, x.name]), [['D-1', '입법예고', '예시 법률안 a'], ['D-4', '입법예고', '예시 법률안 b'], ['D-19', '입법예고', '예시 법률안 z'], ['12/22', '행정규칙', '예시 고시'], ['12/21', '법률안', '새 법률안'], ['12/21', '자치법규', '예시시 예시 조례']]);
+  assert.deepEqual([f.due, f.near, f.nearN, f.news], [2, 1, 1, 4]);
+  assert.deepEqual(f.items.map(x => x.hot), [true, false, false, false, false, false]);
+  assert.equal(R.policyFieldFeed({...EMPTY, notices: [notice('t', T), notice('u', '20261225'), notice('v', '20261226')]}).items.map(x => x.when + x.hot).join(), '오늘 마감true,D-3true,D-4false');
+});
+
+test('목록이 길면 앞의 몇 건만 보이되 새 자료 두 줄은 남긴다', () => {
+  const many = Array.from({length: 9}, (_, i) => notice('m' + i, '20261224')), prev = many.map(x => x.id);
+  const f = R.policyFieldFeed({...EMPTY, notices: many, noticePrev: prev, ordins, rules});
+  assert.deepEqual([f.items.length, f.items.filter(x => x.kind === '입법예고').length, f.live, f.moreNotice, f.moreNews], [6, 4, 9, true, false]);
+  const g = R.policyFieldFeed({...EMPTY, notices: many.slice(0, 2), noticePrev: prev, rules: Array.from({length: 8}, (_, i) => ({name: '고시 ' + i, date: '20261221', url: ''}))});
+  assert.deepEqual([g.items.length, g.moreNotice, g.moreNews, g.news], [6, false, true, 8]);
+});
+
+test('시설 막대·지원 서비스·인구: 못 받은 값은 0으로 만들지 않는다', () => {
+  const f = R.policyFieldFacilities([{id: 'A', name: '가시설', ours: true, act: {n: 11}}, {id: 'B', name: '나시설', ours: false, act: {n: 110}}, {id: 'C', name: '다시설', act: null}]);
+  assert.deepEqual([f.rows.map(r => [r.name, r.n, r.w, r.ours]), f.miss, f.ours], [[['나시설', 110, 100, false], ['가시설', 11, 10, true]], 1, 1]);
+  assert.deepEqual(R.policyFieldFacilities(null), {rows: [], miss: 0, ours: 0});
+  assert.equal(R.policyFieldSupport(null, T), null);
+  assert.deepEqual(R.policyFieldSupport([{name: 'a', rank: 0}, {name: 'b', rank: 2}, {name: 'c', rank: 2, due: '20261201'}], T), {total: 2, segs: [{label: '부천시', n: 1}, {label: '경기도', n: 0}, {label: '중앙', n: 1}]});
+  assert.equal(R.policyFieldPop(null, null), null);
+  assert.deepEqual(R.policyFieldPop([{label: 'a', v: 100}], {pct: null, b: 100}), {pts: [], now: 100, change: ''});
+  const p = R.policyFieldPop([{v: 100}, {v: 98}, {v: 96}], {pct: -4.44});
+  assert.deepEqual([p.pts.length, p.now, p.change], [3, 96, '1년 전보다 -4.4%']);
+});
+
+// ---- 화면 조각: 저장소의 조각을 그대로 이어 붙이고 바깥 도우미만 흉내 낸다 ----
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[m]);
+async function screen() {
+  const code = (await Promise.all(['modes.js', 'board.js', 'dash.js', 'actions.js'].map(src))).join('\n');
+  const p = {topic: 'youth', role: 'field', custom: null, mode: 'brief', basket: [], cache: {}, err: {}, snap: null, prev: PV, busy: 0, gt: {}, customDraft: '', tried: new Set(), region: 'bucheon'};
+  const acts = {}, env = {
+    HOME_ACTS: acts, R, S: {policy: p}, esc, ic: () => '<svg></svg>', policyState: () => p, renderMain: () => { env.drawn++; }, polViewSave: () => {}, store: {get: () => null, set: () => {}}, toast: () => {}, setTimeout: f => { env.later.push(f); }, later: [], drawn: 0,
+    root: {getElementById: () => null}, $: q => (q === '#polCustom' ? {value: env.typed, focus: () => {}} : null), typed: '',
+    polCk: t => t.label, polNum: n => (Number(n) || 0).toLocaleString('ko-KR'), polPopSeriesFor: () => env.pop, pop: null, policyLocalChange: x => { env.saved.push(x); }, saved: [], polTopicGroup: t => R.policyPopProfile(t.id).main, polTrySig: () => 'sig', POL_TTL: 6 * 3600_000, policyLoad: () => { env.loads++; }, loads: 0,
+    POL_TABS: [['notice', '입법예고'], ['ordin', '자치법규']], POL_GROUPS: [['g', ['notice', 'ordin']]],
+  };
+  const api = new Function('env', `with (env) { ${code}\n return {polPickHtml, polDashMode, polFieldDash}; }`)(env);
+  const ctx = (o = {}) => { const topic = R.policyTopic(p.topic, p.custom), feeds = o.feeds || {}; return {p, keys: {}, topic, t8: T, ym: '202612', demo: false, noKey: false, youth: p.topic === 'youth', age: ['youth', '청소년(9~24세)'], rows: k => feeds[k] || null, bill: null, law: null, fview: null, fac: null, cert: null, pc: null, trend: null, narr: [], ...o}; };
+  return {p, env, acts, api, ctx};
+}
+const BROKEN = /undefined|NaN|\[object|null/;
+
+test('주제 줄: 기본은 한 줄로 접히고, 단추로 펼치며, 고르거나 찾으면 접힌다', async () => {
+  const {p, env, acts, api, ctx} = await screen(), draw = () => api.polPickHtml(p, ctx().topic);
+  assert.match(draw(), /class="pol-pick fold"/);
+  assert.match(draw(), /<b>청소년<\/b><button type="button" class="btn sm" id="polPickBtn" data-act="polPickToggle" aria-expanded="false" aria-controls="polPickBody">주제 바꾸기<\/button>/);
+  assert.match(draw(), /id="polPickBody" class="pol-pick-b" hidden>/);
+  acts.polPickToggle();
+  assert.equal(p.pickOpen, true);
+  assert.match(draw(), /class="pol-pick open"[\s\S]*aria-expanded="true"[\s\S]*id="polPickBody" class="pol-pick-b" >/);
+  assert.equal((draw().match(/data-act="polTopic"/g) || []).length, 18);
+  p.customDraft = '디지털 "안전'; // 쓰던 글자는 접었다 펴도 남는다
+  acts.polPickToggle(); acts.polPickToggle();
+  assert.match(draw(), /value="디지털 &quot;안전"/);
+  acts.polTopic(null, 'child');
+  assert.deepEqual([p.topic, p.pickOpen], ['child', false]);
+  p.pickOpen = true; env.typed = 'ㄱ'; acts.polCustomApply(); // 찾을 수 없는 글자면 펼친 채로 둔다
+  assert.equal(p.pickOpen, true);
+  env.typed = '디지털 성범죄'; acts.polCustomApply();
+  assert.deepEqual([p.topic, p.pickOpen, p.customDraft], ['custom', false, '']);
+  assert.ok(env.drawn >= 5);
+});
+
+test('시설·현장 첫 화면: 문장·링크·담기·재단 표시·접힌 현황 표', async () => {
+  const {p, env, acts, api, ctx} = await screen();
+  const fview = [{id: '가센터|부천시', name: '가센터', ours: true, act: {n: 1100, cert: 1}, type: '수련관'}, {id: '나센터|부천시', name: '나센터', ours: false, act: {n: 62, cert: 0}, type: '문화의집'}];
+  env.pop = [{label: '24.12', v: 108022}, {label: '25.12', v: 103033}, {label: '26.11', v: 98515}];
+  const c = ctx({fview, pc: {b: 98515, diff: -4518, pct: -4.4}, feeds: {notice: [notice('a', '20261223', '예시 <b>법률안</b>')], benefit: [{name: '지원', rank: 0}, {name: '지원2', rank: 2}]}});
+  const h = api.polDashMode(c);
+  assert.match(h, /<h2 class="pol-ff-h" id="polFfH">내일 마감되는 입법예고 1건이 있습니다<\/h2>/);
+  assert.match(h, /<a class="pol-row" href="https:\/\/pal\.assembly\.go\.kr\/x\?id=a"[^>]*rel="noopener noreferrer"><span class="pol-d"><b class="hot">D-1<\/b> 입법예고/);
+  assert.match(h, /예시 &lt;b&gt;법률안/);
+  assert.match(h, /data-act="polPin"/);
+  assert.match(h, /<button type="button" class="me" data-act="polFacGo" data-v="가센터\|부천시" aria-label="가센터, 재단 운영, 신고된 수련활동 1,100개, 시설 상세 보기"><span class="pol-ff-n"><span class="bdg check">재단<\/span> 가센터/);
+  assert.match(h, /<button type="button" class="" data-act="polFacGo" data-v="나센터\|부천시"[^>]*><span class="pol-ff-n">나센터/);
+  assert.match(h, /관련 지원 서비스 2건: 부천시 1건, 경기도 0건, 중앙 1건/);
+  assert.match(h, /부천시 청소년\(9~24세\) 인구: 24\.12 108,022명에서 26\.11 98,515명, 1년 전보다 -4\.4%/);
+  assert.match(h, /class="pol-qk"/); // 여정 검사가 첫 화면이 그려졌는지 보는 자리
+  assert.match(h, /<details class="pol-ff-b" ><summary data-act="polFieldBoard">[\s\S]*class="pol-tbl pol-board"/);
+  assert.doesNotMatch(h, /이전 차트/);
+  assert.doesNotMatch(h, BROKEN);
+  // 펼친 상태는 다시 그려도 남는다(누르는 순간의 open 은 바뀌기 전 값)
+  acts.polFieldBoard({closest: () => ({open: false})});
+  assert.equal(p.fieldBoard, true);
+  assert.match(api.polDashMode(c), /<details class="pol-ff-b" open>/);
+  acts.polFieldBoard({closest: () => ({open: true})});
+  assert.match(api.polDashMode(c), /<details class="pol-ff-b" >/);
+});
+
+test('시설·현장 첫 화면: 아무것도 못 받았거나 키가 없거나 다른 주제여도 깨진 값이나 0건이 없다', async () => {
+  const {p, api, ctx} = await screen();
+  const wait = api.polDashMode(ctx({keys: {assembly: 'x'}}));
+  assert.match(wait, /자료를 받는 중입니다/);
+  assert.doesNotMatch(wait, /pol-ff-f|<b>0<\/b>/);
+  const noKey = api.polDashMode(ctx({noKey: true}));
+  assert.match(noKey, /입법예고를 보려면 열린국회 연결이 필요합니다[\s\S]*data-act="polConnOpen"/);
+  assert.match(noKey, /지원 서비스 <span>데이터를 연결하면 보입니다/);
+  p.err['notice:청소년'] = '오류';
+  assert.match(api.polDashMode(ctx({keys: {assembly: 'x'}})), /입법예고를 조회하지 못했습니다[\s\S]*data-act="polRefresh"/);
+  p.prev = '';
+  p.topic = 'senior';
+  const other = api.polDashMode(ctx({fview: [{id: 'x', name: '가센터', ours: true, act: {n: 3}}], feeds: {notice: []}}));
+  assert.doesNotMatch(other, /polFacGo|수련시설 <b>|인증 프로그램/); // 청소년 자료는 청소년 주제에서만
+  for (const h of [wait, noKey, other]) assert.doesNotMatch(h, BROKEN);
+});
+
+test('정책·기획 화면은 예전 구성을 그대로 두고 이전 차트 모음도 남긴다', async () => {
+  const {p, env, api, ctx} = await screen();
+  env.polCompareTopics = () => []; p.role = 'plan';
+  const h = api.polDashMode(ctx({feeds: {notice: [notice('a', '20261223')]}}));
+  assert.match(h, /<div class="pol-kpis">[\s\S]*입법예고 마감 띠[\s\S]*지난 방문 이후 새 자료[\s\S]*자료 현황 한 표[\s\S]*이전 차트·분석 모음/);
+  assert.doesNotMatch(h, /pol-ff/);
+  const modes = await src('modes.js');
+  assert.match(modes, /pick = pm \? '' : polPickHtml\(p, c\.topic\)/); // 공공·경영에는 주제 줄이 없다
+});
+
+test('지난 입법예고 목록이 없으면 새 입법예고가 없다고 하지 않고 가려내지 못했다고 알린다', () => {
+  const say = o => R.policyFieldLead(R.policyFieldFeed({...EMPTY, noticePrev: undefined, ...o})), BLIND = /새 입법예고는 비교할 지난 목록이 없어 가려내지 못했습니다/;
+  const a = say({notices: [notice('a', '20261223')]}), b = say({notices: [notice('a', '20270110')]}), c = say({notices: [notice('a', '20261223')], ordins});
+  assert.equal(a.text, '내일 마감되는 입법예고 1건이 있습니다');
+  assert.equal(b.text, '7일 안에 마감되는 입법예고가 없습니다');
+  assert.equal(c.text, '내일 마감되는 입법예고 1건, 새 자료 1건이 있습니다');
+  for (const x of [a, b, c]) assert.match(x.notes.join(' '), BLIND);
+  assert.doesNotMatch(say({noticePrev: ['a'], notices: [notice('a', '20261223')]}).notes.join(' '), BLIND);
+  assert.doesNotMatch(say({notices: []}).notes.join(' '), BLIND); // 받은 입법예고가 0건이면 가려낼 것도 없다
+});
+
+test('새로 받는 중이거나 일부를 새로 받지 못했으면 옛 저장본만 보고 없다고 하지 않는다', () => {
+  const say = (o, st) => R.policyFieldLead(R.policyFieldFeed({...EMPTY, ...o}), '받는 중', st), one = {notices: [notice('a', '20261223')], noticePrev: ['a']};
+  assert.equal(say({}, {busy: true}).text, '최신 자료를 받는 중입니다');
+  assert.equal(say(one, {busy: true}).text, '내일 마감되는 입법예고 1건이 있습니다');
+  assert.equal(say({...one, ordins}, {busy: true}).text, '내일 마감되는 입법예고 1건, 새 자료 1건이 있습니다'); // 건수를 말하는 문장은 그대로
+  assert.match(say({...one, ordins}, {busy: true}).notes.join(' '), /최신 자료를 받는 중이라/);
+  assert.equal(say({ordins}, {errs: ['입법예고']}).text, '새 자료 1건이 있습니다');
+  assert.equal(say({}, {errs: ['입법예고']}).text, '입법예고를 새로 받지 못했습니다');
+  const law = say({}, {errs: ['법령']});
+  assert.equal(law.text, '7일 안에 마감되는 입법예고가 없습니다'); // 입법예고는 새로 받았으므로 말할 수 있다
+  assert.match(law.notes.join(' '), /일부를 새로 받지 못해 예전 자료로 보여 드립니다\(법령\)/);
+  assert.equal(say({}, {}).text, '7일 안에 마감되는 입법예고와 새 자료가 없습니다');
+});
+
+test('새 자료가 마감 목록에 이미 있으면 그 밖의 새 자료가 없다고 말한다', () => {
+  assert.equal(lead({notices: [notice('a', '20261223')], noticePrev: []}), '내일 마감되는 입법예고 1건이 있고, 그 밖의 새 자료는 없습니다');
+  assert.equal(lead({notices: [notice('a', '20261223')], noticePrev: ['a'], bills: [{id: 'a', name: '예시 법률안 a', date: '20261221'}]}), '내일 마감되는 입법예고 1건이 있고, 그 밖의 새 자료는 없습니다');
+});
+
+test('첫 화면: 받는 중·받기 실패를 알리고, 인구는 쓰는 자료의 실패를 본다', async () => {
+  const {p, api, ctx} = await screen(), feeds = {notice: []};
+  p.busy = 1;
+  assert.match(api.polDashMode(ctx({feeds})), /id="polFfH">최신 자료를 받는 중입니다</);
+  p.busy = 0; p.err['notice:청소년'] = '오류';
+  assert.match(api.polDashMode(ctx({feeds})), /id="polFfH">입법예고를 새로 받지 못했습니다<[\s\S]*예전 자료로 보여 드립니다\(입법예고\)/);
+  // 종류 이름과 오류 이름의 짝이 맞는지 하나씩 본다
+  const all = {feeds: {notice: [], petition: [], report: [], gov: [], rule: [], expc: []}, bill: {rows: []}, law: {rows: []}};
+  p.cache['ordin:bucheon:청소년'] = {rows: []};
+  for (const [name, label] of [['bill:청소년', '법률안'], ['petition:청소년', '청원'], ['report:청소년', '연구보고서'], ['govall', '정부 발표'], ['law:청소년', '법령'], ['ordin:bucheon:청소년', '자치법규'], ['rule:청소년', '행정규칙'], ['expc:청소년', '법령해석']]) { p.err = {[name]: '오류'}; assert.ok(api.polDashMode(ctx(all)).includes(`보여 드립니다(${label}).`), label); }
+  p.err = {};
+  const pop = () => api.polDashMode(ctx()).match(/인구 <span>([^<]*)</)[1];
+  p.err.popg = '오류'; assert.equal(pop(), '받는 중입니다'); // 청소년은 부천시 자료를 쓴다
+  p.topic = 'senior'; assert.equal(pop(), '조회하지 못했습니다');
+  p.err.popg = ''; p.err.pop = '오류'; assert.equal(pop(), '받는 중입니다');
+});
+
+test('첫 화면의 부천시 자치법규: 없으면 한 번만 받고, 누르면 저장 없이 화면만 부천시로 연다', async () => {
+  const {p, env, acts, api, ctx} = await screen(), c = () => ctx({keys: {dataGo: 'k'}}), run = () => { env.later = []; api.polDashMode(c()); env.later.forEach(f => f()); return env.loads; };
+  p.region = 'gyeonggi';
+  assert.equal(run(), 1);
+  p.tried.add('sig'); assert.equal(run(), 1); // 실패해도 같은 조건에서 되풀이하지 않는다
+  p.tried.clear(); p.busy = 1; assert.equal(run(), 1);
+  p.busy = 0; p.cache['ordin:bucheon:청소년'] = {sig: R.policyTopic('youth').words.join(','), at: Date.now(), rows: ordins};
+  assert.equal(run(), 1);
+  assert.match(api.polDashMode(c()), /data-act="polOrdinCity" data-v="library\|ordin\|">부천시 자치법규 <b>1<\/b>/);
+  acts.polOrdinCity(null, 'library|ordin|');
+  assert.deepEqual([p.region, p.mode, p.tab, env.saved], ['bucheon', 'library', 'ordin', []]);
+});
+
+test('받기: 시설·현장은 경기도를 골라도 부천시 자치법규를 함께 받고, 두 번 받지 않는다', async () => {
+  const code = await src('policy.js'), calls = [], p = {topic: 'youth', role: 'field', region: 'gyeonggi', cache: {}, err: {}, tried: new Set(), busy: 0, custom: null};
+  const env = {R, S: {policy: p, view: ''}, HOME_ACTS: {}, store: {get: k => (k === 'policyKeys' ? {dataGo: 'k'.repeat(64)} : null), set: () => true}, today: () => '2026-12-22', root: {}, $: () => null, window: {}, esc, ic: () => '', renderMain: () => {}, setInterval: () => 0, clearInterval: () => {}, calls};
+  const api = new Function('env', `with (env) { ${code}
+    const none = async () => ({ok: true, total: 0, rows: []});
+    polBillsWord = polAsmFeed = polGovAll = polBenefitFeed = polRuleFeed = polPopLoad = none;
+    polLawWord = async (kind, q) => { if (kind === 'ordin' && /^(부천시|경기도) /.test(q)) calls.push(q); return none(); };
+    return {policyLoad, polTrySig}; }`)(env);
+  const n = R.policyTopic('youth').words.length, count = () => ['부천시', '경기도'].map(r => calls.filter(q => q.startsWith(r)).length);
+  await api.policyLoad(false);
+  assert.deepEqual(count(), [n, n]);
+  await api.policyLoad(false);
+  assert.deepEqual(count(), [n, n], '6시간 안에는 다시 받지 않는다');
+  const field = api.polTrySig(); p.role = 'plan';
+  assert.notEqual(api.polTrySig(), field, '정책·기획에서 받은 뒤 시설·현장으로 바꾸면 한 번 더 받을 수 있다');
+  p.cache = {}; calls.length = 0; await api.policyLoad(false);
+  assert.deepEqual(count(), [0, n]);
+  p.role = 'field'; p.region = 'bucheon'; p.cache = {}; calls.length = 0; await api.policyLoad(false);
+  assert.deepEqual(count(), [n, 0]);
+});

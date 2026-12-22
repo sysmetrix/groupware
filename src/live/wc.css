@@ -3631,3 +3631,52 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 /* 3단계: 새로고침·다시 받기·선택 해제 같은 보조 동작 */
 .wc #hm .hm-link[data-act$="Refresh"],.wc #hm .hm-link[data-act="hmPolBar"],.wc #hm .hm-link[data-act="wxLocate"],.wc #hm .hm-link[data-act="polConnOpen"]{border-color:transparent;background:transparent;color:var(--muted);font-weight:550;min-height:28px;padding:0 10px}
 .wc #hm .hm-link[data-act$="Refresh"]:hover,.wc #hm .hm-link[data-act="hmPolBar"]:hover{background:var(--soft);border-color:var(--line);color:var(--fg)}
+/* 정책 동향 첫 화면(시설·현장, 접힌 주제 줄) 시작 */
+.wc .pol-pick.fold{margin:0 0 8px;padding:0;border:0;background:none}
+.wc .pol-pick .pol-pick-h{align-items:center;gap:6px 10px}
+.wc .pol-pick .pol-pick-h>b{font-size:14px}
+.wc .pol-pick-b{display:flex;flex-direction:column;gap:10px}.wc .pol-pick-b[hidden]{display:none}
+.wc .pol-ff{display:flex;flex-direction:column;gap:24px}
+.wc .pol-ff-h{margin:4px 0 10px;font-size:20px;line-height:1.4;letter-spacing:-.02em}
+.wc .pol-ff-s{display:block;margin:0 0 8px;font-size:14px;font-weight:700}.wc .pol-ff-s>span{margin-left:4px;font-size:12px;font-weight:400;color:var(--muted)}
+.wc .pol-ff-todo .pol-row{grid-template-columns:116px minmax(0,1fr) auto}
+.wc .pol-ff-todo .pol-d b{color:var(--fg)}.wc .pol-ff-todo .pol-d b.hot{color:var(--hi)}
+.wc .pol-ff-todo .acts{margin-top:10px}
+.wc .pol-ff-f{list-style:none;margin:0;padding:0}
+.wc .pol-ff-f button{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) 56px;gap:12px;align-items:center;width:100%;min-height:32px;padding:4px 8px;border:0;border-radius:8px;background:none;color:var(--fg);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.wc .pol-ff-f b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.wc .pol-ff-bar i{display:block;width:var(--w);height:10px;border-radius:4px;background:color-mix(in oklab,var(--accent) 35%,transparent)}.wc .pol-ff-f .me .pol-ff-bar i{background:var(--accent)}
+.wc .pol-ff-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 32px;align-items:start}
+.wc .pol-ff-c{display:block;width:100%;padding:8px;border:0;border-radius:8px;background:none;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.wc .pol-ff-f button:hover,.wc .pol-ff-c:hover{background:var(--soft)}.wc .pol-ff-f button:focus-visible,.wc .pol-ff-c:focus-visible,.wc .pol-ff-b>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wc .pol-ff-st{display:flex;gap:2px;height:12px;border-radius:4px;overflow:hidden}.wc .pol-ff-st i{min-width:4px}
+.wc .pol-ff-c .s0{background:var(--accent)}.wc .pol-ff-c .s1{background:color-mix(in oklab,var(--accent) 55%,transparent)}.wc .pol-ff-c .s2{background:color-mix(in oklab,var(--accent) 22%,transparent)}
+.wc .pol-ff-l,.wc .pol-ff-ax{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.wc .pol-ff-ax{justify-content:space-between}
+.wc .pol-ff-l b,.wc .pol-ff-ax b{color:var(--fg)}.wc .pol-ff-l i{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:4px}
+.wc .pol-qk{display:flex;flex-wrap:wrap;gap:4px 6px;padding-top:12px;border-top:1px solid var(--line)}.wc .pol-qk b{margin-left:3px;font-variant-numeric:tabular-nums}
+.wc .pol-ff-b>summary{padding:6px 0;font-size:13px;font-weight:600;cursor:pointer}.wc .pol-ff-b>summary .muted{margin-left:6px;font-size:12px;font-weight:400}.wc .pol-ff-b[open]>summary{margin-bottom:8px}
+@media (max-width:760px){.wc .pol-ff-two{grid-template-columns:minmax(0,1fr)}.wc .pol-ff-todo .pol-row{grid-template-columns:minmax(0,1fr) auto}.wc .pol-ff-f button{grid-template-columns:minmax(0,130px) minmax(0,1fr) 48px;gap:8px}.wc .pol-ff-h{font-size:16px}}
+@container (max-width:760px){.wc .pol-ff-two{grid-template-columns:minmax(0,1fr)}.wc .pol-ff-todo .pol-row{grid-template-columns:minmax(0,1fr) auto}.wc .pol-ff-f button{grid-template-columns:minmax(0,130px) minmax(0,1fr) 48px;gap:8px}.wc .pol-ff-h{font-size:16px}}
+/* 정책 동향 첫 화면(시설·현장, 접힌 주제 줄) 끝 */
+/* 정책 동향 첫 화면(공공·경영) 시작 */
+.wc .pol-pm{margin:0 0 20px}
+.wc .pol-pm h3{margin:4px 0 0;font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.4}
+.wc .pol-pm h4,.wc .pol-pm-fold h4{margin:28px 0 8px;font-size:14px;font-weight:700}.wc .pol-pm-fold h4{margin-top:18px}
+.wc .pol-pm h4 span,.wc .pol-pm-fold h4 span{margin-left:6px;font-size:12px;font-weight:400;color:var(--muted)}
+.wc .pol-pm-plot{display:block;overflow:visible}.wc .pol-pm-plot.n{display:none}
+.wc .pol-pm-plot text{font-size:12px;fill:var(--muted);font-variant-numeric:tabular-nums;paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.wc .pol-pm-plot text.me{font-size:13px;font-weight:700;fill:var(--fg)}
+.wc .pol-pm-plot .ax{stroke:var(--line)}.wc .pol-pm-plot .md{stroke:var(--muted);stroke-dasharray:3 3}.wc .pol-pm-plot .ld{stroke:var(--accent)}
+.wc .pol-pm-plot .pt{fill:var(--accent);fill-opacity:.4}.wc .pol-pm-plot .pt:hover{fill-opacity:.8}.wc .pol-pm-plot circle.me{fill:var(--accent)}
+.wc .pol-pm-bars{list-style:none;margin:0;padding:0;max-width:720px}
+.wc .pol-pm-bars li{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr) 56px;gap:12px;align-items:center;padding:4px 0;font-size:13px;line-height:1.4}
+.wc .pol-pm-bars i{display:block;height:10px}.wc .pol-pm-bars u{display:block;height:100%;border-radius:4px;background:var(--accent);opacity:.35}
+.wc .pol-pm-bars b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.wc .pol-pm-bars .me span,.wc .pol-pm-bars .me b{font-weight:700}.wc .pol-pm-bars .me u{opacity:1}
+.wc .pol-pm-fin{margin:24px 0 0;font-size:13px;color:var(--muted)}
+.wc .pol-pm-fold{border-top:1px solid var(--line)}.wc .pol-pm-fold>summary{padding:12px 0;font-size:14px;cursor:pointer}.wc .pol-pm-fold>summary .muted{margin-left:6px;font-size:12px}
+.wc .pol-pm-fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.wc .pol-pm-fold[open]{padding-bottom:16px}
+@container (max-width:760px){.wc .pol-pm-plot.w{display:none}.wc .pol-pm-plot.n{display:block}.wc .pol-pm-bars li{grid-template-columns:minmax(0,120px) minmax(0,1fr) 48px;gap:8px}}
+@media (max-width:760px){.wc .pol-pm-plot.w{display:none}.wc .pol-pm-plot.n{display:block}.wc .pol-pm-bars li{grid-template-columns:minmax(0,120px) minmax(0,1fr) 48px;gap:8px}}
+.wc .pol-note a{color:var(--accent-text,var(--accent))}
+/* 정책 동향 첫 화면(공공·경영) 끝 */

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {policySafeUrl, policyMapUrl, policyTelText, policyFacilityParse, policyFacilityView, policyFacilitySummary, policyActAgg, policyActOk, policyVoteMap, policyVoteText, policyHighlights} from '../src/live/policy-model.mjs';
+import {policySafeUrl, policyMapUrl, policyTelText, policyFacilityParse, policyFacilityView, policyFacilitySummary, policyActAgg, policyActOk, policyVoteMap, policyVoteText} from '../src/live/policy-model.mjs';
 
 // 아래 자료는 모두 지어낸 것이다(실제 시설·사람 아님).
 const item = (o = {}) => ({fcltNm: '예시청소년센터', operMbyCn: '(재)예시재단', operModeCn: '위탁', fndnSbjtCn: '시립', instlTypeCn: '공공', fcltTypeNm: '수련관', ctpvNm: '경기', sggNm: '예시시', roadNmAddr: '경기도 예시시 예시로 1', rprsTelno: '0320000000', cpctCnt: 300, stayCpctCnt: '', frstRegYmd: '20100101', hmpgAddr: '', ...o});
@@ -52,14 +52,6 @@ test('본회의 표결: 의안 ID로 찾아 찬성·반대·기권 한 줄', () 
   assert.equal(Object.keys(m).length, 1);
   assert.equal(policyVoteText(m.PRC_A), '본회의 2026-12-02 원안가결 · 찬성 167 · 반대 81 · 기권 10');
   assert.equal(policyVoteText(undefined), '');
-});
-
-test('핵심 한눈에: 청소년 시설 카드는 시설 요약이 있을 때만', () => {
-  const base = {t8: '20261210', facility: {n: 6, ours: 5, grade: '모두 우수', yr: '2025'}};
-  const f = policyHighlights(base).find(x => x.id === 'facility');
-  assert.deepEqual([f.tab, f.t, f.s], ['facility', '부천시 6곳 · 재단 운영 5곳', '안전 종합평가 모두 우수(2025년)']);
-  assert.equal(policyHighlights({t8: '20261210', facility: {n: 0, ours: 0, grade: '', yr: ''}}).some(x => x.id === 'facility'), false);
-  assert.match(policyHighlights({t8: '20261210', facility: {n: 3, ours: 0, grade: '', yr: ''}})[0].s, /시설 목록에서/);
 });
 
 test('시설 홈페이지 주소: 손으로 적은 글에서 쓸 수 있는 http(s)만 남긴다', () => {
