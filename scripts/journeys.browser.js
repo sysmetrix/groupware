@@ -229,8 +229,13 @@
     check(`할 일 자세히(${id})가 열림`, ed && want.test(text(ed)) && !BAD.test(text(ed)), ed ? text(ed).slice(0, 160) : '편집기가 열리지 않았습니다');
     click($('[data-act="tdClose"]')); await wait(200);
   }
-  click($('[data-act="tdView"][data-v="kanban"]'));
+  // v1.207: 진행률 보드는 위쪽 [보드] 안에서 '진행률'을 골라 본다
+  click($('[role="tab"][data-v="board"]')); await until(() => $('[data-act="boardBy"]'));
+  check('보드가 \'언제 할지\' 칸으로 열림', $$('#bdCols .board .col').length === 7, $$('#bdCols .board .col').length);
+  click($('[data-act="boardBy"][data-v="rate"]'));
   check('칸반에 예정·진행·완료 칸이 보임', await until(() => $$('.td-kcol').length === 3), $$('.td-kcol').length);
+  click($('[data-act="boardBy"][data-v="plan"]')); await until(() => $('#bdCols .board'));
+  click($('[data-act="view"][data-v="today"]')); await until(() => $('[data-act="todoSrc"][data-v="mine"]')); click($('[data-act="todoSrc"][data-v="mine"]')); await until(() => $('[data-act="tdView"][data-v="timeline"]'));
   click($('[data-act="tdView"][data-v="timeline"]'));
   check('일정표에 기간 막대가 보임', await until(() => $$('.tl-bar').length >= 2), $$('.tl-bar').length);
   click($('[data-act="tdView"][data-v="list"]')); await wait(200);
@@ -366,7 +371,7 @@
   check('관점 선택에 시설·현장, 정책·기획, 공공·경영이 있음', polRoles.join(',') === 'field,plan,public-management', polRoles.join(','));
   const selMode = () => ($('.pol-modes [aria-selected="true"]') || {dataset: {}}).dataset.v;
   const urlBefore = location.href;
-  const TABS = {field: '오늘 챙길 것,시설·지원,지원·자료,현장 보고', plan: '정책 흐름,지역·인구,법령·자료,기획 보고', 'public-management': '경영 비교,규정·근거,경영 보고'};
+  const TABS = {field: '오늘 챙길 것,시설·지원,지원·자료,분석 모음,현장 보고', plan: '정책 흐름,지역·인구,법령·자료,분석 모음,기획 보고', 'public-management': '경영 비교,규정·근거,분석 모음,경영 보고'};
   const pickRole = r => click($(`.pol-role [data-act="polRole"][data-v="${r}"]`));
   const goMode = async m => { click($(`.pol-modes [data-act="polMode"][data-v="${m}"]`)); await wait(450); };
   const legends = [...root.querySelectorAll('.pol-role > .muted, .pol-modebar > div > .muted')].map(text);
@@ -384,7 +389,7 @@
     check(`${role} 관점의 보기 탭: ${TABS[role]}`, names === TABS[role], names);
   }
   // 2) 관점을 눌러도 보던 보기가 그대로이다(그 관점에 없는 보기만 오늘의 동향으로)
-  for (const mode of ['brief', 'local', 'library', 'report']) {
+  for (const mode of ['brief', 'local', 'library', 'insight', 'report']) {
     pickRole('field'); await wait(300); await goMode(mode);
     for (const role of polRoles) {
       pickRole(role); await wait(500);
@@ -427,6 +432,10 @@
     check(`${nm} 탭을 열면 목록이 보임`, !!b && $$('#polListBody .pol-li').length > 0 && !BAD.test(text($('#polListBody'))), text($('#polListBody')).slice(0, 120));
   }
   await goMode('report'); check('기획 보고 초안이 법적 근거·제도 절로 시작함', /^\[[^\n]*\n□ 법적 근거·제도\n  ○ /.test(($('#polDraft') || {}).textContent || ''), (($('#polDraft') || {}).textContent || '').slice(0, 160));
+  // 분석 모음: 여섯 칸이 비지 않고, 담기가 문장을 메모로 넣는다
+  await goMode('insight');
+  for (const v of ['stage', 'due', 'cmp', 'use', 'past', 'flow']) { click($(`#pol-insight [data-act="polAnTab"][data-v="${v}"]`)); await wait(250); const s = $('#pol-insight .pol-an'); check(`분석 모음의 ${v} 칸이 비지 않고 깨지지 않음`, s && text(s).length > 60 && !BAD.test(text(s)) && s.scrollWidth <= s.clientWidth + 1, text(s).slice(0, 100)); }
+  { const say = text($('#pol-insight .pol-an-say')); click($('#pol-insight .pol-an [data-act="polPin"]')); await wait(200); await goMode('report'); check('분석의 [담기]가 그 문장을 메모로 넣어 초안에 들어감', say.length > 20 && (($('#polDraft') || {}).textContent || '').includes(say), say); await goMode('insight'); click($('#pol-insight .pol-an [data-act="polPin"].on')); await wait(150); check('다시 누르면 근거에서 빠짐', !$('#pol-insight .pol-an [data-act="polPin"].on'), ''); await goMode('report'); }
   // 4) 공공·경영
   await goMode('brief'); pickRole('field'); await wait(300);
   check('시설·현장·정책·기획에는 주제 고르는 줄이 있고, 공공·경영에는 없음', !!$('.pol-pick'), '');

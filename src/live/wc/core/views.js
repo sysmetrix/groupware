@@ -60,7 +60,7 @@
   function focusKeep(el) {
     const f = root.activeElement;
     // v1.127: 정책 동향 직접 입력칸은 글을 쓰는 중에 화면이 다시 그려져도 초점과 커서 자리를 지킨다
-    if (f && /^pol(Custom|AgeFrom|AgeTo)$/.test(f.id || '') && el.contains(f)) return {input: f.id, s: f.selectionStart, e: f.selectionEnd};
+    if (f && /^pol(Custom|AgeFrom|AgeTo|PastQ)$/.test(f.id || '') && el.contains(f)) return {input: f.id, s: f.selectionStart, e: f.selectionEnd};
     if (!f || !el.contains(f) || f.closest('[role=tab]') || !f.dataset || !f.dataset.act) return null;
     const ok = f.tagName === 'BUTTON' || f.tagName === 'A' || f.getAttribute('role') === 'button' || (f.tagName === 'INPUT' && /^(checkbox|radio)$/.test(f.type));
     return ok ? {sig: focusSig(f), label: focusLabel(f), tag: f.tagName} : null;
@@ -183,13 +183,13 @@
     { const unread = typeof ntfUnread === 'function' ? ntfUnread() : null, bl = $('#bell'); htmlSet(bl, `${ic('bell')}${unread ? `<span class="dot" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>` : ''}`); attrSet(bl, 'aria-label', unread ? `통합알림, 최근 조회분에서 안 읽음 ${unread}건` : '통합알림'); attrSet(bl, 'title', unread ? `통합알림 · 최근 100건 중 안 읽음 ${unread}건` : '통합알림'); if (S.a && typeof notificationsBackground === 'function') notificationsBackground(); if (bl.dataset.unread !== String(unread)) { bl.dataset.unread = String(unread); renderNav(); } }
     const items = S.a ? mineVisible() : [];
     // 개인 할 일 중 오늘 마감·기한 지남도 같이 센다(홈 제목과 같은 기준). 개인 목록을 못 읽었으면 그룹웨어 건수만 쓴다.
-    const pd = typeof personalHomeDue === 'function' && typeof TD === 'object' && TD ? personalHomeDue() : null, pn = pd && pd.known ? pd.n : 0;
+    const pd = typeof personalHomeDue === 'function' && typeof TD === 'object' && TD ? personalHomeDue() : null, pn = pd && pd.known ? pd.n : 0, pdUnsure = !!(pd && !pd.known);
     const urgent = items.filter(x => ['overdue', 'urgent'].includes(stateOf(x))).length + pn, total = items.length + pn;
     const incomplete = S.error || S.a?.failed?.length;
-    const st = incomplete ? 'unknown' : !S.a ? 'idle' : urgent ? 'urgent' : total ? 'todo' : 'ok', count = urgent || total;
-    const sum = incomplete ? (S.error ? '처리할 일의 최신 건수를 확인하지 못했습니다' : '일부 업무를 읽지 못해 전체 건수를 확인하지 못했습니다') : !S.a ? (S.loading ? '처리할 일을 불러오는 중입니다' : '처리할 일을 아직 불러오지 않았습니다') : urgent ? '급한 일 ' + urgent + '건 · 전체 ' + total + '건' : total ? '처리할 일 ' + total + '건' : '오늘 처리할 일 없음';
+    const st = incomplete ? 'unknown' : !S.a || !total && pdUnsure ? 'idle' : urgent ? 'urgent' : total ? 'todo' : 'ok', count = urgent || total;
+    const sum = incomplete ? (S.error ? '처리할 일의 최신 건수를 확인하지 못했습니다' : '일부 업무를 읽지 못해 전체 건수를 확인하지 못했습니다') : !S.a ? (S.loading ? '처리할 일을 불러오는 중입니다' : '처리할 일을 아직 불러오지 않았습니다') : urgent ? '급한 일 ' + urgent + '건 · 전체 ' + total + '건' : total ? '처리할 일 ' + total + '건' : pdUnsure ? '개인 할 일을 아직 확인하지 못했습니다' : '오늘 처리할 일 없음';
     if (fab.dataset.st !== st) fab.dataset.st = st;
-    const badge = incomplete ? '!' : count ? (count > 99 ? '99+' : String(count)) : S.a ? '✓' : '…';
+    const badge = incomplete ? '!' : count ? (count > 99 ? '99+' : String(count)) : S.a && !pdUnsure ? '✓' : '…';
     if (fabBadge.textContent !== badge) fabBadge.textContent = badge;
     if (fabSummary.textContent !== sum) fabSummary.textContent = sum;
   }
@@ -228,7 +228,7 @@
     const urgent = mine.filter(x => ['overdue', 'urgent'].includes(stateOf(x))).length;
     const byArea = a => mine.filter(x => x.area === a).length;
     const counts = {
-      today: S.a ? (() => { const td = typeof todoNavDue === 'function' ? todoNavDue() : []; const late = td.some(t => R.dday(t.due) < 0); return {n: mine.length + td.length, cls: urgent || late ? 'hot' : 'mine', tip: '그룹웨어 처리·확인 ' + mine.length + '건 · 오늘까지인 개인 할 일 ' + td.length + '건' + (typeof TD === 'object' && (!TD.list || TD.cached || TD.complete === false || TD.err) ? ' (개인 목록 전체 확인 전)' : '')}; })() : null,
+      today: S.a ? (() => { const td = typeof todoNavDue === 'function' ? todoNavDue() : []; const late = td.some(t => R.dday(t.due) < 0); const tdUnsure = typeof TD === 'object' && TD && (!TD.list || TD.complete === false || !!TD.err); const nAll = mine.length + td.length; return {n: tdUnsure ? (nAll ? nAll + '+' : '?') : nAll, cls: urgent || late ? 'hot' : 'mine', tip: '그룹웨어 처리·확인 ' + mine.length + '건 · 오늘까지인 개인 할 일 ' + td.length + '건' + (typeof TD === 'object' && (!TD.list || TD.cached || TD.complete === false || TD.err) ? ' (개인 목록 전체 확인 전)' : '')}; })() : null,
       // 결재·메일: 결재 대기와 안 읽은 메일(조회분)을 따로 쓴다. 조회 범위가 달라 한 숫자로 합치지 않는다.
       approval: S.a ? (() => {
         const lists = S.a.approval?.lists || {}, pending = lists.pending, receipt = lists.myReceipt;
@@ -283,6 +283,7 @@
     const focusedTab = root.activeElement?.closest('[role=tab]');
     const tabGroup = focusedTab?.closest('[role=tablist]');
     const tabGroupIndex = [...el.querySelectorAll('[role=tablist]')].indexOf(tabGroup);
+    const draft = typeof todoDraftKeep === 'function' ? todoDraftKeep() : null; // 쓰던 새 할 일은 다시 그려도 남긴다
     el.innerHTML = fn();
     { const vt = viewTabs(); if (vt) { const ph = el.querySelector(':scope > .pgh'); if (ph) ph.insertAdjacentHTML('afterend', vt); else el.insertAdjacentHTML('afterbegin', vt); } }
     normalizeTabs(el);
@@ -292,6 +293,7 @@
       if (tabs) ([...tabs].find(t => t.dataset.act === focusedTab.dataset.act && t.dataset.v === focusedTab.dataset.v && t.tabIndex === 0) || [...tabs].find(t => t.tabIndex === 0))?.focus({preventScroll: true});
     }
     focusBack(el, keptFocus);
+    if (draft && typeof todoDraftPut === 'function') todoDraftPut(draft);
     el.scrollTop = scroll;
     if (S.view === 'notifications' && NTF.items === null && !NTF.loading && !NTF.error) { loadNotifications(); return; }
     if (S.view === 'briefing' && typeof renderBriefFrame === 'function') renderBriefFrame();

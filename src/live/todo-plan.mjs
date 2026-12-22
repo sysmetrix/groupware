@@ -171,6 +171,9 @@ export function tdParseQuick(text, now = new Date()) {
     const a = tdWordDue(rg[2], now), b = tdWordDue(rg[3], now);
     if (a && b && a <= b) return {title: rg[1].trim(), start: a, due: b, imp};
   }
+  // 문장 가운데의 'A까지'도 기한으로 읽는다("보고서 12/30까지 제출"). '까지'가 없으면 제목의 일부로 둔다.
+  const mid = s.match(new RegExp(`^(.*?)(?:^|\\s+)(${TD_DATE_WORD})까지\\s+(\\S.*)$`));
+  if (mid && !/(?:부터|~|-)\s*$/.test(mid[1])) { const d = tdWordDue(mid[2], now), t = `${mid[1].trim()} ${mid[3].trim()}`.trim(); if (d && t.length >= 2) return {title: t, start, due: d, imp}; }
   const m = s.match(new RegExp(`^(.*?)\\s+(${TD_DATE_WORD})(?:까지)?$`));
   if (m && m[1].trim().length >= 2) { const d = tdWordDue(m[2], now); if (d) { due = d; s = m[1].trim(); } }
   return {title: s, start, due, imp};
@@ -227,8 +230,12 @@ export function tdKindGuess(title = '') {
   const hit = TD_KIND_RULES.find(([, re]) => re.test(s));
   return hit ? hit[0] : '';
 }
-export const tdBizKey = s => String(s || '').replace(/20\d\d\s*년?/g, '').replace(/[\s「」『』"'‘’“”()\[\]·・.,:;~\-_]/g, '').toLowerCase();
-export const tdBizShort = (s, n = 18) => { const t = String(s || '').replace(/^20\d\d\s*년?\.?\s*/, '').replace(/[「」『』“”"]/g, '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+// 연도: 올해 것은 떼고(같은 사업이 연도 없이도 적힌다), 다른 해는 이름 앞에 남긴다. 2026년 사업과 2027년 사업이 한 묶음·같은 이름으로 보이지 않게.
+const tdYearOf = s => { const m = String(s || '').match(/(20\d\d)\s*(?:년|\.|(?=[\s「『"“]))/); return m ? m[1] : ''; };
+const tdThisYear = now => tdToday(now || new Date()).slice(0, 4);
+export const tdBizKey = (s, now) => { const y = tdYearOf(s); return (y && y !== tdThisYear(now) ? y + ':' : '') + tdBizCore(s); };
+export const tdBizCore = s => String(s || '').replace(/20\d\d\s*년?/g, '').replace(/[\s「」『』"'‘’“”()\[\]·・.,:;~\-_]/g, '').toLowerCase();
+export const tdBizShort = (s, n = 18, now) => { const y = (String(s || '').match(/^(20\d\d)/) || [])[1], keep = y && y !== tdThisYear(now) ? `${y}년 ` : ''; const t = keep + String(s || '').replace(/^20\d\d\s*년?\.?\s*/, '').replace(/[「」『』“”"]/g, '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 // 종류가 없는 제목 → 이 형식으로 고친 제안. bizNames: 이미 쓰는 사업·과업명(첫 낱말이 그 안에 들어 있으면 같은 이름으로 맞춘다).
 export function tdTitleFix(title = '', bizNames = []) {
   const p = tdTitleParse(title);
@@ -237,7 +244,7 @@ export function tdTitleFix(title = '', bizNames = []) {
   if (!kind) return {kind: '', name: s, detail: '', title: s, guessed: false, same: true};
   const tail = TD_KIND_TAIL[kind], pm = s.match(/^(.*?)\s*\((.+)\)\s*$/);
   let name = pm ? pm[1].trim() : s, detail = pm ? pm[2].trim() : '';
-  const first = name.split(' ')[0], fk = tdBizKey(first);
+  const first = name.split(' ')[0], fk = tdBizCore(first);
   const known = fk.length >= 3 ? bizNames.find(n => tdBizKey(n).includes(fk)) : '';
   if (known) { detail = [name.slice(first.length).replace(tail || /$^/, '').trim(), detail].filter(Boolean).join(' '); name = known; }
   else if (tail) { const cut = name.replace(tail, '').trim(); if (cut.length >= 2) name = cut; }
@@ -251,7 +258,7 @@ export function tdQuickCompose(text = '', bizNames = []) {
   if (tdTitleParse(s).kind) return s;
   const m = s.match(new RegExp('^(' + TD_KINDS.join('|') + ')\\s+(.+)$'));
   if (!m) return s;
-  const rest = m[2], first = rest.split(' ')[0], fk = tdBizKey(first);
+  const rest = m[2], first = rest.split(' ')[0], fk = tdBizCore(first);
   const known = fk.length >= 3 ? bizNames.find(n => tdBizKey(n).includes(fk)) : '';
   if (known) return tdTitleCompose({kind: m[1], name: known, detail: rest.slice(first.length).trim()});
   return tdTitleCompose({kind: m[1], name: rest});

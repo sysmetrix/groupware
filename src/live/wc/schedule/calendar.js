@@ -5,6 +5,7 @@
     const base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + S.cal.offset);
     const y = base.getFullYear(), mo = base.getMonth();
     ensureTeam(`${y}${String(mo + 1).padStart(2, '0')}`);
+    const mkNow = `${y}${String(mo + 1).padStart(2, '0')}`, sched = calSchedEnsure(mkNow), schedKnown = calSchedKnown(mkNow);
     const first = new Date(y, mo, 1), startDow = first.getDay(), last = new Date(y, mo + 1, 0).getDate();
     const items = calendarItems();
     const t0 = today();
@@ -15,35 +16,41 @@
       const dow = (startDow + dnum - 1) % 7;
       const its = items.filter(x => x.date === iso);
       const d8 = iso.replace(/-/g, ''), tm = teamOf(d8);
-      cells.push(`<div class="c ${iso === t0 ? 'today' : ''} ${S.cal.day === d8 ? 'picked' : ''} ${dow === 0 || its.some(x => x.cls === 'h') ? 'sun' : dow === 6 ? 'sat' : ''}" data-drop-date="${iso}" data-act="calDay" data-v="${d8}"><div class="dn"><button type="button" class="btn sm ghost" data-cal-date="${iso}" data-act="calDay" data-v="${d8}" aria-label="${iso} 상세 내역 보기, 직원 근태 ${tm.length}건, 일정·기한 ${its.length}건" aria-expanded="${S.cal.day === d8}" ${iso === t0 ? 'aria-current="date"' : ''}>${dnum}</button>${iso === t0 ? '<span class="vh">오늘</span>' : ''}</div>${calCellHtml(tm, d8, its.map(it => `<button type="button" class="ev ${it.cls}" ${it.todo ? `draggable="true" data-drag="todo:${esc(it.todo)}"` : ''} data-act="${hasTarget(it) ? 'calItem' : 'calDay'}" data-v="${d8}" data-k="${esc(it.key || '')}" data-url="${esc(it.url || '')}" title="${esc(it.tag + ' · ' + it.text)}">${esc(it.text)}</button>`))}</div>`);
+      cells.push(`<div class="c ${iso === t0 ? 'today' : ''} ${S.cal.day === d8 ? 'picked' : ''} ${dow === 0 || its.some(x => x.cls === 'h') ? 'sun' : dow === 6 ? 'sat' : ''}" data-drop-date="${iso}" data-act="calDay" data-v="${d8}"><div class="dn"><button type="button" class="btn sm ghost" data-cal-date="${iso}" data-act="calDay" data-v="${d8}" aria-label="${iso} 상세 내역 보기, 직원 근태 ${tm.length}건, 일정·기한 ${its.length}건${schedKnown ? '' : '(그룹웨어 일정 확인 전)'}" aria-expanded="${S.cal.day === d8}" ${iso === t0 ? 'aria-current="date"' : ''}>${dnum}</button>${iso === t0 ? '<span class="vh">오늘</span>' : ''}</div>${calCellHtml(tm, d8, its.map(it => `<button type="button" class="ev ${it.cls}" ${it.todo && !it.cont ? `draggable="true" data-drag="todo:${esc(it.todo)}"` : ''} data-act="${hasTarget(it) ? 'calItem' : 'calDay'}" data-v="${d8}" data-k="${esc(it.key || '')}" data-url="${esc(it.url || '')}" title="${esc(it.tag + ' · ' + it.text)}">${esc(it.text)}</button>`))}</div>`);
     }
-    const upcoming = items.filter(x => x.date >= t0 && x.cls !== 'h').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 12);
+    // 여러 날 일정은 첫날(이미 시작했으면 오늘) 한 번만 싣는다. 달력에 직원 근태가 보이면 내 휴가는 앞으로 7일만 그쪽에 나오므로 그 뒤의 것은 여기서 보탠다.
+    const later = new Date(Date.parse(t0 + 'T00:00:00Z') + 6 * 86400000).toISOString().slice(0, 10);
+    const myLater = S.team && S.team[monthKey()] && S.team[monthKey()].cal ? calLeaveItems().filter(x => x.date > later) : [];
+    const upAll = [...items, ...myLater].filter(x => x.date >= t0 && x.cls !== 'h' && (!x.cont || x.date === t0)).sort((a, b) => a.date.localeCompare(b.date));
+    const upcoming = upAll.slice(0, 30), upMore = upAll.length - upcoming.length;
     // v1.9.0: 달력에 보이는 직원 휴가·출장도 앞으로 7일은 날짜별 한 줄로 보탠다(달력과 목록이 서로 다른 말을 하지 않게).
     const teamSoon = [];
     for (let i = 0; i < 7; i++) { const dt = new Date(Date.parse(t0 + 'T00:00:00Z') + i * 86400000).toISOString().slice(0, 10), d8 = dt.replace(/-/g, ''); const l = (teamEntries(d8.slice(0, 6)).byDate[d8] || []).filter(x => x.kind); if (l.length) teamSoon.push({date: dt, d8, l: l.sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0))}); }
     const teamRows = teamSoon.map(g => ({date: g.date, pri: 1, html: `<div class="ag-row ag-team" role="button" tabindex="0" data-act="calDay" data-v="${g.d8}"><span class="ag-tag">직원 근태</span><span class="ag-chips">${g.l.map(x => `<span class="ag-chip${x.mine ? ' me' : ''}">${esc(x.name)}${x.mine ? '(나)' : ''} · ${esc(x.kind === 'ot' ? x.label + (x.state === 'miss' ? ' ✗' : x.state === 'ok' ? ' ✓' : '') : x.label)}${x.time ? ' ' + esc(x.time) : ''}</span>`).join('')}</span></div>`}));
-    const legend = [['e', '일정'], ['l', '내 휴가'], ['d', '기한'], ['a', '근태 확인·출장'], ['t', '내 할 일(끌어서 날짜 변경)'], ['h', '휴일'], ['tm-l', '직원 근태(휴가·출장·시간외·대체는 글자로 구분)'], ['tm-o', '내 시간외 퇴근 확인됨'], ['tm-w', '내 시간외·휴일근무 지문 확인 필요'], ['n', '칩 기호: ✓ 퇴근 지문 확인 · ✗ 지문 없음 · 예정 확인 전']];
+    const legend = [['e', '일정'], ...(calGoogleOn() ? [['g', '구글 일정(읽기만)']] : []), ['l', '내 휴가'], ['d', '기한'], ['a', '근태 확인·출장'], ['t', '내 할 일(끌어서 날짜 변경)'], ['h', '휴일'], ['tm-l', '직원 근태(휴가·출장·시간외·대체는 글자로 구분)'], ['tm-o', '내 시간외 퇴근 확인됨'], ['tm-w', '내 시간외·휴일근무 지문 확인 필요'], ['n', '칩 기호: ✓ 퇴근 지문 확인 · ✗ 지문 없음 · 예정 확인 전']];
     // v1.106.9: 날짜별로 묶은 아젠다. 왼쪽에 날짜·남은 날, 오른쪽에 그날의 일정·기한·할 일·직원 근태(내 것 먼저).
     const DOW = ['일', '월', '화', '수', '목', '금', '토'];
-    const agRows = [...teamRows, ...upcoming.map(it => ({date: it.date, pri: 0, html: `<div class="ag-row ag-${it.cls === 'd' ? (R.dday(it.date) <= 1 ? 'urgent' : 'due') : it.cls === 't' ? 'todo' : it.cls === 'a' ? 'att' : it.cls === 'h' ? 'ref' : 'ev'}" role="button" tabindex="0" data-act="${hasTarget(it) ? 'calItem' : 'calDay'}" data-v="${it.date.replace(/-/g, '')}" data-k="${esc(it.key || '')}" data-url="${esc(it.url || '')}"><span class="ag-tag">${esc(it.tag.split(' · ')[0])}</span><span class="ag-t">${esc(it.text)}</span></div>`}))].sort((a, b) => a.date.localeCompare(b.date) || a.pri - b.pri);
+    const agRows = [...teamRows, ...upcoming.map(it => ({date: it.date, pri: 0, html: `<div class="ag-row ag-${it.cls === 'd' ? (R.dday(it.date) <= 1 ? 'urgent' : 'due') : it.cls === 't' ? 'todo' : it.cls === 'a' ? 'att' : it.cls === 'h' ? 'ref' : 'ev'}" role="button" tabindex="0" data-act="${hasTarget(it) ? 'calItem' : it.todo ? 'calTodo' : 'calDay'}" data-v="${it.date.replace(/-/g, '')}" data-k="${esc(it.key || '')}" data-id="${esc(it.todo || '')}" data-url="${esc(it.url || '')}"><span class="ag-tag">${esc(it.tag.split(' · ')[0])}</span><span class="ag-t">${esc(it.text)}</span></div>`}))].sort((a, b) => a.date.localeCompare(b.date) || a.pri - b.pri);
     const agDays = [];
     for (const r of agRows) { const g = agDays[agDays.length - 1]; if (g && g.date === r.date) g.rows.push(r.html); else agDays.push({date: r.date, rows: [r.html]}); }
     const agenda = agDays.length ? `<div class="ag" role="list">${agDays.map(g => { const n = R.dday(g.date), dow = DOW[new Date(g.date + 'T00:00:00Z').getUTCDay()]; return `<section class="ag-day${n === 0 ? ' today' : n === 1 ? ' soon' : ''}" role="listitem" aria-label="${esc(`${+g.date.slice(5, 7)}월 ${+g.date.slice(8)}일 ${dow}요일 ${n === 0 ? '오늘' : ddayText(n)}`)}"><div class="ag-date"><b>${+g.date.slice(8)}</b><span>${+g.date.slice(5, 7)}월 · ${dow}</span><em>${n === 0 ? '오늘' : n === 1 ? '내일' : ddayText(n)}</em></div><div class="ag-items">${g.rows.join('')}</div></section>`; }).join('')}</div>` : '<div class="list"><div class="empty"><b>앞으로 조회된 일정·기한이 없습니다</b></div></div>';
 
-    return `${pgh('일정·예약', '', `<span class="cal-nav" role="group" aria-label="보는 달"><button class="btn sm icon" data-act="calPrev" aria-label="이전 달">${ic('back')}</button><b class="cal-month" aria-live="polite">${y}년 ${mo + 1}월</b><button class="btn sm icon u-transform-scalex-1" data-act="calNext" aria-label="다음 달">${ic('back')}</button><button class="btn sm" data-act="calToday">이번 달</button></span><button class="btn sm ${S.cal.opts ? 'on' : ''}" data-act="calOpts" aria-expanded="${!!S.cal.opts}" title="표시할 종류·부서와 색 설명">${ic('eye')}보기 설정</button><button class="btn sm" data-act="openUrl" data-url="${esc(S.raw.data.schedule?.url || '')}" data-title="그룹웨어 일정">${ic('ext')}그룹웨어 일정</button>`)}
-${teamBar(y, mo)}
+    return `${pgh('일정·예약', '', `<span class="cal-nav" role="group" aria-label="보는 달"><button class="btn sm icon" data-act="calPrev" aria-label="이전 달">${ic('back')}</button><b class="cal-month" aria-live="polite">${y}년 ${mo + 1}월</b><button class="btn sm icon u-transform-scalex-1" data-act="calNext" aria-label="다음 달">${ic('back')}</button><button class="btn sm" data-act="calToday">이번 달</button></span><button class="btn sm primary" data-act="calNew" data-v="${S.cal.day || ''}">${ic('plus')}일정 등록</button><button class="btn sm ${S.cal.opts ? 'on' : ''}" data-act="calOpts" aria-expanded="${!!S.cal.opts}" title="표시할 종류·부서와 색 설명">${ic('eye')}보기 설정</button><button class="btn sm" data-act="openUrl" data-url="${esc(S.raw.data.schedule?.url || '')}" data-title="그룹웨어 일정">${ic('ext')}그룹웨어 일정</button>`)}
+${teamBar(y, mo)}${calStatusHtml(mkNow, sched)}
 ${true ? `<div class="legend">${legend.map(([c, n]) => `<span><i class="ev ${c}" style="display:inline-block;margin:0;padding:0;width:12px;height:12px"></i>${n}</span>`).join('')}</div>` : ''}
 <div class="cal-layout ${S.cal.day ? 'has-day' : ''}"><div class="cal">${WD.map(w => `<div class="h">${w}</div>`).join('')}${cells.join('')}</div>${teamDayPanel(items)}</div>
-<h2>다가오는 일정·기한</h2>${agenda}`;
+<h2>다가오는 일정·기한</h2>${agenda}${upMore > 0 ? `<p class="muted">외 ${upMore}건은 달력에서 날짜를 눌러 확인하세요.</p>` : ''}`;
   }
   const hasTarget = it => !!((it.key && S.a.actions.some(x => x.key === it.key)) || it.url);
+  const calLeaveItems = () => (S.raw.data.leave?.history || S.raw.data.leave?.upcoming || []).filter(u => u && u.start).map(u => ({date: ymd8(u.start), text: `${u.kind}${u.days ? ' ' + fmtDays(u.days) : ''}`, tag: '내 휴가', cls: 'l'}));
   function calendarItems() {
     const out = [];
-    const sc = S.raw.data.schedule;
-    for (const e of sc?.events || []) { const sameDay = String(e.end || '').slice(0, 8) === String(e.start || '').slice(0, 8), st = dtm12(e.start).slice(11), en = e.end ? (sameDay ? dtm12(e.end).slice(11) : dtm12(e.end).slice(5)) : ''; out.push({date: ymd8(e.start), text: `${e.allDay ? '' : st + ' '}${e.title}`, title: e.title, when: e.allDay ? (sameDay || !e.end ? '종일' : `종일 · ${ymd8(e.start).slice(5)} ~ ${ymd8(e.end).slice(5)}`) : `${st}${en ? ' ~ ' + en : ''}`, place: e.place || '', people: e.people || '', tag: e.calendar || '일정', cls: 'e'}); }
-    for (const h of sc?.holidays || []) out.push({date: ymd8(h.date), text: h.title, tag: '휴일', cls: 'h'});
+    const sc = calSchedData(monthKey());
+    for (const e of sc.events) { const sameDay = String(e.end || '').slice(0, 8) === String(e.start || '').slice(0, 8), st = dtm12(e.start).slice(11), en = e.end ? (sameDay ? dtm12(e.end).slice(11) : dtm12(e.end).slice(5)) : ''; const days = calEventDays(e); days.forEach((day, di) => out.push({date: day, cont: di > 0, text: `${e.allDay || di ? '' : st + ' '}${e.title}${days.length > 1 ? ` (${di + 1}/${days.length}일)` : ''}`, title: e.title, when: e.allDay ? (sameDay || !e.end ? '종일' : `종일 · ${ymd8(e.start).slice(5)} ~ ${ymd8(e.end).slice(5)}`) : `${st}${en ? ' ~ ' + en : ''}`, place: e.place || '', people: e.people || '', tag: e.calendar || '일정', cls: 'e'})); }
+    for (const h of sc.holidays) out.push({date: ymd8(h.date), text: h.title, tag: '휴일', cls: 'h'});
+    out.push(...calGoogleItems(monthKey()));
     const teamOn = !!(S.team && S.team[monthKey()] && S.team[monthKey()].cal);
-    if (!teamOn) for (const u of S.raw.data.leave?.history || S.raw.data.leave?.upcoming || []) out.push({date: ymd8(u.start), text: `${u.kind}${u.days ? ' ' + fmtDays(u.days) : ''}`, tag: '내 휴가', cls: 'l'});
+    if (!teamOn) out.push(...calLeaveItems());
     for (const d of S.a.deadlines) { const ow = d.key && S.a.actions.find(a => a.key === d.key); const hot = !ow || (isMine(ow) && ['overdue', 'urgent', 'todo'].includes(stateOf(ow))); out.push({date: d.date, text: `${d.time ? d.time + ' ' : ''}${d.title}`, tag: hot ? `기한 · ${d.source}` : `기한(확인용) · ${d.source}`, cls: hot ? 'd' : 'h', key: d.key, url: d.url}); }
     for (const x of S.a.actions.filter(x => x.type === 'attendance')) out.push({date: String(x.when).slice(0, 10), text: x.headline || x.title, tag: '근태 확인', cls: 'a', key: x.key});
     if (!teamOn) for (const r of S.raw.data.attendance?.days || []) if (/출장/.test(r.item || '')) out.push({date: ymd8(r.date), text: r.item, tag: '출장', cls: 'a'});
@@ -61,15 +68,18 @@ ${true ? `<div class="legend">${legend.map(([c, n]) => `<span><i class="ev ${c}"
   // 근태·출장 신청 내역(시간·장소·사유)을 한 번만 읽어 10분 동안 모든 화면이 같이 쓴다.
   function loadApps() {
     const c = S.appsC;
-    if (c && c.user === currentKey && Date.now() - c.at < 10 * 60000) return c.p;
+    if (c && c.user === currentKey && Date.now() - c.at < (c.err ? 60000 : 10 * 60000)) return c.p; // 실패한 결과는 1분만 쓰고 다시 읽는다
     const owner = currentKey;
     const p = GW.teamPlanned().then(r => { const out = {apps: r.apps, me: r.me, idx: R.appInfoIndex(r.apps)}; if (S.appsC && S.appsC.p === p) S.appsC.data = out; return out; });
-    S.appsC = {at: Date.now(), user: owner, p, data: null};
-    p.then(() => { if (owner === currentKey && S.open && ['attendance', 'calendar', 'today', 'home', 'gsync'].includes(S.view) && !S.focus) render(); }, e => logError('apps', e.message));
+    S.appsC = {at: Date.now(), user: owner, p, data: null, err: ''};
+    p.catch(e => { if (S.appsC && S.appsC.p === p) S.appsC.err = String((e && e.message) || e || '조회 실패').slice(0, 80); });
+    p.then(() => { if (owner === currentKey && S.open && ['attendance', 'calendar', 'today', 'home', 'gsync'].includes(S.view) && !S.focus) render(); }, e => { logError('apps', e.message); if (owner === currentKey && S.open && ['attendance', 'gsync'].includes(S.view)) renderMain(); });
     return p;
   }
   const myAppInfos = d8 => { const dt = S.appsC && S.appsC.user === currentKey && S.appsC.data; return dt ? (dt.idx[`${dt.me}|${d8}`] || []) : null; };
   const appsReady = () => !!(S.appsC && S.appsC.data);
+  const appsError = () => (S.appsC && S.appsC.user === currentKey && !S.appsC.data && S.appsC.err) || '';
+  function appsReload() { S.appsC = null; loadApps().catch(() => {}); }
   function appInfoHtml(list) {
     return list.map(i => `<div style="line-height:1.75;margin-top:4px"><b>${esc(i.item)}</b>${i.pending ? ' <span class="bdg info">신청 상태 확인 필요</span>' : ' <span class="bdg info">승인 완료</span>'}${i.time ? ` · ${esc(i.time)}` : ''}${i.place ? `<br><span class="muted">장소</span> ${esc(i.place)}` : ''}${i.route ? `<br><span class="muted">경로</span> ${esc(i.route)}` : ''}${i.reason ? `<br><span class="muted">사유·목적</span> ${esc(i.reason)}` : ''}${i.transport ? `<br><span class="muted">교통</span> ${esc(i.transport)}` : ''}${i.noDoc ? ` <span class="muted">(${esc(i.noDoc)})</span>` : ''}</div>`).join('');
   }
@@ -148,13 +158,14 @@ ${true ? `<div class="legend">${legend.map(([c, n]) => `<span><i class="ev ${c}"
     const iso = d8.slice(0, 4) + '-' + d8.slice(4, 6) + '-' + d8.slice(6, 8);
     const day = new Date(Number(d8.slice(0, 4)), Number(d8.slice(4, 6)) - 1, Number(d8.slice(6, 8)));
     const l = teamOf(d8), its = (items || []).filter(x => x.date === iso), t = (S.team || {})[d8.slice(0, 6)] || {};
-    const status = t.busy ? '직원 근태를 불러오는 중입니다.' : t.err ? '직원 근태를 읽지 못했습니다. 보기 설정에서 다시 조회해 주세요.' : !t.cal ? '직원 근태를 확인하지 못했습니다.' : '';
+    const known = typeof calSchedKnown !== 'function' || calSchedKnown(d8.slice(0, 6));
+    const status = !known ? (calSchedBusy(d8.slice(0, 6)) ? '그룹웨어 일정을 읽는 중입니다.' : '그룹웨어 일정을 읽지 못했습니다. 이 날 일정이 더 있을 수 있습니다.') : t.busy ? '직원 근태를 불러오는 중입니다.' : t.err ? '직원 근태를 읽지 못했습니다. 보기 설정에서 다시 조회해 주세요.' : !t.cal ? '직원 근태를 확인하지 못했습니다.' : '';
     const grp = [['ot', '시간외·휴일근무'], ['leave', '휴가'], ['trip', '출장·교육'], ['swap', '근무일대체']];
     const todoIts = its.filter(x => x.cls === 't');
     const schedIts = its.filter(x => x.cls !== 't');
-    const row = it => `<div class="cal-day-item"><div class="cal-day-item-top"><span class="bdg tag">${esc(it.tag)}</span>${hasTarget(it) ? `<button type="button" class="cal-day-link" data-act="calItem" data-k="${esc(it.key || '')}" data-url="${esc(it.url || '')}">${esc(it.title || it.text)}</button>` : `<b>${esc(it.title || it.text)}</b>`}</div>${it.when ? `<div class="muted cal-day-meta">${esc(it.when)}</div>` : ''}${it.place ? `<div class="cal-day-meta"><span class="muted">장소</span> ${esc(it.place)}</div>` : ''}${it.people ? `<div class="cal-day-meta"><span class="muted">참석자</span> ${esc(it.people)}</div>` : ''}</div>`;
+    const row = it => `<div class="cal-day-item"><div class="cal-day-item-top"><span class="bdg tag">${esc(it.tag)}</span>${hasTarget(it) ? `<button type="button" class="cal-day-link" data-act="calItem" data-k="${esc(it.key || '')}" data-url="${esc(it.url || '')}">${esc(it.title || it.text)}</button>` : it.todo ? `<button type="button" class="cal-day-link" data-act="calTodo" data-id="${esc(it.todo)}">${esc(it.title || it.text)}</button>` : `<b>${esc(it.title || it.text)}</b>`}</div>${it.when ? `<div class="muted cal-day-meta">${esc(it.when)}</div>` : ''}${it.place ? `<div class="cal-day-meta"><span class="muted">장소</span> ${esc(it.place)}</div>` : ''}${it.people ? `<div class="cal-day-meta"><span class="muted">참석자</span> ${esc(it.people)}</div>` : ''}</div>`;
     const sec = (cls, title, count, body) => `<section class="cal-sec cal-sec-${cls}" aria-label="${esc(title)}"><div class="cal-sec-h"><span class="cal-sec-dot" aria-hidden="true"></span><h3>${esc(title)}</h3><span class="cal-sec-c">${count}건</span></div><div class="cal-sec-b">${body}</div></section>`;
-    return `<aside class="box cal-day" aria-label="${esc(iso)} 상세 내역"><div class="cal-day-head"><div><h2>${esc(iso)} (${WD[day.getDay()]})</h2><span class="muted">표시 중인 내역 ${its.length + l.length}건</span></div>${typeof allowed === 'function' && allowed('resource') ? `<button type="button" class="btn sm" data-act="calReserve" data-v="${esc(String(iso).replace(/-/g, ''))}">이 날 자원 예약</button>` : ''}<button type="button" class="btn sm ghost" data-act="calDay" data-v="" aria-label="날짜 상세 닫기">닫기</button></div>
+    return `<aside class="box cal-day" aria-label="${esc(iso)} 상세 내역"><div class="cal-day-head"><div><h2>${esc(iso)} (${WD[day.getDay()]})</h2><span class="muted">표시 중인 내역 ${its.length + l.length}건</span></div>${typeof allowed === 'function' && allowed('resource') ? `<button type="button" class="btn sm" data-act="calReserve" data-v="${esc(String(iso).replace(/-/g, ''))}">이 날 자원 예약</button>` : ''}<button type="button" class="btn sm" data-act="calNew" data-v="${esc(d8)}">이 날 일정 등록</button><button type="button" class="btn sm ghost" data-act="calDay" data-v="" aria-label="날짜 상세 닫기">닫기</button></div>
       ${status ? `<p class="muted" role="status">${esc(status)}</p>` : ''}
       ${!l.length && !its.length && !status ? '<p class="muted">표시할 내역이 없습니다.</p>' : ''}
       <div class="cal-secs">${todoIts.length ? sec('todo', '내 할 일', todoIts.length, todoIts.map(row).join('')) : ''}${schedIts.length ? sec('sched', '일정·기한', schedIts.length, schedIts.map(row).join('')) : ''}${grp.map(([k, n]) => { const g = l.filter(x => x.kind === k); return g.length ? sec(k, n, g.length, g.map(x => { const st = TEAM_STATE[x.state] || TEAM_STATE.info; return `<div class="cal-day-item ${x.mine ? 'me' : ''}"><div class="cal-day-item-top"><b>${esc(x.name)}</b><span class="muted">${esc(x.dept)}</span><span class="cal-day-lbl">${esc(x.label)}</span>${x.kind === 'ot' ? `<span class="bdg ${x.state === 'ok' ? 'confirm' : x.state === 'miss' ? 'urgent' : x.state === 'wait' ? 'info' : 'check'}">${st[0]} ${st[1]}</span>` : ''}</div>${x.detail ? `<div class="muted cal-day-meta">${esc(x.detail)}</div>` : ''}</div>`; }).join('')) : ''; }).join('')}</div></aside>`;

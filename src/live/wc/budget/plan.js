@@ -6,7 +6,9 @@
 const bRatePlan = (executed, budget) => typeof R === 'object' && R && typeof R.budgetRate === 'function' ? R.budgetRate(executed, budget) : (budget > 0 ? executed / budget * 100 : 0); // 집행률 표시(모델이 없는 조각 시험에서는 원래 계산)
 
   const BP = {rows: {}, basis: {}, ledger: {}, busy: {}, err: {}, imp: null, impBusy: false, impErr: ''};
-  const bpKey = (p, f) => `${p}|${f || ''}`;
+  // 지난 회계연도를 볼 때는 자료를 따로 담는다(올해 것과 섞이지 않게)
+  const bpYear = () => (typeof budgetYear === 'function' ? budgetYear() : 0), bpYearArg = y => (y ? {year: y} : {});
+  const bpKey = (p, f) => `${p}|${f || ''}${bpYear() ? '@' + bpYear() : ''}`;
   function budgetBasis(year, asOf) {
     const d = asOf ? new Date(asOf) : null;
     return `회계연도 ${esc(year || '확인 전')} · 자료 조회 기준 ${d && Number.isFinite(d.getTime()) ? esc(new Date(d.getTime() + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ') + ' KST') : '확인 전'}`;
@@ -18,13 +20,13 @@ const bRatePlan = (executed, budget) => typeof R === 'object' && R && typeof R.b
     const k = bpKey(project, filter);
     if (BP.rows[k]) return BP.rows[k];
     const t = S.budget && S.budget.table;
-    if (t && !t.error && S.budget.project === project && (S.budget.filter || '') === (filter || '') && Array.isArray(t.rows)) return t.rows;
+    if (t && !t.error && S.budget.project === project && (S.budget.filter || '') === (filter || '') && Array.isArray(t.rows) && (!bpYear() || Number(t.year) === bpYear())) return t.rows;
     return null;
   }
   async function bpLoadRows(project, filter, force = false) {
     const k = bpKey(project, filter);
     if (!force && BP.rows[k]) return BP.rows[k];
-    const t = await GW.budgetProject({project, filter: filter || ''});
+    const t = await GW.budgetProject({project, filter: filter || '', ...bpYearArg(bpYear())});
     if (t.error || !Array.isArray(t.rows)) throw new Error(t.message || '예산 자료를 확인하지 못했습니다.');
     BP.basis[k] = {year: t.year, asOf: t.asOf || new Date().toISOString()};
     BP.rows[k] = t.rows;
@@ -44,14 +46,14 @@ const bRatePlan = (executed, budget) => typeof R === 'object' && R && typeof R.b
     const k = bpKey(project, filter);
     if (BP.busy[k]) return BP.busy[k];
     if (!force && BP.ledger[k] && Date.now() - BP.ledger[k].t < 10 * 60000) return BP.ledger[k];
-    const owner = currentKey;
+    const owner = currentKey, yr = bpYear();
     BP.busy[k] = (async () => {
       try {
         const rows = await bpLoadRows(project, filter, force);
         const se = rows.filter(r => r.level === '세' && Number(r.executed) > 0);
         const out = [], fails = [];
         for (let i = 0; i < se.length; i += 4) {
-          const part = await Promise.all(se.slice(i, i + 4).map(r => GW.budgetLedger({project, bgtCd: r.code}).then(l => (l.rows || []).map(x => ({...x, code: x.code || r.code}))).catch(e => { fails.push(r.code); logError('bp.ledger', e.message); return []; })));
+          const part = await Promise.all(se.slice(i, i + 4).map(r => GW.budgetLedger({project, bgtCd: r.code, ...bpYearArg(yr)}).then(l => (l.rows || []).map(x => ({...x, code: x.code || r.code}))).catch(e => { fails.push(r.code); logError('bp.ledger', e.message); return []; })));
           for (const p of part) out.push(...p);
         }
         if (owner !== currentKey) return null;
@@ -67,9 +69,9 @@ const bRatePlan = (executed, budget) => typeof R === 'object' && R && typeof R.b
   const bpAllPlans = () => (typeof TD === 'object' && Array.isArray(TD.list) ? TD.list : []).filter(t => t.meta && t.meta.b && t.meta.b.c);
   // 올해 계획만(예정일, 없으면 기한·만든 날 기준). 지난해 계획이 올해 예상에 섞이지 않게.
   const bpYearOf = t => String(t.meta.b.d || t.due || t.created || '').slice(0, 4);
-  const bpPlansFor = (project, filter) => bpAllPlans().filter(t => t.meta.b.p === project && (!filter || t.meta.b.h === filter || String(t.meta.b.c).startsWith(filter)) && (!bpYearOf(t) || bpYearOf(t) === today().slice(0, 4)));
+  const bpPlansFor = (project, filter) => (bpYear() ? [] : bpAllPlans()).filter(t => t.meta.b.p === project && (!filter || t.meta.b.h === filter || String(t.meta.b.c).startsWith(filter)) && (!bpYearOf(t) || bpYearOf(t) === today().slice(0, 4)));
   const bpTarget = () => { const v = Number(S.settings.bpTarget); return v > 0 && v <= 150 ? v : 100; };
-  const bpClose = () => { const v = String(S.settings.bpClose || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) && v.slice(0, 4) === today().slice(0, 4) ? v : `${today().slice(0, 4)}-12-31`; };
+  const bpClose = () => { const v = String(S.settings.bpClose || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) && v.slice(0, 4) === today().slice(0, 4) ? v : `${today().slice(0, 4)}-${R.BUDGET_CLOSE ? `${String(R.BUDGET_CLOSE.m).padStart(2, '0')}-${String(R.BUDGET_CLOSE.d).padStart(2, '0')}` : '12-31'}`; }; // 따로 정하지 않으면 재단 회계마감(12/15)
   // 계획·결의·짝 제안을 합쳐 예상치를 만든다
   function bpCompute(project, filter) {
     const rows = bpRows(project, filter) || [];

@@ -6,11 +6,11 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 8 | 29 | 14 | 3 | 8 | 42 | 6 | 11 | 13 | 19 | 8 |  |
+| **core** | · | 8 | 31 | 14 | 3 | 8 | 42 | 6 | 11 | 13 | 19 | 8 |  |
 | **home** | 39 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 43 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
-| **schedule** | 29 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |  |
-| **attendance** | 37 | 4 |  | 3 | · |  | 4 | 4 |  | 2 |  |  |  |
+| **schedule** | 31 | 1 | 1 | · |  |  | 2 |  | 2 | 3 |  |  |  |
+| **attendance** | 37 | 4 |  | 5 | · |  | 4 | 4 |  | 2 |  |  |  |
 | **budget** | 36 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
 | **work** | 53 | 2 | 9 | 4 | 1 |  | · | 6 | 1 | 1 | 1 |  |  |
 | **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |  |
@@ -24,25 +24,25 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 681: 다른 영역 348, 같은 영역 다른 파일 266, 같은 파일 36, 조각 밖 31.
+전체 711: 다른 영역 358, 같은 영역 다른 파일 275, 같은 파일 47, 조각 밖 31.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 98 | 67 | 21 | 2 | 8 |
+| core | 100 | 69 | 21 | 2 | 8 |
 | home | 49 | 40 | 5 | 2 | 2 |
-| todo | 86 | 31 | 50 | 4 | 1 |
-| schedule | 7 | 7 | 0 | 0 | 0 |
-| attendance | 41 | 16 | 24 | 0 | 1 |
-| budget | 49 | 33 | 15 | 1 | 0 |
+| todo | 95 | 32 | 54 | 8 | 1 |
+| schedule | 9 | 8 | 1 | 0 | 0 |
+| attendance | 46 | 21 | 24 | 0 | 1 |
+| budget | 59 | 34 | 17 | 8 | 0 |
 | work | 48 | 29 | 6 | 7 | 6 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
 | chat | 155 | 61 | 77 | 15 | 2 |
 | settings | 35 | 26 | 5 | 1 | 3 |
-| policy | 76 | 15 | 56 | 0 | 5 |
+| policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 5 | 3 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (161)
+## 뼈대(core)가 기능 영역을 부르는 곳 (163)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -157,6 +157,8 @@
 | `todoAfterRefresh` | todo/todo-handlers.js | core/data.js |
 | `todoChange` | todo/todo-handlers.js | core/events.js |
 | `todoCleanupWorkspace` | todo/editor.js | core/views.js |
+| `todoDraftKeep` | todo/todo.js | core/views.js |
+| `todoDraftPut` | todo/todo.js | core/views.js |
 | `todoEnter` | todo/todo-handlers.js | core/timers-keys.js |
 | `todoInput` | todo/todo-handlers.js | core/events.js |
 | `todoKanbanDrop` | todo/todo-views.js | core/events.js |
@@ -239,7 +241,7 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 47개.
+공개 이름 49개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -271,6 +273,8 @@
 | `todoChange` | todo/todo-handlers.js | core |
 | `todoCleanupWorkspace` | todo/editor.js | core |
 | `todoCreate` | todo/todo.js | budget |
+| `todoDraftKeep` | todo/todo.js | core |
+| `todoDraftPut` | todo/todo.js | core |
 | `todoEnter` | todo/todo-handlers.js | core |
 | `todoFind` | todo/todo.js | budget |
 | `todoGwOk` | todo/todo.js | chat, home, policy, work |
@@ -278,7 +282,7 @@
 | `todoKanbanDrop` | todo/todo-views.js | core |
 | `todoLoad` | todo/todo.js | budget, chat, home, work |
 | `todoNavDue` | todo/editor.js | core, home |
-| `todoOpen` | todo/editor.js | budget, chat, core, work |
+| `todoOpen` | todo/editor.js | budget, chat, core, schedule, work |
 | `todoRefreshList` | todo/todo.js | home |
 | `todoRow` | todo/todo.js | home |
 | `todoSave` | todo/todo.js | budget, core |
@@ -293,12 +297,14 @@
 
 ### schedule: 일정·예약: 달력, 직원 근태 레이어, 자원 예약, 구글 캘린더
 
-공개 이름 27개.
+공개 이름 29개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `appInfoHtml` | schedule/calendar.js | work |
+| `appsError` | schedule/calendar.js | attendance |
 | `appsReady` | schedule/calendar.js | attendance |
+| `appsReload` | schedule/calendar.js | attendance |
 | `calendarResetOffset` | schedule/calendar.js | home |
 | `calendarSetDay` | schedule/calendar.js | home |
 | `effDept` | schedule/calendar.js | home |
@@ -475,7 +481,7 @@
 
 ### chat: 비서 대화·AI: 대화 화면, 엔진, 도구, 이해 기능, AI 지시창
 
-공개 이름 40개.
+공개 이름 41개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -509,6 +515,7 @@
 | `executeCommandWorkflow` | chat/command-console.js | core |
 | `extInfo` | chat/ai.js | safety, schedule, settings |
 | `extOldMsg` | chat/ai.js | safety, settings |
+| `fillScheduleForm` | chat/precise.js | schedule |
 | `getActionHistory` | chat/command-console.js | core |
 | `logActionRecord` | chat/command-console.js | attendance, budget, drafting, safety, schedule |
 | `openAi` | chat/ai.js | core |

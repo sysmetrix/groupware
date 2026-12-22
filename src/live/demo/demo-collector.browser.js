@@ -154,7 +154,7 @@
       ev('청소년 운영위원회 정기회의', workday(2), '16:00', '18:00', {calendar: '청소년사업팀', place: '다목적홀'}),
       ev('동아리 연합 발표회 리허설', workday(4), '15:00', '18:00', {place: '다목적홀'}),
       ev('직원 정기교육', workday(7), '15:00', '17:00', {calendar: '전체', place: '대강당'}),
-      ev('겨울 캠프 사전답사', workday(9), '09:00', '18:00', {allDay: true, place: '강원 평창'}),
+      ev('겨울 캠프 사전답사', workday(9), '09:00', '18:00', {allDay: true, place: '강원 평창', end: day(workday(9) + 1) + '1800'}),
     ].sort((p, q) => p.start.localeCompare(q.start));
     return {start: day(0), end: day(14), calendars: [{seq: '1', type: 'E', title: '개인', writable: true}, {seq: '2', type: 'T', title: '청소년사업팀', writable: true}, {seq: '3', type: 'C', title: '전체', writable: false}], events, holidays: [], url: LINKS.route(ROUTES.schedule)};
   }
@@ -206,6 +206,7 @@
     const top = all.filter(r => r.level === '관');
     const budget = top.reduce((s, r) => s + r.budget, 0), executed = top.reduce((s, r) => s + r.executed, 0);
     const year = Number(opt.year || t.year || day(0).slice(0, 4));
+    if (year < Number(day(0).slice(0, 4)) - 1) return {project: t.project, label: t.label || b.name, filter: t.filter || '', year, gisu: String(year - 2014), period: '누계', total: null, rows: [], rowCount: 0}; // 자료가 없는 해
     return {project: t.project, label: t.label || b.name, filter: t.filter || '', year, gisu: String(year - 2014), period: '누계', total: {code: t.project, name: '합계', level: '계', path: '', budget, executed, balance: budget - executed, rate: +(executed / budget * 100).toFixed(3)}, rows, rowCount: all.length};
   }
   const DEFAULTS = {
@@ -362,7 +363,7 @@
       await wait(240);
       const f = String(from || day(0).slice(0, 6) + '01').replace(/-/g, ''), t = String(to || day(0)).replace(/-/g, '');
       const c = (off, time, card, place, amount, status, resolution = '') => ({date: day(off), time, seq: 0, card, cardCode: '', place, approvalNo: String(30000000 + Math.abs(off) * 7 + amount % 97), amount, vat: 0, resolution, resolutionDate: resolution ? resolution.slice(0, 8) : '', slip: '', proposal: '', returned: false, transferred: false, status, bizNo: '1234567890', ceo: '(예시)대표', tel: '0320001234', addr: '(예시)시 구 로 1'});
-      const rows = [c(-1, '12:40', '(예시)법인카드1', '행복한식당', 48000, 'open'), c(-3, '15:10', '(예시)법인카드2', '예시문구', 23500, 'open'), c(-5, '11:20', '(예시)법인카드1', '예시인쇄소', 165000, 'done', day(-4) + '-3'), c(-9, '18:05', '(예시)법인카드2', '예시서점', 31000, 'done', day(-8) + '-11'), c(-12, '10:00', '(예시)법인카드1', '예시우체국', 4200, 'other')]
+      const rows = [c(-1, '12:40', '(예시)법인카드1', '행복한식당', 48000, 'open'), c(-3, '15:10', '(예시)법인카드2', '예시문구', 23500, 'open'), c(-2, '16:20', '(예시)법인카드1', '예시마트', 57000, 'open'), {...c(-2, '16:35', '(예시)법인카드1', '예시마트', -57000, 'open'), approvalNo: String(30000000 + 14 + 57000 % 97)}, c(-41, '14:00', '(예시)법인카드2', '예시현수막', 240000, 'open'), c(-5, '11:20', '(예시)법인카드1', '예시인쇄소', 165000, 'done', day(-4) + '-3'), c(-9, '18:05', '(예시)법인카드2', '예시서점', 31000, 'done', day(-8) + '-11'), c(-12, '10:00', '(예시)법인카드1', '예시우체국', 4200, 'other')]
         .filter(r => r.date >= f && r.date <= t);
       return {from: f, to: t, state: 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at: new Date().toISOString()};
     },

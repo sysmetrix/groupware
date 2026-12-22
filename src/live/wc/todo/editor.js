@@ -313,7 +313,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     const r = await todoCreate({title: qTitle, due, start, importance}).finally(() => { TD.adding = false; });
     const i2 = $('#tdQuick'); if (i2) i2.disabled = false;
     if (r.ok) { const q = $('#tdQuick'); if (q) q.value = ''; const d = $('#tdQuickDue'); if (d) { d.value = today(); delete d.dataset.userSet; if (typeof dateFieldSync === 'function') dateFieldSync('tdQuickDue'); } const c = $('#tdQuickImp'); if (c) c.value = '0'; toast(`그룹웨어 ToDo에 추가했습니다${due ? ` (${sp.start && due === sp.due && sp.start !== due ? '기간 ' + todoMd(sp.start) + '~' : '기한 '}${todoMd(due)})` : ''}${importance !== '0' ? ' · ' + R.tdImpLabel(importance) : ''}.`); }
-    else toast(r.text);
+    else { const q = $('#tdQuick'); if (q && !q.value) q.value = raw; toast(r.text); } // 저장하지 못했으면 쓴 글을 되돌려 둔다
     setTimeout(() => $('#tdQuick')?.focus(), 30);
   }
   // 다른 화면의 "할 일로" 버튼과 대화 도구가 부르는 공용 추가(예전 addTodo 대신). 결과 객체를 돌려준다.

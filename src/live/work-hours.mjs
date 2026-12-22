@@ -14,7 +14,8 @@
 //    아직 고르지 않았으면 신청대로 세되 확인 대상(checks)으로 알린다. 근무일대체는 출퇴근 지문이 둘 다 없을 때만 확인한다.
 //  - 오늘·앞날은 지문이 아직 다 없으므로 필요한 지문이 없으면 신청 시간을 예정치로 센다. 지문을 조회하지 못한 날도 신청대로 센다.
 //  - 자정을 넘는 시간외(22:00~01:00)는 신청 시간 안에서 지문만큼 인정하고, 시간은 모두 신청 시작일에 넣는다(새벽 퇴근 지문 인식).
-//  - 시간은 신청서처럼 점심(12~13시)을 빼고 정시간 단위로 내림한다(13:30~18:00 → 4시간).
+//  - 근무 시간은 신청서처럼 점심(12~13시)을 빼고 정시간 단위로 내림한다(13:30~18:00 → 4시간).
+//  - 휴가·외출·조퇴로 빼는 시간은 그룹웨어 차감과 같이 분 단위 그대로다(09:00~09:30 외출 → 0.5시간). 예전에는 1시간 미만이 0으로 내림된 뒤 하루(8시간)로 바뀌어 소정근로가 통째로 빠졌다.
 const whMin = t => { const m = /^(\d{1,2}):?(\d{2})$/.exec(String(t || '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const whSpanHours = (a, b) => (b > a ? Math.floor((b - a - Math.max(0, Math.min(b, 780) - Math.max(a, 720))) / 60) : 0);
 function whHours(time, fallback = 0) {
@@ -22,6 +23,13 @@ function whHours(time, fallback = 0) {
   if (a == null || b == null || b <= a) return fallback;
   return whSpanHours(a, b);
 }
+/** 휴가·외출·조퇴로 빠지는 시간(분 단위, 점심 제외, 소수 둘째 자리). 시각이 없는 종일 신청이면 fallback */
+function whLeaveHours(time, fallback = 8) {
+  const [a, b] = String(time || '').split('~').map(x => whMin(x));
+  if (a == null || b == null || b <= a) return fallback;
+  return Math.min(8, (b - a - Math.max(0, Math.min(b, 780) - Math.max(a, 720))) / 60);
+}
+const wh2 = n => Math.round(n * 100) / 100, wh6 = n => Math.round(n * 1e6) / 1e6; // 셈은 분 단위를 살려 하고(wh6), 둘째 자리 반올림(wh2)은 결과를 낼 때 한 번만 한다
 const whHm = n => `${String(Math.floor((n % 1440) / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
 /**
  * 시간외근무 1건의 인정 시간. 지문으로 신청 시간을 줄일 뿐 늘리지 않는다.
@@ -86,7 +94,7 @@ export function workHoursKrHolidays(from, to) {
 /** 소정근로가 주 기준(평일 × 8시간)보다 줄어든 까닭을 말풍선 글로. w는 workHoursMonth의 주(base, cuts, normal) */
 export function workHoursNormalWhy(w) {
   if (!w || !Number.isFinite(w.base)) return '';
-  const days = w.base / 8, cut = (w.cuts || []).reduce((s, c) => s + c.hours, 0);
+  const days = w.base / 8, cut = wh2((w.cuts || []).reduce((s, c) => s + c.hours, 0));
   const head = `소정근로 ${w.normal}시간 = 평일 ${days}일 × 8시간(${w.base}시간)` + (cut ? ` − ${cut}시간` : '');
   if (!cut) return head + '\n줄어든 시간이 없습니다.';
   return [head, ...w.cuts.map(c => `· ${whMd(c.date)}(${WH_DOWN[whDow(c.date)]}) ${c.why} −${c.hours}시간`)].join('\n');
@@ -160,7 +168,8 @@ export function workHoursMonth({month, infosOf, rows = [], holidays = [], today 
       if (swap && !swapSkip) dd.hol += whHours(swap.time, 8); // 근무일대체(휴일근무명령) → 휴일근무
       if (swap) dd.tags.push(swapSkip ? '근무일대체(근무 안 함)' : '근무일대체');
       for (const x of ok) {
-        const h = whHours(x.time, 0);
+        const leaveLike = !/당직|프리데이|해피데이/.test(x.item) && LEAVE.test(x.item);
+        const h = leaveLike ? whLeaveHours(x.time, 0) : whHours(x.time, 0);
         if (swap && (x === swap || /휴일근무/.test(x.item))) continue;
         if (skip && flagged.includes(x)) { dd.tags.push(`${x.item}(근무 안 함)`); continue; }
         if (isOt(x)) { // 시간외근무신청은 평일·쉬는 날 모두 초과근무
@@ -173,24 +182,30 @@ export function workHoursMonth({month, infosOf, rows = [], holidays = [], today 
         dd.tags.push(tag);
         if (/당직/.test(x.item)) dd.duty += h;
         else if (/프리데이|해피데이/.test(x.item)) { dd.etc += h || 8; deduct += h || 8; cuts.push([`${x.item}(기타 칸으로)`, h || 8]); }
-        else if (LEAVE.test(x.item)) { deduct += h || 8; cuts.push([x.item + (x.time ? ` ${x.time}` : ''), h || 8]); }
+        else if (leaveLike) { const cut = whLeaveHours(x.time, 8); deduct += cut; if (cut > 0) cuts.push([x.item + (x.time ? ` ${x.time}` : ''), cut]); }
       }
-      if (!rest && !swap) dd.normal += Math.max(0, 8 - deduct);
+      if (!rest && !swap) dd.normal += wh6(Math.max(0, 8 - deduct));
       if (weekday) {
         w.base += 8;
         if (swap) w.cuts.push({date: day, hours: 8, why: (holName ? holName + ' · ' : '') + '근무일대체(휴일근무 칸으로)'});
         else if (rest) w.cuts.push({date: day, hours: 8, why: holName === '휴일' ? '그룹웨어 근태 휴일' : `${holName}(공휴일)`});
-        else { let left = 8; for (const [why, hh] of cuts) { const n = Math.min(left, hh); if (n > 0) w.cuts.push({date: day, hours: n, why}); left -= n; } }
+        else { let left = 8; for (const [why, hh] of cuts) { const n = wh6(Math.min(left, hh)); if (n > 0) w.cuts.push({date: day, hours: n, why}); left -= n; } }
       }
-      for (const k of ['normal', 'ot', 'duty', 'hol', 'etc']) w[k] += dd[k];
-      dd.total = dd.normal + dd.ot + dd.duty + dd.hol + dd.etc;
+      for (const k of ['normal', 'ot', 'duty', 'hol', 'etc']) w[k] = wh6(w[k] + dd[k]);
+      dd.total = wh6(dd.normal + dd.ot + dd.duty + dd.hol + dd.etc);
       w.days.push(dd);
     }
-    w.total = w.normal + w.ot + w.duty + w.hol + w.etc;
+    w.total = wh6(w.normal + w.ot + w.duty + w.hol + w.etc);
     weeks.push(w);
   }
-  const total = weeks.reduce((s, w) => ({normal: s.normal + w.normal, ot: s.ot + w.ot, duty: s.duty + w.duty, hol: s.hol + w.hol, etc: s.etc + w.etc, total: s.total + w.total}), {normal: 0, ot: 0, duty: 0, hol: 0, etc: 0, total: 0});
-  return {ready: !weeks.some(w => w.unread), weeks, total, pending, estimated, checks};
+  const total = weeks.reduce((s, w) => ({normal: wh6(s.normal + w.normal), ot: wh6(s.ot + w.ot), duty: wh6(s.duty + w.duty), hol: wh6(s.hol + w.hol), etc: wh6(s.etc + w.etc), total: wh6(s.total + w.total)}), {normal: 0, ot: 0, duty: 0, hol: 0, etc: 0, total: 0});
+  // ahead: 오늘 뒤 날짜에 미리 센 시간(예정치). 합계에 섞여 있으므로 화면·내려받기에서 따로 알린다
+  const ahead = today ? wh2(weeks.reduce((s, w) => s + w.days.reduce((n, d) => n + (d.date > today ? d.total : 0), 0), 0)) : 0;
+  for (const w of weeks) w.ahead = today ? wh2(w.days.reduce((n, d) => n + (d.date > today ? d.total : 0), 0)) : 0;
+  const show = o => { for (const k of ['normal', 'ot', 'duty', 'hol', 'etc', 'total']) o[k] = wh2(o[k]); };
+  for (const w of weeks) { show(w); w.days.forEach(show); for (const c of w.cuts) c.hours = wh2(c.hours); }
+  show(total);
+  return {ready: !weeks.some(w => w.unread), weeks, total, pending, estimated, checks, ahead};
 }
 
 /** 탭으로 나눈 표(엑셀·한글 표에 그대로 붙여넣기). 재단 양식처럼 합계 줄 없이 주차별 줄만. 0은 빈칸, 계 0은 '-' */

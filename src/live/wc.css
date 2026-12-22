@@ -377,7 +377,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .skip-main{position:absolute;left:12px;top:8px;z-index:1000;transform:translateY(-180%);padding:10px 14px;border:2px solid var(--accent);border-radius:8px;background:var(--bg);color:var(--fg)}
 .wc .skip-main:focus-visible{transform:translateY(0)}
 
-.wc main>.board{max-width:none}
+.wc main>.board,.wc #bdCols>.board{max-width:none}
 /* === Workcenter section: home === *//* GW 비서 · 홈 전용 스타일(v0.65에서 한 파일로 모음). 접두 hm- (홈). 색은 wc-style/wc-theme의 변수(--bg --fg --muted --line --line2 --card --soft --accent --hi --md --ok 및 *-soft)만 쓴다.
    라이트·다크는 .wc.dark 변수 교체로 따라간다. 글자 크기는 12px 이상, 모션은 prefers-reduced-motion에서 끈다.
    배치: 넓은 화면은 [왼쪽 비서(인사+대화) | 오른쪽 오늘 현황]을 화면 높이에 맞추고 각자 스크롤한다. 좁은 화면(컨테이너 1000px 이하)은 인사 → 대화 → 현황 → 참고 순으로 쌓는다.
@@ -1840,7 +1840,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .sw:focus-visible+.sw-s{outline:2px solid var(--accent);outline-offset:3px}
 .wc .sw-t::after{content:'꺼짐';color:var(--muted);font-weight:600}.wc .sw:checked~.sw-t::after{content:'켜짐';color:var(--accent-text)}
 @media (prefers-reduced-motion:reduce){.wc .sw-s,.wc .sw-s i{transition:none}}
-.wc main>.board{overflow-x:auto;padding-bottom:8px}
+.wc main>.board,.wc #bdCols>.board{overflow-x:auto;padding-bottom:8px}
 .wc .dlg:focus{outline:none}
 
 /* 자동화 편집 & 상태 표시 */
@@ -3082,6 +3082,11 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .pol-lead2 .pol-nd{margin-top:9px}.wc .pol-lead2 li.up .pol-nd{background:var(--accent)}.wc .pol-lead2 li.hot .pol-nd{background:var(--hi)}.wc .pol-lead2 li.down .pol-nd{background:var(--md)}
 .wc .pol-lead2 li.hot .pol-nt{color:var(--hi)}
 .wc .pol-subtabs{margin:0 0 12px}
+/* v1.208 분석 모음(policy/insight.js) */
+.wc .pol-an>.card2{margin:0 0 14px}.wc .pol-an h3{font-size:14px}.wc .pol-an-h{margin:14px 0 4px;font-size:13px}
+.wc .pol-an-say{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:14px;line-height:1.6}
+.wc .pol-an-u{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px}
+.wc .pol-an .pol-d .hot{color:var(--hi)}
 .wc .pol-pophead{margin:0 0 12px}
 .wc .pol-rbar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
 .wc .pol-rcur{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wc .pol-rcur b{font-size:16px}
@@ -3702,3 +3707,16 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media (max-width:760px){.wc .pol-pm-plot.w{display:none}.wc .pol-pm-plot.n{display:block}.wc .pol-pm-bars li{grid-template-columns:minmax(0,120px) minmax(0,1fr) 48px;gap:8px}}
 .wc .pol-note a{color:var(--accent-text,var(--accent))}
 /* 정책 동향 첫 화면(공공·경영) 끝 */
+/* v1.207 핵심 메뉴 정비: 달력의 구글 일정·자료 상태 줄, 보드 기준 고르기, 근무시간 예정 표시, 예산 회계연도 */
+.wc .ev.g{background:var(--card);color:var(--fg-secondary);border:1px dashed var(--line2)}
+.wc .cal-src{flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.wc .ag-row.ag-ev .ag-tag{white-space:nowrap}
+.wc .bd-by{gap:8px;margin-bottom:8px}
+.wc .wh-ahead{font-style:normal;font-size:12px;color:var(--fg-secondary)}
+.wc .wh-total .wh-ahead{flex-basis:100%}
+.wc .wh-sum .wh-ahead{display:block;margin:0}
+.wc .att-mo-gap{margin:6px 0 0;font-size:12px;color:var(--fg-secondary)}
+.wc .bd-year{flex:none}
+.wc .cal-day-head{flex-wrap:wrap}
+.wc .cal-day-head>div{flex:1 1 100%;min-width:0}
+.wc .cu-back{margin:0 0 10px}

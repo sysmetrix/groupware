@@ -27,6 +27,7 @@ export const ESCAPING_HELPERS = {
   'policy/facility.js': ['polPin', 'go'], // polPin 은 값을 모두 esc(), go(주소, 글자, 이름)는 셋 다 esc() 한다
   'policy/youth.js': ['polPin', 'polFacLinks', 'polFacDetail', 'polCertDetail', 'kv'], // kv(항목, 값)는 둘 다 esc() 한다
   'policy/dash.js': ['polPin'], // polPin 은 값을 모두 esc() 한다(v1.122 대시보드의 새 자료 줄)
+  'policy/insight.js': ['polPin'], // polPin 은 값을 모두 esc() 한다(분석 모음의 목록 줄)
   'policy/board.js': ['polPin', 'polPre'], // polPin 은 값을 모두 esc(), polPre 는 이름·날짜·주소·설명을 모두 esc() 한다(주소는 파서가 https 호스트만 남긴 값) // modes.js 의 같은 도우미
   'policy/policy.js': ['polPin'], // modes.js 의 같은 도우미
 };
@@ -243,6 +244,7 @@ export const URL_ATTR_OK = {
   'policy/policy-home.js': [/^esc\(href\)$/],
   'policy/modes.js': [/^esc\(x\.url\)$/, /^esc\(x\.u\)$/],
   'policy/dash.js': [/^esc\(r\.url\)$/, /^esc\(x\.url\)$/], // r.url 은 입법예고 줄(파서가 허용 호스트만 남긴 주소), x.url 은 R.policyNewItems 가 만든 값(법률안·청원·보고서·정부 발표의 같은 파서 주소)
+  'policy/insight.js': [/^esc\(x\.url\)$/], // x.url 은 법률안 고정 주소, 입법예고 파서가 허용 호스트만 남긴 주소, R.policyPastRows 가 https 만 남긴 주소
   'policy/board.js': [/^esc\(x\.url\)$/], // x.url 은 R.policyBoard·R.policyAllFeed 가 만든 값(법률안·법령은 고정 https 주소, 나머지는 파서가 허용 호스트만 남긴 주소)
   'policy/field.js': [/^esc\(l\.u\)$/, /^esc\(src\.page\)$/, /^esc\(map\)$/], // l.u 는 R.POLICY_LINKS·R.policyStatUrl 의 고정 https 주소(2026-12-11 응답 확인한 공식 누리집·KOSIS 검색), src.page 는 R.POLICY_LIVE 의 data.go.kr 활용신청 주소, map 은 R.policyMapUrl(카카오맵 고정 주소 + encodeURIComponent)
   'policy/kyci.js': [/^esc\(kyDoc\)$/, /^esc\(kyUrl\)$/],
