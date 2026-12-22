@@ -6,43 +6,43 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 29 | 14 | 3 | 8 | 42 | 6 | 11 | 13 | 16 | 8 |  |
+| **core** | · | 8 | 29 | 14 | 3 | 8 | 42 | 6 | 11 | 13 | 19 | 8 |  |
 | **home** | 38 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 43 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
 | **schedule** | 29 | 1 |  | · |  |  | 2 |  | 2 | 2 |  |  |  |
-| **attendance** | 35 | 4 |  | 3 | · |  | 4 | 6 |  | 2 |  |  |  |
-| **budget** | 34 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
-| **work** | 52 | 2 | 9 | 4 | 1 |  | · | 6 | 1 | 1 |  |  |  |
+| **attendance** | 37 | 4 |  | 3 | · |  | 4 | 4 |  | 2 |  |  |  |
+| **budget** | 36 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
+| **work** | 53 | 2 | 9 | 4 | 1 |  | · | 6 | 1 | 1 | 1 |  |  |
 | **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |  |  |
 | **chat** | 43 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 4 |  |  |
-| **settings** | 54 | 2 | 2 |  |  | 1 |  |  | 1 | 15 | · |  | 1 |
-| **policy** | 19 | 2 | 1 |  |  |  |  | 1 |  |  |  | · | 1 |
+| **settings** | 54 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  | 1 |
+| **policy** | 20 | 2 | 1 |  |  |  |  | 1 |  |  |  | · | 1 |
 | **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 2 | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 639: 다른 영역 324, 같은 영역 다른 파일 251, 같은 파일 36, 조각 밖 28.
+전체 673: 다른 영역 342, 같은 영역 다른 파일 267, 같은 파일 36, 조각 밖 28.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 94 | 64 | 21 | 2 | 7 |
+| core | 97 | 67 | 21 | 2 | 7 |
 | home | 47 | 38 | 5 | 2 | 2 |
-| todo | 82 | 30 | 47 | 4 | 1 |
+| todo | 86 | 31 | 50 | 4 | 1 |
 | schedule | 7 | 7 | 0 | 0 | 0 |
-| attendance | 36 | 14 | 21 | 0 | 1 |
+| attendance | 41 | 16 | 24 | 0 | 1 |
 | budget | 49 | 33 | 15 | 1 | 0 |
-| work | 40 | 22 | 5 | 7 | 6 |
+| work | 48 | 29 | 6 | 7 | 6 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
-| chat | 149 | 58 | 76 | 15 | 0 |
-| settings | 36 | 26 | 6 | 1 | 3 |
-| policy | 62 | 9 | 48 | 0 | 5 |
+| chat | 153 | 61 | 77 | 15 | 0 |
+| settings | 35 | 26 | 5 | 1 | 3 |
+| policy | 73 | 11 | 57 | 0 | 5 |
 | outlook | 5 | 3 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (159)
+## 뼈대(core)가 기능 영역을 부르는 곳 (161)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -79,7 +79,6 @@
 | `payPlanChanged` | drafting/payment-goods.js | core/events.js |
 | `payRowsFollowPlan` | drafting/payment-goods.js | core/events.js |
 | `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/overlays.js, core/timers-keys.js, core/usage.js |
-| `homeData` | home/home-view.js | core/overlays.js |
 | `homeLiveTick` | home/home-view.js | core/motion.js |
 | `homeNowMin` | home/home-view.js | core/motion.js |
 | `homePartialRefresh` | home/home-view.js | core/views.js |
@@ -102,7 +101,7 @@
 | `govPurge` | safety/governance.js | core/lifecycle.js, core/storage.js |
 | `openDataCenter` | safety/governance.js | core/overlays.js |
 | `openDiag` | safety/governance.js | core/overlays.js |
-| `POLICY` | safety/governance.js | core/lifecycle.js, core/overlays.js |
+| `POLICY` | safety/governance.js | core/lifecycle.js |
 | `recAbort` | safety/recorder.js | core/events.js, core/timers-keys.js |
 | `showNoticeIfNeeded` | safety/governance.js | core/lifecycle.js |
 | `updateStop` | safety/governance.js | core/lifecycle.js |
@@ -130,10 +129,13 @@
 | `reportCollectedAt` | settings/report-settings.js | core/overlays.js |
 | `saveBudgetRows` | settings/report-settings.js | core/events.js |
 | `saveSettingField` | settings/report-settings.js | core/events.js |
+| `settingsAdv` | settings/report-settings.js | core/overlays.js, core/views.js |
+| `settingsEnter` | settings/report-settings.js | core/views.js |
 | `settingsFind` | settings/report-settings.js | core/events.js |
 | `settingsImport` | settings/report-settings.js | core/events.js |
 | `settingsPaneApply` | settings/report-settings.js | core/views.js |
 | `urgentWordAdd` | settings/report-settings.js | core/timers-keys.js |
+| `vBriefing` | settings/report-settings.js | core/views.js |
 | `vReport` | settings/report-settings.js | core/views.js |
 | `vSettings` | settings/report-settings.js | core/views.js |
 | `addTodo` | todo/hide-snooze-undo.js | core/timers-keys.js |
@@ -218,7 +220,7 @@
 |---|---|---|
 | `actionRow` | home/today.js | attendance |
 | `HOME_ACTS` | home/home-view.js | attendance, budget, chat, core, drafting, outlook, policy, safety, schedule, settings, todo, work |
-| `homeData` | home/home-view.js | chat, core |
+| `homeData` | home/home-view.js | chat |
 | `homeHm` | home/home-view.js | attendance |
 | `homeInfoRefresh` | home/home-view.js | outlook, policy |
 | `homeLiveTick` | home/home-view.js | core |
@@ -432,7 +434,6 @@
 | `applyMyApprovalLine` | drafting/draft-engine.js | budget |
 | `AUTO` | drafting/draft-engine.js | attendance, budget, chat, core, safety |
 | `autoStartDraft` | drafting/payment-goods.js | chat, core |
-| `draftTempUrl` | drafting/temp-save.js | attendance |
 | `fillDraft` | drafting/draft-engine.js | work |
 | `getPendingPlansList` | drafting/draft-engine.js | home, todo |
 | `installGuard` | drafting/draft-engine.js | attendance, budget, chat, safety |
@@ -449,7 +450,6 @@
 | `pickRefDoc` | drafting/result-evidence.js | budget |
 | `planHintSet` | drafting/plan-draft.js | chat |
 | `showDraftReport` | drafting/draft-engine.js | budget, work |
-| `tempSaveDoc` | drafting/temp-save.js | attendance |
 | `wait` | drafting/draft-engine.js | attendance, budget, chat, policy, safety, work |
 | `waitFor` | drafting/draft-engine.js | attendance, budget, chat, work |
 
@@ -475,7 +475,7 @@
 
 ### chat: 비서 대화·AI: 대화 화면, 엔진, 도구, 이해 기능, AI 지시창
 
-공개 이름 38개.
+공개 이름 39개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -492,6 +492,7 @@
 | `aiUseSw` | chat/ai.js | safety, settings |
 | `CHAT_AUTO_BLOCK` | chat/engine.js | settings |
 | `CHAT_TOOLS` | chat/engine.js | core, settings |
+| `chatClear` | chat/engine.js | settings |
 | `chatCut` | chat/tools-more.js | settings |
 | `chatDayTimer` | chat/ui.js | core |
 | `chatKey` | chat/ui.js | core |
@@ -519,7 +520,7 @@
 
 ### settings: 설정·보고서·자동화
 
-공개 이름 21개.
+공개 이름 24개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -535,11 +536,14 @@
 | `reportCollectedAt` | settings/report-settings.js | core |
 | `saveBudgetRows` | settings/report-settings.js | core |
 | `saveSettingField` | settings/report-settings.js | core |
+| `settingsAdv` | settings/report-settings.js | core, work |
+| `settingsEnter` | settings/report-settings.js | core |
 | `settingsFind` | settings/report-settings.js | core |
 | `settingsImport` | settings/report-settings.js | core |
 | `settingsPaneApply` | settings/report-settings.js | core |
 | `settingsRailPaint` | settings/report-settings.js | chat |
 | `urgentWordAdd` | settings/report-settings.js | core |
+| `vBriefing` | settings/report-settings.js | core |
 | `vReport` | settings/report-settings.js | core |
 | `vSettings` | settings/report-settings.js | core |
 | `xcErrText` | settings/external-conn.js | chat |

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {homeWorkHours, homeHiddenCards, homeTimedQuestion, HOME_CARDS, HOME_START_VIEWS} from '../src/live/home-model.mjs';
 import {resDefaultTimes} from '../src/live/resource-model.mjs';
-import {setxBuild, setxParse, SETX_KEYS} from '../src/live/settings-transfer.mjs';
+import {setxBuild, setxParse, SETX_KEYS, SETX_SECTIONS} from '../src/live/settings-transfer.mjs';
 import {handlerSource} from './lib/handlers.mjs';
 
 const read = f => fs.readFileSync(new URL('../src/live/' + f, import.meta.url), 'utf8');
@@ -63,10 +63,10 @@ test('설정 옮기기: 새 설정 항목 왕복과 잘못된 값 거부', () =>
 });
 
 test('화면 조각 연결: 설정 저장·기본값·되돌리기·홈·자동화·추천 질문이 같은 키를 쓴다', () => {
-  const settings = read('wc/settings/report-settings.js'), undo = read('wc/todo/hide-snooze-undo.js'), home = read('wc/home/home-view.js');
+  const settings = read('wc/settings/report-settings.js'), home = read('wc/home/home-view.js');
   for (const k of ['startView', 'density', 'homeHide', 'workStart', 'workEnd']) {
-    assert.ok(settings.includes(`'${k}'`), `reset/save list: ${k}`);
-    assert.ok(undo.includes(`'${k}'`), `undo list: ${k}`);
+    assert.ok(settings.includes(`'${k}'`) || k === 'homeHide' && settings.includes('homeShow.'), `save list: ${k}`);
+    assert.ok(Object.values(SETX_SECTIONS).flat().some(x => x.split(':')[0] === k), `reset list: ${k}`);
   }
   assert.ok(home.includes("hmOff('signals')") && home.includes("hmOff('chat')") && home.includes('hmWh()'));
   assert.ok(read('wc/settings/automation.js').includes('autoPresets()'));

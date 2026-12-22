@@ -99,7 +99,7 @@ test('대조 성공 시 확인 범위와 미확인 날짜를 따로 저장한다
     store:{get:()=>saved,set:(_k,v)=>{saved=v;return true}},renderMain:()=>{},toast:()=>{},document:{documentElement:{getAttribute:()=> '1'}},
     gcalList:()=>[], R:{gsyncNeedDates:items=>items.length?['20261115','20261116']:[],gsyncNormalizeExisting,gsyncPlan:()=>({items:[],counts:{}})}};
   vm.createContext(ctx);vm.runInContext(code+"\ngsyncGet = existing => ({items: existing ? [] : [{}], counts:{}}); gsyncRead = async () => ({ok:true,account:'a@example.com',accountVerified:true,days:{'20261115':[],'20261116':null}}); this.run=gsyncCompare; this.datesText=gsyncDatesText;",ctx);
-  await ctx.run(); assert.deepEqual(saved.dates,['20261115']);assert.deepEqual(saved.unknownDates,['20261116']);assert.ok(saved.at>0);assert.equal(ctx.datesText(saved.dates),'20261115');
+  await ctx.run(); assert.deepEqual(saved.dates,['20261115']);assert.deepEqual(saved.unknownDates,['20261116']);assert.ok(saved.at>0);assert.equal(ctx.datesText(saved.dates),'11/15');
 });
 
 test('여러 pass에서 계정 변경과 계정 미확인은 결과를 저장하지 않는다', async () => {

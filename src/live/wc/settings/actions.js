@@ -4,6 +4,7 @@
   HOME_ACTS.recoverWeekly = async (el, v, e) => { const r = store.get('weeklyRecovery', null); if (r?.text?.trim() && await cAct(el, '이전 초안으로 바꾸기', '보관된 이전 초안으로 바꿀까요? 현재 초안도 복구본으로 보관합니다.', '바꾸기')) { const old = S.weekly; if (!store.set('weeklyRecovery', {at: Date.now(), text: old})) { toast('현재 초안을 보관할 수 없어 복구하지 않았습니다.'); return; } S.weekly = r.text; if (!saveLocal()) { S.weekly = old; store.set('weeklyRecovery', r); toast('저장하지 못해 복구하지 않았습니다.'); return; } renderMain(); toast('복구본을 불러왔습니다.'); } };
   HOME_ACTS.setExport = (el, v, e) => { settingsExport(); };
   HOME_ACTS.setJump = (el, v, e) => { settingsJump(v); };
+  HOME_ACTS.extConnFold = (el, v, e) => { extConnFold(el); };
   HOME_ACTS.extConnNew = (el, v, e) => { extConnNew(); };
   HOME_ACTS.extConnEdit = (el, v, e) => { extConnEdit(v); };
   HOME_ACTS.extConnKind = (el, v, e) => { extConnKind(v); };
@@ -18,7 +19,10 @@
   HOME_ACTS.urgentAdd = (el, v, e) => { urgentWordAdd(); };
   HOME_ACTS.urgentDel = (el, v, e) => { urgentWordDel(Number(el.dataset.i)); };
   HOME_ACTS.notifyTest = (el, v, e) => { notifyTest(); };
-  HOME_ACTS.settingsDefaults = (el, v, e) => { settingsDefaults(); };
+  HOME_ACTS.setTitle = (el, v, e) => { settingsTitleClick(); };
+  HOME_ACTS.setAdvClose = (el, v, e) => { settingsAdvSet(false); };
+  // 다른 화면·창에서 설정의 한 구역을 바로 연다.
+  HOME_ACTS.setOpen = (el, v, e) => { closeOverlay(); if (go('settings') !== false) settingsJump(v); };
   HOME_ACTS.setSecReset = (el, v, e) => { settingsSecDefaults(v); };
   HOME_ACTS.setImport = (el, v, e) => { const fi = $('#setImportFile'); if (fi) fi.click(); };
   HOME_ACTS.dlBrief = (el, v, e) => { download(`그룹웨어_브리핑_${today()}.html`, briefExportHtml(), 'text/html;charset=utf-8'); };
@@ -64,7 +68,7 @@
   HOME_ACTS.resetDone = (el, v, e) => { resetDoneMarks(); };
   HOME_ACTS.resetAll = async (el, v, e) => { {
         const owner = currentKey;
-        if (!(await cAct(el, '내 자료 모두 지우기', '이 브라우저의 내 GW 비서 설정, 로컬 할 일, 숨기기·미루기 표시와 로컬 기록을 모두 지웁니다. 되돌릴 수 없습니다. 그룹웨어 원본과 다른 계정의 자료는 바뀌지 않습니다. 계속할까요?', '모두 지우기', true))) return;
+        if (!(await cAct(el, '내 자료 모두 지우기', '이 PC에 저장된 내 GW 비서 설정과 비서 대화 기록, 이 PC에만 있는 할 일, 숨기기·미루기 표시를 모두 지웁니다. 되돌릴 수 없습니다. 그룹웨어 원본과 다른 계정의 자료는 바뀌지 않습니다. 계속할까요?', '모두 지우기', true))) return;
         if (typeof autoChange !== 'function') { toast('동시 저장 방지 기능을 사용할 수 없어 삭제하지 않았습니다.'); return; }
         const result = await autoChange(owner, () => {
           const p = getPrefix(); for (const k of IDB_KEYS) store.del(k); try { sessionStorage.removeItem(aiSessKey()); } catch {} for (const k of LS.keys()) if (k.startsWith(p)) LS.del(k); for (const k of LS.keys()) if (k.startsWith('bwyfgw:wc:migrated:') && LS.get(k) === currentKey) LS.del('bwyfgw:wc:' + k.slice('bwyfgw:wc:migrated:'.length)); reloadUserState(); clearUserViews(); localBaseline = localValues(); schedule(); applyLook(); refresh();

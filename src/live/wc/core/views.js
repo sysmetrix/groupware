@@ -81,7 +81,7 @@
     if (p === 'calendar') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="일정 및 예약">${tabOf(['calendar', 'gcal'], '달력')}${allowed('resource') ? tab('resource', '자원 예약') : ''}</div>${allowed('googleCalendar') && ['calendar', 'gcal'].includes(S.view) ? `<div class="seg" role="group" aria-label="달력 출처">${[['calendar', '그룹웨어'], ['gcal', '구글 캘린더']].map(([id, n]) => `<button class="${S.view === id ? 'on' : ''}" aria-pressed="${S.view === id}" data-act="view" data-v="${id}">${n}</button>`).join('')}</div>` : ''}</div>`;
     if (p === 'approval') return `<div class="vtabs ap-vtabs"><div class="seg" role="tablist" aria-label="결재 메일 알림">${tab('approval', '결재·문서유통')}${tab('mail', '메일')}${tab('notifications', '알림')}</div><div class="seg" role="tablist" aria-label="찾는 자료">${tab('search', '통합검색')}${tab('docs', '결재문서 찾기')}${tab('people', '사람·조직')}</div></div>`;
     if (p === 'report') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="보고 및 현황">${tab('report', '보고서')}${tab('briefing', '오늘 브리핑')}${tab('overview', '업무 현황')}</div></div>`;
-    if (p === 'settings' && allowed('googleCalendar')) return `<div class="vtabs"><div class="seg" role="tablist" aria-label="설정 구분">${tab('settings', '설정')}${tab('gsync', '구글 연동')}</div></div>`;
+    if (p === 'settings' && allowed('googleCalendar') && (S.view === 'gsync' || (typeof settingsAdv === 'function' && settingsAdv()))) return `<div class="vtabs"><div class="seg" role="tablist" aria-label="설정 구분">${tab('settings', '설정')}${tab('gsync', '구글 연동')}</div></div>`;
     return '';
   }
   // Charts: shown on big screens, folded on laptops unless the user chose otherwise.
@@ -91,6 +91,7 @@
   // 다른 탭이 필요한 곳(홈의 '결재 대기' 등)은 go() 뒤에 S.apTab을 다시 정한다.
   function viewDefaults(v) {
     if (v === 'approval') { S.apTab = 'submitted'; S.apTabPinned = false; } // v1.126: 들어오면 내 상신문서부터(처리 대기 탭은 오른쪽, 내 접수 대기가 있으면 탭만 강조)
+    if (v === 'settings' && S.view !== 'gsync' && typeof settingsEnter === 'function') settingsEnter();
     if (v === 'calendar' && S.cal) { S.cal.offset = 0; S.cal.day = today().replace(/-/g, ''); }
     if (v === 'budget' && typeof BM === 'object' && BM && BM.open) { BM.open.clear(); BM.ret = null; } // v1.25.2: 재단 전체 사업은 모두 접힌 채로 시작
   }

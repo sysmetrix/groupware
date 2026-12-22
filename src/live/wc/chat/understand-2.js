@@ -85,7 +85,7 @@
       if (cuAiOk()) {
         const det = {subject: d.title, date: String(r.date || ''), files: [], bigFiles: []};
         if (cuMode() === 'always') { const z = await cuAnalyze(x, det, body); cards.push(...(z.cards || [])); }
-        else cards.push({...cuAnalyzeCard(x, det, body), rows: [['보내는 내용', `이 문서의 제목·색인 본문 ${Math.min(body.length, 6000).toLocaleString()}자 (이메일·전화·계좌·주민번호는 가림)`], ['받는 곳', typeof aiRecipient === 'function' ? aiRecipient() : 'Google Gemini (외부)'], ['주의', '이름·기관명은 가려지지 않습니다. 설정에서 끌 수 있습니다']]});
+        else cards.push({...cuAnalyzeCard(x, det, body), rows: [['보내는 내용', `이 문서의 제목·색인 본문 ${Math.min(body.length, 6000).toLocaleString()}자 (이메일·전화·계좌·주민번호는 가림)`], ['받는 곳', typeof aiRecipient === 'function' ? aiRecipient() : 'Google Gemini (외부)'], ['주의', '이름·기관명은 가려지지 않습니다. AI 설정에서 끌 수 있습니다']]});
       }
       // 문서 초점: 이어서 "그 문서 첨부 내용 정리해줘"가 이 문서의 첨부를 가리키게 한다(메모리에만)
       const files = (Array.isArray(r.files) ? r.files : []).filter(f => f && f.id && f.name);

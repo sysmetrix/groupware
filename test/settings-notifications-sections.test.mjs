@@ -50,7 +50,7 @@ test('화면 조각 연결: 비서·AI 구역, 대화창 끄기, 추천 질문, 
   assert.match(set, /id="set-ai"/); assert.match(set, /\['set-ai', '비서·AI', /);
   assert.match(set, /data-k="homeShow\.chat"|sw\('homeShow\.chat'/);
   assert.match(set, /filter\(\(\[id\]\) => id !== 'chat'\)/, '홈 구역 목록에는 대화창을 중복해 두지 않는다');
-  for (const k of ['chatSave', 'chatChips', 'notifyHours', 'notifyOff']) assert.ok(set.includes(`'${k}'`), k + ' 저장·초기화 연결');
+  for (const k of ['chatSave', 'chatChips', 'notifyHours']) assert.ok(set.includes(`'${k}'`), k + ' 저장 연결');
   assert.match(set, /notifyShow\./);
   assert.match(read('chat/ui.js'), /S\.settings\.chatChips === false/);
   assert.match(read('core/data.js'), /notifyOk\('urgent'\)/); assert.match(todoSource(), /notifyOk\('todo'\)/); assert.match(read('settings/automation.js'), /notifyOk\('auto'\)/);
@@ -58,26 +58,24 @@ test('화면 조각 연결: 비서·AI 구역, 대화창 끄기, 추천 질문, 
 });
 test('구역별 기본값: 바뀐 설정만 세고 그 구역만 되돌리며 다른 구역·모르는 키는 건드리지 않는다', async () => {
   const {setxSectionChanged: changed, setxSectionReset: reset, SETX_SECTIONS} = await import('../src/live/settings-transfer.mjs');
-  assert.deepEqual(Object.keys(SETX_SECTIONS), ['work', 'me', 'ai', 'look']);
+  assert.deepEqual(Object.keys(SETX_SECTIONS), ['basic', 'work', 'ai']);
   for (const sec of Object.keys(SETX_SECTIONS)) assert.deepEqual(changed({}, sec), [], sec + ' 기본 상태');
   assert.deepEqual(changed({refreshMin: 5, mailCount: 100, roles: {deptReceiver: false}, autoUpdate: true, notify: false}, 'work'), [], '기본값과 같은 명시값은 변경이 아니다');
   const st = {refreshMin: 10, roles: {deptReceiver: true}, density: 'compact', homeHide: ['budget'], chatSave: false, notifyOff: ['todo'], theme: 'dark', autoUpdate: false, budget: [{project: 'A1'}], todos: 1};
-  assert.deepEqual(changed(st, 'work'), ['roles', 'refreshMin']);
-  assert.deepEqual(changed(st, 'me'), ['density', 'homeHide:rest']);
+  assert.deepEqual(changed(st, 'basic'), ['theme', 'roles']);
+  assert.deepEqual(changed(st, 'work'), ['homeHide:rest', 'density', 'refreshMin', 'notifyOff', 'autoUpdate']);
   assert.deepEqual(changed(st, 'ai'), ['homeHide:chat', 'chatSave']);
-  assert.deepEqual(changed(st, 'look'), ['theme', 'notifyOff', 'autoUpdate']);
   const pAi = reset(st, 'ai'); assert.deepEqual(pAi.homeHide, ['budget', 'chat']); assert.ok('chatSave' in pAi && pAi.chatSave === undefined); assert.ok(!('density' in pAi));
-  const pMe = reset(st, 'me'); assert.deepEqual(pMe.homeHide, []); assert.equal(pMe.density, 'normal');
-  const both = reset({homeHide: ['budget', 'chat']}, 'me'); assert.deepEqual(both.homeHide, ['chat'], '내 화면만 되돌려도 대화창 끔은 유지');
-  const bothOn = reset({homeHide: ['budget']}, 'me'); assert.deepEqual(bothOn.homeHide, [], '내 화면만 되돌려도 대화창 켬은 유지');
-  const pWork = reset(st, 'work'); assert.deepEqual(pWork, {roles: {}, refreshMin: 5});
-  const pLook = reset(st, 'look'); assert.deepEqual(pLook, {theme: 'light', notifyOff: [], autoUpdate: undefined});
-  assert.ok(!('budget' in pLook) && !('todos' in pLook));
+  const pWork = reset(st, 'work'); assert.deepEqual(pWork, {homeHide: [], density: 'normal', refreshMin: 5, notifyOff: [], autoUpdate: undefined});
+  const both = reset({homeHide: ['budget', 'chat']}, 'work'); assert.deepEqual(both.homeHide, ['chat'], '업무·홈만 되돌려도 대화창 끔은 유지');
+  const bothOn = reset({homeHide: ['budget']}, 'work'); assert.deepEqual(bothOn.homeHide, [], '업무·홈만 되돌려도 대화창 켬은 유지');
+  const pBasic = reset(st, 'basic'); assert.deepEqual(pBasic, {theme: 'light', roles: {}});
+  assert.ok(!('budget' in pBasic) && !('todos' in pBasic));
 });
 
 test('화면 조각 연결: 구역 머리 단추, 이벤트, 되돌리기', () => {
   const set = read('settings/report-settings.js'), ev = handlerSource();
-  assert.match(set, /data-act="setSecReset"/); for (const s of ['work', 'me', 'ai', 'look']) assert.ok(set.includes(`\${secBar('${s}')}`), s);
-  assert.match(set, /async function settingsSecDefaults/); assert.match(set, /pushUndo\('구역 기본값'\)/);
+  assert.match(set, /data-act="setSecReset"/); for (const s of ['work', 'ai']) assert.ok(set.includes(`\${secBar('${s}')}`), s); for (const s of ['basic', 'hidden', 'all']) assert.ok(set.includes(`data-act="setSecReset" data-v="${s}"`), s);
+  assert.match(set, /async function settingsSecDefaults/); assert.match(set, /pushUndo\('설정을 처음 값으로', /);
   assert.match(ev, /(?:case 'setSecReset':|HOME_ACTS\.setSecReset = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) settingsSecDefaults\(v\)/);
 });

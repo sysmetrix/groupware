@@ -138,6 +138,7 @@
   function xcPubPaint() {
     const box = $('#extPubBox'); if (!box) return;
     xcMapCompute(); box.innerHTML = xcPubInner(); xcMapBind();
+    const sum = $('#xcFoldSum'); if (sum) sum.innerHTML = xcFoldSum();
   }
   // 탭만 옮길 때: 계산·연결 지도는 그대로 두고 탭 부분과 강조만 바꾼다.
   function extConnPubTab(id) {
@@ -186,20 +187,25 @@
       <div class="acts"><button class="btn sm primary" data-act="extConnSave">${edit ? '수정 저장' : '저장'}</button><button class="btn sm ghost" data-act="extConnCancel">취소</button></div></div></div>`;
   }
   function xcInner() {
-    if (!xcCapOk()) return xcRow('확장 프로그램', '외부 연결은 확장 프로그램(GW 비서 도우미)이 대신 받아 옵니다.', '<span class="muted">이 기능을 쓰려면 확장 파일을 최신으로 바꾼 뒤 chrome://extensions 에서 GW 비서를 새로고침하고 그룹웨어를 F5 하세요.</span>');
+    if (!xcCapOk()) return xcRow('확장 프로그램', '외부 연결은 확장 프로그램(GW 비서 도우미)이 대신 받아 옵니다.', '<span class="muted">이 기능을 쓰려면 확장 파일을 최신으로 바꾼 뒤 chrome://extensions 에서 GW 비서를 새로고침하고 그룹웨어를 F5 하세요.</span>', true);
     const list = EXTC.list || [];
     const body = EXTC.err ? `<div class="box warn" role="alert">${esc(EXTC.err)} <button class="btn sm" data-act="extConnReload">다시 시도</button></div>`
       : EXTC.list === null ? '<div class="muted">불러오는 중…</div>'
       : list.length ? list.map(xcConnRow).join('') : '<div class="muted">등록한 연결이 없습니다. 아래 [연결 추가]로 공공데이터 API 등을 등록하세요.</div>';
     return `${xcRow('내가 등록한 연결', '비서에게 “○○ 연결로 조회해 줘”라고 하면 확인 카드를 만들고, 직접 누를 때만 요청합니다.', `<div class="acts"><button class="btn sm" data-act="extConnNew"${EXTC.list === null || list.length >= 10 ? ' disabled' : ''}>${ic('plus')}연결 추가</button><button class="btn sm ghost" data-act="extConnReload">새로 고침</button></div>`)}${body}${xcForm()}`;
   }
+  const xcFoldSum = () => { const tabs = xcMap().tabs, n = f => tabs.filter(t => f.includes(t.state)).length, bad = n(['warn', 'err']); return n(['demo']) ? '예시 자료' : `출처 ${tabs.length}곳 중 ${n(['ok'])}곳 연결됨${bad ? ` · <em>확인 필요 ${bad}곳</em>` : ''}`; };
   function extConnSection() {
     if (typeof allowed === 'function' && !allowed('externalConn')) return '';
-    const gcal = !!(S.settings && S.settings.gcalEmail);
-    const known = [xcRow('그룹웨어', '읽기 전용으로 조회합니다. 신청·예약은 확인 카드를 직접 눌러야 합니다.', ''), xcRow('구글 캘린더', gcal ? '연결됨 · 일정 읽기 전용' : '연동하지 않았습니다.', '<div class="acts"><button class="btn sm ghost" data-act="view" data-v="gsync">구글 연동 열기</button></div>'),
-      xcRow('AI', esc(typeof aiStatusLine === 'function' ? aiStatusLine() : 'AI가 연결되어 있지 않습니다.'), '<div class="acts"><button class="btn sm ghost" data-act="chatSetupAi">AI 설정 열기</button></div>'),].join('');
-    return `<section aria-label="외부 연결" id="set-conn"><h2>외부 연결</h2><div class="set"><h3 class="xc-h">지금 쓰는 연결</h3>${known}<h3 class="xc-h">자동으로 받는 공개 자료</h3><div id="extPubBox">${(xcMapCompute(), xcPubInner())}</div><h3 class="xc-h">API · MCP 연결</h3><div id="extConnBox">${xcInner()}</div><div class="xc-note muted">모든 요청은 읽기(GET)만 하고 쿠키를 보내지 않으며, 응답은 크기·시간을 제한합니다. 키·응답 글은 그룹웨어 자료와 따로 보관하며 비서가 외부 AI에 보내지 않습니다. 주소 이름만으로는 서버가 공개망인지 확인할 수 없으니 믿을 수 있는 공공·재단 서버만 등록하세요.</div></div></section>`;
+    const gcal = !!(S.settings && S.settings.gcal && S.settings.gcal.email);
+    // 받은 상태는 늘 볼 필요가 없어 접어 두고, 제목 줄에 요약만 보인다.
+    xcMapCompute();
+    return `<section aria-label="연결" id="set-conn"><h2>연결</h2><div class="set">${xcRow('구글 일정', gcal ? '연결됨. 그룹웨어 일정과 견주고 빠진 일정을 올릴 수 있습니다.' : '아직 연동하지 않았습니다.', '<button class="btn sm" data-act="view" data-v="gsync">구글 연동 열기</button>')}
+<details class="xc-fold"${EXTC.pubOpen ? ' open' : ''}><summary data-act="extConnFold"><b>자동으로 받는 공개 자료</b><span class="muted" id="xcFoldSum">${xcFoldSum()}</span></summary><div id="extPubBox">${xcPubInner()}</div></details>
+<h3 class="xc-h">API · MCP 연결</h3><div id="extConnBox">${xcInner()}</div><div class="xc-note muted">모든 요청은 읽기만 하며, 받은 글과 키는 그룹웨어 자료와 따로 보관하고 외부 AI에 보내지 않습니다. 주소만으로는 서버가 안전한지 알 수 없으니 믿을 수 있는 공공·재단 서버만 등록하세요.</div></div></section>`;
   }
+  // 화면을 다시 그려도 펼친 상태를 지킨다(누르는 순간에는 아직 바뀌기 전 상태다).
+  function extConnFold(el) { EXTC.pubOpen = !el.parentElement.open; }
   function xcReadForm() {
     if (!xcDraft) return;
     const v = id => { const el = $('#' + id); return el ? el.value : null; };

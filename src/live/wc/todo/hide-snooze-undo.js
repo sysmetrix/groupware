@@ -1,7 +1,8 @@
 // GW 비서 · hide / snooze / undo / to-do
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ---------- hide / snooze / undo / to-do ----------
-  function pushUndo(label) { S.undo.push({label, whm: {...((S.settings && S.settings.whMarks) || {})}, hidden: {...S.hidden}, snooze: {...S.snooze}, plan: {...S.plan}, todos: JSON.parse(JSON.stringify(S.todos)), sets: label === '설정 기본값' ? JSON.parse(JSON.stringify(Object.fromEntries(['roles', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'theme', 'singleKeyShortcuts', 'autoUpdate', 'startView', 'density', 'homeHide', 'workStart', 'workEnd', 'attBinders'].map(k => [k, S.settings[k]])))) : undefined, rel: label === '관련성 규칙' ? JSON.parse(JSON.stringify((S.settings && S.settings.rel) || null)) : undefined}); if (S.undo.length > 20) S.undo.shift(); }
+  // sets: 되돌릴 설정 값(바꾸기 전). 설정을 처음 값으로 돌릴 때 바뀐 것만 넘긴다.
+  function pushUndo(label, sets) { S.undo.push({label, whm: {...((S.settings && S.settings.whMarks) || {})}, hidden: {...S.hidden}, snooze: {...S.snooze}, plan: {...S.plan}, todos: JSON.parse(JSON.stringify(S.todos)), sets: sets ? JSON.parse(JSON.stringify(sets)) : undefined, rel: label === '관련성 규칙' ? JSON.parse(JSON.stringify((S.settings && S.settings.rel) || null)) : undefined}); if (S.undo.length > 20) S.undo.shift(); }
   function undo() {
     const u = S.undo.pop();
     if (!u) { toast('되돌릴 작업이 없습니다.'); return; }

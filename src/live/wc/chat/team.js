@@ -37,7 +37,7 @@
   function teamSettingsNote() {
     const c = agentTeamCfg(), con = typeof aiConnected === 'function' ? aiConnected() : [];
     const mode = {auto: '여러 분야·계획 질문에만', always: 'AI로 넘어가는 모든 질문에', off: '쓰지 않음'}[c.mode];
-    return `<div class="box u-mt-10px"><b>에이전트 팀</b> · ${esc(mode)}${c.mode === 'off' ? '' : ` · 답 검토 ${c.review ? '켬' : '끔'} · 질문당 AI 호출 최대 ${c.maxCalls}회`}<div class="muted u-fs-12px u-mt-4px">조정·전문(일정·근태·메일·예산·업무)·정리·검토 담당이 나눠 처리합니다. ${con.length > 1 ? `연결한 ${esc(con.map(x => teamLabel(x.id)).join('·'))}를 역할별로 나눠 쓰고, 한 곳이 한도에 닿으면 다른 곳으로 이어 갑니다.` : '다른 회사 AI를 더 연결하면 역할별로 나눠 쓰고 한도에 닿을 때 서로 대신합니다.'} 바꾸기: 설정 → 비서·AI.</div></div>`;
+    return `<div class="box u-mt-10px"><b>에이전트 팀</b> · ${esc(mode)}${c.mode === 'off' ? '' : ` · 답 검토 ${c.review ? '켬' : '끔'} · 질문당 AI 호출 최대 ${c.maxCalls}회`}<div class="muted u-fs-12px u-mt-4px">조정·전문(일정·근태·메일·예산·업무)·정리·검토 담당이 나눠 처리합니다. ${con.length > 1 ? `연결한 ${esc(con.map(x => teamLabel(x.id)).join('·'))}를 역할별로 나눠 쓰고, 한 곳이 한도에 닿으면 다른 곳으로 이어 갑니다.` : '다른 회사 AI를 더 연결하면 역할별로 나눠 쓰고 한도에 닿을 때 서로 대신합니다.'} </div><button class="btn sm u-mt-8px" data-act="setOpen" data-v="set-ai">에이전트 팀 설정 바꾸기</button></div>`;
   }
 
   // ---------- 회사·모델 고르기 ----------
@@ -279,7 +279,7 @@
     const a = R.TEAM_AREAS && R.TEAM_AREAS[area];
     if (!a) return;
     if (typeof aiReady !== 'function' || !aiReady()) { if (typeof aiSetup === 'function') aiSetup('AI 팀 점검은 AI를 연결해야 쓸 수 있습니다.'); return; }
-    if (agentTeamCfg().mode === 'off') { toast('설정 > 비서·AI에서 에이전트 팀이 꺼져 있습니다.'); return; }
+    if (agentTeamCfg().mode === 'off') { toast('에이전트 팀이 꺼져 있습니다. AI 설정의 ‘에이전트 팀 설정 바꾸기’에서 켤 수 있습니다.'); return; }
     const st = chatState();
     if (st.busy) { toast('비서가 다른 답을 만드는 중입니다. 끝난 뒤 다시 눌러 주세요.'); return; }
     const owner = S.userKey;

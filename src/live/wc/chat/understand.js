@@ -96,7 +96,7 @@
         const r = await cuAnalyze(x, det, body);
         if (r.ok) { text += '\n' + r.text; cards.push(...(r.cards || [])); } else cards.push({type: 'note', tone: 'warn', text: r.text});
       } else cards.push(cuAnalyzeCard(x, det, body));
-    } else if (typeof aiReady === 'function' && !aiReady()) cards.push({type: 'note', tone: 'info', text: 'AI를 연결하면 요약·할 일 정리·답장 초안까지 해 드립니다(설정 › AI 연결).'});
+    } else if (typeof aiReady === 'function' && !aiReady()) cards.push({type: 'note', tone: 'info', text: 'AI를 연결하면 요약·할 일 정리·답장 초안까지 해 드립니다(Ctrl+K에서 ‘AI 연결 설정’).'});
     cards.push({type: 'chips', title: '이어서', items: follow});
     return {ok: true, text, llm: `메일 1통을 읽고 화면에 정리했습니다. 답장 필요: ${need.need}. 본문은 외부로 보내지 않았습니다.`, data: {read: true}, cards};
   }

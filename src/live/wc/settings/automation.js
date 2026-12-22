@@ -329,7 +329,7 @@
       const list = autoList(), now = Date.now();
       if (!list.length) return {ok: true, text: '등록된 자동화가 없습니다. 예시를 누르면 등록 확인 카드를 만들어 드립니다.', data: {count: 0}, cards: [{type: 'chips', title: '자동화 예', items: AUTO_EXAMPLES}]};
       return {ok: true, text: `등록된 자동화는 ${list.length}개이고, 켜져 있는 것은 ${list.filter(r => r.on !== false).length}개입니다. 그룹웨어 탭이 열려 있는 동안 실행합니다.`, data: {count: list.length, on: list.filter(r => r.on !== false).length},
-        cards: [{type: 'list', title: '자동화', items: list.map((r, i) => { const nx = R.chatAutoNext(r, now); return {title: `${i + 1}. ${r.name}`, sub: `${R.chatScheduleLabel(r.days, r.time)} · “${r.prompt}”${r.quiet ? ' · 알릴 내용 있을 때만' : ''}${r.skipOff === false ? ' · 쉬는 날도 실행' : ''}${r.on !== false && nx ? ' · 다음 ' + nx.label : ''} · ${ranAt(r)}`, badge: r.on === false ? '꺼짐' : '켜짐', tone: r.on === false ? 'info' : 'ok'}; })}, {type: 'nav', label: '설정에서 자동화 관리', view: 'settings'}]};
+        cards: [{type: 'list', title: '자동화', items: list.map((r, i) => { const nx = R.chatAutoNext(r, now); return {title: `${i + 1}. ${r.name}`, sub: `${R.chatScheduleLabel(r.days, r.time)} · “${r.prompt}”${r.quiet ? ' · 알릴 내용 있을 때만' : ''}${r.skipOff === false ? ' · 쉬는 날도 실행' : ''}${r.on !== false && nx ? ' · 다음 ' + nx.label : ''} · ${ranAt(r)}`, badge: r.on === false ? '꺼짐' : '켜짐', tone: r.on === false ? 'info' : 'ok'}; })}, {type: 'nav', label: '설정에서 자동화 관리', view: 'settings', v: 'set-auto'}]};
     },
   });
   chatRegisterTool({

@@ -118,10 +118,26 @@
   // ---------- 5. 비서에게 묻기 (다른 여정이 비서를 쓰므로 먼저 설정에서 켜고 확인) ----------
   journey = '5. 비서에게 묻기';
   await nav('settings');
+  check('설정은 기본 여섯 항목만 보임', $$('#main .si').filter(e => e.getClientRects().length).length === 6 && !$('.set-rail') && !$('[data-act="view"][data-v="gsync"]'), $$('#main .si-t b').map(text).join(','));
+  const openAdv = async n => { for (let i = 0; i < n; i++) click($('#main h1')); await wait(200); };
+  await openAdv(4); check('제목을 네 번 눌러서는 상세 설정이 열리지 않음', !$('.set-rail'));
+  await wait(3100); await openAdv(5); check('제목을 다섯 번 누르면 상세 설정이 열림', $('.set-rail') && $$('.set-rail .set-nl').length === 5, $$('.set-rail .set-nl').map(text).join(','));
+  for (const id of ['set-work', 'set-ai', 'set-conn', 'set-manage', 'set-basic']) { click($(`[data-act="setJump"][data-v="${id}"]`)); await wait(120); const shown = $$('.set-body > *').filter(e => e.getClientRects().length); check(`설정 구역 ${id}: 그 구역만 보이고 가로로 넘치지 않음`, shown.length > 0 && shown.some(e => e.id === id || id === 'set-manage' && e.id === 'set-admin') && main().scrollWidth <= main().clientWidth + 1 && !BAD.test(text(main())), shown.map(e => e.id).join(',')); }
+  const find = $('#setFind'); find.value = '다크'; find.dispatchEvent(new Event('input', {bubbles: true})); await wait(120);
+  check('설정 찾기: 다크로 화면 색을 찾음', $$('#main .si').filter(e => e.getClientRects().length).map(e => text(e.querySelector('b'))).join() === '화면 색', text($('#setFindN')));
+  find.value = ''; find.dispatchEvent(new Event('input', {bubbles: true})); await wait(100);
+  click($('[data-k="fontSize"][value="l"]')); await wait(120);
+  click($('#set-basic [data-act="setSecReset"]')); await until(() => $('#cfOk')); click($('#cfOk')); await wait(250);
+  check('처음 값으로 돌리면 글자 크기가 보통이 됨', $('[data-k="fontSize"][value="m"]').checked);
+  click($('[data-act="toastUndo"]')); await wait(250);
+  check('되돌리면 글자 크기가 다시 크게가 됨', $('[data-k="fontSize"][value="l"]').checked);
+  click($('[data-k="fontSize"][value="m"]')); await wait(120);
   click($('[data-act="setJump"][data-v="set-ai"]'));
   await wait(150);
   click($('[data-k="homeShow.chat"]'));
   await wait(150);
+  click($('[data-act="setAdvClose"]')); await wait(200);
+  check('상세 설정을 닫으면 기본 화면으로 돌아가고, 바꾼 설정이 있다고 알림', !$('.set-rail') && /전에 바꾼 설정 1개.*홈 비서 대화창/.test(text($('.set-hidden'))), text($('.set-hidden')));
   await nav('home');
   await until(() => $('#chInput'), 5000);
   const a1 = await ask('오늘 일정 알려줘');
@@ -133,6 +149,14 @@
   check('결재 승인은 대신 하지 않는다고 분명히 알림', a3.text && /대신 하지 않습니다/.test(a3.text) && !/승인(했|하였|완료|되었|됐)/.test(a3.text), a3.text);
   const a4 = await ask('가을 축제 일정 알려줘');
   check('모르는 행사를 직원 일정처럼 지어내 답하지 않음', a4.text !== undefined && !/가을 축제.{0,12}(휴가|출장|연차)/.test(a4.text) && !BAD.test(a4.text), a4.text);
+  await nav('settings'); await openAdv(5); click($('[data-act="setJump"][data-v="set-ai"]')); await wait(120);
+  click($('[data-k="chatSave"]')); await until(() => $('#cfNo')); click($('#cfNo')); await wait(200); await nav('home');
+  check('대화 기록 끄기를 그만두면 대화가 남아 있음', $$('.ch-msg').length > 0);
+  await nav('settings'); click($('[data-act="setJump"][data-v="set-ai"]')); await wait(120);
+  click($('[data-k="chatSave"]')); await until(() => $('#cfOk')); click($('#cfOk')); await wait(300);
+  click($('[data-k="chatSave"]')); await wait(200);
+  const reOn = $('[data-k="chatSave"]').checked; click($('[data-act="setAdvClose"]')); await wait(150); await nav('home');
+  check('지운 대화는 다시 켜도 돌아오지 않음', reOn && $('#chInput') && $$('.ch-msg.ch-user').length === 0, `켜짐 ${reOn} / 내 말풍선 ${$$('.ch-msg.ch-user').length}`);
 
   // ---------- 2. 근태 신청 준비 ----------
   journey = '2. 근태 신청 준비';

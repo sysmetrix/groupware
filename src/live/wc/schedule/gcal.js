@@ -171,7 +171,7 @@
         <label class="u-d-flex u-flex-direction-column u-gap-3px u-fs-12px u-c-var-muted">내 구글 계정 이메일<input class="inp u-h-36px" id="gcalEmail" type="email" value="${esc(emailVal)}" placeholder="예) name@gmail.com"></label>
         ${gcalPickHtml(pk)}
         ${pk.list ? '' : gcalManual(textVal)}
-        <div class="muted u-fs-12px">${gcalHasListBridge() ? '이메일을 적으면 구글에 있는 캘린더 목록이 자동으로 나타나고, 이 화면에 볼 것을 고를 수 있습니다(이메일만 저장하면 구글이 기본 캘린더 하나만 보여 줍니다). ' : ''}다른 PC에서 이미 설정했다면 입력하지 말고 설정 → “다른 PC로 설정 옮기기”에서 파일로 가져오세요. 이 브라우저에서 구글에 로그인되어 있어야 하며, 일정 내용은 GW 비서에 저장되지 않고 구글 화면이 그대로 표시됩니다.</div>
+        <div class="muted u-fs-12px">${gcalHasListBridge() ? '이메일을 적으면 구글에 있는 캘린더 목록이 자동으로 나타나고, 이 화면에 볼 것을 고를 수 있습니다(이메일만 저장하면 구글이 기본 캘린더 하나만 보여 줍니다). ' : ''}다른 PC에서 쓰던 설정 파일이 있으면 입력하지 말고 <button class="btn sm" data-act="setOpen" data-v="set-move">설정 가져오기</button>로 옮기세요. 이 브라우저에서 구글에 로그인되어 있어야 하며, 일정 내용은 GW 비서에 저장되지 않고 구글 화면이 그대로 표시됩니다.</div>
         <div class="acts"><button class="btn primary" data-act="gcalSave">저장하고 보기</button>${c.email ? '<button class="btn" data-act="gcalCancel">취소</button>' : ''}</div>
       </div></div>`;
     }

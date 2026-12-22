@@ -32,6 +32,7 @@ const C = sel => ({click: sel});
 const view = (name, v, extra = {}) => ({name, view: v, scroll: true, ...extra});
 const over = (name, v, steps, extra = {}) => ({name, view: v, steps, scroll: false, ...extra});
 const MENU_VIEW = '[data-act="menuView"]';
+const ADV = Array.from({length: 5}, () => C('#main h1')); // 상세 설정 열기
 
 /**
  * 찍을 화면 목록. view: 주소의 gw-view 값(그 화면에서 시작), steps: 차례로 누를 것, scroll: 본문을 내려 가며 여러 장 찍을지,
@@ -40,7 +41,7 @@ const MENU_VIEW = '[data-act="menuView"]';
 export const SCREENS = [
   // 왼쪽 메뉴 9개
   view('home', 'home'), view('today', 'today'), view('calendar', 'calendar'), view('attendance', 'attendance'), view('budget', 'budget'),
-  view('approval', 'approval'), view('search', 'search'), view('report', 'report'), view('settings', 'settings'),
+  view('approval', 'approval'), view('search', 'search'), view('report', 'report'), view('settings', 'settings'), view('settings-adv', 'settings', {steps: ADV}), ...['work', 'ai', 'conn', 'manage'].map(p => view('settings-' + p, 'settings', {steps: [...ADV, C(`[data-act="setJump"][data-v="set-${p}"]`)]})),
   // 메뉴 안의 탭
   view('mytodo', 'mytodo', {onSel: '[data-act="view"][data-v="today"][aria-selected="true"]'}), view('board', 'board'), view('gcal', 'gcal'), view('resource', 'resource'), view('mail', 'mail'), view('notifications', 'notifications'),
   // 정책 동향은 별도 묶음을 받은 뒤에 그려지므로 모드 단추가 나타날 때까지 기다린다(v1.172).
@@ -67,9 +68,9 @@ export const SCREENS = [
   over('notice', 'home', [{until: '[data-act="govAck"]'}], {notice: true}),
   over('toast', 'home', [{until: '.toast', ms: 8000}, {wait: 300}], {toast: true}),
   // 설정 안의 창
-  over('settings-data', 'settings', [C('#main [data-act="openData"]')]),
-  over('settings-diag', 'settings', [C('#main [data-act="openDiag"]')]),
-  over('settings-usage', 'settings', [C('#main [data-act="openUsage"]')]),
+  over('settings-data', 'settings', [...ADV, C('[data-act="setJump"][data-v="set-manage"]'), C('#main [data-act="openData"]')]),
+  over('settings-diag', 'settings', [...ADV, C('[data-act="setJump"][data-v="set-manage"]'), C('#main [data-act="openDiag"]')]),
+  over('settings-usage', 'settings', [...ADV, C('[data-act="setJump"][data-v="set-manage"]'), C('#main [data-act="openUsage"]')]),
   // 처리 창·준비 창·줄 메뉴·날짜 고르기
   over('home-next-pane', 'home', [C('.hm-next [data-act="homeNext"]'), {wait: 600}]),
   over('leave-prep', 'home', [C('.hm3-core [data-act="quickAtt"][data-t="leave"]'), {until: '[role="dialog"]'}]),
@@ -142,7 +143,7 @@ const pageOpen = (screen, theme, deny, phase = 'open') => `(async () => {
   const clearToast = () => { if (!sc.toast) for (const t of $$('.toast')) t.remove(); };
   // 어두운 화면: 1단계에서 메뉴로 바꿔 저장해 두고, 다시 읽어 들인 2단계는 처음부터 어두운 화면으로 시작한다(메뉴를 누른 흔적이 남지 않게).
   if (${JSON.stringify(phase)} === 'theme') {
-    let e = await click('[data-act="menuView"]'); if (!e) e = await click('#overlay [data-act="theme"]');
+    let e = await click('nav a[data-act="view"][data-v="settings"]'); if (!e) e = await click('#main .att-choice:has([data-k="theme"][value="dark"])');
     if (e) return {ok: false, detail: '어두운 화면으로 바꾸지 못함: ' + e};
     await wait(300);
     return $('#wc').classList.contains('dark') ? {ok: true} : {ok: false, detail: '어두운 화면이 적용되지 않음'};
@@ -163,6 +164,7 @@ const pageOpen = (screen, theme, deny, phase = 'open') => `(async () => {
     else if (st.ask) {
       if (!$('#chInput')) {
         await click('nav a[data-act="view"][data-v="settings"]'); await wait(250);
+        for (let i = 0; i < 5; i++) await click('#main h1');
         await click('[data-act="setJump"][data-v="set-ai"]'); await wait(150);
         await click('[data-k="homeShow.chat"]'); await wait(150);
         await click('nav a[data-act="view"][data-v="home"]'); await wait(250);

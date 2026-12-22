@@ -57,6 +57,7 @@
       const parentLink = nav.querySelector(`a[data-act="view"][data-v="${parent}"]`);
       if (!parentLink) { check(`${label}: parent link`, false, parent); continue; }
       parentLink.click(); await settle();
+      if (parent === 'settings') { for (let i = 0; i < 5; i++) main.querySelector('h1').click(); await settle(); } // 구글 연동 탭은 상세 설정에만 있다
       const opener = main.querySelector(selector);
       check(`${label}: subtab link`, !!opener, opener ? '' : id);
       if (!opener) continue;
