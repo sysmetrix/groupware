@@ -419,6 +419,14 @@
   await goBtns('brief', '.pol-kpis'); click($$('#pol-brief .pol-donut [data-act="polSt"]').pop()); await wait(300);
   check('처리 결과를 누르면 앞서 누른 달 조건은 풀리고 목록이 비지 않음', !$('[data-act="polMonClear"]') && !!$('[data-act="polStClear"]') && $$('#polListBody .pol-li').length > 0, text($('.pol-filter')));
   click($('[data-act="polStClear"]')); await wait(200);
+  // 3-3) 새 자료 셋(부처 입법예고·부천시의회·공모사업)이 자료 탭에 있고, 열면 목록이 보인다. 기획 보고 초안에 법적 근거 절이 있다
+  pickRole('plan'); await wait(300); await goMode('library');
+  for (const [cat, tab, nm] of [['notice', 'mnotice', '부처 입법예고'], ['notice', 'council', '부천시의회'], ['benefit', 'grant', '공모사업']]) {
+    const c = $(`.pol-catbar [data-act="polTab"][data-v="${cat}"]`) || $$('.pol-catbar [data-act="polTab"]').find(b => /지원/.test(text(b)) === (cat === 'benefit') && !/전체/.test(text(b)));
+    click(c); await wait(300); const b = $(`.pol-subbar [data-act="polTab"][data-v="${tab}"]`); click(b); await wait(300);
+    check(`${nm} 탭을 열면 목록이 보임`, !!b && $$('#polListBody .pol-li').length > 0 && !BAD.test(text($('#polListBody'))), text($('#polListBody')).slice(0, 120));
+  }
+  await goMode('report'); check('기획 보고 초안이 법적 근거·제도 절로 시작함', /^\[[^\n]*\n□ 법적 근거·제도\n  ○ /.test(($('#polDraft') || {}).textContent || ''), (($('#polDraft') || {}).textContent || '').slice(0, 160));
   // 4) 공공·경영
   await goMode('brief'); pickRole('field'); await wait(300);
   check('시설·현장·정책·기획에는 주제 고르는 줄이 있고, 공공·경영에는 없음', !!$('.pol-pick'), '');
