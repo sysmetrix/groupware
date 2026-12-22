@@ -103,7 +103,7 @@
     const go = (tab, label, n) => `<button type="button" class="btn sm ghost" data-act="polNarrGo" data-v="library|${esc(tab)}|">${esc(label)}${Number.isFinite(n) ? ` <b>${esc(polNum(n))}</b>` : ''}</button>`;
     const items = [
       go('council', '부천시의회' + (us ? `(재단 관련 ${us}건 포함)` : ''), cou && cou.length),
-      go('grant', '공모사업', gr && gr.length),
+      go('grant', '공모사업' + (gr ? `(주제 관련 ${gr.filter(r => r.tag).length || '없음'})` : ''), gr && gr.length),
       yth || c.topic.id === 'young' || c.topic.id === 'youth' ? go('ythp', '온통청년 정책', yth ? R.policyFeedSort('ythp', yth, c.t8).length : null) : '',
       c.youth ? go('facility', '부천 수련시설', c.fview ? c.fview.length : null) : '',
       c.youth ? go('cert', '인증 프로그램', c.cert ? c.cert.n : null) : '',

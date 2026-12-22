@@ -755,8 +755,8 @@ export function policyNarrative(o) {
   const tr = o.trend;
   if (tr && tr.full && tr.level) {
     const ratio = tr.avgBase > 0 ? `${polF1(tr.avgRecent / tr.avgBase)}배` : '';
-    const first = tr.avgBase > 0 ? `‘${L}’ 법률안은 최근 3개월 월 ${polF1(tr.avgRecent)}건으로, 앞선 9개월(월 ${polF1(tr.avgBase)}건)의 ${ratio}입니다.` : `‘${L}’ 법률안은 앞선 9개월에는 없다가 최근 3개월에 ${num(tr.recent3)}건이 나왔습니다.`;
-    const why = tr.level === 'up' ? ' 뚜렷하게 늘었습니다(기준: 1.5배 이상이고 3개월 5건 이상).' : tr.level === 'down' ? ' 눈에 띄게 줄었습니다(기준: 앞선 9개월 월 2건 이상에서 2/3 이하).' : ' 큰 변화는 없습니다(기준: 늘어남은 1.5배 이상이고 5건 이상, 줄어듦은 2/3 이하).';
+    const none = !tr.avgBase && !tr.recent3, first = none ? `‘${L}’ 법률안은 지난달까지 1년 동안 나오지 않았습니다.` : tr.avgBase > 0 ? `‘${L}’ 법률안은 최근 3개월 월 ${polF1(tr.avgRecent)}건으로, 앞선 9개월(월 ${polF1(tr.avgBase)}건)의 ${ratio}입니다.` : `‘${L}’ 법률안은 앞선 9개월에는 없다가 최근 3개월에 ${num(tr.recent3)}건이 나왔습니다.`;
+    const why = none ? '' : tr.level === 'up' ? ' 뚜렷하게 늘었습니다(기준: 1.5배 이상이고 3개월 5건 이상).' : tr.level === 'down' ? ' 눈에 띄게 줄었습니다(기준: 앞선 9개월 월 2건 이상에서 2/3 이하).' : ' 큰 변화는 없습니다(기준: 늘어남은 1.5배 이상이고 5건 이상, 줄어듦은 2/3 이하).';
     out.push({id: 'bill', g: 'law', tone: tr.level === 'up' ? 'up' : tr.level === 'down' ? 'down' : '', text: first + why, v: {level: tr.level, recent3: tr.recent3, avgRecent: tr.avgRecent, avgBase: tr.avgBase, ratio: tr.avgBase > 0 ? tr.avgRecent / tr.avgBase : null, total: tr.total}, go: {mode: 'library', tab: 'bill'}});
   }
   const st = o.bills && o.bills.length ? policyBillStats(o.bills) : null;
@@ -1549,7 +1549,7 @@ const polStr = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 export const policyMnoticeParse = res => polSrcRows(res, r => { const id = String(r.id || ''), name = polStr(r.name, 200), due = polD8(r.due); return /^\d+$/.test(id) && name && due ? {id, name, date: due, due, from: polD8(r.from), sub: [r.org, r.kind].map(x => polStr(x, 40)).filter(Boolean).join(' · '), url: 'https://opinion.lawmaking.go.kr/gcom/ogLmPp/' + id} : null; });
 /** 지금 부천시의회 대수: 10대가 2026년 7월에 시작했고 4년마다 바뀐다. */
 export const policyCouncilTerm = today8 => { const d = polDate8(today8); return d ? 10 + Math.floor(((+d.slice(0, 4) - 2026) * 12 + +d.slice(4, 6) - 7) / 48) : 0; };
-export const policyCouncilParse = res => polSrcRows(res, r => (r.no && r.name ? Object.fromEntries(['th', 'no', 'kind', 'name', 'by', 'date', 'com', 'comR', 'plen', 'plenR'].map(k => [k, polStr(r[k], 160)])) : null));
+export const policyCouncilParse = res => polSrcRows(res, r => (r.no && r.name ? {id: polStr(r.th, 160) + '-' + polStr(r.no, 160), ...Object.fromEntries(['th', 'no', 'kind', 'name', 'by', 'date', 'com', 'comR', 'plen', 'plenR'].map(k => [k, polStr(r[k], 160)]))} : null));
 // 재단 운영 시설 이름(ours)에서 견줄 말: '부천시'를 뗀 이름 전체, 그리고 고유 이름 바로 뒤에 '청소년'이 붙은 것('예시내청소년센터' → '예시내청소년', '예시내동청소년'). 동네 이름과 '청소년'이 따로 든 의안은 재단 것이라고 하지 않는다.
 const polOursNeed = ours => (ours || []).flatMap(n => { const s = polFlat(n).replace(/^부천(시립|시)?/, ''), core = s.replace(/여성|아동|청소년|수련관|수련원|문화의집|센터|야영장|유스호스텔/g, ''); return [...(s.length > 4 ? [s] : []), ...(core.length > 1 ? [core + '청소년', core + '동청소년'] : [])]; });
 /** 제목에 주제 낱말이 든 의안과 재단 관련 의안(tag '재단': 재단 이름, 청소년센터, 받아 둔 재단 운영 시설 이름). 재단 것이 먼저, 그다음 최신순. */
