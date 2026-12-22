@@ -160,13 +160,16 @@ function readDay() {
     const m = (de + ' ' + lab).match(mail);
     if (m) { account = m[0].toLowerCase(); break; }
   }
-  return {texts, host: location.host, href: location.href, main: !!document.querySelector('[role="main"]'), account};
+  return {texts, host: location.host, href: location.href, title: document.title, main: !!document.querySelector('[role="main"]'), account};
 }
 
 // 구글 탭은 보이지 않을 때 "로드 완료" 신호가 늦거나 오지 않는다. 신호를 기다리지 않고 주소만 바꾼 뒤, 화면이 정말 그 날짜의 일 보기인지 직접 확인하며 읽는다.
 async function readOne(tabId, ymd, careful) {
   const want = new RegExp('/day/' + ymd.slice(0, 4) + '/' + +ymd.slice(4, 6) + '/' + +ymd.slice(6, 8) + '(?:[/?#]|$)');
   try { await chrome.tabs.update(tabId, {url: dayUrl(ymd)}); } catch (e) { return {error: 'timeout', why: 'nav:' + String(e && e.message || e).slice(0, 80)}; }
+  // 구글은 오늘을 열면 주소에서 날짜를 뗀다(/r/day). 그때는 화면 제목("Google Calendar - 2026년 12월 22일 (화요일), 오늘")의 날짜가 맞을 때만 받아들인다.
+  // 이 PC의 시계로 '오늘'을 판단하면 자정을 넘길 때 앞서 읽던 어제 화면을 오늘 것으로 잘못 받을 수 있다.
+  const titleIs = t => { const m = /(\d{4})년 (\d{1,2})월 (\d{1,2})일/.exec(t || ''); return !!m && m[1] + m[2].padStart(2, '0') + m[3].padStart(2, '0') === ymd; };
   const t0 = Date.now();
   let last = '', stable = 0, why = 'no-render';
   while (Date.now() - t0 < (careful ? 40000 : 30000)) {
@@ -177,7 +180,7 @@ async function readOne(tabId, ymd, careful) {
     if (r.host !== CAL_HOST) return {error: 'login'};
     let path = '';
     try { path = new URL(r.href).pathname; } catch (e) { /* ignore */ }
-    if (!want.test(path)) { why = 'old-page'; last = ''; stable = 0; continue; }
+    if (!want.test(path) && !(/\/r\/day\/?$/.test(path) && titleIs(r.title))) { why = 'old-page'; last = ''; stable = 0; continue; }
     why = r.texts.length ? 'unstable' : (r.main ? 'empty-day-wait' : 'no-main');
     const key = JSON.stringify(r.texts);
     stable = key === last ? stable + 1 : 0;

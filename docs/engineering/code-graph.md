@@ -8,18 +8,19 @@
 flowchart LR
   mcore_storage_js["core/storage<br/>391줄"]
   mcore_gw_dom_js["core/gw-dom<br/>14줄"]
-  mcore_shell_js["core/shell<br/>201줄"]
+  mcore_shell_js["core/shell<br/>260줄"]
   mcore_data_js["core/data<br/>213줄"]
-  mcore_timers_keys_js["core/timers-keys<br/>181줄"]
-  mcore_views_js["core/views<br/>312줄"]
+  mcore_timers_keys_js["core/timers-keys<br/>182줄"]
+  mcore_views_js["core/views<br/>314줄"]
   mhome_today_js["home/today<br/>189줄"]
   mcore_charts_js["core/charts<br/>144줄"]
   mwork_approval_mail_js["work/approval-mail<br/>370줄"]
   mwork_search_board_js["work/search-board<br/>144줄"]
-  mtodo_board_js["todo/board<br/>125줄"]
-  mschedule_calendar_js["schedule/calendar<br/>164줄"]
-  mbudget_budget_js["budget/budget<br/>226줄"]
-  mattendance_attendance_js["attendance/attendance<br/>211줄"]
+  mtodo_board_js["todo/board<br/>165줄"]
+  mschedule_calendar_js["schedule/calendar<br/>175줄"]
+  mschedule_calendar_month_js["schedule/calendar-month<br/>123줄"]
+  mbudget_budget_js["budget/budget<br/>247줄"]
+  mattendance_attendance_js["attendance/attendance<br/>222줄"]
   msettings_report_settings_js["settings/report-settings<br/>486줄"]
   mwork_detail_pane_js["work/detail-pane<br/>538줄"]
   mwork_mail_pane_js["work/mail-pane<br/>122줄"]
@@ -28,7 +29,7 @@ flowchart LR
   mcore_overlays_js["core/overlays<br/>473줄"]
   mcore_events_js["core/events<br/>185줄"]
   mwork_receipt_js["work/receipt<br/>133줄"]
-  mcore_lifecycle_js["core/lifecycle<br/>84줄"]
+  mcore_lifecycle_js["core/lifecycle<br/>98줄"]
   mchat_command_console_js["chat/command-console<br/>435줄"]
   mdrafting_draft_engine_js["drafting/draft-engine<br/>582줄"]
   mdrafting_temp_save_js["drafting/temp-save<br/>27줄"]
@@ -43,8 +44,8 @@ flowchart LR
   mhome_home_resource_js["home/home-resource<br/>21줄"]
   mcore_changelog_js["core/changelog<br/>17줄"]
   mattendance_request_swap_js["attendance/request-swap<br/>63줄"]
-  mattendance_request_js["attendance/request<br/>600줄"]
-  mattendance_request_ui_js["attendance/request-ui<br/>386줄"]
+  mattendance_request_js["attendance/request<br/>596줄"]
+  mattendance_request_ui_js["attendance/request-ui<br/>393줄"]
   mschedule_gcal_js["schedule/gcal<br/>215줄"]
   mhome_home_view_js["home/home-view<br/>644줄"]
   mchat_ui_js["chat/ui<br/>376줄"]
@@ -71,53 +72,55 @@ flowchart LR
   mchat_find_js["chat/find<br/>86줄"]
   mchat_habits_js["chat/habits<br/>95줄"]
   mchat_open_js["chat/open<br/>53줄"]
-  mtodo_todo_js["todo/todo<br/>383줄"]
+  mtodo_todo_js["todo/todo<br/>409줄"]
   mtodo_editor_js["todo/editor<br/>356줄"]
-  mtodo_todo_handlers_js["todo/todo-handlers<br/>212줄"]
-  mbudget_plan_js["budget/plan<br/>259줄"]
+  mtodo_todo_handlers_js["todo/todo-handlers<br/>220줄"]
+  mbudget_plan_js["budget/plan<br/>261줄"]
   mchat_tools_todo_js["chat/tools-todo<br/>32줄"]
-  mbudget_budget_home_js["budget/budget-home<br/>230줄"]
+  mbudget_budget_home_js["budget/budget-home<br/>237줄"]
   mchat_tools_free_time_js["chat/tools-free-time<br/>55줄"]
   mchat_tools_external_js["chat/tools-external<br/>41줄"]
-  mtodo_todo_views_js["todo/todo-views<br/>297줄"]
-  mtodo_kinds_js["todo/kinds<br/>157줄"]
+  mtodo_todo_views_js["todo/todo-views<br/>298줄"]
+  mtodo_kinds_js["todo/kinds<br/>158줄"]
   mtodo_report_sync_js["todo/report-sync<br/>106줄"]
-  mtodo_actions_js["todo/actions<br/>70줄"]
-  mbudget_card_js["budget/card<br/>212줄"]
+  mtodo_actions_js["todo/actions<br/>71줄"]
+  mbudget_card_js["budget/card<br/>240줄"]
   mcore_date_picker_js["core/date-picker<br/>135줄"]
   mbudget_etax_js["budget/etax<br/>141줄"]
   mbudget_expense_audit_js["budget/expense-audit<br/>71줄"]
   mhome_home_cards_js["home/home-cards<br/>55줄"]
   mhome_home_rail_js["home/home-rail<br/>49줄"]
-  mattendance_work_hours_js["attendance/work-hours<br/>167줄"]
+  mattendance_work_hours_js["attendance/work-hours<br/>170줄"]
   mwork_actions_js["work/actions<br/>117줄"]
   mhome_actions_js["home/actions<br/>21줄"]
   mchat_actions_js["chat/actions<br/>28줄"]
   msettings_actions_js["settings/actions<br/>81줄"]
   mdrafting_actions_js["drafting/actions<br/>31줄"]
-  mschedule_actions_js["schedule/actions<br/>35줄"]
-  mbudget_actions_js["budget/actions<br/>59줄"]
+  mschedule_actions_js["schedule/actions<br/>41줄"]
+  mbudget_actions_js["budget/actions<br/>60줄"]
   msafety_actions_js["safety/actions<br/>34줄"]
-  mattendance_actions_js["attendance/actions<br/>33줄"]
-  mpolicy_policy_js["policy/policy<br/>583줄"]
-  mpolicy_demo_js["policy/demo<br/>63줄"]
+  mattendance_actions_js["attendance/actions<br/>34줄"]
+  mpolicy_policy_js["policy/policy<br/>600줄"]
+  mpolicy_demo_js["policy/demo<br/>67줄"]
   mpolicy_youth_js["policy/youth<br/>171줄"]
   mpolicy_kyci_js["policy/kyci<br/>72줄"]
   mpolicy_facility_js["policy/facility<br/>45줄"]
   mpolicy_field_js["policy/field<br/>64줄"]
   mpolicy_public_management_js["policy/public-management<br/>100줄"]
-  mpolicy_modes_js["policy/modes<br/>245줄"]
-  mpolicy_board_js["policy/board<br/>47줄"]
-  mpolicy_dash_js["policy/dash<br/>129줄"]
+  mpolicy_modes_js["policy/modes<br/>252줄"]
+  mpolicy_board_js["policy/board<br/>48줄"]
+  mpolicy_dash_js["policy/dash<br/>137줄"]
+  mpolicy_insight_js["policy/insight<br/>81줄"]
   mpolicy_pop_js["policy/pop<br/>185줄"]
   mpolicy_sync_js["policy/sync<br/>115줄"]
   mpolicy_connect_js["policy/connect<br/>100줄"]
   mpolicy_actions_js["policy/actions<br/>51줄"]
-  mpolicy_policy_home_js["policy/policy-home<br/>95줄"]
+  mpolicy_policy_home_js["policy/policy-home<br/>97줄"]
   moutlook_outlook_js["outlook/outlook<br/>279줄"]
   mcore_storage_js -->|4| mtodo_hide_snooze_undo_js
   mcore_storage_js -->|3| mcore_data_js
   mcore_shell_js -->|3| mcore_storage_js
+  mcore_shell_js -->|2| mcore_lifecycle_js
   mcore_data_js -->|11| mcore_storage_js
   mcore_data_js -->|5| mcore_views_js
   mcore_data_js -->|2| mcore_shell_js
@@ -142,7 +145,7 @@ flowchart LR
   mcore_views_js -->|8| mcore_shell_js
   mcore_views_js -->|7| msettings_report_settings_js
   mcore_views_js -->|3| mcore_lifecycle_js
-  mcore_views_js -->|2| mtodo_todo_js
+  mcore_views_js -->|4| mtodo_todo_js
   mcore_views_js -->|2| mtodo_editor_js
   mcore_views_js -->|4| mwork_detail_pane_js
   mcore_views_js -->|2| mwork_search_board_js
@@ -172,23 +175,27 @@ flowchart LR
   mwork_search_board_js -->|3| mtodo_todo_js
   mwork_search_board_js -->|3| mcore_views_js
   mwork_search_board_js -->|2| mcore_lifecycle_js
-  mtodo_board_js -->|7| mcore_storage_js
+  mtodo_board_js -->|8| mcore_storage_js
   mtodo_board_js -->|3| mcore_shell_js
   mtodo_board_js -->|4| mcore_views_js
   mtodo_board_js -->|5| mtodo_hide_snooze_undo_js
-  mtodo_board_js -->|3| mtodo_todo_js
+  mtodo_board_js -->|5| mtodo_todo_js
   mtodo_board_js -->|2| mcore_events_js
   mschedule_calendar_js -->|9| mcore_storage_js
   mschedule_calendar_js -->|2| mcore_shell_js
+  mschedule_calendar_js -->|8| mschedule_calendar_month_js
   mschedule_calendar_js -->|5| mcore_views_js
-  mbudget_budget_js -->|2| mcore_shell_js
+  mschedule_calendar_month_js -->|6| mcore_storage_js
+  mschedule_calendar_month_js -->|2| mcore_shell_js
+  mschedule_calendar_month_js -->|8| mschedule_gsync_js
   mbudget_budget_js -->|7| mcore_storage_js
+  mbudget_budget_js -->|3| mcore_shell_js
+  mbudget_budget_js -->|3| mcore_views_js
   mbudget_budget_js -->|7| mbudget_budget_home_js
-  mbudget_budget_js -->|2| mcore_views_js
   mattendance_attendance_js -->|3| mcore_shell_js
   mattendance_attendance_js -->|10| mcore_storage_js
   mattendance_attendance_js -->|2| mhome_home_view_js
-  mattendance_attendance_js -->|2| mschedule_calendar_js
+  mattendance_attendance_js -->|3| mschedule_calendar_js
   mattendance_attendance_js -->|4| mattendance_work_hours_js
   mattendance_attendance_js -->|2| mcore_views_js
   msettings_report_settings_js -->|3| mcore_overlays_js
@@ -265,8 +272,8 @@ flowchart LR
   mwork_receipt_js -->|2| mcore_shell_js
   mwork_receipt_js -->|2| mdrafting_draft_engine_js
   mcore_lifecycle_js -->|2| mcore_data_js
-  mcore_lifecycle_js -->|10| mcore_shell_js
-  mcore_lifecycle_js -->|9| mcore_views_js
+  mcore_lifecycle_js -->|12| mcore_shell_js
+  mcore_lifecycle_js -->|10| mcore_views_js
   mcore_lifecycle_js -->|3| mcore_storage_js
   mcore_lifecycle_js -->|2| mwork_detail_pane_js
   mcore_lifecycle_js -->|7| msafety_governance_js
@@ -381,7 +388,7 @@ flowchart LR
   mchat_team_js -->|3| mchat_ui_js
   mchat_tools_read_js -->|8| mcore_storage_js
   mchat_tools_read_js -->|7| mcore_views_js
-  mchat_tools_read_js -->|3| mschedule_calendar_js
+  mchat_tools_read_js -->|4| mschedule_calendar_js
   mchat_tools_read_js -->|2| mcore_data_js
   mchat_tools_read_js -->|3| mchat_engine_js
   mchat_tools_read_js -->|2| msafety_governance_js
@@ -410,6 +417,7 @@ flowchart LR
   mchat_tools_more_js -->|6| mchat_tools_read_js
   mchat_tools_more_js -->|2| mchat_engine_js
   mchat_tools_more_js -->|2| mattendance_attendance_js
+  mchat_tools_more_js -->|2| mschedule_calendar_js
   mchat_tools_more_js -->|3| mwork_detail_pane_js
   mchat_tools_more_js -->|4| mcore_views_js
   mchat_tools_more_js -->|2| mcore_data_js
@@ -482,13 +490,15 @@ flowchart LR
   mchat_open_js -->|3| mchat_understand_js
   mchat_open_js -->|2| mchat_tools_read_js
   mtodo_todo_js -->|8| mcore_storage_js
+  mtodo_todo_js -->|3| mtodo_board_js
   mtodo_todo_js -->|3| mcore_shell_js
+  mtodo_todo_js -->|2| mcore_date_picker_js
   mtodo_todo_js -->|3| mcore_views_js
   mtodo_todo_js -->|2| mhome_today_js
   mtodo_todo_js -->|2| mcore_data_js
   mtodo_todo_js -->|3| mtodo_editor_js
   mtodo_todo_js -->|5| mtodo_kinds_js
-  mtodo_todo_js -->|3| mtodo_todo_views_js
+  mtodo_todo_js -->|2| mtodo_todo_views_js
   mtodo_editor_js -->|6| mcore_storage_js
   mtodo_editor_js -->|2| mbudget_plan_js
   mtodo_editor_js -->|3| mcore_shell_js
@@ -518,7 +528,7 @@ flowchart LR
   mbudget_budget_home_js -->|3| mcore_shell_js
   mbudget_budget_home_js -->|2| mcore_views_js
   mbudget_budget_home_js -->|2| mtodo_todo_js
-  mbudget_budget_home_js -->|3| mbudget_budget_js
+  mbudget_budget_home_js -->|8| mbudget_budget_js
   mbudget_budget_home_js -->|2| mcore_overlays_js
   mchat_tools_free_time_js -->|3| mcore_storage_js
   mchat_tools_free_time_js -->|5| mchat_tools_read_js
@@ -546,11 +556,12 @@ flowchart LR
   mtodo_actions_js -->|15| mtodo_hide_snooze_undo_js
   mtodo_actions_js -->|2| mcore_overlays_js
   mtodo_actions_js -->|4| mcore_storage_js
-  mtodo_actions_js -->|8| mtodo_todo_js
+  mtodo_actions_js -->|9| mtodo_todo_js
   mtodo_actions_js -->|2| mtodo_editor_js
+  mtodo_actions_js -->|2| mcore_shell_js
   mtodo_actions_js -->|4| mwork_detail_pane_js
   mtodo_actions_js -->|4| mcore_views_js
-  mtodo_actions_js -->|2| mtodo_board_js
+  mtodo_actions_js -->|3| mtodo_board_js
   mbudget_card_js -->|6| mcore_storage_js
   mbudget_card_js -->|2| mcore_views_js
   mbudget_card_js -->|2| mcore_data_js
@@ -574,7 +585,7 @@ flowchart LR
   mhome_home_rail_js -->|2| mcore_shell_js
   mattendance_work_hours_js -->|9| mcore_storage_js
   mattendance_work_hours_js -->|2| mcore_views_js
-  mattendance_work_hours_js -->|2| mschedule_calendar_js
+  mattendance_work_hours_js -->|3| mschedule_calendar_js
   mattendance_work_hours_js -->|4| mcore_shell_js
   mwork_actions_js -->|15| mwork_detail_pane_js
   mwork_actions_js -->|4| mcore_storage_js
@@ -612,14 +623,15 @@ flowchart LR
   mschedule_actions_js -->|9| mschedule_gcal_js
   mschedule_actions_js -->|3| mcore_storage_js
   mschedule_actions_js -->|9| mschedule_resource_js
-  mschedule_actions_js -->|2| mschedule_calendar_js
+  mschedule_actions_js -->|3| mschedule_calendar_js
   mschedule_actions_js -->|2| mwork_detail_pane_js
+  mschedule_actions_js -->|5| mschedule_calendar_month_js
   mbudget_actions_js -->|9| mbudget_expense_js
   mbudget_actions_js -->|2| mbudget_expense_entry_js
   mbudget_actions_js -->|9| mcore_storage_js
   mbudget_actions_js -->|2| mwork_detail_pane_js
   mbudget_actions_js -->|2| mcore_views_js
-  mbudget_actions_js -->|7| mbudget_budget_js
+  mbudget_actions_js -->|8| mbudget_budget_js
   mbudget_actions_js -->|2| mcore_shell_js
   mbudget_actions_js -->|2| mcore_overlays_js
   mbudget_actions_js -->|6| mbudget_expense_audit_js
@@ -639,6 +651,7 @@ flowchart LR
   mpolicy_policy_js -->|5| mpolicy_youth_js
   mpolicy_policy_js -->|3| mpolicy_field_js
   mpolicy_policy_js -->|2| mpolicy_pop_js
+  mpolicy_policy_js -->|2| mpolicy_board_js
   mpolicy_demo_js -->|7| mpolicy_policy_js
   mpolicy_youth_js -->|15| mpolicy_policy_js
   mpolicy_youth_js -->|2| mcore_storage_js
@@ -661,6 +674,8 @@ flowchart LR
   mpolicy_modes_js -->|4| mcore_views_js
   mpolicy_modes_js -->|2| mpolicy_youth_js
   mpolicy_modes_js -->|2| mpolicy_board_js
+  mpolicy_modes_js -->|2| mpolicy_dash_js
+  mpolicy_modes_js -->|2| mpolicy_insight_js
   mpolicy_board_js -->|7| mpolicy_policy_js
   mpolicy_board_js -->|3| mcore_shell_js
   mpolicy_board_js -->|2| mpolicy_modes_js
@@ -668,8 +683,14 @@ flowchart LR
   mpolicy_dash_js -->|2| mcore_shell_js
   mpolicy_dash_js -->|2| mcore_storage_js
   mpolicy_dash_js -->|8| mpolicy_policy_js
-  mpolicy_dash_js -->|4| mpolicy_modes_js
-  mpolicy_dash_js -->|2| mpolicy_board_js
+  mpolicy_dash_js -->|5| mpolicy_modes_js
+  mpolicy_dash_js -->|3| mpolicy_board_js
+  mpolicy_insight_js -->|7| mpolicy_policy_js
+  mpolicy_insight_js -->|7| mpolicy_modes_js
+  mpolicy_insight_js -->|2| mcore_shell_js
+  mpolicy_insight_js -->|3| mcore_storage_js
+  mpolicy_insight_js -->|2| mpolicy_board_js
+  mpolicy_insight_js -->|2| mpolicy_dash_js
   mpolicy_pop_js -->|16| mpolicy_policy_js
   mpolicy_pop_js -->|4| mcore_storage_js
   mpolicy_pop_js -->|2| mcore_shell_js
@@ -809,18 +830,19 @@ flowchart LR
 |---|---|---|
 | core/storage.js | 391 | 59 |
 | core/gw-dom.js | 14 | 1 |
-| core/shell.js | 201 | 28 |
+| core/shell.js | 260 | 33 |
 | core/data.js | 213 | 29 |
-| core/timers-keys.js | 181 | 11 |
-| core/views.js | 312 | 41 |
+| core/timers-keys.js | 182 | 11 |
+| core/views.js | 314 | 41 |
 | home/today.js | 189 | 19 |
 | core/charts.js | 144 | 12 |
 | work/approval-mail.js | 370 | 55 |
 | work/search-board.js | 144 | 18 |
-| todo/board.js | 125 | 17 |
-| schedule/calendar.js | 164 | 23 |
-| budget/budget.js | 226 | 11 |
-| attendance/attendance.js | 211 | 11 |
+| todo/board.js | 165 | 26 |
+| schedule/calendar.js | 175 | 26 |
+| schedule/calendar-month.js | 123 | 17 |
+| budget/budget.js | 247 | 18 |
+| attendance/attendance.js | 222 | 12 |
 | settings/report-settings.js | 486 | 50 |
 | work/detail-pane.js | 538 | 42 |
 | work/mail-pane.js | 122 | 5 |
@@ -829,7 +851,7 @@ flowchart LR
 | core/overlays.js | 473 | 34 |
 | core/events.js | 185 | 8 |
 | work/receipt.js | 133 | 4 |
-| core/lifecycle.js | 84 | 15 |
+| core/lifecycle.js | 98 | 17 |
 | chat/command-console.js | 435 | 21 |
 | drafting/draft-engine.js | 582 | 44 |
 | drafting/temp-save.js | 27 | 2 |
@@ -844,8 +866,8 @@ flowchart LR
 | home/home-resource.js | 21 | 1 |
 | core/changelog.js | 17 | 1 |
 | attendance/request-swap.js | 63 | 4 |
-| attendance/request.js | 600 | 16 |
-| attendance/request-ui.js | 386 | 27 |
+| attendance/request.js | 596 | 16 |
+| attendance/request-ui.js | 393 | 27 |
 | schedule/gcal.js | 215 | 35 |
 | home/home-view.js | 644 | 46 |
 | chat/ui.js | 376 | 28 |
@@ -872,47 +894,48 @@ flowchart LR
 | chat/find.js | 86 | 5 |
 | chat/habits.js | 95 | 0 |
 | chat/open.js | 53 | 0 |
-| todo/todo.js | 383 | 46 |
+| todo/todo.js | 409 | 50 |
 | todo/editor.js | 356 | 39 |
-| todo/todo-handlers.js | 212 | 10 |
-| budget/plan.js | 259 | 26 |
+| todo/todo-handlers.js | 220 | 11 |
+| budget/plan.js | 261 | 27 |
 | chat/tools-todo.js | 32 | 0 |
-| budget/budget-home.js | 230 | 18 |
+| budget/budget-home.js | 237 | 18 |
 | chat/tools-free-time.js | 55 | 0 |
 | chat/tools-external.js | 41 | 2 |
-| todo/todo-views.js | 297 | 29 |
-| todo/kinds.js | 157 | 19 |
+| todo/todo-views.js | 298 | 29 |
+| todo/kinds.js | 158 | 19 |
 | todo/report-sync.js | 106 | 12 |
-| todo/actions.js | 70 | 3 |
-| budget/card.js | 212 | 15 |
+| todo/actions.js | 71 | 3 |
+| budget/card.js | 240 | 20 |
 | core/date-picker.js | 135 | 13 |
 | budget/etax.js | 141 | 8 |
 | budget/expense-audit.js | 71 | 14 |
 | home/home-cards.js | 55 | 4 |
 | home/home-rail.js | 49 | 2 |
-| attendance/work-hours.js | 167 | 20 |
+| attendance/work-hours.js | 170 | 21 |
 | work/actions.js | 117 | 0 |
 | home/actions.js | 21 | 0 |
 | chat/actions.js | 28 | 0 |
 | settings/actions.js | 81 | 0 |
 | drafting/actions.js | 31 | 0 |
-| schedule/actions.js | 35 | 0 |
-| budget/actions.js | 59 | 0 |
+| schedule/actions.js | 41 | 0 |
+| budget/actions.js | 60 | 0 |
 | safety/actions.js | 34 | 0 |
-| attendance/actions.js | 33 | 0 |
-| policy/policy.js | 583 | 94 |
-| policy/demo.js | 63 | 2 |
+| attendance/actions.js | 34 | 0 |
+| policy/policy.js | 600 | 99 |
+| policy/demo.js | 67 | 2 |
 | policy/youth.js | 171 | 17 |
 | policy/kyci.js | 72 | 10 |
 | policy/facility.js | 45 | 9 |
 | policy/field.js | 64 | 7 |
 | policy/public-management.js | 100 | 12 |
-| policy/modes.js | 245 | 36 |
-| policy/board.js | 47 | 7 |
-| policy/dash.js | 129 | 23 |
+| policy/modes.js | 252 | 37 |
+| policy/board.js | 48 | 7 |
+| policy/dash.js | 137 | 26 |
+| policy/insight.js | 81 | 16 |
 | policy/pop.js | 185 | 25 |
 | policy/sync.js | 115 | 13 |
 | policy/connect.js | 100 | 12 |
 | policy/actions.js | 51 | 3 |
-| policy/policy-home.js | 95 | 7 |
+| policy/policy-home.js | 97 | 7 |
 | outlook/outlook.js | 279 | 35 |
