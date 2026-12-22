@@ -158,6 +158,12 @@ test('gsyncCalendarId: a calendar the user picked wins, and loosely written name
   for (const atNm of ['관내출장', '관외출장', '사외교육', '연장근무', '휴일근무', '조기근무', '근무일대체(보상)', '연차', '오전반차', '오후반차(보상)', '병가(업무외)', '병가(업무상)', '공가', '대체휴가', '보상휴가', '특별휴가', '외출', '조퇴']) {
     const kind = gsyncKind(atNm); assert.ok(kind, atNm); assert.equal(gsyncKindOfTitle(gsyncTitle({atNm, appTm: 480}, kind)), kind, atNm);
   }
+  assert.equal(gsyncKindOfTitle('근무일대체(8)'), 'ot'); assert.equal(gsyncKindOfTitle('휴일대체'), 'ot'); assert.equal(gsyncKindOfTitle('어린이날 대체공휴일'), '');
+  {
+    const it = title => ({startYmd: '20261110', endYmd: '20261110', layer: '5 BWYF 근태', kind: 'leave', allDay: true, time: '', source: 'attend', title});
+    const ex = {dates: ['20261110'], records: [{date: '20261110', cal: '5 BWYF 근태', title: '연차', from: '', to: ''}]};
+    assert.equal(gsyncMatch(it('기본연차'), ex).level, 'exact'); assert.equal(gsyncMatch(it('병가(업무외)'), ex).level, 'similar', '연차로 올려 둔 날의 병가는 등록됨으로 보지 않는다');
+  }
   // 공휴일 일정에는 '위치'가 없다. 그 하루 전체를 버리지 않는다
   {
     const holiday = '크리스마스 이브 종일, 크리스마스 이브, 캘린더: 공휴일, 2026년 12월 24일', trip = '09:00~18:00, 관내출장(8), 캘린더: 5 BWYF 근태, 위치 없음, 2026년 12월 24일 관내출장(8) 09:00~18:00';

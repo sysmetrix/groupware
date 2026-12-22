@@ -120,8 +120,8 @@ export function gsyncUrl(ev, calId = '') {
 export function gsyncKindOfTitle(title) {
   const t = String(title || '');
   if (/출장|교육/.test(t)) return 'trip';
-  if (/시간외|휴일근무|연장근무|조기근무/.test(t)) return 'ot';
-  if (/휴가|연차|반차|병가|공가|대체|보상|외출|조퇴/.test(t)) return 'leave'; // gsyncKind 와 같은 낱말이어야 올린 일정을 다시 알아본다
+  if (/시간외|휴일근무|연장근무|조기근무|근무일대체|휴일대체/.test(t)) return 'ot';
+  if (/휴가|연차|반차|병가|공가|대체휴|보상|외출|조퇴/.test(t)) return 'leave'; // gsyncKind 가 아는 항목은 여기서도 알아야 올린 일정을 다시 찾는다(대체공휴일은 휴가가 아니다)
   return '';
 }
 /** 일 보기 일정 한 건의 문장 → {date, cal, title, from, to}. 일정이 아닌 문장(할 일 등)은 null. */
@@ -130,7 +130,7 @@ export function gsyncParseDayText(text, ymd) {
   if (!t || /^할 일|, 완료됨,|, 완료되지 않음,/.test(t) || /^cake /.test(t)) return null;
   t = t.replace(/^\d{4}년 \d{1,2}월 \d{1,2}일 \d{2}:\d{2}~\d{4}년 \d{1,2}월 \d{1,2}일 \d{2}:\d{2}, /, '');
   const m = t.match(/^(?:(\d{2}:\d{2})(?:~(\d{2}:\d{2}))?, )?(.+?), (?:캘린더: )?([^,]+), 위치(?: 없음|:)/)
-    || t.match(/^(?:(\d{2}:\d{2})(?:~(\d{2}:\d{2}))?, )?(.+?), 캘린더: ([^,]+), \d{4}년 /); // 공휴일 캘린더의 일정에는 '위치' 가 없다
+    || t.match(/^(?:(\d{2}:\d{2})(?:~(\d{2}:\d{2}))?, )?(.+), 캘린더: ([^,]+), \d{4}년 \d{1,2}월 \d{1,2}일/); // 공휴일 캘린더의 일정에는 '위치' 가 없다
   if (!m) return null;
   let title = m[3].trim();
   const dup = title.match(/^(.+?) 종일, (.+)$/); // 종일 일정은 "제목 종일, 제목" 꼴로 읽힌다
@@ -191,8 +191,9 @@ export function gsyncMatch(item, existing) {
     const e = recs.find(r => inLayer(r) && has(r)); if (e) return {level: 'exact', title: e.title, cal: e.cal};
     const s = recs.find(has); return s ? {level: 'similar', title: s.title, cal: s.cal} : {level: 'none'};
   }
-  const ex = days.every(d => recs.some(r => r.date === d && inLayer(r) && gsyncKindOfTitle(r.title) === item.kind && timeExact(r)))
-    ? recs.find(r => inLayer(r) && gsyncKindOfTitle(r.title) === item.kind && timeExact(r))
+  const sick = s => /병가/.test(s || ''), sameKind = r => gsyncKindOfTitle(r.title) === item.kind && (!item.title || sick(r.title) === sick(item.title)); // 병가와 연차는 같은 날이어도 서로 다른 신청이다
+  const ex = days.every(d => recs.some(r => r.date === d && inLayer(r) && sameKind(r) && timeExact(r)))
+    ? recs.find(r => inLayer(r) && sameKind(r) && timeExact(r))
     : null;
   if (ex) return {level: 'exact', title: ex.title, cal: ex.cal};
   const sim = recs.find(r => gsyncKindOfTitle(r.title) === item.kind && timeOverlap(r));

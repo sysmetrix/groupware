@@ -15,7 +15,9 @@ function fakePort(origin, name = 'gcal-read') {
     postMessage: m => sent.push(m), disconnect() { onDis.fire(); }, _msg: m => onMsg.fire(m), _dis: () => onDis.fire()};
 }
 
-async function loadBackground(dayTexts, landed = u => u) {
+async function loadBackground(dayTexts, {landed = u => u, title = '', speed = 1} = {}) {
+  // speed: 시간 제한까지 기다리는 시험을 빨리 끝내기 위해 확장 안의 시계와 대기를 함께 빠르게 돌린다.
+  const t0 = Date.now(), Clock = speed === 1 ? Date : class extends Date { static now() { return t0 + (Date.now() - t0) * speed; } };
   const onConnect = listeners(), onUpdated = listeners(), created = [], removed = [], visited = [];
   let tabSeq = 0;
   const chrome = {
@@ -32,10 +34,10 @@ async function loadBackground(dayTexts, landed = u => u) {
       const ymd = m ? m[1] + String(m[2]).padStart(2, '0') + String(m[3]).padStart(2, '0') : '';
       const spec = dayTexts[ymd];
       if (spec === 'login') return [{result: {texts: [], host: 'accounts.google.com', main: true}}];
-      return [{result: {texts: spec || [], host: 'calendar.google.com', href: landed(t.url), main: true}}];
+      return [{result: {texts: spec || [], host: 'calendar.google.com', href: landed(t.url), title, main: true}}];
     }},
   };
-  const ctx = vm.createContext({chrome, setTimeout, clearTimeout, Date, JSON, Promise, Array, Set, Object, Error, URL, RegExp, String});
+  const ctx = vm.createContext({chrome, setTimeout: (f, ms) => setTimeout(f, ms / speed), clearTimeout, Date: Clock, JSON, Promise, Array, Set, Object, Error, URL, RegExp, String});
   vm.runInContext(await read('background.js'), ctx, {filename: 'background.js'});
   return {connect: p => onConnect.fire(p), created, removed, visited};
 }
@@ -58,14 +60,17 @@ test('background: reads the requested day views in hidden tabs and closes them',
   assert.ok(port.sent.some(m => m.type === 'progress' && m.total === 2));
 });
 
-test('background: 구글이 날짜를 뗀 오늘 주소는 받아들이고, 다른 날에는 받아들이지 않는다', async () => {
-  const src = await read('background.js'), d = new Date(), ymd = String(d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate());
-  const ev = '09:00~18:00, 관내출장(8), 캘린더: 5 BWYF 근태, 위치 없음, 오늘';
-  const bg = await loadBackground({[ymd]: [ev]}, () => 'https://calendar.google.com/calendar/u/0/r/day?pli=1');
-  const port = fakePort('https://gw.bwyf.or.kr'); bg.connect(port); port._msg({dates: [ymd]});
-  await until(() => port.sent.some(m => m.type === 'result'));
-  assert.deepEqual(port.sent.at(-1).days[ymd], [ev]);
-  assert.match(src, /!want\.test\(path\) && !\(isToday && /, '다른 날은 날짜가 든 주소만 믿는다');
+test('background: 구글이 날짜를 뗀 오늘 주소는 화면 제목의 날짜가 맞을 때만 받아들인다', async () => {
+  const ev = '09:00~18:00, 관내출장(8), 캘린더: 5 BWYF 근태, 위치 없음, 2026년 12월 22일 관내출장(8) 09:00~18:00';
+  const run = async (ymd, title) => {
+    const bg = await loadBackground({[ymd]: [ev]}, {landed: () => 'https://calendar.google.com/calendar/u/0/r/day?pli=1', title, speed: 40});
+    const port = fakePort('https://gw.bwyf.or.kr'); bg.connect(port); port._msg({dates: [ymd]});
+    await until(() => port.sent.some(m => m.type === 'result'));
+    return port.sent.at(-1).days[ymd];
+  };
+  assert.deepEqual(await run('20261222', 'Google Calendar - 2026년 12월 22일 (화요일), 오늘'), [ev]);
+  assert.equal(await run('20261223', 'Google Calendar - 2026년 12월 22일 (화요일), 오늘'), null, '자정을 넘겨도 어제 화면을 오늘 것으로 받지 않는다');
+  assert.equal(await run('20261222', 'Google Calendar'), null, '날짜를 확인할 수 없으면 확인하지 못한 날로 둔다');
 });
 
 test('background: rejects other origins, bad dates, too many dates; reports login', async () => {
