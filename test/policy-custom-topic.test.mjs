@@ -60,3 +60,13 @@ test('받기: 가장 긴 낱말로 묻고 모두 든 것만 저장하며 건수�
   await api.policyLoad(false);
   assert.equal(asked[0], '디지털 성범죄'); assert.equal(p.cache['bill:' + L].total, 5); // 키가 없으면 사이트가 알려 준 건수를 그대로 둔다
 });
+
+test('공모사업: 주제 낱말이 든 것이 없으면 그렇다고 먼저 말한다', async () => {
+  const code = await readFile(new URL('../src/live/wc/policy/policy.js', import.meta.url), 'utf8'), esc = s => String(s ?? '').replace(/</g, '&lt;');
+  const p = {topic: 'youth', role: 'plan', region: 'bucheon', cache: {}, err: {}, tried: new Set(), busy: 0, custom: null, q: '', more: 20};
+  const env = {R, S: {policy: p, view: ''}, HOME_ACTS: {}, store: {get: () => null, set: () => true}, today: () => '2026-12-22', root: {}, $: () => null, window: {}, esc, ic: () => '', renderMain: () => {}, polFilterRows: r => r, polFiltered: () => false, polNoMatch: () => '', polNewBadge: () => '', polPin: () => ''};
+  const api = new Function('env', `with (env) { ${code}\n return {polFeedList}; }`)(env), draw = names => { p.cache.grantall = {at: Date.now(), rows: names.map((name, i) => ({id: 'g' + i, name, org: '예시원', from: '20261201', due: '20261230', url: ''}))}; return api.polFeedList('grant', R.policyTopic('youth')); };
+  const none = draw(['예시 유통 공모']), some = draw(['예시 유통 공모', '청소년 예시 공모']);
+  assert.match(none, /이름에 '청소년'이\(가\) 든 공모는 지금 없습니다\.<\/b> 접수 중인 다른 공모를 보여 드립니다/); assert.match(none, /예시 유통 공모/);
+  assert.doesNotMatch(some, /지금 없습니다/);
+});

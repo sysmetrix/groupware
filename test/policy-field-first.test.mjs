@@ -329,7 +329,7 @@ test('첫 화면: 재단 관련 의안이 새 자료 맨 앞에 표시와 함께
   assert.match(h, /D-1<\/b> 부처 입법예고<\/span><span class="pol-t">예시 &lt;i&gt;시행령/);
   assert.match(h, /부천시의회<\/span><span class="pol-t"><span class="bdg check">재단<\/span> 예시시 여성청소년재단 출연안[\s\S]*예시 조례안/);
   assert.match(h, /data-k="부천시의회" data-s="부천시의회"/); assert.match(h, /data-k="부처 입법예고" data-s="국민참여입법센터"/);
-  assert.match(h, /data-v="library\|council\|">부천시의회\(재단 관련 1건 포함\) <b>2<\/b>/); assert.match(h, /data-v="library\|grant\|">공모사업 <b>1<\/b>/);
+  assert.match(h, /data-v="library\|council\|">부천시의회\(재단 관련 1건 포함\) <b>2<\/b>/); assert.match(h, /data-v="library\|grant\|">공모사업\(주제 관련 없음\) <b>1<\/b>/);
   assert.doesNotMatch(h, /무관 공모/); assert.doesNotMatch(h, BROKEN);
   assert.match(api.polDashMode(ctx({feeds: {council: []}})), />부천시의회 <b>0<\/b>/, '제목으로 못 찾은 것을 없다고 단정하지 않는다');
   assert.match(api.polDashMode(ctx()), />부천시의회<\/button><button[^>]*>공모사업<\/button>/, '못 받았으면 건수를 적지 않는다');
