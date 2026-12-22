@@ -97,7 +97,8 @@ const BROKEN = /undefined|NaN|\[object|null/;
 test('주제 줄: 기본은 한 줄로 접히고, 단추로 펼치며, 고르거나 찾으면 접힌다', async () => {
   const {p, env, acts, api, ctx} = await screen(), draw = () => api.polPickHtml(p, ctx().topic);
   assert.match(draw(), /class="pol-pick fold"/);
-  assert.match(draw(), /<b>청소년<\/b><button type="button" class="btn sm" id="polPickBtn" data-act="polPickToggle" aria-expanded="false" aria-controls="polPickBody">주제 바꾸기<\/button>/);
+  assert.equal(draw().split('id="polPickBtn"')[0].match(/data-act="polTopic"/g).length, 7);
+  assert.match(draw(), /aria-expanded="false" aria-controls="polPickBody">분야·직접 입력/);
   assert.match(draw(), /id="polPickBody" class="pol-pick-b" hidden>/);
   acts.polPickToggle();
   assert.equal(p.pickOpen, true);
