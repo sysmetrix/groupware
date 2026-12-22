@@ -28,7 +28,7 @@ flowchart LR
   mcore_overlays_js["core/overlays<br/>473줄"]
   mcore_events_js["core/events<br/>185줄"]
   mwork_receipt_js["work/receipt<br/>133줄"]
-  mcore_lifecycle_js["core/lifecycle<br/>66줄"]
+  mcore_lifecycle_js["core/lifecycle<br/>84줄"]
   mchat_command_console_js["chat/command-console<br/>435줄"]
   mdrafting_draft_engine_js["drafting/draft-engine<br/>582줄"]
   mdrafting_temp_save_js["drafting/temp-save<br/>27줄"]
@@ -56,7 +56,7 @@ flowchart LR
   mwork_docs_js["work/docs<br/>135줄"]
   mchat_tools_more_js["chat/tools-more<br/>453줄"]
   msettings_automation_js["settings/automation<br/>362줄"]
-  msettings_external_conn_js["settings/external-conn<br/>259줄"]
+  msettings_external_conn_js["settings/external-conn<br/>263줄"]
   mwork_notifications_people_js["work/notifications-people<br/>273줄"]
   mcore_motion_js["core/motion<br/>103줄"]
   mdrafting_result_evidence_js["drafting/result-evidence<br/>188줄"]
@@ -420,7 +420,7 @@ flowchart LR
   msettings_automation_js -->|2| mcore_shell_js
   msettings_automation_js -->|2| mhome_home_view_js
   msettings_automation_js -->|2| mcore_lifecycle_js
-  msettings_external_conn_js -->|3| mcore_shell_js
+  msettings_external_conn_js -->|4| mcore_shell_js
   msettings_external_conn_js -->|4| mcore_storage_js
   msettings_external_conn_js -->|2| mcore_events_js
   mwork_notifications_people_js -->|6| mcore_storage_js
@@ -681,6 +681,7 @@ flowchart LR
   mpolicy_connect_js -->|3| mcore_shell_js
   mpolicy_connect_js -->|2| mcore_storage_js
   mpolicy_connect_js -->|3| mpolicy_sync_js
+  mpolicy_connect_js -->|2| msettings_external_conn_js
   mpolicy_actions_js -->|2| mcore_shell_js
   mpolicy_actions_js -->|6| mpolicy_policy_js
   mpolicy_actions_js -->|4| mpolicy_sync_js
@@ -828,7 +829,7 @@ flowchart LR
 | core/overlays.js | 473 | 34 |
 | core/events.js | 185 | 8 |
 | work/receipt.js | 133 | 4 |
-| core/lifecycle.js | 66 | 13 |
+| core/lifecycle.js | 84 | 15 |
 | chat/command-console.js | 435 | 21 |
 | drafting/draft-engine.js | 582 | 44 |
 | drafting/temp-save.js | 27 | 2 |
@@ -856,7 +857,7 @@ flowchart LR
 | work/docs.js | 135 | 13 |
 | chat/tools-more.js | 453 | 13 |
 | settings/automation.js | 362 | 30 |
-| settings/external-conn.js | 259 | 45 |
+| settings/external-conn.js | 263 | 47 |
 | work/notifications-people.js | 273 | 43 |
 | core/motion.js | 103 | 17 |
 | drafting/result-evidence.js | 188 | 4 |

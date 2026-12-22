@@ -68,6 +68,7 @@ export const SCREENS = [
   over('notice', 'home', [{until: '[data-act="govAck"]'}], {notice: true}),
   over('toast', 'home', [{until: '.toast', ms: 8000}, {wait: 300}], {toast: true}),
   // 설정 안의 창
+  over('settings-datalink', 'settings', [...ADV, C('[data-act="setJump"][data-v="set-conn"]'), C('#set-conn [data-act="polConnOpen"]'), {until: '#polConnBox .xc-fold', ms: 8000}, C('#polConnBox .xc-fold > summary')]),
   over('settings-data', 'settings', [...ADV, C('[data-act="setJump"][data-v="set-manage"]'), C('#main [data-act="openData"]')]),
   over('settings-diag', 'settings', [...ADV, C('[data-act="setJump"][data-v="set-manage"]'), C('#main [data-act="openDiag"]')]),
   over('settings-usage', 'settings', [...ADV, C('[data-act="setJump"][data-v="set-manage"]'), C('#main [data-act="openUsage"]')]),

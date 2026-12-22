@@ -33,7 +33,7 @@
   const extConnCall = (cid, values) => xcAsk('call', {cid, values: values || {}}, 25000);
   function xcPaint() { xcReadForm(); const box = $('#extConnBox'); if (box) box.innerHTML = xcInner(); }
   async function extConnLoad() {
-    xcPubPaint(); xcPubCheck();
+    extPubLoad();
     if (EXTC.loading) return;
     EXTC.loading = true; EXTC.err = ''; xcPaint();
     const r = await extConnList();
@@ -98,7 +98,7 @@
     const strip = tabs.map((t, n) => `${n && tabs[n - 1].kind !== t.kind ? '<span class="xc-sep" role="presentation"></span>' : ''}<button type="button" role="tab" id="xcTab-${t.id}" class="xc-tab st-${t.state}" aria-selected="${t.id === cur.id}" aria-controls="xcPanel" tabindex="${t.id === cur.id ? 0 : -1}" data-act="extConnPubTab" data-v="${t.id}" title="${esc(t.name)} · ${esc(t.label)}"><i class="xc-dot" aria-hidden="true"></i><span class="xc-tn">${esc(t.short)}</span><span class="xc-ts">${esc(t.label)}</span></button>`).join('');
     const items = cur.items.map(i => `<li class="xc-it st-${i.state}"><div class="xc-it-h"><i class="xc-dot" aria-hidden="true"></i><b class="xc-in">${esc(i.name)}</b><span class="xc-note-r">${esc(xcItemNote(i))}</span></div><div class="xc-ip muted">${esc(i.orgNames.join(' · '))} <span aria-hidden="true">→</span> ${esc(i.pathName)}</div><div class="xc-is">${i.screenViews.map(s => `<button type="button" class="xc-scr" data-act="extConnShow" data-v="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div></li>`).join('');
     const keyPath = cur.items.find(i => i.keyed);
-    const acts = keyPath && cur.state !== 'demo' ? `<button class="btn sm${cur.state === 'off' ? ' primary' : ''}" data-act="polConnOpen" data-v="${esc(keyPath.path)}">${cur.state === 'off' ? ic('plus') + '키 넣기' : '키 바꾸기'}</button>` : '';
+    const acts = keyPath && cur.state !== 'demo' ? `<button class="btn sm${cur.state === 'off' ? ' primary' : ''}" data-act="polConnEdit" data-v="${esc(keyPath.path)}">${cur.state === 'off' ? ic('plus') + '키 넣기' : '키 바꾸기'}</button>` : '';
     const when = cur.at ? `<span class="muted">마지막 받음 ${esc(xcAtText(cur.at))}</span>` : '';
     const hint = cur.hint ? `<p class="xc-hint" role="status">${esc(cur.hint)}</p>` : '';
     return `<div class="xc-tabs" role="tablist" aria-label="자동으로 받는 공개 자료" data-pubtabs>${strip}</div>
@@ -136,9 +136,9 @@
   }
   // 자료가 바뀌었을 때(구역을 열 때·게시 파일 확인 뒤): 다시 계산해 요약·탭·연결 지도를 함께 그린다.
   function xcPubPaint() {
-    const box = $('#extPubBox'); if (!box) return;
-    xcMapCompute(); box.innerHTML = xcPubInner(); xcMapBind();
-    const sum = $('#xcFoldSum'); if (sum) sum.innerHTML = xcFoldSum();
+    xcMapCompute();
+    const box = $('#extPubBox'); if (box) { box.innerHTML = xcPubInner(); xcMapBind(); }
+    for (const s of root.querySelectorAll('.xc-fold-sum')) s.innerHTML = xcFoldSum();
   }
   // 탭만 옮길 때: 계산·연결 지도는 그대로 두고 탭 부분과 강조만 바꾼다.
   function extConnPubTab(id) {
@@ -149,6 +149,7 @@
   }
   function extConnShow(id) {
     const s = xcMap().screens.find(x => x.id === id); if (!s) return;
+    closeOverlay();
     if (!go(s.view)) return;
     // 정책 동향은 '자료' 모드(library)에서 탭을 고른다. 청소년 시설·인증 탭은 청소년 주제에서만 있어 그 주제로 맞춘다. 인구 현황은 지역·인구 모드다.
     // 정책 동향 조각은 화면을 처음 열 때 따로 받아 오므로, 처리기가 생길 때까지 잠깐(최대 약 3초) 기다렸다가 한 번만 부른다.
@@ -195,13 +196,16 @@
     return `${xcRow('내가 등록한 연결', '비서에게 “○○ 연결로 조회해 줘”라고 하면 확인 카드를 만들고, 직접 누를 때만 요청합니다.', `<div class="acts"><button class="btn sm" data-act="extConnNew"${EXTC.list === null || list.length >= 10 ? ' disabled' : ''}>${ic('plus')}연결 추가</button><button class="btn sm ghost" data-act="extConnReload">새로 고침</button></div>`)}${body}${xcForm()}`;
   }
   const xcFoldSum = () => { const tabs = xcMap().tabs, n = f => tabs.filter(t => f.includes(t.state)).length, bad = n(['warn', 'err']); return n(['demo']) ? '예시 자료' : `출처 ${tabs.length}곳 중 ${n(['ok'])}곳 연결됨${bad ? ` · <em>확인 필요 ${bad}곳</em>` : ''}`; };
+  // 정책 동향의 [데이터 연결] 창에 들어가는 '자료별 받은 상태'. 창을 그린 뒤 extPubLoad 로 최신 상태를 채운다.
+  function extPubFold() { xcMapCompute(); return `<details class="xc-fold"${EXTC.pubOpen ? ' open' : ''}><summary data-act="extConnFold"><b>자료별 받은 상태</b><span class="muted xc-fold-sum">${xcFoldSum()}</span></summary><div id="extPubBox">${xcPubInner()}</div></details>`; }
+  function extPubLoad() { xcPubPaint(); xcPubCheck(); }
   function extConnSection() {
     if (typeof allowed === 'function' && !allowed('externalConn')) return '';
     const gcal = !!(S.settings && S.settings.gcal && S.settings.gcal.email);
-    // 받은 상태는 늘 볼 필요가 없어 접어 두고, 제목 줄에 요약만 보인다.
+    // 자동으로 받는 자료의 자세한 상태는 정책 동향의 [데이터 연결] 창(extPubFold)에 있고, 여기에는 요약만 둔다.
     xcMapCompute();
     return `<section aria-label="연결" id="set-conn"><h2>연결</h2><div class="set">${xcRow('구글 일정', gcal ? '연결됨. 그룹웨어 일정과 견주고 빠진 일정을 올릴 수 있습니다.' : '아직 연동하지 않았습니다.', '<button class="btn sm" data-act="view" data-v="gsync">구글 연동 열기</button>')}
-<details class="xc-fold"${EXTC.pubOpen ? ' open' : ''}><summary data-act="extConnFold"><b>자동으로 받는 공개 자료</b><span class="muted" id="xcFoldSum">${xcFoldSum()}</span></summary><div id="extPubBox">${xcPubInner()}</div></details>
+${xcRow('정책 동향·홈 자료', `공공데이터·국회·날씨·뉴스를 자동으로 받습니다. <span class="xc-fold-sum">${xcFoldSum()}</span>`, '<button class="btn sm" data-act="polConnOpen">데이터 연결 열기</button>')}
 <h3 class="xc-h">API · MCP 연결</h3><div id="extConnBox">${xcInner()}</div><div class="xc-note muted">모든 요청은 읽기만 하며, 받은 글과 키는 그룹웨어 자료와 따로 보관하고 외부 AI에 보내지 않습니다. 주소만으로는 서버가 안전한지 알 수 없으니 믿을 수 있는 공공·재단 서버만 등록하세요.</div></div></section>`;
   }
   // 화면을 다시 그려도 펼친 상태를 지킨다(누르는 순간에는 아직 바뀌기 전 상태다).
