@@ -73,7 +73,7 @@ test('재단 관련 의안: 받아 둔 운영 시설 이름도 견주되, 동네
 
 test('직접 입력: 기호를 빼고 묻고, 두 글자가 안 되면 묻지 않으며, 기호가 달라도 같은 낱말로 찾는다', () => {
   const ask = t => R.policyAskPlain(R.policyCustomTopic(t));
-  assert.deepEqual(ask('코로나-19, (청소년)'), ['코로나19', '청소년']); assert.deepEqual(ask('A+, 청년!'), ['청년']); assert.deepEqual(ask('++--'), []); assert.deepEqual(R.policyAskPlain(R.POLICY_TOPIC_MGMT), ['출자·출연', '출연']);
+  assert.deepEqual(ask('코로나-19, (청소년)'), ['코로나', '청소년']); assert.deepEqual(ask('A+, 청년!'), ['청년']); assert.deepEqual(ask('++--'), []); assert.deepEqual(R.policyAskPlain(R.POLICY_TOPIC_MGMT), ['출자·출연', '출연']);
   for (const w of ask('코로나-19, (청소년), [디지털] 성범죄')) assert.match(w, /^[가-힣A-Za-z0-9· ]{2,20}$/);
   const need = R.policyNeed(R.policyCustomTopic('코로나-19'));
   assert.deepEqual(['코로나19 지원법', '코로나바이러스감염증-19 예시', '코로나-19 예시'].map(n => R.policyHit(n, need)), [true, false, true]);

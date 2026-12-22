@@ -72,8 +72,8 @@ export const policyAsk = t => (t.custom ? [...new Set(t.words.map(w => w.split('
 // 거를 때 쓰는 낱말: 직접 입력은 묶음마다 낱말 배열(모두 들어야 함), 정해 둔 주제는 낱말 그대로(띄어쓰기를 뺀 한 덩어리).
 export const policyNeed = t => (t.custom ? t.words.map(w => w.split(' ')) : t.words);
 const polFlat = s => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}·ㆍ・･‧∙•]/gu, ''); // 띄어쓰기와 하이픈·괄호 같은 기호는 무시한다(가운뎃점은 다른 낱말을 나누므로 남긴다)
-// 확장이 받는 글자(한글·영문·숫자·가운뎃점)만 남긴 물을 낱말. 기호를 빼고 두 글자가 안 되면 묻지 않는다.
-export const policyAskPlain = t => [...new Set(policyAsk(t).map(w => w.replace(/[^가-힣A-Za-z0-9· ]/g, '').trim()).filter(w => w.length > 1))];
+// 확장이 받는 글자(한글·영문·숫자·가운뎃점)로만 묻는다. 기호가 든 낱말은 기호로 나눈 가장 긴 조각으로 묻고(사이트가 글자 그대로 찾는다) 받은 뒤 거른다. 두 글자가 안 되면 묻지 않는다.
+export const policyAskPlain = t => [...new Set(policyAsk(t).map(w => w.split(/[^가-힣A-Za-z0-9· ]+/).reduce((a, x) => (x.trim().length > a.length ? x.trim() : a), '')).filter(w => w.length > 1))];
 export const policyHit = (text, need) => { const s = polFlat(text); return (need || []).some(w => [].concat(w).every(x => polFlat(x) && s.includes(polFlat(x)))); };
 export function policyTopic(id, custom) {
   if (id === 'custom') return custom && custom.words && custom.words.length ? custom : null;
