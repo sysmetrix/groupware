@@ -10,11 +10,11 @@ const tab = (m, id) => m.tabs.find(t => t.id === id);
 const item = (m, tid, did) => tab(m, tid).items.find(i => i.id === did);
 const lane = (m, id) => m.lanes.find(l => l.id === id);
 
-test('탭은 경로 3개(공공데이터포털·열린국회정보·온통청년), 기관 3개(정책연구원·활동진흥원·상담복지개발원), 키 없는 2개(날씨·뉴스) 순서이고 짧은 이름이 있다', () => {
+test('탭은 경로 3개(공공데이터포털·열린국회정보·온통청년), 기관 3개(정책연구원·활동진흥원·상담복지개발원), 키 없는 3개(날씨·뉴스, 입법·의회·공모) 순서이고 짧은 이름이 있다', () => {
   const m = outlookPublicMap({});
-  assert.deepEqual(m.tabs.map(t => t.id), ['dataGo', 'assembly', 'youth', 'nypi', 'kyci', 'kywa', 'weather', 'news']);
-  assert.deepEqual(m.tabs.map(t => t.kind), ['path', 'path', 'path', 'org', 'org', 'org', 'free', 'free']);
-  assert.deepEqual(m.tabs.map(t => t.short), ['공공데이터포털', '열린국회정보', '온통청년', '정책연구원', '활동진흥원', '상담복지개발원', '날씨·공기질', '관련 뉴스']);
+  assert.deepEqual(m.tabs.map(t => t.id), ['dataGo', 'assembly', 'youth', 'nypi', 'kyci', 'kywa', 'weather', 'news', 'polsrc']);
+  assert.deepEqual(m.tabs.map(t => t.kind), ['path', 'path', 'path', 'org', 'org', 'org', 'free', 'free', 'free']);
+  assert.deepEqual(m.tabs.map(t => t.short), ['공공데이터포털', '열린국회정보', '온통청년', '정책연구원', '활동진흥원', '상담복지개발원', '날씨·공기질', '관련 뉴스', '입법·의회·공모']);
 });
 
 test('연결 지도의 짜임: 모든 자료는 있는 기관·경로·화면만 잇고, 모든 노드는 자료 하나 이상에 닿으며, 눌렀을 때 갈 탭이 실제로 있다', async () => {
@@ -39,7 +39,7 @@ test('차선: 경로마다 한 줄이고, 그 경로의 자료가 잇는 기관�
   assert.deepEqual(lane(m, 'pub').orgs.map(o => o.id), ['mogef', 'kyci', 'kywa'], '게시 파일 경로는 성평등가족부·활동진흥원·상담복지개발원이 들어온다');
   assert.deepEqual(lane(m, 'pub').screens.map(s => s.id), ['policy:kyci', 'policy:facility'].sort((a, b) => m.screens.findIndex(s => s.id === a) - m.screens.findIndex(s => s.id === b)));
   assert.deepEqual(lane(m, 'direct').screens.map(s => s.chip), ['홈 · 날씨 카드']);
-  assert.deepEqual(lane(m, 'ext').orgs.map(o => o.short), ['구글 뉴스']);
+  assert.deepEqual(lane(m, 'ext').orgs.map(o => o.short), ['구글 뉴스', '입법센터', '부천시의회', '보조금포털']);
   // 같은 기관·화면이 여러 차선에 나와도 칩의 자료는 그 차선 것만이다
   const mogefDataGo = lane(m, 'dataGo').orgs.find(o => o.id === 'mogef'), mogefPub = lane(m, 'pub').orgs.find(o => o.id === 'mogef');
   assert.deepEqual(mogefDataGo.ds.sort(), ['cert', 'fac-api', 'stat']); assert.deepEqual(mogefPub.ds, ['pub-fac']);

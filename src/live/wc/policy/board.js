@@ -4,20 +4,21 @@
 // 계산은 R.policyBoard·R.policyAllFeed(policy-model.mjs). 받지 못한 종류는 0건이 아니라 상태('연결 필요'·'받는 중'·'조회 못 함')로 보인다. 받은 글자는 esc() 한다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const POL_SRC = {bill: '열린국회정보', notice: '열린국회정보', petition: '열린국회정보', report: '국회입법조사처', law: '법제처', ordin: '법제처', rule: '법제처', expc: '법제처', gov: '정책브리핑', benefit: '정부24·복지로', ythp: '온통청년', facility: '성평등가족부', cert: '성평등가족부'};
+  const POL_SRC = {bill: '열린국회정보', notice: '열린국회정보', mnotice: '국민참여입법센터', council: '부천시의회', grant: '보조금통합포털', petition: '열린국회정보', report: '국회입법조사처', law: '법제처', ordin: '법제처', rule: '법제처', expc: '법제처', gov: '정책브리핑', benefit: '정부24·복지로', ythp: '온통청년', facility: '성평등가족부', cert: '성평등가족부'};
   // 근거에 담을 때의 종류 이름. 현황판의 줄 이름('입법예고(의견 제출 중)', '현행 법령')은 길거나 달라서 그대로 쓰면 보고서에서 다른 자리로 간다.
-  const POL_KIND = {bill: '법률안', notice: '입법예고', petition: '청원', report: '연구보고서', law: '법령', ordin: '자치법규', rule: '행정규칙', expc: '법령해석', gov: '정부 발표', benefit: '지원 서비스', facility: '청소년수련시설', cert: '인증프로그램'};
+  const POL_KIND = {bill: '법률안', notice: '국회 입법예고', mnotice: '부처 입법예고', council: '부천시의회', grant: '공모사업', petition: '청원', report: '연구보고서', law: '법령', ordin: '자치법규', rule: '행정규칙', expc: '법령해석', gov: '정부 발표', benefit: '지원 서비스', facility: '청소년수련시설', cert: '인증프로그램'};
   // 현황판과 모아보기가 쓰는 입력: 주제 하나의 받아 둔 목록들(부천시 기준). 키가 없거나 못 받은 종류는 miss 에 이유를 적는다.
   function polBoardInput(c) {
-    const p = c.p, k = polCk(c.topic), noAsm = !c.keys.assembly && !c.demo, miss = {}, why = (id, needKey, key) => { miss[id] = needKey ? '연결 필요' : p.err[key] ? '조회 못 함' : '받는 중'; };
+    const p = c.p, k = polCk(c.topic), noAsm = !c.keys.assembly && !c.demo, miss = {}, why = (id, needKey, key) => { miss[id] = needKey ? '연결 필요' : p.err[key] ? (/확장.*최신/.test(p.err[key]) ? '확장 확인 필요' : '조회 못 함') : '받는 중'; };
     const feed = (id, needAsm) => { const r = c.rows(id); if (!r) why(id, needAsm ? noAsm : c.noKey, id + ':' + k); return r; };
     const fc = c.youth ? p.cache.facility : null, ce = c.youth ? p.cache.cert : null, f = fc && fc.rows ? c.fview : null, cr = ce && ce.bucheon ? ce.bucheon : null; // v1.144: 청소년 자료는 청소년 주제에서만(이전에 받아 둔 저장본이 다른 주제의 '전체 최신'에 섞이지 않게)
     if (c.youth) { if (!f) why('facility', c.noKey, 'facility'); if (!cr) why('cert', c.noKey, 'cert'); }
     const law = c.law && c.law.rows ? c.law.rows : null, ordin = p.cache['ordin:bucheon:' + k], ord = ordin && ordin.rows ? ordin.rows : null;
     if (!law) why('law', c.noKey, 'law:' + k); if (!ord) why('ordin', c.noKey, 'ordin:bucheon:' + k);
     if (!c.bill) why('bill', false, 'bill:' + k);
+    const [mnotice, council, grant] = [['mnotice', 'mnotice:' + k], ['council', 'council'], ['grant', 'grantall']].map(([id, key]) => c.rows(id) || (why(id, false, key), null));
     const gv = c.rows('gov'); if (!gv) why('gov', c.noKey, 'govall');
-    return {t8: c.t8, youth: c.youth, bills: c.bill || null, law, ordin: ord, rule: feed('rule', false), expc: feed('expc', false), notice: feed('notice', true), petition: feed('petition', true), report: feed('report', true), gov: gv, benefit: feed('benefit', false), facility: f, cert: cr, statN: p.cache.statidx && p.cache.statidx.list ? p.cache.statidx.list.length : null, miss};
+    return {mnotice, council, grant, t8: c.t8, youth: c.youth, bills: c.bill || null, law, ordin: ord, rule: feed('rule', false), expc: feed('expc', false), notice: feed('notice', true), petition: feed('petition', true), report: feed('report', true), gov: gv, benefit: feed('benefit', false), facility: f, cert: cr, statN: p.cache.statidx && p.cache.statidx.list ? p.cache.statidx.list.length : null, miss};
   }
   // 현황판 한 줄 미리보기(최근 3건): 링크·근거 담기 단추가 있는 한 줄 모양.
   const polPre = (tab, label, x) => `<li class="pol-li">${x.url ? `<a class="pol-row" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">` : '<div class="pol-row">'}<span class="pol-d">${esc(x.when)}</span><span class="pol-t">${esc(x.name)}</span>${x.sub ? `<span class="pol-sub">${esc(x.sub)}</span>` : ''}${x.url ? ic('ext') + '</a>' : '</div>'}${typeof polPin === 'function' && !/^\[재단\]/.test(x.name) ? polPin(POL_KIND[tab] || label, POL_SRC[tab] || '', x.name, x.date || '', x.url) : ''}</li>`;

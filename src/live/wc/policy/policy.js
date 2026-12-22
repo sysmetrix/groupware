@@ -13,8 +13,8 @@
   const POL_OD_DOC = 'https://infuser.odcloud.kr/oas/docs?namespace=15097972/v1'; // 달별 주소 목록(명세)
   const POL_POP_CODE = '4119'; // 부천시 행정기관코드 앞자리
   const POL_ASM_BASE = 'https://open.assembly.go.kr/portal/openapi/'; // 입법예고·청원·입법조사처 보고서(같은 열린국회 키)
-  const POL_TABS = [['all', '전체 최신'], ['bill', '법률안'], ['law', '법령'], ['ordin', '자치법규'], ['rule', '행정규칙'], ['expc', '법령해석'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구보고서'], ['gov', '정부 발표'], ['benefit', '지원 서비스'], ['ythp', '온통청년'], ['facility', '청소년 시설'], ['cert', '인증 프로그램'], ['field', '현장'], ['stat', '실태조사 통계'], ['survey', '조사 문항'], ['kyci', '상담·활동 통계']];
-  const POL_GROUPS = [['모아보기', ['all']], ['국회', ['bill', 'notice', 'petition', 'report']], ['법령', ['law', 'ordin', 'rule', 'expc']], ['정부·지원', ['gov', 'benefit', 'ythp', 'facility', 'cert', 'field']], ['조사', ['survey', 'stat', 'kyci']]];
+  const POL_TABS = [['all', '전체 최신'], ['bill', '법률안'], ['law', '법령'], ['ordin', '자치법규'], ['rule', '행정규칙'], ['expc', '법령해석'], ['notice', '국회 입법예고'], ['mnotice', '부처 입법예고'], ['council', '부천시의회'], ['petition', '청원'], ['report', '연구보고서'], ['gov', '정부 발표'], ['benefit', '지원 서비스'], ['grant', '공모사업'], ['ythp', '온통청년'], ['facility', '청소년 시설'], ['cert', '인증 프로그램'], ['field', '현장'], ['stat', '실태조사 통계'], ['survey', '조사 문항'], ['kyci', '상담·활동 통계']];
+  const POL_GROUPS = [['모아보기', ['all']], ['국회', ['bill', 'notice', 'petition', 'report']], ['법령', ['law', 'ordin', 'council', 'mnotice', 'rule', 'expc']], ['정부·지원', ['gov', 'benefit', 'grant', 'ythp', 'facility', 'cert', 'field']], ['조사', ['survey', 'stat', 'kyci']]];
   const POL_GOV = 'https://apis.data.go.kr/1371000/policyNewsService2/policyNewsList2'; // 정책브리핑 정책뉴스(공공데이터포털 키, 활용신청 자동 승인)
   // 캐시 식별자: 조회 방식을 바꾸면 올려서 다른 PC도 다시 받게 한다. 지원 서비스 b4(v1.114 복지로 추가), 규칙·해석 r1, 인구 od2(v1.114 두 달 → 두 달 간격 7개 달과 행정동).
   const polSigBenefit = t => t.words.concat(t.news || []).join(',') + '|b5'; // b5: 달만 적은 신청 마감도 읽는다
@@ -51,7 +51,7 @@
     if (c && Array.isArray(c.rows)) for (const r of c.rows) if (r.due && R.policyDday(r.due, t8) >= 0 && R.policyDday(r.due, t8) <= 7) seen.set(r.id, R.policyDday(r.due, t8));
     if (!seen.size) return null;
     const soon = Math.min(...seen.values());
-    return {n: seen.size, cls: 'ref', tip: `'${topic.label}' 주제에서 의견 제출이 7일 안에 끝나는 입법예고 ${seen.size}건 (가장 빠른 것 ${R.policyDdayText(soon)})`};
+    return {n: seen.size, cls: 'ref', tip: `'${topic.label}' 주제에서 의견 제출이 7일 안에 끝나는 국회 입법예고 ${seen.size}건 (가장 빠른 것 ${R.policyDdayText(soon)})`};
   }
   const polKeys = () => { const k = store.get('policyKeys', {}) || {}; return {dataGo: R.policyKeyClean(k.dataGo), assembly: R.policyKeyClean(k.assembly), youth: R.policyKeyClean(k.youth)}; };
   // polTopicBase: 사람이 고른 주제(홈 카드와 저장은 이것). polTopicNow: 정책 동향 화면이 지금 보는 주제 — 공공·경영 관점에서는 '출자·출연 기관 운영' 하나로 정해진다(고른 주제는 건드리지 않는다).
@@ -66,8 +66,8 @@
   const polCompareTopics = p => R.policyCompareTopics(p.topic, p.custom, t => !!p.cache['bill:' + polCk(t)]);
   // v1.123 받기 진행 표시: 처음 여는 사람이 멈춘 것으로 오해하지 않도록 무엇을 받는 중인지, 몇 개 중 몇 개를 받았는지 보인다.
   // 묶음은 캐시 이름 앞부분으로 정한다. 인구 더 받기·표결은 뒤에서 천천히 받는 것이라 세지 않는다.
-  const POL_STEPS = [['bill', '국회 법률안'], ['asm', '입법예고·청원·보고서'], ['law', '법령·자치법규'], ['gov', '정부 발표·지원 서비스'], ['fac', '시설·기관'], ['pop', '부천시 인구']];
-  const POL_STEP_OF = {bill: 'bill', notice: 'asm', petition: 'asm', report: 'asm', law: 'law', ordin: 'law', ordinAll: 'law', rule: 'law', expc: 'law', benefit: 'gov', govall: 'gov', ythall: 'gov', cert: 'fac', facility: 'fac', 'field:localChild': 'fac', 'field:disabProg': 'fac', 'field:hpCenter': 'fac', pop: 'pop'};
+  const POL_STEPS = [['bill', '국회 법률안'], ['asm', '입법예고·의안·청원·보고서'], ['law', '법령·자치법규'], ['gov', '정부 발표·지원 서비스'], ['fac', '시설·기관'], ['pop', '부천시 인구']];
+  const POL_STEP_OF = {bill: 'bill', notice: 'asm', mnotice: 'asm', council: 'asm', petition: 'asm', report: 'asm', law: 'law', ordin: 'law', ordinAll: 'law', rule: 'law', expc: 'law', benefit: 'gov', govall: 'gov', ythall: 'gov', grantall: 'gov', cert: 'fac', facility: 'fac', 'field:localChild': 'fac', 'field:disabProg': 'fac', 'field:hpCenter': 'fac', pop: 'pop'};
   const polJob = (name, sig, force, job, ttl) => ({name, run: () => polLoadOne(name, sig, force, job, ttl)});
   function polProgInit(jobs, label) {
     const steps = {}; let n = 0;
@@ -279,28 +279,35 @@
   }
   // v1.171 온통청년 청년정책: 그룹웨어 화면에서는 CORS 로 막혀 확장(GW 비서 도우미)이 대신 받아 부천 거주자용만 돌려준다. 확장이 예전 판이면(data-bwyfgw-youth 표시 없음) 받지 않고 안내한다.
   const polYouthExtOk = () => window.document.documentElement.getAttribute('data-bwyfgw-youth') === '1';
-  function polYouthExt(key, test, ms = 60000) {
+  // 확장에 읽기를 부탁하고 답 한 번을 기다린다. name: 'youth'(온통청년) | 'polsrc'(부처 입법예고·부천시의회 의안·공모)
+  function polExtAsk(name, body, ms = 90000) {
     return new Promise(resolve => {
       const id = 'yt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       let timer, finished = false, tentative = null;
       const done = r => { if (finished) return; finished = true; clearTimeout(timer); window.removeEventListener('message', on); resolve(r); };
       const on = ev => {
         const m = ev.data;
-        if (ev.source !== window || !m || m.bwyfgw !== 'youth-reply' || m.id !== id || m.type !== 'result') return;
+        if (ev.source !== window || !m || m.bwyfgw !== name + '-reply' || m.id !== id || m.type !== 'result') return;
         if (m.error === 'no-extension' && !tentative) { tentative = m; setTimeout(() => done(tentative), 600); return; }
         done(m);
       };
       window.addEventListener('message', on);
       timer = setTimeout(() => done({ok: false, error: 'timeout'}), ms);
-      window.postMessage({bwyfgw: 'youth-read', id, key, test: !!test}, window.location.origin);
+      window.postMessage({...body, bwyfgw: name + '-read', id}, window.location.origin);
     });
   }
   async function polYouthAll(key, test = false) {
     if (!polYouthExtOk()) return {ok: false, rows: [], msg: '확장 프로그램이 예전 판이라 온통청년을 받을 수 없습니다. GW 비서 확장을 최신 판으로 바꿔 주세요.'};
-    const r = R.policyYouthParse(await polYouthExt(key, test));
+    const r = R.policyYouthParse(await polExtAsk('youth', {key, test: !!test}, 60000));
     if (!r.ok || test) return r;
     const t8 = polYmd8();
     return {ok: true, total: r.total, rows: R.policyFeedSort('ythp', r.rows, t8).map(x => ({id: x.id, name: x.name, sum: x.sum, kw: x.kw, org: x.org, rank: x.rank, due: x.due, date: x.date, sub: x.sub, url: x.url}))};
+  }
+  // v1.202 국민참여입법센터·부천시의회·보조금통합포털: 확장이 읽어 필요한 칸만 돌려준다. 여러 번 물은 것(asks) 가운데 하나라도 실패하면 실패로 본다(일부만 보고 '없다'고 하지 않는다).
+  async function polSrcLoad(asks, parse) {
+    if (window.document.documentElement.getAttribute('data-bwyfgw-polsrc') !== '1') return {ok: false, rows: [], msg: '확장 프로그램이 예전 판이라 이 자료를 받을 수 없습니다. GW 비서 확장을 최신 판으로 바꿔 주세요.'};
+    const parts = await Promise.all(asks.map(async a => { const r = await polExtAsk('polsrc', a); return {...parse(r), n: (r.rows || []).length}; }));
+    return parts.find(x => !x.ok) || {ok: true, capped: parts.some(x => x.total > x.n), rows: R.policyMerge(parts.map(x => x.rows))};
   }
   async function polBenefitFeed(topic, key) {
     const [g, w] = await Promise.all([polGov24Feed(topic, key), polWelfareFeed(topic, key)]);
@@ -340,15 +347,16 @@
     if (p.sv && p.sv.kw === word) p.sv = {kw: word, busy: false, rows: q.ok ? q.rows : null, total: q.total || 0, err: q.ok ? '' : q.msg, at: Date.now()};
     if (S.view === 'policy') renderMain();
   }
-  // 피드 묶음 읽기: 정부 발표는 'govall' 에서 주제로 거른다.
-  const polFeedCache = (kind, topic) => { const p = policyState(), c = kind === 'gov' ? p.cache.govall : kind === 'ythp' ? p.cache.ythall : p.cache[kind + ':' + polCk(topic)]; return c ? (kind === 'gov' ? {...c, rows: R.policyGovFilter(c.rows, topic.news || topic.words)} : kind === 'ythp' ? {...c, rows: R.policyYouthScope(c.rows, topic.words.concat(topic.news || []), topic.id === 'young')} : c) : null; };
+  // 피드 묶음 읽기: 주제와 상관없이 한 번 받는 종류(POL_WHOLE)는 그 묶음에서 주제로 거른다.
+  const POL_WHOLE = {gov: 'govall', ythp: 'ythall', council: 'council', grant: 'grantall'};
+  const polFeedCache = (kind, topic) => { const p = policyState(), c = p.cache[POL_WHOLE[kind] || kind + ':' + polCk(topic)]; return c && c.rows && kind === 'council' ? {...c, rows: R.policyCouncilScope(c.rows, topic.words)} : c && c.rows && kind === 'grant' ? {...c, rows: R.policyGrantScope(c.rows, topic.words, polYmd8())} : c ? (kind === 'gov' ? {...c, rows: R.policyGovFilter(c.rows, topic.news || topic.words)} : kind === 'ythp' ? {...c, rows: R.policyYouthScope(c.rows, topic.words.concat(topic.news || []), topic.id === 'young')} : c) : null; };
   // 홈 뉴스 카드용: 받아 둔 정책브리핑 발표를 주제로 거른 뉴스 줄(받아 둔 것이 없으면 null). v1.143
   function policyGovNews(topic) {
     const c = policyState().cache.govall;
     if (!c || !Array.isArray(c.rows) || !topic) return null;
     return R.outlookNewsFromGov(R.policyGovFilter(c.rows, topic.news || topic.words), 10);
   }
-  const polFeedErr = (kind, topic) => policyState().err[kind === 'gov' ? 'govall' : kind === 'ythp' ? 'ythall' : kind + ':' + polCk(topic)];
+  const polFeedErr = (kind, topic) => policyState().err[POL_WHOLE[kind] || kind + ':' + polCk(topic)];
   const polTrimBill = r => ({id: r.id, name: r.name, date: r.date, committee: r.committee, result: r.result});
   const polTrimLaw = r => ({id: r.id, name: r.name, date: r.date, change: r.change, org: r.org, type: r.type});
   function polCacheSave() {
@@ -402,6 +410,10 @@
       const parts = await Promise.all(topic.words.map(w => polAsmFeed(kind, w, keys.assembly))), bad = parts.find(x => !x.ok);
       return bad || {ok: true, capped: parts.some(x => x.capped), rows: R.policyMerge(parts.map(x => x.rows))};
     }, kind === 'notice' ? 3600_000 : POL_TTL));
+    const t8 = polYmd8(), th = R.policyCouncilTerm(t8), y = +t8.slice(0, 4);
+    jobs.push(polJob('mnotice:' + polCk(topic), topic.words.join(',') + '|m1', force, () => polSrcLoad(topic.words.map(word => ({src: 'mnotice', word})), R.policyMnoticeParse), 3600_000),
+      polJob('council', 'c1|' + th, force, () => polSrcLoad([{src: 'council', th}], R.policyCouncilParse), 24 * 3600_000));
+    if (topic.id !== 'mgmt') jobs.push(polJob('grantall', 'g1|' + y, force, () => polSrcLoad([{src: 'grant', year: y}, {src: 'grant', year: y + 1}], R.policyGrantParse), POL_TTL));
     if (keys.dataGo && topic.id !== 'mgmt') jobs.push(polJob('benefit:' + polCk(topic), polSigBenefit(topic), force, () => polBenefitFeed(topic, keys.dataGo), POL_TTL));
     if (keys.dataGo && p.role === 'public-management' && typeof polPublicManagementLoad === 'function') jobs.push(polJob('public-management', 'pm2', force, () => polPublicManagementLoad(keys.dataGo), POL_TTL));
     if (keys.youth) jobs.push(polJob('ythall', 'y1|' + polYmd8(), force, () => polYouthAll(keys.youth), POL_TTL));
@@ -513,16 +525,16 @@
   }
   const polFilterText = () => { const p = policyState(); return [p.mon ? `${polYmText(p.mon)} 발의` : '', p.st ? `처리 결과 '${p.st}'` : '', p.q.trim() ? `낱말 '${p.q.trim()}'` : ''].filter(Boolean).join(' · '); };
   const polNoMatch = () => `<div class="empty pol-empty"><b>조건에 맞는 자료가 없습니다</b>${esc(polFilterText())}<div class="acts u-jc-center"><button class="btn sm" data-act="polFilterClear">거르기 풀기</button></div></div>`;
-  // 지난 방문 뒤에 나온 자료에 '새' 표시(입법예고·지원 서비스·조사 문항의 날짜는 마감·등록일이라 제외)
-  const polNew = (r, kind) => { const p = policyState(); return !!(p.prev && r.date && r.date > p.prev && !['notice', 'benefit', 'survey'].includes(kind)); };
+  // 지난 방문 뒤에 나온 자료에 '새' 표시(입법예고·지원 서비스·조사 문항의 날짜는 마감·등록일이라 제외, 부처 입법예고는 접수 시작일로 본다)
+  const polNew = (r, kind) => { const p = policyState(), d = kind === 'mnotice' ? r.from : r.date; return !!(p.prev && d && d > p.prev && !['notice', 'benefit', 'survey'].includes(kind)); };
   const polNewBadge = (r, kind) => (polNew(r, kind) ? '<span class="bdg info pol-new">새</span> ' : '');
   // v1.108 피드 목록(입법예고·청원·연구보고서·정부 발표): 한 줄 모양이 같다. 입법예고는 마감 임박 순에 D-일수를 보인다.
   function polFeedLi(r, kind, t8, cls = 'pol-row') {
-    const dd = kind === 'notice' ? R.policyDday(r.due, t8) : null, href = r.url;
+    const nt = /notice$/.test(kind), dl = nt || kind === 'grant', dd = dl ? R.policyDday(r.due, t8) : null, href = r.url;
     const home = cls !== 'pol-row', cd = home ? 'hmp-d' : 'pol-d', ct = home ? 'hmp-t2' : 'pol-t', cs = home ? 'hmp-c' : 'pol-sub';
-    const left = kind === 'notice' ? `<span class="${cd} pol-dd ${dd !== null && dd <= 3 ? 'hot' : ''}">${esc(R.policyDdayText(dd))}</span>` : `<span class="${cd}">${esc(R.policyDateText(r.date))}</span>`;
-    const body = `${left}<span class="${ct}">${home ? '' : polNewBadge(r, kind)}${esc(r.name)}</span><span class="${cs}">${esc(kind === 'notice' && r.due ? '의견 제출 ~' + R.policyDateText(r.due) + ' · ' + r.sub : (kind === 'gov' || kind === 'benefit') && r.sum ? r.sub + ' · ' + r.sum : r.sub)}</span>${href && !home ? ic('ext') : ''}`;
-    const pin = !home && typeof polPin === 'function' ? polPin(R.POLICY_FEEDS[kind] ? R.POLICY_FEEDS[kind].label : kind, {notice: '열린국회정보', petition: '열린국회정보', report: '국회입법조사처', gov: '정책브리핑', benefit: '정부24·복지로'}[kind] || '', r.name, r.date, href) : '';
+    const left = dl ? `<span class="${cd} pol-dd ${dd !== null && dd <= 3 ? 'hot' : ''}">${esc(R.policyDdayText(dd) || '마감 미표기')}</span>` : `<span class="${cd}">${esc(R.policyDateText(r.date))}</span>`;
+    const body = `${left}<span class="${ct}">${home ? '' : polNewBadge(r, kind)}${r.tag ? `<span class="bdg ${r.tag === '재단' ? 'check' : 'info'}">${esc(r.tag)}</span> ` : ''}${esc(r.name)}</span><span class="${cs}">${esc(nt && r.due ? '의견 제출 ~' + R.policyDateText(r.due) + ' · ' + r.sub : (kind === 'gov' || kind === 'benefit') && r.sum ? r.sub + ' · ' + r.sum : r.sub)}</span>${href && !home ? ic('ext') : ''}`;
+    const pin = !home && typeof polPin === 'function' ? polPin(R.POLICY_FEEDS[kind] ? R.POLICY_FEEDS[kind].label : kind, (typeof POL_SRC === 'object' && POL_SRC[kind]) || '', r.name, r.date, href) : '';
     return href ? `<li class="pol-li"><a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${body}</a>${pin}</li>` : `<li class="pol-li"><div class="${cls}">${body}</div>${pin}</li>`;
   }
   // 새로 받지 못했어도 전에 받은 목록은 가리지 않고, 그 사실을 함께 알린다.
@@ -530,12 +542,12 @@
   function polFeedList(tab, topic) {
     const p = policyState(), f = R.POLICY_FEEDS[tab], keys = polKeys(), c = polFeedCache(tab, topic), err = polFeedErr(tab, topic), t8 = polYmd8(), demo = !!window.BWYFGW_DEMO;
     const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts u-jc-center">${button}</div>`}</div>`;
-    const need = f.key === 'asm' ? !keys.assembly : f.key === 'youth' ? !keys.youth : !keys.dataGo, want = f.key === 'asm' ? 'assembly' : f.key === 'youth' ? 'youth' : 'dataGo';
+    const need = f.key === 'ext' ? false : f.key === 'asm' ? !keys.assembly : f.key === 'youth' ? !keys.youth : !keys.dataGo, want = f.key === 'asm' ? 'assembly' : f.key === 'youth' ? 'youth' : 'dataGo';
     if (need && !demo) return empty(f.key === 'asm' ? '열린국회 연결이 필요합니다' : f.key === 'youth' ? '온통청년 연결이 필요합니다' : '공공데이터 연결이 필요합니다', f.key === 'asm' ? '열린국회 키를 연결하면 입법예고·청원·연구보고서를 볼 수 있습니다.' : f.key === 'youth' ? '온통청년 청년정책 인증키를 연결하면 부천 거주자가 신청할 수 있는 청년정책을 볼 수 있습니다.' : '공공데이터 키를 연결하면 정책브리핑 정책뉴스를 볼 수 있습니다.', `<button class="btn sm primary" data-act="polConnOpen" data-v="${want}">데이터 연결하기</button>`);
     if (!c || (err && !(c.rows || []).length)) return !err && p.busy ? `<div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>` : empty(err ? '조회 못 함' : '아직 받지 않았습니다', err || '', `<button class="btn sm" data-act="polRefresh">${err ? '다시 받기' : '받기'}</button>`);
     const all = R.policyFeedSort(tab, c.rows, t8), rows = polFilterRows(all, tab);
     if (all.length && !rows.length) return polNoMatch();
-    if (!rows.length) return empty('해당하는 자료가 없습니다', tab === 'notice' ? `의견을 받고 있는 '${topic.words.join("', '")}' 입법예고가 없습니다.` : `'${(tab === 'gov' ? topic.news || topic.words : topic.words).join("', '")}'이(가) 들어간 자료가 없습니다.`);
+    if (!rows.length) return empty('해당하는 자료가 없습니다', tab === 'grant' ? '지금 신청할 수 있는 공모가 없습니다.' : tab === 'council' ? `제목에 '${topic.words.join("', '")}'이(가) 들었거나 재단과 관련된 의안이 없습니다.` : /notice$/.test(tab) ? `의견을 받고 있는 '${topic.words.join("', '")}' ${f.label}가 없습니다.` : `'${(tab === 'gov' ? topic.news || topic.words : topic.words).join("', '")}'이(가) 들어간 자료가 없습니다.`);
     const shown = rows.slice(0, p.more);
     const warn = polOldNote(err) + (c.notes || []).map(n => `<span class="pol-warn">${esc(n)} (이 자료는 빼고 보여 드립니다)</span> `).join('');
     return `<p class="muted pol-note">${esc(f.hint)}. ${warn}${c.capped ? '자료가 많아 낱말마다 앞쪽 일부만 받았습니다. ' : ''}${polFiltered(tab) ? `${esc(polNum(rows.length))}건 표시(전체 ${esc(polNum(all.length))}건). ` : ''}${esc(polAt(c.at))} 기준.</p><ul class="pol-list">${shown.map(r => polFeedLi(r, tab, t8)).join('')}</ul>${rows.length > shown.length ? `<div class="acts"><button class="btn sm ghost" data-act="polMore">더 보기 (${polNum(rows.length - shown.length)}건 남음)</button></div>` : ''}`;

@@ -38,7 +38,7 @@ test('자료 찾기: 묶음 차례와 처음 열리는 종류가 관점마다 �
   const tabs = policyTabsFor('youth'), order = r => policyLibCats(r, tabs).map(c => c[0]).join('>');
   assert.equal(order('field'), 'all>support>law>gov>stat');
   assert.equal(order('plan'), 'all>law>gov>stat>support');
-  assert.equal(policyLibCats('field', tabs)[1][2].join(','), 'benefit,ythp,facility,cert'); // 그 주제에 없는 종류는 뺀다(현장은 청소년 주제에 시설·인증이 따로 있다)
+  assert.equal(policyLibCats('field', tabs)[1][2].join(','), 'benefit,grant,ythp,facility,cert'); // 그 주제에 없는 종류는 뺀다(현장은 청소년 주제에 시설·인증이 따로 있다)
   assert.deepEqual(['field', 'plan', 'public-management'].map(r => policyRoleTab(r, 'youth')), ['benefit', 'notice', 'law']);
   assert.equal(policyRoleTab('public-management', 'mgmt'), 'law');
   assert.equal(policyRoleTab('field', 'mgmt'), 'all', '그 주제에 없는 종류는 전체 최신으로');
@@ -46,13 +46,13 @@ test('자료 찾기: 묶음 차례와 처음 열리는 종류가 관점마다 �
 
 test('경영 주제: 규정·근거 탭만 있고, 주제 고르기·비교 목록에는 나오지 않는다', () => {
   assert.equal(policyTopic('mgmt'), POLICY_TOPIC_MGMT);
-  assert.deepEqual(policyTabsFor('mgmt'), ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'gov']);
+  assert.deepEqual(policyTabsFor('mgmt'), ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'mnotice', 'council', 'gov']);
   assert.ok(!policyTopicAll().some(t => t.id === 'mgmt'));
   assert.ok(!POLICY_TOPIC_GROUPS.some(([, ids]) => ids.includes('mgmt')));
   assert.deepEqual(POLICY_TOPIC_MGMT.words, ['출자·출연', '출연']); // 2026-12-18 실제 검색으로 확인한 낱말
   const cats = policyLibCats('public-management', policyTabsFor('mgmt'));
   assert.deepEqual(cats.map(c => c[0]), ['all', 'law', 'gov']);
-  assert.deepEqual(cats[1][2], ['notice', 'ordin', 'bill', 'law', 'rule', 'expc']);
+  assert.deepEqual(cats[1][2], ['notice', 'mnotice', 'ordin', 'council', 'bill', 'law', 'rule', 'expc']);
 });
 
 const narr = [{g: 'law', text: '법안 문장.'}, {g: 'local', text: '인구 문장.'}, {g: 'support', text: '지원 문장.'}];

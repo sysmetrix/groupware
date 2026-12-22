@@ -79,8 +79,8 @@
     return `<div class="pol-ld"><div class="card2 pol-ldc"><div id="polProg" class="pol-prog big">${inner}</div><p class="muted pol-ld-n">처음에는 자료를 모두 받느라 시간이 걸립니다. 받은 자료는 이 PC에 저장해 두어 다음부터는 바로 보입니다.</p><span class="pol-sr" role="status">'${esc(c.topic.label)}' 자료를 받는 중입니다</span></div><div class="pol-kpis">${card.repeat(6)}</div></div>`;
   }
   // 새로 받지 못한 종류를 화면 위에서 모두 알린다. 새 종류를 더하면 이 목록에 [탭 id, 이름]을 넣는다(그 주제에서 보이는 종류만 말한다).
-  const POL_FAILS = [['bill', '법률안'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구보고서'], ['law', '법령'], ['ordin', '자치법규'], ['rule', '행정규칙'], ['expc', '법령해석'], ['gov', '정부 발표'], ['benefit', '지원 서비스'], ['ythp', '온통청년'], ['facility', '청소년 시설'], ['cert', '인증 프로그램']];
-  const polFailKey = (id, c) => ({gov: 'govall', ythp: 'ythall', facility: 'facility', cert: 'cert', pop: 'pop'})[id] || (id === 'ordin' ? 'ordin:' + c.region.id : id) + ':' + polCk(c.topic);
+  const POL_FAILS = [['bill', '법률안'], ['notice', '국회 입법예고'], ['mnotice', '부처 입법예고'], ['council', '부천시의회'], ['petition', '청원'], ['report', '연구보고서'], ['law', '법령'], ['ordin', '자치법규'], ['rule', '행정규칙'], ['expc', '법령해석'], ['gov', '정부 발표'], ['benefit', '지원 서비스'], ['ythp', '온통청년'], ['grant', '공모사업'], ['facility', '청소년 시설'], ['cert', '인증 프로그램']];
+  const polFailKey = (id, c) => ({gov: 'govall', ythp: 'ythall', council: 'council', grant: 'grantall', facility: 'facility', cert: 'cert', pop: 'pop'})[id] || (id === 'ordin' ? 'ordin:' + c.region.id : id) + ':' + polCk(c.topic);
   function polFailBox(c) {
     const p = c.p, tabs = R.policyTabsFor(c.topic.id), all = POL_FAILS.filter(([id]) => tabs.includes(id)).concat(p.role === 'public-management' ? [] : [['pop', '인구']]);
     const bad = all.map(([id, n]) => [n, p.err[polFailKey(id, c)], p.cache[polFailKey(id, c)]]).filter(x => x[1]);
@@ -147,8 +147,8 @@
   function polLibraryMode(c) {
     const p = c.p, topic = c.topic, t8 = c.t8, region = c.region;
     const counts = {bill: c.bill ? (c.bill.full ? c.bill.rows.length : c.bill.total) : null, law: c.law ? c.law.rows.length : null, ordin: c.ord ? c.ord.rows.length : null};
-    const counts2 = k => { const f = polFeedCache(k, topic); return f && f.rows ? (['notice', 'benefit', 'ythp'].includes(k) ? R.policyFeedSort(k, f.rows, t8).length : f.rows.length) : null; }; // 기간이 지난 것은 목록에서 빠지므로 숫자에서도 뺀다
-    Object.assign(counts, {notice: counts2('notice'), petition: counts2('petition'), report: counts2('report'), gov: counts2('gov'), benefit: counts2('benefit'), ythp: counts2('ythp'), rule: counts2('rule'), expc: counts2('expc'), cert: p.cache.cert && p.cache.cert.bucheon ? (p.region === 'gyeonggi' ? p.cache.cert.gyeonggi : p.cache.cert.bucheon).length : null, stat: p.cache.statidx && p.cache.statidx.list ? p.cache.statidx.list.length : null, survey: p.sv && p.sv.rows ? p.sv.rows.length : null});
+    const counts2 = k => { const f = polFeedCache(k, topic); return f && f.rows ? (['notice', 'mnotice', 'grant', 'benefit', 'ythp'].includes(k) ? R.policyFeedSort(k, f.rows, t8).length : f.rows.length) : null; }; // 기간이 지난 것은 목록에서 빠지므로 숫자에서도 뺀다
+    Object.assign(counts, {notice: counts2('notice'), mnotice: counts2('mnotice'), council: counts2('council'), grant: counts2('grant'), petition: counts2('petition'), report: counts2('report'), gov: counts2('gov'), benefit: counts2('benefit'), ythp: counts2('ythp'), rule: counts2('rule'), expc: counts2('expc'), cert: p.cache.cert && p.cache.cert.bucheon ? (p.region === 'gyeonggi' ? p.cache.cert.gyeonggi : p.cache.cert.bucheon).length : null, stat: p.cache.statidx && p.cache.statidx.list ? p.cache.statidx.list.length : null, survey: p.sv && p.sv.rows ? p.sv.rows.length : null});
     counts.all = R.policyAllFeed(polBoardInput(c)).length;
     const tabName = Object.fromEntries(POL_TABS), fld = R.policyFieldFor(topic.id, topic.words);
     if (fld) tabName.field = fld.label; // 현장 탭 이름은 주제마다 다르다(아동·보육 시설, 노인 일자리·시설 …)
@@ -172,7 +172,8 @@
   // 초안은 받은 숫자로 만든 해석 문장 + 담은 근거(메모·번호) + 시사점 + 참고 자료로, 자리(법적 근거·동향·현황·현장·지원)별 개조식이다. 시사점은 사람이 쓴다(판단은 자동으로 만들지 않는다).
   const polInsightAll = () => store.get('policyInsight', {}) || {};
   const polInsightGet = topic => String(polInsightAll()[polCk(topic)] || '');
-  const polDraftOf = c => R.policyBriefDraft({label: c.topic.label, role: c.p.role, at: polAt(Date.now()), narr: c.narr, mgmt: typeof polPmLines === 'function' && c.p.role === 'public-management' ? polPmLines(c) : null, basket: c.p.basket, insight: polInsightGet(c.topic)});
+  const polLegalOf = c => { const law = c.law, ord = c.p.cache['ordin:bucheon:' + polCk(c.topic)]; return {topic: c.topic, t8: c.t8, laws: law && law.rows, capped: law && law.capped, ordins: ord && ord.rows, busy: c.p.busy, noKey: c.noKey}; }; // 이미 받은 것만 쓴다(새로 부르지 않음)
+  const polDraftOf = c => R.policyBriefDraft({legal: polLegalOf(c), label: c.topic.label, role: c.p.role, at: polAt(Date.now()), narr: c.narr, mgmt: typeof polPmLines === 'function' && c.p.role === 'public-management' ? polPmLines(c) : null, basket: c.p.basket, insight: polInsightGet(c.topic)});
   function polReportSteps(b, d) {
     const st = [['자료 담기', b.length > 0, b.length ? `${b.length}건 담음` : '자료·목록의 [담기]'], ['메모·자리', b.length > 0 && d.noMemo === 0, b.length ? (d.noMemo ? `메모 없는 근거 ${d.noMemo}건` : '모두 메모 있음') : '자료를 담은 뒤'], ['시사점 쓰기', !d.noInsight, d.noInsight ? '직접 작성' : '작성함'], ['복사', false, '한글 문서에 붙이기']];
     return `<ol class="pol-wf" aria-label="보고서 작성 순서">${st.map(([n, done, sub], i) => `<li class="${done ? 'done' : ''}"><span class="pol-wf-n" aria-hidden="true">${done ? ic('check') : i + 1}</span><span class="pol-wf-t"><b>${esc(n)}</b><span class="muted">${esc(sub)}</span></span></li>`).join('')}</ol>`;
@@ -190,7 +191,8 @@
     const bask = `<div class="card2"><div class="ct"><span>근거 노트 <b class="pol-cnt">${b.length}/${R.POLICY_BASKET_MAX}</b></span><span class="muted">이 PC에만 저장 · 다른 PC와 맞추지 않습니다</span></div>${b.length ? `${grp}<div class="acts"><button class="btn sm ghost danger" data-act="polBasketClear">모두 비우기</button></div>` : `<p class="muted pol-note">보고서에 쓸 자료를 모으는 곳입니다. 자료·대시보드의 줄 오른쪽 <b>담기</b>를 누르면 이곳에 쌓입니다. 담은 자료마다 <b>이 자료로 말하려는 것</b>을 한 줄 적고 들어갈 자리(법적 근거·동향·현황·현장·지원)를 고르면, 왼쪽 초안이 번호가 붙은 개조식 문서로 만들어집니다.</p>`}</div>`;
     const GO = p.role === 'plan' ? ['law', 'local', 'support'] : ['support', 'local', 'law'], narrAll = [...pmLines.map(text => ({tone: '', text})), ...[...c.narr].sort((x, y) => GO.indexOf(x.g) - GO.indexOf(y.g))]; // 해석 문장도 관점이 앞세우는 묶음부터
     const narr = narrAll.length ? `<div class="card2"><div class="ct"><span>${pmLines.length ? '경영 비교 해석' : '해석 문장'}</span><span class="muted">숫자 규칙으로 만든 설명 · 판단 기준을 문장에 적었습니다 · 초안에 들어갑니다</span></div><ul class="pol-narr">${narrAll.map(n => `<li class="${esc(n.tone)}"><span class="pol-nd" aria-hidden="true"></span><span class="pol-nt">${esc(n.text)}</span>${n.go ? `<button type="button" class="btn sm ghost" data-act="polNarrGo" data-v="${esc(n.go.mode + '|' + (n.go.tab || '') + '|' + (n.go.at || ''))}">보기</button>` : ''}</li>`).join('')}</ul></div>` : '';
-    const intro = `<p class="muted pol-note pol-rolehint">${esc(rl.name)} 관점 초안은 <b>${esc(rl.order.slice(0, 2).map(id => id === 'mgmt' ? '경영 비교(공시)' : (R.POLICY_BASKET_SECTIONS.find(x => x[0] === id) || [0, id])[1]).join(' → '))}</b> 순으로 앞세웁니다.</p>`;
+    const lead = d.secs.slice(0, 2).map(x => x.title).join(' → '), two = d.secs.length > 1; // 실제로 초안에 있는 절만 말한다
+    const intro = `<p class="muted pol-note pol-rolehint">${lead ? `${esc(rl.name)} 관점 초안${two ? '은' : '에는'} <b>${esc(lead)}</b> ${two ? '순으로 앞세웁니다.' : '절만 있습니다.'}` : '아직 초안에 넣을 자료가 없습니다.'} ${esc(d.legalNote)}</p>`;
     return `${intro}${polReportSteps(b, d)}<div class="pol-grid"><div class="pol-col">${draft}${narr}</div><div class="pol-col">${bask}</div></div>`;
   }
   // ---- 화면 합치기 ----
