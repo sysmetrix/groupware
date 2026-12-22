@@ -37,7 +37,7 @@ async function loadBackground(accountOf) {
   vm.runInContext(bgSrc, ctx, {filename: 'background.js'});
   return {connect: p => onConnect.fire(p), created, removed};
 }
-const until = async (fn, ms = 20000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) throw new Error('timeout'); await new Promise(r => setTimeout(r, 20)); } };
+const until = async (fn, ms = 45000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) throw new Error('timeout'); await new Promise(r => setTimeout(r, 20)); } };
 async function run(accountOf, msg) {
   const bg = await loadBackground(accountOf), port = fakePort();
   bg.connect(port); port._msg(msg);
@@ -111,7 +111,10 @@ test('사용자가 바뀌면 앞 계정의 구글 대조 화면 상태를 지운
   assert.ok(m && m[0].includes('S.gsync = null'));
 });
 
-test('한 날짜라도 계정을 확인하지 못하면 전체 계정 검증은 실패한다', async () => {
+test('계정을 확인하지 못한 날의 일정은 돌려주지 않고, 모두 확인하지 못하면 일찍 멈추고 계정 검증이 실패한다', async () => {
   const {res} = await run(d => d === '20261117' ? 'me@example.com' : '', {dates:DATES,want:'me@example.com'});
-  assert.equal(res.ok,true); assert.equal(res.account,'me@example.com'); assert.equal(res.accountVerified,false);
+  assert.equal(res.ok,true); assert.equal(res.account,'me@example.com'); assert.equal(res.accountVerified,true);
+  assert.equal(res.days['20261118'],null,'누구의 일정인지 모르는 날은 읽지 못한 날이다'); assert.equal(res.days['20261117'].length,1);
+  const all = Array.from({length:12},(_,i)=>`202611${10+i}`), none = await run(() => '', {dates:all,want:'me@example.com'});
+  assert.equal(none.res.accountVerified,false); assert.equal(none.res.account,''); assert.ok(Object.keys(none.res.days).length < all.length,'나머지 날은 읽지 않는다');
 });

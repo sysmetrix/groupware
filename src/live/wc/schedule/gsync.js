@@ -139,6 +139,8 @@
     for (let pass = 0; pass < 3 && pending.length; pass++) {
       const r = await gsyncRead(pending, pass > 0, m => { st.busy = {done: m.done, total: m.total, pass}; if (S.open && S.view === 'gsync') renderMain(); }, want);
       if (currentKey !== owner || gsyncScope(gsyncCfg()) !== scope) { failed = {error: 'settings-changed'}; break; }
+      // 다시 읽기가 늦거나 모두 덜 그려졌으면 다른 날의 결과는 살린다. 다시 읽으려던 날은 첫 회차의 '없음'을 믿을 수 없으므로 미확인으로 돌린다.
+      if (pass > 0 && (r.ok ? !r.account && Object.values(r.days || {}).every(l => l === null) : r.error === 'timeout')) { for (const d of pending) days[d] = null; break; }
       if (!r.ok) { failed = r; break; }
       const found = typeof r.account === 'string' ? r.account.trim().toLowerCase() : '';
       if (!found || r.accountVerified !== true) { failed = {error: r.accountVerified === undefined && typeof extInfo === 'function' && extInfo().outdated ? 'ext-old' : 'account-unknown'}; break; }
