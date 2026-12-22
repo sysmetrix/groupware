@@ -205,7 +205,7 @@ test('화면: 키는 되돌려 받지 않고 저장 때만 보내며, 모든 글
   const gov = await read('src/live/governance-model.mjs');
   assert.match(gov, /'updateCheck', 'externalConn'\]/);
   const rs = await read('src/live/wc/settings/report-settings.js');
-  assert.match(rs, /\['set-conn', '외부 연결'\]/);
+  assert.match(rs, /\['set-conn', '연결'\]/);
   assert.match(rs, /settingsPane === 'set-conn' && typeof extConnLoad === 'function'/);
 });
 

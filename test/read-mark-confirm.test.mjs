@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {SETX_SECTIONS} from '../src/live/settings-transfer.mjs';
 
 const read = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
 const pane = read('work/detail-pane.js');
@@ -14,10 +15,12 @@ test('readMarkOk asks by default and skips the question when turned off', () => 
   vm.createContext(ctx);
   vm.runInContext(pick(pane, 'readMarkOk') + '; globalThis.f = readMarkOk;', ctx);
   assert.equal(ctx.f('열까요?'), false);
-  assert.match(asked[0], /설정 > 화면·알림에서 끌 수 있습니다/);
+  assert.equal(asked[0], '열까요?', '상세 설정을 열지 않은 사람에게는 보이지 않는 곳을 안내하지 않는다');
+  ctx.settingsAdv = () => true; ctx.f('열까요?');
+  assert.match(asked[1], /설정 > 업무·홈에서 끌 수 있습니다/);
   ctx.S.settings.readMarkConfirm = false;
   assert.equal(ctx.f('열까요?'), true);
-  assert.equal(asked.length, 1);
+  assert.equal(asked.length, 2);
 });
 
 test('every unread-open path goes through readMarkOk and the setting is saved and reset', () => {
@@ -26,5 +29,5 @@ test('every unread-open path goes through readMarkOk and the setting is saved an
   const set = read('settings/report-settings.js');
   assert.match(set, /sw\('readMarkConfirm', st\.readMarkConfirm !== false/);
   assert.match(set, /const allowed = \[[^\]]*'readMarkConfirm'/);
-  assert.match(set, /SETTINGS_RESET_KEYS = \[[^\]]*'readMarkConfirm'/);
+  assert.ok(SETX_SECTIONS.work.includes('readMarkConfirm'));
 });

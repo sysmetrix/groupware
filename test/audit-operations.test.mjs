@@ -93,7 +93,7 @@ test('people distinguish global name search from filtering fetched rows', () => 
 });
 
 test('settings label the allowlisted file and keep destructive actions behind confirmation', async () => {
-  const S = {settings:{theme:'dark', budget:[], ai:{key:'not-exported'}, todos:['not-exported']}};
+  const S = {settings:{setAdv:true, theme:'dark', budget:[], ai:{key:'not-exported'}, todos:['not-exported']}};
   const downloads = [], prompts = [];
   const {vSettings, settingsExport, settingsImport} = use('settings/report-settings', 'vSettings,settingsExport,settingsImport', {
     S, window:{}, document:{documentElement:{dataset:{}}}, localStorage:{getItem:()=> null,length:0},
@@ -102,7 +102,7 @@ test('settings label the allowlisted file and keep destructive actions behind co
     confirm: msg => { prompts.push(msg); return false; },
   });
   const html = vSettings();
-  for (const label of ['업무·조회', '화면·알림·업데이트', '예산', '이 PC에 저장된 자료']) assert.ok(html.includes(`<h2>${label}</h2>`), label);
+  for (const label of ['기본', '업무·홈', '예산', '이 PC에 저장된 자료']) assert.ok(html.includes(`<h2>${label}</h2>`), label);
   assert.match(html, /자료 백업이 아닙니다/);
   assert.match(html, /data-act="setExport">설정만 내보내기 \(JSON\)/);
   assert.match(html, /<section aria-label="위험 구역">(?:(?!<\/section>).)*data-act="resetAll"/s);
@@ -110,6 +110,6 @@ test('settings label the allowlisted file and keep destructive actions behind co
   settingsExport();
   assert.deepEqual(JSON.parse(downloads[0][1]).settings, {theme:'dark', budget:[]});
   await settingsImport({files:[{size:500, text:async ()=> setxBuild({theme:'light'})}]});
-  assert.match(prompts[0], /화면 테마.*덮어쓰입니다/s);
+  assert.match(prompts[0], /화면 색.*덮어쓰입니다/s);
   assert.equal(S.settings.theme, 'dark');
 });

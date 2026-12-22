@@ -63,6 +63,20 @@
       return (typeof attBinders === 'function' ? attBinders() : ['근무상황부(전략기획부)', '근무상황부(경영지원부)']).includes(v) ? v : '';
     } catch { return ''; }
   }
+  // 기록물철 목록을 신청 창 안에서 바로 바꾼다(설정의 '근태 신청 기록물철'과 같은 값). 비우면 재단 기본 두 곳.
+  function attBinderEditHtml(open, binders) {
+    if (!open) return '<button type="button" class="btn sm ghost att-binder-more" data-att-act="binderEdit">찾는 기록물철이 없나요?</button>';
+    return `<div class="att-binder-edit"><label for="att_binders" class="att-field-lbl">기록물철 부서 이름 <span class="att-opt">쉼표로 구분, 최대 6개</span></label><div class="att-binder-line"><input class="inp att-inp" id="att_binders" maxlength="180" value="${esc(binders.map(b => b.slice(6, -1)).join(', '))}" placeholder="예) 전략기획부, 경영지원부" autocomplete="off"><button type="button" class="btn sm" data-att-act="binderSave">저장</button></div></div>`;
+  }
+  function attBinderAct(act, st, ui, paint, ov) {
+    ui.binders = act === 'binderEdit';
+    if (ui.binders) { paint(); $('#att_binders')?.focus(); return; }
+    S.settings.attBinders = R.attBinderNames(($('#att_binders') || {}).value);
+    const list = attBinders(), saved = saveLocal();
+    if (!list.includes(st.binder)) st.binder = list.length === 1 ? list[0] : '';
+    paint(); ov.querySelector('input[name="att_binder"]')?.focus();
+    toast(saved ? '기록물철 목록을 저장했습니다. 다음 신청에도 이 목록이 나옵니다.' : '저장하지 못해 이번 신청에서만 쓸 수 있습니다.');
+  }
   function attSaveBinder(v) {
     try { if (v) LS.set(ATT_BINDER_KEY, v); } catch {}
   }

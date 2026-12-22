@@ -377,7 +377,7 @@
   // 안 읽은 문서·메일을 열면 그룹웨어에 읽음으로 남는다. 결재를 이어서 처리할 때 매번 묻는 것이 번거로우면 설정에서 끌 수 있다(기본은 묻기).
   function readMarkOk(text) {
     if (S.settings && S.settings.readMarkConfirm === false) return true;
-    return confirm(text + '\n\n(이 확인은 설정 > 화면·알림에서 끌 수 있습니다.)');
+    return confirm(text + (typeof settingsAdv === 'function' && settingsAdv() ? '\n\n(이 확인은 설정 > 업무·홈에서 끌 수 있습니다.)' : ''));
   }
   // 처리 창·첨부 링크·비서 대화의 대용량 첨부에 넣어도 되는 주소인지 본다: 같은 출처, https 그룹웨어 하위 도메인, 내부 Synap 문서 보기만.
   // 수집기(collector.browser.js 의 첨부 미리보기 주소 검사)와 같은 기준이다. 한쪽을 바꾸면 다른 쪽도 바꾼다(시험 url-rule-parity 가 본다). 통과하면 절대 주소, 아니면 ''.

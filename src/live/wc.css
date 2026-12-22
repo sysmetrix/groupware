@@ -2505,7 +2505,23 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .set-body>section[aria-label="위험 구역"]>h2{color:var(--hi)}
 .wc .set-body>section[aria-label="위험 구역"]>.set{border-top-color:color-mix(in srgb,var(--hi) 24%,var(--line))}
 /* 구역 전환: 찾는 동안(data-find)에는 모두 보이고, 아니면 고른 구역만 보인다. 구역 몇 개를 묶는 '데이터·관리'만 여러 카드다. */
-.wc .set-shell:not([data-find]) :is(.set-body[data-pane="set-work"]>:not(#set-work),.set-body[data-pane="set-me"]>:not(#set-me),.set-body[data-pane="set-ai"]>:not(#set-ai),.set-body[data-pane="set-look"]>:not(#set-look),.set-body[data-pane="set-budget"]>:not(#set-budget),.set-body[data-pane="set-auto"]>:not(#set-auto),.set-body[data-pane="set-conn"]>:not(#set-conn),.set-body[data-pane="set-manage"]>:not(#set-move):not(#set-data):not(#set-admin):not([aria-label="위험 구역"])){display:none}
+.wc .set-shell:not([data-find]) :is(.set-body[data-pane="set-basic"]>:not(#set-basic,.set-hidden),.set-body[data-pane="set-work"]>:not(#set-work,#set-budget),.set-body[data-pane="set-ai"]>:not(#set-ai,#set-auto),.set-body[data-pane="set-conn"]>:not(#set-conn),.set-body[data-pane="set-manage"]>:not(#set-move,#set-data,#set-admin,[aria-label="위험 구역"])){display:none}
+/* 기본 설정만 보일 때: 왼쪽 메뉴 없이 한 줄로. 맨 아래에는 처음 값·자료 지우기·버전만 */
+.wc .set-simple{grid-template-columns:minmax(0,820px)}
+.wc .set-simple #set-basic>h2{display:none}.wc .set-simple #set-basic>.set{border-top:0}
+.wc .set-foot{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 20px;border-top:1px solid var(--line)}
+.wc .set-foot .muted{margin-left:auto;font-size:12px}
+.wc .set-shell[data-find] .set-foot{display:none}
+.wc .set-hidden{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:0}
+.wc .pgh h1[data-act="setTitle"]{cursor:default;user-select:none}
+.wc .xc-fold{padding:14px 0;border-bottom:1px solid var(--line)}
+.wc .xc-fold>summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;cursor:pointer;list-style:none}
+.wc .xc-fold>summary::-webkit-details-marker{display:none}
+.wc .xc-fold>summary::after{content:'▾';margin-left:auto;color:var(--muted)}.wc .xc-fold[open]>summary::after{content:'▴'}
+.wc .xc-fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+.wc .xc-fold>summary b{font-size:14px;font-weight:650}.wc .xc-fold>summary .muted{font-size:13px}.wc .xc-fold>summary em{font-style:normal;font-weight:700;color:var(--md)}
+.wc .xc-fold[open]>#extPubBox{margin-top:14px}
+.wc .att-binder-more{justify-self:start}.wc .att-binder-edit{display:grid;gap:6px}.wc .att-binder-line{display:flex;gap:8px;align-items:center}.wc .att-binder-line .att-inp{flex:1;min-width:0}
 @media (prefers-reduced-motion:no-preference){.wc .set-body>*{animation:setIn .22s ease both}@keyframes setIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}}
 .wc .set .si{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 28px;padding:14px 0;border-bottom:1px solid var(--line)}
 .wc .set>.si:last-child,.wc .si-adv>.si:last-child{border-bottom:0}
@@ -2515,7 +2531,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .set .si-t .muted{display:block;margin:0;font-size:13px;line-height:1.55}
 .wc .si-c{min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
 .wc .si.wide .si-c{justify-content:flex-start}
-.wc .si-c .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wc .si-c .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0}
 .wc .si-c .bar{display:flex;align-items:center;gap:8px}
 .wc .si-c label,.wc .si-c .sw-l{margin-right:0}
 .wc .si-list{display:grid;gap:8px;width:100%}

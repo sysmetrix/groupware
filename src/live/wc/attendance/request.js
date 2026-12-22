@@ -33,7 +33,7 @@
       S.paletteOpen = true; S.menuOpen = ''; S.helpOpen = false;
       const ov = $('#overlay');
       delete ov.dataset.attFocused;
-      const ui = {tp: '', tpEarly: false};
+      const ui = {tp: '', tpEarly: false, binders: false};
       const leave = {owner: typeof getUserKey === 'function' ? getUserKey() : '', snapshot: S.raw, state: '', holidays: new Map()};
       const paintLeave = () => {
         const box = $('#att_leave_preview');
@@ -101,6 +101,7 @@
           + '<div class="att-sec">' + detailHtml + '</div>'
           + '<div class="att-sec att-meta-sec">'
           + choices('att_binder', '기록물철', attBinders().map(b => [b, b.slice(6, -1)]), st.binder || '', 'att-choice-compact att-binder-row')
+          + (typeof attBinderEditHtml === 'function' ? attBinderEditHtml(ui.binders, attBinders()) : '')
           + '<div class="att-title-wrap"><div class="att-title-head"><label for="att_title" class="att-field-lbl">신청 제목</label><span class="att-basis" id="att_basis">' + esc(st.basis || '자동 생성') + '</span></div>' + inp('att_title', st.title, '') + '</div>'
           + '</div></div>'
           + '<div class="att-foot"><div class="att-foot-msg"><div id="att_err" role="alert"></div><span class="att-hint">신청완료 후 결재 팝업을 엽니다 · 최종 결재는 직접</span></div><div class="att-foot-acts"><button type="button" class="btn" id="askNo">취소</button><button type="button" class="btn primary" id="askOk">신청서 채우기</button></div></div>'
@@ -134,6 +135,7 @@
             if (act === 'closeDlg') { done(null); return; }
             if (act === 'leaveRefresh') { loadLeave(true); return; }
             read();
+            if (act === 'binderEdit' || act === 'binderSave') { attBinderAct(act, st, ui, paint, ov); return; }
             if (act === 'quickDate') {
               const iso = btn.dataset.v;
               if (!iso) return;

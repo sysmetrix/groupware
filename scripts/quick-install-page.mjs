@@ -65,7 +65,7 @@ a{color:var(--accent-text);text-underline-offset:2px}
   <li><a href="https://gw.bwyf.or.kr/" target="_blank" rel="noopener">그룹웨어</a>에 로그인한 뒤 북마크바의 <b>GW 비서 열기</b>를 누릅니다.</li></ol></section>
 <section class="card"><h2>알아 둘 점</h2>
   <ul class="info-list"><li>새 버전은 배포 뒤 10분쯤 안에 각 PC가 알아채고, GW 비서를 쓰고 있지 않을 때(닫혀 있을 때나 그룹웨어를 새로 열 때) 자동으로 바뀝니다.</li>
-  <li>개인 설정과 숨김 표시는 PC마다 저장되며, 옮기려면 설정 → “다른 PC로 설정 옮기기”를 쓰세요.</li>
+  <li>개인 설정과 숨김 표시는 PC마다 따로 저장됩니다.</li>
   <li>업무자료나 비밀번호를 외부로 보내지 않으며, 해시 검사로 전송 중 변조를 확인합니다.</li></ul>
   <small>현재 코드 v${version} · SHA-256 ${hash}</small></section>
 </body></html>`;

@@ -303,6 +303,7 @@
     if (view === 'budget' && param === 'audit' && typeof expAuditOpen === 'function') { expAuditOpen(); return; }
     if (view === 'budget' && param === 'mine') { if (go('budget') !== false) { budgetSetMode('mine'); renderMain(); } return; }
     if (view === 'budget' && param === 'plan') { if (go('budget') !== false) { budgetSetMode('detail', 'plan'); renderMain(); } return; }
+    if (view === 'settings' && /^set-[a-z]+$/.test(param || '')) { HOME_ACTS.setOpen(null, param); return; }
     if (view === 'today' && param === 'ref') { todayShowReference(); go('today'); return; }
     go(view);
   };

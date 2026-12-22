@@ -2,6 +2,9 @@
 // import 줄은 Node(시험·스크립트)용이다. 빌드는 이 줄을 지우고 briefing.mjs와 한 범위로 이어 붙인다.
 import {attNonWorkday, dayNumber, fmtYmd, kstNow} from './briefing.mjs';
 
+/** 쉼표·줄바꿈으로 적은 기록물철 부서 이름을 목록으로(괄호가 든 이름·중복은 빼고 6개까지). 설정과 근태 신청 창이 함께 쓴다. */
+export const attBinderNames = v => [...new Set(String(v ?? '').split(/[,\n]/).map(w => w.trim()).filter(w => /^[^()\s][^()]{0,28}$/.test(w)))].slice(0, 6);
+
 const LEAVE_PREVIEW_TYPES = {
   연차: ['basic', '기본연차', 480], 오전반차: ['basic', '기본연차', 240], 오후반차: ['basic', '기본연차', 240],
   외출: ['basic', '기본연차', 0], 조퇴: ['basic', '기본연차', 0], 대체휴가: ['change', '대체휴가', 480],

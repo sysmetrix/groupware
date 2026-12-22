@@ -38,8 +38,8 @@ test('round trip: parse restores values and reports changed items', () => {
   assert.equal(r.patch.refreshMin, 10); assert.equal(r.patch.fontSize, 'l');
   const labels = r.changed.map(c => c.label);
   assert.ok(labels.includes('자동 새로고침') && labels.includes('글자 크기') && labels.includes('구글 일정(계정·캘린더·색)'));
-  assert.ok(r.same.includes('화면 테마'));
-  assert.ok(!labels.includes('화면 테마'));
+  assert.ok(r.same.includes('화면 색'));
+  assert.ok(!labels.includes('화면 색'));
 });
 
 test('parse is idempotent: importing what is already set changes nothing', () => {
@@ -66,7 +66,7 @@ test('parse ignores unknown/secret keys and skips malformed values', () => {
   const r = setxParse(file, {fontSize: 'm', mailCount: 50});
   assert.equal(r.ok, true);
   assert.deepEqual(Object.keys(r.patch).sort(), ['fontSize', 'mailCount']);
-  assert.deepEqual(r.skipped.sort(), ['구글 일정(계정·캘린더·색)', '자동 새로고침', '화면 테마'].sort());
+  assert.deepEqual(r.skipped.sort(), ['구글 일정(계정·캘린더·색)', '자동 새로고침', '화면 색'].sort());
   assert.equal(({}).polluted, undefined);
 });
 
