@@ -115,6 +115,20 @@
   check('홈 메일 숫자를 누르면 안 읽음 필터가 열림', unreadTab, '안 읽음 필터가 선택되지 않았습니다');
   check('홈 수치와 안 읽음 목록의 행 수가 일치', Number.isInteger(unreadCount) && unreadCount === $$('#main [data-act="selMail"]').length, `홈 ${unreadCount}건 / 목록 ${$$('#main [data-act="selMail"]').length}건`);
 
+  // v1.204 대화창을 꺼 둔 기본 상태에서도 홈 단추와 비서에게 물은 답이 눈에 보여야 한다.
+  journey = '홈 단추와 꺼 둔 대화창';
+  await nav('home');
+  click(await until(() => $('[data-act="homeRisks"]')));
+  const risk = await until(() => $('#hmRisk [data-act="homeNext"]'));
+  check('놓치기 쉬운 일을 누르면 이유가 홈에 펼쳐짐', risk && /지났습니다|안입니다|않았습니다|합니다/.test(text($('#hmRisk'))), text($('.hm-sigs')));
+  click($('[data-act="homeRisks"]')); check('다시 누르면 접힘', !$('#hmRisk'));
+  check('기본값에서는 대화창이 보이지 않음', !$('.hm3-chat'));
+  { const g = $('#gsearch'); g.focus(); g.value = '이번 주 일정 확인해줘'; g.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', bubbles: true, composed: true, cancelable: true})); }
+  check('검색창에서 비서에게 물으면 꺼 둔 대화창이 열리고 답이 보임', await until(() => /일정에서 확인된|일정/.test(text($('.hm3-chat #chLog'))) ? true : null, 6000), text($('.hm3-chat')).slice(0, 120));
+  await until(() => $('.ch-stop') ? null : true, 6000);
+  click($('[data-act="chatHomeClose"]')); await wait(150);
+  check('대화창 닫기를 누르면 다시 숨음', !$('.hm3-chat') && !!$('#hm'));
+
   // ---------- 5. 비서에게 묻기 (다른 여정이 비서를 쓰므로 먼저 설정에서 켜고 확인) ----------
   journey = '5. 비서에게 묻기';
   await nav('settings');

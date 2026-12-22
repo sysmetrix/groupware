@@ -287,11 +287,12 @@ test('v0.93.0: 문서 금액·공지 관련성(흔한 낱말 제외)', () => {
   assert.deepEqual(hits.map(h => h.title), ['마을축제 홍보 안내', '데이터 분석 교육']);
 });
 
-test('v0.94.0: 홈 "챙겨 둘 것"에 놓치기 쉬운 일 신호가 있고, 누르면 비서가 점검한다', () => {
+test('v0.94.0: 홈 "챙겨 둘 것"에 놓치기 쉬운 일 신호가 있고, 누르면 홈에서 이유를 펼친다(v1.204: 비서 대화창이 꺼져 있어도 보인다)', () => {
   const home = fs.readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8');
   assert.match(home, /homeRiskSig\(\)/);
-  assert.match(home, /data-v="risks"/);
-  assert.match(home, /v === 'risks'[\s\S]{0,200}chatSend\('이번 주에 내가 놓치기 쉬운 거 있어\?'\)/);
+  assert.match(home, /data-act="homeRisks" aria-expanded=/);
+  assert.match(home, /HOME_ACTS\.homeRisks = /);
+  assert.doesNotMatch(home, /chatSend\(/, '홈 단추가 숨은 대화창으로 답을 보내지 않는다');
   const read = fs.readFileSync(new URL('../src/live/wc/chat/tools-read.js', import.meta.url), 'utf8');
   assert.match(read, /name: 'get_resource_status', label: '자원 예약 현황'/);
 });

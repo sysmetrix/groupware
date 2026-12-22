@@ -275,6 +275,7 @@
         "chatKey",
         "chatMode",
         "chatNoteFromView",
+        "chatOnHome",
         "chatRefresh",
         "chatRegisterTool",
         "chatSave",

@@ -1722,13 +1722,15 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .hm3 #hmTop{display:flex;flex-direction:column;gap:24px}
 .wc .hm3-rail{grid-area:rail;min-width:0;padding:0 0 0 28px;border-left:1px solid var(--line)}
 /* v1.113: 오른쪽은 일정 → 연차 → 날씨 순(날씨가 일정을 밀어내지 않게). 정책 동향·뉴스는 대화 아래 전체 폭 두 칸에 놓아 오른쪽 열 아래 빈칸을 없앤다. */
-.wc .hm3-rail #hmWx{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
+.wc .hm3-rail #hmWx,.wc .hm3-rail #hmNews{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
+.wc .hm3-rail #hmNews:empty{display:none}
+.wc .hm3-rail .hm-news .hm-card-h{flex-wrap:wrap;gap:8px}
 .wc .hm3-rail #hmWx:empty{display:none}
 .wc .wx-fc-t{display:inline-block;margin:0 0 10px}
 .wc .hm3-info{grid-area:info;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px;align-items:start;margin-top:36px;padding-top:24px;border-top:1px solid var(--line)}
 .wc .hm3-info:empty{display:none}
 .wc .hm3-info>.hm-card{margin:0;min-width:0}
-.wc .hm3-rail #hmDash{display:flex;flex-direction:column;align-items:stretch;gap:0;margin:0;padding:0;border:0}
+.wc .hm3-rail #hmDash{order:0;display:flex;flex-direction:column;align-items:stretch;gap:0;margin:0;padding:0;border:0}
 .wc .hm3-rail .hm-tl-t{white-space:nowrap}
 .wc .hm3-core{min-width:0}
 .wc .hm3-h{margin:0 0 6px}
@@ -2359,7 +2361,21 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc #hm .hm-next .hm-next-t,.wc .desk .hm-next .hm-next-t{font-size:20px;line-height:1.35;margin:6px 0 4px}
 .wc #hm .hm-next-a{align-items:center;gap:16px}
 .wc #hm .hm-next-more{margin-top:12px;font-size:13px;color:var(--muted)}
-.wc #hm .hm-next-more-l{font-weight:500;color:var(--fg)}
+.wc .hm-next-l{list-style:none;margin:4px 0 0;padding:0}
+.wc .hm-next-r{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:4px 8px;margin:0;border:0;border-radius:8px;background:none;color:var(--fg);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.wc .hm-next-r:hover{background:var(--soft)}
+.wc .hm-next-r:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.wc .hm-next-rk{flex:none;width:52px;font-size:12px;color:var(--muted)}
+.wc .hm-next-rt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wc .hm-next-rs{flex:none;max-width:55%;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.wc .hm-next-rs.hot{color:var(--hi)}
+.wc .hm-next-l{margin-inline:-8px}
+.wc .hm-risk{margin-top:8px}
+.wc .hm-risk .hm-next-r{flex-wrap:wrap;gap:0 10px}
+.wc .hm-risk .hm-next-rt{flex-basis:100%}
+.wc .hm-risk .hm-next-rs{max-width:none;flex:1 1 auto}
+.wc .hm-risk-n{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.wc .hm-nextday{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
 .wc #hm .hm-link,.wc #hm .hm3-act{display:inline-flex;align-items:center;min-height:32px;padding:0 2px;border:0;border-radius:4px;background:none;box-shadow:none;color:var(--accent);font-size:13px;font-weight:700;text-decoration:none;cursor:pointer;white-space:nowrap}
 .wc #hm .hm-link:hover,.wc #hm .hm3-act:hover{text-decoration:underline;text-underline-offset:3px}
 .wc #hm #hmTop>.hm-sigs{padding:12px 0}
@@ -3302,7 +3318,9 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
    구조(DOM)는 그대로이고 .hm3-main·#hmTop 을 display:contents 로 풀어 격자 칸에 직접 놓는다. 좁은 화면(760px 미만)과 solo(오른쪽 열 없음)는 예전 그대로다. */
 @container (min-width:760px){
 .wc .hm3-grid:not(.solo) .hm3-main,.wc .hm3-grid:not(.solo) #hmTop{display:contents}
-.wc .hm3-grid:not(.solo){grid-template-areas:"next rail" "core rail" "bud rail" "chat rail" "sigs rail" "info info";grid-template-rows:auto auto auto auto 1fr auto}
+/* v1.204: 챙겨 둘 것은 오늘 현황 바로 아래(첫 화면 안), 정책 동향은 왼쪽 열, 관련 뉴스는 오른쪽 열 날씨 아래. 두 열이 비슷한 길이로 끝나고, 남는 높이는 마지막 줄이 받는다. */
+.wc .hm3-grid:not(.solo){grid-template-areas:"next rail" "core rail" "sigs rail" "bud rail" "chat rail" "info rail";grid-template-rows:auto auto auto auto auto 1fr}
+.wc .hm3-grid:not(.solo)>.hm3-info{margin-top:28px;grid-template-columns:minmax(0,1fr)}
 .wc .hm3-grid:not(.solo) #hmTop>.hm-next{grid-area:next}
 .wc .hm3-grid:not(.solo) #hmTop>.hm3-core{grid-area:core}
 .wc .hm3-grid:not(.solo) #hmTop>.hm-sigs{grid-area:sigs}
@@ -3310,9 +3328,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .hm3-grid:not(.solo)>.hm3-chat{grid-area:chat}
 .wc .hm3-grid:not(.solo)>.hm3-rail{grid-area:rail}
 @container (min-width:760px){
-  .wc .hm3-grid.no-chat:not(.solo):not(.no-info){grid-template-areas:"next rail" "core rail" "bud rail" "sigs rail" "info rail";grid-template-rows:auto auto auto auto 1fr}
-  .wc .hm3-grid.no-chat:not(.solo):not(.no-info)>.hm3-info{margin-top:20px;grid-template-columns:minmax(0,1fr)}
-  .wc .hm3-grid.no-chat.no-info:not(.solo){grid-template-columns:minmax(0,1fr);grid-template-areas:"next" "core" "bud" "sigs" "rail";grid-template-rows:auto}
+  .wc .hm3-grid.no-chat.no-info:not(.solo){grid-template-columns:minmax(0,1fr);grid-template-areas:"next" "core" "sigs" "bud" "rail";grid-template-rows:auto}
   .wc .hm3-grid.no-chat.no-info:not(.solo)>.hm3-rail{grid-column:1;grid-row:auto;margin-top:20px;padding-left:0;border-left:0}
   .wc .hm3-grid.no-chat.no-info:not(.solo) #hmDash,.wc .hm3-grid.no-chat.no-info:not(.solo) #hmWx{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;align-items:start}
 }

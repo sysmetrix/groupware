@@ -155,7 +155,7 @@
   function chatNoteFromView(v) { chatState().fromView = v && v !== 'home' ? v : ''; }
   const chatHeadActsHtml = () => {
     const fv = typeof S !== 'undefined' && S.view === 'home' ? chatState().fromView : '', lb = fv && fv !== 'home' ? ((typeof VIEWS !== 'undefined' && (VIEWS.find(x => x.id === fv) || {}).label) || '이전 화면') : '';
-    return `${lb ? `<button class="ch-hbtn" data-act="chatReturnView" title="이전 화면으로">${ic('back')}<span>${esc(lb)} 화면으로</span></button>` : ''}${chatState().msgs.length ? `<button class="ch-hbtn" data-act="chatClear" title="대화 기록을 지우고 새로 시작합니다">${ic('refresh')}<span>새 대화</span></button>` : ''}<button class="ch-hbtn" data-act="chatSetupAi" aria-label="${chatMode().ready ? 'AI 설정' : 'AI 설정 (연결 안 됨)'}" title="${chatMode().ready ? 'AI 설정' : 'AI 설정 · 아직 연결한 AI가 없습니다'}">${ic('gear')}<span>AI 설정</span></button>`;
+    return `${lb ? `<button class="ch-hbtn" data-act="chatReturnView" title="이전 화면으로">${ic('back')}<span>${esc(lb)} 화면으로</span></button>` : ''}${chatState().msgs.length ? `<button class="ch-hbtn" data-act="chatClear" title="대화 기록을 지우고 새로 시작합니다">${ic('refresh')}<span>새 대화</span></button>` : ''}<button class="ch-hbtn" data-act="chatSetupAi" aria-label="${chatMode().ready ? 'AI 설정' : 'AI 설정 (연결 안 됨)'}" title="${chatMode().ready ? 'AI 설정' : 'AI 설정 · 아직 연결한 AI가 없습니다'}">${ic('gear')}<span>AI 설정</span></button>${typeof homeOff === 'function' && homeOff('chat') ? `<button class="ch-hbtn" data-act="chatHomeClose" title="대화창을 닫습니다. 대화 기록은 남습니다">${ic('x')}<span>닫기</span></button>` : ''}`;
   };
 
   function chatView() {
@@ -167,10 +167,22 @@
 
   function chatAutosize(el) { if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, 168) + 'px'; }
 
+  // v1.204 홈 대화창을 꺼 둔 경우(기본값): 이번 방문에 직접 물은 말이 있거나 대화를 열면 [닫기]를 누를 때까지 대화창을 보인다. 자동화가 보낸 문장으로는 열지 않는다.
+  function chatOnHome() {
+    if (typeof homeOff !== 'function' || !homeOff('chat')) return true;
+    const st = chatState();
+    if (st.homeAsk) return true; // '비서와 대화'를 눌러 열었다
+    const cut = st.homeCut ? st.msgs.findIndex(m => m.id === st.homeCut) : -1;
+    return st.msgs.some((m, i) => i > cut && m.role === 'user' && !m.restored && !m.auto);
+  }
+  HOME_ACTS.chatHomeClose = () => { const st = chatState(), last = st.msgs[st.msgs.length - 1]; st.homeCut = last ? last.id : ''; st.homeAsk = false; renderMain(); };
   // 대화 영역만 다시 그린다. 입력창(값·선택·포커스·IME)은 건드리지 않는다.
   function chatRefresh(force) {
     const log = $('#chLog');
-    if (!log) return;
+    if (!log) { // 꺼 둔 대화창으로 질문이 들어왔다: 홈을 다시 그려 대화창을 보인다
+      if (S.view === 'home' && typeof homeOff === 'function' && homeOff('chat') && chatOnHome()) { renderMain(); const sec = $('.hm3-chat'); if (sec && typeof sec.scrollIntoView === 'function') sec.scrollIntoView({block: 'center'}); }
+      return;
+    }
     const st = chatState();
     const near = log.scrollHeight - log.scrollTop - log.clientHeight < 90;
     const top = log.scrollTop, hasCurrent = st.msgs.some(m => !m.restored);
