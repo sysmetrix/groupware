@@ -287,6 +287,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     if (!TD.sel) { const active = root.activeElement; todoReturnFocus = {element: active, act: active?.dataset?.act, id: active?.dataset?.id}; window.addEventListener('keydown', todoWorkspaceKey, true); todoMainObserver = new MutationObserver(() => { if (!TD.sel || !(S.view === 'mytodo' || TD.over)) todoCleanupWorkspace(); }); const main = $('#main'); if (main) todoMainObserver.observe(main, {childList: true}); }
     if (id === 'new' && TD.pendingDraft) { TD.draft = TD.pendingDraft; TD.pendingDraft = null; }
     todoSubEditEnd(); TD.sel = id; TD.subDraft = ''; TD.subAddError = ''; TD.subRecovery = null; TD.subAddUncertain = false; TD.uncertain = false; TD.editBase = id === 'new' ? null : {...todoFind(id)}; todoFilesReset(); todoPreviewClose(); TD.dirty = false; TD.linkOpen = false; TD.linkQ = ''; TD.edMeta = null; TD.hours = null; TD.fileView = {id, loading: true};
+    if (typeof flowRemember === 'function' && id !== 'new' && todoFind(id)) flowRemember('todo:' + id, todoFind(id).title, () => { open('today'); if (S.open && todoFind(id)) todoOpen(id); });
     if (id !== 'new' && todoGwOk()) {
       todoLoadFiles(id);
       const owner = currentKey, request = TD.fileView;

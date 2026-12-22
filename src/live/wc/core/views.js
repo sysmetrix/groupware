@@ -311,3 +311,85 @@
   // v1.80.0: 핵심 화면(할 일·일정·근태·예산·결재메일) 머리에 'AI 팀 점검' 단추를 붙인다(AI 연결·에이전트 팀 켬일 때만, chat/team.js).
   const pgh = (title, sub = '', tools = '') => { const tb = typeof teamAreaBtn === 'function' && typeof R.teamAreaOfTitle === 'function' ? teamAreaBtn(R.teamAreaOfTitle(title)) : ''; const all = tb + tools; return `<div class="pgh"><h1>${title}</h1>${sub ? `<span class="sub">${sub}</span>` : ''}${all ? `<div class="tools">${all}</div>` : ''}</div>`; };
 
+
+  // 원본 주소는 읽기 창만 허용하고 새 결재 주소는 숫자 키로 재구성한다.
+  function flowSource(href, title, origin) {
+    let u;
+    try { u = new URL(href, origin); } catch { return null; }
+    if (u.origin !== origin || !/^#\/?popup\?/i.test(u.hash)) return null;
+    const p = new URLSearchParams(u.hash.slice(u.hash.indexOf('?') + 1));
+    const id = p.get('diKeyCode'), uid = p.get('muid'), mb = p.get('boxName') || p.get('mbox') || 'INBOX';
+    if (p.get('callComp') === 'UCAP001' && /^\d+$/.test(id)) return {t:'doc', k:`u:${id}`, ti:title || `결재문서 ${id}`, u:`${origin}/#/popup?MicroModuleCode=ea&diKeyCode=${id}&callComp=UCAP001`};
+    if (/^\d+$/.test(uid) && !p.has('mailKind') && (p.get('MicroModuleCode') === 'mail' || p.has('boxName'))) return {t:'mail', k:`mail:${mb}:${uid}`, ti:title || '메일', mb, uid};
+    return null;
+  }
+  async function flowPrepare(link, text, mode) {
+    const owner = currentKey;
+    if (getUserKey() !== owner || owner === 'default') return;
+    const title = String(text || link?.ti || '').trim().split('\n')[0].slice(0, 100);
+    // 원문 주소는 연결(meta.ln)에 담긴다. 메모에 넣으면 그룹웨어 D-day 카드가 긴 주소로 지저분해진다.
+    const memo = [text && text !== title ? text.slice(0,600) : '', link?.from].filter(Boolean).join('\n');
+    if (!title || TD.dirty || TD.saving || S.pane.dirty || S.focus) return toast('진행 중인 작업을 먼저 마쳐 주세요.');
+    const v = mode === 'search' ? 'search' : mode === 'calendar' ? 'calendar' : 'today';
+    // 비서가 열려 있으면 할 일 창은 보고 있던 화면 위에 띄운다(뒤 화면을 바꾸지 않는다).
+    const stay = S.open && (mode === 'todo' || mode === 'attach');
+    if (!S.open) open(v); else if (!stay && !go(v)) return;
+    if (!S.open || (!stay && S.view !== v) || currentKey !== owner) return;
+    if ($('#overlay')?.childElementCount) return toast('열려 있는 창을 먼저 확인한 뒤 다시 눌러 주세요.');
+    if (mode === 'search') { searchSetKeyword(title); renderMain(); runSearch(); return; }
+    if (mode === 'calendar') return calNewEvent('', {title, memo: [memo, link?.u].filter(Boolean).join(' ')});
+    if (mode === 'attach' && link) {
+      if (!TD.list || TD.cached) {
+        await todoLoad({force: true, sweep: false});
+        if (!S.open || currentKey !== owner || $('#overlay')?.childElementCount) return;
+        if (!TD.list || TD.err) return toast('할 일 목록을 읽지 못해 연결할 수 없습니다.');
+      }
+      const rows = (TD.list || []).filter(t => !t.done && !t.broken);
+      if (!rows.length) return toast('연결할 진행 중인 할 일이 없습니다.');
+      const ov = $('#overlay');
+      ov.innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" style="width:min(540px,94vw);padding:20px" role="dialog" aria-label="연결할 할 일" data-stop="1"><h3>연결할 할 일</h3><p>선택 후 저장해야 연결됩니다.</p><div style="max-height:48vh;overflow:auto"></div><button class="btn">취소</button></div></div>`;
+      ov.querySelector('button').onclick = closeOverlay;
+      for (const row of rows) {
+        const b = document.createElement('button'); b.className = 'btn'; b.style.cssText = 'display:block;width:100%;text-align:left;margin-bottom:6px';
+        b.textContent = `${row.due || ''} ${row.title}`;
+        b.onclick = () => {
+          if (owner !== currentKey || owner !== getUserKey() || !todoFind(row.id) || TD.dirty || TD.saving) return;
+          closeOverlay(); todoOpen(row.id);
+          if (TD.sel === row.id) todoAttachSource(link);
+        };
+        ov.querySelector('.dlg > div').append(b);
+      }
+      ov.querySelector('button').focus(); return;
+    }
+    const date = title.match(/\b20\d\d-\d\d-\d\d\b/)?.[0];
+    const due = date && R.tdParseDue?.(date) || today();
+    TD.pendingDraft = {title, memo, start:due, due, imp:'0', meta:link ? {ln:[link]} : {}, checklist:[]};
+    todoOpen('new'); TD.pendingDraft = null;
+  }
+  function flowPaneActions(ph, info, x, href, mail) {
+    const sel = S.sel || {}, uid = mail?.uid || '';
+    const mb = mail?.box || sel.box || x?.ref?.box || x?.box || 'INBOX';
+    const link = flowSource(href || info.url, info.title, location.origin) || (!href && /^\d+$/.test(uid) ? {t:'mail', k:`mail:${mb}:${uid}`, uid:String(uid), mb, ti:mail?.subject || info.title || '메일', from:mail?.from || x?.from} : null);
+    if (!link || S.focus) return;
+    if (link.t === 'doc') link.no = x?.docNo || x?.ref?.docNo || '';
+    const group = ph.querySelector('.pane-actions'); if (!group) return;
+    for (const [label, mode] of [['할 일 작성','todo'], ['기존 할 일 연결','attach'], ['일정 작성','calendar']]) {
+      const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = label;
+      b.onclick = () => flowPrepare(link, '', mode); group.append(b);
+    }
+  }
+  function flowSourceActions() {
+    const selection = window.getSelection();
+    const node = selection?.anchorNode?.parentElement;
+    const text = !selection?.isCollapsed && node && !node.closest('input,textarea,[contenteditable],#bwyfgw-quick') && node.getRootNode() === document ? String(selection).trim().slice(0,600) : '';
+    const link = flowSource(location.href, document.title, location.origin);
+    const actions = [];
+    if (text || link) {
+      for (const [name,mode] of [['할 일','todo'],['일정','calendar'],['검색','search']]) actions.push([`${text ? '선택문' : link.t === 'doc' ? '문서' : '메일'} ${name}`, () => flowPrepare(link,text,mode)]);
+      if (link) actions.push(['기존 할 일 연결', () => flowPrepare(link,text,'attach')]);
+    } else {
+      const hit = [['#/UC/','관련 결재 찾기','docs'],['#/UD/','메일 보기','mail'],['#/UE/','회의실 예약','resource'],['#/HP/HPD','근태·연차 확인','attendance'],['#/HP/NPC','사업별 예산 보기','budget']].find(([prefix]) => location.hash.startsWith(prefix));
+      if (hit && viewAvailable(hit[2])) actions.push([hit[1], () => open(hit[2])]);
+    }
+    return actions;
+  }

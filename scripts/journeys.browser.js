@@ -470,12 +470,63 @@
   check('그룹웨어 입력 칸으로 복귀', document.activeElement === originalInput);
   originalInput.remove(); launcher.focus();
   launcher.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown'}));
-  check('빠른 이동 여섯 개와 첫 단추 초점', !shortcuts.hidden && shortcuts.querySelectorAll('button').length === 6 && document.activeElement === shortcuts.querySelector('button'));
+  check('빠른 이동 여섯 개와 첫 단추 초점', !shortcuts.hidden && shortcuts.querySelectorAll('[data-flow-view]').length === 6 && document.activeElement === shortcuts.querySelector('button'));
   shortcuts.querySelector('button').click(); await wait(250);
   check('할 일로 바로 이동', shortcuts.hidden && window.BWYFGW_WC.state().view === 'today');
   window.BWYFGW_WC.close(); await wait(250); launcher.click(); await wait(250);
   check('다시 열 때 할 일 유지', window.BWYFGW_WC.state().open && window.BWYFGW_WC.state().view === 'today');
   await nav('home');
+
+  await nav('home');
+
+  journey = '원본 글에서 할 일로';
+  window.BWYFGW_WC.open(); await wait(400);
+  click($('#overlay [data-act="govAck"]')); await wait(100);
+  window.BWYFGW_WC.close(); await wait(250);
+  const source = document.createElement('p');
+  source.textContent = '선택해서 만드는 할 일 예시';
+  document.body.append(source);
+  getSelection().selectAllChildren(source);
+  launcher.focus();
+  launcher.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown'}));
+  const pickTodo = [...shortcuts.querySelectorAll('button')].find(b => b.textContent === '선택문 할 일');
+  check('글을 고르면 빠른 메뉴에 선택문 단추', pickTodo, shortcuts.textContent);
+  click(pickTodo);
+  const titleInput = await until(() => $('#tdeTitle'), 4000);
+  check('선택문이 새 할 일 제목으로', titleInput && titleInput.value === source.textContent, titleInput ? titleInput.value : JSON.stringify({ov: $('#overlay').textContent.slice(0, 60), toast: [...root.querySelectorAll('[class*=toast]')].map(e => e.textContent).join('|').slice(0, 80)}));
+  click($('[data-act="tdClose"]')); await wait(300);
+  getSelection().removeAllRanges(); source.remove();
+
+  window.BWYFGW_WC.close(); await wait(250);
+  launcher.focus();
+  launcher.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown'}));
+  click([...shortcuts.querySelectorAll('button')].find(b => b.textContent === '메뉴 편집'));
+  await wait(100);
+  click([...shortcuts.querySelectorAll('button')].find(b => b.textContent.endsWith('예산 집행')));
+  click([...shortcuts.querySelectorAll('button')].find(b => b.textContent === '완료'));
+  await wait(100);
+  check('고른 메뉴가 맨 앞에', shortcuts.querySelector('[data-flow-view]')?.textContent === '예산 집행', shortcuts.textContent);
+  click([...shortcuts.querySelectorAll('button')].find(b => b.textContent === '메뉴 편집'));
+  click([...shortcuts.querySelectorAll('button')].find(b => b.textContent === '초기화'));
+  shortcuts.hidden = true;
+
+  journey = 'D-day 카드';
+  const listed = (await window.BWYFGW.todoList()).todos.find(x => x.contents && x.contents.includes('⟦gwb:'));
+  const board = document.createElement('ul');
+  board.className = 'dDayList';
+  board.innerHTML = '<li><div class="ddayBox type-kiss"><dl><dt><span class="dday">D+1</span></dt><dd>날짜</dd><dd></dd></dl></div></li>';
+  board.querySelector('dt').append(listed.todoName);
+  board.querySelector('dd:last-child').textContent = listed.contents;
+  document.body.append(board);
+  const openButton = await until(() => [...board.querySelectorAll('button')].find(b => b.textContent === '비서 할 일'), 3000);
+  check('카드에 비서 할 일 단추, 내부 코드는 숨김', openButton && !board.textContent.includes('⟦gwb:'), board.textContent);
+  click(openButton);
+  const opened = await until(() => $('#tdeTitle'), 5000);
+  check('같은 할 일의 상세가 열림', opened && listed.todoName.includes(opened.value), opened && opened.value);
+  click($('[data-act="tdClose"]')); await wait(300);
+  board.remove();
+  await nav('home');
+
 
   // ---------- 마무리: 사용 기록이 이름과 횟수만 남겼는가, 오류가 쌓이지 않았는가 ----------
   journey = '마무리';

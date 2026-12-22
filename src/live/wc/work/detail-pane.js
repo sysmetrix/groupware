@@ -62,6 +62,7 @@
 <div class="box warn" id="dirtyNote" style="display:${S.pane.dirty ? 'block' : 'none'}">${ic('alert')} 원래 화면에 입력 중입니다. 보내기·저장·상신 전에 다른 곳으로 옮기면 먼저 여쭤봅니다.</div>
 <div class="in"${mode === 'workspace' ? ' hidden' : ''}>${x ? `<div class="state"><span class="bdg ${st}">${STATE_NAME[st]}</span>${x.headline ? `<b class="${['overdue', 'urgent'].includes(st) ? 'err' : ''}">${esc(x.headline)}</b>` : ''}</div>` : ''}${S.pane.finding && S.pane.finding === S.sel && !S.pane.url ? '<div id="docNoResult" role="status"><p><span class="spin"></span> 원본 문서를 찾는 중…</p></div>' : (info.body || '')}</div>`);
     ph.scrollTop = previousMode === mode ? keepScroll : 0;
+    if (typeof flowPaneActions === 'function' && !isViewer) flowPaneActions(ph, info, x, paneHref, paneMailRef());
     if (!wasOpen || previousMode !== mode || (activeAct && !active.isConnected)) {
       const buttons = [...ph.querySelectorAll('button[data-act]')];
       const preferred = activeAct && buttons.find(b => b.dataset.act === activeAct && !b.closest('[hidden]'));
@@ -404,6 +405,7 @@
     const discard = !!(S.pane.dirty && S.pane.url === url);
     if (unread && !(typeof readMarkOk === 'function' ? readMarkOk : confirm)(`아직 읽지 않은 ${what}입니다. 처리 창에 열면 그룹웨어에 읽음(열람)으로 기록될 수 있습니다. 열까요?`)) return false;
     if (!leavePane()) return false;
+    if (typeof flowRemember === 'function' && typeof flowSource === 'function' && flowSource(url, title, location.origin)?.t === 'doc') flowRemember(url, title || '결재문서', () => { open('approval'); if (S.open) openUrl(url, {title, unread, what}); });
     if (!S.pane.url || !S.pane.originalBack) S.pane.originalBack = {sel: S.sel, view: S.view};
     if (discard) S.pane.mounted = '';
     if (!S.sel) S.sel = {type: 'frame', title: title || '그룹웨어 화면', url};

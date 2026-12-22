@@ -6,35 +6,35 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 8 | 31 | 14 | 3 | 8 | 42 | 6 | 11 | 13 | 19 | 8 |  |
-| **home** | 39 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
-| **todo** | 43 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
-| **schedule** | 31 | 1 | 1 | · |  |  | 2 |  | 2 | 3 |  |  |  |
+| **core** | · | 8 | 35 | 15 | 3 | 8 | 43 | 6 | 11 | 13 | 19 | 8 |  |
+| **home** | 40 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
+| **todo** | 46 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
+| **schedule** | 32 | 1 | 1 | · |  |  | 2 |  | 2 | 3 |  |  |  |
 | **attendance** | 37 | 4 |  | 5 | · |  | 4 | 4 |  | 2 |  |  |  |
-| **budget** | 36 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
-| **work** | 53 | 2 | 9 | 4 | 1 |  | · | 6 | 1 | 1 | 1 |  |  |
-| **drafting** | 20 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |  |
+| **budget** | 38 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
+| **work** | 57 | 2 | 9 | 4 | 1 |  | · | 6 | 1 | 1 | 1 |  |  |
+| **drafting** | 21 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |  |  |
-| **chat** | 43 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 4 |  |  |
+| **chat** | 44 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 4 |  |  |
 | **settings** | 54 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  | 1 |
-| **policy** | 20 | 2 | 1 |  |  |  |  | 1 |  |  | 2 | · | 1 |
+| **policy** | 21 | 2 | 1 |  |  |  |  | 1 |  |  | 2 | · | 1 |
 | **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 2 | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 711: 다른 영역 358, 같은 영역 다른 파일 275, 같은 파일 47, 조각 밖 31.
+전체 718: 다른 영역 363, 같은 영역 다른 파일 277, 같은 파일 47, 조각 밖 31.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 100 | 69 | 21 | 2 | 8 |
+| core | 102 | 69 | 23 | 2 | 8 |
 | home | 49 | 40 | 5 | 2 | 2 |
-| todo | 95 | 32 | 54 | 8 | 1 |
+| todo | 96 | 33 | 54 | 8 | 1 |
 | schedule | 9 | 8 | 1 | 0 | 0 |
 | attendance | 46 | 21 | 24 | 0 | 1 |
-| budget | 59 | 34 | 17 | 8 | 0 |
-| work | 48 | 29 | 6 | 7 | 6 |
+| budget | 60 | 35 | 17 | 8 | 0 |
+| work | 51 | 32 | 6 | 7 | 6 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
 | chat | 155 | 61 | 77 | 15 | 2 |
@@ -42,7 +42,7 @@
 | policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 5 | 3 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (163)
+## 뼈대(core)가 기능 영역을 부르는 곳 (169)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -78,7 +78,7 @@
 | `openResultPlanPicker` | drafting/draft-engine.js | core/overlays.js |
 | `payPlanChanged` | drafting/payment-goods.js | core/events.js |
 | `payRowsFollowPlan` | drafting/payment-goods.js | core/events.js |
-| `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/overlays.js, core/timers-keys.js, core/usage.js |
+| `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/lifecycle.js, core/overlays.js, core/timers-keys.js, core/usage.js |
 | `homeLiveTick` | home/home-view.js | core/motion.js |
 | `homeNowMin` | home/home-view.js | core/motion.js |
 | `homePartialRefresh` | home/home-view.js | core/views.js |
@@ -105,6 +105,7 @@
 | `recAbort` | safety/recorder.js | core/events.js, core/timers-keys.js |
 | `showNoticeIfNeeded` | safety/governance.js | core/lifecycle.js |
 | `updateStop` | safety/governance.js | core/lifecycle.js |
+| `calNewEvent` | schedule/calendar-month.js | core/views.js |
 | `gcalEmailChanged` | schedule/gcal.js | core/events.js |
 | `gcalHInput` | schedule/gcal.js | core/events.js |
 | `gsyncPick` | schedule/gsync.js | core/events.js |
@@ -153,17 +154,21 @@
 | `snooze` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `startFocus` | todo/hide-snooze-undo.js | core/overlays.js, core/timers-keys.js |
 | `stopFocus` | todo/hide-snooze-undo.js | core/lifecycle.js, core/timers-keys.js, core/views.js |
-| `TD` | todo/todo.js | core/views.js |
+| `TD` | todo/todo.js | core/lifecycle.js, core/views.js |
 | `todoAfterRefresh` | todo/todo-handlers.js | core/data.js |
+| `todoAttachSource` | todo/todo-views.js | core/views.js |
 | `todoChange` | todo/todo-handlers.js | core/events.js |
 | `todoCleanupWorkspace` | todo/editor.js | core/views.js |
 | `todoDraftKeep` | todo/todo.js | core/views.js |
 | `todoDraftPut` | todo/todo.js | core/views.js |
 | `todoEnter` | todo/todo-handlers.js | core/timers-keys.js |
+| `todoFind` | todo/todo.js | core/views.js |
+| `todoGwOk` | todo/todo.js | core/lifecycle.js |
 | `todoInput` | todo/todo-handlers.js | core/events.js |
 | `todoKanbanDrop` | todo/todo-views.js | core/events.js |
+| `todoLoad` | todo/todo.js | core/lifecycle.js, core/views.js |
 | `todoNavDue` | todo/editor.js | core/views.js |
-| `todoOpen` | todo/editor.js | core/overlays.js |
+| `todoOpen` | todo/editor.js | core/lifecycle.js, core/overlays.js, core/views.js |
 | `todoSave` | todo/todo.js | core/events.js |
 | `todoWeeklyFor` | todo/editor.js | core/overlays.js |
 | `undo` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
@@ -202,8 +207,9 @@
 | `renderPane` | work/detail-pane.js | core/views.js |
 | `returnFromOriginalScreen` | work/detail-pane.js | core/lifecycle.js, core/timers-keys.js |
 | `runMailSearch` | work/approval-mail.js | core/timers-keys.js |
-| `runSearch` | work/search-board.js | core/overlays.js, core/timers-keys.js |
+| `runSearch` | work/search-board.js | core/overlays.js, core/timers-keys.js, core/views.js |
 | `searchFromInputs` | work/search-board.js | core/timers-keys.js |
+| `searchSetKeyword` | work/search-board.js | core/views.js |
 | `selectAction` | work/detail-pane.js | core/overlays.js, core/views.js |
 | `vApproval` | work/approval-mail.js | core/views.js |
 | `vDocs` | work/docs.js | core/views.js |
@@ -241,7 +247,7 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 49개.
+공개 이름 50개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -269,6 +275,7 @@
 | `TD` | todo/todo.js | budget, chat, core, home, work |
 | `todoAddFrom` | todo/editor.js | chat |
 | `todoAfterRefresh` | todo/todo-handlers.js | core |
+| `todoAttachSource` | todo/todo-views.js | core |
 | `todoBriefLines` | todo/editor.js | chat |
 | `todoChange` | todo/todo-handlers.js | core |
 | `todoCleanupWorkspace` | todo/editor.js | core |
@@ -276,11 +283,11 @@
 | `todoDraftKeep` | todo/todo.js | core |
 | `todoDraftPut` | todo/todo.js | core |
 | `todoEnter` | todo/todo-handlers.js | core |
-| `todoFind` | todo/todo.js | budget |
-| `todoGwOk` | todo/todo.js | chat, home, policy, work |
+| `todoFind` | todo/todo.js | budget, core |
+| `todoGwOk` | todo/todo.js | chat, core, home, policy, work |
 | `todoInput` | todo/todo-handlers.js | core |
 | `todoKanbanDrop` | todo/todo-views.js | core |
-| `todoLoad` | todo/todo.js | budget, chat, home, work |
+| `todoLoad` | todo/todo.js | budget, chat, core, home, work |
 | `todoNavDue` | todo/editor.js | core, home |
 | `todoOpen` | todo/editor.js | budget, chat, core, schedule, work |
 | `todoRefreshList` | todo/todo.js | home |
@@ -297,7 +304,7 @@
 
 ### schedule: 일정·예약: 달력, 직원 근태 레이어, 자원 예약, 구글 캘린더
 
-공개 이름 29개.
+공개 이름 30개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -307,6 +314,7 @@
 | `appsReload` | schedule/calendar.js | attendance |
 | `calendarResetOffset` | schedule/calendar.js | home |
 | `calendarSetDay` | schedule/calendar.js | home |
+| `calNewEvent` | schedule/calendar-month.js | core |
 | `effDept` | schedule/calendar.js | home |
 | `ensureTeam` | schedule/calendar.js | chat, home |
 | `gcalEmailChanged` | schedule/gcal.js | core |
@@ -421,7 +429,7 @@
 | `runMailSearch` | work/approval-mail.js | core |
 | `runSearch` | work/search-board.js | chat, core, drafting |
 | `searchFromInputs` | work/search-board.js | core |
-| `searchSetKeyword` | work/search-board.js | chat |
+| `searchSetKeyword` | work/search-board.js | chat, core |
 | `secureMailOn` | work/detail-pane.js | chat |
 | `selectAction` | work/detail-pane.js | chat, core, home, schedule, todo |
 | `vApproval` | work/approval-mail.js | core |
@@ -654,7 +662,7 @@
 | `S.newKeys` | work |  |  | 3 |
 | `S.notLoadedLogged` | core |  |  | 1 |
 | `S.notLoadedTries` | core |  |  | 1 |
-| `S.open` | core |  |  | 6 |
+| `S.open` | core |  |  | 8 |
 | `S.outlook` | outlook |  |  | 1 |
 | `S.paletteOpen` | core | attendance, budget, chat, drafting, policy, safety, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 8 |
 | `S.pane` | core | attendance, budget, chat, drafting, todo, work | 오른쪽 처리 창: 항목을 여는 영역이 주소·작성 중 표시를 바꾼다 | 9 |

@@ -103,10 +103,10 @@
   }
 
   // ---------- 일정 등록: 그룹웨어 등록 창을 열어 채운다. [등록]은 사용자가 누른다 ----------
-  async function calNewEvent(d8) {
+  async function calNewEvent(d8, seed = {}) {
     const t0 = today(), iso = /^\d{8}$/.test(d8 || '') ? ymd8(d8) : t0;
     const v = await askForm({title: '그룹웨어 일정 등록', desc: '내용을 채운 그룹웨어 등록 창을 엽니다. 마지막 [등록]은 직접 누릅니다. 참여자는 초대 알림이 가므로 그 창에서 직접 넣어 주세요.', okLabel: '등록 창 열기',
-      fields: [{label: '제목', value: '', placeholder: '예) 운영회의'}, {label: '날짜', value: iso, placeholder: '2027-01-05'}, {label: '시작', value: '10:00', placeholder: '10:00'}, {label: '끝', value: '11:00', placeholder: '11:00'}, {label: '메모 (선택)', value: ''}]});
+      fields: [{label: '제목', value: seed.title || '', placeholder: '예) 운영회의'}, {label: '날짜', value: iso, placeholder: '2027-01-05'}, {label: '시작', value: '10:00', placeholder: '10:00'}, {label: '끝', value: '11:00', placeholder: '11:00'}, {label: '메모 (선택)', value: seed.memo || ''}]});
     if (!v) return;
     const [title, date0, start, end, memo] = v, date = typeof R.tdParseDue === 'function' ? R.tdParseDue(date0) : date0;
     const hm = x => /^([01]?\d|2[0-3]):[0-5]\d$/.test(x) ? x.padStart(5, '0') : '';

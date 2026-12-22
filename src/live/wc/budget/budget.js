@@ -143,6 +143,11 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
   }
   function budgetQuery() { const b = S.budget; if ((b.q || '').trim() && !b.all && !b.allBusy && GW.budgetAll) loadBudgetAll(); renderMain(); }
   async function loadBudget() {
+    if (typeof flowRemember === 'function' && S.budget.project) {
+      const {project:p,filter:f} = S.budget;
+      const label = S.settings.budget?.find(r => r.project === p && (r.filter || '') === (f || ''))?.label;
+      flowRemember('budget:' + p + ':' + f, '예산 · ' + (label || f || p), () => { open('budget'); if (S.open && S.view === 'budget') { S.budget.mode = 'detail'; S.budget.project = p; S.budget.filter = f || ''; loadBudget(); } });
+    }
     const b = S.budget, seq = ++b.seq, owner = typeof currentKey === 'undefined' ? '' : currentKey;
     const valid = () => S.budget === b && seq === b.seq && (typeof currentKey === 'undefined' || owner === currentKey) && (typeof getUserKey !== 'function' || getUserKey() === owner);
     if (!valid()) return;
