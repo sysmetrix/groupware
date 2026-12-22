@@ -138,6 +138,28 @@ test('달력: 조회 실패는 빈 달이 아니라 다시 읽기 안내로 보�
   await new Promise(r => setTimeout(r, 5));
   assert.equal(c.api.calSchedKnown('202702'), false); assert.match(c.api.calStatusHtml('202702', slot), /읽지 못했습니다[\s\S]*calSchedReload/);
 });
+function googleCtx(answers) {
+  const asked = [], c = monthCtx(async () => ({events: [], holidays: []}));
+  Object.assign(c, {allowed: () => true, gsyncHasBridge: () => true, gsyncCfg: () => ({email: 'a@b.kr'}), gsyncScope: x => x.email, gsyncCals: () => [], GSYNC_ERR: {'account-unknown': '계정 확인 못 함', failed: '실패'}, gsyncAcctMsg: () => '다른 계정', ymd8: d => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`});
+  c.R.gsyncNormalizeExisting = ({days}) => ({at: 1, records: Object.entries(days).filter(([, v]) => v).flatMap(([date, v]) => v.map(title => ({date, title, cal: '개인', from: '', to: ''}))), unknownDates: Object.keys(days).filter(k => !days[k])});
+  c.gsyncRead = async (dates, careful) => { asked.push([dates.length, careful]); return answers.shift(); };
+  vm.runInContext('CAL_G.owner = calGoogleOwner(); CAL_G.on = true; this.load = calGoogleLoad; this.g = CAL_G; this.items = calGoogleItems;', c);
+  return {c, asked};
+}
+test('구글 겹쳐 보기: 못 읽은 날만 다시 읽고, 계정 표시가 늦은 날이 있어도 확인한 계정이면 보인다', async () => {
+  const days = Object.fromEntries(Array.from({length: 28}, (_, i) => ['202702' + String(i + 1).padStart(2, '0'), i === 3 ? null : i === 0 ? ['약속'] : []]));
+  const {c, asked} = googleCtx([{ok: true, days, account: 'a@b.kr', accountVerified: false}, {ok: true, days: {'20270204': ['회의']}, account: 'a@b.kr', accountVerified: true}]);
+  await c.load('202702');
+  assert.deepEqual(asked, [[28, false], [1, true]]); assert.equal(c.g.err, ''); assert.deepEqual([...c.items('202702').map(x => x.title)], ['약속', '회의']); assert.equal(c.g.busy, null);
+});
+test('구글 겹쳐 보기: 계정을 전혀 확인하지 못했거나 다른 계정이면 보이지 않는다', async () => {
+  const a = googleCtx([{ok: true, days: {}, account: ''}, {ok: true, days: {}, account: ''}]); await a.c.load('202702'); assert.match(a.c.g.err, /확인 못 함/); assert.equal(a.c.items('202702').length, 0);
+  const b = googleCtx([{ok: false, error: 'account', account: 'x@y.kr'}]); await b.c.load('202702'); assert.equal(b.c.g.err, '다른 계정');
+});
+test('일정 등록 창: 기본 시간이 자정을 넘어 두 줄로 나와도 일시 줄을 알아본다', () => {
+  const re = new RegExp(read('wc/chat/precise.js').match(/\.find\(e => \/(\^\\d\{4\}.*?\$)\/\.test/)[1]);
+  assert.ok(re.test('2026.11.21 (토) 05:00 ~ 06:00')); assert.ok(re.test('2026.12.22 (화) 23:30 ~\n                    2026.12.23 (수) 00:30')); assert.ok(!re.test('2026.12.22 (화) 종일'));
+});
 test('달력: 여러 날 일정은 걸친 날마다 싣고, 자정에 끝나면 그 전날까지다', () => {
   const {api} = monthCtx(async () => ({events: [], holidays: []}));
   const days = (start, end, allDay) => [...api.calEventDays({start, end, allDay})];

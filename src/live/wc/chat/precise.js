@@ -115,8 +115,8 @@
       if (!titleIn()) return {ok: false, text: '일정 등록 창이 열리지 않았습니다. 화면에서 [일정 등록]을 직접 눌러 주세요.'};
       const set = async (el, v, enter) => { el.focus(); w.HTMLInputElement.prototype && Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new w.Event('input', {bubbles: true})); el.dispatchEvent(new w.Event('change', {bubbles: true})); if (enter) el.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true})); await wait(300); el.blur(); await wait(250); };
       await set(titleIn(), sp.title);
-      // 일시 줄("2026.11.21 (토) 05:00 ~ 06:00")을 눌러 날짜·시각 칸을 편다
-      const sum = [...d.querySelectorAll('*')].find(e => vis(e) && e.children.length === 0 && /^\d{4}\.\d{2}\.\d{2}\s*\(.\)\s*\d{2}:\d{2}\s*~\s*\d{2}:\d{2}$/.test((e.textContent || '').trim()));
+      // 일시 줄("2026.11.21 (토) 05:00 ~ 06:00")을 눌러 날짜·시각 칸을 편다. 밤 11시 뒤에는 기본 시간이 자정을 넘어 두 날짜가 두 줄로 나오므로 날짜로 시작하는 글자를 찾는다.
+      const sum = [...d.querySelectorAll('.scUnitTop .con tag, .scUnitTop .con .txt, span, div')].filter(e => vis(e) && [...e.children].every(x => x.tagName === 'BR')).find(e => /^\d{4}\.\d{2}\.\d{2}\s*\(.\)\s*\d{2}:\d{2}\s*~\s*(?:\d{4}\.\d{2}\.\d{2}\s*\(.\)\s*)?\d{2}:\d{2}$/.test((e.textContent || '').trim()));
       if (sum) { sum.click(); await wait(800); }
       const box = (() => { let n = titleIn(); while (n && !(n.querySelectorAll('input[class*=OBTComplete2_wrapperInput]').length >= 2)) n = n.parentElement; return n; })();
       const dates = () => box ? [...box.querySelectorAll('input[class*=OBTDatePickerRebuild_inputYMD]')].filter(vis) : [], times = () => box ? [...box.querySelectorAll('input[class*=OBTComplete2_wrapperInput]')].filter(vis) : [];
