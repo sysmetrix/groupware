@@ -91,7 +91,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // 정책 동향 묶음(gw-policy-<sha>.js)의 크기 상한. 본 번들 상한과 따로 둔다(v1.167: 156KB로 시작해 200KB, v1.174: 정책 계산 모듈 약 75KB를 묶음으로 옮겨 260KB,
 // v1.201: 264KB. 사용자 승인 샘플대로 시설·현장·공공·경영 첫 화면을 그림 위주로 바꾸며 약 +13KB. 쓰지 않던 옛 추이 화면·출처 설명·요약 함수 약 10KB를 먼저 지웠고 모자란 만큼만 올렸다). 늘리려면 이유를 적는다.
 // v1.206: 280KB. 사용자 지시 '남은 것도 모두 처리' - 부처 입법예고·부천시의회 의안·공모사업 읽기와 첫 화면 연결, 보고서 초안의 법적 근거 자동 문장이 약 +11KB(대부분 한글 문구).
-export const MAX_POLICY_CHUNK_BYTES = 280 * 1024;
+// v1.208: 297KB. 사용자 요청 '이전에 있던 카테고리와 자료를 따로 정리해 활용도를 높여라' - 분석 모음 보기(policy/insight.js)와 문장·표·지난 자료 계산(policy-model.mjs).
+export const MAX_POLICY_CHUNK_BYTES = 297 * 1024;
 export const MAX_SHIPPED_BUNDLE_BYTES = 1975 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
