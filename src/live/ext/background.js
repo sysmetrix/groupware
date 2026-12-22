@@ -167,6 +167,8 @@ function readDay() {
 async function readOne(tabId, ymd, careful) {
   const want = new RegExp('/day/' + ymd.slice(0, 4) + '/' + +ymd.slice(4, 6) + '/' + +ymd.slice(6, 8) + '(?:[/?#]|$)');
   try { await chrome.tabs.update(tabId, {url: dayUrl(ymd)}); } catch (e) { return {error: 'timeout', why: 'nav:' + String(e && e.message || e).slice(0, 80)}; }
+  // 구글은 오늘을 열면 주소에서 날짜를 뗀다(/r/day). 다른 날의 화면은 늘 날짜가 붙어 있으므로 오늘을 읽을 때만 날짜 없는 주소를 받아들인다.
+  const now = new Date(), isToday = ymd === String(now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate());
   const t0 = Date.now();
   let last = '', stable = 0, why = 'no-render';
   while (Date.now() - t0 < (careful ? 40000 : 30000)) {
@@ -177,7 +179,7 @@ async function readOne(tabId, ymd, careful) {
     if (r.host !== CAL_HOST) return {error: 'login'};
     let path = '';
     try { path = new URL(r.href).pathname; } catch (e) { /* ignore */ }
-    if (!want.test(path)) { why = 'old-page'; last = ''; stable = 0; continue; }
+    if (!want.test(path) && !(isToday && /\/r\/day\/?$/.test(path))) { why = 'old-page'; last = ''; stable = 0; continue; }
     why = r.texts.length ? 'unstable' : (r.main ? 'empty-day-wait' : 'no-main');
     const key = JSON.stringify(r.texts);
     stable = key === last ? stable + 1 : 0;

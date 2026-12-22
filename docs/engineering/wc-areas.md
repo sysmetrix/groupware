@@ -101,7 +101,7 @@
 | `govPurge` | safety/governance.js | core/lifecycle.js, core/storage.js |
 | `openDataCenter` | safety/governance.js | core/overlays.js |
 | `openDiag` | safety/governance.js | core/overlays.js |
-| `POLICY` | safety/governance.js | core/lifecycle.js |
+| `POLICY` | safety/governance.js | core/lifecycle.js, core/shell.js |
 | `recAbort` | safety/recorder.js | core/events.js, core/timers-keys.js |
 | `showNoticeIfNeeded` | safety/governance.js | core/lifecycle.js |
 | `updateStop` | safety/governance.js | core/lifecycle.js |

@@ -154,11 +154,25 @@ test('indistinguishable attendance records require review instead of false synce
 });
 
 test('gsyncCalendarId: a calendar the user picked wins, and loosely written names still connect', () => {
+  // 그룹웨어 항목으로 만든 일정 이름은 구글에서 읽었을 때 같은 종류로 돌아와야 한다(병가가 빠져 이미 올린 병가를 '구글에 없음'으로 보였다)
+  for (const atNm of ['관내출장', '관외출장', '사외교육', '연장근무', '휴일근무', '조기근무', '근무일대체(보상)', '연차', '오전반차', '오후반차(보상)', '병가(업무외)', '병가(업무상)', '공가', '대체휴가', '보상휴가', '특별휴가', '외출', '조퇴']) {
+    const kind = gsyncKind(atNm); assert.ok(kind, atNm); assert.equal(gsyncKindOfTitle(gsyncTitle({atNm, appTm: 480}, kind)), kind, atNm);
+  }
+  // 공휴일 일정에는 '위치'가 없다. 그 하루 전체를 버리지 않는다
+  {
+    const holiday = '크리스마스 이브 종일, 크리스마스 이브, 캘린더: 공휴일, 2026년 12월 24일', trip = '09:00~18:00, 관내출장(8), 캘린더: 5 BWYF 근태, 위치 없음, 2026년 12월 24일 관내출장(8) 09:00~18:00';
+    assert.deepEqual(gsyncParseDayText(holiday, '20261224'), {date: '20261224', cal: '공휴일', title: '크리스마스 이브', from: '', to: ''});
+    const ex = gsyncNormalizeExisting({days: {'20261224': [holiday, trip], '20261225': ['알아볼 수 없는 문장']}});
+    assert.deepEqual([ex.dates, ex.unknownDates, ex.records.length], [['20261224'], ['20261225'], 2]);
+  }
   // 직접 고른 캘린더는 이름이 '근태'가 아니어도 대조에 쓴다(예전에는 비슷한 일정으로만 나오고 취소도 찾지 못했다)
   {
     const app = {empCd: 'E1', atNm: '관내출장', approState: '1', startDt: '20261110', endDt: '20261110', startTm: '0900', endTm: '1800', noDoc: 'D-1'};
     const seen = cal => gsyncNormalizeExisting({days: {'20261110': [{cal, title: '관내출장(8)', from: '09:00', to: '18:00'}], '20261111': [{cal, title: '관내출장(2)', from: '10:00', to: '12:00'}]}});
     const plan = (cal, name = '외근 모음') => gsyncPlan({apps: [app], me: 'E1', cals: [{id: 'w@group.calendar.google.com', name, layer: 'attend'}], existing: seen(cal), now: new Date('2026-11-12T00:00:00Z')});
+    const later = d => gsyncPlan({apps: [app], me: 'E1', cals: [{id: 'w@group.calendar.google.com', name: '외근 모음', layer: 'attend'}], existing: seen('외근 모음'), now: new Date(d)});
+    assert.deepEqual(later('2026-12-22T00:00:00Z').diffs, [], '조회 기간(30일)보다 오래된 구글 기록은 미일치로 알리지 않는다');
+    assert.deepEqual(later('2026-12-11T00:00:00Z').diffs.map(d => d.date), ['20261111'], '기간 첫날의 기록은 그대로 견준다');
     assert.equal(plan('외근 모음').items[0].state, 'synced'); assert.deepEqual(plan('외근 모음').diffs.map(d => [d.action, d.date]), [['orphan', '20261111']]);
     assert.equal(plan('외근 모음(예전)').items[0].state, 'similar', '이름이 일부만 같은 다른 캘린더는 같은 것으로 보지 않는다');
     assert.equal(plan('5 BWYF 근태').items[0].state, 'synced', '기본 이름은 그대로 인정한다');

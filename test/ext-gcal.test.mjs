@@ -15,7 +15,7 @@ function fakePort(origin, name = 'gcal-read') {
     postMessage: m => sent.push(m), disconnect() { onDis.fire(); }, _msg: m => onMsg.fire(m), _dis: () => onDis.fire()};
 }
 
-async function loadBackground(dayTexts) {
+async function loadBackground(dayTexts, landed = u => u) {
   const onConnect = listeners(), onUpdated = listeners(), created = [], removed = [], visited = [];
   let tabSeq = 0;
   const chrome = {
@@ -32,7 +32,7 @@ async function loadBackground(dayTexts) {
       const ymd = m ? m[1] + String(m[2]).padStart(2, '0') + String(m[3]).padStart(2, '0') : '';
       const spec = dayTexts[ymd];
       if (spec === 'login') return [{result: {texts: [], host: 'accounts.google.com', main: true}}];
-      return [{result: {texts: spec || [], host: 'calendar.google.com', href: t.url, main: true}}];
+      return [{result: {texts: spec || [], host: 'calendar.google.com', href: landed(t.url), main: true}}];
     }},
   };
   const ctx = vm.createContext({chrome, setTimeout, clearTimeout, Date, JSON, Promise, Array, Set, Object, Error, URL, RegExp, String});
@@ -56,6 +56,16 @@ test('background: reads the requested day views in hidden tabs and closes them',
   assert.deepEqual(bg.removed.sort(), bg.created.map(t => t.id).sort(), 'every opened tab is closed');
   assert.ok(bg.visited.every(u => /^https:\/\/calendar\.google\.com\/calendar\/u\/0\/r\/day\/\d{4}\/\d+\/\d+\?pli=1$/.test(u)), 'only calendar day views');
   assert.ok(port.sent.some(m => m.type === 'progress' && m.total === 2));
+});
+
+test('background: 구글이 날짜를 뗀 오늘 주소는 받아들이고, 다른 날에는 받아들이지 않는다', async () => {
+  const src = await read('background.js'), d = new Date(), ymd = String(d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate());
+  const ev = '09:00~18:00, 관내출장(8), 캘린더: 5 BWYF 근태, 위치 없음, 오늘';
+  const bg = await loadBackground({[ymd]: [ev]}, () => 'https://calendar.google.com/calendar/u/0/r/day?pli=1');
+  const port = fakePort('https://gw.bwyf.or.kr'); bg.connect(port); port._msg({dates: [ymd]});
+  await until(() => port.sent.some(m => m.type === 'result'));
+  assert.deepEqual(port.sent.at(-1).days[ymd], [ev]);
+  assert.match(src, /!want\.test\(path\) && !\(isToday && /, '다른 날은 날짜가 든 주소만 믿는다');
 });
 
 test('background: rejects other origins, bad dates, too many dates; reports login', async () => {
