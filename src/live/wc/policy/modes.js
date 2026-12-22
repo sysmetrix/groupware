@@ -56,16 +56,22 @@
     if (sig !== polSnapTick.last) { polSnapTick.last = sig; c.p.snap = next; store.set('policySnap', next); }
   }
   // ---- v1.123 주제 고르기·받는 중 화면 ----
-  // 주제 고르기: 평소에는 '주제 청소년 [주제 바꾸기]' 한 줄로 접어 두고, 누르면 그 자리에 대상·분야 칩과 직접 입력칸이 펼쳐진다. 고르거나 찾으면 접힌다(p.pickOpen, 저장하지 않음).
+  // 대상은 바로 전환하고 분야와 직접 입력만 펼친다.
   function polPickHtml(p, topic) {
     const chip = t => { const on = p.topic === t.id; return `<button type="button" class="chip pol-chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="polTopic" data-v="${esc(t.id)}" title="${esc('찾는 낱말: ' + t.words.join(', '))}">${on ? ic('check') : ''}${esc(t.label)}</button>`; };
-    const lastG = R.POLICY_TOPIC_GROUPS.length - 1, on = p.topic === 'custom', cust = p.custom, open = !!p.pickOpen;
+    const on = p.topic === 'custom', cust = p.custom, open = !!p.pickOpen;
     // 직접 입력칸: 펼치면 늘 보이고 처음엔 늘 비어 있다(안내 글자만 보임). 이전에 찾은 주제는 칩으로 남고 칸에는 채우지 않는다. 쓰는 중인 글자만 화면을 다시 그려도 남는다(customDraft).
     const val = typeof p.customDraft === 'string' ? p.customDraft : '';
     const cchip = cust ? `<button type="button" class="chip pol-chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="polTopic" data-v="custom" title="${esc('찾는 낱말: ' + cust.words.join(', '))}">${on ? ic('check') : ''}${esc(cust.label)}</button><button type="button" class="pol-chipx" data-act="polCustomClear" aria-label="${esc('직접 입력한 주제 지우기: ' + cust.label)}" title="이 주제 지우기">${ic('x')}</button>` : '';
     const cin = `<div class="pol-cin ${on ? 'on' : ''}"><input id="polCustom" class="inp" type="text" maxlength="60" autocomplete="off" placeholder="직접 입력 (예: 청소년 활동)" value="${esc(val)}" aria-label="직접 입력할 주제. 띄어 쓰면 모두 든 것만, 쉼표로 나누면 하나라도 든 것을 찾습니다(최대 3개). Enter로 찾습니다."><button type="button" class="btn sm primary" data-act="polCustomApply">찾기</button></div>`;
-    const groups = R.POLICY_TOPIC_GROUPS.map(([name, ids], gi) => `<div class="pol-pg"><span class="pol-pgl">${esc(name)}</span><div class="pol-chips">${ids.map(id => R.policyTopic(id, null)).filter(Boolean).map(chip).join('')}${gi === lastG ? `<span class="pol-sep" aria-hidden="true"></span>${cchip}${cin}` : ''}</div></div>`).join('');
-    return `<div class="pol-pick ${open ? 'open' : 'fold'}" role="group" aria-label="주제 선택"><div class="pol-pick-h"><span class="muted">주제</span><b>${esc(topic.label)}</b><button type="button" class="btn sm" id="polPickBtn" data-act="polPickToggle" aria-expanded="${open}" aria-controls="polPickBody">${open ? '접기' : '주제 바꾸기'}</button>${open ? '<span class="muted">누르면 아래 자료가 모두 그 주제로 바뀝니다. 없는 주제는 분야 줄 끝에서 직접 입력하세요(띄어 쓰면 모두 든 것만, 쉼표로 나누면 하나라도 든 것을 찾습니다)</span>' : ''}</div><div id="polPickBody" class="pol-pick-b" ${open ? '' : 'hidden'}>${groups}</div></div>`;
+    const [[name, ids], ...fields] = R.POLICY_TOPIC_GROUPS;
+    const chips = list => list.map(id => R.policyTopic(id, null)).filter(Boolean).map(chip).join('');
+    const row = (label, body) => `<div class="pol-pg"><span class="pol-pgl">${esc(label)}</span><div class="pol-chips">${body}</div></div>`;
+    const caption = open ? '접기' : ids.includes(p.topic) ? '분야·직접 입력' : topic.label;
+    const toggle = `<button type="button" class="btn sm" id="polPickBtn" data-act="polPickToggle" aria-expanded="${open}" aria-controls="polPickBody">${esc(caption)}</button>`;
+    const groups = fields.map(([label, list]) => row(label, chips(list))).join('');
+    const custom = row('직접 입력', cchip + cin + '<span class="muted">띄어쓰기는 모두 포함, 쉼표는 하나 이상 포함 · 최대 3개</span>');
+    return `<div class="pol-pick ${open ? 'open' : 'fold'}" role="group" aria-label="주제 선택">${row(name, chips(ids) + toggle)}<div id="polPickBody" class="pol-pick-b" ${open ? '' : 'hidden'}>${groups}${custom}</div></div>`;
   }
   // 받는 중 표시줄(자료가 이미 있을 때 머리줄 아래에 얇게). 대시보드에서 자료가 아직 없으면 아래 큰 화면이 대신한다.
   function polProgBanner(c) {

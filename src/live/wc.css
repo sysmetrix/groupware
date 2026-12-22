@@ -3659,9 +3659,18 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc #hm .hm-link[data-act$="Refresh"],.wc #hm .hm-link[data-act="hmPolBar"],.wc #hm .hm-link[data-act="wxLocate"],.wc #hm .hm-link[data-act="polConnOpen"]{border-color:transparent;background:transparent;color:var(--muted);font-weight:550;min-height:28px;padding:0 10px}
 .wc #hm .hm-link[data-act$="Refresh"]:hover,.wc #hm .hm-link[data-act="hmPolBar"]:hover{background:var(--soft);border-color:var(--line);color:var(--fg)}
 /* 정책 동향 첫 화면(시설·현장, 접힌 주제 줄) 시작 */
-.wc .pol-pick.fold{margin:0 0 8px;padding:0;border:0;background:none}
-.wc .pol-pick .pol-pick-h{align-items:center;gap:6px 10px}
-.wc .pol-pick .pol-pick-h>b{font-size:14px}
+.wc .pol-pick.open,.wc .pol-pick.fold{margin:0 0 12px;padding:0;border:0;background:none}
+.wc .pol-pick .pol-pg{grid-template-columns:64px minmax(0,1fr);gap:6px}
+.wc .pol-pick .pol-pgl{font-size:13px;letter-spacing:0}
+.wc .pol-pick .pol-chip,.wc .pol-pick .pol-cin .inp{border-radius:8px;max-width:100%;min-width:0}
+.wc .pol-pick .pol-cin{max-width:100%}
+.wc .pol-pick .pol-cin button{flex:none}
+.wc .pol-pick .muted{font-size:12px;word-break:keep-all}
+.wc .pol-pick-b{padding:10px 0;border-block:1px solid var(--line)}
+.wc #polPickBtn{min-height:32px;max-width:100%;color:var(--accent-text,var(--accent));background:var(--accent-soft);white-space:normal;overflow-wrap:anywhere}
+.wc #polPickBtn:after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 2px 0 4px;flex:none}
+.wc #polPickBtn[aria-expanded=true]:after{transform:rotate(225deg);margin-top:3px}
+@container (max-width:600px){.wc .pol-pick .pol-pg{grid-template-columns:1fr}}
 .wc .pol-pick-b{display:flex;flex-direction:column;gap:10px}.wc .pol-pick-b[hidden]{display:none}
 .wc .pol-ff{display:flex;flex-direction:column;gap:24px}
 .wc .pol-ff-h{margin:4px 0 10px;font-size:20px;line-height:1.4;letter-spacing:-.02em}
