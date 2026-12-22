@@ -362,7 +362,7 @@
   check('관점 선택에 시설·현장, 정책·기획, 공공·경영이 있음', polRoles.join(',') === 'field,plan,public-management', polRoles.join(','));
   const selMode = () => ($('.pol-modes [aria-selected="true"]') || {dataset: {}}).dataset.v;
   const urlBefore = location.href;
-  const TABS = {field: '오늘 챙길 것,시설·지원,지원 자료,현장 보고', plan: '정책 흐름,지역·인구,법령·입법,기획 보고', 'public-management': '경영 비교,규정·근거,경영 보고'};
+  const TABS = {field: '오늘 챙길 것,시설·지원,지원·자료,현장 보고', plan: '정책 흐름,지역·인구,법령·자료,기획 보고', 'public-management': '경영 비교,규정·근거,경영 보고'};
   const pickRole = r => click($(`.pol-role [data-act="polRole"][data-v="${r}"]`));
   const goMode = async m => { click($(`.pol-modes [data-act="polMode"][data-v="${m}"]`)); await wait(450); };
   const legends = [...root.querySelectorAll('.pol-role > .muted, .pol-modebar > div > .muted')].map(text);
@@ -407,6 +407,9 @@
     for (let i = 0; i < n; i++) { await goBtns(mode, sel); const b = $$(sel)[i], v = b && b.dataset.v; click(b); await wait(300); if (selMode() === mode) dead.push(v); }
     check(`${what}를 누르면 모두 해당 보기로 감`, n >= 3 && !dead.length, `${n}개 중 반응 없음: ${dead.join(', ')}`);
   }
+  // 3-1-1) '계류 중' 카드는 계류 중인 법률안만 연다(전체 목록을 열어 카드의 건수와 달랐다)
+  await goBtns('brief', '.pol-kpis'); click($('#pol-brief .pol-kpis [data-v$="|계류 중"]')); await wait(300);
+  check('계류 카드를 누르면 계류 중으로 거른 목록이 열림', selMode() === 'library' && /계류 중/.test(text($('[data-act="polStClear"]'))) && $$('#polListBody .pol-li').length > 0, text($('.pol-filter')));
   // 3-2) 달 막대를 누른 뒤 처리 결과를 누르면 앞 조건이 남지 않고 누른 것만 걸린다
   await goBtns('brief', '.pol-kpis'); click($('#pol-brief [data-act="polMon"]')); await wait(300);
   await goBtns('brief', '.pol-kpis'); click($$('#pol-brief .pol-donut [data-act="polSt"]').pop()); await wait(300);
