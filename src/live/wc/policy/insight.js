@@ -49,6 +49,7 @@
     use(c) {
       const n = Object.fromEntries(R.policyBoard(polBoardInput(c)).flatMap(g => g.rows).map(r => [r.id, r.n])), nm = Object.fromEntries(POL_TABS), f = R.policyFieldFor(c.topic.id, c.topic.words);
       if (f) nm.field = f.label;
+      n.grant = (c.rows('grant') || []).filter(r => r.tag).length || null; // 공모는 자료 찾기 탭과 같이 주제 낱말이 든 것만 센다(없으면 숫자를 두지 않는다)
       return `<div class="pol-an-u">${R.policyUses(c.topic.id).map(u => `<section class="card2"><h3 class="u-m-0">${esc(u.q)}</h3><p class="muted pol-note">${esc(u.how)} 초안의 ‘${esc(u.sec)}’에 들어갑니다.</p><div class="acts">${u.tabs.map(t => `<button type="button" class="btn sm" data-act="${t === 'ordin' ? 'polOrdinCity' : 'polNarrGo'}" data-v="library|${esc(t)}|">${esc(nm[t] || t)}${Number.isFinite(n[t]) ? ` <b>${esc(polNum(n[t]))}</b>` : ''}</button>`).join('')}${u.pop && c.p.role !== 'public-management' ? '<button type="button" class="btn sm" data-act="polNarrGo" data-v="local||pop">지역 인구</button>' : ''}</div></section>`).join('')}</div>`;
     },
     past(c) {
