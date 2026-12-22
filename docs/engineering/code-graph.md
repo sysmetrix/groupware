@@ -99,20 +99,20 @@ flowchart LR
   mbudget_actions_js["budget/actions<br/>59줄"]
   msafety_actions_js["safety/actions<br/>34줄"]
   mattendance_actions_js["attendance/actions<br/>33줄"]
-  mpolicy_policy_js["policy/policy<br/>580줄"]
+  mpolicy_policy_js["policy/policy<br/>583줄"]
   mpolicy_demo_js["policy/demo<br/>63줄"]
   mpolicy_youth_js["policy/youth<br/>171줄"]
   mpolicy_kyci_js["policy/kyci<br/>72줄"]
-  mpolicy_facility_js["policy/facility<br/>46줄"]
+  mpolicy_facility_js["policy/facility<br/>45줄"]
   mpolicy_field_js["policy/field<br/>64줄"]
   mpolicy_public_management_js["policy/public-management<br/>100줄"]
-  mpolicy_modes_js["policy/modes<br/>267줄"]
+  mpolicy_modes_js["policy/modes<br/>245줄"]
   mpolicy_board_js["policy/board<br/>47줄"]
   mpolicy_dash_js["policy/dash<br/>129줄"]
   mpolicy_pop_js["policy/pop<br/>185줄"]
   mpolicy_sync_js["policy/sync<br/>115줄"]
   mpolicy_connect_js["policy/connect<br/>100줄"]
-  mpolicy_actions_js["policy/actions<br/>52줄"]
+  mpolicy_actions_js["policy/actions<br/>51줄"]
   mpolicy_policy_home_js["policy/policy-home<br/>95줄"]
   moutlook_outlook_js["outlook/outlook<br/>279줄"]
   mcore_storage_js -->|4| mtodo_hide_snooze_undo_js
@@ -647,7 +647,7 @@ flowchart LR
   mpolicy_kyci_js -->|2| mcore_storage_js
   mpolicy_kyci_js -->|5| mpolicy_policy_js
   mpolicy_kyci_js -->|2| mcore_shell_js
-  mpolicy_facility_js -->|3| mpolicy_kyci_js
+  mpolicy_facility_js -->|2| mpolicy_kyci_js
   mpolicy_facility_js -->|6| mpolicy_policy_js
   mpolicy_facility_js -->|3| mcore_shell_js
   mpolicy_facility_js -->|2| mcore_views_js
@@ -669,7 +669,7 @@ flowchart LR
   mpolicy_dash_js -->|2| mcore_shell_js
   mpolicy_dash_js -->|2| mcore_storage_js
   mpolicy_dash_js -->|8| mpolicy_policy_js
-  mpolicy_dash_js -->|8| mpolicy_modes_js
+  mpolicy_dash_js -->|4| mpolicy_modes_js
   mpolicy_dash_js -->|2| mpolicy_board_js
   mpolicy_pop_js -->|16| mpolicy_policy_js
   mpolicy_pop_js -->|4| mcore_storage_js
@@ -902,19 +902,19 @@ flowchart LR
 | budget/actions.js | 59 | 0 |
 | safety/actions.js | 34 | 0 |
 | attendance/actions.js | 33 | 0 |
-| policy/policy.js | 580 | 94 |
+| policy/policy.js | 583 | 94 |
 | policy/demo.js | 63 | 2 |
 | policy/youth.js | 171 | 17 |
 | policy/kyci.js | 72 | 10 |
-| policy/facility.js | 46 | 10 |
+| policy/facility.js | 45 | 9 |
 | policy/field.js | 64 | 7 |
 | policy/public-management.js | 100 | 12 |
-| policy/modes.js | 267 | 37 |
+| policy/modes.js | 245 | 36 |
 | policy/board.js | 47 | 7 |
-| policy/dash.js | 129 | 22 |
+| policy/dash.js | 129 | 23 |
 | policy/pop.js | 185 | 25 |
 | policy/sync.js | 115 | 13 |
 | policy/connect.js | 100 | 12 |
-| policy/actions.js | 52 | 3 |
+| policy/actions.js | 51 | 3 |
 | policy/policy-home.js | 95 | 7 |
 | outlook/outlook.js | 279 | 35 |

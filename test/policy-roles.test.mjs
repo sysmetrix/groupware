@@ -11,8 +11,8 @@ const src = f => readFile(path.join(root, f), 'utf8');
 test('관점마다 보기 탭의 이름·구성이 다르고, 공공·경영에는 지역·시설 보기가 없다', () => {
   assert.deepEqual(POLICY_ROLES.map(r => r.id), ['field', 'plan', 'public-management']);
   const names = r => policyRole(r).modes.map(m => m[1]).join(',');
-  assert.equal(names('field'), '오늘 챙길 것,시설·지원,지원 자료,현장 보고');
-  assert.equal(names('plan'), '정책 흐름,지역·인구,법령·입법,기획 보고');
+  assert.equal(names('field'), '오늘 챙길 것,시설·지원,지원·자료,현장 보고');
+  assert.equal(names('plan'), '정책 흐름,지역·인구,법령·자료,기획 보고');
   assert.equal(names('public-management'), '경영 비교,규정·근거,경영 보고');
   // 보기 id 는 저장값과 같은 네 가지 안에서만 쓴다(옛 저장값이 그대로 읽힌다)
   const base = new Set(POLICY_MODES.map(m => m[0]));
@@ -20,7 +20,7 @@ test('관점마다 보기 탭의 이름·구성이 다르고, 공공·경영에�
   assert.equal(new Set(POLICY_ROLES.flatMap(r => r.modes.map(m => m[2]))).size, 11, '설명이 관점·보기마다 모두 다르다');
   assert.deepEqual(['brief', 'local', 'library', 'report'].map(m => policyModeFit('public-management', m)), ['brief', 'brief', 'library', 'report']);
   assert.deepEqual(['brief', 'local', 'library', 'report', 'x'].map(m => policyModeFit('plan', m)), ['brief', 'local', 'library', 'report', 'brief']);
-  assert.equal(policyModeLabel('field', 'library'), '지원 자료');
+  assert.equal(policyModeLabel('field', 'library'), '지원·자료');
   assert.match(policyModeHint('plan', 'library'), /입법예고/);
   assert.equal(policyModeLabel('public-management', 'local'), '');
   assert.deepEqual([policyRoleOk('plan'), policyRoleOk('x'), policyRoleNorm('x'), policyRoleNorm('plan')], [true, false, 'field', 'plan']);

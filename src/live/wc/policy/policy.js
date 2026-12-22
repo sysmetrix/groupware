@@ -69,7 +69,7 @@
   const POL_STEPS = [['bill', '국회 법률안'], ['asm', '입법예고·청원·보고서'], ['law', '법령·자치법규'], ['gov', '정부 발표·지원 서비스'], ['fac', '시설·기관'], ['pop', '부천시 인구']];
   const POL_STEP_OF = {bill: 'bill', notice: 'asm', petition: 'asm', report: 'asm', law: 'law', ordin: 'law', ordinAll: 'law', rule: 'law', expc: 'law', benefit: 'gov', govall: 'gov', ythall: 'gov', cert: 'fac', facility: 'fac', 'field:localChild': 'fac', 'field:disabProg': 'fac', 'field:hpCenter': 'fac', pop: 'pop'};
   const polJob = (name, sig, force, job, ttl) => ({name, run: () => polLoadOne(name, sig, force, job, ttl)});
-  function polProgInit(jobs) {
+  function polProgInit(jobs, label) {
     const steps = {}; let n = 0;
     for (const j of jobs) {
       if (typeof j === 'function') continue;
@@ -79,7 +79,7 @@
       steps[id] = steps[id] || {label: POL_STEPS.find(s => s[0] === id)[1], n: 0, done: 0, fail: 0, run: 0};
       steps[id].n++;
     }
-    return {t0: Date.now(), end: 0, n, done: 0, steps, order: POL_STEPS.map(s => s[0]).filter(id => steps[id])};
+    return {t0: Date.now(), end: 0, n, done: 0, label, steps, order: POL_STEPS.map(s => s[0]).filter(id => steps[id])};
   }
   function polProgMark(j, phase) {
     const pg = policyState().prog, s = pg && j.step ? pg.steps[j.step] : null;
@@ -96,7 +96,8 @@
     const track = `<div class="pol-track" aria-hidden="true"><i style="width:${pct}%"></i></div>`;
     if (!big) { const cur = pg.order.map(id => pg.steps[id]).find(s => s.done < s.n); return `<span class="spin" aria-hidden="true"></span><span class="pol-prog-t"><b>최신 자료를 확인하는 중</b>${cur ? ` · ${esc(cur.label)}` : ''} <span class="muted">${esc(pg.done)}/${esc(pg.n)}</span></span>${track}`; }
     const rows = pg.order.map(id => { const s = pg.steps[id], st = s.done >= s.n ? (s.fail ? 'fail' : 'ok') : s.run || s.done ? 'run' : 'wait', tx = {ok: '받음', fail: '일부 못 받음', run: '받는 중', wait: '기다리는 중'}[st]; return `<li class="${st}"><span class="pol-ic" aria-hidden="true">${st === 'ok' ? ic('check') : st === 'fail' ? ic('alert') : st === 'run' ? '<span class="spin"></span>' : ''}</span><span class="pol-st-n">${esc(s.label)}</span><span class="muted">${tx}${st === 'run' && s.n > 1 ? ` ${s.done}/${s.n}` : ''}</span></li>`; }).join('');
-    return `<div class="pol-ld-top"><span class="pol-ld-pct">${esc(pct)}%</span><div class="pol-ld-t"><b>'${esc(polTopicNow().label)}' 자료를 받는 중입니다</b><span class="muted">${esc(pg.done)}/${esc(pg.n)}개 받음 · ${esc(sec)}초 지남</span></div></div>${track}<ul class="pol-steps2">${rows}</ul>`;
+    const now = polTopicNow().label, was = pg.label || now; // 받는 사이 주제를 바꾸면 앞 주제의 진행을 새 주제 것처럼 말하지 않는다
+    return `<div class="pol-ld-top"><span class="pol-ld-pct">${esc(pct)}%</span><div class="pol-ld-t"><b>${esc(was === now ? `'${now}' 자료를 받는 중입니다` : `'${was}'에서 받던 것을 마치고 '${now}' 자료를 받습니다`)}</b><span class="muted">${esc(pg.done)}/${esc(pg.n)}개 받음 · ${esc(sec)}초 지남</span></div></div>${track}<ul class="pol-steps2">${rows}</ul>`;
   }
   function polProgPaint() {
     const el = root.getElementById && root.getElementById('polProg');
@@ -371,6 +372,7 @@
     if (!force && R.policyFresh(p.cache[name], sig, now, ttl)) return;
     p.err[name] = '';
     const r = await job();
+    if (r && r.ok && r.rows && name.endsWith(':' + R.POLICY_TOPIC_MGMT.label)) { r.rows = R.policyMgmtRows(r.rows); if (r.full) r.total = r.rows.length; }
     if (r && r.ok) { p.cache[name] = {...r, sig, at: Date.now()}; polCacheSave(); }
     else p.err[name] = (r && r.msg) || '읽지 못했습니다.';
   }
@@ -379,7 +381,8 @@
     if (p.busy) { if (force) p.again = true; return; }
     if (window.BWYFGW_DEMO) { p.tried.add(polTrySig()); polDemo(); if (S.view === 'policy') renderMain(); else if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); if (typeof renderNav === 'function') renderNav(); return; }
     const keys = polKeys(), topic = polTopicNow(), region = R.POLICY_REGIONS.find(r => r.id === p.region) || R.POLICY_REGIONS[0];
-    p.tried.add(polTrySig());
+    const sig0 = polTrySig(), moved = () => polTrySig() !== sig0; // 받는 사이 주제·관점을 바꿨는지
+    p.tried.add(sig0);
     p.busy = 1;
     const jobs = [];
     // 법률안: 늘어난 주제를 고르려면 기본 주제 모두가 필요하다(+ 직접 입력 주제)
@@ -432,7 +435,7 @@
     // v1.123 지금 보는 주제의 법률안·입법예고·정부 발표·법령을 먼저 받는다(첫 화면이 빨리 채워지도록). 받기 순서만 바뀌고 받는 것은 같다.
     const prio = j => { const n = typeof j === 'function' ? '' : j.name, ck = polCk(topic); return n === 'bill:' + ck ? 0 : n === 'notice:' + ck || n === 'govall' || n === 'law:' + ck ? 1 : typeof j === 'function' ? 3 : 2; };
     jobs.sort((a, b) => prio(a) - prio(b));
-    p.prog = polProgInit(jobs);
+    p.prog = polProgInit(jobs, topic.label);
     p.progTimer = setInterval(polProgPaint, 1000);
     // 동시에 3개까지
     let i = 0, lastPaint = Date.now();
@@ -441,7 +444,7 @@
     try {
       policyPaint();
       await Promise.all(Array.from({length: 3}, async () => {
-        while (i < jobs.length) {
+        while (i < jobs.length && !moved()) { // 바꿨으면 남은 것은 두고 새 주제부터 받는다
           const j = jobs[i++];
           try { if (typeof j === 'function') await j(); else { polProgMark(j, 'run'); polProgPaint(); await j.run(); } } catch { /* 한 묶음 실패는 그 칸에만 보인다 */ }
           if (typeof j !== 'function') {
@@ -452,7 +455,7 @@
         }
       }));
     }
-    finally { p.busy = 0; clearInterval(p.progTimer); p.progTimer = 0; if (p.prog) p.prog.end = Date.now(); polCacheTidy(); }
+    finally { p.busy = 0; clearInterval(p.progTimer); p.progTimer = 0; if (p.prog) p.prog.end = Date.now(); if (moved()) p.tried.delete(sig0); polCacheTidy(); }
     if (p.again) { p.again = false; policyLoad(true); return; }
     policyPaint();
   }

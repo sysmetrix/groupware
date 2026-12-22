@@ -10,7 +10,6 @@
   const POL_FX_ORDER = ['trn', 'cnsl', 'drm', 'shl', 'ind'];
   const polFxRank = r => r[0] === 'trn' ? (/수련관/.test(r[1]) ? 0 : /문화의집/.test(r[1]) ? 1 : 2) : 3 + POL_FX_ORDER.indexOf(r[0]);
   const polFxTypeList = types => POL_FX_ORDER.filter(k => types[k]).map(k => [k, types[k]]).concat(Object.entries(types).filter(([k]) => !POL_FX_ORDER.includes(k)));
-  const polFxTotal = () => { const c = polKy.c['kyci/fac.json.gz']; return c && c.d ? c.d.rows.length : null; };
   const polFxIn = (r, reg) => reg === 'nation' || (reg === 'bucheon' ? r[3] === '경기' && /^부천/.test(r[4]) : r[3] === reg);
   const polFxName = reg => (POL_FX_MAIN.find(x => x[0] === reg) || [0, reg === 'nation' ? '전국' : reg])[1];
   function polFacilityList() {
