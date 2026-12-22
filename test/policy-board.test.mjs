@@ -22,7 +22,7 @@ const base = () => ({
 test('현황판: 중요한 순서의 묶음과 줄, 줄마다 건수·최근·한 줄 요약·미리보기', () => {
   const g = policyBoard(base()), by = Object.fromEntries(g.flatMap(x => x.rows).map(r => [r.id, r]));
   assert.deepEqual(g.map(x => x.label), ['지금 확인', '국회', '법령·제도', '지원·정부', '현장(부천시)', '조사·통계']);
-  assert.deepEqual(g.map(x => x.rows.map(r => r.id)), [['notice'], ['bill', 'petition', 'report'], ['law', 'ordin', 'rule', 'expc'], ['gov', 'benefit'], ['facility', 'cert'], ['stat', 'survey']]);
+  assert.deepEqual(g.map(x => x.rows.map(r => r.id)), [['notice', 'mnotice'], ['bill', 'petition', 'report'], ['law', 'ordin', 'council', 'rule', 'expc'], ['gov', 'benefit', 'grant'], ['facility', 'cert'], ['stat', 'survey']]);
   assert.deepEqual([by.notice.n, by.notice.tone, by.notice.gist], [2, 'hot', '7일 안 마감 1건 · 가장 빠른 D-2']);
   assert.deepEqual(by.notice.top.map(x => [x.name, x.when]), [['예고 가', 'D-2'], ['예고 나', 'D-20']]);
   assert.deepEqual([by.bill.n, by.bill.latest, by.bill.top.map(x => x.name)], [4, '20261201', ['가 법안', '나 법안', '다 법안']]);

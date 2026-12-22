@@ -358,6 +358,108 @@ function handleYouthPort(port) {
   });
 }
 
+// v1.202 정책 동향 공개 자료 읽기: 국민참여입법센터의 부처 입법예고 목록과 부천시의회 의안 목록은 그룹웨어 화면에서 직접 읽을 수 없어(CORS 없음) 확장이 대신 읽는다. 보조금통합포털의 접수 중 공모 목록도 같다.
+// 안전: 자료 이름(mnotice·council·grant)과 낱말(한글·영문·숫자·가운뎃점·띄어쓰기 20자)·대수·연도(숫자)만 받고 주소와 본문은 여기서 만든다. 조회만 하고(공모 목록은 사이트가 POST 조회만 받는다), 쿠키 없이, 다른 주소로 넘기면 거부하고 크기·시간을 제한한다.
+// 표에서 필요한 칸만 돌려준다. 의회 표의 발의자·대표발의·공동발의(개인 이름) 칸과 공모 목록의 담당자·연락처 칸은 돌려주지 않는다. 줄을 하나라도 못 읽으면 0건이 아니라 bad-shape 로 알린다.
+const PS_WORD_RE = /^[가-힣A-Za-z0-9· ]{1,20}$/, PS_TERM_RE = /^[1-9]\d?$/;
+const PS_NOTICE = 'https://opinion.lawmaking.go.kr/gcom/ogLmPp', PS_COUNCIL = 'https://council.bucheon.go.kr/assembly/bill/bill.do', PS_GRANT = 'https://www.bojo.go.kr/da/retrieveTaskReqstList.do';
+const PS_PAGES = 3, PS_MAX_CHARS = 5000000, PS_MS = 25000;
+const PS_ENT = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”'};
+const psText = (h, n) => yClip(String(h || '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]*>/g, ' ').replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z]+));/gi, (m, d, x, w) => (d || x ? String.fromCodePoint(Math.min(0x10ffff, d ? +d : parseInt(x, 16))) : PS_ENT[w.toLowerCase()] || m)), n);
+const psDates = s => [...String(s).matchAll(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})/g)].map(m => m[1] + m[2].padStart(2, '0') + m[3].padStart(2, '0'));
+const psTds = tr => [...tr.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td>/g)];
+const psTrs = body => body.replace(/<!--[\s\S]*?-->/g, '').split(/<tr\b[^>]*>/).slice(1); // 의회 표는 줄을 닫지 않아 여는 태그로 나눈다
+const psBody = html => { const m = String(html).match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/); return m ? m[1] : null; };
+const PS_BAD = {ok: false, error: 'bad-shape'};
+// 부처 입법예고 목록 한 쪽 → {ok, total, rows:[{id, name, org, kind, from, due}]}
+function psNoticeParse(html) {
+  const body = psBody(html), tot = String(html).match(/전체\s*<span>\s*([\d,]+)\s*<\/span>\s*건/), total = tot ? Number(tot[1].replace(/,/g, '')) : -1;
+  if (body === null || !/법령 제명/.test(html)) return PS_BAD;
+  if (/class="nullData"/.test(body)) return {ok: true, total: Math.max(0, total), rows: []};
+  const rows = [];
+  for (const tr of psTrs(body)) {
+    const td = psTds(tr), cell = k => { const c = td.find(x => x[1].includes('data-th="' + k)); return c ? c[2] : ''; };
+    const a = cell('법령 제명').match(/<a\b[^>]*href="\/gcom\/ogLmPp\/(\d{1,12})[^"]*"[^>]*>([\s\S]*?)<\/a>/), who = psText(cell('소관부처'), 80).match(/^(.*?)\s*(?:\(([^()]*)\))?$/), d = psDates(psText(cell('입법의견 접수기간'), 80));
+    const name = a ? psText(a[2], 200).replace(/\s*입법예고$/, '') : '';
+    if (!name || !who || !who[1] || d.length !== 2) return PS_BAD;
+    rows.push({id: a[1], name, org: who[1], kind: who[2] || '', from: d[0], due: d[1]});
+  }
+  return rows.length && total >= rows.length ? {ok: true, total, rows} : PS_BAD;
+}
+// 부천시의회 의안 표 → {ok, total, rows:[{th, no, kind, name, by, date, com, comR, plen, plenR}]}. 칸은 머리글 이름으로 찾는다.
+const PS_BILL = {th: '대수', no: '의안번호', kind: '의안종류', name: '의안제목', by: '발의구분', date: '발의일', com: '소관위원회', comR: '소관위원회-처리결과', plen: '본회의-처리일', plenR: '본회의-처리결과'};
+function psCouncilParse(html, th) {
+  const head = [...String(html).matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map(m => psText(m[1], 40)), at = Object.entries(PS_BILL).map(([k, n]) => [k, head.indexOf(n)]), body = psBody(html);
+  if (body === null || at.some(x => x[1] < 0)) return PS_BAD;
+  const trs = psTrs(body), rows = [];
+  if (trs.length === 1 && /조회된 목록이 없습니다/.test(trs[0])) return {ok: true, total: 0, rows};
+  for (const tr of trs) {
+    const td = psTds(tr), r = {};
+    if (td.length !== head.length) return PS_BAD;
+    for (const [k, i] of at) { const v = psText(td[i][2], k === 'name' ? 160 : 30); r[k] = k === 'date' || k === 'plen' ? psDates(v)[0] || '' : v === '-' || (v === '0' && k !== 'no') ? '' : v; }
+    if (r.th !== th || !r.no || !r.name) return PS_BAD;
+    rows.push(r);
+  }
+  return rows.some(r => r.date) ? {ok: true, total: rows.length, rows} : PS_BAD;
+}
+// 보조금통합포털 접수 중 공모(JSON) → {ok, total, rows:[{id, name, org, type, from, due, time, by, reg}]}
+function psGrantParse(text) {
+  let j; try { j = JSON.parse(text); } catch (e) { return {ok: false, error: 'bad-json'}; }
+  const list = j && j.ntbdList;
+  if (!Array.isArray(list)) return PS_BAD;
+  const rows = list.map(r => ({id: yClip(r && r.nttId, 40), name: psText(r && r.sjCn, 160), org: psText(r && r.pssrpInsttNm, 60), type: psText(r && r.insttTyCodeNm, 30), from: psDates(r && r.rceptBeginDe)[0] || '', due: psDates(r && r.rceptEndDe)[0] || '', time: /^\d\d:\d\d$/.test(r && r.rceptEndTm) ? r.rceptEndTm : '', by: psText(r && r.pblancSeNm, 20), reg: /^\d{8}$/.test(r && r.registDt) ? r.registDt : ''}));
+  if (rows.some((r, i) => !/^[0-9A-Za-z]+$/.test(r.id) || !r.name || !r.org || (list[i].rceptEndDe && !r.due))) return PS_BAD;
+  return {ok: true, total: Math.max(rows.length, ...list.map(r => Number(r.totCnt) || 0)), rows};
+}
+async function psFetch(url, body) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), PS_MS) : 0;
+  try {
+    const r = await fetch(url, Object.assign({credentials: 'omit', redirect: 'error', signal: ctl ? ctl.signal : undefined}, body ? {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body} : {}));
+    if (!r.ok) return {ok: false, error: 'http-' + r.status};
+    if (Number(r.headers && r.headers.get('content-length')) > PS_MAX_CHARS * 3) return {ok: false, error: 'too-big'};
+    const text = await r.text();
+    return text.length > PS_MAX_CHARS ? {ok: false, error: 'too-big'} : {ok: true, text};
+  } catch (e) { return {ok: false, error: e && e.name === 'AbortError' ? 'timeout' : 'failed'}; }
+  finally { if (timer) clearTimeout(timer); }
+}
+async function polSrcRead(msg) {
+  const m = msg && typeof msg === 'object' ? msg : {};
+  if (m.src === 'council') {
+    const th = String(m.th ?? '');
+    if (!PS_TERM_RE.test(th)) return {ok: false, error: 'bad-term'};
+    const r = await psFetch(PS_COUNCIL + '?reform=download&sTh=' + th);
+    return r.ok ? psCouncilParse(r.text, th) : r;
+  }
+  if (m.src === 'grant') {
+    const y = String(m.year ?? '');
+    if (!/^20\d\d$/.test(y)) return {ok: false, error: 'bad-year'};
+    const r = await psFetch(PS_GRANT, 'curPage=1&perPage=100&searchBsnsYear=' + y + '&searchPssrpSttus=1&searchPssrp=&searchFilterYn=N&asstnSe=&sort=1&fileDownYn=N');
+    return r.ok ? psGrantParse(r.text) : r;
+  }
+  if (m.src !== 'mnotice') return {ok: false, error: 'bad-src'};
+  const word = typeof m.word === 'string' ? m.word.trim() : '';
+  if (!PS_WORD_RE.test(word)) return {ok: false, error: 'bad-word'};
+  const rows = new Map();
+  let total = 0;
+  for (let page = 1; page <= PS_PAGES; page++) {
+    const r = await psFetch(PS_NOTICE + '?lsNm=' + encodeURIComponent(word) + '&pageIndex=' + page), p = r.ok ? psNoticeParse(r.text) : r;
+    if (!p.ok) return p;
+    if (page === 1) { total = p.total; if (total && !p.rows.length) return PS_BAD; }
+    for (const x of p.rows) rows.set(x.id, x);
+    if (!p.rows.length || rows.size >= total) break;
+  }
+  return {ok: true, total, rows: [...rows.values()]};
+}
+function handlePolSrcPort(port) {
+  let gone = false;
+  port.onDisconnect.addListener(() => { gone = true; });
+  port.onMessage.addListener(async msg => {
+    let res; try { res = await polSrcRead(msg); } catch (e) { res = {ok: false, error: 'failed'}; }
+    if (!gone) { try { port.postMessage(Object.assign({type: 'result'}, res)); } catch (e) { /* ignore */ } }
+  });
+}
+
 // v1.178 외부 데이터 연결(API 읽기·MCP 주소 목록): 설정 > 외부 연결에서 사용자가 등록한 공개 HTTPS 주소를 확장이 대신 읽어 준다.
 // 안전: 읽기(GET)만, 쿠키 없이(credentials omit), 리디렉션 거부, 응답 크기·시간 제한. 인증 키는 이 확장 저장소에만 두고 화면에는 '저장됨'만 돌려주며,
 // 응답·오류 글에 키가 들어 있으면 가린다. 접속 권한(호스트)은 확장 설정 창(agent-hub)에서 사용자가 직접 허용한 곳만 쓴다. MCP 는 목록 보관만 하고 도구를 실행하지 않는다.
@@ -710,6 +812,7 @@ chrome.runtime.onConnect.addListener(port => {
   if (port.name === 'gcal-list') { handleCalListPort(port); return; }
   if (port.name === 'news-read') { handleNewsPort(port); return; }
   if (port.name === 'youth-read') { handleYouthPort(port); return; }
+  if (port.name === 'polsrc-read') { handlePolSrcPort(port); return; }
   if (port.name === 'ext-conn') { handleExtConnPort(port); return; }
   if (port.name !== 'gcal-read') { try { port.disconnect(); } catch (e) { /* ignore */ } return; }
   let gone = false;

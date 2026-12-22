@@ -24,7 +24,7 @@
     const fieldBtn = fieldF && R.policyTabOk(topic.id, fieldTab) ? `<button class="hm-link" data-act="hmPolOpen" data-v="${fieldTab}">${esc(fieldF.label)} →</button>` : '';
     const src = R.POLICY_FEEDS[p.homeSrc] ? p.homeSrc : 'bill';
     const seg = `<div class="wx-seg hmp-src" role="group" aria-label="자료 종류">${[['bill', '법률안'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구'], ['gov', '정부 발표'], ['benefit', '지원'], ['ythp', '청년정책']].map(([id, n]) => `<button class="${src === id ? 'on' : ''}" aria-pressed="${src === id}" data-act="hmPolSrc" data-v="${id}">${n}</button>`).join('')}</div>`;
-    const head = `<div class="hm-card-h"><h3 class="hm-card-k">정책 동향 <span class="hm-sub">· ${src === 'bill' ? '제22대 국회 법률안' : esc(R.POLICY_FEEDS[src].hint)}</span></h3><span class="hmp-hl">${fieldBtn}<button type="button" class="hm-link" data-act="hmPolRefresh" ${p.busy ? 'disabled' : ''}>새로고침</button></span></div><div class="hmp-chips" role="group" aria-label="정책 주제">${chips}${moreChip}</div>${morePanel}${seg}`;
+    const head = `<div class="hm-card-h"><h3 class="hm-card-k">정책 동향 <span class="hm-sub">· ${src === 'bill' ? '제22대 국회 법률안' : src === 'notice' ? '의견을 받고 있는 입법예고(마감 순)' : esc(R.POLICY_FEEDS[src].hint)}</span></h3><span class="hmp-hl">${fieldBtn}<button type="button" class="hm-link" data-act="hmPolRefresh" ${p.busy ? 'disabled' : ''}>새로고침</button></span></div><div class="hmp-chips" role="group" aria-label="정책 주제">${chips}${moreChip}</div>${morePanel}${seg}`;
     const wrap = body => `<section class="hm-card hm-pol" aria-label="정책 동향">${head}${body}</section>`;
     if (src !== 'bill') return wrap(homeFeedHtml(src, topic, p, keys, t8, demo));
     if (!sum) {
@@ -57,24 +57,26 @@
     const foot = `<div class="nw-foot muted"><span>${esc(polAt(cache.at))} 기준 · 열린국회정보${pop ? '·행정안전부' : ''}${p.busy ? ' · 받는 중' : ''}</span></div>`;
     return wrap(`<div class="hmp-kpis">${k1}${k2}${k3}</div>${chart}${listH}${li}${fail}${foot}`);
   }
-  // 입법예고·청원·연구·정부 발표: 위쪽 5건. 입법예고는 마감 임박 순에 D-일수, 3일 이내는 붉게. 목록 줄은 정책 동향 화면과 같은 polFeedLi.
+  // 입법예고·청원·연구·정부 발표: 위쪽 5건. 입법예고는 국회·부처를 합쳐(정책 동향 첫 화면과 같은 기준) 마감 임박 순에 D-일수, 3일 이내는 붉게. 목록 줄은 정책 동향 화면과 같은 polFeedLi.
   function homeFeedHtml(src, topic, p, keys, t8, demo) {
-    const f = R.POLICY_FEEDS[src], c = polFeedCache(src, topic), err = polFeedErr(src, topic);
+    const f = R.POLICY_FEEDS[src], own = polFeedCache(src, topic), mc = src === 'notice' ? polFeedCache('mnotice', topic) : null, c = own || mc, err = own || !mc ? polFeedErr(src, topic) : '';
+    const nt = src === 'notice' ? R.policyNotices(own && own.rows, mc && mc.rows, t8) : null;
     const need = f.key === 'asm' ? !keys.assembly : f.key === 'youth' ? !keys.youth : !keys.dataGo, want = f.key === 'asm' ? 'assembly' : f.key === 'youth' ? 'youth' : 'dataGo';
-    if (need && !demo) return `<div class="hmp-cta">${f.key === 'asm' ? '열린국회 키를 연결하면' : f.key === 'youth' ? '온통청년 인증키를 연결하면' : '공공데이터 키를 연결하면'} ${esc(f.label)}을(를) 볼 수 있습니다. <button class="hm-link" data-act="polConnOpen" data-v="${want}">데이터 연결하기</button></div>`;
+    const cta = need && !demo ? `<div class="hmp-cta">${f.key === 'asm' ? '열린국회 키를 연결하면' : f.key === 'youth' ? '온통청년 인증키를 연결하면' : '공공데이터 키를 연결하면'} ${esc(f.label)}을(를) 볼 수 있습니다. <button class="hm-link" data-act="polConnOpen" data-v="${want}">데이터 연결하기</button></div>` : '';
+    if (cta && !mc) return cta; // 열린국회 키가 없어도 부처 입법예고를 받았으면 보인다
     if (!c) return err ? `<div class="hm-empty">${esc(err)} <button class="hm-link" data-act="hmPolRefresh">다시 받기</button></div>` : `<div class="hmp-skel" aria-busy="true"><i></i><i></i><i></i></div>`;
-    const rows = R.policyFeedSort(src, c.rows, t8), soon = src === 'notice' ? rows.filter(r => R.policyDday(r.due, t8) <= 7).length : 0;
-    const sum = src === 'notice' ? `<div class="hmp-lh"><b>의견 받는 중 ${esc(polNum(rows.length))}건${soon ? ` · 7일 안 마감 ${esc(polNum(soon))}건` : ''}</b></div>` : `<div class="hmp-lh"><b>${esc(f.label)} ${esc(polNum(rows.length))}건</b></div>`;
-    const li = rows.length ? `<ul class="hmp-list hmp-feed">${rows.slice(0, 5).map(r => polFeedLi(r, src, t8, 'hmp-row')).join('')}</ul>` : `<div class="hm-empty">${src === 'notice' ? '지금 의견을 받는 입법예고가 없습니다.' : '해당하는 자료가 없습니다.'}</div>`;
+    const rows = nt ? nt.rows.map(r => ({...r, sub: r.kind.slice(0, 2) + ' · ' + r.sub})) : R.policyFeedSort(src, c.rows, t8);
+    const sum = nt ? `<div class="hmp-lh"><b>의견 받는 ${esc(nt.name)} ${esc(polNum(rows.length))}건${nt.split ? ` (${esc(nt.split)})` : ''}${nt.soon.length ? ` · 7일 안 마감 ${esc(polNum(nt.soon.length))}건` : ''}</b></div>` : `<div class="hmp-lh"><b>${esc(f.label)} ${esc(polNum(rows.length))}건</b></div>`;
+    const li = rows.length ? `<ul class="hmp-list hmp-feed">${rows.slice(0, 5).map(r => polFeedLi(r, src, t8, 'hmp-row')).join('')}</ul>` : `<div class="hm-empty">${nt ? `지금 의견을 받는 ${esc(nt.name)}가 없습니다.` : '해당하는 자료가 없습니다.'}</div>`;
     const fail = err ? `<p class="wx-note" role="status">${esc(err)} (보이는 목록은 ${esc(polAt(c.at))} 자료)</p>` : '';
-    return `${sum}${li}${fail}<div class="nw-foot muted"><span>${esc(polAt(c.at))} 기준 · ${f.key === 'asm' ? '열린국회정보' : f.key === 'youth' ? '온통청년' : src === 'benefit' ? '정부24·복지로' : '정책브리핑'}${p.busy ? ' · 받는 중' : ''}</span></div>`;
+    return `${sum}${li}${fail}${cta}<div class="nw-foot muted"><span>${esc(polAt(own && mc ? Math.min(own.at, mc.at) : c.at))} 기준 · ${nt ? [own && '열린국회정보', mc && '국민참여입법센터'].filter(Boolean).join('·') : f.key === 'asm' ? '열린국회정보' : f.key === 'youth' ? '온통청년' : src === 'benefit' ? '정부24·복지로' : '정책브리핑'}${p.busy ? ' · 받는 중' : ''}</span></div>`;
   }
   // 홈이 그려진 뒤 부른다: 다른 PC에서 넣은 키를 먼저 따라잡고, 이 주제의 자료가 없거나 오래됐을 때만 받는다(같은 조건에서는 한 번만).
   async function policyHomeKick() {
     try { if (typeof policySyncPull === 'function') await policySyncPull(); } catch { /* 동기화 실패는 받기를 막지 않는다 */ }
     const p = policyState(), keys = polKeys(), topic = polTopicBase(), c = p.cache['bill:' + polCk(topic)];
     if (p.busy || (!window.BWYFGW_DEMO && p.tried.has(polTrySig()))) return;
-    const stale = !c || (keys.dataGo && (!polPopOk(p.cache.pop) || !p.cache.govall || !p.cache['benefit:' + polCk(topic)])) || (keys.assembly && !p.cache['notice:' + polCk(topic)]) || Date.now() - (c.at || 0) > POL_TTL;
+    const stale = !c || (keys.dataGo && (!polPopOk(p.cache.pop) || !p.cache.govall || !p.cache['benefit:' + polCk(topic)])) || (keys.assembly && !p.cache['notice:' + polCk(topic)]) || polSrcStale(topic) || Date.now() - (c.at || 0) > POL_TTL;
     if (window.BWYFGW_DEMO ? !c : stale) policyLoad(false);
     // v1.151 경기도 시·군 인구 자료(popg)는 지역 탭을 열어야만 받았다. 홈 인구 카드가 그 자료를 쓰는 주제(여성·아동·노인 등)면 홈에서도 받는다.
     if (!window.BWYFGW_DEMO && keys.dataGo && !R.policyPopGroupIsLegacy(polTopicGroup(topic)) && typeof polPopgEnsure === 'function') polPopgEnsure();
