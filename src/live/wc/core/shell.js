@@ -104,11 +104,11 @@
     quickPanel.hidden = true;
     fab.setAttribute('aria-expanded', 'false');
   }
-  function quickShow() {
+  function quickShow(edit = false) {
     clearTimeout(quickTimer);
     if (fab.hidden || dragSt || S.open || !POLICY.enabled) return;
     const r = fab.getBoundingClientRect(), above = r.top > innerHeight - r.bottom;
-    quickTitle.textContent = fabSummary.textContent;
+    quickFill(edit);
     quickPanel.hidden = false;
     fab.setAttribute('aria-expanded', 'true');
     const css = quickPanel.style;
@@ -116,14 +116,43 @@
     css.left = Math.max(8, Math.min(innerWidth - quickPanel.offsetWidth - 8, fab.dataset.side === 'left' ? r.left : r.right - quickPanel.offsetWidth)) + 'px';
     css.top = (above ? r.top - quickPanel.offsetHeight - 6 : r.bottom + 6) + 'px';
   }
-  for (const [id, name] of [['today','할 일'], ['calendar','일정·예약'], ['attendance','근태·연차'], ['budget','예산 집행'], ['approval','결재·메일'], ['search','통합검색']]) {
-    const btn = document.createElement('button');
-    btn.type = 'button'; btn.textContent = name;
-    btn.addEventListener('click', () => {
-      quickHide();
-      open(id);
-    });
-    quickPanel.append(btn);
+  const flowViews = {today:'할 일', calendar:'일정·예약', attendance:'근태·연차', budget:'예산 집행', approval:'결재·메일', search:'통합검색', mail:'메일', docs:'문서 찾기', resource:'자원 예약', report:'보고', policy:'정책 동향'};
+  let flowHistory = [], flowOwner = '';
+  function flowRemember(key, label, run) {
+    if (currentKey === 'default' || getUserKey() !== currentKey) return;
+    if (flowOwner !== currentKey) flowHistory = [];
+    flowOwner = currentKey;
+    flowHistory = [{key, label, run}, ...flowHistory.filter(x => x.key !== key)].slice(0, 3);
+  }
+  function quickFill(edit = false) {
+    const owner = currentKey, saved = store.get('flowPins', []);
+    const order = [...new Set([...(Array.isArray(saved) ? saved : []), ...Object.keys(flowViews)])].filter(id => typeof id === 'string' && Object.hasOwn(flowViews,id) && viewAvailable(id));
+    const button = (label, run, wide = false) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+      if (wide) b.style.cssText = 'grid-column:1/-1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden';
+      b.onclick = () => {
+        if (owner !== currentKey || owner !== getUserKey()) { quickHide(); return; }
+        if (!edit) quickHide();
+        run();
+      };
+      quickPanel.append(b); return b;
+    };
+    quickPanel.replaceChildren(quickTitle);
+    quickTitle.textContent = edit ? '누른 항목이 맨 앞으로 이동합니다. 앞 6개를 표시합니다.' : fabSummary.textContent;
+    if (edit) {
+      order.forEach((id,i) => button(`${i+1} ${flowViews[id]}`, () => {
+        if (!store.set('flowPins', [id,...order.filter(x => x !== id)])) { quickTitle.textContent = '설정을 저장하지 못했습니다.'; return; }
+        quickShow(true); quickPanel.querySelector('button').focus();
+      }));
+      button('초기화', () => { store.set('flowPins', []); quickShow(true); });
+      button('완료', () => quickShow(), true); return;
+    }
+    for (const id of order.slice(0,6)) button(flowViews[id], () => open(id)).dataset.flowView = id;
+    if (typeof flowSourceActions === 'function') for (const [label,run] of flowSourceActions()) button(label, run, true);
+    const status = S.loading ? '조회 중' : S.error ? '조회 실패' : !S.lastRefresh ? '조회 필요' : `${S.lastRefresh.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 조회${Date.now()-S.lastRefresh.getTime()>300000 ? ' · 갱신 필요' : ''}`;
+    const ref = button(status + ' ↻', () => refresh({silent:true})); ref.style.gridColumn = 'span 2'; ref.title = '지금 다시 조회';
+    button('메뉴 편집', () => { quickShow(true); quickPanel.querySelector('button').focus(); });
+    if (owner === flowOwner && owner === getUserKey()) for (const item of flowHistory) button(`최근 · ${item.label}`,item.run,true);
   }
   for (const node of [fab, quickPanel]) {
     node.addEventListener('pointerdown', rememberGwField, true);
@@ -135,7 +164,8 @@
       clearTimeout(quickTimer);
       if (!quickPanel.contains(document.activeElement)) quickTimer = setTimeout(quickHide, 240);
     });
-    node.addEventListener('focusout', e => { if (e.relatedTarget !== fab && !quickPanel.contains(e.relatedTarget)) quickHide(); });
+    // 메뉴를 다시 그리면 초점 있던 단추가 사라지므로, 한 박자 뒤 초점이 어디에 있는지 보고 닫는다.
+    node.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (a !== fab && !quickPanel.contains(a)) quickHide(); }, 0));
     node.addEventListener('keydown', e => {
       if (e.key === 'Escape' && !quickPanel.hidden) { e.preventDefault(); e.stopPropagation(); quickHide(); fab.focus(); }
       if (node === fab && e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); quickShow(); quickPanel.querySelector('button')?.focus(); }

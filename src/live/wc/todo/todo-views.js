@@ -263,6 +263,9 @@ ${list.length ? `<p class="muted">${personalTodoIncomplete() ? '확인된 ' : ''
   HOME_ACTS.tdLinkFind = () => { TD.linkQ = ($('#tdeLinkQ') || {}).value || ''; TD.linkOpen = true; todoRefreshSections(); const q = $('#tdeLinkQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } };
   HOME_ACTS.tdLinkAdd = el => {
     const c = todoLinkCandidates(TD.linkQ)[Number(el.dataset.i)]; if (!c) return;
+    todoAttachSource(c);
+  };
+  function todoAttachSource(c) {
     const link = {t: c.t === 'mail' ? 'mail' : 'doc', k: c.k, ti: c.ti, u: c.u || undefined, no: c.no || undefined, mb: c.mb || undefined, uid: c.uid || undefined};
     const max = R.TD_MAX_LN, cur = TD.sel === 'new' ? ((TD.draft && TD.draft.meta && TD.draft.meta.ln) || []) : (() => { const t = todoFind(TD.sel); return t ? ((TD.edMeta || t.meta || {}).ln || []) : null; })();
     if (!cur) return;

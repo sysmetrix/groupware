@@ -5,7 +5,7 @@ import * as R from '../src/live/todo-plan.mjs';
 
 test('홈 D-day: 기존 카드와 늦게 그린 카드에서 연결 정보만 숨긴다', () => {
   const src = readFileSync('src/live/wc/core/lifecycle.js', 'utf8');
-  const code = src.slice(src.indexOf('function cleanDdayMemos'), src.indexOf('function destroy()'));
+  const code = src.slice(src.indexOf('function cleanDdayMemos'), src.indexOf('let flowLast'));
   const block = '— GW 비서 정보(이 아래는 고치지 마세요) —\n⟦gwb:{"ln":[["d","u:1","예시-1","문서"]],"v":1}⟧';
   const cards = ['확인\n\n' + block + '\n추가', block, '일반  ', '⟦gwb:{bad}⟧'].map(textContent => ({textContent}));
   let update;
