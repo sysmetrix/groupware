@@ -16,7 +16,7 @@
   function polApplyView(n) {
     const p = policyState();
     p.region = n.region || 'bucheon';
-    p.custom = n.custom.length ? R.policyCustomTopic(n.custom.join(' ')) : null;
+    p.custom = n.custom.length ? R.policyCustomTopic(n.custom.join(',')) : null;
     if (p.topic === 'custom' && !p.custom) p.topic = 'youth';
   }
   // 이 PC에서 바꿀 때: 저장하고, 바꾼 칸만 '올릴 변경'(policySyncDirty)에 모아 기록에 올릴 차례를 잡는다.

@@ -58,12 +58,21 @@ export const POLICY_REGIONS = [
 // 늘어남 판단: 최근 3개월 월평균이 앞선 9개월 월평균의 1.5배 이상이고, 최근 3개월 합이 5건 이상.
 export const POLICY_RISE = {recent: 3, base: 9, ratio: 1.5, min: 5};
 
-// 직접 입력한 주제: 공백으로 나눈 낱말(최대 3개, 각 2~20자). 쓸 수 없으면 null.
+// 직접 입력한 주제: 띄어 쓴 낱말은 모두 든 것만, 쉼표(·)로 나눈 것은 하나라도 든 것을 찾는다. words 는 쉼표로 나눈 묶음(예: ['디지털 성범죄', '딥페이크']). 낱말은 모두 합해 최대 3개, 각 2~20자. 쓸 수 없으면 null.
 export function policyCustomTopic(text) {
-  const words = String(text || '').replace(/[<>"'`&;]/g, ' ').split(/[\s,·]+/).map(w => w.trim()).filter(w => w.length >= 2 && w.length <= 20);
-  const uniq = [...new Set(words)].slice(0, 3);
-  return uniq.length ? {id: 'custom', label: uniq.join('·'), words: uniq, custom: true} : null;
+  const seen = new Set(), words = [];
+  for (const g of String(text || '').replace(/[<>"'`&;]/g, ' ').split(/[,·]+/)) {
+    const w = g.split(/\s+/).filter(x => x.length >= 2 && x.length <= 20 && seen.size < 3 && !seen.has(x) && seen.add(x)).join(' ');
+    if (w) words.push(w);
+  }
+  return words.length ? {id: 'custom', label: words.join('·'), words, custom: true} : null;
 }
+// 사이트에 물을 낱말: 묶음마다 가장 긴 낱말 하나(같으면 뒤엣것). 받은 뒤 policyNeed 로 나머지 낱말까지 든 것만 남긴다.
+export const policyAsk = t => (t.custom ? [...new Set(t.words.map(w => w.split(' ').reduce((a, x) => (x.length >= a.length ? x : a))))] : t.words);
+// 거를 때 쓰는 낱말: 직접 입력은 묶음마다 낱말 배열(모두 들어야 함), 정해 둔 주제는 낱말 그대로(띄어쓰기를 뺀 한 덩어리).
+export const policyNeed = t => (t.custom ? t.words.map(w => w.split(' ')) : t.words);
+const polFlat = s => String(s ?? '').toLowerCase().replace(/\s+/g, '');
+export const policyHit = (text, need) => { const s = polFlat(text); return (need || []).some(w => [].concat(w).every(x => polFlat(x) && s.includes(polFlat(x)))); };
 export function policyTopic(id, custom) {
   if (id === 'custom') return custom && custom.words && custom.words.length ? custom : null;
   if (id === 'mgmt') return POLICY_TOPIC_MGMT;
@@ -222,7 +231,7 @@ export const policySyncIsRecord = t => !!(t && !t.readonly && t.meta && t.meta.p
 // 저장값 하나를 고른 모양으로: {dataGo, assembly, custom: [낱말], region, at}. 모양이 틀린 칸은 빈 값.
 export function policySyncNorm(o) {
   const x = o && typeof o === 'object' ? o : {};
-  const custom = policyCustomTopic(Array.isArray(x.custom) ? x.custom.join(' ') : '');
+  const custom = policyCustomTopic(Array.isArray(x.custom) ? x.custom.join(',') : '');
   return {dataGo: policyKeyClean(x.dataGo), assembly: policyKeyClean(x.assembly), youth: policyKeyClean(x.youth), custom: custom ? custom.words : [], region: POLICY_REGIONS.some(r => r.id === x.region) ? x.region : '', at: Number.isFinite(Number(x.at)) && Number(x.at) > 0 ? Number(x.at) : 0};
 }
 // 기록(여러 개면 가장 나중 것) → 고른 모양, 없으면 null. 기록에는 짧은 이름(d·a·c·r·t)으로 둔다.
@@ -255,7 +264,7 @@ export const policySyncDirty = d => !!(d && typeof d === 'object' && POLICY_SYNC
 // 이 PC 값과 기록 값 가운데 쓸 것(올리지 않은 변경이 없을 때): {use, from: 'local'|'remote'|'same', push}. push 면 이 PC 값을 기록에 써야 한다.
 export function policySyncPick(local, remote) {
   const l = policySyncNorm(local), r = remote ? policySyncNorm(remote) : null;
-  const same = r && l.dataGo === r.dataGo && l.assembly === r.assembly && l.youth === r.youth && l.region === r.region && l.custom.join(' ') === r.custom.join(' ');
+  const same = r && l.dataGo === r.dataGo && l.assembly === r.assembly && l.youth === r.youth && l.region === r.region && l.custom.join() === r.custom.join();
   if (same) return {use: l.at >= r.at ? l : r, from: 'same', push: false};
   if (!r) return {use: l, from: 'local', push: !!(l.at && (l.dataGo || l.assembly || l.youth || l.custom.length || l.region))};
   if (l.at > r.at) return {use: l, from: 'local', push: true};
@@ -399,8 +408,8 @@ export function policyGovParse(xml, words) {
 
 // 받아 둔 정책뉴스 목록에서 주제 낱말(띄어쓰기 무시)이 제목·부처에 든 것만.
 export function policyGovFilter(rows, words) {
-  const ws = (words || []).map(w => String(w).toLowerCase().replace(/\s+/g, '')).filter(Boolean);
-  return (rows || []).filter(r => !ws.length || ws.some(w => (r.name + (r.sum || '') + (r.sub || '')).toLowerCase().replace(/\s+/g, '').includes(w)));
+  const ws = (words || []).filter(w => polFlat(w));
+  return (rows || []).filter(r => !ws.length || policyHit(r.name + (r.sum || '') + (r.sub || ''), ws));
 }
 // 청소년정책연구원 조사 문항 통합조회(JSON) → {ok, total, rows:[{id,name,year,sub,url}]}. name 은 문항 내용.
 export function policySurveyParse(body) {
@@ -466,8 +475,8 @@ export function policyBenefitParse(body) {
 // 정부24 공공서비스는 전국 지자체 것이 섞여 오므로 부천 재단에 쓸모 있는 범위만 남긴다: 중앙행정기관, 경기도, 부천시(시 본청과 (재)부천시여성청소년재단 같은 부천시 출연기관).
 // 순서는 부천시 → 경기도 → 중앙행정기관(rank 0·1·2), 같은 범위에서는 최근 수정 순. words 는 주제 낱말: 이름·대상에 하나라도 들어야 한다(부천 전체 목록에서 걸러 올 때 쓴다).
 export function policyBenefitScope(rows, words, city = '부천시') {
-  const ws = (words || []).map(w => String(w).toLowerCase().replace(/\s+/g, '')).filter(Boolean);
-  const hit = r => !ws.length || ws.some(w => (r.name + (r.sum || '') + (r.tag || '')).toLowerCase().replace(/\s+/g, '').includes(w)); // tag: 복지로의 생애주기(예: 청소년·청년)도 주제 판정에 쓴다
+  const ws = (words || []).filter(w => polFlat(w));
+  const hit = r => !ws.length || policyHit(r.name + (r.sum || '') + (r.tag || ''), ws); // tag: 복지로의 생애주기(예: 청소년·청년)도 주제 판정에 쓴다
   const rank = r => ((r.orgType === '시군구' || r.orgType === '지방출자_출연기관') && (r.org || '').includes(city) ? 0 : r.orgType === '광역시도' && r.org === '경기도' ? 1 : r.orgType === '중앙행정기관' ? 2 : -1);
   const seen = new Set(), nm = r => r.rank + '|' + String(r.name || '').replace(/\s+/g, '');
   return (rows || []).map(r => ({...r, rank: rank(r)})).filter(r => r.rank >= 0 && hit(r) && !seen.has(r.id) && !seen.has(nm(r)) && seen.add(r.id) && seen.add(nm(r)))
@@ -861,7 +870,7 @@ export function policyBriefDraft(o) {
 const polNmKey = s => String(s || '').replace(/[\s·ㆍ・･‧∙•]/g, '');
 export function policyLegalBasis(o) {
   const {topic, laws, ordins, t8, capped, busy, noKey} = o || {}, bk = policyBasketClean(o && o.basket), mine = new Set(bk.map(x => polNmKey(x.t)));
-  const words = ((topic && topic.words) || []).map(polNmKey).filter(Boolean), gov = r => topic && topic.id === 'mgmt' && /정부출연|과학기술/.test(polNmKey(r.name));
+  const words = ((topic && topic.words) || []).flatMap(w => (topic.custom ? w.split(' ') : w)).map(polNmKey).filter(Boolean), gov = r => topic && topic.id === 'mgmt' && /정부출연|과학기술/.test(polNmKey(r.name));
   const pick = (rows, max) => {
     const seen = new Set(), all = rows.map(r => {
       const key = polNmKey(r.name), k = key.replace(/^부천시/, '');
@@ -1496,11 +1505,11 @@ export function policyYouthRow(r) {
 }
 /** 확장이 받은 행들 → 목록(중복 번호 한 번). words 가 있으면 이름·키워드·설명 가운데 낱말이 하나라도 든 것만(띄어쓰기·대소문자 무시). all 이면 거르지 않는다. */
 export function policyYouthScope(rows, words, all = false) {
-  const ws = all ? [] : (words || []).map(w => String(w).toLowerCase().replace(/\s+/g, '')).filter(Boolean), seen = new Set(), out = [];
+  const ws = all ? [] : (words || []).filter(w => polFlat(w)), seen = new Set(), out = [];
   for (const raw of rows || []) {
     const r = raw && raw.rank !== undefined && raw.sub ? raw : policyYouthRow(raw);
     if (!r || seen.has(r.id)) continue;
-    if (ws.length && !ws.some(w => (r.name + r.kw + r.sum).toLowerCase().replace(/\s+/g, '').includes(w))) continue;
+    if (ws.length && !policyHit(r.name + r.kw + r.sum, ws)) continue;
     seen.add(r.id); out.push(r);
   }
   return out;
@@ -1522,14 +1531,13 @@ export function policyYouthParse(res) {
 const POL_SRC_ERR = {'no-extension': '확장 프로그램이 응답하지 않습니다. GW 비서 확장을 최신 판으로 바꿔 주세요.', timeout: '응답이 늦어 멈췄습니다.', 'bad-shape': '사이트의 표 모양이 바뀌어 읽지 못했습니다.', 'too-big': '자료가 너무 커서 읽지 못했습니다.', 'bad-word': '이 주제 낱말로는 찾을 수 없습니다(한글·영문·숫자 20자까지).', disconnected: '확장 연결이 끊겼습니다.'};
 const polSrcRows = (res, f) => { const r = res || {}, e = String(r.error || ''); return r.ok && Array.isArray(r.rows) ? {ok: true, total: Number(r.total) || 0, rows: r.rows.map(f).filter(Boolean)} : {ok: false, total: 0, rows: [], msg: POL_SRC_ERR[e] || (/^http-\d+$/.test(e) ? '사이트 응답 오류(' + e.slice(5) + ')' : '자료를 읽지 못했습니다.')}; };
 const polStr = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n), polD8 = v => polDate8(String(v ?? '').replace(/\D/g, '').slice(0, 8));
-const polHas = (text, words) => { const f = s => String(s).toLowerCase().replace(/\s+/g, ''), t = f(text); return (words || []).some(w => f(w) && t.includes(f(w))); };
 /** 부처 입법예고: 국회 입법예고와 같은 줄 모양(date·due 는 의견 마감일, from 은 접수 시작일). */
 export const policyMnoticeParse = res => polSrcRows(res, r => { const id = String(r.id || ''), name = polStr(r.name, 200), due = polD8(r.due); return /^\d+$/.test(id) && name && due ? {id, name, date: due, due, from: polD8(r.from), sub: [r.org, r.kind].map(x => polStr(x, 40)).filter(Boolean).join(' · '), url: 'https://opinion.lawmaking.go.kr/gcom/ogLmPp/' + id} : null; });
 /** 지금 부천시의회 대수: 10대가 2026년 7월에 시작했고 4년마다 바뀐다. */
 export const policyCouncilTerm = today8 => { const d = polDate8(today8); return d ? 10 + Math.floor(((+d.slice(0, 4) - 2026) * 12 + +d.slice(4, 6) - 7) / 48) : 0; };
 export const policyCouncilParse = res => polSrcRows(res, r => (r.no && r.name ? Object.fromEntries(['th', 'no', 'kind', 'name', 'by', 'date', 'com', 'comR', 'plen', 'plenR'].map(k => [k, polStr(r[k], 160)])) : null));
 /** 제목에 주제 낱말이 든 의안과 재단 관련 의안(tag '재단': 재단 이름 또는 재단 운영 시설인 청소년센터). 재단 것이 먼저, 그다음 최신순. */
-export const policyCouncilScope = (rows, words) => policyFeedSort('council', (rows || []).map(r => ({...r, tag: polHas(r.name, ['여성청소년재단', '청소년센터']) ? '재단' : ''})).filter(r => r.tag || polHas(r.name, words)).map(r => ({id: r.th + '-' + r.no, name: r.name, date: r.date, tag: r.tag,
+export const policyCouncilScope = (rows, words) => policyFeedSort('council', (rows || []).map(r => ({...r, tag: policyHit(r.name, ['여성청소년재단', '청소년센터']) ? '재단' : ''})).filter(r => r.tag || policyHit(r.name, words)).map(r => ({id: r.th + '-' + r.no, name: r.name, date: r.date, tag: r.tag,
   sub: [r.kind, r.com, r.plenR ? '본회의 ' + r.plenR + (r.plen ? '(' + policyDateText(r.plen) + ')' : '') : r.comR ? '위원회 ' + r.comR : '처리 전', r.by ? r.by + ' 발의' : ''].filter(Boolean).join(' · '), url: 'https://council.bucheon.go.kr/assembly/bill/bill.do?sTh=' + encodeURIComponent(r.th) + '&subject=' + encodeURIComponent(r.name)})));
 // 다른 시·도, 시·군·구가 자기 지역에 내는 공모는 신청할 수 없어 뺀다(경기도 본청과 부천시만 남긴다). 중앙부처·공공기관·민간 보조사업자 것은 남긴다.
 const POL_SIDO = /^(서울특별시|(부산|대구|인천|광주|대전|울산)광역시|세종특별자치시|경기도|(강원|충청[남북]|전라[남북]|경상[남북]|전북|제주)(특별자치)?도)/, POL_SGG = /^[가-힣]{1,4}[시군구](?=[\s(]|청|$)/;
@@ -1540,7 +1548,7 @@ export const policyGrantParse = res => polSrcRows(res, r => { const id = String(
 /** 주제 낱말이 든 공모(tag '주제')를 앞에, 나머지도 마감순으로. 같은 이름·기관·마감은 한 줄. */
 export function policyGrantScope(rows, words, today8) {
   const seen = new Set(), t8 = polDate8(today8);
-  return policyFeedSort('grant', (rows || []).filter(r => { const k = [r.name, r.org, r.due].join('|'); return !seen.has(k) && seen.add(k); }).map(r => ({...r, tag: polHas(r.name + ' ' + r.org, words) ? '주제' : '',
+  return policyFeedSort('grant', (rows || []).filter(r => { const k = [r.name, r.org, r.due].join('|'); return !seen.has(k) && seen.add(k); }).map(r => ({...r, tag: policyHit(r.name + ' ' + r.org, words) ? '주제' : '',
     sub: [r.from > t8 ? '접수 예정(' + policyDateText(r.from) + '부터)' : '', r.due ? '접수 ~' + policyDateText(r.due) + (r.time ? ' ' + r.time : '') : '마감일 표시 없음', r.org].filter(Boolean).join(' · ')})), t8);
 }
 

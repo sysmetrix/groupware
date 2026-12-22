@@ -28,5 +28,5 @@ test('비교 대상: 기본 여섯 + 지금 고른 넓힌 주제 + 받아 둔 �
   const cust = policyCustomTopic('디지털 성범죄');
   const withCustom = policyCompareTopics('custom', cust, () => false);
   assert.equal(withCustom.at(-1).id, 'custom');
-  assert.equal(withCustom.at(-1).label, '디지털·성범죄');
+  assert.equal(withCustom.at(-1).label, '디지털 성범죄');
 });
