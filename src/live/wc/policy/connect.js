@@ -1,5 +1,5 @@
 // GW 비서 · 정책 동향 데이터 연결 창 (v1.96, 2026-12-08 사용자 지적 '연결 설정을 하단 토글로 허접하게 만들지 말고 제대로 만들어')
-// 정책 동향 머리줄의 [데이터 연결] 단추와 설정 > 업무·조회의 [연결 관리]가 같은 창을 연다(AI 설정과 같은 틀의 대화창).
+// 정책 동향 머리줄의 [데이터 연결] 단추와 상세 설정 > 연결의 [데이터 연결 열기]가 같은 창을 연다(AI 설정과 같은 틀의 대화창).
 // 자료마다 한 줄: 무엇을 주는지, 필수·선택, 연결 상태(끝 2자만), 키 넣기·바꾸기·빼기. 키 넣기는 그 줄 안에서 펼치고, 시험 호출이 성공해야 저장한다.
 // 아래에는 다른 PC와 맞춤 상태와 저장 위치 안내. 키 시험·저장·맞추기는 policy.js(polBillsWord·polLawWord·policyLoad)와 sync.js(policyLocalChange)를 쓴다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
@@ -51,7 +51,7 @@
     return `<div class="modal" data-act="closeOverlay"><div class="dlg pol-conn" data-stop="1" role="dialog" aria-modal="true" aria-labelledby="polConnTitle" id="polConnBox">
       <button class="btn icon ghost x" data-act="closeOverlay" aria-label="닫기">${ic('x')}</button>
       <header class="pol-conn-h"><h2 id="polConnTitle">정책 동향 데이터 연결</h2><p class="muted">국가 공공데이터를 그룹웨어 화면에서 바로 읽습니다. 키는 한 번 넣으면 집·사무실·노트북의 GW 비서가 함께 씁니다. <a class="pol-link" href="https://sysmetrix.github.io/groupware/policy-data-guide.html" target="_blank" rel="noopener noreferrer">그림으로 보는 연결 안내${ic('ext')}</a></p></header>
-      <ul class="pol-srcs" aria-label="데이터 출처">${POL_SOURCES.map(polSourceHtml).join('')}</ul>
+      <ul class="pol-srcs" aria-label="데이터 출처">${POL_SOURCES.map(polSourceHtml).join('')}</ul>${typeof extPubFold === 'function' ? extPubFold() : ''}
       <section class="pol-sync" aria-label="다른 PC와 맞춤"><div class="pol-sync-t"><span class="pol-st ${s.err ? 'warn' : syncOk ? 'on' : 'off'}">${esc(line)}</span><button class="btn sm ghost" data-act="polSyncNow" ${s.busy || demo ? 'disabled' : ''}>${ic('refresh')}지금 맞추기</button></div>
         <p class="muted">키·직접 입력 주제·자치법규 지역은 그룹웨어 개인 ToDo의 '[GW 비서] 정책 동향 설정' 기록(완료 상태)에 저장됩니다. 암호화하지 않은 글자라 그 ToDo를 여는 사람은 키를 볼 수 있습니다. 기록을 지우면 다른 PC에서 키를 다시 넣어야 합니다.</p>
         <p class="muted">바깥으로 보내는 것은 검색어와 이 키뿐이며 그룹웨어 자료는 보내지 않습니다. 설정 옮기기 파일에는 담지 않습니다.</p></section>
@@ -62,13 +62,13 @@
     const c = polConn();
     c.edit = edit && POL_SOURCES.some(x => x.id === edit) ? edit : ''; c.busy = ''; c.msg = {};
     S.paletteOpen = true;
-    $('#overlay').innerHTML = polConnHtml();
+    $('#overlay').innerHTML = polConnHtml(); if (typeof extPubLoad === 'function') extPubLoad();
     if (c.edit) setTimeout(() => { const i = $(polKeyInput(c.edit)); if (i) i.focus(); }, 0);
   }
   // 창이 열려 있을 때만 다시 그린다(입력 중인 키는 지키지 않는다: 저장 성공·취소 뒤에만 부름).
   function polConnRender(focus = '') {
     if (!$('#polConnBox')) return;
-    $('#overlay').innerHTML = polConnHtml();
+    $('#overlay').innerHTML = polConnHtml(); if (typeof extPubLoad === 'function') extPubLoad();
     if (focus) setTimeout(() => { const i = $(focus); if (i) i.focus(); }, 0);
   }
   // 인증키 넣고 시험: 시험이 실패하면 저장하지 않고 그 줄에 이유를 보인다.

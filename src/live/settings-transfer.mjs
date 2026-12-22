@@ -164,6 +164,14 @@ export function setxParse(text, current = {}) {
     const before = cur[k] === undefined ? undefined : SETX_RULES[k](cur[k]);
     (setxSame(before, v) ? same : changed).push(setxSame(before, v) ? SETX_LABELS[k] : {key: k, label: SETX_LABELS[k]});
   }
+  // 화면에서 고를 때와 같은 규칙: 종료는 시작보다 1시간 이상 늦어야 한다. 맞지 않으면 둘 다 그대로 둔다.
+  if ('workStart' in patch || 'workEnd' in patch) {
+    const min = (k, d) => { const t = patch[k] ?? SETX_RULES[k](cur[k]) ?? d; return +t.slice(0, 2) * 60 + +t.slice(3); };
+    if (min('workEnd', '18:00') - min('workStart', '09:00') < 60) for (const k of ['workStart', 'workEnd']) if (k in patch) {
+      delete patch[k]; skipped.push(SETX_LABELS[k]);
+      const c = changed.findIndex(x => x.key === k), s = same.indexOf(SETX_LABELS[k]); if (c >= 0) changed.splice(c, 1); if (s >= 0) same.splice(s, 1);
+    }
+  }
   if (!Object.keys(patch).length) return {ok: false, error: '가져올 수 있는 설정이 없습니다.'};
   return {ok: true, patch, changed, same, skipped, exportedAt: typeof doc.exportedAt === 'string' ? doc.exportedAt : ''};
 }

@@ -137,6 +137,10 @@
   await openAdv(4); check('제목을 네 번 눌러서는 상세 설정이 열리지 않음', !$('.set-rail'));
   await wait(3100); await openAdv(5); check('제목을 다섯 번 누르면 상세 설정이 열림', $('.set-rail') && $$('.set-rail .set-nl').length === 5, $$('.set-rail .set-nl').map(text).join(','));
   for (const id of ['set-work', 'set-ai', 'set-conn', 'set-manage', 'set-basic']) { click($(`[data-act="setJump"][data-v="${id}"]`)); await wait(120); const shown = $$('.set-body > *').filter(e => e.getClientRects().length); check(`설정 구역 ${id}: 그 구역만 보이고 가로로 넘치지 않음`, shown.length > 0 && shown.some(e => e.id === id || id === 'set-manage' && e.id === 'set-admin') && main().scrollWidth <= main().clientWidth + 1 && !BAD.test(text(main())), shown.map(e => e.id).join(',')); }
+  click($('[data-act="setJump"][data-v="set-conn"]')); await wait(120); click($('#set-conn [data-act="polConnOpen"]')); await until(() => $('#polConnBox .xc-fold'), 8000);
+  if ($('#polConnBox .xc-fold')) $('#polConnBox .xc-fold > summary').click(); await wait(200);
+  check('데이터 연결 창에서 자료별 받은 상태를 펼쳐 봄', $$('#polConnBox .xc-lane').some(e => e.getClientRects().length) && $('#polConnBox').scrollWidth <= $('#polConnBox').clientWidth + 1 && !BAD.test(text($('#polConnBox'))), text($('#polConnBox .xc-fold')).slice(0, 80));
+  click($('#polConnBox .pol-conn-f [data-act="closeOverlay"]')); await wait(150); click($('[data-act="setJump"][data-v="set-basic"]')); await wait(120);
   const find = $('#setFind'); find.value = '다크'; find.dispatchEvent(new Event('input', {bubbles: true})); await wait(120);
   check('설정 찾기: 다크로 화면 색을 찾음', $$('#main .si').filter(e => e.getClientRects().length).map(e => text(e.querySelector('b'))).join() === '화면 색', text($('#setFindN')));
   find.value = ''; find.dispatchEvent(new Event('input', {bubbles: true})); await wait(100);

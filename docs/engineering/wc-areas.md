@@ -17,18 +17,18 @@
 | **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |  |  |
 | **chat** | 43 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 4 |  |  |
 | **settings** | 54 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  | 1 |
-| **policy** | 20 | 2 | 1 |  |  |  |  | 1 |  |  |  | · | 1 |
+| **policy** | 20 | 2 | 1 |  |  |  |  | 1 |  |  | 2 | · | 1 |
 | **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 2 | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 676: 다른 영역 344, 같은 영역 다른 파일 266, 같은 파일 36, 조각 밖 30.
+전체 681: 다른 영역 348, 같은 영역 다른 파일 266, 같은 파일 36, 조각 밖 31.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 97 | 67 | 21 | 2 | 7 |
+| core | 98 | 67 | 21 | 2 | 8 |
 | home | 49 | 40 | 5 | 2 | 2 |
 | todo | 86 | 31 | 50 | 4 | 1 |
 | schedule | 7 | 7 | 0 | 0 | 0 |
@@ -39,7 +39,7 @@
 | safety | 7 | 6 | 0 | 1 | 0 |
 | chat | 155 | 61 | 77 | 15 | 2 |
 | settings | 35 | 26 | 5 | 1 | 3 |
-| policy | 72 | 11 | 56 | 0 | 5 |
+| policy | 76 | 15 | 56 | 0 | 5 |
 | outlook | 5 | 3 | 0 | 0 | 2 |
 
 ## 뼈대(core)가 기능 영역을 부르는 곳 (161)
@@ -521,7 +521,7 @@
 
 ### settings: 설정·보고서·자동화
 
-공개 이름 24개.
+공개 이름 26개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -533,6 +533,8 @@
 | `extConnCall` | settings/external-conn.js | chat |
 | `extConnList` | settings/external-conn.js | chat |
 | `extConnSection` | settings/external-conn.js | core |
+| `extPubFold` | settings/external-conn.js | policy |
+| `extPubLoad` | settings/external-conn.js | policy |
 | `renderBriefFrame` | settings/report-settings.js | core |
 | `reportCollectedAt` | settings/report-settings.js | core |
 | `saveBudgetRows` | settings/report-settings.js | core |

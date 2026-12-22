@@ -439,7 +439,7 @@
     p.progTimer = setInterval(polProgPaint, 1000);
     // 동시에 3개까지
     let i = 0, lastPaint = Date.now();
-    const policyPaint = () => { if (S.view === 'policy') renderMain(); else if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); if (typeof renderNav === 'function') renderNav(); /* 왼쪽 메뉴의 마감 임박 숫자 */ };
+    const policyPaint = () => { if (S.view === 'policy') renderMain(); else if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); if (typeof renderNav === 'function') renderNav(); /* 왼쪽 메뉴의 마감 임박 숫자 */ const sb = $('#polConnBox #extPubBox'); if (sb && !sb.contains(root.activeElement) && typeof extPubLoad === 'function') extPubLoad(); /* 열린 연결 창의 받은 상태만 고친다(입력 중인 키는 그대로) */ };
     const typing = () => { const a = root.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
     try {
       policyPaint();
