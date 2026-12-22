@@ -102,7 +102,7 @@ test('한 줄 결론: 숫자가 들어가고 급한 것이 먼저이며, 주제�
   const up = [{id: 'bill', tone: 'up', go: {mode: 'trend'}, v: {level: 'up', recent3: 14, avgRecent: 4.7, avgBase: 1.5, ratio: 3.1, total: 50}}, {id: 'notice', tone: 'hot', go: {mode: 'library', tab: 'notice'}, v: {n: 3, soon: 1, d: 2}}, {id: 'pop', tone: 'down', go: {mode: 'local', at: 'pop'}, v: {diff: -400, pct: -4.4, b: 9000, rel: true, age: '청소년(9~24세)', region: '부천시'}}];
   const a = policyHeadParts('청소년', up);
   assert.equal(a.length, 2); assert.equal(a[0].tone, 'hot'); assert.match(a[0].text, /^7일 안에 마감되는 입법예고가 1건입니다\(가장 빠른 것 D-2\)/); assert.deepEqual(a[0].go, {mode: 'library', tab: 'notice'});
-  assert.match(a[1].text, /법률안이 최근 3개월 14건으로 앞선 9개월 월평균의 3\.1배로 늘었습니다/);
+  assert.match(a[1].text, /법률안이 최근 3개월 월평균 4\.7건으로 앞선 9개월\(월 1\.5건\)의 3\.1배로 늘었습니다/);
   assert.match(headline('청소년', up), /^‘청소년’: 7일 안에 마감되는 입법예고가 1건입니다/);
   // 마감이 없으면 법률안 흐름이 먼저, 그 다음은 인구(주제와 관련 있고 1% 이상 변했을 때만)
   const calm = [up[0], {id: 'notice', tone: '', v: {n: 3, soon: 0, d: 12}}, up[2]];
@@ -111,7 +111,7 @@ test('한 줄 결론: 숫자가 들어가고 급한 것이 먼저이며, 주제�
   // 인구가 그 주제와 상관없으면(rel false) 말하지 않는다. 법률안이 평소 수준이면 평소 수치로 말한다
   const ai = [{id: 'bill', tone: '', v: {level: 'flat', recent3: 4, avgRecent: 1.3, avgBase: 1.2, ratio: 1.1, total: 20}}, {id: 'pop', tone: 'down', v: {diff: -400, pct: -4.4, rel: false, age: '전체'}}];
   const c = policyHeadParts('AI·AX', ai);
-  assert.equal(c.length, 1); assert.match(c[0].text, /평소\(월 1\.2건\) 수준/); assert.doesNotMatch(c[0].text, /인구/);
+  assert.equal(c.length, 1); assert.match(c[0].text, /최근 3개월 월평균 1\.3건으로 앞선 9개월\(월 1\.2건\)과 뚜렷한 차이가 없습니다/); assert.doesNotMatch(c[0].text, /인구/);
   // 인구 변화가 1% 미만이면 말하지 않는다
   assert.equal(policyHeadParts('청소년', [{id: 'pop', tone: '', v: {diff: -3, pct: -0.4, rel: true, age: '청소년', region: '부천시'}}])[0].calm, true);
   // 같은 입력은 같은 말, 다른 입력은 다른 말
