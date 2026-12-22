@@ -201,7 +201,7 @@
   }
 
   // ---------- 데이터 관리 ----------
-  const DATA_LABEL = {gwTodoCache: ['그룹웨어 ToDo 사본', '그룹웨어에서 읽은 개인 ToDo의 최근 사본'], todosLegacy: ['예전 형식 할 일', '이 PC에만 있던 예전 할 일(옮기기 전)'], tdAlertSeen: ['ToDo 알림 확인 표시', '이미 알려 드린 ToDo 알림'], tdPrefs: ['ToDo 보기 설정', '정렬·보기 선택'], autos: ['자동화 목록', '정해 둔 시각에 실행하는 조회'], chatHist: ['비서 대화 기록', ''], chatHistV: ['대화 기록 형식', ''], chatModels: ['AI 모델 목록 사본', ''], chatCool: ['AI 모델 대기 표시', ''], chatFocus: ['비서가 기억하는 직전 대상', ''], dfSaved: ['문서 찾기 저장 검색어', ''], dfRecent: ['문서 찾기 최근 검색어', ''], gsyncExisting: ['구글 일정 대조 결과', ''], done: ['끝냄 표시(이전 형식)', ''], ai: ['AI 연결 설정', '키는 계정별로 따로 보관합니다'], meta: ['저장소 정보', '이 자료의 계정 이름 표시'], perf: ['조회 속도 기록', '읽는 데 걸린 시간(ms) 최근 30회'], usage: ['사용 기록', '화면·버튼·비서 도구의 이름과 횟수(설정의 사용 기록에서 내보내기·지우기)'], patterns: ['학습한 내 결재문서(기안 패턴)', '결재문서 본문·기록물철을 학습한 자료'], macros: ['기록기 기록', '내가 저장한 동작 기록'], actionHistory: ['자동 작업 감사 기록', '자동 기안·재생 결과(변조 감지 포함)'], errors: ['오류 기록', '최근 오류 30건'], settings: ['설정', '화면·예산·알림 설정'], todos: ['내 할 일', ''], hidden: ['숨기기 표시', ''], snooze: ['미루기 표시', ''], plan: ['오늘 계획', ''], history: ['처리 이력', ''], updateInfo: ['업데이트 확인 결과', ''], routing: ['배부 추천 이력', '문서 배부 추천용 캐시(12시간)'], state: ['처리 상태', '처리 완료·확인 표시'], forms: ['양식 목록 캐시', ''], activity: ['활동 기록', ''], weekly: ['주간 보고 캐시', ''], weeklyRecovery: ['주간 보고 복구본', '다른 탭과 동시 편집할 때 보관한 초안'], newKeys: ['새 항목 표시', ''], seenActivity: ['확인한 활동', '']};
+  const DATA_LABEL = {gwTodoCache: ['그룹웨어 ToDo 사본', '그룹웨어에서 읽은 개인 ToDo의 최근 사본'], todosLegacy: ['예전 형식 할 일', '이 PC에만 있던 예전 할 일(옮기기 전)'], tdAlertSeen: ['ToDo 알림 확인 표시', '이미 알려 드린 ToDo 알림'], tdPrefs: ['ToDo 보기 설정', '정렬·보기 선택'], autos: ['자동화 목록', '정해 둔 시각에 실행하는 조회'], chatHist: ['비서 대화 기록', ''], chatHistV: ['대화 기록 형식', ''], chatModels: ['AI 모델 목록 사본', ''], chatCool: ['AI 모델 대기 표시', ''], chatFocus: ['비서가 기억하는 직전 대상', ''], dfSaved: ['문서 찾기 저장 검색어', ''], dfRecent: ['문서 찾기 최근 검색어', ''], gsyncExisting: ['구글 일정 대조 결과', ''], done: ['끝냄 표시(이전 형식)', ''], ai: ['AI 연결 설정', '키는 계정별로 따로 보관합니다'], meta: ['저장소 정보', '이 자료의 계정 이름 표시'], perf: ['조회 속도 기록', '읽는 데 걸린 시간(ms) 최근 30회'], usage: ['사용 기록', '화면·버튼·비서 도구의 이름과 횟수(설정의 사용 기록에서 내보내기·지우기)'], patterns: ['학습한 내 결재문서(기안 패턴)', '결재문서 본문·기록물철을 학습한 자료'], macros: ['기록기 기록', '내가 저장한 동작 기록'], actionHistory: ['자동 작업 기록', '자동 기안·재생 결과(바뀐 흔적이 있으면 알림)'], errors: ['오류 기록', '최근 오류 30건'], settings: ['설정', '화면·예산·알림 설정'], todos: ['내 할 일', ''], hidden: ['숨기기 표시', ''], snooze: ['미루기 표시', ''], plan: ['오늘 계획', ''], history: ['처리 이력', ''], updateInfo: ['업데이트 확인 결과', ''], routing: ['배부 추천 이력', '문서 배부 추천용 임시 자료(12시간)'], state: ['처리 상태', '처리 완료·확인 표시'], forms: ['양식 목록 사본', ''], activity: ['활동 기록', ''], weekly: ['주간 보고 초안', ''], weeklyRecovery: ['주간 보고 복구본', '다른 탭과 동시 편집할 때 보관한 초안'], newKeys: ['새 항목 표시', ''], seenActivity: ['확인한 활동', '']};
   function inventory() {
     const p = 'bwyfgw:wc:' + currentKey + ':';
     const rows = [];
@@ -214,7 +214,7 @@
     for (const name of IDB_KEYS) {
       if (rows.some(r => r.key === name)) continue;
       const v = idbMem.get(p + name);
-      if (v !== undefined) { const raw = JSON.stringify(v); rows.push({key: name, kb: Math.round(raw.length * 2 / 102.4) / 10, label: (DATA_LABEL[name] || [name, ''])[0], note: (DATA_LABEL[name] || ['', ''])[1] + ' · IndexedDB'}); }
+      if (v !== undefined) { const raw = JSON.stringify(v); rows.push({key: name, kb: Math.round(raw.length * 2 / 102.4) / 10, label: (DATA_LABEL[name] || [name, ''])[0], note: (DATA_LABEL[name] || ['', ''])[1] + ' · 큰 자료 보관함'}); }
     }
     return rows.sort((a, b) => b.kb - a.kb);
   }
@@ -227,12 +227,12 @@
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
       <h2 class="u-m-0-0-4px u-fs-18px">데이터 관리</h2>
       <div class="muted u-mb-10px">업무 자료는 이 브라우저(사용자별)에 저장되며, 사용자가 연결·실행한 경우에만 Gemini AI(가림 처리 적용)·구글 캘린더·GitHub 업데이트 확인과 통신합니다. 학습한 결재문서는 ${POLICY.retentionDays}일이 지나면 자동으로 지워집니다.</div>
-      <div class="box ${au.ok ? 'tip' : 'warn'} u-mb-10px">감사 기록 무결성: <b>${au.ok ? '이상 없음' : '변조 또는 누락 의심 (' + esc(au.reason || '') + ')'}</b>${au.legacy ? ` · 이전 버전 기록 ${au.legacy}건은 검증 대상 아님` : ''}</div>
+      <div class="box ${au.ok ? 'tip' : 'warn'} u-mb-10px">작업 기록 점검: <b>${au.ok ? '이상 없음' : '바뀌거나 빠진 기록이 있을 수 있음 (' + esc(au.reason || '') + ')'}</b>${au.legacy ? ` · 이전 버전 기록 ${au.legacy}건은 점검하지 않음` : ''}</div>
       <table class="u-w-100p u-border-collapse-collapse u-fs-13px"><tbody>
       ${inv.map(r => `<tr class="u-border-top-1px-solid-var-line"><td style="padding:6px 4px"><b>${esc(r.label)}</b>${r.note ? `<div class="muted u-fs-12px">${esc(r.note)}</div>` : ''}</td><td class="u-ta-right u-ws-nowrap">${r.kb}KB</td><td class="u-ta-right">${['patterns', 'macros', 'errors', 'routing', 'forms', 'weekly'].includes(r.key) ? `<button class="btn sm danger ghost" data-act="govDel" data-k="${esc(r.key)}">지우기</button>` : ''}</td></tr>`).join('')}
       </tbody></table>
-      <div class="muted u-mt-6px">내 자료 합계 약 ${Math.round(total)}KB (localStorage와 읽어 온 IndexedDB 자료 포함, 추정치). 브라우저 전체 localStorage 점유 ${(() => { let c = 0; try { for (const k of LS.indexKeys()) c += (LS.get(k) || '').length; } catch {} return `${Math.round(c / 1024)}K자 / ~5,120K자 (${Math.min(100, Math.round(c / 52428.8))}%)`; })()}</div>
-      <div class="acts u-mt-12px"><button class="btn sm" data-act="cleanSynap">문서 미리보기 캐시 정리</button><button class="btn sm" data-act="govExportAudit">감사 기록 내보내기(JSON)</button><button class="btn sm" data-act="openDiag">진단 열기</button><button class="btn sm danger" data-act="resetAll">내 GW 비서 자료 모두 지우기</button></div>
+      <div class="muted u-mt-6px">내 자료 합계 약 ${Math.round(total)}KB (대화 기록처럼 따로 저장한 큰 자료 포함, 어림값). 브라우저 기본 저장 공간 사용 ${(() => { let c = 0; try { for (const k of LS.indexKeys()) c += (LS.get(k) || '').length; } catch {} return `약 ${Math.min(100, Math.round(c / 52428.8))}%`; })()}</div>
+      <div class="acts u-mt-12px"><button class="btn sm" data-act="cleanSynap">문서 미리보기 임시 자료 비우기</button><button class="btn sm" data-act="govExportAudit">작업 기록 내보내기</button><button class="btn sm" data-act="openDiag">진단 열기</button><button class="btn sm danger" data-act="resetAll">내 GW 비서 자료 모두 지우기</button></div>
       <div class="muted u-fs-12px u-mt-8px">공용 PC에서는 사용 후 위 버튼으로 모두 지워 주세요. 그룹웨어 비밀번호는 저장하지 않지만, 설정에 따라 AI 키(Gemini API 키 또는 Claude API 키)가 이 브라우저에 저장될 수 있습니다.</div></div></div>`;
   }
   function govDel(k) {
@@ -271,7 +271,7 @@
     if (typeof R.contractOdRows === 'function') for (const r of R.contractOdRows(S.contractOd)) add(`자료 모양 · ${r.label}`, r.state !== 'check', r.text);
     const au = auditState();
     { const p = typeof R.perfSummary === 'function' ? R.perfSummary(store.get('perf', [])) : {n: 0}, sec = ms => (ms / 1000).toFixed(1) + '초'; add('조회 속도', !p.n || p.median < 8000, p.n ? `최근 ${p.n}회 · 중앙값 ${sec(p.median)} · 최대 ${sec(p.max)} · 마지막 ${sec(p.last)}${p.worst ? ` · 가장 느린 영역 ${p.worst[0]} ${sec(p.worst[1])}` : ''}${p.failRuns ? ` · 일부 영역 실패 ${p.failRuns}회` : ''}` : '아직 기록이 없습니다(읽을 때마다 걸린 시간만 남기며, 사용 기록을 끄면 남기지 않습니다)'); }
-    add('감사 기록 무결성', au.ok, au.ok ? `${au.checked}건 검증` : `이상 감지: ${au.reason}`);
+    add('작업 기록 점검', au.ok, au.ok ? `${au.checked}건 이상 없음` : `이상 감지: ${au.reason}`);
     add('그룹웨어 연결', true, `읽기 전용 ${GW.readOnlyEndpoints().length}개 + 사용자 동작 시 자원예약(/schres/rs121A06)·개인 ToDo(/kiss prj001A01·02·03·07)·알림 읽음 표시(/event/event02A03)`);
     const up = store.get('updateInfo', null);
     if (up && up.latest) { const c = R.compareVersions(up.latest, VERSION); add('최신 버전', c <= 0, c > 0 ? `새 버전 ${up.latest} 이 있습니다` : '최신입니다'); }

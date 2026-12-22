@@ -82,6 +82,9 @@ function gsyncSettle(ev, synced, existing, ready) {
   if (m.level === 'exact') ev.verified = 'google';
 }
 
+/** 구글에서 읽은 일정의 캘린더 이름이 이 레이어의 것인지. 기본 이름("5 BWYF 근태"·"근태")이거나, 사용자가 직접 고른 캘린더의 이름·주소와 같으면 맞다. */
+const gsPlain = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+const gsInCal = (cal, layer, own) => { if (!cal) return false; const bare = String(layer).replace(/^\d+\s*/, '').replace(/^BWYF\s*/, ''); return cal.includes(layer) || cal.includes(bare) || (own || []).some(n => gsPlain(n) === gsPlain(cal)); };
 /** 캘린더 설정 목록에서 레이어 이름에 맞는 항목을 찾는다. */
 // 이름 비교용: 띄어쓰기·번호·기호·기관 머리글(BWYF)을 떼고 본다. "5 BWYF 근태" → "근태", "BWYF근태" → "근태".
 const gsNorm = s => String(s ?? '').toLowerCase().replace(/[\s\d._\-·()[\]]+/g, '').replace(/bwyf/g, '');
@@ -166,8 +169,7 @@ export function gsyncMatch(item, existing) {
   const days = gsDays(item.startYmd, item.endYmd);
   if (!days.length || days[days.length - 1] !== item.endYmd || !days.every(d => existing.dates.includes(d) && !(existing.unknownDates || []).includes(d))) return {level: 'unknown'};
   const recs = (existing.records || []).filter(r => days.includes(r.date));
-  const bare = String(item.layer).replace(/^\d+\s*/, '').replace(/^BWYF\s*/, '');
-  const inLayer = r => r.cal && (r.cal.includes(item.layer) || r.cal.includes(bare));
+  const inLayer = r => gsInCal(r.cal, item.layer, item.calNames);
   const [is, ie] = String(item.time || '').split('~').map(gsMin);
   const timeExact = r => {
     if (item.allDay) return !r.from;
@@ -204,6 +206,7 @@ export function gsyncPlan({apps = [], me = '', deadlines = [], cals = [], synced
   const today = new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, '');
   const since = gsPlus(today, -Math.abs(sinceDays));
   const items = [], seen = new Set();
+  const calNames = layer => { const id = gsyncCalendarId(cals, layer), c = id && cals.find(x => x && x.id === id); return c ? [cals.filter(x => x && gsPlain(x.name) === gsPlain(c.name)).length === 1 ? c.name : '', c.id].filter(Boolean) : []; }; // 같은 이름이 둘이면 어느 쪽인지 알 수 없어 이름으로는 확정하지 않는다
   for (const a of Array.isArray(apps) ? apps : []) {
     if (!a || !me || String(a.empCd) !== String(me)) continue;
     if (a.deleteReqYn === 'Y' || a.docdelYn === 'N') continue;
@@ -216,7 +219,7 @@ export function gsyncPlan({apps = [], me = '', deadlines = [], cals = [], synced
     if (seen.has(key)) continue; seen.add(key);
     const ready = String(a.approState) === '1';
     const layer = GSYNC_LAYERS.attend;
-    const ev = {key, source: 'attend', kind, layer, calId: gsyncCalendarId(cals, layer), title: gsyncTitle(a, kind), startYmd: s, endYmd: e, allDay: dt.allDay, dates: dt.dates, time: dt.allDay ? '' : `${gsHm(a.startTm)}~${gsHm(a.endTm)}`, location: kind === 'trip' ? gsOne(a.place) : '', details: gsyncAttendMemo(a, kind), docNo: a.noDoc || '', pending: !ready, label: a.atNm};
+    const ev = {key, source: 'attend', kind, layer, calId: gsyncCalendarId(cals, layer), calNames: calNames(layer), title: gsyncTitle(a, kind), startYmd: s, endYmd: e, allDay: dt.allDay, dates: dt.dates, time: dt.allDay ? '' : `${gsHm(a.startTm)}~${gsHm(a.endTm)}`, location: kind === 'trip' ? gsOne(a.place) : '', details: gsyncAttendMemo(a, kind), docNo: a.noDoc || '', pending: !ready, label: a.atNm};
     gsyncSettle(ev, synced, existing, ready);
     items.push(ev);
   }
@@ -230,7 +233,7 @@ export function gsyncPlan({apps = [], me = '', deadlines = [], cals = [], synced
     const dt = gsyncDates(ymd, ymd, tm, endTm);
     if (!dt) continue;
     const layer = GSYNC_LAYERS.personal;
-    items.push({key, source: 'deadline', kind: 'deadline', layer, calId: gsyncCalendarId(cals, layer), title: `[마감] ${gsOne(d.title).slice(0, 80)}`, startYmd: ymd, endYmd: ymd, allDay: dt.allDay, dates: dt.dates, time: dt.allDay ? '' : `${tm.slice(0, 2)}:${tm.slice(2)}`, location: '', details: gsyncDeadlineMemo(d, now), docNo: '', pending: false, label: '마감'});
+    items.push({key, source: 'deadline', kind: 'deadline', layer, calId: gsyncCalendarId(cals, layer), calNames: calNames(layer), title: `[마감] ${gsOne(d.title).slice(0, 80)}`, startYmd: ymd, endYmd: ymd, allDay: dt.allDay, dates: dt.dates, time: dt.allDay ? '' : `${tm.slice(0, 2)}:${tm.slice(2)}`, location: '', details: gsyncDeadlineMemo(d, now), docNo: '', pending: false, label: '마감'});
     gsyncSettle(items[items.length - 1], synced, existing, true);
   }
   for (const ev of items) {
@@ -252,8 +255,7 @@ export function gsyncPlan({apps = [], me = '', deadlines = [], cals = [], synced
     const activeAttend = items.filter(i => i.source === 'attend');
     for (const r of existing.records || []) {
       if (!existing.dates.includes(r.date) || (existing.unknownDates || []).includes(r.date)) continue;
-      const bare = GSYNC_LAYERS.attend.replace(/^\d+\s*/, '').replace(/^BWYF\s*/, '');
-      if (!r.cal || (!r.cal.includes(GSYNC_LAYERS.attend) && !r.cal.includes(bare))) continue;
+      if (!gsInCal(r.cal, GSYNC_LAYERS.attend, calNames(GSYNC_LAYERS.attend))) continue;
       const rk = gsyncKindOfTitle(r.title);
       if (!rk) continue;
       const matchedActive = activeAttend.some(ev => ev.startYmd <= r.date && ev.endYmd >= r.date && ev.kind === rk);

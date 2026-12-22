@@ -309,6 +309,8 @@
         "extConnList",
         "extConnLoad",
         "extConnSection",
+        "extPubFold",
+        "extPubLoad",
         "renderBriefFrame",
         "reportCollectedAt",
         "saveBudgetRows",

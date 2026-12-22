@@ -154,6 +154,17 @@ test('indistinguishable attendance records require review instead of false synce
 });
 
 test('gsyncCalendarId: a calendar the user picked wins, and loosely written names still connect', () => {
+  // 직접 고른 캘린더는 이름이 '근태'가 아니어도 대조에 쓴다(예전에는 비슷한 일정으로만 나오고 취소도 찾지 못했다)
+  {
+    const app = {empCd: 'E1', atNm: '관내출장', approState: '1', startDt: '20261110', endDt: '20261110', startTm: '0900', endTm: '1800', noDoc: 'D-1'};
+    const seen = cal => gsyncNormalizeExisting({days: {'20261110': [{cal, title: '관내출장(8)', from: '09:00', to: '18:00'}], '20261111': [{cal, title: '관내출장(2)', from: '10:00', to: '12:00'}]}});
+    const plan = (cal, name = '외근 모음') => gsyncPlan({apps: [app], me: 'E1', cals: [{id: 'w@group.calendar.google.com', name, layer: 'attend'}], existing: seen(cal), now: new Date('2026-11-12T00:00:00Z')});
+    assert.equal(plan('외근 모음').items[0].state, 'synced'); assert.deepEqual(plan('외근 모음').diffs.map(d => [d.action, d.date]), [['orphan', '20261111']]);
+    assert.equal(plan('외근 모음(예전)').items[0].state, 'similar', '이름이 일부만 같은 다른 캘린더는 같은 것으로 보지 않는다');
+    assert.equal(plan('5 BWYF 근태').items[0].state, 'synced', '기본 이름은 그대로 인정한다');
+    const twin = gsyncPlan({apps: [app], me: 'E1', cals: [{id: 'w@group.calendar.google.com', name: '외근 모음', layer: 'attend'}, {id: 'v@group.calendar.google.com', name: '외근 모음'}], existing: seen('외근 모음'), now: new Date('2026-11-12T00:00:00Z')});
+    assert.equal(twin.items[0].state, 'similar', '같은 이름의 캘린더가 둘이면 올렸다고 단정하지 않는다');
+  }
   // 이름을 조금 다르게 적어도 연결된 것으로 본다(예전에는 "5 BWYF 근태"와 글자가 맞아야만 했다)
   for (const name of ['근태', 'BWYF근태', '5BWYF 근태', '회사 근태 (BWYF)']) assert.equal(gsyncCalendarId([{id: 'x@group.calendar.google.com', name}], GSYNC_LAYERS.attend), 'x@group.calendar.google.com', name);
   assert.equal(gsyncCalendarId([{id: 'p@group.calendar.google.com', name: '개인'}], GSYNC_LAYERS.personal), 'p@group.calendar.google.com');

@@ -123,6 +123,14 @@ test('설정 옮기기: 홈의 모든 구역과 읽음 확인·단축키·자동
   for (const k of Object.values(TX.SETX_SECTIONS).flat()) { assert.ok(TX.SETX_KEYS.includes(k.split(':')[0]), k); assert.notEqual(TX.setxLabel(k), k, k + ' 이름'); }
 });
 
+test('설정 가져오기: 시작·종료가 맞지 않는 근무 시간은 둘 다 건너뛴다', () => {
+  const file = s => JSON.stringify({kind: TX.SETX_KIND, format: 1, settings: s});
+  const bad = TX.setxParse(file({workStart: '19:00', workEnd: '09:00', theme: 'dark'}), {});
+  assert.deepEqual(bad.patch, {theme: 'dark'}); assert.deepEqual(bad.skipped, ['근무 시작 시각', '근무 종료 시각']); assert.deepEqual(bad.changed.map(c => c.key), ['theme']);
+  assert.deepEqual(TX.setxParse(file({workStart: '10:00', theme: 'dark'}), {workEnd: '10:30'}).patch, {theme: 'dark'}, '지금 종료 시각과도 견준다');
+  assert.deepEqual(TX.setxParse(file({workStart: '08:00', workEnd: '17:00'}), {}).patch, {workStart: '08:00', workEnd: '17:00'});
+});
+
 test('설정 찾기는 흔히 쓰는 다른 말도 알아듣는다', () => {
   const html = world({setAdv: true}).vSettings(), items = [...html.matchAll(/<div data-kw="([^"]*)" class="si[\s\S]*?<b>([^<]+)<\/b>/g)];
   const find = w => items.filter(m => (m[1] + ' ' + m[2]).includes(w)).map(m => m[2]);
