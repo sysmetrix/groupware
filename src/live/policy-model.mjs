@@ -42,6 +42,8 @@ export const POLICY_TOPIC_GROUPS = [
 ];
 // '공공·경영' 관점이 보는 주제(주제 고르기에는 나오지 않는다). 낱말은 2026-12-18 실제 검색으로 확인: 법령 '출자·출연'→지방자치단체 출자·출연 기관의 운영에 관한 법률, 자치법규 '부천시 출연'→우리 재단 설립·운영 조례 포함 7건.
 export const POLICY_TOPIC_MGMT = {id: 'mgmt', label: '출자·출연 기관 운영', words: ['출자·출연', '출연'], nq: ['출자출연기관 운영', '출연기관 경영평가']};
+// '출연'으로 찾으면 딸려 오는 정부출연연구기관·지자체출연 연구원 자료는 지방 출자·출연 재단의 운영과 무관해 뺀다.
+export const policyMgmtRows = rows => (rows || []).filter(r => !/정부\s*출연|출연\s*연구(?:원|기관)/.test(String((r && r.name) || '')));
 export const policyTopicAll = () => POLICY_TOPICS.concat(POLICY_TOPICS_MORE);
 // nq: 홈 관련 뉴스 검색어(법률안 이름 낱말(words)은 기사 검색에는 너무 넓다: '체육'→스포츠 기사, '주택'·'권리'·'지역'은 무관한 기사). 없으면 news, 그것도 없으면 words.
 // 비교표·막대에 올릴 주제: 기본 여섯 + 지금 고른 주제(기본이 아니면) + 이미 받아 둔 넓힌 주제 + 직접 입력. has(주제)는 받아 둔 자료가 있는지.
@@ -714,6 +716,8 @@ export function policyNewItems(o, limit = 8) {
   for (const [kind, rows, url, sub] of src) for (const r of rows || []) if (r && r.name && r.date && r.date >= pv) out.push({kind, name: String(r.name), date: r.date, when: '', url: url(r) || '', sub: String((sub ? sub(r) : r.sub || r.committee) || '')});
   return [...fresh, ...out.sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name))].slice(0, limit);
 }
+// 정부 발표의 늘어남(1)·줄어듦(-1): 건수가 적으면 한두 건 차이도 커 보이므로, 4주 합이 10건 이상이고 1.5배 이상 벌어질 때만 말한다.
+export const policyGovShift = (recent, before) => (recent + before < 10 ? 0 : recent >= before * 1.5 ? 1 : before >= recent * 1.5 ? -1 : 0);
 // 해석 문장: 숫자를 문장으로 풀고, 어떤 기준으로 그렇게 판단했는지와 눌러서 볼 곳(go: {mode, tab})을 함께 준다. 받지 못한 자료는 문장을 만들지 않는다.
 // o = {label, t8, trend, bills(목록 rows), notices[], petitions[], gov[], popChange, ageLabel, facility{n,ours,grade,yr}, cert{n,last}, benefits[], cool?}
 export function policyNarrative(o) {
@@ -740,8 +744,8 @@ export function policyNarrative(o) {
     out.push({id: 'petition', g: 'law', tone: '', text: `국회에 계류 중인 청원이 ${num(o.petitions.length)}건입니다${last ? `(가장 최근 ${policyDateText(last)})` : ''}.`, go: {mode: 'library', tab: 'petition'}});
   }
   if (Array.isArray(o.gov) && o.gov.length) {
-    const w = policyWeekly(o.gov, t8, 4), recent = w[3].n + w[2].n, before = w[1].n + w[0].n;
-    out.push({id: 'gov', g: 'support', tone: '', v: {recent, before}, text: `최근 4주 정부 발표(정책브리핑) ${num(recent + before)}건 중 최근 2주 ${num(recent)}건으로, 그 앞 2주(${num(before)}건)보다 ${recent > before ? '늘었습니다' : recent < before ? '줄었습니다' : '같습니다'}.`, go: {mode: 'library', tab: 'gov'}});
+    const w = policyWeekly(o.gov, t8, 4), recent = w[3].n + w[2].n, before = w[1].n + w[0].n, sh = policyGovShift(recent, before);
+    out.push({id: 'gov', g: 'support', tone: '', v: {recent, before}, text: `최근 4주 정부 발표(정책브리핑) ${num(recent + before)}건은 최근 2주 ${num(recent)}건, 그 앞 2주 ${num(before)}건입니다.${sh ? ` 뚜렷하게 ${sh > 0 ? '늘었습니다' : '줄었습니다'}(기준: 4주 10건 이상이고 1.5배 이상 차이).` : ''}`, go: {mode: 'library', tab: 'gov'}});
   }
   if (Array.isArray(o.benefits) && o.benefits.length) {
     const rows = policyFeedSort('benefit', o.benefits, t8), by = [0, 1, 2].map(k => rows.filter(r => r.rank === k).length);
@@ -756,20 +760,22 @@ export function policyNarrative(o) {
 }
 // 한 줄 결론(v1.133): 가장 먼저 볼 것부터 최대 두 문장으로, 숫자를 넣어 말한다. 예전에는 입법 관심·마감·인구를 고정된 세 문장에 보통/늘고/줄고만 바꿔 넣어서 주제와 날이 달라도 같은 말이 나왔고,
 // 숫자가 없어 '보통 수준'이 무슨 뜻인지 알 수 없었으며, 주제와 상관없는 인구가 늘 붙어 있었다. 이제:
-//  1) 지금 할 일(7일 안 마감 입법예고)  2) 법률안 흐름(숫자·배수)  3) 정부 발표의 달라짐  4) 계류 비율이 높을 때  5) 주제와 관련 있을 때만 인구(1% 이상 변할 때)
+//  1) 지금 할 일(7일 안 마감 입법예고)  2) 법률안 흐름(월평균끼리 비교·배수)  3) 정부 발표의 달라짐  4) 계류 비율이 높을 때  5) 주제와 관련 있을 때만 인구(1% 이상 변할 때)
 // 문장 두 개를 채우지 못하면 '눈에 띄는 변화는 없습니다'와 가진 숫자를 말한다. 근거가 없으면 ''.
 export function policyHeadParts(label, narr) {
   if (!narr || !narr.length) return [];
   const by = id => narr.find(x => x.id === id), num = n => Number(n).toLocaleString('ko-KR'), out = [], b = by('bill'), n = by('notice'), g = by('gov'), st = by('status'), pop = by('pop'), bv = (b && b.v) || {};
   if (n && n.v && n.v.soon) out.push({w: 9, tone: 'hot', go: n.go, text: `7일 안에 마감되는 입법예고가 ${num(n.v.soon)}건입니다(가장 빠른 것 ${policyDdayText(n.v.d)}). 의견 제출 여부를 먼저 확인하세요`});
   if (b && b.v) {
-    if (bv.level === 'up') out.push({w: 8, tone: 'up', go: b.go, text: `법률안이 최근 3개월 ${num(bv.recent3)}건으로 앞선 9개월 월평균의 ${polF1(bv.ratio)}배로 늘었습니다`});
-    else if (bv.level === 'down') out.push({w: 7, tone: 'down', go: b.go, text: `법률안이 최근 3개월 ${num(bv.recent3)}건으로 앞선 9개월 월평균의 ${polF1(bv.ratio)}배로 줄었습니다`});
-    else out.push({w: 3, tone: '', go: b.go, text: `법률안은 최근 3개월 ${num(bv.recent3)}건으로 평소(월 ${polF1(bv.avgBase)}건) 수준입니다`});
+    const avg = `최근 3개월 월평균 ${polF1(bv.avgRecent)}건으로 앞선 9개월(월 ${polF1(bv.avgBase)}건)`; // 3개월 합계와 월평균을 나란히 두면 늘어난 것으로 읽힌다
+    if (bv.level === 'up') out.push({w: 8, tone: 'up', go: b.go, text: bv.avgBase > 0 ? `법률안이 ${avg}의 ${polF1(bv.ratio)}배로 늘었습니다` : `법률안이 앞선 9개월에는 없다가 최근 3개월에 ${num(bv.recent3)}건 나왔습니다`});
+    else if (bv.level === 'down') out.push({w: 7, tone: 'down', go: b.go, text: `법률안이 ${avg}의 ${polF1(bv.ratio)}배로 줄었습니다`});
+    else out.push({w: 3, tone: '', go: b.go, text: bv.recent3 || bv.avgBase ? `법률안은 ${avg}과 뚜렷한 차이가 없습니다` : '법률안은 지난달까지 1년 동안 나오지 않았습니다'});
   }
-  if (g && g.v && g.v.recent + g.v.before >= 3 && (g.v.recent >= g.v.before * 2 || g.v.before >= g.v.recent * 2)) out.push({w: 6, tone: '', go: g.go, text: `정부 발표가 최근 2주 ${num(g.v.recent)}건으로 그 앞 2주(${num(g.v.before)}건)보다 ${g.v.recent > g.v.before ? '늘었습니다' : '줄었습니다'}`});
-  if (st && st.v && st.v.total >= 5 && st.v.pct >= 70) out.push({w: 2, tone: '', go: st.go, text: `22대 법률안 ${num(st.v.total)}건 중 ${st.v.pct}%가 아직 계류 중이라 시행까지는 시간이 걸립니다`});
+  if (g && g.v && policyGovShift(g.v.recent, g.v.before)) out.push({w: 6, tone: '', go: g.go, text: `정부 발표가 최근 2주 ${num(g.v.recent)}건으로 그 앞 2주(${num(g.v.before)}건)보다 ${g.v.recent > g.v.before ? '늘었습니다' : '줄었습니다'}`});
+  if (st && st.v && st.v.total >= 5 && st.v.pct >= 70) out.push({w: 2, tone: '', go: {...st.go, st: '계류 중'}, text: `22대 법률안 ${num(st.v.total)}건 중 ${st.v.pct}%가 아직 계류 중이라 시행까지는 시간이 걸립니다`});
   if (pop && pop.v && pop.v.rel && pop.v.pct !== null && pop.v.pct !== undefined && Math.abs(pop.v.pct) >= 1) out.push({w: 4, tone: pop.v.diff < 0 ? 'down' : 'up', go: pop.go, text: `${pop.v.region || '부천시'} ${pop.v.age ? pop.v.age + ' 인구' : '인구'}는 1년 전보다 ${Math.abs(pop.v.pct).toFixed(1)}% ${pop.v.diff < 0 ? '줄었습니다' : '늘었습니다'}`});
+  if (!out.length && !b) return [{w: 0, tone: '', calm: true, go: null, text: '법률안 자료가 없어 늘고 줄었는지는 아직 말할 수 없습니다'}]; // 받지 못한 것을 '변화 없음'이라고 하지 않는다
   if (!out.length) { const facts = []; if (b && b.v && b.v.total !== undefined) facts.push(`법률안 ${num(b.v.total)}건`); if (n && n.v) facts.push(`의견 받는 입법예고 ${num(n.v.n)}건`); return [{w: 0, tone: '', calm: true, go: null, text: `눈에 띄는 변화는 없습니다${facts.length ? ' (' + facts.join(', ') + ')' : ''}`}]; }
   return out.sort((x, y) => y.w - x.w).slice(0, 2);
 }
@@ -1192,15 +1198,15 @@ export function policyKpis(o) {
   const st = o.bills && o.bills.length ? policyBillStats(o.bills) : null;
   if (st && st.total) {
     const n = f => st.status.filter(x => f(x.label)).reduce((a, x) => a + x.n, 0), pend = n(l => l === '계류 중'), ok = n(l => /가결/.test(l)), off = n(l => /폐기|철회|부결/.test(l)), oth = st.total - pend - ok - off;
-    out.push({id: 'status', label: '법안 처리', value: Math.round(pend / st.total * 100) + '%', sub: '아직 계류 중', tone: '', badge: '', viz: {type: 'stack', segs: [{k: 'pend', label: '계류', n: pend}, {k: 'ok', label: '가결', n: ok}, {k: 'off', label: '폐기', n: off}, {k: 'oth', label: '기타', n: oth}].filter(x => x.n > 0)}, go: {mode: 'library', tab: 'bill'}});
+    out.push({id: 'status', label: '법안 처리', value: Math.round(pend / st.total * 100) + '%', sub: `${num(st.total)}건 중 ${num(pend)}건 계류 중`, tone: '', badge: '', viz: {type: 'stack', segs: [{k: 'pend', label: '계류', n: pend}, {k: 'ok', label: '가결', n: ok}, {k: 'off', label: '폐기', n: off}, {k: 'oth', label: '기타', n: oth}].filter(x => x.n > 0)}, go: {mode: 'library', tab: 'bill', ...(pend ? {st: '계류 중'} : {})}});
   }
   if (Array.isArray(o.notices)) {
     const rows = policyFeedSort('notice', o.notices, t8), soon = rows.filter(r => policyDday(r.due, t8) <= 7).length;
     out.push({id: 'notice', label: '입법예고', value: num(rows.length), sub: rows.length ? (soon ? `7일 안 마감 ${soon}건` : `가장 빠른 ${policyDdayText(policyDday(rows[0].due, t8))}`) : '의견 받는 예고 없음', tone: soon ? 'hot' : '', badge: soon ? '임박' : '', viz: rows.length ? {type: 'due', ...policyDueStrip(rows, t8)} : null, go: {mode: 'library', tab: 'notice'}});
   }
   if (Array.isArray(o.gov)) {
-    const w = policyWeekly(o.gov, t8, 4), a = w[3].n + w[2].n, b = w[1].n + w[0].n;
-    out.push({id: 'gov', label: '정부 발표(30일)', value: num(o.gov.length), sub: `최근 2주 ${a}건 · 그 앞 2주 ${b}건`, tone: '', badge: a > b ? '늘어남' : a < b ? '줄어듦' : '', viz: {type: 'bars', bars: w, note: '주별'}, go: {mode: 'library', tab: 'gov'}});
+    const w = policyWeekly(o.gov, t8, 4), a = w[3].n + w[2].n, b = w[1].n + w[0].n, sh = policyGovShift(a, b);
+    out.push({id: 'gov', label: '정부 발표(30일)', value: num(o.gov.length), sub: `최근 2주 ${a}건 · 그 앞 2주 ${b}건`, tone: '', badge: sh > 0 ? '늘어남' : sh < 0 ? '줄어듦' : '', viz: {type: 'bars', bars: w, note: '주별'}, go: {mode: 'library', tab: 'gov'}});
   }
   if (Array.isArray(o.benefits)) {
     const rows = policyFeedSort('benefit', o.benefits, t8), by = [0, 1, 2].map(k => rows.filter(r => r.rank === k).length);
@@ -1535,8 +1541,8 @@ export function policyPmView(fin, mem, scope = 'peer', self = POLICY_PM_SELF) {
 // narr: 이 관점의 해석 문장·초안에 남길 문장 id(없으면 모두). 공공·경영에는 부천시 인구·지원 서비스·시설 문장이 맞지 않아 입법·정부 발표만 남긴다.
 // tab: 이 관점으로 바꿀 때 자료 찾기가 처음 여는 종류. cats: 자료 묶음 차례. local: 지역 보기의 처음 칸. order: 보고서 초안에서 앞세우는 절.
 export const POLICY_ROLES = [
-  {id: 'field', name: '시설·현장', modes: [['brief', '오늘 챙길 것', '마감이 가까운 입법예고와 새 자료, 부천시 지원 현황을 한눈에 봅니다'], ['local', '시설·지원', '부천시 시설·인증 프로그램·지원 서비스·자치법규'], ['library', '지원 자료', '지원 서비스·청년정책·시설·인증을 먼저 보여 줍니다'], ['report', '현장 보고', '현장 사례와 지원 연계를 앞세운 보고서 초안을 만듭니다']], tab: 'benefit', cats: ['support', 'law', 'gov', 'stat'], local: 'found', order: ['field', 'support', 'stat', 'trend', 'law']},
-  {id: 'plan', name: '정책·기획', modes: [['brief', '정책 흐름', '법률안 추이·처리 현황·입법예고 마감과 주제 비교를 봅니다'], ['local', '지역·인구', '부천시와 경기도 시·군의 연령별 인구 변화'], ['library', '법령·입법', '입법예고·법률안·법령·자치법규를 먼저 보여 줍니다'], ['report', '기획 보고', '법적 근거와 입법 동향을 앞세운 보고서 초안을 만듭니다']], tab: 'notice', cats: ['law', 'gov', 'stat', 'support'], local: 'pop', order: ['law', 'trend', 'stat', 'support', 'field']},
+  {id: 'field', name: '시설·현장', modes: [['brief', '오늘 챙길 것', '마감이 가까운 입법예고와 새 자료, 부천시 지원 현황을 한눈에 봅니다'], ['local', '시설·지원', '부천시 시설·인증 프로그램·지원 서비스·자치법규'], ['library', '지원·자료', '지원 서비스·청년정책·시설·인증을 먼저 보여 줍니다'], ['report', '현장 보고', '현장 사례와 지원 연계를 앞세운 보고서 초안을 만듭니다']], tab: 'benefit', cats: ['support', 'law', 'gov', 'stat'], local: 'found', order: ['field', 'support', 'stat', 'trend', 'law']},
+  {id: 'plan', name: '정책·기획', modes: [['brief', '정책 흐름', '법률안 추이·처리 현황·입법예고 마감과 주제 비교를 봅니다'], ['local', '지역·인구', '부천시와 경기도 시·군의 연령별 인구 변화'], ['library', '법령·자료', '입법예고·법률안·법령·자치법규를 먼저 보여 줍니다'], ['report', '기획 보고', '법적 근거와 입법 동향을 앞세운 보고서 초안을 만듭니다']], tab: 'notice', cats: ['law', 'gov', 'stat', 'support'], local: 'pop', order: ['law', 'trend', 'stat', 'support', 'field']},
   {id: 'public-management', name: '공공·경영', modes: [['brief', '경영 비교', '우리 재단과 지방 출자·출연기관의 정원·재무 공시를 견줍니다'], ['library', '규정·근거', '출자·출연 기관 운영에 쓰는 법령·조례·행정규칙·해석'], ['report', '경영 보고', '경영 비교 요약과 근거를 묶은 보고서 초안을 만듭니다']], tab: 'law', cats: ['law', 'gov'], local: '', order: ['mgmt', 'law', 'trend', 'stat', 'support', 'field'], narr: ['bill', 'status', 'notice', 'petition', 'gov']},
 ];
 export const policyRole = id => POLICY_ROLES.find(r => r.id === id) || POLICY_ROLES[0];

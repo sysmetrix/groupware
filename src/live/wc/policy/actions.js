@@ -4,7 +4,7 @@
   // 주제 줄 펼치기·접기. 고르거나 찾아서 접히면 누르던 칩이 사라지므로 초점을 [주제 바꾸기]로 옮긴다.
   const polPickClose = p => { const was = !!p.pickOpen; p.pickOpen = false; return () => { if (was) setTimeout(() => root.getElementById('polPickBtn')?.focus({preventScroll: true}), 0); }; };
   HOME_ACTS.polPickToggle = () => { const p = policyState(); p.pickOpen = !p.pickOpen; renderMain(); };
-  // 시설·현장의 접힌 현황 표: 여닫는 것은 브라우저가 하고, 다시 그려도 그대로이게 상태만 적어 둔다(누르는 순간의 open 은 바뀌기 전 값).
+  // 접힌 자료 현황 표: 여닫는 것은 브라우저가 하고, 다시 그려도 그대로이게 상태만 적어 둔다(누르는 순간의 open 은 바뀌기 전 값).
   HOME_ACTS.polFieldBoard = el => { const d = el.closest('details'); if (d) policyState().fieldBoard = !d.open; };
   // 첫 화면의 [부천시 자치법규]: 화면만 부천시로 연다. 고른 지역은 다른 PC와 맞추는 값이라 저장(policyLocalChange)하지 않는다.
   HOME_ACTS.polOrdinCity = (el, v) => { policyState().region = 'bucheon'; HOME_ACTS.polNarrGo(el, v); };
@@ -32,7 +32,6 @@
   HOME_ACTS.polStatRetry = () => { const p = policyState(); p.err.statidx = ''; if (typeof polStatEnsure === 'function') polStatEnsure(true); };
   // 핵심 한눈에 카드·달 막대·처리 현황이 자료 목록을 여는 길: 탭을 고르고 목록 제목으로 초점을 옮긴다.
   const polOpenList = (tab, keep) => { const p = policyState(), g = POL_GROUPS.find(x => x[1].includes(tab)); if (!g) return; p.mode = 'library'; p.tab = tab; p.gt[g[0]] = tab; p.more = 20; if (!keep) { p.q = ''; p.mon = ''; p.st = ''; } renderMain(); setTimeout(() => root.getElementById('pol-list-title')?.focus(), 0); };
-  HOME_ACTS.polGo = (el, v) => polOpenList(v, false);
   // 그림에서 누른 조건 하나만 건다. 앞서 누른 달·처리 결과나 낱말이 남아 있으면 있는 자료도 0건으로 보인다.
   HOME_ACTS.polMon = (el, v) => { const p = policyState(); if (!/^\d{6}$/.test(v || '')) return; p.mon = v; p.st = ''; p.q = ''; polOpenList('bill', true); };
   HOME_ACTS.polSt = (el, v) => { const p = policyState(); if (!v) return; p.st = v; p.mon = ''; p.q = ''; polOpenList('bill', true); };
