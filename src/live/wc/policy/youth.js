@@ -121,7 +121,7 @@
     const p = policyState(), keys = polKeys(), c = p.cache.cert, err = p.err.cert, demo = !!window.BWYFGW_DEMO;
     const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts u-jc-center">${button}</div>`}</div>`;
     if (!keys.dataGo && !demo) return empty('공공데이터 연결이 필요합니다', '키를 연결하면 청소년 활동 인증프로그램을 볼 수 있습니다.', '<button class="btn sm primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button>');
-    if (err || !c || !c.bucheon) return !err && p.busy ? `<div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>` : empty(err ? '조회 못 함' : '아직 받지 않았습니다', err || '', `<button class="btn sm" data-act="polRefresh">${err ? '다시 받기' : '받기'}</button>`);
+    if (!c || !c.bucheon) return !err && p.busy ? `<div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>` : empty(err ? '조회 못 함' : '아직 받지 않았습니다', err || '', `<button class="btn sm" data-act="polRefresh">${err ? '다시 받기' : '받기'}</button>`);
     const f = p.cache.facility, ours = f && f.rows ? R.policyFacilityView(f.rows, f.act, 'bucheon').filter(r => r.ours).map(r => r.name) : [], wide = p.region === 'gyeonggi';
     const all = R.policyCertView(wide ? c.gyeonggi : c.bucheon, ours), rows = polFilterRows(all, 'cert');
     if (all.length && !rows.length) return polNoMatch();
@@ -131,7 +131,7 @@
       const open = p.cx === r.id, srch = R.policySearchUrl(r.name, r.org), extra = [R.policyCertPrice(r.price), r.target].filter(Boolean).join(' · ');
       return `<li class="pol-li pol-fli ${open ? 'open' : ''}"><div class="pol-row pol-frow"><span class="pol-d">${esc(R.policyDateText(r.date))}</span><span class="pol-t">${r.ours ? '<span class="bdg check">재단 운영</span> ' : ''}<button type="button" class="pol-nm-btn" data-act="polCertOpen" data-v="${esc(r.id)}" aria-expanded="${open}" title="눌러서 내용 보기">${esc(r.name)}</button></span><span class="pol-sub">${esc([r.org, extra].filter(Boolean).join(' · '))}</span><span class="pol-fa"><a class="btn sm ghost" href="${esc(srch)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.name + ' 검색(새 창)')}">검색${ic('ext')}</a><button type="button" class="btn sm ghost" data-act="polCertOpen" data-v="${esc(r.id)}" aria-expanded="${open}">${open ? '접기' : '상세'}</button>${typeof polPin === 'function' ? polPin('인증프로그램', '성평등가족부', r.name + '(' + r.org + ')', r.date, '', extra) : ''}</span></div>${open ? polCertDetail(r, all) : ''}</li>`;
     }).join('');
-    const warn = (c.notes || []).map(n => `<span class="pol-warn">${esc(n)}</span> `).join('');
+    const warn = (typeof polOldNote === 'function' ? polOldNote(err) : '') + (c.notes || []).map(n => `<span class="pol-warn">${esc(n)}</span> `).join('');
     return `<p class="muted pol-note">${esc(wide ? '경기도 최근 등록 인증프로그램(' + polNum(c.total.gyeonggi) + '개 중 최근 ' + polNum(c.gyeonggi.length) + '개)' : '부천시 청소년 활동 인증프로그램 ' + polNum(c.total.bucheon) + '개')} · 성평등가족부 · 날짜는 인증 등록일. ${warn}${polFiltered('cert') ? `${esc(polNum(rows.length))}개 표시(전체 ${esc(polNum(all.length))}개). ` : ''}${esc(polAt(c.at))} 기준.</p><ul class="pol-list">${li}</ul>${rows.length > shown.length ? `<div class="acts"><button class="btn sm ghost" data-act="polMore">더 보기 (${polNum(rows.length - shown.length)}개 남음)</button></div>` : ''}`;
   }
   // v1.117 청소년 종합 실태조사 통계(성평등가족부, 2020년 조사): 통계 이름 목록에서 고르면 그 통계의 표(대분류별 열)를 보인다. 값은 원자료 그대로이며 대부분 %.

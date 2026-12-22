@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
 import {POLICY_ROLES, POLICY_TOPICS, policyModeOk, policyModeFit, policyTabOk, policyKpis, policyNarrative, policyHeadParts, policyTopicTrend, policyBoard, policyHomeSummary, policyBillStats, policyCommittee, policyBenefitDue, policyFeedSort, policyAllFeed, policyNewItems, policyBasketAdd, policyBasketSection, policyBasketText, policyBriefDraft, policyPopCities, policyPopGTrim, policyPopGBuild, policyPopGMonths, policyPopCityTable, policyCachePrune, POLICY_CACHE_KEEP} from '../src/live/policy-model.mjs';
 
 // 2026-12-22 정책 동향 점검에서 실제 화면으로 확인한 오류들의 회귀 시험. 아래 자료는 모두 지어낸 것이다.
@@ -82,4 +84,19 @@ test('저장 정리: 다른 주제의 오래된 목록만 덜고, 지금 주제�
   assert.deepEqual(Object.keys(out), ['rule:청소년', 'bill:나', 'bill:다']);
   const small = {'bill:교육·진로': e(1)}; assert.equal(policyCachePrune(small, [], now), small); assert.deepEqual(policyCachePrune(null, null, now), {});
   assert.ok(POLICY_CACHE_KEEP.chars <= 2_000_000 && POLICY_TOPICS.length === 6);
+});
+
+test('저장 정리는 받는 사이 바꾼 주제를 받아 본 것으로 적지 않고, 덜어 낸 주제만 다시 받게 한다', () => {
+  const src = readFileSync(new URL('../src/live/wc/policy/policy.js', import.meta.url), 'utf8'), fn = src.match(/function polCacheTidy\(\) \{[\s\S]*?\n  \}\n/)[0];
+  const p = {cache: {'bill:옛주제': {at: 1}, 'bill:환경·기후': {at: Date.now()}}, tried: new Set(['환경·기후|a', '옛주제|b', '청년|c'])};
+  let saved = 0;
+  // 환경·기후를 받는 사이 주거로 바꾼 상태(polTopicBase 가 주거)
+  vm.runInNewContext(fn + '\npolCacheTidy()', {S: {policy: p}, R: {policyFieldFor: () => null, POLICY_TOPIC_MGMT: {label: 'm'}, policyCachePrune}, polTopicBase: () => ({id: 'housing', label: '주거', words: ['주거']}), polCk: t => t.label, polCacheSave: () => { saved++; }, Date, Object, Set});
+  assert.deepEqual([...p.tried], ['환경·기후|a', '청년|c']); // 주거가 없으므로 이어서 받는다
+  assert.deepEqual([Object.keys(p.cache), saved], [['bill:환경·기후'], 1]);
+});
+
+test('새로 받지 못해도 전에 받은 목록을 가리지 않고 그 사실을 알린다', () => {
+  const src = readFileSync(new URL('../src/live/wc/policy/policy.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/live/wc/policy/youth.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /if \(err \|\| !c/); assert.equal(src.match(/polOldNote\(err\)/g).length, 3);
 });

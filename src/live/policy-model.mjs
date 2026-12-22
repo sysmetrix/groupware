@@ -1220,7 +1220,8 @@ export function policyFieldFeed(o, limit = 6) {
   const x = o || {}, t8 = polDate8(x.t8), pv = polDate8(x.prevVisit), miss = POL_NEW_SRC.filter(([k]) => !Array.isArray(x[k])).map(s => s[1]);
   const live = t8 && Array.isArray(x.notices) ? policyFeedSort('notice', x.notices.filter(r => r && r.name), t8) : null, ids = new Set(), key = (name, date, url) => [name, date, url || ''].join('|');
   const soon = (live || []).filter(r => policyDday(r.due, t8) <= 7 && !ids.has(String(r.id)) && ids.add(String(r.id))), dueKeys = new Set(soon.map(r => key(r.name, r.due, r.url)));
-  let news = pv && miss.length < POL_NEW_SRC.length ? policyNewItems(x, 999).filter(n => n.kind !== '입법예고' || !dueKeys.has(key(n.name, n.date, n.url))) : null;
+  const raw = pv && miss.length < POL_NEW_SRC.length ? policyNewItems(x, 999) : null;
+  let news = raw && raw.filter(n => n.kind !== '입법예고' || !dueKeys.has(key(n.name, n.date, n.url)));
   if (news) {
     const fresh = new Set(news.filter(n => n.kind === '입법예고').map(n => key(n.name, n.date, n.url))), seen = new Set();
     const bills = new Set([...soon, ...(live || []).filter(r => fresh.has(key(r.name, r.due, r.url)))].map(r => policyBillUrl(r.id)));
@@ -1231,20 +1232,25 @@ export function policyFieldFeed(o, limit = 6) {
     ...soon.slice(0, nDue).map(r => { const d = policyDday(r.due, t8); return {kind: '입법예고', name: String(r.name), date: r.due, when: policyDdayText(d), url: r.url || '', sub: String(r.sub || ''), hot: d <= 3}; }),
     ...nw.slice(0, limit - nDue).map(n => ({kind: n.kind, name: n.name, date: n.date, when: n.when || `${+n.date.slice(4, 6)}/${+n.date.slice(6)}`, url: n.url, sub: n.sub, hot: false})),
   ];
-  return {due: live ? soon.length : null, near, nearN: soon.filter(r => policyDday(r.due, t8) === near).length, live: live ? live.length : null, news: news ? nw.length : null, since: pv, miss, items, moreNotice: !!live && live.length > items.filter(i => i.kind === '입법예고').length, moreNews: nw.length > limit - nDue};
+  return {due: live ? soon.length : null, near, nearN: soon.filter(r => policyDday(r.due, t8) === near).length, live: live ? live.length : null, news: news ? nw.length : null, dup: !!raw && raw.length > nw.length, blind: !!(pv && live && live.length && !Array.isArray(x.noticePrev)), since: pv, miss, items, moreNotice: !!live && live.length > items.filter(i => i.kind === '입법예고').length, moreNews: nw.length > limit - nDue};
 }
 // 첫 화면의 큰 한 문장과 덧붙이는 말. f = policyFieldFeed 결과, state = 입법예고를 못 받은 까닭('연결 필요'|'조회 못 함'|'받는 중'). 확인하지 못한 것은 '없다'고 말하지 않는다.
-export function policyFieldLead(f, state = '받는 중') {
-  const num = n => Number(n).toLocaleString('ko-KR'), nw = f.news, rest = f.miss.filter(m => m !== '입법예고'), notes = [];
+// o = {busy: 새로 받는 중, errs: 새로 받지 못한 종류 이름}. 이때 가진 자료는 예전 것이므로 건수는 말하되 '없다'고 하지 않는다. f.dup 은 새 자료가 마감 줄과 겹쳐 빠진 것, f.blind 는 새 입법예고를 가릴 지난 목록이 없는 것.
+export function policyFieldLead(f, state = '받는 중', {busy = false, errs = []} = {}) {
+  const num = n => Number(n).toLocaleString('ko-KR'), nw = f.news, rest = f.miss.filter(m => m !== '입법예고'), notes = [], old = errs.filter(e => !f.miss.includes(e)), noDue = busy || old.includes('입법예고');
   let text;
   if (f.due === null) {
     text = nw ? `새 자료 ${num(nw)}건이 있습니다` : state === '연결 필요' ? '입법예고를 보려면 열린국회 연결이 필요합니다' : state === '조회 못 함' ? '입법예고를 조회하지 못했습니다' : rest.length === POL_NEW_SRC.length - 1 ? '자료를 받는 중입니다' : '입법예고를 받는 중입니다';
     if (nw) notes.push(state === '연결 필요' ? '입법예고는 열린국회를 연결하면 볼 수 있습니다.' : state === '조회 못 함' ? '입법예고는 조회하지 못했습니다.' : '입법예고는 아직 받는 중입니다.');
   } else {
-    const due = f.due ? `${f.near === 0 ? '오늘' : f.near === 1 ? '내일' : f.near + '일 뒤'} 마감되는 입법예고 ${num(f.nearN)}건` : '', none = nw === 0 && !rest.length; // none: 모든 자료를 받아 보고도 새 것이 없을 때만 참
-    text = due ? (nw ? `${due}, 새 자료 ${num(nw)}건이 있습니다` : none ? `${due}이 있고, 새 자료는 없습니다` : `${due}이 있습니다`)
+    const due = f.due ? `${f.near === 0 ? '오늘' : f.near === 1 ? '내일' : f.near + '일 뒤'} 마감되는 입법예고 ${num(f.nearN)}건` : '', none = nw === 0 && !rest.length && !f.blind && !busy && !old.length; // none: 모든 자료를 새로 받아 보고도 새 것이 없을 때만 참
+    text = due ? (nw ? `${due}, 새 자료 ${num(nw)}건이 있습니다` : none ? `${due}이 있고, ${f.dup ? '그 밖의 ' : ''}새 자료는 없습니다` : `${due}이 있습니다`)
+      : noDue ? (nw ? `새 자료 ${num(nw)}건이 있습니다` : busy ? '최신 자료를 받는 중입니다' : '입법예고를 새로 받지 못했습니다')
       : nw ? `7일 안에 마감되는 입법예고는 없고, 새 자료 ${num(nw)}건이 있습니다` : none ? '7일 안에 마감되는 입법예고와 새 자료가 없습니다' : '7일 안에 마감되는 입법예고가 없습니다';
   }
+  if (busy && f.due !== null) notes.push('최신 자료를 받는 중이라 내용이 달라질 수 있습니다.');
+  if (old.length) notes.push(`일부를 새로 받지 못해 예전 자료로 보여 드립니다(${old.join(', ')}).`);
+  if (f.blind) notes.push('새 입법예고는 비교할 지난 목록이 없어 가려내지 못했습니다.');
   if (!f.since) notes.push('처음 열어서 새 자료를 비교할 기준이 없습니다. 다음에 열 때부터 보여 드립니다.');
   else {
     if (nw) notes.push(`새 자료는 지난 방문(${policyDateText(f.since)}) 이후 나온 것입니다.`);
@@ -1496,6 +1502,9 @@ export const policyPmFin = r => ({name: String(r.ENT_NAME || '').trim(), year: S
 /** 인원현황 한 줄(AC_YEAR·ENT_NAME·IL_PERSON 일반정규직 정원·SANG_PERSON 무기계약직 정원). */
 export const policyPmMem = r => ({name: String(r.ENT_NAME || '').trim(), year: String(r.AC_YEAR || ''), regular: policyPmNum(r.IL_PERSON), fixed: policyPmNum(r.SANG_PERSON)});
 const pmHead = m => (m.regular || 0) + (m.fixed || 0);
+// 정원 두 칸이 모두 비면 0명이 아니라 모르는 값(null)이다. 비중은 두 칸이 모두 있고 합계가 0보다 클 때만 낸다.
+const pmTotal = m => (m && (Number.isFinite(m.regular) || Number.isFinite(m.fixed)) ? pmHead(m) : null);
+const pmShare = m => (m && Number.isFinite(m.regular) && Number.isFinite(m.fixed) && pmHead(m) > 0 ? m.fixed / pmHead(m) : null);
 /** 받은 전체 줄에서 화면에 쓸 기관만 남긴다(저장 공간 보호): 우리 재단, 이름에 여성·청소년이 든 기관, 정원 큰 상위 50곳. */
 export function policyPmTrim(finRows, memRows, self = POLICY_PM_SELF) {
   const fin = (finRows || []).map(policyPmFin).filter(r => r.name), mem = (memRows || []).map(policyPmMem).filter(r => r.name);
@@ -1514,11 +1523,11 @@ export function policyPmView(fin, mem, scope = 'peer', self = POLICY_PM_SELF) {
   const isSelf = n => policyPmIsSelf(n, self);
   const inScope = n => (scope === 'top' ? topNames.has(n) : isSelf(n) || policyPmPeer(n));
   const order = (a, b) => (isSelf(a.name) ? -1 : isSelf(b.name) ? 1 : 0) || a.name.localeCompare(b.name, 'ko');
-  const finRows = fins.filter(r => inScope(r.name)).sort(order), memRows = mems.filter(r => inScope(r.name)).map(r => ({...r, total: pmHead(r)})).sort(scope === 'top' ? (a, b) => b.total - a.total : order);
+  const finRows = fins.filter(r => inScope(r.name)).sort(order), memRows = mems.filter(r => inScope(r.name)).map(r => ({...r, total: pmTotal(r)})).sort(scope === 'top' ? (a, b) => b.total - a.total : order);
   const peers = n => !isSelf(n) && policyPmPeer(n), selfMem = mems.find(r => isSelf(r.name)), selfFin = fins.find(r => isSelf(r.name));
-  const peerHead = mems.filter(r => peers(r.name)).map(pmHead), peerRatio = fins.filter(r => peers(r.name)).map(r => r.ratio).filter(Number.isFinite); // 표본이 적으면 중앙값이 뜻이 없어(부채비율은 자본잠식이면 음수) 3곳부터 낸다
-  const peerMems = mems.filter(r => peers(r.name)), selfHead = selfMem ? pmHead(selfMem) : null, shares = peerMems.filter(r => pmHead(r) > 0).map(r => (r.fixed || 0) / pmHead(r));
-  return {rank: selfHead === null ? null : 1 + peerMems.filter(r => pmHead(r) > selfHead).length, rankOf: peerMems.length + (selfMem ? 1 : 0), selfShare: selfHead > 0 ? (selfMem.fixed || 0) / selfHead : null, peerShareN: shares.length, peerShareMedian: shares.length >= 3 ? pmMedian(shares) : null, finRows, memRows, selfName: self, selfMem: selfMem ? {...selfMem, total: pmHead(selfMem)} : null, selfFin: selfFin || null, peerN: new Set(mems.filter(r => peers(r.name)).map(r => r.name)).size, peerHeadMedian: pmMedian(peerHead), peerRatioN: peerRatio.length, peerRatioMedian: peerRatio.length >= 3 ? pmMedian(peerRatio) : null};
+  const known = mems.filter(r => peers(r.name) && pmTotal(r) !== null), peerRatio = fins.filter(r => peers(r.name)).map(r => r.ratio).filter(Number.isFinite); // 표본이 적으면 중앙값이 뜻이 없어(부채비율은 자본잠식이면 음수) 3곳부터 낸다
+  const selfHead = pmTotal(selfMem), shares = known.map(pmShare).filter(x => x !== null);
+  return {rank: selfHead === null ? null : 1 + known.filter(r => pmHead(r) > selfHead).length, rankOf: known.length + (selfHead === null ? 0 : 1), selfShare: pmShare(selfMem), peerShareN: shares.length, peerShareMedian: shares.length >= 3 ? pmMedian(shares) : null, finRows, memRows, selfName: self, selfMem: selfMem ? {...selfMem, total: selfHead} : null, selfFin: selfFin || null, peerN: known.length, peerHeadMedian: pmMedian(known.map(pmHead)), peerRatioN: peerRatio.length, peerRatioMedian: peerRatio.length >= 3 ? pmMedian(peerRatio) : null};
 }
 // ---------- v1.196 관점별 보기 ----------
 // 관점(시설·현장 / 정책·기획 / 공공·경영)마다 '보기' 탭의 이름·구성, 자료 찾기의 처음 자리·묶음 차례, 보고서 초안의 절 차례가 다르다.
@@ -1553,20 +1562,20 @@ export function policyPmNarr(v, o = {}) {
   const out = [], yr = o.memYear ? o.memYear + '년 ' : '';
   if (!v || !v.selfMem) return [{id: 'pm-self', g: 'mgmt', tone: 'warn', text: `${yr}인원현황에서 '${(v && v.selfName) || POLICY_PM_SELF}'를 찾지 못했습니다.`}];
   const t = v.selfMem.total;
-  if (v.peerHeadMedian !== null && v.peerHeadMedian > 0) out.push({id: 'pm-head', g: 'mgmt', tone: '', text: `정원은 ${pmFmtN(t)}명으로 이름에 여성·청소년이 든 ${pmFmtN(v.rankOf)}개 기관(우리 재단 포함) 가운데 ${v.rank}위이고, 비교 기관 중앙값 ${pmFmtN(v.peerHeadMedian)}명의 ${(t / v.peerHeadMedian).toFixed(1)}배입니다(${yr}인원현황 기준).`});
+  if (t === null) return [{id: 'pm-self', g: 'mgmt', tone: 'warn', text: `${yr}인원현황에 우리 재단의 정원 값이 비어 있습니다.`}];
+  if (v.peerN) out.push({id: 'pm-head', g: 'mgmt', tone: '', text: `정원은 ${pmFmtN(t)}명으로 이름에 여성·청소년이 든 ${pmFmtN(v.rankOf)}개 기관(우리 재단 포함) 가운데 ${v.rank}위이고, 비교 기관 중앙값 ${pmFmtN(v.peerHeadMedian)}명${v.peerHeadMedian > 0 ? `의 ${(t / v.peerHeadMedian).toFixed(1)}배` : ''}입니다(${yr}인원현황 기준).`});
   else out.push({id: 'pm-head', g: 'mgmt', tone: '', text: `정원은 ${pmFmtN(t)}명입니다(${yr}인원현황 기준, 비교할 기관이 없습니다).`});
   if (v.selfShare !== null && v.peerShareMedian !== null) {
     const a = Math.round(v.selfShare * 100), b = Math.round(v.peerShareMedian * 100), d = a - b;
     out.push({id: 'pm-fixed', g: 'mgmt', tone: '', text: `무기계약직 비중은 ${a}%로 비교 기관 중앙값 ${b}%보다 ${Math.abs(d) < 3 ? '비슷합니다' : d > 0 ? '높습니다' : '낮습니다'}(정원 기준, 비교 기관 ${pmFmtN(v.peerShareN)}곳).`});
   }
-  if (!v.selfFin) out.push({id: 'pm-fin', g: 'mgmt', tone: '', text: `재무관리목표는 전국 ${pmFmtN(o.nFin || 0)}개 기관만 공시해 우리 재단은 대상이 아니므로 부채비율은 견줄 수 없습니다.`});
+  if (!v.selfFin) out.push({id: 'pm-fin', g: 'mgmt', tone: '', text: o.nFin ? `재무관리목표는 전국 ${pmFmtN(o.nFin)}개 기관만 공시해 우리 재단은 대상이 아니므로 부채비율은 견줄 수 없습니다.` : policyPmFinLine(v, o)});
   else if (v.selfFin.ratio !== null) out.push({id: 'pm-fin', g: 'mgmt', tone: '', text: `재무관리목표의 부채비율은 ${v.selfFin.ratio}입니다(목표 연도 ${v.selfFin.goalYear || '–'}).`});
   return out;
 }
 
 // ---------- 공공·경영 첫 화면(정원 분포·비중·비슷한 기관) ----------
-// 순위·중앙값은 policyPmView 의 값을 그대로 쓴다(보고서 초안 문장과 숫자가 갈라지지 않게). 정원 두 칸이 모두 빈 기관은 0명으로 그리지 않고 blank 로 센다.
-const pmKnown = m => !!m && (Number.isFinite(m.regular) || Number.isFinite(m.fixed));
+// 순위·중앙값·비중은 policyPmView 의 값을 그대로 쓴다(보고서 초안 문장과 숫자가 갈라지지 않게). 정원이 빈 기관은 그리지 않고 blank 로 센다.
 /** 화면에 짧게 쓰는 기관 이름(재단법인 같은 앞말만 뺀다). */
 export const policyPmShort = name => String(name || '').replace(/^\s*(?:재단법인|사단법인|\(재\)|\(사\))\s*/, '').trim();
 /** 0부터 최대값을 덮는 둥근 눈금(칸 4개 이하, 1·2·5 배수). 282 → [0, 100, 200, 300]. */
@@ -1587,7 +1596,7 @@ export function policyPmStack(xs, gap) {
 }
 /** 정원이 가장 가까운 위 n곳·아래 n곳을 정원 큰 순으로. 정원이 같은 기관은 우리 재단 바로 아래에 둔다. 모자라면 있는 만큼만 보인다. */
 export function policyPmNear(mem, self = POLICY_PM_SELF, n = 3) {
-  const rows = (mem || []).filter(pmKnown).map(m => ({name: m.name, total: pmHead(m)})), me = rows.find(r => policyPmIsSelf(r.name, self));
+  const rows = (mem || []).map(m => ({name: m.name, total: pmTotal(m)})).filter(r => r.total !== null), me = rows.find(r => policyPmIsSelf(r.name, self));
   if (!me) return [];
   const peers = rows.filter(r => policyPmPeer(r.name) && !policyPmIsSelf(r.name, self)).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'ko'));
   const up = peers.filter(r => r.total > me.total).slice(-n), down = peers.filter(r => r.total <= me.total).slice(0, n);
@@ -1596,16 +1605,16 @@ export function policyPmNear(mem, self = POLICY_PM_SELF, n = 3) {
 /** 첫 화면 자료: 첫 문장, 점(정원), 비중, 비슷한 기관. o = {memYear} */
 export function policyPmFirst(mem, self = POLICY_PM_SELF, o = {}) {
   const v = policyPmView([], mem, 'peer', self), rows = mem || [], yr = o.memYear ? o.memYear + '년 ' : '';
-  const peerRows = rows.filter(r => policyPmPeer(r.name) && !policyPmIsSelf(r.name, self)), peers = peerRows.filter(pmKnown), found = rows.find(r => policyPmIsSelf(r.name, self)), me = pmKnown(found) ? pmHead(found) : null;
-  const tie = me === null ? 0 : peers.filter(r => pmHead(r) === me).length, median = peers.length ? v.peerHeadMedian : null, blank = peerRows.length - peers.length;
+  const peerRows = rows.filter(r => policyPmPeer(r.name) && !policyPmIsSelf(r.name, self)), peers = peerRows.filter(r => pmTotal(r) !== null), found = v.selfMem, me = found ? found.total : null;
+  const tie = me === null ? 0 : peers.filter(r => pmHead(r) === me).length, median = v.peerHeadMedian, blank = peerRows.length - peers.length;
   const head = me === null
     ? found ? `${yr}인원현황에 우리 재단의 정원 값이 비어 있습니다` : peers.length ? `${yr}인원현황에서 우리 재단을 찾지 못했습니다` : `${yr}인원현황에 우리 재단과 비교 기관이 모두 없습니다`
     : peers.length ? `정원 ${pmFmtN(me)}명, 여성·청소년 기관 ${pmFmtN(v.rankOf)}곳 중 ${tie ? '공동 ' : ''}${v.rank}위입니다` : `정원 ${pmFmtN(me)}명이며, 자료에 비교할 여성·청소년 기관이 없습니다`;
   const dots = [...peers.map(r => ({name: r.name, total: pmHead(r), me: false})), ...(me === null ? [] : [{name: found.name, total: me, me: true}])].sort((a, b) => a.total - b.total);
   const vals = peers.map(pmHead), lo = Math.min(...vals), hi = Math.max(...vals);
-  const label = peers.length ? `기관별 정원 분포. 비교 기관 ${pmFmtN(peers.length)}곳의 정원은 ${pmFmtN(lo)}명에서 ${pmFmtN(hi)}명 사이이고 중앙값은 ${pmFmtN(median)}명입니다. ${me === null ? '우리 재단은 자료에 없습니다.' : `우리 재단은 ${pmFmtN(me)}명으로 ${pmFmtN(v.rankOf)}곳 중 ${tie ? '공동 ' : ''}${v.rank}위입니다.`}` : '';
-  const pct = x => (x === null ? null : Math.round(x * 100)), selfFull = me !== null && Number.isFinite(found.regular) && Number.isFinite(found.fixed);
-  return {head, label, dots, median, me, peerN: peers.length, blank, share: {self: selfFull ? pct(v.selfShare) : null, peer: pct(v.peerShareMedian), peerN: v.peerShareN}, near: policyPmNear(rows, self)};
+  const label = peers.length ? `기관별 정원 분포. 비교 기관 ${pmFmtN(peers.length)}곳의 정원은 ${pmFmtN(lo)}명에서 ${pmFmtN(hi)}명 사이이고 중앙값은 ${pmFmtN(median)}명입니다. ${me === null ? `우리 재단은 ${found ? '정원 값이 비어 있습니다' : '자료에 없습니다'}.` : `우리 재단은 ${pmFmtN(me)}명으로 ${pmFmtN(v.rankOf)}곳 중 ${tie ? '공동 ' : ''}${v.rank}위입니다.`}` : '';
+  const pct = x => (x === null ? null : Math.round(x * 100));
+  return {head, label, dots, median, me, peerN: peers.length, blank, share: {self: pct(v.selfShare), peer: pct(v.peerShareMedian)}, near: policyPmNear(rows, self)};
 }
 /** 점그림 자리. width = 그 그림이 보일 가장 좁은 폭(px). x 는 퍼센트, up 은 축에서 위로 잰 px 라 폭이 늘어도 점과 글자가 찌그러지지 않는다. */
 export function policyPmPlot(first, width) {

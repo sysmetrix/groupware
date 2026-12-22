@@ -166,6 +166,32 @@ test('빈 값: 정원이 빈 기관은 0명으로 그리지 않고 세어 두며
   assert.deepEqual([policyPmFirst([me(), ...peersOf(10, 20)]).share.self, policyPmFirst([me(), ...peersOf(10, 20)]).share.peer], [35, null]);
 });
 
+test('빈 값: 순위 분모·중앙값·비중에 들어가지 않고, 첫 문장·그림 설명·보고서 문장의 기관 수가 같다', () => {
+  const blanks = [org('빈값가청소년재단', null, null), org('빈값나여성재단', null, null)], mem = [me(80, 0), ...peersOf(120, 70, 50), ...blanks];
+  const v = policyPmView([], mem, 'peer'), f = policyPmFirst(mem);
+  assert.deepEqual([v.rank, v.rankOf, v.peerN, v.peerHeadMedian, f.median, f.blank], [2, 4, 3, 70, 70, 2]);
+  assert.match(f.head, /기관 4곳 중 2위/);
+  assert.match(f.label, /비교 기관 3곳의 정원은 50명에서 120명 사이이고 중앙값은 70명입니다\. 우리 재단은 80명으로 4곳 중 2위/);
+  assert.match(policyPmNarr(v)[0].text, /4개 기관\(우리 재단 포함\) 가운데 2위이고, 비교 기관 중앙값 70명의 1\.1배/);
+  assert.deepEqual(v.memRows.filter(r => r.name.startsWith('빈값')).map(r => r.total), [null, null]); // 표에는 남고 화면은 '–'
+  const zero = policyPmView([], [me(80, 0), org('영명청소년재단', 0, 0), ...blanks], 'peer');
+  assert.deepEqual([zero.rankOf, zero.peerN, zero.peerHeadMedian], [2, 1, 0]); // 0명은 아는 값이다
+  assert.match(policyPmNarr(zero)[0].text, /2개 기관.*1위이고, 비교 기관 중앙값 0명입니다/);
+  const s = policyPmView([], [me(), org('가청소년재단', 80, 20), org('나청소년재단', 60, 40), org('다청소년재단', 50, null), org('라청소년재단', 0, 0)], 'peer');
+  assert.deepEqual([s.peerN, s.peerShareN, s.peerShareMedian], [4, 2, null]); // 비중은 두 칸이 모두 있고 합계가 있는 곳만
+  const no = policyPmView([], [me(null, null), ...peersOf(60)], 'peer');
+  assert.deepEqual([no.rank, no.rankOf, no.selfMem.total, no.selfShare], [null, 1, null, null]);
+  assert.match(policyPmNarr(no)[0].text, /정원 값이 비어 있습니다/);
+  assert.match(policyPmFirst([me(null, null), ...peersOf(60)]).label, /우리 재단은 정원 값이 비어 있습니다/);
+});
+
+test('재무 자료가 0줄이면 보고서 문장도 대상이 아니라고 단정하지 않는다', () => {
+  const v = policyPmView([], [me(), ...peersOf(60)], 'peer'), fin = o => policyPmNarr(v, o).find(x => x.id === 'pm-fin').text;
+  assert.equal(fin({nFin: 0}), policyPmFinLine(v, {nFin: 0}));
+  assert.doesNotMatch(fin({nFin: 0}), /대상이 아니/);
+  assert.match(fin({nFin: 280}), /전국 280개 기관만 공시해 우리 재단은 대상이 아니므로/);
+});
+
 test('재무관리목표 한 줄: 대상이 아닐 때, 값이 있을 때, 받은 자료가 없을 때', () => {
   const fin = (name, ratio) => ({name, year: '2025', goalYear: '2025', ratio}), line = (rows, nFin = 280) => policyPmFinLine(policyPmView(rows, [], 'peer'), {nFin});
   assert.equal(line([fin('가청소년재단', 3)]), '우리 재단은 재무관리목표 공시 대상이 아닙니다.');
@@ -199,6 +225,8 @@ test('화면: 큰 문장·점그림·막대가 위에 오고 표와 해석은 �
   assert.match(h, /6곳 중 3위입니다/); // 비교 범위는 표에만 걸리고 첫 문장은 그대로다
   acts.polPmFold({closest: () => ({open: true})}, 'table');
   assert.doesNotMatch(view(c), /<details[^>]* open/);
+  set([me(), ...peersOf(60), org('빈값청소년재단', null, null)]);
+  assert.match(view(c), /빈값청소년재단<\/th><td>–<\/td><td>–<\/td><td><b>–<\/b><\/td>/);
   set(peersOf(60, 40, 20)); h = view(c);
   assert.match(h, /우리 재단을 찾지 못했습니다[\s\S]*<svg /);
   assert.doesNotMatch(h, /정원이 비슷한 기관|class="me"|NaN|undefined/);

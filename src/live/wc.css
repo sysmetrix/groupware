@@ -3678,4 +3678,5 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .pol-pm-fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.wc .pol-pm-fold[open]{padding-bottom:16px}
 @container (max-width:760px){.wc .pol-pm-plot.w{display:none}.wc .pol-pm-plot.n{display:block}.wc .pol-pm-bars li{grid-template-columns:minmax(0,120px) minmax(0,1fr) 48px;gap:8px}}
 @media (max-width:760px){.wc .pol-pm-plot.w{display:none}.wc .pol-pm-plot.n{display:block}.wc .pol-pm-bars li{grid-template-columns:minmax(0,120px) minmax(0,1fr) 48px;gap:8px}}
+.wc .pol-note a{color:var(--accent-text,var(--accent))}
 /* 정책 동향 첫 화면(공공·경영) 끝 */

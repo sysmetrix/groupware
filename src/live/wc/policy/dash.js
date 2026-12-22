@@ -61,7 +61,8 @@
   // ---- 시설·현장 첫 화면: 한 문장 → 챙길 목록 → 시설 막대 → 지원 서비스·인구 → 바로가기 한 줄 → 접힌 현황 표 ----
   const POL_FF_WAIT = {'연결 필요': '데이터를 연결하면 보입니다', '조회 못 함': '조회하지 못했습니다', '받는 중': '받는 중입니다'};
   function polFieldTodo(c, state) {
-    const p = c.p, f = R.policyFieldFeed(polNewInput(c)), lead = R.policyFieldLead(f, state);
+    const p = c.p, ids = 'bill,notice,petition,report,govall,law,ordin:bucheon,rule,expc'.split(','), errs = Object.keys(POL_NEW_FROM).filter((_, i) => p.err[ids[i] + ':' + polCk(c.topic)] || p.err[ids[i]]); // ids 는 POL_NEW_FROM 과 같은 순서
+    const f = R.policyFieldFeed(polNewInput(c)), lead = R.policyFieldLead(f, state, {busy: !!p.busy, errs});
     const li = f.items.map(x => `<li class="pol-li">${x.url ? `<a class="pol-row" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">` : '<div class="pol-row">'}<span class="pol-d"><b class="${x.hot ? 'hot' : ''}">${esc(x.when)}</b> ${esc(x.kind)}</span><span class="pol-t">${esc(x.name)}</span>${x.sub ? `<span class="pol-sub">${esc(x.sub)}</span>` : ''}${x.url ? ic('ext') + '</a>' : '</div>'}${polPin(x.kind, POL_NEW_FROM[x.kind] || '', x.name, x.date, x.url)}</li>`).join('');
     const acts = [
       f.moreNotice ? `<button type="button" class="btn sm" data-act="polNarrGo" data-v="library|notice|">입법예고 전체 ${esc(polNum(f.live))}건</button>` : '',
@@ -87,7 +88,7 @@
     return polFieldGo('library|benefit|', `${t} ${polNum(s.total)}건: ${said}. 목록 보기`, t, polNum(s.total) + '건', `${segs ? `<span class="pol-ff-st" role="img" aria-label="${esc(said)}">${segs}</span>` : ''}<span class="pol-ff-l">${s.segs.map((x, i) => `<span><i class="s${i}" aria-hidden="true"></i>${esc(x.label)} <b>${esc(polNum(x.n))}</b></span>`).join('')}</span>`);
   }
   function polFieldPop(c) {
-    const d = R.policyFieldPop(polPopSeriesFor(c.topic), c.pc), grp = c.age[1] || '전체', t = `부천시 ${grp} 인구`, state = c.noKey ? '연결 필요' : c.p.err.pop ? '조회 못 함' : '받는 중';
+    const d = R.policyFieldPop(polPopSeriesFor(c.topic), c.pc), grp = c.age[1] || '전체', t = `부천시 ${grp} 인구`, state = c.noKey ? '연결 필요' : c.p.err[R.policyPopGroupIsLegacy(polTopicGroup(c.topic)) ? 'pop' : 'popg'] ? '조회 못 함' : '받는 중'; // 청소년·청년·전체가 아닌 무리는 경기도 자료(popg)로 본다
     if (!d) return polFieldGo('local||pop', `${t}: ${POL_FF_WAIT[state]}`, t, POL_FF_WAIT[state], '');
     const a = d.pts[0], b = d.pts[d.pts.length - 1], said = a ? `${a.label} ${polNum(a.v)}명에서 ${b.label} ${polNum(b.v)}명` : `${polNum(d.now)}명`;
     return polFieldGo('local||pop', `${t}: ${said}${d.change ? ', ' + d.change : ''}. 지역 인구 보기`, t, d.change, a ? `${polLine(d.pts.map(x => x.v), `${t} 추이: ${said}`)}<span class="pol-ff-ax"><span>${esc(a.label)} <b>${esc(polNum(a.v))}</b></span><span>${esc(b.label)} <b>${esc(polNum(b.v))}</b></span></span>` : `<span class="pol-ff-l"><b>${esc(polNum(d.now))}명</b></span>`);
@@ -100,13 +101,15 @@
       yth || c.topic.id === 'young' || c.topic.id === 'youth' ? go('ythp', '온통청년 정책', yth ? R.policyFeedSort('ythp', yth, c.t8).length : null) : '',
       c.youth ? go('facility', '부천 수련시설', c.fview ? c.fview.length : null) : '',
       c.youth ? go('cert', '인증 프로그램', c.cert ? c.cert.n : null) : '',
-      go('ordin', '부천시 자치법규', ord && ord.rows ? ord.rows.length : null),
+      go('ordin', '부천시 자치법규', ord && ord.rows ? ord.rows.length : null).replace('polNarrGo', 'polOrdinCity'),
       '<button type="button" class="btn sm ghost" data-act="polMode" data-v="local">부천 현장·인구 자세히</button>',
     ].join('');
     return `<div class="pol-qk" role="group" aria-label="바로가기">${items}</div>`;
   }
   function polFieldDash(c) {
-    const miss = typeof polBoardInput === 'function' ? polBoardInput(c).miss : {}, st = id => miss[id] || '받는 중';
+    const miss = typeof polBoardInput === 'function' ? polBoardInput(c).miss : {}, st = id => miss[id] || '받는 중', p = c.p;
+    // 고른 지역이 경기도여도 이 화면은 부천시 자치법규를 쓴다. 없거나 오래됐으면 같은 조건에서 한 번만 받는다(polTrySig).
+    if (c.keys.dataGo && !p.busy && !p.tried.has(polTrySig()) && !R.policyFresh(p.cache['ordin:bucheon:' + polCk(c.topic)], c.topic.words.join(','), Date.now(), POL_TTL)) setTimeout(() => policyLoad(false), 0);
     return `<div class="pol-ff">${polFieldTodo(c, st('notice'))}${polFieldFac(c)}<div class="pol-ff-two">${polFieldSupport(c, st('benefit'))}${polFieldPop(c)}</div>${polFieldLinks(c)}<details class="pol-ff-b" ${c.p.fieldBoard ? 'open' : ''}><summary data-act="polFieldBoard">자료 현황 표 <span class="muted">종류별 건수와 가장 최근 자료</span></summary>${typeof polBoardHtml === 'function' ? polBoardHtml(c) : ''}</details></div>`;
   }
   function polDashMode(c) {

@@ -6,6 +6,8 @@
   HOME_ACTS.polPickToggle = () => { const p = policyState(); p.pickOpen = !p.pickOpen; renderMain(); };
   // 시설·현장의 접힌 현황 표: 여닫는 것은 브라우저가 하고, 다시 그려도 그대로이게 상태만 적어 둔다(누르는 순간의 open 은 바뀌기 전 값).
   HOME_ACTS.polFieldBoard = el => { const d = el.closest('details'); if (d) policyState().fieldBoard = !d.open; };
+  // 첫 화면의 [부천시 자치법규]: 화면만 부천시로 연다. 고른 지역은 다른 PC와 맞추는 값이라 저장(policyLocalChange)하지 않는다.
+  HOME_ACTS.polOrdinCity = (el, v) => { policyState().region = 'bucheon'; HOME_ACTS.polNarrGo(el, v); };
   HOME_ACTS.polTopic = (el, v, e) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; const focusPick = polPickClose(p); p.topic = v; p.popAge = ''; p.popRangeDraft = null; p.more = 20; p.customOpen = false; p.mon = ''; p.st = ''; polViewSave(); renderMain(); focusPick(); };
   // v1.127 직접 입력칸은 주제 줄을 펼치면 보인다. 쓰던 글자는 화면이 다시 그려져도 남도록 customDraft 에 둔다.
   function polCustomInput(t) { policyState().customDraft = t.value; }
