@@ -72,6 +72,7 @@
   // v1.192: 월별 사용을 한눈에 읽히는 가로 막대 차트로 개선(사용·예정·결재 중 범례 + 월별 비례 막대).
   function attLeaveMonthsHtml(lv) {
     if (!lv || typeof R.homeLeaveMonths !== 'function') return '';
+    if (lv.history === null) return '<h3 class="att-mo-h">월별 사용</h3><p class="muted" role="status">연차 사용 내역을 읽지 못해 월별 사용을 확인할 수 없습니다. <button type="button" class="btn sm" data-act="refresh">다시 읽기</button></p>';
     const mo = R.homeLeaveMonths(lv.history, lv.year, today(), (typeof R.kstNow === 'function' ? (k => String(k.hh).padStart(2, '0') + String(k.mm).padStart(2, '0'))(R.kstNow(new Date())) : ''));
     const curM = Number(today().slice(5, 7));
     if (!mo.any) return '';
@@ -83,7 +84,16 @@
       const val = [x.done && fmtDays(x.done), x.planned && `예정 ${fmtDays(x.planned)}`, x.pending && `결재 중 ${fmtDays(x.pending)}`].filter(Boolean).join(' · ') || '0일';
       return `<div class="att-mo-row${x.m === curM ? ' now' : ''}" title="${esc(`${x.m}월 ${val}`)}"><span class="att-mo-m">${x.m}월</span><span class="att-mo-track">${x.done ? `<i class="d" style="width:${pct(x.done)}%"></i>` : ''}${x.planned ? `<i class="f" style="width:${pct(x.planned)}%"></i>` : ''}${x.pending ? `<i class="p" style="width:${pct(x.pending)}%"></i>` : ''}</span><span class="att-mo-v">${esc(val)}</span></div>`;
     };
-    return `<div class="att-mo-top"><h3 class="att-mo-h">월별 사용</h3><div class="att-mo-leg" aria-hidden="true"><span><i class="d"></i>사용</span>${sum('planned') ? '<span><i class="f"></i>예정</span>' : ''}${sum('pending') ? '<span><i class="p"></i>결재 중</span>' : ''}</div></div><div class="att-mo-bars" role="group" aria-label="월별 휴가 사용">${used.map(row).join('')}</div><div class="hmx-mo-t">합계 <b>${esc(fmtDays(sum('done')))}</b>${sum('planned') ? ` · 예정 ${esc(fmtDays(sum('planned')))}` : ''}${sum('pending') ? ` · 결재 중 ${esc(fmtDays(sum('pending')))}` : ''}</div>`;
+    return `<div class="att-mo-top"><h3 class="att-mo-h">월별 사용</h3><div class="att-mo-leg" aria-hidden="true"><span><i class="d"></i>사용</span>${sum('planned') ? '<span><i class="f"></i>예정</span>' : ''}${sum('pending') ? '<span><i class="p"></i>결재 중</span>' : ''}</div></div><div class="att-mo-bars" role="group" aria-label="월별 휴가 사용">${used.map(row).join('')}</div><div class="hmx-mo-t">합계 <b>${esc(fmtDays(sum('done')))}</b>${sum('planned') ? ` · 예정 ${esc(fmtDays(sum('planned')))}` : ''}${sum('pending') ? ` · 결재 중 ${esc(fmtDays(sum('pending')))}` : ''}</div>${attLeaveGapHtml(lv)}`;
+  }
+  // 원장의 '사용'과 월별 합계가 다르면 까닭을 한 줄로 밝힌다(신청일이 없는 내역은 달에 넣을 수 없다)
+  function attLeaveGapHtml(lv) {
+    const g = typeof R.homeLeaveGap === 'function' ? R.homeLeaveGap(lv, lv.year) : null;
+    if (!g) return '';
+    const abs = n => fmtDays(Math.abs(n)), parts = [];
+    if (g.undated.count) parts.push(`신청일이 없는 내역 ${g.undated.count}건 ${abs(g.undated.days)}${g.undated.titles.length ? `(${g.undated.titles.slice(0, 2).join(', ')})` : ''}`);
+    if (g.other) parts.push(`${g.partial ? '조회 범위 밖 내역 등' : '신청 내역에 없는 조정분'} ${g.other < 0 ? '−' : ''}${abs(g.other)}`);
+    return `<p class="muted att-mo-gap">연차 사용 ${esc(fmtDays(lv.used))}과 ${esc(abs(g.gap))} 차이: ${esc(parts.join(' · '))}</p>`;
   }
   function vAttendance() {
     const at = S.raw.data.attendance, st = S.att, status = S.raw.status?.leave;
@@ -130,8 +140,8 @@
       if (r && r.item && !shown.some(x => x.item === r.item)) shown.push({item: r.item, time: '', recordOnly: true});
       shown.sort((a, b) => startMin(a) - startMin(b) || (a.index ?? 0) - (b.index ?? 0));
       const previewLabel = `${ymd8(d8)} ${shown.map(x => [x.item, x.time].filter(Boolean).join(' ')).join(', ')}`;
-      const previewCards = shown.map(x => `<article class="att-preview-item"><div class="att-preview-item-head"><b>${esc(x.item)}</b><span class="att-preview-state">${x.recordOnly ? '근태 기록' : x.pending ? '신청 상태 확인 필요' : '승인 완료'}</span></div>${x.time ? `<div class="att-preview-time">${esc(x.time)}</div>` : ''}${x.place ? `<div><span class="muted">장소</span> ${esc(x.place)}</div>` : ''}${x.reason ? `<div><span class="muted">사유</span> ${esc(x.reason)}</div>` : ''}</article>`).join('');
-      const preview = `<div class="att-preview-head"><div><span class="att-preview-kicker">날짜별 근태</span><strong>${esc(ymd8(d8))}</strong></div><span class="att-preview-count">${shown.length}건</span></div><div class="att-preview-items">${previewCards || '<p class="muted">조회된 신청 내역이 없습니다.</p>'}</div>`;
+      const previewCards = shown.map(x => `<article class="att-preview-item"><div class="att-preview-item-head"><b>${esc(x.item)}</b><span class="att-preview-state">${x.recordOnly ? '근태 기록' : x.pending ? '결재 중' : '승인 완료'}</span></div>${x.time ? `<div class="att-preview-time">${esc(x.time)}</div>` : ''}${x.place ? `<div><span class="muted">장소</span> ${esc(x.place)}</div>` : ''}${x.reason ? `<div><span class="muted">사유</span> ${esc(x.reason)}</div>` : ''}</article>`).join('');
+      const preview = `<div class="att-preview-head"><div><span class="att-preview-kicker">날짜별 근태</span><strong>${esc(ymd8(d8))}</strong></div><span class="att-preview-count">${shown.length}건</span></div><div class="att-preview-items">${previewCards || `<p class="muted">${myAppInfos(d8) === null ? (typeof appsError === 'function' && appsError() ? '신청 내역을 읽지 못했습니다.' : '신청 내역을 읽는 중입니다…') : '조회된 신청 내역이 없습니다.'}</p>`}</div>`;
       const dow = new Date(y, mo - 1, dnum).getDay();
       const worked = r && (!!r.come || (/정상/.test(r.result) && !/휴일/.test(r.result)));
       const plain = plainWorkday(r, dow, appsOnDay); // 평소 근무하는 평일은 출퇴근 지문이 없어도 정상 근무
@@ -166,8 +176,9 @@
     const dayBox = selDay && !st.busy && !st.error ? (() => {
       const ai = myAppInfos(selDay), miss = bad.get(selDay);
       const selDate = new Date(+selDay.slice(0, 4), +selDay.slice(4, 6) - 1, +selDay.slice(6, 8));
-      const status = selRow ? `${selRow.workType ? esc(selRow.workType) + ' · ' : ''}${!/정상/.test(selRow.result) && plainWorkday(selRow, selDate.getDay(), ai) ? '정상 근무' : `그룹웨어 근태 상태 ${esc(selRow.result)}`}${selRow.status ? ` · ${esc(selRow.status)}` : ''}${selRow.leave || selRow.come ? ` · 퇴근 ${esc(hm4(selRow.leave) || '-')}` : ''}` : selDay > t8 ? '예정된 날짜입니다. 근태 신청을 준비할 수 있습니다.' : '조회된 근태 기록이 없습니다.';
-      const note = ai && ai.length ? '' : selRow && selRow.item ? `<div class="muted">${appsReady() ? '신청 내용을 찾지 못했습니다(신청일 기준 최근 150일 이내 신청만 읽습니다).' : '신청 내용을 불러오는 중…'}</div>` : '';
+      const status = selRow ? `${selRow.workType ? esc(selRow.workType) + ' · ' : ''}${!/정상/.test(selRow.result) && plainWorkday(selRow, selDate.getDay(), ai) ? '정상 근무' : `그룹웨어 근태 상태 ${esc(selRow.result)}`}${selRow.status ? ` · ${esc(selRow.status)}` : ''}${selRow.leave || selRow.come ? ` · 퇴근 ${esc(hm4(selRow.leave) || '-')}` : ''}` : selDay > t8 ? '예정된 날짜입니다. 근태 신청을 준비할 수 있습니다.' : selDay === t8 ? '오늘 출퇴근 기록은 아직 없습니다.' : '그룹웨어 출퇴근 기록이 없습니다.';
+      const appsBad = typeof appsError === 'function' && appsError();
+      const note = appsBad ? '<div class="att-preview-miss">근태 신청 내역을 읽지 못했습니다. <button type="button" class="btn sm" data-act="attAppsRetry">다시 읽기</button></div>' : ai && ai.length ? '' : selRow && selRow.item ? `<div class="muted">${appsReady() ? '신청 내용을 찾지 못했습니다(신청일 기준 최근 150일 이내 신청만 읽습니다).' : '신청 내용을 불러오는 중…'}</div>` : '';
       return `<div class="att-preview-foot"><div class="att-preview-status">${status}</div>${miss ? `<div class="att-preview-miss">${esc((miss.missing || ['퇴근']).join('·'))} 지문 확인 필요</div>` : ''}${note}<div class="acts"><button class="btn sm" data-act="quickAtt" data-t="leave">${ic('cal')}휴가 신청 준비</button><button class="btn sm" data-act="quickAtt" data-t="trip">${ic('car')}출장 신청 준비</button><button class="btn sm" data-act="quickAtt" data-t="overtime">${ic('clock')}시간외 신청 준비</button><button class="btn sm primary" data-act="openUrl" data-url="${esc(at?.requestUrl || '')}" data-title="근태신청 ${esc(ymd8(selDay))}">그룹웨어에서 이 날짜 근태신청</button></div></div>`;
     })() : '';
     const lvB = lv?.balances, lvPending = lv?.breakdown?.inApproval;

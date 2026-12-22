@@ -98,8 +98,9 @@
   function workHoursView(month) {
     const p = R.kstNow(new Date()), cutoff = new Date(Date.UTC(p.y, p.m - 1, p.d - 150)).toISOString().slice(0, 10).replace(/-/g, '');
     const head = '<section class="wh" aria-label="주차별 근무시간" data-att-sec="wh">';
+    if (S.att && S.att.error) return `${head}<div class="wh-head"><h2>주차별 근무시간</h2></div><div class="box warn" role="status">근태 자료를 읽지 못해 근무시간을 계산할 수 없습니다. <button class="btn sm" data-act="attMonth" data-v="${esc(month)}">다시 읽기</button></div></section>`;
+    if (typeof appsError === 'function' && appsError()) return `${head}<div class="wh-head"><h2>주차별 근무시간</h2></div><div class="box warn" role="status">근태 신청 내역을 읽지 못해 근무시간을 계산할 수 없습니다. <button class="btn sm" data-act="attAppsRetry">다시 읽기</button></div></section>`;
     if (!appsReady() || !(S.att && S.att.rows) || S.att.busy) return `${head}<div class="wh-head"><h2>주차별 근무시간</h2></div><div class="muted" role="status">근태 신청 내역을 읽는 중입니다…</div></section>`;
-    if (S.att.error) return '';
     const r = workHoursCalc(month);
     if (!r.ready || !r.weeks.length) return '';
     const t = r.total, scale = Math.max(40, ...r.weeks.map(w => w.total));
@@ -111,7 +112,7 @@
     const rows = r.weeks.map(w => {
       const open = !!whUi.open[w.range];
       const nums = WH_CATS.filter(([k]) => w[k] > 0 || (k === 'normal' && w.base)).map(([k, n]) => k === 'normal' ? `<span class="wh-n c-normal${w.cuts.length ? ' wh-cut' : ''}" tabindex="0"${whWhyAttr(w)}><i></i>${n} ${w[k]}${w.cuts.length ? ` <small>(−${w.base - w.normal})</small>` : ''}</span>` : `<span class="wh-n c-${k}" tabindex="0"${whCatWhyAttr(w, k)}><i></i>${n} ${w[k]}</span>`).join('');
-      return `<div class="wh-wk${open ? ' open' : ''}"><button class="wh-row" data-act="whWeek" data-v="${esc(w.range)}" aria-expanded="${open}" aria-label="${w.label} ${esc(w.range)} 합계 ${w.total}시간, 눌러서 일별 보기"><span class="wh-name"><b>${w.label}</b><small>${esc(w.range)}</small>${whHolHtml(w)}${w.total > 52 ? '<span class="wh-warn" title="주 52시간(소정 40 + 연장 12)을 넘었습니다">52h 초과</span>' : ''}</span><span class="wh-track"><span class="wh-bar" style="width:${(w.total / scale * 100).toFixed(1)}%">${whSegs(w) || '<span class="muted">-</span>'}</span><span class="wh-ref" style="left:${(40 / scale * 100).toFixed(1)}%"></span></span><span class="wh-sum"><b>${w.total || '-'}</b><small>시간</small></span><span class="wh-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>${nums ? `<div class="wh-nums">${nums}</div>` : ''}${open ? `<div class="wh-days">${w.days.map(whDayHtml).join('')}</div>` : ''}</div>`;
+      return `<div class="wh-wk${open ? ' open' : ''}"><button class="wh-row" data-act="whWeek" data-v="${esc(w.range)}" aria-expanded="${open}" aria-label="${w.label} ${esc(w.range)} 합계 ${w.total}시간, 눌러서 일별 보기"><span class="wh-name"><b>${w.label}</b><small>${esc(w.range)}</small>${whHolHtml(w)}${w.total > 52 ? '<span class="wh-warn" title="주 52시간(소정 40 + 연장 12)을 넘었습니다">52h 초과</span>' : ''}</span><span class="wh-track"><span class="wh-bar" style="width:${(w.total / scale * 100).toFixed(1)}%">${whSegs(w) || '<span class="muted">-</span>'}</span><span class="wh-ref" style="left:${(40 / scale * 100).toFixed(1)}%"></span></span><span class="wh-sum"><b>${w.total || '-'}</b><small>시간</small>${w.ahead ? `<small class="wh-ahead">예정 ${w.ahead}</small>` : ''}</span><span class="wh-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>${nums ? `<div class="wh-nums">${nums}</div>` : ''}${open ? `<div class="wh-days">${w.days.map(whDayHtml).join('')}</div>` : ''}</div>`;
     }).join('');
     const markBtn = (k, m, n) => `<button class="${k.mark === m ? 'on' : ''}" data-act="whMark" data-d="${k.date}" data-v="${m}" aria-pressed="${k.mark === m}">${n}</button>`;
     const ckOpen = r.checks.filter(k => !k.mark).length, ckDone = r.checks.length - ckOpen;
@@ -123,12 +124,14 @@
       '휴일근무는 근무일대체만, 시간외는 주말에도 초과근무로 신청 안에서 지문만큼 셉니다.',
       r.pending ? `결재 전(또는 확인 필요) 신청 ${r.pending}건은 뺐습니다.` : '',
       r.estimated ? '오늘 이후 날짜는 평일·신청 기준 예정치입니다.' : '',
-      month + '01' < cutoff ? '신청 조회 범위(최근 150일)를 벗어난 달은 값이 비어 있을 수 있습니다.' : '',
+      month + '01' < cutoff ? '신청 조회 범위(최근 150일)를 벗어난 달입니다. 읽지 못한 휴가·시간외가 있으면 실제와 다를 수 있습니다.' : '',
     ].filter(Boolean);
     return `${head.replace('class="wh"', `class="wh${anim ? ' wh-anim' : ''}" data-hl="${whUi.hl}"`)}<div class="wh-head"><div class="wh-ttl"><h2>주차별 근무시간</h2><span class="wh-month">${esc(month.slice(0, 4))}년 ${Number(month.slice(4, 6))}월</span>${tip('주를 누르면 일별로 펼쳐집니다.\n점선은 주 40시간입니다.\n항목 알약을 누르면 그 항목만 강조됩니다.\n\n' + notes.join('\n'), 'l')}</div><div class="wh-acts"><button class="btn sm ${whUi.hl === '' ? 'primary' : ''}" data-act="whHl" data-v="all" aria-pressed="${whUi.hl === ''}">전체 보기</button><span class="wh-tog wh-view" role="group" aria-label="보기 방식">${[['card', '카드'], ['table', '표']].map(([m, n]) => `<button class="${view === m ? 'on' : ''}" data-act="whView" data-v="${m}" aria-pressed="${view === m}">${n}</button>`).join('')}</span><button class="btn sm" data-act="whXlsx" data-v="${esc(month)}">${ic('down')}엑셀 내려받기</button><button class="btn sm" data-act="whRich" data-v="${esc(month)}">한글·워드용 복사</button><button class="btn sm" data-act="whTsv" data-v="${esc(month)}">탭으로 복사</button></div></div>
-<div class="wh-kpis"><div class="wh-total"><span>총 근무시간</span><b>${t.total || '-'}</b><small>시간 · 주평균 ${(t.total / r.weeks.length).toFixed(1).replace(/\.0$/, '')}</small></div><div class="wh-chips" role="group" aria-label="항목별 합계(시간)">${chips}</div></div>
+<div class="wh-kpis"><div class="wh-total"><span>총 근무시간</span><b>${t.total || '-'}</b><small>시간 · 주평균 ${(t.total / r.weeks.length).toFixed(1).replace(/\.0$/, '')}</small>${r.ahead ? `<em class="wh-ahead">내일 이후 예정 ${r.ahead}시간 포함</em>` : ''}</div><div class="wh-chips" role="group" aria-label="항목별 합계(시간)">${chips}</div></div>
 ${view === 'table' ? whTableHtml(r) : `<div class="wh-weeks">${rows}</div>`}${checks}<div class="wh-why-pop" role="tooltip" hidden></div></section>`;
   }
+  // 내려받기·복사한 표에는 예정 표시가 없으므로 합계에 섞인 예정 시간을 알려 준다
+  const whAheadMsg = (r, msg) => r && r.ahead ? `${msg} 내일 이후 예정 ${r.ahead}시간이 들어 있으니 실적으로 낼 때는 다시 확인해 주세요.` : msg;
   HOME_ACTS.whView = (el, v) => { S.settings.whView = v === 'table' ? 'table' : 'card'; saveLocal(); renderMain(); };
   HOME_ACTS.whRich = (el, v) => {
     const r = workHoursCalc(v || S.att.month);
@@ -151,7 +154,7 @@ ${view === 'table' ? whTableHtml(r) : `<div class="wh-weeks">${rows}</div>`}${ch
     try {
       const a = document.createElement('a'), url = URL.createObjectURL(new Blob([R.workHoursXlsx(r, {name: S.raw?.principal?.name || ''})], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
       a.href = url; a.download = R.workHoursXlsxName({month, dept: S.raw?.principal?.deptName}); a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
-      toast('엑셀 파일을 내려받았습니다.');
+      toast(whAheadMsg(r, '엑셀 파일을 내려받았습니다.'));
     } catch (e) { toast('엑셀 파일을 만들지 못했습니다: ' + e.message); }
   };
   HOME_ACTS.whMark = (el, v) => {

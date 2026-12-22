@@ -22,14 +22,15 @@
     if (S.view !== 'today') go('today'); else renderMain();
   };
 
-  const TODO_VIEWS = [['list', '목록'], ['kanban', '진행률 보드'], ['timeline', '일정표']];
+  const TODO_VIEWS = [['list', '목록'], ['timeline', '일정표']]; // 진행률 보드는 위쪽 [보드] 탭 하나로 모았다(보드 안에서 '계획/진행률'을 고른다)
   function todoViewSeg() {
     return `<div class="seg" role="group" aria-label="개인 ToDo 보기 방식">${TODO_VIEWS.map(([k, n]) => `<button class="${TD.view === k ? 'on' : ''}" aria-pressed="${TD.view === k}" data-act="tdView" data-v="${k}">${esc(n)}</button>`).join('')}</div>`;
   }
-  // 칸반·일정표는 상태를 칸으로 보여 주므로 상태 거르기 대신 찾기·중요도만 적용한다
+  // 일정표는 찾기·중요도와 화면에 보이는 종류·사업 거르기를 적용한다. 보드에는 거르기 단추가 없으므로 모두 보인다(안 보이는 거르기로 빠지지 않게).
   function todoBaseFiltered() {
+    if (S.view === 'board') return TD.list || [];
     const q = TD.q.trim().toLowerCase();
-    return (TD.list || []).filter(t => (!q || `${t.title} ${t.memo} ${t.creatorName || ''} ${t.projectName || ''}`.toLowerCase().includes(q)) && (TD.imp === 'all' || t.imp === TD.imp));
+    return (TD.list || []).filter(t => (!q || `${t.title} ${t.memo} ${t.creatorName || ''} ${t.projectName || ''}`.toLowerCase().includes(q)) && (TD.imp === 'all' || t.imp === TD.imp) && (!TD.kind || (TD.kind === '-' ? !t.kind : t.kind === TD.kind)) && (!TD.biz || R.tdBizKey(t.biz) === TD.biz));
   }
 
   // ---------- 진행률 ----------
@@ -46,7 +47,7 @@
 
   // ---------- 칸반(예정·진행·완료) ----------
   const TODO_KAN = [['todo', '예정'], ['doing', '진행'], ['done', '완료']];
-  const todoKanCol = t => { const s = R.tdState(t); return s === 'late' ? 'todo' : s; };
+  const todoKanCol = t => { const s = R.tdState(t); return s === 'late' ? (t.rate > 0 ? 'doing' : 'todo') : s; }; // 기한이 지나도 진행률이 있으면 '진행'
   function todoKanCard(t) {
     const st = R.tdState(t), i = TODO_KAN.findIndex(c => c[0] === todoKanCol(t));
     const mv = t.canProgress ? `<span class="td-kmv">${i > 0 ? `<button class="btn sm ghost" data-act="tdKanMove" data-id="${esc(t.id)}" data-v="${TODO_KAN[i - 1][0]}" aria-label="${esc(t.title)}을(를) ${TODO_KAN[i - 1][1]}(으)로">← ${esc(TODO_KAN[i - 1][1])}</button>` : ''}${i < 2 ? `<button class="btn sm ghost" data-act="tdKanMove" data-id="${esc(t.id)}" data-v="${TODO_KAN[i + 1][0]}" aria-label="${esc(t.title)}을(를) ${TODO_KAN[i + 1][1]}(으)로">${esc(TODO_KAN[i + 1][1])} →</button>` : ''}</span>` : '';

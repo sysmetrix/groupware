@@ -89,7 +89,7 @@
           ? '<div class="att-grid2">' + field('방문처', inp('att_visit', st.visit, '예) 부천시청')) + field('출장목적', inp('att_purpose', st.purpose, '예) 업무 협의')) + '</div>'
             + field('업무내용 <span class="att-opt">비우면 출장목적과 같게</span>', inp('att_content', st.content, '예) 청소년 정책 협의 회의 참석'))
             + choices('att_tr', '교통수단', [['', '선택 안 함'], ...ATT_TRANSPORTS.map(t => [t, t])], st.transport, 'att-choice-compact')
-          : field('비고(사유) <span class="att-opt">선택</span>', inp('att_reason', st.reason, st.type === 'overtime' ? '예) 결과보고서 작성' : st.type === 'swap' ? '예) 행사 운영을 위한 휴일 근무' : '예) 개인 사유'));
+          : field(`비고(사유) <span class="att-opt">${st.type === 'leave' ? '선택' : '필수'}</span>`, inp('att_reason', st.reason, st.type === 'overtime' ? '예) 결과보고서 작성' : st.type === 'swap' ? '예) 행사 운영을 위한 휴일 근무' : '예) 개인 사유'));
         ov.innerHTML = '<div class="modal" data-act="closeOverlay"><div class="dlg att-dlg" data-stop="1" role="dialog" aria-label="근태 신청 준비">'
           + '<div class="att-head"><div class="att-head-main"><h2>근태 신청 준비</h2><div class="att-summary" id="att_summary" aria-live="polite">' + esc(summaryTxt) + '</div></div><button type="button" class="btn icon ghost att-x" data-att-act="closeDlg" aria-label="닫기">' + ic('x') + '</button></div>'
           + '<div class="att-body">'
@@ -104,7 +104,7 @@
           + (typeof attBinderEditHtml === 'function' ? attBinderEditHtml(ui.binders, attBinders()) : '')
           + '<div class="att-title-wrap"><div class="att-title-head"><label for="att_title" class="att-field-lbl">신청 제목</label><span class="att-basis" id="att_basis">' + esc(st.basis || '자동 생성') + '</span></div>' + inp('att_title', st.title, '') + '</div>'
           + '</div></div>'
-          + '<div class="att-foot"><div class="att-foot-msg"><div id="att_err" role="alert"></div><span class="att-hint">신청완료 후 결재 팝업을 엽니다 · 최종 결재는 직접</span></div><div class="att-foot-acts"><button type="button" class="btn" id="askNo">취소</button><button type="button" class="btn primary" id="askOk">신청서 채우기</button></div></div>'
+          + '<div class="att-foot"><div class="att-foot-msg"><div id="att_err" role="alert"></div><span class="att-hint">그룹웨어에 신청을 저장하고 결재창까지 엽니다 · 마지막 [결재]는 직접</span></div><div class="att-foot-acts"><button type="button" class="btn" id="askNo">취소</button><button type="button" class="btn primary" id="askOk">신청하고 결재창 열기</button></div></div>'
           + '</div></div>';
         const bodyEl = ov.querySelector('.att-body');
         if (bodyEl && prevScroll) bodyEl.scrollTop = prevScroll;
@@ -252,6 +252,7 @@
           }
           if (st.type === 'leave' && (st.kind === '외출' || st.kind === '조퇴') && from !== to) { err(st.kind + '은 하루 안에서만 신청할 수 있어요.'); return; }
           if (st.kind === '보상휴가' && (tS < '09:00' || tE > '18:00' || tS >= '12:00' && tE <= '13:00')) { err('보상휴가는 근무시간(09:00~18:00) 안에서 점심시간 외 시간을 포함해 선택해 주세요.'); return; }
+          if (st.type !== 'leave' && st.type !== 'trip' && !String(st.reason || '').trim()) { err('비고(사유)를 적어 주세요. 시간외·휴일근무와 근무일대체는 사유가 필요합니다.'); $('#att_reason')?.focus(); return; }
           if (st.type === 'overtime') to = from;
           if (typeof attSaveBinder === 'function') attSaveBinder(st.binder);
           const common = {type: st.type, kind: st.kind, from, to, time, title: st.title, binder: st.binder};
@@ -303,6 +304,7 @@
   }
 
   // 동기 또는 지연 window.open을 포착하고 원래 함수를 항상 복원한다. 실패해도 다시 클릭하지 않는다.
+  // 연장근무 동의창(본인의 자의에 따라 신청)은 본인이 읽고 직접 [확인]을 눌러야 한다. 비서는 누르지 않고 기다리기만 한다.
   async function attCapturePopup(w, root, approval) {
     let pop = null; const patched = [];
     for (const target of [...new Set([w, root])]) {
@@ -310,26 +312,20 @@
     }
     try {
       try { AUTO.allow = true; approval.click(); } finally { AUTO.allow = false; }
-      // 연장근무는 결재상신 후 별도 동의창이 나타나고 확인을 눌러야 팝업이 열린다.
-      // 다른 경고나 결재 확인창은 자동으로 누르지 않는다. 중복·불명확한 창도 중단한다.
-      let consentClicked = false;
-      await waitFor(() => {
-        if (pop) return true;
-        if (consentClicked || !w.document) return false;
-        const dialogs = [...w.document.querySelectorAll('[class*="OBTConfirm_confirmBoxStyle"]')].filter(el => {
+      // 연장근무는 결재상신 후 별도 동의창이 나타나고, 사용자가 [확인]을 눌러야 팝업이 열린다.
+      const consentOpen = () => {
+        if (!w.document) return false;
+        return [...w.document.querySelectorAll('[class*="OBTConfirm_confirmBoxStyle"]')].filter(el => {
           const r = el.getBoundingClientRect(), t = (el.innerText || '').replace(/\s+/g, ' ');
           return r.width > 0 && r.height > 0 && /본인은 연장근무를 확인하고/.test(t) && /본인의 자의에 따라/.test(t) && /필독사항/.test(t);
-        });
-        if (dialogs.length !== 1) return false;
-        const buttons = [...dialogs[0].querySelectorAll('button')].filter(b => {
-          const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !b.disabled && (b.innerText || '').trim() === '확인';
-        });
-        if (buttons.length === 1) {
-          consentClicked = true;
-          try { AUTO.allow = true; buttons[0].click(); } finally { AUTO.allow = false; }
-        }
-        return !!pop;
-      }, 10000);
+        }).length > 0;
+      };
+      await waitFor(() => pop || consentOpen(), 10000);
+      if (!pop && consentOpen()) {
+        if (typeof toast === 'function') toast('연장근무 동의창이 열렸습니다. 내용을 읽고 [확인]을 직접 눌러 주세요. 누르면 결재창이 이어서 열립니다.');
+        await waitFor(() => pop || !consentOpen(), 150000); // 본인이 읽고 누를 때까지(2분 30초)
+        if (!pop) await waitFor(() => pop, 10000);
+      }
     } finally { for (const [target, original, wrapped] of patched) { try { if (target.open === wrapped) target.open = original; } catch {} } }
     return pop;
   }
@@ -462,7 +458,7 @@
       }
       return tp().map(i => i.value).join() === want.join();
     };
-    let submitAttempted = false, submitVerified = false, popupOpened = false, binderVerified = false, pop = null, pd = null, knownSubIds = new Set();
+    let submitAttempted = false, submitVerified = false, popupOpened = false, binderVerified = false, pop = null, pd = null, knownSubIds = null; // null = 상신 전 목록을 읽지 못함
     try {
       // 1) 양식 카드 열기
       // 카드는 화면이 막 뜬 직후엔 눌러도 반응이 없을 때가 있어 몇 번 다시 누른다
@@ -508,7 +504,7 @@
         step('휴가기간', await setDates('휴가기간', spec.from, spec.to), spec.from === spec.to ? spec.from : `${spec.from} ~ ${spec.to}`);
         { const dup = (await waitFor(() => infoDlgs().length, 550, 40)) ? await dismissInfo() : ''; if (dup) step('중복 근태', false, '같은 기간에 이미 근태가 있습니다: ' + (dupOf(dup) || '화면의 중복근태 목록 확인'), 1); }
         if (spec.time) step('시작/종료시간', await setTimes('시작/종료시간', spec.time), hm(spec.time.s) + '~' + hm(spec.time.e));
-        if (spec.reason) { const i = rowInputs('비고(사유)')[0]; if (i) await type(i, spec.reason); step('비고(사유)', !!(i && rowInputs('비고(사유)')[0].value === spec.reason), spec.reason); } else step('비고(사유)', false, '비어 있음(직접 입력)');
+        if (spec.reason) { const i = rowInputs('비고(사유)')[0]; if (i) await type(i, spec.reason); step('비고(사유)', !!(i && rowInputs('비고(사유)')[0].value === spec.reason), spec.reason); } else step('비고(사유)', true, '비워 둠(선택 항목)', 1);
         if (Number.isFinite(spec.deduction)) {
           const applied = () => (rowInputs('신청시간')[0]?.value || '').match(/^(\d+)시간\s*(\d+)분$/);
           const matches = await waitFor(() => { const m = applied(); return m && +m[1] * 60 + +m[2] === spec.deduction; }, 2200, 70);

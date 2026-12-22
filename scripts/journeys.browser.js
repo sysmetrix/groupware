@@ -229,8 +229,13 @@
     check(`할 일 자세히(${id})가 열림`, ed && want.test(text(ed)) && !BAD.test(text(ed)), ed ? text(ed).slice(0, 160) : '편집기가 열리지 않았습니다');
     click($('[data-act="tdClose"]')); await wait(200);
   }
-  click($('[data-act="tdView"][data-v="kanban"]'));
+  // v1.207: 진행률 보드는 위쪽 [보드] 안에서 '진행률'을 골라 본다
+  click($('[role="tab"][data-v="board"]')); await until(() => $('[data-act="boardBy"]'));
+  check('보드가 \'언제 할지\' 칸으로 열림', $$('#bdCols .board .col').length === 7, $$('#bdCols .board .col').length);
+  click($('[data-act="boardBy"][data-v="rate"]'));
   check('칸반에 예정·진행·완료 칸이 보임', await until(() => $$('.td-kcol').length === 3), $$('.td-kcol').length);
+  click($('[data-act="boardBy"][data-v="plan"]')); await until(() => $('#bdCols .board'));
+  click($('[data-act="view"][data-v="today"]')); await until(() => $('[data-act="todoSrc"][data-v="mine"]')); click($('[data-act="todoSrc"][data-v="mine"]')); await until(() => $('[data-act="tdView"][data-v="timeline"]'));
   click($('[data-act="tdView"][data-v="timeline"]'));
   check('일정표에 기간 막대가 보임', await until(() => $$('.tl-bar').length >= 2), $$('.tl-bar').length);
   click($('[data-act="tdView"][data-v="list"]')); await wait(200);

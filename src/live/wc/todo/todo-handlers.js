@@ -62,12 +62,20 @@
     });
   }
   HOME_ACTS.tdSave = () => todoSaveEditor();
+  // 편집기에서 [완료]를 누른 뒤 [저장]이 '다른 곳에서 바뀌었습니다'로 막히지 않게, 비교 기준과 진행률 칸을 방금 저장된 값으로 맞춘다
+  function todoEditorSyncDone(id) {
+    const t = todoFind(id);
+    if (!t || TD.sel !== id || !TD.editBase) return;
+    TD.editBase = {...TD.editBase, rate: t.rate, done: t.done, doneDate: t.doneDate};
+    const i = $('#tdeRate'); if (i) { i.value = String(t.rate); const o = $('#tdeRateV'); if (o) o.textContent = `${t.rate}%`; }
+  }
   HOME_ACTS.tdToggle = async el => {
     const id = el.dataset.id, t = todoFind(id); if (!t) return;
     const undoable = !t.done && !(t.meta && t.meta.rp); // 반복 ToDo는 다음 회차가 이미 만들어져 되돌리지 않는다
     if (undoable) pushUndo('완료 처리');
     const r = await todoToggle(id);
     if (!r.ok) { if (undoable) S.undo.pop(); toast(r.text); return; }
+    if (typeof todoEditorSyncDone === 'function') todoEditorSyncDone(id);
     if (r.done && t.meta && t.meta.rp) toast(`완료했습니다. 다음 회차(${R.tdRepeatLabel(t.meta.rp)})를 만듭니다.`);
     else if (r.done) { const u = S.undo.at(-1); if (u) u.after = () => todoToggle(id, false); toastUndo('완료했습니다(그룹웨어 ToDo 완료).'); }
     else toast('완료를 취소했습니다.');

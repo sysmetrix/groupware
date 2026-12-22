@@ -27,8 +27,14 @@
   HOME_ACTS.calFull = (el, v, e) => { const cf = teamCfg(); cf.full = !cf.full; renderMain(); };
   HOME_ACTS.calMine = (el, v, e) => { const cf = teamCfg(); cf.mine = !cf.mine; renderMain(); };
   HOME_ACTS.calDay = (el, v, e) => { const cf = teamCfg(), d8 = el.dataset.v || '', prev = cf.day; cf.day = d8 === cf.day ? '' : d8; if (cf.day) { const n = new Date(); S.cal.offset = (Number(d8.slice(0, 4)) - n.getFullYear()) * 12 + Number(d8.slice(4, 6)) - 1 - n.getMonth(); } renderMain(); if (cf.day) { const p = $('.cal-day'); if (p && p.scrollIntoView) p.scrollIntoView({block: 'nearest'}); } else if (/^\d{8}$/.test(prev || '')) { const b = $(`[data-cal-date][data-v="${prev}"]`); if (b) b.focus({preventScroll: true}); } };
-  HOME_ACTS.calTeamReload = (el, v, e) => { delete (S.team || {})[monthKey()]; renderMain(); };
+  HOME_ACTS.calTeamReload = (el, v, e) => { delete (S.team || {})[monthKey()]; if (appsError()) S.appsC = null; renderMain(); };
   HOME_ACTS.calPrev = (el, v, e) => { S.cal.offset--; teamCfg().day = ''; renderMain(); };
   HOME_ACTS.calNext = (el, v, e) => { S.cal.offset++; teamCfg().day = ''; renderMain(); };
   HOME_ACTS.calToday = (el, v, e) => { S.cal.offset = 0; teamCfg().day = today().replace(/-/g, ''); renderMain(); };
   HOME_ACTS.calItem = (el, v, e) => { if (el.dataset.k && S.a.actions.some(x => x.key === el.dataset.k)) { if (go('today')) selectAction(el.dataset.k, {openDocument: true}); } else if (el.dataset.url) openUrl(el.dataset.url, {title: el.textContent.trim()}); };
+  // 달력의 달별 일정·구글 겹쳐 보기·일정 등록(calendar-month.js)
+  HOME_ACTS.calNew = (el, v) => { calNewEvent(v); };
+  HOME_ACTS.calTodo = el => { const id = el.dataset.id || ''; if (/^td\d+$/.test(id) && typeof todoOpen === 'function') todoOpen(id); else go('today'); };
+  HOME_ACTS.calSchedReload = () => { calSchedEnsure(monthKey(), true); renderMain(); };
+  HOME_ACTS.calGoogle = () => { const on = !calGoogleOn(); CAL_G.on = on; CAL_G.err = ''; if (on && !CAL_G.m[monthKey()]) calGoogleLoad(monthKey()); else renderMain(); };
+  HOME_ACTS.calGoogleReload = () => { calGoogleLoad(monthKey()); };

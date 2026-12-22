@@ -44,7 +44,7 @@
       const reasonIn = () => { const lab = leaf(d, '사유'); if (!lab) return null; const lq = lab.getBoundingClientRect(); return [...d.querySelectorAll('input:not([type=radio]):not([type=checkbox]):not([type=hidden]), textarea')].filter(i => vis(i) && !/DatePicker|TimePicker/.test(i.className) && i.getBoundingClientRect().top > lq.top - 8 && i.getBoundingClientRect().left > lq.right - 2).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0] || null; };
       const ri = reasonIn(); if (ri) await type(ri, spec.reason);
       step('사유', !!(reasonIn() && reasonIn().value === spec.reason), spec.reason);
-    } else step('사유', false, '비어 있음(직접 입력)');
+    } else step('사유', false, '사유가 비어 있습니다. 근무일대체는 사유를 적어야 합니다');
       
   }
 

@@ -4,6 +4,7 @@
   HOME_ACTS.quickAtt = (el, v, e) => { quickAttendanceApplication(el.dataset.t); };
   HOME_ACTS.goAttendanceDay = (el, v, e) => { if (!go('attendance')) return; S.att.day = v; if (S.att.month !== v.slice(0, 6)) { S.att.rows = null; S.att.month = v.slice(0, 6); loadAttendance(v.slice(0, 6)); } else renderMain(); };
   HOME_ACTS.attMonth = (el, v, e) => { loadAttendance(v); };
+  HOME_ACTS.attAppsRetry = () => { appsReload(); renderMain(); };
   HOME_ACTS.attHistKind = (el, v, e) => { S.att.histKind = v; renderMain(); [...root.querySelectorAll('[data-act=attHistKind]')].find(button => button.dataset.v === v)?.focus(); };
   HOME_ACTS.attHistFile = async (el, v) => {
     if (el.disabled) return;
