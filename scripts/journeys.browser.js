@@ -436,6 +436,25 @@
   click($('.pol-role [data-act="polRole"][data-v="field"]')); await wait(300);
   await nav('home');
 
+  journey = '그룹웨어와 비서 사이 이동';
+  const launcher = document.getElementById('bwyfgw-wc-fab');
+  const shortcuts = document.getElementById('bwyfgw-quick');
+  window.BWYFGW_WC.close(); await wait(250);
+  const originalInput = document.createElement('textarea');
+  document.body.append(originalInput); originalInput.focus();
+  document.dispatchEvent(new KeyboardEvent('keydown', {altKey: true, code: 'Backquote'}));
+  await wait(200);
+  window.BWYFGW_WC.close(); await wait(250);
+  check('그룹웨어 입력 칸으로 복귀', document.activeElement === originalInput);
+  originalInput.remove(); launcher.focus();
+  launcher.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown'}));
+  check('빠른 이동 여섯 개와 첫 단추 초점', !shortcuts.hidden && shortcuts.querySelectorAll('button').length === 6 && document.activeElement === shortcuts.querySelector('button'));
+  shortcuts.querySelector('button').click(); await wait(250);
+  check('할 일로 바로 이동', shortcuts.hidden && window.BWYFGW_WC.state().view === 'today');
+  window.BWYFGW_WC.close(); await wait(250); launcher.click(); await wait(250);
+  check('다시 열 때 할 일 유지', window.BWYFGW_WC.state().open && window.BWYFGW_WC.state().view === 'today');
+  await nav('home');
+
   // ---------- 마무리: 사용 기록이 이름과 횟수만 남겼는가, 오류가 쌓이지 않았는가 ----------
   journey = '마무리';
   await wait(4500);

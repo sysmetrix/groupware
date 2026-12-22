@@ -45,6 +45,12 @@
 #bwyfgw-wc-fab[data-tip="below"] .sm{top:calc(100% + 8px);bottom:auto}
 #bwyfgw-wc-fab .sm small{display:block;color:#d1e7ed;font-size:12px;font-weight:500}
 #bwyfgw-wc-fab:not(.drag):is(:hover,:focus-visible) .sm{clip-path:none}
+#bwyfgw-wc-fab[aria-expanded=true] .sm{clip-path:inset(50%)}
+#bwyfgw-quick:not([hidden]){position:fixed;z-index:2147483501;box-sizing:border-box;width:min(272px,calc(100vw - 16px));padding:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;overflow:auto;background:#17344a;color:white;border-radius:14px;box-shadow:0 4px 18px #102d4059;font:600 13px/1.45 'Malgun Gothic',sans-serif}
+#bwyfgw-quick[hidden]{display:none}
+#bwyfgw-quick strong{grid-column:1/-1;color:#fff;padding:0 3px 4px;font:inherit}
+#bwyfgw-quick button{border:0;border-radius:7px;background:#294c63;color:white;cursor:pointer;font:inherit;min-height:36px;padding:4px}
+#bwyfgw-quick button:is(:hover,:focus-visible){background:#d9f1ed;color:#0d463a;outline-offset:-2px}
 #bwyfgw-wc-fab.drag{cursor:grabbing;transition:none}
 @media(max-width:480px){#bwyfgw-wc-fab{gap:5px;padding-right:7px}#bwyfgw-wc-fab .lg{width:32px;height:32px}#bwyfgw-wc-fab .lg img{width:28px;height:28px}}
 @media(prefers-reduced-motion:reduce){#bwyfgw-wc-fab{transition:none!important}}
@@ -73,9 +79,9 @@
   const endDrag = e => { if (dragSt?.id !== e.pointerId) return; const m = dragSt.moved; dragSt = null; fab.classList.remove('drag'); if (!m) return; wasDrag = true; setTimeout(() => { wasDrag = false; }, 50); const r = fab.getBoundingClientRect(); const side = r.left + r.width / 2 < innerWidth / 2 ? 'left' : 'right'; fabDock(side, r.top); try { LS.set('bwyfgw:fabpos', JSON.stringify({top: Math.round(r.top), side})); } catch {} };
   fab.addEventListener('pointerup', endDrag); fab.addEventListener('pointercancel', endDrag); fab.addEventListener('lostpointercapture', endDrag);
   fab.addEventListener('dblclick', e => { if (!e.altKey) return; try { LS.del('bwyfgw:fabpos'); } catch {} fabDock('right'); });
-  const onFabResize = () => { if (!dragSt && fab.style.top) fabDock(fab.dataset.side, parseFloat(fab.style.top)); else fabTipPosition(); };
+  const onFabResize = () => { quickHide(); if (!dragSt && fab.style.top) fabDock(fab.dataset.side, parseFloat(fab.style.top)); else fabTipPosition(); };
   window.addEventListener('resize', onFabResize);
-  fab.innerHTML = '<span class="lg">' + brandImage + '</span><span class="t">GW 비서<span class="v" title="설치된 버전">v' + esc(VERSION) + '</span></span><span class="b" aria-hidden="true">…</span><span class="sm" id="bwyfgw-wc-fab-summary"><span>처리할 일을 아직 불러오지 않았습니다</span><small>Alt+&#96; 로 열기</small></span>';
+  fab.innerHTML = '<span class="lg">' + brandImage + '</span><span class="t">GW 비서<span class="v" title="설치된 버전">v' + esc(VERSION) + '</span></span><span class="b" aria-hidden="true">…</span><span class="sm" id="bwyfgw-wc-fab-summary"><span>처리할 일을 아직 불러오지 않았습니다</span><small>Alt+&#96; 로 열기 · ↓ 빠른 이동</small></span>';
   const fabBadge = fab.querySelector('.b'), fabSummary = fab.querySelector('.sm span');
   // One-time bubble after closing: tells where the work center went.
   const tipBubble = document.createElement('div');
@@ -83,7 +89,61 @@
   tipBubble.textContent = 'GW 비서는 화면 가장자리의 "GW 비서" 버튼(또는 Alt+`, 숫자 1 왼쪽 키)으로 다시 엽니다.';
   let tipTimer = 0;
   fab.addEventListener('click', e => { if ((wasDrag && e.detail > 0) || e.altKey) return; open(); });
-  document.body.append(host, fab, tipBubble);
+  const quickPanel = document.createElement('div');
+  quickPanel.id = 'bwyfgw-quick';
+  quickPanel.hidden = true;
+  quickPanel.setAttribute('role', 'group');
+  quickPanel.setAttribute('aria-label', '비서 빠른 이동');
+  fab.setAttribute('aria-controls', quickPanel.id);
+  fab.setAttribute('aria-expanded', 'false');
+  const quickTitle = document.createElement('strong');
+  quickPanel.append(quickTitle);
+  let quickTimer;
+  function quickHide() {
+    clearTimeout(quickTimer);
+    quickPanel.hidden = true;
+    fab.setAttribute('aria-expanded', 'false');
+  }
+  function quickShow() {
+    clearTimeout(quickTimer);
+    if (fab.hidden || dragSt || S.open || !POLICY.enabled) return;
+    const r = fab.getBoundingClientRect(), above = r.top > innerHeight - r.bottom;
+    quickTitle.textContent = fabSummary.textContent;
+    quickPanel.hidden = false;
+    fab.setAttribute('aria-expanded', 'true');
+    const css = quickPanel.style;
+    css.maxHeight = Math.max(40, (above ? r.top : innerHeight - r.bottom) - 14) + 'px';
+    css.left = Math.max(8, Math.min(innerWidth - quickPanel.offsetWidth - 8, fab.dataset.side === 'left' ? r.left : r.right - quickPanel.offsetWidth)) + 'px';
+    css.top = (above ? r.top - quickPanel.offsetHeight - 6 : r.bottom + 6) + 'px';
+  }
+  for (const [id, name] of [['today','할 일'], ['calendar','일정·예약'], ['attendance','근태·연차'], ['budget','예산 집행'], ['approval','결재·메일'], ['search','통합검색']]) {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.textContent = name;
+    btn.addEventListener('click', () => {
+      quickHide();
+      open();
+      if (S.open && !$('#overlay')?.childElementCount) go(id);
+    });
+    quickPanel.append(btn);
+  }
+  for (const node of [fab, quickPanel]) {
+    node.addEventListener('pointerdown', rememberGwField, true);
+    node.addEventListener('pointerenter', e => {
+      clearTimeout(quickTimer);
+      if (node === fab && e.pointerType === 'mouse') quickTimer = setTimeout(quickShow, 300);
+    });
+    node.addEventListener('pointerleave', () => {
+      clearTimeout(quickTimer);
+      if (!quickPanel.contains(document.activeElement)) quickTimer = setTimeout(quickHide, 240);
+    });
+    node.addEventListener('focusout', e => { if (e.relatedTarget !== fab && !quickPanel.contains(e.relatedTarget)) quickHide(); });
+    node.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !quickPanel.hidden) { e.preventDefault(); e.stopPropagation(); quickHide(); fab.focus(); }
+      if (node === fab && e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); quickShow(); quickPanel.querySelector('button')?.focus(); }
+    });
+  }
+  fab.addEventListener('pointerdown', quickHide);
+  document.body.append(host, fab, quickPanel, tipBubble);
   fabTipPosition();
   // 그룹웨어가 화면을 통째로 다시 그리면(로그인 직후, 세션 만료 뒤 등) 버튼과 스타일이 문서에서 떨어져 나가 버튼이 보이지 않게 된다.
   // 2초마다 붙어 있는지 보고, 떨어졌으면 다시 붙인다. 창 크기가 달라 화면 밖으로 나간 버튼도 안으로 들인다.
@@ -91,7 +151,7 @@
     if (!document.body) return;
     fabStyle();
     if (!host.isConnected) document.body.append(host);
-    if (!fab.isConnected) document.body.append(fab);
+    if (!fab.isConnected) document.body.append(fab); if (!quickPanel.isConnected) document.body.append(quickPanel);
     if (!tipBubble.isConnected) document.body.append(tipBubble);
     if (!fab.hidden && !dragSt) { const r = fab.getBoundingClientRect(); if (r.width && (r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)) onFabResize(); else fabTipPosition(); }
   }
