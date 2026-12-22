@@ -84,3 +84,15 @@ test("공모의 '주제' 표시는 공모 이름에 낱말이 든 것만", () =>
   const g = (id, name, org) => ({id, name, org, from: '20261201', due: '20270101', time: '', date: '20261201', url: ''});
   assert.deepEqual(R.policyGrantScope([g('1', '예시 사업 공모', '한국청소년예시원'), g('2', '청소년 예시 공모', '예시부')], ['청소년'], T).map(r => [r.id, r.tag]), [['2', '주제'], ['1', '']]);
 });
+
+test('제목이 같아도 의안번호가 다르면 다른 의안이다', () => {
+  const row = no => ({th: '10', no, kind: '기타', name: '의견 청취안', date: '2026-08-20'});
+  const got = R.policyCouncilParse({ok: true, total: 2, rows: [row('13'), row('61')]});
+  assert.deepEqual(R.policyMerge([got.rows]).map(r => r.id).sort(), ['10-13', '10-61']);
+});
+
+test('1년 동안 법률안이 없으면 0건이 나왔다고 하지 않는다', () => {
+  const say = trend => R.policyNarrative({label: '가나', topic: {label: '가나', words: ['가나']}, t8: '20261222', trend: {full: true, total: 0, ...trend}}).find(x => x.id === 'bill').text;
+  assert.equal(say({level: 'flat', recent3: 0, avgRecent: 0, avgBase: 0}), '‘가나’ 법률안은 지난달까지 1년 동안 나오지 않았습니다.');
+  assert.match(say({level: 'up', recent3: 6, avgRecent: 2, avgBase: 0}), /앞선 9개월에는 없다가 최근 3개월에 6건/);
+});
