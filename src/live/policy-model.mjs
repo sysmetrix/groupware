@@ -1771,8 +1771,8 @@ export function policyInsights(o) {
   }
   const mx = (o.matrix || []).filter(r => r.trend && r.trend.full);
   if (mx.length > 1) {
-    const by = mx.slice().sort((a, b) => b.trend.recent3 - a.trend.recent3), nm = lv => { const l = by.filter(r => r.trend.level === lv).map(r => r.label); return l.length > 3 ? l.slice(0, 3).join('·') + ` 등 ${l.length}개` : l.join('·'); }, up = nm('up'), down = nm('down');
-    out.compare = {...mk('compare', '주제 비교 요약', '열린국회정보', `${mx.length}개 주제 가운데 최근 3개월 법률안이 가장 많은 것은 ${by[0].label}(${polCnt(by[0].trend.recent3)}건)입니다. 늘어난 주제: ${up || '없음'}, 줄어든 주제: ${down || '없음'}.`,
+    const by = mx.slice().sort((a, b) => b.trend.recent3 - a.trend.recent3), q = s => `‘${s.length > 12 ? s.slice(0, 11) + '…' : s}’`, nm = lv => { const l = by.filter(r => r.trend.level === lv).map(r => q(r.label)); return l.slice(0, 2).join(', ') + (l.length > 2 ? ` 등 ${l.length}개` : ''); }, up = nm('up'), down = nm('down');
+    out.compare = {...mk('compare', '주제 비교 요약', '열린국회정보', `${mx.length}개 주제 가운데 최근 3개월 법률안이 가장 많은 것은 ${q(by[0].label)}(${polCnt(by[0].trend.recent3)}건)입니다. 늘어난 주제는 ${up || '없음'}, 줄어든 주제는 ${down || '없음'}.`,
       '최근 3개월은 이번 달을 뺀 석 달입니다. 늘어남은 월평균이 앞선 9개월의 1.5배 이상이고 5건 이상, 줄어듦은 앞선 9개월 월 2건 이상에서 2/3 이하일 때입니다.', ['주제', '최근 3개월(건)', '최근 월평균', '앞선 9개월 월평균', '흐름'], by.map(r => [r.label, r.trend.recent3, polF1(r.trend.avgRecent), polF1(r.trend.avgBase), {up: '늘어남', down: '줄어듦', flat: '보통'}[r.trend.level] || '-'])), title: '주제별 법률안 비교'};
   }
   return out;

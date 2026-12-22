@@ -34,7 +34,9 @@ test('받지 못한 자료는 0건이 아니라 분석을 만들지 않는다', 
 test('주제 비교 문장: 늘고 준 주제를 세 개까지 적고 메모 한도 안에 든다', () => {
   const m = ['가', '나', '다', '라', '마'].map((label, i) => ({id: label, label: label + ' 예시 주제', trend: {full: true, level: 'up', recent3: 9 - i, avgRecent: 3, avgBase: 1}}));
   const c = R.policyInsights({...base, matrix: m}).compare;
-  assert.match(c.say, /5개 주제 .*가 예시 주제\(9건\).*등 5개, 줄어든 주제: 없음/); assert.ok(c.say.length <= 140);
+  assert.match(c.say, /5개 주제 .*‘가 예시 주제’\(9건\)입니다\. 늘어난 주제는 ‘가 예시 주제’, ‘나 예시 주제’ 등 5개, 줄어든 주제는 없음/); assert.ok(c.say.length <= 140);
+  const long = R.policyInsights({...base, matrix: R.policyTopicAll().map((t, i) => ({id: t.id, label: i ? t.label : '아주 긴 직접 입력 주제 이름 예시입니다', trend: {full: true, level: i % 2 ? 'up' : 'down', recent3: 1000 - i, avgRecent: 3, avgBase: 1}}))}).compare;
+  assert.ok(long.say.length <= 140 && !long.say.endsWith('…'), long.say);
 });
 
 test('담기: 분석 문장이 메모로 들어가 초안의 동향 자리에 쓰인다', () => {
@@ -98,6 +100,11 @@ test('여섯 칸이 세 관점에서 깨지지 않고 그려지고, 공공·경�
     assert.equal(h.includes('data-act="polAnTab" data-v="cmp"'), role !== 'public-management', at);
     if (v === 'stage') assert.match(h, /가결된 법률안[\s\S]*예시법 3/, at); if (v === 'past') assert.match(h, /지난 자료[\s\S]*예고 x/, at);
   }
+});
+test('쓰임별 찾기의 공모 건수는 주제 낱말이 든 것만 세고, 없으면 숫자를 두지 않는다', () => {
+  const a = app(), g = (id, name) => ({id, name, org: '예시원', from: '20261201', due: '20261230', time: '', date: '20261201', url: ''}), btn = () => a.vPolicy().match(/data-v="library\|grant\|">([\s\S]*?)<\/button>/)[1];
+  a.HOME_ACTS.polAnTab(null, 'use'); a.p.cache.grantall = {ok: true, at: 1, sig: 's', rows: [g('1', '무관한 공모'), g('2', '다른 공모')]}; assert.equal(btn(), '공모사업');
+  a.p.cache.grantall.rows.push(g('3', '청소년 예시 공모')); assert.equal(btn(), '공모사업 <b>1</b>');
 });
 test('지난 자료는 바뀐 때만 저장하고 다른 탭이 더한 것을 지우지 않으며, 표 복사가 화면과 같은 표를 준다', () => {
   const a = app(), n = () => a.put.filter(k => k === 'policyPast').length;
