@@ -68,7 +68,7 @@
     const f = R.policyPmFirst(cache.mem, R.POLICY_PM_SELF, {memYear: cache.memYear}), sh = f.share, big = Math.max(sh.self || 0, sh.peer || 0) > 50 ? 100 : 50;
     const plot = f.peerN ? `<h4>기관별 정원 분포 <span>점 하나가 기관 하나 · ${esc(cache.memYear)}년 공시</span></h4>${polPmDots(f, 700, 'w')}${polPmDots(f, 250, 'n')}${f.blank ? `<p class="muted pol-note">정원 값이 비어 있는 ${polNum(f.blank)}곳은 점으로 그리지 않았습니다.</p>` : ''}` : '';
     const rows = [sh.self === null ? '' : polPmBar('우리 재단', sh.self, '%', big, true), sh.peer === null ? '' : polPmBar('비교 기관 중앙값', sh.peer, '%', big, false)].join('');
-    const share = rows ? `<h4>무기계약직 비중 <span>정원 기준</span></h4><ul class="pol-pm-bars">${rows}</ul>${sh.peer === null ? '<p class="muted pol-note">비교 기관이 3곳보다 적어 중앙값은 내지 않습니다.</p>' : ''}` : '';
+    const share = rows ? `<h4>무기계약직 비중 <span>정원 기준</span></h4><ul class="pol-pm-bars">${rows}</ul>${sh.peer === null ? '<p class="muted pol-note">비중을 아는 비교 기관이 3곳보다 적어 중앙값은 내지 않습니다.</p>' : ''}` : '';
     const max = Math.max(1, ...f.near.map(r => r.total));
     const near = f.near.length ? `<h4>정원이 비슷한 기관</h4><ul class="pol-pm-bars">${f.near.map(r => polPmBar(esc(r.me ? '우리 재단' : R.policyPmShort(r.name)), r.total, '명', max, r.me)).join('')}</ul>` : '';
     return `<section class="pol-pm" aria-label="경영 비교 요약"><h3>${esc(f.head)}</h3>${plot}${share}${near}<p class="pol-pm-fin">${esc(R.policyPmFinLine(v, {nFin: cache.nFin}))}</p></section>`;

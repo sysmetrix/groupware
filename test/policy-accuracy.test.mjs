@@ -99,4 +99,5 @@ test('저장 정리는 받는 사이 바꾼 주제를 받아 본 것으로 적�
 test('새로 받지 못해도 전에 받은 목록을 가리지 않고 그 사실을 알린다', () => {
   const src = readFileSync(new URL('../src/live/wc/policy/policy.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/live/wc/policy/youth.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /if \(err \|\| !c/); assert.equal(src.match(/polOldNote\(err\)/g).length, 3);
+  assert.equal(src.match(/\(err && !\(c\.rows \|\| \[\]\)\.length\)|\(err && !c\.bucheon\.length\)/g).length, 3); // 전에 받은 것이 0건이면 '없음'이 아니라 '조회 못 함'
 });
