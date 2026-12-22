@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {policyRuleParse, policyWelfareParse, policyBillStats, policyDongTop, policyNewCount, policyVisitNext, policyHighlights, policyBenefitScope, policyPopLegal, policyBriefText, POLICY_FEEDS} from '../src/live/policy-model.mjs';
+import {policyRuleParse, policyWelfareParse, policyBillStats, policyDongTop, policyVisitNext, policyBenefitScope, policyPopLegal, POLICY_FEEDS} from '../src/live/policy-model.mjs';
 
 // 아래 자료는 모두 지어낸 것이다(실제 기관·서비스 아님).
 const ruleXml = `<?xml version="1.0" encoding="UTF-8"?><AdmRulSearch><target>admrul</target><키워드>예시</키워드><totalCnt>2</totalCnt><page>1</page><numOfRows>100</numOfRows><resultCode>00</resultCode><resultMsg>success</resultMsg>
@@ -78,36 +78,11 @@ test('인구: 가장 최근 달만 행정동 목록을 붙이고, 상위 행정�
   assert.deepEqual(policyDongTop(null, 'zz').top, []);
 });
 
-test('새 자료: 마지막 방문일 뒤만 센다. 같은 날 다시 열어도 지난 방문은 그대로', () => {
-  assert.equal(policyNewCount([{date: '20261209'}, {date: '20261208'}, {}], '20261208'), 1);
-  assert.equal(policyNewCount([{date: '20261209'}], ''), null);
+test('지난 방문: 같은 날 다시 열어도 지난 방문은 그대로', () => {
   assert.deepEqual(policyVisitNext(null, '20261210'), {cur: '20261210', prev: ''});
   assert.deepEqual(policyVisitNext({cur: '20261208', prev: '20261201'}, '20261210'), {cur: '20261210', prev: '20261208'});
   assert.deepEqual(policyVisitNext({cur: '20261210', prev: '20261208'}, '20261210'), {cur: '20261210', prev: '20261208'});
   assert.deepEqual(policyVisitNext({cur: 'x'}, ''), {cur: '', prev: ''});
-});
-
-test('핵심 한눈에: 받은 자료만 항목이 되고, 마감 임박·새 자료·늘어남을 말한다', () => {
-  const t8 = '20261210', mk = (ym, n) => Array.from({length: n}, (_, i) => ({id: ym + i, name: 'b', date: ym + '10'}));
-  const rows = [...['202602', '202603', '202604', '202605', '202606', '202607', '202608', '202609', '202610'].flatMap(ym => mk(ym, 2)), ...mk('202611', 8), ...mk('202610', 4), ...mk('202609', 6)];
-  const base = {t8, bills: {full: true, total: rows.length, rows}, notices: [{id: 'n1', name: '가', due: '20261212'}, {id: 'n2', name: '나', due: '20261230'}, {id: 'n0', name: '지난', due: '20261201'}], petitions: [{date: '20261209'}], reports: [], gov: [{name: '정부 발표 제목', date: '20261209'}], benefits: [{id: 'b', name: 'x', rank: 0}, {id: 'c', name: 'y', rank: 2}], popChange: {from: '202511', to: '202611', a: 100, b: 96, diff: -4, pct: -4}, ageLabel: '청소년(9~24세)', prevVisit: '20261208'};
-  const h = policyHighlights(base), by = Object.fromEntries(h.map(x => [x.id, x]));
-  assert.equal(h[0].id, 'new'); assert.match(h[0].t, /지난 방문\(12\.08\) 이후 2건/);
-  assert.equal(by.notice.tone, 'hot'); assert.match(by.notice.t, /2건/); assert.match(by.notice.s, /7일 안 마감 1건 · 가장 빠른 D-2/);
-  assert.equal(by.bill.tab, 'bill'); assert.equal(by.benefit.s, '부천시 1건 · 경기도 0건 · 중앙 1건');
-  assert.equal(by.gov.tab, 'gov'); assert.equal(by.pop, undefined); // 인구는 요약 카드에 이미 있어 핵심 한눈에에서 뺐다
-  assert.ok(h.length <= 6);
-  // 받지 못한 자료는 0건으로 말하지 않고 항목을 만들지 않는다. 방문 기록이 없으면 '새 자료'도 없다.
-  const none = policyHighlights({t8, bills: {full: false, total: 5, rows: []}, notices: null, gov: null, benefits: null, popChange: null, prevVisit: ''});
-  assert.deepEqual(none, []);
-  assert.deepEqual(policyHighlights({}), []);
-});
-
-test('보고서 문단: 입법예고·지원 서비스 줄은 있을 때만, 출처도 함께 늘어난다', () => {
-  const base = {label: '청소년', at: '12/10 21:00', bills: {ok: true, total: 3, recent3: 1}};
-  assert.doesNotMatch(policyBriefText(base), /입법예고|복지로/);
-  const t = policyBriefText({...base, notices: {n: 4, soon: 1}, benefits: {n: 20, local: 3}});
-  assert.match(t, /입법예고는 4건입니다\(7일 안 마감 1건\)/); assert.match(t, /지원 서비스는 20건이며, 부천시 서비스가 3건/); assert.match(t, /정부24·복지로/);
 });
 
 test('피드 이름표: 행정규칙·법령해석은 공공데이터 키로 받는다', () => {

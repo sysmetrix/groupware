@@ -353,6 +353,12 @@
   const goMode = async m => { click($(`.pol-modes [data-act="polMode"][data-v="${m}"]`)); await wait(450); };
   const legends = [...root.querySelectorAll('.pol-role > .muted, .pol-modebar > div > .muted')].map(text);
   check('머리줄의 이름은 짧게 \'관점\'과 \'보기\'임', legends.join(',') === '관점,보기' && !/자료 보기·활용|관점 선택/.test(text($('.pol-bar')) + text($('.pol-modebar'))), legends.join(','));
+  // 0) 시설·현장 첫 화면: 한 문장 → 챙길 목록, 접힌 주제 줄
+  check('시설·현장 첫 화면이 한 문장으로 시작하고 챙길 목록이 보임', text($('#pol-brief .pol-ff-h')).length > 8 && $$('#pol-brief .pol-ff-todo .pol-li').length > 0, text($('#pol-brief .pol-ff-h')));
+  check('주제 줄은 접혀 있고 [주제 바꾸기]로 펼쳐짐', $('#polPickBtn') && $('#polPickBtn').getAttribute('aria-expanded') === 'false' && $('#polPickBody').hidden && click($('#polPickBtn')) && $('#polPickBtn').getAttribute('aria-expanded') === 'true' && $$('.pol-pick [data-act="polTopic"]').length >= 18, '');
+  click($('.pol-pick [data-act="polTopic"][data-v="young"]')); await wait(500);
+  check('주제를 고르면 바뀌고 다시 접힘', text($('.pol-pick-h > b')) === '청년' && $('#polPickBody').hidden && !BAD.test(text($('.pol-sec'))), text($('.pol-pick-h')));
+  click($('#polPickBtn')); await wait(150); click($('.pol-pick [data-act="polTopic"][data-v="youth"]')); await wait(500);
   // 1) 보기 탭의 이름·구성이 관점마다 다르다
   for (const role of polRoles) {
     pickRole(role); await wait(500);
@@ -396,12 +402,17 @@
   await goMode('brief'); pickRole('field'); await wait(300);
   check('시설·현장·정책·기획에는 주제 고르는 줄이 있고, 공공·경영에는 없음', !!$('.pol-pick'), '');
   pickRole('public-management');
-  const pm = await until(() => { const s = $('#pol-brief'); return s && /우리 재단 정원/.test(text(s)) ? s : null; }, 6000);
+  const pm = await until(() => { const s = $('#pol-brief'); return s && $('#pol-brief .pol-pm h3') ? s : null; }, 6000);
   check('공공·경영에는 주제 고르는 줄과 주제 비교 단추가 없음', !$('.pol-pick') && !$('[data-act="polCompareOpen"]'), '');
-  check('공공·경영 관점은 해석 문장·우리 재단 정원·비교 기관 중앙값 요약과 인원현황·재무관리목표 표를 보여 줌', pm && /이렇게 읽습니다/.test(text(pm)) && /\d+위/.test(text(pm)) && $$('#pol-brief table.pol-tbl').length === 2 && $$('#pol-brief table.pol-tbl tbody tr').length >= 5 && /비교 기관 정원\(중앙값\)/.test(text(pm)) && !BAD.test(text(pm)), text($('#main')).slice(0, 160));
+  check('공공·경영 첫 문장이 정원·비교 기관 수·순위를 말함', pm && /정원 \d+명, 여성·청소년 기관 \d+곳 중 (공동 )?\d+위/.test(text($('#pol-brief .pol-pm h3'))) && !BAD.test(pm.textContent), text($('#pol-brief .pol-pm h3')));
+  { const vis = $$('#pol-brief svg.pol-pm-plot').filter(x => x.getBoundingClientRect().width > 0), pl = vis[0]; check('기관별 정원 분포 그림이 한 장 보이고 우리 재단 점이 하나 있음', vis.length === 1 && pl.querySelectorAll('circle').length >= 3 && pl.querySelectorAll('circle.me').length === 1 && /중앙값/.test(pl.getAttribute('aria-label')), String(vis.length)); }
+  check('무기계약직 비중·비슷한 기관 막대에 우리 재단이 한 줄씩 표시됨', $$('#pol-brief .pol-pm-bars').length === 2 && $$('#pol-brief .pol-pm-bars').every(u => u.querySelectorAll('li.me').length === 1), '');
+  const pmFold = id => $(`#pol-brief summary[data-act="polPmFold"][data-v="${id}"]`);
+  click(pmFold('read')); await wait(200); check('접힌 이렇게 읽습니다를 펼치면 해석 문장이 보임', /이렇게 읽습니다/.test(text(pmFold('read'))) && $$('#pol-brief .pol-pm-fold[open] .pol-narr li').length >= 2, '');
+  click(pmFold('table')); await wait(200); check('접힌 표를 펼치면 인원현황·재무관리목표 표가 보임', $$('#pol-brief .pol-pm-fold[open] table.pol-tbl').length === 2 && $$('#pol-brief table.pol-tbl tbody tr').length >= 5, '');
   check('공공·경영 표의 첫 줄이 우리 재단이고 원문(클린아이·ALIO) 링크가 있음', pm && /우리 재단\s*부천시여성청소년재단/.test(text($('#pol-brief table.pol-tbl tbody tr'))) && !!$('#pol-brief a[href*="cleaneye.go.kr"]') && !!$('#pol-brief a[href*="alio.go.kr"]'), text($('#pol-brief table.pol-tbl tbody tr')));
   click($('#pol-brief [data-act="polPmScope"][data-v="top"]')); await wait(400);
-  check('정원 큰 50곳으로 바꾸면 정원 큰 순으로 정렬되어 보이고 화면은 그대로임', selMode() === 'brief' && (() => { const t0 = $$('#pol-brief table.pol-tbl')[0]; if (!t0) return false; const v = [...t0.querySelectorAll('tbody tr td:last-child')].map(x => Number(text(x).replace(/,/g, ''))); return v.length >= 3 && v.every((x, i) => i === 0 || v[i - 1] >= x); })(), text($('#pol-brief table.pol-tbl')));
+  check('정원 큰 50곳으로 바꾸면 정원 큰 순으로 정렬되어 보이고 화면은 그대로임', selMode() === 'brief' && (() => { const t0 = $$('#pol-brief .pol-pm-fold[open] table.pol-tbl')[0]; if (!t0) return false; const v = [...t0.querySelectorAll('tbody tr td:last-child')].map(x => Number(text(x).replace(/,/g, ''))); return v.length >= 3 && v.every((x, i) => i === 0 || v[i - 1] >= x); })(), text($('#pol-brief table.pol-tbl')));
   click($('#pol-brief [data-act="polPmScope"][data-v="peer"]')); await wait(200);
   await goMode('report'); check('공공·경영 보고서 초안 첫 절이 경영 비교(공시)이고 우리 재단 정원 문장이 들어 있음', /□ 경영 비교\(공시\)\s*\n\s*○ 정원은/.test(($('#polDraft') || {}).textContent || ''), (($('#polDraft') || {}).textContent || '').slice(0, 200));
   check('공공·경영 초안에는 부천시 인구·지원 서비스 문장이 들어가지 않음', !/부천시 .*인구는|지원 서비스가/.test(($('#polDraft') || {}).textContent || ''), (($('#polDraft') || {}).textContent || '').slice(0, 300));

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {policyCertParse, policyCertPrice, policyCertView, policyStatParse, policyStatIndexAdd, policyStatIndexList, policyStatTable, policyHighlights} from '../src/live/policy-model.mjs';
+import {policyCertParse, policyCertPrice, policyCertView, policyStatParse, policyStatIndexAdd, policyStatIndexList, policyStatTable} from '../src/live/policy-model.mjs';
 
 // 아래 자료는 모두 지어낸 것이다(실제 기관·프로그램 아님).
 const cxml = (items, total = items.length) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><response><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items>${items.join('')}</items><numOfRows>100</numOfRows><pageNo>1</pageNo><totalCount>${total}</totalCount></body></response>`;
@@ -65,8 +65,3 @@ test('통계 표: 기본은 전체, 고른 기준의 열·항목 행, 빈 값은
   assert.equal(policyStatTable([{c: '연령별', m: '만9-12세', s1: '', s2: '', q: 'a', v: '1', y: '2020'}], '').group, '연령별');
 });
 
-test('핵심 한눈에: 인증 프로그램 카드는 부천 건수가 있을 때만', () => {
-  const c = policyHighlights({t8: '20261210', cert: {n: 15, last: '20261125'}}).find(x => x.id === 'cert');
-  assert.deepEqual([c.tab, c.t, c.s], ['cert', '부천시 15개', '가장 최근 등록 2026-11-25']);
-  assert.equal(policyHighlights({t8: '20261210', cert: {n: 0, last: ''}}).some(x => x.id === 'cert'), false);
-});

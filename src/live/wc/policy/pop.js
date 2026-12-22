@@ -4,7 +4,6 @@
 // 계산은 R.policyPop*(policy-model.mjs). 그룹웨어 자료는 쓰지 않으며 받은 글자는 esc() 한다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const POL_POP_AGES = [['youth', '청소년(9~24세)'], ['young', '청년(19~34세)'], ['total', '전체'], ['rng', '직접 지정']];
   const polSigPopx = () => 'px1|' + polPrevYm();
   // 더 받기: 최근 24개 달과 해마다 마지막 달 가운데 없는 것을 4개 달씩 동시에 받아, 한 묶음마다 저장하고 다시 그린다. 이미 받은 달은 다시 받지 않는다.
   async function polPopxLoad(key, force) {

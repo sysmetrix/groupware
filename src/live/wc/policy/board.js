@@ -24,7 +24,7 @@
   function polBoardHtml(c) {
     const p = c.p, groups = R.policyBoard(polBoardInput(c)), open = p.bopen || (p.bopen = new Set(['notice']));
     const body = groups.map(g => `<tbody><tr class="pol-bg"><th colspan="5" scope="colgroup">${esc(g.label)}</th></tr>${g.rows.map(r => {
-      const has = r.n !== null && r.top && r.top.length, on = has && open.has(r.id), go = `<button type="button" class="btn sm ghost" data-act="polNarrGo" data-v="library|${esc(r.id)}">${r.id === 'stat' || r.id === 'survey' ? '열기' : '전체'}</button>`;
+      const has = r.n !== null && r.top && r.top.length, on = has && open.has(r.id), go = `<button type="button" class="btn sm ghost" data-act="${r.id === 'ordin' ? 'polOrdinCity' : 'polNarrGo'}" data-v="library|${esc(r.id)}">${r.id === 'stat' || r.id === 'survey' ? '열기' : '전체'}</button>`;
       const name = has ? `<button type="button" class="pol-bn" data-act="polBoardOpen" data-v="${esc(r.id)}" aria-expanded="${on}"><span class="pol-bc" aria-hidden="true">${on ? '▾' : '▸'}</span>${esc(r.label)}</button>` : `<span class="pol-bn pol-bn0">${esc(r.label)}</span>`;
       const main = `<tr class="pol-br ${esc(r.tone)} ${on ? 'on' : ''}"><th scope="row">${name}</th><td class="pol-bnum">${r.n === null ? `<span class="muted">${esc(r.state)}</span>` : `<b>${esc(polNum(r.n))}</b>`}</td><td class="pol-bd">${r.latest ? esc(R.policyDateText(r.latest)) : '–'}</td><td class="pol-bg2">${esc(r.gist || (r.n === null ? '' : '–'))}</td><td class="pol-bact">${go}</td></tr>`;
       return main + (on ? `<tr class="pol-bpre"><td colspan="5"><ul class="pol-list">${r.top.map(x => polPre(r.id, r.label, x)).join('')}</ul></td></tr>` : '');
