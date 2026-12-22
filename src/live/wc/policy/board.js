@@ -9,7 +9,7 @@
   const POL_KIND = {bill: '법률안', notice: '국회 입법예고', mnotice: '부처 입법예고', council: '부천시의회', grant: '공모사업', petition: '청원', report: '연구보고서', law: '법령', ordin: '자치법규', rule: '행정규칙', expc: '법령해석', gov: '정부 발표', benefit: '지원 서비스', facility: '청소년수련시설', cert: '인증프로그램'};
   // 현황판과 모아보기가 쓰는 입력: 주제 하나의 받아 둔 목록들(부천시 기준). 키가 없거나 못 받은 종류는 miss 에 이유를 적는다.
   function polBoardInput(c) {
-    const p = c.p, k = polCk(c.topic), noAsm = !c.keys.assembly && !c.demo, miss = {}, why = (id, needKey, key) => { miss[id] = needKey ? '연결 필요' : p.err[key] ? (/확장.*최신/.test(p.err[key]) ? '확장 확인 필요' : '조회 못 함') : '받는 중'; };
+    const p = c.p, k = polCk(c.topic), noAsm = !c.keys.assembly && !c.demo, miss = {}, why = (id, needKey, key) => { miss[id] = needKey ? '연결 필요' : p.err[key] ? (/확장.*최신/.test(p.err[key]) ? '확장 확인 필요' : '조회 못 함') : p.busy ? '받는 중' : '아직 받지 않음'; };
     const feed = (id, needAsm) => { const r = c.rows(id); if (!r) why(id, needAsm ? noAsm : c.noKey, id + ':' + k); return r; };
     const fc = c.youth ? p.cache.facility : null, ce = c.youth ? p.cache.cert : null, f = fc && fc.rows ? c.fview : null, cr = ce && ce.bucheon ? ce.bucheon : null; // v1.144: 청소년 자료는 청소년 주제에서만(이전에 받아 둔 저장본이 다른 주제의 '전체 최신'에 섞이지 않게)
     if (c.youth) { if (!f) why('facility', c.noKey, 'facility'); if (!cr) why('cert', c.noKey, 'cert'); }

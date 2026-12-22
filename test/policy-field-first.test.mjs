@@ -144,7 +144,8 @@ test('시설·현장 첫 화면: 문장·링크·담기·재단 표시·접힌 �
 test('시설·현장 첫 화면: 아무것도 못 받았거나 키가 없거나 다른 주제여도 깨진 값이나 0건이 없다', async () => {
   const {p, api, ctx} = await screen();
   const wait = api.polDashMode(ctx({keys: {assembly: 'x'}}));
-  assert.match(wait, /자료를 받는 중입니다/);
+  assert.match(wait, /아직 받은 자료가 없습니다[\s\S]*data-act="polRefresh">받기</); // 받고 있지 않을 때는 받는 중이라고 하지 않는다
+  p.busy = 1; assert.match(api.polDashMode(ctx({keys: {assembly: 'x'}})), /자료를 받는 중입니다/); p.busy = 0;
   assert.doesNotMatch(wait, /pol-ff-f|<b>0<\/b>/);
   const noKey = api.polDashMode(ctx({noKey: true}));
   assert.match(noKey, /입법예고를 보려면 열린국회 연결이 필요합니다[\s\S]*data-act="polConnOpen"/);
@@ -330,7 +331,7 @@ test('첫 화면: 재단 관련 의안이 새 자료 맨 앞에 표시와 함께
   assert.match(h, /data-k="부천시의회" data-s="부천시의회"/); assert.match(h, /data-k="부처 입법예고" data-s="국민참여입법센터"/);
   assert.match(h, /data-v="library\|council\|">부천시의회\(재단 관련 1건 포함\) <b>2<\/b>/); assert.match(h, /data-v="library\|grant\|">공모사업 <b>1<\/b>/);
   assert.doesNotMatch(h, /무관 공모/); assert.doesNotMatch(h, BROKEN);
-  assert.match(api.polDashMode(ctx({feeds: {council: []}})), />부천시의회\(재단 관련 없음\) <b>0<\/b>/);
+  assert.match(api.polDashMode(ctx({feeds: {council: []}})), />부천시의회 <b>0<\/b>/, '제목으로 못 찾은 것을 없다고 단정하지 않는다');
   assert.match(api.polDashMode(ctx()), />부천시의회<\/button><button[^>]*>공모사업<\/button>/, '못 받았으면 건수를 적지 않는다');
   p.err = {'mnotice:청소년': OLD_EXT, council: OLD_EXT, grantall: OLD_EXT};
   const old = api.polDashMode(ctx({keys: {assembly: 'x'}, feeds: {notice: [notice('a', '20261223')]}}));

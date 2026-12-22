@@ -161,7 +161,7 @@ test('연결 지도: 키 없이 확장으로 받는 자료의 상태와 옛 확�
 test('화면: 확장이 옛 판이면 부르지 않고 안내하며, 한 낱말이라도 실패하면 전체를 실패로 본다', async () => {
   const src = polSrc.slice(polSrc.indexOf('  async function polSrcLoad('), polSrc.indexOf('  async function polBenefitFeed('));
   const run = (flag, reply) => {
-    const asked = [], f = new Function('window', 'polExtAsk', 'R', src + 'return polSrcLoad;')({document: {documentElement: {getAttribute: () => flag}}}, async (k, a) => { asked.push(a); return reply(a); }, R);
+    const asked = [], f = new Function('polExtHas', 'polExtAsk', 'R', src + 'return polSrcLoad;')(() => flag === '1', async (k, a) => { asked.push(a); return reply(a); }, R);
     return {f, asked};
   };
   const old = run(null, () => ({})), r = await old.f([{src: 'council', th: 10}], R.policyCouncilParse);
