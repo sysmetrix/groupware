@@ -18,7 +18,7 @@ flowchart LR
   mwork_search_board_js["work/search-board<br/>144줄"]
   mtodo_board_js["todo/board<br/>165줄"]
   mschedule_calendar_js["schedule/calendar<br/>175줄"]
-  mschedule_calendar_month_js["schedule/calendar-month<br/>113줄"]
+  mschedule_calendar_month_js["schedule/calendar-month<br/>123줄"]
   mbudget_budget_js["budget/budget<br/>247줄"]
   mattendance_attendance_js["attendance/attendance<br/>222줄"]
   msettings_report_settings_js["settings/report-settings<br/>486줄"]
@@ -840,7 +840,7 @@ flowchart LR
 | work/search-board.js | 144 | 18 |
 | todo/board.js | 165 | 26 |
 | schedule/calendar.js | 175 | 26 |
-| schedule/calendar-month.js | 113 | 17 |
+| schedule/calendar-month.js | 123 | 17 |
 | budget/budget.js | 247 | 18 |
 | attendance/attendance.js | 222 | 12 |
 | settings/report-settings.js | 486 | 50 |
