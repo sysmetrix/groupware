@@ -104,9 +104,20 @@ export const outlookNewsUrlAo = query => 'https://api.allorigins.win/raw?url=' +
 const olKey = s => String(s || '').replace(/[^0-9A-Za-z가-힣]/g, '').slice(0, 24);
 const olUnxml = s => String(s || '').replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&#(\d+);/g, (x, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 // 제목 겹침 제거·최신순·최대 max건. list = [{title, source, at, link}] (이미 거른 것)
-function olFinish(list, max) {
-  const seen = new Set();
-  return list.sort((a, b) => b.at - a.at).filter(r => { const k = olKey(r.title); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, max);
+// v1.204 같은 보도자료를 여러 매체가 조금씩 고쳐 쓴 기사는 한 줄로 묶고 more에 묶인 다른 기사 수를 적는다(2026-12-22 실측: 정책 뉴스 10줄 가운데 5줄이 한 소식이었다).
+// 흔한 낱말을 뺀 제목의 두 글자 조각이 4개 이상, 짧은 쪽의 절반 이상 겹치면 같은 소식으로 본다. 맨 위(가장 새 기사)를 남긴다.
+const olGrams = s => { const o = new Set(); for (const w of String(s || '').replace(/청소년|청년|정책|여성|재단|센터|개최|참여|지원|부천시?/g, ' ').replace(/[^0-9A-Za-z가-힣]+/g, ' ').trim().split(' ')) for (let i = 0; i < w.length - 1; i++) o.add(w.slice(i, i + 2)); return o; };
+const olSame = (a, b) => { let n = 0; for (const x of a) if (b.has(x)) n++; return n >= 4 && n / Math.min(a.size, b.size) >= 0.5; };
+function olFinish(list, max, group = true) {
+  const seen = new Set(), out = [];
+  for (const r of list.sort((a, b) => b.at - a.at)) {
+    const k = olKey(r.title);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const g = olGrams(r.title), hit = group && out.find(o => o.grams.some(x => olSame(x, g)));
+    if (hit) { hit.grams.push(g); hit.row.more = (hit.row.more || 0) + 1; } else out.push({row: r, grams: [g]});
+  }
+  return out.slice(0, max).map(o => o.row);
 }
 // rss2json 응답 → [{title, source, at, link}] 최신순, 제목 겹침 제거. 이상하면 null.
 export function outlookNewsParse(j, now = Date.now(), max = 10) {
@@ -147,7 +158,7 @@ export function outlookNewsFromGov(rows, max = 10) {
     const at = /^\d{8}$/.test(d) ? Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), 0) : 0;
     out.push({title, source: String((r && r.sub) || '정책브리핑').slice(0, 20), at, link});
   }
-  return olFinish(out, max);
+  return olFinish(out, max, false); // 정부 발표는 기관마다 다른 공식 자료라 묶지 않는다
 }
 export function outlookAgo(at, now = Date.now()) {
   if (!at) return '';

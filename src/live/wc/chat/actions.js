@@ -2,7 +2,7 @@
 // core/events.js 의 default 가 data-act 이름으로 HOME_ACTS 를 부른다. 처리기는 (el, v, e) 를 받으며, 예전 case 의 break 는 return 이다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   HOME_ACTS.openCmd = (el, v, e) => { openCommandConsole(); };
-  HOME_ACTS.openChatHome = (el, v, e) => { const from = S.view && S.view !== 'home' ? S.view : ''; closeOverlay(); if (go('home')) { if (from && typeof chatNoteFromView === 'function') { chatNoteFromView(from); if (typeof chatRefresh === 'function') chatRefresh(); } setTimeout(chatFocusInput, 80); } };
+  HOME_ACTS.openChatHome = (el, v, e) => { const from = S.view && S.view !== 'home' ? S.view : ''; closeOverlay(); chatState().homeAsk = true; if (go('home')) { if (!$('#chInput')) chatRefresh(); if (from && typeof chatNoteFromView === 'function') { chatNoteFromView(from); if (typeof chatRefresh === 'function') chatRefresh(); } setTimeout(chatFocusInput, 80); } };
   HOME_ACTS.openHistory = (el, v, e) => { openActionHistory(); };
   HOME_ACTS.submitCmd = (el, v, e) => { const q = ($('#cmdPrompt') || {}).value; executeCommandWorkflow(q); };
   HOME_ACTS.runPreset = (el, v, e) => { const pr = COMMAND_PRESETS.find(x => x.id === el.dataset.id); if (pr) executeCommandWorkflow(pr.query); };

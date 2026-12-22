@@ -46,8 +46,8 @@ flowchart LR
   mattendance_request_js["attendance/request<br/>600줄"]
   mattendance_request_ui_js["attendance/request-ui<br/>386줄"]
   mschedule_gcal_js["schedule/gcal<br/>215줄"]
-  mhome_home_view_js["home/home-view<br/>603줄"]
-  mchat_ui_js["chat/ui<br/>364줄"]
+  mhome_home_view_js["home/home-view<br/>644줄"]
+  mchat_ui_js["chat/ui<br/>376줄"]
   mchat_engine_js["chat/engine<br/>509줄"]
   mchat_team_js["chat/team<br/>401줄"]
   mchat_tools_read_js["chat/tools-read<br/>475줄"]
@@ -87,7 +87,7 @@ flowchart LR
   mcore_date_picker_js["core/date-picker<br/>135줄"]
   mbudget_etax_js["budget/etax<br/>141줄"]
   mbudget_expense_audit_js["budget/expense-audit<br/>71줄"]
-  mhome_home_cards_js["home/home-cards<br/>54줄"]
+  mhome_home_cards_js["home/home-cards<br/>55줄"]
   mhome_home_rail_js["home/home-rail<br/>49줄"]
   mattendance_work_hours_js["attendance/work-hours<br/>167줄"]
   mwork_actions_js["work/actions<br/>117줄"]
@@ -99,20 +99,20 @@ flowchart LR
   mbudget_actions_js["budget/actions<br/>59줄"]
   msafety_actions_js["safety/actions<br/>34줄"]
   mattendance_actions_js["attendance/actions<br/>33줄"]
-  mpolicy_policy_js["policy/policy<br/>580줄"]
+  mpolicy_policy_js["policy/policy<br/>583줄"]
   mpolicy_demo_js["policy/demo<br/>63줄"]
   mpolicy_youth_js["policy/youth<br/>171줄"]
   mpolicy_kyci_js["policy/kyci<br/>72줄"]
-  mpolicy_facility_js["policy/facility<br/>46줄"]
+  mpolicy_facility_js["policy/facility<br/>45줄"]
   mpolicy_field_js["policy/field<br/>64줄"]
   mpolicy_public_management_js["policy/public-management<br/>100줄"]
-  mpolicy_modes_js["policy/modes<br/>267줄"]
+  mpolicy_modes_js["policy/modes<br/>245줄"]
   mpolicy_board_js["policy/board<br/>47줄"]
   mpolicy_dash_js["policy/dash<br/>129줄"]
   mpolicy_pop_js["policy/pop<br/>185줄"]
   mpolicy_sync_js["policy/sync<br/>115줄"]
   mpolicy_connect_js["policy/connect<br/>100줄"]
-  mpolicy_actions_js["policy/actions<br/>52줄"]
+  mpolicy_actions_js["policy/actions<br/>51줄"]
   mpolicy_policy_home_js["policy/policy-home<br/>95줄"]
   moutlook_outlook_js["outlook/outlook<br/>279줄"]
   mcore_storage_js -->|4| mtodo_hide_snooze_undo_js
@@ -357,10 +357,9 @@ flowchart LR
   mhome_home_view_js -->|4| mschedule_calendar_js
   mhome_home_view_js -->|2| mschedule_resource_js
   mhome_home_view_js -->|2| mhome_home_cards_js
-  mhome_home_view_js -->|2| mchat_ui_js
+  mhome_home_view_js -->|3| mchat_ui_js
   mhome_home_view_js -->|2| mpolicy_policy_home_js
   mhome_home_view_js -->|3| moutlook_outlook_js
-  mhome_home_view_js -->|2| mchat_engine_js
   mchat_ui_js -->|6| mcore_storage_js
   mchat_ui_js -->|3| mcore_shell_js
   mchat_ui_js -->|3| mhome_home_view_js
@@ -570,7 +569,7 @@ flowchart LR
   mbudget_expense_audit_js -->|2| mbudget_expense_js
   mhome_home_cards_js -->|2| mbudget_budget_home_js
   mhome_home_cards_js -->|2| mcore_shell_js
-  mhome_home_cards_js -->|5| mcore_storage_js
+  mhome_home_cards_js -->|6| mcore_storage_js
   mhome_home_cards_js -->|2| mhome_home_view_js
   mhome_home_rail_js -->|2| mcore_shell_js
   mattendance_work_hours_js -->|9| mcore_storage_js
@@ -647,7 +646,7 @@ flowchart LR
   mpolicy_kyci_js -->|2| mcore_storage_js
   mpolicy_kyci_js -->|5| mpolicy_policy_js
   mpolicy_kyci_js -->|2| mcore_shell_js
-  mpolicy_facility_js -->|3| mpolicy_kyci_js
+  mpolicy_facility_js -->|2| mpolicy_kyci_js
   mpolicy_facility_js -->|6| mpolicy_policy_js
   mpolicy_facility_js -->|3| mcore_shell_js
   mpolicy_facility_js -->|2| mcore_views_js
@@ -669,7 +668,7 @@ flowchart LR
   mpolicy_dash_js -->|2| mcore_shell_js
   mpolicy_dash_js -->|2| mcore_storage_js
   mpolicy_dash_js -->|8| mpolicy_policy_js
-  mpolicy_dash_js -->|8| mpolicy_modes_js
+  mpolicy_dash_js -->|4| mpolicy_modes_js
   mpolicy_dash_js -->|2| mpolicy_board_js
   mpolicy_pop_js -->|16| mpolicy_policy_js
   mpolicy_pop_js -->|4| mcore_storage_js
@@ -775,14 +774,18 @@ flowchart LR
   a_homeRailDay(["homeRailDay"])
   a_homeRailDay --> f_homeRailGo["homeRailGo()"]
   a_homeRailDay --> f_homeRailOff["homeRailOff()"]
+  a_homeRailTo(["homeRailTo"])
+  a_homeRailTo --> f_homeRailGo["homeRailGo()"]
   a_homeRailRes(["homeRailRes"])
   a_homeRailRes --> f_resPreset["resPreset()"]
   a_homeRailRes --> f_calendarResetOffset["calendarResetOffset()"]
   a_homeRailRes --> f_go["go()"]
+  a_homeRisks(["homeRisks"])
+  a_homeRisks --> f_homePartialRefresh["homePartialRefresh()"]
   a_homeTile(["homeTile"])
-  a_homeTile --> f_$["$()"]
-  a_homeTile --> f_chatSend["chatSend()"]
   a_homeTile --> f_go["go()"]
+  a_homeTile --> f_calendarResetOffset["calendarResetOffset()"]
+  a_homeTile --> f_calendarSetDay["calendarSetDay()"]
   a_calReserve(["calReserve"])
   a_calReserve --> f_resSetDate["resSetDate()"]
   a_calReserve --> f_go["go()"]
@@ -790,18 +793,13 @@ flowchart LR
   a_homeNext --> f_selectAction["selectAction()"]
   a_homeOpenToday(["homeOpenToday"])
   a_homeOpenToday --> f_go["go()"]
+  a_chatHomeClose(["chatHomeClose"])
+  a_chatHomeClose --> f_chatState["chatState()"]
+  a_chatHomeClose --> f_renderMain["renderMain()"]
   a_chatChip(["chatChip"])
   a_chatChip --> f_chatSend["chatSend()"]
   a_chatSend(["chatSend"])
   a_chatSend --> f_chatSubmitFromInput["chatSubmitFromInput()"]
-  a_chatStop(["chatStop"])
-  a_chatStop --> f_chatStop["chatStop()"]
-  a_chatClear(["chatClear"])
-  a_chatClear --> f_chatClear["chatClear()"]
-  a_chatClear --> f_chatState["chatState()"]
-  a_chatClear --> f_$["$()"]
-  a_chatConfirm(["chatConfirm"])
-  a_chatConfirm --> f_chatConfirm["chatConfirm()"]
 ```
 
 ## 규모
@@ -848,8 +846,8 @@ flowchart LR
 | attendance/request.js | 600 | 16 |
 | attendance/request-ui.js | 386 | 27 |
 | schedule/gcal.js | 215 | 35 |
-| home/home-view.js | 603 | 42 |
-| chat/ui.js | 364 | 27 |
+| home/home-view.js | 644 | 46 |
+| chat/ui.js | 376 | 28 |
 | chat/engine.js | 509 | 29 |
 | chat/team.js | 401 | 24 |
 | chat/tools-read.js | 475 | 11 |
@@ -889,7 +887,7 @@ flowchart LR
 | core/date-picker.js | 135 | 13 |
 | budget/etax.js | 141 | 8 |
 | budget/expense-audit.js | 71 | 14 |
-| home/home-cards.js | 54 | 4 |
+| home/home-cards.js | 55 | 4 |
 | home/home-rail.js | 49 | 2 |
 | attendance/work-hours.js | 167 | 20 |
 | work/actions.js | 117 | 0 |
@@ -901,19 +899,19 @@ flowchart LR
 | budget/actions.js | 59 | 0 |
 | safety/actions.js | 34 | 0 |
 | attendance/actions.js | 33 | 0 |
-| policy/policy.js | 580 | 94 |
+| policy/policy.js | 583 | 94 |
 | policy/demo.js | 63 | 2 |
 | policy/youth.js | 171 | 17 |
 | policy/kyci.js | 72 | 10 |
-| policy/facility.js | 46 | 10 |
+| policy/facility.js | 45 | 9 |
 | policy/field.js | 64 | 7 |
 | policy/public-management.js | 100 | 12 |
-| policy/modes.js | 267 | 37 |
+| policy/modes.js | 245 | 36 |
 | policy/board.js | 47 | 7 |
-| policy/dash.js | 129 | 22 |
+| policy/dash.js | 129 | 23 |
 | policy/pop.js | 185 | 25 |
 | policy/sync.js | 115 | 13 |
 | policy/connect.js | 100 | 12 |
-| policy/actions.js | 52 | 3 |
+| policy/actions.js | 51 | 3 |
 | policy/policy-home.js | 95 | 7 |
 | outlook/outlook.js | 279 | 35 |

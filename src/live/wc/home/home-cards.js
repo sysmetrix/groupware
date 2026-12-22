@@ -18,9 +18,10 @@
       if (x.state === 'error') return `<li><button type="button" class="hmx-bi hmx-s-error" data-act="homeBudOpen" data-p="${esc(x.project)}" data-f="${esc(x.filter)}" aria-label="${esc(x.name + ', ' + x.label)}"><span class="hmx-bn">${esc(x.name)}</span><span class="hmx-bv">${esc(x.label)}</span><span class="hmx-bs">${esc(x.tip)}</span></button></li>`;
       const showLeft = homeBudView === 'left';
       const val = showLeft ? money(x.left) : pct(x.rate);
+      const won = n => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원', ex = x.left !== 0 && money(x.executed) === money(x.budget) ? won(x.executed) : money(x.executed); // 반올림하면 예산과 같아 보이는데 남은 돈이 있으면 원 단위로
       const w = showLeft ? Math.max(0, 100 - x.rate) : Math.min(100, x.rate);
-      const sub = showLeft ? `예산 ${money(x.budget)} · 집행 ${money(x.executed)} (${pct(x.rate)})` : `집행 ${money(x.executed)} / 예산 ${money(x.budget)} · 남은 ${money(x.left)}`;
-      const aria = `${x.name}, 집행률 ${pct(x.rate)}, 예산 ${money(x.budget)} 중 ${money(x.executed)} 집행, 남은 예산 ${money(x.left)}${x.tip ? ', ' + x.tip : ''}, ${x.label}. 누르면 사업 상세`;
+      const sub = showLeft ? `예산 ${money(x.budget)} · 집행 ${ex} (${pct(x.rate)})` : `집행 ${ex} / 예산 ${money(x.budget)} · 남은 ${money(x.left)}`;
+      const aria = `${x.name}, 집행률 ${pct(x.rate)}, 예산 ${money(x.budget)} 중 ${ex} 집행, 남은 예산 ${money(x.left)}${x.tip ? ', ' + x.tip : ''}, ${x.label}. 누르면 사업 상세`;
       return `<li><button type="button" class="hmx-bi hmx-s-${x.state}" data-act="homeBudOpen" data-p="${esc(x.project)}" data-f="${esc(x.filter)}" title="${esc(x.tip)}" aria-label="${esc(aria)}"><span class="hmx-bn">${esc(x.name)}</span><span class="hmx-bv">${esc(val)}</span><span class="hmx-bar" aria-hidden="true"><i style="--w:${w}%"></i></span><span class="hmx-bs">${esc(sub)}${x.state === 'ok' ? '' : `<em class="hmx-tag">${esc(x.label)}</em>`}</span></button></li>`;
     };
     const ea = typeof exaHomeCount === 'function' ? exaHomeCount() : null;
@@ -48,6 +49,6 @@
     const legend = ring.segs.map(s => `<li><button type="button" class="hmx-lg" data-k="${s.key}" data-act="homeTile" data-v="leave" aria-label="${esc(s.label + ' ' + fmtDays(s.days))}"><i style="background:${LV_COLOR[s.key]}" aria-hidden="true"></i><span>${esc(s.label)}</span><b>${esc(fmtDays(s.days))}</b></button></li>`).join('');
     const mo = typeof R.homeLeaveMonths === 'function' ? R.homeLeaveMonths(lv.history, lv.year, today(), (typeof R.kstNow === 'function' ? (k => String(k.hh).padStart(2, '0') + String(k.mm).padStart(2, '0'))(R.kstNow(new Date())) : '')) : {months: [], any: false, next: null, max: 1};
     const nx = mo.next ? (() => { const s = mo.next.start, dt = new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8))); return `다음 휴가 <b>${+s.slice(4, 6)}/${+s.slice(6, 8)}(${WD[dt.getUTCDay()]})</b> ${esc(mo.next.kind)} ${esc(fmtDays(mo.next.days))}`; })() : '';
-    const notes = [nx, ring.pending > 0 ? `결재 중 <b>${esc(fmtDays(ring.pending))}</b>는 승인되면 남은 연차에서 빠집니다` : '', ring.typed ? '' : '유형별 잔여는 확인하지 못해 합계만 보여 드립니다'].filter(Boolean);
+    const notes = [nx, ring.pending > 0 ? `결재 중 <b>${esc(fmtDays(ring.pending))}</b> · 승인되면 남은 연차에서 빠집니다` : '', ring.typed ? '' : '유형별 잔여는 확인하지 못해 합계만 보여 드립니다'].filter(Boolean);
     return `<section class="hm-card hmx-card hmx-leave" aria-label="잔여 연차 현황">${head}<div class="hmx-lv"><div class="hmx-ring" role="img" aria-label="${esc(`남은 연차 ${fmtDays(ring.remaining)}, 올해 부여 ${fmtDays(ring.granted)} 중 ${ring.usedRate}% 사용`)}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="48" fill="none" stroke="var(--soft)" stroke-width="12"/>${arcs}</svg><div class="hmx-ring-c"><b>${esc(fmtDays(ring.remaining))}</b><span>남은 연차</span></div></div><ul class="hmx-lgl">${legend}<li class="hmx-lg-t"><span>올해 부여</span><b>${esc(fmtDays(ring.granted))}</b></li></ul></div>${notes.length ? `<div class="hmx-notes">${notes.map(n => `<span>${n}</span>`).join('')}</div>` : ''}</section>`;
   }
