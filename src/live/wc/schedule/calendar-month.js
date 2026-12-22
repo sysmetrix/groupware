@@ -81,12 +81,22 @@
     const owner = calGoogleOwner(), same = () => calGoogleUsable() && calGoogleOwner() === owner && CAL_G.owner === owner, want = String(gsyncCfg().email || '').trim().toLowerCase(), dates = [];
     for (let d = 1, n = +calMonthEnd(mk).slice(6); d <= n; d++) dates.push(mk + String(d).padStart(2, '0'));
     CAL_G.err = ''; CAL_G.busy = {done: 0, total: dates.length}; renderMain();
-    const r = await gsyncRead(dates, false, m => { if (!same()) return; CAL_G.busy = {done: m.done, total: m.total || dates.length}; if (S.view === 'calendar' && m.done % 5 === 0) renderMain(); }, want).catch(() => ({ok: false, error: 'failed'}));
+    const step = m => { if (!same()) return; CAL_G.busy = {done: m.done, total: m.total || dates.length}; if (S.view === 'calendar' && m.done % 5 === 0) renderMain(); };
+    const ask = (list, careful, on) => gsyncRead(list, careful, on, want).catch(() => ({ok: false, error: 'failed'}));
+    const r = await ask(dates, false, step);
     if (!same()) return;
+    // 늦게 떠서 못 읽은 날만 천천히 한 번 더 읽는다(다시 실패하면 '읽지 못한 날'로 남는다)
+    const miss = r.ok ? dates.filter(d => !Array.isArray((r.days || {})[d])) : [];
+    if (miss.length && miss.length <= 8) {
+      const again = await ask(miss, true, () => {});
+      if (!same()) return;
+      if (again.ok && (!again.account || again.account === r.account)) for (const d of miss) if (Array.isArray((again.days || {})[d])) r.days[d] = again.days[d];
+    }
     CAL_G.busy = null;
     const found = String(r.account || '').trim().toLowerCase();
     if (!r.ok) CAL_G.err = r.error === 'account' ? gsyncAcctMsg(r.account, want) : GSYNC_ERR[r.error] || GSYNC_ERR.failed;
-    else if (!found || r.accountVerified !== true) CAL_G.err = GSYNC_ERR['account-unknown'];
+    // 하루라도 다른 계정이 보이면 확장이 오류로 알린다. 계정 표시가 늦게 떠서 못 본 날이 섞였다고 이미 확인한 계정의 일정까지 버리지는 않는다(보기만 하는 화면).
+    else if (!found) CAL_G.err = GSYNC_ERR['account-unknown'];
     else if (found !== want) CAL_G.err = gsyncAcctMsg(found, want);
     else CAL_G.m[mk] = R.gsyncNormalizeExisting({at: Date.now(), days: r.days || {}});
     if (S.view === 'calendar') renderMain();
