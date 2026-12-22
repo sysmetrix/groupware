@@ -61,5 +61,23 @@
   }
   function close() { viewHistory.length = 0; if (backArmed) { backArmed = false; try { history.back(); } catch {} } S.open = false; host.style.display = 'none'; fab.hidden = false; fab.focus({preventScroll: true});
     if (!S.settings.fabTipShown || (S.settings.fabTipCount || 0) < 3) { S.settings.fabTipCount = (S.settings.fabTipCount || 0) + 1; S.settings.fabTipShown = true; saveLocal(); tipBubble.style.display = 'block'; clearTimeout(tipTimer); tipTimer = setTimeout(() => { tipBubble.style.display = 'none'; }, 6000); } document.title = prevTitle; hideBrandFavicon(); closeOverlay(); if (S.updReady) setTimeout(() => { if (!S.open) autoUpdateApply(); }, 400); }
-  function destroy() { hideBrandFavicon(); if (typeof motionStop === 'function') motionStop(); clearInterval(timer); clearInterval(pendingTimer); clearInterval(fabKeepTimer); clearInterval(fabLiftTimer); window.removeEventListener('resize', onFabResize); updateStop(); clearInterval(chatDayTimer); clearInterval(autoTimer); clearTimeout(autoStartTimer); document.removeEventListener('keydown', onDocKey, true); window.removeEventListener('resize', onResize); window.removeEventListener('popstate', onPop); window.removeEventListener('storage', onStorage); host.remove(); fab.remove(); tipBubble.remove(); }
+  // 그룹웨어 홈은 ToDo 내용을 그대로 그린다. 편집 화면과 원본은 건드리지 않고 카드의 텍스트만 정리한다.
+  function cleanDdayMemos() {
+    for (const el of document.querySelectorAll('.dDayList .ddayBox.type-kiss dl > dd:last-child')) {
+      if (el.childElementCount || !el.textContent.includes('⟦gwb:')) continue;
+      const {memo, hasBlock, broken} = R.tdMetaParse(el.textContent);
+      if (hasBlock && !broken) el.textContent = memo;
+    }
+  }
+  // 늦게 도착한 목록과 React의 텍스트 교체도 표시 전에 처리한다.
+  const ddayObserver = typeof MutationObserver === 'function' && typeof R.tdMetaParse === 'function' && new MutationObserver(records => {
+    if (records.some(r => r.type === 'characterData' ? r.target.data.includes('⟦gwb:') :
+      Array.from(r.addedNodes).some(n => n.textContent?.includes('⟦gwb:')))) cleanDdayMemos();
+  });
+  if (ddayObserver) {
+    cleanDdayMemos();
+    ddayObserver.observe(document.body, {subtree: true, childList: true, characterData: true});
+  }
+
+  function destroy() { if (ddayObserver) ddayObserver.disconnect(); hideBrandFavicon(); if (typeof motionStop === 'function') motionStop(); clearInterval(timer); clearInterval(pendingTimer); clearInterval(fabKeepTimer); clearInterval(fabLiftTimer); window.removeEventListener('resize', onFabResize); updateStop(); clearInterval(chatDayTimer); clearInterval(autoTimer); clearTimeout(autoStartTimer); document.removeEventListener('keydown', onDocKey, true); window.removeEventListener('resize', onResize); window.removeEventListener('popstate', onPop); window.removeEventListener('storage', onStorage); host.remove(); fab.remove(); tipBubble.remove(); }
 

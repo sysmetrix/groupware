@@ -28,7 +28,7 @@ flowchart LR
   mcore_overlays_js["core/overlays<br/>473줄"]
   mcore_events_js["core/events<br/>185줄"]
   mwork_receipt_js["work/receipt<br/>133줄"]
-  mcore_lifecycle_js["core/lifecycle<br/>66줄"]
+  mcore_lifecycle_js["core/lifecycle<br/>84줄"]
   mchat_command_console_js["chat/command-console<br/>435줄"]
   mdrafting_draft_engine_js["drafting/draft-engine<br/>582줄"]
   mdrafting_temp_save_js["drafting/temp-save<br/>27줄"]
@@ -829,7 +829,7 @@ flowchart LR
 | core/overlays.js | 473 | 34 |
 | core/events.js | 185 | 8 |
 | work/receipt.js | 133 | 4 |
-| core/lifecycle.js | 66 | 13 |
+| core/lifecycle.js | 84 | 15 |
 | chat/command-console.js | 435 | 21 |
 | drafting/draft-engine.js | 582 | 44 |
 | drafting/temp-save.js | 27 | 2 |
