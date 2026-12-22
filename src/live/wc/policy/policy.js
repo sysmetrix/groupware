@@ -42,16 +42,16 @@
   const polCk = t => (t && t.custom ? '직접:' : '') + (t ? t.label : '');
   // v1.115 마지막으로 본 주제·탭 기억(바뀌었을 때만 쓴다). 주제·탭을 바꾸는 곳(정책 동향 화면, 홈 카드)이 부른다.
   function polViewSave() { const p = S.policy; if (!p) return; const v = {topic: p.topic, role: p.role, tab: p.tab, mode: p.mode, popu: p.popu, pa: p.popAge, sx: p.popSex, pr: p.popReg, pg: p.popRange, pc: p.popCmp, ls: p.localSub}, s = JSON.stringify(v); if (s !== polViewSave.last) { polViewSave.last = s; store.set('policyView', v); } }
-  // 왼쪽 메뉴 숫자: 지금 고른 주제에서 의견 제출이 7일 안에 끝나는 입법예고. 화면에 보이는 건수와 같다(예전에는 한 번이라도 열어 본 주제의 옛 목록까지 더해 화면과 맞지 않았다).
+  // 왼쪽 메뉴 숫자: 지금 고른 주제에서 의견 제출이 7일 안에 끝나는 국회·부처 입법예고. 첫 화면이 세는 건수(R.policyFieldFeed 의 due)와 같다(예전에는 한 번이라도 열어 본 주제의 옛 목록까지 더해 화면과 맞지 않았다).
   // 받아 둔 목록만 쓰고, 아직 받은 것이 없으면 숫자를 보이지 않는다.
   function policyNavCount() {
     const p = S.policy;
     if (!p) return null;
-    const t8 = polYmd8(), seen = new Map(), topic = polTopicBase(), c = p.cache['notice:' + polCk(topic)];
-    if (c && Array.isArray(c.rows)) for (const r of c.rows) if (r.due && R.policyDday(r.due, t8) >= 0 && R.policyDday(r.due, t8) <= 7) seen.set(r.id, R.policyDday(r.due, t8));
+    const t8 = polYmd8(), seen = new Map(), topic = polTopicBase(), got = [['notice', '국회'], ['mnotice', '부처']].filter(([k]) => { const c = p.cache[k + ':' + polCk(topic)]; return c && Array.isArray(c.rows); });
+    for (const [k] of got) for (const r of p.cache[k + ':' + polCk(topic)].rows) { const d = r.due ? R.policyDday(r.due, t8) : -1; if (d >= 0 && d <= 7) seen.set(k + r.id, d); }
     if (!seen.size) return null;
     const soon = Math.min(...seen.values());
-    return {n: seen.size, cls: 'ref', tip: `'${topic.label}' 주제에서 의견 제출이 7일 안에 끝나는 국회 입법예고 ${seen.size}건 (가장 빠른 것 ${R.policyDdayText(soon)})`};
+    return {n: seen.size, cls: 'ref', tip: `'${topic.label}' 주제에서 의견 제출이 7일 안에 끝나는 ${got.map(x => x[1]).join('·')} 입법예고 ${seen.size}건 (가장 빠른 것 ${R.policyDdayText(soon)})`};
   }
   const polKeys = () => { const k = store.get('policyKeys', {}) || {}; return {dataGo: R.policyKeyClean(k.dataGo), assembly: R.policyKeyClean(k.assembly), youth: R.policyKeyClean(k.youth)}; };
   // polTopicBase: 사람이 고른 주제(홈 카드와 저장은 이것). polTopicNow: 정책 동향 화면이 지금 보는 주제 — 공공·경영 관점에서는 '출자·출연 기관 운영' 하나로 정해진다(고른 주제는 건드리지 않는다).

@@ -52,7 +52,7 @@ test('새 자료: 법령·조례·행정규칙·해석과 지난 방문일 당�
   const o = {t8: T, prevVisit: '20261221', rules: [{name: '청소년 예시 고시', date: '20261222', url: 'https://www.law.go.kr/a', sub: '예시부고시'}], ordins: [{name: '부천시 예시 조례', date: '20261221', type: '조례', change: '일부개정', org: '경기도 부천시'}], laws: [{name: '예시법', date: '20261103'}], expcs: [], notices: [{id: 'N1', name: '보던 예고', due: '20261223'}, {id: 'N2', name: '새 예고', due: '20261230'}, {id: 'N3', name: '지난 예고', due: '20261220'}]};
   assert.deepEqual(policyNewItems(o).map(x => [x.kind, x.name]), [['행정규칙', '청소년 예시 고시'], ['자치법규', '부천시 예시 조례']]); // 견줄 목록이 없으면 새 입법예고라고 말하지 않는다
   const n = policyNewItems({...o, noticePrev: ['N1']});
-  assert.deepEqual([n[0].kind, n[0].name, n[0].when], ['입법예고', '새 예고', 'D-8']); assert.equal(n.length, 3);
+  assert.deepEqual([n[0].kind, n[0].name, n[0].when], ['국회 입법예고', '새 예고', 'D-8']); assert.equal(n.length, 3);
   assert.equal(n[2].sub, '조례 · 일부개정 · 경기도 부천시'); assert.match(n[2].url, /^https:\/\/www\.law\.go\.kr\//);
 });
 

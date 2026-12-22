@@ -707,19 +707,26 @@ export function policyWeekly(rows, today8, weeks = 5) {
   return out;
 }
 // 지난 방문 뒤에 나온 자료 최신순 최대 limit건. 지난 방문일 당일 자료도 넣는다(그날 화면을 본 뒤에 올라온 것을 놓치지 않으려고).
-// 입법예고의 날짜는 마감일이라 날짜로 가를 수 없다. 지난 방문 때 받아 둔 목록(noticePrev: id 배열)에 없던 것만 새 것으로 보고 맨 앞에 둔다. noticePrev 가 없으면 말하지 않는다.
+// 국회 입법예고에는 시작일이 없어 지난 방문 때 받아 둔 목록(noticePrev: id 배열)에 없던 것만 새 것으로 본다(목록이 없으면 말하지 않는다). 부처 입법예고는 예고 시작일, 의회 의안은 발의일,
+// 공모사업은 주제 낱말이 든 것만 접수 시작일로 본다(시작 전인 것은 시작하는 날부터). 재단 관련 의안(tag)이 맨 앞, 그다음 새 입법예고(마감순), 나머지는 최신순. 새 입법예고와 같은 의안의 법률안은 뺀다.
 export function policyNewItems(o, limit = 8) {
-  const pv = polDate8(o && o.prevVisit);
+  const pv = polDate8(o && o.prevVisit), t8 = polDate8(o && o.t8);
   if (!pv) return [];
-  const had = Array.isArray(o.noticePrev) ? new Set(o.noticePrev.map(String)) : null, t8 = polDate8(o.t8);
-  const fresh = had && t8 ? policyFeedSort('notice', o.notices, t8).filter(r => r.name && !had.has(String(r.id))).map(r => ({kind: '입법예고', name: String(r.name), date: r.due, when: policyDdayText(policyDday(r.due, t8)), url: r.url || '', sub: String(r.sub || '')})) : [];
-  const law = r => [r.type, r.change, r.org].filter(Boolean).join(' · ');
-  const src = [['법률안', o.bills, r => policyBillUrl(r.id)], ['청원', o.petitions, r => r.url], ['연구보고서', o.reports, r => r.url], ['정부 발표', o.gov, r => r.url],
-    ['법령', o.laws, r => policyLawUrl('law', r.name), law], ['자치법규', o.ordins, r => policyLawUrl('ordin', r.name), law], ['행정규칙', o.rules, r => r.url], ['법령해석', o.expcs, r => r.url]];
-  const out = [];
-  for (const [kind, rows, url, sub] of src) for (const r of rows || []) if (r && r.name && r.date && r.date >= pv) out.push({kind, name: String(r.name), date: r.date, when: '', url: url(r) || '', sub: String((sub ? sub(r) : r.sub || r.committee) || '')});
-  return [...fresh, ...out.sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name))].slice(0, limit);
+  const had = Array.isArray(o.noticePrev) ? new Set(o.noticePrev.map(String)) : null, live = (kind, rows, ok) => (t8 ? policyFeedSort(kind, rows, t8).filter(r => r.name && ok(r)) : []);
+  const nt = live('notice', o.notices, r => had && !had.has(String(r.id))), ids = new Set(nt.map(r => String(r.id))), dday = r => policyDdayText(policyDday(r.due, t8));
+  const fresh = [['notice', nt], ['mnotice', live('mnotice', o.mnotices, r => r.from >= pv)]].flatMap(([k, rows]) => rows.map(r => ({kind: POLICY_FEEDS[k].label, name: String(r.name), date: r.due, when: dday(r), url: r.url || '', sub: String(r.sub || '')}))).sort((a, b) => a.date.localeCompare(b.date));
+  const law = r => [r.type, r.change, r.org].filter(Boolean).join(' · '), G = '공모사업';
+  const src = [['법률안', (o.bills || []).filter(r => r && !ids.has(String(r.id))), r => policyBillUrl(r.id)], ['청원', o.petitions, r => r.url], ['연구보고서', o.reports, r => r.url], ['정부 발표', o.gov, r => r.url],
+    ['법령', o.laws, r => policyLawUrl('law', r.name), law], ['자치법규', o.ordins, r => policyLawUrl('ordin', r.name), law], ['행정규칙', o.rules, r => r.url], ['법령해석', o.expcs, r => r.url], ['부천시의회', o.council, r => r.url], [G, (o.grants || []).filter(r => r.tag && r.from <= t8), r => r.url]];
+  const out = [], seen = new Set();
+  for (const [kind, rows, url, sub] of src) for (const r of rows || []) {
+    const at = r && (kind === G ? r.from : r.date);
+    if (at && r.name && at >= pv) out.push([at, {kind, name: String(r.name), date: r.date || at, when: kind === G ? dday(r) : '', url: url(r) || '', sub: String((sub ? sub(r) : r.sub || r.committee) || ''), tag: r.tag === '재단' ? r.tag : ''}]);
+  }
+  const rest = out.sort((a, b) => b[0].localeCompare(a[0]) || a[1].name.localeCompare(b[1].name)).map(x => x[1]);
+  return [...rest.filter(n => n.tag), ...fresh, ...rest.filter(n => !n.tag)].filter(n => !seen.has(polNewKey(n)) && seen.add(polNewKey(n))).slice(0, limit);
 }
+const polNewKey = n => [n.kind, n.name, n.date, n.url || ''].join('|');
 // 정부 발표의 늘어남(1)·줄어듦(-1): 건수가 적으면 한두 건 차이도 커 보이므로, 4주 합이 10건 이상이고 1.5배 이상 벌어질 때만 말한다.
 export const policyGovShift = (recent, before) => (recent + before < 10 ? 0 : recent >= before * 1.5 ? 1 : before >= recent * 1.5 ? -1 : 0);
 // 해석 문장: 숫자를 문장으로 풀고, 어떤 기준으로 그렇게 판단했는지와 눌러서 볼 곳(go: {mode, tab})을 함께 준다. 받지 못한 자료는 문장을 만들지 않는다.
@@ -1254,48 +1261,48 @@ export function policyKpis(o) {
   return out;
 }
 // ---- 시설·현장 첫 화면('오늘 챙길 것') ----
-const POL_NEW_SRC = [['notices', '입법예고'], ['bills', '법률안'], ['petitions', '청원'], ['reports', '연구보고서'], ['gov', '정부 발표'], ['laws', '법령'], ['ordins', '자치법규'], ['rules', '행정규칙'], ['expcs', '법령해석']];
-// 챙길 것 목록: 7일 안에 마감되는 입법예고(가까운 순) + 지난 방문 이후 새 자료. 입력은 policyNewItems 와 같다. 같은 자료는 한 번만 넣는다(같은 의안의 입법예고와 법률안은 입법예고 하나로).
-// due·news 는 건수이고 null 은 '모름'(입법예고를 못 받음 / 비교할 지난 방문이 없거나 받은 자료가 하나도 없음). 줄이 limit 를 넘어도 새 자료 두 줄은 자리를 남긴다.
+const POL_NEW_SRC = [['notices', '국회 입법예고'], ['mnotices', '부처 입법예고'], ['bills', '법률안'], ['petitions', '청원'], ['reports', '연구보고서'], ['gov', '정부 발표'], ['laws', '법령'], ['ordins', '자치법규'], ['rules', '행정규칙'], ['expcs', '법령해석'], ['council', '부천시의회'], ['grants', '공모사업']];
+// 챙길 것 목록: 7일 안에 마감되는 국회·부처 입법예고(가까운 순) + 지난 방문 이후 새 자료(policyNewItems). 마감 줄에 있는 것과 그 의안의 법률안은 새 자료에서 뺀다.
+// due·news 는 건수이고 null 은 '모름'(국회·부처를 모두 못 받음 / 비교할 지난 방문이 없거나 받은 자료가 하나도 없음). kinds 는 받은 입법예고 종류, more 는 목록에 다 싣지 못한 종류 [탭, 이름, 전체 건수].
+// 줄이 limit 를 넘어도 새 자료 두 줄은 자리를 남긴다.
 export function policyFieldFeed(o, limit = 6) {
-  const x = o || {}, t8 = polDate8(x.t8), pv = polDate8(x.prevVisit), miss = POL_NEW_SRC.filter(([k]) => !Array.isArray(x[k])).map(s => s[1]);
-  const live = t8 && Array.isArray(x.notices) ? policyFeedSort('notice', x.notices.filter(r => r && r.name), t8) : null, ids = new Set(), key = (name, date, url) => [name, date, url || ''].join('|');
-  const soon = (live || []).filter(r => policyDday(r.due, t8) <= 7 && !ids.has(String(r.id)) && ids.add(String(r.id))), dueKeys = new Set(soon.map(r => key(r.name, r.due, r.url)));
-  const raw = pv && miss.length < POL_NEW_SRC.length ? policyNewItems(x, 999) : null;
-  let news = raw && raw.filter(n => n.kind !== '입법예고' || !dueKeys.has(key(n.name, n.date, n.url)));
-  if (news) {
-    const fresh = new Set(news.filter(n => n.kind === '입법예고').map(n => key(n.name, n.date, n.url))), seen = new Set();
-    const bills = new Set([...soon, ...(live || []).filter(r => fresh.has(key(r.name, r.due, r.url)))].map(r => policyBillUrl(r.id)));
-    news = news.filter(n => { const k = n.kind + '|' + key(n.name, n.date, n.url); return (n.kind === '입법예고' || !bills.has(n.url)) && !seen.has(k) && seen.add(k); });
-  }
-  const nw = news || [], nDue = Math.min(soon.length, limit - Math.min(nw.length, 2)), near = soon.length ? policyDday(soon[0].due, t8) : null;
+  const x = o || {}, t8 = polDate8(x.t8), pv = polDate8(x.prevVisit), miss = POL_NEW_SRC.filter(([k]) => !Array.isArray(x[k])).map(s => s[1]), ids = new Set();
+  const feeds = ['notice', 'mnotice'].filter(k => t8 && Array.isArray(x[k + 's'])).map(k => { const kind = POLICY_FEEDS[k].label; return {k, kind, rows: policyFeedSort(k, x[k + 's'].filter(r => r && r.name), t8).map(r => ({...r, kind, date: r.due}))}; });
+  const soon = feeds.flatMap(f => f.rows).filter(r => policyDday(r.due, t8) <= 7 && !ids.has(r.kind + r.id) && ids.add(r.kind + r.id)).sort((a, b) => a.due.localeCompare(b.due)), gone = new Set(soon.flatMap(r => [polNewKey(r), policyBillUrl(r.id)]));
+  const raw = pv && miss.length < POL_NEW_SRC.length ? policyNewItems(x, 999) : null, nw = (raw || []).filter(n => !gone.has(polNewKey(n)) && !(n.kind === '법률안' && gone.has(n.url)));
+  const nDue = Math.min(soon.length, limit - Math.min(nw.length, 2)), near = soon.length ? policyDday(soon[0].due, t8) : null;
   const items = [
-    ...soon.slice(0, nDue).map(r => { const d = policyDday(r.due, t8); return {kind: '입법예고', name: String(r.name), date: r.due, when: policyDdayText(d), url: r.url || '', sub: String(r.sub || ''), hot: d <= 3}; }),
-    ...nw.slice(0, limit - nDue).map(n => ({kind: n.kind, name: n.name, date: n.date, when: n.when || `${+n.date.slice(4, 6)}/${+n.date.slice(6)}`, url: n.url, sub: n.sub, hot: false})),
+    ...soon.slice(0, nDue).map(r => { const d = policyDday(r.due, t8); return {kind: r.kind, name: String(r.name), date: r.due, when: policyDdayText(d), url: r.url || '', sub: String(r.sub || ''), hot: d <= 3}; }),
+    ...nw.slice(0, limit - nDue).map(n => ({...n, when: n.when || `${+n.date.slice(4, 6)}/${+n.date.slice(6)}`, hot: false})),
   ];
-  return {due: live ? soon.length : null, near, nearN: soon.filter(r => policyDday(r.due, t8) === near).length, live: live ? live.length : null, news: news ? nw.length : null, dup: !!raw && raw.length > nw.length, blind: !!(pv && live && live.length && !Array.isArray(x.noticePrev)), since: pv, miss, items, moreNotice: !!live && live.length > items.filter(i => i.kind === '입법예고').length, moreNews: nw.length > limit - nDue};
+  return {due: feeds.length ? soon.length : null, near, nearN: soon.filter(r => policyDday(r.due, t8) === near).length, kinds: feeds.map(f => f.kind), more: feeds.filter(f => f.rows.length > items.filter(i => i.kind === f.kind).length).map(f => [f.k, f.kind, f.rows.length]),
+    news: raw ? nw.length : null, dup: !!raw && raw.length > nw.length, blind: !!pv && !Array.isArray(x.noticePrev) && feeds.some(f => f.k === 'notice' && f.rows.length), since: pv, miss, items, moreNews: nw.length > limit - nDue};
 }
-// 첫 화면의 큰 한 문장과 덧붙이는 말. f = policyFieldFeed 결과, state = 입법예고를 못 받은 까닭('연결 필요'|'조회 못 함'|'받는 중'). 확인하지 못한 것은 '없다'고 말하지 않는다.
-// o = {busy: 새로 받는 중, errs: 새로 받지 못한 종류 이름}. 이때 가진 자료는 예전 것이므로 건수는 말하되 '없다'고 하지 않는다. f.dup 은 새 자료가 마감 줄과 겹쳐 빠진 것, f.blind 는 새 입법예고를 가릴 지난 목록이 없는 것.
-export function policyFieldLead(f, state = '받는 중', {busy = false, errs = []} = {}) {
-  const num = n => Number(n).toLocaleString('ko-KR'), nw = f.news, rest = f.miss.filter(m => m !== '입법예고'), notes = [], old = errs.filter(e => !f.miss.includes(e)), noDue = busy || old.includes('입법예고');
+// 첫 화면의 큰 한 문장과 덧붙이는 말. f = policyFieldFeed 결과, state·m = 국회·부처 입법예고를 못 받은 까닭('연결 필요'|'조회 못 함'|'받는 중'|'확장 확인 필요'). 확인하지 못한 것은 '없다'고 말하지 않는다.
+// 한쪽만 받았으면 그 이름(국회·부처)으로 세고, 다른 쪽은 덧붙이는 말로 알린다.
+// o = {m, busy: 새로 받는 중, errs: 새로 받지 못한 종류 이름}. 이때 가진 자료는 예전 것이므로 건수는 말하되 '없다'고 하지 않는다. f.dup 은 새 자료가 마감 줄과 겹쳐 빠진 것, f.blind 는 새 국회 입법예고를 가릴 지난 목록이 없는 것.
+export function policyFieldLead(f, state = '받는 중', {m = '받는 중', busy = false, errs = []} = {}) {
+  const num = n => Number(n).toLocaleString('ko-KR'), nw = f.news, KN = POL_NEW_SRC[0][1], KM = POL_NEW_SRC[1][1], name = ks => (ks.length === 1 ? ks[0] : '입법예고'), notes = [], old = errs.filter(e => !f.miss.includes(e)), sure = f.kinds.filter(k => !old.includes(k));
+  const ext = m === '확장 확인 필요' ? f.miss.filter(k => [KM, '부천시의회', '공모사업'].includes(k)) : [], rest = f.miss.filter(k => k !== KN && k !== KM && !ext.includes(k)), told = f.due !== null || nw;
   let text;
   if (f.due === null) {
-    text = nw ? `새 자료 ${num(nw)}건이 있습니다` : state === '연결 필요' ? '입법예고를 보려면 열린국회 연결이 필요합니다' : state === '조회 못 함' ? '입법예고를 조회하지 못했습니다' : rest.length === POL_NEW_SRC.length - 1 ? '자료를 받는 중입니다' : '입법예고를 받는 중입니다';
-    if (nw) notes.push(state === '연결 필요' ? '입법예고는 열린국회를 연결하면 볼 수 있습니다.' : state === '조회 못 함' ? '입법예고는 조회하지 못했습니다.' : '입법예고는 아직 받는 중입니다.');
+    const who = name(state === m ? [KN, KM] : [KN]);
+    text = nw ? `새 자료 ${num(nw)}건이 있습니다` : state === '연결 필요' ? KN + '를 보려면 열린국회 연결이 필요합니다' : state === '조회 못 함' ? who + '를 조회하지 못했습니다' : f.miss.length === POL_NEW_SRC.length ? '자료를 받는 중입니다' : who + '를 받는 중입니다';
   } else {
-    const due = f.due ? `${f.near === 0 ? '오늘' : f.near === 1 ? '내일' : f.near + '일 뒤'} 마감되는 입법예고 ${num(f.nearN)}건` : '', none = nw === 0 && !rest.length && !f.blind && !busy && !old.length; // none: 모든 자료를 새로 받아 보고도 새 것이 없을 때만 참
+    const due = f.due ? `${f.near === 0 ? '오늘' : f.near === 1 ? '내일' : f.near + '일 뒤'} 마감되는 ${name(f.kinds)} ${num(f.nearN)}건` : '', none = nw === 0 && !f.miss.length && !f.blind && !busy && !old.length, L = '7일 안에 마감되는 ' + name(sure); // none: 모든 자료를 새로 받아 보고도 새 것이 없을 때만 참
     text = due ? (nw ? `${due}, 새 자료 ${num(nw)}건이 있습니다` : none ? `${due}이 있고, ${f.dup ? '그 밖의 ' : ''}새 자료는 없습니다` : `${due}이 있습니다`)
-      : noDue ? (nw ? `새 자료 ${num(nw)}건이 있습니다` : busy ? '최신 자료를 받는 중입니다' : '입법예고를 새로 받지 못했습니다')
-      : nw ? `7일 안에 마감되는 입법예고는 없고, 새 자료 ${num(nw)}건이 있습니다` : none ? '7일 안에 마감되는 입법예고와 새 자료가 없습니다' : '7일 안에 마감되는 입법예고가 없습니다';
+      : busy || !sure.length ? (nw ? `새 자료 ${num(nw)}건이 있습니다` : busy ? '최신 자료를 받는 중입니다' : name(f.kinds) + '를 새로 받지 못했습니다')
+      : nw ? `${L}는 없고, 새 자료 ${num(nw)}건이 있습니다` : none ? L + '와 새 자료가 없습니다' : L + '가 없습니다';
   }
+  for (const [k, s] of [[KN, state], [KM, m]]) if (f.miss.includes(k) && !ext.includes(k) && (told || (k === KM && s === '조회 못 함' && s !== state))) notes.push(k + (s === '연결 필요' ? '는 열린국회를 연결하면 함께 셉니다.' : s === '조회 못 함' ? '는 조회하지 못해 세지 않았습니다.' : '는 아직 받지 않아 세지 않았습니다.'));
+  if (ext.length) notes.push(`확장을 최신으로 바꾸면 ${ext.join('·')}도 함께 셉니다.`);
   if (busy && f.due !== null) notes.push('최신 자료를 받는 중이라 내용이 달라질 수 있습니다.');
   if (old.length) notes.push(`일부를 새로 받지 못해 예전 자료로 보여 드립니다(${old.join(', ')}).`);
-  if (f.blind) notes.push('새 입법예고는 비교할 지난 목록이 없어 가려내지 못했습니다.');
+  if (f.blind) notes.push('새 국회 입법예고는 비교할 지난 목록이 없어 가려내지 못했습니다.');
   if (!f.since) notes.push('처음 열어서 새 자료를 비교할 기준이 없습니다. 다음에 열 때부터 보여 드립니다.');
   else {
     if (nw) notes.push(`새 자료는 지난 방문(${policyDateText(f.since)}) 이후 나온 것입니다.`);
-    if (rest.length && rest.length < POL_NEW_SRC.length - 1) notes.push(`받지 못한 자료는 새 자료에 세지 않았습니다(${rest.join(', ')}).`);
+    if (rest.length && f.miss.length < POL_NEW_SRC.length) notes.push(`받지 못한 자료는 새 자료에 세지 않았습니다(${rest.join(', ')}).`);
   }
   return {text, notes};
 }

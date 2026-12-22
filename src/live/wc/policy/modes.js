@@ -85,8 +85,11 @@
     const p = c.p, tabs = R.policyTabsFor(c.topic.id), all = POL_FAILS.filter(([id]) => tabs.includes(id)).concat(p.role === 'public-management' ? [] : [['pop', '인구']]);
     const bad = all.map(([id, n]) => [n, p.err[polFailKey(id, c)], p.cache[polFailKey(id, c)]]).filter(x => x[1]);
     if (!bad.length) return '';
-    const old = bad.filter(x => x[2]), none = bad.filter(x => !x[2]), names = l => l.map(x => x[0]).join(', ');
-    const text = [old.length && `${names(old)}: 전에 받은 자료(${polAt(Math.min(...old.map(x => x[2].at)))})를 보여 드립니다.`, none.length && `${names(none)}: 받아 둔 자료가 없습니다.`, '까닭: ' + [...new Set(bad.map(x => String(x[1]).replace(/\.$/, '')))].join(' / ') + '.'].filter(Boolean).join(' ');
+    // 확장이 예전 판이라 못 받은 것은 고장이 아니므로 한 줄 안내로 묶는다(다시 받아도 같으므로 단추를 두지 않는다).
+    const isExt = x => !x[2] && /확장.*예전 판/.test(x[1]), names = l => l.map(x => x[0]).join(', '), ext = bad.filter(isExt), hint = ext.length ? `GW 비서 확장을 최신으로 바꾸면 ${names(ext)} 자료도 볼 수 있습니다.` : '';
+    if (ext.length === bad.length) return `<p class="muted pol-note" role="status">${esc(hint)}</p>`;
+    const real = bad.filter(x => !isExt(x)), old = real.filter(x => x[2]), none = real.filter(x => !x[2]);
+    const text = [old.length && `${names(old)}: 전에 받은 자료(${polAt(Math.min(...old.map(x => x[2].at)))})를 보여 드립니다.`, none.length && `${names(none)}: 받아 둔 자료가 없습니다.`, '까닭: ' + [...new Set(real.map(x => String(x[1]).replace(/\.$/, '')))].join(' / ') + '.', hint].filter(Boolean).join(' ');
     return `<div class="box pol-keybox" role="status">${ic('alert')}<div><b>새로 받지 못한 자료가 있습니다.</b> ${esc(text)} <button class="btn sm" data-act="polRefresh" ${p.busy ? 'disabled' : ''}>다시 받기</button></div></div>`;
   }
   // ---- 머리줄(주제·도구·연결 상태)과 모드 막대 ----

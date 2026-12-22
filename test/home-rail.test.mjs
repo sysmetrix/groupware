@@ -228,13 +228,18 @@ test('일정 0건인데 띠에 근태(부재·근무) 줄이 있으면 빈 일�
 test('메뉴의 정책 동향 배지는 참고 표시(ref)이며 처리할 일의 빨간 배지(hot)를 쓰지 않는다', () => {
   const src = readFileSync(new URL('../src/live/wc/policy/policy.js', import.meta.url), 'utf8');
   const fn = src.match(/function policyNavCount\(\) \{[\s\S]*?\n  \}\n/)[0];
-  const mk = soon => vm.runInNewContext(fn + '\npolicyNavCount()', {
-    S: {policy: {cache: {'notice:a': {rows: [{id: 'x', due: 'd'}]}, 'notice:b': {rows: [{id: 'y', due: 'd'}]}}}}, polYmd8: () => '20261213',
+  const mk = (soon, more = {}) => vm.runInNewContext(fn + '\npolicyNavCount()', {
+    S: {policy: {cache: {'notice:a': {rows: [{id: 'x', due: 'd'}]}, 'notice:b': {rows: [{id: 'y', due: 'd'}]}, 'mnotice:b': {rows: [{id: 'z', due: 'd'}]}, ...more}}}, polYmd8: () => '20261213',
     polTopicBase: () => ({label: 'a'}), polCk: t => t.label,
     R: {policyDday: () => soon, policyDdayText: n => n + '일 뒤'}
   });
   for (const soon of [0, 3, 7]) assert.equal(mk(soon).cls, 'ref', `마감 ${soon}일 남음`);
   assert.equal(mk(3).n, 1, '지금 고른 주제만 센다(다른 주제의 옛 목록은 더하지 않는다)');
-  assert.match(mk(3).tip, /^'a' 주제에서/);
+  assert.match(mk(3).tip, /^'a' 주제에서.* 국회 입법예고 1건/);
   assert.equal(mk(8), null);
+  // 부처 입법예고도 합쳐 세고(번호가 같아도 따로), 받은 종류만 말한다
+  const both = mk(3, {'mnotice:a': {rows: [{id: 'x', due: 'd'}, {id: 'w', due: 'd'}, {id: 'v', due: ''}]}});
+  assert.equal(both.n, 3); assert.match(both.tip, / 국회·부처 입법예고 3건/);
+  const only = mk(3, {'notice:a': undefined, 'mnotice:a': {rows: [{id: 'w', due: 'd'}]}});
+  assert.equal(only.n, 1); assert.match(only.tip, / 부처 입법예고 1건/);
 });

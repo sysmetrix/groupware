@@ -171,3 +171,29 @@ test('화면: 확장이 옛 판이면 부르지 않고 안내하며, 한 낱말�
   const good = await cur.f([{word: '가'}, {word: '다'}], R.policyMnoticeParse);
   assert.deepEqual([good.ok, good.rows.length, good.capped], [true, 1, true]);
 });
+
+test('새 자료: 부처 입법예고는 시작일, 의안은 발의일, 공모는 주제 낱말이 든 것만 접수 시작일로 가리고 재단 의안이 맨 앞', () => {
+  const mn = (id, from, due = '20270110') => ({id, name: '시행령 ' + id, date: due, due, from, url: 'u' + id}), gr = (id, from, tag = '주제') => ({id, name: '공모 ' + id, from, due: '20261230', date: '20261201', tag, url: ''});
+  const o = {t8: T, prevVisit: '20261220', bills: [{id: 'b', name: '법률안', date: '20261222'}], mnotices: [mn('1', '20261220'), mn('2', '20261219'), mn('3', ''), mn('4', '20261221', '20261221')],
+    council: [{id: 'c1', name: '조례안', date: '20261221', tag: ''}, {id: 'c2', name: '재단 출연안', date: '20261220', tag: '재단'}, {id: 'c3', name: '옛 재단 의안', date: '20261219', tag: '재단'}], grants: [gr('1', '20261221'), gr('2', '20261221', ''), gr('3', '20261201'), gr('4', '20270104')]};
+  const n = R.policyNewItems(o);
+  assert.deepEqual(n.map(x => [x.kind, x.name, x.when, x.tag || '']), [['부천시의회', '재단 출연안', '', '재단'], ['부처 입법예고', '시행령 1', 'D-19', ''], ['법률안', '법률안', '', ''], ['공모사업', '공모 1', 'D-8', ''], ['부천시의회', '조례안', '', '']]);
+  assert.deepEqual(R.policyNewItems({...o, prevVisit: ''}), []);
+  // 마감 목록에 있는 것은 새 자료에 다시 나오지 않는다
+  const f = R.policyFieldFeed({...o, mnotices: [mn('1', '20261221', '20261224')]});
+  assert.deepEqual([f.due, f.items.filter(x => x.name === '시행령 1').length, f.news], [1, 1, 4]);
+  // 새 국회 입법예고와 같은 의안의 법률안은 한 번만
+  assert.deepEqual(R.policyNewItems({t8: T, prevVisit: '20261220', noticePrev: [], notices: [{id: 'b', name: '법률안', due: '20270110'}], bills: o.bills}).map(x => x.kind), ['국회 입법예고']);
+});
+
+test('근거 날짜: 새 이름과 예전에 담아 둔 이름 모두 의견 제출 마감으로 적는다', () => {
+  for (const k of ['국회 입법예고', '부처 입법예고', '입법예고', '입법예고(의견 제출 중)']) assert.equal(R.policyBasketDate({k, d: '20261224'}), '의견 제출 ~2026-12-24', k);
+  for (const k of ['부천시의회', '공모사업', '법령']) assert.equal(R.policyBasketDate({k, d: '20261224'}), '2026-12-24', k);
+});
+
+test('저장 정리: 다른 주제의 부처 입법예고는 덜어 내고, 지금 주제와 공용 묶음은 남긴다', () => {
+  const now = Date.now(), at = now - 8 * 86400_000, e = {at, rows: []}, c = {'mnotice:청소년': e, 'mnotice:노인·세대': e, 'notice:노인·세대': e, council: e, grantall: e};
+  assert.deepEqual(Object.keys(R.policyCachePrune(c, ['청소년'], now)), ['mnotice:청소년', 'council', 'grantall']);
+  const big = {'mnotice:청소년': {at: now, rows: ['x'.repeat(50)]}, 'mnotice:노인·세대': {at: now, rows: ['x'.repeat(50)]}};
+  assert.deepEqual(Object.keys(R.policyCachePrune(big, ['청소년'], now, {days: 7, chars: 120})), ['mnotice:청소년']);
+});
