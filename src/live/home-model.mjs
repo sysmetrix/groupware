@@ -37,6 +37,41 @@ export function homeNextAction(actions = []) {
   return {key: best.key, title: hmoCut(best.title, 70), sub: hmoCut(best.headline || best.area || '', 90), state: best.state, deadline: best.deadline || ''};
 }
 
+/**
+ * '이어서 볼 일' 목록(v1.204): 먼저 할 일과 같은 순서로 그다음 일들을 고른다.
+ * 그룹웨어 기한 지남·급함 → 개인 기한 지남 → 개인 오늘 마감 → 그룹웨어 나머지. skip은 이미 '먼저 할 일'로 보인 것('gw:키' 또는 'my:번호').
+ */
+export function homeFollowUps({gw = [], late = [], today = [], skip = '', max = 3} = {}) {
+  const arr = x => (Array.isArray(x) ? x : []).filter(Boolean), dl = a => String(a.deadline || '') || String.fromCharCode(0xffff), rank = a => HMO_ORDER.indexOf(a.state);
+  const g = arr(gw).filter(a => a.key && rank(a) >= 0).map((a, i) => ({a, i})).sort((x, y) => rank(x.a) - rank(y.a) || (dl(x.a) < dl(y.a) ? -1 : dl(x.a) > dl(y.a) ? 1 : x.i - y.i)).map(({a}) => ({src: 'gw', id: a.key, title: hmoCut(a.title, 70), due: String(a.deadline || ''), state: a.state}));
+  const my = (t, state) => ({src: 'my', id: t.id, title: hmoCut(t.title, 70), due: String(t.due || '').slice(5), state});
+  const hot = x => x.state === 'overdue' || x.state === 'urgent';
+  const all = [...g.filter(hot), ...arr(late).map(t => my(t, 'late')), ...arr(today).map(t => my(t, 'today')), ...g.filter(x => !hot(x))].filter(x => x.src + ':' + x.id !== skip);
+  const m = Math.max(1, hmoN(max));
+  return {rows: all.slice(0, m), more: Math.max(0, all.length - m)};
+}
+/** 기한 한 줄: '기한 12/17(목) · 5일 지남' · '기한 12/22(화) · 오늘까지'. 날짜가 이상하면 빈 글자. */
+export function homeDueText(due = '', today = '') {
+  const ok = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s)) && Number.isFinite(Date.parse(s + 'T00:00:00Z'));
+  if (!ok(due)) return '';
+  const a = Date.parse(due + 'T00:00:00Z'), md = `기한 ${+due.slice(5, 7)}/${+due.slice(8, 10)}(${'일월화수목금토'[new Date(a).getUTCDay()]})`;
+  if (!ok(today)) return md;
+  const n = Math.round((Date.parse(today + 'T00:00:00Z') - a) / 86400000);
+  return `${md} · ${n > 0 ? n + '일 지남' : n === 0 ? '오늘까지' : -n + '일 남음'}`;
+}
+/** 다음 근무일(주말과 holidays의 법정 공휴일을 건너뛴다). 열흘 안에 없으면 null. off는 오늘에서 며칠 뒤인지. */
+export function homeNextWorkday(date = '', holidays = []) {
+  const ms = /^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? Date.parse(date + 'T00:00:00Z') : NaN;
+  if (!Number.isFinite(ms)) return null;
+  const hol = new Set((Array.isArray(holidays) ? holidays : []).map(h => String(h && h.date ? h.date : h).replace(/\D/g, '').slice(0, 8)));
+  for (let i = 1; i <= 10; i++) {
+    const x = new Date(ms + i * 86400000), w = x.getUTCDay(), d8 = x.toISOString().slice(0, 10).replace(/-/g, '');
+    if (w === 0 || w === 6 || hol.has(d8)) continue;
+    return {d8, off: i, label: `${+d8.slice(4, 6)}/${+d8.slice(6)}(${HMO_DOW[w]})`};
+  }
+  return null;
+}
+
 /** 압축 타임라인: 시작 시각순, 종일 먼저, 최대 max개 + 나머지 개수 */
 export function homeTimelineCompact(items = [], max = 5) {
   const all = (Array.isArray(items) ? items : []).filter(Boolean).map(i => ({from: String(i.from || ''), to: String(i.to || ''), label: hmoCut(i.label, 40), allDay: !!i.allDay, kind: i.kind || 'etc'}));

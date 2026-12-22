@@ -233,7 +233,7 @@
     const seg = `<div class="wx-seg" role="group" aria-label="뉴스 범위">${sc.map(([k, n]) => `<button class="${o.scope === k ? 'on' : ''}" aria-pressed="${o.scope === k}" data-act="newsScope" data-v="${k}">${n}</button>`).join('')}</div>`;
     const refresh = o.scope === 'gov' ? '' : `<button type="button" class="hm-link" data-act="newsRefresh" ${o.newsBusy ? 'disabled' : ''}>새로고침</button>`;
     const head = `<div class="hm-card-h"><h3 class="hm-card-k">관련 뉴스 <span class="hm-sub">· ${esc(q.label)}</span></h3><span class="hmp-hl">${refresh}${seg}</span></div>`;
-    const list = (rows) => { const shown = rows.slice(0, 10); return `<ul class="nw-list">${shown.map(r => `<li><a class="nw-row" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer"><span class="nw-t">${esc(r.title)}</span><span class="nw-m">${esc(r.source || '언론사 미상')}${r.at ? ' · ' + esc(R.outlookAgo(r.at, now)) : ''}</span></a></li>`).join('')}</ul>`; };
+    const list = (rows) => { const shown = rows.slice(0, 8); return `<ul class="nw-list">${shown.map(r => `<li><a class="nw-row" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer"><span class="nw-t">${esc(r.title)}</span><span class="nw-m">${esc(r.source || '언론사 미상')}${r.at ? ' · ' + esc(R.outlookAgo(r.at, now)) : ''}${r.more > 0 ? ` · 비슷한 기사 ${Math.trunc(r.more)}건 묶음` : ''}</span></a></li>`).join('')}</ul>`; };
     let body = '', foot = '', note = '';
     if (o.scope === 'gov') {
       // 정책브리핑 공식 발표: 언론 검색 경로와 상관없이 공공데이터로 받아 둔 것(정책 동향과 같은 자료)

@@ -67,7 +67,7 @@
     const sum = src === 'notice' ? `<div class="hmp-lh"><b>의견 받는 중 ${esc(polNum(rows.length))}건${soon ? ` · 7일 안 마감 ${esc(polNum(soon))}건` : ''}</b></div>` : `<div class="hmp-lh"><b>${esc(f.label)} ${esc(polNum(rows.length))}건</b></div>`;
     const li = rows.length ? `<ul class="hmp-list hmp-feed">${rows.slice(0, 5).map(r => polFeedLi(r, src, t8, 'hmp-row')).join('')}</ul>` : `<div class="hm-empty">${src === 'notice' ? '지금 의견을 받는 입법예고가 없습니다.' : '해당하는 자료가 없습니다.'}</div>`;
     const fail = err ? `<p class="wx-note" role="status">${esc(err)} (보이는 목록은 ${esc(polAt(c.at))} 자료)</p>` : '';
-    return `${sum}${li}${fail}<div class="nw-foot muted"><span>${esc(polAt(c.at))} 기준 · ${f.key === 'asm' ? '열린국회정보' : f.key === 'youth' ? '온통청년' : '정책브리핑'}${p.busy ? ' · 받는 중' : ''}</span></div>`;
+    return `${sum}${li}${fail}<div class="nw-foot muted"><span>${esc(polAt(c.at))} 기준 · ${f.key === 'asm' ? '열린국회정보' : f.key === 'youth' ? '온통청년' : src === 'benefit' ? '정부24·복지로' : '정책브리핑'}${p.busy ? ' · 받는 중' : ''}</span></div>`;
   }
   // 홈이 그려진 뒤 부른다: 다른 PC에서 넣은 키를 먼저 따라잡고, 이 주제의 자료가 없거나 오래됐을 때만 받는다(같은 조건에서는 한 번만).
   async function policyHomeKick() {
