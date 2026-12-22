@@ -6,8 +6,9 @@
 
   const TD = {list: null, at: '', busy: null, err: '', sel: '', filter: 'open', q: '', saving: false, seq: 0, lastLoad: 0, dirty: false, complete: true, notice: '', view: 'list', sort: 'smart', imp: 'all', doneSpan: 'month', kind: '', biz: '', bizName: '', bizAll: false};
   // 보기·정렬·중요도 거르기는 이 PC에 기억한다(그룹웨어 화면의 필터 기억과 같은 방식)
-  try { const p = typeof store === 'object' ? store.get('tdPrefs', null) : null; if (p && typeof p === 'object') for (const k of ['view', 'sort', 'imp', 'doneSpan', 'src']) if (typeof p[k] === 'string') TD[k] = p[k]; } catch {}
-  const todoPrefsSave = () => { try { store.set('tdPrefs', {view: TD.view, sort: TD.sort, imp: TD.imp, doneSpan: TD.doneSpan, src: TD.src || 'all'}); } catch {} };
+  try { const p = typeof store === 'object' ? store.get('tdPrefs', null) : null; if (p && typeof p === 'object') for (const k of ['view', 'sort', 'imp', 'doneSpan', 'src', 'boardBy']) if (typeof p[k] === 'string') TD[k] = p[k]; } catch {}
+  const todoPrefsSave = () => { try { store.set('tdPrefs', {view: TD.view, sort: TD.sort, imp: TD.imp, doneSpan: TD.doneSpan, src: TD.src || 'all', boardBy: TD.boardBy || 'plan'}); } catch {} };
+  if (TD.view === 'kanban') { TD.view = 'list'; TD.boardBy = 'rate'; } // 예전 '진행률 보드' 선택은 [보드]의 진행률 기준으로 옮긴다
   // 할 일 화면의 '전체·그룹웨어' 선택은 다음에 열 때도 이어 간다(검색어·거르기는 숨은 조건이 되므로 기억하지 않는다).
   function todoSrcRemember(src) { TD.src = src === 'gw' ? 'gw' : 'all'; todoPrefsSave(); }
   const todoGwOk = () => !!(typeof GW === 'object' && GW && typeof GW.todoList === 'function' && typeof R === 'object' && typeof R.tdFromGw === 'function');
@@ -33,10 +34,34 @@
     S.todos = TD.list.filter(t => !t.done || !t.doneDate || R.dday(t.doneDate) >= -35).map(t => ({id: t.id, title: t.title, due: t.due || '', status: t.done ? 'done' : 'todo', source: (t.meta && t.meta.src) || '그룹웨어 ToDo', url: (t.meta && t.meta.u) || '', key: (t.meta && t.meta.k) || '', at: Date.parse((t.created || '2000-01-01') + 'T00:00:00+09:00') || 0}));
   }
   const todoCacheSave = () => { try { store.set('gwTodoCache', {at: TD.at, items: (TD.list || []).filter(t => !t.done || (t.doneDate && R.dday(t.doneDate) >= -35)).slice(0, 250).map(t => ({...t, contents: ''}))}); } catch {} }; // 내용 원문은 빼고(메모·정보는 남김) 저장. 캐시 상태에서는 저장하기 전에 새로 읽는다
+  // 추가 칸에 쓰던 글이 있으면 화면 전체를 다시 그리지 않는다(5분마다·창으로 돌아올 때 새로 읽으며 글이 지워지던 문제).
+  function todoDraftTyped() {
+    const ids = S.view === 'mytodo' ? ['tdQuick'] : S.view === 'board' ? ['tdTitle', 'tdDue'] : S.view === 'today' ? ['tdTitle', 'tdQuick'] : [];
+    return !TD.adding && ids.some(id => String(($('#' + id) || {}).value || '').trim());
+  }
+  // 화면 전체를 다시 그릴 때 추가 칸의 글·기한·중요도와 커서를 옮겨 준다(core renderMain이 앞뒤로 부른다)
+  const TODO_DRAFT_IDS = ['tdQuick', 'tdQuickDue', 'tdQuickImp', 'tdTitle', 'tdDue'];
+  function todoDraftKeep() {
+    if (TD.adding || !['tdQuick', 'tdTitle', 'tdDue'].some(id => String(($('#' + id) || {}).value || '').trim())) return null;
+    const f = root.activeElement, out = {view: S.view, v: {}, focus: f && TODO_DRAFT_IDS.includes(f.id) ? {id: f.id, s: f.selectionStart, e: f.selectionEnd} : null};
+    for (const id of TODO_DRAFT_IDS) { const i = $('#' + id); if (i) out.v[id] = {value: i.value, set: i.dataset && i.dataset.userSet}; }
+    return out;
+  }
+  function todoDraftPut(k) {
+    if (!k || k.view !== S.view) return;
+    for (const [id, x] of Object.entries(k.v)) {
+      const i = $('#' + id); if (!i) continue;
+      i.value = x.value; if (x.set && i.dataset) i.dataset.userSet = x.set;
+      if (id === 'tdQuickDue' && typeof dateFieldSync === 'function') dateFieldSync(id);
+    }
+    const i = k.focus && $('#' + k.focus.id);
+    if (i) { i.focus({preventScroll: true}); try { if (k.focus.s !== null && k.focus.s !== undefined) i.setSelectionRange(k.focus.s, k.focus.e); } catch { /* 커서가 없는 칸 */ } }
+  }
   function todoRerender() {
     try {
       if (typeof renderNav === 'function') renderNav();
-      if (S.view === 'mytodo') { if (TD.sel) todoRefreshList(); else renderMain(); }
+      if (S.view === 'mytodo') { if (TD.sel || todoDraftTyped()) todoRefreshList(); else renderMain(); }
+      else if (S.view === 'board' && todoDraftTyped()) { if (typeof boardRefresh === 'function') boardRefresh(); }
       else if (['board', 'calendar'].includes(S.view)) renderMain();
       else if (S.view === 'today' && S.todoSrc !== 'gw' && typeof refreshQueue === 'function') refreshQueue();
       else if (S.view === 'home' && typeof homePartialRefresh === 'function') homePartialRefresh();
@@ -90,6 +115,7 @@
     if (!c.ok) return {ok: false, text: `메모와 정보가 너무 깁니다(${c.length}자, 1,500자까지).`};
     try {
       const r = await GW.todoCreate({title, due: todoYmd(due), start: todoYmd(start), contents: c.text, important, importance, dday, manHour, files});
+      if (!dday && due && r && r.id) todoDdayMarkSeen(r.id, due); // 끈 채로 만든 D-day를 이어지는 자동 켜기가 다시 켜지 않게 먼저 적는다
       let subFail = 0, subUnk = 0;
       const remaining = [];
       for (const s of checklist.filter(Boolean)) { try { await GW.todoCreate({title: s, parent: r.id}); } catch (e) { remaining.push({title: s, uncertain: e && e.code === 'UNKNOWN'}); if (e && e.code === 'UNKNOWN') subUnk++; else subFail++; logError('todo.sub', e.message); } }
@@ -130,7 +156,8 @@
       if (!c.ok) return {ok: false, text: `메모와 정보가 너무 깁니다(${c.length}자, 1,500자까지).`};
       patch.contents = c.text;
     }
-    try { await GW.todoUpdate(id, patch, patch.contents !== undefined ? {base: t.contents} : {}); if (rateChg) await GW.todoSetProgress(id, Number(rate)); await todoLoad({force: true}); return {ok: true}; }
+    if (dday === false) todoDdayMarkSeen(id, (due !== undefined ? due : t.due) || ''); // 저장 뒤 다시 읽을 때 자동 켜기가 되켜지 않게 먼저 적는다
+    try { await GW.todoUpdate(id, patch, patch.contents !== undefined ? {base: t.contents} : {}); if (due !== undefined && due !== (t.due || '') && typeof planForget === 'function') planForget('todo:' + id); /* 저장된 뒤에만: 옮겨 둔 보드 칸보다 새 기한을 따른다 */ if (rateChg) await GW.todoSetProgress(id, Number(rate)); await todoLoad({force: true}); return {ok: true}; }
     catch (e) { logError('todo.save', e.message); await todoLoad({force: true}); return {ok: false, conflict: e && e.code === 'CONFLICT', text: e && e.code === 'CONFLICT' ? '그 사이 다른 PC나 모바일에서 이 할 일이 바뀌었습니다. 새로 읽은 내용을 확인하고 다시 고쳐 주세요.' : todoFail(e, '그룹웨어에 저장하지 못했습니다')}; }
   }
   async function todoToggle(id, done) {
@@ -323,7 +350,6 @@
       return error ? `<div class="empty" role="alert"><div class="ill">${ic('alert')}</div><b>그룹웨어 ToDo를 읽지 못했습니다</b>${esc(error)}<div class="acts"><button class="btn primary" data-act="tdReload">다시 읽기</button></div></div>` : `<div class="list" aria-busy="true" aria-label="개인 할 일 불러오는 중">${'<div class="sk row"></div>'.repeat(4)}</div>`;
     }
     const list = R.tdSortBy(todoFiltered(), TD.sort);
-    if (TD.view === 'kanban' && typeof todoKanbanHtml === 'function') return todoKanbanHtml(list);
     if (TD.view === 'timeline' && typeof todoTimelineHtml === 'function') return todoTimelineHtml(list);
     if (!list.length) {
       const incomplete = TD.cached || TD.complete === false || TD.err;

@@ -79,7 +79,8 @@ test('묶음 B-2: 개인 할 일(vMyTodo)은 상단 층위를 압축하고 다�
   assert.match(todoSrc, /<details class="td-adv"/, '상세 조건 접기 제공');
   assert.match(todoSrc, /todoRow\(t, \{pick: true\}\)/, '개인 보기 다중 선택 체크박스 연결');
   assert.match(todoSrc, /id="tdBatch"/, '개인 보기 일괄 처리 바 연결');
-  assert.match(viewsSrc, /\['kanban', '진행률 보드'\]/, '상위 주간 보드와 구분되는 명칭');
+  assert.doesNotMatch(viewsSrc, /\['kanban',/, '진행률 보드는 위쪽 [보드] 탭 하나로 모았다(v1.207)');
+  assert.match(read('wc/todo/board.js'), /\['plan', '언제 할지'\], \['rate', '진행률'\]/, '보드 안에서 나누는 기준을 고른다');
   assert.match(homeActs, /S\.view === 'mytodo' \? '#tdList' : '#qlist'/, '개인 보기에서도 Shift·다중 선택 동작');
 });
 

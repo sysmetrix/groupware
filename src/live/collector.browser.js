@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.206.1';
+  const VERSION = '1.207.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -351,14 +351,16 @@
     const calList = calendars.map(c => ({mcalSeq: c.seq, calType: c.type, adminYn: c.writable ? 'Y' : 'N', color: ''}));
     const [rows, holidays] = await Promise.all([
       calList.length ? call('/schres/sc111A03', {companyInfo, startDate: start, endDate: end, mySchYn: 'N', calList, tcalList: [], acalList: [], searchEmpSeq: '', excelYn: null, abUID: '', sortDate: 'Y', langCode: ctx.langCode}) : {resultList: []},
-      call('/gw/APIHandler/gw114A14', {startDate: start, endDate: end, compSeq: ctx.compSeq}).catch(() => []),
+      call('/gw/APIHandler/gw114A14', {startDate: start, endDate: end, compSeq: ctx.compSeq}).catch(() => null),
     ]);
+    // 일정이 없으면 빈 배열이 온다(2026-12-22 확인). 배열이 아니면 '일정 없음'이 아니라 읽지 못한 것이다.
+    if (!Array.isArray(rows && rows.resultList)) throw new GwError('BAD_RESPONSE', '일정 목록 형식을 확인할 수 없습니다.');
     // delYn은 '내가 지울 수 있음'(내 일정은 'Y')이다. 지운 일정은 휴지통으로 가 목록에 오지 않으므로 거르지 않는다.
     const events = arr(rows && rows.resultList).map(r => ({
       id: str(r.schSeq, 20), title: mask(r.schTitle, 200), calendar: str(r.calTitle, 60), start: str(r.startDate, 12), end: str(r.endDate, 12),
       allDay: r.alldayYn === 'Y', place: str(r.schPlace, 100), people: str(r.schUserList, 200),
     })).sort((a, b) => a.start.localeCompare(b.start));
-    return {start, end, calendars, events, holidays: arr(holidays).map(h => ({date: str(h.h_day, 8), title: str(h.title, 60)})), url: LINKS.route(ROUTES.schedule)};
+    return {start, end, calendars, events, holidays: arr(holidays).map(h => ({date: str(h.h_day, 8), title: str(h.title, 60)})), holidaysOk: Array.isArray(holidays), url: LINKS.route(ROUTES.schedule)};
   }
 
   // 공휴일·회사 휴일(조회 전용). 일정 수집은 오늘부터 며칠만 읽으므로, 지난 달·먼 날의 주차별 근무시간은 이것으로 그 기간을 따로 읽는다.
@@ -793,7 +795,7 @@
     const year = /^\d{4}$/.test(String(opt?.leaveYear)) ? String(opt.leaveYear) : kstParts().y;
     const [sumRaw, usesRaw] = await Promise.all([
       call('/personal/hpd0550/0hp00002', {ycYy: year}),
-      call('/personal/hpd0550/0hp00003', {ycYy: year, applyStDt: `${year}0101`, applyEdDt: `${year}1231`}).catch(() => []),
+      call('/personal/hpd0550/0hp00003', {ycYy: year, applyStDt: `${year}0101`, applyEdDt: `${year}1231`}).then(d => (Array.isArray(d) ? d : null)).catch(() => null), // null = 읽지 못함(0건과 구분)
     ]);
     const s = Array.isArray(sumRaw) && sumRaw.length === 1 && sumRaw[0];
     // One ledger row for this year. Never turn an absent/changed ledger into zero leave.
@@ -809,8 +811,8 @@
       // The ledger contains a single unallocated pending deduction; never spread it across types.
       balances: {basic: basic - s.useDy, reward: reward - s.useRewDy, change: change - s.useChangeDy},
       breakdown: {basic: num(s.basicDy), add: num(s.addDy), reward: num(s.rewDy), change: num(s.changeDy), etc: num(s.etcDy), usedBasic: num(s.useDy), usedReward: num(s.useRewDy), usedChange: num(s.useChangeDy), inApproval: num(s.appProcessDy)},
-      upcoming: uses.filter(u => u.end >= today).sort((a, b) => a.start.localeCompare(b.start)), usedCount: uses.length,
-      history: uses.sort((a, b) => b.start.localeCompare(a.start)).slice(0, 120),
+      upcoming: uses.filter(u => u.end >= today).sort((a, b) => a.start.localeCompare(b.start)), usedCount: usesRaw === null ? null : uses.length,
+      history: usesRaw === null ? null : uses.sort((a, b) => b.start.localeCompare(a.start)).slice(0, 400),
       url: LINKS.route(ROUTES.leave),
     };
   }
@@ -1448,7 +1450,7 @@
     const res = [];
     for (let i = 0; i < months.length; i += 4) {
       const part = await Promise.all(months.slice(i, i + 4).map(m => call('/nonprofit/NCC0610/0BN00002', {bgtFrYm: `${y}${m}`, bgtToYm: `${y}${m}`, bgtBeforeFrYm: '', bgtBeforeToYm: '', bgtStartFrYm: `${y}0101`, summaryYn: 'N', abgtFg: '2', divCds: `${ctx.erpCompSeq}|`, mgtCds: `${project}|`, bottomCds: '', mgtBottomList: [], bgtCnt: '1', abdocuFg: '1', acctdefFg: 'N001', abdocuDtFg: '1', grFg: '0', zeroFg: '2', divFg: '8', sumRtFg: '2', ctrCd05: '3', ctrCd10: '1', optionBN03: '1', optionBN10: '1', optionBN11: '0', optionBN14: '0', pOptionBn15: '0', coCd: ctx.erpCompSeq, gisu: g, empCd: ctx.erpEmpSeq, gisuFrDt: `${y}0101`, gisuToDt: `${y}1231`}, {timeoutMs: 30000})
-        .then(d => { const rows = arr(d && d.printList).map(budgetRow); const sel = code ? rows.filter(r => r.path.split('|').includes(code)) : rows; return {month: m, rows: sel}; })
+        .then(d => { const rows = arr(d && d.printList).map(budgetRow); const sel = code ? rows.filter(r => r.path.split('|').includes(code)) : rows; return {month: m, rows: sel, read: rows.length}; }) // read: 그 달에 받은 전체 줄 수(고른 과목 줄이 없는 달이 '집행 0원'인지 '자료 없음'인지 가른다)
         .catch(e => ({month: m, error: e.code}))));
       res.push(...part);
     }

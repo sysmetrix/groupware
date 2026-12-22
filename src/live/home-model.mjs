@@ -304,8 +304,10 @@ export function homeBudgetCards(projects = [], elapsedPct = null, nameOf = null)
   const items = list.map((p, i) => {
     const name = (typeof nameOf === 'function' && nameOf(p)) || p.label || p.filter || p.project || `사업 ${i + 1}`;
     const base = {key: `${p.project || ''}|${p.filter || ''}`, project: p.project || '', filter: p.filter || '', name: hmoCut(name, 40)};
-    const top = !p.error && Array.isArray(p.rows) && p.rows[0] ? p.rows[0] : null;
+    // 사업 전체를 담은 항목은 rows[0]이 첫 번째 관(款)일 뿐이라 사업 합계(total)를 쓴다
+    const top = p.error || !Array.isArray(p.rows) ? null : !p.filter && p.total && Number.isFinite(Number(p.total.budget)) ? p.total : p.rows[0] || null;
     const budget = top ? Number(top.budget) : NaN, executed = top ? Number(top.executed) : NaN;
+    if (!p.error && Array.isArray(p.rows) && !p.rows.length && !top) return {...base, state: 'error', label: '자료 없음', tip: `${p.year ? p.year + '년 ' : ''}예산 자료가 아직 그룹웨어에 없습니다`};
     if (!top || !Number.isFinite(budget) || !Number.isFinite(executed)) return {...base, state: 'error', label: '조회 실패', tip: '이 사업의 예산을 읽지 못했습니다'};
     if (!(budget > 0)) return {...base, state: 'error', label: '예산 0원', budget, executed, tip: '읽힌 예산이 0원이라 집행률을 낼 수 없습니다'};
     const left = budget - executed, rate = budgetRate(executed, budget);
@@ -368,6 +370,27 @@ export function homeLeaveMonths(history = [], year = '', today = '', nowHm = '')
   }
   const max = Math.max(1, ...months.map(x => x.done + x.planned + x.pending));
   return {months, max, next, any: months.some(x => x.done + x.planned + x.pending > 0)};
+}
+
+/**
+ * 원장의 '사용'과 월별 합계가 다른 까닭. 신청일이 없는 내역(엑셀업로드 등)·다른 해 내역은 달에 넣을 수 없어 월별 그림에서 빠진다.
+ * {gap 전체 차이, undated {days, count, titles}, other 설명되지 않은 나머지}. 차이가 없거나 원장을 확인하지 못했으면 null.
+ */
+export function homeLeaveGap(lv, year = '') {
+  if (!lv || !Array.isArray(lv.history) || lv.used === null || lv.used === undefined || !Number.isFinite(Number(lv.used))) return null;
+  const y = String(year || lv.year || ''), r4 = x => Math.round(x * 100000) / 100000;
+  let shown = 0; const undated = {days: 0, count: 0, titles: []};
+  for (const u of lv.history) {
+    const s = String(u && u.start || '').replace(/\D/g, '').slice(0, 8), days = Number(u && u.days);
+    if (!Number.isFinite(days) || days <= 0) continue;
+    if (s.length === 8 && s.slice(0, 4) === y) { shown += days; continue; }
+    undated.days += days; undated.count++;
+    const t = String(u.title || u.kind || '').trim(); if (t && !undated.titles.includes(t)) undated.titles.push(t);
+  }
+  const gap = r4(Number(lv.used) - shown), other = r4(gap - undated.days);
+  if (Math.abs(gap) < 0.001) return null;
+  undated.days = r4(undated.days);
+  return {gap, undated, other: Math.abs(other) < 0.001 ? 0 : other, partial: Number.isFinite(Number(lv.usedCount)) && Number(lv.usedCount) > lv.history.length};
 }
 
 // ---- v1.53.0 개인화: 시작 화면·홈 구성·근무시간 -------------------------------------------------

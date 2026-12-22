@@ -363,24 +363,31 @@
       if (typeof toast === 'function') toast('결재 팝업이 닫혔습니다. 내 상신문서에서 반영 여부를 확인하세요.');
       return;
     }
-    const known = knownSubIds instanceof Set ? knownSubIds : new Set();
+    const sure = knownSubIds instanceof Set, known = sure ? knownSubIds : new Set();
     const wantTitle = String(spec?.title || '').trim();
-    let hit = null;
+    // 새 문서로 볼 수 있는 것은 상신 전 목록을 읽었을 때뿐이다(못 읽었으면 제목이 같은 것만 본다). 조회 실패는 '상신 안 됨'이 아니라 '확인 못 함'이다.
+    let hit = null, other = null, read = false;
     for (let i = 0; i < 3 && !hit; i++) {
       if (i) await wait(900);
       try {
         const res = await GW.submittedRange({days: 2, size: 50});
         const docs = (res && res.docs) || [];
+        read = true;
         const added = docs.filter(x => x && x.id && !known.has(x.id));
-        hit = (wantTitle && added.find(x => String(x.title || '').trim() === wantTitle)) || added[0] || null;
+        hit = (wantTitle && added.find(x => String(x.title || '').trim() === wantTitle)) || (!wantTitle && sure ? added[0] : null) || null;
+        other = hit ? null : sure ? added[0] || null : null;
       } catch {}
     }
-    if (hit) {
+    if (hit && !sure) {
+      if (typeof toast === 'function') toast(`같은 제목의 상신 문서가 있습니다: ${String(hit.title || '').trim()}. 방금 올린 것인지 내 상신문서에서 확인해 주세요.`);
+    } else if (hit) {
       const label = String(hit.title || ATT_FORM[spec?.type] || '근태 신청').trim();
       const status = hit.status ? ` (${hit.status})` : '';
       if (typeof toast === 'function') toast(`결재 상신이 완료되었습니다: ${label}${status}`);
       if (typeof refresh === 'function') setTimeout(() => { try { refresh({silent: true}); } catch {} }, 400);
     } else if (typeof toast === 'function') {
-      toast('결재가 상신되지 않았습니다. 근태 신청 목록에서 [결재상신]을 다시 진행할 수 있습니다.');
+      toast(!read ? '상신 여부를 확인하지 못했습니다. 두 번 상신되지 않도록 내 상신문서를 먼저 확인해 주세요.'
+        : other ? `새로 상신된 문서가 있습니다: ${String(other.title || '').trim()}. 이 신청이 맞는지 내 상신문서에서 확인해 주세요.`
+          : '아직 상신된 문서를 찾지 못했습니다. 내 상신문서에 없으면 근태 신청 목록에서 [결재상신]을 다시 진행할 수 있습니다.');
     }
   }

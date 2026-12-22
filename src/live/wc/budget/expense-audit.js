@@ -15,7 +15,7 @@
       const [cd, ex, sb] = await Promise.all([
         safe(GW.cardUsage({from: exaYmd(120), to: exaYmd(0), state: 'all'}), '카드'),
         typeof GW.expenseList === 'function' ? safe(GW.expenseList({from: exaYmd(240), to: exaYmd(0)}), '결의서') : null,
-        typeof GW.submittedRange === 'function' ? safe(GW.submittedRange({days: 160}), '상신 문서') : null]);
+        typeof GW.submittedRange === 'function' ? safe(GW.submittedRange({days: 160, size: 1000}), '상신 문서') : null]);
       if (owner !== currentKey) return null;
       const docs = Object.values(patLoad().docs), sub = sb ? (sb.docs || sb.list || (Array.isArray(sb) ? sb : [])) : [];
       const rep = R.exaReport({pending: R.pendingPayments(docs), docs, cards: cd ? cd.rows : [], expenses: ex || [], submitted: sub, ignore: store.get(EXA_IGN, []), today: exaYmd(0)});
@@ -47,8 +47,8 @@
     const acts = x => (x.type === 'card' ? btn('exaPick', x.key, '건의·품의 고르기', 'primary') : x.type === 'stuck' ? `<button class="btn sm primary" data-act="openUrl" data-url="${esc(GW.links.route(GW.routes.expenseEntry))}" data-title="결의서입력 (예산집행)">${ic('ext')}결의서입력 열기</button>` : btn('exaWrite', x.key, x.card ? '이 카드로 결의서 작성' : x.type === 'pending' ? '지출 내역 입력' : '그래도 결의서 작성', x.type === 'ready' || x.type === 'candidate' ? 'primary' : '')) + btn('exaHide', x.key, x.type === 'card' ? '내 건 아님·숨기기' : '숨기기', 'ghost');
     const row = x => `<div class="box u-m-6px-0"><span class="bdg tag">${esc(kw[x.type] || x.type)}</span> <b>${esc(head(x))}</b>${x.doc && x.doc.docNo ? ` <span class="muted">${esc(x.doc.docNo)}</span>` : ''}<div class="muted" style="font-size:13px;margin:3px 0">${esc(x.why)}</div><div class="acts u-mt-4px">${acts(x)}</div></div>`;
     const sec = (lv, t) => { const l = rep.items.filter(x => x.level === lv); return l.length ? `<div class="sec"><div class="sh">${t} <span class="muted">(${l.length}건)</span></div>${l.map(row).join('')}</div>` : ''; };
-    const body = rep.items.length ? sec('decide', '먼저 판단할 일') + sec('todo', '바로 할 수 있는 일') + sec('wait', '기다리는 일') : '<div class="box tip">판단하거나 처리할 지출결의 일이 없습니다.</div>';
-    $('#overlay').innerHTML = exaShell(`<div class="muted u-mb-8px">결재 끝난 건의·품의, 최근 120일 결의 전 카드(부서 공용 카드 포함), 내 결의서를 대조했습니다. 결의서는 차장님이 고른 건만 만듭니다.</div>${errs.length ? `<div class="box warn">읽지 못한 자료: ${esc(errs.join(' / '))}</div>` : ''}${body}<div class="acts u-mt-10px">${btn('exaRefresh', '', '다시 확인')}${rep.hidden ? btn('exaUnhide', '', `숨긴 ${rep.hidden}건 다시 보기`, 'ghost') : ''}</div>`);
+    const body = rep.items.length ? sec('decide', '먼저 판단할 일') + sec('todo', '바로 할 수 있는 일') + sec('wait', '기다리는 일') : errs.length ? '<div class="box warn">읽지 못한 자료가 있어 처리할 일이 더 있는지 확인하지 못했습니다. [다시 확인]을 눌러 주세요.</div>' : '<div class="box tip">판단하거나 처리할 지출결의 일이 없습니다.</div>';
+    $('#overlay').innerHTML = exaShell(`<div class="muted u-mb-8px">결재 끝난 건의·품의, 최근 120일 결의 전 카드(부서 공용 카드 포함), 내 결의서를 대조했습니다. 취소된 결제는 뺐습니다. 결의서는 직접 고른 건만 만듭니다.</div>${errs.length ? `<div class="box warn">읽지 못한 자료: ${esc(errs.join(' / '))}</div>` : ''}${body}<div class="acts u-mt-10px">${btn('exaRefresh', '', '다시 확인')}${rep.hidden ? btn('exaUnhide', '', `숨긴 ${rep.hidden}건 다시 보기`, 'ghost') : ''}</div>`);
   }
   const exaDash8 = s => `${String(s).slice(4, 6)}/${String(s).slice(6, 8)}`;
   const exaItem = k => exaCur && exaCur.rep.items.find(x => x.key === k);
@@ -64,7 +64,7 @@
     run: async () => {
       const r = await exaLoad().catch(() => null);
       if (!r) return {ok: false, text: '지출 점검 자료를 읽지 못했습니다.', llm: '지출 점검 자료를 읽지 못했습니다.', data: {}, cards: []};
-      const {rep} = r, text = rep.items.length ? `지출 점검: 먼저 판단할 일 ${rep.decide}건, 바로 할 수 있는 일 ${rep.todo}건${r.errs.length ? ` (읽지 못한 자료 ${r.errs.length}개)` : ''}.` : '지출결의와 관련해 판단하거나 처리할 일이 없습니다.';
+      const {rep} = r, text = rep.items.length ? `지출 점검: 먼저 판단할 일 ${rep.decide}건, 바로 할 수 있는 일 ${rep.todo}건${r.errs.length ? ` (읽지 못한 자료 ${r.errs.length}개)` : ''}.` : r.errs.length ? `지출 점검 자료 ${r.errs.length}개를 읽지 못해 처리할 일이 있는지 확인하지 못했습니다(${r.errs.join(' / ').slice(0, 120)}).` : '지출결의와 관련해 판단하거나 처리할 일이 없습니다.';
       return {ok: true, text, llm: text, data: {decide: rep.decide, todo: rep.todo}, cards: [...(rep.items.length ? [{type: 'list', title: '지출 점검', items: rep.items.slice(0, 6).map(x => ({title: x.doc ? x.doc.title : x.card ? `${x.card.merchant} ${expWon(Number(x.card.amount))}` : x.exp.title, sub: x.why, tone: x.level === 'decide' ? 'todo' : 'info'})), more: Math.max(0, rep.items.length - 6)}] : []), {type: 'nav', label: '지출 점검 열기', view: 'budget', v: 'audit'}]};
     },
   });

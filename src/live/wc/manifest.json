@@ -13,6 +13,7 @@
     "work/search-board.js",
     "todo/board.js",
     "schedule/calendar.js",
+    "schedule/calendar-month.js",
     "budget/budget.js",
     "attendance/attendance.js",
     "settings/report-settings.js",

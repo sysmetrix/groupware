@@ -34,8 +34,9 @@
   HOME_ACTS.tdFlowAdd = (el, v) => { TD.kind = v; renderMain(); const i = $('#tdQuick'); if (i) { i.scrollIntoView({block: 'center'}); i.focus(); } };
 
   // ---------- 빠른 추가: 위에서 고른 종류 탭·사업이 그대로 제목이 된다 ----------
-  const todoQKind = () => R.TD_KINDS.includes(TD.kind) ? TD.kind : '';
-  const todoQBiz = () => TD.biz ? (TD.bizName || '') : '';
+  // 고른 종류·사업은 그 탭이 보이는 개인 화면에서만 새 제목에 붙인다(다른 화면에서는 고른 줄 모르고 붙는다)
+  const todoQKind = () => (typeof S !== 'object' || !S || !S.view || S.view === 'mytodo') && R.TD_KINDS.includes(TD.kind) ? TD.kind : '';
+  const todoQBiz = () => (typeof S !== 'object' || !S || !S.view || S.view === 'mytodo') && TD.biz ? (TD.bizName || '') : '';
   function todoQuickKindHtml() {
     const k = todoQKind(), b = todoQBiz();
     if (!k && !b) return '';
