@@ -45,7 +45,7 @@
     if (el === fab || quickPanel.contains(el)) return;
     gwReturnField = el?.matches('textarea, input:not([type=password]):not([type=hidden]), [contenteditable=true]') ? el : null;
   }
-  function open() {
+  function open(quickView) {
     if (!POLICY.enabled) { toast('관리자 설정으로 GW 비서가 꺼져 있습니다.' + (POLICY.message ? ' ' + POLICY.message : '')); return; }
     if (S.updReady && autoUpdateApply(true)) return;
     govPurge();
@@ -63,6 +63,7 @@
     applyLook(); render();
     if (document.activeElement && document.activeElement !== document.body) { try { document.activeElement.blur(); } catch {} }
     if (!S.a || !S.lastRefresh || Date.now() - S.lastRefresh.getTime() > 60_000) refresh();
+    if (typeof quickView === 'string' && VIEWS.some(v => v.id === quickView)) go(quickView);
     const noticed = showNoticeIfNeeded();
     if (S.settings.verOf !== VERSION) { S.settings.verFrom = S.settings.verOf || (S.settings.seenVersion !== VERSION ? S.settings.seenVersion : '') || ''; S.settings.verOf = VERSION; S.settings.verAt = Date.now(); saveLocal(); renderHead(); renderNav(); if (S.settings.verFrom) toast(`GW 비서가 v${S.settings.verFrom} → v${VERSION} 으로 갱신되었습니다.`); }
     if (!noticed && S.settings.seenVersion !== VERSION) { const first = !S.settings.seenVersion; S.settings.seenVersion = VERSION; saveLocal(); if (!first) setTimeout(() => { if (S.open && !S.paletteOpen) openChangelog(); }, 1500); }
