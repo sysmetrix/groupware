@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {POLICY_TOPICS, policyCustomTopic, policyTopic, policyKeyClean, policyKeyMask, policyLawParse, policyBillsParse, policyMerge, policyMonths, policyMonthly, policyRise, policyRecentCount, policyRegionRows, POLICY_SYNC_TITLE, policySyncOverlay, policySyncDirty, policySyncIsRecord, policySyncNorm, policySyncRead, policySyncCompose, policySyncPick, POLICY_AGES, policyAgeSum, policyPopLegal, policyOdMonths, policyPopChange, policyLawUrl, policyBillUrl, policyFresh, policyBriefText, policyDateText} from '../src/live/policy-model.mjs';
+import {POLICY_TOPICS, policyCustomTopic, policyTopic, policyKeyClean, policyKeyMask, policyLawParse, policyBillsParse, policyMerge, policyMonths, policyMonthly, policyRise, policyRecentCount, policyRegionRows, POLICY_SYNC_TITLE, policySyncOverlay, policySyncDirty, policySyncIsRecord, policySyncNorm, policySyncRead, policySyncCompose, policySyncPick, POLICY_AGES, policyAgeSum, policyPopLegal, policyOdMonths, policyPopChange, policyLawUrl, policyBillUrl, policyFresh, policyDateText} from '../src/live/policy-model.mjs';
 
 // 아래 응답은 형식만 실제와 같고 내용은 지어낸 것이다.
 const ORDIN_XML = `<?xml version="1.0" encoding="UTF-8"?><OrdinSearch><target>ordin</target><totalCnt>3</totalCnt><resultCode>00</resultCode><resultMsg>success</resultMsg>
@@ -110,14 +110,6 @@ test('바로가기 주소는 고정 주소 + 인코딩, 캐시 신선도, 날짜
   assert.equal(policyFresh({sig: 'a', at: 1000}, 'b', 2000, 5000), false);
   assert.equal(policyFresh({sig: 'a', at: 1000}, 'a', 9000, 5000), false);
   assert.equal(policyDateText('20261202'), '2026-12-02');
-});
-
-test('보고서 문단: 계산한 숫자만, 출처 줄', () => {
-  const t = policyBriefText({label: '청소년', at: '2026-12-08 10:00', bills: {ok: true, total: 138, recent3: 21}, rise: {rising: true, recentAvg: 7, baseAvg: 4}, laws: {ok: true, total: 20, recent1y: 6}, ordins: {ok: true, region: '부천시', count: 21, recent1y: 3}, pop: {region: '부천시', ageLabel: '10대', change: {from: '202412', to: '202511', a: 63000, b: 62097, diff: -903}}});
-  assert.match(t, /138건 발의/); assert.match(t, /최근 3개월 21건/); assert.match(t, /7\.0건으로 앞선 9개월 월평균 4\.0건/);
-  assert.match(t, /부천시 10대 인구는 2025년 11월 62,097명으로 2024년 12월보다 903명 줄었습니다/);
-  assert.match(t, /출처: 열린국회정보/);
-  assert.equal(policyBriefText({label: 'x'}), '');
 });
 
 test('다른 PC와 맞추기: 기록 읽기·쓰기, 나중에 고친 쪽이 이김, 옛 키는 올림', async () => {

@@ -282,20 +282,6 @@ export function policyCachePrune(cache, keep, now, opt = POLICY_CACHE_KEEP) {
   return drop.size ? Object.fromEntries(Object.entries(c).filter(([k]) => !drop.has(k))) : c;
 }
 
-// 보고서 문단(추진 배경용). 숫자는 계산한 값만 쓴다.
-export function policyBriefText(o) {
-  const lines = [];
-  const ym = s => `${String(s).slice(0, 4)}년 ${+String(s).slice(4, 6)}월`;
-  if (o.bills && o.bills.ok) lines.push(`제22대 국회에 이름에 '${o.label}'이(가) 들어간 법률안이 ${o.bills.total}건 발의되었습니다${o.bills.recent3 !== null && o.bills.recent3 !== undefined ? `(최근 3개월 ${o.bills.recent3}건)` : ''}.`);
-  if (o.rise && o.rise.rising) lines.push(`최근 3개월 월평균 ${o.rise.recentAvg.toFixed(1)}건으로 앞선 9개월 월평균 ${o.rise.baseAvg.toFixed(1)}건보다 늘었습니다.`);
-  if (o.laws && o.laws.ok) lines.push(`이름에 '${o.label}'이(가) 들어간 현행 법령은 ${o.laws.total}개이며, 최근 1년 안에 제·개정된 것은 ${o.laws.recent1y}개입니다.`);
-  if (o.ordins && o.ordins.ok) lines.push(`${o.ordins.region}의 관련 현행 자치법규는 ${o.ordins.count}건이며, 최근 1년 안에 제·개정된 것은 ${o.ordins.recent1y}건입니다.`);
-  if (o.pop && o.pop.change) { const c = o.pop.change; lines.push(`${o.pop.region} ${o.pop.ageLabel} 인구는 ${ym(c.to)} ${c.b.toLocaleString('ko-KR')}명으로 ${ym(c.from)}보다 ${Math.abs(c.diff).toLocaleString('ko-KR')}명 ${c.diff < 0 ? '줄었' : '늘었'}습니다.`); }
-  if (o.notices && o.notices.n) lines.push(`의견 제출을 받고 있는 관련 입법예고는 ${o.notices.n}건입니다${o.notices.soon ? `(7일 안 마감 ${o.notices.soon}건)` : ''}.`);
-  if (o.benefits && o.benefits.n) lines.push(`정부24·복지로에 안내된 관련 지원 서비스는 ${o.benefits.n}건이며, 부천시 서비스가 ${o.benefits.local}건 포함됩니다.`);
-  if (lines.length) lines.push(`(출처: 열린국회정보·법제처 국가법령정보·행정안전부 주민등록 인구${o.notices || o.benefits ? '·정부24·복지로' : ''}, ${o.at || ''} 조회)`);
-  return lines.join('\n');
-}
 
 // 홈 '정책 동향' 카드용 요약(v1.107). cache 는 화면이 받아 둔 법률안 묶음 {full, total, rows}. 계산만 하고 그리지 않는다.
 // 월별 막대는 12개월(이번 달 포함, 이번 달은 집계 중), 늘어남 판단은 지난달까지(partial). 키 없이 받은 자료(full=false)는 건수만 말한다.
@@ -545,8 +531,6 @@ export function policyDongTop(dl, key, n = 8) {
   return {sum, top: list.slice().sort((a, b) => b[k] - a[k] || a.n.localeCompare(b.n)).slice(0, n).map(d => ({n: d.n, v: d[k], pct: sum ? d[k] / sum * 100 : 0}))};
 }
 
-// 새 자료: 마지막 방문일(YYYYMMDD) 뒤에 나온(date 가 더 큰) 건수. 방문 기록이 없으면 null(비교할 기준이 없다).
-export const policyNewCount = (rows, prevVisit8) => (polDate8(prevVisit8) ? (rows || []).filter(r => r && r.date && r.date > polDate8(prevVisit8)).length : null);
 // 마지막 방문일 갱신: 같은 날 다시 열어도 '지난 방문'은 오늘이 아니라 이전 날을 유지한다. visit = {cur, prev}.
 export function policyVisitNext(visit, today8) {
   const t = polDate8(today8), v = visit && typeof visit === 'object' ? visit : {};
@@ -555,35 +539,6 @@ export function policyVisitNext(visit, today8) {
   return {cur: t, prev: polDate8(v.cur)};
 }
 
-// 핵심 한눈에: 지금 주제에서 눈여겨볼 것 최대 6개. o = {t8, bills{full,total,rows}, notices[], petitions[], reports[], gov[], benefits[], popChange, ageLabel, prevVisit}
-// 각 항목 {id, tab(자료 목록에서 열 탭), tone('up'|'hot'|''), k(이름표), t(한 줄 핵심), s(보조 줄)}. 받지 못한 자료는 항목을 만들지 않는다(0건으로 말하지 않는다).
-export function policyHighlights(o) {
-  const out = [], t8 = polDate8(o && o.t8), num = n => Number(n).toLocaleString('ko-KR');
-  if (!t8) return out;
-  const b = o.bills;
-  if (b && b.full) {
-    const series = policyMonthly(b.rows, t8.slice(0, 6), 13), rise = policyRise(series, {partial: true}), r3 = rise.recentSum;
-    if (rise.enough) out.push({id: 'bill', tab: 'bill', tone: rise.rising ? 'up' : '', k: '법률안', t: `최근 3개월 ${r3}건 · 월 ${rise.recentAvg.toFixed(1)}건`, s: rise.baseAvg > 0 ? `앞선 9개월(월 ${rise.baseAvg.toFixed(1)}건)의 ${(rise.recentAvg / rise.baseAvg).toFixed(1)}배${rise.rising ? ' · 늘어남' : ''}` : '앞선 9개월은 0건'});
-  }
-  if (Array.isArray(o.notices) && o.notices.length) {
-    const rows = policyFeedSort('notice', o.notices, t8), soon = rows.filter(r => policyDday(r.due, t8) <= 7);
-    if (rows.length) out.push({id: 'notice', tab: 'notice', tone: soon.length ? 'hot' : '', k: '입법예고', t: `의견 받는 중 ${rows.length}건`, s: soon.length ? `7일 안 마감 ${soon.length}건 · 가장 빠른 ${policyDdayText(policyDday(rows[0].due, t8))}` : `가장 빠른 마감 ${policyDdayText(policyDday(rows[0].due, t8))}`});
-  }
-  if (Array.isArray(o.benefits) && o.benefits.length) {
-    const rows = policyFeedSort('benefit', o.benefits, t8), by = [0, 1, 2].map(k => rows.filter(r => r.rank === k).length);
-    if (rows.length) out.push({id: 'benefit', tab: 'benefit', tone: '', k: '지원 서비스', t: `${num(rows.length)}건 안내`, s: `부천시 ${by[0]}건 · 경기도 ${by[1]}건 · 중앙 ${by[2]}건`});
-  }
-  if (o.facility && o.facility.n) out.push({id: 'facility', tab: 'facility', tone: '', k: '청소년 시설', t: `부천시 ${o.facility.n}곳${o.facility.ours ? ` · 재단 운영 ${o.facility.ours}곳` : ''}`, s: o.facility.grade ? `안전 종합평가 ${o.facility.grade}(${o.facility.yr}년)` : '안전 평가는 시설 목록에서'});
-  if (o.cert && o.cert.n) out.push({id: 'cert', tab: 'cert', tone: '', k: '인증 프로그램', t: `부천시 ${o.cert.n}개`, s: o.cert.last ? `가장 최근 등록 ${policyDateText(o.cert.last)}` : '청소년 활동 인증'});
-  if (Array.isArray(o.gov) && o.gov.length) out.push({id: 'gov', tab: 'gov', tone: '', k: '정부 발표', t: `최근 30일 ${num(o.gov.length)}건`, s: String(o.gov[0].name || '').slice(0, 34)});
-  const pv = polDate8(o.prevVisit);
-  if (pv) {
-    const by = [['bill', '법률안', b && b.rows], ['petition', '청원', o.petitions], ['report', '연구보고서', o.reports], ['gov', '정부 발표', o.gov]].map(([tab, n, rows]) => ({tab, n, c: policyNewCount(rows, pv) || 0})).filter(x => x.c > 0).sort((a, c) => c.c - a.c);
-    const sum = by.reduce((a, x) => a + x.c, 0);
-    if (sum) out.unshift({id: 'new', tab: by[0].tab, tone: 'up', k: '새 자료', t: `지난 방문(${pv.slice(4, 6)}.${pv.slice(6)}) 이후 ${num(sum)}건`, s: by.slice(0, 3).map(x => `${x.n} ${x.c}`).join(' · ')});
-  }
-  return out.slice(0, 6);
-}
 
 // ---------- v1.116 청소년 시설(수련시설)·수련활동 신고·본회의 표결 ----------
 // 성평등가족부 청소년수련시설(공공데이터포털 15109777, apis.data.go.kr/1383000/gmis/teenTrftServiceV2/getTeenTrftListV2): 시도·시군구로 거른다(경기 200곳, 부천 6곳, 2026-12-10 실측).
@@ -817,16 +772,6 @@ export function policyHeadParts(label, narr) {
   if (pop && pop.v && pop.v.rel && pop.v.pct !== null && pop.v.pct !== undefined && Math.abs(pop.v.pct) >= 1) out.push({w: 4, tone: pop.v.diff < 0 ? 'down' : 'up', go: pop.go, text: `${pop.v.region || '부천시'} ${pop.v.age ? pop.v.age + ' 인구' : '인구'}는 1년 전보다 ${Math.abs(pop.v.pct).toFixed(1)}% ${pop.v.diff < 0 ? '줄었습니다' : '늘었습니다'}`});
   if (!out.length) { const facts = []; if (b && b.v && b.v.total !== undefined) facts.push(`법률안 ${num(b.v.total)}건`); if (n && n.v) facts.push(`의견 받는 입법예고 ${num(n.v.n)}건`); return [{w: 0, tone: '', calm: true, go: null, text: `눈에 띄는 변화는 없습니다${facts.length ? ' (' + facts.join(', ') + ')' : ''}`}]; }
   return out.sort((x, y) => y.w - x.w).slice(0, 2);
-}
-export function policyHeadline(label, narr) {
-  const parts = policyHeadParts(label, narr);
-  return parts.length ? `‘${label}’: ${parts.map(x => x.text).join('. ')}.` : '';
-}
-// 보고서 문단: 해석 문장을 묶음(입법·제도 / 지역 현황 / 지원·정책 발표)별로 옮긴다. 출처 줄과 조회 시각을 붙인다.
-export function policyReportText(label, narr, at) {
-  const G = [['law', '국회·입법'], ['local', '부천시 현황'], ['support', '지원·정부 발표']], lines = [];
-  for (const [g, name] of G) { const t = (narr || []).filter(x => x.g === g).map(x => x.text); if (t.length) lines.push(`■ ${name}\n${t.join(' ')}`); }
-  return lines.length ? `[정책 동향 · ${label}]\n${lines.join('\n')}\n(출처: 열린국회정보·법제처·행정안전부·정책브리핑·정부24·복지로·성평등가족부·한국청소년활동진흥원${at ? ', ' + at + ' 조회' : ''})` : '';
 }
 // 근거 바구니: 보고서에 쓸 자료를 담아 둔다(이 PC에만 저장). 같은 제목·날짜는 한 번만, 최대 POLICY_BASKET_MAX개, 주소는 https 만.
 export const POLICY_BASKET_MAX = 40;
@@ -1267,6 +1212,65 @@ export function policyKpis(o) {
   if (f && f.n) out.push({id: 'field', label: '청소년 시설(부천시)', value: num(f.n) + '곳', sub: `재단 운영 ${num(f.ours)}곳${o.certN ? ` · 인증 프로그램 ${num(o.certN)}개` : ''}`, tone: '', badge: f.grade ? '안전 ' + f.grade.replace(/^모두 /, '') : '', viz: null, go: {mode: 'local', at: 'found'}});
   return out;
 }
+// ---- 시설·현장 첫 화면('오늘 챙길 것') ----
+const POL_NEW_SRC = [['notices', '입법예고'], ['bills', '법률안'], ['petitions', '청원'], ['reports', '연구보고서'], ['gov', '정부 발표'], ['laws', '법령'], ['ordins', '자치법규'], ['rules', '행정규칙'], ['expcs', '법령해석']];
+// 챙길 것 목록: 7일 안에 마감되는 입법예고(가까운 순) + 지난 방문 이후 새 자료. 입력은 policyNewItems 와 같다. 같은 자료는 한 번만 넣는다(같은 의안의 입법예고와 법률안은 입법예고 하나로).
+// due·news 는 건수이고 null 은 '모름'(입법예고를 못 받음 / 비교할 지난 방문이 없거나 받은 자료가 하나도 없음). 줄이 limit 를 넘어도 새 자료 두 줄은 자리를 남긴다.
+export function policyFieldFeed(o, limit = 6) {
+  const x = o || {}, t8 = polDate8(x.t8), pv = polDate8(x.prevVisit), miss = POL_NEW_SRC.filter(([k]) => !Array.isArray(x[k])).map(s => s[1]);
+  const live = t8 && Array.isArray(x.notices) ? policyFeedSort('notice', x.notices.filter(r => r && r.name), t8) : null, ids = new Set(), key = (name, date, url) => [name, date, url || ''].join('|');
+  const soon = (live || []).filter(r => policyDday(r.due, t8) <= 7 && !ids.has(String(r.id)) && ids.add(String(r.id))), dueKeys = new Set(soon.map(r => key(r.name, r.due, r.url)));
+  let news = pv && miss.length < POL_NEW_SRC.length ? policyNewItems(x, 999).filter(n => n.kind !== '입법예고' || !dueKeys.has(key(n.name, n.date, n.url))) : null;
+  if (news) {
+    const fresh = new Set(news.filter(n => n.kind === '입법예고').map(n => key(n.name, n.date, n.url))), seen = new Set();
+    const bills = new Set([...soon, ...(live || []).filter(r => fresh.has(key(r.name, r.due, r.url)))].map(r => policyBillUrl(r.id)));
+    news = news.filter(n => { const k = n.kind + '|' + key(n.name, n.date, n.url); return (n.kind === '입법예고' || !bills.has(n.url)) && !seen.has(k) && seen.add(k); });
+  }
+  const nw = news || [], nDue = Math.min(soon.length, limit - Math.min(nw.length, 2)), near = soon.length ? policyDday(soon[0].due, t8) : null;
+  const items = [
+    ...soon.slice(0, nDue).map(r => { const d = policyDday(r.due, t8); return {kind: '입법예고', name: String(r.name), date: r.due, when: policyDdayText(d), url: r.url || '', sub: String(r.sub || ''), hot: d <= 3}; }),
+    ...nw.slice(0, limit - nDue).map(n => ({kind: n.kind, name: n.name, date: n.date, when: n.when || `${+n.date.slice(4, 6)}/${+n.date.slice(6)}`, url: n.url, sub: n.sub, hot: false})),
+  ];
+  return {due: live ? soon.length : null, near, nearN: soon.filter(r => policyDday(r.due, t8) === near).length, live: live ? live.length : null, news: news ? nw.length : null, since: pv, miss, items, moreNotice: !!live && live.length > items.filter(i => i.kind === '입법예고').length, moreNews: nw.length > limit - nDue};
+}
+// 첫 화면의 큰 한 문장과 덧붙이는 말. f = policyFieldFeed 결과, state = 입법예고를 못 받은 까닭('연결 필요'|'조회 못 함'|'받는 중'). 확인하지 못한 것은 '없다'고 말하지 않는다.
+export function policyFieldLead(f, state = '받는 중') {
+  const num = n => Number(n).toLocaleString('ko-KR'), nw = f.news, rest = f.miss.filter(m => m !== '입법예고'), notes = [];
+  let text;
+  if (f.due === null) {
+    text = nw ? `새 자료 ${num(nw)}건이 있습니다` : state === '연결 필요' ? '입법예고를 보려면 열린국회 연결이 필요합니다' : state === '조회 못 함' ? '입법예고를 조회하지 못했습니다' : rest.length === POL_NEW_SRC.length - 1 ? '자료를 받는 중입니다' : '입법예고를 받는 중입니다';
+    if (nw) notes.push(state === '연결 필요' ? '입법예고는 열린국회를 연결하면 볼 수 있습니다.' : state === '조회 못 함' ? '입법예고는 조회하지 못했습니다.' : '입법예고는 아직 받는 중입니다.');
+  } else {
+    const due = f.due ? `${f.near === 0 ? '오늘' : f.near === 1 ? '내일' : f.near + '일 뒤'} 마감되는 입법예고 ${num(f.nearN)}건` : '', none = nw === 0 && !rest.length; // none: 모든 자료를 받아 보고도 새 것이 없을 때만 참
+    text = due ? (nw ? `${due}, 새 자료 ${num(nw)}건이 있습니다` : none ? `${due}이 있고, 새 자료는 없습니다` : `${due}이 있습니다`)
+      : nw ? `7일 안에 마감되는 입법예고는 없고, 새 자료 ${num(nw)}건이 있습니다` : none ? '7일 안에 마감되는 입법예고와 새 자료가 없습니다' : '7일 안에 마감되는 입법예고가 없습니다';
+  }
+  if (!f.since) notes.push('처음 열어서 새 자료를 비교할 기준이 없습니다. 다음에 열 때부터 보여 드립니다.');
+  else {
+    if (nw) notes.push(`새 자료는 지난 방문(${policyDateText(f.since)}) 이후 나온 것입니다.`);
+    if (rest.length && rest.length < POL_NEW_SRC.length - 1) notes.push(`받지 못한 자료는 새 자료에 세지 않았습니다(${rest.join(', ')}).`);
+  }
+  return {text, notes};
+}
+// 시설별 신고된 수련활동 막대: 많은 순. 신고 자료가 붙지 않은 시설은 0건으로 그리지 않고 miss 로 센다. view = policyFacilityView 결과.
+export function policyFieldFacilities(view) {
+  const all = (Array.isArray(view) ? view : []).filter(r => r && r.name), rows = all.filter(r => r.act && Number.isFinite(r.act.n)).map(r => ({id: String(r.id || ''), name: String(r.name), n: r.act.n, ours: !!r.ours})).sort((a, b) => b.n - a.n || b.ours - a.ours || a.name.localeCompare(b.name, 'ko'));
+  const max = Math.max(1, ...rows.map(r => r.n));
+  return {rows: rows.map(r => ({...r, w: r.n ? Math.max(2, Math.round(r.n / max * 100)) : 0})), miss: all.length - rows.length, ours: rows.filter(r => r.ours).length};
+}
+// 지원 서비스 띠: 신청 기간이 지난 것은 뺀다. 못 받았으면 null.
+export function policyFieldSupport(rows, today8) {
+  if (!Array.isArray(rows) || !polDate8(today8)) return null;
+  const live = policyFeedSort('benefit', rows, today8);
+  return {total: live.length, segs: ['부천시', '경기도', '중앙'].map((label, i) => ({label, n: live.filter(r => r.rank === i).length}))};
+}
+// 인구 추이 선: 점이 셋 이상일 때만 선을 그린다. points = policyPopSeries 결과, ch = policyPopChange 결과. 둘 다 없으면 null.
+export function policyFieldPop(points, ch) {
+  const pts = (Array.isArray(points) ? points : []).filter(x => x && Number.isFinite(x.v)), now = pts.length ? pts[pts.length - 1].v : ch && Number.isFinite(ch.b) ? ch.b : null;
+  if (now === null) return null;
+  const pct = ch && Number.isFinite(ch.pct) ? ch.pct : null;
+  return {pts: pts.length > 2 ? pts : [], now, change: pct === null ? '' : Math.abs(pct) < 0.05 ? '1년 전과 비슷함' : `1년 전보다 ${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`};
+}
 
 // ---------- v1.144 대상·분야별 하위 탭(현장 탭) ----------
 // 설계: D:\Coding\Aside\2026-12-11_정책동향_대상별탭_설계\설계.md
@@ -1558,4 +1562,67 @@ export function policyPmNarr(v, o = {}) {
   if (!v.selfFin) out.push({id: 'pm-fin', g: 'mgmt', tone: '', text: `재무관리목표는 전국 ${pmFmtN(o.nFin || 0)}개 기관만 공시해 우리 재단은 대상이 아니므로 부채비율은 견줄 수 없습니다.`});
   else if (v.selfFin.ratio !== null) out.push({id: 'pm-fin', g: 'mgmt', tone: '', text: `재무관리목표의 부채비율은 ${v.selfFin.ratio}입니다(목표 연도 ${v.selfFin.goalYear || '–'}).`});
   return out;
+}
+
+// ---------- 공공·경영 첫 화면(정원 분포·비중·비슷한 기관) ----------
+// 순위·중앙값은 policyPmView 의 값을 그대로 쓴다(보고서 초안 문장과 숫자가 갈라지지 않게). 정원 두 칸이 모두 빈 기관은 0명으로 그리지 않고 blank 로 센다.
+const pmKnown = m => !!m && (Number.isFinite(m.regular) || Number.isFinite(m.fixed));
+/** 화면에 짧게 쓰는 기관 이름(재단법인 같은 앞말만 뺀다). */
+export const policyPmShort = name => String(name || '').replace(/^\s*(?:재단법인|사단법인|\(재\)|\(사\))\s*/, '').trim();
+/** 0부터 최대값을 덮는 둥근 눈금(칸 4개 이하, 1·2·5 배수). 282 → [0, 100, 200, 300]. */
+export function policyPmTicks(max) {
+  const m = Number.isFinite(max) && max > 0 ? max : 1, base = 10 ** Math.floor(Math.log10(m / 4));
+  const step = Math.max(1, [1, 2, 5, 10].map(k => k * base).find(s => m / s <= 4) || 10 * base);
+  return Array.from({length: Math.ceil(m / step) + 1}, (_, i) => i * step);
+}
+/** 점 쌓기: 작은 값부터 놓되, 같은 층의 앞 점과 gap 보다 가까우면 한 층 위로 올린다. xs 와 같은 차례의 층 번호(0부터). */
+export function policyPmStack(xs, gap) {
+  const last = [], out = new Array(xs.length);
+  for (const i of xs.map((_, k) => k).sort((a, b) => xs[a] - xs[b] || a - b)) {
+    let lv = last.findIndex(x => xs[i] - x >= gap - 1e-9);
+    if (lv < 0) lv = last.length;
+    last[lv] = xs[i]; out[i] = lv;
+  }
+  return out;
+}
+/** 정원이 가장 가까운 위 n곳·아래 n곳을 정원 큰 순으로. 정원이 같은 기관은 우리 재단 바로 아래에 둔다. 모자라면 있는 만큼만 보인다. */
+export function policyPmNear(mem, self = POLICY_PM_SELF, n = 3) {
+  const rows = (mem || []).filter(pmKnown).map(m => ({name: m.name, total: pmHead(m)})), me = rows.find(r => policyPmIsSelf(r.name, self));
+  if (!me) return [];
+  const peers = rows.filter(r => policyPmPeer(r.name) && !policyPmIsSelf(r.name, self)).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'ko'));
+  const up = peers.filter(r => r.total > me.total).slice(-n), down = peers.filter(r => r.total <= me.total).slice(0, n);
+  return up.length + down.length ? [...up, {...me, me: true}, ...down] : [];
+}
+/** 첫 화면 자료: 첫 문장, 점(정원), 비중, 비슷한 기관. o = {memYear} */
+export function policyPmFirst(mem, self = POLICY_PM_SELF, o = {}) {
+  const v = policyPmView([], mem, 'peer', self), rows = mem || [], yr = o.memYear ? o.memYear + '년 ' : '';
+  const peerRows = rows.filter(r => policyPmPeer(r.name) && !policyPmIsSelf(r.name, self)), peers = peerRows.filter(pmKnown), found = rows.find(r => policyPmIsSelf(r.name, self)), me = pmKnown(found) ? pmHead(found) : null;
+  const tie = me === null ? 0 : peers.filter(r => pmHead(r) === me).length, median = peers.length ? v.peerHeadMedian : null, blank = peerRows.length - peers.length;
+  const head = me === null
+    ? found ? `${yr}인원현황에 우리 재단의 정원 값이 비어 있습니다` : peers.length ? `${yr}인원현황에서 우리 재단을 찾지 못했습니다` : `${yr}인원현황에 우리 재단과 비교 기관이 모두 없습니다`
+    : peers.length ? `정원 ${pmFmtN(me)}명, 여성·청소년 기관 ${pmFmtN(v.rankOf)}곳 중 ${tie ? '공동 ' : ''}${v.rank}위입니다` : `정원 ${pmFmtN(me)}명이며, 자료에 비교할 여성·청소년 기관이 없습니다`;
+  const dots = [...peers.map(r => ({name: r.name, total: pmHead(r), me: false})), ...(me === null ? [] : [{name: found.name, total: me, me: true}])].sort((a, b) => a.total - b.total);
+  const vals = peers.map(pmHead), lo = Math.min(...vals), hi = Math.max(...vals);
+  const label = peers.length ? `기관별 정원 분포. 비교 기관 ${pmFmtN(peers.length)}곳의 정원은 ${pmFmtN(lo)}명에서 ${pmFmtN(hi)}명 사이이고 중앙값은 ${pmFmtN(median)}명입니다. ${me === null ? '우리 재단은 자료에 없습니다.' : `우리 재단은 ${pmFmtN(me)}명으로 ${pmFmtN(v.rankOf)}곳 중 ${tie ? '공동 ' : ''}${v.rank}위입니다.`}` : '';
+  const pct = x => (x === null ? null : Math.round(x * 100)), selfFull = me !== null && Number.isFinite(found.regular) && Number.isFinite(found.fixed);
+  return {head, label, dots, median, me, peerN: peers.length, blank, share: {self: selfFull ? pct(v.selfShare) : null, peer: pct(v.peerShareMedian), peerN: v.peerShareN}, near: policyPmNear(rows, self)};
+}
+/** 점그림 자리. width = 그 그림이 보일 가장 좁은 폭(px). x 는 퍼센트, up 은 축에서 위로 잰 px 라 폭이 늘어도 점과 글자가 찌그러지지 않는다. */
+export function policyPmPlot(first, width) {
+  const ticks = policyPmTicks(Math.max(0, ...first.dots.map(d => d.total), first.median || 0)), top = ticks[ticks.length - 1], pad = 3;
+  const X = v => Math.round((pad + v / top * (100 - pad * 2)) * 100) / 100, px = d => d / 100 * width;
+  const peers = first.dots.filter(d => !d.me), lv = policyPmStack(peers.map(d => X(d.total)), 10 / width * 100);
+  const dots = peers.map((d, i) => ({...d, x: X(d.total), up: 6 + lv[i] * 10})), mine = first.dots.find(d => d.me);
+  if (mine) { const x = X(mine.total), near = dots.filter(d => Math.abs(px(d.x - x)) < 13).map(d => d.up); dots.push({...mine, x, up: near.length ? Math.max(...near) + 13 : 9}); }
+  const side = (x, prefer, w) => (prefer === 'end' ? (px(x) >= w ? 'end' : 'start') : (px(100 - x) >= w ? 'start' : 'end'));
+  const mx = first.median === null ? null : X(first.median), self = dots.find(d => d.me) || null;
+  // 글자 두 줄: 윗줄은 중앙값, 아랫줄은 우리 재단. 우리 재단 글자는 중앙값 점선 반대쪽으로 뻗는다.
+  return {ticks: ticks.map(t => ({v: t, x: X(t)})), dots, median: mx === null ? null : {x: mx, side: side(mx, self && self.x > mx ? 'end' : 'start', 150)}, self: self && {x: self.x, up: self.up, side: side(self.x, mx !== null && self.x < mx ? 'end' : 'start', 105)}, h: Math.max(20, ...dots.map(d => d.up + (d.me ? 9 : 6)))};
+}
+/** 재무관리목표 한 줄. 자료가 있으면 그 값을, 없으면 왜 없는지를 말한다. o = {nFin} */
+export function policyPmFinLine(v, o = {}) {
+  if (!o.nFin) return '재무관리목표는 받은 자료가 없어 견주지 못했습니다.';
+  if (!v.selfFin) return '우리 재단은 재무관리목표 공시 대상이 아닙니다.';
+  if (v.selfFin.ratio === null) return '재무관리목표에 우리 재단의 부채비율 값이 비어 있습니다.';
+  return `재무관리목표의 부채비율은 ${v.selfFin.ratio}입니다(목표 연도 ${v.selfFin.goalYear || '–'}${v.peerRatioMedian === null ? '' : `, 비교 기관 ${pmFmtN(v.peerRatioN)}곳 중앙값 ${Math.round(v.peerRatioMedian * 10) / 10}`}).`;
 }

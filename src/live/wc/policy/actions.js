@@ -1,17 +1,23 @@
 // GW 비서 · 정책 동향(왼쪽 메뉴) 화면의 처리기 (v1.91, v1.95 다른 PC와 맞추기).
 // core/events.js 의 default 가 data-act 이름으로 HOME_ACTS 를 부른다. 처리기는 (el, v, e) 를 받는다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
-  HOME_ACTS.polTopic = (el, v, e) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; p.topic = v; p.popAge = ''; p.popRangeDraft = null; p.more = 20; p.customOpen = false; p.mon = ''; p.st = ''; polViewSave(); renderMain(); };
-  // v1.127 직접 입력칸은 늘 보인다. 쓰던 글자는 화면이 다시 그려져도 남도록 customDraft 에 둔다.
+  // 주제 줄 펼치기·접기. 고르거나 찾아서 접히면 누르던 칩이 사라지므로 초점을 [주제 바꾸기]로 옮긴다.
+  const polPickClose = p => { const was = !!p.pickOpen; p.pickOpen = false; return () => { if (was) setTimeout(() => root.getElementById('polPickBtn')?.focus({preventScroll: true}), 0); }; };
+  HOME_ACTS.polPickToggle = () => { const p = policyState(); p.pickOpen = !p.pickOpen; renderMain(); };
+  // 시설·현장의 접힌 현황 표: 여닫는 것은 브라우저가 하고, 다시 그려도 그대로이게 상태만 적어 둔다(누르는 순간의 open 은 바뀌기 전 값).
+  HOME_ACTS.polFieldBoard = el => { const d = el.closest('details'); if (d) policyState().fieldBoard = !d.open; };
+  HOME_ACTS.polTopic = (el, v, e) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; const focusPick = polPickClose(p); p.topic = v; p.popAge = ''; p.popRangeDraft = null; p.more = 20; p.customOpen = false; p.mon = ''; p.st = ''; polViewSave(); renderMain(); focusPick(); };
+  // v1.127 직접 입력칸은 주제 줄을 펼치면 보인다. 쓰던 글자는 화면이 다시 그려져도 남도록 customDraft 에 둔다.
   function polCustomInput(t) { policyState().customDraft = t.value; }
   // 저장해 둔 직접 입력 주제를 지운다(다른 PC에도 반영). 지금 그 주제를 보고 있었다면 청소년으로 돌아간다.
   HOME_ACTS.polCustomClear = () => { const p = policyState(); p.custom = null; p.customDraft = ''; if (p.topic === 'custom') { p.topic = 'youth'; p.more = 20; p.mon = ''; p.st = ''; } polViewSave(); if (typeof policyLocalChange === 'function') policyLocalChange({custom: []}); renderMain(); };
   HOME_ACTS.polCustomApply = (el, v, e) => {
     const p = policyState(), t = R.policyCustomTopic(($('#polCustom') || {}).value);
     if (!t) { toast('두 글자 이상 낱말을 넣어 주세요.'); const i = $('#polCustom'); if (i) i.focus(); return; }
+    const focusPick = polPickClose(p);
     p.custom = t; p.topic = 'custom'; p.popAge = ''; p.more = 20; p.customOpen = false; p.customDraft = ''; p.mon = ''; p.st = ''; polViewSave(); // 적용하면 칸은 다시 빈 칸(찾은 주제는 칩으로 남는다)
     if (typeof policyLocalChange === 'function') policyLocalChange({custom: t.words}); // 다른 PC에도 같은 주제
-    renderMain();
+    renderMain(); focusPick();
   };
   // v1.114: 'benefit'(지원 서비스)가 빠져 있어 이 탭을 눌러도 아무 일도 일어나지 않던 것을 고침. 탭 목록은 POL_TABS 한 곣에서 만든다.
   HOME_ACTS.polLocalSub = (el, v) => { const p = policyState(); p.localSub = v === 'found' ? 'found' : 'pop'; p.mode = 'local'; polViewSave(); renderMain(); };

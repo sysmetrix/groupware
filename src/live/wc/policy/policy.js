@@ -473,8 +473,6 @@
     const a = m[yms[0]].rng, b = m[yms[yms.length - 1]].rng;
     return {from: yms[0], to: yms[yms.length - 1], a, b, diff: b - a, pct: a ? (b - a) / a * 100 : null};
   }
-  // 인구 카드 아래 줄에 함께 보일 다른 연령 무리
-  const polAgeOthers = (key, row) => [['youth', '청소년(9~24세)'], ['young', '청년(19~34세)']].filter(([k]) => k !== key).map(([k, n]) => `${n} ${polNum(row[k])}명`).join(' · ');
   const polNum = n => (Number(n) || 0).toLocaleString('ko-KR');
   const polYmText = ym => `${String(ym).slice(2, 4)}.${String(ym).slice(4, 6)}`;
   const polAt = at => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };

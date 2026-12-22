@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {policyTopicTrend, policyTopicMatrix, policySnapNext, policyWeekly, policyNewItems, policyNarrative, policyHeadline, policyHeadParts, policyReportText, policyBasketClean, policyBasketAdd, policyBasketRemove, policyBasketText, POLICY_BASKET_MAX} from '../src/live/policy-model.mjs';
+import {policyTopicTrend, policyTopicMatrix, policySnapNext, policyWeekly, policyNewItems, policyNarrative, policyHeadParts, policyBasketClean, policyBasketAdd, policyBasketRemove, policyBasketText, POLICY_BASKET_MAX} from '../src/live/policy-model.mjs';
 
 // 아래 자료는 모두 지어낸 것이다.
 const T = '20261210', YM = '202612';
+const headline = (label, narr) => { const p = policyHeadParts(label, narr); return p.length ? `‘${label}’: ${p.map(x => x.text).join('. ')}.` : ''; };
 const mk = (ym, n, extra = {}) => Array.from({length: n}, (_, i) => ({id: `${ym}-${i}`, name: `법안 ${ym}-${i}`, date: ym + '10', committee: '예시위원회', result: '', ...extra}));
 const flat = () => ['202602', '202603', '202604', '202605', '202606', '202607', '202608', '202609', '202610'].flatMap(m => mk(m, 2));
 const surge = () => [...flat(), ...mk('202611', 6), ...mk('202610', 4), ...mk('202609', 4)];
@@ -73,13 +74,10 @@ test('해석 문장: 기준을 밝히고, 받지 못한 자료는 문장을 만�
   assert.equal(g[0].tone, 'down'); assert.match(g[0].text, /눈에 띄게 줄었습니다/);
 });
 
-test('한 줄 결론과 보고서 문단: 해석 문장에서 만들고 출처를 붙인다', () => {
+test('한 줄 결론: 근거 숫자가 없으면 있지도 않은 변화를 말하지 않는다', () => {
   const narr = [{id: 'bill', g: 'law', tone: 'up', text: '법안 문장.'}, {id: 'notice', g: 'law', tone: 'hot', text: '예고 문장.'}, {id: 'pop', g: 'local', tone: 'down', text: '인구 문장.'}, {id: 'gov', g: 'support', tone: '', text: '발표 문장.'}];
-  assert.equal(policyHeadline('청소년', []), '');
-  assert.match(policyHeadline('청소년', narr), /눈에 띄는 변화는 없습니다/); // 근거 숫자(v)가 없으면 있지도 않은 변화를 말하지 않는다
-  const t = policyReportText('청소년', narr, '12/10 21:00');
-  assert.match(t, /^\[정책 동향 · 청소년\]\n■ 국회·입법\n법안 문장\. 예고 문장\.\n■ 부천시 현황\n인구 문장\.\n■ 지원·정부 발표\n발표 문장\.\n\(출처: .*12\/10 21:00 조회\)$/);
-  assert.equal(policyReportText('청소년', [], ''), '');
+  assert.equal(headline('청소년', []), '');
+  assert.match(headline('청소년', narr), /눈에 띄는 변화는 없습니다/); // 근거 숫자(v)가 없으면 있지도 않은 변화를 말하지 않는다
 });
 
 test('근거 바구니: 정리·중복·한도·https 만, 번호 붙은 참고 자료 글', () => {
@@ -105,7 +103,7 @@ test('한 줄 결론: 숫자가 들어가고 급한 것이 먼저이며, 주제�
   const a = policyHeadParts('청소년', up);
   assert.equal(a.length, 2); assert.equal(a[0].tone, 'hot'); assert.match(a[0].text, /^7일 안에 마감되는 입법예고가 1건입니다\(가장 빠른 것 D-2\)/); assert.deepEqual(a[0].go, {mode: 'library', tab: 'notice'});
   assert.match(a[1].text, /법률안이 최근 3개월 14건으로 앞선 9개월 월평균의 3\.1배로 늘었습니다/);
-  assert.match(policyHeadline('청소년', up), /^‘청소년’: 7일 안에 마감되는 입법예고가 1건입니다/);
+  assert.match(headline('청소년', up), /^‘청소년’: 7일 안에 마감되는 입법예고가 1건입니다/);
   // 마감이 없으면 법률안 흐름이 먼저, 그 다음은 인구(주제와 관련 있고 1% 이상 변했을 때만)
   const calm = [up[0], {id: 'notice', tone: '', v: {n: 3, soon: 0, d: 12}}, up[2]];
   const b = policyHeadParts('청소년', calm);
@@ -117,7 +115,7 @@ test('한 줄 결론: 숫자가 들어가고 급한 것이 먼저이며, 주제�
   // 인구 변화가 1% 미만이면 말하지 않는다
   assert.equal(policyHeadParts('청소년', [{id: 'pop', tone: '', v: {diff: -3, pct: -0.4, rel: true, age: '청소년', region: '부천시'}}])[0].calm, true);
   // 같은 입력은 같은 말, 다른 입력은 다른 말
-  assert.equal(policyHeadline('청소년', up), policyHeadline('청소년', up)); assert.notEqual(policyHeadline('청소년', up), policyHeadline('AI·AX', ai));
+  assert.equal(headline('청소년', up), headline('청소년', up)); assert.notEqual(headline('청소년', up), headline('AI·AX', ai));
   // 헤드라인 안에 같은 말이 고정되어 있지 않다: 낡은 고정 문장이 없다
-  for (const s of [policyHeadline('청소년', up), policyHeadline('청소년', calm), policyHeadline('AI·AX', ai)]) assert.doesNotMatch(s, /입법 관심은|확인이 필요합니다\. 부천시 인구/);
+  for (const s of [headline('청소년', up), headline('청소년', calm), headline('AI·AX', ai)]) assert.doesNotMatch(s, /입법 관심은|확인이 필요합니다\. 부천시 인구/);
 });
