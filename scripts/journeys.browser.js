@@ -356,6 +356,18 @@
   for (const role of polRoles) { pickRole(role); await wait(400); await goMode('report'); const nm = role === 'field' ? '시설·현장' : role === 'plan' ? '정책·기획' : '공공·경영'; check(`보고서 초안 제목에 ${nm} 관점이 적힘`, new RegExp('· ' + nm + ' 관점\\]').test(($('#polDraft') || {}).textContent || ''), ($('#polDraft') || {}).textContent); }
   pickRole('field'); await wait(300); await goMode('local'); const subF = ($('.pol-subtabs .on') || {dataset: {}}).dataset.v; pickRole('plan'); await wait(500); const subP = ($('.pol-subtabs .on') || {dataset: {}}).dataset.v;
   check('지역 보기: 시설·현장은 시설·지원 칸, 정책·기획은 인구 칸이 먼저 열림', subF === 'found' && subP === 'pop', subF + '/' + subP);
+  // 3-1) 지표 카드와 해석 문장의 [보기]는 눌러서 실제로 다른 보기로 간다(2026-12-22: 없어진 '추이' 보기를 가리켜 눌러도 반응이 없던 단추)
+  const goBtns = async (mode, sel) => { pickRole('plan'); await wait(300); await goMode(mode); return $$(sel).length; };
+  for (const [mode, sel, what] of [['brief', '#pol-brief > .pol-kpis [data-act="polNarrGo"]', '지표 카드'], ['report', '#pol-report .pol-narr [data-act="polNarrGo"]', '해석 문장 [보기]']]) {
+    const n = await goBtns(mode, sel), dead = [];
+    for (let i = 0; i < n; i++) { await goBtns(mode, sel); const b = $$(sel)[i], v = b && b.dataset.v; click(b); await wait(300); if (selMode() === mode) dead.push(v); }
+    check(`${what}를 누르면 모두 해당 보기로 감`, n >= 3 && !dead.length, `${n}개 중 반응 없음: ${dead.join(', ')}`);
+  }
+  // 3-2) 달 막대를 누른 뒤 처리 결과를 누르면 앞 조건이 남지 않고 누른 것만 걸린다
+  await goBtns('brief', '.pol-kpis'); click($('#pol-brief [data-act="polMon"]')); await wait(300);
+  await goBtns('brief', '.pol-kpis'); click($$('#pol-brief .pol-donut [data-act="polSt"]').pop()); await wait(300);
+  check('처리 결과를 누르면 앞서 누른 달 조건은 풀리고 목록이 비지 않음', !$('[data-act="polMonClear"]') && !!$('[data-act="polStClear"]') && $$('#polListBody .pol-li').length > 0, text($('.pol-filter')));
+  click($('[data-act="polStClear"]')); await wait(200);
   // 4) 공공·경영
   await goMode('brief'); pickRole('field'); await wait(300);
   check('시설·현장·정책·기획에는 주제 고르는 줄이 있고, 공공·경영에는 없음', !!$('.pol-pick'), '');

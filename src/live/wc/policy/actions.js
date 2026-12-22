@@ -25,8 +25,9 @@
   // 핵심 한눈에 카드·달 막대·처리 현황이 자료 목록을 여는 길: 탭을 고르고 목록 제목으로 초점을 옮긴다.
   const polOpenList = (tab, keep) => { const p = policyState(), g = POL_GROUPS.find(x => x[1].includes(tab)); if (!g) return; p.mode = 'library'; p.tab = tab; p.gt[g[0]] = tab; p.more = 20; if (!keep) { p.q = ''; p.mon = ''; p.st = ''; } renderMain(); setTimeout(() => root.getElementById('pol-list-title')?.focus(), 0); };
   HOME_ACTS.polGo = (el, v) => polOpenList(v, false);
-  HOME_ACTS.polMon = (el, v) => { const p = policyState(); if (!/^\d{6}$/.test(v || '')) return; p.mon = p.mon === v ? '' : v; polOpenList('bill', true); };
-  HOME_ACTS.polSt = (el, v) => { const p = policyState(); if (!v) return; p.st = p.st === v ? '' : v; polOpenList('bill', true); };
+  // 그림에서 누른 조건 하나만 건다. 앞서 누른 달·처리 결과나 낱말이 남아 있으면 있는 자료도 0건으로 보인다.
+  HOME_ACTS.polMon = (el, v) => { const p = policyState(); if (!/^\d{6}$/.test(v || '')) return; p.mon = v; p.st = ''; p.q = ''; polOpenList('bill', true); };
+  HOME_ACTS.polSt = (el, v) => { const p = policyState(); if (!v) return; p.st = v; p.mon = ''; p.q = ''; polOpenList('bill', true); };
   HOME_ACTS.polMonClear = () => { const p = policyState(); p.mon = ''; p.more = 20; renderMain(); };
   HOME_ACTS.polStClear = () => { const p = policyState(); p.st = ''; p.more = 20; renderMain(); };
   HOME_ACTS.polFilterClear = () => { const p = policyState(); p.q = ''; p.mon = ''; p.st = ''; p.more = 20; renderMain(); };

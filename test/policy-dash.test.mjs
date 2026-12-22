@@ -27,7 +27,7 @@ test('지표 카드: 큰 숫자·보조·작은 그림·갈 곳, 받지 못한 �
   const b = bills(), o = {t8: T, trend: policyTopicTrend(b, YM), bills: b, notices: [{id: 'n1', name: '예고', due: '20261212'}, {id: 'n2', name: '예고2', due: '20261230'}], gov: [{date: '20261209'}, {date: '20261120'}, {date: '20261121'}], benefits: [{id: 'x', name: 'a', rank: 0}, {id: 'y', name: 'b', rank: 2}, {id: 'z', name: 'c', rank: 2}], popPts: [{label: 'a', v: 3}, {label: 'b', v: 2}, {label: 'c', v: 1}], popChange: {b: 98515, diff: -4518, pct: -4.4}, ageLabel: '청소년(9~24세)', facility: {n: 6, ours: 5, grade: '모두 우수', yr: '2025'}, certN: 15};
   const k = Object.fromEntries(policyKpis(o).map(x => [x.id, x]));
   assert.deepEqual(Object.keys(k), ['bill', 'status', 'notice', 'gov', 'benefit', 'pop', 'field']);
-  assert.deepEqual([k.bill.value, k.bill.tone, k.bill.badge, k.bill.viz.series.length, k.bill.go], [String(b.length), 'up', '늘어남', 12, {mode: 'trend'}]);
+  assert.deepEqual([k.bill.value, k.bill.tone, k.bill.badge, k.bill.viz.series.length, k.bill.go], [String(b.length), 'up', '늘어남', 12, {mode: 'library', tab: 'bill'}]);
   assert.deepEqual(k.status.viz.segs.map(x => [x.k, x.n]), [['pend', 18], ['ok', 6], ['off', 4]]);
   assert.equal(k.status.value, '64%'); assert.equal(k.status.sub, '아직 계류 중');
   assert.deepEqual([k.notice.value, k.notice.tone, k.notice.badge, k.notice.sub, k.notice.go], ['2', 'hot', '임박', '7일 안 마감 1건', {mode: 'library', tab: 'notice'}]);

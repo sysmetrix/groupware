@@ -17,7 +17,7 @@
   const POL_GROUPS = [['모아보기', ['all']], ['국회', ['bill', 'notice', 'petition', 'report']], ['법령', ['law', 'ordin', 'rule', 'expc']], ['정부·지원', ['gov', 'benefit', 'ythp', 'facility', 'cert', 'field']], ['조사', ['survey', 'stat', 'kyci']]];
   const POL_GOV = 'https://apis.data.go.kr/1371000/policyNewsService2/policyNewsList2'; // 정책브리핑 정책뉴스(공공데이터포털 키, 활용신청 자동 승인)
   // 캐시 식별자: 조회 방식을 바꾸면 올려서 다른 PC도 다시 받게 한다. 지원 서비스 b4(v1.114 복지로 추가), 규칙·해석 r1, 인구 od2(v1.114 두 달 → 두 달 간격 7개 달과 행정동).
-  const polSigBenefit = t => t.words.concat(t.news || []).join(',') + '|b4';
+  const polSigBenefit = t => t.words.concat(t.news || []).join(',') + '|b5'; // b5: 달만 적은 신청 마감도 읽는다
   const polSigRule = t => t.words.join(',') + '|r1';
   const polSigFac = 'fa2';
   const polSigCert = 'ce1';
@@ -33,6 +33,8 @@
       S.policy.mode = R.policyModeFit(S.policy.role, S.policy.mode); // 저장된 보기가 이 관점에 없으면(공공·경영의 지역 등) 오늘의 동향으로
       if (typeof polLocal === 'function' && typeof polApplyView === 'function') polApplyView(polLocal()); // 지역·직접 입력 주제는 다른 PC와 맞춘 값으로 시작
       if (S.policy.topic === 'custom' && !(S.policy.custom && S.policy.custom.words)) S.policy.topic = 'youth';
+      { const g = S.policy.popg, t = R.policyPopGTrim(g); if (t !== g) { S.policy.popg = t; polPopgSave(); } } // 예전 판이 저장한 경기도 밖 시·군 빼기
+      polCacheTidy();
     }
     return S.policy;
   }
@@ -40,15 +42,16 @@
   const polCk = t => (t && t.custom ? '직접:' : '') + (t ? t.label : '');
   // v1.115 마지막으로 본 주제·탭 기억(바뀌었을 때만 쓴다). 주제·탭을 바꾸는 곳(정책 동향 화면, 홈 카드)이 부른다.
   function polViewSave() { const p = S.policy; if (!p) return; const v = {topic: p.topic, role: p.role, tab: p.tab, mode: p.mode, popu: p.popu, pa: p.popAge, sx: p.popSex, pr: p.popReg, pg: p.popRange, pc: p.popCmp, ls: p.localSub}, s = JSON.stringify(v); if (s !== polViewSave.last) { polViewSave.last = s; store.set('policyView', v); } }
-  // v1.115 왼쪽 메뉴 숫자: 관심 주제 전체에서 의견 제출이 7일 안에 끝나는 입법예고(같은 법안은 한 번). 받아 둔 목록만 쓰고, 아직 받은 것이 없으면 숫자를 보이지 않는다.
+  // 왼쪽 메뉴 숫자: 지금 고른 주제에서 의견 제출이 7일 안에 끝나는 입법예고. 화면에 보이는 건수와 같다(예전에는 한 번이라도 열어 본 주제의 옛 목록까지 더해 화면과 맞지 않았다).
+  // 받아 둔 목록만 쓰고, 아직 받은 것이 없으면 숫자를 보이지 않는다.
   function policyNavCount() {
     const p = S.policy;
     if (!p) return null;
-    const t8 = polYmd8(), seen = new Map();
-    for (const [k, c] of Object.entries(p.cache)) if (k.startsWith('notice:') && c && Array.isArray(c.rows)) for (const r of c.rows) if (r.due && R.policyDday(r.due, t8) >= 0 && R.policyDday(r.due, t8) <= 7) seen.set(r.id, R.policyDday(r.due, t8));
+    const t8 = polYmd8(), seen = new Map(), topic = polTopicBase(), c = p.cache['notice:' + polCk(topic)];
+    if (c && Array.isArray(c.rows)) for (const r of c.rows) if (r.due && R.policyDday(r.due, t8) >= 0 && R.policyDday(r.due, t8) <= 7) seen.set(r.id, R.policyDday(r.due, t8));
     if (!seen.size) return null;
     const soon = Math.min(...seen.values());
-    return {n: seen.size, cls: 'ref', tip: `의견 제출이 7일 안에 끝나는 입법예고 ${seen.size}건 (가장 빠른 것 ${R.policyDdayText(soon)})`};
+    return {n: seen.size, cls: 'ref', tip: `'${topic.label}' 주제에서 의견 제출이 7일 안에 끝나는 입법예고 ${seen.size}건 (가장 빠른 것 ${R.policyDdayText(soon)})`};
   }
   const polKeys = () => { const k = store.get('policyKeys', {}) || {}; return {dataGo: R.policyKeyClean(k.dataGo), assembly: R.policyKeyClean(k.assembly), youth: R.policyKeyClean(k.youth)}; };
   // polTopicBase: 사람이 고른 주제(홈 카드와 저장은 이것). polTopicNow: 정책 동향 화면이 지금 보는 주제 — 공공·경영 관점에서는 '출자·출연 기관 운영' 하나로 정해진다(고른 주제는 건드리지 않는다).
@@ -352,6 +355,12 @@
     // 저장 공간이 모자라면 목록을 자르지 않는다(자르면 건수·달별 추이·늘어남이 틀어진다). 작은 인구만 남기고 나머지는 이 화면에서만 쓴다.
     if (!store.set('policyCache', p.cache)) store.set('policyCache', p.cache.pop ? {pop: p.cache.pop} : {});
   }
+  // 다른 주제의 오래된 목록을 덜어 낸다(R.policyCachePrune). 화면을 처음 열 때와 받기가 끝났을 때 한 번씩만 한다.
+  function polCacheTidy() {
+    const p = S.policy, now = Date.now(), field = R.policyFieldFor(polTopicBase().id, polTopicBase().words);
+    const keep = [polCk(polTopicBase()), R.POLICY_TOPIC_MGMT.label, ...((field && field.live) || [])], next = R.policyCachePrune(p.cache, keep, now);
+    if (next !== p.cache) { p.cache = next; p.tried = new Set([polTrySig()]); polCacheSave(); } // tried 를 비워야 덜어 낸 주제를 다시 고를 때 새로 받는다
+  }
   // 한 묶음 받기: sig 가 같고 6시간 안이면 건너뛴다. force 면 다시 받는다.
   async function polLoadOne(name, sig, force, job, ttl = POL_TTL) {
     const p = policyState(), now = Date.now();
@@ -438,7 +447,7 @@
         }
       }));
     }
-    finally { p.busy = 0; clearInterval(p.progTimer); p.progTimer = 0; if (p.prog) p.prog.end = Date.now(); }
+    finally { p.busy = 0; clearInterval(p.progTimer); p.progTimer = 0; if (p.prog) p.prog.end = Date.now(); polCacheTidy(); }
     if (p.again) { p.again = false; policyLoad(true); return; }
     policyPaint();
   }

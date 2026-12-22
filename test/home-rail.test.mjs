@@ -229,9 +229,12 @@ test('메뉴의 정책 동향 배지는 참고 표시(ref)이며 처리할 일�
   const src = readFileSync(new URL('../src/live/wc/policy/policy.js', import.meta.url), 'utf8');
   const fn = src.match(/function policyNavCount\(\) \{[\s\S]*?\n  \}\n/)[0];
   const mk = soon => vm.runInNewContext(fn + '\npolicyNavCount()', {
-    S: {policy: {cache: {'notice:a': {rows: [{id: 'x', due: 'd'}]}}}}, polYmd8: () => '20261213',
+    S: {policy: {cache: {'notice:a': {rows: [{id: 'x', due: 'd'}]}, 'notice:b': {rows: [{id: 'y', due: 'd'}]}}}}, polYmd8: () => '20261213',
+    polTopicBase: () => ({label: 'a'}), polCk: t => t.label,
     R: {policyDday: () => soon, policyDdayText: n => n + '일 뒤'}
   });
   for (const soon of [0, 3, 7]) assert.equal(mk(soon).cls, 'ref', `마감 ${soon}일 남음`);
+  assert.equal(mk(3).n, 1, '지금 고른 주제만 센다(다른 주제의 옛 목록은 더하지 않는다)');
+  assert.match(mk(3).tip, /^'a' 주제에서/);
   assert.equal(mk(8), null);
 });
