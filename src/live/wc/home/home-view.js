@@ -199,9 +199,10 @@
     const t = R.kstNow(new Date()).date, y = +t.slice(0, 4);
     const nx = R.homeNextWorkday(t, typeof R.workHoursKrHolidays === 'function' ? R.workHoursKrHolidays(`${y}0101`, `${y + 1}0131`) : []);
     if (!nx) return '';
+    if (nx.d8.slice(0, 6) !== t.replace(/-/g, '').slice(0, 6)) try { if (typeof ensureTeam === 'function') ensureTeam(nx.d8.slice(0, 6)); } catch (e) { logError('home.next', e.message); } // 월말에는 다음 달 직원 근태도 읽어 둔다
     const v = homeRailOtherDay(nx.d8), mine = v.timeline.length - (v.gwN || 0);
     const away = new Set(v.away.filter(x => x && !x.mine && x.kind !== 'ot' && x.kind !== 'swap').map(x => x.emp || x.name)).size;
-    const txt = [v.unknown ? '그룹웨어 일정 확인 전' : `그룹웨어 일정 ${v.gwN}건`, mine ? `내 근태 ${mine}건` : '', v.teamUnknown ? '' : `자리 비움 ${away}명`].filter(Boolean).join(' · ');
+    const txt = [v.unknown ? '그룹웨어 일정 확인 전' : `그룹웨어 일정 ${v.gwN}건`, mine ? `내 근태 ${mine}건` : '', v.teamUnknown ? '자리 비움 확인 전' : `자리 비움 ${away}명`].filter(Boolean).join(' · ');
     return `<span class="hm-nextday">다음 근무일 <b>${esc(nx.label)}</b> ${esc(txt)} <button type="button" class="hm-link" data-act="homeRailTo" data-v="${nx.off}">미리 보기</button></span>`;
   }
   // 하루 띠(v1.82 일정 그래프): 줄마다 '내 일정 · 자원 · 부서 사람'을 같은 시간 눈금 위에 놓는다. 칸을 누르면 아래에 자세히와 다음 동작,
@@ -435,6 +436,21 @@
     return homeFirstHtml(d) + homeCoreHtml(d) + (hmOff('signals') ? '' : homeSignalsHtml(d)) + (typeof homeBudgetHtml === 'function' && !hmOff('budget') ? homeBudgetHtml(d) : '');
   }
   const homePersonal = () => (typeof personalHomeDue === 'function' && typeof TD === 'object' && TD ? personalHomeDue() : null);
+  // v1.210.3 홈의 [완료]·[내일로]: 저장이 끝나면 다음 할 일이 같은 자리로 올라오므로, 저장하는 동안과 그 직후(0.6초)에는 두 단추를 잠가 연달아 누른 것이 다음 할 일에 닿지 않게 한다. 저장은 할 일 화면과 같은 처리기(tdToggle·tdLater)가 한다.
+  let homeTdBusy = '';
+  HOME_ACTS.homeTd = async (el, v, e) => {
+    const id = el && el.dataset && el.dataset.id, kind = v === 'later' ? 'later' : 'done';
+    if (!id || homeTdBusy) return;
+    const inside = !!(typeof root === 'object' && root && root.activeElement && root.activeElement.closest && root.activeElement.closest('.hm-next'));
+    const pause = ms => new Promise(r => setTimeout(r, ms));
+    homeTdBusy = kind + ':' + id; homePartialRefresh();
+    try {
+      await HOME_ACTS[kind === 'later' ? 'tdLater' : 'tdToggle'](el, '', e);
+      for (let i = 0; i < 300 && typeof TD === 'object' && TD && TD.laterBusy; i++) await pause(100);
+      await pause(600);
+    } catch (err) { logError('home.td', err.message); }
+    finally { homeTdBusy = ''; homePartialRefresh(); if (inside) { const b = $('.hm-next [data-act="tdSel"], .hm-next [data-act="homeNext"]'); if (b) b.focus({preventScroll: true}); } }
+  };
   // 먼저 할 일 한 건: 그룹웨어 기한 지남·급함(다른 사람이 기다리는 일) → 개인 기한 지남 → 개인 오늘 마감 → 그룹웨어 나머지 순서.
   function homeFirstHtml(d) {
     const day = R.kstNow(new Date()).date;
@@ -458,7 +474,7 @@
     const pick = next && ['overdue', 'urgent'].includes(next.state) ? 'gw' : p && p.late.length ? 'late' : p && p.today.length ? 'today' : next ? 'gw' : '';
     if (pick === 'late' || pick === 'today') {
       const t = pick === 'late' ? p.late[0] : p.today[0];
-      return `<section class="hm-card hm-next hm-next-p" aria-label="먼저 할 일"><div class="hm-card-h"><h2 class="hm-card-k">먼저 할 일 · 개인 할 일</h2><span class="hm-badge hm-tone-urgent">${pick === 'late' ? '기한 지남' : '오늘 마감'}</span></div><div class="hm-next-b"><div class="hm-next-t" title="${esc(t.title)}">${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</div><div class="hm-next-s">${esc(typeof R.homeDueText === 'function' ? R.homeDueText(t.due, day) : t.due || '')}</div></div><div class="hm-next-a"><button class="ch-btn ch-btn-primary" data-act="tdSel" data-id="${esc(t.id)}">개인 할 일 열기</button>${t.canProgress ? `<button type="button" class="hm-link" data-act="tdToggle" data-id="${esc(t.id)}" aria-label="완료 처리: ${esc(t.title)}">완료</button>` : ''}${t.readonly ? '' : `<button type="button" class="hm-link" data-act="tdLater" data-id="${esc(t.id)}" aria-label="기한을 내일로: ${esc(t.title)}">내일로</button>`}<button class="hm-link" data-act="homeOpenToday">할 일 목록 보기</button></div>${fu('my:' + t.id)}</section>`;
+      return `<section class="hm-card hm-next hm-next-p" aria-label="먼저 할 일"><div class="hm-card-h"><h2 class="hm-card-k">먼저 할 일 · 개인 할 일</h2><span class="hm-badge hm-tone-urgent">${pick === 'late' ? '기한 지남' : '오늘 마감'}</span></div><div class="hm-next-b"><div class="hm-next-t" title="${esc(t.title)}">${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</div><div class="hm-next-s">${esc(typeof R.homeDueText === 'function' ? R.homeDueText(t.due, day) : t.due || '')}</div></div><div class="hm-next-a"><button class="ch-btn ch-btn-primary" data-act="tdSel" data-id="${esc(t.id)}">개인 할 일 열기</button>${t.canProgress ? `<button type="button" class="hm-link" data-act="homeTd" data-v="done" data-id="${esc(t.id)}"${homeTdBusy ? ' disabled' : ''} aria-label="완료 처리: ${esc(t.title)}">${homeTdBusy === 'done:' + t.id ? '저장 중…' : '완료'}</button>` : ''}${t.readonly ? '' : `<button type="button" class="hm-link" data-act="homeTd" data-v="later" data-id="${esc(t.id)}"${homeTdBusy ? ' disabled' : ''} aria-label="기한을 내일로: ${esc(t.title)}">${homeTdBusy === 'later:' + t.id ? '저장 중…' : '내일로'}</button>`}<button class="hm-link" data-act="homeOpenToday">할 일 목록 보기</button></div>${fu('my:' + t.id)}</section>`;
     }
     const emptyTail = d.taskGaps ? '일부 자료를 읽지 못해 전체 할 일을 확인할 수 없습니다.' : d.refN ? `부서 참고 공문 ${d.refN}건이 등록되어 있습니다.` : p && p.known ? '오늘까지인 개인 ToDo도 없습니다.' : '개인 ToDo는 할 일 목록에서 확인하세요.';
     return pick === 'gw'
