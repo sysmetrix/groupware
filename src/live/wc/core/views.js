@@ -44,7 +44,7 @@
     const gc = t.closest && t.closest('.att > .c[data-v], .cal > .c[data-v], .gv-w > .c[data-v]');
     if (!gc || !/^\d{8}$/.test(gc.dataset.v) || gridStop(gc) !== t || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return false;
     e.preventDefault();
-    const cells = [...(gc.closest('.gv-m') || gc.parentElement).querySelectorAll('.c[data-v]')].filter(c => /^\d{8}$/.test(c.dataset.v) && gridStop(c)), v = gc.dataset.v;
+    const box = gc.parentElement, cells = [...(box.matches?.('.gv-w') ? box.parentElement : box).querySelectorAll('.c[data-v]')].filter(c => /^\d{8}$/.test(c.dataset.v) && gridStop(c)), v = gc.dataset.v;
     let to = e.key === 'Home' ? cells[0] : e.key === 'End' ? cells[cells.length - 1] : null;
     if (!to) {
       const d = new Date(Date.UTC(+v.slice(0, 4), +v.slice(4, 6) - 1, +v.slice(6, 8) + {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[e.key]));

@@ -92,7 +92,7 @@
     const span = RES_TO - RES_FROM, wh = resWh(), pct = m => Math.max(0, Math.min(100, (m / 60 - RES_FROM) / span * 100)), day = b => { const f = v => v.slice(0, 8) < s.date ? 0 : v.slice(0, 8) > s.date ? 1440 : +v.slice(8, 10) * 60 + +v.slice(10, 12); return [f(b.start), f(b.end)]; };
     const rows = s.list.map(r => {
       const l = s.all ? s.all.filter(b => String(b.resSeq) === String(r.resSeq)).map(b => [...day(b), b]).filter(x => x[1] > x[0]) : null;
-      return `<div class="rb-row${r.resSeq === s.sel ? ' on' : ''}"><button type="button" class="rb-n" data-act="resSel" data-v="${esc(r.resSeq)}" aria-pressed="${r.resSeq === s.sel}">${esc(r.name)}<small>${!l ? '확인 중' : l.length ? `예약 ${l.length}건` : '비어 있음'}</small></button><div class="rb-t" data-act="resSlot" data-v="${esc(r.resSeq)}" title="빈 곳을 누르면 그 시간으로 예약 칸을 채웁니다"><u style="left:${pct(wh.startMin)}%;width:${pct(wh.endMin) - pct(wh.startMin)}%"></u>${(l || []).map(([a, z, b]) => `<span class="rb-b${/^(RE|10)$/.test(b.status) ? ' wait' : ''}" style="left:${pct(a)}%;width:${Math.max(1, pct(z) - pct(a))}%" title="${esc(`${resPeriod(b.start)} ~ ${resPeriod(b.end)} · ${b.title}${b.who ? ' · ' + b.who : ''}`)}">${esc(b.title)}${b.who ? ` · ${esc(b.who)}` : ''}</span>`).join('')}</div></div>`;
+      return `<div class="rb-row${r.resSeq === s.sel ? ' on' : ''}"><div class="rb-n">${esc(r.name)}<small>${!l ? '확인 중' : l.length ? `예약 ${l.length}건` : '비어 있음'}</small></div><div class="rb-t" data-act="resSlot" data-v="${esc(r.resSeq)}" title="빈 곳을 누르면 그 시간으로 예약 칸을 채웁니다"><u style="left:${pct(wh.startMin)}%;width:${pct(wh.endMin) - pct(wh.startMin)}%"></u>${(l || []).map(([a, z, b]) => `<span class="rb-b${/^(RE|10)$/.test(b.status) ? ' wait' : ''}" style="left:${pct(a)}%;width:${Math.max(1, pct(z) - pct(a))}%" title="${esc(`${resPeriod(b.start)} ~ ${resPeriod(b.end)} · ${b.title}${b.who ? ' · ' + b.who : ''}`)}">${esc(b.title)}${b.who ? ` · ${esc(b.who)}` : ''}</span>`).join('')}</div></div>`;
     }).join('');
     return `<section class="card2 rb" aria-label="자원별 하루 보기"><div class="ct">자원별 하루 보기 <span class="muted">${esc(ymdDash(s.date))}(${wdName(s.date)}) · 진한 칸이 예약된 시간 · 빈 곳을 누르면 예약 칸에 들어갑니다</span></div><div class="rb-in"><div class="rb-h" aria-hidden="true">${Array.from({length: Math.floor(span / 3) + 1}, (_, i) => `<span style="left:${i * 3 / span * 100}%">${RES_FROM + i * 3}시</span>`).join('')}</div>${rows}</div></section>`;
   }
@@ -244,7 +244,8 @@
         if (active()) resRender();
       };
       // 기간 예약 자원은 시작일부터 400일 안의 예약을 한 번에 읽어 기간 겹침을 본다(기간은 최대 366일).
-      await Promise.all([readAll(), read('bookings', 'err', q.date, q.date), read('upcoming', 'upcomingErr', q.upFrom, q.upTo), ...(resIsPeriod(s) ? [read('span', 'spanErr', q.date, resShift(q.date, 400))] : [])]);
+      readAll(); // 기다리지 않는다: 하루 보기가 늦어도 예약 칸은 바로 쓴다
+      await Promise.all([read('bookings', 'err', q.date, q.date), read('upcoming', 'upcomingErr', q.upFrom, q.upTo), ...(resIsPeriod(s) ? [read('span', 'spanErr', q.date, resShift(q.date, 400))] : [])]);
     } catch (e) { fail('err', e); }
     finally { if (active()) { s.busy = false; resRender(); } }
   }

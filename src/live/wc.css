@@ -3781,7 +3781,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .gv-cal:hover{background:var(--soft)}
 .wc .gv-cal[aria-pressed="false"]{color:var(--muted);background:transparent;border-style:dashed}
 .wc .gv-cal[aria-pressed="false"] i{background:transparent}
-.wc :is(.gv-cal,.gv-ev,.gv-item-h,.gv-wd,.gv-m .dn button,.rb-n):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.wc :is(.gv-cal,.gv-ev,.gv-item-h,.gv-wd,.gv-m .dn button):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .wc .gv-q{display:flex;align-items:center;gap:8px;flex:0 1 260px;height:36px;padding:0 10px;border:1px solid var(--line2);border-radius:8px;background:var(--card);color:var(--muted)}
 .wc .gv-q:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .wc .gv-q input{flex:1;min-width:0;border:0;background:none;outline:0;font:inherit;font-size:13px;color:var(--fg)}
@@ -3874,8 +3874,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .rb-h,.wc .rb-row{min-width:560px;margin-left:0}
 .wc .rb-h{position:relative;height:20px;margin-left:200px;min-width:360px}.wc .rb-h span{position:absolute;white-space:nowrap;font-size:12px;color:var(--muted);transform:translateX(-50%)}.wc .rb-h span:first-child{transform:none}.wc .rb-h span:last-child{transform:translateX(-100%)}
 .wc .rb-row{display:grid;grid-template-columns:188px minmax(0,1fr);gap:12px;align-items:center;padding:4px 0}
-.wc .rb-n{display:flex;flex-direction:column;min-width:0;padding:4px 10px;border:1px solid transparent;border-radius:8px;background:none;text-align:left;font-size:13px;line-height:1.4;cursor:pointer}
-.wc .rb-n small{font-size:12px;color:var(--muted)}.wc .rb-n:hover{background:var(--soft)}
+.wc .rb-n{display:flex;flex-direction:column;min-width:0;padding:4px 10px;border:1px solid transparent;border-radius:8px;background:none;text-align:left;font-size:13px;line-height:1.4}
+.wc .rb-n small{font-size:12px;color:var(--muted)}
 .wc .rb-row.on .rb-n{border-color:var(--accent);background:var(--accent-soft);font-weight:700}.wc .rb-row.on .rb-n small{font-weight:400}
 .wc .rb-t{position:relative;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--soft);overflow:hidden;cursor:copy}
 .wc .rb-t u{position:absolute;top:0;bottom:0;background:var(--card)}

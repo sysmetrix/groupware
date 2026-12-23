@@ -67,7 +67,7 @@
       if (d.bad) s.err = GV_ERR.slow;
       else if (r.denied && !own) s.err = GV_ERR.denied;
       else {
-        for (const e of d.events) { const c = R.gviewCalOf(e, cals); e.cid = c ? c.id : ''; e.color = c && gcalColorOk(c.color) ? c.color : '#9aa0a6'; if (c && c.name) e.cal = c.name; e.ro = !e.eid || /holiday/.test(e.calKey); }
+        for (const e of d.events) { const c = R.gviewCalOf(e, cals); e.cid = c ? c.id : ''; e.color = c && gcalColorOk(c.color) ? c.color : '#9aa0a6'; if (c && c.name) e.cal = c.name; e.due = /^\[마감\]\s*\S/.test(e.title); e.ro = !e.eid || /holiday/.test(e.calKey); }
         s.data = {events: d.events, missing: d.missing, denied: !!r.denied, settled: r.settled !== false};
       }
     }
@@ -97,14 +97,15 @@
   const gvShown = list => { const off = gvOff(); return off.length ? list.filter(e => !off.includes(e.cid)) : list; };
   const gvEvents = mk => { const s = gvSlot(mk); return s && s.data ? s.data.events : []; };
   const gvMd = d8 => `${+d8.slice(4, 6)}월 ${+d8.slice(6, 8)}일`;
-  const gvTitle = t => { const m = /^\[마감\]\s*(.+)$/.exec(t); return m ? `<b class="gv-dl">마감</b>${esc(m[1])}` : esc(t); };
+  // '[마감]' 머리는 표시로 바꾸고, 제목 글자는 쓰는 곳에서 esc()로 넣는다.
+  const GV_DUE = '<b class="gv-dl">마감</b>', gvName = t => t.replace(/^\[마감\]\s*(?=\S)/, '');
   const gvTime = e => (e.allDay ? '' : e.from + (e.to && e.to !== e.from ? '~' + e.to : ''));
   const gvWhen = e => { const f = d => `${gvMd(d)}(${WD[R.gviewDow(d)]})`, last = R.gviewLastDay(e); return e.allDay ? (last > e.start ? `${f(e.start)} ~ ${f(last)} · 종일` : `${f(e.start)} · 종일`) : e.end > e.start ? `${f(e.start)} ${e.from} ~ ${f(e.end)} ${e.to}` : `${f(e.start)} ${gvTime(e)}`; };
   const gvTip = e => [gvWhen(e), e.title, e.cal, e.place].filter(Boolean).join(' · ');
   const gvPast = e => { const t = gvToday(), last = R.gviewLastDay(e); return last < t || (last === t && !e.allDay && !!(e.to || e.from) && (e.to || e.from) <= hhmm(new Date())); };
   function gvChip(e, d8, style = '') {
     const bar = R.gviewBar(e), on = gvState().ev === e.key;
-    return `<button type="button" class="gv-ev ${bar ? 'bar' : 'dot'}${gvPast(e) ? ' past' : ''}${on ? ' on' : ''}" style="--gc:${e.color};${style}" data-act="gvEv" data-k="${esc(e.key)}" data-v="${d8}" aria-label="${esc(gvTip(e))}" title="${esc(gvTip(e))}">${bar ? '' : '<i aria-hidden="true"></i>'}<span>${e.from ? `<time>${e.from}</time> ` : ''}${gvTitle(e.title)}</span></button>`;
+    return `<button type="button" class="gv-ev ${bar ? 'bar' : 'dot'}${gvPast(e) ? ' past' : ''}${on ? ' on' : ''}" style="--gc:${e.color};${style}" data-act="gvEv" data-k="${esc(e.key)}" data-v="${d8}" aria-label="${esc(gvTip(e))}" title="${esc(gvTip(e))}">${bar ? '' : '<i aria-hidden="true"></i>'}<span>${e.from ? `<time>${e.from}</time> ` : ''}${e.due ? GV_DUE : ''}${esc(gvName(e.title))}</span></button>`;
   }
   // 빨간 날은 법정 공휴일만. 구글 공휴일 캘린더에는 쉬지 않는 기념일(크리스마스이브 등)도 섞여 있다.
   const gvHolidays = days => new Set(R.workHoursKrHolidays(days[0], days[days.length - 1]).map(h => h.date));
@@ -135,7 +136,7 @@
   }
   function gvDaysHtml(list, days) {
     const st = gvState();
-    return days.map(d => { const n = R.dday(ymd8(d)), dow = WD[R.gviewDow(d)]; return `<section class="ag-day${n === 0 ? ' today' : n === 1 ? ' soon' : ''}" role="listitem" aria-label="${gvMd(d)} ${dow}요일"><div class="ag-date"><b>${+d.slice(6)}</b><span>${+d.slice(4, 6)}월 · ${dow}</span>${n >= 0 ? `<em>${n === 0 ? '오늘' : n === 1 ? '내일' : ddayText(n)}</em>` : ''}</div><div class="ag-items">${R.gviewDayList(list, d).map(e => `<div class="ag-row gv-ag${gvPast(e) ? ' past' : ''}${st.ev === e.key && st.day === d ? ' on' : ''}" style="--kc:${e.color}" role="button" tabindex="0" data-act="gvEv" data-k="${esc(e.key)}" data-v="${d}"><span class="ag-tag">${e.allDay ? '종일' : e.start < d ? '계속' : esc(gvTime(e))}</span><span class="ag-t">${gvTitle(e.title)}${e.place ? ` <small class="muted">${esc(e.place)}</small>` : ''}</span><span class="gv-ag-c">${esc(e.cal)}</span></div>`).join('')}</div></section>`; }).join('');
+    return days.map(d => { const n = R.dday(ymd8(d)), dow = WD[R.gviewDow(d)]; return `<section class="ag-day${n === 0 ? ' today' : n === 1 ? ' soon' : ''}" role="listitem" aria-label="${gvMd(d)} ${dow}요일"><div class="ag-date"><b>${+d.slice(6)}</b><span>${+d.slice(4, 6)}월 · ${dow}</span>${n >= 0 ? `<em>${n === 0 ? '오늘' : n === 1 ? '내일' : ddayText(n)}</em>` : ''}</div><div class="ag-items">${R.gviewDayList(list, d).map(e => `<div class="ag-row gv-ag${gvPast(e) ? ' past' : ''}${st.ev === e.key && st.day === d ? ' on' : ''}" style="--kc:${e.color}" role="button" tabindex="0" data-act="gvEv" data-k="${esc(e.key)}" data-v="${d}"><span class="ag-tag">${e.allDay ? '종일' : e.start < d ? '계속' : esc(gvTime(e))}</span><span class="ag-t">${e.due ? GV_DUE : ''}${esc(gvName(e.title))}${e.place ? ` <small class="muted">${esc(e.place)}</small>` : ''}</span><span class="gv-ag-c">${esc(e.cal)}</span></div>`).join('')}</div></section>`; }).join('');
   }
   function gvAgendaHtml(mk, list) {
     const st = gvState(), t0 = gvToday(), days = R.gviewGridDays(mk).filter(d => d.slice(0, 6) === mk && list.some(e => R.gviewOn(e, d))), past = days.filter(d => d < t0), soon = days.filter(d => d >= t0);
@@ -161,7 +162,7 @@
     const free = known && d >= gvToday() && dow > 0 && dow < 6 && !gvHolidays([d]).size ? R.gviewFree(gvEvents(gvMk()), d, wh.start, wh.end) : []; // 숨긴 캘린더의 일정도 자리를 차지한다
     const item = e => {
       const on = st.ev === e.key, text = `${e.title}\n${gvWhen(e)}${e.place ? '\n장소: ' + e.place : ''}`;
-      return `<div class="gv-item${on ? ' on' : ''}${gvPast(e) ? ' past' : ''}" style="--gc:${e.color}"><button type="button" class="gv-item-h" data-act="gvEv" data-k="${esc(e.key)}" data-v="${d}" aria-expanded="${on}"><span class="gv-item-t">${gvTitle(e.title)}</span><span class="muted">${e.allDay ? '종일' : e.end > e.start ? esc(gvWhen(e)) : esc(gvTime(e))} · ${esc(e.cal)}${e.place && !on ? ` · ${esc(e.place)}` : ''}</span>${clash[e.key] ? `<span class="gv-clash" title="${esc(clash[e.key].join(', '))}"><b>겹침</b><span>${esc(clash[e.key][0])}</span>${clash[e.key].length > 1 ? `외 ${clash[e.key].length - 1}건` : ''}</span>` : ''}</button>
+      return `<div class="gv-item${on ? ' on' : ''}${gvPast(e) ? ' past' : ''}" style="--gc:${e.color}"><button type="button" class="gv-item-h" data-act="gvEv" data-k="${esc(e.key)}" data-v="${d}" aria-expanded="${on}"><span class="gv-item-t">${e.due ? GV_DUE : ''}${esc(gvName(e.title))}</span><span class="muted">${e.allDay ? '종일' : e.end > e.start ? esc(gvWhen(e)) : esc(gvTime(e))} · ${esc(e.cal)}${e.place && !on ? ` · ${esc(e.place)}` : ''}</span>${clash[e.key] ? `<span class="gv-clash" title="${esc(clash[e.key].join(', '))}"><b>겹침</b><span>${esc(clash[e.key][0])}</span>${clash[e.key].length > 1 ? `외 ${clash[e.key].length - 1}건` : ''}</span>` : ''}</button>
         ${on ? `<dl class="gv-dl-info"><dt>일시</dt><dd>${esc(gvWhen(e))}</dd>${e.place ? `<dt>장소</dt><dd>${esc(e.place)}</dd>` : ''}<dt>캘린더</dt><dd>${esc(e.cal)}</dd></dl><div class="acts">${e.ro ? '' : `<button type="button" class="btn sm primary" data-act="gvEdit" data-v="${esc(e.eid)}">${ic('ext')}구글에서 열어 수정</button>`}${e.ro ? '' : `<button type="button" class="btn sm" data-act="gvTodo" data-k="${esc(e.key)}">할 일로 추가</button><button type="button" class="btn sm" data-act="gvToGw" data-k="${esc(e.key)}">그룹웨어에도 등록</button>`}<button type="button" class="btn sm" data-act="copy" data-v="${esc(text)}">복사</button></div>` : ''}</div>`;
     };
     return `<aside class="box cal-day gv-day" aria-label="${gvMd(d)} 일정"><div class="cal-day-head"><div><h2>${gvMd(d)} (${WD[dow]})${n === 0 ? ' <span class="bdg info">오늘</span>' : ''}</h2><span class="muted">일정 ${l.length}건${hidden ? ` · 숨긴 캘린더에 ${hidden}건` : ''}</span></div><button type="button" class="btn sm" data-act="gcalNew" data-v="${d}">${ic('plus')}이 날 새 일정</button>${allowed('resource') ? `<button type="button" class="btn sm" data-act="calReserve" data-v="${d}">자원 예약</button>` : ''}<button type="button" class="btn sm ghost" data-act="gvDay" data-v="" aria-label="날짜 상세 닫기">닫기</button></div>
