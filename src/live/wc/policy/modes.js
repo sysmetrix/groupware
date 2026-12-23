@@ -50,7 +50,8 @@
   // 지난 방문 대비 증감을 위해 주제별 법률안 총수를 하루에 한 번 남긴다(이 PC에만).
   function polSnapTick(c) {
     const t = {};
-    for (const x of polCompareTopics(c.p)) { if (x.id === 'custom') continue; const b = c.p.cache['bill:' + polCk(x)]; const nt = c.p.cache['notice:' + polCk(x)]; if (b && b.full) t[x.id] = {n: Number(b.total) || b.rows.length, ...(nt && Array.isArray(nt.rows) ? {nt: nt.rows.map(r => String(r.id))} : {})}; } // nt: 그날 본 입법예고 목록(다음 방문에서 새로 올라온 것을 가린다)
+    for (const x of polCmpTopics(c.p)) { if (x.id === 'custom') continue; const b = polCmpBills(c.p, x); // 비교 화면이 보이는 것과 같은 건수를 남겨야 이미 본 것을 다시 늘었다고 하지 않는다
+      const nt = c.p.cache['notice:' + polCk(x)]; if (b && b.full) t[x.id] = {n: Number(b.total) || b.rows.length, ...(nt && Array.isArray(nt.rows) ? {nt: nt.rows.map(r => String(r.id))} : {})}; } // nt: 그날 본 입법예고 목록(다음 방문에서 새로 올라온 것을 가린다)
     if (!Object.keys(t).length) return;
     const next = R.policySnapNext(c.p.snap, c.t8, t), sig = JSON.stringify(next);
     if (sig !== polSnapTick.last) { polSnapTick.last = sig; c.p.snap = next; store.set('policySnap', next); }
@@ -112,12 +113,11 @@
   // ---- 추이 구성 요소(한눈에 안에서 쓴다) ----
   const polSpark = (series, label) => { const max = Math.max(1, ...series), w = 7, g = 1; return `<svg class="pol-spark" viewBox="0 0 ${series.length * (w + g)} 24" width="${series.length * (w + g)}" height="24" role="img" aria-label="${esc(label)}">${series.map((n, i) => { const h = Math.round(n / max * 20) + 2; return `<rect class="${i === series.length - 1 ? 'part' : ''}" x="${i * (w + g)}" y="${24 - h}" width="${w}" height="${h}" rx="1.5"><title>${esc(n)}건</title></rect>`; }).join('')}</svg>`; };
   function polMatrixCard(c) {
-    const p = c.p, ts = polCompareTopics(p);
-    const m = R.policyTopicMatrix(ts.map(t => ({id: t.id, label: t.label, bills: p.cache['bill:' + polCk(t)] || null, notices: (p.cache['notice:' + polCk(t)] || {}).rows || null})), c.ym, c.t8, p.snap && p.snap.prev);
+    const p = c.p, m = polCmpMatrix(c);
     const badge = l => (l === 'up' ? '<span class="bdg check">늘어남</span>' : l === 'down' ? '<span class="bdg info">줄어듦</span>' : l === 'flat' ? '<span class="muted">보통</span>' : '–');
     const tr = m.map(r => { const t = r.trend, full = t && t.full; return `<tr class="${p.topic === r.id ? 'on' : ''}"><th scope="row"><button type="button" class="pol-rise-b" data-act="polCmpPick" data-v="${esc(r.id)}" aria-pressed="${p.topic === r.id}" title="${esc(r.label)} 추이 보기">${esc(r.label)}</button></th><td>${full ? polSpark(t.series, `${r.label} 최근 12개월 월별 법률안 ${t.series.join(', ')}건`) : '–'}</td><td>${full ? `${esc(polNum(t.recent3))}건<span class="muted"> · 월 ${esc(t.avgRecent.toFixed(1))}</span>` : r.total !== null ? `<span class="muted">총 ${esc(polNum(r.total))}건</span>` : '–'}</td><td>${full && t.ratio !== null ? (Number.isFinite(t.ratio) ? esc(t.ratio.toFixed(1)) + '배' : '신규') : '–'}</td><td>${full ? badge(t.level) : '–'}</td><td>${r.notice ? `${esc(polNum(r.notice.n))}건${r.notice.soon ? `<span class="pol-soon"> · 7일 안 ${esc(r.notice.soon)}</span>` : ''}` : '–'}</td><td>${r.delta === null ? '–' : r.delta === 0 ? '변화 없음' : `${r.delta > 0 ? '+' : ''}${esc(polNum(r.delta))}건`}</td></tr>`; }).join('');
     const any = m.some(r => r.trend && r.trend.full);
-    return `<div class="card2"><div class="ct"><span>주제 비교</span><span class="muted">22대 국회 법률안 · 이름 기준</span></div>${any ? `<div class="pol-tbl-w"><table class="pol-tbl pol-matrix"><thead><tr><th scope="col">주제</th><th scope="col">최근 12개월</th><th scope="col">최근 3개월</th><th scope="col">앞선 9개월 대비</th><th scope="col">흐름</th><th scope="col">국회 입법예고</th><th scope="col">지난 방문 대비</th></tr></thead><tbody>${tr}</tbody></table></div><p class="muted pol-why">읽는 법 · ${esc(POL_WHY)}</p>` : `<p class="muted pol-note">열린국회정보 키를 연결하면 주제별 흐름을 비교해 보여 드립니다. <button class="btn sm ghost" data-act="polConnOpen" data-v="assembly">열린국회 연결</button></p>`}</div>`;
+    return `<div class="card2"><div class="ct"><span>주제 비교</span><span class="muted">22대 국회 법률안 · 이름 기준</span></div>${any ? `<div class="pol-tbl-w"><table class="pol-tbl pol-matrix"><thead><tr><th scope="col">주제</th><th scope="col">최근 12개월</th><th scope="col">최근 3개월</th><th scope="col">앞선 9개월 대비</th><th scope="col">흐름</th><th scope="col">국회 입법예고</th><th scope="col">지난 방문 대비</th></tr></thead><tbody>${tr}</tbody></table></div>${polCmpNote(p)}<p class="muted pol-why">읽는 법 · ${esc(POL_WHY)}</p>` : polKeys().assembly ? polCmpNote(p) : `<p class="muted pol-note">열린국회정보 키를 연결하면 주제별 흐름을 비교해 보여 드립니다. <button class="btn sm ghost" data-act="polConnOpen" data-v="assembly">열린국회 연결</button></p>`}</div>`;
   }
   // ---- 모드 3: 지역·인구 ----
   // 위쪽 소탭: [인구](지역 고르기·나이·행정동·비교) | [재단 시설·지원](부천시 시설·인증·지원 서비스·자치법규). 인구는 이곳 한 곳에만 있다.
@@ -233,7 +233,8 @@
     const ov = $('#overlay'); if (!ov) return;
     if (typeof closeOverlay === 'function') closeOverlay();
     S.paletteOpen = true;
-    ov.innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg u-w-min-820px-96vw u-p-22px-24px u-max-height-90vh u-overflow-auto" data-stop="1" role="dialog" aria-label="전체 주제 비교"><div class="td-ed-h"><h2>전체 주제 비교</h2><button class="btn sm ghost" data-act="closeHelp" aria-label="닫기">${ic('x')}닫기</button></div>${polMatrixCard(polCtx())}</div></div>`;
+    ov.innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg u-w-min-820px-96vw u-p-22px-24px u-max-height-90vh u-overflow-auto" data-stop="1" role="dialog" aria-label="전체 주제 비교"><div class="td-ed-h"><h2>전체 주제 비교</h2><button class="btn sm ghost" data-act="closeHelp" aria-label="닫기">${ic('x')}닫기</button></div><div id="polCmpDlg">${polMatrixCard(polCtx())}</div></div></div>`;
+    polCmpLoad(false);
   };
   HOME_ACTS.polCmpPick = (el, v) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; if (typeof closeOverlay === 'function') closeOverlay(); p.mode = 'brief'; HOME_ACTS.polTopic(el, v); };
   HOME_ACTS.polNarrGo = (el, v) => { const p = policyState(), [mode, tab, at, st] = String(v || '').split('|'); if (!R.policyModeOk(mode)) return; p.mode = R.policyModeFit(p.role, mode); if (mode === 'local' && (at === 'pop' || at === 'found')) p.localSub = at; if (tab && POL_TABS.some(t => t[0] === tab)) { const g = POL_GROUPS.find(x => x[1].includes(tab)); p.tab = tab; if (g) p.gt[g[0]] = tab; p.q = ''; p.mon = ''; p.st = st || ''; } p.more = 20; renderMain(); if (at) setTimeout(() => polJumpTo('pol-s-' + at), 0); if (mode === 'library' && tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };

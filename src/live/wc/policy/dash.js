@@ -43,7 +43,7 @@
   // 주제 비교 막대: 최근 3개월 발의 건수를 주제별 가로 막대로. 이름을 누르면 그 주제로 바꾼다.
   function polTopicBars(c) {
     const p = c.p, ts = polCompareTopics(p);
-    const m = R.policyTopicMatrix(ts.map(t => ({id: t.id, label: t.label, bills: p.cache['bill:' + polCk(t)] || null, notices: (p.cache['notice:' + polCk(t)] || {}).rows || null})), c.ym, c.t8, p.snap && p.snap.prev), full = m.filter(r => r.trend && r.trend.full);
+    const m = R.policyTopicMatrix(ts.map(t => ({id: t.id, label: t.label, bills: polCmpBills(p, t), notices: (p.cache['notice:' + polCk(t)] || {}).rows || null})), c.ym, c.t8, p.snap && p.snap.prev), full = m.filter(r => r.trend && r.trend.full);
     if (!full.length) return '';
     const max = Math.max(1, ...full.map(r => r.trend.recent3)), LV = {up: ['늘어남', 'check'], down: ['줄어듦', 'info'], flat: ['', '']};
     return `<div class="card2"><div class="ct"><span>주제별 최근 3개월 발의</span><button type="button" class="btn sm ghost" data-act="polCompareOpen">비교표</button></div><ul class="pol-tb">${full.map(r => { const t = r.trend, lv = LV[t.level] || LV.flat; return `<li class="${p.topic === r.id ? 'on' : ''}"><button type="button" class="pol-tb-n" data-act="polTopic" data-v="${esc(r.id)}" aria-pressed="${p.topic === r.id}">${esc(r.label)}</button><span class="pol-tb-bar"><i style="--w:${Math.max(2, Math.round(t.recent3 / max * 100))}%"></i></span><b>${esc(t.recent3)}건</b>${lv[0] ? `<span class="bdg ${esc(lv[1])}">${esc(lv[0])}</span>` : '<span class="pol-tb-sp"></span>'}${r.notice && r.notice.soon ? `<span class="pol-soon" title="7일 안 마감 국회 입법예고">⚠ ${esc(r.notice.soon)}</span>` : ''}</li>`; }).join('')}</ul></div>`;
