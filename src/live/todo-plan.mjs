@@ -645,7 +645,10 @@ export function dmCompose(map = {}) {
 // 메모에 붙여 둔 그룹웨어 주소(기안문 팝업 등)를 찾아 눌러 열 수 있는 목록으로 만든다.
 // origin 과 같은 출처의 http(s) 주소만 돌려준다(다른 사이트 주소·javascript: 는 버린다). 같은 주소는 한 번만, 12개까지.
 // label 은 버튼 이름, hint 는 주소 바로 앞 줄(예: '계획서: 전략경영실-8330 (2026-11-16)')에서 뽑은 설명이다.
-export function tdMemoLinks(memo = '', origin = '') {
+// web:true 를 주면 바깥 웹사이트 주소도 kind 'web' 으로 함께 돌려준다(이름은 어디로 가는지 보이게 사이트 주소 그대로). 여는 쪽은 그룹웨어 주소와 다른 처리기를 쓴다.
+const TD_URL_RE = /https?:\/\/[^\s<>"'`「」『』]+/g;
+const tdUrlTrim = s => s.replace(/[)\].,;:!?、。]+$/, '');
+export function tdMemoLinks(memo = '', origin = '', {web = false} = {}) {
   let host = '';
   try { host = new URL(String(origin || '')).host; } catch { return []; }
   if (!host) return [];
@@ -653,23 +656,61 @@ export function tdMemoLinks(memo = '', origin = '') {
   const out = [], seen = new Set();
   let prev = '';
   for (const line of lines) {
-    const found = [...line.matchAll(/https?:\/\/[^\s<>"'`「」『』]+/g)];
+    const found = [...line.matchAll(TD_URL_RE)];
     for (const m of found) {
-      const raw = m[0].replace(/[)\].,;:!?、。]+$/, '');
+      const raw = tdUrlTrim(m[0]);
       let u; try { u = new URL(raw); } catch { continue; }
-      if (!/^https?:$/.test(u.protocol) || u.host !== host || u.username || u.password || seen.has(u.href)) continue;
+      const other = u.host !== host; // 다른 사이트
+      if (!/^https?:$/.test(u.protocol) || (other && !web) || u.username || u.password || seen.has(u.href)) continue;
       seen.add(u.href);
       const q = u.hash.includes('?') ? new URLSearchParams(u.hash.slice(u.hash.indexOf('?') + 1)) : new URLSearchParams();
       const doc = q.get('callComp') === 'UCAP001' || q.get('MicroModuleCode') === 'ea';
       const todo = q.get('MicroModuleCode') === 'kiss' || q.get('callComp') === 'UGAP012';
       const before = line.slice(0, m.index).replace(/^[\s■·▶•\-]+/, '').trim();
-      const hint = (before || prev).replace(/^[\s■·▶•\-]+/, '').replace(/\s+/g, ' ').slice(0, 60);
-      out.push({url: u.href, kind: doc ? 'doc' : todo ? 'todo' : 'gw', label: doc ? '기안문 바로가기' : todo ? '할 일 바로가기' : '그룹웨어 화면 바로가기', hint});
+      const own = before || prev; if (!before) prev = ''; // 윗줄 설명은 바로 다음 주소 하나에만 붙인다
+      const hint = own.replace(/^[\s■·▶•\-]+/, '').replace(/\s+/g, ' ').slice(0, 60);
+      if (other) out.push({url: u.href, kind: 'web', label: u.host.replace(/^www\./, ''), hint});
+      else out.push({url: u.href, kind: doc ? 'doc' : todo ? 'todo' : 'gw', label: doc ? '기안문 바로가기' : todo ? '할 일 바로가기' : '그룹웨어 화면 바로가기', hint});
       if (out.length >= 12) return out;
     }
     if (line.trim() && !found.length) prev = line.trim();
   }
   return out;
+}
+// 연결 제목 앞의 [계획서]·[결과보고] 같은 문서 종류. 그 밖의 대괄호([안내] 등)는 제목의 일부로 둔다.
+const TD_LN_KINDS = '계획서|결과보고|변경 ?계획|품의서?|지출결의서?|기안문|공문|참고';
+const TD_LN_KIND_RE = new RegExp('^\\[(' + TD_LN_KINDS + ')\\]\\s*');
+/** 연결 항목을 화면에 나눠 쓸 이름: {kind, no, title}. 저장할 때 잘린 제목(24자)은 full(원래 제목)을 주면 되살리고, 없으면 끝에 … 을 붙인다. */
+export function tdLinkInfo(l = {}, full = '') {
+  const raw = String((l && l.ti) || '').trim(), m = raw.match(TD_LN_KIND_RE), no = String((l && l.no) || '').trim();
+  let title = m ? raw.slice(m[0].length) : raw;
+  const f = String(full || '').trim();
+  if (f && f.startsWith(title)) title = f;
+  else if (raw.length === 24) title += '…';
+  return {kind: l && l.t === 'mail' ? '메일' : m ? m[1] : '문서', no, title: title === no ? '' : title};
+}
+/** 메모 속 기안문 주소 → 연결 항목. 앞 설명('계획서: 전략경영실-8330 (2026-11-16)')에서 종류와 문서번호를 읽는다. 기안문이 아니면 null. */
+export function tdMemoToLn(link) {
+  if (!link || link.kind !== 'doc') return null;
+  let id = ''; try { id = new URLSearchParams(link.url.slice(link.url.indexOf('?', link.url.indexOf('#')) + 1)).get('diKeyCode') || ''; } catch {}
+  if (!/^\d+$/.test(id)) return null;
+  const h = String(link.hint || ''), k = h.match(new RegExp('^(' + TD_LN_KINDS + ')\\s*[:：]\\s*'));
+  const rest = k ? h.slice(k[0].length) : h, no = (rest.match(/[가-힣A-Za-z][가-힣A-Za-z0-9·]*-\d{1,6}(?!\d)/) || [''])[0];
+  const title = (no ? rest.replace(no, '') : rest).replace(/\s+/g, ' ').trim().replace(/^\((.*)\)$/, '$1');
+  return {t: 'doc', k: 'u:' + id, ti: ((k ? `[${k[1]}] ` : '') + title).trim() || no || '기안문', no: no || undefined, u: link.url};
+}
+/** 메모에서 그 주소만 뺀다. 주소만 있던 줄은 줄째 없애고, 다른 글이 있는 줄은 글을 남긴다. */
+export function tdMemoDropUrl(memo = '', url = '') {
+  return String(memo || '').replace(/\r\n/g, '\n').split('\n').map(line => {
+    let hit = false;
+    const next = line.replace(TD_URL_RE, m => { const raw = tdUrlTrim(m); let href = ''; try { href = new URL(raw).href; } catch {} if (href !== url) return m; hit = true; return m.slice(raw.length); });
+    return !hit ? line : /[\p{L}\p{N}]/u.test(next) ? next.replace(/\(\s*\)/g, '').trimEnd() : null;
+  }).filter(l => l !== null).join('\n');
+}
+/** 목록 줄에 보일 메모 한 줄: 주소를 뺀 첫 글줄. */
+export function tdMemoLine(memo = '') {
+  for (const line of String(memo || '').split(/\r?\n/)) { const s = line.replace(TD_URL_RE, m => m.slice(tdUrlTrim(m).length)).replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').trim(); if (/[\p{L}\p{N}]/u.test(s)) return s.slice(0, 48); }
+  return '';
 }
 
 // ---------- 결과보고 할 일 만들기: 계획서를 찾아 `보고서(사업명)` 할 일로 (v1.100) ----------

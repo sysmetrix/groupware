@@ -14,6 +14,9 @@
   }
   function todoLinkCandidates(q) {
     const s = String(q || '').trim().toLowerCase();
+    // 기안문 주소를 붙여 넣으면 그 문서를 그대로 연결한다
+    const pasted = R.tdMemoToLn(R.tdMemoLinks(String(q || ''), typeof location === 'object' ? location.origin : '')[0]);
+    if (pasted) return [{...pasted, sub: '붙여 넣은 주소'}];
     const items = [];
     for (const x of (S.a && S.a.actions) || []) items.push({t: x.type || 'item', k: x.key, ti: String(x.title || '').slice(0, 80), u: x.url || '', sub: x.kind || ''});
     const sub = S.raw && S.raw.data && S.raw.data.approval && S.raw.data.approval.lists && S.raw.data.approval.lists.submitted;
@@ -72,7 +75,7 @@
     const t = isNew ? (TD.draft || {title: '', due: '', important: false, memo: '', meta: {}, checklist: []}) : todoFind(TD.sel);
     if (!t) return `<p class="muted">이 할 일을 목록에서 확인하지 못했습니다. 다시 읽어 주세요.</p>${TD.subRecovery?.length ? `<label class="td-f">확인이 필요한 체크리스트<textarea class="inp" readonly rows="5">${esc(TD.subRecovery.map(x => x.title).join('\n'))}</textarea></label>` : ''}<button class="btn" data-act="tdReload">다시 읽기</button><button class="btn" data-act="tdClose">닫기</button>`;
     if (!isNew && t.readonly && typeof todoEditorReadonlyHtml === 'function') return todoEditorReadonlyHtml(t);
-    const meta = t.meta || {}, rp = meta.rp || null, b = meta.b || null, ln = meta.ln || [];
+    const meta = t.meta || {}, rp = meta.rp || null, b = meta.b || null;
     const repV = !rp ? '' : rp.f === 'm' && rp.md === -1 ? 'me' : rp.f;
     const opts = todoBudgetOptions(b);
 
@@ -81,6 +84,7 @@
     return `<div class="td-ed-h"><h2>${isNew ? '새 할 일' : '할 일 자세히'}</h2><div class="acts">${isNew ? '' : `<button class="btn sm td-done-btn${t.done ? ' on' : ''}" data-act="tdToggle" data-id="${esc(t.id)}" aria-pressed="${!!t.done}" ${TD.saving ? 'disabled' : ''}>${ic('check')}${t.done ? '완료 취소' : '완료'}</button>`}<button class="btn sm primary" data-act="tdSave" title="저장 (Ctrl+Enter)" ${TD.saving ? 'disabled' : ''}>${TD.saving ? '저장 중…' : '저장'}</button><button class="btn sm ghost" data-act="tdClose" aria-label="닫기">${ic('x')}닫기</button></div></div>
 ${typeof todoTitleFieldsHtml === 'function' ? todoTitleFieldsHtml(t) : `<label class="td-f">제목<input class="inp" id="tdeTitle" required value="${esc(t.title)}" maxlength="100" autocomplete="off"></label>`}
 ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : ''}
+<div class="td-lk-sec" id="tdeLn">${todoLinksHtml(t)}</div>
 <div class="td-f2"><div class="td-f">시작일${todoDateField('tdeStart', t.start || t.due || '', '시작일')}</div><div class="td-f">기한(종료일)${todoDateField('tdeDue', t.due || '', '기한(종료일)')}</div></div>
 <div class="td-f2"><label class="td-f">중요도<select class="inp" id="tdeImp">${R.TD_IMPS.slice().reverse().map(([v, n]) => `<option value="${v}" ${(t.imp || (t.important ? '2' : '0')) === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>${isNew ? '' : `<label class="td-f">진행률 <b id="tdeRateV">${Number(t.rate) || 0}%</b><input class="td-range" type="range" id="tdeRate" min="0" max="100" step="10" value="${Number(t.rate) || 0}"></label>`}</div>
 <div class="td-dd-wrap"><label class="sw-l td-dd" for="tdeDday"><input class="sw" type="checkbox" id="tdeDday" ${ddOn ? 'checked' : ''} ${ddDue ? '' : 'disabled'}><span class="sw-s" aria-hidden="true"><i></i></span><span class="td-dd-copy"><span class="td-dd-title">그룹웨어 첫 화면 D-day에 보이기</span><span class="td-dd-sub" id="tdeDdaySub">${esc(todoDdaySwitchSub(ddDue, ddOn))}</span></span><span class="sw-t td-dd-state" aria-hidden="true"></span></label></div>
@@ -90,34 +94,74 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
 <p class="muted td-hint">반복 할 일은 완료하면 다음 회차가 그룹웨어 ToDo에 생깁니다. 주말·휴일이면 앞 평일로 당깁니다.</p></details>
 <label class="td-f">투입공수 (시간)<input class="inp" id="tdeHours" inputmode="decimal" placeholder="예: 1.5" value="${esc(isNew ? '' : TD.hours?.id === t.id ? TD.hours.value : '')}" ${!isNew && TD.hours?.id !== t.id ? 'disabled' : ''}></label>
 <label class="td-f">메모<textarea class="inp td-memo" id="tdeMemo" rows="8" placeholder="줄을 바꿔 길게 써도 칸이 내용만큼 늘어납니다.">${esc(t.memo || '')}</textarea></label>
-<div id="tdeMemoLinks" aria-live="polite">${todoMemoLinksHtml(t.memo)}</div>
 <div class="td-sec td-attachments"><h3>첨부파일</h3><div id="tdeExistingFiles" aria-live="polite">${isNew ? '' : todoExistingFilesHtml(t)}</div><div class="td-file-picker"><label class="td-file-button" for="tdeFiles">${ic('clip')} 파일 선택</label><input type="file" aria-label="추가할 파일" multiple id="tdeFiles" ${TD.saving ? 'disabled' : ''}><input type="file" aria-hidden="true" id="tdeSwap" tabindex="-1"><p class="muted td-hint" id="tdeFilesHint" aria-live="polite">${todoFilesHint(t)}</p></div>${isNew ? '' : '<p class="muted td-hint">첨부를 고치려면 내려받아 한글·엑셀 등에서 고친 뒤 [바꾸기]로 고친 파일을 고르세요. 빼기·바꾸기는 저장할 때 그룹웨어에 반영됩니다.</p>'}</div>
 <div class="td-sec" id="tdeCl">${todoChecklistHtml(t, isNew)}</div>
-<details class="td-sec td-more" ${b && b.c ? 'open' : ''}><summary>예산 연결</summary>${opts.length ? `<label class="td-f">사업·세목<select class="inp" id="tdeBud"><option value="">연결 안 함</option>${opts.map(o => `<option value="${esc(o.v)}" ${o.v === bv ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label><div class="td-f2"><label class="td-f">집행 예정 금액(원)<input class="inp" id="tdeAmt" inputmode="numeric" value="${b && b.a ? won(b.a) : ''}" placeholder="예: 300,000"></label><div class="td-f">집행 예정일${todoDateField('tdeBudDate', (b && b.d) || '', '집행 예정일')}</div></div>${b && b.pd ? `<p class="muted">근거 계획서 ${esc(b.pd)}${b.pt ? ' · ' + esc(String(b.pt).slice(0, 40)) : ''}</p>` : ''}${b && Array.isArray(b.m) && b.m.length ? `<p class="muted">짝지은 결의 ${b.m.length}건 · ${won(b.m.reduce((s, x) => s + (Number(x.a) || 0), 0))}원${b.st === 'done' ? ' · 집행됨' : ''}</p>` : ''}<p class="muted td-hint">금액을 넣으면 예산 집행 화면의 '집행 계획' 예상 집행률에 더해집니다.</p>` : `<p class="muted">예산 집행 화면에서 내 관심 사업을 저장하면 여기서 세목을 고를 수 있습니다. ${(S.settings.budget || []).length ? '<span class="spin"></span> 세목을 불러오는 중…' : ''}</p>`}</details>
-<details class="td-sec td-more" ${ln.length ? 'open' : ''}><summary>문서·메일 연결</summary><div id="tdeLn">${todoLinksHtml(t)}</div></details>${!isNew && typeof todoCommentsHtml === 'function' ? todoCommentsHtml(t) : ''}
+<details class="td-sec td-more" ${b && b.c ? 'open' : ''}><summary>예산 연결</summary>${opts.length ? `<label class="td-f">사업·세목<select class="inp" id="tdeBud"><option value="">연결 안 함</option>${opts.map(o => `<option value="${esc(o.v)}" ${o.v === bv ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label><div class="td-f2"><label class="td-f">집행 예정 금액(원)<input class="inp" id="tdeAmt" inputmode="numeric" value="${b && b.a ? won(b.a) : ''}" placeholder="예: 300,000"></label><div class="td-f">집행 예정일${todoDateField('tdeBudDate', (b && b.d) || '', '집행 예정일')}</div></div>${b && b.pd ? `<p class="muted">근거 계획서 ${esc(b.pd)}${b.pt ? ' · ' + esc(String(b.pt).slice(0, 40)) : ''}</p>` : ''}${b && Array.isArray(b.m) && b.m.length ? `<p class="muted">짝지은 결의 ${b.m.length}건 · ${won(b.m.reduce((s, x) => s + (Number(x.a) || 0), 0))}원${b.st === 'done' ? ' · 집행됨' : ''}</p>` : ''}<p class="muted td-hint">금액을 넣으면 예산 집행 화면의 '집행 계획' 예상 집행률에 더해집니다.</p>` : `<p class="muted">예산 집행 화면에서 내 관심 사업을 저장하면 여기서 세목을 고를 수 있습니다. ${(S.settings.budget || []).length ? '<span class="spin"></span> 세목을 불러오는 중…' : ''}</p>`}</details>${!isNew && typeof todoCommentsHtml === 'function' ? todoCommentsHtml(t) : ''}
 <div class="acts td-ed-acts">${isNew ? '' : `<button class="btn" data-act="openUrl" data-url="${esc(GW.todoLink ? GW.todoLink(t.id) : '')}" data-title="그룹웨어 ToDo">${ic('ext')}그룹웨어에서 보기</button><button class="btn" data-act="tdCopyLink" data-id="${esc(t.id)}">링크 복사</button><button class="btn danger" data-act="tdDel" data-id="${esc(t.id)}">삭제</button>`}</div>
 <p class="muted td-hint">그룹웨어 개인 ToDo에 저장됩니다(나만 보임). 기한을 넣으면 그룹웨어 일정 화면에도 '종일'로 보입니다.</p>`;
   }
-  // 메모에 붙여 둔 그룹웨어 주소(기안문 등)를 눌러 열 수 있게 한다. 기본은 새 탭, 옆 버튼은 이 창 안의 처리 창.
-  function todoMemoLinksHtml(memo) {
-    const links = typeof R.tdMemoLinks === 'function' ? R.tdMemoLinks(memo, typeof location === 'object' ? location.origin : '') : [];
-    if (!links.length) return '';
-    return `<div class="td-mlinks" role="group" aria-label="메모 속 바로 가기"><h3>메모 속 바로 가기</h3>${links.map(l => `<div class="td-mlink"><button class="btn sm primary" data-act="tdMemoLinkTab" data-url="${esc(l.url)}" title="새 탭에서 엽니다">${ic('ext')}${esc(l.label)}</button>${l.hint ? `<span class="td-mlink-h" title="${esc(l.hint)}">${esc(l.hint)}</span>` : ''}<button class="btn sm ghost" data-act="openUrl" data-url="${esc(l.url)}" data-title="${esc(l.hint || l.label)}" title="이 창 안의 처리 창에서 엽니다">여기서 열기</button></div>`).join('')}</div>`;
+  // ----- 문서·링크 (v1.211): 연결한 문서·메일과 메모 속 주소를 한 목록, 한 모양으로 보인다 -----
+  // 줄 전체를 누르면 새 탭(메일은 처리 창), [여기서 보기]는 이 창 안의 처리 창. 고치던 내용은 그대로 남는다.
+  // 저장할 때 잘린 제목은 내 상신문서 목록에 원래 제목이 있으면 되살린다.
+  function todoLinkFull(l) {
+    const id = /^(?:u|sub):(\d+)$/.exec(String((l && l.k) || ''));
+    const docs = id && S.raw && S.raw.data && S.raw.data.approval && S.raw.data.approval.lists && S.raw.data.approval.lists.submitted && S.raw.data.approval.lists.submitted.docs;
+    const d = (docs || []).find(x => String(x.docId) === id[1]);
+    return d ? String(d.title || '') : '';
   }
-  function todoMemoLinksRefresh() { const box = $('#tdeMemoLinks'), memo = $('#tdeMemo'); if (box && memo) box.innerHTML = todoMemoLinksHtml(memo.value); }
+  function todoLinkRow({icon, kind, no, name, go, cue, tip: hint, side = ''}) {
+    return `<li class="td-lk"><button type="button" class="td-lk-go" ${go} title="${esc(hint)}">${ic(icon)}<span class="td-lk-k">${esc(kind)}</span>${no ? `<span class="td-lk-no">${esc(no)}</span>` : ''}<span class="td-lk-t">${esc(name)}</span><span class="td-lk-cue">${esc(cue)}${cue === '새 탭' ? ic('ext') : ''}</span></button>${side}</li>`;
+  }
+  const todoMemoLinkList = memo => typeof R.tdMemoLinks === 'function' ? R.tdMemoLinks(memo, typeof location === 'object' ? location.origin : '', {web: true}) : [];
+  function todoMemoLinksHtml(memo, {ro = false, ln = []} = {}) {
+    const on = new Set(ln.map(l => l.u));
+    return todoMemoLinkList(memo).filter(l => !on.has(l.url)).map(l => {
+      const web = l.kind === 'web', x = R.tdMemoToLn(l), info = x ? R.tdLinkInfo(x, todoLinkFull(x)) : null;
+      const kind = web ? '웹' : info ? info.kind : l.kind === 'todo' ? '할 일' : '그룹웨어', no = web ? l.label : info ? info.no : '', name = info ? info.title : l.hint || (web ? l.url.replace(/^https?:\/\/[^/]+\/?/, '') : l.label);
+      const side = web ? '' : `<button type="button" class="btn sm ghost" data-act="openUrl" data-url="${esc(l.url)}" data-title="${esc(l.hint || l.label)}" aria-label="${esc(`${kind} ${no || name} 여기서 보기`)}" title="이 창 안의 처리 창에서 엽니다">여기서 보기</button>${x && !ro ? `<button type="button" class="btn sm ghost" data-act="tdMemoToLink" data-url="${esc(l.url)}" title="메모의 긴 주소를 지우고 연결 문서로 옮깁니다">연결로 옮기기</button>` : ''}`;
+      return todoLinkRow({icon: web ? 'ext' : 'doc', kind, no, name, cue: '새 탭', tip: web ? '새 탭에서 엽니다: ' + l.url : '새 탭에서 엽니다', go: `data-act="${web ? 'tdMemoWebTab' : 'tdMemoLinkTab'}" data-url="${esc(l.url)}"`, side});
+    }).join('');
+  }
+  // 메모를 고치는 동안에는 주소가 바뀐 때만 다시 그린다(글자마다 다시 그리면 초점과 읽어 주기가 흔들린다).
+  const todoMemoKey = memo => todoMemoLinkList(memo).map(l => l.url + '|' + l.hint).join('\n');
+  function todoMemoLinksRefresh() {
+    const box = $('#tdeLn'), memo = $('#tdeMemo'); if (!box || !memo || todoMemoKey(memo.value) === TD.memoKey) return;
+    box.innerHTML = todoLinksHtml(TD.sel === 'new' ? TD.draft : todoFind(TD.sel), {memo: memo.value});
+  }
   function todoChecklistHtml(t, isNew) {
     const cl = isNew ? ((t && t.checklist) || []).map((c, i) => ({id: 'n' + i, title: c, done: false})) : ((t && t.checklist) || []);
     return `<h3>체크리스트 <span class="muted">${cl.filter(c => c.done).length}/${cl.length}</span></h3><p class="muted td-hint">${isNew ? '새 할 일은 체크리스트를 30개까지 저장합니다.' : '기존 체크리스트의 추가·수정·체크·삭제는 저장 버튼과 관계없이 그룹웨어에 즉시 반영됩니다.'}</p>${cl.length ? `<ul class="td-tree-list" role="list" aria-label="하위 항목">${cl.map(c => todoChecklistItem(t, c, {isNew})).join('')}</ul>` : ''}<div class="bar"><label for="tdeSub" class="vh">체크리스트 추가</label><input class="inp grow" id="tdeSub" value="${esc(TD.subDraft || '')}" placeholder="세부 단계를 쓰고 Enter" autocomplete="off"><button class="btn sm" data-act="tdSubAdd" ${TD.subAdding || TD.subAddUncertain || (!isNew && (TD.err || TD.cached || !TD.complete)) ? 'disabled' : ''}>추가</button></div>${TD.subAddError ? `<p class="err" role="alert">${esc(TD.subAddError)}</p>` : ''}${TD.subRecovery?.length ? `<label class="td-f">저장되지 않았거나 확인이 필요한 항목<textarea class="inp" rows="4" readonly>${esc(TD.subRecovery.map(x => x.title + (x.uncertain ? ' (반영 여부 확인 필요)' : '')).join('\n'))}</textarea></label>` : ''}`;
   }
-  function todoLinksHtml(t) {
+  // memo: 고치고 있는 메모 글(주지 않으면 저장된 메모). 창을 새로 그릴 때 앞 할 일의 메모 칸을 읽지 않도록 부르는 쪽이 넘긴다.
+  function todoLinksHtml(t, {ro = false, memo = (t && t.memo) || ''} = {}) {
     const m = (TD.sel !== 'new' && TD.edMeta) || (t && t.meta) || {}, ln = m.ln || [], lq = TD.linkQ || '';
-    return `<h3>연결한 문서·메일 <span class="muted">${ln.length}/${R.TD_MAX_LN}</span></h3>${ln.length ? `<div class="td-lns">${ln.map((l, i) => `<div class="td-ln"><button class="btn sm ghost td-ln-t" data-act="tdLinkOpen" data-i="${i}" title="이 창 안의 처리 창에서 엽니다">${ic(l.t === 'mail' ? 'mail' : 'doc')}${esc(l.no ? l.no + ' ' : '')}${esc(l.ti || '(제목 없음)')}</button>${l.t !== 'mail' && l.u ? `<button class="btn sm td-ln-go" data-act="tdLinkTab" data-i="${i}" title="새 탭에서 엽니다">${ic('ext')}기안문 바로가기</button>` : ''}<button class="btn sm ghost td-ln-x" data-act="tdLinkDel" data-i="${i}" aria-label="연결 끊기">${ic('x')}</button></div>`).join('')}</div>` : '<p class="muted">없음</p>'}<div class="bar"><label for="tdeLinkQ" class="vh">연결할 문서 찾기</label><input class="inp grow" id="tdeLinkQ" placeholder="처리할 일·내 상신문서·받은 메일 제목으로 찾기" value="${esc(lq)}" autocomplete="off"><button class="btn sm" data-act="tdLinkFind">찾기</button></div>${TD.linkOpen ? `<div class="td-lc">${todoLinkCandidates(lq).map((c, i) => `<button class="btn sm ghost" data-act="tdLinkAdd" data-i="${i}">${esc(c.sub ? c.sub + ' · ' : '')}${esc(c.ti)}</button>`).join('') || '<p class="muted">찾은 항목이 없습니다.</p>'}</div>` : ''}`;
+    const gone = !ro && TD.lnDrop && TD.lnDrop.sel === TD.sel ? TD.lnDrop : null;
+    TD.memoKey = todoMemoKey(memo);
+    const rows = ln.map((l, i) => {
+      const x = R.tdLinkInfo(l, todoLinkFull(l)), mail = l.t === 'mail', tab = !mail && !!l.u, who = `${x.kind} ${x.no || x.title}`;
+      return todoLinkRow({icon: mail ? 'mail' : 'doc', kind: x.kind, no: x.no, name: x.title, cue: tab ? '새 탭' : '열기', tip: (x.title || x.no) + (tab ? ' · 새 탭에서 엽니다' : ' · 이 창 안의 처리 창에서 엽니다'), go: tab ? `data-act="tdLinkTab" data-i="${i}"` : `data-act="tdLinkOpen" data-i="${i}"`,
+        side: `${tab ? `<button type="button" class="btn sm ghost" data-act="tdLinkOpen" data-i="${i}" aria-label="${esc(who + ' 여기서 보기')}" title="이 창 안의 처리 창에서 엽니다">여기서 보기</button>` : ''}${ro ? '' : `<button type="button" class="btn sm ghost icon" data-act="tdLinkDel" data-i="${i}" aria-label="${esc(who + ' 연결 끊기')}" title="연결 끊기">${ic('x')}</button>`}`});
+    }).join('') + todoMemoLinksHtml(memo, {ro, ln});
+    const n = (rows.match(/<li /g) || []).length;
+    if (ro && !n) return '';
+    const undo = gone ? `<p class="td-lk-undo" role="status"><span>${esc(gone.l.no || gone.l.ti || '문서')} 연결을 끊었습니다. 저장하면 반영됩니다.</span><button type="button" class="btn sm" data-act="tdLinkUndo">되돌리기</button></p>` : '';
+    const add = ro ? '' : TD.linkOpen ? `<div class="td-lk-find"><div class="bar"><label for="tdeLinkQ" class="vh">연결할 문서 찾기</label><input class="inp grow" id="tdeLinkQ" placeholder="제목·문서번호로 찾거나 기안문 주소를 붙여 넣으세요" value="${esc(lq)}" autocomplete="off"><button type="button" class="btn sm ghost" data-act="tdLinkClose">닫기</button></div><div class="td-lc" id="tdeLinkC">${todoLinkFoundHtml(lq)}</div></div>` : '';
+    return `<div class="td-lk-h"><h3>문서·링크${n ? ` <span class="muted">${n}</span>` : ''}</h3>${ro || TD.linkOpen ? '' : `<button type="button" class="btn sm ghost" data-act="tdLinkFind">${ic('plus')}문서·메일 연결</button>`}</div>${n ? `<ul class="td-lks" role="list">${rows}</ul>` : ''}${undo}${add}`;
+  }
+  const todoLinkFoundHtml = q => todoLinkCandidates(q).map((c, i) => `<button type="button" class="td-lk-go" data-act="tdLinkAdd" data-i="${i}">${ic(c.t === 'mail' ? 'mail' : 'doc')}<span class="td-lk-t on">${esc(c.ti)}</span><span class="td-lk-no">${esc(c.sub || '')}</span><span class="td-lk-cue">연결</span></button>`).join('') || '<p class="muted td-hint">찾은 항목이 없습니다. 기안문 주소를 붙여 넣어도 됩니다.</p>';
+  // 목록 줄에서 바로 여는 링크(최대 3개, 나머지는 자세히 창에서). 연결한 문서가 먼저, 메모 속 주소가 다음이다.
+  function todoQuickLinksHtml(t) {
+    const ln = (t.meta && t.meta.ln) || [], on = new Set(ln.map(l => l.u)), id = esc(t.id);
+    const all = [...ln.map((l, i) => { const x = R.tdLinkInfo(l, todoLinkFull(l)); return {icon: l.t === 'mail' ? 'mail' : 'doc', kind: x.kind, name: x.no || x.title, full: x.title || x.no, tab: l.t !== 'mail', go: `data-act="tdLinkQuick" data-id="${id}" data-i="${i}"`}; }),
+      ...todoMemoLinkList(t.memo).filter(l => !on.has(l.url)).map(l => { const y = R.tdMemoToLn(l), x = y ? R.tdLinkInfo(y) : null, web = l.kind === 'web'; return {icon: web ? 'ext' : 'doc', kind: web ? '웹' : x ? x.kind : l.kind === 'todo' ? '할 일' : '그룹웨어', name: web ? l.label : (x && (x.no || x.title)) || l.hint || '화면', full: web ? l.url : l.hint || l.label, tab: true, go: `data-act="${web ? 'tdMemoWebTab' : 'tdMemoLinkTab'}" data-url="${esc(l.url)}"`}; })];
+    if (!all.length) return '';
+    return `<div class="td-ql" role="group" aria-label="문서·링크 바로 열기">${all.slice(0, 3).map(x => `<button type="button" class="td-ql-b" ${x.go} title="${esc(x.full + (x.tab ? ' · 새 탭에서 엽니다' : ''))}">${ic(x.icon)}<span class="td-ql-k">${esc(x.kind)}</span><span class="td-ql-n">${esc(x.name)}</span></button>`).join('')}${all.length > 3 ? `<button type="button" class="td-ql-b" data-act="tdSel" data-id="${id}">외 ${all.length - 3}개</button>` : ''}</div>`;
   }
   // 체크리스트·연결 칸만 다시 그린다(고치던 제목·메모는 그대로)
   function todoRefreshSections() {
     const isNew = TD.sel === 'new', t = isNew ? TD.draft : todoFind(TD.sel);
     const a = $('#tdeCl'); if (a) { const input = $('#tdeSub'); const focused = input && root.activeElement === input, start = focused ? input.selectionStart : null, end = focused ? input.selectionEnd : null; if (input && !TD.subAdding) TD.subDraft = input.value; a.innerHTML = todoChecklistHtml(t, isNew); const next = $('#tdeSub'); if (focused && next) { next.focus(); if (start != null) next.setSelectionRange(start, end); } }
-    const b = $('#tdeLn'); if (b) b.innerHTML = todoLinksHtml(t);
+    const b = $('#tdeLn'); if (b) b.innerHTML = todoLinksHtml(t, {memo: ($('#tdeMemo') || {}).value});
   }
   const todoDirtyField = id => /^tde/.test(id || '') && !/^(tdeLinkQ|tdeBulk\w*|tdeFx\w*)$/.test(id);
   // 편집기 값 → 저장할 값. 잘못된 값은 {err}
@@ -197,7 +241,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     else { const t = todoFind(TD.sel), base = TD.editBase; const changed = !t || !base || ['title','due','start','contents','imp','rate','dday','files'].some(k => (t[k] ?? '') !== (base[k] ?? '')); if (changed) r = {ok: false, text: '다른 곳에서 할 일이 바뀌었습니다. 입력 내용을 확인한 뒤 닫고 다시 열어 주세요.'}; else { const d = todoEditorDiff(base, f); r = Object.keys(d).length ? await todoSave(TD.sel, d) : {ok: true, text: '바뀐 내용이 없습니다.'}; } }
     if (editor) editor.inert = false;
     if (r.ok && !f.dday && f.due && typeof todoDdayMarkSeen === 'function') todoDdayMarkSeen(TD.sel, f.due);
-    TD.saving = false; TD.dirty = !r.ok || !!r.remaining?.length; TD.uncertain = !!r.uncertain; if (r.ok) { TD.edMeta = null; todoFilesReset(); if (!TD.cached && !TD.err && TD.complete && todoFind(TD.sel)) TD.editBase = {...todoFind(TD.sel)}; }
+    TD.saving = false; TD.dirty = !r.ok || !!r.remaining?.length; TD.uncertain = !!r.uncertain; if (r.ok) { TD.edMeta = null; TD.lnDrop = null; todoFilesReset(); if (!TD.cached && !TD.err && TD.complete && todoFind(TD.sel)) TD.editBase = {...todoFind(TD.sel)}; }
     if (r.ok && !TD.editBase && TD.sel !== 'new') { TD.subRecovery ||= []; TD.subAddError ||= '저장된 할 일을 다시 읽지 못했습니다. 목록을 확인해 주세요.'; TD.dirty = true; }
     if (r.ok) { todoLoadFiles(TD.sel); toast(r.text || '그룹웨어 ToDo에 저장했습니다.'); }
     else { if (picker) picker.disabled = false; toast(r.text); }
@@ -286,7 +330,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     if ((TD.dirty || TD.subEdit) && TD.sel && TD.sel !== id && !confirm('고치던 내용이 저장되지 않았습니다. 버리고 다른 할 일을 열까요?')) return;
     if (!TD.sel) { const active = root.activeElement; todoReturnFocus = {element: active, act: active?.dataset?.act, id: active?.dataset?.id}; window.addEventListener('keydown', todoWorkspaceKey, true); todoMainObserver = new MutationObserver(() => { if (!TD.sel || !(S.view === 'mytodo' || TD.over)) todoCleanupWorkspace(); }); const main = $('#main'); if (main) todoMainObserver.observe(main, {childList: true}); }
     if (id === 'new' && TD.pendingDraft) { TD.draft = TD.pendingDraft; TD.pendingDraft = null; }
-    todoSubEditEnd(); TD.sel = id; TD.subDraft = ''; TD.subAddError = ''; TD.subRecovery = null; TD.subAddUncertain = false; TD.uncertain = false; TD.editBase = id === 'new' ? null : {...todoFind(id)}; todoFilesReset(); todoPreviewClose(); TD.dirty = false; TD.linkOpen = false; TD.linkQ = ''; TD.edMeta = null; TD.hours = null; TD.fileView = {id, loading: true};
+    todoSubEditEnd(); TD.sel = id; TD.subDraft = ''; TD.subAddError = ''; TD.subRecovery = null; TD.subAddUncertain = false; TD.uncertain = false; TD.editBase = id === 'new' ? null : {...todoFind(id)}; todoFilesReset(); todoPreviewClose(); TD.dirty = false; TD.linkOpen = false; TD.linkQ = ''; TD.edMeta = null; TD.lnDrop = null; TD.hours = null; TD.fileView = {id, loading: true};
     if (typeof flowRemember === 'function' && id !== 'new' && todoFind(id)) flowRemember('todo:' + id, todoFind(id).title, () => { open('today'); if (S.open && todoFind(id)) todoOpen(id); });
     if (id !== 'new' && todoGwOk()) {
       todoLoadFiles(id);

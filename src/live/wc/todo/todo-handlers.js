@@ -199,6 +199,7 @@
     if ((t.id === 'tdeBiz' || t.id === 'tdeDet') && typeof todoTitleSync === 'function') todoTitleSync();
     if (t.id === 'tdeRate') { const o = $('#tdeRateV'); if (o) o.textContent = t.value + '%'; }
     if (t.id === 'tdeHours') t.dataset.changed = '1';
+    if (t.id === 'tdeLinkQ') { TD.linkQ = t.value; const box = $('#tdeLinkC'); if (box && typeof todoLinkFoundHtml === 'function') box.innerHTML = todoLinkFoundHtml(t.value); return; } // 입력칸은 그대로 두고 결과만 바꾼다(한글 조합이 끊기지 않게)
     if (t.id === 'tdeMemo' && !composing && typeof todoMemoLinksRefresh === 'function') todoMemoLinksRefresh();
     if (todoDirtyField(t.id)) TD.dirty = true;
   }

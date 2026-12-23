@@ -1502,13 +1502,42 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .rs-main{display:grid;gap:2px;min-width:0}
 .wc .rs-sub{font-size:13px;color:var(--muted)}
 .wc .rs-prog,.wc .rs-msg{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--soft);margin:8px 0}
-.wc .td-lns{display:grid;gap:8px;margin:8px 0 12px}
-.wc .td-ln{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 8px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
-.wc .td-ln .td-ln-t{flex:1 1 auto;min-width:0}
-.wc .td-ln .td-ln-go{flex:none;margin-left:4px}
-.wc .td-ln .td-ln-x{flex:none}
-.wc .td-ln .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;justify-content:flex-start}
-.wc .td-lc{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-top:6px}
+/* v1.211 문서·링크: 연결한 문서·메일과 메모 속 주소를 한 모양의 줄로(가는 선만). 줄 전체가 열기 단추다. */
+.wc .td-lk-sec{margin:12px 0 4px}
+.wc .td-lk-h{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
+.wc .td-lk-h h3{margin:0;font-size:13px}
+.wc .td-lks{list-style:none;margin:4px 0 0;padding:0;border-top:1px solid var(--line)}
+.wc .td-lk{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+.wc .td-lk>.btn{flex:none;box-shadow:none;color:var(--muted)}
+.wc .td-lk>.btn:hover{color:var(--fg)}
+.wc .td-lk-go{flex:1 1 auto;min-width:0;min-height:40px;display:flex;align-items:center;gap:8px;padding:6px 8px;border:0;border-radius:8px;background:none;color:var(--fg);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.wc .td-lk-go:hover{background:var(--sel)}
+.wc .td-lk-go:focus-visible,.wc .td-ql-b:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.wc .td-lk-go .i{flex:none;width:16px;height:16px;color:var(--muted)}
+.wc .td-lk-k{flex:none;font-weight:600}
+.wc .td-lk-no{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wc .td-lk-t{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--muted)}
+.wc .td-lk-t.on{font-size:14px;color:var(--fg)}
+.wc .td-lk-cue{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:13px;font-weight:600;color:var(--accent-text)}
+.wc .td-lk-cue .i{width:14px;height:14px;color:inherit}
+.wc .td-lk-go:hover .td-lk-cue{text-decoration:underline;text-underline-offset:3px}
+.wc .td-lk-undo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 0;padding:4px 4px 4px 10px;border-radius:8px;background:var(--soft);font-size:13px}
+.wc .td-lk-undo .btn{flex:none}
+.wc .td-lk-find{margin-top:8px}
+.wc .td-lc{display:flex;flex-direction:column;margin-top:4px;max-height:260px;overflow:auto}
+.wc .td-lc .td-lk-no{font-size:13px;color:var(--muted)}
+/* 목록 줄에서 문서를 바로 여는 단추: 넓으면 제목 오른쪽, 좁으면 제목 아래로 내려간다 */
+.wc .td-col{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px}
+.wc .td-col>.td-main{flex:1 1 320px}
+.wc .td-ql{display:flex;flex-wrap:wrap;gap:2px 6px;min-width:0;margin-left:-6px}
+.wc .td-col>.td-ql{flex:0 1 auto;max-width:100%}
+.wc .td-ql-b{display:inline-flex;align-items:center;gap:4px;max-width:100%;min-height:26px;padding:2px 6px;border:0;border-radius:8px;background:none;color:var(--accent-text);font:inherit;font-size:13px;line-height:1.4;cursor:pointer}
+.wc .td-ql-b:hover{background:var(--accent-soft)}
+.wc .td-ql-b:hover .td-ql-n{text-decoration:underline;text-underline-offset:3px}
+.wc .td-ql-b .i{flex:none;width:14px;height:14px}
+.wc .td-ql-k{flex:none;font-weight:600}
+.wc .td-ql-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:640px){.wc .td-lk{flex-wrap:wrap}.wc .td-lk-go{flex-basis:100%;flex-wrap:wrap}.wc .td-lk-no{max-width:100%}.wc .td-lk-t{flex-basis:100%;order:1}.wc .td-lk-t.on{white-space:normal}.wc .td-lk-cue{margin-left:auto}.wc .td-lk>.btn,.wc .td-ql-b{min-height:36px}.wc .td-lk>.btn.icon{margin-left:auto}}
 .wc .td-ed-acts{margin-top:16px;flex-wrap:wrap}
 .wc .td-legacy{margin:8px 0}
 .wc .bp-sum{margin:6px 0 14px}
@@ -1626,12 +1655,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .td-info{font-size:13px;color:var(--muted);margin:2px 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .wc .td-info .i{width:12px;height:12px;vertical-align:-1px}
 .wc .td-ro-t{font-size:14px;margin:6px 0 2px}
-.wc .td-mlinks{margin:8px 0;display:grid;gap:6px}
-.wc .td-mlinks h3{margin:0;font-size:13px}
-.wc .td-mlink{display:flex;align-items:center;gap:8px;min-width:0}
-.wc .td-mlink .btn{flex:none}
-.wc .td-mlink-h{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--muted)}
-.wc .td-ro-memo{font-size:14px;padding:8px 10px;border-radius:8px;background:var(--soft);margin:8px 0;white-space:normal;word-break:keep-all}
+.wc .td-ro-memo{overflow-wrap:anywhere;font-size:14px;padding:8px 10px;border-radius:8px;background:var(--soft);margin:8px 0;white-space:normal;word-break:keep-all}
 .wc .td-kan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
 .wc .td-kcol{border-top:1px solid var(--line2);padding:6px 0 10px;min-height:120px}
 .wc .td-kcol.drop{outline:2px dashed var(--accent);outline-offset:-2px}
@@ -1778,7 +1802,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc #qlist .row.lean .qa{opacity:1;transition:none}
 @container (max-width:640px){
   .wc .td-row.td-task{flex-wrap:wrap;gap:4px 8px}
-  .wc .td-task .td-main{flex:1 1 55%}
+  .wc .td-task .td-col{flex:1 1 55%}
   .wc .td-task .td-actions{flex:1 1 100%;justify-content:flex-start}
   .wc .td-task .td-actions .btn,.wc .task-pick{min-height:36px}
 }

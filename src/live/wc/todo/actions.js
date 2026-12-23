@@ -9,6 +9,12 @@
     if (!w) { toast('새 탭이 막혔습니다. 팝업 허용 후 다시 눌러 주세요.'); return; }
     try { w.opener = null; } catch {}
   };
+  // 메모 속 바깥 웹사이트 주소. 그룹웨어 화면을 넘겨주지 않도록 opener·참조 주소 없이 연다(그래서 막혔는지는 알 수 없다).
+  HOME_ACTS.tdMemoWebTab = (el) => {
+    const link = R.tdMemoLinks(el.dataset.url || '', location.origin, {web: true})[0];
+    if (!link || link.kind !== 'web') { toast('열 수 없는 주소입니다.'); return; }
+    window.open(link.url, '_blank', 'noopener,noreferrer');
+  };
   HOME_ACTS.markDone = (el, v, e) => { e.stopPropagation(); markDoneKeys([el.dataset.k]); };
   HOME_ACTS.rmSnooze = (el) => { snooze([el.dataset.k]); closeOverlay(); };
   HOME_ACTS.rmTodo = (el) => { const x = S.a.actions.find(a => a.key === el.dataset.k); closeOverlay(); if (x) addTodo(x.title, x.deadline && x.deadline.date || '', x.kind, x.url, x.key); };

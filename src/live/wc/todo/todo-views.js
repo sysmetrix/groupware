@@ -51,7 +51,7 @@
   function todoKanCard(t) {
     const st = R.tdState(t), i = TODO_KAN.findIndex(c => c[0] === todoKanCol(t));
     const mv = t.canProgress ? `<span class="td-kmv">${i > 0 ? `<button class="btn sm ghost" data-act="tdKanMove" data-id="${esc(t.id)}" data-v="${TODO_KAN[i - 1][0]}" aria-label="${esc(t.title)}을(를) ${TODO_KAN[i - 1][1]}(으)로">← ${esc(TODO_KAN[i - 1][1])}</button>` : ''}${i < 2 ? `<button class="btn sm ghost" data-act="tdKanMove" data-id="${esc(t.id)}" data-v="${TODO_KAN[i + 1][0]}" aria-label="${esc(t.title)}을(를) ${TODO_KAN[i + 1][1]}(으)로">${esc(TODO_KAN[i + 1][1])} →</button>` : ''}</span>` : '';
-    return `<div class="td-kc ${st === 'late' ? 'late' : ''}" ${t.canProgress ? `draggable="true" data-drag="todo:${esc(t.id)}"` : ''} role="listitem"><button class="td-main" data-act="tdSel" data-id="${esc(t.id)}"><span class="td-t" title="${esc(t.title)}">${todoImpBadge(t)}${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</span><span class="td-sub">${t.due ? `<span class="${st === 'late' ? 'td-late' : ''}">${esc(todoPeriod(t))} · ${esc(st === 'late' ? '지연' : todoDdayText(t.due))}</span>` : ''}${st === 'doing' ? todoProg(t) : ''}${t.readonly ? `<span>${esc(t.creatorName || '다른 사람')}님이 준 ToDo</span>` : ''}${(t.checklist || []).length ? `<span>체크 ${t.checklist.filter(c => c.done).length}/${t.checklist.length}</span>` : ''}</span></button>${mv}</div>`;
+    return `<div class="td-kc ${st === 'late' ? 'late' : ''}" ${t.canProgress ? `draggable="true" data-drag="todo:${esc(t.id)}"` : ''} role="listitem"><button class="td-main" data-act="tdSel" data-id="${esc(t.id)}"><span class="td-t" title="${esc(t.title)}">${todoImpBadge(t)}${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</span><span class="td-sub">${t.due ? `<span class="${st === 'late' ? 'td-late' : ''}">${esc(todoPeriod(t))} · ${esc(st === 'late' ? '지연' : todoDdayText(t.due))}</span>` : ''}${st === 'doing' ? todoProg(t) : ''}${t.readonly ? `<span>${esc(t.creatorName || '다른 사람')}님이 준 ToDo</span>` : ''}${(t.checklist || []).length ? `<span>체크 ${t.checklist.filter(c => c.done).length}/${t.checklist.length}</span>` : ''}</span></button>${typeof todoQuickLinksHtml === 'function' ? todoQuickLinksHtml(t) : ''}${mv}</div>`;
   }
   function todoKanbanHtml() {
     if (!TD.list) return '';
@@ -124,7 +124,8 @@
     return `<div class="td-ed-h"><h2>받은 할 일</h2><div class="acts">${t.canProgress ? `<button class="btn sm primary" data-act="tdRoSave" data-id="${esc(t.id)}">진행률 저장</button>` : ''}<button class="btn sm ghost" data-act="tdClose" aria-label="닫기">${ic('x')}닫기</button></div></div>
 <h3 class="td-ro-t" title="${esc(t.title)}">${todoImpBadge(t)}${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</h3>${todoEditorInfoHtml(t)}
 <p class="muted">${t.due ? `기간 ${esc(todoPeriod(t))} · ${esc(todoDdayText(t.due))}` : '기한 없음'}</p>
-${t.memo ? `<div class="td-ro-memo">${esc(t.memo).replace(/\n/g, '<br>')}</div>${typeof todoMemoLinksHtml === 'function' ? todoMemoLinksHtml(t.memo) : ''}` : ''}
+${t.memo ? `<div class="td-ro-memo">${esc(t.memo).replace(/\n/g, '<br>')}</div>` : ''}
+${typeof todoLinksHtml === 'function' ? `<div class="td-lk-sec">${todoLinksHtml(t, {ro: true})}</div>` : ''}
 ${(t.checklist || []).length ? `<div class="td-sec"><h3>하위 ToDo <span class="muted">${t.checklist.filter(c => c.done).length}/${t.checklist.length}</span></h3>${t.checklist.map(c => `<div class="td-cl ${c.done ? 'done' : ''}"><span>${c.done ? '✓ ' : ''}${esc(c.title)}</span></div>`).join('')}</div>` : ''}
 <div class="td-sec td-attachments"><h3>첨부파일</h3><div id="tdeExistingFiles" aria-live="polite">${todoExistingFilesHtml(t)}</div></div>
 ${todoCommentsHtml(t)}
@@ -260,6 +261,7 @@ ${list.length ? `<p class="muted">${personalTodoIncomplete() ? '확인된 ' : ''
     renderMain();
   };
   HOME_ACTS.tdMigrateSkip = async () => { const msg = '이 PC에만 있던 예전 할 일을 옮기지 않고 지울까요?'; const ok = typeof askConfirm === 'function' ? await askConfirm('예전 할 일 지우기', msg, '지우기', true) : confirm(msg); if (!ok) return; store.set('todosLegacy', []); renderMain(); };
+  HOME_ACTS.tdLinkClose = () => { TD.linkOpen = false; TD.linkQ = ''; todoRefreshSections(); $('#tdeLn [data-act=tdLinkFind]')?.focus(); };
   HOME_ACTS.tdLinkFind = () => { TD.linkQ = ($('#tdeLinkQ') || {}).value || ''; TD.linkOpen = true; todoRefreshSections(); const q = $('#tdeLinkQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } };
   HOME_ACTS.tdLinkAdd = el => {
     const c = todoLinkCandidates(TD.linkQ)[Number(el.dataset.i)]; if (!c) return;
@@ -269,25 +271,48 @@ ${list.length ? `<p class="muted">${personalTodoIncomplete() ? '확인된 ' : ''
     const link = {t: c.t === 'mail' ? 'mail' : 'doc', k: c.k, ti: c.ti, u: c.u || undefined, no: c.no || undefined, mb: c.mb || undefined, uid: c.uid || undefined};
     const max = R.TD_MAX_LN, cur = TD.sel === 'new' ? ((TD.draft && TD.draft.meta && TD.draft.meta.ln) || []) : (() => { const t = todoFind(TD.sel); return t ? ((TD.edMeta || t.meta || {}).ln || []) : null; })();
     if (!cur) return;
-    if (cur.some(x => x.k === link.k)) { TD.linkOpen = false; todoRefreshSections(); toast('이미 연결된 문서입니다.'); return; }
-    if (cur.length >= max) { toast('연결은 ' + max + '개까지 둘 수 있습니다. 쓰지 않는 연결을 끊고 다시 연결하세요.'); return; }
+    if (cur.some(x => x.k === link.k || (link.u && x.u === link.u))) { TD.linkOpen = false; todoRefreshSections(); toast('이미 연결된 문서입니다.'); return; }
+    if (cur.length >= max) { toast('연결은 ' + max + '개까지 둘 수 있습니다. 쓰지 않는 연결을 끊고 다시 연결하세요.'); return false; }
     if (TD.sel === 'new') { const d = {...(TD.draft || {meta: {}}), ...todoDraftFromEditor()}; d.meta = {...(d.meta || {}), ln: [...cur, link]}; TD.draft = d; }
     else { const t = todoFind(TD.sel); const m = TD.edMeta || t.meta || {}; TD.edMeta = {...m, ln: [...cur, link]}; }
-    TD.linkOpen = false; TD.dirty = true; todoRefreshSections(); toast('연결했습니다. [저장]을 누르면 그룹웨어에 남습니다.');
+    TD.linkOpen = false; TD.dirty = true; todoRefreshSections(); toast('연결했습니다. [저장]을 누르면 그룹웨어에 남습니다.'); return true;
   };
+  // 고치는 중인 연결 목록을 바꾼다(저장 전까지 그룹웨어에는 반영되지 않는다)
+  function todoSetLinks(fn) {
+    if (TD.sel === 'new') { const d = {...(TD.draft || {meta: {}}), ...todoDraftFromEditor()}; d.meta = {...(d.meta || {}), ln: fn((d.meta && d.meta.ln) || [])}; TD.draft = d; }
+    else { const t = todoFind(TD.sel); if (!t) return false; const m = TD.edMeta || t.meta || {}; TD.edMeta = {...m, ln: fn(m.ln || [])}; }
+    TD.dirty = true; return true;
+  }
   HOME_ACTS.tdLinkDel = el => {
-    const i = Number(el.dataset.i);
-    if (TD.sel === 'new') { const d = {...(TD.draft || {meta: {}}), ...todoDraftFromEditor()}; d.meta = {...(d.meta || {}), ln: ((d.meta && d.meta.ln) || []).filter((_, k) => k !== i)}; TD.draft = d; }
-    else { const t = todoFind(TD.sel); if (!t) return; const m = TD.edMeta || t.meta || {}; TD.edMeta = {...m, ln: (m.ln || []).filter((_, k) => k !== i)}; }
-    TD.dirty = true; todoRefreshSections();
+    const i = Number(el.dataset.i); let l = null;
+    if (!todoSetLinks(ln => { l = ln[i]; return ln.filter((_, k) => k !== i); }) || !l) return;
+    TD.lnDrop = {sel: TD.sel, i, l}; todoRefreshSections(); $('#tdeLn [data-act=tdLinkUndo]')?.focus();
   };
-  // 연결한 문서를 새 탭으로 연다(같은 출처 주소만). 고치던 내용은 그대로 남는다.
+  HOME_ACTS.tdLinkUndo = () => {
+    const d = TD.lnDrop; if (!d || d.sel !== TD.sel) return;
+    TD.lnDrop = null; todoSetLinks(ln => ln.some(x => x.k === d.l.k) || ln.length >= R.TD_MAX_LN ? ln : [...ln.slice(0, d.i), d.l, ...ln.slice(d.i)]);
+    todoRefreshSections(); $('#tdeLn .td-lk-go')?.focus();
+  };
+  // 메모의 긴 기안문 주소를 연결 문서로 옮긴다. 연결 자리가 없으면 메모를 건드리지 않는다.
+  HOME_ACTS.tdMemoToLink = el => {
+    const memo = $('#tdeMemo'), link = memo && R.tdMemoLinks(memo.value, location.origin).find(l => l.url === el.dataset.url), item = R.tdMemoToLn(link);
+    if (!item) { toast('메모에서 이 주소를 찾지 못했습니다.'); return; }
+    const before = memo.value; memo.value = R.tdMemoDropUrl(before, link.url);
+    if (todoAttachSource(item) !== true) { memo.value = before; todoRefreshSections(); return; }
+    $('#tdeLn .td-lk-go')?.focus();
+  };
+  // 연결한 문서를 새 탭으로 연다(같은 출처 주소만). 고치던 내용은 그대로 남는다. 메일은 처리 창에서 연다.
+  function todoLinkGo(l) {
+    if (l && l.t === 'mail' && l.uid && typeof openItem === 'function') openItem({type: 'mail', ref: {box: l.mb || 'INBOX', uid: l.uid}, title: l.ti, url: S.a && S.a.mail && S.a.mail.url});
+    else if (l && l.u && typeof HOME_ACTS.tdMemoLinkTab === 'function') HOME_ACTS.tdMemoLinkTab({dataset: {url: l.u}});
+    else toast('이 항목은 열 수 있는 주소가 없습니다. 그룹웨어에서 찾아 주세요.');
+  }
   HOME_ACTS.tdLinkTab = el => {
     const t = TD.sel === 'new' ? TD.draft : todoFind(TD.sel);
-    const lm = (TD.sel !== 'new' && TD.edMeta) || (t && t.meta) || {}; const l = (lm.ln || [])[Number(el.dataset.i)];
-    if (l && l.u && typeof HOME_ACTS.tdMemoLinkTab === 'function') HOME_ACTS.tdMemoLinkTab({dataset: {url: l.u}});
-    else toast('이 항목은 열 수 있는 주소가 없습니다. 그룹웨어에서 찾아 주세요.');
+    todoLinkGo((((TD.sel !== 'new' && TD.edMeta) || (t && t.meta) || {}).ln || [])[Number(el.dataset.i)]);
   };
+  // 목록 줄에서 바로 열기(자세히 창을 열지 않는다)
+  HOME_ACTS.tdLinkQuick = el => { const t = todoFind(el.dataset.id); todoLinkGo(((t && t.meta && t.meta.ln) || [])[Number(el.dataset.i)]); };
   HOME_ACTS.tdLinkOpen = el => {
     const t = TD.sel === 'new' ? TD.draft : todoFind(TD.sel);
     const lm = (TD.sel !== 'new' && TD.edMeta) || (t && t.meta) || {}; const l = (lm.ln || [])[Number(el.dataset.i)]; if (!l) return;
