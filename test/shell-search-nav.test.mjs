@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 
-// v1.213 머리줄 검색 한 칸, 접은 메뉴의 하위 메뉴, 늘 보이는 설정·버전.
+// v1.214 머리줄 검색 한 칸, 접은 메뉴의 하위 메뉴, 늘 보이는 설정·버전.
 const wc = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const shell = wc('core/shell.js'), overlays = wc('core/overlays.js'), views = wc('core/views.js'), keys = wc('core/timers-keys.js');
 const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');

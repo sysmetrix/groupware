@@ -222,7 +222,7 @@
   const MODNAME = {mail: '메일', approval: '전자결재', notice: '공지', schedule: '일정', attendance: '근태', leave: '연차', budget: '예산', alerts: '알림'};
   const VIEW_ICON = {notifications: 'bell', people: 'user', docs: 'search', home: 'n-home', today: 'n-todo', briefing: 'n-report', overview: 'chart', approval: 'n-doc', mail: 'mail', search: 'n-find', board: 'board', mytodo: 'check', calendar: 'n-cal', gcal: 'gcal', gsync: 'gcal', budget: 'n-wallet', attendance: 'n-clock', resource: 'car', report: 'n-report', settings: 'n-gear', policy: 'spark'};
   let approvalNavOpen = false;
-  // v1.213 메뉴 안내: 올리거나 키보드로 가면 옆에 이름·단축키·건수의 뜻을 보인다. 접은 메뉴의 결재·메일은 여기서 하위 메뉴를 바로 연다.
+  // v1.214 메뉴 안내: 올리거나 키보드로 가면 옆에 이름·단축키·건수의 뜻을 보인다. 접은 메뉴의 결재·메일은 여기서 하위 메뉴를 바로 연다.
   let navFlyTimer = 0, navFlyId = '', navFlyMute = '';
   const navFlyKey = a => a.dataset.v || a.dataset.act;
   const navSubHere = a => a.dataset.v === 'approval' && !root.querySelector('.nav-ap-toggle')?.getClientRects().length; // 펼침 단추가 숨은 접은 메뉴

@@ -105,7 +105,7 @@
     if (e.key === 'Enter') { e.preventDefault(); palExec(palItems[palIndex]); }
   }
   // 입력 대화상자: 값 배열(취소·Esc·바깥 클릭이면 null)을 돌려준다. Enter는 handleKey에서 #askOk로 연결
-  // v1.213 머리줄 검색: 검색칸 하나에서 통합검색·명령·내 할 일을 함께 고른다. 첫 줄은 언제나 통합검색(맡기는 말이면 비서)이라 Enter의 뜻은 전과 같다.
+  // v1.214 머리줄 검색: 검색칸 하나에서 통합검색·명령·내 할 일을 함께 고른다. 첫 줄은 언제나 통합검색(맡기는 말이면 비서)이라 Enter의 뜻은 전과 같다.
   // 처리 창 등으로 머리줄이 잠겼을 때의 Ctrl+K는 전처럼 명령 찾기 창(openPalette)을 연다.
   let srchItems = [], srchIndex = 0;
   const srchIsOpen = () => { const p = $('#srchPop'); return !!p && !p.hidden; };

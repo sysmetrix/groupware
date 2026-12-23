@@ -3754,7 +3754,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .cal-day-head>div{flex:1 1 100%;min-width:0}
 .wc .cu-back{margin:0 0 10px}
 
-/* v1.213 머리줄·왼쪽 메뉴: 검색 한 칸(후보 목록), 접은 메뉴의 안내·하위 메뉴, 늘 보이는 설정·버전, 흔들리지 않는 갱신 시각 */
+/* v1.214 머리줄·왼쪽 메뉴: 검색 한 칸(후보 목록), 접은 메뉴의 안내·하위 메뉴, 늘 보이는 설정·버전, 흔들리지 않는 갱신 시각 */
 #wc .srch-pop{position:absolute;z-index:61;max-height:min(520px,calc(100dvh - 76px));overflow:auto;padding:6px;border-radius:12px;background:var(--card);color:var(--fg);box-shadow:var(--sh2);animation:stDrop var(--t1) var(--e-out) both}
 #wc :is(.srch-pop,.nav-fly)[hidden]{display:none}
 #wc .srch-cap{padding:6px 10px 4px;font-size:12px;font-weight:600;color:var(--muted)}
