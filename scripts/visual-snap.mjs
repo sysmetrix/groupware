@@ -60,7 +60,7 @@ export const SCREENS = [
   over('menu-new', 'home', [C('[data-act="menuNew"]')]),
   over('menu-bell', 'home', [C('#bell'), {wait: 500}]),
   over('menu-view', 'home', [C(MENU_VIEW)]),
-  over('palette', 'home', [C(MENU_VIEW), C('#overlay [data-act="openPalette"]')]),
+  over('header-search', 'home', [C('#gsearch')]),
   over('help', 'home', [C(MENU_VIEW), C('#overlay [data-act="help"]')]),
   over('history', 'home', [C(MENU_VIEW), C('#overlay [data-act="openHistory"]')]),
   over('changelog', 'home', [C(MENU_VIEW), C('#overlay [data-act="openChangelog"]')]),

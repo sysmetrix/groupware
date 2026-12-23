@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 35 | 15 | 3 | 8 | 43 | 6 | 11 | 13 | 19 | 8 |  |
+| **core** | · | 9 | 36 | 15 | 3 | 8 | 43 | 6 | 11 | 13 | 19 | 8 |  |
 | **home** | 40 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 46 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
 | **schedule** | 32 | 1 | 1 | · |  |  | 2 |  | 2 | 3 |  |  |  |
@@ -24,15 +24,15 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 727: 다른 영역 368, 같은 영역 다른 파일 281, 같은 파일 47, 조각 밖 31.
+전체 733: 다른 영역 371, 같은 영역 다른 파일 284, 같은 파일 47, 조각 밖 31.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 103 | 70 | 23 | 2 | 8 |
+| core | 107 | 71 | 26 | 2 | 8 |
 | home | 50 | 41 | 5 | 2 | 2 |
 | todo | 100 | 34 | 57 | 8 | 1 |
 | schedule | 9 | 8 | 1 | 0 | 0 |
-| attendance | 48 | 22 | 25 | 0 | 1 |
+| attendance | 50 | 24 | 25 | 0 | 1 |
 | budget | 60 | 35 | 17 | 8 | 0 |
 | work | 51 | 32 | 6 | 7 | 6 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
@@ -42,7 +42,7 @@
 | policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (170)
+## 뼈대(core)가 기능 영역을 부르는 곳 (171)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -66,7 +66,7 @@
 | `chatDayTimer` | chat/ui.js | core/lifecycle.js |
 | `chatKey` | chat/ui.js | core/timers-keys.js |
 | `chatNoteFromView` | chat/ui.js | core/views.js |
-| `chatSend` | chat/engine.js | core/timers-keys.js |
+| `chatSend` | chat/engine.js | core/overlays.js |
 | `executeCommandWorkflow` | chat/command-console.js | core/timers-keys.js |
 | `getActionHistory` | chat/command-console.js | core/overlays.js |
 | `openAi` | chat/ai.js | core/overlays.js |
@@ -78,7 +78,7 @@
 | `openResultPlanPicker` | drafting/draft-engine.js | core/overlays.js |
 | `payPlanChanged` | drafting/payment-goods.js | core/events.js |
 | `payRowsFollowPlan` | drafting/payment-goods.js | core/events.js |
-| `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/lifecycle.js, core/overlays.js, core/timers-keys.js, core/usage.js |
+| `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/lifecycle.js, core/overlays.js, core/timers-keys.js, core/usage.js, core/views.js |
 | `homeInfoKick` | home/home-view.js | core/views.js |
 | `homeLiveTick` | home/home-view.js | core/motion.js |
 | `homeNowMin` | home/home-view.js | core/motion.js |
@@ -95,7 +95,7 @@
 | `polMemoInput` | policy/modes.js | core/events.js |
 | `polSecChange` | policy/modes.js | core/events.js |
 | `vPolicy` | policy/modes.js | core/views.js |
-| `allowed` | safety/governance.js | core/overlays.js, core/timers-keys.js, core/views.js |
+| `allowed` | safety/governance.js | core/overlays.js, core/views.js |
 | `autoUpdate` | safety/governance.js | core/lifecycle.js |
 | `autoUpdateApply` | safety/governance.js | core/lifecycle.js |
 | `checkUpdate` | safety/governance.js | core/lifecycle.js |
@@ -148,7 +148,7 @@
 | `dropTo` | todo/board.js | core/events.js |
 | `focusNext` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `focusPrev` | todo/hide-snooze-undo.js | core/timers-keys.js |
-| `hide` | todo/hide-snooze-undo.js | core/timers-keys.js |
+| `hide` | todo/hide-snooze-undo.js | core/lifecycle.js, core/timers-keys.js |
 | `markDoneKeys` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `personalHomeDue` | todo/todo-views.js | core/views.js |
 | `pushUndo` | todo/hide-snooze-undo.js | core/data.js, core/events.js |
@@ -167,6 +167,7 @@
 | `todoGwOk` | todo/todo.js | core/lifecycle.js |
 | `todoInput` | todo/todo-handlers.js | core/events.js |
 | `todoKanbanDrop` | todo/todo-views.js | core/events.js |
+| `todoLinkFull` | todo/editor.js | core/lifecycle.js |
 | `todoLoad` | todo/todo.js | core/lifecycle.js, core/views.js |
 | `todoNavDue` | todo/editor.js | core/views.js |
 | `todoOpen` | todo/editor.js | core/lifecycle.js, core/overlays.js, core/views.js |
@@ -197,7 +198,7 @@
 | `ntfPopHtml` | work/notifications-people.js | core/overlays.js |
 | `ntfPopRefresh` | work/notifications-people.js | core/overlays.js |
 | `ntfUnread` | work/notifications-people.js | core/views.js |
-| `openItem` | work/detail-pane.js | core/timers-keys.js |
+| `openItem` | work/detail-pane.js | core/lifecycle.js, core/timers-keys.js |
 | `openUnreadMail` | work/approval-mail.js | core/events.js |
 | `openUrl` | work/detail-pane.js | core/overlays.js |
 | `openWindow` | work/detail-pane.js | core/timers-keys.js |
@@ -208,7 +209,7 @@
 | `renderPane` | work/detail-pane.js | core/views.js |
 | `returnFromOriginalScreen` | work/detail-pane.js | core/lifecycle.js, core/timers-keys.js |
 | `runMailSearch` | work/approval-mail.js | core/timers-keys.js |
-| `runSearch` | work/search-board.js | core/overlays.js, core/timers-keys.js, core/views.js |
+| `runSearch` | work/search-board.js | core/overlays.js, core/views.js |
 | `searchFromInputs` | work/search-board.js | core/timers-keys.js |
 | `searchSetKeyword` | work/search-board.js | core/views.js |
 | `selectAction` | work/detail-pane.js | core/overlays.js, core/views.js |
@@ -249,7 +250,7 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 50개.
+공개 이름 51개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -289,6 +290,7 @@
 | `todoGwOk` | todo/todo.js | chat, core, home, policy, work |
 | `todoInput` | todo/todo-handlers.js | core |
 | `todoKanbanDrop` | todo/todo-views.js | core |
+| `todoLinkFull` | todo/editor.js | core |
 | `todoLoad` | todo/todo.js | budget, chat, core, home, work |
 | `todoNavDue` | todo/editor.js | core, home |
 | `todoOpen` | todo/editor.js | budget, chat, core, schedule, work |

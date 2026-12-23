@@ -175,15 +175,15 @@
     if (!m) return;
     const age = S.lastRefresh ? Math.floor((Date.now() - S.lastRefresh.getTime()) / 60000) : null;
     { const mc = 'stat' + (age !== null && age >= 10 ? ' stale' : ''); if (m.className !== mc) m.className = mc; }
-    attrSet(m, 'data-tip', S.loading ? '자료를 읽는 중입니다' : S.lastRefresh ? `${hhmm(S.lastRefresh)} 기준${age >= 10 ? ` · ${age}분 지난 자료입니다` : ''} · 누르면 지금 다시 읽습니다 (R)` : '지금 다시 읽기 (R)');
-    htmlSet(m, S.loading ? '<span class="spin"></span> 읽는 중' : S.lastRefresh ? `${ic('refresh')}${hhmm(S.lastRefresh)} 기준${age ? ` · ${age}분 전` : ''}` : `${ic('refresh')}새로고침`);
+    attrSet(m, 'data-tip', S.loading ? '자료를 읽는 중입니다' : S.lastRefresh ? `${hhmm(S.lastRefresh)} 기준${age >= 10 ? ` · ${age}분 지난 자료입니다` : age ? ` · ${age}분 전` : ''} · 누르면 지금 다시 읽습니다 (R)` : '지금 다시 읽기 (R)');
+    htmlSet(m, S.loading ? '<span class="spin"></span> 읽는 중' : S.lastRefresh ? `${ic('refresh')}${age >= 10 ? `${age}분 전 자료` : `${hhmm(S.lastRefresh)} 기준`}` : `${ic('refresh')}새로고침`);
     // v1.110.1 계정 칩: 지금 어느 계정으로 읽고 있는지 머리줄에서 바로 확인한다(이름·부서). 누르면 설정. 이름을 모르면 숨긴다.
     { const ac = $('#acct'), pr = S.raw && S.raw.principal, nm = pr && String(pr.name || '').trim(), dp = pr && String(pr.deptName || '').trim();
       if (ac) { if (!nm) { if (!ac.hidden) ac.hidden = true; } else { ac.hidden = false; const cst = S.error === 'SESSION' || (S.raw && S.raw.sessionExpired) ? 'err' : S.error ? 'warn' : ''; htmlSet(ac, `<span class="av"${cst ? ` data-st="${cst}"` : ''} aria-hidden="true">${esc(nm.slice(0, 1))}</span><span class="an">${esc(nm)}</span>`); attrSet(ac, 'aria-label', `${nm}${dp ? ', ' + dp : ''}, 내 정보·접속 상태 보기`); attrSet(ac, 'data-tip', `${nm}${dp ? ' · ' + dp : ''} · 내 정보·접속 상태`); } } }
     // v1.106.9: 로고 옆 상태 표시. 읽는 중이면 로고 둘레가 돌고, 10분 넘게 새로 읽지 않았으면 모서리에 호박색 점이 붙는다(갱신 시각 단추와 같은 기준).
     { const hb = $('header .home'), st = S.loading ? 'loading' : age !== null && age >= 10 ? 'stale' : ''; if (hb && (hb.dataset.st || '') !== st) { if (st) hb.dataset.st = st; else delete hb.dataset.st; } }
     // v1.9.1: 종은 통합알림 화면을 연다. 숫자도 통합알림의 안 읽음 수(조회한 최근 100건 기준)로 맞춘다.
-    { const unread = typeof ntfUnread === 'function' ? ntfUnread() : null, bl = $('#bell'); htmlSet(bl, `${ic('bell')}${unread ? `<span class="dot" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>` : ''}`); attrSet(bl, 'aria-label', unread ? `통합알림, 최근 조회분에서 안 읽음 ${unread}건` : '통합알림'); attrSet(bl, 'title', unread ? `통합알림 · 최근 100건 중 안 읽음 ${unread}건` : '통합알림'); if (S.a && typeof notificationsBackground === 'function') notificationsBackground(); if (bl.dataset.unread !== String(unread)) { bl.dataset.unread = String(unread); renderNav(); } }
+    { const unread = typeof ntfUnread === 'function' ? ntfUnread() : null, bl = $('#bell'); htmlSet(bl, `${ic('bell')}${unread ? `<span class="dot" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>` : ''}`); attrSet(bl, 'aria-label', unread ? `통합알림, 최근 조회분에서 안 읽음 ${unread}건` : '통합알림'); attrSet(bl, 'data-tip', unread ? `통합알림 · 최근 100건 중 안 읽음 ${unread}건` : '통합알림'); if (S.a && typeof notificationsBackground === 'function') notificationsBackground(); if (bl.dataset.unread !== String(unread)) { bl.dataset.unread = String(unread); renderNav(); } }
     const items = S.a ? mineVisible() : [];
     // 개인 할 일 중 오늘 마감·기한 지남도 같이 센다(홈 제목과 같은 기준). 개인 목록을 못 읽었으면 그룹웨어 건수만 쓴다.
     const pd = typeof personalHomeDue === 'function' && typeof TD === 'object' && TD ? personalHomeDue() : null, pn = pd && pd.known ? pd.n : 0, pdUnsure = !!(pd && !pd.known);
@@ -225,6 +225,78 @@
   const MODNAME = {mail: '메일', approval: '전자결재', notice: '공지', schedule: '일정', attendance: '근태', leave: '연차', budget: '예산', alerts: '알림'};
   const VIEW_ICON = {notifications: 'bell', people: 'user', docs: 'search', home: 'n-home', today: 'n-todo', briefing: 'n-report', overview: 'chart', approval: 'n-doc', mail: 'mail', search: 'n-find', board: 'board', mytodo: 'check', calendar: 'n-cal', gcal: 'gcal', gsync: 'gcal', budget: 'n-wallet', attendance: 'n-clock', resource: 'car', report: 'n-report', settings: 'n-gear', policy: 'spark'};
   let approvalNavOpen = false;
+  // v1.214 메뉴 안내: 올리거나 키보드로 가면 옆에 이름·단축키·건수의 뜻을 보인다. 접은 메뉴의 결재·메일은 여기서 하위 메뉴를 바로 연다.
+  let navFlyTimer = 0, navFlyId = '', navFlyMute = '';
+  const navFlyKey = a => a.dataset.v || a.dataset.act;
+  const navSubHere = a => a.dataset.v === 'approval' && !root.querySelector('.nav-ap-toggle')?.getClientRects().length; // 펼침 단추가 숨은 접은 메뉴
+  function navFlyHide() {
+    clearTimeout(navFlyTimer); navFlyId = '';
+    const f = $('#navFly'); if (f && !f.hidden) f.hidden = true;
+  }
+  function navFlyShow(a) {
+    clearTimeout(navFlyTimer);
+    const f = $('#navFly');
+    if (!f || !a || !a.isConnected || !a.getClientRects().length || a.closest('[inert]')) { navFlyHide(); return; }
+    const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = text; return n; };
+    const head = make('div', 'nf-h', ''), sub = navSubHere(a);
+    head.append(make('b', '', a.dataset.name || ''));
+    if (a.dataset.key) head.append(make('kbd', '', 'Alt ' + a.dataset.key));
+    const body = sub ? [...$('#navApprovalLinks').children].map(n => n.cloneNode(true)) : (a.dataset.note || '').split(' · ').filter(Boolean).map(t => make('div', 'nf-n', t));
+    f.replaceChildren(head, ...body);
+    f.classList.toggle('has-sub', sub);
+    f.hidden = false; navFlyId = navFlyKey(a);
+    const hr = wcEl.getBoundingClientRect(), r = a.getBoundingClientRect(), nr = $('#nav').getBoundingClientRect();
+    f.style.left = nr.right - hr.left + 4 + 'px';
+    f.style.top = Math.max(8, Math.min(hr.height - f.offsetHeight - 8, r.top - hr.top + (sub ? 0 : (r.height - f.offsetHeight) / 2))) + 'px';
+  }
+  // 메뉴 안에서 누른 키. 처리했으면 true.
+  function navKey(e, t) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !t.closest) return false;
+    const f = $('#navFly'), open = !!f && !f.hidden, inFly = open && f.contains(t), here = t.closest('#nav a, #nav button');
+    if (e.key === 'Escape' && open) { e.preventDefault(); const back = inFly && root.querySelector(`#nav a[data-v="${navFlyId}"]`); if (back) back.focus({preventScroll: true}); navFlyHide(); return true; }
+    const step = {ArrowDown: 1, ArrowUp: -1}[e.key];
+    if (inFly) {
+      const bs = [...f.querySelectorAll('button')];
+      if (step) { e.preventDefault(); bs[(bs.indexOf(t) + step + bs.length) % bs.length]?.focus(); return true; }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); root.querySelector(`#nav a[data-v="${navFlyId}"]`)?.focus({preventScroll: true}); return true; }
+      return false;
+    }
+    if (!here) return false;
+    if (step || e.key === 'Home' || e.key === 'End') {
+      const els = [...root.querySelectorAll('#nav a, #nav .nav-ap-sub button')].filter(x => x.getClientRects().length), last = els.length - 1;
+      const i = els.indexOf(here.matches('.nav-ap-toggle') ? here.previousElementSibling : here);
+      e.preventDefault(); els[e.key === 'Home' ? 0 : e.key === 'End' ? last : (i + step + els.length) % els.length]?.focus(); return true;
+    }
+    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && here.closest('.nav-ap-row')) {
+      const a = here.closest('.nav-ap-row').querySelector('a');
+      e.preventDefault();
+      if (navSubHere(a)) { if (e.key === 'ArrowRight') { navFlyShow(a); f.querySelector('button')?.focus(); } }
+      else if (approvalNavOpen !== (e.key === 'ArrowRight')) HOME_ACTS.toggleApprovalNav();
+      return true;
+    }
+    return false;
+  }
+  { const nv = $('#nav'), f = $('#navFly');
+    const later = (fn, ms) => { clearTimeout(navFlyTimer); navFlyTimer = setTimeout(fn, ms); };
+    const leave = () => later(() => { if (!f.contains(root.activeElement)) navFlyHide(); }, 220);
+    nv.addEventListener('pointerover', e => {
+      if (e.pointerType === 'touch') return;
+      const a = e.target.closest('a'), k = a && navFlyKey(a);
+      if (!a) { leave(); return; }
+      if (navFlyMute === k) return;
+      navFlyMute = '';
+      if (navFlyId === k) { clearTimeout(navFlyTimer); return; }
+      later(() => navFlyShow(a), f.hidden ? 320 : 90);
+    });
+    nv.addEventListener('pointerleave', () => { navFlyMute = ''; leave(); });
+    f.addEventListener('pointerenter', () => clearTimeout(navFlyTimer));
+    f.addEventListener('pointerleave', leave);
+    nv.addEventListener('focusin', e => { const a = e.target.closest('a'); if (a && navFlyMute !== navFlyKey(a)) navFlyMute = ''; if (a && a.matches(':focus-visible') && !navFlyMute) later(() => navFlyShow(a), 320); else if (!a) navFlyHide(); });
+    [nv, f].forEach(n => n.addEventListener('focusout', e => { const to = e.relatedTarget; if (!to || !(f.contains(to) || nv.contains(to))) leave(); }));
+    nv.addEventListener('scroll', navFlyHide);
+    // 누르면 화면이 바뀌므로 안내는 닫고, 마우스가 그 자리에 있는 동안 다시 띄우지 않는다.
+    nv.addEventListener('click', e => { const a = e.target.closest('a'); navFlyHide(); navFlyMute = a ? navFlyKey(a) : ''; });
+    f.addEventListener('click', e => { if (e.target.closest('button')) navFlyHide(); }); }
   function renderNav() {
     const u = S.a ? S.a.unknown : {};
     const mine = S.a ? mineVisible() : [];
@@ -254,7 +326,7 @@
       const active = navView() === v.id;
       const tip = shown ? c.tip || (c.n === '?' ? '확인 불가' : c.n + '건') : '';
       const badge = shown ? `<span class="n ${c.cls || ''}" aria-hidden="true">${esc(c.n)}</span>` : '';
-      const link = `<a href="${esc(viewUrl(v.id))}" data-act="view" data-v="${v.id}" class="${active ? 'on' : ''}" ${active ? 'aria-current="page"' : ''} aria-label="${esc(v.label + (tip ? ', ' + tip : ''))}" title="${esc(v.label + (i < 9 ? ' (Alt+' + (i + 1) + ')' : '') + (tip ? ' · ' + tip : ''))}">${ic(VIEW_ICON[v.id])}<span class="lb">${esc(v.label)}</span>${badge}</a>`;
+      const link = `<a href="${esc(viewUrl(v.id))}" data-act="view" data-v="${v.id}" class="${active ? 'on' : ''}" ${active ? 'aria-current="page"' : ''} aria-label="${esc(v.label + (tip ? ', ' + tip : ''))}" data-name="${esc(v.label)}" data-note="${esc(tip)}"${i < 9 ? ` data-key="${i + 1}" aria-keyshortcuts="Alt+${i + 1}"` : ''}>${ic(VIEW_ICON[v.id])}<span class="lb">${esc(v.label)}</span>${badge}</a>`;
       if (v.id !== 'approval') return link;
       return `<div class="nav-ap-row">${link}<button class="nav-ap-toggle" type="button" data-act="toggleApprovalNav" aria-expanded="${approvalNavOpen}" aria-controls="navApprovalLinks" aria-label="결재·메일 바로가기 ${approvalNavOpen ? '접기' : '펼치기'}">${ic('chev')}</button></div><div id="navApprovalLinks" class="nav-ap-sub" ${approvalNavOpen ? '' : 'hidden'}>${subLink('결재 대기', 'goApproval', 'pending', c && c.parts && c.parts.ap)}${subLink('내 접수 대기', 'goApproval', 'myReceipt', c && c.parts && c.parts.rec)}${subLink('내 상신문서', 'goApproval', 'submitted')}${subLink('메일', 'view', 'mail', c && c.parts && c.parts.ml)}</div>`;
     };
@@ -270,8 +342,9 @@
     const nav = $('#nav'), focused = root.activeElement?.closest('#nav a'), toggleFocused = root.activeElement?.dataset.act === 'toggleApprovalNav';
     const top = nav.scrollTop;
     // 같은 메뉴면 다시 그리지 않는다(자동 새로고침·탭 복귀 때 메뉴 깜빡임 방지). 초점과 스크롤도 그대로 남는다.
-    if (!htmlSet(nav, navGroups + '<div class="sep"></div>' + (settingsView ? item(settingsView) : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" title="설치된 버전과 업데이트 내역" aria-label="${esc('설치된 버전 v' + VERSION + (v.label ? ', ' + v.label : '') + (v.applied ? ', ' + v.applied + ' 적용' : '') + '. 업데이트 내역 열기')}"><span class="lb"><span class="vl"><i class="vdot" aria-hidden="true"></i><b><span class="vv">v</span>${esc(VERSION)}</b>${v.label ? `<span class="vs"> · ${esc(v.label)}</span>` : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })())) return;
+    if (!htmlSet(nav, navGroups + '<div class="nav-end">' + (settingsView ? item(settingsView) : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" data-name="업데이트 내역" data-note="${esc(['v' + VERSION + (v.label ? ' ' + v.label : ''), v.applied && v.applied + ' 적용'].filter(Boolean).join(' · '))}" aria-label="${esc('설치된 버전 v' + VERSION + (v.label ? ', ' + v.label : '') + (v.applied ? ', ' + v.applied + ' 적용' : '') + '. 업데이트 내역 열기')}"><span class="lb"><span class="vl"><i class="vdot" aria-hidden="true"></i><b><span class="vv">v</span>${esc(VERSION)}</b>${v.label ? `<span class="vs"> · ${esc(v.label)}</span>` : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })() + '</div>')) return;
     nav.scrollTop = top;
+    if (navFlyId && !$('#navFly').contains(root.activeElement)) { const a = [...nav.querySelectorAll('a')].find(x => navFlyKey(x) === navFlyId); if (a) navFlyShow(a); else navFlyHide(); } // 건수가 바뀌면 열린 안내도 맞춘다
     if (toggleFocused) nav.querySelector('[data-act="toggleApprovalNav"]')?.focus({preventScroll: true});
     else if (focused) nav.querySelector(focused.dataset.v ? `a[data-v="${focused.dataset.v}"]` : '.navver')?.focus({preventScroll: true});
   }

@@ -36,6 +36,7 @@
         "doneLocalMap",
         "todoCleanupWorkspace",
         "todoAttachSource",
+        "todoLinkFull",
         "TD",
         "addTodo",
         "addTodoFromInput",

@@ -527,12 +527,24 @@
   board.querySelector('dt').append(listed.todoName);
   board.querySelector('dd:last-child').textContent = listed.contents;
   document.body.append(board);
-  const openButton = await until(() => [...board.querySelectorAll('button')].find(b => b.textContent === '비서 할 일'), 3000);
-  check('카드에 비서 할 일 단추, 내부 코드는 숨김', openButton && !board.textContent.includes('⟦gwb:'), board.textContent);
+  const openButton = await until(() => [...board.querySelectorAll('button')].find(b => b.textContent === '할 일 열기'), 3000);
+  check('카드에 할 일 열기 단추, 내부 코드는 숨김', openButton && !board.textContent.includes('⟦gwb:'), board.textContent);
   click(openButton);
   const opened = await until(() => $('#tdeTitle'), 5000);
   check('같은 할 일의 상세가 열림', opened && listed.todoName.includes(opened.value), opened && opened.value);
   click($('[data-act="tdClose"]')); await wait(300);
+  window.BWYFGW_WC.close(); await wait(250);
+  const memoCell = board.querySelector('dd:last-child'), docUrl = id => location.origin + '/#/popup?MicroModuleCode=ea&diKeyCode=' + id + '&callComp=UCAP001';
+  memoCell.textContent = '확인할 것\n계획서: 예시부서-101 (2026-12-01) ' + docUrl(101) + '\n결과보고: 예시부서-102 ' + docUrl(102);
+  const more = await until(() => [...board.querySelectorAll('button')].find(b => b.textContent === '문서 2건'), 3000);
+  check('메모의 긴 주소는 단추로 모이고 글은 남음', more && !memoCell.textContent.includes('http') && memoCell.textContent.includes('확인할 것'), memoCell.textContent);
+  check('카드 글이 바뀌어도 단추 줄은 하나, 메모 칸 밖', board.querySelectorAll('[data-bwyfgw-bar]').length === 1 && !memoCell.childElementCount, board.innerHTML.length);
+  more?.click();
+  const sheet = await until(() => board.querySelector('[popover]:popover-open'), 1500);
+  const a = more?.getBoundingClientRect(), s = sheet?.getBoundingClientRect();
+  check('문서 목록이 단추 바로 옆에 뜨고 화면 안에 있음', sheet && sheet.querySelectorAll('button').length === 2 && (Math.abs(s.top - a.bottom) < 12 || Math.abs(a.top - s.bottom) < 12) && s.left >= 0 && s.right <= innerWidth, s && JSON.stringify(s));
+  check('목록에서 문서 종류와 번호를 구분함', sheet && sheet.textContent.includes('계획서 예시부서-101') && sheet.textContent.includes('결과보고 예시부서-102'), sheet && sheet.textContent);
+  sheet?.hidePopover();
   board.remove();
   await nav('home');
 
