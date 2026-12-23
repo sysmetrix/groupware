@@ -622,6 +622,7 @@
   check('기록한 날이 아니라 실행하는 날이 들어감', pd.getElementById('jb').value === new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), pd.getElementById('jb').value);
   click($('#recplay [data-v="next"]'));
   check('다음 건의 값이 채워져 있음', await until(() => $('.rec-prep [data-var]') && $('.rec-prep [data-var]').value === '둘째 건', 4000), text($('.rec-prep')));
+  pd.querySelector('table').remove(); // 넣은 값이 남아 있으면 처리 창을 닫을 때 묻는다
   click($('.rec-prep [data-act="openRec"]')); await wait(200);
   click($('.rec-list [data-act="recEdit"]')); await wait(200); click($('.rec-edit [data-act="recDel"]')); click(await until(() => $('#cfOk'), 3000)); await wait(300);
   await closeAll(); await nav('home');

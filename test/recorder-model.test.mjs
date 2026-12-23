@@ -127,10 +127,19 @@ test('실행하는 날을 기준으로 한 날짜: 한국 시간, 기록한 모�
   assert.equal(s.value, '2027-01-01'); assert.equal(v.value, '{{날}}');
 });
 
+test('고르기 칸의 계좌번호도 값·목록·최근 값에서 지운다. 다른 창의 표를 누른 것은 지우지 않는다', () => {
+  const no = '110-123-456789', m = {name: 'x', vars: {계: no}, steps: [{type: 'pick', selectors: [{by: 'comp', value: '입금계좌'}], value: no, options: [[no, no]]}, {type: 'select', selectors: [{by: 'label', value: '계좌'}], value: '{{계}}', options: [[no, no]]}]};
+  assert.deepEqual(M.rcScrub(m), ['계좌번호']); assert.ok(!JSON.stringify(m).includes(no), JSON.stringify(m));
+  const c = cell('집행용도', []); assert.equal(M.rcTidy([{type: 'click', win: 1, cell: c}, {type: 'type', win: 2, cell: c, value: '가'}]).length, 2);
+});
+
 test('엑셀에서 붙여 넣은 줄: 머리글은 빼고, 칸 수가 다르면 몇 번째 줄인지 알려 준다', () => {
   assert.deepEqual(M.rcRows('제목\t금액\r\n가\t1,000\r\n\r\n나\t2,000\r\n', ['제목', '금액']).rows, [['가', '1,000'], ['나', '2,000']]);
   assert.match(M.rcRows('가\t1\n나', ['제목', '금액']).error, /2번째 줄의 칸이 1개/);
   assert.deepEqual(M.rcRows('  ', ['제목']).rows, []);
+  assert.deepEqual(M.rcRows('\t1\n가\t', ['제목', '금액']).rows, [['', '1'], ['가', '']], '빈 칸을 지킨다');
+  const pick = [{name: '구분', options: [['1', '교육'], ['2', '회의']]}];
+  assert.deepEqual(M.rcRows('회의\n1', pick).rows, [['2'], ['1']]); assert.match(M.rcRows('교육\n출장', pick).error, /2번째 줄의 ‘구분’ 값 ‘출장’은/);
 });
 
 test('표·새 창·고르기 단계도 내보냈다가 그대로 가져온다. 잘못된 칸 정보는 거절한다', () => {
@@ -149,20 +158,24 @@ test('기록 중 잘못 열었다 닫은 창은 번호에서 빠진다. 이어�
 });
 
 const target = fs.readFileSync(new URL('../src/live/wc/safety/recorder-target.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const tctx = vm.runInNewContext(target.replace(/^\/\/.*$/gm, '') + '\n({recAsking, recFindRow, recShown})', {GW_SEL: {clickable: 'button'}});
+const tctx = vm.runInNewContext(target.replace(/^\/\/.*$/gm, '') + '\n({recAsking, recFindRow, recShown, recRowKeys})', {GW_SEL: {clickable: 'button'}});
 test('‘삭제하시겠습니까?’의 [확인]은 위험 단추로 보고, ‘저장되었습니다’의 [확인]은 아니다', () => {
   for (const t of ['선택한 문서를 삭제하시겠습니까?', '결재를 상신하시겠습니까', '저장할까요?', '작성 중인 내용이 초기화됩니다.']) assert.ok(tctx.recAsking('확인', t), t);
   for (const t of ['저장되었습니다.', '조회 결과가 없습니다.', '사내 매뉴얼을 확인하시겠습니까?']) assert.equal(tctx.recAsking('확인', t), '', t);
   assert.equal(tctx.recAsking('취소', '삭제하시겠습니까?'), '');
+  assert.ok(tctx.recAsking(['', '', '확인'], '가'.repeat(2000) + ' 삭제하시겠습니까?'), '긴 창과 이름만 있는 단추도 본다');
 });
 
 test('표의 줄은 순서가 바뀌어도 내용으로 찾고, 같은 줄이 여럿이면 확신하지 않는다', () => {
-  const g = rows => ({getItemCount: () => rows.length, getDisplayValues: i => ({a: rows[i][0], b: rows[i][1]})}), key = (i, ...k) => ({i, last: false, keys: k});
+  const g = rows => ({getColumns: () => [{fieldName: 'a', header: {text: '이름'}}, {fieldName: 'b', header: {text: '값'}}], getItemCount: () => rows.length, getDisplayValues: i => ({a: rows[i][0], b: rows[i][1]})}), key = (i, ...k) => ({i, last: false, keys: k});
   const find = (rows, r) => { const x = tctx.recFindRow(g(rows), r); return x && [x.i, x.sure]; }, A = ['a', '이름', '가'], B = ['b', '값', '1'];
   assert.deepEqual(find([['나', '2'], ['다', '3'], ['가', '1']], key(0, A, B)), [2, true]);
   assert.deepEqual(find([['나', '2'], ['가', '1'], ['가', '1']], key(0, A, B)), [1, false], '여럿이고 순번도 다르면 묻는다');
+  assert.deepEqual(find([['가', '1'], ['나', '2'], ['가', '1']], key(0, A, B)), [0, false], '순번이 같아도 똑같은 줄이 여럿이면 묻는다');
   assert.equal(find([['가', '9']], key(0, A, B)), null, '비슷한 줄을 대신 누르지 않는다');
   assert.deepEqual(find([['나', '2'], ['', '']], {i: 5, last: true, keys: []}), [1, true], '새로 넣는 줄은 마지막 줄');
+  assert.deepEqual(find([['나', '2'], ['다', '3']], {i: 5, last: true, keys: []}), [1, false], '비어 있어야 할 줄에 내용이 있으면 묻는다');
+  assert.deepEqual(JSON.parse(JSON.stringify(tctx.recRowKeys(g([['가', '110-123-456789'], ['나', '2026-12-23']]), 0, ''))), [['a', '이름', '가']], '계좌번호처럼 생긴 값으로는 줄을 기억하지 않는다');
 });
 
 // ---------- 실행 엔진 ----------
@@ -172,7 +185,7 @@ const view = ['recorder-view', 'recorder-run'].map(f => fs.readFileSync(new URL(
 function setup({text = '저장', danger = '저장', found = () => true, set = () => {}} = {}) {
   const log = [], el = {isConnected: true, innerText: text, row: '가 문서', closest: q => (/tr/.test(q) ? {innerText: el.row} : null), getAttribute: () => '', scrollIntoView() {}, getBoundingClientRect: () => ({left: 0, top: 0, width: 1, height: 1})};
   let clock = 0, hook = set;
-  const ctx = vm.createContext({JSON, String, Error, Math, Date: {now: () => clock}, window: {confirm: () => { throw Error('브라우저 확인창을 쓰지 않는다'); }}, AUTO: {allow: false}, rNorm: s => s || '', recFrameDoc: () => ({}), recQuery: () => (found() ? el : null), rVisible: x => !!(x && x.isConnected), recDanger: x => (x.innerText === danger ? danger : ''), recBlank: () => false, recIsRich: () => false, recPickShown: () => '', REC_DIALOG: 'x', recMouse: () => log.push('누름'), recSetValue: (el2, v) => hook(el2, v, ctx.AUTO), wait: async ms => { clock += ms; }});
+  const ctx = vm.createContext({JSON, String, Error, Math, Date: {now: () => clock}, window: {confirm: () => { throw Error('브라우저 확인창을 쓰지 않는다'); }}, AUTO: {allow: false}, rNorm: s => s || '', recFrameDoc: () => ({}), recQuery: () => (found() ? el : null), rVisible: x => !!(x && x.isConnected), recDanger: x => (x.innerText === danger ? danger : ''), recBlank: () => false, recIsRich: () => false, recFieldName: () => '', recPickShown: () => '', REC_DIALOG: 'x', recMouse: () => log.push('누름'), recSetValue: (el2, v) => hook(el2, v, ctx.AUTO), wait: async ms => { clock += ms; }});
   const make = vm.runInContext(engine + ';createPlayer', ctx);
   return {el, log, setHook: f => { hook = f; }, make: o => make({getRootDocs: () => [{}], onProgress: () => {}, ...o})};
 }

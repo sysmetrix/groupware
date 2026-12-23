@@ -12,19 +12,24 @@
   const rVisible = el => !!(el && el.isConnected && el.getClientRects().length > 0);
   const recRisk = label => { const t = String(label || '').replace(/\s+/g, ''); return !!t && (REC_DANGER.test(t) || (t.length <= 20 && REC_RISKY.test(t))); };
   const recInner = b => (b.querySelectorAll ? [...b.querySelectorAll('img[alt],[title],[aria-label]')].slice(0, 5).map(x => x.alt || x.title || x.getAttribute('aria-label')) : []);
+  const REC_NOTICE = /매뉴얼|재안내|다시\s*(?:보지|안내|표시)|오늘\s*하루|공지/;
   const REC_DIALOG = '[class*="OBTConfirm"],[class*="OBTAlert"],.obtdialog,._isDialog,[role="dialog"],[role="alertdialog"]';
   const recDialogText = el => { const d = el.closest && el.closest(REC_DIALOG); return d ? rNorm(d.innerText) : ''; };
-  const recAsking = (label, text) => (/^(?:확인|예|네|계속|진행|적용|ok|yes)$/i.test(rNorm(label)) && text.length <= 600 && (REC_ASKING.exec(text) || [])[0]) || '';
+  // names: 단추의 글자·aria-label·title. 긴 창은 물음이 대개 앞이나 끝에 있어 두 곳을 본다.
+  const recAsking = (names, text) => { const yes = [].concat(names).some(x => /^(?:확인|예|네|계속|진행|적용|ok|yes)$/i.test(rNorm(x))); if (!yes) return ''; const t = text.length > 800 ? `${text.slice(0, 400)} ${text.slice(-400)}` : text; return (REC_ASKING.exec(t) || [])[0] || ''; };
   // 클릭 대상(버튼) 이름을 글자, 값, aria-label, title 어디서든 찾아 위험 여부를 판단한다.
   const recDanger = el => {
     const b = (el.closest && el.closest(GW_SEL.clickable)) || el;
     const hit = [b.innerText, b.value, b.getAttribute && b.getAttribute('aria-label'), b.title, ...recInner(b)].map(x => rNorm(x).replace(/\s+/g, '')).find(recRisk);
     if (hit) return hit;
-    const ask = recAsking(b.innerText || b.value, recDialogText(b));
-    return ask ? `${rNorm(b.innerText || b.value)}(${ask}…)` : '';
+    const names = [b.innerText, b.value, b.getAttribute && b.getAttribute('aria-label'), b.title], text = recDialogText(b), name = names.map(rNorm).find(Boolean) || '확인', ask = recAsking(names, text);
+    if (ask) return `${name}(${ask}…)`;
+    // 무엇을 묻는지 알 수 없는 확인창([취소]가 함께 있는 창)의 [확인]도 사람에게 묻는다. 매뉴얼·공지 안내창은 빼고.
+    const box = b.closest && b.closest('[class*="OBTConfirm"], [role="alertdialog"]');
+    return box && recAsking(names, '진행하시겠습니까') && !REC_NOTICE.test(text) ? `${name}(${text.slice(0, 30)}…)` : '';
   };
   // 매뉴얼·공지처럼 가끔만 뜨는 안내창의 단추. 다음에 안 떠도 멈추지 않게 한다.
-  const recNotice = el => { const t = recDialogText(el); return !!t && t.length <= 800 && /매뉴얼|재안내|다시\s*(?:보지|안내|표시)|오늘\s*하루|공지/.test(t) && !recDanger(el); };
+  const recNotice = el => { const t = recDialogText(el); return !!t && t.length <= 800 && REC_NOTICE.test(t) && !recDanger(el); };
   // 단추인데 글자·이름이 하나도 없으면(아이콘) 무엇인지 알 수 없다. 입력 칸에 붙은 고르기 아이콘은 그 칸 이름으로 부른다.
   const recBlank = el => { const b = el.closest && el.closest(GW_SEL.clickable); return !!b && ![b.innerText, b.value, b.getAttribute('aria-label'), b.title, ...recInner(b)].some(x => rNorm(x)) && !recPickName(b); };
   function recPickName(b) {
@@ -56,6 +61,8 @@
     for (const idx of framePath) { const ifr = cur.querySelectorAll('iframe')[idx]; if (!ifr || !ifr.contentDocument) return null; cur = ifr.contentDocument; }
     return cur;
   }
+  /** 새 창이 어떤 화면인지. 문서 번호·창 번호처럼 열 때마다 바뀌는 값은 뺀다. */
+  const recWinKey = doc => { try { const h = doc.location.hash.replace(/^#\/?/, ''), q = new URLSearchParams(h.split('?')[1] || doc.location.search); return [doc.location.pathname, h.split('?')[0], q.get('MicroModuleCode') || '', q.get('callComp') || ''].join('|').slice(0, 200); } catch { return ''; } };
   // 한글(HWP) 본문 틀: 글자가 그림으로 그려져 기록할 수 없다.
   const recIsHwp = doc => { try { return /hwpctrl|hwpBuild/i.test(doc.location.pathname) || /hwp/i.test((doc.defaultView.frameElement || {}).src || '') || !!(doc.defaultView.parent !== doc.defaultView && /hwpctrl|hwpBuild/i.test(doc.defaultView.parent.location.pathname)); } catch { return false; } };
 
@@ -135,6 +142,8 @@
   const REC_PICK = '[data-orbit-component="OBTDropDownList"], [data-orbit-component="OBTDropDownList2"]';
   const REC_DATE = '[data-orbit-component*="DatePicker"], [data-orbit-component*="PeriodPicker"], .OBTDatePicker';
   function recPickShown(c) { const i = c.querySelector('#inputElement') || c.querySelector('input'); return rNorm(i ? i.value || i.innerText : c.innerText); }
+  const recListOf = li => li.closest('ul, ol, [role="listbox"]') || li.parentElement;
+  const recListTexts = l => [...new Set([...l.querySelectorAll('li, [role="option"]')].map(x => rNorm(x.innerText)).filter(x => x && x.length <= 60))];
   // 펼친 목록의 항목들. 목록은 칸 바깥에 따로 뜬다.
   const recPickItems = doc => [...doc.querySelectorAll('li, [role="option"]')].filter(e => rVisible(e) && !e.closest('nav, .sideLnbMenu, .lnb-container, [data-orbit-component="OBTCardList"], [data-orbit-component="OBTTreeView"]') && rNorm(e.innerText).length <= 60);
 
@@ -148,7 +157,9 @@
   function recShown(g, i, f) { try { const d = g.getDisplayValues(i); if (d && d[f] != null && d[f] !== '') return rNorm(String(d[f])); } catch {} try { return rNorm(String(g.getValue(i, f) ?? '')); } catch { return ''; } }
   function recIndexOf(g, el) { try { const x = g.getIndexOfElement(el); return x && x.cellType ? x : null; } catch { return null; } }
   // 줄을 알아보는 데 쓰지 않는 열: 계좌·주민번호처럼 남기면 안 되는 것.
-  const REC_KEY_SKIP = /계좌|주민|카드번호|연락처|전화|휴대/;
+  const REC_KEY_SKIP = /계좌|주민|카드번호|연락처|전화|휴대|이메일|주소/;
+  // 계좌·카드·전화번호처럼 생긴 값: 구분 기호를 뺀 숫자가 9자리 이상(날짜·쉼표 금액은 아님).
+  const recNumeric = v => /^[\d\s-]+$/.test(v) && v.replace(/\D/g, '').length >= 9;
   // 줄 앞의 선택 칸은 표가 줄 번호를 알려 주지 않는다. 같은 높이에 있는 칸의 줄을 읽는다.
   function recBarRow(grid, el) { const y = el.getBoundingClientRect(), mid = y.top + y.height / 2; for (const td of grid.querySelectorAll('td.rg-data-cell')) { const r = td.getBoundingClientRect(); if (r.height && r.top <= mid && r.bottom >= mid) { const x = recIndexOf(grid.gridView, td); if (x) return x.itemIndex; } } return -1; }
   // 지금 열려 있는 칸 편집기. 앞서 쓴 편집기도 크기를 가진 채 남아 있으므로 초점이 있는 것만 믿는다.
@@ -171,7 +182,7 @@
   // 줄을 알아볼 값들. 누른 칸 다음에는 목록에서 드물게 나오는 값(날짜·제목 등)부터 쓴다. 모든 줄에 똑같은 부서명으로는 줄을 가릴 수 없다.
   function recRowKeys(g, i, f, cols = recCols(g)) {
     const m = Math.min(g.getItemCount(), 200), often = k => { let c = 0; for (let r = 0; r < m; r++) if (recShown(g, r, k[0]) === k[2]) c++; return c; };
-    return cols.filter(c => c.h && !REC_KEY_SKIP.test(c.h)).map(c => [c.f, c.h, recShown(g, i, c.f)]).filter(k => k[2] && k[2] !== '0' && k[2].length <= 80).map((k, n) => ({k, n, r: k[0] === f ? 0 : often(k)})).sort((a, b) => a.r - b.r || a.n - b.n).slice(0, 8).map(x => x.k);
+    return cols.filter(c => c.h && !REC_KEY_SKIP.test(c.h)).map(c => [c.f, c.h, recShown(g, i, c.f)]).filter(k => k[2] && k[2] !== '0' && k[2].length <= 80 && !recNumeric(k[2])).map((k, n) => ({k, n, r: k[0] === f ? 0 : often(k)})).sort((a, b) => a.r - b.r || a.n - b.n).slice(0, 8).map(x => x.k);
   }
   function recCellInfo(at, edited) {
     const g = at.grid.gridView, doc = at.grid.ownerDocument, id = at.grid.getAttribute('data-orbit-id') || '', sig = recSig(g), same = recGrids(doc).filter(e => (e.getAttribute('data-orbit-id') || '') === id && recSig(e.gridView) === sig);
@@ -188,14 +199,13 @@
     const by = recGrids(doc).filter(e => (e.getAttribute('data-orbit-id') || '') === cell.id && recSig(e.gridView) === cell.sig);
     return by[cell.nth] || by[0] || null;
   }
-  /** 기록한 줄과 내용이 같은 줄. 하나면 그 줄, 여럿이면 같은 순번이 있을 때만 확신한다. {i, sure} 또는 null */
+  /** 기록한 줄과 내용이 같은 줄. 하나뿐일 때만 확신한다. 순번으로 찾은 줄은 비어 있는 새 줄일 때만 확신한다. {i, sure} 또는 null */
   function recFindRow(g, row) {
     const n = g.getItemCount(); if (!n || !row) return null;
-    if (!row.keys.length) { const i = row.last ? n - 1 : row.i; return i < n ? {i, sure: true} : null; }
+    if (!row.keys.length) { const i = row.last ? n - 1 : row.i; return i < n ? {i, sure: !recRowKeys(g, i, '').length} : null; }
     const hit = [];
     for (let i = 0; i < n; i++) if (row.keys.every(k => recShown(g, i, k[0]) === k[2])) hit.push(i);
-    if (!hit.length) return null;
-    return hit.length === 1 ? {i: hit[0], sure: true} : hit.includes(row.i) ? {i: row.i, sure: true} : {i: hit[0], sure: false};
+    return !hit.length ? null : {i: hit.length > 1 && hit.includes(row.i) ? row.i : hit[0], sure: hit.length === 1};
   }
   // 그 칸의 화면 요소. 줄이 화면 밖이면 먼저 그 줄로 옮긴다.
   function recCellEl(grid, i, f, kind) {

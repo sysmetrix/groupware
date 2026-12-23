@@ -216,7 +216,7 @@
     m.vars = m.vars || {};
     const used = n => R.rcVars(m.steps).some(v => v.name === n), sel = `[data-k="${li.dataset.k}"] `;
     if (kind === 'value') {
-      s.value = t.value; delete s.okKey;
+      s.value = t.value;
       if (s.type === 'select') s.label = rNorm((s.options.find(o => o[0] === t.value) || [])[1] || t.value);
       const sec = R.rcSecretKind(s);
       if (sec) { s.value = ''; s.value = `{{${R.rcVarName(m.steps, s, sec)}}}`; s.secret = true; recDraft.hidden = [...new Set([...recDraft.hidden, sec])]; recEditDraw(sel + '.inp'); }

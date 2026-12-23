@@ -74,7 +74,7 @@ export function rcTidy(steps) {
       if (!s.ro && !opens) continue;
       s = {...s, opt: true};
     }
-    if (s.cell && s.type === 'click') { let j = i + 1; const near = x => x && x.cell && x.cell.f === s.cell.f && x.cell.id === s.cell.id && (x.cell.row || {}).i === (s.cell.row || {}).i; while (near(src[j]) && ['click', 'dblclick'].includes(src[j].type)) j++; if (near(src[j]) && ['type', 'pick'].includes(src[j].type)) continue; if (j > i + 1 && src[i + 1].type === 'click' && src[i + 1].part === s.part) continue; } // 같은 칸을 거듭 누른 것은 한 번만 // 값을 넣으려고 그 칸을 누른 것
+    if (s.cell && s.type === 'click') { let j = i + 1; const id = x => JSON.stringify([x.win || 0, x.frame || [], x.cell.id, x.cell.sig, x.cell.nth, x.cell.f, (x.cell.row || {}).i]), near = x => x && x.cell && id(x) === id(s); while (near(src[j]) && ['click', 'dblclick'].includes(src[j].type)) j++; if (near(src[j]) && ['type', 'pick'].includes(src[j].type)) continue; if (j > i + 1 && src[i + 1].type === 'click' && src[i + 1].part === s.part) continue; } // 같은 칸을 거듭 누른 것은 한 번만 // 값을 넣으려고 그 칸을 누른 것
     if (p && rcSame(p, s)) {
       if (s.type === 'type' && p.type === 'type') { out[out.length - 1] = {...s, ...(p.selectors ? {selectors: p.selectors} : {})}; continue; }
       if (s.type === 'pick' && p.type === 'pick') { out[out.length - 1] = s; continue; }
@@ -90,7 +90,7 @@ export function rcTidy(steps) {
 const rcLuhn = d => { let n = 0; for (let i = 0; i < d.length; i++) { let x = +d[d.length - 1 - i]; if (i % 2) { x *= 2; if (x > 9) x -= 9; } n += x; } return n % 10 === 0; };
 /** 저장하면 안 되는 값인가. 종류 이름을 돌려주고, 아니면 ''. */
 export function rcSecretKind(step) {
-  if (!step || !['type', 'pick'].includes(step.type)) return '';
+  if (!step || !RC_FIELDS.includes(step.type)) return '';
   const v = String(step.value ?? ''), name = rcTargetName(step);
   if (!v || rcVarOf(v)) return '';
   if (/주민(?:등록)?\s*번호|외국인\s*등록/.test(name) || /(?:^|\D)\d{6}\s?-\s?[1-8]\d{6}(?!\d)/.test(v) || /^\d{6}[1-8]\d{6}$/.test(v.trim())) return '주민등록번호';
@@ -135,8 +135,8 @@ export function rcScrub(m) {
   rcEach(m.steps, s => {
     if (!s) return;
     const v = rcVarOf(s.value), kind = rcSecretKind(v ? {...s, value: vars[v]} : s);
-    if (kind && v) { s.secret = true; hidden.push(kind); }
-    else if (kind) { s.value = ''; s.value = `{{${rcVarName(m.steps, s, kind)}}}`; s.secret = true; hidden.push(kind); }
+    if (kind && v) { s.secret = true; delete s.options; hidden.push(kind); }
+    else if (kind) { s.value = ''; s.value = `{{${rcVarName(m.steps, s, kind)}}}`; s.secret = true; delete s.options; if (s.type === 'select') s.label = ''; hidden.push(kind); }
     if (RC_RRN.test(JSON.stringify([s.label, s.options, ['select', 'pick'].includes(s.type) ? s.value : '', s.expectText, s.near, s.like]))) { s.label = ''; delete s.options; delete s.near; delete s.like; if (['select', 'pick'].includes(s.type)) s.value = ''; if (s.expectText) s.expectText = ''; hidden.push('주민등록번호'); }
     if (Array.isArray(s.selectors) && s.selectors.some(c => c && RC_RRN.test(c.value))) { const keep = s.selectors.filter(c => c && !RC_RRN.test(c.value)); s.selectors = keep.length ? keep : [{by: 'text', value: '(지운 값)', tag: '*', nth: 0}]; hidden.push('주민등록번호'); }
   });
@@ -166,6 +166,7 @@ export function rcErrorText(raw, step) {
   if (/표에서 줄을 찾지/.test(t)) return `표에서 ‘${rcRowName(c && c.cell)}’ 줄을 찾지 못했습니다. 목록의 조회 기간이나 조건이 기록할 때와 같은지 확인해 주세요.`;
   if (/표를 찾지/.test(t)) return '화면에서 표를 찾지 못했습니다. 기록할 때와 같은 화면인지 확인해 주세요.';
   if (/새 창이 막혔/.test(t)) return '브라우저가 새 창을 막았습니다. 주소창 오른쪽의 팝업 차단 표시를 눌러 허용한 뒤 다시 실행해 주세요.';
+  if (/다른 새 창/.test(t)) return '기록할 때와 다른 창이 열렸습니다. 필요한 창을 연 뒤 다시 시도해 주세요.';
   if (/새 창이 열리지/.test(t)) return '새 창이 열리지 않았습니다. 앞 단계에서 창이 열렸는지 확인해 주세요.';
   if (/고를 항목이 없/.test(t)) return `‘${rcTargetName(c)}’ 목록에 ‘${rcCut(c && c.value, 30)}’ 항목이 없습니다. 직접 고른 뒤 이어 가세요.`;
   if (/요소를 찾지 못/.test(t)) { const s = step && step.type === 'confirm' ? step.nextAction : step, n = rcTargetName(s); return `${n ? `화면에서 ‘${n}’ ${s && (RC_FIELDS.includes(s.type) || s.focus) ? '칸을' : '자리를'}` : '이 단계의 자리를 화면에서'} 찾지 못했습니다. 기록할 때와 같은 화면인지 확인해 주세요.`; }
@@ -195,14 +196,23 @@ export function rcDayValue(kind, like, now) {
 }
 /** 실행 직전: 실행일 기준 날짜를 실제 값으로 바꾼 단계들. */
 export function rcResolve(steps, now) { return steps.map(s => (s.day && !rcVarOf(s.value) ? {...s, value: rcDayValue(s.day, s.like || s.value, now), day: ''} : s)); }
-/** 엑셀에서 붙여 넣은 글을 줄 단위 값으로. 첫 줄이 칸 이름과 같으면 뺀다. {rows: [[값…]], error} */
-export function rcRows(text, names) {
+/** 엑셀에서 붙여 넣은 글을 줄 단위 값으로. vars: [{name, options}]. 첫 줄이 칸 이름과 같으면 뺀다. 빈 칸은 지킨다. {rows: [[값…]], error} */
+export function rcRows(text, vars) {
+  const list = vars.map(v => (typeof v === 'string' ? {name: v} : v)), names = list.map(v => v.name);
   let rows = String(text ?? '').replace(/\r\n?/g, '\n').split('\n').filter(l => l.trim()).map(l => l.split('\t').map(x => x.trim()));
   if (rows.length && names.every((n, i) => rows[0][i] === n)) rows = rows.slice(1);
   if (!rows.length) return {rows: [], error: ''};
   if (rows.length > 100) return {rows: [], error: '한 번에 100줄까지 넣을 수 있습니다.'};
-  const bad = rows.findIndex(r => r.length !== names.length);
-  return bad >= 0 ? {rows: [], error: `${bad + 1}번째 줄의 칸이 ${rows[bad].length}개입니다. ${names.length}개(${names.join(', ')})로 맞춰 주세요.`} : {rows, error: ''};
+  for (let r = 0; r < rows.length; r++) {
+    if (rows[r].length !== names.length) return {rows: [], error: `${r + 1}번째 줄의 칸이 ${rows[r].length}개입니다. ${names.length}개(${names.join(', ')})로 맞춰 주세요.`};
+    for (let c = 0; c < names.length; c++) {
+      const o = list[c].options; if (!o || !o.length) continue;
+      const hit = o.find(x => x[0] === rows[r][c]) || o.find(x => x[1] === rows[r][c]);
+      if (!hit) return {rows: [], error: `${r + 1}번째 줄의 ‘${names[c]}’ 값 ‘${rcCut(rows[r][c], 20)}’은 고를 수 있는 항목이 아닙니다.`};
+      rows[r][c] = hit[0];
+    }
+  }
+  return {rows, error: ''};
 }
 
 const rcStr = (v, n) => String(v ?? '').slice(0, n);
@@ -217,7 +227,7 @@ function rcStepIn(s, nested) {
     if (s.nextAction) o.nextAction = rcStepIn(s.nextAction, true);
     return o;
   }
-  if (s.win !== undefined) { if (!Number.isInteger(s.win) || s.win < 0 || s.win > 9) throw new Error('단계의 창 번호가 올바르지 않습니다'); if (s.win) o.win = s.win; }
+  if (s.win !== undefined) { if (!Number.isInteger(s.win) || s.win < 0 || s.win > 9) throw new Error('단계의 창 번호가 올바르지 않습니다'); if (s.win) { o.win = s.win; if (s.wk) o.wk = rcStr(s.wk, 200); } }
   if (s.cell) {
     const c = s.cell, r = c.row;
     if (!['click', 'dblclick', 'type', 'pick', 'check'].includes(s.type) || !['data', 'check', 'all', 'head'].includes(c.kind) || !/^[\w.$-]{0,80}$/.test(String(c.f ?? '')) || (['data', 'check'].includes(c.kind) && !(r && Number.isInteger(r.i) && r.i >= 0 && r.i < 100000))) throw new Error('표의 칸 정보가 올바르지 않습니다');
@@ -265,7 +275,7 @@ export function rcImport(text) {
 }
 /** 내보낼 글자. 화면 주소, 최근에 넣은 값, 실행 기록은 뺀다. */
 export function rcExport(src) {
-  const m = JSON.parse(JSON.stringify(src)); rcScrub(m); rcEach(m.steps, s => { if (s) delete s.okKey; });
+  const m = JSON.parse(JSON.stringify(src)); rcScrub(m);
   return JSON.stringify({version: '1.1', name: m.name, screen: m.screen && m.screen.title ? {title: m.screen.title} : undefined, steps: m.steps}, null, 2);
 }
 

@@ -7,6 +7,8 @@
   let recPops = [], recBlocked = false, recQueue = null; // recQueue: 엑셀에서 붙여 넣은 여러 건 {id, rows, at}
   const recPopDoc = w => { try { if (!w || w.closed) return null; const d = w.document; return d && d.body && d.location.href !== 'about:blank' ? d : null; } catch { return null; } };
   const recDocs = () => [recFrameDocNow(), ...recPops.map(w => { const d = recPopDoc(w); if (d && AUTO.running) installGuard(d.defaultView); return d; })];
+  // 실행 중에는 '몇 번째 창'이 아니라 '어떤 화면의 창'인지까지 맞는 창을 쓴다(recRun.wins: 단계의 창 번호 → 실제 창).
+  const recRunDocs = () => { const all = recDocs(); return recRun && recRun.wins ? [all[0], ...Array.from({length: 9}, (_, i) => { const w = recRun.wins.get(i + 1); return w ? all[recPops.indexOf(w) + 1] || null : null; })] : all; };
   function recPopup(win) {
     if (!recorder && !recRun) return;
     let ok = false; try { ok = !!win && !win.closed; } catch {}
@@ -30,7 +32,7 @@
       if (!src) { if (h) h.remove(); continue; }
       if (!h) {
         h = d.createElement('div'); h.id = 'bwyfgw-recdock'; const r = h.attachShadow({mode: 'open'}), st = d.createElement('style'), b = d.createElement('div');
-        st.textContent = `div{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483647;display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:min(760px,calc(100vw - 32px));box-sizing:border-box;padding:10px 14px;border:1px solid ${v('--line2')};border-radius:12px;background:${v('--card')};color:${v('--fg')};font:14px/1.5 "Malgun Gothic",sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.24)}span{flex:1 1 220px}button{height:30px;padding:0 10px;border:1px solid ${v('--line2')};border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}button.primary{border-color:${v('--pri')};background:${v('--pri')};color:${v('--pri-fg')}}button.danger{color:${v('--hi')};border-color:currentColor}`;
+        st.textContent = `div{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483647;display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:min(760px,calc(100vw - 32px));box-sizing:border-box;padding:10px 14px;border:1px solid ${v('--line2')};border-radius:12px;background:${v('--card')};color:${v('--fg')};font-size:14px;line-height:1.5;font-family:${cs.fontFamily.replace(/[<>{};]/g, '')};box-shadow:0 8px 28px rgba(0,0,0,.24)}span{flex:1 1 220px}button{height:30px;padding:0 10px;border:1px solid ${v('--line2')};border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}button.primary{border-color:${v('--pri')};background:${v('--pri')};color:${v('--pri-fg')}}button.danger{color:${v('--hi')};border-color:currentColor}`;
         r.append(st, b); d.body.append(h);
       }
       const box = h.shadowRoot.lastElementChild, key = src.innerHTML; if (h.recKey === key) continue; h.recKey = key;
@@ -84,7 +86,7 @@
   function recSpot(step, scroll, target) {
     recSpotOff();
     try {
-      const s = step && step.type === 'confirm' ? step.nextAction : step, top = s && recDocs()[s.win || 0], doc = top && recFrameDoc(top, s.frame), grid = doc && s.cell && recFindGrid(doc, s.cell), row = grid && (s.cell.row ? recFindRow(grid.gridView, s.cell.row) : {i: -1});
+      const s = step && step.type === 'confirm' ? step.nextAction : step, top = s && recRunDocs()[s.win || 0], doc = top && recFrameDoc(top, s.frame), grid = doc && s.cell && recFindGrid(doc, s.cell), row = grid && (s.cell.row ? recFindRow(grid.gridView, s.cell.row) : {i: -1});
       const el = target || (row && recCellEl(grid, row.i, s.cell.f, s.cell.kind)) || (doc && (s.selectors || []).map(c => recQuery(doc, c)).find(rVisible));
       if (recRun) recRun.seen = el || null;
       if (!el) return false;
@@ -127,7 +129,8 @@
     Object.assign(recRun, extra, {state});
     recRunDraw();
     return new Promise(res => {
-      const t = setInterval(() => { if (!$('#recplay') || recRunMoved()) recAbort(); }, 300);
+      const step0 = recRun.m.steps[recRun.at], w0 = ((step0 && (step0.nextAction || step0)) || {}).win || 0, had = w0 && recRunDocs()[w0];
+      const t = setInterval(() => { if (had && recRun && !recRunDocs()[w0]) recRun.why = '새 창이 닫혔습니다.'; if (!$('#recplay') || recRunMoved() || (recRun && recRun.why)) recAbort(); }, 300);
       recRun.gate = v => { clearInterval(t); if (recRun) recRun.gate = null; res(v); };
     });
   }
@@ -157,16 +160,16 @@
     if ((dlg.dataset.url || '') !== (here ? here.url + here.at : '')) { recPrep(id); toast('처리 창의 화면이 바뀌었습니다. 다시 확인해 주세요.'); return; }
     const vars = {}, list = R.rcVars(m.steps), boxes = [...dlg.querySelectorAll('[data-var]')];
     boxes.forEach(b => { vars[list[+b.dataset.var].name] = b.value; });
-    const many = $('#recRows') && $('#recRows').value.trim();
+    const many = !!($('#recRows') && $('#recRows').value.trim());
     if (many) {
-      const got = R.rcRows(many, list.map(v => v.name)); if (got.error || !got.rows.length) { $('#recErr').textContent = got.error || '붙여 넣은 줄에서 값을 찾지 못했습니다.'; $('#recRows').focus(); return; }
+      const got = R.rcRows($('#recRows').value, list); if (got.error || !got.rows.length) { $('#recErr').textContent = got.error || '붙여 넣은 줄에서 값을 찾지 못했습니다.'; $('#recRows').focus(); return; }
       recQueue = {id, rows: got.rows, at: 0}; list.forEach((v, i) => { vars[v.name] = got.rows[0][i]; });
     }
     const empty = !many && boxes.find(b => !b.value.trim());
     if (empty && dlg.dataset.blank !== '1') { dlg.dataset.blank = '1'; $('#recErr').textContent = `‘${list[+empty.dataset.var].name}’ 값이 비어 있습니다. 비운 채로 실행하려면 한 번 더 누르세요.`; empty.focus(); return; }
     closeOverlay();
     m.steps = R.rcResolve(m.steps, Date.now()); recPops = []; recBlocked = false;
-    const run = recRun = {m, mode, vars, log: [], at: 0, okKeys: [], opts: [], warm: new Set(), state: 'open', gate: null, stop: false};
+    const run = recRun = {m, mode, vars, log: [], at: 0, opts: [], wins: new Map(), grids: new Set(), why: '', warm: new Set(), state: 'open', gate: null, stop: false};
     let first = false;
     let escT = null; const escs = [], onEsc = e => { if (e.isTrusted && e.key === 'Escape' && AUTO.running) { e.preventDefault(); recAbort(); } };
     let r;
@@ -187,11 +190,23 @@
       if (first && m.steps[0].type !== 'confirm') m.steps[0] = {...m.steps[0], timeoutMs: Math.max(20000, m.steps[0].timeoutMs || 0)}; // 막 연 화면은 첫 칸이 늦게 나온다
       for (let w = 1; w <= 9; w++) { const k = m.steps.findIndex(x => ((x.nextAction || x).win || 0) === w), x = k >= 0 && (m.steps[k].nextAction || m.steps[k]); if (x) x.timeoutMs = Math.max(25000, x.timeoutMs || 0); } // 막 열린 새 창도 첫 칸이 늦게 나온다
       player = createPlayer({
-        screenOf: w => recDocs()[w || 0] || null,
-        ready: async w => { const d = await waitFor(() => { if (run.stop || recBlocked) return 'stop'; const x = recDocs()[w]; return x && x.readyState === 'complete' && x; }, 25000, 200); if (recBlocked && d === 'stop') throw new Error('새 창이 막혔습니다'); if (!d) throw new Error('새 창이 열리지 않았습니다'); },
+        screenOf: w => recRunDocs()[w || 0] || null,
+        ready: async (w, x) => {
+          const t0 = Date.now();
+          while (!recRunDocs()[w] || recRunDocs()[w].readyState !== 'complete') {
+            if (run.stop) return;
+            if (recBlocked) throw new Error('새 창이 막혔습니다');
+            const used = [...run.wins.values()], free = recPops.filter(p => !used.includes(p) && recPopDoc(p));
+            const fit = !run.wins.has(w) && free.find(p => !x.wk || recWinKey(recPopDoc(p)) === x.wk);
+            if (fit) run.wins.set(w, fit);
+            if (Date.now() - t0 > 25000) throw new Error(free.length ? '기록할 때와 다른 새 창이 열렸습니다' : '새 창이 열리지 않았습니다');
+            await wait(200);
+          }
+          if (x.wk && recWinKey(recRunDocs()[w]) !== x.wk) throw new Error('기록할 때와 다른 새 창이 열렸습니다');
+        },
         // 막 연 화면의 첫 단계는 오래, 나머지는 잠깐만 기다린다.
         quiet: (d, x) => { const k = (x && x.win) || 0, fresh = !run.warm.has(k); run.warm.add(k); return fresh && (first || k) ? recQuiet(d, 1000, 12000) : recQuiet(d, 200, 2500); },
-        getRootDocs: () => (recRunMoved() ? [] : recDocs()),
+        getRootDocs: () => (recRunMoved() ? [] : recRunDocs()),
         onProgress: (k, res) => { run.log[k] = res; },
         beforeStep: async (s, k) => {
           run.at = k; recSpotOff();
@@ -203,10 +218,11 @@
           if (first && !k) { run.state = 'open'; recRunDraw(); await waitFor(() => run.stop || recSpot(s, true), 20000, 300); }
           let v = '';
           for (;;) {
+            const w = (s.nextAction || s).win || 0, d0 = recRunDocs()[w];
             recSpot(s, true);
             v = await recWait('gate');
             const n = recFrameDocNow();
-            if (v === 'stop' || n === run.doc) break;
+            if (v === 'stop' || (n === run.doc && recRunDocs()[w] === d0)) break;
             run.doc = n; run.fresh = true; // 답을 기다리는 사이 화면이 새로 열렸다. 방금 누른 것은 예전 화면을 보고 누른 것이라 다시 묻는다.
           }
           recSpotOff();
@@ -218,15 +234,14 @@
           return true;
         },
         ask: async (kind, info, s, el) => {
-          if (kind === 'key' && s.okKey) return true; // 이 단계를 끝까지 마친 적이 있고 그때 사람이 확인했다
-          if (kind === 'grid' && (run.gridOk || run.approved)) return true; // 표에 넣기는 실행할 때마다 한 번 묻는다
+          const table = s.cell ? JSON.stringify([s.win || 0, s.cell.id, s.cell.sig, s.cell.nth]) : '';
+          if (kind === 'grid' && (run.grids.has(table) || run.approved)) return true; // 표에 넣기는 실행할 때마다, 표마다 한 번 묻는다
           if (run.approved && (kind === 'open' || (['key', 'canvas', 'blank', 'row'].includes(kind) && el === run.seen))) return true; // 한 단계씩: 방금 테두리로 보여 준 바로 그 자리를 보고 눌렀다
           recSpot(s, true, el);
           const q = {danger: `그룹웨어의 ‘${info.name}’ 단추를 누를까요?`, blank: '이름을 알 수 없는 단추입니다. 표시된 자리를 누를까요?', grid: '표에 값을 넣습니다. 넣는 즉시 그룹웨어에 저장되는 표일 수 있습니다. 계속할까요?', open: '이 단계는 새 창을 엽니다. 단추를 누르면 창이 열립니다.', row: `같은 내용의 줄이 여러 개입니다. 표시된 줄(${rNorm(info.name).slice(0, 40)})이 맞나요?`, key: 'Enter 키를 누를까요? 입력이 확정되거나 저장될 수 있습니다.', canvas: '표에서 표시된 자리를 누를까요? 목록 순서가 바뀌었으면 다른 줄일 수 있습니다.', other: `기록할 때는 ‘${info.was}’였는데 지금은 ‘${rNorm(info.name).slice(0, 40)}’입니다. 표시된 자리를 누를까요?`}[kind];
           const v = await recWait('ask', {q, kind, yes: kind === 'danger' ? `‘${rNorm(info.name).slice(0, 20)}’ 누르기` : {grid: '값 넣기', open: '새 창 열기', row: '이 줄이 맞음'}[kind] || '누르기'});
           recSpotOff();
-          if (v === 'yes' && kind === 'grid') run.gridOk = true;
-          if (v === 'yes' && kind === 'key' && s.key === 'Enter' && !s.ctrlKey && /^INPUT$/.test(el.tagName)) run.okKeys.push(run.at);
+          if (v === 'yes' && kind === 'grid') run.grids.add(table);
           if (v === 'no' && kind === 'danger') run.left = rNorm(info.name).slice(0, 40);
           run.state = 'run'; recRunDraw();
           return v === 'yes';
@@ -236,14 +251,14 @@
       r = run.stop ? {ok: false, at: 0, results: [{ok: false, stopped: true, detail: '사용자가 중단'}]} : await player.play(m, {vars});
     } catch (e) { r = {ok: false, at: 0, results: [{ok: false, stopped: run.stop, detail: `${e && e.message ? e.message : e}`}]}; run.log[0] = r.results[0]; }
     finally { clearInterval(escT); AUTO.running = false; AUTO.allow = false; player = null; escs.forEach(d => { try { d.removeEventListener('keydown', onEsc, true); } catch {} }); }
-    const n = m.steps.length, skipped = r.skipped || 0, verified = !!(r.ok && !skipped && m.steps.some(s => s.type === 'assert')), bad = r.ok ? null : r.results[r.at] || {}, why = bad && !bad.stopped ? ' ' + R.rcErrorText(bad.detail, m.steps[r.at]) : bad && recRunMoved() ? ' 처리 창의 화면이 닫히거나 바뀌었습니다.' : '';
+    const n = m.steps.length, skipped = r.skipped || 0, verified = !!(r.ok && !skipped && m.steps.some(s => s.type === 'assert')), bad = r.ok ? null : r.results[r.at] || {}, why = bad && !bad.stopped ? ' ' + R.rcErrorText(bad.detail, m.steps[r.at]) : run.why ? ' ' + run.why : bad && recRunMoved() ? ' 처리 창의 화면이 닫히거나 바뀌었습니다.' : '';
     const summary = r.ok ? `${n}단계를 마쳤습니다${skipped ? `(${skipped}단계 건너뜀)` : ''}. ${(m.notes || []).includes('hwp') ? '한글 본문은 직접 쓰세요.' : (m.notes || []).includes('file') ? '파일은 직접 첨부하세요.' : verified ? '확인 단계도 통과했습니다.' : '화면에서 결과를 확인하세요.'}` : `${run.left ? `‘${run.left}’ 누르기 전에 끝냈습니다.` : `${r.at + 1}단계에서 멈췄습니다.${why}`}${r.at ? ' 앞에서 넣은 값은 화면에 남아 있습니다.' : ''}`;
     const cur = macroFind(id);
     if (cur) {
       cur.last = {at: Date.now(), ok: r.ok, step: r.at + 1, ...(run.left ? {left: run.left} : {})};
       for (const k of run.opts) { const x = cur.steps[k] && (cur.steps[k].nextAction || cur.steps[k]); if (x) x.opt = true; }
-      if (r.ok) for (const k of run.okKeys) if (cur.steps[k] && cur.steps[k].type === 'key') cur.steps[k].okKey = true;
-      for (const v of list) if (!v.secret) { cur.vars = cur.vars || {}; cur.vars[v.name] = vars[v.name]; }
+      if (!recQueue) for (const v of list) if (!v.secret) { // 여러 건으로 붙여 넣은 값은 저장하지 않는다
+        cur.vars = cur.vars || {}; cur.vars[v.name] = vars[v.name]; }
       const now = recScreenNow(); if (r.ok && !skipped && now && now.again && !(cur.screen && cur.screen.url)) cur.screen = {title: now.title, url: now.url, at: now.at}; // 가져온 작업은 처음 성공한 화면을 기억한다
       macroPut(cur);
     }

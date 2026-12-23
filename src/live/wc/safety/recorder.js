@@ -44,42 +44,45 @@
       return risk ? {...at, type: 'confirm', message: `비가역 버튼(“${risk}”) 실행 전 확인이 필요합니다.`, nextAction: base} : base;
     };
     const values = c => [...c.querySelectorAll('input')].map(i => i.value);
-    // 고르기 칸·날짜 칸은 누른 순서가 아니라 고른 결과를 기록한다: 여는 클릭과 고르는 클릭을 '무엇을 골랐는지' 한 단계로 바꾼다.
-    const settle = () => {
-      const w = watch; if (!w || !active) return;
+    // 고르기 칸·날짜 칸은 누른 순서가 아니라 고른 결과를 기록한다: 그 칸을 열고 고른 클릭(made)만 '무엇을 골랐는지' 한 단계로 바꾼다.
+    const swap = (w, made) => { flush(); const k = steps.findIndex(s => s.made === w), rest = steps.filter(s => s.made !== w); rest.splice(k < 0 ? rest.length : k, 0, ...made.map((s, i) => ({id: `s${i}`, ...s, made: w}))); steps = rest; onStep(steps[steps.length - 1]); };
+    const settle = (w = watch) => {
+      if (!w || !active || w.done) return;
       if (!w.c) { const hit = w.all.find(x => x[0].isConnected && recPickShown(x[0]) !== x[1]); if (!hit) return; w.c = hit[0]; w.was = hit[1]; } // 스스로 펼쳐진 목록에서 골랐다: 값이 바뀐 칸을 찾는다
       if (!w.c.isConnected) return;
-      const mine = steps.slice(w.n), only = mine.every(s => ['click', 'dblclick', 'confirm'].includes(s.type) || s.made === w);
-      if (!only) { if (w.c) watch = null; return; }
       if (w.kind === 'pick') {
         const now = recPickShown(w.c); if (!now || (now === w.was && w.clicks < 2)) return;
-        flush(); steps.length = w.n; push({...w.at, type: 'pick', selectors: recSelectors(w.c), value: now, ...(w.items.length ? {options: w.items.map(x => [x, x])} : {})}); watch = null; return;
+        w.done = true; swap(w, [{...w.at, type: 'pick', selectors: recSelectors(w.c), value: now, ...(w.items.length ? {options: w.items.map(x => [x, x])} : {})}]); return;
       }
       // 달력이 닫혔으면(마지막에 누른 단추가 사라짐) 고른 결과를 남긴다. 원래와 같은 날을 골랐어도 남겨야 다음에 그 날짜가 들어간다.
       const now = values(w.c), inputs = [...w.c.querySelectorAll('input')], closed = w.clicks > 1 && w.last && !rVisible(w.last);
       if (!closed && now.every((v, i) => v === w.was[i])) return;
       const days = {오늘: ['today', 'today'], 내일: ['tomorrow', 'tomorrow'], 당월: ['first', 'last']}[w.hint];
-      flush(); steps.length = w.n;
-      now.forEach((v, i) => { if (v) push({...w.at, type: 'type', selectors: recSelectors(inputs[i]), value: v, made: w, ...(now.length === 2 ? {side: i ? 'to' : 'from'} : {}), ...(days && R.rcDayKinds(v).some(x => x[0] === days[i]) ? {day: days[i], like: v} : {})}); });
+      swap(w, now.map((v, i) => v && {...w.at, type: 'type', selectors: recSelectors(inputs[i]), value: v, ...(now.length === 2 ? {side: i ? 'to' : 'from'} : {}), ...(days && R.rcDayKinds(v).some(x => x[0] === days[i]) ? {day: days[i], like: v} : {})}).filter(Boolean));
+      if (closed) w.done = true;
     };
+    const endWatch = () => { if (watch) { settle(); watch = null; } };
+    // 누른 곳이 지금 보고 있는 고르기 칸·달력에 딸린 곳인가. 아니면 그 칸의 일은 끝난 것이다.
+    const inWatch = (w, t) => (w.c && w.c.contains(t)) || (w.kind === 'pick' ? !!t.closest('li, [role="option"]') : !!t.closest('[class*="DateField"], [class*="DatePicker"], [class*="alendar"]'));
     const commit = dbl => {
       const d = down; if (!d || d.done) return; d.done = true;
       let s = d.step;
-      if (watch) { watch.clicks++; watch.last = d.el; if (watch.kind === 'date' && d.text !== '확인') watch.hint = d.text; if (d.items && watch.kind === 'pick') watch.items = d.items; }
+      const w = d.of; if (w) { w.clicks++; w.last = d.el; if (w.kind === 'date' && d.text !== '확인') w.hint = d.text; if (d.items && w.kind === 'pick') w.items = d.items; }
       if (s) {
         const live = s.live; if (live) { s = {...s}; delete s.live; if (s.type === 'check') { // 선택은 클릭이 끝난 뒤에 바뀐다
           const on = () => { try { return s.cell.kind === 'all' ? !!live.grid.gridView.isAllChecked() : !!live.grid.gridView.isCheckedItem(live.i); } catch { return true; } };
           s.checked = !on(); const g0 = steps.length; setTimeout(() => { const x = steps[g0]; if (x && x.type === 'check' && x.cell) { x.checked = on(); onStep(x); } }, 150);
         } }
+        if (d.of) s.made = d.of;
         if (dbl && s.type === 'click') s.type = 'dblclick'; if (dbl && s.type === 'canvasClick') s.dbl = true;
         push(s);
       }
-      if (watch) for (const ms of [250, 700]) setTimeout(settle, ms);
+      if (w) for (const ms of [250, 700]) setTimeout(() => settle(w), ms);
     };
     const bind = (doc, path, w) => {
       if (!doc || attached.has(doc)) return;
       attached.add(doc); onDoc(doc);
-      const win = doc.defaultView, at = {frame: path, ...(w ? {win: w} : {})};
+      const win = doc.defaultView, at = {frame: path, ...(w ? {win: w, wk: recWinKey(getRootDocs()[w] || doc)} : {})};
       const byHuman = e => !trustedOnly || e.isTrusted;
       if (recIsHwp(doc)) { // 한글 본문은 기록할 수 없다. 뜻 없는 단계를 남기지 않고 알려만 준다.
         const note = e => { if (active && byHuman(e)) onNote('hwp'); };
@@ -91,13 +94,12 @@
         const t = e.target; if (!t || !t.closest || ours(t)) { down = null; return; }
         if (e.detail > 1 && down && down.done && Date.now() - down.at < 900) { down.again = true; return; }
         flush();
-        const pick = t.closest(REC_PICK), date = !pick && !/^(?:INPUT)$/.test(t.tagName) && t.closest(REC_DATE);
-        if (pick || date) { const c = pick || date; if (!watch || watch.c !== c) watch = {c, doc, at, kind: pick ? 'pick' : 'date', was: pick ? recPickShown(c) : values(c), n: steps.length, clicks: 0, items: []}; }
-        else if (watch && t.closest('input, textarea, select')) watch = null;
-        const opt = !pick && !date && t.closest('li, [role="option"]'), floats = opt && recPickItems(doc).includes(opt) && !recGridOf(opt);
-        if (floats && !(watch && watch.kind === 'pick')) { const all = [...doc.querySelectorAll(REC_PICK)].filter(rVisible).map(c => [c, recPickShown(c)]); if (all.length) watch = {c: null, all, doc, at, kind: 'pick', was: '', n: steps.length, clicks: 1, items: []}; }
-        const li = floats && opt; // 고른 항목이 든 목록만 담는다
-        down = {at: Date.now(), el: t, text: rNorm(t.innerText).slice(0, 10), step: describe(t, e, at), done: false, items: li ? [...new Set([...(li.closest('ul, ol, [role="listbox"]') || li.parentElement).querySelectorAll('li, [role="option"]')].map(x => rNorm(x.innerText)).filter(x => x && x.length <= 60))].slice(0, 80) : null};
+        const pick = t.closest(REC_PICK), date = !pick && t.tagName !== 'INPUT' && t.closest(REC_DATE), c = pick || date;
+        if (watch && (watch.done || (c && watch.c !== c) || !inWatch(watch, t))) endWatch();
+        if (c && !watch) watch = {c, at, kind: pick ? 'pick' : 'date', was: pick ? recPickShown(c) : values(c), clicks: 0, items: []};
+        const opt = !c && t.closest('li, [role="option"]'), floats = opt && recPickItems(doc).includes(opt) && !recGridOf(opt);
+        if (floats && !watch) { const all = [...doc.querySelectorAll(REC_PICK)].filter(rVisible).map(x => [x, recPickShown(x)]); if (all.length) watch = {c: null, all, at, kind: 'pick', was: '', clicks: 1, items: []}; }
+        down = {at: Date.now(), el: t, text: rNorm(t.innerText).slice(0, 10), step: describe(t, e, at), done: false, of: watch, items: floats ? recListTexts(recListOf(opt)).slice(0, 80) : null};
       };
       const onUp = e => { if (active && byHuman(e) && down && !down.done) { const d = down; setTimeout(() => { if (down === d) commit(false); }, 60); } };
       const onClick = e => {
@@ -154,23 +156,26 @@
       };
       const on = {mousedown: onDown, mouseup: onUp, click: onClick, dblclick: onClick, input: onInput, change: onChange, keydown: onKey};
       for (const k of Object.keys(on)) doc.addEventListener(k, on[k], true);
-      doc.querySelectorAll('iframe').forEach(ifr => ifr.addEventListener('load', rescanAll));
+      const loads = [...doc.querySelectorAll('iframe')]; loads.forEach(ifr => ifr.addEventListener('load', rescanAll));
       const mo = new win.MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.tagName === 'IFRAME' || (n.querySelector && n.querySelector('iframe')))))) rescanAll(); });
       if (doc.documentElement) mo.observe(doc.documentElement, {childList: true, subtree: true});
-      cleanups.push(() => { for (const k of Object.keys(on)) doc.removeEventListener(k, on[k], true); mo.disconnect(); });
+      cleanups.push(() => { for (const k of Object.keys(on)) doc.removeEventListener(k, on[k], true); loads.forEach(ifr => ifr.removeEventListener('load', rescanAll)); mo.disconnect(); });
     };
     const rescanAll = () => getRootDocs().forEach((root, w) => { if (root) for (const f of recFrames(root)) bind(f.doc, f.path, w); });
     return {
       start() { active = true; steps = []; rescanAll(); },
       rescan: rescanAll,
-      pause() { flush(); active = false; watch = null; },
+      pause() { flush(); endWatch(); active = false; },
       resume() { active = true; rescanAll(); },
       paused: () => !active,
       last: () => pendingType || steps[steps.length - 1] || null,
       // 방금 누른 단추가 새 창을 열었다.
-      opened(k) { const s = steps[steps.length - 1], c = s && (s.type === 'confirm' ? s.nextAction : s); if (c && ['click', 'dblclick'].includes(c.type)) c.opens = k; else if (down && !down.done && down.step) (down.step.nextAction || down.step).opens = k; },
-      drop() { flush(); watch = null; return steps.pop() || null; },
-      stop() { flush(); settle(); active = false; cleanups.forEach(fn => { try { fn(); } catch {} }); cleanups = []; return steps.map(s => { const o = {...s}; delete o.made; delete o.live; return o; }); },
+      opened(k) {
+        const d = down && !down.done && down.step, s = d || steps[steps.length - 1], c = s && (s.type === 'confirm' ? s.nextAction : s);
+        if (c && ['click', 'dblclick'].includes(c.type)) c.opens = k;
+      },
+      drop() { flush(); endWatch(); return steps.pop() || null; },
+      stop() { flush(); endWatch(); active = false; cleanups.forEach(fn => { try { fn(); } catch {} }); cleanups = []; return steps.map(s => { const o = {...s}; delete o.made; delete o.live; return o; }); },
       count: () => steps.length + (pendingType ? 1 : 0),
     };
   }
@@ -178,11 +183,13 @@
   // ask(kind, info, step): 실행 전에 사람에게 묻는다(없으면 브라우저 확인창). onFail(step, i, res): 'retry' · 'skip' · 그 밖은 중단.
   // ready(win): 그 창의 화면이 열릴 때까지 기다린다. screenOf(win): 그 창의 지금 문서.
   function createPlayer({getRootDocs, onProgress, beforeStep, ask, onFail, screenOf = () => 0, ready = async () => {}, quiet = async () => {}}) {
-    let aborted = false, screen0 = 0, win0 = 0, lastTyped = null; // screen0: 이 단계를 시작한 문서. 단계 도중 화면이 새로 열리면 그 화면에는 손대지 않는다.
+    let aborted = false, screen0 = 0, win0 = 0, lastTyped = null; const own = new Map(); // own: 이번 실행에서 값을 넣은 새 줄(내용이 없어 순번으로만 아는 줄)의 실제 순번
+    // screen0: 이 단계를 시작한 문서. 단계 도중 화면이 새로 열리면 그 화면에는 손대지 않는다.
     const askUser = ask || (async (kind, info) => window.confirm({danger: `비가역 버튼(“${info.name}”)을 누릅니다. 진행할까요?`, key: 'Enter, Space 또는 Ctrl 조합 키를 누릅니다. 입력 확정·저장이 될 수 있습니다. 진행할까요?', canvas: '그리드(캔버스) 좌표를 클릭합니다. 화면 배율이나 목록 순서가 바뀌었으면 다른 항목이 눌릴 수 있습니다. 진행할까요?', other: `기록한 “${info.was}” 자리에 지금은 “${info.name}”이(가) 있습니다. 그대로 누를까요?`, blank: '이름을 알 수 없는 단추를 누릅니다. 진행할까요?', grid: '표에 값을 넣습니다. 넣는 즉시 저장될 수 있습니다. 진행할까요?', open: '새 창을 엽니다. 진행할까요?'}[kind]));
     const rowOf = el => { const r = el.closest && el.closest('tr, li, [role="row"]'); return r ? rNorm(r.innerText) : ''; };
     const nameOf = el => recDanger(el) || rNorm(el.innerText || el.value || (el.getAttribute && el.getAttribute('aria-label'))) || '';
     const moved = () => screenOf(win0) !== screen0;
+    const halt = () => { if (aborted) throw new Error('재생 중단됨'); if (moved()) throw new Error('화면이 새로 열렸습니다'); };
     // 사람이 답하는 사이 화면이 바뀌었으면 누르지 않는다(확인한 단추와 누르는 단추가 같아야 한다).
     const confirmEl = async (kind, el, info, step) => {
       const before = nameOf(el), row = rowOf(el);
@@ -191,7 +198,7 @@
       if (moved() || !rVisible(el) || nameOf(el) !== before || rowOf(el) !== row) throw new Error('확인하는 사이 화면이 바뀌어 누르지 않았습니다');
     };
     const interp = (str, v) => String(str ?? '').replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, k) => v[k.trim()] ?? '');
-    const docFor = path => { if (aborted) throw new Error('재생 중단됨'); if (moved()) throw new Error('화면이 새로 열렸습니다'); const top = getRootDocs()[win0]; return top && recFrameDoc(top, path); };
+    const docFor = path => { halt(); const top = getRootDocs()[win0]; return top && recFrameDoc(top, path); };
     const waitTarget = async (framePath, selectors, timeoutMs = 8000, label = '') => {
       const t0 = Date.now();
       while (Date.now() - t0 < timeoutMs) {
@@ -208,13 +215,14 @@
       }
       throw new Error(`요소를 찾지 못했습니다: ${JSON.stringify((selectors || [])[0])}`);
     };
+    const rowId = c => JSON.stringify([win0, c.id, c.sig, c.nth, c.row.i]);
     // 표의 칸: 같은 표에서 내용이 같은 줄을 찾는다. 목록이 늦게 채워지므로 기다린다.
     const waitCell = async (step, timeoutMs = 8000) => {
       const t0 = Date.now(), c = step.cell; let grid = null;
       while (Date.now() - t0 < timeoutMs) {
         const doc = docFor(step.frame); grid = doc && recFindGrid(doc, c);
         if (grid) {
-          const g = grid.gridView, row = c.row ? recFindRow(g, c.row) : {i: -1, sure: true};
+          const g = grid.gridView, mine = c.row && !c.row.keys.length ? own.get(rowId(c)) : undefined, row = mine !== undefined ? {i: mine, sure: true} : c.row ? recFindRow(g, c.row) : {i: -1, sure: true};
           if (row) {
             if (row.i >= 0 && c.f) { g.setCurrent({itemIndex: row.i, fieldName: c.f}); await wait(80); }
             else if (row.i >= 0) { g.setCurrent({itemIndex: row.i}); await wait(80); }
@@ -253,14 +261,18 @@
     };
     const dialogs = doc => [...doc.querySelectorAll(REC_DIALOG)].filter(rVisible).length;
     const typeCell = async (step, at, val) => {
-      const {grid, g, i} = at, f = step.cell.f, doc = grid.ownerDocument, was = recShown(g, i, f), open = dialogs(doc);
+      const {grid, g, i} = at, keys = (step.cell.row || {}).keys || [];
+      // 쓰기 직전마다: 중지했는지, 화면이 그대로인지, 여전히 그 줄·그 칸인지 다시 본다.
+      const same = () => { halt(); const c = g.getCurrent(); if (!grid.isConnected || !c || c.itemIndex !== i || (c.fieldName || c.column) !== step.cell.f || !keys.every(k => recShown(g, i, k[0]) === k[2])) throw new Error('확인하는 사이 화면이 바뀌어 넣지 않았습니다'); };
+      const f = step.cell.f, doc = grid.ownerDocument, was = recShown(g, i, f), open = dialogs(doc);
       if (sameValue(was, val)) return;
       try { g.setFocus(); } catch {} g.setCurrent({itemIndex: i, fieldName: f}); await wait(150); g.showEditor();
       let inp = null; for (let k = 0; k < 15 && !inp; k++) { await wait(100); inp = recEditor(grid); }
       if (!inp) throw new Error('이 칸은 지금 고칠 수 없습니다');
-      recSetValue(inp, val); recKey(inp, 'Enter');
+      same(); recSetValue(inp, val); same(); recKey(inp, 'Enter');
+      if (!keys.length) own.set(rowId(step.cell), i);
       for (let k = 0; k < 30; k++) {
-        await wait(100); if (aborted) throw new Error('재생 중단됨'); if (moved()) throw new Error('화면이 새로 열렸습니다');
+        await wait(100); halt();
         const now = recShown(g, i, f);
         if (sameValue(now, val) || (now && now !== was && (now.includes(val) || String(val).includes(now)))) return;
         if (k > 6 && dialogs(doc) > open) return; // 코드 도움창이 떴다. 이어지는 단계가 고른다.
@@ -268,13 +280,16 @@
       throw new Error('입력 확인 실패: 값이 화면에 유지되지 않았습니다');
     };
     const pick = async (step, el, val) => {
-      if (recPickShown(el) === val) return;
-      const doc = el.ownerDocument, hit = () => recPickItems(doc).filter(e => rNorm(e.innerText) === rNorm(val)).pop(), r0 = (el.querySelector('#inputElement, input') || el), press = x => { x.scrollIntoView({block: 'nearest'}); const r = x.getBoundingClientRect(); recMouse(x, r.left + r.width / 2, r.top + r.height / 2); };
-      let item = hit(); if (!item) press(r0); // 앞 칸을 확정하면 목록이 스스로 펼쳐지기도 한다
-      for (let k = 0; k < 20 && !(item = hit()); k++) await wait(100);
+      if (recPickShown(el) === rNorm(val)) return;
+      const doc = el.ownerDocument, lists = () => [...new Set(recPickItems(doc).map(recListOf))], had = new Set(lists()), want = (step.options || []).map(o => rNorm(o[1] || o[0]));
+      const press = x => { halt(); x.scrollIntoView({block: 'nearest'}); const r = x.getBoundingClientRect(); recMouse(x, r.left + r.width / 2, r.top + r.height / 2); };
+      // 이 칸의 목록만 본다: 칸을 눌러 새로 펼쳐진 목록, 또는 앞 칸을 확정하며 이미 펼쳐진 목록(기록한 항목이 모두 들어 있을 때).
+      const hit = fresh => { for (const l of lists()) { const t = recListTexts(l); if (fresh ? had.has(l) : !(want.length > 1 && want.every(x => t.includes(x)))) continue; const e = recPickItems(doc).find(x => recListOf(x) === l && rNorm(x.innerText) === rNorm(val)); if (e) return e; } return null; };
+      let item = hit(false); if (!item) press(el.querySelector('#inputElement, input') || el);
+      for (let k = 0; k < 20 && !item; k++) { await wait(100); halt(); item = hit(true); }
       if (!item) throw new Error('고를 항목이 없습니다');
-      const at = [...item.querySelectorAll('*')].filter(x => !x.children.length && rNorm(x.innerText) === rNorm(val)).pop() || item; press(at);
-      for (let k = 0; k < 20; k++) { await wait(100); if (!el.isConnected || recPickShown(el) === rNorm(val)) return; }
+      press([...item.querySelectorAll('*')].filter(x => !x.children.length && rNorm(x.innerText) === rNorm(val)).pop() || item);
+      for (let k = 0; k < 20; k++) { await wait(100); halt(); if (!el.isConnected || recPickShown(el) === rNorm(val)) return; }
       throw new Error('입력 확인 실패: 고른 값이 화면에 유지되지 않았습니다');
     };
     const exec = async (step, vars) => {
@@ -286,7 +301,7 @@
         step = na; asked = true;
       }
       win0 = step.win || 0;
-      if (win0) await ready(win0);
+      if (win0) await ready(win0, step);
       screen0 = screenOf(win0);
       if (aborted) throw new Error('재생 중단됨');
       const ms = step.timeoutMs || (step.opt ? 2500 : 8000), val = ['type', 'select', 'pick'].includes(step.type) ? interp(step.value, vars) : '';
@@ -302,7 +317,8 @@
       else if (other) { await confirmEl('other', el, {name: other, was: step.label}, step); }
       if (at && !at.sure) await confirmEl('row', el, {name: rowOf(el)}, step);
       const dl = ['assert', 'waitFor', 'type', 'select', 'pick'].includes(step.type) || step.focus ? '' : recDanger(el); // 값 넣기는 단추를 누르지 않으므로 보호 장치를 풀지 않는다
-      if (step.type === 'key' && (step.key === 'Enter' || step.key === ' ' || step.key === 'Spacebar' || step.ctrlKey) && !confirmed) await confirmEl('key', el, {name: step.key}, step);
+      const search = step.type === 'key' && step.key === 'Enter' && !step.ctrlKey && el.tagName === 'INPUT' && /검색|찾기|조회/.test(`${el.getAttribute('placeholder') || ''} ${recFieldName(el)}`) && !el.closest(REC_DIALOG); // 찾기 칸의 Enter 는 조회일 뿐이라 묻지 않는다
+      if (!search && step.type === 'key' && (step.key === 'Enter' || step.key === ' ' || step.key === 'Spacebar' || step.ctrlKey) && !confirmed) await confirmEl('key', el, {name: step.key}, step);
       if (step.type === 'canvasClick' && !confirmed) await confirmEl('canvas', el, {name: '표'}, step);
       if (dl && !confirmed) { await confirmEl('danger', el, {name: dl, was: step.label || ''}, step); confirmed = true; }
       if (['type', 'pick'].includes(step.type) && step.cell) await confirmEl('grid', el, {name: step.cell.h}, step);
@@ -336,10 +352,10 @@
     return {
       stop() { aborted = true; },
       async play(macro, {vars = {}, speed = 1, maxRetries = 3} = {}) {
-        aborted = false;
+        aborted = false; own.clear();
         const results = [];
         let skipped = 0;
-        const skip = i => { skipped++; results.push({ok: true, skipped: true, detail: '건너뜀'}); onProgress(i, results[i]); };
+        const skip = (i, none) => { skipped++; results.push({ok: true, skipped: true, none: !!none, detail: none ? '화면에 없어 넘어감' : '건너뜀'}); onProgress(i, results[i]); };
         for (let i = 0; i < macro.steps.length; i++) {
           const step = macro.steps[i];
           if (aborted) { results.push({ok: false, stopped: true, detail: '재생 중단됨'}); onProgress(i, results[i]); return {ok:false, at:i, results}; }
@@ -353,7 +369,7 @@
             catch (e) { if (aborted || !['assert','waitFor'].includes(step.type) || /거부|중단/.test(e.message) || a >= maxRetries) { res = {ok: false, detail: e.message, ms: Date.now() - t0}; break; } await wait(Math.max(150, 400 / speed)); }
           }
           if (!res.ok && (aborted || /중단/.test(res.detail))) res.stopped = true;
-          if (!res.ok && !res.stopped && (step.opt || (step.nextAction && step.nextAction.opt)) && /찾지 못했습니다/.test(res.detail)) { results.push({ok: true, skipped: true, none: true, detail: '화면에 없어 넘어감'}); onProgress(i, results[i]); continue; }
+          if (!res.ok && !res.stopped && (step.opt || (step.nextAction && step.nextAction.opt)) && /찾지 못했습니다/.test(res.detail)) { skip(i, true); continue; }
           // 실패한 동작을 스스로 되풀이하지 않는다. 다시 할지, 건너뛸지는 사람이 정한다.
           if (!res.ok && !res.stopped && onFail) {
             const next = await onFail(step, i, res);
