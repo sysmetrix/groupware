@@ -60,7 +60,7 @@ test('일괄 끝냄: 건수와 실패를 세고, 반복 ToDo는 되돌리기에�
   assert.equal(JSON.stringify(c.log.filter(x => ['hide', 'markDone', 'snooze'].includes(x[0])).map(x => x[1])), JSON.stringify([['doc:a', 'mail:b'], ['doc:a', 'mail:b'], ['doc:a', 'mail:b']]));
   c.log.length = 0; await c.HOME_ACTS.batchTdDone();
   assert.deepEqual(c.log.filter(x => x[0] === 'toggle').map(x => x[1]), ['td1', 'td2', 'td3']);
-  assert.match(c.toasts.at(-1)[1], /2건을 끝냄으로 표시했습니다 \(1건 실패\)/);
+  assert.match(c.toasts.at(-1)[1], /2건을 완료했습니다 \(1건 실패\)/);
   assert.equal(c.S.undo.length, 1); c.log.length = 0; await c.S.undo.at(-1).after();
   assert.deepEqual(c.log.filter(x => x[0] === 'toggle').map(x => [x[1], x[2]]), [['td1', false]]);
 });

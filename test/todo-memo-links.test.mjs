@@ -92,7 +92,7 @@ function screen(todo, over = {}) {
   const els = {}, toasts = [], opened = [];
   const ctx = vm.createContext({R: T, TD: {sel: todo.id, ...over}, S: {raw: {data: {approval: {lists: {submitted: {docs: [{docId: 10, title: '연합 발표회 운영계획 전체 제목'}]}}}}}}, HOME_ACTS: {}, URL, URLSearchParams,
     esc: escH, ic: n => `<svg data-ic="${n}"></svg>`, location: {origin: GW}, $: s => els[s] || null, todoFind: id => id === todo.id ? todo : null, toast: s => toasts.push(s), todoDraftFromEditor: () => ({}),
-    window: {open: (...a) => { opened.push(a); return {}; }}, GW: {links: {doc: () => ''}}});
+    window: {open: (...a) => { opened.push(a); return {}; }}, GW: {links: {doc: () => ''}}, currentKey: 'u1', store: {get: () => null, set: () => true}, document: {hidden: false}, clearTimeout, setTimeout});
   const ed = read('editor.js'), views = read('todo-views.js'), acts = read('actions.js');
   vm.runInContext(cutOf(ed, '  function todoLinkCandidates(q) {', '  // v1.86 첨부') + cutOf(ed, '  function todoLinkFull(l) {', '  function todoChecklistHtml(') + cutOf(ed, '  function todoLinksHtml(t', '  // 체크리스트·연결 칸만')
     + "function todoRefreshSections() { const b = $('#tdeLn'); if (b) b.innerHTML = todoLinksHtml(todoFind(TD.sel), {memo: ($('#tdeMemo') || {}).value}); }\n" + cutOf(views, '  HOME_ACTS.tdLinkClose =', '  HOME_ACTS.tdLinkOpen =') + cutOf(acts, '  HOME_ACTS.tdMemoLinkTab =', '  HOME_ACTS.markDone ='), ctx);
@@ -169,4 +169,29 @@ test('화면 연결: 문서·링크 칸은 기한보다 위에 있고, 처리기
   assert.match(h, /window\.open\(link\.url, '_blank'\)/);
   const inp = read('todo-handlers.js');
   assert.match(inp, /t\.id === 'tdeMemo' && !composing/); assert.match(inp, /t\.id === 'tdeLinkQ'\) \{ TD\.linkQ = t\.value/);
+});
+
+test('문서 전체 이름: 문서번호로 찾되 문서 키가 같은 것만 쓰고, 찾은 것은 보관해 다시 찾지 않는다', async () => {
+  const cut = '[계획서] 2026년「청년 참여 사회혁신 소', full = '2026년「청년 참여 사회혁신 소셜리빙랩」운영계획';
+  const s = screen({id: 't1', memo: '', meta: {}}), asked = [], saved = [];
+  s.ctx.store.set = (k, v) => { saved.push([k, {...v}]); return true; };
+  s.ctx.GW.search = async w => { asked.push(w); return {groups: {doc: {items: [{docId: '999', title: '번호만 같은 다른 문서'}, {docId: '77', title: full}]}}}; };
+  const l = lnOf(77, {ti: cut});
+  assert.match(s.ctx.todoQuickLinksHtml({id: 't1', memo: '', meta: {ln: [l]}}), /data-dt="77"[^>]*data-dt-name="[^"]*…"/);
+  assert.deepEqual(await Promise.all([s.ctx.docTitleLoad(l), s.ctx.docTitleLoad(l)]), [full, full]);
+  assert.deepEqual(asked, ['기획-77'], '동시에 불러도 한 번만 찾는다');
+  assert.equal(await s.ctx.docTitleLoad(l), full); assert.equal(asked.length, 1);
+  assert.deepEqual(saved, [['docTitles', {77: full}]]);
+  assert.match(s.ctx.todoQuickLinksHtml({id: 't1', memo: '', meta: {ln: [l]}}), /data-dt-name="2026년「청년 참여 사회혁신 소셜리빙랩」운영계획"/);
+});
+
+test('문서 전체 이름: 못 찾거나 조회가 실패하면 지어내지 않고, 미리 찾기는 끝낸 일·메일을 빼고 못 찾은 것을 되풀이하지 않는다', async () => {
+  const s = screen({id: 't1', memo: '', meta: {}}), asked = [];
+  s.ctx.GW.search = async w => { asked.push(w); return {groups: {doc: {items: [{docId: '5', title: '다른 문서'}]}}}; };
+  const list = [{done: false, memo: '', meta: {ln: [lnOf(88), {t: 'mail', k: 'mail:INBOX:1', ti: '메일'}]}}, {done: true, memo: '', meta: {ln: [lnOf(89)]}}];
+  await s.ctx.docTitlePrefetch(list);
+  assert.deepEqual(asked, ['기획-88', '88']);
+  await s.ctx.docTitlePrefetch(list); assert.equal(asked.length, 2);
+  s.ctx.GW.search = async () => { throw new Error('끊김'); };
+  assert.equal(await s.ctx.docTitleLoad(lnOf(90)), '');
 });

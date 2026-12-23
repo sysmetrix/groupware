@@ -195,7 +195,17 @@
   }
   function doneBtnHtml(x, cls = 'btn') {
     if (!doneOffered(x) || doneHas(x.key) || (typeof isCompleted === 'function' && isCompleted(x.key))) return '';
-    return `<button class="${cls}" data-act="markDone" data-k="${esc(x.key)}" title="처리했으면 완료로 표시합니다. 완료 항목에서 다시 볼 수 있습니다(그룹웨어 기록은 바뀌지 않습니다).">${ic('check')}완료</button>`;
+    return `<button type="button" class="${cls} done-btn line" data-act="markDone" data-k="${esc(x.key)}" title="처리했으면 완료로 표시합니다. 완료 항목에서 다시 볼 수 있습니다(그룹웨어 기록은 바뀌지 않습니다).">${ic('check')}완료</button>`;
+  }
+  // 완료 단추를 누른 느낌: 체크를 다시 그리고 줄을 흐리게 한 뒤 처리한다. 줄이 빠지면 다음 줄이 같은 자리로 올라오므로 연달아 누른 두 번째 클릭은 받지 않는다.
+  function donePress(el, e, run) {
+    if (e && e.detail > 1) return;
+    const list = el.classList && el.classList.contains('done-btn');
+    if (!list || matchMedia('(prefers-reduced-motion:reduce)').matches) return run();
+    if (el.classList.contains('is-on')) return;
+    el.classList.add('is-on');
+    const row = el.closest('.row,.td-row'); if (row) row.classList.add('is-leaving');
+    return new Promise(res => setTimeout(() => res(run()), 220));
   }
   function doneSyncAdd(keys) {
     if (!(typeof todoGwOk === 'function' && todoGwOk())) return false;
