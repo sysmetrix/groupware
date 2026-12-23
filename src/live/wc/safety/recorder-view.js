@@ -40,12 +40,25 @@
     return el;
   }
 
+  // 막대의 글자와 단추를 따로 바꾼다. 통째로 다시 그리면 누르는 순간 단추가 새것으로 바뀌어 [중지]·[마치기] 클릭이 사라진다.
+  function recLine(el, title, now, role, btns) {
+    if (!el.querySelector('.rec-line')) el.innerHTML = '<div class="rec-line"><b></b><span class="rec-now"></span><span class="rec-btns"></span></div>';
+    const b = el.querySelector('.rec-line > b'), t = el.querySelector('.rec-now');
+    if (b.className !== title.cls) b.className = title.cls;
+    if (b.textContent !== title.text) b.textContent = title.text;
+    if (t.getAttribute('role') !== role) t.setAttribute('role', role);
+    recSet(t, now); recSet(el.querySelector('.rec-btns'), btns);
+  }
+  const recHtmlOf = new WeakMap();
+  function recSet(el, html) { if (recHtmlOf.get(el) === html) return; recHtmlOf.set(el, html); el.innerHTML = html; }
+
   // ---------- 기록 ----------
   function updateRecBar() {
     if (!recorder) { const bar = root.querySelector('#recbar'); if (bar) bar.remove(); return; }
     const bar = recDock('recbar', '작업 기록'), n = recorder.count(), last = recorder.last(), off = recorder.paused(), gone = !recFrameDocNow(), moved = !gone && !!recScreen && S.pane.url !== recScreen.url;
     const msg = gone ? '처리 창이 닫혀 기록을 멈췄습니다' : moved ? '다른 화면이 열려 기록을 멈췄습니다' : off ? '일시정지: 지금 하는 동작은 기록하지 않습니다' : n ? '' : '평소처럼 작업하세요. 누르고 입력한 것이 차례로 기록됩니다';
-    htmlSet(bar, `<div class="rec-line"><b class="rec-live${off ? ' off' : ''}">${off ? '기록 멈춤' : '기록 중'}</b><span class="rec-now" role="status">${n ? `${n}단계 · ` : ''}${msg ? esc(msg) : recStepHtml(last)}</span><span class="rec-btns">${n ? '<button class="btn sm ghost" data-act="recDrop" title="기록에서만 뺍니다. 화면에 넣은 값은 그대로 있습니다">마지막 단계 빼기</button>' : ''}${gone || moved ? '' : `<button class="btn sm" data-act="recPause">${off ? '이어서 기록' : '일시정지'}</button>`}<button class="btn sm primary" data-act="recStop">${n ? '마치기' : '그만두기'}</button></span></div>`);
+    bar.classList.add('steady');
+    recLine(bar, {cls: `rec-live${off ? ' off' : ''}`, text: off ? '기록 멈춤' : '기록 중'}, `${n ? `${n}단계 · ` : ''}${msg ? esc(msg) : recStepHtml(last)}`, 'status', `${n ? '<button class="btn sm ghost" data-act="recDrop" title="기록에서만 뺍니다. 화면에 넣은 값은 그대로 있습니다">마지막 단계 빼기</button>' : ''}${gone || moved ? '' : `<button class="btn sm" data-act="recPause">${off ? '이어서 기록' : '일시정지'}</button>`}<button class="btn sm primary" data-act="recStop">${n ? '마치기' : '그만두기'}</button>`);
   }
   function recStart() {
     if (gated('recorder') || recorder || player) return;
@@ -311,12 +324,14 @@
       fail: [`${pos} · ${esc(r.err)}`, recBtn('retry', '다시 시도', 'primary') + recBtn('skip', '건너뛰기') + recBtn('stop', '중지')],
       done: [esc(r.end), recBtn('again', '다시 실행') + recBtn('close', '닫기', 'primary')],
     }[r.state];
-    const tone = r.state === 'fail' || (r.state === 'done' && r.bad) ? ' bad' : r.state === 'ask' ? ' ask' : r.state === 'done' && !r.halt ? ' ok' : '', open = !!el.querySelector('details[open]');
-    el.className = 'rec-dock' + (el.classList.contains('float') ? ' float' : '') + tone;
+    const tone = r.state === 'fail' || (r.state === 'done' && r.bad) ? ' bad' : r.state === 'ask' ? ' ask' : r.state === 'done' && !r.halt ? ' ok' : '';
+    el.className = 'rec-dock' + (el.classList.contains('float') ? ' float' : '') + (r.state === 'run' || r.state === 'open' ? ' steady' : '') + tone;
     $('#pane').classList.toggle('rec-lock', r.state === 'run' || r.state === 'open');
-    el.innerHTML = `<div class="rec-line"><b class="rec-title">${esc(r.m.name)}</b><span class="rec-now" role="${tone === ' bad' || tone === ' ask' ? 'alert' : 'status'}">${view[0]}</span><span class="rec-btns">${view[1]}</span></div>
-      <div class="rec-bar" role="progressbar" aria-label="진행" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${r.log.filter(x => x && x.ok).length}"><i style="width:${Math.round(r.log.filter(x => x && x.ok).length / n * 100)}%"></i></div>
-      <details${open ? ' open' : ''}><summary>단계별 결과</summary><ol class="rec-steps">${r.m.steps.map((x, i) => { const l = r.log[i]; return `<li><span class="rec-n">${i + 1}</span><div class="rec-w">${recStepHtml(x, r.vars)}${l && !l.ok && !l.stopped ? `<div class="rec-err">${esc(R.rcErrorText(l.detail, x))}</div>` : ''}</div><span class="rec-r${l && !l.ok && !l.stopped ? ' bad' : l && l.ok && !l.skipped ? '' : ' off'}">${l ? (l.skipped ? '건너뜀' : l.ok ? '마침' : '멈춤') : ''}</span></li>`; }).join('')}</ol></details>`;
+    const done = r.log.filter(x => x && x.ok).length;
+    recLine(el, {cls: 'rec-title', text: r.m.name}, view[0], tone === ' bad' || tone === ' ask' ? 'alert' : 'status', view[1]);
+    if (!el.querySelector('.rec-bar')) el.insertAdjacentHTML('beforeend', '<div class="rec-bar" role="progressbar" aria-label="진행" aria-valuemin="0"><i></i></div><details><summary>단계별 결과</summary><ol class="rec-steps"></ol></details>');
+    const bar = el.querySelector('.rec-bar'); bar.setAttribute('aria-valuemax', n); bar.setAttribute('aria-valuenow', done); bar.firstElementChild.style.width = `${Math.round(done / n * 100)}%`;
+    recSet(el.querySelector('.rec-steps'), r.m.steps.map((x, i) => { const l = r.log[i]; return `<li><span class="rec-n">${i + 1}</span><div class="rec-w">${recStepHtml(x, r.vars)}${l && !l.ok && !l.stopped ? `<div class="rec-err">${esc(R.rcErrorText(l.detail, x))}</div>` : ''}</div><span class="rec-r${l && !l.ok && !l.stopped ? ' bad' : l && l.ok && !l.skipped ? '' : ' off'}">${l ? (l.skipped ? '건너뜀' : l.ok ? '마침' : '멈춤') : ''}</span></li>`; }).join(''));
     const f = {gate: 'next', ask: 'no', fail: 'retry', done: 'close'}[r.state];
     if (f) el.querySelector(`[data-v="${f}"]`)?.focus({preventScroll: true});
   }

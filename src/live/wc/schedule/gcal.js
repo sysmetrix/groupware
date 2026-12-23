@@ -175,7 +175,8 @@
         <div class="acts"><button class="btn primary" data-act="gcalSave">저장하고 보기</button>${c.email ? '<button class="btn" data-act="gcalCancel">취소</button>' : ''}</div>
       </div></div>`;
     }
-    const list = gcalList(c);
+    if (gvNative()) return gvView(c);
+    const list = gcalList(c), why = gvHasBridge() ? '' : '확장 프로그램이 예전 판이라 구글 원본 화면으로 보이고 있습니다. 확장을 최신판으로 바꾸면 캘린더 거르기·찾기·일정 상세를 쓸 수 있습니다.';
     const legend = list.filter(x => x.name || x.color).map(x => `<span style="display:inline-flex;align-items:center;gap:5px;margin:0 12px 4px 0"><i style="width:11px;height:11px;border-radius:4px;background:${gcalColorOk(x.color) ? x.color : '#9aa0a6'};display:inline-block"></i>${esc(x.name || x.id.replace(/@.*/, '').slice(0, 14))}</span>`).join('');
     const tools = `<div class="seg" role="group" aria-label="구글 일정 보기 방식">${GCAL_MODES.map(([k, n]) => `<button class="${gcalModeOf(c) === k ? 'on' : ''}" aria-pressed="${gcalModeOf(c) === k}" data-act="gcalMode" data-v="${k}">${n}</button>`).join('')}</div>
       <button class="btn sm primary" data-act="gcalNew">${ic('plus')}새 일정</button>
@@ -183,6 +184,7 @@
       <button class="btn sm" data-act="gcalEdit">캘린더·색 설정</button>`;
     return `${pgh('일정·예약', esc(c.email) + (list.length > 1 ? ` 외 ${list.length - 1}개` : ''), tools)}
       ${legend ? `<div class="muted" style="font-size:13px;margin:2px 0 8px">${legend}</div>` : ''}
+      ${why ? `<p class="muted gv-why">${why}</p>` : '<p class="gv-why"><button type="button" class="btn sm" data-act="gvEmbed" data-v="">비서 달력으로 보기</button></p>'}
       ${gcalSizeHtml(c)}
       <iframe id="gcalFrame" title="구글 캘린더, Google 계정 로그인 필요" aria-describedby="gcalHelp" src="${esc(gcalUrl(c))}" referrerpolicy="no-referrer" style="width:100%;height:${gcalHeightCss(c)};min-height:520px;border:1px solid var(--line, #d0d5dd);border-radius:12px;background:#fff"></iframe>
       <div id="gcalHelp" class="muted u-fs-12px u-mt-6px">일정이 안 보이고 로그인 화면이 나오면 "구글 캘린더 열기"로 로그인한 뒤 다시 들어오세요. <b>로그인했는데도 계속 안 보이면</b> 브라우저가 다른 사이트 쿠키를 막고 있는 것입니다. 주소창 왼쪽의 자물쇠(사이트 설정)에서 이 그룹웨어 주소에 "서드 파티 쿠키 허용"을 켜 주세요. 캘린더 등록은 그대로 남아 있습니다. 일정을 고치려면 "구글 캘린더 열기"를 누르세요.</div>`;
@@ -206,6 +208,7 @@
     const seen = new Set(), cals = [];
     for (const x of list) if (!seen.has(x.id)) { seen.add(x.id); cals.push(x); }
     c.email = email; c.cals = cals.slice(0, 12); delete c.extra; S.gcalPick = null;
+    if (Array.isArray(c.off)) c.off = c.off.filter(id => c.cals.some(x => x.id === id));
     if (c.layers) { const ids = new Set(gcalList(c).map(x => x.id)); for (const k of Object.keys(c.layers)) if (!ids.has(c.layers[k])) delete c.layers[k]; }
     S.gcalEdit = false; saveLocal(); renderMain(); toast('구글 일정을 저장했습니다.');
   }

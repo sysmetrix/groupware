@@ -14,15 +14,15 @@ const timeline = html => { const a = html.indexOf('이 날의 예약 시간표')
 const flush = () => new Promise(setImmediate);
 
 function setup(resources = list) {
-  const requests = [], errors = [];
+  const requests = [], boards = [], errors = []; // boards: 자원별 하루 보기(모든 자원을 한 번에 읽는 조회). 예약 칸·시간표의 조회(requests)와 따로 센다
   let renders = 0;
   const c = {currentKey: 'A', sessionKey: 'A', S: {view: 'resource'}, allowed: () => true, esc: String, ic: () => '', pgh: () => '', $: () => null,
     getUserKey: () => c.sessionKey, renderMain: () => { renders++; c.resEnsure(); }, logError: (...e) => errors.push(e),
-    GW: {links: {route: () => ''}, resourceList: async () => resources, resourceBookings: q => new Promise((resolve, reject) => requests.push({q, resolve, reject}))},
+    GW: {links: {route: () => ''}, resourceList: async () => resources, resourceBookings: q => new Promise((resolve, reject) => (q.resSeqs.length > 1 ? boards : requests).push({q, resolve, reject}))},
     R: {...R, kstNow: () => ({date: '2026-11-24'})}};
   vm.createContext(c);
   vm.runInContext(source, c);
-  return {c, requests, errors, renders: () => renders, timeline: () => timeline(c.vResource())};
+  return {c, requests, boards, errors, renders: () => renders, timeline: () => timeline(c.vResource())};
 }
 
 test('resource availability is unknown while pending and a verified empty day is free', async () => {
@@ -193,4 +193,20 @@ test('내 예약 조회는 늦은 이전 응답보다 최신 응답을 우선한
   pending[1]([{title:'최신'}]); await fresh;
   pending[0]([{title:'오래됨'}]); await old;
   assert.equal(s.mine[0].title, '최신');
+});
+
+test('자원별 하루 보기: 늦어도 예약을 막지 않고, 읽기 전에는 비었다고 하지 않으며, 모르는 자원이 섞이면 보이지 않는다', async () => {
+  const board = h => (h.c.vResource().match(/<section class="card2 rb"[\s\S]*?<\/section>/) || [''])[0];
+  const h = setup(), first = h.c.resLoad();
+  await flush();
+  assert.deepEqual(JSON.parse(JSON.stringify(h.boards.map(b => b.q))), [{from: day, to: day, resSeqs: ['1', '2']}]);
+  for (const r of h.requests) r.resolve([]);
+  await first; // 하루 보기의 답이 아직 없어도 예약 화면은 끝난다
+  assert.match(h.timeline(), /비어 있음/); assert.match(board(h), /확인 중/); assert.doesNotMatch(board(h), /비어 있음/);
+  h.boards[0].resolve([booking(day + '0900', day + '1200', '이사회', '2')]);
+  await flush();
+  assert.match(board(h), /세미나실<small>비어 있음[\s\S]*회의실<small>예약 1건[\s\S]*이사회 · 예약자/);
+  const second = h.c.resReload(); h.boards[1].resolve([booking(day + '0900', day + '1000', '?', '9')]); for (const r of h.requests.slice(2)) r.resolve([]);
+  await second; await flush();
+  assert.equal(board(h), ''); assert.match(h.timeline(), /비어 있음/);
 });

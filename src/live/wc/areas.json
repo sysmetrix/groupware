@@ -91,6 +91,9 @@
       "exports": [
         "calNewEvent",
         "gcalHInput",
+        "gcalFindInput",
+        "gvEnsure",
+        "calSources",
         "appInfoHtml",
         "appsReady",
         "appsError",

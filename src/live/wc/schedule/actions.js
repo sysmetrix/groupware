@@ -10,8 +10,8 @@
   HOME_ACTS.gcalLoad = (el, v, e) => { gcalLoad(); };
   HOME_ACTS.gcalPickTog = (el, v, e) => { gcalPickToggle(el); };
   HOME_ACTS.gcalPickClear = (el, v, e) => { gcalPickClear(); };
-  HOME_ACTS.gcalNew = (el, v, e) => { gcalOpenTab('https://calendar.google.com/calendar/u/0/r/eventedit'); };
-  HOME_ACTS.gcalOpen = (el, v, e) => { gcalOpenTab('https://calendar.google.com/calendar/u/0/r/' + ({WEEK: 'week', AGENDA: 'agenda'}[gcalCfg().mode] || 'month')); };
+  HOME_ACTS.gcalNew = (el, v) => { evOpen({to: 'google', date: v, from: el.dataset.s, till: el.dataset.s && el.dataset.e ? (evAdd(el.dataset.s, 60) < el.dataset.e ? evAdd(el.dataset.s, 60) : el.dataset.e) : ''}); };
+  HOME_ACTS.gcalOpen = (el, v, e) => { gvOpenTab('https://calendar.google.com/calendar/u/0/r/' + ({WEEK: 'week', AGENDA: 'agenda'}[gcalCfg().mode] || 'month')); };
   HOME_ACTS.resSel = (el, v, e) => { resSel(el.dataset.v); };
   HOME_ACTS.resDay = (el, v, e) => { resDay(el.dataset.v); };
   HOME_ACTS.resFree = (el, v, e) => { resFree(el.dataset.s, el.dataset.e); };
@@ -42,5 +42,24 @@
   HOME_ACTS.calNew = (el, v) => { calNewEvent(v); };
   HOME_ACTS.calTodo = el => { const id = el.dataset.id || ''; if (/^td\d+$/.test(id) && typeof todoOpen === 'function') todoOpen(id); else go('today'); };
   HOME_ACTS.calSchedReload = () => { calSchedEnsure(monthKey(), true); renderMain(); };
-  HOME_ACTS.calGoogle = () => { const on = !calGoogleOn(); CAL_G.on = on; CAL_G.err = ''; if (on && !CAL_G.m[monthKey()]) calGoogleLoad(monthKey()); else renderMain(); };
+  HOME_ACTS.calGoogle = () => { const on = !calGoogleOn(); CAL_G.on = on; CAL_G.err = ''; gcalCfg().together = on; saveLocal(); if (on && !gvUsable() && !CAL_G.m[monthKey()]) calGoogleLoad(monthKey()); else renderMain(); };
   HOME_ACTS.calGoogleReload = () => { calGoogleLoad(monthKey()); };
+  // 구글 캘린더 달력 화면(gcal-view.js)과 일정 등록 창(new-event.js)
+  HOME_ACTS.gvMove = (el, v) => { gvMove(Number(v)); };
+  HOME_ACTS.gvDay = (el, v) => { gvPick(v); };
+  HOME_ACTS.gvEv = (el, v) => { gvPick(v, el.dataset.k); };
+  HOME_ACTS.gvReload = () => { gvLoad(gvMk(), true); renderMain(); };
+  HOME_ACTS.gvEarly = () => { const st = gvState(); st.early = !st.early; renderMain(); };
+  HOME_ACTS.gvWrap = el => { gcalCfg().wrap = !!el.checked; saveLocal(); renderMain(); };
+  HOME_ACTS.gvEmbed = (el, v) => { const c = gcalCfg(); if (v) c.embed = true; else delete c.embed; saveLocal(); renderMain(); };
+  HOME_ACTS.gvCal = (el, v) => { const c = gcalCfg(), off = gvOff(); c.off = !v ? [] : off.includes(v) ? off.filter(x => x !== v) : [...off, v]; saveLocal(); renderMain(); };
+  HOME_ACTS.gvEdit = (el, v) => { if (/^[A-Za-z0-9_-]{8,600}={0,2}$/.test(v || '')) gvOpenTab('https://calendar.google.com/calendar/u/0/r/eventedit/' + v); };
+  HOME_ACTS.gvFindAll = () => { gvOpenTab('https://calendar.google.com/calendar/u/0/r/search?q=' + encodeURIComponent(gvState().q.trim())); };
+  HOME_ACTS.gvTodo = async el => { const x = gvFind(el.dataset.k); if (!x) return; el.disabled = true; const r = await todoAddFrom({title: x.title.replace(/^\[마감\]\s*/, ''), due: ymd8(R.gviewLastDay(x)), source: '구글 캘린더'}); toast((r && r.text) || (r && r.ok ? `할 일에 추가했습니다(기한 ${gvMd(R.gviewLastDay(x))}).` : '할 일을 저장하지 못했습니다.')); el.disabled = false; };
+  HOME_ACTS.gvToGw = el => { const x = gvFind(el.dataset.k); if (x) evOpen({to: 'gw', title: x.title, date: x.start, from: x.from, till: x.end === x.start ? x.to : '', place: x.place}); };
+  // 주 보기의 빈 곳: 누른 높이로 시각을 정한다(30분 단위). 키보드로는 하루 상세의 '새 일정'과 빈 시간 단추를 쓴다.
+  HOME_ACTS.gvSlot = (el, v, e) => { const m = Math.max(0, Math.min(1380, Number(el.dataset.h) * 60 + Math.floor((e.clientY - el.getBoundingClientRect().top) / GV_HOUR * 2) * 30)), a = evAdd('00:00', m); evOpen({to: 'google', date: v, from: a, till: evAdd(a, 60)}); };
+  HOME_ACTS.evTo = (el, v) => { EVF.to = v === 'google' ? 'google' : 'gw'; evSync(); };
+  HOME_ACTS.evCal = (el, v) => { EVF.cal = v; evSync(); };
+  HOME_ACTS.evSave = () => evSave();
+  HOME_ACTS.resSlot = (el, v, e) => { resSlot(v, e.clientX, el.getBoundingClientRect()); };

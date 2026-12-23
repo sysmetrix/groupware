@@ -78,7 +78,7 @@ test('메뉴 안 탭: 결재·메일 / 찾기 / 설정 > 구글 연동, 달력 �
   assert.match(v, /tab\('approval', '결재·문서유통'\)\}\$\{tab\('mail', '메일'\)\}\$\{tab\('notifications', '알림'\)\}/);
   assert.match(v, /tab\('search', '통합검색'\)\}\$\{tab\('docs', '결재문서 찾기'\)\}\$\{tab\('people', '사람·조직'\)\}/);
   assert.match(v, /p === 'settings' && allowed\('googleCalendar'\) && \(S\.view === 'gsync' \|\| .*settingsAdv\(\)/);
-  assert.match(v, /tabOf\(\['calendar', 'gcal'\], '달력'\)/);
+  assert.match(v, /tabOf\([^\n]*calSources\(\) : \['calendar', 'gcal'\], '달력'\)/);
   assert.match(v, /aria-label="달력 출처"/);
   // 결재·메일 메뉴 숫자: 결재 대기와 안 읽은 메일(조회분)을 따로 쓴다
   assert.match(v, /parts: \{ap, rec, ml\}/); // v1.106.9: 메뉴에는 합계 한 숫자, 종류별 건수는 펼침 목록과 말풍선

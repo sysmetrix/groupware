@@ -91,6 +91,28 @@
     if (b) b.disabled = !st.ok || s.confirm;
   }
 
+  // v1.218 자원별 하루 보기: 자원을 하나씩 눌러 보지 않아도 그날 어느 자원이 언제 비었는지 한눈에 본다. 빈 곳을 누르면 그 자원·시간이 예약 칸에 들어간다.
+  const RES_FROM = 7, RES_TO = 22;
+  function resBoardHtml(s) {
+    if (!s.list || s.list.length < 2 || !resInScope(s)) return '';
+    if (s.allErr) return ''; // 아래 '이 날의 예약 시간표'가 같은 실패를 알리고 다시 읽게 한다
+    const span = RES_TO - RES_FROM, wh = resWh(), pct = m => Math.max(0, Math.min(100, (m / 60 - RES_FROM) / span * 100)), day = b => { const f = v => v.slice(0, 8) < s.date ? 0 : v.slice(0, 8) > s.date ? 1440 : +v.slice(8, 10) * 60 + +v.slice(10, 12); return [f(b.start), f(b.end)]; };
+    const rows = s.list.map(r => {
+      const l = s.all ? s.all.filter(b => String(b.resSeq) === String(r.resSeq)).map(b => [...day(b), b]).filter(x => x[1] > x[0]) : null;
+      return `<div class="rb-row${r.resSeq === s.sel ? ' on' : ''}"><div class="rb-n">${esc(r.name)}<small>${!l ? '확인 중' : l.length ? `예약 ${l.length}건` : '비어 있음'}</small></div><div class="rb-t" data-act="resSlot" data-v="${esc(r.resSeq)}" title="빈 곳을 누르면 그 시간으로 예약 칸을 채웁니다"><u style="left:${pct(wh.startMin)}%;width:${pct(wh.endMin) - pct(wh.startMin)}%"></u>${(l || []).map(([a, z, b]) => `<span class="rb-b${/^(RE|10)$/.test(b.status) ? ' wait' : ''}" style="left:${pct(a)}%;width:${Math.max(1, pct(z) - pct(a))}%" title="${esc(`${resPeriod(b.start)} ~ ${resPeriod(b.end)} · ${b.title}${b.who ? ' · ' + b.who : ''}`)}">${esc(b.title)}${b.who ? ` · ${esc(b.who)}` : ''}</span>`).join('')}</div></div>`;
+    }).join('');
+    return `<section class="card2 rb" aria-label="자원별 하루 보기"><div class="ct">자원별 하루 보기 <span class="muted">${esc(ymdDash(s.date))}(${wdName(s.date)}) · 진한 칸이 예약된 시간 · 빈 곳을 누르면 예약 칸에 들어갑니다</span></div><div class="rb-in"><div class="rb-h" aria-hidden="true">${Array.from({length: Math.floor(span / 3) + 1}, (_, i) => `<span style="left:${i * 3 / span * 100}%">${RES_FROM + i * 3}시</span>`).join('')}</div>${rows}</div></section>`;
+  }
+  async function resSlot(seq, x, box) {
+    const m = Math.max(0, Math.floor((RES_FROM * 60 + (x - box.left) / box.width * (RES_TO - RES_FROM) * 60) / 30) * 30), a = R.minToHm(m), z = R.minToHm(Math.min(m + 60, 23 * 60 + 30));
+    resSyncForm();
+    const s = resState(), date = s.date, pick = s.slotPick = {}; // 마지막에 누른 칸만 예약 칸에 넣는다
+    if (s.sel !== seq || !s.bookings) { if (s.sel !== seq) { s.sel = seq; resInvalidate(); s.slotPick = pick; } await resLoad(true); if (S.res !== s || s.slotPick !== pick || s.sel !== seq || s.date !== date || !resInScope(s)) return; }
+    if (resIsPeriod(s)) { s.pform.st = a; s.pform.auto = false; } else { s.form.start = a; s.form.end = z; s.form.auto = false; }
+    s.check = null; s.done = null;
+    renderMain(); const t = $('#resTitle'); if (t) t.focus();
+  }
+
   function vResource() {
     if (!allowed('resource')) return pgh('일정·예약', '관리자 설정으로 꺼져 있습니다', '');
     const s = resState();
@@ -132,7 +154,7 @@
     const mineList = mine ? mine.filter(b => s.showInactive || !inactive(b)).sort((a, b) => (a.end < resToday() + '0000') - (b.end < resToday() + '0000') || a.start.localeCompare(b.start)) : null;
     const mineHtml = s.mineOff ? '' : `<h2>내 예약 현황 ${mineList ? `<span class="muted">${mineList.length}건 · 승인 대기 ${mineList.filter(x => ['RE', '10'].includes(x.status)).length}건</span>` : ''}</h2>
       ${mine ? `<div class="bar"><button type="button" class="btn sm" data-act="resHistory" aria-pressed="${!!s.showInactive}">${s.showInactive ? '취소·반려 숨기기' : `취소·반려 보기${hidden ? ` ${hidden}건` : ''}`}</button><span class="muted">최근 30일~앞으로 90일 · 조회된 예약</span></div>` : ''}
-      ${mineErr ? retry('내 예약 현황을 확인할 수 없습니다', mineErr) : !mine ? '<div class="list"><div class="empty" role="status">내 예약 현황을 조회하는 중입니다…</div></div>' : mineList.length ? `<div class="list">${mineList.slice(0, s.mineShowAll ? undefined : 15).map(b => `<div class="row res-mine" style="grid-template-columns:150px 1fr auto"><span class="muted">${esc(fmtB(b))}</span><div class="mn"><div class="t">${esc(b.title)}</div><div class="muted">${esc(b.name)}${b.desc ? ' · ' + esc(b.desc) : ''}</div></div><div class="w">${resBadge(b.status)}</div></div>`).join('')}</div>${mineList.length > 15 ? `<button type="button" class="btn sm" data-act="resMineMore">${s.mineShowAll ? '간단히 보기' : `나머지 ${mineList.length - 15}건 더 보기`}</button>` : ''}` : `<div class="list"><div class="empty"><b>${hidden && !s.showInactive ? '표시할 예약이 없습니다. 취소·반려 이력은 위에서 확인할 수 있습니다.' : '조회된 내 예약이 없습니다'}</b></div></div>`}`;
+      ${mineErr ? retry('내 예약 현황을 확인할 수 없습니다', mineErr) : !mine ? '<div class="list"><div class="empty" role="status">내 예약 현황을 조회하는 중입니다…</div></div>' : mineList.length ? `<div class="list">${mineList.slice(0, s.mineShowAll ? undefined : 15).map(b => `<div class="row res-mine" style="grid-template-columns:150px 1fr auto"><span class="muted">${esc(fmtB(b))}</span><div class="mn"><div class="t">${esc(b.title)}</div><div class="muted">${esc(b.name)}${b.desc ? ' · ' + esc(b.desc) : ''}</div></div><div class="w">${resBadge(b.status)}</div></div>`).join('')}</div>${mineList.length > 15 ? `<button type="button" class="btn sm" data-act="resMineMore">${s.mineShowAll ? '간단히 보기' : `나머지 ${mineList.length - 15}건 더 보기`}</button>` : ''}` : `<div class="gv-empty">${hidden && !s.showInactive ? '표시할 예약이 없습니다. 취소·반려 이력은 위에서 확인할 수 있습니다.' : '조회된 내 예약이 없습니다'}</div>`}`;
     const body = !s.list ? err ? retry('자원 정보를 읽지 못했습니다', err) : '<div role="status">자원 목록을 조회하는 중입니다…</div>'
       : !s.list.length ? '<div class="empty"><b>예약할 수 있는 자원이 없습니다</b></div>'
       : `<div class="bar"><div class="seg">${s.list.map(r => `<button class="${r.resSeq === s.sel ? 'on' : ''}" data-act="resSel" aria-pressed="${r.resSeq === s.sel}" data-v="${esc(r.resSeq)}">${esc(r.name)}</button>`).join('')}</div>
@@ -140,13 +162,14 @@
           ${typeof dateField === 'function' ? dateField('resDate', ymdDash(s.date), '예약 날짜', {}) : ''}
           <button class="btn sm icon u-transform-scalex-1" data-act="resDay" data-v="1" aria-label="다음 날">${ic('back')}</button>
           <button class="btn sm" data-act="resDay" data-v="0">오늘</button></div>
+        ${resBoardHtml(s)}
         ${form}
         <div class="card2"><div class="ct">이 날의 예약 시간표 <span class="muted">빈 시간 기준 ${resWh().start}~${resWh().end}</span></div>
           ${err ? retry('예약 현황과 빈 시간을 확인할 수 없습니다', err) : bookings ? resTimeline(bookings, s.date, opts, me) : '<div class="muted" role="status">예약 현황을 조회하는 중입니다. 빈 시간을 조회하는 중입니다…</div>'}</div>
         ${mineHtml}
         <h2>다가오는 예약 <span class="muted">${esc(sel ? sel.name : '')}${upcoming ? ` · ${upcoming.length}건${upcoming.length > 12 ? ' · 최대 12건 표시' : ''}` : ''}</span></h2>
         ${scoped && s.request.upFrom ? `<div class="muted">${ymdDash(s.request.upFrom)}~${ymdDash(s.request.upTo)}</div>` : ''}
-        ${upcomingErr ? retry('다가오는 예약을 확인할 수 없습니다', upcomingErr) : !upcoming ? '<div class="list"><div class="empty" role="status">다가오는 예약을 조회하는 중입니다…</div></div>' : upcoming.length ? `<div class="list">${upcoming.slice(0, 12).map(b => `<div class="row" style="grid-template-columns:150px 1fr auto"><span class="muted">${esc(fmtB(b))}</span><div class="mn"><div class="t">${esc(b.title)} ${resBadge(b.status)}</div></div><div class="w">${esc(b.who)}${me && b.who === me ? ' (나)' : ''}</div></div>`).join('')}</div>` : '<div class="list"><div class="empty"><b>다가오는 예약이 없습니다</b></div></div>'}`;
+        ${upcomingErr ? retry('다가오는 예약을 확인할 수 없습니다', upcomingErr) : !upcoming ? '<div class="list"><div class="empty" role="status">다가오는 예약을 조회하는 중입니다…</div></div>' : upcoming.length ? `<div class="list">${upcoming.slice(0, 12).map(b => `<div class="row" style="grid-template-columns:150px 1fr auto"><span class="muted">${esc(fmtB(b))}</span><div class="mn"><div class="t">${esc(b.title)} ${resBadge(b.status)}</div></div><div class="w">${esc(b.who)}${me && b.who === me ? ' (나)' : ''}</div></div>`).join('')}</div>` : '<div class="gv-empty">다가오는 예약이 없습니다</div>'}`;
     return `${pgh('일정·예약', '', `<button class="btn sm" data-act="openUrl" data-url="${esc(GW.links.route('#/UK/UKA/UKA0000?specialLnb=Y&moduleCode=UK&menuCode=UKA&pageCode=UKA0000'))}" data-title="그룹웨어 자원 화면">${ic('ext')}그룹웨어 자원 화면</button>`)}${body}`;
   }
 
@@ -183,7 +206,7 @@
     const q = s.request = {owner: s.owner, date: s.date, sel: s.sel};
     const active = () => s.request === q && resInScope(s, q);
     const fail = (field, e) => { if (active()) { s[field] = String(e?.message || e).slice(0, 100); logError('resource', s[field]); } };
-    s.busy = true; s.err = ''; s.upcomingErr = ''; s.bookings = null; s.upcoming = null; s.check = null; s.span = null; s.spanErr = '';
+    s.busy = true; s.err = ''; s.upcomingErr = ''; s.bookings = null; s.upcoming = null; s.check = null; s.span = null; s.spanErr = ''; s.all = null; s.allErr = '';
     try {
       let listRead = null;
       const raw = s.list || (listRead = await GW.resourceList()).filter(r => r.useYn !== 'N');
@@ -216,7 +239,19 @@
       };
       if (S.view === 'resource') renderMain();
       if (!s.mine && !s.mineErr && !s.mineOff) resLoadMine(s).then(() => { if (S.res === s) resRender(); });
+      // 자원별 하루 보기: 그날 모든 자원의 예약을 한 번에 읽는다. 어느 자원인지 알 수 없는 줄이 있으면 비었다고 하지 않고 보이지 않는다.
+      const readAll = async () => {
+        if (list.length < 2) return;
+        try {
+          const rows = await GW.resourceBookings({from: q.date, to: q.date, resSeqs: list.map(r => r.resSeq)});
+          if (!Array.isArray(rows) || rows.some(b => !b || !list.some(r => String(r.resSeq) === String(b.resSeq)))) throw new Error('자원을 확인할 수 없는 예약이 있습니다');
+          const ok = list.flatMap(r => resRows(rows.filter(b => String(b.resSeq) === String(r.resSeq)), r.resSeq));
+          if (active()) s.all = ok;
+        } catch (e) { fail('allErr', e); }
+        if (active()) resRender();
+      };
       // 기간 예약 자원은 시작일부터 400일 안의 예약을 한 번에 읽어 기간 겹침을 본다(기간은 최대 366일).
+      readAll(); // 기다리지 않는다: 하루 보기가 늦어도 예약 칸은 바로 쓴다
       await Promise.all([read('bookings', 'err', q.date, q.date), read('upcoming', 'upcomingErr', q.upFrom, q.upTo), ...(resIsPeriod(s) ? [read('span', 'spanErr', q.date, resShift(q.date, 400))] : [])]);
     } catch (e) { fail('err', e); }
     finally { if (active()) { s.busy = false; resRender(); } }
@@ -254,7 +289,7 @@
     if (z && !s.form.auto) s.form.end = z.value;
     if (d) s.form.desc = d.value;
   }
-  const resInvalidate = () => { const s = resState(); s.rev++; s.check = null; s.done = null; s.form.auto = true; s.pform.auto = true; };
+  const resInvalidate = () => { const s = resState(); s.rev++; s.slotPick = null; s.check = null; s.done = null; s.form.auto = true; s.pform.auto = true; };
   function resDay(v) { resSyncForm(); const s = resState(); const n = Number(v); s.date = n ? resShift(s.date || resToday(), n) : resToday(); resInvalidate(); return resLoad(true); }
   function resSel(v) { resSyncForm(); resState().sel = v; resInvalidate(); return resLoad(true); }
   // 시간표의 빈 칸 → 예약 칸(1시간, 빈 칸이 더 짧으면 그만큼)을 채우고 예약명으로 간다.

@@ -127,6 +127,7 @@
       if (t.id === 'aiQ') { e.preventDefault(); aiAsk(); return; }
       if (/^(tdQuick|tdeSub|tdeLinkQ)$/.test(t.id || '') && typeof todoEnter === 'function') { e.preventDefault(); todoEnter(t); return; }
       if (/^ask_\d+$/.test(t.id || '')) { e.preventDefault(); const nx = $('#ask_' + (Number(t.id.slice(4)) + 1)); if (nx) nx.focus(); else $('#askOk')?.click(); return; }
+      if (t.id === 'evTitle' || t.id === 'evPlace') { e.preventDefault(); $('#askOk')?.click(); return; } // 새 일정 창(schedule/new-event.js)
       if (t.id === 'aiKey') { e.preventDefault(); aiSaveKey(); return; }
       else if (t.id === 'sq') { e.preventDefault(); searchFromInputs(); }
       else if (t.id === 'mailq') runMailSearch(t.value.trim());
