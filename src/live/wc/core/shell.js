@@ -74,9 +74,10 @@
 #bwyfgw-quick button:is(:hover,:focus-visible){background:#d9f1ed;color:#0d463a;outline-offset:-2px}
 [data-bwyfgw-bar]{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0 3px}
 [data-bwyfgw-bar] button{appearance:none;box-sizing:border-box;margin:0;border:0;font-family:inherit;font-size:12px;font-weight:600;line-height:1.4;letter-spacing:0;text-align:left;cursor:pointer;transition:background .15s}
-[data-bwyfgw-bar]>button{display:inline-flex;align-items:center;gap:4px;max-width:100%;height:24px;padding:0 8px 0 6px;border-radius:8px;background:#e1f0f3;color:#16667c;white-space:nowrap}
+[data-bwyfgw-bar]>button{display:inline-flex;align-items:center;gap:4px;max-width:100%;height:24px;padding:0 8px 0 6px;border-radius:8px;background:#e1f0f3;color:#111b20;white-space:nowrap}
+[data-bwyfgw-bar]>button>svg{color:#16667c}
 [data-bwyfgw-bar]>button:is(:hover,[aria-expanded=true]){background:#c9e4ea}
-[data-bwyfgw-bar]>button:has(img){background:#edf1f2;color:#3c494f}
+[data-bwyfgw-bar]>button:has(img){background:#edf1f2;color:#111b20}
 [data-bwyfgw-bar]>button:has(img):hover{background:#dde4e7}
 [data-bwyfgw-bar] button:focus-visible{outline:2px solid #16667c;outline-offset:1px}
 [data-bwyfgw-bar] button>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -86,11 +87,11 @@
 [data-bwyfgw-bar]>[popover]>button{display:flex;align-items:flex-start;gap:8px;width:100%;padding:8px;border-radius:8px;background:none;color:#111b20;font-weight:500}
 [data-bwyfgw-bar]>[popover]>button:hover{background:#eaf4f6}
 [data-bwyfgw-bar]>[popover]>button>span{flex:1}
-[data-bwyfgw-bar]>[popover] svg{margin-top:1px;color:#5d6a71}
+[data-bwyfgw-bar]>[popover] svg{margin-top:1px;color:#4d5960}
 [data-bwyfgw-bar]>[popover] :is(b,i,em){font-style:normal;font-weight:600}
-[data-bwyfgw-bar]>[popover] i{color:#5d6a71;font-weight:500}
+[data-bwyfgw-bar]>[popover] i{color:#4d5960;font-weight:500}
 [data-bwyfgw-bar]>[popover] small{display:block;margin-top:1px;color:#3c494f;font-size:12px;word-break:keep-all;overflow-wrap:anywhere}
-[data-bwyfgw-bar]>[popover] em{flex:none;color:#16667c}
+[data-bwyfgw-bar]>[popover] em{flex:none;color:#111b20}
 @media(prefers-reduced-motion:reduce){[data-bwyfgw-bar] button{transition:none}}
 @media(forced-colors:active){[data-bwyfgw-bar] button{border:1px solid ButtonText}}
 #bwyfgw-wc-fab.drag{cursor:grabbing;transition:none}
