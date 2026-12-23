@@ -15,7 +15,7 @@
     if (!link || link.kind !== 'web') { toast('열 수 없는 주소입니다.'); return; }
     window.open(link.url, '_blank', 'noopener,noreferrer');
   };
-  HOME_ACTS.markDone = (el, v, e) => { e.stopPropagation(); markDoneKeys([el.dataset.k]); };
+  HOME_ACTS.markDone = (el, v, e) => { e.stopPropagation(); const k = el.dataset.k; return donePress(el, e, () => markDoneKeys([k])); };
   HOME_ACTS.rmSnooze = (el) => { snooze([el.dataset.k]); closeOverlay(); };
   HOME_ACTS.rmTodo = (el) => { const x = S.a.actions.find(a => a.key === el.dataset.k); closeOverlay(); if (x) addTodo(x.title, x.deadline && x.deadline.date || '', x.kind, x.url, x.key); };
   HOME_ACTS.rmHide = (el) => { hide([el.dataset.k]); closeOverlay(); };
@@ -37,9 +37,9 @@
     const ok = []; let text = '';
     for (const t of ts) { const r = await todoToggle(t.id, true); if (r.ok) ok.push({id: t.id, rep: !!(t.meta && t.meta.rp)}); else text = r.text; }
     if (!ok.length) { toast(text); return; }
-    const back = ok.filter(x => !x.rep), msg = `개인 ${ok.length}건을 끝냄으로 표시했습니다${ok.length < ts.length ? ` (${ts.length - ok.length}건 실패)` : ''}.`;
+    const back = ok.filter(x => !x.rep), msg = `개인 ${ok.length}건을 완료했습니다${ok.length < ts.length ? ` (${ts.length - ok.length}건 실패)` : ''}.`;
     if (!back.length) { toast(msg); return; }
-    pushUndo(`개인 ${back.length}건 끝냄`);
+    pushUndo(`개인 ${back.length}건 완료`);
     S.undo.at(-1).after = async () => { let bad = 0; for (const x of back) if (!(await todoToggle(x.id, false)).ok) bad++; return bad ? {ok: false, text: `${bad}건은 완료를 해제하지 못했습니다.`} : {ok: true}; };
     toastUndo(msg);
   };

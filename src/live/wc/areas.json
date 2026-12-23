@@ -37,6 +37,7 @@
         "todoCleanupWorkspace",
         "todoAttachSource",
         "todoLinkFull",
+        "docTitleLoad",
         "TD",
         "addTodo",
         "addTodoFromInput",

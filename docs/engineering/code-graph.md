@@ -25,11 +25,11 @@ flowchart LR
   mwork_detail_pane_js["work/detail-pane<br/>540줄"]
   mwork_mail_pane_js["work/mail-pane<br/>122줄"]
   mwork_mail_compose_js["work/mail-compose<br/>223줄"]
-  mtodo_hide_snooze_undo_js["todo/hide-snooze-undo<br/>268줄"]
+  mtodo_hide_snooze_undo_js["todo/hide-snooze-undo<br/>278줄"]
   mcore_overlays_js["core/overlays<br/>557줄"]
   mcore_events_js["core/events<br/>190줄"]
   mwork_receipt_js["work/receipt<br/>133줄"]
-  mcore_lifecycle_js["core/lifecycle<br/>232줄"]
+  mcore_lifecycle_js["core/lifecycle<br/>234줄"]
   mchat_command_console_js["chat/command-console<br/>435줄"]
   mdrafting_draft_engine_js["drafting/draft-engine<br/>582줄"]
   mdrafting_temp_save_js["drafting/temp-save<br/>27줄"]
@@ -72,9 +72,9 @@ flowchart LR
   mchat_find_js["chat/find<br/>86줄"]
   mchat_habits_js["chat/habits<br/>95줄"]
   mchat_open_js["chat/open<br/>53줄"]
-  mtodo_todo_js["todo/todo<br/>410줄"]
-  mtodo_editor_js["todo/editor<br/>401줄"]
-  mtodo_todo_handlers_js["todo/todo-handlers<br/>221줄"]
+  mtodo_todo_js["todo/todo<br/>411줄"]
+  mtodo_editor_js["todo/editor<br/>476줄"]
+  mtodo_todo_handlers_js["todo/todo-handlers<br/>226줄"]
   mbudget_plan_js["budget/plan<br/>261줄"]
   mchat_tools_todo_js["chat/tools-todo<br/>32줄"]
   mbudget_budget_home_js["budget/budget-home<br/>237줄"]
@@ -280,7 +280,7 @@ flowchart LR
   mcore_lifecycle_js -->|3| mwork_detail_pane_js
   mcore_lifecycle_js -->|2| mtodo_hide_snooze_undo_js
   mcore_lifecycle_js -->|7| msafety_governance_js
-  mcore_lifecycle_js -->|2| mtodo_editor_js
+  mcore_lifecycle_js -->|3| mtodo_editor_js
   mcore_lifecycle_js -->|3| mtodo_todo_js
   mcore_lifecycle_js -->|4| mcore_timers_keys_js
   mcore_lifecycle_js -->|2| msettings_automation_js
@@ -506,12 +506,12 @@ flowchart LR
   mtodo_todo_js -->|3| mcore_views_js
   mtodo_todo_js -->|2| mhome_today_js
   mtodo_todo_js -->|2| mcore_data_js
-  mtodo_todo_js -->|4| mtodo_editor_js
+  mtodo_todo_js -->|5| mtodo_editor_js
   mtodo_todo_js -->|5| mtodo_kinds_js
   mtodo_todo_js -->|2| mtodo_todo_views_js
-  mtodo_editor_js -->|6| mcore_storage_js
+  mtodo_editor_js -->|7| mcore_storage_js
   mtodo_editor_js -->|2| mbudget_plan_js
-  mtodo_editor_js -->|5| mcore_shell_js
+  mtodo_editor_js -->|4| mcore_shell_js
   mtodo_editor_js -->|11| mtodo_todo_js
   mtodo_editor_js -->|3| mtodo_todo_views_js
   mtodo_editor_js -->|4| mtodo_kinds_js
@@ -524,7 +524,7 @@ flowchart LR
   mtodo_todo_handlers_js -->|3| mtodo_kinds_js
   mtodo_todo_handlers_js -->|2| mcore_events_js
   mtodo_todo_handlers_js -->|3| mcore_overlays_js
-  mtodo_todo_handlers_js -->|2| mtodo_hide_snooze_undo_js
+  mtodo_todo_handlers_js -->|3| mtodo_hide_snooze_undo_js
   mbudget_plan_js -->|3| mcore_shell_js
   mbudget_plan_js -->|7| mcore_storage_js
   mbudget_plan_js -->|6| mtodo_todo_js
@@ -564,7 +564,7 @@ flowchart LR
   mtodo_report_sync_js -->|3| mcore_storage_js
   mtodo_report_sync_js -->|2| mcore_data_js
   mtodo_actions_js -->|2| mcore_events_js
-  mtodo_actions_js -->|15| mtodo_hide_snooze_undo_js
+  mtodo_actions_js -->|16| mtodo_hide_snooze_undo_js
   mtodo_actions_js -->|2| mcore_overlays_js
   mtodo_actions_js -->|4| mcore_storage_js
   mtodo_actions_js -->|9| mtodo_todo_js
@@ -863,11 +863,11 @@ flowchart LR
 | work/detail-pane.js | 540 | 42 |
 | work/mail-pane.js | 122 | 5 |
 | work/mail-compose.js | 223 | 8 |
-| todo/hide-snooze-undo.js | 268 | 32 |
+| todo/hide-snooze-undo.js | 278 | 33 |
 | core/overlays.js | 557 | 45 |
 | core/events.js | 190 | 9 |
 | work/receipt.js | 133 | 4 |
-| core/lifecycle.js | 232 | 22 |
+| core/lifecycle.js | 234 | 22 |
 | chat/command-console.js | 435 | 21 |
 | drafting/draft-engine.js | 582 | 44 |
 | drafting/temp-save.js | 27 | 2 |
@@ -910,9 +910,9 @@ flowchart LR
 | chat/find.js | 86 | 5 |
 | chat/habits.js | 95 | 0 |
 | chat/open.js | 53 | 0 |
-| todo/todo.js | 410 | 50 |
-| todo/editor.js | 401 | 45 |
-| todo/todo-handlers.js | 221 | 11 |
+| todo/todo.js | 411 | 50 |
+| todo/editor.js | 476 | 53 |
+| todo/todo-handlers.js | 226 | 12 |
 | budget/plan.js | 261 | 27 |
 | chat/tools-todo.js | 32 | 0 |
 | budget/budget-home.js | 237 | 18 |
