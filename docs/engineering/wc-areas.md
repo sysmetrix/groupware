@@ -6,10 +6,10 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 37 | 15 | 3 | 8 | 43 | 6 | 12 | 13 | 19 | 8 |  |
+| **core** | · | 9 | 37 | 18 | 3 | 8 | 43 | 6 | 12 | 13 | 19 | 8 |  |
 | **home** | 40 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 46 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
-| **schedule** | 32 | 1 | 1 | · |  |  | 2 |  | 2 | 3 |  |  |  |
+| **schedule** | 32 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
 | **attendance** | 37 | 4 |  | 5 | · |  | 4 | 4 |  | 2 |  |  |  |
 | **budget** | 38 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
 | **work** | 57 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
@@ -24,14 +24,14 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 735: 다른 영역 371, 같은 영역 다른 파일 285, 같은 파일 48, 조각 밖 31.
+전체 742: 다른 영역 377, 같은 영역 다른 파일 286, 같은 파일 48, 조각 밖 31.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 109 | 73 | 26 | 2 | 8 |
+| core | 113 | 77 | 26 | 2 | 8 |
 | home | 50 | 41 | 5 | 2 | 2 |
 | todo | 102 | 34 | 59 | 8 | 1 |
-| schedule | 9 | 8 | 1 | 0 | 0 |
+| schedule | 12 | 10 | 2 | 0 | 0 |
 | attendance | 46 | 21 | 24 | 0 | 1 |
 | budget | 60 | 35 | 17 | 8 | 0 |
 | work | 52 | 33 | 6 | 7 | 6 |
@@ -42,7 +42,7 @@
 | policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (173)
+## 뼈대(core)가 기능 영역을 부르는 곳 (176)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -108,9 +108,12 @@
 | `showNoticeIfNeeded` | safety/governance.js | core/lifecycle.js |
 | `updateStop` | safety/governance.js | core/lifecycle.js |
 | `calNewEvent` | schedule/calendar-month.js | core/views.js |
+| `calSources` | schedule/gcal-view.js | core/views.js |
 | `gcalEmailChanged` | schedule/gcal.js | core/events.js |
+| `gcalFindInput` | schedule/gcal-view.js | core/events.js |
 | `gcalHInput` | schedule/gcal.js | core/events.js |
 | `gsyncPick` | schedule/gsync.js | core/events.js |
+| `gvEnsure` | schedule/gcal-view.js | core/views.js |
 | `loadApps` | schedule/calendar.js | core/views.js |
 | `resEnsure` | schedule/resource.js | core/views.js |
 | `resGo` | schedule/resource.js | core/events.js |
@@ -237,7 +240,7 @@
 | `homeInfoKick` | home/home-view.js | core |
 | `homeInfoRefresh` | home/home-view.js | outlook, policy |
 | `homeLiveTick` | home/home-view.js | core |
-| `homeNowMin` | home/home-view.js | attendance, chat, core |
+| `homeNowMin` | home/home-view.js | attendance, chat, core, schedule |
 | `homePartialRefresh` | home/home-view.js | budget, core, settings, todo |
 | `homeRailFit` | home/home-view.js | core |
 | `homeReplaceHtml` | home/home-view.js | chat |
@@ -279,7 +282,7 @@
 | `startFocus` | todo/hide-snooze-undo.js | core |
 | `stopFocus` | todo/hide-snooze-undo.js | core, work |
 | `TD` | todo/todo.js | budget, chat, core, home, work |
-| `todoAddFrom` | todo/editor.js | chat |
+| `todoAddFrom` | todo/editor.js | chat, schedule |
 | `todoAfterRefresh` | todo/todo-handlers.js | core |
 | `todoAttachSource` | todo/todo-views.js | core |
 | `todoBriefLines` | todo/editor.js | chat |
@@ -311,7 +314,7 @@
 
 ### schedule: 일정·예약: 달력, 직원 근태 레이어, 자원 예약, 구글 캘린더
 
-공개 이름 30개.
+공개 이름 33개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -322,13 +325,16 @@
 | `calendarResetOffset` | schedule/calendar.js | home |
 | `calendarSetDay` | schedule/calendar.js | home |
 | `calNewEvent` | schedule/calendar-month.js | core |
+| `calSources` | schedule/gcal-view.js | core |
 | `effDept` | schedule/calendar.js | home |
 | `ensureTeam` | schedule/calendar.js | chat, home |
 | `gcalEmailChanged` | schedule/gcal.js | core |
+| `gcalFindInput` | schedule/gcal-view.js | core |
 | `gcalHInput` | schedule/gcal.js | core |
 | `gsyncGet` | schedule/gsync.js | chat |
 | `gsyncMd` | schedule/gsync.js | chat |
 | `gsyncPick` | schedule/gsync.js | core |
+| `gvEnsure` | schedule/gcal-view.js | core |
 | `loadApps` | schedule/calendar.js | attendance, chat, core, work |
 | `myAppInfos` | schedule/calendar.js | attendance, chat, work |
 | `myDept` | schedule/calendar.js | budget, chat, work |
@@ -609,7 +615,7 @@
 
 ## 화면 상태(S) 키의 주인
 
-`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 93개 가운데 여러 영역이 바꾸는 키 13개.
+`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 94개 가운데 여러 영역이 바꾸는 키 13개.
 
 | 키 | 주인 | 함께 바꾸는 영역 | 함께 바꾸는 이유 | 읽는 영역 수 |
 |---|---|---|---|---|
@@ -651,6 +657,7 @@
 | `S.forms` | safety |  |  | 2 |
 | `S.gcalEdit` | schedule |  |  | 1 |
 | `S.gcalPick` | schedule |  |  | 2 |
+| `S.gcalv` | schedule |  |  | 1 |
 | `S.goods` | drafting |  |  | 1 |
 | `S.gsync` | schedule |  |  | 2 |
 | `S.helpOpen` | core | attendance, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 3 |
@@ -673,7 +680,7 @@
 | `S.notLoadedTries` | core |  |  | 1 |
 | `S.open` | core |  |  | 8 |
 | `S.outlook` | outlook |  |  | 1 |
-| `S.paletteOpen` | core | attendance, budget, chat, drafting, policy, safety, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 8 |
+| `S.paletteOpen` | core | attendance, budget, chat, drafting, policy, safety, schedule, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 9 |
 | `S.pane` | core | attendance, budget, chat, drafting, todo, work | 오른쪽 처리 창: 항목을 여는 영역이 주소·작성 중 표시를 바꾼다 | 9 |
 | `S.pay` | drafting |  |  | 1 |
 | `S.pendingReanalyze` | core |  |  | 1 |
