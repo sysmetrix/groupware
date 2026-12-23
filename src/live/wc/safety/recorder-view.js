@@ -132,7 +132,7 @@
   function openRecorder() {
     if (gated('recorder')) return;
     if (recorder) { toast('기록 중입니다. 먼저 [마치기]를 눌러 주세요.'); return; }
-    if (player) { toast('실행 중입니다. 먼저 [중지]를 눌러 주세요.'); return; }
+    if (player || (recRun && recRun.state !== 'done')) { toast('실행 중입니다. 먼저 [중지]를 눌러 주세요.'); return; }
     recQueue = null; // 목록으로 나오면 붙여 넣은 여러 건은 끝낸 것으로 본다
     const now = recScreenNow(), same = m => now && ['same', 'title'].includes(R.rcScreenState(m.screen, now));
     const ms = macroLoad().sort((a, b) => (same(b) ? 1 : 0) - (same(a) ? 1 : 0) || ((b.last && b.last.at) || b.createdAt || 0) - ((a.last && a.last.at) || a.createdAt || 0));

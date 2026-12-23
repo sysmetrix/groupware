@@ -132,6 +132,7 @@ test('고르기 칸의 계좌번호도 값·목록·최근 값에서 지운다. 
   assert.deepEqual(M.rcScrub(m), ['계좌번호']); assert.ok(!JSON.stringify(m).includes(no), JSON.stringify(m));
   const list = {name: 'x', steps: [{type: 'pick', selectors: [{by: 'comp', value: '입금처'}], value: '선택', options: [['선택', '선택'], [no, `하늘은행 ${no}`]]}]}; assert.ok(!M.rcExport(list).includes(no), '고르지 않은 항목의 계좌번호도 남기지 않는다');
   const gap = {name: 'x', steps: [{type: 'pick', selectors: [{by: 'comp', value: '입금처'}], value: '선택', options: [['선택', '선택'], ['1', '하늘은행 110 123 456789']]}]}; assert.ok(!/456789/.test(M.rcExport(gap)));
+  for (const n of ['123456-01-123456', '012345-02-123456', '1234-56-789012-3']) assert.ok(!M.rcExport({name: 'x', steps: [{type: 'pick', selectors: [{by: 'comp', value: '입금처'}], value: '선택', options: [['선택', '선택'], ['1', n]]}]}).includes(n), n);
   const term = {name: 'x', steps: [{type: 'pick', selectors: [{by: 'comp', value: '기간'}], value: '가', options: [['가', '2026-12-01 ~ 2026-12-31']]}]}; assert.match(M.rcExport(term), /2026-12-31/, '날짜는 번호로 보지 않는다');
   const c = cell('집행용도', []); assert.equal(M.rcTidy([{type: 'click', win: 1, cell: c}, {type: 'type', win: 2, cell: c, value: '가'}]).length, 2);
 });

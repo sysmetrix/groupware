@@ -222,7 +222,7 @@
           if (first && !k) { run.state = 'open'; recRunDraw(); await waitFor(() => run.stop || recSpot(s, true), 20000, 300); }
           const x1 = s.nextAction || s;
           while (x1.win && !run.stop) { // 어느 창을 두고 묻는지 먼저 정한다. 창이 없으면 이유를 알리고, 보여 줄 창 없이 실행을 묻지 않는다
-            try { await ready(x1.win, x1); break; } catch (e) { const a = await recWait('fail', {err: R.rcErrorText(e.message, s), canOpt: false}); if (a === 'skip') return 'skip'; if (a !== 'retry') return false; recBlocked = false; run.state = 'run'; recRunDraw(); }
+            try { await ready(x1.win, x1); break; } catch (e) { const a = await recWait('fail', {err: R.rcErrorText(e.message, s), canOpt: false}); if (a !== 'skip' && a !== 'retry') return false; recBlocked = false; run.state = 'run'; recRunDraw(); if (a === 'skip') return 'skip'; }
           }
           if (run.stop) return false;
           let v = '';

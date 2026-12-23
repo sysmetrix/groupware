@@ -130,7 +130,7 @@ export function rcVarName(steps, step, base = '') {
 // 줄표가 없으면 앞 여섯 자리가 날짜일 때만 본다(문서 id 같은 열세 자리 숫자와 가르기 위해).
 const RC_RRN = /(?<!\d)(?:\d{6}\s?-\s?|\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))[1-8]\d{6}(?!\d)/;
 // 글자 안에 계좌·카드번호처럼 긴 번호가 있는가(구분 기호를 빼고 10자리 이상).
-const rcLongNumber = t => (String(t ?? '').replace(/\d{4}[-./]\d{2}[-./]\d{2}/g, '~').match(/\d[\d\s-]{8,}\d/g) || []).some(x => x.replace(/\D/g, '').length >= 10);
+const rcLongNumber = t => (String(t ?? '').replace(/(?<!\d)(?:19|20)\d{2}[-./]\d{2}[-./]\d{2}(?!\d)/g, '~').match(/\d[\d\s-]{8,}\d/g) || []).some(x => x.replace(/\D/g, '').length >= 10);
 /** 저장·내보내기 전에 늘 거친다(m 을 고친다): 고정값과 최근에 넣은 값에서 민감한 것을 지우고, 실행할 때 입력받게 바꾼다. 지운 종류를 돌려준다. */
 export function rcScrub(m) {
   const hidden = [], vars = m.vars || (m.vars = {});
