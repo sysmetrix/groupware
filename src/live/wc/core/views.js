@@ -325,11 +325,13 @@
   }
   async function flowPrepare(link, text, mode) {
     const owner = currentKey;
-    if (getUserKey() !== owner || owner === 'default') return;
+    // 닫힌 상태의 안내 문구는 보이지 않으므로 먼저 연다.
+    const say = m => { if (!S.open) open(); toast(m); };
+    if (getUserKey() !== owner || owner === 'default') return say('로그인 정보를 읽는 중이었습니다. 다시 눌러 주세요.');
     const title = String(text || link?.ti || '').trim().split('\n')[0].slice(0, 100);
     // 원문 주소는 연결(meta.ln)에 담긴다. 메모에 넣으면 그룹웨어 D-day 카드가 긴 주소로 지저분해진다.
     const memo = [text && text !== title ? text.slice(0,600) : '', link?.from].filter(Boolean).join('\n');
-    if (!title || TD.dirty || TD.saving || S.pane.dirty || S.focus) return toast('진행 중인 작업을 먼저 마쳐 주세요.');
+    if (!title || TD.dirty || TD.saving || S.pane.dirty || S.focus) return say('진행 중인 작업을 먼저 마쳐 주세요.');
     const v = mode === 'search' ? 'search' : mode === 'calendar' ? 'calendar' : 'today';
     // 비서가 열려 있으면 할 일 창은 보고 있던 화면 위에 띄운다(뒤 화면을 바꾸지 않는다).
     const stay = S.open && (mode === 'todo' || mode === 'attach');
