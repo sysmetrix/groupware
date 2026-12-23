@@ -176,3 +176,12 @@ test('되돌릴 수 없는 단추의 [누르기]는 사람이 직접 누른 클�
   assert.match(view, /if \(v === 'yes' && !\(e && e\.isTrusted\)\) return;/);
   assert.doesNotMatch(view, /\b(?:prompt|confirm|alert)\(/, '기록기 화면은 브라우저 확인창을 쓰지 않는다');
 });
+
+test('막대의 단추는 내용이 같으면 다시 그리지 않는다(누르는 순간 바뀌면 [중지] 클릭이 사라진다)', () => {
+  const src = view.slice(view.indexOf('  const recHtmlOf'), view.indexOf('  // ---------- 기록 ----------'));
+  const recSet = vm.runInNewContext(src + ';recSet'); let writes = 0;
+  const el = {set innerHTML(v) { writes++; }};
+  recSet(el, '<button>중지</button>'); recSet(el, '<button>중지</button>'); assert.equal(writes, 1);
+  recSet(el, '<button>닫기</button>'); assert.equal(writes, 2);
+  assert.doesNotMatch(view, /htmlSet\(bar|el\.innerHTML = `<div class="rec-line"/);
+});

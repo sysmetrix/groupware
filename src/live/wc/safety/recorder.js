@@ -109,7 +109,7 @@
     let active = false, steps = [], cleanups = [], typeTimer = null, pendingType = null;
     const attached = new WeakSet();
     const sensitive = el => { if (!el || el.nodeType !== 1) return false; const t = (el.getAttribute('type') || '').toLowerCase(), a = (el.getAttribute('autocomplete') || '').toLowerCase(); return t === 'password' || a.includes('password'); };
-    const flush = () => { if (typeTimer) { clearTimeout(typeTimer); typeTimer = null; } if (pendingType) { steps.push(pendingType); onStep(pendingType); pendingType = null; } };
+    const flush = () => { if (typeTimer) { clearTimeout(typeTimer); typeTimer = null; } if (pendingType) { const s = pendingType; pendingType = null; steps.push(s); onStep(s); } };
     const push = s => { flush(); const step = {id: `s${steps.length + 1}`, ...s}; steps.push(step); onStep(step); };
     const bind = (doc, path) => {
       if (!doc || attached.has(doc)) return;
@@ -268,7 +268,7 @@
         let skipped = 0;
         for (let i = 0; i < macro.steps.length; i++) {
           const step = macro.steps[i];
-          if (aborted) { results.push({ok:false, detail:'재생 중단됨'}); onProgress(i, results[i]); return {ok:false, at:i, results}; }
+          if (aborted) { results.push({ok: false, stopped: true, detail: '재생 중단됨'}); onProgress(i, results[i]); return {ok:false, at:i, results}; }
           const go = beforeStep ? await beforeStep(step, i) : true;
           if (!go) { results.push({ok: false, stopped: true, detail: '사용자가 중단'}); onProgress(i, results[i]); return {ok: false, at: i, results}; }
           if (go === 'skip') { skipped++; results.push({ok: true, skipped: true, detail: '건너뜀'}); onProgress(i, results[i]); continue; }
