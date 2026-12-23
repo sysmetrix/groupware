@@ -7,7 +7,7 @@
   const todoSrcNow = () => { if (S.todoSrc === undefined && typeof TD === 'object' && TD) S.todoSrc = TD.src === 'gw' ? 'gw' : 'all'; return S.view === 'mytodo' ? 'mine' : S.todoSrc === 'gw' ? 'gw' : 'all'; };
   function todoSrcSeg() {
     const cur = todoSrcNow();
-    return `<div class="seg" role="group" aria-label="할 일 출처">${[['all', '전체'], ['gw', '그룹웨어'], ['mine', '개인']].map(([k, n]) => `<button class="${cur === k ? 'on' : ''}" aria-pressed="${cur === k}" data-act="todoSrc" data-v="${k}">${n}</button>`).join('')}</div>`;
+    return `${segBar('할 일 출처', 'todoSrc', [['all', '전체'], ['gw', '그룹웨어'], ['mine', '개인']], cur)}`;
   }
   // 전체 보기에 넣을 개인 ToDo: 오늘까지(기한 지남 포함)와 그 뒤. 목록 검색어를 같이 적용한다.
   function todayPersonal() {
@@ -47,11 +47,11 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
     <button role="tab" aria-selected="${tab === 'mine'}" class="${tab === 'mine' ? 'on' : ''}" data-act="setTodayTab" data-v="mine">처리·확인<span class="c">${mine.length}</span></button>
     <button role="tab" aria-selected="${tab === 'ref'}" class="${tab === 'ref' ? 'on' : ''}" data-act="setTodayTab" data-v="ref" title="부서 접수·배부 등 부서 문서담당자가 처리하는 공문">부서 참고<span class="c">${refN}</span></button>
   </div>` : ''}
-  ${src === 'gw' && areas.length > 1 ? `<div class="seg" role="tablist" aria-label="그룹웨어 업무 영역">${areas.map(([a, n]) => `<button role="tab" aria-selected="${f.area === a}" class="${f.area === a ? 'on' : ''}" data-act="area" data-v="${a}">${n}<span class="c">${acnt(a)}</span></button>`).join('')}</div>` : ''}
+  ${src === 'gw' && areas.length > 1 ? segBar('그룹웨어 업무 영역', 'area', areas.map(([a, n]) => [a, n, acnt(a)]), f.area, {tabs: true}) : ''}
   <label class="srch-in"><input type="search" class="inp grow" id="qfilter" placeholder="목록에서 검색" value="${esc(f.q)}" aria-label="목록에서 검색"></label>
-  ${tab === 'mine' && (f.level === 'all' || f.level === 'urgent') && !f.showHidden ? `<button class="chip ${f.level === 'urgent' ? 'on' : ''}" aria-pressed="${f.level === 'urgent'}" data-act="stateFilter" data-v="urgent">${src === 'all' ? '급한 일·오늘까지' : '급한 일만'}</button>` : ''}
-  ${f.level !== 'all' && (f.level !== 'urgent' || f.showHidden) ? `<button class="chip on" data-act="stateFilter" data-v="all" title="이 조건 풀기">${esc(STATE_GROUP[f.level] || '')}만 ${ic('x')}</button>` : ''}
-  ${doneN || f.showHidden === 'done' ? `<button class="chip ${f.showHidden === 'done' ? 'on' : ''}" aria-pressed="${f.showHidden === 'done'}" data-act="showHidden" data-v="done" title="완료로 표시한 항목">${ic('check')}완료 ${doneN}</button>` : ''}${hiddenN || f.showHidden === true ? `<button class="chip ${f.showHidden === true ? 'on' : ''}" aria-pressed="${f.showHidden === true}" data-act="showHidden" data-v="hide" title="이 화면에서 숨기거나 내일로 미룬 항목">${ic('eye')}숨긴 항목 ${hiddenN}</button>` : ''}
+  ${tab === 'mine' && (f.level === 'all' || f.level === 'urgent') && !f.showHidden ? `<button class="btn sm ${f.level === 'urgent' ? 'on' : ''}" aria-pressed="${f.level === 'urgent'}" data-act="stateFilter" data-v="urgent">${src === 'all' ? '급한 일·오늘까지' : '급한 일만'}</button>` : ''}
+  ${f.level !== 'all' && (f.level !== 'urgent' || f.showHidden) ? `<button class="btn sm on" data-act="stateFilter" data-v="all" title="이 조건 풀기">${esc(STATE_GROUP[f.level] || '')}만 ${ic('x')}</button>` : ''}
+  ${doneN || f.showHidden === 'done' ? `<button class="btn sm ${f.showHidden === 'done' ? 'on' : ''}" aria-pressed="${f.showHidden === 'done'}" data-act="showHidden" data-v="done" title="완료로 표시한 항목">${ic('check')}완료 ${doneN}</button>` : ''}${hiddenN || f.showHidden === true ? `<button class="btn sm ${f.showHidden === true ? 'on' : ''}" aria-pressed="${f.showHidden === true}" data-act="showHidden" data-v="hide" title="이 화면에서 숨기거나 내일로 미룬 항목">${ic('eye')}숨긴 항목 ${hiddenN}</button>` : ''}
   <span id="focusSlot" class="today-focus">${focusBtnHtml()}</span>
 </div>
 
@@ -132,6 +132,8 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
     return pNote + body + later;
   }
 
+  // 그룹웨어 문서에서 처리해야 끝나는 업무의 동사. 이 줄은 처리 단추가 먼저이고, [완료]는 테두리만 둔다(누르면 목록에서만 빠져 처리한 것으로 착각하기 쉽다).
+  const DOC_VERB = {pending: '결재하기', rejected: '고쳐 올리기', myReceipt: '접수하기', deptWaiting: '접수하기', distWaiting: '배부하기', sendWaiting: '발송하기'};
   // 한 건 = 한 줄: 상태 · 제목 · 할 일 한마디 · 기한 · 일시. 담당·문서번호·미리보기·처리 버튼은 상세 창에서 본다.
   function actionRow(x, ref = false) {
     const st = stateOf(x);
@@ -145,14 +147,15 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
     const doneMk = typeof doneHas === 'function' && doneHas(x.key);
     const note = isSnoozed(x.key) ? '내일 다시' : isCompleted(x.key) ? (stale ? '완료했지만 남음' : '완료') : isHidden(x.key) ? (stale ? '숨겼지만 남음' : '숨김') : S.plan[x.key] ? (BUCKET_NAME[S.plan[x.key]] || '') : '';
     const done = !ref && !doneMk && !isCompleted(x.key) && (typeof doneOffered === 'function' ? doneOffered(x) : st === 'confirm');
+    const verb = !ref && x.type === 'doc' && !doneMk && !isCompleted(x.key) && !isHidden(x.key) ? DOC_VERB[x.base] || '' : '';
     const tip = [x.title, head, ...facts].filter(Boolean).join(' · ');
     return `<div class="row lean ${ref ? 'ref' : ''} ${S.sel && S.sel.key === x.key ? 'sel' : ''} ${isHidden(x.key) || isSnoozed(x.key) ? 'hid' : ''} ${S.multi.has(x.key) ? 'multi' : ''}" role="listitem" tabindex="0" data-act="selAction" data-k="${k}" title="${esc(tip)}">
       ${ref ? `<span class="type-icon">${ic(typeIcon)}</span>` : `<label class="task-pick"><input class="ck" type="checkbox" data-act="multi" data-k="${k}" ${S.multi.has(x.key) ? 'checked' : ''} aria-label="선택: ${esc(x.title)} (여러 건 처리용)"></label>`}
       <span class="bdg ${ref ? 'info' : st}">${ref ? '참고' : STATE_NAME[st]}</span>
-      <div class="mn"><span class="t">${S.newKeys.has(x.key) ? '<span class="bdg new">새</span> ' : ''}${esc(x.title)}</span><span class="what ${ref ? '' : st}">${esc(head)}</span></div>
+      <div class="mn"><span class="t">${S.newKeys.has(x.key) ? '<span class="bdg new">새</span> ' : ''}${esc(x.title)}</span>${verb && x.base !== 'rejected' ? '' : `<span class="what ${ref ? '' : st}">${esc(head)}</span>`}</div>
       ${dl}${note ? `<span class="bdg tag">${esc(note)}</span>` : ''}
       <span class="w">${esc(shortWhen(x.when))}</span>
-      <span class="qa">${!ref && (isHidden(x.key) || isSnoozed(x.key)) ? `<button type="button" class="btn sm" data-act="unhide" data-k="${k}" title="${isCompleted(x.key) ? '완료 취소(다른 PC에서도 다시 보입니다)' : '다시 목록에 보이기'}" aria-label="${isCompleted(x.key) ? '완료 취소' : '다시 보이기'}: ${esc(x.title)}">${isCompleted(x.key) ? '완료 취소' : '다시 보이기'}</button>` : ''}<button class="btn sm ghost icon" data-act="rowMenu" data-k="${k}" title="미루기·숨기기·할 일에 추가" aria-label="${esc(x.title)} 더 보기">${ic('more')}</button>${done ? `<button type="button" class="btn sm done-btn" data-act="markDone" data-k="${k}" title="처리했으면 완료로 표시합니다(그룹웨어 기록은 바뀌지 않습니다)" aria-label="완료 처리: ${esc(x.title)}">${ic('check')}완료</button>` : ''}</span>
+      <span class="qa">${!ref && (isHidden(x.key) || isSnoozed(x.key)) ? `<button type="button" class="btn sm" data-act="unhide" data-k="${k}" title="${isCompleted(x.key) ? '완료 취소(다른 PC에서도 다시 보입니다)' : '다시 목록에 보이기'}" aria-label="${isCompleted(x.key) ? '완료 취소' : '다시 보이기'}: ${esc(x.title)}">${isCompleted(x.key) ? '완료 취소' : '다시 보이기'}</button>` : ''}<button class="btn sm ghost icon" data-act="rowMenu" data-k="${k}" title="미루기·숨기기·할 일에 추가" aria-label="${esc(x.title)} 더 보기">${ic('more')}</button>${verb ? `<button type="button" class="btn sm primary go-btn" data-act="actGo" data-k="${k}" title="그룹웨어 문서를 엽니다. 처리는 문서에서 직접 합니다" aria-label="${verb}: ${esc(x.title)}">${verb}</button>` : ''}${done ? `<button type="button" class="btn sm done-btn${verb ? ' line' : ''}" data-act="markDone" data-k="${k}" title="처리했으면 완료로 표시합니다(그룹웨어 기록은 바뀌지 않습니다)" aria-label="완료 처리: ${esc(x.title)}">${ic('check')}완료</button>` : ''}</span>
     </div>`;
   }
 

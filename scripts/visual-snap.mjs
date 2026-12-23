@@ -2,8 +2,9 @@
 // Usage:
 //   node scripts/visual-snap.mjs --out <dir>              찍어서 <dir>/*.png 와 <dir>/manifest.json 을 남긴다
 //   node scripts/visual-snap.mjs --compare <dirA> <dirB>   두 폴더를 바이트 단위로 비교해 다른 화면 목록을 낸다(다르면 종료 코드 1)
+//   찍지 못한 화면이 하나라도 있으면 종료 코드 1로 끝난다.
 //   node scripts/visual-snap.mjs --twice --out <dir>       같은 코드로 두 번 찍어(<dir>/a, <dir>/b) 차이가 0인지 확인한다
-//   옵션: --only <이름 일부> · --themes light,dark · --widths 1366,760 · --jobs 4 · --headed
+//   옵션: --only <이름 일부[,이름 일부]> · --themes light,dark · --widths 1366,760 · --jobs 4 · --headed
 // 화면마다 새 브라우저 저장소에서 시작하고, 시각(2026-11-25 수 10:00 KST에서 출발)·난수·애니메이션·커서 깜빡임을 고정한다.
 // 화면을 여는 데에만 누르며, 확인 카드·실행 버튼(상신·결재·삭제·발송·예약·신청 등)은 누르지 않는다.
 // 번들 밖 개발 도구다. 실제 그룹웨어 화면의 모양은 증명하지 않는다.
@@ -31,7 +32,6 @@ export const DENY_TEXT = /^(상신|결재|임시저장|삭제|발송|보내기 �
 const C = sel => ({click: sel});
 const view = (name, v, extra = {}) => ({name, view: v, scroll: true, ...extra});
 const over = (name, v, steps, extra = {}) => ({name, view: v, steps, scroll: false, ...extra});
-const MENU_VIEW = '[data-act="menuView"]';
 const ADV = Array.from({length: 5}, () => C('#main h1')); // 상세 설정 열기
 
 /**
@@ -55,16 +55,16 @@ export const SCREENS = [
   view('budget-tab', 'budget', {each: '#main [data-act="budgetTab"]'}),
   view('settings-today', 'settings', {each: '#main [data-act="setTodayTab"]'}),
   view('search-example', 'search', {steps: [C('#main [data-act="searchExample"]'), {wait: 600}]}),
-  view('nav-mini', 'home', {steps: [C('#navTg')]}),
+  view('nav-mini', 'home', {steps: [C('#navTg')], minWidth: 901}),
   // 머리 줄의 창과 메뉴
   over('menu-new', 'home', [C('[data-act="menuNew"]')]),
   over('menu-bell', 'home', [C('#bell'), {wait: 500}]),
-  over('menu-view', 'home', [C(MENU_VIEW)]),
+  over('menu-acct', 'home', [C('#acct')]),
   over('header-search', 'home', [C('#gsearch')]),
-  over('help', 'home', [C(MENU_VIEW), C('#overlay [data-act="help"]')]),
-  over('history', 'home', [C(MENU_VIEW), C('#overlay [data-act="openHistory"]')]),
-  over('changelog', 'home', [C(MENU_VIEW), C('#overlay [data-act="openChangelog"]')]),
-  over('ai-cmd', 'home', [C('[data-act="openCmd"]')]),
+  over('help', 'home', [C('#acct'), C('#overlay [data-act="help"]')]),
+  over('history', 'home', [C('#acct'), C('#overlay [data-act="openHistory"]')]),
+  over('changelog', 'home', [C('#nav [data-act="openChangelog"]')]),
+  over('ai-cmd', 'home', [C('[data-act="menuNew"]'), C('#overlay [data-act="openCmd"]')]),
   over('notice', 'home', [{until: '[data-act="govAck"]'}], {notice: true}),
   over('toast', 'home', [{until: '.toast', ms: 8000}, {wait: 300}], {toast: true}),
   // 설정 안의 창
@@ -74,8 +74,8 @@ export const SCREENS = [
   over('settings-usage', 'settings', [...ADV, C('[data-act="setJump"][data-v="set-manage"]'), C('#main [data-act="openUsage"]')]),
   // 처리 창·준비 창·줄 메뉴·날짜 고르기
   over('home-next-pane', 'home', [C('.hm-next [data-act="homeNext"]'), {wait: 600}]),
-  over('leave-prep', 'home', [C('.hm3-core [data-act="quickAtt"][data-t="leave"]'), {until: '[role="dialog"]'}]),
-  over('leave-prep-date', 'home', [C('.hm3-core [data-act="quickAtt"][data-t="leave"]'), {until: '[role="dialog"]'}, C('[role="dialog"] [data-act="dpOpen"]')]),
+  over('leave-prep', 'attendance', [C('.att-req [data-act="quickAtt"][data-t="leave"]'), {until: '[role="dialog"]'}]),
+  over('leave-prep-date', 'attendance', [C('.att-req [data-act="quickAtt"][data-t="leave"]'), {until: '[role="dialog"]'}, C('[role="dialog"] [data-act="dpOpen"]')]),
   over('approval-pane', 'approval', [C('#main [data-act="selDoc"]'), {wait: 600}]),
   over('mail-pane', 'mail', [C('#main [data-act="mailOpenItem"], #main [data-act="selMail"]'), {wait: 600}]),
   over('today-rowmenu', 'today', [C('#main [data-act="rowMenu"]')]),
@@ -147,6 +147,7 @@ const pageOpen = (screen, theme, deny, phase = 'open') => `(async () => {
     let e = await click('nav a[data-act="view"][data-v="settings"]'); if (!e) e = await click('#main .att-choice:has([data-k="theme"][value="dark"])');
     if (e) return {ok: false, detail: '어두운 화면으로 바꾸지 못함: ' + e};
     await wait(300);
+    if (sc.toast) for (const k of Object.keys(localStorage)) if (/tdAlertSeen/.test(k)) localStorage.removeItem(k); // 하루 한 번 알림을 다시 띄운다
     return $('#wc').classList.contains('dark') ? {ok: true} : {ok: false, detail: '어두운 화면이 적용되지 않음'};
   }
   if ($('#wc').classList.contains('dark') !== (${JSON.stringify(theme)} === 'dark')) return {ok: false, detail: '테마가 맞지 않음'};
@@ -253,8 +254,9 @@ async function shootOne(conn, baseUrl, screen, theme, width, deny) {
       const t = await run('theme');
       const tv = t.result && t.result.value;
       if (t.exceptionDetails || !tv || !tv.ok) return {error: (tv && tv.detail) || '어두운 화면으로 바꾸지 못함'};
+      // 설정 화면을 다녀오면 주소가 설정으로 바뀐다. 새로 고침 대신 처음 주소로 다시 가야 찍을 화면에서 시작한다.
       const again = loadedOnce();
-      await S('Page.reload', {ignoreCache: false});
+      await S('Page.navigate', {url: baseUrl + q});
       await timeout(again, 15000, '다시 읽기');
     }
     const r = await run('open');
@@ -306,19 +308,21 @@ export async function snap({outDir, themes = THEMES, widths = WIDTHS, only = '',
     const l = await launch(exe, path.join(tmp, 'profile'), headed);
     child = l.child; conn = cdp(l.ws); await conn.ready;
     // each 화면 펼치기: 넓은 밝은 화면에서 버튼 값을 찾는다.
-    const picked = SCREENS.filter(s => !only || s.name.includes(only) || (s.each && only.startsWith(s.name)));
+    const wants = String(only).split(',').map(x => x.trim()).filter(Boolean);
+    const hit = name => !wants.length || wants.some(w => name.includes(w));
+    const picked = SCREENS.filter(s => hit(s.name) || (s.each && wants.some(w => w.startsWith(s.name))));
     const found = {};
     await pool(picked.filter(s => s.each), jobs, async s => { const r = await shootOne(conn, baseUrl, s, 'light', 1366, deny).catch(e => ({error: e.message})); found[s.name] = r.found || []; if (r.error) log(`  펼치지 못함 ${s.name}: ${r.error}`); });
-    const screens = expandScreens(picked, found).filter(s => !only || s.name.includes(only));
+    const screens = expandScreens(picked, found).filter(s => hit(s.name));
     await fs.rm(outDir, {recursive: true, force: true});
     await fs.mkdir(outDir, {recursive: true});
     const tasks = [];
-    for (const theme of themes) for (const width of widths) for (const s of screens) tasks.push({theme, width, s});
+    for (const theme of themes) for (const width of widths) for (const s of screens) if (width >= (s.minWidth || 0)) tasks.push({theme, width, s});
     const manifest = {version: demo.version, browser: path.basename(exe), at: new Date().toISOString(), themes, widths, screens: screens.map(s => s.name), files: {}, skipped: [], unstable: []};
     let done = 0;
     await pool(tasks, jobs, async ({theme, width, s}) => {
       let r;
-      for (let attempt = 0; attempt < 2; attempt++) { r = await shootOne(conn, baseUrl, s, theme, width, deny).catch(e => ({error: e.message})); if (!r.error || !/초과|연결/.test(r.error)) break; }
+      for (let attempt = 0; attempt < 2; attempt++) { r = await shootOne(conn, baseUrl, s, theme, width, deny).catch(e => ({error: e.message})); if (!r.error || !/초과|연결|capture/.test(r.error)) break; }
       done++;
       if (r.error) { manifest.skipped.push({screen: s.name, theme, width, reason: r.error}); log(`  [${done}/${tasks.length}] 건너뜀 ${theme}-${width}-${s.name}: ${r.error}`); return; }
       for (const sh of r.shots) {
@@ -392,6 +396,9 @@ function printCompare(r, a, b) {
   return r.changed.length + r.onlyA.length + r.onlyB.length === 0;
 }
 
+/** 찍지 못한 화면이 하나라도 있으면 실패(1)로 끝낸다. 빠진 화면을 '차이 없음'으로 잘못 읽지 않게 한다. */
+export const exitCodeOf = (...manifests) => (manifests.some(m => (m.skipped || []).length || !Object.keys(m.files || {}).length) ? 1 : 0);
+
 function printManifest(m, dir) {
   console.log(`찍은 그림 ${Object.keys(m.files).length}장 · 화면 ${m.screens.length}개 × ${m.themes.join('/')} × ${m.widths.join('/')}px · ${m.seconds}초 → ${path.relative(ROOT, dir) || dir}`);
   if (m.skipped.length) { console.log(`찍지 못한 화면 ${m.skipped.length}건:`); for (const s of m.skipped) console.log(`  ${s.theme}-${s.width}-${s.screen}: ${s.reason}`); }
@@ -411,12 +418,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const opts = {themes: list(arg('--themes'), THEMES), widths: list(arg('--widths'), WIDTHS).map(Number), only: arg('--only') || '', jobs: Number(arg('--jobs') || 4), headed: argv.includes('--headed'), log: s => console.log(s)};
     if (argv.includes('--twice')) {
       const [da, db] = [path.join(out, 'a'), path.join(out, 'b')];
-      printManifest(await snap({...opts, outDir: da}), da);
-      printManifest(await snap({...opts, outDir: db}), db);
-      process.exit(printCompare(await compareDirs(da, db), da, db) ? 0 : 1);
+      const ma = await snap({...opts, outDir: da}); printManifest(ma, da);
+      const mb = await snap({...opts, outDir: db}); printManifest(mb, db);
+      process.exit(printCompare(await compareDirs(da, db), da, db) ? exitCodeOf(ma, mb) : 1);
     }
-    printManifest(await snap({...opts, outDir: out}), out);
-    process.exit(0);
+    const m = await snap({...opts, outDir: out}); printManifest(m, out);
+    process.exit(exitCodeOf(m));
   } catch (e) {
     console.error((e && e.message) || e);
     process.exit(e && e.code === 'NO_BROWSER' ? 2 : 1);

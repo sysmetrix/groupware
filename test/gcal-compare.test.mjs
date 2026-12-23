@@ -68,7 +68,7 @@ test('late booking response cannot write into a different account state',async()
 });test('calendar/resource controls expose selected, expanded and live status semantics',()=>{
   const sync=readFileSync(new URL('../src/live/wc/schedule/gsync.js',import.meta.url),'utf8');
   const gcal=readFileSync(new URL('../src/live/wc/schedule/gcal.js',import.meta.url),'utf8');
-  for(const text of [source,sync,gcal]) assert.match(text,/aria-pressed/);
+  for(const text of [source,sync,gcal]) assert.match(text,/aria-pressed|segBar\(/); // segBar가 aria-pressed를 붙인다(test/ui-parts.test.mjs)
   assert.match(sync,/aria-controls/); assert.match(source,/aria-live="polite"/);assert.match(gcal,/aria-describedby="gcalHelp"/);
   new vm.Script('(function(){'+sync+'})');new vm.Script('(function(){'+gcal+'})');
 });

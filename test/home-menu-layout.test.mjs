@@ -47,7 +47,7 @@ test('홈: 먼저 할 일 → 오늘 현황(핵심 4 줄) | 오른쪽 일정·�
   assert.ok(vHome.indexOf('hm3-rail') < vHome.indexOf('chatView()'));
   assert.doesNotMatch(vHome, /class="desk-start"|data-act="quickDraft"/, '바로 시작 버튼 묶음은 핵심 4 줄의 주 동작으로 옮겼다');
   assert.doesNotMatch(hv, /R\.homeTiles\(/, '숫자 타일은 쓰지 않는다');
-  for (const [v, act] of [['todo', 'data-act="homeOpenToday"'], ['schedule', 'data-v="reserve"'], ['leave', 'data-act="homeTile" data-v="leave"']]) {
+  for (const [v, act] of [['todo', 'data-act="homeOpenToday"'], ['schedule', 'data-v="reserve"'], ['leave', 'data-act="quickAtt" data-t="leave"']]) {
     assert.match(hv, new RegExp(`row\\('${v}'`), v + ' 줄');
     assert.ok(hv.includes(act), v + ' 주 동작');
   }

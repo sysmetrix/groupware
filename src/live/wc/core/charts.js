@@ -7,8 +7,8 @@ const bRateChart = (executed, budget) => typeof R === 'object' && R && typeof R.
     const pendN = S.a.approval?.lists?.pending?.total ?? S.a.approval?.lists?.pending?.docs?.length;
     const anomN = (S.a.anomalies || []).length;
     const el = S.a.budget?.elapsedPct;
-    const strip = `<div class="ov-kpis" role="region" aria-label="업무 현황 요약"><div class="ov-kpi"><span>결재 대기</span><b>${Number.isFinite(pendN) ? pendN + '건' : '—'}</b></div><div class="ov-kpi"><span>2주 안 기한</span><b>${dlN}건</b></div><div class="ov-kpi"><span>근태 확인 필요</span><b>${anomN}건</b></div><div class="ov-kpi"><span>연간 경과율</span><b>${Number.isFinite(el) ? el + '%' : '—'}</b></div></div>`;
-    return `${pgh('보고', '결재·기한·상신 추이·근태·예산 현황을 한눈에 점검합니다')}${strip}<div class="cards ov-cards">${chartDeadlines()}${chartFlow()}${chartWeekly()}${chartAttendance()}${chartBudget()}${chartTrend()}</div>`;
+    const strip = `<p class="ov-line" role="region" aria-label="업무 현황 요약">결재 대기 <b>${Number.isFinite(pendN) ? pendN + '건' : '확인 불가'}</b> · 2주 안 기한 <b>${dlN}건</b> · 근태 확인 필요 <b>${anomN}건</b> · 올해 <b>${Number.isFinite(el) ? el + '%' : '확인 불가'}</b>${Number.isFinite(el) ? ' 지남' : ''}</p>`;
+    return `${pgh('보고')}${strip}<div class="cards ov-cards">${chartDeadlines()}${chartFlow()}${chartWeekly()}${chartAttendance()}${chartBudget()}${chartTrend()}</div>`;
   }
 
   // All interactive SVG marks have an equivalent native button in a screen-reader table (no toggle clutter).
@@ -114,21 +114,21 @@ const bRateChart = (executed, budget) => typeof R === 'object' && R && typeof R.
     const month = allDays.at(-1)?.date.slice(0,6);
     const days = allDays.filter(r => r.date.startsWith(month));
     if (!days.length) return '';
-    const bad = new Set(S.a.anomalies.map(x => x.date));
     const first = days[0].date;
     const off = new Date(Number(first.slice(0, 4)), Number(first.slice(4, 6)) - 1, 1).getDay();
     const pos = r => off + Number(r.date.slice(6)) - 1;
-    const worked = r => !!r.come || (/정상/.test(r.result) && !/휴일/.test(r.result));
+    // 판정은 근태 달력과 같은 함수로 한다(지문이 없는 평일을 여기서만 '결근'으로 보이던 것). 그룹웨어 원래 값은 설명에 남긴다.
+    const judge = attDayJudge(month, new Map(S.a.anomalies.map(x => [x.date, x])));
+    const NAME = {leave: '휴가', missing: '확인 필요', work: '정상', off: '휴일', applied: '신청', none: '미확인'}, BG = {leave: 'var(--accent-soft)', missing: 'var(--hi-soft)', work: 'var(--ok-soft)', off: 'var(--soft)', applied: 'var(--accent-soft)', part: 'var(--md-soft)', none: 'var(--card)'};
+    const textOf = (r, day) => { const result = String(r.result || '').trim(), label = day.kind === 'part' ? result || '미확인' : NAME[day.kind]; return {label, raw: result && label !== result ? `그룹웨어 기록 ${result}` : ''}; };
     const cells = days.map(r => {
-      const i = pos(r), holiday = r.holiday || /휴일/.test(r.result);
-      const result = r.result || (holiday ? '휴일' : '미확인');
-      const label = bad.has(r.date) ? '확인 필요' : result;
-      const bg = bad.has(r.date) ? 'var(--hi-soft)' : worked(r) && /정상/.test(r.result) ? 'var(--ok-soft)' : holiday && !worked(r) ? 'var(--soft)' : 'var(--md-soft)';
-      const detail = [ymd8(r.date), label, label !== result && result, r.item, r.status].filter(Boolean).join(' · ');
+      const i = pos(r), day = judge(r.date, r), {label, raw} = textOf(r, day);
+      const bg = BG[day.kind];
+      const detail = [ymd8(r.date), label, raw, r.item, r.status].filter(Boolean).join(' · ');
       return `<button type="button" class="btn sm" data-act="goAttendanceDay" data-v="${esc(r.date)}" aria-label="${esc(detail)}" title="${esc(detail)}" style="grid-area:${Math.floor(i / 7) + 1}/${i % 7 + 1};${typeof today === 'function' && today().replace(/-/g, '') === r.date ? 'outline:2px solid var(--accent);outline-offset:-2px;' : ''}display:block;height:auto;padding:3px 1px;white-space:normal;overflow-wrap:anywhere;background:${bg}"><b>${Number(r.date.slice(6))}</b><br>${esc(label)}</button>`;
     }).join('');
     const wd = '<div aria-hidden="true" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:3px;font-size:12px;text-align:center;color:var(--muted)">' + ['일', '월', '화', '수', '목', '금', '토'].map((x, i) => '<span>' + x + '</span>').join('') + '</div>';
-    return `${chartHead(`${month.slice(0,4)}년 ${month.slice(4)}월 근태`,`날짜를 누르면 상세`)}${wd}<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:8px">${cells}</div>${chartTable('조회된 근태', ['날짜', '결과'], allDays.map(r => [chartButton('goAttendanceDay', `data-v="${esc(r.date)}"`, ymd8(r.date)), esc(r.result || '확인 불가')]))}</div>`;
+    return `${chartHead(`${month.slice(0,4)}년 ${month.slice(4)}월 근태`,`날짜를 누르면 상세`)}${wd}<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:8px">${cells}</div>${chartTable('조회된 근태', ['날짜', '결과'], allDays.map(r => { const t = textOf(r, judge(r.date, r)); return [chartButton('goAttendanceDay', `data-v="${esc(r.date)}"`, ymd8(r.date)), esc([t.label, t.raw].filter(Boolean).join(' · '))]; }))}</div>`;
   }
   function chartTrend() {
     const h = S.history.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date)).slice().sort((a,b) => a.date.localeCompare(b.date)).slice(-14);

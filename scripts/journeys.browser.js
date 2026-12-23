@@ -317,7 +317,7 @@
   // ---------- 핵심 4 다음 단계: 홈 '오늘 현황' 세 줄(할 일·일정·근태)은 요약 한 줄과 주 동작 하나를 갖고, 줄을 누르면 그 메뉴로 간다. 예산 집행·연차는 카드(v1.47) ----------
   journey = '핵심 4 다음 단계';
   check('홈으로 돌아옴', await nav('home'), '메뉴가 선택되지 않았습니다');
-  const CORE = [['할 일', '할 일 열기', 'today'], ['일정·예약', '예약하기', 'calendar'], ['근태', '근태 열기', 'attendance'], ['예산 집행', '지출결의 준비', 'budget']];
+  const CORE = [['할 일', '할 일 열기', 'today'], ['일정·예약', '예약하기', 'calendar'], ['근태', '휴가 신청', 'attendance'], ['예산 집행', '지출결의 준비', 'budget']];
   const coreRows = () => $$('.hm3-core .hm3-row');
   const coreKeys = () => coreRows().map(r => text(r.querySelector('.hm3-k'))).join('|');
   await until(() => coreRows().length === 4 && coreRows().every(r => text(r.querySelector('.hm3-v')).length > 3), 8000);
@@ -527,7 +527,9 @@
   const gwDone = gwRows().map(r => r.querySelector('[data-act="markDone"]')), myDone = $$('#qlist .td-row .done-btn');
   check('그룹웨어 줄마다 글자 있는 완료 단추', gwDone.length && gwDone.every(b => b && text(b) === '완료' && b.offsetWidth >= 60), gwDone.map(b => text(b)).join('|'));
   const look = b => { const c = getComputedStyle(b); return [c.backgroundColor, c.color, c.height, c.borderRadius, c.fontSize].join(' '); };
-  check('그룹웨어와 개인 완료 단추가 같은 모양', new Set([...gwDone, ...myDone].map(look)).size === 1, [...new Set([...gwDone, ...myDone].map(look))].join(' / '));
+  const goBtn = b => b.closest('.row').querySelector('[data-act="actGo"]'), ownDone = gwDone.filter(b => !goBtn(b)), docDone = gwDone.filter(goBtn);
+  check('메일·개인 완료 단추가 같은 모양', new Set([...ownDone, ...myDone].map(look)).size === 1, [...new Set([...ownDone, ...myDone].map(look))].join(' / '));
+  check('결재 문서 줄은 [결재하기]가 주 단추이고 완료는 테두리', docDone.length && docDone.every(b => b.classList.contains('line') && getComputedStyle(b).backgroundColor !== getComputedStyle(goBtn(b)).backgroundColor) && $$('#qlist [data-act="actGo"]').some(b => text(b) === '결재하기'), docDone.map(b => text(goBtn(b))).join('|'));
   const rights = [...gwDone, ...myDone].map(b => b.getBoundingClientRect().right);
   check('완료 단추가 줄 맨 끝 같은 자리', Math.max(...rights) - Math.min(...rights) <= 2, [...new Set(rights)].join(', '));
   const docLink = $$('#qlist .td-ql-b').find(b => b.dataset.dt === '9001');

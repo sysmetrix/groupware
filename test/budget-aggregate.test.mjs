@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {segBar} from './lib/ui.mjs';
 const src = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url), 'utf8');
 const ledgerCode = src.slice(src.indexOf('  async function loadLedgerAll()'), src.indexOf('  async function loadMonthly()'));
 const viewCode = src.slice(src.indexOf('  const bKey ='), src.indexOf('  // 모든 사업에서 찾은 과목'));
 const row = (code, level, executed, extra = {}) => ({code, name: code, level, executed, budget: 100, balance: 100-executed, rate: executed, path: code+'|', ...extra});
 function context(table, filter = '', ledger = async ({bgtCd}) => ({rows: [{date:'20260101', amount: 0, name:bgtCd}], checkSum:0})) {
   const S = {view:'budget', a:{budget:{elapsedPct:50,url:''}}, settings:{budget:[]}, budget:{table, full:table, filter, project:'P', catalog:[{project:'P',name:'사업전체'}], seq:0, q:'', month:'03'}};
-  const ctx = {S, GW:{budgetLedger:ledger}, renderMain(){}, won:String, pct:String, esc:String, ic:()=>'', pgh:(...a)=>a.join(' '), shortLabels:x=>x, ymd8:String};
+  const ctx = {S, GW:{budgetLedger:ledger}, renderMain(){}, won:String, pct:String, segBar, esc: String, ic:()=>'', pgh:(...a)=>a.join(' '), shortLabels:x=>x, ymd8:String};
   vm.createContext(ctx); vm.runInContext(viewCode+'\n'+ledgerCode+'\nthis.view=vBudget; this.load=loadLedgerAll;',ctx); return ctx;
 }
 test('사업 전체 요약은 첫 관이 아니라 원본 전체 합계를 사용', () => {

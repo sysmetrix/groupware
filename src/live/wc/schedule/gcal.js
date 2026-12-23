@@ -178,7 +178,7 @@
     if (gvNative()) return gvView(c);
     const list = gcalList(c), why = gvHasBridge() ? '' : '확장 프로그램이 예전 판이라 구글 원본 화면으로 보이고 있습니다. 확장을 최신판으로 바꾸면 캘린더 거르기·찾기·일정 상세를 쓸 수 있습니다.';
     const legend = list.filter(x => x.name || x.color).map(x => `<span style="display:inline-flex;align-items:center;gap:5px;margin:0 12px 4px 0"><i style="width:11px;height:11px;border-radius:4px;background:${gcalColorOk(x.color) ? x.color : '#9aa0a6'};display:inline-block"></i>${esc(x.name || x.id.replace(/@.*/, '').slice(0, 14))}</span>`).join('');
-    const tools = `<div class="seg" role="group" aria-label="구글 일정 보기 방식">${GCAL_MODES.map(([k, n]) => `<button class="${gcalModeOf(c) === k ? 'on' : ''}" aria-pressed="${gcalModeOf(c) === k}" data-act="gcalMode" data-v="${k}">${n}</button>`).join('')}</div>
+    const tools = `${segBar('구글 일정 보기 방식', 'gcalMode', GCAL_MODES, gcalModeOf(c))}
       <button class="btn sm primary" data-act="gcalNew">${ic('plus')}새 일정</button>
       <button class="btn sm" data-act="gcalOpen">구글 캘린더 열기</button>
       <button class="btn sm" data-act="gcalEdit">캘린더·색 설정</button>`;

@@ -60,7 +60,7 @@ test('근태 화면: 출퇴근 기록 없는 보통 날은 표시하지 않고, 
   const att = read('wc/attendance/attendance.js');
   assert.doesNotMatch(att, /'출퇴근 기록 없음'/);
   assert.match(att, /평일 시간외는 퇴근 지문만 확인합니다/);
-  assert.match(att, /\(bad\.get\(d8\)\.missing \|\| \['퇴근'\]\)\.join\('·'\) \+ ' 지문 확인 필요'/);
+  assert.match(read('attendance-model.mjs'), /\(miss\.missing \|\| \['퇴근'\]\)\.join\('·'\) \+ ' 지문 확인 필요'/);
   assert.match(att, /data-live="att-today"/);
   assert.match((read('briefing.mjs') + read('attendance-model.mjs')), /noCome = nonWork && hmMin\(r\.come\) === null/, '직원 근태 달력도 같은 기준(연장근무 포함)');
 });

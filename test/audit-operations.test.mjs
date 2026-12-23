@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {setxBuild, setxFileName, setxParse} from '../src/live/settings-transfer.mjs';
 import {handlerOf} from './lib/handlers.mjs';
 import {LS_SRC} from './lib/storage.mjs';
+import * as attModel from '../src/live/attendance-model.mjs';
 
 const source = name => readFileSync(new URL(`../src/live/wc/${name}.js`, import.meta.url), 'utf8');
 const use = (name, names, globals) => vm.runInNewContext(`${LS_SRC}\n${source(name)}\n;({${names}})`, {
@@ -15,9 +16,9 @@ const use = (name, names, globals) => vm.runInNewContext(`${LS_SRC}\n${source(na
 
 test('attendance separates checks, original record and monthly export', () => {
   const S = {raw:{data:{attendance:{requestUrl:'/apply'}}}, a:{actions:[{type:'attendance', ref:{date:'20261102'}}]},
-    att:{month:'202611', rows:[{date:'20261102', result:'정상'}], day:'20261102'}};
+    att:{month:'202611', rows:[{date:'20261102', result:'정상'}], day:'20261102', lvOpen:true}};
   const {vAttendance} = use('attendance/attendance', 'vAttendance', {S, today:()=> '2026-11-24',
-    R:{kstNow:()=> ({y:2026,m:11,d:24}), appInfoLine:()=> ''}, hm4:String, fmtDays:String, mins:String,
+    R:{...attModel, kstNow:()=> ({y:2026,m:11,d:24}), appInfoLine:()=> ''}, hm4:String, fmtDays:String, mins:String,
     ymd8:String, workHoursView:()=>'', workHoursToDate:()=>null, tip:t=>t, myAppInfos:()=> [], WD:[], actionRow:()=> '<button data-act="markDone">완료 처리</button>'});
   const html = vAttendance();
   for (const label of ['오늘 근태', '연차 잔여', '시간외·휴일근무 지문 확인', '내 근태 달력', '올해 연차·휴가 사용 내역']) assert.ok(html.includes(`aria-label="${label}"`), label);
@@ -33,7 +34,7 @@ test('근태 달력은 여러 근태를 표시하고 같은 날은 시작 시각
   const S = {raw:{data:{attendance:{requestUrl:'/apply'}}}, a:{actions:[]}, att:{month:'202612', rows:[{date:'20261201', result:'미인정', item:'관내출장', leave:'2113'}], day:'20261201'}};
   const entries = [{item:'관내출장', time:'09:30~17:00'}, {item:'연장근무', time:'18:00~21:00'}];
   const {vAttendance} = use('attendance/attendance', 'vAttendance', {S, today:()=> '2026-12-09',
-    R:{kstNow:()=> ({y:2026,m:12,d:9}), appInfoLine:i=>i?.time || ''}, hm4:String, fmtDays:String, mins:String,
+    R:{...attModel, kstNow:()=> ({y:2026,m:12,d:9}), appInfoLine:i=>i?.time || ''}, hm4:String, fmtDays:String, mins:String,
     ymd8:String, workHoursView:()=>'', workHoursToDate:()=>null, tip:t=>t, myAppInfos:d=>d === '20261201' ? entries : [],
     appInfoHtml:a=>a.map(i=>`${i.item} ${i.time}`).join(' / '), WD:[], appsReady:()=>true});
   const html = vAttendance();

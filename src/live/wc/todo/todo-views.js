@@ -24,7 +24,7 @@
 
   const TODO_VIEWS = [['list', '목록'], ['timeline', '일정표']]; // 진행률 보드는 위쪽 [보드] 탭 하나로 모았다(보드 안에서 '계획/진행률'을 고른다)
   function todoViewSeg() {
-    return `<div class="seg" role="group" aria-label="개인 ToDo 보기 방식">${TODO_VIEWS.map(([k, n]) => `<button class="${TD.view === k ? 'on' : ''}" aria-pressed="${TD.view === k}" data-act="tdView" data-v="${k}">${esc(n)}</button>`).join('')}</div>`;
+    return `${segBar('개인 ToDo 보기 방식', 'tdView', TODO_VIEWS, TD.view)}`;
   }
   // 일정표는 찾기·중요도와 화면에 보이는 종류·사업 거르기를 적용한다. 보드에는 거르기 단추가 없으므로 모두 보인다(안 보이는 거르기로 빠지지 않게).
   function todoBaseFiltered() {

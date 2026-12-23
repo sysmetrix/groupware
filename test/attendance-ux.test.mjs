@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {handlerSource} from './lib/handlers.mjs';
+import * as attModel from '../src/live/attendance-model.mjs';
 
 const source = readFileSync(new URL('../src/live/wc/attendance/attendance.js', import.meta.url), 'utf8');
 function setup({day = '', actions = [], apps = []} = {}) {
   const S = {raw: {data: {attendance: {requestUrl: '/apply', overtime: {me: {}, apps: [], days: []}}, leave: {history: []}}}, a: {actions}, att: {month: '202612', rows: [], day}};
   const {vAttendance} = vm.runInNewContext(source + '\n;({vAttendance})', {S, workHoursView: () => '', workHoursToDate: () => null, tip: t => t, pgh: () => '', esc: v => String(v ?? ''), ic: () => '', today: () => '2026-12-09',
-    R: {kstNow: () => ({y: 2026, m: 12, d: 9}), appInfoLine: i => i?.time || '', attendanceAnomalies: () => []}, hm4: String, fmtDays: v => v + '일', mins: String, ymd8: v => String(v ?? ''),
+    R: {...attModel, kstNow: () => ({y: 2026, m: 12, d: 9}), appInfoLine: i => i?.time || '', attendanceAnomalies: () => []}, hm4: String, fmtDays: v => v + '일', mins: String, ymd8: v => String(v ?? ''),
     myAppInfos: d => (d === '20261209' ? apps : []), appInfoHtml: a => a.map(i => i.item).join(', '), WD: [], appsReady: () => true, actionRow: () => '<button data-act="markDone">완료 처리</button>'});
   return {S, render: vAttendance};
 }

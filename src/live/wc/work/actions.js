@@ -79,6 +79,8 @@
   };
   HOME_ACTS.goApproval = (el, v, e) => { if (go('approval') && v) { S.apTab = v; S.apTabPinned = true; S.apFOpen = false; renderMain(); } };
   HOME_ACTS.selDeadline = (el, v, e) => { if (el.dataset.k && S.a.actions.some(x => x.key === el.dataset.k)) { if (go('today')) selectAction(el.dataset.k, {openDocument: true}); } else { S.search.kw = relatedQ(el.dataset.title); runSearch(['doc', 'mail', 'board', 'file']); } };
+  // 할 일 줄의 [결재하기] 등: 문서를 연다. 이미 그 문서를 보고 있으면 닫지 않고 처리 창으로 초점을 옮긴다.
+  HOME_ACTS.actGo = (el, v, e) => { e.stopPropagation(); if (S.sel && S.sel.key === el.dataset.k && S.pane.url) { $('#pane')?.querySelector('button')?.focus(); return; } if (S.sel && S.sel.key === el.dataset.k) S.sel = null; selectAction(el.dataset.k, {openDocument: true}); };
   HOME_ACTS.selAction = (el, v, e) => { const path = e.composedPath(); if (path.some(n => n && (n.tagName === 'INPUT' || n.classList?.contains('task-pick')))) return; selectAction(el.dataset.k, {openDocument: true}); };
   HOME_ACTS.boardMove = (el, v, e) => { boardMove(el.dataset.k); };
   HOME_ACTS.boardMoveTo = (el, v, e) => { closeOverlay(); dropTo(el.dataset.k, v); };

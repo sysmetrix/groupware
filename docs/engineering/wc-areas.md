@@ -6,13 +6,13 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 39 | 18 | 3 | 9 | 43 | 6 | 12 | 13 | 19 | 8 |  |
-| **home** | 40 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
-| **todo** | 46 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
-| **schedule** | 32 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
+| **core** | · | 9 | 39 | 18 | 4 | 9 | 43 | 6 | 12 | 13 | 19 | 8 |  |
+| **home** | 41 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
+| **todo** | 47 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
+| **schedule** | 33 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
 | **attendance** | 38 | 4 |  | 10 | · |  | 4 | 4 | 1 | 2 |  |  |  |
-| **budget** | 38 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
-| **work** | 57 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
+| **budget** | 39 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
+| **work** | 58 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
 | **drafting** | 21 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 29 | 1 | 1 |  |  |  | 2 | 5 | · | 6 |  |  |  |
 | **chat** | 44 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 4 |  |  |
@@ -24,15 +24,15 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 748: 다른 영역 382, 같은 영역 다른 파일 289, 같은 파일 47, 조각 밖 30.
+전체 752: 다른 영역 383, 같은 영역 다른 파일 291, 같은 파일 47, 조각 밖 31.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 112 | 77 | 26 | 2 | 7 |
+| core | 113 | 77 | 26 | 2 | 8 |
 | home | 50 | 41 | 5 | 2 | 2 |
-| todo | 102 | 34 | 59 | 8 | 1 |
+| todo | 104 | 34 | 61 | 8 | 1 |
 | schedule | 12 | 10 | 2 | 0 | 0 |
-| attendance | 50 | 24 | 25 | 0 | 1 |
+| attendance | 51 | 25 | 25 | 0 | 1 |
 | budget | 60 | 35 | 17 | 8 | 0 |
 | work | 53 | 34 | 6 | 7 | 6 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
@@ -42,12 +42,13 @@
 | policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (179)
+## 뼈대(core)가 기능 영역을 부르는 곳 (180)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
 | 이름 | 정의 | 부르는 core 파일 |
 |---|---|---|
+| `attDayJudge` | attendance/attendance.js | core/charts.js |
 | `loadAttendance` | attendance/attendance.js | core/overlays.js, core/views.js |
 | `quickAttendanceApplication` | attendance/request.js | core/overlays.js |
 | `vAttendance` | attendance/attendance.js | core/views.js |
@@ -363,10 +364,11 @@
 
 ### attendance: 근태·연차: 근태 화면, 근태 신청 준비, 근무시간 표
 
-공개 이름 7개.
+공개 이름 8개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
+| `attDayJudge` | attendance/attendance.js | core |
 | `attPickBinder` | attendance/request.js | work |
 | `attTodayText` | attendance/attendance.js | chat, home |
 | `leaveTypesText` | attendance/attendance.js | chat |

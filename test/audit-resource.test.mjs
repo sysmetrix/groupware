@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as R from '../src/live/briefing.mjs';
+import {segBar} from './lib/ui.mjs';
 
 const source = readFileSync(new URL('../src/live/wc/schedule/resource.js', import.meta.url), 'utf8');
 const day = '20261124', next = '20261125';
@@ -16,7 +17,7 @@ const flush = () => new Promise(setImmediate);
 function setup(resources = list) {
   const requests = [], boards = [], errors = []; // boards: 자원별 하루 보기(모든 자원을 한 번에 읽는 조회). 예약 칸·시간표의 조회(requests)와 따로 센다
   let renders = 0;
-  const c = {currentKey: 'A', sessionKey: 'A', S: {view: 'resource'}, allowed: () => true, esc: String, ic: () => '', pgh: () => '', $: () => null,
+  const c = {currentKey: 'A', sessionKey: 'A', S: {view: 'resource'}, allowed: () => true, segBar, esc: String, ic: () => '', pgh: () => '', $: () => null,
     getUserKey: () => c.sessionKey, renderMain: () => { renders++; c.resEnsure(); }, logError: (...e) => errors.push(e),
     GW: {links: {route: () => ''}, resourceList: async () => resources, resourceBookings: q => new Promise((resolve, reject) => (q.resSeqs.length > 1 ? boards : requests).push({q, resolve, reject}))},
     R: {...R, kstNow: () => ({date: '2026-11-24'})}};

@@ -381,6 +381,34 @@
     if (TD.notice) parts.push(esc(TD.notice));
     return parts.join(' · ');
   }
+  // v1.222: 상태·종류·사업·정렬을 [거르기] 하나로 모은다. 목록이 화면 위쪽에서 바로 시작하고, 고른 조건은 칩으로 남아 하나씩 풀 수 있다.
+  const TODO_SPANS = [['week', '최근 1주'], ['month', '최근 1달'], ['all', '전체']];
+  function todoFilterChips() {
+    const name = (list, v) => (list.find(x => x[0] === v) || [])[1] || '', out = [];
+    if (TD.filter !== 'open') out.push(['filter', name(TODO_FILTERS, TD.filter)]);
+    if (TD.kind) out.push(['kind', TD.kind === '-' ? '종류 없음' : TD.kind]);
+    if (TD.biz) out.push(['biz', R.tdBizShort(TD.bizName || '고른 사업', 16)]);
+    if (TD.imp !== 'all') out.push(['imp', '중요도 ' + name(R.TD_IMPS, TD.imp)]);
+    if (TD.sort !== 'smart') out.push(['sort', name(R.TD_SORTS, TD.sort) + ' 순']);
+    if (TD.doneSpan !== 'month') out.push(['doneSpan', '끝낸 일 ' + name(TODO_SPANS, TD.doneSpan)]);
+    return out;
+  }
+  function todoFilterBtnHtml() {
+    const n = todoFilterChips().length;
+    return `<button type="button" class="btn sm${TD.fOpen ? ' on' : ''}" data-act="tdFilterOpen" aria-expanded="${!!TD.fOpen}" aria-controls="tdFilterBox">${ic('sliders')}거르기${n ? ` <span class="c">${n}</span>` : ''}</button>`;
+  }
+  function todoFilterPanelHtml() {
+    const chips = todoFilterChips();
+    const row = chips.length ? `<div class="bar td-chips" role="group" aria-label="고른 조건">${chips.map(([k, n]) => `<button type="button" class="td-chip" data-act="tdUnfilter" data-v="${k}" aria-label="조건 풀기: ${esc(n)}">${esc(n)}${ic('x')}</button>`).join('')}${chips.length > 1 ? '<button type="button" class="linkbtn" data-act="tdUnfilter" data-v="all">모두 풀기</button>' : ''}</div>` : '';
+    if (!TD.fOpen) return row;
+    const s = TD.list ? R.tdSummary(TD.list) : null, sc = TD.list ? R.tdStateCounts(TD.list) : null;
+    const filtBtn = ([k, n]) => {
+      const c = !TD.list ? '' : k === 'open' ? s.total : k === 'due' ? s.late + s.today : k === 'done' ? TD.list.filter(t => R.tdDoneWithin(t, TD.doneSpan)).length : sc[k] ?? (k === 'mine-other' ? TD.list.filter(t => !t.done && t.readonly).length : k === 'important' ? TD.list.filter(t => !t.done && t.imp !== '0').length : k === 'plan' ? TD.list.filter(t => t.meta?.b?.c && !t.done).length : k === 'repeat' ? TD.list.filter(t => !t.done && t.meta?.rp).length : '');
+      return [k, n, c === '' ? undefined : c];
+    };
+    const filt = TODO_PRIMARY_FILTERS.filter(([k]) => k !== 'late' || sc?.late > 0 || TD.filter === 'late').map(filtBtn);
+    return `<div class="td-fbox" id="tdFilterBox" role="group" aria-label="할 일 거르기"><div class="td-frow"><span class="td-ql">상태</span>${segBar('상태별 거르기', 'tdFilter', filt, TD.filter)}</div>${typeof todoKindBarHtml === 'function' ? todoKindBarHtml() : ''}<div class="td-frow"><span class="td-ql">그 밖</span>${segBar('속성별 거르기', 'tdFilter', TODO_EXTRA_FILTERS.map(filtBtn), TD.filter)}<label class="td-sel">정렬 <select class="inp" id="tdSort">${R.TD_SORTS.map(([v, n]) => `<option value="${v}" ${TD.sort === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label class="td-sel">중요도 <select class="inp" id="tdImpF"><option value="all">모두</option>${R.TD_IMPS.map(([v, n]) => `<option value="${v}" ${TD.imp === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label class="td-sel">끝낸 일 <select class="inp" id="tdDoneSpan">${TODO_SPANS.map(([v, n]) => `<option value="${v}"${TD.doneSpan === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div></div>${row}`;
+  }
   function vMyTodo() {
     if (!TD.list && !TD.busy && !TD.err) todoLoad();
     const oldWorkspace = root.querySelector('#wc > .td-workspace'); if (oldWorkspace) oldWorkspace.remove();
@@ -388,21 +416,12 @@
     const s = TD.list ? R.tdSummary(TD.list) : null;
     const legacy = todoLegacy();
     const wrapN = TD.list ? R.tdWrapUp(TD.list).length : 0;
-    const sc = TD.list ? R.tdStateCounts(TD.list) : null;
-    const filtBtn = ([k, n]) => {
-      const c = !TD.list ? '' : k === 'open' ? s.total : k === 'due' ? s.late + s.today : k === 'done' ? TD.list.filter(t => R.tdDoneWithin(t, TD.doneSpan)).length : sc[k] ?? (k === 'mine-other' ? TD.list.filter(t => !t.done && t.readonly).length : k === 'important' ? TD.list.filter(t => !t.done && t.imp !== '0').length : k === 'plan' ? TD.list.filter(t => t.meta?.b?.c && !t.done).length : k === 'repeat' ? TD.list.filter(t => !t.done && t.meta?.rp).length : '');
-      return `<button class="${TD.filter === k ? 'on' : ''}" aria-pressed="${TD.filter === k}" data-act="tdFilter" data-v="${k}">${esc(n)}${c !== '' ? ` <span class="c">${c}</span>` : ''}</button>`;
-    };
-    const filt = TODO_PRIMARY_FILTERS.filter(([k]) => k !== 'late' || sc?.late > 0 || TD.filter === 'late').map(filtBtn).join('');
-    const extraHit = TODO_EXTRA_FILTERS.find(([k]) => TD.filter === k);
-    const advOn = !!(extraHit || TD.sort !== 'smart' || TD.imp !== 'all' || TD.doneSpan !== 'month');
     return `${pgh('할 일', s ? `${TD.cached || TD.complete === false || TD.err ? '조회된 ' : ''}미완료 ${s.total}건${s.late ? ` · 지난 기한 ${s.late}` : ''}${s.today ? ` · 오늘 ${s.today}` : ''}` : '', `${typeof todoFixBtnHtml === 'function' ? todoFixBtnHtml() : ''}<button class="btn sm ${wrapN ? '' : 'ghost'}" data-act="tdWrap">${ic('clock')}퇴근 전 마무리${wrapN ? ` ${wrapN}` : ''}</button><button class="btn sm" data-act="tdReload" aria-label="그룹웨어 ToDo 새로 읽기">${ic('refresh')}새로 읽기</button><button class="btn sm" data-act="openUrl" data-url="${esc(GW.links.route(GW.routes.schedule))}" data-title="그룹웨어 일정·ToDo">${ic('ext')}그룹웨어 ToDo</button>`)}
-<div class="bar td-top">${typeof todoSrcSeg === 'function' ? todoSrcSeg() : ''}${typeof todoViewSeg === 'function' ? todoViewSeg() : ''}<label for="tdQ" class="vh">할 일 찾기</label><input class="inp" id="tdQ" placeholder="찾기(제목·메모·준 사람)" value="${esc(TD.q)}" style="width:190px"><span class="muted td-status" id="tdStatus" role="status">${todoStatusHtml()}</span></div>
+<div class="bar td-top">${typeof todoSrcSeg === 'function' ? todoSrcSeg() : ''}${typeof todoViewSeg === 'function' ? todoViewSeg() : ''}<label for="tdQ" class="vh">할 일 찾기</label><input class="inp" id="tdQ" placeholder="찾기(제목·메모·준 사람)" value="${esc(TD.q)}" style="width:190px">${todoFilterBtnHtml()}<span class="muted td-status" id="tdStatus" role="status">${todoStatusHtml()}</span></div>
 <div class="bar td-add"><label for="tdQuick" class="vh">새 할 일</label><input class="inp grow" id="tdQuick" placeholder="${esc(typeof todoQuickPlaceholder === 'function' ? todoQuickPlaceholder() : '할 일을 쓰고 Enter')}" title="날짜를 쓰지 않으면 오늘 기한이며 '11/24~11/28'·'!긴급'을 함께 쓸 수 있습니다." autocomplete="off">${todoDateField('tdQuickDue', today(), '기한')}<label for="tdQuickImp" class="vh">중요도</label><select class="inp" id="tdQuickImp" aria-label="중요도">${R.TD_IMPS.slice().reverse().map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select><button class="btn primary" data-act="tdAdd">${ic('plus')}추가</button><button class="btn" data-act="tdNew">자세히</button><button class="btn" data-act="tdBulk">여러 개</button>${typeof getPendingPlansList === 'function' ? `<button class="btn" data-act="tdReportOpen" title="결과보고가 없는 내 계획서를 찾아 할 일로 만듭니다">${ic('doc')}결과보고 찾기</button>` : ''}</div>
 <div class="bar td-qk" id="tdQuickKind">${typeof todoQuickKindHtml === 'function' ? todoQuickKindHtml() : ''}</div>
 ${legacy.length ? `<div class="box warn td-legacy">이 PC에만 저장된 예전 할 일 ${legacy.length}건이 있습니다. 그룹웨어 ToDo로 옮기면 다른 PC와 모바일에서도 보입니다. <button class="btn sm primary" data-act="tdMigrate">그룹웨어 ToDo로 옮기기</button> <button class="btn sm ghost" data-act="tdMigrateSkip">옮기지 않고 지우기</button></div>` : ''}
-<div class="bar td-tools"><div class="seg" role="group" aria-label="할 일 거르기">${filt}</div><details class="td-adv"${advOn ? ' open' : ''}><summary class="btn sm ghost">상세 조건${extraHit ? ' · ' + esc(extraHit[1]) : ''}</summary><div class="td-adv-body"><div class="seg" role="group" aria-label="속성별 거르기">${TODO_EXTRA_FILTERS.map(filtBtn).join('')}</div><label class="td-sel">정렬 <select class="inp" id="tdSort">${R.TD_SORTS.map(([v, n]) => `<option value="${v}" ${TD.sort === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label class="td-sel">중요도 <select class="inp" id="tdImpF"><option value="all">모두</option>${R.TD_IMPS.map(([v, n]) => `<option value="${v}" ${TD.imp === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label class="td-sel">끝낸 일 <select class="inp" id="tdDoneSpan">${[['week', '최근 1주'], ['month', '최근 1달'], ['all', '전체']].map(([v, n]) => `<option value="${v}"${TD.doneSpan === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div></details></div>
-<div id="tdKinds" class="td-kinds">${typeof todoKindBarHtml === 'function' ? todoKindBarHtml() : ''}</div>
+${todoFilterPanelHtml()}<div id="tdKinds" class="td-kinds">${typeof todoFlowHtml === 'function' ? todoFlowHtml() : ''}</div>
 <div id="tdBatch">${todoBatchHtml()}</div>
 <div class="td-wrap"><div id="tdList">${todoListHtml()}</div></div>${TD.sel ? todoWorkspaceHtml() : ''}`;
   }

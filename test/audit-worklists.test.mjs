@@ -6,6 +6,7 @@ import * as home from '../src/live/home-model.mjs';
 import * as todo from '../src/live/todo-plan.mjs';
 import {approvalStatus, approvalStatusSummary, AP_STATUS_KINDS, AP_STATUS_NAME} from '../src/live/briefing.mjs';
 import {handlerSource} from './lib/handlers.mjs';
+import {segBar} from './lib/ui.mjs';
 
 const source = ['home/today', 'work/approval-mail', 'home/home-view', 'todo/todo-views'].map(name =>
   readFileSync(new URL('../src/live/wc/' + name + '.js', import.meta.url), 'utf8')).join('\n');
@@ -32,7 +33,7 @@ function setup() {
     mineVisible: () => visibleActions().filter(x => isMine(x) && x.state !== 'wait'),
     STATE_NAME, STATE_GROUP: {...STATE_NAME, overdue: STATE_NAME.urgent},
     R: {...home, ...todo, approvalStatus, approvalStatusSummary, AP_STATUS_KINDS, AP_STATUS_NAME, kstNow: () => ({date: day}), isNoiseMail: x => x.subject.includes('광고')},
-    GW: {links: {compose: () => ''}}, ic: () => '', esc: x => String(x ?? '').replaceAll('"', '&quot;'),
+    GW: {links: {compose: () => ''}}, ic: () => '', segBar, esc: x => String(x ?? '').replaceAll('"', '&quot;'),
     today: () => day, isHidden: () => false, isCompleted: () => false, isSnoozed: () => false, todoMd: String,
     todoNavDue: () => todo.tdWrapUp(TD.list, new Date(day+'T03:00:00Z')).filter(t => !t.readonly),
     $: () => null, dateField: (id, v) => '<i data-date="' + id + '">' + v + '</i>', pgh: (title, sub, tools) => '<h1>' + title + '</h1>' + (sub || '') + (tools || ''),
@@ -50,7 +51,7 @@ test('Home separates personal deadlines from the groupware process/check count',
   ];
   const html = c.homeTopHtml(c.homeData());
   // v1.23: 건수는 '오늘 현황'의 할 일 줄에 출처별로 따로 쓴다(한 숫자로 합치지 않음). 먼저 할 일은 그룹웨어 급함이 개인 오늘 마감보다 먼저다.
-  assert.match(html, /그룹웨어 처리·확인 14건 · 우선 1건 · 기다리는 중 1건 · 개인 오늘 마감 2건/);
+  assert.match(html, /그룹웨어 처리·확인 14건\(바로 처리 1\) · 기다리는 중 1건 · 개인 오늘 마감 2건/);
   assert.doesNotMatch(html, /기한 지남 0건/, 'v1.81.2: 전체를 확인한 0건은 쓰지 않는다');
   assert.match(html, /먼저 할 일 · 그룹웨어/);
   assert.doesNotMatch(html, /처리·확인 14건 보기/, '홈에서 같은 숫자는 한 번만');
@@ -111,8 +112,8 @@ test('선택 막대는 그룹웨어·개인 선택을 나눠 보여 주고, 화�
 test('approval keeps workflow/history routing keys and gives open buttons document names', () => {
   const c = setup();
   c.lists.submitted.docs = [doc('1'), doc('2')];
-  assert.match(c.vApproval(), /aria-label="상신·열람 내역".+aria-label="처리 대기"/);
-  assert.match(c.vApproval(), /data-v="submitted">내 상신문서.+data-v="viewing">열람문서.+data-v="departmentDocs">부서문서함<span class="c">\?<\/span>.+aria-label="처리 대기"/s, '부서문서함은 열람문서의 오른쪽(읽지 못하면 건수 ?)');
+  assert.match(c.vApproval(), /aria-label="처리 대기".+aria-label="상신·열람 내역"/, '처리할 문서함이 먼저');
+  assert.match(c.vApproval(), /data-v="submitted">내 상신문서.+data-v="viewing">열람문서.+data-v="departmentDocs">부서문서함<span class="c">\?<\/span>/s, '부서문서함은 열람문서의 오른쪽(읽지 못하면 건수 ?)');
   c.lists.departmentDocs = {docs: [doc('7')], total: 57};
   assert.match(c.vApproval(), /data-v="departmentDocs">부서문서함<span class="c">57<\/span>/);
   c.S.apTab = 'departmentDocs'; c.S.apTabPinned = true;

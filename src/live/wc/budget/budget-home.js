@@ -39,7 +39,7 @@ const bRateHome = (executed, budget) => typeof R === 'object' && R && typeof R.b
     const tab = (ids, label) => `<button role="tab" aria-selected="${on(ids)}" class="${on(ids) ? 'on' : ''}" data-act="bMode" data-v="${ids[0]}">${label}</button>`;
     const backTo = BM.ret ? BM.ret.mode : (bmPins().length ? 'mine' : 'all');
     const back = m === 'detail' ? `<button class="btn sm ghost" data-act="bMode" data-v="${backTo}">${ic('back')}${backTo === 'mine' ? '내 사업으로' : '재단 전체로'}</button><span class="muted bm-crumb">사업 상세</span>` : '';
-    const evid = on(['card', 'etax']) ? `<div class="seg" role="group" aria-label="증빙 종류">${[['card', '카드 사용내역'], ['etax', '세금계산서']].map(([k, n]) => `<button class="${m === k ? 'on' : ''}" aria-pressed="${m === k}" data-act="bMode" data-v="${k}">${n}</button>`).join('')}</div>` : '';
+    const evid = on(['card', 'etax']) ? `${segBar('증빙 종류', 'bMode', [['card', '카드 사용내역'], ['etax', '세금계산서']], m)}` : '';
     return `<div class="vtabs"><div class="seg" role="tablist" aria-label="예산 집행 보기">${tab(['mine', 'detail'], '내 사업')}${tab(['card', 'etax'], '카드·세금계산서')}${tab(['all'], '재단 전체')}</div>${evid}${back}</div>`;
   }
   const bmBar = (rate, plan, el) => `<span class="bm-bar" aria-hidden="true"><i class="ex" style="width:${Math.min(100, Math.max(0, rate))}%"></i>${plan > 0 ? `<i class="pl" style="width:${Math.min(100 - Math.min(100, Math.max(0, rate)), plan)}%"></i>` : ''}</span>`;

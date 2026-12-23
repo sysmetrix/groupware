@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import * as attModel from '../src/live/attendance-model.mjs';
 
 const attendance = readFileSync(new URL('../src/live/wc/attendance/attendance.js', import.meta.url), 'utf8');
 const overlays = readFileSync(new URL('../src/live/wc/core/overlays.js', import.meta.url), 'utf8');
@@ -11,7 +12,7 @@ const makeWeeklyCode = reportTimeCode + 'let report;\n' + overlays.slice(overlay
 
 function attendanceHtml(history) {
   const S = {raw: {data: {attendance: {overtime: {me: 'me', apps: [], days: []}, today: {}, month: {}}, leave: {year: 2026, history}}}, att: {month: '202611', rows: [], day: '', error: false, busy: false}, a: {actions: [], today: {isWorkday: true}}};
-  const ctx = {S, workHoursView: () => '', workHoursToDate: () => null, tip: () => '', Date, WD: ['일', '월', '화', '수', '목', '금', '토'], today: () => '2026-11-14', esc: String, hm4: x => x || '', mins: x => String(x ?? ''), fmtDays: String, ymd8: x => String(x), pgh: () => '', ic: () => '', myAppInfos: () => [], appsReady: () => true, actionRow: () => '', R: {kstNow: () => ({y: 2026, m: 11, d: 14}), attendanceAnomalies: () => [], appInfoLine: () => ''}};
+  const ctx = {S, workHoursView: () => '', workHoursToDate: () => null, tip: () => '', Date, WD: ['일', '월', '화', '수', '목', '금', '토'], today: () => '2026-11-14', esc: String, hm4: x => x || '', mins: x => String(x ?? ''), fmtDays: String, ymd8: x => String(x), pgh: () => '', ic: () => '', myAppInfos: () => [], appsReady: () => true, actionRow: () => '', R: {...attModel, kstNow: () => ({y: 2026, m: 11, d: 14}), attendanceAnomalies: () => [], appInfoLine: () => ''}};
   vm.createContext(ctx); vm.runInContext(attendance + '\nthis.runAttendance = vAttendance;', ctx);
   return ctx.runAttendance();
 }
@@ -33,7 +34,7 @@ function weeklyHarness({submittedRange, routing = async () => null, weekly = '',
   const ctx = {S, currentKey: 'u1', getUserKey: () => ctx.currentKey, root: {querySelector: () => null}, $: () => null,
     Date, Promise, confirm: () => true, toast: x => toasts.push(x), renderMain: () => renders.push(true), saveLocal: () => save,
     store: {set: (k,v) => { if (backup) recovered.push(v.text); return backup; }}, loadRouting: routing, GW: {submittedRange},
-    R: {kstNow: () => ({y: 2026, m: 11, d: 14}), weeklyReport: ({from,to}) => 'REPORT ' + from + '-' + to}, routingFailedRecently: () => false};
+    R: {...attModel, kstNow: () => ({y: 2026, m: 11, d: 14}), weeklyReport: ({from,to}) => 'REPORT ' + from + '-' + to}, routingFailedRecently: () => false};
   vm.createContext(ctx); vm.runInContext(makeWeeklyCode + '\nObject.assign(this, {runWeekly: makeWeekly, reportState, reportRange});', ctx);
   ctx.reportState().range = {from: '2026-11-02', to: '2026-11-06'};
   return {S, ctx, toasts, renders, recovered};

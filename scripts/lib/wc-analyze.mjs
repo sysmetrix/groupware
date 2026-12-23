@@ -166,6 +166,8 @@ export function analyze(model) {
 
   // 3) 이벤트 그래프: data-act -> case -> 호출 함수
   const acts = new Map();
+  // 공용 구획 단추 segBar(이름, 동작, …)가 만드는 data-act도 함께 센다.
+  for (const p of parts) for (const m of p.raw.matchAll(/segBar\((?:'[^']*'|\w+), '([\w-]+)'/g)) { if (!acts.has(m[1])) acts.set(m[1], new Set()); acts.get(m[1]).add(p.file); }
   for (const p of parts) for (const m of p.raw.matchAll(/data-act="([\w-]+)"/g)) { if (!acts.has(m[1])) acts.set(m[1], new Set()); acts.get(m[1]).add(p.file); }
   const events = parts.find(p => p.file.includes('events'));
   const cases = new Map();

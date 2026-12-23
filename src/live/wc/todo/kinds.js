@@ -13,22 +13,36 @@
     if (!TD.list) return '';
     const base = todoFiltered({kind: true, biz: true}), kc = R.tdKindCounts(base);
     const tab = (v, label, n) => `<button type="button" class="td-kt${TD.kind === v ? ' on' : ''}${n ? '' : ' zero'}"${v && v !== '-' ? ` data-k="${esc(v)}" title="${esc(R.TD_KIND_HINT[v] || '')}"` : ''} data-act="tdKind" data-v="${esc(v)}" aria-pressed="${TD.kind === v}">${esc(label)}<span class="c">${n}</span></button>`;
-    const tabs = tab('', '전체', base.length) + R.TD_KINDS.map(k => tab(k, k, kc[k])).join('') + (kc[''] || TD.kind === '-' ? tab('-', '종류 없음', kc['']) : '');
+    const zero = R.TD_KINDS.filter(k => !kc[k] && TD.kind !== k); // 0건인 종류는 접어 둔다(새 할 일의 종류로 고를 수는 있게)
+    const tabs = tab('', '전체', base.length) + R.TD_KINDS.filter(k => TD.kindAll || !zero.includes(k)).map(k => tab(k, k, kc[k])).join('') + (kc[''] || TD.kind === '-' ? tab('-', '종류 없음', kc['']) : '') + (zero.length ? `<button type="button" class="td-bz ghost" data-act="tdKindMore" aria-expanded="${!!TD.kindAll}">${TD.kindAll ? '접기' : `없는 종류 ${zero.length}`}</button>` : '');
     const inKind = TD.kind ? base.filter(t => (TD.kind === '-' ? !t.kind : t.kind === TD.kind)) : base;
     let bizs = R.tdBizList(inKind);
     if (TD.biz && !bizs.some(b => b.key === TD.biz)) bizs = [{key: TD.biz, name: TD.bizName || '', n: 0}, ...bizs];
     const shown = TD.bizAll ? bizs : bizs.slice(0, 8), more = bizs.length - shown.length;
     const bz = bizs.length ? `<div class="td-bizrow" role="group" aria-label="사업·과업 거르기"><span class="td-ql">사업·과업</span>${shown.map(b => `<button type="button" class="td-bz${TD.biz === b.key ? ' on' : ''}" data-act="tdBiz" data-v="${esc(b.key)}" data-n="${esc(b.name)}" title="${esc(b.name)}" aria-pressed="${TD.biz === b.key}">${esc(R.tdBizShort(b.name, 16))}<span class="c">${b.n}</span></button>`).join('')}${more > 0 || TD.bizAll && bizs.length > 8 ? `<button type="button" class="td-bz ghost" data-act="tdBizMore" aria-expanded="${!!TD.bizAll}">${TD.bizAll ? '접기' : `외 ${more}곳`}</button>` : ''}</div>` : '';
+    return `<div class="td-frow"><span class="td-ql">종류</span><div class="td-ktabs" role="group" aria-label="업무 종류">${tabs}</div></div>${bz}`;
+  }
+  // 고른 사업의 진행 단계는 거르기를 접어도 목록 위에 남는다.
+  function todoFlowHtml() {
     let flow = '';
-    if (TD.biz) {
+    if (TD.list && TD.biz) {
       const fl = R.tdFlow(TD.list, TD.biz), miss = R.tdFlowMissing(fl);
       flow = `<div class="td-flow" aria-label="이 사업의 진행 단계"><span class="td-ql">진행</span>${fl.map(x => `<span class="td-fp" data-k="${esc(x.kind)}">${esc(x.kind)} <b>${x.done}/${x.n}</b></span>`).join('')}${miss.map(k => `<button type="button" class="td-fp add" data-k="${esc(k)}" data-act="tdFlowAdd" data-v="${esc(k)}" title="이 사업의 ${esc(k)} 할 일 추가">+ ${esc(k)}</button>`).join('')}</div>`;
     }
-    return `<div class="td-ktabs" role="group" aria-label="업무 종류">${tabs}</div>${bz}${flow}`;
+    return flow;
   }
   HOME_ACTS.tdKind = (el, v) => { if (typeof todoCanChangeView === 'function' && !todoCanChangeView()) return; TD.kind = TD.kind === v ? '' : v; renderMain(); root.querySelector(`[data-act="tdKind"][data-v="${TD.kind}"]`)?.focus(); };
   HOME_ACTS.tdBiz = (el, v) => { if (typeof todoCanChangeView === 'function' && !todoCanChangeView()) return; const on = TD.biz === v; TD.biz = on ? '' : v; TD.bizName = on ? '' : (el.dataset.n || ''); renderMain(); root.querySelector(`[data-act="tdBiz"][data-v="${v}"]`)?.focus(); };
   HOME_ACTS.tdMoreList = () => { TD.limit = (TD.limit || 100) + 100; if (typeof todoRefreshList === 'function') todoRefreshList(); if (typeof autoMoreWatch === 'function') autoMoreWatch(); };
+  HOME_ACTS.tdKindMore = () => { TD.kindAll = !TD.kindAll; renderMain(); root.querySelector('[data-act="tdKindMore"]')?.focus(); };
+  HOME_ACTS.tdFilterOpen = () => { TD.fOpen = !TD.fOpen; renderMain(); root.querySelector('[data-act="tdFilterOpen"]')?.focus(); };
+  HOME_ACTS.tdUnfilter = (el, v) => {
+    if (typeof todoCanChangeView === 'function' && !todoCanChangeView()) return;
+    const base = {filter: 'open', kind: '', biz: '', imp: 'all', sort: 'smart', doneSpan: 'month'};
+    for (const k of Object.keys(base)) if (v === 'all' || v === k) TD[k] = base[k];
+    if (!TD.biz) TD.bizName = '';
+    todoPrefsSave(); renderMain(); root.querySelector('[data-act="tdUnfilter"], [data-act="tdFilterOpen"]')?.focus();
+  };
   HOME_ACTS.tdBizMore = () => { TD.bizAll = !TD.bizAll; renderMain(); root.querySelector('[data-act="tdBizMore"]')?.focus(); };
   // 흐름에서 빠진 단계 추가: 빠른 추가 줄에 그 종류와 사업을 골라 두고 입력칸으로 간다
   HOME_ACTS.tdFlowAdd = (el, v) => { TD.kind = v; renderMain(); const i = $('#tdQuick'); if (i) { i.scrollIntoView({block: 'center'}); i.focus(); } };
@@ -40,7 +54,7 @@
   function todoQuickKindHtml() {
     const k = todoQKind(), b = todoQBiz();
     if (!k && !b) return '';
-    return `<span class="td-ql">이렇게 저장됩니다</span><b class="td-qex">${esc(R.tdTitleCompose({kind: k, name: b || '사업·과업명', detail: b ? '세부' : ''}))}</b><span class="muted">고른 종류·사업 그대로입니다. 풀려면 같은 탭을 다시 누르세요.</span>`;
+    return `<span class="td-ql">이렇게 저장됩니다</span><b class="td-qex">${esc(R.tdTitleCompose({kind: k, name: b || '사업·과업명', detail: b ? '세부' : ''}))}</b><span class="muted">고른 종류·사업 그대로입니다. 풀려면 아래 조건 칩을 누르세요.</span>`;
   }
   function todoQuickPlaceholder() {
     const k = todoQKind(), b = todoQBiz();

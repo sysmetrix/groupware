@@ -63,7 +63,7 @@ ${todo ? `<div class="acts u-mt-6px"><button class="btn sm" data-act="todoEdit" 
   }
   // 보드는 한 곳에 두고 나누는 기준만 고른다. 계획 = 이 PC에서 언제 할지, 진행률 = 그룹웨어 ToDo 진행률.
   const boardBy = () => (typeof TD === 'object' && TD && TD.boardBy === 'rate' && typeof todoKanbanHtml === 'function' ? 'rate' : 'plan');
-  const boardBySeg = () => typeof todoKanbanHtml === 'function' ? `<div class="bar bd-by"><span class="muted" id="bdByL">나누는 기준</span><div class="seg" role="group" aria-labelledby="bdByL">${[['plan', '언제 할지'], ['rate', '진행률']].map(([k, n]) => `<button type="button" class="${boardBy() === k ? 'on' : ''}" data-act="boardBy" data-v="${k}" aria-pressed="${boardBy() === k}">${n}</button>`).join('')}</div></div>` : '';
+  const boardBySeg = () => typeof todoKanbanHtml === 'function' ? `<div class="bar bd-by"><span class="muted">나누는 기준</span>${segBar('나누는 기준', 'boardBy', [['plan', '언제 할지'], ['rate', '진행률']], boardBy())}</div>` : '';
   function boardRefresh() { const el = $('#bdCols'); if (el) el.innerHTML = boardBy() === 'rate' ? (TD.list ? todoKanbanHtml() : todoListHtml()) : boardColsHtml(); }
   function boardColsHtml() {
     if (typeof planStampOld === 'function') planStampOld();
