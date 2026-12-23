@@ -9,7 +9,7 @@ export const SETX_KIND = 'bwyf-gw-bisu-settings';
 // 사람이 알아볼 이름. 여기 없는 설정(seenVersion, tourDone, noticeAck, fabTip*, palRecent, paneWidth 등)은 PC마다 다른 값이라 옮기지 않는다.
 export const SETX_LABELS = {
   roles: '내가 맡은 문서 업무', urgentWords: '내 긴급 키워드', rel: '내 일로/목록에서 뺀 지정', refreshMin: '자동 새로고침', notify: '급한 일 알림',
-  fontSize: '글자 크기', theme: '화면 색', budget: '예산 관심 사업', mailCount: '받은메일 읽는 수', days: '조회 기간',
+  fontSize: '글자 크기', font: '글꼴', theme: '화면 색', budget: '예산 관심 사업', mailCount: '받은메일 읽는 수', days: '조회 기간',
   gcal: '구글 일정(계정·캘린더·색)', navMore: '왼쪽 메뉴 더보기', chatSave: '대화 기록 저장', chatChips: '추천 질문 표시', notifyHours: '알림 받는 시간', notifyOff: '끈 알림 종류',
   aiTeam: '에이전트 팀', aiTeamReview: '에이전트 팀 답 검토', aiTeamMax: '질문당 AI 호출 한도', aiLead: '조정·정리·검토 담당 AI', aiWorker: '전문 담당 AI', aiLeadTier: '정리·검토 모델 등급',
   startView: '처음 열 화면', density: '화면 밀도', homeHide: '홈에서 숨긴 구역', workStart: '근무 시작 시각', workEnd: '근무 종료 시각', attBinders: '근태 신청 기록물철',
@@ -43,6 +43,7 @@ const SETX_RULES = {
   refreshMin: v => setxNum(v) && [0, 3, 5, 10, 30].includes(Number(v)) ? Number(v) : undefined,
   notify: v => setxBool(v) ? v : undefined,
   fontSize: v => ['s', 'm', 'l', 'xl'].includes(v) ? v : undefined,
+  font: v => ['noto', 'pretendard', 'kopub'].includes(v) ? v : undefined,
   theme: v => ['light', 'dark'].includes(v) ? v : undefined,
   budget: v => Array.isArray(v) && v.every(b => setxPlain(b) && typeof b.project === 'string' && /^[A-Za-z0-9가-힣]+$/.test(b.project)) ? v.map(b => ({project: b.project, filter: setxStr(b.filter, 60), label: setxStr(b.label, 60)})) : undefined,
   mailCount: v => setxNum(v) && [50, 100, 200].includes(Number(v)) ? Number(v) : undefined,
@@ -93,11 +94,11 @@ export const SETX_KEYS = Object.keys(SETX_RULES);
 
 // 설정 화면 구역별 '기본값과 다른 설정' 세기와 구역 기본값 복원(v1.63). 'homeHide:chat'은 홈 비서 대화창, 'homeHide:rest'는 나머지 구역.
 export const SETX_SECTIONS = {
-  basic: ['fontSize', 'theme', 'startView', 'workStart', 'workEnd', 'notify', 'roles'],
+  basic: ['fontSize', 'font', 'theme', 'startView', 'workStart', 'workEnd', 'notify', 'roles'],
   work: ['urgentWords', 'homeHide:rest', 'density', 'refreshMin', 'mailCount', 'attBinders', 'notifyOff', 'notifyHours', 'readMarkConfirm', 'singleKeyShortcuts', 'autoUpdate'],
   ai: ['homeHide:chat', 'chatChips', 'chatSave', 'aiTeam', 'aiTeamReview', 'aiTeamMax', 'aiLead', 'aiWorker', 'aiLeadTier'],
 };
-const SETX_DEFAULT = {roles: [], urgentWords: [], refreshMin: 5, mailCount: 100, startView: 'home', density: 'normal', 'homeHide:rest': [], 'homeHide:chat': true, workStart: '09:00', workEnd: '18:00', attBinders: [], chatChips: true, chatSave: true, fontSize: 'm', theme: 'light', notify: false, notifyOff: [], notifyHours: 'always', autoUpdate: true, readMarkConfirm: true, singleKeyShortcuts: true, aiTeam: 'auto', aiTeamReview: true, aiTeamMax: 8, aiLead: 'auto', aiWorker: 'auto', aiLeadTier: 'smart'};
+const SETX_DEFAULT = {roles: [], urgentWords: [], refreshMin: 5, mailCount: 100, startView: 'home', density: 'normal', 'homeHide:rest': [], 'homeHide:chat': true, workStart: '09:00', workEnd: '18:00', attBinders: [], chatChips: true, chatSave: true, fontSize: 'm', font: 'noto', theme: 'light', notify: false, notifyOff: [], notifyHours: 'always', autoUpdate: true, readMarkConfirm: true, singleKeyShortcuts: true, aiTeam: 'auto', aiTeamReview: true, aiTeamMax: 8, aiLead: 'auto', aiWorker: 'auto', aiLeadTier: 'smart'};
 const setxNorm = (st, k) => {
   const s = setxPlain(st) ? st : {};
   if (k === 'roles') return Object.keys(setxPlain(s.roles) ? s.roles : {}).filter(x => s.roles[x] === true).sort();

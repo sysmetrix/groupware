@@ -13,21 +13,42 @@
   fab.setAttribute('aria-label', 'GW 비서 열기');
   fab.setAttribute('aria-keyshortcuts', 'Alt+`');
   fab.setAttribute('aria-describedby', 'bwyfgw-wc-fab-summary');
-  // Register in the document font set: the work center itself lives in Shadow DOM.
-  // The official OFL 1.1 font is optional; blocked networks retain system-font fallback.
-  try {
-    if (typeof FontFace === 'function' && document.fonts && ![...document.fonts].some(f => f.family.replace(/["']/g, '') === 'Pretendard Variable')) {
-      const face = new FontFace('Pretendard Variable', "url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/variable/woff2/PretendardVariable.woff2')", {style:'normal', weight:'45 920', display:'swap'});
-      document.fonts.add(face); face.load().catch(() => { document.fonts.delete(face); });
-    }
-  } catch {}
+  // v1.220 글꼴: 설정에서 고른 글꼴 하나만 받는다. 그룹웨어 문서의 글꼴 목록에 등록하고, 이름은 문서 전체의 --bwyfgw-font 로 알려
+  // 비서(Shadow DOM)와 그룹웨어 위의 런처·빠른 이동이 함께 쓴다. 받는 동안과 막힌 때에는 그룹웨어가 이미 쓰는 NotoSans로 보인다.
+  // KoPub은 프로그램에 넣어 배포하려면 한국출판인회의의 승인이 필요하므로 받지 않고 이 PC에 설치된 것만 쓴다(local).
+  const FONTS = {
+    noto: {family: 'Noto Sans KR', faces: ['400', '500', '700'].map(w => [w, `url('https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-kr@5.2.8/files/noto-sans-kr-korean-${w}-normal.woff2')`])},
+    pretendard: {family: 'Pretendard Variable', faces: [['45 920', "url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/variable/woff2/PretendardVariable.woff2')"]]},
+    kopub: {family: 'GW KoPub Dotum', faces: [['400', 'Medium'], ['700', 'Bold']].map(([w, n]) => [w, ['KoPubWorld돋움체 ' + n, 'KoPubWorldDotum' + n, 'KoPub돋움체 ' + n, 'KoPubDotum' + n].map(x => `local('${x}')`).join(',')])},
+  };
+  const fontMiss = new Set();
+  function fontUse(id) {
+    const key = Object.hasOwn(FONTS, id) ? id : 'noto', f = FONTS[key], css = document.documentElement && document.documentElement.style;
+    const stack = `"${f.family}","NotoSans","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif`;
+    if (css && css.setProperty && css.getPropertyValue('--bwyfgw-font') !== stack) css.setProperty('--bwyfgw-font', stack);
+    if (f.asked) return;
+    f.asked = true;
+    try {
+      if (typeof FontFace !== 'function' || !document.fonts || [...document.fonts].some(x => x.family.replace(/["']/g, '') === f.family)) return;
+      for (const [weight, src] of f.faces) {
+        const face = new FontFace(f.family, src, {style: 'normal', weight, display: 'swap'});
+        document.fonts.add(face);
+        face.load().catch(() => { document.fonts.delete(face); fontMiss.add(key); fontNotePaint(); });
+      }
+    } catch {}
+  }
+  // 설정의 글꼴 항목 아래 안내: 고른 글꼴을 쓸 수 없을 때만 보인다.
+  const fontNote = () => !fontMiss.has(S.settings.font) ? '' : S.settings.font === 'kopub'
+    ? '이 PC에 KoPub 돋움체가 없어 다른 글꼴로 보입니다. <a href="https://www.kopus.org/biz-electronic-font2" target="_blank" rel="noopener">한국출판인회의에서 내려받아</a> 설치한 뒤 그룹웨어를 새로고침하세요.'
+    : '글꼴 파일을 받지 못해 다른 글꼴로 보입니다. 인터넷 연결을 확인하고 그룹웨어를 새로고침하세요.';
+  function fontNotePaint() { const n = $('#fontNote'); if (n) htmlSet(n, fontNote()); }
   // 런처는 그룹웨어 문서에 있으므로 비서의 Shadow DOM과 별도로 꾸민다.
   function fabStyle() {
     const old = document.getElementById('bwyfgw-wc-fab-style');
     const st = document.createElement('style');
     st.id = 'bwyfgw-wc-fab-style';
     st.textContent = /*@WC_TEXT@*/`
-#bwyfgw-wc-fab{position:fixed;right:22px;bottom:150px;z-index:2147483500;display:flex;align-items:center;gap:8px;box-sizing:border-box;min-height:46px;max-width:calc(100vw - 44px);padding:4px 9px 4px 5px;border:1px solid #ffffff36;border-radius:999px;cursor:pointer;user-select:none;touch-action:none;color:#fff;background:#17344a;font:700 14px/1.15 "Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sans-serif;box-shadow:0 4px 14px #102d4059;transition:background .15s,box-shadow .15s}
+#bwyfgw-wc-fab{position:fixed;right:22px;bottom:150px;z-index:2147483500;display:flex;align-items:center;gap:8px;box-sizing:border-box;min-height:46px;max-width:calc(100vw - 44px);padding:4px 9px 4px 5px;border:1px solid #ffffff36;border-radius:999px;cursor:pointer;user-select:none;touch-action:none;color:#fff;background:#17344a;font:700 14px/1.15 var(--bwyfgw-font,"Noto Sans KR","NotoSans","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif);box-shadow:0 4px 14px #102d4059;transition:background .15s,box-shadow .15s}
 #bwyfgw-wc-fab[hidden]{display:none}
 #bwyfgw-wc-fab:hover{background:#21465d;box-shadow:0 6px 18px #102d4073}
 #bwyfgw-wc-fab:active{background:#0e273a}
@@ -46,7 +67,7 @@
 #bwyfgw-wc-fab .sm small{display:block;color:#d1e7ed;font-size:12px;font-weight:500}
 #bwyfgw-wc-fab:not(.drag):is(:hover,:focus-visible) .sm{clip-path:none}
 #bwyfgw-wc-fab[aria-expanded=true] .sm{clip-path:inset(50%)}
-#bwyfgw-quick:not([hidden]){position:fixed;z-index:2147483501;box-sizing:border-box;width:min(272px,calc(100vw - 16px));padding:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;overflow:auto;background:#17344a;color:white;border-radius:12px;box-shadow:0 4px 18px #102d4059;font:600 13px/1.45 'Malgun Gothic',sans-serif}
+#bwyfgw-quick:not([hidden]){position:fixed;z-index:2147483501;box-sizing:border-box;width:min(272px,calc(100vw - 16px));padding:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;overflow:auto;background:#17344a;color:white;border-radius:12px;box-shadow:0 4px 18px #102d4059;font:600 13px/1.45 var(--bwyfgw-font,"Noto Sans KR","NotoSans","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif)}
 #bwyfgw-quick[hidden]{display:none}
 #bwyfgw-quick strong{grid-column:1/-1;color:#fff;padding:0 3px 4px;font:inherit}
 #bwyfgw-quick button{border:0;border-radius:8px;background:#294c63;color:white;cursor:pointer;font:inherit;min-height:36px;padding:4px}
@@ -106,7 +127,7 @@
   const fabBadge = fab.querySelector('.b'), fabSummary = fab.querySelector('.sm span');
   // One-time bubble after closing: tells where the work center went.
   const tipBubble = document.createElement('div');
-  tipBubble.style.cssText = 'position:fixed;right:22px;bottom:70px;z-index:2147483500;background:#202124;color:#fff;font:13px "Malgun Gothic",sans-serif;padding:9px 13px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none;max-width:280px;line-height:1.5';
+  tipBubble.style.cssText = 'position:fixed;right:22px;bottom:70px;z-index:2147483500;background:#202124;color:#fff;font:13px var(--bwyfgw-font,"Noto Sans KR","NotoSans","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif);padding:9px 13px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none;max-width:280px;line-height:1.5';
   tipBubble.textContent = 'GW 비서는 화면 가장자리의 "GW 비서" 버튼(또는 Alt+`, 숫자 1 왼쪽 키)으로 다시 엽니다.';
   let tipTimer = 0;
   fab.addEventListener('click', e => { if ((wasDrag && e.detail > 0) || e.altKey) return; open(); });
@@ -302,6 +323,7 @@
   // 값이 바뀐 것만 고친다(창 크기를 끄는 동안 같은 값을 계속 다시 써서 화면이 움찔하지 않게).
   const applyLook = () => {
     if (wcEl.dataset.fs !== String(S.settings.fontSize)) wcEl.dataset.fs = S.settings.fontSize;
+    fontUse(S.settings.font); fontNotePaint();
     wcEl.classList.toggle('dark', S.settings.theme === 'dark');
     wcEl.classList.toggle('navmini', !!S.settings.navMini);
     { const dn = S.settings.density === 'compact' ? 'c' : ''; if (wcEl.dataset.dn !== dn) wcEl.dataset.dn = dn; }
