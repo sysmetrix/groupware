@@ -3752,7 +3752,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .wh-sum .wh-ahead{display:block;margin:0}
 .wc .att-mo-gap{margin:6px 0 0;font-size:12px;color:var(--fg-secondary)}
 .wc .bd-year{flex:none}
-.wc .cal-day-head{flex-wrap:wrap}
+.wc .cal-day-head{flex-wrap:wrap;justify-content:flex-start}
+.wc .cal-day-head>.ghost{margin-left:auto}
 .wc .cal-day-att{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .wc .cal-day-att>span{flex:1 1 100%;font-size:12px}
 .wc .att-ctx{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:13px;color:var(--fg-secondary)}.wc .att-ctx:empty{display:none}.wc .att-ctx b{color:var(--fg)}
