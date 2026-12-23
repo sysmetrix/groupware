@@ -136,7 +136,7 @@ function pickInfo(idx, r) {
 export function classifyTeamRow(r, now = new Date()) {
   const c = classifyCore(r, now);
   if (!c) return c;
-  // v1.215 다른 직원의 휴가·외출·조퇴 사유는 개인 사정이라 어느 화면에도 넘기지 않는다(시간과 종류만). 내 것과 출장 목적은 그대로 보인다.
+  // v1.219 다른 직원의 휴가·외출·조퇴 사유는 개인 사정이라 어느 화면에도 넘기지 않는다(시간과 종류만). 내 것과 출장 목적은 그대로 보인다.
   const i = r.info && c.kind === 'leave' && !c.mine ? {...r.info, reason: ''} : r.info || null;
   const detail = c.kind === 'ot' ? c.detail + (i && i.reason ? ` · 사유 ${i.reason}` : '') : appInfoLine(i);
   return {...c, info: i, time: i ? i.time : '', place: i ? i.place : '', reason: i ? i.reason : '', detail};

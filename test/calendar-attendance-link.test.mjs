@@ -1,4 +1,4 @@
-// v1.215 일정·예약 ↔ 근태·연차 날짜 연결: 날짜를 넘기고, 오갈 때 보던 날을 지키고, 동료의 휴가 사유는 넘기지 않는다. 이름은 모두 지어낸 것이다.
+// v1.219 일정·예약 ↔ 근태·연차 날짜 연결: 날짜를 넘기고, 오갈 때 보던 날을 지키고, 동료의 휴가 사유는 넘기지 않는다. 이름은 모두 지어낸 것이다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
