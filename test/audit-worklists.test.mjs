@@ -6,6 +6,7 @@ import * as home from '../src/live/home-model.mjs';
 import * as todo from '../src/live/todo-plan.mjs';
 import {approvalStatus, approvalStatusSummary, AP_STATUS_KINDS, AP_STATUS_NAME} from '../src/live/briefing.mjs';
 import {handlerSource} from './lib/handlers.mjs';
+import {segBar} from './lib/ui.mjs';
 
 const source = ['home/today', 'work/approval-mail', 'home/home-view', 'todo/todo-views'].map(name =>
   readFileSync(new URL('../src/live/wc/' + name + '.js', import.meta.url), 'utf8')).join('\n');
@@ -32,7 +33,7 @@ function setup() {
     mineVisible: () => visibleActions().filter(x => isMine(x) && x.state !== 'wait'),
     STATE_NAME, STATE_GROUP: {...STATE_NAME, overdue: STATE_NAME.urgent},
     R: {...home, ...todo, approvalStatus, approvalStatusSummary, AP_STATUS_KINDS, AP_STATUS_NAME, kstNow: () => ({date: day}), isNoiseMail: x => x.subject.includes('광고')},
-    GW: {links: {compose: () => ''}}, ic: () => '', esc: x => String(x ?? '').replaceAll('"', '&quot;'),
+    GW: {links: {compose: () => ''}}, ic: () => '', segBar, esc: x => String(x ?? '').replaceAll('"', '&quot;'),
     today: () => day, isHidden: () => false, isCompleted: () => false, isSnoozed: () => false, todoMd: String,
     todoNavDue: () => todo.tdWrapUp(TD.list, new Date(day+'T03:00:00Z')).filter(t => !t.readonly),
     $: () => null, dateField: (id, v) => '<i data-date="' + id + '">' + v + '</i>', pgh: (title, sub, tools) => '<h1>' + title + '</h1>' + (sub || '') + (tools || ''),

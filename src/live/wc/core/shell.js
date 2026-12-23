@@ -309,6 +309,9 @@
   ICONS['n-gear'] = ICONS.gear.replace('<path d=', '<path fill="currentColor" fill-opacity=".14" d='); // 같은 톱니 모양을 한 번만 적는다(258자 넘는 되풀이는 CSS 포장의 풀기 식 오류를 건드린다)
   // 설명 글줄 대신 ⓘ에 둔다: 마우스를 올리거나 키보드 초점을 주면 말풍선이 뜬다(CSS만으로 그린다). cls: 'l' 왼쪽 정렬, 'r' 오른쪽 정렬
   const tip = (text, cls = '') => `<span class="infotip ${cls}" tabindex="0" role="note" aria-label="${esc(text)}" data-tip="${esc(text)}">i</span>`;
+  // 구획 단추(하나 고르기). 탭은 tabs: true로 role이 tablist가 된다. 이름·값은 여기서 이스케이프한다. 새 화면은 class="seg"를 직접 쓰지 말고 이것을 쓴다(test/ui-parts.test.mjs).
+  // items: [값, 이름, 건수(없으면 생략), {cls, title, pre}], cur: 고른 값 또는 골랐는지 묻는 함수(여러 개를 켜고 끄는 단추). pre는 화면 코드가 만든 표시(점 등)만 넣는다.
+  const segBar = (label, act, items, cur, {tabs = false} = {}) => { const is = typeof cur === 'function' ? cur : v => cur === v; return `<div class="seg" role="${tabs ? 'tablist' : 'group'}"${label ? ` aria-label="${esc(label)}"` : ''}>${items.map(([v, n, c, x = {}]) => `<button type="button" ${tabs ? `role="tab" aria-selected="${is(v)}"` : `aria-pressed="${is(v)}"`} class="${[is(v) ? 'on' : '', x.cls || ''].filter(Boolean).join(' ')}" data-act="${act}" data-v="${esc(v)}"${x.title ? ` title="${esc(x.title)}"` : ''}>${x.pre || ''}${esc(n)}${c === undefined ? '' : `<span class="c">${esc(c)}</span>`}</button>`).join('')}</div>`; };
   const ic = (n, extra = '') => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${ICONS[n] || ''}</svg>`;
   root.innerHTML = `<style>${WC_CSS}</style><div class="wc nopane" id="wc" role="region" aria-label="GW 비서"><header role="banner">
 <button class="skip-main" data-act="skipMain">본문으로 건너뛰기</button><button class="home" data-act="home" aria-label="GW 비서 처음 화면 (H)"><span class="logo">${brandImage}</span><span class="brand-name"><b id="orgName">BWYF</b><small><span class="bn-a">GW 비서</span><span class="bn-b">처음 화면으로 · H</span></small></span></button>

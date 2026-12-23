@@ -17,7 +17,7 @@ test('P1-4 완결: get_budget·get_resource_status·get_work_hours가 비식별 
 test('P1-5 완결: vMyTodo 필터·도구 통합(td-tools) 및 900px 이하 --navW:72px 자동 축소', async () => {
   const todo = todoSource();
   const css = await read('src/live/wc.css');
-  assert.match(todo, /id="tdFilterBox" role="group" aria-label="할 일 거르기"[\s\S]*<div class="seg" role="group" aria-label="상태별 거르기">/);
+  assert.match(todo, /id="tdFilterBox" role="group" aria-label="할 일 거르기"[\s\S]*\$\{segBar\('상태별 거르기', 'tdFilter'/);
   assert.match(css, /@media\(max-width:900px\)\{\.wc\{--navW:72px\}/);
 });
 

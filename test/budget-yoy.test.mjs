@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {budgetYoY} from '../src/live/budget-model.mjs';
+import {segBar} from './lib/ui.mjs';
 
 // v1.108.2 작년 같은 시기 비교: 1월~끝난 달 누계를 올해와 작년으로 견준다. 읽지 못한 달이 있으면 비교하지 않는다.
 test('끝난 달까지의 누계를 견주고 비율을 낸다', () => {
@@ -47,7 +48,7 @@ test('월별 차트가 작년 점선 눈금과 누계 문구를 그리고, 작�
   const month = (n, v) => ({rows: [{code: '항', executed: v}]});
   const cur = Array.from({length: 12}, (_, i) => month(i + 1, i < 11 ? 100 : 0)), prevM = Array.from({length: 12}, (_, i) => month(i + 1, 80));
   const mk = prev => ({project: 'A', filter: '항', q: '', table: {project: 'A', year: '2026', rows: [{code: '항', level: '세', name: '항', budget: 2000, executed: 1100, balance: 900, rate: 55}]}, monthly: {code: '항', months: cur, prev}, month: ''});
-  const ctxOf = b => { const c = {S: {budget: b, settings: {budget: []}, a: {budget: {elapsedPct: 94, url: ''}}}, esc: x => String(x ?? ''), won: String, pct: String, ic: () => '', pgh: () => '', shortLabels: a => a, ymd8: String,
+  const ctxOf = b => { const c = {S: {budget: b, settings: {budget: []}, a: {budget: {elapsedPct: 94, url: ''}}}, segBar, esc: x => String(x ?? ''), won: String, pct: String, ic: () => '', pgh: () => '', shortLabels: a => a, ymd8: String,
     R: {kstNow: () => ({y: 2026, m: 12, d: 10}), budgetYoY, budgetFlag: () => null}};
     vm.createContext(c); vm.runInContext(code + '\nthis.render = vBudget;', c); return c; };
   let html = ctxOf(mk({months: prevM})).render();

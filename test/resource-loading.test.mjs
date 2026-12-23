@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {segBar} from './lib/ui.mjs';
 
 const source = readFileSync(new URL('../src/live/wc/schedule/resource.js', import.meta.url), 'utf8');
 function setup() {
   let resolveBookings, rejectBookings;
   const pending = new Promise((resolve, reject) => { resolveBookings = resolve; rejectBookings = reject; });
   const state = {view: 'resource', res: {date:'20261114', list:[{resSeq:'1',name:'차량'}], sel:'1', bookings:null, busy:false, err:'', form:{title:'',start:'09:00',end:'10:00'}, check:null, confirm:false, done:null, seq:0, rev:0}};
-  const context = {S:state, allowed:()=>true, esc:String, ic:()=>'', pgh:()=>'', renderMain:()=>{}, logError:()=>{}, $:()=>null,
+  const context = {S:state, allowed:()=>true, segBar, esc: String, ic:()=>'', pgh:()=>'', renderMain:()=>{}, logError:()=>{}, $:()=>null,
     GW:{links:{route:()=>''}, resourceBookings:()=>pending},
     R:{kstNow:()=>({date:'2026-11-14'}), timeOptions:()=>['09:00','10:00'], bookingSpanOnDay:(b,d)=>b.start.startsWith(d), freeSlots:(b)=>b.length ? [] : [{start:'09:00',end:'18:00'}]}};
   vm.createContext(context);

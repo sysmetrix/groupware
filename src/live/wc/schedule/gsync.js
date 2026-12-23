@@ -63,7 +63,7 @@
     const stOk = i => st.status === 'all' || (st.status === 'todo' ? i.state === 'ready' : st.status === 'check' ? i.state === 'similar' || i.state === 'unverified' : st.status === 'hold' ? i.state === 'hold' : i.state === 'synced');
     const lyOk = i => st.layer === 'all' || (st.layer === 'attend' ? i.source === 'attend' : i.source === 'deadline');
     const list = plan.items.filter(i => stOk(i) && lyOk(i));
-    const c = plan.counts, seg = (cur, act, arr) => `<div class="seg">${arr.map(([k, n]) => `<button class="${cur === k ? 'on' : ''}" aria-pressed="${cur === k}" data-act="${act}" data-v="${k}">${n}</button>`).join('')}</div>`;
+    const c = plan.counts, seg = (cur, act, arr) => `${segBar('', act, arr, cur)}`;
     const bar = `<div class="bar">${seg(st.status, 'gsyncStatus', [['todo', `구글에 없음 ${c.ready}`], ['check', `확인 필요 ${c.similar + c.unverified}`], ['synced', `등록됨 ${c.synced}`], ['hold', `보류 ${c.hold}`], ['all', '전체']])}${seg(st.layer, 'gsyncLayer', [['all', '근태·기한 모두'], ['attend', '근태'], ['deadline', '기한']])}</div>`;
     const row = (ev, index) => {
       const open = st.open === ev.key;

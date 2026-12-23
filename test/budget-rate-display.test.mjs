@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as R from '../src/live/briefing.mjs';
 import {bpForecast, bpProjection} from '../src/live/todo-plan.mjs';
+import {segBar} from './lib/ui.mjs';
 
 const cases = [
   ['잔액 1,523원', 10_000_000, 9_998_477, 99.9, '거의 다 씀'],
@@ -39,7 +40,7 @@ function render(budget, executed) {
   const b = {...pin, mode: 'detail', table: {rows}, all: {projects: [{...pin, name: pin.label, rows}]}};
   const context = vm.createContext({
     R: {...R, bpForecast, bpProjection}, S: {budget: b, settings: {budget: [pin]}, a: {budget: {}}}, TD: {list: []},
-    HOME_ACTS: {}, GW: {}, root: {addEventListener() {}}, esc: String, won: String, pct, ic: () => '', pgh: () => '',
+    HOME_ACTS: {}, GW: {}, root: {addEventListener() {}}, segBar, esc: String, won: String, pct, ic: () => '', pgh: () => '',
     today: () => '2026-12-22', shortLabels: names => names,
     homeData: {loaded: true, budgetProjects: [{...pin, rows: [rows[1]]}]},
   });

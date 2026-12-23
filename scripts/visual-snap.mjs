@@ -147,7 +147,7 @@ const pageOpen = (screen, theme, deny, phase = 'open') => `(async () => {
     let e = await click('nav a[data-act="view"][data-v="settings"]'); if (!e) e = await click('#main .att-choice:has([data-k="theme"][value="dark"])');
     if (e) return {ok: false, detail: '어두운 화면으로 바꾸지 못함: ' + e};
     await wait(300);
-    if (sc.toast) for (const k of Object.keys(localStorage)) if (/tdRemind/i.test(k)) localStorage.removeItem(k); // 하루 한 번 알림을 다시 띄운다
+    if (sc.toast) for (const k of Object.keys(localStorage)) if (/tdAlertSeen/.test(k)) localStorage.removeItem(k); // 하루 한 번 알림을 다시 띄운다
     return $('#wc').classList.contains('dark') ? {ok: true} : {ok: false, detail: '어두운 화면이 적용되지 않음'};
   }
   if ($('#wc').classList.contains('dark') !== (${JSON.stringify(theme)} === 'dark')) return {ok: false, detail: '테마가 맞지 않음'};

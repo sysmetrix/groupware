@@ -188,7 +188,7 @@
     const label = mode === 'WEEK' ? `${+w0.slice(4, 6)}월 ${+w0.slice(6)}일 ~ ${w0.slice(4, 6) === w6.slice(4, 6) ? '' : `${+w6.slice(4, 6)}월 `}${+w6.slice(6)}일` : `${mk.slice(0, 4)}년 ${+mk.slice(4)}월`, unit = mode === 'WEEK' ? '주' : '달';
     const count = id => evs.filter(e => e.cid === id && R.gviewLastDay(e) >= mk + '01' && e.start <= mk + '31').length;
     const tools = `<span class="cal-nav" role="group" aria-label="보는 ${unit}"><button class="btn sm icon" data-act="gvMove" data-v="-1" aria-label="이전 ${unit}">${ic('back')}</button><b class="cal-month" aria-live="polite">${label}</b><button class="btn sm icon u-transform-scalex-1" data-act="gvMove" data-v="1" aria-label="다음 ${unit}">${ic('back')}</button><button class="btn sm" data-act="gvMove" data-v="0">오늘</button></span>
-      <div class="seg" role="group" aria-label="구글 일정 보기 방식">${GCAL_MODES.map(([k, n]) => `<button class="${mode === k ? 'on' : ''}" aria-pressed="${mode === k}" data-act="gcalMode" data-v="${k}">${n}</button>`).join('')}</div>
+      ${segBar('구글 일정 보기 방식', 'gcalMode', GCAL_MODES, mode)}
       <button class="btn sm primary" data-act="gcalNew" data-v="${st.day}">${ic('plus')}새 일정</button>
       <button class="btn sm" data-act="gcalOpen">${ic('ext')}구글 캘린더 열기</button>
       <button class="btn sm" data-act="gcalEdit">캘린더·색 설정</button>`;

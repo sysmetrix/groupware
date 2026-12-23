@@ -317,7 +317,7 @@
   // ---------- 핵심 4 다음 단계: 홈 '오늘 현황' 세 줄(할 일·일정·근태)은 요약 한 줄과 주 동작 하나를 갖고, 줄을 누르면 그 메뉴로 간다. 예산 집행·연차는 카드(v1.47) ----------
   journey = '핵심 4 다음 단계';
   check('홈으로 돌아옴', await nav('home'), '메뉴가 선택되지 않았습니다');
-  const CORE = [['할 일', '할 일 열기', 'today'], ['일정·예약', '예약하기', 'calendar'], ['근태', '근태 열기', 'attendance'], ['예산 집행', '지출결의 준비', 'budget']];
+  const CORE = [['할 일', '할 일 열기', 'today'], ['일정·예약', '예약하기', 'calendar'], ['근태', '휴가 신청', 'attendance'], ['예산 집행', '지출결의 준비', 'budget']];
   const coreRows = () => $$('.hm3-core .hm3-row');
   const coreKeys = () => coreRows().map(r => text(r.querySelector('.hm3-k'))).join('|');
   await until(() => coreRows().length === 4 && coreRows().every(r => text(r.querySelector('.hm3-v')).length > 3), 8000);

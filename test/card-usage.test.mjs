@@ -164,7 +164,7 @@ test('세금계산서 화면: 예산 집행의 하위 탭으로 연결되고 처
   const frag = readFileSync(new URL('../src/live/wc/budget/etax.js', import.meta.url), 'utf8');
   const home = readFileSync(new URL('../src/live/wc/budget/budget-home.js', import.meta.url), 'utf8');
   const view = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url), 'utf8');
-  assert.match(home, /data-act="bMode" data-v="\$\{k\}"/);
+  assert.match(home, /segBar\('증빙 종류', 'bMode', \[\['card', '카드 사용내역'\], \['etax', '세금계산서'\]\], m\)/);
   assert.match(view, /m === 'etax' && typeof vBudgetEtax === 'function'/);
   for (const act of new Set([...frag.matchAll(/data-act="(etx\w+)"/g)].map(m => m[1]))) assert.match(frag, new RegExp(`HOME_ACTS\\.${act} =`), act);
   assert.ok(!/chainRegnb|cardNb/.test(frag));

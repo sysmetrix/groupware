@@ -157,7 +157,7 @@
       ${mineErr ? retry('내 예약 현황을 확인할 수 없습니다', mineErr) : !mine ? '<div class="list"><div class="empty" role="status">내 예약 현황을 조회하는 중입니다…</div></div>' : mineList.length ? `<div class="list">${mineList.slice(0, s.mineShowAll ? undefined : 15).map(b => `<div class="row res-mine" style="grid-template-columns:150px 1fr auto"><span class="muted">${esc(fmtB(b))}</span><div class="mn"><div class="t">${esc(b.title)}</div><div class="muted">${esc(b.name)}${b.desc ? ' · ' + esc(b.desc) : ''}</div></div><div class="w">${resBadge(b.status)}</div></div>`).join('')}</div>${mineList.length > 15 ? `<button type="button" class="btn sm" data-act="resMineMore">${s.mineShowAll ? '간단히 보기' : `나머지 ${mineList.length - 15}건 더 보기`}</button>` : ''}` : `<div class="gv-empty">${hidden && !s.showInactive ? '표시할 예약이 없습니다. 취소·반려 이력은 위에서 확인할 수 있습니다.' : '조회된 내 예약이 없습니다'}</div>`}`;
     const body = !s.list ? err ? retry('자원 정보를 읽지 못했습니다', err) : '<div role="status">자원 목록을 조회하는 중입니다…</div>'
       : !s.list.length ? '<div class="empty"><b>예약할 수 있는 자원이 없습니다</b></div>'
-      : `<div class="bar"><div class="seg">${s.list.map(r => `<button class="${r.resSeq === s.sel ? 'on' : ''}" data-act="resSel" aria-pressed="${r.resSeq === s.sel}" data-v="${esc(r.resSeq)}">${esc(r.name)}</button>`).join('')}</div>
+      : `<div class="bar">${segBar('자원 고르기', 'resSel', s.list.map(r => [r.resSeq, r.name]), s.sel)}
           <button class="btn sm icon" data-act="resDay" data-v="-1" aria-label="이전 날">${ic('back')}</button>
           ${typeof dateField === 'function' ? dateField('resDate', ymdDash(s.date), '예약 날짜', {}) : ''}
           <button class="btn sm icon u-transform-scalex-1" data-act="resDay" data-v="1" aria-label="다음 날">${ic('back')}</button>

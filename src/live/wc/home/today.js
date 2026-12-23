@@ -7,7 +7,7 @@
   const todoSrcNow = () => { if (S.todoSrc === undefined && typeof TD === 'object' && TD) S.todoSrc = TD.src === 'gw' ? 'gw' : 'all'; return S.view === 'mytodo' ? 'mine' : S.todoSrc === 'gw' ? 'gw' : 'all'; };
   function todoSrcSeg() {
     const cur = todoSrcNow();
-    return `<div class="seg" role="group" aria-label="할 일 출처">${[['all', '전체'], ['gw', '그룹웨어'], ['mine', '개인']].map(([k, n]) => `<button class="${cur === k ? 'on' : ''}" aria-pressed="${cur === k}" data-act="todoSrc" data-v="${k}">${n}</button>`).join('')}</div>`;
+    return `${segBar('할 일 출처', 'todoSrc', [['all', '전체'], ['gw', '그룹웨어'], ['mine', '개인']], cur)}`;
   }
   // 전체 보기에 넣을 개인 ToDo: 오늘까지(기한 지남 포함)와 그 뒤. 목록 검색어를 같이 적용한다.
   function todayPersonal() {
@@ -47,11 +47,11 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
     <button role="tab" aria-selected="${tab === 'mine'}" class="${tab === 'mine' ? 'on' : ''}" data-act="setTodayTab" data-v="mine">처리·확인<span class="c">${mine.length}</span></button>
     <button role="tab" aria-selected="${tab === 'ref'}" class="${tab === 'ref' ? 'on' : ''}" data-act="setTodayTab" data-v="ref" title="부서 접수·배부 등 부서 문서담당자가 처리하는 공문">부서 참고<span class="c">${refN}</span></button>
   </div>` : ''}
-  ${src === 'gw' && areas.length > 1 ? `<div class="seg" role="tablist" aria-label="그룹웨어 업무 영역">${areas.map(([a, n]) => `<button role="tab" aria-selected="${f.area === a}" class="${f.area === a ? 'on' : ''}" data-act="area" data-v="${a}">${n}<span class="c">${acnt(a)}</span></button>`).join('')}</div>` : ''}
+  ${src === 'gw' && areas.length > 1 ? segBar('그룹웨어 업무 영역', 'area', areas.map(([a, n]) => [a, n, acnt(a)]), f.area, {tabs: true}) : ''}
   <label class="srch-in"><input type="search" class="inp grow" id="qfilter" placeholder="목록에서 검색" value="${esc(f.q)}" aria-label="목록에서 검색"></label>
-  ${tab === 'mine' && (f.level === 'all' || f.level === 'urgent') && !f.showHidden ? `<button class="chip ${f.level === 'urgent' ? 'on' : ''}" aria-pressed="${f.level === 'urgent'}" data-act="stateFilter" data-v="urgent">${src === 'all' ? '급한 일·오늘까지' : '급한 일만'}</button>` : ''}
-  ${f.level !== 'all' && (f.level !== 'urgent' || f.showHidden) ? `<button class="chip on" data-act="stateFilter" data-v="all" title="이 조건 풀기">${esc(STATE_GROUP[f.level] || '')}만 ${ic('x')}</button>` : ''}
-  ${doneN || f.showHidden === 'done' ? `<button class="chip ${f.showHidden === 'done' ? 'on' : ''}" aria-pressed="${f.showHidden === 'done'}" data-act="showHidden" data-v="done" title="완료로 표시한 항목">${ic('check')}완료 ${doneN}</button>` : ''}${hiddenN || f.showHidden === true ? `<button class="chip ${f.showHidden === true ? 'on' : ''}" aria-pressed="${f.showHidden === true}" data-act="showHidden" data-v="hide" title="이 화면에서 숨기거나 내일로 미룬 항목">${ic('eye')}숨긴 항목 ${hiddenN}</button>` : ''}
+  ${tab === 'mine' && (f.level === 'all' || f.level === 'urgent') && !f.showHidden ? `<button class="btn sm ${f.level === 'urgent' ? 'on' : ''}" aria-pressed="${f.level === 'urgent'}" data-act="stateFilter" data-v="urgent">${src === 'all' ? '급한 일·오늘까지' : '급한 일만'}</button>` : ''}
+  ${f.level !== 'all' && (f.level !== 'urgent' || f.showHidden) ? `<button class="btn sm on" data-act="stateFilter" data-v="all" title="이 조건 풀기">${esc(STATE_GROUP[f.level] || '')}만 ${ic('x')}</button>` : ''}
+  ${doneN || f.showHidden === 'done' ? `<button class="btn sm ${f.showHidden === 'done' ? 'on' : ''}" aria-pressed="${f.showHidden === 'done'}" data-act="showHidden" data-v="done" title="완료로 표시한 항목">${ic('check')}완료 ${doneN}</button>` : ''}${hiddenN || f.showHidden === true ? `<button class="btn sm ${f.showHidden === true ? 'on' : ''}" aria-pressed="${f.showHidden === true}" data-act="showHidden" data-v="hide" title="이 화면에서 숨기거나 내일로 미룬 항목">${ic('eye')}숨긴 항목 ${hiddenN}</button>` : ''}
   <span id="focusSlot" class="today-focus">${focusBtnHtml()}</span>
 </div>
 
