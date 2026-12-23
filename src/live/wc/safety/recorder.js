@@ -8,10 +8,11 @@
   // '선택 삭제', '저장 후 닫기'처럼 앞뒤에 말이 붙은 단추도 묻는다. 아닌 것까지 묻는 쪽이 안전하다.
   const REC_RISKY = /(?:상신|결재|삭제|발송|전송|보내기|제출|승인|반려|회수|저장|확정|신청|등록|접수|폐기)(?:하기)?(?:\(\d+건?\))?$|^(?:상신|결재|삭제|발송|전송|제출|승인|반려|회수|저장|확정|등록|폐기)(?:후|및|하고)/;
   const recRisk = label => { const t = String(label || '').replace(/\s+/g, ''); return !!t && (REC_DANGER.test(t) || (t.length <= 20 && REC_RISKY.test(t))); };
+  const recInner = b => (b.querySelectorAll ? [...b.querySelectorAll('img[alt],[title],[aria-label]')].slice(0, 5).map(x => x.alt || x.title || x.getAttribute('aria-label')) : []);
   // 클릭 대상(버튼) 이름을 글자, 값, aria-label, title 어디서든 찾아 위험 여부를 판단한다.
-  const recDanger = el => { const b = (el.closest && el.closest(GW_SEL.clickable)) || el; return [b.innerText, b.value, b.getAttribute && b.getAttribute('aria-label'), b.title].map(x => rNorm(x).replace(/\s+/g, '')).find(recRisk) || ''; };
+  const recDanger = el => { const b = (el.closest && el.closest(GW_SEL.clickable)) || el; return [b.innerText, b.value, b.getAttribute && b.getAttribute('aria-label'), b.title, ...recInner(b)].map(x => rNorm(x).replace(/\s+/g, '')).find(recRisk) || ''; };
   // 단추인데 글자·이름이 하나도 없으면(아이콘) 무엇인지 알 수 없다.
-  const recBlank = el => { const b = el.closest && el.closest(GW_SEL.clickable); return !!b && ![b.innerText, b.value, b.getAttribute('aria-label'), b.title, ...[...b.querySelectorAll('img[alt],[title],[aria-label]')].map(x => x.alt || x.title || x.getAttribute('aria-label'))].some(x => rNorm(x)); };
+  const recBlank = el => { const b = el.closest && el.closest(GW_SEL.clickable); return !!b && ![b.innerText, b.value, b.getAttribute('aria-label'), b.title, ...recInner(b)].some(x => rNorm(x)); };
   const REC_DATA_ATTRS = ['data-testid', 'data-id', 'data-code', 'data-name', 'name'];
   const rNorm = s => (s || '').replace(/\s+/g, ' ').trim();
   const rVisible = el => !!(el && el.isConnected && el.getClientRects().length > 0);
@@ -33,11 +34,11 @@
   }
   const REC_LABEL = 'label, .obt-label, th, .form-label';
   // 이름표에 딸린 칸들: for 로 가리킨 칸 → 이름표 다음부터 다음 이름표 앞까지 → 같은 줄 전체. 한 줄에 이름표가 둘이어도 제 칸을 먼저 찾는다.
-  function recLabelFields(doc, lb, tag) {
+  function recLabelFields(doc, lb, tag, near) {
     const out = [], forId = lb.getAttribute('for'), t = forId && doc.getElementById(forId);
     if (t) out.push(t);
     const cell = lb.closest('th, td') || lb;
-    for (let n = cell.nextElementSibling; n && !n.matches(REC_LABEL); n = n.nextElementSibling) { if (n.matches(tag)) out.push(n); out.push(...n.querySelectorAll(tag)); }
+    if (near) for (let n = cell.nextElementSibling; n && !n.matches(REC_LABEL); n = n.nextElementSibling) { if (n.matches(tag)) out.push(n); out.push(...n.querySelectorAll(tag)); }
     const scope = lb.closest('tr, .obt-field, .form-group, div') || lb.parentElement;
     if (scope) out.push(...scope.querySelectorAll(tag));
     return out;
@@ -57,7 +58,7 @@
       if (cand.by === 'data' || cand.by === 'css') list = [...doc.querySelectorAll(cand.value)];
       else if (cand.by === 'aria') list = [...doc.querySelectorAll(`${tag}[aria-label=${JSON.stringify(cand.value)}]`)];
       else if (cand.by === 'placeholder') list = [...doc.querySelectorAll(`${tag}[placeholder=${JSON.stringify(cand.value)}]`)];
-      else if (cand.by === 'label') list = [...new Set([...doc.querySelectorAll(REC_LABEL)].filter(l => rNorm(l.textContent) === cand.value).flatMap(l => recLabelFields(doc, l, tag)))];
+      else if (cand.by === 'label') list = [...new Set([...doc.querySelectorAll(REC_LABEL)].filter(l => rNorm(l.textContent) === cand.value).flatMap(l => recLabelFields(doc, l, tag, cand.v === 2)))]; // v 가 없는 예전 기록은 예전 순서 그대로 찾는다
       else if (cand.by === 'text') list = [...doc.querySelectorAll(tag)].filter(el => el.children.length <= 3 && rNorm(el.innerText || el.textContent) === cand.value);
     } catch { return []; }
     const vis = list.filter(rVisible);
@@ -71,7 +72,7 @@
     const ph = rNorm(el.getAttribute('placeholder')); if (ph) raw.push({by: 'placeholder', value: ph, tag});
     const lb = recLabelOf(el);
     const lbTxt = lb ? rNorm(lb.textContent) : '';
-    if (lbTxt && lbTxt.length <= 25) raw.push({by: 'label', value: lbTxt, tag});
+    if (lbTxt && lbTxt.length <= 25) raw.push({by: 'label', value: lbTxt, tag, v: 2});
     const txt = rNorm(el.innerText || el.textContent);
     if (txt && txt.length <= 40 && el.children.length <= 3 && !['input', 'textarea', 'select'].includes(tag)) raw.push({by: 'text', value: txt, tag});
     const parts = []; let cur = el;
@@ -205,8 +206,9 @@
       }
       throw new Error(`요소를 찾지 못했습니다: ${JSON.stringify((selectors || [])[0])}`);
     };
-    // 금액 쉼표나 날짜 줄표처럼 화면이 모양만 바꾼 값은 같은 값으로 본다.
-    const sameValue = (a, b) => { const n = x => String(x ?? '').replace(/(\d)[,\-\/](?=\d)/g, '$1').trim(); return String(a ?? '') === String(b ?? '') || n(a) === n(b); };
+    // 화면이 모양만 바꾼 값은 같은 값으로 본다: 세 자리 쉼표가 붙은 금액, 구분 기호만 다른 여덟 자리 날짜. 문서번호 같은 다른 값은 똑같아야 한다.
+    const plain = x => { const t = String(x ?? '').trim(), d = /^(\d{4})([-\/.]?)(\d{2})\2(\d{2})\.?$/.exec(t); return /^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(t) ? t.replace(/,/g, '') : d ? d[1] + d[3] + d[4] : t; };
+    const sameValue = (a, b) => String(a ?? '') === String(b ?? '') || plain(a) === plain(b);
     const exec = async (step, vars) => {
       let confirmed = false, asked = false;
       if (step.type === 'confirm') {
@@ -219,7 +221,7 @@
       const {el, used, other} = await waitTarget(step.frame, step.selectors, step.timeoutMs || 8000, ['click', 'dblclick'].includes(step.type) ? step.label : '');
       if (asked || (other && recDanger(el))) { await confirmEl('danger', el, {name: nameOf(el) || '이름 없는 단추', was: step.label || ''}, step); confirmed = true; }
       else if (other) await confirmEl('other', el, {name: other, was: step.label}, step);
-      const dl = step.type === 'assert' || step.type === 'waitFor' ? '' : recDanger(el);
+      const dl = ['assert', 'waitFor', 'type', 'select'].includes(step.type) ? '' : recDanger(el); // 값 넣기는 단추를 누르지 않으므로 보호 장치를 풀지 않는다
       if (step.type === 'key' && (step.key === 'Enter' || step.key === ' ' || step.key === 'Spacebar' || step.ctrlKey) && !confirmed) {
         await confirmEl('key', el, {name: step.key}, step);
       }
@@ -247,7 +249,7 @@
           if (aborted) throw new Error('재생 중단됨');
           if (Date.now() - t1 > 6000) throw new Error('입력 확인 실패: 값이 화면에 유지되지 않았습니다');
           await wait(400);
-          cur = (await waitTarget(step.frame, step.selectors, 3000)).el;
+          cur = (await waitTarget(step.frame, step.selectors, Math.max(300, 6000 - (Date.now() - t1)))).el;
         }
       }
       else if (step.type === 'check') { if (!!el.checked !== !!step.checked) el.click(); }

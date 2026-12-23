@@ -105,10 +105,12 @@ export function rcScrub(m) {
     const v = rcVarOf(s.value), kind = rcSecretKind(v ? {...s, value: vars[v]} : s);
     if (kind && v) { s.secret = true; hidden.push(kind); }
     else if (kind) { s.value = ''; s.value = `{{${rcVarName(m.steps, s, kind)}}}`; s.secret = true; hidden.push(kind); }
-    if (RC_RRN.test(String(s.label || ''))) s.label = '';
-    if (Array.isArray(s.selectors) && s.selectors.some(c => c && RC_RRN.test(c.value))) { const keep = s.selectors.filter(c => c && !RC_RRN.test(c.value)); if (keep.length) s.selectors = keep; }
+    if (RC_RRN.test(JSON.stringify([s.label, s.options, s.type === 'select' ? s.value : '', s.expectText]))) { s.label = ''; delete s.options; if (s.type === 'select') s.value = ''; if (s.expectText) s.expectText = ''; hidden.push('주민등록번호'); }
+    if (Array.isArray(s.selectors) && s.selectors.some(c => c && RC_RRN.test(c.value))) { const keep = s.selectors.filter(c => c && !RC_RRN.test(c.value)); s.selectors = keep.length ? keep : [{by: 'text', value: '(지운 값)', tag: '*', nth: 0}]; hidden.push('주민등록번호'); }
   });
   for (const v of rcVars(m.steps)) if (v.secret) delete vars[v.name];
+  if (RC_RRN.test(m.name || '')) m.name = '이름 없는 작업';
+  if (m.screen && RC_RRN.test(m.screen.title || '')) m.screen.title = '그룹웨어 화면';
   return [...new Set(hidden)];
 }
 /** 기록을 마칠 때: 정리하고 민감한 값을 지운다. {steps, hidden: [종류]} */
@@ -142,7 +144,7 @@ function rcStepIn(s, nested) {
     if (!c || !RC_BY.includes(c.by) || typeof c.value !== 'string' || !c.value || c.value.length > 600) throw new Error('단계의 자리 정보가 올바르지 않습니다');
     const tag = c.tag === undefined ? '*' : String(c.tag);
     if (!/^(?:\*|[a-z][a-z0-9-]{0,40})$/.test(tag)) throw new Error('단계의 자리 정보가 올바르지 않습니다');
-    return {by: c.by, value: c.value, tag, nth: Number.isInteger(c.nth) && c.nth >= 0 ? c.nth : 0};
+    return {by: c.by, value: c.value, tag, nth: Number.isInteger(c.nth) && c.nth >= 0 ? c.nth : 0, ...(c.v === 2 ? {v: 2} : {})};
   });
   if (s.label !== undefined) o.label = rcStr(s.label, 60);
   if (s.value !== undefined) o.value = rcStr(s.value, 20000);
@@ -180,6 +182,6 @@ export function rcExport(src) {
 export function rcScreenState(saved, now) {
   if (!now) return 'none';
   if (!saved || !(saved.url || saved.title)) return 'unknown';
-  if (saved.url && saved.url === now.url) return 'same';
+  if (saved.url && saved.url === now.url) return saved.at && now.at && saved.at !== now.at ? 'title' : 'same'; // 주소는 같아도 화면 안에서 다른 메뉴로 옮겨 갔을 수 있다
   return rcTrim(saved.title) && rcTrim(saved.title) === rcTrim(now.title) ? 'title' : 'other';
 }

@@ -8,10 +8,10 @@
 flowchart LR
   mcore_storage_js["core/storage<br/>391줄"]
   mcore_gw_dom_js["core/gw-dom<br/>14줄"]
-  mcore_shell_js["core/shell<br/>312줄"]
+  mcore_shell_js["core/shell<br/>314줄"]
   mcore_data_js["core/data<br/>213줄"]
-  mcore_timers_keys_js["core/timers-keys<br/>182줄"]
-  mcore_views_js["core/views<br/>400줄"]
+  mcore_timers_keys_js["core/timers-keys<br/>184줄"]
+  mcore_views_js["core/views<br/>473줄"]
   mhome_today_js["home/today<br/>189줄"]
   mcore_charts_js["core/charts<br/>144줄"]
   mwork_approval_mail_js["work/approval-mail<br/>370줄"]
@@ -26,8 +26,8 @@ flowchart LR
   mwork_mail_pane_js["work/mail-pane<br/>122줄"]
   mwork_mail_compose_js["work/mail-compose<br/>223줄"]
   mtodo_hide_snooze_undo_js["todo/hide-snooze-undo<br/>268줄"]
-  mcore_overlays_js["core/overlays<br/>474줄"]
-  mcore_events_js["core/events<br/>189줄"]
+  mcore_overlays_js["core/overlays<br/>558줄"]
+  mcore_events_js["core/events<br/>190줄"]
   mwork_receipt_js["work/receipt<br/>133줄"]
   mcore_lifecycle_js["core/lifecycle<br/>232줄"]
   mchat_command_console_js["chat/command-console<br/>435줄"]
@@ -35,8 +35,8 @@ flowchart LR
   mdrafting_temp_save_js["drafting/temp-save<br/>27줄"]
   mdrafting_payment_goods_js["drafting/payment-goods<br/>195줄"]
   mdrafting_plan_draft_js["drafting/plan-draft<br/>300줄"]
-  msafety_recorder_js["safety/recorder<br/>294줄"]
-  msafety_recorder_view_js["safety/recorder-view<br/>424줄"]
+  msafety_recorder_js["safety/recorder<br/>296줄"]
+  msafety_recorder_view_js["safety/recorder-view<br/>428줄"]
   msafety_governance_js["safety/governance<br/>338줄"]
   mbudget_expense_js["budget/expense<br/>140줄"]
   mbudget_expense_entry_js["budget/expense-entry<br/>262줄"]
@@ -130,21 +130,20 @@ flowchart LR
   mcore_data_js -->|2| mtodo_hide_snooze_undo_js
   mcore_data_js -->|2| mwork_detail_pane_js
   mcore_timers_keys_js -->|4| mcore_data_js
-  mcore_timers_keys_js -->|8| mcore_views_js
+  mcore_timers_keys_js -->|9| mcore_views_js
   mcore_timers_keys_js -->|2| mcore_lifecycle_js
   mcore_timers_keys_js -->|5| mwork_detail_pane_js
   mcore_timers_keys_js -->|3| mcore_shell_js
   mcore_timers_keys_js -->|2| mhome_home_view_js
   mcore_timers_keys_js -->|2| mcore_date_picker_js
-  mcore_timers_keys_js -->|5| mcore_overlays_js
+  mcore_timers_keys_js -->|7| mcore_overlays_js
   mcore_timers_keys_js -->|10| mtodo_hide_snooze_undo_js
   mcore_timers_keys_js -->|3| mwork_notifications_people_js
   mcore_timers_keys_js -->|2| mwork_approval_mail_js
   mcore_timers_keys_js -->|2| mbudget_budget_js
-  mcore_timers_keys_js -->|2| mwork_search_board_js
   mcore_timers_keys_js -->|2| mchat_ai_js
   mcore_views_js -->|11| mcore_storage_js
-  mcore_views_js -->|8| mcore_shell_js
+  mcore_views_js -->|9| mcore_shell_js
   mcore_views_js -->|4| mcore_lifecycle_js
   mcore_views_js -->|7| msettings_report_settings_js
   mcore_views_js -->|6| mtodo_todo_js
@@ -155,8 +154,8 @@ flowchart LR
   mcore_views_js -->|6| mwork_notifications_people_js
   mcore_views_js -->|2| mtodo_todo_views_js
   mcore_views_js -->|2| mworkcenter_browser_js
+  mcore_views_js -->|4| mhome_home_view_js
   mcore_views_js -->|5| mwork_approval_mail_js
-  mcore_views_js -->|3| mhome_home_view_js
   mcore_views_js -->|2| mcore_charts_js
   mcore_views_js -->|2| mschedule_calendar_js
   mcore_views_js -->|2| mbudget_budget_js
@@ -257,7 +256,7 @@ flowchart LR
   mcore_events_js -->|4| mcore_shell_js
   mcore_events_js -->|3| mcore_views_js
   mcore_events_js -->|6| mcore_storage_js
-  mcore_events_js -->|12| mcore_overlays_js
+  mcore_events_js -->|14| mcore_overlays_js
   mcore_events_js -->|2| mcore_usage_js
   mcore_events_js -->|2| mcore_lifecycle_js
   mcore_events_js -->|2| mwork_approval_mail_js
@@ -781,6 +780,8 @@ flowchart LR
   a_theme --> f_toast["toast()"]
   a_palRun(["palRun"])
   a_palRun --> f_palExec["palExec()"]
+  a_srchRun(["srchRun"])
+  a_srchRun --> f_srchExec["srchExec()"]
   a_area(["area"])
   a_area --> f_renderMain["renderMain()"]
   a_showHidden(["showHidden"])
@@ -841,8 +842,6 @@ flowchart LR
   a_chatHomeClose(["chatHomeClose"])
   a_chatHomeClose --> f_chatState["chatState()"]
   a_chatHomeClose --> f_renderMain["renderMain()"]
-  a_chatChip(["chatChip"])
-  a_chatChip --> f_chatSend["chatSend()"]
 ```
 
 ## 규모
@@ -851,10 +850,10 @@ flowchart LR
 |---|---|---|
 | core/storage.js | 391 | 59 |
 | core/gw-dom.js | 14 | 1 |
-| core/shell.js | 312 | 37 |
+| core/shell.js | 314 | 37 |
 | core/data.js | 213 | 29 |
-| core/timers-keys.js | 182 | 11 |
-| core/views.js | 400 | 45 |
+| core/timers-keys.js | 184 | 11 |
+| core/views.js | 473 | 51 |
 | home/today.js | 189 | 19 |
 | core/charts.js | 144 | 12 |
 | work/approval-mail.js | 370 | 55 |
@@ -869,8 +868,8 @@ flowchart LR
 | work/mail-pane.js | 122 | 5 |
 | work/mail-compose.js | 223 | 8 |
 | todo/hide-snooze-undo.js | 268 | 32 |
-| core/overlays.js | 474 | 34 |
-| core/events.js | 189 | 9 |
+| core/overlays.js | 558 | 45 |
+| core/events.js | 190 | 9 |
 | work/receipt.js | 133 | 4 |
 | core/lifecycle.js | 232 | 22 |
 | chat/command-console.js | 435 | 21 |
@@ -878,8 +877,8 @@ flowchart LR
 | drafting/temp-save.js | 27 | 2 |
 | drafting/payment-goods.js | 195 | 19 |
 | drafting/plan-draft.js | 300 | 10 |
-| safety/recorder.js | 294 | 20 |
-| safety/recorder-view.js | 424 | 50 |
+| safety/recorder.js | 296 | 21 |
+| safety/recorder-view.js | 428 | 50 |
 | safety/governance.js | 338 | 39 |
 | budget/expense.js | 140 | 18 |
 | budget/expense-entry.js | 262 | 6 |

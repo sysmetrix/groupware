@@ -24,11 +24,11 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 729: 다른 영역 370, 같은 영역 다른 파일 280, 같은 파일 48, 조각 밖 31.
+전체 732: 다른 영역 370, 같은 영역 다른 파일 283, 같은 파일 48, 조각 밖 31.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 105 | 72 | 23 | 2 | 8 |
+| core | 108 | 72 | 26 | 2 | 8 |
 | home | 50 | 41 | 5 | 2 | 2 |
 | todo | 100 | 34 | 57 | 8 | 1 |
 | schedule | 9 | 8 | 1 | 0 | 0 |
@@ -66,7 +66,7 @@
 | `chatDayTimer` | chat/ui.js | core/lifecycle.js |
 | `chatKey` | chat/ui.js | core/timers-keys.js |
 | `chatNoteFromView` | chat/ui.js | core/views.js |
-| `chatSend` | chat/engine.js | core/timers-keys.js |
+| `chatSend` | chat/engine.js | core/overlays.js |
 | `executeCommandWorkflow` | chat/command-console.js | core/timers-keys.js |
 | `getActionHistory` | chat/command-console.js | core/overlays.js |
 | `openAi` | chat/ai.js | core/overlays.js |
@@ -78,7 +78,7 @@
 | `openResultPlanPicker` | drafting/draft-engine.js | core/overlays.js |
 | `payPlanChanged` | drafting/payment-goods.js | core/events.js |
 | `payRowsFollowPlan` | drafting/payment-goods.js | core/events.js |
-| `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/lifecycle.js, core/overlays.js, core/timers-keys.js, core/usage.js |
+| `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/lifecycle.js, core/overlays.js, core/timers-keys.js, core/usage.js, core/views.js |
 | `homeInfoKick` | home/home-view.js | core/views.js |
 | `homeLiveTick` | home/home-view.js | core/motion.js |
 | `homeNowMin` | home/home-view.js | core/motion.js |
@@ -95,7 +95,7 @@
 | `polMemoInput` | policy/modes.js | core/events.js |
 | `polSecChange` | policy/modes.js | core/events.js |
 | `vPolicy` | policy/modes.js | core/views.js |
-| `allowed` | safety/governance.js | core/overlays.js, core/timers-keys.js, core/views.js |
+| `allowed` | safety/governance.js | core/overlays.js, core/views.js |
 | `autoUpdate` | safety/governance.js | core/lifecycle.js |
 | `autoUpdateApply` | safety/governance.js | core/lifecycle.js |
 | `checkUpdate` | safety/governance.js | core/lifecycle.js |
@@ -210,7 +210,7 @@
 | `renderPane` | work/detail-pane.js | core/views.js |
 | `returnFromOriginalScreen` | work/detail-pane.js | core/lifecycle.js, core/timers-keys.js |
 | `runMailSearch` | work/approval-mail.js | core/timers-keys.js |
-| `runSearch` | work/search-board.js | core/overlays.js, core/timers-keys.js, core/views.js |
+| `runSearch` | work/search-board.js | core/overlays.js, core/views.js |
 | `searchFromInputs` | work/search-board.js | core/timers-keys.js |
 | `searchSetKeyword` | work/search-board.js | core/views.js |
 | `selectAction` | work/detail-pane.js | core/overlays.js, core/views.js |

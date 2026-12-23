@@ -20,7 +20,8 @@
   // 지금 처리 창의 화면. 특정 문서·메일이 아니라 양식·메뉴로 연 화면만 주소를 남겨 다시 열 수 있게 한다.
   function recScreenNow() {
     if (!S.pane.url || !recFrameDocNow()) return null;
-    return {title: rNorm(($('#paneName') || {}).textContent).slice(0, 80) || '그룹웨어 화면', url: S.pane.url, again: !!(S.sel && S.sel.type === 'frame')};
+    let at = ''; try { at = recFrameDocNow().location.href.replace(/^[^#]*/, '').split('?')[0]; } catch {}
+    return {at, title: rNorm(($('#paneName') || {}).textContent).slice(0, 80) || '그룹웨어 화면', url: S.pane.url, again: !!(S.sel && S.sel.type === 'frame')};
   }
   const recWhen = t => new Date(t).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false});
   const recNames = m => [...new Set(m.steps.filter(s => s.type === 'confirm' && s.nextAction).map(s => R.rcTargetName(s.nextAction)).filter(Boolean))];
@@ -85,7 +86,7 @@
     const {steps, hidden} = R.rcFinish(raw), now = Date.now(), names = new Set(macroLoad().map(m => m.name));
     const base = (recScreen && recScreen.title) || `기록 ${recWhen(now)}`;
     let name = base; for (let i = 2; names.has(name); i++) name = `${base} ${i}`;
-    pendingRecording = {version: '1.1', id: 'm' + now.toString(36), name, createdAt: now, screen: recScreen ? {title: recScreen.title, url: recScreen.again ? recScreen.url : ''} : null, vars: {}, steps};
+    pendingRecording = {version: '1.1', id: 'm' + now.toString(36), name, createdAt: now, screen: recScreen ? {title: recScreen.title, url: recScreen.again ? recScreen.url : '', at: recScreen.at} : null, vars: {}, steps};
     recEdit('', hidden);
   }
 
@@ -170,8 +171,8 @@
     const ok = macroPut(recDraft.m), el = $('#recSaved');
     if (ok) { if (el) el.textContent = '저장했습니다'; return true; }
     // 저장이 막히면 고친 내용을 '저장하지 않은 기록'으로 들고 있는다. 예전 저장본이 실행되거나 고친 것이 사라지지 않게.
-    if (!pendingRecording) { pendingRecording = recDraft.m; recDraft.isNew = true; recEditDraw(); }
-    toast(recSaveFail());
+    if (!pendingRecording) { pendingRecording = recDraft.m; recDraft.isNew = true; recEditDraw(); toast(recSaveFail()); }
+    else toast('저장하지 못했습니다. 보관 중인 다른 기록을 먼저 저장하거나 버린 뒤 다시 고쳐 주세요.');
     return false;
   }
   function recEditChange(e) {
@@ -267,7 +268,7 @@
       <p class="rec-err" id="recErr" role="alert"></p>
       <div class="rec-acts"><button class="btn ghost" data-act="openRec">목록으로</button><button class="btn ghost" data-act="recEdit" data-id="${esc(id)}">고치기</button><span></span><button class="btn${tried ? '' : ' primary'}" data-act="recPlay" data-id="${esc(id)}" data-mode="step"${go ? '' : ' disabled'}>한 단계씩 실행</button><button class="btn${tried ? ' primary' : ''}" data-act="recPlay" data-id="${esc(id)}" data-mode="auto"${go ? '' : ' disabled'}>끝까지 실행</button></div>
       ${tried || !go ? '' : '<p class="rec-note rec-right">처음 실행할 때는 한 단계씩 확인하는 쪽이 안전합니다.</p>'}`);
-    $('#overlay .rec-prep').dataset.url = now ? now.url : '';
+    $('#overlay .rec-prep').dataset.url = now ? now.url + now.at : '';
     setTimeout(() => { const i = $('#overlay .rec-prep [data-var]'); if (i) { i.focus(); if (i.select) i.select(); } }, 80);
   }
   async function recOpenHere(id) {
@@ -305,7 +306,7 @@
     const view = {
       open: ['화면을 여는 중입니다…', recBtn('stop', '중지')],
       run: [`${pos} · ${recStepHtml(s, r.vars)}`, recBtn('pause', '일시정지') + recBtn('stop', '중지')],
-      gate: [`다음 ${pos} · ${recStepHtml(s, r.vars)}`, recBtn('next', '이 단계 실행', 'primary') + recBtn('skip', '건너뛰기', 'ghost') + recBtn('auto', '끝까지 실행') + recBtn('stop', '중지')],
+      gate: [`${r.fresh ? '화면이 새로 열렸습니다. 확인하고 이어 가세요. ' : ''}다음 ${pos} · ${recStepHtml(s, r.vars)}`, recBtn('next', '이 단계 실행', 'primary') + recBtn('skip', '건너뛰기', 'ghost') + recBtn('auto', '끝까지 실행') + recBtn('stop', '중지')],
       ask: [`${pos} · ${esc(r.q)}`, recBtn('no', '누르지 않고 끝내기') + recBtn('yes', r.yes || '누르기', r.kind === 'danger' ? 'danger' : 'primary')],
       fail: [`${pos} · ${esc(r.err)}`, recBtn('retry', '다시 시도', 'primary') + recBtn('skip', '건너뛰기') + recBtn('stop', '중지')],
       done: [esc(r.end), recBtn('again', '다시 실행') + recBtn('close', '닫기', 'primary')],
@@ -348,7 +349,8 @@
     const m = macroFind(id), dlg = $('#overlay .rec-prep');
     if (!m || !m.steps.length) return;
     if (!dlg) { recPrep(id); return; } // 무엇을 실행하는지 본 뒤에만 실행한다
-    if ((dlg.dataset.url || '') !== ((recScreenNow() || {}).url || '')) { recPrep(id); toast('처리 창의 화면이 바뀌었습니다. 다시 확인해 주세요.'); return; }
+    const here = recScreenNow();
+    if ((dlg.dataset.url || '') !== (here ? here.url + here.at : '')) { recPrep(id); toast('처리 창의 화면이 바뀌었습니다. 다시 확인해 주세요.'); return; }
     const vars = {}, list = R.rcVars(m.steps), boxes = [...dlg.querySelectorAll('[data-var]')];
     boxes.forEach(b => { vars[list[+b.dataset.var].name] = b.value; });
     const empty = boxes.find(b => !b.value.trim());
@@ -378,6 +380,8 @@
         onProgress: (k, res) => { run.log[k] = res; },
         beforeStep: async (s, k) => {
           run.at = k; recSpotOff();
+          // 실행 도중 그룹웨어 화면이 통째로 새로 열렸으면(다시 읽기·로그인 만료 등) 다음 단계부터 사람이 보고 넘긴다.
+          const d = recFrameDocNow(); run.fresh = !!(run.doc && d && d !== run.doc); run.doc = d; if (run.fresh) run.mode = 'step';
           if (run.stop) return false;
           run.approved = false;
           if (run.mode !== 'step' || s.type === 'confirm') { run.state = 'run'; recRunDraw(); return true; } // 확인 단계는 바로 뒤에서 어차피 묻는다
@@ -413,7 +417,7 @@
     if (cur) {
       cur.last = {at: Date.now(), ok: r.ok, step: r.at + 1, ...(run.left ? {left: run.left} : {})};
       for (const v of list) if (!v.secret) { cur.vars = cur.vars || {}; cur.vars[v.name] = vars[v.name]; }
-      const now = recScreenNow(); if (r.ok && !skipped && now && now.again && !(cur.screen && cur.screen.url)) cur.screen = {title: now.title, url: now.url}; // 가져온 작업은 처음 성공한 화면을 기억한다
+      const now = recScreenNow(); if (r.ok && !skipped && now && now.again && !(cur.screen && cur.screen.url)) cur.screen = {title: now.title, url: now.url, at: now.at}; // 가져온 작업은 처음 성공한 화면을 기억한다
       macroPut(cur);
     }
     logActionRecord({command: `작업 실행: ${m.name}`, type: '기록기', target: m.name, summary, steps: r.results.map((x, k) => `${k + 1}. ${m.steps[k] ? R.rcStepText(m.steps[k]).what : ''} · ${x.skipped ? '건너뜀' : x.ok ? '마침' : R.rcErrorText(x.detail, m.steps[k])}`), status: r.ok ? (verified ? 'success' : 'executed') : run.left ? 'executed' : 'error', verified});
