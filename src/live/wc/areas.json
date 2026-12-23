@@ -257,6 +257,7 @@
         "openDataCenter",
         "openDiag",
         "recAbort",
+        "recCommands",
         "recorder",
         "showNoticeIfNeeded",
         "updateStop"

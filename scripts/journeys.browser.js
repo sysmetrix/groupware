@@ -576,6 +576,37 @@
   await nav('home');
 
 
+  // ---------- 반복 작업 기록기: 가져오기 → 화면 열고 기록 → 실행 → 못 찾은 단계 건너뛰기 ----------
+  // 기록은 사람이 직접 누른 것만 받으므로 이 검사(스크립트 클릭)는 시작과 끝내기까지만 본다.
+  journey = '반복 작업 기록기';
+  window.BWYFGW_WC.open(); await wait(400); // 앞 여정(그룹웨어 첫 화면의 카드)이 비서를 닫아 둔다
+  const recOpen = async () => { click($('header [data-act="menuNew"]')); await wait(200); click($('#overlay [data-act="openRec"]')); return until(() => $('.rec-home'), 3000); };
+  check('처리 창이 없어도 기록할 화면을 고를 수 있음', await recOpen() && $$('.rec-screens button:not(:disabled)').length >= 4, text($('.rec-home')));
+  click($$('.rec-screens button').find(b => text(b) === '결재작성'));
+  check('화면을 열면 바로 기록이 시작됨', await until(() => $('#pane #recbar') && $('#frame iframe'), 10000), text($('#pane')));
+  click($('[data-act="recStop"]')); await wait(200);
+  check('기록한 것이 없으면 저장을 묻지 않음', !$('#recbar') && !$('.rec-edit'));
+  click($('#pane [data-act="openRec"]'));
+  check('처리 창에서도 기록기가 열림', await until(() => $('.rec-home [data-act="recStart"]'), 3000));
+  click($('[data-act="recImport"]')); await wait(200);
+  const at = (label, value) => ({type: 'click', frame: [], label, selectors: [{by: 'text', value, tag: 'span', nth: 0}]});
+  $('#recText').value = JSON.stringify({name: '연습 작업', screen: {title: '결재작성'}, steps: [at('안내', '그룹웨어 화면'), {...at('없는 단추', '없는 단추'), timeoutMs: 500}]});
+  click($('[data-act="recImportText"]'));
+  check('가져온 작업의 단계를 보여 줌', await until(() => $$('.rec-edit .rec-steps li').length === 2, 3000), text($('.rec-import')));
+  click($('.rec-edit [data-act="recPrep"]')); await wait(200);
+  check('같은 화면인지 알려 줌', /이름이 같은 화면이 열려 있습니다/.test(text($('.rec-prep'))), text($('.rec-prep')));
+  click($('.rec-prep [data-mode="auto"]'));
+  const lost = await until(() => /찾지 못했습니다/.test(text($('#recplay'))) && text($('#recplay')), 8000);
+  check('못 찾으면 단추 이름으로 알리고 멈춤', lost && /‘없는 단추’/.test(lost) && !/[{}]/.test(lost), lost || text($('#recplay')));
+  click($('#recplay [data-v="skip"]'));
+  check('건너뛰고 마칠 수 있음', await until(() => /2단계를 마쳤습니다\(1단계 건너뜀\)/.test(text($('#recplay'))), 4000), text($('#recplay')));
+  click($('#recplay [data-v="close"]')); await wait(200);
+  click($('#pane [data-act="openRec"]')); await until(() => $('.rec-list [data-act="recEdit"]'), 3000);
+  click($('.rec-list [data-act="recEdit"]')); await wait(200); click($('.rec-edit [data-act="recDel"]'));
+  click(await until(() => $('#cfOk'), 3000));
+  check('삭제하면 목록에서 빠짐', await until(() => $('.rec-home') && !$('.rec-list'), 3000), text($('.rec-home')));
+  await closeAll(); await nav('home');
+
   // ---------- 마무리: 사용 기록이 이름과 횟수만 남겼는가, 오류가 쌓이지 않았는가 ----------
   journey = '마무리';
   await wait(4500);
