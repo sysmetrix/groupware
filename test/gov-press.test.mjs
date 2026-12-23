@@ -113,6 +113,9 @@ test('추이: 보도자료를 다 받지 못한 주제는 정책뉴스로만 세
   a.p.cache.govall = {ok: true, at: 5, rows: [{id: 'n', name: '청소년 뉴스', date: '20261201', sub: '예시부', url: ''}]};
   a.p.cache['press:청소년'] = {ok: true, at: 9, capped: true, rows: [row('a', '20261222'), row('b', '20261221')]};
   assert.deepEqual([a.polFeedCache('gov', t).rows.length, a.polCtx().govStat.length, a.polFeedCache('gov', t).at], [3, 1, 5]);
+  const kpi = o => R.policyKpis({t8: '20261223', gov: [row('a', '20261222')], ...o}).find(k => k.id === 'gov').label;
+  assert.deepEqual([kpi({}), kpi({govNews: true})], ['정부 발표(30일)', '정책뉴스(30일)'], '센 것의 이름을 바르게 적는다');
+  const news = a.p.cache.govall; delete a.p.cache.govall; assert.equal(a.polCtx().govStat, null, '정책뉴스가 없으면 0건이 아니라 세지 않는다'); a.p.cache.govall = news;
   a.p.cache['press:청소년'].capped = false; assert.equal(a.polCtx().govStat.length, 3);
 });
 

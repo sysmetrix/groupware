@@ -43,7 +43,7 @@
     c.fac = c.youth && c.fview ? R.policyFacilitySummary(c.fview) : null;
     c.cert = c.youth && ce && ce.bucheon ? {n: ce.bucheon.length, last: ce.bucheon.reduce((m, r) => (r.date > m ? r.date : m), '')} : null;
     c.trend = c.bill ? R.policyTopicTrend(c.bill.rows, ym, !!c.bill.full) : null;
-    c.narr = R.policyNarrative({label: topic.label, t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), mnotices: c.rows('mnotice'), petitions: c.rows('petition'), gov: c.govStat, benefits: c.rows('benefit'), popChange: c.pc, ageLabel: c.age[1], regionLabel: '부천시', popRelevant: polTopicGroup(topic).id !== 'total', facility: c.fac, cert: c.cert});
+    c.narr = R.policyNarrative({label: topic.label, t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), mnotices: c.rows('mnotice'), petitions: c.rows('petition'), gov: c.govStat, govNews: c.govCapped, benefits: c.rows('benefit'), popChange: c.pc, ageLabel: c.age[1], regionLabel: '부천시', popRelevant: polTopicGroup(topic).id !== 'total', facility: c.fac, cert: c.cert});
     const keepNarr = R.policyRole(p.role).narr;
     if (keepNarr) c.narr = c.narr.filter(n => keepNarr.includes(n.id)); // 관점에 맞는 해석 문장만(공공·경영에서 인구·지원 서비스 문장 제외)
     return c;

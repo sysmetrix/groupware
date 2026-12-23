@@ -65,7 +65,7 @@
   function polAnData(c) {
     const p = c.p, full = c.bill && c.bill.full;
     const m = polAnNow(c) === 'cmp' ? polCmpMatrix(c) : null;
-    return R.policyInsights({label: c.topic.label, t8: c.t8, trend: c.trend, bills: full ? c.bill.rows : null, capped: !!(c.bill && c.bill.capped), gov: 'govStat' in c ? c.govStat : c.rows('gov'), govCapped: ((p.cache.govall || {}).rows || []).length >= 900, notices: c.rows('notice'), mnotices: c.rows('mnotice'), matrix: m});
+    return R.policyInsights({label: c.topic.label, t8: c.t8, trend: c.trend, bills: full ? c.bill.rows : null, capped: !!(c.bill && c.bill.capped), gov: 'govStat' in c ? c.govStat : c.rows('gov'), govNews: !!c.govCapped, govCapped: ((p.cache.govall || {}).rows || []).length >= 900, notices: c.rows('notice'), mnotices: c.rows('mnotice'), matrix: m});
   }
   // 분석 카드의 아래쪽: 문장(그대로 보고서에 들어갈 말)과 [담기]·[표 복사]
   const polAnFoot = (c, x) => { const on = polPinned(x.title, c.t8); return `<p class="pol-an-say">${esc(x.say)}</p><div class="acts"><button type="button" class="pol-pin ${on ? 'on' : ''}" aria-pressed="${on}" data-act="polPin" data-k="분석" data-s="${esc(x.src)}" data-t="${esc(x.title)}" data-d="${esc(c.t8)}" data-u="" data-x="" data-m="${esc(x.say)}" title="위 문장을 메모로 넣어 보고서 근거에 담습니다" aria-label="${esc((on ? '근거에서 빼기: ' : '보고서 근거에 담기: ') + x.title)}">${polPinInner(on)}</button><button type="button" class="btn sm ghost" data-act="polAnCopy" data-v="${esc(x.id)}" aria-label="${esc('표 복사: ' + x.title)}">표 복사</button></div><p class="muted pol-why">읽는 법 · ${esc(x.how)}</p>`; };

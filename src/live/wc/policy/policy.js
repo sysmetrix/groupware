@@ -356,12 +356,12 @@
   const POL_WHOLE = {gov: 'govall', ythp: 'ythall', council: 'council', grant: 'grantall'};
   const polFeedCache = (kind, topic) => { if (kind === 'gov') return polGovFeed(topic); const p = policyState(), c = p.cache[POL_WHOLE[kind] || kind + ':' + polCk(topic)]; return c && c.rows && kind === 'council' ? {...c, rows: R.policyCouncilScope(c.rows, R.policyNeed(topic), ((p.cache.facility || {}).rows || []).filter(r => r.ours).map(r => r.name))} : c && c.rows && kind === 'grant' ? {...c, rows: R.policyGrantScope(c.rows, R.policyNeed(topic), polYmd8())} : c ? (kind === 'ythp' ? {...c, rows: R.policyYouthScope(c.rows, R.policyNeed(topic).concat(topic.news || []), topic.id === 'young')} : c) : null; };
   // v1.212 정부 발표 = 부처 보도자료(확장) + 정책뉴스(공공데이터 키). 예전에는 정책뉴스(하루 약 11건의 편집 기사)뿐이라 주제로 거르면 한두 건만 남았다(2026-12-23 실측: 청소년 30일 2건, 보도자료를 더하면 약 25건).
-  // stat: 주별 추이·증감을 셀 목록. 보도자료가 많아 30일을 다 받지 못했으면(capped) 앞쪽 주가 비어 '늘었다'고 잘못 말하므로 정책뉴스로만 센다.
+  // stat: 주별 추이·증감을 셀 목록. 보도자료가 많아 30일을 다 받지 못했으면(capped) 앞쪽 주가 비어 '늘었다'고 잘못 말하므로 정책뉴스로만 세고(이름도 '정책뉴스'로 적는다), 정책뉴스도 없으면 0건이 아니라 null(세지 않음)이다.
   function polGovFeed(topic) {
     const p = policyState(), a = p.cache.govall, b = p.cache['press:' + polCk(topic)], got = [a, b].filter(x => x && Array.isArray(x.rows));
     if (!got.length) return null;
     const news = got.includes(a) ? R.policyGovFilter(a.rows, R.policyGovWords(topic)) : [], capped = !!(got.includes(b) && b.capped), rows = got.includes(b) ? R.policyGovMerge(news, b.rows) : news;
-    return {ok: true, at: Math.min(...got.map(x => x.at || 0)), capped, rows, stat: capped ? news : rows};
+    return {ok: true, at: Math.min(...got.map(x => x.at || 0)), capped, rows, stat: !capped ? rows : got.includes(a) ? news : null};
   }
   const polGovErr = topic => { const e = policyState().err; return [['govall', '정책뉴스'], ['press:' + polCk(topic), '보도자료']].filter(([k]) => e[k]).map(([k, n]) => n + ': ' + e[k]).join(' / '); };
   /** 홈 뉴스 카드용: {rows(뉴스 줄 최대 30), total, at, busy, err, press(보도자료를 받을 수 있는지), key(공공데이터 키 있음)}. 아직 받은 것이 없으면 rows 는 null. */
