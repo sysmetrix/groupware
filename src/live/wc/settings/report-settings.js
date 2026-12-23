@@ -6,7 +6,7 @@
     const draft = !!S.weekly.trim();
     const saved = S.storageError ? '저장 실패 · 내용을 복사하세요' : draft ? '이 브라우저에 저장됨' : '작성 전';
     const btn = (act, label, disabled = false, cls = '') => `<button type="button" class="btn sm ${cls}" data-act="${act}" ${disabled ? 'disabled' : ''}>${label}</button>`;
-    return `${pgh('보고', '상신·접수 자료로 업무 실적 보고서를 만들고 한글(HWPX)·엑셀·HTML로 내려받습니다')}
+    return `${pgh('보고')}
 <div class="rp-single"><section class="rp-sec" aria-labelledby="rpWeeklyTitle">
   <div class="rp-h"><h2 id="rpWeeklyTitle">업무 실적 초안</h2><p>그룹웨어 상신·접수 자료 기준입니다. 그룹웨어에는 제출되지 않습니다.</p></div>
   <div class="rp-range" role="group" aria-label="조회 기간"><div class="rp-row"><h3>조회 기간</h3><div class="acts">${[['week','이번 주'],['last','지난주'],['recent','최근 7일'],['month','이번 달'],['lastmonth','지난달']].map(([v,t])=>`<button type="button" class="btn sm" data-act="wkPreset" data-v="${v}" aria-pressed="${w.preset === v}">${t}</button>`).join('')}</div></div>
@@ -19,7 +19,7 @@
     const summary = S.a.summary || {}, m = summary.mine || {};
     const btn = (act, label, cls = '') => `<button type="button" class="btn sm ${cls}" data-act="${act}">${label}</button>`;
     const lvRem = Number.isFinite(summary.leaveRemaining) ? fmtDays(summary.leaveRemaining) : '미확인';
-    return `${pgh('보고', '오늘 처리·확인할 일과 일정·근태·예산 브리핑을 바로 보고 문서로 내려받습니다')}
+    return `${pgh('보고')}
 <section class="rp-sec rp-brief rp-brief-full" aria-labelledby="rpBriefTitle">
   <div class="rp-h"><h2 id="rpBriefTitle">오늘 브리핑</h2><p>${esc(briefCoverage('최근 조회 목록'))}</p></div>
   <dl class="rp-metrics rp-metrics-4">${[['처리·확인', Number.isFinite(m.total) ? m.total + '건' : '미확인'], ['그중 급한 일', Number.isFinite(m.urgent) ? m.urgent + '건' : '미확인'], ['참고', Number.isFinite(summary.ref) ? summary.ref + '건' : '미확인'], ['남은 연차', lvRem]].map(([t, n]) => `<div><dt>${t}</dt><dd>${esc(n)}</dd></div>`).join('')}</dl>

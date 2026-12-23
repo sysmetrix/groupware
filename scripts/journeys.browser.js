@@ -527,7 +527,9 @@
   const gwDone = gwRows().map(r => r.querySelector('[data-act="markDone"]')), myDone = $$('#qlist .td-row .done-btn');
   check('그룹웨어 줄마다 글자 있는 완료 단추', gwDone.length && gwDone.every(b => b && text(b) === '완료' && b.offsetWidth >= 60), gwDone.map(b => text(b)).join('|'));
   const look = b => { const c = getComputedStyle(b); return [c.backgroundColor, c.color, c.height, c.borderRadius, c.fontSize].join(' '); };
-  check('그룹웨어와 개인 완료 단추가 같은 모양', new Set([...gwDone, ...myDone].map(look)).size === 1, [...new Set([...gwDone, ...myDone].map(look))].join(' / '));
+  const goBtn = b => b.closest('.row').querySelector('[data-act="actGo"]'), ownDone = gwDone.filter(b => !goBtn(b)), docDone = gwDone.filter(goBtn);
+  check('메일·개인 완료 단추가 같은 모양', new Set([...ownDone, ...myDone].map(look)).size === 1, [...new Set([...ownDone, ...myDone].map(look))].join(' / '));
+  check('결재 문서 줄은 [결재하기]가 주 단추이고 완료는 테두리', docDone.length && docDone.every(b => b.classList.contains('line') && getComputedStyle(b).backgroundColor !== getComputedStyle(goBtn(b)).backgroundColor) && $$('#qlist [data-act="actGo"]').some(b => text(b) === '결재하기'), docDone.map(b => text(goBtn(b))).join('|'));
   const rights = [...gwDone, ...myDone].map(b => b.getBoundingClientRect().right);
   check('완료 단추가 줄 맨 끝 같은 자리', Math.max(...rights) - Math.min(...rights) <= 2, [...new Set(rights)].join(', '));
   const docLink = $$('#qlist .td-ql-b').find(b => b.dataset.dt === '9001');

@@ -133,6 +133,7 @@
     "attendance": {
       "role": "근태·연차: 근태 화면, 근태 신청 준비, 근무시간 표",
       "exports": [
+        "attDayJudge",
         "attPickBinder",
         "attTodayText",
         "leaveTypesText",

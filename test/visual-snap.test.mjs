@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import zlib from 'node:zlib';
-import {SCREENS, DENY_ACTS, DENY_TEXT, expandScreens, compareManifests, fileName, decodePng, pngDiff} from '../scripts/visual-snap.mjs';
+import {SCREENS, DENY_ACTS, DENY_TEXT, expandScreens, compareManifests, fileName, decodePng, pngDiff, exitCodeOf} from '../scripts/visual-snap.mjs';
 
 // 가장 작은 RGB PNG(필터 0)를 만든다.
 function png(w, h, pixel) {
@@ -39,6 +40,18 @@ test('파일 이름과 manifest 비교', () => {
   assert.equal(fileName('light', 1366, 'home', 2), 'light-1366-home-s2.png');
   const r = compareManifests({files: {a: '1', b: '2', c: '3'}}, {files: {a: '1', b: '9', d: '4'}});
   assert.deepEqual(r, {same: 1, changed: ['b'], onlyA: ['c'], onlyB: ['d']});
+});
+
+test('찍지 못한 화면이 있으면 실패로 끝난다', () => {
+  assert.equal(exitCodeOf({files: {a: '1'}, skipped: []}), 0);
+  assert.equal(exitCodeOf({files: {a: '1'}, skipped: [{screen: 'help'}]}), 1);
+  assert.equal(exitCodeOf({files: {}, skipped: []}), 1);
+});
+
+test('찍을 때 누르는 단추 이름은 지금 화면 코드에 있다', () => {
+  const dir = new URL('../src/live/wc/', import.meta.url);
+  const src = fs.readdirSync(dir, {recursive: true}).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(new URL(f.replace(/\\/g, '/'), dir), 'utf8')).join('\n');
+  for (const s of SCREENS) for (const sel of [s.each, ...(s.steps || []).map(st => st.click)].filter(Boolean)) for (const m of sel.matchAll(/\[data-act="(\w+)"\]/g)) assert.ok(src.includes(m[1]), `${s.name}: ${m[1]}`);
 });
 
 test('PNG를 풀어 다른 픽셀 영역을 알려 준다', () => {

@@ -76,7 +76,7 @@ test('묶음 B-2: 개인 할 일(vMyTodo)은 상단 층위를 압축하고 다�
 
   assert.doesNotMatch(todoSrc, /class="td-states"/, '중복 상태 버튼 줄 제거');
   assert.match(todoSrc, /class="bar td-top"/, '출처·보기·검색·상태 한 줄 통합');
-  assert.match(todoSrc, /<details class="td-adv"/, '상세 조건 접기 제공');
+  assert.match(todoSrc, /data-act="tdFilterOpen" aria-expanded/, '거르기 접기 제공');
   assert.match(todoSrc, /todoRow\(t, \{pick: true\}\)/, '개인 보기 다중 선택 체크박스 연결');
   assert.match(todoSrc, /id="tdBatch"/, '개인 보기 일괄 처리 바 연결');
   assert.doesNotMatch(viewsSrc, /\['kanban',/, '진행률 보드는 위쪽 [보드] 탭 하나로 모았다(v1.207)');

@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import * as attModel from '../src/live/attendance-model.mjs';
 
-const src = readFileSync(new URL('../src/live/wc/core/charts.js', import.meta.url), 'utf8');
+const attSrc = readFileSync(new URL('../src/live/wc/attendance/attendance.js', import.meta.url), 'utf8');
+const judgeSrc = attSrc.slice(attSrc.indexOf('  function attDayJudge('), attSrc.indexOf('  // v1.192: 월별'));
+const src = judgeSrc + readFileSync(new URL('../src/live/wc/core/charts.js', import.meta.url), 'utf8');
 const esc = v => String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-const render = (expr, S, extra = {}) => runInNewContext(src + '\n' + expr, {S, esc, pgh: () => '<h1>보고</h1>', ymd8: String, won: String, pct: n => n + '%', ddayText: n => n === 0 ? '오늘' : 'D-' + n, ...extra});
+const render = (expr, S, extra = {}) => runInNewContext(src + '\n' + expr, {S, esc, pgh: () => '<h1>보고</h1>', R: attModel, today: () => '2026-12-31', ymd8: String, won: String, pct: n => n + '%', ddayText: n => n === 0 ? '오늘' : 'D-' + n, ...extra});
 
 test('가까운 기한과 결재부터 탐색하는 제목 5개와 대응 데이터 표를 유지한다', () => {
   const row = {name: '사업 합계', code: 'A', rate: 50};
@@ -20,13 +23,14 @@ test('가까운 기한과 결재부터 탐색하는 제목 5개와 대응 데이
 });
 
 test('달력은 최신 월 날짜와 상태를 버튼에 쓰고, 전체 기간 표에는 이전 달도 남긴다', () => {
-  const S = {a: {anomalies: [{date: '20261203'}]}, raw: {data: {attendance: {days: [{date: '20261203', result: '지각'}, {date: '20261130', result: '정상'}, {date: '20261201', result: '정상'}, {date: '20261202', holiday: true}, {date: '20261204'}, {date: '20261205', result: '<확인>'}]}}}};
+  const S = {a: {anomalies: [{date: '20261203'}]}, raw: {data: {attendance: {days: [{date: '20261203', result: '지각'}, {date: '20261130', result: '정상'}, {date: '20261201', result: '정상'}, {date: '20261202', holiday: true}, {date: '20261204', result: '결근'}, {date: '20261205', result: '<확인>'}]}}}};
   const [calendar, table] = render('chartAttendance()', S).split('<table class="vh">');
-  for (const [day, label] of [[1, '정상'], [2, '휴일'], [3, '확인 필요'], [4, '미확인'], [5, '&lt;확인&gt;']]) assert.ok(calendar.includes(`<b>${day}</b><br>${label}</button>`));
-  assert.match(calendar, /aria-label="20261203 · 확인 필요 · 지각"/);
+  for (const [day, label] of [[1, '정상'], [2, '휴일'], [3, '확인 필요'], [4, '정상'], [5, '&lt;확인&gt;']]) assert.ok(calendar.includes(`<b>${day}</b><br>${label}</button>`));
+  assert.match(calendar, /aria-label="20261203 · 확인 필요 · 그룹웨어 기록 지각"/);
+  assert.match(calendar, /aria-label="20261204 · 정상 · 그룹웨어 기록 결근"/, '지문 없는 평일은 정상, 원래 값은 설명에');
   assert.doesNotMatch(calendar, /20261130|<확인>/);
   assert.match(table, /data-act="goAttendanceDay" data-v="20261130"/);
-  assert.match(table, /<td>지각<\/td>/);
+  assert.match(table, /<td>확인 필요 · 그룹웨어 기록 지각<\/td>/);
 });
 
 test('업무 현황: 8주 상신 막대는 읽은 뒤에만 나오고, 주별·양식별 건수와 부분 읽음을 밝힌다', () => {

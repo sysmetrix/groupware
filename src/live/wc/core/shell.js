@@ -303,6 +303,7 @@
     'n-report': '<rect fill="currentColor" fill-opacity=".14" x="3.5" y="3.5" width="17" height="17" rx="3.2"/><path d="M8 16.5v-4M12 16.5v-9M16 16.5v-6"/>',
     chev: '<path d="m6.5 9.5 5.5 5.5 5.5-5.5"/>',
     spark: '<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M19 15.5v4M17 17.5h4"/>',
+    sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     bolt: '<path d="M13 2 4.5 13.5h6.5L10 22l9.5-11.5H13z"/>',
   };
   ICONS['n-gear'] = ICONS.gear.replace('<path d=', '<path fill="currentColor" fill-opacity=".14" d='); // 같은 톱니 모양을 한 번만 적는다(258자 넘는 되풀이는 CSS 포장의 풀기 식 오류를 건드린다)

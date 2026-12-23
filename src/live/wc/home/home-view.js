@@ -466,10 +466,10 @@
       if (!f.rows.length) return '';
       const md = s => String(s).replace(/^0?(\d+)-0?(\d+)/, '$1/$2');
       const li = f.rows.map(x => {
-        const tag = x.state === 'late' ? `${md(x.due)} 기한 지남` : x.state === 'today' ? '오늘 마감' : x.due ? `기한 ${md(x.due)}` : STATE_NAME[x.state] || '';
+        const tag = x.state === 'late' ? `${md(x.due)} 기한 지남` : x.state === 'today' ? '오늘 마감' : x.due ? `기한 ${md(x.due)}` : x.state === 'urgent' ? '' : STATE_NAME[x.state] || ''; // '급함'은 묶음 머리에 한 번만 쓴다
         return `<li><button type="button" class="hm-next-r" ${x.src === 'gw' ? `data-act="homeNext" data-v="${esc(x.id)}"` : `data-act="tdSel" data-id="${esc(x.id)}"`}><span class="hm-next-rk">${x.src === 'gw' ? '그룹웨어' : '개인'}</span><span class="hm-next-rt" title="${esc(x.title)}">${esc(x.title)}</span><span class="hm-next-rs${['late', 'overdue', 'urgent'].includes(x.state) ? ' hot' : ''}">${esc(tag)}</span></button></li>`;
       }).join('');
-      return `<div class="hm-next-more"><span class="hm-next-mk">이어서 볼 일${f.more ? ` · 외 ${f.more}건은 할 일 목록에` : ''}</span><ul class="hm-next-l">${li}</ul></div>`;
+      return `<div class="hm-next-more"><span class="hm-next-mk">이어서 볼 일(급한 것부터)${f.more ? ` · 외 ${f.more}건은 할 일 목록에` : ''}</span><ul class="hm-next-l">${li}</ul></div>`;
     };
     const pick = next && ['overdue', 'urgent'].includes(next.state) ? 'gw' : p && p.late.length ? 'late' : p && p.today.length ? 'today' : next ? 'gw' : '';
     if (pick === 'late' || pick === 'today') {
@@ -485,7 +485,7 @@
   function homeCoreHtml(d) {
     const p = homePersonal();
     const gap = d.taskGaps ? '확인된 ' : '';
-    const todoTxt = [`그룹웨어 ${gap}처리·확인 ${d.mine.length}건`, d.urgent ? `우선 ${d.urgent}건` : '', d.wait ? `기다리는 중 ${d.wait}건` : '', p ? p.text : ''].filter(Boolean).join(' · ') + (d.taskGaps ? ' (일부 자료 누락 가능)' : '');
+    const todoTxt = [`그룹웨어 ${gap}처리·확인 ${d.mine.length}건${d.urgent ? `(바로 처리 ${d.urgent})` : ''}`, d.wait ? `기다리는 중 ${d.wait}건` : '', p ? p.text : ''].filter(Boolean).join(' · ') + (d.taskGaps ? ' (일부 자료 누락 가능)' : '');
     const teamGap = d.teamLoading || d.teamError || d.teamUnknown;
     const awayPeople = new Set(d.away.filter(x => x && !x.mine && x.kind !== 'ot' && x.kind !== 'swap').map(x => x.emp ? 'id:' + String(x.emp) : 'name:' + String(x.name || '') + '\u0000' + String(x.dept || ''))).size;
     const dutyPeople = new Set((d.away || []).filter(x => x && !x.mine && (x.kind === 'ot' || x.kind === 'swap')).map(x => x.emp ? 'id:' + String(x.emp) : 'name:' + String(x.name || ''))).size;
@@ -503,7 +503,7 @@
     return `<section class="hm3-core" aria-label="오늘 현황"><h2 class="hm-card-k hm3-h">오늘 현황</h2><ul class="hm3-list">
       ${row('todo', '할 일', todoTxt, d.urgent ? 'urgent' : d.taskGaps ? 'warn' : 'info', btn('data-act="homeOpenToday"', '할 일 열기'))}
       ${row('schedule', '일정·예약', schedTxt, d.scheduleUnknown || teamGap ? 'warn' : 'info', typeof allowed === 'function' && allowed('resource') ? btn('data-act="homeTile" data-v="reserve"', '예약하기') : '')}
-      ${row('leave', '근태', att.text, att.tone, btn('data-act="homeTile" data-v="leave"', '근태 열기'))}
+      ${row('leave', '근태', att.text, att.tone, btn('data-act="quickAtt" data-t="leave"', '휴가 신청'))}
       ${bud && !hmOff('budget') ? row('budget', '예산 집행', bud.text, bud.tone, btn('data-act="openPay"', '지출결의 준비')) : ''}
     </ul></section>`;
   }
