@@ -593,7 +593,7 @@
       const pin = typeof polPin === 'function' ? polPin(tab === 'bill' ? '법률안' : tab === 'law' ? '법령' : '자치법규', tab === 'bill' ? '열린국회정보' : '법제처', r.name, r.date, href) : '';
       return `<li class="pol-li"><a class="pol-row" href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span class="pol-d">${esc(R.policyDateText(r.date))}</span><span class="pol-t">${polNewBadge(r, tab)}${esc(r.name)}</span><span class="pol-sub">${esc(sub)}</span>${ic('ext')}</a>${pin}</li>`;
     }).join('');
-    const partial = tab === 'bill' && !c.full ? `<p class="muted pol-note">인증키 없이 받아 낱말마다 최근 5건만 보입니다. 전체 ${polNum(c.total)}건${c.approx ? '(낱말별 합)' : ''}.</p>` : '';
+    const partial = tab === 'bill' && !c.full ? `<p class="muted pol-note">인증키 없이 받아 낱말마다 최근 5건만 보입니다. 전체 ${polNum(c.total)}건${c.approx ? '(낱말별 합)' : ''}.${R.policyBillNear(topic, c) ? ' 띄어 쓴 낱말이 그 차례로 이어진 이름만 센 값이라 실제보다 적을 수 있습니다. 열린국회정보 키를 연결하면 떨어져 있는 이름까지 셉니다.' : ''}</p>` : '';
     const capped = c.capped ? `<p class="muted pol-note">자료가 많아 낱말마다 최근 일부만 받았습니다.</p>` : '';
     return `${err ? `<p class="muted pol-note">${polOldNote(err)}</p>` : ''}${partial}${capped}<ul class="pol-list">${li}</ul>${rows.length > shown.length ? `<div class="acts"><button class="btn sm ghost" data-act="polMore">더 보기 (${polNum(rows.length - shown.length)}건 남음)</button></div>` : ''}`;
   }

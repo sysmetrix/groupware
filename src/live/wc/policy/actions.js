@@ -40,7 +40,7 @@
   HOME_ACTS.polFilterClear = () => { const p = policyState(); p.q = ''; p.mon = ''; p.st = ''; p.more = 20; renderMain(); };
   HOME_ACTS.polRegion = (el, v, e) => { const p = policyState(); if (!R.POLICY_REGIONS.some(r => r.id === v)) return; p.region = v; p.more = 20; if (typeof policyLocalChange === 'function') policyLocalChange({region: v}); renderMain(); };
   HOME_ACTS.polMore = (el, v, e) => { const p = policyState(); p.more += 30; renderMain(); };
-  HOME_ACTS.polRefresh = (el, v, e) => { policyLoad(true); };
+  HOME_ACTS.polRefresh = (el, v, e) => { const p = policyState(); policyLoad(true); if (p.mode === 'insight' && polAnNow({p}) === 'cmp') polCmpLoad(true); };
   HOME_ACTS.polKeySave = (el, v, e) => { if (v === 'dataGo' || v === 'assembly' || v === 'youth') policyKeySave(v); };
   HOME_ACTS.polKeyClear = (el, v, e) => { if (v === 'dataGo' || v === 'assembly' || v === 'youth') policyKeyClear(v); };
   HOME_ACTS.polConnOpen = (el, v, e) => { openPolicyConnect(v === 'dataGo' || v === 'assembly' || v === 'youth' ? (polKeys()[v] ? '' : v) : ''); };

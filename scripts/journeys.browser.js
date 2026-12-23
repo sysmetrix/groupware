@@ -436,6 +436,8 @@
   // 분석 모음: 여섯 칸이 비지 않고, 담기가 문장을 메모로 넣는다
   await goMode('insight');
   for (const v of ['stage', 'due', 'cmp', 'use', 'past', 'flow']) { click($(`#pol-insight [data-act="polAnTab"][data-v="${v}"]`)); await wait(250); const s = $('#pol-insight .pol-an'); check(`분석 모음의 ${v} 칸이 비지 않고 깨지지 않음`, s && text(s).length > 60 && !BAD.test(text(s)) && s.scrollWidth <= s.clientWidth + 1, text(s).slice(0, 100)); }
+  click($('#pol-insight [data-act="polAnTab"][data-v="cmp"]')); await wait(250); check('주제 비교가 정해 둔 18개 주제를 모두 견줌', $$('#pol-insight [data-act="polCmpPick"]').length === 18 && /18개 주제 가운데/.test(text($('#pol-insight .pol-an-say'))), text($('#pol-insight .pol-an-say')));
+  click($('#pol-insight [data-act="polAnTab"][data-v="flow"]')); await wait(250);
   { const say = text($('#pol-insight .pol-an-say')); click($('#pol-insight .pol-an [data-act="polPin"]')); await wait(200); await goMode('report'); check('분석의 [담기]가 그 문장을 메모로 넣어 초안에 들어감', say.length > 20 && (($('#polDraft') || {}).textContent || '').includes(say), say); await goMode('insight'); click($('#pol-insight .pol-an [data-act="polPin"].on')); await wait(150); check('다시 누르면 근거에서 빠짐', !$('#pol-insight .pol-an [data-act="polPin"].on'), ''); await goMode('report'); }
   // 4) 공공·경영
   await goMode('brief'); pickRole('field'); await wait(300);

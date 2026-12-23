@@ -8,9 +8,63 @@
   const POL_AN = [['flow', '흐름', '이 주제가 늘고 있는지'], ['stage', '처리 단계', '법률안이 어디까지 갔는지'], ['due', '마감', '의견을 언제까지 낼 수 있는지'], ['cmp', '주제 비교', '어떤 주제가 움직이는지'], ['use', '쓰임별 찾기', '보고서의 어느 자리에 쓸 자료인지'], ['past', '지난 자료', '마감됐거나 목록에서 내려간 자료']];
   const polAnTabs = c => POL_AN.filter(([id]) => id !== 'cmp' || c.p.role !== 'public-management'); // 공공·경영은 주제가 하나로 정해져 견줄 것이 없다
   const polAnNow = c => (polAnTabs(c).some(x => x[0] === c.p.an) ? c.p.an : 'flow');
+  // ---- 주제 비교 자료: 정해 둔 18개 주제 모두 + 직접 입력 ----
+  // 고른 적 없는 주제는 비교 화면을 열 때 하루 한 번, 달별 건수만 받아 둔다(p.cache.cmpall.t). 열린국회 키가 없으면 흐름을 견줄 수 없어 받지 않는다.
+  const polCmpTopics = p => (polKeys().assembly || window.BWYFGW_DEMO ? R.policyCompareTopics(p.topic, p.custom, () => true) : polCompareTopics(p));
+  const polCmpKept = p => (p.cache.cmpall || {}).t || {};
+  function polCmpBills(p, t) {
+    const a = p.cache['bill:' + polCk(t)] || null, k = polCmpKept(p)[t.id], e = k && k.sig === t.words.join(',') ? R.policyCmpBills(k) : null;
+    return e && !(a && a.full && (t.id === p.topic || a.at >= e.at)) ? e : a;
+  }
+  const polCmpMatrix = c => R.policyTopicMatrix(polCmpTopics(c.p).map(t => ({id: t.id, label: t.label, bills: polCmpBills(c.p, t), notices: (c.p.cache['notice:' + polCk(t)] || {}).rows || null})), c.ym, c.t8, c.p.snap && c.p.snap.prev);
+  const polCmpProg = p => `나머지 주제의 법률안을 받는 중입니다(${p.cmpRun.done}/${p.cmpRun.n}).`;
+  // 이번에 실패한 주제. 새로 연 화면이라 실패 기록이 없으면 받아 둔 것이 없는 주제(기본 여섯과 고른 주제는 policyLoad 가 맡아 뺀다).
+  const polCmpMiss = p => ((p.cmpBad || []).length ? p.cmpBad : !polKeys().assembly ? [] : R.POLICY_TOPICS_MORE.filter(t => t.id !== p.topic && !(polCmpBills(p, t) || {}).full).map(t => t.label));
+  function polCmpNote(p) {
+    const ts = polCmpTopics(p), cut = ts.filter(t => (polCmpBills(p, t) || {}).capped).map(t => t.label), tail = cut.length ? ` 낱말마다 1,000건까지만 받아 실제보다 적을 수 있는 주제: ${cut.join(', ')}.` : '';
+    if (p.cmpRun) return `<p class="muted pol-note pol-cmpprog" role="status">${esc(polCmpProg(p))}</p>`;
+    const miss = polCmpMiss(p), bad = miss.length ? `<p class="muted pol-note" role="status">${esc(`받지 못한 주제: ${miss.join(', ')}.${p.cmpWhy ? ' 까닭: ' + p.cmpWhy : ''}`)} <button type="button" class="btn sm" data-act="polCmpRetry">다시 받기</button></p>` : '';
+    return `${bad}<p class="muted pol-note">${esc(`고른 적 없는 주제는 하루에 한 번 받아 견줍니다. 국회 입법예고는 고른 적 있는 주제만, 지난 방문 대비는 두 번째 방문부터 나옵니다.${tail}`)}</p>`;
+  }
+  async function polCmpLoad(force, only) { // only: 이 이름의 주제만(다시 받기)
+    const p = policyState(), key = polKeys().assembly, now = Date.now(), DAY = 86400_000;
+    if (window.BWYFGW_DEMO || !key || p.cmpRun || (!force && now - (Number(store.get('policyCmpTried', 0)) || 0) < 3600_000)) return; // 실패해도 한 시간 안에는 저절로 되풀이하지 않는다(다시 열어도)
+    const at = t => { const a = p.cache['bill:' + polCk(t)], k = polCmpKept(p)[t.id]; return Math.max(a && a.full ? a.at || 0 : 0, k && k.sig === t.words.join(',') ? k.at || 0 : 0); };
+    const list = R.POLICY_TOPICS_MORE.filter(t => t.id !== p.topic && (!only || only.includes(t.label)) && (force || now - at(t) > DAY)); // 기본 여섯과 고른 주제는 policyLoad 가 받는다
+    if (!list.length) return;
+    store.set('policyCmpTried', now);
+    const got = {}, bad = [];
+    let i = 0, stop = '', why = '';
+    p.cmpRun = {n: list.length, done: 0};
+    const paint = () => { for (const e of root.querySelectorAll('.pol-cmpprog')) e.textContent = polCmpProg(p); }; // 칸과 창에 함께 떠 있을 수 있다
+    polCmpPaint();
+    try {
+      await Promise.all([0, 1].map(async () => {
+        while (i < list.length) {
+          const t = list[i++], parts = [];
+          for (const w of stop ? [] : t.words) { const r = await polBillsWord(w, key).catch(() => ({ok: false, msg: '연결하지 못했습니다.'})); parts.push(r); if (!r.ok) break; }
+          const er = parts.find(x => !x.ok);
+          if (stop || er) { bad.push(t.label); if (er) { why = er.msg || '읽지 못했습니다.'; if (/한도|인증키/.test(why)) stop = why; } } // 한도·키 문제면 나머지도 부르지 않는다
+          else got[t.id] = {at: Date.now(), sig: t.words.join(','), capped: parts.some(x => x.capped), ...R.policyCmpPack(R.policyMerge(parts.map(x => x.rows)))};
+          p.cmpRun.done++; paint();
+        }
+      }));
+    } finally {
+      p.cmpRun = null; p.cmpBad = bad; p.cmpWhy = why;
+      if (Object.keys(got).length) { p.cache.cmpall = {ok: true, at: Date.now(), t: {...polCmpKept(p), ...got}}; polCacheSave(); }
+      polCmpPaint();
+    }
+  }
+  // 비교가 보이는 곳(분석 모음의 칸, [주제 비교] 창)만 다시 그린다.
+  function polCmpPaint() {
+    const d = root.getElementById('polCmpDlg'), p = policyState(), f = root.activeElement, had = d && f && d.contains(f), v = had ? f.dataset.v : '';
+    if (d) { d.innerHTML = polMatrixCard(polCtx()); if (had) ((v && d.querySelector(`[data-act="polCmpPick"][data-v="${v}"]`)) || d.parentElement.querySelector('[data-act="closeHelp"]'))?.focus({preventScroll: true}); }
+    if (S.view === 'policy' && p.mode === 'insight' && polAnNow({p}) === 'cmp') renderMain();
+  }
+  HOME_ACTS.polCmpRetry = () => { const p = policyState(); polCmpLoad(true, polCmpMiss(p)); };
   function polAnData(c) {
     const p = c.p, full = c.bill && c.bill.full;
-    const m = polAnNow(c) === 'cmp' ? R.policyTopicMatrix(polCompareTopics(p).map(t => ({id: t.id, label: t.label, bills: p.cache['bill:' + polCk(t)] || null, notices: null})), c.ym, c.t8, null) : null;
+    const m = polAnNow(c) === 'cmp' ? polCmpMatrix(c) : null;
     return R.policyInsights({label: c.topic.label, t8: c.t8, trend: c.trend, bills: full ? c.bill.rows : null, capped: !!(c.bill && c.bill.capped), gov: c.rows('gov'), govCapped: ((p.cache.govall || {}).rows || []).length >= 900, notices: c.rows('notice'), mnotices: c.rows('mnotice'), matrix: m});
   }
   // 분석 카드의 아래쪽: 문장(그대로 보고서에 들어갈 말)과 [담기]·[표 복사]
@@ -45,7 +99,7 @@
       const list = d.dueRows.map(g => `<h4 class="pol-an-h">${esc(g.label)} <span class="muted">${esc(polNum(g.rows.length))}건</span></h4><ul class="pol-list">${g.rows.map(r => polAnRow(R.policyDdayText(R.policyDday(r.due, c.t8)), g.hot, r.kind, r, r.sub, r.k)).join('')}</ul>`).join('');
       return `${polAnCard(c, d.due, '남은 날 기준', polAnTable(d.due))}${lack.length ? `<p class="muted pol-note">${esc(lack.join('·'))}는 받지 못해 세지 않았습니다.</p>` : ''}${list ? `<div class="card2"><div class="ct"><h3 class="u-m-0">마감이 가까운 순서</h3><span class="muted">의견을 받고 있는 예고 모두</span></div>${list}</div>` : ''}`;
     },
-    cmp: (c, d) => `${polMatrixCard(c)}${d.compare ? `<div class="card2"><div class="ct"><h3 class="u-m-0">${esc(d.compare.name)}</h3><span class="muted">보고서에 쓸 문장</span></div>${polAnFoot(c, d.compare)}</div>` : ''}`,
+    cmp: (c, d) => { setTimeout(() => polCmpLoad(false), 0); return `${polMatrixCard(c)}${d.compare && !c.p.cmpRun ? `<div class="card2"><div class="ct"><h3 class="u-m-0">${esc(d.compare.name)}</h3><span class="muted">보고서에 쓸 문장</span></div>${polAnFoot(c, d.compare)}</div>` : ''}`; },
     use(c) {
       const n = Object.fromEntries(R.policyBoard(polBoardInput(c)).flatMap(g => g.rows).map(r => [r.id, r.n])), nm = Object.fromEntries(POL_TABS), f = R.policyFieldFor(c.topic.id, c.topic.words);
       if (f) nm.field = f.label;

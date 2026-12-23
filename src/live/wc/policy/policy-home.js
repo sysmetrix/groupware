@@ -34,7 +34,7 @@
     const sel = p.homeSel && sum.series.some(x => x.ym === p.homeSel) ? p.homeSel : '';
     const rise = sum.rise && sum.rise.rising ? '<span class="hmp-up">늘어남</span>' : '';
     const kpi = (k, v, s, cls = '') => `<div class="hmp-kpi ${cls}"><span class="hmp-k">${esc(k)}</span><b class="hmp-v">${esc(v)}</b><span class="hmp-s">${s}</span></div>`;
-    const k1 = kpi('발의 법률안', polNum(sum.total) + '건', sum.full ? `최근 3개월 ${esc(polNum(sum.recent3))}건 ${rise}` : '이름 기준 · 키 없이 받은 건수');
+    const k1 = kpi('발의 법률안', polNum(sum.total) + '건', sum.full ? `최근 3개월 ${esc(polNum(sum.recent3))}건 ${rise}` : R.policyBillNear(topic, cache) ? '낱말이 이어진 이름만 센 건수' : '이름 기준 · 키 없이 받은 건수');
     const k2 = sum.full && sum.rise && sum.rise.enough ? kpi('월평균 발의', sum.rise.recentAvg.toFixed(1) + '건', esc(`최근 3개월 · 앞선 9개월 ${sum.rise.baseAvg.toFixed(1)}건`)) : kpi('월평균 발의', '–', sum.full ? '비교할 달이 부족합니다' : '열린국회 키를 연결하면 보입니다');
     const pc = sum.pop;
     const k3 = pc ? kpi(`부천시 ${age[1]}`, polNum(pc.b) + '명', esc(`${pc.diff >= 0 ? '+' : ''}${polNum(pc.diff)}명${pc.pct !== null ? ` (${pc.pct >= 0 ? '+' : ''}${pc.pct.toFixed(1)}%)` : ''} · ${polYmText(pc.from)} 대비`), pc.diff < 0 ? 'down' : '') : kpi('부천시 인구', '–', !keys.dataGo && !demo ? '공공데이터를 연결하면 보입니다' : p.err.pop ? '조회 못 함' : '받는 중');
@@ -69,7 +69,9 @@
     const sum = nt ? `<div class="hmp-lh"><b>의견 받는 ${esc(nt.name)} ${esc(polNum(rows.length))}건${nt.split ? ` (${esc(nt.split)})` : ''}${nt.soon.length ? ` · 7일 안 마감 ${esc(polNum(nt.soon.length))}건` : ''}</b></div>` : `<div class="hmp-lh"><b>${esc(f.label)} ${esc(polNum(rows.length))}건</b></div>`;
     const li = rows.length ? `<ul class="hmp-list hmp-feed">${rows.slice(0, 5).map(r => polFeedLi(r, src, t8, 'hmp-row')).join('')}</ul>` : `<div class="hm-empty">${nt ? `지금 의견을 받는 ${esc(nt.name)}가 없습니다.` : '해당하는 자료가 없습니다.'}</div>`;
     const fail = err ? `<p class="wx-note" role="status">${esc(err)} (보이는 목록은 ${esc(polAt(c.at))} 자료)</p>` : '';
-    return `${sum}${li}${fail}${cta}<div class="nw-foot muted"><span>${esc(polAt(own && mc ? Math.min(own.at, mc.at) : c.at))} 기준 · ${nt ? [own && '열린국회정보', mc && '국민참여입법센터'].filter(Boolean).join('·') : f.key === 'asm' ? '열린국회정보' : f.key === 'youth' ? '온통청년' : src === 'benefit' ? '정부24·복지로' : '정책브리핑'}${p.busy ? ' · 받는 중' : ''}</span></div>`;
+    // 국회·부처 가운데 한쪽만 받지 못했으면 그 사실을 알린다. 확장이 예전 판인 것은 고장이 아니라 여기서 말하지 않는다.
+    const lack = !nt ? '' : [['notice', own], ['mnotice', mc]].filter(([k, x]) => k !== 'notice' || !(x || cta)).map(([k, x]) => [R.POLICY_FEEDS[k].label, polFeedErr(k, topic), x]).filter(([, e]) => e && !/예전 판/.test(e)).map(([n, e, x]) => `<p class="wx-note" role="status">${esc(n)}는 ${x ? '새로 받지 못해 ' + esc(polAt(x.at)) + ' 자료를 보여 드립니다' : '받지 못해 세지 않았습니다'}. 까닭: ${esc(e)} <button class="hm-link" data-act="hmPolRefresh">다시 받기</button></p>`).join('');
+    return `${sum}${li}${lack}${fail}${cta}<div class="nw-foot muted"><span>${esc(polAt(own && mc ? Math.min(own.at, mc.at) : c.at))} 기준 · ${nt ? [own && '열린국회정보', mc && '국민참여입법센터'].filter(Boolean).join('·') : f.key === 'asm' ? '열린국회정보' : f.key === 'youth' ? '온통청년' : src === 'benefit' ? '정부24·복지로' : '정책브리핑'}${p.busy ? ' · 받는 중' : ''}</span></div>`;
   }
   // 홈이 그려진 뒤 부른다: 다른 PC에서 넣은 키를 먼저 따라잡고, 이 주제의 자료가 없거나 오래됐을 때만 받는다(같은 조건에서는 한 번만).
   async function policyHomeKick() {
