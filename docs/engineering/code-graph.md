@@ -26,7 +26,7 @@ flowchart LR
   mwork_mail_pane_js["work/mail-pane<br/>122줄"]
   mwork_mail_compose_js["work/mail-compose<br/>223줄"]
   mtodo_hide_snooze_undo_js["todo/hide-snooze-undo<br/>278줄"]
-  mcore_overlays_js["core/overlays<br/>557줄"]
+  mcore_overlays_js["core/overlays<br/>558줄"]
   mcore_events_js["core/events<br/>190줄"]
   mwork_receipt_js["work/receipt<br/>133줄"]
   mcore_lifecycle_js["core/lifecycle<br/>234줄"]
@@ -35,7 +35,8 @@ flowchart LR
   mdrafting_temp_save_js["drafting/temp-save<br/>27줄"]
   mdrafting_payment_goods_js["drafting/payment-goods<br/>195줄"]
   mdrafting_plan_draft_js["drafting/plan-draft<br/>300줄"]
-  msafety_recorder_js["safety/recorder<br/>368줄"]
+  msafety_recorder_js["safety/recorder<br/>298줄"]
+  msafety_recorder_view_js["safety/recorder-view<br/>435줄"]
   msafety_governance_js["safety/governance<br/>338줄"]
   mbudget_expense_js["budget/expense<br/>140줄"]
   mbudget_expense_entry_js["budget/expense-entry<br/>262줄"]
@@ -98,7 +99,7 @@ flowchart LR
   mdrafting_actions_js["drafting/actions<br/>31줄"]
   mschedule_actions_js["schedule/actions<br/>47줄"]
   mbudget_actions_js["budget/actions<br/>60줄"]
-  msafety_actions_js["safety/actions<br/>34줄"]
+  msafety_actions_js["safety/actions<br/>41줄"]
   mattendance_actions_js["attendance/actions<br/>41줄"]
   mpolicy_policy_js["policy/policy<br/>627줄"]
   mpolicy_demo_js["policy/demo<br/>69줄"]
@@ -307,10 +308,15 @@ flowchart LR
   mdrafting_plan_draft_js -->|5| mdrafting_draft_engine_js
   mdrafting_plan_draft_js -->|2| mchat_team_js
   mdrafting_plan_draft_js -->|2| mchat_ai_js
-  msafety_recorder_js -->|4| mcore_shell_js
-  msafety_recorder_js -->|4| mdrafting_draft_engine_js
-  msafety_recorder_js -->|5| mcore_storage_js
-  msafety_recorder_js -->|2| mcore_overlays_js
+  msafety_recorder_js -->|2| mcore_shell_js
+  msafety_recorder_js -->|2| mdrafting_draft_engine_js
+  msafety_recorder_view_js -->|5| mcore_storage_js
+  msafety_recorder_view_js -->|5| mcore_shell_js
+  msafety_recorder_view_js -->|3| mdrafting_draft_engine_js
+  msafety_recorder_view_js -->|7| msafety_recorder_js
+  msafety_recorder_view_js -->|2| msafety_governance_js
+  msafety_recorder_view_js -->|2| mcore_overlays_js
+  msafety_recorder_view_js -->|2| mcore_lifecycle_js
   msafety_governance_js -->|4| mcore_shell_js
   msafety_governance_js -->|10| mcore_storage_js
   msafety_governance_js -->|2| mwork_detail_pane_js
@@ -649,7 +655,7 @@ flowchart LR
   msafety_actions_js -->|9| msafety_governance_js
   msafety_actions_js -->|3| mcore_storage_js
   msafety_actions_js -->|2| mcore_events_js
-  msafety_actions_js -->|12| msafety_recorder_js
+  msafety_actions_js -->|19| msafety_recorder_view_js
   mattendance_actions_js -->|4| mcore_storage_js
   mattendance_actions_js -->|2| mcore_views_js
   mattendance_actions_js -->|2| mattendance_attendance_js
@@ -864,7 +870,7 @@ flowchart LR
 | work/mail-pane.js | 122 | 5 |
 | work/mail-compose.js | 223 | 8 |
 | todo/hide-snooze-undo.js | 278 | 33 |
-| core/overlays.js | 557 | 45 |
+| core/overlays.js | 558 | 45 |
 | core/events.js | 190 | 9 |
 | work/receipt.js | 133 | 4 |
 | core/lifecycle.js | 234 | 22 |
@@ -873,7 +879,8 @@ flowchart LR
 | drafting/temp-save.js | 27 | 2 |
 | drafting/payment-goods.js | 195 | 19 |
 | drafting/plan-draft.js | 300 | 10 |
-| safety/recorder.js | 368 | 33 |
+| safety/recorder.js | 298 | 21 |
+| safety/recorder-view.js | 435 | 50 |
 | safety/governance.js | 338 | 39 |
 | budget/expense.js | 140 | 18 |
 | budget/expense-entry.js | 262 | 6 |
@@ -936,7 +943,7 @@ flowchart LR
 | drafting/actions.js | 31 | 0 |
 | schedule/actions.js | 47 | 0 |
 | budget/actions.js | 60 | 0 |
-| safety/actions.js | 34 | 0 |
+| safety/actions.js | 41 | 0 |
 | attendance/actions.js | 41 | 0 |
 | policy/policy.js | 627 | 103 |
 | policy/demo.js | 69 | 2 |
