@@ -39,7 +39,7 @@ flowchart LR
   msafety_recorder_js["safety/recorder<br/>393줄"]
   msafety_recorder_view_js["safety/recorder-view<br/>287줄"]
   msafety_recorder_run_js["safety/recorder-run<br/>281줄"]
-  msafety_governance_js["safety/governance<br/>338줄"]
+  msafety_governance_js["safety/governance<br/>347줄"]
   mbudget_expense_js["budget/expense<br/>140줄"]
   mbudget_expense_entry_js["budget/expense-entry<br/>262줄"]
   mchat_ai_js["chat/ai<br/>527줄"]
@@ -53,7 +53,7 @@ flowchart LR
   mschedule_gcal_view_js["schedule/gcal-view<br/>225줄"]
   mschedule_new_event_js["schedule/new-event<br/>85줄"]
   mhome_home_view_js["home/home-view<br/>663줄"]
-  mchat_ui_js["chat/ui<br/>376줄"]
+  mchat_ui_js["chat/ui<br/>383줄"]
   mchat_engine_js["chat/engine<br/>509줄"]
   mchat_team_js["chat/team<br/>401줄"]
   mchat_tools_read_js["chat/tools-read<br/>475줄"]
@@ -283,7 +283,7 @@ flowchart LR
   mcore_lifecycle_js -->|3| mcore_data_js
   mcore_lifecycle_js -->|14| mcore_shell_js
   mcore_lifecycle_js -->|11| mcore_views_js
-  mcore_lifecycle_js -->|6| mcore_storage_js
+  mcore_lifecycle_js -->|7| mcore_storage_js
   mcore_lifecycle_js -->|3| mwork_detail_pane_js
   mcore_lifecycle_js -->|2| mtodo_hide_snooze_undo_js
   mcore_lifecycle_js -->|7| msafety_governance_js
@@ -419,7 +419,7 @@ flowchart LR
   mchat_ui_js -->|5| mwork_detail_pane_js
   mchat_ui_js -->|2| mwork_search_board_js
   mchat_engine_js -->|5| mcore_storage_js
-  mchat_engine_js -->|2| mchat_ui_js
+  mchat_engine_js -->|3| mchat_ui_js
   mchat_engine_js -->|9| mchat_ai_js
   mchat_engine_js -->|2| mcore_views_js
   mchat_engine_js -->|2| mchat_understand_js
@@ -915,7 +915,7 @@ flowchart LR
 | safety/recorder.js | 393 | 2 |
 | safety/recorder-view.js | 287 | 42 |
 | safety/recorder-run.js | 281 | 21 |
-| safety/governance.js | 338 | 39 |
+| safety/governance.js | 347 | 39 |
 | budget/expense.js | 140 | 18 |
 | budget/expense-entry.js | 262 | 6 |
 | chat/ai.js | 527 | 57 |
@@ -929,7 +929,7 @@ flowchart LR
 | schedule/gcal-view.js | 225 | 46 |
 | schedule/new-event.js | 85 | 13 |
 | home/home-view.js | 663 | 47 |
-| chat/ui.js | 376 | 28 |
+| chat/ui.js | 383 | 30 |
 | chat/engine.js | 509 | 29 |
 | chat/team.js | 401 | 24 |
 | chat/tools-read.js | 475 | 11 |

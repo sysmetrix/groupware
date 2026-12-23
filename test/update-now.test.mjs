@@ -39,7 +39,7 @@ function env({bundle = '/*! BWYF groupware live bundle v0.99.0 */window.NEW = 1;
     fetch: spy(fetchImpl || (async url => (url === BASE + 'current.json' ? res(JSON.stringify({sha256: hash, file: `gw-live-${hash}.js`, version: '0.99.0'})) : url === `${BASE}gw-live-${hash}.js` ? res(bundle) : res('', false)))),
   };
   g.window = {BWYFGW_DEMO: demo, BWYFGW_EXT: ext ? 1 : undefined, caches, BWYFGW_WC: {open: spy(), mount: spy()}};
-  const ctx = vm.createContext({setTimeout, clearTimeout, Promise, Date, URL, JSON, String, ...g});
+  const ctx = vm.createContext({setTimeout, clearTimeout, AbortController, Promise, Date, URL, JSON, String, ...g});
   ctx.eval = spy();
   const api = vm.runInContext(`${LS_SRC}\n${GOV.map(h => pick('safety/governance.js', h)).join('\n')}\n;({updateNow, autoUpdate, autoUpdateApply})`, ctx);
   return {g, ctx, fn: api.updateNow, api, bundle, ls, ss, caches, hash};
@@ -49,7 +49,7 @@ test('updateNow runs the new bundle only after the SHA-256 matches, then opens i
   const e = env();
   await e.fn();
   assert.deepEqual(e.g.fetch.calls.map(c => c[0]), [BASE + 'current.json', `${BASE}gw-live-${sha(e.bundle)}.js`]);
-  for (const c of e.g.fetch.calls) assert.deepEqual({...c[1]}, {cache: 'no-store', credentials: 'omit', redirect: 'error'}, 'no cookies, no redirects');
+  for (const c of e.g.fetch.calls) { const {signal, ...rest} = c[1]; assert.deepEqual(rest, {cache: 'no-store', credentials: 'omit', redirect: 'error'}, 'no cookies, no redirects'); assert.ok(signal && typeof signal.aborted === 'boolean', 'a fetch timeout signal is attached'); }
   assert.equal(e.ctx.eval.calls.length, 1);
   assert.equal(e.ctx.eval.calls[0][0], e.bundle);
   assert.equal(e.g.window.BWYFGW_WC.open.calls.length, 1);
@@ -128,6 +128,29 @@ test('autoUpdate stays off in the demo, under a blocking policy, when the user t
   assert.equal(bad.ctx.eval.calls.length, 0);
   assert.equal(bad.g.S.updBusy, false);
   assert.equal(bad.g.toast.calls.length, 0);
+});
+
+test('updateFetch stops waiting on a stalled response: 10s for version info, 30s for the bundle, timers cleared', async () => {
+  const delays = [], timers = new Map(); let seq = 0;
+  function load(fetchImpl) {
+    const g = {R: {compareVersions: cmp}, POLICY: {}, crypto: webcrypto, TextEncoder, Uint8Array, Array, Error, JSON, String, AbortController};
+    const ctx = vm.createContext({setTimeout: (f, ms) => { delays.push(ms); timers.set(++seq, f); return seq; }, clearTimeout: id => timers.delete(id), Promise, fetch: fetchImpl, ...g});
+    return vm.runInContext(`${pick('safety/governance.js', 'const UPDATE_BASE')}\n${pick('safety/governance.js', 'async function updateFetch(')}\n;(updateFetch)`, ctx);
+  }
+  const bundle = '/*! BWYF groupware live bundle v0.99.0 */x', hash = sha(bundle);
+  const ok = load(async url => url === BASE + 'current.json' ? res(JSON.stringify({sha256: hash, file: `gw-live-${hash}.js`})) : res(bundle));
+  const u = await ok();
+  assert.deepEqual([u.version, u.sha256], ['0.99.0', hash]);
+  assert.deepEqual(delays, [10000, 30000], 'version info 10s, bundle 30s');
+  assert.equal(timers.size, 0, 'timers are cleared after reading each body');
+  delays.length = 0;
+  const stalled = load((url, opt) => new Promise((_, reject) => opt.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; reject(e); })));
+  const p = stalled();
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(delays, [10000]);
+  for (const f of [...timers.values()]) f();
+  await assert.rejects(p, /응답이 늦어 기다리다 멈췄습니다/);
+  assert.equal(timers.size, 0);
 });
 
 // ---------- 확장 프로그램의 시작 스크립트 ----------

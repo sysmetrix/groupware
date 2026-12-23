@@ -176,8 +176,15 @@
     return st.msgs.some((m, i) => i > cut && m.role === 'user' && !m.restored && !m.auto);
   }
   HOME_ACTS.chatHomeClose = () => { const st = chatState(), last = st.msgs[st.msgs.length - 1]; st.homeCut = last ? last.id : ''; st.homeAsk = false; renderMain(); };
+  // 스트리밍 답의 글자 조각은 쉴 새 없이 오므로 60ms 동안 모아 한 번만 다시 그린다. 마지막 조각과 끝은 chatRefresh(true)가 곧바로 반영하고 예약된 갱신은 취소한다.
+  let chatSoonTimer = 0;
+  function chatRefreshSoon() {
+    if (chatSoonTimer) return;
+    chatSoonTimer = setTimeout(() => { chatSoonTimer = 0; chatRefresh(); }, 60);
+  }
   // 대화 영역만 다시 그린다. 입력창(값·선택·포커스·IME)은 건드리지 않는다.
   function chatRefresh(force) {
+    if (chatSoonTimer) { clearTimeout(chatSoonTimer); chatSoonTimer = 0; }
     const log = $('#chLog');
     if (!log) { // 꺼 둔 대화창으로 질문이 들어왔다: 홈을 다시 그려 대화창을 보인다
       if (S.view === 'home' && typeof homeOff === 'function' && homeOff('chat') && chatOnHome()) { renderMain(); const sec = $('.hm3-chat'); if (sec && typeof sec.scrollIntoView === 'function') sec.scrollIntoView({block: 'center'}); }
