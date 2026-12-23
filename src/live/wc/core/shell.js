@@ -226,6 +226,7 @@
     ext: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+    hist: '<path d="M3.6 12a8.4 8.4 0 1 0 2.6-6.1L3.6 8.3"/><path d="M3.6 3.8v4.5h4.5"/><path d="M12 7.8V12l3 1.8"/>',
     play: '<path d="M7 5v14l11-7z"/>',
     check: '<path d="m5 12 5 5 9-10"/>',
     alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
@@ -254,16 +255,16 @@
   const ic = (n, extra = '') => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${ICONS[n] || ''}</svg>`;
   root.innerHTML = `<style>${WC_CSS}</style><div class="wc nopane" id="wc" role="region" aria-label="GW 비서"><header role="banner">
 <button class="skip-main" data-act="skipMain">본문으로 건너뛰기</button><button class="home" data-act="home" aria-label="GW 비서 처음 화면 (H)"><span class="logo">${brandImage}</span><span class="brand-name"><b id="orgName">BWYF</b><small><span class="bn-a">GW 비서</span><span class="bn-b">처음 화면으로 · H</span></small></span></button>
-<button class="hb icon navtg" data-act="navMini" id="navTg" title="왼쪽 메뉴 접기·펴기" aria-label="왼쪽 메뉴 접기·펴기" aria-expanded="true" aria-controls="nav" aria-pressed="false">${ic('side')}</button>
-<label class="srch" title="통합검색 또는 명령 (Ctrl+K)">${ic('search')}<input id="gsearch" placeholder="메일·문서·할 일·사람 검색 또는 명령" autocomplete="off" aria-label="통합검색"><kbd>Ctrl K</kbd></label>
+<button class="hb icon navtg" data-act="navMini" id="navTg" data-tip="왼쪽 메뉴 접기 · [" aria-label="왼쪽 메뉴 접기·펴기" aria-expanded="true" aria-controls="nav">${ic('side')}</button>
+<label class="srch">${ic('search')}<input id="gsearch" placeholder="메일·문서·할 일·사람 검색 또는 명령" autocomplete="off" aria-label="통합검색 또는 명령" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="srchPop" aria-keyshortcuts="Control+K"><kbd>Ctrl K</kbd></label><div id="srchPop" class="srch-pop" role="listbox" aria-label="검색·명령 후보" hidden></div>
 <span class="sp"></span>${window.BWYFGW_DEMO ? '<span class="demo-pill" title="로그인 없이 살펴보는 화면입니다. 보이는 기관·사람·문서·금액은 모두 지어낸 것이며 그룹웨어에는 아무 요청도 보내지 않습니다.">둘러보기 · 지어낸 자료</span>' : ''}
-<span class="hg hg-do"><button class="hb" data-act="openHistory" title="자동화 작업 내역 보기">${ic('clock')}작업 내역</button><button class="hb" data-act="menuNew" title="근태 등록·자원 예약·결재 기안·AI에게 말로 맡기기" aria-haspopup="menu" aria-expanded="false">${ic('bolt')}빠른 작업</button></span>
+<span class="hg hg-do"><button class="hb" data-act="openHistory" data-tip="자동화 작업 내역 보기">${ic('hist')}작업 내역</button><button class="hb" data-act="menuNew" data-tip="근태 등록·자원 예약·결재 기안·AI에게 말로 맡기기" aria-haspopup="menu" aria-expanded="false">${ic('bolt')}빠른 작업</button></span>
 <span class="hg hg-st"><button class="stat" id="meta" data-act="refresh" data-tip="지금 다시 읽기 (R)"></button>
-<button class="hb icon" data-act="menuBell" id="bell" title="통합알림" aria-label="통합알림" aria-haspopup="dialog" aria-expanded="false">${ic('bell')}</button>
+<button class="hb icon" data-act="menuBell" id="bell" data-tip="통합알림" aria-label="통합알림" aria-haspopup="dialog" aria-expanded="false">${ic('bell')}</button>
 </span>
 <span class="hg hg-me"><button class="hb acct" id="acct" data-act="menuAcct" aria-haspopup="dialog" aria-expanded="false" hidden></button>
 <button class="hb back" data-act="close" aria-label="그룹웨어로 돌아가기" data-tip="GW 비서를 접고 원래 그룹웨어 화면으로 (화면 가장자리의 'GW 비서' 버튼이나 Alt+&#96;로 다시 열기)">${ic('back')}그룹웨어</button></span></header>
-<div class="band" id="band" role="status" aria-live="polite"></div><div class="vh" id="srAnnounce" role="status" aria-live="polite"></div><nav id="nav" aria-label="GW 비서 메뉴"></nav><main id="main" tabindex="-1"></main><aside id="pane" role="dialog" aria-modal="true" aria-labelledby="paneName" hidden data-stop="1"></aside><div id="overlay"></div><div id="dpLayer"></div></div>`;
+<div class="band" id="band" role="status" aria-live="polite"></div><div class="vh" id="srAnnounce" role="status" aria-live="polite"></div><nav id="nav" aria-label="GW 비서 메뉴"></nav><div id="navFly" class="nav-fly" role="group" aria-label="메뉴 안내" hidden></div><main id="main" tabindex="-1"></main><aside id="pane" role="dialog" aria-modal="true" aria-labelledby="paneName" hidden data-stop="1"></aside><div id="overlay"></div><div id="dpLayer"></div></div>`;
   const $ = sel => root.querySelector(sel);
   const wcEl = $('#wc');
   // v1.78.1: 같은 내용이면 다시 그리지 않는다. 자동 새로고침·탭 복귀·창 크기 변경 때 화면 전체가 깜빡이던 것을 막는다. 새로 그렸으면 true.
@@ -283,7 +284,8 @@
     wcEl.classList.toggle('dark', S.settings.theme === 'dark');
     wcEl.classList.toggle('navmini', !!S.settings.navMini);
     { const dn = S.settings.density === 'compact' ? 'c' : ''; if (wcEl.dataset.dn !== dn) wcEl.dataset.dn = dn; }
-    { const nt = wcEl.querySelector('#navTg'); if (nt) { attrSet(nt, 'aria-pressed', String(!!S.settings.navMini)); attrSet(nt, 'aria-expanded', String(!S.settings.navMini && window.innerWidth > 640)); } }
+    { const nt = wcEl.querySelector('#navTg'); if (nt) { attrSet(nt, 'data-tip', `왼쪽 메뉴 ${S.settings.navMini ? '펴기' : '접기'} · [`); attrSet(nt, 'aria-expanded', String(!S.settings.navMini && window.innerWidth > 900)); } } // 900px 이하는 늘 아이콘 막대다
+    if (typeof srchPlace === 'function') srchPlace();
     { const tb = wcEl.querySelector('#themeBtn'); if (tb) { htmlSet(tb, ic(S.settings.theme === 'dark' ? 'sun' : 'moon')); const tt = (S.settings.theme === 'dark' ? '라이트 모드로' : '다크 모드로') + ' 전환 (Shift+D)'; if (tb.title !== tt) tb.title = tt; } }
   };
   applyLook();
