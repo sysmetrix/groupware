@@ -387,8 +387,14 @@
           run.approved = false;
           if (run.mode !== 'step' || s.type === 'confirm') { run.state = 'run'; recRunDraw(); return true; } // 확인 단계는 바로 뒤에서 어차피 묻는다
           if (first && !k) { run.state = 'open'; recRunDraw(); await waitFor(() => run.stop || recSpot(s, true), 20000, 300); }
-          recSpot(s, true);
-          const v = await recWait('gate');
+          let v = '';
+          for (;;) {
+            recSpot(s, true);
+            v = await recWait('gate');
+            const n = recFrameDocNow();
+            if (v === 'stop' || n === run.doc) break;
+            run.doc = n; run.fresh = true; // 답을 기다리는 사이 화면이 새로 열렸다. 방금 누른 것은 예전 화면을 보고 누른 것이라 다시 묻는다.
+          }
           recSpotOff();
           if (v === 'auto') run.mode = 'auto';
           if (v === 'skip') return 'skip';
