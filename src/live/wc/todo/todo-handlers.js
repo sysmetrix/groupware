@@ -69,18 +69,23 @@
     TD.editBase = {...TD.editBase, rate: t.rate, done: t.done, doneDate: t.doneDate};
     const i = $('#tdeRate'); if (i) { i.value = String(t.rate); const o = $('#tdeRateV'); if (o) o.textContent = `${t.rate}%`; }
   }
-  HOME_ACTS.tdToggle = async el => {
+  HOME_ACTS.tdToggle = (el, v, e) => {
     const id = el.dataset.id, t = todoFind(id); if (!t) return;
+    const want = !t.done, run = () => tdToggleRun(id, want);
+    return want && typeof donePress === 'function' ? donePress(el, e, run) : run();
+  };
+  async function tdToggleRun(id, want) {
+    const t = todoFind(id); if (!t || t.done === want) return; // 누른 사이 새로 읽혀 이미 바뀌었으면 거꾸로 되돌리지 않는다
     const undoable = !t.done && !(t.meta && t.meta.rp); // 반복 ToDo는 다음 회차가 이미 만들어져 되돌리지 않는다
     if (undoable) pushUndo('완료 처리');
-    const r = await todoToggle(id);
+    const r = await todoToggle(id, want);
     if (!r.ok) { if (undoable) S.undo.pop(); toast(r.text); return; }
     if (typeof todoEditorSyncDone === 'function') todoEditorSyncDone(id);
     if (r.done && t.meta && t.meta.rp) toast(`완료했습니다. 다음 회차(${R.tdRepeatLabel(t.meta.rp)})를 만듭니다.`);
     else if (r.done) { const u = S.undo.at(-1); if (u) u.after = () => todoToggle(id, false); toastUndo('완료했습니다(그룹웨어 ToDo 완료).'); }
     else toast('완료를 취소했습니다.');
-    { const b = typeof root === 'object' && root ? root.querySelector('#tdEd [data-act=tdToggle]') : null; if (b && b.dataset.id === id) { const d = !!r.done; b.classList.toggle('on', d); b.setAttribute('aria-pressed', String(d)); b.innerHTML = ic('check') + (d ? '완료 취소' : '완료'); } }
-  };
+    { const b = typeof root === 'object' && root ? root.querySelector('#tdEd [data-act=tdToggle]') : null; if (b && b.dataset.id === id) { const d = !!r.done; b.classList.toggle('on', d); b.setAttribute('aria-pressed', String(d)); b.classList.remove('is-on'); b.innerHTML = ic('check') + (d ? '완료 취소' : '완료'); } }
+  }
   // 삭제 확인은 화면 안의 창으로 받는다(그 버튼을 누른 동작으로 삭제가 허용된다)
   HOME_ACTS.tdDel = el => {
     const t = todoFind(el.dataset.id); if (!t) return;

@@ -519,6 +519,33 @@
   click([...shortcuts.querySelectorAll('button')].find(b => b.textContent === '초기화'));
   shortcuts.hidden = true;
 
+  journey = '할 일 완료 단추';
+  window.BWYFGW_WC.open(); await wait(300);
+  await nav('today'); click($('[data-act="todoSrc"][data-v="all"]'));
+  const gwRows = () => $$('#qlist .row.lean:not(.ref)');
+  await until(() => gwRows().length >= 2 && $$('#qlist .td-row [data-act="tdToggle"]').length >= 1, 8000);
+  const gwDone = gwRows().map(r => r.querySelector('[data-act="markDone"]')), myDone = $$('#qlist .td-row .done-btn');
+  check('그룹웨어 줄마다 글자 있는 완료 단추', gwDone.length && gwDone.every(b => b && text(b) === '완료' && b.offsetWidth >= 60), gwDone.map(b => text(b)).join('|'));
+  const look = b => { const c = getComputedStyle(b); return [c.backgroundColor, c.color, c.height, c.borderRadius, c.fontSize].join(' '); };
+  check('그룹웨어와 개인 완료 단추가 같은 모양', new Set([...gwDone, ...myDone].map(look)).size === 1, [...new Set([...gwDone, ...myDone].map(look))].join(' / '));
+  const rights = [...gwDone, ...myDone].map(b => b.getBoundingClientRect().right);
+  check('완료 단추가 줄 맨 끝 같은 자리', Math.max(...rights) - Math.min(...rights) <= 2, [...new Set(rights)].join(', '));
+  const docLink = $$('#qlist .td-ql-b').find(b => b.dataset.dt === '9001');
+  docLink?.scrollIntoView({block: 'center'}); await wait(200);
+  docLink?.dispatchEvent(new PointerEvent('pointerover', {bubbles: true, composed: true, pointerType: 'mouse'}));
+  const tip = await until(() => { const p = $('#docTip:popover-open'); return p && text(p).includes('2026년 청소년 동아리 연합 발표회 운영계획') ? p : null; }, 5000);
+  const tipBox = tip && tip.getBoundingClientRect();
+  check('문서 링크에 커서를 대면 잘린 이름이 전체로 보임', tip && text(tip).includes('청소년사업팀-101'), docLink ? text($('#docTip')) : '연결 문서 단추 없음');
+  check('말풍선이 화면 안에 있고 글이 잘리지 않음', tip && tipBox.left >= 0 && tipBox.right <= innerWidth && tipBox.bottom <= innerHeight && tip.scrollWidth <= tip.clientWidth + 1, tipBox && JSON.stringify(tipBox));
+  main().dispatchEvent(new PointerEvent('pointerover', {bubbles: true, composed: true, pointerType: 'mouse'}));
+  check('커서를 떼면 말풍선이 닫힘', await until(() => !$('#docTip:popover-open'), 1500));
+  const goneKey = gwDone[0].dataset.k, still = () => gwRows().some(r => r.dataset.k === goneKey);
+  gwDone[0].click(); gwDone[0].click();
+  check('그룹웨어 완료를 누르면 목록에서 빠짐', await until(() => !still(), 3000), goneKey);
+  click(await until(() => $('[data-act="toastUndo"]'), 3000));
+  check('되돌리면 다시 보임', await until(still, 3000), goneKey);
+  window.BWYFGW_WC.close(); await wait(250);
+
   journey = 'D-day 카드';
   const listed = (await window.BWYFGW.todoList()).todos.find(x => x.contents && x.contents.includes('⟦gwb:'));
   const board = document.createElement('ul');

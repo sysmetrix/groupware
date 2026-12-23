@@ -89,6 +89,7 @@
         todoMirror(); todoCacheSave(); saveLocal();
         if (sweep && TD.complete) { await todoRepeatSweep(); await todoDdayWeekSweep(); }
         todoAlertSweep();
+        if (typeof docTitlePrefetch === 'function') docTitlePrefetch(TD.list);
         return true;
       } catch (e) { if (owner === currentKey) { TD.err = String(e.message || e); if (!(e && e.code === 'APP_NOT_LOADED')) logError('todo.load', TD.err); } } // 화면이 덜 뜬 것은 다음 읽기에서 풀린다
       finally { TD.busy = null; todoRerender(); }
@@ -323,7 +324,7 @@
     const st = R.tdState(t), late = st === 'late';
     const ddayN = t.due && typeof R.dday === 'function' ? R.dday(t.due) : null;
     const dueTone = !t.due || t.done ? '' : late || (ddayN !== null && ddayN <= 1) ? 'hot' : ddayN !== null && ddayN <= 3 ? 'soon' : '';
-    const dueText = t.due ? `${todoPeriod(t)} · ${late ? '지연 ' + todoDdayText(t.due) : todoDdayText(t.due)}` : '';
+    const dueText = t.due ? `${todoPeriod(t)} · ${todoDdayText(t.due)}` : '';
     const duePill = t.due ? `<span class="bdg date td-due-pill ${dueTone}" title="기한">${ic('clock')}${esc(dueText)}</span>` : '';
     const memoLine = t.memo ? (typeof R.tdMemoLine === 'function' ? R.tdMemoLine(t.memo) : t.memo.split('\n')[0].slice(0, 48)) : '';
     const quick = typeof todoQuickLinksHtml === 'function' ? todoQuickLinksHtml(t) : '';
@@ -337,13 +338,13 @@
       memoLine ? `<span class="td-memo-snip" title="${esc(t.memo.slice(0, 400))}">${esc(memoLine)}</span>` : '',
     ].filter(Boolean).join('');
     const completion = t.done ? '완료 취소' : '완료 처리';
-    const chk = t.canProgress ? `<button type="button" class="btn sm td-complete" data-act="tdToggle" data-id="${esc(t.id)}" aria-label="${completion}: ${esc(t.title)}">${ic('check')}${t.done ? '완료 취소' : '완료'}</button>` : `<span class="td-fixed">${t.done ? '완료' : '미완료'} · 변경 불가</span>`;
+    const chk = t.canProgress ? `<button type="button" class="btn sm${t.done ? '' : ' done-btn'}" data-act="tdToggle" data-id="${esc(t.id)}" aria-label="${completion}: ${esc(t.title)}">${t.done ? '완료 취소' : `${ic('check')}완료`}</button>` : `<span class="td-fixed">${t.done ? '완료' : '미완료'} · 변경 불가</span>`;
     const pick = opts && opts.pick === true && !t.done && (t.canProgress || (typeof todoCanLater === 'function' && todoCanLater(t))) ? `<label class="task-pick"><input class="ck" type="checkbox" data-act="multi" data-k="td:${esc(t.id)}" ${S.multi?.has('td:' + t.id) ? 'checked' : ''} aria-label="선택: ${esc(t.title)} (여러 건 처리용)"></label>` : '';
     const later = typeof todoCanLater === 'function' && todoCanLater(t) ? `<button type="button" class="btn sm td-later" data-act="tdLater" data-id="${esc(t.id)}" aria-label="기한을 내일로: ${esc(t.title)}" title="기한을 내일로">${ic('cal')}내일로</button>` : '';
     const expanded = !!TD.expanded?.[t.id], panelId = `td-tree-${esc(t.id)}`;
     const toggle = cl.length ? `<button type="button" class="btn sm td-expand" data-act="tdExpand" data-id="${esc(t.id)}" aria-expanded="${expanded}" aria-controls="${panelId}" aria-label="${esc(t.title)} 체크리스트: ${cl.length}개 중 ${cd}개 완료"><span class="td-expand-label">체크리스트</span><span class="td-expand-count">${cd}/${cl.length}</span><span class="td-expand-chevron"></span></button>` : '';
     const items = cl.length ? `<div class="td-tree" id="${panelId}"${expanded ? '' : ' hidden'}><p class="td-tree-hint">체크하면 그룹웨어에 바로 저장됩니다.</p><ul class="td-tree-list" role="list" aria-label="하위 항목">${cl.map(c => todoChecklistItem(t, c, {inList: true})).join('')}</ul></div>` : '';
-    return `<div role="listitem" ${cl.length ? `class="td-with-tree${expanded ? ' is-open' : ''}"` : ''}><div class="td-row td-task ${t.done ? 'done' : ''} ${TD.sel === t.id ? 'sel' : ''}">${pick}<div class="td-col"><button type="button" class="td-main" data-act="tdSel" data-id="${esc(t.id)}"><span class="td-t" title="${esc(t.title)}">${todoImpBadge(t)}${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</span>${sub ? `<span class="td-sub">${sub}</span>` : ''}</button>${quick}</div>${duePill}<div class="td-actions">${chk}${later}${toggle}</div></div>${items}</div>`;
+    return `<div role="listitem" ${cl.length ? `class="td-with-tree${expanded ? ' is-open' : ''}"` : ''}><div class="td-row td-task ${t.done ? 'done' : ''} ${TD.sel === t.id ? 'sel' : ''}">${pick}<div class="td-col"><button type="button" class="td-main" data-act="tdSel" data-id="${esc(t.id)}"><span class="td-t" title="${esc(t.title)}">${todoImpBadge(t)}${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</span>${sub ? `<span class="td-sub">${sub}</span>` : ''}</button>${quick}</div>${duePill}<div class="td-actions">${toggle}${later}${chk}</div></div>${items}</div>`;
   }
   function todoListHtml() {
     if (!TD.list) {
@@ -368,7 +369,7 @@
     if (TD.view !== 'list' || !TD.list || !S.multi?.size) return '';
     if (S.view === 'mytodo') { const on = new Set(todoFiltered().map(t => 'td:' + t.id)); for (const k of S.multi) if (String(k).startsWith('td:') && !on.has(k)) S.multi.delete(k); }
     const n = [...S.multi].filter(k => String(k).startsWith('td:')).length;
-    return n ? `<div class="batch"><b>${n}건 선택됨</b><button class="btn sm primary" data-act="batchTdDone">완료 처리</button><button class="btn sm" data-act="batchTdLater">기한을 내일로</button><button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>` : '';
+    return n ? `<div class="batch"><b>${n}건 선택됨</b><button class="btn sm done-btn" data-act="batchTdDone">${ic('check')}완료</button><button class="btn sm" data-act="batchTdLater">기한을 내일로</button><button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>` : '';
   }
   function todoRefreshList() { const el = $('#tdList'); if (el) el.innerHTML = todoListHtml(); else if (S.view === 'today' && S.todoSrc !== 'gw' && typeof refreshQueue === 'function') refreshQueue(); const b = $('#tdBatch'); if (b) b.innerHTML = todoBatchHtml(); const st = $('#tdStatus'); if (st) st.innerHTML = todoStatusHtml(); }
   function todoStatusHtml() {

@@ -1310,7 +1310,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc :is(.w,.num,.ntf-time,.hm-tl-t){font-variant-numeric:tabular-nums}
 /* 할 일 한 줄: 받은 날·동작 칸 폭을 고정해 줄마다 같은 자리 */
 .wc .row.lean .w{flex:0 0 64px;text-align:right}
-.wc .row.lean .qa{flex:0 0 68px;display:flex;justify-content:flex-end}
+.wc .row.lean .qa{flex:0 0 auto;min-width:108px;gap:6px;display:flex;justify-content:flex-end}
+.wc #qlist .row.lean{min-height:48px}
 .wc nav.bar[aria-label="알림 페이지"]{margin-top:12px}
 /* 숨긴 줄: 전체를 흐리게 하지 않고 글자만 보조색 */
 .wc .row.hid{opacity:1}
@@ -1793,16 +1794,15 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .task-pick:hover,.wc .task-pick:has(.ck:checked){background:var(--soft);color:var(--fg)}
 .wc .task-pick:focus-within{outline:2px solid var(--accent);outline-offset:1px}
 .wc .td-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
-.wc .td-actions .btn{height:34px;box-shadow:none}
-.wc .td-actions .td-complete{background:var(--accent-soft);color:var(--accent-text)}
-.wc .td-actions .td-complete:hover{border-color:var(--accent)}
+.wc :is(.td-actions,.row.lean .qa) .btn{height:32px;box-shadow:none}
 .wc .td-actions .td-fixed{color:var(--muted);font-size:13px}
 .wc #qlist .row.lean .qa{opacity:1;transition:none}
 @container (max-width:640px){
   .wc .td-row.td-task{flex-wrap:wrap;gap:4px 8px}
   .wc .td-task .td-col{flex:1 1 55%}
   .wc .td-task .td-actions{flex:1 1 100%;justify-content:flex-start}
-  .wc .td-task .td-actions .btn,.wc .task-pick{min-height:36px}
+  .wc .td-task .td-actions .btn,.wc .row.lean .qa .btn,.wc .task-pick{min-height:36px}
+  .wc .td-task .td-actions .done-btn{margin-left:auto}
 }
 @container (max-width:760px){.wc .today-td .td-main{display:grid;gap:0}.wc .today-td .td-t,.wc .today-td .td-sub{white-space:normal;overflow-wrap:anywhere}}
 
@@ -2345,6 +2345,24 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .btn.on{--bb:color-mix(in srgb,var(--accent) 45%,transparent);background:var(--accent-soft);color:var(--accent-text);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 25%,transparent)}
 .wc :is(.btn,.ch-btn).danger,.wc .ch-btn-danger{--bb:color-mix(in srgb,var(--hi) 40%,var(--line2));background:var(--card);color:var(--hi)}
 .wc :is(.btn,.ch-btn).danger:hover,.wc .ch-btn-danger:hover{--bb:var(--hi);background:var(--hi-soft);color:var(--hi);box-shadow:none}
+/* 문서 링크 말풍선(v1.216): 종류·번호 아래에 문서 이름 전체를 줄이지 않고 보인다 */
+.wc .doc-tip{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:max-content;max-width:min(420px,calc(100vw - 16px));padding:10px 13px;border:0;border-radius:8px;background:var(--fg);color:var(--card);box-shadow:var(--sh2);font-size:13px;line-height:1.5;text-align:left;pointer-events:none}
+.wc .doc-tip:popover-open{display:grid;gap:2px}
+.wc .doc-tip :is(span,small){font-size:12px;opacity:.78;font-variant-numeric:tabular-nums}
+.wc .doc-tip :is(span,small):empty{display:none}
+.wc .doc-tip b{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+/* 완료 단추(v1.216): 할 일 목록의 그룹웨어·개인 줄이 같은 검정 단추를 같은 자리(줄 맨 끝)에 둔다. 창 안에는 주 단추가 따로 있어 테두리만 두고(.line) 올리면 채운다 */
+.wc .btn.done-btn{--bb:transparent;min-width:70px;background:var(--pri);color:var(--pri-fg)}
+.wc .btn.done-btn:hover{--bb:transparent;background:color-mix(in srgb,var(--pri) 78%,var(--card));color:var(--pri-fg)}
+.wc .btn.done-btn:active,.wc .btn.done-btn.is-on{transform:scale(.95)}
+.wc .btn.done-btn.line:not(.is-on){--bb:var(--line2);background:var(--card);color:var(--fg)}
+.wc .btn.done-btn.line:not(.on):is(:hover,:focus-visible){--bb:transparent;background:var(--pri);color:var(--pri-fg)}
+.wc .done-btn .i path{stroke-dasharray:24}
+.wc .done-btn:not(.on):is(:hover,.is-on) .i path{animation:doneTick .28s var(--e-out)}
+@keyframes doneTick{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+.wc :is(.row,.td-row).is-leaving{opacity:.45;transition:opacity .2s var(--e-out)}
+.wc :is(.row,.td-row).is-leaving :is(.t,.td-t){text-decoration:line-through}
+@media(prefers-reduced-motion:reduce){.wc .done-btn .i path{animation:none!important}.wc :is(.row,.td-row).is-leaving{transition:none}}
 .wc .btn.ok{--bb:transparent;background:var(--ok);color:var(--card)}
 .wc .btn.ok:hover{background:color-mix(in srgb,var(--ok) 88%,var(--fg));color:var(--card)}
 .wc .wh-tog button.on{background:var(--pri);color:var(--pri-fg)}
@@ -3637,7 +3655,6 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .empty-card p{margin:0 0 10px;max-width:34em;font-size:13px;line-height:1.55;color:var(--muted)}
 .wc .empty-card .btn{margin-top:4px}
 /* 할 일 창 위쪽 [완료] 단추 */
-.wc .td-ed-h .td-done-btn .i{width:14px;height:14px;margin-right:4px}
 .wc .td-ed-h .td-done-btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
 
 /* v1.193: 결재·메일+찾기 결합, 보고/브리핑/현황 고도화, 정책 동향 관점·단순화 */

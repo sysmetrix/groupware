@@ -81,7 +81,7 @@
 
     const bv = b && b.c ? (opts.find(o => o.v === `${b.p || ''}|${b.h || ''}|${b.c}`) || {}).v || '' : '';
     const ddDue = t.due || '', ddOn = !!ddDue && (isNew ? t.dday !== false : !!t.dday);
-    return `<div class="td-ed-h"><h2>${isNew ? '새 할 일' : '할 일 자세히'}</h2><div class="acts">${isNew ? '' : `<button class="btn sm td-done-btn${t.done ? ' on' : ''}" data-act="tdToggle" data-id="${esc(t.id)}" aria-pressed="${!!t.done}" ${TD.saving ? 'disabled' : ''}>${ic('check')}${t.done ? '완료 취소' : '완료'}</button>`}<button class="btn sm primary" data-act="tdSave" title="저장 (Ctrl+Enter)" ${TD.saving ? 'disabled' : ''}>${TD.saving ? '저장 중…' : '저장'}</button><button class="btn sm ghost" data-act="tdClose" aria-label="닫기">${ic('x')}닫기</button></div></div>
+    return `<div class="td-ed-h"><h2>${isNew ? '새 할 일' : '할 일 자세히'}</h2><div class="acts">${isNew ? '' : `<button class="btn sm done-btn line td-done-btn${t.done ? ' on' : ''}" data-act="tdToggle" data-id="${esc(t.id)}" aria-pressed="${!!t.done}" ${TD.saving ? 'disabled' : ''}>${ic('check')}${t.done ? '완료 취소' : '완료'}</button>`}<button class="btn sm primary" data-act="tdSave" title="저장 (Ctrl+Enter)" ${TD.saving ? 'disabled' : ''}>${TD.saving ? '저장 중…' : '저장'}</button><button class="btn sm ghost" data-act="tdClose" aria-label="닫기">${ic('x')}닫기</button></div></div>
 ${typeof todoTitleFieldsHtml === 'function' ? todoTitleFieldsHtml(t) : `<label class="td-f">제목<input class="inp" id="tdeTitle" required value="${esc(t.title)}" maxlength="100" autocomplete="off"></label>`}
 ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : ''}
 <div class="td-lk-sec" id="tdeLn">${todoLinksHtml(t)}</div>
@@ -107,10 +107,85 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     const id = /^(?:u|sub):(\d+)$/.exec(String((l && l.k) || ''));
     const docs = id && S.raw && S.raw.data && S.raw.data.approval && S.raw.data.approval.lists && S.raw.data.approval.lists.submitted && S.raw.data.approval.lists.submitted.docs;
     const d = (docs || []).find(x => String(x.docId) === id[1]);
-    return d ? String(d.title || '') : '';
+    return d ? String(d.title || '') : (id && docTitles().map[id[1]]) || '';
   }
-  function todoLinkRow({icon, kind, no, name, go, cue, tip: hint, side = ''}) {
-    return `<li class="td-lk"><button type="button" class="td-lk-go" ${go} title="${esc(hint)}">${ic(icon)}<span class="td-lk-k">${esc(kind)}</span>${no ? `<span class="td-lk-no">${esc(no)}</span>` : ''}<span class="td-lk-t">${esc(name)}</span><span class="td-lk-cue">${esc(cue)}${cue === '새 탭' ? ic('ext') : ''}</span></button>${side}</li>`;
+  // ----- 문서 전체 이름 (v1.216): 연결은 제목을 24자까지만 저장하므로, 문서번호로 찾아 이 PC에 보관해 두고 쓴다 -----
+  // 검색 결과만 읽는다(문서를 열지 않아 열람 기록이 남지 않는다). 문서 키가 같은 것만 그 문서의 이름으로 본다.
+  function docTitles() {
+    const g = docTitles;
+    if (!g.s || g.s.owner !== currentKey) { let c = null; try { c = store.get('docTitles', null); } catch {} g.s = {owner: currentKey, map: c && typeof c === 'object' && !Array.isArray(c) ? {...c} : {}, wait: new Map(), miss: new Set()}; }
+    return g.s;
+  }
+  const docLinkId = l => (/^(?:u|sub):(\d+)$/.exec(String((l && l.k) || '')) || [])[1] || '';
+  function docTitleLoad(l) {
+    const id = docLinkId(l), d = docTitles(), known = id ? todoLinkFull(l) : '';
+    if (!id || known) return Promise.resolve(known);
+    if (d.wait.has(id)) return d.wait.get(id);
+    const no = String(l.no || '').trim(), words = [no, (no.match(/-(\d{2,})$/) || [])[1], no ? '' : R.tdLinkInfo(l).title.replace(/…$/, '')].filter(w => w && w.length >= 2);
+    const p = (async () => {
+      for (const w of words) {
+        const r = await GW.search(w, {types: ['doc'], pageSize: 50}), g = r && r.groups && r.groups.doc;
+        if (!g || g.error) throw new Error((g && g.message) || '문서 검색 결과를 읽지 못했습니다.');
+        const hit = (g.items || []).find(x => String(x.docId) === id && x.title);
+        if (!hit) continue;
+        d.map[id] = String(hit.title).slice(0, 300);
+        const keys = Object.keys(d.map); if (keys.length > 300) for (const k of keys.slice(0, keys.length - 300)) if (k !== id) delete d.map[k];
+        if (d.owner === currentKey) try { store.set('docTitles', d.map); } catch {}
+        return d.map[id];
+      }
+      d.miss.add(id); return '';
+    })().catch(() => '').finally(() => d.wait.delete(id));
+    d.wait.set(id, p);
+    return p;
+  }
+  // 목록을 읽은 뒤 남은 할 일의 문서 이름을 한 건씩 미리 찾는다. 찾은 것은 보관하므로 다음부터는 다시 찾지 않는다.
+  async function docTitlePrefetch(list) {
+    const d = docTitles(); if (d.busy || typeof GW !== 'object' || typeof GW.search !== 'function') return;
+    d.busy = true;
+    try {
+      const links = list.filter(t => !t.done).flatMap(t => [...((t.meta && t.meta.ln) || []), ...todoMemoLinkList(t.memo).map(m => R.tdMemoToLn(m))]).filter(l => l && l.t === 'doc' && !d.miss.has(docLinkId(l)) && !todoLinkFull(l));
+      for (const l of links.slice(0, 30)) { if (document.hidden || d.owner !== currentKey) return; await docTitleLoad(l); }
+    } finally { d.busy = false; }
+  }
+  // 말풍선은 한 개만 두고 가장 위 층(popover)에 띄운다. 목록 칸이나 창에 잘리지 않는다.
+  const docTipAttrs = ({kind, no = '', name = '', l = null, note = ''}) => `data-dt="${esc(docLinkId(l))}" data-dt-kind="${esc(kind)}" data-dt-no="${esc(no)}" data-dt-name="${esc(name)}" data-dt-note="${esc(note)}"`;
+  let docTipTimer = 0;
+  function docTipHide() {
+    clearTimeout(docTipTimer); docTipTimer = 0;
+    const p = root.querySelector('#docTip'); if (!p || !p.owner) return;
+    p.owner.removeAttribute('aria-describedby'); p.owner = null;
+    if (p.matches(':popover-open')) p.hidePopover();
+  }
+  function docTipShow(el) {
+    docTipHide(); if (!el.isConnected) return;
+    let p = root.querySelector('#docTip');
+    if (!p) {
+      p = document.createElement('div'); p.id = 'docTip'; p.className = 'doc-tip'; p.popover = 'manual'; p.setAttribute('role', 'tooltip');
+      p.append(...['span', 'b', 'small'].map(t => document.createElement(t)));
+      root.querySelector('#wc').append(p);
+    }
+    const {dt: id, dtKind: kind, dtNo: no, dtName: name, dtNote: note} = el.dataset, l = id ? {t: 'doc', k: 'u:' + id, no, ti: name.replace(/…$/, '')} : null;
+    const fill = (title, more) => {
+      const [head, main, foot] = p.children;
+      head.textContent = [kind, no].filter(Boolean).join(' · '); main.textContent = title || name || no; foot.textContent = [more, note].filter(Boolean).join(' · ');
+      const r = el.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight, up = r.bottom + 8 + h > innerHeight && r.top - 8 - h > 0;
+      p.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)).toFixed(0) + 'px'; p.style.top = (up ? r.top - 8 - h : r.bottom + 8).toFixed(0) + 'px';
+    };
+    p.owner = el; el.setAttribute('aria-describedby', p.id); p.showPopover();
+    const known = l ? todoLinkFull(l) : name;
+    if (known || !l) return fill(known);
+    fill('', '전체 이름을 찾는 중');
+    docTitleLoad(l).then(t => { if (p.owner === el && el.isConnected) fill(t, t ? '' : '전체 이름을 찾지 못했습니다'); });
+  }
+  if (typeof root === 'object' && root && root.addEventListener) {
+    const at = e => e.target && e.target.closest ? e.target.closest('[data-dt]') : null;
+    root.addEventListener('pointerover', e => { const el = at(e), p = root.querySelector('#docTip'); if (el && p && p.owner === el) return; docTipHide(); if (el && e.pointerType !== 'touch') docTipTimer = setTimeout(docTipShow, 120, el); });
+    root.addEventListener('focusin', e => { const el = at(e); if (el && el.matches(':focus-visible')) docTipShow(el); });
+    for (const ev of ['focusout', 'pointerleave', 'pointerdown', 'scroll']) root.addEventListener(ev, docTipHide, true);
+    root.addEventListener('keydown', e => { if (e.key === 'Escape') docTipHide(); }, true);
+  }
+  function todoLinkRow({icon, kind, no, name, go, cue, tipAttrs, side = ''}) {
+    return `<li class="td-lk"><button type="button" class="td-lk-go" ${go} ${tipAttrs}>${ic(icon)}<span class="td-lk-k">${esc(kind)}</span>${no ? `<span class="td-lk-no">${esc(no)}</span>` : ''}<span class="td-lk-t">${esc(name)}</span><span class="td-lk-cue">${esc(cue)}${cue === '새 탭' ? ic('ext') : ''}</span></button>${side}</li>`;
   }
   const todoMemoLinkList = memo => typeof R.tdMemoLinks === 'function' ? R.tdMemoLinks(memo, typeof location === 'object' ? location.origin : '', {web: true}) : [];
   function todoMemoLinksHtml(memo, {ro = false, ln = []} = {}) {
@@ -119,7 +194,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
       const web = l.kind === 'web', x = R.tdMemoToLn(l), info = x ? R.tdLinkInfo(x, todoLinkFull(x)) : null;
       const kind = web ? '웹' : info ? info.kind : l.kind === 'todo' ? '할 일' : '그룹웨어', no = web ? l.label : info ? info.no : '', name = info ? info.title : l.hint || (web ? l.url.replace(/^https?:\/\/[^/]+\/?/, '') : l.label);
       const side = web ? '' : `<button type="button" class="btn sm ghost" data-act="openUrl" data-url="${esc(l.url)}" data-title="${esc(l.hint || l.label)}" aria-label="${esc(`${kind} ${no || name} 여기서 보기`)}" title="이 창 안의 처리 창에서 엽니다">여기서 보기</button>${x && !ro ? `<button type="button" class="btn sm ghost" data-act="tdMemoToLink" data-url="${esc(l.url)}" title="메모의 긴 주소를 지우고 연결 문서로 옮깁니다">연결로 옮기기</button>` : ''}`;
-      return todoLinkRow({icon: web ? 'ext' : 'doc', kind, no, name, cue: '새 탭', tip: web ? '새 탭에서 엽니다: ' + l.url : '새 탭에서 엽니다', go: `data-act="${web ? 'tdMemoWebTab' : 'tdMemoLinkTab'}" data-url="${esc(l.url)}"`, side});
+      return todoLinkRow({icon: web ? 'ext' : 'doc', kind, no, name, cue: '새 탭', tipAttrs: docTipAttrs({kind, no, name: web ? l.url : name, l: x, note: '새 탭에서 엽니다'}), go: `data-act="${web ? 'tdMemoWebTab' : 'tdMemoLinkTab'}" data-url="${esc(l.url)}"`, side});
     }).join('');
   }
   // 메모를 고치는 동안에는 주소가 바뀐 때만 다시 그린다(글자마다 다시 그리면 초점과 읽어 주기가 흔들린다).
@@ -139,7 +214,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     TD.memoKey = todoMemoKey(memo);
     const rows = ln.map((l, i) => {
       const x = R.tdLinkInfo(l, todoLinkFull(l)), mail = l.t === 'mail', tab = !mail && !!l.u, who = `${x.kind} ${x.no || x.title}`;
-      return todoLinkRow({icon: mail ? 'mail' : 'doc', kind: x.kind, no: x.no, name: x.title, cue: tab ? '새 탭' : '열기', tip: (x.title || x.no) + (tab ? ' · 새 탭에서 엽니다' : ' · 이 창 안의 처리 창에서 엽니다'), go: tab ? `data-act="tdLinkTab" data-i="${i}"` : `data-act="tdLinkOpen" data-i="${i}"`,
+      return todoLinkRow({icon: mail ? 'mail' : 'doc', kind: x.kind, no: x.no, name: x.title, cue: tab ? '새 탭' : '열기', tipAttrs: docTipAttrs({kind: x.kind, no: x.no, name: x.title, l: mail ? null : l, note: tab ? '새 탭에서 엽니다' : '이 창 안의 처리 창에서 엽니다'}), go: tab ? `data-act="tdLinkTab" data-i="${i}"` : `data-act="tdLinkOpen" data-i="${i}"`,
         side: `${tab ? `<button type="button" class="btn sm ghost" data-act="tdLinkOpen" data-i="${i}" aria-label="${esc(who + ' 여기서 보기')}" title="이 창 안의 처리 창에서 엽니다">여기서 보기</button>` : ''}${ro ? '' : `<button type="button" class="btn sm ghost icon" data-act="tdLinkDel" data-i="${i}" aria-label="${esc(who + ' 연결 끊기')}" title="연결 끊기">${ic('x')}</button>`}`});
     }).join('') + todoMemoLinksHtml(memo, {ro, ln});
     const n = (rows.match(/<li /g) || []).length;
@@ -152,10 +227,10 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   // 목록 줄에서 바로 여는 링크(최대 3개, 나머지는 자세히 창에서). 연결한 문서가 먼저, 메모 속 주소가 다음이다.
   function todoQuickLinksHtml(t) {
     const ln = (t.meta && t.meta.ln) || [], on = new Set(ln.map(l => l.u)), id = esc(t.id);
-    const all = [...ln.map((l, i) => { const x = R.tdLinkInfo(l, todoLinkFull(l)); return {icon: l.t === 'mail' ? 'mail' : 'doc', kind: x.kind, name: x.no || x.title, full: x.title || x.no, tab: l.t !== 'mail', go: `data-act="tdLinkQuick" data-id="${id}" data-i="${i}"`}; }),
-      ...todoMemoLinkList(t.memo).filter(l => !on.has(l.url)).map(l => { const y = R.tdMemoToLn(l), x = y ? R.tdLinkInfo(y) : null, web = l.kind === 'web'; return {icon: web ? 'ext' : 'doc', kind: web ? '웹' : x ? x.kind : l.kind === 'todo' ? '할 일' : '그룹웨어', name: web ? l.label : (x && (x.no || x.title)) || l.hint || '화면', full: web ? l.url : l.hint || l.label, tab: true, go: `data-act="${web ? 'tdMemoWebTab' : 'tdMemoLinkTab'}" data-url="${esc(l.url)}"`}; })];
+    const all = [...ln.map((l, i) => { const x = R.tdLinkInfo(l, todoLinkFull(l)); return {icon: l.t === 'mail' ? 'mail' : 'doc', kind: x.kind, name: x.no || x.title, no: x.no, full: x.title, l: l.t === 'mail' ? null : l, tab: l.t !== 'mail', go: `data-act="tdLinkQuick" data-id="${id}" data-i="${i}"`}; }),
+      ...todoMemoLinkList(t.memo).filter(l => !on.has(l.url)).map(l => { const y = R.tdMemoToLn(l), x = y ? R.tdLinkInfo(y, todoLinkFull(y)) : null, web = l.kind === 'web'; return {icon: web ? 'ext' : 'doc', kind: web ? '웹' : x ? x.kind : l.kind === 'todo' ? '할 일' : '그룹웨어', name: web ? l.label : (x && (x.no || x.title)) || l.hint || '화면', no: x ? x.no : '', full: web ? l.url : (x && x.title) || l.hint || l.label, l: y, tab: true, go: `data-act="${web ? 'tdMemoWebTab' : 'tdMemoLinkTab'}" data-url="${esc(l.url)}"`}; })];
     if (!all.length) return '';
-    return `<div class="td-ql" role="group" aria-label="문서·링크 바로 열기">${all.slice(0, 3).map(x => `<button type="button" class="td-ql-b" ${x.go} title="${esc(x.full + (x.tab ? ' · 새 탭에서 엽니다' : ''))}">${ic(x.icon)}<span class="td-ql-k">${esc(x.kind)}</span><span class="td-ql-n">${esc(x.name)}</span></button>`).join('')}${all.length > 3 ? `<button type="button" class="td-ql-b" data-act="tdSel" data-id="${id}">외 ${all.length - 3}개</button>` : ''}</div>`;
+    return `<div class="td-ql" role="group" aria-label="문서·링크 바로 열기">${all.slice(0, 3).map(x => `<button type="button" class="td-ql-b" ${x.go} ${docTipAttrs({kind: x.kind, no: x.no, name: x.full, l: x.l, note: x.tab ? '새 탭에서 엽니다' : 'GW 비서에서 엽니다'})}>${ic(x.icon)}<span class="td-ql-k">${esc(x.kind)}</span><span class="td-ql-n">${esc(x.name)}</span></button>`).join('')}${all.length > 3 ? `<button type="button" class="td-ql-b" data-act="tdSel" data-id="${id}">외 ${all.length - 3}개</button>` : ''}</div>`;
   }
   // 체크리스트·연결 칸만 다시 그린다(고치던 제목·메모는 그대로)
   function todoRefreshSections() {

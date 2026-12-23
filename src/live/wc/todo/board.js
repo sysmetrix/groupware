@@ -1,7 +1,7 @@
 // GW 비서 · 할 일 보드(끌어 놓기)와 할 일 입력 날짜 읽기. work/search-board.js 에서 옮김(R2, 2026-12-06).
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ----- 할 일 보드 (drag & drop) -----
-  const BUCKETS = [['late', '밀린 일'], ['today', '오늘'], ['tomorrow', '내일'], ['week', '이번 주'], ['later', '나중에'], ['wait', '결재 대기'], ['done', '끝냄·숨김']];
+  const BUCKETS = [['late', '밀린 일'], ['today', '오늘'], ['tomorrow', '내일'], ['week', '이번 주'], ['later', '나중에'], ['wait', '결재 대기'], ['done', '완료·숨김']];
   const BUCKET_NAME = Object.fromEntries(BUCKETS);
   const onBoard = x => x.scope !== 'ref' || !!S.plan[x.key];
   // 옮겨 둔 칸은 날이 지나면 뜻이 달라진다: 어제 '내일'은 오늘이고, 지난날의 '오늘'·지난주의 '이번 주'는 버리고 기한을 따른다.
@@ -83,7 +83,7 @@ ${boardBySeg()}<div class="bar"><input class="inp grow" id="tdTitle" placeholder
     const todo = id.startsWith('todo:'), item = todo ? S.todos.find(x => 'todo:' + x.id === id) : S.a.actions.find(x => x.key === id);
     if (!item || (!todo && boardLocked(item))) return;
     const current = todo ? bucketOfTodo(item) : bucketOfAction(item);
-    const effect = todo ? `끝냄은 그룹웨어 개인 ToDo 완료, 다른 칸은 완료 해제입니다.` : '숨김은 이 PC에서만 적용되며 그룹웨어 업무는 처리되지 않습니다.';
+    const effect = todo ? `완료는 그룹웨어 개인 ToDo 완료, 다른 칸은 완료 해제입니다.` : '숨김은 이 PC에서만 적용되며 그룹웨어 업무는 처리되지 않습니다.';
     S.menuOpen = 'boardMove'; S.paletteOpen = false; S.helpOpen = false;
     lastOverlayFocus = root.activeElement;
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-modal="true" aria-labelledby="boardMoveTitle" aria-describedby="boardMoveHint"><h2 id="boardMoveTitle">${esc(item.title)} 계획 이동</h2><p id="boardMoveHint">현재 칸: ${BUCKET_NAME[current]}. 실제 기한은 바뀌지 않습니다. ${effect}</p><div class="acts">${BUCKETS.filter(([b]) => b !== 'wait').map(([b, n]) => `<button class="btn" data-act="boardMoveTo" data-k="${esc(id)}" data-v="${b}" ${b === current ? 'disabled' : ''}>${b === 'done' ? (todo ? '개인 할 일 완료' : '이 PC에서 숨기기') : n}</button>`).join('')}</div><button class="btn ghost" data-act="closeOverlay">취소</button></div></div>`;
