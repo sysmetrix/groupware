@@ -226,7 +226,7 @@ export function mailInlineImageUrls(html = '', origin = '', limit = 20) {
 }
 const MAIL_DOC_HEAD = '<!doctype html><html lang="ko"><head><meta charset="utf-8">'
   + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: https: http:; style-src \'unsafe-inline\'; form-action \'none\'">'
-  + '<base target="_blank"><style>html{background:#fff}body{margin:0;padding:18px 20px 32px;font:14px/1.65 "Pretendard Variable",Pretendard,"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;color:#1c2024;overflow-wrap:anywhere}'
+  + '<base target="_blank"><style>html{background:#fff}body{margin:0;padding:18px 20px 32px;font:14px/1.65 "Noto Sans KR","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;color:#1c2024;overflow-wrap:anywhere}'
   + 'img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:0}a{color:#1a5fb4}'
   + 'blockquote{margin:8px 0 8px 2px;padding-left:12px;border-left:3px solid #d5dbe1}.gw-none{color:#6b7480}</style></head><body>';
 function mailCleanTag(tag, {inline, origin, count}) {
@@ -775,7 +775,7 @@ export function renderHtml(a) {
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>그룹웨어 업무 브리핑 ${esc(kstText(a.collectedAt))}</title><style>
 :root{--bg:#f6f7f9;--fg:#1d2330;--muted:#6b7280;--line:#e3e6eb;--card:#fff;--hi:#d93025;--md:#e37400;--lo:#5f6368;--ok:#188038;--accent:#1a73e8}
 @media print{body{background:#fff}main{max-width:none;padding:0}a{color:inherit}}
-*{box-sizing:border-box}body{margin:0;font:14px/1.55 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+*{box-sizing:border-box}body{margin:0;font:14px/1.55 "Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 main{max-width:1100px;margin:0 auto;padding:24px 18px 48px}h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}h3{font-size:15px;margin:18px 0 8px}
 .muted{color:var(--muted);font-size:12.5px}.warn{color:var(--hi)}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.card .label{color:var(--muted);font-size:12.5px}.card .value{font-size:24px;font-weight:700}.card .sub{color:var(--muted);font-size:12px}.card.alert .value{color:var(--hi)}

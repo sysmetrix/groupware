@@ -132,7 +132,7 @@
   // ---------- 5. 비서에게 묻기 (다른 여정이 비서를 쓰므로 먼저 설정에서 켜고 확인) ----------
   journey = '5. 비서에게 묻기';
   await nav('settings');
-  check('설정은 기본 여섯 항목만 보임', $$('#main .si').filter(e => e.getClientRects().length).length === 6 && !$('.set-rail') && !$('[data-act="view"][data-v="gsync"]'), $$('#main .si-t b').map(text).join(','));
+  check('설정은 기본 일곱 항목만 보임', $$('#main .si').filter(e => e.getClientRects().length).length === 7 && !$('.set-rail') && !$('[data-act="view"][data-v="gsync"]'), $$('#main .si-t b').map(text).join(','));
   const openAdv = async n => { for (let i = 0; i < n; i++) click($('#main h1')); await wait(200); };
   await openAdv(4); check('제목을 네 번 눌러서는 상세 설정이 열리지 않음', !$('.set-rail'));
   await wait(3100); await openAdv(5); check('제목을 다섯 번 누르면 상세 설정이 열림', $('.set-rail') && $$('.set-rail .set-nl').length === 5, $$('.set-rail .set-nl').map(text).join(','));
