@@ -3937,3 +3937,36 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media(max-height:740px){#wc.navmini nav a{min-height:48px;padding:4px 2px;gap:2px}#wc.navmini nav .nav-g{margin-bottom:4px;padding-bottom:4px}#wc.navmini nav .nav-g+.nav-g{padding-top:4px}#wc.navmini nav .foot .navver{min-height:36px}#wc nav .nav-end{padding:4px 6px 6px}}
 @media(max-height:740px) and (max-width:900px){#wc nav a{min-height:48px;padding:4px 2px;gap:2px}#wc nav .nav-g{margin-bottom:4px;padding-bottom:4px}#wc nav .nav-g+.nav-g{padding-top:4px}#wc nav .foot .navver{min-height:36px}}
 @media(prefers-reduced-motion:reduce){#wc :is(.srch-pop,.nav-fly){animation:none}}
+/* 휴대폰(폭 480px 이하): 왼쪽 메뉴를 아래 탭으로 내리고, 줄·달력·원래 화면을 손가락으로 쓸 수 있게 한다(core/lifecycle.js의 phoneFit이 폭을 맞춘다). */
+@media(max-width:480px){
+#wc.nopane{--navW:0px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto}
+#wc.nopane>#main{grid-column:1/-1;margin-right:0;padding:16px 14px 28px;--mpt:16px}
+#wc.nopane>#nav{grid-row:4/5;grid-column:1/-1;display:flex;flex-direction:row;align-items:stretch;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));border:0;border-top:1px solid var(--line);background:var(--card)}
+#wc.nopane>#nav::-webkit-scrollbar{display:none}
+#wc .band{grid-column:1/-1}
+#wc.nopane>#nav .nav-g{display:flex;flex-direction:row;flex:none;gap:0;margin:0;padding:0;border:0}
+#wc.nopane>#nav a{flex:none;width:60px;min-height:52px;padding:6px 0 4px}
+#wc.nopane>#nav a .n{right:4px}
+#wc.nopane>#nav .nav-end{display:flex;flex:none;margin:0;padding:0;border:0;position:static;background:none}
+#wc.nopane>#nav .foot{display:none}
+#wc :is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select){font-size:16px!important}
+#wc main :is(.btn,.chip,.seg button){min-height:40px}
+#wc main .btn.icon{min-width:40px}
+#wc .row.lean{flex-wrap:wrap;gap:6px 8px;padding:10px 4px}
+#wc .row.lean .mn{flex:1 1 calc(100% - 64px);display:grid;gap:2px}
+#wc .row.lean .t{white-space:normal;overflow-wrap:anywhere}
+#wc .row.lean .qa{flex:1 1 100%;justify-content:flex-end;opacity:1}
+#wc .cal .h{padding:6px 0;text-align:center}
+#wc .cal .c{min-height:56px;padding:2px 2px 6px;align-items:center}
+#wc .cal .c .dn .btn{min-width:32px;min-height:32px;padding:0;white-space:nowrap}
+#wc .cal .c :is(.ev,.muted){font-size:0}
+#wc .cal .c .ev{width:70%;height:5px;min-height:0;margin:1px 0;padding:0;border-radius:999px;overflow:hidden}
+#wc .cal .c .ev *{display:none}
+#wc>#pane .frame{overflow:auto;-webkit-overflow-scrolling:touch}
+#wc>#pane .frame iframe:not([data-pane-preview]){width:max(100%,1000px)}
+#wc .pgh .tools:has(>.ap-q){flex-wrap:wrap}
+#wc .ap-q{flex:1 1 100%}
+#wc .toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+#wc .att-seg .att-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+#wc .att-seg .att-choice span{min-height:40px;display:grid;place-items:center}
+}

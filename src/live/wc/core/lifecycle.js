@@ -39,6 +39,29 @@
     close();
   };
   window.addEventListener('popstate', onPop);
+  // 휴대폰: 그룹웨어 문서는 화면 폭을 1280으로 고정해 두어 글자가 깨알같이 보인다. 비서가 열려 있는 동안만 기기 폭에 맞추고,
+  // 닫으면 원래 값으로 돌려 그룹웨어 화면은 그대로 둔다. 닫혀 있을 때는 여는 단추를 줄어든 만큼 키운다.
+  const PHONE_VIEW = 'width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover,interactive-widget=resizes-content';
+  let phoneBack = null;
+  const phoneIs = () => { try { return Math.min(screen.width, screen.height) <= 540 && matchMedia('(pointer:coarse)').matches; } catch { return false; } };
+  function phoneFit(on) {
+    if (on && !phoneBack && phoneIs()) {
+      const old = document.querySelector('meta[name="viewport"]'), meta = old || document.createElement('meta'), was = old && old.getAttribute('content');
+      const boxes = [document.documentElement, document.body].flatMap(el => ['overflow-x', 'overflow-y'].map(k => [el.style, k, el.style.getPropertyValue(k), el.style.getPropertyPriority(k)]));
+      if (!old) { meta.name = 'viewport'; document.head.append(meta); }
+      meta.setAttribute('content', PHONE_VIEW);
+      for (const [st, k] of boxes) st.setProperty(k, 'hidden', 'important'); // 뒤에 있는 1280 폭 화면이 비서 화면까지 넓히지 않게
+      phoneBack = () => { if (old) { if (was === null) old.removeAttribute('content'); else old.setAttribute('content', was); } else { meta.setAttribute('content', 'width=1280'); meta.remove(); } for (const [st, k, v, p] of boxes) st.setProperty(k, v, p); };
+    } else if (!on && phoneBack) { phoneBack(); phoneBack = null; }
+    if (!on) phoneFab();
+  }
+  function phoneFab() {
+    const k = phoneIs() ? Math.min(3, innerWidth / screen.width) : 1;
+    fab.style.scale = k > 1.2 ? k.toFixed(2) : '';
+    fab.style.transformOrigin = k > 1.2 ? (fab.dataset.side === 'left' ? 'left' : 'right') + ' bottom' : '';
+  }
+  window.addEventListener('resize', phoneFab);
+  phoneFab(); // 닫힌 채 새 판으로 바뀌어도 단추 크기가 유지되게
   let gwReturnField = null;
   function rememberGwField() {
     const el = document.activeElement;
@@ -56,6 +79,7 @@
     const target = !S.started && !S.open && linkedView();
     if (target && viewAvailable(target)) { S.view = target; if (target === 'mail') { S.mailFilter = 'unread'; S.mailFilterAuto = true; } if (typeof viewDefaults === 'function') viewDefaults(target); }
     if (!S.started) { S.started = true; const sv = !target && startViewPick(); if (sv) { S.view = sv; if (typeof viewDefaults === 'function') viewDefaults(sv); } }
+    phoneFit(true);
     S.open = true; host.style.display = 'block'; fab.hidden = true; prevTitle = document.title;
     viewHistory.length = 0;
     armBack();
@@ -70,7 +94,7 @@
     if (!noticed && S.settings.seenVersion !== VERSION) { const first = !S.settings.seenVersion; S.settings.seenVersion = VERSION; saveLocal(); if (!first) setTimeout(() => { if (S.open && !S.paletteOpen) openChangelog(); }, 1500); }
     checkUpdate(false).then(i => { renderHead(); renderNav(); if (i && i.latest && R.compareVersions(i.latest, VERSION) > 0) { if (S.settings.autoUpdate === false || window.BWYFGW_DEMO) { if (!S.updToast) { S.updToast = true; toast(`새 버전 v${i.latest} 이 있습니다. 왼쪽 아래 버전 표시를 누르면 바로 바꿀 수 있습니다.`); } } else autoUpdate().catch(() => {}); } }).catch(() => {});
   }
-  function close() { viewHistory.length = 0; if (backArmed) { backArmed = false; try { history.back(); } catch {} } S.open = false; host.style.display = 'none'; fab.hidden = false;
+  function close() { viewHistory.length = 0; if (backArmed) { backArmed = false; try { history.back(); } catch {} } S.open = false; host.style.display = 'none'; fab.hidden = false; phoneFit(false);
     const field = gwReturnField;
     gwReturnField = null;
     if (field?.isConnected && field.getClientRects().length) field.focus({preventScroll: true});
@@ -227,7 +251,7 @@
   }
   document.addEventListener('visibilitychange', flowReload);
   window.addEventListener('focus', flowReload);
-  function destroy() { window.removeEventListener('focus', flowReload); document.removeEventListener('visibilitychange', flowReload); if (ddayObserver) ddayObserver.disconnect();
+  function destroy() { phoneFit(false); window.removeEventListener('resize', phoneFab); window.removeEventListener('focus', flowReload); document.removeEventListener('visibilitychange', flowReload); if (ddayObserver) ddayObserver.disconnect();
     // 새 판이 다시 붙일 수 있게 카드를 원래 글로 돌려 둔다.
     for (const bar of document.querySelectorAll?.('[data-bwyfgw-bar]') || []) bar.bwyfgwUndo?.(); hideBrandFavicon(); if (typeof motionStop === 'function') motionStop(); clearInterval(timer); clearInterval(pendingTimer); clearInterval(fabKeepTimer); clearInterval(fabLiftTimer); clearInterval(usageTimer); clearInterval(todoSyncTimer); clearInterval(exaTimer); if (onTodoVisible) document.removeEventListener('visibilitychange', onTodoVisible); window.removeEventListener('resize', onFabResize); updateStop(); clearInterval(chatDayTimer); clearInterval(autoTimer); clearTimeout(autoStartTimer); document.removeEventListener('keydown', onDocKey, true); window.removeEventListener('resize', onResize); window.removeEventListener('popstate', onPop); window.removeEventListener('storage', onStorage); if (bc) { try { bc.onmessage = null; bc.close(); } catch {} } quickHide(); quickPanel.remove(); host.remove(); fab.remove(); tipBubble.remove(); }
 
