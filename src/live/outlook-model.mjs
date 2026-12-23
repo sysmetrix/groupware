@@ -149,16 +149,22 @@ export function outlookNewsParseRss(xml, now = Date.now(), max = 10) {
   }
   return olFinish(out, max);
 }
-// 정책브리핑 정책뉴스(공공데이터, policy/policy.js 가 받아 둔 govall 목록을 주제 낱말로 거른 것) → 뉴스 줄. 공식 발표라 언론 검색이 안 될 때 대신 보인다. 주소는 https 만.
+// 정부 발표(정책브리핑 부처 보도자료·정책뉴스, policy/policy.js 가 받아 주제로 거른 것) → 뉴스 줄. 시각 없이 날짜만 있으므로 day 를 함께 주고 화면은 '몇 시간 전' 대신 outlookDay 로 쓴다. 공식 발표라 언론 검색이 안 될 때 대신 보인다. 주소는 https 만.
 export function outlookNewsFromGov(rows, max = 10) {
   const out = [];
   for (const r of rows || []) {
     const link = String((r && r.url) || '').trim(), title = String((r && r.name) || '').replace(/\s+/g, ' ').trim(), d = String((r && r.date) || '');
     if (!title || !/^https:\/\//.test(link)) continue;
     const at = /^\d{8}$/.test(d) ? Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), 0) : 0;
-    out.push({title, source: String((r && r.sub) || '정책브리핑').slice(0, 20), at, link});
+    out.push({title, source: String((r && r.sub) || '정책브리핑').slice(0, 34), at, link, ...(at ? {day: d} : {})});
   }
   return olFinish(out, max, false); // 정부 발표는 기관마다 다른 공식 자료라 묶지 않는다
+}
+// 날짜만 아는 자료(YYYYMMDD)의 표시: 오늘·어제·N일 전, 7일부터는 월/일.
+export function outlookDay(d8, now = Date.now()) {
+  const m = /^(\d{4})(\d\d)(\d\d)$/.exec(String(d8 || '')); if (!m) return '';
+  const n = Math.floor((now + 9 * 3600_000) / 86400_000) - Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400_000;
+  return n === 0 ? '오늘' : n === 1 ? '어제' : n > 1 && n < 7 ? `${n}일 전` : `${+m[2]}/${+m[3]}`;
 }
 export function outlookAgo(at, now = Date.now()) {
   if (!at) return '';
@@ -192,7 +198,7 @@ const OLPUB_DS = [
   ['bill', '의원 발의 법률안', ['assembly'], 'assembly', ['policy:bill', 'home:policy'], /^bill:/], ['notice', '국회 입법예고', ['assembly'], 'assembly', ['policy:notice'], /^notice:/],
   ['petition', '청원', ['assembly'], 'assembly', ['policy:petition'], /^petition:/], ['report', '국회입법조사처 보고서', ['assembly'], 'assembly', ['policy:report'], /^report:/],
   ['law', '현행 법령', ['moleg'], 'dataGo', ['policy:law'], /^law:/], ['ordin', '자치법규', ['moleg'], 'dataGo', ['policy:ordin'], /^ordin(All)?:/], ['rule', '행정규칙·법령해석례', ['moleg'], 'dataGo', ['policy:rule', 'policy:expc'], /^(rule|expc):/],
-  ['gov', '정책브리핑 정책뉴스', ['korea'], 'dataGo', ['policy:gov'], /^govall$/], ['benefit', '정부24·복지로 지원 서비스', ['welfare'], 'dataGo', ['policy:benefit'], /^benefit:/],
+  ['gov', '정책브리핑 정책뉴스', ['korea'], 'dataGo', ['policy:gov', 'home:news'], /^govall$/], ['press', '정부 부처 보도자료', ['korea'], 'ext', ['policy:gov', 'home:news'], /^press:/], ['benefit', '정부24·복지로 지원 서비스', ['welfare'], 'dataGo', ['policy:benefit'], /^benefit:/],
   ['pop', '주민등록 인구(행정동·1세 단위)', ['mois'], 'dataGo', ['policy:pop', 'home:policy'], /^pop(x|g)?$/],
   ['fac-api', '청소년수련시설(경기)', ['mogef'], 'dataGo', ['policy:facility'], /^facility$/], ['act-api', '수련활동 신고·시설 안전 평가(부천)', ['kyci'], 'dataGo', ['policy:facility'], /^facility$/],
   ['cert', '청소년 활동 인증프로그램', ['mogef'], 'dataGo', ['policy:cert'], /^cert$/], ['stat', '청소년 종합 실태조사 통계', ['mogef'], 'dataGo', ['policy:stat'], /^statidx$/],
@@ -212,7 +218,7 @@ const OLPUB_TABS = [
   ['kywa', '한국청소년상담복지개발원', 'org', d => d[2].includes('kywa'), 'sysmetrix.github.io', '상담·복지 파일데이터 31종과 청소년 시설·기관 목록. 공공데이터포털 파일데이터를 변환해 게시한 것이라 키가 필요 없습니다.', '', '상담복지개발원'],
   ['weather', '날씨·공기질', 'free', d => d[3] === 'direct', 'api.open-meteo.com · air-quality-api.open-meteo.com', '홈 날씨 카드의 예보와 미세먼지. 키가 필요 없습니다. 위치 이름은 bigdatacloud 로 찾습니다.', '', '날씨·공기질'],
   ['news', '관련 뉴스', 'free', d => d[5] === 'news', 'news.google.com (확장이 대신 받음)', '홈 관련 뉴스 카드. 키가 필요 없습니다. 확장이 없으면 중계 사이트로 받습니다.', '', '관련 뉴스'],
-  ['polsrc', '입법·의회·공모', 'free', d => d[3] === 'ext' && d[5] !== 'news', 'opinion.lawmaking.go.kr · council.bucheon.go.kr · www.bojo.go.kr (확장이 대신 받음)', '부처 입법예고, 부천시의회 의안, 접수 중 공모. 키가 필요 없고 GW 비서 확장이 최신 판이어야 받습니다.', '', '입법·의회·공모'],
+  ['polsrc', '입법·의회·공모', 'free', d => d[3] === 'ext' && d[5] !== 'news', 'opinion.lawmaking.go.kr · council.bucheon.go.kr · www.bojo.go.kr · www.korea.kr (확장이 대신 받음)', '부처 입법예고, 부처 보도자료, 부천시의회 의안, 접수 중 공모. 키가 필요 없고 GW 비서 확장이 최신 판이어야 받습니다.', '', '입법·의회·공모'],
 ];
 export function outlookPublicMap({keys = {}, cache = {}, err = {}, vote = false, wx = null, wxErr = '', news = null, newsErr = '', pub = {}, ext = {}, demo = false} = {}) {
   const num = v => (Number.isFinite(v) ? v : 0), clip = (v, n) => String(v || '').slice(0, n);

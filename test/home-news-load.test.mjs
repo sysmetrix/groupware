@@ -77,14 +77,14 @@ test('뉴스 받기: 모든 경로가 정상이지만 기사가 0건이면 오�
   assert.equal(r.o.newsErr, ''); assert.equal(r.o.news['청소년'].rows.length, 0);
 });
 
-test('뉴스 받기: 정부 발표 범위는 받지 않는다(공공데이터로 받아 둔 목록을 보일 뿐)', async () => {
+test('뉴스 받기: 정부 발표 범위는 언론 뉴스 경로를 부르지 않는다(정책 동향의 policyGovRefresh 가 받는다, v1.212)', async () => {
   const r = await runNews({scope: 'gov', xml: {text: NOW_RSS()}, json: {body: JSON_FEED()}});
   assert.equal(r.calls.length, 0);
 });
 
 test('뉴스 화면: 정책 뉴스·부천 소식·정부 발표 세 범위, 실패하면 경로별 이유와 정부 발표 대체·다시 받기·자동 재시도 안내', () => {
   const s = readFileSync(new URL('../src/live/wc/outlook/outlook.js', import.meta.url), 'utf8');
-  assert.match(s, /\['gov', '정부 발표'\]/); assert.match(s, /언론 뉴스를 지금 받지 못해 정부 공식 발표\(정책브리핑\)를 대신 보여 드립니다/);
+  assert.match(s, /\['gov', '정부 발표'\]/); assert.match(s, /policyGovRefresh\(force\)/); assert.match(s, /언론 뉴스를 지금 받지 못해 정부 공식 발표\(정책브리핑\)를 대신 보여 드립니다/);
   assert.match(s, /40초 뒤 자동으로 다시 받습니다/); assert.match(s, /data-act="newsRefresh">지금 다시 받기/); assert.match(s, /뉴스를 두 경로로 동시에 받는 중입니다/);
   assert.match(s, /\['nation', 'local', 'gov'\]\.includes\(v\)/); assert.doesNotMatch(s, /잠시 혼잡합니다/);
 });

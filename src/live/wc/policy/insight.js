@@ -65,7 +65,7 @@
   function polAnData(c) {
     const p = c.p, full = c.bill && c.bill.full;
     const m = polAnNow(c) === 'cmp' ? polCmpMatrix(c) : null;
-    return R.policyInsights({label: c.topic.label, t8: c.t8, trend: c.trend, bills: full ? c.bill.rows : null, capped: !!(c.bill && c.bill.capped), gov: c.rows('gov'), govCapped: ((p.cache.govall || {}).rows || []).length >= 900, notices: c.rows('notice'), mnotices: c.rows('mnotice'), matrix: m});
+    return R.policyInsights({label: c.topic.label, t8: c.t8, trend: c.trend, bills: full ? c.bill.rows : null, capped: !!(c.bill && c.bill.capped), gov: 'govStat' in c ? c.govStat : c.rows('gov'), govCapped: ((p.cache.govall || {}).rows || []).length >= 900, notices: c.rows('notice'), mnotices: c.rows('mnotice'), matrix: m});
   }
   // 분석 카드의 아래쪽: 문장(그대로 보고서에 들어갈 말)과 [담기]·[표 복사]
   const polAnFoot = (c, x) => { const on = polPinned(x.title, c.t8); return `<p class="pol-an-say">${esc(x.say)}</p><div class="acts"><button type="button" class="pol-pin ${on ? 'on' : ''}" aria-pressed="${on}" data-act="polPin" data-k="분석" data-s="${esc(x.src)}" data-t="${esc(x.title)}" data-d="${esc(c.t8)}" data-u="" data-x="" data-m="${esc(x.say)}" title="위 문장을 메모로 넣어 보고서 근거에 담습니다" aria-label="${esc((on ? '근거에서 빼기: ' : '보고서 근거에 담기: ') + x.title)}">${polPinInner(on)}</button><button type="button" class="btn sm ghost" data-act="polAnCopy" data-v="${esc(x.id)}" aria-label="${esc('표 복사: ' + x.title)}">표 복사</button></div><p class="muted pol-why">읽는 법 · ${esc(x.how)}</p>`; };
@@ -79,7 +79,7 @@
   }
   const polAnGrid = l => { const b = l.filter(Boolean); return b.length > 1 ? `<div class="pol-grid2">${b.join('')}</div>` : b.join(''); };
   const polAnRow = (when, hot, kind, x, sub, pin) => `<li class="pol-li">${x.url ? `<a class="pol-row" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">` : '<div class="pol-row">'}<span class="pol-d">${hot ? `<b class="hot">${esc(when)}</b>` : esc(when)}</span><span class="pol-t"><span class="bdg info">${esc(kind)}</span> ${esc(x.name)}</span>${sub ? `<span class="pol-sub">${esc(sub)}</span>` : ''}${x.url ? ic('ext') + '</a>' : '</div>'}${polPin(kind, POL_SRC[pin] || '', x.name, x.date, x.url)}</li>`;
-  const polPastAll = c => R.policyPastRows(c.p.past, {topic: polCk(c.topic), t8: c.t8, gov: ((c.p.cache.govall || {}).rows || null), bills: c.bill && c.bill.full ? c.bill.rows : null});
+  const polPastAll = c => R.policyPastRows(c.p.past, {topic: polCk(c.topic), t8: c.t8, gov: (g => (g.length ? g.flat() : null))(['govall', 'press:' + polCk(c.topic)].map(n => (c.p.cache[n] || {}).rows).filter(Array.isArray)), bills: c.bill && c.bill.full ? c.bill.rows : null});
   const polPastHit = (c, all) => { const q = polQNorm(c.p.pastQ || ''); return all.filter(r => !q || polQNorm([r.name, r.sub, r.kind, r.now].join(' ')).includes(q)); };
   const POL_AN_VIEW = {
     flow(c, d) {
@@ -119,7 +119,7 @@
   }
   // 화면을 그릴 때마다 부르지만, 받은 자료(받은 시각)나 날짜가 바뀌었을 때만 더한다. 저장 공간이 모자라면 이 화면에서만 쓴다.
   function polPastTick(c) {
-    const p = c.p, k = polCk(c.topic), sig = [k, c.t8, ...['notice:' + k, 'mnotice:' + k, 'grantall', 'govall'].map(n => (p.cache[n] || {}).at || 0)].join('|');
+    const p = c.p, k = polCk(c.topic), sig = [k, c.t8, ...['notice:' + k, 'mnotice:' + k, 'grantall', 'govall', 'press:' + k].map(n => (p.cache[n] || {}).at || 0)].join('|');
     if (p.pastSig === sig) return;
     p.pastSig = sig;
     // 다른 탭이 더한 것을 지우지 않게 저장된 것에 이어 붙인다.

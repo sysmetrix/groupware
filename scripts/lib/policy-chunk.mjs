@@ -22,6 +22,7 @@ const STUBS = {
   policyHomeKick: `function policyHomeKick() { return POLCH.ex ? POLCH.ex.policyHomeKick() : polChunkLoad().then(() => POLCH.ex.policyHomeKick(), () => {}); }`,
   policyHomeTopic: `function policyHomeTopic() { return POLCH.ex ? POLCH.ex.policyHomeTopic() : R.OUTLOOK_DEFAULT_TOPIC; }`,
   policyGovNews: `function policyGovNews(...a) { return POLCH.ex ? POLCH.ex.policyGovNews(...a) : null; }`,
+  policyGovRefresh: `function policyGovRefresh(...a) { return POLCH.ex ? POLCH.ex.policyGovRefresh(...a) : polChunkLoad().then(() => POLCH.ex.policyGovRefresh(...a), () => {}); }`,
   policyNavCount: `function policyNavCount() { return POLCH.ex ? POLCH.ex.policyNavCount() : null; }`,
   policySyncIngest: `function policySyncIngest(...a) { if (POLCH.ex) return POLCH.ex.policySyncIngest(...a); POLCH.ingest = a; }`,
 };

@@ -6,17 +6,18 @@
 // 받은 글자(기사 제목·언론사)는 신뢰하지 않고 esc() 한다. 확인하지 못한 값은 0이 아니라 '받지 못함'으로 보인다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
+  const OL_SCOPES = [['nation', '정책 뉴스'], ['local', '부천 소식'], ['gov', '정부 발표']];
   const OL_WX_TTL = 20 * 60_000, OL_NEWS_TTL = 60 * 60_000, OL_NEWS_KEEP = 12;
   function outlookState() {
     if (!S.outlook) {
       const c = store.get('outlookCache', {}) || {};
-      S.outlook = {newsOpen: true, wx: c.wx || null, wxBusy: false, wxErr: '', wxTab: 'days', loc: R.outlookLocClean(store.get('outlookLoc', null)) || {...R.OUTLOOK_DEFAULT_LOC}, locBusy: false, locNote: '', news: c.news || {}, newsBusy: false, newsErr: '', scope: 'nation', kicked: 0}; // v1.188: 관련 뉴스는 기본 10건(newsOpen: true)
+      S.outlook = {newsOpen: true, wx: c.wx || null, wxBusy: false, wxErr: '', wxTab: 'days', loc: R.outlookLocClean(store.get('outlookLoc', null)) || {...R.OUTLOOK_DEFAULT_LOC}, locBusy: false, locNote: '', news: c.news || {}, newsBusy: false, newsErr: '', scope: OL_SCOPES.some(x => x[0] === c.scope) ? c.scope : 'nation', kicked: 0}; // v1.212: 마지막으로 고른 뉴스 범위를 이 PC에서 이어 쓴다 // v1.188: 관련 뉴스는 기본 10건(newsOpen: true)
     }
     return S.outlook;
   }
   // v1.179 설정 > 외부 연결의 '공개 자료' 탭이 쓰는 값: 날씨·뉴스의 마지막 결과
   function outlookStatusInput() { const o = outlookState(); return {wx: o.wx ? {at: o.wx.at} : null, wxErr: o.wxErr || '', news: o.news || {}, newsErr: o.newsErr || ''}; }
-  const olSave = () => { const o = outlookState(), keys = Object.keys(o.news).sort((a, b) => (o.news[b].at || 0) - (o.news[a].at || 0)).slice(0, OL_NEWS_KEEP); const news = {}; keys.forEach(k => { news[k] = o.news[k]; }); o.news = news; store.set('outlookCache', {wx: o.wx, news}); };
+  const olSave = () => { const o = outlookState(), keys = Object.keys(o.news).sort((a, b) => (o.news[b].at || 0) - (o.news[a].at || 0)).slice(0, OL_NEWS_KEEP); const news = {}; keys.forEach(k => { news[k] = o.news[k]; }); o.news = news; store.set('outlookCache', {wx: o.wx, news, scope: o.scope}); };
   const olRepaint = () => { if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); };
   // 원문 글자로 받는다(RSS XML 용). 실패는 {error} 로 돌려준다(던지지 않음).
   async function olGetText(url, ms = 12000) {
@@ -208,7 +209,7 @@
   }
   async function newsLoad(force = false) {
     const o = outlookState(), q = newsQueryNow();
-    if (o.scope === 'gov') { olRepaint(); return; } // 정부 발표는 받아 둔 공공데이터를 보일 뿐이라 따로 받지 않는다
+    if (o.scope === 'gov') { olRepaint(); if (typeof policyGovRefresh === 'function') await policyGovRefresh(force); return; } // v1.212: 정부 발표도 새로 받는다(부처 보도자료·정책뉴스, 1시간 안에 받은 것은 새로고침을 누를 때만)
     if (!q.query || o.newsBusy) return;
     if (window.BWYFGW_DEMO) { o.news[q.query] = {at: Date.now(), rows: olDemoNews(q.label), via: '둘러보기'}; olRepaint(); return; }
     const c = o.news[q.query];
@@ -232,20 +233,28 @@
     }
   }
   function outlookNewsHtml() {
-    const o = outlookState(), q = newsQueryNow(), c = o.news[q.query], now = Date.now(), gov = typeof policyGovNews === 'function' ? policyGovNews(q.topic) : null;
-    const sc = [['nation', '정책 뉴스'], ['local', '부천 소식'], ['gov', '정부 발표']];
-    const seg = `<div class="wx-seg" role="group" aria-label="뉴스 범위">${sc.map(([k, n]) => `<button class="${o.scope === k ? 'on' : ''}" aria-pressed="${o.scope === k}" data-act="newsScope" data-v="${k}">${n}</button>`).join('')}</div>`;
-    const refresh = o.scope === 'gov' ? '' : `<button type="button" class="hm-link" data-act="newsRefresh" ${o.newsBusy ? 'disabled' : ''}>새로고침</button>`;
+    const o = outlookState(), q = newsQueryNow(), c = o.news[q.query], now = Date.now(), gi = typeof policyGovNews === 'function' ? policyGovNews(q.topic) : null, gov = gi && gi.rows, isGov = o.scope === 'gov', busy = isGov ? !!(gi && gi.busy) : o.newsBusy;
+    const seg = `<div class="wx-seg" role="group" aria-label="뉴스 범위">${OL_SCOPES.map(([k, n]) => `<button class="${o.scope === k ? 'on' : ''}" aria-pressed="${o.scope === k}" data-act="newsScope" data-v="${k}">${n}</button>`).join('')}</div>`;
+    const refresh = `<button type="button" class="hm-link" data-act="newsRefresh" ${busy ? 'disabled' : ''}>${busy ? '받는 중' : '새로고침'}</button>`;
     const head = `<div class="hm-card-h"><h3 class="hm-card-k">관련 뉴스 <span class="hm-sub">· ${esc(q.label)}</span></h3><span class="hmp-hl">${refresh}${seg}</span></div>`;
     // 묶인 기사도 열어 볼 수 있게 펼친다(v1.210.3). 줄마다 class가 달라야 다시 그려도 펼친 줄만 열려 있다(homeReplaceHtml).
     const also = (x, i) => (x.more > 0 && Array.isArray(x.also) && x.also.length ? `<details class="nw-also nw-also-${i}"><summary>비슷한 기사 ${Math.trunc(x.more)}건</summary><ul>${x.also.map(r => `<li><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(r.title)}<span class="nw-m">${esc(r.source || '언론사 미상')}${r.at ? ' · ' + esc(R.outlookAgo(r.at, now)) : ''}</span></a></li>`).join('')}</ul></details>` : '');
-    const list = (rows) => { const shown = rows.slice(0, 8); return `<ul class="nw-list">${shown.map((r, i) => `<li><a class="nw-row" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer"><span class="nw-t">${esc(r.title)}</span><span class="nw-m">${esc(r.source || '언론사 미상')}${r.at ? ' · ' + esc(R.outlookAgo(r.at, now)) : ''}${r.more > 0 && !(r.also && r.also.length) ? ` · 비슷한 기사 ${Math.trunc(r.more)}건 묶음` : ''}</span></a>${also(r, i)}</li>`).join('')}</ul>`; };
+    const when = r => (r.day ? R.outlookDay(r.day, now) : r.at ? R.outlookAgo(r.at, now) : '');
+    const list = (rows, max = 8) => { const shown = rows.slice(0, max); return `<ul class="nw-list">${shown.map((r, i) => `<li><a class="nw-row" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer"><span class="nw-t">${esc(r.title)}</span><span class="nw-m">${esc(r.source || '언론사 미상')}${when(r) ? ' · ' + esc(when(r)) : ''}${r.more > 0 && !(r.also && r.also.length) ? ` · 비슷한 기사 ${Math.trunc(r.more)}건 묶음` : ''}</span></a>${also(r, i)}</li>`).join('')}</ul>`; };
     let body = '', foot = '', note = '';
-    if (o.scope === 'gov') {
-      // 정책브리핑 공식 발표: 언론 검색 경로와 상관없이 공공데이터로 받아 둔 것(정책 동향과 같은 자료)
-      if (gov && gov.length) { body = list(gov); foot = `<span>정책브리핑 정책뉴스(최근 30일 · 정부 공식 발표) · 정책 동향과 같은 자료</span>`; }
-      else if (gov) { body = `<div class="hm-empty">최근 30일 안에 '${esc(q.label)}' 관련 정부 발표가 없습니다.</div>`; foot = '<span>정책브리핑 정책뉴스(최근 30일)</span>'; }
-      else { body = `<div class="hm-empty">공공데이터를 연결하면 정부 공식 발표(정책브리핑)를 바로 볼 수 있습니다. <button class="hm-link" data-act="polConnOpen" data-v="dataGo">연결하기</button></div>`; foot = '<span>정책브리핑 정책뉴스</span>'; }
+    if (isGov) {
+      // v1.212 정부 발표: 부처 보도자료(확장)와 정책뉴스(공공데이터 키)를 합친 것. 정책 동향의 '정부 발표'와 같은 자료다.
+      const again = busy ? '' : ' <button class="hm-link" data-act="newsRefresh">다시 받기</button>';
+      if (gov && gov.length) {
+        const rest = gov.length - 8;
+        body = list(gov, o.govMore ? gov.length : 8) + (rest > 0 ? `<button type="button" class="hm-link hm-btn" data-act="newsGovMore" aria-expanded="${!!o.govMore}">${o.govMore ? '접기' : `${Math.trunc(rest)}건 더 보기`}</button>` : '');
+      } else if (gov) body = `<div class="hm-empty">최근 30일 안에 '${esc(q.label)}' 관련 정부 발표가 없습니다.</div>`;
+      else if (gi && gi.err && !busy) body = `<div class="hm-empty">정부 발표를 받지 못했습니다(${esc(gi.err)}).${again}</div>`;
+      else if (gi && !gi.key && !gi.press) body = `<div class="hm-empty">공공데이터를 연결하거나 GW 비서 확장을 최신으로 바꾸면 정부 공식 발표(정책브리핑)를 볼 수 있습니다. <button class="hm-link" data-act="polConnOpen" data-v="dataGo">연결하기</button></div>`;
+      else body = `<ul class="nw-list" aria-busy="true">${'<li class="nw-skel"><i></i><i></i></li>'.repeat(4)}</ul><p class="wx-note" role="status">정부 발표를 받는 중입니다.</p>`;
+      if (gov && gi.err) note = `<p class="wx-note" role="status">일부를 새로 받지 못했습니다(${esc(gi.err)}).${again}</p>`;
+      else if (gov && !gi.press) note = '<p class="wx-note">GW 비서 확장을 최신으로 바꾸면 부처 보도자료도 함께 보입니다.</p>';
+      foot = `<span>${gov ? esc(polAtShort(gi.at)) + ' 기준 · ' : ''}정책브리핑 ${gi && gi.press ? '보도자료·' : ''}정책뉴스(최근 30일)${gov && gov.length ? ` ${Math.trunc(gi.total)}건${gi.capped ? ' 이상' : ''}` : ''}</span>${gov && gov.length ? '<button type="button" class="hm-link" data-act="hmPolOpen" data-v="gov">정책 동향에서 모두 보기</button>' : ''}`;
     } else {
       const rows = c ? c.rows : null;
       if (!rows) {
@@ -262,7 +271,8 @@
     return `<section class="hm-card hm-news" aria-label="관련 뉴스">${head}${body}${note}<div class="nw-foot muted">${foot}</div></section>`;
   }
   const polAtShort = at => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-  HOME_ACTS.newsScope = (el, v) => { if (!['nation', 'local', 'gov'].includes(v)) return; const o = outlookState(); if (o.scope !== v) o.newsErr = ''; o.scope = v; olRepaint(); newsLoad(false); }; // 오류 문구는 그 범위의 것이라 다른 범위로 끌고 가지 않는다
+  HOME_ACTS.newsScope = (el, v) => { if (!['nation', 'local', 'gov'].includes(v)) return; const o = outlookState(); if (o.scope !== v) { o.newsErr = ''; o.govMore = false; } o.scope = v; olSave(); olRepaint(); newsLoad(false); }; // 오류 문구는 그 범위의 것이라 다른 범위로 끌고 가지 않는다
+  HOME_ACTS.newsGovMore = () => { const o = outlookState(); o.govMore = !o.govMore; olRepaint(); };
   HOME_ACTS.newsRefresh = () => { outlookState().newsRetryN = 0; newsLoad(true); };
 
   // 홈이 그려진 뒤 한 번(또는 주제를 바꿀 때) 부른다. 이미 받아 둔 자료는 다시 받지 않는다.

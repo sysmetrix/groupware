@@ -18,7 +18,7 @@
     if (!c.bill) why('bill', false, 'bill:' + k);
     const [mnotice, council, grant] = [['mnotice', 'mnotice:' + k], ['council', 'council'], ['grant', 'grantall']].map(([id, key]) => c.rows(id) || (why(id, false, key), null));
     const gv = c.rows('gov'); if (!gv) why('gov', c.noKey, 'govall');
-    return {mnotice, council, grant, t8: c.t8, youth: c.youth, bills: c.bill || null, law, ordin: ord, rule: feed('rule', false), expc: feed('expc', false), notice: feed('notice', true), petition: feed('petition', true), report: feed('report', true), gov: gv, benefit: feed('benefit', false), facility: f, cert: cr, statN: p.cache.statidx && p.cache.statidx.list ? p.cache.statidx.list.length : null, miss};
+    return {mnotice, council, grant, t8: c.t8, youth: c.youth, bills: c.bill || null, law, ordin: ord, rule: feed('rule', false), expc: feed('expc', false), notice: feed('notice', true), petition: feed('petition', true), report: feed('report', true), gov: gv, govCapped: !!c.govCapped, benefit: feed('benefit', false), facility: f, cert: cr, statN: p.cache.statidx && p.cache.statidx.list ? p.cache.statidx.list.length : null, miss};
   }
   // 현황판 한 줄 미리보기(최근 3건): 링크·근거 담기 단추가 있는 한 줄 모양.
   const polPre = (tab, label, x) => `<li class="pol-li">${x.url ? `<a class="pol-row" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">` : '<div class="pol-row">'}<span class="pol-d">${esc(x.when)}</span><span class="pol-t">${esc(x.name)}</span>${x.sub ? `<span class="pol-sub">${esc(x.sub)}</span>` : ''}${x.url ? ic('ext') + '</a>' : '</div>'}${typeof polPin === 'function' && !/^\[재단\]/.test(x.name) ? polPin(POL_KIND[tab] || label, POL_SRC[tab] || '', x.name, x.date || '', x.url) : ''}</li>`;

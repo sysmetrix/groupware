@@ -279,7 +279,7 @@
     const el = $('#main');
     if (!S.a) { el.innerHTML = S.error && S.error !== 'SESSION' ? `<div class="empty"><div class="ill">${ic('alert')}</div><b>자료를 읽지 못했습니다</b>${esc(S.error)}<div class="acts u-jc-center"><button class="btn primary" data-act="refresh">다시 시도</button></div></div>` : `<div class="pgh"><h1>그룹웨어 자료를 읽는 중입니다</h1><span class="spin"></span></div><div class="list">${'<div class="sk row"></div>'.repeat(6)}</div>`; return; }
     const scroll = el.scrollTop;
-    if (S.view === 'home' && typeof homePartialRefresh === 'function' && homePartialRefresh()) return; // 홈이 이미 그려져 있으면 입력창을 건드리지 않고 요약만 갱신
+    if (S.view === 'home' && typeof homePartialRefresh === 'function' && homePartialRefresh()) { if (typeof homeInfoKick === 'function') homeInfoKick(true); return; } // 홈이 이미 그려져 있으면 입력창을 건드리지 않고 요약만 갱신
     const fn = {notifications: vNotifications, people: vPeople, docs: vDocs, home: vHome, today: vToday, briefing: typeof vBriefing === 'function' ? vBriefing : vReport, overview: vOverview, approval: vApproval, mail: vMail, search: vSearch, board: vBoard, mytodo: vMyTodo, calendar: vCalendar, gcal: vGcal, gsync: vGsync, budget: vBudget, attendance: vAttendance, resource: vResource, report: vReport, settings: vSettings, policy: typeof vPolicy === 'function' ? vPolicy : vToday}[S.view] || vToday;
     const keptFocus = focusKeep(el);
     const focusedTab = root.activeElement?.closest('[role=tab]');

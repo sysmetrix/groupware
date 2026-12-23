@@ -39,7 +39,7 @@ test('차선: 경로마다 한 줄이고, 그 경로의 자료가 잇는 기관�
   assert.deepEqual(lane(m, 'pub').orgs.map(o => o.id), ['mogef', 'kyci', 'kywa'], '게시 파일 경로는 성평등가족부·활동진흥원·상담복지개발원이 들어온다');
   assert.deepEqual(lane(m, 'pub').screens.map(s => s.id), ['policy:kyci', 'policy:facility'].sort((a, b) => m.screens.findIndex(s => s.id === a) - m.screens.findIndex(s => s.id === b)));
   assert.deepEqual(lane(m, 'direct').screens.map(s => s.chip), ['홈 · 날씨 카드']);
-  assert.deepEqual(lane(m, 'ext').orgs.map(o => o.short), ['구글 뉴스', '입법센터', '부천시의회', '보조금포털']);
+  assert.deepEqual(lane(m, 'ext').orgs.map(o => o.short), ['정책브리핑', '구글 뉴스', '입법센터', '부천시의회', '보조금포털']);
   // 같은 기관·화면이 여러 차선에 나와도 칩의 자료는 그 차선 것만이다
   const mogefDataGo = lane(m, 'dataGo').orgs.find(o => o.id === 'mogef'), mogefPub = lane(m, 'pub').orgs.find(o => o.id === 'mogef');
   assert.deepEqual(mogefDataGo.ds.sort(), ['cert', 'fac-api', 'stat']); assert.deepEqual(mogefPub.ds, ['pub-fac']);

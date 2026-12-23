@@ -159,7 +159,7 @@
     const extCapsHtml = () => {
       const de = typeof document !== 'undefined' ? document.documentElement : null, at = k => (de && typeof de.getAttribute === 'function' ? de.getAttribute(k) : null), on = k => at(k) === '1', ver = at('data-bwyfgw-ext') || '';
       if (!on('data-bwyfgw-gcal')) return '<span class="muted">확장 프로그램이 연결되어 있지 않습니다. 북마크로만 쓰는 중이면 구글 일정 읽기·AI 연결·뉴스 직접 받기는 쓸 수 없습니다.</span>';
-      const caps = [['구글 일정 읽기', true], ['캘린더 고르기', on('data-bwyfgw-gcal-list')], ['AI 연결', on('data-bwyfgw-ai')], ['뉴스 직접 받기', on('data-bwyfgw-news')], ['온통청년 받기', on('data-bwyfgw-youth')]], miss = caps.filter(c => !c[1]);
+      const caps = [['구글 일정 읽기', true], ['캘린더 고르기', on('data-bwyfgw-gcal-list')], ['AI 연결', on('data-bwyfgw-ai')], ['뉴스 직접 받기', on('data-bwyfgw-news')], ['온통청년 받기', on('data-bwyfgw-youth')], ['정부 보도자료 받기', on('data-bwyfgw-press')]], miss = caps.filter(c => !c[1]);
       return `<div><b>확장 ${ver ? 'v' + esc(ver) : '(판 표시 없음)'}</b> · ${caps.map(([n, ok]) => `<span class="${ok ? '' : 'muted'}">${esc(n)} ${ok ? '✓' : '없음'}</span>`).join(' · ')}</div>${miss.length ? '<div class="muted">없는 기능은 확장 파일이 예전 판이라서입니다. 최신 확장 파일로 바꾼 뒤 chrome://extensions 에서 GW 비서를 새로고침하고 그룹웨어를 F5 하세요.</div>' : ''}`;
     };
     const row = (title, help = '', ctl = '', id = '', dep = '') => {

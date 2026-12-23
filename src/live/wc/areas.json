@@ -15,6 +15,7 @@
         "homeRailFit",
         "homeLiveTick",
         "homeNowMin",
+        "homeInfoKick",
         "homePartialRefresh",
         "homeReplaceHtml",
         "refreshQueue",
@@ -340,6 +341,7 @@
       "role": "정책 동향: 국가 공공데이터(국회 법률안·법령·자치법규·인구)로 사회정책 흐름 보기(정책 동향(왼쪽 메뉴))",
       "exports": [
         "policyGovNews",
+        "policyGovRefresh",
         "policySyncIngest",
         "vPolicy",
         "policyHomeHtml",
