@@ -1,200 +1,201 @@
-// GW 비서 · 그룹웨어 기록기 (동작 기록 · 변수화 · 재생)
-// 처리 창(#frame)에 열린 그룹웨어 화면에서 클릭·입력·선택을 기록해 두었다가 같은 순서로 재생한다.
+// GW 비서 · 그룹웨어 기록기 엔진 (동작 기록 · 재생)
+// 처리 창(#frame)과 그 화면이 연 새 창에서 누르고 입력하고 고른 것을 기록해 두었다가 같은 순서로 재생한다.
 // 비밀번호 입력은 기록하지 않고, 상신·결재·발송·삭제 같은 비가역 버튼은 재생 때마다 사용자 확인을 받는다.
+// 화면에서 자리를 읽고 찾는 일은 safety/recorder-target.js 가 맡는다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  // ---------- 기록/재생 엔진 (의존성 없음) ----------
-  const REC_DANGER = /^(?:(?:결재\s*상신|결재상신|상신하기|상신|결재|결재요청|승인요청|일괄결재|임시저장|저장|보관|보내기|발송|회수|삭제|삭제하기|승인|반려|전결|대결|전송|폐기|기안|접수|배부|제출|확정|신청완료|추가신청|신청취소|신청|등록)(?:\(\w+\))?|(?:.*(?:결재\s*상신|결재상신|상신하기|임시저장|일괄결재|승인요청|결재요청|신청완료|신청취소|삭제하기|문서발송|전체삭제|최종승인|최종결재|폐기하기|회수하기|반려하기|발송하기|전송하기|제출하기|저장하기).*)|(?:상신|발송|삭제|폐기|회수|반려|제출|승인)\(\d+건?\))$/;
-  // '선택 삭제', '저장 후 닫기'처럼 앞뒤에 말이 붙은 단추도 묻는다. 아닌 것까지 묻는 쪽이 안전하다.
-  const REC_RISKY = /(?:상신|결재|삭제|발송|전송|보내기|제출|승인|반려|회수|저장|확정|신청|등록|접수|폐기)(?:하기)?(?:\(\d+건?\))?$|^(?:상신|결재|삭제|발송|전송|제출|승인|반려|회수|저장|확정|등록|폐기)(?:후|및|하고)/;
-  const recRisk = label => { const t = String(label || '').replace(/\s+/g, ''); return !!t && (REC_DANGER.test(t) || (t.length <= 20 && REC_RISKY.test(t))); };
-  const recInner = b => (b.querySelectorAll ? [...b.querySelectorAll('img[alt],[title],[aria-label]')].slice(0, 5).map(x => x.alt || x.title || x.getAttribute('aria-label')) : []);
-  // 클릭 대상(버튼) 이름을 글자, 값, aria-label, title 어디서든 찾아 위험 여부를 판단한다.
-  const recDanger = el => { const b = (el.closest && el.closest(GW_SEL.clickable)) || el; return [b.innerText, b.value, b.getAttribute && b.getAttribute('aria-label'), b.title, ...recInner(b)].map(x => rNorm(x).replace(/\s+/g, '')).find(recRisk) || ''; };
-  // 단추인데 글자·이름이 하나도 없으면(아이콘) 무엇인지 알 수 없다.
-  const recBlank = el => { const b = el.closest && el.closest(GW_SEL.clickable); return !!b && ![b.innerText, b.value, b.getAttribute('aria-label'), b.title, ...recInner(b)].some(x => rNorm(x)); };
-  const REC_DATA_ATTRS = ['data-testid', 'data-id', 'data-code', 'data-name', 'name'];
-  const rNorm = s => (s || '').replace(/\s+/g, ' ').trim();
-  const rVisible = el => !!(el && el.isConnected && el.getClientRects().length > 0);
-
-  function recFrames(rootDoc) {
-    const list = [{doc: rootDoc, path: []}];
-    const walk = (doc, path) => {
-      [...doc.querySelectorAll('iframe')].forEach((ifr, idx) => {
-        try { const sub = ifr.contentDocument; if (sub) { const np = [...path, idx]; list.push({doc: sub, path: np}); walk(sub, np); } } catch {}
-      });
-    };
-    walk(rootDoc, []);
-    return list;
-  }
-  function recFrameDoc(rootDoc, framePath = []) {
-    let cur = rootDoc;
-    for (const idx of framePath) { const ifr = cur.querySelectorAll('iframe')[idx]; if (!ifr || !ifr.contentDocument) return null; cur = ifr.contentDocument; }
-    return cur;
-  }
-  const REC_LABEL = 'label, .obt-label, th, .form-label';
-  // 이름표에 딸린 칸들: for 로 가리킨 칸 → 이름표 다음부터 다음 이름표 앞까지 → 같은 줄 전체. 한 줄에 이름표가 둘이어도 제 칸을 먼저 찾는다.
-  function recLabelFields(doc, lb, tag, near) {
-    const out = [], forId = lb.getAttribute('for'), t = forId && doc.getElementById(forId);
-    if (t) out.push(t);
-    const cell = lb.closest('th, td') || lb;
-    if (near) for (let n = cell.nextElementSibling; n && !n.matches(REC_LABEL); n = n.nextElementSibling) { if (n.matches(tag)) out.push(n); out.push(...n.querySelectorAll(tag)); }
-    const scope = lb.closest('tr, .obt-field, .form-group, div') || lb.parentElement;
-    if (scope) out.push(...scope.querySelectorAll(tag));
-    return out;
-  }
-  function recLabelOf(el) {
-    const doc = el.ownerDocument, own = el.id && doc.querySelector(`label[for=${JSON.stringify(el.id)}]`);
-    if (own) return own;
-    for (let n = el.closest('td'); n; n = n.previousElementSibling) if (n.matches('th')) return n;
-    const row = el.closest('tr, .obt-field, .form-group');
-    return row && row.querySelector(REC_LABEL);
-  }
-  /** 후보가 가리키는 요소들(보이는 것이 있으면 보이는 것만). 기록할 때와 실행할 때 같은 목록에서 같은 순번을 쓴다. */
-  function recPool(doc, cand) {
-    const tag = cand.tag || '*';
-    let list = [];
-    try {
-      if (cand.by === 'data' || cand.by === 'css') list = [...doc.querySelectorAll(cand.value)];
-      else if (cand.by === 'aria') list = [...doc.querySelectorAll(`${tag}[aria-label=${JSON.stringify(cand.value)}]`)];
-      else if (cand.by === 'placeholder') list = [...doc.querySelectorAll(`${tag}[placeholder=${JSON.stringify(cand.value)}]`)];
-      else if (cand.by === 'label') list = [...new Set([...doc.querySelectorAll(REC_LABEL)].filter(l => rNorm(l.textContent) === cand.value).flatMap(l => recLabelFields(doc, l, tag, cand.v === 2)))]; // v 가 없는 예전 기록은 예전 순서 그대로 찾는다
-      else if (cand.by === 'text') list = [...doc.querySelectorAll(tag)].filter(el => el.children.length <= 3 && rNorm(el.innerText || el.textContent) === cand.value);
-    } catch { return []; }
-    const vis = list.filter(rVisible);
-    return vis.length ? vis : list;
-  }
-  function recQuery(doc, cand) { const pool = recPool(doc, cand); return pool[cand.nth ?? 0] || pool[0] || null; }
-  function recSelectors(el) {
-    const doc = el.ownerDocument, tag = el.tagName.toLowerCase(), raw = [];
-    for (const a of REC_DATA_ATTRS) { const v = el.getAttribute(a); if (v) raw.push({by: 'data', value: `${tag}[${a}=${JSON.stringify(v)}]`, tag}); }
-    const aria = rNorm(el.getAttribute('aria-label')); if (aria) raw.push({by: 'aria', value: aria, tag});
-    const ph = rNorm(el.getAttribute('placeholder')); if (ph) raw.push({by: 'placeholder', value: ph, tag});
-    const lb = recLabelOf(el);
-    const lbTxt = lb ? rNorm(lb.textContent) : '';
-    if (lbTxt && lbTxt.length <= 25) raw.push({by: 'label', value: lbTxt, tag, v: 2});
-    const txt = rNorm(el.innerText || el.textContent);
-    if (txt && txt.length <= 40 && el.children.length <= 3 && !['input', 'textarea', 'select'].includes(tag)) raw.push({by: 'text', value: txt, tag});
-    const parts = []; let cur = el;
-    while (cur && cur.nodeType === 1 && cur !== doc.body && parts.length < 4) {
-      const t = cur.tagName.toLowerCase();
-      const cls = [...cur.classList].filter(c => /^(obt|OBT|realgrid|dialog|btn|modal|grid|lnb)/.test(c)).slice(0, 2).map(c => `.${CSS.escape(c)}`).join('');
-      const sibs = cur.parentElement ? [...cur.parentElement.children].filter(x => x.tagName === cur.tagName) : [];
-      parts.unshift(`${t}${cls}${sibs.length > 1 ? `:nth-of-type(${sibs.indexOf(cur) + 1})` : ''}`);
-      if (cur.classList.contains('obtdialog') || cur.id) break;
-      cur = cur.parentElement;
-    }
-    if (parts.length) raw.push({by: 'css', value: parts.join(' > '), tag});
-    // 이 요소를 실제로 가리키는 후보만 남긴다(다른 칸을 가리키는 이름으로 기록하면 실행할 때 엉뚱한 칸에 넣는다).
-    const found = raw.map(c => ({...c, nth: recPool(doc, c).indexOf(el)})).filter(c => c.nth >= 0);
-    return found.length ? found : raw.slice(-1).map(c => ({...c, nth: 0}));
-  }
-  function recSetValue(el, val) {
-    const win = el.ownerDocument.defaultView;
-    if (el.isContentEditable) { el.focus(); el.textContent = val; el.dispatchEvent(new win.InputEvent('input', {bubbles: true, data: val})); el.dispatchEvent(new win.Event('change', {bubbles: true})); return; }
-    const proto = el instanceof win.HTMLTextAreaElement ? win.HTMLTextAreaElement.prototype : el instanceof win.HTMLSelectElement ? win.HTMLSelectElement.prototype : win.HTMLInputElement.prototype;
-    const desc = Object.getOwnPropertyDescriptor(proto, 'value');
-    if (desc && desc.set) desc.set.call(el, val); else el.value = val;
-    el.dispatchEvent(new win.InputEvent('input', {bubbles: true, cancelable: true, data: String(val)}));
-    el.dispatchEvent(new win.Event('change', {bubbles: true, cancelable: true}));
-  }
-  function recMouse(el, x, y, dbl = false) {
-    const win = el.ownerDocument.defaultView;
-    for (const type of dbl ? ['mousedown', 'mouseup', 'click', 'mousedown', 'mouseup', 'click', 'dblclick'] : ['mousedown', 'mouseup', 'click'])
-      el.dispatchEvent(new win.MouseEvent(type, {view: win, bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 1, detail: type === 'dblclick' ? 2 : 1}));
-  }
-
+  // getRootDocs(): [처리 창 문서, 새 창 1, 새 창 2 …] (닫힌 창은 null). onNote(kind): 기록할 수 없는 곳을 만졌을 때 알린다.
   // trustedOnly: 사람이 직접 누른 것만 기록한다(그룹웨어 화면이 스스로 만든 클릭이 섞이면 재생 때 두 번 눌린다).
-  function createRecorder({getRootDocs, onStep, trustedOnly = true}) {
-    let active = false, steps = [], cleanups = [], typeTimer = null, pendingType = null;
-    const attached = new WeakSet();
+  function createRecorder({getRootDocs, onStep, onNote = () => {}, onDoc = () => {}, trustedOnly = true}) {
+    let active = false, steps = [], cleanups = [], typeTimer = null, pendingType = null, down = null, watch = null, rich = null;
+    const attached = new WeakSet(), touched = new Map(); // touched: 이번 기록에서 값을 넣은 표의 줄 → {keys: 넣기 전 내용, f: 값을 넣은 열}
     const sensitive = el => { if (!el || el.nodeType !== 1) return false; const t = (el.getAttribute('type') || '').toLowerCase(), a = (el.getAttribute('autocomplete') || '').toLowerCase(); return t === 'password' || a.includes('password'); };
     const flush = () => { if (typeTimer) { clearTimeout(typeTimer); typeTimer = null; } if (pendingType) { const s = pendingType; pendingType = null; steps.push(s); onStep(s); } };
-    const push = s => { flush(); const step = {id: `s${steps.length + 1}`, ...s}; steps.push(step); onStep(step); };
-    const bind = (doc, path) => {
+    const push = s => { flush(); const step = {id: `s${steps.length + 1}`, ...s}; steps.push(step); onStep(step); return step; };
+    const rowKey = (grid, i) => `${recGrids(grid.ownerDocument).indexOf(grid)}:${i}`;
+    const edited = (grid, i) => touched.get(rowKey(grid, i));
+    const cellStep = (grid, i, f) => { const k = rowKey(grid, i); if (!touched.has(k)) touched.set(k, {keys: recRowKeys(grid.gridView, i, ''), f: new Set()}); touched.get(k).f.add(f); return recCellInfo({grid, i, f, kind: 'data'}, edited); };
+    // 자리 이름(선택자)은 이름표 전체 글자로 찾고, 보여 주는 이름만 짧게 따로 둔다.
+    const named = el => { const n = recFieldName(el), lb = recLabelOf(el); return n && lb && n !== rNorm(lb.textContent) ? {name: n} : {}; };
+    const ours = t => !!(t && t.closest && t.closest('[id^="bwyfgw"]')); // 비서가 그 창에 얹은 단추
+
+    // 누른 자리를 단계로 만든다. 기록할 것이 없으면 null.
+    const describe = (t, e, at) => {
+      const win = t.ownerDocument.defaultView;
+      if (!(t instanceof win.Element) || /^(?:HTML|BODY)$/.test(t.tagName) || sensitive(t) || ours(t) || recIsRich(t)) return null; // 글 편집 영역은 입력으로만 기록한다(쓴 글이 단추 이름으로 남지 않게)
+      const lg = recListGrid(t); // 표 안 드롭다운에서 고른 항목
+      if (lg) { const it = t.closest('.rg-dropdown-item'), cur = lg.gridView.getCurrent(); return it && cur && cur.itemIndex >= 0 ? {...at, type: 'pick', cell: cellStep(lg, cur.itemIndex, cur.fieldName || cur.column), value: rNorm(it.innerText), options: [...it.parentElement.querySelectorAll('.rg-dropdown-item')].map(x => rNorm(x.innerText)).filter(Boolean).slice(0, 80).map(x => [x, x])} : null; }
+      const c = recCellAt(t);
+      if (c) { if (c.edit) return t.closest('button, [class*="button"]') ? {...at, type: 'click', cell: recCellInfo(c, edited), part: 'button', label: ''} : null; return {...at, type: c.kind === 'check' || c.kind === 'all' ? 'check' : 'click', cell: recCellInfo(c, edited), label: '', live: c}; }
+      if (recGridOf(t)) return null; // 표의 스크롤 막대·빈 곳
+      const canvas = t.closest('canvas');
+      if (canvas) { const r = canvas.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? {...at, type: 'canvasClick', selectors: recSelectors(canvas), rx: +((e.clientX - r.left) / r.width).toFixed(4), ry: +((e.clientY - r.top) / r.height).toFixed(4), dbl: false} : null; }
+      const btn = t.closest(`${GW_SEL.clickable}, [role="tab"], [role="menuitem"], label`), a = btn || t, tag = a.tagName.toLowerCase(), ty = (a.type || '').toLowerCase();
+      if (['input', 'textarea', 'select'].includes(tag) && !['button', 'submit', 'checkbox', 'radio'].includes(ty)) return tag === 'select' ? null : {...at, type: 'click', focus: true, ro: !!a.readOnly, selectors: recSelectors(a), label: '', ...named(a)};
+      const box = tag === 'label' ? a.control : a;
+      if (box && (box.tagName || '').toLowerCase() === 'input' && ['checkbox', 'radio'].includes((box.type || '').toLowerCase())) return null; // change에서 기록(이름표를 눌러도 한 번만)
+      const label = rNorm(a.innerText || a.value || a.getAttribute('aria-label'));
+      if (!btn) { // 단추가 아닌 곳: 글자가 짧거나 누를 수 있는 모양일 때만. 빈 곳을 누른 것은 기록하지 않는다.
+        const r = a.getBoundingClientRect(), pointer = win.getComputedStyle(a).cursor === 'pointer';
+        if (label.length > 60 || (!label && !pointer && (r.width > 48 || r.height > 48))) return null;
+      }
+      const near = !label && btn ? recPickName(a) : '', base = {...at, type: 'click', selectors: recSelectors(a), label: label.slice(0, 40), ...(near ? {near} : {}), ...(recNotice(a) ? {opt: true} : {})};
+      const risk = recDanger(a);
+      return risk ? {...at, type: 'confirm', message: `비가역 버튼(“${risk}”) 실행 전 확인이 필요합니다.`, nextAction: base} : base;
+    };
+    const values = c => [...c.querySelectorAll('input')].map(i => i.value);
+    // 고르기 칸·날짜 칸은 누른 순서가 아니라 고른 결과를 기록한다: 여는 클릭과 고르는 클릭을 '무엇을 골랐는지' 한 단계로 바꾼다.
+    const settle = () => {
+      const w = watch; if (!w || !active) return;
+      if (!w.c) { const hit = w.all.find(x => x[0].isConnected && recPickShown(x[0]) !== x[1]); if (!hit) return; w.c = hit[0]; w.was = hit[1]; } // 스스로 펼쳐진 목록에서 골랐다: 값이 바뀐 칸을 찾는다
+      if (!w.c.isConnected) return;
+      const mine = steps.slice(w.n), only = mine.every(s => ['click', 'dblclick', 'confirm'].includes(s.type) || s.made === w);
+      if (!only) { if (w.c) watch = null; return; }
+      if (w.kind === 'pick') {
+        const now = recPickShown(w.c); if (!now || (now === w.was && w.clicks < 2)) return;
+        flush(); steps.length = w.n; push({...w.at, type: 'pick', selectors: recSelectors(w.c), value: now, ...(w.items.length ? {options: w.items.map(x => [x, x])} : {})}); watch = null; return;
+      }
+      // 달력이 닫혔으면(마지막에 누른 단추가 사라짐) 고른 결과를 남긴다. 원래와 같은 날을 골랐어도 남겨야 다음에 그 날짜가 들어간다.
+      const now = values(w.c), inputs = [...w.c.querySelectorAll('input')], closed = w.clicks > 1 && w.last && !rVisible(w.last);
+      if (!closed && now.every((v, i) => v === w.was[i])) return;
+      const days = {오늘: ['today', 'today'], 내일: ['tomorrow', 'tomorrow'], 당월: ['first', 'last']}[w.hint];
+      flush(); steps.length = w.n;
+      now.forEach((v, i) => { if (v) push({...w.at, type: 'type', selectors: recSelectors(inputs[i]), value: v, made: w, ...(now.length === 2 ? {side: i ? 'to' : 'from'} : {}), ...(days && R.rcDayKinds(v).some(x => x[0] === days[i]) ? {day: days[i], like: v} : {})}); });
+    };
+    const commit = dbl => {
+      const d = down; if (!d || d.done) return; d.done = true;
+      let s = d.step;
+      if (watch) { watch.clicks++; watch.last = d.el; if (watch.kind === 'date' && d.text !== '확인') watch.hint = d.text; if (d.items && watch.kind === 'pick') watch.items = d.items; }
+      if (s) {
+        const live = s.live; if (live) { s = {...s}; delete s.live; if (s.type === 'check') { // 선택은 클릭이 끝난 뒤에 바뀐다
+          const on = () => { try { return s.cell.kind === 'all' ? !!live.grid.gridView.isAllChecked() : !!live.grid.gridView.isCheckedItem(live.i); } catch { return true; } };
+          s.checked = !on(); const g0 = steps.length; setTimeout(() => { const x = steps[g0]; if (x && x.type === 'check' && x.cell) { x.checked = on(); onStep(x); } }, 150);
+        } }
+        if (dbl && s.type === 'click') s.type = 'dblclick'; if (dbl && s.type === 'canvasClick') s.dbl = true;
+        push(s);
+      }
+      if (watch) for (const ms of [250, 700]) setTimeout(settle, ms);
+    };
+    const bind = (doc, path, w) => {
       if (!doc || attached.has(doc)) return;
-      attached.add(doc);
-      const win = doc.defaultView;
+      attached.add(doc); onDoc(doc);
+      const win = doc.defaultView, at = {frame: path, ...(w ? {win: w} : {})};
       const byHuman = e => !trustedOnly || e.isTrusted;
+      if (recIsHwp(doc)) { // 한글 본문은 기록할 수 없다. 뜻 없는 단계를 남기지 않고 알려만 준다.
+        const note = e => { if (active && byHuman(e)) onNote('hwp'); };
+        doc.addEventListener('keydown', note, true); cleanups.push(() => doc.removeEventListener('keydown', note, true)); return;
+      }
+      // 드롭다운은 누르는 순간 화면이 바뀌어 click 이 다른 곳에서 난다. 그래서 자리는 mousedown 때 읽어 둔다.
+      const onDown = e => {
+        if (!active || !byHuman(e) || e.button) return;
+        const t = e.target; if (!t || !t.closest || ours(t)) { down = null; return; }
+        if (e.detail > 1 && down && down.done && Date.now() - down.at < 900) { down.again = true; return; }
+        flush();
+        const pick = t.closest(REC_PICK), date = !pick && !/^(?:INPUT)$/.test(t.tagName) && t.closest(REC_DATE);
+        if (pick || date) { const c = pick || date; if (!watch || watch.c !== c) watch = {c, doc, at, kind: pick ? 'pick' : 'date', was: pick ? recPickShown(c) : values(c), n: steps.length, clicks: 0, items: []}; }
+        else if (watch && t.closest('input, textarea, select')) watch = null;
+        const opt = !pick && !date && t.closest('li, [role="option"]'), floats = opt && recPickItems(doc).includes(opt) && !recGridOf(opt);
+        if (floats && !(watch && watch.kind === 'pick')) { const all = [...doc.querySelectorAll(REC_PICK)].filter(rVisible).map(c => [c, recPickShown(c)]); if (all.length) watch = {c: null, all, doc, at, kind: 'pick', was: '', n: steps.length, clicks: 1, items: []}; }
+        const li = floats && opt; // 고른 항목이 든 목록만 담는다
+        down = {at: Date.now(), el: t, text: rNorm(t.innerText).slice(0, 10), step: describe(t, e, at), done: false, items: li ? [...new Set([...(li.closest('ul, ol, [role="listbox"]') || li.parentElement).querySelectorAll('li, [role="option"]')].map(x => rNorm(x.innerText)).filter(x => x && x.length <= 60))].slice(0, 80) : null};
+      };
+      const onUp = e => { if (active && byHuman(e) && down && !down.done) { const d = down; setTimeout(() => { if (down === d) commit(false); }, 60); } };
       const onClick = e => {
         if (!active || !byHuman(e)) return;
-        if (e.type === 'click' && e.detail > 1) return; // 더블클릭은 dblclick 한 번만 기록
-        const t = e.target;
-        if (!(t instanceof win.Element) || sensitive(t) || t.isContentEditable) return; // 글 편집 영역은 입력으로만 기록한다(쓴 글이 단추 이름으로 남지 않게)
-        const canvas = t.closest('canvas');
-        if (canvas) { const r = canvas.getBoundingClientRect(); if (r.width > 0 && r.height > 0) { push({type: 'canvasClick', frame: path, selectors: recSelectors(canvas), rx: +((e.clientX - r.left) / r.width).toFixed(4), ry: +((e.clientY - r.top) / r.height).toFixed(4), dbl: e.type === 'dblclick'}); return; } }
-        const a = t.closest('button, a, .OBTButton, [role="button"], [role="tab"], [role="menuitem"], input[type="button"], input[type="submit"], label') || t;
-        const tag = a.tagName.toLowerCase();
-        if (['input', 'textarea', 'select'].includes(tag) && !['button', 'submit', 'checkbox', 'radio'].includes((a.type || '').toLowerCase())) return;
-        const box = tag === 'label' ? a.control : a;
-        if (box && (box.tagName || '').toLowerCase() === 'input' && ['checkbox', 'radio'].includes((box.type || '').toLowerCase())) return; // change에서 기록(이름표를 눌러도 한 번만)
-        const label = rNorm(a.innerText || a.value || a.getAttribute('aria-label'));
-        const base = {type: e.type === 'dblclick' ? 'dblclick' : 'click', frame: path, selectors: recSelectors(a), label: label.slice(0, 40)};
-        if (recRisk(label)) push({type: 'confirm', frame: path, message: `비가역 버튼(“${label}”) 실행 전 확인이 필요합니다.`, nextAction: base}); else push(base);
+        if (e.type === 'dblclick') { // 앞서 기록한 한 번 누르기를 두 번 누르기로 바꾼다
+          const s = steps[steps.length - 1]; if (down && down.done && s && ['click', 'canvasClick'].includes(s.type)) { if (s.type === 'click') s.type = 'dblclick'; else s.dbl = true; onStep(s); } return;
+        }
+        if (e.detail > 1) return;
+        if (!e.detail) { const s = describe(e.target, e, at); down = {at: Date.now(), step: s, done: false}; } // 키보드로 누른 단추
+        commit(false);
       };
       const onInput = e => {
-        if (!active) return;
+        if (!active || !byHuman(e)) return;
         const el = e.target;
-        if (!el || sensitive(el)) return;
+        if (!el || sensitive(el) || ours(el)) return;
         const tag = (el.tagName || '').toLowerCase(), ty = (el.type || '').toLowerCase();
-        if (ty === 'checkbox' || ty === 'radio' || tag === 'select') return;
-        const val = el.isContentEditable ? el.textContent : el.value;
-        const sel = recSelectors(el);
-        if (pendingType && JSON.stringify(pendingType.frame) === JSON.stringify(path) && pendingType.selectors[0]?.value === sel[0]?.value) pendingType.value = val;
-        else { flush(); pendingType = {id: `s${steps.length + 1}`, type: 'type', frame: path, selectors: sel, value: val}; }
-        clearTimeout(typeTimer); typeTimer = setTimeout(flush, 450);
+        if (['checkbox', 'radio', 'file'].includes(ty) || tag === 'select') { if (ty === 'file') onNote('file'); return; }
+        const grid = recGridOf(el), keep = s => { clearTimeout(typeTimer); typeTimer = setTimeout(flush, 450); if (s) onStep(s); };
+        if (grid) {
+          const c = grid.gridView.getCurrent(); if (!c || c.itemIndex < 0) return;
+          const f = c.fieldName || c.column, key = `${rowKey(grid, c.itemIndex)}:${f}`;
+          if (pendingType && pendingType.key === key) { pendingType.value = el.value; keep(); return; }
+          flush(); const cell = cellStep(grid, c.itemIndex, f);
+          pendingType = {...at, type: 'type', cell, value: el.value}; Object.defineProperty(pendingType, 'key', {value: key}); keep(); return;
+        }
+        if (recIsRich(el)) {
+          const b = recBlockOf(el), p = rich && rich.step === (pendingType || steps[steps.length - 1]) && rich.start.isConnected && rich.start.parentElement === b.parentElement && (rich.start.compareDocumentPosition(b) & 4 || rich.start === b) ? rich : null;
+          if (p) { const ls = []; for (let n = p.start; n; n = n.nextElementSibling) { ls.push(rNorm(n.innerText)); if (n === b) break; } p.step.value = ls.join('\n'); if (!pendingType) onStep(p.step); return; }
+          flush(); pendingType = {...at, type: 'type', rich: true, selectors: recSelectors(b), value: b === el ? el.innerText : rNorm(b.innerText)}; rich = {start: b, step: pendingType}; keep(); return;
+        }
+        const val = el.value, sel = recSelectors(el);
+        if (pendingType && !pendingType.cell && (pendingType.win || 0) === (w || 0) && JSON.stringify(pendingType.frame) === JSON.stringify(path) && JSON.stringify(pendingType.selectors[0]) === JSON.stringify(sel[0])) pendingType.value = val;
+        else { flush(); pendingType = {...at, type: 'type', selectors: sel, value: val, ...named(el)}; }
+        keep();
       };
+      // 값이 확정될 때 화면이 모양을 바꾸기도 한다(날짜 줄표, 금액 쉼표). 마지막 입력 단계의 값을 화면의 최종 값으로 맞춘다.
       const onChange = e => {
-        if (!active) return;
+        if (!active || !byHuman(e)) return;
         const el = e.target;
-        if (!el || sensitive(el)) return;
+        if (!el || sensitive(el) || ours(el) || recGridOf(el)) return; // 표의 줄 선택은 누를 때 기록했다
         const tag = (el.tagName || '').toLowerCase(), ty = (el.type || '').toLowerCase();
-        if (ty === 'checkbox' || ty === 'radio') push({type: 'check', frame: path, selectors: recSelectors(el), checked: !!el.checked, label: rNorm((el.closest('label') || el.parentElement)?.innerText).slice(0, 30)});
-        else if (tag === 'select') push({type: 'select', frame: path, selectors: recSelectors(el), value: el.value, label: rNorm(el.selectedOptions && el.selectedOptions[0] ? el.selectedOptions[0].text : '').slice(0, 40), options: [...(el.options || [])].slice(0, 80).map(o => [o.value, rNorm(o.text).slice(0, 80)])});
+        if (ty === 'checkbox' || ty === 'radio') push({...at, type: 'check', selectors: recSelectors(el), checked: !!el.checked, label: rNorm((el.closest('label') || el.parentElement)?.innerText).slice(0, 30)});
+        else if (tag === 'select') push({...at, type: 'select', selectors: recSelectors(el), value: el.value, label: rNorm(el.selectedOptions && el.selectedOptions[0] ? el.selectedOptions[0].text : '').slice(0, 40), options: [...(el.options || [])].slice(0, 80).map(o => [o.value, rNorm(o.text).slice(0, 80)])});
       };
-      const onKey = e => { if (!active || !byHuman(e) || e.isComposing || sensitive(e.target)) return; if (e.key === 'Enter' && !e.ctrlKey && (e.target.isContentEditable || e.target.tagName === 'TEXTAREA')) return; /* 글 안의 줄바꿈은 입력 값에 들어 있다 */ if (['Enter', 'Escape'].includes(e.key)) push({type: 'key', frame: path, selectors: recSelectors(e.target), key: e.key, ctrlKey: e.ctrlKey}); };
-      doc.addEventListener('click', onClick, true); doc.addEventListener('dblclick', onClick, true);
-      doc.addEventListener('input', onInput, true); doc.addEventListener('change', onChange, true); doc.addEventListener('keydown', onKey, true);
-      const rescan = () => { for (const root of getRootDocs()) for (const f of recFrames(root)) bind(f.doc, f.path); };
-      doc.querySelectorAll('iframe').forEach(ifr => ifr.addEventListener('load', rescan));
-      const mo = new win.MutationObserver(rescan);
+      const onKey = e => {
+        if (!active || !byHuman(e) || e.isComposing || sensitive(e.target) || ours(e.target) || !['Enter', 'Escape'].includes(e.key)) return;
+        const t = e.target;
+        if (e.key === 'Enter' && !e.ctrlKey && (recIsRich(t) || t.tagName === 'TEXTAREA')) return; // 글 안의 줄바꿈은 입력 값에 들어 있다
+        if (/^(?:HTML|BODY)$/.test(t.tagName)) return;
+        if (t.closest(GW_SEL.clickable)) return; // 단추 위의 Enter 는 이어지는 click 으로 기록된다
+        const grid = recGridOf(t);
+        if (grid) { if (e.key === 'Escape' && pendingType && pendingType.cell) { clearTimeout(typeTimer); pendingType = null; } return; } // 표의 Enter 는 값 넣기 단계가 대신 한다
+        push({...at, type: 'key', selectors: recSelectors(t), key: e.key, ctrlKey: e.ctrlKey});
+      };
+      const on = {mousedown: onDown, mouseup: onUp, click: onClick, dblclick: onClick, input: onInput, change: onChange, keydown: onKey};
+      for (const k of Object.keys(on)) doc.addEventListener(k, on[k], true);
+      doc.querySelectorAll('iframe').forEach(ifr => ifr.addEventListener('load', rescanAll));
+      const mo = new win.MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.tagName === 'IFRAME' || (n.querySelector && n.querySelector('iframe')))))) rescanAll(); });
       if (doc.documentElement) mo.observe(doc.documentElement, {childList: true, subtree: true});
-      cleanups.push(() => { doc.removeEventListener('click', onClick, true); doc.removeEventListener('dblclick', onClick, true); doc.removeEventListener('input', onInput, true); doc.removeEventListener('change', onChange, true); doc.removeEventListener('keydown', onKey, true); mo.disconnect(); });
+      cleanups.push(() => { for (const k of Object.keys(on)) doc.removeEventListener(k, on[k], true); mo.disconnect(); });
     };
-    const rescanAll = () => { for (const root of getRootDocs()) for (const f of recFrames(root)) bind(f.doc, f.path); };
+    const rescanAll = () => getRootDocs().forEach((root, w) => { if (root) for (const f of recFrames(root)) bind(f.doc, f.path, w); });
     return {
       start() { active = true; steps = []; rescanAll(); },
       rescan: rescanAll,
-      pause() { flush(); active = false; },
+      pause() { flush(); active = false; watch = null; },
       resume() { active = true; rescanAll(); },
       paused: () => !active,
       last: () => pendingType || steps[steps.length - 1] || null,
-      drop() { flush(); return steps.pop() || null; },
-      stop() { active = false; flush(); cleanups.forEach(fn => fn()); cleanups = []; return [...steps]; },
+      // 방금 누른 단추가 새 창을 열었다.
+      opened(k) { const s = steps[steps.length - 1], c = s && (s.type === 'confirm' ? s.nextAction : s); if (c && ['click', 'dblclick'].includes(c.type)) c.opens = k; else if (down && !down.done && down.step) (down.step.nextAction || down.step).opens = k; },
+      drop() { flush(); watch = null; return steps.pop() || null; },
+      stop() { flush(); settle(); active = false; cleanups.forEach(fn => { try { fn(); } catch {} }); cleanups = []; return steps.map(s => { const o = {...s}; delete o.made; delete o.live; return o; }); },
       count: () => steps.length + (pendingType ? 1 : 0),
     };
   }
 
   // ask(kind, info, step): 실행 전에 사람에게 묻는다(없으면 브라우저 확인창). onFail(step, i, res): 'retry' · 'skip' · 그 밖은 중단.
-  function createPlayer({getRootDocs, onProgress, beforeStep, ask, onFail, screenOf = () => 0}) {
-    let aborted = false, screen0 = 0; // screen0: 이 단계를 시작한 문서. 단계 도중 화면이 새로 열리면 그 화면에는 손대지 않는다.
-    const askUser = ask || (async (kind, info) => window.confirm({danger: `비가역 버튼(“${info.name}”)을 누릅니다. 진행할까요?`, key: 'Enter, Space 또는 Ctrl 조합 키를 누릅니다. 입력 확정·저장이 될 수 있습니다. 진행할까요?', canvas: '그리드(캔버스) 좌표를 클릭합니다. 화면 배율이나 목록 순서가 바뀌었으면 다른 항목이 눌릴 수 있습니다. 진행할까요?', other: `기록한 “${info.was}” 자리에 지금은 “${info.name}”이(가) 있습니다. 그대로 누를까요?`, blank: '이름을 알 수 없는 단추를 누릅니다. 진행할까요?'}[kind]));
+  // ready(win): 그 창의 화면이 열릴 때까지 기다린다. screenOf(win): 그 창의 지금 문서.
+  function createPlayer({getRootDocs, onProgress, beforeStep, ask, onFail, screenOf = () => 0, ready = async () => {}, quiet = async () => {}}) {
+    let aborted = false, screen0 = 0, win0 = 0, lastTyped = null; // screen0: 이 단계를 시작한 문서. 단계 도중 화면이 새로 열리면 그 화면에는 손대지 않는다.
+    const askUser = ask || (async (kind, info) => window.confirm({danger: `비가역 버튼(“${info.name}”)을 누릅니다. 진행할까요?`, key: 'Enter, Space 또는 Ctrl 조합 키를 누릅니다. 입력 확정·저장이 될 수 있습니다. 진행할까요?', canvas: '그리드(캔버스) 좌표를 클릭합니다. 화면 배율이나 목록 순서가 바뀌었으면 다른 항목이 눌릴 수 있습니다. 진행할까요?', other: `기록한 “${info.was}” 자리에 지금은 “${info.name}”이(가) 있습니다. 그대로 누를까요?`, blank: '이름을 알 수 없는 단추를 누릅니다. 진행할까요?', grid: '표에 값을 넣습니다. 넣는 즉시 저장될 수 있습니다. 진행할까요?', open: '새 창을 엽니다. 진행할까요?'}[kind]));
     const rowOf = el => { const r = el.closest && el.closest('tr, li, [role="row"]'); return r ? rNorm(r.innerText) : ''; };
     const nameOf = el => recDanger(el) || rNorm(el.innerText || el.value || (el.getAttribute && el.getAttribute('aria-label'))) || '';
+    const moved = () => screenOf(win0) !== screen0;
     // 사람이 답하는 사이 화면이 바뀌었으면 누르지 않는다(확인한 단추와 누르는 단추가 같아야 한다).
     const confirmEl = async (kind, el, info, step) => {
       const before = nameOf(el), row = rowOf(el);
       if (!(await askUser(kind, info, step, el))) throw new Error('사용자가 확인하지 않아 중단');
       if (aborted) throw new Error('재생 중단됨');
-      if (screenOf() !== screen0 || !rVisible(el) || nameOf(el) !== before || rowOf(el) !== row) throw new Error('확인하는 사이 화면이 바뀌어 누르지 않았습니다');
+      if (moved() || !rVisible(el) || nameOf(el) !== before || rowOf(el) !== row) throw new Error('확인하는 사이 화면이 바뀌어 누르지 않았습니다');
     };
     const interp = (str, v) => String(str ?? '').replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, k) => v[k.trim()] ?? '');
+    const docFor = path => { if (aborted) throw new Error('재생 중단됨'); if (moved()) throw new Error('화면이 새로 열렸습니다'); const top = getRootDocs()[win0]; return top && recFrameDoc(top, path); };
     const waitTarget = async (framePath, selectors, timeoutMs = 8000, label = '') => {
       const t0 = Date.now();
       while (Date.now() - t0 < timeoutMs) {
-        if (aborted) throw new Error('재생 중단됨');
-        if (screenOf() !== screen0) throw new Error('화면이 새로 열렸습니다');
-        const top = getRootDocs()[0], doc = top && recFrameDoc(top, framePath);
+        const doc = docFor(framePath);
         if (doc) for (const c of selectors || []) {
           const el = recQuery(doc, c);
           if (!rVisible(el)) continue;
@@ -207,55 +208,127 @@
       }
       throw new Error(`요소를 찾지 못했습니다: ${JSON.stringify((selectors || [])[0])}`);
     };
+    // 표의 칸: 같은 표에서 내용이 같은 줄을 찾는다. 목록이 늦게 채워지므로 기다린다.
+    const waitCell = async (step, timeoutMs = 8000) => {
+      const t0 = Date.now(), c = step.cell; let grid = null;
+      while (Date.now() - t0 < timeoutMs) {
+        const doc = docFor(step.frame); grid = doc && recFindGrid(doc, c);
+        if (grid) {
+          const g = grid.gridView, row = c.row ? recFindRow(g, c.row) : {i: -1, sure: true};
+          if (row) {
+            if (row.i >= 0 && c.f) { g.setCurrent({itemIndex: row.i, fieldName: c.f}); await wait(80); }
+            else if (row.i >= 0) { g.setCurrent({itemIndex: row.i}); await wait(80); }
+            const el = recCellEl(grid, row.i, c.f, c.kind);
+            if (rVisible(el)) return {el, grid, g, i: row.i, sure: row.sure};
+          }
+        }
+        await wait(150);
+      }
+      throw new Error(grid ? '표에서 줄을 찾지 못했습니다' : '표를 찾지 못했습니다');
+    };
     // 화면이 모양만 바꾼 값은 같은 값으로 본다: 세 자리 쉼표가 붙은 금액, 구분 기호만 다른 여덟 자리 날짜. 문서번호 같은 다른 값은 똑같아야 한다.
     const plain = x => { const t = String(x ?? '').trim(), d = /^(\d{4})([-\/.]?)(\d{2})\2(\d{2})\.?$/.exec(t); return /^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(t) ? t.replace(/,/g, '') : d ? d[1] + d[3] + d[4] : t; };
     const sameValue = (a, b) => String(a ?? '') === String(b ?? '') || plain(a) === plain(b);
+    const leave = el => { if (lastTyped && lastTyped !== el && lastTyped.isConnected) { try { lastTyped.blur(); } catch {} } if (lastTyped !== el) lastTyped = null; }; // 칸을 벗어나야 값이 확정되는 화면이 많다
+    const typeRich = async (step, el, val) => {
+      recSetRich(el, val); await wait(150);
+      const want = rNorm(String(val).split('\n')[0]), host = el.isConnected ? el : (await waitTarget(step.frame, step.selectors, 1500)).el;
+      if (!rNorm(host.innerText).includes(want)) throw new Error('입력 확인 실패: 값이 화면에 유지되지 않았습니다');
+    };
+    const typeField = async (step, el, val) => {
+      const t1 = Date.now(), digits = plain(val) !== String(val) && /^\d+$/.test(plain(val)) ? plain(val) : '';
+      // 막 열린 양식은 넣은 값을 한 번 지우기도 한다. 값 넣기는 되풀이해도 같은 결과라 잠시 기다렸다 다시 넣는다(누르는 동작은 되풀이하지 않는다).
+      // 날짜·금액 칸은 숫자만 받기도 하므로 번갈아 넣어 본다.
+      for (let cur = el, k = 0; ; k++) {
+        try { cur.focus({preventScroll: true}); } catch {}
+        recSetValue(cur, digits && k % 2 ? digits : val);
+        lastTyped = cur;
+        await wait(120);
+        if (rVisible(cur) && sameValue(cur.value, val)) return;
+        if (aborted) throw new Error('재생 중단됨');
+        if (Date.now() - t1 > 6000) throw new Error('입력 확인 실패: 값이 화면에 유지되지 않았습니다');
+        await wait(k ? 400 : 150);
+        cur = (await waitTarget(step.frame, step.selectors, Math.max(300, 6000 - (Date.now() - t1)))).el;
+      }
+    };
+    const dialogs = doc => [...doc.querySelectorAll(REC_DIALOG)].filter(rVisible).length;
+    const typeCell = async (step, at, val) => {
+      const {grid, g, i} = at, f = step.cell.f, doc = grid.ownerDocument, was = recShown(g, i, f), open = dialogs(doc);
+      if (sameValue(was, val)) return;
+      try { g.setFocus(); } catch {} g.setCurrent({itemIndex: i, fieldName: f}); await wait(150); g.showEditor();
+      let inp = null; for (let k = 0; k < 15 && !inp; k++) { await wait(100); inp = recEditor(grid); }
+      if (!inp) throw new Error('이 칸은 지금 고칠 수 없습니다');
+      recSetValue(inp, val); recKey(inp, 'Enter');
+      for (let k = 0; k < 30; k++) {
+        await wait(100); if (aborted) throw new Error('재생 중단됨'); if (moved()) throw new Error('화면이 새로 열렸습니다');
+        const now = recShown(g, i, f);
+        if (sameValue(now, val) || (now && now !== was && (now.includes(val) || String(val).includes(now)))) return;
+        if (k > 6 && dialogs(doc) > open) return; // 코드 도움창이 떴다. 이어지는 단계가 고른다.
+      }
+      throw new Error('입력 확인 실패: 값이 화면에 유지되지 않았습니다');
+    };
+    const pick = async (step, el, val) => {
+      if (recPickShown(el) === val) return;
+      const doc = el.ownerDocument, hit = () => recPickItems(doc).filter(e => rNorm(e.innerText) === rNorm(val)).pop(), r0 = (el.querySelector('#inputElement, input') || el), press = x => { x.scrollIntoView({block: 'nearest'}); const r = x.getBoundingClientRect(); recMouse(x, r.left + r.width / 2, r.top + r.height / 2); };
+      let item = hit(); if (!item) press(r0); // 앞 칸을 확정하면 목록이 스스로 펼쳐지기도 한다
+      for (let k = 0; k < 20 && !(item = hit()); k++) await wait(100);
+      if (!item) throw new Error('고를 항목이 없습니다');
+      const at = [...item.querySelectorAll('*')].filter(x => !x.children.length && rNorm(x.innerText) === rNorm(val)).pop() || item; press(at);
+      for (let k = 0; k < 20; k++) { await wait(100); if (!el.isConnected || recPickShown(el) === rNorm(val)) return; }
+      throw new Error('입력 확인 실패: 고른 값이 화면에 유지되지 않았습니다');
+    };
     const exec = async (step, vars) => {
       let confirmed = false, asked = false;
-      screen0 = screenOf();
       if (step.type === 'confirm') {
         // 확인 문구는 파일 안의 글이 아니라 실행 시점의 실제 대상 버튼 이름으로 만든다(가져온 기록의 문구 위조 방지)
         const na = step.nextAction;
         if (!na) return '확인함';
         step = na; asked = true;
       }
+      win0 = step.win || 0;
+      if (win0) await ready(win0);
+      screen0 = screenOf(win0);
       if (aborted) throw new Error('재생 중단됨');
-      const {el, used, other} = await waitTarget(step.frame, step.selectors, step.timeoutMs || 8000, ['click', 'dblclick'].includes(step.type) ? step.label : '');
+      const ms = step.timeoutMs || (step.opt ? 2500 : 8000), val = ['type', 'select', 'pick'].includes(step.type) ? interp(step.value, vars) : '';
+      let el, used = {by: 'cell', value: ''}, other = '', at = null;
+      if (step.cell) { at = await waitCell(step, ms); el = at.el; }
+      else ({el, used, other} = await waitTarget(step.frame, step.selectors, ms, ['click', 'dblclick'].includes(step.type) && !step.focus ? step.label : ''));
+      leave(el);
+      if (!['assert', 'waitFor'].includes(step.type)) { // 눌러서 바뀌는 중인 화면이면 잦아든 뒤에 만진다. 그사이 요소가 새로 그려졌으면 다시 찾는다.
+        await quiet(el.ownerDocument, step);
+        if (!rVisible(el)) { if (step.cell) { at = await waitCell(step, ms); el = at.el; } else ({el, used, other} = await waitTarget(step.frame, step.selectors, ms, ['click', 'dblclick'].includes(step.type) && !step.focus ? step.label : '')); }
+      }
       if (asked || (other && recDanger(el))) { await confirmEl('danger', el, {name: nameOf(el) || '이름 없는 단추', was: step.label || ''}, step); confirmed = true; }
-      else if (other) await confirmEl('other', el, {name: other, was: step.label}, step);
-      const dl = ['assert', 'waitFor', 'type', 'select'].includes(step.type) ? '' : recDanger(el); // 값 넣기는 단추를 누르지 않으므로 보호 장치를 풀지 않는다
-      if (step.type === 'key' && (step.key === 'Enter' || step.key === ' ' || step.key === 'Spacebar' || step.ctrlKey) && !confirmed) {
-        await confirmEl('key', el, {name: step.key}, step);
-      }
-      if (step.type === 'canvasClick' && !confirmed) {
-        await confirmEl('canvas', el, {name: '표'}, step);
-      }
-      if (dl && !confirmed) {
-        await confirmEl('danger', el, {name: dl, was: step.label || ''}, step);
-      }
-      if (['click', 'dblclick'].includes(step.type) && !dl && !confirmed && !other && typeof recBlank === 'function' && recBlank(el)) await confirmEl('blank', el, {name: ''}, step);
+      else if (other) { await confirmEl('other', el, {name: other, was: step.label}, step); }
+      if (at && !at.sure) await confirmEl('row', el, {name: rowOf(el)}, step);
+      const dl = ['assert', 'waitFor', 'type', 'select', 'pick'].includes(step.type) || step.focus ? '' : recDanger(el); // 값 넣기는 단추를 누르지 않으므로 보호 장치를 풀지 않는다
+      if (step.type === 'key' && (step.key === 'Enter' || step.key === ' ' || step.key === 'Spacebar' || step.ctrlKey) && !confirmed) await confirmEl('key', el, {name: step.key}, step);
+      if (step.type === 'canvasClick' && !confirmed) await confirmEl('canvas', el, {name: '표'}, step);
+      if (dl && !confirmed) { await confirmEl('danger', el, {name: dl, was: step.label || ''}, step); confirmed = true; }
+      if (['type', 'pick'].includes(step.type) && step.cell) await confirmEl('grid', el, {name: step.cell.h}, step);
+      if (['click', 'dblclick'].includes(step.type) && !step.cell && !dl && !confirmed && !other && recBlank(el)) await confirmEl('blank', el, {name: ''}, step);
+      // 브라우저는 사람이 방금 누른 뒤에만 새 창을 허락한다.
+      if (step.opens && !confirmed) { const ua = el.ownerDocument.defaultView.navigator.userActivation; if (ua && !ua.isActive) await confirmEl('open', el, {name: step.label || ''}, step); }
       if (aborted) throw new Error('재생 중단됨');
       if (dl) AUTO.allow = true; // 사용자가 확인한 이 한 번의 동작만 가드를 통과시킨다
       try {
-      el.scrollIntoView({block: 'center', inline: 'center'});
-      const r = el.getBoundingClientRect();
-      if (step.type === 'click' || step.type === 'dblclick') recMouse(el, r.left + r.width / 2, r.top + r.height / 2, step.type === 'dblclick' && !dl); // 되돌릴 수 없는 단추는 한 번만 누른다
+      if (!step.cell) el.scrollIntoView({block: 'center', inline: 'center'});
+      const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      if (step.type === 'click' || step.type === 'dblclick') {
+        if (step.part === 'button') { at.g.showEditor(); await wait(200); const b = [...at.grid.querySelectorAll('[class*="rg-editor"] button, [class*="editor-button"], [class*="rg-button"]')].find(rVisible); if (!b) throw new Error('이 칸의 단추를 찾지 못했습니다'); const q = b.getBoundingClientRect(); recMouse(b, q.left + q.width / 2, q.top + q.height / 2); }
+        else recMouse(el, x, y, step.type === 'dblclick' && !dl); // 되돌릴 수 없는 단추는 한 번만 누른다
+      }
       else if (step.type === 'canvasClick') recMouse(el, r.left + r.width * (step.rx ?? .5), r.top + r.height * (step.ry ?? .5), !!step.dbl);
-      else if (step.type === 'type' || step.type === 'select') {
-        const val = interp(step.value, vars), t1 = Date.now();
-        // 막 열린 양식은 넣은 값을 한 번 지우기도 한다. 값 넣기는 되풀이해도 같은 결과라 잠시 기다렸다 다시 넣는다(누르는 동작은 되풀이하지 않는다).
-        for (let cur = el; ;) {
-          recSetValue(cur, val);
-          await wait(120);
-          if (rVisible(cur) && sameValue(cur.isContentEditable ? cur.textContent : cur.value, val)) break;
-          if (aborted) throw new Error('재생 중단됨');
-          if (Date.now() - t1 > 6000) throw new Error('입력 확인 실패: 값이 화면에 유지되지 않았습니다');
-          await wait(400);
-          cur = (await waitTarget(step.frame, step.selectors, Math.max(300, 6000 - (Date.now() - t1)))).el;
-        }
+      else if (['type', 'pick'].includes(step.type) && step.cell) await typeCell(step, at, val);
+      else if (step.type === 'pick') await pick(step, el, val);
+      else if (step.type === 'type' && recIsRich(el)) await typeRich(step, el, val);
+      else if (step.type === 'type' || step.type === 'select') await typeField(step, el, val);
+      else if (step.type === 'check' && step.cell) {
+        const all = step.cell.kind === 'all', on = () => (all ? at.g.isAllChecked() : at.g.isCheckedItem(at.i));
+        if (!!on() !== !!step.checked) { recMouse(el, x, y); await wait(150); if (!!on() !== !!step.checked) { if (all) at.g.checkAll(!!step.checked); else at.g.checkItem(at.i, !!step.checked); await wait(100); } if (!!on() !== !!step.checked) throw new Error('줄을 선택하지 못했습니다'); }
       }
       else if (step.type === 'check') { if (!!el.checked !== !!step.checked) el.click(); }
-      else if (step.type === 'key') { const w = el.ownerDocument.defaultView; el.dispatchEvent(new w.KeyboardEvent('keydown', {key: step.key, ctrlKey: !!step.ctrlKey, bubbles: true})); el.dispatchEvent(new w.KeyboardEvent('keyup', {key: step.key, ctrlKey: !!step.ctrlKey, bubbles: true})); }
+      else if (step.type === 'key') recKey(el, step.key, step.ctrlKey);
       else if (step.type === 'assert') { const actual = rNorm(el.innerText || el.value || el.textContent), want = interp(step.expectText, vars); if (!want || !actual.includes(want)) throw new Error(`검증 실패: “${want}” ≠ “${actual.slice(0, 40)}”`); }
       } finally { AUTO.allow = false; }
       return `${used.by}: ${String(used.value).slice(0, 40)}`;
@@ -266,12 +339,13 @@
         aborted = false;
         const results = [];
         let skipped = 0;
+        const skip = i => { skipped++; results.push({ok: true, skipped: true, detail: '건너뜀'}); onProgress(i, results[i]); };
         for (let i = 0; i < macro.steps.length; i++) {
           const step = macro.steps[i];
           if (aborted) { results.push({ok: false, stopped: true, detail: '재생 중단됨'}); onProgress(i, results[i]); return {ok:false, at:i, results}; }
           const go = beforeStep ? await beforeStep(step, i) : true;
           if (!go) { results.push({ok: false, stopped: true, detail: '사용자가 중단'}); onProgress(i, results[i]); return {ok: false, at: i, results}; }
-          if (go === 'skip') { skipped++; results.push({ok: true, skipped: true, detail: '건너뜀'}); onProgress(i, results[i]); continue; }
+          if (go === 'skip') { skip(i); continue; }
           const t0 = Date.now();
           let res = null;
           for (let a = 1; a <= maxRetries; a++) {
@@ -279,19 +353,21 @@
             catch (e) { if (aborted || !['assert','waitFor'].includes(step.type) || /거부|중단/.test(e.message) || a >= maxRetries) { res = {ok: false, detail: e.message, ms: Date.now() - t0}; break; } await wait(Math.max(150, 400 / speed)); }
           }
           if (!res.ok && (aborted || /중단/.test(res.detail))) res.stopped = true;
+          if (!res.ok && !res.stopped && (step.opt || (step.nextAction && step.nextAction.opt)) && /찾지 못했습니다/.test(res.detail)) { results.push({ok: true, skipped: true, none: true, detail: '화면에 없어 넘어감'}); onProgress(i, results[i]); continue; }
           // 실패한 동작을 스스로 되풀이하지 않는다. 다시 할지, 건너뛸지는 사람이 정한다.
           if (!res.ok && !res.stopped && onFail) {
             const next = await onFail(step, i, res);
             if (next === 'retry' && !aborted) { i--; continue; }
-            if (next === 'skip' && !aborted) { skipped++; results.push({ok: true, skipped: true, detail: '건너뜀'}); onProgress(i, results[i]); continue; }
+            if (next === 'skip' && !aborted) { skip(i); continue; }
           }
           results.push(res); onProgress(i, res);
           if (!res.ok) return {ok: false, at: i, results, skipped};
           await wait(Math.max(50, 250 / speed));
         }
+        leave(null); // 마지막 칸의 값도 확정한다
         return {ok: true, at: -1, results, skipped};
       },
     };
   }
 
-  // ---------- 기록기 화면: safety/recorder-view.js ----------
+  // ---------- 기록기 화면: safety/recorder-view.js · recorder-run.js ----------

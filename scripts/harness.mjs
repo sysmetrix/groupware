@@ -185,7 +185,7 @@ await stage('안전 규칙', async () => {
   const eng = await read('src/live/wc/drafting/draft-engine.js');
   const deny = (eng.match(/const DENY_BTN = .*/) || [''])[0];
   for (const w of ['상신', '결재', '임시저장', '삭제', '발송']) if (!deny.includes(w)) fails.push(`비가역 버튼 차단 목록에 '${w}' 없음`);
-  const rec = await read('src/live/wc/safety/recorder.js');
+  const rec = await read('src/live/wc/safety/recorder-target.js');
   const rd = (rec.match(/const REC_DANGER = .*/) || [''])[0];
   for (const w of ['상신', '결재', '삭제', '발송']) if (!rd.includes(w)) fails.push(`기록기 위험 버튼 목록에 '${w}' 없음`);
   if (!/recorderPlayConfirm/.test(await read('src/live/briefing.mjs') + await read('src/live/governance-model.mjs'))) fails.push('기록기 재생 확인 정책 누락');

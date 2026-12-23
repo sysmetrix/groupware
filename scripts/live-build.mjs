@@ -95,7 +95,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // v1.210: 300KB. 사용자 지시 '묻지 말고 완료해' - 주제 비교를 18개 주제로 넓히는 받기·보관·실패 안내.
 // v1.212: 304KB. 사용자 요청 '정부 발표에 새로 고침이 없고 뉴스가 별로 없다' - 부처 보도자료 받기·합치기와 정부 발표만 새로 받는 함수(policy.js·policy-model.mjs) 약 +3KB.
 export const MAX_POLICY_CHUNK_BYTES = 304 * 1024;
-export const MAX_SHIPPED_BUNDLE_BYTES = 1975 * 1024;
+// 2000KB(2026-12-23, 1975KB에서 상향: v1.218.0 구글 캘린더 화면으로 여유가 거의 없던 뒤 기록기의 표·새 창·고르기 칸 기록과 여러 건 실행이 약 +20KB).
+export const MAX_SHIPPED_BUNDLE_BYTES = 2000 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'recorder-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'gcal-view.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";

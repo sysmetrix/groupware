@@ -26,6 +26,7 @@
   HOME_ACTS.recImportText = (el, v, e) => { recImportDo(($('#recText') || {}).value); };
   HOME_ACTS.recPrep = (el, v, e) => { recPrep(el.dataset.id); };
   HOME_ACTS.recOpenHere = (el, v, e) => recOpenHere(el.dataset.id);
+  HOME_ACTS.recMore = (el, v, e) => { recMore(el.dataset.id); };
   HOME_ACTS.recPlay = (el, v, e) => recPlay(el.dataset.id, el.dataset.mode);
   HOME_ACTS.recGo = (el, v, e) => { recGo(v, e); };
   HOME_ACTS.cleanSynap = async (el, v, e) => { {
