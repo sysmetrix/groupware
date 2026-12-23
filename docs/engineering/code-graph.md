@@ -35,10 +35,10 @@ flowchart LR
   mdrafting_temp_save_js["drafting/temp-save<br/>27줄"]
   mdrafting_payment_goods_js["drafting/payment-goods<br/>195줄"]
   mdrafting_plan_draft_js["drafting/plan-draft<br/>300줄"]
-  msafety_recorder_target_js["safety/recorder-target<br/>249줄"]
-  msafety_recorder_js["safety/recorder<br/>374줄"]
+  msafety_recorder_target_js["safety/recorder-target<br/>262줄"]
+  msafety_recorder_js["safety/recorder<br/>391줄"]
   msafety_recorder_view_js["safety/recorder-view<br/>287줄"]
-  msafety_recorder_run_js["safety/recorder-run<br/>257줄"]
+  msafety_recorder_run_js["safety/recorder-run<br/>278줄"]
   msafety_governance_js["safety/governance<br/>338줄"]
   mbudget_expense_js["budget/expense<br/>140줄"]
   mbudget_expense_entry_js["budget/expense-entry<br/>262줄"]
@@ -316,7 +316,8 @@ flowchart LR
   mdrafting_plan_draft_js -->|2| mchat_ai_js
   msafety_recorder_target_js -->|2| mcore_shell_js
   msafety_recorder_js -->|3| mcore_shell_js
-  msafety_recorder_js -->|35| msafety_recorder_target_js
+  msafety_recorder_js -->|39| msafety_recorder_target_js
+  msafety_recorder_js -->|2| mcore_lifecycle_js
   msafety_recorder_js -->|2| mdrafting_draft_engine_js
   msafety_recorder_view_js -->|5| mcore_storage_js
   msafety_recorder_view_js -->|4| mcore_shell_js
@@ -325,10 +326,10 @@ flowchart LR
   msafety_recorder_view_js -->|2| msafety_governance_js
   msafety_recorder_view_js -->|2| mcore_overlays_js
   msafety_recorder_run_js -->|15| msafety_recorder_view_js
-  msafety_recorder_run_js -->|3| mdrafting_draft_engine_js
+  msafety_recorder_run_js -->|4| mdrafting_draft_engine_js
   msafety_recorder_run_js -->|2| mcore_lifecycle_js
   msafety_recorder_run_js -->|3| mcore_shell_js
-  msafety_recorder_run_js -->|10| msafety_recorder_target_js
+  msafety_recorder_run_js -->|12| msafety_recorder_target_js
   msafety_recorder_run_js -->|2| mcore_storage_js
   msafety_governance_js -->|4| mcore_shell_js
   msafety_governance_js -->|10| mcore_storage_js
@@ -909,10 +910,10 @@ flowchart LR
 | drafting/temp-save.js | 27 | 2 |
 | drafting/payment-goods.js | 195 | 19 |
 | drafting/plan-draft.js | 300 | 10 |
-| safety/recorder-target.js | 249 | 57 |
-| safety/recorder.js | 374 | 2 |
+| safety/recorder-target.js | 262 | 64 |
+| safety/recorder.js | 391 | 2 |
 | safety/recorder-view.js | 287 | 42 |
-| safety/recorder-run.js | 257 | 20 |
+| safety/recorder-run.js | 278 | 21 |
 | safety/governance.js | 338 | 39 |
 | budget/expense.js | 140 | 18 |
 | budget/expense-entry.js | 262 | 6 |
