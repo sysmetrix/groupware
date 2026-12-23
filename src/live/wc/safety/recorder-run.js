@@ -170,7 +170,7 @@
     if (empty && dlg.dataset.blank !== '1') { dlg.dataset.blank = '1'; $('#recErr').textContent = `‘${list[+empty.dataset.var].name}’ 값이 비어 있습니다. 비운 채로 실행하려면 한 번 더 누르세요.`; empty.focus(); return; }
     closeOverlay();
     m.steps = R.rcResolve(m.steps, Date.now()); recPops = []; recBlocked = false;
-    const run = recRun = {m, mode, vars, log: [], at: 0, opts: [], wins: new Map(), grids: new Set(), why: '', warm: new Set(), state: 'open', gate: null, stop: false};
+    const run = recRun = {m, mode, vars, log: [], at: 0, opts: [], wins: new Map(), grids: new Set(), why: '', many: !!recQueue, warm: new Set(), state: 'open', gate: null, stop: false};
     let first = false;
     let escT = null; const escs = [], onEsc = e => { if (e.isTrusted && e.key === 'Escape' && AUTO.running) { e.preventDefault(); recAbort(); } };
     let r;
@@ -220,7 +220,10 @@
           run.approved = false;
           if (run.mode !== 'step' || s.type === 'confirm') { run.state = 'run'; recRunDraw(); return true; } // 확인 단계는 바로 뒤에서 어차피 묻는다
           if (first && !k) { run.state = 'open'; recRunDraw(); await waitFor(() => run.stop || recSpot(s, true), 20000, 300); }
-          const x1 = s.nextAction || s; if (x1.win) { try { await ready(x1.win, x1); } catch {} } // 어느 창을 두고 묻는지 먼저 정한다. 창이 없으면 실행할 때 이유를 알린다
+          const x1 = s.nextAction || s;
+          while (x1.win && !run.stop) { // 어느 창을 두고 묻는지 먼저 정한다. 창이 없으면 이유를 알리고, 보여 줄 창 없이 실행을 묻지 않는다
+            try { await ready(x1.win, x1); break; } catch (e) { const a = await recWait('fail', {err: R.rcErrorText(e.message, s), canOpt: false}); if (a === 'skip') return 'skip'; if (a !== 'retry') return false; recBlocked = false; run.state = 'run'; recRunDraw(); }
+          }
           if (run.stop) return false;
           let v = '';
           for (;;) {
@@ -263,7 +266,7 @@
     if (cur) {
       cur.last = {at: Date.now(), ok: r.ok, step: r.at + 1, ...(run.left ? {left: run.left} : {})};
       for (const k of run.opts) { const x = cur.steps[k] && (cur.steps[k].nextAction || cur.steps[k]); if (x) x.opt = true; }
-      if (!recQueue) for (const v of list) if (!v.secret) { // 여러 건으로 붙여 넣은 값은 저장하지 않는다
+      if (!run.many) for (const v of list) if (!v.secret) { // 여러 건으로 붙여 넣은 값은 저장하지 않는다
         cur.vars = cur.vars || {}; cur.vars[v.name] = vars[v.name]; }
       const now = recScreenNow(); if (r.ok && !skipped && now && now.again && !(cur.screen && cur.screen.url)) cur.screen = {title: now.title, url: now.url, at: now.at}; // 가져온 작업은 처음 성공한 화면을 기억한다
       macroPut(cur);

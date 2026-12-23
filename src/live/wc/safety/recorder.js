@@ -224,10 +224,12 @@
         if (grid) {
           const g = grid.gridView, mine = c.row && !c.row.keys.length ? own.get(rowId(c)) : undefined, mi = mine && mine.grid === grid && mine.id >= 0 ? g.getItemIndex(mine.id) : -1, row = mi >= 0 ? {i: mi, sure: true} : c.row ? recFindRow(g, c.row) : {i: -1, sure: true};
           if (row) {
+            const id = row.i >= 0 ? recRowId(g, row.i) : -1; // 찾은 바로 그 줄. 옮겨 가는 사이 정렬되면 처음부터 다시 찾는다
             if (row.i >= 0 && c.f) { g.setCurrent({itemIndex: row.i, fieldName: c.f}); await wait(80); }
             else if (row.i >= 0) { g.setCurrent({itemIndex: row.i}); await wait(80); }
+            if (id >= 0 && recRowId(g, row.i) !== id) continue;
             const el = recCellEl(grid, row.i, c.f, c.kind);
-            if (rVisible(el)) return {el, grid, g, i: row.i, id: row.i >= 0 ? recRowId(g, row.i) : -1, sure: row.sure};
+            if (rVisible(el)) return {el, grid, g, i: row.i, id, sure: row.sure};
           }
         }
         await wait(150);

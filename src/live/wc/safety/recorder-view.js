@@ -131,9 +131,9 @@
   }
   function openRecorder() {
     if (gated('recorder')) return;
-    recQueue = null;
     if (recorder) { toast('기록 중입니다. 먼저 [마치기]를 눌러 주세요.'); return; }
     if (player) { toast('실행 중입니다. 먼저 [중지]를 눌러 주세요.'); return; }
+    recQueue = null; // 목록으로 나오면 붙여 넣은 여러 건은 끝낸 것으로 본다
     const now = recScreenNow(), same = m => now && ['same', 'title'].includes(R.rcScreenState(m.screen, now));
     const ms = macroLoad().sort((a, b) => (same(b) ? 1 : 0) - (same(a) ? 1 : 0) || ((b.last && b.last.at) || b.createdAt || 0) - ((a.last && a.last.at) || a.createdAt || 0));
     const row = m => { const v = R.rcVars(m.steps).length, l = m.last; return `<li><div class="rec-i"><b>${esc(m.name)}</b><span>${[m.screen && m.screen.title && m.screen.title !== m.name ? esc(m.screen.title) : '', `${m.steps.length}단계`, v ? `입력할 값 ${v}개` : '', l ? `${esc(recWhen(l.at))} ${l.left ? `‘${esc(l.left)}’ 앞까지 실행함` : l.ok ? '실행함' : `<em>${Number(l.step) || 1}단계에서 멈춤</em>`}` : '아직 실행 안 함'].filter(Boolean).join(' · ')}</span></div><button class="btn sm ghost" data-act="recEdit" data-id="${esc(m.id)}" aria-label="${esc(m.name)} 고치기">고치기</button><button class="btn sm" data-act="recPrep" data-id="${esc(m.id)}" aria-label="${esc(m.name)} 실행">${ic('play')}실행</button></li>`; };
