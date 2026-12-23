@@ -1116,7 +1116,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .dr2 .dr-b.dr-done{opacity:1}
 .wc .dr2 .dr-b:hover,.wc .dr2 .dr-b:focus-visible{top:5px;bottom:5px;line-height:1.2;filter:brightness(1.08);box-shadow:0 3px 10px -2px rgba(0,0,0,.28)}
 .wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b{top:3px;bottom:3px;border-radius:8px;box-shadow:none}
-.wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b.dr-away{background:color-mix(in srgb,var(--md) 30%,transparent);color:var(--md);font-weight:700}
+.wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b.dr-away{background:color-mix(in srgb,var(--md) 30%,transparent);color:color-mix(in srgb,var(--md) 50%,var(--fg));font-weight:700}
 .wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b.dr-car{background:color-mix(in srgb,var(--ok) 30%,transparent);color:var(--ok-text);font-weight:700}
 .wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b:hover,.wc .dr2 .dr-lane:not(.dr-lane-m) .dr-b:focus-visible{top:2px;bottom:2px;filter:none;box-shadow:inset 0 0 0 1px currentColor}
 /* v1.162.3 하루 띠 막대(보이는 높이 16px)를 투명 테두리로 24px 버튼으로 키워 누르는 영역을 넓힌다. 배경은 안쪽(padding-box)만 칠해 모양은 그대로이고,
@@ -2029,6 +2029,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .nw-list{list-style:none;margin:0;padding:0}
 .wc .nw-row{display:flex;flex-direction:column;gap:2px;padding:9px 8px;margin:0 -8px;border-radius:8px;color:var(--fg);text-decoration:none}.wc .nw-row:hover{background:var(--soft)}.wc .nw-row:hover .nw-t{text-decoration:underline;text-underline-offset:3px}
 .wc .nw-t{font-size:14px;font-weight:600;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.wc .nw-m{font-size:12px;color:var(--muted)}
+.wc .nw-also>summary{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;margin:0 -8px;border-radius:8px;font-size:12px;color:var(--accent-text,var(--accent));cursor:pointer}.wc .nw-also>summary::before{content:'▸';margin-right:4px}.wc .nw-also[open]>summary::before{content:'▾'}.wc .nw-also>summary:hover{background:var(--soft)}.wc .nw-also>summary:focus-visible,.wc .nw-also a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wc .nw-also ul{list-style:none;margin:0 0 8px;padding:0 0 0 12px}.wc .nw-also a{display:flex;flex-direction:column;padding:4px 0;font-size:13px;line-height:1.45;color:var(--fg);text-decoration:none;overflow-wrap:anywhere}.wc .nw-also a:hover{text-decoration:underline}
 .wc .nw-skel{display:flex;flex-direction:column;gap:6px;padding:9px 0}.wc .nw-skel i:last-child{width:35%;height:12px}
 .wc .nw-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:12px}
 @container (max-width:560px){.wc .hmp-t{grid-template-columns:80px minmax(0,1fr) 40px}.wc .hmp-chart{gap:2px}.wc .hmp-m:nth-child(even){font-size:12px}}
@@ -3207,7 +3209,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc.dark .ev.tm-s{background:color-mix(in srgb,var(--md) 22%,transparent);color:var(--md)}
 .wc .cal .c .ev{white-space:normal;overflow-wrap:anywhere}
 .wc .dr-b.dr-otp{background:color-mix(in srgb,var(--md) 18%,transparent);box-shadow:inset 0 0 0 1.5px var(--md);color:var(--md);font-weight:700}
-.wc .dr2 .dr-b.dr-otp{background:color-mix(in srgb,var(--md) 18%,transparent);color:var(--md)}
+.wc .dr2 .dr-b.dr-otp{background:color-mix(in srgb,var(--md) 18%,transparent);color:color-mix(in srgb,var(--md) 50%,var(--fg))}
 .wc .dr-cap-otp{color:var(--md)}
 .wc .hm-tl-otp .hm-tl-t{color:var(--md)}
 .wc .dr2 .dr-lane-m .dr-track{min-height:38px}

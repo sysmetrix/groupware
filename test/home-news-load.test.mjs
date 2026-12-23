@@ -18,14 +18,14 @@ test('한 줄 주석 안에 코드 줄이 \\n 글자로 섞여 들어간 곳이 
 const loadCode = () => { const s = readFileSync(new URL('../src/live/wc/outlook/outlook.js', import.meta.url), 'utf8'); return s.slice(s.indexOf('  const OL_NEWS_SRC'), s.indexOf('  function outlookNewsHtml()')); };
 const NOW_RSS = () => { const d = new Date(Date.now() - 3600_000).toUTCString(); return '<?xml version="1.0"?><rss version="2.0"><channel><title>t</title><item><title>청소년 정책 발표 - 연합뉴스</title><link>https://n.example/1</link><pubDate>' + d + '</pubDate><source url="https://x">연합뉴스</source></item></channel></rss>'; };
 const JSON_FEED = () => ({status: 'ok', items: [{title: '청소년 정책 발표 - 연합뉴스', link: 'https://n.example/1', pubDate: new Date(Date.now() - 3600_000).toISOString().replace('T', ' ').slice(0, 19)}]});
-async function runNews({xml, json, scope = 'nation', hang = false, ext = null} = {}) {
+async function runNews({xml, json, scope = 'nation', hang = false, ext = null, query = () => '청소년'} = {}) {
   const vm = await import('node:vm'), model = await import('../src/live/outlook-model.mjs');
   const o = {news: {}, newsBusy: false, newsErr: '', scope}, calls = [], timers = [];
   // v1.150 확장 직접 받기: ext = null(확장 예전 판) | {ok, text|error}(확장 답)
   const handlers = [];
   const win = {addEventListener: (t, fn) => { if (t === 'message') handlers.push(fn); }, removeEventListener: (t, fn) => { const i = handlers.indexOf(fn); if (i >= 0) handlers.splice(i, 1); },
     postMessage: m => { if (m.bwyfgw !== 'news-read') return; calls.push('ext:' + m.query); setTimeout(() => handlers.slice().forEach(h => h({source: win, data: Object.assign({bwyfgw: 'news-reply', id: m.id, type: 'result'}, ext)})), 0); }};
-  const ctx = {R: model, S: {view: 'home'}, window: win, location: {origin: 'https://gw.bwyf.or.kr'}, document: {documentElement: {getAttribute: k => (k === 'data-bwyfgw-news' && ext ? '1' : null)}}, outlookState: () => o, newsQueryNow: () => ({query: '청소년', label: '청소년'}), olRepaint() {}, olSave() {}, logError() {}, olDemoNews: () => [], clearTimeout() {},
+  const ctx = {R: model, S: {view: 'home'}, window: win, location: {origin: 'https://gw.bwyf.or.kr'}, document: {documentElement: {getAttribute: k => (k === 'data-bwyfgw-news' && ext ? '1' : null)}}, outlookState: () => o, newsQueryNow: () => ({query: query(), label: '청소년'}), olRepaint() {}, olSave() {}, logError() {}, olDemoNews: () => [], clearTimeout() {},
     olGetText: async url => { calls.push('xml:' + url); if (hang) return new Promise(() => {}); return typeof xml === 'function' ? xml(calls) : (xml || {error: '연결하지 못했습니다.'}); },
     olGet: async url => { calls.push('json:' + url); return typeof json === 'function' ? json(calls) : (json || {error: '연결하지 못했습니다.'}); },
     setTimeout: (fn, ms) => { timers.push(ms); if (ms <= 3000) fn(); return timers.length; }, Date, Promise, Math};
@@ -33,6 +33,13 @@ async function runNews({xml, json, scope = 'nation', hang = false, ext = null} =
   await ctx.load(true);
   return {o, calls, timers};
 }
+
+test('v1.210.3: 받는 동안 범위를 바꾸면 끝난 뒤 새 범위도 받는다', async () => {
+  let q = '청소년';
+  const r = await runNews({xml: {text: NOW_RSS()}, json: () => { q = '부천 청소년'; return {body: JSON_FEED()}; }, query: () => q});
+  for (let i = 0; i < 20 && !r.o.news['부천 청소년']; i++) await new Promise(x => setTimeout(x, 5));
+  assert.deepEqual(Object.keys(r.o.news).sort(), ['부천 청소년', '청소년']); assert.equal(r.o.newsBusy, false);
+});
 
 test('뉴스 받기: 두 경로를 동시에 받는다(원문 XML과 JSON, 같은 Google 뉴스 검색)', async () => {
   const r = await runNews({xml: {text: NOW_RSS()}, json: {body: JSON_FEED()}});
