@@ -116,6 +116,10 @@
         "vResource",
         "resPreset",
         "resSetDate",
+        "resPresetCar",
+        "calSchedEnsure",
+        "calSchedData",
+        "calEventDays",
         "calendarSetDay"
       ]
     },

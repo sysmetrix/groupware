@@ -10,7 +10,7 @@
 | **home** | 40 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 46 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
 | **schedule** | 32 | 1 | 1 | · |  |  | 2 |  | 2 | 3 |  |  |  |
-| **attendance** | 37 | 4 |  | 5 | · |  | 4 | 4 |  | 2 |  |  |  |
+| **attendance** | 38 | 4 |  | 10 | · |  | 4 | 4 | 1 | 2 |  |  |  |
 | **budget** | 38 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
 | **work** | 57 | 2 | 9 | 4 | 1 |  | · | 6 | 1 | 1 | 1 |  |  |
 | **drafting** | 21 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |  |
@@ -24,7 +24,7 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 725: 다른 영역 367, 같은 영역 다른 파일 280, 같은 파일 47, 조각 밖 31.
+전체 727: 다른 영역 368, 같은 영역 다른 파일 281, 같은 파일 47, 조각 밖 31.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
@@ -32,7 +32,7 @@
 | home | 50 | 41 | 5 | 2 | 2 |
 | todo | 100 | 34 | 57 | 8 | 1 |
 | schedule | 9 | 8 | 1 | 0 | 0 |
-| attendance | 46 | 21 | 24 | 0 | 1 |
+| attendance | 48 | 22 | 25 | 0 | 1 |
 | budget | 60 | 35 | 17 | 8 | 0 |
 | work | 51 | 32 | 6 | 7 | 6 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
@@ -306,7 +306,7 @@
 
 ### schedule: 일정·예약: 달력, 직원 근태 레이어, 자원 예약, 구글 캘린더
 
-공개 이름 30개.
+공개 이름 34개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -316,7 +316,10 @@
 | `appsReload` | schedule/calendar.js | attendance |
 | `calendarResetOffset` | schedule/calendar.js | home |
 | `calendarSetDay` | schedule/calendar.js | home |
+| `calEventDays` | schedule/calendar-month.js | attendance |
 | `calNewEvent` | schedule/calendar-month.js | core |
+| `calSchedData` | schedule/calendar-month.js | attendance |
+| `calSchedEnsure` | schedule/calendar-month.js | attendance |
 | `effDept` | schedule/calendar.js | home |
 | `ensureTeam` | schedule/calendar.js | chat, home |
 | `gcalEmailChanged` | schedule/gcal.js | core |
@@ -326,13 +329,14 @@
 | `gsyncPick` | schedule/gsync.js | core |
 | `loadApps` | schedule/calendar.js | attendance, chat, core, work |
 | `myAppInfos` | schedule/calendar.js | attendance, chat, work |
-| `myDept` | schedule/calendar.js | budget, chat, work |
+| `myDept` | schedule/calendar.js | attendance, budget, chat, work |
 | `resEnsure` | schedule/resource.js | core |
 | `resForgetBookings` | schedule/resource.js | chat |
 | `resGo` | schedule/resource.js | core |
 | `resPaintStatus` | schedule/resource.js | core |
 | `resPChange` | schedule/resource.js | core |
 | `resPreset` | schedule/resource.js | chat, home |
+| `resPresetCar` | schedule/resource.js | attendance |
 | `resSetDate` | schedule/resource.js | home |
 | `resState` | schedule/resource.js | chat, core |
 | `resSyncForm` | schedule/resource.js | core |
@@ -475,7 +479,7 @@
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
-| `allowed` | safety/governance.js | chat, core, home, schedule, settings |
+| `allowed` | safety/governance.js | attendance, chat, core, home, schedule, settings |
 | `autoUpdate` | safety/governance.js | core |
 | `autoUpdateApply` | safety/governance.js | core |
 | `checkUpdate` | safety/governance.js | core |
@@ -624,7 +628,7 @@
 | `S.apTab` | work |  |  | 3 |
 | `S.apStatus` | work |  |  | 1 |
 | `S.apTabPinned` | work |  |  | 2 |
-| `S.appsC` | schedule |  |  | 3 |
+| `S.appsC` | schedule |  |  | 4 |
 | `S.att` | attendance |  |  | 2 |
 | `S.autoForm` | settings |  |  | 1 |
 | `S.autoManageOpen` | settings |  |  | 1 |

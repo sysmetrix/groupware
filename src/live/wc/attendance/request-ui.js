@@ -319,6 +319,43 @@
     assertLive();
   }
 
+  // 신청 창의 '그날 부서·일정' 한 줄: 고른 기간(최대 14일)에 자리를 비우는 부서 직원 수와 등록된 일정. 읽기만 하고 신청을 막지 않는다.
+  // 읽는 중·읽지 못함·없음을 구분한다. 자료가 늦게 오면 같은 창이 그대로일 때만 이 칸을 다시 채운다(되풀이가 끝나지 않는 일이 없게 여섯 번까지만).
+  function attCtxPaint(st) {
+    const box = $('#att_ctx'); if (!box) return;
+    const a = String(st.s || '').slice(0, 10), b0 = String(st.e || st.s || '').slice(0, 10), b = b0 > a ? b0 : a, days = [];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a)) { box.innerHTML = ''; return; }
+    for (let d = a; d <= b && days.length < 14; d = attShiftIso(d, 1)) days.push(d);
+    const d8 = days.map(d => d.replace(/-/g, '')), again = p => { box.ctxTries = (box.ctxTries || 0) + 1; if (box.ctxTries > 6) return; const f = () => { if ($('#att_ctx') === box) attCtxPaint(st); }; p.then(f, f); };
+    const few = (l, n) => l.slice(0, n).join(', ') + (l.length > n ? ` 외 ${l.length - n}` : '');
+    const rows = [];
+    if (typeof allowed === 'function' && typeof loadApps === 'function' && allowed('teamAttendance') && GW.teamPlanned) {
+      const p = loadApps(), dept = myDept();
+      let t = '확인하는 중…';
+      if (appsReady()) {
+        const w = R.deptAwayOn(S.appsC.data.idx, {days: d8, dept, me: S.appsC.data.me});
+        t = [['휴가·외출', w.leave], ['출장', w.trip]].filter(x => x[1].length).map(([n, l]) => `${n} ${l.length}명(${few(l, 3)})`).join(' · ') || '조회된 휴가·출장 신청 없음';
+      } else if (appsError()) t = '읽지 못했습니다';
+      else again(p);
+      rows.push([dept, t]);
+    }
+    if (typeof calSchedEnsure === 'function') {
+      const months = [...new Set(d8.map(d => d.slice(0, 6)))], slots = months.map(m => calSchedEnsure(m));
+      const wait1 = slots.find(s => !s.data && s.busy && s.p);
+      let t = '확인하는 중…';
+      if (wait1) again(wait1.p);
+      else if (slots.some(s => !s.data)) t = '읽지 못했습니다';
+      else {
+        const seen = new Set(), ev = [];
+        for (const m of months) for (const e of calSchedData(m).events) { const k = e.title + '|' + e.start; if (seen.has(k) || !calEventDays(e).some(d => days.includes(d))) continue; seen.add(k); ev.push(e); }
+        ev.sort((x, y) => String(x.start).localeCompare(String(y.start)));
+        t = ev.length ? `${ev.length}건(${few(ev.map(e => (days.length > 1 ? attShortDate(ymd8(e.start)) + ' ' : '') + (e.allDay ? '' : dtm12(e.start).slice(11) + ' ') + String(e.title || '제목 없음').slice(0, 24)), 2)})` : '등록된 그룹웨어 일정 없음';
+      }
+      rows.push(['일정', t]);
+    }
+    box.innerHTML = rows.map(([k, t]) => `<span><b>${esc(k)}</b> ${esc(t)}</span>`).join('');
+  }
+
   // 결재 팝업이 상신 완료 후 어색한 화면(권한 없음·완료 안내·빈 화면·이탈 주소)으로 바뀌었는지 판정한다.
   function attPopupPostState(pop, pd) {
     try {
