@@ -554,7 +554,7 @@
   click($('[data-act="recImportText"]'));
   check('가져온 작업의 단계를 보여 줌', await until(() => $$('.rec-edit .rec-steps li').length === 2, 3000), text($('.rec-import')));
   click($('.rec-edit [data-act="recPrep"]')); await wait(200);
-  check('같은 화면인지 알려 줌', /기록한 화면이 열려 있습니다/.test(text($('.rec-prep'))), text($('.rec-prep')));
+  check('같은 화면인지 알려 줌', /이름이 같은 화면이 열려 있습니다/.test(text($('.rec-prep'))), text($('.rec-prep')));
   click($('.rec-prep [data-mode="auto"]'));
   const lost = await until(() => /찾지 못했습니다/.test(text($('#recplay'))) && text($('#recplay')), 8000);
   check('못 찾으면 단추 이름으로 알리고 멈춤', lost && /‘없는 단추’/.test(lost) && !/[{}]/.test(lost), lost || text($('#recplay')));

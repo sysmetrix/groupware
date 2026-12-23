@@ -68,21 +68,37 @@ test('오류 문구는 코드가 아니라 칸 이름과 할 일을 말한다', 
   assert.ok(!/\{|by/.test(M.rcErrorText(raw, {type: 'click', selectors: [{by: 'css', value: 'div'}]})));
 });
 
-test('화면 비교: 주소가 같거나 이름이 같으면 같은 화면이다', () => {
+test('화면 비교: 주소가 같아야 같은 화면이다', () => {
   assert.equal(M.rcScreenState({title: 'a', url: 'u'}, null), 'none');
   assert.equal(M.rcScreenState(null, {title: 'a', url: 'u'}), 'unknown');
   assert.equal(M.rcScreenState({title: 'a', url: 'u'}, {title: 'b', url: 'u'}), 'same');
+  assert.equal(M.rcScreenState({title: 'a', url: 'u'}, {title: 'a', url: 'v'}), 'title', '이름만 같으면 같은 화면이라고 하지 않는다');
   assert.equal(M.rcScreenState({title: 'a', url: ''}, {title: 'b', url: 'u'}), 'other');
+});
+
+test('예전 기록·가져온 기록·실행할 때 넣은 값·내보내기에서도 민감한 값을 지운다', () => {
+  const rrn = '900101-1234567', old = {name: '옛 기록', vars: {비고: rrn}, steps: [field('비고', '{{비고}}'), field('메모', rrn), {...button(rrn), selectors: [{by: 'text', value: rrn, tag: 'td', nth: 0}, {by: 'css', value: 'tr > td', tag: 'td', nth: 0}]}]};
+  for (const text of [JSON.stringify(M.rcImport(JSON.stringify(old))), M.rcExport(old)]) assert.ok(!text.includes(rrn), text);
+  assert.deepEqual(M.rcScrub(old), ['주민등록번호']);
+  assert.ok(!JSON.stringify(old).includes(rrn));
+  assert.ok(M.rcVars(old.steps).every(v => v.secret));
+});
+
+test('앞뒤에 말이 붙은 위험 단추도 묻고, 평범한 단추는 묻지 않는다', () => {
+  const src = fs.readFileSync(new URL('../src/live/wc/safety/recorder.js', import.meta.url), 'utf8');
+  const risk = vm.runInNewContext(src.match(/const REC_DANGER = [^\n]+/)[0] + '\n' + src.match(/const REC_RISKY = [^\n]+/)[0] + '\n' + src.match(/const recRisk = [^\n]+/)[0] + '\nrecRisk');
+  for (const t of ['저장', '선택 삭제', '임시 저장', '저장 후 닫기', '일괄 승인', '결재상신', '메일 보내기', '삭제(3)']) assert.equal(risk(t), true, t);
+  for (const t of ['조회', '검색', '닫기', '출장신청서', '결재현황', '등록일', '저장소 안내', '']) assert.equal(risk(t), false, t);
 });
 
 // ---------- 실행 엔진 ----------
 const source = fs.readFileSync(new URL('../src/live/wc/safety/recorder.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const engine = source.slice(source.indexOf('  function createPlayer('), source.indexOf('  // ---------- 기록기 화면'));
 const view = fs.readFileSync(new URL('../src/live/wc/safety/recorder-view.js', import.meta.url), 'utf8');
-function setup({text = '저장', danger = '저장', by = 'text', found = () => true} = {}) {
-  const log = [], el = {isConnected: true, innerText: text, getAttribute: () => '', scrollIntoView() {}, getBoundingClientRect: () => ({left: 0, top: 0, width: 1, height: 1})};
+function setup({text = '저장', danger = '저장', found = () => true, set = () => {}} = {}) {
+  const log = [], el = {isConnected: true, innerText: text, row: '가 문서', closest: q => (/tr/.test(q) ? {innerText: el.row} : null), getAttribute: () => '', scrollIntoView() {}, getBoundingClientRect: () => ({left: 0, top: 0, width: 1, height: 1})};
   let clock = 0;
-  const ctx = vm.createContext({JSON, String, Error, Math, Date: {now: () => clock}, window: {confirm: () => { throw Error('브라우저 확인창을 쓰지 않는다'); }}, AUTO: {allow: false}, rNorm: s => s || '', recFrameDoc: () => ({}), recQuery: () => (found() ? el : null), rVisible: x => !!(x && x.isConnected), recDanger: x => (x.innerText === danger ? danger : ''), recMouse: () => log.push('누름'), wait: async ms => { clock += ms; }});
+  const ctx = vm.createContext({JSON, String, Error, Math, Date: {now: () => clock}, window: {confirm: () => { throw Error('브라우저 확인창을 쓰지 않는다'); }}, AUTO: {allow: false}, rNorm: s => s || '', recFrameDoc: () => ({}), recQuery: () => (found() ? el : null), rVisible: x => !!(x && x.isConnected), recDanger: x => (x.innerText === danger ? danger : ''), recMouse: () => log.push('누름'), recSetValue: set, wait: async ms => { clock += ms; }});
   const make = vm.runInContext(engine + ';createPlayer', ctx);
   return {el, log, make: o => make({getRootDocs: () => [{}], onProgress: () => {}, ...o})};
 }
@@ -96,7 +112,7 @@ test('되돌릴 수 없는 단추는 실제 이름으로 묻고, 거절하면 �
 });
 
 test('확인을 기다리는 사이 단추가 바뀌거나 사라지면 누르지 않는다', async () => {
-  for (const change of [el => { el.innerText = '삭제'; }, el => { el.isConnected = false; }]) {
+  for (const change of [el => { el.innerText = '삭제'; }, el => { el.isConnected = false; }, el => { el.row = '다른 문서'; }]) {
     const e = setup();
     const r = await e.make({ask: async () => { change(e.el); return true; }}).play({steps: [step]});
     assert.deepEqual([r.ok, e.log.length], [false, 0]);
@@ -114,6 +130,13 @@ test('실패하면 스스로 되풀이하지 않고 사람에게 묻는다: 다�
   assert.deepEqual([skip.ok, skip.skipped, skip.results[0].skipped, e.log.length], [true, 1, true, 1]);
   const stop = await e.make({onFail: async () => 'stop'}).play({steps: [s, s]});
   assert.deepEqual([stop.ok, stop.at, stop.results.length], [false, 0, 1]);
+});
+
+test('막 열린 양식이 값을 지우면 다시 넣고, 끝내 안 들어가면 알린다. 쉼표가 붙은 금액은 같은 값이다', async () => {
+  const run = async keep => { let n = 0; const e = setup({text: '', danger: '-', set: (el, v) => { n++; el.value = keep(n, v); }}); const r = await e.make({}).play({steps: [{...field('금액', '12000'), frame: []}]}); return [r.ok, n, r.results[0].detail]; };
+  assert.deepEqual((await run((n, v) => (n < 3 ? '' : v))).slice(0, 2), [true, 3]);
+  assert.deepEqual((await run(() => '12,000')).slice(0, 2), [true, 1]);
+  const lost = await run(() => ''); assert.equal(lost[0], false); assert.match(lost[2], /입력 확인 실패/);
 });
 
 test('위치로만 찾은 단추의 글자가 기록과 다르면 묻고, 거절하면 누르지 않는다', async () => {

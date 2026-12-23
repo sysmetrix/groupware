@@ -4,9 +4,11 @@
 
   const macroLoad = () => { const m = store.get('macros', []); return (Array.isArray(m) ? m : []).filter(x => x && Array.isArray(x.steps)).map((x, i) => (x.id ? x : {...x, id: 'old' + i})); };
   const macroSave = m => store.set('macros', m);
-  const macroFind = id => macroLoad().find(m => m.id === id) || null;
+  // 예전 판에서 저장한 기록에 민감한 값이 남아 있으면 읽을 때 지우고 다시 저장한다.
+  function macroFind(id) { const ms = macroLoad(), m = ms.find(x => x.id === id) || null; if (m && R.rcScrub(m).length) macroSave(ms); return m; }
   // 다시 읽어 같아야 저장된 것이다. 로그인 사용자를 모르면(default) store.set 이 저장을 막는다.
   function macroPut(m) {
+    R.rcScrub(m); // 민감한 값은 어떤 길로 와도 저장하지 않는다
     const ms = macroLoad(), i = ms.findIndex(x => x.id === m.id);
     if (i < 0) ms.unshift(m); else ms[i] = m;
     macroSave(ms);
@@ -40,9 +42,9 @@
   // ---------- 기록 ----------
   function updateRecBar() {
     if (!recorder) { const bar = root.querySelector('#recbar'); if (bar) bar.remove(); return; }
-    const bar = recDock('recbar', '작업 기록'), n = recorder.count(), last = recorder.last(), off = recorder.paused(), gone = !recFrameDocNow();
-    const msg = gone ? '처리 창이 닫혀 기록을 멈췄습니다' : off ? '일시정지: 지금 하는 동작은 기록하지 않습니다' : n ? '' : '평소처럼 작업하세요. 누르고 입력한 것이 차례로 기록됩니다';
-    htmlSet(bar, `<div class="rec-line"><b class="rec-live${off ? ' off' : ''}">${off ? '기록 멈춤' : '기록 중'}</b><span class="rec-now" role="status">${n ? `${n}단계 · ` : ''}${msg ? esc(msg) : recStepHtml(last)}</span><span class="rec-btns">${n ? '<button class="btn sm ghost" data-act="recDrop" title="기록에서만 뺍니다. 화면에 넣은 값은 그대로 있습니다">마지막 단계 빼기</button>' : ''}${gone ? '' : `<button class="btn sm" data-act="recPause">${off ? '이어서 기록' : '일시정지'}</button>`}<button class="btn sm primary" data-act="recStop">${n ? '마치기' : '그만두기'}</button></span></div>`);
+    const bar = recDock('recbar', '작업 기록'), n = recorder.count(), last = recorder.last(), off = recorder.paused(), gone = !recFrameDocNow(), moved = !gone && !!recScreen && S.pane.url !== recScreen.url;
+    const msg = gone ? '처리 창이 닫혀 기록을 멈췄습니다' : moved ? '다른 화면이 열려 기록을 멈췄습니다' : off ? '일시정지: 지금 하는 동작은 기록하지 않습니다' : n ? '' : '평소처럼 작업하세요. 누르고 입력한 것이 차례로 기록됩니다';
+    htmlSet(bar, `<div class="rec-line"><b class="rec-live${off ? ' off' : ''}">${off ? '기록 멈춤' : '기록 중'}</b><span class="rec-now" role="status">${n ? `${n}단계 · ` : ''}${msg ? esc(msg) : recStepHtml(last)}</span><span class="rec-btns">${n ? '<button class="btn sm ghost" data-act="recDrop" title="기록에서만 뺍니다. 화면에 넣은 값은 그대로 있습니다">마지막 단계 빼기</button>' : ''}${gone || moved ? '' : `<button class="btn sm" data-act="recPause">${off ? '이어서 기록' : '일시정지'}</button>`}<button class="btn sm primary" data-act="recStop">${n ? '마치기' : '그만두기'}</button></span></div>`);
   }
   function recStart() {
     if (gated('recorder') || recorder || player) return;
@@ -59,7 +61,7 @@
     recTimer = setInterval(() => {
       if (!recorder) { clearInterval(recTimer); return; }
       const d = recFrameDocNow();
-      if (!d && !recorder.paused()) recorder.pause();
+      if ((!d || (recScreen && S.pane.url !== recScreen.url)) && !recorder.paused()) recorder.pause();
       if (d && d !== seen) { seen = d; recorder.rescan(); }
       updateRecBar();
     }, 500);
@@ -69,8 +71,9 @@
     if (gated('recorder')) return;
     closeOverlay();
     if (!openUrl(url, {title})) return;
+    const mine = S.pane.url;
     if (!(await waitFor(recFrameReady, 20000, 200))) { toast('화면이 아직 열리지 않아 기록을 시작하지 못했습니다. 화면이 나오면 처리 창 위쪽의 [기록기]를 눌러 주세요.'); return; }
-    if (S.pane.url && !recorder) recStart();
+    if (S.pane.url === mine && !recorder) recStart();
   }
   function recPause() { if (!recorder) return; if (recorder.paused()) recorder.resume(); else recorder.pause(); updateRecBar(); }
   function recDrop() { if (recorder && recorder.drop()) updateRecBar(); }
@@ -101,9 +104,9 @@
     if (gated('recorder')) return;
     if (recorder) { toast('기록 중입니다. 먼저 [마치기]를 눌러 주세요.'); return; }
     if (player) { toast('실행 중입니다. 먼저 [중지]를 눌러 주세요.'); return; }
-    const now = recScreenNow(), same = m => now && R.rcScreenState(m.screen, now) === 'same';
+    const now = recScreenNow(), same = m => now && ['same', 'title'].includes(R.rcScreenState(m.screen, now));
     const ms = macroLoad().sort((a, b) => (same(b) ? 1 : 0) - (same(a) ? 1 : 0) || ((b.last && b.last.at) || b.createdAt || 0) - ((a.last && a.last.at) || a.createdAt || 0));
-    const row = m => { const v = R.rcVars(m.steps).length, l = m.last; return `<li><div class="rec-i"><b>${esc(m.name)}</b><span>${[m.screen && m.screen.title && m.screen.title !== m.name ? esc(m.screen.title) : '', `${m.steps.length}단계`, v ? `입력할 값 ${v}개` : '', l ? `${esc(recWhen(l.at))} ${l.ok ? '실행함' : `<em>${Number(l.step) || 1}단계에서 멈춤</em>`}` : '아직 실행 안 함'].filter(Boolean).join(' · ')}</span></div><button class="btn sm ghost" data-act="recEdit" data-id="${esc(m.id)}" aria-label="${esc(m.name)} 고치기">고치기</button><button class="btn sm" data-act="recPrep" data-id="${esc(m.id)}" aria-label="${esc(m.name)} 실행">${ic('play')}실행</button></li>`; };
+    const row = m => { const v = R.rcVars(m.steps).length, l = m.last; return `<li><div class="rec-i"><b>${esc(m.name)}</b><span>${[m.screen && m.screen.title && m.screen.title !== m.name ? esc(m.screen.title) : '', `${m.steps.length}단계`, v ? `입력할 값 ${v}개` : '', l ? `${esc(recWhen(l.at))} ${l.left ? `‘${esc(l.left)}’ 앞까지 실행함` : l.ok ? '실행함' : `<em>${Number(l.step) || 1}단계에서 멈춤</em>`}` : '아직 실행 안 함'].filter(Boolean).join(' · ')}</span></div><button class="btn sm ghost" data-act="recEdit" data-id="${esc(m.id)}" aria-label="${esc(m.name)} 고치기">고치기</button><button class="btn sm" data-act="recPrep" data-id="${esc(m.id)}" aria-label="${esc(m.name)} 실행">${ic('play')}실행</button></li>`; };
     const fresh = now
       ? `<p class="rec-p">지금 처리 창에 열린 화면은 <b>${esc(now.title)}</b>입니다.</p><button class="btn primary" data-act="recStart"${pendingRecording ? ' disabled' : ''}>이 화면에서 기록 시작</button>`
       : `<p class="rec-p">화면을 고르면 처리 창에 열고 바로 기록을 시작합니다.</p><div class="rec-screens">${recScreens().map(x => `<button class="btn" data-act="recOpenStart" data-url="${esc(x.url)}" data-title="${esc(x.title)}"${pendingRecording ? ' disabled' : ''}>${esc(x.title)}</button>`).join('')}</div><p class="rec-note">다른 화면은 먼저 연 다음, 처리 창 위쪽의 [기록기]를 누르세요.</p>`;
@@ -143,7 +146,7 @@
       : s.type === 'select' ? `<select class="inp" data-rec="value" aria-label="${k + 1}단계에서 고를 값">${s.options.map(o => `<option value="${esc(o[0])}"${o[0] === s.value ? ' selected' : ''}>${esc(o[1] || o[0])}</option>`).join('')}</select>`
       : /\n/.test(val) || val.length > 60 ? `<textarea class="inp" data-rec="value" rows="3" aria-label="${k + 1}단계에서 넣을 값">${esc(val)}</textarea>`
       : `<input class="inp" data-rec="value" value="${esc(val)}" aria-label="${k + 1}단계에서 넣을 값">`;
-    return `<div class="rec-f">${box}<label class="rec-tg"><input type="checkbox" data-rec="ask"${v ? ' checked' : ''}${s.secret ? ' disabled' : ''}>${s.secret ? '저장하지 않고 실행할 때 입력' : '실행할 때 입력'}</label></div>`;
+    return `<div class="rec-f"><span class="rec-k">${v ? '물어볼 이름' : '넣을 값'}</span>${box}<label class="rec-tg"><input type="checkbox" data-rec="ask"${v ? ' checked' : ''}${s.secret ? ' disabled' : ''}>${s.secret ? '저장하지 않고 실행할 때 입력' : '실행할 때 입력'}</label></div>`;
   }
   function recEditDraw(focus = '') {
     const {m, isNew, hidden, undo} = recDraft, at = $('#overlay .rec-edit'), top = at ? at.scrollTop : 0;
@@ -165,8 +168,11 @@
     const first = $('#overlay').firstElementChild; if (first) first.dataset.touched = '';
     if (recDraft.isNew) return true;
     const ok = macroPut(recDraft.m), el = $('#recSaved');
-    if (el) el.textContent = ok ? '저장했습니다' : '저장하지 못했습니다';
-    return ok;
+    if (ok) { if (el) el.textContent = '저장했습니다'; return true; }
+    // 저장이 막히면 고친 내용을 '저장하지 않은 기록'으로 들고 있는다. 예전 저장본이 실행되거나 고친 것이 사라지지 않게.
+    if (!pendingRecording) { pendingRecording = recDraft.m; recDraft.isNew = true; recEditDraw(); }
+    toast(recSaveFail());
+    return false;
   }
   function recEditChange(e) {
     const t = e.target, m = recDraft && recDraft.m;
@@ -247,11 +253,12 @@
     if (!m) { toast('작업을 찾지 못했습니다.'); openRecorder(); return; }
     const now = recScreenNow(), st = R.rcScreenState(m.screen, now), was = m.screen && m.screen.title ? m.screen.title : '', can = !!(m.screen && m.screen.url), vars = R.rcVars(m.steps), stop = recNames(m);
     const line = {same: `<div class="rec-msg ok"><span>기록한 화면이 열려 있습니다: ${esc(was)}</span></div>`,
+      title: `<div class="rec-msg"><span>이름이 같은 화면이 열려 있습니다: ${esc(was)}. 기록할 때와 같은 양식인지 확인하세요.</span></div>`,
       unknown: now ? `<div class="rec-msg"><span>지금 열린 화면: ${esc(now.title)}. 기록할 때와 같은 화면인지 확인하세요.</span></div>` : '',
       other: now ? `<div class="rec-msg warn"><span>기록한 화면은 ‘${esc(was)}’, 지금 열린 화면은 ‘${esc(now.title)}’입니다. 화면이 다르면 중간에 멈추거나 다른 자리가 눌릴 수 있습니다.</span>${can ? `<button class="btn sm" data-act="recOpenHere" data-id="${esc(id)}">기록한 화면 열기</button>` : ''}</div>` : '',
       none: can ? `<div class="rec-msg"><span>‘${esc(was)}’ 화면을 처리 창에 열고 시작합니다.</span></div>` : `<div class="rec-msg warn"><span>${was ? `처리 창에 ‘${esc(was)}’ 화면을 먼저 열어 주세요.` : '기록할 때 쓴 화면을 처리 창에 먼저 열어 주세요.'} 연 다음 처리 창 위쪽의 [기록기]를 누르면 실행할 수 있습니다.</span></div>`}[st];
-    const go = st !== 'none' || can, tried = !!(m.last && m.last.ok);
-    const field = (v, i) => { const val = v.secret ? '' : String((m.vars || {})[v.name] ?? ''); return `<label class="rec-name">${esc(v.name)}${v.options ? `<select class="inp" data-var="${i}">${v.options.map(o => `<option value="${esc(o[0])}"${o[0] === val ? ' selected' : ''}>${esc(o[1] || o[0])}</option>`).join('')}</select>` : /\n/.test(val) || val.length > 60 ? `<textarea class="inp" rows="3" data-var="${i}">${esc(val)}</textarea>` : `<input class="inp" data-var="${i}" value="${esc(val)}" autocomplete="off">`}</label>`; };
+    const go = st !== 'none' || can, tried = !!(m.last && (m.last.ok || (m.last.left && m.last.step === m.steps.length)));
+    const field = (v, i) => { const val = v.secret ? '' : String((m.vars || {})[v.name] ?? ''); return `<label class="rec-name">${esc(v.name)}${v.options ? `<select class="inp" data-var="${i}">${v.options.map(o => `<option value="${esc(o[0])}"${o[0] === val ? ' selected' : ''}>${esc(o[1] || o[0])}</option>`).join('')}</select>` : /\n/.test(val) || val.length > 60 ? `<textarea class="inp" rows="3" data-var="${i}">${esc(val)}</textarea>` : `<input class="inp${v.secret ? ' rec-hide' : ''}" data-var="${i}" value="${esc(val)}" autocomplete="off">`}</label>`; };
     recShow('작업 실행 준비', 'rec-prep', `<h2>${esc(m.name)}</h2>${line}
       ${now && S.pane.dirty ? '<div class="rec-msg warn"><span>처리 창에 입력 중인 내용이 있습니다. 같은 칸은 새 값으로 바뀝니다.</span></div>' : ''}
       ${vars.length ? `<div class="rec-vars">${vars.map(field).join('')}</div>` : ''}
@@ -260,6 +267,7 @@
       <p class="rec-err" id="recErr" role="alert"></p>
       <div class="rec-acts"><button class="btn ghost" data-act="openRec">목록으로</button><button class="btn ghost" data-act="recEdit" data-id="${esc(id)}">고치기</button><span></span><button class="btn${tried ? '' : ' primary'}" data-act="recPlay" data-id="${esc(id)}" data-mode="step"${go ? '' : ' disabled'}>한 단계씩 실행</button><button class="btn${tried ? ' primary' : ''}" data-act="recPlay" data-id="${esc(id)}" data-mode="auto"${go ? '' : ' disabled'}>끝까지 실행</button></div>
       ${tried || !go ? '' : '<p class="rec-note rec-right">처음 실행할 때는 한 단계씩 확인하는 쪽이 안전합니다.</p>'}`);
+    $('#overlay .rec-prep').dataset.url = now ? now.url : '';
     setTimeout(() => { const i = $('#overlay .rec-prep [data-var]'); if (i) { i.focus(); if (i.select) i.select(); } }, 80);
   }
   async function recOpenHere(id) {
@@ -275,17 +283,18 @@
   // 다음에 누를 자리를 그룹웨어 화면 위에 테두리로 보여 준다. 화면의 요소는 바꾸지 않는다.
   let recSpotEl = null;
   function recSpotOff() { if (recSpotEl) { try { recSpotEl.remove(); } catch {} recSpotEl = null; } }
-  function recSpot(step, scroll) {
+  function recSpot(step, scroll, target) {
     recSpotOff();
     try {
       const s = step && step.type === 'confirm' ? step.nextAction : step, top = recFrameDocNow(), doc = s && top && recFrameDoc(top, s.frame);
-      const el = doc && (s.selectors || []).map(c => recQuery(doc, c)).find(rVisible);
+      const el = target || (doc && (s.selectors || []).map(c => recQuery(doc, c)).find(rVisible));
+      if (recRun) recRun.seen = el || null;
       if (!el) return false;
       if (scroll) el.scrollIntoView({block: 'center', inline: 'nearest'});
       const r = el.getBoundingClientRect(), dot = s.type === 'canvasClick', x = dot ? r.left + r.width * s.rx - 14 : r.left - 4, y = dot ? r.top + r.height * s.ry - 14 : r.top - 4;
-      const b = doc.createElement('div'); b.setAttribute('aria-hidden', 'true');
+      const at = el.ownerDocument, b = at.createElement('div'); b.setAttribute('aria-hidden', 'true');
       Object.assign(b.style, {position: 'fixed', left: `${x}px`, top: `${y}px`, width: `${dot ? 28 : r.width + 8}px`, height: `${dot ? 28 : r.height + 8}px`, border: `3px solid ${getComputedStyle(wcEl).getPropertyValue('--accent').trim() || 'teal'}`, borderRadius: dot ? '50%' : '8px', boxSizing: 'border-box', pointerEvents: 'none', zIndex: '2147483646'});
-      doc.body.append(b); recSpotEl = b;
+      at.body.append(b); recSpotEl = b;
       return true;
     } catch { return false; }
   }
@@ -305,17 +314,19 @@
     el.className = 'rec-dock' + (el.classList.contains('float') ? ' float' : '') + tone;
     $('#pane').classList.toggle('rec-lock', r.state === 'run' || r.state === 'open');
     el.innerHTML = `<div class="rec-line"><b class="rec-title">${esc(r.m.name)}</b><span class="rec-now" role="${tone === ' bad' || tone === ' ask' ? 'alert' : 'status'}">${view[0]}</span><span class="rec-btns">${view[1]}</span></div>
-      <div class="rec-bar" role="progressbar" aria-label="진행" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${r.log.filter(Boolean).length}"><i style="width:${Math.round(r.log.filter(Boolean).length / n * 100)}%"></i></div>
+      <div class="rec-bar" role="progressbar" aria-label="진행" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${r.log.filter(x => x && x.ok).length}"><i style="width:${Math.round(r.log.filter(x => x && x.ok).length / n * 100)}%"></i></div>
       <details${open ? ' open' : ''}><summary>단계별 결과</summary><ol class="rec-steps">${r.m.steps.map((x, i) => { const l = r.log[i]; return `<li><span class="rec-n">${i + 1}</span><div class="rec-w">${recStepHtml(x, r.vars)}${l && !l.ok && !l.stopped ? `<div class="rec-err">${esc(R.rcErrorText(l.detail, x))}</div>` : ''}</div><span class="rec-r${l && !l.ok && !l.stopped ? ' bad' : l && l.ok && !l.skipped ? '' : ' off'}">${l ? (l.skipped ? '건너뜀' : l.ok ? '마침' : '멈춤') : ''}</span></li>`; }).join('')}</ol></details>`;
     const f = {gate: 'next', ask: 'no', fail: 'retry', done: 'close'}[r.state];
     if (f) el.querySelector(`[data-v="${f}"]`)?.focus({preventScroll: true});
   }
+  // 실행은 시작한 화면에만 묶인다. 그 화면이 닫히거나 바뀌면 이어 가지 않는다.
+  const recRunMoved = () => !!(recRun && recRun.frame && $('#frame iframe') !== recRun.frame);
   // 사람의 답을 기다린다. 실행 막대가 사라지면(처리 창이 닫힘) 중단으로 본다.
   function recWait(state, extra = {}) {
     Object.assign(recRun, extra, {state});
     recRunDraw();
     return new Promise(res => {
-      const t = setInterval(() => { if (!$('#recplay')) recRun.gate('stop'); }, 300);
+      const t = setInterval(() => { if (!$('#recplay') || recRunMoved()) recAbort(); }, 300);
       recRun.gate = v => { clearInterval(t); if (recRun) recRun.gate = null; res(v); };
     });
   }
@@ -337,6 +348,7 @@
     const m = macroFind(id), dlg = $('#overlay .rec-prep');
     if (!m || !m.steps.length) return;
     if (!dlg) { recPrep(id); return; } // 무엇을 실행하는지 본 뒤에만 실행한다
+    if ((dlg.dataset.url || '') !== ((recScreenNow() || {}).url || '')) { recPrep(id); toast('처리 창의 화면이 바뀌었습니다. 다시 확인해 주세요.'); return; }
     const vars = {}, list = R.rcVars(m.steps), boxes = [...dlg.querySelectorAll('[data-var]')];
     boxes.forEach(b => { vars[list[+b.dataset.var].name] = b.value; });
     const empty = boxes.find(b => !b.value.trim());
@@ -344,7 +356,7 @@
     closeOverlay();
     const run = recRun = {m, mode, vars, log: [], at: 0, state: 'open', gate: null, stop: false};
     let first = false;
-    const escs = [], onEsc = e => { if (e.isTrusted && e.key === 'Escape' && AUTO.running) { e.preventDefault(); recAbort(); } };
+    let escT = null; const escs = [], onEsc = e => { if (e.isTrusted && e.key === 'Escape' && AUTO.running) { e.preventDefault(); recAbort(); } };
     let r;
     AUTO.running = true; AUTO.allow = false;
     try {
@@ -354,11 +366,15 @@
       }
       recRunDraw();
       if (!(await waitFor(() => run.stop || recFrameReady(), 20000, 200))) throw new Error('화면이 20초 안에 열리지 않았습니다');
-      installGuard($('#frame iframe').contentWindow);
-      for (const f of recFrames(recFrameDocNow())) { f.doc.addEventListener('keydown', onEsc, true); escs.push(f.doc); }
+      if (run.stop) throw new Error('사용자가 중단');
+      run.frame = $('#frame iframe');
+      installGuard(run.frame.contentWindow);
+      // 화면 안에서도 Esc 로 멈춘다. 실행 중에 새로 뜬 틀에도 붙인다.
+      const bind = () => { const d = !recRunMoved() && recFrameDocNow(); if (d) for (const f of recFrames(d)) if (!escs.includes(f.doc)) { f.doc.addEventListener('keydown', onEsc, true); escs.push(f.doc); } };
+      bind(); escT = setInterval(bind, 500);
       if (first && m.steps[0].type !== 'confirm') m.steps[0] = {...m.steps[0], timeoutMs: Math.max(20000, m.steps[0].timeoutMs || 0)}; // 막 연 화면은 첫 칸이 늦게 나온다
       player = createPlayer({
-        getRootDocs: () => { const x = recFrameDocNow(); return x ? [x] : []; },
+        getRootDocs: () => { const x = !recRunMoved() && recFrameDocNow(); return x ? [x] : []; },
         onProgress: (k, res) => { run.log[k] = res; },
         beforeStep: async (s, k) => {
           run.at = k; recSpotOff();
@@ -376,26 +392,26 @@
           run.state = 'run'; recRunDraw();
           return true;
         },
-        ask: async (kind, info, s) => {
-          if (run.approved && kind !== 'danger' && kind !== 'other') return true; // 한 단계씩: 방금 이 단계를 보고 눌렀다
-          recSpot(s, true);
-          const q = {danger: `‘${info.name}’을(를) 누를까요? 그룹웨어에 실제로 처리됩니다.`, key: 'Enter 키를 누를까요? 입력이 확정되거나 저장될 수 있습니다.', canvas: '표에서 표시된 자리를 누를까요? 목록 순서가 바뀌었으면 다른 줄일 수 있습니다.', other: `기록할 때는 ‘${info.was}’였는데 지금은 ‘${rNorm(info.name).slice(0, 40)}’입니다. 표시된 자리를 누를까요?`}[kind];
-          const v = await recWait('ask', {q: kind === 'danger' && typeof R.cuJosa === 'function' ? q.replace(`‘${info.name}’을(를)`, `‘${info.name}’${R.cuJosa(String(info.name), '을를').slice(-1)}`) : q, kind, yes: kind === 'danger' ? `‘${rNorm(info.name).slice(0, 20)}’ 누르기` : '누르기'});
+        ask: async (kind, info, s, el) => {
+          if (run.approved && ['key', 'canvas', 'blank'].includes(kind) && el === run.seen) return true; // 한 단계씩: 방금 테두리로 보여 준 바로 그 자리를 보고 눌렀다
+          recSpot(s, true, el);
+          const q = {danger: `그룹웨어의 ‘${info.name}’ 단추를 누를까요?`, blank: '이름을 알 수 없는 단추입니다. 표시된 자리를 누를까요?', key: 'Enter 키를 누를까요? 입력이 확정되거나 저장될 수 있습니다.', canvas: '표에서 표시된 자리를 누를까요? 목록 순서가 바뀌었으면 다른 줄일 수 있습니다.', other: `기록할 때는 ‘${info.was}’였는데 지금은 ‘${rNorm(info.name).slice(0, 40)}’입니다. 표시된 자리를 누를까요?`}[kind];
+          const v = await recWait('ask', {q, kind, yes: kind === 'danger' ? `‘${rNorm(info.name).slice(0, 20)}’ 누르기` : '누르기'});
           recSpotOff();
-          if (v === 'no') run.left = rNorm(info.name).slice(0, 40);
+          if (v === 'no' && kind === 'danger') run.left = rNorm(info.name).slice(0, 40);
           run.state = 'run'; recRunDraw();
           return v === 'yes';
         },
         onFail: async (s, k, res) => { recSpot(s, true); const v = await recWait('fail', {err: R.rcErrorText(res.detail, s)}); recSpotOff(); run.state = 'run'; recRunDraw(); return v; },
       });
       r = run.stop ? {ok: false, at: 0, results: [{ok: false, stopped: true, detail: '사용자가 중단'}]} : await player.play(m, {vars});
-    } catch (e) { r = {ok: false, at: 0, results: [{ok: false, detail: `${e && e.message ? e.message : e}`}]}; run.log[0] = r.results[0]; }
-    finally { AUTO.running = false; AUTO.allow = false; player = null; escs.forEach(d => { try { d.removeEventListener('keydown', onEsc, true); } catch {} }); }
-    const n = m.steps.length, skipped = r.skipped || 0, verified = !!(r.ok && !skipped && m.steps.some(s => s.type === 'assert')), bad = r.ok ? null : r.results[r.at] || {}, why = bad && !bad.stopped ? ' ' + R.rcErrorText(bad.detail, m.steps[r.at]) : bad && /화면이 바뀌어/.test(bad.detail) ? ' ' + R.rcErrorText(bad.detail) : '';
+    } catch (e) { r = {ok: false, at: 0, results: [{ok: false, stopped: run.stop, detail: `${e && e.message ? e.message : e}`}]}; run.log[0] = r.results[0]; }
+    finally { clearInterval(escT); AUTO.running = false; AUTO.allow = false; player = null; escs.forEach(d => { try { d.removeEventListener('keydown', onEsc, true); } catch {} }); }
+    const n = m.steps.length, skipped = r.skipped || 0, verified = !!(r.ok && !skipped && m.steps.some(s => s.type === 'assert')), bad = r.ok ? null : r.results[r.at] || {}, why = bad && !bad.stopped ? ' ' + R.rcErrorText(bad.detail, m.steps[r.at]) : bad && recRunMoved() ? ' 처리 창의 화면이 닫히거나 바뀌었습니다.' : '';
     const summary = r.ok ? `${n}단계를 마쳤습니다${skipped ? `(${skipped}단계 건너뜀)` : ''}. ${verified ? '확인 단계도 통과했습니다.' : '화면에서 결과를 확인하세요.'}` : `${run.left ? `‘${run.left}’ 누르기 전에 끝냈습니다.` : `${r.at + 1}단계에서 멈췄습니다.${why}`}${r.at ? ' 앞에서 넣은 값은 화면에 남아 있습니다.' : ''}`;
     const cur = macroFind(id);
     if (cur) {
-      cur.last = {at: Date.now(), ok: r.ok || !!run.left, step: r.at + 1};
+      cur.last = {at: Date.now(), ok: r.ok, step: r.at + 1, ...(run.left ? {left: run.left} : {})};
       for (const v of list) if (!v.secret) { cur.vars = cur.vars || {}; cur.vars[v.name] = vars[v.name]; }
       const now = recScreenNow(); if (r.ok && !skipped && now && now.again && !(cur.screen && cur.screen.url)) cur.screen = {title: now.title, url: now.url}; // 가져온 작업은 처음 성공한 화면을 기억한다
       macroPut(cur);

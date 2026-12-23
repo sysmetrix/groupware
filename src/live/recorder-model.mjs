@@ -96,16 +96,23 @@ export function rcVarName(steps, step, base = '') {
   for (let i = 2; ; i++) if (!used.has(`${b} ${i}`)) return `${b} ${i}`;
 }
 
-/** 기록을 마칠 때: 정리하고, 민감한 값은 지운 뒤 실행할 때 입력받게 바꾼다. {steps, hidden: [종류]} */
-export function rcFinish(raw) {
-  const steps = rcTidy(raw), hidden = [];
-  for (const s of steps) {
-    const kind = rcSecretKind(s);
-    if (!kind) continue;
-    s.value = ''; s.value = `{{${rcVarName(steps, s, kind)}}}`; s.secret = true; hidden.push(kind);
-  }
-  return {steps, hidden: [...new Set(hidden)]};
+const RC_RRN = /\d{6}\s?-\s?[1-8]\d{6}/;
+/** 저장·내보내기 전에 늘 거친다(m 을 고친다): 고정값과 최근에 넣은 값에서 민감한 것을 지우고, 실행할 때 입력받게 바꾼다. 지운 종류를 돌려준다. */
+export function rcScrub(m) {
+  const hidden = [], vars = m.vars || (m.vars = {});
+  rcEach(m.steps, s => {
+    if (!s) return;
+    const v = rcVarOf(s.value), kind = rcSecretKind(v ? {...s, value: vars[v]} : s);
+    if (kind && v) { s.secret = true; hidden.push(kind); }
+    else if (kind) { s.value = ''; s.value = `{{${rcVarName(m.steps, s, kind)}}}`; s.secret = true; hidden.push(kind); }
+    if (RC_RRN.test(String(s.label || ''))) s.label = '';
+    if (Array.isArray(s.selectors) && s.selectors.some(c => c && RC_RRN.test(c.value))) { const keep = s.selectors.filter(c => c && !RC_RRN.test(c.value)); if (keep.length) s.selectors = keep; }
+  });
+  for (const v of rcVars(m.steps)) if (v.secret) delete vars[v.name];
+  return [...new Set(hidden)];
 }
+/** 기록을 마칠 때: 정리하고 민감한 값을 지운다. {steps, hidden: [종류]} */
+export function rcFinish(raw) { const m = {steps: rcTidy(raw), vars: {}}, hidden = rcScrub(m); return {steps: m.steps, hidden}; }
 
 /** 실행 중 오류를 사람이 읽는 말로. 다음에 할 일을 함께 적는다. */
 export function rcErrorText(raw, step) {
@@ -159,17 +166,20 @@ export function rcImport(text) {
   const steps = m.steps.map((s, i) => ({...rcStepIn(s, false), id: `s${i + 1}`}));
   const vars = {};
   for (const v of rcVars(steps)) if (!v.secret && m.vars && typeof m.vars === 'object' && Object.hasOwn(m.vars, v.name)) vars[v.name] = rcStr(m.vars[v.name], 20000);
-  return {version: '1.1', name: rcCut(m.name, 60) || '가져온 기록', screen: m.screen && typeof m.screen === 'object' && rcTrim(m.screen.title) ? {title: rcCut(m.screen.title, 80)} : null, vars, steps, imported: true};
+  const out = {version: '1.1', name: rcCut(m.name, 60) || '가져온 기록', screen: m.screen && typeof m.screen === 'object' && rcTrim(m.screen.title) ? {title: rcCut(m.screen.title, 80)} : null, vars, steps, imported: true};
+  rcScrub(out);
+  return out;
 }
 /** 내보낼 글자. 화면 주소, 최근에 넣은 값, 실행 기록은 뺀다. */
-export function rcExport(m) {
+export function rcExport(src) {
+  const m = JSON.parse(JSON.stringify(src)); rcScrub(m);
   return JSON.stringify({version: '1.1', name: m.name, screen: m.screen && m.screen.title ? {title: m.screen.title} : undefined, steps: m.steps}, null, 2);
 }
 
-/** 지금 화면이 기록한 화면과 같은가: 'none'(열린 화면 없음) · 'same' · 'other' · 'unknown'(기록에 화면 정보가 없음). */
+/** 지금 화면이 기록한 화면과 같은가: 'none'(열린 화면 없음) · 'same'(주소가 같음) · 'title'(이름만 같음) · 'other' · 'unknown'(기록에 화면 정보가 없음). */
 export function rcScreenState(saved, now) {
   if (!now) return 'none';
   if (!saved || !(saved.url || saved.title)) return 'unknown';
   if (saved.url && saved.url === now.url) return 'same';
-  return rcTrim(saved.title) && rcTrim(saved.title) === rcTrim(now.title) ? 'same' : 'other';
+  return rcTrim(saved.title) && rcTrim(saved.title) === rcTrim(now.title) ? 'title' : 'other';
 }
