@@ -28,7 +28,7 @@
   // 홈·브리핑용 마지막 점검 건수(없으면 null)
   // 홈 화면이 이 조각보다 먼저 그려질 수 있어(함수는 끌어올려지지만 const 는 아직 없음) 저장 키를 글자로 쓴다.
   function exaHomeCount() { const l = store.get('expAuditLast', null); return l && Date.now() - l.at < 86400000 ? l : null; }
-  setInterval(() => { const l = store.get(EXA_LAST, null); if (document.visibilityState === 'visible' && typeof currentKey !== 'undefined' && currentKey && (!l || Date.now() - l.at > 3 * 3600000)) exaLoad().then(() => { if (typeof homePartialRefresh === 'function') homePartialRefresh(); }).catch(() => {}); }, 1800000);
+  const exaTimer = setInterval(() => { const l = store.get(EXA_LAST, null); if (document.visibilityState === 'visible' && typeof currentKey !== 'undefined' && currentKey && (!l || Date.now() - l.at > 3 * 3600000)) exaLoad().then(() => { if (typeof homePartialRefresh === 'function') homePartialRefresh(); }).catch(() => {}); }, 1800000);
   const exaShell = b => `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(760px,96vw);padding:22px 24px;max-height:90vh;overflow:auto" role="dialog" aria-label="지출 점검"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 class="u-m-0-0-4px u-fs-18px">지출 점검</h2>${b}</div></div>`;
   async function expAuditOpen() {
     if (gated('draftPay')) return;

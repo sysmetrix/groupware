@@ -8,7 +8,7 @@
 flowchart LR
   mcore_storage_js["core/storage<br/>391줄"]
   mcore_gw_dom_js["core/gw-dom<br/>14줄"]
-  mcore_shell_js["core/shell<br/>337줄"]
+  mcore_shell_js["core/shell<br/>350줄"]
   mcore_data_js["core/data<br/>213줄"]
   mcore_timers_keys_js["core/timers-keys<br/>185줄"]
   mcore_views_js["core/views<br/>477줄"]
@@ -79,7 +79,7 @@ flowchart LR
   mchat_open_js["chat/open<br/>53줄"]
   mtodo_todo_js["todo/todo<br/>411줄"]
   mtodo_editor_js["todo/editor<br/>476줄"]
-  mtodo_todo_handlers_js["todo/todo-handlers<br/>226줄"]
+  mtodo_todo_handlers_js["todo/todo-handlers<br/>230줄"]
   mbudget_plan_js["budget/plan<br/>261줄"]
   mchat_tools_todo_js["chat/tools-todo<br/>32줄"]
   mbudget_budget_home_js["budget/budget-home<br/>237줄"]
@@ -290,6 +290,7 @@ flowchart LR
   mcore_lifecycle_js -->|3| mtodo_editor_js
   mcore_lifecycle_js -->|3| mtodo_todo_js
   mcore_lifecycle_js -->|4| mcore_timers_keys_js
+  mcore_lifecycle_js -->|2| mtodo_todo_handlers_js
   mcore_lifecycle_js -->|2| msettings_automation_js
   mchat_command_console_js -->|2| mcore_shell_js
   mchat_command_console_js -->|5| mcore_storage_js
@@ -883,7 +884,7 @@ flowchart LR
 |---|---|---|
 | core/storage.js | 391 | 59 |
 | core/gw-dom.js | 14 | 1 |
-| core/shell.js | 337 | 42 |
+| core/shell.js | 350 | 44 |
 | core/data.js | 213 | 29 |
 | core/timers-keys.js | 185 | 11 |
 | core/views.js | 477 | 51 |
@@ -941,7 +942,7 @@ flowchart LR
 | work/notifications-people.js | 273 | 43 |
 | core/motion.js | 103 | 17 |
 | drafting/result-evidence.js | 188 | 4 |
-| core/usage.js | 59 | 7 |
+| core/usage.js | 59 | 8 |
 | drafting/result-body.js | 76 | 1 |
 | drafting/result-review.js | 107 | 1 |
 | chat/understand.js | 246 | 20 |
@@ -954,7 +955,7 @@ flowchart LR
 | chat/open.js | 53 | 0 |
 | todo/todo.js | 411 | 50 |
 | todo/editor.js | 476 | 53 |
-| todo/todo-handlers.js | 226 | 12 |
+| todo/todo-handlers.js | 230 | 14 |
 | budget/plan.js | 261 | 27 |
 | chat/tools-todo.js | 32 | 0 |
 | budget/budget-home.js | 237 | 18 |
@@ -967,7 +968,7 @@ flowchart LR
 | budget/card.js | 240 | 20 |
 | core/date-picker.js | 135 | 13 |
 | budget/etax.js | 141 | 8 |
-| budget/expense-audit.js | 71 | 14 |
+| budget/expense-audit.js | 71 | 15 |
 | home/home-cards.js | 55 | 4 |
 | home/home-rail.js | 49 | 2 |
 | attendance/work-hours.js | 170 | 21 |

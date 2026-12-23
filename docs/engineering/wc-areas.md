@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 37 | 18 | 3 | 8 | 43 | 6 | 12 | 13 | 19 | 8 |  |
+| **core** | · | 9 | 39 | 18 | 3 | 9 | 43 | 6 | 12 | 13 | 19 | 8 |  |
 | **home** | 40 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 46 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
 | **schedule** | 32 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
@@ -42,7 +42,7 @@
 | policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (176)
+## 뼈대(core)가 기능 영역을 부르는 곳 (179)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -57,6 +57,7 @@
 | `budgetQuery` | budget/budget.js | core/events.js, core/timers-keys.js |
 | `cduInput` | budget/card.js | core/events.js |
 | `etxInput` | budget/etax.js | core/events.js |
+| `exaTimer` | budget/expense-audit.js | core/lifecycle.js |
 | `loadBudget` | budget/budget.js | core/events.js, core/timers-keys.js, core/views.js |
 | `vBudget` | budget/budget.js | core/views.js |
 | `aiAsk` | chat/ai.js | core/timers-keys.js |
@@ -155,6 +156,7 @@
 | `focusPrev` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `hide` | todo/hide-snooze-undo.js | core/lifecycle.js, core/timers-keys.js |
 | `markDoneKeys` | todo/hide-snooze-undo.js | core/timers-keys.js |
+| `onTodoVisible` | todo/todo-handlers.js | core/lifecycle.js |
 | `personalHomeDue` | todo/todo-views.js | core/views.js |
 | `pushUndo` | todo/hide-snooze-undo.js | core/data.js, core/events.js |
 | `snooze` | todo/hide-snooze-undo.js | core/timers-keys.js |
@@ -177,6 +179,7 @@
 | `todoNavDue` | todo/editor.js | core/views.js |
 | `todoOpen` | todo/editor.js | core/lifecycle.js, core/overlays.js, core/views.js |
 | `todoSave` | todo/todo.js | core/events.js |
+| `todoSyncTimer` | todo/todo-handlers.js | core/lifecycle.js |
 | `todoWeeklyFor` | todo/editor.js | core/overlays.js |
 | `undo` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
 | `vBoard` | todo/board.js | core/views.js |
@@ -255,7 +258,7 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 52개.
+공개 이름 54개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -274,6 +277,7 @@
 | `focusPrev` | todo/hide-snooze-undo.js | core |
 | `hide` | todo/hide-snooze-undo.js | core |
 | `markDoneKeys` | todo/hide-snooze-undo.js | chat, core |
+| `onTodoVisible` | todo/todo-handlers.js | core |
 | `personalHomeDue` | todo/todo-views.js | chat, core, home |
 | `personalTodoIncomplete` | todo/todo-views.js | home |
 | `pushUndo` | todo/hide-snooze-undo.js | core, settings |
@@ -304,6 +308,7 @@
 | `todoRow` | todo/todo.js | home |
 | `todoSave` | todo/todo.js | budget, core |
 | `todoSrcRemember` | todo/todo.js | home |
+| `todoSyncTimer` | todo/todo-handlers.js | core |
 | `todoTitleHtml` | todo/kinds.js | home |
 | `todoToggle` | todo/todo.js | budget |
 | `todoWeeklyFor` | todo/editor.js | chat, core |
@@ -372,7 +377,7 @@
 
 ### budget: 예산 집행: 사업·과목 조회, 결의 내역, 집행 계획, 카드·세금계산서, 지출 확인
 
-공개 이름 18개.
+공개 이름 19개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -390,6 +395,7 @@
 | `cduInput` | budget/card.js | core |
 | `etxInput` | budget/etax.js | core |
 | `exaHomeCount` | budget/expense-audit.js | chat, home |
+| `exaTimer` | budget/expense-audit.js | core |
 | `expAuditOpen` | budget/expense-audit.js | chat |
 | `loadBudget` | budget/budget.js | core |
 | `vBudget` | budget/budget.js | core |

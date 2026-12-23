@@ -45,9 +45,7 @@
   // 런처는 그룹웨어 문서에 있으므로 비서의 Shadow DOM과 별도로 꾸민다.
   function fabStyle() {
     const old = document.getElementById('bwyfgw-wc-fab-style');
-    const st = document.createElement('style');
-    st.id = 'bwyfgw-wc-fab-style';
-    st.textContent = /*@WC_TEXT@*/`
+    const css = /*@WC_TEXT@*/`
 #bwyfgw-wc-fab{position:fixed;right:22px;bottom:150px;z-index:2147483500;display:flex;align-items:center;gap:8px;box-sizing:border-box;min-height:46px;max-width:calc(100vw - 44px);padding:4px 9px 4px 5px;border:1px solid #ffffff36;border-radius:999px;cursor:pointer;user-select:none;touch-action:none;color:#fff;background:#17344a;font:700 14px/1.15 var(--bwyfgw-font,"Noto Sans KR","NotoSans","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif);box-shadow:0 4px 14px #102d4059;transition:background .15s,box-shadow .15s}
 #bwyfgw-wc-fab[hidden]{display:none}
 #bwyfgw-wc-fab:hover{background:#21465d;box-shadow:0 6px 18px #102d4073}
@@ -100,7 +98,11 @@
 @media(forced-colors:active){#bwyfgw-wc-fab{border-color:ButtonText}#bwyfgw-wc-fab:focus-visible{outline-color:Highlight}}
 `;
     // 2초마다 불리므로 내용이 같으면 그대로 둔다(지우고 다시 넣으면 화면이 깜빡인다). 이전 버전 탭에서 갱신할 때는 내용이 달라 새 스타일로 바뀐다.
-    if (old && old.textContent === st.textContent) return;
+    // 내용을 먼저 비교해 같으면 <style> 요소를 만들거나 글자를 다시 넣지 않는다.
+    if (old && old.textContent === css) return;
+    const st = document.createElement('style');
+    st.id = 'bwyfgw-wc-fab-style';
+    st.textContent = css;
     old?.remove();
     (document.head || document.documentElement).appendChild(st);
   }
@@ -221,22 +223,33 @@
   // 그룹웨어가 화면을 통째로 다시 그리면(로그인 직후, 세션 만료 뒤 등) 버튼과 스타일이 문서에서 떨어져 나가 버튼이 보이지 않게 된다.
   // 2초마다 붙어 있는지 보고, 떨어졌으면 다시 붙인다. 창 크기가 달라 화면 밖으로 나간 버튼도 안으로 들인다.
   function fabKeep() {
-    if (!document.body) return;
+    if (!document.body || document.visibilityState === 'hidden') return;
     fabStyle();
+    const reattached = !fab.isConnected;
     if (!host.isConnected) document.body.append(host);
-    if (!fab.isConnected) document.body.append(fab); if (!quickPanel.isConnected) document.body.append(quickPanel);
+    if (reattached) document.body.append(fab); if (!quickPanel.isConnected) document.body.append(quickPanel);
     if (!tipBubble.isConnected) document.body.append(tipBubble);
-    if (!fab.hidden && !dragSt) { const r = fab.getBoundingClientRect(); if (r.width && (r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)) onFabResize(); else fabTipPosition(); }
+    // 창 크기·버튼 위치·붙임 상태가 그대로면 getBoundingClientRect(강제 레이아웃)를 다시 부르지 않는다.
+    if (!fab.hidden && !dragSt) {
+      const key = (reattached ? 1 : 0) + '|' + innerWidth + 'x' + innerHeight + '|' + fab.style.cssText;
+      if (key !== fabKeepKey) { fabKeepKey = key; const r = fab.getBoundingClientRect(); if (r.width && (r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)) onFabResize(); else fabTipPosition(); }
+    }
   }
+  let fabKeepKey = '';
   const fabKeepTimer = setInterval(fabKeep, 2000);
   // 그룹웨어 화면 아래쪽 선택 막대(삭제·결재상신 단추가 있는 OBT 서랍)와 겹치면 그동안만 위로 비켜 선다.
   // 2026-12-06 결의서입력에서 아래로 옮겨 둔 버튼이 [삭제] 단추를 가려 눌러도 반응이 없던 일을 고쳤다(v1.76).
-  let fabLift = 0;
+  // 서랍 요소를 찾는 전체 DOM 스캔은 2초에 한 번만 하고, 그 사이에는 찾아 둔 요소가 그대로 붙어 있는지만 본다. 서랍이 없으면 위치도 재지 않는다.
+  let fabLift = 0, fabDrawers = [], fabDrawersAt = 0;
+  const FAB_DRAWER_SEL = '[class*="OBTPageContainer_drawer__"]';
   const fabLiftTimer = setInterval(() => {
-    if (fab.hidden || dragSt) return;
+    if (fab.hidden || dragSt || document.visibilityState === 'hidden') return;
+    const now = Date.now();
+    if (now - fabDrawersAt >= 2000 || fabDrawers.some(el => !el.isConnected)) { fabDrawers = [...document.querySelectorAll(FAB_DRAWER_SEL)]; fabDrawersAt = now; }
     let top = Infinity;
-    for (const el of document.querySelectorAll('[class*="OBTPageContainer_drawer__"]')) { const r = el.getBoundingClientRect(); if (r.height > 8 && r.top < innerHeight) top = Math.min(top, r.top); }
-    const r = fab.getBoundingClientRect(), bottom = r.bottom + fabLift, lift = top < Infinity && bottom > top - 6 ? Math.max(0, Math.min(Math.round(bottom - top + 12), r.top + fabLift - 4)) : 0;
+    for (const el of fabDrawers) { const r = el.getBoundingClientRect(); if (r.height > 8 && r.top < innerHeight) top = Math.min(top, r.top); }
+    if (top === Infinity) { if (fabLift) { fabLift = 0; fab.style.translate = ''; fabTipPosition(); } return; }
+    const r = fab.getBoundingClientRect(), bottom = r.bottom + fabLift, lift = bottom > top - 6 ? Math.max(0, Math.min(Math.round(bottom - top + 12), r.top + fabLift - 4)) : 0;
     if (lift !== fabLift) { fabLift = lift; fab.style.translate = lift ? `0 -${lift}px` : ''; fabTipPosition(); }
   }, 500);
 
