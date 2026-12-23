@@ -8,7 +8,7 @@ assert.ok(start >= 0 && end > start);
 function setup() {
   let clicks = 0;
   const el = {isConnected: true, getClientRects: () => [1], scrollIntoView() {}, getBoundingClientRect: () => ({left:0,top:0,width:1,height:1})};
-  const ctx = vm.createContext({Date, JSON, String, Error, Math, window:{confirm:()=>true}, AUTO:{allow:false}, rNorm:s=>s||'', recFrameDoc:()=>({}), recQuery:()=>el, rVisible:()=>true, recDanger:()=>'', recMouse:()=>{clicks++;throw Error('클릭 이후 오류');}, wait: async()=>{}});
+  const ctx = vm.createContext({Date, JSON, String, Error, Math, window:{confirm:()=>true}, AUTO:{allow:false}, rNorm:s=>s||'', recFrameDoc:()=>({}), recQuery:()=>el, rVisible:()=>true, recDanger:()=>'', recBlank:()=>false, recIsRich:()=>false, recMouse:()=>{clicks++;throw Error('클릭 이후 오류');}, wait: async()=>{}});
   return {make:vm.runInContext(source.slice(start,end)+';createPlayer',ctx), clicks:()=>clicks};
 }
 test('a failed click is not repeated', async () => {const env=setup();const p=env.make({getRootDocs:()=>[{}],onProgress:()=>{}});const r=await p.play({steps:[{type:'click',frame:[],selectors:[{by:'text',value:'x'}]}]});assert.equal(r.ok,false);assert.equal(env.clicks(),1);});

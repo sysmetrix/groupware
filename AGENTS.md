@@ -37,7 +37,7 @@ R1 리팩토링(v1.72.0)과 R2 정리는 끝났다. 그때 생긴 검사(영역 
 
 레벨은 파일 크기가 아니라 닿는 경계로 정한다(L0 탐색 ~ L5 설계). 레벨별 모델·effort·검증 표와 하위 에이전트에 넘기는 규칙은 `docs/engineering/work-levels.md`.
 
-L4 파일(한 줄 수정이어도 L4): `src/live/wc/` 아래 `core/storage.js`, `drafting/draft-engine.js`, `drafting/payment-goods.js`, `safety/recorder.js`, `safety/governance.js`, `chat/ai.js`, `chat/engine.js`, `chat/team.js`, `chat/tools-act.js`, 그리고 `src/live/wc/manifest.json`(이어 붙이는 순서), `core/gw-dom.js`(기안·기록기가 쓰는 그룹웨어 셀렉터), `src/live/collector.browser.js`, `src/live/ext/`, `scripts/live-build.mjs`, `scripts/lib/wc-parts.mjs`, `scripts/lib/policy-chunk.mjs`. L4는 전체 하네스, 다른 모델의 읽기 전용 검토, 사람 확인까지 거친다.
+L4 파일(한 줄 수정이어도 L4): `src/live/wc/` 아래 `core/storage.js`, `drafting/draft-engine.js`, `drafting/payment-goods.js`, `safety/recorder.js`, `safety/recorder-target.js`, `safety/governance.js`, `chat/ai.js`, `chat/engine.js`, `chat/team.js`, `chat/tools-act.js`, 그리고 `src/live/wc/manifest.json`(이어 붙이는 순서), `core/gw-dom.js`(기안·기록기가 쓰는 그룹웨어 셀렉터), `src/live/collector.browser.js`, `src/live/ext/`, `scripts/live-build.mjs`, `scripts/lib/wc-parts.mjs`, `scripts/lib/policy-chunk.mjs`. L4는 전체 하네스, 다른 모델의 읽기 전용 검토, 사람 확인까지 거친다.
 
 ## 코드 규칙
 

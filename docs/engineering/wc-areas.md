@@ -14,9 +14,9 @@
 | **budget** | 38 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
 | **work** | 57 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
 | **drafting** | 21 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |  |
-| **safety** | 27 | 1 | 1 |  |  |  | 2 | 5 | · | 6 |  |  |  |
+| **safety** | 29 | 1 | 1 |  |  |  | 2 | 5 | · | 6 |  |  |  |
 | **chat** | 44 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 4 |  |  |
-| **settings** | 54 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  | 1 |
+| **settings** | 55 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  | 1 |
 | **policy** | 21 | 2 | 1 |  |  |  |  | 1 |  |  | 2 | · | 1 |
 | **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |
 
@@ -24,21 +24,21 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 746: 다른 영역 380, 같은 영역 다른 파일 287, 같은 파일 48, 조각 밖 31.
+전체 746: 다른 영역 382, 같은 영역 다른 파일 287, 같은 파일 47, 조각 밖 30.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 113 | 77 | 26 | 2 | 8 |
+| core | 112 | 77 | 26 | 2 | 7 |
 | home | 50 | 41 | 5 | 2 | 2 |
 | todo | 102 | 34 | 59 | 8 | 1 |
 | schedule | 12 | 10 | 2 | 0 | 0 |
 | attendance | 50 | 24 | 25 | 0 | 1 |
 | budget | 60 | 35 | 17 | 8 | 0 |
-| work | 52 | 33 | 6 | 7 | 6 |
+| work | 53 | 34 | 6 | 7 | 6 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
-| safety | 8 | 6 | 0 | 2 | 0 |
+| safety | 7 | 6 | 0 | 1 | 0 |
 | chat | 155 | 61 | 77 | 15 | 2 |
-| settings | 35 | 26 | 5 | 1 | 3 |
+| settings | 36 | 27 | 5 | 1 | 3 |
 | policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
@@ -103,7 +103,7 @@
 | `openDataCenter` | safety/governance.js | core/overlays.js |
 | `openDiag` | safety/governance.js | core/overlays.js |
 | `POLICY` | safety/governance.js | core/lifecycle.js, core/shell.js |
-| `recAbort` | safety/recorder-view.js | core/events.js, core/timers-keys.js |
+| `recAbort` | safety/recorder-run.js | core/events.js, core/timers-keys.js |
 | `recCommands` | safety/recorder-view.js | core/overlays.js |
 | `showNoticeIfNeeded` | safety/governance.js | core/lifecycle.js |
 | `updateStop` | safety/governance.js | core/lifecycle.js |
@@ -499,9 +499,9 @@
 | `openDataCenter` | safety/governance.js | core |
 | `openDiag` | safety/governance.js | core |
 | `POLICY` | safety/governance.js | chat, core, drafting |
-| `recAbort` | safety/recorder-view.js | core |
+| `recAbort` | safety/recorder-run.js | core |
 | `recCommands` | safety/recorder-view.js | core |
-| `recorder` | safety/recorder-view.js | work |
+| `recPopup` | safety/recorder-run.js | work |
 | `showNoticeIfNeeded` | safety/governance.js | core |
 | `updateStop` | safety/governance.js | core |
 

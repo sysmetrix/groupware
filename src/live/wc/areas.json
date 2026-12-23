@@ -265,7 +265,7 @@
         "openDiag",
         "recAbort",
         "recCommands",
-        "recorder",
+        "recPopup",
         "showNoticeIfNeeded",
         "updateStop"
       ]

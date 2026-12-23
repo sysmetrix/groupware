@@ -13,7 +13,7 @@ test('P0-1: chat/ai.js 모델 404 폴백 시 sessionOnly 키를 localStorage에 
 
 test('P0-2: 비가역 차단 정규식 부분일치·Space·중첩 iframe·click 속성 검사·근태 이탈 가드', async () => {
   const draft = await read('src/live/wc/drafting/draft-engine.js');
-  const rec = await read('src/live/wc/safety/recorder.js');
+  const rec = await read('src/live/wc/safety/recorder-target.js') + await read('src/live/wc/safety/recorder.js');
   const att = await read('src/live/wc/attendance/request.js');
 
   const deny = new Function('return ' + draft.match(/const DENY_BTN = (\/.*\/);/)[1])();

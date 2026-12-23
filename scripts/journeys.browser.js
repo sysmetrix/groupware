@@ -605,6 +605,26 @@
   click($('.rec-list [data-act="recEdit"]')); await wait(200); click($('.rec-edit [data-act="recDel"]'));
   click(await until(() => $('#cfOk'), 3000));
   check('삭제하면 목록에서 빠짐', await until(() => $('.rec-home') && !$('.rec-list'), 3000), text($('.rec-home')));
+  // 값이 있는 작업: 실행일 기준 날짜, 없으면 건너뛰는 단계, 엑셀에서 붙여 넣은 여러 건
+  const pd = $('#frame iframe').contentDocument;
+  pd.body.insertAdjacentHTML('beforeend', '<table><tr><th>적요</th><td><input id="ja"></td><th>일자</th><td><input id="jb"></td></tr></table>');
+  const fld = (value, name, more = {}) => ({type: 'type', frame: [], value, selectors: [{by: 'label', value: name, tag: 'input', nth: 0, v: 2}], ...more});
+  click($('[data-act="recImport"]')); await wait(200);
+  $('#recText').value = JSON.stringify({name: '여러 건 연습', screen: {title: '결재작성'}, steps: [{...at('안내창 닫기', '없는 안내창'), opt: true}, fld('{{적요}}', '적요'), fld('2020-01-02', '일자', {day: 'today', like: '2020-01-02'})]});
+  click($('[data-act="recImportText"]')); await until(() => $('.rec-edit .rec-day'), 3000);
+  check('날짜 칸에서 실행하는 날을 고를 수 있음', $('.rec-edit .rec-day') && $('.rec-edit .rec-day').value === 'today' && /없으면 건너뛰기/.test(text($('.rec-edit'))), text($('.rec-edit')));
+  click($('.rec-edit [data-act="recPrep"]')); await wait(200);
+  $('.rec-many').open = true; $('#recRows').value = '적요\n가\t나'; click($('.rec-prep [data-mode="auto"]')); await wait(100);
+  check('붙여 넣은 칸 수가 다르면 줄 번호로 알림', /1번째 줄의 칸이 2개/.test(text($('#recErr'))), text($('#recErr')));
+  $('#recRows').value = '적요\n첫째 건\n둘째 건'; click($('.rec-prep [data-mode="auto"]'));
+  const one = await until(() => /1\/2번째 건: 3단계를 마쳤습니다/.test(text($('#recplay'))), 12000);
+  check('첫 건을 넣고, 안내창이 없어도 멈추지 않음', one && pd.getElementById('ja').value === '첫째 건', text($('#recplay')));
+  check('기록한 날이 아니라 실행하는 날이 들어감', pd.getElementById('jb').value === new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), pd.getElementById('jb').value);
+  click($('#recplay [data-v="next"]'));
+  check('다음 건의 값이 채워져 있음', await until(() => $('.rec-prep [data-var]') && $('.rec-prep [data-var]').value === '둘째 건', 4000), text($('.rec-prep')));
+  pd.querySelector('table').remove(); // 넣은 값이 남아 있으면 처리 창을 닫을 때 묻는다
+  click($('.rec-prep [data-act="openRec"]')); await wait(200);
+  click($('.rec-list [data-act="recEdit"]')); await wait(200); click($('.rec-edit [data-act="recDel"]')); click(await until(() => $('#cfOk'), 3000)); await wait(300);
   await closeAll(); await nav('home');
 
   // ---------- 마무리: 사용 기록이 이름과 횟수만 남겼는가, 오류가 쌓이지 않았는가 ----------

@@ -204,9 +204,9 @@
           const noop = () => {}; return {closed: false, focus: noop, blur: noop, close: noop, postMessage: noop};
         }
       } catch {}
-      // 기록기는 처리 창 안의 화면만 기록한다. 새 창으로 나가면 알려 준다.
-      try { if (live() && recorder) toast('새 창이 열렸습니다. 새 창에서 한 동작은 기록기에 기록되지 않습니다.'); } catch {}
-      return nativeOpen.call(w, target, ...rest);
+      const opened = nativeOpen.call(w, target, ...rest);
+      if (live() && typeof recPopup === 'function') recPopup(opened); // 기록·실행 중이면 새 창도 따라간다
+      return opened;
     };
     w.close = function () {
       if (!live()) return nativeClose.call(w);
@@ -396,7 +396,7 @@
       return ok ? p.href : '';
     } catch { return ''; }
   }
-  function openUrl(url, {title = '', unread = false, what = '문서'} = {}) {
+  function openUrl(url, {title = '', unread = false, what = '문서', fresh = false} = {}) {
     if (!url) return false;
     const safe = paneUrlSafe(url);
     if (!safe) { if (typeof toast === 'function') toast('허용되지 않은 주소는 열지 않습니다.'); return false; }
@@ -407,7 +407,7 @@
     if (!leavePane()) return false;
     if (typeof flowRemember === 'function' && typeof flowSource === 'function' && flowSource(url, title, location.origin)?.t === 'doc') flowRemember(url, title || '결재문서', () => { open('approval'); if (S.open) openUrl(url, {title, unread, what}); });
     if (!S.pane.url || !S.pane.originalBack) S.pane.originalBack = {sel: S.sel, view: S.view};
-    if (discard) S.pane.mounted = '';
+    if (discard || fresh) S.pane.mounted = '';
     if (!S.sel) S.sel = {type: 'frame', title: title || '그룹웨어 화면', url};
     S.pane.url = url; S.pane.extract = null;
     S.pane.expanded = true;
