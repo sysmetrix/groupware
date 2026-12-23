@@ -1,0 +1,130 @@
+// 반복 작업 기록기: 단계 이름, 기록 정리, 민감한 값, 바뀌는 값, 가져오기 검사, 실행 중 확인·실패 처리.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import * as M from '../src/live/recorder-model.mjs';
+
+const field = (label, value, more = {}) => ({type: 'type', frame: [], selectors: [{by: 'label', value: label, tag: 'input', nth: 0}], value, ...more});
+const button = (label, more = {}) => ({type: 'click', frame: [], selectors: [{by: 'text', value: label, tag: 'button', nth: 0}], label, ...more});
+
+test('단계는 칸 이름과 단추 이름으로 읽힌다', () => {
+  assert.deepEqual(M.rcStepText(field('제목 *', '가을 회의')), {what: '‘제목’ 칸에 입력', value: '가을 회의', ask: false});
+  assert.equal(M.rcStepText(button('조회')).what, '‘조회’ 누르기');
+  assert.deepEqual(M.rcStepText({type: 'confirm', nextAction: button('저장')}), {what: '‘저장’ 누르기', value: '', ask: true});
+  assert.equal(M.rcStepText({type: 'type', selectors: [{by: 'css', value: 'div > input'}], value: 'x'}).what, '입력 칸에 입력', '이름을 모르면 코드 위치를 보이지 않는다');
+  assert.equal(M.rcStepText({type: 'check', label: '긴급', checked: false}).what, '‘긴급’ 끄기');
+});
+
+test('같은 칸에 나눠 친 글자는 한 단계가 되고, 두 번 누르기 앞의 한 번 누르기는 빠진다', () => {
+  const out = M.rcTidy([field('제목', '가'), field('제목', '가을'), button('행'), {...button('행'), type: 'dblclick'}, field('금액', '1')]);
+  assert.deepEqual(out.map(s => [s.id, s.type, s.value]), [['s1', 'type', '가을'], ['s2', 'dblclick', undefined], ['s3', 'type', '1']]);
+  assert.equal(M.rcTidy([button('더보기'), button('더보기')]).length, 2, '같은 단추를 두 번 누른 것은 그대로 둔다');
+});
+
+test('주민등록번호·카드번호·계좌번호로 보이는 값은 저장하지 않고 실행할 때 입력받는다', () => {
+  const {steps, hidden} = M.rcFinish([field('성명', '홍길동'), field('비고', '900101-1234567'), field('계좌번호', '110-123-456789'), field('카드', '4111 1111 1111 1111')]);
+  assert.deepEqual(hidden, ['주민등록번호', '계좌번호', '카드번호']);
+  assert.deepEqual(steps.map(s => s.value), ['홍길동', '{{주민등록번호}}', '{{계좌번호}}', '{{카드번호}}']);
+  assert.ok(!/1234567|456789|4111/.test(JSON.stringify(steps)));
+  assert.ok(M.rcVars(steps).every(v => v.secret));
+  for (const ok of [field('금액', '1234567'), field('일자', '2026-12-23'), field('문서번호', '전략경영실-1234'), field('연락처', '032-123-4567')]) assert.equal(M.rcSecretKind(ok), '', ok.value);
+});
+
+test('바뀌는 값의 이름은 칸 이름을 쓰고 겹치면 번호를 붙인다. 띄어쓴 이름도 그대로 채워진다', () => {
+  const a = field('적요', '{{적요}}'), b = field('적요', '두 번째');
+  assert.equal(M.rcVarName([a, b], b), '적요 2');
+  assert.deepEqual(M.rcVars([field('x', '{{ 받는 사람 }}')]).map(v => v.name), ['받는 사람']);
+  const sel = {type: 'select', selectors: [], value: '{{구분}}', options: [['1', '교육'], ['2', '회의']]};
+  assert.deepEqual(M.rcVars([sel])[0].options, sel.options);
+});
+
+test('가져오기는 알려진 칸만 옮기고, 잘못된 파일은 이유를 알려 준다', () => {
+  const m = {name: '작업', screen: {title: '결재작성', url: 'https://evil.example/'}, extra: 1, vars: {제목: '회의', 남: 'x'}, steps: [{...field('제목', '{{제목}}'), onload: 'x'}, {type: 'confirm', message: '거짓 문구', nextAction: button('저장')}]};
+  const got = M.rcImport(JSON.stringify(m));
+  assert.deepEqual(got.screen, {title: '결재작성'}, '파일에 든 주소는 쓰지 않는다');
+  assert.deepEqual(got.vars, {제목: '회의'});
+  assert.ok(!('onload' in got.steps[0]) && !('message' in got.steps[1]));
+  const bad = (steps, re) => assert.throws(() => M.rcImport(JSON.stringify({steps})), re);
+  assert.throws(() => M.rcImport('안녕'), /내보낸 파일이 아닙니다/);
+  bad([], /단계가 없는/);
+  bad([{type: 'eval'}], /허용되지 않은/);
+  bad([{type: 'confirm', nextAction: {type: 'confirm', nextAction: button('저장')}}], /겹쳐/);
+  bad([{...button('x'), selectors: [{by: 'text', value: 'x', tag: 'button,body *'}]}], /자리 정보/);
+  bad([{type: 'canvasClick', selectors: [{by: 'css', value: 'canvas'}], rx: 4, ry: 0}], /표에서 누를/);
+  bad(Array(M.RC_MAX_STEPS + 1).fill(button('x')), /넘는 기록/);
+});
+
+test('내보낸 파일에는 화면 주소와 최근에 넣은 값이 없고, 다시 가져올 수 있다', () => {
+  const out = M.rcExport({name: '작업', screen: {title: '결재작성', url: 'https://gw/x?id=1'}, vars: {제목: '최근 값'}, last: {at: 1}, steps: [field('제목', '{{제목}}')]});
+  assert.ok(!/https:|최근 값|last/.test(out));
+  assert.equal(M.rcImport(out).steps[0].value, '{{제목}}');
+});
+
+test('오류 문구는 코드가 아니라 칸 이름과 할 일을 말한다', () => {
+  const raw = '요소를 찾지 못했습니다: {"by":"label","value":"제목"}';
+  assert.equal(M.rcErrorText(raw, field('제목', 'x')), '화면에서 ‘제목’ 칸을 찾지 못했습니다. 기록할 때와 같은 화면인지 확인해 주세요.');
+  assert.match(M.rcErrorText(raw, {type: 'confirm', nextAction: button('저장')}), /‘저장’ 자리를/);
+  assert.ok(!/\{|by/.test(M.rcErrorText(raw, {type: 'click', selectors: [{by: 'css', value: 'div'}]})));
+});
+
+test('화면 비교: 주소가 같거나 이름이 같으면 같은 화면이다', () => {
+  assert.equal(M.rcScreenState({title: 'a', url: 'u'}, null), 'none');
+  assert.equal(M.rcScreenState(null, {title: 'a', url: 'u'}), 'unknown');
+  assert.equal(M.rcScreenState({title: 'a', url: 'u'}, {title: 'b', url: 'u'}), 'same');
+  assert.equal(M.rcScreenState({title: 'a', url: ''}, {title: 'b', url: 'u'}), 'other');
+});
+
+// ---------- 실행 엔진 ----------
+const source = fs.readFileSync(new URL('../src/live/wc/safety/recorder.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const engine = source.slice(source.indexOf('  function createPlayer('), source.indexOf('  // ---------- 기록기 화면'));
+const view = fs.readFileSync(new URL('../src/live/wc/safety/recorder-view.js', import.meta.url), 'utf8');
+function setup({text = '저장', danger = '저장', by = 'text', found = () => true} = {}) {
+  const log = [], el = {isConnected: true, innerText: text, getAttribute: () => '', scrollIntoView() {}, getBoundingClientRect: () => ({left: 0, top: 0, width: 1, height: 1})};
+  let clock = 0;
+  const ctx = vm.createContext({JSON, String, Error, Math, Date: {now: () => clock}, window: {confirm: () => { throw Error('브라우저 확인창을 쓰지 않는다'); }}, AUTO: {allow: false}, rNorm: s => s || '', recFrameDoc: () => ({}), recQuery: () => (found() ? el : null), rVisible: x => !!(x && x.isConnected), recDanger: x => (x.innerText === danger ? danger : ''), recMouse: () => log.push('누름'), wait: async ms => { clock += ms; }});
+  const make = vm.runInContext(engine + ';createPlayer', ctx);
+  return {el, log, make: o => make({getRootDocs: () => [{}], onProgress: () => {}, ...o})};
+}
+const step = {...button('저장'), selectors: [{by: 'text', value: '저장'}]};
+
+test('되돌릴 수 없는 단추는 실제 이름으로 묻고, 거절하면 누르지 않는다', async () => {
+  const e = setup(), asked = [];
+  const r = await e.make({ask: async (k, i) => { asked.push([k, i.name]); return false; }}).play({steps: [{type: 'confirm', message: '거짓', nextAction: step}]});
+  assert.deepEqual(asked, [['danger', '저장']]);
+  assert.deepEqual([r.ok, r.results[0].stopped, e.log.length], [false, true, 0]);
+});
+
+test('확인을 기다리는 사이 단추가 바뀌거나 사라지면 누르지 않는다', async () => {
+  for (const change of [el => { el.innerText = '삭제'; }, el => { el.isConnected = false; }]) {
+    const e = setup();
+    const r = await e.make({ask: async () => { change(e.el); return true; }}).play({steps: [step]});
+    assert.deepEqual([r.ok, e.log.length], [false, 0]);
+    assert.match(r.results[0].detail, /화면이 바뀌어/);
+  }
+});
+
+test('실패하면 스스로 되풀이하지 않고 사람에게 묻는다: 다시 시도, 건너뛰기, 중지', async () => {
+  let there = false; const e = setup({text: '조회', danger: '', found: () => there});
+  const s = {...step, label: '조회', selectors: [{by: 'text', value: '조회'}]};
+  const again = await e.make({onFail: async () => { there = true; return 'retry'; }}).play({steps: [s]});
+  assert.deepEqual([again.ok, again.results.length, e.log.length], [true, 1, 1]);
+  there = false;
+  const skip = await e.make({onFail: async () => 'skip'}).play({steps: [s]});
+  assert.deepEqual([skip.ok, skip.skipped, skip.results[0].skipped, e.log.length], [true, 1, true, 1]);
+  const stop = await e.make({onFail: async () => 'stop'}).play({steps: [s, s]});
+  assert.deepEqual([stop.ok, stop.at, stop.results.length], [false, 0, 1]);
+});
+
+test('위치로만 찾은 단추의 글자가 기록과 다르면 묻고, 거절하면 누르지 않는다', async () => {
+  const e = setup({text: '다음', danger: ''}), asked = [];
+  const s = {...step, label: '조회', selectors: [{by: 'css', value: 'div > button'}]};
+  const r = await e.make({ask: async (k, i) => { asked.push([k, i.was, i.name]); return false; }}).play({steps: [s]});
+  assert.deepEqual(asked, [['other', '조회', '다음']]);
+  assert.deepEqual([r.ok, e.log.length], [false, 0]);
+});
+
+test('되돌릴 수 없는 단추의 [누르기]는 사람이 직접 누른 클릭만 받는다', () => {
+  assert.match(view, /if \(v === 'yes' && !\(e && e\.isTrusted\)\) return;/);
+  assert.doesNotMatch(view, /\b(?:prompt|confirm|alert)\(/, '기록기 화면은 브라우저 확인창을 쓰지 않는다');
+});

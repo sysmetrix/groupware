@@ -56,6 +56,7 @@
     add('차량 예약', '자원 예약', () => go('resource'), '관용차 자원 예약');
     if (allowed('aiConsole')) add('AI 업무 지시', '입력한 말로 질문·일 시키기', () => openCommandConsole(qq), 'ai 도우미 비서 명령 콘솔 지시 빠른 업무 실행');
     if (allowed('aiAssistant')) add('AI 연결 설정', 'Gemini · ChatGPT · Claude 키 관리', () => openAi(true), 'ai 설정 gemini chatgpt claude 인공지능 키');
+    if (typeof recCommands === 'function') for (const c of recCommands()) add(c.label, '반복 작업', c.run, c.words, 'play');
     add('업데이트 내역', '버전', () => openChangelog(), '버전 변경');
     add('데이터 관리', '저장한 자료', () => openDataCenter(), '삭제 개인정보');
     add('진단', '오류·상태', () => openDiag(), '오류 문제');
@@ -164,7 +165,7 @@
         ${action('quickDraft','물품매입품의','inbox','data-t="goods"')}
         ${action('openPay','지급·지출 문서','wallet')}
       </div><div class="new-foot"><div class="new-section">기타</div><div class="new-list">
-        ${action('openRec','기록기','play','','new-sub')}
+        ${action('openRec','반복 작업 기록기','play','','new-sub')}
         ${action('openUrl','전자결재 전체 양식','ext','data-url="'+esc(GW.links.route(GW.routes.draft))+'" data-title="결재작성"','new-sub')}
         ${action('openUrl','새 메일 쓰기','mail','data-url="'+esc(GW.links.compose('plain'))+'" data-title="새 메일 쓰기"','new-sub')}
       </div></div></div>`;
