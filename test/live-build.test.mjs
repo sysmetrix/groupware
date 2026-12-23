@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {checkLiveSyntax, assemble, packCss, evaluatePolicy, parseArgs, DEFAULT_POLICY, MOUNT_JS, DEFAULT_OUT_DIR} from '../scripts/live-build.mjs';
+import {checkLiveSyntax, assemble, packCss, evaluatePolicy, parseArgs, DEFAULT_POLICY, MOUNT_JS, DEFAULT_OUT_DIR, readSources} from '../scripts/live-build.mjs';
 import {wcPartNames} from '../scripts/lib/wc-parts.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -217,6 +217,11 @@ test('syntax CI: fragment may call other fragments, but a broken fragment or a c
   // Top-level `return` inside a fragment is legal in boot() and must not be flagged (fragments are not modules).
   dir = await fakeRoot({...okParts(), '10-p.js': '  if (globalThis.x) return {};\n'});
   try { assert.deepEqual((await checkLiveSyntax(dir)).errors, []); } finally { await fs.rm(dir, {recursive: true, force: true}); }
+});
+
+test('assemble still blocks the build-only table name hidden behind a unicode escape', async () => {
+  const dir = await fakeRoot({...okParts(), '04-p.js': '  const \\u0077cPackedText = 1;\n'});
+  try { await assert.rejects(async () => assemble(await readSources(dir)), /wcPackedText 는 빌드 전용 이름입니다: 04-p\.js/); } finally { await fs.rm(dir, {recursive: true, force: true}); }
 });
 
 test('pure modules may import names from sibling modules for Node; the bundle drops those lines and still refuses other imports', async () => {

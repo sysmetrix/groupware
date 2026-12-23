@@ -35,13 +35,22 @@
   /** 배포 사이트에서 최신 묶음을 받아 SHA-256(및 공개키 설정 시 ECDSA P-256 서명)이 맞을 때만 돌려준다: {src, sha256, version, sig}. */
   async function updateFetch() {
     const opt = {cache: 'no-store', credentials: 'omit', redirect: 'error'};
-    const r = await fetch(UPDATE_BASE + 'current.json', opt);
-    if (!r.ok) throw new Error('버전 정보 HTTP ' + r.status);
-    const m = await r.json();
+    // 응답이 오지 않으면 autoUpdate 의 S.updBusy 가 켜진 채 남아 다음 자동 확인과 '지금 바꾸기'가 막힌다.
+    // 버전 정보는 10초, 실행 파일(약 2MB)은 30초까지만 기다리고 중단한다(checkUpdate 와 같은 방식).
+    const get = async (url, ms, label, read) => {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms);
+      try {
+        const r = await fetch(url, {...opt, signal: ctl.signal});
+        if (!r.ok) throw new Error(label + ' HTTP ' + r.status);
+        return await read(r);
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw new Error('응답이 늦어 기다리다 멈췄습니다');
+        throw e;
+      } finally { clearTimeout(tm); }
+    };
+    const m = await get(UPDATE_BASE + 'current.json', 10000, '버전 정보', r => r.json());
     if (!/^[a-f0-9]{64}$/.test(m.sha256 || '') || m.file !== 'gw-live-' + m.sha256 + '.js') throw new Error('버전 정보가 올바르지 않습니다');
-    const b = await fetch(UPDATE_BASE + m.file, opt);
-    if (!b.ok) throw new Error('실행 파일 HTTP ' + b.status);
-    const src = await b.text();
+    const src = await get(UPDATE_BASE + m.file, 30000, '실행 파일', r => r.text());
     const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(src));
     if (Array.from(new Uint8Array(d), x => x.toString(16).padStart(2, '0')).join('') !== m.sha256) throw new Error('실행 파일 무결성 확인 실패');
     const sig = typeof m.sig === 'string' ? m.sig : '';

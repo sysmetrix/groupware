@@ -96,7 +96,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // v1.212: 304KB. 사용자 요청 '정부 발표에 새로 고침이 없고 뉴스가 별로 없다' - 부처 보도자료 받기·합치기와 정부 발표만 새로 받는 함수(policy.js·policy-model.mjs) 약 +3KB.
 export const MAX_POLICY_CHUNK_BYTES = 304 * 1024;
 // 2000KB(2026-12-23, 1975KB에서 상향: v1.218.0 구글 캘린더 화면으로 여유가 거의 없던 뒤 기록기의 표·새 창·고르기 칸 기록과 여러 건 실행이 약 +20KB).
-export const MAX_SHIPPED_BUNDLE_BYTES = 2000 * 1024;
+// 2100KB(2026-12-23, 사용자 승인 최적화 1~7번: 2000KB에서 배포 번들이 2,045.8KB(여유 2.2KB, 0.1%)까지 차 기능 한 줄이면 빌드가 멈추는 상태라 다음 수정 여유(약 100KB)를 확보했다. terser passes 3→2로 +44B).
+export const MAX_SHIPPED_BUNDLE_BYTES = 2100 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'recorder-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'gcal-view.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
@@ -507,8 +508,11 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
   for (const part of parts) {
     if (/(?<![\w$])wcPackedText(?![\w$])/.test(part.src)) throw new Error(`wcPackedText 는 빌드 전용 이름입니다: ${part.file}`);
     // \u 이스케이프로 적은 이름까지 구문 트리의 풀린 이름으로 막는다(구문 오류는 뒤의 검사가 줄 번호와 함께 알린다).
-    let tree = null; try { tree = parseFragment(part.src); } catch {}
-    if (tree) walkAst(tree, n => { if (/^Symbol/.test(n.TYPE) && n.name === 'wcPackedText') throw new Error(`wcPackedText 는 빌드 전용 이름입니다: ${part.file}`); });
+    // 대부분의 조각에는 백슬래시-u 글자가 없으므로 그런 조각만 구문 트리를 만든다(116개를 매번 파싱하던 빌드 시간을 줄인다).
+    if (part.src.includes('\\u')) {
+      let tree = null; try { tree = parseFragment(part.src); } catch {}
+      if (tree) walkAst(tree, n => { if (/^Symbol/.test(n.TYPE) && n.name === 'wcPackedText') throw new Error(`wcPackedText 는 빌드 전용 이름입니다: ${part.file}`); });
+    }
   }
   for (const part of parts) {
     part.src = part.src.replace(/\/\*@WC_TEXT@\*\/`([^`\\]*)`/g, (literal, text) => {

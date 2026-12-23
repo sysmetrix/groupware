@@ -279,7 +279,7 @@
           if (typeof aiUseSw === 'function' && aiUseSw()) {
             await aiSwCall({op: 'request', path: `models/${model}:streamGenerateContent?alt=sse`, body, stream: true}, {
               signal: mc.signal, timeoutMs: 21000,
-              onChunk: chunk => { if (S.chat === st && !st.stopped && st.seq === runSeq && chunk) { streamed += chunk; ai.text = streamed; ai.composed = true; chatRefresh(); } },
+              onChunk: chunk => { if (S.chat === st && !st.stopped && st.seq === runSeq && chunk) { streamed += chunk; ai.text = streamed; ai.composed = true; if (typeof chatRefreshSoon === 'function') chatRefreshSoon(); else chatRefresh(); } },
             });
             if (streamed.trim() && !st.stopped && st.seq === runSeq) { st.model = model; chip.state = 'ok'; return; }
           } else {
@@ -297,7 +297,7 @@
                   try {
                     const j = JSON.parse(ln.slice(5));
                     const chunk = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
-                    if (chunk) { streamed += chunk; ai.text = streamed; ai.composed = true; chatRefresh(); }
+                    if (chunk) { streamed += chunk; ai.text = streamed; ai.composed = true; if (typeof chatRefreshSoon === 'function') chatRefreshSoon(); else chatRefresh(); }
                   } catch {}
                 }
               }
