@@ -214,7 +214,7 @@
     localBaseline = localValues();
     return true;
   }
-  const DEFAULT_SETTINGS = {refreshMin: 5, notify: false, budget: [], urgentWords: [], mailCount: 100, days: 14, fontSize: 'm', theme: 'light', paneWidth: 560, beginner: true, singleKeyShortcuts: true, navMini: true, startView: 'home', density: 'normal', homeHide: ['chat'], workStart: '09:00', workEnd: '18:00', attBinders: []};
+  const DEFAULT_SETTINGS = {refreshMin: 5, notify: false, budget: [], urgentWords: [], mailCount: 100, days: 14, fontSize: 'm', font: 'noto', theme: 'light', paneWidth: 560, beginner: true, singleKeyShortcuts: true, navMini: true, startView: 'home', density: 'normal', homeHide: ['chat'], workStart: '09:00', workEnd: '18:00', attBinders: []};
   const loadSettings = () => {
     const raw = store.get('settings', {});
     const st = {...DEFAULT_SETTINGS, budget: [], ...raw};

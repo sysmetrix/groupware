@@ -23,7 +23,7 @@ const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta n
 :root{--bg:#F6F7F9;--card:#FFFFFF;--soft:#F2F4F7;--fg:#191F28;--muted:#6B7684;--line:#E6E9EE;--accent:#2463EB;--accent-soft:#EEF4FF;--accent-text:#1D4ED8;--pri:#191F28;--pri-fg:#FFFFFF}
 @media(prefers-color-scheme:dark){:root{--bg:#14161A;--card:#1D2026;--soft:#252932;--fg:#E8ECF2;--muted:#9CA6B4;--line:#2D323D;--accent:#5B8DEF;--accent-soft:rgba(91,141,239,.16);--accent-text:#8FB3FF;--pri:#E8ECF2;--pri-fg:#14161A}}
 *{box-sizing:border-box}
-body{font-family:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:760px;margin:0 auto;padding:36px 20px 60px;line-height:1.65;word-break:keep-all}
+body{font-family:"Noto Sans KR","Malgun Gothic",system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:760px;margin:0 auto;padding:36px 20px 60px;line-height:1.65;word-break:keep-all}
 .hero{margin-bottom:24px;padding-bottom:18px;border-bottom:1px solid var(--line)}
 .hero-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
 h1{font-size:26px;font-weight:750;line-height:1.25;letter-spacing:-.03em;margin:0}

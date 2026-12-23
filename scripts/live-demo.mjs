@@ -17,7 +17,7 @@ export function demoPage(version) {
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GW 비서 둘러보기</title>
 <style>
 html,body{height:100%;margin:0}
-body{font:15px/1.6 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:#1f2937;background:#eef1f6}
+body{font:15px/1.6 "Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:#1f2937;background:#eef1f6}
 .gw-top{height:52px;background:#1d3557;color:#fff;display:flex;align-items:center;gap:18px;padding:0 20px;font-weight:700}
 .gw-top span{font-weight:400;opacity:.75;font-size:13px}
 .gw-body{display:grid;grid-template-columns:220px 1fr;height:calc(100% - 52px)}
@@ -57,7 +57,7 @@ if (!/[?&]closed\\b/.test(location.search)) window.BWYFGW_WC.open();
 export const PANE_PAGE = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>둘러보기 화면</title>
 <style>
 html,body{height:100%;margin:0}
-body{font:15px/1.65 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:#1f2937;background:#f6f7fa;display:grid;place-items:center}
+body{font:15px/1.65 "Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:#1f2937;background:#f6f7fa;display:grid;place-items:center}
 .card{max-width:460px;margin:24px;padding:28px;border-radius:16px;background:#fff;border:1px solid #e3e7ee;box-shadow:0 8px 28px rgba(15,23,42,.06)}
 .kind{display:inline-block;font-size:13px;font-weight:700;color:#1d4ed8;background:#e8f0ff;border-radius:999px;padding:2px 10px;margin-bottom:10px}
 h1{font-size:18px;line-height:1.45;margin:0 0 6px;word-break:keep-all}
