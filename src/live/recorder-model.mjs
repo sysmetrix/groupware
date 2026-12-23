@@ -96,7 +96,8 @@ export function rcVarName(steps, step, base = '') {
   for (let i = 2; ; i++) if (!used.has(`${b} ${i}`)) return `${b} ${i}`;
 }
 
-const RC_RRN = /\d{6}\s?-\s?[1-8]\d{6}/;
+// 줄표가 없으면 앞 여섯 자리가 날짜일 때만 본다(문서 id 같은 열세 자리 숫자와 가르기 위해).
+const RC_RRN = /(?<!\d)(?:\d{6}\s?-\s?|\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))[1-8]\d{6}(?!\d)/;
 /** 저장·내보내기 전에 늘 거친다(m 을 고친다): 고정값과 최근에 넣은 값에서 민감한 것을 지우고, 실행할 때 입력받게 바꾼다. 지운 종류를 돌려준다. */
 export function rcScrub(m) {
   const hidden = [], vars = m.vars || (m.vars = {});
@@ -122,6 +123,7 @@ export function rcErrorText(raw, step) {
   if (/요소를 찾지 못/.test(t)) { const s = step && step.type === 'confirm' ? step.nextAction : step, n = rcTargetName(s); return `${n ? `화면에서 ‘${n}’ ${s && ['type', 'select'].includes(s.type) ? '칸을' : '자리를'}` : '이 단계의 자리를 화면에서'} 찾지 못했습니다. 기록할 때와 같은 화면인지 확인해 주세요.`; }
   if (/입력 확인 실패/.test(t)) return '값을 넣었지만 화면에 남지 않았습니다. 그 칸이 잠겨 있거나 받는 형식이 다를 수 있습니다.';
   if (/검증 실패/.test(t)) return '기대한 글자가 화면에 없습니다.';
+  if (/화면이 새로 열렸/.test(t)) return '그룹웨어 화면이 새로 열렸습니다. 화면을 확인한 뒤 다시 시도하세요.';
   if (/화면이 바뀌어/.test(t)) return '확인하는 사이 화면이 바뀌어 누르지 않았습니다.';
   return rcCut(t, 160) || '알 수 없는 이유로 멈췄습니다.';
 }

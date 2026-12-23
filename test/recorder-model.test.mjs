@@ -84,6 +84,8 @@ test('예전 기록·가져온 기록·실행할 때 넣은 값·내보내기에
   assert.ok(M.rcVars(old.steps).every(v => v.secret));
   const odd = {name: rrn, screen: {title: rrn}, steps: [{type: 'select', selectors: [{by: 'text', value: rrn}], value: rrn, label: rrn, options: [[rrn, rrn]]}]};
   M.rcScrub(odd); assert.ok(!JSON.stringify(odd).includes(rrn), JSON.stringify(odd));
+  const bare = '9001011234567', b = JSON.parse(JSON.stringify(odd).replace(/이름 없는 작업/, bare).replace(/그룹웨어 화면/, bare)); b.steps[0].options = [[bare, bare]];
+  assert.ok(!M.rcExport(b).includes(bare), '줄표가 없어도 지운다');
 });
 
 test('앞뒤에 말이 붙은 위험 단추도 묻고, 평범한 단추는 묻지 않는다', () => {
@@ -140,6 +142,17 @@ test('막 열린 양식이 값을 지우면 다시 넣고, 끝내 안 들어가�
   assert.deepEqual((await run(() => '12,000')).slice(0, 2), [true, 1]);
   assert.equal((await run(() => '1-2000'))[0], false, '구분 기호가 다른 값은 같은 값이 아니다');
   const lost = await run(() => ''); assert.equal(lost[0], false); assert.match(lost[2], /입력 확인 실패/);
+});
+
+test('단계 도중 화면이 새로 열리면 그 화면에는 값을 넣지 않는다', async () => {
+  let doc = 'A', n = 0; const e = setup({text: '', danger: '-', set: el => { n++; el.value = ''; doc = 'B'; }});
+  const r = await e.make({screenOf: () => doc}).play({steps: [{...field('비고', '가'), frame: []}]});
+  assert.deepEqual([r.ok, n], [false, 1]); assert.match(r.results[0].detail, /새로 열렸/);
+});
+
+test('기대한 글자가 비어 있는 확인 단계는 통과시키지 않는다', async () => {
+  const r = await setup({text: '아무 글'}).make({}).play({steps: [{type: 'assert', frame: [], selectors: step.selectors, expectText: ''}]});
+  assert.equal(r.ok, false);
 });
 
 test('값을 넣는 동안에는 보호 장치를 풀지 않는다', async () => {

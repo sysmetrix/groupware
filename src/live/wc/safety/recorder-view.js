@@ -376,6 +376,7 @@
       bind(); escT = setInterval(bind, 500);
       if (first && m.steps[0].type !== 'confirm') m.steps[0] = {...m.steps[0], timeoutMs: Math.max(20000, m.steps[0].timeoutMs || 0)}; // 막 연 화면은 첫 칸이 늦게 나온다
       player = createPlayer({
+        screenOf: recFrameDocNow,
         getRootDocs: () => { const x = !recRunMoved() && recFrameDocNow(); return x ? [x] : []; },
         onProgress: (k, res) => { run.log[k] = res; },
         beforeStep: async (s, k) => {

@@ -176,8 +176,8 @@
   }
 
   // ask(kind, info, step): 실행 전에 사람에게 묻는다(없으면 브라우저 확인창). onFail(step, i, res): 'retry' · 'skip' · 그 밖은 중단.
-  function createPlayer({getRootDocs, onProgress, beforeStep, ask, onFail}) {
-    let aborted = false;
+  function createPlayer({getRootDocs, onProgress, beforeStep, ask, onFail, screenOf = () => 0}) {
+    let aborted = false, screen0 = 0; // screen0: 이 단계를 시작한 문서. 단계 도중 화면이 새로 열리면 그 화면에는 손대지 않는다.
     const askUser = ask || (async (kind, info) => window.confirm({danger: `비가역 버튼(“${info.name}”)을 누릅니다. 진행할까요?`, key: 'Enter, Space 또는 Ctrl 조합 키를 누릅니다. 입력 확정·저장이 될 수 있습니다. 진행할까요?', canvas: '그리드(캔버스) 좌표를 클릭합니다. 화면 배율이나 목록 순서가 바뀌었으면 다른 항목이 눌릴 수 있습니다. 진행할까요?', other: `기록한 “${info.was}” 자리에 지금은 “${info.name}”이(가) 있습니다. 그대로 누를까요?`, blank: '이름을 알 수 없는 단추를 누릅니다. 진행할까요?'}[kind]));
     const rowOf = el => { const r = el.closest && el.closest('tr, li, [role="row"]'); return r ? rNorm(r.innerText) : ''; };
     const nameOf = el => recDanger(el) || rNorm(el.innerText || el.value || (el.getAttribute && el.getAttribute('aria-label'))) || '';
@@ -186,13 +186,14 @@
       const before = nameOf(el), row = rowOf(el);
       if (!(await askUser(kind, info, step, el))) throw new Error('사용자가 확인하지 않아 중단');
       if (aborted) throw new Error('재생 중단됨');
-      if (!rVisible(el) || nameOf(el) !== before || rowOf(el) !== row) throw new Error('확인하는 사이 화면이 바뀌어 누르지 않았습니다');
+      if (screenOf() !== screen0 || !rVisible(el) || nameOf(el) !== before || rowOf(el) !== row) throw new Error('확인하는 사이 화면이 바뀌어 누르지 않았습니다');
     };
     const interp = (str, v) => String(str ?? '').replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, k) => v[k.trim()] ?? '');
     const waitTarget = async (framePath, selectors, timeoutMs = 8000, label = '') => {
       const t0 = Date.now();
       while (Date.now() - t0 < timeoutMs) {
         if (aborted) throw new Error('재생 중단됨');
+        if (screenOf() !== screen0) throw new Error('화면이 새로 열렸습니다');
         const top = getRootDocs()[0], doc = top && recFrameDoc(top, framePath);
         if (doc) for (const c of selectors || []) {
           const el = recQuery(doc, c);
@@ -211,6 +212,7 @@
     const sameValue = (a, b) => String(a ?? '') === String(b ?? '') || plain(a) === plain(b);
     const exec = async (step, vars) => {
       let confirmed = false, asked = false;
+      screen0 = screenOf();
       if (step.type === 'confirm') {
         // 확인 문구는 파일 안의 글이 아니라 실행 시점의 실제 대상 버튼 이름으로 만든다(가져온 기록의 문구 위조 방지)
         const na = step.nextAction;
@@ -254,7 +256,7 @@
       }
       else if (step.type === 'check') { if (!!el.checked !== !!step.checked) el.click(); }
       else if (step.type === 'key') { const w = el.ownerDocument.defaultView; el.dispatchEvent(new w.KeyboardEvent('keydown', {key: step.key, ctrlKey: !!step.ctrlKey, bubbles: true})); el.dispatchEvent(new w.KeyboardEvent('keyup', {key: step.key, ctrlKey: !!step.ctrlKey, bubbles: true})); }
-      else if (step.type === 'assert') { const actual = rNorm(el.innerText || el.value || el.textContent), want = interp(step.expectText, vars); if (!actual.includes(want)) throw new Error(`검증 실패: “${want}” ≠ “${actual.slice(0, 40)}”`); }
+      else if (step.type === 'assert') { const actual = rNorm(el.innerText || el.value || el.textContent), want = interp(step.expectText, vars); if (!want || !actual.includes(want)) throw new Error(`검증 실패: “${want}” ≠ “${actual.slice(0, 40)}”`); }
       } finally { AUTO.allow = false; }
       return `${used.by}: ${String(used.value).slice(0, 40)}`;
     };
