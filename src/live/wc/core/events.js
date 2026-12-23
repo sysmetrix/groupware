@@ -5,6 +5,10 @@
   // v1.64: 창 안에서 글을 끌어 고르다 바깥에서 손을 떼도 창이 닫히지 않게, 누르기 시작한 곳을 기억한다.
   let downInDialog = false;
   root.addEventListener('mousedown', e => { downInDialog = e.composedPath().some(n => n && n.dataset && n.dataset.stop); }, true);
+  // 누르고 있는 동안에는 정책 동향의 다시 그리기를 미루고(core/views.js renderMain), 떼면 클릭이 처리된 뒤 밀린 것을 그린다.
+  root.addEventListener('pointerdown', e => { if (e.button === 0) renderMain.press = Date.now(); }, true);
+  const pressEnd = () => { renderMain.press = 0; if (renderMain.late) { renderMain.late = false; setTimeout(renderMain, 50); } };
+  ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, pressEnd, true));
   // 창에 직접 입력한 흔적(검색·명령 입력창은 제외). 바깥을 눌러 닫을 때 입력하던 내용이 있으면 한 번 묻는다.
   root.addEventListener("input", e => {
     if (!e.isTrusted) return;
