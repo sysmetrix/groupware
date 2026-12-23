@@ -277,11 +277,11 @@ async function listCalendars(want) {
     return {ok: false, error: 'timeout'};
   } finally { try { await chrome.tabs.remove(tab.id); } catch (e) { /* 이미 닫힘 */ } await trackTab(tab.id, false); }
 }
-// v1.214 한 달 보기 읽기: 그룹웨어 화면이 띄운 구글 퍼가기 창(같은 탭 안의 iframe)에서 일정 문장만 읽는다. 새 탭을 열지 않는다.
+// v1.217 한 달 보기 읽기: 그룹웨어 화면이 띄운 구글 퍼가기 창(같은 탭 안의 iframe)에서 일정 문장만 읽는다. 새 탭을 열지 않는다.
 // 창은 이름(window.name)으로 찾고, 이름이 다른 창과 구글이 아닌 창에서는 아무것도 읽지 않고 null을 돌려준다. 구글 창 안에서 실행되는 자기 완결 함수다.
 // net: 구글이 일정을 받아 온 캘린더 수(주소에서 캘린더 구분만 센다). 모든 캘린더의 답이 온 뒤의 화면만 다 읽은 것으로 본다.
 function readMonthFrame(name) {
-  if (location.host !== 'calendar.google.com' || window.name !== name) return null;
+  if (location.host !== 'calendar.google.com' || window.name !== name || !/^\/calendar\/(?:u\/\d+\/)?embed$/.test(location.pathname)) return null;
   const cells = [...document.querySelectorAll('[role="gridcell"]')], body = document.body ? document.body.innerText : '';
   const heads = cells.map(c => { const h = c.querySelector('h2'); return h ? h.textContent.trim().slice(0, 60) : ''; });
   const items = [...document.querySelectorAll('[data-eventchip][data-eventid]')].map(e => {
@@ -290,7 +290,8 @@ function readMonthFrame(name) {
   });
   const more = [...document.querySelectorAll('[role="gridcell"] [role="button"], [role="gridcell"] button')].filter(b => /^추가 일정|더보기$/.test((b.getAttribute('aria-label') || '') + b.textContent.trim())).length;
   const net = new Set(performance.getEntriesByType('resource').map(r => (r.name.match(/\/calendar\/v3\/calendars\/([^/?]+)\/events/) || [])[1]).filter(Boolean)).size;
-  return {heads, items, more, net, denied: /볼 수 있는 권한이 없기 때문/.test(body), signin: /accounts\.google\.com/.test(location.href)};
+  const head = document.querySelector('header, [role="banner"]'), ym = ((head && head.innerText) || '').match(/(\d{4})년 (\d{1,2})월/);
+  return {ym: ym ? ym[1] + ym[2].padStart(2, '0') : '', heads, items, more, net, denied: /볼 수 있는 권한이 없기 때문/.test(body), signin: /accounts\.google\.com/.test(location.href)};
 }
 const FRAME_NAME_RE = /^bwyfgw-[a-z0-9]{8,40}$/;
 async function readMonth(tabId, name, cals, aborted) {
@@ -302,13 +303,13 @@ async function readMonth(tabId, name, cals, aborted) {
     try { hit = (await chrome.scripting.executeScript({target, func: readMonthFrame, args: [name]}) || []).find(x => x && x.result); } catch (e) { target = {tabId, allFrames: true}; continue; }
     if (!hit) { target = {tabId, allFrames: true}; continue; }
     if (typeof hit.frameId === 'number') target = {tabId, frameIds: [hit.frameId]};
-    const r = hit.result, key = JSON.stringify([r.heads, r.items.length, r.net, r.more, r.denied]);
+    const r = hit.result, key = JSON.stringify([r.ym, r.heads, r.items.length, r.net, r.more, r.denied]);
     if (key !== last) { last = key; since = Date.now(); }
     if (!r.heads.length) continue;
     seen = r;
     const still = Date.now() - since, all = r.net >= cals;
     // 모든 캘린더의 답이 왔으면 0.7초, 아직이면 6초 동안 변화가 없을 때 받는다(그때는 덜 읽었을 수 있다고 알린다).
-    if (all ? still >= 700 : still >= 6000) return {ok: true, heads: r.heads.slice(0, 42), items: r.items.slice(0, 1500), more: r.more, denied: r.denied, settled: all};
+    if (all ? still >= 700 : still >= 6000) return {ok: true, ym: r.ym || '', heads: r.heads.slice(0, 42), items: r.items.slice(0, 1500), more: r.more, denied: r.denied, settled: all};
   }
   return aborted() ? {ok: false, error: 'aborted'} : {ok: false, error: seen && seen.denied ? 'denied' : seen ? 'slow' : 'no-frame'};
 }

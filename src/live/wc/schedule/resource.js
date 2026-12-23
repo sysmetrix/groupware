@@ -84,7 +84,7 @@
     if (b) b.disabled = !st.ok || s.confirm;
   }
 
-  // v1.214 자원별 하루 보기: 자원을 하나씩 눌러 보지 않아도 그날 어느 자원이 언제 비었는지 한눈에 본다. 빈 곳을 누르면 그 자원·시간이 예약 칸에 들어간다.
+  // v1.217 자원별 하루 보기: 자원을 하나씩 눌러 보지 않아도 그날 어느 자원이 언제 비었는지 한눈에 본다. 빈 곳을 누르면 그 자원·시간이 예약 칸에 들어간다.
   const RES_FROM = 7, RES_TO = 22;
   function resBoardHtml(s) {
     if (!s.list || s.list.length < 2 || !resInScope(s)) return '';
@@ -99,8 +99,8 @@
   async function resSlot(seq, x, box) {
     const m = Math.max(0, Math.floor((RES_FROM * 60 + (x - box.left) / box.width * (RES_TO - RES_FROM) * 60) / 30) * 30), a = R.minToHm(m), z = R.minToHm(Math.min(m + 60, 23 * 60 + 30));
     resSyncForm();
-    const s = resState(), date = s.date;
-    if (s.sel !== seq) { s.sel = seq; resInvalidate(); await resLoad(true); if (S.res !== s || s.sel !== seq || s.date !== date) return; }
+    const s = resState(), date = s.date, pick = s.slotPick = {}; // 마지막에 누른 칸만 예약 칸에 넣는다
+    if (s.sel !== seq || !s.bookings) { if (s.sel !== seq) { s.sel = seq; resInvalidate(); s.slotPick = pick; } await resLoad(true); if (S.res !== s || s.slotPick !== pick || s.sel !== seq || s.date !== date || !resInScope(s)) return; }
     if (resIsPeriod(s)) { s.pform.st = a; s.pform.auto = false; } else { s.form.start = a; s.form.end = z; s.form.auto = false; }
     s.check = null; s.done = null;
     renderMain(); const t = $('#resTitle'); if (t) t.focus();
@@ -281,7 +281,7 @@
     if (z && !s.form.auto) s.form.end = z.value;
     if (d) s.form.desc = d.value;
   }
-  const resInvalidate = () => { const s = resState(); s.rev++; s.check = null; s.done = null; s.form.auto = true; s.pform.auto = true; };
+  const resInvalidate = () => { const s = resState(); s.rev++; s.slotPick = null; s.check = null; s.done = null; s.form.auto = true; s.pform.auto = true; };
   function resDay(v) { resSyncForm(); const s = resState(); const n = Number(v); s.date = n ? resShift(s.date || resToday(), n) : resToday(); resInvalidate(); return resLoad(true); }
   function resSel(v) { resSyncForm(); resState().sel = v; resInvalidate(); return resLoad(true); }
   // 시간표의 빈 칸 → 예약 칸(1시간, 빈 칸이 더 짧으면 그만큼)을 채우고 예약명으로 간다.

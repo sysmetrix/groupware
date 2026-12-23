@@ -1,4 +1,4 @@
-// GW 비서 · 일정 등록 창 하나 (그룹웨어·구글 캘린더 공용, v1.214)
+// GW 비서 · 일정 등록 창 하나 (그룹웨어·구글 캘린더 공용, v1.217)
 // 날짜는 날짜 고르기, 시각은 목록에서 고른다. 고르는 동안 그 시간에 이미 있는 일정을 알려 준다.
 // 저장은 사용자가 한다: 그룹웨어는 등록 창을 채워 열고 [등록]을, 구글은 작성 화면을 채워 열고 [저장]을 직접 누른다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
@@ -44,10 +44,13 @@
   // 종일 일정은 휴가·출장처럼 자리를 비우는 것만 알린다. 그 시간에 이미 있는 일정(읽어 둔 그룹웨어·구글 일정과 내 근태 신청). 읽지 않은 달이면 아무 말도 하지 않는다.
   function evBusy(f) {
     if (!f.start) return [];
-    const d8 = f.start.replace(/-/g, ''), hit = (a, b) => f.allDay || !a || (a < f.to && (b || a) > f.from), cals = gsyncCals(), out = [];
-    for (const e of gvEvents(d8.slice(0, 6))) if (R.gviewOn(e, d8) && !e.ro && (e.allDay ? f.allDay || R.gviewAttend(e, cals.find(c => c.id === e.cid)) : R.gviewBar(e) || hit(e.from, e.to))) out.push(`${e.allDay ? '종일' : e.from} ${e.title}`);
-    for (const e of calSchedData(d8.slice(0, 6)).events) if (calEventDays(e).includes(f.start) && (e.allDay || hit(hm12(e.start), hm12(e.end)))) out.push(`${e.allDay ? '종일' : hm12(e.start)} ${e.title}`);
-    for (const x of myAppInfos(d8) || []) if (x && x.item && !/시간외|연장|휴일근무|조기/.test(x.item)) out.push(`내 신청 ${x.item}${x.time ? ' ' + x.time : ''}`);
+    const cals = gsyncCals(), out = [], a = f.start.replace(/-/g, ''), z = (f.end || f.start).replace(/-/g, ''), many = z > a, md = d => (many ? `${+d.slice(4, 6)}/${+d.slice(6)} ` : '');
+    for (let d8 = a, n = 0; d8 <= z && n < 31; d8 = R.gviewShift(d8, 1), n++) {
+      const from = d8 === a ? f.from : '00:00', to = d8 === z ? f.to : '24:00', hit = (x, y) => f.allDay || !x || (x < to && (y || x) >= from && !(y && y <= from)); // 가운데 날은 하루 전체
+      for (const e of gvEvents(d8.slice(0, 6))) if (R.gviewOn(e, d8) && !e.ro && (e.allDay ? f.allDay || R.gviewAttend(e, cals.find(c => c.id === e.cid)) : hit(e.start < d8 ? '00:00' : e.from, e.end > d8 ? '24:00' : e.to))) out.push(`${md(d8)}${e.allDay ? '종일' : e.from} ${e.title}`);
+      for (const e of calSchedData(d8.slice(0, 6)).events) if (calEventDays(e).includes(ymd8(d8)) && (e.allDay || hit(String(e.start).slice(0, 8) < d8 ? '00:00' : hm12(e.start), String(e.end || e.start).slice(0, 8) > d8 ? '24:00' : hm12(e.end)))) out.push(`${md(d8)}${e.allDay ? '종일' : hm12(e.start)} ${e.title}`);
+      for (const x of myAppInfos(d8) || []) if (x && x.item && !/시간외|연장|휴일근무|조기/.test(x.item)) out.push(`${md(d8)}내 신청 ${x.item}${x.time ? ' ' + x.time : ''}`);
+    }
     return [...new Set(out)];
   }
   const hm12 = v => (/^\d{12}/.test(v || '') ? `${v.slice(8, 10)}:${v.slice(10, 12)}` : '');

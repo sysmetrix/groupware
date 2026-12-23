@@ -58,7 +58,7 @@
       lPort.postMessage({want: typeof m.want === 'string' ? m.want.slice(0, 200) : ''});
       return;
     }
-    // v1.214 한 달 일정 읽기: 이 화면이 띄운 구글 창의 이름과 캘린더 수만 전하고, 그 창에서 읽은 일정 문장을 돌려받는다(읽기 전용).
+    // v1.217 한 달 일정 읽기: 이 화면이 띄운 구글 창의 이름과 캘린더 수만 전하고, 그 창에서 읽은 일정 문장을 돌려받는다(읽기 전용).
     if (m.bwyfgw === 'gcal-month') {
       if (typeof m.name !== 'string' || !/^bwyfgw-[a-z0-9]{8,40}$/.test(m.name)) return;
       var gDone = false;

@@ -1,16 +1,16 @@
-// GW 비서 · 구글 캘린더를 비서 화면으로 그리기 (v1.214)
+// GW 비서 · 구글 캘린더를 비서 화면으로 그리기 (v1.217)
 // 예전에는 구글 퍼가기 화면(iframe)을 그대로 끼워 넣어, 누를 수도 거를 수도 찾을 수도 없었다. 이제 확장이 그 화면에서 읽은 일정으로 월·주·목록을 직접 그린다.
 // - 읽기: 보이지 않는 구글 창 하나로 한 달을 한 번에 읽는다(새 탭 없음). 칸의 '일정 N개'와 읽은 수가 다르면 그 날을 알린다.
 // - 읽은 일정은 저장하지 않는다. 이 탭이 열려 있는 동안만 쓴다. 고치기·지우기는 구글 화면에서 사용자가 한다.
 // - 확장이 예전 판이거나 읽지 못하면 예전처럼 구글 원본 화면(schedule/gcal.js)을 보인다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const GV = {owner: '', m: {}, wait: [], run: '', until: 0, bound: false}, GV_TTL = 10 * 60000;
+  const GV = {owner: '', m: {}, wait: [], run: null, until: 0, bound: false}, GV_TTL = 10 * 60000;
   const gvHasBridge = () => document.documentElement.getAttribute('data-bwyfgw-gcal-month') === '1';
   const gvUsable = () => allowed('googleCalendar') && gvHasBridge() && !!String(gcalCfg().email || '').trim();
   const gvOwner = () => currentKey + '|' + gsyncScope(gcalCfg());
   // 그룹웨어 사용자나 구글 계정·캘린더 설정이 바뀌면 앞 자료를 버린다(다른 계정의 일정이 남지 않게).
-  function gvCache() { const o = gvUsable() ? gvOwner() : ''; if (GV.owner !== o) Object.assign(GV, {owner: o, m: {}, wait: [], run: ''}); return GV.m; }
+  function gvCache() { const o = gvUsable() ? gvOwner() : ''; if (GV.owner !== o) Object.assign(GV, {owner: o, m: {}, wait: [], run: null}); return GV.m; }
   const gvSlot = mk => gvCache()[mk] || null;
   const gvToday = () => today().replace(/-/g, '');
   function gvState() { const s = S.gcalv = S.gcalv || {date: '', day: '', ev: '', q: '', early: false}; if (!/^\d{8}$/.test(s.date)) { s.date = gvToday(); s.day = s.date; } return s; }
@@ -54,11 +54,12 @@
   async function gvPump() {
     if (!GV.bound) { GV.bound = true; const back = () => { if (document.hidden) return; gvBack(); gvPump(); }; document.addEventListener('visibilitychange', back); window.addEventListener('focus', back); }
     if (GV.run || !GV.wait.length || document.hidden) return; // 가려진 탭에서는 구글이 화면을 그리지 않는다. 다시 보일 때 이어서 읽는다.
-    const owner = GV.owner, mk = GV.run = GV.wait.shift(), s = GV.m[mk];
+    const mk = GV.wait.shift(), run = GV.run = {mk}, s = GV.m[mk]; // run: 이 읽기의 표. 계정·설정이 바뀌면 새것으로 갈리므로, 늦게 온 옛 답은 버린다(설정을 바꿨다 되돌려도)
     let r = {ok: false, error: 'failed'};
     try { r = await gvRead(mk); } catch (e) { logError('gcal.month', String((e && e.message) || e).slice(0, 80)); }
-    if (gvCache() && GV.owner !== owner) { gvPaint(); return; }
-    GV.run = '';
+    gvCache();
+    if (GV.run !== run) { gvPaint(); return; }
+    GV.run = null;
     s.busy = false; s.at = Date.now(); s.err = '';
     if (!r || !r.ok) { s.err = GV_ERR[r && r.error] || GV_ERR.failed; logError('gcal.month', (r && r.error) || 'failed'); }
     else {
@@ -150,18 +151,21 @@
     const days = [...new Set(hit.map(e => e.start))];
     return `<div class="gv-find"><b>“${esc(st.q.trim())}” ${hit.length}건</b><span class="muted">읽어 둔 ${esc(span)}에서 찾았습니다.</span><button type="button" class="btn sm" data-act="gvFindAll">${ic('ext')}구글에서 전체 기간 찾기</button></div>${hit.length ? `<div class="ag" role="list">${gvDaysHtml(hit.map(e => ({...e, end: e.start, to: e.end > e.start ? '' : e.to})), days)}</div>` : '<div class="gv-empty">맞는 일정이 없습니다. 다른 낱말로 찾거나 구글에서 전체 기간을 찾아보세요.</div>'}`;
   }
+  // 그날의 일정을 빠짐없이 읽었는지. 아니면 '없음'이나 '빈 시간'을 말하지 않는다.
+  const gvKnown = d8 => { const s = gvSlot(gvMk()), x = s && s.data; return !!x && !s.err && !x.denied && x.settled && !x.missing.includes(d8) && R.gviewGridDays(gvMk()).includes(d8); };
   function gvPanel(list) {
     const st = gvState(), d = st.day;
     if (!d) return '';
+    const known = gvKnown(d), hidden = R.gviewDayList(gvEvents(gvMk()), d).length - R.gviewDayList(list, d).length;
     const l = R.gviewDayList(list, d), cals = gsyncCals(), clash = R.gviewClashes(l, d, e => cals.find(c => c.id === e.cid)), wh = typeof workHours === 'function' ? workHours() : {start: '09:00', end: '18:00'}, dow = R.gviewDow(d), n = R.dday(ymd8(d));
-    const free = d >= gvToday() && dow > 0 && dow < 6 && !gvHolidays([d]).size ? R.gviewFree(l, d, wh.start, wh.end) : [];
+    const free = known && d >= gvToday() && dow > 0 && dow < 6 && !gvHolidays([d]).size ? R.gviewFree(gvEvents(gvMk()), d, wh.start, wh.end) : []; // 숨긴 캘린더의 일정도 자리를 차지한다
     const item = e => {
       const on = st.ev === e.key, text = `${e.title}\n${gvWhen(e)}${e.place ? '\n장소: ' + e.place : ''}`;
       return `<div class="gv-item${on ? ' on' : ''}${gvPast(e) ? ' past' : ''}" style="--gc:${e.color}"><button type="button" class="gv-item-h" data-act="gvEv" data-k="${esc(e.key)}" data-v="${d}" aria-expanded="${on}"><span class="gv-item-t">${gvTitle(e.title)}</span><span class="muted">${e.allDay ? '종일' : e.end > e.start ? esc(gvWhen(e)) : esc(gvTime(e))} · ${esc(e.cal)}${e.place && !on ? ` · ${esc(e.place)}` : ''}</span>${clash[e.key] ? `<span class="gv-clash" title="${esc(clash[e.key].join(', '))}"><b>겹침</b><span>${esc(clash[e.key][0])}</span>${clash[e.key].length > 1 ? `외 ${clash[e.key].length - 1}건` : ''}</span>` : ''}</button>
         ${on ? `<dl class="gv-dl-info"><dt>일시</dt><dd>${esc(gvWhen(e))}</dd>${e.place ? `<dt>장소</dt><dd>${esc(e.place)}</dd>` : ''}<dt>캘린더</dt><dd>${esc(e.cal)}</dd></dl><div class="acts">${e.ro ? '' : `<button type="button" class="btn sm primary" data-act="gvEdit" data-v="${esc(e.eid)}">${ic('ext')}구글에서 열어 수정</button>`}${e.ro ? '' : `<button type="button" class="btn sm" data-act="gvTodo" data-k="${esc(e.key)}">할 일로 추가</button><button type="button" class="btn sm" data-act="gvToGw" data-k="${esc(e.key)}">그룹웨어에도 등록</button>`}<button type="button" class="btn sm" data-act="copy" data-v="${esc(text)}">복사</button></div>` : ''}</div>`;
     };
-    return `<aside class="box cal-day gv-day" aria-label="${gvMd(d)} 일정"><div class="cal-day-head"><div><h2>${gvMd(d)} (${WD[dow]})${n === 0 ? ' <span class="bdg info">오늘</span>' : ''}</h2><span class="muted">일정 ${l.length}건</span></div><button type="button" class="btn sm" data-act="gcalNew" data-v="${d}">${ic('plus')}이 날 새 일정</button>${allowed('resource') ? `<button type="button" class="btn sm" data-act="calReserve" data-v="${d}">자원 예약</button>` : ''}<button type="button" class="btn sm ghost" data-act="gvDay" data-v="" aria-label="날짜 상세 닫기">닫기</button></div>
-      ${l.length ? `<div class="gv-items">${l.map(item).join('')}</div>` : '<p class="muted">이 날은 일정이 없습니다.</p>'}
+    return `<aside class="box cal-day gv-day" aria-label="${gvMd(d)} 일정"><div class="cal-day-head"><div><h2>${gvMd(d)} (${WD[dow]})${n === 0 ? ' <span class="bdg info">오늘</span>' : ''}</h2><span class="muted">일정 ${l.length}건${hidden ? ` · 숨긴 캘린더에 ${hidden}건` : ''}</span></div><button type="button" class="btn sm" data-act="gcalNew" data-v="${d}">${ic('plus')}이 날 새 일정</button>${allowed('resource') ? `<button type="button" class="btn sm" data-act="calReserve" data-v="${d}">자원 예약</button>` : ''}<button type="button" class="btn sm ghost" data-act="gvDay" data-v="" aria-label="날짜 상세 닫기">닫기</button></div>
+      ${l.length ? `<div class="gv-items">${l.map(item).join('')}</div>` : `<p class="muted">${known ? hidden ? '표시 중인 캘린더에는 일정이 없습니다.' : '이 날은 일정이 없습니다.' : (gvSlot(gvMk()) || {}).data ? '이 날의 일정을 다 읽지 못했습니다. 일정이 더 있을 수 있습니다.' : '일정을 읽는 중입니다.'}</p>`}
       ${free.length ? `<div class="gv-free"><h3>근무시간 중 빈 시간</h3><div>${free.map(([a, b]) => `<button type="button" class="chip" data-act="gcalNew" data-v="${d}" data-s="${a}" data-e="${b}" aria-label="${a}부터 ${b}까지 비어 있음, 새 일정 적기">${a}~${b}</button>`).join('')}</div></div>` : ''}</aside>`;
   }
   function gvStatHtml(mk) {

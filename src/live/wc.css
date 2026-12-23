@@ -3755,7 +3755,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .cal-day-head{flex-wrap:wrap}
 .wc .cal-day-head>div{flex:1 1 100%;min-width:0}
 .wc .cu-back{margin:0 0 10px}
-/* v1.214 일정·예약: 비서가 직접 그리는 구글 캘린더(월·주·목록), 일정 등록 창, 자원별 하루 보기. --gc는 캘린더 색 */
+/* v1.217 일정·예약: 비서가 직접 그리는 구글 캘린더(월·주·목록), 일정 등록 창, 자원별 하루 보기. --gc는 캘린더 색 */
 .wc .ev.g[style]{border:1px solid color-mix(in srgb,var(--gc) 45%,var(--line));border-left:3px solid var(--gc);color:var(--fg)}
 .wc .legend i.ev.g{border:1px dashed var(--muted)}
 .wc .gv-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}

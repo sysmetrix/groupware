@@ -20,7 +20,7 @@ test('일정 문장: 시간·종일·여러 날·시각만·공휴일을 모두 
   for (const bad of ['', '알 수 없는 글', '할 일: 청소, 2026년 12월 5일']) assert.equal(V.gviewParseText(bad), null);
 });
 
-const grid = mk => { const days = V.gviewGridDays(mk), n = days.map(() => 0), items = []; const md = d => `${+d.slice(4, 6)}월 ${+d.slice(6)}일`; return {add(text, d8s, id = text, cal = 'me@m') { for (const d of d8s) { const i = days.indexOf(d); n[i]++; items.push({t: text, e: eid(id, cal), d: i}); } return this; }, raw(fix = x => x) { return {items, heads: days.map((d, i) => fix(n[i] ? `일정 ${n[i]}개, ${md(d)} (요일)` : `일정 없음, ${md(d)} (요일)`, d))}; }}; };
+const grid = mk => { const days = V.gviewGridDays(mk), n = days.map(() => 0), items = []; const md = d => `${+d.slice(4, 6)}월 ${+d.slice(6)}일`; return {add(text, d8s, id = text, cal = 'me@m') { for (const d of d8s) { const i = days.indexOf(d); n[i]++; items.push({t: text, e: eid(id, cal), d: i}); } return this; }, raw(fix = x => x) { return {ym: mk, items, heads: days.map((d, i) => fix(n[i] ? `일정 ${n[i]}개, ${md(d)} (요일)` : `일정 없음, ${md(d)} (요일)`, d))}; }}; };
 test('한 달 읽기: 여러 날 일정은 한 건으로 모으고, 건수가 다르면 그 날을 알리고, 다른 달이면 쓰지 않는다', () => {
   assert.equal(V.gviewGridDays('202612').length, 35); assert.equal(V.gviewGridDays('202602').length, 28); assert.equal(V.gviewGridDays('202608').length, 42); assert.equal(V.gviewGridDays('202612')[0], '20261129');
   const g = grid('202612').add('2026년 12월 13일 09:00~2026년 12월 14일 18:00, 여행, 캘린더: 일상, 위치 없음, ', ['20261213', '20261214']).add('10:00~11:00, 회의, 캘린더: 5 근태, 위치 없음, 2026년 12월 1일', ['20261201'], 'x', 'abc123@g');
@@ -28,7 +28,10 @@ test('한 달 읽기: 여러 날 일정은 한 건으로 모으고, 건수가 �
   assert.deepEqual(r.events.map(e => e.title), ['회의', '여행']); assert.deepEqual(r.missing, []); assert.equal(r.bad, '');
   assert.equal(V.gviewCalOf(r.events[0], cals).id, 'abc123@group.calendar.google.com'); assert.equal(V.gviewCalOf(r.events[1], cals).id, 'me@example.com');
   assert.deepEqual(V.gviewReadMonth(g.raw((h, d) => d === '20261201' ? h.replace('1개', '3개') : h), '202612').missing, ['20261201']);
-  assert.equal(V.gviewReadMonth(g.raw(), '202701').bad, 'grid'); assert.equal(V.gviewReadMonth({heads: Array(35).fill('일정 없음, 3월 1일 (일요일)'), items: []}, '202612').bad, 'month'); assert.equal(V.gviewReadMonth(null, '202612').bad, 'grid');
+  assert.equal(V.gviewReadMonth(g.raw(), '202701').bad, 'grid'); assert.equal(V.gviewReadMonth({ym: '202612', heads: Array(35).fill('일정 없음, 3월 1일 (일요일)'), items: []}, '202612').bad, 'month'); assert.equal(V.gviewReadMonth(null, '202612').bad, 'grid');
+  assert.equal(V.gviewReadMonth({...g.raw(), ym: '202012'}, '202612').bad, 'month', '요일이 같은 다른 해');
+  const old = grid('202612').add('10:00~11:00, 옛 회의, 캘린더: 일상, 위치 없음, 2020년 12월 1일', ['20261201']); assert.deepEqual(V.gviewReadMonth(old.raw(), '202612').missing, ['20261201']);
+  const two = [{id: 'team@example.com', name: '가'}, {id: 'team@gmail.com', name: '나'}]; assert.equal(V.gviewCalOf({calKey: 'team@m', cal: '?'}, two).name, '나'); assert.equal(V.gviewCalOf({calKey: 'team@x', cal: '?'}, two), null);
 });
 const ev = (title, start, from = '', to = '', o = {}) => ({key: title, title, cal: '일상', place: '', start, end: start, from, to, allDay: !from, ...o});
 test('배치: 막대는 겹치지 않는 줄에, 겹치는 시간은 옆 칸에 둔다', () => {
@@ -43,6 +46,7 @@ test('겹침·빈 시간: 근태는 겹침으로 세지 않고, 빈 시간에서
   const l = [ev('회의', '20261214', '10:00', '11:00'), ev('면담', '20261214', '10:30', '12:00'), ev('관내출장(4)', '20261214', '14:00', '18:00', {cal: '5 근태', cid: cals[1].id}), ev('기념일', '20261214')];
   assert.deepEqual(V.gviewClashes(l, '20261214', e => cals.find(c => c.id === e.cid)), {회의: ['면담'], 면담: ['회의']});
   assert.deepEqual(V.gviewFree(l, '20261214'), [['09:00', '10:00'], ['12:00', '14:00']]); assert.deepEqual(V.gviewFree([], '20261214'), [['09:00', '18:00']]);
+  assert.deepEqual(V.gviewFree([ev('대체휴가', '20261214')], '20261214'), [], '종일 휴가인 날은 비었다고 하지 않는다'); assert.deepEqual(V.gviewFree([ev('기념일', '20261214')], '20261214'), [['09:00', '18:00']]);
 });
 test('달 옮기기·찾기·새 일정 확인', () => {
   assert.equal(V.gviewShiftMonth('20270131', 1), '20270228'); assert.equal(V.gviewShiftMonth('20261201', 1), '20270101'); assert.equal(V.gviewWeekStart('20261223'), '20261220');
@@ -71,13 +75,13 @@ test('확장 한 달 읽기: 같은 탭의 이름이 맞는 창만 읽고, 모�
 });
 test('확장 한 달 읽기: 구글이 아닌 창과 이름이 다른 창에서는 아무것도 읽지 않는다', () => {
   const s = read('ext/background.js'), fn = s.slice(s.indexOf('function readMonthFrame('), s.indexOf('const FRAME_NAME_RE'));
-  const run = (host, name) => vm.runInNewContext(`(${fn.trim()})('bwyfgw-gmabcdefgh12')`, {location: {host, href: 'https://' + host + '/'}, window: {name}, performance: {getEntriesByType: () => []}, document: {querySelectorAll: () => [], body: null}, Set});
-  assert.equal(run('gw.bwyf.or.kr', 'bwyfgw-gmabcdefgh12'), null); assert.equal(run('calendar.google.com', 'other'), null); assert.equal(run('calendar.google.com', 'bwyfgw-gmabcdefgh12').heads.length, 0);
+  const run = (host, name, path = '/calendar/u/0/embed') => vm.runInNewContext(`(${fn.trim()})('bwyfgw-gmabcdefgh12')`, {location: {host, href: 'https://' + host + path, pathname: path}, window: {name}, performance: {getEntriesByType: () => []}, document: {querySelectorAll: () => [], querySelector: () => null, body: null}, Set});
+  assert.equal(run('gw.bwyf.or.kr', 'bwyfgw-gmabcdefgh12'), null); assert.equal(run('calendar.google.com', 'other'), null); assert.equal(run('calendar.google.com', 'bwyfgw-gmabcdefgh12', '/calendar/u/0/r/settings'), null); assert.equal(run('calendar.google.com', 'bwyfgw-gmabcdefgh12').heads.length, 0);
 });
 test('화면: 새 확장이 아니면 원본 화면을 보이고, 읽은 일정은 저장하지 않으며, 구글을 고치지 않는다', () => {
   const v = read('wc/schedule/gcal-view.js'), n = read('wc/schedule/new-event.js');
   assert.match(read('wc/schedule/gcal.js'), /if \(gvNative\(\)\) return gvView\(c\);/); assert.match(v, /const gvUsable = \(\) => allowed\('googleCalendar'\) && gvHasBridge\(\)/);
-  assert.doesNotMatch(v, /store\.set|localStorage|LS\./); assert.doesNotMatch(v + n, /fetch\(/); assert.match(v, /GV\.owner !== owner\) \{ gvPaint\(\); return; \}/);
+  assert.doesNotMatch(v, /store\.set|localStorage|LS\./); assert.doesNotMatch(v + n, /fetch\(/); assert.match(v, /GV\.run !== run\) \{ gvPaint\(\); return; \}/); assert.match(v, /const free = known &&/);
   assert.match(read('ext/bridge.js'), /data-bwyfgw-gcal-month/);
 });
 test('설정 옮기기: 숨긴 캘린더·긴 제목 보기 같은 새 설정도 함께 옮기고, 없는 캘린더는 뺀다', () => {

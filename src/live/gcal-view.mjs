@@ -27,7 +27,7 @@ export function gviewGridDays(mk) {
 export function gviewEid(eid) {
   try {
     const b = String(eid || '').replace(/-/g, '+').replace(/_/g, '/'), s = atob(b + '==='.slice((b.length + 3) % 4)), i = s.lastIndexOf(' ');
-    return i > 0 ? {id: s.slice(0, i), cal: s.slice(i + 1).replace(/@[^@]*$/, '').toLowerCase()} : {id: '', cal: ''};
+    return i > 0 ? {id: s.slice(0, i), cal: s.slice(i + 1).toLowerCase()} : {id: '', cal: ''};
   } catch { return {id: '', cal: ''}; }
 }
 const GV_DATE = '(\\d{4})년 (\\d{1,2})월 (\\d{1,2})일';
@@ -68,6 +68,7 @@ export function gviewParseText(text) {
 export function gviewReadMonth(raw, mk) {
   const days = gviewGridDays(mk), heads = (raw && raw.heads) || [], items = (raw && raw.items) || [];
   if (heads.length !== days.length) return {events: [], days, missing: days, bad: 'grid'};
+  if (raw.ym !== mk) return {events: [], days, missing: days, bad: 'month'}; // 요일 배치가 같은 다른 해의 같은 달을 받지 않는다
   const md = d8 => `${+d8.slice(4, 6)}월 ${+d8.slice(6, 8)}일`;
   if (![0, days.length - 1].every(i => String(heads[i]).includes(md(days[i]) + ' '))) return {events: [], days, missing: days, bad: 'month'};
   const map = new Map(), got = days.map(() => 0), broken = new Set();
@@ -75,7 +76,7 @@ export function gviewReadMonth(raw, mk) {
     if (!x || !(x.d >= 0) || !days[x.d]) continue;
     got[x.d]++;
     const p = gviewParseText(x.t);
-    if (!p) { broken.add(days[x.d]); continue; }
+    if (!p || !gviewOn(p, days[x.d])) { broken.add(days[x.d]); continue; }
     const eid = /^[A-Za-z0-9_-]{8,600}={0,2}$/.test(x.e || '') ? x.e : '', key = (eid || p.title + '|' + p.cal) + '|' + p.start + p.from; // 여러 날 일정은 칸마다 되풀이해 나오므로 한 건으로 모은다
     if (!map.has(key)) { const g = gviewEid(eid); map.set(key, {...p, key, eid, calKey: g.cal, day0: days[x.d]}); }
   }
@@ -83,10 +84,10 @@ export function gviewReadMonth(raw, mk) {
   return {events: gviewSort([...map.values()]), days, missing, bad: ''};
 }
 export const gviewSort = list => list.slice().sort((a, b) => a.start.localeCompare(b.start) || (b.allDay - a.allDay) || a.from.localeCompare(b.from) || a.title.localeCompare(b.title, 'ko'));
-/** 캘린더 설정 목록에서 이 일정의 캘린더(주소 앞부분이 같거나, 이름이 같은 것이 하나뿐일 때). */
+/** 캘린더 설정 목록에서 이 일정의 캘린더. 주소가 같은 것, 없으면 이름이 같은 것이 하나뿐일 때만. 구분할 수 없으면 null. */
 export function gviewCalOf(ev, cals) {
-  const list = cals || [], local = id => String(id || '').replace(/@[^@]*$/, '').toLowerCase();
-  const byId = ev.calKey && list.find(c => local(c.id) === ev.calKey);
+  const list = cals || [], short = id => String(id || '').toLowerCase().replace(/@gmail\.com$/, '@m').replace(/@group\.calendar\.google\.com$/, '@g').replace(/@group\.v\.calendar\.google\.com$/, '@v');
+  const byId = ev.calKey && list.find(c => short(c.id) === short(ev.calKey));
   if (byId) return byId;
   const same = list.filter(c => String(c.name || '').trim() === ev.cal);
   return same.length === 1 ? same[0] : null;
@@ -139,8 +140,9 @@ export function gviewClashes(events, d8, calOf = () => null) {
   for (const a of l) for (const b of l) if (a !== b && a.from < b.to && b.from < a.to) (out[a.key] = out[a.key] || []).push(b.title);
   return out;
 }
-/** 근무시간 안의 빈 시간(30분 이상). 휴가·출장처럼 자리를 비우는 근태 일정은 바쁜 시간으로 본다. */
+/** 근무시간 안의 빈 시간(30분 이상). 휴가·출장처럼 자리를 비우는 일정은 종일이어도 바쁜 시간으로 본다. 그 밖의 종일 일정(기념일·마감)은 시간을 차지하지 않는다. */
 export function gviewFree(events, d8, from = '09:00', to = '18:00') {
+  if (events.some(e => e.allDay && gviewOn(e, d8) && ['trip', 'leave'].includes(gsyncKindOfTitle(e.title)))) return [];
   const a = gvMin(from), b = gvMin(to), busy = events.filter(e => gviewOn(e, d8) && !(gviewBar(e) && e.allDay)).map(e => [e.start < d8 ? 0 : gvMin(e.from) ?? 0, e.end > d8 ? 1440 : gvMin(e.to) ?? (gvMin(e.from) ?? 0)]).sort((x, y) => x[0] - y[0]), out = [];
   let cur = a; const hm = m => `${gvPad(Math.floor(m / 60))}:${gvPad(m % 60)}`;
   for (const [s, e] of busy) { if (s - cur >= 30 && s <= b) out.push([hm(cur), hm(s)]); else if (s > b) break; cur = Math.max(cur, e); }
