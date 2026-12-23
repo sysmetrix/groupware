@@ -122,7 +122,7 @@
     return `<div class="pol-ff">${polFieldTodo(c, st('notice'), st('mnotice'))}${polFieldFac(c)}<div class="pol-ff-two">${polFieldSupport(c, st('benefit'))}${polFieldPop(c)}</div>${polFieldLinks(c)}${polBoardFold(c)}</div>`;
   }
   // 지표 카드 계산. 정책·기획 첫 화면과 분석 모음(시설·현장)이 함께 쓴다.
-  const polKpisOf = c => R.policyKpis({t8: c.t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), mnotices: c.rows('mnotice'), gov: c.rows('gov'), benefits: c.rows('benefit'), popPts: polPopSeriesFor(c.topic), popChange: c.pc, ageLabel: c.age[1], facility: c.fac, certN: c.cert ? c.cert.n : 0});
+  const polKpisOf = c => R.policyKpis({t8: c.t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), mnotices: c.rows('mnotice'), gov: 'govStat' in c ? c.govStat : c.rows('gov'), govNews: !!c.govCapped, benefits: c.rows('benefit'), popPts: polPopSeriesFor(c.topic), popChange: c.pc, ageLabel: c.age[1], facility: c.fac, certN: c.cert ? c.cert.n : 0});
   function polDashMode(c) {
     if (c.p.role === 'public-management' && typeof polPublicManagementView === 'function') return polPublicManagementView(c);
     if (c.p.role !== 'plan') return polFieldDash(c);

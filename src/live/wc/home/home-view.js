@@ -595,12 +595,15 @@
     if (news) homeReplaceHtml(news, homeNewsHtml());
   }
   // 홈에 들어온 뒤 한 번 받기를 시작한다(화면을 먼저 그리고 1초 뒤). 같은 조건에서 이미 받아 둔 자료는 각 조각이 다시 받지 않는다.
-  let homeInfoTimer = 0;
-  function homeInfoKick() {
+  let homeInfoTimer = 0, homeInfoFull = false;
+  // light: 홈을 열어 둔 채 자동 새로고침이 돌 때. 날씨·뉴스만 보고(각자 20분·1시간이 지났을 때만 받는다) 정책 자료 전체는 건드리지 않는다. v1.212
+  function homeInfoKick(light = false) {
     clearTimeout(homeInfoTimer);
+    homeInfoFull = homeInfoFull || !light; // 가벼운 갱신이 겹쳐도 처음 받기(전체) 예약을 잃지 않는다
     homeInfoTimer = setTimeout(() => {
+      const full = homeInfoFull; homeInfoFull = false;
       if (S.view !== 'home') return;
-      if (!hmOff('policy') && typeof policyHomeKick === 'function') policyHomeKick();
+      if (full && !hmOff('policy') && typeof policyHomeKick === 'function') policyHomeKick();
       if ((!hmOff('weather') || !hmOff('news')) && typeof outlookKick === 'function') outlookKick();
     }, 1000);
   }

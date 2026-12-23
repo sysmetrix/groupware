@@ -37,12 +37,13 @@
     const c = {p, keys, topic, region, t8, ym, demo, noKey: !keys.dataGo && !demo, bill: p.cache['bill:' + k], law: p.cache['law:' + k], ord: p.cache['ordin:' + region.id + ':' + k], ordAll: p.cache['ordinAll:' + k], pop: polPopOk(p.cache.pop), age: polAge(topic), youth: topic.id === 'youth'}; // v1.144: 청소년 시설·인증은 청소년 자료라 청년 등 다른 주제에는 붙이지 않는다
     c.pc = polPopChangeFor(topic); // 대상에 맞는 나이·성별 무리의 부천시 인구 변화(v1.138)
     c.rows = x => { const f = polFeedCache(x, topic); return f && f.rows ? f.rows : null; };
+    const gf = polGovFeed(topic); c.govStat = gf && gf.stat; c.govCapped = !!(gf && gf.capped); // 추이·증감은 30일을 다 받은 것으로만 센다(polGovFeed)
     const fc = p.cache.facility, ce = p.cache.cert;
     c.fview = fc && fc.rows ? R.policyFacilityView(fc.rows, fc.act, 'bucheon') : null;
     c.fac = c.youth && c.fview ? R.policyFacilitySummary(c.fview) : null;
     c.cert = c.youth && ce && ce.bucheon ? {n: ce.bucheon.length, last: ce.bucheon.reduce((m, r) => (r.date > m ? r.date : m), '')} : null;
     c.trend = c.bill ? R.policyTopicTrend(c.bill.rows, ym, !!c.bill.full) : null;
-    c.narr = R.policyNarrative({label: topic.label, t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), mnotices: c.rows('mnotice'), petitions: c.rows('petition'), gov: c.rows('gov'), benefits: c.rows('benefit'), popChange: c.pc, ageLabel: c.age[1], regionLabel: '부천시', popRelevant: polTopicGroup(topic).id !== 'total', facility: c.fac, cert: c.cert});
+    c.narr = R.policyNarrative({label: topic.label, t8, trend: c.trend, bills: c.bill && c.bill.full ? c.bill.rows : null, notices: c.rows('notice'), mnotices: c.rows('mnotice'), petitions: c.rows('petition'), gov: c.govStat, govNews: c.govCapped, benefits: c.rows('benefit'), popChange: c.pc, ageLabel: c.age[1], regionLabel: '부천시', popRelevant: polTopicGroup(topic).id !== 'total', facility: c.fac, cert: c.cert});
     const keepNarr = R.policyRole(p.role).narr;
     if (keepNarr) c.narr = c.narr.filter(n => keepNarr.includes(n.id)); // 관점에 맞는 해석 문장만(공공·경영에서 인구·지원 서비스 문장 제외)
     return c;
@@ -90,7 +91,7 @@
   const POL_FAILS = [['bill', '법률안'], ['notice', '국회 입법예고'], ['mnotice', '부처 입법예고'], ['council', '부천시의회'], ['petition', '청원'], ['report', '연구보고서'], ['law', '법령'], ['ordin', '자치법규'], ['rule', '행정규칙'], ['expc', '법령해석'], ['gov', '정부 발표'], ['benefit', '지원 서비스'], ['ythp', '온통청년'], ['grant', '공모사업'], ['facility', '청소년 시설'], ['cert', '인증 프로그램']];
   const polFailKey = (id, c) => ({gov: 'govall', ythp: 'ythall', council: 'council', grant: 'grantall', facility: 'facility', cert: 'cert', pop: 'pop'})[id] || (id === 'ordin' ? 'ordin:' + c.region.id : id) + ':' + polCk(c.topic);
   function polFailBox(c) {
-    const p = c.p, tabs = R.policyTabsFor(c.topic.id), all = POL_FAILS.filter(([id]) => tabs.includes(id)).concat(p.role === 'public-management' ? [] : [['pop', '인구']]);
+    const p = c.p, tabs = R.policyTabsFor(c.topic.id), all = POL_FAILS.filter(([id]) => tabs.includes(id)).concat(tabs.includes('gov') ? [['press', '정부 보도자료']] : [], p.role === 'public-management' ? [] : [['pop', '인구']]);
     const bad = all.map(([id, n]) => [n, p.err[polFailKey(id, c)], p.cache[polFailKey(id, c)]]).filter(x => x[1]);
     if (!bad.length) return '';
     // 확장이 예전 판이라 못 받은 것은 고장이 아니므로 한 줄 안내로 묶는다(다시 받아도 같으므로 단추를 두지 않는다).

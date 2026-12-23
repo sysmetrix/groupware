@@ -93,7 +93,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // v1.206: 280KB. 사용자 지시 '남은 것도 모두 처리' - 부처 입법예고·부천시의회 의안·공모사업 읽기와 첫 화면 연결, 보고서 초안의 법적 근거 자동 문장이 약 +11KB(대부분 한글 문구).
 // v1.208: 297KB. 사용자 요청 '이전에 있던 카테고리와 자료를 따로 정리해 활용도를 높여라' - 분석 모음 보기(policy/insight.js)와 문장·표·지난 자료 계산(policy-model.mjs).
 // v1.210: 300KB. 사용자 지시 '묻지 말고 완료해' - 주제 비교를 18개 주제로 넓히는 받기·보관·실패 안내.
-export const MAX_POLICY_CHUNK_BYTES = 300 * 1024;
+// v1.212: 304KB. 사용자 요청 '정부 발표에 새로 고침이 없고 뉴스가 별로 없다' - 부처 보도자료 받기·합치기와 정부 발표만 새로 받는 함수(policy.js·policy-model.mjs) 약 +3KB.
+export const MAX_POLICY_CHUNK_BYTES = 304 * 1024;
 export const MAX_SHIPPED_BUNDLE_BYTES = 1975 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
@@ -737,7 +738,7 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
     // MCP 연결 점검은 확장 전용 화면에서 사용자가 지정한 HTTPS 호스트만 선택적으로 승인한다.
     optional_host_permissions: ['https://*/*'],
     options_page: 'agent-hub.html',
-    host_permissions: ['https://calendar.google.com/*', 'https://news.google.com/*', 'https://www.youthcenter.go.kr/*', 'https://opinion.lawmaking.go.kr/*', 'https://council.bucheon.go.kr/*', 'https://www.bojo.go.kr/*', 'https://generativelanguage.googleapis.com/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*', 'https://gw.bwyf.or.kr/*'],
+    host_permissions: ['https://calendar.google.com/*', 'https://news.google.com/*', 'https://www.youthcenter.go.kr/*', 'https://opinion.lawmaking.go.kr/*', 'https://council.bucheon.go.kr/*', 'https://www.bojo.go.kr/*', 'https://www.korea.kr/*', 'https://generativelanguage.googleapis.com/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*', 'https://gw.bwyf.or.kr/*'],
     background: {service_worker: 'background.js'},
     content_scripts: [
       // MAIN world: runs in the page itself (needs the page's own groupware client); no string injection.

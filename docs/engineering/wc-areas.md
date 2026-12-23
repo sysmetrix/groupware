@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 8 | 35 | 15 | 3 | 8 | 43 | 6 | 11 | 13 | 19 | 8 |  |
+| **core** | · | 9 | 35 | 15 | 3 | 8 | 43 | 6 | 11 | 13 | 19 | 8 |  |
 | **home** | 40 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 46 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
 | **schedule** | 32 | 1 | 1 | · |  |  | 2 |  | 2 | 3 |  |  |  |
@@ -18,19 +18,19 @@
 | **chat** | 44 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 4 |  |  |
 | **settings** | 54 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  | 1 |
 | **policy** | 21 | 2 | 1 |  |  |  |  | 1 |  |  | 2 | · | 1 |
-| **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 2 | · |
+| **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 719: 다른 영역 364, 같은 영역 다른 파일 277, 같은 파일 47, 조각 밖 31.
+전체 725: 다른 영역 367, 같은 영역 다른 파일 280, 같은 파일 47, 조각 밖 31.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 102 | 69 | 23 | 2 | 8 |
+| core | 103 | 70 | 23 | 2 | 8 |
 | home | 50 | 41 | 5 | 2 | 2 |
-| todo | 96 | 33 | 54 | 8 | 1 |
+| todo | 100 | 34 | 57 | 8 | 1 |
 | schedule | 9 | 8 | 1 | 0 | 0 |
 | attendance | 46 | 21 | 24 | 0 | 1 |
 | budget | 60 | 35 | 17 | 8 | 0 |
@@ -40,9 +40,9 @@
 | chat | 155 | 61 | 77 | 15 | 2 |
 | settings | 35 | 26 | 5 | 1 | 3 |
 | policy | 78 | 15 | 58 | 0 | 5 |
-| outlook | 5 | 3 | 0 | 0 | 2 |
+| outlook | 6 | 4 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (169)
+## 뼈대(core)가 기능 영역을 부르는 곳 (170)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -79,6 +79,7 @@
 | `payPlanChanged` | drafting/payment-goods.js | core/events.js |
 | `payRowsFollowPlan` | drafting/payment-goods.js | core/events.js |
 | `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/lifecycle.js, core/overlays.js, core/timers-keys.js, core/usage.js |
+| `homeInfoKick` | home/home-view.js | core/views.js |
 | `homeLiveTick` | home/home-view.js | core/motion.js |
 | `homeNowMin` | home/home-view.js | core/motion.js |
 | `homePartialRefresh` | home/home-view.js | core/views.js |
@@ -222,7 +223,7 @@
 
 ### home: 홈: 먼저 할 일, 오늘 현황(핵심 4), 홈 카드
 
-공개 이름 18개.
+공개 이름 19개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -230,6 +231,7 @@
 | `HOME_ACTS` | home/home-view.js | attendance, budget, chat, core, drafting, outlook, policy, safety, schedule, settings, todo, work |
 | `homeData` | home/home-view.js | chat |
 | `homeHm` | home/home-view.js | attendance |
+| `homeInfoKick` | home/home-view.js | core |
 | `homeInfoRefresh` | home/home-view.js | outlook, policy |
 | `homeLiveTick` | home/home-view.js | core |
 | `homeNowMin` | home/home-view.js | attendance, chat, core |
@@ -568,7 +570,7 @@
 
 ### policy: 정책 동향: 국가 공공데이터(국회 법률안·법령·자치법규·인구)로 사회정책 흐름 보기(정책 동향(왼쪽 메뉴))
 
-공개 이름 13개.
+공개 이름 14개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -576,6 +578,7 @@
 | `polCustomInput` | policy/actions.js | core |
 | `polFilterInput` | policy/policy.js | core |
 | `policyGovNews` | policy/policy.js | outlook |
+| `policyGovRefresh` | policy/policy.js | outlook |
 | `policyHomeHtml` | policy/policy-home.js | home |
 | `policyHomeKick` | policy/policy-home.js | home |
 | `policyHomeTopic` | policy/policy-home.js | outlook |

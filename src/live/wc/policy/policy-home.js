@@ -63,7 +63,7 @@
     const nt = src === 'notice' ? R.policyNotices(own && own.rows, mc && mc.rows, t8) : null;
     const need = f.key === 'asm' ? !keys.assembly : f.key === 'youth' ? !keys.youth : !keys.dataGo, want = f.key === 'asm' ? 'assembly' : f.key === 'youth' ? 'youth' : 'dataGo';
     const cta = need && !demo ? `<div class="hmp-cta">${f.key === 'asm' ? '열린국회 키를 연결하면' : f.key === 'youth' ? '온통청년 인증키를 연결하면' : '공공데이터 키를 연결하면'} ${esc(f.label)}을(를) 볼 수 있습니다. <button class="hm-link" data-act="polConnOpen" data-v="${want}">데이터 연결하기</button></div>` : '';
-    if (cta && !mc) return cta; // 열린국회 키가 없어도 부처 입법예고를 받았으면 보인다
+    if (cta && !mc && !(src === 'gov' && (own || polExtHas('press')))) return cta; // 열린국회 키가 없어도 부처 입법예고를, 공공데이터 키가 없어도 부처 보도자료를 받았으면 보인다
     if (!c) return err ? `<div class="hm-empty">${esc(err)} <button class="hm-link" data-act="hmPolRefresh">다시 받기</button></div>` : `<div class="hmp-skel" aria-busy="true"><i></i><i></i><i></i></div>`;
     const rows = nt ? nt.rows.map(r => ({...r, sub: r.kind.slice(0, 2) + ' · ' + r.sub})) : R.policyFeedSort(src, c.rows, t8);
     const sum = nt ? `<div class="hmp-lh"><b>의견 받는 ${esc(nt.name)} ${esc(polNum(rows.length))}건${nt.split ? ` (${esc(nt.split)})` : ''}${nt.soon.length ? ` · 7일 안 마감 ${esc(polNum(nt.soon.length))}건` : ''}</b></div>` : `<div class="hmp-lh"><b>${esc(f.label)} ${esc(polNum(rows.length))}건</b></div>`;

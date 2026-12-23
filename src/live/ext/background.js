@@ -366,12 +366,13 @@ function handleYouthPort(port) {
   });
 }
 
+// v1.212 정부 부처 보도자료(정책브리핑)도 같은 길로 읽는다: 낱말로 최근 30일을 찾아 제목·요지·부처·날짜만 돌려준다.
 // v1.202 정책 동향 공개 자료 읽기: 국민참여입법센터의 부처 입법예고 목록과 부천시의회 의안 목록은 그룹웨어 화면에서 직접 읽을 수 없어(CORS 없음) 확장이 대신 읽는다. 보조금통합포털의 접수 중 공모 목록도 같다.
 // 안전: 자료 이름(mnotice·council·grant)과 낱말(한글·영문·숫자·가운뎃점·띄어쓰기 20자)·대수·연도(숫자)만 받고 주소와 본문은 여기서 만든다. 조회만 하고(공모 목록은 사이트가 POST 조회만 받는다), 쿠키 없이, 다른 주소로 넘기면 거부하고 크기·시간을 제한한다.
 // 표에서 필요한 칸만 돌려준다. 의회 표의 발의자·대표발의·공동발의(개인 이름) 칸과 공모 목록의 담당자·연락처 칸은 돌려주지 않는다. 줄을 하나라도 못 읽으면 0건이 아니라 bad-shape 로 알린다.
 const PS_WORD_RE = /^[가-힣A-Za-z0-9· ]{1,20}$/, PS_TERM_RE = /^[1-9]\d?$/;
-const PS_NOTICE = 'https://opinion.lawmaking.go.kr/gcom/ogLmPp', PS_COUNCIL = 'https://council.bucheon.go.kr/assembly/bill/bill.do', PS_GRANT = 'https://www.bojo.go.kr/da/retrieveTaskReqstList.do';
-const PS_PAGES = 3, PS_MAX_CHARS = 5000000, PS_MS = 25000;
+const PS_NOTICE = 'https://opinion.lawmaking.go.kr/gcom/ogLmPp', PS_COUNCIL = 'https://council.bucheon.go.kr/assembly/bill/bill.do', PS_GRANT = 'https://www.bojo.go.kr/da/retrieveTaskReqstList.do', PS_PRESS = 'https://www.korea.kr/briefing/pressReleaseList.do';
+const PS_PAGES = 3, PS_PRESS_PAGES = 6, PS_PRESS_DAYS = 30, PS_MAX_CHARS = 5000000, PS_MS = 25000;
 const PS_ENT = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”'};
 const psText = (h, n) => yClip(String(h || '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]*>/g, ' ').replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z]+));/gi, (m, d, x, w) => (d || x ? String.fromCodePoint(Math.min(0x10ffff, d ? +d : parseInt(x, 16))) : PS_ENT[w.toLowerCase()] || m)), n);
 const psDates = s => [...String(s).matchAll(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})/g)].map(m => m[1] + m[2].padStart(2, '0') + m[3].padStart(2, '0'));
@@ -393,6 +394,33 @@ function psNoticeParse(html) {
     rows.push({id: a[1], name, org: who[1], kind: who[2] || '', from: d[0], due: d[1]});
   }
   return rows.length && total >= rows.length ? {ok: true, total, rows} : PS_BAD;
+}
+// 정책브리핑 보도자료 목록 한 쪽(20건, 최신순) → {ok, total, rows:[{id, name, sum, org, date}]}
+function psPressParse(html) {
+  const s = String(html), tot = s.match(/검색결과\s*총\s*<strong>\s*([\d,]+)\s*<\/strong>\s*건/), box = s.match(/<div class="list_type">\s*<ul>([\s\S]*?)<\/ul>/);
+  if (!tot || !box) return PS_BAD;
+  const total = Number(tot[1].replace(/,/g, '')), rows = [];
+  if (/class="no_data"/.test(box[1])) return {ok: true, total, rows};
+  for (const li of box[1].split(/<li\b[^>]*>/).slice(1)) {
+    const id = li.match(/href="\/briefing\/pressReleaseView\.do\?newsId=(\d{1,12})/), name = li.match(/<strong>([\s\S]*?)<\/strong>/), lead = li.match(/<span class="lead">([\s\S]*?)<span class="source">/), src = li.match(/<span class="source">\s*<span>\s*(\d{4})-(\d\d)-(\d\d)\s*<\/span>\s*(?:<span>([\s\S]*?)<\/span>)?/);
+    // 검색어 강조 태그는 낱말 가운데 들어가므로 빈칸으로 바꾸지 않고 없앤다(다른 태그는 psText 가 빈칸으로)
+    const text = (h, n) => psText(String(h || '').replace(/<\/?span\b[^>]*>/g, ''), n);
+    if (!id || !name || !src || !text(name[1], 200)) return PS_BAD;
+    rows.push({id: id[1], name: text(name[1], 200), sum: text(lead && lead[1], 200), org: psText(src[4], 40), date: src[1] + src[2] + src[3]});
+  }
+  return rows.length && total >= rows.length ? {ok: true, total, rows} : PS_BAD;
+}
+async function psPressRead(word) {
+  const day = k => new Date(Date.now() + 9 * 3600000 - k * 86400000).toISOString().slice(0, 10), base = PS_PRESS + '?srchWord=' + encodeURIComponent(word) + '&startDate=' + day(PS_PRESS_DAYS - 1) + '&endDate=' + day(0) + '&pageIndex=';
+  const page = async n => { const r = await psFetch(base + n); return r.ok ? psPressParse(r.text) : r; };
+  const first = await page(1);
+  if (!first.ok) return first;
+  if (first.total && !first.rows.length) return PS_BAD;
+  const last = Math.min(PS_PRESS_PAGES, Math.ceil(first.total / (first.rows.length || 1))), rows = new Map(first.rows.map(r => [r.id, r]));
+  const rest = await Promise.all(Array.from({length: Math.max(0, last - 1)}, (_, i) => page(i + 2))), bad = rest.find(x => !x.ok);
+  if (bad) return bad;
+  for (const p of rest) for (const r of p.rows) rows.set(r.id, r);
+  return {ok: true, total: first.total, seen: last * first.rows.length >= first.total ? first.total : rows.size, rows: [...rows.values()]};
 }
 // 부천시의회 의안 표 → {ok, total, rows:[{th, no, kind, name, by, date, com, comR, plen, plenR}]}. 칸은 머리글 이름으로 찾는다.
 const PS_BILL = {th: '대수', no: '의안번호', kind: '의안종류', name: '의안제목', by: '발의구분', date: '발의일', com: '소관위원회', comR: '소관위원회-처리결과', plen: '본회의-처리일', plenR: '본회의-처리결과'};
@@ -445,9 +473,10 @@ async function polSrcRead(msg) {
     const r = await psFetch(PS_GRANT, 'curPage=1&perPage=100&searchBsnsYear=' + y + '&searchPssrpSttus=1&searchPssrp=&searchFilterYn=N&asstnSe=&sort=1&fileDownYn=N');
     return r.ok ? psGrantParse(r.text) : r;
   }
-  if (m.src !== 'mnotice') return {ok: false, error: 'bad-src'};
+  if (m.src !== 'mnotice' && m.src !== 'press') return {ok: false, error: 'bad-src'};
   const word = typeof m.word === 'string' ? m.word.trim() : '';
   if (!PS_WORD_RE.test(word)) return {ok: false, error: 'bad-word'};
+  if (m.src === 'press') return psPressRead(word);
   const rows = new Map();
   let total = 0;
   for (let page = 1; page <= PS_PAGES; page++) {
