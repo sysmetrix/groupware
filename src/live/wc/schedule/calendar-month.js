@@ -61,7 +61,7 @@
   // 그룹웨어 사용자뿐 아니라 설정한 구글 계정·캘린더가 바뀌어도 앞 자료를 버린다(다른 계정 일정이 남지 않게)
   const calGoogleOwner = () => currentKey + '|' + gsyncScope(gsyncCfg());
   function calGoogleOn() { const o = calGoogleUsable() ? calGoogleOwner() : ''; if (CAL_G.owner !== o) Object.assign(CAL_G, {owner: o, on: !!(o && gsyncCfg().together), m: {}, busy: null, err: ''}); return !!o && CAL_G.on; }
-  // v1.217 새 확장에서는 한 달을 한 번에 읽는다(schedule/gcal-view.js). 예전 확장에서는 날짜별로 탭을 열어 읽는다.
+  // v1.218 새 확장에서는 한 달을 한 번에 읽는다(schedule/gcal-view.js). 예전 확장에서는 날짜별로 탭을 열어 읽는다.
   const calGoogleFast = () => typeof gvUsable === 'function' && gvUsable();
   // 그룹웨어 근태를 올려 둔 캘린더는 달력의 직원 근태와 겹치므로 뺀다
   function calGoogleItems(mk) {

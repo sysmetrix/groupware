@@ -11,16 +11,23 @@
   HOME_ACTS.govAck = (el, v, e) => { govAck(); };
   HOME_ACTS.openRec = (el, v, e) => { openRecorder(); };
   HOME_ACTS.recStart = (el, v, e) => { recStart(); };
-  HOME_ACTS.recSavePending = (el, v, e) => { savePendingRecording(); };
+  HOME_ACTS.recOpenStart = (el, v, e) => recOpenStart(el.dataset.url, el.dataset.title);
+  HOME_ACTS.recPause = (el, v, e) => { recPause(); };
+  HOME_ACTS.recDrop = (el, v, e) => { recDrop(); };
   HOME_ACTS.recStop = (el, v, e) => { recStop(); };
-  HOME_ACTS.recPlay = (el, v, e) => { recPlay(+el.dataset.i, el.dataset.mode); };
-  HOME_ACTS.recDetail = (el, v, e) => { recDetail(+el.dataset.i); };
-  HOME_ACTS.recVar = (el, v, e) => { recVar(+el.dataset.i, +el.dataset.s); };
-  HOME_ACTS.recStepDel = (el, v, e) => { recStepDel(+el.dataset.i, +el.dataset.s); };
-  HOME_ACTS.recDel = (el, v, e) => { recDel(+el.dataset.i); };
-  HOME_ACTS.recExport = (el, v, e) => { recExport(+el.dataset.i); };
+  HOME_ACTS.recSave = (el, v, e) => { recSave(); };
+  HOME_ACTS.recDiscard = (el, v, e) => recDiscard();
+  HOME_ACTS.recEdit = (el, v, e) => { recEdit(el.dataset.id); };
+  HOME_ACTS.recStepDel = (el, v, e) => { recStepDel(+el.dataset.s); };
+  HOME_ACTS.recStepBack = (el, v, e) => { recStepBack(); };
+  HOME_ACTS.recDel = (el, v, e) => recDel(el.dataset.id);
+  HOME_ACTS.recExport = (el, v, e) => { recExport(el.dataset.id); };
   HOME_ACTS.recImport = (el, v, e) => { recImport(); };
-  HOME_ACTS.recAbort = (el, v, e) => { recAbort(); };
+  HOME_ACTS.recImportText = (el, v, e) => { recImportDo(($('#recText') || {}).value); };
+  HOME_ACTS.recPrep = (el, v, e) => { recPrep(el.dataset.id); };
+  HOME_ACTS.recOpenHere = (el, v, e) => recOpenHere(el.dataset.id);
+  HOME_ACTS.recPlay = (el, v, e) => recPlay(el.dataset.id, el.dataset.mode);
+  HOME_ACTS.recGo = (el, v, e) => { recGo(v, e); };
   HOME_ACTS.cleanSynap = async (el, v, e) => { {
         const keys = LS.keys().filter(k => k.startsWith('synap_'));
         if (!keys.length) { toast('정리할 그룹웨어 미리보기 캐시가 없습니다.'); return; }

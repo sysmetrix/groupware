@@ -84,7 +84,7 @@
     if (b) b.disabled = !st.ok || s.confirm;
   }
 
-  // v1.217 자원별 하루 보기: 자원을 하나씩 눌러 보지 않아도 그날 어느 자원이 언제 비었는지 한눈에 본다. 빈 곳을 누르면 그 자원·시간이 예약 칸에 들어간다.
+  // v1.218 자원별 하루 보기: 자원을 하나씩 눌러 보지 않아도 그날 어느 자원이 언제 비었는지 한눈에 본다. 빈 곳을 누르면 그 자원·시간이 예약 칸에 들어간다.
   const RES_FROM = 7, RES_TO = 22;
   function resBoardHtml(s) {
     if (!s.list || s.list.length < 2 || !resInScope(s)) return '';

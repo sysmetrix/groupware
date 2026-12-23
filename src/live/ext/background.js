@@ -277,7 +277,7 @@ async function listCalendars(want) {
     return {ok: false, error: 'timeout'};
   } finally { try { await chrome.tabs.remove(tab.id); } catch (e) { /* 이미 닫힘 */ } await trackTab(tab.id, false); }
 }
-// v1.217 한 달 보기 읽기: 그룹웨어 화면이 띄운 구글 퍼가기 창(같은 탭 안의 iframe)에서 일정 문장만 읽는다. 새 탭을 열지 않는다.
+// v1.218 한 달 보기 읽기: 그룹웨어 화면이 띄운 구글 퍼가기 창(같은 탭 안의 iframe)에서 일정 문장만 읽는다. 새 탭을 열지 않는다.
 // 창은 이름(window.name)으로 찾고, 이름이 다른 창과 구글이 아닌 창에서는 아무것도 읽지 않고 null을 돌려준다. 구글 창 안에서 실행되는 자기 완결 함수다.
 // net: 구글이 일정을 받아 온 캘린더 수(주소에서 캘린더 구분만 센다). 모든 캘린더의 답이 온 뒤의 화면만 다 읽은 것으로 본다.
 function readMonthFrame(name) {

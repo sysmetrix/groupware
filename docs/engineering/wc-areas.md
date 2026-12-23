@@ -6,15 +6,15 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 37 | 18 | 3 | 8 | 43 | 6 | 11 | 13 | 19 | 8 |  |
+| **core** | · | 9 | 37 | 18 | 3 | 8 | 43 | 6 | 12 | 13 | 19 | 8 |  |
 | **home** | 40 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 46 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
 | **schedule** | 32 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
 | **attendance** | 37 | 4 |  | 5 | · |  | 4 | 4 |  | 2 |  |  |  |
 | **budget** | 38 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
-| **work** | 57 | 2 | 9 | 4 | 1 |  | · | 6 | 1 | 1 | 1 |  |  |
+| **work** | 57 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
 | **drafting** | 21 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |  |
-| **safety** | 26 | 1 |  |  |  |  | 1 | 4 | · | 6 |  |  |  |
+| **safety** | 29 | 1 | 1 |  |  |  | 2 | 5 | · | 6 |  |  |  |
 | **chat** | 44 | 5 | 12 | 9 | 4 | 3 | 19 | 7 | 3 | · | 4 |  |  |
 | **settings** | 54 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  | 1 |
 | **policy** | 21 | 2 | 1 |  |  |  |  | 1 |  |  | 2 | · | 1 |
@@ -24,25 +24,25 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 739: 다른 영역 375, 같은 영역 다른 파일 286, 같은 파일 47, 조각 밖 31.
+전체 742: 다른 영역 377, 같은 영역 다른 파일 286, 같은 파일 48, 조각 밖 31.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 112 | 76 | 26 | 2 | 8 |
+| core | 113 | 77 | 26 | 2 | 8 |
 | home | 50 | 41 | 5 | 2 | 2 |
 | todo | 102 | 34 | 59 | 8 | 1 |
 | schedule | 12 | 10 | 2 | 0 | 0 |
 | attendance | 46 | 21 | 24 | 0 | 1 |
 | budget | 60 | 35 | 17 | 8 | 0 |
-| work | 51 | 32 | 6 | 7 | 6 |
+| work | 52 | 33 | 6 | 7 | 6 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
-| safety | 7 | 6 | 0 | 1 | 0 |
+| safety | 8 | 6 | 0 | 2 | 0 |
 | chat | 155 | 61 | 77 | 15 | 2 |
 | settings | 35 | 26 | 5 | 1 | 3 |
 | policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (175)
+## 뼈대(core)가 기능 영역을 부르는 곳 (176)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -103,7 +103,8 @@
 | `openDataCenter` | safety/governance.js | core/overlays.js |
 | `openDiag` | safety/governance.js | core/overlays.js |
 | `POLICY` | safety/governance.js | core/lifecycle.js, core/shell.js |
-| `recAbort` | safety/recorder.js | core/events.js, core/timers-keys.js |
+| `recAbort` | safety/recorder-view.js | core/events.js, core/timers-keys.js |
+| `recCommands` | safety/recorder-view.js | core/overlays.js |
 | `showNoticeIfNeeded` | safety/governance.js | core/lifecycle.js |
 | `updateStop` | safety/governance.js | core/lifecycle.js |
 | `calNewEvent` | schedule/calendar-month.js | core/views.js |
@@ -307,7 +308,7 @@
 | `todoToggle` | todo/todo.js | budget |
 | `todoWeeklyFor` | todo/editor.js | chat, core |
 | `todoWrapOpen` | todo/todo-views.js | chat |
-| `undo` | todo/hide-snooze-undo.js | core |
+| `undo` | todo/hide-snooze-undo.js | core, safety |
 | `vBoard` | todo/board.js | core |
 | `vMyTodo` | todo/todo.js | core |
 
@@ -428,7 +429,7 @@
 | `ntfUnread` | work/notifications-people.js | core |
 | `openItem` | work/detail-pane.js | core, todo |
 | `openUnreadMail` | work/approval-mail.js | core, home |
-| `openUrl` | work/detail-pane.js | attendance, budget, chat, core, drafting, schedule, todo |
+| `openUrl` | work/detail-pane.js | attendance, budget, chat, core, drafting, safety, schedule, todo |
 | `openWindow` | work/detail-pane.js | core, todo |
 | `paneInfo` | work/detail-pane.js | todo |
 | `paneUrlSafe` | work/detail-pane.js | chat |
@@ -477,15 +478,15 @@
 | `planHintSet` | drafting/plan-draft.js | chat |
 | `showDraftReport` | drafting/draft-engine.js | budget, work |
 | `wait` | drafting/draft-engine.js | attendance, budget, chat, policy, safety, work |
-| `waitFor` | drafting/draft-engine.js | attendance, budget, chat, work |
+| `waitFor` | drafting/draft-engine.js | attendance, budget, chat, safety, work |
 
 ### safety: 안전·관리: 기록기, 거버넌스(정책·데이터 관리·진단·업데이트)
 
-공개 이름 13개.
+공개 이름 14개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
-| `allowed` | safety/governance.js | chat, core, home, schedule, settings |
+| `allowed` | safety/governance.js | chat, core, home, schedule, settings, work |
 | `autoUpdate` | safety/governance.js | core |
 | `autoUpdateApply` | safety/governance.js | core |
 | `checkUpdate` | safety/governance.js | core |
@@ -494,8 +495,9 @@
 | `openDataCenter` | safety/governance.js | core |
 | `openDiag` | safety/governance.js | core |
 | `POLICY` | safety/governance.js | chat, core, drafting |
-| `recAbort` | safety/recorder.js | core |
-| `recorder` | safety/recorder.js | work |
+| `recAbort` | safety/recorder-view.js | core |
+| `recCommands` | safety/recorder-view.js | core |
+| `recorder` | safety/recorder-view.js | work |
 | `showNoticeIfNeeded` | safety/governance.js | core |
 | `updateStop` | safety/governance.js | core |
 
@@ -692,7 +694,7 @@
 | `S.search` | work |  |  | 2 |
 | `S.searchRecent` | work |  |  | 1 |
 | `S.seenActivity` | core |  |  | 1 |
-| `S.sel` | core | budget, chat, todo, work | 처리 창에 띄운 항목: 목록을 가진 영역이 무엇을 띄울지 고른다 | 6 |
+| `S.sel` | core | budget, chat, todo, work | 처리 창에 띄운 항목: 목록을 가진 영역이 무엇을 띄울지 고른다 | 7 |
 | `S.settings` | core | attendance, budget, chat, home, safety, schedule, settings, todo, work | 사용자 설정: 각 영역이 자기 설정 칸만 바꾸고 core 가 저장한다 | 11 |
 | `S.snooze` | todo |  |  | 2 |
 | `S.started` | core |  |  | 1 |
