@@ -1779,6 +1779,16 @@ export function policyInsights(o) {
 }
 /** 표를 한글·엑셀에 붙일 글자로(칸은 탭, 줄은 줄바꿈). 수식으로 읽힐 글자로 시작하는 칸은 앞에 '를 붙인다. */
 export const policyTsv = x => [x.head, ...x.rows].map(r => r.map(v => { const s = String(v ?? '').replace(/[\t\r\n]+/g, ' '); return typeof v !== 'number' && /^[=+@-]/.test(s) && s !== '-' ? "'" + s : s; }).join('\t')).join('\n');
+// 주제 비교 전용 보관: 고른 적 없는 주제는 목록 대신 달별 건수만 남긴다(18개 주제의 목록을 모두 두면 저장 공간이 모자란다). {n(전체), m: {YYYYMM: 건수}}
+export function policyCmpPack(rows) {
+  const m = {};
+  for (const r of rows || []) { const ym = polDate8(r && r.date).slice(0, 6); if (ym) m[ym] = (m[ym] || 0) + 1; }
+  return {n: (rows || []).length, m};
+}
+/** 달별 건수를 비교 계산(policyTopicMatrix)이 읽는 법률안 묶음 모양으로. 쓸 수 없으면 null. */
+export const policyCmpBills = e => (e && e.at && e.m && typeof e.m === 'object' ? {full: true, at: e.at, total: Number(e.n) || 0, capped: !!e.capped, rows: Object.entries(e.m).flatMap(([ym, n]) => (/^\d{6}$/.test(ym) ? Array.from({length: Math.min(Number(n) || 0, 3000)}, () => ({date: ym + '01'})) : []))} : null);
+/** 키 없이 받은 직접 입력 주제의 건수는, 띄어 쓴 낱말이 그 차례로 이어진 이름만 센 값인지(사이트가 글자 그대로 찾는다). */
+export const policyBillNear = (topic, bills) => !!(topic && topic.custom && bills && !bills.full && topic.words.some(w => /\s/.test(w)));
 // 쓰임별 찾기: 자료 종류를 보고서 초안의 자리(POLICY_BASKET_SECTIONS)로 묶는다. 그 주제에 없는 종류는 뺀다.
 const POL_USES = [
   {g: 'law', q: '추진 근거가 필요할 때', how: '사업을 할 수 있는 근거 법령·조례와 해석 사례를 찾습니다.', tabs: ['law', 'ordin', 'rule', 'expc']},
