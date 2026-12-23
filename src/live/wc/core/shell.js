@@ -114,6 +114,7 @@
     fab.style.right = side === 'left' ? 'auto' : '';
     fab.style.top = Number.isFinite(top) ? Math.max(4, Math.min(top, innerHeight - 54)) + 'px' : '';
     fab.style.bottom = Number.isFinite(top) ? 'auto' : '';
+    if (fab.style.scale) fab.style.transformOrigin = side + ' bottom'; // 휴대폰에서 키운 단추(phoneFab)는 붙은 쪽을 기준으로 커진다
     fabTipPosition();
   }
   function fabTipPosition() { fab.dataset.tip = fab.getBoundingClientRect().top < 88 ? 'below' : 'above'; }
@@ -121,10 +122,10 @@
   let dragSt = null, wasDrag = false;
   fab.addEventListener('pointerdown', e => { if (e.button !== 0 || !e.isPrimary) return; const r = fab.getBoundingClientRect(); dragSt = {id: e.pointerId, x: e.clientX, y: e.clientY, l: r.left, t: r.top, moved: false}; try { fab.setPointerCapture(e.pointerId); } catch {} });
   fab.addEventListener('pointermove', e => { if (dragSt?.id !== e.pointerId) return; const dx = e.clientX - dragSt.x, dy = e.clientY - dragSt.y; if (!dragSt.moved && Math.hypot(dx, dy) < 6) return; dragSt.moved = true; fabLift = 0; fab.style.translate = ''; fab.classList.add('drag'); fab.style.left = Math.max(4, Math.min(innerWidth - fab.offsetWidth - 4, dragSt.l + dx)) + 'px'; fab.style.top = Math.max(4, Math.min(innerHeight - fab.offsetHeight - 4, dragSt.t + dy)) + 'px'; fab.style.right = 'auto'; fab.style.bottom = 'auto'; });
-  const endDrag = e => { if (dragSt?.id !== e.pointerId) return; const m = dragSt.moved; dragSt = null; fab.classList.remove('drag'); if (!m) return; wasDrag = true; setTimeout(() => { wasDrag = false; }, 50); const r = fab.getBoundingClientRect(); const side = r.left + r.width / 2 < innerWidth / 2 ? 'left' : 'right'; fabDock(side, r.top); try { LS.set('bwyfgw:fabpos', JSON.stringify({top: Math.round(r.top), side})); } catch {} };
+  const endDrag = e => { if (dragSt?.id !== e.pointerId) return; const m = dragSt.moved; dragSt = null; fab.classList.remove('drag'); if (!m) return; wasDrag = true; setTimeout(() => { wasDrag = false; }, 50); const r = fab.getBoundingClientRect(); const side = r.left + r.width / 2 < innerWidth / 2 ? 'left' : 'right'; const top = r.bottom - fab.offsetHeight; fabDock(side, top); try { LS.set('bwyfgw:fabpos', JSON.stringify({top: Math.round(top), side})); } catch {} };
   fab.addEventListener('pointerup', endDrag); fab.addEventListener('pointercancel', endDrag); fab.addEventListener('lostpointercapture', endDrag);
   fab.addEventListener('dblclick', e => { if (!e.altKey) return; try { LS.del('bwyfgw:fabpos'); } catch {} fabDock('right'); });
-  const onFabResize = () => { quickHide(); if (!dragSt && fab.style.top) fabDock(fab.dataset.side, parseFloat(fab.style.top)); else fabTipPosition(); };
+  const onFabResize = () => { quickHide(); if (fab.hidden && typeof phoneIs === 'function' && phoneIs()) return; /* 휴대폰에서 비서가 열려 폭이 바뀐 동안에는 숨은 단추의 자리를 옮기지 않는다 */ if (!dragSt && fab.style.top) fabDock(fab.dataset.side, parseFloat(fab.style.top)); else fabTipPosition(); };
   window.addEventListener('resize', onFabResize);
   fab.innerHTML = '<span class="lg">' + brandImage + '</span><span class="t">GW 비서<span class="v" title="설치된 버전">v' + esc(VERSION) + '</span></span><span class="b" aria-hidden="true">…</span><span class="sm" id="bwyfgw-wc-fab-summary"><span>처리할 일을 아직 불러오지 않았습니다</span><small>Alt+&#96; 로 열기 · ↓ 빠른 이동</small></span>';
   const fabBadge = fab.querySelector('.b'), fabSummary = fab.querySelector('.sm span');

@@ -27,6 +27,9 @@ test('start page ships the bookmark, the extension zip and a version file that m
     assert.doesNotMatch(html, /기능별 안내/);
     assert.match(html, /policy\.js/);
     assert.match(html, /href="javascript:/);
+    // 휴대폰: 복사하는 실행 주소가 북마크 단추와 같아야 한다.
+    assert.match(html, /id="phone"/);
+    assert.equal(html.match(/id="copyText"[^>]*>([^<]*)</)[1], html.match(/href="(javascript:[^"]*)"/)[1]);
     assert.ok(html.includes(`v${cur.version}`));
   } finally { await fs.rm(dir, {recursive: true, force: true}); }
 });

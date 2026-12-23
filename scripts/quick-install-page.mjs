@@ -46,6 +46,9 @@ code,kbd{font-family:inherit;font-size:13px;font-weight:600;background:var(--sof
 .info-list li{margin:6px 0}
 small{display:block;color:var(--muted);overflow-wrap:anywhere;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:12px}
 a{color:var(--accent-text);text-underline-offset:2px}
+.phone-copy{width:100%;box-sizing:border-box;height:64px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--muted);font:12px/1.5 monospace;padding:8px;resize:none}
+#copyMsg{font-size:13.5px;font-weight:600;color:var(--accent-text)}
+@media(max-width:600px){body{display:flex;flex-direction:column;padding:24px 16px 48px}.hero{order:-2}#phone{order:-1}.card{padding:18px 16px}.btn{height:46px}}
 </style></head><body>
 <header class="hero">
   <div class="hero-top"><h1>GW 비서 시작하기</h1><span class="ver">v${version}</span></div>
@@ -63,6 +66,14 @@ a{color:var(--accent-text);text-underline-offset:2px}
   <ol><li>북마크바가 보이지 않으면 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>를 누릅니다.</li>
   <li>아래 버튼을 북마크바로 <b>끌어다 놓습니다</b>.<div class="acts"><a class="btn drag" href="${safe}" onclick="event.preventDefault();alert('이 버튼은 누르는 대신 북마크바로 끌어다 놓아 주세요.')">GW 비서 열기</a></div></li>
   <li><a href="https://gw.bwyf.or.kr/" target="_blank" rel="noopener">그룹웨어</a>에 로그인한 뒤 북마크바의 <b>GW 비서 열기</b>를 누릅니다.</li></ol></section>
+<section class="card" id="phone"><span class="tag">휴대폰</span><h2>스마트폰에서 열기</h2>
+  <p class="why">휴대폰 브라우저에서 그룹웨어에 로그인한 뒤 북마크로 GW 비서를 엽니다. 휴대폰을 세로로 들고 쓰면 화면이 휴대폰 크기에 맞춰지고 메뉴가 아래로 내려옵니다. <b>그룹웨어를 새로 열 때마다 북마크를 한 번</b> 실행합니다.</p>
+  <ol><li>아래 단추로 실행 주소를 복사합니다.<div class="acts"><button type="button" class="btn" id="copyBtn">실행 주소 복사</button></div><span id="copyMsg" role="status"></span><textarea class="phone-copy" id="copyText" readonly aria-label="실행 주소">${safe}</textarea></li>
+  <li>지금 이 페이지를 북마크(즐겨찾기)에 추가하고, 북마크를 <b>수정</b>해 이름은 <code>GW비서</code>, 주소는 원래 것을 지우고 복사한 것으로 바꿉니다.</li>
+  <li><a href="https://gw.bwyf.or.kr/" target="_blank" rel="noopener">그룹웨어</a>에 로그인합니다.</li>
+  <li><b>안드로이드 Chrome</b>은 그룹웨어 화면에서 주소창에 <code>GW비서</code>를 입력하고 아래에 나온 북마크를 누릅니다. 북마크 목록에서 누르면 실행되지 않습니다. <b>아이폰 Safari</b>는 책갈피 목록에서 누릅니다.</li></ol>
+  <div class="note"><b>휴대폰에서 되지 않는 것</b> 확장 프로그램이 하는 일(구글 캘린더 읽기, 일부 뉴스·정책 자료)은 되지 않습니다. 결재·신청의 마지막 확인은 그룹웨어 원래 화면에서 하며, 그 화면은 휴대폰용이 아니라 옆으로 밀어 봐야 합니다. 여러 사람이 쓰는 휴대폰에서는 사용하지 마세요.</div>
+  <script>document.getElementById('copyBtn').addEventListener('click',async function(){var t=document.getElementById('copyText'),m=document.getElementById('copyMsg'),ok=false;try{await navigator.clipboard.writeText(t.value);ok=true}catch(e){t.focus();t.select();try{ok=document.execCommand('copy')}catch(x){}}m.textContent=ok?'복사했습니다. 북마크 주소 칸에 붙여 넣으세요.':'복사하지 못했습니다. 아래 칸을 길게 눌러 모두 선택한 뒤 복사하세요.'});</script></section>
 <section class="card"><h2>알아 둘 점</h2>
   <ul class="info-list"><li>새 버전은 배포 뒤 10분쯤 안에 각 PC가 알아채고, GW 비서를 쓰고 있지 않을 때(닫혀 있을 때나 그룹웨어를 새로 열 때) 자동으로 바뀝니다.</li>
   <li>개인 설정과 숨김 표시는 PC마다 따로 저장됩니다.</li>
