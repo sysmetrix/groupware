@@ -113,6 +113,17 @@ export function appInfoIndex(apps = []) {
   for (const r of expandPlanned(apps, {fromYmd: '20200101', toYmd: '20991231', todayYmd: '20200101', includePast: true})) (idx[`${r.emp}|${r.date}`] = idx[`${r.emp}|${r.date}`] || []).push({...r.info, name: r.name, dept: r.dept});
   return idx;
 }
+/** 신청 기간에 자리를 비우는 같은 부서 직원(이름만, 휴가 종류·사유는 넘기지 않는다). idx: appInfoIndex 결과, days: YYYYMMDD 목록. */
+export function deptAwayOn(idx, {days = [], dept = '', me = ''} = {}) {
+  const out = {leave: new Map(), trip: new Map()}, want = new Set(days);
+  for (const [key, list] of Object.entries(idx || {})) {
+    const [emp, date] = key.split('|');
+    if (!want.has(date) || emp === String(me)) continue;
+    for (const i of list || []) { const kind = attKindOf(i.item); if (out[kind] && i.dept === dept) out[kind].set(emp, String(i.name || '')); }
+  }
+  const names = m => [...m.values()].sort((a, b) => a.localeCompare(b, 'ko'));
+  return {leave: names(out.leave), trip: names(out.trip)};
+}
 // v1.148 근태 종류: 휴가·출장(교육 포함)·시간외(연장·휴일·조기)에 근무일대체를 더했다. 근무일대체는 휴일에 일하고 다른 날을 쉬는 것(또는 그 반대)으로, 예전에는 어느 화면에도 나오지 않았다.
 // 선택적 근로시간제('1개월단위'·'3개월단위')는 하루 일정이 아니라 몇 달짜리 근무제 적용 기간이라 달력에 올리지 않는다(날마다 찍히면 오히려 가린다).
 export const attKindOf = item => (/근무일\s*대체/.test(item) ? 'swap' : /휴가|연차|반차|병가|공가|대체휴가|보상휴가|(?<!관)외출|조퇴/.test(item) ? 'leave' : /출장|교육/.test(item) ? 'trip' : /연장근무|휴일근무|조기근무|시간외\s*근무/.test(item) ? 'ot' : '');
@@ -125,7 +136,8 @@ function pickInfo(idx, r) {
 export function classifyTeamRow(r, now = new Date()) {
   const c = classifyCore(r, now);
   if (!c) return c;
-  const i = r.info || null;
+  // v1.219 다른 직원의 휴가·외출·조퇴 사유는 개인 사정이라 어느 화면에도 넘기지 않는다(시간과 종류만). 내 것과 출장 목적은 그대로 보인다.
+  const i = r.info && c.kind === 'leave' && !c.mine ? {...r.info, reason: ''} : r.info || null;
   const detail = c.kind === 'ot' ? c.detail + (i && i.reason ? ` · 사유 ${i.reason}` : '') : appInfoLine(i);
   return {...c, info: i, time: i ? i.time : '', place: i ? i.place : '', reason: i ? i.reason : '', detail};
 }

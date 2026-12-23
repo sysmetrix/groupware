@@ -97,7 +97,7 @@
           + '<div class="att-sec att-kind-row">' + choices('att_kind', '종류', ATT_KINDS[st.type].map(k => [k, k]), st.kind, 'att-choice-compact')
           + (st.type === 'overtime' ? choices('att_pay', '구분', [['수당', '수당'], ['보상', '보상']], st.pay, 'att-choice-compact att-pay-inline') : '') + '</div>'
           + (st.type === 'leave' ? '<section class="att-leave-preview" aria-label="휴가 잔여"><div id="att_leave_preview" role="status"></div><button type="button" class="btn sm ghost" data-att-act="leaveRefresh">잔여 새로 확인</button></section>' : '')
-          + '<div class="att-sec">' + schedHtml + alertHtml + '</div>'
+          + '<div class="att-sec">' + schedHtml + alertHtml + '<div class="att-ctx" id="att_ctx" role="status"></div></div>'
           + '<div class="att-sec">' + detailHtml + '</div>'
           + '<div class="att-sec att-meta-sec">'
           + choices('att_binder', '기록물철', attBinders().map(b => [b, b.slice(6, -1)]), st.binder || '', 'att-choice-compact att-binder-row')
@@ -106,6 +106,7 @@
           + '</div></div>'
           + '<div class="att-foot"><div class="att-foot-msg"><div id="att_err" role="alert"></div><span class="att-hint">그룹웨어에 신청을 저장하고 결재창까지 엽니다 · 마지막 [결재]는 직접</span></div><div class="att-foot-acts"><button type="button" class="btn" id="askNo">취소</button><button type="button" class="btn primary" id="askOk">신청하고 결재창 열기</button></div></div>'
           + '</div></div>';
+        if (typeof attCtxPaint === 'function') attCtxPaint(st);
         const bodyEl = ov.querySelector('.att-body');
         if (bodyEl && prevScroll) bodyEl.scrollTop = prevScroll;
         const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
@@ -271,7 +272,7 @@
     });
   }
 
-  let attAskSeq = 0;
+  let attAskSeq = 0, attLastPop = null; // attLastPop: 마지막으로 연 전자결재 창(닫혔는지만 본다)
   async function quickAttendanceApplication(type, preset = {}) {
     closeOverlay();
     const req = ++attAskSeq;
@@ -554,7 +555,7 @@
       }
       // window.open의 반환 창만 추적한다. 미감지 시 성공으로 보지 않으며 재클릭하지 않는다.
       pop = await attCapturePopup(w, window, approval);
-      popupOpened = !!pop;
+      popupOpened = !!pop; attLastPop = pop;
       step('전자결재 팝업', popupOpened, popupOpened ? '팝업을 열었습니다' : '팝업을 감지하지 못했습니다. 팝업 차단 여부와 열린 창을 확인하세요. 중복 방지를 위해 다시 누르지 않았습니다', 1);
       if (!popupOpened) throw new Error('전자결재 팝업 미감지');
       await waitFor(() => { try { if (!pop.closed && pop.document && pop.document.querySelector(GW_SEL.binderInput)) { pd = pop.document; return true; } } catch {} return false; }, 10000, 60);
@@ -584,12 +585,14 @@
     const rec = logActionRecord({command: `근태신청 준비: ${ATT_FORM[spec.type]}`, type: '근태', target: `${spec.from} ${spec.kind || ''}`, summary, steps: steps.map(s => `${s.ok ? '✓' : '✗'} ${s.name}: ${s.detail}`), status: !got ? 'error' : bad || !submitVerifiedResult || !popupOpenedResult || !binderVerifiedResult ? 'partial' : 'success', verified: !bad && submitVerifiedResult && popupOpenedResult && binderVerifiedResult});
     const out = {status: !got ? 'failed' : bad || !submitVerifiedResult || !popupOpenedResult || !binderVerifiedResult ? 'partial' : 'success', total: fill.length, failed: bad, submitAttempted: submitAttemptedResult, submitVerified: submitVerifiedResult, popupOpened: popupOpenedResult, binderVerified: binderVerifiedResult};
     if (typeof overlayYield === 'function' && overlayYield(summary, rec)) return out;
+    // 신청이 반영된 출장만 차량 예약으로 잇는다(대중교통·자가용을 고른 출장은 빼고). 예약은 자원 예약 화면에서 사용자가 누른다.
+    const tripCar = spec.type === 'trip' && submitVerifiedResult && spec.time && !/대중교통|자가용/.test(spec.transport || '') && allowed('resource');
     S.paletteOpen = true;
     $('#overlay').innerHTML = `<div class="modal peek"><div class="dlg" data-stop="1" style="width:min(560px,94vw);padding:20px 24px;position:absolute;right:24px;bottom:24px;top:auto;left:auto;transform:none" role="dialog" aria-label="근태신청 준비 결과">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
       <h2 class="u-m-0-0-4px u-fs-16px">${!got ? (fill.length ? '입력을 확인하지 못했습니다' : '신청서를 채우지 못했습니다') : bad ? '신청서를 일부 채웠습니다 (확인 필요)' : '전자결재 팝업에서 최종 확인'}</h2>
       <div class="muted u-mb-8px">${esc(ATT_FORM[spec.type])} · ${esc(spec.from)}${spec.to && spec.to !== spec.from ? ' ~ ' + esc(spec.to) : ''}${spec.time ? ' · ' + hm(spec.time.s) + '~' + hm(spec.time.e) : ''}<br>${esc(summary)}</div>
       ${steps.map(s => `<div style="display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)"><b style="color:${s.ok ? 'var(--ok)' : 'var(--hi)'};width:18px">${s.ok ? '✓' : '✗'}</b><div><b>${esc(s.name)}</b><div class="muted u-fs-13px">${esc(s.detail)}</div></div></div>`).join('')}
-      <div class="acts u-mt-12px u-jc-flex-end"><button class="btn sm primary" data-act="closeHelp">확인하고 계속</button></div></div></div>`;
+      <div class="acts u-mt-12px u-jc-flex-end">${tripCar ? `<button class="btn sm" data-act="attTripReserve" data-v="${esc(spec.from.replace(/-/g, ''))}" data-s="${esc(hm(spec.time.s))}" data-e="${esc(hm(spec.time.e))}">${spec.to !== spec.from ? '첫날 ' : ''}이 시간으로 차량 예약</button>` : ''}<button class="btn sm primary" data-act="closeHelp">확인하고 계속</button></div></div></div>`;
     return out;
   }
