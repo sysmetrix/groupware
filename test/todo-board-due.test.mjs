@@ -85,7 +85,7 @@ test('그룹웨어 응답을 기다리는 동안 계정이 바뀌면 새 계정�
 test('참고 업무도 숨김 칸에 남고, 다시 옮겨도 그룹웨어 처리를 호출하지 않는다',async()=>{
  const {c,S,calls}=gwBoard(); const key='doc:ref'; S.a.actions=[{key,title:'참고',scope:'ref'}]; S.plan[key]='today';
  await c.api.dropTo(key,'done'); assert.ok(S.hidden[key]); assert.match(calls.at(-1),/그룹웨어 업무는 처리되지/);
- Object.assign(c,{pgh:()=>'',ic:()=>'',ddayText:()=>''}); assert.match(c.api.vBoard(),/aria-label="끝냄·숨김, 1건"/);
+ Object.assign(c,{pgh:()=>'',ic:()=>'',ddayText:()=>''}); assert.match(c.api.vBoard(),/aria-label="완료·숨김, 1건"/);
  await c.api.dropTo(key,'tomorrow'); assert.equal(S.hidden[key],undefined); assert.match(calls.at(-1),/숨김을 해제/); assert.equal(S.plan[key],'tomorrow'); assert.ok(!calls.some(Array.isArray));
 });
 test('카드 종류·저장 경로·대기 칸과 키보드 이동 효과를 글자로 제공한다',()=>{

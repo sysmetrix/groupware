@@ -84,7 +84,7 @@
     const full = l => typeof todoLinkFull === 'function' ? todoLinkFull(l) : '';
     const doc = (id, l) => {
       const url = `${origin}/#/popup?MicroModuleCode=ea&diKeyCode=${id}&callComp=UCAP001`;
-      if (!out.has(url)) out.set(url, {type: 'doc', icon: 'doc', cue: '새 탭', info: () => R.tdLinkInfo(l, full(l)), run: tab(url)});
+      if (!out.has(url)) out.set(url, {type: 'doc', icon: 'doc', cue: '새 탭', info: () => R.tdLinkInfo(l, full(l)), load: () => typeof docTitleLoad === 'function' ? docTitleLoad(l) : Promise.resolve(''), run: tab(url)});
     };
     for (const l of Array.isArray(meta.ln) ? meta.ln : []) {
       if (l?.t === 'mail' && /^\d+$/.test(l.uid)) {
@@ -143,7 +143,8 @@
         const b = button(bar, ic(x.icon), label, x.run), where = x.type === 'mail' ? 'GW 비서에서 엽니다' : '새 탭에서 엽니다';
         b.setAttribute('aria-label', [label, named(i), where].filter(Boolean).join(', '));
         // 잘린 제목은 결재 목록을 읽은 뒤에야 되살릴 수 있어, 볼 때 다시 만든다.
-        b.onpointerenter = b.onfocus = () => { b.title = [named(x.info()), where].filter(Boolean).join(' · '); };
+        const hint = t => { const j = x.info(); b.title = [t ? [j.no, t].filter(Boolean).join(' ') : named(j), where].filter(Boolean).join(' · '); };
+        b.onpointerenter = b.onfocus = () => { hint(); x.load?.().then(t => { if (t) hint(t); }); };
       } else if (links.length) {
         const docs = links.filter(x => x.type === 'doc').length;
         const list = document.createElement('div');
@@ -161,6 +162,7 @@
           for (const x of links) {
             const i = x.info(), row = button(list, ic(x.icon), '', () => { list.hidePopover(); return x.run(); }), text = row.lastChild;
             for (const [tag, s] of [['b', i.kind], ['i', i.no], ['small', i.title]]) if (s) { const n = document.createElement(tag); n.textContent = s; text.append(n, ' '); }
+            x.load?.().then(t => { if (!t || !row.isConnected) return; let n = text.querySelector('small'); if (!n) { n = document.createElement('small'); text.append(n); } n.textContent = t; });
             const cue = document.createElement('em'); cue.textContent = x.cue; row.append(cue);
           }
           const r = b.getBoundingClientRect(), below = innerHeight - r.bottom, up = below < 240 && r.top > below, css = list.style;

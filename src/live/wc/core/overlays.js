@@ -78,19 +78,24 @@
     for (const ch of k) { const j = t.indexOf(ch, i); if (j < 0) return 0; score += j === i ? 3 : 1; i = j + 1; }
     return score;
   };
-  function palRender(q) {
+  // 명령 찾기 창과 머리줄 검색이 같은 후보를 같은 순서로 보인다.
+  function palMatch(q, max = 14) {
     const cmds = palCommands(q);
     const recent = S.settings.palRecent || [];
-    palItems = cmds.map(c => { const s = fuzzy(c.text, q.trim()); const ri = recent.indexOf(c.label); return {...c, s: s > 0 && ri >= 0 ? s + (q.trim() ? 8 : 50) - ri : (!q.trim() && c.work === 2 ? 20 : s)}; }).filter(c => c.s > 0).sort((a, b) => b.s - a.s).slice(0, 14);
-    if (q.trim().length >= 2 && !palItems.some(c => c.label.startsWith('통합검색'))) palItems.push(cmds.find(c => c.label.startsWith('통합검색')));
-    palItems = palItems.filter(Boolean);
+    let items = cmds.map(c => { const s = fuzzy(c.text, q.trim()); const ri = recent.indexOf(c.label); return {...c, s: s > 0 && ri >= 0 ? s + (q.trim() ? 8 : 50) - ri : (!q.trim() && c.work === 2 ? 20 : s)}; }).filter(c => c.s > 0).sort((a, b) => b.s - a.s).slice(0, max);
+    if (q.trim().length >= 2 && !items.some(c => c.label.startsWith('통합검색'))) items.push(cmds.find(c => c.label.startsWith('통합검색')));
+    items = items.filter(Boolean);
     // 같은 검색어로 내 할 일(끝낸 일 포함) 여섯 건까지 바로 열린다. 더 많은 결과·다른 자료는 '통합검색' 줄이 맡는다.
     const mine = q.trim().length >= 2 && typeof mineFind === 'function' ? mineFind(q.trim(), 6) : null;
     if (mine && mine.items.length) {
       const md = d => String(d || '').slice(5, 10).replace('-', '/');
-      const si = palItems.findIndex(c => c.label.startsWith('통합검색'));
-      palItems.splice(si + 1, 0, ...mine.items.map(x => ({label: x.title, hint: x.done ? `끝낸 일${x.doneDate ? ' · ' + md(x.doneDate) : ''}` : `할 일${x.due ? ' · 기한 ' + md(x.due) : ''}`, icon: 'n-todo', run: () => { if (typeof todoOpen === 'function') todoOpen(x.id); }})));
+      const si = items.findIndex(c => c.label.startsWith('통합검색'));
+      items.splice(si + 1, 0, ...mine.items.map(x => ({label: x.title, hint: x.done ? `끝낸 일${x.doneDate ? ' · ' + md(x.doneDate) : ''}` : `할 일${x.due ? ' · 기한 ' + md(x.due) : ''}`, icon: 'n-todo', run: () => { if (typeof todoOpen === 'function') todoOpen(x.id); }})));
     }
+    return items;
+  }
+  function palRender(q) {
+    palItems = palMatch(q);
     palIndex = 0;
     $('#pallist').innerHTML = palItems.map((c, i) => `<div class="it ${i === palIndex ? 'on' : ''}" data-act="palRun" data-i="${i}">${ic(c.icon || 'play')}<span class="lb">${esc(c.label)}</span><span class="k">${esc(c.hint)}</span></div>`).join('') || '<div class="muted">해당하는 명령이 없습니다.</div>';
   }
@@ -100,6 +105,84 @@
     if (e.key === 'Enter') { e.preventDefault(); palExec(palItems[palIndex]); }
   }
   // 입력 대화상자: 값 배열(취소·Esc·바깥 클릭이면 null)을 돌려준다. Enter는 handleKey에서 #askOk로 연결
+  // v1.214 머리줄 검색: 검색칸 하나에서 통합검색·명령·내 할 일을 함께 고른다. 첫 줄은 언제나 통합검색(맡기는 말이면 비서)이라 Enter의 뜻은 전과 같다.
+  // 처리 창 등으로 머리줄이 잠겼을 때의 Ctrl+K는 전처럼 명령 찾기 창(openPalette)을 연다.
+  let srchItems = [], srchIndex = 0;
+  const srchIsOpen = () => { const p = $('#srchPop'); return !!p && !p.hidden; };
+  function srchPlace() {
+    const pop = $('#srchPop'), box = root.querySelector('header .srch');
+    if (!pop || pop.hidden || !box) return;
+    const hr = wcEl.getBoundingClientRect(), r = box.getBoundingClientRect(), w = Math.min(hr.width - 16, Math.max(r.width, 440));
+    pop.style.width = w + 'px';
+    pop.style.left = Math.max(8, Math.min(r.left - hr.left, hr.width - w - 8)) + 'px';
+    pop.style.top = r.bottom - hr.top + 6 + 'px';
+  }
+  function srchPaint() {
+    const pop = $('#srchPop'), inp = $('#gsearch');
+    pop.querySelectorAll('.it').forEach((n, i) => { const on = i === srchIndex; n.classList.toggle('on', on); n.setAttribute('aria-selected', String(on)); if (on) n.scrollIntoView({block: 'nearest'}); });
+    if (srchItems.length) inp.setAttribute('aria-activedescendant', 'srchIt' + srchIndex); else inp.removeAttribute('aria-activedescendant');
+  }
+  function srchOpen() {
+    const pop = $('#srchPop'), inp = $('#gsearch');
+    if (!pop || !inp) return;
+    if (S.menuOpen) closeOverlay(); // 알림·내 카드·빠른 작업과 겹쳐 뜨지 않게
+    const q = inp.value.trim(), ask = !!q && R.looksLikeCommand(q) && allowed('aiConsole');
+    srchItems = palMatch(q, q ? 6 : 8).filter(c => !c.label.startsWith('통합검색') && !(ask && c.label === 'AI 업무 지시'));
+    if (q) srchItems.unshift({label: ask ? `비서에게 맡기기: ${q}` : `통합검색: ${q}`, hint: 'Enter', icon: ask ? 'spark' : 'search', direct: true, run: () => srchSubmit(q)});
+    srchIndex = 0;
+    pop.innerHTML = (q ? '' : '<div class="srch-cap" role="presentation">최근 쓴 명령 · 처리할 일</div>') + srchItems.map((c, i) => `<div class="it" id="srchIt${i}" role="option" aria-selected="false" data-act="srchRun" data-i="${i}">${ic(c.icon || 'play')}<span class="lb">${esc(c.label)}</span><span class="k">${esc(c.hint)}</span></div>`).join('');
+    pop.hidden = false; inp.setAttribute('aria-expanded', 'true');
+    srchPlace(); srchPaint();
+  }
+  function srchClose() {
+    const pop = $('#srchPop'), inp = $('#gsearch');
+    if (!pop || pop.hidden) return;
+    pop.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant');
+  }
+  // Ctrl+K · / : 머리줄 검색칸으로 간다. 갈 수 없는 상태(처리 창·대화상자가 열림)면 false.
+  function srchFocus() {
+    const inp = $('#gsearch');
+    if (!inp || inp.closest('[inert]') || S.paletteOpen || S.helpOpen || !inp.getClientRects().length) return false;
+    if (S.menuOpen) closeOverlay();
+    inp.focus(); inp.select(); srchOpen();
+    return true;
+  }
+  function srchSubmit(q) {
+    const inp = $('#gsearch');
+    inp.blur();
+    if (R.looksLikeCommand(q) && allowed('aiConsole')) { inp.value = ''; go('home'); setTimeout(() => chatSend(q), 60); }
+    else { S.search.kw = q; runSearch(); }
+  }
+  function srchExec(c) {
+    const inp = $('#gsearch');
+    srchClose();
+    if (!c) return;
+    if (c.direct) { c.run(); return; }
+    inp.value = ''; inp.blur(); palExec(c);
+  }
+  // 검색칸에서 누른 키. 처리했으면 true.
+  function srchKey(e, t) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!srchIsOpen()) srchOpen();
+      else if (srchItems.length) { srchIndex = (srchIndex + (e.key === 'ArrowDown' ? 1 : -1) + srchItems.length) % srchItems.length; srchPaint(); }
+      return true;
+    }
+    if (e.key === 'Escape' && srchIsOpen()) { e.preventDefault(); srchClose(); return true; }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const q = t.value.trim();
+      if (srchIsOpen()) srchExec(srchItems[srchIndex]); else if (q) srchSubmit(q);
+      return true;
+    }
+    return false;
+  }
+  { const inp = $('#gsearch'), pop = $('#srchPop');
+    inp.addEventListener('click', () => { if (!srchIsOpen()) srchOpen(); });
+    inp.addEventListener('input', () => srchOpen());
+    inp.addEventListener('blur', () => srchClose());
+    pop.addEventListener('mousedown', e => e.preventDefault()); } // 후보를 누르는 동안 검색칸 초점이 빠져 목록이 먼저 닫히지 않게
   function askForm({title, desc = '', fields, okLabel = '확인'}) {
     return new Promise(res => {
       S.paletteOpen = true; S.menuOpen = ''; S.helpOpen = false;
@@ -123,7 +206,7 @@
 <p class="help-lead">필요한 일을 고르고, 자료를 확인한 뒤 처리하세요.</p>
 <section class="help-section" aria-labelledby="help-start"><h3 id="help-start">빠르게 시작</h3><div class="help-cards">
 <div class="help-card"><span class="help-num">1</span><div><b>메뉴 열기</b><p>숫자 1–9를 눌러 메뉴를 열거나 왼쪽에서 선택</p></div></div>
-<div class="help-card"><span class="help-num">2</span><div><b>내용 찾기</b><p>위 검색창 또는 왼쪽 ‘찾기’에서 검색</p></div></div>
+<div class="help-card"><span class="help-num">2</span><div><b>내용 찾기</b><p>위 검색창에 낱말이나 명령을 쓰고 ↑↓로 골라 Enter</p></div></div>
 <div class="help-card"><span class="help-num">3</span><div><b>원본 확인</b><p>문서·메일을 열고 그룹웨어 원문과 첨부 확인</p></div></div>
 <div class="help-card"><span class="help-num">4</span><div><b>안전하게 처리</b><p>미루기·숨기기·내 할 일 지정은 줄 오른쪽 메뉴</p></div></div>
 </div></section>
@@ -134,8 +217,9 @@
 </div></section>
 <section class="help-section" aria-labelledby="help-keys"><h3 id="help-keys">단축키</h3><div class="help-keygrid">
 <div class="help-key"><kbd>1–9</kbd><span>왼쪽 메뉴 열기</span></div><div class="help-key"><kbd>Alt</kbd><kbd>H</kbd><span>홈으로</span></div>
+<div class="help-key"><kbd>[</kbd><span>왼쪽 메뉴 접기·펴기</span></div><div class="help-key"><kbd>↑</kbd><kbd>↓</kbd><span>왼쪽 메뉴 안에서 이동</span></div>
 <div class="help-key"><kbd>J</kbd><kbd>K</kbd><span>목록에서 이동</span></div><div class="help-key"><kbd>Enter</kbd><span>선택한 내용 열기</span></div>
-<div class="help-key"><kbd>E</kbd><span>확인함 표시</span></div><div class="help-key"><kbd>X</kbd><span>목록에서 숨기기</span></div>
+<div class="help-key"><kbd>E</kbd><span>완료 표시</span></div><div class="help-key"><kbd>X</kbd><span>목록에서 숨기기</span></div>
 <div class="help-key"><kbd>S</kbd><span>내일 다시 보기</span></div><div class="help-key"><kbd>T</kbd><span>내 할 일로 추가</span></div>
 <div class="help-key"><kbd>F</kbd><span>연속 처리</span></div><div class="help-key"><kbd>R</kbd><span>새로고침</span></div>
 <div class="help-key"><kbd>Shift</kbd><kbd>/</kbd><span>도움말 열기</span></div>
@@ -175,7 +259,7 @@
       const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
       const pos = r ? (() => { const navW = root.querySelector('nav')?.offsetWidth || 200; const wantLeft = r.right - hr.left + 328 <= hr.width ? r.left - hr.left : r.right - hr.left - 320; const left = Math.max(navW + 8, Math.min(hr.width - 332, wantLeft)); const top = r.bottom - hr.top + 280 <= hr.height ? r.bottom - hr.top + 4 : Math.max(60, r.top - hr.top - 260); return `top:${top}px;left:${left}px;right:auto`; })() : '';
       const k = esc(key);
-      $('#overlay').innerHTML = `<div class="menu" data-stop="1" role="menu" style="${pos}"><div class="mh" title="${esc(x.title)}">${esc(x.title)}</div>${isMine(x) && typeof doneOffered === 'function' && doneOffered(x) && !(typeof doneHas === 'function' && doneHas(x.key)) ? `<div class="mi" role="menuitem" data-act="rmDone" data-k="${k}">${ic('check')}확인함(다른 PC에도 반영)</div>` : ''}${isMine(x) ? `<div class="mi" role="menuitem" data-act="rmSnooze" data-k="${k}">${ic('snooze')}내일 아침에 다시 보기</div><div class="mi" role="menuitem" data-act="rmTodo" data-k="${k}">${ic('plus')}할 일 보드에 추가</div><div class="mi" role="menuitem" data-act="rmWindow" data-k="${k}">${ic('ext')}새 창으로 열기</div><div class="mi" role="menuitem" data-act="rmHide" data-k="${k}">${ic('eye')}이 화면에서 숨기기</div><div class="mi danger" role="menuitem" data-act="rmMute" data-k="${k}">${ic('x')}나와 상관없음…</div>` : `<div class="mi" role="menuitem" data-act="rmMine" data-k="${k}">${ic('star')}내 일로 지정…</div><div class="mi" role="menuitem" data-act="rmWindow" data-k="${k}">${ic('ext')}새 창으로 열기</div><div class="mi" role="menuitem" data-act="rmHide" data-k="${k}">${ic('eye')}이 화면에서 숨기기</div>`}</div>`;
+      $('#overlay').innerHTML = `<div class="menu" data-stop="1" role="menu" style="${pos}"><div class="mh" title="${esc(x.title)}">${esc(x.title)}</div>${isMine(x) && typeof doneOffered === 'function' && doneOffered(x) && !(typeof doneHas === 'function' && doneHas(x.key)) ? `<div class="mi" role="menuitem" data-act="rmDone" data-k="${k}">${ic('check')}완료</div>` : ''}${isMine(x) ? `<div class="mi" role="menuitem" data-act="rmSnooze" data-k="${k}">${ic('snooze')}내일 아침에 다시 보기</div><div class="mi" role="menuitem" data-act="rmTodo" data-k="${k}">${ic('plus')}할 일 보드에 추가</div><div class="mi" role="menuitem" data-act="rmWindow" data-k="${k}">${ic('ext')}새 창으로 열기</div><div class="mi" role="menuitem" data-act="rmHide" data-k="${k}">${ic('eye')}이 화면에서 숨기기</div><div class="mi danger" role="menuitem" data-act="rmMute" data-k="${k}">${ic('x')}나와 상관없음…</div>` : `<div class="mi" role="menuitem" data-act="rmMine" data-k="${k}">${ic('star')}내 일로 지정…</div><div class="mi" role="menuitem" data-act="rmWindow" data-k="${k}">${ic('ext')}새 창으로 열기</div><div class="mi" role="menuitem" data-act="rmHide" data-k="${k}">${ic('eye')}이 화면에서 숨기기</div>`}</div>`;
     } else if (which.startsWith('mute:') || which.startsWith('mine:')) {
       const list = which.slice(0, 4), key = which.slice(5);
       const x = S.a.actions.find(a => a.key === key);
@@ -212,7 +296,7 @@
         ${expired || S.error ? `<div class="acct-band ${sessCls}" role="alert"><span>${expired ? '그룹웨어 로그인이 끝났습니다. 다시 불러와 로그인해 주세요.' : '그룹웨어 연결에 문제가 있습니다.'}</span><button type="button" class="acct-bb" data-act="relogin">${ic('refresh')}다시 불러오기</button></div>` : ''}
         <div class="acct-sec"><div class="acct-sl">화면 모드</div>${seg('theme', '화면 모드', S.settings.theme === 'dark' ? 'dark' : 'light', [['light', '밝게', 'sun'], ['dark', '어둡게', 'moon']])}</div>
         <div class="acct-sec"><div class="acct-sl">글자 크기 <span class="acct-sv" data-acct-fs>${fsName[S.settings.fontSize] || '보통'}</span></div>${seg('fs', '글자 크기', S.settings.fontSize || 'm', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '아주 크게']])}</div>
-        <div class="acct-list">${li('view', 'settings', 'gear', '설정')}${li('openHistory', '', 'clock', '자동화 작업 내역', histN ? '오늘 ' + histN + '건' : '')}${li('help', '', 'help', '사용법·단축키')}</div>
+        <div class="acct-list">${li('view', 'settings', 'gear', '설정')}${li('openHistory', '', 'hist', '자동화 작업 내역', histN ? '오늘 ' + histN + '건' : '')}${li('help', '', 'help', '사용법·단축키')}</div>
         <div class="acct-foot"><span>Esc 닫기 · ↑↓ 이동</span>${syncTxt ? `<span>동기화 ${esc(syncTxt)}</span>` : ''}</div>
       </div>`;
       $('#acct')?.setAttribute('aria-expanded', 'true');

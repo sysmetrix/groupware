@@ -90,8 +90,10 @@
       const items = [...root.querySelectorAll('#overlay .menu [role=menuitem]')].filter(x => x.getClientRects().length);
       if (items.length) { e.preventDefault(); const i = items.indexOf(root.activeElement), last = items.length - 1; items[e.key === 'Home' ? 0 : e.key === 'End' ? last : i < 0 ? (e.key === 'ArrowDown' ? 0 : last) : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); return; }
     }
-    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); openPalette(typing && t.id === 'gsearch' ? t.value : ''); return; }
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); if (typeof srchFocus !== 'function' || !srchFocus()) openPalette(''); return; }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && !typing) { e.preventDefault(); undo(); return; }
+    if (t.id === 'gsearch' && typeof srchKey === 'function' && srchKey(e, t)) return;
+    if (typeof navKey === 'function' && navKey(e, t)) return; // 왼쪽 메뉴: ↑↓ 이동, →로 결재·메일 하위 메뉴
     if (t.id === 'tdeSubEdit' && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); HOME_ACTS[e.key === 'Enter' ? 'tdSubEditSave' : 'tdSubEditCancel'](); return; }
     if (e.key === 'Escape') {
       if (AUTO.running && $('#recplay')) { e.preventDefault(); recAbort(); toast('재생 중지를 요청했습니다.'); return; }
@@ -122,7 +124,6 @@
       if (t.id === 'bq') { e.preventDefault(); S.budget.q = t.value; budgetQuery(); return; }
       if (t.id === 'ledgerQuery') { e.preventDefault(); S.budget.ledgerQuery = t.value; S.budget.ledgerPage = 1; renderMain(); return; }
       if (t.id === 'cmdPrompt') { e.preventDefault(); executeCommandWorkflow(t.value); return; }
-      if (t.id === 'gsearch') { e.preventDefault(); const v = t.value.trim(); if (!v) return; if (R.looksLikeCommand(v) && allowed('aiConsole')) { t.blur(); t.value = ''; go('home'); setTimeout(() => chatSend(v), 60); } else { t.blur(); S.search.kw = v; runSearch(); } return; }
       if (t.id === 'aiQ') { e.preventDefault(); aiAsk(); return; }
       if (/^(tdQuick|tdeSub|tdeLinkQ)$/.test(t.id || '') && typeof todoEnter === 'function') { e.preventDefault(); todoEnter(t); return; }
       if (/^ask_\d+$/.test(t.id || '')) { e.preventDefault(); const nx = $('#ask_' + (Number(t.id.slice(4)) + 1)); if (nx) nx.focus(); else $('#askOk')?.click(); return; }
@@ -164,6 +165,7 @@
     if (c === 'Slash') { e.preventDefault(); const ci = S.view === 'home' && $('#chInput'); (ci || $('#gsearch')).focus(); return; }
     if (c === 'KeyH') { goHome(); return; }
     if (c === 'KeyR') { refresh(); return; }
+    if (c === 'BracketLeft' && window.innerWidth > 900) { HOME_ACTS.navMini(); return; }
     if (c === 'KeyF') { startFocus(); return; }
     if (/^Digit[1-9]$/.test(c)) { const v = VIEWS[Number(c.slice(5)) - 1]; if (v) go(v.id); return; }
     if (S.focus) { if (c === 'KeyN') focusNext(true); else if (c === 'KeyB') focusPrev(); return; }

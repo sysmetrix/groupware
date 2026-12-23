@@ -70,6 +70,7 @@
       case 'menuBell': if (S.menuOpen === 'bell') closeOverlay(); else { closeOverlay(); openMenu('bell', el); } break;
       case 'theme': toggleTheme(); toast(S.settings.theme === 'dark' ? '다크 모드' : '라이트 모드'); break;
       case 'palRun': palExec(palItems[Number(el.dataset.i)]); break;
+      case 'srchRun': srchExec(srchItems[Number(el.dataset.i)]); break;
       case 'area': S.filter.area = v; renderMain(); break;
       case 'showHidden': S.filter.showHidden = v === 'done' ? (S.filter.showHidden === 'done' ? false : 'done') : (S.filter.showHidden === true ? false : true); renderMain(); break;
       case 'menuAcct': if (S.menuOpen === 'acct') closeOverlay(); else { closeOverlay(); openMenu('acct', el); } break;
