@@ -17,7 +17,7 @@
     usageLastView = S.view;
     usageNote('view', S.view);
   }
-  setInterval(usageViewCheck, 4000);
+  const usageTimer = setInterval(usageViewCheck, 4000);
 
   function usageData(days = 28) {
     return {log: store.get('usage', null), opt: {days, views: VIEWS.map(v => v.id), version: VERSION, errors: store.get('errors', [])}};

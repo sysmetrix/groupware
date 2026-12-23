@@ -16,7 +16,9 @@ function fakePort(name = 'gcal-list', origin = 'https://gw.bwyf.or.kr') {
     postMessage: m => sent.push(m), disconnect() { onDis.fire(); }, _msg: m => onMsg.fire(m)};
 }
 const b64 = s => Buffer.from(s).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-async function loadBackground(page) {
+async function loadBackground(page, {speed = 40} = {}) {
+  // speed: 시간 제한까지 기다리는 시험을 빨리 끝내기 위해 확장 안의 시계와 대기를 함께 빠르게 돌린다.
+  const t0 = Date.now(), Clock = speed === 1 ? Date : class extends Date { static now() { return t0 + (Date.now() - t0) * speed; } };
   const onConnect = listeners(), created = [], removed = [];
   let tabSeq = 0;
   const chrome = {
@@ -27,7 +29,7 @@ async function loadBackground(page) {
     },
     scripting: {executeScript: async () => [{result: page}]},
   };
-  const ctx = vm.createContext({chrome, setTimeout, clearTimeout, Date, JSON, Promise, Array, Set, Object, Error, URL, RegExp, String, atob: s => Buffer.from(s, 'base64').toString('binary'), Math});
+  const ctx = vm.createContext({chrome, setTimeout: (f, ms) => setTimeout(f, ms / speed), clearTimeout, Date: Clock, JSON, Promise, Array, Set, Object, Error, URL, RegExp, String, atob: s => Buffer.from(s, 'base64').toString('binary'), Math});
   vm.runInContext(bgSrc, ctx, {filename: 'background.js'});
   return {connect: p => onConnect.fire(p), created, removed, ctx};
 }

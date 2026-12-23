@@ -15,7 +15,9 @@ function fakePort(name = 'gcal-read') {
     postMessage: m => sent.push(m), disconnect() { onDis.fire(); }, _msg: m => onMsg.fire(m)};
 }
 // accountOf(ymd) → 그 날짜를 읽을 때 화면에 보이는 로그인 계정('' = 찾지 못함)
-async function loadBackground(accountOf) {
+async function loadBackground(accountOf, {speed = 40} = {}) {
+  // speed: 시간 제한(15초·30초)까지 기다리는 시험을 빨리 끝내기 위해 확장 안의 시계와 대기를 함께 빠르게 돌린다.
+  const t0 = Date.now(), Clock = speed === 1 ? Date : class extends Date { static now() { return t0 + (Date.now() - t0) * speed; } };
   const onConnect = listeners(), onUpdated = listeners(), created = [], removed = [];
   let tabSeq = 0;
   const chrome = {
@@ -33,7 +35,7 @@ async function loadBackground(accountOf) {
       return [{result: {texts: ['09:00~18:00, 관내출장, ' + ymd], host: 'calendar.google.com', href: t.url, main: true, account: accountOf(ymd)}}];
     }},
   };
-  const ctx = vm.createContext({chrome, setTimeout, clearTimeout, Date, JSON, Promise, Array, Set, Object, Error, URL, RegExp, String});
+  const ctx = vm.createContext({chrome, setTimeout: (f, ms) => setTimeout(f, ms / speed), clearTimeout, Date: Clock, JSON, Promise, Array, Set, Object, Error, URL, RegExp, String});
   vm.runInContext(bgSrc, ctx, {filename: 'background.js'});
   return {connect: p => onConnect.fire(p), created, removed};
 }

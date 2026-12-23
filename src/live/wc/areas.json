@@ -81,6 +81,8 @@
         "todoToggle",
         "todoWeeklyFor",
         "todoWrapOpen",
+        "onTodoVisible",
+        "todoSyncTimer",
         "undo",
         "vBoard",
         "vMyTodo"
@@ -158,6 +160,7 @@
         "cduInput",
         "etxInput",
         "exaHomeCount",
+        "exaTimer",
         "expAuditOpen",
         "loadBudget",
         "vBudget"

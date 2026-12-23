@@ -215,9 +215,13 @@
     return false;
   }
   // 다른 PC·모바일에서 바꾼 것을 따라잡는다: 창으로 돌아올 때(1분 넘게 지났으면)와 5분마다
+  // destroy()에서 이 타이머·리스너를 끊어 새 버전으로 바꿔 끼운 뒤 옛 화면이 5분마다 그룹웨어를 다시 읽지 않게 한다.
+  let onTodoVisible = null;
+  let todoSyncTimer = 0;
   if (typeof document === 'object' && typeof setInterval === 'function' && typeof root === 'object') {
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && TD.lastLoad && Date.now() - TD.lastLoad > 60000) todoLoad({force: true}); });
-    setInterval(() => { if (document.visibilityState === 'visible' && todoGwOk() && S.a) todoLoad({force: true}); }, 5 * 60000);
+    onTodoVisible = () => { if (document.visibilityState === 'visible' && TD.lastLoad && Date.now() - TD.lastLoad > 60000) todoLoad({force: true}); };
+    document.addEventListener('visibilitychange', onTodoVisible);
+    todoSyncTimer = setInterval(() => { if (document.visibilityState === 'visible' && todoGwOk() && S.a) todoLoad({force: true}); }, 5 * 60000);
     setTimeout(() => { if (todoGwOk()) todoLoad({force: true}); }, 2500);
   }
   // 첫 로그인처럼 그룹웨어 화면이 늦게 떠서 위의 첫 읽기가 실패했거나 아직 한 번도 읽지 못했으면, 자료 읽기가 성공한 바로 이때 개인 할 일도 읽는다.
