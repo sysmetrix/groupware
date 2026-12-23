@@ -383,6 +383,13 @@
   check('주제를 고르면 바뀌고 다시 접힘', !!$('.pol-pick [aria-pressed="true"][data-v="young"]') && $('#polPickBody').hidden && !BAD.test(text($('.pol-sec'))), text($('.pol-pick')));
   click($('.pol-pick [data-act="polTopic"][data-v="youth"]')); await wait(500);
   check('접힌 상태에서 청소년으로 바로 전환', !!$('.pol-pick [data-v="youth"][aria-pressed="true"]') && $('#polPickBody').hidden, '');
+  // 누르는 중에 화면을 다시 그리라는 요청이 와도 누른 버튼은 그대로 있고, 손을 떼면 밀린 것을 그린다(자료를 받는 중 클릭이 사라지던 결함)
+  const pressed = $('.pol-pick [data-act="polTopic"][data-v="young"]'), ptr = n => pressed.dispatchEvent(new PointerEvent(n, {bubbles: true, composed: true, button: 0}));
+  ptr('pointerdown'); click($('#polPickBtn')); await wait(100);
+  const held = pressed.isConnected && $('#polPickBody').hidden;
+  ptr('pointerup'); await wait(300);
+  check('누르는 중에는 버튼을 바꾸지 않고 떼면 다시 그림', held && !pressed.isConnected && !$('#polPickBody').hidden, '');
+  click($('#polPickBtn')); await wait(150);
   // 1) 보기 탭의 이름·구성이 관점마다 다르다
   for (const role of polRoles) {
     pickRole(role); await wait(500);
