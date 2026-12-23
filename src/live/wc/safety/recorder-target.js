@@ -16,7 +16,8 @@
   const REC_DIALOG = '[class*="OBTConfirm"],[class*="OBTAlert"],.obtdialog,._isDialog,[role="dialog"],[role="alertdialog"]';
   const recDialogText = el => { const d = el.closest && el.closest(REC_DIALOG); return d ? rNorm(d.innerText) : ''; };
   // names: 단추의 글자·aria-label·title. 긴 창은 물음이 대개 앞이나 끝에 있어 두 곳을 본다.
-  const recAsking = (names, text) => { const yes = [].concat(names).some(x => /^(?:확인|예|네|계속|진행|적용|ok|yes)$/i.test(rNorm(x))); if (!yes) return ''; const t = text.length > 800 ? `${text.slice(0, 400)} ${text.slice(-400)}` : text; return (REC_ASKING.exec(t) || [])[0] || ''; };
+  const recYes = names => [].concat(names).some(x => /^(?:확인|예|네|계속|진행|적용|ok|yes)$/i.test(rNorm(x)));
+  const recAsking = (names, text) => { if (!recYes(names)) return ''; const t = text.length > 800 ? `${text.slice(0, 400)} ${text.slice(-400)}` : text; return (REC_ASKING.exec(t) || [])[0] || ''; };
   // 클릭 대상(버튼) 이름을 글자, 값, aria-label, title 어디서든 찾아 위험 여부를 판단한다.
   const recDanger = el => {
     const b = (el.closest && el.closest(GW_SEL.clickable)) || el;
@@ -26,7 +27,7 @@
     if (ask) return `${name}(${ask}…)`;
     // 무엇을 묻는지 알 수 없는 확인창([취소]가 함께 있는 창)의 [확인]도 사람에게 묻는다. 매뉴얼·공지 안내창은 빼고.
     const box = b.closest && b.closest('[class*="OBTConfirm"], [role="alertdialog"]');
-    return box && recAsking(names, '진행하시겠습니까') && !REC_NOTICE.test(text) ? `${name}(${text.slice(0, 30)}…)` : '';
+    return box && recYes(names) && !REC_NOTICE.test(text) ? `${name}(${text.slice(0, 30)}…)` : '';
   };
   // 매뉴얼·공지처럼 가끔만 뜨는 안내창의 단추. 다음에 안 떠도 멈추지 않게 한다.
   const recNotice = el => { const t = recDialogText(el); return !!t && t.length <= 800 && REC_NOTICE.test(t) && !recDanger(el); };
@@ -199,10 +200,12 @@
     const by = recGrids(doc).filter(e => (e.getAttribute('data-orbit-id') || '') === cell.id && recSig(e.gridView) === cell.sig);
     return by[cell.nth] || by[0] || null;
   }
+  // 정렬해도 바뀌지 않는 줄의 고유 번호.
+  const recRowId = (g, i) => { try { return g.getDataRow(i); } catch { return -1; } };
   /** 기록한 줄과 내용이 같은 줄. 하나뿐일 때만 확신한다. 순번으로 찾은 줄은 비어 있는 새 줄일 때만 확신한다. {i, sure} 또는 null */
   function recFindRow(g, row) {
     const n = g.getItemCount(); if (!n || !row) return null;
-    if (!row.keys.length) { const i = row.last ? n - 1 : row.i; return i < n ? {i, sure: !recRowKeys(g, i, '').length} : null; }
+    if (!row.keys.length) { const i = row.last ? n - 1 : row.i; return i < n ? {i, sure: recCols(g).every(c => ['', '0'].includes(recShown(g, i, c.f)))} : null; }
     const hit = [];
     for (let i = 0; i < n; i++) if (row.keys.every(k => recShown(g, i, k[0]) === k[2])) hit.push(i);
     return !hit.length ? null : {i: hit.length > 1 && hit.includes(row.i) ? row.i : hit[0], sure: hit.length === 1};

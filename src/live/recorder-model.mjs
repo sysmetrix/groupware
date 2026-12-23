@@ -129,6 +129,8 @@ export function rcVarName(steps, step, base = '') {
 
 // 줄표가 없으면 앞 여섯 자리가 날짜일 때만 본다(문서 id 같은 열세 자리 숫자와 가르기 위해).
 const RC_RRN = /(?<!\d)(?:\d{6}\s?-\s?|\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))[1-8]\d{6}(?!\d)/;
+// 글자 안에 계좌·카드번호처럼 긴 번호가 있는가(구분 기호를 빼고 10자리 이상).
+const rcLongNumber = t => (String(t ?? '').match(/\d[\d-]{8,}\d/g) || []).some(x => x.replace(/-/g, '').length >= 10);
 /** 저장·내보내기 전에 늘 거친다(m 을 고친다): 고정값과 최근에 넣은 값에서 민감한 것을 지우고, 실행할 때 입력받게 바꾼다. 지운 종류를 돌려준다. */
 export function rcScrub(m) {
   const hidden = [], vars = m.vars || (m.vars = {});
@@ -137,6 +139,7 @@ export function rcScrub(m) {
     const v = rcVarOf(s.value), kind = rcSecretKind(v ? {...s, value: vars[v]} : s);
     if (kind && v) { s.secret = true; delete s.options; hidden.push(kind); }
     else if (kind) { s.value = ''; s.value = `{{${rcVarName(m.steps, s, kind)}}}`; s.secret = true; delete s.options; if (s.type === 'select') s.label = ''; hidden.push(kind); }
+    if (s.options && (/계좌|주민|카드\s*번호/.test(rcTargetName(s)) || s.options.some(o => rcLongNumber(o[0]) || rcLongNumber(o[1])))) delete s.options; // 지금 고른 값이 아니어도 목록에 계좌번호가 들어 있을 수 있다
     if (RC_RRN.test(JSON.stringify([s.label, s.options, ['select', 'pick'].includes(s.type) ? s.value : '', s.expectText, s.near, s.like]))) { s.label = ''; delete s.options; delete s.near; delete s.like; if (['select', 'pick'].includes(s.type)) s.value = ''; if (s.expectText) s.expectText = ''; hidden.push('주민등록번호'); }
     if (Array.isArray(s.selectors) && s.selectors.some(c => c && RC_RRN.test(c.value))) { const keep = s.selectors.filter(c => c && !RC_RRN.test(c.value)); s.selectors = keep.length ? keep : [{by: 'text', value: '(지운 값)', tag: '*', nth: 0}]; hidden.push('주민등록번호'); }
   });
@@ -166,6 +169,7 @@ export function rcErrorText(raw, step) {
   if (/표에서 줄을 찾지/.test(t)) return `표에서 ‘${rcRowName(c && c.cell)}’ 줄을 찾지 못했습니다. 목록의 조회 기간이나 조건이 기록할 때와 같은지 확인해 주세요.`;
   if (/표를 찾지/.test(t)) return '화면에서 표를 찾지 못했습니다. 기록할 때와 같은 화면인지 확인해 주세요.';
   if (/새 창이 막혔/.test(t)) return '브라우저가 새 창을 막았습니다. 주소창 오른쪽의 팝업 차단 표시를 눌러 허용한 뒤 다시 실행해 주세요.';
+  if (/같은 새 창이 여러/.test(t)) return '같은 화면의 새 창이 여러 개 열려 있습니다. 쓸 창 하나만 남기고 다시 시도해 주세요.';
   if (/다른 새 창/.test(t)) return '기록할 때와 다른 창이 열렸습니다. 필요한 창을 연 뒤 다시 시도해 주세요.';
   if (/새 창이 열리지/.test(t)) return '새 창이 열리지 않았습니다. 앞 단계에서 창이 열렸는지 확인해 주세요.';
   if (/고를 항목이 없/.test(t)) return `‘${rcTargetName(c)}’ 목록에 ‘${rcCut(c && c.value, 30)}’ 항목이 없습니다. 직접 고른 뒤 이어 가세요.`;

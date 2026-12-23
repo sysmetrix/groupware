@@ -130,6 +130,7 @@ test('실행하는 날을 기준으로 한 날짜: 한국 시간, 기록한 모�
 test('고르기 칸의 계좌번호도 값·목록·최근 값에서 지운다. 다른 창의 표를 누른 것은 지우지 않는다', () => {
   const no = '110-123-456789', m = {name: 'x', vars: {계: no}, steps: [{type: 'pick', selectors: [{by: 'comp', value: '입금계좌'}], value: no, options: [[no, no]]}, {type: 'select', selectors: [{by: 'label', value: '계좌'}], value: '{{계}}', options: [[no, no]]}]};
   assert.deepEqual(M.rcScrub(m), ['계좌번호']); assert.ok(!JSON.stringify(m).includes(no), JSON.stringify(m));
+  const list = {name: 'x', steps: [{type: 'pick', selectors: [{by: 'comp', value: '입금처'}], value: '선택', options: [['선택', '선택'], [no, `하늘은행 ${no}`]]}]}; assert.ok(!M.rcExport(list).includes(no), '고르지 않은 항목의 계좌번호도 남기지 않는다');
   const c = cell('집행용도', []); assert.equal(M.rcTidy([{type: 'click', win: 1, cell: c}, {type: 'type', win: 2, cell: c, value: '가'}]).length, 2);
 });
 
@@ -158,7 +159,7 @@ test('기록 중 잘못 열었다 닫은 창은 번호에서 빠진다. 이어�
 });
 
 const target = fs.readFileSync(new URL('../src/live/wc/safety/recorder-target.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const tctx = vm.runInNewContext(target.replace(/^\/\/.*$/gm, '') + '\n({recAsking, recFindRow, recShown, recRowKeys})', {GW_SEL: {clickable: 'button'}});
+const tctx = vm.runInNewContext(target.replace(/^\/\/.*$/gm, '') + '\n({recYes, recAsking, recFindRow, recShown, recRowKeys})', {GW_SEL: {clickable: 'button'}});
 test('‘삭제하시겠습니까?’의 [확인]은 위험 단추로 보고, ‘저장되었습니다’의 [확인]은 아니다', () => {
   for (const t of ['선택한 문서를 삭제하시겠습니까?', '결재를 상신하시겠습니까', '저장할까요?', '작성 중인 내용이 초기화됩니다.']) assert.ok(tctx.recAsking('확인', t), t);
   for (const t of ['저장되었습니다.', '조회 결과가 없습니다.', '사내 매뉴얼을 확인하시겠습니까?']) assert.equal(tctx.recAsking('확인', t), '', t);
@@ -175,6 +176,7 @@ test('표의 줄은 순서가 바뀌어도 내용으로 찾고, 같은 줄이 �
   assert.equal(find([['가', '9']], key(0, A, B)), null, '비슷한 줄을 대신 누르지 않는다');
   assert.deepEqual(find([['나', '2'], ['', '']], {i: 5, last: true, keys: []}), [1, true], '새로 넣는 줄은 마지막 줄');
   assert.deepEqual(find([['나', '2'], ['다', '3']], {i: 5, last: true, keys: []}), [1, false], '비어 있어야 할 줄에 내용이 있으면 묻는다');
+  assert.deepEqual(find([['나', '2'], ['', '110-123-456789']], {i: 1, last: true, keys: []}), [1, false], '이름으로 쓰지 않는 값만 있어도 빈 줄이 아니다');
   assert.deepEqual(JSON.parse(JSON.stringify(tctx.recRowKeys(g([['가', '110-123-456789'], ['나', '2026-12-23']]), 0, ''))), [['a', '이름', '가']], '계좌번호처럼 생긴 값으로는 줄을 기억하지 않는다');
 });
 

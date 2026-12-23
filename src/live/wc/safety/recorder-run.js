@@ -130,7 +130,8 @@
     recRunDraw();
     return new Promise(res => {
       const step0 = recRun.m.steps[recRun.at], w0 = ((step0 && (step0.nextAction || step0)) || {}).win || 0, had = w0 && recRunDocs()[w0];
-      const t = setInterval(() => { if (had && recRun && !recRunDocs()[w0]) recRun.why = '새 창이 닫혔습니다.'; if (!$('#recplay') || recRunMoved() || (recRun && recRun.why)) recAbort(); }, 300);
+      const bound = w0 && recRun.wins.has(w0);
+      const t = setInterval(() => { if ((had || bound) && recRun && !recRunDocs()[w0]) recRun.why = '새 창이 닫혔습니다.'; if (!$('#recplay') || recRunMoved() || (recRun && recRun.why)) recAbort(); }, 300);
       recRun.gate = v => { clearInterval(t); if (recRun) recRun.gate = null; res(v); };
     });
   }
@@ -189,21 +190,24 @@
       bind(); escT = setInterval(bind, 500);
       if (first && m.steps[0].type !== 'confirm') m.steps[0] = {...m.steps[0], timeoutMs: Math.max(20000, m.steps[0].timeoutMs || 0)}; // 막 연 화면은 첫 칸이 늦게 나온다
       for (let w = 1; w <= 9; w++) { const k = m.steps.findIndex(x => ((x.nextAction || x).win || 0) === w), x = k >= 0 && (m.steps[k].nextAction || m.steps[k]); if (x) x.timeoutMs = Math.max(25000, x.timeoutMs || 0); } // 막 열린 새 창도 첫 칸이 늦게 나온다
-      player = createPlayer({
-        screenOf: w => recRunDocs()[w || 0] || null,
-        ready: async (w, x) => {
+      // 단계의 창 번호를 실제 창에 잇는다: 아직 쓰지 않은 새 창 가운데 기록할 때와 같은 종류의 화면.
+      const ready = async (w, x) => {
           const t0 = Date.now();
           while (!recRunDocs()[w] || recRunDocs()[w].readyState !== 'complete') {
             if (run.stop) return;
             if (recBlocked) throw new Error('새 창이 막혔습니다');
             const used = [...run.wins.values()], free = recPops.filter(p => !used.includes(p) && recPopDoc(p));
-            const fit = !run.wins.has(w) && free.find(p => !x.wk || recWinKey(recPopDoc(p)) === x.wk);
-            if (fit) run.wins.set(w, fit);
+            const fit = run.wins.has(w) ? [] : free.filter(p => !x.wk || recWinKey(recPopDoc(p)) === x.wk);
+            if (fit.length > 1) throw new Error('같은 새 창이 여러 개 열려 있습니다');
+            if (fit.length) run.wins.set(w, fit[0]);
             if (Date.now() - t0 > 25000) throw new Error(free.length ? '기록할 때와 다른 새 창이 열렸습니다' : '새 창이 열리지 않았습니다');
             await wait(200);
           }
           if (x.wk && recWinKey(recRunDocs()[w]) !== x.wk) throw new Error('기록할 때와 다른 새 창이 열렸습니다');
-        },
+      };
+      player = createPlayer({
+        screenOf: w => recRunDocs()[w || 0] || null,
+        ready,
         // 막 연 화면의 첫 단계는 오래, 나머지는 잠깐만 기다린다.
         quiet: (d, x) => { const k = (x && x.win) || 0, fresh = !run.warm.has(k); run.warm.add(k); return fresh && (first || k) ? recQuiet(d, 1000, 12000) : recQuiet(d, 200, 2500); },
         getRootDocs: () => (recRunMoved() ? [] : recRunDocs()),
@@ -216,6 +220,8 @@
           run.approved = false;
           if (run.mode !== 'step' || s.type === 'confirm') { run.state = 'run'; recRunDraw(); return true; } // 확인 단계는 바로 뒤에서 어차피 묻는다
           if (first && !k) { run.state = 'open'; recRunDraw(); await waitFor(() => run.stop || recSpot(s, true), 20000, 300); }
+          const x1 = s.nextAction || s; if (x1.win) { try { await ready(x1.win, x1); } catch {} } // 어느 창을 두고 묻는지 먼저 정한다. 창이 없으면 실행할 때 이유를 알린다
+          if (run.stop) return false;
           let v = '';
           for (;;) {
             const w = (s.nextAction || s).win || 0, d0 = recRunDocs()[w];
@@ -234,7 +240,7 @@
           return true;
         },
         ask: async (kind, info, s, el) => {
-          const table = s.cell ? JSON.stringify([s.win || 0, s.cell.id, s.cell.sig, s.cell.nth]) : '';
+          const table = recGridOf(el); // 확인은 그 표 하나에만 미친다
           if (kind === 'grid' && (run.grids.has(table) || run.approved)) return true; // 표에 넣기는 실행할 때마다, 표마다 한 번 묻는다
           if (run.approved && (kind === 'open' || (['key', 'canvas', 'blank', 'row'].includes(kind) && el === run.seen))) return true; // 한 단계씩: 방금 테두리로 보여 준 바로 그 자리를 보고 눌렀다
           recSpot(s, true, el);

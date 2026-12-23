@@ -63,7 +63,7 @@
     };
     const endWatch = () => { if (watch) { settle(); watch = null; } };
     // 누른 곳이 지금 보고 있는 고르기 칸·달력에 딸린 곳인가. 아니면 그 칸의 일은 끝난 것이다.
-    const inWatch = (w, t) => (w.c && w.c.contains(t)) || (w.kind === 'pick' ? !!t.closest('li, [role="option"]') : !!t.closest('[class*="DateField"], [class*="DatePicker"], [class*="alendar"]'));
+    const inWatch = (w, t) => (w.c && w.c.contains(t)) || (w.kind === 'pick' ? !!t.closest('li, [role="option"]') && !w.had.has(recListOf(t.closest('li, [role="option"]'))) : !!t.closest('[class*="DateField"], [class*="DatePicker"], [class*="alendar"]'));
     const commit = dbl => {
       const d = down; if (!d || d.done) return; d.done = true;
       let s = d.step;
@@ -96,9 +96,9 @@
         flush();
         const pick = t.closest(REC_PICK), date = !pick && t.tagName !== 'INPUT' && t.closest(REC_DATE), c = pick || date;
         if (watch && (watch.done || (c && watch.c !== c) || !inWatch(watch, t))) endWatch();
-        if (c && !watch) watch = {c, at, kind: pick ? 'pick' : 'date', was: pick ? recPickShown(c) : values(c), clicks: 0, items: []};
+        if (c && !watch) watch = {c, at, kind: pick ? 'pick' : 'date', was: pick ? recPickShown(c) : values(c), had: new Set(pick ? recPickItems(doc).map(recListOf) : []), clicks: 0, items: []}; // had: 누르기 전부터 펼쳐져 있던 다른 목록
         const opt = !c && t.closest('li, [role="option"]'), floats = opt && recPickItems(doc).includes(opt) && !recGridOf(opt);
-        if (floats && !watch) { const all = [...doc.querySelectorAll(REC_PICK)].filter(rVisible).map(x => [x, recPickShown(x)]); if (all.length) watch = {c: null, all, at, kind: 'pick', was: '', clicks: 1, items: []}; }
+        if (floats && !watch) { const all = [...doc.querySelectorAll(REC_PICK)].filter(rVisible).map(x => [x, recPickShown(x)]); if (all.length) watch = {c: null, all, at, kind: 'pick', was: '', had: new Set(), clicks: 1, items: []}; }
         down = {at: Date.now(), el: t, text: rNorm(t.innerText).slice(0, 10), step: describe(t, e, at), done: false, of: watch, items: floats ? recListTexts(recListOf(opt)).slice(0, 80) : null};
       };
       const onUp = e => { if (active && byHuman(e) && down && !down.done) { const d = down; setTimeout(() => { if (down === d) commit(false); }, 60); } };
@@ -222,12 +222,12 @@
       while (Date.now() - t0 < timeoutMs) {
         const doc = docFor(step.frame); grid = doc && recFindGrid(doc, c);
         if (grid) {
-          const g = grid.gridView, mine = c.row && !c.row.keys.length ? own.get(rowId(c)) : undefined, row = mine !== undefined ? {i: mine, sure: true} : c.row ? recFindRow(g, c.row) : {i: -1, sure: true};
+          const g = grid.gridView, mine = c.row && !c.row.keys.length ? own.get(rowId(c)) : undefined, mi = mine && mine.grid === grid && mine.id >= 0 ? g.getItemIndex(mine.id) : -1, row = mi >= 0 ? {i: mi, sure: true} : c.row ? recFindRow(g, c.row) : {i: -1, sure: true};
           if (row) {
             if (row.i >= 0 && c.f) { g.setCurrent({itemIndex: row.i, fieldName: c.f}); await wait(80); }
             else if (row.i >= 0) { g.setCurrent({itemIndex: row.i}); await wait(80); }
             const el = recCellEl(grid, row.i, c.f, c.kind);
-            if (rVisible(el)) return {el, grid, g, i: row.i, sure: row.sure};
+            if (rVisible(el)) return {el, grid, g, i: row.i, id: row.i >= 0 ? recRowId(g, row.i) : -1, sure: row.sure};
           }
         }
         await wait(150);
@@ -263,14 +263,14 @@
     const typeCell = async (step, at, val) => {
       const {grid, g, i} = at, keys = (step.cell.row || {}).keys || [];
       // 쓰기 직전마다: 중지했는지, 화면이 그대로인지, 여전히 그 줄·그 칸인지 다시 본다.
-      const same = () => { halt(); const c = g.getCurrent(); if (!grid.isConnected || !c || c.itemIndex !== i || (c.fieldName || c.column) !== step.cell.f || !keys.every(k => recShown(g, i, k[0]) === k[2])) throw new Error('확인하는 사이 화면이 바뀌어 넣지 않았습니다'); };
+      const same = () => { halt(); const c = g.getCurrent(); if (!grid.isConnected || !c || c.itemIndex !== i || recRowId(g, i) !== at.id || (c.fieldName || c.column) !== step.cell.f || !keys.every(k => recShown(g, i, k[0]) === k[2])) throw new Error('확인하는 사이 화면이 바뀌어 넣지 않았습니다'); };
       const f = step.cell.f, doc = grid.ownerDocument, was = recShown(g, i, f), open = dialogs(doc);
       if (sameValue(was, val)) return;
       try { g.setFocus(); } catch {} g.setCurrent({itemIndex: i, fieldName: f}); await wait(150); g.showEditor();
       let inp = null; for (let k = 0; k < 15 && !inp; k++) { await wait(100); inp = recEditor(grid); }
       if (!inp) throw new Error('이 칸은 지금 고칠 수 없습니다');
       same(); recSetValue(inp, val); same(); recKey(inp, 'Enter');
-      if (!keys.length) own.set(rowId(step.cell), i);
+      if (!keys.length) own.set(rowId(step.cell), {grid, id: at.id});
       for (let k = 0; k < 30; k++) {
         await wait(100); halt();
         const now = recShown(g, i, f);
@@ -281,12 +281,13 @@
     };
     const pick = async (step, el, val) => {
       if (recPickShown(el) === rNorm(val)) return;
-      const doc = el.ownerDocument, lists = () => [...new Set(recPickItems(doc).map(recListOf))], had = new Set(lists()), want = (step.options || []).map(o => rNorm(o[1] || o[0]));
+      const doc = el.ownerDocument, lists = () => [...new Set(recPickItems(doc).map(recListOf))];
       const press = x => { halt(); x.scrollIntoView({block: 'nearest'}); const r = x.getBoundingClientRect(); recMouse(x, r.left + r.width / 2, r.top + r.height / 2); };
-      // 이 칸의 목록만 본다: 칸을 눌러 새로 펼쳐진 목록, 또는 앞 칸을 확정하며 이미 펼쳐진 목록(기록한 항목이 모두 들어 있을 때).
-      const hit = fresh => { for (const l of lists()) { const t = recListTexts(l); if (fresh ? had.has(l) : !(want.length > 1 && want.every(x => t.includes(x)))) continue; const e = recPickItems(doc).find(x => recListOf(x) === l && rNorm(x.innerText) === rNorm(val)); if (e) return e; } return null; };
-      let item = hit(false); if (!item) press(el.querySelector('#inputElement, input') || el);
-      for (let k = 0; k < 20 && !item; k++) { await wait(100); halt(); item = hit(true); }
+      // 앞 칸을 확정하면 목록이 스스로 펼쳐지기도 한다. 누구의 목록인지 알 수 없으므로 가림막을 눌러 닫고, 이 칸을 눌러 새로 펼친 목록만 쓴다.
+      const r0 = el.getBoundingClientRect(), x0 = r0.left + r0.width / 2, y0 = r0.top + r0.height / 2, veil = doc.elementFromPoint(x0, y0);
+      if (veil && !el.contains(veil) && lists().some(l => veil.contains(l) && l !== veil)) { halt(); recMouse(veil, x0, y0); for (let k = 0; k < 15 && lists().some(l => veil.contains(l)); k++) await wait(100); await quiet(doc, step); }
+      const had = new Set(lists()); let item = null; press(el.querySelector('#inputElement, input') || el);
+      for (let k = 0; k < 20 && !item; k++) { await wait(100); halt(); item = recPickItems(doc).find(x => !had.has(recListOf(x)) && rNorm(x.innerText) === rNorm(val)); }
       if (!item) throw new Error('고를 항목이 없습니다');
       press([...item.querySelectorAll('*')].filter(x => !x.children.length && rNorm(x.innerText) === rNorm(val)).pop() || item);
       for (let k = 0; k < 20; k++) { await wait(100); halt(); if (!el.isConnected || recPickShown(el) === rNorm(val)) return; }
