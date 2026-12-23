@@ -55,11 +55,23 @@ test('먼저 할 일(개인): 홈에서 바로 완료·내일로, 이어서 볼 
   c.personalHomeDue = () => ({known: true, text: '', late: [my('a', '2026-12-17'), my('b', '2026-12-18')], today: [my('c', '2026-12-22')]});
   c.mine = [{key: 'g', title: '자료 요청', state: 'check', headline: '메일'}];
   const h = c.homeFirstHtml(c.homeData());
-  assert.match(h, /data-act="tdToggle" data-id="a"/); assert.match(h, /data-act="tdLater" data-id="a"/);
+  assert.match(h, /data-act="homeTd" data-v="done" data-id="a"/); assert.match(h, /data-act="homeTd" data-v="later" data-id="a"/);
   assert.match(h, /기한 12\/17\(목\) · 5일 지남/);
   assert.deepEqual([...h.matchAll(/hm-next-r" data-act="(\w+)" data-(?:id|v)="(\w+)"/g)].map(m => m[1] + ':' + m[2]), ['tdSel:b', 'tdSel:c', 'homeNext:g']);
   c.personalHomeDue = () => ({known: true, text: '', late: [my('r', '2026-12-17', {readonly: true, canProgress: false})], today: []});
-  assert.doesNotMatch(c.homeFirstHtml(c.homeData()), /data-act="td(Toggle|Later)"/, '바꿀 수 없는 할 일에는 단추를 두지 않는다');
+  assert.doesNotMatch(c.homeFirstHtml(c.homeData()), /data-act="homeTd"/, '바꿀 수 없는 할 일에는 단추를 두지 않는다');
+});
+
+test('완료·내일로를 연달아 눌러도 다음 할 일까지 처리하지 않는다', async () => {
+  const c = setup(), ran = []; c.setTimeout = fn => { setTimeout(fn, 0); return 0; }; c.TD = {laterBusy: false};
+  let list = ['a', 'b']; c.personalHomeDue = () => ({known: true, text: '', late: list.map(id => ({id, title: id, due: '2026-12-17', canProgress: true})), today: []});
+  let done; c.acts.tdToggle = el => { ran.push('done:' + el.dataset.id); list = list.filter(x => x !== el.dataset.id); return new Promise(r => { done = r; }); };
+  c.acts.tdLater = el => { ran.push('later:' + el.dataset.id); };
+  const p = c.acts.homeTd({dataset: {id: 'a'}}, 'done', {});
+  assert.match(c.homeFirstHtml(c.homeData()), /data-id="b" disabled/, '저장 중에는 다음 할 일의 단추를 잠근다');
+  await c.acts.homeTd({dataset: {id: 'b'}}, 'done', {}); assert.deepEqual(ran, ['done:a']);
+  done(); await p;
+  assert.doesNotMatch(c.homeFirstHtml(c.homeData()), / disabled/); await c.acts.homeTd({dataset: {id: 'b'}}, 'later', {}); assert.deepEqual(ran, ['done:a', 'later:b']);
 });
 
 test('놓치기 쉬운 일을 누르면 이유가 홈 안에 펼쳐지고, 누르면 그 업무로 간다', () => {
@@ -99,6 +111,7 @@ test('비슷한 기사는 한 줄로 묶고, 같은 기관의 다른 소식은 �
     it('가나다·라마바 한들구의원, 청소년 정책 참여 활성화 방안 모색', 30), it('한들구의회, 청소년 참여 확대 정책간담회 열어', 20),
     it('부천여성청소년재단 푸른숲청소년센터, 난타발표회 개최', 10), it('부천여성청소년재단 푸른숲청소년센터, 특수학급과 함께 숲학교 마무리', 5)]}, now);
   assert.deepEqual(rows.map(r => r.more || 0), [3, 0, 0]);
+  assert.equal(rows[0].also.length, 3); assert.ok(rows[0].also.every(x => x.title && /^https:/.test(x.link)), '묶인 기사도 제목과 주소가 남아 열 수 있다');
   const gov = outlookNewsFromGov([{url: 'https://k.example/1', name: '가나다라마바 지원 사업 공고', date: '20261221'}, {url: 'https://k.example/2', name: '가나다라마바 지원 사업 결과', date: '20261220'}]);
   assert.equal(gov.length, 2, '정부 발표는 묶지 않는다');
 });

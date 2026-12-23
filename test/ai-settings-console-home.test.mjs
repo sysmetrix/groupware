@@ -209,6 +209,7 @@ test('홈 먼저 할 일: 개인 ToDo 카드에만 hm-next-p 표시를 붙이고
       R: {kstNow: () => ({date: '2026-11-27'}), homeNextAction},
       stateOf: x => x.state,
       personalHomeDue: () => personal,
+      HOME_ACTS: {}, // 같은 조각에 든 [완료]·[내일로] 처리기 등록용
       esc,
       hhmm: () => '10:00',
     });
