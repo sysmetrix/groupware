@@ -76,7 +76,39 @@
     if (field?.isConnected && field.getClientRects().length) field.focus({preventScroll: true});
     if (document.activeElement !== field || !field) fab.focus({preventScroll: true});
     if (!S.settings.fabTipShown || (S.settings.fabTipCount || 0) < 3) { S.settings.fabTipCount = (S.settings.fabTipCount || 0) + 1; S.settings.fabTipShown = true; saveLocal(); tipBubble.style.display = 'block'; clearTimeout(tipTimer); tipTimer = setTimeout(() => { tipBubble.style.display = 'none'; }, 6000); } document.title = prevTitle; hideBrandFavicon(); closeOverlay(); if (S.updReady) setTimeout(() => { if (!S.open) autoUpdateApply(); }, 400); }
-  // 원본 카드의 클릭과 메모는 유지하고, 직접 만든 버튼에서만 전파를 막는다.
+  // 홈 D-day 카드의 연결 문서·메일과 메모 속 주소. 여는 규칙은 할 일 창의 '문서·링크'와 같다.
+  // 저장된 임의 주소(meta.ln)는 열지 않는다. 숫자 키와 동일한 현재 호스트 결재 주소만 허용한다.
+  function ddayLinks(meta, memo) {
+    const out = new Map(), origin = location.origin;
+    const tab = url => () => { window.open(url, '_blank', 'noopener,noreferrer'); };
+    const full = l => typeof todoLinkFull === 'function' ? todoLinkFull(l) : '';
+    const doc = (id, l) => {
+      const url = `${origin}/#/popup?MicroModuleCode=ea&diKeyCode=${id}&callComp=UCAP001`;
+      if (!out.has(url)) out.set(url, {type: 'doc', icon: 'doc', cue: '새 탭', info: () => R.tdLinkInfo(l, full(l)), run: tab(url)});
+    };
+    for (const l of Array.isArray(meta.ln) ? meta.ln : []) {
+      if (l?.t === 'mail' && /^\d+$/.test(l.uid)) {
+        out.set('mail:' + (l.mb || 'INBOX') + ':' + l.uid, {type: 'mail', icon: 'mail', cue: '비서에서', info: () => R.tdLinkInfo(l), run: () => {
+          open('mail');
+          if (S.open && S.view === 'mail') return openItem({type: 'mail', ref: {box: l.mb || 'INBOX', uid: l.uid}, title: l.ti, url: S.a?.mail?.url});
+        }});
+        continue;
+      }
+      const key = /^(?:u|sub):(\d+)$/.exec(l?.k)?.[1];
+      const parsed = l?.u && typeof flowSource === 'function' ? flowSource(l.u, '', origin) : null;
+      const id = l?.t === 'doc' && (key || parsed?.k?.match(/^u:(\d+)$/)?.[1]);
+      if (id && (!l.u || parsed?.k === 'u:' + id)) doc(id, l);
+    }
+    for (const m of R.tdMemoLinks(memo, origin, {web: true})) {
+      const l = R.tdMemoToLn(m);
+      if (l) { doc(l.k.slice(2), l); continue; }
+      const web = m.kind === 'web';
+      if (!out.has(m.url)) out.set(m.url, {type: web ? 'web' : 'gw', icon: 'ext', cue: '새 탭', info: () => ({kind: web ? '웹' : m.kind === 'todo' ? '할 일' : '그룹웨어', no: web ? m.label : '', title: m.hint}), run: tab(m.url)});
+    }
+    return [...out.values()];
+  }
+  // 카드의 연결 정보 글자와 긴 주소를 감추고, 메모 아래 한 줄에 단추를 모은다.
+  // 단추 줄은 글(dl) 밖에 둔다. 원본이 메모 칸을 반투명하게 그려서 안에 넣으면 단추까지 흐려지고 카드 클릭과도 겹친다.
   function cleanDdayMemos() {
     for (const el of document.querySelectorAll('.dDayList .ddayBox.type-kiss dl > dd:last-child')) {
       const old = ddayTools.get(el);
@@ -89,63 +121,82 @@
       if (el.childElementCount) continue;
       const {memo, meta, hasBlock, broken} = R.tdMetaParse(raw);
       if (broken) continue;
-      // 연결 정보가 없는 카드는 글을 건드리지 않고 단추만 붙인다.
-      const shown = hasBlock ? memo : raw;
-      if (hasBlock) el.textContent = memo;
-      if (!document.createElement) continue;
+      if (!document.createElement) { if (hasBlock) el.textContent = memo; continue; }
+      const dl = el.parentElement, body = hasBlock ? memo : raw, links = ddayLinks(meta, body);
+      // 주소가 없는 메모는 글을 건드리지 않는다. 단추가 된 주소만 뺀다.
+      const shown = R.tdMemoLinks(body, location.origin, {web: true}).reduce((s, l) => R.tdMemoDropUrl(s, l.url), body);
+      if (shown !== raw) el.textContent = shown;
       // 제목 앞의 D-day 표시(span.dday)는 할 일 이름이 아니다. 글자 노드만 읽는다.
-      const title = () => Array.from(el.parentElement.querySelector('dt')?.childNodes || []).filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
-      const name = title(), owner = currentKey, bar = document.createElement('span');
-      const live = () => el.isConnected && bar.parentNode === el && (owner === 'default' || owner === currentKey) && title() === name && el.textContent === shown + bar.textContent;
-      const button = (parent, label, run) => {
-        const b = document.createElement('button');
-        b.type = 'button'; b.textContent = label;
-        b.style.cssText = 'margin-left:5px;color:#1756a0;text-decoration:underline;cursor:pointer;font-size:12px';
-        b.onclick = e => { e.preventDefault(); e.stopPropagation(); if (live()) return run(b); };
+      const title = () => Array.from(dl.querySelector('dt')?.childNodes || []).filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+      const name = title(), owner = currentKey, bar = document.createElement('div');
+      const live = () => el.isConnected && dl.nextElementSibling === bar && (owner === 'default' || owner === currentKey) && title() === name && el.textContent === shown;
+      const button = (parent, icon, label, run) => {
+        const b = document.createElement('button'), t = document.createElement('span');
+        b.type = 'button'; b.innerHTML = icon; t.textContent = label; b.append(t);
+        b.onclick = e => { e.stopPropagation(); if (live()) return run?.(); };
         parent.append(b);
         return b;
       };
-      // 저장된 임의 주소는 열지 않는다. 숫자 키와 동일한 현재 호스트 결재 주소만 허용한다.
-      const docs = new Map();
-      for (const l of Array.isArray(meta.ln) ? meta.ln : []) {
-        const key = /^(?:u|sub):(\d+)$/.exec(l?.k)?.[1];
-        const parsed = l?.u && typeof flowSource === 'function' ? flowSource(l.u, '', location.origin) : null;
-        const id = l?.t === 'doc' && (key || parsed?.k?.match(/^u:(\d+)$/)?.[1]);
-        if (!id) continue;
-        const url = `${location.origin}/#/popup?MicroModuleCode=ea&diKeyCode=${id}&callComp=UCAP001`;
-        if (!l.u || l.u === url || parsed?.k === `u:${id}`) docs.set(url, [l.no, l.ti].filter(s => typeof s === 'string' && s).join(' ') || `문서 ${id}`);
-      }
-      let list = bar;
-      if (docs.size > 1) {
-        list = document.createElement('div'); list.popover = 'auto';
-        list.style.cssText = 'padding:10px;border:1px solid #ccd6e0;border-radius:8px;max-width:80vw';
-        button(bar, `문서 ${docs.size}건`, () => list.togglePopover());
+      const named = i => [i.no, i.title].filter(Boolean).join(' ');
+      if (links.length === 1) {
+        const [x] = links, i = x.info(), label = x.type === 'web' ? i.no : i.kind === '문서' ? '문서 보기' : i.kind;
+        const b = button(bar, ic(x.icon), label, x.run), where = x.type === 'mail' ? 'GW 비서에서 엽니다' : '새 탭에서 엽니다';
+        b.setAttribute('aria-label', [label, named(i), where].filter(Boolean).join(', '));
+        // 잘린 제목은 결재 목록을 읽은 뒤에야 되살릴 수 있어, 볼 때 다시 만든다.
+        b.onpointerenter = b.onfocus = () => { b.title = [named(x.info()), where].filter(Boolean).join(' · '); };
+      } else if (links.length) {
+        const docs = links.filter(x => x.type === 'doc').length;
+        const list = document.createElement('div');
+        list.popover = 'auto';
+        const label = docs === links.length ? '문서 ' + docs + '건' : '자료 ' + links.length + '개';
+        const b = button(bar, ic('doc'), label);
+        b.insertAdjacentHTML('beforeend', ic('chev'));
+        b.popoverTargetElement = list;
+        list.setAttribute('role', 'group');
+        list.setAttribute('aria-label', name + ' ' + label);
+        const hide = e => { if (!list.contains(e.target)) list.hidePopover(); };
+        list.addEventListener('beforetoggle', e => {
+          if (e.newState !== 'open') return window.removeEventListener('scroll', hide, true);
+          list.replaceChildren();
+          for (const x of links) {
+            const i = x.info(), row = button(list, ic(x.icon), '', () => { list.hidePopover(); return x.run(); }), text = row.lastChild;
+            for (const [tag, s] of [['b', i.kind], ['i', i.no], ['small', i.title]]) if (s) { const n = document.createElement(tag); n.textContent = s; text.append(n, ' '); }
+            const cue = document.createElement('em'); cue.textContent = x.cue; row.append(cue);
+          }
+          const r = b.getBoundingClientRect(), below = innerHeight - r.bottom, up = below < 240 && r.top > below, css = list.style;
+          css.left = Math.max(8, Math.min(r.left, innerWidth - Math.min(340, innerWidth - 16) - 8)) + 'px';
+          css.top = up ? 'auto' : r.bottom + 6 + 'px';
+          css.bottom = up ? innerHeight - r.top + 6 + 'px' : 'auto';
+          css.maxHeight = (up ? r.top : below) - 14 + 'px';
+          window.addEventListener('scroll', hide, true); // 카드 목록을 넘기면 창만 남지 않게 닫는다
+        });
         bar.append(list);
       }
-      for (const [url, label] of docs) {
-        const b = button(list, list === bar ? '문서 보기' : label, () => {
-          if (list !== bar) list.hidePopover();
-          window.open(url, '_blank', 'noopener,noreferrer');
+      if (name) {
+        const dates = el.previousElementSibling?.textContent.match(/\d{4}\.\d{2}\.\d{2}/g);
+        const b = button(bar, brandImage, '할 일 열기', async () => {
+          // 먼저 연다. 비서가 닫혀 있으면 안내 문구가 화면에 보이지 않아 눌러도 반응이 없는 것처럼 된다.
+          open('mytodo');
+          if (!S.open || S.view !== 'mytodo') return;
+          if (!todoGwOk()) return toast('그룹웨어 연결을 확인해 주세요.');
+          toast('카드의 할 일을 찾는 중입니다…');
+          await todoLoad({sweep: false}); // 여는 순간 이미 읽고 있으면 그 결과를 같이 쓴다
+          if (!S.open || S.view !== 'mytodo' || TD.sel) return;
+          let hit = !TD.err && !TD.cached && TD.complete ? (TD.list || []).filter(t => t.title === name) : [];
+          // 이름이 같은 할 일이 여럿이면 내용, 기한, 진행 중인지 차례로 좁힌다. 그래도 여럿이면 고르지 않는다.
+          for (const by of [t => same(t.contents) === same(raw), t => t.due === dates?.at(-1).replaceAll('.', '-'), t => !t.done]) if (hit.length > 1) { const next = hit.filter(by); if (next.length) hit = next; }
+          if (hit.length !== 1 || !hit[0].id) return toast('같은 할 일을 하나로 확인하지 못했습니다. 목록에서 골라 주세요.');
+          todoOpen(hit[0].id);
         });
-        b.title = label;
-        if (list !== bar) b.style.display = 'block';
+        b.title = 'GW 비서에서 이 할 일을 엽니다';
+        b.setAttribute('aria-label', '할 일 열기, ' + name + ', GW 비서에서 엽니다');
       }
-      if (name) button(bar, '비서 할 일', async () => {
-        // 먼저 연다. 비서가 닫혀 있으면 안내 문구가 화면에 보이지 않아 눌러도 반응이 없는 것처럼 된다.
-        open('mytodo');
-        if (!S.open || S.view !== 'mytodo') return;
-        if (!todoGwOk()) return toast('그룹웨어 연결을 확인해 주세요.');
-        toast('카드의 할 일을 찾는 중입니다…');
-        await todoLoad({force: true, sweep: false});
-        if (!S.open || S.view !== 'mytodo' || TD.sel) return;
-        const matches = !TD.err && !TD.cached && TD.complete ? (TD.list || []).filter(t => t.title === name && same(t.contents) === same(raw)) : [];
-        if (matches.length !== 1 || !matches[0].id) return toast('같은 할 일을 하나로 확인하지 못했습니다. 목록에서 골라 주세요.');
-        todoOpen(matches[0].id);
-      });
       if (!bar.childElementCount) continue;
       bar.dataset.bwyfgwBar = '';
-      bar.bwyfgwRaw = raw;
-      el.append(bar);
+      bar.bwyfgwUndo = () => { if (el.textContent === shown) el.textContent = raw; bar.remove(); };
+      // 원본이 글 묶음을 새로 그렸으면 예전 단추 줄이 남아 있을 수 있다.
+      for (const n of Array.from(dl.parentElement.children)) if (n.dataset?.bwyfgwBar === '') n.remove();
+      dl.after(bar);
       ddayTools.set(el, {bar, live});
     }
   }
@@ -176,5 +227,5 @@
   window.addEventListener('focus', flowReload);
   function destroy() { window.removeEventListener('focus', flowReload); document.removeEventListener('visibilitychange', flowReload); if (ddayObserver) ddayObserver.disconnect();
     // 새 판이 다시 붙일 수 있게 카드를 원래 글로 돌려 둔다.
-    for (const bar of document.querySelectorAll?.('[data-bwyfgw-bar]') || []) if (bar.parentNode) bar.parentNode.textContent = bar.bwyfgwRaw; hideBrandFavicon(); if (typeof motionStop === 'function') motionStop(); clearInterval(timer); clearInterval(pendingTimer); clearInterval(fabKeepTimer); clearInterval(fabLiftTimer); window.removeEventListener('resize', onFabResize); updateStop(); clearInterval(chatDayTimer); clearInterval(autoTimer); clearTimeout(autoStartTimer); document.removeEventListener('keydown', onDocKey, true); window.removeEventListener('resize', onResize); window.removeEventListener('popstate', onPop); window.removeEventListener('storage', onStorage); quickHide(); quickPanel.remove(); host.remove(); fab.remove(); tipBubble.remove(); }
+    for (const bar of document.querySelectorAll?.('[data-bwyfgw-bar]') || []) bar.bwyfgwUndo?.(); hideBrandFavicon(); if (typeof motionStop === 'function') motionStop(); clearInterval(timer); clearInterval(pendingTimer); clearInterval(fabKeepTimer); clearInterval(fabLiftTimer); window.removeEventListener('resize', onFabResize); updateStop(); clearInterval(chatDayTimer); clearInterval(autoTimer); clearTimeout(autoStartTimer); document.removeEventListener('keydown', onDocKey, true); window.removeEventListener('resize', onResize); window.removeEventListener('popstate', onPop); window.removeEventListener('storage', onStorage); quickHide(); quickPanel.remove(); host.remove(); fab.remove(); tipBubble.remove(); }
 
