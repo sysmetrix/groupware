@@ -131,7 +131,8 @@
       const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
       if (wide) b.style.cssText = 'grid-column:1/-1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden';
       b.onclick = () => {
-        if (owner !== currentKey || owner !== getUserKey()) { quickHide(); return; }
+        // 새 탭 직후에는 로그인 정보가 늦게 적혀 'default'다. 그때는 막지 않는다(여는 쪽이 사용자 저장소로 바꾼다).
+        if (owner !== 'default' && (owner !== currentKey || owner !== getUserKey())) { quickHide(); return; }
         if (!edit) quickHide();
         run();
       };

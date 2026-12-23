@@ -130,15 +130,17 @@
         b.title = label;
         if (list !== bar) b.style.display = 'block';
       }
-      if (name) button(bar, '비서 할 일', async b => {
-        if (!todoGwOk()) return toast('그룹웨어 연결을 확인해 주세요.');
-        b.disabled = true;
-        try { await todoLoad({force: true, sweep: false}); } finally { b.disabled = false; }
-        if (!live()) return;
-        const matches = !TD.err && !TD.cached && TD.complete ? (TD.list || []).filter(t => t.title === name && same(t.contents) === same(raw)) : [];
-        if (matches.length !== 1 || !matches[0].id) return toast('일치하는 할 일을 하나로 확인할 수 없습니다.');
+      if (name) button(bar, '비서 할 일', async () => {
+        // 먼저 연다. 비서가 닫혀 있으면 안내 문구가 화면에 보이지 않아 눌러도 반응이 없는 것처럼 된다.
         open('mytodo');
-        if (S.open && S.view === 'mytodo' && live()) todoOpen(matches[0].id);
+        if (!S.open || S.view !== 'mytodo') return;
+        if (!todoGwOk()) return toast('그룹웨어 연결을 확인해 주세요.');
+        toast('카드의 할 일을 찾는 중입니다…');
+        await todoLoad({force: true, sweep: false});
+        if (!S.open || S.view !== 'mytodo' || TD.sel) return;
+        const matches = !TD.err && !TD.cached && TD.complete ? (TD.list || []).filter(t => t.title === name && same(t.contents) === same(raw)) : [];
+        if (matches.length !== 1 || !matches[0].id) return toast('같은 할 일을 하나로 확인하지 못했습니다. 목록에서 골라 주세요.');
+        todoOpen(matches[0].id);
       });
       if (!bar.childElementCount) continue;
       bar.dataset.bwyfgwBar = '';
