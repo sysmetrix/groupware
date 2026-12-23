@@ -11,7 +11,7 @@
     if (c && (c.busy || !force && Date.now() - c.at < (c.err ? 60000 : CAL_TTL) && c.at >= fresh)) return c;
     if (typeof GW !== 'object' || !GW || typeof GW.scheduleRange !== 'function') return CAL_SCHED.m[mk] = {busy: false, err: '일정 조회 기능을 쓸 수 없습니다', at: Date.now(), data: null};
     const owner = currentKey, slot = CAL_SCHED.m[mk] = {busy: true, err: '', at: 0, data: c ? c.data : null};
-    GW.scheduleRange({from: mk + '01', to: calMonthEnd(mk)}).then(r => {
+    slot.p = GW.scheduleRange({from: mk + '01', to: calMonthEnd(mk)}).then(r => {
       if (!r || !Array.isArray(r.events) || !Array.isArray(r.holidays)) throw new Error('일정 형식을 확인할 수 없습니다');
       slot.data = {events: r.events, holidays: r.holidays, holidaysOk: r.holidaysOk !== false};
     }).catch(e => { slot.err = String((e && e.message) || e).slice(0, 80); logError('calendar.month', slot.err); }).finally(() => {

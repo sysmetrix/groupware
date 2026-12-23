@@ -11,7 +11,7 @@ flowchart LR
   mcore_shell_js["core/shell<br/>314줄"]
   mcore_data_js["core/data<br/>213줄"]
   mcore_timers_keys_js["core/timers-keys<br/>185줄"]
-  mcore_views_js["core/views<br/>474줄"]
+  mcore_views_js["core/views<br/>477줄"]
   mhome_today_js["home/today<br/>189줄"]
   mcore_charts_js["core/charts<br/>144줄"]
   mwork_approval_mail_js["work/approval-mail<br/>370줄"]
@@ -35,18 +35,20 @@ flowchart LR
   mdrafting_temp_save_js["drafting/temp-save<br/>27줄"]
   mdrafting_payment_goods_js["drafting/payment-goods<br/>195줄"]
   mdrafting_plan_draft_js["drafting/plan-draft<br/>300줄"]
-  msafety_recorder_js["safety/recorder<br/>298줄"]
-  msafety_recorder_view_js["safety/recorder-view<br/>450줄"]
+  msafety_recorder_target_js["safety/recorder-target<br/>249줄"]
+  msafety_recorder_js["safety/recorder<br/>374줄"]
+  msafety_recorder_view_js["safety/recorder-view<br/>287줄"]
+  msafety_recorder_run_js["safety/recorder-run<br/>257줄"]
   msafety_governance_js["safety/governance<br/>338줄"]
   mbudget_expense_js["budget/expense<br/>140줄"]
   mbudget_expense_entry_js["budget/expense-entry<br/>262줄"]
   mchat_ai_js["chat/ai<br/>527줄"]
-  mschedule_resource_js["schedule/resource<br/>361줄"]
+  mschedule_resource_js["schedule/resource<br/>368줄"]
   mhome_home_resource_js["home/home-resource<br/>21줄"]
   mcore_changelog_js["core/changelog<br/>17줄"]
   mattendance_request_swap_js["attendance/request-swap<br/>63줄"]
-  mattendance_request_js["attendance/request<br/>596줄"]
-  mattendance_request_ui_js["attendance/request-ui<br/>393줄"]
+  mattendance_request_js["attendance/request<br/>599줄"]
+  mattendance_request_ui_js["attendance/request-ui<br/>430줄"]
   mschedule_gcal_js["schedule/gcal<br/>218줄"]
   mschedule_gcal_view_js["schedule/gcal-view<br/>225줄"]
   mschedule_new_event_js["schedule/new-event<br/>85줄"]
@@ -99,10 +101,10 @@ flowchart LR
   mchat_actions_js["chat/actions<br/>28줄"]
   msettings_actions_js["settings/actions<br/>81줄"]
   mdrafting_actions_js["drafting/actions<br/>31줄"]
-  mschedule_actions_js["schedule/actions<br/>60줄"]
+  mschedule_actions_js["schedule/actions<br/>66줄"]
   mbudget_actions_js["budget/actions<br/>60줄"]
-  msafety_actions_js["safety/actions<br/>41줄"]
-  mattendance_actions_js["attendance/actions<br/>34줄"]
+  msafety_actions_js["safety/actions<br/>42줄"]
+  mattendance_actions_js["attendance/actions<br/>41줄"]
   mpolicy_policy_js["policy/policy<br/>627줄"]
   mpolicy_demo_js["policy/demo<br/>69줄"]
   mpolicy_youth_js["policy/youth<br/>171줄"]
@@ -312,15 +314,22 @@ flowchart LR
   mdrafting_plan_draft_js -->|5| mdrafting_draft_engine_js
   mdrafting_plan_draft_js -->|2| mchat_team_js
   mdrafting_plan_draft_js -->|2| mchat_ai_js
-  msafety_recorder_js -->|2| mcore_shell_js
+  msafety_recorder_target_js -->|2| mcore_shell_js
+  msafety_recorder_js -->|3| mcore_shell_js
+  msafety_recorder_js -->|35| msafety_recorder_target_js
   msafety_recorder_js -->|2| mdrafting_draft_engine_js
   msafety_recorder_view_js -->|5| mcore_storage_js
   msafety_recorder_view_js -->|4| mcore_shell_js
   msafety_recorder_view_js -->|3| mdrafting_draft_engine_js
-  msafety_recorder_view_js -->|7| msafety_recorder_js
+  msafety_recorder_view_js -->|6| msafety_recorder_run_js
   msafety_recorder_view_js -->|2| msafety_governance_js
   msafety_recorder_view_js -->|2| mcore_overlays_js
-  msafety_recorder_view_js -->|2| mcore_lifecycle_js
+  msafety_recorder_run_js -->|15| msafety_recorder_view_js
+  msafety_recorder_run_js -->|3| mdrafting_draft_engine_js
+  msafety_recorder_run_js -->|2| mcore_lifecycle_js
+  msafety_recorder_run_js -->|3| mcore_shell_js
+  msafety_recorder_run_js -->|10| msafety_recorder_target_js
+  msafety_recorder_run_js -->|2| mcore_storage_js
   msafety_governance_js -->|4| mcore_shell_js
   msafety_governance_js -->|10| mcore_storage_js
   msafety_governance_js -->|2| mwork_detail_pane_js
@@ -360,17 +369,19 @@ flowchart LR
   mattendance_request_js -->|3| mcore_shell_js
   mattendance_request_js -->|5| mcore_storage_js
   mattendance_request_js -->|2| mchat_command_console_js
-  mattendance_request_js -->|16| mattendance_request_ui_js
+  mattendance_request_js -->|17| mattendance_request_ui_js
   mattendance_request_js -->|4| mcore_overlays_js
   mattendance_request_js -->|4| mattendance_request_swap_js
   mattendance_request_js -->|4| mdrafting_draft_engine_js
   mattendance_request_js -->|4| mwork_detail_pane_js
-  mattendance_request_ui_js -->|9| mcore_storage_js
+  mattendance_request_ui_js -->|11| mcore_storage_js
   mattendance_request_ui_js -->|2| mcore_shell_js
   mattendance_request_ui_js -->|2| mattendance_request_js
   mattendance_request_ui_js -->|2| mcore_lifecycle_js
   mattendance_request_ui_js -->|2| mcore_data_js
   mattendance_request_ui_js -->|2| mdrafting_draft_engine_js
+  mattendance_request_ui_js -->|4| mschedule_calendar_js
+  mattendance_request_ui_js -->|3| mschedule_calendar_month_js
   mschedule_gcal_js -->|3| mcore_storage_js
   mschedule_gcal_js -->|3| mcore_shell_js
   mschedule_gcal_js -->|2| mcore_views_js
@@ -657,7 +668,7 @@ flowchart LR
   mschedule_actions_js -->|5| mschedule_new_event_js
   mschedule_actions_js -->|12| mschedule_gcal_view_js
   mschedule_actions_js -->|10| mschedule_resource_js
-  mschedule_actions_js -->|3| mschedule_calendar_js
+  mschedule_actions_js -->|4| mschedule_calendar_js
   mschedule_actions_js -->|2| mwork_detail_pane_js
   mschedule_actions_js -->|5| mschedule_calendar_month_js
   mschedule_actions_js -->|2| mtodo_editor_js
@@ -673,9 +684,10 @@ flowchart LR
   msafety_actions_js -->|9| msafety_governance_js
   msafety_actions_js -->|3| mcore_storage_js
   msafety_actions_js -->|2| mcore_events_js
-  msafety_actions_js -->|19| msafety_recorder_view_js
-  mattendance_actions_js -->|2| mcore_views_js
+  msafety_actions_js -->|15| msafety_recorder_view_js
+  msafety_actions_js -->|5| msafety_recorder_run_js
   mattendance_actions_js -->|4| mcore_storage_js
+  mattendance_actions_js -->|2| mcore_views_js
   mattendance_actions_js -->|2| mattendance_attendance_js
   mattendance_actions_js -->|2| mcore_shell_js
   mpolicy_policy_js -->|5| mcore_storage_js
@@ -873,7 +885,7 @@ flowchart LR
 | core/shell.js | 314 | 37 |
 | core/data.js | 213 | 29 |
 | core/timers-keys.js | 185 | 11 |
-| core/views.js | 474 | 51 |
+| core/views.js | 477 | 51 |
 | home/today.js | 189 | 19 |
 | core/charts.js | 144 | 12 |
 | work/approval-mail.js | 370 | 55 |
@@ -897,18 +909,20 @@ flowchart LR
 | drafting/temp-save.js | 27 | 2 |
 | drafting/payment-goods.js | 195 | 19 |
 | drafting/plan-draft.js | 300 | 10 |
-| safety/recorder.js | 298 | 21 |
-| safety/recorder-view.js | 450 | 53 |
+| safety/recorder-target.js | 249 | 57 |
+| safety/recorder.js | 374 | 2 |
+| safety/recorder-view.js | 287 | 42 |
+| safety/recorder-run.js | 257 | 20 |
 | safety/governance.js | 338 | 39 |
 | budget/expense.js | 140 | 18 |
 | budget/expense-entry.js | 262 | 6 |
 | chat/ai.js | 527 | 57 |
-| schedule/resource.js | 361 | 47 |
+| schedule/resource.js | 368 | 48 |
 | home/home-resource.js | 21 | 1 |
 | core/changelog.js | 17 | 1 |
 | attendance/request-swap.js | 63 | 4 |
-| attendance/request.js | 596 | 16 |
-| attendance/request-ui.js | 393 | 27 |
+| attendance/request.js | 599 | 16 |
+| attendance/request-ui.js | 430 | 28 |
 | schedule/gcal.js | 218 | 35 |
 | schedule/gcal-view.js | 225 | 46 |
 | schedule/new-event.js | 85 | 13 |
@@ -961,10 +975,10 @@ flowchart LR
 | chat/actions.js | 28 | 0 |
 | settings/actions.js | 81 | 0 |
 | drafting/actions.js | 31 | 0 |
-| schedule/actions.js | 60 | 0 |
+| schedule/actions.js | 66 | 0 |
 | budget/actions.js | 60 | 0 |
-| safety/actions.js | 41 | 0 |
-| attendance/actions.js | 34 | 0 |
+| safety/actions.js | 42 | 0 |
+| attendance/actions.js | 41 | 0 |
 | policy/policy.js | 627 | 103 |
 | policy/demo.js | 69 | 2 |
 | policy/youth.js | 171 | 17 |

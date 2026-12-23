@@ -27,6 +27,12 @@
   HOME_ACTS.calFull = (el, v, e) => { const cf = teamCfg(); cf.full = !cf.full; renderMain(); };
   HOME_ACTS.calMine = (el, v, e) => { const cf = teamCfg(); cf.mine = !cf.mine; renderMain(); };
   HOME_ACTS.calDay = (el, v, e) => { const cf = teamCfg(), d8 = el.dataset.v || '', prev = cf.day; cf.day = d8 === cf.day ? '' : d8; if (cf.day) { const n = new Date(); S.cal.offset = (Number(d8.slice(0, 4)) - n.getFullYear()) * 12 + Number(d8.slice(4, 6)) - 1 - n.getMonth(); } renderMain(); if (cf.day) { const p = $('.cal-day'); if (p && p.scrollIntoView) p.scrollIntoView({block: 'nearest'}); } else if (/^\d{8}$/.test(prev || '')) { const b = $(`[data-cal-date][data-v="${prev}"]`); if (b) b.focus({preventScroll: true}); } };
+  // 근태·연차에서 고른 날로 일정 달력을 연다(calDay 는 같은 날을 다시 누르면 닫으므로 따로 둔다)
+  HOME_ACTS.goCalendarDay = (el, v) => {
+    if (!/^\d{8}$/.test(v || '') || go('calendar') === false) return;
+    const n = new Date(); S.cal.offset = (Number(v.slice(0, 4)) - n.getFullYear()) * 12 + Number(v.slice(4, 6)) - 1 - n.getMonth();
+    calendarSetDay(v); renderMain(); $('.cal-day')?.scrollIntoView({block: 'nearest'});
+  };
   HOME_ACTS.calTeamReload = (el, v, e) => { delete (S.team || {})[monthKey()]; if (appsError()) S.appsC = null; renderMain(); };
   HOME_ACTS.calPrev = (el, v, e) => { S.cal.offset--; teamCfg().day = ''; renderMain(); };
   HOME_ACTS.calNext = (el, v, e) => { S.cal.offset++; teamCfg().day = ''; renderMain(); };

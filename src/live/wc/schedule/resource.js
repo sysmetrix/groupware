@@ -27,6 +27,13 @@
     else if (seq == null && d8 && rs.date !== d8) { rs.date = d8; rs.bookings = null; }
     if (start && end && rs.form) { rs.form.start = start; rs.form.end = end; rs.form.auto = false; }
   }
+  // 출장 신청 뒤 그 날짜·시간으로 차량 예약을 연다. 자원을 비워 두면 목록 맨 앞(관용차량)을 고른다. 예약 칸은 30분 단위라 시작은 내리고 끝은 올린다.
+  function resPresetCar(d8, start, end) {
+    const m = v => Number(v.slice(0, 2)) * 60 + Number(v.slice(3)), clamp = n => R.minToHm(Math.max(360, Math.min(1410, n)));
+    resInvalidate();
+    resPreset('', d8, clamp(Math.floor(m(start) / 30) * 30), clamp(Math.ceil(m(end) / 30) * 30));
+    resState().bookings = null;
+  }
   // R2: 홈 달력에서 고른 날로 자원 예약 화면을 연다. 날짜가 바뀌면 확인·결과를 지우고 자동 시간을 다시 켠다(resInvalidate).
   function resSetDate(d8) { const s = resState(); if (s.date !== d8) { s.date = d8; resInvalidate(); } }
   // v1.70 LED 패널은 기간(시작일 시각 ~ 종료일 시각)으로 예약한다. 그룹웨어에도 1일~말일 한 건으로 오른다.
