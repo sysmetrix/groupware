@@ -3610,7 +3610,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc #hm .hm-link.hm-btn{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 14px;border:1px solid var(--line2);border-radius:8px;background:var(--card);color:var(--fg-secondary);font-size:13px;font-weight:600;text-decoration:none;box-shadow:none;cursor:pointer;transition:background var(--t1),border-color var(--t1),color var(--t1)}
 .wc #hm .hm-link.hm-btn:hover{background:var(--soft);border-color:var(--accent);color:var(--fg);text-decoration:none}
 .wc #hm .hm-link.hm-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wc #hm .hm-link.hm-btn[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
+.wc #hm .hm-link.hm-btn[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--fg)}
 .wc .hm-btn.wx-fc-t{margin:2px 0 12px}
 
 /* 알림(토스트): 반전 색·큰 글자·가운데 아래, 오래 보이게(v1.188) */
@@ -3704,7 +3704,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 
 /* v1.220: 홈의 이동·처리 버튼은 테두리 없이 옅은 회색 면에 진한 글자 한 가지다. 청록은 올렸을 때만 쓴다(청록 테두리+면은 고른 것의 표시다). 새로고침 등 보조 버튼은 면도 없다. */
 .wc #hm .hm-link:not(.hm-btn),.wc #hm .hm3-act,.wc .hm-card .hm-link:not(.hm-btn),.wc .hm-empty .hm-link,.wc .wx-note .hm-link,.wc .hmp-cta .hm-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 12px;border:1px solid transparent;border-radius:8px;background:var(--bg-subtle);color:var(--fg);font-size:13px;font-weight:700;text-decoration:none;box-shadow:none;cursor:pointer;white-space:nowrap;transition:background .14s,color .14s,transform .1s}
-.wc #hm .hm-link:not(.hm-btn):hover,.wc #hm .hm3-act:hover,.wc .hm-card .hm-link:not(.hm-btn):hover,.wc .hm-empty .hm-link:hover,.wc .wx-note .hm-link:hover,.wc .hmp-cta .hm-link:hover{border-color:transparent;background:var(--accent-soft);color:var(--accent-text);text-decoration:none}
+.wc #hm .hm-link:not(.hm-btn):hover,.wc #hm .hm3-act:hover,.wc .hm-card .hm-link:not(.hm-btn):hover,.wc .hm-empty .hm-link:hover,.wc .wx-note .hm-link:hover,.wc .hmp-cta .hm-link:hover{border-color:transparent;background:var(--accent-soft);color:var(--fg);text-decoration:none}
 .wc #hm .hm-link:not(.hm-btn):active,.wc #hm .hm3-act:active,.wc .hm-card .hm-link:not(.hm-btn):active,.wc .hm-empty .hm-link:active,.wc .wx-note .hm-link:active,.wc .hmp-cta .hm-link:active{transform:scale(.97)}
 .wc #hm .hm-link:not(.hm-btn):focus-visible,.wc #hm .hm3-act:focus-visible,.wc .hm-card .hm-link:not(.hm-btn):focus-visible,.wc .hm-empty .hm-link:focus-visible,.wc .wx-note .hm-link:focus-visible,.wc .hmp-cta .hm-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wc #hm .hm-link:disabled{opacity:.5;cursor:default}
