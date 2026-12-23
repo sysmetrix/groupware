@@ -60,15 +60,32 @@
   const calGoogleUsable = () => typeof gsyncHasBridge === 'function' && gsyncHasBridge() && allowed('googleCalendar') && !!String(gsyncCfg().email || '').trim();
   // 그룹웨어 사용자뿐 아니라 설정한 구글 계정·캘린더가 바뀌어도 앞 자료를 버린다(다른 계정 일정이 남지 않게)
   const calGoogleOwner = () => currentKey + '|' + gsyncScope(gsyncCfg());
-  function calGoogleOn() { const o = calGoogleUsable() ? calGoogleOwner() : ''; if (CAL_G.owner !== o) Object.assign(CAL_G, {owner: o, on: false, m: {}, busy: null, err: ''}); return !!o && CAL_G.on; }
+  function calGoogleOn() { const o = calGoogleUsable() ? calGoogleOwner() : ''; if (CAL_G.owner !== o) Object.assign(CAL_G, {owner: o, on: !!(o && gsyncCfg().together), m: {}, busy: null, err: ''}); return !!o && CAL_G.on; }
+  // v1.214 새 확장에서는 한 달을 한 번에 읽는다(schedule/gcal-view.js). 예전 확장에서는 날짜별로 탭을 열어 읽는다.
+  const calGoogleFast = () => typeof gvUsable === 'function' && gvUsable();
   // 그룹웨어 근태를 올려 둔 캘린더는 달력의 직원 근태와 겹치므로 뺀다
   function calGoogleItems(mk) {
-    if (!calGoogleOn() || !CAL_G.m[mk]) return [];
+    if (!calGoogleOn()) return [];
+    if (calGoogleFast()) {
+      const attend = R.gsyncCalendarId(gsyncCals(), R.GSYNC_LAYERS.attend), last = calMonthEnd(mk), out = [];
+      for (const e of gvShown(gvEvents(mk))) {
+        if ((attend && e.cid === attend) || /holiday/.test(e.calKey)) continue;
+        for (let d = e.start < mk + '01' ? mk + '01' : e.start, n = 0; d <= R.gviewLastDay(e) && d <= last; d = R.gviewShift(d, 1), n++) out.push({date: ymd8(d), cont: n > 0, text: `${e.from && d === e.start ? e.from + ' ' : ''}${e.title}`, title: e.title, when: gvWhen(e), place: e.place, tag: `구글 · ${e.cal}`, cls: 'g', gc: e.color, eid: e.ro ? '' : e.eid});
+      }
+      return out;
+    }
+    if (!CAL_G.m[mk]) return [];
     const skip = gsyncCals().filter(c => c.layer === 'attend').map(c => String(c.name || '').trim()).filter(Boolean);
     return CAL_G.m[mk].records.filter(r => !skip.includes(String(r.cal).trim())).map(r => ({date: ymd8(r.date), text: `${r.from ? r.from + ' ' : ''}${r.title}`, title: r.title, when: r.from ? `${r.from}${r.to ? ' ~ ' + r.to : ''}` : '종일', tag: `구글 · ${r.cal}`, cls: 'g'}));
   }
   function calGoogleBar(mk) {
     if (!calGoogleUsable()) return '';
+    if (calGoogleFast()) {
+      const on = calGoogleOn();
+      if (on) gvLoad(mk);
+      const s = on ? gvSlot(mk) : null;
+      return `<button type="button" class="btn sm ${on ? 'on' : ''}" data-act="calGoogle" aria-pressed="${on}">${ic('gcal')}구글 일정 함께 보기</button>${!s ? '' : s.err && !s.data ? `<span class="err" role="status">${esc(s.err)}</span><button type="button" class="btn sm" data-act="calGoogleReload">다시 읽기</button>` : `<span class="muted" role="status">${s.data ? '구글 일정 ' : ''}${gvStatHtml(mk).replace('data-act="gvReload"', 'data-act="calGoogleReload"')}</span>`}`;
+    }
     const on = calGoogleOn(), d = CAL_G.m[mk], miss = d ? d.unknownDates.length : 0;
     const note = !on ? '' : CAL_G.busy ? `<span class="muted" role="status"><span class="spin"></span> 구글 일정 ${CAL_G.busy.done}/${CAL_G.busy.total}일 읽는 중…</span>`
       : CAL_G.err ? `<span class="err" role="status">${esc(CAL_G.err)}</span><button type="button" class="btn sm" data-act="calGoogleReload">다시 읽기</button>`
@@ -78,6 +95,7 @@
   }
   async function calGoogleLoad(mk) {
     if (!calGoogleOn() || CAL_G.busy) return;
+    if (calGoogleFast()) { gvLoad(mk, true); renderMain(); return; }
     const owner = calGoogleOwner(), same = () => calGoogleUsable() && calGoogleOwner() === owner && CAL_G.owner === owner, want = String(gsyncCfg().email || '').trim().toLowerCase(), dates = [];
     for (let d = 1, n = +calMonthEnd(mk).slice(6); d <= n; d++) dates.push(mk + String(d).padStart(2, '0'));
     CAL_G.err = ''; CAL_G.busy = {done: 0, total: dates.length}; renderMain();
@@ -102,21 +120,5 @@
     if (S.view === 'calendar') renderMain();
   }
 
-  // ---------- 일정 등록: 그룹웨어 등록 창을 열어 채운다. [등록]은 사용자가 누른다 ----------
-  async function calNewEvent(d8, seed = {}) {
-    const t0 = today(), iso = /^\d{8}$/.test(d8 || '') ? ymd8(d8) : t0;
-    const v = await askForm({title: '그룹웨어 일정 등록', desc: '내용을 채운 그룹웨어 등록 창을 엽니다. 마지막 [등록]은 직접 누릅니다. 참여자는 초대 알림이 가므로 그 창에서 직접 넣어 주세요.', okLabel: '등록 창 열기',
-      fields: [{label: '제목', value: seed.title || '', placeholder: '예) 운영회의'}, {label: '날짜', value: iso, placeholder: '2027-01-05'}, {label: '시작', value: '10:00', placeholder: '10:00'}, {label: '끝', value: '11:00', placeholder: '11:00'}, {label: '메모 (선택)', value: seed.memo || ''}]});
-    if (!v) return;
-    const [title, date0, start, end, memo] = v, date = typeof R.tdParseDue === 'function' ? R.tdParseDue(date0) : date0;
-    const hm = x => /^([01]?\d|2[0-3]):[0-5]\d$/.test(x) ? x.padStart(5, '0') : '';
-    if (!title) { toast('일정 제목을 적어 주세요.'); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) { toast('날짜를 알아보지 못했습니다. 예) 2027-01-05'); return; }
-    if (!hm(start) || !hm(end) || hm(end) <= hm(start)) { toast('시작·끝 시각을 확인해 주세요. 예) 10:00, 11:00'); return; }
-    const clash = (myAppInfos(date.replace(/-/g, '')) || []).filter(x => x && x.item && !/시간외|연장|휴일근무|조기/.test(x.item)).map(x => `${x.item}${x.time ? ' ' + x.time : ''}`);
-    if (clash.length) toast(`그날 내 신청이 있습니다: ${clash.slice(0, 2).join(', ')}. 시간이 겹치지 않는지 확인하세요.`);
-    if (typeof fillScheduleForm !== 'function') { openUrl(GW.links.route(GW.routes.schedule), {title: '일정'}); return; }
-    const r = await fillScheduleForm({date, start: hm(start), end: hm(end), title: title.slice(0, 60), memo: String(memo || '').slice(0, 200)});
-    if (r && r.text) toast(r.text);
-    CAL_SCHED.m[date.slice(0, 7).replace('-', '')] = undefined; // 등록한 뒤 달력으로 돌아오면 새로 읽는다
-  }
+  // ---------- 일정 등록: 그룹웨어 등록 창을 열어 채운다. [등록]은 사용자가 누른다(schedule/new-event.js) ----------
+  function calNewEvent(d8, seed = {}) { evOpen({to: 'gw', date: d8, title: seed.title, memo: seed.memo}); }

@@ -10,6 +10,7 @@
   root.setAttribute('data-bwyfgw-bridge', token);
   root.setAttribute('data-bwyfgw-gcal', '1');
   root.setAttribute('data-bwyfgw-gcal-list', '1');
+  root.setAttribute('data-bwyfgw-gcal-month', '1');
   root.setAttribute('data-bwyfgw-ai', '1');
   root.setAttribute('data-bwyfgw-news', '1');
   root.setAttribute('data-bwyfgw-youth', '1');
@@ -55,6 +56,21 @@
       });
       lPort.onDisconnect.addListener(function () { lReply({type: 'result', ok: false, error: 'disconnected'}); });
       lPort.postMessage({want: typeof m.want === 'string' ? m.want.slice(0, 200) : ''});
+      return;
+    }
+    // v1.214 한 달 일정 읽기: 이 화면이 띄운 구글 창의 이름과 캘린더 수만 전하고, 그 창에서 읽은 일정 문장을 돌려받는다(읽기 전용).
+    if (m.bwyfgw === 'gcal-month') {
+      if (typeof m.name !== 'string' || !/^bwyfgw-[a-z0-9]{8,40}$/.test(m.name)) return;
+      var gDone = false;
+      function gReply(obj) { if (gDone) return; gDone = true; window.postMessage(Object.assign({bwyfgw: 'gcal-reply', id: m.id}, obj), location.origin); }
+      var gPort;
+      try { gPort = chrome.runtime.connect({name: 'gcal-month'}); } catch (e) { gReply({type: 'result', ok: false, error: 'no-extension'}); return; }
+      gPort.onMessage.addListener(function (r) {
+        if (!r || typeof r !== 'object' || r.type !== 'result') return;
+        gReply(r); try { gPort.disconnect(); } catch (e) { /* ignore */ }
+      });
+      gPort.onDisconnect.addListener(function () { gReply({type: 'result', ok: false, error: 'disconnected'}); });
+      gPort.postMessage({name: m.name, cals: Math.floor(Number(m.cals)) || 1});
       return;
     }
     // v1.178 외부 데이터 연결: 설정 > 외부 연결의 등록·시험·조회 요청을 확장에 그대로 중계한다(허용한 동작 이름만, 크기 제한). 키는 확장 안에만 있고 답에는 돌아오지 않는다.

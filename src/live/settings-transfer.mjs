@@ -82,6 +82,9 @@ const SETX_RULES = {
     out.cals = out.cals.slice(0, 12);
     if (['WEEK', 'MONTH', 'AGENDA'].includes(v.mode)) out.mode = v.mode;
     if (Number.isFinite(v.h) && v.h >= 520 && v.h <= 3600) out.h = Math.round(v.h);
+    for (const k of ['wrap', 'together', 'embed']) if (v[k] === true) out[k] = true;
+    if (Array.isArray(v.off)) { const off = [...new Set(v.off.filter(id => out.cals.some(c => c.id === id)))]; if (off.length) out.off = off; }
+    if (typeof v.newCal === 'string' && out.cals.some(c => c.id === v.newCal)) out.newCal = v.newCal;
     if (setxPlain(v.layers)) { const ids = new Set([out.email, ...out.cals.map(c => c.id)]); const ly = {}; for (const k of ['attend', 'personal']) if (typeof v.layers[k] === 'string' && ids.has(v.layers[k])) ly[k] = v.layers[k]; if (Object.keys(ly).length) out.layers = ly; }
     return out;
   },

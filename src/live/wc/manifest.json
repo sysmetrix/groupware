@@ -42,6 +42,8 @@
     "attendance/request.js",
     "attendance/request-ui.js",
     "schedule/gcal.js",
+    "schedule/gcal-view.js",
+    "schedule/new-event.js",
     "home/home-view.js",
     "chat/ui.js",
     "chat/engine.js",

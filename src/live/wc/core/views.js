@@ -33,18 +33,18 @@
   // v1.106.6 키보드 사용: 날짜 격자(근태·일정 달력)는 탭 정지점이 한 칸이고 방향키로 옮긴다(core/events.js). 고른 날, 없으면 오늘, 없으면 첫 날이 정지점이다.
   const gridStop = c => (c.hasAttribute('tabindex') ? c : c.querySelector('.dn button'));
   function normalizeGrids(el) {
-    for (const grid of el.querySelectorAll('.att, .cal')) {
-      const cells = [...grid.querySelectorAll(':scope > .c[data-v]')].filter(c => /^\d{8}$/.test(c.dataset.v) && gridStop(c));
+    for (const grid of el.querySelectorAll('.att, .cal, .gv-m')) {
+      const cells = [...grid.querySelectorAll(':scope > .c[data-v], :scope > .gv-w > .c[data-v]')].filter(c => /^\d{8}$/.test(c.dataset.v) && gridStop(c));
       const first = cells.find(c => c.matches('.sel, .picked')) || cells.find(c => c.matches('.today')) || cells[0];
       for (const c of cells) gridStop(c).tabIndex = c === first ? 0 : -1;
     }
   }
   // 방향키: 좌우 하루, 위아래 한 주, Home·End는 그 달의 처음·끝. 처리했으면 true(handleKey가 호출한다).
   function gridKeyNav(e, t) {
-    const gc = t.closest && t.closest('.att > .c[data-v], .cal > .c[data-v]');
+    const gc = t.closest && t.closest('.att > .c[data-v], .cal > .c[data-v], .gv-w > .c[data-v]');
     if (!gc || !/^\d{8}$/.test(gc.dataset.v) || gridStop(gc) !== t || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return false;
     e.preventDefault();
-    const cells = [...gc.parentElement.querySelectorAll(':scope > .c[data-v]')].filter(c => /^\d{8}$/.test(c.dataset.v) && gridStop(c)), v = gc.dataset.v;
+    const cells = [...(gc.closest('.gv-m') || gc.parentElement).querySelectorAll('.c[data-v]')].filter(c => /^\d{8}$/.test(c.dataset.v) && gridStop(c)), v = gc.dataset.v;
     let to = e.key === 'Home' ? cells[0] : e.key === 'End' ? cells[cells.length - 1] : null;
     if (!to) {
       const d = new Date(Date.UTC(+v.slice(0, 4), +v.slice(4, 6) - 1, +v.slice(6, 8) + {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[e.key]));
@@ -60,7 +60,7 @@
   function focusKeep(el) {
     const f = root.activeElement;
     // v1.127: 정책 동향 직접 입력칸은 글을 쓰는 중에 화면이 다시 그려져도 초점과 커서 자리를 지킨다
-    if (f && /^pol(Custom|AgeFrom|AgeTo|PastQ)$/.test(f.id || '') && el.contains(f)) return {input: f.id, s: f.selectionStart, e: f.selectionEnd};
+    if (f && /^(pol(Custom|AgeFrom|AgeTo|PastQ)|gcalQ)$/.test(f.id || '') && el.contains(f)) return {input: f.id, s: f.selectionStart, e: f.selectionEnd};
     if (!f || !el.contains(f) || f.closest('[role=tab]') || !f.dataset || !f.dataset.act) return null;
     const ok = f.tagName === 'BUTTON' || f.tagName === 'A' || f.getAttribute('role') === 'button' || (f.tagName === 'INPUT' && /^(checkbox|radio)$/.test(f.type));
     return ok ? {sig: focusSig(f), label: focusLabel(f), tag: f.tagName} : null;
@@ -78,7 +78,7 @@
     const tabOf = (ids, label, n) => { const on = ids.includes(S.view); return `<button role="tab" aria-selected="${on}" class="${on ? 'on' : ''}" data-act="view" data-v="${ids[0]}">${label}${n ? `<span class="c">${n}</span>` : ''}</button>`; };
     const p = navView();
     if (p === 'today') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="할 일 보기 방식">${tabOf(['today', 'mytodo'], '목록')}${tab('board', '보드')}</div></div>`;
-    if (p === 'calendar') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="일정 및 예약">${tabOf(['calendar', 'gcal'], '달력')}${allowed('resource') ? tab('resource', '자원 예약') : ''}</div>${allowed('googleCalendar') && ['calendar', 'gcal'].includes(S.view) ? `<div class="seg" role="group" aria-label="달력 출처">${[['calendar', '그룹웨어'], ['gcal', '구글 캘린더']].map(([id, n]) => `<button class="${S.view === id ? 'on' : ''}" aria-pressed="${S.view === id}" data-act="view" data-v="${id}">${n}</button>`).join('')}</div>` : ''}</div>`;
+    if (p === 'calendar') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="일정 및 예약">${tabOf(typeof calSources === 'function' ? calSources() : ['calendar', 'gcal'], '달력')}${allowed('resource') ? tab('resource', '자원 예약') : ''}</div>${allowed('googleCalendar') && ['calendar', 'gcal'].includes(S.view) ? `<div class="seg" role="group" aria-label="달력 출처">${[['calendar', '그룹웨어'], ['gcal', '구글 캘린더']].map(([id, n]) => `<button class="${S.view === id ? 'on' : ''}" aria-pressed="${S.view === id}" data-act="view" data-v="${id}">${n}</button>`).join('')}</div>` : ''}</div>`;
     if (p === 'approval') return `<div class="vtabs ap-vtabs"><div class="seg" role="tablist" aria-label="결재 메일 알림">${tab('approval', '결재·문서유통')}${tab('mail', '메일')}${tab('notifications', '알림')}</div><div class="seg" role="tablist" aria-label="찾는 자료">${tab('search', '통합검색')}${tab('docs', '결재문서 찾기')}${tab('people', '사람·조직')}</div></div>`;
     if (p === 'report') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="보고 및 현황">${tab('report', '보고서')}${tab('briefing', '오늘 브리핑')}${tab('overview', '업무 현황')}</div></div>`;
     if (p === 'settings' && allowed('googleCalendar') && (S.view === 'gsync' || (typeof settingsAdv === 'function' && settingsAdv()))) return `<div class="vtabs"><div class="seg" role="tablist" aria-label="설정 구분">${tab('settings', '설정')}${tab('gsync', '구글 연동')}</div></div>`;
@@ -305,6 +305,7 @@
     if (S.view === 'attendance' && GW.teamPlanned) loadApps().catch(() => {});
     if (S.view === 'gsync' && GW.teamPlanned) loadApps().catch(() => {});
     if (S.view === 'resource') resEnsure();
+    if (S.view === 'gcal' && typeof gvEnsure === 'function') gvEnsure();
     if (S.view === 'overview' && typeof ovLoad === 'function') ovLoad(); // 업무 현황: 최근 8주 상신을 한 번 읽는다
     if (typeof autoMoreWatch === 'function') autoMoreWatch(); // 찾기·문서 찾기·할 일 등 data-auto-more 줄이 보이면 이어서 불러온다
     if (typeof apMoreWatch === 'function') apMoreWatch(); // 결재 목록 끝에 닿으면 다음 쪽을 자동으로 이어 불러온다(없으면 해제)
