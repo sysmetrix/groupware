@@ -552,6 +552,7 @@
   // ---------- 반복 작업 기록기: 가져오기 → 화면 열고 기록 → 실행 → 못 찾은 단계 건너뛰기 ----------
   // 기록은 사람이 직접 누른 것만 받으므로 이 검사(스크립트 클릭)는 시작과 끝내기까지만 본다.
   journey = '반복 작업 기록기';
+  window.BWYFGW_WC.open(); await wait(400); // 앞 여정(그룹웨어 첫 화면의 카드)이 비서를 닫아 둔다
   const recOpen = async () => { click($('header [data-act="menuNew"]')); await wait(200); click($('#overlay [data-act="openRec"]')); return until(() => $('.rec-home'), 3000); };
   check('처리 창이 없어도 기록할 화면을 고를 수 있음', await recOpen() && $$('.rec-screens button:not(:disabled)').length >= 4, text($('.rec-home')));
   click($$('.rec-screens button').find(b => text(b) === '결재작성'));

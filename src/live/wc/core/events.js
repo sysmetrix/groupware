@@ -29,7 +29,7 @@
     const act = actEl ? actEl.dataset.act : '';
     const v = actEl ? actEl.dataset.v : '';
 
-    if (AUTO.running && $('#recplay') && !hasStop) { recAbort(); toast('재생 중지를 요청했습니다.'); return; }
+    if (AUTO.running && $('#recplay') && !hasStop) { e.preventDefault(); recAbort(); toast('재생 중지를 요청했습니다.'); return; }
     // 1. If any overlay, dropdown menu, modal, or modal is open, clicking outside it closes it IMMEDIATELY
     if ((S.menuOpen || S.paletteOpen || S.helpOpen) && !hasStop) {
       if (!['menuNew', 'menuBell', 'menuAcct', 'help', 'rowMenu'].includes(act)) {

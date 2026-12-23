@@ -35,8 +35,8 @@ flowchart LR
   mdrafting_temp_save_js["drafting/temp-save<br/>27줄"]
   mdrafting_payment_goods_js["drafting/payment-goods<br/>195줄"]
   mdrafting_plan_draft_js["drafting/plan-draft<br/>300줄"]
-  msafety_recorder_js["safety/recorder<br/>296줄"]
-  msafety_recorder_view_js["safety/recorder-view<br/>428줄"]
+  msafety_recorder_js["safety/recorder<br/>298줄"]
+  msafety_recorder_view_js["safety/recorder-view<br/>435줄"]
   msafety_governance_js["safety/governance<br/>338줄"]
   mbudget_expense_js["budget/expense<br/>140줄"]
   mbudget_expense_entry_js["budget/expense-entry<br/>262줄"]
@@ -877,8 +877,8 @@ flowchart LR
 | drafting/temp-save.js | 27 | 2 |
 | drafting/payment-goods.js | 195 | 19 |
 | drafting/plan-draft.js | 300 | 10 |
-| safety/recorder.js | 296 | 21 |
-| safety/recorder-view.js | 428 | 50 |
+| safety/recorder.js | 298 | 21 |
+| safety/recorder-view.js | 435 | 50 |
 | safety/governance.js | 338 | 39 |
 | budget/expense.js | 140 | 18 |
 | budget/expense-entry.js | 262 | 6 |

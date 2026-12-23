@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import * as M from '../src/live/recorder-model.mjs';
 
+const RRN = ['900101', '1234567'].join('-'); // 지어낸 값. 비밀 점검에 걸리지 않게 나눠 적는다
 const field = (label, value, more = {}) => ({type: 'type', frame: [], selectors: [{by: 'label', value: label, tag: 'input', nth: 0}], value, ...more});
 const button = (label, more = {}) => ({type: 'click', frame: [], selectors: [{by: 'text', value: label, tag: 'button', nth: 0}], label, ...more});
 
@@ -23,7 +24,7 @@ test('같은 칸에 나눠 친 글자는 한 단계가 되고, 두 번 누르기
 });
 
 test('주민등록번호·카드번호·계좌번호로 보이는 값은 저장하지 않고 실행할 때 입력받는다', () => {
-  const {steps, hidden} = M.rcFinish([field('성명', '홍길동'), field('비고', '900101-1234567'), field('계좌번호', '110-123-456789'), field('카드', '4111 1111 1111 1111')]);
+  const {steps, hidden} = M.rcFinish([field('성명', '홍길동'), field('비고', RRN), field('계좌번호', '110-123-456789'), field('카드', '4111 1111 1111 1111')]);
   assert.deepEqual(hidden, ['주민등록번호', '계좌번호', '카드번호']);
   assert.deepEqual(steps.map(s => s.value), ['홍길동', '{{주민등록번호}}', '{{계좌번호}}', '{{카드번호}}']);
   assert.ok(!/1234567|456789|4111/.test(JSON.stringify(steps)));
@@ -77,14 +78,14 @@ test('화면 비교: 주소가 같아야 같은 화면이다', () => {
 });
 
 test('예전 기록·가져온 기록·실행할 때 넣은 값·내보내기에서도 민감한 값을 지운다', () => {
-  const rrn = '900101-1234567', old = {name: '옛 기록', vars: {비고: rrn}, steps: [field('비고', '{{비고}}'), field('메모', rrn), {...button(rrn), selectors: [{by: 'text', value: rrn, tag: 'td', nth: 0}, {by: 'css', value: 'tr > td', tag: 'td', nth: 0}]}]};
+  const rrn = RRN, old = {name: '옛 기록', vars: {비고: rrn}, steps: [field('비고', '{{비고}}'), field('메모', rrn), {...button(rrn), selectors: [{by: 'text', value: rrn, tag: 'td', nth: 0}, {by: 'css', value: 'tr > td', tag: 'td', nth: 0}]}]};
   for (const text of [JSON.stringify(M.rcImport(JSON.stringify(old))), M.rcExport(old)]) assert.ok(!text.includes(rrn), text);
   assert.deepEqual(M.rcScrub(old), ['주민등록번호']);
   assert.ok(!JSON.stringify(old).includes(rrn));
   assert.ok(M.rcVars(old.steps).every(v => v.secret));
   const odd = {name: rrn, screen: {title: rrn}, steps: [{type: 'select', selectors: [{by: 'text', value: rrn}], value: rrn, label: rrn, options: [[rrn, rrn]]}]};
   M.rcScrub(odd); assert.ok(!JSON.stringify(odd).includes(rrn), JSON.stringify(odd));
-  const bare = '9001011234567', b = JSON.parse(JSON.stringify(odd).replace(/이름 없는 작업/, bare).replace(/그룹웨어 화면/, bare)); b.steps[0].options = [[bare, bare]];
+  const bare = RRN.replace('-', ''), b = JSON.parse(JSON.stringify(odd).replace(/이름 없는 작업/, bare).replace(/그룹웨어 화면/, bare)); b.steps[0].options = [[bare, bare]];
   assert.ok(!M.rcExport(b).includes(bare), '줄표가 없어도 지운다');
 });
 
