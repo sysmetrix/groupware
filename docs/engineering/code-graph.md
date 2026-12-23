@@ -8,7 +8,7 @@
 flowchart LR
   mcore_storage_js["core/storage<br/>391줄"]
   mcore_gw_dom_js["core/gw-dom<br/>14줄"]
-  mcore_shell_js["core/shell<br/>336줄"]
+  mcore_shell_js["core/shell<br/>337줄"]
   mcore_data_js["core/data<br/>213줄"]
   mcore_timers_keys_js["core/timers-keys<br/>185줄"]
   mcore_views_js["core/views<br/>477줄"]
@@ -883,7 +883,7 @@ flowchart LR
 |---|---|---|
 | core/storage.js | 391 | 59 |
 | core/gw-dom.js | 14 | 1 |
-| core/shell.js | 336 | 42 |
+| core/shell.js | 337 | 42 |
 | core/data.js | 213 | 29 |
 | core/timers-keys.js | 185 | 11 |
 | core/views.js | 477 | 51 |
