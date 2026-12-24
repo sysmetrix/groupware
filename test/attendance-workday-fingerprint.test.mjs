@@ -66,7 +66,7 @@ test('근태 화면: 출퇴근 기록 없는 보통 날은 표시하지 않고, 
 });
 
 test('실시간 표시: 30초 주기로 하루 띠·근태 줄·오늘 근태를 다시 센다', () => {
-  const hv = read('wc/home/home-view.js');
+  const hv = read('wc/home/home-view.js') + '\n' + read('wc/home/home-rail-view.js');
   assert.match(hv, /function homeLiveTick\(\)/);
   assert.match(hv, /<div id="hmRailBox">\$\{homeRailHtml\(d, dayInfo\)\}<\/div>/);
   assert.match(hv, /data-live="att"/);

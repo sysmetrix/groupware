@@ -7,7 +7,7 @@ import * as model from '../src/live/home-model.mjs';
 import {buildTeamCalendar} from '../src/live/attendance-model.mjs';
 
 const read = p => readFileSync(new URL('../src/live/' + p, import.meta.url), 'utf8');
-const home = read('wc/work/approval-mail.js') + '\n' + read('wc/home/home-view.js');
+const home = read('wc/work/approval-mail.js') + '\n' + read('wc/home/home-view.js') + '\n' + read('wc/home/home-rail-view.js');
 
 function setup(events = [], extra = {}) {
   const S = {mailSearch: {seq: 0}, a: {failed: [], approval: {lists: {submitted: {docs: []}}}}, raw: {data: {schedule: {start: '20261116', end: '20261122', events, holidays: []}}, status: {}}, team: {202611: {busy: false, cal: {byDate: {}, depts: []}}}, homeRes: {day: '20261116', items: [], busy: false, partial: false}, ...extra};

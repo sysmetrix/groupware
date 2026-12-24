@@ -48,6 +48,7 @@
     "schedule/gcal-view.js",
     "schedule/new-event.js",
     "home/home-view.js",
+    "home/home-rail-view.js",
     "chat/ui.js",
     "chat/engine.js",
     "chat/team.js",
