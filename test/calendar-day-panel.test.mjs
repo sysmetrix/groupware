@@ -23,7 +23,7 @@ test('내역 없음과 직원 근태 조회 실패를 구분한다', () => {
 });
 test('달력 칸·칩·다음 일정은 날짜 상세로 연결된다', () => {
   assert.match(src, /data-drop-date="\$\{iso\}" data-act="calDay" data-v="\$\{d8\}"/);
-  assert.match(src, /data-act="\$\{hasTarget\(it\) \? 'calItem' : 'calDay'\}"/);
+  assert.match(src, /data-act="\$\{it\.cls !== 'e' && hasTarget\(it\) \? 'calItem' : 'calDay'\}"/);
   assert.match(handlerSource(), /(?:case 'calPrev':|HOME_ACTS\.calPrev = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) S\.cal\.offset--; teamCfg\(\)\.day = ''/);
 });
 test('날짜 상세를 닫으면 열었던 날짜 단추로 포커스가 돌아온다', () => {

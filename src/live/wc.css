@@ -1838,6 +1838,9 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .res-status.res-bad{color:var(--hi)}
 .wc .res-status.res-muted{color:var(--muted)}
 @container (max-width:560px){.wc .res-f{grid-template-columns:minmax(0,1fr);gap:4px}}
+.wc .res-mine{grid-template-columns:150px minmax(0,1fr) auto;cursor:default}
+.wc .res-mine>.w{display:flex;align-items:center;gap:8px}
+@container (max-width:680px){.wc .row.res-mine{grid-template-columns:minmax(0,1fr) auto!important;row-gap:2px}.wc .res-mine>.muted{grid-column:1/-1}}
 /* 결과보고 문서 확인: 실제 처리 건수만 진행률로 표시 */
 .wc .plan-progress{margin:16px 0 14px;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--bg-subtle)}
 .wc .plan-progress-head{display:flex;align-items:center;gap:12px;min-width:0}

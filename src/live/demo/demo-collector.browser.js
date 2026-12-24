@@ -44,6 +44,8 @@
     draft: (formId, name = '') => pane(name || '새 기안', '새 기안'),
     article: a => pane(a.title || '게시글', '게시글'),
     file: () => pane('첨부파일', '파일 미리보기'),
+    event: e => (e && e.schSeq && e.schmSeq ? pane(e.title || '일정', '일정') : ''),
+    reservation: b => (b && b.resSeq && b.seqNum ? pane(b.title || '자원 예약', '자원 예약') : ''),
     route: r => { const hit = Object.keys(ROUTE_NAMES).find(k => String(r).includes(k)); return pane(hit ? ROUTE_NAMES[hit] : '그룹웨어 화면', '그룹웨어 화면'); },
   };
 
@@ -145,7 +147,7 @@
   }
 
   function schedule() {
-    const ev = (title, off, s, e, extra = {}) => ({id: String(700 + Math.abs(off) * 7 + title.length), title, calendar: '개인', start: day(off) + s.replace(':', ''), end: day(off) + e.replace(':', ''), allDay: false, place: '', people: ME.name, ...extra});
+    const ev = (title, off, s, e, extra = {}) => ({id: String(700 + Math.abs(off) * 7 + title.length), title, calendar: '개인', start: day(off) + s.replace(':', ''), end: day(off) + e.replace(':', ''), allDay: false, place: '', people: ME.name, url: LINKS.event({schSeq: 700 + off, schmSeq: 31, title}), ...extra});
     const events = [
       ev('주간 팀 회의', 0, '10:00', '11:00', {calendar: '청소년사업팀', place: '2층 회의실'}),
       ev('진로교실 강사 사전 협의', 0, '14:00', '15:00', {place: '상담실 1'}),
@@ -248,7 +250,7 @@
       doc: [['9001', '청소년사업팀-101', '2026년 청소년 동아리 연합 발표회 운영계획'], ['9002', '청소년사업팀-118', '발표회 변경 계획']].filter(d => has(d[1]) || has(d[2])).map(([docId, docNo, title]) => ({type: 'doc', docId, docNo, title, form: '일반기안문', date: '2026-01-05', drafter: ME.name, dept: ME.deptName, files: [], snippet: body(title), text: body(title), url: ''})).concat(Object.entries(ap.lists).flatMap(([k, l]) => l.docs.map(d => [k, d])).filter(([, d]) => has(d.title) || has(d.docNo) || has(d.drafterDept)).map(([k, d]) => { const recv = k === 'deptWaiting' || k === 'distWaiting', head = recv ? '' : `수신자 ${k === 'sendWaiting' ? '한빛시장(청소년과장)' : '내부결재'} (경유) 제목 `; return {type: 'doc', docId: d.docId, docNo: d.docNo, title: d.title, form: recv ? '접수문서' : d.form, date: d.date.slice(0, 10), drafter: d.drafter || d.sender, dept: recv ? (d.toDept || ME.deptName || d.sendDept) : (d.drafterDept || d.sendDept), files: [], snippet: body(d.title), text: head + body(d.title), url: d.url}; })),
       mail: ml.inbox.records.filter(r => has(r.subject) || has(r.from) || has(r.preview)).map(r => ({type: 'mail', uid: r.uid, box: r.box, subject: r.subject, from: r.from, to: ME.name, date: r.date.slice(0, 16), size: r.size, snippet: r.preview})),
       board: nt.articles.filter(a => has(a.title)).map(a => ({type: 'board', id: a.id, cat: a.cat, catType: 'L', catTitle: '공지사항', title: a.title, writer: a.writer, date: a.date.slice(0, 10), files: [], snippet: body(a.title), text: body(a.title), url: a.url})),
-      file: [], schedule: sc.events.filter(e => has(e.title)).map(e => ({type: 'schedule', id: e.id, title: e.title, start: e.start, end: e.end, snippet: e.place})),
+      file: [], schedule: sc.events.filter(e => has(e.title)).map(e => ({type: 'schedule', id: e.id, title: e.title, start: e.start, end: e.end, snippet: e.place, url: e.url})),
       person: PEOPLE.filter(p => has(p[1]) || has(p[2])).map(p => ({type: 'person', name: p[1], dept: p[2], duty: '팀원', position: '주임', tel: '032-000-0000', email: 'sample@example.org'})),
       contact: [],
     };
@@ -386,11 +388,11 @@
     resourceList: async () => { await wait(); return RES.map(r => ({...r})); },
     resourceBookings,
     // v1.26 나의예약현황: 승인 대기·승인 완료·반려·취소가 섞인 지어낸 내 예약(새로 한 예약은 승인 대기로 더해진다)
-    myReservations: async () => { await wait(); const m = (resSeq, off, s, e, title, status, desc = '') => ({resSeq, seqNum: `M${resSeq}${off}`, name: RES.find(r => r.resSeq === resSeq).name, title, start: day(off) + s, end: day(off) + e, status, desc}); return [m('21', workday(1), '1230', '1730', '한빛중학교 진로교실', 'RE', '한빛중학교 · 강사 2명'), m('12', workday(2), '1600', '1800', '청소년 운영위원회', 'CO'), m('11', 0, '1000', '1100', '주간 팀 회의', 'RC'), m('22', -6, '0900', '1200', '시청 협의', 'RJ', '같은 시간 다른 예약 우선'), m('21', -12, '1300', '1700', '현장 점검', 'CA'), ...booked.map(b => ({...b}))]; },
+    myReservations: async () => { await wait(); const m = (resSeq, off, s, e, title, status, desc = '') => ({resSeq, seqNum: `${resSeq}${Math.abs(off)}`, name: RES.find(r => r.resSeq === resSeq).name, title, url: LINKS.reservation({resSeq, seqNum: `${resSeq}${Math.abs(off)}`, title}), start: day(off) + s, end: day(off) + e, status, desc}); return [m('21', workday(1), '1230', '1730', '한빛중학교 진로교실', 'RE', '한빛중학교 · 강사 2명'), m('12', workday(2), '1600', '1800', '청소년 운영위원회', 'CO'), m('11', 0, '1000', '1100', '주간 팀 회의', 'RC'), m('22', -6, '0900', '1200', '시청 협의', 'RJ', '같은 시간 다른 예약 우선'), m('21', -12, '1300', '1700', '현장 점검', 'CA'), ...booked.map(b => ({...b}))]; },
     resourceDetail: async resSeq => { await wait(60); const r = RES.find(x => x.resSeq === String(resSeq)) || RES[0]; return {resSeq: String(resSeq), name: r.name, apprYn: r.apprYn, limitMin: 0}; },
     resourceCheck: async ({resSeq, start, end} = {}) => { const rows = await resourceBookings({from: String(start).slice(0, 8), to: String(end).slice(0, 8), resSeqs: [resSeq]}); return {conflict: rows.some(r => r.start < end && r.end > start), limit: false}; },
     // 둘러보기의 예약은 이 탭의 메모리에만 남는다(새로고침하면 사라진다).
-    reserveResource: async ({resSeq, title, start, end, desc = ''} = {}) => { await wait(300); const r = RES.find(x => x.resSeq === String(resSeq)) || RES[0]; booked.push({resSeq: r.resSeq, seqNum: `D${booked.length}`, name: r.name, title, start, end, status: r.apprYn === 'Y' ? 'RE' : 'RC', desc, who: ME.name, mine: true}); return {ok: true, resSeq: r.resSeq, start, end, title, needsApproval: r.apprYn === 'Y', demo: true}; },
+    reserveResource: async ({resSeq, title, start, end, desc = ''} = {}) => { await wait(300); const r = RES.find(x => x.resSeq === String(resSeq)) || RES[0]; const seqNum = `90${booked.length}`; booked.push({resSeq: r.resSeq, seqNum, url: LINKS.reservation({resSeq: r.resSeq, seqNum, title}), name: r.name, title, start, end, status: r.apprYn === 'Y' ? 'RE' : 'RC', desc, who: ME.name, mine: true}); return {ok: true, resSeq: r.resSeq, start, end, title, needsApproval: r.apprYn === 'Y', demo: true}; },
     routingHistory: async () => { await wait(); const r = (title, sendOrg, toDept, toEmp, off) => ({title, sendOrg, sendDept: '', sendDeptCode: '', toDept, toEmp, date: at(off)}); return {from: day(-180), to: day(0), fetchedAt: new Date().toISOString(),
       dist: [r('여름방학 청소년 프로그램 공동 홍보 협조 요청', '한빛시청', '청소년사업팀', '', -120), r('청소년 프로그램 홍보 자료 배포 협조', '한빛시청', '청소년사업팀', '', -75), r('청소년 축제 공동 홍보 요청', '한빛시청', '청소년사업팀', '', -40), r('시설 안전 점검 계획 알림', '한빛시청', '시설운영팀', '', -30)],
       dept: [r('2025년 청소년 정책 참여기구 운영 실적 제출 요청', '경기도교육청', '청소년사업팀', ME.name, -160), r('청소년 참여기구 운영 실적 제출', '경기도교육청', '청소년사업팀', ME.name, -90), r('지역 청소년 안전망 실무협의회 개최', '여성가족부', '청소년사업팀', '정민재', -60)]}; },
