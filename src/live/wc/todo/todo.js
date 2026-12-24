@@ -108,40 +108,61 @@
   }
 
   // ---------- 쓰기(모두 그룹웨어 ToDo로) ----------
+  // 사용 기록(할 일 저장): 그룹웨어에 보낸 할 일 하나가 시작 한 번이다. 저장 뒤 다시 읽은 목록에 넣은 값이 그대로 있을 때만 완료(done)로 적는다.
+  // 입력 안내(글자 수·기한 순서)와 바뀐 것이 없는 저장은 세지 않는다. 체크리스트 한 줄·완료 표시·지우기도 세지 않는다.
+  const todoTask = () => (typeof usageTask === 'function' ? usageTask('todo') : () => {});
+  const todoTaskErr = e => (e && e.code === 'UNKNOWN' ? 'unsure' : 'fail');
+  // 저장하지 않고 버렸을 때. 저장을 눌렀다가 실패한 것을 버리면 이미 실패로 적혔으므로 다시 세지 않는다.
+  function todoTaskQuit() { if (!TD.saveTried) todoTask()('quit'); }
+  // want 에 있는 칸만 다시 읽은 할 일과 비교한다. 목록에 없는 값(투입공수 등)은 확인하지 못한 것으로 본다.
+  function todoReadBack(read, id, want) {
+    const t = read === true && !TD.err ? todoFind(id) : null;
+    if (!t) return 'unsure';
+    const flat = x => String(x || '').replace(/\s+/g, ' ').trim(), text = x => String(x || '').replace(/\r\n/g, '\n').trim();
+    const same = {title: v => flat(t.title) === flat(v), due: v => (t.due || '') === (v || ''), start: v => (t.start || '') === (v || ''), contents: v => text(t.contents) === text(v),
+      imp: v => String(t.imp) === String(v), rate: v => Number(t.rate) === Number(v), dday: v => !!t.dday === !!v, files: v => Number(t.files) === v,
+      manHour: v => t.manHour != null && Number(t.manHour || 0) === Number(v || 0), checklist: v => v.every(x => (t.checklist || []).some(c => flat(c.title) === flat(x)))};
+    try { return Object.entries(want).every(([k, v]) => v === undefined || same[k](v)) ? 'done' : 'unsure'; } catch { return 'unsure'; } // 세는 일이 저장 결과를 바꾸면 안 된다
+  }
   // 만들기: 체크리스트는 하위 ToDo로 이어서 만든다. 결과를 그대로 돌려준다(하지 않은 일을 했다고 하지 않음).
   async function todoCreate({title, due = '', start = '', important = false, importance, dday = true, manHour = '', memo = '', meta = {}, checklist = [], files} = {}) {
-    if (!todoGwOk()) return {ok: false, text: '그룹웨어 ToDo에 연결하지 못했습니다. 그룹웨어를 새로고침한 뒤 다시 시도하세요.'};
+    if (!todoGwOk()) { if (typeof usageTask === 'function') usageTask('todo')('fail'); return {ok: false, text: '그룹웨어 ToDo에 연결하지 못했습니다. 그룹웨어를 새로고침한 뒤 다시 시도하세요.'}; }
     if (checklist.filter(Boolean).length > 30) return {ok: false, text: '체크리스트는 한 번에 30개까지 저장할 수 있습니다. 항목을 줄인 뒤 다시 저장해 주세요.'};
     const c = R.tdMetaCompose(memo, meta);
     if (!c.ok) return {ok: false, text: `메모와 정보가 너무 깁니다(${c.length}자, 1,500자까지).`};
+    const end = typeof usageTask === 'function' ? usageTask('todo') : null;
     try {
       const r = await GW.todoCreate({title, due: todoYmd(due), start: todoYmd(start), contents: c.text, important, importance, dday, manHour, files});
       if (!dday && due && r && r.id) todoDdayMarkSeen(r.id, due); // 끈 채로 만든 D-day를 이어지는 자동 켜기가 다시 켜지 않게 먼저 적는다
       let subFail = 0, subUnk = 0;
       const remaining = [];
       for (const s of checklist.filter(Boolean)) { try { await GW.todoCreate({title: s, parent: r.id}); } catch (e) { remaining.push({title: s, uncertain: e && e.code === 'UNKNOWN'}); if (e && e.code === 'UNKNOWN') subUnk++; else subFail++; logError('todo.sub', e.message); } }
-      await todoLoad({force: true});
+      const read = await todoLoad({force: true});
+      if (end) end(subFail ? 'fail' : subUnk ? 'unsure' : todoReadBack(read, r.id, {title, due, start: start || due, contents: c.text, imp: importance !== undefined && importance !== null && importance !== '' ? importance : important ? '2' : '0', dday: !!dday && !!due, manHour: manHour || undefined, files: files?.length || undefined, checklist: checklist.filter(Boolean)}));
       const subMsg = [subFail && `체크리스트 ${subFail}줄은 저장하지 못했습니다`, subUnk && `체크리스트 ${subUnk}줄은 반영 여부를 확인하지 못했습니다(목록에서 먼저 확인)`].filter(Boolean);
       return {ok: true, id: r.id, subFail, subUnk, remaining, text: subMsg.length ? `만들었지만 ${subMsg.join(', ')}.` : ''};
-    } catch (e) { logError('todo.create', e.message); if (e && e.code === 'UNKNOWN') { todoLoad({force: true}); return {ok: false, uncertain: true, text: '저장 여부를 확인하지 못했습니다. 목록에서 확인한 뒤 편집기를 닫고 다시 시도하세요.'}; } return {ok: false, text: '할 일을 그룹웨어에 저장하지 못했습니다: ' + todoErr(e)}; }
+    } catch (e) { if (end) end(todoTaskErr(e)); logError('todo.create', e.message); if (e && e.code === 'UNKNOWN') { todoLoad({force: true}); return {ok: false, uncertain: true, text: '저장 여부를 확인하지 못했습니다. 목록에서 확인한 뒤 편집기를 닫고 다시 시도하세요.'}; } return {ok: false, text: '할 일을 그룹웨어에 저장하지 못했습니다: ' + todoErr(e)}; }
   }
   // 고치기. 중요도·진행률은 그룹웨어 화면처럼 전용 호출로 따로 저장한다(첨부가 있는 ToDo·받은 ToDo도 된다).
   async function todoSave(id, {title, due, start, important, importance, rate, dday, manHour, memo, meta, files, removeSns} = {}) {
     if (TD.cached || !TD.lastLoad) await todoLoad({force: true});
     const t = todoFind(id);
-    if (!t) return {ok: false, text: '목록에서 이 할 일을 찾지 못했습니다. 새로 고친 뒤 다시 시도하세요.'};
+    if (!t) { if (typeof usageTask === 'function') usageTask('todo')('fail'); return {ok: false, text: '목록에서 이 할 일을 찾지 못했습니다. 새로 고친 뒤 다시 시도하세요.'}; }
     const impWant = importance !== undefined ? String(importance) : important !== undefined ? (important ? (t.imp !== '0' ? t.imp : '2') : '0') : undefined;
     const impChg = impWant !== undefined && impWant !== t.imp, rateChg = rate !== undefined && Number(rate) !== Number(t.rate);
     const bodyChg = !!files?.length || !!removeSns?.length || manHour !== undefined || [title, due, start, dday, memo, meta].some(v => v !== undefined) && (title !== undefined && title !== t.title || due !== undefined && due !== (t.due || '') || start !== undefined && start !== (t.start || '') || dday !== undefined && !!dday !== !!t.dday || memo !== undefined || meta !== undefined);
     if (t.readonly && (impChg || bodyChg)) return {ok: false, text: '다른 사람이 준 ToDo나 프로젝트 ToDo는 진행률·완료만 바꿀 수 있습니다. 나머지는 그룹웨어에서 고쳐 주세요.'};
 
     if (!bodyChg) {
+      if (!impChg && !rateChg) return {ok: true};
+      const end = typeof usageTask === 'function' ? usageTask('todo') : null;
       try {
         if (impChg) await GW.todoSetImportance(id, impWant);
         if (rateChg) await GW.todoSetProgress(id, Number(rate));
-        if (impChg || rateChg) await todoLoad({force: true});
+        const read = await todoLoad({force: true});
+        if (end) end(todoReadBack(read, id, {imp: impChg ? impWant : undefined, rate: rateChg ? rate : undefined}));
         return {ok: true};
-      } catch (e) { logError('todo.save', e.message); await todoLoad({force: true}); return {ok: false, text: todoFail(e, '그룹웨어에 저장하지 못했습니다')}; }
+      } catch (e) { if (end) end(todoTaskErr(e)); logError('todo.save', e.message); await todoLoad({force: true}); return {ok: false, text: todoFail(e, '그룹웨어에 저장하지 못했습니다')}; }
     }
     if ((memo !== undefined || meta !== undefined) && t.broken) return {ok: false, text: '그룹웨어에서 GW 비서 정보 줄이 바뀌어 메모·반복·예산을 고칠 수 없습니다. 그룹웨어에서 내용 칸을 확인해 주세요.'};
     const patch = files?.length ? {files} : {};
@@ -158,8 +179,9 @@
       patch.contents = c.text;
     }
     if (dday === false) todoDdayMarkSeen(id, (due !== undefined ? due : t.due) || ''); // 저장 뒤 다시 읽을 때 자동 켜기가 되켜지 않게 먼저 적는다
-    try { await GW.todoUpdate(id, patch, patch.contents !== undefined ? {base: t.contents} : {}); if (due !== undefined && due !== (t.due || '') && typeof planForget === 'function') planForget('todo:' + id); /* 저장된 뒤에만: 옮겨 둔 보드 칸보다 새 기한을 따른다 */ if (rateChg) await GW.todoSetProgress(id, Number(rate)); await todoLoad({force: true}); return {ok: true}; }
-    catch (e) { logError('todo.save', e.message); await todoLoad({force: true}); return {ok: false, conflict: e && e.code === 'CONFLICT', text: e && e.code === 'CONFLICT' ? '그 사이 다른 PC나 모바일에서 이 할 일이 바뀌었습니다. 새로 읽은 내용을 확인하고 다시 고쳐 주세요.' : todoFail(e, '그룹웨어에 저장하지 못했습니다')}; }
+    const end = typeof usageTask === 'function' ? usageTask('todo') : null, fileCount = files?.length || removeSns?.length ? Number(t.files || 0) - (removeSns?.length || 0) + (files?.length || 0) : undefined;
+    try { await GW.todoUpdate(id, patch, patch.contents !== undefined ? {base: t.contents} : {}); if (due !== undefined && due !== (t.due || '') && typeof planForget === 'function') planForget('todo:' + id); /* 저장된 뒤에만: 옮겨 둔 보드 칸보다 새 기한을 따른다 */ if (rateChg) await GW.todoSetProgress(id, Number(rate)); const read = await todoLoad({force: true}); if (end) end(todoReadBack(read, id, {title, due, start, contents: patch.contents, imp: impChg ? impWant : undefined, rate: rateChg ? rate : undefined, dday, manHour, files: fileCount})); return {ok: true}; }
+    catch (e) { if (end) end(todoTaskErr(e)); logError('todo.save', e.message); await todoLoad({force: true}); return {ok: false, conflict: e && e.code === 'CONFLICT', text: e && e.code === 'CONFLICT' ? '그 사이 다른 PC나 모바일에서 이 할 일이 바뀌었습니다. 새로 읽은 내용을 확인하고 다시 고쳐 주세요.' : todoFail(e, '그룹웨어에 저장하지 못했습니다')}; }
   }
   async function todoToggle(id, done) {
     const t = todoFind(id);

@@ -47,9 +47,13 @@
     if (!src || gated('draftPay')) return;
     const p = e.p, res = e.ready.res, title = p.expenseTitle, steps = [], today = exqKst();
     const step = (name, ok, detail = '', extra = {}) => { steps.push({name, ok: !!ok, detail, ...extra}); return !!ok; };
+    // 사용 기록의 결과: 결재 직전까지 다시 읽어 맞으면 done, 저장됐는지 모르거나 사용자가 확인할 것이 남으면 unsure, 하지 못했으면 fail
+    const end = r => { if (typeof e.end === 'function') e.end(r); };
+    let outcome = 'fail';
+    e.running = true;
     closeOverlay();
     const url = GW.links.route(GW.routes.expenseEntry);
-    if (!openUrl(url, {title: '결의서입력 (자동 작성)'})) return;
+    if (!openUrl(url, {title: '결의서입력 (자동 작성)'})) { end('quit'); return; }
     S.pane.expanded = true; renderPane();
     toast('결의서입력 화면을 여는 중…');
     const vis = el => { const q = el.getBoundingClientRect(); return q.width > 0 && q.height > 0; };
@@ -60,7 +64,7 @@
       if (gs.length >= 3 && [...d.querySelectorAll('button')].some(b => vis(b) && (b.innerText || '').trim() === '결의서복사')) { G = gs.slice(0, 3); break; }
       await wait(120);
     }
-    if (!G) { toast('결의서입력 화면을 열지 못했습니다.'); return; }
+    if (!G) { end(S.pane.url === url ? 'fail' : 'quit'); toast('결의서입력 화면을 열지 못했습니다.'); return; }
     const owner = currentKey;
     const live = () => f.isConnected && f.contentDocument === d && owner === currentKey && owner === getUserKey() && S.pane.url === url;
     installGuard(w); AUTO.running = true; AUTO.blocked = []; const tok = AUTO.tok = {};
@@ -112,12 +116,14 @@
       const noAmt = [...dlg.querySelectorAll('input[type=radio]')].find(r => r.value === '0');
       if (!copyDate || copyDate.value !== exqDash(today) || !noAmt) { btnTxt(dlg, '취소')?.click(); throw new Error(`복사일자가 오늘(${exqDash(today)})이 아니거나 동일금액복사 칸을 찾지 못해 복사하지 않았습니다`); }
       noAmt.click(); await wait(200);
+      outcome = 'unsure';
       btnTxt(dlg, '확인').click();
       const newIdx = () => { const l = rows(H); let best = -1; l.forEach((r, i) => { if (r.gisuDt === today && String(r.risuDt) === src.date && String(r.risuSq) === String(src.seq) && !known.has(String(r.gisuSq)) && (best < 0 || Number(r.gisuSq) > Number(l[best].gisuSq))) best = i; }); return best; };
       await waitFor(() => newIdx() >= 0 || alertText(), 10000, 150);
       idx = newIdx();
       if (idx >= 0) made = {gisuDt: today, gisuSq: rows(H)[idx].gisuSq};
       if (!step('결의서 복사', idx >= 0, idx >= 0 ? `오늘 결의서 순번 ${made.gisuSq}로 복사했습니다(결의대기, 금액 0)` : `복사된 결의서를 찾지 못했습니다${alertText() ? ': ' + alertText() : ''}`)) throw new Error('복사 실패');
+      outcome = 'fail';
       // 3) 새 결의서를 고르고 내역(예산과목)을 읽는다
       H.gridView.setCurrent({itemIndex: idx, fieldName: 'docuFg'});
       const det = await waitFor(() => { const l = rows(B).filter(r => r.bgSq); return l.length && l.every(r => String(r.gisuSq) === String(made.gisuSq)) ? l : null; }, 8000, 150);
@@ -163,10 +169,12 @@
         const {picks, missing} = R.exqCardPicks(rows(cg), res.cards);
         if (missing.length) { btnTxt(root, '취소')?.click(); step('카드 연결', false, `카드승인내역에서 찾지 못한 내역: ${missing.map(m => `${m.merchant || ''} ${expWon(R.parseWon(m.amount))}(${m.why})`).join(', ')}`); throw new Error('카드'); }
         cg.gridView.checkAll(false); picks.forEach(i => cg.gridView.checkItem(i, true)); await wait(250);
+        outcome = 'unsure';
         btnTxt(root, '확인').click();
         const want = picks.map(i => String(rows(cg)[i]?.sunginNb || ''));
         const linked = await waitFor(() => { const have = rows(T).filter(r => r.lnSq).map(r => String(r.sunginNb || '')); return want.every(x => have.includes(x)); }, 10000, 200);
         if (!step('카드 연결', linked, linked ? `카드 승인 ${picks.length}건을 채주로 연결했습니다` : `카드 연결을 확인하지 못했습니다${alertText() ? ': ' + alertText() : ''}`)) throw new Error('카드');
+        outcome = 'fail';
       }
       // 7) 금액 대조
       // 카드를 연결하면 결의서·채주 금액은 바로 바뀌지만 내역(예산과목) 표는 화면에 옛 값(0)이 남을 때가 있다(2026-12-06).
@@ -186,7 +194,7 @@
       const hAmt = Number(rows(H)[idx]?.unitAm) || 0, bAmt = detAmt(), tAmt = tSum();
       const okAmt = hAmt === res.total && bAmt === res.total && tAmt === res.cardTotal;
       if (!step('금액', okAmt, `결의서 ${expWon(hAmt)} · 내역 ${expWon(bAmt)} · 카드 채주 ${expWon(tAmt)} / 확인한 합계 ${expWon(res.total)}`, {isBody: 1})) throw new Error('금액');
-      if (res.trans.length) { step('계좌이체 채주', false, `계좌이체 ${res.trans.length}건은 자동으로 넣지 않았습니다. 결의서입력 화면에서 채주를 넣은 뒤 결재상신하세요`, {keep: 1}); throw new Error('이체'); }
+      if (res.trans.length) { step('계좌이체 채주', false, `계좌이체 ${res.trans.length}건은 자동으로 넣지 않았습니다. 결의서입력 화면에서 채주를 넣은 뒤 결재상신하세요`, {keep: 1}); outcome = 'unsure'; throw new Error('이체'); }
       // 8) 결재상신 창 열기 → 결재 직전까지 채우기
       H.gridView.checkAll(false); H.gridView.checkItem(idx, true); await wait(300);
       allow(() => btnTxt(d, '결재상신')?.click());
@@ -204,6 +212,7 @@
       const tLab = [...up.querySelectorAll('*')].find(x => x.children.length === 0 && (x.textContent || '').trim() === '제목' && vis(x)), tq = tLab && tLab.getBoundingClientRect();
       const tIn = tq && [...up.querySelectorAll('input')].filter(vis).find(i => { const q = i.getBoundingClientRect(); return Math.abs(q.top + q.height / 2 - (tq.top + tq.height / 2)) < 16 && q.left > tq.right - 2; });
       if (!tIn) { btnTxt(up, '취소')?.click(); throw new Error('전자결재상신 창의 제목 칸을 찾지 못했습니다'); }
+      outcome = 'unsure'; // 여기부터는 결재 창이 열렸거나 열렸을 수 있다
       if (tIn && tIn.value !== title) await typeIn(tIn, title);
       step('결재양식', !p.expenseForm || form === p.expenseForm, form ? `${form}${p.expenseForm && form !== p.expenseForm ? ` · 지난 결재 문서는 ${p.expenseForm}입니다. 양식을 확인하세요` : ''}` : '양식 이름을 읽지 못했습니다', {keep: 1});
       let pop = null; const patched = [];
@@ -223,12 +232,13 @@
       { const r = await applyMyApprovalLine(pf, pguard); step('결재라인', r.ok, r.detail); }
       { const r = await pickRefDoc(pf, p.title, p.docNo, pguard); step('참조문서', r.ok, r.detail); }
       ready = steps.every(s => s.ok) && !AUTO.blocked.length && pguard();
+      if (ready) outcome = 'done';
       step('결재 직전', ready, ready ? '결재 창을 열어 둔 채 멈췄습니다. 그 창에서 내용을 확인하고 붙임을 첨부한 뒤 [결재]를 누르세요' : '확인이 필요한 항목이 있습니다. 열린 결재 창에서 ✗ 항목을 고친 뒤 [결재]하세요', {keep: 1});
       try { pop.focus(); } catch {}
     } catch (err) {
       const msg = String((err && err.message) || err);
       if (!steps.length || steps[steps.length - 1].ok) step('중단', false, msg, {keep: 1});
-    } finally { if (AUTO.tok === tok) AUTO.running = false; }
+    } finally { if (AUTO.tok === tok) AUTO.running = false; end(outcome); }
     if (made) step('결의서', true, `오늘 결의서 순번 ${made.gisuSq}(결의대기). 결재 창을 [결재] 없이 닫으면 그대로 남으니, 필요 없으면 결의서입력에서 지우세요`, {keep: 1});
     steps.push({name: '안전장치', keep: 1, ok: !AUTO.blocked.length, detail: AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : '[결재]는 누르지 않았습니다(결재 창에서 직접 누르세요)'});
     showDraftReport(`지출결의서: ${title}`, steps, ready ? ['열려 있는 결재 창(별도 창)에서 확인한 뒤 [결재]를 누르면 상신됩니다.', '붙임 파일(지급관련서류·영수증 등)은 자동으로 첨부하지 않았습니다. 결재 전에 첨부하세요.'] : []);

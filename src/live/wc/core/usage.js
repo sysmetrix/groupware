@@ -11,8 +11,41 @@
       LS.set(getPrefix() + 'usage', JSON.stringify(R.usageBump(store.get('usage', null), kind, String(key))));
     } catch {}
   }
+  // ---- 업무의 시작과 결과를 짝짓기 ----
+  // 시작하면 끝낼 때 부를 함수를 돌려준다: const end = usageTask('expense'); … end('done' | 'unsure' | 'fail' | 'quit')
+  // 결과는 시작 하나에 한 번만 적힌다. 이름과 결과는 usage.mjs 에 정한 것만 받는다. 완료(done)는 결과를 다시 읽어 맞았을 때만 부른다.
+  // left: 창이 있는 업무가 넘기는 함수. 아직 하는 중이면 '', 창이 사라졌으면 그때의 결과('quit' 등)를 돌려준다. 바깥 클릭·Esc 처럼 어떤 길로 닫혀도 여기서 알아낸다.
+  // 탭을 닫으면 결과를 적지 않는다. 시작만 남아 표의 '결과 없음'으로 보인다(완료로 꾸미지 않는다).
+  const usageRunning = new Set();
+  const usageOwnerOk = owner => owner !== 'default' && currentKey === owner && getUserKey() === owner;
+  function usageTask(id, left) {
+    try {
+      const run = {id, owner: currentKey, at: Date.now(), left};
+      if (!usageOn() || !usageOwnerOk(run.owner)) return () => false;
+      const next = R.usageTaskStart(store.get('usage', null), id, run.at);
+      if (!next) return () => false;
+      LS.set(getPrefix() + 'usage', JSON.stringify(next)); // store.set 을 쓰지 않는 까닭은 usageNote 와 같다
+      usageRunning.add(run);
+      return result => usageFinish(run, result);
+    } catch { return () => false; }
+  }
+  function usageFinish(run, result) {
+    try {
+      if (!R.USAGE_RESULTS.includes(result) || !usageRunning.delete(run)) return false;
+      if (!usageOn() || !usageOwnerOk(run.owner)) return false; // 계정이 바뀌었으면 누구의 기록에도 적지 않는다
+      const next = R.usageTaskResult(store.get('usage', null), run.id, result, run.at);
+      if (!next) return false;
+      LS.set(getPrefix() + 'usage', JSON.stringify(next));
+      return true;
+    } catch { return false; }
+  }
+  /** 창이 사라진 업무를 찾아 결과를 적는다. */
+  function usageSweep() {
+    for (const run of [...usageRunning]) { try { const r = typeof run.left === 'function' ? run.left() : ''; if (r) usageFinish(run, r); } catch {} }
+  }
   /** 화면이 바뀌었으면 한 번 적는다. 화면은 버튼·단축키·비서 등 여러 길로 바뀌므로 바뀐 결과를 보고 센다. */
   function usageViewCheck() {
+    usageSweep();
     if (!S.open || !S.view || S.view === usageLastView) return;
     usageLastView = S.view;
     usageNote('view', S.view);
@@ -24,6 +57,7 @@
   }
   function openUsage() {
     closeOverlay();
+    usageSweep();
     S.paletteOpen = true;
     const {log, opt} = usageData();
     const s = R.usageSummary(log, opt);
@@ -35,12 +69,15 @@
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(680px,95vw);padding:22px 24px;max-height:88vh;overflow:auto" role="dialog" aria-label="사용 기록">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
       <h2 class="u-m-0-0-4px u-fs-18px">사용 기록</h2>
-      <div class="muted u-mb-10px">${esc(s.from)} ~ ${esc(s.to)} · 쓴 날 ${s.activeDays}일. 화면·버튼·비서 도구의 이름과 횟수만 이 브라우저에 남깁니다. 제목·본문·이름·질문 내용은 적지 않고, 어디로도 보내지 않습니다.</div>
+      <div class="muted u-mb-10px">${esc(s.from)} ~ ${esc(s.to)} · 쓴 날 ${s.activeDays}일. 화면·버튼·비서 도구·업무 결과의 이름과 횟수만 이 브라우저에 남깁니다. 제목·본문·이름·질문 내용은 적지 않고, 어디로도 보내지 않습니다.</div>
       ${usageOn() ? '' : '<div class="box warn u-mb-10px">기록이 꺼져 있습니다. 아래 버튼으로 다시 켤 수 있습니다.</div>'}
       <h3 style="margin:12px 0 4px;font-size:14px">자주 하는 일</h3>
       <table class="u-w-100p u-border-collapse-collapse u-fs-13px"><tbody>${list(jobs(false))}</tbody></table>
       <h3 class="u-m-14px-0-4px u-fs-14px">그 밖의 일</h3>
       <table class="u-w-100p u-border-collapse-collapse u-fs-13px"><tbody>${list(jobs(true))}</tbody></table>
+      <h3 class="u-m-14px-0-4px u-fs-14px">업무별 결과</h3>
+      <div class="u-overflow-auto"><table class="u-w-100p u-border-collapse-collapse u-fs-13px"><thead><tr>${R.USAGE_TASK_HEAD.map((h, i) => `<th scope="col" class="u-ws-nowrap${i ? ' u-ta-right' : ''}" style="padding:5px 4px${i ? '' : ';text-align:left'}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.tasks.map(r => `<tr class="u-border-top-1px-solid-var-line">${R.usageTaskCells(r).map((c, i) => i ? `<td class="u-ta-right u-ws-nowrap" style="padding:5px 4px">${Number(c)}회</td>` : `<th scope="row" class="u-ws-nowrap" style="padding:5px 4px;text-align:left;font-weight:400">${esc(c)}</th>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="muted u-mt-6px">${esc(R.USAGE_TASK_NOTE)}</div>
       <h3 class="u-m-14px-0-4px u-fs-14px">많이 연 화면</h3>
       <table class="u-w-100p u-border-collapse-collapse u-fs-13px"><tbody>${list(s.views, viewLabel)}</tbody></table>
       ${s.unusedViews.length ? `<div class="muted u-mt-6px">한 번도 열지 않은 화면: ${esc(s.unusedViews.map(viewLabel).join(', '))}</div>` : ''}
@@ -54,5 +91,5 @@
   HOME_ACTS.usageExportJson = () => { download(`GW 비서_사용기록_${R.usageDay()}.json`, JSON.stringify(R.usageNormalize(store.get('usage', null))), 'application/json;charset=utf-8'); toast('분석용 사용 기록 파일을 만들었습니다.'); };
   HOME_ACTS.usageCopy = () => { const {log, opt} = usageData(USAGE_EXPORT_DAYS); copyText(R.usageReport(log, opt)); toast('사용 기록을 복사했습니다.'); };
   HOME_ACTS.usageToggle = () => { S.settings.usageLog = !usageOn(); saveLocal(); toast(usageOn() ? '사용 기록을 켰습니다.' : '사용 기록을 껐습니다. 이미 적힌 기록은 남아 있습니다.'); openUsage(); };
-  HOME_ACTS.usageClear = () => { store.del('usage'); toast('사용 기록을 지웠습니다.'); openUsage(); };
+  HOME_ACTS.usageClear = () => { usageRunning.clear(); store.del('usage'); toast('사용 기록을 지웠습니다.'); openUsage(); };
   const USAGE_EXPORT_DAYS = 60;

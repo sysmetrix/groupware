@@ -174,16 +174,18 @@ ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeR
     if (!todoGwOk()) { toast('그룹웨어 ToDo에 연결하지 못했습니다. 그룹웨어를 새로고침한 뒤 다시 시도하세요.'); return; }
     TD.bulkBusy = true; if (el) { el.disabled = true; el.innerHTML = '<span class="spin"></span> 저장 중…'; }
     const mark = typeof overlayMark === 'function' ? overlayMark() : 0;
-    const failed = [], uncertain = [];
+    const failed = [], uncertain = [], sent = [];
     let ok = 0;
     try {
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
-        try { await GW.todoCreate({title: r.title, due: todoYmd(r.due), start: todoYmd(r.start), importance: r.imp, dday: true}); ok++; }
-        catch (e) { if (e && e.code === 'UNKNOWN') uncertain.push(r.title); else failed.push(r.title); logError('todo.bulk', e.message); if (e && e.code === 'RATE') { failed.push(...rows.slice(i + 1).map(x => x.title)); break; } }
+        const end = typeof todoTask === 'function' ? todoTask() : () => {};
+        try { const x = await GW.todoCreate({title: r.title, due: todoYmd(r.due), start: todoYmd(r.start), importance: r.imp, dday: true}); ok++; sent.push([end, x && x.id, {title: r.title, due: r.due, start: r.start, imp: r.imp, dday: !!r.due}]); }
+        catch (e) { end(e && e.code === 'UNKNOWN' ? 'unsure' : 'fail'); if (e && e.code === 'UNKNOWN') uncertain.push(r.title); else failed.push(r.title); logError('todo.bulk', e.message); if (e && e.code === 'RATE') { failed.push(...rows.slice(i + 1).map(x => x.title)); break; } }
       }
     } finally { TD.bulkBusy = false; }
-    await todoLoad({force: true});
+    const read = await todoLoad({force: true});
+    for (const [end, id, want] of sent) end(typeof todoReadBack === 'function' ? todoReadBack(read, id, want) : 'unsure');
     const live = typeof overlayLive !== 'function' || overlayLive(mark);
     const unkNote = uncertain.length ? `반영 여부 미확인 ${uncertain.length}건(목록에서 먼저 확인): ${uncertain.join(', ').slice(0, 90)}` : '';
     if ((failed.length || uncertain.length) && !live) {

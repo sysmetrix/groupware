@@ -1,6 +1,6 @@
 // 사용 기록 보고서(순수 로직): 내보낸 사용 기록을 읽어 메뉴별 사용, 수정 후보, 동결 후보를 뽑는다.
 // DOM·파일 접근 없음. 입력 파일의 글자는 믿지 않는다: 이름 규칙에 맞는 키와 횟수만 읽고, 버린 것은 개수만 센다.
-import {usageDay, usageNormalize, USAGE_KINDS, USAGE_KEEP_DAYS} from '../../src/live/usage.mjs';
+import {usageDay, usageNormalize, usageTaskRows, usageTaskCells, USAGE_KINDS, USAGE_KEEP_DAYS, USAGE_RESULTS, USAGE_TASKS, USAGE_TASK_HEAD, USAGE_TASK_NOTE} from '../../src/live/usage.mjs';
 
 export const CORE_MENUS = ['today', 'calendar', 'attendance', 'budget'];
 const MENU_ORDER = [...CORE_MENUS, 'approval', 'search', 'report', 'settings', 'home'];
@@ -12,7 +12,7 @@ const MD_LIMIT = {view: 15, act: 25, tool: 25};
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 /** 이름 규칙은 usage.mjs 한 곳에만 둔다: 정규화를 통과하는지로 판단한다. */
-const keeps = (key, n = 1) => Object.keys(usageNormalize({days: {'2000-01-01': {view: {[key]: n}}}}).days).length > 0;
+const keeps = (key, n = 1, kind = 'view') => Object.keys(usageNormalize({days: {'2000-01-01': {[kind]: {[key]: n}}}}).days).length > 0;
 const add = (map, key, n) => map.set(key, (map.get(key) || 0) + n);
 const rank = map => [...map].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 const sumOf = map => [...map.values()].reduce((a, b) => a + b, 0);
@@ -26,7 +26,7 @@ function fromLog(raw) {
     if (!DAY_RE.test(day) || !isObj(kinds)) { dropped += isObj(kinds) ? Object.values(kinds).reduce((a, o) => a + (isObj(o) ? Object.keys(o).length : 1), 0) || 1 : 1; continue; }
     for (const [kind, src] of Object.entries(kinds)) {
       if (!USAGE_KINDS.includes(kind) || !isObj(src)) { dropped += isObj(src) ? Object.keys(src).length || 1 : 1; continue; }
-      for (const [k, n] of Object.entries(src)) if (!keeps(k, n)) dropped++;
+      for (const [k, n] of Object.entries(src)) if (!keeps(k, n, kind)) dropped++;
     }
   }
   return {type: 'log', log: usageNormalize(raw), dropped};
@@ -37,7 +37,7 @@ function fromMarkdown(text) {
   const lines = text.split(/\r?\n/);
   const head = lines[0].match(/^# GW 비서 사용 기록 (\d{4}-\d{2}-\d{2}) ~ (\d{4}-\d{2}-\d{2})\s*$/);
   if (!head) return null;
-  const src = {type: 'summary', from: head[1], to: head[2], activeDays: 0, view: new Map(), act: new Map(), tool: new Map(), unusedViews: new Set(), truncated: {view: false, act: false, tool: false}, chat: {local: 0, ai: 0}, dropped: 0};
+  const src = {type: 'summary', from: head[1], to: head[2], activeDays: 0, view: new Map(), act: new Map(), tool: new Map(), task: new Map(), unusedViews: new Set(), truncated: {view: false, act: false, tool: false}, chat: {local: 0, ai: 0}, dropped: 0};
   const rows = {view: 0, act: 0, tool: 0};
   const found = new Set();
   let section = '';
@@ -48,8 +48,15 @@ function fromMarkdown(text) {
       const title = line.slice(3).trim();
       const tools = title.match(/^비서 도구 \(규칙으로 답함 (\d+)회, AI가 고름 (\d+)회\)$/);
       if (tools) src.chat = {local: Number(tools[1]), ai: Number(tools[2])};
+      if (title === '업무별 결과') { section = 'task'; continue; }
       section = tools ? 'tool' : title === '화면' ? 'view' : title === '버튼(많이 쓴 순)' ? 'act' : title === '한 번도 열지 않은 화면' ? 'unused' : 'skip';
       found.add(section);
+      continue;
+    }
+    // 업무별 결과(v1.228부터). 예전 파일에는 이 표가 없다.
+    if (section === 'task') {
+      const cells = line.split('|').slice(1, -1).map(c => c.trim()), task = USAGE_TASKS.find(t => t.label === cells[0]);
+      if (task && cells.length === USAGE_TASK_HEAD.length && cells.slice(1).every(c => /^\d+$/.test(c))) [task.id, ...USAGE_RESULTS.map(r => `${task.id}:${r}`)].forEach((k, i) => { const n = Math.min(Number(cells[i + 1]), 1e6); if (n) add(src.task, k, n); });
       continue;
     }
     if (!section || section === 'skip' || !line.startsWith('- ') || line.trim() === '- (없음)') continue;
@@ -120,7 +127,7 @@ function overlapPairs(logs) {
 export function buildUsageReport(sources, names, {now = Date.now(), days = 28} = {}) {
   const span = Math.max(1, Math.floor(days) || 28);
   const to = usageDay(now), from = usageDay(Number(now) - (span - 1) * 86400000);
-  const sum = {view: new Map(), act: new Map(), tool: new Map(), toolAi: new Map(), mixed: new Map()};
+  const sum = {view: new Map(), act: new Map(), tool: new Map(), toolAi: new Map(), task: new Map(), mixed: new Map()};
   const parentOf = id => names.viewParent[id] || id;
   const label = id => names.views.find(v => v.id === id)?.label || id;
   const menuIds = [...MENU_ORDER, ...names.views.map(v => v.id).filter(id => !names.viewParent[id] && !MENU_ORDER.includes(id))];
@@ -170,6 +177,7 @@ export function buildUsageReport(sources, names, {now = Date.now(), days = 28} =
     // 화면 표가 잘렸으면 '열지 않은 화면' 목록에 없는 화면은 한 번 이상 연 것이다.
     if (src.truncated.view) for (const {id} of names.views) if (!src.unusedViews.has(id) && !src.view.has(id)) { seenViews.add(id); const m = menu.get(parentOf(id)); if (m) m.fromSummary = true; }
     for (const [k, n] of src.act) add(sum.act, k, n);
+    for (const [k, n] of src.task || []) add(sum.task, k, n);
     for (const [k, n] of src.tool) add(sum.mixed, k, n);
     chat.mixedLocal += src.chat.local; chat.mixedAi += src.chat.ai;
   });
@@ -204,6 +212,7 @@ export function buildUsageReport(sources, names, {now = Date.now(), days = 28} =
     overlaps: overlapPairs(logs), activeDates: dates.size, personDays,
     activeDays: Math.max(dates.size, ...summaries.map(s => Math.min(s.activeDays, span))),
     menus, viewTotal: total, errors, freeze,
+    tasks: usageTaskRows(Object.fromEntries(sum.task)),
     totals: {views: names.views.length, acts: names.acts.length, tools: allTools.length},
     uncountedActs: names.uncountedActs || [],
     unknown: {views: unknownViews.size, acts: notInCode(usedActs, names.acts), tools: notInCode(usedTools, allTools)},
@@ -243,6 +252,10 @@ export function formatUsageReport(r, {top = 10, version = ''} = {}) {
       return [m.label, m.core ? '핵심 4' : '', m.count, r.viewTotal ? pct(m.share) : '-', day(m.days), day(m.fileDays)];
     })), '',
     `핵심 4 합계: ${core}회${r.viewTotal ? ` (${pct(core / r.viewTotal)})` : ''}`);
+
+  out.push('', '## 업무별 결과', '');
+  if (r.tasks.some(t => t.start)) out.push(table(USAGE_TASK_HEAD, r.tasks.map(usageTaskCells)), '', USAGE_TASK_NOTE);
+  else out.push('- 기록이 없습니다. 예전 버전에서 내보낸 파일에는 이 기록이 들어 있지 않습니다.');
 
   out.push('', '## 수정 후보 (실패가 남은 것)', '', '오류율은 실패 ÷ (성공 + 실패)입니다.', '',
     r.errors.length ? table(['구분', '이름', '실패', '성공', '오류율'], r.errors.map(e => [KIND_LABEL[e.kind], e.name, e.errors, e.ok ?? '확인 불가', e.rate === null ? '확인 불가' : pct(e.rate)])) : '- 실패 기록이 없습니다.');
