@@ -51,3 +51,10 @@ test('지금 바꾸기: 받는 동안 새로 적은 것이 있으면 다시 묻�
     assert.deepEqual([ran, asked], [want, late ? 1 : 0]); if (!want) assert.deepEqual([S.updBusy, S.updReady.version], [false, '9.9.9']);
   }
 });
+
+test('닫으며 저장해도 남은 체크리스트가 있으면 편집창을 닫지 않는다', async () => {
+  for (const [subRecovery, closed] of [[null, 1], [[], 1], [['남은 항목'], 0]]) {
+    let n = 0; const c = {HOME_ACTS: {}, TD: {sel: 'td1', subRecovery}, closeOverlay() {}, todoSaveEditor: async () => { c.TD.dirty = false; }, todoForceClose: () => { n++; }};
+    vm.runInNewContext(cut(todo, '  HOME_ACTS.tdAskSave', '\n'), c); await c.HOME_ACTS.tdAskSave(); assert.equal(n, closed);
+  }
+});
