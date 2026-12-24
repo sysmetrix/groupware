@@ -435,7 +435,7 @@
     } else if (hit) {
       const label = String(hit.title || ATT_FORM[spec?.type] || '근태 신청').trim();
       const status = hit.status ? ` (${hit.status})` : '';
-      if (typeof toast === 'function') toast(`결재 상신이 완료되었습니다: ${label}${status}`);
+      if (typeof toast === 'function') toast(`상신된 문서를 확인했습니다: ${label}${status}`);
       if (typeof refresh === 'function') setTimeout(() => { try { refresh({silent: true}); } catch {} }, 400);
     } else if (typeof toast === 'function') {
       toast(!read ? '상신 여부를 확인하지 못했습니다. 두 번 상신되지 않도록 내 상신문서를 먼저 확인해 주세요.'
