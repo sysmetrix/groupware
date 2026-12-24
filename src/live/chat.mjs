@@ -91,7 +91,7 @@ export function chatParseRange(text) {
 }
 
 // ---------- 의도 분류 (키 없이도 동작하는 로컬 라우터) ----------
-export const CH_STOP = new Set(['날이', '날은', '날', '요일', '선생님', '선생님들', '직원들', '팀원들', '부서원', '부서원들', '다들', '모두', '사람들', '짧게', '간단히', '자세히', '요점만', '마감', '기한', '공문', '요청', '메일', '결재', '발송', '제출', '처리', '회신', '답장', '오늘', '내일', '모레', '어제', '이번', '다음', '다다음', '누가', '일정', '직원', '우리', '전체', '지금', '언제', '어디', '출장', '휴가', '연차', '교육', '자리', '부재', '내가', '제가', '남은', '남아', '있는', '얼마나', '잔여', '몇일', '쓴', '올해', '이번달', '나의', '저의', '그분', '이분', '담당', '부서', '구글', '캘린더', '스케줄', '그룹웨어', '회의', '일정도', '잡혀']);
+export const CH_STOP = new Set(['최근', '요즘', '그동안', '날이', '날은', '날', '요일', '선생님', '선생님들', '직원들', '팀원들', '부서원', '부서원들', '다들', '모두', '사람들', '짧게', '간단히', '자세히', '요점만', '마감', '기한', '공문', '요청', '메일', '결재', '발송', '제출', '처리', '회신', '답장', '오늘', '내일', '모레', '어제', '이번', '다음', '다다음', '누가', '일정', '직원', '우리', '전체', '지금', '언제', '어디', '출장', '휴가', '연차', '교육', '자리', '부재', '내가', '제가', '남은', '남아', '있는', '얼마나', '잔여', '몇일', '쓴', '올해', '이번달', '나의', '저의', '그분', '이분', '담당', '부서', '구글', '캘린더', '스케줄', '그룹웨어', '회의', '일정도', '잡혀']);
 export function chatExtractName(text) {
   const t = String(text ?? '').replace(/(?<![가-힣])(?:기본|보상|대체|포상|(?:유형|종류)(?:의|별)?)\s*(?=연차|휴가)/g, '');
   // 직함 뒤의 "님"까지 한 덩어리로 읽는다("한지우 팀장님 오늘 …"에서 "팀장님"을 이름으로 잡지 않게).
@@ -107,7 +107,12 @@ const CH_OWN_THING_RE = /(자동화|자동\s*실행|예약\s*실행|반복\s*실
 // 내 시간외를 묻는 말에서 아는 낱말을 모두 빼고 남는 것(사람 이름, 수당, 신청 등). 남으면 내 시간으로 답하지 않는다.
 const CH_OT_REST = t => t.replace(/시간외|초과\s*근무|연장\s*근무|야근|이번|지난|저번|오늘|지금|올해|작년|요즘|최근|까지|동안|내가|제가|나는|저는|몇\s*시간|얼마나|한\s*거|했[가-힣]*|정도|이나|쯤|총|좀|알려\s*줘|보여\s*줘|(?<=\s|번|난)[달주](?=에|은|는|\s|$)|(?<=\s)(?:에|은|는|을|를|나|내|거|야|지)(?=\s|$)|(?<=시간외|근무|야근|달|주)(?:에|은|는|을|를)/g, ' ').replace(/(?:^|\s)(?:에|은|는|을|를|나|내|거|야|지|달|주)(?=\s|$)/g, ' ').replace(/[\s?？.!]/g, '');
 // 이름 없이 직함만 부른 사람("팀장님 출근했어?"). 내 기록으로 답하면 안 된다. "팀장님께·한테"는 받는 사람이라 뺀다.
-const CH_BARE_TITLE_RE = /(?:^|\s)(?:팀장|실장|과장|대리|주임|센터장|주무관|부장|차장|국장|선생)님(?:은|이|도|께서)?(?=\s)/;
+const CH_BARE_TITLE_RE = /(?:^|(\S+)\s+)(?:팀장|실장|과장|대리|주임|센터장|주무관|부장|차장|국장|선생)님(?:은|이|도|의|께서)?(?=\s)/;
+const chatBareTitle = t => { const m = t.match(CH_BARE_TITLE_RE); return !!m && (!m[1] || CH_STOP.has(m[1]) || /^(?:우리|저희|지금|혹시|근데|그럼|아까|방금|현재|올해|요즘|.*(?:날|주|달|일|에|은|는|,))$/.test(m[1])); };
+const CH_SURNAME3_RE = /^(?!이번|이달|지난|지금|지각|지문|오늘|오전|오후|어제|연차|연장|연말|최근|전체|전부|현재|남은|주말|주간|금주|금요|조퇴|조기|반차|반반|반려|신청|시간|근무|근태|초과|휴가|휴일|출근|퇴근|출장|외출|교육|작년|올해|하루|방금|정말|진짜|혹시|우리|안녕|내일|모레|나는|저는)[김이박최정강조윤장임한오서신권황안송류전홍고문양손배백허유남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국은편용예봉경][가-힣][가-힣](?<![면는을를고게데])(?=(?:은|는|이|가|도|의)?\s)/;
+/** 말한 사람이 아니라 다른 사람의 근태·연차·신청을 묻는 말인지. 내 기록만 읽는 도구가 답하지 않게 한다. */
+const chatAboutOther = t => !/(?:^|\s)(?:내|내가|제|제가|나|나는|저|저는|나의|저의)(?=\s)/.test(t) && !/님(?:이|은|께서)?\s*(?:승인|결재|반려)|님?(?:께|한테|에게)\s/.test(t)
+  && (chatMentionsOther(t) || chatBareTitle(t) || CH_SURNAME3_RE.test(t) || /(?:^|\s)(?:누가|누구)(?=\s|야|\?)/.test(t));
 // 이미 있는 일정을 지우거나 옮기라는 말. 회의실·회의록·회의 자료와 일정표 문구는 일정이 아니다.
 const CH_SCHED_EDIT_RE = /(?:일정|스케줄|약속|회의|미팅|면담|간담회|워크숍)(?!\s*(?:실|록|자료|공간|장소|결과|안건|보고|화면))[^.?!]{0,16}?(?:지워|없애|빼|옮겨|미뤄|당겨|늦춰|바꿔|(?:취소|변경|조정|연기)(?:를|을)?\s*(?:좀\s*)?(?:해|부탁))\s*(?:줘|주세요|주실|줄래|달라|부탁|$)/;
 /**
@@ -124,8 +129,9 @@ export function chatNotDoing(text) {
   }
   // 이미 올린 신청·예약을 취소하라는 말을 새 신청·예약 준비로 읽지 않는다("올려둔 연차 취소해 줘").
   if (/(취소|철회|회수)\s*(?:까지|도|를|을|좀)?\s*(?:해|하고|할래|하려|부탁|시켜|$)/.test(t) && /(연차|휴가|반차|출장|시간외|외출|교육|예약|신청|상신|기안)/.test(t) && !CH_OWN_THING_RE.test(t) && !/(방금|아까)/.test(t)) return '신청·예약 취소는 GW 비서가 대신 하지 않습니다. 그룹웨어 화면에서 직접 취소해 주세요. 올린 신청은 “내 신청 현황 보여줘”로 볼 수 있습니다.';
-  if (CH_SCHED_EDIT_RE.test(t) && !CH_OWN_THING_RE.test(t) && !/(방금|아까|메일|문서|공문|기안|신청|차량|회의실|이라고|다고|라고)/.test(t)) return '이미 있는 일정을 바꾸거나 지우는 일은 GW 비서가 대신 하지 않습니다. 일정·예약에서 그 일정을 눌러 그룹웨어 화면에서 직접 바꿔 주세요.';
-  if ((chatMentionsOther(t) || CH_BARE_TITLE_RE.test(t) && !/(승인|결재|신청|달래|달라|하래|보고)/.test(t)) && /(시간외|초과\s*근무|근무\s*시간|근로\s*시간|퇴근|지문|몇\s*시|(?:출근|퇴근)\s*(?:시간|시각|기록))/.test(t) && !/(휴가|연차|출장|교육|자리|어디)/.test(t)) return '다른 직원의 근무시간·시간외는 조회하지 않습니다. 내 기록은 “이번 달 시간외 얼마나 했지?”로 볼 수 있습니다.';
+  if (CH_SCHED_EDIT_RE.test(t) && !CH_OWN_THING_RE.test(t) && !/(방금|아까|메일|문서|공문|기안|신청|차량|회의실|이라고|다고|라고)/.test(t)) return '이미 있는 일정을 바꾸거나 지우는 일은 GW 비서가 대신 하지 않습니다. 일정·예약에서 그날 일정을 연 뒤 그룹웨어 화면에서 직접 바꿔 주세요.';
+  if ((chatMentionsOther(t) || chatAboutOther(t) && !/(승인|결재|신청|달래|달라|하래|보고|메일|문서|공문|회의|일정)/.test(t)) && /(시간외|초과\s*근무|근무\s*시간|근로\s*시간|퇴근|지문|몇\s*시|(?:출근|퇴근)\s*(?:시간|시각|기록))/.test(t) && !/(휴가|연차|출장|교육|자리|어디)/.test(t)) return '다른 직원의 근무시간·시간외는 조회하지 않습니다. 내 기록은 “이번 달 시간외 얼마나 했지?”로 볼 수 있습니다.';
+  if (chatAboutOther(t) && /(연차|휴가|반차|출장|교육|외출|시간외|근태)/.test(t) && (chatBareTitle(t) && /(남았|남은|잔여)/.test(t) || /신청.{0,8}(?:승인|됐|되었|통과|상태|현황|결과|내역|났)/.test(t)) && !/(누가|누구|메일|문서|공문|기안)/.test(t)) return '다른 직원의 남은 연차나 신청 결과는 조회하지 않습니다. 휴가·출장 일정은 이름을 넣어 “○○○ 과장 이번 주 휴가야?”처럼 물어보실 수 있습니다.';
   const tn = chatNormalize(t), ra = !chatParseDate(tn) && chatResourceAsk(tn);
   if (ra && ra.found && !ra.stop && !ra.notNew && ra.kind !== 'car' && /예약|잡아|잡을|빌려|빌릴/.test(tn) && !(ra.place && /일정|스케줄|약속|미팅|회의(?!실|\s*공간)/.test(tn) && !/예약/.test(tn)) && !CH_RES_READ_RE.test(tn) && !/추가|화면|열어|이동|가\s*줘|띄워|메일|편지|답장|회신|공문|기안|문서|보고서|계획|결의|품의|출장|휴가|연차|반차|시간외|공지|게시|알림|신청/.test(tn)) return '회의실 등 차량이 아닌 자원은 여기서 예약을 준비하지 않습니다. 자원 예약 화면에서 예약해 주세요.';
   return '';
@@ -267,7 +273,19 @@ export function chatResourceAsk(text) {
   else { kind = 'car'; resource = cars.length === 1 ? cars[0] : ''; }
   return {kind, resource, keep, drop, found: true, car: kind === 'car', place: !kind, stop, notNew, neg, odd};
 }
+const CH_MINE_TOOLS = new Set(['get_work_hours', 'get_my_attendance', 'get_leave_status', 'list_my_requests']);
 export function chatIntent(text, now = new Date(), _nested = false) {
+  const r = chatIntentRules(text, now, _nested);
+  if (!CH_MINE_TOOLS.has(r.tool)) return r;
+  const t = chatNormalize(text).replace(CH_MOOD_RE, '');
+  if (r.tool === 'get_work_hours' && /(지난|저번)\s*달/.test(t) && !chatAboutOther(t)) return {tool: 'open_view', args: {view: 'attendance'}, confidence: 1}; // 이 도구는 이번 달만 센다
+  if (!chatAboutOther(t)) return r;
+  // 다른 사람을 물었다. 출근 여부·부재만 직원 근태로 답하고, 나머지는 넘긴다(내 기록으로 답하지 않는다).
+  if (!/(출근|근태|휴가|연차|출장|교육)/.test(t) || /(퇴근|몇\s*시|시간|지문|남았|남은|며칠|신청)/.test(t)) return {tool: '', args: {}, confidence: 0};
+  const pn = (t.match(/([가-힣]{2,4})\s*(?:팀장|실장|과장|대리|주임|센터장|선생|주무관|부장|차장|국장|님|씨)/) || t.match(CH_SURNAME3_RE) || []), nm = String(pn[1] || pn[0] || ''), d = chatParseDate(t, now), k = chKst(now);
+  return {tool: 'get_staff_status', args: {...(nm && !CH_STOP.has(nm) && !chatBareTitle(t) ? {name: nm} : {}), date: d ? d.date : chIso(chUtc(k.y, k.m, k.d)), days: 1}, confidence: 1};
+}
+function chatIntentRules(text, now = new Date(), _nested = false) {
   const said = chatNormalize(text), t = said.replace(CH_MOOD_RE, '');
   const none = {tool: '', args: {}, confidence: 0};
   if (!t) return none;
@@ -339,7 +357,7 @@ export function chatIntent(text, now = new Date(), _nested = false) {
   // v1.7.0: "김소연 내일 뭐 해?" → 그 직원의 그날 근태, "오늘 출근 몇 시에 했어?" → 오늘 출퇴근 기록
   { const nm = chatExtractName(t); if (nm && /^[김이박최정강조윤장임한오서신권황안송류전홍고문양손배백허유남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국어은편용예봉경]/.test(nm) && (() => { const titled = new RegExp(nm + '\\s*(?:팀장|과장|차장|부장|실장|주임|주무관|선생|대리|사원|님)').test(t); return (t.indexOf(nm) === 0 || titled) && (/(뭐\s*해|뭐\s*하|어디\s*(?:가|있|계)|출근|자리)/.test(t) || (titled && /일정/.test(t))); })() && !/(메일|문서|결재|연락처|전화|번호|담당)/.test(t)) return make('get_staff_status', {name: nm, date: dt ? dt.date : chIso(chUtc(chKst(now).y, chKst(now).m, chKst(now).d)), days: dt && dt.end ? Math.round((Date.parse(dt.end) - Date.parse(dt.date)) / 864e5) + 1 : 1, exact: true}); }
   // 직함만 부른 사람의 자리·출근은 누구인지 정하지 않고 우리 부서 부재 현황으로 답한다(내 출퇴근 기록으로 답하지 않게).
-  if (CH_BARE_TITLE_RE.test(t) && /(출근|자리|계셔|계시|나오셨|나왔|부재|휴가|출장|교육|일정)/.test(t) && /(알려|보여|뭐|했|하셨|계|나오|나왔|있|없|가셨|갔|중이|\?)/.test(t) && !/(신청|승인|결재|메일|보고|문서|준비|회의|면담|달래|달라|하래)/.test(t)) return make('get_staff_status', {date: dt ? dt.date : chIso(chUtc(chKst(now).y, chKst(now).m, chKst(now).d)), days: 1});
+  if (chatBareTitle(t) && /(출근|자리|계셔|계시|나오셨|나왔|부재|휴가|출장|교육|일정)/.test(t) && /(알려|보여|뭐|했|하셨|계|나오|나왔|있|없|가셨|갔|중이|\?)/.test(t) && !/(신청|승인|결재|메일|보고|문서|준비|회의|면담|달래|달라|하래)/.test(t)) return make('get_staff_status', {date: dt ? dt.date : chIso(chUtc(chKst(now).y, chKst(now).m, chKst(now).d)), days: 1});
   if (/(출근|퇴근)\s*(?:은|는)?\s*(?:몇\s*시|언제)/.test(t) && /(오늘|내가|나|제가)/.test(t) && !/(해야|하면|가능)/.test(t)) return make('get_work_hours', {today_only: true});
   // v1.6.0: "왜 ○○가 먼저야?", "바쁜·한가한 날", "한 문단으로"
   if (/왜/.test(t) && /(먼저|급해|급한|우선|위에|1번|첫\s*번째)/.test(t)) return make('plan_priorities', {n: 5, why: t.replace(/(왜|먼저야?|먼저인지|급해\??|급한지|우선이야?|순위|위에\s*있어|있어|이야|야|가|이|은|는|메일|문서|건|[?.!])/g, ' ').replace(/\s+/g, ' ').trim()});
@@ -426,7 +444,7 @@ export function chatIntent(text, now = new Date(), _nested = false) {
     if (q.replace(/\s/g, '').length >= 2) return make('read_mail', {query: q.slice(0, 60)});
   }
   // "내일 쉬는 사람 누구야", "오늘 출장 간 사람 있어?"
-  if (/(?:쉬는|(?:휴가|연차|반차|출장|교육)\s*(?:인|간|가는|갈|낸|쓴|쓰는|중인))\s*(?:사람|직원|분)/.test(t) && !doAct && !/(명단|메일|안내|공지)/.test(t)) {
+  if (/(?:쉬는|(?:휴가|연차|반차|출장|교육)\s*(?:인|간|가는|갈|낸|쓴|쓰는|중인))\s*(?:사람|직원|분)/.test(t) && !doAct && !/(명단|메일|안내|공지|중에)/.test(t)) {
     const d0 = dt ? dt.date : chIso(chUtc(chKst(now).y, chKst(now).m, chKst(now).d)), kind = /출장/.test(t) ? 'trip' : /교육/.test(t) ? 'edu' : 'leave';
     return make('get_staff_status', {date: d0, days: dt && dt.end ? Math.min(7, Math.round((Date.parse(dt.end) - Date.parse(dt.date)) / 864e5) + 1) : 1, kind});
   }
@@ -451,7 +469,7 @@ export function chatIntent(text, now = new Date(), _nested = false) {
   if (/신청\s*(현황|내역|상태|결과|목록|이력)|(내가|제가|내)\s*(올린|낸|신청한)\s*(휴가|연차|출장|시간외|근태|신청)|(휴가|연차|출장|시간외|근태)\s*신청.{0,8}(승인|결재|됐|되었|통과|상태|현황|났)/.test(t)) return make('list_my_requests', {});
   if (/(연차|휴가|반차)/.test(t) && /(현황|내역|사용|잔여|잔액|잔량|종류|유형|남은|남았|남아|조회|얼마|몇|며칠|기록|이력|썼|쓴|예정|(?:연차|휴가)\s*(?:좀\s*)?알려)/.test(t) && !doAct && !/(쓸래|쓸게|쓰고|낼래|누가)/.test(t) && !chatExtractName(t) && !chatMentionsOther(t)) return make('get_leave_status', {});
   // "초과근무 이번 달 몇 시간 했어", "야근 얼마나 했지". 지난달은 근태 화면에서 달을 골라 본다.
-  if (/(시간외|초과\s*근무|연장\s*근무|야근)/.test(t) && /(몇\s*시간|얼마나)/.test(t) && /(했|한\s*거)/.test(t) && !CH_OT_REST(t)) return /(지난|저번)\s*달|작년/.test(t) ? make('open_view', {view: 'attendance'}) : make('get_work_hours', /(이번\s*주|금주)/.test(t) ? {week: true} : {});
+  if (/(시간외|초과\s*근무|연장\s*근무|야근)/.test(t) && /(몇\s*시간|얼마나)/.test(t) && /(했|한\s*거)/.test(t) && !CH_OT_REST(t)) return /(지난|저번)\s*달|작년/.test(t) ? make('open_view', {view: 'attendance'}) : make('get_work_hours', /(지난|저번)\s*주/.test(t) ? {week: true, last: true} : /(이번\s*주|금주)/.test(t) ? {week: true} : {});
   // "지금까지 근무한 시간", "얼마나 일했지"처럼 풀어 말해도 내 근무시간 조회다.
   if ((CH_WORK_HM.test(t) || /((?:근무|근로)(?:한|했던|하신)?\s*(?:총\s*)?시간|(?<![가-힣])일(?:한|했던)\s*(?:총\s*)?시간|출근\s*(시간|시각|했|언제|기록)|퇴근\s*(시간|시각|했|언제|기록)|몇\s*시에\s*(출근|퇴근)|시간외\s*(시간|누계|얼마|현황|몇)|초과\s*근무\s*(시간|현황))/.test(t)) && !doAct && !/보냈/.test(t) && !/(수정|정정)/.test(t) && !chatExtractName(t.replace(/(?:근무|근로|일)(?:한|했[가-힣]*)|시간/g, ' ')) && !chatMentionsOther(t)) return make('get_work_hours', /(이번\s*주|금주)/.test(t) ? {week: true} : {});
   if (/메일/.test(t) && !/(답장|회신|처리|해야|써|쓸|쓰기|작성|초안|검색|찾아|화면|열어)/.test(t) && /(안\s*읽|읽지\s*않|새\s*메일|새로\s*온|오늘\s*온|온\s*메일|최근|받은|목록|몇\s*(통|건|개)|뭐\s*왔|왔어|왔나|첨부|보낸\s*메일|한테서|에게서|현황)/.test(t)) {
@@ -460,7 +478,7 @@ export function chatIntent(text, now = new Date(), _nested = false) {
     const cnt = (t.match(/(\d{1,2})\s*(?:개|통|건)/) || [])[1];
     return make('list_mail', {...(cnt && Number(cnt) >= 1 ? {limit: Number(cnt)} : {}), filter: /(안\s*읽|읽지\s*않|새\s*메일|새로\s*온)/.test(t) ? 'unread' : /첨부/.test(t) ? 'attach' : /오늘/.test(t) ? 'today' : 'recent', ...(from ? {from} : {})});
   }
-  if (/(결재할|결재\s*할|결재해\s*줘야|결재해야|결재함|결재\s*문서|결재\s*대기\s*문서|결재\s*(뭐|몇|있어|있나|현황|목록|밀린|남은(?!\s*시간)|안\s*한)|(?:밀린|남은)\s*결재(?!\s*시간)|배부|접수\s*대기|부서\s*접수|발송\s*대기|상신|올린\s*문서|열람\s*문서|열람문서|공람|반려)/.test(t) && !/(열어|이동|화면|들어가|검색|찾아|승인|반려해|처리해|발송해|접수해|배부해|결재해(?!\s*줘야|야))/.test(t) && !doAct) {
+  if (/(결재할|결재\s*할|결재해\s*줘야|결재해야|결재함|결재\s*문서|결재\s*대기\s*문서|결재\s*(뭐|몇|있어|있나|현황|목록|밀린|남은(?!\s*시간)|안\s*한)|(?:밀린|남은)\s*결재(?!\s*(?:시간|하나씩))|배부|접수\s*대기|부서\s*접수|발송\s*대기|상신|올린\s*문서|열람\s*문서|열람문서|공람|반려)/.test(t) && !/(열어|이동|화면|들어가|검색|찾아|승인|반려해|처리해|발송해|접수해|배부해|결재해(?!\s*줘야|야))/.test(t) && !doAct) {
     return make('list_approvals', {queue: /배부/.test(t) ? 'distWaiting' : /내\s*(앞으로\s*온\s*)?접수/.test(t) ? 'myReceipt' : /접수/.test(t) ? 'deptWaiting' : /발송/.test(t) ? 'sendWaiting' : /(상신|올린|진행|반려)/.test(t) ? 'submitted' : /(공람|열람)/.test(t) ? 'viewing' : /(전체|현황|요약)/.test(t) ? 'all' : 'pending'});
   }
   if (/(부서\s*참고|참고\s*(공문|문서)|부서\s*공문|접수\s*공문|공문\s*(뭐|목록|현황|왔|있))/.test(t) && !/(검색|찾아|화면|열어)/.test(t)) return make('list_reference', {});
@@ -526,8 +544,6 @@ export function chatIntent(text, now = new Date(), _nested = false) {
   if (/(일정|스케줄|약속|회의)/.test(t) && (/(사업|행사|프로그램|프로젝트)/.test(t) || (name && !/(님|씨|팀장|실장|과장|대리|주임|센터장|선생님|직원|출장|휴가|연차|교육|근태|자리|어디|계셔)/.test(t)))) return none;
   if (name && /(출장|휴가|연차|교육|언제|자리|어디|있어|있나|근태|일정|출근|나와|나오|계셔|계시|부재|쉬)/.test(t) && !/내 /.test(t)) return make('get_staff_status', {name, date: dt ? dt.date : 'today', days: dt && dt.end ? 5 : 7});
   if (/누가/.test(t) && /(출장|휴가|연차|교육|자리|없|쉬|부재)/.test(t)) return make('get_staff_status', {date: dt ? dt.date : 'today', days: dt && dt.end ? 5 : 1});
-  // 다른 사람을 말했으면 내 근태로 답하지 않는다.
-  if (/(출근|퇴근|지문|근태|연차|휴가)/.test(t) && chatMentionsOther(t)) { const pn = (t.match(/([가-힣]{2,4})\s*(?:팀장|실장|과장|대리|주임|센터장|선생|주무관|부장|차장|국장|님|씨)/) || [])[1]; return pn && /출근|근태/.test(t) ? make('get_staff_status', {name: pn, date: dt ? dt.date : 'today', days: 1}) : none; }
   if (/(남은 연차|연차 ?잔여|잔여 ?연차|연차 몇|내 근태|출근|퇴근|지문|근태 확인|내 휴가)/.test(t)) return make('get_my_attendance', {month: dt ? dt.date.slice(0, 7) : ''});
   if (/(마감|기한)/.test(t) && /(언제|알려|보여|조회|목록|기한|마감)/.test(t) && !/(신청|등록|추가|변경|삭제)/.test(t)) {
     const wk = t.match(/(\d+)\s*주/), day = t.match(/(\d+)\s*일/);
