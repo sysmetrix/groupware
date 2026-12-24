@@ -4,7 +4,7 @@
 
 더존 Amaranth 10 그룹웨어 위에 얹는 한 화면 AI 비서다. 제품 코드는 `src/live/`뿐이다. 2026년 10월의 로컬 서버 도우미는 `archive/local-server-2026-10` 브랜치에 보관했고 main에서는 뺐다(2026-12-05).
 
-평가와 앞으로의 방향, 여러 작업자로 묶음을 도는 고도화 순환(5절)은 `docs/engineering/direction.md`, 고치고 확인하는 순환은 `docs/engineering/HARNESS.md`, 화면 기준은 `docs/design/principles.md`, AI 비서 기준은 `docs/ai-success-criteria.md`, 에이전트 팀과 여러 AI 회사 연결은 `docs/engineering/agent-team.md`에 있다.
+평가와 앞으로의 방향, 여러 작업자로 묶음을 도는 고도화 순환(5절)은 `docs/engineering/direction.md`, 고치고 확인하는 순환은 `docs/engineering/HARNESS.md`, 화면 기준은 `docs/design/principles.md`, AI 비서 기준은 `docs/ai-success-criteria.md`, 에이전트 팀과 여러 AI 회사 연결은 `docs/engineering/agent-team.md`에 있다. 멈추기·되돌리기·담당자 부재는 `docs/engineering/handover.md`.
 
 ## AI 팀 운영 (Claude 조정 · Codex · agy)
 
