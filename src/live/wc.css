@@ -1617,7 +1617,10 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .bm-proj .bm-tbl tr.lv-관 td{background:var(--bg-subtle)}
 .wc .bm-pfoot{margin:0 0 10px 18px}
 .wc .bm-tbl tr[hidden],.wc .bm-proj[hidden]{display:none}
-@media (max-width:1100px){.wc .bm-phead{display:none}.wc .bm-proj>summary{grid-template-columns:1fr;gap:4px}.wc .bm-bar{width:90px}}
+@media (max-width:1100px){.wc .bm-phead{display:none}.wc .bm-proj>summary{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.2fr) minmax(0,1fr);gap:4px 12px;align-items:start}.wc .bm-bar{width:90px}
+/* 표 머리글이 숨는 좁은 창: 사업 이름은 한 줄 전체, 숫자마다 이름표를 붙인다 */
+.wc .bm-proj>summary>.bm-pn{grid-column:1/-1}.wc .bm-proj>summary>[data-l]{text-align:left}.wc .bm-proj>summary>[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:400;color:var(--muted)}.wc .bm-proj>summary>.bm-rate{flex-wrap:wrap}.wc .bm-proj>summary>.bm-rate::before{flex:0 0 100%}}
+@media (max-width:560px){.wc .bm-proj>summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}}
 .wc .bm-mine-tbl td:first-child{min-width:220px}
 .wc .bm-mine-tbl .bm-name{white-space:nowrap}
 .wc .bm-mine-tbl td,.wc .bm-mine-tbl th{padding-left:10px;padding-right:10px}

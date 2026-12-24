@@ -12,10 +12,15 @@ const bad = (project, name) => ({project, name, rows: [], error: 'BAD_NUMBER', m
 
 test('읽지 못한 사업은 0원이 아니라 미확인으로 보인다', () => {
   const h = view([ok, bad('P2', '못읽은사업'), bad('P0', '세입예산')]);
-  assert.equal((h.match(/<span class="num">미확인<\/span>/g) || []).length, 6);
+  assert.equal((h.match(/<span class="num" data-l="[^"]+">미확인<\/span>/g) || []).length, 6);
   assert.match(h, /예산 1,000원 · 실집행 500원/); assert.match(h, /일부 사업 미조회[^<]*못읽은사업, 세입예산/); assert.doesNotMatch(h, /수입 0원/);
 });
 test('하나도 읽지 못했으면 합계도 0원으로 보이지 않는다', () => {
   const h = view([bad('P1', '예시사업')]);
   assert.match(h, /실집행률 <b>미확인<\/b>/); assert.doesNotMatch(h, /예산 0원|>0%</);
+});
+test('좁은 창에서 표 머리글이 숨어도 숫자마다 이름표가 있다', () => {
+  for (const p of [ok, bad('P2', '못읽은사업')]) assert.deepEqual([...view([p]).match(/<summary>.*?<\/summary>/)[0].matchAll(/data-l="([^"]+)"/g)].map(m => m[1]), ['예산', '집행', '집행률', '잔액']);
+  const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8');
+  assert.match(css, /\.bm-proj>summary>\[data-l\]::before\{content:attr\(data-l\)/);
 });
