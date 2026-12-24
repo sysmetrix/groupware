@@ -1101,7 +1101,8 @@
     if (!Array.isArray(d)) throw new GwError('BAD_RESPONSE', '전자세금계산서 내역 형식을 확인할 수 없습니다.');
     const rows = d.map(etaxRow).sort((a, b) => b.date.localeCompare(a.date) || b.seq - a.seq);
     const at = new Date().toISOString();
-    const authorError = withAuthors && await evidenceAuthors(ctx, rows);
+    // 세금계산서와 원장의 회계단위가 다르면 같은 번호가 다른 결의일 수 있어 작성자를 붙이지 않는다.
+    const authorError = withAuthors && (co !== String(ctx.erpCompSeq || '') || await evidenceAuthors(ctx, rows));
     return {from: f, to: t, state: ETAX_STATE[state] ? state : 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at, ...(authorError ? {authorError} : {})};
   }
 

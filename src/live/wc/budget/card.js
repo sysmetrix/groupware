@@ -60,15 +60,22 @@
   const cduAt = iso => { const d = iso ? new Date(iso) : null; return d && Number.isFinite(d.getTime()) ? new Date(d.getTime() + 9 * 3600000).toISOString().slice(11, 16) : ''; };
   const cduBadge = r => r.status === 'open' ? `<span class="bdg check">${esc(R.cduStatusLabel(r))}</span>` : r.status === 'done' ? `<span class="bdg tag">${esc(R.cduStatusLabel(r))}</span>` : `<span class="bdg info">${esc(R.cduStatusLabel(r))}</span>`;
   // 결의 작성자는 결의된 건이 보일 때만 뒤에서 따로 읽는다. 목록은 기다리지 않고 먼저 보이고, 이미 보이는 줄에 작성자만 붙인다.
+  const evidenceKey = r => [r.date, r.seq, r.approvalNo, r.issueNo, r.resolution, r.resolutionDate, r.status].join('|');
   function evidenceAuthorLoad(slot, read, draw) {
     const d = slot.data;
     if (!d || d.authorState || typeof read !== 'function') return;
     d.authorState = 'busy';
     read({from: d.from, to: d.to, state: 'all', withAuthors: true}).then(x => {
-      const by = new Map(x.rows.filter(r => r.resolutionDetail).map(r => [r.resolution, r.resolutionDetail]));
-      for (const r of d.rows) if ((r.status === 'done' || r.status === 'partial') && by.has(r.resolution)) r.resolutionDetail = by.get(r.resolution);
+      const by = new Map(x.rows.filter(r => r.resolutionDetail).map(r => [evidenceKey(r), r.resolutionDetail]));
+      for (const r of d.rows) { const a = by.get(evidenceKey(r)); if (a) r.resolutionDetail = a; }
       d.authorError = !!x.authorError;
-    }).catch(() => { d.authorError = true; }).finally(() => { d.authorState = 'done'; if (slot.data === d) draw(); });
+    }).catch(() => { d.authorError = true; }).finally(() => { d.authorState = 'done'; if (slot.data === d) draw(d); });
+  }
+  // 표와 알림만 바꾼다. 화면 전체를 다시 그리면 찾기 칸에서 조합 중인 한글이 끊긴다. 그사이 기간을 바꿨으면 그리지 않는다.
+  function evidenceAuthorDraw(d, p, box, html) {
+    if (!box || d.from !== p.from || d.to !== p.to) return;
+    box.innerHTML = html();
+    const note = $('#evAuthorNote'); if (note) note.innerHTML = evidenceAuthorNotice(d);
   }
   function evidenceAuthorHtml(r, d) {
     const label = typeof R.evidenceAuthorLabel === 'function' ? R.evidenceAuthorLabel(r) : '';
@@ -77,10 +84,10 @@
     const detail = r.resolutionDetail;
     return `<div class="muted">작성자: ${esc(label)}${detail?.dept ? ` · ${esc(detail.dept)}` : ''}</div>${detail?.docNo ? `<div class="muted">문서번호: ${esc(detail.docNo)}</div>` : ''}`;
   }
-  function evidenceAuthorNotice(d) { return d.authorError ? '<div class="box warn" role="status">결의 작성자 정보를 모두 읽지 못했습니다. [다시 읽기]에서 다시 조회할 수 있습니다.</div>' : ''; }
+  function evidenceAuthorNotice(d) { return d.authorError ? '<div class="box warn">결의 작성자 정보를 모두 읽지 못했습니다. [다시 읽기]에서 다시 조회할 수 있습니다.</div>' : ''; }
   const evidenceAuthorCsv = [
     {label: '결의번호', value: r => r.status === 'done' || r.status === 'partial' ? r.resolution : ''},
-    {label: '결의 작성자', value: r => typeof R.evidenceAuthorLabel === 'function' ? R.evidenceAuthorLabel(r) : ''},
+    {label: '결의 작성자', value: r => [CDU.data, typeof ETX === 'undefined' ? null : ETX.data].some(d => d && d.authorState === 'busy' && d.rows.includes(r)) && R.evidenceAuthorLabel(r) ? '확인 중' : typeof R.evidenceAuthorLabel === 'function' ? R.evidenceAuthorLabel(r) : ''},
     {label: '작성 부서', value: r => r.resolutionDetail?.dept}, {label: '결재 문서번호', value: r => r.resolutionDetail?.docNo},
   ];
   function evidenceTable(v, tr, headings) { return `<div class="bm-scroll"><table class="bm-tbl cu-tbl"><tr>${headings.map((h,i) => `<th scope="col"${i === 3 ? ' class="num"' : ''}>${h}</th>`).join('')}</tr>${v.rows.map(tr).join('')}${v.rows.length > 1 ? `<tr class="sum"><td colspan="3">합계 ${v.rows.length}건</td><td class="num">${won(v.amount)}</td><td></td></tr>` : ''}</table></div>`; }
@@ -117,10 +124,10 @@
     if (CDU.err) return `${head}${tools}<div class="box errb">카드 사용내역을 읽지 못했습니다: ${esc(CDU.err)} <button class="btn sm" data-act="cduReload">다시 시도</button></div>`;
     if (!d) return `${head}${tools}<p class="muted"><span class="spin"></span> 카드 사용내역을 읽는 중입니다…</p><div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>`;
     if (typeof R.cduEarlierOpen === 'function') cduBackLoad(p.from);
-    if (CDU.state !== 'open' && d.rows.some(r => r.status === 'done')) evidenceAuthorLoad(CDU, GW.cardUsage, () => { if (cduSyncOwner() && S.view === 'budget' && budgetMode() === 'card') renderMain(); });
+    if (CDU.state !== 'open' && d.rows.some(r => r.status === 'done')) evidenceAuthorLoad(CDU, GW.cardUsage, () => { if (cduSyncOwner() && S.view === 'budget' && budgetMode() === 'card') evidenceAuthorDraw(CDU.data, cduRange(), $('#cduList'), () => cduListHtml(R.cduView(CDU.data.rows, {state: CDU.state, card: CDU.card, q: CDU.q}))); });
     const age = v.oldestOpen ? R.cduAgeDays(v.oldestOpen) : null, minus = d.rows.filter(r => r.status === 'open' && Number(r.amount) < 0).length;
     const sum = `<section class="bm-sum cu-sum" aria-label="결의 전 카드 사용"><div class="bm-big">결의 전 <b>${v.counts.open}건</b> · ${won(v.openAmount)}원${minus ? ` <span class="muted">취소 전표 ${minus}건 포함</span>` : ''}</div><p>${v.counts.open ? `가장 오래된 건 ${esc(R.cduDayLabel(v.oldestOpen))}${age != null && age > 0 ? ` · ${age}일 지남` : ''}. 결의서에서 [카드승인내역]을 누르면 이 건들이 나옵니다.` : v.counts.all ? '이 기간의 카드 사용은 모두 결의에 반영되었습니다.' : '이 기간에 카드 사용이 없습니다.'}${v.counts.other ? ` 지출결의·계산서로 따로 처리된 건 ${v.counts.other}건은 [전체]에서 봅니다.` : ''}</p></section>`;
-    return `${head}${tools}${CDU.warn ? `<div class="box warn" role="status">${esc(CDU.warn)}</div>` : ''}${evidenceAuthorNotice(d)}${sum}${typeof R.cduEarlierOpen === 'function' ? cduBackHtml(p.from) : ''}<div id="cduList">${cduListHtml(v)}</div>
+    return `${head}${tools}${CDU.warn ? `<div class="box warn" role="status">${esc(CDU.warn)}</div>` : ''}<div id="evAuthorNote" role="status">${evidenceAuthorNotice(d)}</div>${sum}${typeof R.cduEarlierOpen === 'function' ? cduBackHtml(p.from) : ''}<div id="cduList">${cduListHtml(v)}</div>
 <p class="muted td-hint">그룹웨어 지출결의서 채주정보의 [카드승인내역]과 같은 조건(내가 쓸 수 있는 카드, 승인일 기준)으로 읽기만 합니다. 결의에 넣는 일은 그룹웨어 결의서에서 합니다. 카드번호는 읽지 않습니다. 결의 작성자와 문서번호는 예실대비현황에서 확인된 경우에만 표시합니다. 작성자는 결재 승인자와 다를 수 있습니다.</p>`;
   }
   // 찾기: 표만 다시 그려 입력 칸의 글자와 커서를 지킨다

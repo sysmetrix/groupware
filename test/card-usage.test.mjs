@@ -241,3 +241,11 @@ test('매출전표 화면: 금액 단추가 그룹웨어 전표 창을 연다', 
   assert.match(expense, /자동으로 연결된 것은 아닙니다/);
   assert.ok(!/cardNb|chainRegnb/.test(frag));
 });
+
+test('증빙 찾기: 여러 칸을 이어 쳐도 찾고, 회계단위가 다르면 작성자를 붙이지 않는다', async () => {
+  const card = [{date: '20261201', place: '예시 식당', card: '예시카드', approvalNo: '1', amount: 10, status: 'done', resolution: '20261202-1', resolutionDetail: {author: '가나다'}}];
+  for (const q of ['예시 식당 예시카드', '가나다']) assert.equal(C.cduView(card, {state: 'all', q}).rows.length, 1);
+  assert.equal(C.etxView([{supplier: '예시상사', item: '용지', sum: 1, status: 'done'}], {state: 'all', q: '예시상사 용지'}).rows.length, 1);
+  const src = readFileSync(new URL('../src/live/collector.browser.js', import.meta.url), 'utf8');
+  assert.match(src, /withAuthors && \(co !== String\(ctx\.erpCompSeq \|\| ''\) \|\| await evidenceAuthors/);
+});

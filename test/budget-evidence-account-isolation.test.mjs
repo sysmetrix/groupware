@@ -61,14 +61,15 @@ test('대화 도구는 순차 조회 중 전환되면 이미 처리한 증빙도
 });
 
 test('결의 작성자는 뒤에서 한 번만 읽어 보이던 줄에 붙이고, 자료가 바뀌었으면 다시 그리지 않는다', async () => {
-  const body = sources.slice(sources.indexOf('function evidenceAuthorLoad('), sources.indexOf('function evidenceAuthorNotice('));
-  const {load, html} = new Function('R', 'esc', body + '\nreturn {load: evidenceAuthorLoad, html: evidenceAuthorHtml};')({evidenceAuthorLabel: r => r.resolutionDetail?.author || (r.status === 'done' ? '확인되지 않음' : '')}, String);
+  const note = {innerHTML: ''};
+  const body = sources.slice(sources.indexOf('const evidenceKey ='), sources.indexOf('const evidenceAuthorCsv ='));
+  const {load, html, paint} = new Function('R', 'esc', '$', body + '\nreturn {load: evidenceAuthorLoad, html: evidenceAuthorHtml, paint: evidenceAuthorDraw};')({evidenceAuthorLabel: r => r.resolutionDetail?.author || (r.status === 'done' ? '확인되지 않음' : '')}, String, () => note);
   const row = (status, resolution) => ({status, resolution});
-  const data = () => ({from: '20261201', to: '20261224', rows: [row('done', '20261202-1'), row('open', '20261202-1'), row('done', '20261203-2')]});
+  const data = () => ({from: '20261201', to: '20261224', rows: [row('done', '20261202-1'), row('open', '20261202-1'), row('done', '20261203-2'), {...row('done', '20261202-1'), resolutionDate: '20261130'}]});
   const settle = () => new Promise(r => setTimeout(r, 0));
   const slot = {data: data()}, asked = [];
   let draws = 0;
-  const read = async q => { asked.push(q); return {rows: [{resolution: '20261202-1', resolutionDetail: {author: '가나다'}}]}; };
+  const read = async q => { asked.push(q); return {rows: [{status: 'done', resolution: '20261202-1', resolutionDetail: {author: '가나다'}}]}; };
   load(slot, read, () => draws++);
   assert.match(html(slot.data.rows[0], slot.data), /작성자 확인 중/);
   load(slot, read, () => draws++);
@@ -79,6 +80,14 @@ test('결의 작성자는 뒤에서 한 번만 읽어 보이던 줄에 붙이고
   assert.match(html(slot.data.rows[0], slot.data), /작성자: 가나다/);
   assert.equal(slot.data.rows[1].resolutionDetail, undefined);
   assert.match(html(slot.data.rows[2], slot.data), /확인되지 않음/);
+  assert.equal(slot.data.rows[3].resolutionDetail, undefined, '결의번호만 같고 결의일이 다른 줄에는 붙이지 않는다');
+  // 표와 알림만 바꾸고, 기간이 바뀌었으면 그대로 둔다
+  const box = {innerHTML: '이전'};
+  paint({from: '20261201', to: '20261224', authorError: true}, {from: '20261101', to: '20261130'}, box, () => '새 표');
+  assert.equal(box.innerHTML, '이전');
+  paint({from: '20261201', to: '20261224', authorError: true}, {from: '20261201', to: '20261224'}, box, () => '새 표');
+  assert.equal(box.innerHTML, '새 표');
+  assert.match(note.innerHTML, /모두 읽지 못했습니다/);
   // 실패는 알림으로 남기고 목록은 그대로 둔다
   const bad = {data: data()};
   load(bad, async () => { throw new Error('x'); }, () => draws++);
