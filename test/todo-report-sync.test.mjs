@@ -28,7 +28,7 @@ test('기한: 끝난 뒤 7일, 지났으면 오늘, 모르면 7일 뒤', () => {
   assert.equal(T.tdReportDue('', '2026-12-08'), '2026-12-15');
 });
 
-const plan = (o = {}) => ({id: '100', docNo: '전략경영실-8330', title: '2026. 『성장판』 운영계획', date: '2026-11-16 10:00:00', body: '  라. 운영일정: 2026. 11. 20.(금) 15:00~18:00', reported: false, similarReport: false, ...o});
+const plan = (o = {}) => ({id: '100', docNo: '예시부서-2012', title: '2026. 『성장판』 운영계획', date: '2026-11-16 10:00:00', body: '  라. 운영일정: 2026. 11. 20.(금) 15:00~18:00', reported: false, similarReport: false, ...o});
 const NOW = '2026-12-08';
 
 test('결과보고가 없는 계획서는 보고서 할 일로 제안한다(연결·기한·요약 포함)', () => {
@@ -37,16 +37,16 @@ test('결과보고가 없는 계획서는 보고서 할 일로 제안한다(연�
   const c = r.create[0];
   assert.equal(c.title, '보고서(2026. 『성장판』)');
   assert.equal(c.due, NOW); assert.equal(c.late, true);
-  assert.match(c.memo, /^▶ 결과보고 미작성 · 일정 종료 · 전략경영실-8330/);
+  assert.match(c.memo, /^▶ 결과보고 미작성 · 일정 종료 · 예시부서-2012/);
   assert.match(c.memo, /■ 일정: 2026\. 11\. 20\./);
-  assert.deepEqual(c.meta.ln[0], {t: 'doc', k: 'u:100', ti: '[계획서] 2026. 『성장판』 운영계획', no: '전략경영실-8330', u: `${O}/#/popup?MicroModuleCode=ea&diKeyCode=100&callComp=UCAP001`});
+  assert.deepEqual(c.meta.ln[0], {t: 'doc', k: 'u:100', ti: '[계획서] 2026. 『성장판』 운영계획', no: '예시부서-2012', u: `${O}/#/popup?MicroModuleCode=ea&diKeyCode=100&callComp=UCAP001`});
   assert.ok(T.tdMetaCompose(c.memo, c.meta).ok);
 });
 
 test('이미 할 일이 있거나 결과보고가 있거나 비슷한 보고가 있으면 만들지 않는다', () => {
   const todos = [{id: 'td1', title: '보고서(2026. 『성장판』)', done: false, meta: {}}];
   assert.equal(T.tdReportSync({plans: [plan()], todos, today: NOW, origin: O}).create.length, 0);
-  assert.equal(T.tdReportSync({plans: [plan()], reports: [{id: '7', docNo: '전략경영실-9', title: '2026. 『성장판』 운영 결과보고', date: '2026-12-01', refs: ['전략경영실-8330(2026. 11. 16., "x")']}], todos: [], today: NOW, origin: O}).create.length, 0);
+  assert.equal(T.tdReportSync({plans: [plan()], reports: [{id: '7', docNo: '전략경영실-9', title: '2026. 『성장판』 운영 결과보고', date: '2026-12-01', refs: ['예시부서-2012(2026. 11. 16., "x")']}], todos: [], today: NOW, origin: O}).create.length, 0);
   const sim = T.tdReportSync({plans: [plan({similarReport: true})], todos: [], today: NOW, origin: O});
   assert.equal(sim.create.length, 0); assert.equal(sim.skipped.similar, 1);
   const byLink = [{id: 'td2', title: '보고서(다른 이름)', done: false, meta: {ln: [{k: 'u:100'}]}}];
@@ -54,13 +54,13 @@ test('이미 할 일이 있거나 결과보고가 있거나 비슷한 보고가 
 });
 
 test('결과보고가 올라간 계획서의 안 끝낸 할 일은 끝낼 제안으로 나온다', () => {
-  const todos = [{id: 'td1', title: '보고서(2026. 『성장판』)', done: false, meta: {ln: [{k: 'u:100', no: '전략경영실-8330'}]}}, {id: 'td9', title: '보고서(다른 일)', done: true, meta: {}}];
-  const reports = [{id: '200', docNo: '전략경영실-9000', title: '2026. 『성장판』 운영 결과보고', date: '2026-12-01', refs: ['전략경영실-8330(2026. 11. 16., "2026. 『성장판』 운영계획")']}];
+  const todos = [{id: 'td1', title: '보고서(2026. 『성장판』)', done: false, meta: {ln: [{k: 'u:100', no: '예시부서-2012'}]}}, {id: 'td9', title: '보고서(다른 일)', done: true, meta: {}}];
+  const reports = [{id: '200', docNo: '예시부서-2020', title: '2026. 『성장판』 운영 결과보고', date: '2026-12-01', refs: ['예시부서-2012(2026. 11. 16., "2026. 『성장판』 운영계획")']}];
   const r = T.tdReportSync({plans: [plan({reported: true})], reports, todos, today: NOW, origin: O});
   assert.equal(r.create.length, 0);
   assert.equal(r.finish.length, 1);
   assert.equal(r.finish[0].todoId, 'td1');
-  assert.equal(r.finish[0].report.docNo, '전략경영실-9000');
+  assert.equal(r.finish[0].report.docNo, '예시부서-2020');
   const done = T.tdReportSync({plans: [plan({reported: true})], reports, todos: [{...todos[0], done: true}], today: NOW, origin: O});
   assert.equal(done.finish.length, 0);
 });
@@ -84,7 +84,7 @@ test('결과보고 할 일 찾기: 버튼·조각·처리기·드래프트 연�
   assert.match(rd('areas.json'), /"getPendingPlansList"/);
 });
 test('중간·상반기 보고만 있으면 결과보고로 치지 않는다(만들기는 하고 끝내지는 않는다)', () => {
-  const interim = [{id: '300', docNo: '전략경영실-6382', title: '2026년 KPI 상반기 추진 현황 결과보고', date: '2026-09-02', refs: ['전략경영실-8330(2026. 11. 16., "x")']}];
+  const interim = [{id: '300', docNo: '예시부서-2002', title: '2026년 KPI 상반기 추진 현황 결과보고', date: '2026-09-02', refs: ['예시부서-2012(2026. 11. 16., "x")']}];
   assert.equal(T.tdReportSync({plans: [plan()], reports: interim, todos: [], today: NOW, origin: O}).create.length, 1);
   const todos = [{id: 'td1', title: '보고서(2026. 『성장판』)', done: false, meta: {ln: [{k: 'u:100'}]}}];
   assert.equal(T.tdReportSync({plans: [plan()], reports: interim, todos, today: NOW, origin: O}).finish.length, 0);
@@ -92,11 +92,11 @@ test('중간·상반기 보고만 있으면 결과보고로 치지 않는다(만
 
 test('계획서가 여럿 연결된 할 일은 모두 결과보고가 올라갔을 때만 끝내자고 한다', () => {
   const todos = [{id: 'td1', title: '보고서(AX)', done: false, meta: {ln: [{k: 'u:100'}, {k: 'u:101'}]}}];
-  const plans = [plan(), plan({id: '101', docNo: '전략경영실-8331', title: '다른 운영계획'})];
+  const plans = [plan(), plan({id: '101', docNo: '예시부서-2013', title: '다른 운영계획'})];
   const rep = (no, id) => ({id, docNo: '전략경영실-' + id, title: '결과보고', date: '2026-12-01', refs: [`${no}(2026. 11. 16., "x")`]});
-  const one = T.tdReportSync({plans, reports: [rep('전략경영실-8330', '900')], todos, today: NOW, origin: O});
+  const one = T.tdReportSync({plans, reports: [rep('예시부서-2012', '900')], todos, today: NOW, origin: O});
   assert.equal(one.finish.length, 0);
-  const both = T.tdReportSync({plans, reports: [rep('전략경영실-8330', '900'), rep('전략경영실-8331', '901')], todos, today: NOW, origin: O});
+  const both = T.tdReportSync({plans, reports: [rep('예시부서-2012', '900'), rep('예시부서-2013', '901')], todos, today: NOW, origin: O});
   assert.equal(both.finish.length, 1); assert.equal(both.finish[0].todoId, 'td1');
 });
 test('메모 갱신: GW 비서가 만든 메모의 첫 줄만, 일정이 끝났을 때 바꾼다', () => {
@@ -108,7 +108,7 @@ test('메모 갱신: GW 비서가 만든 메모의 첫 줄만, 일정이 끝났�
   assert.equal(T.tdReportSync({plans: pl, todos: [todo], today: '2026-12-10', origin: O}).refresh.length, 0);
   const r = T.tdReportSync({plans: pl, todos: [todo], today: '2026-12-21', origin: O}).refresh;
   assert.equal(r.length, 1);
-  assert.match(r[0].to, /^▶ 결과보고 미작성 · 일정 종료 · 전략경영실-8330/);
+  assert.match(r[0].to, /^▶ 결과보고 미작성 · 일정 종료 · 예시부서-2012/);
   assert.equal(r[0].memo.split('\n').slice(1).join('\n'), made.memo.split('\n').slice(1).join('\n'));
   // 사용자가 직접 쓴 메모, 끝낸 할 일, 일정을 모르는 계획은 건드리지 않는다
   const own = {...todo, memo: '▶ 결과보고 미작성 · 일정 ~12/20 · 내가 쓴 글'};

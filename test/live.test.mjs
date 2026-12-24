@@ -498,7 +498,7 @@ test('org pattern: titles, run refs and width model', () => {
   assert.equal(planToResultTitle('2026년『A』 운영계획'), '2026년『A』 운영 결과보고');
   assert.equal(planToResultTitle('2026년 B 참가 계획'), '2026년 B 참가 결과보고');
   assert.equal(planToResultTitle('2026년 C 운영 계획(안)'), '2026년 C 운영 결과보고');
-  assert.equal(formatRunRef('가나부-7679 (2026.08.03)'), '가나부-7679(2026. 8. 3.)');
+  assert.equal(formatRunRef('가나부-2010 (2026.08.03)'), '가나부-2010(2026. 8. 3.)');
   assert.equal(textWidthPt('  가. 사 업 명: AB'), 12 + 12 + 6 + 6 + 12 + 6 + 12 + 6 + 12 + 6 + 6 + 6 + 12 - 6); // 한글 12pt, 영문/공백/기호 6pt
 });
 test('org pattern: binder/meta prediction prefers the source document, then the same business', () => {

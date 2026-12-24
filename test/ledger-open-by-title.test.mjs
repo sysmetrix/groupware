@@ -28,9 +28,9 @@ test('목록에 없으면 통합검색을 쓰고, 그래도 없으면 이유를 
 test('원장 줄 처리기는 문서번호가 없으면 제목으로 찾는다', () => {
   assert.match(readFileSync(new URL('../src/live/wc/budget/actions.js', import.meta.url), 'utf8'), /!r\.docNo && typeof findAndOpenDocByTitle === 'function' \? \(\) => findAndOpenDocByTitle\(r\.desc, r\.date\)/);
 });test('이미 읽어 둔 내 결재 목록에 같은 문서번호가 하나면 검색 없이 바로 연다', async () => {
-  const docs = [{...d('1', '임차비 지급', '2026-12-04'), docNo: '전략경영실-8871'}, {...d('2', '다른', '2026-12-04'), docNo: '전략경영실-1'}];
+  const docs = [{...d('1', '임차비 지급', '2026-12-04'), docNo: '예시부서-2018'}, {...d('2', '다른', '2026-12-04'), docNo: '전략경영실-1'}];
   const h = ui(docs); h.S.sel = {type: 'ledger', row: {date: '2026-12-04'}};
-  await h.byNo('전략경영실-8871', '임차비 지급', '2026-12-04'); assert.deepEqual(h.opened, ['https://gw.bwyf.or.kr/#popup?diKeyCode=1']); assert.equal(h.calls.length, 0);
+  await h.byNo('예시부서-2018', '임차비 지급', '2026-12-04'); assert.deepEqual(h.opened, ['https://gw.bwyf.or.kr/#popup?diKeyCode=1']); assert.equal(h.calls.length, 0);
 });
 test('찾는 동안에는 이전 정보 화면 대신 진행 표시만 보인다', () => {
   const pane = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');

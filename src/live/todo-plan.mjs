@@ -644,7 +644,7 @@ export function dmCompose(map = {}) {
 // ---------- 메모 속 그룹웨어 주소 → 바로 가기 ----------
 // 메모에 붙여 둔 그룹웨어 주소(기안문 팝업 등)를 찾아 눌러 열 수 있는 목록으로 만든다.
 // origin 과 같은 출처의 http(s) 주소만 돌려준다(다른 사이트 주소·javascript: 는 버린다). 같은 주소는 한 번만, 12개까지.
-// label 은 버튼 이름, hint 는 주소 바로 앞 줄(예: '계획서: 전략경영실-8330 (2026-11-16)')에서 뽑은 설명이다.
+// label 은 버튼 이름, hint 는 주소 바로 앞 줄(예: '계획서: 예시부서-2012 (2026-11-16)')에서 뽑은 설명이다.
 // web:true 를 주면 바깥 웹사이트 주소도 kind 'web' 으로 함께 돌려준다(이름은 어디로 가는지 보이게 사이트 주소 그대로). 여는 쪽은 그룹웨어 주소와 다른 처리기를 쓴다.
 const TD_URL_RE = /https?:\/\/[^\s<>"'`「」『』]+/g;
 const tdUrlTrim = s => s.replace(/[)\].,;:!?、。]+$/, '');
@@ -689,7 +689,7 @@ export function tdLinkInfo(l = {}, full = '') {
   else if (raw.length === 24) title += '…';
   return {kind: l && l.t === 'mail' ? '메일' : m ? m[1] : '문서', no, title: title === no ? '' : title};
 }
-/** 메모 속 기안문 주소 → 연결 항목. 앞 설명('계획서: 전략경영실-8330 (2026-11-16)')에서 종류와 문서번호를 읽는다. 기안문이 아니면 null. */
+/** 메모 속 기안문 주소 → 연결 항목. 앞 설명('계획서: 예시부서-2012 (2026-11-16)')에서 종류와 문서번호를 읽는다. 기안문이 아니면 null. */
 export function tdMemoToLn(link) {
   if (!link || link.kind !== 'doc') return null;
   let id = ''; try { id = new URLSearchParams(link.url.slice(link.url.indexOf('?', link.url.indexOf('#')) + 1)).get('diKeyCode') || ''; } catch {}

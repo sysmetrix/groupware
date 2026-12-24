@@ -175,7 +175,7 @@ test('카드 사용내역 화면: 예산 집행의 하위 탭으로 연결되고
 
 test('세금계산서: 결의서 [전자(세금)계산서발행내역]과 같은 조건으로 평문 요청하고 필요한 칸을 돌려준다', async () => {
   const RAWE = [
-    {issDt: '20261102', issSq: '1', trNm: '자문세무', trregNb: '3053450356', issNo: '202611024100004282156252', sumAm: '330000.0000', supAm: '300000.0000', vatAm: '30000.0000', abdocuAm: 0, balanceAm: 330000, taxTy: '2', itemDc: '8월 자문료', gisuNb: '', gisuDt: null},
+    {issDt: '20261102', issSq: '1', trNm: '예시세무', trregNb: '1234567891', issNo: 'N1', sumAm: '330000.0000', supAm: '300000.0000', vatAm: '30000.0000', abdocuAm: 0, balanceAm: 330000, taxTy: '2', itemDc: '8월 자문료', gisuNb: '', gisuDt: null},
     {issDt: '20261110', issSq: '1', trNm: '교육원', trregNb: '1112233334', issNo: 'N2', sumAm: '2160000.0000', supAm: '2160000.0000', vatAm: '0.0000', abdocuAm: 2160000, balanceAm: 0, taxTy: '4', itemDc: '교육', gisuNb: '20261112-3', gisuDt: '20261112'},
     {issDt: '20261105', issSq: '1', trNm: '인쇄소', trregNb: '5556677778', issNo: 'N3', sumAm: '100000.0000', supAm: '100000.0000', vatAm: '0.0000', abdocuAm: 40000, balanceAm: 60000, taxTy: '4', itemDc: '', gisuNb: '20261106-1', gisuDt: '20261106'},
   ];
@@ -191,7 +191,7 @@ test('세금계산서: 결의서 [전자(세금)계산서발행내역]과 같은
   assert.equal(v.openAmount, 390000); // 결의 전 330000 + 남은 60000
   assert.equal(C.etxView(r.rows, {state: 'all', q: '자문'}).rows.length, 1);
   assert.equal(C.etxTaxLabel(r.rows[0]), '면세');
-  assert.equal(C.etxBizNo('3053450356'), '305-34-50356');
+  assert.equal(C.etxBizNo('1234567891'), '123-45-67891');
   await assert.rejects(api.etaxInvoices({from: '20261125', to: '20261101'}), e => e.code === 'BAD_QUERY');
   const bad = await loadCollector(() => Promise.resolve({resultCode: 0, resultData: {}}));
   await assert.rejects(bad.api.etaxInvoices({from: '20261101', to: '20261125'}), e => e.code === 'BAD_RESPONSE');
@@ -210,8 +210,8 @@ test('세금계산서 화면: 예산 집행의 하위 탭으로 연결되고 처
 });
 
 test('매출전표: 그룹웨어 전표 창 주소를 만든다', () => {
-  const u = C.cduSlipUrl({approvalNo: '54533835', date: '20261124', seq: 18, ebankKey: '2894'});
-  assert.equal(u, 'https://gw.bwyf.or.kr/#/popup?MicroModuleCode=nonprofit&coCd=1000&sunginNb=54533835&issDt=20261124&issSq=18&ebankKey=2894&evidFg=5&callComp=CommonPopup');
+  const u = C.cduSlipUrl({approvalNo: '10000001', date: '20261124', seq: 18, ebankKey: '1001'});
+  assert.equal(u, 'https://gw.bwyf.or.kr/#/popup?MicroModuleCode=nonprofit&coCd=1000&sunginNb=10000001&issDt=20261124&issSq=18&ebankKey=1001&evidFg=5&callComp=CommonPopup');
   assert.equal(C.cduSlipUrl({date: '20261124'}), '');
 });
 

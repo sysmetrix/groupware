@@ -11,7 +11,7 @@ const LIST = [
   T({id: '4', title: '워크숍 장소 확인', done: true, doneDate: '2026-10-15', due: '2026-10-14'}),
   T({id: '5', title: '회의 준비', checklist: [{id: 'c1', title: '워크숍 자료 인쇄', done: false}]}),
   T({id: '6', title: '연락', creatorName: '김가나', readonly: true}),
-  T({id: '7', title: '계획', meta: {b: {c: 'A001', n: '청년 연합 교류활동', a: 100}, ln: [{t: 'doc', ti: '[결과보고] 연합 캠프', no: '전략경영실-7490'}]}}),
+  T({id: '7', title: '계획', meta: {b: {c: 'A001', n: '청년 연합 교류활동', a: 100}, ln: [{t: 'doc', ti: '[결과보고] 연합 캠프', no: '예시부서-2007'}]}}),
 ];
 
 test('낱말이 없으면 아무것도 돌려주지 않는다', () => {
@@ -50,7 +50,7 @@ test('준 사람·사업·연결 문서·예산 계획도 찾는다', () => {
   assert.equal(localFind({todos: LIST, q: '김가나'}).items[0].readonly, true);
   const biz = localFind({todos: LIST, q: '연합 교류'}).items[0];
   assert.equal(biz.id, '7'); assert.equal(biz.plan, true);
-  assert.equal(localFind({todos: LIST, q: '7490'}).items[0].hit, '연결 문서');
+  assert.equal(localFind({todos: LIST, q: '2007'}).items[0].hit, '연결 문서');
 });
 
 test('limit 은 보여 줄 건수만 줄이고 total 은 전체를 센다', () => {

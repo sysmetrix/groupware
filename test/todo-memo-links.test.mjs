@@ -6,11 +6,11 @@ import * as T from '../src/live/todo-plan.mjs';
 import {handlerOf} from './lib/handlers.mjs';
 
 const GW = 'https://gw.bwyf.or.kr';
-const MEMO = `▶ 결과보고 미상신 · 종료 후 18일 · 성장판(FAN)Ⅱ(8330호)
+const MEMO = `▶ 결과보고 미상신 · 종료 후 18일 · 성장판(FAN)Ⅱ(2012호)
 
 ■ 사업명: 2026. 『부천 청소년활동가‘성장판(FAN)Ⅱ’』 운영계획
-■ 계획서: 전략경영실-8330 (2026-11-16)
-${GW}/#/popup?MicroModuleCode=ea&diKeyCode=77485&callComp=UCAP001
+■ 계획서: 예시부서-2012 (2026-11-16)
+${GW}/#/popup?MicroModuleCode=ea&diKeyCode=10004&callComp=UCAP001
 ■ 결과보고: 전략경영실-1 (2026-12-01) 결과보고 제목
 ${GW}/#/popup?MicroModuleCode=ea&diKeyCode=99999&callComp=UCAP001
   · 변경: 전략경영실-2 (2026-08-06) 변경 계획`;
@@ -20,8 +20,8 @@ test('메모 속 기안문 주소를 찾아 이름과 설명을 붙인다', () =
   assert.equal(l.length, 2);
   assert.equal(l[0].kind, 'doc');
   assert.equal(l[0].label, '기안문 바로가기');
-  assert.equal(l[0].hint, '계획서: 전략경영실-8330 (2026-11-16)');
-  assert.match(l[0].url, /diKeyCode=77485/);
+  assert.equal(l[0].hint, '계획서: 예시부서-2012 (2026-11-16)');
+  assert.match(l[0].url, /diKeyCode=10004/);
   assert.match(l[1].hint, /^결과보고: 전략경영실-1/);
 });
 
@@ -67,12 +67,12 @@ test('연결 이름: 종류·문서번호·제목을 나누고, 잘린 제목은
 
 test('메모 주소를 연결 문서로: 종류·번호를 읽고, 저장 뒤에도 같은 문서를 가리키며, 메모에서는 그 주소만 빠진다', () => {
   const l = T.tdMemoLinks(MEMO, GW), x = T.tdMemoToLn(l[0]);
-  assert.deepEqual([x.k, x.no, x.ti], ['u:77485', '전략경영실-8330', '[계획서] 2026-11-16']);
+  assert.deepEqual([x.k, x.no, x.ti], ['u:10004', '예시부서-2012', '[계획서] 2026-11-16']);
   const saved = T.tdMetaParse(T.tdMetaCompose('', {ln: [x]}).text).meta.ln[0];
   assert.equal(saved.u, l[0].url);
   const memo = T.tdMemoDropUrl(MEMO, l[0].url);
   assert.equal(memo.split('\n').length, MEMO.split('\n').length - 1);
-  assert.match(memo, /■ 계획서: 전략경영실-8330/);
+  assert.match(memo, /■ 계획서: 예시부서-2012/);
   assert.match(memo, /diKeyCode=99999/);
   assert.equal(T.tdMemoDropUrl(`양식(${l[0].url}) 확인`, l[0].url), '양식 확인');
   assert.equal(T.tdMemoDropUrl(MEMO, GW + '/none'), MEMO);
