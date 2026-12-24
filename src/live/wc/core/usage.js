@@ -25,6 +25,7 @@
       const next = R.usageTaskStart(store.get('usage', null), id, run.at);
       if (!next) return () => false;
       LS.set(getPrefix() + 'usage', JSON.stringify(next)); // store.set 을 쓰지 않는 까닭은 usageNote 와 같다
+      run.since = next.since || 0;
       usageRunning.add(run);
       return result => usageFinish(run, result);
     } catch { return () => false; }
@@ -33,7 +34,9 @@
     try {
       if (!R.USAGE_RESULTS.includes(result) || !usageRunning.delete(run)) return false;
       if (!usageOn() || !usageOwnerOk(run.owner)) return false; // 계정이 바뀌었으면 누구의 기록에도 적지 않는다
-      const next = R.usageTaskResult(store.get('usage', null), run.id, result, run.at);
+      const log = store.get('usage', null);
+      if (((log && log.since) || 0) !== run.since) return false; // 그 사이 다른 탭에서라도 기록을 지웠으면 짝이 될 시작이 없다
+      const next = R.usageTaskResult(log, run.id, result, run.at);
       if (!next) return false;
       LS.set(getPrefix() + 'usage', JSON.stringify(next));
       return true;

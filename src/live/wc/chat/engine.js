@@ -86,21 +86,33 @@
     if (p === 'openai') return c.model || R.OPENAI_DEFAULT_MODEL;
     return '';
   };
-  // 모델 목록이 늦어 답할 시간을 다 쓰지 않게, 질문 안에서는 10초만 기다리고 실패하면 1분 동안 다시 묻지 않고 기본 후보를 쓴다.
-  const CHAT_LIST_MS = 10000;
-  let chatListFail = {owner: '', at: 0};
+  // 모델 목록이 늦어 답할 시간을 다 쓰지 않게 10초만 기다린다. 같은 계정이 동시에 물으면 한 번만 묻고, 못 읽었거나 비었으면 1분 동안 다시 묻지 않는다(null → 기본 후보).
+  const CHAT_LIST_MS = 10000, chatListState = new Map();
+  function chatListOnce(slot, key, deadline) {
+    const owner = S.userKey, was = chatListState.get(slot);
+    if (was && was.owner === owner) { if (was.run) return was.run; if (Date.now() - was.failAt < 60000) return Promise.resolve(null); }
+    const ms = chatLeft(deadline, CHAT_LIST_MS);
+    if (!ms) return Promise.resolve(null);
+    const it = {owner, failAt: 0, run: null};
+    chatListState.set(slot, it);
+    it.run = (async () => {
+      try {
+        const j = await aiRequest('models?pageSize=200', null, key, {timeoutMs: ms});
+        const list = R.chatRankModels((j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name));
+        if (list.length) { if (S.userKey === owner) store.set(slot, {at: Date.now(), list}); return list; }
+        it.failAt = Date.now();
+      } catch (e) { it.failAt = Date.now(); logError(slot, e.message); } finally { it.run = null; }
+      return null;
+    })();
+    return it.run;
+  }
   async function chatModelList(deadline = 0) {
     const cm = chatFixed();
     if (cm) return [cm];
     const cached = store.get('chatModels', null);
     if (cached && Array.isArray(cached.list) && cached.list.length && Date.now() - cached.at < 12 * 3600000) return cached.list;
-    const owner = S.userKey, ms = chatListFail.owner === owner && Date.now() - chatListFail.at < 60000 ? 0 : chatLeft(deadline, deadline ? CHAT_LIST_MS : 30000);
-    if (ms) try {
-      const j = await aiRequest('models?pageSize=200', null, aiCfg().key, {timeoutMs: ms});
-      const names = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name);
-      const list = R.chatRankModels(names);
-      if (list.length) { store.set('chatModels', {at: Date.now(), list}); return list; }
-    } catch (e) { chatListFail = {owner, at: Date.now()}; logError('chatModels', e.message); }
+    const list = await chatListOnce('chatModels', aiCfg().key, deadline);
+    if (list) return list;
     return (cached && cached.list) || ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
   }
   function chatMode() {

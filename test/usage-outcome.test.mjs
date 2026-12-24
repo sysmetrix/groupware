@@ -79,16 +79,17 @@ test('끔·지우기·저장 실패를 따르고 본래 일을 막지 않는다'
 });
 
 test('다른 탭에서 지운 뒤에는 앞서 시작한 업무의 결과가 새 시작에 붙지 않는다', () => {
-  const T0 = Date.parse('2026-12-10T01:00:00Z');
-  const log = U.usageTaskStart({v: 1, days: {}, since: T0 + 1000}, 'attendance', T0 + 2000);
-  assert.equal(U.usageTaskResult(log, 'attendance', 'done', T0), null);
-  assert.equal(U.usageTaskResult(log, 'attendance', 'quit', T0 + 2000).days['2026-12-10'].task['attendance:quit'], 1);
-  assert.equal(U.usageBump(log, 'view', 'home', T0 + 3000).since, T0 + 1000, '지운 때는 다른 기록을 적어도 남는다');
+  const c = harness(), end = c.usageTask('attendance'), key = [...c.mem.keys()].find(k => k.endsWith('usage'));
+  // 다른 탭: 기록을 지우고 같은 업무를 새로 시작했다
+  c.mem.set(key, JSON.stringify(U.usageTaskStart({v: 1, days: {}, since: 1}, 'attendance')));
+  assert.equal(end('done'), false); assert.deepEqual(c.task(), {attendance: 1});
+  assert.equal(c.usageTask('attendance')('quit'), true, '지운 뒤 시작한 업무는 짝지어진다');
+  assert.equal(U.usageBump({days: {}, since: 5}, 'view', 'home').since, 5, '지운 때는 다른 기록을 적어도 남는다');
   assert.equal('since' in U.usageNormalize({days: {}, since: '예시'}), false);
 });
 
 test('메뉴를 옮기며 할 일 편집을 버려도 그만둠으로 센다', () => {
-  assert.match(read('core/views.js'), /버리고 이동할까요\?'\)\) return false; if \(typeof todoTaskQuit === 'function'\) todoTaskQuit\(\); TD\.dirty = false;/);
+  assert.match(read('core/views.js'), /버리고 이동할까요\?'\)\) return false; if \(typeof todoTaskQuit === 'function' && typeof todoHasChanges === 'function' && todoHasChanges\(\)\) todoTaskQuit\(\); TD\.dirty = false;/);
 });
 
 test('정한 이름과 횟수만 저장한다', () => {

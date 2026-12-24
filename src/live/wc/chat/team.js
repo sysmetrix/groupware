@@ -41,18 +41,13 @@
   }
 
   // ---------- 회사·모델 고르기 ----------
-  let teamListFail = 0; // 목록 읽기에 실패한 때(chatModelList와 같은 까닭)
   async function teamGeminiModels(deadline = 0) {
     const prim = typeof aiConnected === 'function' ? (aiConnected()[0] || {}).id : 'gemini';
     if (prim === 'gemini') return chatModelList(deadline);
     const cached = store.get('teamGemModels', null);
     if (cached && Array.isArray(cached.list) && cached.list.length && Date.now() - cached.at < 12 * 3600000) return cached.list;
-    const ms = Date.now() - teamListFail < 60000 ? 0 : chatLeft(deadline, deadline ? CHAT_LIST_MS : 30000);
-    if (ms) try {
-      const j = await aiRequest('models?pageSize=200', null, aiKeyOf('gemini'), {timeoutMs: ms});
-      const list = R.chatRankModels((j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name));
-      if (list.length) { store.set('teamGemModels', {at: Date.now(), list}); return list; }
-    } catch (e) { teamListFail = Date.now(); logError('teamGemModels', e.message); }
+    const list = await chatListOnce('teamGemModels', aiKeyOf('gemini'), deadline);
+    if (list) return list;
     return ['gemini-flash-lite-latest', 'gemini-flash-latest'];
   }
   /** 회사와 등급(fast·smart)에 맞는 모델 후보(쉬는 중인 모델 제외). */

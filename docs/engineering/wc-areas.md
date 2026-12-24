@@ -6,12 +6,12 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 39 | 18 | 4 | 9 | 43 | 6 | 12 | 13 | 19 | 8 |  |
+| **core** | · | 9 | 41 | 18 | 4 | 9 | 43 | 6 | 12 | 13 | 19 | 8 |  |
 | **home** | 41 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
-| **todo** | 47 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
-| **schedule** | 33 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
-| **attendance** | 38 | 4 |  | 10 | · |  | 4 | 4 | 1 | 2 |  |  |  |
-| **budget** | 39 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
+| **todo** | 48 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
+| **schedule** | 34 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
+| **attendance** | 40 | 4 |  | 10 | · |  | 4 | 4 | 1 | 2 |  |  |  |
+| **budget** | 40 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
 | **work** | 58 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
 | **drafting** | 21 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 29 | 1 | 1 |  |  |  | 2 | 5 | · | 6 |  |  |  |
@@ -24,16 +24,16 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 752: 다른 영역 383, 같은 영역 다른 파일 291, 같은 파일 47, 조각 밖 31.
+전체 782: 다른 영역 395, 같은 영역 다른 파일 309, 같은 파일 47, 조각 밖 31.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 113 | 77 | 26 | 2 | 8 |
+| core | 119 | 79 | 30 | 2 | 8 |
 | home | 50 | 41 | 5 | 2 | 2 |
-| todo | 104 | 34 | 61 | 8 | 1 |
-| schedule | 12 | 10 | 2 | 0 | 0 |
-| attendance | 51 | 25 | 25 | 0 | 1 |
-| budget | 60 | 35 | 17 | 8 | 0 |
+| todo | 115 | 40 | 66 | 8 | 1 |
+| schedule | 13 | 11 | 2 | 0 | 0 |
+| attendance | 58 | 26 | 31 | 0 | 1 |
+| budget | 65 | 37 | 20 | 8 | 0 |
 | work | 53 | 34 | 6 | 7 | 6 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
 | safety | 7 | 6 | 0 | 1 | 0 |
@@ -42,7 +42,7 @@
 | policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (180)
+## 뼈대(core)가 기능 영역을 부르는 곳 (182)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -173,6 +173,7 @@
 | `todoEnter` | todo/todo-handlers.js | core/timers-keys.js |
 | `todoFind` | todo/todo.js | core/views.js |
 | `todoGwOk` | todo/todo.js | core/lifecycle.js |
+| `todoHasChanges` | todo/todo-handlers.js | core/views.js |
 | `todoInput` | todo/todo-handlers.js | core/events.js |
 | `todoKanbanDrop` | todo/todo-views.js | core/events.js |
 | `todoLinkFull` | todo/editor.js | core/lifecycle.js |
@@ -181,6 +182,7 @@
 | `todoOpen` | todo/editor.js | core/lifecycle.js, core/overlays.js, core/views.js |
 | `todoSave` | todo/todo.js | core/events.js |
 | `todoSyncTimer` | todo/todo-handlers.js | core/lifecycle.js |
+| `todoTaskQuit` | todo/todo.js | core/views.js |
 | `todoWeeklyFor` | todo/editor.js | core/overlays.js |
 | `undo` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
 | `vBoard` | todo/board.js | core/views.js |
@@ -259,7 +261,7 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 54개.
+공개 이름 56개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -299,6 +301,7 @@
 | `todoEnter` | todo/todo-handlers.js | core |
 | `todoFind` | todo/todo.js | budget, core |
 | `todoGwOk` | todo/todo.js | chat, core, home, policy, work |
+| `todoHasChanges` | todo/todo-handlers.js | core |
 | `todoInput` | todo/todo-handlers.js | core |
 | `todoKanbanDrop` | todo/todo-views.js | core |
 | `todoLinkFull` | todo/editor.js | core |
@@ -310,6 +313,7 @@
 | `todoSave` | todo/todo.js | budget, core |
 | `todoSrcRemember` | todo/todo.js | home |
 | `todoSyncTimer` | todo/todo-handlers.js | core |
+| `todoTaskQuit` | todo/todo.js | core |
 | `todoTitleHtml` | todo/kinds.js | home |
 | `todoToggle` | todo/todo.js | budget |
 | `todoWeeklyFor` | todo/editor.js | chat, core |
@@ -722,6 +726,6 @@
 | `S.updNoted` | safety |  |  | 1 |
 | `S.updReady` | safety |  |  | 2 |
 | `S.updToast` | core |  |  | 1 |
-| `S.userKey` | core |  |  | 6 |
+| `S.userKey` | core |  |  | 7 |
 | `S.view` | core | todo, work | 지금 보는 화면: 화면 이동은 여러 영역에서 일어난다 | 12 |
 | `S.weekly` | core | safety, settings | 주간보고 초안: 보고 영역이 쓰고 안전·관리 영역이 보존기간·복구를 맡는다 | 3 |

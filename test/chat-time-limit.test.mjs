@@ -158,6 +158,15 @@ test('일반: 모델 목록이 늦으면 10초만 기다리고 기본 후보로 
   assert.match(t.last().text, /1,250,000원/);
 });
 
+test('모델 목록: 동시에 물으면 한 번만 묻고, 비었으면 다시 묻지 않으며, 계정이 바뀌면 새로 묻는다', async () => {
+  const t = single({ai: () => ({sec: 1, reply: call('get_budget')})});
+  let n = 0; t.ctx.aiRequest = async () => { n++; return {models: []}; };
+  const one = () => vm.runInContext("chatListOnce('teamGemModels', 'k', 0)", t.ctx);
+  await Promise.all([one(), one()]); assert.equal(n, 1);
+  await one(); assert.equal(n, 1);
+  t.ctx.S.userKey = 'other'; await one(); assert.equal(n, 2);
+});
+
 test('일반: 모델이 하나뿐인 회사도 같은 한도를 쓰고, 받다 만 빈 답을 답으로 보지 않는다', async () => {
   const t = single({fixed: true, connected: ['claude'], ai: ({n}) => (n === 1 ? {sec: 22, reply: call('get_budget', 'get_leave_status')} : {sec: 300, emptyOnAbort: true})});
   await t.clock.run(t.api.chatSend(ASK));
