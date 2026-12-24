@@ -20,8 +20,9 @@ test('Gemini 요청을 Claude 요청으로 바꾼다: 지시문, 대화, 도구,
   const c = R.claudeFromGemini(body, 'claude-haiku-5-5');
   assert.equal(c.model, 'claude-haiku-5-5');
   assert.equal(c.system, '규칙입니다');
-  assert.equal(c.max_tokens, 700);
-  assert.equal(c.temperature, 0.2);
+  assert.equal(c.max_tokens, 700 + R.AI_THINK_ROOM, '생각에 쓸 여유를 더한다');
+  assert.deepEqual(c.output_config, {effort: 'low'});
+  assert.equal('temperature' in c, false, 'Claude 5세대는 기본값이 아닌 temperature를 거절한다');
   assert.equal(c.messages[0].role, 'user', '첫 메시지는 사용자여야 한다');
   assert.deepEqual(c.messages.map(m => m.role), ['user', 'assistant', 'user']);
   assert.deepEqual(c.tool_choice, {type: 'any'});
@@ -29,6 +30,25 @@ test('Gemini 요청을 Claude 요청으로 바꾼다: 지시문, 대화, 도구,
   assert.equal(leave.input_schema.type, 'object');
   assert.equal(leave.input_schema.properties.year.type, 'number', '형식 이름은 소문자');
   assert.deepEqual(c.tools.find(t => t.name === 'list_tasks').input_schema, {type: 'object', properties: {}});
+});
+
+test('Claude 모델마다 받는 설정만 보낸다', () => {
+  const rules = m => { const r = R.claudeModelRules(m); return [r.think, r.force]; };
+  assert.deepEqual(rules('claude-haiku-5-5'), [true, true]);
+  assert.deepEqual(rules('claude-sonnet-5-5'), [true, false]);
+  assert.deepEqual(rules('claude-sonnet-5'), [true, true]);
+  assert.deepEqual(rules('claude-opus-5-6'), [true, false]);
+  assert.deepEqual(rules('claude-fable-5-1'), [true, false]);
+  assert.deepEqual(rules('claude-haiku-4-5'), [false, true]);
+  assert.deepEqual(rules('claude-sonnet-4-5-20250929'), [false, true]);
+  assert.deepEqual(rules('claude-opus-4-20250514'), [false, true]);
+  assert.deepEqual(rules('claude-3-7-sonnet-latest'), [false, true]);
+  assert.deepEqual(rules('claude-next'), [true, false], '모르는 이름은 최신 규칙');
+  const body = R.chatBuildRequest({system: '규칙', contents: [{role: 'user', parts: [{text: '연차'}]}], tools: R.chatToGeminiTools([{name: 'a', description: 'a'}]), maxTokens: 500, toolMode: 'ANY'});
+  const s = R.claudeFromGemini(body, 'claude-sonnet-5-5');
+  assert.equal(s.tool_choice, undefined); assert.match(s.system, /^규칙\n.*도구를 먼저 호출/);
+  const old = R.claudeFromGemini(body, 'claude-haiku-4-5');
+  assert.equal(old.max_tokens, 500); assert.equal(old.output_config, undefined); assert.deepEqual(old.tool_choice, {type: 'any'});
 });
 
 test('도구 호출과 결과를 같은 번호로 짝짓는다(번호가 없는 Gemini 결과도)', () => {

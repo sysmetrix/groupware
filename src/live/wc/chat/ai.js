@@ -385,8 +385,8 @@
     try {
       let pick = '';
       if (claude) {
-        // Claude는 정해 둔 모델 하나로 짧게 시험한다(요금이 아주 조금 든다).
-        const tj = R.claudeToGemini(await aiRequest('claude/messages', {model: R.CLAUDE_DEFAULT_MODEL, max_tokens: 16, messages: [{role: 'user', content: '연결 시험입니다. "연결됨" 세 글자만 답하세요.'}]}, key));
+        // Claude는 정해 둔 모델 하나로, 대화와 같은 형식으로 짧게 시험한다(요금이 아주 조금 든다).
+        const tj = R.claudeToGemini(await aiRequest('claude/messages', R.claudeFromGemini({contents: [{role: 'user', parts: [{text: '연결 시험입니다. "연결됨" 세 글자만 답하세요.'}]}], generationConfig: {temperature: 0.2, maxOutputTokens: 16}}, R.CLAUDE_DEFAULT_MODEL), key));
         if (tj.error) throw new Error(tj.error.message);
         pick = R.CLAUDE_DEFAULT_MODEL;
       } else if (openai) {

@@ -90,3 +90,18 @@ test('배포는 main의 CI가 통과한 최신 커밋만 한다', () => {
   assert.match(y, /if: steps\.fresh\.outputs\.go == 'true'\n {8}uses: actions\/deploy-pages/);
   assert.match(y, /if: needs\.deploy\.outputs\.done == 'true'/);
 });
+test('계획 기안 창은 기록물철 등으로 다시 그려도 적던 내용이 있다는 표시를 잇는다', async () => {
+  const src = read('src/live/wc/drafting/plan-draft.js');
+  const mk = () => ({handlers: {}, addEventListener(k, h) { this.handlers[k] = h; }, querySelector: () => null, focus() {}, value: ''});
+  let dlg; const nodes = {};
+  const ov = {html: '', firstElementChild: {dataset: {touched: '1'}}, querySelector: q => q === '.pl-dlg' ? dlg : null};
+  Object.defineProperty(ov, 'innerHTML', {get: () => ov.html, set: v => { ov.html = v; ov.firstElementChild = {dataset: {}}; dlg = mk(); for (const k of ['#plTitle', '#plBody', '#plSrc', '#plKeep', '#plErr', '#plNo', '#plOk', '#plBodyStats']) nodes[k] = mk(); }});
+  const ctx = {S: {}, $: q => q === '#overlay' ? ov : nodes[q] || null, esc: s => String(s ?? ''), closeOverlay() {}, setTimeout() {}, MutationObserver: class { observe() {} disconnect() {} },
+    R: {kstNow: () => ({y: 2026}), buildPlanSkeleton: () => ({text: '본문'})}};
+  const f = runInNewContext(src + ';({askPlanDraft})', ctx);
+  f.askPlanDraft(); await new Promise(r => setImmediate(r));
+  assert.match(ov.html, /pl-dlg/); assert.equal(ov.firstElementChild.dataset.touched, undefined, '앞에 열렸던 창의 표시는 잇지 않는다');
+  const pick = () => dlg.handlers.click({target: {closest: () => ({dataset: {plAct: 'binder', v: '예시철'}})}});
+  await pick(); assert.equal(ov.firstElementChild.dataset.touched, undefined);
+  ov.firstElementChild.dataset.touched = '1'; await pick(); assert.equal(ov.firstElementChild.dataset.touched, '1');
+});

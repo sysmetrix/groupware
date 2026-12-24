@@ -206,6 +206,15 @@
   const lastDayOfMonth = (y, m) => new Date(Date.UTC(Number(y), Number(m), 0)).getUTCDate();
   const str = (v, max = 300) => (v === null || v === undefined) ? '' : String(v).replace(/\s+/g, ' ').trim().slice(0, max);
   const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  // 금액: 빈 값은 0이지만, 읽을 수 없는 글자를 0원으로 보이지 않는다. 쉼표는 풀어 읽고, 그래도 숫자가 아니면 조회 실패로 알린다.
+  const won = v => {
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    const s = String(v ?? '').replace(/[,\s]/g, '');
+    if (!s || s === '-') return 0;
+    const n = Number(s);
+    if (!Number.isFinite(n)) throw new GwError('BAD_NUMBER', '금액 형식을 읽지 못했습니다. 그룹웨어 화면이 바뀌었을 수 있으니 원본에서 확인하세요.');
+    return n;
+  };
   // 영문 낱말은 앞뒤가 글자가 아닐 때만 본다("groupware" 안의 pw를 비밀번호로 잘못 가리지 않게).
   const SECRET = /((?:비밀\s*번호|비번|패스워드|임시\s*번호|인증\s*번호|(?<![A-Za-z])(?:password|passwd|pwd|pw|OTP)(?![A-Za-z]))\s*[:：=]?\s*)(\S+)/gi;
   const mask = (s, max = 1000) => str(s, max).replace(SECRET, '$1[MASKED]');
@@ -819,7 +828,7 @@
 
   // 2026-11-25: 예산구분(abgtFg) '1'은 전략경영실운영(A201)의 누계예산(abgtSumAm)을 0으로 돌려줘 예산 없는 사업으로 보였다.
   // '2'는 다른 사업 14곳과 값이 같고 A201도 바르게 준다(실제 계정으로 비교 확인).
-  const budgetRow = r => ({code: str(r.bgtCd, 30), name: str(r.bgtNm, 120), level: str(r.divFgNm, 6), path: str(r.bglistCd, 160), budget: num(r.abgtSumAm), executed: num(r.unitAm), balance: num(r.subAm), rate: num(r.sumRt)});
+  const budgetRow = r => ({code: str(r.bgtCd, 30), name: str(r.bgtNm, 120), level: str(r.divFgNm, 6), path: str(r.bglistCd, 160), budget: won(r.abgtSumAm), executed: won(r.unitAm), balance: won(r.subAm), rate: num(r.sumRt)});
   async function budgetTable(ctx, t, opt = {}) {
     const year = Number(opt.year || t.year || kstParts().y);
     // 기수(회계기수): 2026년 = 12기 (observed). Override with opt.gisu if the foundation renumbers.
@@ -966,10 +975,10 @@
     const y = Number(year || kstParts().y);
     const d = await budgetLedgerSource(ctx, {projects: [project], codes: [bgtCd], year: y, gisu, from, to}, {timeoutMs: 30000});
     const rows = arr(d && d.result).map(r => ({
-      date: str(r.gisuDt, 8), desc: mask(r.rmkDc || r.subject, 300), amount: num(r.unitAm), docNo: str(r.noDoc, 60), writer: str(r.korNm, 40), dept: str(r.deptNm, 60),
+      date: str(r.gisuDt, 8), desc: mask(r.rmkDc || r.subject, 300), amount: won(r.unitAm), docNo: str(r.noDoc, 60), writer: str(r.korNm, 40), dept: str(r.deptNm, 60),
       slip: str(r.abdIsuNumber || r.slipApprovNum, 40), fillDate: str(r.docuFillDt, 8), code: str(r.bgtCd, 30), name: str(r.bgtNm, 120), authorized: r.isAuthorized !== 'N',
     }));
-    return {project, bgtCd, year: y, rows, sum: num(d && d.unitAmSum), checkSum: rows.reduce((s, r) => s + r.amount, 0)};
+    return {project, bgtCd, year: y, rows, sum: won(d && d.unitAmSum), checkSum: rows.reduce((s, r) => s + r.amount, 0)};
   }
 
   // ---------- 카드 사용내역 (v1.21) ----------
@@ -1001,7 +1010,7 @@
     const resolved = !!ymd8(x.gisuDt) || (!!ymd8(x.isuDt) && x.isuDt !== '00000000');
     return {
       date: ymd8(x.issDt), time: str(x.issTime, 5), seq: num(x.issSq), card: str(x.attrNm, 80), cardCode: str(x.trCd, 20), place: mask(x.chainName, 120),
-      approvalNo: str(x.sunginNb, 30), amount: num(x.sunginAm), vat: num(x.vatAm),
+      approvalNo: str(x.sunginNb, 30), amount: won(x.sunginAm), vat: won(x.vatAm),
       ebankKey: str(x.ebankKey, 40), resolution: str(x.gisuNb, 30), resolutionDate: ymd8(x.gisuDt),
       slip: x.docuNb === '-0' ? '' : str(x.docuNb, 30), proposal: str(x.getNb, 30), returned, transferred: x.transferFg === 'Y',
       status: other ? 'other' : (resolved && !returned) ? 'done' : 'open',
@@ -1079,10 +1088,10 @@
   // 지출결의서의 [전자(세금)계산서발행내역] 창과 같은 조회(증빙 과세·면세, 회계단위 전체). 결의 반영·선택은 하지 않는다(읽기만).
   const ETAX_STATE = {all: '0', done: '1', open: '2'}; // 반영여부: 전체 / 반영 / 미반영
   const etaxRow = x => {
-    const sum = num(x.sumAm), done = num(x.abdocuAm), balance = num(x.balanceAm);
+    const sum = won(x.sumAm), done = won(x.abdocuAm), balance = won(x.balanceAm);
     return {
       date: ymd8(x.issDt), seq: num(x.issSq), supplier: mask(x.trNm, 80), bizNo: str(x.trregNb, 12), issueNo: str(x.issNo, 40),
-      sum, supply: num(x.supAm), vat: num(x.vatAm), taxType: str(x.taxTy, 2), item: mask(x.itemDc, 120),
+      sum, supply: won(x.supAm), vat: won(x.vatAm), taxType: str(x.taxTy, 2), item: mask(x.itemDc, 120),
       reflected: done, balance, resolution: str(x.gisuNb, 30), resolutionDate: ymd8(x.gisuDt), slip: str(x.docuNb, 30),
       status: (done <= 0 && !str(x.gisuNb, 30)) ? 'open' : balance > 0 ? 'partial' : 'done',
     };
@@ -1561,7 +1570,7 @@
     const body = {divCd: String(erp.bizareaCode || erp.companyCode || ''), writeDeptCd: String(erp.deptCode), writeEmpCd: String(erp.userCode), frDt: f, toDt: t, mgt: [], bgt: [], account: [], trade: [], docuFg: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '89', '99'], approvalSt: ['-1', '-2', '-3', '0', '1', '2', '3', '4', '5'], paySt: '0', abdocuSt: '0', optionBN01: '2', optionBN14: '0', totalFromAm: 0, totalToAm: 0, tradeFromAm: 0, tradeToAm: 0, trFg: ['1', '2', '3', '4', '8', '9'], sofFg: ''};
     const d = await call('/nonprofit/NCA0020/0BN00001', body, {timeoutMs: 30000});
     if (!Array.isArray(d)) throw new GwError('BAD_RESPONSE', '결의서 목록 형식을 확인할 수 없습니다.');
-    return d.map(r => ({date: ymd8(r.gisuDt), seq: num(r.gisuSq), title: str(r.rmkDc, 300), amount: num(r.unitAm), state: EXPENSE_STATE[String(r.approvalSt)] || 'other', docNo: str(r.noDoc, 40), from: ymd8(r.risuDt), fromSeq: str(r.risuSq, 10)}))
+    return d.map(r => ({date: ymd8(r.gisuDt), seq: num(r.gisuSq), title: str(r.rmkDc, 300), amount: won(r.unitAm), state: EXPENSE_STATE[String(r.approvalSt)] || 'other', docNo: str(r.noDoc, 40), from: ymd8(r.risuDt), fromSeq: str(r.risuSq, 10)}))
       .filter(r => r.date && r.seq).sort((a, b) => b.date.localeCompare(a.date) || b.seq - a.seq);
   }
 

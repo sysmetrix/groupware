@@ -36,7 +36,9 @@
       const fromPlan = inputs.filter(x => x.dataset.fromPlan === '1').length;
       status.textContent = (manual ? '직접 편집 중 · ' : '') + (changed ? '실적 변경을 본문에 다시 반영하세요.' : ((fromPlan ? '계획서 값 그대로인 칸 '+fromPlan+'개 · ' : '') + '미입력 ' + inputs.filter(x => !x.value.trim()).length + '개 · 원문 대조 필요'));
     };
-    const update = e => { if (e && e.target && e.target.dataset) { delete e.target.dataset.fromPlan; e.target.classList.remove('from-plan'); e.target.title = ''; } if (manual) changed = true; show(); };
+    // 단추([반영], AI 초안)로 채운 값도 적던 내용으로 본다: 뒤로 가기가 묻지 않고 닫지 않게(core/events.js overlayDiscardAsk)
+    const markTyped = () => { if (dlg.parentElement?.dataset) dlg.parentElement.dataset.touched = '1'; };
+    const update = e => { markTyped(); if (e && e.target && e.target.dataset) { delete e.target.dataset.fromPlan; e.target.classList.remove('from-plan'); e.target.title = ''; } if (manual) changed = true; show(); };
     inputs.forEach(x => x.addEventListener('input', update));
     for (const btn of dlg.querySelectorAll('[data-suggestion]')) btn.onclick = () => { const x = sug[Number(btn.dataset.suggestion)]; inputs[x.index].value = x.value; update({target: inputs[x.index]}); };
     body.oninput = () => { manual = true; show(); };
@@ -78,6 +80,7 @@
       const initial = state();
       const cleanup = () => { window.removeEventListener('keydown', onKey, true); ov.removeEventListener('click', onOutside, true); };
       const finish = v => { if (done) return; done = true; cleanup(); observer.disconnect(); if (dlg.isConnected) closeOverlay(); resolve(v); };
+      const asking = () => !!dlg.querySelector('.ov-discard'); // 뒤로 가기로 뜬 물음 줄이 있으면 공통 처리에 맡겨 두 번 묻지 않는다
       const requestClose = () => { if (state() !== initial && !confirm('작성 중인 검토 내용이 사라집니다. 닫을까요?')) return; finish(null); };
       const submit = () => {
         if (changed) { status.textContent = '본문을 재생성한 뒤 다시 검토하세요.'; return; }
@@ -92,10 +95,10 @@
         if (typeof dpIsOpen === 'function' && dpIsOpen() || top && top !== dlg) return;
         if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); e.stopPropagation(); status.textContent = '검토를 마치거나 취소한 뒤 다른 화면을 여세요.'; return; }
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); submit(); return; }
-        if (e.key !== 'Escape') return;
+        if (e.key !== 'Escape' || asking()) return;
         e.preventDefault(); e.stopPropagation(); requestClose();
       };
-      const onOutside = e => { if (!dlg.isConnected || e.target !== dlg.parentElement) return; e.preventDefault(); e.stopPropagation(); requestClose(); };
+      const onOutside = e => { if (!dlg.isConnected || e.target !== dlg.parentElement || asking()) return; e.preventDefault(); e.stopPropagation(); requestClose(); };
       window.addEventListener('keydown', onKey, true); ov.addEventListener('click', onOutside, true);
       dlg.querySelector('#rptCancel').onclick = requestClose;
       const closeX = dlg.querySelector('#rptCloseX'); if (closeX) closeX.onclick = requestClose;
