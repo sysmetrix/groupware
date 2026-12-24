@@ -78,7 +78,7 @@ export function estimate(bodies, model) {
 async function main(argv) {
   const opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : argv[i + 1]; };
   const num = (k, d, max) => { const v = Number(opt(k, d)); if (!(v > 0 && v <= max)) throw Error(`--${k} 값은 0보다 크고 ${max} 이하여야 합니다`); return v; };
-  const model = opt('model', CLAUDE_DEFAULT_MODEL), n = Math.floor(num('n', 5, 344)), times = Math.floor(num('times', 1, 5)), cap = num('max-usd', 0.5, 20);
+  const model = opt('model', CLAUDE_DEFAULT_MODEL), n = Math.floor(num('n', 5, 1000)), times = Math.floor(num('times', 1, 5)), cap = num('max-usd', 0.5, 20);
   const set = JSON.parse(await fs.readFile(QUESTIONS_FILE, 'utf8')), tools = await loadTools(), items = pickItems(set.items, n, String(opt('ids', '')).split(',').filter(Boolean));
   const jobs = [];
   for (const item of items) for (let t = 0; t < times; t++) jobs.push({item, body: await buildBody(item, tools, set.now, model)});
