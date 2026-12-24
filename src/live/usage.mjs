@@ -23,6 +23,11 @@ const US_MAX_KEYS_PER_DAY = 400;
 import {kstNow} from './briefing.mjs';
 export function usageDay(now = Date.now()) { return kstNow(new Date(Number(now))).date; }
 
+/** 시작 시간. 준비는 코드 실행부터, 첫 화면·첫 자료는 처음 연 순간부터 잰 ms. 기록 모양은 start: {ready: [{at, ms}], …}, 조회 속도(perf*)와 같은 틀을 쓴다. */
+export const USAGE_STARTS = [{id: 'ready', label: '준비'}, {id: 'open', label: '첫 화면'}, {id: 'data', label: '첫 자료'}];
+export const USAGE_START_MIN = 5;
+const usStartOk = x => !!x && Number.isFinite(x.at) && x.at > 0 && Number.isFinite(x.ms) && x.ms >= 0 && x.ms <= 600000;
+
 /** 저장된 값이 깨졌거나 예전 모양이어도 쓸 수 있는 모양으로 고친다. 이름 규칙에 안 맞는 키는 버린다. */
 export function usageNormalize(log) {
   const out = {v: 1, days: {}};
@@ -40,6 +45,10 @@ export function usageNormalize(log) {
     }
     if (Object.keys(d).length) out.days[day] = d;
   }
+  for (const {id} of USAGE_STARTS) {
+    const l = log && log.start && Array.isArray(log.start[id]) ? log.start[id].filter(usStartOk).slice(-PERF_KEEP) : [];
+    if (l.length) (out.start ||= {})[id] = l.map(x => ({at: x.at, ms: Math.round(x.ms)}));
+  }
   if (Number.isFinite(log && log.since) && log.since > 0) out.since = log.since; // 지운 때. 시작할 때와 다르면 그 사이 지운 것이다(core/usage.js usageFinish)
   return out;
 }
@@ -48,6 +57,7 @@ export function usageNormalize(log) {
 function usPrune(cur, now) {
   const cut = usageDay(Number(now) - USAGE_KEEP_DAYS * 86400000);
   for (const k of Object.keys(cur.days)) if (k < cut) delete cur.days[k];
+  for (const k of Object.keys(cur.start || {})) cur.start[k] = cur.start[k].filter(x => usageDay(x.at) >= cut);
   return cur;
 }
 const usResultSum = (o, id) => USAGE_RESULTS.reduce((a, r) => a + (o[id + ':' + r] || 0), 0);
@@ -76,6 +86,27 @@ export function usageTaskRows(o = {}) {
 export const USAGE_TASK_HEAD = ['업무', '시작', '완료 확인', '미확인', '실패', '그만둠', '결과 없음'];
 export const usageTaskCells = r => [r.label, r.start, r.done, r.unsure, r.fail, r.quit, r.open];
 export const USAGE_TASK_NOTE = '‘완료 확인’은 결과를 다시 읽어 맞은 것만 셉니다. 근태 신청과 지출결의는 준비까지만 세며, 결재했다는 뜻이 아닙니다. ‘결과 없음’은 아직 하는 중이거나 탭을 닫아 결과를 모르는 것입니다.';
+
+/** 시작 시간 하나를 더한 새 기록. 음수·숫자 아님·10분 초과·모르는 이름이면 null. */
+export function usageStartAdd(log, id, ms, now = Date.now()) {
+  const x = {at: Number(now), ms};
+  if (!USAGE_STARTS.some(t => t.id === id) || !usStartOk(x)) return null;
+  const cur = usageNormalize(log);
+  (cur.start ||= {})[id] = perfAdd(cur.start[id], {at: x.at, ms: Math.round(ms)});
+  return usPrune(cur, now);
+}
+/** 기간 안의 시작 시간 요약. 잰 횟수가 적으면 값을 null 로 둔다. */
+export function usageStartRows(start, from = '', to = '9') {
+  return USAGE_STARTS.map(({id, label}) => {
+    const l = ((start && start[id]) || []).filter(x => { const d = usageDay(x.at); return d >= from && d <= to; }).sort((a, b) => a.ms - b.ms);
+    const s = perfSummary(l), ok = s.n >= USAGE_START_MIN;
+    return {id, label, n: s.n, median: ok ? s.median : null, p90: ok ? l[Math.ceil(s.n * 0.9) - 1].ms : null};
+  });
+}
+const usSec = ms => ms === null ? '아직 적음' : (ms / 1000).toFixed(ms < 1000 ? 2 : 1) + '초';
+export const USAGE_START_HEAD = ['구분', '보통(가운데값)', '느릴 때(90번째 백분위)', '잰 횟수'];
+export const usageStartCells = r => [r.label, usSec(r.median), usSec(r.p90), r.n + '번'];
+export const USAGE_START_NOTE = '‘준비’는 GW 비서 코드가 실행된 때부터 단추가 뜰 준비가 끝날 때까지입니다. 파일을 받는 시간은 빠지고, 그룹웨어 화면이 뜨기를 기다린 시간은 들어갑니다. ‘첫 화면’과 ‘첫 자료’는 GW 비서를 처음 연 순간부터 잰 값이라, 진단의 ‘조회 속도’(조회에만 걸린 시간)와 다릅니다.';
 
 /** 한 번 썼음을 더한 새 기록을 돌려준다(원본은 건드리지 않는다). 이름 규칙에 안 맞으면 그대로 돌려준다. 업무(task)는 usageTaskStart·usageTaskResult 로만 적는다. */
 export function usageBump(log, kind, key, now = Date.now()) {
@@ -142,6 +173,7 @@ export function usageSummary(log, {now = Date.now(), days = 28, views = []} = {}
     roi: {confirmOk, confirmCancel, confirmRate: confirmTotal ? Math.round((confirmOk / confirmTotal) * 100) : null, toolErrTotal},
     journeys,
     tasks: usageTaskRows(sum.task),
+    starts: usageStartRows(cur.start, from, to),
     unusedViews: views.filter(v => !sum.view[v]),
   };
 }
@@ -158,7 +190,7 @@ export function usageReport(log, {now = Date.now(), days = 28, views = [], versi
     `# GW 비서 사용 기록 ${s.from} ~ ${s.to}`,
     '',
     `버전 ${version || '(알 수 없음)'} · 쓴 날 ${s.activeDays}일 / ${s.days}일`,
-    '화면·버튼·도구·업무 결과의 이름과 횟수만 들어 있습니다. 제목·본문·이름·질문 내용은 없습니다.',
+    '화면·버튼·도구·업무 결과의 이름과 횟수, 시작 시간만 들어 있습니다. 제목·본문·이름·질문 내용은 없습니다.',
     '',
     '## 자주 하는 일',
     ...lines(false),
@@ -172,6 +204,13 @@ export function usageReport(log, {now = Date.now(), days = 28, views = [], versi
     ...s.tasks.map(r => `| ${usageTaskCells(r).join(' | ')} |`),
     '',
     USAGE_TASK_NOTE,
+    '',
+    '## 시작 시간',
+    `| ${USAGE_START_HEAD.join(' | ')} |`,
+    `|${USAGE_START_HEAD.map(() => '---').join('|')}|`,
+    ...s.starts.map(r => `| ${usageStartCells(r).join(' | ')} |`),
+    '',
+    USAGE_START_NOTE,
     '',
     '## 화면',
     table(s.views),

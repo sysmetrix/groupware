@@ -1,6 +1,6 @@
 // 사용 기록 보고서(순수 로직): 내보낸 사용 기록을 읽어 메뉴별 사용, 수정 후보, 동결 후보를 뽑는다.
 // DOM·파일 접근 없음. 입력 파일의 글자는 믿지 않는다: 이름 규칙에 맞는 키와 횟수만 읽고, 버린 것은 개수만 센다.
-import {usageDay, usageNormalize, usageTaskRows, usageTaskCells, USAGE_KINDS, USAGE_KEEP_DAYS, USAGE_RESULTS, USAGE_TASKS, USAGE_TASK_HEAD, USAGE_TASK_NOTE} from '../../src/live/usage.mjs';
+import {usageDay, usageNormalize, usageTaskRows, usageTaskCells, USAGE_KINDS, USAGE_KEEP_DAYS, USAGE_RESULTS, USAGE_TASKS, USAGE_TASK_HEAD, USAGE_TASK_NOTE, USAGE_STARTS, USAGE_START_HEAD, USAGE_START_NOTE, usageStartRows, usageStartCells} from '../../src/live/usage.mjs';
 
 export const CORE_MENUS = ['today', 'calendar', 'attendance', 'budget'];
 const MENU_ORDER = [...CORE_MENUS, 'approval', 'search', 'report', 'settings', 'home'];
@@ -29,7 +29,9 @@ function fromLog(raw) {
       for (const [k, n] of Object.entries(src)) if (!keeps(k, n, kind)) dropped++;
     }
   }
-  return {type: 'log', log: usageNormalize(raw), dropped};
+  const log = usageNormalize(raw);
+  if (isObj(raw.start)) for (const [k, l] of Object.entries(raw.start)) dropped += Array.isArray(l) ? l.length - (USAGE_STARTS.some(t => t.id === k) ? log.start?.[k]?.length || 0 : 0) : 1;
+  return {type: 'log', log, dropped};
 }
 
 /** 앱의 '파일로 내보내기'·'복사'가 만드는 Markdown. 날짜별 값이 없고 표가 잘려 있어 합계만 읽는다. */
@@ -136,6 +138,7 @@ export function buildUsageReport(sources, names, {now = Date.now(), days = 28} =
   const dates = new Set(), logs = [], summaries = [], bad = [];
   const seenViews = new Set(), unknownViews = new Map();
   const truncated = {view: false, act: false, tool: false};
+  const start = Object.fromEntries(USAGE_STARTS.map(t => [t.id, []]));
   const chat = {local: 0, ai: 0, mixedLocal: 0, mixedAi: 0};
   let dropped = 0, used = 0, personDays = 0, outside = 0;
   const countView = (id, n) => {
@@ -155,6 +158,7 @@ export function buildUsageReport(sources, names, {now = Date.now(), days = 28} =
       if (!inRange.length) { outside++; return; }
       used++; personDays += inRange.length;
       logs.push({index, days: inRange});
+      for (const {id} of USAGE_STARTS) start[id].push(...(src.log.start?.[id] || []));
       for (const [day, kinds] of inRange) {
         dates.add(day);
         const touched = new Set();
@@ -213,6 +217,7 @@ export function buildUsageReport(sources, names, {now = Date.now(), days = 28} =
     activeDays: Math.max(dates.size, ...summaries.map(s => Math.min(s.activeDays, span))),
     menus, viewTotal: total, errors, freeze,
     tasks: usageTaskRows(Object.fromEntries(sum.task)),
+    starts: usageStartRows(start, from, to),
     totals: {views: names.views.length, acts: names.acts.length, tools: allTools.length},
     uncountedActs: names.uncountedActs || [],
     unknown: {views: unknownViews.size, acts: notInCode(usedActs, names.acts), tools: notInCode(usedTools, allTools)},
@@ -256,6 +261,11 @@ export function formatUsageReport(r, {top = 10, version = ''} = {}) {
   out.push('', '## 업무별 결과', '');
   if (r.tasks.some(t => t.start)) out.push(table(USAGE_TASK_HEAD, r.tasks.map(usageTaskCells)), '', USAGE_TASK_NOTE);
   else out.push('- 기록이 없습니다. 예전 버전에서 내보낸 파일에는 이 기록이 들어 있지 않습니다.');
+
+  out.push('', '## 시작 시간', '');
+  if (r.starts.some(t => t.n)) out.push(table(USAGE_START_HEAD, r.starts.map(usageStartCells)), '', `${USAGE_START_NOTE} 파일마다 최근 30번까지만 들어 있으며, 여러 파일은 합쳐서 셉니다.`);
+  else out.push('- 기록이 없습니다. 예전 버전에서 내보낸 파일에는 이 기록이 들어 있지 않습니다.');
+  if (r.summaries.length) out.push('', '- 요약(Markdown) 파일의 시작 시간은 합칠 수 없어 뺐습니다. ‘분석용 파일’을 넣어 주세요.');
 
   out.push('', '## 수정 후보 (실패가 남은 것)', '', '오류율은 실패 ÷ (성공 + 실패)입니다.', '',
     r.errors.length ? table(['구분', '이름', '실패', '성공', '오류율'], r.errors.map(e => [KIND_LABEL[e.kind], e.name, e.errors, e.ok ?? '확인 불가', e.rate === null ? '확인 불가' : pct(e.rate)])) : '- 실패 기록이 없습니다.');

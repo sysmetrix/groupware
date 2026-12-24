@@ -72,6 +72,7 @@
   function open(quickView) {
     if (!POLICY.enabled) { toast('관리자 설정으로 GW 비서가 꺼져 있습니다.' + (POLICY.message ? ' ' + POLICY.message : '')); return; }
     if (S.updReady && autoUpdateApply(true)) return;
+    if (typeof startOpen === 'function') startOpen();
     govPurge();
     tipBubble.style.display = 'none';
     rememberGwField();
@@ -95,7 +96,7 @@
     if (!noticed && S.settings.seenVersion !== VERSION) { const first = !S.settings.seenVersion; S.settings.seenVersion = VERSION; saveLocal(); if (!first) setTimeout(() => { if (S.open && !S.paletteOpen) openChangelog(); }, 1500); }
     checkUpdate(false).then(i => { renderHead(); renderNav(); if (i && i.latest && R.compareVersions(i.latest, VERSION) > 0) { if (S.settings.autoUpdate === false || window.BWYFGW_DEMO) { if (!S.updToast) { S.updToast = true; toast(`새 버전 v${i.latest} 이 있습니다. 왼쪽 아래 버전 표시를 누르면 바로 바꿀 수 있습니다.`); } } else autoUpdate().catch(() => {}); } }).catch(() => {});
   }
-  function close() { viewHistory.length = 0; if (backArmed) { backArmed = false; try { history.back(); } catch {} } S.open = false; host.style.display = 'none'; fab.hidden = false; phoneFit(false);
+  function close() { if (typeof startStop === 'function') startStop(); viewHistory.length = 0; if (backArmed) { backArmed = false; try { history.back(); } catch {} } S.open = false; host.style.display = 'none'; fab.hidden = false; phoneFit(false);
     const field = gwReturnField;
     gwReturnField = null;
     if (field?.isConnected && field.getClientRects().length) field.focus({preventScroll: true});
@@ -252,7 +253,7 @@
   }
   document.addEventListener('visibilitychange', flowReload);
   window.addEventListener('focus', flowReload);
-  function destroy() { phoneFit(false); window.removeEventListener('resize', phoneFab); window.removeEventListener('focus', flowReload); document.removeEventListener('visibilitychange', flowReload); if (ddayObserver) ddayObserver.disconnect();
+  function destroy() { if (typeof startStop === 'function') startStop(); phoneFit(false); window.removeEventListener('resize', phoneFab); window.removeEventListener('focus', flowReload); document.removeEventListener('visibilitychange', flowReload); if (ddayObserver) ddayObserver.disconnect();
     // 새 판이 다시 붙일 수 있게 카드를 원래 글로 돌려 둔다.
     for (const bar of document.querySelectorAll?.('[data-bwyfgw-bar]') || []) bar.bwyfgwUndo?.(); hideBrandFavicon(); if (typeof motionStop === 'function') motionStop(); clearInterval(timer); clearInterval(pendingTimer); clearInterval(fabKeepTimer); clearInterval(fabLiftTimer); clearInterval(usageTimer); clearInterval(todoSyncTimer); clearInterval(exaTimer); if (onTodoVisible) document.removeEventListener('visibilitychange', onTodoVisible); window.removeEventListener('resize', onFabResize); updateStop(); clearInterval(chatDayTimer); clearInterval(autoTimer); clearTimeout(autoStartTimer); document.removeEventListener('keydown', onDocKey, true); window.removeEventListener('resize', onResize); window.removeEventListener('popstate', onPop); window.removeEventListener('storage', onStorage); if (bc) { try { bc.onmessage = null; bc.close(); } catch {} } quickHide(); quickPanel.remove(); host.remove(); fab.remove(); tipBubble.remove(); }
 

@@ -38,6 +38,7 @@
       }
     }
     finally { S.loading = false; refreshQuiet = false; }
+    if (typeof startData === 'function') startData(deferRender); // 첫 자료가 보인 때(core/usage.js)
     if (discarded) { render(); renderHead(); return; }
     if (announce) {
       const bad = S.raw && S.raw.status ? Object.entries(S.raw.status).filter(([, s]) => s && s.error).map(([k]) => k) : [];
