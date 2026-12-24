@@ -19,6 +19,9 @@ test('이름과 기간은 버리지 않는다', () => {
   assert.equal(tool('연차 신청 팀장님 승인 났어?'), 'list_my_requests', '승인하는 사람을 말한 내 신청');
   assert.equal(tool('남은 결재 하나씩 보여줘'), 'prepare_approval_queue');
 });
+test('주어 없이 묻거나 승인자를 말한 내 기록은 막지 않는다', () => {
+  for (const q of ['한동안 시간외 얼마나 했지?', '이전에 연차 신청 승인됐어?', '제꺼도 연차 신청 승인됐어?', '제가쓴 연차 신청 내역 보여줘', '팀장님이 연차 신청 승인했어?', '여태까지 시간외 얼마나 했어']) { assert.ok([...MINE, 'list_my_requests'].includes(tool(q)), q + ' → ' + tool(q)); assert.equal(chatNotDoing(q), '', q); }
+});
 test('있는 일정을 지우거나 옮기라는 말은 대신 하지 않는다고 알린다', () => {
   for (const q of ['내일 일정 지워줘', '회의 3시로 옮겨줘', '오늘 일정 다 취소해줘', '금요일 회의 시간 바꿔줘', '약속 시간 5시로 바꿔줘']) { assert.equal(tool(q), '', q); assert.match(chatNotDoing(q), /이미 있는 일정/, q); }
   for (const q of ['내일 회의 등록해줘', '회의록 수정해줘', '할 일에 회의 취소해줘 추가해줘', '취소된 회의 있어?', '회의 취소됐다고 메일 써줘', '방금 회의 취소해줘', '다음 주로 일정 미뤄졌어?']) assert.doesNotMatch(chatNotDoing(q), /이미 있는 일정/, q);
