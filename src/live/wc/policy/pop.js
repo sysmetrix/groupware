@@ -1,6 +1,6 @@
 // GW 비서 · 정책 동향의 지역 인구 (v1.120 월별·연도별 표, v1.133 경기도 시·군 선택·연령 직접 지정·행정동 표·시·군 비교)
-// 기본 지역은 부천시. 부천시 기본 보기는 policy.js 의 polPopLoad(7개 달)와 polPopxLoad(24개 달)로 보이고, 다른 시·군·경기도 전체·연령 직접 지정·행정동 표·비교는
-// 경기도 행정동 자료(polPopgLoad, 두 달 간격 7개 달, policy.js)가 있어야 한다. 받는 동안은 받는 중 표시가 보이고, 받은 뒤 같은 자리에 그려진다.
+// 기본 지역은 부천시. 부천시 기본 보기는 pop-load.js 의 polPopLoad(7개 달)와 polPopxLoad(24개 달)로 보이고, 다른 시·군·경기도 전체·연령 직접 지정·행정동 표·비교는
+// 경기도 행정동 자료(polPopgLoad, 두 달 간격 7개 달, pop-load.js)가 있어야 한다. 받는 동안은 받는 중 표시가 보이고, 받은 뒤 같은 자리에 그려진다.
 // 계산은 R.policyPop*(policy-model.mjs). 그룹웨어 자료는 쓰지 않으며 받은 글자는 esc() 한다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 

@@ -8,14 +8,16 @@ const ORIGIN = 'https://gw.bwyf.or.kr';
 const ME = {ucUserInfo: {empSeq: '1', groupSeq: 'g', compSeq: 'c', bizSeq: 'b', deptSeq: 'd', loginId: 'u', empName: '홍길동', emailAdd: 'me', emailDomain: 'example.or.kr'}};
 const read = p => fs.readFile(new URL(`../${p}`, import.meta.url), 'utf8');
 
-async function load({loggedIn, appReady}) {
+async function load({loggedIn, appReady, pageAge = 0, moduleReady = true}) {
   const src = await read('src/live/collector.browser.js');
   const posts = [];
   const client = {call() {}, post: (p, body) => { posts.push(p); return Promise.resolve({resultCode: 0, resultData: {todoList: [], totalCnt: 0}}); }};
   const req = () => ({A: client});
-  req.m = {42: function signer() { return 'wehago-sign getTransactionId'; }};
+  const signer = {42: function signer() { return 'wehago-sign getTransactionId'; }};
+  req.m = moduleReady === true ? signer : {};
+  if (moduleReady !== true) setTimeout(() => { req.m = signer; }, moduleReady);
   const window = {};
-  const sandbox = {window, location: {origin: ORIGIN}, navigator: {userActivation: {isActive: false}}, performance: {now: () => 0}, Intl, Date, JSON, Promise, setTimeout, clearTimeout, console,
+  const sandbox = {window, location: {origin: ORIGIN}, navigator: {userActivation: {isActive: false}}, performance: {now: () => pageAge}, Intl, Date, JSON, Promise, setTimeout, clearTimeout, console,
     sessionStorage: {getItem: () => (loggedIn() ? JSON.stringify(ME) : null)}};
   const mountApp = () => { window.webpackChunkklago_ui_gw = {push: ([, , cb]) => cb(req)}; };
   if (appReady === true) mountApp(); else setTimeout(mountApp, appReady);
@@ -74,4 +76,11 @@ test('자료 읽기가 성공하면 개인 할 일도 읽는다(저장해 둔 �
   assert.equal(run({busy: null, lastLoad: 5, err: ''}), 0, '이미 읽었으면 다시 읽지 않는다');
   assert.equal(run({busy: Promise.resolve(), lastLoad: 0, err: ''}), 0, '읽는 중이면 겹치지 않는다');
   assert.equal(run({busy: null, lastLoad: 0, err: ''}, false), 0, '수집기가 없으면 읽지 않는다');
+});
+
+test('화면을 연 직후 모듈이 덜 올라와 있으면 구조 변경으로 보지 않고 기다렸다 읽고, 30초가 지나면 구조 변경으로 알린다', async () => {
+  const early = await load({loggedIn: () => true, appReady: true, moduleReady: 600});
+  assert.ok(Array.isArray((await early.api.todoList()).todos));
+  const late = await load({loggedIn: () => true, appReady: true, moduleReady: 600, pageAge: 60000});
+  await assert.rejects(late.api.todoList(), e => e.code === 'CLIENT_NOT_FOUND');
 });
