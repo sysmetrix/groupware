@@ -88,7 +88,8 @@
         } catch (e) {
           if (run.stopped() || (e && (e.name === 'AbortError' || e.aborted) && !timedOut)) throw Object.assign(new Error('abort'), {name: 'AbortError', aborted: true});
           const status = (e && e.status) || 0;
-          last = Object.assign(new Error(String((e && e.message) || e)), {status, kind: status === 429 ? 'quota' : status === 404 ? 'model' : status >= 500 ? 'server' : status === 401 || status === 403 ? 'key' : timedOut || !status ? 'net' : ''});
+          const why = timedOut ? 'timeout' : String((e && e.message) || e);
+          last = Object.assign(new Error(why), {status, kind: timedOut || !status ? 'net' : R.chatErrorKind(status, why)});
           if (timedOut) { chatSetCool(model, 60000); continue; }
           chatSetCool(model, cand.provider !== 'gemini' && status === 429 ? 60000 : R.chatCooldownFor(status, last.message));
           if (step) step.note = `${teamLabel(cand.provider)} ${status === 429 ? '한도' : status === 401 || status === 403 ? '키 거절' : '오류'} → 다음`;
@@ -311,7 +312,7 @@
     paint();
     try { await chatRunTeam(a.question, ai, runSeq, {plan: R.teamAreaPlan(area)}); }
     catch (e) {
-      if (!(e && (e.aborted || e.name === 'AbortError')) && S.userKey === owner) { logError('teamArea', String(e && e.message || e)); ai.text = ai.text || R.chatErrorMessage(e.status || 0, e.message || '', e.kind || ''); ai.state = 'error'; }
+      if (!(e && (e.aborted || e.name === 'AbortError')) && S.userKey === owner) { logError('teamArea', String(e && e.message || e)); ai.text = ai.text || R.chatErrorHint(e.status || 0, e.message || '', e.kind || ''); ai.state = 'error'; }
     } finally {
       if (S.userKey !== owner) { ours = false; clearInterval(tick); }
       if (S.userKey === owner && S.chat === st) {
@@ -330,7 +331,7 @@
   async function chatGeminiAny(body, ctl, allow = null) {
     try { return await chatGemini(body, ctl); }
     catch (e) {
-      if (!e || e.aborted || e.name === 'AbortError' || ctl.signal.aborted || !['quota', 'server', 'net', 'model'].includes(e.kind)) throw e;
+      if (!e || e.aborted || e.name === 'AbortError' || ctl.signal.aborted || !['quota', 'billing', 'server', 'net', 'model', 'timeout'].includes(e.kind)) throw e;
       const ok = Array.isArray(allow) ? allow : [];
       const con = (typeof aiConnected === 'function' ? aiConnected() : []).filter((x, i) => i === 0 || ok.includes(x.id));
       if (con.length < 2 || typeof aiCall !== 'function') throw e;
@@ -366,7 +367,7 @@
     try {
       draft = R.teamDraftLines(teamText(await teamLlm('write', R.chatBuildRequest({system: R.TEAM_DRAFT_WRITER_SYSTEM, contents: [{role: 'user', parts: [{text: R.teamDraftResultPrompt(title, facts)}]}], maxTokens: 600}), run, ws)));
       ws.state = draft ? 'ok' : 'err';
-    } catch (e) { ws.state = 'err'; logError('teamDraft', String(e && e.message || e)); return {ok: false, text: R.chatErrorMessage(e.status || 0, e.message || '', e.kind || ''), trace: run.trace}; }
+    } catch (e) { ws.state = 'err'; logError('teamDraft', String(e && e.message || e)); return {ok: false, text: R.chatErrorHint(e.status || 0, e.message || '', e.kind || ''), trace: run.trace}; }
     if (!draft) return {ok: false, text: '초안을 만들지 못했습니다.', trace: run.trace};
     if (run.stopped()) return {ok: false, text: '계정이 바뀌어 멈췄습니다.', trace: run.trace};
     run.trace.steps.push(cs);
@@ -394,7 +395,7 @@
       if (!rv) return {ok: false, text: '검토 답을 읽지 못했습니다. 다시 시도해 주세요.', trace: run.trace};
       if (typeof logActionRecord === 'function') { try { logActionRecord({command: 'AI 팀: 계획서 검토', type: 'AI', target: '', summary: `검토 담당이 고칠 점 ${rv.items.length}개를 제안했습니다(본문은 바꾸지 않음). ` + R.teamTraceSummary(run.trace), steps: R.teamTraceSteps(run.trace), verified: true}); } catch (e) { if (typeof logError === 'function') logError('AI 팀 기록', String((e && e.message) || e)); } }
       return {ok: true, items: rv.items, summary: rv.summary, trace: run.trace};
-    } catch (e) { cs.state = 'err'; logError('teamPlanReview', String(e && e.message || e)); return {ok: false, text: R.chatErrorMessage(e.status || 0, e.message || '', e.kind || ''), trace: run.trace}; }
+    } catch (e) { cs.state = 'err'; logError('teamPlanReview', String(e && e.message || e)); return {ok: false, text: R.chatErrorHint(e.status || 0, e.message || '', e.kind || ''), trace: run.trace}; }
   }
   /** 기안 창 안의 동의 문구: 무엇을 어디로 보내는지. */
   const teamDraftConsentText = (what, allow = null) => `${what}을(를) ${typeof aiRecipient === 'function' ? aiRecipient(false, allow) : '외부 AI'}로 보냅니다. 이메일·전화·계좌·주민번호는 가리지만 완전하지 않습니다. 개인정보가 많으면 보내지 마세요.`;

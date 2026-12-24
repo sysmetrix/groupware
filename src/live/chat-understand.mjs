@@ -1,20 +1,15 @@
 // GW 비서 · AI 이해 기능의 순수 로직(v0.86.0): 메일 이해(답장 필요 판단·요청 정리), 본문 가림, Gemini 지시문과 응답 검증,
 // 우선순위 이유. 의도 판정(읽기 요청·지시어)과 중복 호출 정리는 chat.mjs가 맡는다.
-// briefing.mjs 뒤에 이어 붙어 한 범위로 번들되므로 import 금지, 비공개 이름은 cu 접두, 내보내기 이름은 cuXxx.
+// briefing.mjs 뒤에 이어 붙어 한 범위로 번들된다(import 줄은 Node용이고 빌드가 지운다). 비공개 이름은 cu 접두, 내보내기 이름은 cuXxx.
 // DOM·window·저장소·네트워크에 접근하지 않는다.
+import {maskPersonal} from './chat-llm.mjs';
 const cuStr = (v, n = 200) => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const cuIso = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); if (!m) return ''; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? m[0] : ''; };
 
 // ---------- 메일 본문 가림(외부 전송 전) ----------
-/** 이메일·전화·계좌·주민번호(띄어 쓴 것 포함)를 지운다. 이름·주소 같은 비정형 개인정보는 지우지 못한다. */
+/** 이메일·전화·계좌·주민번호(띄어 쓴 것 포함)를 지운다. 이름·주소 같은 비정형 개인정보는 지우지 못한다. 규칙은 chat-llm.mjs의 maskPersonal 하나다. */
 export function cuMaskBody(s, max = 4000) {
-  let t = String(s ?? '').replace(/\r/g, '');
-  t = t.replace(/[\w.+-]+@[\w-]+(?:\.\s?[\w-]+)+/g, '***@***')
-    .replace(/\b\d{6}\s*[-–]?\s*[1-4]\d{6}\b/g, '******-*******')
-    .replace(/\b01[016789][-.\s)]?\d{3,4}[-.\s]?\d{4}\b/g, '***-****-****')
-    .replace(/\(?\b0\d{1,2}\)?[-.\s]?\d{3,4}[-.\s]?\d{4}\b/g, '***-***-****')
-    .replace(/\b\d{2,6}(?:[-\s]\d{2,8}){1,4}\b/g, m => (/^\d{4}-\d{1,2}-\d{1,2}(?:\s+\d{1,2})?$/.test(m) || /^(?:19|20)\d{2}[-\s]\d{1,2}[-\s]\d{1,2}\b/.test(m) || m.replace(/\D/g, '').length < 10 ? m : '***'))
-    .replace(/\d{10,}/g, '***');
+  let t = maskPersonal(String(s ?? '').replace(/\r/g, ''));
   t = t.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   return t.length > max ? t.slice(0, max) + '\n…(이하 생략)' : t;
 }

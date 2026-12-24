@@ -440,7 +440,7 @@
     } catch (e) {
       const em = typeof aiScrub === 'function' ? aiScrub(e.message) : String(e.message || '');
       logError('aiSaveKey', em);
-      const msg = e.extOld ? e.message : e.status === 400 || e.status === 401 || e.status === 403 ? '키가 거절되었습니다. 키를 다시 복사해 붙여넣거나 새 키를 만들어 보세요. (' + em.slice(0, 80) + ')' : '연결하지 못했습니다: ' + em.slice(0, 120);
+      const kind = R.chatErrorKind(e.status || 0, em), msg = e.extOld ? e.message : kind === 'other' || !e.status && kind === 'net' ? '연결하지 못했습니다: ' + em.slice(0, 120) : (kind === 'key' ? '키가 거절되었습니다. 키를 다시 복사해 붙여넣거나 새 키를 만들어 보세요.' : R.chatErrorHint(e.status || 0, em)) + (/^(?:key|format|billing)$/.test(kind) ? ' (' + em.slice(0, 80) + ')' : '');
       aiGuideSel = prov;
       if (live()) aiSetup(msg); else toast('AI 연결 시험 실패: ' + msg);
     }
@@ -458,7 +458,7 @@
       const contents = [{role: 'user', parts: [{text: JSON.stringify({'질문': qSafe, '업무 요약': ctxSafe, '이전 대화': recent})}]}];
       const j = await aiGenerate(c, c.model || (aiIsClaude(c) ? R.CLAUDE_DEFAULT_MODEL : 'gemini-flash-latest'), {systemInstruction: {parts: [{text: R.AI_SYSTEM}]}, contents, generationConfig: {temperature: 0.3, maxOutputTokens: 2048}});
       const text = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts || []).map(p => p.text || '').join('').trim();
-      if (!text) throw new Error('답변이 비어 있습니다(안전 필터 또는 사용량 제한일 수 있습니다)');
+      if (!text) throw Object.assign(new Error('답변이 비어 있습니다(안전 필터 또는 사용량 제한일 수 있습니다)'), {empty: true});
       S.aiHist = [...(S.aiHist || []), {q, a: text.slice(0, 1500)}].slice(-4); const qi = $('#aiQ'); if (qi) qi.value = '';
       if ($('#aiOut')) $('#aiOut').innerHTML = `<div class="muted u-fs-12px u-mb-6px">질문: ${esc(q.slice(0, 80))}</div>` + aiRich(text) + '<div class="muted u-fs-12px u-mt-8px">AI 답변은 참고용입니다. 마감·금액은 원문으로 확인하세요.</div>';
       logActionRecord({command: 'AI 질문: ' + q.slice(0, 60), type: 'AI', target: '', summary: 'AI 도우미 답변을 받았습니다(실행 없음).', steps: [], verified: true});
@@ -469,7 +469,7 @@
         else if (c.sessionOnly) { try { sessionStorage.setItem(aiSessKey(), JSON.stringify({key: c.key, model: '', sessionOnly: true})); } catch {} }
         else store.set('ai', {key: c.key, model: ''});
       }
-      const msg = e.extOld ? e.message : e.status === 429 ? '사용량 한도에 잠시 닿았습니다. 1분 뒤 다시 시도하세요.' : (e.status === 400 && !aiIsClaude(c)) || e.status === 401 || e.status === 403 ? '키가 거절되었습니다. "키 바꾸기"로 다시 연결하세요.' : e.name === 'AbortError' ? '응답이 늦습니다. 잠시 뒤 다시 시도하세요.' : '답을 받지 못했습니다: ' + e.message.slice(0, 120);
+      const msg = e.extOld || e.empty ? e.message : R.chatErrorHint(e.status || 0, e.message);
       if ($('#aiOut')) $('#aiOut').innerHTML = `<span class="u-c-var-hi">${esc(msg)}</span>`;
     }
   }

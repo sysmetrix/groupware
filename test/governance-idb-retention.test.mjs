@@ -21,5 +21,5 @@ test('전체 삭제는 IndexedDB와 세션 AI 키도 지우도록 연결되어 �
   assert.match(line, /autoChange\(owner/);
   assert.match(line,/for \(const k of IDB_KEYS\) store\.del\(k\)/);
   assert.match(line,/sessionStorage\.removeItem\(aiSessKey\(\)\)/);
-  assert.match(gov,/IndexedDB/); assert.match(gov,/Gemini API 키/);
+  assert.match(gov,/IndexedDB/); assert.match(gov,/연결한 AI의 키\(Gemini·ChatGPT·Claude\)/);
 });

@@ -235,14 +235,14 @@
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(760px,95vw);padding:22px 24px;max-height:88vh;overflow:auto" role="dialog" aria-label="데이터 관리">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
       <h2 class="u-m-0-0-4px u-fs-18px">데이터 관리</h2>
-      <div class="muted u-mb-10px">업무 자료는 이 브라우저(사용자별)에 저장되며, 사용자가 연결·실행한 경우에만 Gemini AI(가림 처리 적용)·구글 캘린더·GitHub 업데이트 확인과 통신합니다. 학습한 결재문서는 ${POLICY.retentionDays}일이 지나면 자동으로 지워집니다.</div>
+      <div class="muted u-mb-10px">업무 자료는 이 브라우저(사용자별)에 저장되며, 사용자가 연결·실행한 경우에만 연결한 AI(Google Gemini·OpenAI ChatGPT·Anthropic Claude, 글 속 연락처·계좌 등은 가림, 첨부 그림은 가릴 수 없어 보낼 때마다 물음)·구글 캘린더·GitHub 업데이트 확인과 통신합니다. 학습한 결재문서는 ${POLICY.retentionDays}일이 지나면 자동으로 지워집니다.</div>
       <div class="box ${au.ok ? 'tip' : 'warn'} u-mb-10px">작업 기록 점검: <b>${au.ok ? '이상 없음' : '바뀌거나 빠진 기록이 있을 수 있음 (' + esc(au.reason || '') + ')'}</b>${au.legacy ? ` · 이전 버전 기록 ${au.legacy}건은 점검하지 않음` : ''}</div>
       <table class="u-w-100p u-border-collapse-collapse u-fs-13px"><tbody>
       ${inv.map(r => `<tr class="u-border-top-1px-solid-var-line"><td style="padding:6px 4px"><b>${esc(r.label)}</b>${r.note ? `<div class="muted u-fs-12px">${esc(r.note)}</div>` : ''}</td><td class="u-ta-right u-ws-nowrap">${r.kb}KB</td><td class="u-ta-right">${['patterns', 'macros', 'errors', 'routing', 'forms', 'weekly'].includes(r.key) ? `<button class="btn sm danger ghost" data-act="govDel" data-k="${esc(r.key)}">지우기</button>` : ''}</td></tr>`).join('')}
       </tbody></table>
       <div class="muted u-mt-6px">내 자료 합계 약 ${Math.round(total)}KB (대화 기록처럼 따로 저장한 큰 자료 포함, 어림값). 브라우저 기본 저장 공간 사용 ${(() => { let c = 0; try { for (const k of LS.indexKeys()) c += (LS.get(k) || '').length; } catch {} return `약 ${Math.min(100, Math.round(c / 52428.8))}%`; })()}</div>
       <div class="acts u-mt-12px"><button class="btn sm" data-act="cleanSynap">문서 미리보기 임시 자료 비우기</button><button class="btn sm" data-act="govExportAudit">작업 기록 내보내기</button><button class="btn sm" data-act="openDiag">진단 열기</button><button class="btn sm danger" data-act="resetAll">내 GW 비서 자료 모두 지우기</button></div>
-      <div class="muted u-fs-12px u-mt-8px">공용 PC에서는 사용 후 위 버튼으로 모두 지워 주세요. 그룹웨어 비밀번호는 저장하지 않지만, 설정에 따라 AI 키(Gemini API 키 또는 Claude API 키)가 이 브라우저에 저장될 수 있습니다.</div></div></div>`;
+      <div class="muted u-fs-12px u-mt-8px">공용 PC에서는 사용 후 위 버튼으로 모두 지워 주세요. 그룹웨어 비밀번호는 저장하지 않지만, 설정에 따라 연결한 AI의 키(Gemini·ChatGPT·Claude)가 이 브라우저에 저장될 수 있습니다.</div></div></div>`;
   }
   function govDel(k) {
     const lab = (DATA_LABEL[k] || [k])[0];
@@ -335,7 +335,7 @@
       <ul style="line-height:1.8;padding-left:18px;margin:0 0 10px">
         <li>이 도구는 <b>내 화면에서 조회</b>하고, 기안 화면에 <b>값을 채워 주는 보조 도구</b>입니다.</li>
         <li><b>상신·결재·발송·삭제는 하지 않습니다.</b> 기안 자동 입력은 칸을 다 채우고 다시 읽어 맞으면 <b>임시저장</b>까지 합니다. 임시보관문서에서 열어 확인한 뒤 결재는 본인이 합니다.</li>
-        <li>내 결재문서를 읽어 기안 서식을 학습합니다. 학습 자료는 <b>이 브라우저에만</b> 저장되고 ${POLICY.retentionDays}일 뒤 자동 삭제됩니다. (AI 도우미 연결 시 가림 처리된 업무 요약만 Gemini로 전송되며, 자원 예약은 확인 버튼 클릭 시에만 등록됩니다.)</li>
+        <li>내 결재문서를 읽어 기안 서식을 학습합니다. 학습 자료는 <b>이 브라우저에만</b> 저장되고 ${POLICY.retentionDays}일 뒤 자동 삭제됩니다. (AI를 연결하면 질문과 업무 요약이 연결한 회사(Google Gemini·OpenAI ChatGPT·Anthropic Claude)로 전송됩니다. 메일·문서 본문은 허용한 때만 보내며, 이메일·전화·계좌·주민번호는 가리지만 이름과 기관명은 남을 수 있습니다. 첨부 그림은 가릴 수 없어 보낼 때마다 묻습니다. 자원 예약은 확인 버튼 클릭 시에만 등록됩니다.)</li>
         <li>비밀번호는 기록·저장하지 않습니다. 공용 PC에서는 사용 후 설정의 “이 PC에서 내 자료 지우기”로 지워 주세요.</li>
         <li>자동 입력 결과는 단계별로 ✓/✗로 보고합니다. ✗ 항목과 금액·결재라인·기록물철은 반드시 직접 확인하세요.</li>
         ${POLICY.orgName ? `<li>배포 기관: ${esc(POLICY.orgName)}${POLICY.message ? ' · ' + esc(POLICY.message) : ''}</li>` : ''}

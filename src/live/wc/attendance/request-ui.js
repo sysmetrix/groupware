@@ -381,6 +381,12 @@
   // 열린 결재 팝업을 감시하다가 닫히거나 상신 후 이상 화면으로 넘어가면 정리하고, 실제 상신 여부를 확인해 알린다.
   async function attWatchApprovalPopup(pop, pd, spec, knownSubIds) {
     if (!pop) return;
+    const owner = typeof S === 'object' && S ? S.userKey : '';
+    // 알림은 지나가면 다시 볼 수 없으므로 결과를 작업 내역에도 남긴다. 제목이 같은 새 문서가 하나일 때만 '상신 확인'이고 나머지는 모두 '상신 미확인'이다(문서가 없다고 단정하지 않는다).
+    const record = (ok, why) => {
+      if (typeof logActionRecord !== 'function' || (typeof S === 'object' && S && S.userKey !== owner)) return;
+      try { logActionRecord({command: `근태 상신 확인: ${ATT_FORM[spec?.type] || '근태 신청'}`, type: '근태', target: `${spec?.from || ''} ${spec?.kind || ''}`.trim(), summary: `${ok ? '상신 확인' : '상신 미확인'}: ${why}`, steps: [], status: ok ? 'success' : 'partial', verified: ok}); } catch {}
+    };
     const deadline = Date.now() + 30 * 60 * 1000;
     let blankAt = 0;
     while (Date.now() < deadline) {
@@ -398,24 +404,33 @@
     }
     if (typeof GW !== 'object' || !GW || typeof GW.submittedRange !== 'function') {
       if (typeof toast === 'function') toast('결재 팝업이 닫혔습니다. 내 상신문서에서 반영 여부를 확인하세요.');
+      record(false, '상신문서 목록을 조회할 수 없었습니다. 내 상신문서에서 확인하세요.');
       return;
     }
     const sure = knownSubIds instanceof Set, known = sure ? knownSubIds : new Set();
     const wantTitle = String(spec?.title || '').trim();
     // 새 문서로 볼 수 있는 것은 상신 전 목록을 읽었을 때뿐이다(못 읽었으면 제목이 같은 것만 본다). 조회 실패는 '상신 안 됨'이 아니라 '확인 못 함'이다.
-    let hit = null, other = null, read = false;
+    let hit = null, other = null, read = false, same = 0;
     for (let i = 0; i < 3 && !hit; i++) {
       if (i) await wait(900);
       try {
         const res = await GW.submittedRange({days: 2, size: 50});
         const docs = (res && res.docs) || [];
         read = true;
-        const added = docs.filter(x => x && x.id && !known.has(x.id));
-        hit = (wantTitle && added.find(x => String(x.title || '').trim() === wantTitle)) || (!wantTitle && sure ? added[0] : null) || null;
+        const added = docs.filter(x => x && x.docId && !known.has(x.docId));
+        same = wantTitle ? added.filter(x => String(x.title || '').trim() === wantTitle).length : 0;
+        hit = (wantTitle && added.find(x => String(x.title || '').trim() === wantTitle)) || null;
         other = hit ? null : sure ? added[0] || null : null;
       } catch {}
     }
-    if (hit && !sure) {
+    if (typeof S === 'object' && S && S.userKey !== owner) return; // 기다리는 사이 계정이 바뀌면 다른 사람 문서로 알리지 않는다
+    record(!!hit && sure && same === 1, !read ? '상신문서 목록을 읽지 못했습니다. 다시 신청하기 전에 내 상신문서를 먼저 확인하세요.'
+      : hit && sure && same === 1 ? `제목이 같은 새 상신문서 1건을 찾았습니다: ${String(hit.title || '').trim()}${hit.status ? ` (${hit.status})` : ''}`
+        : hit && !sure ? '같은 제목의 문서가 있지만, 상신 전 목록을 읽지 못해 방금 올린 것인지 알 수 없습니다.'
+          : hit && same > 1 ? `같은 제목의 새 문서가 ${same}건이라 어느 것인지 알 수 없습니다.`
+            : other ? `새 문서가 있지만 이 신청인지 확인하지 못했습니다: ${String(other.title || '').trim()}`
+              : '확인한 때까지 상신문서 목록에서 찾지 못했습니다. 늦게 반영될 수 있으니 내 상신문서를 확인하세요.');
+    if (hit && (!sure || same > 1)) {
       if (typeof toast === 'function') toast(`같은 제목의 상신 문서가 있습니다: ${String(hit.title || '').trim()}. 방금 올린 것인지 내 상신문서에서 확인해 주세요.`);
     } else if (hit) {
       const label = String(hit.title || ATT_FORM[spec?.type] || '근태 신청').trim();

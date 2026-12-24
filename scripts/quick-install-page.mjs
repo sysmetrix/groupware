@@ -77,7 +77,8 @@ a{color:var(--accent-text);text-underline-offset:2px}
 <section class="card"><h2>알아 둘 점</h2>
   <ul class="info-list"><li>새 버전은 배포 뒤 10분쯤 안에 각 PC가 알아채고, GW 비서를 쓰고 있지 않을 때(닫혀 있을 때나 그룹웨어를 새로 열 때) 자동으로 바뀝니다.</li>
   <li>개인 설정과 숨김 표시는 PC마다 따로 저장됩니다.</li>
-  <li>업무자료나 비밀번호를 외부로 보내지 않으며, 해시 검사로 전송 중 변조를 확인합니다.</li></ul>
+  <li>비밀번호는 저장하거나 보내지 않습니다. 업무자료는 이 브라우저에 두며, 직접 AI(Google Gemini·OpenAI ChatGPT·Anthropic Claude)를 연결한 경우에만 질문과 업무 요약이 그 회사로 갑니다. 메일·문서 본문과 첨부 그림은 허용한 때만 보냅니다.</li>
+  <li>해시 검사로 전송 중 변조를 확인합니다.</li></ul>
   <small>현재 코드 v${version} · SHA-256 ${hash}</small></section>
 </body></html>`;
 const privKey = (process.env.GW_SIGN_PRIVATE_KEY || '').trim();
