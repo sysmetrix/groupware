@@ -212,9 +212,27 @@ test('확장 새로고침: 함께 설치된 판이 더 옛것이거나 같으면
   assert.deepEqual(await reload(GOOD, GOOD), [GOOD]);
 });
 test('함께 설치된 판 자체를 거둬들였으면 새로고침해도 돌아간 버전으로 시작하고, 표시가 없거나 다른 판이면 낮은 버전을 쓰지 않는다', async () => {
-  assert.deepEqual(await reload(BAD, GOOD, BAD), [GOOD]);
+  assert.deepEqual(await reload(BAD, GOOD, ['1.231.0', BAD]), [GOOD], '여러 판을 거둬들였을 때도');
   assert.deepEqual(await reload(BAD, GOOD), [BAD]);
-  assert.deepEqual(await reload('1.231.0', GOOD, BAD), ['1.231.0']);
+  assert.deepEqual(await reload('1.231.0', GOOD, [BAD]), ['1.231.0']);
   const e = pc({site: pulled}); await e.autoUpdate(true);
-  assert.equal(JSON.parse(e.ls.get(META)).back, BAD, '돌아갈 때만 표시를 남긴다');
+  assert.deepEqual(JSON.parse(e.ls.get(META)).back, [BAD]);
+  const up = pc({running: GOOD, site: {version: BAD}}); await up.autoUpdate(true);
+  assert.equal('back' in JSON.parse(up.ls.get(META)), false, '돌아갈 때만 표시를 남긴다');
+});
+
+test('받아 둔 뒤 거둬들이기가 취소되면 지금 바꾸기도 돌아가지 않고, 확인이 오래됐으면 저절로 바꾸지 않는다', async () => {
+  const e = pc({site: pulled, open: true}); await e.autoUpdate(true);
+  assert.equal(e.S.updReady.version, GOOD);
+  e.site = {version: BAD}; await e.updateNow();
+  assert.deepEqual([e.ran, e.S.updBusy], [[], false]);
+  const old = pc({site: pulled, open: true}); await old.autoUpdate(true);
+  old.info().at -= 30 * 60e3; old.S.open = false;
+  assert.equal(old.autoUpdateApply(), false); assert.deepEqual(old.ran, []);
+});
+
+test('겹쳐 시작한 확인은 실행 파일을 한 번만 받는다', async () => {
+  const e = pc({site: pulled, open: true});
+  await Promise.all([e.autoUpdate(true), e.autoUpdate(true)]);
+  assert.equal(e.downloads(), 1);
 });

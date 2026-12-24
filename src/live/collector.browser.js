@@ -121,6 +121,7 @@
   // ---------- client discovery ----------
   let cachedClient = null;
   const CLIENT_GRACE_MS = 30000;
+  let clientMiss = {at: 0, mods: -1}; // 로더는 있는데 클라이언트를 처음 찾지 못한 때와 그때의 모듈 수
   function findClient() {
     if (cachedClient) return cachedClient;
     if (location.origin !== ORIGIN) throw new GwError('WRONG_ORIGIN', `그룹웨어(${ORIGIN}) 페이지에서 실행해야 합니다.`);
@@ -139,7 +140,10 @@
       if (client) { cachedClient = client; return client; }
     }
     // 화면을 연 직후에는 모듈이 덜 올라와 있을 수 있다. 구조가 바뀐 것으로 단정하지 않고 '준비 중'으로 알려 다시 읽게 한다.
-    if (performance.now() < CLIENT_GRACE_MS) throw new GwError('APP_NOT_LOADED', '그룹웨어 화면이 아직 준비되는 중입니다. 잠시 뒤 다시 실행하세요.');
+    // 로그인 화면을 오래 둔 탭도 있어, 문서를 연 때가 아니라 모듈이 마지막으로 늘어난 뒤부터 30초를 잰다.
+    const mods = Object.keys(req.m).length;
+    if (mods !== clientMiss.mods) clientMiss = {at: Date.now(), mods};
+    if (Date.now() - clientMiss.at < CLIENT_GRACE_MS) throw new GwError('APP_NOT_LOADED', '그룹웨어 화면이 아직 준비되는 중입니다. 잠시 뒤 다시 실행하세요.');
     throw new GwError('CLIENT_NOT_FOUND', '그룹웨어 API 클라이언트를 찾지 못했습니다. 그룹웨어 업데이트로 구조가 바뀌었을 수 있습니다.');
   }
 

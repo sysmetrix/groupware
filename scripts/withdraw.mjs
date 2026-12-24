@@ -19,9 +19,9 @@ export function parseWithdrawn(text) {
   return list;
 }
 
-/** commits: 최신순 [{sha, version}]. 거둬들이지 않은 버전의 가장 최근 커밋. */
-export function pickCommit(commits, withdrawn) {
-  const hit = commits.find(c => VER.test(c.version || '') && !withdrawn.includes(c.version));
+/** commits: 최신순 [{sha, version}]. 거둬들이지 않은 버전 가운데 CI를 통과한(passed) 가장 최근 커밋. */
+export function pickCommit(commits, withdrawn, passed = () => true) {
+  const hit = commits.find(c => VER.test(c.version || '') && !withdrawn.includes(c.version) && passed(c.sha));
   if (!hit) throw Error('돌아갈 버전을 찾지 못했습니다. GW_WITHDRAWN 을 확인하세요.');
   return hit;
 }
@@ -34,11 +34,18 @@ export function stampMeta(meta, withdrawn) {
 const git = (...a) => execFileSync('git', a, {encoding: 'utf8', maxBuffer: 1 << 24}).trim();
 function versionAt(sha) { try { return JSON.parse(git('show', `${sha}:package.json`)).version; } catch { return ''; } }
 
+/** main에 합쳐질 때 CI를 통과했는지. 최신 커밋은 gate 작업이 이미 확인했다. */
+function ciPassed(sha) {
+  const n = execFileSync('gh', ['api', `repos/${process.env.REPO}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push&status=success`, '--jq', '.total_count'], {encoding: 'utf8'}).trim();
+  if (!(+n > 0)) console.log(`${sha.slice(0, 7)}은 CI 통과 기록이 없어 건너뜁니다.`);
+  return +n > 0;
+}
+
 function main([cmd, arg]) {
   const withdrawn = parseWithdrawn(process.env.GW_WITHDRAWN);
   if (cmd === 'pick') {
     const shas = git('log', '--first-parent', '--format=%H', '-n', '60', arg).split('\n');
-    const hit = pickCommit(shas.map(sha => ({sha, version: versionAt(sha)})), withdrawn), back = hit.sha !== shas[0];
+    const hit = pickCommit(shas.map(sha => ({sha, version: versionAt(sha)})), withdrawn, sha => !process.env.REPO || sha === shas[0] || ciPassed(sha)), back = hit.sha !== shas[0];
     console.log(back ? `v${versionAt(shas[0])} 을 거둬들이고 v${hit.version}(${hit.sha.slice(0, 7)})을 배포합니다.` : `v${hit.version} 을 배포합니다.`);
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `ref=${hit.sha}\nback=${back}\n`);
   } else if (cmd === 'stamp') {

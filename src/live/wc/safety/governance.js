@@ -121,7 +121,7 @@
       const c = await window.caches.open(UPDATE_CACHE);
       for (const k of await c.keys()) await c.delete(k);
       await c.put('/bwyfgw-wc/' + u.sha256, new Response(u.src, {headers: {'content-type': 'text/javascript; charset=utf-8'}}));
-      LS.set(UPDATE_META, JSON.stringify({sha256: u.sha256, version: u.version, ...(u.sig ? {sig: u.sig} : {}), ...(R.compareVersions(u.version, VERSION) < 0 ? {back: VERSION} : {}), at: Date.now()}));
+      LS.set(UPDATE_META, JSON.stringify({sha256: u.sha256, version: u.version, ...(u.sig ? {sig: u.sig} : {}), ...(R.compareVersions(u.version, VERSION) < 0 ? {back: R.withdrawnList(u.withdrawn)} : {}), at: Date.now()}));
       return true;
     } catch (e) { logError('updateStore', String((e && e.message) || e)); return false; }
   }
@@ -142,12 +142,14 @@
     const word = typeof updBack === 'function' && updBack(updKnown()) ? '이전 버전' : '새 버전';
     const had = typeof updDraft === 'function' && updDraft(), drop = () => confirm(`저장하지 않은 내용이 있습니다. 버리고 ${word}으로 바꿀까요?`);
     if (had && !drop()) return;
+    const agreedAt = Date.now();
     S.updBusy = true; toast(`${word}을 받는 중입니다…`);
     try {
-      const u = S.updReady || await updateFetch();
+      // 이전 버전으로 돌아갈 때는 그 사이 거둬들임이 풀렸을 수 있어 배포 정보를 다시 읽는다.
+      const u = S.updReady && R.compareVersions(S.updReady.version, VERSION) > 0 ? S.updReady : await updateFetch();
       if (!u) { S.updBusy = false; toast('지금은 바꿀 버전이 없습니다. 잠시 뒤 업데이트를 다시 확인해 주세요.'); return; }
       await updateStore(u);
-      if (!had && typeof updDraft === 'function' && (updDraft() || (S.pane && S.pane.dirty)) && !drop()) { S.updReady = u; S.updBusy = false; return; } // 받는 동안 새로 적은 것
+      if ((!had || updLastAct > agreedAt) && typeof updDraft === 'function' && (updDraft() || (S.pane && S.pane.dirty)) && !drop()) { S.updReady = u; S.updBusy = false; return; } // 받는 동안 새로 적은 것
       S.updReady = null;
       updateApply(u, true);
     } catch (e) {
@@ -188,6 +190,7 @@
     // 꺼 두었으면 바꾸지 않는다. 열어 둔 동안에는 거둬들인 버전인지만 확인해 알린다(updSeen).
     if (S.settings.autoUpdate === false) { if (S.open) await checkUpdate(false); return; }
     const i = await checkUpdate(!!force);
+    if (S.updBusy) return; // 확인을 기다리는 사이 다른 확인이 이미 받기 시작했다
     if (!i || !i.latest || (R.compareVersions(i.latest, VERSION) <= 0 && !updBack(i))) return;
     if (!S.updReady || R.compareVersions(i.latest, S.updReady.version) > 0) {
       S.updBusy = true;
@@ -213,6 +216,9 @@
     if (typeof updDrop === 'function') updDrop();
     const u = S.updReady;
     if (!u || S.settings.autoUpdate === false) return false; // 받아 둔 뒤에 껐으면 이 화면에서는 바꾸지 않는다
+    // 잠자기에서 깬 직후처럼 마지막 확인이 오래됐으면 그 사이 거둬들였거나 취소했을 수 있다. 다음 확인(5분 안) 뒤에 바꾼다.
+    const seen = typeof updKnown === 'function' ? updKnown() : null;
+    if (seen && Date.now() - seen.at > 20 * 60e3) return false;
     if ((S.pane && S.pane.dirty) || (typeof updDraft === 'function' && updDraft())) return false;
     const back = typeof updBack === 'function' && R.compareVersions(u.version, VERSION) < 0;
     // 이 탭에서 시도한 묶음들. 두 버전 사이를 오갈 수 있어 마지막 하나가 아니라 최근 10개를 기억한다.

@@ -84,3 +84,15 @@ test('모델: 주소는 있을 때만 그대로 넘긴다', () => {
   assert.deepEqual(model.homeTimelineCompact(it).rows.map(x => x.url), [url(1), undefined]);
   assert.deepEqual(model.homeDayRail(it).blocks.map(x => x.url), [url(1), undefined]);
 });
+
+test('하루 띠: 새로 고쳐 앞에 일정이 끼어도 고른 일정이 바뀌지 않고, 그 일정이 없어지면 자세히를 닫는다', () => {
+  const c = setup([ev('회의 나', '202611161100', '202611161200', url(2))]);
+  const events = c.S.raw.data.schedule.events, html = () => c.homeDashHtml(c.homeData());
+  html(); c.acts.homeRailSel(null, 'm.0');
+  const pick = () => cut(html(), 'class="dr-pick"', '닫기</button>');
+  assert.ok(pick().includes(`data-url="${esc(url(2))}"`));
+  events.unshift(ev('회의 가', '202611161000', '202611161100', url(1)));
+  assert.ok(pick().includes(`data-url="${esc(url(2))}"`));
+  events.pop();
+  assert.doesNotMatch(html(), /class="dr-pick"/);
+});

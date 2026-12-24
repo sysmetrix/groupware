@@ -149,6 +149,10 @@
     const schedKnown = !(v.unknown || v.loading || v.loadErr); // 일정을 못 읽었는데 빈 시간을 계산하면 하루가 통째로 비어 보인다
     const gaps = schedKnown && !restDay && off >= 0 && typeof R.homeFreeGaps === 'function' ? R.homeFreeGaps(v.timeline, {startMin: wh.startMin, endMin: wh.endMin, nowMin: today ? nowMin : null}).slice(0, 6) : [];
     homeRailLast.gaps = gaps;
+    // 내 일정 칸의 id는 순번이라, 새로 고쳐 앞에 일정이 끼면 다른 일정을 가리킨다. 고를 때 적어 둔 일정(key)을 다시 찾고, 없어졌으면 닫는다.
+    const mainL = lanes.find(L => L.main), keys = mainL ? mainL.r.blocks.map(b => b.url || b.time + ' ' + b.label) : [];
+    homeRailLast.keys = keys;
+    if (homeRailSt.key && /^m\./.test(homeRailSt.sel) && keys[+homeRailSt.sel.slice(2)] !== homeRailSt.key) { const i = keys.indexOf(homeRailSt.key); homeRailSt.sel = i < 0 ? '' : 'm.' + i; }
     const sel = homeRailSt.sel, canRes = typeof allowed !== 'function' || allowed('resource');
     const state = (from, to) => !today ? '' : to <= nowMin ? '지남' : from <= nowMin ? '진행 중' : homeDur(from - nowMin) + ' 뒤';
     // v1.148 겹치는 칸(예: 11~21시 출장과 18~21시 연장근무)은 한 줄에 겹쳐 그리면 아래 것이 가려졌다. 겹치면 줄을 나눠 위아래로 쌓는다(칸 순번·누르기는 그대로).
@@ -269,6 +273,7 @@
     const id = String(v || '');
     const prev = homeRailSt.sel;
     homeRailSt.sel = !id || prev === id ? '' : id;
+    homeRailSt.key = /^m\./.test(homeRailSt.sel) && homeRailLast && homeRailLast.keys ? homeRailLast.keys[+homeRailSt.sel.slice(2)] || '' : '';
     homeRailPaint('homeRailSel', homeRailSt.sel || prev);
   };
   // 내 일정 줄의 빈 곳을 누르면: 그 시각이 빈 시간 안이면 그 빈 시간을, 아니면 30분 한 칸을 고른다.
