@@ -165,6 +165,7 @@
         return loaded || doc;
       };
 
+      let drawn = false; // 이 창을 한 번이라도 그렸는지(앞에 열렸던 창의 표시는 잇지 않는다)
       const paint = () => {
         const pool = planDocPool(st.kind === '참가');
         const src = pool.find(d => d.id === st.srcId) || null;
@@ -181,6 +182,7 @@
         const binderChips = `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">기록물철</span>${binderBadge}</div><div class="pl-chips"><button type="button" class="pl-chip${!st.binder ? ' on' : ''}" data-pl-act="binder" data-v="">선택 안 함</button>${binders.map(b => `<button type="button" class="pl-chip${st.binder === b ? ' on' : ''}" data-pl-act="binder" data-v="${esc(b)}">${esc(b)}</button>`).join('')}</div></div>`;
         const srcOpts = `<option value="">참고할 기존 ${st.kind}계획서 선택 안 함 (기본 서식)</option>` + pool.map(d => `<option value="${esc(d.id)}"${d.id === st.srcId ? ' selected' : ''}>${esc(d.title)}${d.docNo ? ' · ' + esc(d.docNo) : ''}${d.body ? '' : ' (선택 시 본문·기록물철 읽음)'}</option>`).join('');
 
+        const typed = drawn && ov.firstElementChild?.dataset?.touched === '1';
         ov.innerHTML = `<div class="modal" data-act="closeOverlay"><section class="dlg pl-dlg" data-stop="1" role="dialog" aria-label="운영·참가계획 기안 준비">`
           + `<div class="pl-head"><div class="pl-head-main"><div class="pl-head-top"><span class="rpt-eyebrow">기안 준비 · 일반기안문</span><span class="pl-pill">${esc(st.kind)}계획</span>${st.binder ? `<span class="pl-pill ok">${esc(st.binder)}</span>` : '<span class="pl-pill muted">기록물철 미선택</span>'}</div><h2>운영·참가계획 작성</h2></div><button type="button" class="btn icon ghost" data-pl-act="close" aria-label="닫기">×</button></div>`
           + `<div class="pl-grid">`
@@ -202,6 +204,8 @@
           + `<div class="pl-foot"><div class="pl-foot-msg"><div id="plErr" role="alert"></div><span class="att-hint">다 채우면 임시저장까지 합니다(상신 안 함) · Ctrl+Enter로 반영</span></div><div class="acts"><button type="button" class="btn" id="plNo">취소</button><button type="button" class="btn primary" id="plOk">기안 화면에 반영</button></div></div>`
           + `</section></div>`;
 
+        drawn = true;
+        if (typed && ov.firstElementChild) ov.firstElementChild.dataset.touched = '1'; // 다시 그려도 '적던 내용 있음'을 잇는다(core/events.js overlayDiscardAsk)
         const dlg = ov.querySelector('.pl-dlg');
         const titleEl = $('#plTitle'), srcEl = $('#plSrc'), keepEl = $('#plKeep'), bodyEl = $('#plBody'), errEl = $('#plErr');
         if (titleEl) titleEl.addEventListener('input', () => { st.title = titleEl.value; if (!st.bodyTouched) { const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; if (bodyEl) bodyEl.value = st.bodyText; syncMetaPills(); } });

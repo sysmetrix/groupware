@@ -392,7 +392,7 @@
         lines.push(`• 7일 안에 닿는 기한 ${dlN ?? '확인 불가'}건`, `• 오늘 일정 ${d.scheduleUnknown ? '확인 불가' : d.events.length + '건'}, 부서 자리 비움 ${teamGap ? '확인 불가' : d.away.length + '명'}`);
         lines.push(`• 안 읽은 메일 ${d.unread == null ? '확인 불가' : '조회분 ' + d.unread + '건'}, 내가 결재할 문서 ${sum.pending ?? '확인 불가'}건, 기다리는 중 ${d.wait}건`);
         if (d.leave) lines.push(`• 남은 연차 ${d.leave}`);
-        { const ea = typeof exaHomeCount === 'function' ? exaHomeCount() : null; if (ea && (ea.decide || ea.todo)) { lines.push(`• 지출 점검: 먼저 판단할 일 ${ea.decide}건, 바로 결의서를 쓸 수 있는 일 ${ea.todo}건`); cards.push({type: 'nav', label: '지출 점검 열기', view: 'budget', v: 'audit'}); } }
+        { const ea = typeof exaHomeCount === 'function' ? exaHomeCount() : null; if (ea && (ea.decide || ea.todo || ea.err)) { lines.push(`• 지출 점검: 먼저 판단할 일 ${ea.decide}건, 바로 결의서를 쓸 수 있는 일 ${ea.todo}건${ea.note || ''}`); cards.push({type: 'nav', label: '지출 점검 열기', view: 'budget', v: 'audit'}); } }
         if (top.length) cards.push({type: 'list', title: '먼저 볼 일', items: top.map(chatTaskItem), more: Math.max(0, total - top.length)});
         if (d.timeline.length) cards.push({type: 'timeline', title: '오늘 일정', items: R.homeTimelineCompact(d.timeline, 6).rows});
         cards.push(...((dl.cards) || []));

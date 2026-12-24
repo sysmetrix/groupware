@@ -42,6 +42,10 @@ test('ChatGPT 변환: 도구 정의·호출·결과가 같은 번호로 오가�
   assert.equal(o.tools[0].function.parameters.properties.filter.type, 'string', '형 이름은 소문자');
   assert.equal(T.openaiFromGemini({contents: []}, 'gpt-5.4-mini').reasoning_effort, 'none');
   assert.equal(T.openaiFromGemini({contents: []}, 'gpt-5').reasoning_effort, undefined);
+  assert.equal(T.openaiFromGemini({contents: []}, 'gpt-6.1-terra').reasoning_effort, 'none');
+  const smart = T.openaiFromGemini({contents: [], generationConfig: {maxOutputTokens: 900}}, T.OPENAI_SMART_MODEL);
+  assert.equal(smart.reasoning_effort, 'low', '상위 모델은 none을 거절한다');
+  assert.equal(smart.max_completion_tokens, 900 + C.AI_THINK_ROOM);
   assert.equal(T.openaiFromGemini({contents: []}, 'evil/../x').model, T.OPENAI_DEFAULT_MODEL, '모델 이름 모양이 아니면 기본 모델');
   const img = T.openaiFromGemini({contents: [{role: 'user', parts: [{text: '읽어 줘'}, {inlineData: {mimeType: 'image/png', data: 'QUJD'}}]}]}, 'gpt-6-luna');
   assert.deepEqual(img.messages[0].content, [{type: 'text', text: '읽어 줘'}, {type: 'image_url', image_url: {url: 'data:image/png;base64,QUJD'}}], '그림 첨부도 보낸다');

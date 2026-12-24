@@ -70,3 +70,10 @@ test('지출 점검은 읽기만 하고 홈·브리핑·지급 문서에서 열�
   const m = JSON.parse(read('wc/manifest.json')), list = JSON.stringify(m);
   assert.ok(list.indexOf('budget/etax.js') < list.indexOf('budget/expense-audit.js')); // 대화 도구 등록부(chat) 뒤에 실려야 한다
 });
+
+test('카드 자료를 읽지 못했으면 결의서가 없다고 단정하지 않는다', () => {
+  const p = [{docNo: '예시부서-1', title: '예시 건의', date: '2026-10-01', amount: 1000, expenseTitle: '예시'}];
+  const bad = CU.exaReport({pending: p, today: '20261205', cardsRead: false});
+  assert.deepEqual([bad.items[0].type, bad.items[0].level, bad.decide], ['unread', 'wait', 0]); assert.match(bad.items[0].why, /확인하지 못했습니다/);
+  assert.equal(CU.exaReport({pending: p, today: '20261205'}).items[0].type, 'pending');
+});

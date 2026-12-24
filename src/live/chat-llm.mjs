@@ -57,12 +57,23 @@ export const chSchemaLower = s => {
   for (const [k, v] of Object.entries(s)) o[k] = k === 'type' && typeof v === 'string' ? v.toLowerCase() : k === 'properties' && v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([pk, pv]) => [pk, chSchemaLower(pv)])) : (k === 'items' ? chSchemaLower(v) : v);
   return o;
 };
+/** 모델마다 받는 설정이 다르다(2026-12 Anthropic 문서). 받지 않는 값을 보내면 400으로 거절된다.
+ *  think: 답하기 전에 스스로 생각하는 모델(5세대부터). 생각도 출력 한도에 들어가므로 여유를 더하고 effort를 낮춘다.
+ *  force: 도구 호출을 강제할 수 있는지. Sonnet·Opus 5.5부터와 Fable·Mythos 5.1부터는 강제하면 거절한다. */
+export function claudeModelRules(model) {
+  const s = String(model || ''), m = s.match(/^claude-(haiku|sonnet|opus|fable|mythos)-(\d+)(?:-(\d{1,2}))?(?!\d)/);
+  const v = m ? Number(m[2]) + Number(m[3] || 0) / 10 : /^claude-\d/.test(s) ? 3 : 99; // 모르는 이름은 최신 규칙으로
+  const top = !!m && /fable|mythos/.test(m[1]);
+  return {think: v >= 5, force: !!m && m[1] === 'haiku' ? true : v < (top ? 5.1 : 5.5)};
+}
+export const AI_THINK_ROOM = 2048; // 생각에 쓸 출력 여유(토큰)
 const clText = parts => (parts || []).filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('');
 /** Gemini 요청 본문 → Claude Messages 요청 본문. 도구 호출 번호는 직전 모델 답의 functionCall 순서대로 짝짓는다. */
 export function claudeFromGemini(body = {}, model = CLAUDE_DEFAULT_MODEL) {
   const out = {model: isClaudeModel(model) ? model : CLAUDE_DEFAULT_MODEL, max_tokens: (body.generationConfig && body.generationConfig.maxOutputTokens) || 1024};
-  const t = body.generationConfig && body.generationConfig.temperature;
-  if (typeof t === 'number') out.temperature = Math.max(0, Math.min(1, t));
+  // temperature는 보내지 않는다: Claude 5세대는 기본값이 아닌 값을 거절한다.
+  const rules = claudeModelRules(out.model);
+  if (rules.think) { out.max_tokens += AI_THINK_ROOM; out.output_config = {effort: 'low'}; }
   const sys = body.systemInstruction && clText(body.systemInstruction.parts);
   if (sys) out.system = sys;
   const msgs = [];
@@ -98,7 +109,8 @@ export function claudeFromGemini(body = {}, model = CLAUDE_DEFAULT_MODEL) {
   if (fns.length) {
     out.tools = fns.map(f => ({name: f.name, description: f.description || f.name, input_schema: f.parameters ? {...chSchemaLower(f.parameters), type: 'object'} : {type: 'object', properties: {}}}));
     const mode = body.toolConfig && body.toolConfig.functionCallingConfig && body.toolConfig.functionCallingConfig.mode;
-    if (mode === 'ANY') out.tool_choice = {type: 'any'};
+    if (mode === 'ANY' && rules.force) out.tool_choice = {type: 'any'};
+    else if (mode === 'ANY') out.system = [out.system, '이번 답은 알맞은 도구를 먼저 호출하는 것으로 시작하세요.'].filter(Boolean).join('\n');
     else if (mode === 'NONE') out.tool_choice = {type: 'none'};
   }
   return out;

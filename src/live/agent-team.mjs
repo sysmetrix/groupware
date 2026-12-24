@@ -5,7 +5,7 @@
 // 흐름: 조정 담당(계획) → 전문 담당 1~3명이 동시에 조회 → 정리 담당(하나의 답) → 검토 담당(근거 확인·고침) → 필요하면 한 번 다시 계획.
 // import 줄은 Node(시험·스크립트)용이다. 빌드는 이 줄을 지우고 다른 모듈과 한 범위로 이어 붙인다.
 import {isGeminiKey} from './briefing.mjs';
-import {isClaudeKey, isClaudeModel, CLAUDE_DEFAULT_MODEL, chatSanitizeText, chSchemaLower, CHAT_PROMPT_BOUNDARY, CHAT_EVIDENCE_RULE, CHAT_CONFIRM_RULE, CHAT_ANSWER_STYLE} from './chat-llm.mjs';
+import {isClaudeKey, isClaudeModel, CLAUDE_DEFAULT_MODEL, AI_THINK_ROOM, chatSanitizeText, chSchemaLower, CHAT_PROMPT_BOUNDARY, CHAT_EVIDENCE_RULE, CHAT_CONFIRM_RULE, CHAT_ANSWER_STYLE} from './chat-llm.mjs';
 
 // ---------- AI 회사(제공자) ----------
 export const AI_PROVIDERS = ['gemini', 'openai', 'claude'];
@@ -43,14 +43,17 @@ export function aiDefaultModel(provider, tier = 'fast') {
 // ---------- OpenAI(ChatGPT) 형식 변환 ----------
 // 화면과 채팅 엔진은 Gemini 형식으로 요청을 만들고 읽는다. OpenAI 키를 쓰면 보내기 직전에 Chat Completions 형식으로 바꾸고, 답을 다시 Gemini 모양으로 바꾼다.
 const oaText = parts => (parts || []).filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('');
-/** 최신 추론형 모델(gpt-5.1 이후, gpt-6 계열)은 Chat Completions에서 도구 호출을 쓰려면 추론을 끈다(reasoning_effort: none). */
-export const openaiNeedsNoReasoning = m => /^gpt-(?:5\.[1-9]|[6-9])/.test(String(m || ''));
+/** 모델에 맞는 reasoning_effort. 최신 추론형 모델은 Chat Completions에서 도구 호출을 쓰려면 추론을 끈다(none).
+ *  gpt-6부터의 상위 모델(sol·astra)은 none을 400으로 거절하므로 가장 낮은 low로 보낸다(2026-12 OpenAI 문서). 옛 모델은 ''(보내지 않음). */
+export const openaiEffort = m => (/^gpt-[6-9](?:\.\d+)?-(?:sol|astra)/.test(String(m || '')) ? 'low' : /^gpt-(?:5\.[1-9]|[6-9])/.test(String(m || '')) ? 'none' : '');
 /** Gemini 요청 본문 → OpenAI Chat Completions 요청 본문. 도구 호출 번호는 직전 모델 답의 functionCall 순서대로 짝짓는다. */
 export function openaiFromGemini(body = {}, model = OPENAI_DEFAULT_MODEL) {
   const m = isOpenAiModel(model) ? model : OPENAI_DEFAULT_MODEL;
   const gc = body.generationConfig || {};
   const out = {model: m, messages: [], max_completion_tokens: gc.maxOutputTokens || 1024};
-  if (openaiNeedsNoReasoning(m)) out.reasoning_effort = 'none';
+  const effort = openaiEffort(m);
+  if (effort) out.reasoning_effort = effort;
+  if (effort === 'low') out.max_completion_tokens += AI_THINK_ROOM; // 추론도 출력 한도에 들어간다
   const sys = body.systemInstruction && oaText(body.systemInstruction.parts);
   if (sys) out.messages.push({role: 'system', content: sys});
   let lastIds = [], turn = 0;
