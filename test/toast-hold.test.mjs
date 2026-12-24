@@ -64,3 +64,12 @@ test('새 신청을 시작하면 이전 신청의 단추는 없어진다', () =>
   assert.equal(c.html().match(/data-act="attReopen"/g).length, 1);
   assert.ok(c.html().includes(`data-v="${c.rec().id}"`));
 });
+
+test('되돌리기를 눌러도 남겨 둔 단추는 지우지 않고, 없으면 알림을 닫는다', () => {
+  const src = ev.match(/case 'toastUndo': (.*?) break;/)[1];
+  for (const keep of [true, false]) {
+    const gone = [], btn = {remove: () => gone.push('undo')}, t = {remove: () => gone.push('toast'), querySelector: q => (q === '[data-keep]' ? (keep ? {} : null) : btn)};
+    vm.runInNewContext(src, {undo: () => gone.push('실행'), root: {querySelector: () => t}});
+    assert.deepEqual(gone, ['실행', keep ? 'undo' : 'toast']);
+  }
+});

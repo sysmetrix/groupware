@@ -278,11 +278,11 @@
     if (id === 'resPSD' && f.sd && f.sd !== s.date) { s.date = f.sd; s.rev++; return resLoad(true); }
     renderMain();
   }
-  /** 적던 예약(직접 쓴 예약명·내용)이 있거나 예약을 올리는 중인지. */
+  /** 적던 예약(직접 쓴 예약명·내용, 고른 시간)이 있거나 예약을 올리는 중인지. */
   function resUnsaved() {
     const s = S.res, f = s && s.form; if (!f) return false;
     const v = (id, x) => String(($('#' + id) || {value: x}).value || '').trim(), title = v('resTitle', f.title);
-    return !!(s.confirm || v('resDesc', f.desc) || (title && title !== resDefaultTitle((s.list || []).find(r => r.resSeq === s.sel))));
+    return !!(s.confirm || f.auto === false || (s.pform && s.pform.auto === false) || v('resDesc', f.desc) || (title && title !== resDefaultTitle((s.list || []).find(r => r.resSeq === s.sel))));
   }
   function resSyncForm() {
     const s = resState();
