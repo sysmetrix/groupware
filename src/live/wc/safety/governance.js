@@ -32,7 +32,44 @@
   // ---------- 업데이트 확인 ----------
   const UPDATE_BASE = 'https://sysmetrix.github.io/groupware/';
   const UPDATE_CACHE = 'bwyfgw-wc', UPDATE_META = 'bwyfgw:wc:auto';
-  /** 배포 사이트에서 최신 묶음을 받아 SHA-256(및 공개키 설정 시 ECDSA P-256 서명)이 맞을 때만 돌려준다: {src, sha256, version, sig}. */
+  // ---------- 거둬들인 버전(v1.230.0) ----------
+  // 마지막으로 확인한 결과. 저장이 막힌 PC에서도 목록을 잊지 않게 메모리에도 둔다. 다른 탭이 더 늦게 확인했으면 저장된 쪽을 쓴다.
+  let updLast = null;
+  function updKnown() {
+    const s = store.get('updateInfo', null);
+    return updLast && !(s && s.at > updLast.at) ? updLast : s;
+  }
+  /** 지금 쓰는 버전이 거둬들여져 배포 중인 이전 버전으로 돌아가야 하는지. 배포 사이트의 답으로만 판단한다(GitHub 릴리스는 거둬들임을 모른다). */
+  function updBack(i) { return !!(i && i.src === 'pages' && R.updateStep(VERSION, i.latest, i.withdrawn) === 'back'); }
+  /** 받아 둔 것이 거둬들인 버전이거나 더는 바꿀 까닭이 없는 낮은 버전이면 버린다. 확장 보관본은 거둬들인 것만 지우고 다른 판은 둔다. */
+  function updDrop() {
+    const i = updKnown(), u = S.updReady, bad = R.withdrawnList(i && Array.isArray(i.withdrawn) ? i.withdrawn : u && u.withdrawn);
+    if (u && !R.updateStep(VERSION, u.version, bad)) S.updReady = null;
+    if (!bad.length) return;
+    try {
+      const m = JSON.parse(LS.get(UPDATE_META) || 'null');
+      if (!m || !bad.includes(m.version)) return;
+      LS.del(UPDATE_META);
+      if (window.caches) window.caches.open(UPDATE_CACHE).then(c => c.delete('/bwyfgw-wc/' + m.sha256)).catch(() => {});
+    } catch (e) { logError('updDrop', String((e && e.message) || e)); }
+  }
+  /** 저절로 바꾸지 않을 때의 안내. 누르면 바로 바꾸는 단추를 붙인다. */
+  function updBackNote(latest) {
+    S.updNoted = latest;
+    toast(`지금 쓰는 v${VERSION}에 문제가 있습니다. [지금 바꾸기]를 누르면 이전 버전(v${latest})으로 돌아갑니다.`);
+    const t = typeof root !== 'undefined' && root && root.querySelector('.toast');
+    if (t) { t.insertAdjacentHTML('beforeend', '<button data-act="updateNow">지금 바꾸기</button>'); if (typeof toastHold === 'function') toastHold(); }
+  }
+  /** 확인 결과가 나올 때마다: 거둬들인 것을 버리고, 자동 업데이트를 끈 사람에게는 화면을 열었을 때 한 번 알린다. */
+  function updSeen(i, quiet) {
+    updLast = i;
+    updDrop();
+    if (!quiet && S.open && S.settings.autoUpdate === false && !window.BWYFGW_DEMO && updBack(i) && S.updNoted !== i.latest) updBackNote(i.latest);
+  }
+  /**
+   * 배포 사이트에서 최신 묶음을 받아 SHA-256(및 공개키 설정 시 ECDSA P-256 서명)과 버전이 맞을 때만 돌려준다: {src, sha256, version, sig, withdrawn}.
+   * 배포 중인 버전이 바꿀 대상이 아니면(같거나 낮은 버전, 거둬들인 버전) 실행 파일을 받지 않고 null.
+   */
   async function updateFetch() {
     const opt = {cache: 'no-store', credentials: 'omit', redirect: 'error'};
     // 응답이 오지 않으면 autoUpdate 의 S.updBusy 가 켜진 채 남아 다음 자동 확인과 '지금 바꾸기'가 막힌다.
@@ -50,6 +87,9 @@
     };
     const m = await get(UPDATE_BASE + 'current.json', 10000, '버전 정보', r => r.json());
     if (!/^[a-f0-9]{64}$/.test(m.sha256 || '') || m.file !== 'gw-live-' + m.sha256 + '.js') throw new Error('버전 정보가 올바르지 않습니다');
+    if (!/^\d+\.\d+\.\d+$/.test(m.version || '')) throw new Error('버전 정보에 버전 번호가 없습니다');
+    const withdrawn = R.withdrawnList(m.withdrawn);
+    if (!R.updateStep(VERSION, m.version, withdrawn)) return null;
     const src = await get(UPDATE_BASE + m.file, 30000, '실행 파일', r => r.text());
     const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(src));
     if (Array.from(new Uint8Array(d), x => x.toString(16).padStart(2, '0')).join('') !== m.sha256) throw new Error('실행 파일 무결성 확인 실패');
@@ -71,7 +111,8 @@
     }
     const version = (src.slice(0, 200).match(/live bundle v(\d+\.\d+\.\d+)/) || [])[1] || '';
     if (!version) throw new Error('실행 파일의 버전을 알 수 없습니다');
-    return {src, sha256: m.sha256, version, sig};
+    if (version !== m.version) throw new Error('실행 파일의 버전이 안내된 버전과 다릅니다');
+    return {src, sha256: m.sha256, version, sig, withdrawn};
   }
   /** 확장 프로그램용 보관: 받아 둔 묶음을 이 브라우저에 두어, 다음에 그룹웨어를 열 때 내려받지 않고 바로 새 버전으로 시작한다(확장의 mount.js가 읽는다). */
   async function updateStore(u) {
@@ -97,18 +138,21 @@
     if (!allowed('updateCheck')) { toast('업데이트 확인이 관리자 설정으로 꺼져 있습니다.'); return; }
     if (window.BWYFGW_DEMO) { toast('둘러보기 화면에서는 버전을 바꾸지 않습니다. 실제 그룹웨어에서 눌러 주세요.'); return; }
     if (S.updBusy || !leavePane()) return;
-    const had = typeof updDraft === 'function' && updDraft(), drop = () => confirm('저장하지 않은 내용이 있습니다. 버리고 새 버전으로 바꿀까요?');
+    if (typeof updDrop === 'function') updDrop();
+    const word = typeof updBack === 'function' && updBack(updKnown()) ? '이전 버전' : '새 버전';
+    const had = typeof updDraft === 'function' && updDraft(), drop = () => confirm(`저장하지 않은 내용이 있습니다. 버리고 ${word}으로 바꿀까요?`);
     if (had && !drop()) return;
-    S.updBusy = true; toast('새 버전을 받는 중입니다…');
+    S.updBusy = true; toast(`${word}을 받는 중입니다…`);
     try {
       const u = S.updReady || await updateFetch();
+      if (!u) { S.updBusy = false; toast('지금은 바꿀 버전이 없습니다. 잠시 뒤 업데이트를 다시 확인해 주세요.'); return; }
       await updateStore(u);
       if (!had && typeof updDraft === 'function' && (updDraft() || (S.pane && S.pane.dirty)) && !drop()) { S.updReady = u; S.updBusy = false; return; } // 받는 동안 새로 적은 것
       S.updReady = null;
       updateApply(u, true);
     } catch (e) {
       S.updBusy = false; logError('update', String((e && e.message) || e));
-      const msg = `새 버전으로 바꾸지 못했습니다(${String((e && e.message) || e).slice(0, 60)}). 그룹웨어를 새로고침한 뒤 북마크 "GW 비서 열기"를 눌러 주세요.`;
+      const msg = `${word}으로 바꾸지 못했습니다(${String((e && e.message) || e).slice(0, 60)}). 그룹웨어를 새로고침한 뒤 북마크 "GW 비서 열기"를 눌러 주세요.`;
       toast(msg);
       if (typeof root !== 'undefined' && root && root.host && !root.host.isConnected) window.alert(msg);
     }
@@ -118,6 +162,7 @@
    * - 버튼만 떠 있을 때(닫혀 있을 때): 바로 바꾼다. 화면에는 버튼이 잠깐 다시 그려질 뿐이다.
    * - 열어서 쓰는 중: 건드리지 않는다. 닫는 순간(또는 다음에 열 때) 바뀐다. 급하면 업데이트 내역의 "지금 바꾸기".
    * 같은 묶음은 한 탭에서 한 번만 시도한다(문제가 있는 배포가 화면을 계속 다시 그리지 않게).
+   * 지금 버전을 운영자가 거둬들였으면 같은 조건으로 배포 중인 이전 버전으로 돌아간다(updBack).
    */
   const updBootAt = Date.now();
   // v1.74.2: 마지막으로 손댄 때(마우스·키보드·스크롤). 2분 넘게 쉬면 열어 둔 채로도 바꾼다(R.updateIdleOk).
@@ -139,14 +184,16 @@
     } catch { return false; }
   };
   async function autoUpdate(force) {
-    if (S.updBusy || window.BWYFGW_DEMO || !allowed('updateCheck') || S.settings.autoUpdate === false) return;
+    if (S.updBusy || window.BWYFGW_DEMO || !allowed('updateCheck')) return;
+    // 꺼 두었으면 바꾸지 않는다. 열어 둔 동안에는 거둬들인 버전인지만 확인해 알린다(updSeen).
+    if (S.settings.autoUpdate === false) { if (S.open) await checkUpdate(false); return; }
     const i = await checkUpdate(!!force);
-    if (!i || !i.latest || R.compareVersions(i.latest, VERSION) <= 0) return;
+    if (!i || !i.latest || (R.compareVersions(i.latest, VERSION) <= 0 && !updBack(i))) return;
     if (!S.updReady || R.compareVersions(i.latest, S.updReady.version) > 0) {
       S.updBusy = true;
       try {
         const u = await updateFetch();
-        if (R.compareVersions(u.version, VERSION) <= 0) return;
+        if (!u) return;
         await updateStore(u);
         S.updReady = u;
       } catch (e) {
@@ -163,17 +210,20 @@
   const updDraft = () => !!((typeof todoUnsaved === 'function' && todoUnsaved()) || (typeof resUnsaved === 'function' && resUnsaved())
     || $('#overlay [data-touched="1"], .toast [data-keep]') || ($('#chInput')?.value || (S.chat && S.chat.draft) || '').trim());
   function autoUpdateApply(reopen) {
+    if (typeof updDrop === 'function') updDrop();
     const u = S.updReady;
     if (!u || S.settings.autoUpdate === false) return false; // 받아 둔 뒤에 껐으면 이 화면에서는 바꾸지 않는다
     if ((S.pane && S.pane.dirty) || (typeof updDraft === 'function' && updDraft())) return false;
-    let tried = ''; try { tried = sessionStorage.getItem(UPDATE_META) || ''; } catch {}
-    if (tried === u.sha256) return false;
+    const back = typeof updBack === 'function' && R.compareVersions(u.version, VERSION) < 0;
+    // 이 탭에서 시도한 묶음들. 두 버전 사이를 오갈 수 있어 마지막 하나가 아니라 최근 10개를 기억한다.
+    let tried = []; try { tried = (sessionStorage.getItem(UPDATE_META) || '').split(',').filter(Boolean); } catch {}
+    if (tried.includes(u.sha256)) { if (back && S.open && S.updNoted !== u.version) updBackNote(u.version); return false; }
     if (S.open && !reopen && typeof updIdle === 'function' && updIdle()) reopen = true;
     if (S.open && !reopen) {
-      if (S.updNoted !== u.version) { S.updNoted = u.version; renderNav(); toast(`새 버전 v${u.version} 을 받아 두었습니다. 2분쯤 손대지 않거나 GW 비서를 닫으면 자동으로 바뀝니다(보던 화면 그대로).`); }
+      if (S.updNoted !== u.version) { S.updNoted = u.version; renderNav(); toast(`${back ? `v${VERSION}에 문제가 있어 이전 버전(v${u.version})으로 돌아갑니다.` : `새 버전 v${u.version} 을 받아 두었습니다.`} 2분쯤 손대지 않거나 GW 비서를 닫으면 자동으로 바뀝니다(보던 화면 그대로).`); }
       return false;
     }
-    try { sessionStorage.setItem(UPDATE_META, u.sha256); } catch {}
+    try { sessionStorage.setItem(UPDATE_META, [...tried, u.sha256].slice(-10).join(',')); } catch {}
     S.updReady = null;
     try { updateApply(u, !!reopen); return true; } catch (e) { logError('autoUpdate.apply', String((e && e.message) || e)); return false; }
   }
@@ -188,10 +238,15 @@
   function updateStop() { clearInterval(updateTimer); clearInterval(updApplyTimer); clearTimeout(updateFirst); document.removeEventListener('visibilitychange', onUpdateVisible); for (const ev of UPD_ACTS) document.removeEventListener(ev, updMark, {capture: true}); }
   async function checkUpdate(force) {
     if (!allowed('updateCheck')) return null;
-    const cached = store.get('updateInfo', null);
-    if (!force && cached && /^\d+\.\d+\.\d+$/.test(cached.latest || '') && Date.now() - cached.at < 3 * 60e3 && R.compareVersions(cached.latest, VERSION) >= 0) return cached; // 10분. 방금 갱신돼 설치본이 더 새것이면 다시 확인한다
+    const cached = store.get('updateInfo', null), seen = i => { if (typeof updSeen === 'function') updSeen(i, !!force); return i; };
+    if (!force && cached && /^\d+\.\d+\.\d+$/.test(cached.latest || '') && Date.now() - cached.at < 3 * 60e3 && R.compareVersions(cached.latest, VERSION) >= 0) return seen(cached); // 10분. 방금 갱신돼 설치본이 더 새것이면 다시 확인한다
+    // 거둬들인 버전을 쓰는 동안에는 배포 중인 버전이 더 낮은 것이 정상이다. 매번 다시 요청하지 않는다.
+    if (!force && cached && Date.now() - cached.at < 3 * 60e3 && typeof updBack === 'function' && updBack(cached)) return seen(cached);
     // 실패한 확인도 10분은 다시 요청하지 않는다(접속이 막힌 곳에서 열 때마다 기다리지 않게, 요청 한도도 아끼게).
-    if (!force && cached && !cached.latest && cached.err && Date.now() - cached.at < 10 * 60e3) return cached;
+    if (!force && cached && !cached.latest && cached.err && Date.now() - cached.at < 10 * 60e3) return seen(cached);
+    // 배포 사이트를 읽지 못하면 직전에 알던 거둬들임 목록을 그대로 둔다. 한 번도 읽지 못했으면 '없음'이 아니라 모르는 것이라 비워 둔다.
+    const last = typeof updKnown === 'function' ? updKnown() : cached, kept = last && Array.isArray(last.withdrawn) ? {withdrawn: R.withdrawnList(last.withdrawn)} : {};
+    const done = info => { store.set('updateInfo', info); return seen(info); };
     // 한 번 받는 데 10초까지 기다린다(본문까지 포함). 느린 접속에서 6초 만에 끊어 '확인하지 못했습니다'가 나오던 것을 줄인다(v1.184.1).
     const get = async (url, opts) => { const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 10000); try { const r = await fetch(url, {...opts, signal: ctl.signal}); return {r, j: r.ok ? await r.json() : null}; } finally { clearTimeout(tm); } };
     // 영어 시스템 문구(signal is aborted without reason 등)를 그대로 보이지 않는다.
@@ -201,7 +256,10 @@
     for (let n = 0; n < 2; n++) {
       try {
         const {j: m} = await get(UPDATE_BASE + 'current.json', {cache: 'no-store', credentials: 'omit', redirect: 'error'});
-        if (m && /^\d+\.\d+\.\d+$/.test(m.version || '') && /^[a-f0-9]{64}$/.test(m.sha256 || '')) { const info = {at: Date.now(), latest: m.version, err: '', url: UPDATE_BASE, src: 'pages'}; store.set('updateInfo', info); return info; }
+        if (m && /^\d+\.\d+\.\d+$/.test(m.version || '') && /^[a-f0-9]{64}$/.test(m.sha256 || '')) {
+          const withdrawn = R.withdrawnList(m.withdrawn), bad = withdrawn.includes(m.version); // 배포 중인 버전 자체를 거둬들였으면 최신이라고 알리지 않는다
+          return done({at: Date.now(), latest: bad ? '' : m.version, err: bad ? `배포 중인 v${m.version}은 운영자가 거둬들인 버전입니다` : '', url: UPDATE_BASE, src: 'pages', withdrawn});
+        }
         break; // 응답은 왔지만 버전이 없다(예전 배포): 다시 받아도 같으니 ②로
       } catch (e) { why1 = why(e); }
     }
@@ -210,10 +268,12 @@
       const {r, j} = await get('https://api.github.com/repos/sysmetrix/groupware/releases/latest', {headers: {Accept: 'application/vnd.github+json'}});
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const tag = String(j.tag_name || '').replace(/^v/, '');
-      const info = {at: Date.now(), latest: /^\d+\.\d+\.\d+$/.test(tag) ? tag : '', err: /^\d+\.\d+\.\d+$/.test(tag) ? '' : `알 수 없는 릴리스 번호 ${tag.slice(0, 20) || '(없음)'}`, url: /^https:\/\/github\.com\/sysmetrix\//.test(j.html_url || '') ? j.html_url : ''};
-      store.set('updateInfo', info);
-      return info;
-    } catch (e) { const info = {at: Date.now(), latest: '', url: '', err: (why1 ? `배포 사이트: ${why1} · GitHub: ` : '') + why(e)}; store.set('updateInfo', info); return info; }
+      // 릴리스는 거둬들임을 모른다. 거둬들인 버전이거나, 지금 버전이 거둬들여졌는데 더 새것이 아니면 최신이라고 하지 않는다.
+      const bad = kept.withdrawn || [];
+      if (bad.includes(tag) || (bad.includes(VERSION) && R.compareVersions(tag, VERSION) <= 0)) return done({at: Date.now(), latest: '', url: '', err: '거둬들인 버전이 있어 배포 사이트에서만 확인합니다', ...kept});
+      const info = {...kept, at: Date.now(), latest: /^\d+\.\d+\.\d+$/.test(tag) ? tag : '', err: /^\d+\.\d+\.\d+$/.test(tag) ? '' : `알 수 없는 릴리스 번호 ${tag.slice(0, 20) || '(없음)'}`, url: /^https:\/\/github\.com\/sysmetrix\//.test(j.html_url || '') ? j.html_url : ''};
+      return done(info);
+    } catch (e) { return done({...kept, at: Date.now(), latest: '', url: '', err: (why1 ? `배포 사이트: ${why1} · GitHub: ` : '') + why(e)}); }
   }
 
   // ---------- 데이터 관리 ----------
@@ -290,7 +350,7 @@
     add('작업 기록 점검', au.ok, au.ok ? `${au.checked}건 이상 없음` : `이상 감지: ${au.reason}`);
     add('그룹웨어 연결', true, `읽기 전용 ${GW.readOnlyEndpoints().length}개 + 사용자 동작 시 자원예약(/schres/rs121A06)·개인 ToDo(/kiss prj001A01·02·03·07)·알림 읽음 표시(/event/event02A03)`);
     const up = store.get('updateInfo', null);
-    if (up && up.latest) { const c = R.compareVersions(up.latest, VERSION); add('최신 버전', c <= 0, c > 0 ? `새 버전 ${up.latest} 이 있습니다` : '최신입니다'); }
+    if (up && up.latest) { const c = R.compareVersions(up.latest, VERSION), back = typeof updBack === 'function' && updBack(up); add('최신 버전', c <= 0 && !back, back ? `지금 쓰는 v${VERSION}은 문제가 있어 거둬들인 버전입니다. 이전 버전 v${up.latest}이 배포 중입니다` : c > 0 ? `새 버전 ${up.latest} 이 있습니다` : '최신입니다'); }
     else add('최신 버전', !(up && up.err) && allowed('updateCheck'), !allowed('updateCheck') ? '업데이트 확인이 관리자 설정으로 꺼져 있습니다' : up && up.err ? `확인하지 못함(${up.err})` : '아직 확인 전');
     const errs = store.get('errors', []);
     add('최근 오류', errs.length === 0, errs.length ? `${errs.length}건의 과거 오류 기록 (마지막: ${R.maskSensitive(errs[errs.length - 1].where)} · ${Number.isFinite(new Date(errs[errs.length - 1].at).getTime()) ? new Date(errs[errs.length - 1].at).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul'}) + ' KST' : '시각 미확인'}). 현재 장애 여부는 별도 확인이 필요합니다` : '없음');
@@ -316,7 +376,7 @@
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
       <h2 class="u-m-0-0-4px u-fs-18px">진단</h2><div class="muted u-mb-10px">문제가 생기면 이 보고서를 복사해 담당자에게 전달하세요. 이메일·전화번호·사번은 자동으로 가려집니다.</div>
       ${rows.map(r => `<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><b style="width:20px;color:${r.ok ? 'var(--ok)' : 'var(--hi)'}">${r.ok ? '✓' : '!'}</b><div class="u-flex-1"><b>${esc(r.name)}</b><div class="muted u-fs-13px">${esc(r.detail)}</div></div></div>`).join('')}
-      <div class="acts u-mt-12px"><button class="btn sm primary" data-act="govCopyDiag">진단 보고서 복사</button><button class="btn sm" data-act="govUpdate">업데이트 다시 확인</button><button class="btn sm" data-act="openData">데이터 관리</button></div></div></div>`;
+      <div class="acts u-mt-12px">${typeof updBack === 'function' && updBack(updKnown()) ? '<button class="btn sm primary" data-act="updateNow">이전 버전으로 지금 바꾸기</button>' : ''}<button class="btn sm primary" data-act="govCopyDiag">진단 보고서 복사</button><button class="btn sm" data-act="govUpdate">업데이트 다시 확인</button><button class="btn sm" data-act="openData">데이터 관리</button></div></div></div>`;
   }
   async function govUpdate() {
     // 누른 화면(업데이트 내역 또는 진단)을 그대로 다시 그린다.
@@ -327,6 +387,7 @@
     // 확인하지 못한 것을 "최신"이라고 말하지 않는다.
     if (!i) toast('업데이트 확인이 관리자 설정으로 꺼져 있어 확인하지 않았습니다.');
     else if (!i.latest) toast(`업데이트를 확인하지 못했습니다${i.err ? `(${i.err})` : ''}. 잠시 뒤 [업데이트 다시 확인]을 눌러 보세요.`);
+    else if (typeof updBack === 'function' && updBack(i)) updBackNote(i.latest);
     else if (R.compareVersions(i.latest, VERSION) > 0) toast(`새 버전 v${i.latest} 이 있습니다. 업데이트 내역에서 \"지금 바꾸기\"를 누르면 바로 바뀝니다.`);
     else toast(`최신 버전입니다(v${VERSION}).`);
     const redraw = () => { if (fromLog) openChangelog(); else { closeOverlay(); S.paletteOpen = true; drawDiag(); } };
