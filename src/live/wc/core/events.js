@@ -190,14 +190,16 @@
   function toast(msg, withUndo = false) {
     let t = root.querySelector('.toast');
     if (!t) { t = document.createElement('div'); wcEl.append(t); }
+    const keep = t.querySelector('[data-keep]'); // 남겨야 하는 단추는 다음 알림에도 이어 붙인다
     const err = !withUndo && typeof R === 'object' && R && typeof R.toastKind === 'function' && R.toastKind(msg) === 'error';
     t.className = err ? 'toast err' : 'toast';
     t.setAttribute('role', err ? 'alert' : 'status');
     t.innerHTML = `<span>${esc(msg)}</span>${withUndo ? '<button data-act="toastUndo">되돌리기</button>' : err ? '<button data-act="toastClose" aria-label="알림 닫기">닫기</button>' : ''}`;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.remove(), withUndo ? 9000 : err ? 12000 : 6000);
+    if (keep) { t.append(keep); toastHold(); }
   }
-  // 지금 알림을 저절로 사라지지 않게 하고 맨 끝에 닫기 단추를 하나 둔다. 다음 알림이 뜨면 평소처럼 바뀐다.
+  // 지금 알림을 저절로 사라지지 않게 하고 맨 끝에 닫기 단추를 하나 둔다.
   function toastHold() {
     const t = root.querySelector('.toast'); if (!t) return;
     clearTimeout(toastTimer);

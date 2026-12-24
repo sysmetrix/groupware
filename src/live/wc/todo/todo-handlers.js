@@ -42,11 +42,14 @@
     if (TD.subEdit || (((($('#tdeSub') || {}).value) || '').trim())) return true;
     if ((TD.edFiles && TD.edFiles.length) || (TD.edDrop && TD.edDrop.length)) return true;
     if (!TD.dirty) return false;
+    if (TD.uncertain || TD.subRecovery?.length) return true; // 저장하지 못하고 남긴 체크리스트·결과 미확인
     if (TD.sel === 'new') return !!(TD.saveTried || TD.uncertain || !TD.newBase || todoNewSnap() !== TD.newBase); // 저장하다 남은 것은 처음과 같아도 묻는다
     const base = TD.editBase, f = base && $('#tdeTitle') ? todoReadEditor() : null;
     if (!base || !f || f.err) return true;
     return Object.keys(todoEditorDiff(base, f)).length > 0;
   }
+  /** 할 일 편집기에 저장하지 않은 것이 있거나 저장하는 중인지. */
+  const todoUnsaved = () => !!(TD.sel && (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean) || todoHasChanges()));
   function todoForceClose() { const wasOver = !!TD.over; todoSubEditEnd(); TD.sel = ''; if (typeof todoFilesReset === 'function') todoFilesReset(); else TD.edFiles = null; TD.dirty = false; TD.draft = null; TD.edMeta = null; todoCleanupWorkspace(); const previous = todoReturnFocus; todoReturnFocus = null; if (!wasOver) renderMain(); if (previous?.element?.isConnected) previous.element.focus(); else { const candidates = [...root.querySelectorAll('[data-act]')]; (candidates.find(x => x.dataset.act === previous?.act && (!previous.id || x.dataset.id === previous.id)) || root.querySelector('[data-act=tdNew]'))?.focus(); } }
   function todoAskClose() {
     closeOverlay(); S.paletteOpen = true;

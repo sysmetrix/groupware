@@ -155,10 +155,11 @@ export function buildUsageReport(sources, names, {now = Date.now(), days = 28} =
     dropped += src.dropped;
     if (src.type === 'log') {
       const inRange = Object.entries(src.log.days).filter(([d]) => d >= from && d <= to);
-      if (!inRange.length) { outside++; return; }
+      const st = USAGE_STARTS.flatMap(({id}) => (src.log.start?.[id] || []).filter(x => usageDay(x.at) >= from && usageDay(x.at) <= to).map(x => [id, x]));
+      for (const [id, x] of st) start[id].push(x);
+      if (!inRange.length) { if (st.length) used++; else outside++; return; }
       used++; personDays += inRange.length;
       logs.push({index, days: inRange});
-      for (const {id} of USAGE_STARTS) start[id].push(...(src.log.start?.[id] || []));
       for (const [day, kinds] of inRange) {
         dates.add(day);
         const touched = new Set();

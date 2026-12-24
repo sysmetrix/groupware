@@ -125,3 +125,18 @@ test('재는 곳이 이어져 있다', () => {
   for (const f of ['close', 'destroy']) assert.match(life, new RegExp(`function ${f}\\(\\) \\{[^\\n]*startStop\\(\\);`));
   assert.match(read('wc/core/data.js'), /finally \{ S\.loading = false;[^\n]*\n[^\n]*startData\(deferRender\);/);
 });
+
+test('계정 확인 전에 연 측정은 처음 확인된 계정의 것이고, 날짜는 잰 때의 날짜다', () => {
+  const c = harness({key: 'default'}); c.startOpen(); c.paint(); c.currentKey = c.page = 'U1'; Object.assign(c.S, OK); c.startData(false); c.paint();
+  c.currentKey = c.page = 'U2'; c.usageViewCheck(); assert.deepEqual(c.got('U2'), {}, '적기 전에 바뀐 계정에는 남기지 않는다');
+  const d = harness(); d.wall = Date.parse('2026-12-20T14:59:59Z'); // 한국 시각 23:59:59
+  d.startOpen(); d.paint(); d.clock = 4000; d.usageViewCheck();
+  assert.equal(U.usageDay(JSON.parse(d.mem.get('U1:usage')).start.open[0].at), U.usageDay(d.wall - 0));
+});
+
+test('보고서: 화면·버튼 횟수가 없는 파일의 시작 시간도 기간 안이면 센다', () => {
+  const names = {views: [], viewParent: {}, acts: [], tools: [], aiOnly: []}, log = fill('open', [10, 20, 30, 40, 50]);
+  const src = {type: 'log', log: U.usageNormalize(log), dropped: 0};
+  const inside = buildUsageReport([src], names, {now: T0}); assert.equal(inside.starts.find(x => x.id === 'open').n, 5); assert.deepEqual([inside.used, inside.outside], [1, 0]);
+  const later = buildUsageReport([src], names, {now: T0 + 50 * 864e5}); assert.equal(later.starts.find(x => x.id === 'open').n, 0); assert.equal(later.outside, 1);
+});

@@ -463,6 +463,7 @@
   let attReopen = null, attReopenSeq = 0; // {id, owner, spec, st}
   const attReopenLive = rec => !!(rec && rec === attReopen && rec.owner && rec.owner !== 'default' && S.userKey === rec.owner && (typeof getUserKey !== 'function' || getUserKey() === rec.owner));
   function attReopenKeep(spec, st) {
+    root.querySelector('.toast [data-act="attReopen"]')?.remove(); // 이전 신청의 단추
     attReopen = {id: ++attReopenSeq, owner: st.owner, spec, st: {...st}};
     if (!attReopenLive(attReopen)) attReopen = null;
   }
@@ -473,7 +474,7 @@
   }
   function attReopenToastBtn(rec) {
     if (!attReopenLive(rec)) return;
-    root.querySelector('.toast')?.insertAdjacentHTML('beforeend', `<button data-act="attReopen" data-v="${esc(rec.id)}">적은 값으로 다시 열기</button>`);
+    root.querySelector('.toast')?.insertAdjacentHTML('beforeend', `<button data-keep data-act="attReopen" data-v="${esc(rec.id)}">적은 값으로 다시 열기</button>`);
     if (typeof toastHold === 'function') toastHold(); // 사라지면 다시 열 길이 없으므로 닫을 때까지 둔다
   }
   // 자동 입력이 끝난 뒤: 시도했으면 값을 지우고, 결과 창 없이 알림만 갔거나 양식을 열지 못했으면 알림에 단추를 붙인다.

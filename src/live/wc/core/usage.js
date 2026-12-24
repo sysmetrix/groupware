@@ -53,7 +53,9 @@
   if (startOn) START.used = true;
   let startSeen = !startOn, startRun = null;
   const startQ = [];
-  const startPut = (id, w, owner) => { if (!w.hid && !document.hidden) startQ.push({id, ms: performance.now() - w.at, wall: w.wall, owner}); };
+  // 계정이 확인되기 전에 잰 값은 처음 확인된 계정의 것으로 정한다(적기 전에 계정이 바뀌어도 섞이지 않게)
+  const startOwn = () => { if (currentKey !== 'default') for (const x of startQ) if (x.owner === 'default') x.owner = currentKey; };
+  const startPut = (id, w, owner) => { if (!w.hid && !document.hidden) startQ.push({id, ms: performance.now() - w.at, wall: w.wall, owner}); startOwn(); };
   const startPaint = fn => requestAnimationFrame(() => setTimeout(fn, 0)); // 화면이 그려진 바로 뒤
   const startHas = () => !!(S.a && S.raw && !S.raw.sessionExpired && Object.values(S.raw.status || {}).some(s => s && s.ok));
   function startReady() { if (startOn) startPut('ready', START, currentKey); }
@@ -79,13 +81,14 @@
     try {
       const key = getUserKey();
       if (!startQ.length || currentKey === 'default' || key === 'default') return; // 계정이 확인될 때까지 들고 있는다
+      startOwn();
       const q = startQ.splice(0);
       if (!usageOn() || key !== currentKey) return;
       let log = store.get('usage', null), n = 0;
       const since = (log && log.since) || 0;
       for (const x of q) {
         // 다른 계정에서 쟀거나, 재기 시작한 뒤 기록을 지웠으면 적지 않는다
-        const next = (x.owner === 'default' || x.owner === currentKey) && x.wall > since ? R.usageStartAdd(log, x.id, x.ms) : null;
+        const next = x.owner === currentKey && x.wall > since ? R.usageStartAdd(log, x.id, x.ms, x.wall) : null;
         if (next) { log = next; n++; }
       }
       if (n) LS.set(getPrefix() + 'usage', JSON.stringify(log)); // store.set 을 쓰지 않는 까닭은 usageNote 와 같다

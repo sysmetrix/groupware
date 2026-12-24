@@ -14,8 +14,8 @@ const CLOSE = /<button data-act="toastClose"[^>]*>닫기<\/button>/g;
 function world() {
   let el = null, now = 0, seq = 0; const timers = new Map(), opened = [];
   const make = () => ({innerHTML: '', setAttribute() {}, remove() { if (el === this) el = null; },
-    insertAdjacentHTML(_p, h) { this.innerHTML += h; },
-    querySelector(q) { const act = q.match(/data-act="(\w+)"/)[1], re = new RegExp(`<button data-act="${act}"[^>]*>[^<]*</button>`), t = this; return re.test(t.innerHTML) ? {remove() { t.innerHTML = t.innerHTML.replace(re, ''); }, closest: () => t} : null; }});
+    insertAdjacentHTML(_p, h) { this.innerHTML += h; }, append(x) { this.innerHTML += x.html; },
+    querySelector(q) { const re = new RegExp(`<button (?=[^>]*${q.match(/\[(data-[^\]]+)\]/)[1]})[^>]*>[^<]*</button>`), t = this, hit = t.innerHTML.match(re); return hit ? {html: hit[0], remove() { t.innerHTML = t.innerHTML.replace(re, ''); }, closest: () => t} : null; }});
   const c = vm.createContext({
     R: {toastKind}, S: {userKey: 'U1'}, key: 'U1', getUserKey: () => c.key, esc: String, $: () => null, HOME_ACTS: {},
     document: {createElement: make}, wcEl: {append(x) { el = x; }},
@@ -50,9 +50,17 @@ test('계정이 바뀌면 남아 있던 단추를 눌러도 열리지 않는다'
   assert.deepEqual(c.opened, []); assert.match(c.html(), /계정이 바뀌었거나/);
 });
 
-test('다른 알림의 시간은 그대로이고, 남겨 둔 알림도 다음 알림이 바꾼다', () => {
+test('다른 알림의 시간은 그대로이고, 남겨 둔 단추는 다음 알림에도 이어진다', () => {
   for (const [args, ms] of [[['복사했습니다'], 6000], [['저장하지 못했습니다'], 12000], [['지웠습니다', true], 9000]]) {
-    const c = world(); c.stop('failed'); c.toast(...args);
-    assert.doesNotMatch(c.html(), /attReopen/); c.pass(ms - 1); assert.ok(c.html(), args[0]); c.pass(1); assert.equal(c.html(), null, args[0]);
+    let c = world(); c.toast(...args); c.pass(ms - 1); assert.ok(c.html(), args[0]); c.pass(1); assert.equal(c.html(), null, args[0]);
+    c = world(); c.stop('failed'); c.toast(...args); c.toast(...args); c.pass(600000);
+    assert.match(c.html(), new RegExp(args[0])); assert.equal(c.html().match(/data-act="attReopen"/g).length, 1); assert.equal(c.html().match(CLOSE).length, 1);
+    c.attReopenOpen(c.rec().id); assert.equal(c.html(), null); assert.equal(c.opened.length, 1);
   }
+});
+
+test('새 신청을 시작하면 이전 신청의 단추는 없어진다', () => {
+  const c = world(); c.stop('failed'); c.stop('failed'); c.pass(1000);
+  assert.equal(c.html().match(/data-act="attReopen"/g).length, 1);
+  assert.ok(c.html().includes(`data-v="${c.rec().id}"`));
 });
