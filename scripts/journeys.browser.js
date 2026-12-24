@@ -191,6 +191,21 @@
   await until(() => text(main()).length > 60, 6000);
   check('근태 화면에 남은 연차가 보임', /연차/.test(text(main())) && !BAD.test(text(main())), text(main()).slice(0, 160));
 
+  // v1.225: 신청 창에서 적던 내용이 있으면 Esc로 바로 사라지지 않고 먼저 묻는다.
+  const escKey = () => (root.activeElement || $('#overlay')).dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true, cancelable: true}));
+  const openAtt = async () => { click($('main [data-act="quickAtt"]')); const d = await until(() => $('.att-dlg'), 4000); await wait(120); return d; };
+  check('근태 신청 준비 창이 열림', await openAtt(), '창이 열리지 않았습니다');
+  escKey(); await wait(150);
+  check('고친 것이 없으면 Esc로 바로 닫힘', !$('.att-dlg'));
+  await openAtt();
+  const kind = $$('.att-dlg input[name="att_type"]').find(x => !x.checked); click(kind); await wait(200);
+  escKey(); await wait(150);
+  check('고친 뒤 Esc를 누르면 닫지 않고 물음', $('.att-dlg .ov-discard') && root.activeElement?.dataset.act === 'ovDiscardNo', '묻지 않았습니다');
+  escKey(); await wait(150);
+  check('다시 Esc를 누르면 창과 고른 값이 그대로임', $('.att-dlg') && !$('.ov-discard') && $('.att-dlg input[name="att_type"]:checked')?.value === kind?.value);
+  escKey(); await wait(150); click($('[data-act="ovDiscardYes"]')); await wait(150);
+  check('닫기를 고르면 닫힘', !$('.att-dlg'));
+
   // ---------- 3. 결과보고 기안 ----------
   journey = '3. 결과보고 기안';
   await nav('home');

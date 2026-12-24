@@ -21,6 +21,7 @@
   function expSync() {
     const e = S.exp, root_ = $('#expForm');
     if (!e || !root_) return;
+    if ($('#overlay')?.firstElementChild?.dataset?.touched === '1') e.touched = true; // 다시 그려도 '적던 내용 있음'을 잇는다
     for (const inp of root_.querySelectorAll('[data-f]')) {
       const [kind, i, k] = inp.dataset.f.split('.');
       if (kind === 'planned') { e.planned = inp.value; continue; }
@@ -28,8 +29,23 @@
     }
   }
   const expField = (kind, i, k, label, val, ph = '', w = '') => `<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);${w}">${label}<input class="inp" data-f="${kind}.${i}.${k}" value="${esc(val)}" placeholder="${esc(ph)}" inputmode="${k === 'amount' || k === 'date' || k === 'account' ? 'numeric' : 'text'}" style="height:34px"></label>`;
-  const expOpenCards = () => (typeof cduSyncOwner === 'function' && cduSyncOwner() && typeof CDU === 'object' && CDU && CDU.data && Array.isArray(CDU.data.rows)) ? R.cduView(CDU.data.rows, {state: 'open'}).rows.slice(0, 12) : [];
-  const expOpenEtax = () => (typeof etxSyncOwner === 'function' && etxSyncOwner() && typeof ETX === 'object' && ETX && ETX.data && Array.isArray(ETX.data.rows)) ? R.etxView(ETX.data.rows, {state: 'open'}).rows.slice(0, 12) : [];
+  const expOpenCards = () => (typeof cduSyncOwner === 'function' && cduSyncOwner() && typeof CDU === 'object' && CDU && CDU.data && Array.isArray(CDU.data.rows)) ? R.cduView(CDU.data.rows, {state: 'open'}).rows : [];
+  const expOpenEtax = () => (typeof etxSyncOwner === 'function' && etxSyncOwner() && typeof ETX === 'object' && ETX && ETX.data && Array.isArray(ETX.data.rows)) ? R.etxView(ETX.data.rows, {state: 'open'}).rows : [];
+  // 불러올 증빙은 12건씩 보이고, 남은 건수와 [더 보기]를 함께 둔다.
+  const EXP_PAGE = 12;
+  const expPick = (kind, title, rows, chip) => {
+    const n = Math.min(rows.length, (S.exp.shown && S.exp.shown[kind]) || EXP_PAGE), left = rows.length - n;
+    return `<details class="u-m-6px-0" data-exp-pick="${kind}"${n > EXP_PAGE ? ' open' : ''}><summary class="muted u-cursor-pointer u-fs-13px">${title}에서 불러오기 (${rows.length}건${left ? ` 중 ${n}건 표시` : ''})</summary><div class="u-d-flex u-flex-wrap-wrap u-gap-6px u-mt-6px">${rows.slice(0, n).map(chip).join('')}${left ? `<button class="btn sm ghost" data-act="expMore" data-kind="${kind}">더 보기 (${left}건 남음)</button>` : ''}</div></details>`;
+  };
+  function expMore(kind) {
+    expSync();
+    const e = S.exp;
+    if (!e) return;
+    const from = (e.shown && e.shown[kind]) || EXP_PAGE;
+    e.shown = {...e.shown, [kind]: from + EXP_PAGE};
+    expRender();
+    $('#overlay').querySelectorAll(`[data-exp-pick="${kind}"] .chip`)[from]?.focus(); // 새로 나온 첫 건으로
+  }
   function expImportCard(idx) {
     expSync();
     const e = S.exp, r = expOpenCards()[+idx];
@@ -37,7 +53,7 @@
     const row = {date: String(r.date || '').replace(/\D/g, ''), merchant: r.place || '', amount: String(r.amount || ''), approval: r.approvalNo || ''};
     const emptyIdx = e.cards.findIndex(c => !c.date && !c.merchant && !c.amount && !c.approval);
     if (emptyIdx >= 0) e.cards[emptyIdx] = row; else e.cards.push(row);
-    e.res = null; expRender();
+    e.touched = true; e.res = null; expRender();
     toast(`카드 내역(${r.place})을 불러왔습니다.`);
   }
   function expImportEtax(idx) {
@@ -49,7 +65,7 @@
     const row = {payee: r.supplier || '', bank: '', account: '', amount: String(available), date: String(r.date || '').replace(/\D/g, ''), memo: r.item || ''};
     const emptyIdx = e.transfers.findIndex(t => !t.payee && !t.amount && !t.account);
     if (emptyIdx >= 0) e.transfers[emptyIdx] = row; else e.transfers.push(row);
-    e.res = null; expRender();
+    e.touched = true; e.res = null; expRender();
     toast(`세금계산서(${r.supplier})를 불러왔습니다. 은행·계좌번호를 입력하세요.`);
   }
   async function expLoadEvidence(kind) {
@@ -68,7 +84,7 @@
         if (!stillOpen() || !etxSyncOwner() || ETX.owner !== owner) return;
         ETX.data = d;
       }
-      if (stillOpen()) expRender();
+      if (stillOpen()) { expSync(); expRender(); } // 읽는 동안 적은 내용을 지키고 다시 그린다
     } catch (err) { if (stillOpen()) toast('증빙 내역을 읽지 못했습니다: ' + String((err && err.message) || err).slice(0, 80)); }
   }
   function expRender() {
@@ -77,10 +93,10 @@
     const p = e.p;
     const oc = expOpenCards(), oe = expOpenEtax();
     const cardPick = oc.length
-      ? `<details class="u-m-6px-0"><summary class="muted u-cursor-pointer u-fs-13px">결의 전 법인카드에서 불러오기 (${oc.length}건)</summary><div class="u-d-flex u-flex-wrap-wrap u-gap-6px u-mt-6px">${oc.map((r, i) => `<button class="chip" data-act="expImportCard" data-i="${i}">${esc(R.cduDayLabel(r.date))} ${esc(r.place)} · ${expWon(r.amount)}</button>`).join('')}</div></details>`
+      ? expPick('card', '결의 전 법인카드', oc, (r, i) => `<button class="chip" data-act="expImportCard" data-i="${i}">${esc(R.cduDayLabel(r.date))} ${esc(r.place)} · ${expWon(r.amount)}</button>`)
       : `<button class="btn sm ghost" data-act="expLoadEvidence" data-kind="card">결의 전 카드 불러오기</button>`;
     const etaxPick = oe.length
-      ? `<details class="u-m-6px-0"><summary class="muted u-cursor-pointer u-fs-13px">결의 전 세금계산서에서 불러오기 (${oe.length}건)</summary><div class="u-d-flex u-flex-wrap-wrap u-gap-6px u-mt-6px">${oe.map((r, i) => `<button class="chip" data-act="expImportEtax" data-i="${i}">${esc(R.cduDayLabel(r.date))} ${esc(r.supplier)} · ${r.status === 'partial' ? `총액 ${expWon(r.sum)} · 잔액 ${expWon(Number(r.balance))}` : expWon(r.sum)}</button>`).join('')}</div></details>`
+      ? expPick('etax', '결의 전 세금계산서', oe, (r, i) => `<button class="chip" data-act="expImportEtax" data-i="${i}">${esc(R.cduDayLabel(r.date))} ${esc(r.supplier)} · ${r.status === 'partial' ? `총액 ${expWon(r.sum)} · 잔액 ${expWon(Number(r.balance))}` : expWon(r.sum)}</button>`)
       : `<button class="btn sm ghost" data-act="expLoadEvidence" data-kind="etax">결의 전 세금계산서 불러오기</button>`;
     const cards = e.cards.map((r, i) => `<div class="box" style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">${expField('cards', i, 'date', '사용일', r.date, '20261105', 'width:110px')}${expField('cards', i, 'merchant', '가맹점(사용처)', r.merchant, '', 'flex:1;min-width:140px')}${expField('cards', i, 'amount', '금액(원)', r.amount, '120000', 'width:120px')}${expField('cards', i, 'approval', '승인번호', r.approval, '선택', 'width:110px')}<button class="btn sm danger ghost" data-act="expDel" data-kind="cards" data-i="${i}" aria-label="카드 내역 삭제">${ic('x')}</button></div>`).join('');
     const trans = e.transfers.map((r, i) => `<div class="box" style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">${expField('transfers', i, 'payee', '받는 사람·업체', r.payee, '', 'flex:1;min-width:130px')}${expField('transfers', i, 'bank', '은행', r.bank, '', 'width:90px')}${expField('transfers', i, 'account', '계좌번호', r.account, '', 'width:170px')}${expField('transfers', i, 'amount', '금액(원)', r.amount, '', 'width:120px')}${expField('transfers', i, 'date', '이체일', r.date, '20261106', 'width:110px')}${expField('transfers', i, 'memo', '적요', r.memo, '선택', 'flex:1;min-width:110px')}<button class="btn sm danger ghost" data-act="expDel" data-kind="transfers" data-i="${i}" aria-label="이체 내역 삭제">${ic('x')}</button></div>`).join('');
@@ -99,6 +115,7 @@
       <h3 style="margin:16px 0 4px">계좌이체 내역</h3>${etaxPick}${trans || '<div class="muted">없음</div>'}<button class="btn sm" data-act="expAdd" data-kind="transfers">${ic('plus')}계좌이체 추가</button>
       </div>
       <div class="acts u-mt-16px"><button class="btn primary" data-act="expCheck">내용 확인하기</button><button class="btn ghost" data-act="expClose">취소</button></div>${result}`);
+    if (e.touched && $('#overlay').firstElementChild) $('#overlay').firstElementChild.dataset.touched = '1';
   }
   function expCheck() {
     expSync();
@@ -135,5 +152,5 @@
       <div class="muted u-fs-12px u-mt-8px">상신·결재는 하지 않습니다. 계좌번호는 화면에서만 가리고 복사에는 전체가 들어가며, 저장되는 기록에는 끝 4자리만 남습니다.</div>`);
   }
   function expAdd(kind) { expSync(); if (S.exp) { S.exp[kind].push(kind === 'cards' ? blankCard() : blankTrans()); S.exp.res = null; expRender(); } }
-  function expDel(kind, i) { expSync(); if (S.exp && S.exp[kind]) { S.exp[kind].splice(i, 1); S.exp.res = null; expRender(); } }
+  function expDel(kind, i) { expSync(); if (S.exp && S.exp[kind]) { S.exp[kind].splice(i, 1); S.exp.touched = true; S.exp.res = null; expRender(); } }
   function expClose() { S.exp = null; closeOverlay(); }

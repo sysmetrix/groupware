@@ -34,6 +34,7 @@
       const id = e.target && e.target.id;
       if (id === 'evFrom' && len > 0 && $('#evStart').value === $('#evEnd').value) $('#evTill').value = evAdd($('#evFrom').value, len); // 시작을 옮기면 길이를 지킨다
       if (id === 'evFrom' || id === 'evTill') len = evLen();
+      if (dlg.parentElement) dlg.parentElement.dataset.touched = '1'; // 달력으로 고른 날짜도 적던 내용으로 본다
       evSync();
     });
     evSync();

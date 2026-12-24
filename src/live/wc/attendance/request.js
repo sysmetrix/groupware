@@ -44,6 +44,9 @@
         attLoadLeavePreview(st, leave, paintLeave, retry);
         paintLeave();
       };
+      // 창을 다시 그려도 '적던 내용 있음'이 남게, 처음 값과 달라졌는지로 정한다(core/events.js overlayDiscardAsk가 읽는다).
+      const stKey = () => JSON.stringify(['type', 'kind', 'pay', 's', 'e', 'visit', 'purpose', 'content', 'reason', 'transport', 'binder', 'title'].map(k => String(st[k] || '')));
+      let first = '';
       const minuteStep = () => st.type === 'leave' && st.kind === '보상휴가' ? 1 : 10;
       const kindOf = () => (st.type === 'overtime' && st.pay === '보상' ? st.kind + '(보상)' : st.kind);
       const multiOf = () => (typeof attCanMultiDay === 'function' ? attCanMultiDay(st.type, st.kind) : st.type !== 'overtime');
@@ -106,6 +109,7 @@
           + '</div></div>'
           + '<div class="att-foot"><div class="att-foot-msg"><div id="att_err" role="alert"></div><span class="att-hint">그룹웨어에 신청을 저장하고 결재창까지 엽니다 · 마지막 [결재]는 직접</span></div><div class="att-foot-acts"><button type="button" class="btn" id="askNo">취소</button><button type="button" class="btn primary" id="askOk">신청하고 결재창 열기</button></div></div>'
           + '</div></div>';
+        if (!first) first = stKey(); else if (first !== stKey() && ov.firstElementChild) ov.firstElementChild.dataset.touched = '1';
         if (typeof attCtxPaint === 'function') attCtxPaint(st);
         const bodyEl = ov.querySelector('.att-body');
         if (bodyEl && prevScroll) bodyEl.scrollTop = prevScroll;

@@ -3,7 +3,7 @@
 //   src/live/workcenter.browser.js, src/live/collector.browser.js 의 VERSION
 //   src/live/changelog.mjs 의 CHANGELOG 맨 위(날짜는 한국 시간 오늘)
 //   package.json, package-lock.json 의 version
-// 그 뒤는 평소대로: npm run harness → 커밋 → PR. main에 합쳐지면 배포와 GitHub 릴리스는 자동이다(.github/workflows/pages.yml).
+// 그 뒤는 평소대로: npm run harness → 커밋 → PR. main에 합쳐지고 그 커밋의 CI가 통과하면 배포와 GitHub 릴리스는 자동이다(.github/workflows/pages.yml).
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';

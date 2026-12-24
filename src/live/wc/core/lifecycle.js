@@ -23,7 +23,7 @@
   const onPop = () => {
     if (!backArmed || !S.open) return;
     backArmed = false;
-    if (S.helpOpen || S.paletteOpen || S.menuOpen) { closeOverlay(); armBack(); return; }
+    if (S.helpOpen || S.paletteOpen || S.menuOpen) { if (!(typeof overlayDiscardAsk === 'function' && overlayDiscardAsk())) closeOverlay(); armBack(); return; } // 뒤로 가기(휴대폰)도 적던 내용이 있으면 묻는다
     if (S.pane.previewBack || (!S.focus && S.pane.url)) { returnFromOriginalScreen(); armBack(); return; }
     if (S.focus || S.sel) { if (S.focus) stopFocus(); else { S.sel = null; render(); } armBack(); return; }
     while (viewHistory.length) {
