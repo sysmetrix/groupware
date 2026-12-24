@@ -214,6 +214,9 @@
             const unsure = '저장 여부를 확인하지 못했습니다. 다시 예약하기 전에 그룹웨어 나의예약현황에서 확인하세요.';
             // 사용 기록: 올리기 시작할 때 시작을, 끝나면 결과를 한 번 적는다. 저장된 것을 다시 확인했을 때만 완료(done)다.
             const end = typeof usageTask === 'function' ? usageTask('reserve') : () => {};
+            // 답은 기다리지 않게 하고, 뒤에서 예약 현황을 다시 읽어 같은 예약이 보이면 완료로 적는다(화면 예약과 같은 기준).
+            const flat = x => String(x || '').replace(/[ \t\r\n]+/g, ' ').trim();
+            const seen = async () => (await GW.resourceBookings({from: v.start12.slice(0, 8), to: v.end12.slice(0, 8), resSeqs: [r.resSeq]})).some(b => String(b.resSeq) === String(r.resSeq) && !['RJ', 'CR', 'CA', 'AC'].includes(String(b.status || '').trim()) && b.start === v.start12 && b.end === v.end12 && flat(b.title) === flat(title));
             let out, outcome = 'unsure';
             try {
               out = await GW.reserveResource({resSeq: r.resSeq, title, start: v.start12, end: v.end12, desc: ''});
@@ -222,7 +225,7 @@
               if (e && CHAT_RES_NOT_SAVED.has(e.code)) outcome = 'fail';
               if (typeof logError === 'function') logError('chat.reserve', e.message);
               return {ok: false, text: (e && CHAT_RES_NOT_SAVED.has(e.code) ? '예약하지 못했습니다: ' : unsure + ' ') + String((e && e.message) || e).slice(0, 100), cards: [nav]};
-            } finally { end(outcome); }
+            } finally { if (outcome === 'unsure' && out && out.ok === true && !out.verifiedAfterTimeout) seen().then(y => end(y ? 'done' : 'unsure'), () => end('unsure')); else end(outcome); }
             if (!out || out.ok !== true || (out.verifiedAfterTimeout && out.identityVerified !== true)) return {ok: false, text: unsure, cards: [nav]};
             if (typeof logActionRecord === 'function') logActionRecord({command: `채팅 자원 예약: ${nm}`, type: '자원', target: title, summary: `${nm} ${iso} ${a.start}~${a.end} 예약을 올렸습니다${out.needsApproval ? '(승인 대기)' : ''}.`, steps: [], verified: true});
             resForgetBookings();

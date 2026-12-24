@@ -29,6 +29,7 @@ test('저장을 다시 확인했을 때만 완료, 모르면 미확인, 저장 �
   for (const [reserve, want] of cases) {
     const w = await card(reserve);
     try { await w.ok(); } catch { /* 결과 기록만 본다 */ }
+    await new Promise(r => setImmediate(r));
     assert.deepEqual(w.usage, ['reserve', want], String(reserve)); assert.equal(w.sent.length, 1);
   }
 });
@@ -38,4 +39,19 @@ test('결과를 남기다 예외가 나도 끝은 한 번 적히고, 권한이 �
   let w = await card(() => ({ok: true, identityVerified: true}), {logActionRecord: boom}); await assert.rejects(w.ok()); assert.deepEqual(w.usage, ['reserve', 'done']);
   w = await card(err('CONFLICT'), {logError: boom}); await assert.rejects(w.ok()); assert.deepEqual(w.usage, ['reserve', 'fail']);
   w = await card(() => ({ok: true})); w.c.allowed = () => false; assert.equal((await w.ok()).ok, false); assert.deepEqual(w.usage, []); assert.equal(w.sent.length, 0);
+});
+
+test('저장 뒤 예약 현황에 같은 예약이 보일 때만 완료로 적고, 답은 그 확인을 기다리지 않는다', async () => {
+  const run = async change => {
+    const w = await card(() => ({ok: true}));
+    let open; const gate = new Promise(r => { open = r; });
+    w.c.GW.resourceBookings = async () => { await gate; const b = w.sent[0]; return change({resSeq: b.resSeq, title: b.title, start: b.start, end: b.end, status: 'RC'}); };
+    assert.equal((await w.ok()).ok, true); assert.deepEqual(w.usage, ['reserve'], '답이 먼저 온다');
+    open(); await new Promise(r => setImmediate(r)); return w.usage;
+  };
+  assert.deepEqual(await run(b => [b]), ['reserve', 'done']);
+  assert.deepEqual(await run(() => []), ['reserve', 'unsure']);
+  assert.deepEqual(await run(b => [{...b, status: 'CA'}]), ['reserve', 'unsure']);
+  assert.deepEqual(await run(b => [{...b, title: '다른 예약'}]), ['reserve', 'unsure']);
+  assert.deepEqual(await run(() => { throw new Error('예시'); }), ['reserve', 'unsure']);
 });
