@@ -101,7 +101,7 @@
         const list = R.chatRankModels((j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name));
         if (list.length) { if (S.userKey === owner) store.set(slot, {at: Date.now(), list}); return list; }
         it.failAt = Date.now();
-      } catch (e) { it.failAt = Date.now(); logError(slot, e.message); } finally { it.run = null; }
+      } catch (e) { it.failAt = Date.now(); if (S.userKey === owner && (typeof getUserKey !== 'function' || getUserKey() === owner)) logError(slot, e.message); } finally { it.run = null; }
       return null;
     })();
     return within(it.run);
