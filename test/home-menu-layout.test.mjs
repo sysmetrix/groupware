@@ -41,7 +41,7 @@ test('근태 한 줄: 확인하지 못한 값은 확인 불가로 남기고, 근
 });
 
 test('홈: 먼저 할 일 → 오늘 현황(핵심 4 줄) | 오른쪽 일정·참고, 비서 대화는 맨 아래', () => {
-  const hv = read('wc/home/home-view.js');
+  const hv = read('wc/home/home-view.js') + '\n' + read('wc/home/home-rail-view.js');
   const vHome = hv.slice(hv.indexOf('function vHome()'), hv.indexOf('function homeReplaceHtml'));
   assert.ok(vHome.indexOf('hm3-grid') < vHome.indexOf('hm3-chat'), '대화는 현황·일정 묶음 뒤에 온다');
   assert.ok(vHome.indexOf('hm3-rail') < vHome.indexOf('chatView()'));

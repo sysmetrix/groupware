@@ -1,6 +1,6 @@
 // GW 비서 · 홈 하루 띠(일정 그래프) 움직임 (v1.82)
 // 마우스를 띠 위에 올리면 그 자리의 시각(칸 위면 그 일정)을 띠 위에 띄우고, 칸에 초점이 있을 때 ←/→로 옆 칸으로 옮긴다.
-// 그리기와 누름 처리는 home/home-view.js(homeRailHtml, HOME_ACTS.homeRail*)가 맡는다. 여기서는 화면을 다시 그리지 않는다.
+// 그리기와 누름 처리는 home/home-rail-view.js(homeRailHtml, HOME_ACTS.homeRail*)가 맡는다. 여기서는 화면을 다시 그리지 않는다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
   let railHoverEl = null;

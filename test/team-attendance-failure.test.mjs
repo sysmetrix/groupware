@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const calendar = readFileSync(new URL('../src/live/wc/schedule/calendar.js', import.meta.url), 'utf8');
-const home = readFileSync(new URL('../src/live/wc/work/approval-mail.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8');
+const home = readFileSync(new URL('../src/live/wc/work/approval-mail.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../src/live/wc/home/home-rail-view.js', import.meta.url), 'utf8');
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 async function failedTeam({attendanceFails = false, plannedFails = false} = {}) {

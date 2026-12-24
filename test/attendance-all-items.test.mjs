@@ -65,7 +65,7 @@ test('화면 코드: 칸 안 근태는 개수를 자르지 않고, 겹치는 칸
   assert.ok(!/tm\.slice\(0, its\.length \? 2 : 3\)/.test(cal));
   assert.ok(/\['swap', '근무일대체'\]/.test(cal));
   assert.ok(/mergeAttendanceRows/.test(cal));
-  const home = fs.readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8');
+  const home = fs.readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8') + '\n' + fs.readFileSync(new URL('../src/live/wc/home/home-rail-view.js', import.meta.url), 'utf8');
   assert.ok(/stackRows/.test(home) && /homeOvertimePending/.test(home));
   assert.ok(!/homeTimelineCompact\((v|d)\.timeline, 5\)/.test(home));
 });

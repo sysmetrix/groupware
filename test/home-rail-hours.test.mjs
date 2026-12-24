@@ -29,7 +29,7 @@ test('시간표: 22시까지로 그리면 퇴근 뒤 저녁 일정이 칸이 되
 
 test('홈 화면이 이 범위 계산을 쓴다', async () => {
   const {readFileSync} = await import('node:fs');
-  const v = readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8');
+  const v = readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../src/live/wc/home/home-rail-view.js', import.meta.url), 'utf8');
   assert.match(v, /const \{startH, endH\} = R\.homeRailHours\(v\.timeline, \{startMin: wh\.startMin, workEndMin: end, nowMin\}\);/);
   assert.doesNotMatch(v, /Math\.max\(19, Math\.ceil\(end \/ 60\)\)/);
 });

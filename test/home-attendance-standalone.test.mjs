@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {expandPlanned, buildTeamCalendar, appInfoIndex} from '../src/live/attendance-model.mjs';
 
-const home = fs.readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8');
+const home = fs.readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8') + '\n' + fs.readFileSync(new URL('../src/live/wc/home/home-rail-view.js', import.meta.url), 'utf8');
 
 test('내 신청만으로 그날의 내 출장·휴가·근무일대체를 만들 수 있다(부서 자료 없이)', () => {
   const apps = [

@@ -39,7 +39,7 @@ test('다음 근무일은 주말과 공휴일을 건너뛴다', () => {
 function setup(over = {}) {
   const S = {view: 'home', mailSearch: {seq: 0}, settings: {}, a: {failed: [], approval: {lists: {submitted: {docs: []}}}}, raw: {data: {schedule: {start: '20261222', end: '20270105', events: [{title: '주간 회의', start: '202612221000', end: '202612221100'}], holidays: []}}, status: {}}, team: {202612: {busy: false, cal: {byDate: {20261222: [{mine: true, kind: 'leave', label: '외출', time: '09:00~09:30'}]}, depts: []}}}, homeRes: {day: '20261222', items: [], busy: false}, ...over};
   const c = {S, Date, console, fmtDays: x => x + '일', ensureTeam() {}, homeResEnsure() {}, logError() {}, mineVisible: () => c.mine || [], visibleActions: () => c.mine || [], isMine: () => true, stateOf: x => x.state, esc: x => String(x), STATE_NAME: {check: '확인'}, today: () => '2026-12-22', $: () => null, go: v => { S.view = v; }, R: {...model, cuRisks, kstNow: () => ({date: '2026-12-22', y: 2026, m: 12, d: 22, hh: c.hh ?? 10, mm: 0}), teamHomeSummary: () => ({leave: [], trip: []})}};
-  vm.runInNewContext(read('wc/work/approval-mail.js') + '\n' + read('wc/home/home-view.js') + '\nthis.acts = HOME_ACTS;', c);
+  vm.runInNewContext(read('wc/work/approval-mail.js') + '\n' + read('wc/home/home-view.js') + '\n' + read('wc/home/home-rail-view.js') + '\nthis.acts = HOME_ACTS;', c);
   return c;
 }
 
