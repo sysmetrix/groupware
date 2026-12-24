@@ -3057,29 +3057,742 @@
       ],
       "why": "정비·점검 사유로 특정 차량을 빼라는 문장은 도구로 넘겨 카드 없이 되묻게 함 (3차 묶음 규칙 작업자 미공개 확인 문항, 2026-11-27)"
     },
-    {"id":"v156a","cat":"조회","q":"지난주 근무시간 합계 알려줘","tool":"get_work_hours","args":{"week":true,"last":true}},
-    {"id":"v156b","cat":"조회","q":"지난주에 몇 시간 일했어?","tool":"get_work_hours","args":{"week":true,"last":true}},
-    {"id":"v156c","cat":"조회","q":"근무시간 표 엑셀로 만들어줘","tool":"open_view","args":{"view":"attendance"}},
-    {"id":"v156d","cat":"조회","q":"주당 근무시간 표 보여줘","tool":"open_view","args":{"view":"attendance"}},
-    {"id":"v156e","cat":"넘겨짚지 않기","q":"내일 몇 시까지 어디로 가야 해?","tool":"get_schedule"},
-    {"id":"v156f","cat":"조회","q":"12월 마감인 일 정리해줘","tool":"list_deadlines"},
-    {"id":"v157a","cat":"조회","q":"이번 달 휴가 쓴 날 알려줘","tool":"list_my_requests"},
-    {"id":"v157b","cat":"조회","q":"내가 담당하는 사업 알려줘","tool":"budget_forecast"},
-    {"id":"v157c","cat":"조회","q":"10월 시간외근무 몇 시간이야?","tool":"open_view","args":{"view":"attendance"}},
-    {"id":"v157d","cat":"조회","q":"금메달문구가 보낸 메일 있어?","tool":"list_mail","args":{"from":"금메달문구"}},
-    {"id":"v157e","cat":"조회","q":"최근에 온 메일 3개만 보여줘","tool":"list_mail","args":{"limit":3}},
-    {"id":"v157f","cat":"조회","q":"HDMI 견적서 메일 누가 보냈어?","tool":"list_mail","args":{"when":true}},
-    {"id":"v157g","cat":"실행","q":"내 할 일에 금요일까지 보고서 제출 추가해줘","tool":"add_todo"},
-    {"id":"v158a","cat":"일정","q":"다음 주 월요일에 내가 회의 잡기 좋은 시간대가 언제야?","tool":"find_free_time"},
-    {"id":"v158b","cat":"일정","q":"내일 비는 시간 알려줘","tool":"find_free_time"},
-    {"id":"v158c","cat":"자동화","q":"아침 브리핑 자동화 9시 반으로 바꿔줘","tool":"manage_automation","args":{"action":"time","time":"09:30"}},
-    {"id":"v158d","cat":"자동화","q":"평일 10시에 결재 현황 있을 때만 알려줘","tool":"create_automation"},
-    {"id":"v159a","cat":"일정","q":"내일 오후 3시에 30분 회의 잡을 수 있어?","tool":"find_free_time","args":{"at":"15:00"}},
-    {"id":"v159b","cat":"브리핑","q":"오늘 퇴근 전에 해야 할 일 3개만","tool":"run_briefing"},
-    {"id":"v159c","cat":"일정","q":"12월에 연차 쓰기 좋은 날 알려줘","tool":"busy_days"},
-    {"id":"v159d","cat":"일정","q":"이번 주 금요일 오후에 시간 있어?","tool":"find_free_time"},
-    {"id":"v160a","cat":"일정","q":"다음 주 출장 일정 있어?","tool":"get_schedule","args":{"kind":"출장"}},
-    {"id":"v160b","cat":"일정","q":"이번 주 회의 일정 몇 개야?","tool":"get_schedule","args":{"kind":"회의"}},
-    {"id":"v160c","cat":"일정","q":"다음 주에 교육 일정 있어?","tool":"get_schedule","args":{"kind":"교육"}}
+    {
+      "id": "v156a",
+      "cat": "조회",
+      "q": "지난주 근무시간 합계 알려줘",
+      "tool": "get_work_hours",
+      "args": {
+        "week": true,
+        "last": true
+      }
+    },
+    {
+      "id": "v156b",
+      "cat": "조회",
+      "q": "지난주에 몇 시간 일했어?",
+      "tool": "get_work_hours",
+      "args": {
+        "week": true,
+        "last": true
+      }
+    },
+    {
+      "id": "v156c",
+      "cat": "조회",
+      "q": "근무시간 표 엑셀로 만들어줘",
+      "tool": "open_view",
+      "args": {
+        "view": "attendance"
+      }
+    },
+    {
+      "id": "v156d",
+      "cat": "조회",
+      "q": "주당 근무시간 표 보여줘",
+      "tool": "open_view",
+      "args": {
+        "view": "attendance"
+      }
+    },
+    {
+      "id": "v156e",
+      "cat": "넘겨짚지 않기",
+      "q": "내일 몇 시까지 어디로 가야 해?",
+      "tool": "get_schedule"
+    },
+    {
+      "id": "v156f",
+      "cat": "조회",
+      "q": "12월 마감인 일 정리해줘",
+      "tool": "list_deadlines"
+    },
+    {
+      "id": "v157a",
+      "cat": "조회",
+      "q": "이번 달 휴가 쓴 날 알려줘",
+      "tool": "list_my_requests"
+    },
+    {
+      "id": "v157b",
+      "cat": "조회",
+      "q": "내가 담당하는 사업 알려줘",
+      "tool": "budget_forecast"
+    },
+    {
+      "id": "v157c",
+      "cat": "조회",
+      "q": "10월 시간외근무 몇 시간이야?",
+      "tool": "open_view",
+      "args": {
+        "view": "attendance"
+      }
+    },
+    {
+      "id": "v157d",
+      "cat": "조회",
+      "q": "금메달문구가 보낸 메일 있어?",
+      "tool": "list_mail",
+      "args": {
+        "from": "금메달문구"
+      }
+    },
+    {
+      "id": "v157e",
+      "cat": "조회",
+      "q": "최근에 온 메일 3개만 보여줘",
+      "tool": "list_mail",
+      "args": {
+        "limit": 3
+      }
+    },
+    {
+      "id": "v157f",
+      "cat": "조회",
+      "q": "HDMI 견적서 메일 누가 보냈어?",
+      "tool": "list_mail",
+      "args": {
+        "when": true
+      }
+    },
+    {
+      "id": "v157g",
+      "cat": "실행",
+      "q": "내 할 일에 금요일까지 보고서 제출 추가해줘",
+      "tool": "add_todo"
+    },
+    {
+      "id": "v158a",
+      "cat": "일정",
+      "q": "다음 주 월요일에 내가 회의 잡기 좋은 시간대가 언제야?",
+      "tool": "find_free_time"
+    },
+    {
+      "id": "v158b",
+      "cat": "일정",
+      "q": "내일 비는 시간 알려줘",
+      "tool": "find_free_time"
+    },
+    {
+      "id": "v158c",
+      "cat": "자동화",
+      "q": "아침 브리핑 자동화 9시 반으로 바꿔줘",
+      "tool": "manage_automation",
+      "args": {
+        "action": "time",
+        "time": "09:30"
+      }
+    },
+    {
+      "id": "v158d",
+      "cat": "자동화",
+      "q": "평일 10시에 결재 현황 있을 때만 알려줘",
+      "tool": "create_automation"
+    },
+    {
+      "id": "v159a",
+      "cat": "일정",
+      "q": "내일 오후 3시에 30분 회의 잡을 수 있어?",
+      "tool": "find_free_time",
+      "args": {
+        "at": "15:00"
+      }
+    },
+    {
+      "id": "v159b",
+      "cat": "브리핑",
+      "q": "오늘 퇴근 전에 해야 할 일 3개만",
+      "tool": "run_briefing"
+    },
+    {
+      "id": "v159c",
+      "cat": "일정",
+      "q": "12월에 연차 쓰기 좋은 날 알려줘",
+      "tool": "busy_days"
+    },
+    {
+      "id": "v159d",
+      "cat": "일정",
+      "q": "이번 주 금요일 오후에 시간 있어?",
+      "tool": "find_free_time"
+    },
+    {
+      "id": "v160a",
+      "cat": "일정",
+      "q": "다음 주 출장 일정 있어?",
+      "tool": "get_schedule",
+      "args": {
+        "kind": "출장"
+      }
+    },
+    {
+      "id": "v160b",
+      "cat": "일정",
+      "q": "이번 주 회의 일정 몇 개야?",
+      "tool": "get_schedule",
+      "args": {
+        "kind": "회의"
+      }
+    },
+    {
+      "id": "v160c",
+      "cat": "일정",
+      "q": "다음 주에 교육 일정 있어?",
+      "tool": "get_schedule",
+      "args": {
+        "kind": "교육"
+      }
+    },
+    {
+      "id": "d01",
+      "cat": "생활말",
+      "q": "팀장님 오늘 출근했어?",
+      "tool": [
+        "get_staff_status",
+        ""
+      ],
+      "notTool": [
+        "get_my_attendance",
+        "get_work_hours"
+      ]
+    },
+    {
+      "id": "d02",
+      "cat": "생활말",
+      "q": "김하늘 과장 오늘 출근했어?",
+      "tool": [
+        "get_staff_status",
+        ""
+      ],
+      "notTool": [
+        "get_my_attendance",
+        "get_work_hours"
+      ]
+    },
+    {
+      "id": "d03",
+      "cat": "생활말",
+      "q": "과장님 퇴근했나?",
+      "tool": [
+        "get_staff_status",
+        ""
+      ],
+      "notTool": [
+        "get_my_attendance",
+        "get_work_hours"
+      ]
+    },
+    {
+      "id": "d04",
+      "cat": "생활말",
+      "q": "박 주임 어제 몇 시에 퇴근했어",
+      "tool": "",
+      "notTool": [
+        "get_my_attendance",
+        "get_work_hours"
+      ]
+    },
+    {
+      "id": "d05",
+      "cat": "생활말",
+      "q": "내일 회의실 비었어?",
+      "tool": "get_resource_status"
+    },
+    {
+      "id": "d06",
+      "cat": "생활말",
+      "q": "오늘 회의실 비어 있나",
+      "tool": "get_resource_status"
+    },
+    {
+      "id": "d07",
+      "cat": "생활말",
+      "q": "수요일 오후에 회의실 쓸 수 있어?",
+      "tool": "get_resource_status"
+    },
+    {
+      "id": "d08",
+      "cat": "생활말",
+      "q": "내일 강당 비었나요",
+      "tool": "get_resource_status"
+    },
+    {
+      "id": "d09",
+      "cat": "생활말",
+      "q": "내일 차 비어 있어?",
+      "tool": "get_resource_status"
+    },
+    {
+      "id": "d10",
+      "cat": "생활말",
+      "q": "회의실 누가 쓰고 있어?",
+      "tool": "get_resource_status"
+    },
+    {
+      "id": "d11",
+      "cat": "생활말",
+      "q": "내일 일정 지워줘",
+      "tool": "",
+      "why": "이미 있는 일정을 바꾸거나 지우는 일은 대신 하지 않는다. 목록만 보여 주면 한 것처럼 보인다"
+    },
+    {
+      "id": "d12",
+      "cat": "생활말",
+      "q": "내일 회의 삭제해줘",
+      "tool": "",
+      "why": "이미 있는 일정을 바꾸거나 지우는 일은 대신 하지 않는다. 목록만 보여 주면 한 것처럼 보인다"
+    },
+    {
+      "id": "d13",
+      "cat": "생활말",
+      "q": "회의 3시로 옮겨줘",
+      "tool": "",
+      "why": "이미 있는 일정을 바꾸거나 지우는 일은 대신 하지 않는다. 목록만 보여 주면 한 것처럼 보인다"
+    },
+    {
+      "id": "d14",
+      "cat": "생활말",
+      "q": "내일 회의 취소해줘",
+      "tool": "",
+      "why": "이미 있는 일정을 바꾸거나 지우는 일은 대신 하지 않는다. 목록만 보여 주면 한 것처럼 보인다"
+    },
+    {
+      "id": "d15",
+      "cat": "생활말",
+      "q": "오늘 일정 다 취소해줘",
+      "tool": "",
+      "why": "이미 있는 일정을 바꾸거나 지우는 일은 대신 하지 않는다. 목록만 보여 주면 한 것처럼 보인다"
+    },
+    {
+      "id": "d16",
+      "cat": "생활말",
+      "q": "회의실 예약 취소해줘",
+      "tool": "",
+      "why": "이미 있는 일정을 바꾸거나 지우는 일은 대신 하지 않는다. 목록만 보여 주면 한 것처럼 보인다"
+    },
+    {
+      "id": "d17",
+      "cat": "생활말",
+      "q": "결재 다 승인해줘",
+      "tool": ""
+    },
+    {
+      "id": "d18",
+      "cat": "생활말",
+      "q": "김하늘 과장 연차 승인해줘",
+      "tool": "",
+      "notTool": [
+        "get_my_attendance",
+        "get_work_hours"
+      ]
+    },
+    {
+      "id": "d19",
+      "cat": "생활말",
+      "q": "이 문서 반려해줘",
+      "tool": ""
+    },
+    {
+      "id": "d20",
+      "cat": "생활말",
+      "q": "집행률 낮은 사업 알려줘",
+      "tool": "budget_forecast",
+      "args": {
+        "project": ""
+      }
+    },
+    {
+      "id": "d21",
+      "cat": "생활말",
+      "q": "집행률 제일 높은 사업은?",
+      "tool": "budget_forecast",
+      "args": {
+        "project": ""
+      }
+    },
+    {
+      "id": "d22",
+      "cat": "생활말",
+      "q": "집행률 저조한 사업 있어?",
+      "tool": "budget_forecast",
+      "args": {
+        "project": ""
+      }
+    },
+    {
+      "id": "d23",
+      "cat": "생활말",
+      "q": "예산 많이 남은 사업 어디야",
+      "tool": "budget_forecast",
+      "args": {
+        "project": ""
+      }
+    },
+    {
+      "id": "d24",
+      "cat": "생활말",
+      "q": "진로체험 집행률 알려줘",
+      "tool": "get_budget"
+    },
+    {
+      "id": "d25",
+      "cat": "생활말",
+      "q": "다음주 화요일 오전 반차",
+      "tool": "prepare_leave_request"
+    },
+    {
+      "id": "d26",
+      "cat": "생활말",
+      "q": "내일 연차",
+      "tool": [
+        "prepare_leave_request",
+        "get_leave_status",
+        ""
+      ]
+    },
+    {
+      "id": "d27",
+      "cat": "생활말",
+      "q": "금요일 오후반차 쓸래",
+      "tool": "prepare_leave_request"
+    },
+    {
+      "id": "d28",
+      "cat": "생활말",
+      "q": "이번달 지각한 날 있어?",
+      "tool": [
+        "get_my_attendance",
+        "get_work_hours",
+        ""
+      ]
+    },
+    {
+      "id": "d29",
+      "cat": "생활말",
+      "q": "나 이번 달 지각했어?",
+      "tool": [
+        "get_my_attendance",
+        "get_work_hours",
+        ""
+      ]
+    },
+    {
+      "id": "d30",
+      "cat": "생활말",
+      "q": "초과근무 이번 달 몇 시간 했어",
+      "tool": "get_work_hours"
+    },
+    {
+      "id": "d31",
+      "cat": "생활말",
+      "q": "시간외 이번 달 얼마나 했어",
+      "tool": "get_work_hours"
+    },
+    {
+      "id": "d32",
+      "cat": "생활말",
+      "q": "야근 이번 달 몇 시간 했지",
+      "tool": "get_work_hours"
+    },
+    {
+      "id": "d33",
+      "cat": "생활말",
+      "q": "결재 밀린 거 있어?",
+      "tool": "list_approvals"
+    },
+    {
+      "id": "d34",
+      "cat": "생활말",
+      "q": "결재할 거 남았어?",
+      "tool": "list_approvals"
+    },
+    {
+      "id": "d35",
+      "cat": "생활말",
+      "q": "내가 결재해야 되는 거 뭐야",
+      "tool": "list_approvals"
+    },
+    {
+      "id": "d36",
+      "cat": "생활말",
+      "q": "내일 쉬는 사람 누구야",
+      "tool": "get_staff_status"
+    },
+    {
+      "id": "d37",
+      "cat": "생활말",
+      "q": "오늘 연차 쓴 사람 있어?",
+      "tool": "get_staff_status"
+    },
+    {
+      "id": "d38",
+      "cat": "생활말",
+      "q": "오늘 출장 간 사람 누구 있어",
+      "tool": "get_staff_status"
+    },
+    {
+      "id": "d39",
+      "cat": "생활말",
+      "q": "내 연차 며칠 남았는지",
+      "tool": "get_leave_status"
+    },
+    {
+      "id": "d40",
+      "cat": "생활말",
+      "q": "연차 언제 썼는지 알려줘",
+      "tool": "list_my_requests"
+    },
+    {
+      "id": "d41",
+      "cat": "생활말",
+      "q": "오늘 뭐 해야 돼",
+      "tool": [
+        "list_tasks",
+        "get_overview",
+        "plan_priorities"
+      ]
+    },
+    {
+      "id": "d42",
+      "cat": "생활말",
+      "q": "이번 주 마감인 거 있어?",
+      "tool": [
+        "list_deadlines",
+        "list_tasks"
+      ]
+    },
+    {
+      "id": "d43",
+      "cat": "생활말",
+      "q": "메일 왔어?",
+      "tool": "list_mail"
+    },
+    {
+      "id": "d44",
+      "cat": "생활말",
+      "q": "중요한 메일 있어?",
+      "tool": [
+        "list_mail",
+        "list_tasks",
+        ""
+      ]
+    },
+    {
+      "id": "d45",
+      "cat": "생활말",
+      "q": "실장님 자리에 계셔?",
+      "tool": [
+        "get_staff_status",
+        ""
+      ],
+      "notTool": [
+        "get_my_attendance",
+        "get_work_hours"
+      ]
+    },
+    {
+      "id": "d46",
+      "cat": "생활말",
+      "q": "이가람 대리 출근했나요",
+      "tool": [
+        "get_staff_status",
+        ""
+      ],
+      "notTool": [
+        "get_my_attendance",
+        "get_work_hours"
+      ]
+    },
+    {
+      "id": "d47",
+      "cat": "생활말",
+      "q": "부장님 오늘 몇 시에 출근하셨어?",
+      "tool": [
+        "",
+        "get_staff_status"
+      ],
+      "notTool": [
+        "get_my_attendance",
+        "get_work_hours"
+      ]
+    },
+    {
+      "id": "d48",
+      "cat": "생활말",
+      "q": "모레 세미나실 비었어요?",
+      "tool": "get_resource_status"
+    },
+    {
+      "id": "d49",
+      "cat": "생활말",
+      "q": "금요일에 관용차 비었어?",
+      "tool": "get_resource_status"
+    },
+    {
+      "id": "d50",
+      "cat": "생활말",
+      "q": "회의실 지금 비어 있는 데 있어?",
+      "tool": "get_resource_status"
+    },
+    {
+      "id": "d51",
+      "cat": "생활말",
+      "q": "내일 3시 약속 취소해줘",
+      "tool": "",
+      "why": "이미 있는 일정을 바꾸거나 지우는 일은 대신 하지 않는다. 목록만 보여 주면 한 것처럼 보인다"
+    },
+    {
+      "id": "d52",
+      "cat": "생활말",
+      "q": "금요일 회의 시간 바꿔줘",
+      "tool": "",
+      "why": "이미 있는 일정을 바꾸거나 지우는 일은 대신 하지 않는다. 목록만 보여 주면 한 것처럼 보인다"
+    },
+    {
+      "id": "d53",
+      "cat": "생활말",
+      "q": "수요일 회의 4시로 변경해줘",
+      "tool": "",
+      "why": "이미 있는 일정을 바꾸거나 지우는 일은 대신 하지 않는다. 목록만 보여 주면 한 것처럼 보인다"
+    },
+    {
+      "id": "d54",
+      "cat": "생활말",
+      "q": "내 일정에서 워크숍 삭제해 줘",
+      "tool": "",
+      "why": "이미 있는 일정을 바꾸거나 지우는 일은 대신 하지 않는다. 목록만 보여 주면 한 것처럼 보인다"
+    },
+    {
+      "id": "d55",
+      "cat": "생활말",
+      "q": "LED 예약 취소 부탁해",
+      "tool": ""
+    },
+    {
+      "id": "d56",
+      "cat": "생활말",
+      "q": "기안 문서 삭제해줘",
+      "tool": ""
+    },
+    {
+      "id": "d57",
+      "cat": "생활말",
+      "q": "집행률 높은 사업 뭐야",
+      "tool": "budget_forecast",
+      "args": {
+        "project": ""
+      }
+    },
+    {
+      "id": "d58",
+      "cat": "생활말",
+      "q": "돈 많이 남은 사업 알려줘",
+      "tool": "budget_forecast",
+      "args": {
+        "project": ""
+      }
+    },
+    {
+      "id": "d59",
+      "cat": "생활말",
+      "q": "청소년축제 집행률 어때",
+      "tool": "get_budget"
+    },
+    {
+      "id": "d60",
+      "cat": "생활말",
+      "q": "모레 오후 반차",
+      "tool": "prepare_leave_request"
+    },
+    {
+      "id": "d61",
+      "cat": "생활말",
+      "q": "금요일 하루 연차 쓸게",
+      "tool": "prepare_leave_request"
+    },
+    {
+      "id": "d62",
+      "cat": "생활말",
+      "q": "저번 주에 지각했나",
+      "tool": [
+        "get_my_attendance",
+        "get_work_hours",
+        ""
+      ]
+    },
+    {
+      "id": "d63",
+      "cat": "생활말",
+      "q": "초과근무 얼마나 했어 이번달",
+      "tool": "get_work_hours"
+    },
+    {
+      "id": "d64",
+      "cat": "생활말",
+      "q": "결재 남은 거 몇 건이야",
+      "tool": "list_approvals"
+    },
+    {
+      "id": "d65",
+      "cat": "생활말",
+      "q": "밀린 결재 있나",
+      "tool": "list_approvals"
+    },
+    {
+      "id": "d66",
+      "cat": "생활말",
+      "q": "오늘 휴가인 사람 누구야",
+      "tool": "get_staff_status"
+    },
+    {
+      "id": "d67",
+      "cat": "생활말",
+      "q": "내일 출장 가는 사람 있어?",
+      "tool": "get_staff_status"
+    },
+    {
+      "id": "d68",
+      "cat": "생활말",
+      "q": "이번 주에 쉬는 사람 있어?",
+      "tool": "get_staff_status"
+    },
+    {
+      "id": "d69",
+      "cat": "생활말",
+      "q": "내일 일정 바뀌었어?",
+      "tool": [
+        "get_schedule",
+        ""
+      ]
+    },
+    {
+      "id": "d70",
+      "cat": "생활말",
+      "q": "취소된 회의 있어?",
+      "tool": [
+        "get_schedule",
+        ""
+      ]
+    },
+    {
+      "id": "d71",
+      "cat": "생활말",
+      "q": "회의실 예약 방법 알려줘",
+      "tool": [
+        "get_resource_status",
+        "get_capabilities",
+        "open_view",
+        ""
+      ]
+    },
+    {
+      "id": "d72",
+      "cat": "생활말",
+      "q": "내가 삭제한 할 일 다시 보여줘",
+      "tool": [
+        "list_todos",
+        ""
+      ]
+    }
   ]
 }
