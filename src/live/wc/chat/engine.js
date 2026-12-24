@@ -57,6 +57,23 @@
     chatSave(); chatRefresh();
   }
 
+  // ---------- 질문 하나의 시간 한도 ----------
+  // 마감 시각(deadline)은 질문을 보낸 때 정해 AI 호출마다 넘긴다. 도구 실행(chatExec)과 확인 카드는 이 한도로 끊지 않는다.
+  const chatDeadline = (kind, from = Date.now()) => from + ((R.CHAT_LIMIT_MS || {})[kind] || 45000);
+  const chatLeft = (deadline, cap) => (typeof R.chatTimeLeft === 'function' ? R.chatTimeLeft(deadline, Date.now(), cap) : cap);
+  // 한도로 멈춘 것은 사용자의 [중지](aborted)와 다른 오류로 알린다.
+  const chatLimitErr = () => Object.assign(new Error('time limit'), {status: 0, kind: 'limit'});
+  /** AI 호출 하나의 중단 신호. ms: chatLeft로 구한 이번 제한, cap: 호출별 제한. cut: 질문 한도 때문에 줄어든 제한. */
+  function chatCallTimer(ctl, ms, cap) {
+    // 호출마다 새 중단 신호를 쓴다. 같은 신호를 다시 쓰면 한 모델이 시간 초과된 뒤 다음 모델 요청도 즉시 끊긴다.
+    const mc = new AbortController(), onStop = () => mc.abort();
+    if (ctl.signal.aborted) mc.abort(); else ctl.signal.addEventListener('abort', onStop, {once: true});
+    const t = {signal: mc.signal, ms, cut: ms < cap, timedOut: false};
+    const tm = setTimeout(() => { t.timedOut = true; mc.abort(); }, ms);
+    t.end = () => { clearTimeout(tm); ctl.signal.removeEventListener('abort', onStop); };
+    return t;
+  }
+
   // ---------- 모델 선택과 한도 ----------
   const chatCool = () => store.get('chatCool', {});
   function chatSetCool(model, ms) { if (!ms) return; const c = chatCool(), now = Date.now(); for (const k of Object.keys(c)) if (c[k] <= now) delete c[k]; c[model] = now + ms; store.set('chatCool', c); }
@@ -68,13 +85,14 @@
     if (p === 'openai') return c.model || R.OPENAI_DEFAULT_MODEL;
     return '';
   };
-  async function chatModelList() {
+  async function chatModelList(deadline = 0) {
     const cm = chatFixed();
     if (cm) return [cm];
     const cached = store.get('chatModels', null);
     if (cached && Array.isArray(cached.list) && cached.list.length && Date.now() - cached.at < 12 * 3600000) return cached.list;
-    try {
-      const j = await aiRequest('models?pageSize=200', null, aiCfg().key);
+    const ms = chatLeft(deadline, 30000);
+    if (ms) try {
+      const j = await aiRequest('models?pageSize=200', null, aiCfg().key, {timeoutMs: ms});
       const names = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name);
       const list = R.chatRankModels(names);
       if (list.length) { store.set('chatModels', {at: Date.now(), list}); return list; }
@@ -202,25 +220,23 @@
   const CHAT_HELP = '아직 이해하지 못했습니다. 이렇게 말씀해 보세요.\n• 오늘 요약해줘 · 급한 일 알려줘\n• 안 읽은 메일 보여줘 · 결재할 문서 있어?\n• 오늘 뭐부터 해야 해? · ○○ 메일 무슨 내용이야?\n• 내일 일정 알려줘 · 연차 현황 알려줘\n• 11/12 연차 신청해줘 · 차량 예약 가능한 시간\n• 매일 9시에 아침 브리핑 해줘\n전체 목록은 “뭘 할 수 있어?”라고 물어보세요.';
 
   // ---------- Gemini 호출 (모델 자동 전환) ----------
-  async function chatGemini(body, ctl) {
+  // deadline: 질문 전체의 마감 시각. 남은 시간이 없으면 다음 모델로 넘어가지 않고 한도 오류(kind 'limit')로 끝낸다.
+  async function chatGemini(body, ctl, deadline = 0) {
     const st = chatState(), owner = S.userKey;
     const c = aiCfg();
-    const avail = chatAvailable(await chatModelList());
+    const avail = chatAvailable(await chatModelList(deadline));
     if (ctl.signal.aborted || S.chat !== st || S.userKey !== owner) throw Object.assign(new Error('abort'), {aborted: true});
     if (!avail.length) throw Object.assign(new Error('quota'), {status: 429, kind: 'quota', cooled: true});
     let last = null;
     for (const model of avail.slice(0, 3)) {
-      // 모델마다 새 중단 신호를 쓴다. 같은 신호를 다시 쓰면 한 모델이 시간 초과된 뒤 다음 모델 요청도 즉시 끊긴다.
-      const mc = new AbortController();
-      const onStop = () => mc.abort();
-      if (ctl.signal.aborted) mc.abort(); else ctl.signal.addEventListener('abort', onStop, {once: true});
-      let timedOut = false;
-      const tm = setTimeout(() => { timedOut = true; mc.abort(); }, 25000);
+      const ms = chatLeft(deadline, 25000);
+      if (!ms) throw chatLimitErr();
+      const t = chatCallTimer(ctl, ms, 25000);
       try {
         let ok = false, status = 0, j = {}, errMsg = '', errDetails = null;
         if (chatFixed()) {
           try {
-            j = await aiGenerate(c, model, body, {signal: mc.signal, timeoutMs: 26000});
+            j = await aiGenerate(c, model, body, {signal: t.signal, timeoutMs: t.ms + 1000});
             ok = true; status = 200;
           } catch (e) {
             if (e.name === 'AbortError' || e.aborted) throw Object.assign(new Error('abort'), {name: 'AbortError'});
@@ -229,16 +245,18 @@
           }
           if (ctl.signal.aborted || S.chat !== st || S.userKey !== owner) throw Object.assign(new Error('abort'), {name: 'AbortError'});
         } else if (typeof aiUseSw === 'function' && aiUseSw()) {
-          const sw = await aiSwCall({op: 'request', path: `models/${model}:generateContent`, body}, {signal: mc.signal, timeoutMs: 26000});
+          const sw = await aiSwCall({op: 'request', path: `models/${model}:generateContent`, body}, {signal: t.signal, timeoutMs: t.ms + 1000});
           if (ctl.signal.aborted || S.chat !== st || S.userKey !== owner) throw Object.assign(new Error('abort'), {name: 'AbortError'});
           ok = !!(sw && sw.ok); status = (sw && sw.status) || 0; j = (sw && sw.data) || {}; errMsg = (sw && sw.error) || ('HTTP ' + status); errDetails = sw && sw.details;
           if (!ok && sw && sw.aborted) throw Object.assign(new Error('abort'), {name: 'AbortError'});
         } else {
-          const r = await fetch(`${AI_HOST}/models/${model}:generateContent`, {method: 'POST', headers: {'x-goog-api-key': c.key, 'Content-Type': 'application/json'}, body: JSON.stringify(body), signal: mc.signal});
+          const r = await fetch(`${AI_HOST}/models/${model}:generateContent`, {method: 'POST', headers: {'x-goog-api-key': c.key, 'Content-Type': 'application/json'}, body: JSON.stringify(body), signal: t.signal});
           j = await r.json().catch(() => ({}));
           if (ctl.signal.aborted || S.chat !== st || S.userKey !== owner) throw Object.assign(new Error('abort'), {name: 'AbortError'});
           ok = r.ok; status = r.status; errMsg = (j.error && j.error.message) || 'HTTP ' + r.status; errDetails = j.error && j.error.details;
         }
+        // 답을 받는 도중에 끊기면 빈 답이 성공처럼 돌아올 수 있다. 시간 초과로 다룬다.
+        if (ok && t.timedOut) throw Object.assign(new Error('abort'), {name: 'AbortError'});
         if (ok) { st.model = model; return j; }
         const ri = (errDetails || []).find(d => /RetryInfo/.test(d['@type'] || ''));
         // Claude·ChatGPT의 429는 분 단위 한도다. 모델이 하나뿐이라 Gemini처럼 30분 쉬면 그동안 AI를 못 쓴다.
@@ -248,16 +266,17 @@
         throw last;
       } catch (e) {
         if (e === last) throw e;
-        if (e.name === 'AbortError') { if (chatState().stopped || !timedOut) throw Object.assign(new Error('abort'), {status: 0, kind: 'net', aborted: true}); chatSetCool(model, 60000); last = Object.assign(new Error('timeout'), {status: 0, kind: 'net'}); continue; }
+        if (e.name === 'AbortError') { if (ctl.signal.aborted || chatState().stopped || !t.timedOut) throw Object.assign(new Error('abort'), {status: 0, kind: 'net', aborted: true}); if (t.cut) throw chatLimitErr(); /* 남은 시간이 짧아 끊긴 모델은 느린 모델로 쉬게 하지 않는다 */ chatSetCool(model, 60000); last = Object.assign(new Error('timeout'), {status: 0, kind: 'net'}); continue; }
         throw Object.assign(new Error(String(e.message || e)), {status: 0, kind: 'net'});
-      } finally { clearTimeout(tm); ctl.signal.removeEventListener('abort', onStop); }
+      } finally { t.end(); }
     }
     throw last || Object.assign(new Error('retry'), {status: 503, kind: 'server'});
   }
 
   // ② 조회 결과를 근거로 답을 다듬는다(가능하면 SSE 스트리밍, 실패해도 로컬 답이 남는다).
-  async function chatCompose(text, res, ai, runSeq) {
+  async function chatCompose(text, res, ai, runSeq, deadline = chatDeadline('chat')) {
     if (typeof res.llm !== 'string' || !res.llm.trim()) return;
+    const local = ai.text;
     const chip = {name: 'compose', label: 'AI 정리', state: 'run'};
     ai.tools.push(chip); chatRefresh();
     const st = chatState(), ctl = new AbortController();
@@ -265,25 +284,24 @@
     try {
       const body = R.chatBuildRequest({system: R.CHAT_COMPOSE_SYSTEM, contents: [{role: 'user', parts: [{text: R.chatComposePrompt(text, res.llm)}]}], maxTokens: 500});
       const c = aiCfg();
-      const avail = chatAvailable(await chatModelList());
+      const avail = chatAvailable(await chatModelList(deadline));
       if (S.chat !== st || st.stopped || st.seq !== runSeq) return;
       let streamed = '';
       // Claude·ChatGPT는 아직 나눠 받기(스트리밍)를 쓰지 않고 아래에서 한 번에 받는다.
       if (avail.length && !chatFixed()) {
         const model = avail[0];
-        const mc = new AbortController();
-        const onStop = () => mc.abort();
-        if (ctl.signal.aborted) mc.abort(); else ctl.signal.addEventListener('abort', onStop, {once: true});
-        const tm = setTimeout(() => mc.abort(), 20000);
+        const ms = chatLeft(deadline, 20000);
+        if (!ms) throw chatLimitErr();
+        const t = chatCallTimer(ctl, ms, 20000);
         try {
           if (typeof aiUseSw === 'function' && aiUseSw()) {
             await aiSwCall({op: 'request', path: `models/${model}:streamGenerateContent?alt=sse`, body, stream: true}, {
-              signal: mc.signal, timeoutMs: 21000,
+              signal: t.signal, timeoutMs: t.ms + 1000,
               onChunk: chunk => { if (S.chat === st && !st.stopped && st.seq === runSeq && chunk) { streamed += chunk; ai.text = streamed; ai.composed = true; if (typeof chatRefreshSoon === 'function') chatRefreshSoon(); else chatRefresh(); } },
             });
             if (streamed.trim() && !st.stopped && st.seq === runSeq) { st.model = model; chip.state = 'ok'; return; }
           } else {
-            const resp = await fetch(`${AI_HOST}/models/${model}:streamGenerateContent?alt=sse`, {method: 'POST', headers: {'x-goog-api-key': c.key, 'Content-Type': 'application/json'}, body: JSON.stringify(body), signal: mc.signal});
+            const resp = await fetch(`${AI_HOST}/models/${model}:streamGenerateContent?alt=sse`, {method: 'POST', headers: {'x-goog-api-key': c.key, 'Content-Type': 'application/json'}, body: JSON.stringify(body), signal: t.signal});
             if (resp.ok && resp.body && typeof resp.body.getReader === 'function') {
               const reader = resp.body.getReader(), dec = new TextDecoder();
               let buf = '';
@@ -304,21 +322,24 @@
               if (streamed.trim() && !st.stopped && st.seq === runSeq) { st.model = model; chip.state = 'ok'; return; }
             }
           }
-        } catch {} finally { clearTimeout(tm); ctl.signal.removeEventListener('abort', onStop); }
+        } catch {} finally { t.end(); }
       }
       if (S.chat !== st || st.stopped || st.seq !== runSeq) return;
-      const r = R.chatParseResponse(await chatGemini(body, ctl));
+      const r = R.chatParseResponse(await chatGemini(body, ctl, deadline));
       if (S.chat !== st || st.stopped || st.seq !== runSeq) return;
       if (r.text) { ai.text = r.text; ai.composed = true; chip.state = 'ok'; return; }
     } catch (e) {
       if (!st.stopped && st.seq === runSeq) logError('chatCompose', e.message);
+      // 쓰다 만 문장 대신 먼저 보여 준 조회 결과로 되돌리고, 정리를 마치지 못했다고 알린다.
+      if (e.kind === 'limit' && !st.stopped && st.seq === runSeq) { ai.text = local; ai.composed = false; ai.cards.push({type: 'note', tone: 'warn', text: `${R.chatErrorHint(0, '', 'limit')} AI 정리 없이 조회 결과만 보여 드립니다.`}); }
       if (e.kind === 'key' && st.seq === runSeq && !ai.cards.some(c => c.type === 'setup')) ai.cards.push({type: 'setup', reason: '저장된 AI 키가 거절되었습니다. 다시 연결해 주세요.'});
     }
     ai.tools = ai.tools.filter(t => t !== chip);
   }
 
   // ③ 로컬이 못 알아들은 말: AI가 도구를 골라 부른다.
-  async function chatRunAi(text, ai, runSeq) {
+  // 시간 한도에 닿으면 그때까지 조회한 결과를 보여 주고 멈췄다고 알린다. 조회한 것이 없으면 한도 오류를 그대로 올린다.
+  async function chatRunAi(text, ai, runSeq, deadline = chatDeadline('chat')) {
     const st = chatState(), ctl = new AbortController();
     st.abort = ctl;
     const rephrase = /(?:방금|직전|앞서|위에|그것|그거)/.test(text) && /(?:다시|문장|요약|정리|간결|설명|표현)/.test(text);
@@ -335,10 +356,13 @@
     const ambiguousSchedule = /(일정|스케줄|약속|회의)/.test(text) && !R.chatIntent(text, new Date()).tool && !!R.chatScheduleSubject(text);
     // 대상이 모호할 때는 도구 호출을 강제하지 않아 확인 질문을 할 수 있어야 한다.
     const needTool = !ambiguousSchedule && /일정|할\s*일|연차|근태|근무|출장|휴가|예산|결재|상신|메일|공지|알림|공문|차량|예약|지문|실적|기한|마감|신청|자동화|브리핑/.test(text);
-    for (let round = 0; round < 3; round++) {
+    let cut = false; const skipped = [];
+    for (let round = 0; round < 3 && !cut; round++) {
       if (S.chat !== st || st.stopped || st.seq !== runSeq) return;
       const mode = round === 0 && needTool ? 'ANY' : 'AUTO';
-      const j = await chatGemini(R.chatBuildRequest({system, contents, tools, maxTokens: 1024, toolMode: mode}), ctl);
+      let j;
+      try { j = await chatGemini(R.chatBuildRequest({system, contents, tools, maxTokens: 1024, toolMode: mode}), ctl, deadline); }
+      catch (e) { if (!e || e.kind !== 'limit' || !calls.size) throw e; cut = true; break; }
       if (S.chat !== st || st.stopped || st.seq !== runSeq) return;
       const r = R.chatParseResponse(j);
       if (r.blocked) throw Object.assign(new Error('blocked'), {status: 200, kind: 'blocked'});
@@ -359,6 +383,8 @@
       for (const call of r.calls.slice(0, 4)) {
         if (S.chat !== st || st.stopped || st.seq !== runSeq) return;
         const ck = R.chatCallKey(call.name, call.args), dup = calls.get(ck);
+        // 시작한 조회는 끝까지 두되, 남은 시간이 없으면 다음 조회를 새로 시작하지 않는다.
+        if (!dup && calls.size && !chatLeft(deadline, 25000)) { cut = true; skipped.push((CHAT_TOOLS.get(call.name) || {}).label || '다른 조회'); continue; }
         const res = dup || await chatExec(call.name, call.args, ai, {userText: text, viaAi: true});
         if (!dup) calls.set(ck, res);
         if (S.chat !== st || st.stopped || st.seq !== runSeq) return;
@@ -370,7 +396,16 @@
       }
       contents.push({role: 'user', parts: resp});
     }
-    if (!st.stopped && st.seq === runSeq) ai.text = ambiguousSchedule && !scheduleVerified ? '일정 대상을 확인하지 못했습니다. 아직 일정을 조회하지 않았습니다.' : needTool && expectedTool && !relevantSuccess && anySuccess ? '요청에 맞는 자료를 확인하지 못했습니다. 해당 자료는 아직 조회하지 않았습니다.' : R.chatJoinTexts(texts) || '요청을 정리하지 못했습니다. 조금 더 구체적으로 말씀해 주세요.';
+    if (S.chat !== st || st.stopped || st.seq !== runSeq) return;
+    const joined = R.chatJoinTexts(texts);
+    const missed = ambiguousSchedule && !scheduleVerified ? '일정 대상을 확인하지 못했습니다. 아직 일정을 조회하지 않았습니다.' : needTool && expectedTool && !relevantSuccess && anySuccess ? '요청에 맞는 자료를 확인하지 못했습니다. 해당 자료는 아직 조회하지 않았습니다.' : '';
+    if (cut) {
+      ai.text = [missed, joined].filter(Boolean).join('\n\n') || (anySuccess ? '조회 결과는 화면의 카드에서 확인해 주세요.' : '요청한 자료를 확인하지 못했습니다.');
+      ai.historySafe = false;
+      ai.cards.push({type: 'note', tone: 'warn', text: `${R.chatErrorHint(0, '', 'limit')} 그때까지 조회한 결과만 보여 드립니다.${skipped.length ? ` 조회하지 못한 것: ${[...new Set(skipped)].join(', ')}` : ''}`});
+      return;
+    }
+    ai.text = missed || joined || '요청을 정리하지 못했습니다. 조금 더 구체적으로 말씀해 주세요.';
   }
 
   async function chatSend(text, opt = {}) {
@@ -382,7 +417,7 @@
     // v1.80.0: 자동화마다 켠 경우에만 에이전트 팀이 정리한다(외부 AI 사용, 조회만). AI 연결·팀 설정이 꺼져 있으면 지금처럼 로컬 조회.
     const autoTeam = !!auto && opt.team === true && typeof chatRunTeam === 'function' && typeof agentTeamCfg === 'function' && agentTeamCfg().mode !== 'off' && chatMode().ready && allowed('aiAssistant');
     st.busy = true; st.stopped = false;
-    const runSeq = ++st.seq, owner = S.userKey;
+    const runSeq = ++st.seq, owner = S.userKey, askedAt = Date.now();
     chatPush('user', text, auto ? {auto} : {});
     const ai = chatPush('ai', '', {state: 'pending'});
     st.activeReply = ai;
@@ -465,27 +500,28 @@
           if (res.ok && (it.tool === 'get_capabilities' || (CHAT_LLM_SUMMARY.has(it.tool) && typeof res.llm === 'string'))) { ai.historySafe = true; ai.historyText = typeof res.llm === 'string' ? res.llm : ai.text; }
           ai.state = 'done'; chatRefresh();   // ① 로컬 답을 먼저 보여 준다
           const def = CHAT_TOOLS.get(it.tool);
-          if (ready && res.ok && def.kind !== 'act' && CHAT_COMPOSE.has(it.tool) && !st.stopped && (res.cards || []).length + (res.text || '').length > 30 && chatAvailable(await chatModelList()).length && st.seq === runSeq) await chatCompose(text, res, ai, runSeq);
+          if (ready && res.ok && def.kind !== 'act' && CHAT_COMPOSE.has(it.tool) && !st.stopped && (res.cards || []).length + (res.text || '').length > 30 && chatAvailable(await chatModelList(chatDeadline('chat', askedAt))).length && st.seq === runSeq) await chatCompose(text, res, ai, runSeq, chatDeadline('chat', askedAt));
         }
       } else if (!auto && !autoTeam && R.chatNotDoing(text)) {
         // 대신 하지 않는 일(상신·결재 승인·삭제, 남의 근무시간)은 AI에 넘기지 않고 그 자리에서 알린다.
         st.ctx.lastRead = null;
         ai.text = R.chatNotDoing(text);
-      } else if ((ready || autoTeam) && (useTeam || chatAvailable(await chatModelList()).length) && st.seq === runSeq) {
+      } else if ((ready || autoTeam) && (useTeam || chatAvailable(await chatModelList(chatDeadline('chat', askedAt))).length) && st.seq === runSeq) {
         st.ctx.lastRead = null;
-        try { if (useTeam) await chatRunTeam(text, ai, runSeq, autoTeam ? {auto: true} : {}); else await chatRunAi(text, ai, runSeq); if (autoTeam) ai.autoOutcome = ai.text ? 'result' : 'failed'; }
+        try { if (useTeam) await chatRunTeam(text, ai, runSeq, {deadline: chatDeadline('team', askedAt), ...(autoTeam ? {auto: true} : {})}); else await chatRunAi(text, ai, runSeq, chatDeadline('chat', askedAt)); if (autoTeam) ai.autoOutcome = ai.text ? 'result' : 'failed'; }
         catch (e) {
           if (S.chat !== st || st.stopped || st.seq !== runSeq) ai.text = ai.text || '중지했습니다.';
           else if (autoTeam && it.tool && CHAT_TOOLS.has(it.tool)) {
             // 자동화 팀 정리가 실패하면(한도 등) 예전처럼 로컬 조회 결과를 남긴다.
             logError('autoTeam', String(e && e.message || e));
             const res = await chatExec(it.tool, it.args, ai, {userText: text, viaAi: false, auto: true});
-            ai.text = (res.text || '') + '\n\n(AI 팀 정리를 하지 못해 기본 조회 결과만 보여 드립니다.)';
+            ai.text = (res.text || '') + `\n\n(${e && e.kind === 'limit' ? '시간이 길어져 ' : ''}AI 팀 정리를 하지 못해 기본 조회 결과만 보여 드립니다.)`;
             if (res.ok && res.data && Number.isInteger(res.data.count)) ai.autoCount = res.data.count;
             ai.autoOutcome = res.ok ? 'result' : 'failed';
           } else {
             logError('chatAi', e.message);
-            if (!ai.text) { ai.text = CHAT_HELP; if (e.kind === 'key') ai.cards.push({type: 'setup', reason: '저장된 AI 키가 거절되었습니다. 다시 연결해 주세요.'}); else if (!e.cooled) ai.cards.push({type: 'note', tone: 'warn', text: R.chatErrorMessage(e.status || 0, e.message, e.kind || '')}); }
+            if (!ai.text && e.kind === 'limit') ai.text = R.chatErrorHint(0, '', 'limit'); // 알아듣지 못한 것이 아니라 시간이 다 된 것이다
+            else if (!ai.text) { ai.text = CHAT_HELP; if (e.kind === 'key') ai.cards.push({type: 'setup', reason: '저장된 AI 키가 거절되었습니다. 다시 연결해 주세요.'}); else if (!e.cooled) ai.cards.push({type: 'note', tone: 'warn', text: R.chatErrorMessage(e.status || 0, e.message, e.kind || '')}); }
           }
         }
       } else if (S.chat !== st || S.userKey !== owner || st.seq !== runSeq) {

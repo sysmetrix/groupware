@@ -41,29 +41,30 @@
   }
 
   // ---------- 회사·모델 고르기 ----------
-  async function teamGeminiModels() {
+  async function teamGeminiModels(deadline = 0) {
     const prim = typeof aiConnected === 'function' ? (aiConnected()[0] || {}).id : 'gemini';
-    if (prim === 'gemini') return chatModelList();
+    if (prim === 'gemini') return chatModelList(deadline);
     const cached = store.get('teamGemModels', null);
     if (cached && Array.isArray(cached.list) && cached.list.length && Date.now() - cached.at < 12 * 3600000) return cached.list;
-    try {
-      const j = await aiRequest('models?pageSize=200', null, aiKeyOf('gemini'));
+    const ms = chatLeft(deadline, 30000);
+    if (ms) try {
+      const j = await aiRequest('models?pageSize=200', null, aiKeyOf('gemini'), {timeoutMs: ms});
       const list = R.chatRankModels((j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name));
       if (list.length) { store.set('teamGemModels', {at: Date.now(), list}); return list; }
     } catch (e) { logError('teamGemModels', e.message); }
     return ['gemini-flash-lite-latest', 'gemini-flash-latest'];
   }
   /** 회사와 등급(fast·smart)에 맞는 모델 후보(쉬는 중인 모델 제외). */
-  async function teamModels(provider, tier) {
+  async function teamModels(provider, tier, deadline = 0) {
     const saved = ((typeof aiConnected === 'function' ? aiConnected() : []).find(x => x.id === provider) || {}).model || '';
     let list;
     // Gemini 상위 등급: 가장 좋은 flash 하나를 먼저 시도하고, 안 되면 바로 전문 담당이 쓰던 빠른 모델로(최신 flash가 붐비거나 무료 한도가 없을 수 있다, v1.79.2 실화면).
-    if (provider === 'gemini') { const g = chatAvailable(await teamGeminiModels()); const top = g.filter(m => !/lite/.test(m)); list = tier === 'smart' ? [top[0], g[0], ...g] : g; }
+    if (provider === 'gemini') { const g = chatAvailable(await teamGeminiModels(deadline)); const top = g.filter(m => !/lite/.test(m)); list = tier === 'smart' ? [top[0], g[0], ...g] : g; }
     else if (provider === 'openai') list = tier === 'smart' ? [R.OPENAI_SMART_MODEL, saved || R.OPENAI_DEFAULT_MODEL] : [saved || R.OPENAI_DEFAULT_MODEL, ...(R.OPENAI_FALLBACK_MODELS || [])];
     else list = tier === 'smart' ? [R.CLAUDE_SMART_MODEL, saved || R.CLAUDE_DEFAULT_MODEL] : [saved || R.CLAUDE_DEFAULT_MODEL];
     return chatAvailable([...new Set(list.filter(Boolean))]);
   }
-  /** 역할에 맞는 AI로 한 번 답을 받는다. 한도(429)·없음(404)·장애(5xx)·시간 초과면 다음 모델·다음 회사로 넘어간다. */
+  /** 역할에 맞는 AI로 한 번 답을 받는다. 한도(429)·없음(404)·장애(5xx)·시간 초과면 다음 모델·다음 회사로 넘어간다. 질문 전체 마감(run.deadline)까지 남은 시간이 없으면 넘어가지 않고 멈춘다(run.cut). */
   async function teamLlm(role, body, run, step) {
     if (typeof aiCall !== 'function') throw Object.assign(new Error('AI 연결 도구가 없습니다'), {status: 0, kind: 'net'});
     const cands = R.teamAssign(role, run.connected, run.cfg);
@@ -71,35 +72,38 @@
     const reserve = {plan: 2 + (run.cfg.review ? 1 : 0), work: 1 + (run.cfg.review ? 1 : 0)}[role] || 0;
     let last = null;
     for (const cand of cands) {
-      const models = (await teamModels(cand.provider, cand.tier)).slice(0, 2);
+      const models = (await teamModels(cand.provider, cand.tier, run.deadline)).slice(0, 2);
       for (const model of models) {
         if (run.stopped()) throw Object.assign(new Error('abort'), {name: 'AbortError', aborted: true});
+        const ms = chatLeft(run.deadline, 25000);
+        if (!ms) throw teamCut(run);
         // 한도 확인과 차감은 같은 자리에서(동시에 도는 담당이 남겨 둔 몫을 쓰지 않게).
         if (run.calls + reserve >= run.cfg.maxCalls) throw Object.assign(new Error('budget'), {kind: 'budget'});
         run.calls++; run.trace.calls = run.calls;
-        const mc = new AbortController(), onStop = () => mc.abort();
-        if (run.ctl.signal.aborted) mc.abort(); else run.ctl.signal.addEventListener('abort', onStop, {once: true});
-        let timedOut = false;
-        const tm = setTimeout(() => { timedOut = true; mc.abort(); }, 25000);
+        const t = chatCallTimer(run.ctl, ms, 25000);
         try {
-          const j = await aiCall(cand.provider, model, body, {signal: mc.signal, timeoutMs: 26000});
+          const j = await aiCall(cand.provider, model, body, {signal: t.signal, timeoutMs: t.ms + 1000});
+          if (t.timedOut) throw Object.assign(new Error('abort'), {name: 'AbortError'}); // 받는 도중 끊긴 빈 답을 성공으로 보지 않는다
           if (step) { step.provider = cand.provider; step.model = model; }
           return j;
         } catch (e) {
-          if (run.stopped() || (e && (e.name === 'AbortError' || e.aborted) && !timedOut)) throw Object.assign(new Error('abort'), {name: 'AbortError', aborted: true});
+          if (run.stopped() || (e && (e.name === 'AbortError' || e.aborted) && !t.timedOut)) throw Object.assign(new Error('abort'), {name: 'AbortError', aborted: true});
+          if (t.timedOut && t.cut) throw teamCut(run); // 남은 시간이 짧아 끊긴 모델은 느린 모델로 쉬게 하지 않는다
           const status = (e && e.status) || 0;
-          const why = timedOut ? 'timeout' : String((e && e.message) || e);
-          last = Object.assign(new Error(why), {status, kind: timedOut || !status ? 'net' : R.chatErrorKind(status, why)});
-          if (timedOut) { chatSetCool(model, 60000); continue; }
+          const why = t.timedOut ? 'timeout' : String((e && e.message) || e);
+          last = Object.assign(new Error(why), {status, kind: t.timedOut || !status ? 'net' : R.chatErrorKind(status, why)});
+          if (t.timedOut) { chatSetCool(model, 60000); continue; }
           chatSetCool(model, cand.provider !== 'gemini' && status === 429 ? 60000 : R.chatCooldownFor(status, last.message));
           if (step) step.note = `${teamLabel(cand.provider)} ${status === 429 ? '한도' : status === 401 || status === 403 ? '키 거절' : '오류'} → 다음`;
           if (status === 429 || status === 404 || status >= 500 || !status) continue;
           break; // 키·형식 오류는 이 회사의 다른 모델도 같으므로 다음 회사로
-        } finally { clearTimeout(tm); run.ctl.signal.removeEventListener('abort', onStop); }
+        } finally { t.end(); }
       }
     }
     throw last || Object.assign(new Error('쓸 수 있는 AI가 없습니다'), {status: 429, kind: 'quota', cooled: true});
   }
+  /** 질문 시간 한도로 멈췄음을 남기고 한도 오류를 돌려준다. */
+  const teamCut = run => { run.cut = true; if (run.trace) run.trace.cut = true; return chatLimitErr(); };
   const teamJsonBody = (system, user, maxTokens) => { const b = R.chatBuildRequest({system, contents: [{role: 'user', parts: [{text: user}]}], maxTokens}); b.generationConfig.responseMimeType = 'application/json'; return b; };
   const teamText = j => R.chatParseResponse(j).text || '';
 
@@ -115,6 +119,7 @@
       const tools = R.chatToGeminiTools(names.map(n => CHAT_TOOLS.get(n)));
       const system = R.teamWorkerSystem(step.agent, chatNowStr());
       const contents = [{role: 'user', parts: [{text: R.teamWorkerUser(step.task, text)}]}];
+      let ran = 0;
       for (let round = 0; round < 2; round++) {
         if (run.stopped()) return f;
         if (round > 0 && run.calls >= run.cfg.maxCalls - (run.cfg.review ? 2 : 1)) break; // 정리·검토 몫을 남긴다
@@ -128,6 +133,9 @@
           if (run.stopped()) return f;
           if (!names.includes(call.name)) { resp.push({functionResponse: {name: call.name, response: {result: {ok: false, text: '이 담당이 쓸 수 없는 도구입니다.'}}}}); continue; }
           const ck = R.chatCallKey(call.name, call.args), dup = run.done.get(ck);
+          // 시작한 조회는 끝까지 두되, 남은 시간이 없으면 다음 조회를 새로 시작하지 않고 확인하지 못했다고 남긴다.
+          if (!dup && ran && !chatLeft(run.deadline, 25000)) { if (!f.failed.includes(call.name)) f.failed.push(call.name); f.err = teamCut(run); continue; }
+          ran++;
           // 완료 결과가 아니라 진행 중인 Promise를 먼저 등록한다. 병렬 담당이 같은 도구를 동시에 골라도 한 번만 실행한다.
           const pending = dup || chatExec(call.name, call.args, ai, {userText: text, viaAi: true, auto: !!run.auto});
           if (!dup) run.done.set(ck, pending);
@@ -142,14 +150,17 @@
           const safeText = res.ok ? (safe ? res.llm : '도구 실행 결과는 화면에 표시됩니다. 상세 자료는 외부 AI에 전달하지 않았습니다.') : (/자동 저장하지 않았습니다|현재 요청에 없는 직원을 추정|특정 행사나 사업|행사·사업 일정인지 직원 근태|현재 요청에서 해당 작업을 확인하지 못해/.test(res.text || '') ? res.text : '도구 실행에 실패하거나 차단되었습니다.');
           resp.push({functionResponse: {name: call.name, response: {result: {ok: !!res.ok, text: R.chatSanitizeText(safeText, 600)}}}});
         }
+        if (f.err) break;
         contents.push({role: 'user', parts: resp});
       }
       tr.state = f.ok ? 'ok' : 'err';
       tr.note = f.facts.length ? `근거 ${f.facts.length}건` : f.shown ? '결과는 화면 카드로' : f.ok ? '' : (tr.note || '확인하지 못함');
+      if (f.err) tr.note = [tr.note, '시간 한도로 멈춤'].filter(Boolean).join(' · ');
     } catch (e) {
       if (e && (e.aborted || e.name === 'AbortError')) throw e;
-      tr.state = e && e.kind === 'budget' ? 'skip' : 'err';
-      tr.note = e && e.kind === 'budget' ? '호출 한도로 멈춤' : R.chatErrorMessage(e.status || 0, e.message, e.kind || '').split('.')[0];
+      const limit = !!e && e.kind === 'limit';
+      tr.state = limit || (e && e.kind === 'budget') ? 'skip' : 'err';
+      tr.note = limit ? [f.facts.length ? `근거 ${f.facts.length}건` : f.shown ? '결과는 화면 카드로' : '', '시간 한도로 멈춤'].filter(Boolean).join(' · ') : e && e.kind === 'budget' ? '호출 한도로 멈춤' : R.chatErrorMessage(e.status || 0, e.message, e.kind || '').split('.')[0];
       f.err = e;
     } finally { tr.ms = Date.now() - tr.t0; chatRefresh(); }
     return f;
@@ -158,6 +169,7 @@
   // ---------- 팀 실행 ----------
   // 어떻게 끝나든(답·되묻기·중지·오류) 진행 기록을 닫고, 동시에 돈 담당들이 남긴 대화 맥락(순번 목록·이어 말 슬롯)을 비운다(끝난 순서에 따라 엉뚱한 항목을 가리키지 않게).
   // opts.plan: 정해 둔 계획(화면별 점검, 조정 담당 생략). opts.auto: 자동화가 부른 실행(조회만, 실행·화면 이동 도구 막음).
+  // opts.deadline: 질문 전체의 마감 시각(없으면 지금부터 팀 한도). 넘으면 AI를 더 부르지 않고 그때까지의 담당별 결과를 보여 준다.
   async function chatRunTeam(text, ai, runSeq, opts = {}) {
     try { await teamRun(text, ai, runSeq, opts || {}); }
     finally {
@@ -175,7 +187,7 @@
     if (!connected.length) throw Object.assign(new Error('no-ai'), {status: 401, kind: 'key'});
     const trace = {steps: [], calls: 0, startedAt: Date.now(), endedAt: 0, goal: ''};
     ai.team = trace;
-    const run = {cfg, connected, ctl, trace, calls: 0, done: new Map(), auto: !!opts.auto, stopped: () => S.chat !== st || st.stopped || st.seq !== runSeq || S.userKey !== owner};
+    const run = {cfg, connected, ctl, trace, calls: 0, done: new Map(), auto: !!opts.auto, deadline: opts.deadline || chatDeadline('team'), cut: false, stopped: () => S.chat !== st || st.stopped || st.seq !== runSeq || S.userKey !== owner};
     const finish = () => { trace.endedAt = Date.now(); chatRefresh(); };
     // ① 조정 담당: 계획
     const plan0 = {role: 'plan', label: '조정 담당', state: 'run', note: '', t0: Date.now()};
@@ -196,7 +208,8 @@
     const findings = await Promise.all(plan.steps.map(s => teamWorker(s, text, ai, run)));
     if (run.stopped()) return;
     // 모두 AI 연결 문제로 실패했으면 엔진의 오류 안내로 넘긴다(아무것도 확인하지 못한 답을 만들지 않는다).
-    if (findings.every(f => !f.ok) && findings.some(f => f.err && f.err.kind !== 'budget')) { finish(); throw (findings.find(f => f.err) || {}).err || lastErr; }
+    // 시간 한도로 멈췄어도 도구가 돌려준 말(실패 까닭 등)이 있으면 버리지 않고 아래에서 보여 준다.
+    if (findings.every(f => !f.ok) && findings.some(f => f.err && f.err.kind !== 'budget') && !(run.cut && findings.some(f => f.local.length))) { finish(); throw (findings.find(f => f.err) || {}).err || lastErr; }
     const hasFacts = findings.some(f => f.facts.length);
     // ③ 정리 담당
     let answer = '', written = false;
@@ -207,8 +220,9 @@
         const body = R.chatBuildRequest({system: R.TEAM_WRITER_SYSTEM, contents: [{role: 'user', parts: [{text: R.teamWriterPrompt(text, findings)}]}], maxTokens: 900});
         const t = teamText(await teamLlm('write', body, run, ws));
         if (t) { answer = t; written = true; ws.state = 'ok'; } else { ws.state = 'err'; ws.note = '빈 답'; }
-      } catch (e) { if (e && (e.aborted || e.name === 'AbortError')) throw e; ws.state = e && e.kind === 'budget' ? 'skip' : 'err'; ws.note = e && e.kind === 'budget' ? '호출 한도' : '정리 실패 → 담당별 결과를 그대로'; }
+      } catch (e) { if (e && (e.aborted || e.name === 'AbortError')) throw e; ws.state = e && ['budget', 'limit'].includes(e.kind) ? 'skip' : 'err'; ws.note = e && e.kind === 'budget' ? '호출 한도' : e && e.kind === 'limit' ? '시간 한도로 멈춤 → 담당별 결과를 그대로' : '정리 실패 → 담당별 결과를 그대로'; }
       ws.ms = Date.now() - ws.t0; chatRefresh();
+      return ws.state === 'ok';
     };
     if (hasFacts) await write('정리 담당');
     if (run.stopped()) return;
@@ -218,7 +232,7 @@
       trace.steps.push(cs); chatRefresh();
       let rv = null;
       try { rv = R.teamParseReview(teamText(await teamLlm('check', teamJsonBody(R.TEAM_REVIEW_SYSTEM, R.teamReviewPrompt(text, findings, answer), 900), run, cs))); }
-      catch (e) { if (e && (e.aborted || e.name === 'AbortError')) throw e; cs.note = e && e.kind === 'budget' ? '호출 한도로 검토 생략' : '검토 실패 → 정리 답 그대로'; }
+      catch (e) { if (e && (e.aborted || e.name === 'AbortError')) throw e; cs.note = e && e.kind === 'budget' ? '호출 한도로 검토 생략' : e && e.kind === 'limit' ? '시간 한도로 검토하지 못함' : '검토 실패 → 정리 답 그대로'; }
       if (run.stopped()) return;
       if (rv && rv.verdict === 'fix' && rv.answer) { answer = rv.answer; cs.note = '고침' + (rv.issues[0] ? ': ' + rv.issues[0] : ''); }
       else if (rv) cs.note = rv.issues.length ? '확인 필요: ' + rv.issues[0] : '근거와 맞음';
@@ -231,7 +245,8 @@
         const extra = await Promise.all(more.map(a => teamWorker({agent: a, task: `요청 중 ${(R.teamAgent(a) || {}).focus || a}에 해당하는 부분을 확인: ${R.chatSanitizeText(text, 160)}`}, text, ai, run)));
         if (run.stopped()) return;
         findings.push(...extra);
-        if (extra.some(f => f.facts.length)) await write('정리 담당(보완)');
+        // 보완 정리를 하지 못하면 새로 조회한 결과가 답에 없으므로 담당별 결과로 보여 준다.
+        if (extra.some(f => f.facts.length) && !(await write('정리 담당(보완)'))) for (const f of extra) f.unwritten = true;
       }
     }
     if (run.stopped()) return;
@@ -242,7 +257,8 @@
     }
     const incomplete = findings.filter(f => f.failed.length || f.err);
     if (incomplete.length) ai.cards.push({type: 'note', tone: 'warn', text: `일부 확인 실패: ${incomplete.map(f => (R.teamAgent(f.agent) || {}).name || f.agent).join(', ')}`});
-    const shown = findings.filter(f => f.shown && f.local.length);
+    if (run.cut) ai.cards.push({type: 'note', tone: 'warn', text: `${R.chatErrorHint(0, '', 'limit')} ${!written ? '담당별로 확인한 결과만 보여 드립니다.' : cfg.review && !ai.review ? '이 답은 검토 담당의 확인을 거치지 않았습니다.' : '추가로 확인하던 내용은 답에 넣지 못했습니다.'}`});
+    const shown = findings.filter(f => (f.shown || f.unwritten) && f.local.length);
     if (written) {
       // v1.81: 담당별 원래 결과는 답 글에 이어 붙이지 않고 '자세히 보기'로 접는다(정리 답과 같은 말이 두 번 보이지 않게). 화면 전용이며 대화 기록에도 저장하지 않는다.
       ai.text = answer;
@@ -253,7 +269,7 @@
       ai.historySafe = false;
     }
     finish();
-    if (typeof logActionRecord === 'function') { try { logActionRecord({command: 'AI 팀: ' + R.chatSanitizeText(text, 60), type: 'AI', target: '', summary: 'AI 에이전트 팀이 답했습니다(실행 없음, 신청·예약은 확인 카드). ' + R.teamTraceSummary(trace), steps: R.teamTraceSteps(trace), verified: true}); } catch (e) { logError('teamLog', e.message); } }
+    if (typeof logActionRecord === 'function') { try { logActionRecord({command: 'AI 팀: ' + R.chatSanitizeText(text, 60), type: 'AI', target: '', summary: 'AI 에이전트 팀이 답했습니다(실행 없음, 신청·예약은 확인 카드). ' + R.teamTraceSummary(trace), steps: R.teamTraceSteps(trace), verified: !run.cut}); } catch (e) { logError('teamLog', e.message); } }
   }
 
   // ---------- 진행 기록 화면(ui.js의 chatMsgHtml이 부른다) ----------
@@ -328,8 +344,10 @@
   // ---------- v1.80.0 메일·첨부 AI 정리: 기본 AI가 한도·장애면 다른 연결 회사로 ----------
   // allow: 사용자가 동의 카드를 본 순간의 회사 목록(aiConsentIds). 그 목록 안에서만, 지금도 연결된 곳으로만 넘긴다.
   // allow가 없으면(설정 '항상 허용' 등 새 회사에 대한 동의가 없는 경로) 넘기지 않는다. 키 거절·안전 필터·중지도 넘기지 않는다.
+  // 단추 한 번이 질문 하나와 같으므로 일반 대화와 같은 시간 한도를 부른 때부터 잰다. 한도에 닿으면 다른 회사로도 넘기지 않는다.
   async function chatGeminiAny(body, ctl, allow = null) {
-    try { return await chatGemini(body, ctl); }
+    const deadline = chatDeadline('chat');
+    try { return await chatGemini(body, ctl, deadline); }
     catch (e) {
       if (!e || e.aborted || e.name === 'AbortError' || ctl.signal.aborted || !['quota', 'billing', 'server', 'net', 'model', 'timeout'].includes(e.kind)) throw e;
       const ok = Array.isArray(allow) ? allow : [];
@@ -337,10 +355,20 @@
       if (con.length < 2 || typeof aiCall !== 'function') throw e;
       let last = e;
       for (const x of con.slice(1)) {
-        for (const model of (await teamModels(x.id, 'fast')).slice(0, 2)) {
+        for (const model of (await teamModels(x.id, 'fast', deadline)).slice(0, 2)) {
           if (ctl.signal.aborted) throw Object.assign(new Error('abort'), {name: 'AbortError', aborted: true});
-          try { const j = await aiCall(x.id, model, body, {signal: ctl.signal, timeoutMs: 30000}); chatState().model = model; return j; }
-          catch (e2) { last = Object.assign(e2 || new Error('error'), {kind: (e2 && e2.status === 429) ? 'quota' : (e2 && e2.status >= 500) ? 'server' : (e2 && e2.kind) || 'net'}); chatSetCool(model, x.id !== 'gemini' && e2 && e2.status === 429 ? 60000 : R.chatCooldownFor((e2 && e2.status) || 0, (e2 && e2.message) || '')); if (e2 && (e2.status === 401 || e2.status === 403)) break; }
+          const ms = chatLeft(deadline, 30000);
+          if (!ms) throw chatLimitErr();
+          const t = chatCallTimer(ctl, ms, 30000);
+          try {
+            const j = await aiCall(x.id, model, body, {signal: t.signal, timeoutMs: t.ms + 1000});
+            if (t.timedOut) throw Object.assign(new Error('abort'), {name: 'AbortError'});
+            chatState().model = model; return j;
+          } catch (e2) {
+            if (ctl.signal.aborted) throw Object.assign(new Error('abort'), {name: 'AbortError', aborted: true});
+            if (t.timedOut) { if (t.cut) throw chatLimitErr(); last = Object.assign(new Error('timeout'), {status: 0, kind: 'net'}); continue; } // 사용자의 중지가 아니다
+            last = Object.assign(e2 || new Error('error'), {kind: (e2 && e2.status === 429) ? 'quota' : (e2 && e2.status >= 500) ? 'server' : (e2 && e2.kind) || 'net'}); chatSetCool(model, x.id !== 'gemini' && e2 && e2.status === 429 ? 60000 : R.chatCooldownFor((e2 && e2.status) || 0, (e2 && e2.message) || '')); if (e2 && (e2.status === 401 || e2.status === 403)) break;
+          } finally { t.end(); }
         }
       }
       throw last;
@@ -350,12 +378,13 @@
   // ---------- v1.80.0 기안 문장 작성·검토 ----------
   // 기안 창(결과보고·운영계획)에서 사용자가 '보내고 쓰기/검토'를 누른 뒤에만 부른다. 결과는 창 안에 제안으로만 넣고, 기안 반영·임시저장 규칙은 그대로다.
   // opts.allow: 창 안 동의를 본 순간의 회사 목록, opts.owner: 그때의 계정. 계정이 바뀌면 다음 호출을 보내지 않는다.
+  // 여러 담당·회사를 차례로 부르므로 팀과 같은 시간 한도를 쓴다.
   function teamDraftRunCtx(maxCalls = 4, opts = {}) {
     const now = (typeof aiConnected === 'function' ? aiConnected() : []).map(x => x.id);
     const connected = Array.isArray(opts.allow) ? now.filter(id => opts.allow.includes(id)) : now;
     const cfg = {...agentTeamCfg(), maxCalls}, owner = opts.owner !== undefined ? opts.owner : S.userKey;
     const ctl = new AbortController(), trace = {steps: [], calls: 0, startedAt: Date.now(), endedAt: 0};
-    return {cfg, connected, ctl, trace, calls: 0, done: new Map(), stopped: () => S.userKey !== owner};
+    return {cfg, connected, ctl, trace, calls: 0, done: new Map(), deadline: chatDeadline('team'), cut: false, stopped: () => S.userKey !== owner};
   }
   /** 결과보고 '주요 성과·특이사항' 초안: 정리 담당이 쓰고 검토 담당이 실적과 대조한다. facts: [[항목, 값], ...] */
   async function teamDraftResult(title, facts, opts = {}) {
@@ -376,10 +405,10 @@
       if (rv && rv.verdict === 'fix' && rv.answer) draft = R.teamDraftLines(rv.answer);
       issues = rv ? rv.issues : [];
       cs.state = rv ? 'ok' : 'err'; cs.note = rv ? (rv.verdict === 'fix' ? '고침' : '실적과 맞음') : '검토 답을 읽지 못함';
-    } catch (e) { cs.state = 'err'; cs.note = '검토 실패'; }
+    } catch (e) { const limit = !!e && e.kind === 'limit'; cs.state = limit ? 'skip' : 'err'; cs.note = limit ? '시간 한도로 검토하지 못함' : '검토 실패'; if (limit) issues = ['시간이 길어져 하지 못했습니다. 실적과 맞는지 직접 확인해 주세요.']; }
     const unknown = R.teamGroundCheck(draft, [title, ...facts.map(([k, v]) => k + ' ' + v)]);
     run.trace.endedAt = Date.now();
-    if (typeof logActionRecord === 'function') { try { logActionRecord({command: 'AI 팀: 결과보고 문장 초안', type: 'AI', target: '', summary: '정리·검토 담당이 주요 성과 문장 초안을 만들었습니다(기안 반영은 사용자가 직접). ' + R.teamTraceSummary(run.trace), steps: R.teamTraceSteps(run.trace), verified: true}); } catch (e) { if (typeof logError === 'function') logError('AI 팀 기록', String((e && e.message) || e)); } }
+    if (typeof logActionRecord === 'function') { try { logActionRecord({command: 'AI 팀: 결과보고 문장 초안', type: 'AI', target: '', summary: `${run.cut ? '정리 담당이 검토 없이' : '정리·검토 담당이'} 주요 성과 문장 초안을 만들었습니다(기안 반영은 사용자가 직접). ` + R.teamTraceSummary(run.trace), steps: R.teamTraceSteps(run.trace), verified: !run.cut}); } catch (e) { if (typeof logError === 'function') logError('AI 팀 기록', String((e && e.message) || e)); } }
     return {ok: true, text: draft, issues, unknown, trace: run.trace};
   }
   /** 운영·참가계획 본문 검토: 검토 담당이 고칠 점 목록만 돌려준다(본문은 바꾸지 않는다). */
