@@ -359,19 +359,21 @@
       return {project, code, year: Number(year || day(0).slice(0, 4)), months: Array.from({length: 12}, (_, i) => ({month: String(i + 1).padStart(2, '0'), rows: i < cur ? sel.map(r => ({...r, executed: Math.round(r.executed * weight[i] / wsum)})) : []}))};
     },
     // v1.21 카드 사용내역(지어낸 가게·카드). 상태는 실제 수집기와 같은 open/done/other.
-    cardUsage: async ({from, to} = {}) => {
+    cardUsage: async ({from, to, withAuthors = false} = {}) => {
       await wait(240);
       const f = String(from || day(0).slice(0, 6) + '01').replace(/-/g, ''), t = String(to || day(0)).replace(/-/g, '');
       const c = (off, time, card, place, amount, status, resolution = '') => ({date: day(off), time, seq: 0, card, cardCode: '', place, approvalNo: String(30000000 + Math.abs(off) * 7 + amount % 97), amount, vat: 0, resolution, resolutionDate: resolution ? resolution.slice(0, 8) : '', slip: '', proposal: '', returned: false, transferred: false, status, bizNo: '1234567890', ceo: '(예시)대표', tel: '0320001234', addr: '(예시)시 구 로 1'});
       const rows = [c(-1, '12:40', '(예시)법인카드1', '행복한식당', 48000, 'open'), c(-3, '15:10', '(예시)법인카드2', '예시문구', 23500, 'open'), c(-2, '16:20', '(예시)법인카드1', '예시마트', 57000, 'open'), {...c(-2, '16:35', '(예시)법인카드1', '예시마트', -57000, 'open'), approvalNo: String(30000000 + 14 + 57000 % 97)}, c(-41, '14:00', '(예시)법인카드2', '예시현수막', 240000, 'open'), c(-5, '11:20', '(예시)법인카드1', '예시인쇄소', 165000, 'done', day(-4) + '-3'), c(-9, '18:05', '(예시)법인카드2', '예시서점', 31000, 'done', day(-8) + '-11'), c(-12, '10:00', '(예시)법인카드1', '예시우체국', 4200, 'other')]
         .filter(r => r.date >= f && r.date <= t);
+      if (withAuthors) for (const r of rows) if (r.resolution.endsWith('-3')) r.resolutionDetail = {author: '예시담당', dept: '예시운영팀', docNo: '예시운영팀-104'};
       return {from: f, to: t, state: 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at: new Date().toISOString()};
     },
-    etaxInvoices: async ({from, to} = {}) => {
+    etaxInvoices: async ({from, to, withAuthors = false} = {}) => {
       await wait(240);
       const f = String(from || day(0).slice(0, 6) + '01').replace(/-/g, ''), t = String(to || day(0)).replace(/-/g, '');
       const e = (off, supplier, bizNo, item, sum, taxType, status, resolution = '') => ({date: day(off), seq: 1, supplier, bizNo, issueNo: String(20260000000000 + Math.abs(off) * 131), sum, supply: taxType === '2' ? Math.round(sum / 1.1) : sum, vat: taxType === '2' ? sum - Math.round(sum / 1.1) : 0, taxType, item, reflected: status === 'done' ? sum : 0, balance: status === 'done' ? 0 : sum, resolution, resolutionDate: resolution ? resolution.slice(0, 8) : '', slip: '', status});
       const rows = [e(-2, '(예시)자문세무회계', '1234567890', '자문료', 330000, '2', 'open'), e(-6, '(예시)교육원', '2345678901', '교육 위탁', 2160000, '4', 'open'), e(-10, '(예시)인쇄소', '3456789012', '홍보물 제작', 880000, '2', 'done', day(-8) + '-5')].filter(r => r.date >= f && r.date <= t);
+      if (withAuthors) for (const r of rows) if (r.resolution) r.resolutionDetail = {author: '예시담당', dept: '예시운영팀', docNo: '예시운영팀-105'};
       return {from: f, to: t, state: 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at: new Date().toISOString()};
     },
     holidays: async () => { await wait(); return []; },

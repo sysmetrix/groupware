@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.223.0';
+  const VERSION = '1.224.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -956,12 +956,15 @@
     return data;
   }
 
+  function budgetLedgerSource(ctx, {projects, codes, year, gisu, from, to}, opts) {
+    const body = {targetDivCd: [ctx.erpCompSeq], searchPeriodFg: '1', searchPeriod: {frDt: from || `${year}0101`, toDt: to || `${year}1231`}, excutionFg: '1', mgtCd: projects, bottomCds: '', mgtBottomList: null, bgtCd: codes, optionBN01: '2', optionBN02: '1', optionBN03: '1', optionBN11: '0', optionBN14: '0', fgTy02: '', gisu: String(gisu || year - 2014), grFg: '0', printFg: '3'};
+    return call('/nonprofit/popup/0BN00001', body, opts);
+  }
   async function budgetLedger({project, bgtCd, year, gisu, from, to} = {}) {
     if (!project || !bgtCd) throw new GwError('BAD_QUERY', '프로젝트 코드와 예산과목 코드가 필요합니다.');
     const ctx = context();
     const y = Number(year || kstParts().y);
-    const body = {targetDivCd: [ctx.erpCompSeq], searchPeriodFg: '1', searchPeriod: {frDt: from || `${y}0101`, toDt: to || `${y}1231`}, excutionFg: '1', mgtCd: [project], bottomCds: '', mgtBottomList: null, bgtCd: [bgtCd], optionBN01: '2', optionBN02: '1', optionBN03: '1', optionBN11: '0', optionBN14: '0', fgTy02: '', gisu: String(gisu || y - 2014), grFg: '0', printFg: '3'};
-    const d = await call('/nonprofit/popup/0BN00001', body, {timeoutMs: 30000});
+    const d = await budgetLedgerSource(ctx, {projects: [project], codes: [bgtCd], year: y, gisu, from, to}, {timeoutMs: 30000});
     const rows = arr(d && d.result).map(r => ({
       date: str(r.gisuDt, 8), desc: mask(r.rmkDc || r.subject, 300), amount: num(r.unitAm), docNo: str(r.noDoc, 60), writer: str(r.korNm, 40), dept: str(r.deptNm, 60),
       slip: str(r.abdIsuNumber || r.slipApprovNum, 40), fillDate: str(r.docuFillDt, 8), code: str(r.bgtCd, 30), name: str(r.bgtNm, 120), authorized: r.isAuthorized !== 'N',
@@ -1004,7 +1007,50 @@
       status: other ? 'other' : (resolved && !returned) ? 'done' : 'open',
     };
   };
-  async function cardUsage({from, to, state = 'all'} = {}) {
+  // 증빙 화면에서만 결의번호를 예실대비 원장과 대조한다. 증빙일이 아닌 결의일로 조회하며, 인가되지 않거나 서로 다른 원장 행은 이름을 추정하지 않는다.
+  async function evidenceAuthors(ctx, rows) {
+    const key = (date, seq) => /^20\d{6}$/.test(date) && /^\d{1,9}$/.test(seq) && Number(seq) > 0 ? `${date}-${Number(seq)}` : '';
+    const keys = rows.map(r => {
+      if (r.status !== 'done' && r.status !== 'partial') return '';
+      const m = /^(\d{8})\s*-\s*(\d+)$/.exec(r.resolution);
+      return m && (!r.resolutionDate || r.resolutionDate === m[1]) ? key(m[1], m[2]) : '';
+    });
+    const dates = [...new Set(keys.filter(Boolean).map(k => k.slice(0, 8)))].sort();
+    if (!dates.length) return false;
+    const sameAccount = () => {
+      const current = context();
+      return ['groupSeq', 'compSeq', 'empSeq', 'erpCompSeq'].every(k => current[k] === ctx[k]);
+    };
+    const wanted = new Set(keys), matches = new Map();
+    let failed = false;
+    try {
+      if (!sameAccount()) return true;
+      const projects = [...new Set((await budgetCatalog()).map(x => x.project))];
+      if (!sameAccount() || !projects.length) return true;
+      for (const year of new Set(dates.map(d => d.slice(0, 4)))) {
+        const days = dates.filter(d => d.startsWith(year));
+        try {
+          const d = await budgetLedgerSource(ctx, {projects, codes: [], year: Number(year), from: days[0], to: days.at(-1)}, {timeoutMs: 10000, retries: 0});
+          if (!sameAccount()) return true;
+          if (!Array.isArray(d?.result)) { failed = true; continue; }
+          for (const r of d.result) {
+            const k = key(r?.gisuDt, r?.gisuSq);
+            if (!k || !wanted.has(k)) continue;
+            const author = str(r.korNm, 40), dept = str(r.deptNm, 60), docNo = str(r.noDoc, 60);
+            const value = {author, dept, docNo: docNo === '-' ? '' : docNo};
+            const prev = matches.get(k);
+            const ambiguous = prev !== undefined && (!prev || prev.author !== value.author || prev.dept !== value.dept || prev.docNo !== value.docNo);
+            // 원본 예실대비 팝업에서 N은 조회 제한, 실제 조회 가능 행은 null로 반환한다. 알 수 없는 표기는 노출하지 않는다.
+            const authorized = r.isAuthorized === null || r.isAuthorized === 'Y';
+            matches.set(k, authorized && author && !ambiguous ? value : null);
+          }
+        } catch { if (!sameAccount()) return true; failed = true; }
+      }
+      rows.forEach((r, i) => { const detail = matches.get(keys[i]); if (detail) r.resolutionDetail = detail; });
+    } catch { return true; }
+    return failed;
+  }
+  async function cardUsage({from, to, state = 'all', withAuthors = false} = {}) {
     const ctx = context();
     const f = String(from || '').replace(/-/g, ''), t = String(to || '').replace(/-/g, '');
     if (!ymd8(f) || !ymd8(t) || f > t) throw new GwError('BAD_QUERY', '승인일 기간을 확인하세요.');
@@ -1024,7 +1070,9 @@
     };
     const rows = d.map(r => { const x = {}; for (const k of CARD_KEEP) x[k] = dec(r && r[k]); return cardRow(x); })
       .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time) || b.seq - a.seq);
-    return {from: f, to: t, state: CARD_STATE[state] ? state : 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at: new Date().toISOString()};
+    const at = new Date().toISOString();
+    const authorError = withAuthors && await evidenceAuthors(ctx, rows);
+    return {from: f, to: t, state: CARD_STATE[state] ? state : 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at, unit: String(ctx.erpCompSeq || ''), ...(authorError ? {authorError} : {})};
   }
 
   // ---------- 전자세금계산서 (v1.22) ----------
@@ -1039,7 +1087,7 @@
       status: (done <= 0 && !str(x.gisuNb, 30)) ? 'open' : balance > 0 ? 'partial' : 'done',
     };
   };
-  async function etaxInvoices({from, to, state = 'all'} = {}) {
+  async function etaxInvoices({from, to, state = 'all', withAuthors = false} = {}) {
     const ctx = context();
     const f = String(from || '').replace(/-/g, ''), t = String(to || '').replace(/-/g, '');
     if (!ymd8(f) || !ymd8(t) || f > t) throw new GwError('BAD_QUERY', '발행일 기간을 확인하세요.');
@@ -1052,7 +1100,10 @@
     const d = await call('/nonprofit/etaxAuth/0BN00001', body, {timeoutMs: 30000});
     if (!Array.isArray(d)) throw new GwError('BAD_RESPONSE', '전자세금계산서 내역 형식을 확인할 수 없습니다.');
     const rows = d.map(etaxRow).sort((a, b) => b.date.localeCompare(a.date) || b.seq - a.seq);
-    return {from: f, to: t, state: ETAX_STATE[state] ? state : 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at: new Date().toISOString()};
+    const at = new Date().toISOString();
+    // 세금계산서와 원장의 회계단위가 다르면 같은 번호가 다른 결의일 수 있어 작성자를 붙이지 않는다.
+    const authorError = withAuthors && (co !== String(ctx.erpCompSeq || '') || await evidenceAuthors(ctx, rows));
+    return {from: f, to: t, state: ETAX_STATE[state] ? state : 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at, unit: String(ctx.erpCompSeq || ''), ...(authorError ? {authorError} : {})};
   }
 
   // Mail detail: attachments, big-file links and the groupware read-view URL.
