@@ -60,12 +60,13 @@
   const cduAt = iso => { const d = iso ? new Date(iso) : null; return d && Number.isFinite(d.getTime()) ? new Date(d.getTime() + 9 * 3600000).toISOString().slice(11, 16) : ''; };
   const cduBadge = r => r.status === 'open' ? `<span class="bdg check">${esc(R.cduStatusLabel(r))}</span>` : r.status === 'done' ? `<span class="bdg tag">${esc(R.cduStatusLabel(r))}</span>` : `<span class="bdg info">${esc(R.cduStatusLabel(r))}</span>`;
   // 결의 작성자는 결의된 건이 보일 때만 뒤에서 따로 읽는다. 목록은 기다리지 않고 먼저 보이고, 이미 보이는 줄에 작성자만 붙인다.
-  const evidenceKey = r => [r.date, r.seq, r.approvalNo, r.issueNo, r.resolution, r.resolutionDate, r.status].join('|');
+  const evidenceKey = r => [r.date, r.seq, r.approvalNo, r.ebankKey, r.issueNo, r.resolution, r.resolutionDate, r.status].join('|');
   function evidenceAuthorLoad(slot, read, draw) {
     const d = slot.data;
     if (!d || d.authorState || typeof read !== 'function') return;
     d.authorState = 'busy';
     read({from: d.from, to: d.to, state: 'all', withAuthors: true}).then(x => {
+      if (x.unit !== d.unit) throw new Error('회계단위 바뀜');
       const by = new Map(x.rows.filter(r => r.resolutionDetail).map(r => [evidenceKey(r), r.resolutionDetail]));
       for (const r of d.rows) { const a = by.get(evidenceKey(r)); if (a) r.resolutionDetail = a; }
       d.authorError = !!x.authorError;
@@ -74,7 +75,9 @@
   // 표와 알림만 바꾼다. 화면 전체를 다시 그리면 찾기 칸에서 조합 중인 한글이 끊긴다. 그사이 기간을 바꿨으면 그리지 않는다.
   function evidenceAuthorDraw(d, p, box, html) {
     if (!box || d.from !== p.from || d.to !== p.to) return;
+    const at = [...(box.querySelectorAll?.('button') || [])].findIndex(b => b === root.activeElement); // 키보드로 고른 단추를 지킨다
     box.innerHTML = html();
+    if (at >= 0) box.querySelectorAll('button')[at]?.focus();
     const note = $('#evAuthorNote'); if (note) note.innerHTML = evidenceAuthorNotice(d);
   }
   function evidenceAuthorHtml(r, d) {

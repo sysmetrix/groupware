@@ -94,6 +94,12 @@ test('결의 작성자는 뒤에서 한 번만 읽어 보이던 줄에 붙이고
   await settle();
   assert.equal(bad.data.authorError, true);
   assert.equal(draws, 2);
+  // 회계단위가 바뀐 답은 붙이지 않는다
+  const other = {data: {...data(), unit: '1'}};
+  load(other, async () => ({unit: '2', rows: [{status: 'done', resolution: '20261202-1', resolutionDetail: {author: '가나다'}}]}), () => {});
+  await settle();
+  assert.equal(other.data.rows[0].resolutionDetail, undefined);
+  assert.equal(other.data.authorError, true);
   // 읽는 동안 기간이나 계정이 바뀌면 늦은 답으로 다시 그리지 않는다
   const moved = {data: data()};
   load(moved, read, () => draws++);

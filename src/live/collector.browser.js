@@ -1072,7 +1072,7 @@
       .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time) || b.seq - a.seq);
     const at = new Date().toISOString();
     const authorError = withAuthors && await evidenceAuthors(ctx, rows);
-    return {from: f, to: t, state: CARD_STATE[state] ? state : 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at, ...(authorError ? {authorError} : {})};
+    return {from: f, to: t, state: CARD_STATE[state] ? state : 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at, unit: String(ctx.erpCompSeq || ''), ...(authorError ? {authorError} : {})};
   }
 
   // ---------- 전자세금계산서 (v1.22) ----------
@@ -1103,7 +1103,7 @@
     const at = new Date().toISOString();
     // 세금계산서와 원장의 회계단위가 다르면 같은 번호가 다른 결의일 수 있어 작성자를 붙이지 않는다.
     const authorError = withAuthors && (co !== String(ctx.erpCompSeq || '') || await evidenceAuthors(ctx, rows));
-    return {from: f, to: t, state: ETAX_STATE[state] ? state : 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at, ...(authorError ? {authorError} : {})};
+    return {from: f, to: t, state: ETAX_STATE[state] ? state : 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at, unit: String(ctx.erpCompSeq || ''), ...(authorError ? {authorError} : {})};
   }
 
   // Mail detail: attachments, big-file links and the groupware read-view URL.
