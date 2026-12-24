@@ -172,6 +172,34 @@ test('extension launcher: skips groupware popups and iframes, defers mount (and 
   assert.equal(slow.timers.length, 1, 'waits for the groupware app');
 });
 
+/** 시작 스크립트를 가짜 시계로 돌린다. appAt: 그룹웨어 화면이 준비되는 때(ms), fail: 띄우기가 늘 실패 */
+function runWait({appAt = Infinity, fail = false} = {}) {
+  const mounts = [], checks = [], notes = [], queue = [];
+  let now = 0;
+  const document = {visibilityState: 'visible', get body() { checks.push(now); return {append: d => notes.push(d.textContent)}; }, createElement: () => ({style: {}, remove() {}})};
+  const window = {BWYFGW_WC: {mount: () => { mounts.push(now); if (fail) throw new Error('boom'); }}};
+  window.top = window;
+  vm.runInContext(MOUNT_JS, vm.createContext({window, document, location: {hash: ''}, setTimeout: (f, ms) => { queue.push({f, at: now + ms, ms}); }}));
+  for (let q; (q = queue.shift());) { if (q.ms > 500) continue; now = q.at; if (now >= appAt) window.webpackChunk_app = []; q.f(); }
+  return {mounts, checks: [...new Set(checks)], notes, end: now};
+}
+
+test('시작 대기: 처음 3초는 0.1초, 그 뒤는 0.5초마다 보고 20초에 멈춘다', () => {
+  assert.deepEqual(runWait({appAt: 250}).mounts, [300], '준비되면 0.1초 안에 띄운다');
+  assert.deepEqual(runWait({appAt: 3100}).mounts, [3500]);
+  const never = runWait();
+  assert.deepEqual([never.mounts, never.end, never.notes], [[20000], 20000, []], '알아보지 못해도 20초에 버튼은 띄운다');
+  assert.deepEqual(never.checks.slice(0, 3), [0, 100, 200]);
+  assert.equal(never.checks.length, 30 + 34 + 1);
+});
+
+test('시작 대기: 띄우기가 실패하면 0.5초마다만 다시 하고, 20초에 안내한다', () => {
+  const r = runWait({appAt: 0, fail: true});
+  assert.deepEqual(r.mounts.slice(0, 3), [0, 500, 1000].map(t => t + r.mounts[0]));
+  assert.ok(r.mounts.length <= 42, '예전(42번)보다 많이 시도하지 않는다: ' + r.mounts.length);
+  assert.equal(r.end, 20000); assert.equal(r.notes.length, 1); assert.match(r.notes[0], /불러오지 못했습니다\(boom\)/);
+});
+
 async function fakeRoot(parts) {
   const dir = await tmp();
   const live = path.join(dir, 'src', 'live');

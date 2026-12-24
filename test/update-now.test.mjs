@@ -192,7 +192,7 @@ test('extension start: the launcher still appears when the groupware app is not 
   const document = {visibilityState: 'visible', body: {append: d => notes.push(d.textContent)}, addEventListener() {}, removeEventListener() {}, createElement: () => ({style: {}, remove() {}})};
   vm.runInContext(MOUNT_JS, vm.createContext({window, document, location: {hash: ''}, setTimeout: f => { timers.push(f); return timers.length; }, Object, String}));
   assert.deepEqual(calls, []);
-  for (let i = 0; i < 40; i++) timers[i]();
+  for (let i = 0; i < timers.length; i++) timers[i]();
   assert.deepEqual(calls, ['mount'], 'after ~20 s the button is mounted anyway');
   assert.deepEqual(notes, []);
 });
