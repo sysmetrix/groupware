@@ -23,6 +23,7 @@
   const onPop = () => {
     if (!backArmed || !S.open) return;
     backArmed = false;
+    if (typeof dpIsOpen === 'function' && dpIsOpen()) { dpClose(); armBack(); return; } // 날짜 달력이 위에 있으면 달력부터 닫는다
     if (S.helpOpen || S.paletteOpen || S.menuOpen) { if (!(typeof overlayDiscardAsk === 'function' && overlayDiscardAsk())) closeOverlay(); armBack(); return; } // 뒤로 가기(휴대폰)도 적던 내용이 있으면 묻는다
     if (S.pane.previewBack || (!S.focus && S.pane.url)) { returnFromOriginalScreen(); armBack(); return; }
     if (S.focus || S.sel) { if (S.focus) stopFocus(); else { S.sel = null; render(); } armBack(); return; }

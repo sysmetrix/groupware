@@ -49,6 +49,7 @@
   function expImportCard(idx) {
     expSync();
     const e = S.exp, r = expOpenCards()[+idx];
+    if (e && e.picks && e.picks.card[+idx] !== r) { expRender(); toast('목록이 새로 바뀌었습니다. 다시 골라 주세요.'); return; } // 화면에 보인 것과 다른 증빙을 넣지 않는다
     if (!e || !r) return;
     const row = {date: String(r.date || '').replace(/\D/g, ''), merchant: r.place || '', amount: String(r.amount || ''), approval: r.approvalNo || ''};
     const emptyIdx = e.cards.findIndex(c => !c.date && !c.merchant && !c.amount && !c.approval);
@@ -59,6 +60,7 @@
   function expImportEtax(idx) {
     expSync();
     const e = S.exp, r = expOpenEtax()[+idx];
+    if (e && e.picks && e.picks.etax[+idx] !== r) { expRender(); toast('목록이 새로 바뀌었습니다. 다시 골라 주세요.'); return; } // 화면에 보인 것과 다른 증빙을 넣지 않는다
     if (!e || !r) return;
     const available = r.status === 'partial' ? Number(r.balance) : Number(r.sum);
     if (!Number.isSafeInteger(available) || available <= 0 || (r.status === 'partial' && (!Number.isSafeInteger(Number(r.sum)) || available > Number(r.sum)))) { toast('남은 결의 가능 금액을 확인할 수 없어 불러오지 않았습니다.'); return; }
@@ -92,6 +94,7 @@
     if (!e) return;
     const p = e.p;
     const oc = expOpenCards(), oe = expOpenEtax();
+    e.picks = {card: oc, etax: oe};
     const cardPick = oc.length
       ? expPick('card', '결의 전 법인카드', oc, (r, i) => `<button class="chip" data-act="expImportCard" data-i="${i}">${esc(R.cduDayLabel(r.date))} ${esc(r.place)} · ${expWon(r.amount)}</button>`)
       : `<button class="btn sm ghost" data-act="expLoadEvidence" data-kind="card">결의 전 카드 불러오기</button>`;

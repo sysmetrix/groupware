@@ -20,7 +20,7 @@ function world(touched) {
   const src = chunk(events, '  let ovDiscardBack', "  root.addEventListener('click', async e") + chunk(keys, '  function handleKey(e)', "  root.addEventListener('keyup'")
     + chunk(life, '  const onPop = () => {', "  window.addEventListener('popstate'") + ';({handleKey, onPop})';
   const f = runInNewContext(src, ctx);
-  return {f, first, esc: () => f.handleKey({key: 'Escape', composedPath: () => [{}], stopPropagation() {}, preventDefault() {}}), get: () => ({bar: !!bar, focused, closed, armed}), gone: () => { field.isConnected = false; }};
+  return {f, ctx, first, esc: () => f.handleKey({key: 'Escape', composedPath: () => [{}], stopPropagation() {}, preventDefault() {}}), get: () => ({bar: !!bar, focused, closed, armed}), gone: () => { field.isConnected = false; }};
 }
 
 test('적던 내용이 있으면 Esc가 창을 닫지 않고 묻고, 다시 Esc면 적던 칸으로 돌아간다', () => {
@@ -56,6 +56,13 @@ test('불러올 카드가 12건을 넘으면 전체 건수와 남은 건수를 �
   w.f.expMore('card'); assert.equal(w.chips(), 30); assert.doesNotMatch(w.overlay.html, /더 보기/); assert.match(w.overlay.html, /\(30건\)/);
   w.f.expImportCard(29); assert.equal(w.session.cards[0].merchant, '가맹점29');
 });
+test('화면에 보인 뒤 목록이 바뀌었으면 같은 번호의 다른 증빙을 넣지 않는다', () => {
+  const w = expWorld(3); w.f.expRender();
+  w.ctx.CDU.data = {rows: [{date: '20261202', place: '다른가맹점', amount: 5}]};
+  w.f.expImportCard(0); assert.equal(w.session.cards[0].merchant, ''); assert.match(w.overlay.html, /다른가맹점/);
+  w.f.expImportCard(0); assert.equal(w.session.cards[0].merchant, '다른가맹점');
+});
+test('뒤로 가기는 열린 날짜 달력부터 닫는다', () => { const w = world('1'); let dp = true; w.ctx.dpIsOpen = () => dp; w.ctx.dpClose = () => { dp = false; }; w.f.onPop(); assert.equal(dp, false); assert.equal(w.get().bar, false); });
 test('12건 이하면 [더 보기]가 없다', () => { const w = expWorld(12); w.f.expRender(); assert.equal(w.chips(), 12); assert.match(w.overlay.html, /\(12건\)/); assert.doesNotMatch(w.overlay.html, /더 보기/); });
 test('지출 창은 다시 그려도 적던 내용이 있다는 표시를 잇는다', () => {
   const w = expWorld(30); w.f.expRender(); w.f.expMore('card');
@@ -78,4 +85,8 @@ test('배포는 main의 CI가 통과한 최신 커밋만 한다', () => {
   assert.match(y, /needs: gate\n {4}if: needs\.gate\.outputs\.go == 'true'/);
   assert.equal((y.match(/ref: \$\{\{ needs\.gate\.outputs\.sha \}\}/g) || []).length, 2, '빌드와 릴리스가 확인한 커밋을 쓴다');
   assert.doesNotMatch(y, /GITHUB_SHA/);
+  assert.match(y, /branch=main&event=push&status=success/);
+  assert.doesNotMatch(y, /^concurrency:/m, '건너뛸 실행이 기다리던 배포를 밀어내지 않는다');
+  assert.match(y, /if: steps\.fresh\.outputs\.go == 'true'\n {8}uses: actions\/deploy-pages/);
+  assert.match(y, /if: needs\.deploy\.outputs\.done == 'true'/);
 });
