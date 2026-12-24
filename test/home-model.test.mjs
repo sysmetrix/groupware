@@ -28,7 +28,7 @@ test('homeTimelineCompact: all-day first, sorted, truncated with more count', ()
 
 test('homeAwayLine', () => {
   assert.equal(homeAwayLine([]), '');
-  assert.equal(homeAwayLine([{name: '이승봉', label: '관내출장'}, {name: '김소연', label: '연차'}]), '이승봉 출장 · 김소연 연차');
+  assert.equal(homeAwayLine([{name: '이가람', label: '관내출장'}, {name: '김소연', label: '연차'}]), '이가람 출장 · 김소연 연차');
   assert.equal(homeAwayLine([1, 2, 3, 4, 5].map(i => ({name: 'n' + i, label: '휴가'})), 3), 'n1 휴가 · n2 휴가 · n3 휴가 외 2명');
 });
 

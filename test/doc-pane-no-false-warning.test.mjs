@@ -15,7 +15,7 @@ function harness(S) {
 }
 const lists = (kind, status) => ({approval: {lists: {[kind]: {docs: [{docId: 'd1', url: URL_OF('111'), status}]}}}});
 test('결재완료된 내 상신문서는 닫을 때 묻지 않는다', () => {
-  const h = harness({pane: {url: URL_OF('111'), dirty: true}, a: lists('submitted', '결재완료(이은경)')});
+  const h = harness({pane: {url: URL_OF('111'), dirty: true}, a: lists('submitted', '결재완료(홍길동)')});
   assert.equal(h.api.paneDocDone(), true); assert.equal(h.api.leavePane(), true); assert.equal(h.confirms(), 0); assert.equal(h.S.pane.dirty, false);
 });
 test('결재중 문서는 입력이 있으면 짧게 한 번 묻는다', () => {
@@ -25,12 +25,12 @@ test('결재중 문서는 입력이 있으면 짧게 한 번 묻는다', () => {
 });
 test('배부·접수·발송 대기 문서는 결재완료여도 내가 이어서 처리하므로 계속 묻는다', () => {
   for (const kind of ['distWaiting', 'myReceipt', 'deptWaiting', 'sendWaiting', 'pending']) {
-    const h = harness({pane: {url: URL_OF('111'), dirty: true}, a: lists(kind, '결재완료(이은경)')});
+    const h = harness({pane: {url: URL_OF('111'), dirty: true}, a: lists(kind, '결재완료(홍길동)')});
     assert.equal(h.api.paneDocDone(), false, kind); assert.equal(h.api.leavePane(), false, kind);
   }
 });
 test('목록에서 찾지 못한 문서는 완료로 보지 않는다', () => {
-  const h = harness({pane: {url: URL_OF('999'), dirty: true}, a: lists('submitted', '결재완료(이은경)')});
+  const h = harness({pane: {url: URL_OF('999'), dirty: true}, a: lists('submitted', '결재완료(홍길동)')});
   assert.equal(h.api.paneDocDone(), false);
 });
 test('그룹웨어 문서 보기 화면(editorView)은 입력으로 세지 않는다', () => {

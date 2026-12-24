@@ -166,7 +166,7 @@ test('approval v1.134: sticky head, auto-continue sentinel, compact menu chips',
 test('approval v1.137: department box looks like my submitted list, and has search', async () => {
   const c = setup();
   c.S.apTab = 'departmentDocs'; c.S.apTabPinned = true; c.S.apPages = {}; c.S.apEpoch = 0; c.S.apFail = {};
-  const prod = id => ({docId: id, title: '생산 ' + id, docNo: '전략-' + id, date: day, drafter: '박하나', drafterDept: '전략경영실', sender: '', status: '결재완료(이은경)', statusCode: '008', flag: '생산문서'});
+  const prod = id => ({docId: id, title: '생산 ' + id, docNo: '전략-' + id, date: day, drafter: '박하나', drafterDept: '전략경영실', sender: '', status: '결재완료(홍길동)', statusCode: '008', flag: '생산문서'});
   const recv = id => ({...prod(id), title: '접수 ' + id, sender: '부천시장/청년청소년과', status: '접수완료(이강인)', flag: '접수문서'});
   c.lists.departmentDocs = {docs: [prod('1'), recv('2')], total: 50, label: '부서문서함', url: ''};
   let html = c.vApproval();

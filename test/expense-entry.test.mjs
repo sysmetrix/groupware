@@ -21,11 +21,11 @@ test('지난 결의서 후보: 결재완료만, 비슷한 제목 순, 낫표 사
 });
 
 test('카드 승인 고르기: 승인번호 우선, 없으면 날짜·금액이 하나일 때만', () => {
-  const rows = [{issDt: '20261202', sunginNb: '30983995', sunginAm: 4000}, {issDt: '20261204', sunginNb: '76447938', sunginAm: 100000}, {issDt: '20261204', sunginNb: '11112222', sunginAm: 100000}];
-  assert.deepEqual(CU.exqCardPicks(rows, [{date: '20261202', amount: '4000', approval: '30983995'}]), {picks: [0], missing: []});
+  const rows = [{issDt: '20261202', sunginNb: '10000003', sunginAm: 4000}, {issDt: '20261204', sunginNb: '10000001', sunginAm: 100000}, {issDt: '20261204', sunginNb: '11112222', sunginAm: 100000}];
+  assert.deepEqual(CU.exqCardPicks(rows, [{date: '20261202', amount: '4000', approval: '10000003'}]), {picks: [0], missing: []});
   const amb = CU.exqCardPicks(rows, [{date: '20261204', amount: '100000', approval: ''}]);
   assert.equal(amb.picks.length, 0); assert.match(amb.missing[0].why, /여럿/);
-  const wrong = CU.exqCardPicks(rows, [{date: '20261202', amount: '5000', approval: '30983995'}]);
+  const wrong = CU.exqCardPicks(rows, [{date: '20261202', amount: '5000', approval: '10000003'}]);
   assert.equal(wrong.picks.length, 0); assert.match(wrong.missing[0].why, /금액/);
 });
 
