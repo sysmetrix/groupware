@@ -447,6 +447,43 @@
   // 신청 창을 다시 그려도 '적던 내용 있음'이 남게, 처음 값과 달라졌는지로 정한다(core/events.js overlayDiscardAsk가 읽는다).
   function attMarkTyped(ui, st, ov) {
     const now = JSON.stringify(['type', 'kind', 'pay', 's', 'e', 'visit', 'purpose', 'content', 'reason', 'transport', 'binder', 'title'].map(k => String(st[k] || '')));
-    if (!ui.first) ui.first = now;
+    if (!ui.first && !st.reopened) ui.first = now; // 적은 값으로 다시 연 창은 처음부터 적던 내용으로 본다
     else if (ui.first !== now && ov.firstElementChild) ov.firstElementChild.dataset.touched = '1';
+  }
+
+  // 적은 값으로 다시 열기: 자동 입력이 [신청완료]를 누르기 전에 멈췄을 때만, 준비 창에 적은 값(st)을 그대로 되살린다.
+  // 값은 이 변수에만 두고 저장소에는 남기지 않는다. 신청완료를 한 번이라도 시도했으면 지운다(중복 상신 방지).
+  let attReopen = null, attReopenSeq = 0; // {id, owner, spec, st}
+  const attReopenLive = rec => !!(rec && rec === attReopen && rec.owner && rec.owner !== 'default' && S.userKey === rec.owner && (typeof getUserKey !== 'function' || getUserKey() === rec.owner));
+  function attReopenKeep(spec, st) {
+    attReopen = {id: ++attReopenSeq, owner: st.owner, spec, st: {...st}};
+    if (!attReopenLive(attReopen)) attReopen = null;
+  }
+  // 결과 창·알림에 넣는 단추. 신청완료를 누르지 않은 것이 분명하고(submitAttempted === false) 같은 계정일 때만 나온다.
+  function attReopenBtn(spec, out) {
+    const rec = attReopen;
+    return rec && rec.spec === spec && out && out.submitAttempted === false && attReopenLive(rec) ? `<button class="btn sm" data-act="attReopen" data-v="${esc(rec.id)}">적은 값으로 다시 열기</button>` : '';
+  }
+  function attReopenToastBtn(rec) {
+    if (attReopenLive(rec)) root.querySelector('.toast')?.insertAdjacentHTML('beforeend', `<button data-act="attReopen" data-v="${esc(rec.id)}">적은 값으로 다시 열기</button>`);
+  }
+  // 자동 입력이 끝난 뒤: 시도했으면 값을 지우고, 결과 창 없이 알림만 갔거나 양식을 열지 못했으면 알림에 단추를 붙인다.
+  function attReopenAfter(out, spec) {
+    const rec = attReopen;
+    if (!rec || rec.spec !== spec) return;
+    if (!out || out.submitAttempted !== false || !attReopenLive(rec)) { attReopen = null; return; }
+    if ($('#overlay')?.querySelector('[data-act="attReopen"]')) return;
+    if (out.total === undefined) toast(out.status === 'cancelled' ? '근태신청서를 채우지 않았습니다.' : '근태신청서를 채우지 못했습니다. 화면에서 직접 고르거나 적은 값으로 다시 열어 주세요.');
+    attReopenToastBtn(rec);
+  }
+  // 새로 만든 st에 적었던 값을 덮어쓴다. 기다리는 사이 계정이 바뀌었으면 쓰지 않는다. 잔여·휴일은 st에 없어 창이 새로 조회한다.
+  function attReopenApply(st, rec) {
+    if (!attReopenLive(rec)) { attReopen = null; toast('계정이 바뀌었거나 적은 값이 남아 있지 않습니다. 근태 신청을 새로 열어 주세요.'); return false; }
+    Object.assign(st, rec.st, {reopened: true});
+    return true;
+  }
+  function attReopenOpen(id) {
+    const rec = attReopen && String(attReopen.id) === String(id) ? attReopen : null;
+    if (!attReopenLive(rec)) { if (!attReopenLive(attReopen)) attReopen = null; toast('계정이 바뀌었거나 적은 값이 남아 있지 않습니다. 근태 신청을 새로 열어 주세요.'); return; }
+    return quickAttendanceApplication(rec.st.type, {draft: rec});
   }
