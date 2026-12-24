@@ -63,9 +63,10 @@ test('근태 상신 결과: 제목이 같은 새 문서 하나일 때만 상신 
   const src = read('wc/attendance/request-ui.js'), fn = src.slice(src.indexOf('  async function attWatchApprovalPopup('));
   const T = '(12-30)연차(홍길동)';
   const toasts = [];
-  const run = async (submittedRange, known, {title = T, swap = false, noGw = false} = {}) => {
+  const run = async (submittedRange, known, {title = T, swap = false, noGw = false, page = ''} = {}) => {
     const logs = [], S = {userKey: 'a'};
     const c = {S, attPopupPostState: () => 'closed', wait: async () => {}, GW: noGw ? undefined : {submittedRange: async x => { if (swap) S.userKey = 'b'; return submittedRange(x); }}, ATT_FORM: {leave: '휴가신청'}, toast: x => toasts.push(x), refresh() {}, setTimeout: () => 0, Date, Set, logActionRecord: r => logs.push(r)};
+    if (page) c.getUserKey = () => page;
     vm.createContext(c); vm.runInContext(fn + '\nthis.run = attWatchApprovalPopup;', c); await c.run({}, {}, {type: 'leave', title, from: '2026-12-30', kind: '연차'}, known && new Set(known)); return logs;
   };
   const toastsOf = () => toasts.splice(0);
@@ -85,6 +86,9 @@ test('근태 상신 결과: 제목이 같은 새 문서 하나일 때만 상신 
   toastsOf();
   assert.equal((await run(docs(T), ['1'], {swap: true})).length, 0, '계정이 바뀌면 다른 사람 내역에 남기지 않는다');
   assert.deepEqual(toastsOf(), [], '계정이 바뀌면 알리지도 않는다');
+  let asked = 0;
+  assert.equal((await run(async () => { asked++; return {docs: []}; }, ['1'], {page: 'b'})).length, 0); assert.equal(asked, 0, '그룹웨어만 먼저 다른 계정이 되어도 그 사람의 문서를 조회하지 않는다');
+  assert.equal((await run(docs(T), ['1'], {page: 'a'})).length, 1);
 });
 
 test('안내: AI로 자료가 가는 회사를 모두 적는다', () => {

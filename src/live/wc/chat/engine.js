@@ -86,25 +86,25 @@
     if (p === 'openai') return c.model || R.OPENAI_DEFAULT_MODEL;
     return '';
   };
-  // 모델 목록이 늦어 답할 시간을 다 쓰지 않게 10초만 기다린다. 같은 계정이 동시에 물으면 한 번만 묻고, 못 읽었거나 비었으면 1분 동안 다시 묻지 않는다(null → 기본 후보).
+  // 모델 목록이 늦어 답할 시간을 다 쓰지 않게 10초만 기다린다. 같은 계정이 동시에 물으면 한 번만 묻고(기다리는 것은 저마다 남은 시간까지), 못 읽었거나 비었으면 1분 동안 다시 묻지 않는다(null → 기본 후보).
   const CHAT_LIST_MS = 10000, chatListState = new Map();
   function chatListOnce(slot, key, deadline) {
-    const owner = S.userKey, was = chatListState.get(slot);
-    if (was && was.owner === owner) { if (was.run) return was.run; if (Date.now() - was.failAt < 60000) return Promise.resolve(null); }
-    const ms = chatLeft(deadline, CHAT_LIST_MS);
-    if (!ms) return Promise.resolve(null);
-    const it = {owner, failAt: 0, run: null};
-    chatListState.set(slot, it);
+    const owner = S.userKey, id = slot + '|' + owner, was = chatListState.get(id), ms = chatLeft(deadline, CHAT_LIST_MS);
+    if (!ms || (was && !was.run && Date.now() - was.failAt < 60000)) return Promise.resolve(null);
+    const within = run => new Promise(done => { const tm = setTimeout(() => done(null), ms); run.then(list => { clearTimeout(tm); done(list); }); });
+    if (was && was.run) return within(was.run);
+    const it = {failAt: 0, run: null};
+    chatListState.set(id, it);
     it.run = (async () => {
       try {
-        const j = await aiRequest('models?pageSize=200', null, key, {timeoutMs: ms});
+        const j = await aiRequest('models?pageSize=200', null, key, {timeoutMs: CHAT_LIST_MS});
         const list = R.chatRankModels((j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name));
         if (list.length) { if (S.userKey === owner) store.set(slot, {at: Date.now(), list}); return list; }
         it.failAt = Date.now();
       } catch (e) { it.failAt = Date.now(); logError(slot, e.message); } finally { it.run = null; }
       return null;
     })();
-    return it.run;
+    return within(it.run);
   }
   async function chatModelList(deadline = 0) {
     const cm = chatFixed();

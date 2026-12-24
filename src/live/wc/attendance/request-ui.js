@@ -382,9 +382,11 @@
   async function attWatchApprovalPopup(pop, pd, spec, knownSubIds) {
     if (!pop) return;
     const owner = typeof S === 'object' && S ? S.userKey : '';
+    // 비서의 계정과 그룹웨어에 지금 로그인한 계정이 모두 처음 그대로인지(그룹웨어만 먼저 바뀌는 순간이 있다)
+    const sameUser = () => !(typeof S === 'object' && S) || (S.userKey === owner && (typeof getUserKey !== 'function' || getUserKey() === owner));
     // 알림은 지나가면 다시 볼 수 없으므로 결과를 작업 내역에도 남긴다. 제목이 같은 새 문서가 하나일 때만 '상신 확인'이고 나머지는 모두 '상신 미확인'이다(문서가 없다고 단정하지 않는다).
     const record = (ok, why) => {
-      if (typeof logActionRecord !== 'function' || (typeof S === 'object' && S && S.userKey !== owner)) return;
+      if (typeof logActionRecord !== 'function' || !sameUser()) return;
       try { logActionRecord({command: `근태 상신 확인: ${ATT_FORM[spec?.type] || '근태 신청'}`, type: '근태', target: `${spec?.from || ''} ${spec?.kind || ''}`.trim(), summary: `${ok ? '상신 확인' : '상신 미확인'}: ${why}`, steps: [], status: ok ? 'success' : 'partial', verified: ok}); } catch {}
     };
     const deadline = Date.now() + 30 * 60 * 1000;
@@ -402,6 +404,7 @@
         break;
       }
     }
+    if (!sameUser()) return; // 다른 사람의 상신문서를 조회하지 않는다
     if (typeof GW !== 'object' || !GW || typeof GW.submittedRange !== 'function') {
       if (typeof toast === 'function') toast('결재 팝업이 닫혔습니다. 내 상신문서에서 반영 여부를 확인하세요.');
       record(false, '상신문서 목록을 조회할 수 없었습니다. 내 상신문서에서 확인하세요.');
@@ -413,6 +416,7 @@
     let hit = null, other = null, read = false, same = 0;
     for (let i = 0; i < 3 && !hit; i++) {
       if (i) await wait(900);
+      if (!sameUser()) return;
       try {
         const res = await GW.submittedRange({days: 2, size: 50});
         const docs = (res && res.docs) || [];
@@ -423,7 +427,7 @@
         other = hit ? null : sure ? added[0] || null : null;
       } catch {}
     }
-    if (typeof S === 'object' && S && S.userKey !== owner) return; // 기다리는 사이 계정이 바뀌면 다른 사람 문서로 알리지 않는다
+    if (!sameUser()) return; // 기다리는 사이 계정이 바뀌면 다른 사람 문서로 알리지 않는다
     record(!!hit && sure && same === 1, !read ? '상신문서 목록을 읽지 못했습니다. 다시 신청하기 전에 내 상신문서를 먼저 확인하세요.'
       : hit && sure && same === 1 ? `제목이 같은 새 상신문서 1건을 찾았습니다: ${String(hit.title || '').trim()}${hit.status ? ` (${hit.status})` : ''}`
         : hit && !sure ? '같은 제목의 문서가 있지만, 상신 전 목록을 읽지 못해 방금 올린 것인지 알 수 없습니다.'

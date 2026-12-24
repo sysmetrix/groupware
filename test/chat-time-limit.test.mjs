@@ -165,6 +165,12 @@ test('모델 목록: 동시에 물으면 한 번만 묻고, 비었으면 다시 
   await Promise.all([one(), one()]); assert.equal(n, 1);
   await one(); assert.equal(n, 1);
   t.ctx.S.userKey = 'other'; await one(); assert.equal(n, 2);
+  t.ctx.S.userKey = 'test'; await one(); assert.equal(n, 2, '계정을 오가도 유예가 남는다');
+  // 남은 시간이 짧은 질문은 자기 한도까지만 기다리고, 함께 쓰는 요청은 끊지 않는다
+  t.ctx.S.userKey = 'third'; let sent = 0; t.ctx.aiRequest = () => { sent++; return new Promise(ok => t.clock.setTimeout(() => ok({models: [{name: 'models/gemini-flash-latest', supportedGenerationMethods: ['generateContent']}]}), 5000)); };
+  const t0 = t.clock.sec(), short = vm.runInContext("chatListOnce('teamGemModels', 'k', Date.now() + 2000)", t.ctx), full = one();
+  assert.equal(await t.clock.run(short), null); assert.equal(t.clock.sec() - t0, 2);
+  assert.equal((await t.clock.run(full)).length > 0, true); assert.equal(sent, 1);
 });
 
 test('일반: 모델이 하나뿐인 회사도 같은 한도를 쓰고, 받다 만 빈 답을 답으로 보지 않는다', async () => {
