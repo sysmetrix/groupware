@@ -175,11 +175,11 @@ test('근태 신청: 상신 확인에 실패하면 상신되지 않았다고 단
     vm.createContext(c); vm.runInContext(fn + '\nthis.run = attWatchApprovalPopup;', c); await c.run({}, {}, {type: 'leave', title}, known && new Set(known)); return out[0];
   };
   assert.match(await run(async () => { throw new Error('x'); }, ['1']), /확인하지 못했습니다[\s\S]*두 번 상신되지 않도록/);
-  assert.match(await run(async () => ({docs: [{id: '1', title: '예전'}]}), ['1']), /찾지 못했습니다/);
-  assert.match(await run(async () => ({docs: [{id: '2', title: '다른 문서'}]}), ['1']), /이 신청이 맞는지/);
-  assert.match(await run(async () => ({docs: [{id: '2', title: '다른 문서'}]}), null), /찾지 못했습니다/, '상신 전 목록을 못 읽었으면 제목이 다른 문서를 새 문서로 보지 않는다');
-  assert.match(await run(async () => ({docs: [{id: '2', title: '(12-30)연차(홍길동)'}]}), ['1']), /상신이 완료되었습니다/);
-  assert.match(await run(async () => ({docs: [{id: '2', title: '(12-30)연차(홍길동)'}]}), null), /같은 제목의 상신 문서[\s\S]*방금 올린 것인지/, '상신 전 목록을 못 읽었으면 단정하지 않는다');
+  assert.match(await run(async () => ({docs: [{docId: '1', title: '예전'}]}), ['1']), /찾지 못했습니다/);
+  assert.match(await run(async () => ({docs: [{docId: '2', title: '다른 문서'}]}), ['1']), /이 신청이 맞는지/);
+  assert.match(await run(async () => ({docs: [{docId: '2', title: '다른 문서'}]}), null), /찾지 못했습니다/, '상신 전 목록을 못 읽었으면 제목이 다른 문서를 새 문서로 보지 않는다');
+  assert.match(await run(async () => ({docs: [{docId: '2', title: '(12-30)연차(홍길동)'}]}), ['1']), /상신된 문서를 확인했습니다/);
+  assert.match(await run(async () => ({docs: [{docId: '2', title: '(12-30)연차(홍길동)'}]}), null), /같은 제목의 상신 문서[\s\S]*방금 올린 것인지/, '상신 전 목록을 못 읽었으면 단정하지 않는다');
 });
 test('근태 신청: 휴가는 사유 없이 진행하고 시간외·근무일대체는 신청 전에 사유를 묻는다', () => {
   const src = read('wc/attendance/request.js');

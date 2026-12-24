@@ -552,7 +552,7 @@
       const approval = btn('결재상신');
       if (!approval || approval.disabled) throw new Error('결재상신 버튼을 찾지 못했습니다');
       if (typeof GW === 'object' && GW && typeof GW.submittedRange === 'function') {
-        try { const r = await GW.submittedRange({days: 2, size: 50}); knownSubIds = new Set(((r && r.docs) || []).map(x => x && x.id).filter(Boolean)); } catch {}
+        try { const r = await GW.submittedRange({days: 2, size: 50}); knownSubIds = new Set(((r && r.docs) || []).map(x => x && x.docId).filter(Boolean)); } catch {}
       }
       // window.open의 반환 창만 추적한다. 미감지 시 성공으로 보지 않으며 재클릭하지 않는다.
       pop = await attCapturePopup(w, window, approval);

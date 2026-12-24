@@ -243,7 +243,7 @@
         const ri = (errDetails || []).find(d => /RetryInfo/.test(d['@type'] || ''));
         // Claude·ChatGPT의 429는 분 단위 한도다. 모델이 하나뿐이라 Gemini처럼 30분 쉬면 그동안 AI를 못 쓴다.
         chatSetCool(model, chatFixed() && status === 429 ? 60000 : R.chatCooldownFor(status, errMsg, ri && ri.retryDelay));
-        last = Object.assign(new Error(errMsg), {status, kind: status === 429 ? 'quota' : status === 404 ? 'model' : status >= 500 ? 'server' : /API key|key not valid/i.test(errMsg) || status === 401 || status === 403 ? 'key' : ''});
+        last = Object.assign(new Error(errMsg), {status, kind: R.chatErrorKind(status, errMsg)});
         if (status === 429 || status === 404 || status >= 500) continue; // 다음 모델로
         throw last;
       } catch (e) {

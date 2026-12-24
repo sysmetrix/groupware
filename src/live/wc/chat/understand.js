@@ -112,7 +112,7 @@
     if (j && j.promptFeedback && j.promptFeedback.blockReason) throw Object.assign(new Error('blocked'), {kind: 'blocked', status: 200});
     return ((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || '').join('');
   }
-  const cuAiErr = e => (e && e.aborted ? '중지했습니다.' : R.chatErrorMessage(e && e.status || 0, e && e.message || '', e && e.kind || ''));
+  const cuAiErr = e => (e && e.aborted ? '중지했습니다.' : R.chatErrorHint(e && e.status || 0, e && e.message || '', e && e.kind || ''));
 
   async function cuAnalyze(x, det, body, allow = null) {
     if (!cuAiOk()) return {ok: false, text: 'AI가 연결되어 있지 않거나 설정에서 꺼져 있습니다.'};

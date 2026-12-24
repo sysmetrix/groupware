@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {chatErrorKind, chatErrorHint} from '../src/live/chat-llm.mjs';
 import {todoSource} from './lib/handlers.mjs';
 
 // 덮개 가드(core/overlays.js)와, 기다린(await) 뒤 덮개를 다시 그리거나 닫던 곳의 회귀 검사.
@@ -89,7 +90,7 @@ function aiSetupCtx() {
   const first = deferred();
   let calls = 0;
   const ctx = context({
-    R: {isGeminiKey: () => true, isClaudeKey: () => false},
+    R: {isGeminiKey: () => true, isClaudeKey: () => false, chatErrorKind, chatErrorHint},
     aiPolicyHost: () => false, aiKeyOk: () => true,
     aiShell: b => `<div>시험 ${b}</div>`,
     aiSetup: msg => { ctx.overlay.innerHTML = `<div>키 설정 ${msg || ''}</div>`; },
