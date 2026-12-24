@@ -78,6 +78,19 @@ test('끔·지우기·저장 실패를 따르고 본래 일을 막지 않는다'
   c.full = true; const e2 = c.usageTask('todo'); c.full = false; assert.equal(e2('done'), false); assert.deepEqual(c.task(), {todo: 1});
 });
 
+test('다른 탭에서 지운 뒤에는 앞서 시작한 업무의 결과가 새 시작에 붙지 않는다', () => {
+  const T0 = Date.parse('2026-12-10T01:00:00Z');
+  const log = U.usageTaskStart({v: 1, days: {}, since: T0 + 1000}, 'attendance', T0 + 2000);
+  assert.equal(U.usageTaskResult(log, 'attendance', 'done', T0), null);
+  assert.equal(U.usageTaskResult(log, 'attendance', 'quit', T0 + 2000).days['2026-12-10'].task['attendance:quit'], 1);
+  assert.equal(U.usageBump(log, 'view', 'home', T0 + 3000).since, T0 + 1000, '지운 때는 다른 기록을 적어도 남는다');
+  assert.equal('since' in U.usageNormalize({days: {}, since: '예시'}), false);
+});
+
+test('메뉴를 옮기며 할 일 편집을 버려도 그만둠으로 센다', () => {
+  assert.match(read('core/views.js'), /버리고 이동할까요\?'\)\) return false; if \(typeof todoTaskQuit === 'function'\) todoTaskQuit\(\); TD\.dirty = false;/);
+});
+
 test('정한 이름과 횟수만 저장한다', () => {
   const c = harness();
   for (const x of ['없는 업무', 'expense:done', 'constructor', '', null, {title: '예시'}]) assert.equal(c.usageTask(x)('done'), false);
@@ -170,6 +183,7 @@ test('자원 예약: 다시 읽은 현황에 보일 때만 완료', async () => 
   assert.deepEqual(await reserve(ok, [row]), {reserve: 1, 'reserve:done': 1});
   assert.deepEqual(await reserve(ok, []), {reserve: 1, 'reserve:unsure': 1});
   assert.deepEqual(await reserve(ok, [{...row, title: '다른 예약'}]), {reserve: 1, 'reserve:unsure': 1});
+  for (const status of ['CA', 'CR', 'RJ', 'AC']) assert.deepEqual(await reserve(ok, [{...row, status}]), {reserve: 1, 'reserve:unsure': 1}, '취소·반려된 예약은 새 예약이 아니다');
   assert.deepEqual(await reserve(bad('UNKNOWN'), []), {reserve: 1, 'reserve:unsure': 1});
   assert.deepEqual(await reserve(bad('CONFLICT'), []), {reserve: 1, 'reserve:fail': 1});
 });

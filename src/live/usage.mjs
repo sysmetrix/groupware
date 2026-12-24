@@ -40,6 +40,7 @@ export function usageNormalize(log) {
     }
     if (Object.keys(d).length) out.days[day] = d;
   }
+  if (Number.isFinite(log && log.since) && log.since > 0) out.since = log.since; // 지운 때. 그 전에 시작한 업무의 결과는 받지 않는다
   return out;
 }
 
@@ -59,11 +60,11 @@ export function usageTaskStart(log, id, now = Date.now()) {
   d[id] = (d[id] || 0) + 1;
   return usPrune(cur, now);
 }
-/** 업무 결과 한 번을 더한 새 기록. 자정을 넘겨도 짝이 맞게 시작한 날에 적는다. 짝이 될 시작이 없으면(지웠거나 이미 다 짝지음) null. */
+/** 업무 결과 한 번을 더한 새 기록. 자정을 넘겨도 짝이 맞게 시작한 날에 적는다. 짝이 될 시작이 없으면(다른 탭에서라도 지웠거나 이미 다 짝지음) null. */
 export function usageTaskResult(log, id, result, startedAt) {
   if (!USAGE_TASKS.some(t => t.id === id) || !USAGE_RESULTS.includes(result)) return null;
   const cur = usageNormalize(log), d = cur.days[usageDay(startedAt)]?.task;
-  if (!d || !(d[id] > usResultSum(d, id))) return null;
+  if (!d || startedAt <= (cur.since || 0) || !(d[id] > usResultSum(d, id))) return null;
   const key = id + ':' + result;
   d[key] = (d[key] || 0) + 1;
   return cur;

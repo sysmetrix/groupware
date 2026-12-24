@@ -106,6 +106,18 @@ async function stopped(h, type = 'overtime') {
   const p = h.ctx.quick(type, {date: '2026-12-03', reason: '예시 사유', binder: BINDER}); await tick(); await h.ok(); return p;
 }
 
+test('자동 입력 도중 계정이 바뀌면 앞 사람의 값을 기록하거나 결과 창에 보이지 않는다', () => {
+  const guard = req.indexOf("if (owner !== currentKey || owner !== getUserKey()) return {status: 'failed'");
+  assert.ok(guard > req.indexOf('finally { AUTO.running = false; if (popupOpened') && guard < req.indexOf('const rec = logActionRecord({command: `근태신청 준비'));
+});
+
+test('다시 연 창은 보던 자동 제목을 그대로 둔다', async () => {
+  const h = setup(); h.steps = STOPPED; await stopped(h);
+  const before = h.specs[0].title; h.ctx.R.predictAttendanceTitle = () => ({title: '새로 계산한 제목', basis: '예시'});
+  await h.reopen(); assert.equal(h.overlay.byId('att_title').value, before);
+  h.pick('att_kind', '조기근무'); assert.equal(h.overlay.byId('att_title').value, '새로 계산한 제목', '종류를 바꾸면 다시 계산한다');
+});
+
 test('신청완료를 시도했으면 결과가 불확실해도 단추가 없고 값을 지운다', async () => {
   for (const ok of [false, true]) {
     const h = setup(); h.steps = TRIED.map(s => (s.name === '신청완료' ? {...s, ok} : s));

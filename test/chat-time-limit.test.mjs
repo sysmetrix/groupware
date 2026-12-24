@@ -133,6 +133,31 @@ test('일반: 조회는 끊지 않고, 끝난 뒤 남은 시간이 없으면 AI�
   assert.match(t.notes(t.last()), /조회하지 못한 것: 연차/);
 });
 
+test('일반: 호출 제한과 질문 한도가 같은 때 끝나도 한도 안내와 조회 결과가 남고, 25초를 다 쓴 모델은 쉰다', async () => {
+  const t = single({models: ['m-one'], ai: ({n}) => (n === 1 ? {sec: 20, reply: call('get_budget')} : {sec: 300})});
+  await t.clock.run(t.api.chatSend(ASK));
+  assert.equal(t.clock.sec(), 45);
+  assert.match(t.last().text, /1,250,000원/); assert.match(t.notes(t.last()), LIMIT);
+  assert.ok(t.cool()['m-one']);
+});
+
+test('일반: 마지막 차례의 조회가 한도를 넘겨도 멈췄다고 알린다', async () => {
+  const t = single({ai: ({n}) => ({sec: 8, reply: call(['get_budget', 'get_leave_status', 'list_mail'][n - 1])})});
+  t.reg('list_mail', {ok: true, text: '안 읽은 메일 2통', llm: '안 읽은 메일 2통'}, 22, '메일 목록');
+  await t.clock.run(t.api.chatSend(ASK));
+  assert.equal(t.clock.sec(), 46); assert.equal(t.calls.length, 3);
+  assert.match(t.last().text, /안 읽은 메일 2통/); assert.match(t.notes(t.last()), LIMIT);
+});
+
+test('일반: 모델 목록이 늦으면 10초만 기다리고 기본 후보로 답한다(다시 묻지 않는다)', async () => {
+  const t = single({ai: () => ({sec: 3, reply: call('get_budget')})});
+  delete t.db.chatModels; const asked = [];
+  t.ctx.aiRequest = (_p, _b, _k, o) => { asked.push(o.timeoutMs); return new Promise((_, no) => t.clock.setTimeout(() => no(new Error('늦음')), o.timeoutMs)); };
+  await t.clock.run(t.api.chatSend(ASK));
+  assert.deepEqual(asked, [10000]); assert.ok(t.calls.length > 0); assert.equal(t.calls[0].at, 10);
+  assert.match(t.last().text, /1,250,000원/);
+});
+
 test('일반: 모델이 하나뿐인 회사도 같은 한도를 쓰고, 받다 만 빈 답을 답으로 보지 않는다', async () => {
   const t = single({fixed: true, connected: ['claude'], ai: ({n}) => (n === 1 ? {sec: 22, reply: call('get_budget', 'get_leave_status')} : {sec: 300, emptyOnAbort: true})});
   await t.clock.run(t.api.chatSend(ASK));

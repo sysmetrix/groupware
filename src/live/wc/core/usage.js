@@ -88,8 +88,8 @@
   HOME_ACTS.openUsage = () => openUsage();
   HOME_ACTS.usageExport = () => { const {log, opt} = usageData(USAGE_EXPORT_DAYS); download(`GW 비서_사용기록_${R.usageDay()}.md`, R.usageReport(log, opt), 'text/markdown;charset=utf-8'); toast('사용 기록 파일을 만들었습니다.'); };
   // 개발자의 usage:report 도구가 읽는 날짜별 원자료. 이름 규칙에 맞는 키와 횟수만 남긴다.
-  HOME_ACTS.usageExportJson = () => { download(`GW 비서_사용기록_${R.usageDay()}.json`, JSON.stringify(R.usageNormalize(store.get('usage', null))), 'application/json;charset=utf-8'); toast('분석용 사용 기록 파일을 만들었습니다.'); };
+  HOME_ACTS.usageExportJson = () => { download(`GW 비서_사용기록_${R.usageDay()}.json`, JSON.stringify({v: 1, days: R.usageNormalize(store.get('usage', null)).days}), 'application/json;charset=utf-8'); toast('분석용 사용 기록 파일을 만들었습니다.'); };
   HOME_ACTS.usageCopy = () => { const {log, opt} = usageData(USAGE_EXPORT_DAYS); copyText(R.usageReport(log, opt)); toast('사용 기록을 복사했습니다.'); };
   HOME_ACTS.usageToggle = () => { S.settings.usageLog = !usageOn(); saveLocal(); toast(usageOn() ? '사용 기록을 켰습니다.' : '사용 기록을 껐습니다. 이미 적힌 기록은 남아 있습니다.'); openUsage(); };
-  HOME_ACTS.usageClear = () => { usageRunning.clear(); store.del('usage'); toast('사용 기록을 지웠습니다.'); openUsage(); };
+  HOME_ACTS.usageClear = () => { usageRunning.clear(); if (currentKey !== 'default') LS.set(getPrefix() + 'usage', JSON.stringify({v: 1, days: {}, since: Date.now()})); /* 다른 탭에서 하던 업무의 결과가 새 기록에 붙지 않게 지운 때만 남긴다 */ toast('사용 기록을 지웠습니다.'); openUsage(); };
   const USAGE_EXPORT_DAYS = 60;

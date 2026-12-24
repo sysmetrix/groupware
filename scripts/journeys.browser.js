@@ -217,8 +217,8 @@
   // v1.228: 신청서를 채우기 전에 멈추면(둘러보기에는 신청서 양식이 없다) 적은 값으로 준비 창을 다시 연다. 자동으로 신청하지는 않는다.
   click($('main [data-act="quickAtt"][data-t="trip"]')); await until(() => $('.att-dlg #att_visit'), 4000); await wait(120);
   type($('.att-dlg #att_visit'), '(예시)시청'); type($('.att-dlg #att_purpose'), '예시 협의'); type($('.att-dlg #att_title'), '직접 고친 제목');
-  const pick = (name, v) => $$(`.att-dlg input[name="${name}"]`).find(x => x.value === v);
-  click(pick('att_tr', '대중교통')); await wait(80); click(pick('att_binder', $$('.att-dlg input[name="att_binder"]')[0]?.value)); await wait(80);
+  const attPick = (name, v) => $$(`.att-dlg input[name="${name}"]`).find(x => x.value === v);
+  click(attPick('att_tr', '대중교통')); await wait(80); click(attPick('att_binder', $$('.att-dlg input[name="att_binder"]')[0]?.value)); await wait(80);
   const attVals = () => JSON.stringify(['att_visit', 'att_purpose', 'att_title', 'att_s', 'att_e'].map(id => $('.att-dlg #' + id)?.value).concat(['att_type', 'att_kind', 'att_tr', 'att_binder'].map(k => $(`.att-dlg input[name="${k}"]:checked`)?.value)));
   const attBefore = attVals();
   click($('.att-dlg #askOk'));

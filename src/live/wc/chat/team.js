@@ -41,17 +41,18 @@
   }
 
   // ---------- 회사·모델 고르기 ----------
+  let teamListFail = 0; // 목록 읽기에 실패한 때(chatModelList와 같은 까닭)
   async function teamGeminiModels(deadline = 0) {
     const prim = typeof aiConnected === 'function' ? (aiConnected()[0] || {}).id : 'gemini';
     if (prim === 'gemini') return chatModelList(deadline);
     const cached = store.get('teamGemModels', null);
     if (cached && Array.isArray(cached.list) && cached.list.length && Date.now() - cached.at < 12 * 3600000) return cached.list;
-    const ms = chatLeft(deadline, 30000);
+    const ms = Date.now() - teamListFail < 60000 ? 0 : chatLeft(deadline, deadline ? CHAT_LIST_MS : 30000);
     if (ms) try {
       const j = await aiRequest('models?pageSize=200', null, aiKeyOf('gemini'), {timeoutMs: ms});
       const list = R.chatRankModels((j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name));
       if (list.length) { store.set('teamGemModels', {at: Date.now(), list}); return list; }
-    } catch (e) { logError('teamGemModels', e.message); }
+    } catch (e) { teamListFail = Date.now(); logError('teamGemModels', e.message); }
     return ['gemini-flash-lite-latest', 'gemini-flash-latest'];
   }
   /** 회사와 등급(fast·smart)에 맞는 모델 후보(쉬는 중인 모델 제외). */
@@ -80,7 +81,7 @@
         // 한도 확인과 차감은 같은 자리에서(동시에 도는 담당이 남겨 둔 몫을 쓰지 않게).
         if (run.calls + reserve >= run.cfg.maxCalls) throw Object.assign(new Error('budget'), {kind: 'budget'});
         run.calls++; run.trace.calls = run.calls;
-        const t = chatCallTimer(run.ctl, ms, 25000);
+        const t = chatCallTimer(run.ctl, ms, 25000, run.deadline);
         try {
           const j = await aiCall(cand.provider, model, body, {signal: t.signal, timeoutMs: t.ms + 1000});
           if (t.timedOut) throw Object.assign(new Error('abort'), {name: 'AbortError'}); // 받는 도중 끊긴 빈 답을 성공으로 보지 않는다
@@ -88,7 +89,7 @@
           return j;
         } catch (e) {
           if (run.stopped() || (e && (e.name === 'AbortError' || e.aborted) && !t.timedOut)) throw Object.assign(new Error('abort'), {name: 'AbortError', aborted: true});
-          if (t.timedOut && t.cut) throw teamCut(run); // 남은 시간이 짧아 끊긴 모델은 느린 모델로 쉬게 하지 않는다
+          if (t.timedOut && t.cut) { if (!t.short) chatSetCool(model, 60000); throw teamCut(run); } // 남은 시간이 짧아 끊긴 모델은 느린 모델로 쉬게 하지 않는다
           const status = (e && e.status) || 0;
           const why = t.timedOut ? 'timeout' : String((e && e.message) || e);
           last = Object.assign(new Error(why), {status, kind: t.timedOut || !status ? 'net' : R.chatErrorKind(status, why)});
@@ -359,7 +360,7 @@
           if (ctl.signal.aborted) throw Object.assign(new Error('abort'), {name: 'AbortError', aborted: true});
           const ms = chatLeft(deadline, 30000);
           if (!ms) throw chatLimitErr();
-          const t = chatCallTimer(ctl, ms, 30000);
+          const t = chatCallTimer(ctl, ms, 30000, deadline);
           try {
             const j = await aiCall(x.id, model, body, {signal: t.signal, timeoutMs: t.ms + 1000});
             if (t.timedOut) throw Object.assign(new Error('abort'), {name: 'AbortError'});

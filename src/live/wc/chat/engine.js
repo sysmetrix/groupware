@@ -63,13 +63,14 @@
   const chatLeft = (deadline, cap) => (typeof R.chatTimeLeft === 'function' ? R.chatTimeLeft(deadline, Date.now(), cap) : cap);
   // 한도로 멈춘 것은 사용자의 [중지](aborted)와 다른 오류로 알린다.
   const chatLimitErr = () => Object.assign(new Error('time limit'), {status: 0, kind: 'limit'});
-  /** AI 호출 하나의 중단 신호. ms: chatLeft로 구한 이번 제한, cap: 호출별 제한. cut: 질문 한도 때문에 줄어든 제한. */
-  function chatCallTimer(ctl, ms, cap) {
+  /** AI 호출 하나의 중단 신호. ms: chatLeft로 구한 이번 제한, cap: 호출별 제한. cut: 질문 한도 때문에 줄었거나, 끊긴 때가 마침 질문 한도인 것. short: 줄어든 제한(모델이 느린 탓이 아니다). */
+  function chatCallTimer(ctl, ms, cap, deadline = 0) {
     // 호출마다 새 중단 신호를 쓴다. 같은 신호를 다시 쓰면 한 모델이 시간 초과된 뒤 다음 모델 요청도 즉시 끊긴다.
-    const mc = new AbortController(), onStop = () => mc.abort();
+    const mc = new AbortController();
+    const onStop = () => mc.abort();
     if (ctl.signal.aborted) mc.abort(); else ctl.signal.addEventListener('abort', onStop, {once: true});
-    const t = {signal: mc.signal, ms, cut: ms < cap, timedOut: false};
-    const tm = setTimeout(() => { t.timedOut = true; mc.abort(); }, ms);
+    const t = {signal: mc.signal, ms, cut: ms < cap, short: ms < cap, timedOut: false};
+    const tm = setTimeout(() => { t.timedOut = true; if (!chatLeft(deadline, cap)) t.cut = true; mc.abort(); }, ms);
     t.end = () => { clearTimeout(tm); ctl.signal.removeEventListener('abort', onStop); };
     return t;
   }
@@ -85,18 +86,21 @@
     if (p === 'openai') return c.model || R.OPENAI_DEFAULT_MODEL;
     return '';
   };
+  // 모델 목록이 늦어 답할 시간을 다 쓰지 않게, 질문 안에서는 10초만 기다리고 실패하면 1분 동안 다시 묻지 않고 기본 후보를 쓴다.
+  const CHAT_LIST_MS = 10000;
+  let chatListFail = {owner: '', at: 0};
   async function chatModelList(deadline = 0) {
     const cm = chatFixed();
     if (cm) return [cm];
     const cached = store.get('chatModels', null);
     if (cached && Array.isArray(cached.list) && cached.list.length && Date.now() - cached.at < 12 * 3600000) return cached.list;
-    const ms = chatLeft(deadline, 30000);
+    const owner = S.userKey, ms = chatListFail.owner === owner && Date.now() - chatListFail.at < 60000 ? 0 : chatLeft(deadline, deadline ? CHAT_LIST_MS : 30000);
     if (ms) try {
       const j = await aiRequest('models?pageSize=200', null, aiCfg().key, {timeoutMs: ms});
       const names = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name);
       const list = R.chatRankModels(names);
       if (list.length) { store.set('chatModels', {at: Date.now(), list}); return list; }
-    } catch (e) { logError('chatModels', e.message); }
+    } catch (e) { chatListFail = {owner, at: Date.now()}; logError('chatModels', e.message); }
     return (cached && cached.list) || ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
   }
   function chatMode() {
@@ -231,7 +235,7 @@
     for (const model of avail.slice(0, 3)) {
       const ms = chatLeft(deadline, 25000);
       if (!ms) throw chatLimitErr();
-      const t = chatCallTimer(ctl, ms, 25000);
+      const t = chatCallTimer(ctl, ms, 25000, deadline);
       try {
         let ok = false, status = 0, j = {}, errMsg = '', errDetails = null;
         if (chatFixed()) {
@@ -266,7 +270,7 @@
         throw last;
       } catch (e) {
         if (e === last) throw e;
-        if (e.name === 'AbortError') { if (ctl.signal.aborted || chatState().stopped || !t.timedOut) throw Object.assign(new Error('abort'), {status: 0, kind: 'net', aborted: true}); if (t.cut) throw chatLimitErr(); /* 남은 시간이 짧아 끊긴 모델은 느린 모델로 쉬게 하지 않는다 */ chatSetCool(model, 60000); last = Object.assign(new Error('timeout'), {status: 0, kind: 'net'}); continue; }
+        if (e.name === 'AbortError') { if (ctl.signal.aborted || chatState().stopped || !t.timedOut) throw Object.assign(new Error('abort'), {status: 0, kind: 'net', aborted: true}); if (!t.short) chatSetCool(model, 60000); /* 남은 시간이 짧아 끊긴 모델은 느린 모델로 쉬게 하지 않는다 */ if (t.cut) throw chatLimitErr(); last = Object.assign(new Error('timeout'), {status: 0, kind: 'net'}); continue; }
         throw Object.assign(new Error(String(e.message || e)), {status: 0, kind: 'net'});
       } finally { t.end(); }
     }
@@ -292,7 +296,7 @@
         const model = avail[0];
         const ms = chatLeft(deadline, 20000);
         if (!ms) throw chatLimitErr();
-        const t = chatCallTimer(ctl, ms, 20000);
+        const t = chatCallTimer(ctl, ms, 20000, deadline);
         try {
           if (typeof aiUseSw === 'function' && aiUseSw()) {
             await aiSwCall({op: 'request', path: `models/${model}:streamGenerateContent?alt=sse`, body, stream: true}, {
@@ -397,6 +401,7 @@
       contents.push({role: 'user', parts: resp});
     }
     if (S.chat !== st || st.stopped || st.seq !== runSeq) return;
+    if (calls.size && !chatLeft(deadline, 25000)) cut = true; // 마지막 조회가 한도를 넘겨 끝났으면 정리까지 마친 답처럼 보이지 않게 한다
     const joined = R.chatJoinTexts(texts);
     const missed = ambiguousSchedule && !scheduleVerified ? '일정 대상을 확인하지 못했습니다. 아직 일정을 조회하지 않았습니다.' : needTool && expectedTool && !relevantSuccess && anySuccess ? '요청에 맞는 자료를 확인하지 못했습니다. 해당 자료는 아직 조회하지 않았습니다.' : '';
     if (cut) {

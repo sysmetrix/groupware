@@ -269,8 +269,7 @@
         obs.observe(ov, {childList: true});
         if (!ov.dataset.attFocused) { ov.dataset.attFocused = '1'; setTimeout(() => { const i = ov.querySelector('input[name="att_type"]:checked'); if (i) i.focus(); }, 30); }
       };
-      setDefaults(); retitle(); paint();
-    });
+      setDefaults(); if (!(st.reopened && st.title)) retitle(); paint(); }); // 다시 연 창은 보던 제목 그대로
   }
 
   let attAskSeq = 0, attLastPop = null; // attLastPop: 마지막으로 연 전자결재 창(닫혔는지만 본다)
@@ -575,6 +574,7 @@
       if (binderVerified) { try { pop.focus(); } catch {} }
     } catch (e) { step('중단', false, e.message, 1); }
     finally { AUTO.running = false; if (popupOpened && pop && typeof attWatchApprovalPopup === 'function') attWatchApprovalPopup(pop, pd, spec, knownSubIds); if (live()) { try { const done = [...d.querySelectorAll('button')].find(x => /신청완료/.test(x.textContent || '')); if (done) done.scrollIntoView({block: 'center', inline: 'nearest'}); } catch {} if (typeof markPaneDirty === 'function') markPaneDirty(f, url); } }
+    if (owner !== currentKey || owner !== getUserKey()) return {status: 'failed', submitAttempted: steps.some(s => s.name === '신청완료')}; // 계정이 바뀌었으면 앞 사람의 값을 기록·화면에 남기지 않는다
     step('안전장치', AUTO.blocked.length === 0, AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : popupOpened ? '최종 결재는 누르지 않았습니다. 열린 전자결재 팝업에서 확인한 뒤 [결재]를 누르세요' : '최종 결재는 누르지 않았습니다. 전자결재 팝업에서 직접 확인하세요', 1);
     const bad = steps.filter(s => !s.ok).length, fill = steps.filter(s => !s.keep), got = fill.filter(s => s.ok).length;
     const submitAttemptedResult = steps.some(s => s.name === '신청완료');

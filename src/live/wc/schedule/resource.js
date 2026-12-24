@@ -346,7 +346,7 @@
       s.confirm = false; s.mine = null; s.mineErr = '';
       const done = s.done; await resLoad(true);
       const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
-      if (resInScope(s) && s.sel === p.resSeq && [...(s.bookings || []), ...(s.span || [])].some(b => b.start === start12 && b.end === end12 && flat(b.title) === flat(p.title))) outcome = 'done';
+      if (resInScope(s) && s.sel === p.resSeq && [...(s.bookings || []), ...(s.span || [])].some(b => !['RJ', 'CR', 'CA', 'AC'].includes(String(b.status || '').trim()) && b.start === start12 && b.end === end12 && flat(b.title) === flat(p.title))) outcome = 'done';
       if (S.res === s) { s.done = done; resRender(); }
     } catch (e) {
       if (e.code === 'UNKNOWN' || e.code === 'TIMEOUT') outcome = 'unsure';
