@@ -329,9 +329,14 @@
     const whenLog = period ? `${ymdDash(p.sd)} ${p.st} ~ ${ymdDash(p.ed)} ${p.et}` : `${ymdDash(p.date)} ${p.start}~${p.end}`;
     const owner = s.owner, submittedRev = ++s.rev;
     s.check = null; s.done = null; s.confirm = true; renderMain();
+    // 사용 기록: 올린 뒤 예약 현황을 다시 읽어 같은 예약이 보일 때만 완료(done)로 적는다
+    const end = typeof usageTask === 'function' ? usageTask('reserve') : () => {};
+    const start12 = period ? v.start12 : p.date + p.start.replace(':', ''), end12 = period ? v.end12 : p.date + p.end.replace(':', '');
+    let outcome = 'fail';
     try {
-      const out = await GW.reserveResource({resSeq: p.resSeq, title: p.title, start: period ? v.start12 : p.date + p.start.replace(':', ''), end: period ? v.end12 : p.date + p.end.replace(':', ''), desc: p.desc, ...(period ? {period: true} : {})});
+      const out = await GW.reserveResource({resSeq: p.resSeq, title: p.title, start: start12, end: end12, desc: p.desc, ...(period ? {period: true} : {})});
       if (!out || out.ok !== true || (out.verifiedAfterTimeout && out.identityVerified !== true)) throw Object.assign(new Error('저장 여부 미확인. 그룹웨어 나의예약현황에서 확인하기 전에는 다시 예약하지 마세요.'), {code: 'UNKNOWN'});
+      outcome = out.identityVerified === true ? 'done' : 'unsure';
       if (S.res !== s || !resOwnerValid(owner)) return;
       const appr = !!out.needsApproval;
       s.done = {head: appr ? '예약을 신청했습니다(승인 대기).' : '예약했습니다.', text: `${sel.name} ${when} “${p.title}”`, appr};
@@ -339,14 +344,18 @@
       if (s.rev === submittedRev) { s.form.title = resDefaultTitle(sel); s.form.desc = ''; s.form.auto = true; s.pform.auto = true; }
       toast(appr ? '예약을 신청했습니다. 관리자 승인을 기다립니다.' : '예약했습니다.');
       s.confirm = false; s.mine = null; s.mineErr = '';
-      const done = s.done; await resLoad(true); if (S.res === s) { s.done = done; resRender(); }
+      const done = s.done; await resLoad(true);
+      const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
+      if (resInScope(s) && s.sel === p.resSeq && [...(s.bookings || []), ...(s.span || [])].some(b => !['RJ', 'CR', 'CA', 'AC'].includes(String(b.status || '').trim()) && b.start === start12 && b.end === end12 && flat(b.title) === flat(p.title))) outcome = 'done';
+      if (S.res === s) { s.done = done; resRender(); }
     } catch (e) {
+      if (e.code === 'UNKNOWN' || e.code === 'TIMEOUT') outcome = 'unsure';
       if (S.res !== s || !resOwnerValid(owner)) return;
       s.confirm = false;
       s.check = {ok: false, errors: [(e.code === 'UNKNOWN' || e.code === 'TIMEOUT' ? '저장 여부 미확인. 중복 예약 방지를 위해 그룹웨어에서 먼저 확인하세요: ' : '예약하지 못했습니다: ') + String(e.message || e).slice(0, 120)]};
       logError('reserve', e.message);
       renderMain();
-    }
+    } finally { end(outcome); }
   }
   function resGo() {
     const d = $('#resDate');

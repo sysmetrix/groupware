@@ -320,13 +320,13 @@ export function teamGroundCheck(answer, evidence = []) {
 }
 
 // ---------- 진행 기록(보이기) ----------
-/** 진행 단계 요약 한 줄: "담당 3명 · AI 호출 6회 · 9.2초 · Gemini·Claude" */
+/** 진행 단계 요약 한 줄: "담당 3명 · AI 호출 6회 · 9.2초 · Gemini·Claude". 시간 한도로 멈췄으면(trace.cut) 그 사실을 붙인다. */
 export function teamTraceSummary(trace = {}) {
   const steps = trace.steps || [];
   const agents = new Set(steps.filter(s => s.role === 'work').map(s => s.agent)).size;
   const provs = [...new Set(steps.map(s => s.provider).filter(Boolean))].map(p => AI_PROVIDER_SHORT[p] || p);
   const sec = trace.endedAt && trace.startedAt ? ((trace.endedAt - trace.startedAt) / 1000).toFixed(1) + '초' : '';
-  return [agents ? `담당 ${agents}명` : '', `AI 호출 ${trace.calls || 0}회`, sec, provs.join('·')].filter(Boolean).join(' · ');
+  return [agents ? `담당 ${agents}명` : '', `AI 호출 ${trace.calls || 0}회`, sec, provs.join('·'), trace.cut ? '시간 한도로 멈춤' : ''].filter(Boolean).join(' · ');
 }
 /** 감사 기록용 단계 문장(이름·본문 없이 담당·역할·결과만). */
 export function teamTraceSteps(trace = {}) {

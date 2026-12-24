@@ -15,6 +15,9 @@
     const selected = S.expSelectedCard && S.expSelectedCard.owner === (typeof currentKey !== 'undefined' ? currentKey : '') ? S.expSelectedCard.card : null;
     S.expSelectedCard = null;
     S.exp = {p, planned: p.amount || 0, cards: [selected ? {...selected} : blankCard()], transfers: [], res: null, stage: 'edit', selectedEvidence: !!selected};
+    // 창을 닫으면 그만둠. 다만 복사할 값까지 준비했으면 결의서를 실제로 썼는지 알 수 없으므로 미확인. 자동 작성 중(running)에는 그쪽이 결과를 적는다.
+    const e = S.exp;
+    e.end = typeof usageTask === 'function' ? usageTask('expense', () => (S.exp === e || e.running ? '' : e.ready ? 'unsure' : 'quit')) : () => {};
     S.paletteOpen = true;
     expRender();
   }

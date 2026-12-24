@@ -269,8 +269,7 @@
         obs.observe(ov, {childList: true});
         if (!ov.dataset.attFocused) { ov.dataset.attFocused = '1'; setTimeout(() => { const i = ov.querySelector('input[name="att_type"]:checked'); if (i) i.focus(); }, 30); }
       };
-      setDefaults(); retitle(); paint();
-    });
+      setDefaults(); if (!(st.reopened && st.title)) retitle(); paint(); }); // 다시 연 창은 보던 제목 그대로
   }
 
   let attAskSeq = 0, attLastPop = null; // attLastPop: 마지막으로 연 전자결재 창(닫혔는지만 본다)
@@ -290,7 +289,7 @@
     const mark = typeof overlayMark === 'function' ? overlayMark() : 0;
     const ap = GW.teamPlanned ? await Promise.race([loadApps().catch(() => null), wait(700).then(() => null)]) : null;
     if (req !== attAskSeq) return; // 기다리는 동안 다시 불렀으면 나중 요청만 창을 띄운다
-    if (typeof overlayLive === 'function' && !overlayLive(mark)) { toast('다른 창이 열려 있어 근태 신청 창을 띄우지 않았습니다.'); return; }
+    if (typeof overlayLive === 'function' && !overlayLive(mark)) { toast('다른 창이 열려 있어 근태 신청 창을 띄우지 않았습니다.'); if (preset.draft && typeof attReopenToastBtn === 'function') attReopenToastBtn(preset.draft); return; }
     const model = ap ? R.learnAttendanceTitles(ap.apps, ap.me) : null;
     const pk = String(preset.kind || '').replace(/\s+/g, '');
     const kind = type === 'trip' ? (/관외/.test(pk) ? '관외출장' : '관내출장') : type === 'leave' ? ([...ATT_LEAVE_KINDS].sort((x, y) => y.length - x.length).find(k => pk.includes(k)) || '연차') : type === 'swap' ? (/지정|휴무일/.test(pk) ? ATT_KINDS.swap[1] : ATT_KINDS.swap[0]) : (/휴일/.test(pk) ? '휴일근무' : /조기/.test(pk) ? '조기근무' : '연장근무');
@@ -298,11 +297,11 @@
     const hh = (h, m) => String(h).padStart(2, '0') + ':' + m;
     const tr = ATT_TRANSPORTS.find(t => String(preset.transport || '').includes(t.slice(0, 2))) || '';
     const savedBinder = typeof attReadBinder === 'function' ? attReadBinder() : '';
-    const st = {type, kind, pay: /보상/.test(String(preset.pay || '') + pk) ? '보상' : '수당', s: d0 + 'T09:00', e: d1 + 'T18:00', visit: preset.visit || '', purpose: preset.purpose || '', content: preset.content || '', reason: preset.reason || '', transport: tr, binder: preset.binder || savedBinder, title: '', basis: '', titleTouched: false, timeTouched: !!tp};
+    const st = {type, kind, pay: /보상/.test(String(preset.pay || '') + pk) ? '보상' : '수당', s: d0 + 'T09:00', e: d1 + 'T18:00', visit: preset.visit || '', purpose: preset.purpose || '', content: preset.content || '', reason: preset.reason || '', transport: tr, binder: preset.binder || savedBinder, title: '', basis: '', titleTouched: false, timeTouched: !!tp, owner: S.userKey};
     if (tp) { st.s = d0 + 'T' + hh(tp[1], tp[2]); st.e = (kind === '보상휴가' ? d1 : d0) + 'T' + hh(tp[3], tp[4]); }
-    const spec = await askAttendance(st, model);
-    if (!spec) return;
-    return fillAttendanceForm(spec);
+    if (preset.draft && !(typeof attReopenApply === 'function' && attReopenApply(st, preset.draft))) return; // 적은 값으로 다시 열기
+    const end = typeof usageTask === 'function' ? usageTask('attendance') : () => {}; const spec = await askAttendance(st, model); if (!spec) { end('quit'); return; } if (typeof attReopenKeep === 'function') attReopenKeep(spec, st);
+    const out = await fillAttendanceForm(spec).catch(e => { end('unsure'); throw e; }); end(attOutcome(out)); if (typeof attReopenAfter === 'function') attReopenAfter(out, spec); return out;
   }
 
   // 동기 또는 지연 window.open을 포착하고 원래 함수를 항상 복원한다. 실패해도 다시 클릭하지 않는다.
@@ -408,20 +407,20 @@
 
   async function fillAttendanceForm(spec) {
     const url = GW.links.route((spec.type === 'swap' && GW.routes.workChangeRequest) || GW.routes.attendanceRequest);
-    if (!openUrl(url, {title: `근태신청: ${ATT_FORM[spec.type]}`})) return {status: 'cancelled'}; // 이동을 취소함(같은 화면이어도): 아무 칸도 건드리지 않는다
+    if (!openUrl(url, {title: `근태신청: ${ATT_FORM[spec.type]}`})) return {status: 'cancelled', submitAttempted: false}; // 이동을 취소함(같은 화면이어도): 아무 칸도 건드리지 않는다
     S.pane.expanded = true; renderPane();
     toast(`${ATT_FORM[spec.type]}을 여는 중…`);
     const vis = e => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0; };
     const leaf = (d, t) => [...d.querySelectorAll('*')].find(e => e.children.length === 0 && (e.textContent || '').trim() === t && vis(e));
     let f = null, d = null, w = null;
     for (let i = 0; i < 120 && S.pane.url === url; i++) { f = $('#frame iframe'); try { d = f && f.contentDocument; w = f && f.contentWindow; } catch {} if (d && leaf(d, ATT_FORM[spec.type])) break; d = null; await wait(120); }
-    if (!d) { if (S.pane.url === url) toast('근태신청서 화면을 열지 못했습니다. 화면에서 직접 고르세요.'); return {status: 'failed'}; }
+    if (!d) { if (S.pane.url === url) toast('근태신청서 화면을 열지 못했습니다. 화면에서 직접 고르세요.'); return {status: 'failed', submitAttempted: false}; }
     // 이미 열린 신청서(입력 중일 수 있음)에 덮어쓰지 않는다. 방금 새로 연 화면이면 이 창은 뜨지 않는다.
-    if (leaf(d, '신청정보') && !confirm('근태신청 화면에 이미 열려 있는 신청서가 있습니다. 자동 기입으로 덮어쓸까요?')) { toast('열려 있는 신청서를 그대로 두었습니다.'); return {status: 'cancelled'}; }
+    if (leaf(d, '신청정보') && !confirm('근태신청 화면에 이미 열려 있는 신청서가 있습니다. 자동 기입으로 덮어쓸까요?')) { toast('열려 있는 신청서를 그대로 두었습니다.'); return {status: 'cancelled', submitAttempted: false}; }
     const owner = currentKey;
     const live = () => f && f.isConnected && f.contentDocument === d && f.contentWindow === w && owner === currentKey && owner === getUserKey() && S.pane.url === url;
     const assertLive = () => { if (!live()) throw new Error('근태신청 화면 또는 계정이 변경되어 중단했습니다'); };
-    if (!live()) return {status: 'failed'};
+    if (!live()) return {status: 'failed', submitAttempted: false};
     installGuard(w); AUTO.running = true; AUTO.blocked = []; const tok = AUTO.tok = {};
     window.addEventListener('beforeunload', () => { AUTO.running = false; }, {once: true});
     setTimeout(() => { if (AUTO.tok === tok) AUTO.running = false; }, 180000);
@@ -574,7 +573,8 @@
       }
       if (binderVerified) { try { pop.focus(); } catch {} }
     } catch (e) { step('중단', false, e.message, 1); }
-    finally { AUTO.running = false; if (popupOpened && pop && typeof attWatchApprovalPopup === 'function') attWatchApprovalPopup(pop, pd, spec, knownSubIds); if (live()) { try { const done = [...d.querySelectorAll('button')].find(x => /신청완료/.test(x.textContent || '')); if (done) done.scrollIntoView({block: 'center', inline: 'nearest'}); } catch {} if (typeof markPaneDirty === 'function') markPaneDirty(f, url); } }
+    finally { AUTO.running = false; if (popupOpened && pop && owner === currentKey && owner === getUserKey() && typeof attWatchApprovalPopup === 'function') attWatchApprovalPopup(pop, pd, spec, knownSubIds); if (live()) { try { const done = [...d.querySelectorAll('button')].find(x => /신청완료/.test(x.textContent || '')); if (done) done.scrollIntoView({block: 'center', inline: 'nearest'}); } catch {} if (typeof markPaneDirty === 'function') markPaneDirty(f, url); } }
+    if (owner !== currentKey || owner !== getUserKey()) return {status: 'failed', submitAttempted: steps.some(s => s.name === '신청완료')}; // 계정이 바뀌었으면 앞 사람의 값을 기록·화면에 남기지 않는다
     step('안전장치', AUTO.blocked.length === 0, AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : popupOpened ? '최종 결재는 누르지 않았습니다. 열린 전자결재 팝업에서 확인한 뒤 [결재]를 누르세요' : '최종 결재는 누르지 않았습니다. 전자결재 팝업에서 직접 확인하세요', 1);
     const bad = steps.filter(s => !s.ok).length, fill = steps.filter(s => !s.keep), got = fill.filter(s => s.ok).length;
     const submitAttemptedResult = steps.some(s => s.name === '신청완료');
@@ -594,6 +594,6 @@
       <h2 class="u-m-0-0-4px u-fs-16px">${!got ? (fill.length ? '입력을 확인하지 못했습니다' : '신청서를 채우지 못했습니다') : bad ? '신청서를 일부 채웠습니다 (확인 필요)' : '전자결재 팝업에서 최종 확인'}</h2>
       <div class="muted u-mb-8px">${esc(ATT_FORM[spec.type])} · ${esc(spec.from)}${spec.to && spec.to !== spec.from ? ' ~ ' + esc(spec.to) : ''}${spec.time ? ' · ' + hm(spec.time.s) + '~' + hm(spec.time.e) : ''}<br>${esc(summary)}</div>
       ${steps.map(s => `<div style="display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)"><b style="color:${s.ok ? 'var(--ok)' : 'var(--hi)'};width:18px">${s.ok ? '✓' : '✗'}</b><div><b>${esc(s.name)}</b><div class="muted u-fs-13px">${esc(s.detail)}</div></div></div>`).join('')}
-      <div class="acts u-mt-12px u-jc-flex-end">${tripCar ? `<button class="btn sm" data-act="attTripReserve" data-v="${esc(spec.from.replace(/-/g, ''))}" data-s="${esc(hm(spec.time.s))}" data-e="${esc(hm(spec.time.e))}">${spec.to !== spec.from ? '첫날 ' : ''}이 시간으로 차량 예약</button>` : ''}<button class="btn sm primary" data-act="closeHelp">확인하고 계속</button></div></div></div>`;
+      <div class="acts u-mt-12px u-jc-flex-end">${tripCar ? `<button class="btn sm" data-act="attTripReserve" data-v="${esc(spec.from.replace(/-/g, ''))}" data-s="${esc(hm(spec.time.s))}" data-e="${esc(hm(spec.time.e))}">${spec.to !== spec.from ? '첫날 ' : ''}이 시간으로 차량 예약</button>` : ''}${typeof attReopenBtn === 'function' ? attReopenBtn(spec, out) : ''}<button class="btn sm primary" data-act="closeHelp">확인하고 계속</button></div></div></div>`;
     return out;
   }

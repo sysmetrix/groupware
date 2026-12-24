@@ -382,9 +382,11 @@
   async function attWatchApprovalPopup(pop, pd, spec, knownSubIds) {
     if (!pop) return;
     const owner = typeof S === 'object' && S ? S.userKey : '';
+    // 비서의 계정과 그룹웨어에 지금 로그인한 계정이 모두 처음 그대로인지(그룹웨어만 먼저 바뀌는 순간이 있다)
+    const sameUser = () => !(typeof S === 'object' && S) || (S.userKey === owner && (typeof getUserKey !== 'function' || getUserKey() === owner));
     // 알림은 지나가면 다시 볼 수 없으므로 결과를 작업 내역에도 남긴다. 제목이 같은 새 문서가 하나일 때만 '상신 확인'이고 나머지는 모두 '상신 미확인'이다(문서가 없다고 단정하지 않는다).
     const record = (ok, why) => {
-      if (typeof logActionRecord !== 'function' || (typeof S === 'object' && S && S.userKey !== owner)) return;
+      if (typeof logActionRecord !== 'function' || !sameUser()) return;
       try { logActionRecord({command: `근태 상신 확인: ${ATT_FORM[spec?.type] || '근태 신청'}`, type: '근태', target: `${spec?.from || ''} ${spec?.kind || ''}`.trim(), summary: `${ok ? '상신 확인' : '상신 미확인'}: ${why}`, steps: [], status: ok ? 'success' : 'partial', verified: ok}); } catch {}
     };
     const deadline = Date.now() + 30 * 60 * 1000;
@@ -402,6 +404,7 @@
         break;
       }
     }
+    if (!sameUser()) return; // 다른 사람의 상신문서를 조회하지 않는다
     if (typeof GW !== 'object' || !GW || typeof GW.submittedRange !== 'function') {
       if (typeof toast === 'function') toast('결재 팝업이 닫혔습니다. 내 상신문서에서 반영 여부를 확인하세요.');
       record(false, '상신문서 목록을 조회할 수 없었습니다. 내 상신문서에서 확인하세요.');
@@ -413,6 +416,7 @@
     let hit = null, other = null, read = false, same = 0;
     for (let i = 0; i < 3 && !hit; i++) {
       if (i) await wait(900);
+      if (!sameUser()) return;
       try {
         const res = await GW.submittedRange({days: 2, size: 50});
         const docs = (res && res.docs) || [];
@@ -423,7 +427,7 @@
         other = hit ? null : sure ? added[0] || null : null;
       } catch {}
     }
-    if (typeof S === 'object' && S && S.userKey !== owner) return; // 기다리는 사이 계정이 바뀌면 다른 사람 문서로 알리지 않는다
+    if (!sameUser()) return; // 기다리는 사이 계정이 바뀌면 다른 사람 문서로 알리지 않는다
     record(!!hit && sure && same === 1, !read ? '상신문서 목록을 읽지 못했습니다. 다시 신청하기 전에 내 상신문서를 먼저 확인하세요.'
       : hit && sure && same === 1 ? `제목이 같은 새 상신문서 1건을 찾았습니다: ${String(hit.title || '').trim()}${hit.status ? ` (${hit.status})` : ''}`
         : hit && !sure ? '같은 제목의 문서가 있지만, 상신 전 목록을 읽지 못해 방금 올린 것인지 알 수 없습니다.'
@@ -447,6 +451,46 @@
   // 신청 창을 다시 그려도 '적던 내용 있음'이 남게, 처음 값과 달라졌는지로 정한다(core/events.js overlayDiscardAsk가 읽는다).
   function attMarkTyped(ui, st, ov) {
     const now = JSON.stringify(['type', 'kind', 'pay', 's', 'e', 'visit', 'purpose', 'content', 'reason', 'transport', 'binder', 'title'].map(k => String(st[k] || '')));
-    if (!ui.first) ui.first = now;
+    if (!ui.first && !st.reopened) ui.first = now; // 적은 값으로 다시 연 창은 처음부터 적던 내용으로 본다
     else if (ui.first !== now && ov.firstElementChild) ov.firstElementChild.dataset.touched = '1';
+  }
+
+  // 사용 기록의 결과: 결재창까지 다시 읽어 확인했을 때만 done. 신청완료를 시도했지만 확인하지 못했으면 unsure(결재는 사용자가 하므로 세지 않는다).
+  function attOutcome(out) { return !out ? 'unsure' : out.status === 'success' ? 'done' : out.status === 'cancelled' ? 'quit' : out.submitAttempted === false ? 'fail' : 'unsure'; }
+
+  // 적은 값으로 다시 열기: 자동 입력이 [신청완료]를 누르기 전에 멈췄을 때만, 준비 창에 적은 값(st)을 그대로 되살린다.
+  // 값은 이 변수에만 두고 저장소에는 남기지 않는다. 신청완료를 한 번이라도 시도했으면 지운다(중복 상신 방지).
+  let attReopen = null, attReopenSeq = 0; // {id, owner, spec, st}
+  const attReopenLive = rec => !!(rec && rec === attReopen && rec.owner && rec.owner !== 'default' && S.userKey === rec.owner && (typeof getUserKey !== 'function' || getUserKey() === rec.owner));
+  function attReopenKeep(spec, st) {
+    attReopen = {id: ++attReopenSeq, owner: st.owner, spec, st: {...st}};
+    if (!attReopenLive(attReopen)) attReopen = null;
+  }
+  // 결과 창·알림에 넣는 단추. 신청완료를 누르지 않은 것이 분명하고(submitAttempted === false) 같은 계정일 때만 나온다.
+  function attReopenBtn(spec, out) {
+    const rec = attReopen;
+    return rec && rec.spec === spec && out && out.submitAttempted === false && attReopenLive(rec) ? `<button class="btn sm" data-act="attReopen" data-v="${esc(rec.id)}">적은 값으로 다시 열기</button>` : '';
+  }
+  function attReopenToastBtn(rec) {
+    if (attReopenLive(rec)) root.querySelector('.toast')?.insertAdjacentHTML('beforeend', `<button data-act="attReopen" data-v="${esc(rec.id)}">적은 값으로 다시 열기</button>`);
+  }
+  // 자동 입력이 끝난 뒤: 시도했으면 값을 지우고, 결과 창 없이 알림만 갔거나 양식을 열지 못했으면 알림에 단추를 붙인다.
+  function attReopenAfter(out, spec) {
+    const rec = attReopen;
+    if (!rec || rec.spec !== spec) return;
+    if (!out || out.submitAttempted !== false || !attReopenLive(rec)) { attReopen = null; return; }
+    if ($('#overlay')?.querySelector('[data-act="attReopen"]')) return;
+    if (out.total === undefined) toast(out.status === 'cancelled' ? '근태신청서를 채우지 않았습니다.' : '근태신청서를 채우지 못했습니다. 화면에서 직접 고르거나 적은 값으로 다시 열어 주세요.');
+    attReopenToastBtn(rec);
+  }
+  // 새로 만든 st에 적었던 값을 덮어쓴다. 기다리는 사이 계정이 바뀌었으면 쓰지 않는다. 잔여·휴일은 st에 없어 창이 새로 조회한다.
+  function attReopenApply(st, rec) {
+    if (!attReopenLive(rec)) { attReopen = null; toast('계정이 바뀌었거나 적은 값이 남아 있지 않습니다. 근태 신청을 새로 열어 주세요.'); return false; }
+    Object.assign(st, rec.st, {reopened: true});
+    return true;
+  }
+  function attReopenOpen(id) {
+    const rec = attReopen && String(attReopen.id) === String(id) ? attReopen : null;
+    if (!attReopenLive(rec)) { if (!attReopenLive(attReopen)) attReopen = null; toast('계정이 바뀌었거나 적은 값이 남아 있지 않습니다. 근태 신청을 새로 열어 주세요.'); return; }
+    return quickAttendanceApplication(rec.st.type, {draft: rec});
   }

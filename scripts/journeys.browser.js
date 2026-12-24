@@ -21,6 +21,8 @@
   const nav = async v => { click($(`nav a[data-act="view"][data-v="${v}"]`)); await wait(400); return until(() => { const a = $(`nav a[data-v="${v}"]`); return a && (a.getAttribute('aria-current') || a.classList.contains('on') || a.classList.contains('active')) ? a : null; }, 3000); };
   const closeAll = async () => { for (const sel of ['[data-act="closeHelp"]', '[data-act="closePane"]']) { const b = $(sel); if (b) { b.click(); await wait(200); } } };
   const noDanger = () => $$('button').filter(b => /^(상신|결재|임시저장|삭제|발송|보내기 실행)$/.test(text(b)));
+  // 앱은 사람이 실제로 적은 입력(isTrusted)만 '적던 내용'으로 센다. 그래서 값을 바로 넣지 않고 브라우저의 입력 명령으로 적는다.
+  const type = (el, v) => { if (!el) return; el.focus(); el.select(); document.execCommand('insertText', false, v); };
 
   // 비서에게 한마디 하고 답을 기다린다. 돌려주는 값: 새로 생긴 비서 말풍선들의 글과 카드.
   const ask = async q => {
@@ -38,6 +40,13 @@
 
   // ---------- 시작: 홈이 제대로 그려졌는가 ----------
   journey = '시작';
+  // 지출 여정에 쓸, 결재가 끝난 지어낸 지급 건의 한 건. 화면이 학습 자료를 처음 읽기 전에 넣어야 한다.
+  await until(() => $('nav a[data-v="budget"]') && Object.keys(localStorage).some(k => /^bwyfgw:wc:[^:]+:/.test(k)), 8000);
+  {
+    const pre = ((Object.keys(localStorage).find(k => /^bwyfgw:wc:(?!default:)[^:]+:/.test(k)) || '').match(/^bwyfgw:wc:[^:]+:/) || [])[0];
+    const date = new Date(Date.now() + 9 * 36e5 - 2 * 864e5).toISOString().slice(0, 10);
+    if (pre) localStorage.setItem(pre + 'patterns', JSON.stringify({v: 1, docs: {'e2e-pay': {id: 'e2e-pay', docNo: '예시팀-901', title: '(예시)여정 확인 강사료 지급 건의', form: '일반기안문', binder: '예시철', date, body: '지급예정금액: 금777,000원', refs: [], learnedAt: Date.now()}}}));
+  }
   await until(() => text(main()).length > 80, 10000);
   check('홈이 그려짐', text(main()).length > 80, `글자 ${text(main()).length}`);
   check('지어낸 자료 표시가 보임', /둘러보기|지어낸/.test(text($('.wc'))), '둘러보기 표시가 없습니다');
@@ -205,6 +214,21 @@
   check('다시 Esc를 누르면 창과 고른 값이 그대로임', $('.att-dlg') && !$('.ov-discard') && $('.att-dlg input[name="att_type"]:checked')?.value === kind?.value);
   escKey(); await wait(150); click($('[data-act="ovDiscardYes"]')); await wait(150);
   check('닫기를 고르면 닫힘', !$('.att-dlg'));
+  // v1.228: 신청서를 채우기 전에 멈추면(둘러보기에는 신청서 양식이 없다) 적은 값으로 준비 창을 다시 연다. 자동으로 신청하지는 않는다.
+  click($('main [data-act="quickAtt"][data-t="trip"]')); await until(() => $('.att-dlg #att_visit'), 4000); await wait(120);
+  type($('.att-dlg #att_visit'), '(예시)시청'); type($('.att-dlg #att_purpose'), '예시 협의'); type($('.att-dlg #att_title'), '직접 고친 제목');
+  const attPick = (name, v) => $$(`.att-dlg input[name="${name}"]`).find(x => x.value === v);
+  click(attPick('att_tr', '대중교통')); await wait(80); click(attPick('att_binder', $$('.att-dlg input[name="att_binder"]')[0]?.value)); await wait(80);
+  const attVals = () => JSON.stringify(['att_visit', 'att_purpose', 'att_title', 'att_s', 'att_e'].map(id => $('.att-dlg #' + id)?.value).concat(['att_type', 'att_kind', 'att_tr', 'att_binder'].map(k => $(`.att-dlg input[name="${k}"]:checked`)?.value)));
+  const attBefore = attVals();
+  click($('.att-dlg #askOk'));
+  const reopen = await until(() => $('[data-act="attReopen"]'), 20000);
+  check('신청 전에 멈추면 [적은 값으로 다시 열기]가 나옴', reopen && !$('.att-dlg #askOk'), text($('.toast')) || text($('#overlay')).slice(0, 120));
+  click(reopen); await until(() => $('.att-dlg #att_visit'), 4000); await wait(120);
+  check('다시 연 창에 적은 값이 모두 그대로임', /시청/.test(attBefore) && attVals() === attBefore, `${attBefore} → ${attVals()}`);
+  escKey(); await wait(150);
+  check('다시 연 창도 Esc로 바로 닫히지 않고 물음', $('.att-dlg .ov-discard'), '묻지 않고 닫혔습니다');
+  click($('[data-act="ovDiscardYes"]')); await wait(150); await closeAll();
 
   // ---------- 3. 결과보고 기안 ----------
   journey = '3. 결과보고 기안';
@@ -644,6 +668,56 @@
   click($('.rec-list [data-act="recEdit"]')); await wait(200); click($('.rec-edit [data-act="recDel"]')); click(await until(() => $('#cfOk'), 3000)); await wait(300);
   await closeAll(); await nav('home');
 
+  // ---------- 9. 지출 내역 입력: 증빙이 많은 달에 [더 보기]로 골라도 적던 값이 남고, 지출 준비까지만 간다 ----------
+  journey = '9. 지출 내역 입력';
+  {
+  window.__gwDemoExtraCards = 30;
+  await nav('budget');
+  click(await until(() => $('[data-act="bMode"][data-v="card"]')));
+  await until(() => $('[data-act="expAudit"]'), 5000);
+  const expDlg = () => $('[role="dialog"][aria-label="지출 내역 확인"]'), fld = k => $(`#expForm [data-f="${k}"]`);
+  const cardBox = () => $('[data-exp-pick="card"]'), chips = () => $$('[data-exp-pick="card"] .chip'), moreBtn = () => $('[data-exp-pick="card"] [data-act="expMore"]');
+  const openExp = async () => {
+    click($('[data-act="expAudit"]'));
+    click(await until(() => $$('[data-act="exaWrite"]').find(b => /예시팀-901/.test(b.dataset.k)), 8000));
+    return until(() => expDlg() && $('#expForm') && expDlg(), 4000);
+  };
+  check('지출 점검에서 지급 건의를 골라 지출 내역 창이 열림', await openExp(), text($('#overlay')).slice(0, 200) || '창이 열리지 않았습니다');
+  escKey(); await wait(150);
+  check('적은 것이 없으면 Esc로 바로 닫힘', !expDlg());
+  await openExp();
+  // 이번 달 카드를 이 창에서 다시 읽어 증빙이 많은 상태로 만든다(예산 화면이 먼저 읽어 둔 자료가 있으면 그대로 쓴다).
+  if (!cardBox()) { click($('[data-act="expLoadEvidence"][data-kind="card"]')); await until(cardBox, 5000); }
+  const total = Number((text(cardBox()?.querySelector('summary')).match(/(\d+)건 중 12건 표시/) || [])[1]);
+  check('카드 증빙이 많으면 12건만 보이고 전체 건수를 함께 알림', total > 24 && chips().length === 12 && moreBtn(), `${text(cardBox()?.querySelector('summary'))} / ${chips().length}`);
+  type(fld('cards.0.merchant'), '적던 가맹점');
+  click(moreBtn()); await wait(100);
+  check('[더 보기]를 누르면 다음 12건이 이어서 보임', chips().length === 24, `${chips().length}건`);
+  check('[더 보기] 뒤에도 적던 값이 남아 있음', fld('cards.0.merchant')?.value === '적던 가맹점', fld('cards.0.merchant')?.value);
+  check('새로 나온 첫 건으로 이동함', !!chips()[12] && root.activeElement === chips()[12], root.activeElement?.outerHTML?.slice(0, 80));
+  escKey(); await wait(150);
+  check('다시 그린 뒤에도 Esc를 누르면 닫지 않고 물음', expDlg() && $('.ov-discard'), '묻지 않고 닫혔습니다');
+  escKey(); await wait(150);
+  check('다시 Esc를 누르면 창과 적던 값이 그대로임', !$('.ov-discard') && fld('cards.0.merchant')?.value === '적던 가맹점');
+  for (let i = 0; i < 6 && moreBtn(); i++) { click(moreBtn()); await wait(60); }
+  check('끝까지 펼치면 전체 건이 보이고 [더 보기]가 없어짐', chips().length === total && !moreBtn(), `${chips().length}/${total}`);
+  const lastChip = chips()[chips().length - 1], lastText = text(lastChip);
+  click(lastChip); await wait(100);
+  const got = fld('cards.1.merchant')?.value, amt = Number(fld('cards.1.amount')?.value);
+  check('끝에 있는 증빙을 고르면 그 건이 새 줄에 들어감', got && lastText.includes(got) && lastText.includes(amt.toLocaleString('en-US')) && fld('cards.0.merchant')?.value === '적던 가맹점', `${lastText} → ${got} ${amt}`);
+  click($('[data-act="expCheck"]')); await wait(100);
+  check('빠진 값이 있으면 다음으로 넘어가지 않고 고칠 점을 알림', /고쳐야 할 내용/.test(text(expDlg())) && !$('[data-act="expGo"]'), text(expDlg()).slice(-200));
+  click($('[data-act="expDel"][data-kind="cards"][data-i="0"]')); await wait(60);
+  type(fld('planned.0.v'), String(amt));
+  click($('[data-act="expCheck"]')); await wait(100);
+  check('금액이 맞으면 지출 준비로 갈 수 있음', $('[data-act="expGo"]'), text(expDlg()).slice(-200));
+  click($('[data-act="expGo"]')); await wait(150);
+  check('지출 준비 창은 올리지 않았음을 알리고 상신·결재 버튼이 없음', /상신·결재는 하지 않습니다/.test(text(expDlg())) && noDanger().length === 0, text(expDlg()).slice(0, 200));
+  click($('[data-act="expClose"]')); await wait(150);
+  delete window.__gwDemoExtraCards;
+  }
+  await nav('home');
+
   // ---------- 마무리: 사용 기록이 이름과 횟수만 남겼는가, 오류가 쌓이지 않았는가 ----------
   journey = '마무리';
   await wait(4500);
@@ -651,6 +725,10 @@
   const usage = read(':usage')[0];
   const day = usage && Object.values(usage.days || {})[0];
   check('사용 기록에 화면·버튼·도구 횟수가 남음', day && day.view && day.view.approval && day.act && day.act.chatSend && day.tool && day.tool.get_schedule, JSON.stringify(day || {}).slice(0, 200));
+  const task = Object.values((usage && usage.days) || {}).reduce((o, d) => { for (const [k, n] of Object.entries(d.task || {})) o[k] = (o[k] || 0) + n; return o; }, {});
+  const paired = id => task[id] === ['done', 'unsure', 'fail', 'quit'].reduce((a, r) => a + (task[id + ':' + r] || 0), 0);
+  check('지출: 바로 닫은 것은 그만둠, 복사할 값까지 준비한 것은 미확인으로 셈', task['expense:quit'] === 1 && task['expense:unsure'] === 1 && !task['expense:done'] && paired('expense'), JSON.stringify(task));
+  check('근태: 채우지 못한 것은 실패, 닫은 것은 그만둠으로 세고 완료로 세지 않음', task['attendance:fail'] === 1 && task['attendance:quit'] > 1 && !task['attendance:done'] && paired('attendance'), JSON.stringify(task));
   const usageText = JSON.stringify(usage || {});
   check('사용 기록에 질문이나 제목 글자가 없음', usage && !/[가-힣]/.test(usageText), (usageText.match(/[가-힣]+/) || [])[0]);
   const errs = read(':errors').flat().filter(e => e && Date.now() - e.at < 300000);

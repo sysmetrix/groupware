@@ -3,6 +3,7 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   HOME_ACTS.attLvOpen = () => { S.att.lvOpen = !S.att.lvOpen; renderMain(); root.querySelector('[data-act="attLvOpen"]')?.focus(); };
   HOME_ACTS.quickAtt = (el, v, e) => { quickAttendanceApplication(el.dataset.t, /^\d{8}$/.test(v || '') ? {date: ymd8(v)} : {}); };
+  HOME_ACTS.attReopen = (el, v) => { attReopenOpen(v); }; // 결과 창·알림의 [적은 값으로 다시 열기]: 준비 창만 다시 연다
   HOME_ACTS.goAttendanceDay = (el, v, e) => { if (!go('attendance')) return; S.att.day = v; if (S.att.month !== v.slice(0, 6)) { S.att.rows = null; S.att.month = v.slice(0, 6); loadAttendance(v.slice(0, 6)); } else renderMain(); HOME_ACTS.attJump(null, 'cal'); };
   // 출장 신청 결과 창 → 같은 날짜·시간의 차량 예약. 결재창이 열려 있는 동안 화면을 옮기면 결재창이 끊길 수 있어 먼저 마치게 한다.
   HOME_ACTS.attTripReserve = el => {

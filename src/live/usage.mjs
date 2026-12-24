@@ -1,10 +1,20 @@
-// GW 비서 · 사용 기록(순수 로직). 어떤 화면·버튼·비서 도구를 며칠에 몇 번 썼는지만 센다.
-// 적는 것은 코드에 정해진 이름(화면 id, data-act 이름, 도구 이름)과 횟수뿐이다. 제목·본문·사람 이름·검색어·질문 내용은 적지 않는다.
+// GW 비서 · 사용 기록(순수 로직). 어떤 화면·버튼·비서 도구를 며칠에 몇 번 썼는지, 핵심 업무가 끝났는지만 센다.
+// 적는 것은 코드에 정해진 이름(화면 id, data-act 이름, 도구 이름, 업무와 결과 이름)과 횟수뿐이다. 제목·본문·사람 이름·검색어·질문 내용은 적지 않는다.
 // 이 브라우저에만 남고 어디로도 보내지 않는다. 사용자가 직접 내보내거나 지울 수 있다.
 // briefing.mjs 뒤에 이어 붙는다: import 금지, DOM·localStorage 접근 금지, 최상위 비공개 이름은 us 접두.
 
 export const USAGE_KEEP_DAYS = 60;
-export const USAGE_KINDS = ['view', 'act', 'tool', 'toolAi'];
+export const USAGE_KINDS = ['view', 'act', 'tool', 'toolAi', 'task'];
+/** 시작과 결과를 짝지어 세는 업무. 여기 있는 이름만 적는다. 기록 모양은 task: {expense: 시작 횟수, 'expense:done': 결과 횟수}. */
+export const USAGE_TASKS = [
+  {id: 'attendance', label: '근태 신청 준비'},
+  {id: 'expense', label: '지출결의 준비'},
+  {id: 'reserve', label: '자원 예약'},
+  {id: 'todo', label: '할 일 저장'},
+];
+/** done 다시 읽어 확인함 · unsure 확인하지 못함 · fail 하지 못함 · quit 사용자가 그만둠 */
+export const USAGE_RESULTS = ['done', 'unsure', 'fail', 'quit'];
+const US_TASK_KEYS = new Set(USAGE_TASKS.flatMap(t => [t.id, ...USAGE_RESULTS.map(r => t.id + ':' + r)]));
 const US_KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,39}(?::err)?$/;
 const US_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const US_MAX_KEYS_PER_DAY = 400;
@@ -24,29 +34,60 @@ export function usageNormalize(log) {
       const src = kinds[kind];
       if (!src || typeof src !== 'object') continue;
       for (const [k, n] of Object.entries(src)) {
-        if (!US_KEY_RE.test(k) || !Number.isFinite(n) || n < 1) continue;
+        if (!(kind === 'task' ? US_TASK_KEYS.has(k) : US_KEY_RE.test(k)) || !Number.isFinite(n) || n < 1) continue;
         (d[kind] ||= {})[k] = Math.min(Math.floor(n), 1e6);
       }
     }
     if (Object.keys(d).length) out.days[day] = d;
   }
+  if (Number.isFinite(log && log.since) && log.since > 0) out.since = log.since; // 지운 때. 시작할 때와 다르면 그 사이 지운 것이다(core/usage.js usageFinish)
   return out;
 }
 
-/** 한 번 썼음을 더한 새 기록을 돌려준다(원본은 건드리지 않는다). 이름 규칙에 안 맞으면 그대로 돌려준다. */
+// 오래된 날은 지운다(받은 기록을 고친다)
+function usPrune(cur, now) {
+  const cut = usageDay(Number(now) - USAGE_KEEP_DAYS * 86400000);
+  for (const k of Object.keys(cur.days)) if (k < cut) delete cur.days[k];
+  return cur;
+}
+const usResultSum = (o, id) => USAGE_RESULTS.reduce((a, r) => a + (o[id + ':' + r] || 0), 0);
+
+/** 업무 시작 한 번을 더한 새 기록. 정해 둔 이름이 아니면 null. */
+export function usageTaskStart(log, id, now = Date.now()) {
+  if (!USAGE_TASKS.some(t => t.id === id)) return null;
+  const cur = usageNormalize(log);
+  const d = (cur.days[usageDay(now)] ||= {}).task ||= {};
+  d[id] = (d[id] || 0) + 1;
+  return usPrune(cur, now);
+}
+/** 업무 결과 한 번을 더한 새 기록. 자정을 넘겨도 짝이 맞게 시작한 날에 적는다. 짝이 될 시작이 없으면(지웠거나 이미 다 짝지음) null. */
+export function usageTaskResult(log, id, result, startedAt) {
+  if (!USAGE_TASKS.some(t => t.id === id) || !USAGE_RESULTS.includes(result)) return null;
+  const cur = usageNormalize(log), d = cur.days[usageDay(startedAt)]?.task;
+  if (!d || !(d[id] > usResultSum(d, id))) return null;
+  const key = id + ':' + result;
+  d[key] = (d[key] || 0) + 1;
+  return cur;
+}
+/** 업무별 표에 쓰는 줄. o 는 task 횟수 합계. open 은 결과가 남지 않은 시작(하는 중이거나 탭을 닫음)이다. */
+export function usageTaskRows(o = {}) {
+  return USAGE_TASKS.map(t => ({id: t.id, label: t.label, start: o[t.id] || 0, ...Object.fromEntries(USAGE_RESULTS.map(r => [r, o[t.id + ':' + r] || 0])), open: Math.max(0, (o[t.id] || 0) - usResultSum(o, t.id))}));
+}
+export const USAGE_TASK_HEAD = ['업무', '시작', '완료 확인', '미확인', '실패', '그만둠', '결과 없음'];
+export const usageTaskCells = r => [r.label, r.start, r.done, r.unsure, r.fail, r.quit, r.open];
+export const USAGE_TASK_NOTE = '‘완료 확인’은 결과를 다시 읽어 맞은 것만 셉니다. 근태 신청과 지출결의는 준비까지만 세며, 결재했다는 뜻이 아닙니다. ‘결과 없음’은 아직 하는 중이거나 탭을 닫아 결과를 모르는 것입니다.';
+
+/** 한 번 썼음을 더한 새 기록을 돌려준다(원본은 건드리지 않는다). 이름 규칙에 안 맞으면 그대로 돌려준다. 업무(task)는 usageTaskStart·usageTaskResult 로만 적는다. */
 export function usageBump(log, kind, key, now = Date.now()) {
   const cur = usageNormalize(log);
-  if (!USAGE_KINDS.includes(kind) || !US_KEY_RE.test(String(key || ''))) return cur;
+  if (kind === 'task' || !USAGE_KINDS.includes(kind) || !US_KEY_RE.test(String(key || ''))) return cur;
   const day = usageDay(now);
   const d = cur.days[day] ||= {};
   const bucket = d[kind] ||= {};
   const hasKey = Object.hasOwn(bucket, key);
-  if (!hasKey && Object.values(d).reduce((a, b) => a + Object.keys(b).length, 0) >= US_MAX_KEYS_PER_DAY) return cur;
+  if (!hasKey && Object.entries(d).reduce((a, [k, b]) => a + (k === 'task' ? 0 : Object.keys(b).length), 0) >= US_MAX_KEYS_PER_DAY) return cur;
   bucket[key] = (hasKey ? bucket[key] : 0) + 1;
-  // 오래된 날은 지운다
-  const cut = usageDay(Number(now) - USAGE_KEEP_DAYS * 86400000);
-  for (const k of Object.keys(cur.days)) if (k < cut) delete cur.days[k];
-  return cur;
+  return usPrune(cur, now);
 }
 
 // 자주 하는 일: 핵심 4(docs/design/principles.md '메뉴 체계')와 그 밖의 일(etc). 화면은 VIEW_PARENT 로 묶인 id, 나머지는 data-act·비서 도구 이름이다.
@@ -100,6 +141,7 @@ export function usageSummary(log, {now = Date.now(), days = 28, views = []} = {}
     chat: {local: total(sum.tool), ai: total(sum.toolAi)},
     roi: {confirmOk, confirmCancel, confirmRate: confirmTotal ? Math.round((confirmOk / confirmTotal) * 100) : null, toolErrTotal},
     journeys,
+    tasks: usageTaskRows(sum.task),
     unusedViews: views.filter(v => !sum.view[v]),
   };
 }
@@ -116,13 +158,20 @@ export function usageReport(log, {now = Date.now(), days = 28, views = [], versi
     `# GW 비서 사용 기록 ${s.from} ~ ${s.to}`,
     '',
     `버전 ${version || '(알 수 없음)'} · 쓴 날 ${s.activeDays}일 / ${s.days}일`,
-    '화면·버튼·도구의 이름과 횟수만 들어 있습니다. 제목·본문·이름·질문 내용은 없습니다.',
+    '화면·버튼·도구·업무 결과의 이름과 횟수만 들어 있습니다. 제목·본문·이름·질문 내용은 없습니다.',
     '',
     '## 자주 하는 일',
     ...lines(false),
     '',
     '## 그 밖의 일',
     ...lines(true),
+    '',
+    '## 업무별 결과',
+    `| ${USAGE_TASK_HEAD.join(' | ')} |`,
+    `|${USAGE_TASK_HEAD.map(() => '---').join('|')}|`,
+    ...s.tasks.map(r => `| ${usageTaskCells(r).join(' | ')} |`),
+    '',
+    USAGE_TASK_NOTE,
     '',
     '## 화면',
     table(s.views),
