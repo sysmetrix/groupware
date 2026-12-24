@@ -3,6 +3,8 @@
 // 계산은 src/live/usage.mjs(R.usage*)에 있다. 여기서는 세는 곳을 잇고 화면을 그린다.
   let usageLastView = '';
   const usageOn = () => S.settings.usageLog !== false;
+  /** from(ms)에 시작한 조회의 속도를 적어도 되는지. 조회하는 사이 기록을 지웠으면 적지 않는다. */
+  function usagePerfOk(from) { return usageOn() && from > ((store.get('usage', null) || {}).since || 0); }
   /** 한 번 썼음을 적는다. 저장에 실패해도 조용히 넘어간다(기록 때문에 본래 일이 막히면 안 된다). */
   function usageNote(kind, key) {
     try {
@@ -120,7 +122,7 @@
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(680px,95vw);padding:22px 24px;max-height:88vh;overflow:auto" role="dialog" aria-label="사용 기록">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
       <h2 class="u-m-0-0-4px u-fs-18px">사용 기록</h2>
-      <div class="muted u-mb-10px">${esc(s.from)} ~ ${esc(s.to)} · 쓴 날 ${s.activeDays}일. 화면·버튼·비서 도구·업무 결과의 이름과 횟수, 시작 시간만 이 브라우저에 남깁니다. 제목·본문·이름·질문 내용은 적지 않고, 어디로도 보내지 않습니다.</div>
+      <div class="muted u-mb-10px">${esc(s.from)} ~ ${esc(s.to)} · 쓴 날 ${s.activeDays}일. 화면·버튼·비서 도구·업무 결과의 이름과 횟수, 시작 시간, 조회 속도만 이 브라우저에 남깁니다. 제목·본문·이름·질문 내용은 적지 않고, 어디로도 보내지 않습니다.</div>
       ${usageOn() ? '' : '<div class="box warn u-mb-10px">기록이 꺼져 있습니다. 아래 버튼으로 다시 켤 수 있습니다.</div>'}
       <h3 style="margin:12px 0 4px;font-size:14px">자주 하는 일</h3>
       <table class="u-w-100p u-border-collapse-collapse u-fs-13px"><tbody>${list(jobs(false))}</tbody></table>
@@ -145,5 +147,5 @@
   HOME_ACTS.usageExportJson = () => { startFlush(); const {days, start} = R.usageNormalize(store.get('usage', null)); download(`GW 비서_사용기록_${R.usageDay()}.json`, JSON.stringify({v: 1, days, start}), 'application/json;charset=utf-8'); toast('분석용 사용 기록 파일을 만들었습니다.'); };
   HOME_ACTS.usageCopy = () => { const {log, opt} = usageData(USAGE_EXPORT_DAYS); copyText(R.usageReport(log, opt)); toast('사용 기록을 복사했습니다.'); };
   HOME_ACTS.usageToggle = () => { S.settings.usageLog = !usageOn(); saveLocal(); toast(usageOn() ? '사용 기록을 켰습니다.' : '사용 기록을 껐습니다. 이미 적힌 기록은 남아 있습니다.'); openUsage(); };
-  HOME_ACTS.usageClear = () => { usageRunning.clear(); startQ.length = 0; if (currentKey !== 'default') LS.set(getPrefix() + 'usage', JSON.stringify({v: 1, days: {}, since: Math.max(Date.now(), ((store.get('usage', null) || {}).since || 0) + 1)})); /* 다른 탭에서 하던 업무의 결과가 새 기록에 붙지 않게 지운 때만 남긴다 */ toast('사용 기록을 지웠습니다.'); openUsage(); };
+  HOME_ACTS.usageClear = () => { usageRunning.clear(); startQ.length = 0; store.del('perf'); if (currentKey !== 'default') LS.set(getPrefix() + 'usage', JSON.stringify({v: 1, days: {}, since: Math.max(Date.now(), ((store.get('usage', null) || {}).since || 0) + 1)})); /* 다른 탭에서 하던 업무의 결과가 새 기록에 붙지 않게 지운 때만 남긴다 */ toast('사용 기록과 조회 속도 기록을 지웠습니다.'); openUsage(); };
   const USAGE_EXPORT_DAYS = 60;

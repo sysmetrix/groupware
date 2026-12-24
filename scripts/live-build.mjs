@@ -159,11 +159,13 @@ export const MOUNT_JS = `// GW 비서 확장 프로그램의 시작 스크립트
     if (document.body) { document.body.append(d); setTimeout(function () { d.remove(); }, 12000); }
   }
   function mount() { try { window.BWYFGW_WC.mount(); return ''; } catch (e) { return String((e && e.message) || e) || '알 수 없는 오류'; } }
-  function wait(n) {
+  // t: 지금까지 기다린 시간(ms). 처음 3초는 0.1초, 그 뒤는 0.5초마다 본다.
+  // 띄우다 실패한 뒤에는 처음 3초 안이라도 0.5초마다 다시 한다(실패한 시도가 남긴 것이 예전보다 많이 쌓이지 않게).
+  function wait(t, failed) {
     var ready = false;
     try { ready = !!document.body && Object.keys(window).some(function (k) { return k.indexOf('webpackChunk') === 0; }); } catch (e) {}
-    if (ready && !mount()) return;
-    if (n < 40) { setTimeout(function () { wait(n + 1); }, 500); return; }
+    if (ready) { if (!mount()) return; failed = true; }
+    if (t < 20000) { var step = Math.min(t < 3000 && !failed ? 100 : 500, 20000 - t); setTimeout(function () { wait(t + step, failed); }, step); return; }
     // 그룹웨어 화면을 알아보지 못했어도 버튼은 띄운다(눌렀을 때 자료를 읽지 못하면 그 화면에서 이유를 알려 준다).
     var err = document.body ? mount() : '화면이 아직 준비되지 않았습니다';
     // 받아 둔 묶음으로 시작했다가 실패했다면 그것을 잊는다. 새로고침하면 함께 설치된 묶음으로 돌아간다.
