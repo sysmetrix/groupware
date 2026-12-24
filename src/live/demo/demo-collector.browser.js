@@ -365,6 +365,8 @@
       const c = (off, time, card, place, amount, status, resolution = '') => ({date: day(off), time, seq: 0, card, cardCode: '', place, approvalNo: String(30000000 + Math.abs(off) * 7 + amount % 97), amount, vat: 0, resolution, resolutionDate: resolution ? resolution.slice(0, 8) : '', slip: '', proposal: '', returned: false, transferred: false, status, bizNo: '1234567890', ceo: '(예시)대표', tel: '0320001234', addr: '(예시)시 구 로 1'});
       const rows = [c(-1, '12:40', '(예시)법인카드1', '행복한식당', 48000, 'open'), c(-3, '15:10', '(예시)법인카드2', '예시문구', 23500, 'open'), c(-2, '16:20', '(예시)법인카드1', '예시마트', 57000, 'open'), {...c(-2, '16:35', '(예시)법인카드1', '예시마트', -57000, 'open'), approvalNo: String(30000000 + 14 + 57000 % 97)}, c(-41, '14:00', '(예시)법인카드2', '예시현수막', 240000, 'open'), c(-5, '11:20', '(예시)법인카드1', '예시인쇄소', 165000, 'done', day(-4) + '-3'), c(-9, '18:05', '(예시)법인카드2', '예시서점', 31000, 'done', day(-8) + '-11'), c(-12, '10:00', '(예시)법인카드1', '예시우체국', 4200, 'other')]
         .filter(r => r.date >= f && r.date <= t);
+      // 여정 시험(scripts/journeys.browser.js)이 증빙이 많은 달을 볼 때만 쓰는 줄. 평소 둘러보기에는 없다.
+      for (let i = 0; i < Math.min(60, Number(window.__gwDemoExtraCards) || 0); i++) rows.push({...c(0, '09:00', '(예시)법인카드1', `예시상점${i + 1}`, 1000 + i, 'open'), approvalNo: String(40000000 + i)});
       if (withAuthors) for (const r of rows) if (r.resolution.endsWith('-3')) r.resolutionDetail = {author: '예시담당', dept: '예시운영팀', docNo: '예시운영팀-104'};
       return {from: f, to: t, state: 'all', rows, url: LINKS.route(ROUTES.expenseEntry), at: new Date().toISOString()};
     },
