@@ -298,8 +298,18 @@
   check('이번 달 달력이 보임', calGrid && /\d{4}년 \d{1,2}월/.test(text($('#main .cal-month'))), text(main()).slice(0, 160));
   check('달력에 오늘 날짜가 표시됨', !!$('#main .cal [aria-current="date"]'), '오늘 표시가 없습니다');
   check('달력에 깨진 값 없음', !BAD.test(text(main())), (text(main()).match(BAD) || [])[0]);
+  { // 그룹웨어 일정 한 건을 누르면 그 일정의 원래 화면이 처리 창에 열린다
+    const row = $('#main .ag-row[data-act="calItem"][data-url][title*="그룹웨어"]'), name = row && row.dataset.title;
+    check('다가오는 일정을 누르면 그 일정 화면이 열림', click(row) && await until(() => { const p = $('#pane iframe'); return p && !$('#pane').hidden && text($('#pane')).includes(name); }, 4000), text($('#pane')).slice(0, 160));
+    await closeAll(); await nav('calendar');
+  }
   click($('.vtabs [role="tab"][data-v="resource"]'));
   const resBtns = await until(() => { const b = $$('#main [data-act="resSel"]'); return b.length && $('#resForm') ? b : null; }, 6000);
+  {
+    const open = await until(() => $('#main .res-mine [data-act="openUrl"]'), 6000);
+    check('내 예약의 [열기]가 그 예약 화면을 열고 자원 예약으로 돌아옴', click(open) && await until(() => { const p = $('#pane iframe'); return p && !$('#pane').hidden && text($('#pane')).includes(open.dataset.title); }, 4000), text($('#pane')).slice(0, 160));
+    await closeAll(); await until(() => $('#resForm') && $('#main [data-act="resSel"]'), 4000);
+  }
   check('자원 예약 탭을 누르면 예약 화면이 열림', resBtns && $('.vtabs [role="tab"][data-v="resource"][aria-selected="true"]'), text(main()).slice(0, 160));
   const CAR = /차량|승합차|승용차|버스|트럭/;
   const names = (resBtns || []).map(text);
