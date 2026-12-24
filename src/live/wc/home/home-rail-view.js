@@ -51,7 +51,7 @@
         const s = String(e.start || ''), z = String(e.end || e.start || '');
         if (s.slice(0, 8) <= d8 && z.slice(0, 8) >= d8) {
           const first = s.slice(0, 8) === d8, last = z.slice(0, 8) === d8, all = !!e.allDay || (!first && !last);
-          out.timeline.push({from: all ? '' : first ? s.slice(8, 10) + ':' + s.slice(10, 12) : '00:00', to: all || z.length < 12 ? '' : last ? z.slice(8, 10) + ':' + z.slice(10, 12) : '24:00', label: e.title, allDay: all, kind: 'etc'});
+          out.timeline.push({from: all ? '' : first ? s.slice(8, 10) + ':' + s.slice(10, 12) : '00:00', to: all || z.length < 12 ? '' : last ? z.slice(8, 10) + ':' + z.slice(10, 12) : '24:00', label: e.title, allDay: all, kind: 'etc', url: e.url || ''});
         }
       }
     }
@@ -184,6 +184,7 @@
     let pick = '', band = null;
     const resBtn = (a, z) => canRes ? `<button type="button" class="hm-link" data-act="homeRailRes" data-v="${esc(d8)}" data-s="${esc(a)}" data-e="${esc(z)}">이 시간 자원 예약</button>` : '';
     const calBtn = () => ''; // v1.188: 달력에서 보기 버튼 삭제(사용자 요청)
+    const evBtn = (L, b) => { const open = L.main ? homeEvOpen(b, b.time) : ''; return open ? `<button type="button" class="hm-link" ${open}>그룹웨어에서 열기</button>` : ''; }; // 칸을 누르면 지금처럼 자세히가 열리고, 여는 것은 그 안에서 한다
     const pickBox = (kind, title, sub, acts) => `<div class="dr-pick" role="status"><div class="dr-pick-b"><span class="dr-pick-k">${esc(kind)}</span><b>${esc(title)}</b>${sub ? `<span class="dr-pick-s">${esc(sub)}</span>` : ''}</div><div class="dr-pick-a">${acts}<button type="button" class="dr-pick-x" data-act="homeRailSel" data-v="" aria-label="자세히 닫기">닫기</button></div></div>`;
     if (sk === 'g' && gaps[+si]) {
       const g = gaps[+si], a = homeHmMin(g.from), z = Math.min(homeHmMin(g.to), a + 60);
@@ -208,7 +209,7 @@
           b.place ? ['장소', b.place] : [],
           b.reason ? ['내용', b.reason] : []
         ].filter(x => x.length);
-        pick = pickBox(blockKind(L, b), b.label, '', L.k === 'r' ? (canRes ? `<button type="button" class="hm-link" data-act="homeRailRes" data-v="${esc(d8)}" data-s="" data-e="">자원 예약 보기</button>` : '') : calBtn(L.person ? '근태 달력에서 보기' : '달력에서 보기'));
+        pick = pickBox(blockKind(L, b), b.label, '', L.k === 'r' ? (canRes ? `<button type="button" class="hm-link" data-act="homeRailRes" data-v="${esc(d8)}" data-s="" data-e="">자원 예약 보기</button>` : '') : evBtn(L, b) + calBtn(L.person ? '근태 달력에서 보기' : '달력에서 보기'));
         pick = pick.replace('</div><div class="dr-pick-a">', `<dl class="dr-pick-details">${detailRows.map(([k, val]) => `<div><dt>${esc(k)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl></div><div class="dr-pick-a">`);
       }
     }
@@ -237,7 +238,7 @@
     if (r.outside) notes.push(`<span>이 시간대 밖 일정 ${r.outside}건</span>`);
     const free = gaps.length ? `<div class="dr-free"><span class="dr-free-k">${today ? '남은 빈 시간' : '빈 시간'}</span>${gaps.slice(0, 3).map((g, i) => `<button type="button" class="dr-fc${sel === 'g.' + i ? ' on' : ''}" data-act="homeRailSel" data-v="g.${i}" aria-pressed="${sel === 'g.' + i}">${esc(g.from)}~${esc(g.to)}</button>`).join('')}${gaps.length > 3 ? `<span class="dr-free-m">외 ${gaps.length - 3}곳</span>` : ''}</div>` : restDay || (today && nowMin >= wh.endMin) ? '' : `<div class="dr-free"><span class="dr-free-k">빈 시간</span><span class="dr-free-m">${schedKnown ? '근무 시간 안에 30분 넘게 빈 곳이 없습니다' : '일정을 확인하지 못해 빈 시간을 계산하지 않았습니다'}</span></div>`;
     const tl = !today && typeof R.homeTimelineCompact === 'function' ? R.homeTimelineCompact(v.timeline, 30) : null;
-    const list = tl && tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(x => `<li class="hm-tl-${esc(x.kind)}"><span class="hm-tl-t">${x.allDay ? '종일' : esc(x.from) + (x.to ? '~' + esc(x.to) : '')}</span><span class="hm-tl-l">${esc(x.label)}</span></li>`).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건</div>` : ''}` : '';
+    const list = tl && tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(homeTlRow).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건</div>` : ''}` : '';
     const over = `<div class="dr-over" aria-hidden="true">${today ? `<i class="dr-veil" id="drPast" style="width:${r.now.left}%"></i>` : ''}${band ? `<i class="dr-band" style="left:${P(band[0])}%;width:${Math.max(0.6, +(P(band[1]) - P(band[0])).toFixed(2))}%"></i>` : ''}${today && r.now.inRange ? `<div class="dr-now${r.now.edge ? ' dr-edge-' + r.now.edge : ''}" id="drNow" style="left:${r.now.left}%"><b><span class="dr-hm">${esc(r.now.label)}</span><span class="dr-ss"></span></b></div>` : ''}<div class="dr-hover" id="drHover" hidden><b></b></div></div>`;
     return `<div class="dr dr2" id="dayRail" role="group" aria-label="${esc(`${dayName} ${dl} 시간표 (${startH}시부터 ${endH}시)`)}" data-sh="${startH}" data-eh="${endH}" style="--hrs:${endH - startH}">${nav}<div class="dr-body"><div class="dr-lanes">${lanes.map(laneHtml).join('')}</div>${over}<div class="dr-ticks" aria-hidden="true">${r.ticks.map((t, ti, all) => `<span class="dr-tick${t.h % 2 && ti && ti < all.length - 1 ? ' dr-odd' : ''}" style="left:${t.left}%">${t.h}</span>`).join('')}</div></div>${pick}${free}${notes.length ? `<div class="dr-note">${notes.join('')}</div>` : ''}${list}</div>`;
   }
