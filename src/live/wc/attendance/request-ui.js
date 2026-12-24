@@ -472,7 +472,9 @@
     return rec && rec.spec === spec && out && out.submitAttempted === false && attReopenLive(rec) ? `<button class="btn sm" data-act="attReopen" data-v="${esc(rec.id)}">적은 값으로 다시 열기</button>` : '';
   }
   function attReopenToastBtn(rec) {
-    if (attReopenLive(rec)) root.querySelector('.toast')?.insertAdjacentHTML('beforeend', `<button data-act="attReopen" data-v="${esc(rec.id)}">적은 값으로 다시 열기</button>`);
+    if (!attReopenLive(rec)) return;
+    root.querySelector('.toast')?.insertAdjacentHTML('beforeend', `<button data-act="attReopen" data-v="${esc(rec.id)}">적은 값으로 다시 열기</button>`);
+    if (typeof toastHold === 'function') toastHold(); // 사라지면 다시 열 길이 없으므로 닫을 때까지 둔다
   }
   // 자동 입력이 끝난 뒤: 시도했으면 값을 지우고, 결과 창 없이 알림만 갔거나 양식을 열지 못했으면 알림에 단추를 붙인다.
   function attReopenAfter(out, spec) {
@@ -490,6 +492,7 @@
     return true;
   }
   function attReopenOpen(id) {
+    root.querySelector('.toast [data-act="attReopen"]')?.closest('.toast').remove(); // 남겨 둔 알림은 단추를 누르면 치운다
     const rec = attReopen && String(attReopen.id) === String(id) ? attReopen : null;
     if (!attReopenLive(rec)) { if (!attReopenLive(attReopen)) attReopen = null; toast('계정이 바뀌었거나 적은 값이 남아 있지 않습니다. 근태 신청을 새로 열어 주세요.'); return; }
     return quickAttendanceApplication(rec.st.type, {draft: rec});

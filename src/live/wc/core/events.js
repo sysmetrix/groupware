@@ -197,5 +197,12 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.remove(), withUndo ? 9000 : err ? 12000 : 6000);
   }
+  // 지금 알림을 저절로 사라지지 않게 하고 맨 끝에 닫기 단추를 하나 둔다. 다음 알림이 뜨면 평소처럼 바뀐다.
+  function toastHold() {
+    const t = root.querySelector('.toast'); if (!t) return;
+    clearTimeout(toastTimer);
+    t.querySelector('[data-act="toastClose"]')?.remove();
+    t.insertAdjacentHTML('beforeend', '<button data-act="toastClose" aria-label="알림 닫기">닫기</button>');
+  }
   const toastUndo = msg => toast(msg, true);
 
