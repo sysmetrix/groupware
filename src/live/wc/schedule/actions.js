@@ -59,7 +59,7 @@
   HOME_ACTS.gvToGw = el => { const x = gvFind(el.dataset.k); if (x) evOpen({to: 'gw', title: x.title, date: x.start, from: x.from, till: x.end === x.start ? x.to : '', place: x.place}); };
   // 주 보기의 빈 곳: 누른 높이로 시각을 정한다(30분 단위). 키보드로는 하루 상세의 '새 일정'과 빈 시간 단추를 쓴다.
   HOME_ACTS.gvSlot = (el, v, e) => { const m = Math.max(0, Math.min(1380, Number(el.dataset.h) * 60 + Math.floor((e.clientY - el.getBoundingClientRect().top) / GV_HOUR * 2) * 30)), a = evAdd('00:00', m); evOpen({to: 'google', date: v, from: a, till: evAdd(a, 60)}); };
-  HOME_ACTS.evTo = (el, v) => { EVF.to = v === 'google' ? 'google' : 'gw'; evSync(); };
-  HOME_ACTS.evCal = (el, v) => { EVF.cal = v; evSync(); };
+  HOME_ACTS.evTo = (el, v) => { EVF.to = v === 'google' ? 'google' : 'gw'; evTouched(); evSync(); };
+  HOME_ACTS.evCal = (el, v) => { EVF.cal = v; evTouched(); evSync(); };
   HOME_ACTS.evSave = () => evSave();
   HOME_ACTS.resSlot = (el, v, e) => { resSlot(v, e.clientX, el.getBoundingClientRect()); };

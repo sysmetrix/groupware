@@ -106,6 +106,7 @@
           + '</div></div>'
           + '<div class="att-foot"><div class="att-foot-msg"><div id="att_err" role="alert"></div><span class="att-hint">그룹웨어에 신청을 저장하고 결재창까지 엽니다 · 마지막 [결재]는 직접</span></div><div class="att-foot-acts"><button type="button" class="btn" id="askNo">취소</button><button type="button" class="btn primary" id="askOk">신청하고 결재창 열기</button></div></div>'
           + '</div></div>';
+        if (typeof attMarkTyped === 'function') attMarkTyped(ui, st, ov);
         if (typeof attCtxPaint === 'function') attCtxPaint(st);
         const bodyEl = ov.querySelector('.att-body');
         if (bodyEl && prevScroll) bodyEl.scrollTop = prevScroll;

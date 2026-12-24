@@ -34,11 +34,13 @@
       const id = e.target && e.target.id;
       if (id === 'evFrom' && len > 0 && $('#evStart').value === $('#evEnd').value) $('#evTill').value = evAdd($('#evFrom').value, len); // 시작을 옮기면 길이를 지킨다
       if (id === 'evFrom' || id === 'evTill') len = evLen();
+      evTouched();
       evSync();
     });
     evSync();
     setTimeout(() => { const i = $('#evTitle'); if (i) i.focus(); }, 30);
   }
+  const evTouched = () => { const m = $('#overlay')?.firstElementChild; if (m && m.dataset) m.dataset.touched = '1'; }; // 달력·단추로 고른 값도 적던 내용으로 본다
   const evLen = () => { const m = id => { const v = ($('#' + id) || {}).value || ''; return +v.slice(0, 2) * 60 + +v.slice(3); }; return m('evTill') - m('evFrom'); };
   const evRead = () => { const v = id => (($('#' + id) || {}).value || '').trim(), one = EVF.to === 'gw'; return {title: v('evTitle'), start: v('evStart'), end: one ? v('evStart') : v('evEnd'), from: v('evFrom'), to: v('evTill'), allDay: !one && !!($('#evAll') || {}).checked, place: v('evPlace'), memo: v('evMemo')}; };
   // 종일 일정은 휴가·출장처럼 자리를 비우는 것만 알린다. 그 시간에 이미 있는 일정(읽어 둔 그룹웨어·구글 일정과 내 근태 신청). 읽지 않은 달이면 아무 말도 하지 않는다.

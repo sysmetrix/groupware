@@ -97,7 +97,7 @@
     if (t.id === 'tdeSubEdit' && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); HOME_ACTS[e.key === 'Enter' ? 'tdSubEditSave' : 'tdSubEditCancel'](); return; }
     if (e.key === 'Escape') {
       if (AUTO.running && $('#recplay')) { e.preventDefault(); recAbort(); toast('재생 중지를 요청했습니다.'); return; }
-      if (S.paletteOpen || S.helpOpen || S.menuOpen) { closeOverlay(); return; }
+      if (S.paletteOpen || S.helpOpen || S.menuOpen) { if (typeof overlayEscAsk === 'function' && overlayEscAsk()) { e.preventDefault(); return; } closeOverlay(); return; } // 적던 내용이 있으면 바깥을 눌렀을 때처럼 먼저 묻는다
       if (typing) { t.blur(); return; }
       if (S.pane.previewBack) { e.preventDefault(); returnFromOriginalScreen(); return; }
       if (S.focus) { stopFocus(); return; }

@@ -7,6 +7,7 @@
   HOME_ACTS.expImportCard = (el, v, e) => { expImportCard(+el.dataset.i); };
   HOME_ACTS.expImportEtax = (el, v, e) => { expImportEtax(+el.dataset.i); };
   HOME_ACTS.expLoadEvidence = (el, v, e) => { expLoadEvidence(el.dataset.kind); };
+  HOME_ACTS.expMore = (el, v, e) => { expMore(el.dataset.kind); };
   HOME_ACTS.expCheck = (el, v, e) => { expCheck(); };
   HOME_ACTS.expGo = (el, v, e) => { expGo(); };
   HOME_ACTS.expClose = (el, v, e) => { expClose(); };

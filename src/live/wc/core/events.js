@@ -15,11 +15,22 @@
     const t = e.composedPath()[0], first = $('#overlay') && $('#overlay').firstElementChild;
     if (first && t && first.contains(t) && t.id !== 'palq' && t.id !== 'cmdPrompt' && t.type !== 'search') first.dataset.touched = '1';
   }, true);
+  let ovDiscardBack = null; // [계속 입력]을 고르면 적던 칸으로 돌아간다
   function overlayDiscardAsk() {
     const first = $('#overlay') && $('#overlay').firstElementChild, dlg = first && first.querySelector('.dlg');
     if (!first || !dlg || first.dataset.touched !== '1' || dlg.querySelector('.pal, .cmd-console') || first.querySelector('.pal, .cmd-console')) return false;
-    if (!dlg.querySelector('.ov-discard')) { dlg.insertAdjacentHTML('beforeend', '<div class="ov-discard" role="alert"><span>입력하던 내용이 있습니다. 닫으면 사라집니다.</span><button class="btn sm danger" data-act="ovDiscardYes">닫기</button><button class="btn sm" data-act="ovDiscardNo">계속 입력</button></div>'); const b = dlg.querySelector('[data-act="ovDiscardNo"]'); if (b) b.focus(); const bar = dlg.querySelector('.ov-discard'); if (bar && bar.scrollIntoView) bar.scrollIntoView({block: 'nearest'}); }
+    if (!dlg.querySelector('.ov-discard')) { ovDiscardBack = dlg.contains(root.activeElement) ? root.activeElement : null; dlg.insertAdjacentHTML('beforeend', '<div class="ov-discard" role="alert"><span>입력하던 내용이 있습니다. 닫으면 사라집니다.</span><button class="btn sm danger" data-act="ovDiscardYes">닫기</button><button class="btn sm" data-act="ovDiscardNo">계속 입력</button></div>'); const b = dlg.querySelector('[data-act="ovDiscardNo"]'); if (b) b.focus(); const bar = dlg.querySelector('.ov-discard'); if (bar && bar.scrollIntoView) bar.scrollIntoView({block: 'nearest'}); }
     return true;
+  }
+  // Esc: 처음이면 묻고, 묻는 중에 다시 누르면 [계속 입력]과 같다. 닫지 않았으면 true.
+  function overlayEscAsk() {
+    if ($('#overlay .ov-discard')) { overlayDiscardKeep(); return true; }
+    return overlayDiscardAsk();
+  }
+  function overlayDiscardKeep() {
+    $('#overlay .ov-discard')?.remove();
+    const back = ovDiscardBack && ovDiscardBack.isConnected ? ovDiscardBack : $('#overlay .dlg input, #overlay .dlg textarea');
+    ovDiscardBack = null; back?.focus();
   }
   root.addEventListener('click', async e => {
     const path = e.composedPath();
@@ -63,7 +74,7 @@
     case 'openChangelog': openChangelog(); break;
       case 'view': closeOverlay(); if (v === 'mail') openUnreadMail(); else go(v); break;
       case 'help': toggleHelp(); break;
-      case 'ovDiscardNo': { const b = el.closest('.ov-discard'); if (b) b.remove(); const first = $('#overlay') && $('#overlay').firstElementChild; if (first) first.dataset.touched = '1'; ($('#overlay .dlg input, #overlay .dlg textarea') || {focus() {}}).focus(); break; }
+      case 'ovDiscardNo': overlayDiscardKeep(); break;
       case 'ovDiscardYes': closeOverlay(); break;
       case 'closeHelp': case 'closeOverlay': closeOverlay(); break;
       case 'menuNew': openMenu('new'); break;

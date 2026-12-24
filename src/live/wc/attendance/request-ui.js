@@ -428,3 +428,10 @@
           : '아직 상신된 문서를 찾지 못했습니다. 내 상신문서에 없으면 근태 신청 목록에서 [결재상신]을 다시 진행할 수 있습니다.');
     }
   }
+
+  // 신청 창을 다시 그려도 '적던 내용 있음'이 남게, 처음 값과 달라졌는지로 정한다(core/events.js overlayDiscardAsk가 읽는다).
+  function attMarkTyped(ui, st, ov) {
+    const now = JSON.stringify(['type', 'kind', 'pay', 's', 'e', 'visit', 'purpose', 'content', 'reason', 'transport', 'binder', 'title'].map(k => String(st[k] || '')));
+    if (!ui.first) ui.first = now;
+    else if (ui.first !== now && ov.firstElementChild) ov.firstElementChild.dataset.touched = '1';
+  }
