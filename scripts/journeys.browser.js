@@ -725,6 +725,10 @@
   const usage = read(':usage')[0];
   const day = usage && Object.values(usage.days || {})[0];
   check('사용 기록에 화면·버튼·도구 횟수가 남음', day && day.view && day.view.approval && day.act && day.act.chatSend && day.tool && day.tool.get_schedule, JSON.stringify(day || {}).slice(0, 200));
+  const task = Object.values((usage && usage.days) || {}).reduce((o, d) => { for (const [k, n] of Object.entries(d.task || {})) o[k] = (o[k] || 0) + n; return o; }, {});
+  const paired = id => task[id] === ['done', 'unsure', 'fail', 'quit'].reduce((a, r) => a + (task[id + ':' + r] || 0), 0);
+  check('지출: 바로 닫은 것은 그만둠, 복사할 값까지 준비한 것은 미확인으로 셈', task['expense:quit'] === 1 && task['expense:unsure'] === 1 && !task['expense:done'] && paired('expense'), JSON.stringify(task));
+  check('근태: 채우지 못한 것은 실패, 닫은 것은 그만둠으로 세고 완료로 세지 않음', task['attendance:fail'] === 1 && task['attendance:quit'] > 1 && !task['attendance:done'] && paired('attendance'), JSON.stringify(task));
   const usageText = JSON.stringify(usage || {});
   check('사용 기록에 질문이나 제목 글자가 없음', usage && !/[가-힣]/.test(usageText), (usageText.match(/[가-힣]+/) || [])[0]);
   const errs = read(':errors').flat().filter(e => e && Date.now() - e.at < 300000);

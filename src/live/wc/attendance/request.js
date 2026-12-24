@@ -301,8 +301,8 @@
     const st = {type, kind, pay: /보상/.test(String(preset.pay || '') + pk) ? '보상' : '수당', s: d0 + 'T09:00', e: d1 + 'T18:00', visit: preset.visit || '', purpose: preset.purpose || '', content: preset.content || '', reason: preset.reason || '', transport: tr, binder: preset.binder || savedBinder, title: '', basis: '', titleTouched: false, timeTouched: !!tp, owner: S.userKey};
     if (tp) { st.s = d0 + 'T' + hh(tp[1], tp[2]); st.e = (kind === '보상휴가' ? d1 : d0) + 'T' + hh(tp[3], tp[4]); }
     if (preset.draft && !(typeof attReopenApply === 'function' && attReopenApply(st, preset.draft))) return; // 적은 값으로 다시 열기
-    const spec = await askAttendance(st, model); if (!spec) return; if (typeof attReopenKeep === 'function') attReopenKeep(spec, st);
-    const out = await fillAttendanceForm(spec); if (typeof attReopenAfter === 'function') attReopenAfter(out, spec); return out;
+    const end = typeof usageTask === 'function' ? usageTask('attendance') : () => {}; const spec = await askAttendance(st, model); if (!spec) { end('quit'); return; } if (typeof attReopenKeep === 'function') attReopenKeep(spec, st);
+    const out = await fillAttendanceForm(spec).catch(e => { end('unsure'); throw e; }); end(attOutcome(out)); if (typeof attReopenAfter === 'function') attReopenAfter(out, spec); return out;
   }
 
   // 동기 또는 지연 window.open을 포착하고 원래 함수를 항상 복원한다. 실패해도 다시 클릭하지 않는다.

@@ -211,3 +211,17 @@ test('할 일 고치기: 바뀐 칸을 다시 읽어 확인하고, 바뀐 것이
   c.todoTaskQuit(); c.TD.saveTried = true; c.todoTaskQuit();
   assert.deepEqual(c.task(), {todo: 2, 'todo:unsure': 1, 'todo:quit': 1}, '실패한 저장을 버린 것은 다시 세지 않는다');
 });
+
+test('근태: 결재창까지 확인했을 때만 완료, 시도 뒤 불확실하면 미확인, 시도 전이면 실패, 취소는 그만둠', () => {
+  const ui = readFileSync(new URL('../src/live/wc/attendance/request-ui.js', import.meta.url), 'utf8');
+  const src = ui.split('\n').find(l => l.startsWith('  function attOutcome'));
+  const f = new Function(src + '; return attOutcome;')();
+  assert.equal(f({status: 'success', submitAttempted: true}), 'done');
+  assert.equal(f({status: 'partial', submitAttempted: true}), 'unsure');
+  assert.equal(f({status: 'partial', submitAttempted: false}), 'fail');
+  assert.equal(f({status: 'failed', submitAttempted: false}), 'fail');
+  assert.equal(f({status: 'cancelled', submitAttempted: false}), 'quit');
+  assert.equal(f(undefined), 'unsure'); assert.equal(f({status: 'failed'}), 'unsure');
+  const req = readFileSync(new URL('../src/live/wc/attendance/request.js', import.meta.url), 'utf8');
+  assert.match(req, /usageTask\('attendance'\)[^\n]*if \(!spec\) \{ end\('quit'\); return; \}/);
+});

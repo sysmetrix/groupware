@@ -451,6 +451,9 @@
     else if (ui.first !== now && ov.firstElementChild) ov.firstElementChild.dataset.touched = '1';
   }
 
+  // 사용 기록의 결과: 결재창까지 다시 읽어 확인했을 때만 done. 신청완료를 시도했지만 확인하지 못했으면 unsure(결재는 사용자가 하므로 세지 않는다).
+  function attOutcome(out) { return !out ? 'unsure' : out.status === 'success' ? 'done' : out.status === 'cancelled' ? 'quit' : out.submitAttempted === false ? 'fail' : 'unsure'; }
+
   // 적은 값으로 다시 열기: 자동 입력이 [신청완료]를 누르기 전에 멈췄을 때만, 준비 창에 적은 값(st)을 그대로 되살린다.
   // 값은 이 변수에만 두고 저장소에는 남기지 않는다. 신청완료를 한 번이라도 시도했으면 지운다(중복 상신 방지).
   let attReopen = null, attReopenSeq = 0; // {id, owner, spec, st}
