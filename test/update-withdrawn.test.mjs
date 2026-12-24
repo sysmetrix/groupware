@@ -198,11 +198,11 @@ test('한 탭에서 두 버전 사이를 오가지 않고, 이미 시도했으�
 });
 
 // ---------- 확장의 시작 스크립트(mount.js): 돌아간 뒤 새로고침 ----------
-async function reload(bundled, kept) {
+async function reload(bundled, kept, back) {
   const got = [], src = `window.BWYFGW_WC = {version: ${JSON.stringify(kept)}, mount: () => got.push(${JSON.stringify(kept)})};`;
   const window = {BWYFGW_WC: {version: bundled, mount: () => got.push(bundled)}, webpackChunk_app: []}; window.top = window;
   const ctx = vm.createContext({window, got, location: {hash: ''}, document: {visibilityState: 'visible', body: {append() {}}}, setTimeout: () => 0, crypto: webcrypto, TextEncoder, Uint8Array,
-    localStorage: {getItem: () => JSON.stringify({sha256: sha(src), version: kept}), removeItem() {}}, caches: {open: async () => ({match: async () => new Response(src)})}});
+    localStorage: {getItem: () => JSON.stringify({sha256: sha(src), version: kept, ...(back ? {back} : {})}), removeItem() {}}, caches: {open: async () => ({match: async () => new Response(src)})}});
   ctx.eval = s => vm.runInContext(s, ctx);
   vm.runInContext(MOUNT_JS, ctx); await new Promise(r => setTimeout(r, 30));
   return got;
@@ -210,4 +210,11 @@ async function reload(bundled, kept) {
 test('확장 새로고침: 함께 설치된 판이 더 옛것이거나 같으면 돌아간 버전으로 시작한다', async () => {
   assert.deepEqual(await reload('1.200.0', GOOD), [GOOD]);
   assert.deepEqual(await reload(GOOD, GOOD), [GOOD]);
+});
+test('함께 설치된 판 자체를 거둬들였으면 새로고침해도 돌아간 버전으로 시작하고, 표시가 없거나 다른 판이면 낮은 버전을 쓰지 않는다', async () => {
+  assert.deepEqual(await reload(BAD, GOOD, BAD), [GOOD]);
+  assert.deepEqual(await reload(BAD, GOOD), [BAD]);
+  assert.deepEqual(await reload('1.231.0', GOOD, BAD), ['1.231.0']);
+  const e = pc({site: pulled}); await e.autoUpdate(true);
+  assert.equal(JSON.parse(e.ls.get(META)).back, BAD, '돌아갈 때만 표시를 남긴다');
 });

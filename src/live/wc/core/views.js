@@ -200,9 +200,9 @@
   function versionInfo() {
     const up = store.get('updateInfo', null);
     const known = !!(up && /^\d+\.\d+\.\d+$/.test(up.latest || ''));
-    const newer = known && R.compareVersions(up.latest, VERSION) > 0;
-    const state = !allowed('updateCheck') ? 'off' : newer ? 'new' : known ? 'ok' : 'unknown';
-    const label = {new: `새 버전 v${up && up.latest} 있음`, ok: '최신', unknown: '최신 여부 확인 전', off: ''}[state];
+    const newer = known && R.compareVersions(up.latest, VERSION) > 0, back = typeof updBack === 'function' && updBack(up);
+    const state = !allowed('updateCheck') ? 'off' : newer || back ? 'new' : known ? 'ok' : 'unknown';
+    const label = back && state === 'new' ? '이전 버전으로 바꾸기 필요' : {new: `새 버전 v${up && up.latest} 있음`, ok: '최신', unknown: '최신 여부 확인 전', off: ''}[state];
     const at = S.settings.verAt && S.settings.verOf === VERSION ? new Date(S.settings.verAt) : null;
     const pad = n => String(n).padStart(2, '0');
     const applied = at ? `${at.getMonth() + 1}/${at.getDate()} ${pad(at.getHours())}:${pad(at.getMinutes())}` : '';

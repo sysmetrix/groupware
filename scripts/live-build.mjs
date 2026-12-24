@@ -180,7 +180,8 @@ export const MOUNT_JS = `// GW 비서 확장 프로그램의 시작 스크립트
       if (typeof localStorage === 'undefined' || typeof caches === 'undefined') return null;
       var m = JSON.parse(localStorage.getItem('bwyfgw:wc:auto') || 'null');
       if (!m || !/^[a-f0-9]{64}$/.test(m.sha256 || '') || !/^\\d+\\.\\d+\\.\\d+$/.test(m.version || '')) return null;
-      return newer(m.version, window.BWYFGW_WC.version) ? m : null;
+      // back: 이 번호의 판이 거둬들여져 낮은 번호로 돌아갔다는 표시. 함께 설치된 판이 바로 그 판이면 낮은 번호라도 받아 둔 것을 쓴다.
+      return newer(m.version, window.BWYFGW_WC.version) || m.back === window.BWYFGW_WC.version ? m : null;
     } catch (e) { return null; }
   }
   function forget() { try { localStorage.removeItem('bwyfgw:wc:auto'); } catch (e) {} }

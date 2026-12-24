@@ -121,7 +121,7 @@
       const c = await window.caches.open(UPDATE_CACHE);
       for (const k of await c.keys()) await c.delete(k);
       await c.put('/bwyfgw-wc/' + u.sha256, new Response(u.src, {headers: {'content-type': 'text/javascript; charset=utf-8'}}));
-      LS.set(UPDATE_META, JSON.stringify({sha256: u.sha256, version: u.version, ...(u.sig ? {sig: u.sig} : {}), at: Date.now()}));
+      LS.set(UPDATE_META, JSON.stringify({sha256: u.sha256, version: u.version, ...(u.sig ? {sig: u.sig} : {}), ...(R.compareVersions(u.version, VERSION) < 0 ? {back: VERSION} : {}), at: Date.now()}));
       return true;
     } catch (e) { logError('updateStore', String((e && e.message) || e)); return false; }
   }

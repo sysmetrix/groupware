@@ -275,6 +275,7 @@
         "recCommands",
         "recPopup",
         "showNoticeIfNeeded",
+        "updBack",
         "updateStop"
       ]
     },
