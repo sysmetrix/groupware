@@ -36,6 +36,7 @@
     $('#overlay').innerHTML = exaShell('<div class="muted" role="status"><span class="spin"></span> 건의·품의, 결의 전 카드, 결의서를 대조하는 중…</div>');
     const mark = typeof overlayMark === 'function' ? overlayMark() : 0;
     const r = await exaLoad().catch(e => ({err: e}));
+    if (typeof homePartialRefresh === 'function') homePartialRefresh(); // 홈에 남은 이전 건수도 새 결과로 바꾼다
     if (typeof overlayLive === 'function' && !overlayLive(mark)) return;
     exaRender(r);
   }
@@ -48,7 +49,7 @@
     const row = x => `<div class="box u-m-6px-0"><span class="bdg tag">${esc(kw[x.type] || x.type)}</span> <b>${esc(head(x))}</b>${x.doc && x.doc.docNo ? ` <span class="muted">${esc(x.doc.docNo)}</span>` : ''}<div class="muted" style="font-size:13px;margin:3px 0">${esc(x.why)}</div><div class="acts u-mt-4px">${acts(x)}</div></div>`;
     const sec = (lv, t) => { const l = rep.items.filter(x => x.level === lv); return l.length ? `<div class="sec"><div class="sh">${t} <span class="muted">(${l.length}건)</span></div>${l.map(row).join('')}</div>` : ''; };
     const body = rep.items.length ? sec('decide', '먼저 판단할 일') + sec('todo', '바로 할 수 있는 일') + sec('wait', '기다리는 일') : errs.length ? '<div class="box warn">읽지 못한 자료가 있어 처리할 일이 더 있는지 확인하지 못했습니다. [다시 확인]을 눌러 주세요.</div>' : '<div class="box tip">판단하거나 처리할 지출결의 일이 없습니다.</div>';
-    $('#overlay').innerHTML = exaShell(`<div class="muted u-mb-8px">결재 끝난 건의·품의, 최근 120일 결의 전 카드(부서 공용 카드 포함), 내 결의서를 대조했습니다. 취소된 결제는 뺐습니다. 결의서는 직접 고른 건만 만듭니다.</div>${errs.length ? `<div class="box warn">읽지 못한 자료: ${esc(errs.join(' / '))}</div>` : ''}${body}<div class="acts u-mt-10px">${btn('exaRefresh', '', '다시 확인')}${rep.hidden ? btn('exaUnhide', '', `숨긴 ${rep.hidden}건 다시 보기`, 'ghost') : ''}</div>`);
+    $('#overlay').innerHTML = exaShell(`<div class="muted u-mb-8px">결재 끝난 건의·품의, 최근 120일 결의 전 카드(부서 공용 카드 포함), 내 결의서를 ${errs.length ? '대조하려 했지만 일부를 읽지 못했습니다' : '대조했습니다'}. 취소된 결제는 뺐습니다. 결의서는 직접 고른 건만 만듭니다.</div>${errs.length ? `<div class="box warn">읽지 못한 자료: ${esc(errs.join(' / '))}</div>` : ''}${body}<div class="acts u-mt-10px">${btn('exaRefresh', '', '다시 확인')}${rep.hidden ? btn('exaUnhide', '', `숨긴 ${rep.hidden}건 다시 보기`, 'ghost') : ''}</div>`);
   }
   const exaDash8 = s => `${String(s).slice(4, 6)}/${String(s).slice(6, 8)}`;
   const exaItem = k => exaCur && exaCur.rep.items.find(x => x.key === k);
