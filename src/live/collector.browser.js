@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.225.0';
+  const VERSION = '1.226.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -209,9 +209,9 @@
   // 금액: 빈 값은 0이지만, 읽을 수 없는 글자를 0원으로 보이지 않는다. 쉼표는 풀어 읽고, 그래도 숫자가 아니면 조회 실패로 알린다.
   const won = v => {
     if (typeof v === 'number' && Number.isFinite(v)) return v;
-    const s = String(v ?? '').replace(/[,\s]/g, '');
+    const s = String(v ?? '').trim();
     if (!s || s === '-') return 0;
-    const n = Number(s);
+    const n = !s.includes(',') ? Number(s) : /^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s) ? Number(s.replaceAll(',', '')) : NaN; // '1,2'를 12로 읽지 않는다
     if (!Number.isFinite(n)) throw new GwError('BAD_NUMBER', '금액 형식을 읽지 못했습니다. 그룹웨어 화면이 바뀌었을 수 있으니 원본에서 확인하세요.');
     return n;
   };
@@ -835,10 +835,12 @@
     const gisu = String(opt.gisu || t.gisu || year - 2014);
     const body = {bgtFrYm: `${year}01`, bgtToYm: `${year}12`, bgtBeforeFrYm: '', bgtBeforeToYm: '', bgtStartFrYm: `${year}0101`, summaryYn: 'Y', abgtFg: '2', divCds: `${ctx.erpCompSeq}|`, mgtCds: `${t.project}|`, bottomCds: '', mgtBottomList: [], bgtCnt: '1', abdocuFg: '1', acctdefFg: 'N001', abdocuDtFg: '1', grFg: '0', zeroFg: opt.zero ? '1' : '2', divFg: '8', sumRtFg: '2', ctrCd05: '3', ctrCd10: '1', optionBN03: '1', optionBN10: '1', optionBN11: '0', optionBN14: '0', pOptionBn15: '0', coCd: ctx.erpCompSeq, gisu, empCd: ctx.erpEmpSeq, gisuFrDt: `${year}0101`, gisuToDt: `${year}1231`};
     const d = await call('/nonprofit/NCC0610/0BN00002', body, {timeoutMs: 30000});
-    const all = arr(d && d.printList).map(budgetRow);
-    const rows = t.filter ? all.filter(r => r.path.split('|').includes(t.filter)) : all;
-    const total = d && d.expendSum ? budgetRow({...d.expendSum, bgtCd: t.project, bgtNm: '합계', divFgNm: '계'}) : null;
-    return {project: t.project, label: t.label || '', filter: t.filter || '', year, gisu, period: '누계', total, rows, rowCount: all.length};
+    // 과목 범위를 먼저 좁힌다: 다른 과목의 금액을 읽지 못해도 고른 과목은 보인다.
+    const all = arr(d && d.printList), mine = r => str(r.bglistCd, 160).split('|').includes(t.filter);
+    const rows = (t.filter ? all.filter(mine) : all).map(budgetRow);
+    let total = null, totalError = '';
+    if (d && d.expendSum) try { total = budgetRow({...d.expendSum, bgtCd: t.project, bgtNm: '합계', divFgNm: '계'}); } catch (e) { if (!t.filter) throw e; totalError = e.message; }
+    return {project: t.project, label: t.label || '', filter: t.filter || '', year, gisu, period: '누계', total, totalError, rows, rowCount: all.length};
   }
 
   async function collectBudget(ctx, opt) {

@@ -39,8 +39,8 @@
 
 - 키 하나는 **기본 AI**(일반 대화·한 단계 함수 호출), 나머지는 추가 연결이다. 확장 서비스 워커는 기본 키를 예전 칸 `aiKeyCfg:<owner>`에, 다른 회사 키를 `aiKeyCfg:<owner>#openai`처럼 회사별 칸에 둔다. 옛 화면은 기본 칸만 보므로 그대로 동작한다.
 - 요청 경로가 회사를 정한다: `models/...`(Gemini), `claude/messages`, `openai/chat/completions`. 서비스 워커는 그 회사의 키로만 보내고 다른 회사 키는 거절한다(`wrong-provider`).
-- ChatGPT는 Chat Completions로 부르고, gpt-5.1 이후·gpt-6 계열은 도구 호출을 위해 `reasoning_effort: 'none'`을 보낸다. `temperature`는 보내지 않는다. 기본 모델 `gpt-6-luna`(빠름), 정리·검토 `gpt-6.2-sol`, 없으면 `gpt-6.1-terra`→`gpt-5.4-mini`.
-- Claude 기본 `claude-haiku-5-5`, 정리·검토 `claude-sonnet-5-5`. Gemini는 모델 목록에서 lite 계열부터(정리·검토는 lite가 아닌 flash부터).
+- ChatGPT는 Chat Completions로 부르고, gpt-5.1 이후·gpt-6 계열은 도구 호출을 위해 `reasoning_effort: 'none'`을 보낸다. 다만 gpt-6부터의 상위 모델(sol·astra)은 none을 거절해 `'low'`와 출력 여유 2,048토큰을 보낸다(`openaiEffort`). `temperature`는 보내지 않는다. 기본 모델 `gpt-6-luna`(빠름), 정리·검토 `gpt-6.2-sol`, 없으면 `gpt-6.1-terra`→`gpt-5.4-mini`.
+- Claude 기본 `claude-haiku-5-5`, 정리·검토 `claude-sonnet-5-5`. 5세대부터는 `temperature`를 거절하고 생각도 출력 한도에 들어가므로, `effort: 'low'`와 출력 여유 2,048토큰을 보낸다. Sonnet·Opus 5.5와 Fable·Mythos 5.1부터는 도구 강제도 거절해 지시문으로 바꾼다(`claudeModelRules`). Gemini는 모델 목록에서 lite 계열부터(정리·검토는 lite가 아닌 flash부터).
 - 역할 배정(`R.teamAssign`, 설정 '역할별 AI'): 자동이면 전문 담당은 기본 AI부터, 조정·정리·검토는 Claude→ChatGPT→기본 AI 순. 429·404·5xx·시간 초과는 다음 모델, 키·형식 오류는 다음 회사로.
 - 관리자 AI 주소(`POLICY.aiEndpoint`)를 쓰면 Gemini만 쓴다.
 - ChatGPT를 확장 보안 저장소에서 쓰려면 v1.79.0 이상 확장이 필요하다(`host_permissions`에 `api.openai.com`). 옛 확장은 `bad-path`/`bad-key`로 답하고 화면은 "예전 판" 안내를 보인다.

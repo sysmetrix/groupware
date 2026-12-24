@@ -97,7 +97,7 @@ test('계획 기안 창은 기록물철 등으로 다시 그려도 적던 내용
   const ov = {html: '', firstElementChild: {dataset: {touched: '1'}}, querySelector: q => q === '.pl-dlg' ? dlg : null};
   Object.defineProperty(ov, 'innerHTML', {get: () => ov.html, set: v => { ov.html = v; ov.firstElementChild = {dataset: {}}; dlg = mk(); for (const k of ['#plTitle', '#plBody', '#plSrc', '#plKeep', '#plErr', '#plNo', '#plOk', '#plBodyStats']) nodes[k] = mk(); }});
   const ctx = {S: {}, $: q => q === '#overlay' ? ov : nodes[q] || null, esc: s => String(s ?? ''), closeOverlay() {}, setTimeout() {}, MutationObserver: class { observe() {} disconnect() {} },
-    R: {kstNow: () => ({y: 2026}), buildPlanSkeleton: () => ({text: '본문'})}};
+    R: {kstNow: () => ({y: 2026}), buildPlanSkeleton: () => ({text: '본문'}), patternTokens: () => []}};
   const f = runInNewContext(src + ';({askPlanDraft})', ctx);
   f.askPlanDraft(); await new Promise(r => setImmediate(r));
   assert.match(ov.html, /pl-dlg/); assert.equal(ov.firstElementChild.dataset.touched, undefined, '앞에 열렸던 창의 표시는 잇지 않는다');

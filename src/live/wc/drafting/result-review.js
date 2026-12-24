@@ -81,7 +81,7 @@
       const cleanup = () => { window.removeEventListener('keydown', onKey, true); ov.removeEventListener('click', onOutside, true); };
       const finish = v => { if (done) return; done = true; cleanup(); observer.disconnect(); if (dlg.isConnected) closeOverlay(); resolve(v); };
       const asking = () => !!dlg.querySelector('.ov-discard'); // 뒤로 가기로 뜬 물음 줄이 있으면 공통 처리에 맡겨 두 번 묻지 않는다
-      const requestClose = () => { if (state() !== initial && !confirm('작성 중인 검토 내용이 사라집니다. 닫을까요?')) return; finish(null); };
+      const requestClose = () => { if (asking()) { dlg.querySelector('.ov-discard [data-act="ovDiscardNo"]')?.focus(); return; } if (state() !== initial && !confirm('작성 중인 검토 내용이 사라집니다. 닫을까요?')) return; finish(null); };
       const submit = () => {
         if (changed) { status.textContent = '본문을 재생성한 뒤 다시 검토하세요.'; return; }
         if (!title.value.trim() || !body.value.trim()) { status.textContent = '제목과 본문을 입력하세요.'; return; }

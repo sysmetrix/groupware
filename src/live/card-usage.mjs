@@ -150,8 +150,8 @@ export function exqCardPicks(rows, cards) {
 const exaT = t => String(t || '').replace(/\s+/g, '');
 const exaD = s => { const m = String(s || '').replace(/\D/g, '').slice(0, 8); return /^\d{8}$/.test(m) ? Date.UTC(+m.slice(0, 4), +m.slice(4, 6) - 1, +m.slice(6, 8)) / 86400000 : NaN; };
 const exaWon = n => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원';
-/** pending: pendingPayments() 결과, docs: 학습 문서, cards: cardUsage 줄, expenses: expenseList 줄, submitted: submittedRange 문서, ignore: 숨긴 키, today: 'YYYYMMDD'. */
-export function exaReport({pending = [], docs = [], cards = [], expenses = [], submitted = [], ignore = [], today = ''} = {}) {
+/** pending: pendingPayments() 결과, docs: 학습 문서, cards: cardUsage 줄, expenses: expenseList 줄, submitted: submittedRange 문서, ignore: 숨긴 키, today: 'YYYYMMDD'. cardsRead: 카드 자료를 읽었는지(false면 카드와 맞지 않는다고 단정하지 않는다). */
+export function exaReport({pending = [], docs = [], cards = [], expenses = [], submitted = [], ignore = [], today = '', cardsRead = true} = {}) {
   const now = exaD(today), hid = new Set(ignore), out = [], used = new Set();
   const cancels = cduCancelMap(cards); // 이미 취소된 결제는 결의할 일이 아니다
   const open = (Array.isArray(cards) ? cards : []).filter(c => c && c.status === 'open' && !c.returned && Number(c.amount) > 0 && cancels.get(c)?.kind !== 'canceled');
@@ -171,6 +171,7 @@ export function exaReport({pending = [], docs = [], cards = [], expenses = [], s
     if (exact.length === 1) { used.add(exact[0].approvalNo); add({...base, type: 'ready', level: 'todo', card: card(exact[0]), why: `결의 전 카드(${exact[0].place}, ${String(exact[0].date).slice(4, 6)}/${String(exact[0].date).slice(6)}) 금액 ${exaWon(amt)}이 건의·품의와 같습니다. 자동 작성할 수 있습니다.`}); continue; }
     const near = amt ? open.filter(c => win(c) && !used.has(c.approvalNo) && Math.abs(Number(c.amount) - amt) <= Math.max(1000, amt * 0.01)) : [];
     if (exact.length > 1 || near.length === 1) { const c = exact[0] || near[0]; used.add(c.approvalNo); add({...base, type: 'candidate', level: 'decide', card: card(c), why: exact.length > 1 ? `금액이 같은 결의 전 카드가 ${exact.length}건입니다. 어느 것인지 고르세요.` : `결의 전 카드(${c.place}) ${exaWon(c.amount)} · 건의·품의 ${exaWon(amt)} · 차이 ${exaWon(Math.abs(Number(c.amount) - amt))}. 같은 지출이면 이 카드로 작성하세요.`}); continue; }
+    if (!cardsRead) { add({...base, type: 'unread', level: 'wait', why: `${amt ? exaWon(amt) + ' · ' : ''}카드 자료를 읽지 못해 맞는 카드가 있는지 확인하지 못했습니다. [다시 확인]을 눌러 주세요.`}); continue; }
     add({...base, type: 'pending', level: age > 30 ? 'decide' : 'wait', why: `${amt ? exaWon(amt) + ' · ' : '금액 미확인 · '}결재 뒤 ${age}일째 결의서가 없습니다${age > 30 ? '. 지출이 끝났는지, 계좌이체인지 확인하세요' : '. 카드로 썼으면 결의 전 카드가 여기에 나오고, 세금계산서는 [카드·세금계산서]에서 확인하세요'}.`});
   }
   for (const c of open) if (!used.has(c.approvalNo) && now - exaD(c.date) <= CDU_BACK_DAYS) add({key: 'card:' + c.approvalNo, type: 'card', level: 'decide', card: card(c), age: Math.round(now - exaD(c.date)), why: `${c.card} · ${now - exaD(c.date) > 45 ? `${Math.round(now - exaD(c.date))}일 지난 카드입니다 · ` : ''}건의·품의와 이어지지 않은 결의 전 카드입니다. 내 업무면 건의·품의를 고르고, 아니면 숨기세요.`});
