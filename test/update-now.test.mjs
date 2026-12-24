@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import {createHash, webcrypto} from 'node:crypto';
 import {MOUNT_JS} from '../scripts/live-build.mjs';
 import {LS_SRC} from './lib/storage.mjs';
-import {updateStep, withdrawnList} from '../src/live/governance-model.mjs';
+import {updateStep, updateHold, withdrawnList} from '../src/live/governance-model.mjs';
 
 const read = f => fs.readFileSync(new URL(`../src/live/wc/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 function pick(file, head) {
@@ -33,7 +33,7 @@ function env({bundle = '/*! BWYF groupware live bundle v0.99.0 */window.NEW = 1;
   const hash = claimed || sha(bundle);
   const ls = new Map(), ss = new Map(), caches = fakeCaches();
   const g = {
-    VERSION: '0.71.0', R: {compareVersions: cmp, updateStep, withdrawnList}, updKnown: () => null, updDrop() {}, S: {open, settings}, allowed: f => f !== 'updateCheck' || policy, toast: spy(), logError: spy(), leavePane: spy(() => leave), renderNav: spy(),
+    VERSION: '0.71.0', R: {compareVersions: cmp, updateStep, withdrawnList, updateHold}, updKnown: () => null, updDrop() {}, S: {open, settings}, allowed: f => f !== 'updateCheck' || policy, toast: spy(), logError: spy(), leavePane: spy(() => leave), renderNav: spy(),
     checkUpdate: spy(async () => (latest ? {latest} : {latest: '', err: 'x'})),
     crypto: webcrypto, TextEncoder, Uint8Array, Array, Error, Response,
     localStorage: {getItem: k => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, v)}, sessionStorage: {getItem: k => ss.get(k) ?? null, setItem: (k, v) => ss.set(k, v)},
@@ -134,7 +134,7 @@ test('autoUpdate stays off in the demo, under a blocking policy, when the user t
 test('updateFetch stops waiting on a stalled response: 10s for version info, 30s for the bundle, timers cleared', async () => {
   const delays = [], timers = new Map(); let seq = 0;
   function load(fetchImpl) {
-    const g = {VERSION: '0.71.0', R: {compareVersions: cmp, updateStep, withdrawnList}, POLICY: {}, crypto: webcrypto, TextEncoder, Uint8Array, Array, Error, JSON, String, AbortController};
+    const g = {VERSION: '0.71.0', R: {compareVersions: cmp, updateStep, withdrawnList, updateHold}, POLICY: {}, crypto: webcrypto, TextEncoder, Uint8Array, Array, Error, JSON, String, AbortController};
     const ctx = vm.createContext({setTimeout: (f, ms) => { delays.push(ms); timers.set(++seq, f); return seq; }, clearTimeout: id => timers.delete(id), Promise, fetch: fetchImpl, ...g});
     return vm.runInContext(`${pick('safety/governance.js', 'const UPDATE_BASE')}\n${pick('safety/governance.js', 'async function updateFetch(')}\n;(updateFetch)`, ctx);
   }

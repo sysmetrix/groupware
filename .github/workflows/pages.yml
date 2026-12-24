@@ -52,6 +52,8 @@ jobs:
     env:
       # 거둬들일 버전(저장소 변수, 쉼표로 구분). 비어 있으면 평소대로 최신 커밋을 배포한다. docs/engineering/handover.md
       GW_WITHDRAWN: ${{ vars.GW_WITHDRAWN }}
+      # 먼저 받는 PC만 받는 시간(0~72). 비어 있으면 모든 PC가 바로 받는다.
+      GW_EARLY_HOURS: ${{ vars.GW_EARLY_HOURS }}
     outputs:
       back: ${{ steps.pick.outputs.back }}
     steps:

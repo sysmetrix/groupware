@@ -276,6 +276,7 @@
         "recPopup",
         "showNoticeIfNeeded",
         "updBack",
+        "updWait",
         "updateStop"
       ]
     },
