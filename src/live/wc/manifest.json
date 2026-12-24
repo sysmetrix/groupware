@@ -101,6 +101,7 @@
     "safety/actions.js",
     "attendance/actions.js",
     "policy/policy.js",
+    "policy/pop-load.js",
     "policy/demo.js",
     "policy/youth.js",
     "policy/kyci.js",
