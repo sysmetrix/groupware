@@ -9,6 +9,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {chatToGeminiTools, chatBuildRequest, claudeFromGemini, claudeToGemini, chatParseResponse, chatSystemPrompt, chatSanitizeText, CLAUDE_DEFAULT_MODEL} from '../src/live/chat-llm.mjs';
+import {chatIntent, chatScheduleSubject} from '../src/live/chat.mjs';
 import {QUESTIONS_FILE} from './eval-chat.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), WC = path.join(ROOT, 'src', 'live', 'wc');
@@ -60,9 +61,10 @@ export function nowText(iso) {
   return `${s.slice(0, 10)} (${'일월화수목금토'[new Date(s.slice(0, 10)).getUTCDay()]}) ${s.slice(11, 16)}`;
 }
 export async function buildBody(item, tools, now, model) {
-  const src = await fs.readFile(path.join(WC, 'chat', 'engine.js'), 'utf8'), m = src.match(/const needTool = !ambiguousSchedule && (\/.+\/)\.test\(text\);/);
-  if (!m) throw Error('engine.js에서 도구를 먼저 부르게 하는 조건을 찾지 못했습니다');
-  const need = new RegExp(m[1].slice(1, -1)).test(item.q);
+  const src = await fs.readFile(path.join(WC, 'chat', 'engine.js'), 'utf8'), amb = src.match(/const ambiguousSchedule = (\/.+?\/)\.test\(text\) && !R\.chatIntent\(text, new Date\(\)\)\.tool && !!R\.chatScheduleSubject\(text\);/), m = src.match(/const needTool = !ambiguousSchedule && (\/.+\/)\.test\(text\);/);
+  if (!m || !amb) throw Error('engine.js에서 도구를 먼저 부르게 하는 조건을 찾지 못했습니다');
+  const re = x => new RegExp(x[1].slice(1, -1)), vague = re(amb).test(item.q) && !chatIntent(item.q, new Date(now)).tool && !!chatScheduleSubject(item.q);
+  const need = !vague && re(m).test(item.q);
   const contents = [{role: 'user', parts: [{text: JSON.stringify({'요청': chatSanitizeText(item.q, 600), '직전 답변': []})}]}];
   return claudeFromGemini(chatBuildRequest({system: chatSystemPrompt(nowText(now)), contents, tools: chatToGeminiTools(tools), maxTokens: 1024, toolMode: need ? 'ANY' : 'AUTO'}), model);
 }
@@ -90,7 +92,7 @@ async function main(argv) {
   const rows = [];
   const [pi, po] = PRICE[model], spent = () => rows.reduce((s, r) => s + (r.input || 0) * pi + (r.output || 0) * po, 0) / 1e6;
   for (const {item, body} of jobs) {
-    if (spent() > cap) { console.log(`실제 비용이 한도 $${cap}를 넘어 멈춥니다.`); break; }
+    if (spent() + estimate([body], model).usd > cap) { console.log(`다음 요청까지 보내면 한도 $${cap}를 넘을 수 있어 멈춥니다.`); break; }
     const t0 = Date.now(), row = {id: item.id, cat: item.cat, q: item.q, want: item.tool};
     try {
       const r = await fetch('https://api.anthropic.com/v1/messages', {method: 'POST', headers: {'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'}, body: JSON.stringify(body), signal: AbortSignal.timeout(45000)});

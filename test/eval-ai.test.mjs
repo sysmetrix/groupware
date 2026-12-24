@@ -17,6 +17,7 @@ test('비서에 등록되는 도구를 빠짐없이 읽어 비서와 같은 요�
   const b = await ask('r03');
   assert.equal(b.tools.length, tools.length); assert.deepEqual(b.tool_choice, {type: 'any'}, '업무 질문은 도구를 먼저 부르게 한다');
   assert.match(b.system, /2026-11-16 \(월\) 10:00/); assert.equal((await ask('m02')).tool_choice, undefined);
+  assert.equal((await ask('m01')).tool_choice, undefined, '대상이 모호한 일정 질문은 비서처럼 되물을 수 있어야 한다');
   assert.equal(nowText('2026-11-15T16:30:00Z'), '2026-11-16 (월) 01:30');
   assert.ok(estimate([b], 'claude-haiku-5-5').usd > 0); assert.throws(() => estimate([b], 'claude-x-9'), /가격을 모릅니다/);
 });
