@@ -288,7 +288,7 @@ test('v0.93.0: 문서 금액·공지 관련성(흔한 낱말 제외)', () => {
 });
 
 test('v0.94.0: 홈 "챙겨 둘 것"에 놓치기 쉬운 일 신호가 있고, 누르면 홈에서 이유를 펼친다(v1.204: 비서 대화창이 꺼져 있어도 보인다)', () => {
-  const home = fs.readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8');
+  const home = fs.readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8') + '\n' + fs.readFileSync(new URL('../src/live/wc/home/home-rail-view.js', import.meta.url), 'utf8');
   assert.match(home, /homeRiskSig\(\)/);
   assert.match(home, /data-act="homeRisks" aria-expanded=/);
   assert.match(home, /HOME_ACTS\.homeRisks = /);

@@ -86,5 +86,5 @@ test('design principles (docs/design/principles.md) hold in the stylesheet: no b
   assert.match(await read('docs/design/principles.md'), /다섯 가지 원칙/);
   // 홈의 '먼저 할 일'은 색을 칠한 큰 면이 아니다(v1.44). 장식용 번호도 없다
   assert.match(css, /\.wc \.desk \.hm-next\{[^}]*background:none/);
-  assert.doesNotMatch(await read('src/live/wc/home/home-view.js'), /desk-index/);
+  assert.doesNotMatch(await read('src/live/wc/home/home-view.js') + await read('src/live/wc/home/home-rail-view.js'), /desk-index/);
 });

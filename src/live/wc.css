@@ -418,6 +418,9 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .hm-tl li:last-child{border-bottom:0}
 .wc .hm-tl-t{flex:0 0 90px;font-size:13px;font-variant-numeric:tabular-nums}
 .wc .hm-tl-l{flex:1;min-width:0;overflow-wrap:anywhere}
+.wc .hm-tl-open{margin:-6px 0;padding:6px 0;border:0;border-radius:4px;background:none;color:var(--accent);font:inherit;font-weight:600;text-align:left;cursor:pointer}
+.wc .hm-tl-open:hover{text-decoration:underline;text-underline-offset:3px}
+.wc .hm-tl-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wc .hm-tl-away .hm-tl-t{color:var(--md)}
 .wc .hm-tl-car .hm-tl-t{color:var(--ok)}
 .wc .hm-away{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;line-height:1.6}
@@ -1091,7 +1094,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .hm-sig{border-radius:8px}
 .wc .hm-today .dr-note{margin:6px 0 10px;font-size:13px}
 /* v1.83 하루 띠(일정 그래프) 다듬기: 줄마다 둥근 자기 띠와 시간 눈금 선, 내 일정 줄에 점심 빗금·빈 시간 점선 칸,
-   지난 시간은 위에 덮는 옅은 막(색을 지우지 않고 고르게 흐리게). 그리는 곳: wc/home/home-view.js homeRailHtml · 움직임: wc/home/home-rail.js */
+   지난 시간은 위에 덮는 옅은 막(색을 지우지 않고 고르게 흐리게). 그리는 곳: wc/home/home-rail-view.js homeRailHtml · 움직임: wc/home/home-rail.js */
 .wc .dr.dr2{--g:54px;margin:2px 0 0;padding:0}
 .wc .dr2 .dr-top{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;margin:0 0 4px}
 .wc .dr2 .dr-nav{display:inline-flex;align-items:center;gap:2px}
@@ -1197,7 +1200,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc.m-view .dr2 .dr-gap{animation:stDraw var(--t3) var(--e-out) both;animation-delay:120ms}
 .wc .dr2 .hm-tl{margin-top:8px}
 @container (max-width:1000px){.wc #hmHead{order:1}.wc #hmTop{order:2}.wc #hmDash{order:4;margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}}
-/* 하루 띠: 08~19시 한 줄. 일정은 칸, 지금은 바늘. (그리는 곳: wc/home/home-view.js homeRailHtml) */
+/* 하루 띠: 08~19시 한 줄. 일정은 칸, 지금은 바늘. (그리는 곳: wc/home/home-rail-view.js homeRailHtml) */
 .wc .dr{position:relative;margin:14px 0 2px;padding:26px 0 22px;user-select:none}
 .wc .dr-track{position:relative;height:34px;border-radius:8px;background:var(--card);border:1px solid var(--line);overflow:hidden}
 .wc .dr-lunch{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,transparent 0 5px,var(--soft) 5px 10px)}

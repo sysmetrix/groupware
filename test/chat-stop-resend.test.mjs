@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import * as model from '../src/live/home-model.mjs';
 const read = n => readFileSync(new URL('../src/live/wc/' + n, import.meta.url), 'utf8');
-const home = read('work/approval-mail.js') + '\n' + read('home/home-view.js'), ui = read('chat/ui.js'), engine = read('chat/engine.js');
+const home = read('work/approval-mail.js') + '\n' + read('home/home-view.js') + '\n' + read('home/home-rail-view.js'), ui = read('chat/ui.js'), engine = read('chat/engine.js');
 const deferred = () => { let resolve; const promise = new Promise(r => {resolve=r;}); return {promise,resolve}; };
 function setup(ready = false) {
  const data = {chatHistV:3,chatModels:{at:Date.now(),list:['test-model']}};

@@ -1,6 +1,6 @@
 # 정책 동향 묶음 분리 (v1.167.0, 2026-12-13)
 
-정책 동향(조각 `src/live/wc/policy/*.js` 13개)은 본 번들(`gw-live.js`) 밖의 별도 파일 `gw-policy-<sha256>.js`로 배포한다. 조각 소스와 시험은 그대로다. 분리는 `npm run live:build` 때만 일어난다.
+정책 동향(조각 `src/live/wc/policy/*.js` 17개)은 본 번들(`gw-live.js`) 밖의 별도 파일 `gw-policy-<sha256>.js`로 배포한다. 조각 소스와 시험은 그대로다. 분리는 `npm run live:build` 때만 일어난다.
 
 ## 왜
 번들 상한(`MAX_SHIPPED_BUNDLE_BYTES`)에 여유가 1KB뿐이었다. 정책 동향은 사용 기록상 화면 열기 6%인데 번들의 약 7%(minify 후 157KB)를 차지했다. 채팅 지연 로드(`r1-chat-lazy-load.md`)와 달리 바깥에 내놓은 이름이 13개뿐이라 분리가 가능했다.

@@ -74,7 +74,7 @@ export function homeNextWorkday(date = '', holidays = []) {
 
 /** 압축 타임라인: 시작 시각순, 종일 먼저, 최대 max개 + 나머지 개수 */
 export function homeTimelineCompact(items = [], max = 5) {
-  const all = (Array.isArray(items) ? items : []).filter(Boolean).map(i => ({from: String(i.from || ''), to: String(i.to || ''), label: hmoCut(i.label, 40), allDay: !!i.allDay, kind: i.kind || 'etc'}));
+  const all = (Array.isArray(items) ? items : []).filter(Boolean).map(i => ({from: String(i.from || ''), to: String(i.to || ''), label: hmoCut(i.label, 40), allDay: !!i.allDay, kind: i.kind || 'etc', ...(i.url ? {url: String(i.url)} : {})}));
   all.sort((a, b) => (b.allDay - a.allDay) || a.from.localeCompare(b.from));
   const m = Math.max(1, hmoN(max));
   return {rows: all.slice(0, m), more: Math.max(0, all.length - m)};
@@ -135,7 +135,7 @@ export function homeDayRail(items = [], {nowMin = 540, startH = 8, endH = 19, wo
     if (it.allDay || f === null) { allDay.push(hmoCut(it.label, 24)); continue; }
     const t0 = hmoMin(it.to), t = t0 !== null && t0 > f ? t0 : f + 30;
     if (t <= s || f >= e) { outside++; continue; }
-    blocks.push({left: pct(f), width: +(pct(t) - pct(f)).toFixed(2), label: hmoCut(it.label, 40), time: hmoHm(f) + '~' + hmoHm(t), kind: ['away', 'car', 'ot', 'otp'].includes(it.kind) ? it.kind : 'etc', done: t <= now, fromMin: f, ...(it.place ? {place: hmoCut(it.place, 40)} : {}), ...(it.reason ? {reason: hmoCut(it.reason, 80)} : {})});
+    blocks.push({left: pct(f), width: +(pct(t) - pct(f)).toFixed(2), label: hmoCut(it.label, 40), time: hmoHm(f) + '~' + hmoHm(t), kind: ['away', 'car', 'ot', 'otp'].includes(it.kind) ? it.kind : 'etc', done: t <= now, fromMin: f, ...(it.url ? {url: String(it.url)} : {}), ...(it.place ? {place: hmoCut(it.place, 40)} : {}), ...(it.reason ? {reason: hmoCut(it.reason, 80)} : {})});
   }
   blocks.sort((a, b) => a.fromMin - b.fromMin || b.width - a.width);
   const next = blocks.find(b => b.fromMin > now) || null;
