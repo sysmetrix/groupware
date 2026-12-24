@@ -323,7 +323,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     else { if (picker) picker.disabled = false; toast(r.text); }
     if (S.view === 'mytodo' || TD.over) { if (r.ok) { if (S.view === 'mytodo') renderMain(); else todoRerenderEditor(); $('#tdEd [data-act=tdSave]')?.focus(); } else if (saveButton) { saveButton.disabled = false; saveButton.textContent = '저장'; } }
   }
-  function todoRerenderEditor() { const ed = $('#tdEd'); if (ed) { const active = root.activeElement, id = ed.contains(active) && active.id; ed.innerHTML = todoEditorHtml(); if (id) (root.getElementById(id) || ed).focus(); } }
+  function todoRerenderEditor() { const ed = $('#tdEd'); if (ed) { const active = root.activeElement, id = ed.contains(active) && active.id; ed.innerHTML = todoEditorHtml(); if (id) (root.getElementById(id) || ed).focus(); if (!TD.dirty && typeof todoNewSnap === 'function') TD.newBase = todoNewSnap(); } }
   let todoReturnFocus = null, todoMainObserver = null;
   function todoSetBackgroundInert(on) {
     for (const el of root.querySelectorAll('#wc > header, #wc > nav, #wc > main, #wc > #pane, #wc > #band')) el.inert = on || (el.id !== 'pane' && !!$('#pane:not([hidden])'));
@@ -404,7 +404,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   function todoOpen(id) {
     if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean) || (TD.sel === id && TD.dirty)) return;
     if ((TD.dirty || TD.subEdit) && TD.sel && TD.sel !== id && !confirm('고치던 내용이 저장되지 않았습니다. 버리고 다른 할 일을 열까요?')) return;
-    if ((TD.dirty || TD.subEdit) && TD.sel && TD.sel !== id && typeof todoTaskQuit === 'function') todoTaskQuit();
+    if ((TD.dirty || TD.subEdit) && TD.sel && TD.sel !== id && typeof todoTaskQuit === 'function' && (typeof todoHasChanges !== 'function' || todoHasChanges())) todoTaskQuit();
     TD.saveTried = false;
     if (!TD.sel) { const active = root.activeElement; todoReturnFocus = {element: active, act: active?.dataset?.act, id: active?.dataset?.id}; window.addEventListener('keydown', todoWorkspaceKey, true); todoMainObserver = new MutationObserver(() => { if (!TD.sel || !(S.view === 'mytodo' || TD.over)) todoCleanupWorkspace(); }); const main = $('#main'); if (main) todoMainObserver.observe(main, {childList: true}); }
     if (id === 'new' && TD.pendingDraft) { TD.draft = TD.pendingDraft; TD.pendingDraft = null; }
@@ -417,6 +417,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     }
     if (typeof bpEnsurePinnedRows === 'function') bpEnsurePinnedRows().then(() => { if ((S.view === 'mytodo' || TD.over) && TD.sel && !TD.dirty) todoRerenderEditor(); });
     if (S.view === 'mytodo') { TD.over = false; renderMain(); } else todoOverlayOpen(); // 화면은 그대로 두고 편집창만 띄운다
+    TD.newBase = typeof todoNewSnap === 'function' ? todoNewSnap() : null; // 새 할 일: 닫을 때 처음 상태와 비교한다
     setTimeout(() => { const ed = $('#tdEd'); if (ed) ((id === 'new' && ($('#tdeBiz') || $('#tdeTitle'))) || ed.querySelector('[data-act=tdClose]') || ed).focus(); }, 30);
   }
   // 빠른 추가: 끝에 붙은 날짜 말("금요일", "다음주 월요일", "11/28", "내일")을 기한으로 읽는다

@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.228.0';
+  const VERSION = '1.229.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -84,6 +84,7 @@
 
   // Native screens that the groupware itself opens as popups (same origin, embeddable in an iframe).
   const qs = o => Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+  const popupOf = ({callComp, ...ids}) => (Object.values(ids).every(v => /^\d{1,20}$/.test(String(v ?? ''))) ? `${ORIGIN}/#/popup?${qs({MicroModuleCode: 'schres', callComp, ...ids})}` : '');
   const LINKS = {
     doc(doc, kind = '') {
       const p = {MicroModuleCode: 'ea', callComp: 'UCAP001', diKeyCode: doc.docId, tiKeyCode: doc.tiKeyCode};
@@ -107,6 +108,9 @@
     },
     article: a => `${ORIGIN}/#/popup?${qs({callComp: 'UFAP003', art_seq_no: a.id, cat_seq_no: a.cat, cat_type: a.catType || 'L', alarm_yn: 'Y', MicroModuleCode: 'board', externalYn: 'Y'})}`,
     file: fileId => `${ORIGIN}/#/popup?${qs({MicroModuleCode: 'ecm', callComp: 'UQAP001', pageCode: 'UQAP029', uid: fileId, targetObjectType: 'FL'})}`,
+    // 일정·자원 예약 한 건의 원래 화면. 번호가 하나라도 없거나 숫자가 아니면 반쪽 주소 대신 ''를 준다(누르는 단추를 보이지 않는다).
+    event: e => popupOf({callComp: 'UEAP011', schSeq: e && e.schSeq, schmSeq: e && e.schmSeq}),
+    reservation: b => popupOf({callComp: 'UKAP002', resSeq: b && b.resSeq, seqNum: b && b.seqNum}),
     route: r => ORIGIN + '/' + r,
   };
 
@@ -367,7 +371,7 @@
     // delYn은 '내가 지울 수 있음'(내 일정은 'Y')이다. 지운 일정은 휴지통으로 가 목록에 오지 않으므로 거르지 않는다.
     const events = arr(rows && rows.resultList).map(r => ({
       id: str(r.schSeq, 20), title: mask(r.schTitle, 200), calendar: str(r.calTitle, 60), start: str(r.startDate, 12), end: str(r.endDate, 12),
-      allDay: r.alldayYn === 'Y', place: str(r.schPlace, 100), people: str(r.schUserList, 200),
+      allDay: r.alldayYn === 'Y', place: str(r.schPlace, 100), people: str(r.schUserList, 200), url: LINKS.event(r),
     })).sort((a, b) => a.start.localeCompare(b.start));
     return {start, end, calendars, events, holidays: arr(holidays).map(h => ({date: str(h.h_day, 8), title: str(h.title, 60)})), holidaysOk: Array.isArray(holidays), url: LINKS.route(ROUTES.schedule)};
   }
@@ -436,7 +440,7 @@
     const c = context();
     const d = await call('/schres/rs121A08', {companyInfo: {compSeq: c.compSeq, groupSeq: c.groupSeq, deptSeq: c.deptSeq, emailAddr: c.emailAddr, emailDomain: c.emailDomain}, menuAuth: 'USER', attrSeq: 'A', startDate: String(from), endDate: String(to), statusCode: '', sechText: '', pageNum: 1, pageSize: 50, myResYn: 'N', langCode: c.langCode});
     if (!Array.isArray(d?.resourceSearchList)) throw new GwError('API_ERROR', '나의예약현황 형식을 확인할 수 없습니다');
-    return d.resourceSearchList.filter(r => r && (r.myResYn === 'Y' || String(r.createSeq || '') === String(c.empSeq))).map(r => ({resSeq: str(r.resSeq, 12), seqNum: str(r.seqNum, 12), name: str(r.resName, 60), title: str(r.reqText, 120), start: str(r.startDate, 12), end: str(r.endDate, 12), status: str(r.statusCode, 4), desc: str(r.descText, 120), createdAt: str(r.createDate, 14)}));
+    return d.resourceSearchList.filter(r => r && (r.myResYn === 'Y' || String(r.createSeq || '') === String(c.empSeq))).map(r => ({resSeq: str(r.resSeq, 12), seqNum: str(r.seqNum, 12), name: str(r.resName, 60), title: str(r.reqText, 120), start: str(r.startDate, 12), end: str(r.endDate, 12), status: str(r.statusCode, 4), desc: str(r.descText, 120), createdAt: str(r.createDate, 14), url: LINKS.reservation(r)}));
   }
   async function resourceCheck({resSeq, start, end}) {
     const d = await call('/schres/rs121A04', {resSeq: String(resSeq), startDate: start, endDate: end, alldayYn: 'N', resStartDate: start.slice(0, 8)});
@@ -922,7 +926,7 @@
       return a;
     }
     if (type === 'file') return {type, fileId: str(x.fileId, 60), name: str(x.fileName, 200), ext: str(x.fileExtsn, 10), size: num(x.fileSize), parent: mask(ml(x.title), 200), owner: str(ml(x.empName) || ml(x.createName), 40), date: str(x.createDate, 20), source: str(x.jobType, 20), url: x.fileId ? LINKS.file(x.fileId) : ''};
-    if (type === 'schedule') return {type, id: str(x.schSeq || x.pkSeq, 20), title: mask(x.schTitle, 200), start: str(x.startDate, 20), end: str(x.endDate, 20), snippet: snippetAround(x.contents, kw)};
+    if (type === 'schedule') return {type, id: str(x.schSeq || x.pkSeq, 20), title: mask(x.schTitle, 200), start: str(x.startDate, 20), end: str(x.endDate, 20), snippet: snippetAround(x.contents, kw), url: LINKS.event(x)};
     if (type === 'person') return {type, name: str(ml(x.empName), 40), dept: str(ml(x.deptName) || ml(x.compDeptName), 80), duty: str(ml(x.dutyName), 30), position: str(ml(x.positionName), 30), tel: str(x.telNum, 30), email: str(x.emailAddr || x.email, 80)};
     if (type === 'contact') return {type, name: str(ml(x.empName) || ml(x.title), 60), company: str(ml(x.compName), 80), dept: str(ml(x.division), 60), rank: str(ml(x.rank), 30), email: str(Array.isArray(x.emailAddress) ? x.emailAddress[0] : x.emailAddress, 80), tel: str(arr(x.compNumberList)[0] && (x.compNumberList[0].number || x.compNumberList[0]), 30)};
     if (type === 'note') return {type, title: mask(x.docName, 200), owner: str(x.ownerName, 40), date: str(x.modDate, 20), snippet: snippetAround(x.content, kw)};

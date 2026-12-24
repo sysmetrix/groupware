@@ -9,8 +9,12 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.228.0';
+  const VERSION = '1.229.0';
   let api = null;
+  // 시작 시간 재기(core/usage.js). hid: 재는 동안 탭이 한 번이라도 가려졌는지
+  const startWatch = () => { const w = {at: performance.now(), wall: Date.now(), hid: document.hidden}; document.addEventListener('visibilitychange', () => { w.hid = true; }, {once: true}); return w; };
+  const START = startWatch();
+  try { START.used = !!window.BWYFGW_WC.state().booted; } catch {} // 같은 페이지에서 새 판으로 바뀐 것은 시작이 아니다
   const lazy = {
     version: VERSION,
     open() { if (!api) api = boot(); api.open(); },
@@ -35,6 +39,7 @@
 
   /*@WC_PARTS@*/
   schedule();
+  startReady();
   return {open, close, destroy, refresh,
     state: () => ({booted: true, open: S.open, view: S.view, loading: S.loading, error: S.error, actions: S.a ? S.a.actions.length : 0, high: S.a ? S.a.summary.high : 0, focus: S.focus ? {i: S.focus.i, n: S.focus.keys.length} : null, lastRefresh: S.lastRefresh}),
     gsyncPlan: gsyncPlanForAgent, gsyncImport,

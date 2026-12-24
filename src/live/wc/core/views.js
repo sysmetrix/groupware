@@ -102,7 +102,7 @@
     if (!viewAvailable(v)) return false;
     const prevView = S.view;
     const changed = prevView !== v;
-    if (changed && typeof TD === 'object' && TD && (S.view === 'mytodo' || TD.over) && (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean) || TD.dirty)) { if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) { toast('할 일을 저장 중입니다. 잠시 기다려 주세요.'); return false; } if (!confirm('할 일에 저장하지 않은 내용이 있습니다. 버리고 이동할까요?')) return false; if (typeof todoTaskQuit === 'function' && typeof todoHasChanges === 'function' && todoHasChanges()) todoTaskQuit(); TD.dirty = false; TD.sel = ''; TD.edFiles = null; TD.edAdd = null; TD.edDrop = null; if (TD.over && typeof todoCleanupWorkspace === 'function') todoCleanupWorkspace(); }
+    if (changed && typeof TD === 'object' && TD && (S.view === 'mytodo' || TD.over) && (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean) || TD.dirty)) { if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) { toast('할 일을 저장 중입니다. 잠시 기다려 주세요.'); return false; } if ((typeof todoHasChanges !== 'function' || todoHasChanges()) && !confirm('할 일에 저장하지 않은 내용이 있습니다. 버리고 이동할까요?')) return false; if (typeof todoTaskQuit === 'function' && typeof todoHasChanges === 'function' && todoHasChanges()) todoTaskQuit(); TD.dirty = false; TD.sel = ''; TD.edFiles = null; TD.edAdd = null; TD.edDrop = null; if (TD.over && typeof todoCleanupWorkspace === 'function') todoCleanupWorkspace(); }
     if (changed && !S.focus) { if (!leavePane()) return false; S.sel = null; S.pane.url = ''; }
     const active = root.activeElement;
     const fromNav = active?.closest('#nav a');

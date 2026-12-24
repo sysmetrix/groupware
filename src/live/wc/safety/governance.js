@@ -97,10 +97,13 @@
     if (!allowed('updateCheck')) { toast('업데이트 확인이 관리자 설정으로 꺼져 있습니다.'); return; }
     if (window.BWYFGW_DEMO) { toast('둘러보기 화면에서는 버전을 바꾸지 않습니다. 실제 그룹웨어에서 눌러 주세요.'); return; }
     if (S.updBusy || !leavePane()) return;
+    const had = typeof updDraft === 'function' && updDraft(), drop = () => confirm('저장하지 않은 내용이 있습니다. 버리고 새 버전으로 바꿀까요?');
+    if (had && !drop()) return;
     S.updBusy = true; toast('새 버전을 받는 중입니다…');
     try {
       const u = S.updReady || await updateFetch();
       await updateStore(u);
+      if (!had && typeof updDraft === 'function' && (updDraft() || (S.pane && S.pane.dirty)) && !drop()) { S.updReady = u; S.updBusy = false; return; } // 받는 동안 새로 적은 것
       S.updReady = null;
       updateApply(u, true);
     } catch (e) {
@@ -156,9 +159,13 @@
     }
     autoUpdateApply();
   }
+  // 화면을 떠나 있거나 비서를 닫아도 메모리에 남는, 아직 저장하지 않은 것. 새 판으로 바꾸면 사라지므로 정리될 때까지 미룬다.
+  const updDraft = () => !!((typeof todoUnsaved === 'function' && todoUnsaved()) || (typeof resUnsaved === 'function' && resUnsaved())
+    || $('#overlay [data-touched="1"], .toast [data-keep]') || ($('#chInput')?.value || (S.chat && S.chat.draft) || '').trim());
   function autoUpdateApply(reopen) {
     const u = S.updReady;
-    if (!u) return false;
+    if (!u || S.settings.autoUpdate === false) return false; // 받아 둔 뒤에 껐으면 이 화면에서는 바꾸지 않는다
+    if ((S.pane && S.pane.dirty) || (typeof updDraft === 'function' && updDraft())) return false;
     let tried = ''; try { tried = sessionStorage.getItem(UPDATE_META) || ''; } catch {}
     if (tried === u.sha256) return false;
     if (S.open && !reopen && typeof updIdle === 'function' && updIdle()) reopen = true;

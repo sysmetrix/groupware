@@ -32,15 +32,24 @@
     item.classList.toggle('is-open', expanded);
   };
   // v1.64: 바깥 클릭·Esc·닫기 모두 같은 길: 바뀐 게 없으면 바로 닫고, 있으면 저장할지 묻는다(계속 편집/저장 안 함/저장).
+  // 새 할 일 창의 지금 상태(모든 입력칸·종류·체크리스트·연결). 창이 없으면 null이고, 그때는 비교하지 않고 묻는다.
+  function todoNewSnap() {
+    const ed = $('#tdEd'), d = TD.draft || {}; if (!ed || TD.sel !== 'new') return null;
+    const f = [...ed.querySelectorAll('input, select, textarea')].filter(x => x.type !== 'file' && x.id !== 'tdeSub' && todoDirtyField(x.id)).map(x => [x.id, x.type === 'checkbox' ? x.checked : x.value]);
+    return f.length ? JSON.stringify([f, ($('#tdeKinds') || {dataset: {}}).dataset.kind || '', d.checklist || [], {...d.meta, ln: (d.meta && d.meta.ln) || []}]) : null;
+  }
   function todoHasChanges() {
     if (TD.subEdit || (((($('#tdeSub') || {}).value) || '').trim())) return true;
     if ((TD.edFiles && TD.edFiles.length) || (TD.edDrop && TD.edDrop.length)) return true;
+    if (TD.uncertain || TD.subRecovery?.length) return true; // 저장하지 못하고 남긴 체크리스트·결과 미확인
     if (!TD.dirty) return false;
-    if (TD.sel === 'new') return true;
+    if (TD.sel === 'new') return !!(TD.saveTried || TD.uncertain || !TD.newBase || todoNewSnap() !== TD.newBase); // 저장하다 남은 것은 처음과 같아도 묻는다
     const base = TD.editBase, f = base && $('#tdeTitle') ? todoReadEditor() : null;
     if (!base || !f || f.err) return true;
     return Object.keys(todoEditorDiff(base, f)).length > 0;
   }
+  /** 할 일 편집기에 저장하지 않은 것이 있거나 저장하는 중인지. */
+  const todoUnsaved = () => !!(TD.sel && (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean) || todoHasChanges()));
   function todoForceClose() { const wasOver = !!TD.over; todoSubEditEnd(); TD.sel = ''; if (typeof todoFilesReset === 'function') todoFilesReset(); else TD.edFiles = null; TD.dirty = false; TD.draft = null; TD.edMeta = null; todoCleanupWorkspace(); const previous = todoReturnFocus; todoReturnFocus = null; if (!wasOver) renderMain(); if (previous?.element?.isConnected) previous.element.focus(); else { const candidates = [...root.querySelectorAll('[data-act]')]; (candidates.find(x => x.dataset.act === previous?.act && (!previous.id || x.dataset.id === previous.id)) || root.querySelector('[data-act=tdNew]'))?.focus(); } }
   function todoAskClose() {
     closeOverlay(); S.paletteOpen = true;
@@ -50,7 +59,7 @@
   HOME_ACTS.tdClose = () => { if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) return; if (todoHasChanges()) { todoAskClose(); return; } todoForceClose(); };
   HOME_ACTS.tdAskStay = () => { closeOverlay(); setTimeout(() => ($('#tdEd #tdeTitle') || $('#tdEd'))?.focus(), 30); };
   HOME_ACTS.tdAskDiscard = () => { if (typeof todoTaskQuit === 'function') todoTaskQuit(); closeOverlay(); todoForceClose(); };
-  HOME_ACTS.tdAskSave = async () => { closeOverlay(); TD.dirty = true; await todoSaveEditor(); if (TD.sel && !TD.saving && !TD.dirty && !TD.uncertain && !TD.subEdit) todoForceClose(); };
+  HOME_ACTS.tdAskSave = async () => { closeOverlay(); TD.dirty = true; await todoSaveEditor(); if (TD.sel && !TD.saving && !TD.dirty && !TD.uncertain && !TD.subEdit && !TD.subRecovery?.length) todoForceClose(); };
   // 편집창 바깥(어두운 배경)을 누르면 닫기. 글을 끌어 고르다 바깥에서 손을 뗀 경우는 닫지 않는다(누르기 시작도 배경일 때만).
   if (typeof root === 'object' && root && root.addEventListener) {
     let tdDownOnBackdrop = false;
