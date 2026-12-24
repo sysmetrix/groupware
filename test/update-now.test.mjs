@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import {createHash, webcrypto} from 'node:crypto';
 import {MOUNT_JS} from '../scripts/live-build.mjs';
 import {LS_SRC} from './lib/storage.mjs';
+import {updateStep, withdrawnList} from '../src/live/governance-model.mjs';
 
 const read = f => fs.readFileSync(new URL(`../src/live/wc/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 function pick(file, head) {
@@ -21,7 +22,7 @@ const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map
 const sha = s => createHash('sha256').update(s).digest('hex');
 const res = (body, ok = true) => ({ok, status: ok ? 200 : 404, json: async () => JSON.parse(body), text: async () => body});
 const BASE = 'https://sysmetrix.github.io/groupware/';
-const GOV = ['const UPDATE_BASE', 'const UPDATE_CACHE', 'async function updateFetch(', 'async function updateStore(', 'function updateApply(', 'async function updateNow(', 'async function autoUpdate(', 'function autoUpdateApply('];
+const GOV = ['const UPDATE_BASE', 'const UPDATE_CACHE', 'function updBack(', 'async function updateFetch(', 'async function updateStore(', 'function updateApply(', 'async function updateNow(', 'async function autoUpdate(', 'function autoUpdateApply('];
 
 function fakeCaches() {
   const map = new Map();
@@ -32,7 +33,7 @@ function env({bundle = '/*! BWYF groupware live bundle v0.99.0 */window.NEW = 1;
   const hash = claimed || sha(bundle);
   const ls = new Map(), ss = new Map(), caches = fakeCaches();
   const g = {
-    VERSION: '0.71.0', R: {compareVersions: cmp}, S: {open, settings}, allowed: f => f !== 'updateCheck' || policy, toast: spy(), logError: spy(), leavePane: spy(() => leave), renderNav: spy(),
+    VERSION: '0.71.0', R: {compareVersions: cmp, updateStep, withdrawnList}, updKnown: () => null, updDrop() {}, S: {open, settings}, allowed: f => f !== 'updateCheck' || policy, toast: spy(), logError: spy(), leavePane: spy(() => leave), renderNav: spy(),
     checkUpdate: spy(async () => (latest ? {latest} : {latest: '', err: 'x'})),
     crypto: webcrypto, TextEncoder, Uint8Array, Array, Error, Response,
     localStorage: {getItem: k => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, v)}, sessionStorage: {getItem: k => ss.get(k) ?? null, setItem: (k, v) => ss.set(k, v)},
@@ -133,12 +134,12 @@ test('autoUpdate stays off in the demo, under a blocking policy, when the user t
 test('updateFetch stops waiting on a stalled response: 10s for version info, 30s for the bundle, timers cleared', async () => {
   const delays = [], timers = new Map(); let seq = 0;
   function load(fetchImpl) {
-    const g = {R: {compareVersions: cmp}, POLICY: {}, crypto: webcrypto, TextEncoder, Uint8Array, Array, Error, JSON, String, AbortController};
+    const g = {VERSION: '0.71.0', R: {compareVersions: cmp, updateStep, withdrawnList}, POLICY: {}, crypto: webcrypto, TextEncoder, Uint8Array, Array, Error, JSON, String, AbortController};
     const ctx = vm.createContext({setTimeout: (f, ms) => { delays.push(ms); timers.set(++seq, f); return seq; }, clearTimeout: id => timers.delete(id), Promise, fetch: fetchImpl, ...g});
     return vm.runInContext(`${pick('safety/governance.js', 'const UPDATE_BASE')}\n${pick('safety/governance.js', 'async function updateFetch(')}\n;(updateFetch)`, ctx);
   }
   const bundle = '/*! BWYF groupware live bundle v0.99.0 */x', hash = sha(bundle);
-  const ok = load(async url => url === BASE + 'current.json' ? res(JSON.stringify({sha256: hash, file: `gw-live-${hash}.js`})) : res(bundle));
+  const ok = load(async url => url === BASE + 'current.json' ? res(JSON.stringify({sha256: hash, file: `gw-live-${hash}.js`, version: '0.99.0'})) : res(bundle));
   const u = await ok();
   assert.deepEqual([u.version, u.sha256], ['0.99.0', hash]);
   assert.deepEqual(delays, [10000, 30000], 'version info 10s, bundle 30s');
@@ -200,7 +201,7 @@ test('extension start: the launcher still appears when the groupware app is not 
 test('checkUpdate trusts the published site first and falls back to the GitHub release', async () => {
   const make = fetchImpl => {
     const saved = [];
-    const g = {VERSION: '0.71.0', R: {compareVersions: cmp}, allowed: () => true, store: {get: () => null, set: (k, v) => saved.push(v)}, AbortController, fetch: spy(fetchImpl)};
+    const g = {VERSION: '0.71.0', R: {compareVersions: cmp, updateStep, withdrawnList}, allowed: () => true, store: {get: () => null, set: (k, v) => saved.push(v)}, AbortController, fetch: spy(fetchImpl)};
     const fn = vm.runInContext(`${pick('safety/governance.js', 'const UPDATE_BASE')}\n${pick('safety/governance.js', 'async function checkUpdate(')}\n;(checkUpdate)`, vm.createContext({setTimeout, clearTimeout, Promise, Date, URL, JSON, String, ...g}));
     return {g, fn, saved};
   };

@@ -73,6 +73,22 @@ export function compareVersions(a, b) {
   for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; }
   return 0;
 }
+const UPD_VER = /^(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}$/;
+/** 운영자가 거둬들인 버전 목록(current.json의 withdrawn). X.Y.Z 꼴 문자열만, 겹침 없이, 높은 번호부터 20개까지. 배열이 아니면 빈 목록. */
+export function withdrawnList(v) {
+  if (!Array.isArray(v)) return [];
+  return [...new Set(v.filter(x => typeof x === 'string' && UPD_VER.test(x)))].sort((a, b) => compareVersions(b, a)).slice(0, 20);
+}
+/**
+ * 지금 버전(version)에서 배포 중인 버전(latest)으로 바꿔도 되는지: 'up'(더 새것) | 'back'(지금 버전이 거둬들여져 이전으로) | ''(바꾸지 않음).
+ * 배포 중인 버전 자체가 거둬들인 것이면 바꾸지 않고, 낮은 번호로는 지금 버전이 목록에 있을 때만 간다(옛 current.json을 받아도 내려가지 않게).
+ */
+export function updateStep(version, latest, withdrawn) {
+  const bad = withdrawnList(withdrawn);
+  if (!UPD_VER.test(version) || !UPD_VER.test(latest) || bad.includes(latest)) return '';
+  const c = compareVersions(latest, version);
+  return c > 0 ? 'up' : c < 0 && bad.includes(version) ? 'back' : '';
+}
 // 진단 보고서에서 개인정보 성격의 문자열을 가린다(사번·문서번호 숫자·이메일·전화).
 export function maskSensitive(s) {
   return String(s ?? '').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '***@***').replace(/\b01[016789][-\s]?\d{3,4}[-\s]?\d{4}\b/g, '***-****-****').replace(/(empSeq|loginId|사번)["':=\s]+[\w-]+/gi, '$1=***');
