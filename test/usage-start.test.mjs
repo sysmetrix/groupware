@@ -22,7 +22,7 @@ function harness({key = 'U1', booted = null, hidden = false} = {}) {
     document: {hidden, addEventListener: (_, f) => seen.push(f)}, requestAnimationFrame: f => frames.push(f), setTimeout: f => f(), setInterval: () => 0,
     R: {...B, ...U}, S: {settings: {}, open: false, view: '', a: null, raw: null}, HOME_ACTS: {}, VIEWS: [], VERSION: '1.0.0', CHAT_TOOLS: new Map(),
     getUserKey: () => c.page, getPrefix: () => c.currentKey + ':', full: false,
-    store: {get: (k, d) => (mem.has(c.currentKey + ':' + k) ? JSON.parse(mem.get(c.currentKey + ':' + k)) : d)},
+    store: {get: (k, d) => (mem.has(c.currentKey + ':' + k) ? JSON.parse(mem.get(c.currentKey + ':' + k)) : d), del: k => mem.delete(c.currentKey + ':' + k)},
     LS: {set: (k, v) => { if (c.full) throw new Error('quota'); mem.set(k, v); }},
     closeOverlay() {}, saveLocal() {}, toast() {}, download: (n, t) => c.files.push(t), copyText() {}, ic: () => '', esc: s => String(s), $: () => overlay,
   });
