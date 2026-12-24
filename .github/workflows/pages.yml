@@ -46,10 +46,38 @@ jobs:
     needs: gate
     if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    env:
+      # 거둬들일 버전(저장소 변수, 쉼표로 구분). 비어 있으면 평소대로 최신 커밋을 배포한다. docs/engineering/handover.md
+      GW_WITHDRAWN: ${{ vars.GW_WITHDRAWN }}
+    outputs:
+      back: ${{ steps.pick.outputs.back }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.gate.outputs.sha }}
+          fetch-depth: 100
+      - id: pick
+        env:
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: |
+          cp scripts/withdraw.mjs "$RUNNER_TEMP/withdraw.mjs"
+          node "$RUNNER_TEMP/withdraw.mjs" pick "$SHA"
+      - if: steps.pick.outputs.back == 'true'
+        # 돌아갈 커밋도 main에서 CI를 통과한 것이어야 한다.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ steps.pick.outputs.ref }}
+        run: |
+          passed="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$REF&branch=main&event=push&status=success" --jq .total_count)"
+          if [ "$passed" -lt 1 ]; then
+            echo "::error::돌아갈 커밋의 CI 통과 기록이 없어 배포하지 않습니다."
+            exit 1
+          fi
+          git checkout --detach "$REF"
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -58,6 +86,7 @@ jobs:
       - env:
           GW_SIGN_PRIVATE_KEY: ${{ secrets.GW_SIGN_PRIVATE_KEY }}
         run: node scripts/quick-install-page.mjs
+      - run: node "$RUNNER_TEMP/withdraw.mjs" stamp build/pages/current.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/pages
@@ -94,8 +123,9 @@ jobs:
     # 배포가 끝나면 그 버전의 GitHub 릴리스를 만든다(이미 있으면 건너뛴다).
     # v0.70 이하 설치본은 릴리스 번호로 새 버전을 확인하므로, 릴리스를 손으로 만들다 빠뜨리면 "최신"이라고 잘못 안내된다.
     runs-on: ubuntu-latest
-    needs: [gate, deploy]
-    if: needs.deploy.outputs.done == 'true'
+    needs: [gate, build, deploy]
+    # 거둬들인 버전으로는 릴리스를 새로 만들지 않는다.
+    if: needs.deploy.outputs.done == 'true' && needs.build.outputs.back != 'true'
     permissions:
       contents: write
     steps:
