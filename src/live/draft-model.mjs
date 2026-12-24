@@ -42,12 +42,12 @@ export function predictDraftMeta(model, {title = '', sourceDocNo = '', sourceTit
   }
   return {...PAT_DEFAULT, binder: (model && model.defaultBinder) || '', basis: '가장 많이 쓴 기록물철(확인 필요)', confidence: 'default'};
 }
-// "전략경영실-7679 (2026.10.23)" -> "전략경영실-7679(2026. 10. 23.)"
+// "예시부서-2010 (2026.10.23)" -> "예시부서-2010(2026. 10. 23.)"
 export function formatRunRef(runday = '') {
   const m = String(runday).match(/^\s*(\S+?)\s*\((\d{4})\.(\d{1,2})\.(\d{1,2})\)/);
   return m ? `${m[1]}(${m[2]}. ${Number(m[3])}. ${Number(m[4])}.)` : String(runday || '').trim();
 }
-// 참조문서 칸에 표시되는 형식: 전략경영실-7679(2026. 10. 23., "제목")
+// 참조문서 칸에 표시되는 형식: 예시부서-2010(2026. 10. 23., "제목")
 export function formatRefDoc(runday = '', title = '') {
   const r = formatRunRef(runday).replace(/\.\)$/, '.');
   return r ? `${r.replace(/\.$/, '')}., "${title}")`.replace(/\.\.,/, '.,') : '';
@@ -327,7 +327,7 @@ export function binderMatch(name, labels = []) {
 /** 표를 넣을 줄: '  나. 지출내역', '  나. 지급계획' 등(뒤에 다른 글이 없는 줄). */
 export const PAY_TABLE_ANCHOR = /^\s*[가-하]\.\s*(?:지급|지출|집행)\s*(?:계획|내역|명세)\s*$/;
 // 재단 지급 건의의 '나. 지출내역(지급계획)' 표: (단위: 원) · 회색 머리글[일시|장소|대상 및 인원|산출내역(식·금액)|비고] · 내역 줄 · 합계 줄.
-// 2026-12-06 실제 지급 건의(전략경영실-8657)의 표 서식(굴림체 11pt, 실선 0.43pt, 칸 너비)을 따랐다. 그룹웨어 한글 편집기에 HTML로 넣는다.
+// 2026-12-06 실제 지급 건의의 표 서식(굴림체 11pt, 실선 0.43pt, 칸 너비)을 따랐다. 그룹웨어 한글 편집기에 HTML로 넣는다.
 const PT_W = [112, 134, 96, 124, 79, 67];
 const ptEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const ptWon = n => Math.round(Number(n) || 0).toLocaleString('ko-KR');
@@ -414,7 +414,7 @@ export function goodsCells({items = [], purpose = '', budget = {}, due = {}, tot
 }
 
 // ---------- 지출결의서(기안포함) 기안 본문 (v1.76) ----------
-// 지급 건의 → 지출결의서(기안포함)의 기안 칸. 2026-12-06 실제 결의서(전략경영실-8553·7318)와 그 건의(8401·7097)를 대조한 규칙:
+// 지급 건의 → 지출결의서(기안포함)의 기안 칸. 2026-12-06 실제 결의서와 그 건의를 대조한 규칙:
 // 1. 건의 문서번호(시행일)호와 관련입니다. / 2. 사업명을 다음과 같이 지급합니다. / 가. 지급금액 / 나. 지급내역(표) / 다·라는 건의 그대로 / 붙임 지급관련서류 1부.  끝.
 const kianJosa = w => { const c = String(w || '').trim().slice(-1), k = c.charCodeAt(0) - 0xac00; return k >= 0 && k <= 11171 ? (k % 28 ? '을' : '를') : '을(를)'; };
 export function expenseKianLines(proposalBody = '', {runRef = '', subject = '', total = 0} = {}) {

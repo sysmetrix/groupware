@@ -4,7 +4,7 @@ import {gsyncTitle, gsyncKindOfTitle, gsyncParseDayText, gsyncNormalizeExisting,
 
 const NOW = new Date('2026-11-10T12:00:00+09:00');
 const CALS = [{id: 'a@gmail.com', name: '1 Daily'}, {id: 'att@group.calendar.google.com', name: '5 BWYF 근태'}, {id: 'per@group.calendar.google.com', name: '4 BWYF 개인'}];
-const app = o => ({empCd: '900025', korNm: '한서진', atNm: '관내출장', startDt: '20261110', endDt: '20261110', startTm: '0900', endTm: '1800', appDt: '20261105', appSq: '1', approState: '1', deleteReqYn: 'N', docdelYn: 'Y', title: '(11-10)관내출장(한서진)', noDoc: '전략경영실-8000', reason: '업무 협의', place: '부천시청', appTm: 480, ...o});
+const app = o => ({empCd: '900025', korNm: '한서진', atNm: '관내출장', startDt: '20261110', endDt: '20261110', startTm: '0900', endTm: '1800', appDt: '20261105', appSq: '1', approState: '1', deleteReqYn: 'N', docdelYn: 'Y', title: '(11-10)관내출장(한서진)', noDoc: '예시부서-2011', reason: '업무 협의', place: '부천시청', appTm: 480, ...o});
 
 test('gsyncKind maps attendance names, ignores unknown', () => {
   assert.equal(gsyncKind('관내출장'), 'trip'); assert.equal(gsyncKind('사외교육'), 'trip');
@@ -30,9 +30,9 @@ test('gsyncDates: timed, all-day, multi-day, midnight, invalid', () => {
 });
 
 test('gsyncAttendMemo follows the skill format per kind', () => {
-  assert.equal(gsyncAttendMemo(app({}), 'trip'), '(11-10)관내출장(한서진), 전략경영실-8000\n- 출장목적: 업무 협의\n- 행선지: 부천시청');
-  assert.equal(gsyncAttendMemo(app({atNm: '연장근무', title: '(10-14)시간외근무신청(한서진)', noDoc: '전략경영실-7421', reason: '마감 작업', place: ''}), 'ot'), '(10-14)시간외근무신청(한서진), 전략경영실-7421\n- 근무내용: 마감 작업');
-  assert.equal(gsyncAttendMemo(app({atNm: '대체휴가', title: '(10-26)대체휴가(한서진)', noDoc: '전략경영실-7661', reason: '보상 대체휴가 사용', place: ''}), 'leave'), '(10-26)대체휴가(한서진), 전략경영실-7661\n- 휴고사유: 보상 대체휴가 사용');
+  assert.equal(gsyncAttendMemo(app({}), 'trip'), '(11-10)관내출장(한서진), 예시부서-2011\n- 출장목적: 업무 협의\n- 행선지: 부천시청');
+  assert.equal(gsyncAttendMemo(app({atNm: '연장근무', title: '(10-14)시간외근무신청(한서진)', noDoc: '예시부서-2006', reason: '마감 작업', place: ''}), 'ot'), '(10-14)시간외근무신청(한서진), 예시부서-2006\n- 근무내용: 마감 작업');
+  assert.equal(gsyncAttendMemo(app({atNm: '대체휴가', title: '(10-26)대체휴가(한서진)', noDoc: '예시부서-2009', reason: '보상 대체휴가 사용', place: ''}), 'leave'), '(10-26)대체휴가(한서진), 예시부서-2009\n- 휴고사유: 보상 대체휴가 사용');
   assert.equal(gsyncAttendMemo(app({reason: '', place: '', title: '', noDoc: ''}), 'leave').startsWith('(11-10)관내출장(한서진)'), true); // 제목·문서번호가 없어도 깨지지 않는다
   assert.equal(gsyncAttendMemo(app({reason: '줄\n바꿈   공백'}), 'trip').includes('- 출장목적: 줄 바꿈 공백'), true);
 });
@@ -114,7 +114,7 @@ test('gsyncMatch and plan with existing Google events: exact / similar / none / 
     app({startDt: '20261113', endDt: '20261113', noDoc: 'H-1', appSq: '5', approState: '0'}),
   ];
   const p = gsyncPlan({apps, me: '900025', cals: CALS, now: NOW, existing});
-  assert.deepEqual(p.items.map(i => [i.docNo, i.state]), [['L-1', 'similar'], ['전략경영실-8000', 'synced'], ['N-1', 'ready'], ['U-1', 'unverified'], ['H-1', 'hold']]);
+  assert.deepEqual(p.items.map(i => [i.docNo, i.state]), [['L-1', 'similar'], ['예시부서-2011', 'synced'], ['N-1', 'ready'], ['U-1', 'unverified'], ['H-1', 'hold']]);
   assert.equal(p.items[0].match.cal, '1 Daily'); assert.equal(p.items[1].verified, 'google'); assert.equal(p.compared, true);
   assert.deepEqual(p.counts, {ready: 1, hold: 1, synced: 1, similar: 1, unverified: 1});
   assert.deepEqual(gsyncNeedDates(p.items), ['20261109', '20261110', '20261111', '20261112']); // 보류 건의 날은 제외

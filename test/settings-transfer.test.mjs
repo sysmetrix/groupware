@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setxBuild, setxParse, setxFileName, SETX_KIND, SETX_VERSION, SETX_KEYS} from '../src/live/settings-transfer.mjs';
 
-const CAL = 'e142f88deed8876c3e0f96578c6ce1e03c725948bfd953c60cb56c28ab16c4fd@group.calendar.google.com';
+const CAL = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef@group.calendar.google.com';
 const SETTINGS = {
   refreshMin: 10, notify: true, mailCount: 200, days: 14, fontSize: 'l', theme: 'dark', urgentWords: ['행정사무감사', ' 시의회 '],
   roles: {deptReceiver: true, distributor: false, sender: true, extra: 'x'},

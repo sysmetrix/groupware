@@ -19,7 +19,7 @@ test('결재완료된 내 상신문서는 닫을 때 묻지 않는다', () => {
   assert.equal(h.api.paneDocDone(), true); assert.equal(h.api.leavePane(), true); assert.equal(h.confirms(), 0); assert.equal(h.S.pane.dirty, false);
 });
 test('결재중 문서는 입력이 있으면 짧게 한 번 묻는다', () => {
-  const h = harness({pane: {url: URL_OF('111'), dirty: true}, a: lists('submitted', '결재중(서원하)')});
+  const h = harness({pane: {url: URL_OF('111'), dirty: true}, a: lists('submitted', '결재중(한서진)')});
   assert.equal(h.api.paneDocDone(), false); assert.equal(h.api.leavePane(), false); assert.equal(h.confirms(), 1);
   assert.ok(h.message().length < 60, '경고 문구는 한 줄로 짧게: ' + h.message());
 });

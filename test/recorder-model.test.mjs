@@ -29,7 +29,7 @@ test('주민등록번호·카드번호·계좌번호로 보이는 값은 저장�
   assert.deepEqual(steps.map(s => s.value), ['홍길동', '{{주민등록번호}}', '{{계좌번호}}', '{{카드번호}}']);
   assert.ok(!/1234567|456789|4111/.test(JSON.stringify(steps)));
   assert.ok(M.rcVars(steps).every(v => v.secret));
-  for (const ok of [field('금액', '1234567'), field('일자', '2026-12-23'), field('문서번호', '전략경영실-1234'), field('연락처', '032-123-4567')]) assert.equal(M.rcSecretKind(ok), '', ok.value);
+  for (const ok of [field('금액', '1234567'), field('일자', '2026-12-23'), field('문서번호', '예시부서-1234'), field('연락처', '032-123-4567')]) assert.equal(M.rcSecretKind(ok), '', ok.value);
 });
 
 test('바뀌는 값의 이름은 칸 이름을 쓰고 겹치면 번호를 붙인다. 띄어쓴 이름도 그대로 채워진다', () => {

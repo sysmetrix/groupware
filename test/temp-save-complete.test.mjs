@@ -36,7 +36,7 @@ test('임시저장: 경고창이 뜨고 창이 그대로면 실패로 알리고,
   const b = loadTempSave({afterClick: () => { closed = true; }, lists: [[], [{docId: '9', title: '다른 문서', at: '2026-12-06 16:00:00'}]]});
   const r2 = await b.ctx.tempSaveDoc(b.doc, () => closed, '결과보고', () => true);
   assert.equal(r2.ok, false); assert.match(r2.detail, /찾지 못했습니다/);
-  const c = loadTempSave({afterClick: () => { closed = true; }, lists: [[], [{docId: '7', title: '(12-07)관내출장(서원하)', at: '2026-12-06 16:20:00'}]]});
+  const c = loadTempSave({afterClick: () => { closed = true; }, lists: [[], [{docId: '7', title: '(12-07)관내출장(한서진)', at: '2026-12-06 16:20:00'}]]});
   closed = false;
   const r3 = await c.ctx.tempSaveDoc(c.doc, () => closed, '', null);
   assert.equal(r3.ok, true, '제목을 모를 때(근태 연동 결재)는 새로 생긴 문서'); assert.equal(r3.docId, '7');
