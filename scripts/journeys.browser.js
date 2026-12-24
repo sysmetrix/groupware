@@ -21,6 +21,8 @@
   const nav = async v => { click($(`nav a[data-act="view"][data-v="${v}"]`)); await wait(400); return until(() => { const a = $(`nav a[data-v="${v}"]`); return a && (a.getAttribute('aria-current') || a.classList.contains('on') || a.classList.contains('active')) ? a : null; }, 3000); };
   const closeAll = async () => { for (const sel of ['[data-act="closeHelp"]', '[data-act="closePane"]']) { const b = $(sel); if (b) { b.click(); await wait(200); } } };
   const noDanger = () => $$('button').filter(b => /^(상신|결재|임시저장|삭제|발송|보내기 실행)$/.test(text(b)));
+  // 앱은 사람이 실제로 적은 입력(isTrusted)만 '적던 내용'으로 센다. 그래서 값을 바로 넣지 않고 브라우저의 입력 명령으로 적는다.
+  const type = (el, v) => { if (!el) return; el.focus(); el.select(); document.execCommand('insertText', false, v); };
 
   // 비서에게 한마디 하고 답을 기다린다. 돌려주는 값: 새로 생긴 비서 말풍선들의 글과 카드.
   const ask = async q => {
@@ -212,6 +214,21 @@
   check('다시 Esc를 누르면 창과 고른 값이 그대로임', $('.att-dlg') && !$('.ov-discard') && $('.att-dlg input[name="att_type"]:checked')?.value === kind?.value);
   escKey(); await wait(150); click($('[data-act="ovDiscardYes"]')); await wait(150);
   check('닫기를 고르면 닫힘', !$('.att-dlg'));
+  // v1.228: 신청서를 채우기 전에 멈추면(둘러보기에는 신청서 양식이 없다) 적은 값으로 준비 창을 다시 연다. 자동으로 신청하지는 않는다.
+  click($('main [data-act="quickAtt"][data-t="trip"]')); await until(() => $('.att-dlg #att_visit'), 4000); await wait(120);
+  type($('.att-dlg #att_visit'), '(예시)시청'); type($('.att-dlg #att_purpose'), '예시 협의'); type($('.att-dlg #att_title'), '직접 고친 제목');
+  const pick = (name, v) => $$(`.att-dlg input[name="${name}"]`).find(x => x.value === v);
+  click(pick('att_tr', '대중교통')); await wait(80); click(pick('att_binder', $$('.att-dlg input[name="att_binder"]')[0]?.value)); await wait(80);
+  const attVals = () => JSON.stringify(['att_visit', 'att_purpose', 'att_title', 'att_s', 'att_e'].map(id => $('.att-dlg #' + id)?.value).concat(['att_type', 'att_kind', 'att_tr', 'att_binder'].map(k => $(`.att-dlg input[name="${k}"]:checked`)?.value)));
+  const attBefore = attVals();
+  click($('.att-dlg #askOk'));
+  const reopen = await until(() => $('[data-act="attReopen"]'), 20000);
+  check('신청 전에 멈추면 [적은 값으로 다시 열기]가 나옴', reopen && !$('.att-dlg #askOk'), text($('.toast')) || text($('#overlay')).slice(0, 120));
+  click(reopen); await until(() => $('.att-dlg #att_visit'), 4000); await wait(120);
+  check('다시 연 창에 적은 값이 모두 그대로임', /시청/.test(attBefore) && attVals() === attBefore, `${attBefore} → ${attVals()}`);
+  escKey(); await wait(150);
+  check('다시 연 창도 Esc로 바로 닫히지 않고 물음', $('.att-dlg .ov-discard'), '묻지 않고 닫혔습니다');
+  click($('[data-act="ovDiscardYes"]')); await wait(150); await closeAll();
 
   // ---------- 3. 결과보고 기안 ----------
   journey = '3. 결과보고 기안';
@@ -659,8 +676,6 @@
   click(await until(() => $('[data-act="bMode"][data-v="card"]')));
   await until(() => $('[data-act="expAudit"]'), 5000);
   const expDlg = () => $('[role="dialog"][aria-label="지출 내역 확인"]'), fld = k => $(`#expForm [data-f="${k}"]`);
-  // 앱은 사람이 실제로 적은 입력(isTrusted)만 '적던 내용'으로 센다. 그래서 값을 바로 넣지 않고 브라우저의 입력 명령으로 적는다.
-  const type = (el, v) => { if (!el) return; el.focus(); el.select(); document.execCommand('insertText', false, v); };
   const cardBox = () => $('[data-exp-pick="card"]'), chips = () => $$('[data-exp-pick="card"] .chip'), moreBtn = () => $('[data-exp-pick="card"] [data-act="expMore"]');
   const openExp = async () => {
     click($('[data-act="expAudit"]'));
