@@ -1,6 +1,6 @@
 {
   "name": "groupware-assistant",
-  "version": "1.230.0",
+  "version": "1.231.0",
   "private": true,
   "type": "module",
   "description": "GW 비서: 더존 Amaranth 10 그룹웨어 위에서 도는 브라우저 업무 비서",
@@ -27,6 +27,7 @@
     "e2e": "node scripts/e2e.mjs",
     "visual:snap": "node scripts/visual-snap.mjs",
     "eval:chat": "node scripts/eval-chat.mjs",
+    "eval:ai": "node scripts/eval-ai.mjs",
     "usage:report": "node scripts/usage-report.mjs"
   }
 }

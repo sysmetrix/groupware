@@ -41,6 +41,8 @@
   }
   /** 지금 쓰는 버전이 거둬들여져 배포 중인 이전 버전으로 돌아가야 하는지. 배포 사이트의 답으로만 판단한다(GitHub 릴리스는 거둬들임을 모른다). */
   function updBack(i) { return !!(i && i.src === 'pages' && R.updateStep(VERSION, i.latest, i.withdrawn) === 'back'); }
+  /** 먼저 받는 PC가 아니라서 이 버전을 저절로 바꾸지 않고 기다리는 시각(ms). 0이면 기다리지 않는다. */
+  const updWait = i => (i && i.latest ? R.updateHold(VERSION, i.latest, i, S.settings.updateEarly === true) : 0);
   /** 받아 둔 것이 거둬들인 버전이거나 더는 바꿀 까닭이 없는 낮은 버전이면 버린다. 확장 보관본은 거둬들인 것만 지우고 다른 판은 둔다. */
   function updDrop() {
     const i = updKnown(), u = S.updReady, bad = R.withdrawnList(i && Array.isArray(i.withdrawn) ? i.withdrawn : u && u.withdrawn);
@@ -70,7 +72,7 @@
    * 배포 사이트에서 최신 묶음을 받아 SHA-256(및 공개키 설정 시 ECDSA P-256 서명)과 버전이 맞을 때만 돌려준다: {src, sha256, version, sig, withdrawn}.
    * 배포 중인 버전이 바꿀 대상이 아니면(같거나 낮은 버전, 거둬들인 버전) 실행 파일을 받지 않고 null.
    */
-  async function updateFetch() {
+  async function updateFetch(auto) {
     const opt = {cache: 'no-store', credentials: 'omit', redirect: 'error'};
     // 응답이 오지 않으면 autoUpdate 의 S.updBusy 가 켜진 채 남아 다음 자동 확인과 '지금 바꾸기'가 막힌다.
     // 버전 정보는 10초, 실행 파일(약 2MB)은 30초까지만 기다리고 중단한다(checkUpdate 와 같은 방식).
@@ -90,6 +92,7 @@
     if (!/^\d+\.\d+\.\d+$/.test(m.version || '')) throw new Error('버전 정보에 버전 번호가 없습니다');
     const withdrawn = R.withdrawnList(m.withdrawn);
     if (!R.updateStep(VERSION, m.version, withdrawn)) return null;
+    if (auto && updWait({...m, latest: m.version, withdrawn})) return null; // 사람이 누른 '지금 바꾸기'는 기다리지 않는다
     const src = await get(UPDATE_BASE + m.file, 30000, '실행 파일', r => r.text());
     const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(src));
     if (Array.from(new Uint8Array(d), x => x.toString(16).padStart(2, '0')).join('') !== m.sha256) throw new Error('실행 파일 무결성 확인 실패');
@@ -192,10 +195,11 @@
     const i = await checkUpdate(!!force);
     if (S.updBusy) return; // 확인을 기다리는 사이 다른 확인이 이미 받기 시작했다
     if (!i || !i.latest || (R.compareVersions(i.latest, VERSION) <= 0 && !updBack(i))) return;
+    if (updWait(i)) return;
     if (!S.updReady || R.compareVersions(i.latest, S.updReady.version) > 0) {
       S.updBusy = true;
       try {
-        const u = await updateFetch();
+        const u = await updateFetch(true);
         if (!u) return;
         await updateStore(u);
         S.updReady = u;
@@ -264,7 +268,7 @@
         const {j: m} = await get(UPDATE_BASE + 'current.json', {cache: 'no-store', credentials: 'omit', redirect: 'error'});
         if (m && /^\d+\.\d+\.\d+$/.test(m.version || '') && /^[a-f0-9]{64}$/.test(m.sha256 || '')) {
           const withdrawn = R.withdrawnList(m.withdrawn), bad = withdrawn.includes(m.version); // 배포 중인 버전 자체를 거둬들였으면 최신이라고 알리지 않는다
-          return done({at: Date.now(), latest: bad ? '' : m.version, err: bad ? `배포 중인 v${m.version}은 운영자가 거둬들인 버전입니다` : '', url: UPDATE_BASE, src: 'pages', withdrawn});
+          return done({at: Date.now(), latest: bad ? '' : m.version, err: bad ? `배포 중인 v${m.version}은 운영자가 거둬들인 버전입니다` : '', url: UPDATE_BASE, src: 'pages', withdrawn, ...(Number.isFinite(m.holdUntil) ? {holdUntil: m.holdUntil} : {})});
         }
         break; // 응답은 왔지만 버전이 없다(예전 배포): 다시 받아도 같으니 ②로
       } catch (e) { why1 = why(e); }

@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 41 | 18 | 4 | 9 | 43 | 6 | 13 | 13 | 19 | 8 |  |
+| **core** | · | 9 | 41 | 18 | 4 | 9 | 43 | 6 | 14 | 13 | 19 | 8 |  |
 | **home** | 41 | · | 13 | 6 | 1 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 48 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
 | **schedule** | 34 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
@@ -24,11 +24,11 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 808: 다른 영역 402, 같은 영역 다른 파일 316, 같은 파일 59, 조각 밖 31.
+전체 810: 다른 영역 403, 같은 영역 다른 파일 316, 같은 파일 60, 조각 밖 31.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 125 | 81 | 34 | 2 | 8 |
+| core | 126 | 82 | 34 | 2 | 8 |
 | home | 50 | 41 | 6 | 1 | 2 |
 | todo | 117 | 40 | 68 | 8 | 1 |
 | schedule | 13 | 11 | 2 | 0 | 0 |
@@ -36,13 +36,13 @@
 | budget | 65 | 37 | 20 | 8 | 0 |
 | work | 53 | 34 | 6 | 7 | 6 |
 | drafting | 25 | 14 | 7 | 3 | 1 |
-| safety | 23 | 9 | 0 | 14 | 0 |
+| safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 158 | 62 | 79 | 15 | 2 |
 | settings | 36 | 27 | 5 | 1 | 3 |
 | policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (183)
+## 뼈대(core)가 기능 영역을 부르는 곳 (184)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -110,6 +110,7 @@
 | `showNoticeIfNeeded` | safety/governance.js | core/lifecycle.js |
 | `updateStop` | safety/governance.js | core/lifecycle.js |
 | `updBack` | safety/governance.js | core/changelog.js, core/views.js |
+| `updWait` | safety/governance.js | core/changelog.js |
 | `calNewEvent` | schedule/calendar-month.js | core/views.js |
 | `calSources` | schedule/gcal-view.js | core/views.js |
 | `gcalEmailChanged` | schedule/gcal.js | core/events.js |
@@ -501,7 +502,7 @@
 
 ### safety: 안전·관리: 기록기, 거버넌스(정책·데이터 관리·진단·업데이트)
 
-공개 이름 15개.
+공개 이름 16개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -520,6 +521,7 @@
 | `showNoticeIfNeeded` | safety/governance.js | core |
 | `updateStop` | safety/governance.js | core |
 | `updBack` | safety/governance.js | core |
+| `updWait` | safety/governance.js | core |
 
 ### chat: 비서 대화·AI: 대화 화면, 엔진, 도구, 이해 기능, AI 지시창
 

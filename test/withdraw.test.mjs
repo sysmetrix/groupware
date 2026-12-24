@@ -10,7 +10,7 @@ test('비어 있으면 평소대로 최신 커밋을 배포하고 배포 정보�
   assert.deepEqual(parseWithdrawn(undefined), []);
   assert.equal(pickCommit(C, []).sha, 'd');
   const m = {version: '1.231.0', sha256: 'x'};
-  assert.equal(stampMeta(m, []), m);
+  assert.deepEqual(stampMeta(m, []), m);
 });
 test('거둬들인 버전은 건너뛰고 직전 버전의 마지막 커밋을 고른다', () => {
   assert.deepEqual(parseWithdrawn('v1.231.0, 1.230.0 1.230.0'), ['1.231.0', '1.230.0']);

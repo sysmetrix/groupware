@@ -89,6 +89,15 @@ export function updateStep(version, latest, withdrawn) {
   const c = compareVersions(latest, version);
   return c > 0 ? 'up' : c < 0 && bad.includes(version) ? 'back' : '';
 }
+/**
+ * 먼저 받는 PC가 아니면 새 버전을 저절로 바꾸지 않고 기다릴 시각(ms), 기다리지 않으면 0. holdUntil은 배포 사이트가 알린 값.
+ * 거둬들인 버전을 쓰는 PC와 이전 버전으로 돌아가는 길은 기다리지 않는다. 72시간보다 먼 값은 잘못된 값이나 틀린 PC 시계로 보고 따르지 않는다.
+ */
+export function updateHold(version, latest, info, early, now = Date.now()) {
+  const t = info && info.holdUntil;
+  if (early || !Number.isFinite(t) || t <= now || t - now > 72 * 3600e3) return 0;
+  return updateStep(version, latest, info.withdrawn) === 'up' && !withdrawnList(info.withdrawn).includes(version) ? t : 0;
+}
 // 진단 보고서에서 개인정보 성격의 문자열을 가린다(사번·문서번호 숫자·이메일·전화).
 export function maskSensitive(s) {
   return String(s ?? '').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '***@***').replace(/\b01[016789][-\s]?\d{3,4}[-\s]?\d{4}\b/g, '***-****-****').replace(/(empSeq|loginId|사번)["':=\s]+[\w-]+/gi, '$1=***');
