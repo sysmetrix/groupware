@@ -18,7 +18,7 @@ async function notifications(items) {
 test('통합알림: 하이픈·점·숫자 날짜를 같은 날로 묶고 최신순, 날짜 미상은 맨 뒤 한 묶음', async () => {
   const api = await notifications([
     {title:'메일 A', time:'202611200157', type:'MAIL', read:true},
-    {title:'결재 B', head:'[결재진행] 결재자:이승봉', time:'2026-11-20 08:46', type:'EAPPROVAL'},
+    {title:'결재 B', head:'[결재진행] 결재자:이가람', time:'2026-11-20 08:46', type:'EAPPROVAL'},
     {title:'모름 C', time:'', type:'BOARD'},
     {title:'배부 D', time:'2026.11.19 18:29', type:'EAPPROVAL'},
     {title:'발송 E', time:'2026-11-19 15:28', type:'EAPPROVAL'},
@@ -30,7 +30,7 @@ test('통합알림: 하이픈·점·숫자 날짜를 같은 날로 묶고 최신
   assert.deepEqual(days, ['2026.11.20', '2026.11.19', '날짜 미상']);
   const titles = [...html.matchAll(/<\/i>([^<]+)<\/b>/g)].map(m => m[1]);
   assert.deepEqual(titles, ['결재 B', '메일 A', '배부 D', '발송 E', '모름 C']);
-  assert.match(html, /\[결재진행\] 결재자:이승봉/, '제목과 다른 머리말은 보조 줄에 남는다');
+  assert.match(html, /\[결재진행\] 결재자:이가람/, '제목과 다른 머리말은 보조 줄에 남는다');
   assert.doesNotMatch(html, /class="card2"/, '알림은 상자가 아니라 한 줄 목록');
   assert.match(html, /class="vh">읽음 · /, '읽음 상태는 낭독기용 글자로 남는다');
 });
