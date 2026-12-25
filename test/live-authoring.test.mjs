@@ -130,7 +130,7 @@ function draftEnv({title = '', body = '', filled, base, answers: a = [], ask}) {
   const g = {R: DRAFT_R, currentKey: 'u1', getUserKey: () => 'u1', S: {pane: {url: ''}}, ...(ask ? {askConfirm: ask} : {}), confirm: answers(a), installGuard: spy(), setNative: spy(), AUTO: {running: false, blocked: []}, window: {addEventListener() {}}, setTimeout() {}, wait: async () => {}};
   return {g, f, input, ctrl, api: run(g, DRAFT, '{preflight, fillDraft}')};
 }
-const SPEC = {title: '새 기안', meta: {}, body: {text: '1. 새 본문\r\n2. 둘째 줄', lines: ['1. 새 본문', '2. 둘째 줄'], hang: [false, false]}};
+const SPEC = {title: '새 기안', meta: {}, body: {text: '1. 새 본문\r\n2. 둘째 줄', lines: ['1. 새 본문', '2. 둘째 줄']}};
 
 test('preflight asks before replacing an existing HWP body with a new one; decline stops before any write', async () => {
   const t = draftEnv({body: '사용자가 쓴 본문', answers: [false]});

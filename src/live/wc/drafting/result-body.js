@@ -14,6 +14,7 @@
       [...names[3], '소요예산', '예산'],
       [...names[4], '주요내용'],
     ];
+    const blank = v => (typeof R === 'object' && typeof R.planEstimateBlank === 'function' ? R.planEstimateBlank(v) : v); // 계획의 '내외' 숫자를 실적처럼 옮기지 않는다
     const clean = v => typeof v === 'string' || Number.isFinite(v) ? String(v).replace(/\s+/g, ' ').trim() : '';
     const docNo = clean(plan?.docNo), title = clean(plan?.title);
     const kind = /참가\s*(계획|결과)/.test(title) ? '참가' : /운영\s*(계획|결과)/.test(title) ? '운영' : '추진';
@@ -32,7 +33,7 @@
         if (!raw.trim()) continue;
         const m = raw.match(planItemRe);
         if (m) {
-          let body = m[1];
+          let body = blank(m[1]);
           const lm = body.match(/^([^:：]{1,24})\s*([:：])\s*(.*)$/);
           if (lm) {
             const norm = lm[1].replace(/\s+/g, '');
@@ -43,7 +44,7 @@
             else if (gi === 2) body = body.replace(/\s*※.*$/, '');
           }
           items.push({body, label: lm ? lm[1] : ''});
-        } else items.push({raw});
+        } else items.push({raw: blank(raw)});
       }
       // 계획서에 그 항목이 없어도 확인한 실적을 버리지 않는다. 인원은 대상 바로 아래, 나머지는 끝에 붙인다.
       [0, 1, 2, 3, 4].forEach(gi => {
@@ -55,8 +56,7 @@
       });
       let n = 0; for (const x of items) lines.push(x.raw !== undefined ? x.raw : `  ${koOrd[n++] || n}. ${x.body}`);
       lines.push('', '붙임  결과보고서 1부.  끝.');
-      const hang = lines.map(l => typeof R === 'object' && typeof R.textWidthPt === 'function' ? /^ {2}[가-하]\.\s/.test(l) && R.textWidthPt(l) > 440 : false);
-      return {lines, text: lines.join('\n'), hang, notes: ['운영계획서의 가·나·다 항목 형식을 그대로 이어받았습니다. 실적 수치는 최종 확인 후 제출하세요.']};
+      return {lines, text: lines.join('\n'), notes: ['운영계획서의 가·나·다 항목 형식을 그대로 이어받았습니다. 실적 수치는 최종 확인 후 제출하세요.']};
     }
     const source = typeof referenceTemplate === 'string' ? referenceTemplate : /결과\s*보고/.test(referenceTemplate?.title || '') ? referenceTemplate.body : '';
     const labels = new Map();
@@ -80,5 +80,5 @@
     lines.push('', '붙임  결과보고서 1부.  끝.');
     const notes = [borrowed ? `과거 결과보고의 항목명과 순서 ${borrowed}개를 사용했습니다. 이전 실적·붙임은 가져오지 않았습니다.` : '표준 결과보고 순서를 사용했습니다. 계획 수치·붙임은 가져오지 않았습니다.'];
     if (missing.length) notes.push('제출 전 확인: ' + missing.join(', '));
-    return {lines, text: lines.join('\n'), hang: lines.map(() => false), notes};
+    return {lines, text: lines.join('\n'), notes};
   }

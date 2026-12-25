@@ -325,7 +325,8 @@
     return {ok: true, detail: `${name} 결재선 반영: ${seq.join(' → ')} (결재자와 결재란 다시 읽음)${line.note ? ` · ${line.note}` : ''}`};
   }
   // 참조문서 고르기(pickRefDoc)는 drafting/result-evidence.js 에 있다(결과보고의 근거 계획서를 참조문서로 담는 일).
-  // 본문: 조직 서식 그대로 줄바꿈하고, 줄이 넘어갈 항목에는 96pt 내어쓰기(문단 모양)를 적용한다
+  // 본문: 조직 서식 그대로 줄바꿈하고, 번호·항목 줄마다 결재문서와 같은 문단 모양을 준다.
+  // 둘째 줄은 값이 시작하는 자리에 맞추고(내어쓰기), 왼쪽 정렬에 낱말 단위로 줄을 넘긴다(BreakNonLatinWord 0). 양쪽 정렬·글자 단위인 기본값은 "편/성목"처럼 낱말을 자른다.
   function putBody(f, body) {
     const d = f.contentDocument;
     const ctrl = d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl;
@@ -334,26 +335,20 @@
     ctrl.PutFieldText('_F_CONTENTS_', String(body.text).replace(/\r\n?|\n/g, '\r\n'));
     ctrl.MoveToField('_F_CONTENTS_', true, true, true);
     const st = ctrl.GetPos();
-    let shaped = 0;
-    body.hang.forEach((h, i) => {
-      if (!h) return;
-      ctrl.SetPos(st.list, st.para + i, 0);
-      const act = ctrl.CreateAction('ParagraphShape');
-      const set = act.CreateSet();
-      act.GetDefault(set);
-      set.SetItem('LeftMargin', 0); set.SetItem('Indentation', -19200); set.SetItem('AlignType', 1);
-      if (act.Execute(set)) shaped++;
-    });
+    const want = String(body.text).split(/\r\n?|\n/).map((l, i) => [i, Math.round(R.draftIndentPt(l) * 200)]).filter(([, pt]) => pt); // 1pt = 200
+    const shape = i => { ctrl.SetPos(st.list, st.para + i, 0); const act = ctrl.CreateAction('ParagraphShape'), set = act.CreateSet(); act.GetDefault(set); return [act, set]; };
+    for (const [i, pt] of want) {
+      const [act, set] = shape(i);
+      set.SetItem('LeftMargin', 0); set.SetItem('Indentation', -pt); set.SetItem('AlignType', 1); set.SetItem('BreakNonLatinWord', 0);
+      act.Execute(set);
+    }
+    const shaped = want.filter(([i, pt]) => { const set = shape(i)[1]; return Number(set.Item('Indentation')) === -pt && Number(set.Item('AlignType')) === 1 && Number(set.Item('BreakNonLatinWord')) === 0; }).length;
     ctrl.MoveToField('_F_CONTENTS_', true, true, true);
-    let html = '';
-    try { ctrl.Run('SelectAll'); html = String(ctrl.GetTextFile('HTML', 'saveblock') || ''); } finally { try { ctrl.Run('Cancel'); } catch {} }
-    const hung = (html.match(/margin-left:96\.0pt;text-align:left;text-indent:-96\.0pt;/g) || []).length;
     const text = String(ctrl.GetFieldText('_F_CONTENTS_') || '').replace(/\r?\n/g, '\n');
     const same = text === body.text.replace(/\r?\n/g, '\n');
     try { ctrl.Run('ViewZoomFitWidth'); } catch {}
     try { ctrl.MoveToField('_F_CONTENTS_', true, true, true); ctrl.Run('MoveDocBegin'); } catch {}
-    const want = body.hang.filter(Boolean).length;
-    return {ok: same && hung === want, detail: `${body.lines.length}줄 기입${want ? ` · 내어쓰기 ${hung}/${want}` : ''}${same ? '' : ' · 본문 불일치'}`};
+    return {ok: same && shaped === want.length, detail: `${body.lines.length}줄 기입${want.length ? ` · 줄 맞춤 ${shaped}/${want.length}` : ''}${same ? '' : ' · 본문 불일치'}`};
   }
 
   // v1.75: 본문의 표 자리(예: '  나. 지출내역')에 표를 HTML로 넣고, 문서 전체 글자를 다시 읽어 표의 값이 모두 들어갔는지 확인한다.
@@ -550,7 +545,8 @@
     const f = await openDraftFrame('mg_20160303185413307', '일반기안문', `결과보고: ${plan.title}`);
     if (!f) { toast('기안 열기를 취소했거나 화면이 아직 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
     const steps = await fillDraft(f, {title, meta, body, ref: {title: plan.title, docNo: plan.docNo}});
-    const notes = [...body.notes, '붙임 파일명·개수와 소요예산 문구는 실제 결과에 맞게 확인하세요.'];
+    const blanks = R.draftBlankCount(body.text);
+    const notes = [...(blanks ? [`계획의 어림수를 ○로 비운 곳이 ${blanks}곳 있습니다. 상신 전에 실제 값으로 바꾸세요.`] : []), ...body.notes, '붙임 파일명·개수와 소요예산 문구는 실제 결과에 맞게 확인하세요.'];
     showDraftReport(title, steps, notes);
   }
 

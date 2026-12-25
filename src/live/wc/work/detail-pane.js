@@ -528,7 +528,7 @@
     const meta = R.predictDraftMeta(patModel(), {title});
     const fr = await openDraftFrame('mg_20160303185413307', '일반기안문', `새 기안: ${title}`);
     if (!fr) { toast('기안 화면을 열지 못했습니다. 잠시 후 다시 시도하세요.'); return; }
-    const steps = await fillDraft(fr, {title, meta, body: {text: lines.join('\r\n'), lines, hang: lines.map(() => false)}});
+    const steps = await fillDraft(fr, {title, meta, body: {text: lines.join('\r\n'), lines}});
     showDraftReport(title, steps, ['본문은 메일에서 뼈대만 만들었습니다. 추진 내용·일정·예산은 직접 채우세요.', ...(meta.confidence === 'similar' ? ['기록물철은 제목이 비슷한 과거 문서를 보고 골랐습니다. 맞는지 확인하세요.'] : meta.binder ? [] : ['기록물철을 정하지 못했습니다. 직접 고르세요.']), '메일 원문을 붙임으로 넣으려면 메일을 PDF로 저장해 첨부하세요.']);
   }
 

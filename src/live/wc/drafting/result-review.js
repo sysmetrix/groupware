@@ -28,13 +28,14 @@
       + `</section></div>`;
     const dlg = ov.querySelector('.rpt-review'), inputs = [...dlg.querySelectorAll('[data-fact]')], body = dlg.querySelector('#rptBody'), title = dlg.querySelector('#rptTitle'), status = dlg.querySelector('#rptStatus');
     let manual = false, changed = false;
-    const pf = typeof R === 'object' && typeof R.planFacts === 'function' ? R.planFacts(plan.body) : [];
+    const pf = typeof R === 'object' && typeof R.planFacts === 'function' ? R.planFacts(plan.body).map(v => (typeof R.planEstimateBlank === 'function' ? R.planEstimateBlank(v) : v)) : [];
     inputs.forEach((x, i) => { if (!x.value && pf[i]) { x.value = pf[i]; x.dataset.fromPlan = '1'; x.classList.add('from-plan'); x.title = '계획서 값입니다. 실제와 다르면 고치세요.'; } });
     const model = () => resultReviewedBody(plan, inputs.map(x => x.value.trim()), template);
     const show = () => {
       if (!manual) body.value = model().text;
       const fromPlan = inputs.filter(x => x.dataset.fromPlan === '1').length;
       status.textContent = (manual ? '직접 편집 중 · ' : '') + (changed ? '실적 변경을 본문에 다시 반영하세요.' : ((fromPlan ? '계획서 값 그대로인 칸 '+fromPlan+'개 · ' : '') + '미입력 ' + inputs.filter(x => !x.value.trim()).length + '개 · 원문 대조 필요'));
+      const blanks = typeof R.draftBlankCount === 'function' ? R.draftBlankCount(body.value) : 0; if (blanks) status.textContent += ` · ○ ${blanks}곳을 실제 값으로 바꾸세요`;
     };
     // 단추([반영], AI 초안)로 채운 값도 적던 내용으로 본다: 뒤로 가기가 묻지 않고 닫지 않게(core/events.js overlayDiscardAsk)
     const markTyped = () => { if (dlg.parentElement?.dataset) dlg.parentElement.dataset.touched = '1'; };
@@ -86,7 +87,7 @@
         if (changed) { status.textContent = '본문을 재생성한 뒤 다시 검토하세요.'; return; }
         if (!title.value.trim() || !body.value.trim()) { status.textContent = '제목과 본문을 입력하세요.'; return; }
         const text = body.value.trim(), lines = text.split(/\r?\n/);
-        finish({title: title.value.trim(), body: {...model(), text, lines, hang: lines.map(() => false)}, useMeta: dlg.querySelector('#rptMeta').checked});
+        finish({title: title.value.trim(), body: {...model(), text, lines}, useMeta: dlg.querySelector('#rptMeta').checked});
       };
       const onKey = e => {
         if (!dlg.isConnected || e.isComposing || e.keyCode === 229) return;

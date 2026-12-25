@@ -369,8 +369,9 @@ export function planFacts(body = '') {
   for (const raw of String(body || '').split(/\r?\n/)) {
     const m = raw.match(/^\s*(?:[가-하]|\d{1,2})[.)]\s*([가-힣 ·]{1,14}?)\s*[:：]\s*(.+)$/);
     if (!m) continue;
-    const value = m[2].replace(/\s*※.*$/, '').replace(/\s+/g, ' ').trim();
     const i = planFactIndex(m[1]);
+    // ※ 설명은 인원의 모집 조건(선착순 등)만 뺀다. 일시·예산의 설명은 결과보고에도 남긴다(결재문서 27쌍 확인). 괄호 안의 ※를 자르면 '비예산 ('처럼 끊긴다.
+    const value = (i === 2 ? m[2].replace(/\s*\(?※.*$/, '') : m[2]).replace(/\s+/g, ' ').trim();
     if (i >= 0 && !out[i] && value) out[i] = value.slice(0, 300);
   }
   return out;

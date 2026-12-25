@@ -112,7 +112,7 @@ test('본문 자동 정렬(내어쓰기 계산·서식 정리), 참조 문서 �
       a: {id: 'a', title: '다른 사업 계획', form: '일반기안문', binder: '일반행정', date: '2026-11-01'},
     }}),
   };
-  const api = vm.runInNewContext(planUiSrc + '\n;({planFormatBody, planComputeHang, planRecommendBinders})', ctx);
+  const api = vm.runInNewContext(planUiSrc + '\n;({planFormatBody, planRecommendBinders})', ctx);
 
   // 1) 본문 서식 정리: 들여쓰기·콜론 간격·하위 불릿·다중 붙임 정렬
   const messy = [
@@ -136,16 +136,13 @@ test('본문 자동 정렬(내어쓰기 계산·서식 정리), 참조 문서 �
   assert.equal(lines[7], '붙임  1. 운영계획서 1부.');
   assert.equal(lines[8], '      2. 포스터 1부.  끝.');
 
-  // 2) 긴 항목(나.)에 WebHWP 96pt 내어쓰기(hang)가 자동 계산된다
-  const hang = api.planComputeHang(lines);
-  assert.equal(hang[2], false);
-  assert.equal(hang[3], true);
+  // 2) 줄마다 둘째 줄 자리를 계산한다
+  assert.deepEqual(lines.map(B.draftIndentPt), [18, 18, 96, 96, 36, 42, 0, 54, 54]);
 
   // 3) 참조 문서 기록물철이 항상 최우선으로 핀 고정되며, 선택 시 기록물철 자동 반영 코드가 존재한다
   const rec = api.planRecommendBinders([], '청년 포럼 운영계획', {binder: '청년거버넌스'}, false, '청년거버넌스');
   assert.equal(rec[0], '청년거버넌스');
   assert.match(planUiSrc, /if \(lb && \(syncBinder \|\| !st\.binder\)\) \{ st\.binder = lb; st\.binderSrc = 'ref'; \}/);
-  assert.match(planUiSrc, /hang: planComputeHang\(outLines\)/);
 
   // 4) 2열 대형 미리보기 워크벤치 레이아웃 확인
   assert.match(planUiSrc, /class="pl-grid"/);
