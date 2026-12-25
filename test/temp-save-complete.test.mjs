@@ -82,7 +82,7 @@ test('물품매입: 예산과목은 운영비 묶음, 칸 이동은 품명 아�
   assert.deepEqual(find('네임펜').moves, ['TableLowerCell', 'TableLowerCell']);
   assert.deepEqual(find('합계').moves, Array(3).fill('TableLowerCell'));
   assert.deepEqual(find('75,500').moves, [...Array(3).fill('TableLowerCell'), ...Array(5).fill('TableRightCell')]);
-  assert.deepEqual(find('-이하 빈칸-').moves, Array(4).fill('TableLowerCell'));
+  assert.deepEqual(find('-이하 빈칸-').moves, [...Array(4).fill('TableLowerCell'), 'TableRightCell'], '올린 품의서처럼 규격 칸에 적는다');
   assert.equal(find('목적').anchor, '^집 행 목 적\\s*$');
   assert.deepEqual(g.cells.filter(c => c.anchor === '^위 물품을$').map(c => [c.text, c.moves.length]), [['12', 1], ['13', 3]]);
   assert.equal(DM.goodsRowAmount({price: '1,000', qty: '0'}), 0);
@@ -92,4 +92,29 @@ test('운영계획: 제목 끝 괄호를 떼어 사업명으로 쓰고, 괄호�
   assert.equal(DM.buildPlanSkeleton(null, {title: '2026년 청소년 자문회의 운영계획(변경)', keepContent: true}).lines[1], '2. 2026년 청소년 자문회의를 다음과 같이 운영하고자 합니다.');
   const pd = read('wc/drafting/plan-draft.js');
   assert.equal((pd.match(/\/계획\\s\*\(\\\(\[\^\)\]\*\\\)\)\?\$\/\.test\(/g) || []).length, 2);
+});
+
+test('물품매입 칸 모양: 올린 품의서의 글자 크기·밑줄을 따르고, 품목이 많으면 줄을 늘린다', () => {
+  const mk = (n, o = {}) => DM.goodsCells({items: Array.from({length: n}, (_, i) => ({name: '물품' + i, unit: '개', price: '1000', qty: '1'})), purpose: '2026년 예시사업 운영에 필요한 물품을 구입하고자 함. [◎예시 운영비(자)]', budget: {policy: '예시실', unit: '시민성과 행동을 잇는 참여 플랫폼 구축'}, title: '예시사업 홍보물 제작', ...o});
+  const g = mk(2), at = text => g.cells.find(c => c.text === text);
+  assert.deepEqual(at('예시실').fmt, {pt: 9, align: 3, line: 160}); assert.equal(at('시민성과 행동을 잇는 참여 플랫폼 구축').fmt.line, 110, '세 줄이면 줄간격을 좁힌다');
+  assert.deepEqual(at('VAT 포함').fmt, {pt: 8, align: 3}); assert.equal(at('물품0').fmt, undefined); assert.equal(at('2026년 예시사업 운영에 필요한 물품을 구입하고자 함. [◎예시 운영비(자)]').fmt.align, 1);
+  assert.deepEqual(g.tidy.under.map(x => x[1]), ['제조', '제조', '납품']); assert.equal(g.tidy.addRows, 0);
+  assert.equal(mk(5).tidy.addRows, 0); assert.ok(!mk(5).cells.some(c => /이하 빈칸/.test(c.text)), '줄이 꽉 차면 적지 않는다'); assert.equal(mk(6).tidy.addRows, 1);
+  assert.deepEqual(['예시 물품 구입', '예시 숙소 임차', '예시 기기 수리', '예시 배너 제작'].map(DM.goodsVerb), ['매입', '임차', '수리', '제조']);
+  assert.ok(DM.cellPt('1,234,567,890', 55) < 12);
+});
+test('품의서 양식에서 예산과목 칸 너비와 결재자 수를 읽는다', () => {
+  const c = (r, a, w, s) => `<CELL ColAddr="${a}" RowAddr="${r}" Width="${w}"><P><TEXT><CHAR>${s}</CHAR></TEXT></P></CELL>`;
+  const x = '<TABLE><ROW>' + c(0, 0, 4300, '건명 :') + '<CELL ColAddr="13" RowAddr="0" Width="30000"><TABLE><ROW>' + ['차장', '부장', '실장', ' '].map((s, i) => c(0, i, 6000, s)).join('') + '</ROW><ROW>' + c(1, 0, 6000, '이름') + '</ROW></TABLE></CELL></ROW><ROW>' + ['정책사업', '단위사업', '세부사업', '편성목', '통계목'].map((s, i) => c(1, i, 4000, s)).join('') + '</ROW></TABLE>';
+  assert.deepEqual(DM.goodsFormWidths(x), {budget: [40, 40, 40, 40, 40], approvers: 3}); assert.equal(DM.goodsFormWidths('<HWPML/>'), null);
+});
+
+test('예산과목: 통계목이 여럿인 연간 계획서는 묶음으로 나누고, 같은 계획서를 쓴 틀이면 틀의 과목을 지킨다', () => {
+  const plan = '  8. 예산과목: 정책)예시실 단위)플랫폼 세부)거버넌스 편성목)경비 통계목)사무관리비 부기)참석수당(출) 통계목)행사운영비 부기)운영비(출) 통계목)일반보상금 부기)보상금(자)';
+  const b = DM.goodsBudget(plan); assert.equal(b.groups.length, 3); assert.deepEqual([b.kind, b.stat, b.note, b.detail], ['경비', '행사운영비', '운영비(출)', '거버넌스']);
+  const base = '1. x\n2. y\n  가. 지급예정금액: 금30,000원\n  나. 지급계획\n\n  다. 예산과목: 정책)예시실 단위)플랫폼 세부)거버넌스 편성목)경비 통계목)행사운영비 부기)운영비(출).  끝.', o = {ref: 'A-1', title: '예시 지급 건의', amount: 1000, planBody: plan, table: true};
+  assert.match(DM.buildPaymentProposalBody(base, {...o, samePlan: true}).text, /통계목\)행사운영비 부기\)운영비\(출\)\.  끝\.$/); assert.doesNotMatch(DM.buildPaymentProposalBody(base, {...o, samePlan: true}).text, /보상금/);
+  assert.match(DM.buildPaymentProposalBody(base, o).text, /보상금/, '다른 계획서면 계획서의 과목');
+  assert.deepEqual(DM.goodsCells({items: [{name: '가', price: 1, qty: 1}], title: '예시 숙소 임차'}).tidy.under.map(x => x[1]), ['임차', '납품']);
 });

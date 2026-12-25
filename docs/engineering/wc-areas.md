@@ -11,7 +11,7 @@
 | **todo** | 48 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
 | **schedule** | 34 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
 | **attendance** | 41 | 4 |  | 10 | · |  | 4 | 4 | 1 | 2 |  |  |  |
-| **budget** | 40 | 2 | 7 | 1 |  | · | 3 | 12 | 1 | 2 |  |  |  |
+| **budget** | 40 | 2 | 7 | 1 |  | · | 3 | 16 | 1 | 2 |  |  |  |
 | **work** | 60 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
 | **drafting** | 24 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |
@@ -24,7 +24,7 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 833: 다른 영역 418, 같은 영역 다른 파일 323, 같은 파일 60, 조각 밖 32.
+전체 840: 다른 영역 424, 같은 영역 다른 파일 324, 같은 파일 60, 조각 밖 32.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
@@ -33,9 +33,9 @@
 | todo | 117 | 40 | 68 | 8 | 1 |
 | schedule | 13 | 11 | 2 | 0 | 0 |
 | attendance | 59 | 27 | 31 | 0 | 1 |
-| budget | 66 | 38 | 20 | 8 | 0 |
+| budget | 68 | 40 | 20 | 8 | 0 |
 | work | 60 | 36 | 10 | 7 | 7 |
-| drafting | 30 | 16 | 10 | 3 | 1 |
+| drafting | 35 | 20 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 165 | 69 | 79 | 15 | 2 |
 | settings | 36 | 27 | 5 | 1 | 3 |
@@ -483,7 +483,7 @@
 
 ### drafting: 기안 준비: 기안 패턴 학습·자동 입력, 지급·물품, 운영계획, 결과보고
 
-공개 이름 25개.
+공개 이름 29개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -492,6 +492,9 @@
 | `AUTO` | drafting/draft-engine.js | attendance, budget, chat, core, safety |
 | `autoStartDraft` | drafting/payment-goods.js | chat, core |
 | `draftLinesLoad` | drafting/approval-line.js | chat |
+| `draftPlanListDocs` | drafting/payment-goods.js | budget |
+| `draftPlanListLoad` | drafting/payment-goods.js | budget |
+| `draftPlanRead` | drafting/payment-goods.js | budget |
 | `fillDraft` | drafting/draft-engine.js | work |
 | `getPendingPlansList` | drafting/draft-engine.js | home, todo |
 | `installGuard` | drafting/draft-engine.js | attendance, budget, chat, safety |
@@ -507,6 +510,7 @@
 | `pickBinder` | drafting/draft-engine.js | budget |
 | `pickRefDoc` | drafting/result-evidence.js | budget |
 | `planHintSet` | drafting/plan-draft.js | chat |
+| `readDocPattern` | drafting/draft-engine.js | budget |
 | `showDraftReport` | drafting/draft-engine.js | budget, work |
 | `wait` | drafting/draft-engine.js | attendance, budget, chat, policy, safety, work |
 | `waitFor` | drafting/draft-engine.js | attendance, budget, chat, safety, work |

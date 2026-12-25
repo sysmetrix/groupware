@@ -14,7 +14,7 @@ function harness() {
     store: {get() { return stores.get(ctx.currentKey) || null; }, set(k, v) { stores.set(ctx.currentKey, v); return true; }},
     readForTest(item) { const d = deferred(); reads.push({item, ...d}); return d.promise; }};
   const first = source.slice(source.indexOf('  // ---------- 학습 데이터 저장소 ----------'), source.indexOf('  // ---------- 결과보고 대상'));
-  const body = first.replace(/  async function readDocPattern\(it\) \{[\s\S]*?\n  \}\n\s*  \/\/ 아직 학습하지/, '  async function readDocPattern(it) { return readForTest(it); }\n\n  // 아직 학습하지');
+  const body = first.replace(/  async function readDocPattern\(it[^\n]*\) \{[\s\S]*?\n  \}\n\s*  \/\/ 아직 학습하지/, '  async function readDocPattern(it, {xml = false} = {}) { return readForTest(it); }\n\n  // 아직 학습하지');
   assert.notEqual(first, body);
   const api = runInNewContext(body + '\nfunction getPendingPlansList() {}\nlearningListeners.add(p => onProgress(p));\n({learnPatterns, getPendingPlansList, progress: () => learningProgress, switchTo: (key, epoch) => { currentKey = key; S.apEpoch = epoch; setSessionKey(key); }, setKeyOnly: key => setSessionKey(key)})', {...ctx, onProgress: p => progress.push(p), setSessionKey: key => { ctx.currentKey = key; ctx.sessionKey = key; }});
   // The VM owns its globals; use its own context as the mutable session object.

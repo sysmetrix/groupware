@@ -3,6 +3,7 @@
 // Pure functions: no network, no file access.
 
 export * from './draft-model.mjs';
+export * from './draft-table.mjs';
 import {budgetRate} from './budget-model.mjs';
 export * from './budget-model.mjs';
 export * from './attendance-model.mjs';
@@ -855,5 +856,5 @@ export function mailReceiptSummary(row) {
 // "변경 사항이 없습니다"처럼 단순한 안내는 실패로 보지 않는다.
 export function toastKind(msg) {
   const t = String(msg ?? '');
-  return /(못했|못 했|못합니다|못 합니다|실패|오류|할 수 없|수 없습니다|수 없어|중단했|중단됐|거부|막혔|끊겼)/.test(t) ? 'error' : 'info';
+  return /(못했|못 했|못합니다|못 합니다|실패|오류|할 수 없|수 없습니다|수 없어|중단했|중단됐|거부|막혔|끊겼|없는 날짜|지난 날짜|이 다릅니다|적어 주세요|골라 주세요|입력하세요|바뀌었습니다\. 확인)/.test(t) ? 'error' : 'info';
 }

@@ -7,7 +7,7 @@
   };
 
   function planFormatBody(raw) {
-    const src = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
+    const src = R.draftParas(raw || '');
     const out = [];
     let inAttach = false;
     for (const line of src) {
@@ -23,10 +23,10 @@
         continue;
       }
       if (inAttach) { out.push('      ' + tr); continue; }
-      if (/^\d+\.\s/.test(tr) && !/^ {2,}\d{1,2}\.\s+[^:：]+[:：]/.test(line)) { out.push(tr.replace(/^(\d+\.)\s+/, '$1 ')); continue; }
-      const item = tr.match(/^([가-하]|\d{1,2})\.\s+([^:：]+[:：])\s*(.*)$/);
+      const head = tr.match(/^([가-하]|\d{1,2})\.\s+(.*)$/), lab = head && head[2].match(R.PLAN_LABEL), item = lab && [tr, head[1], lab[1], lab[2]]; // 시각의 쌍점(14:00)은 항목 이름으로 보지 않는다
+      if (/^\d+\.\s/.test(tr) && !(item && /^ {2,}/.test(line))) { out.push((/^ {2,}\d{1,2}\.\s+\d/.test(line) ? '  ' : '') + tr.replace(/^(\d+\.)\s+/, '$1 ')); continue; }
       if (item) {
-        out.push(`  ${item[1]}. ${item[2].trim()}${item[3] ? ' ' + item[3].trim() : ' '}`);
+        out.push(`  ${item[1]}. ${item[2].trim()}${item[3].trim() ? ' ' + item[3].trim() : ' '}`);
         continue;
       }
       if (/^([가-하])\.\s+/.test(tr)) { out.push('  ' + tr); continue; }
@@ -34,7 +34,7 @@
       out.push(line.replace(/\s+$/, ''));
     }
     while (out.length && out[out.length - 1] === '') out.pop();
-    return out.join('\r\n');
+    return R.draftView(out).replace(/\n/g, '\r\n');
   }
 
   function planBudgetProjects() {
@@ -109,9 +109,9 @@
     const ov = $('#overlay');
     const year = typeof R === 'object' && R && typeof R.kstNow === 'function' ? R.kstNow(new Date()).y : new Date().getFullYear();
     const projects = planBudgetProjects();
-    if (typeof getPendingPlansList === 'function' && !getPendingPlansList.sub && typeof GW === 'object' && GW && typeof GW.submittedRange === 'function') {
+    if (typeof getPendingPlansList === 'function' && !Object.keys(getPendingPlansList.sub || {}).length && typeof GW === 'object' && GW && typeof GW.submittedRange === 'function') {
       try {
-        const sub = await Promise.race([GW.submittedRange({days: 365, size: 400}), new Promise(r => setTimeout(() => r(null), 2000))]);
+        const sub = await Promise.race([GW.submittedRange({days: 365, size: 1000}), new Promise(r => setTimeout(() => r(null), 2000))]);
         if (sub && Array.isArray(sub.docs)) {
           const map = {};
           for (const d of sub.docs) if (/^일반기안문/.test(d.form || '') && /(계획|결과보고)/.test(d.title || '')) map[d.docId] = {id: d.docId, ti: d.tiKeyCode, title: d.title, form: d.form, docNo: d.docNo, date: d.date, unlearned: true};
@@ -123,7 +123,7 @@
     const hint = S.planHint && Date.now() - S.planHint.at < 60000 && typeof R === 'object' && R && typeof R.planValuesFromText === 'function' ? R.planValuesFromText(S.planHint.text) : null;
     S.planHint = null;
     const hintVals = hint && Object.keys(hint).some(k => k !== 'name') ? hint : null;
-    const st = {kind: '운영', project: '', title: hint && hint.name ? `${year}년『${hint.name}』` : '', srcId: '', keepContent: true, binder: '', binderSrc: '', bodyText: '', bodyTouched: false, loadingSrc: false, files: [], attBase: '', attBaseText: '', attAuto: ''};
+    const st = {kind: '운영', project: '', title: hint && hint.name ? `${year}년『${hint.name}』` : '', srcId: '', keepContent: true, binder: '', binderSrc: '', bodyText: '', bodyTouched: false, loadingSrc: false, files: [], attBase: '', attBaseText: '', attAuto: '', bodyFrom: '', names: '', stale: [], srcErr: '', loadTok: null};
     // 붙임 줄: 켜 둔 파일에 맞춘다. attBase는 틀의 붙임, attAuto는 비서가 마지막으로 적은 붙임(이것과 다르면 사용자가 고친 것이라 두고 알린다).
     const attLines = () => R.draftAttachLines(draftFilesOn(st.files).map(f => f.name));
     const attApply = text => { const l = attLines(), out = l.length || st.attBase ? R.withAttachBlock(text, l.length ? l : st.attBaseText) : R.withAttachBlock(text, ''); st.attAuto = R.attachBlockOf(out); return out; };
@@ -131,14 +131,21 @@
       const pool = planDocPool(st.kind === '참가');
       const src = pool.find(d => d.id === st.srcId) || null;
       const fullTitle = st.title.trim() ? (/계획\s*(\([^)]*\))?$/.test(st.title.trim()) ? st.title.trim() : `${st.title.trim()} ${st.kind}계획`) : `${year}년 사업 ${st.kind}계획`;
-      let sk = R.buildPlanSkeleton(typeof patModel === 'function' ? patModel() : null, {title: fullTitle, sourceDoc: src && src.body ? src : null, keepContent: st.keepContent});
+      let sk = R.buildPlanSkeleton(typeof patModel === 'function' ? patModel() : null, {title: fullTitle, sourceDoc: src && src.body ? src : null, keepContent: st.keepContent, named: !!st.title.trim()});
+      st.bodyFrom = sk && src && src.body && st.keepContent ? src.id : ''; st.names = sk && sk.namesOnly ? sk.basis || '' : '';
       if (sk && hintVals && typeof R.applyPlanValues === 'function') { sk = R.applyPlanValues(sk, hintVals); st.hintNote = planHintNote(sk); }
+      st.stale = (sk && sk.stale) || [];
+      if (sk && sk.text && typeof R.draftLayout === 'function') sk = {...sk, text: draftLay(sk.text)}; // 줄바꿈 자리까지 미리 보인다
       if (sk && sk.text && typeof R.attachBlockOf === 'function') {
         st.attBase = R.attachBlockOf(sk.text); st.attBaseText = st.attBase ? String(sk.text).split(/\r\n?|\n/).filter(x => x.trim()).slice(-st.attBase.split('\n').length).join('\n') : ''; st.attAuto = st.attBase;
         if (attLines().length) sk = {...sk, text: attApply(sk.text)};
       }
       return {sk, src, fullTitle};
     };
+
+    // 이어받은 지난 값 가운데 본문에 아직 그대로 있는 항목 이름들
+    const staleLeft = text => { const flat = s => String(s || '').replace(/\s+/g, ''), t = flat(text); return [...new Set(st.stale.filter(x => t.includes(flat(x.text))).map(x => x.label))]; };
+    const staleSay = text => { const l = staleLeft(text); return l.length ? `지난 계획서의 값입니다. 이번 사업에 맞게 고치세요: ${l.join('·')}` : ''; };
 
     return new Promise(resolve => {
       let settled = false;
@@ -149,15 +156,23 @@
         const lines = st.bodyText ? st.bodyText.replace(/\r\n?/g, '\n').split('\n') : [];
         const statEl = $('#plBodyStats');
         if (statEl) statEl.textContent = `${lines.length}줄`;
+        const old = $('#plStale'); if (old) old.textContent = staleSay(st.bodyText);
       };
 
       const loadSourceIfNeeded = async (doc, syncBinder = true) => {
-        if (!doc || (doc.body && (!syncBinder || planValidBinder(doc.binder))) || typeof readDocPattern !== 'function') return doc;
-        st.loadingSrc = true; paint();
-        const loaded = await readDocPattern(doc).catch(() => null);
-        st.loadingSrc = false;
-        if (loaded && !loaded.err && typeof patSaveDoc === 'function') {
-          patSaveDoc(loaded);
+        if (!doc || (doc.body && doc.lay && (!syncBinder || planValidBinder(doc.binder))) || typeof readDocPattern !== 'function') return doc;
+        const tok = st.loadTok = {}, owner = typeof currentKey === 'undefined' ? '' : currentKey;
+        st.loadingSrc = true; st.srcErr = '';
+        if (!st.bodyTouched) { const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; } // 앞서 고른 문서의 본문을 남겨 두지 않는다
+        paint();
+        const loaded = await readDocPattern(doc).catch(() => null), good = !!(loaded && !loaded.err);
+        if (owner !== (typeof currentKey === 'undefined' ? '' : currentKey)) return doc;
+        if (good && typeof patSaveDoc === 'function') patSaveDoc(loaded);
+        // 그사이 창을 닫았거나 다른 계획서를 골랐으면 화면과 기록물철을 건드리지 않는다.
+        if (settled || st.loadTok !== tok || st.srcId !== doc.id) return doc;
+        st.loadingSrc = false; st.loadTok = null;
+        if (!(planDocPool(st.kind === '참가').find(d => d.id === doc.id) || {}).body) st.srcErr = '고른 계획서의 본문을 읽지 못해 항목 이름만 두었습니다. 다시 고르거나 직접 적어 주세요.';
+        if (good) {
           const lb = planValidBinder(loaded.binder);
           if (lb && (syncBinder || !st.binder)) { st.binder = lb; st.binderSrc = 'ref'; }
         }
@@ -180,7 +195,7 @@
           ? `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">내 담당 사업</span><span class="pl-note">예산 집행 지정 기준</span></div><div class="pl-chips">${projects.map(p => `<button type="button" class="pl-chip${st.project === p.name ? ' on' : ''}" data-pl-act="proj" data-v="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div></div>`
           : '';
         const binderChips = `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">기록물철</span>${binderBadge}</div><div class="pl-chips"><button type="button" class="pl-chip${!st.binder ? ' on' : ''}" data-pl-act="binder" data-v="">선택 안 함</button>${binders.map(b => `<button type="button" class="pl-chip${st.binder === b ? ' on' : ''}" data-pl-act="binder" data-v="${esc(b)}">${esc(b)}</button>`).join('')}</div></div>`;
-        const srcOpts = `<option value="">참고할 기존 ${st.kind}계획서 선택 안 함 (기본 서식)</option>` + pool.map(d => `<option value="${esc(d.id)}"${d.id === st.srcId ? ' selected' : ''}>${esc(d.title)}${d.docNo ? ' · ' + esc(d.docNo) : ''}${d.body ? '' : ' (선택 시 본문·기록물철 읽음)'}</option>`).join('');
+        const srcOpts = `<option value="">참고할 기존 ${st.kind}계획서 선택 안 함 (항목 이름만)</option>` + pool.map(d => `<option value="${esc(d.id)}"${d.id === st.srcId ? ' selected' : ''}>${esc(d.title)}${d.docNo ? ' · ' + esc(d.docNo) : ''}${d.body ? '' : ' (선택 시 본문·기록물철 읽음)'}</option>`).join('');
 
         const typed = drawn && ov.firstElementChild?.dataset?.touched === '1';
         ov.innerHTML = `<div class="modal" data-act="closeOverlay"><section class="dlg pl-dlg" data-stop="1" role="dialog" aria-label="운영·참가계획 기안 준비">`
@@ -190,19 +205,20 @@
           + `<div class="pl-seg" role="radiogroup" aria-label="계획서 유형"><button type="button" class="pl-seg-btn${st.kind === '운영' ? ' on' : ''}" data-pl-act="kind" data-v="운영" aria-pressed="${st.kind === '운영'}">운영계획</button><button type="button" class="pl-seg-btn${st.kind === '참가' ? ' on' : ''}" data-pl-act="kind" data-v="참가" aria-pressed="${st.kind === '참가'}">참가계획 (교육·행사)</button></div>`
           + projChips
           + `<div class="pl-sec"><label class="pl-field"><span class="pl-lbl">기안 제목</span><input class="inp pl-inp" id="plTitle" value="${esc(st.title)}" placeholder="예) ${year}년『사업명』 ${st.kind}계획" autocomplete="off"></label></div>`
-          + `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">참고할 기존 ${st.kind}계획서</span><label class="pl-chk"><input type="checkbox" id="plKeep"${st.keepContent ? ' checked' : ''}><span>기존 본문 유지</span></label></div><select class="inp pl-inp" id="plSrc">${srcOpts}</select>${st.loadingSrc ? '<div class="pl-loading">선택한 계획서의 본문과 기록물철을 읽어오는 중…</div>' : src ? `<div class="pl-note">참조: ${esc(src.title)}${src.binder ? ` · 기록물철 ${esc(src.binder)}` : ''}</div>` : ''}</div>`
+          + `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">참고할 기존 ${st.kind}계획서</span><label class="pl-chk"><input type="checkbox" id="plKeep"${st.keepContent ? ' checked' : ''}><span>기존 본문 유지</span></label></div><select class="inp pl-inp" id="plSrc">${srcOpts}</select>${st.loadingSrc ? '<div class="pl-loading">선택한 계획서의 본문과 기록물철을 읽어오는 중…</div>' : st.srcErr ? `<div class="pl-ai-err" role="alert">${esc(st.srcErr)}</div>` : !src ? (st.names ? `<div class="pl-note">최근 계획서 “${esc(st.names)}”의 항목 이름만 썼습니다.</div>` : '') : src ? `<div class="pl-note">참조: ${esc(src.title)}${src.binder ? ` · 기록물철 ${esc(src.binder)}` : ''}</div>` : ''}</div>`
           + binderChips
           + `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">붙임 파일</span><span class="pl-note" id="plAttNote"></span></div><div class="dfp" id="plFiles"></div></div>`
           + `</div>`
           + `<div class="pl-preview">`
           + `<div class="pl-prev-bar"><div class="pl-prev-title"><span class="pl-lbl">기안 본문 미리보기 · 직접 수정</span><span class="pl-badge muted" id="plBodyStats">${lines.length}줄</span></div><div class="pl-prev-acts"><button type="button" class="btn sm ghost" data-pl-act="format">서식 정리</button><button type="button" class="btn sm ghost" data-pl-act="rebuild">참고 계획서로 다시 채우기</button>${typeof teamDraftPlanReview === 'function' && typeof aiReady === 'function' && aiReady() ? '<button type="button" class="btn sm ghost" data-pl-act="aiReview">AI 팀 검토</button>' : ''}</div></div>`
           + (st.hintNote && !st.bodyTouched ? `<div class="muted" id="plHint" role="status" style="font-size:13px;margin:4px 0 6px">${esc(st.hintNote)}</div>` : '')
+          + `<div class="muted" id="plStale" role="status" style="font-size:13px;margin:4px 0 6px">${esc(staleSay(st.bodyText))}</div>`
           + `<div class="pl-paper"><textarea class="pl-textarea" id="plBody" spellcheck="false">${esc(st.bodyText)}</textarea></div>`
           + (st.ai && st.ai.phase ? `<div class="pl-ai" role="status">${st.ai.phase === 'ask' ? `<p>${esc(typeof teamDraftConsentText === 'function' ? teamDraftConsentText('기안 제목과 본문(앞 6,000자)', st.ai.allow) : '기안 제목과 본문을 외부 AI로 보냅니다.')}</p><div class="acts"><button type="button" class="btn sm primary" data-pl-act="aiGo">보내고 검토</button><button type="button" class="btn sm ghost" data-pl-act="aiNo">취소</button></div>` : st.ai.phase === 'busy' ? '<p class="muted"><span class="spin"></span> 검토 담당이 본문을 확인하는 중…</p>' : st.ai.phase === 'err' ? `<p class="pl-ai-err">${esc(st.ai.text || '검토하지 못했습니다.')}</p><button type="button" class="btn sm ghost" data-pl-act="aiNo">닫기</button>` : `<p><b>AI 팀 검토</b> · ${st.ai.items.length ? `고칠 점 ${st.ai.items.length}개` : '고칠 점을 찾지 못했습니다'}${st.ai.summary ? ' · ' + esc(st.ai.summary) : ''}</p>${st.ai.items.length ? `<ol class="pl-ai-list">${st.ai.items.map(x => `<li>${x.where ? `<b>${esc(x.where)}</b> · ` : ''}${esc(x.problem)}${x.fix ? `<div class="muted">→ ${esc(x.fix)}</div>` : ''}</li>`).join('')}</ol>` : ''}<div class="muted u-fs-12px">본문은 바꾸지 않았습니다. 필요한 곳만 직접 고쳐 주세요. AI 검토는 틀릴 수 있습니다.</div><button type="button" class="btn sm ghost" data-pl-act="aiNo">닫기</button>`}</div>` : '')
-          + `<div class="pl-prev-foot">두 줄로 넘어가는 항목은 기안 창에 넣을 때 둘째 줄을 내용이 시작하는 자리에 맞춥니다.</div>`
+          + `<div class="pl-prev-foot">앞을 10칸 넘게 띄운 줄은 윗줄에 이어진 줄로 넣습니다. 조금 넘치는 줄은 기안 창에서 자간을 좁혀 한 줄에 맞춥니다.</div>`
           + `</div>`
           + `</div>`
-          + `<div class="pl-foot"><div class="pl-foot-msg"><div id="plErr" role="alert"></div><span class="att-hint">다 채우면 임시저장까지 합니다(상신 안 함) · Ctrl+Enter로 반영</span></div><div class="acts"><button type="button" class="btn" id="plNo">취소</button><button type="button" class="btn primary" id="plOk">기안 화면에 반영</button></div></div>`
+          + `<div class="pl-foot"><div class="pl-foot-msg"><div id="plErr" role="alert"></div><span class="att-hint">다 채우면 임시저장까지 합니다(상신 안 함) · Ctrl+Enter로 반영</span></div><div class="acts"><button type="button" class="btn" id="plNo">취소</button><button type="button" class="btn primary" id="plOk"${st.loadingSrc ? ' disabled' : ''}>기안 화면에 반영</button></div></div>`
           + `</section></div>`;
 
         drawn = true;
@@ -213,13 +229,13 @@
         if (bodyEl) bodyEl.addEventListener('input', () => { st.bodyText = bodyEl.value; st.bodyTouched = true; syncMetaPills(); });
         if (keepEl) keepEl.addEventListener('change', () => { st.keepContent = keepEl.checked; st.bodyTouched = false; const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; paint(); });
         if (srcEl) srcEl.addEventListener('change', async () => {
-          st.srcId = srcEl.value;
+          st.srcId = srcEl.value; st.loadTok = null; st.loadingSrc = false; st.srcErr = '';
           st.bodyTouched = false;
           const picked = pool.find(d => d.id === st.srcId) || null;
           if (picked) {
             const pb = planValidBinder(picked.binder);
-            if (pb) { st.binder = pb; st.binderSrc = 'ref'; }
-            if (!picked.body || !pb) { await loadSourceIfNeeded(picked, true); return; }
+            if (pb) { st.binder = pb; st.binderSrc = 'ref'; } else if (st.binderSrc === 'ref') { st.binder = ''; st.binderSrc = ''; }
+            if (!picked.body || !picked.lay || !pb) { await loadSourceIfNeeded(picked, true); return; }
           } else if (st.binderSrc === 'ref') {
             st.binder = ''; st.binderSrc = '';
           }
@@ -235,6 +251,7 @@
           st.bodyText = attApply(cur).replace(/\r\n?/g, '\n'); if (bodyEl) bodyEl.value = st.bodyText; syncMetaPills();
         }});
         const submit = () => {
+          if (st.loadingSrc) { if (errEl) errEl.textContent = '고른 계획서를 읽는 중입니다. 다 읽은 뒤에 반영해 주세요.'; return; }
           const rawTitle = (titleEl ? titleEl.value : st.title).trim();
           if (!rawTitle) { if (errEl) errEl.textContent = '기안 제목을 입력해 주세요.'; titleEl?.focus(); return; }
           const finalTitle = /계획\s*(\([^)]*\))?$/.test(rawTitle) ? rawTitle : `${rawTitle} ${st.kind}계획`;
@@ -243,7 +260,7 @@
           const outLines = text ? text.split(/\r?\n/) : [];
           const pickedSrc = pool.find(d => d.id === st.srcId) || null;
           const binderBasis = st.binder ? (st.binderSrc === 'ref' && pickedSrc ? `참조 문서 “${pickedSrc.title}”의 기록물철` : '사용자가 사전 선택한 기록물철') : '';
-          done({title: finalTitle, kind: st.kind, binder: st.binder, binderBasis, body: text ? {text, lines: outLines} : null, basis: pickedSrc ? pickedSrc.title : '', attach: draftFilesOn(st.files)});
+          done({title: finalTitle, kind: st.kind, binder: st.binder, binderBasis, body: text ? {text, lines: outLines} : null, basis: pickedSrc && st.bodyFrom === pickedSrc.id ? pickedSrc.title : '', names: st.names, stale: staleLeft(text), attach: draftFilesOn(st.files)});
         };
 
         if (dlg) {
@@ -254,7 +271,7 @@
             if (act === 'close') { done(null); return; }
             if (act === 'kind') {
               st.kind = b.dataset.v === '참가' ? '참가' : '운영';
-              st.srcId = ''; st.bodyTouched = false;
+              st.srcId = ''; st.bodyTouched = false; st.loadTok = null; st.loadingSrc = false; st.srcErr = '';
               if (st.binderSrc === 'ref') { st.binder = ''; st.binderSrc = ''; }
               const r = buildBody(); st.bodyText = r.sk ? r.sk.text : '';
               paint(); return;
@@ -265,19 +282,19 @@
               st.title = `${year}년『${pname}』 ${st.kind}계획`;
               const pList = planDocPool(st.kind === '참가');
               const hit = planBestMatch(pList, pname);
-              st.srcId = hit ? hit.id : '';
+              st.srcId = hit ? hit.id : ''; st.loadTok = null; st.loadingSrc = false; st.srcErr = '';
               st.bodyTouched = false;
               const recBinders = planRecommendBinders(projects, pname, hit, st.kind === '참가');
               const hb = hit ? planValidBinder(hit.binder) : '';
               if (hb) { st.binder = hb; st.binderSrc = 'ref'; }
               else if (recBinders[0] && (planRecommendBinders.scores?.get(recBinders[0]) || 0) >= 8) { st.binder = recBinders[0]; st.binderSrc = 'rec'; }
               else { st.binder = ''; st.binderSrc = ''; }
-              if (hit && (!hit.body || !hb)) { await loadSourceIfNeeded(hit, true); return; }
+              if (hit && (!hit.body || !hit.lay || !hb)) { await loadSourceIfNeeded(hit, true); return; }
               const r = buildBody(); st.bodyText = r.sk ? r.sk.text : '';
               paint(); return;
             }
             if (act === 'binder') { st.binder = b.dataset.v || ''; st.binderSrc = st.binder ? 'manual' : ''; paint(); return; }
-            if (act === 'format') { st.bodyText = planFormatBody(bodyEl ? bodyEl.value : st.bodyText); st.bodyTouched = true; paint(); return; }
+            if (act === 'format') { st.bodyText = draftLay(planFormatBody(bodyEl ? bodyEl.value : st.bodyText)); st.bodyTouched = true; paint(); return; }
             if (act === 'rebuild') { st.bodyTouched = false; const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; paint(); return; }
             // v1.80.0 AI 팀 검토: 창 안에서 동의 → 검토 담당의 고칠 점 목록(본문은 그대로)
             if (act === 'aiReview') { st.ai = {phase: 'ask', allow: typeof aiConsentIds === 'function' ? aiConsentIds() : null, owner: S.userKey}; paint(); return; }

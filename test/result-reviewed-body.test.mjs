@@ -47,7 +47,7 @@ test('운영계획서에 가·나·다 항목이 있으면 그대로 이어받�
   };
   const out = build(planWithItems, ['', '소강당', '48명', '', ''], null);
   assert.equal(out.lines[2], '  가. 사 업 명: 2026년『청년 포럼』');
-  assert.equal(out.lines[3], '  나. 운영일정: 2026. 11. 1.(일) 14:00~16:00');
+  assert.equal(out.lines[3], '  나. 운영일정: ○', '비운 칸에 계획서 값을 되살리지 않는다');
   assert.equal(out.lines[4], '  다. 운영장소: 소강당');
   assert.equal(out.lines[5], '  라. 참가인원: 48명');
   assert.equal(out.lines[6], '  마. 소요예산: 비예산');
@@ -61,7 +61,7 @@ test('실제 참여 인원은 인원 줄에만 들어가고 대상은 계획서 
 });
 test('계획서에 자리가 없는 실적도 버리지 않고, 인원은 대상 아래에 넣는다', () => {
   const body = '  가. 교육명: 모의 교육\n  나. 참가대상: 신규 직원\n     - 1년 미만\n  다. 주요내용: 실습', out = build({title: '모의 교육 참가계획', docNo: '모의-2', body}, ['', '도서관', '9명', '', '']);
-  assert.deepEqual([...out.lines.slice(2, 8)], ['  가. 교육명: 모의 교육', '  나. 참가대상: 신규 직원', '     - 1년 미만', '  다. 참가인원: 9명', '  라. 주요내용: 실습', '  마. 장소: 도서관']);
+  assert.deepEqual([...out.lines.slice(2, 8)], ['  가. 교육명: 모의 교육', '  나. 참가대상: 신규 직원', '     - 1년 미만', '  다. 참가인원: 9명', '  라. 주요내용: ○', '  마. 장소: 도서관']);
 });
 test('미리 채운 칸은 모두 같은 줄로 돌아간다(참가일시·참가장소·운영예산을 고쳐도 사라지지 않음)', async () => {
   const {planFacts, planFactIndex} = await import('../src/live/briefing.mjs'), withR = vm.runInNewContext(src + '\nresultReviewedBody', {R: {planFactIndex}});
@@ -80,9 +80,9 @@ test('참가계획은 지난 문서처럼 목적 문장과 1·2·3으로 시작�
   const doc = (title, body) => ({title, body, form: '일반기안문', binder: '직원교육', tokens: ['모의'], date: '2026-01-01'});
   const bare = '모의 역량을 강화하고자 다음과 같이 교육에 참가하고자 합니다.\r\n  1. 교 육 명: 모의 교육\r\n  2. 참 가 비: 무료\r\n\r\n붙임  안내문 1부.  끝.', ref = '1. 모의부서-1(2026. 1. 2.)호와 관련입니다.\r\n2. 다음과 같이 참가하고자 합니다.\r\n  가. 교 육 명: 모의 교육\r\n\r\n붙임  안내문 1부.  끝.';
   const make = (body, o = {}) => buildPlanSkeleton({entries: [doc('2026년 모의 교육 참가계획', body)]}, {title: '2027년 새 교육 참가계획', keepContent: true, ...o}).lines;
-  assert.deepEqual(make(bare), ['[참가 목적]을 위해 다음과 같이 교육에 참가하고자 합니다.', '  1. 교 육 명: 모의 교육', '  2. 참 가 비: 무료', '', '붙임  안내문 1부.  끝.']);
+  assert.deepEqual(make(bare), ['[참가 목적]을 위해 다음과 같이 교육에 참가하고자 합니다.', '  1. 교 육 명: 2027년 새 교육', '  2. 참 가 비: ', '', '붙임  안내문 1부.  끝.']);
   assert.equal(make(bare, {sourceDoc: doc('2026년 모의 교육 참가계획', bare)})[0], '모의 역량을 강화하고자 다음과 같이 교육에 참가하고자 합니다.');
-  assert.match(make(ref)[0], /^1\. .*호와 관련입니다\.$/); assert.equal(make(ref)[2], '  가. 교 육 명: 모의 교육');
+  assert.match(make(ref)[0], /^1\. .*호와 관련입니다\.$/); assert.equal(make(ref)[2], '  가. 교 육 명: 2027년 새 교육');
 });
 test('참가비 칸을 새로 넣어도 번호 모양이 섞이지 않는다', () => {
   const sk = first => ({lines: [first, '  ' + (first === 'x' ? '1' : '가') + '. 교 육 명: 모의', '  ' + (first === 'x' ? '2' : '나') + '. 참 가 자: 1명', '  ' + (first === 'x' ? '3' : '다') + '. 주요내용: 실습']});

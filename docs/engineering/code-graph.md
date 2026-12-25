@@ -22,7 +22,7 @@ flowchart LR
   mschedule_calendar_month_js["schedule/calendar-month<br/>125줄"]
   mbudget_budget_js["budget/budget<br/>252줄"]
   mattendance_attendance_js["attendance/attendance<br/>229줄"]
-  msettings_report_settings_js["settings/report-settings<br/>488줄"]
+  msettings_report_settings_js["settings/report-settings<br/>492줄"]
   mwork_detail_pane_js["work/detail-pane<br/>540줄"]
   mwork_mail_pane_js["work/mail-pane<br/>122줄"]
   mwork_mail_compose_js["work/mail-compose<br/>223줄"]
@@ -32,19 +32,20 @@ flowchart LR
   mwork_receipt_js["work/receipt<br/>133줄"]
   mcore_lifecycle_js["core/lifecycle<br/>260줄"]
   mchat_command_console_js["chat/command-console<br/>435줄"]
-  mdrafting_draft_engine_js["drafting/draft-engine<br/>577줄"]
+  mdrafting_draft_engine_js["drafting/draft-engine<br/>518줄"]
+  mdrafting_hwp_fill_js["drafting/hwp-fill<br/>123줄"]
   mdrafting_attach_file_js["drafting/attach-file<br/>54줄"]
   mdrafting_temp_save_js["drafting/temp-save<br/>32줄"]
   mdrafting_approval_line_js["drafting/approval-line<br/>75줄"]
-  mdrafting_payment_goods_js["drafting/payment-goods<br/>209줄"]
-  mdrafting_plan_draft_js["drafting/plan-draft<br/>312줄"]
+  mdrafting_payment_goods_js["drafting/payment-goods<br/>348줄"]
+  mdrafting_plan_draft_js["drafting/plan-draft<br/>329줄"]
   msafety_recorder_target_js["safety/recorder-target<br/>262줄"]
   msafety_recorder_js["safety/recorder<br/>393줄"]
   msafety_recorder_view_js["safety/recorder-view<br/>287줄"]
   msafety_recorder_run_js["safety/recorder-run<br/>281줄"]
   msafety_governance_js["safety/governance<br/>425줄"]
   mbudget_expense_js["budget/expense<br/>163줄"]
-  mbudget_expense_entry_js["budget/expense-entry<br/>289줄"]
+  mbudget_expense_entry_js["budget/expense-entry<br/>305줄"]
   mchat_ai_js["chat/ai<br/>527줄"]
   mschedule_resource_js["schedule/resource<br/>383줄"]
   mhome_home_resource_js["home/home-resource<br/>21줄"]
@@ -72,9 +73,9 @@ flowchart LR
   mcore_motion_js["core/motion<br/>103줄"]
   mdrafting_result_evidence_js["drafting/result-evidence<br/>192줄"]
   mcore_usage_js["core/usage<br/>152줄"]
-  mdrafting_result_body_js["drafting/result-body<br/>85줄"]
+  mdrafting_result_body_js["drafting/result-body<br/>87줄"]
   mdrafting_report_file_js["drafting/report-file<br/>27줄"]
-  mdrafting_result_review_js["drafting/result-review<br/>175줄"]
+  mdrafting_result_review_js["drafting/result-review<br/>179줄"]
   mchat_understand_js["chat/understand<br/>246줄"]
   mchat_understand_2_js["chat/understand-2<br/>176줄"]
   mchat_attach_js["chat/attach<br/>186줄"]
@@ -322,19 +323,20 @@ flowchart LR
   mdrafting_draft_engine_js -->|4| mcore_overlays_js
   mdrafting_draft_engine_js -->|3| mwork_detail_pane_js
   mdrafting_draft_engine_js -->|2| mdrafting_approval_line_js
+  mdrafting_draft_engine_js -->|3| mdrafting_hwp_fill_js
   mdrafting_draft_engine_js -->|2| mdrafting_result_evidence_js
   mdrafting_draft_engine_js -->|2| mdrafting_temp_save_js
   mdrafting_attach_file_js -->|4| mdrafting_draft_engine_js
   mdrafting_temp_save_js -->|3| mdrafting_draft_engine_js
   mdrafting_approval_line_js -->|5| mcore_storage_js
   mdrafting_approval_line_js -->|4| mdrafting_draft_engine_js
-  mdrafting_payment_goods_js -->|10| mdrafting_draft_engine_js
+  mdrafting_payment_goods_js -->|12| mdrafting_draft_engine_js
+  mdrafting_payment_goods_js -->|5| mcore_storage_js
   mdrafting_payment_goods_js -->|2| mcore_shell_js
   mdrafting_payment_goods_js -->|3| mcore_overlays_js
-  mdrafting_payment_goods_js -->|3| mcore_storage_js
   mdrafting_payment_goods_js -->|2| mdrafting_attach_file_js
-  mdrafting_plan_draft_js -->|2| mcore_storage_js
-  mdrafting_plan_draft_js -->|5| mdrafting_draft_engine_js
+  mdrafting_plan_draft_js -->|3| mcore_storage_js
+  mdrafting_plan_draft_js -->|6| mdrafting_draft_engine_js
   mdrafting_plan_draft_js -->|2| mdrafting_attach_file_js
   mdrafting_plan_draft_js -->|2| mchat_team_js
   mdrafting_plan_draft_js -->|2| mchat_ai_js
@@ -372,10 +374,11 @@ flowchart LR
   mbudget_expense_js -->|3| mcore_overlays_js
   mbudget_expense_entry_js -->|3| mcore_shell_js
   mbudget_expense_entry_js -->|6| mcore_storage_js
-  mbudget_expense_entry_js -->|8| mdrafting_draft_engine_js
+  mbudget_expense_entry_js -->|9| mdrafting_draft_engine_js
   mbudget_expense_entry_js -->|2| mcore_lifecycle_js
   mbudget_expense_entry_js -->|2| mbudget_expense_js
   mbudget_expense_entry_js -->|2| mwork_detail_pane_js
+  mbudget_expense_entry_js -->|3| mdrafting_payment_goods_js
   mchat_ai_js -->|3| msafety_governance_js
   mchat_ai_js -->|5| mcore_storage_js
   mchat_ai_js -->|3| mcore_shell_js
@@ -521,6 +524,7 @@ flowchart LR
   mcore_usage_js -->|3| mworkcenter_browser_js
   mcore_usage_js -->|2| mcore_shell_js
   mdrafting_result_review_js -->|3| mcore_storage_js
+  mdrafting_result_review_js -->|2| mdrafting_draft_engine_js
   mdrafting_result_review_js -->|2| mchat_team_js
   mdrafting_result_review_js -->|2| mchat_ai_js
   mchat_understand_js -->|6| mcore_storage_js
@@ -948,7 +952,7 @@ flowchart LR
 | schedule/calendar-month.js | 125 | 18 |
 | budget/budget.js | 252 | 18 |
 | attendance/attendance.js | 229 | 15 |
-| settings/report-settings.js | 488 | 50 |
+| settings/report-settings.js | 492 | 50 |
 | work/detail-pane.js | 540 | 42 |
 | work/mail-pane.js | 122 | 5 |
 | work/mail-compose.js | 223 | 8 |
@@ -958,19 +962,20 @@ flowchart LR
 | work/receipt.js | 133 | 4 |
 | core/lifecycle.js | 260 | 27 |
 | chat/command-console.js | 435 | 21 |
-| drafting/draft-engine.js | 577 | 44 |
+| drafting/draft-engine.js | 518 | 43 |
+| drafting/hwp-fill.js | 123 | 4 |
 | drafting/attach-file.js | 54 | 5 |
 | drafting/temp-save.js | 32 | 2 |
 | drafting/approval-line.js | 75 | 6 |
-| drafting/payment-goods.js | 209 | 20 |
-| drafting/plan-draft.js | 312 | 9 |
+| drafting/payment-goods.js | 348 | 40 |
+| drafting/plan-draft.js | 329 | 9 |
 | safety/recorder-target.js | 262 | 64 |
 | safety/recorder.js | 393 | 2 |
 | safety/recorder-view.js | 287 | 42 |
 | safety/recorder-run.js | 281 | 21 |
 | safety/governance.js | 425 | 47 |
 | budget/expense.js | 163 | 21 |
-| budget/expense-entry.js | 289 | 6 |
+| budget/expense-entry.js | 305 | 7 |
 | chat/ai.js | 527 | 57 |
 | schedule/resource.js | 383 | 49 |
 | home/home-resource.js | 21 | 1 |
@@ -998,9 +1003,9 @@ flowchart LR
 | core/motion.js | 103 | 17 |
 | drafting/result-evidence.js | 192 | 4 |
 | core/usage.js | 152 | 26 |
-| drafting/result-body.js | 85 | 1 |
+| drafting/result-body.js | 87 | 1 |
 | drafting/report-file.js | 27 | 1 |
-| drafting/result-review.js | 175 | 1 |
+| drafting/result-review.js | 179 | 1 |
 | chat/understand.js | 246 | 20 |
 | chat/understand-2.js | 176 | 4 |
 | chat/attach.js | 186 | 8 |

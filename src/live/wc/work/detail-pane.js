@@ -512,7 +512,7 @@
       .replace(/\s+/g, ' ').trim();
     const sents = raw.split(/(?<=[.!?。]|니다|세요|드려요|해요)\s+/).map(x => x.trim()).filter(x => x.length > 4 && !/^(안녕|수고|감사|고맙)/.test(x) && !/(T\.|☎|직통|내선|사무실)\s*\d/.test(x));
     const ask = sents.filter(x => /요청|부탁|제출|회신|검토|작성|협조|바랍니다|주시기|주세요|드려요|전달/.test(x));
-    const gist = (ask.length ? ask : sents).slice(0, 2).join(' ').slice(0, 140);
+    const gist0 = (ask.length ? ask : sents).slice(0, 2).join(' '), gist = gist0.length > 140 ? gist0.slice(0, 140).replace(/\s+\S*$/, '') + '…' : gist0; // 낱말 끝에서 자르고 잘렸음을 보인다
     const when = String(m.date || '').slice(0, 10).split('-').map(Number);
     const ymd = when.length === 3 && when[0] ? `${when[0]}. ${when[1]}. ${when[2]}.` : '';
     const lines = [

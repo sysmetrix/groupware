@@ -28,7 +28,7 @@
     return {ok: true, detail: (done.length > 1 ? done.length + '개 · ' : '') + done.join(', ')};
   }
   /**
-   * 기안 준비 창의 붙임 칸(운영·참가계획, 지급 건의). items: [{file, on}]는 부르는 쪽이 들고 있어 창을 다시 그려도 남는다.
+   * 기안 준비 창의 붙임 칸(운영·참가계획, 지급 건의, 물품매입 품의). items: [{file, on}]는 부르는 쪽이 들고 있어 창을 다시 그려도 남는다.
    * rank(이름)이 작은 파일이 앞에 온다. 파일을 넣거나 체크를 바꾸면 change()를 부른다.
    */
   function draftFilePicker(box, items, {id, rank = () => 0, change = () => {}} = {}) {

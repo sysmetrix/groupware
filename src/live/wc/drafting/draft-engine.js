@@ -12,7 +12,10 @@
     for (const [k, d] of Object.entries(p.docs)) if (d && (!d.learnedAt || d.learnedAt >= cut)) docs[k] = d;
     return {...p, docs};
   };
-  const patSaveDoc = doc => { try { const p = patLoad(); const d = {...doc, body: doc.body ? String(doc.body).slice(0, 4000) : '', learnedAt: Date.now()}; p.docs[d.id] = d; p.at = Date.now(); if (!store.set(PAT_KEY, p)) S.storageError = true; } catch (e) { logError('patSaveDoc', e.message); } };
+  const patSaveDoc = doc => { try { const p = patLoad(); const {xml, ...rest} = doc, d = {...rest, body: doc.body ? String(doc.body).slice(0, 4000) : '', learnedAt: Date.now()}, old = p.docs[d.id]; if (old) for (const k of ['binder', 'body', 'runday', 'docNo']) if (!d[k] && old[k]) d[k] = old[k]; /* 다시 읽다 놓친 값으로 멀쩡한 사본을 지우지 않는다 */ p.docs[d.id] = d; p.at = Date.now(); if (!store.set(PAT_KEY, p)) S.storageError = true; } catch (e) { logError('patSaveDoc', e.message); } };
+  const draftBrk = () => Object.values(patLoad().docs).flatMap(d => d.brk || []); // 지난 기안문에서 직접 줄을 나눈 자리
+  // 한 본문을 올린 기안문처럼 줄을 나눈다. 예산과목을 과목마다 나눌지는 설정에서 고른다.
+  const draftLay = text => R.draftLayout(text, draftBrk(), {budget: !(S.settings && S.settings.draftBudgetBreak === 'auto'), squeeze: !(S.settings && S.settings.draftSqueeze === false)});
   const patModel = () => R.buildPatternModel(Object.values(patLoad().docs));
   const HR_FORMS = /^(36|40|43|1012|1021)$/;
   let learning = null, learningOwner = null, learningEpoch = null, patternOwner = null, patternEpoch = null;
@@ -24,7 +27,7 @@
     for (const listener of learningListeners) { try { listener(progress); } catch {} }
   }
   // 결재 완료 문서 한 건을 보이지 않는 창에서 열어 기본항목과 본문을 읽는다 (조회만, 저장·상신 없음)
-  async function readDocPattern(it) {
+  async function readDocPattern(it, {xml = false} = {}) {
     const fr = document.createElement('iframe');
     fr.style.cssText = 'position:fixed;left:-3000px;top:0;width:1300px;height:800px;opacity:0;pointer-events:none';
     fr.src = `${location.origin}/#popup?MicroModuleCode=ea&callComp=UCAP001&diKeyCode=${encodeURIComponent(it.id)}&tiKeyCode=${encodeURIComponent(it.ti || 'mg_20160303185413307')}`;
@@ -54,7 +57,11 @@
         t0 = Date.now();
         while (Date.now() - t0 < 8000) {
           const ctrl = d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl;
-          if (ctrl) { const s = String(ctrl.GetFieldText('_F_CONTENTS_') || ''); if (s.trim()) { out.body = s; out.runday = String(ctrl.GetFieldText('doc_runday') || ''); break; } }
+          if (ctrl) { const s = String(ctrl.GetFieldText('_F_CONTENTS_') || ''); if (s.trim()) {
+            out.body = s; out.runday = String(ctrl.GetFieldText('doc_runday') || '');
+            try { const x = await Promise.race([ctrl.GetTextFile('HWPML2X', ''), wait(6000)]); if (x) { const b = R.hwpmlBreaks(x, s); out.body = b.body; out.brk = b.brk; out.lay = 1; /* 줄바꿈까지 읽은 문서 */ if (xml) out.xml = String(x); } } catch {}
+            break;
+          } }
           await wait(150);
         }
       } catch {}
@@ -75,7 +82,7 @@
       let done = 0;
       try {
         reportLearning({phase: 'listing', done: 0, errors: 0, total: null});
-        const sub = await GW.submittedRange({days: 365, size: 400});
+        const sub = await GW.submittedRange({days: 365, size: 1000}); // 400건이면 상반기 문서가 빠진다(1년 677건, 2026-12)
         if (!live()) return stopped();
         const have = patLoad().docs;
         const planReports = sub.docs.filter(d => /^일반기안문/.test(d.form || '') && /(계획|결과보고)/.test(d.title || ''));
@@ -325,75 +332,7 @@
     return {ok: true, detail: `${name} 결재선 반영: ${seq.join(' → ')} (결재자와 결재란 다시 읽음)${line.note ? ` · ${line.note}` : ''}`};
   }
   // 참조문서 고르기(pickRefDoc)는 drafting/result-evidence.js 에 있다(결과보고의 근거 계획서를 참조문서로 담는 일).
-  // 본문: 조직 서식 그대로 줄바꿈하고, 번호·항목 줄마다 결재문서와 같은 문단 모양을 준다.
-  // 둘째 줄은 값이 시작하는 자리에 맞추고(내어쓰기), 왼쪽 정렬에 낱말 단위로 줄을 넘긴다(BreakNonLatinWord 0). 양쪽 정렬·글자 단위인 기본값은 "편/성목"처럼 낱말을 자른다.
-  function putBody(f, body) {
-    const d = f.contentDocument;
-    const ctrl = d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl;
-    if (!ctrl) return {ok: false, detail: '한글 에디터를 찾지 못했습니다'};
-    // HwpCtrl drops bare LF on input. Its CRLF readback is compared as logical paragraphs.
-    ctrl.PutFieldText('_F_CONTENTS_', String(body.text).replace(/\r\n?|\n/g, '\r\n'));
-    ctrl.MoveToField('_F_CONTENTS_', true, true, true);
-    const st = ctrl.GetPos();
-    const want = String(body.text).split(/\r\n?|\n/).map((l, i) => [i, Math.round(R.draftIndentPt(l) * 200)]).filter(([, pt]) => pt); // 1pt = 200
-    const shape = i => { ctrl.SetPos(st.list, st.para + i, 0); const act = ctrl.CreateAction('ParagraphShape'), set = act.CreateSet(); act.GetDefault(set); return [act, set]; };
-    for (const [i, pt] of want) {
-      const [act, set] = shape(i);
-      set.SetItem('LeftMargin', 0); set.SetItem('Indentation', -pt); set.SetItem('AlignType', 1); set.SetItem('BreakNonLatinWord', 0);
-      act.Execute(set);
-    }
-    const shaped = want.filter(([i, pt]) => { const set = shape(i)[1]; return Number(set.Item('Indentation')) === -pt && Number(set.Item('AlignType')) === 1 && Number(set.Item('BreakNonLatinWord')) === 0; }).length;
-    ctrl.MoveToField('_F_CONTENTS_', true, true, true);
-    const text = String(ctrl.GetFieldText('_F_CONTENTS_') || '').replace(/\r?\n/g, '\n');
-    const same = text === body.text.replace(/\r?\n/g, '\n');
-    try { ctrl.Run('ViewZoomFitWidth'); } catch {}
-    try { ctrl.MoveToField('_F_CONTENTS_', true, true, true); ctrl.Run('MoveDocBegin'); } catch {}
-    return {ok: same && shaped === want.length, detail: `${body.lines.length}줄 기입${want.length ? ` · 줄 맞춤 ${shaped}/${want.length}` : ''}${same ? '' : ' · 본문 불일치'}`};
-  }
-
-  // v1.75: 본문의 표 자리(예: '  나. 지출내역')에 표를 HTML로 넣고, 문서 전체 글자를 다시 읽어 표의 값이 모두 들어갔는지 확인한다.
-  async function putTable(f, table) {
-    const d = f.contentDocument, ctrl = d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl;
-    if (!ctrl) return {ok: false, detail: '한글 편집기를 찾지 못했습니다'};
-    let pos = null;
-    try {
-      ctrl.InitScan(0x07, 0x0077, 0, 0, 0, 0);
-      for (let i = 0; i < 3000; i++) { const r = ctrl.GetText(); if (!r || r.result <= 1) break; if (table.anchor.test(String(r.text || '').replace(/[\r\n]+$/, ''))) { ctrl.MovePos(201, 0, 0); pos = ctrl.GetPos(); break; } }
-    } finally { try { ctrl.ReleaseScan(); } catch {} }
-    if (!pos) return {ok: false, detail: '본문에서 표를 넣을 줄(지출내역·지급계획)을 찾지 못했습니다. 표는 직접 넣으세요.'};
-    ctrl.SetPos(pos.list, pos.para, pos.pos); ctrl.Run('MoveParaEnd'); ctrl.Run('BreakPara');
-    await ctrl.SetTextFile(table.html, 'HTML', 'insertfile');
-    await wait(300);
-    const chk = R.paymentTableCheck(String(ctrl.GetTextFile('TEXT', '') || ''), table.data);
-    return {ok: chk.ok, detail: chk.ok ? `${table.rows}줄 · 합계 ${Number(table.total).toLocaleString('ko-KR')}원` : `표에 들어가지 않은 값: ${chk.missing.slice(0, 4).join(', ')}`};
-  }
-  // v1.75: 본문 필드가 없는 표 양식(물품매입품의 등)은 머리글 칸을 찾아 아래·오른쪽 칸으로 옮겨 가며 채운다(칸에 있던 글은 지우고 넣는다).
-  // 다 넣은 뒤 문서 전체 글자를 다시 읽어 넣은 값이 모두 있는지 확인한다.
-  async function putCells(f, cells) {
-    const d = f.contentDocument, ctrl = d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl;
-    if (!ctrl) return {ok: false, detail: '한글 편집기를 찾지 못했습니다'};
-    const posOf = new Map();
-    const find = src => {
-      if (posOf.has(src)) return posOf.get(src);
-      const re = new RegExp(src); let pos = null;
-      try { ctrl.InitScan(0x07, 0x0077, 0, 0, 0, 0); for (let i = 0; i < 4000; i++) { const r = ctrl.GetText(); if (!r || r.result <= 1) break; if (re.test(String(r.text || '').replace(/[\r\n]+$/, ''))) { ctrl.MovePos(201, 0, 0); pos = ctrl.GetPos(); break; } } } finally { try { ctrl.ReleaseScan(); } catch {} }
-      posOf.set(src, pos); return pos;
-    };
-    const missingAnchor = [];
-    for (const c of cells) {
-      const pos = find(c.anchor);
-      if (!pos) { missingAnchor.push(c.anchor); continue; }
-      ctrl.SetPos(pos.list, pos.para, pos.pos);
-      for (const m of c.moves) ctrl.Run(m);
-      try { ctrl.Run('TableCellBlock'); ctrl.Run('Delete'); } catch {}
-      const a = ctrl.CreateAction('InsertText'), s = a.CreateSet(); a.GetDefault(s); s.SetItem('Text', c.text); a.Execute(s);
-      await wait(20);
-    }
-    const text = String(ctrl.GetTextFile('TEXT', '') || '').replace(/\s+/g, ' ');
-    const missing = cells.map(c => c.text).filter(v => !text.includes(String(v).replace(/\s+/g, ' ')));
-    const ok = !missingAnchor.length && !missing.length;
-    return {ok, isBody: 1, detail: ok ? `${cells.length}칸 기입` : `확인 필요: ${[...new Set(missingAnchor)].map(a => a.replace(/[\^$\\s+]/g, '')).join(', ')}${missing.length ? ' 칸에 들어가지 않은 값 ' + missing.slice(0, 4).join(', ') : ''}`};
-  }
+  // 본문·표·칸 채우기(putBody, putTable, putCells)는 drafting/hwp-fill.js 에 있다.
   // 본문 필드(_F_CONTENTS_)가 있는지. 확인하지 못하면(FieldExist 가 없거나 예외) 있다고 본다(읽지 못한 것을 안전한 쪽으로 처리).
   function bodyFieldPresent(ctrl) { try { return typeof ctrl.FieldExist === 'function' ? !!ctrl.FieldExist('_F_CONTENTS_') : true; } catch { return true; } }
   async function preflight(f, spec) {
@@ -468,7 +407,7 @@
     await run('결재라인', guard => applyMyApprovalLine(f, guard, line));
     if (spec.body) await run('본문', async () => putBody(f, spec.body));
     if (spec.table) await run(spec.table.name || '표', async () => putTable(f, spec.table));
-    if (spec.cells && spec.cells.length) await run(spec.cellsName || '표 칸', async () => putCells(f, spec.cells));
+    if (spec.cells && spec.cells.length) await run(spec.cellsName || '표 칸', async () => putCells(f, spec.cells, spec.tidy));
     if (spec.ref) await run('참조문서', guard => pickRefDoc(f, spec.ref.title, spec.ref.docNo, guard));
     if (spec.attach && spec.attach.length) await run('붙임 파일', guard => attachDraftFiles(f, spec.attach, guard));
     if (live()) w.__wcFilled = Date.now();
@@ -522,16 +461,17 @@
     closeOverlay();
     const owner = currentKey, ov = $('#overlay');
     let plan = patLoad().docs[planDocId];
+    const stale = plan && !plan.lay ? plan : null; // 줄바꿈을 읽지 않던 때의 사본이면 다시 읽고, 못 읽으면 그대로 쓴다
     const subMeta = !plan && getPendingPlansList.sub ? getPendingPlansList.sub[planDocId] : null;
     if (!plan && !subMeta) { toast('선택한 계획서 정보를 찾지 못했습니다.'); return; }
     toast(`“${(plan || subMeta).title.slice(0, 24)}…” 결과보고를 준비하는 중…`);
     S.paletteOpen = true;
     ov.innerHTML = '<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-label="관련 자료 조회"><h2>관련 자료 조회</h2><p>선택한 계획서 본문과 연결된 자료를 찾습니다.</p><button class="btn" data-act="closeHelp">취소</button></div></div>';
     const loading = ov.firstElementChild;
-    if (!plan && subMeta) {
-      const loaded = await readDocPattern(subMeta);
+    if (stale || (!plan && subMeta)) {
+      const loaded = await readDocPattern(stale || subMeta);
       if (owner !== currentKey || owner !== getUserKey() || ov.firstElementChild !== loading) return;
-      if (loaded && !loaded.err) { patSaveDoc(loaded); plan = loaded; } else plan = subMeta;
+      if (loaded && !loaded.err && (loaded.body || !stale)) { patSaveDoc(loaded); plan = patLoad().docs[planDocId] || loaded; } else plan = stale || subMeta;
     }
     const evidence = await resultEvidence(plan).catch(() => ({scope:'관련 자료 조회 실패. 직접 확인한 실적만 입력하세요.',sources:[],suggestions:[]}));
     if (owner !== currentKey || owner !== getUserKey() || ov.firstElementChild !== loading) return;
@@ -547,7 +487,7 @@
     if (!f) { toast('기안 열기를 취소했거나 화면이 아직 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
     const steps = await fillDraft(f, {title, meta, body, ref: {title: plan.title, docNo: plan.docNo}, attach: reviewed.attach});
     const blanks = R.draftBlankCount(body.text);
-    const notes = [...(blanks ? [`계획의 어림수를 ○로 비운 곳이 ${blanks}곳 있습니다. 상신 전에 실제 값으로 바꾸세요.`] : []), ...body.notes, reviewed.reportIn ? '붙임 파일명·개수와 소요예산 문구는 실제 결과에 맞게 확인하세요.' : '결과보고서 파일은 붙이지 않았습니다. 상신 전에 기안 창에서 첨부하세요.'];
+    const notes = [...(blanks ? [`실제 값을 몰라 ○로 비운 곳이 ${blanks}곳 있습니다. 상신 전에 바꾸세요.`] : []), ...body.notes, reviewed.reportIn ? '붙임 파일명·개수와 소요예산 문구는 실제 결과에 맞게 확인하세요.' : '결과보고서 파일은 붙이지 않았습니다. 상신 전에 기안 창에서 첨부하세요.'];
     showDraftReport(title, steps, notes);
   }
 
@@ -562,7 +502,8 @@
       if (!f) { toast('기안 열기를 취소했거나 화면이 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
       const steps = await fillDraft(f, {title: spec.title, meta, body: spec.body, attach: spec.attach});
       const bare = !(spec.attach || []).length && spec.body && R.attachBlockOf(spec.body.text) ? ['붙임 파일은 넣지 않았습니다. 상신 전에 기안 창에서 첨부하세요.'] : [];
-      showDraftReport(spec.title, steps, [...bare, ...(spec.basis ? [`참고 계획서 “${spec.basis}”의 본문을 바탕으로 입력했습니다. 날짜·금액·붙임을 최종 확인하세요.`] : ['기본 운영계획 서식으로 입력했습니다. 세부 내용을 확인하세요.'])]);
+      const left = spec.stale && spec.stale.length ? [`지난 계획서 본문에서 가져온 값이 그대로인 항목: ${spec.stale.join('·')}. 이번 사업에 맞게 고치세요.`] : [];
+      showDraftReport(spec.title, steps, [...left, ...bare, ...(spec.basis ? [`참고 계획서 “${spec.basis}”의 본문을 바탕으로 입력했습니다. 날짜·금액·붙임을 최종 확인하세요.`] : [spec.names ? `본문은 같은 종류의 최근 계획서 “${spec.names}”의 항목 이름만 썼습니다. 빈칸이 남지 않았는지 확인하세요.` : '기본 운영계획 서식으로 입력했습니다. 세부 내용을 확인하세요.'])]);
       return;
     }
     const name = ((await askText('운영·참가계획 작성', '계획서 제목(사업명)', '', '예) 2026년『OOO』 운영계획  /  2026년 OOO 참가계획')) || '').trim();

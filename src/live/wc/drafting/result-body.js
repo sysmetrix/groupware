@@ -41,6 +41,8 @@
             const gi = known >= 0 ? known : planAliases.findIndex(group => group.some(s => s.replace(/\s+/g, '') === norm));
             const fv = gi >= 0 && !usedFacts.has(gi) ? clean(facts?.[gi]) : '';
             if (fv) { body = `${lm[1]}${lm[2]} ${fv}`; usedFacts.add(gi); }
+            // 검토 창에서 비운 칸: 계획서 값을 실적처럼 되살리지 않고 ○로 남긴다. 값이 아래 줄에 있는 칸과 '없음'인 예산은 그대로 둔다.
+            else if (gi >= 0 && !usedFacts.has(gi) && lm[3] && typeof facts?.[gi] === 'string' && !(gi === 3 && /^(?:비예산|(?:해당\s*)?없음)/.test(lm[3]))) { body = `${lm[1]}${lm[2]} ${gi === 2 ? '○명' : gi === 3 ? '○원' : '○'}`; usedFacts.add(gi); }
             else if (gi === 2) body = body.replace(/\s*※.*$/, '');
           }
           items.push({body, label: lm ? lm[1] : ''});

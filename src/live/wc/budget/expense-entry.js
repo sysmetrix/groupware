@@ -145,7 +145,9 @@
       H.gridView.setCurrent({itemIndex: idx, fieldName: 'docuFg'});
       const det = await waitFor(() => { const l = rows(B).filter(r => r.bgSq); return l.length && l.every(r => String(r.gisuSq) === String(made.gisuSq)) ? l : null; }, 8000, 150);
       if (!det || det.length !== 1) { step('예산과목', false, det ? `예산과목이 ${det.length}줄인 결의서는 자동으로 고치지 않습니다. 화면에서 직접 고치세요` : '내역을 읽지 못했습니다'); throw new Error('내역'); }
-      step('예산과목', true, `${det[0].mgtNm} · ${det[0].bgtNm} (지난 결의서에서 이어받음)`, {keep: 1});
+      // 지난 결의서의 과목이 건의의 통계목·부기와 분명히 다르면 상신 창을 열기 전에 멈춘다
+      const bm = R.expenseBudgetMatch((patLoad().docs[p.id] || {}).body || '', det[0].bgtNm);
+      if (!step('예산과목', bm.state !== 'diff', `${det[0].mgtNm} · ${det[0].bgtNm} (지난 결의서에서 이어받음)${bm.state === 'same' ? ' · 건의의 과목과 같습니다' : bm.state === 'diff' ? ` · 건의에는 ${bm.want.join('·')}(으)로 적혀 있습니다. 같은 과목으로 쓴 지난 결의서를 고르세요` : ' · 건의의 과목과 견주지 못했으니 확인하세요'}`, {keep: 1})) throw new Error('예산과목');
       if (res.cards.length && String(det[0].setFg) !== '4') { step('결제수단', false, '원본 결의서의 결제수단이 신용카드가 아닙니다. 카드 결의는 카드로 쓴 지난 결의서를 고르세요'); throw new Error('결제수단'); }
       // 4) 집행용도·예산과목비고
       step('집행용도', await editCell(H, idx, 'rmkDc', title), title);
@@ -262,27 +264,41 @@
   }
 
   // 지출결의서(기안포함) 결재 창의 기안 칸(편집기 안 '수신자·(경유)·제 목·본문' 표)을 채운다(v1.76).
-  // 본문은 지급 건의 본문을 지난 결의서 서식으로 바꾸고(R.expenseKianLines), 지급내역 표는 근거 계획서의 일시·장소·인원으로 만든다.
+  // 본문은 지급 건의 본문을 지난 결의서 서식으로 바꾸고(R.expenseKianLines), 지급내역 표는 올린 결의서처럼 건의의 표를 그대로 옮긴다(v1.240).
+  // 건의에 표가 없으면 표 없이 본문만 넣고, 표 자리는 있는데 읽지 못했을 때만 근거 계획서의 일시·장소·인원으로 한 줄을 만든다. 무엇을 썼는지 결과에 적는다.
   async function expFillKian(pd, p, total, title) {
-    const all = patLoad().docs, prop = all[p.id];
+    const all = patLoad().docs; let prop = all[p.id], real = null;
     if (!prop || !prop.body) return {ok: false, detail: '지급 건의 본문을 학습하지 못해 기안 칸을 비워 두었습니다. 직접 입력하세요'};
-    const subject = String(prop.title || '').replace(/\s*지급\s*건의$/, '').trim();
+    const got = await readDocPattern({id: prop.id, ti: 'mg_20160303185413307', title: prop.title, form: prop.form, docNo: prop.docNo, date: prop.date}, {xml: true}).catch(() => null);
+    if (got && !got.err) { prop = {...prop, body: got.body || prop.body, runday: got.runday || prop.runday}; real = got.xml ? R.payTableHtml(got.xml) : null; }
+    const subject = String(title || '').replace(/\s*지급$/, '').trim();
     const k = R.expenseKianLines(prop.body, {runRef: R.formatRunRef(prop.runday || ''), subject, total});
-    if (!k) return {ok: false, detail: '건의 본문에서 지급예정금액 줄을 하나로 찾지 못해 기안 칸을 비워 두었습니다'};
-    const planNo = ((prop.refs || [])[0] || '').match(/^\s*([^()]+?)\s*\(/)?.[1]?.trim() || '';
-    const plan = planNo ? Object.values(all).find(x => x && x.docNo === planNo) : null;
-    const row = R.paymentRowsFromPlan(plan ? plan.body : '', total)[0];
-    const tb = R.paymentTableHtml([row]);
+    if (!k) return {ok: false, detail: '건의 본문에서 지급 금액 줄을 하나로 찾지 못해 기안 칸을 비워 두었습니다'};
+    // 표 자리가 있는데 건의의 표를 읽지 못했을 때만 계획서로 만든다
+    const row = k.tableAfter >= 0 && !real ? R.paymentRowsFromPlan((await expKianPlan(prop))?.body || '', total)[0] : null;
+    const tableHtml = k.tableAfter < 0 ? '' : real ? real.html : R.paymentTableHtml([row]).html;
+    // 예산과목처럼 긴 줄은 올린 결의서처럼 나누고 둘째 줄을 값 자리에 맞춘다(결의서 편집기에는 내어쓰기 대신 빈칸으로)
+    const lines = [], cut = l => R.draftView(R.draftBreaks([l])).split('\n'); let tableAt = -1;
+    k.lines.forEach((l, i) => { lines.push(...(/^붙임/.test(l) ? [l] : cut(l))); if (i === k.tableAfter) tableAt = lines.length - 1; });
     // 편집기는 결재 창이 열린 뒤 늦게 채워진다(그룹웨어가 제목 칸을 먼저 넣는다). 표가 하나로 보일 때까지 기다린다.
     const find = () => { try { const ed = pd.getElementById('editorView_1').contentDocument.getElementById('dzeditor_0').contentDocument; const l = [...ed.querySelectorAll('table')].filter(t => t.rows.length >= 4 && /^\s*수신자/.test(t.rows[0].innerText || '') && /제\s*목/.test(t.rows[2].innerText || '')); return l.length === 1 ? l : null; } catch { return null; } };
     const box = await waitFor(find, 15000, 200);
     if (!box || box.length !== 1) return {ok: false, detail: '기안 칸(수신자·제목·본문 표)을 하나로 찾지 못했습니다. 직접 입력하세요'};
     const t = box[0], tc = t.rows[2].cells[t.rows[2].cells.length - 1], bc = t.rows[3].cells[0];
     tc.innerHTML = `<p style="margin:0px;font-size:12pt;font-family:굴림체;"><span style="font-family:굴림체;font-size:12pt;">${esc(title)}</span></p>`;
-    bc.innerHTML = R.expenseKianHtml(k.lines, k.tableAfter, tb.html);
+    bc.innerHTML = R.expenseKianHtml(lines, tableAt, tableHtml);
     await wait(300);
-    const okTitle = (tc.innerText || '').trim() === title, chk = R.expenseKianCheck(bc.innerText || '', k.lines), tchk = R.paymentTableCheck(bc.innerText || '', [row]);
-    const gaps = [!row.when && '일시', !row.place && '장소', !row.who && '대상 및 인원'].filter(Boolean);
+    const okTitle = (tc.innerText || '').trim() === title, chk = R.expenseKianCheck(bc.innerText || '', k.lines), tchk = !tableHtml ? {ok: true} : real ? R.payTableCheck(bc.innerText || '', real.texts) : R.paymentTableCheck(bc.innerText || '', [row]);
+    const gaps = !row ? [] : [!row.when && '일시', !row.place && '장소', !row.who && '대상 및 인원'].filter(Boolean);
     const ok = okTitle && chk.ok && tchk.ok && !gaps.length;
-    return {ok, detail: ok ? `제목·관련 문서(${R.formatRunRef(prop.runday || '')})·지급금액·지급내역 표·예산과목을 넣고 다시 읽어 확인했습니다` : !okTitle || !chk.ok ? '기안 칸에 넣은 글을 다시 읽어 확인하지 못했습니다. 직접 확인하세요' : gaps.length ? `지급내역 표의 ${gaps.join('·')}을(를) 근거 계획서에서 찾지 못해 비워 두었습니다. 표를 채운 뒤 직접 임시저장하세요` : '지급내역 표를 다시 읽어 확인하지 못했습니다'};
+    const from = !tableHtml ? '건의에 표 자리가 없어 표 없이' : real ? '건의의 표를 그대로 옮겨' : '건의의 표를 읽지 못해 지급내역은 근거 계획서의 일시·장소·인원으로 한 줄을 만들어(건의와 다를 수 있으니 확인)';
+    const gap = real && real.total && real.total !== total ? ` · 결의 금액 ${expWon(total)}, 건의 표 합계 ${expWon(real.total)} · 맞는지 확인하세요` : '';
+    return {ok, detail: ok ? `제목·관련 문서(${R.formatRunRef(prop.runday || '')})·지급금액·예산과목과 함께 ${from} 넣고 다시 읽어 확인했습니다${gap}` : !okTitle || !chk.ok ? '기안 칸에 넣은 글을 다시 읽어 확인하지 못했습니다. 직접 확인하세요' : gaps.length ? `지급내역 표의 ${gaps.join('·')}을(를) 근거 계획서에서 찾지 못해 비워 두었습니다. 표를 채운 뒤 직접 임시저장하세요` : '지급내역 표를 다시 읽어 확인하지 못했습니다'};
+  }
+  // 건의가 참조한 계획서. 비서가 읽어 둔 문서에 없으면 1년치 상신 목록에서 번호로 찾아 읽는다(연초 계획서).
+  async function expKianPlan(prop) {
+    const nos = R.proposalPlanNos(prop), pick = docs => nos.map(n => docs.find(x => x && x.docNo === n && /계획/.test(x.title || ''))).find(Boolean) || null;
+    let plan = pick(Object.values(patLoad().docs));
+    if (!plan && nos.length && typeof draftPlanListLoad === 'function') { await draftPlanListLoad(); plan = pick([...Object.values(patLoad().docs), ...Object.values(draftPlanListDocs())]); }
+    return plan && typeof draftPlanRead === 'function' ? await draftPlanRead(plan).catch(() => null) || plan : plan;
   }
