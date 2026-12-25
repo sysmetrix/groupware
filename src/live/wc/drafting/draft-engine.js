@@ -14,6 +14,8 @@
   };
   const patSaveDoc = doc => { try { const p = patLoad(); const {xml, ...rest} = doc, d = {...rest, body: doc.body ? String(doc.body).slice(0, 4000) : '', learnedAt: Date.now()}, old = p.docs[d.id]; if (old) for (const k of ['binder', 'body', 'runday', 'docNo']) if (!d[k] && old[k]) d[k] = old[k]; /* 다시 읽다 놓친 값으로 멀쩡한 사본을 지우지 않는다 */ p.docs[d.id] = d; p.at = Date.now(); if (!store.set(PAT_KEY, p)) S.storageError = true; } catch (e) { logError('patSaveDoc', e.message); } };
   const draftBrk = () => Object.values(patLoad().docs).flatMap(d => d.brk || []); // 지난 기안문에서 직접 줄을 나눈 자리
+  // 한 본문을 올린 기안문처럼 줄을 나눈다. 예산과목을 과목마다 나눌지는 설정에서 고른다.
+  const draftLay = text => R.draftLayout(text, draftBrk(), {budget: !(S.settings && S.settings.draftBudgetBreak === 'auto'), squeeze: !(S.settings && S.settings.draftSqueeze === false)});
   const patModel = () => R.buildPatternModel(Object.values(patLoad().docs));
   const HR_FORMS = /^(36|40|43|1012|1021)$/;
   let learning = null, learningOwner = null, learningEpoch = null, patternOwner = null, patternEpoch = null;
@@ -80,7 +82,7 @@
       let done = 0;
       try {
         reportLearning({phase: 'listing', done: 0, errors: 0, total: null});
-        const sub = await GW.submittedRange({days: 365, size: 400});
+        const sub = await GW.submittedRange({days: 365, size: 1000}); // 400건이면 상반기 문서가 빠진다(1년 677건, 2026-12)
         if (!live()) return stopped();
         const have = patLoad().docs;
         const planReports = sub.docs.filter(d => /^일반기안문/.test(d.form || '') && /(계획|결과보고)/.test(d.title || ''));
@@ -485,7 +487,7 @@
     if (!f) { toast('기안 열기를 취소했거나 화면이 아직 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
     const steps = await fillDraft(f, {title, meta, body, ref: {title: plan.title, docNo: plan.docNo}, attach: reviewed.attach});
     const blanks = R.draftBlankCount(body.text);
-    const notes = [...(blanks ? [`계획의 어림수를 ○로 비운 곳이 ${blanks}곳 있습니다. 상신 전에 실제 값으로 바꾸세요.`] : []), ...body.notes, reviewed.reportIn ? '붙임 파일명·개수와 소요예산 문구는 실제 결과에 맞게 확인하세요.' : '결과보고서 파일은 붙이지 않았습니다. 상신 전에 기안 창에서 첨부하세요.'];
+    const notes = [...(blanks ? [`실제 값을 몰라 ○로 비운 곳이 ${blanks}곳 있습니다. 상신 전에 바꾸세요.`] : []), ...body.notes, reviewed.reportIn ? '붙임 파일명·개수와 소요예산 문구는 실제 결과에 맞게 확인하세요.' : '결과보고서 파일은 붙이지 않았습니다. 상신 전에 기안 창에서 첨부하세요.'];
     showDraftReport(title, steps, notes);
   }
 
@@ -500,7 +502,8 @@
       if (!f) { toast('기안 열기를 취소했거나 화면이 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
       const steps = await fillDraft(f, {title: spec.title, meta, body: spec.body, attach: spec.attach});
       const bare = !(spec.attach || []).length && spec.body && R.attachBlockOf(spec.body.text) ? ['붙임 파일은 넣지 않았습니다. 상신 전에 기안 창에서 첨부하세요.'] : [];
-      showDraftReport(spec.title, steps, [...bare, ...(spec.basis ? [`참고 계획서 “${spec.basis}”의 본문을 바탕으로 입력했습니다. 날짜·금액·붙임을 최종 확인하세요.`] : ['기본 운영계획 서식으로 입력했습니다. 세부 내용을 확인하세요.'])]);
+      const left = spec.stale && spec.stale.length ? [`지난 계획서 본문에서 가져온 값이 그대로인 항목: ${spec.stale.join('·')}. 이번 사업에 맞게 고치세요.`] : [];
+      showDraftReport(spec.title, steps, [...left, ...bare, ...(spec.basis ? [`참고 계획서 “${spec.basis}”의 본문을 바탕으로 입력했습니다. 날짜·금액·붙임을 최종 확인하세요.`] : [spec.names ? `본문은 같은 종류의 최근 계획서 “${spec.names}”의 항목 이름만 썼습니다. 빈칸이 남지 않았는지 확인하세요.` : '기본 운영계획 서식으로 입력했습니다. 세부 내용을 확인하세요.'])]);
       return;
     }
     const name = ((await askText('운영·참가계획 작성', '계획서 제목(사업명)', '', '예) 2026년『OOO』 운영계획  /  2026년 OOO 참가계획')) || '').trim();

@@ -58,7 +58,8 @@
   // res: null이면 확인 중. 조회 실패·못 읽은 범위는 그대로 보인다
   function payHubBody(res) {
     const all = Object.values(patLoad().docs);
-    const props = R.listProposals(all).slice(0, 8);
+    // 본문 짜임이 달라 틀로 쓸 수 없는 건의(업무추진비 등)는 고르게 하지 않는다: 다 적은 뒤에야 실패하지 않게
+    const props = R.listProposals(all).filter(p => typeof R.buildPaymentProposalBody !== 'function' || !!R.buildPaymentProposalBody(p.body || '', {ref: '확인', title: p.title, amount: 1000, table: true})).slice(0, 8);
     const pend = R.pendingPayments(all);
     const miss = !!res && !!(res.errMsg || res.errors || res.left);
     const note = !res ? '<div class="muted" role="status"><span class="spin"></span> 새 문서 확인 중…</div>'
@@ -86,6 +87,29 @@
     return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px"><tr>${PAY_ROW_KEYS.map(([k, n]) => `<th style="text-align:left;font-weight:600;padding:2px 3px;${k === 'count' ? 'width:52px' : k === 'unit' ? 'width:92px' : ''}">${n}</th>`).join('')}</tr>${r3.map((r, i) => `<tr>${PAY_ROW_KEYS.map(([k]) => `<td style="padding:2px 3px">${inp(i, k, r[k])}</td>`).join('')}</tr>`).join('')}</table>`;
   }
   const payRowsRead = () => [0, 1, 2].map(i => Object.fromEntries(PAY_ROW_KEYS.map(([k]) => [k, String(($(`[data-pay-row="${i}"][data-pay-k="${k}"]`) || {}).value || '').trim()]))).filter(r => r.when || r.place || r.who || R.paymentRowAmount(r));
+  // 작성 창을 버리지 않고 치워 둔다. 기안이 열리지 않거나 결재라인 고르기를 취소하면 적은 내용과 파일을 그대로 되살린다.
+  function draftHold() {
+    const nodes = [...($('#overlay').childNodes || [])], pay = S.pay, goods = S.goods; closeOverlay();
+    return why => { closeOverlay(); const ov = $('#overlay'); if (!nodes.length || !ov.append) { toast(why); return; } ov.append(...nodes); S.pay = pay; S.goods = goods; S.paletteOpen = true; toast(why + ' 적은 내용은 그대로입니다.'); };
+  }
+  const draftStopped = steps => (steps.length === 1 && !steps[0].ok && steps[0].name === '사전점검' ? steps[0].detail : '');
+  // 금액 칸과 지출내역 합계를 늘 같게 한다: 내역이 한 줄이면 금액을 고칠 때 단가가 따라가고, 내역을 고치면 금액이 합계가 된다.
+  const payCell = (i, k) => $(`[data-pay-row="${i}"][data-pay-k="${k}"]`);
+  function payAmountLink() {
+    const amt = $('#payAmt'); if (!amt || !amt.addEventListener) return;
+    amt.addEventListener('input', () => {
+      const n = R.parseWon(amt.value) || 0, u = payCell(0, 'unit'), c = payCell(0, 'count'), k = R.payCount(c?.value).n || 1; if (!n || !u || n % k || payRowsRead().length > 1) return;
+      u.value = String(n / k); if (!c.value.trim()) c.value = '1';
+    });
+    for (const i of [0, 1, 2]) for (const k of ['unit', 'count']) payCell(i, k)?.addEventListener('input', () => { const s = payRowsRead().reduce((a, r) => a + R.paymentRowAmount(r), 0); if (s) amt.value = String(s); });
+  }
+  // 예산과목: 틀 문서의 과목과 계획서의 과목 가운데 이번 비목을 고른다. 고를 것이 하나뿐이면 보이지 않는다.
+  function payBudgetSync(plan) {
+    const box = $('#payBudBox'), el = $('#payBud'), pay = S.pay; if (!box || !el || !pay) return;
+    const base = patLoad().docs[pay.baseId], mine = R.goodsBudget(base.body || ''), same = !!payPlanHit(base, [plan]) && !!mine.stat, g = (R.goodsBudget(plan.body || '').groups || []).filter(x => x.stat), name = x => x.stat + (x.note ? ' · ' + x.note : '');
+    const opts = [...(same ? [['base', '틀 문서와 같게: ' + name(mine)]] : []), ...g.map((x, i) => ['g' + i, name(x)]), ...(g.length > 1 ? [['plan', '계획서에 적힌 과목 전부']] : [])], first = same ? 'base' : g.length ? 'g' + Math.max(0, g.findIndex(x => x.stat === mine.stat)) : '';
+    el.innerHTML = opts.map(([v, n]) => `<option value="${v}"${v === first ? ' selected' : ''}>${esc(n)}</option>`).join(''); el.value = first; pay.budgets = g; box.hidden = opts.length < 2;
+  }
   const payPlanHit = (base, plans) => R.proposalPlanNos(base).map(n => plans.find(p => p.docNo === n)).find(Boolean) || null;
   const payPlanOptions = (plans, id) => (id ? '' : '<option value="" selected>근거 계획서를 고르세요</option>') + plans.map(p => `<option value="${esc(p.id)}"${p.id === id ? ' selected' : ''}>${esc(p.title)} (${esc(p.docNo)})</option>`).join('');
   const payPlanSay = t => { const n = $('#payPlanNote'); if (n) n.textContent = t; };
@@ -107,7 +131,7 @@
     if (!pay.reading || pay.reading.id !== id) pay.reading = {id, p: draftPlanRead(plan)};
     const got = await pay.reading.p.catch(() => null); if (!got) pay.reading = null;
     if (!mine()) return null;
-    if (got) payRowsFollowPlan();
+    if (got) { payRowsFollowPlan(); payBudgetSync(got); }
     const hit = payPlanHit(patLoad().docs[pay.baseId], [plan]);
     payPlanSay(!got ? '계획서를 읽지 못했습니다. 다른 계획서를 고르거나 작성 시작을 눌러 다시 읽으세요.' : hit ? '틀 건의가 참조한 계획서입니다. 다른 사업이면 바꿔 주세요.' : '');
     return got;
@@ -126,13 +150,14 @@
       <b>근거 계획서</b><select id="payPlan" style="width:100%;min-width:0;box-sizing:border-box;background:var(--card);color:var(--fg);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:14px">${payPlanOptions(plans, plan0 && plan0.id)}</select><span></span><div class="muted u-fs-13px" id="payPlanNote" role="status"></div></div>
       <div class="sh u-mt-14px">지출내역 표 <span class="muted u-fw-400">빈 줄은 넣지 않습니다 · 줄 금액(단가×횟수)의 합계가 지급예정금액이 됩니다</span></div>
       <div id="payRows">${payRowsHtml(rows0)}</div>
+      <div id="payBudBox" hidden style="margin-top:14px"><label class="sh" for="payBud">예산과목 <span class="muted u-fw-400">이번에 쓰는 과목을 고르세요</span></label><select id="payBud" style="width:100%;min-width:0;box-sizing:border-box;background:var(--card);color:var(--fg);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:14px;margin-top:6px"></select></div>
       <div class="sh u-mt-14px">붙임 파일 <span class="muted u-fw-400">청구서·견적서 등 · 없으면 그대로 두세요</span></div>
       <div class="dfp" id="payFiles"></div>
       <div id="payAttBox" hidden><label class="muted u-fs-13px" for="payAttText">본문에 적을 붙임 줄(고칠 수 있습니다)</label><textarea class="inp" id="payAttText" rows="2" spellcheck="false" style="width:100%;box-sizing:border-box;margin-top:4px;font-size:13px;line-height:1.6;white-space:pre-wrap"></textarea></div>
       <div class="muted u-fs-13px u-mt-6px">제목은 “… 지급 건의”로 끝나야 합니다. 결제방법·예산과목은 틀 문서·근거 계획서 값을 이어받고, 다 채우면 임시저장까지 합니다(상신은 하지 않습니다).</div>
       <div class="acts u-mt-14px u-jc-flex-end"><button class="btn sm ghost" data-act="openPay">뒤로</button><button class="btn sm primary" data-act="payRun">작성 시작</button></div></div></div>`;
     if (typeof draftFilePicker === 'function') draftFilePicker($('#payFiles'), S.pay.files, {id: 'payFile', change: payAttSync});
-    S.pay.tbl = payTableLoad(base).catch(() => null); payTableHint(S.pay);
+    S.pay.tbl = payTableLoad(base).catch(() => null); payTableHint(S.pay); payAmountLink();
     return payPlanFind();
   }
   // 지출내역 표는 흉내 내 그리지 않고 틀 건의의 실제 표를 가져와 글자만 바꾼다(v1.240). 틀에 표가 없으면 최근 다른 건의에서 한 번 더 찾는다.
@@ -167,7 +192,7 @@
     if (t.dataset.auto !== undefined ? t.value !== t.dataset.auto : t.value !== base.title) return;
     const bt = String(base.title);
     const suffix = (bt.match(/\s(\S*(?:비|료|금|예산|수당)(?:\([^)]*\))?)\s*지급\s*건의$/) || bt.match(/\s(\S+)\s*지급\s*건의$/) || [])[1] || '운영비';
-    const name = String(plan.title).replace(/\s*(운영|참가)?\s*(예산\s*)?(변경)?\s*(\(\d차\))?\s*계획(\s*변경)?(\(안\)|\(변경\))?\s*$/, '').trim();
+    const name = R.planProject(plan.title);
     t.value = `${name} ${suffix} 지급 건의`; t.dataset.auto = t.value;
   }
   function payRowsFollowPlan() {
@@ -198,20 +223,25 @@
     const files = draftFilesOn(S.pay.files), attText = files.length ? String(($('#payAttText') || {}).value || '').trim() : '';
     let rows = payRowsRead();
     if (!amount && !rows.length) { toast('금액이나 지출내역을 입력하세요.'); return; }
-    closeOverlay();
     if (!rows.length) rows = R.paymentRowsFromPlan(src.body || '', amount);
+    if (rows.length === 1 && amount && !R.paymentRowAmount(rows[0])) rows[0] = {...rows[0], unit: String(amount), count: '1'};
+    const none = rows.findIndex(r => !R.paymentRowAmount(r)); if (none >= 0) { toast(`지출내역 ${none + 1}번째 줄의 단가와 횟수를 적어 주세요.`); return; }
+    const sum = rows.reduce((s, r) => s + R.paymentRowAmount(r), 0); if (amount && sum !== amount) { toast(`금액 ${R.moneyKo(amount)}과 지출내역 합계 ${R.moneyKo(sum)}이 다릅니다. 하나로 맞춰 주세요.`); return; }
+    const pick = String(($('#payBud') || {}).value || ''), grp = /^g\d+$/.test(pick) ? (pay.budgets || [])[Number(pick.slice(1))] : null;
     const table = R.paymentTableHtml(rows), real = tbl ? R.payTableXml(tbl.xml, rows) : null;
     const total = table.total || amount;
-    let body = R.buildPaymentProposalBody(base.body || '', {ref: R.formatRunRef(src.runday) || plan.docNo, title, amount: total, planBody: src.body || '', table: true, samePlan: !!payPlanHit(base, [plan])});
+    let body = R.buildPaymentProposalBody(base.body || '', {ref: R.formatRunRef(src.runday) || plan.docNo, title, amount: total, planBody: src.body || '', table: true, samePlan: !!payPlanHit(base, [plan]) && pick !== 'plan', budgetLine: grp ? R.budgetLineOf(grp) : ''});
     if (!body) { toast('틀 문서의 본문을 읽지 못했습니다. 다른 건의를 선택하세요.'); return; }
     if (attText) body = {...body, text: R.withAttachBlock(body.text, attText)};
-    { const text = R.draftLayout(body.text, draftBrk()); body = {...body, text, lines: text.split('\n')}; }
+    const back = draftHold();
+    { const text = draftLay(body.text); body = {...body, text, lines: text.split('\n')}; }
     const meta = R.predictDraftMeta(patModel(), {title, sourceDocNo: plan.docNo, sourceTitle: plan.title});
     const f = await openDraftFrame('mg_20160303185413307', '일반기안문', `지급 건의: ${title}`);
-    if (!f) { toast('기안 열기를 취소했거나 화면이 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
+    if (!f) { back('기안 화면을 열지 못했습니다.'); return; }
     const steps = await fillDraft(f, {title, meta, body, table: {name: '지출내역 표', anchor: R.PAY_TABLE_ANCHOR, html: table.html, ...(real ? {hwpml: real.xml, from: tbl.title} : {}), data: rows, rows: table.rows, total}, ref: {title: plan.title, docNo: plan.docNo}, attach: files});
+    if (draftStopped(steps)) { back(draftStopped(steps).replace(/\.?$/, '.')); return; }
     const left = !files.length && R.attachBlockOf(body.text) ? ['틀 문서의 붙임 줄이 남아 있지만 파일은 넣지 않았습니다. 맞는지 확인하고 첨부하세요.'] : [];
-    showDraftReport(title, steps, [...left, ...body.notes, `금액 ${R.moneyKo(total)}${amount && total !== amount ? ` (입력한 ${R.moneyKo(amount)} 대신 지출내역 합계)` : ''}`, '결제방법(카드·계좌이체)은 틀 문서 값입니다. 맞는지 확인하세요.']);
+    showDraftReport(title, steps, [...left, ...body.notes, `금액 ${R.moneyKo(total)}`, '결제방법(카드·계좌이체)은 틀 문서 값입니다. 맞는지 확인하세요.']);
   }
 
   // ---------- 물품매입 품의 (계획서를 참조문서로 지정) ----------
@@ -233,6 +263,7 @@
     draftPlanListLoad().then(ok => { if (ok && planDocs().length > n && (typeof overlayLive !== 'function' || overlayLive(mark))) { const top = $('#overlay .dlg')?.scrollTop || 0; goodsPickPlan(true); const dlg = $('#overlay .dlg'); if (dlg) dlg.scrollTop = top; } });
   }
   // v1.75: 물품매입 품의는 칸을 다 채워 임시저장까지 한다. 제목·집행목적·예산과목(근거 계획서 값)·물품 명세·납품기한을 먼저 받는다.
+  const GOODS_IDX = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]; // 처음에는 6줄, [줄 추가]로 10줄까지
   const GOODS_KEYS = [['name', '품명'], ['spec', '규격'], ['unit', '단위'], ['price', '단가(원)'], ['qty', '수량'], ['note', '비고']];
   const BUDGET_KEYS = [['policy', '정책사업'], ['unit', '단위사업'], ['detail', '세부사업'], ['kind', '편성목'], ['stat', '통계목']];
   async function goodsRun(planId) {
@@ -245,10 +276,9 @@
       if (typeof overlayLive === 'function' && !overlayLive(mark)) return; // 그사이 창을 닫았거나 다른 계획서를 골랐다
       if (!plan) { toast('계획서를 읽지 못했습니다. 잠시 뒤 다시 고르거나 계획서 없이 작성하세요.'); return; }
     }
-    const base = plan ? String(plan.title).replace(/\s*(운영|참가)\s*계획\s*(\([^)]*\))?\s*$/, '').trim() : '';
-    const bud = plan ? R.goodsBudget(plan.body || '') : {};
+    const base = plan ? R.planProject(plan.title) : '', bud = plan ? R.goodsBudget(plan.body || '') : {}, groups = (bud.groups || []).filter(g => g.stat);
     const due = new Date(Date.now() + 7 * 864e5 + 9 * 36e5);
-    S.goods = {planId: plan ? plan.id : '', files: []};
+    S.goods = {planId: plan ? plan.id : '', files: [], groups, group: groups.findIndex(g => g.stat === bud.stat && g.note === bud.note)};
     const inp = (id, v, label, extra = '') => `<input id="${id}" value="${esc(String(v ?? ''))}" aria-label="${esc(label)}" style="width:100%;min-width:0;box-sizing:border-box;background:transparent;color:inherit;border:1px solid var(--line2);border-radius:8px;padding:6px 8px;font-size:13px"${extra}>`;
     S.paletteOpen = true;
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(820px,96vw);padding:22px 24px;max-height:92vh;overflow:auto" role="dialog" aria-label="물품매입 품의 작성">
@@ -257,36 +287,55 @@
       <div style="display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center"><b>품의 제목</b>${inp('gdTitle', base ? base + ' 운영물품 구입' : '', '품의 제목', ' placeholder="예) 2026년 OOO 운영물품 구입"')}
       <b>집행목적</b>${inp('gdPurpose', base ? `${base} 운영에 필요한 물품을 구입하고자 함.${bud.note ? ` [◎${bud.note}]` : ''}` : '', '집행목적')}
       <b>납품기한</b><div class="u-d-flex u-gap-6px u-ai-center"><div style="width:64px">${inp('gdDueM', due.getUTCMonth() + 1, '납품 월', ' inputmode="numeric"')}</div><span>월</span><div style="width:64px">${inp('gdDueD', due.getUTCDate(), '납품 일', ' inputmode="numeric"')}</div><span>일까지</span></div></div>
-      <div class="sh u-mt-12px">예산과목 <span class="muted u-fw-400">근거 계획서의 예산과목에서 가져왔습니다</span></div>
+      <div class="sh u-mt-12px">예산과목 <span class="muted u-fw-400">${groups.length > 1 ? '계획서에 과목이 여럿입니다. 이번에 쓰는 것을 고르세요' : bud.stat ? '근거 계획서의 예산과목에서 가져왔습니다' : '직접 적어 주세요'}</span></div>
+      ${groups.length > 1 ? `<div class="att-choices" role="radiogroup" aria-label="예산과목 고르기" style="margin-bottom:8px">${groups.map((g, i) => `<label class="att-choice"><input type="radio" name="gdGroup" id="gdG${i}" value="${i}"${i === S.goods.group ? ' checked' : ''}><span>${esc(g.stat)}${g.note ? ' · ' + esc(g.note) : ''}</span></label>`).join('')}</div>` : ''}
       <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px">${BUDGET_KEYS.map(([k, n]) => `<label class="u-fs-12px">${n}${inp('gdB_' + k, k === 'policy' ? String(bud[k] || '').replace(/\s+운영$/, '') : bud[k] || '', n)}</label>`).join('')}</div>
       <div class="sh u-mt-12px">물품 명세 <span class="muted u-fw-400">품명이 있는 줄만 넣습니다 · 금액은 단가×수량, 합계 줄과 '-이하 빈칸-'은 자동</span></div>
-      <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px"><tr>${GOODS_KEYS.map(([k, n]) => `<th style="text-align:left;font-weight:600;padding:2px 3px;${k === 'qty' ? 'width:56px' : k === 'unit' ? 'width:56px' : k === 'price' ? 'width:96px' : ''}">${n}</th>`).join('')}</tr>${[0, 1, 2, 3, 4, 5].map(i => `<tr>${GOODS_KEYS.map(([k, n]) => `<td style="padding:2px 3px">${inp(`gdR${i}_${k}`, k === 'unit' && i === 0 ? '개' : '', `${i + 1}번째 줄 ${n}`, k === 'price' || k === 'qty' ? ' inputmode="numeric"' : '')}</td>`).join('')}</tr>`).join('')}</table>
-      <div class="u-d-flex u-gap-8px u-ai-center u-mt-8px"><b class="u-fs-13px">합계 비고</b><div style="width:160px">${inp('gdTotalNote', 'VAT 포함', '합계 비고')}</div></div>
+      <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px"><tr>${GOODS_KEYS.map(([k, n]) => `<th style="text-align:left;font-weight:600;padding:2px 3px;${k === 'qty' ? 'width:56px' : k === 'unit' ? 'width:56px' : k === 'price' ? 'width:96px' : ''}">${n}</th>`).join('')}</tr>${GOODS_IDX.map(i => `<tr id="gdTr${i}"${i > 5 ? ' hidden' : ''}>${GOODS_KEYS.map(([k, n]) => `<td style="padding:2px 3px">${inp(`gdR${i}_${k}`, k === 'unit' && i === 0 ? '개' : '', `${i + 1}번째 줄 ${n}`, k === 'price' || k === 'qty' ? ' inputmode="numeric"' : '')}</td>`).join('')}</tr>`).join('')}</table>
+      <div class="u-d-flex u-gap-8px u-ai-center u-mt-8px"><button type="button" class="btn sm" id="gdMore">줄 추가</button><span class="u-flex-1"></span><b class="u-fs-13px">합계 비고</b><div style="width:160px">${inp('gdTotalNote', 'VAT 포함', '합계 비고')}</div></div>
       <div class="sh u-mt-12px">붙임 파일 <span class="muted u-fw-400">견적서·시안·사업자등록증 등 · 품의서 양식에는 붙임 줄이 없어 파일만 첨부합니다</span></div>
       <div class="dfp" id="gdFiles"></div>
       <div class="muted u-fs-13px u-mt-8px">다 채우고 다시 읽어 맞으면 임시저장까지 합니다(상신은 하지 않습니다).</div>
       <div class="acts u-mt-12px u-jc-flex-end"><button class="btn sm ghost" data-act="goodsPickPlan">뒤로</button><button class="btn sm primary" data-act="goodsSubmit">작성 시작</button></div></div></div>`;
     if (typeof draftFilePicker === 'function') draftFilePicker($('#gdFiles'), S.goods.files, {id: 'gdFile', change: () => { const m = $('#overlay').firstElementChild; if (m && m.dataset) m.dataset.touched = '1'; }});
+    groups.forEach((g, i) => { const r = $('#gdG' + i); if (r) r.onchange = () => { goodsPickGroup(i, true); }; });
+    // 쿠폰·상품권·보상 구입은 보상금 과목으로 올리셨다. 직접 고르기 전까지만 제목을 따라간다.
+    const tt = $('#gdTitle'), gift = groups.findIndex(g => /보상/.test(g.stat)), usual = S.goods.group; pp = $('#gdPurpose'); let auto = pp ? pp.value : '';
+    // 집행목적도 직접 고치기 전까지 제목을 따라간다.
+    if (tt) tt.oninput = () => {
+      const mine = pp && pp.value !== auto; if (gift >= 0 && !S.goods.picked) goodsPickGroup(/쿠폰|상품권|기프트|보상/.test(tt.value) ? gift : usual);
+      const g = S.goods.groups[S.goods.group], next = R.goodsPurpose(tt.value, g ? g.note : bud.note); if (pp && !mine) { if (next) pp.value = next; auto = pp.value; }
+    };
+    const more = $('#gdMore'); if (more) more.onclick = () => { const i = GOODS_IDX.find(n => $('#gdTr' + n)?.hidden); if (i !== undefined) { $('#gdTr' + i).hidden = false; $(`#gdR${i}_name`)?.focus(); } if (i === undefined || i === 9) more.disabled = true; };
     setTimeout(() => $('#gdR0_name')?.focus(), 30);
+  }
+  // 과목을 고르면 다섯 칸과 집행목적 끝의 [◎부기]를 함께 바꾼다. 집행목적의 나머지 글은 그대로 둔다.
+  function goodsPickGroup(i, byHand = false) {
+    const g = S.goods && S.goods.groups[i], old = S.goods && S.goods.groups[S.goods.group]; if (byHand && S.goods) S.goods.picked = true; if (!g || g === old) return;
+    for (const [k] of BUDGET_KEYS) { const el = $('#gdB_' + k); if (el) el.value = k === 'policy' ? String(g[k] || '').replace(/\s+운영$/, '') : g[k] || ''; }
+    const p = $('#gdPurpose'), r = $('#gdG' + i); if (r) r.checked = true; if (p && old && old.note && g.note) p.value = p.value.split(`[◎${old.note}]`).join(`[◎${g.note}]`);
+    S.goods.group = i;
   }
   async function goodsSubmit() {
     if (gated('draftGoods')) return;
     const v = id => String(($('#' + id) || {}).value || '').trim();
     const title = v('gdTitle');
     if (!title) { toast('품의 제목을 입력하세요.'); return; }
-    const items = [0, 1, 2, 3, 4, 5].map(i => Object.fromEntries(GOODS_KEYS.map(([k]) => [k, v(`gdR${i}_${k}`)]))).filter(r => r.name);
+    const typed = GOODS_IDX.map(i => Object.fromEntries(GOODS_KEYS.map(([k]) => [k, v(`gdR${i}_${k}`)]))), items = typed.filter(r => r.name);
+    if (!items.length && typed.some(r => r.price || r.qty)) { toast('품명을 적어 주세요.'); return; }
     if (!items.length) { toast('물품 명세를 한 줄 이상 입력하세요(품명·단가·수량).'); return; }
-    const bad = items.filter(r => !R.goodsRowAmount(r)).map(r => r.name);
-    if (bad.length) { toast(`단가·수량을 확인하세요: ${bad.join(', ')}`); return; }
     const plan = S.goods ? draftPlanOf(S.goods.planId) : null, files = draftFilesOn(S.goods && S.goods.files);
     const budget = Object.fromEntries(BUDGET_KEYS.map(([k]) => [k, v('gdB_' + k)]));
+    const chk = R.goodsCheck({rows: typed, due: {month: v('gdDueM'), day: v('gdDueD')}, purpose: v('gdPurpose'), budget, today: new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10)});
+    if (chk.stop.length) { toast(chk.stop.slice(0, 2).join(' · ') + '.'); return; }
     const g = R.goodsCells({items, purpose: v('gdPurpose'), budget, due: {month: v('gdDueM'), day: v('gdDueD')}, totalNote: v('gdTotalNote'), title});
-    closeOverlay();
+    const back = draftHold();
     const meta = R.predictDraftMeta(patModel(), plan ? {title, sourceDocNo: plan.docNo, sourceTitle: plan.title} : {title});
     const f = await openDraftFrame('mg_20160313172845987', '물품매입(수리제조)품의 및 요구서', `물품매입: ${title}`);
-    if (!f) { toast('기안 열기를 취소했거나 화면이 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
+    if (!f) { back('기안 화면을 열지 못했습니다.'); return; }
     const steps = await fillDraft(f, {title, meta, cells: g.cells, cellsName: '예산과목·집행목적·물품 명세·납품기한', tidy: g.tidy, ...(plan ? {ref: {title: plan.title, docNo: plan.docNo}} : {}), attach: files});
-    showDraftReport(title, steps, [`물품 ${g.rows}종 · 합계 ${R.moneyKo(g.total)}`, ...(files.length ? [] : ['견적서 등 붙임 파일은 넣지 않았습니다. 필요하면 상신 전에 기안 창에서 첨부하세요.']), ...(plan ? [] : ['계획서 없이 작성했습니다. 참조문서는 직접 지정하고, 기록물철은 지난 문서로 추정한 값이니 확인하세요.'])]);
+    if (draftStopped(steps)) { back(draftStopped(steps).replace(/\.?$/, '.')); return; }
+    showDraftReport(title, steps, [`물품 ${g.rows}종 · 합계 ${R.moneyKo(g.total)}`, ...(chk.blank.length ? [`비어 있는 칸: ${chk.blank.join(', ')}. 상신 전에 채우세요.`] : []), ...(files.length ? [] : ['견적서 등 붙임 파일은 넣지 않았습니다. 필요하면 상신 전에 기안 창에서 첨부하세요.']), ...(plan ? [] : ['계획서 없이 작성했습니다. 참조문서는 직접 지정하고, 기록물철은 지난 문서로 추정한 값이니 확인하세요.'])]);
   }
 
   // 메뉴/콘솔/버튼에서 부르는 진입점

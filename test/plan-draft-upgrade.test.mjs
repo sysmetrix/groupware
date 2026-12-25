@@ -37,8 +37,8 @@ test('운영계획 생성 시 교육·참가계획의 참가비를 끌어오지 
     {id: '2', docNo: 'X-2', title: '2026년『청년 연구포럼』 운영계획', form: '일반기안문', binder: '청년사업', date: '2026-10-15', body: opBody},
   ]);
 
-  // 운영계획을 만들 때 더 최신인 참가계획(참가비 포함)을 고르지 않고 운영계획을 고른다
-  const sk = B.buildPlanSkeleton(model, {title: '2026년『청년 연구포럼 2차』 운영계획', keepContent: true});
+  // 직접 고른 운영계획의 본문을 이어받는다(고르지 않으면 항목 이름만: plan-result-accuracy.test.mjs)
+  const sk = B.buildPlanSkeleton(model, {title: '2026년『청년 연구포럼 2차』 운영계획', sourceDoc: model.entries[1], keepContent: true});
   assert.ok(sk);
   assert.doesNotMatch(sk.text, /참\s*가\s*비/);
   assert.match(sk.text, /청년 정책 발제 및 토론/);

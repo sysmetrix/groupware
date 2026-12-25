@@ -30,7 +30,7 @@
       set.SetItem('LeftMargin', 0); set.SetItem('Indentation', -pt); set.SetItem('AlignType', 1); set.SetItem('BreakNonLatinWord', 0);
       act.Execute(set);
     }
-    squeeze();
+    if (!(typeof S === 'object' && S.settings && S.settings.draftSqueeze === false)) squeeze(); // 설정에서 끌 수 있다
     const shaped = want.filter(([i, pt]) => { const set = shape(i)[1]; return Number(set.Item('Indentation')) === -pt && Number(set.Item('AlignType')) === 1 && Number(set.Item('BreakNonLatinWord')) === 0; }).length;
     ctrl.MoveToField('_F_CONTENTS_', true, true, true);
     const text = String(ctrl.GetFieldText('_F_CONTENTS_') || '').replace(/\r?\n/g, '\n');
@@ -90,7 +90,7 @@
       if (c.fmt) shape(c.fmt);
       await wait(20);
     }
-    const fit = tidy ? await tidyGoodsForm(ctrl, go, shape, tidy).catch(() => ({ok: false, lined: false})) : null;
+    const fit = tidy && !(S.settings && S.settings.goodsTidy === false) ? await tidyGoodsForm(ctrl, go, shape, tidy).catch(() => ({ok: false, lined: false})) : null;
     const text = String(ctrl.GetTextFile('TEXT', '') || '').replace(/\s+/g, ' ');
     const missing = cells.map(c => c.text).filter(v => !text.includes(String(v).replace(/\s+/g, ' ')));
     const ok = !missingAnchor.length && !missing.length;

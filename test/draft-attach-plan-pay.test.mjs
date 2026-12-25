@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {draftAttachLines, attachBlockOf, withAttachBlock, reportAttachLines, draftParas, draftView, draftLayout} from '../src/live/draft-model.mjs';
+import {draftAttachLines, attachBlockOf, withAttachBlock, reportAttachLines, draftParas, draftView, draftLayout, PLAN_LABEL} from '../src/live/draft-model.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const F = (name, size = 10) => ({name, size});
@@ -50,7 +50,7 @@ const planDlg = () => {
   Object.defineProperty(ov, 'innerHTML', {get: () => ov.html, set: v => { ov.html = v; ov.firstElementChild = {dataset: {}}; dlg = mk(); for (const k of ['#plTitle', '#plBody', '#plSrc', '#plKeep', '#plErr', '#plNo', '#plOk', '#plBodyStats', '#plFiles', '#plAttNote']) nodes[k] = mk(); nodes['#plBody'].value = (v.match(/id="plBody"[^>]*>([\s\S]*?)<\/textarea>/) || [])[1] || ''; }});
   const ctx = {S: {}, $: q => (q === '#overlay' ? ov : nodes[q] || null), esc: s => String(s ?? ''), closeOverlay() {}, setTimeout() {}, MutationObserver: class { observe() {} disconnect() {} },
     draftFilesOn: l => l.filter(x => x.on).map(x => x.file), draftFilePicker: (box, items, o) => { pick = {items, o}; },
-    R: {kstNow: () => ({y: 2026}), buildPlanSkeleton: () => ({text: '1. 관련\n 가. 소요예산: 없음.\n\n붙임  운영계획서 1부.  끝.\n'}), patternTokens: () => [], draftAttachLines, attachBlockOf, withAttachBlock, draftParas, draftView, draftLayout}, draftBrk: () => []};
+    R: {kstNow: () => ({y: 2026}), buildPlanSkeleton: () => ({text: '1. 관련\n 가. 소요예산: 없음.\n\n붙임  운영계획서 1부.  끝.\n'}), patternTokens: () => [], draftAttachLines, attachBlockOf, withAttachBlock, draftParas, draftView, draftLayout, PLAN_LABEL}, draftBrk: () => [], draftLay: t => draftLayout(t)};
   const p = runInNewContext(read('src/live/wc/drafting/plan-draft.js') + ';({askPlanDraft})', ctx).askPlanDraft();
   return {p, nodes, get dlg() { return dlg; }, add: (...names) => { for (const n of names) pick.items.push({file: F(n), on: true}); pick.o.change(); }, off: () => { for (const x of pick.items) x.on = false; pick.o.change(); }, get items() { return pick.items; }};
 };
@@ -80,7 +80,7 @@ const pay = () => {
   const docs = {b: {title: '틀 지급 건의', body: '틀'}, p: {id: 'p', title: '예시 운영계획', docNo: '예시-1', runday: '2026-12-01', body: '계획'}};
   const ctx = {S: {pay: {baseId: 'b', files: []}}, currentKey: 'u', $: q => nodes[q] || null, esc: String, patLoad: () => ({docs}), patModel: () => ({}), gated: () => false, toast: m => { throw new Error(m); }, closeOverlay() {}, openDraftFrame: async () => ({}), fillDraft: async (f, s) => { calls.push(s); return []; }, showDraftReport: (t, s, n) => notes.push(...n),
     draftFilesOn: l => l.filter(x => x.on).map(x => x.file),
-    draftBrk: () => [], R: {proposalPlanNos: () => [], draftLayout, draftAttachLines, attachBlockOf, withAttachBlock, parseWon: Number, paymentRowAmount: () => 0, paymentRowsFromPlan: () => [{}], paymentTableHtml: () => ({html: '', rows: 1, total: 1000}), formatRunRef: () => '', predictDraftMeta: () => ({}), moneyKo: n => n + '원', PAY_TABLE_ANCHOR: 'x', buildPaymentProposalBody: () => ({text: '1. 관련\r\n 가. 예산과목: 예시(출).  끝.', lines: [], notes: []})}};
+    draftBrk: () => [], draftLay: t => draftLayout(t), R: {payCount: () => ({n: 1}), proposalPlanNos: () => [], draftLayout, draftAttachLines, attachBlockOf, withAttachBlock, parseWon: Number, paymentRowAmount: r => Number(r.unit) * Number(r.count) || 0, paymentRowsFromPlan: () => [{}], paymentTableHtml: () => ({html: '', rows: 1, total: 1000}), formatRunRef: () => '', predictDraftMeta: () => ({}), moneyKo: n => n + '원', PAY_TABLE_ANCHOR: 'x', buildPaymentProposalBody: () => ({text: '1. 관련\r\n 가. 예산과목: 예시(출).  끝.', lines: [], notes: []})}};
   return {f: runInNewContext(read('src/live/wc/drafting/payment-goods.js') + ';({payRun, payAttSync})', ctx), nodes, calls, notes, files: ctx.S.pay.files};
 };
 

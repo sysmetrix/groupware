@@ -39,7 +39,7 @@ function setup({refs = ['예시부서-1(2026. 2. 19., "가")'], list = true, rea
     GW: {submittedRange: async o => { assert.equal(o.size, 1000); if (gate) await gate.p; if (!list) throw new Error('조회 실패'); return {docs: sub}; }},
     readDocPattern: async (it, o) => { if (o && o.xml) return tblErr ? {id: it.id, err: '못 읽음'} : {id: it.id, xml: 'XML'}; reads.push(it.id); return readErr ? {id: it.id, err: '못 읽음'} : {id: it.id, title: it.title, docNo: it.docNo, form: it.form, date: it.date, binder: '거버넌스철', lay: 1, body: BODY(2), runday: it.docNo + '(2026-02-19)'}; },
     openDraftFrame: async () => ({}), fillDraft: async (f, s) => { drafts.push(s); return []; }, showDraftReport: (t, s, n) => notes.push(...n),
-    draftBrk: () => [], PAT_KEY: 'p', store: {set() {}}, draftFilePicker() {}, draftFilesOn: l => (l || []).filter(x => x.on).map(x => x.file),
+    draftBrk: () => [], draftLay: t => t, PAT_KEY: 'p', store: {set() {}}, draftFilePicker() {}, draftFilesOn: l => (l || []).filter(x => x.on).map(x => x.file),
     R: {...DM, payTableBase: () => ({cols: 'amount', note: '운영물품 등', head: '일시'}), payTableXml: (x, rows) => ({xml: 'TBL', rows: rows.length, total: 1000}), buildPaymentProposalBody: () => ({text: '1. 관련', lines: ['1. 관련'], notes: []})}};
   const f = runInNewContext(src + ';({payForm, payRun, payPlanChanged, payRowsFollowPlan, goodsRun, goodsSubmit, goodsPickPlan, planDocs, draftPlanListLoad})', ctx);
   return {f, ctx, nodes, docs, toasts, reads, drafts, notes, overlay, hold() { gate = {}; gate.p = new Promise(r => { gate.open = r; }); return gate; }};
@@ -96,4 +96,31 @@ test('작성 시작을 누르고 기다리는 동안 계획서를 바꾸면 섞�
   const s = setup(); await s.f.payForm('b'); let open; s.ctx.S.pay.tbl = new Promise(r => { open = r; });
   const p = s.f.payRun(); await new Promise(r => setImmediate(r)); s.nodes['#payPlan'].value = 'n'; open(null); await p;
   assert.equal(s.drafts.length, 0); assert.match(s.toasts.at(-1), /바뀌었습니다/); await s.f.payRun(); assert.equal(s.drafts[0].ref.docNo, '예시부서-40');
+});
+
+test('물품매입 입력 검사: 틀린 값은 막고, 비운 칸은 알린다', () => {
+  const ok = {name: '물품', price: '1,000', qty: '2'}, run = o => DM.goodsCheck({rows: [ok], due: {month: '1', day: '2'}, purpose: '목적', budget: {policy: 'a', unit: 'b', detail: 'c', kind: 'd', stat: 'e'}, today: '2026-12-26', ...o});
+  assert.deepEqual(run({}), {stop: [], blank: []}, '연말에 적은 1월은 다음 해');
+  for (const price of ['1,000.5', '10.000', '-500', '0', '', '천원']) assert.equal(run({rows: [{...ok, price}]}).stop.length, 1, price);
+  assert.match(run({rows: [ok, {price: '100', qty: '1'}]}).stop[0], /2번째 줄의 품명/); assert.match(run({due: {month: '13', day: '45'}}).stop[0], /없는 날짜/); assert.match(run({due: {month: '12', day: '20'}}).stop[0], /지난 날짜/);
+  assert.deepEqual(run({due: {}, purpose: '', budget: {policy: 'a'}}).blank, ['납품기한', '집행목적', '단위사업', '세부사업', '편성목', '통계목']);
+});
+test('사업 이름: 계획서 제목 끝의 말과 남는 가운뎃점을 뗀다', () => {
+  assert.deepEqual(['2026년 예시 활동 운영 예산 변경(2차) 계획', '2026년 예시 시스템 구축·운영 계획', '2026년『예시』 운영계획(안)'].map(DM.planProject), ['2026년 예시 활동', '2026년 예시 시스템', '2026년『예시』']);
+});
+test('금액과 내역 합계가 다르거나 단가가 빈 줄이 있으면 작성하지 않는다', async () => {
+  const s = setup(); await s.f.payForm('b'); s.nodes['[data-pay-row="0"][data-pay-k="unit"]'].value = '1000'; s.nodes['#payAmt'].value = '200000'; await s.f.payRun(); assert.equal(s.drafts.length, 0); assert.match(s.toasts.at(-1), /다릅니다/);
+  s.nodes['#payAmt'].value = '1000'; Object.assign(s.nodes['[data-pay-row="1"][data-pay-k="when"]'], {value: '3. 1.'}); await s.f.payRun(); assert.equal(s.drafts.length, 0); assert.match(s.toasts.at(-1), /2번째 줄의 단가/);
+});
+test('기안 화면을 열지 못하면 적은 창을 되살린다', async () => {
+  const s = setup(); await s.f.goodsRun('n'); s.nodes['#gdR0_name'].value = '예시물품'; s.nodes['#gdR0_price'].value = '1000'; s.nodes['#gdR0_qty'].value = '1';
+  const back = []; s.overlay.childNodes = ['창']; s.overlay.append = (...n) => back.push(...n); s.ctx.openDraftFrame = async () => null;
+  await s.f.goodsSubmit(); assert.deepEqual(back, ['창']); assert.match(s.toasts.at(-1), /적은 내용은 그대로/); assert.equal(s.drafts.length, 0);
+});
+test('계획서에 과목이 여럿이면 고르고, 고르면 다섯 칸과 집행목적이 함께 바뀐다', async () => {
+  const s = setup(); s.docs.n.body = '  가. 예산과목: 정책)예시실 운영 단위)플랫폼 세부)활동 편성목)경비 통계목)행사운영비 부기)운영비(출) 통계목)일반보상금 부기)보상금(자)'; await s.f.goodsRun('n');
+  assert.match(s.overlay.innerHTML, /name="gdGroup"/); assert.equal(s.nodes['#gdB_stat'].value, '행사운영비'); assert.match(s.nodes['#gdPurpose'].value, /운영비\(출\)/);
+  s.nodes['#gdTitle'].value = '예시 모바일 쿠폰 구입'; s.nodes['#gdTitle'].oninput(); assert.equal(s.nodes['#gdB_stat'].value, '일반보상금'); assert.match(s.nodes['#gdPurpose'].value, /\[◎보상금\(자\)\]/); assert.equal(s.nodes['#gdB_policy'].value, '예시실'); assert.equal(s.nodes['#gdPurpose'].value, '예시에 필요한 모바일 쿠폰을 구입하고자 함. [◎보상금(자)]');
+  s.nodes['#gdPurpose'].value = '직접 적은 목적'; s.nodes['#gdTitle'].value = '예시 배너 제작'; s.nodes['#gdTitle'].oninput(); assert.equal(s.nodes['#gdPurpose'].value, '직접 적은 목적');
+  assert.equal(DM.goodsPurpose('2026년「예시」성과공유회 홍보물 제작', '운영비'), '2026년「예시」성과공유회에 필요한 홍보물을 제작하고자 함. [◎운영비]'); assert.equal(DM.goodsPurpose('제목'), '');
 });

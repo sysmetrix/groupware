@@ -79,3 +79,47 @@ export function payTableXml(xml, rows = []) {
   const po = p.s.slice(pa, p.s.indexOf('>', pa) + 1), tx = p.s.slice(p.s.lastIndexOf('<TEXT', p.a), p.a).match(/<TEXT\b[^>]*>/)[0];
   return {xml: p.s.slice(0, ba) + '<BODY><SECTION Id="0">' + po + tx + open + head + keep.join('') + bodyRows.join('') + sum + end + '</TEXT></P></SECTION></BODY>' + p.s.slice(bz + 7), total, rows: list.length};
 }
+
+// ---------- 지출결의서 기안 칸에 건의 표 옮기기 (v1.240) ----------
+// 올린 지출결의서의 지급내역 표는 건의의 표를 그대로 옮긴 것이다(결의 금액이 조금 달라도 표는 건의 값 그대로). 결의서 편집기는 HTML이라 HWPML 표를 HTML로 바꾼다.
+const TBL_W = 716;
+const tblShape = (s, tag, id) => (s.match(new RegExp('<' + tag + '\\b(?=[^>]*\\bId="' + id + '")[^>]*>[\\s\\S]*?</' + tag + '>')) || [''])[0];
+const tblBorder = (fill, side) => { const b = (fill.match(new RegExp('<' + side + 'BORDER\\b[^>]*>')) || [''])[0], k = tblAttr(b, 'Type'); return !b || k === 'None' ? 'none' : (parseFloat(tblAttr(b, 'Width')) * 2.835 || 0.34).toFixed(2) + 'pt ' + (/Dash/i.test(k) ? 'dashed' : /Dot/i.test(k) ? 'dotted' : 'solid') + ' #000000'; };
+const tblFace = fill => { const v = tblAttr((fill.match(/<WINDOWBRUSH\b[^>]*>/) || [''])[0], 'FaceColor'), n = Number(v); return v === '' || !(n >= 0 && n <= 0xffffff) || n === 0xffffff ? '' : '#' + [n & 255, (n >> 8) & 255, (n >> 16) & 255].map(x => x.toString(16).padStart(2, '0')).join(''); };
+// 문단의 글자. 문단 안 줄바꿈은 \v.
+const tblPara = p => tblUn([...p.matchAll(/<CHAR>([\s\S]*?)<\/CHAR>|<LINEBREAK\s*\/>/g)].map(m => (m[1] === undefined ? '\v' : /<LINEBREAK/.test(m[1]) ? m[1].split(/\s*<LINEBREAK\s*\/>\s*/).map(x => x.replace(/<[^>]*>/g, '').trim()).join('\v') : m[1].replace(/<[^>]*>/g, ' '))).join(''));
+/** 건의의 산출내역 표를 HTML로. rows는 내역 줄의 값(합쳐진 칸은 줄마다 같은 값), texts는 넣은 뒤 다시 읽어 볼 칸 글자, total은 합계 줄 금액. 표를 알아보지 못하면 null. */
+export function payTableHtml(xml) {
+  const p = tblParse(xml); if (!p) return null;
+  const esc4 = x => tblEsc(x).replace(/"/g, '&quot;').replace(/ {2,}/g, m => ' ' + '&nbsp;'.repeat(m.length - 1)), texts = [];
+  const full = Math.max(...p.rows.map(r => r.reduce((s, c) => s + (Number(tblAttr(c.tag, 'Width')) || 0), 0))); if (!full) return null;
+  const px = n => Math.round(n * TBL_W / full), num = (tag, k) => Number(tblAttr(tag, k)) || 0;
+  const td = c => {
+    const fill = tblShape(p.s, 'BORDERFILL', tblAttr(c.tag, 'BorderFill')), face = tblFace(fill), m = (c.inner.match(/<CELLMARGIN\b[^>]*>/) || [''])[0], pad = k => Math.round(num(m, k) / 75), va = tblAttr((c.inner.match(/<PARALIST\b[^>]*>/) || [''])[0], 'VertAlign');
+    if (c.text) texts.push(c.text);
+    const ps = [...c.inner.matchAll(/<P\b([^>]*?)(?:\/>|>([\s\S]*?)<\/P>)/g)].map(q => {
+      const ph = tblShape(p.s, 'PARASHAPE', tblAttr('<P' + q[1] + '>', 'ParaShape')), al = tblAttr((ph.match(/<PARASHAPE\b[^>]*>/) || [''])[0], 'Align'), ls = num((ph.match(/<PARAMARGIN\b[^>]*>/) || [''])[0], 'LineSpacing') || 160;
+      const ch = tblShape(p.s, 'CHARSHAPE', tblAttr((String(q[2] || '').match(/<TEXT\b[^>]*>/) || [''])[0], 'CharShape') || '0'), pt = (num((ch.match(/<CHARSHAPE\b[^>]*>/) || [''])[0], 'Height') || 1100) / 100, sp = num((ch.match(/<CHARSPACING\b[^>]*>/) || [''])[0], 'Hangul');
+      const body = tblPara(q[2] || '').split('\v').map(x => esc4(x.trim())).join('<br>');
+      return `<p style="margin:0px;text-align:${{Center: 'center', Right: 'right', Left: 'left'}[al] || 'justify'};line-height:${ls}%"><span style="font-family:굴림체;font-size:${pt}pt;${sp ? `letter-spacing:${(pt * sp / 100).toFixed(2)}pt;` : ''}${/<BOLD\b/.test(ch) ? 'font-weight:bold;' : ''}">${body || '&nbsp;'}</span></p>`;
+    }).join('');
+    return `<td${c.span > 1 ? ` colspan="${c.span}"` : ''}${c.rs > 1 ? ` rowspan="${c.rs}"` : ''}${face ? ` bgcolor="${face}"` : ''} style="width:${px(num(c.tag, 'Width'))}px;height:${Math.round(c.h / 75)}px;padding:${pad('Top')}px ${pad('Right')}px ${pad('Bottom')}px ${pad('Left')}px;vertical-align:${{Top: 'top', Bottom: 'bottom'}[va] || 'middle'};word-break:keep-all;${['Top', 'Right', 'Bottom', 'Left'].map(k => `border-${k.toLowerCase()}:${tblBorder(fill, k.toUpperCase())};`).join('')}${face ? `background-color:${face};` : ''}">${ps}</td>`;
+  };
+  const html = `<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;table-layout:fixed;border:none;width:${TBL_W}px"><tbody>${p.rows.map(r => `<tr>${r.map(td).join('')}</tr>`).join('')}</tbody></table>`;
+  // 세로로 합친 칸은 걸친 줄마다 같은 값으로 읽는다
+  const body = p.rows.slice(p.hi + 1, p.ti), at = (i, k) => { if (!(k in p.at)) return ''; for (let j = i; j >= 0; j--) { const c = body[j].find(x => x.col === p.at[k]); if (c) return c.rs > i - j ? c.text : ''; } return ''; };
+  const sum = p.rows[p.ti].find(c => c.col === p.at.amount);
+  return {html, rows: body.map((_, i) => Object.fromEntries(['when', 'place', 'who', 'calc', 'amount', 'note'].map(k => [k, at(i, k)]))), total: Number(String(sum.text).replace(/[^\d]/g, '')) || 0, texts};
+}
+/** 넣은 뒤 다시 읽은 글자에 옮긴 표의 칸 글자가 모두 있는지(빈칸 차이는 보지 않는다). */
+export function payTableCheck(text = '', texts = []) { const s = String(text || '').replace(/\s+/g, ''), missing = texts.filter(x => !s.includes(String(x).replace(/\s+/g, ''))); return {ok: !!texts.length && !missing.length, missing}; }
+// 과목 이름의 마지막 비목 낱말: '200 경비_201-03 행사운영비' -> 행사운영비, '○ 예시 운영비(출)' -> 운영비. 읽지 못하면 ''.
+const COST_WORD = /(사무관리비|공공운영비|행사운영비|업무추진비|교육훈련비|수선유지교체비|수선유지비|일반보상금|참석수당|보상금|회의비|강사비|운영비|인건비|여비|수당|재료비|임차료|수수료|연구용역비|용역비|자산취득비)$/;
+const costWord = v => (String(v || '').replace(/\([^)]*\)/g, '').replace(/[^\p{L}\p{N}]/gu, '').match(COST_WORD) || [])[1] || '';
+/** 건의의 예산과목과 고른 지난 결의서의 과목 이름을 견준다. same | diff(분명히 다름) | unknown(견줄 값이 없음). want는 건의에 적힌 비목. */
+export function expenseBudgetMatch(proposalBody = '', name = '') {
+  const line = String(proposalBody || '').split(/\r?\n/).find(l => /예산\s*과목\s*[:：]/.test(l)) || '';
+  const want = [...new Set([...line.matchAll(/(?:통계목?|부기)\)\s*(.*?)\s*(?=(?:정책|단위|세부|편성목?|통계목?|부기)\)|$)/g)].map(m => costWord(m[1].replace(/[.\s]*끝\.?\s*$/, ''))).filter(Boolean))], got = costWord(name);
+  if (!want.length || !got) return {state: 'unknown', want, got};
+  return {state: want.some(w => w === got || w.endsWith(got) || got.endsWith(w)) ? 'same' : 'diff', want, got};
+}
