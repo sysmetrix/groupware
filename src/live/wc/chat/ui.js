@@ -5,7 +5,7 @@
   const chatRich = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^[ \t]*[*-] /gm, '• ').replace(/\n/g, '<br>');
   const CHAT_TONES = ['urgent', 'todo', 'ok', 'info', 'warn'];
   const chatTone = t => (CHAT_TONES.includes(t) ? t : 'info');
-  const CHAT_CARD_ACTS = ['chatOpenItem', 'chatNav', 'chatOpenUrl', 'chatOpenMailPane'];
+  const CHAT_CARD_ACTS = ['chatOpenItem', 'chatNav', 'chatOpenUrl', 'chatOpenUnread', 'chatOpenMailPane'];
   const CHAT_MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l1.9 5.6a3 3 0 0 0 1.9 1.9l5.7 2-5.7 2a3 3 0 0 0-1.9 1.9L12 21.5l-1.9-5.6a3 3 0 0 0-1.9-1.9l-5.7-2 5.7-2a3 3 0 0 0 1.9-1.9z"/></svg>';
   const CHAT_AV = `<span class="ch-av" aria-hidden="true">${CHAT_MARK}</span>`;
 
@@ -319,6 +319,9 @@
     // v1.24: 결의 전 증빙 카드는 예산 집행 > 카드·세금계산서로, 먼저 할 일의 개인 ToDo는 그 할 일 자세히로 연다.
     if (view === 'budget' && ['card', 'etax'].includes(param)) { if (go('budget') !== false) { budgetSetMode(param); renderMain(); } return; }
     if (view === 'mytodo' && param && param !== 'wrap' && typeof todoOpen === 'function') { todoOpen(param); return; }
+    if (view === 'bbs' && /^\d{1,10}$/.test(param || '') && typeof bbsOpen === 'function') { bbsOpen(param); return; }
+    if (view === 'docs' && /^binder(?::[\w-]{3,40})?$/.test(param || '') && typeof bndOpen === 'function') { bndOpen(param.slice(7)); return; }
+    if (view === 'mail' && param === 'receipt') { if (go('mail') !== false) HOME_ACTS.mailFilter(null, 'receipt'); return; }
     if (view === 'budget' && param === 'audit' && typeof expAuditOpen === 'function') { expAuditOpen(); return; }
     if (view === 'budget' && param === 'mine') { if (go('budget') !== false) { budgetSetMode('mine'); renderMain(); } return; }
     if (view === 'budget' && param === 'plan') { if (go('budget') !== false) { budgetSetMode('detail', 'plan'); renderMain(); } return; }

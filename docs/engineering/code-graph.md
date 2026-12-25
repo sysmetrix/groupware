@@ -56,14 +56,14 @@ flowchart LR
   mschedule_new_event_js["schedule/new-event<br/>87줄"]
   mhome_home_view_js["home/home-view<br/>367줄"]
   mhome_home_rail_view_js["home/home-rail-view<br/>316줄"]
-  mchat_ui_js["chat/ui<br/>383줄"]
+  mchat_ui_js["chat/ui<br/>386줄"]
   mchat_engine_js["chat/engine<br/>562줄"]
-  mchat_team_js["chat/team<br/>427줄"]
+  mchat_team_js["chat/team<br/>428줄"]
   mchat_tools_read_js["chat/tools-read<br/>475줄"]
   mchat_tools_act_js["chat/tools-act<br/>310줄"]
   mschedule_gsync_js["schedule/gsync<br/>215줄"]
   mwork_docs_js["work/docs<br/>139줄"]
-  mwork_boards_js["work/boards<br/>116줄"]
+  mwork_boards_js["work/boards<br/>139줄"]
   mchat_tools_more_js["chat/tools-more<br/>453줄"]
   msettings_automation_js["settings/automation<br/>362줄"]
   msettings_external_conn_js["settings/external-conn<br/>263줄"]
@@ -89,6 +89,7 @@ flowchart LR
   mbudget_budget_home_js["budget/budget-home<br/>237줄"]
   mchat_tools_free_time_js["chat/tools-free-time<br/>55줄"]
   mchat_tools_external_js["chat/tools-external<br/>41줄"]
+  mchat_tools_screens_js["chat/tools-screens<br/>148줄"]
   mtodo_todo_views_js["todo/todo-views<br/>328줄"]
   mtodo_kinds_js["todo/kinds<br/>172줄"]
   mtodo_report_sync_js["todo/report-sync<br/>106줄"]
@@ -442,6 +443,7 @@ flowchart LR
   mchat_ui_js -->|2| mchat_ai_js
   mchat_ui_js -->|5| mwork_detail_pane_js
   mchat_ui_js -->|2| mwork_search_board_js
+  mchat_ui_js -->|2| mwork_boards_js
   mchat_engine_js -->|6| mcore_storage_js
   mchat_engine_js -->|3| mchat_ui_js
   mchat_engine_js -->|9| mchat_ai_js
@@ -482,7 +484,7 @@ flowchart LR
   mwork_docs_js -->|2| mwork_boards_js
   mwork_docs_js -->|2| mwork_detail_pane_js
   mwork_boards_js -->|6| mcore_storage_js
-  mwork_boards_js -->|2| mcore_views_js
+  mwork_boards_js -->|3| mcore_views_js
   mwork_boards_js -->|3| mcore_shell_js
   mchat_tools_more_js -->|7| mcore_storage_js
   mchat_tools_more_js -->|6| mchat_tools_read_js
@@ -609,6 +611,11 @@ flowchart LR
   mchat_tools_free_time_js -->|5| mchat_tools_read_js
   mchat_tools_external_js -->|3| msettings_external_conn_js
   mchat_tools_external_js -->|2| mcore_shell_js
+  mchat_tools_screens_js -->|2| mchat_tools_more_js
+  mchat_tools_screens_js -->|4| mchat_engine_js
+  mchat_tools_screens_js -->|2| mschedule_calendar_js
+  mchat_tools_screens_js -->|5| mcore_storage_js
+  mchat_tools_screens_js -->|2| mchat_tools_read_js
   mtodo_todo_views_js -->|23| mtodo_todo_js
   mtodo_todo_views_js -->|7| mtodo_editor_js
   mtodo_todo_views_js -->|6| mcore_storage_js
@@ -970,14 +977,14 @@ flowchart LR
 | schedule/new-event.js | 87 | 14 |
 | home/home-view.js | 367 | 31 |
 | home/home-rail-view.js | 316 | 18 |
-| chat/ui.js | 383 | 30 |
+| chat/ui.js | 386 | 30 |
 | chat/engine.js | 562 | 35 |
-| chat/team.js | 427 | 25 |
+| chat/team.js | 428 | 25 |
 | chat/tools-read.js | 475 | 11 |
 | chat/tools-act.js | 310 | 7 |
 | schedule/gsync.js | 215 | 23 |
 | work/docs.js | 139 | 13 |
-| work/boards.js | 116 | 19 |
+| work/boards.js | 139 | 22 |
 | chat/tools-more.js | 453 | 13 |
 | settings/automation.js | 362 | 30 |
 | settings/external-conn.js | 263 | 47 |
@@ -1003,6 +1010,7 @@ flowchart LR
 | budget/budget-home.js | 237 | 18 |
 | chat/tools-free-time.js | 55 | 0 |
 | chat/tools-external.js | 41 | 2 |
+| chat/tools-screens.js | 148 | 3 |
 | todo/todo-views.js | 328 | 32 |
 | todo/kinds.js | 172 | 20 |
 | todo/report-sync.js | 106 | 12 |
