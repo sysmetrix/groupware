@@ -157,7 +157,10 @@ export function approverStatus(members, {apps = null, idx = null, me = '', today
     const who = [m.name, m.duty || m.position].filter(Boolean).join(' '), id = String(m.id || '');
     if (id && id === String(me)) return {who, state: 'self', text: ''};
     if (m.absent) return {who, state: 'away', text: '부재 설정' + (m.absentName ? `(${m.absentName})` : '')};
-    if (!Array.isArray(apps) || !idx || !id || !seen.has(id)) return {who, state: 'unknown', text: '휴가·출장 확인 불가'};
+    // 왜 모르는지 함께 말한다. 신청 자료에 없다는 것만으로 다른 부서라고 단정하지 않는다(같은 부서도 최근 신청이 없으면 없다).
+    if (!Array.isArray(apps) || !apps.length || !idx) return {who, state: 'unknown', text: '받은 근태 신청 자료가 없어 휴가·출장 확인 불가'};
+    if (!id) return {who, state: 'unknown', text: '사번을 읽지 못해 휴가·출장 확인 불가'};
+    if (!seen.has(id)) return {who, state: 'unknown', text: '우리 부서 근태 신청 자료에 없는 분(다른 부서 등)이라 휴가·출장 확인 불가'};
     const day = (idx[`${id}|${t}`] || []).filter(i => !/^\d+개월\s*단위$/.test(String(i.item || '').trim())), hits = day.filter(i => !i.name || i.name === m.name).map(i => [{leave: '휴가', trip: '출장', swap: '근무일대체'}[attKindOf(i.item)], i]).filter(([k]) => k);
     // 선택적 근로시간제(1개월단위 등)는 근무제 적용 기간이라 자리 비움이 아니므로 위에서 뺐다. 처음 보는 종류의 신청(휴직 등)이 있거나 이름이 다르면 자리에 있다고 하지 않는다. 연장·휴일근무만 있으면 근무 중이다.
     if (!hits.length) return day.every(i => attKindOf(i.item) === 'ot' && (!i.name || i.name === m.name)) ? {who, state: 'ok', text: ''} : {who, state: 'unknown', text: '오늘 근태 신청 종류 확인 불가'};
