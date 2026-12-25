@@ -13,7 +13,11 @@
     const clean = (s, limit) => R.maskSensitive(String(s || '').replace(/<[^>]*>/g, ' ').replace(/\b\d{6}-[1-4]\d{6}\b/g, '[개인정보]').replace(/(?:비밀번호|계좌번호|인증번호|password|api[_ -]?key|bearer|token)\s*[:=]?\s*\S+/gi, '[민감정보]')).replace(/\s+/g, ' ').trim().slice(0, limit);
     const sources = [{title: clean(title, 180), docNo: no, kind: '선택한 계획서', match: '계획 정보 · 실적 아님', excerpt: clean(plan.body, 260) || '학습된 계획 본문 없음'}];
     const scope = [], queries = [...new Set([no, distinctive ? project.slice(0,80) : ''].filter(q => q.length >= 2))];
+    // 실제 집행액 후보: 계획 뒤에 낸 내 지출결의서(제목·금액만). 늦거나 실패하면 후보를 내지 않는다.
+    const from = String(plan.date || '').replace(/\D/g, '').slice(0, 8), spending = typeof GW.expenseList === 'function' && typeof R.planSpent === 'function' && typeof today === 'function' && from.length === 8
+      ? Promise.race([GW.expenseList({from, to: today()}).then(rows => R.planSpent(title, rows)).catch(() => null), new Promise(ok => setTimeout(() => ok(null), 8000))]) : null;
     const responses = await Promise.all(queries.map(async q => { try { return await GW.search(q, {types: ['doc', 'mail'], page: 1, pageSize: 12}); } catch { return null; } }));
+    const spent = await spending;
     if (currentKey !== owner || getUserKey() !== owner) return empty;
     const approvals = S.raw?.data?.approval?.lists?.submitted;
     const complete = new Set((!S.error && !S.raw?.sessionExpired && !approvals?.error && S.raw?.status?.approval?.ok !== false ? approvals?.docs || [] : []).filter(d => /^(?:결재완료|종결|시행완료)$/.test(String(d.status || '').trim()) && d.docId && d.docNo).map(d => JSON.stringify([String(d.docId),d.docNo])));
@@ -53,11 +57,11 @@
     }
     const suggestions = [], conflicts = [];
     values.forEach((vals,index) => { if (vals.size === 1) {const [value,sourceIndex] = [...vals][0]; suggestions.push({index,value,sourceIndex});} else if (vals.size > 1) conflicts.push(['일시','장소','인원','금액','성과'][index]); });
-    scope.push(`내 학습문서 ${cached.length}건 및 문서번호·사업명 검색 ${queries.length}개(결재·메일 각각 첫 12건). 첨부·메일 원문·예산 원장은 조회하지 않았습니다.`);
+    scope.push(`내 학습문서 ${cached.length}건 및 문서번호·사업명 검색 ${queries.length}개(결재·메일 각각 첫 12건). ${spent ? '지출결의서는 제목과 금액만 보았습니다. ' : ''}첨부·메일 원문·예산 원장은 조회하지 않았습니다.`);
     if (unavailable) scope.push(`검색 ${unavailable}개 범위 조회 실패.`);
     if (clipped) scope.push('전체 검색 결과를 열람한 것은 아닙니다.');
     if (conflicts.length) scope.push(`출처 간 값이 다른 항목: ${conflicts.join(', ')}. 직접 확인하세요.`);
-    return {sources, suggestions, scope: scope.join(' ')};
+    return {sources, suggestions, scope: scope.join(' '), spent};
   }
 
   // 참조문서: 계획서를 제목으로 검색해 선택한다 (합성 입력/마우스 이벤트)

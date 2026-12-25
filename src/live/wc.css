@@ -1435,6 +1435,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media (max-width:640px){.wc header{flex-wrap:nowrap;gap:4px;padding:0 8px;overflow:visible}.wc header #bell .dot{top:3px;right:-6px;min-width:16px;height:16px;line-height:16px;padding:0 4px}.wc header .srch{flex:1 1 auto}.wc header .srch input{min-width:0;width:100%}.wc header .demo-pill{display:none}.wc header .hb[data-act="menuNew"]{font-size:0;gap:0;width:36px;flex:0 0 36px;padding:0;justify-content:center}.wc header .hb.back{font-size:0;gap:0;width:36px;flex:0 0 36px;padding:0;margin-left:0;justify-content:center;overflow:hidden}.wc header .hb.icon{flex:0 0 34px}}
 @media (max-width:640px){.wc header .hb[data-act="menuNew"] .i{width:17px;height:17px}.wc nav a{position:relative}.wc nav a .n{position:absolute;top:1px;right:2px;margin:0;padding:0 4px;min-width:0;height:17px;line-height:17px;font-size:12px}}
 .wc[data-fs]{--fs:14px}.wc[data-fs="s"]{zoom:.93}.wc[data-fs="l"]{zoom:1.14}.wc[data-fs="xl"]{zoom:1.28}
+/* 글자를 키우면 vh도 같은 배율로 커져 큰 창의 머리와 아래 단추가 화면 밖으로 나간다. 배율로 나눈 높이를 넘지 않게 한다. */
+.wc[data-fs="l"] .modal .dlg{max-height:calc(92vh / 1.14)!important}.wc[data-fs="xl"] .modal .dlg{max-height:calc(92vh / 1.28)!important}
 .wc .hm-sig small{font-size:12px}
 .wc .hm-card-k{margin:0}
 .wc main .seg,.wc main .tools,.wc main .cal-nav,.wc main .acts,.wc main .bar{flex-wrap:wrap}.wc main .seg{max-width:100%}.wc main select.f,.wc main .inp{max-width:100%}.wc main .chip{max-width:100%;white-space:normal;text-align:left}.wc main .card2{min-width:0}.wc main .cards{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}.wc .cal .h,.wc .cal .c,.wc .att>*{min-width:0}.wc .att{grid-template-columns:repeat(7,minmax(0,1fr))}.wc .att .c{overflow:hidden;overflow-wrap:anywhere}.wc .ch-chips{flex-wrap:wrap}
@@ -2165,7 +2167,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .rpt-col{overflow-y:auto;padding:16px 22px 18px;display:grid;gap:14px;align-content:start}.wc .rpt-preview{border-left:1px solid var(--line);background:var(--bg-subtle)}
 .wc .rpt-sec{display:grid;gap:10px}.wc .rpt-sec+.rpt-sec{padding-top:14px;border-top:1px solid var(--line)}.wc .rpt-sec-head h3{margin:0;font-size:14px;font-weight:700}
 .wc .rpt-facts{display:grid;gap:10px}.wc .rpt-fact-item,.wc .rpt-review .rpt-lbl{display:grid;gap:4px;margin:0}.wc .rpt-review .rpt-lbl>span{font-size:12px;font-weight:700;color:var(--muted)}
-.wc .rpt-review .rpt-body-inp{min-height:300px;border-radius:12px;font-size:14px;line-height:1.65;margin:0;background:var(--card)}.wc .rpt-sug-chip{justify-self:start;color:var(--accent-text)}
+.wc .rpt-review .rpt-body-inp{min-height:300px;border-radius:12px;font-size:14px;line-height:1.65;margin:0;background:var(--card)}.wc .rpt-sug-chip{justify-self:start;color:var(--accent-text)}.wc .rpt-bud{display:flex;flex-wrap:wrap;gap:6px}.wc #rptFileBox{position:relative}.wc #rptFileBox .btn{justify-self:start;width:max-content;cursor:pointer}.wc #rptFile:focus-visible+.btn{outline:2px solid var(--pri);outline-offset:2px}.wc #rptFileNote{display:grid;gap:6px}
 .wc .rpt-det{border:0;border-bottom:1px solid var(--line);padding:8px 2px}.wc .rpt-det summary{font-size:13px;font-weight:600;cursor:pointer}.wc .rpt-det p{margin:6px 0 0;font-size:13px;color:var(--muted);line-height:1.55}
 .wc .rpt-review .rpt-meta-chk{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:13px;color:var(--fg-secondary);cursor:pointer}.wc .rpt-foot-msg #rptStatus{margin:0;font-size:13px;font-weight:600}
 /* 운영·참가계획 기안 준비 모달 (2열 워크벤치 · 대형 본문 미리보기) */

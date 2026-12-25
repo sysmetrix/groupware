@@ -69,10 +69,11 @@ flowchart LR
   msettings_external_conn_js["settings/external-conn<br/>263줄"]
   mwork_notifications_people_js["work/notifications-people<br/>273줄"]
   mcore_motion_js["core/motion<br/>103줄"]
-  mdrafting_result_evidence_js["drafting/result-evidence<br/>188줄"]
+  mdrafting_result_evidence_js["drafting/result-evidence<br/>192줄"]
   mcore_usage_js["core/usage<br/>152줄"]
   mdrafting_result_body_js["drafting/result-body<br/>85줄"]
-  mdrafting_result_review_js["drafting/result-review<br/>111줄"]
+  mdrafting_report_file_js["drafting/report-file<br/>27줄"]
+  mdrafting_result_review_js["drafting/result-review<br/>149줄"]
   mchat_understand_js["chat/understand<br/>246줄"]
   mchat_understand_2_js["chat/understand-2<br/>176줄"]
   mchat_attach_js["chat/attach<br/>186줄"]
@@ -509,13 +510,13 @@ flowchart LR
   mwork_notifications_people_js -->|3| mcore_shell_js
   mcore_motion_js -->|3| mcore_shell_js
   mcore_motion_js -->|2| mhome_home_view_js
-  mdrafting_result_evidence_js -->|4| mcore_storage_js
+  mdrafting_result_evidence_js -->|5| mcore_storage_js
   mdrafting_result_evidence_js -->|8| mdrafting_draft_engine_js
   mdrafting_result_evidence_js -->|2| mcore_lifecycle_js
   mcore_usage_js -->|10| mcore_storage_js
   mcore_usage_js -->|3| mworkcenter_browser_js
   mcore_usage_js -->|2| mcore_shell_js
-  mdrafting_result_review_js -->|2| mcore_storage_js
+  mdrafting_result_review_js -->|3| mcore_storage_js
   mdrafting_result_review_js -->|2| mchat_team_js
   mdrafting_result_review_js -->|2| mchat_ai_js
   mchat_understand_js -->|6| mcore_storage_js
@@ -990,10 +991,11 @@ flowchart LR
 | settings/external-conn.js | 263 | 47 |
 | work/notifications-people.js | 273 | 43 |
 | core/motion.js | 103 | 17 |
-| drafting/result-evidence.js | 188 | 4 |
+| drafting/result-evidence.js | 192 | 4 |
 | core/usage.js | 152 | 26 |
 | drafting/result-body.js | 85 | 1 |
-| drafting/result-review.js | 111 | 1 |
+| drafting/report-file.js | 27 | 1 |
+| drafting/result-review.js | 149 | 1 |
 | chat/understand.js | 246 | 20 |
 | chat/understand-2.js | 176 | 4 |
 | chat/attach.js | 186 | 8 |

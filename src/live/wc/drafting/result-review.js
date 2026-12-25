@@ -3,23 +3,28 @@
   function reviewResultDraft(plan, evidence, template) {
     const labels = ['실제 추진 일시', '실제 장소', '실제 참여 인원', '실제 집행 금액', '주요 성과·특이사항'];
     const ov = $('#overlay'), sources = evidence.sources || [], sug = evidence.suggestions || [];
+    const pf = typeof R === 'object' && typeof R.planFacts === 'function' ? R.planFacts(plan.body).map(v => (typeof R.planEstimateBlank === 'function' ? R.planEstimateBlank(v) : v)) : [];
+    const spent = evidence.spent && evidence.spent.n > 0 ? evidence.spent : null, spentText = spent ? R.moneyKo(spent.sum) + (((pf[3] || '').match(/\s*\[[^\]]{1,12}\]\s*$/) || [''])[0].trimEnd()) : '', won = n => Number(n).toLocaleString('ko-KR') + '원';
+    const budHtml = () => (spentText ? `<div class="rpt-bud"><button type="button" class="rpt-sug-chip" data-bud="spent">결재된 지출결의서 ${spent.n}건 합계 ${won(spent.sum)}으로 적기</button></div>` : '')
+      + (spent ? `<details class="rpt-det"><summary>합계에 넣은 지출결의서 ${spent.n}건${spent.wait ? ` · 결재 중이라 뺀 것 ${spent.wait}건` : ''}</summary>${spent.items.map(x => `<p>${esc(x.title)} <span class="rpt-det-meta">${esc([x.docNo, won(x.amount)].filter(Boolean).join(' · '))}</span></p>`).join('')}</details>` : '');
     const extraSources = sources.filter(x => x.kind !== '선택한 계획서');
     S.paletteOpen = true;
     ov.innerHTML = `<div class="modal" data-act="closeOverlay"><section class="dlg rpt-review" data-stop="1" role="dialog" aria-label="결과보고 검토">`
       + `<div class="rpt-head"><div class="rpt-head-main"><span class="rpt-eyebrow">결과보고 작성</span><h2>근거 확인 및 초안 검토</h2><p class="rpt-sub">${esc(plan.title)} · ${esc(plan.docNo || '문서번호 미확인')}</p></div><button type="button" class="btn icon ghost rpt-x" id="rptCloseX" aria-label="닫기">×</button></div>`
       + `<div class="rpt-grid">`
       + `<div class="rpt-col rpt-evidence">`
-      + `<div class="rpt-sec"><div class="rpt-sec-head"><h3>1. 실제 실적</h3><span class="rpt-chip-note">계획서 값으로 먼저 채웠습니다</span></div>`
-      + `<div class="rpt-facts">${labels.map((l, i) => `<div class="rpt-fact-item"><label class="rpt-lbl"><span>${l}</span><input class="inp rpt-inp" maxlength="600" data-fact="${i}" placeholder="미확인"></label>${sug.filter(x => x.index === i && sources[x.sourceIndex]).map(x => `<button type="button" class="rpt-sug-chip" data-suggestion="${sug.indexOf(x)}">[${x.sourceIndex + 1}] ${esc(x.value)} 반영</button>`).join('')}</div>`).join('')}</div></div>`
+      + `<div class="rpt-sec" id="rptFileBox"><div class="rpt-sec-head"><h3>1. 완성한 결과보고서</h3><span class="rpt-chip-note">기안보다 보고서를 먼저</span></div><p class="rpt-scope">붙임으로 올릴 결과보고서(HWPX)를 넣으면 개요에 적힌 인원과 예산으로 기안을 채우고, 계획과 달라진 값은 골라 넣을 수 있습니다. 파일은 이 화면에서만 읽습니다.</p><input type="file" id="rptFile" class="vh" accept=".hwpx"><label class="btn sm" for="rptFile">보고서 파일 고르기</label><div id="rptFileNote" role="status"></div></div>`
+      + `<div class="rpt-sec"><div class="rpt-sec-head"><h3>2. 실제 실적</h3><span class="rpt-chip-note" id="rptFrom">계획서 값으로 먼저 채웠습니다</span></div>`
+      + `<div class="rpt-facts">${labels.map((l, i) => `<div class="rpt-fact-item"><label class="rpt-lbl"><span>${l}</span><input class="inp rpt-inp" maxlength="600" data-fact="${i}" placeholder="미확인"></label>${sug.filter(x => x.index === i && sources[x.sourceIndex]).map(x => `<button type="button" class="rpt-sug-chip" data-suggestion="${sug.indexOf(x)}">[${x.sourceIndex + 1}] ${esc(x.value)} 반영</button>`).join('')}${i === 3 ? budHtml() : ''}</div>`).join('')}</div></div>`
       + (typeof teamDraftResult === 'function' && typeof aiReady === 'function' && aiReady() ? `<div class="rpt-ai" id="rptAi"><button type="button" class="btn sm" id="rptAiGo">AI 팀으로 '주요 성과' 문장 쓰기</button><span class="muted">정리 담당이 위 실적으로 문장을 쓰고 검토 담당이 실적과 대조합니다.</span></div>` : '')
-      + `<div class="rpt-sec"><div class="rpt-sec-head"><h3>2. 확인한 자료</h3><span class="rpt-chip-note">${extraSources.length ? `연결 자료 ${extraSources.length}건` : '계획서 기준'}</span></div>`
+      + `<div class="rpt-sec"><div class="rpt-sec-head"><h3>3. 확인한 자료</h3><span class="rpt-chip-note">${extraSources.length ? `연결 자료 ${extraSources.length}건` : '계획서 기준'}</span></div>`
       + `<p class="rpt-scope">${esc(evidence.scope)}</p>`
       + `<details class="rpt-det" open><summary>기준 계획서 · ${esc(plan.docNo || '번호 없음')}</summary><p>${esc(String(plan.body || '조회된 본문 없음').slice(0, 700))}</p></details>`
       + sources.map((x, i) => x.kind === '선택한 계획서' ? '' : `<details class="rpt-det"><summary>[${i + 1}] ${esc(x.title)}</summary><p class="rpt-det-meta">${esc([x.kind, x.docNo, x.match].filter(Boolean).join(' · '))}</p><p>${esc(x.excerpt || '확인 가능한 발췌 없음')}</p></details>`).join('')
       + (extraSources.length === 0 ? '<p class="rpt-empty-note">연결된 추가 실적 자료를 찾지 못했습니다.</p>' : '')
       + `</div></div>`
       + `<div class="rpt-col rpt-preview">`
-      + `<div class="rpt-sec-head"><h3>3. 기안 초안</h3><button class="btn sm ghost" type="button" id="rptRebuild">실적으로 본문 재생성</button></div>`
+      + `<div class="rpt-sec-head"><h3>4. 기안 초안</h3><button class="btn sm ghost" type="button" id="rptRebuild">실적으로 본문 재생성</button></div>`
       + `<label class="rpt-lbl"><span>기안 제목</span><input class="inp rpt-inp rpt-title-inp" id="rptTitle" maxlength="250" value="${esc(R.planToResultTitle(plan.title))}"></label>`
       + `<label class="rpt-lbl rpt-body-lbl"><span>기안 본문</span><textarea class="inp rpt-body-inp" id="rptBody" maxlength="14000"></textarea></label>`
       + `<label class="rpt-meta-chk"><input type="checkbox" id="rptMeta"><span>지난 문서의 분류(공개·보안 등)도 확인 후 적용 · 기록물철은 계획서와 같게 이어받음</span></label>`
@@ -28,9 +33,9 @@
       + `</section></div>`;
     const dlg = ov.querySelector('.rpt-review'), inputs = [...dlg.querySelectorAll('[data-fact]')], body = dlg.querySelector('#rptBody'), title = dlg.querySelector('#rptTitle'), status = dlg.querySelector('#rptStatus');
     let manual = false, changed = false;
-    const pf = typeof R === 'object' && typeof R.planFacts === 'function' ? R.planFacts(plan.body).map(v => (typeof R.planEstimateBlank === 'function' ? R.planEstimateBlank(v) : v)) : [];
     inputs.forEach((x, i) => { if (!x.value && pf[i]) { x.value = pf[i]; x.dataset.fromPlan = '1'; x.classList.add('from-plan'); x.title = '계획서 값입니다. 실제와 다르면 고치세요.'; } });
-    const model = () => resultReviewedBody(plan, inputs.map(x => x.value.trim()), template);
+    let planNow = plan;
+    const model = () => resultReviewedBody(planNow, inputs.map(x => x.value.trim()), template);
     const show = () => {
       if (!manual) body.value = model().text;
       const fromPlan = inputs.filter(x => x.dataset.fromPlan === '1').length;
@@ -42,6 +47,39 @@
     const update = e => { markTyped(); if (e && e.target && e.target.dataset) { delete e.target.dataset.fromPlan; e.target.classList.remove('from-plan'); e.target.title = ''; } if (manual) changed = true; show(); };
     inputs.forEach(x => x.addEventListener('input', update));
     for (const btn of dlg.querySelectorAll('[data-suggestion]')) btn.onclick = () => { const x = sug[Number(btn.dataset.suggestion)]; inputs[x.index].value = x.value; update({target: inputs[x.index]}); };
+    for (const b of dlg.querySelectorAll('[data-bud]')) b.onclick = () => { inputs[3].value = spentText; update({target: inputs[3]}); };
+    // 완성한 결과보고서: 개요의 값으로 칸과 본문을 다시 채운다. 보고서와 다르게 둔 칸(장소·주요내용 등)에는 보고서 값을 단추로 보여 준다.
+    const fileIn = dlg.querySelector('#rptFile'), fileBox = dlg.querySelector('#rptFileBox'), fileNote = dlg.querySelector('#rptFileNote');
+    const useReport = async (file, force = false) => {
+      if (!file || !fileNote) return;
+      if (!force && manual && !confirm('직접 편집한 본문을 보고서 값으로 다시 만들까요?')) return;
+      fileNote.innerHTML = '<p class="muted"><span class="spin"></span> 보고서를 읽는 중…</p>';
+      let lines, ov2; try { lines = await reportFileLines(file); ov2 = R.reportOverview(lines); } catch (e) { if (dlg.isConnected) fileNote.innerHTML = `<p class="rpt-ai-err">${esc(e.message || '보고서를 읽지 못했습니다.')} 지금 값은 그대로 두었습니다.</p>`; return; }
+      if (!dlg.isConnected) return;
+      if (ov2.items.length < 3) { fileNote.innerHTML = '<p class="rpt-ai-err">보고서에서 ‘사업 개요’의 항목을 찾지 못했습니다. 지금 값은 그대로 두었으니 직접 적어 주세요.</p>'; return; }
+      // 다른 사업의 보고서로 채우면 사실과 다른 기안이 되므로, 채우기 전에 묻는다.
+      const alien = !R.reportMatchesPlan(plan.title, lines);
+      if (alien && !force) {
+        fileNote.innerHTML = `<p class="rpt-ai-err">이 계획서와 다른 사업의 보고서로 보여 채우지 않았습니다(${esc(file.name)}). 지금 값은 그대로입니다.</p><button type="button" class="btn sm" data-alien="1">그래도 이 보고서로 채우기</button>`;
+        const go = fileNote.querySelector('[data-alien]'); if (go) go.onclick = () => useReport(file, true); return;
+      }
+      planNow = {...plan, body: R.applyReport(plan.body, ov2.items)};
+      const next = R.planFacts(planNow.body), warn = [];
+      const given = inputs.map((x, i) => (ov2.items.find(o => R.planFactIndex(o.label) === i) || {}).value || '');
+      inputs.forEach((x, i) => { x.value = next[i] ? R.planEstimateBlank(next[i]) : ''; const same = next[i] && next[i] === (R.planFacts(plan.body)[i] || ''); if (same) x.dataset.fromPlan = '1'; else delete x.dataset.fromPlan; x.classList[same ? 'add' : 'remove']('from-plan'); x.title = same ? '계획서와 같은 값입니다.' : '보고서에서 읽은 값입니다.'; });
+      const amt = R.wonIn(given[3]);
+      if (amt !== null && ov2.totals.length && !ov2.totals.includes(amt)) warn.push(`개요의 예산 ${won(amt)}이 보고서 표의 합계(${ov2.totals.slice(0, 3).map(won).join(', ')})와 다릅니다.`);
+      if (amt !== null && spent && amt !== spent.sum) warn.push(`개요의 예산 ${won(amt)}이 결재된 지출결의서 합계 ${won(spent.sum)}과 다릅니다.${spent.wait ? ` 결재 중 ${spent.wait}건이 있습니다.` : ''}`);
+      if (alien) warn.unshift('이 계획서와 다른 사업의 보고서일 수 있습니다. 파일을 확인하세요.');
+      const other = inputs.map((x, i) => [i, given[i]]).filter(([i, v]) => v && v.replace(/\s/g, '') !== inputs[i].value.replace(/\s/g, '') && !(i === 2 && v.replace(/\s*\(?※.*$/, '') === inputs[i].value));
+      fileNote.innerHTML = `<p class="rpt-ai-ok">${esc(file.name)}의 개요에서 ${ov2.items.length}개 항목을 읽어 채웠습니다.${amt !== null && !warn.length && (ov2.totals.length || spent) ? ' 예산은 합계와 맞습니다.' : ''}</p>`
+        + (warn.length ? `<ul class="rpt-ai-notes">${warn.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') + other.map(([i, v]) => `<button type="button" class="rpt-sug-chip" data-rep="${i}">보고서의 ${labels[i].replace(/^실제\s*/, '')} 쓰기: ${esc(v.slice(0, 60))}${v.length > 60 ? '…' : ''}</button>`).join('');
+      for (const b of fileNote.querySelectorAll('[data-rep]')) b.onclick = () => { const i = Number(b.dataset.rep); inputs[i].value = given[i]; update({target: inputs[i]}); b.remove(); };
+      const from = dlg.querySelector('#rptFrom'); if (from) from.textContent = '보고서의 인원·예산을 넣었습니다';
+      manual = changed = false; markTyped(); show();
+    };
+    if (fileIn) fileIn.onchange = () => { const x = fileIn.files && fileIn.files[0]; fileIn.value = ''; useReport(x); };
+    if (fileBox) { fileBox.ondragover = e => { e.preventDefault(); }; fileBox.ondrop = e => { e.preventDefault(); useReport(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]); }; }
     body.oninput = () => { manual = true; show(); };
     // v1.80.0 AI 팀 문장 초안: 창 안에서 동의를 받고, 결과는 '주요 성과·특이사항' 칸에 제안으로만 넣는다.
     const aiBox = dlg.querySelector('#rptAi');
