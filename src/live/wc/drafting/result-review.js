@@ -13,7 +13,7 @@
       + `<div class="rpt-head"><div class="rpt-head-main"><span class="rpt-eyebrow">결과보고 작성</span><h2>근거 확인 및 초안 검토</h2><p class="rpt-sub">${esc(plan.title)} · ${esc(plan.docNo || '문서번호 미확인')}</p></div><button type="button" class="btn icon ghost rpt-x" id="rptCloseX" aria-label="닫기">×</button></div>`
       + `<div class="rpt-grid">`
       + `<div class="rpt-col rpt-evidence">`
-      + `<div class="rpt-sec" id="rptFileBox"><div class="rpt-sec-head"><h3>1. 완성한 결과보고서</h3><span class="rpt-chip-note">기안보다 보고서를 먼저</span></div><p class="rpt-scope">붙임으로 올릴 결과보고서(HWPX)를 넣으면 개요에 적힌 인원과 예산으로 기안을 채우고, 계획과 달라진 값은 골라 넣을 수 있습니다. 넣은 파일은 기안의 붙임으로도 올립니다.</p><input type="file" id="rptFile" class="vh" accept=".hwpx"><label class="btn sm" for="rptFile">보고서 파일 고르기</label><div id="rptFileNote" role="status"></div><div id="rptAttachBox"></div></div>`
+      + `<div class="rpt-sec" id="rptFileBox"><div class="rpt-sec-head"><h3>1. 완성한 결과보고서</h3><span class="rpt-chip-note">기안보다 보고서를 먼저</span></div><p class="rpt-scope">붙임으로 올릴 결과보고서(HWPX)를 넣으면 개요에 적힌 인원과 예산으로 기안을 채우고, 계획과 달라진 값은 골라 넣을 수 있습니다. 넣은 파일은 기안의 붙임으로도 올립니다. 여러 파일을 한꺼번에 끌어다 놓아도 됩니다.</p><div class="rpt-files"><input type="file" id="rptFile" class="vh" accept=".hwpx"><label class="btn sm" for="rptFile">보고서 파일 고르기</label><input type="file" id="rptMore" class="vh" multiple><label class="btn sm" for="rptMore">다른 붙임 추가(PDF 등)</label></div><div id="rptFileNote" role="status"></div><div id="rptAttachBox"></div></div>`
       + `<div class="rpt-sec"><div class="rpt-sec-head"><h3>2. 실제 실적</h3><span class="rpt-chip-note" id="rptFrom">계획서 값으로 먼저 채웠습니다</span></div>`
       + `<div class="rpt-facts">${labels.map((l, i) => `<div class="rpt-fact-item"><label class="rpt-lbl"><span>${l}</span><input class="inp rpt-inp" maxlength="600" data-fact="${i}" placeholder="미확인"></label>${sug.filter(x => x.index === i && sources[x.sourceIndex]).map(x => `<button type="button" class="rpt-sug-chip" data-suggestion="${sug.indexOf(x)}">[${x.sourceIndex + 1}] ${esc(x.value)} 반영</button>`).join('')}${i === 3 ? budHtml() : ''}</div>`).join('')}</div></div>`
       + (typeof teamDraftResult === 'function' && typeof aiReady === 'function' && aiReady() ? `<div class="rpt-ai" id="rptAi"><button type="button" class="btn sm" id="rptAiGo">AI 팀으로 '주요 성과' 문장 쓰기</button><span class="muted">정리 담당이 위 실적으로 문장을 쓰고 검토 담당이 실적과 대조합니다.</span></div>` : '')
@@ -35,11 +35,16 @@
     let manual = false, changed = false;
     inputs.forEach((x, i) => { if (!x.value && pf[i]) { x.value = pf[i]; x.dataset.fromPlan = '1'; x.classList.add('from-plan'); x.title = '계획서 값입니다. 실제와 다르면 고치세요.'; } });
     let planNow = plan;
-    const model = () => resultReviewedBody(planNow, inputs.map(x => x.value.trim()), template);
+    // 붙임으로 올릴 파일들 {file, on, report}. 본문의 붙임 줄은 켜 둔 파일에 맞춘다.
+    let attach = []; const attached = () => attach.filter(x => x.on);
+    const model = () => {
+      const m = resultReviewedBody(planNow, inputs.map(x => x.value.trim()), template), at = m.lines ? m.lines.findIndex(l => /^붙임\s/.test(l)) : -1; if (at < 0 || !attached().length) return m;
+      const lines = [...m.lines.slice(0, at), ...R.reportAttachLines(attached().map(x => ({name: x.file.name, report: x.report})))]; return {...m, lines, text: lines.join('\n')};
+    };
     const show = () => {
       if (!manual) body.value = model().text;
       const fromPlan = inputs.filter(x => x.dataset.fromPlan === '1').length;
-      status.textContent = (manual ? '직접 편집 중 · ' : '') + (changed ? '실적 변경을 본문에 다시 반영하세요.' : ((fromPlan ? '계획서 값 그대로인 칸 '+fromPlan+'개 · ' : '') + '미입력 ' + inputs.filter(x => !x.value.trim()).length + '개 · 원문 대조 필요'));
+      status.textContent = (manual ? '직접 편집 중 · ' : '') + (manual && attached().length > 1 ? '붙임 줄은 직접 맞추세요 · ' : '') + (changed ? '실적 변경을 본문에 다시 반영하세요.' : ((fromPlan ? '계획서 값 그대로인 칸 '+fromPlan+'개 · ' : '') + '미입력 ' + inputs.filter(x => !x.value.trim()).length + '개 · 원문 대조 필요'));
       const blanks = typeof R.draftBlankCount === 'function' ? R.draftBlankCount(body.value) : 0; if (blanks) status.textContent += ` · ○ ${blanks}곳을 실제 값으로 바꾸세요`;
     };
     // 단추([반영], AI 초안)로 채운 값도 적던 내용으로 본다: 뒤로 가기가 묻지 않고 닫지 않게(core/events.js overlayDiscardAsk)
@@ -51,8 +56,20 @@
     // 완성한 결과보고서: 개요의 값으로 칸과 본문을 다시 채운다. 보고서와 다르게 둔 칸(장소·주요내용 등)에는 보고서 값을 단추로 보여 준다.
     const fileIn = dlg.querySelector('#rptFile'), fileBox = dlg.querySelector('#rptFileBox'), fileNote = dlg.querySelector('#rptFileNote');
     // 붙임으로 올릴 파일. 읽지 못했거나 다른 사업의 보고서로 보여 멈춘 파일은 붙이지 않는다.
-    let attach = null; const attachBox = dlg.querySelector('#rptAttachBox');
-    const setAttach = file => { attach = file; if (attachBox) attachBox.innerHTML = file ? `<label class="rpt-meta-chk"><input type="checkbox" id="rptAttach" checked><span>기안에 붙임으로 함께 넣기 · ${esc(file.name)} (${draftFileSize(file.size)})</span></label>` : ''; };
+    const attachBox = dlg.querySelector('#rptAttachBox'), moreIn = dlg.querySelector('#rptMore');
+    const drawAttach = (say = '') => {
+      if (!attachBox) return;
+      attachBox.innerHTML = (attach.length ? `<p class="rpt-scope">기안에 붙임으로 올릴 파일 ${attached().length}개</p>` : '') + attach.map((x, i) => `<label class="rpt-meta-chk"><input type="checkbox" data-att="${i}"${x.on ? ' checked' : ''}><span>${esc(x.file.name)} (${draftFileSize(x.file.size)})${x.report ? ' · 읽은 보고서' : ''}</span></label>`).join('') + (say ? `<p class="rpt-ai-err">${esc(say)}</p>` : '');
+      for (const c of attachBox.querySelectorAll('[data-att]')) c.onchange = () => { attach[Number(c.dataset.att)].on = c.checked; markTyped(); drawAttach(); show(); attachBox.querySelector(`[data-att="${c.dataset.att}"]`)?.focus(); };
+    };
+    const sameFile = (x, y) => x.name.normalize('NFC') === y.name.normalize('NFC');
+    const setAttach = file => { attach = attach.filter(x => !x.report && !(file && sameFile(x.file, file))); if (file) attach.unshift({file, on: true, report: true}); drawAttach(); };
+    // 보고서가 아닌 붙임. 같은 이름은 새 파일로 바꾸고, 빈 파일(폴더 포함)은 넣지 않는다.
+    const addMore = files => {
+      const bad = [];
+      for (const file of files) { if (!file.size) { bad.push(file.name); continue; } const i = attach.findIndex(x => sameFile(x.file, file)); if (i >= 0) attach[i] = {...attach[i], file, on: true}; else attach.push({file, on: true, report: false}); }
+      drawAttach(bad.length ? `빈 파일이거나 폴더라서 넣지 않았습니다: ${bad.join(', ')}` : ''); markTyped(); show();
+    };
     const useReport = async (file, force = false) => {
       if (!file || !fileNote) return;
       if (!force && manual && !confirm('직접 편집한 본문을 보고서 값으로 다시 만들까요?')) return;
@@ -81,8 +98,14 @@
       const from = dlg.querySelector('#rptFrom'); if (from) from.textContent = '보고서의 인원·예산을 넣었습니다';
       manual = changed = false; markTyped(); show();
     };
+    // 한꺼번에 놓은 파일: 아직 읽은 보고서가 없으면 이름에 '결과보고'가 든 HWPX(없으면 첫 HWPX)를 보고서로 읽고, 나머지는 붙임으로만 둔다.
+    const takeFiles = l => {
+      const hw = l.filter(x => /\.hwpx$/i.test(x.name)), main = attach.some(x => x.report) ? null : hw.find(x => /결과\s*보고/.test(x.name)) || hw[0] || (l.length === 1 && /\.hwp$/i.test(l[0].name) ? l[0] : null);
+      const rest = l.filter(x => x !== main); if (rest.length) addMore(rest); if (main) return useReport(main);
+    };
     if (fileIn) fileIn.onchange = () => { const x = fileIn.files && fileIn.files[0]; fileIn.value = ''; useReport(x); };
-    if (fileBox) { fileBox.ondragover = e => { e.preventDefault(); }; fileBox.ondrop = e => { e.preventDefault(); useReport(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]); }; }
+    if (fileBox) { fileBox.ondragover = e => { e.preventDefault(); }; fileBox.ondrop = e => { e.preventDefault(); takeFiles([...((e.dataTransfer && e.dataTransfer.files) || [])]); }; }
+    if (moreIn) moreIn.onchange = () => { const l = [...(moreIn.files || [])]; moreIn.value = ''; addMore(l); };
     body.oninput = () => { manual = true; show(); };
     // v1.80.0 AI 팀 문장 초안: 창 안에서 동의를 받고, 결과는 '주요 성과·특이사항' 칸에 제안으로만 넣는다.
     const aiBox = dlg.querySelector('#rptAi');
@@ -118,7 +141,7 @@
     return new Promise(resolve => {
       let done = false;
       const meta = dlg.querySelector('#rptMeta');
-      const state = () => JSON.stringify([title.value, body.value, meta.checked, ...inputs.map(x => x.value)]);
+      const state = () => JSON.stringify([title.value, body.value, meta.checked, attach.map(x => [x.file.name, x.on]), ...inputs.map(x => x.value)]);
       const initial = state();
       const cleanup = () => { window.removeEventListener('keydown', onKey, true); ov.removeEventListener('click', onOutside, true); };
       const finish = v => { if (done) return; done = true; cleanup(); observer.disconnect(); if (dlg.isConnected) closeOverlay(); resolve(v); };
@@ -128,7 +151,7 @@
         if (changed) { status.textContent = '본문을 재생성한 뒤 다시 검토하세요.'; return; }
         if (!title.value.trim() || !body.value.trim()) { status.textContent = '제목과 본문을 입력하세요.'; return; }
         const text = body.value.trim(), lines = text.split(/\r?\n/);
-        finish({title: title.value.trim(), body: {...model(), text, lines}, useMeta: dlg.querySelector('#rptMeta').checked, attach: attach && dlg.querySelector('#rptAttach')?.checked ? attach : null});
+        finish({title: title.value.trim(), body: {...model(), text, lines}, useMeta: dlg.querySelector('#rptMeta').checked, attach: attached().map(x => x.file), reportIn: attached().some(x => x.report || /결과\s*보고/.test(x.file.name))});
       };
       const onKey = e => {
         if (!dlg.isConnected || e.isComposing || e.keyCode === 229) return;

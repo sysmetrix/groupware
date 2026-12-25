@@ -55,13 +55,15 @@ test('보고서 값 옮기기: 인원·예산은 보고서, 나머지는 계획�
 
 function dialog({spent = null, body = BODY} = {}) {
   const el = (o = {}) => ({value: '', dataset: {}, title: '', on: {}, classList: {s: new Set(), add(x) { this.s.add(x); }, remove(x) { this.s.delete(x); }}, addEventListener(k, f) { this.on[k] = f; }, focus() {}, remove() {}, ...o});
-  const inputs = Array.from({length: 5}, () => el()), ids = ['#rptTitle', '#rptBody', '#rptStatus', '#rptMeta', '#rptCancel', '#rptApply', '#rptRebuild', '#rptFile', '#rptFileBox', '#rptFrom', '#rptAttachBox'], by = Object.fromEntries(ids.map(k => [k, el()])); let btns = [], reps = [], html = '', note = '', yes = true, go = null;
+  const inputs = Array.from({length: 5}, () => el()), ids = ['#rptTitle', '#rptBody', '#rptStatus', '#rptMeta', '#rptCancel', '#rptApply', '#rptRebuild', '#rptFile', '#rptFileBox', '#rptFrom', '#rptMore'], by = Object.fromEntries(ids.map(k => [k, el()])); let btns = [], reps = [], html = '', note = '', yes = true, go = null;
+  let box = '', ticks = []; by['#rptAttachBox'] = {get innerHTML() { return box; }, set innerHTML(v) { box = v; ticks = [...v.matchAll(/data-att="(\d+)"( checked)?/g)].map(m => el({dataset: {att: m[1]}, checked: !!m[2]})); }, querySelectorAll: () => ticks, querySelector: () => null};
   by['#rptFileNote'] = {get innerHTML() { return note; }, set innerHTML(v) { note = v; reps = [...v.matchAll(/data-rep="(\d)"/g)].map(m => el({dataset: {rep: m[1]}})); }, querySelectorAll: () => reps, querySelector: s => (s === '[data-alien]' && note.includes('data-alien') ? (go = el()) : null)};
-  const dlg = {isConnected: true, parentElement: {dataset: {}}, querySelectorAll: s => (s === '[data-fact]' ? inputs : s === '[data-bud]' ? btns : []), querySelector: s => (s === '#rptAttach' ? (by['#rptAttachBox'].innerHTML ? tick : null) : by[s] || null)}, tick = {checked: true};
+  const dlg = {isConnected: true, parentElement: {dataset: {}}, querySelectorAll: s => (s === '[data-fact]' ? inputs : s === '[data-bud]' ? btns : []), querySelector: s => by[s] || null};
   const ov = {set innerHTML(v) { html = v; btns = [...v.matchAll(/data-bud="(\w+)"/g)].map(m => el({dataset: {bud: m[1]}})); }, querySelector: () => dlg, addEventListener() {}, removeEventListener() {}};
   const ctx = {S: {}, $: () => ov, esc: x => String(x), R: {...DM, planFacts, planFactIndex}, reportFileLines: fileLines, confirm: () => yes, window: {addEventListener() {}, removeEventListener() {}}, MutationObserver: class { observe() {} disconnect() {} }, closeOverlay() {}};
   const done = vm.runInNewContext(read('result-body.js') + '\n' + read('attach-file.js') + '\n' + read('result-review.js') + '\nreviewResultDraft', ctx)({title: '2026년「모의 별빛 사업」운영계획', docNo: '모의-1', body}, {scope: '', sources: [], suggestions: [], spent}, null);
-  return {inputs, by, html, tick, submit: async () => { by['#rptTitle'].value = '제목'; by['#rptApply'].onclick(); return done; }, note: () => note, text: () => by['#rptBody'].value, btn: k => btns.find(b => b.dataset.bud === k), rep: i => reps.find(b => b.dataset.rep === String(i)), say: v => { yes = v; }, force: async () => { go.onclick(); for (let i = 0; i < 100 && !/읽어 채웠습니다/.test(note); i++) await new Promise(r => setTimeout(r, 5)); }, give: async file => { by['#rptFile'].files = [file]; by['#rptFile'].onchange(); for (let i = 0; i < 100 && /읽는 중/.test(note || '읽는 중'); i++) await new Promise(r => setTimeout(r, 5)); }};
+  const settle = async () => { for (let i = 0; i < 100 && /읽는 중/.test(note); i++) await new Promise(r => setTimeout(r, 5)); };
+  return {inputs, by, html, tick: (i, on) => { ticks[i].checked = on; ticks[i].onchange(); }, more: l => { by['#rptMore'].files = l; by['#rptMore'].onchange(); }, drop: async l => { by['#rptFileBox'].ondrop({preventDefault() {}, dataTransfer: {files: l}}); await settle(); }, submit: async () => { by['#rptTitle'].value = '제목'; by['#rptApply'].onclick(); return done; }, note: () => note, text: () => by['#rptBody'].value, btn: k => btns.find(b => b.dataset.bud === k), rep: i => reps.find(b => b.dataset.rep === String(i)), say: v => { yes = v; }, force: async () => { go.onclick(); for (let i = 0; i < 100 && !/읽어 채웠습니다/.test(note); i++) await new Promise(r => setTimeout(r, 5)); }, give: async file => { by['#rptFile'].files = [file]; by['#rptFile'].onchange(); for (let i = 0; i < 100 && /읽는 중/.test(note || '읽는 중'); i++) await new Promise(r => setTimeout(r, 5)); }};
 }
 const SPENT = {n: 2, sum: 1500, wait: 0, items: [row('물품비', 1000), row('홍보물', 500)]};
 test('검토 창: 보고서를 넣으면 본문이 바뀌고, 예산이 합계와 맞는지 알리고, 달라진 값은 골라 넣는다', async () => {
@@ -84,9 +86,22 @@ test('글자를 키워도 창이 화면보다 커지지 않는다: 배율마다 
   const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8'), big = [...css.matchAll(/\.wc\[data-fs="(\w+)"\]\{zoom:([\d.]+)\}/g)].filter(m => +m[2] > 1);
   assert.ok(big.length >= 2); for (const [, k, z] of big) assert.ok(css.includes('.wc[data-fs="' + k + '"] .modal .dlg{max-height:calc(92vh / ' + z + ')!important}'), k);
 });
-test('검토 창: 읽은 보고서는 붙임으로 함께 넘기고, 체크를 끄거나 다른 사업으로 멈춘 파일은 넘기지 않는다', async () => {
-  const good = () => hwpx([['Contents/section0.xml', xml()]]), a = dialog(); await a.give(good()); assert.match(a.by['#rptAttachBox'].innerHTML, /붙임으로 함께 넣기 · 모의 보고서\.hwpx/); assert.equal((await a.submit()).attach.name, '모의 보고서.hwpx');
-  const b = dialog(); await b.give(good()); b.tick.checked = false; assert.equal((await b.submit()).attach, null);
-  const c = dialog(); await c.give(good()); await c.give(hwpx([['Contents/section0.xml', xml({name: '전혀 다른 달빛 행사'})]])); assert.equal((await c.submit()).attach, null, '앞서 넣은 파일도 남기지 않는다');
-  assert.equal((await dialog().submit()).attach, null);
+const other = (name, size = 10) => { const b = new Blob([new Uint8Array(size)]); Object.defineProperty(b, 'name', {value: name}); return b; }, good = (name = '모의 보고서.hwpx') => hwpx([['Contents/section0.xml', xml()]], {name}), names = r => Array.from(r.attach, x => x.name);
+test('검토 창: 읽은 보고서와 다른 파일을 붙임으로 함께 넘기고, 체크를 끈 것과 다른 사업으로 멈춘 파일은 뺀다', async () => {
+  const a = dialog(); a.more([other('참석 명단.pdf')]); await a.give(good()); assert.match(a.by['#rptAttachBox'].innerHTML, /파일 2개[\s\S]*모의 보고서\.hwpx[\s\S]*읽은 보고서[\s\S]*참석 명단\.pdf/); const r = await a.submit(); assert.deepEqual(names(r), ['모의 보고서.hwpx', '참석 명단.pdf']); assert.equal(r.reportIn, true);
+  const b = dialog(); await b.give(good()); b.more([other('참석 명단.pdf')]); b.tick(0, false); const rb = await b.submit(); assert.deepEqual(names(rb), ['참석 명단.pdf']); assert.equal(rb.reportIn, false);
+  const c = dialog(); await c.give(good()); await c.give(hwpx([['Contents/section0.xml', xml({name: '전혀 다른 달빛 행사'})]])); assert.deepEqual(names(await c.submit()), [], '앞서 넣은 보고서도 남기지 않는다');
+  assert.deepEqual(names(await dialog().submit()), []);
+});
+test('검토 창: 본문의 붙임 줄은 켜 둔 파일을 따라가고, 직접 고친 본문은 건드리지 않는다', async () => {
+  const x = dialog(); await x.give(good('모의 결과보고.hwpx')); x.more([other('모의 결과보고 .pdf')]); assert.match(x.text(), /\n붙임  결과보고서 1부\.  끝\.$/, '같은 보고서의 PDF는 따로 세지 않는다');
+  x.more([other('붙임2. 참석_명단.xlsx'), other('빈 폴더', 0)]); assert.match(x.text(), /\n붙임  1\. 결과보고서 1부\.\n      2\. 참석 명단 1부\.  끝\.$/); assert.match(x.by['#rptAttachBox'].innerHTML, /넣지 않았습니다: 빈 폴더/);
+  x.tick(2, false); assert.match(x.text(), /\n붙임  결과보고서 1부\.  끝\.$/); x.by['#rptBody'].value = '직접 쓴 본문'; x.by['#rptBody'].oninput(); x.tick(2, true); assert.equal(x.text(), '직접 쓴 본문'); assert.match(x.by['#rptStatus'].textContent, /붙임 줄은 직접/);
+});
+test('검토 창: 여러 파일을 놓으면 보고서를 가려 읽고 나머지는 붙임으로 둔다. 같은 이름은 한 번만', async () => {
+  const x = dialog(); await x.drop([other('참고 자료.hwpx'), good('모의 결과보고.hwpx'), other('사진.zip')]); assert.match(x.text(), /인    원: 연 80명/); x.more([other('사진.zip', 20)]); const r = await x.submit(); assert.deepEqual(names(r), ['모의 결과보고.hwpx', '참고 자료.hwpx', '사진.zip']); assert.equal(r.attach[2].size, 20);
+  const p = dialog(); await p.drop([other('모의 결과보고.pdf')]); const rp = await p.submit(); assert.deepEqual(names(rp), ['모의 결과보고.pdf']); assert.equal(rp.reportIn, true); assert.match(p.text(), /붙임  결과보고서 1부\.  끝\.$/);
+});
+test('붙임 이름: 번호·붙임 머리말은 떼고 날짜로 시작하는 이름은 살린다', () => {
+  assert.deepEqual(DM.reportAttachLines([{name: 'a.hwpx', report: true}, {name: '1. 명단.pdf'}, {name: '2026. 12. 21. 사진.zip'}, {name: '별첨 3) 설문.xlsx'}]), ['붙임  1. 결과보고서 1부.', '      2. 명단 1부.', '      3. 2026. 12. 21. 사진 1부.', '      4. 설문 1부.  끝.']);
 });

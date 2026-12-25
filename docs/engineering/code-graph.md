@@ -33,7 +33,7 @@ flowchart LR
   mcore_lifecycle_js["core/lifecycle<br/>260줄"]
   mchat_command_console_js["chat/command-console<br/>435줄"]
   mdrafting_draft_engine_js["drafting/draft-engine<br/>576줄"]
-  mdrafting_attach_file_js["drafting/attach-file<br/>21줄"]
+  mdrafting_attach_file_js["drafting/attach-file<br/>31줄"]
   mdrafting_temp_save_js["drafting/temp-save<br/>32줄"]
   mdrafting_approval_line_js["drafting/approval-line<br/>75줄"]
   mdrafting_payment_goods_js["drafting/payment-goods<br/>195줄"]
@@ -74,7 +74,7 @@ flowchart LR
   mcore_usage_js["core/usage<br/>152줄"]
   mdrafting_result_body_js["drafting/result-body<br/>85줄"]
   mdrafting_report_file_js["drafting/report-file<br/>27줄"]
-  mdrafting_result_review_js["drafting/result-review<br/>152줄"]
+  mdrafting_result_review_js["drafting/result-review<br/>175줄"]
   mchat_understand_js["chat/understand<br/>246줄"]
   mchat_understand_2_js["chat/understand-2<br/>176줄"]
   mchat_attach_js["chat/attach<br/>186줄"]
@@ -957,7 +957,7 @@ flowchart LR
 | core/lifecycle.js | 260 | 27 |
 | chat/command-console.js | 435 | 21 |
 | drafting/draft-engine.js | 576 | 44 |
-| drafting/attach-file.js | 21 | 2 |
+| drafting/attach-file.js | 31 | 3 |
 | drafting/temp-save.js | 32 | 2 |
 | drafting/approval-line.js | 75 | 6 |
 | drafting/payment-goods.js | 195 | 19 |
@@ -998,7 +998,7 @@ flowchart LR
 | core/usage.js | 152 | 26 |
 | drafting/result-body.js | 85 | 1 |
 | drafting/report-file.js | 27 | 1 |
-| drafting/result-review.js | 152 | 1 |
+| drafting/result-review.js | 175 | 1 |
 | chat/understand.js | 246 | 20 |
 | chat/understand-2.js | 176 | 4 |
 | chat/attach.js | 186 | 8 |

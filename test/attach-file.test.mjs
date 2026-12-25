@@ -12,12 +12,16 @@ function setup({names = [], inputs = 1, take = true, dialog = '', live = () => t
   const ctx = {allDlgs: () => dlgs, guardLive: g => !g || g(), guardStopped: () => ({ok: false, detail: '중단'}), waitFor: async p => p()};
   vm.createContext(ctx); vm.runInContext(GW_SEL_SRC + '\n' + read('drafting/attach-file.js') + '\nthis.sel = GW_SEL;', ctx);
   const d = {querySelectorAll: s => (s === ctx.sel.fileNames ? rows : s === ctx.sel.fileInput ? Array(inputs).fill(inp) : [])};
-  return {got, count: () => changed, run: file => ctx.attachDraftFile({contentDocument: d, contentWindow: w}, file, live)};
+  return {got, count: () => changed, many: l => ctx.attachDraftFiles({contentDocument: d, contentWindow: w}, l, live), run: file => ctx.attachDraftFile({contentDocument: d, contentWindow: w}, file, live)};
 }
 const file = (name = '모의 결과보고.hwpx') => new File([new Uint8Array(2048)], name);
 test('파일 칸에 넣고 목록에 오른 것을 확인한다. 이미 있으면 두 번 넣지 않는다', async () => {
   const a = setup({names: ['다른 파일.pdf(3 KB)']}), r = await a.run(file()); assert.equal(r.ok, true); assert.match(r.detail, /모의 결과보고\.hwpx \(2KB\)/); assert.equal(a.got[0].name, '모의 결과보고.hwpx'); assert.equal(a.got[0].size, 2048);
   const b = setup({names: ['모의 결과보고.hwpx(2 KB)']}); assert.match((await b.run(file())).detail, /이미/); assert.equal(b.count(), 0);
+});
+test('여러 파일은 하나씩 확인하며 붙이고, 막히면 어느 파일인지 말하고 멈춘다', async () => {
+  const a = setup(), r = await a.many([file('가.hwpx'), file('나.pdf')]); assert.equal(r.ok, true); assert.match(r.detail, /^2개 · 가\.hwpx \(2KB\), 나\.pdf/); assert.deepEqual(a.got.map(x => x.name), ['가.hwpx', '나.pdf']);
+  const bad = {name: '다.pdf', size: 1, slice: () => ({arrayBuffer: async () => { throw new Error('x'); }})}, b = setup(), q = await b.many([file('가.hwpx'), bad, file('라.pdf')]); assert.equal(q.ok, false); assert.match(q.detail, /^다\.pdf: .*먼저 붙은 파일 1개/); assert.equal(b.count(), 1);
 });
 test('붙지 않았거나 경고가 뜨거나 화면이 바뀌면 성공이라고 하지 않는다', async () => {
   assert.match((await setup({take: false}).run(file())).detail, /목록에 파일이 보이지 않습니다/); assert.equal((await setup({inputs: 0}).run(file())).ok, false);
