@@ -10,7 +10,7 @@
     const planAliases = [
       [...names[0], '운영일정', '추진일정', '일정'],
       [...names[1], '운영장소', '추진장소'],
-      [...names[2], '참가인원', '대상'],
+      [...names[2], '참가인원'], // '대상'은 누구인지를 적는 칸이라 인원으로 바꾸지 않는다
       [...names[3], '소요예산', '예산'],
       [...names[4], '주요내용'],
     ];
@@ -25,8 +25,7 @@
     const planItemRe = /^(?:\s*[가-하]| {2}\d{1,2})\.\s+(.*)$/;
     const planStart = planLines.findIndex(l => /^(?:\s*[가-하]| {2}\d{1,2})\.\s+\S/.test(l));
     if (planStart >= 0) {
-      let n = 0;
-      const usedFacts = new Set();
+      const items = [], usedFacts = new Set();
       for (let i = planStart; i < planLines.length; i++) {
         const raw = planLines[i];
         if (/^\s*붙임/.test(raw)) break;
@@ -37,15 +36,25 @@
           const lm = body.match(/^([^:：]{1,24})\s*([:：])\s*(.*)$/);
           if (lm) {
             const norm = lm[1].replace(/\s+/g, '');
-            const gi = planAliases.findIndex(group => group.some(s => s.replace(/\s+/g, '') === norm));
+            const known = typeof R === 'object' && typeof R.planFactIndex === 'function' ? R.planFactIndex(norm) : -1;
+            const gi = known >= 0 ? known : planAliases.findIndex(group => group.some(s => s.replace(/\s+/g, '') === norm));
             const fv = gi >= 0 && !usedFacts.has(gi) ? clean(facts?.[gi]) : '';
             if (fv) { body = `${lm[1]}${lm[2]} ${fv}`; usedFacts.add(gi); }
             else if (gi === 2) body = body.replace(/\s*※.*$/, '');
           }
-          lines.push(`  ${koOrd[n++] || n}. ${body}`);
-        } else lines.push(raw);
+          items.push({body, label: lm ? lm[1] : ''});
+        } else items.push({raw});
       }
-      lines.push('', '붙임.  결과보고서 1부.  끝.');
+      // 계획서에 그 항목이 없어도 확인한 실적을 버리지 않는다. 인원은 대상 바로 아래, 나머지는 끝에 붙인다.
+      [0, 1, 2, 3, 4].forEach(gi => {
+        const v = usedFacts.has(gi) ? '' : clean(facts?.[gi]); if (!v) return;
+        const at = gi === 2 ? items.findLastIndex(x => /대\s*상$/.test(x.label || '')) : -1;
+        const label = at >= 0 ? items[at].label.replace(/대(\s*)상$/, '인$1원') : ['일시', '장소', kind === '참가' ? '참가인원' : '참여인원', '집행금액', '주요 성과'][gi];
+        let to = at < 0 ? items.length : at + 1; while (at >= 0 && to < items.length && items[to].raw !== undefined) to++; // 대상에 딸린 줄 다음
+        items.splice(to, 0, {body: `${label}: ${v}`, label});
+      });
+      let n = 0; for (const x of items) lines.push(x.raw !== undefined ? x.raw : `  ${koOrd[n++] || n}. ${x.body}`);
+      lines.push('', '붙임  결과보고서 1부.  끝.');
       const hang = lines.map(l => typeof R === 'object' && typeof R.textWidthPt === 'function' ? /^ {2}[가-하]\.\s/.test(l) && R.textWidthPt(l) > 440 : false);
       return {lines, text: lines.join('\n'), hang, notes: ['운영계획서의 가·나·다 항목 형식을 그대로 이어받았습니다. 실적 수치는 최종 확인 후 제출하세요.']};
     }
@@ -68,7 +77,7 @@
       if (!value) missing.push(label);
       lines.push(`  ${'가나다라마'[lines.length - 2]}. ${label}: ${value || '[실적 확인 필요]'}`);
     }
-    lines.push('', '붙임.  결과보고서 1부.  끝.');
+    lines.push('', '붙임  결과보고서 1부.  끝.');
     const notes = [borrowed ? `과거 결과보고의 항목명과 순서 ${borrowed}개를 사용했습니다. 이전 실적·붙임은 가져오지 않았습니다.` : '표준 결과보고 순서를 사용했습니다. 계획 수치·붙임은 가져오지 않았습니다.'];
     if (missing.length) notes.push('제출 전 확인: ' + missing.join(', '));
     return {lines, text: lines.join('\n'), hang: lines.map(() => false), notes};
