@@ -312,14 +312,15 @@ ${l && !l.error && allDocs.length < total ? (S.apFail || {})[S.apTab] === 'end' 
     const listHtml = rows.length ? `${work.length ? `<div class="list" role="list">${work.map(rowHtml).join('')}</div>` : ''}${ads.length ? `<details class="mail-ads"${work.length ? '' : ' open'}><summary>광고·소식으로 보이는 메일 ${ads.length}통${ads.some(x => !x.seen) ? ` (안 읽음 ${ads.filter(x => !x.seen).length})` : ''}</summary><div class="list" role="list">${ads.map(rowHtml).join('')}</div></details>` : ''}` : `<div class="list"><div class="empty"><b>최근 조회 범위에 조건에 맞는 메일이 없습니다</b></div></div>`;
     return `${pgh('결재·메일', `${snapshot.unread == null ? '확인된 ' : ''}처리할 메일 ${S.a.actions.filter(x => x.type === 'mail' && isMine(x)).length}통 · 최근 조회분 안 읽음 ${snapshot.unread == null ? '확인 불가' : snapshot.unread + '통' + (adUnread ? `(광고성 ${adUnread})` : '')}`, `<button class="btn sm" data-act="openUrl" data-url="${esc(m.url)}" data-title="받은메일함">${ic('ext')}받은메일함</button><button class="btn sm primary" data-act="openUrl" data-url="${esc(GW.links.compose('plain'))}" data-title="새 메일 쓰기">${ic('plus')}새 메일</button>`)}
 <p class="muted lean-note">최근 조회 범위: 받은메일함의 최근 메일${snapshot.unread == null && !all.length ? '' : ` ${all.filter(x => x.box === 'INBOX').length}통`}과 다른 메일함의 조회된 안 읽은 메일을 합칩니다. 전체 보관 메일은 그룹웨어 또는 검색에서 확인하세요.</p>
-<div class="bar">${segBar('최근 조회 메일 거르기', 'mailFilter', [['all', '최근 전체'], ['todo', '처리할 메일'], ['unread', '안 읽음'], ['attach', '첨부 있음'], ['other', '다른 메일함'], ['ads', '광고·소식만']], f, {tabs: true})}
+${typeof mailQuotaHtml === 'function' ? mailQuotaHtml() : ''}
+<div class="bar">${segBar('최근 조회 메일 거르기', 'mailFilter', [['all', '최근 전체'], ['todo', '처리할 메일'], ['unread', '안 읽음'], ['attach', '첨부 있음'], ['other', '다른 메일함'], ['ads', '광고·소식만'], ['receipt', '수신확인']], f, {tabs: true})}
 <input class="inp grow" id="mailq" placeholder="메일 본문까지 검색 후 Enter" value="${esc(S.mailSearch.kw)}" aria-label="메일 검색">${S.mailSearch.busy ? '<span class="spin"></span><button class="btn sm" data-act="clearMailSearch">검색 취소</button>' : ''}</div>
 ${S.mailSearch.err ? `<div class="box errb" role="alert">${esc(S.mailSearch.err)}</div>` : ''}
 ${sr ? `<h2>"${esc(sr.keyword)}" 검색 결과 ${sr.groups.mail?.total ?? 0}건 · ${(sr.groups.mail?.items || []).length}건 표시 <button class="btn sm ghost" data-act="clearMailSearch">${ic('x')}지우기</button></h2><div class="list">${(sr.groups.mail?.items || []).map(x => `<div class="row" ${mailSearchSelectable(x, sr.groups.mail.items) ? 'tabindex="0" data-act="selMailSearch"' : 'aria-disabled="true" title="메일 식별자가 불명확합니다. 그룹웨어 메일함에서 확인하세요."'} data-uid="${esc(x.uid)}" style="grid-template-columns:minmax(112px,160px) minmax(0,1fr) auto"><div>${esc(x.from)}</div><div class="mn"><div class="t">${hl(x.subject || '(제목 없음)', sr.keyword)}${mailSearchSelectable(x, sr.groups.mail.items) ? '' : ' · 식별 확인 필요'}</div><div class="fx">${hl(x.snippet, sr.keyword)}</div></div><div class="w">${esc(shortWhen(x.date))}</div></div>`).join('') || '<div class="empty"><b>결과가 없습니다</b>다른 단어로 찾아보세요.</div>'}</div>${mailSearchMoreHtml(sr)}` : ''}
-<h2>최근 메일 · 최신순 <span class="muted u-fs-12px">조회된 ${rows.length}건</span></h2>
+${f === 'receipt' && typeof mailReceiptHtml === 'function' ? `<div id="mailRc">${mailReceiptHtml()}</div>` : `<h2>최근 메일 · 최신순 <span class="muted u-fs-12px">조회된 ${rows.length}건</span></h2>
 ${snapshot.unread == null ? '<p role="status">메일함 일부를 확인할 수 없습니다. 새로 고침 후 다시 확인하세요.</p>' : ''}
 ${snapshot.unread == null && !rows.length ? '' : listHtml}
-<p class="muted u-mt-12px">메일 목록을 보는 것만으로는 읽음 처리되지 않습니다.</p>`;
+<p class="muted u-mt-12px">메일 목록을 보는 것만으로는 읽음 처리되지 않습니다.</p>`}`;
   }
   async function runMailSearch(kw) {
     const st = S.mailSearch, owner = currentKey;

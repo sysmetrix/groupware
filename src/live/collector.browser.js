@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.232.0';
+  const VERSION = '1.233.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -29,6 +29,8 @@
     '/schres/sc111A02', '/schres/sc111A03', '/gw/APIHandler/gw114A14',
     '/human/common/judgeTimeManagement/getTodayComeLeaveInfo', '/personal/hpd0220/0hr00001', '/human/hrd0410/selectTab2', '/human/hrd1130/0hr00004', '/human/hrd0220/0hr00001',
     '/personal/hpd0550/0hp00002', '/personal/hpd0550/0hp00003',
+    // v1.233 개인복지휴가현황(장기근속·생일·보상휴가 부여 내역)과 메일 용량. 그룹웨어 화면이 여는 순간 부르는 조회 주소(2026-12-25 확인).
+    '/human/hrd1220/0hr00002', '/mail/mail000A02',
     '/nonprofit/NCC0610/0BN00002', '/nonprofit/popup/0BN00001', '/system/codepickers/CP0001A0001',
     '/event/event02A01',
     '/gw/APIHandler/gw018A02', '/gw/APIHandler/gw102A01', '/gw/APIHandler/gw102A02',
@@ -77,6 +79,7 @@
     worktime: '#/HP/HPD0220/HPD0220',
     attendanceRequest: '#/HP/HPD0110/HPD0110', workChangeRequest: '#/HP/HPD0140/HPD0140',
     leave: '#/HP/HPD0550/HPD0550',
+    welfare: '#/HP/HPD0810/HPD0810',
     budget: '#/HP/NPC2040/NCC0610',
     draft: '#/UC/UCA/UCA0000?specialLnb=Y&moduleCode=UC&menuCode=UCA&pageCode=UCA7000',
     expenseEntry: '#/HP/NPC1030/NCA0020',
@@ -290,7 +293,13 @@
   };
 
   // ---------- snapshot modules ----------
+  // 메일 용량. 읽지 못하면 null(0으로 채우지 않는다). 부가 정보라 전체 새로 고침을 붙잡지 않게 4초만 기다리고 다시 시도하지 않는다.
+  async function mailQuota() {
+    const d = await call('/mail/mail000A02', {}, {timeoutMs: 4000, retries: 0}), used = Number(d && d.lmailboxsize), max = Number(d && d.lmailboxmaxsize);
+    return d && String(d.lmailboxsize ?? '').trim() && Number.isFinite(used) && used >= 0 && max > 0 ? {used, max} : null;
+  }
   async function collectMail(ctx, opt) {
+    const quotaJob = mailQuota().catch(() => null);
     const boxesRaw = await call('/mail/mail000A01');
     const boxes = arr(boxesRaw && boxesRaw.mailboxList).map(b => ({seq: b.mboxSeq, name: str(b.name, 60), total: num(b.exists), unseen: num(b.unseen)}));
     const inbox = boxes.find(b => b.name === 'INBOX') || {seq: 571, name: 'INBOX'};
@@ -308,7 +317,7 @@
     const inboxData = await list(inbox, Math.min(Math.max(opt.mailCount, 10), 200));
     const extra = boxes.filter(b => !['INBOX', 'SENT', 'DRAFTS', 'TRASH', 'SPAM'].includes(b.name) && b.unseen > 0);
     const others = await Promise.all(extra.map(b => list(b, 30, true).then(x => x.records).catch(() => null)));
-    return {boxes, inbox: {total: inboxData.total, unseen: inboxData.unseen, fetched: inboxData.records.length, records: inboxData.records}, partial: others.includes(null), otherUnseen: others.filter(Boolean).flat(), url: LINKS.route(ROUTES.mail)};
+    return {boxes, quota: await quotaJob, inbox: {total: inboxData.total, unseen: inboxData.unseen, fetched: inboxData.records.length, records: inboxData.records}, partial: others.includes(null), otherUnseen: others.filter(Boolean).flat(), url: LINKS.route(ROUTES.mail)};
   }
 
   async function collectApproval(ctx, opt) {
@@ -813,9 +822,10 @@
 
   async function collectLeave(ctx, opt) {
     const year = /^\d{4}$/.test(String(opt?.leaveYear)) ? String(opt.leaveYear) : kstParts().y;
-    const [sumRaw, usesRaw] = await Promise.all([
+    const [sumRaw, usesRaw, welfare] = await Promise.all([
       call('/personal/hpd0550/0hp00002', {ycYy: year}),
       call('/personal/hpd0550/0hp00003', {ycYy: year, applyStDt: `${year}0101`, applyEdDt: `${year}1231`}).then(d => (Array.isArray(d) ? d : null)).catch(() => null), // null = 읽지 못함(0건과 구분)
+      welfareLeave(ctx).catch(() => null),
     ]);
     const s = Array.isArray(sumRaw) && sumRaw.length === 1 && sumRaw[0];
     // One ledger row for this year. Never turn an absent/changed ledger into zero leave.
@@ -833,8 +843,18 @@
       breakdown: {basic: num(s.basicDy), add: num(s.addDy), reward: num(s.rewDy), change: num(s.changeDy), etc: num(s.etcDy), usedBasic: num(s.useDy), usedReward: num(s.useRewDy), usedChange: num(s.useChangeDy), inApproval: num(s.appProcessDy)},
       upcoming: uses.filter(u => u.end >= today).sort((a, b) => a.start.localeCompare(b.start)), usedCount: usesRaw === null ? null : uses.length,
       history: usesRaw === null ? null : uses.sort((a, b) => b.start.localeCompare(a.start)).slice(0, 400),
+      welfare, welfareUrl: LINKS.route(ROUTES.welfare),
       url: LINKS.route(ROUTES.leave),
     };
+  }
+  // 개인복지휴가현황(장기근속·생일·보상휴가). 개인연차현황과 다른 원장이라 합치지 않는다. 요청·범위는 그룹웨어 화면과 같다(이번 달에 유효한 부여 + 앞으로의 부여).
+  async function welfareLeave(ctx) {
+    const p = kstParts(), ym = `${p.y}${p.m}`, last = String(new Date(Date.UTC(+p.y, +p.m, 0)).getUTCDate()).padStart(2, '0'), me = String(ctx.erpEmpSeq || '');
+    if (!me) return null;
+    const d = await call('/human/hrd1220/0hr00002', {coCd: ctx.erpCompSeq, searchStartDt: `${ym}01`, searchEndDt: `${ym}${last}`, empCdList: [me], includeFutureWelfare: true}, {timeoutMs: 4000, retries: 0});
+    if (!Array.isArray(d)) return null;
+    const n = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+    return d.filter(r => r && String(r.empCd || '') === me).map(r => ({kind: str(r.atNm || r.welfareFgNm, 30), start: str(r.startDt, 8), end: str(r.endDt, 8), granted: n(r.grantCnt), used: n(r.useCnt), rest: n(r.restCnt), fixed: String(r.approState) === '2'}));
   }
 
   // 2026-11-25: 예산구분(abgtFg) '1'은 전략경영실운영(A201)의 누계예산(abgtSumAm)을 0으로 돌려줘 예산 없는 사업으로 보였다.
@@ -1538,6 +1558,21 @@
     return arr(d && d.Records).map(r => ({uid: str(r.muid, 40), subject: mask(r.subject, 200), date: str(r.tooltipDate || r.rfc822date, 25), to: str(r.toAddrName, 60)}));
   }
 
+  // 수신확인함(읽기 전용, 본문 없음). 보낸메일함과 같은 번호에 boxName만 RECEPTION으로 부른다(2026-12-25 화면 요청 확인).
+  // readmail 뜻은 그룹웨어 메일 화면 코드에서 확인: 0 읽지 않음, 1 읽음, 2 발송취소, 3은 여러 명 메일이면 삭제됨·한 명 메일이면 아직 취소할 수 있음(읽지 않음).
+  async function sentReceipts({size = 100} = {}) {
+    const boxes = arr((await call('/mail/mail000A01')).mailboxList), sent = boxes.find(b => b.name === 'SENT');
+    if (!sent) throw new GwError('BAD_RESPONSE', '보낸메일함을 찾지 못했습니다.');
+    const d = await call('/mail/mail003A01', {boxName: 'RECEPTION', mainApiCode: 'mail003A01', mboxSeq: sent.mboxSeq, page: 1, pageSize: Math.min(Math.max(+size || 100, 1), 100), sort: 'rfc822date', sortType: 'desc', listType: 'receipt', showType: '', seen: false});
+    if (!Array.isArray(d?.Records)) throw new GwError('BAD_RESPONSE', '수신확인 목록 형식을 확인할 수 없습니다.');
+    const state = (v, multi) => (v === null || v === undefined || v === '' ? 'unknown' : {0: 'unread', 1: 'read', 2: 'canceled', 3: multi ? 'deleted' : 'unread'}[Number(v)] || 'unknown');
+    const person = (r, multi) => ({name: str(r.toAddrName, 40), email: str(r.toEmail || r.mail_to || r.toAddrEmail, 120), state: state(r.readmail, multi), at: str(r.tooltipRecDate || r.first_time, 19)});
+    return {total: num(d.TotalRecordCount), url: LINKS.route(ROUTES.mail), rows: d.Records.map(r => {
+      const multi = Array.isArray(r.subList), people = multi ? r.subList.map(s => person(s, true)) : [person(r, false)];
+      return {uid: str(r.muid, 40), subject: mask(r.subject, 200), date: str(r.tooltipDate || r.rfc822date, 25), people, count: Math.max(num(r.listCnt), people.length)};
+    })};
+  }
+
   // A subject match is only a candidate, never evidence of a reply to this message.
   async function findReply({subject = '', since = ''} = {}) {
     const boxes = arr((await call('/mail/mail000A01')).mailboxList);
@@ -1632,10 +1667,10 @@
       }
     };
   }
-  ;[search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages] = [search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages].map(whenReady);
+  ;[search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages] = [search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages].map(whenReady);
 
   window.BWYFGW = Object.freeze({
-    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
+    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
     context: () => { const c = context(); return {name: c.name, deptName: c.deptName, compName: c.compName, duty: c.duty, position: c.position}; },
     readOnlyEndpoints: () => [...READ_ONLY], routes: ROUTES, links: LINKS, searchLabels: SEARCH_LABELS, defaults: DEFAULTS,
   });

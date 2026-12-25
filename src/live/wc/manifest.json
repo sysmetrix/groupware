@@ -10,6 +10,7 @@
     "home/today.js",
     "core/charts.js",
     "work/approval-mail.js",
+    "work/mail-receipt.js",
     "work/search-board.js",
     "todo/board.js",
     "schedule/calendar.js",

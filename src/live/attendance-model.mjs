@@ -5,6 +5,28 @@ import {attNonWorkday, dayNumber, fmtYmd, kstNow} from './briefing.mjs';
 /** 쉼표·줄바꿈으로 적은 기록물철 부서 이름을 목록으로(괄호가 든 이름·중복은 빼고 6개까지). 설정과 근태 신청 창이 함께 쓴다. */
 export const attBinderNames = v => [...new Set(String(v ?? '').split(/[,\n]/).map(w => w.trim()).filter(w => /^[^()\s][^()]{0,28}$/.test(w)))].slice(0, 6);
 
+/**
+ * 복지휴가(장기근속·생일·보상휴가) 부여 내역을 종류별로 모은다. today는 YYYYMMDD 또는 YYYY-MM-DD.
+ * null = 읽지 못했거나 숫자를 믿을 수 없음(0일로 보이지 않게). overlap은 연차 원장에도 같은 이름이 있어 더하면 안 되는 종류다.
+ * end는 남은 날이 있는 부여 가운데 가장 이른 마감(2100년 이후는 사실상 기한 없음), endRest는 그 날 함께 끝나는 일수.
+ */
+export function welfareLeaveView(rows, today = '') {
+  if (!Array.isArray(rows)) return null;
+  const t = String(today).replace(/\D/g, '').slice(0, 8), ms = d => Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)), by = new Map();
+  for (const r of rows) {
+    if (!r || !r.kind || !Number.isFinite(r.rest) || !/^\d{8}$/.test(r.start) || !/^\d{8}$/.test(r.end)) return null;
+    if (r.end < t || r.rest <= 0) continue;
+    const k = by.get(r.kind) || {kind: r.kind, rest: 0, future: 0, end: '', endRest: 0, daysLeft: null, overlap: /보상|대체/.test(r.kind)};
+    by.set(r.kind, k);
+    if (r.start > t || !r.fixed) { k.future += r.rest; continue; }
+    k.rest += r.rest;
+    if (r.end >= '21000101') continue;
+    if (!k.end || r.end < k.end) { k.end = r.end; k.endRest = r.rest; } else if (r.end === k.end) k.endRest += r.rest;
+  }
+  for (const k of by.values()) if (k.end) k.daysLeft = Math.round((ms(k.end) - ms(t)) / 86400000);
+  return [...by.values()].sort((a, b) => Number(a.overlap) - Number(b.overlap) || (a.end || '9').localeCompare(b.end || '9'));
+}
+
 const LEAVE_PREVIEW_TYPES = {
   연차: ['basic', '기본연차', 480], 오전반차: ['basic', '기본연차', 240], 오후반차: ['basic', '기본연차', 240],
   외출: ['basic', '기본연차', 0], 조퇴: ['basic', '기본연차', 0], 대체휴가: ['change', '대체휴가', 480],
