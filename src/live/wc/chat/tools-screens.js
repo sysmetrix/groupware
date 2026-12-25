@@ -31,13 +31,19 @@
           cards: [{type: 'list', title: some.length ? '안 읽은 글이 있는 게시판' : '게시판', items: rows.slice(0, 10).map(b => ({title: b.name, sub: b.total == null ? '전체 건수 확인 불가' : `전체 ${b.total}건`, badge: b.unread == null ? '확인 불가' : b.unread ? `안 읽음 ${b.unread}` : '', tone: b.unread ? 'todo' : 'info', act: {act: 'chatNav', v: 'bbs|' + b.no}})), more: Math.max(0, rows.length - 10)}, {type: 'nav', label: '게시판 화면 열기', view: 'bbs'}]};
       }
       const b = hits[0], nav = {type: 'nav', label: `${b.name} 게시판 열기`, view: 'bbs', v: b.no};
-      let r; try { r = await GW.boardPosts({no: b.no}); } catch (e) { return csFail(`${b.name} 게시판의 글을`, e, [nav]); }
+      let r; try { r = await GW.boardPosts({no: b.no, ...(a.unread ? {size: 100} : {})}); } catch (e) { return csFail(`${b.name} 게시판의 글을`, e, [nav]); }
+      // 안 읽은 글은 최근 글보다 뒤에 있을 수 있다. 보여 줄 8건이 찰 때까지 이전 글을 더 읽는다(500건까지).
+      if (a.unread && b.unread) for (let page = 2, need = Math.min(8, b.unread); page <= 5 && r.posts.length >= (page - 1) * 100 && r.posts.filter(p => !p.read).length < need; page++) {
+        try { const m = await GW.boardPosts({no: b.no, page, size: 100}); if (!m.posts.length) break; r = {...r, posts: [...r.posts, ...m.posts]}; } catch { break; } // 더 읽지 못하면 읽은 데까지만 보이고 아래에서 그렇게 말한다
+      }
       for (const p of r.posts) if (!p.read && p.url) csUnread.add(p.url);
       const rows = a.unread ? r.posts.filter(p => !p.read) : r.posts, total = r.total == null ? '' : `전체 ${r.total}건, `;
       const head = `${lack}${/게시판$/.test(b.name) ? b.name : b.name + ' 게시판'}: ${total}${b.unread == null ? '안 읽은 건수는 확인하지 못했습니다.' : b.unread ? `안 읽은 글 ${b.unread}건입니다.` : '안 읽은 글이 없습니다.'}`;
       if (!rows.length) return {ok: true, text: a.unread && b.unread ? `${head} 최근 ${r.posts.length}건 안에는 없습니다. 더 오래된 글은 게시판 화면에서 보세요.` : !r.posts.length && r.total !== 0 ? `${head} 글 목록은 확인하지 못했습니다.` : head, data: {count: 0}, cards: [nav]};
-      return {ok: true, text: `${head}\n제목을 누르거나 “1번 열어줘”라고 하면 원문을 엽니다(열면 읽음으로 바뀝니다).`, data: {count: rows.length, items: rows.slice(0, 8).map(p => ({itemId: '', title: p.title || '', url: p.url || '', type: 'board'}))},
-        cards: [{type: 'list', title: `${b.name}${a.unread ? ' · 안 읽은 글' : ''}`, items: rows.slice(0, 8).map((p, i) => ({title: `${i + 1}. ${p.title || '(제목 없음)'}`, sub: [p.writer, String(p.date || '').slice(0, 10), p.files ? `첨부 ${p.files}` : ''].filter(Boolean).join(' · '), badge: p.read ? '' : '안 읽음', tone: p.read ? 'info' : 'todo', ...(p.url ? {act: {act: p.read ? 'chatOpenUrl' : 'chatOpenUnread', v: p.url}} : {})})), more: Math.max(0, rows.length - 8)}, nav]};
+      const shown = Math.min(rows.length, 8), all = a.unread ? b.unread : r.total, more = Math.max(0, (all == null ? rows.length : Math.max(all, rows.length)) - shown);
+      const part = a.unread && more && shown < 8 ? ` 최근 ${r.posts.length}건에서 찾은 ${shown}건만 보입니다. 더 오래된 글은 게시판 화면에서 보세요.` : '';
+      return {ok: true, text: `${head}${part}\n제목을 누르거나 “1번 열어줘”라고 하면 원문을 엽니다(열면 읽음으로 바뀝니다).`, data: {count: rows.length, items: rows.slice(0, 8).map(p => ({itemId: '', title: p.title || '', url: p.url || '', type: 'board'}))},
+        cards: [{type: 'list', title: `${b.name}${a.unread ? ' · 안 읽은 글' : ''}`, items: rows.slice(0, 8).map((p, i) => ({title: `${i + 1}. ${p.title || '(제목 없음)'}`, sub: [p.writer, String(p.date || '').slice(0, 10), p.files ? `첨부 ${p.files}` : ''].filter(Boolean).join(' · '), badge: p.read ? '' : '안 읽음', tone: p.read ? 'info' : 'todo', ...(p.url ? {act: {act: p.read ? 'chatOpenUrl' : 'chatOpenUnread', v: p.url}} : {})})), more}, nav]};
     },
   });
 
@@ -54,6 +60,7 @@
         // "김지은 내 메일 읽었어?"는 끝 글자를 조사로 읽어 '김지'로 온다. 꼭 맞는 이름이 없을 때만 조사 한 글자가 더 붙은 이름을 본다.
         const pickBy = f => d.rows.map(x => [x, x.people.find(f)]).filter(([, p]) => p), exact = pickBy(p => p.name === who), rows = exact.length ? exact : pickBy(p => p.name.length === who.length + 1 && p.name.startsWith(who) && /[은는이가도]$/.test(p.name));
         if (!rows.length) return {ok: true, text: `최근 보낸 ${n}통 가운데 받는 사람이 ${who}인 메일을 찾지 못했습니다.`, data: {count: 0}, cards: [nav]};
+        const rank = p => (p.state === 'unread' ? 0 : ST[p.state] ? 2 : 1); rows.sort((x, y) => rank(x[1]) - rank(y[1])); // 안 읽은 메일이 '외 N건'에 숨지 않게 앞에 둔다
         const left = rows.filter(([, p]) => p.state === 'unread').length, dim = rows.filter(([, p]) => !ST[p.state]).length, nm = rows[0][1].name;
         return {ok: true, text: `최근 보낸 ${n}통 가운데 ${nm}에게 보낸 메일은 ${rows.length}통이고, ${dim === rows.length ? '읽었는지 확인하지 못했습니다.' : `안 읽은 것은 ${left}통입니다.${dim ? ` ${dim}통은 읽었는지 확인하지 못했습니다.` : ''}`} ${tail}`, data: {count: rows.length}, cards: [{type: 'list', title: `${nm}에게 보낸 메일`, items: rows.slice(0, 8).map(([x, p]) => ({title: x.subject || '(제목 없음)', sub: String(x.date || '').slice(5, 16), badge: ST[p.state] || '확인 불가', tone: p.state === 'unread' ? 'todo' : 'info'})), more: Math.max(0, rows.length - 8)}, nav]};
       }

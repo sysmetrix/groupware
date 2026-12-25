@@ -95,3 +95,16 @@ test('결재라인 답: 직위로 한 사람만 묻고, 신청이 없어도 자�
   const nm = (await e.run('get_approval_lines', {who: '실장', name: '전략실'})).text; assert.match(nm, /“전략실”\(이\)라는 분은 없어 실장 직위로/); assert.match(nm, /나실장/); assert.doesNotMatch((await e.run('get_approval_lines', {who: '실장', name: '나실장'})).text, /없어/);
   assert.equal((await env({GW: {approvalLines: () => {}}, draftLinesLoad: async () => null}).run('get_approval_lines')).ok, false);
 });
+test('안 읽은 글이 오래된 쪽에 있어도 찾아 보이고, 못 보인 건수를 빠뜨리지 않는다', async () => {
+  const total = 250, unreadAt = new Set([3, 120, 130, 140, 150, 160, 170, 210, 220, 230]), calls = [];
+  const post = i => ({title: '글' + i, url: 'https://gw.example/' + i, read: !unreadAt.has(i)}), posts = async ({page = 1, size = 30}) => { calls.push([page, size]); return {total, posts: Array.from({length: Math.max(0, Math.min(size, total - (page - 1) * size))}, (_, i) => post((page - 1) * size + i))}; };
+  const board = {...BOARDS[1], total, unread: unreadAt.size}, run = (over = {}, a = {}) => env({GW: {boardList: async () => [board], boardPosts: posts, ...over}}).run('list_board_posts', {board: '행정자료실', unread: true, ...a});
+  const r = await run(); assert.equal(r.cards[0].items.length, 8); assert.equal(r.cards[0].more, 2); assert.equal(r.cards[0].items[1].title, '2. 글120'); assert.doesNotMatch(r.text, /찾은/); assert.deepEqual(calls, [[1, 100], [2, 100], [3, 100]]);
+  const cut = await run({boardPosts: async o => { if (o.page > 1) throw new Error('끊김'); return posts(o); }}); assert.equal(cut.cards[0].items.length, 1); assert.equal(cut.cards[0].more, 9); assert.match(cut.text, /안 읽은 글 10건입니다\. 최근 100건에서 찾은 1건만 보입니다/);
+  calls.length = 0; const every = await run({}, {unread: false}); assert.equal(every.cards[0].more, 242, '전체 건수 기준'); assert.deepEqual(calls, [[1, 30]]);
+});
+test('한 사람의 수신확인은 안 읽은 메일이 먼저 나온다', async () => {
+  const rows = Array.from({length: 12}, (_, i) => ({subject: '메일' + i, date: '2026-12-20 10:00', count: 1, people: [{name: '한지우', email: 'a@example.org', state: i === 10 ? 'unread' : i === 11 ? 'unknown' : 'read'}]}));
+  const r = await env({GW: {sentReceipts: async () => ({rows})}}).run('list_mail_receipts', {person: '한지우'});
+  assert.deepEqual(r.cards[0].items.slice(0, 3).map(i => i.title), ['메일10', '메일11', '메일0']); assert.equal(r.cards[0].more, 4);
+});
