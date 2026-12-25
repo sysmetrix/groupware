@@ -26,6 +26,10 @@ test('결재자 부재: 처음 보는 종류의 신청이나 다른 이름이면
   const apps = [app('2', '나부장', '육아휴직'), app('3', '딴사람', '연차')], st = approverStatus([M('2', '나부장', '부장', '검토'), M('3', '다실장', '실장', '결재')], {apps, idx: appInfoIndex(apps), me: '1', today: '20261225'});
   assert.ok(st.every(x => x.state !== 'ok'), JSON.stringify(st));
 });
+test('결재자 부재: 선택적 근로시간제 기간은 자리 비움으로도 확인 불가로도 보지 않고, 그 안의 휴가는 알린다', () => {
+  const flex = app('2', '나부장', '1개월단위', {startDt: '20261207', endDt: '20270103', startTm: '', endTm: ''}), of = apps => approverStatus([M('2', '나부장', '부장', '검토')], {apps, idx: appInfoIndex(apps), me: '1', today: '20261225'})[0].state;
+  assert.equal(of([flex]), 'ok'); assert.equal(of([flex, app('2', '나부장', '연차')]), 'away'); assert.equal(of([flex, app('2', '나부장', '육아휴직')]), 'unknown');
+});
 test('결재자 부재: 신청 자료를 읽지 못하면 모두 확인 불가', () => {
   assert.deepEqual(approverStatus([M('2', '나부장', '부장', '검토')], {today: '20261225'}).map(x => x.state), ['unknown']);
 });
