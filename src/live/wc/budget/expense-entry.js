@@ -33,7 +33,7 @@
       : a.err ? `<div class="box warn" style="margin:10px 0">결의서 목록을 읽지 못했습니다: ${esc(a.err)}</div>`
       : !a.cands.length ? '<div class="box warn" style="margin:10px 0">제목이 비슷한 내 지난 결의서(결재완료)를 최근 8개월에서 찾지 못했습니다. 결의서입력 화면에서 직접 작성하세요.</div>'
       : `<div style="margin:8px 0 4px;font-weight:600">복사할 지난 결의서 (프로젝트·예산과목·결제수단을 이어받습니다)</div>${a.cands.map((c, i) => `<label class="box" style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer"><input type="radio" name="exq_pick" value="${i}" ${i === a.pick ? 'checked' : ''} data-act="expAutoPick" data-i="${i}"><span><b>${esc(c.title)}</b><br><span class="muted u-fs-12px">${esc(exqDash(c.date))} · 순번 ${esc(String(c.seq))} · ${expWon(c.amount)}${c.docNo ? ' · ' + esc(c.docNo) : ''}</span></span></label>`).join('')}`;
-    const steps = ['고른 결의서를 오늘 날짜로 복사(금액 0)', `집행용도·예산과목비고: “${p.expenseTitle}”`, `복사된 채주 줄을 지우고 카드 승인 ${res.cards.length}건을 [카드승인내역]에서 연결`, `금액 대조: ${expWon(res.total)}`, '[결재상신] 창에서 기안 본문·기록물철·기본 결재라인·참조문서를 넣고 결재 창을 열어 둔 채 멈춤([결재]는 직접)'];
+    const steps = ['고른 결의서를 오늘 날짜로 복사(금액 0)', `집행용도·예산과목비고: “${p.expenseTitle}”`, `복사된 채주 줄을 지우고 카드 승인 ${res.cards.length}건을 [카드승인내역]에서 연결`, `금액 대조: ${expWon(res.total)}`, '[결재상신] 창에서 기안 본문·기록물철·고른 결재라인·참조문서를 넣고 결재 창을 열어 둔 채 멈춤([결재]는 직접)'];
     const transNote = res.trans.length ? `<div class="box warn u-mt-8px">계좌이체 ${res.trans.length}건은 자동으로 넣지 않습니다. 결의서까지만 만들고 상신 창은 열지 않으니, 채주를 직접 넣은 뒤 결재상신하세요.</div>` : '';
     $('#overlay').innerHTML = expShell(`<h2 class="u-m-0-0-4px u-fs-18px">지출결의서 자동 작성</h2>
       <div class="muted">${esc(p.kind)} ${esc(p.docNo)} · 기록물철 ${esc(p.binder || '(없음)')}</div>${body}
@@ -44,8 +44,25 @@
 
   async function expAutoRun() {
     const e = S.exp, a = e && e.auto, src = a && a.cands[a.pick];
-    if (!src || gated('draftPay')) return;
+    if (!src || e.running || gated('draftPay')) return;
     const p = e.p, res = e.ready.res, title = p.expenseTitle, steps = [], today = exqKst();
+    // 계좌이체가 있으면 상신 창을 열지 않으므로 결재라인을 묻지 않는다. 묻기 전에 창을 닫거나 계정이 바뀌면 결의서를 만들지 않는다.
+    let line = null;
+    if (!res.trans.length && typeof askDraftLine === 'function') {
+      const who = currentKey, same = () => who === currentKey && who === getUserKey(), box = $('#overlay')?.firstElementChild;
+      let left = false; // 기다리는 동안 창을 닫거나 [뒤로]로 나갔는지
+      const still = () => { const ok = S.exp === e && $('#overlay')?.firstElementChild === box && same(); if (!ok) left = true; return ok; };
+      e.running = true; // 두 번 눌러 두 벌이 돌지 않게 먼저 잠근다
+      const runBtn = $('#overlay [data-act="expAutoRun"]'); if (runBtn) { runBtn.disabled = true; runBtn.textContent = '결재라인 확인 중…'; }
+      $('#overlay')?.querySelectorAll('input[name="exq_pick"]').forEach(x => { x.disabled = true; }); // 확인하는 동안 복사할 결의서를 바꾸면 화면과 다른 것이 복사된다
+      line = await askDraftLine(title, still);
+      if (!line || !same()) {
+        e.running = false;
+        // 결재라인 창에서 [취소]한 것이면 앞 창으로 돌려보낸다. 사용자가 그 사이 연 다른 창은 건드리지 않는다.
+        if (!left && same() && !$('#overlay')?.firstElementChild) { S.exp = e; S.paletteOpen = true; expAutoRender(); }
+        return;
+      }
+    }
     const step = (name, ok, detail = '', extra = {}) => { steps.push({name, ok: !!ok, detail, ...extra}); return !!ok; };
     // 사용 기록의 결과: 결재 직전까지 다시 읽어 맞으면 done, 저장됐는지 모르거나 사용자가 확인할 것이 남으면 unsure, 하지 못했으면 fail
     const end = r => { if (typeof e.end === 'function') e.end(r); };
@@ -229,7 +246,7 @@
       step('제목', pt === title, pt || '(비어 있음)');
       if (/기안포함/.test(form)) { const r = await expFillKian(pd, p, res.total, title); step('기안 본문', r.ok, r.detail, {isBody: 1}); }
       if (p.binder) { const r = await pickBinder(pf, p.binder, pguard); step('기록물철', r.ok, r.detail); } else step('기록물철', false, '건의·품의 문서의 기록물철을 몰라 고르지 않았습니다');
-      { const r = await applyMyApprovalLine(pf, pguard); step('결재라인', r.ok, r.detail); }
+      { const r = await applyMyApprovalLine(pf, pguard, line); step('결재라인', r.ok, r.detail); }
       { const r = await pickRefDoc(pf, p.title, p.docNo, pguard); step('참조문서', r.ok, r.detail); }
       ready = steps.every(s => s.ok) && !AUTO.blocked.length && pguard();
       if (ready) outcome = 'done';

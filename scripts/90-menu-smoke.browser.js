@@ -13,7 +13,7 @@
     ['today', 'mytodo', '개인 ToDo', 'button[data-act="todoSrc"][data-v="mine"]', 'aria-pressed'], ['today', 'board', '보드', tabSel('board'), 'aria-selected'],
     ['calendar', 'resource', '자원 예약', tabSel('resource'), 'aria-selected'], ['calendar', 'gcal', '구글 캘린더', 'button[aria-pressed][data-act="view"][data-v="gcal"]', 'aria-pressed'],
     ['approval', 'mail', '메일', tabSel('mail'), 'aria-selected'], ['approval', 'notifications', '알림', tabSel('notifications'), 'aria-selected'],
-    ['approval', 'search', '통합검색', tabSel('search'), 'aria-selected'], ['approval', 'docs', '결재문서 찾기', tabSel('docs'), 'aria-selected'], ['approval', 'people', '사람·조직', tabSel('people'), 'aria-selected'],
+    ['approval', 'bbs', '게시판', tabSel('bbs'), 'aria-selected'], ['approval', 'search', '통합검색', tabSel('search'), 'aria-selected'], ['approval', 'docs', '결재문서 찾기', tabSel('docs'), 'aria-selected'], ['approval', 'people', '사람·조직', tabSel('people'), 'aria-selected'],
     ['report', 'briefing', '오늘 브리핑', tabSel('briefing'), 'aria-selected'], ['report', 'overview', '현황 차트', tabSel('overview'), 'aria-selected'], ['settings', 'gsync', '구글 연동', tabSel('gsync'), 'aria-selected'],
   ];
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));

@@ -12,6 +12,12 @@
     const {v, s, e} = el.dataset;
     closeOverlay(); resPresetCar(v, s, e); go('resource');
   };
+  // 자리를 비우는 동안 대신 결재할 사람을 정하는 그룹웨어 화면. 등록은 사용자가 직접 한다.
+  HOME_ACTS.attAbsence = () => {
+    let open = false; try { open = !!(attLastPop && !attLastPop.closed); } catch {}
+    if (open) { toast('열려 있는 전자결재 창을 먼저 마친 뒤 눌러 주세요.'); return; }
+    closeOverlay(); openUrl(GW.links.route(GW.routes.absence), {title: '부재설정'});
+  };
   HOME_ACTS.attMonth = (el, v, e) => { loadAttendance(v); };
   HOME_ACTS.attAppsRetry = () => { appsReload(); renderMain(); };
   HOME_ACTS.attHistKind = (el, v, e) => { S.att.histKind = v; renderMain(); [...root.querySelectorAll('[data-act=attHistKind]')].find(button => button.dataset.v === v)?.focus(); };

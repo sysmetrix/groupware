@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.233.0';
+  const VERSION = '1.234.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -31,6 +31,8 @@
     '/personal/hpd0550/0hp00002', '/personal/hpd0550/0hp00003',
     // v1.233 개인복지휴가현황(장기근속·생일·보상휴가 부여 내역)과 메일 용량. 그룹웨어 화면이 여는 순간 부르는 조회 주소(2026-12-25 확인).
     '/human/hrd1220/0hr00002', '/mail/mail000A02',
+    // v1.234 내 결재라인 목록·구성원(개인결재라인설정 화면), 기록물철 목록·철별 문서(기록물철별문서 화면), 게시판 메뉴(게시판 왼쪽 메뉴)가 부르는 조회 주소(2026-12-25 확인).
+    '/ea/ea041A03', '/ea/ea041A04', '/ea/ea029A01', '/ea/ea033A06', '/gw/gw999A03',
     '/nonprofit/NCC0610/0BN00002', '/nonprofit/popup/0BN00001', '/system/codepickers/CP0001A0001',
     '/event/event02A01',
     '/gw/APIHandler/gw018A02', '/gw/APIHandler/gw102A01', '/gw/APIHandler/gw102A02',
@@ -80,6 +82,7 @@
     attendanceRequest: '#/HP/HPD0110/HPD0110', workChangeRequest: '#/HP/HPD0140/HPD0140',
     leave: '#/HP/HPD0550/HPD0550',
     welfare: '#/HP/HPD0810/HPD0810',
+    absence: '#/UC/UCA/UCA0000?specialLnb=Y&moduleCode=UC&menuCode=UCA&pageCode=UCA6010', board: '#/UF/UFA/UFA0000?specialLnb=Y&moduleCode=UF&menuCode=UFA&pageCode=UFA2000',
     budget: '#/HP/NPC2040/NCC0610',
     draft: '#/UC/UCA/UCA0000?specialLnb=Y&moduleCode=UC&menuCode=UCA&pageCode=UCA7000',
     expenseEntry: '#/HP/NPC1030/NCA0020',
@@ -343,20 +346,21 @@
     return {counts, lists, url: LINKS.route(ROUTES.approvalHome)};
   }
 
+  const boardListBody = (boardNo, page, size) => ({adminPage: 'N', searchAuthType: '', boardNo, searchTotal: '', searchTitle: '', searchNick: '', searchDesc: '', searchBoard: '', searchRemarkNo: '', searchEtcValue: '', searchStartDate: '', searchEndDate: '', searchStartTerm: '', searchEndTerm: '', eventStatus: '', reserveStatus: '', counselingOk: '', searchMailFrom: '', sort: 'write_date', project_id: null, page, pageSize: String(size), sortType: 'desc', menuCode: 'UFA', pageCode: 'UFA3000', moduleCode: 'UF', noticeYn: '', apiName: 'ViewBoardArtList', use_list_art_content: 'N'});
+  const boardArticle = (a, boardNo) => {
+    const art = {
+      id: str(a.art_seq_no, 20), cat: str(a.cat_seq_no || boardNo, 20), catType: str(a.cat_type || 'L', 4), catTitle: str(a.cat_title, 40),
+      title: mask(a.art_title, 300), writer: str(a.mbr_nick, 40), dept: str(a.deptname || a.dept_name, 60),
+      date: str(a.write_date_origin || a.write_date, 25), read: a.art_read_yn === 'Y', top: a.notice_yn === 'Y' || a.notice_yn_top === 'Y',
+      files: num(a.file_cnt), mine: a.my_yn === 'Y', reserved: a.reserve_yn === 'Y' && String(a.reserve_state) === '0', reserveStart: str(a.reserve_start, 25),
+    };
+    art.url = LINKS.article(art);
+    return art;
+  };
   async function collectNotice(ctx, opt) {
     const boardNo = String(opt.noticeBoard || '223');
-    const body = {adminPage: 'N', searchAuthType: '', boardNo, searchTotal: '', searchTitle: '', searchNick: '', searchDesc: '', searchBoard: '', searchRemarkNo: '', searchEtcValue: '', searchStartDate: '', searchEndDate: '', searchStartTerm: '', searchEndTerm: '', eventStatus: '', reserveStatus: '', counselingOk: '', searchMailFrom: '', sort: 'write_date', project_id: null, page: 1, pageSize: String(opt.noticeCount), sortType: 'desc', menuCode: 'UFA', pageCode: 'UFA3000', moduleCode: 'UF', noticeYn: '', apiName: 'ViewBoardArtList', use_list_art_content: 'N'};
-    const [d, readCnt] = await Promise.all([call('/board/APIHandler/ViewBoardArtList', body), call('/board/APIHandler/getBoardReadCnt', {cat_seq_no: boardNo}).catch(() => null)]);
-    const articles = arr(d && d.articleList).map(a => {
-      const art = {
-        id: str(a.art_seq_no, 20), cat: str(a.cat_seq_no || boardNo, 20), catType: str(a.cat_type || 'L', 4), catTitle: str(a.cat_title, 40),
-        title: mask(a.art_title, 300), writer: str(a.mbr_nick, 40), dept: str(a.deptname || a.dept_name, 60),
-        date: str(a.write_date_origin || a.write_date, 25), read: a.art_read_yn === 'Y', top: a.notice_yn === 'Y' || a.notice_yn_top === 'Y',
-        files: num(a.file_cnt), mine: a.my_yn === 'Y', reserved: a.reserve_yn === 'Y' && String(a.reserve_state) === '0', reserveStart: str(a.reserve_start, 25),
-      };
-      art.url = LINKS.article(art);
-      return art;
-    });
+    const [d, readCnt] = await Promise.all([call('/board/APIHandler/ViewBoardArtList', boardListBody(boardNo, 1, opt.noticeCount)), call('/board/APIHandler/getBoardReadCnt', {cat_seq_no: boardNo}).catch(() => null)]);
+    const articles = arr(d && d.articleList).map(a => boardArticle(a, boardNo));
     return {board: boardNo, total: num(d && d.totalCnt), unread: readCnt ? num(String(readCnt.not_read_cnt || '0').split('/')[0]) : null, fetched: articles.length, articles, url: LINKS.route(ROUTES.notice)};
   }
 
@@ -1558,6 +1562,58 @@
     return arr(d && d.Records).map(r => ({uid: str(r.muid, 40), subject: mask(r.subject, 200), date: str(r.tooltipDate || r.rfc822date, 25), to: str(r.toAddrName, 60)}));
   }
 
+  // ---------- v1.234 내 결재라인·기록물철·게시판 (모두 화면에서 열 때만 읽는다) ----------
+  // 내 결재라인(쓰는 것만, 화면 순서대로). 구성원을 읽지 못한 라인은 members: null.
+  async function approvalLines() {
+    const d = await call('/ea/ea041A03', {giGroupName: '', giUseYN: ''}, {timeoutMs: 6000, retries: 1});
+    if (!Array.isArray(d?.list)) throw new GwError('BAD_RESPONSE', '내 결재라인 목록 형식을 확인할 수 없습니다.');
+    const use = d.list.filter(l => l && l.C_GIUSEYN === 'Y' && l.C_GIGROUPCODE).sort((a, b) => num(a.C_GIDISPLAY) - num(b.C_GIDISPLAY)).slice(0, 12);
+    return Promise.all(use.map(async l => {
+      const m = await call('/ea/ea041A04', {giGroupCode: String(l.C_GIGROUPCODE)}, {timeoutMs: 6000, retries: 1}).catch(() => null);
+      const members = Array.isArray(m?.list) && m.list.length ? [...m.list].sort((a, b) => num(a.giSeqNum) - num(b.giSeqNum)).map(x => ({id: str(x.loginId, 30), name: str(x.empName, 40), duty: str(x.dutyName, 30), position: str(x.positionName, 30), role: str(x.klUserTypeName, 20), absent: x.absentFlag === 'Y', absentName: str(x.absentName, 30)})) : null;
+      return {name: str(l.C_GIGROUPNAME, 40), members};
+    }));
+  }
+  const count = v => (v === null || v === undefined || String(v).trim() === '' || !Number.isFinite(Number(v)) ? null : Number(v)); // 건수를 주지 않으면 0이 아니라 null
+  // 우리 부서 기록물철(연도 > 단위업무 > 철)을 한 줄 목록으로 편다.
+  async function binderTree() {
+    const c = context(), d = await call('/ea/ea029A01', {groupSeq: c.groupSeq, langCode: c.langCode, compSeq: c.compSeq, selectDeptId: '', searchType: 'dept'}, {timeoutMs: 20000});
+    if (!Array.isArray(d?.list)) throw new GwError('BAD_RESPONSE', '기록물철 목록 형식을 확인할 수 없습니다.');
+    const out = [], walk = (list, group) => { for (const n of arr(list)) { if (n.gbn === 'a' && n.aiKeyCode) out.push({key: str(n.aiKeyCode, 40), name: str(n.labelText, 80), group, year: str(n.aiStopYear, 4)}); else walk(n.children, n.gbn === 'w' ? str(n.labelText, 60) : group); } };
+    walk(d.list, '');
+    return out;
+  }
+  // 철 하나의 문서(등록일 최신순). 기간을 비우면 그 철 전체다(2026-12-25 화면 건수와 대조).
+  async function binderDocs({key = '', page = 1, size = 100} = {}) {
+    if (!/^[\w-]{3,40}$/.test(String(key))) throw new GwError('BAD_QUERY', '기록물철을 고르세요.');
+    const d = await call('/ea/ea033A06', {...approvalBase(context(), '', '', Math.min(Math.max(+size || 100, 1), 100)), page: String(Math.max(+page || 1, 1)), nMenuID: '11004200', pageCode: 'UCA4030', sTiName: '', tiname: '', tiName: '', sOwner: '', sDrafter: '', sDrafterUser: '', draftUserName: '', docFlag: '', searchLastEmp: '', periodPicker: 'riRegDate', sortField: 'riRegDate', searchAiKeyCode: String(key)}, {timeoutMs: 20000});
+    if (!Array.isArray(d?.list)) throw new GwError('BAD_RESPONSE', '기록물철 문서 목록 형식을 확인할 수 없습니다.');
+    return {total: count(d.totalCount), docs: d.list.map(r => ({...toDoc(r, 'departmentDocs'), reg: str(r.riRegDate, 25)}))};
+  }
+  // 내가 볼 수 있는 게시판 전부. 왼쪽 메뉴를 한 단계씩 읽는다. count는 '안 읽음/전체'.
+  async function boardList() {
+    const out = [];
+    let calls = 0;
+    const walk = async (upper, level, group) => {
+      if (++calls > 40 || level > 14) throw new GwError('BAD_RESPONSE', '게시판 메뉴가 예상보다 많아 모두 읽지 못했습니다.');
+      const d = await call('/gw/gw999A03', {moduleCode: 'UF', dynamicYn: 'Y', level, menuType: 'compBoard', upperMenuNo: upper});
+      if (!Array.isArray(d)) throw new GwError('BAD_RESPONSE', '게시판 메뉴 형식을 확인할 수 없습니다.');
+      const parts = await Promise.all(d.map(async m => {
+        const u = new URLSearchParams(String(m.urlPath || '').split('?')[1] || ''), no = u.get('boardNo') || '', c = String(m.count || '').match(/^(\d+)\/(\d+)$/), name = str(m.name, 60);
+        const own = /^\d+$/.test(no) ? [{no, type: str(u.get('catType') || 'L', 4), name, group, unread: c ? +c[1] : null, total: c ? +c[2] : null}] : [];
+        return num(m.childCount) > 0 ? [...own, ...await walk(String(m.menuNo), num(m.menuDepth) || level + 1, level > 9 ? name : '')] : own;
+      }));
+      return parts.flat();
+    };
+    out.push(...await walk('3000300', 9, ''));
+    return out;
+  }
+  async function boardPosts({no = '', page = 1, size = 30} = {}) {
+    if (!/^\d{1,10}$/.test(String(no))) throw new GwError('BAD_QUERY', '게시판을 고르세요.');
+    const d = await call('/board/APIHandler/ViewBoardArtList', boardListBody(String(no), Math.max(+page || 1, 1), Math.min(Math.max(+size || 30, 1), 100)));
+    if (!Array.isArray(d?.articleList)) throw new GwError('BAD_RESPONSE', '게시글 목록 형식을 확인할 수 없습니다.');
+    return {total: count(d.totalCnt), posts: d.articleList.map(a => boardArticle(a, String(no)))};
+  }
   // 수신확인함(읽기 전용, 본문 없음). 보낸메일함과 같은 번호에 boxName만 RECEPTION으로 부른다(2026-12-25 화면 요청 확인).
   // readmail 뜻은 그룹웨어 메일 화면 코드에서 확인: 0 읽지 않음, 1 읽음, 2 발송취소, 3은 여러 명 메일이면 삭제됨·한 명 메일이면 아직 취소할 수 있음(읽지 않음).
   async function sentReceipts({size = 100} = {}) {
@@ -1667,10 +1723,10 @@
       }
     };
   }
-  ;[search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages] = [search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages].map(whenReady);
+  ;[search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages] = [search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages].map(whenReady);
 
   window.BWYFGW = Object.freeze({
-    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
+    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
     context: () => { const c = context(); return {name: c.name, deptName: c.deptName, compName: c.compName, duty: c.duty, position: c.position}; },
     readOnlyEndpoints: () => [...READ_ONLY], routes: ROUTES, links: LINKS, searchLabels: SEARCH_LABELS, defaults: DEFAULTS,
   });

@@ -12,7 +12,7 @@ function setup(responses) {
     GW: {search: async () => { const value = responses.shift(); if (value instanceof Error) throw value; return value; }},
     store: {get: (key, fallback) => values.get(key) ?? fallback, set: (key, value) => values.set(key, value)},
     periodFrom: () => '', $: () => null, renderMain: () => {}, go: () => {}, toast: () => {},
-    esc: s => String(s), hl: s => String(s), ic: () => '', pgh: (title, sub, action) => `<header>${sub}${action || ''}</header>`,
+    esc: s => String(s), hl: s => String(s), ic: () => '', segBar: () => '', pgh: (title, sub, action) => `<header>${sub}${action || ''}</header>`,
   };
   vm.createContext(ctx);
   vm.runInContext(`${source}\nthis.api = {dfRun, dfState, vDocs};`, ctx);

@@ -17,5 +17,5 @@ test('알림은 조회 범위와 실패, 미확인 URL을 구분하고 수신자
 test('비서 메뉴는 기존 단축키 순서를 보존한다', async () => {
  const src = await read('wc/core/views.js');
  assert.ok(src.indexOf("id: 'budget'") < src.indexOf("id: 'notifications'"));
- assert.match(src, /notifications: vNotifications, people: vPeople/);
+ assert.match(src, /notifications: vNotifications, bbs: vBbs, people: vPeople/);
 });
