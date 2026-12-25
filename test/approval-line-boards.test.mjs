@@ -140,3 +140,9 @@ test('기안 자동 입력: 고른 라인을 넘기고, 취소하면 아무것�
   assert.match(run, /firstElementChild === box && same\(\)/, '기다리는 동안 [뒤로]를 눌러도 멈춘다'); assert.match(run, /exq_pick[^\n]*disabled = true/, '확인하는 동안 복사할 결의서를 바꾸지 못한다');
   assert.match(src, /if \(line === null\) return \[\{name: '사전점검'/);
 });
+test('휴가·출장을 모를 때는 이유를 함께 말하고, 다른 부서라고 단정하지 않는다', () => {
+  const app = {empCd: '2', korNm: '나부장', atItemNm: '연차', startDt: '20261201', endDt: '20261201'}, text = (members, o) => approverStatus(members, {me: '1', today: '20261225', ...o}).map(x => x.state + ':' + x.text), boss = {id: '4', name: '라대표', duty: '대표이사', position: '', role: '결재'};
+  assert.deepEqual(text([boss], {apps: [app], idx: appInfoIndex([app])}), ['unknown:우리 부서 근태 신청 자료에 없는 분(다른 부서 등)이라 휴가·출장 확인 불가']);
+  assert.deepEqual(text([boss], {}), ['unknown:받은 근태 신청 자료가 없어 휴가·출장 확인 불가']); assert.deepEqual(text([boss], {apps: [], idx: {}}), ['unknown:받은 근태 신청 자료가 없어 휴가·출장 확인 불가']);
+  assert.deepEqual(text([{...boss, id: ''}], {apps: [app], idx: appInfoIndex([app])}), ['unknown:사번을 읽지 못해 휴가·출장 확인 불가']);
+});
