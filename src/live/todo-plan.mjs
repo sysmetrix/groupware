@@ -69,7 +69,7 @@ export function tdMetaLines(meta = {}) {
   const out = [];
   const rl = tdRepeatLabel(meta.rp); if (rl) out.push('반복: ' + rl);
   const b = meta.b;
-  if (b && b.c) out.push(`예산: ${b.h || ''} ${b.n || b.c} ${tdWon(b.a)}원${b.d ? ` (${tdMd(b.d)} 예정)` : ''}${b.st === 'done' ? ' · 집행됨' : ''}`.replace(/\s+/g, ' '));
+  if (b && b.c) out.push(`예산: ${b.h || ''} ${b.n || b.c} ${tdWon(b.a)}원${b.d ? ` (${tdMd(b.d)} 예정)` : ''}${b.st === 'done' ? ' · 집행 완료' : ''}`.replace(/\s+/g, ' '));
   if (b && b.pd) out.push('근거 계획서: ' + b.pd);
   const names = (Array.isArray(meta.ln) ? meta.ln : []).slice(0, TD_MAX_LN).map(l => String((l && (l.no || l.ti || l.t)) || '').slice(0, 24)).filter(Boolean);
   if (names.length) out.push('연결: ' + names.join(' · '));
@@ -575,7 +575,7 @@ export function bpForecast({rows = [], plans = [], pending = {}, target = 100, c
   const subjects = [...by.values()].map(r => {
     const forecast = r.executed + r.planned;
     const over = forecast - r.budget;
-    if (over > 0 && r.planned > 0) warn.push({kind: 'over', code: r.code, text: `${r.name}: 계획이 예산보다 ${tdWon(over)}원 많습니다`});
+    if (over > 0 && r.planned > 0) warn.push({kind: 'over', code: r.code, text: `${r.name}: 예상 집행액이 예산을 ${tdWon(over)}원 초과합니다`});
     return {...r, forecast, rate: budgetRate(r.executed, r.budget), forecastRate: r.budget ? forecast / r.budget * 100 : 0, unplanned: Math.max(0, r.budget - forecast)};
   });
   const sum = k => subjects.reduce((s, r) => s + r[k], 0);

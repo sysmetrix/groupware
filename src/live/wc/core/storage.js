@@ -356,7 +356,7 @@
   // ---------- helpers ----------
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const won = n => Math.round(Number(n || 0)).toLocaleString('ko-KR');
-  const pct = n => `${(Math.round(Number(n || 0) * 10) / 10).toFixed(1)}%`;
+  const pct = n => `${(Math.round(Number(n || 0) * 100) / 100).toFixed(2)}%`; // 예산 집행률 전용(소수점 둘째 자리)
   const ymd8 = s => (s && /^\d{8}/.test(s)) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : (s || '');
   const hm4 = s => (s && /^\d{4}$/.test(s)) ? `${s.slice(0, 2)}:${s.slice(2)}` : (s || '');
   const dtm12 = s => (s && /^\d{12}/.test(s)) ? `${ymd8(s)} ${s.slice(8, 10)}:${s.slice(10, 12)}` : ymd8(s);

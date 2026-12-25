@@ -17,7 +17,7 @@ function load(projects, pins = []) {
   return tools.get('get_budget');
 }
 
-test('AI 예산 전체 현황: 회계마감과 실집행만 제시하고 계획 없는 잔액은 미확인', async () => {
+test('AI 예산 전체 현황: 회계마감과 집행액만 제시하고 계획 없는 잔액은 미확인', async () => {
   const tool = load([{project:'A',total:{budget:1000000,executed:200000,balance:800000,rate:20},rows:[{budget:10,executed:2,balance:8,rate:20}]},{project:'B',error:true}], [{project:'A',label:'사업 A'}]);
   const r = await tool.run({project:''}, {});
   assert.match(r.text, /회계마감 12\/15/);

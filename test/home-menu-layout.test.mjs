@@ -28,7 +28,7 @@ test('근태 한 줄: 확인하지 못한 값은 확인 불가로 남기고, 근
   const cards = home.homeBudgetCards([{project: 'A', rows: [{budget: 1000000, executed: 855000}]}], 93.2);
   const deadline = {phase: 'inner', label: '회계마감 12/15(화)까지 영업일 4일(오늘 포함)'};
   const line = home.homeBudgetLine({cards, money: home.homeMoneyShort, pct: x => x + '%', deadline});
-  assert.equal(line.text, '집행 85.5% · 회계마감 12/15(화)까지 영업일 4일(오늘 포함) · 남은 15만'); assert.equal(line.tone, 'warn'); // 마감 3영업일 전부터 잔액이 남으면 주의
+  assert.equal(line.text, '집행 85.5% · 회계마감 12/15(화)까지 영업일 4일(오늘 포함) · 잔액 15만'); assert.equal(line.tone, 'warn'); // 마감 3영업일 전부터 잔액이 남으면 주의
   assert.equal(home.homeBudgetLine({cards, money: home.homeMoneyShort, pct: x => x + '%', deadline: {phase: 'far', label: '회계마감 12/15(화)까지 영업일 80일'}}).tone, 'info');
   assert.doesNotMatch(home.homeBudgetLine({cards, money: home.homeMoneyShort}).text, /경과/);
   assert.match(home.homeBudgetLine({cards: home.homeBudgetCards([], 50)}).text, /관심 사업 없음/);

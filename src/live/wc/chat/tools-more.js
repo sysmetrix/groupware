@@ -334,7 +334,7 @@
       const line = r => `${r.name}: 예산 ${won(r.budget)}원 · 집행 ${won(r.executed)}원(${pct(r.rate)}) · 잔액 ${won(r.balance)}원`;
       return {ok: true, text: `${unitTxt}“${q}” 과목은 ${res.total}건 찾았습니다${res.mode === 'any' ? '(일부 단어만 일치)' : ''}.${deptNote}${res.total === 1 ? ` ${(top.projectName || top.project) ? (top.projectName || top.project) + '의 ' : ''}${line(top)}입니다.` : res.total <= 4 ? '\n' + res.rows.slice(0, 4).map(r => '• ' + line(r)).join('\n') : ' 여러 사업이 일치합니다. 아래 목록에서 사업과 과목을 확인해 주세요.'}${limit}`,
         data: {count: res.total, ...(unit ? {unit: {name: unit.name, budget: unit.budget, executed: unit.executed, balance: unit.balance, rate: unit.rate}} : {}), items: res.rows.map(r => ({project: r.projectName || r.project, name: r.name, level: r.level, budget: r.budget, executed: r.executed, balance: r.balance, rate: r.rate}))},
-        cards: [{type: 'list', title: '예산 과목', items: res.rows.map(r => ({title: `${r.name} (${r.level})`, sub: [r.projectName || r.project, ...r.trail.slice(-2)].filter(Boolean).join(' › ') + ` · 집행 ${won(r.executed)}원 / 잔액 ${won(r.balance)}원`, badge: r.empty ? '미사용' : pct(r.rate), tone: 'info'})), more: Math.max(0, res.total - res.rows.length)}, nav]};
+        cards: [{type: 'list', title: '예산 과목', items: res.rows.map(r => ({title: `${r.name} (${r.level})`, sub: [r.projectName || r.project, ...r.trail.slice(-2)].filter(Boolean).join(' › ') + ` · 집행 ${won(r.executed)}원 / 잔액 ${won(r.balance)}원`, badge: r.empty ? '예산 배정 없음' : pct(r.rate), tone: 'info'})), more: Math.max(0, res.total - res.rows.length)}, nav]};
     },
   });
 

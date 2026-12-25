@@ -5,7 +5,7 @@
 export * from './draft-model.mjs';
 export * from './draft-table.mjs';
 export * from './tool-share.mjs';
-import {budgetRate} from './budget-model.mjs';
+import {budgetRate, budgetRateText} from './budget-model.mjs';
 export * from './budget-model.mjs';
 export * from './attendance-model.mjs';
 export * from './home-model.mjs';
@@ -746,8 +746,8 @@ export function renderMarkdown(a) {
     lines.push('', `## 예산 ${p.label || p.project}${p.filter ? ` · ${p.filter}` : ''} (${p.period || ''}, 연간 경과율 ${a.budget.elapsedPct}%)`, '');
     if (p.error) { lines.push(`- 조회 실패: ${p.message}`); continue; }
     lines.push('| 과목 | 예산 | 집행 | 잔액 | 집행률 |', '|---|---:|---:|---:|---:|');
-    for (const r of p.rows) lines.push(`| ${r.level} ${r.name} | ${won(r.budget)} | ${won(r.executed)}${r.executedDelta ? ` (+${won(r.executedDelta)})` : ''} | ${won(r.balance)} | ${budgetRate(r.executed, r.budget).toFixed(1)}% |`);
-    if (p.total) lines.push(`| **${p.project} 프로젝트 전체** | ${won(p.total.budget)} | ${won(p.total.executed)} | ${won(p.total.balance)} | ${budgetRate(p.total.executed, p.total.budget).toFixed(1)}% |`);
+    for (const r of p.rows) lines.push(`| ${r.level} ${r.name} | ${won(r.budget)} | ${won(r.executed)}${r.executedDelta ? ` (${r.executedDelta > 0 ? '+' : ''}${won(r.executedDelta)})` : ''} | ${won(r.balance)} | ${budgetRateText(r.executed, r.budget)} |`);
+    if (p.total) lines.push(`| **${p.project} 사업 전체** | ${won(p.total.budget)} | ${won(p.total.executed)} | ${won(p.total.balance)} | ${budgetRateText(p.total.executed, p.total.budget)} |`);
   }
   if (a.leave) lines.push('', '## 연차', '', `- ${a.leave.year}년 부여 ${fmtDays(a.leave.granted)} · 사용 ${fmtDays(a.leave.used)} · 잔여 **${fmtDays(a.leave.remaining)}**`, ...(a.leave.upcoming || []).map(u => `- 예정: ${fmtYmd(u.start)} ${u.kind} ${u.days}일 (${u.approved ? '결재완료' : '진행 중'})`));
   if (a.attendance) lines.push('', '## 근무시간', '', `- 이번 달 인정 ${hm(a.attendance.month.recognizedMin)} · 초과 ${hm(a.attendance.month.overtimeMin)}`);
@@ -773,7 +773,7 @@ export function renderHtml(a) {
   };
   const mailRows = a.mail.recent.map(m => `<tr class="${m.seen ? '' : 'unread'}"><td>${m.seen ? '' : '<span class="pill high">안읽음</span>'}${esc(m.subject)}${m.attach ? ' <span class="muted">첨부</span>' : ''}<div class="muted">${esc(m.preview.slice(0, 90))}</div></td><td>${esc(m.from)}</td><td class="nowrap">${esc(m.date)}</td></tr>`).join('');
   const noticeRows = a.notice.recent.map(n => `<tr class="${n.read ? '' : 'unread'}"><td>${n.read ? '' : '<span class="pill medium">안읽음</span>'}${n.reserved ? '<span class="pill low">예약</span>' : ''}${esc(n.title)}</td><td>${esc(n.dept)} ${esc(n.writer)}</td><td class="nowrap">${esc(n.date.slice(0, 16))}</td></tr>`).join('');
-  const budgetBlocks = a.budget.projects.map(p => p.error ? `<p class="warn">${esc(p.project)} 조회 실패: ${esc(p.message)}</p>` : `<h3>${esc(p.label || p.project)}${p.filter ? ` · ${esc(p.filter)}` : ''} <span class="muted">${esc(p.period)} · 연간 경과율 ${a.budget.elapsedPct}%</span></h3><table><tr><th>과목</th><th class="num">예산</th><th class="num">집행</th><th class="num">잔액</th><th class="num">집행률</th></tr>${p.rows.map(r => { const rate = budgetRate(r.executed, r.budget); return `<tr class="lv-${esc(r.level)}"><td>${esc(r.level)} ${esc(r.name)}</td><td class="num">${won(r.budget)}</td><td class="num">${won(r.executed)}${r.executedDelta ? `<div class="delta">+${won(r.executedDelta)}</div>` : ''}</td><td class="num">${won(r.balance)}</td><td class="num"><div class="bar"><i style="width:${Math.min(100, rate)}%"></i></div>${rate.toFixed(1)}%</td></tr>`; }).join('')}${p.total ? `<tr class="total"><td>${esc(p.project)} 프로젝트 전체</td><td class="num">${won(p.total.budget)}</td><td class="num">${won(p.total.executed)}</td><td class="num">${won(p.total.balance)}</td><td class="num">${budgetRate(p.total.executed, p.total.budget).toFixed(1)}%</td></tr>` : ''}</table>`).join('');
+  const budgetBlocks = a.budget.projects.map(p => p.error ? `<p class="warn">${esc(p.project)} 조회 실패: ${esc(p.message)}</p>` : `<h3>${esc(p.label || p.project)}${p.filter ? ` · ${esc(p.filter)}` : ''} <span class="muted">${esc(p.period)} · 연간 경과율 ${a.budget.elapsedPct}%</span></h3><table><tr><th>과목</th><th class="num">예산</th><th class="num">집행</th><th class="num">잔액</th><th class="num">집행률</th></tr>${p.rows.map(r => { const rate = budgetRate(r.executed, r.budget); return `<tr class="lv-${esc(r.level)}"><td>${esc(r.level)} ${esc(r.name)}</td><td class="num">${won(r.budget)}</td><td class="num">${won(r.executed)}${r.executedDelta ? `<div class="delta">${r.executedDelta > 0 ? '+' : ''}${won(r.executedDelta)}</div>` : ''}</td><td class="num">${won(r.balance)}</td><td class="num"><div class="bar"><i style="width:${Math.min(100, Math.max(0, rate))}%"></i></div>${budgetRateText(r.executed, r.budget)}</td></tr>`; }).join('')}${p.total ? `<tr class="total"><td>${esc(p.project)} 사업 전체</td><td class="num">${won(p.total.budget)}</td><td class="num">${won(p.total.executed)}</td><td class="num">${won(p.total.balance)}</td><td class="num">${budgetRateText(p.total.executed, p.total.budget)}</td></tr>` : ''}</table>`).join('');
   const lv = a.leave, at = a.attendance, sc = a.schedule;
   const events = sc?.events?.length ? `<ul>${sc.events.map(e => `<li>${esc(fmtYmdHm(e.start))} ${esc(e.title)} <span class="muted">${esc(e.calendar)}${e.place ? ' · ' + esc(e.place) : ''}</span></li>`).join('')}</ul>` : `<p class="muted">${esc(fmtYmd(sc?.start))} ~ ${esc(fmtYmd(sc?.end))} 그룹웨어 캘린더 일정 없음</p>`;
   const status = a.status.map(x => `<span class="pill ${x.ok ? 'ok' : 'high'}">${esc(x.name)} ${x.ok ? '정상' : '읽지 못함'}</span>`).join(' ');

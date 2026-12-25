@@ -19,7 +19,7 @@ const HELP = {
 const PROMPTS = [
   {name: 'start_day', title: '하루 시작', description: '오늘 일정, 급한 일, 결재, 마감을 한 번에 정리', text: 'gw_today의 get_overview와 list_deadlines, gw_docs의 list_approvals(queue=pending), gw_schedule의 get_schedule을 차례로 조회해 오늘 할 일을 급한 순서로 5줄 이내로 정리해 주세요. 확인하지 못한 자료는 확인하지 못했다고 적어 주세요.'},
   {name: 'before_leave', title: '휴가 내기 전 확인', description: '그날 일정·부재·남은 연차를 보고 신청 카드까지 준비', text: '휴가 날짜를 물어본 뒤 gw_attendance의 check_leave_day와 get_leave_status로 확인하고 결과를 알려 주세요. 제가 신청하겠다고 하면 gw_prepare의 prepare_leave_request로 확인 카드를 띄워 주세요.'},
-  {name: 'budget_check', title: '예산 점검', description: '집행 현황, 예상 집행률, 결의 전 증빙 확인', text: 'gw_budget의 get_budget, budget_forecast, get_unresolved_evidence를 조회해 집행이 늦은 사업과 아직 결의하지 않은 증빙을 정리해 주세요. 금액은 조회한 값만 쓰고 기준 시각을 함께 적어 주세요.'},
+  {name: 'budget_check', title: '예산 점검', description: '집행 현황, 예상 집행률, 결의 전 증빙 확인', text: 'gw_budget의 get_budget, budget_forecast, get_unresolved_evidence를 조회해 집행률이 낮은 사업과 아직 결의하지 않은 증빙을 정리해 주세요. 금액은 조회한 값만 쓰고 기준 시각을 함께 적어 주세요.'},
   {name: 'week_report', title: '주간 실적', description: '이번 주 실적과 남은 할 일로 보고 초안', text: 'gw_today의 get_weekly_summary(week=this)와 list_todos(scope=open)를 조회해 이번 주 실적과 다음 주 계획 초안을 써 주세요. 조회 결과에 없는 실적은 쓰지 마세요.'},
 ];
 const agentOf = name => (/claude/i.test(name) ? 'claude-code' : /codex|openai|chatgpt/i.test(name) ? 'chatgpt' : /antigravity|gemini/i.test(name) ? 'antigravity' : 'other');

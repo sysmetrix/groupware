@@ -354,7 +354,7 @@
       st === 'doing' ? todoProg(t) : '',
       t.readonly ? `<span class="td-meta-tag">${esc(t.creatorName || '다른 사람')}님이 준 ToDo${t.projectName ? ' · ' + esc(t.projectName) : ''}</span>` : '',
       rp ? `<span class="td-meta-tag">${ic('refresh')}${esc(R.tdRepeatLabel(rp))}</span>` : '',
-      b && b.c ? `<span class="td-meta-tag">예산 ${esc(b.n || b.c)} ${won(b.a)}원${b.st === 'done' ? ' · 집행됨' : ''}</span>` : '',
+      b && b.c ? `<span class="td-meta-tag">예산 ${esc(b.n || b.c)} ${won(b.a)}원${b.st === 'done' ? ' · 집행 완료' : ''}</span>` : '',
       t.files ? `<span class="td-meta-tag">${ic('clip')}첨부 ${t.files}</span>` : '',
       t.replies ? `<span class="td-meta-tag">댓글 ${t.replies}</span>` : '',
       memoLine ? `<span class="td-memo-snip" title="${esc(t.memo.slice(0, 400))}">${esc(memoLine)}</span>` : '',

@@ -37,7 +37,7 @@ test('사업 상세는 작년 월별도 함께 읽고, 점선 눈금과 누계 �
   assert.match(det, /res\.prev = await prevP/);
   assert.match(det, /R\.budgetYoY\(vals, pv, upTo\)/);
   assert.match(det, /class="budget-month-prev" style="bottom:/);
-  assert.match(det, /작년 같은 달 비교는 일부 달을 읽지 못해 생략/);
+  assert.match(det, /같은 달 비교는 일부 달을 읽지 못해 생략/);
   assert.match(css, /\.wc \.budget-month-prev\{position:absolute;/);
   assert.match(css, /\.wc \.budget-month-plot\{position:relative;/);
 });

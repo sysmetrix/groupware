@@ -85,20 +85,23 @@ const bRateChart = (executed, budget) => typeof R === 'object' && R && typeof R.
     const projs = (S.a.budget.projects || []).filter(x => !x.error && x.rows.length);
     if (!projs.length) return '';
     const el = S.a.budget.elapsedPct;
+    // 사업 전체를 담은 항목의 rows[0]은 첫 번째 관일 뿐이라 사업 합계(total)를 쓴다(홈 카드와 같은 규칙).
+    const nameOf = p => ((S.settings.budget || []).find(b => b && b.project === p.project && (b.filter || '') === (p.filter || '')) || {}).label || p.label || p.project;
+    const headOf = p => !p.filter && p.total && Number.isFinite(Number(p.total.budget)) ? {...p.total, code: '', name: nameOf(p)} : p.rows[0];
     const bar = (r, y, label, projId) => { const rate = bRateChart(r.executed, r.budget); return `<g class="hit" role="button" tabindex="0" aria-label="${esc(label)} 집행률 ${pct(rate)}" data-act="goBudgetCode" data-v="${esc(r.code)}" data-p="${esc(projId || '')}"><text x="96" y="${y + 10}" font-size="12" text-anchor="end" fill="var(--fg)">${esc(label.length > 10 ? label.slice(0, 9) + '…' : label)}<title>${esc(r.name)}</title></text><rect x="100" y="${y + 1}" width="150" height="11" rx="3" fill="var(--soft)" stroke="var(--line)" stroke-width=".5"/><rect x="100" y="${y + 1}" width="${Math.max(0, Math.min(150, rate * 1.5))}" height="11" rx="3" fill="${rate < el - 30 ? 'var(--md)' : 'var(--accent)'}"><title>${esc(r.name)} 집행 ${pct(rate)} (예산 ${won(r.budget)}원)</title></rect><line x1="${100 + el * 1.5}" x2="${100 + el * 1.5}" y1="${y - 1}" y2="${y + 14}" stroke="var(--fg)" stroke-opacity=".75" stroke-width="1.5"><title>연간 경과율 ${el}%</title></line><text x="254" y="${y + 10}" font-size="12" fill="var(--fg)">${pct(rate)}</text></g>`; };
     if (projs.length > 1) {
       const shown = projs.slice(0, 6);
       const rows = shown.map((p, i) => {
-        const head = p.rows[0], name = (S.settings.budget.find(b => b.project === p.project) || {}).label || p.project;
+        const head = headOf(p), name = nameOf(p);
         return bar(head, i * 18, name, p.project);
       }).join('');
-      return `${chartHead(`예산 · 내 사업 ${projs.length}개`, `세로선 = 연간 경과 ${el}%`)}<svg viewBox="0 0 280 ${shown.length * 18}" width="100%" height="${shown.length * 18}">${rows}</svg>${chartTable('내 사업 예산 집행', ['사업', '예산', '집행', '잔액', '집행률'], shown.map(p => { const head = p.rows[0], name = (S.settings.budget.find(b => b.project === p.project) || {}).label || p.project; return [chartButton('goBudgetCode', `data-v="${esc(head.code)}" data-p="${esc(p.project || '')}"`, name), won(head.budget), won(head.executed), won(head.balance), pct(bRateChart(head.executed, head.budget))]; }))}</div>`;
+      return `${chartHead(`예산 · 내 사업 ${projs.length}개`, `세로선 = 연간 경과 ${el}%`)}<svg viewBox="0 0 304 ${shown.length * 18}" width="100%" height="${shown.length * 18}">${rows}</svg>${chartTable('내 사업 예산 집행', ['사업', '예산', '집행', '잔액', '집행률'], shown.map(p => { const head = headOf(p), name = nameOf(p); return [chartButton('goBudgetCode', `data-v="${esc(head.code)}" data-p="${esc(p.project || '')}"`, name), won(head.budget), won(head.executed), won(head.balance), pct(bRateChart(head.executed, head.budget))]; }))}</div>`;
     }
-    const p = projs[0], head = p.rows[0];
+    const p = projs[0], head = headOf(p);
     const leaves = p.rows.filter(r => r.level === '세').slice(0, 5);
     const short = shortLabels(leaves.map(r => r.name));
     const rows = [bar(head, 0, head.name, p.project), ...leaves.map((r, i) => bar(r, (i + 1) * 18, short[i], p.project))].join('');
-    return `${chartHead(`예산 · ${(S.settings.budget.find(b => b.project === p.project) || {}).label || p.project}`,`세로선 = 연간 경과 ${el}%`)}<svg viewBox="0 0 280 ${(leaves.length + 1) * 18}" width="100%" height="${(leaves.length + 1) * 18}">${rows}</svg>${chartTable('예산 집행', ['과목', '예산', '집행', '잔액', '집행률'], [head, ...leaves].map(r => [chartButton('goBudgetCode', `data-v="${esc(r.code)}" data-p="${esc(p.project || '')}"`, r.name), won(r.budget), won(r.executed), won(r.balance), pct(bRateChart(r.executed, r.budget))]))}</div>`;
+    return `${chartHead(`예산 · ${nameOf(p)}`,`세로선 = 연간 경과 ${el}%`)}<svg viewBox="0 0 304 ${(leaves.length + 1) * 18}" width="100%" height="${(leaves.length + 1) * 18}">${rows}</svg>${chartTable('예산 집행', ['과목', '예산', '집행', '잔액', '집행률'], [head, ...leaves].map(r => [chartButton('goBudgetCode', `data-v="${esc(r.code)}" data-p="${esc(p.project || '')}"`, r.name), won(r.budget), won(r.executed), won(r.balance), pct(bRateChart(r.executed, r.budget))]))}</div>`;
   }
   // Drop the words all labels share ("○ 젠더유스 거버넌스 회의비(자)" -> "회의비(자)").
   function shortLabels(names) {
