@@ -470,10 +470,11 @@
     if (spec.table) await run(spec.table.name || '표', async () => putTable(f, spec.table));
     if (spec.cells && spec.cells.length) await run(spec.cellsName || '표 칸', async () => putCells(f, spec.cells));
     if (spec.ref) await run('참조문서', guard => pickRefDoc(f, spec.ref.title, spec.ref.docNo, guard));
+    if (spec.attach) await run('붙임 파일', guard => attachDraftFile(f, spec.attach, guard));
     if (live()) w.__wcFilled = Date.now();
     // 모든 칸이 다시 읽어 맞았을 때만 임시저장한다. 하나라도 확인이 필요하면 창을 그대로 두어 고친 뒤 직접 저장하게 한다.
     if (spec.tempSave !== false) {
-      if (!halted && !AUTO.blocked.length && steps.every(s => s.ok)) await run('임시저장', guard => tempSaveDoc(d, () => !f.isConnected || f.contentDocument !== d, spec.title, guard));
+      if (!halted && !AUTO.blocked.length && steps.every(s => s.ok)) await run('임시저장', guard => tempSaveDoc(d, () => !f.isConnected || f.contentDocument !== d, spec.title, guard, spec.attach ? 1 : 0));
       else steps.push({name: '임시저장', keep: 1, ok: false, detail: '확인이 필요한 항목이 있어 임시저장하지 않았습니다. 기안 창에서 고친 뒤 직접 임시저장하세요.'});
     }
     } finally { if (AUTO.tok === tok) AUTO.running = false; }
@@ -544,9 +545,9 @@
     if (plan.binder && !/^접수문서/.test(plan.binder)) { meta.binder = plan.binder; meta.basis = `계획서(${plan.docNo || '선택한 계획서'})와 같은 기록물철`; }
     const f = await openDraftFrame('mg_20160303185413307', '일반기안문', `결과보고: ${plan.title}`);
     if (!f) { toast('기안 열기를 취소했거나 화면이 아직 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
-    const steps = await fillDraft(f, {title, meta, body, ref: {title: plan.title, docNo: plan.docNo}});
+    const steps = await fillDraft(f, {title, meta, body, ref: {title: plan.title, docNo: plan.docNo}, attach: reviewed.attach});
     const blanks = R.draftBlankCount(body.text);
-    const notes = [...(blanks ? [`계획의 어림수를 ○로 비운 곳이 ${blanks}곳 있습니다. 상신 전에 실제 값으로 바꾸세요.`] : []), ...body.notes, '붙임 파일명·개수와 소요예산 문구는 실제 결과에 맞게 확인하세요.'];
+    const notes = [...(blanks ? [`계획의 어림수를 ○로 비운 곳이 ${blanks}곳 있습니다. 상신 전에 실제 값으로 바꾸세요.`] : []), ...body.notes, reviewed.attach ? '붙임 파일명·개수와 소요예산 문구는 실제 결과에 맞게 확인하세요.' : '결과보고서 파일은 붙이지 않았습니다. 상신 전에 기안 창에서 첨부하세요.'];
     showDraftReport(title, steps, notes);
   }
 
