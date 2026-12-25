@@ -15,8 +15,8 @@
 | **work** | 60 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
 | **drafting** | 24 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |
-| **chat** | 46 | 5 | 12 | 9 | 5 | 3 | 21 | 8 | 3 | · | 4 |  |  |
-| **settings** | 55 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  | 1 |
+| **chat** | 47 | 5 | 12 | 9 | 5 | 3 | 21 | 8 | 3 | · | 4 |  |  |
+| **settings** | 55 | 2 | 2 |  |  | 1 |  |  | 1 | 17 | · |  | 1 |
 | **policy** | 21 | 2 | 1 |  |  |  |  | 1 |  |  | 2 | · | 1 |
 | **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |
 
@@ -24,7 +24,7 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 840: 다른 영역 424, 같은 영역 다른 파일 324, 같은 파일 60, 조각 밖 32.
+전체 842: 다른 영역 426, 같은 영역 다른 파일 324, 같은 파일 60, 조각 밖 32.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
@@ -37,8 +37,8 @@
 | work | 60 | 36 | 10 | 7 | 7 |
 | drafting | 35 | 20 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
-| chat | 165 | 69 | 79 | 15 | 2 |
-| settings | 36 | 27 | 5 | 1 | 3 |
+| chat | 166 | 70 | 79 | 15 | 2 |
+| settings | 37 | 28 | 5 | 1 | 3 |
 | policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
@@ -540,7 +540,7 @@
 
 ### chat: 비서 대화·AI: 대화 화면, 엔진, 도구, 이해 기능, AI 지시창
 
-공개 이름 41개.
+공개 이름 42개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -580,6 +580,7 @@
 | `openAi` | chat/ai.js | core |
 | `openCommandConsole` | chat/command-console.js | core |
 | `parseKoreanDate` | chat/command-console.js | attendance |
+| `shareNote` | chat/share.js | settings |
 | `teamAreaBtn` | chat/team.js | core |
 | `teamDraftConsentText` | chat/team.js | drafting |
 | `teamDraftPlanReview` | chat/team.js | drafting |
@@ -715,7 +716,7 @@
 | `S.newKeys` | work |  |  | 3 |
 | `S.notLoadedLogged` | core |  |  | 1 |
 | `S.notLoadedTries` | core |  |  | 1 |
-| `S.open` | core |  |  | 8 |
+| `S.open` | core |  |  | 9 |
 | `S.outlook` | outlook |  |  | 1 |
 | `S.paletteOpen` | core | attendance, budget, chat, drafting, policy, safety, schedule, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 9 |
 | `S.pane` | core | attendance, budget, chat, drafting, todo, work | 오른쪽 처리 창: 항목을 여는 영역이 주소·작성 중 표시를 바꾼다 | 9 |

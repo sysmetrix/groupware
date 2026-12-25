@@ -86,7 +86,7 @@ test('기본 화면에서도 전에 바꾼 상세 설정과 목록에서 뺀 항
   await own.settingsSecDefaults('hidden'); assert.deepEqual(plain(own.S.settings.attBinders), ['인사팀']); assert.equal(own.S.settings.density, 'normal');
 });
 
-const CHANGED = {fontSize: 'l', font: 'kopub', theme: 'dark', startView: 'today', workStart: '08:00', workEnd: '17:00', notify: true, roles: {sender: true}, urgentWords: ['시의회'], homeHide: ['news'], density: 'compact', refreshMin: 10, mailCount: 200, attBinders: ['인사팀'], notifyOff: ['todo'], notifyHours: 'work', draftBudgetBreak: 'auto', draftSqueeze: false, goodsTidy: false, resultPlanValues: 'plan', readMarkConfirm: false, singleKeyShortcuts: false, autoUpdate: false, chatChips: false, chatSave: false, aiTeam: 'off', aiTeamReview: false, aiTeamMax: 4, aiLead: 'claude', aiWorker: 'gemini', aiLeadTier: 'fast'};
+const CHANGED = {fontSize: 'l', font: 'kopub', theme: 'dark', startView: 'today', workStart: '08:00', workEnd: '17:00', notify: true, roles: {sender: true}, urgentWords: ['시의회'], homeHide: ['news'], density: 'compact', refreshMin: 10, mailCount: 200, attBinders: ['인사팀'], notifyOff: ['todo'], notifyHours: 'work', draftBudgetBreak: 'auto', draftSqueeze: false, goodsTidy: false, resultPlanValues: 'plan', toolShare: 'full', readMarkConfirm: false, singleKeyShortcuts: false, autoUpdate: false, chatChips: false, chatSave: false, aiTeam: 'off', aiTeamReview: false, aiTeamMax: 4, aiLead: 'claude', aiWorker: 'gemini', aiLeadTier: 'fast'};
 test('처음 값으로 돌린 뒤 되돌리면 모든 설정이 그대로 돌아온다', async () => {
   for (const sec of ['basic', 'work', 'ai', 'hidden', 'all']) {
     const w = world(CHANGED), before = plain(w.S.settings);

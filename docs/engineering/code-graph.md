@@ -22,7 +22,7 @@ flowchart LR
   mschedule_calendar_month_js["schedule/calendar-month<br/>125줄"]
   mbudget_budget_js["budget/budget<br/>252줄"]
   mattendance_attendance_js["attendance/attendance<br/>229줄"]
-  msettings_report_settings_js["settings/report-settings<br/>492줄"]
+  msettings_report_settings_js["settings/report-settings<br/>493줄"]
   mwork_detail_pane_js["work/detail-pane<br/>540줄"]
   mwork_mail_pane_js["work/mail-pane<br/>122줄"]
   mwork_mail_compose_js["work/mail-compose<br/>223줄"]
@@ -93,6 +93,7 @@ flowchart LR
   mchat_tools_free_time_js["chat/tools-free-time<br/>55줄"]
   mchat_tools_external_js["chat/tools-external<br/>41줄"]
   mchat_tools_screens_js["chat/tools-screens<br/>155줄"]
+  mchat_share_js["chat/share<br/>43줄"]
   mtodo_todo_views_js["todo/todo-views<br/>328줄"]
   mtodo_kinds_js["todo/kinds<br/>172줄"]
   mtodo_report_sync_js["todo/report-sync<br/>106줄"]
@@ -625,6 +626,7 @@ flowchart LR
   mchat_tools_screens_js -->|2| mschedule_calendar_js
   mchat_tools_screens_js -->|5| mcore_storage_js
   mchat_tools_screens_js -->|2| mchat_tools_read_js
+  mchat_share_js -->|5| mchat_engine_js
   mtodo_todo_views_js -->|23| mtodo_todo_js
   mtodo_todo_views_js -->|7| mtodo_editor_js
   mtodo_todo_views_js -->|6| mcore_storage_js
@@ -952,7 +954,7 @@ flowchart LR
 | schedule/calendar-month.js | 125 | 18 |
 | budget/budget.js | 252 | 18 |
 | attendance/attendance.js | 229 | 15 |
-| settings/report-settings.js | 492 | 50 |
+| settings/report-settings.js | 493 | 50 |
 | work/detail-pane.js | 540 | 42 |
 | work/mail-pane.js | 122 | 5 |
 | work/mail-compose.js | 223 | 8 |
@@ -1023,6 +1025,7 @@ flowchart LR
 | chat/tools-free-time.js | 55 | 0 |
 | chat/tools-external.js | 41 | 2 |
 | chat/tools-screens.js | 155 | 3 |
+| chat/share.js | 43 | 6 |
 | todo/todo-views.js | 328 | 32 |
 | todo/kinds.js | 172 | 20 |
 | todo/report-sync.js | 106 | 12 |
