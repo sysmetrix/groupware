@@ -96,12 +96,12 @@ test('budget actual and forecast stay separate and missing plans do not become z
   const api = runInNewContext(section('budget/plan.js', '  // ----- 계획서에서 가져오기') + `
     BP.ledger[bpKey('P1','A1')] = {fails:['A10'], rows:[], at:'2026-11-24T03:00:00Z', sum:0, exec:400};
     ({render: () => bpView(S.budget)});`, ctx);
-  assert.match(api.render(), /실집행 400원 \(40%\) · 실제 잔액 600원/);
+  assert.match(api.render(), /집행 400원 \(40%\) · 잔액 600원/);
   assert.match(api.render(), /회계연도 2026 · 자료 조회 기준 2026-11-24 12:00 KST/);
   assert.match(api.render(), /계획 자료 미확인/);
   assert.match(api.render(), /결의 합계 0원이 집행액 400원과 400원 다릅니다/);
   TD.list = [{id: 'p', title: '출장', meta: {b: {p: 'P1', h: 'A1', c: 'A10', a: 150, d: '2026-12-01'}}}];
-  assert.match(api.render(), /연말 계획 반영 예상<\/b> · 550원/);
+  assert.match(api.render(), /연말 예상 집행액<\/b> · 550원/);
   assert.match(api.render(), /확정 집행액이 아닙니다/);
   assert.match(api.render(), /일부 세목의 결의 자료가 없어/);
 });

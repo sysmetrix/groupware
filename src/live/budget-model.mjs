@@ -32,13 +32,15 @@ export function budgetRecords(all = {}) {
   for (const r of all.empty || []) out.push(mk(r, null, true));
   return out;
 }
-/** 표시용 집행률. 잔액이 있으면 반올림해도 100.0%로 표시하지 않는다. */
+/** 표시용 집행률(소수점 둘째 자리). 반올림 때문에 잔액이 있는데 100.00%로, 초과했는데 100.00%로 보이지 않게 한다. */
 export function budgetRate(executed, budget) {
   const e = Number(executed), b = Number(budget);
   if (!Number.isFinite(e) || !Number.isFinite(b) || b <= 0) return 0;
-  const rate = Math.round(e / b * 1000) / 10;
-  return e < b ? Math.min(99.9, rate) : rate;
+  const rate = Math.round(e * 10000 / b) / 100;
+  return e < b ? Math.min(99.99, rate) : e > b ? Math.max(100.01, rate) : rate;
 }
+/** 집행률 글자. 예산이 0원이면 0.00%가 아니라 '-'(비율을 낼 수 없음). */
+export const budgetRateText = (executed, budget) => (Number(budget) > 0 ? budgetRate(executed, budget).toFixed(2) + '%' : '-');
 
 /**
  * v1.24 budgetAll() 결과 → 사업별 합계. 예산 집행 > 재단 전체 화면과 같은 계산(관 단위 합, 세입 사업은 income).
@@ -86,7 +88,7 @@ export function budgetDeadline(now = {}, holidays = []) {
   const todayBiz = !off(today) && today <= close, bizLeft = bizAfter + (todayBiz ? 1 : 0);
   const phase = daysLeft < 0 ? 'past' : bizAfter <= BUDGET_INNER_BIZ ? 'inner' : daysLeft <= BUDGET_RISK_DAYS ? 'risk' : 'far';
   const md = `${new Date(close).getUTCMonth() + 1}/${new Date(close).getUTCDate()}(${'일월화수목금토'[new Date(close).getUTCDay()]})`;
-  const label = phase === 'past' ? `올해 회계마감(${md})이 지났습니다` : `회계마감 ${md}까지 ${daysLeft === 0 ? '오늘이 마감일입니다' : `영업일 ${bizLeft}일${todayBiz ? '(오늘 포함)' : ''}`}`;
+  const label = phase === 'past' ? `올해 회계마감(${md.replace('(', ' ').replace(')', '')})이 지났습니다` : `회계마감 ${md}까지 ${daysLeft === 0 ? '오늘이 마감일입니다' : `영업일 ${bizLeft}일${todayBiz ? '(오늘 포함)' : ''}`}`;
   return {close: key(close), daysLeft, bizAfter, bizLeft, todayBiz, phase, label};
 }
 /**
@@ -109,16 +111,16 @@ export function budgetUnusedRisk(unplanned, deadline) {
   return deadline.phase === 'risk' ? {label: '불용 위험', tone: 'check'} : null;
 }
 /**
- * v1.25.1 예산 과목 표시(예산 집행 표의 도장). 잔액이 0인 과목은 '거의 다 씀'이 아니라 '다 씀'이고, 주의 색이 아닌 보통 도장이다(전액 집행은 정상일 수 있다).
- * 초과(잔액 < 0) → 다 씀(잔액 0) → 거의 다 씀(집행률 95% 이상, 잔액 남음) 순서. v1.107.1: '덜 씀'(올해 경과율보다 35%p 낮음)은 폐지했다 —
+ * v1.25.1 예산 과목 표시(예산 집행 표의 도장). 이름은 행정 용어로 쓴다. '전액 집행'은 주의 색이 아닌 보통 도장이다(정상일 수 있다).
+ * 예산 초과(잔액 < 0) → 전액 집행(잔액 0) → 95% 이상 집행(잔액 있음) 순서. 95%는 반올림한 집행률이 아니라 금액으로 판정한다. v1.107.1: '덜 씀'(올해 경과율보다 35%p 낮음)은 폐지했다 —
  * 연말에 몰아 집행하는 재단에서는 직선 시간이 기준이 될 수 없다. 대신 계획 없는 잔액과 회계마감을 보는 budgetUnusedRisk를 쓴다.
  */
 export function budgetFlag(r = {}, elapsedPct = null) {
   const budget = Number(r.budget) || 0, executed = Number(r.executed) || 0;
   const balance = Number.isFinite(Number(r.balance)) && r.balance !== null && r.balance !== '' ? Number(r.balance) : budget - executed;
-  if (balance < 0) return {label: '초과', tone: 'urgent'};
-  if (budget > 0 && balance === 0) return {label: '다 씀', tone: 'tag'};
-  if (balance > 0 && budgetRate(executed, budget) >= 95) return {label: '거의 다 씀', tone: 'check'};
+  if (balance < 0) return {label: '예산 초과', tone: 'urgent'};
+  if (budget > 0 && balance === 0) return {label: '전액 집행', tone: 'tag'};
+  if (budget > 0 && balance > 0 && executed * 100 >= budget * 95) return {label: '95% 이상 집행', tone: 'check'};
   return null;
 }
 const BGT_LV = {세: 3, 목: 2, 항: 1, 관: 0};

@@ -91,4 +91,4 @@
   }; } }
 
   // v1.7.0: "이번 달 ○○비 얼마 썼어?" → 예산 집행액은 올해 누계라는 점을 밝힌다
-  { const def = CHAT_TOOLS.get('get_budget'); if (def) { const run0 = def.run; def.params.properties.month = {type: 'boolean'}; def.run = async (a, ctx) => { const r = await run0(a, ctx); return r && r.ok && a.month ? {...r, text: r.text + '\n(집행액은 올해 누계입니다. 달마다 쓴 금액은 예산 화면의 월별 차트에서 볼 수 있습니다)'} : r; }; } }
+  { const def = CHAT_TOOLS.get('get_budget'); if (def) { const run0 = def.run; def.params.properties.month = {type: 'boolean'}; def.run = async (a, ctx) => { const r = await run0(a, ctx); return r && r.ok && a.month ? {...r, text: r.text + '\n(집행액은 올해 누계입니다. 월별 집행액은 예산 화면의 월별 차트에서 볼 수 있습니다)'} : r; }; } }

@@ -3,7 +3,7 @@
 // 홈은 새로 조회하지 않는다: 수집기가 이미 읽은 관심 사업 예산과 개인연차현황만 쓴다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  // 예산 카드의 보기 방식: 'rate' = 집행률, 'left' = 남은 예산. 홈을 다시 그려도 유지한다(이 화면 안에서만).
+  // 예산 카드의 보기 방식: 'rate' = 집행률, 'left' = 잔액. 홈을 다시 그려도 유지한다(이 화면 안에서만).
   let homeBudView = 'rate';
   function homeBudgetHtml(d) {
     if (!d.loaded || typeof R.homeBudgetCards !== 'function') return '';
@@ -12,16 +12,16 @@
     const nameOf = p => (typeof bmName === 'function' ? bmName(p) : '');
     const v = R.homeBudgetCards(d.budgetProjects, d.elapsedPct, nameOf);
     const money = typeof R.homeMoneyShort === 'function' ? R.homeMoneyShort : x => String(x);
-    const head = `<div class="hm-card-h"><h3 class="hm-card-k hm-today-k">사업별 예산 집행률</h3>${v.empty ? '' : `<div class="hmx-seg" role="group" aria-label="보기 방식">${[['rate', '집행률'], ['left', '남은 예산']].map(([k, n]) => `<button type="button" class="${homeBudView === k ? 'on' : ''}" aria-pressed="${homeBudView === k}" data-act="homeBudView" data-v="${k}">${n}</button>`).join('')}</div>`}</div>`;
+    const head = `<div class="hm-card-h"><h3 class="hm-card-k hm-today-k">사업별 예산 집행률</h3>${v.empty ? '' : `<div class="hmx-seg" role="group" aria-label="보기 방식">${[['rate', '집행률'], ['left', '잔액']].map(([k, n]) => `<button type="button" class="${homeBudView === k ? 'on' : ''}" aria-pressed="${homeBudView === k}" data-act="homeBudView" data-v="${k}">${n}</button>`).join('')}</div>`}</div>`;
     if (v.empty || !v.items.length) return '';
     const row = x => {
       if (x.state === 'error') return `<li><button type="button" class="hmx-bi hmx-s-error" data-act="homeBudOpen" data-p="${esc(x.project)}" data-f="${esc(x.filter)}" aria-label="${esc(x.name + ', ' + x.label)}"><span class="hmx-bn">${esc(x.name)}</span><span class="hmx-bv">${esc(x.label)}</span><span class="hmx-bs">${esc(x.tip)}</span></button></li>`;
       const showLeft = homeBudView === 'left';
       const val = showLeft ? money(x.left) : pct(x.rate);
-      const won = n => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원', ex = x.left !== 0 && money(x.executed) === money(x.budget) ? won(x.executed) : money(x.executed); // 반올림하면 예산과 같아 보이는데 남은 돈이 있으면 원 단위로
-      const w = showLeft ? Math.max(0, 100 - x.rate) : Math.min(100, x.rate);
-      const sub = showLeft ? `예산 ${money(x.budget)} · 집행 ${ex} (${pct(x.rate)})` : `집행 ${ex} / 예산 ${money(x.budget)} · 남은 ${money(x.left)}`;
-      const aria = `${x.name}, 집행률 ${pct(x.rate)}, 예산 ${money(x.budget)} 중 ${ex} 집행, 남은 예산 ${money(x.left)}${x.tip ? ', ' + x.tip : ''}, ${x.label}. 누르면 사업 상세`;
+      const won = n => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원', ex = x.left !== 0 && money(x.executed) === money(x.budget) ? won(x.executed) : money(x.executed); // 반올림하면 예산과 같아 보이는데 잔액이 있으면 원 단위로
+      const w = showLeft ? Math.min(100, Math.max(0, 100 - x.rate)) : Math.min(100, Math.max(0, x.rate));
+      const sub = showLeft ? `예산 ${money(x.budget)} · 집행 ${ex} (${pct(x.rate)})` : `집행 ${ex} / 예산 ${money(x.budget)} · 잔액 ${money(x.left)}`;
+      const aria = `${x.name}, 집행률 ${pct(x.rate)}, 예산 ${money(x.budget)} 중 ${ex} 집행, 잔액 ${money(x.left)}${x.tip ? ', ' + x.tip : ''}, ${x.label}. 누르면 사업 상세`;
       return `<li><button type="button" class="hmx-bi hmx-s-${x.state}" data-act="homeBudOpen" data-p="${esc(x.project)}" data-f="${esc(x.filter)}" title="${esc(x.tip)}" aria-label="${esc(aria)}"><span class="hmx-bn">${esc(x.name)}</span><span class="hmx-bv">${esc(val)}</span><span class="hmx-bar" aria-hidden="true"><i style="--w:${w}%"></i></span><span class="hmx-bs">${esc(sub)}${x.state === 'ok' ? '' : `<em class="hmx-tag">${esc(x.label)}</em>`}</span></button></li>`;
     };
     const ea = typeof exaHomeCount === 'function' ? exaHomeCount() : null;

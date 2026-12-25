@@ -360,7 +360,7 @@ export function cuRisks(items = [], {today = '', until = ''} = {}) {
   }
   return out.sort((p, q) => p.level - q.level);
 }
-/** 실집행 상태만 정리한다. 경과율로 빠름·느림을 판정하거나 계획 없는 잔액을 추정하지 않는다. */
+/** 집행 상태만 정리한다. 경과율로 빠름·느림을 판정하거나 계획 없는 잔액을 추정하지 않는다. */
 export function cuBudgetHealth(projects = []) {
   return (Array.isArray(projects) ? projects : []).filter(p => p && Number(p.budget) > 0).map(p => ({
     name: cuStr(p.name, 40), budget: Number(p.budget), executed: Number(p.executed) || 0, balance: Number(p.balance) || 0, rate: Number(p.rate) || 0, flag: Number(p.balance) < 0 ? 'over' : 'ok'

@@ -97,7 +97,7 @@ export function cduAgeDays(ymd, now = new Date()) {
 export const ETX_STATES = [['open', '결의 전'], ['done', '결의 완료'], ['all', '전체']];
 export const etxTaxLabel = r => r.taxType === '4' ? '면세' : r.taxType === '2' ? '과세' : '기타';
 export const etxBizNo = s => /^\d{10}$/.test(String(s || '')) ? `${s.slice(0, 3)}-${s.slice(3, 5)}-${s.slice(5)}` : String(s || '');
-export const etxStatusLabel = r => r.status === 'open' ? '결의 전' : r.status === 'partial' ? `일부 결의 · 남은 ${Number(r.balance || 0).toLocaleString('ko-KR')}원` : `결의 ${r.resolution || r.slip || '반영'}`;
+export const etxStatusLabel = r => r.status === 'open' ? '결의 전' : r.status === 'partial' ? `일부 결의 · 미결의 ${Number(r.balance || 0).toLocaleString('ko-KR')}원` : `결의 ${r.resolution || r.slip || '반영'}`;
 // '결의 전'은 일부만 결의된 건(남은 금액이 있는 건)도 포함한다: 아직 더 결의할 수 있는 건이기 때문.
 const etxIsOpen = r => r.status === 'open' || r.status === 'partial';
 export function etxView(rows, {state = 'open', q = ''} = {}) {

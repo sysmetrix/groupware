@@ -120,5 +120,5 @@ test('집행액이 반올림으로 예산과 같아 보이면 원 단위로 적�
   const c = {HOME_ACTS: {}, esc: String, pct: x => x + '%', R: model, fmtDays: String};
   vm.runInNewContext(read('wc/home/home-cards.js') + '\nthis.f = homeBudgetHtml;', c);
   const html = c.f({loaded: true, budgetProjects: [{project: 'A', rows: [{budget: 10000000, executed: 9998477}]}], elapsedPct: null});
-  assert.match(html, /집행 9,998,477원 \/ 예산 1,000만 · 남은 1,523원/);
+  assert.match(html, /집행 9,998,477원 \/ 예산 1,000만 · 잔액 1,523원/);
 });

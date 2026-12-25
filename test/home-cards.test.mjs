@@ -7,7 +7,7 @@ import {OWNERS_SRC} from './lib/storage.mjs';
 
 const proj = (project, filter, label, budget, executed, extra = {}) => ({project, filter, label, rows: [{code: filter || project, name: label, budget, executed}], ...extra});
 
-test('예산 집행률 카드: 사업별 집행률·잔액·초과·거의 다 씀 상태(경과율 비교는 쓰지 않는다)', () => {
+test('예산 집행률 카드: 사업별 집행률·잔액·초과·95% 이상 집행 상태(경과율 비교는 쓰지 않는다)', () => {
   const v = model.homeBudgetCards([
     proj('A', 'a1', '사업 가', 1000, 760),
     proj('B', '', '사업 나', 1000, 400),
@@ -118,7 +118,7 @@ test('홈 예산: 조회 불명은 빈 사업과 구분하고 과거 숫자를 �
   const html = ctx().budget({loaded:true, budgetUnknown:true, budgetProjects:[proj('A','','가',1000,200), proj('B','','나',1000,300)]});
   assert.equal(html, '', '조회 불명은 예산 줄이 미확인으로 알린다(카드는 그리지 않는다)');
 });
-test('남은 예산 비교선은 연간 남은 기간 비율로 전환하고 원래 보기로 복귀한다', () => {
+test('잔액 비교선은 연간 남은 기간 비율로 전환하고 원래 보기로 복귀한다', () => {
   const c = ctx(), d = {loaded:true,budgetProjects:[proj('A','','가',1000,600), proj('B','','나',1000,300)],elapsedPct:92.1};
   c.HOME_ACTS.homeBudView(null,'left'); const html = c.budget(d);
   assert.match(html,/aria-pressed="true" data-act="homeBudView" data-v="left"/);

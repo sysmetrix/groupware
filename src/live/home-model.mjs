@@ -247,14 +247,14 @@ export function homeHeadline({loading = false, error = false, overdue = 0, urgen
   return {text: taskGaps ? '확인된 처리할 일이 없습니다 (일부 자료 미확인)' : '지금 처리할 일이 없습니다', tone: taskGaps ? 'warn' : 'ok'};
 }
 /** v1.81 홈 '오늘 현황' 예산 줄 한 줄(큰 숫자 대신). */
-export function homeBudgetLine({unknown = false, why = '', cards = null, money = String, pct = x => x + '%', deadline = null} = {}) {
+export function homeBudgetLine({unknown = false, why = '', cards = null, money = String, pct = x => Number(x).toFixed(2) + '%', deadline = null} = {}) {
   if (unknown) return {text: (why === 'expired' ? '로그인이 끝나 ' : why === 'error' ? '그룹웨어에서 자료를 받지 못해 ' : '') + '예산 자료를 확인하지 못했습니다', tone: 'warn'};
   if (!cards || cards.empty) return {text: '관심 사업 없음 · 예산 화면에서 내 사업에 별을 누르면 여기에 보입니다', tone: 'info'};
   const t = cards.total;
   if (!t) return {text: '관심 사업 예산을 읽지 못했습니다', tone: 'warn'};
   const parts = [`집행 ${pct(t.rate)}`];
   if (deadline && deadline.label) parts.push(deadline.label); // v1.109.3: 올해 경과율 대신 회계마감(12/15)까지 남은 영업일
-  parts.push(`남은 ${money(t.left)}`);
+  parts.push(`잔액 ${money(t.left)}`);
   if (t.count > 1) parts.push(`사업 ${t.count}개 합계`);
   if (cards.failed) parts.push(`${cards.failed}개 사업 미확인`);
   const over = (cards.items || []).some(x => x.state === 'over'), closing = !!deadline && deadline.phase === 'inner' && t.left > 0;
@@ -309,17 +309,18 @@ export function homeBudgetCards(projects = [], elapsedPct = null, nameOf = null)
     const budget = top ? Number(top.budget) : NaN, executed = top ? Number(top.executed) : NaN;
     if (!p.error && Array.isArray(p.rows) && !p.rows.length && !top) return {...base, state: 'error', label: '자료 없음', tip: `${p.year ? p.year + '년 ' : ''}예산 자료가 아직 그룹웨어에 없습니다`};
     if (!top || !Number.isFinite(budget) || !Number.isFinite(executed)) return {...base, state: 'error', label: '조회 실패', tip: '이 사업의 예산을 읽지 못했습니다'};
-    if (!(budget > 0)) return {...base, state: 'error', label: '예산 0원', budget, executed, tip: '읽힌 예산이 0원이라 집행률을 낼 수 없습니다'};
+    if (!(budget > 0)) return {...base, state: 'error', label: '예산 0원', budget, executed, tip: '조회된 예산이 0원이라 집행률을 계산할 수 없습니다'};
     const left = budget - executed, rate = budgetRate(executed, budget);
     const flag = budgetFlag({budget, executed, balance: left});
     const state = {urgent: 'over', check: 'full', tag: 'spent'}[flag?.tone] || 'ok';
-    const label = flag?.label || '순조';
+    const label = flag?.label || '집행 중';
     return {...base, state, label, budget, executed, left, rate, leftRate: r1(Math.max(0, left) / budget * 100), tip: ''};
   });
-  const ok = items.filter(x => x.state !== 'error');
+  // 사업 전체와 그 안의 단위사업을 함께 담았으면 합계에는 사업 전체만 넣는다(예산 화면 '내 사업'과 같은 계산).
+  const read = items.filter(x => x.state !== 'error'), whole = new Set(read.filter(x => !x.filter).map(x => x.project)), ok = read.filter(x => !x.filter || !whole.has(x.project));
   const budget = ok.reduce((s, x) => s + x.budget, 0), executed = ok.reduce((s, x) => s + x.executed, 0);
   const total = ok.length && budget > 0 ? {budget, executed, left: budget - executed, rate: budgetRate(executed, budget), count: ok.length} : null;
-  return {empty: !list.length, items, total, failed: items.length - ok.length};
+  return {empty: !list.length, items, total, failed: items.length - read.length};
 }
 
 /**

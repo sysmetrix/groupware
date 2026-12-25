@@ -7,15 +7,16 @@ import {bpForecast, bpProjection} from '../src/live/todo-plan.mjs';
 import {segBar} from './lib/ui.mjs';
 
 const cases = [
-  ['잔액 1,523원', 10_000_000, 9_998_477, 99.9, '거의 다 씀'],
-  ['전액 집행', 100_000, 100_000, 100, '다 씀'],
-  ['초과 집행', 100_000, 100_160, 100.2, '초과'],
-  ['일반 집행', 100_000, 74_250, 74.3],
-  ['99.949%', 100_000, 99_949, 99.9, '거의 다 씀'],
-  ['99.95%', 100_000, 99_950, 99.9, '거의 다 씀'],
-  ['99.999%', 100_000, 99_999, 99.9, '거의 다 씀'],
+  ['잔액 1,523원', 10_000_000, 9_998_477, 99.98, '95% 이상 집행'],
+  ['전액 집행', 100_000, 100_000, 100, '전액 집행'],
+  ['초과 집행', 100_000, 100_160, 100.16, '예산 초과'],
+  ['일반 집행', 100_000, 74_250, 74.25],
+  ['99.949%', 100_000, 99_949, 99.95, '95% 이상 집행'],
+  ['99.95%', 100_000, 99_950, 99.95, '95% 이상 집행'],
+  ['99.999%', 100_000, 99_999, 99.99, '95% 이상 집행'],
+  ['100.001%', 100_000, 100_001, 100.01, '예산 초과'],
   ['예산 0원', 0, 0, 0],
-  ['음수 예산', -100_000, 50_000, 0, '초과'],
+  ['음수 예산', -100_000, 50_000, 0, '예산 초과'],
 ];
 
 for (const [name, budget, executed, expected, label] of cases) {
@@ -31,7 +32,7 @@ for (const [name, budget, executed, expected, label] of cases) {
 
 const fragments = ['home/home-cards.js', 'budget/budget.js', 'budget/plan.js', 'budget/budget-home.js']
   .map(file => readFileSync(new URL(`../src/live/wc/${file}`, import.meta.url), 'utf8')).join('\n');
-const pct = n => `${(Math.round(Number(n || 0) * 10) / 10).toFixed(1)}%`;
+const pct = n => `${(Math.round(Number(n || 0) * 100) / 100).toFixed(2)}%`;
 
 function render(budget, executed) {
   const makeRow = (level, code) => ({level, code, name: code, budget, executed, balance: budget - executed, rate: 100});
@@ -56,11 +57,11 @@ for (const [name, budget, executed, expected, label] of cases.slice(0, 3)) {
     const shown = pct(expected);
     assert.deepEqual([
       home.match(/class="hmx-bv">([^<]+)/)?.[1],
-      all.match(/재단 전체 · 그룹웨어 실집행률 <b>([^<]+)/)?.[1],
+      all.match(/재단 전체 · 집행률 <b>([^<]+)/)?.[1],
       ...Array.from(all.matchAll(/<span>([\d.]+%)<\/span>/g), match => match[1]),
       mine.match(/class="bm-rate">.*?<span>([\d.]+%)<\/span>/)?.[1],
       detail.match(/집행률<\/span><strong>([^<]+)/)?.[1],
-      plan.match(/실집행 \d+원 \(([^)]+)\)/)?.[1],
+      plan.match(/집행 \d+원 \(([^)]+)\)/)?.[1],
     ], Array(8).fill(shown));
     assert.equal(home.match(/class="hmx-tag">([^<]+)/)?.[1], label);
     assert.ok(all.includes(`>${label}</span>`));
@@ -71,5 +72,5 @@ for (const [name, budget, executed, expected, label] of cases.slice(0, 3)) {
 test('계획의 초과 판정은 반올림 전 예상 집행률을 쓴다', () => {
   const budget = 100_000, executed = 100_001;
   assert.ok(bpForecast({rows: [{level: '세', budget, executed}]}).forecastRate > 100.0001);
-  assert.match(render(budget, executed)[4], /연말 계획 반영 예상<\/b>.*?<b class="err">100\.0%<\/b>/);
+  assert.match(render(budget, executed)[4], /연말 예상 집행액<\/b>.*?<b class="err">100\.01%<\/b>/);
 });

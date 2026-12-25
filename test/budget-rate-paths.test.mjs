@@ -4,14 +4,14 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as R from '../src/live/briefing.mjs';
 
-const pct = n => `${(Math.round(Number(n || 0) * 10) / 10).toFixed(1)}%`;
+const pct = n => `${(Math.round(Number(n || 0) * 100) / 100).toFixed(2)}%`;
 const won = n => Number(n || 0).toLocaleString('ko-KR');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
 const CASES = [
-  {name: '잔액 1,523원', budget: 10_000_000, executed: 9_998_477, rawRate: 100, expected: 99.9, expectedText: '99.9%', expectedCsv: '99.9'},
-  {name: '전액 집행', budget: 10_000_000, executed: 10_000_000, rawRate: 100, expected: 100, expectedText: '100.0%', expectedCsv: '100.0'},
-  {name: '초과 집행', budget: 10_000_000, executed: 10_016_000, rawRate: 100.2, expected: 100.2, expectedText: '100.2%', expectedCsv: '100.2'},
+  {name: '잔액 1,523원', budget: 10_000_000, executed: 9_998_477, rawRate: 100, expected: 99.98, expectedText: '99.98%', expectedCsv: '99.98'},
+  {name: '전액 집행', budget: 10_000_000, executed: 10_000_000, rawRate: 100, expected: 100, expectedText: '100.00%', expectedCsv: '100.00'},
+  {name: '초과 집행', budget: 10_000_000, executed: 10_016_000, rawRate: 100.2, expected: 100.16, expectedText: '100.16%', expectedCsv: '100.16'},
 ];
 
 const readWc = rel => readFileSync(new URL(`../src/live/wc/${rel}`, import.meta.url), 'utf8');
@@ -91,12 +91,12 @@ for (const c of CASES) {
     assert.ok(single.includes(`집행 ${c.expectedText} (`), single);
     assert.ok(single.includes(`>${c.expectedText}</text>`), single);
     assert.ok(single.includes(`<td>${c.expectedText}</td>`), single);
-    if (c.expected < 100) assert.ok(!single.includes('>100%</text>') && !single.includes('100.0%'), single);
+    if (c.expected < 100) assert.ok(!single.includes('>100%</text>') && !single.includes('100.00%'), single);
 
     const multi = runChart([makeProj('P1', '사업A'), makeProj('P2', '사업B')]);
     assert.ok(multi.includes(`>${c.expectedText}</text>`), multi);
     assert.ok(multi.includes(`<td>${c.expectedText}</td>`), multi);
-    if (c.expected < 100) assert.ok(!multi.includes('>100%</text>') && !multi.includes('100.0%'), multi);
+    if (c.expected < 100) assert.ok(!multi.includes('>100%</text>') && !multi.includes('100.00%'), multi);
   });
 
   test(`${c.name}: 비서 예산 답변(tools-read·quality·tools-more)이 budgetRate를 쓴다`, async () => {
@@ -168,16 +168,16 @@ for (const c of CASES) {
 
     const md = R.renderMarkdown(a);
     assert.ok(md.includes(`| 세 국내여비 | ${won(c.budget)} | ${won(c.executed)} | ${won(c.budget - c.executed)} | ${c.expectedText} |`), md);
-    assert.ok(md.includes(`| **P1 프로젝트 전체** | ${won(c.budget)} | ${won(c.executed)} | ${won(c.budget - c.executed)} | ${c.expectedText} |`), md);
+    assert.ok(md.includes(`| **P1 사업 전체** | ${won(c.budget)} | ${won(c.executed)} | ${won(c.budget - c.executed)} | ${c.expectedText} |`), md);
 
     const html = R.renderHtml(a);
     assert.ok(html.includes(`>${c.expectedText}</td>`), html);
     assert.ok(html.includes(`width:${Math.min(100, c.expected)}%`), html);
-    if (c.expected < 100) assert.ok(!html.includes('>100%</td>') && !html.includes('>100.0%</td>'), html);
+    if (c.expected < 100) assert.ok(!html.includes('>100%</td>') && !html.includes('>100.00%</td>'), html);
   });
 }
 
-test('wc.css에 홈 카드 다 씀(.hmx-s-spent) 보통 색 규칙이 있다', () => {
+test('wc.css에 홈 카드 전액 집행(.hmx-s-spent) 보통 색 규칙이 있다', () => {
   const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8');
   assert.match(css, /\.wc\s+\.hmx-s-spent\s+\.hmx-tag\{[^}]*background:var\(--soft\)[^}]*color:var\(--muted\)/);
 });

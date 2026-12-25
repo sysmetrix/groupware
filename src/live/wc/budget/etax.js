@@ -41,7 +41,7 @@
       return `<div class="empty"><div class="ill">${ic('check')}</div><b>${why}</b>${ETX.state === 'open' && !ETX.q ? '다른 기간이나 [전체]에서 확인해 보세요.' : ''}</div>`;
     }
     const tr = r => `<tr data-etx-row><td class="nowrap">${esc(R.cduDayLabel(r.date))}</td><td class="cu-place">${esc(r.supplier)}<div class="muted">${esc(R.etxBizNo(r.bizNo))}${r.item ? ` · ${esc(r.item)}` : ''}</div></td><td>${esc(R.etxTaxLabel(r))}</td><td class="num">${won(r.sum)}${r.vat ? `<div class="muted">부가세 ${won(r.vat)}</div>` : ''}</td><td>${etxBadge(r)}${r.status === 'partial' && r.resolution ? `<div class="muted">결의 ${esc(r.resolution)}</div>` : ''}${typeof evidenceAuthorHtml === 'function' ? evidenceAuthorHtml(r, ETX.data) : ''}</td></tr>`;
-    return evidenceTable(v, tr, ['발행일', '공급자', '구분', '합계', '결의']);
+    return evidenceTable(v, tr, ['발행일', '공급자', '구분', '합계(원)', '결의']);
   }
   function vBudgetEtax() {
     const validOwner = etxSyncOwner();

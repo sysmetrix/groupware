@@ -309,10 +309,13 @@ export function teamGroundCheck(answer, evidence = []) {
   const evNums = new Set((ev.match(/\d[\d,.]*/g) || []).map(digits).filter(Boolean));
   // 날짜 조각(12-07, 12월 7일)과 시각도 근거로 본다.
   for (const m of ev.matchAll(/(\d{4})-(\d{2})-(\d{2})/g)) { evNums.add(String(+m[2])); evNums.add(String(+m[3])); evNums.add(m[2] + m[3]); }
+  // 비율은 값으로 견준다: 근거 89.23%를 89.2%로, 50.00%를 50%로 적은 것은 맞는 답이다. 99.99%를 100%로 적은 것은 아니다.
+  const evPct = [...ev.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*%/g)].map(m => Number(m[1].replace(/,/g, '')));
+  const pctOk = s => { const t = s.replace(/[,%\s]/g, ''), v = Number(t), d = Math.min(4, (t.split('.')[1] || '').length); return evPct.some(x => x === v || (v !== 100 && Number(x.toFixed(d)) === v)); };
   const out = [];
   for (const m of String(answer || '').matchAll(/\d[\d,.]*\s*(?:일|건|통|원|%|시간|분|명|개|회|천원|만원|억)/g)) {
     const n = digits(m[0]);
-    if (!n || n.length < 1 || evNums.has(n)) continue;
+    if (!n || n.length < 1 || evNums.has(n) || (m[0].endsWith('%') && pctOk(m[0]))) continue;
     if (Number(n) <= 3 && /(?:개|회|건|명)$/.test(m[0].trim())) continue; // "2건"처럼 작은 개수는 목록 길이일 수 있어 넘긴다
     out.push(m[0].trim());
   }
