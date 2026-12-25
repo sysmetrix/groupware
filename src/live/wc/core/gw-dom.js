@@ -7,6 +7,8 @@
     hwpFrame: 'iframe[src*="hwpBuild"], #formCtrl_1', // 기안기(WebHWP) 본문 틀
     draftTitle: 'input[placeholder="제목을 입력해주세요"]', // 기안 제목 칸
     dialog: '.obtdialog.open, ._isDialog', // 그룹웨어 팝업 창(OBT 대화상자)
+    fileInput: 'input.btn_fileAdd[type=file]', // 기안 창 첨부파일의 숨은 파일 고르기 칸
+    fileNames: '.fileNameBox p[title]', // 첨부 목록의 파일 이름(title: "이름.확장자(크기)")
     binderInput: 'input[placeholder*="기록물철"]', // 기록물철 고르기 칸
     dialogContent: '.dialog_content', // 그룹웨어 대화상자 본문
     clickable: 'button,a,[role=button],.topBtn,.OBTButton,input[type=button],input[type=submit]', // 누를 수 있는 그룹웨어 요소

@@ -55,13 +55,13 @@ test('보고서 값 옮기기: 인원·예산은 보고서, 나머지는 계획�
 
 function dialog({spent = null, body = BODY} = {}) {
   const el = (o = {}) => ({value: '', dataset: {}, title: '', on: {}, classList: {s: new Set(), add(x) { this.s.add(x); }, remove(x) { this.s.delete(x); }}, addEventListener(k, f) { this.on[k] = f; }, focus() {}, remove() {}, ...o});
-  const inputs = Array.from({length: 5}, () => el()), ids = ['#rptTitle', '#rptBody', '#rptStatus', '#rptMeta', '#rptCancel', '#rptApply', '#rptRebuild', '#rptFile', '#rptFileBox', '#rptFrom'], by = Object.fromEntries(ids.map(k => [k, el()])); let btns = [], reps = [], html = '', note = '', yes = true, go = null;
+  const inputs = Array.from({length: 5}, () => el()), ids = ['#rptTitle', '#rptBody', '#rptStatus', '#rptMeta', '#rptCancel', '#rptApply', '#rptRebuild', '#rptFile', '#rptFileBox', '#rptFrom', '#rptAttachBox'], by = Object.fromEntries(ids.map(k => [k, el()])); let btns = [], reps = [], html = '', note = '', yes = true, go = null;
   by['#rptFileNote'] = {get innerHTML() { return note; }, set innerHTML(v) { note = v; reps = [...v.matchAll(/data-rep="(\d)"/g)].map(m => el({dataset: {rep: m[1]}})); }, querySelectorAll: () => reps, querySelector: s => (s === '[data-alien]' && note.includes('data-alien') ? (go = el()) : null)};
-  const dlg = {isConnected: true, parentElement: {dataset: {}}, querySelectorAll: s => (s === '[data-fact]' ? inputs : s === '[data-bud]' ? btns : []), querySelector: s => by[s] || null};
+  const dlg = {isConnected: true, parentElement: {dataset: {}}, querySelectorAll: s => (s === '[data-fact]' ? inputs : s === '[data-bud]' ? btns : []), querySelector: s => (s === '#rptAttach' ? (by['#rptAttachBox'].innerHTML ? tick : null) : by[s] || null)}, tick = {checked: true};
   const ov = {set innerHTML(v) { html = v; btns = [...v.matchAll(/data-bud="(\w+)"/g)].map(m => el({dataset: {bud: m[1]}})); }, querySelector: () => dlg, addEventListener() {}, removeEventListener() {}};
   const ctx = {S: {}, $: () => ov, esc: x => String(x), R: {...DM, planFacts, planFactIndex}, reportFileLines: fileLines, confirm: () => yes, window: {addEventListener() {}, removeEventListener() {}}, MutationObserver: class { observe() {} disconnect() {} }, closeOverlay() {}};
-  vm.runInNewContext(read('result-body.js') + '\n' + read('result-review.js') + '\nreviewResultDraft', ctx)({title: '2026년「모의 별빛 사업」운영계획', docNo: '모의-1', body}, {scope: '', sources: [], suggestions: [], spent}, null);
-  return {inputs, by, html, note: () => note, text: () => by['#rptBody'].value, btn: k => btns.find(b => b.dataset.bud === k), rep: i => reps.find(b => b.dataset.rep === String(i)), say: v => { yes = v; }, force: async () => { go.onclick(); for (let i = 0; i < 100 && !/읽어 채웠습니다/.test(note); i++) await new Promise(r => setTimeout(r, 5)); }, give: async file => { by['#rptFile'].files = [file]; by['#rptFile'].onchange(); for (let i = 0; i < 100 && /읽는 중/.test(note || '읽는 중'); i++) await new Promise(r => setTimeout(r, 5)); }};
+  const done = vm.runInNewContext(read('result-body.js') + '\n' + read('attach-file.js') + '\n' + read('result-review.js') + '\nreviewResultDraft', ctx)({title: '2026년「모의 별빛 사업」운영계획', docNo: '모의-1', body}, {scope: '', sources: [], suggestions: [], spent}, null);
+  return {inputs, by, html, tick, submit: async () => { by['#rptTitle'].value = '제목'; by['#rptApply'].onclick(); return done; }, note: () => note, text: () => by['#rptBody'].value, btn: k => btns.find(b => b.dataset.bud === k), rep: i => reps.find(b => b.dataset.rep === String(i)), say: v => { yes = v; }, force: async () => { go.onclick(); for (let i = 0; i < 100 && !/읽어 채웠습니다/.test(note); i++) await new Promise(r => setTimeout(r, 5)); }, give: async file => { by['#rptFile'].files = [file]; by['#rptFile'].onchange(); for (let i = 0; i < 100 && /읽는 중/.test(note || '읽는 중'); i++) await new Promise(r => setTimeout(r, 5)); }};
 }
 const SPENT = {n: 2, sum: 1500, wait: 0, items: [row('물품비', 1000), row('홍보물', 500)]};
 test('검토 창: 보고서를 넣으면 본문이 바뀌고, 예산이 합계와 맞는지 알리고, 달라진 값은 골라 넣는다', async () => {
@@ -83,4 +83,10 @@ test('검토 창: 보고서가 없으면 결재된 지출결의서 합계를 재
 test('글자를 키워도 창이 화면보다 커지지 않는다: 배율마다 나눈 높이를 둔다', () => {
   const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8'), big = [...css.matchAll(/\.wc\[data-fs="(\w+)"\]\{zoom:([\d.]+)\}/g)].filter(m => +m[2] > 1);
   assert.ok(big.length >= 2); for (const [, k, z] of big) assert.ok(css.includes('.wc[data-fs="' + k + '"] .modal .dlg{max-height:calc(92vh / ' + z + ')!important}'), k);
+});
+test('검토 창: 읽은 보고서는 붙임으로 함께 넘기고, 체크를 끄거나 다른 사업으로 멈춘 파일은 넘기지 않는다', async () => {
+  const good = () => hwpx([['Contents/section0.xml', xml()]]), a = dialog(); await a.give(good()); assert.match(a.by['#rptAttachBox'].innerHTML, /붙임으로 함께 넣기 · 모의 보고서\.hwpx/); assert.equal((await a.submit()).attach.name, '모의 보고서.hwpx');
+  const b = dialog(); await b.give(good()); b.tick.checked = false; assert.equal((await b.submit()).attach, null);
+  const c = dialog(); await c.give(good()); await c.give(hwpx([['Contents/section0.xml', xml({name: '전혀 다른 달빛 행사'})]])); assert.equal((await c.submit()).attach, null, '앞서 넣은 파일도 남기지 않는다');
+  assert.equal((await dialog().submit()).attach, null);
 });

@@ -13,7 +13,7 @@
       + `<div class="rpt-head"><div class="rpt-head-main"><span class="rpt-eyebrow">결과보고 작성</span><h2>근거 확인 및 초안 검토</h2><p class="rpt-sub">${esc(plan.title)} · ${esc(plan.docNo || '문서번호 미확인')}</p></div><button type="button" class="btn icon ghost rpt-x" id="rptCloseX" aria-label="닫기">×</button></div>`
       + `<div class="rpt-grid">`
       + `<div class="rpt-col rpt-evidence">`
-      + `<div class="rpt-sec" id="rptFileBox"><div class="rpt-sec-head"><h3>1. 완성한 결과보고서</h3><span class="rpt-chip-note">기안보다 보고서를 먼저</span></div><p class="rpt-scope">붙임으로 올릴 결과보고서(HWPX)를 넣으면 개요에 적힌 인원과 예산으로 기안을 채우고, 계획과 달라진 값은 골라 넣을 수 있습니다. 파일은 이 화면에서만 읽습니다.</p><input type="file" id="rptFile" class="vh" accept=".hwpx"><label class="btn sm" for="rptFile">보고서 파일 고르기</label><div id="rptFileNote" role="status"></div></div>`
+      + `<div class="rpt-sec" id="rptFileBox"><div class="rpt-sec-head"><h3>1. 완성한 결과보고서</h3><span class="rpt-chip-note">기안보다 보고서를 먼저</span></div><p class="rpt-scope">붙임으로 올릴 결과보고서(HWPX)를 넣으면 개요에 적힌 인원과 예산으로 기안을 채우고, 계획과 달라진 값은 골라 넣을 수 있습니다. 넣은 파일은 기안의 붙임으로도 올립니다.</p><input type="file" id="rptFile" class="vh" accept=".hwpx"><label class="btn sm" for="rptFile">보고서 파일 고르기</label><div id="rptFileNote" role="status"></div><div id="rptAttachBox"></div></div>`
       + `<div class="rpt-sec"><div class="rpt-sec-head"><h3>2. 실제 실적</h3><span class="rpt-chip-note" id="rptFrom">계획서 값으로 먼저 채웠습니다</span></div>`
       + `<div class="rpt-facts">${labels.map((l, i) => `<div class="rpt-fact-item"><label class="rpt-lbl"><span>${l}</span><input class="inp rpt-inp" maxlength="600" data-fact="${i}" placeholder="미확인"></label>${sug.filter(x => x.index === i && sources[x.sourceIndex]).map(x => `<button type="button" class="rpt-sug-chip" data-suggestion="${sug.indexOf(x)}">[${x.sourceIndex + 1}] ${esc(x.value)} 반영</button>`).join('')}${i === 3 ? budHtml() : ''}</div>`).join('')}</div></div>`
       + (typeof teamDraftResult === 'function' && typeof aiReady === 'function' && aiReady() ? `<div class="rpt-ai" id="rptAi"><button type="button" class="btn sm" id="rptAiGo">AI 팀으로 '주요 성과' 문장 쓰기</button><span class="muted">정리 담당이 위 실적으로 문장을 쓰고 검토 담당이 실적과 대조합니다.</span></div>` : '')
@@ -50,20 +50,23 @@
     for (const b of dlg.querySelectorAll('[data-bud]')) b.onclick = () => { inputs[3].value = spentText; update({target: inputs[3]}); };
     // 완성한 결과보고서: 개요의 값으로 칸과 본문을 다시 채운다. 보고서와 다르게 둔 칸(장소·주요내용 등)에는 보고서 값을 단추로 보여 준다.
     const fileIn = dlg.querySelector('#rptFile'), fileBox = dlg.querySelector('#rptFileBox'), fileNote = dlg.querySelector('#rptFileNote');
+    // 붙임으로 올릴 파일. 읽지 못했거나 다른 사업의 보고서로 보여 멈춘 파일은 붙이지 않는다.
+    let attach = null; const attachBox = dlg.querySelector('#rptAttachBox');
+    const setAttach = file => { attach = file; if (attachBox) attachBox.innerHTML = file ? `<label class="rpt-meta-chk"><input type="checkbox" id="rptAttach" checked><span>기안에 붙임으로 함께 넣기 · ${esc(file.name)} (${draftFileSize(file.size)})</span></label>` : ''; };
     const useReport = async (file, force = false) => {
       if (!file || !fileNote) return;
       if (!force && manual && !confirm('직접 편집한 본문을 보고서 값으로 다시 만들까요?')) return;
-      fileNote.innerHTML = '<p class="muted"><span class="spin"></span> 보고서를 읽는 중…</p>';
+      setAttach(null); fileNote.innerHTML = '<p class="muted"><span class="spin"></span> 보고서를 읽는 중…</p>';
       let lines, ov2; try { lines = await reportFileLines(file); ov2 = R.reportOverview(lines); } catch (e) { if (dlg.isConnected) fileNote.innerHTML = `<p class="rpt-ai-err">${esc(e.message || '보고서를 읽지 못했습니다.')} 지금 값은 그대로 두었습니다.</p>`; return; }
       if (!dlg.isConnected) return;
-      if (ov2.items.length < 3) { fileNote.innerHTML = '<p class="rpt-ai-err">보고서에서 ‘사업 개요’의 항목을 찾지 못했습니다. 지금 값은 그대로 두었으니 직접 적어 주세요.</p>'; return; }
+      if (ov2.items.length < 3) { setAttach(file); fileNote.innerHTML = '<p class="rpt-ai-err">보고서에서 ‘사업 개요’의 항목을 찾지 못했습니다. 지금 값은 그대로 두었으니 직접 적어 주세요.</p>'; return; }
       // 다른 사업의 보고서로 채우면 사실과 다른 기안이 되므로, 채우기 전에 묻는다.
       const alien = !R.reportMatchesPlan(plan.title, lines);
       if (alien && !force) {
         fileNote.innerHTML = `<p class="rpt-ai-err">이 계획서와 다른 사업의 보고서로 보여 채우지 않았습니다(${esc(file.name)}). 지금 값은 그대로입니다.</p><button type="button" class="btn sm" data-alien="1">그래도 이 보고서로 채우기</button>`;
         const go = fileNote.querySelector('[data-alien]'); if (go) go.onclick = () => useReport(file, true); return;
       }
-      planNow = {...plan, body: R.applyReport(plan.body, ov2.items)};
+      setAttach(file); planNow = {...plan, body: R.applyReport(plan.body, ov2.items)};
       const next = R.planFacts(planNow.body), warn = [];
       const given = inputs.map((x, i) => (ov2.items.find(o => R.planFactIndex(o.label) === i) || {}).value || '');
       inputs.forEach((x, i) => { x.value = next[i] ? R.planEstimateBlank(next[i]) : ''; const same = next[i] && next[i] === (R.planFacts(plan.body)[i] || ''); if (same) x.dataset.fromPlan = '1'; else delete x.dataset.fromPlan; x.classList[same ? 'add' : 'remove']('from-plan'); x.title = same ? '계획서와 같은 값입니다.' : '보고서에서 읽은 값입니다.'; });
@@ -125,7 +128,7 @@
         if (changed) { status.textContent = '본문을 재생성한 뒤 다시 검토하세요.'; return; }
         if (!title.value.trim() || !body.value.trim()) { status.textContent = '제목과 본문을 입력하세요.'; return; }
         const text = body.value.trim(), lines = text.split(/\r?\n/);
-        finish({title: title.value.trim(), body: {...model(), text, lines}, useMeta: dlg.querySelector('#rptMeta').checked});
+        finish({title: title.value.trim(), body: {...model(), text, lines}, useMeta: dlg.querySelector('#rptMeta').checked, attach: attach && dlg.querySelector('#rptAttach')?.checked ? attach : null});
       };
       const onKey = e => {
         if (!dlg.isConnected || e.isComposing || e.keyCode === 229) return;

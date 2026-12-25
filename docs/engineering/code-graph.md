@@ -7,7 +7,7 @@
 ```mermaid
 flowchart LR
   mcore_storage_js["core/storage<br/>391줄"]
-  mcore_gw_dom_js["core/gw-dom<br/>14줄"]
+  mcore_gw_dom_js["core/gw-dom<br/>16줄"]
   mcore_shell_js["core/shell<br/>355줄"]
   mcore_data_js["core/data<br/>214줄"]
   mcore_timers_keys_js["core/timers-keys<br/>185줄"]
@@ -32,8 +32,9 @@ flowchart LR
   mwork_receipt_js["work/receipt<br/>133줄"]
   mcore_lifecycle_js["core/lifecycle<br/>260줄"]
   mchat_command_console_js["chat/command-console<br/>435줄"]
-  mdrafting_draft_engine_js["drafting/draft-engine<br/>575줄"]
-  mdrafting_temp_save_js["drafting/temp-save<br/>27줄"]
+  mdrafting_draft_engine_js["drafting/draft-engine<br/>576줄"]
+  mdrafting_attach_file_js["drafting/attach-file<br/>21줄"]
+  mdrafting_temp_save_js["drafting/temp-save<br/>32줄"]
   mdrafting_approval_line_js["drafting/approval-line<br/>75줄"]
   mdrafting_payment_goods_js["drafting/payment-goods<br/>195줄"]
   mdrafting_plan_draft_js["drafting/plan-draft<br/>297줄"]
@@ -73,7 +74,7 @@ flowchart LR
   mcore_usage_js["core/usage<br/>152줄"]
   mdrafting_result_body_js["drafting/result-body<br/>85줄"]
   mdrafting_report_file_js["drafting/report-file<br/>27줄"]
-  mdrafting_result_review_js["drafting/result-review<br/>149줄"]
+  mdrafting_result_review_js["drafting/result-review<br/>152줄"]
   mchat_understand_js["chat/understand<br/>246줄"]
   mchat_understand_2_js["chat/understand-2<br/>176줄"]
   mchat_attach_js["chat/attach<br/>186줄"]
@@ -323,6 +324,7 @@ flowchart LR
   mdrafting_draft_engine_js -->|2| mdrafting_approval_line_js
   mdrafting_draft_engine_js -->|2| mdrafting_result_evidence_js
   mdrafting_draft_engine_js -->|2| mdrafting_temp_save_js
+  mdrafting_attach_file_js -->|4| mdrafting_draft_engine_js
   mdrafting_temp_save_js -->|3| mdrafting_draft_engine_js
   mdrafting_approval_line_js -->|5| mcore_storage_js
   mdrafting_approval_line_js -->|4| mdrafting_draft_engine_js
@@ -929,7 +931,7 @@ flowchart LR
 | 파일 | 줄 | 정의 |
 |---|---|---|
 | core/storage.js | 391 | 59 |
-| core/gw-dom.js | 14 | 1 |
+| core/gw-dom.js | 16 | 1 |
 | core/shell.js | 355 | 45 |
 | core/data.js | 214 | 29 |
 | core/timers-keys.js | 185 | 11 |
@@ -954,8 +956,9 @@ flowchart LR
 | work/receipt.js | 133 | 4 |
 | core/lifecycle.js | 260 | 27 |
 | chat/command-console.js | 435 | 21 |
-| drafting/draft-engine.js | 575 | 44 |
-| drafting/temp-save.js | 27 | 2 |
+| drafting/draft-engine.js | 576 | 44 |
+| drafting/attach-file.js | 21 | 2 |
+| drafting/temp-save.js | 32 | 2 |
 | drafting/approval-line.js | 75 | 6 |
 | drafting/payment-goods.js | 195 | 19 |
 | drafting/plan-draft.js | 297 | 9 |
@@ -995,7 +998,7 @@ flowchart LR
 | core/usage.js | 152 | 26 |
 | drafting/result-body.js | 85 | 1 |
 | drafting/report-file.js | 27 | 1 |
-| drafting/result-review.js | 149 | 1 |
+| drafting/result-review.js | 152 | 1 |
 | chat/understand.js | 246 | 20 |
 | chat/understand-2.js | 176 | 4 |
 | chat/attach.js | 186 | 8 |

@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.236.0';
+  const VERSION = '1.237.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -1655,12 +1655,12 @@
   }
 
   // 임시보관문서 목록(읽기 전용: 상신/보관함과 같은 ea038A09, 메뉴 11000200·UCA1010·searchSts 001, 2026-12-06 실제 목록과 대조).
-  // 자동 기입 뒤 임시저장이 정말 되었는지 확인할 때 쓴다(v1.75). 최근 것부터 {docId, title, at}.
+  // 자동 기입 뒤 임시저장이 정말 되었는지 확인할 때 쓴다(v1.75). 최근 것부터 {docId, title, at, files: 첨부 개수(모르면 null)}.
   async function tempDocs({days = 3, size = 30} = {}) {
     const ctx = context();
     const now = new Date(), from = ymd(addDays(now, -days)), to = ymd(addDays(now, 1));
     const d = await call('/ea/ea038A09', {...approvalBase(ctx, from, to, size), nMenuID: '11000200', pageCode: 'UCA1010', periodPicker: 'diWriteDate', sortField: 'diWriteDate', topSort: 'diWriteDate', searchSts: '001'});
-    return firstList(d).list.map(r => ({docId: str(r.diKeyCode, 30), title: str(r.diTitle, 300), at: str(r.diWriteDate, 30), status: str(r.diStatusName, 20)})).filter(x => x.docId);
+    return firstList(d).list.map(r => ({docId: str(r.diKeyCode, 30), title: str(r.diTitle, 300), at: str(r.diWriteDate, 30), status: str(r.diStatusName, 20), files: count(r.attachCount)})).filter(x => x.docId);
   }
 
   // 내 지출결의서 목록(읽기 전용, v1.76). 결의서입력 화면과 같은 조회. 결재상태 1=결재완료, 2=상신대기, 5=임시보관, 0=진행, 음수=반려·삭제 등(2026-12-06 화면 대조).
