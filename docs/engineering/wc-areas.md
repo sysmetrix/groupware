@@ -15,7 +15,7 @@
 | **work** | 60 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
 | **drafting** | 22 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |
-| **chat** | 46 | 5 | 12 | 9 | 5 | 3 | 19 | 7 | 3 | · | 4 |  |  |
+| **chat** | 46 | 5 | 12 | 9 | 5 | 3 | 21 | 8 | 3 | · | 4 |  |  |
 | **settings** | 55 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  | 1 |
 | **policy** | 21 | 2 | 1 |  |  |  |  | 1 |  |  | 2 | · | 1 |
 | **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |
@@ -24,7 +24,7 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 824: 다른 영역 411, 같은 영역 다른 파일 321, 같은 파일 60, 조각 밖 32.
+전체 830: 다른 영역 417, 같은 영역 다른 파일 321, 같은 파일 60, 조각 밖 32.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
@@ -37,7 +37,7 @@
 | work | 60 | 36 | 10 | 7 | 7 |
 | drafting | 27 | 15 | 8 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
-| chat | 159 | 63 | 79 | 15 | 2 |
+| chat | 165 | 69 | 79 | 15 | 2 |
 | settings | 36 | 27 | 5 | 1 | 3 |
 | policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
@@ -416,7 +416,7 @@
 
 ### work: 결재·메일·문서: 목록, 처리 창, 메일 쓰기, 접수 준비, 통합검색, 알림·사람 찾기
 
-공개 이름 58개.
+공개 이름 60개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -427,7 +427,9 @@
 | `autoFillMail` | work/mail-compose.js | chat |
 | `autoMoreWatch` | work/approval-mail.js | core, todo |
 | `bbsEnsure` | work/boards.js | core |
+| `bbsOpen` | work/boards.js | chat |
 | `bndEnsure` | work/boards.js | core |
+| `bndOpen` | work/boards.js | chat |
 | `carrySearchInputs` | work/search-board.js | core |
 | `clearDirtyWhenGone` | work/detail-pane.js | chat |
 | `dfChange` | work/docs.js | core |
@@ -481,7 +483,7 @@
 
 ### drafting: 기안 준비: 기안 패턴 학습·자동 입력, 지급·물품, 운영계획, 결과보고
 
-공개 이름 24개.
+공개 이름 25개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -489,6 +491,7 @@
 | `askDraftLine` | drafting/approval-line.js | budget |
 | `AUTO` | drafting/draft-engine.js | attendance, budget, chat, core, safety |
 | `autoStartDraft` | drafting/payment-goods.js | chat, core |
+| `draftLinesLoad` | drafting/approval-line.js | chat |
 | `fillDraft` | drafting/draft-engine.js | work |
 | `getPendingPlansList` | drafting/draft-engine.js | home, todo |
 | `installGuard` | drafting/draft-engine.js | attendance, budget, chat, safety |

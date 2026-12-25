@@ -300,7 +300,7 @@
   // ---------- 대화 도구 ----------
   const r0time = r => String(r && r.time || '');
   const AUTO_EXAMPLES = ['매일 9시에 아침 브리핑 해줘', '평일 17시 30분에 퇴근 전 점검해줘', '매주 월요일 9시 10분에 이번 주 브리핑 해줘', '평일 13시 30분에 안 읽은 메일 보여줘', '평일 10시에 결재 있을 때만 알려줘'];
-  const AUTO_NAMES = {run_briefing: '브리핑', get_overview: '오늘 요약', list_mail: '메일 확인', list_tasks: '할 일 확인', list_deadlines: '마감 기한 확인', get_schedule: '일정 확인', list_approvals: '결재함 확인', list_notices: '공지 확인', list_alerts: '알림 확인', get_staff_status: '직원 부재 확인', get_leave_status: '연차 현황', get_budget: '예산 확인'};
+  const AUTO_NAMES = {run_briefing: '브리핑', get_overview: '오늘 요약', list_mail: '메일 확인', list_tasks: '할 일 확인', list_deadlines: '마감 기한 확인', get_schedule: '일정 확인', list_approvals: '결재함 확인', list_notices: '공지 확인', list_alerts: '알림 확인', list_board_posts: '게시판 확인', list_mail_receipts: '수신확인', get_mail_quota: '메일 용량', get_staff_status: '직원 부재 확인', get_leave_status: '연차 현황', get_budget: '예산 확인'};
   chatRegisterTool({
     name: 'create_automation', label: '자동화 등록 준비', kind: 'act',
     description: '정해진 시각에 조회 문장을 자동 실행하는 자동화를 등록할 준비를 한다(확인 카드). text에 사용자의 말을 그대로 넣거나, prompt(실행할 조회 문장)·time(HH:MM)·days(0=일~6=토 배열)를 준다. 조회·브리핑만 가능하고 신청·예약·발송은 등록할 수 없다.',

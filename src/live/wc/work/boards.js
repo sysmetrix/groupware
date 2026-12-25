@@ -26,6 +26,15 @@
     }
     if (S.view === 'bbs') renderMain();
   }
+  // 대화 카드에서 게시판 하나를 바로 연다. 목록을 아직 읽지 않았으면 읽은 뒤 그 게시판을 고른다(bbsLoad의 keep).
+  function bbsOpen(no) {
+    if (!wbLive()) return false;
+    if (S.view !== 'bbs' && go('bbs') === false) return false; // 옮기지 못했으면 보던 게시판을 그대로 둔다
+    BBS.unread = false;
+    if (BBS.owner === currentKey && BBS.list && !BBS.busy) { bbsPick(no); return; }
+    if (!(BBS.busy && BBS.owner === currentKey)) Object.assign(BBS, {owner: currentKey, list: null, busy: false, err: ''});
+    BBS.no = String(no); bbsEnsure();
+  }
   function bbsPick(no) { Object.assign(BBS, {no: String(no), posts: null, pErr: '', page: 0, total: 0}); bbsPosts(); }
   async function bbsPosts() {
     if (!wbLive() || !BBS.no) return;
@@ -77,8 +86,22 @@
     if (seq !== BND.seq) return;
     BND.busy = false;
     if (S.view === 'docs') renderMain();
+    bndWant();
   }
   function bndPick(key) { BND.dseq++; Object.assign(BND, {key: String(key || ''), docs: [], loaded: false, total: 0, page: 0, dBusy: false, dErr: ''}); if (BND.key) bndDocs(); else renderMain(); }
+  // 대화에서 기록물철 화면(key가 있으면 그 철)을 연다. 목록을 읽는 중이면 다 읽은 뒤 고른다.
+  function bndOpen(key) {
+    if (!wbLive()) return false;
+    const st = dfState(), old = st.mode; st.mode = 'binder'; BND.want = String(key || ''); if (!BND.tree) BND.err = ''; // 앞서 실패했으면 다시 읽는다
+    if (S.view === 'docs') renderMain(); else if (go('docs') === false) { st.mode = old; BND.want = ''; return false; }
+    bndWant();
+  }
+  function bndWant() {
+    if (!BND.want || BND.owner !== currentKey || !BND.tree) return;
+    const b = BND.tree.find(x => x.key === BND.want); BND.want = '';
+    if (!b) { toast('그 기록물철을 목록에서 찾지 못했습니다.'); return; }
+    BND.year = b.year; bndPick(b.key);
+  }
   function bndYear(y) { BND.year = y; bndPick(''); $('#dfBndYear')?.focus(); }
   async function bndDocs() {
     if (!wbLive() || !BND.key) return;

@@ -32,7 +32,7 @@ export function chatStyleOnly(text) {
 export function chatRefersDay(text) { return /(그날|그\s+날|그때|그\s+때|당일|같은\s*날)/.test(String(text ?? '')); }
 
 // ---------- v0.99.0: 두 가지를 한 번에, 이어서 거르기 ----------
-const CH_MULTI_OK = new Set(['get_schedule', 'list_tasks', 'list_mail', 'get_staff_status', 'list_approvals', 'get_leave_status', 'list_notices', 'list_deadlines', 'get_work_hours', 'list_my_requests']);
+const CH_MULTI_OK = new Set(['get_schedule', 'list_tasks', 'list_mail', 'get_staff_status', 'list_approvals', 'get_leave_status', 'list_notices', 'list_deadlines', 'get_work_hours', 'list_my_requests', 'list_board_posts', 'list_mail_receipts', 'get_mail_quota']);
 /** "내일 일정이랑 할 일 같이 알려줘" → [{tool:'get_schedule',...},{tool:'list_tasks',...}]. 서로 다른 조회 두세 개일 때만. */
 export function chatCompound(text, now = new Date()) {
   const t = chatNormalize(text);

@@ -25,6 +25,7 @@
     if (typeof allowed === 'function' && !allowed('aiAssistant')) return false;
     const c = agentTeamCfg();
     if (c.mode === 'off') return false;
+    if (typeof R.chatScreenDirect === 'function' && R.chatScreenDirect(it, text)) return false; // 게시판·수신확인 등은 바로 조회한다
     const domains = R.teamDomainsOf(text).length;
     const def = it && it.tool ? CHAT_TOOLS.get(it.tool) : null;
     if (def && def.kind === 'act' && it.confidence >= 0.9 && domains < 2) return false;
