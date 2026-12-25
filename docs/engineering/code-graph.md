@@ -89,7 +89,7 @@ flowchart LR
   mbudget_budget_home_js["budget/budget-home<br/>237줄"]
   mchat_tools_free_time_js["chat/tools-free-time<br/>55줄"]
   mchat_tools_external_js["chat/tools-external<br/>41줄"]
-  mchat_tools_screens_js["chat/tools-screens<br/>148줄"]
+  mchat_tools_screens_js["chat/tools-screens<br/>155줄"]
   mtodo_todo_views_js["todo/todo-views<br/>328줄"]
   mtodo_kinds_js["todo/kinds<br/>172줄"]
   mtodo_report_sync_js["todo/report-sync<br/>106줄"]
@@ -1010,7 +1010,7 @@ flowchart LR
 | budget/budget-home.js | 237 | 18 |
 | chat/tools-free-time.js | 55 | 0 |
 | chat/tools-external.js | 41 | 2 |
-| chat/tools-screens.js | 148 | 3 |
+| chat/tools-screens.js | 155 | 3 |
 | todo/todo-views.js | 328 | 32 |
 | todo/kinds.js | 172 | 20 |
 | todo/report-sync.js | 106 | 12 |
