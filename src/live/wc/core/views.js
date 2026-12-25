@@ -6,12 +6,12 @@
     // v1.193: 사이드바 '찾기'를 '결재·메일' 안 탭으로 결합하고, '보고' 안에 '오늘 브리핑'을 독립 탭으로 격상했다.
     {id: 'home', label: '홈'}, {id: 'today', label: '할 일'}, {id: 'calendar', label: '일정·예약'}, {id: 'attendance', label: '근태·연차'}, {id: 'budget', label: '예산 집행'},
     {id: 'approval', label: '결재·메일'}, {id: 'report', label: '보고'}, {id: 'policy', label: '정책 동향'}, {id: 'settings', label: '설정'},
-    {id: 'mail', label: '메일'}, {id: 'notifications', label: '알림'}, {id: 'search', label: '통합검색'}, {id: 'docs', label: '결재문서 찾기'}, {id: 'people', label: '사람·조직'},
+    {id: 'mail', label: '메일'}, {id: 'notifications', label: '알림'}, {id: 'bbs', label: '게시판'}, {id: 'search', label: '통합검색'}, {id: 'docs', label: '결재문서 찾기'}, {id: 'people', label: '사람·조직'},
     {id: 'mytodo', label: '개인 ToDo'}, {id: 'board', label: '보드'}, {id: 'resource', label: '자원 예약'}, {id: 'gcal', label: '구글 캘린더'},
     {id: 'gsync', label: '구글 연동'}, {id: 'briefing', label: '오늘 브리핑'}, {id: 'overview', label: '업무 현황'},
   ];
   // 메뉴에 따로 두지 않고 상위 화면 안의 탭으로 들어가는 화면(기능과 화면 id는 그대로, 메뉴만 합침). 옛 주소(gw-view)·비서 open_view도 이 표로 새 메뉴 안에서 열린다.
-  const VIEW_PARENT = {mail: 'approval', notifications: 'approval', search: 'approval', docs: 'approval', people: 'approval', mytodo: 'today', board: 'today', resource: 'calendar', gcal: 'calendar', gsync: 'settings', briefing: 'report', overview: 'report'};
+  const VIEW_PARENT = {mail: 'approval', notifications: 'approval', bbs: 'approval', search: 'approval', docs: 'approval', people: 'approval', mytodo: 'today', board: 'today', resource: 'calendar', gcal: 'calendar', gsync: 'settings', briefing: 'report', overview: 'report'};
   // 시작 화면: 이 페이지에서 처음 열 때만 적용한다(이미 열어 쓰던 화면은 그대로). 고른 화면이 없어졌거나 막혔으면 홈.
   function startViewPick() {
     let v = S.settings.startView; if (v === 'last') v = store.get('lastView', 'home');
@@ -79,7 +79,7 @@
     const p = navView();
     if (p === 'today') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="할 일 보기 방식">${tabOf(['today', 'mytodo'], '목록')}${tab('board', '보드')}</div></div>`;
     if (p === 'calendar') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="일정 및 예약">${tabOf(typeof calSources === 'function' ? calSources() : ['calendar', 'gcal'], '달력')}${allowed('resource') ? tab('resource', '자원 예약') : ''}</div>${allowed('googleCalendar') && ['calendar', 'gcal'].includes(S.view) ? `<div class="seg" role="group" aria-label="달력 출처">${[['calendar', '그룹웨어'], ['gcal', '구글 캘린더']].map(([id, n]) => `<button class="${S.view === id ? 'on' : ''}" aria-pressed="${S.view === id}" data-act="view" data-v="${id}">${n}</button>`).join('')}</div>` : ''}</div>`;
-    if (p === 'approval') return `<div class="vtabs ap-vtabs"><div class="seg" role="tablist" aria-label="결재 메일 알림">${tab('approval', '결재·문서유통')}${tab('mail', '메일')}${tab('notifications', '알림')}</div><div class="seg" role="tablist" aria-label="찾는 자료">${tab('search', '통합검색')}${tab('docs', '결재문서 찾기')}${tab('people', '사람·조직')}</div></div>`;
+    if (p === 'approval') return `<div class="vtabs ap-vtabs"><div class="seg" role="tablist" aria-label="결재 메일 알림">${tab('approval', '결재·문서유통')}${tab('mail', '메일')}${tab('notifications', '알림')}${tab('bbs', '게시판')}</div><div class="seg" role="tablist" aria-label="찾는 자료">${tab('search', '통합검색')}${tab('docs', '결재문서 찾기')}${tab('people', '사람·조직')}</div></div>`;
     if (p === 'report') return `<div class="vtabs"><div class="seg" role="tablist" aria-label="보고 및 현황">${tab('report', '보고서')}${tab('briefing', '오늘 브리핑')}${tab('overview', '업무 현황')}</div></div>`;
     if (p === 'settings' && allowed('googleCalendar') && (S.view === 'gsync' || (typeof settingsAdv === 'function' && settingsAdv()))) return `<div class="vtabs"><div class="seg" role="tablist" aria-label="설정 구분">${tab('settings', '설정')}${tab('gsync', '구글 연동')}</div></div>`;
     return '';
@@ -223,7 +223,7 @@
     htmlSet(b, parts.join(''));
   }
   const MODNAME = {mail: '메일', approval: '전자결재', notice: '공지', schedule: '일정', attendance: '근태', leave: '연차', budget: '예산', alerts: '알림'};
-  const VIEW_ICON = {notifications: 'bell', people: 'user', docs: 'search', home: 'n-home', today: 'n-todo', briefing: 'n-report', overview: 'chart', approval: 'n-doc', mail: 'mail', search: 'n-find', board: 'board', mytodo: 'check', calendar: 'n-cal', gcal: 'gcal', gsync: 'gcal', budget: 'n-wallet', attendance: 'n-clock', resource: 'car', report: 'n-report', settings: 'n-gear', policy: 'spark'};
+  const VIEW_ICON = {notifications: 'bell', bbs: 'board', people: 'user', docs: 'search', home: 'n-home', today: 'n-todo', briefing: 'n-report', overview: 'chart', approval: 'n-doc', mail: 'mail', search: 'n-find', board: 'board', mytodo: 'check', calendar: 'n-cal', gcal: 'gcal', gsync: 'gcal', budget: 'n-wallet', attendance: 'n-clock', resource: 'car', report: 'n-report', settings: 'n-gear', policy: 'spark'};
   let approvalNavOpen = false;
   // v1.214 메뉴 안내: 올리거나 키보드로 가면 옆에 이름·단축키·건수의 뜻을 보인다. 접은 메뉴의 결재·메일은 여기서 하위 메뉴를 바로 연다.
   let navFlyTimer = 0, navFlyId = '', navFlyMute = '';
@@ -356,7 +356,7 @@
     if (!S.a) { el.innerHTML = S.error && S.error !== 'SESSION' ? `<div class="empty"><div class="ill">${ic('alert')}</div><b>자료를 읽지 못했습니다</b>${esc(S.error)}<div class="acts u-jc-center"><button class="btn primary" data-act="refresh">다시 시도</button></div></div>` : `<div class="pgh"><h1>그룹웨어 자료를 읽는 중입니다</h1><span class="spin"></span></div><div class="list">${'<div class="sk row"></div>'.repeat(6)}</div>`; return; }
     const scroll = el.scrollTop;
     if (S.view === 'home' && typeof homePartialRefresh === 'function' && homePartialRefresh()) { if (typeof homeInfoKick === 'function') homeInfoKick(true); return; } // 홈이 이미 그려져 있으면 입력창을 건드리지 않고 요약만 갱신
-    const fn = {notifications: vNotifications, people: vPeople, docs: vDocs, home: vHome, today: vToday, briefing: typeof vBriefing === 'function' ? vBriefing : vReport, overview: vOverview, approval: vApproval, mail: vMail, search: vSearch, board: vBoard, mytodo: vMyTodo, calendar: vCalendar, gcal: vGcal, gsync: vGsync, budget: vBudget, attendance: vAttendance, resource: vResource, report: vReport, settings: vSettings, policy: typeof vPolicy === 'function' ? vPolicy : vToday}[S.view] || vToday;
+    const fn = {notifications: vNotifications, bbs: vBbs, people: vPeople, docs: vDocs, home: vHome, today: vToday, briefing: typeof vBriefing === 'function' ? vBriefing : vReport, overview: vOverview, approval: vApproval, mail: vMail, search: vSearch, board: vBoard, mytodo: vMyTodo, calendar: vCalendar, gcal: vGcal, gsync: vGsync, budget: vBudget, attendance: vAttendance, resource: vResource, report: vReport, settings: vSettings, policy: typeof vPolicy === 'function' ? vPolicy : vToday}[S.view] || vToday;
     const keptFocus = focusKeep(el);
     const focusedTab = root.activeElement?.closest('[role=tab]');
     const tabGroup = focusedTab?.closest('[role=tablist]');
@@ -381,6 +381,8 @@
     if (S.view === 'attendance' && GW.teamPlanned) loadApps().catch(() => {});
     if (S.view === 'gsync' && GW.teamPlanned) loadApps().catch(() => {});
     if (S.view === 'resource') resEnsure();
+    if (S.view === 'bbs' && typeof bbsEnsure === 'function') bbsEnsure();
+    if (S.view === 'docs' && typeof bndEnsure === 'function') bndEnsure();
     if (S.view === 'gcal' && typeof gvEnsure === 'function') gvEnsure();
     if (S.view === 'overview' && typeof ovLoad === 'function') ovLoad(); // 업무 현황: 최근 8주 상신을 한 번 읽는다
     if (typeof autoMoreWatch === 'function') autoMoreWatch(); // 찾기·문서 찾기·할 일 등 data-auto-more 줄이 보이면 이어서 불러온다

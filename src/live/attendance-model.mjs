@@ -146,6 +146,33 @@ export function deptAwayOn(idx, {days = [], dept = '', me = ''} = {}) {
   const names = m => [...m.values()].sort((a, b) => a.localeCompare(b, 'ko'));
   return {leave: names(out.leave), trip: names(out.trip)};
 }
+/**
+ * 결재선에 있는 사람이 오늘 자리에 있는지. members: 수집기 approvalLines의 구성원, apps·idx: loadApps 결과, today: YYYYMMDD 또는 YYYY-MM-DD.
+ * 근태 신청은 우리 부서 것만 보이므로, 최근 신청이 한 건도 없는 사람(다른 부서·대표이사)은 '있음'이 아니라 unknown이다.
+ * 휴가 종류와 사유는 넘기지 않는다.
+ */
+export function approverStatus(members, {apps = null, idx = null, me = '', today = ''} = {}) {
+  const t = String(today).replace(/\D/g, '').slice(0, 8), seen = new Set((Array.isArray(apps) ? apps : []).map(a => String(a.empCd || '')));
+  return (Array.isArray(members) ? members : []).map(m => {
+    const who = [m.name, m.duty || m.position].filter(Boolean).join(' '), id = String(m.id || '');
+    if (id && id === String(me)) return {who, state: 'self', text: ''};
+    if (m.absent) return {who, state: 'away', text: '부재 설정' + (m.absentName ? `(${m.absentName})` : '')};
+    if (!Array.isArray(apps) || !idx || !id || !seen.has(id)) return {who, state: 'unknown', text: '휴가·출장 확인 불가'};
+    const day = idx[`${id}|${t}`] || [], hits = day.filter(i => !i.name || i.name === m.name).map(i => [{leave: '휴가', trip: '출장', swap: '근무일대체'}[attKindOf(i.item)], i]).filter(([k]) => k);
+    // 처음 보는 종류의 신청(휴직 등)이 있거나 이름이 다르면 자리에 있다고 하지 않는다. 연장·휴일근무만 있으면 근무 중이다.
+    if (!hits.length) return day.every(i => attKindOf(i.item) === 'ot' && (!i.name || i.name === m.name)) ? {who, state: 'ok', text: ''} : {who, state: 'unknown', text: '오늘 근태 신청 종류 확인 불가'};
+    return {who, state: 'away', text: '오늘 ' + [...new Set(hits.map(([k, i]) => k + (i.time ? ' ' + i.time : '') + (i.pending ? '(결재 중)' : '')))].join(', ')};
+  });
+}
+const seqEach = (members, seq, same) => Array.isArray(members) && Array.isArray(seq) && members.length > 0 && members.length === seq.length && members.every((m, i) => same(m, String(seq[i] || '').replace(/\s+/g, ' ').trim()));
+/** 결재선 표의 줄('[직위]이름')이 고른 결재라인과 사람·직위·순서까지 같은지. 형식을 읽을 수 없으면 같다고 하지 않는다. */
+export function approvalSeqMatches(members, seq) {
+  return seqEach(members, seq, (m, row) => { const x = row.match(/^\[([^\]]+)\]\s*(.+)$/); return !!x && !!m.name && x[2].trim() === m.name && [m.duty, m.position].includes(x[1].trim()); });
+}
+/** 한글 결재란에서 읽은 직위가 순서까지 같은지(이름은 결재란에 없다). '이사'와 '대표이사'처럼 일부만 같은 것은 다르다. */
+export function approvalDutiesMatch(members, seq) {
+  return seqEach(members, seq, (m, v) => !!v && [m.duty, m.position].includes(v));
+}
 // v1.148 근태 종류: 휴가·출장(교육 포함)·시간외(연장·휴일·조기)에 근무일대체를 더했다. 근무일대체는 휴일에 일하고 다른 날을 쉬는 것(또는 그 반대)으로, 예전에는 어느 화면에도 나오지 않았다.
 // 선택적 근로시간제('1개월단위'·'3개월단위')는 하루 일정이 아니라 몇 달짜리 근무제 적용 기간이라 달력에 올리지 않는다(날마다 찍히면 오히려 가린다).
 export const attKindOf = item => (/근무일\s*대체/.test(item) ? 'swap' : /휴가|연차|반차|병가|공가|대체휴가|보상휴가|(?<!관)외출|조퇴/.test(item) ? 'leave' : /출장|교육/.test(item) ? 'trip' : /연장근무|휴일근무|조기근무|시간외\s*근무/.test(item) ? 'ot' : '');

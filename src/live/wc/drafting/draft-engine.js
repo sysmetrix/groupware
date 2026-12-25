@@ -276,9 +276,10 @@
     const parent = String(name).includes('>') ? String(name).split(/\s*>\s*/).slice(0, -1).join(' > ') : '';
     return {ok: same, detail: (val || '(비어 있음)') + (same && parent && hit.why !== 'exact' ? ` · 지난 문서의 상위 분류 “${parent}”와 같은지 화면에서 확인하세요` : '')};
   }
-  // 내 결재라인 '기본'을 그대로 적용 (임의로 결재자를 고르지 않는다)
-  async function applyMyApprovalLine(f, guard) {
-    const d = f.contentDocument;
+  // 사용자가 고른 내 결재라인(없으면 '기본')을 그대로 적용 (임의로 결재자를 고르지 않는다)
+  // 반영하기 전에 결재선 표의 [직위]이름이 그 라인의 구성원과 순서까지 같은지 대조한다. 다르거나 대조할 수 없으면 됐다고 하지 않는다.
+  async function applyMyApprovalLine(f, guard, line = null) {
+    const d = f.contentDocument, name = (line && line.name) || '기본', members = line && Array.isArray(line.members) && line.members.length ? line.members : null;
     const lineBtn = [...d.querySelectorAll('.topBtn, button')].find(b => b.innerText.trim() === '결재라인지정');
     if (!lineBtn) return {ok: false, detail: '결재라인지정 버튼을 찾지 못했습니다'};
     if (!guardLive(guard)) return guardStopped();
@@ -288,49 +289,40 @@
     const dlg = dlgOf(d) || await waitFor(() => dlgOf(d), 2500, 60);
     if (!guardLive(guard)) return guardStopped();
     if (!dlg) return {ok: false, detail: '결재라인 창이 열리지 않았습니다'};
+    // 창을 [취소]로 닫고 까닭을 돌려준다. 닫히지 않으면 그것도 알린다(뒤 단계가 이 창을 다른 창으로 잘못 읽지 않게).
+    const giveUp = async why => {
+      for (const x of allDlgs(d)) { if (!guardLive(guard)) return guardStopped(); btnIn(x, /^(취소|닫기)$/)?.click(); }
+      await waitFor(() => !dlgOf(d), 3000, 60);
+      return {ok: false, detail: why + (dlgOf(d) ? ' 열려 있는 결재라인 창을 직접 닫아 주세요.' : '')};
+    };
     const tab = [...dlg.querySelectorAll('*')].find(el => el.children.length === 0 && (el.innerText || '').trim() === '내결재라인');
     if (tab) { if (!guardLive(guard)) return guardStopped(); tab.click(); }
     await wait(450);
     if (!guardLive(guard)) return guardStopped();
-    const findBasic = () => [...dlg.querySelectorAll('*')].find(el => el.children.length === 0 && (el.innerText || '').trim() === '기본');
-    const basic = findBasic() || await waitFor(findBasic, 2000, 60);
-    if (!guardLive(guard)) return guardStopped();
-    if (!basic) return {ok: false, detail: '내결재라인에 “기본”이 없습니다'};
-    if (!guardLive(guard)) return guardStopped();
-    basic.click();
-    if (!guardLive(guard)) return guardStopped();
-    basic.dispatchEvent(new f.contentWindow.MouseEvent('dblclick', {bubbles: true}));
-    await wait(550);
-    if (!guardLive(guard)) return guardStopped();
-    const conf = await waitFor(() => allDlgs(d).find(x => x !== dlg && /결재자/.test(x.innerText || '')), 1500, 60);
-    if (!guardLive(guard)) return guardStopped();
-    if (conf) { if (!guardLive(guard)) return guardStopped(); btnIn(conf, /^확인$/)?.click(); await wait(450); } else await wait(300);
-    if (!guardLive(guard)) return guardStopped();
-    // 지출결의서 결재 창(ERP 연동)은 한글 결재란이 없어, 반영 직전 결재선 표(내 결재선 줄)를 읽어 둔다(v1.76)
+    // 결재선 표(내 결재선 줄, '[직위]이름'). 한글 결재란에는 직위만 있어 사람까지 대조할 수 있는 곳은 여기뿐이다.
     const lineNow = () => { try { const p = [...dlg.querySelectorAll('*')].find(e => e.gridView).gridView.getDataSource(); return Array.from({length: p.getRowCount()}, (_, i) => String(p.getJsonRow(i).text || '').trim()).filter(Boolean); } catch { return []; } };
-    const hasHwp = (() => { try { return !!d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl; } catch { return false; } })();
-    const gridSeq = hasHwp ? [] : (await waitFor(() => { const l = lineNow(); return l.length > 1 ? l : null; }, 3000, 100)) || [];
+    const bad = await pickNamedLine(f, dlg, {name, members}, guard, lineNow);
+    if (!guardLive(guard)) return guardStopped();
+    if (bad) return giveUp(bad);
+    const gridSeq = lineNow();
     btnIn(dlg, /^반영$/)?.click();
     const closed = !!(await waitFor(() => !dlgOf(d), 5000, 60));
     if (!guardLive(guard)) return guardStopped();
-    if (!closed) {
-      for (const x of allDlgs(d)) {
-        if (!guardLive(guard)) return guardStopped();
-        btnIn(x, /^(취소|닫기)$/)?.click();
-      }
-    }
-    // 결재자 이름은 화면에서 다시 읽어 대조하지 않으므로, 이름까지 맞다고 말하지 않는다
-    // 결재란(본문 서식의 approver1~8 칸)에 실제로 들어간 직위를 다시 읽어 보여 준다
+    if (!closed) return giveUp('결재라인 창이 닫히지 않아 반영을 확인하지 못했습니다(직접 지정 필요).');
+    if (!members) return {ok: false, detail: `“${name}” 결재선을 넣었지만 내 결재라인 목록을 읽지 못해 결재자를 대조하지 못했습니다. 결재란을 직접 확인하세요`};
+    // 결재란(본문 서식의 approver1~8 칸)에 실제로 들어간 직위도 다시 읽는다. 지출결의서 결재 창(ERP 연동)처럼 한글 결재란이 없으면 대조를 마친 결재선 표를 보여 준다(v1.76)
+    const hasHwp = (() => { try { return !!d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl; } catch { return false; } })();
     const readSeq = () => { const out = []; try { const H = d.querySelector(GW_SEL.hwpFrame).contentWindow.HwpCtrl; for (let i = 1; i <= 8; i++) { const v = String(H.GetFieldText('approver' + i) || '').trim(); if (v) out.push(v); } } catch {} return out; };
-    let seq = [];
-    if (closed) {
-      seq = (await waitFor(() => { if (!guardLive(guard)) return true; const s = readSeq(); return s.length ? s : null; }, 2000)) || [];
+    let seq = gridSeq;
+    if (hasHwp) {
+      await waitFor(() => !guardLive(guard) || readSeq().length >= members.length, 2500, 80);
       if (!guardLive(guard)) return guardStopped();
-      if (seq === true) seq = [];
-      if (!seq.length && !hasHwp && gridSeq.length > 1) seq = gridSeq;
+      seq = readSeq();
+      if (!seq.length) return {ok: false, detail: '결재선을 불러왔으나 결재란을 다시 읽지 못했습니다(화면에서 직접 확인 필요)'};
+      // 협조·합의가 섞인 라인은 결재란 칸이 따로 나뉘어 개수로 대조하지 않는다(결재자는 위 표에서 이미 대조했다)
+      if (members.every(m => /^(기안|검토|결재)$/.test(m.role)) && !R.approvalDutiesMatch(members, seq)) return {ok: false, detail: `결재란(${seq.join(' → ')})이 “${name}” 결재라인(${members.map(m => m.duty || m.position).join(' → ')})과 다릅니다. 결재라인을 직접 확인하세요`};
     }
-    if (closed && !seq.length) return {ok: false, detail: '결재선을 불러왔으나 결재란을 다시 읽지 못했습니다(화면에서 직접 확인 필요)'};
-    return {ok: closed, detail: closed ? `기본 결재선 반영: ${seq.join(' → ')} (결재란 다시 읽음)` : '결재라인 창을 닫지 못해 취소했습니다(직접 지정 필요)'};
+    return {ok: true, detail: `${name} 결재선 반영: ${seq.join(' → ')} (결재자와 결재란 다시 읽음)${line.note ? ` · ${line.note}` : ''}`};
   }
   // 참조문서 고르기(pickRefDoc)는 drafting/result-evidence.js 에 있다(결과보고의 근거 계획서를 참조문서로 담는 일).
   // 본문: 조직 서식 그대로 줄바꿈하고, 줄이 넘어갈 항목에는 96pt 내어쓰기(문단 모양)를 적용한다
@@ -429,7 +421,12 @@
   async function fillDraft(f, spec) {
     const d = f.contentDocument, w = f.contentWindow;
     const steps = [];
-    const owner = currentKey, paneUrl = S.pane.url, bad0 = await preflight(f, spec); // 계정·화면은 확인창 전에 적는다(기다리는 동안 바뀌면 아래 live()가 멈춘다)
+    // 결재라인을 먼저 묻는다. 아래 preflight가 그 뒤에 기존 내용을 확인하므로, 묻는 동안 적은 글도 덮어쓰기 확인을 거친다.
+    const owner = currentKey, paneUrl = S.pane.url, still = () => owner === currentKey && owner === getUserKey() && paneUrl === S.pane.url && f.contentDocument === d;
+    const line = typeof askDraftLine === 'function' ? await askDraftLine(spec.title, still) : undefined;
+    if (!still()) return [{name: '사전점검', keep: 1, ok: false, detail: '기안 화면 또는 계정이 변경되어 중단했습니다'}];
+    if (line === null) return [{name: '사전점검', keep: 1, ok: false, detail: '결재라인 고르기를 취소해 아무것도 넣지 않았습니다'}];
+    const bad0 = await preflight(f, spec); // 계정·화면은 확인창 전에 적는다(기다리는 동안 바뀌면 아래 live()가 멈춘다)
     if (bad0) return [{name: '사전점검', keep: 1, ok: false, detail: bad0}];
     const m = spec.meta || {};
     const classification = ['open', 'urgent', 'sec', 'docKind', 'binder'].filter(k => typeof m[k] === 'string' && m[k].trim());
@@ -473,7 +470,7 @@
     });
     if (m.binder && !confirmed) steps.push({name: '기록물철', ok: false, detail: '추정 기록물철을 적용하지 않았습니다. 직접 확인하세요.'});
     if (m.binder && confirmed) await run('기록물철', async guard => { const r = await pickBinder(f, m.binder, guard); return {ok: r.ok, detail: `${r.detail} — ${m.basis}`}; });
-    await run('결재라인', guard => applyMyApprovalLine(f, guard));
+    await run('결재라인', guard => applyMyApprovalLine(f, guard, line));
     if (spec.body) await run('본문', async () => putBody(f, spec.body));
     if (spec.table) await run(spec.table.name || '표', async () => putTable(f, spec.table));
     if (spec.cells && spec.cells.length) await run(spec.cellsName || '표 칸', async () => putCells(f, spec.cells));

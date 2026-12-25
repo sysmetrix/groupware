@@ -138,7 +138,7 @@ export const USAGE_JOURNEYS = [
   usJourney('budget', '예산 집행', 'budget',
     'ledger ledgerRow ledgerSearch bOpen bPick bSearch csvBudget csvLedger richBudget openPay payRun goodsRun expAdd expGo cduReload cduCsv etxReload etxCsv bpAdd bpImport bpConfirm',
     'get_budget search_budget budget_forecast get_unresolved_evidence'),
-  usJourney('approval', '결재·메일', 'approval mail notifications search docs people',
+  usJourney('approval', '결재·메일', 'approval mail notifications bbs search docs people',
     'apOpen selDoc selMail mailToDraft autoFillMail quickDraft selectPlanForResult notificationOpen',
     'list_approvals prepare_approval_queue prepare_draft list_mail read_mail digest_mail read_doc draft_mail_reply compose_mail check_sent_reply list_sent_mail list_alerts', true),
   {id: 'chat', label: '비서에게 묻기', etc: true, view: [], act: ['chatSend', 'chatChip'], tool: ['*']},

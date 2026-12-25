@@ -9,7 +9,7 @@ import {weeklyDraftPeriod} from '../src/live/briefing.mjs';
 const read = n => readFileSync(new URL(`../src/live/wc/${n}`, import.meta.url), 'utf8');
 const section = (n, end) => read(n).split(end)[0];
 const esc = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-const html = {esc, pgh: (title, sub = '', actions = '') => `<h1>${title}</h1>${sub}${actions}`, ic: () => '', hl: esc, ymd8: esc, shortWhen: esc};
+const html = {esc, pgh: (title, sub = '', actions = '') => `<h1>${title}</h1>${sub}${actions}`, ic: () => '', segBar: () => '', hl: esc, ymd8: esc, shortWhen: esc};
 
 function searchFixture(responses) {
   const S = {view: 'search', search: {kw: '', period: '', types: ['doc', 'mail'], more: {}, init: true}, raw: {principal: {deptName: '전략경영실'}}};

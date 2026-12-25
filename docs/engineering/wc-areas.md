@@ -6,14 +6,14 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 41 | 18 | 4 | 9 | 43 | 6 | 14 | 13 | 19 | 8 |  |
+| **core** | · | 9 | 41 | 18 | 4 | 9 | 46 | 6 | 14 | 13 | 19 | 8 |  |
 | **home** | 41 | · | 13 | 6 | 2 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 48 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
 | **schedule** | 34 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
 | **attendance** | 41 | 4 |  | 10 | · |  | 4 | 4 | 1 | 2 |  |  |  |
-| **budget** | 40 | 2 | 7 | 1 |  | · | 3 | 11 | 1 | 2 |  |  |  |
-| **work** | 59 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
-| **drafting** | 21 | 1 |  |  |  |  | 4 | · | 2 | 6 |  |  |  |
+| **budget** | 40 | 2 | 7 | 1 |  | · | 3 | 12 | 1 | 2 |  |  |  |
+| **work** | 60 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
+| **drafting** | 22 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |
 | **chat** | 46 | 5 | 12 | 9 | 5 | 3 | 19 | 7 | 3 | · | 4 |  |  |
 | **settings** | 55 | 2 | 2 |  |  | 1 |  |  | 1 | 16 | · |  | 1 |
@@ -24,25 +24,25 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 816: 다른 영역 405, 같은 영역 다른 파일 319, 같은 파일 60, 조각 밖 32.
+전체 824: 다른 영역 411, 같은 영역 다른 파일 321, 같은 파일 60, 조각 밖 32.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 126 | 82 | 34 | 2 | 8 |
+| core | 128 | 84 | 34 | 2 | 8 |
 | home | 51 | 42 | 6 | 1 | 2 |
 | todo | 117 | 40 | 68 | 8 | 1 |
 | schedule | 13 | 11 | 2 | 0 | 0 |
 | attendance | 59 | 27 | 31 | 0 | 1 |
-| budget | 65 | 37 | 20 | 8 | 0 |
-| work | 57 | 34 | 9 | 7 | 7 |
-| drafting | 25 | 14 | 7 | 3 | 1 |
+| budget | 66 | 38 | 20 | 8 | 0 |
+| work | 60 | 36 | 10 | 7 | 7 |
+| drafting | 27 | 15 | 8 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 159 | 63 | 79 | 15 | 2 |
 | settings | 36 | 27 | 5 | 1 | 3 |
 | policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (184)
+## 뼈대(core)가 기능 영역을 부르는 곳 (187)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -193,6 +193,8 @@
 | `apMoreWatch` | work/approval-mail.js | core/views.js |
 | `apSearch` | work/approval-mail.js | core/events.js |
 | `autoMoreWatch` | work/approval-mail.js | core/views.js |
+| `bbsEnsure` | work/boards.js | core/views.js |
+| `bndEnsure` | work/boards.js | core/views.js |
 | `carrySearchInputs` | work/search-board.js | core/views.js |
 | `dfChange` | work/docs.js | core/events.js |
 | `dfRefreshList` | work/docs.js | core/events.js |
@@ -227,6 +229,7 @@
 | `searchSetKeyword` | work/search-board.js | core/views.js |
 | `selectAction` | work/detail-pane.js | core/overlays.js, core/views.js |
 | `vApproval` | work/approval-mail.js | core/views.js |
+| `vBbs` | work/boards.js | core/views.js |
 | `vDocs` | work/docs.js | core/views.js |
 | `vMail` | work/approval-mail.js | core/views.js |
 | `vNotifications` | work/notifications-people.js | core/views.js |
@@ -351,7 +354,7 @@
 | `gsyncMd` | schedule/gsync.js | chat |
 | `gsyncPick` | schedule/gsync.js | core |
 | `gvEnsure` | schedule/gcal-view.js | core |
-| `loadApps` | schedule/calendar.js | attendance, chat, core, work |
+| `loadApps` | schedule/calendar.js | attendance, chat, core, drafting, work |
 | `myAppInfos` | schedule/calendar.js | attendance, chat, work |
 | `myDept` | schedule/calendar.js | attendance, budget, chat, work |
 | `resEnsure` | schedule/resource.js | core |
@@ -413,7 +416,7 @@
 
 ### work: 결재·메일·문서: 목록, 처리 창, 메일 쓰기, 접수 준비, 통합검색, 알림·사람 찾기
 
-공개 이름 55개.
+공개 이름 58개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -423,6 +426,8 @@
 | `apSearch` | work/approval-mail.js | core |
 | `autoFillMail` | work/mail-compose.js | chat |
 | `autoMoreWatch` | work/approval-mail.js | core, todo |
+| `bbsEnsure` | work/boards.js | core |
+| `bndEnsure` | work/boards.js | core |
 | `carrySearchInputs` | work/search-board.js | core |
 | `clearDirtyWhenGone` | work/detail-pane.js | chat |
 | `dfChange` | work/docs.js | core |
@@ -467,6 +472,7 @@
 | `secureMailOn` | work/detail-pane.js | chat |
 | `selectAction` | work/detail-pane.js | chat, core, home, schedule, todo |
 | `vApproval` | work/approval-mail.js | core |
+| `vBbs` | work/boards.js | core |
 | `vDocs` | work/docs.js | core |
 | `vMail` | work/approval-mail.js | core |
 | `vNotifications` | work/notifications-people.js | core |
@@ -475,11 +481,12 @@
 
 ### drafting: 기안 준비: 기안 패턴 학습·자동 입력, 지급·물품, 운영계획, 결과보고
 
-공개 이름 23개.
+공개 이름 24개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `applyMyApprovalLine` | drafting/draft-engine.js | budget |
+| `askDraftLine` | drafting/approval-line.js | budget |
 | `AUTO` | drafting/draft-engine.js | attendance, budget, chat, core, safety |
 | `autoStartDraft` | drafting/payment-goods.js | chat, core |
 | `fillDraft` | drafting/draft-engine.js | work |
@@ -659,7 +666,7 @@
 | `S.apTab` | work |  |  | 3 |
 | `S.apStatus` | work |  |  | 1 |
 | `S.apTabPinned` | work |  |  | 2 |
-| `S.appsC` | schedule |  |  | 4 |
+| `S.appsC` | schedule |  |  | 5 |
 | `S.att` | attendance |  |  | 2 |
 | `S.autoForm` | settings |  |  | 1 |
 | `S.autoManageOpen` | settings |  |  | 1 |

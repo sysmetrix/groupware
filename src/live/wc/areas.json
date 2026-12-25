@@ -179,6 +179,9 @@
         "apMoreWatch",
         "autoMoreWatch",
         "apSearch",
+        "bbsEnsure",
+        "bndEnsure",
+        "vBbs",
         "apFGo",
         "approvalSetTab",
         "autoFillMail",
@@ -236,6 +239,7 @@
       "exports": [
         "AUTO",
         "applyMyApprovalLine",
+        "askDraftLine",
         "autoStartDraft",
         "draftTempUrl",
         "fillDraft",

@@ -56,7 +56,7 @@ test('pickRefDoc reports interruption without cancelling a dialog after its open
 
 test('fillDraft passes its live guard to every async draft helper', () => {
   assert.match(source, /pickBinder\(f, m\.binder, guard\)/);
-  assert.match(source, /applyMyApprovalLine\(f, guard\)/);
+  assert.match(source, /applyMyApprovalLine\(f, guard, line\)/);
   assert.match(source, /pickRefDoc\(f, spec\.ref\.title, spec\.ref\.docNo, guard\)/);
   assert.match(source, /const r = await fn\(live\)/);
 });

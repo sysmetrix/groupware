@@ -95,6 +95,15 @@
   HOME_ACTS.selDoc = (el, v, e) => { HOME_ACTS.apOpen(el, v, e); };
   HOME_ACTS.reloadRouting = async (el, v, e) => { toast('배부·접수 이력을 읽는 중…'); await loadRouting(true); render(); };
   HOME_ACTS.mailFilter = (el, v, e) => { S.mailFilter = v; S.mailFilterAuto = false; renderMain(); if (v === 'receipt' && typeof mailReceiptOpen === 'function') mailReceiptOpen(); };
+  HOME_ACTS.dfMode = (el, v) => { dfState().mode = v === 'binder' ? 'binder' : 'find'; renderMain(); };
+  HOME_ACTS.bbsReload = () => { bbsLoad(); };
+  HOME_ACTS.bbsPick = (el, v) => { bbsPick(v); };
+  HOME_ACTS.bbsMore = () => { bbsPosts(); };
+  HOME_ACTS.bbsUnread = (el, v) => { BBS.unread = v === 'unread'; renderMain(); };
+  HOME_ACTS.bndReload = () => { bndLoad(); };
+  HOME_ACTS.bndPick = (el, v) => { bndPick(v); };
+  HOME_ACTS.bndMore = () => { bndDocs(); };
+  HOME_ACTS.bndCsv = () => { bndCsv(); };
   HOME_ACTS.mailReceiptReload = () => { mailReceiptLoad(); };
   HOME_ACTS.mailReceiptAll = (el, v) => { MRC.all = v === 'all'; mailReceiptDraw(); root.querySelector(`[data-act="mailReceiptAll"][data-v="${MRC.all ? 'all' : 'left'}"]`)?.focus(); };
   HOME_ACTS.selMail = (el, v, e) => { if (!leavePane()) return; S.sel = {type: 'mail', box: el.dataset.box, uid: el.dataset.uid}; S.pane.url = ''; renderMain(); renderPane(); };
