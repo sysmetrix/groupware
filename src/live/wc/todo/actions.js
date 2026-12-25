@@ -15,6 +15,7 @@
     if (!link || link.kind !== 'web') { toast('열 수 없는 주소입니다.'); return; }
     window.open(link.url, '_blank', 'noopener,noreferrer');
   };
+  HOME_ACTS.boardDoneAll = () => { boardDoneAll = !boardDoneAll; boardRefresh(); $('[data-act="boardDoneAll"]')?.focus({preventScroll: true}); };
   HOME_ACTS.markDone = (el, v, e) => { e.stopPropagation(); const k = el.dataset.k; return donePress(el, e, () => markDoneKeys([k])); };
   HOME_ACTS.rmSnooze = (el) => { snooze([el.dataset.k]); closeOverlay(); };
   HOME_ACTS.rmTodo = (el) => { const x = S.a.actions.find(a => a.key === el.dataset.k); closeOverlay(); if (x) addTodo(x.title, x.deadline && x.deadline.date || '', x.kind, x.url, x.key); };

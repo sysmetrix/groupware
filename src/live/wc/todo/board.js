@@ -59,18 +59,20 @@
 <div class="d">${kind}${c.b === 'done' ? (todo ? ' · 완료' : ' · 숨김') : ''}</div>
 <div ${c.open ? `role="button" tabindex="0" data-act="boardCard" data-k="${k}" aria-label="${title} 내용 보기"` : ''}>${title}</div><div class="d">${esc(c.sub)}</div>
 ${c.locked ? '' : `<button class="btn sm" data-act="boardMove" data-k="${k}" aria-haspopup="dialog" aria-label="${title} 계획 이동">계획 이동</button>`}
-${todo ? `<div class="acts u-mt-6px"><button class="btn sm" data-act="todoEdit" data-id="${esc(c.id.slice(5))}" aria-label="${title} 고치기">고치기</button><button class="btn sm danger" data-act="todoDel" data-id="${esc(c.id.slice(5))}" aria-label="${title} 지우기">지우기</button></div>` : ''}</div>`;
+${todo ? `<div class="acts u-mt-6px"><button class="btn sm" data-act="todoEdit" data-id="${esc(c.id.slice(5))}" aria-label="${title} 수정">수정</button><button class="btn sm danger" data-act="todoDel" data-id="${esc(c.id.slice(5))}" aria-label="${title} 삭제">삭제</button></div>` : ''}</div>`;
   }
   // 보드는 한 곳에 두고 나누는 기준만 고른다. 계획 = 이 PC에서 언제 할지, 진행률 = 그룹웨어 ToDo 진행률.
   const boardBy = () => (typeof TD === 'object' && TD && TD.boardBy === 'rate' && typeof todoKanbanHtml === 'function' ? 'rate' : 'plan');
   const boardBySeg = () => typeof todoKanbanHtml === 'function' ? `<div class="bar bd-by"><span class="muted">나누는 기준</span>${segBar('나누는 기준', 'boardBy', [['plan', '언제 할지'], ['rate', '진행률']], boardBy())}</div>` : '';
   function boardRefresh() { const el = $('#bdCols'); if (el) el.innerHTML = boardBy() === 'rate' ? (TD.list ? todoKanbanHtml() : todoListHtml()) : boardColsHtml(); }
+  const BOARD_DONE_MAX = 8; // 끝낸 카드가 쌓여 보드가 끝없이 길어지지 않게 먼저 이만큼만 보인다
+  let boardDoneAll = false;
   function boardColsHtml() {
     if (typeof planStampOld === 'function') planStampOld();
     const cards = [];
     for (const x of S.a.actions) if (onBoard(x) && !boardLinked(x)) cards.push({id: x.key, kind: 'act', b: bucketOfAction(x), title: x.title, sub: x.headline || x.kind, pri: x.priority, open: true, locked: boardLocked(x)});
     for (const t of S.todos) cards.push({id: `todo:${t.id}`, kind: 'todo', b: bucketOfTodo(t), title: t.title, open: boardGwTodo(`todo:${t.id}`) || !!t.url, sub: `${t.due ? `기한 ${t.due.slice(5).replace('-', '/')} (${ddayText(R.dday(t.due))})` : '기한 없음'}${t.source ? ' · ' + t.source : ''}`});
-    return `<div class="board">${BUCKETS.map(([b, n]) => { const cs = cards.filter(c => c.b === b); return `<section class="col" aria-label="${n}, ${cs.length}건" ${b === 'wait' ? '' : `data-drop="${b}"`}><div class="col-h"><span>${n}</span><span class="muted">${cs.length}</span></div>${cs.map(boardCardHtml).join('') || `<div class="hint">${b === 'wait' ? '결재 대기 항목이 없습니다' : '계획된 항목이 없습니다'}</div>`}</section>`; }).join('')}</div>`;
+    return `<div class="board">${BUCKETS.map(([b, n]) => { const cs = cards.filter(c => c.b === b); return `<section class="col" aria-label="${n}, ${cs.length}건" ${b === 'wait' ? '' : `data-drop="${b}"`}><div class="col-h"><span>${n}</span><span class="muted">${cs.length}</span></div>${(b === 'done' && !boardDoneAll ? cs.slice(0, BOARD_DONE_MAX) : cs).map(boardCardHtml).join('') + (b === 'done' && cs.length > BOARD_DONE_MAX ? `<button type="button" class="btn sm ghost" data-act="boardDoneAll" aria-expanded="${!!boardDoneAll}">${boardDoneAll ? '접기' : `${cs.length - BOARD_DONE_MAX}건 더 보기`}</button>` : '') || `<div class="hint">${b === 'wait' ? '결재 대기 항목이 없습니다' : '계획된 항목이 없습니다'}</div>`}</section>`; }).join('')}</div>`;
   }
   function vBoard() {
     const rate = boardBy() === 'rate', bad = typeof TD === 'object' && TD && typeof todoGwOk === 'function' && todoGwOk() && !TD.list && TD.err;

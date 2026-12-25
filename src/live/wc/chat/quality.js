@@ -111,7 +111,7 @@
     if (!a.compare) return run0(a, ctx);
     const [p, c] = [await run0({week: 'last', draft: true}, ctx), await run0({week: 'this', draft: true}, ctx)];
     if (!p.ok || !c.ok) return p.ok ? c : p;
-    const nums = r => { const txt = String(r.llm || ''), w = txt.match(/기안·보고\s*(\d+)건\s*\(결재완료\s*(\d+),\s*진행\s*(\d+)\)/), m = txt.match(/복무 신청\s*(\d+)건/); return {all: (r.data && r.data.count) || 0, work: w ? +w[1] : 0, done: w ? +w[2] : 0, going: w ? +w[3] : 0, personal: m ? +m[1] : 0}; };
+    const nums = r => { const txt = String(r.llm || ''), w = txt.match(/기안·보고\s*(\d+)건\s*\(결재완료\s*(\d+),\s*진행\s*(\d+)\)/), m = txt.match(/복무 신청\s*(\d+)건/); return {all: (r.data && r.data.count) || 0, work: w ? +w[1] : 0, done: w ? +w[2] : 0, going: w ? +w[3] : 0, personal: (r.data && r.data.personal) ?? (m ? +m[1] : 0)}; };
     const A = nums(p), B = nums(c), md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`, sign = n => (n > 0 ? `+${n}` : String(n));
     const text = `지난주(${md(p.data.from)}~${md(p.data.to)}) 상신 ${A.all}건 → 이번 주(${md(c.data.from)}~${md(c.data.to)}) ${B.all}건(${sign(B.all - A.all)}).\n• 기안·보고: ${A.work}건 → ${B.work}건(${sign(B.work - A.work)}), 이번 주 결재완료 ${B.done}건·진행 ${B.going}건\n• 복무 신청: ${A.personal}건 → ${B.personal}건\n상신 문서 목록 기준이라 회의·외부 활동 같은 실적은 포함되지 않습니다. 이번 주는 오늘까지입니다.`;
     return {ok: true, text, llm: `지난주 ${A.all}건, 이번 주 ${B.all}건.`, data: {last: A, this: B}, cards: [...(p.cards || []).filter(x => x.type === 'note'), ...(c.cards || [])]};
@@ -181,8 +181,8 @@
   { const def = CHAT_TOOLS.get('get_weekly_summary'); if (def) { const run0 = def.run; def.run = async (a, ctx) => {
     const r = await run0(a, ctx);
     if (!r || !r.ok || a.compare || !/(문단|문장으로|줄글|서술|한\s*단락)/.test((ctx && ctx.userText) || '') || typeof r.llm !== 'string') return r;
-    const txt = r.llm, w = txt.match(/기안·보고\s*(\d+)건\s*\(결재완료\s*(\d+),\s*진행\s*(\d+)\)/), m = txt.match(/복무 신청\s*(\d+)건/);
-    const titles = [...txt.matchAll(/^\s+-\s+(.+?)(?:\s+\(.*\))?$/gm)].map(x => x[1].replace(/\s*—.*$/, '')).slice(0, 3);
+    const txt = r.llm, w = txt.match(/기안·보고\s*(\d+)건\s*\(결재완료\s*(\d+),\s*진행\s*(\d+)\)/), m = r.data && r.data.personal ? [0, r.data.personal] : txt.match(/복무 신청\s*(\d+)건/);
+    const titles = [...txt.split('○ 접수 처리')[0].matchAll(/^\s+-\s+(.+?)(?:\s+\(.*\))?$/gm)].map(x => x[1].replace(/\s*—.*$/, '')).slice(0, 3);
     const span = (r.text.match(/^(.+?\))\s*상신/) || [])[1] || '이번 주';
     const para = `${span}에는 기안·보고 ${w ? w[1] : 0}건(결재완료 ${w ? w[2] : 0}건, 진행 ${w ? w[3] : 0}건)을 처리했습니다.${titles.length ? ` 주요 업무는 ${titles.join(', ')} 등입니다.` : ''}${m ? ` 이 밖에 복무 신청 ${m[1]}건이 있었습니다.` : ''}`;
     copyText(para);

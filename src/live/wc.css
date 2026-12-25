@@ -1037,7 +1037,9 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc main nav,.wc aside nav,.wc.dark main nav,.wc.dark aside nav{grid-row:auto;display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px;padding:0;overflow:visible;background:none;border:0}
 .wc main nav.bar [role="status"]{font-size:13px;color:var(--muted)}
 /* 할 일 보드: 카드마다 되풀이되는 버튼은 작고 조용하게, 종류는 왼쪽 선 색으로 */
-.wc .board{gap:12px}
+.wc .board{gap:12px;grid-template-columns:repeat(7,minmax(150px,1fr))}
+.wc :where(a[href]:not([class])){color:var(--accent)}
+.wc .org-other{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
 .wc .col{padding:10px 8px}
 .wc .col .col-h{font-size:13px;font-weight:700;color:var(--fg-secondary);padding:0 4px}
 .wc .col .hint{border-color:var(--line2);border-radius:12px;font-size:13px}
@@ -1300,7 +1302,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 /* 좁아진 본문(처리 창을 열었을 때): 결재 목록은 제목 칸이 글자 두세 자 폭으로 찌그러지지 않게 보낸 곳·상태를 제목 아래로 내린다(추천은 처리 창에 있다) */
 .wc .ap-narrow{display:none}
 @container (max-width:680px){.wc .bar .seg{flex-wrap:wrap}}
-@container (max-width:680px){.wc table.apt .ap-from,.wc table.apt .ap-st,.wc table.apt .ap-rec{display:none}.wc table.apt .ap-narrow{display:block}.wc table.apt td,.wc table.apt th{padding-left:10px;padding-right:10px}}
+@container (max-width:680px){.wc table.apt .ap-from,.wc table.apt .ap-st,.wc table.apt .ap-rec{display:none}.wc table.apt .ap-narrow{display:block}.wc table.apt td,.wc table.apt th{padding-left:10px;padding-right:10px}.wc table.apt tr[class*="ap-k-"] td:first-child{padding-left:18px}}
 /* 좁은 창(1050px 이하)에서 처리 창을 열면 목록이 숨는데, 남은 경계선이 그 자리를 차지해 처리 창이 아래 줄로 밀리고 위가 비었다 */
 /* 네 글자 확장자(HWPX)가 두 줄로 꺾이지 않게 폭을 글자에 맞춘다 */
 .wc .file .ext{width:auto;min-width:34px;padding:0 5px;white-space:nowrap}
@@ -2008,6 +2010,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc.dark{--wx-cloud:#4a5d65;--wx-cloud-s:#93aab4;--wx-moon:#ecd88f;--wx-rain:#6bb4ee;--wx-snow:#a8d6f2;--wx-g1:#6bb4ee}
 .wc #hmInfo>.hm-card{padding:20px 0;border-top:1px solid var(--line)}
 .wc #hmWx>.hm-card{padding:4px 0 20px;border-bottom:1px solid var(--line)}
+.wc .hm3-rail #hmWx>.hm-card{padding-bottom:0;border-bottom:0}.wc #hmInfo>.hm-card:first-child{padding-top:0;border-top:0}
 .wc #hmInfo{margin-top:8px}.wc #hmInfo:empty,.wc #hmWx:empty{display:none}
 .wc .hm-sub{font-size:13px;font-weight:500;color:var(--muted)}
 .wc .hm-wx .hm-card-h,.wc .hm-pol .hm-card-h,.wc .hm-news .hm-card-h{margin-bottom:10px;flex-wrap:wrap}
@@ -2732,6 +2735,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 #wc.navmini nav{padding:10px 6px}
 #wc.navmini nav a{position:relative;flex-direction:column;justify-content:center;gap:3px;min-height:56px;padding:6px 2px}
 #wc.navmini nav .nav-label{display:none}
+#wc.navmini nav .nav-g{border-bottom:0;padding-bottom:0}
 #wc.navmini nav .nav-g+.nav-g{border-top:1px solid var(--line);padding-top:8px}
 #wc.navmini nav a .lb{display:block;flex:none;max-width:100%;font-size:12px;line-height:1.2;letter-spacing:-.04em;text-align:center}
 #wc.navmini nav a .n{position:absolute;top:2px;right:5px;width:max-content;min-width:18px;height:18px;white-space:nowrap;margin:0;padding:0 5px;background:var(--pri);color:var(--pri-fg);box-shadow:0 0 0 2px var(--bg)}
@@ -3234,6 +3238,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 }
 /* v1.137 결재 목록 찾기·그룹웨어 현황 이름표·검색 안내 */
 .wc .ap-q{flex:0 0 260px}.wc .ap-q .inp{width:100%;height:32px}.wc .pgh .tools:has(>.ap-q){flex-wrap:nowrap;align-items:center}
+@container (max-width:760px){#wc .pgh .tools:has(>.ap-q){flex-wrap:wrap;margin-left:0}}
 .wc .ap-mcl{align-self:center;padding-right:2px;color:var(--muted)}
 .wc .ap-qnote{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:13px}
 /* v1.139 기안 상세검색 칸 */
@@ -3710,7 +3715,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .rp-metrics-4{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:720px){.wc .rp-metrics-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .wc .rp-brief-full .rp-preview-full{margin-top:12px}
-.wc .rp-brief-full .rp-frame{min-height:540px}
+.wc .rp-brief-full .rp-frame{min-height:320px}
 .wc main>.ov-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 32px;align-items:stretch}
 @media(max-width:900px){.wc main>.ov-cards{grid-template-columns:minmax(0,1fr)}}
 .wc .ov-line{margin:0 0 14px;font-size:14px;color:var(--fg-secondary)}.wc .ov-line b{color:var(--fg)}

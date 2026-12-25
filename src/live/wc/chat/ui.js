@@ -130,7 +130,7 @@
     if (!d.loaded) return wrap(`<div class="ch-bubble">${S.error ? '그룹웨어 자료를 읽지 못했습니다. 위쪽의 새로 고침을 누른 뒤 다시 확인해 주세요.' : '<span class="ch-dots" aria-hidden="true"><i></i><i></i><i></i></span> 그룹웨어 자료를 읽고 있습니다.'}</div>`);
     const total = d.urgent + d.todo + d.check, teamGap = !!(d.teamLoading || d.teamError || d.teamUnknown);
     const next = R.homeNextAction(d.mine.map(x => ({key: x.key, title: x.title, state: stateOf(x)})));
-    const b = R.homeBriefing({urgent: d.urgent, total, wait: d.wait, events: d.scheduleUnknown || teamGap ? null : d.events.length, away: teamGap ? null : d.away.length, unread: d.unread, leave: d.leave, refN: d.refN, gaps: d.taskGaps, first: next ? next.title : ''});
+    const b = R.homeBriefing({urgent: d.urgent, total, wait: d.wait, events: d.scheduleUnknown || teamGap ? null : d.events.length, away: teamGap ? null : R.homeAwayCount(d.away).away, unread: d.unread, leave: d.leave, refN: d.refN, gaps: d.taskGaps, first: next ? next.title : ''});
     // 숫자와 '먼저 볼 일'은 홈의 카드와 숫자 줄에 이미 있다. 여기서는 되풀이하지 않고 무엇을 맡길 수 있는지만 건넨다.
     const say = next ? '메일·일정·결재를 물어보세요. 신청과 예약은 확인 후 진행합니다.' : total ? '처리·확인할 일은 할 일 목록에 있습니다. 궁금한 것을 물어보세요.' : d.taskGaps ? '확인된 처리할 일이 없습니다. 궁금한 것을 물어보세요.' : '새로 도착한 처리할 일이 없습니다. 궁금한 것을 물어보세요.';
     return wrap(`<div class="ch-bubble">${say}${b.note ? `<br><span class="ch-brief-note">${esc(b.note)}</span>` : ''}</div><div class="ch-actions"><button class="ch-btn ch-btn-ghost" data-act="chatChip" data-v="아침 브리핑 해줘">오늘 브리핑 듣기</button><button class="ch-btn ch-btn-ghost" data-act="chatChip" data-v="뭘 할 수 있어?">할 수 있는 일 보기</button></div>`);

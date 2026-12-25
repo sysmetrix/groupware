@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {homeAwayCount} from '../src/live/home-model.mjs';
 
 const calendar = readFileSync(new URL('../src/live/wc/schedule/calendar.js', import.meta.url), 'utf8');
 const home = readFileSync(new URL('../src/live/wc/work/approval-mail.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../src/live/wc/home/home-rail-view.js', import.meta.url), 'utf8');
@@ -17,6 +18,7 @@ async function failedTeam({attendanceFails = false, plannedFails = false} = {}) 
       teamPlanned: () => plannedFails ? Promise.reject(new Error('신청 실패')) : Promise.resolve({apps: [], me: 'tester'}),
     },
     R: {
+      homeAwayCount,
       kstNow: () => ({date: '2026-11-14'}),
       appInfoIndex: () => ({}), expandPlanned: () => [], buildTeamCalendar: () => ({byDate: {}, depts: [], problems: []}),
     },
@@ -45,6 +47,7 @@ test('직원 근태 오류는 홈 자리 비움 현황에서 조회 실패로 �
     mineVisible: () => [], visibleActions: () => [], isMine: () => true, stateOf: () => '',
     esc: x => String(x),
     R: {
+      homeAwayCount,
       kstNow: () => ({date: '2026-11-14'}),
       homeNextAction: () => null, homeTimelineCompact: () => ({rows: [], more: 0}), homeAwayLine: () => '',
     },

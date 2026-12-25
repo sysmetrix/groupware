@@ -208,6 +208,12 @@ export function homeDayInfo({date = '', holidays = []} = {}) {
   return {date, dow: HMO_DOW[w], weekend: w === 0 || w === 6, holiday, next, nextLabel, label: `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일 ${HMO_DOW[w]}요일`};
 }
 
+/** 오늘 목록에서 자리 비운 사람과 휴일·시간외로 일하는 사람을 나눠 센다(나는 빼고, 한 사람은 한 번). 홈·비서 대화·브리핑이 같은 수를 말하게 한다. */
+export function homeAwayCount(list) {
+  const key = x => x.emp ? 'id:' + String(x.emp) : 'name:' + String(x.name || '') + '\u0000' + String(x.dept || '');
+  const on = (Array.isArray(list) ? list : []).filter(x => x && !x.mine), duty = x => x.kind === 'ot' || x.kind === 'swap';
+  return {away: new Set(on.filter(x => !duty(x)).map(key)).size, duty: new Set(on.filter(duty).map(key)).size};
+}
 /** 비서가 먼저 건네는 브리핑(조회된 숫자만 문장으로 옮긴다. 값이 null이면 '확인 불가'로 남긴다). */
 export function homeBriefing({urgent = 0, total = 0, wait = 0, events = 0, away = null, unread = null, leave = '', refN = 0, weekend = false, nextLabel = '', gaps = false, first = ''} = {}) {
   const u = hmoN(urgent), t = hmoN(total);

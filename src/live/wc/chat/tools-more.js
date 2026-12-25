@@ -73,16 +73,17 @@
       // 그룹웨어 월 집계는 확정('승인')된 날만 더한다. 미확정 일수와 승인된 시간외 신청 시간을 함께 보여 준다(v0.87.0).
       const pend = R.cuWorkPending(Array.isArray(at.days) ? at.days : [], {until: R.kstNow(new Date()).date.replace(/-/g, '')});
       const ot = at.overtime, otSum = ot && !ot.appsError && Array.isArray(ot.apps) ? R.cuOvertimeSum(ot.apps, {me: ot.me, month: String(mo.from || '').slice(0, 6)}) : null;
-      bits.push(monthOk ? `${mLabel} 그룹웨어 근무시간 집계는 ${chatMin(mo.recognizedMin)}입니다(기본 ${chatMin(mo.basicMin)}, 시간외 ${chatMin(mo.overtimeMin)}, 야간 ${chatMin(mo.nightMin)}).` : `${mLabel} 근무시간 집계는 읽지 못했습니다.`);
+      // 그룹웨어 월 집계는 응답하지 않는 때가 있다(2026-12 현재 404). 그때는 근태 화면의 주차별 근무시간과 같은 값을 말한다.
+      const whd = typeof workHoursToDate === 'function' ? workHoursToDate() : null;
+      bits.push(monthOk ? `${mLabel} 그룹웨어 근무시간 집계는 ${chatMin(mo.recognizedMin)}입니다(기본 ${chatMin(mo.basicMin)}, 시간외 ${chatMin(mo.overtimeMin)}, 야간 ${chatMin(mo.nightMin)}).` : whd ? `${mLabel} 근무시간은 ${whd.upTo || '오늘'}까지 ${whd.total}시간입니다(근태 화면의 주차별 근무시간과 같은 계산: 신청서와 지문 기준). 그룹웨어의 확정 집계는 읽지 못했습니다.` : `${mLabel} 근무시간 집계는 읽지 못했습니다.`);
       if (monthOk && pend.pending) bits.push(`다만 지금까지 근무일 ${pend.workdays}일 중 ${pend.pending}일은 아직 집계가 확정되지 않아(대기·이상근태 등) 이 값에 빠져 있습니다. 실제 근무시간보다 적게 보일 수 있습니다.`);
       // v1.61: 주차별 근무시간 표와 같은 인정 시간(신청 시간 안에서 지문만큼)을 먼저 말하고 신청 시간을 함께 적는다. 계산하지 못했으면 그렇다고 밝힌다.
-      const whd = typeof workHoursToDate === 'function' ? workHoursToDate() : null;
       if (whd) bits.push(`이번 달 초과근무는 ${whd.upTo || '오늘'}까지 ${whd.ot}시간입니다(주차별 근무시간 기준: 신청 시간 안에서 지문만큼 인정${whd.unsure ? `, 지문이 빠진 ${whd.unsure}일은 신청대로 임시 포함` : ''}).`);
       if (otSum) bits.push(otSum.count ? `승인된 시간외 신청은 ${otSum.count}건, 신청 시간 합계 ${chatMin(otSum.minutes)}입니다${otSum.pending ? `(결재 중 ${otSum.pending}건 별도)` : ''}.${whd ? '' : ' 지문 반영 시간은 아직 계산하지 못했습니다.'}` : `이번 달 승인된 시간외 신청은 없습니다${otSum.pending ? `(결재 중 ${otSum.pending}건)` : ''}.`);
       bits.push('기록 없음은 지문 기록이 조회되지 않았다는 뜻이며 근태 이상 판정이 아닙니다.');
-      const llm = `${mLabel} 근무시간 확정 집계 ${monthOk ? chatMin(mo.recognizedMin) : '확인 불가'}${pend.pending ? ` (미확정 ${pend.pending}일)` : ''}${whd ? `, 초과근무(지문 반영) ${whd.ot}시간` : ''}${otSum ? `, 승인된 시간외 신청 ${otSum.count}건(${chatMin(otSum.minutes)})` : ''}.`;
+      const llm = `${mLabel} 근무시간 ${monthOk ? `확정 집계 ${chatMin(mo.recognizedMin)}` : whd ? `${whd.upTo || '오늘'}까지 ${whd.total}시간(신청서·지문 계산, 그룹웨어 확정 집계는 확인 불가)` : '확정 집계 확인 불가'}${monthOk && pend.pending ? ` (미확정 ${pend.pending}일)` : ''}${whd ? `, 초과근무(지문 반영) ${whd.ot}시간` : ''}${otSum ? `, 승인된 시간외 신청 ${otSum.count}건(${chatMin(otSum.minutes)})` : ''}.`;
       return {ok: true, text: bits.join('\n'), llm, data: {month_recognized: monthOk ? chatMin(mo.recognizedMin) : '', month_overtime: monthOk ? chatMin(mo.overtimeMin) : '', pending_days: pend.pending, overtime_applied: otSum ? chatMin(otSum.minutes) : '', overtime_recognized: whd ? `${whd.ot}시간` : '', today_recorded: !!(chatHm4(td.come) || chatHm4(td.leave))},
-        cards: [...(monthOk ? [{type: 'kpi', items: [{label: `${mLabel} 집계(확정분)`, value: chatMin(mo.recognizedMin), tone: 'info'}, ...(whd ? [{label: '초과근무(지문 반영)', value: `${whd.ot}시간`, tone: whd.ot ? 'todo' : 'info'}] : []), ...(otSum ? [{label: '시간외 신청(승인)', value: chatMin(otSum.minutes), tone: otSum.minutes ? 'todo' : 'info'}] : [{label: '시간외', value: chatMin(mo.overtimeMin), tone: Number(mo.overtimeMin) ? 'todo' : 'info'}]), ...(pend.pending ? [{label: '집계 미확정', value: `${pend.pending}일`, tone: 'todo'}] : []), {label: '오늘 출근', value: td.error ? '확인 불가' : chatHm4(td.come) || '기록 없음', tone: 'info'}, {label: '오늘 퇴근', value: td.error ? '확인 불가' : chatHm4(td.leave) || '기록 없음', tone: 'info'}]}] : []), nav]};
+        cards: [...(!monthOk && whd ? [{type: 'kpi', items: [{label: `${mLabel} 근무시간(${whd.upTo || '오늘'}까지)`, value: `${whd.total}시간`, tone: 'info'}, {label: '초과근무(지문 반영)', value: `${whd.ot}시간`, tone: whd.ot ? 'todo' : 'info'}]}] : []), ...(monthOk ? [{type: 'kpi', items: [{label: `${mLabel} 집계(확정분)`, value: chatMin(mo.recognizedMin), tone: 'info'}, ...(whd ? [{label: '초과근무(지문 반영)', value: `${whd.ot}시간`, tone: whd.ot ? 'todo' : 'info'}] : []), ...(otSum ? [{label: '시간외 신청(승인)', value: chatMin(otSum.minutes), tone: otSum.minutes ? 'todo' : 'info'}] : [{label: '시간외', value: chatMin(mo.overtimeMin), tone: Number(mo.overtimeMin) ? 'todo' : 'info'}]), ...(pend.pending ? [{label: '집계 미확정', value: `${pend.pending}일`, tone: 'todo'}] : []), {label: '오늘 출근', value: td.error ? '확인 불가' : chatHm4(td.come) || '기록 없음', tone: 'info'}, {label: '오늘 퇴근', value: td.error ? '확인 불가' : chatHm4(td.leave) || '기록 없음', tone: 'info'}]}] : []), nav]};
     },
   });
 
@@ -190,13 +191,14 @@
       }
       const l = lists[queue], label = CHAT_AP_LABEL[queue], nav = {type: 'nav', label: `${label} 목록 화면 열기`, view: 'approval', v: queue};
       if (!l || l.error) return {ok: false, text: `${label} 목록을 읽지 못했습니다. 0건이라는 뜻이 아니니 결재 화면에서 확인해 주세요.`, cards: [nav]};
-      let docs = l.docs || [], head;
-      const total = cnt(queue), partial = total > docs.length ? ` 최근 ${docs.length}건만 읽었습니다.` : '';
+      const read = (l.docs || []).length, recvN = queue === 'submitted' ? (l.docs || []).filter(d => d.form === '접수문서').length : 0; // 상신문서함에는 내가 접수한 문서도 함께 온다
+      let docs = recvN ? l.docs.filter(d => d.form !== '접수문서') : l.docs || [], head;
+      const total = cnt(queue), partial = total > read ? ` 최근 ${read}건만 읽었습니다.` : '';
       if (queue === 'submitted') {
         const stalled = R.stalledSubmitted(inProg, new Date());
-        head = `조회된 내가 올린 문서 가운데 결재가 진행 중인 것은 ${inProg.length}건입니다${stalled.length ? `(이 중 ${stalled.length}건은 이틀 넘게 멈춰 있습니다)` : ''}. 조회 기간의 상신문서는 모두 ${total}건입니다.${partial}`;
+        head = `조회된 내가 올린 문서 가운데 결재가 진행 중인 것은 ${inProg.length}건입니다${stalled.length ? `(이 중 ${stalled.length}건은 이틀 넘게 멈춰 있습니다)` : ''}. 조회 기간의 상신문서는 ${recvN ? '내가 접수한 문서를 포함해 ' : ''}모두 ${total}건입니다.${partial}`;
         const ids = new Set(inProg.map(d => d.docId)); docs = [...inProg, ...docs.filter(d => !ids.has(d.docId))];
-        if (a.status) { const n0 = docs.length, w = String(a.status).slice(0, 10); docs = docs.filter(d => String(d.status || '').includes(w)); const rc = /반려|회수/.test(w) && (S.a.approval.counts || []).find(c => c.name === '반려/회수문서'); head = `내가 올린 문서 최근 ${n0}건 가운데 ${w} 상태는 ${docs.length ? docs.length + '건입니다.' : '없습니다.'}${rc ? (+(rc.total ?? rc.count) ? ` 그룹웨어 반려/회수 문서함에는 ${rc.total ?? rc.count}건이 있습니다.` : ' 그룹웨어 반려/회수 문서함도 비어 있습니다.') : total > n0 ? ` 그 이전 ${total - n0}건은 읽지 않았습니다.` : ''}`; }
+        if (a.status) { const n0 = docs.length, w = String(a.status).slice(0, 10); docs = docs.filter(d => String(d.status || '').includes(w)); const rc = /반려|회수/.test(w) && (S.a.approval.counts || []).find(c => c.name === '반려/회수문서'); head = `내가 올린 문서 최근 ${n0}건 가운데 ${w} 상태는 ${docs.length ? docs.length + '건입니다.' : '없습니다.'}${rc ? (+(rc.total ?? rc.count) ? ` 그룹웨어 반려/회수 문서함에는 ${rc.total ?? rc.count}건이 있습니다.` : ' 그룹웨어 반려/회수 문서함도 비어 있습니다.') : total > read ? ` 그 이전 ${total - read}건은 읽지 않았습니다.` : ''}`; }
       } else if (queue === 'pending') head = total ? `내가 결재할 문서는 ${total}건입니다.${partial}` : `내가 결재할 문서는 없습니다. 내가 올려 결재를 기다리는 문서는 ${lists.submitted && !lists.submitted.error ? inProg.length + '건' : '확인 불가'}입니다.`;
       else if (queue === 'viewing') { const un = docs.filter(d => d.unread).length; head = `열람문서는 ${total}건이고, 읽은 범위에서 안 읽은 것은 ${un}건입니다.${partial}`; docs = [...docs.filter(d => d.unread), ...docs.filter(d => !d.unread)]; }
       else head = `${label}는 부서 전체 기준 ${total}건입니다.${partial}`;
@@ -207,9 +209,9 @@
         if (explicit && typeof R.cuPeriod === 'function') {
           const t8 = td.replace(/-/g, ''), y8 = new Date(Date.parse(td + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10).replace(/-/g, '');
           const p = /오늘/.test(ut) ? {from: t8, to: t8, label: '오늘'} : /어제/.test(ut) ? {from: y8, to: y8, label: '어제'} : R.cuPeriod(ut, td);
-          const n0 = docs.length; docs = docs.filter(d => d8(d) && d8(d) >= p.from && d8(d) <= p.to);
+          docs = docs.filter(d => d8(d) && d8(d) >= p.from && d8(d) <= p.to);
           const prog = docs.filter(d => inProg.some(x => x.docId === d.docId)).length;
-          head = `${p.label} ${queue === 'submitted' ? '내가 올린 문서' : label}는 ${docs.length}건입니다${queue === 'submitted' && docs.length ? (prog ? `(결재 진행 중 ${prog}건)` : docs.every(d => /완료|종결/.test(d.status || '')) ? '(모두 결재 완료)' : '(결재 진행 중인 건은 없음)') : ''}.${total > n0 ? ` 최근 ${n0}건 범위에서 찾았습니다.` : ''}`;
+          head = `${p.label} ${queue === 'submitted' ? '내가 올린 문서' : label}는 ${docs.length}건입니다${queue === 'submitted' && docs.length ? (prog ? `(결재 진행 중 ${prog}건)` : docs.every(d => /완료|종결/.test(d.status || '')) ? '(모두 결재 완료)' : '(결재 진행 중인 건은 없음)') : ''}.${total > read ? ` 최근 ${read}건 범위에서 찾았습니다.` : ''}`;
           scope = `\n기간: ${ymd8(p.from)} ~ ${ymd8(p.to)}`;
         }
         if (/급한|급해|긴급|시급|마감|기한/.test(ut) && queue !== 'submitted') {
@@ -389,7 +391,7 @@
       } else {
         const b = R.homeBriefing({urgent: d.urgent, total, weekend: day.weekend, nextLabel: day.nextLabel, gaps: d.taskGaps});
         lines.push(`${day.label} 브리핑입니다. ${b.lead}`);
-        lines.push(`• 7일 안에 닿는 기한 ${dlN ?? '확인 불가'}건`, `• 오늘 일정 ${d.scheduleUnknown ? '확인 불가' : d.events.length + '건'}, 부서 자리 비움 ${teamGap ? '확인 불가' : d.away.length + '명'}`);
+        lines.push(`• 7일 안에 닿는 기한 ${dlN ?? '확인 불가'}건`, `• 오늘 일정 ${d.scheduleUnknown ? '확인 불가' : d.events.length + '건'}, 부서 자리 비움 ${teamGap ? '확인 불가' : R.homeAwayCount(d.away).away + '명'}`);
         lines.push(`• 안 읽은 메일 ${d.unread == null ? '확인 불가' : '조회분 ' + d.unread + '건'}, 내가 결재할 문서 ${sum.pending ?? '확인 불가'}건, 기다리는 중 ${d.wait}건`);
         if (d.leave) lines.push(`• 남은 연차 ${d.leave}`);
         { const ea = typeof exaHomeCount === 'function' ? exaHomeCount() : null; if (ea && (ea.decide || ea.todo || ea.err)) { lines.push(`• 지출 점검: 먼저 판단할 일 ${ea.decide}건, 바로 결의서를 쓸 수 있는 일 ${ea.todo}건${ea.note || ''}`); cards.push({type: 'nav', label: '지출 점검 열기', view: 'budget', v: 'audit'}); } }

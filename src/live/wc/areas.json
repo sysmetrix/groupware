@@ -345,7 +345,7 @@
         "autoStartTimer",
         "autoTimer",
         "briefFrame",
-        "briefHtml",
+        "briefExportText", "briefHtml",
         "extConnCall",
         "extConnList",
         "extConnLoad",

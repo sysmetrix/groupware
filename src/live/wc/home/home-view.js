@@ -182,8 +182,7 @@
     const gap = d.taskGaps ? '확인된 ' : '';
     const todoTxt = [`그룹웨어 ${gap}처리·확인 ${d.mine.length}건${d.urgent ? `(바로 처리 ${d.urgent})` : ''}`, d.wait ? `기다리는 중 ${d.wait}건` : '', p ? p.text : ''].filter(Boolean).join(' · ') + (d.taskGaps ? ' (일부 자료 누락 가능)' : '');
     const teamGap = d.teamLoading || d.teamError || d.teamUnknown;
-    const awayPeople = new Set(d.away.filter(x => x && !x.mine && x.kind !== 'ot' && x.kind !== 'swap').map(x => x.emp ? 'id:' + String(x.emp) : 'name:' + String(x.name || '') + '\u0000' + String(x.dept || ''))).size;
-    const dutyPeople = new Set((d.away || []).filter(x => x && !x.mine && (x.kind === 'ot' || x.kind === 'swap')).map(x => x.emp ? 'id:' + String(x.emp) : 'name:' + String(x.name || ''))).size;
+    const {away: awayPeople, duty: dutyPeople} = R.homeAwayCount(d.away);
     const gwN = Number.isFinite(d.gwN) ? d.gwN : d.events.length, mineN = Math.max(0, d.events.length - gwN); // 내 외출·휴가를 '그룹웨어 일정'으로 세지 않는다
     const schedTxt = [d.scheduleUnknown ? '오늘 일정 일부 미확인' : `오늘 그룹웨어 일정 ${gwN}건`, mineN || teamGap || d.otUnknown ? `내 근태 ${mineN}건${teamGap || d.otUnknown ? ' (일부 미확인)' : ''}` : '', d.teamError ? '자리 비움 조회 실패' : d.teamLoading ? '자리 비움 확인 중' : d.teamUnknown ? '자리 비움 확인 불가' : `자리 비움 ${awayPeople}명`, dutyPeople ? `휴일·시간외 근무 ${dutyPeople}명` : '', d.resUnknown ? '' : `자원 예약 ${d.resources.length}건${d.resPartial ? '(일부 자원)' : ''}`].filter(Boolean).join(' · ');
     homeAttLast = {come: homeHm(d.attToday && d.attToday.come), leave: homeHm(d.attToday && d.attToday.leave), error: !d.attToday || !!d.attToday.error, workday: d.workday, remaining: null, check: d.attCheck, overtime: d.overtime || []};

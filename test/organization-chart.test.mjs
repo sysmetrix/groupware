@@ -38,15 +38,15 @@ test('조직도는 d 숫자 키만 선택 데이터로 읽고 비숫자 조직�
   const f = fixture(); await f.ctx.orgTest.peopleLoadTree();
   assert.deepEqual(Array.from(f.PEOPLE.tree, x => x.key), ['d1','d2','d3']);
   assert.match(source, /\^d\[0-9\]\+\$/);
-  assert.match(source, /노사협의회 등은 현재 조직도 API 조회 대상이 아닙니다/);
+  assert.doesNotMatch(source, /조직도 API|조회 키를|별도 조직키|분리된 조직 키/, '화면에 개발 용어를 쓰지 않는다');
 });
 
 test('분리 키는 숨기고 유효 이메일만 중복 제거하며 숨은 속성도 정리한다', async () => {
   const f = fixture(); await f.ctx.orgTest.peopleLoadTree(); await f.ctx.orgTest.peopleDept('d1');
   assert.equal(f.PEOPLE.items.length, 4, '무효 이메일 행은 보존하고 유효 이메일만 합쳐야 합니다');
   assert.equal(f.PEOPLE.items.filter(x => x.email === 'invalid-email').length, 2);
-  assert.equal(f.PEOPLE.orgNote, '분리 조직 계정을 함께 조회했으며, 같은 이메일은 한 번만 표시합니다.');
-  assert.equal(f.ctx.orgTest.peopleDisplayDept('부천시여성회관(지점)'), '부천시여성회관· 별도 조직키');
+  assert.equal(f.PEOPLE.orgNote, '그룹웨어에 둘로 나뉘어 등록된 부서라 함께 읽었습니다. 같은 사람은 한 번만 표시합니다.');
+  assert.equal(f.ctx.orgTest.peopleDisplayDept('부천시여성회관(지점)'), '부천시여성회관');
   assert.match(source, /peopleDisplayDept\(p\.dept\),p\.duty/);
   assert.match(source, /!peopleIsBranchNode\(x\) && !officialKeys\.has\(x\.key\)/);
 });

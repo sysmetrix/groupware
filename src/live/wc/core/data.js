@@ -20,6 +20,9 @@
       if (getUserKey() !== refreshOwner || (returnedOwner && refreshOwner !== 'default' && returnedOwner !== refreshOwner)) { S.error = '계정이 변경되어 이전 조회 결과를 폐기했습니다. 다시 새로고침해 주세요.'; S.raw = null; S.a = null; discarded = true; }
       else { deferRender = silent && isUserBusy(); ingest(raw, {deferBudgetInvalidation: deferRender}); loadForms(); }
       S.notLoadedTries = 0; S.notLoadedLogged = false;
+      // 로그인 전이라 기다린 기록은 읽기에 성공하면 해결된 것이다. 설정에 '오류 1건'으로 남지 않게 지운다.
+      const loginWait = x => !!x && (x.where === '로그인 대기' || (x.where === '자료 읽기' && /아직 로드되지 않았습니다/.test(x.msg || ''))); // 뒤쪽은 예전 판이 남긴 기록
+      if ((S.errors || []).some(loginWait)) { S.errors = S.errors.filter(x => !loginWait(x)); store.set('errors', S.errors); }
       // 첫 로그인처럼 화면이 늦게 떠서 처음 읽기가 비었던 영역은, 자료 읽기가 성공한 바로 이때 다시 읽는다(직접 누르지 않아도 되게).
       if (!discarded && typeof todoAfterRefresh === 'function') todoAfterRefresh();
     } catch (e) {
@@ -34,7 +37,7 @@
       } else if (!(waiting && S.notLoadedLogged)) {
         // 로그인이 풀려 화면이 안 뜨는 동안 자동 새로고침마다 같은 오류가 쌓이지 않게, 다시 읽기에 성공할 때까지 한 번만 남긴다.
         if (waiting) S.notLoadedLogged = true;
-        logError('자료 읽기', S.error);
+        logError(waiting ? '로그인 대기' : '자료 읽기', S.error);
       }
     }
     finally { S.loading = false; refreshQuiet = false; }

@@ -48,9 +48,10 @@ const bRateRead = (executed, budget) => typeof R === 'object' && R && typeof R.b
       const top = d.mine.slice(0, 3);
       const teamGap = !!(d.teamLoading || d.teamError || d.teamUnknown), scheduleGap = !!(d.scheduleUnknown || teamGap);
       const gaps = [d.taskGaps ? '할 일 일부 자료' : '', scheduleGap ? '일정·근태 자료' : ''].filter(Boolean);
+      const {away: awayN, duty: dutyN} = R.homeAwayCount(d.away);
       const extra = [d.unread != null ? `안 읽은 메일 조회분 ${d.unread}건` : '', d.leave ? `남은 연차 ${d.leave}` : '', d.refN ? `부서 참고 ${d.refN}건` : ''].filter(Boolean);
-      const text = `확인된 처리·확인할 일 ${total}건(급한 일 ${d.urgent}건), 기다리는 중 ${d.wait}건, 확인된 오늘 일정 ${d.events.length}건${teamGap ? ', 자리 비움 확인 불가' : `, 확인된 자리 비움 ${d.away.length}건`}입니다.${extra.length ? `\n${extra.join(', ')}입니다.` : ''}${gaps.length ? `\n확인 제한: ${gaps.join(' 및 ')}를 모두 확인하지 못했습니다.` : ''}`;
-      return {ok: true, text, data: {urgent: d.urgent, todo: d.todo, check: d.check, waiting: d.wait, events_today: d.events.length, away_today: teamGap ? null : d.away.length, task_complete: !d.taskGaps, schedule_complete: !scheduleGap, unread_mail: d.unread ?? null, remaining_leave: d.leave || '', reference_docs: d.refN, top_tasks: top.map(x => ({title: x.title, state: stateOf(x)}))},
+      const text = `확인된 처리·확인할 일 ${total}건(급한 일 ${d.urgent}건), 기다리는 중 ${d.wait}건, 확인된 오늘 일정 ${d.events.length}건${teamGap ? ', 자리 비움 확인 불가' : `, 확인된 자리 비움 ${awayN}명${dutyN ? `, 휴일·시간외 근무 ${dutyN}명` : ''}`}입니다.${extra.length ? `\n${extra.join(', ')}입니다.` : ''}${gaps.length ? `\n확인 제한: ${gaps.join(' 및 ')}를 모두 확인하지 못했습니다.` : ''}`;
+      return {ok: true, text, data: {urgent: d.urgent, todo: d.todo, check: d.check, waiting: d.wait, events_today: d.events.length, away_today: teamGap ? null : awayN, task_complete: !d.taskGaps, schedule_complete: !scheduleGap, unread_mail: d.unread ?? null, remaining_leave: d.leave || '', reference_docs: d.refN, top_tasks: top.map(x => ({title: x.title, state: stateOf(x)}))},
         cards: [{type: 'kpi', items: [{label: d.taskGaps ? '급한 일(확인분)' : '급한 일', value: d.urgent, tone: d.urgent ? 'urgent' : 'ok'}, {label: d.taskGaps ? '할 일(확인분)' : '할 일', value: total, tone: 'todo'}, {label: '기다리는 중', value: d.wait, tone: 'info'}, {label: scheduleGap ? '일정(확인분)' : '오늘 일정', value: d.events.length, tone: 'info'}]}, ...(top.length ? [{type: 'list', title: '먼저 볼 일', items: top.map(chatTaskItem)}] : [])]};
     },
   });
@@ -440,12 +441,12 @@ const bRateRead = (executed, budget) => typeof R === 'object' && R && typeof R.b
         const t0 = today(), dow = (new Date(t0 + 'T00:00:00Z').getUTCDay() + 6) % 7;
         const mon = chatAddDays(t0, -dow - (a.week === 'last' ? 7 : 0)), end = a.week === 'last' ? chatAddDays(mon, 6) : t0;
         const sub = await GW.submittedRange({size: 100, from: mon.replace(/-/g, ''), to: end.replace(/-/g, '')});
-        const docs = sub.docs || [];
-        const txt = R.weeklyReport({submitted: docs, receipts: [], me: `${S.raw.principal?.deptName || ''} ${S.raw.principal?.name || ''}`.trim(), from: sub.from, to: sub.to, extraLines: typeof todoWeeklyFor === 'function' ? todoWeeklyFor(sub.from, sub.to) : []});
+        const all = sub.docs || [], docs = all.filter(d => d.form !== '접수문서'), recvN = all.length - docs.length;
+        const txt = R.weeklyReport({submitted: all, receipts: [], me: `${S.raw.principal?.deptName || ''} ${S.raw.principal?.name || ''}`.trim(), from: sub.from, to: sub.to, extraLines: typeof todoWeeklyFor === 'function' ? todoWeeklyFor(sub.from, sub.to) : []});
         const span = `${a.week === 'last' ? '지난주' : '이번 주'}(${+mon.slice(5, 7)}/${+mon.slice(8, 10)}~${+end.slice(5, 7)}/${+end.slice(8, 10)})`;
         const cards = [...(a.draft && docs.length ? [{type: 'note', tone: 'info', text: txt}] : []), {type: 'nav', label: '보고서 화면에서 초안 편집', view: 'report'}];
         if (a.draft && docs.length) copyText(txt);
-        return {ok: true, text: `${span} 상신 문서는 ${docs.length}건입니다.${a.draft && docs.length ? (/○ 처리한 할 일/.test(txt) ? ' 아래 초안을 복사해 두었습니다. 상신 문서와 끝낸 내 할 일로 만든 초안이라 회의·외부 활동 같은 실적은 직접 보태야 합니다.' : ' 아래 초안을 복사해 두었습니다. 상신 문서 목록만으로 만든 초안이라 회의·외부 활동 같은 실적은 직접 보태야 합니다.') : ''}\n` + (a.draft ? '' : docs.slice(0, 6).map(d => `• ${d.title} (${d.status || ''})`).join('\n')), llm: txt.slice(0, 1200), data: {count: docs.length, from: mon, to: end}, cards};
+        return {ok: true, text: `${span} 상신 문서는 ${docs.length}건${recvN ? `, 접수한 문서는 ${recvN}건` : ''}입니다.${a.draft && docs.length ? (/○ 처리한 할 일/.test(txt) ? ' 아래 초안을 복사해 두었습니다. 상신 문서와 끝낸 내 할 일로 만든 초안이라 회의·외부 활동 같은 실적은 직접 보태야 합니다.' : ' 아래 초안을 복사해 두었습니다. 상신 문서 목록만으로 만든 초안이라 회의·외부 활동 같은 실적은 직접 보태야 합니다.') : ''}\n` + (a.draft ? '' : docs.slice(0, 6).map(d => `• ${d.title} (${d.status || ''})`).join('\n')), llm: txt.slice(0, 1200), data: {count: docs.length, personal: +(txt.match(/^○ 복무 신청 (\d+)건/m) || [])[1] || 0, from: mon, to: end}, cards};
       } catch (e) { return {ok: false, text: '주간 실적을 읽지 못했습니다: ' + String(e.message || e).slice(0, 80)}; }
     },
   });
