@@ -560,8 +560,9 @@
       const meta = spec.binder ? {binder: spec.binder, basis: spec.binderBasis || '사용자가 사전 선택한 기록물철'} : {};
       const f = await openDraftFrame('mg_20160303185413307', '일반기안문', `새 기안: ${spec.title}`);
       if (!f) { toast('기안 열기를 취소했거나 화면이 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
-      const steps = await fillDraft(f, {title: spec.title, meta, body: spec.body});
-      showDraftReport(spec.title, steps, spec.basis ? [`참고 계획서 “${spec.basis}”의 본문을 바탕으로 입력했습니다. 날짜·금액·붙임을 최종 확인하세요.`] : ['기본 운영계획 서식으로 입력했습니다. 세부 내용을 확인하세요.']);
+      const steps = await fillDraft(f, {title: spec.title, meta, body: spec.body, attach: spec.attach});
+      const bare = !(spec.attach || []).length && spec.body && R.attachBlockOf(spec.body.text) ? ['붙임 파일은 넣지 않았습니다. 상신 전에 기안 창에서 첨부하세요.'] : [];
+      showDraftReport(spec.title, steps, [...bare, ...(spec.basis ? [`참고 계획서 “${spec.basis}”의 본문을 바탕으로 입력했습니다. 날짜·금액·붙임을 최종 확인하세요.`] : ['기본 운영계획 서식으로 입력했습니다. 세부 내용을 확인하세요.'])]);
       return;
     }
     const name = ((await askText('운영·참가계획 작성', '계획서 제목(사업명)', '', '예) 2026년『OOO』 운영계획  /  2026년 OOO 참가계획')) || '').trim();

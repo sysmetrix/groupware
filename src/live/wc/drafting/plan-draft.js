@@ -123,13 +123,20 @@
     const hint = S.planHint && Date.now() - S.planHint.at < 60000 && typeof R === 'object' && R && typeof R.planValuesFromText === 'function' ? R.planValuesFromText(S.planHint.text) : null;
     S.planHint = null;
     const hintVals = hint && Object.keys(hint).some(k => k !== 'name') ? hint : null;
-    const st = {kind: '운영', project: '', title: hint && hint.name ? `${year}년『${hint.name}』` : '', srcId: '', keepContent: true, binder: '', binderSrc: '', bodyText: '', bodyTouched: false, loadingSrc: false};
+    const st = {kind: '운영', project: '', title: hint && hint.name ? `${year}년『${hint.name}』` : '', srcId: '', keepContent: true, binder: '', binderSrc: '', bodyText: '', bodyTouched: false, loadingSrc: false, files: [], attBase: '', attBaseText: '', attAuto: ''};
+    // 붙임 줄: 켜 둔 파일에 맞춘다. attBase는 틀의 붙임, attAuto는 비서가 마지막으로 적은 붙임(이것과 다르면 사용자가 고친 것이라 두고 알린다).
+    const attLines = () => R.draftAttachLines(draftFilesOn(st.files).map(f => f.name));
+    const attApply = text => { const l = attLines(), out = l.length || st.attBase ? R.withAttachBlock(text, l.length ? l : st.attBaseText) : R.withAttachBlock(text, ''); st.attAuto = R.attachBlockOf(out); return out; };
     const buildBody = () => {
       const pool = planDocPool(st.kind === '참가');
       const src = pool.find(d => d.id === st.srcId) || null;
       const fullTitle = st.title.trim() ? (/계획\s*(\([^)]*\))?$/.test(st.title.trim()) ? st.title.trim() : `${st.title.trim()} ${st.kind}계획`) : `${year}년 사업 ${st.kind}계획`;
       let sk = R.buildPlanSkeleton(typeof patModel === 'function' ? patModel() : null, {title: fullTitle, sourceDoc: src && src.body ? src : null, keepContent: st.keepContent});
       if (sk && hintVals && typeof R.applyPlanValues === 'function') { sk = R.applyPlanValues(sk, hintVals); st.hintNote = planHintNote(sk); }
+      if (sk && sk.text && typeof R.attachBlockOf === 'function') {
+        st.attBase = R.attachBlockOf(sk.text); st.attBaseText = st.attBase ? String(sk.text).split(/\r\n?|\n/).filter(x => x.trim()).slice(-st.attBase.split('\n').length).join('\n') : ''; st.attAuto = st.attBase;
+        if (attLines().length) sk = {...sk, text: attApply(sk.text)};
+      }
       return {sk, src, fullTitle};
     };
 
@@ -185,6 +192,7 @@
           + `<div class="pl-sec"><label class="pl-field"><span class="pl-lbl">기안 제목</span><input class="inp pl-inp" id="plTitle" value="${esc(st.title)}" placeholder="예) ${year}년『사업명』 ${st.kind}계획" autocomplete="off"></label></div>`
           + `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">참고할 기존 ${st.kind}계획서</span><label class="pl-chk"><input type="checkbox" id="plKeep"${st.keepContent ? ' checked' : ''}><span>기존 본문 유지</span></label></div><select class="inp pl-inp" id="plSrc">${srcOpts}</select>${st.loadingSrc ? '<div class="pl-loading">선택한 계획서의 본문과 기록물철을 읽어오는 중…</div>' : src ? `<div class="pl-note">참조: ${esc(src.title)}${src.binder ? ` · 기록물철 ${esc(src.binder)}` : ''}</div>` : ''}</div>`
           + binderChips
+          + `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">붙임 파일</span><span class="pl-note" id="plAttNote"></span></div><div class="dfp" id="plFiles"></div></div>`
           + `</div>`
           + `<div class="pl-preview">`
           + `<div class="pl-prev-bar"><div class="pl-prev-title"><span class="pl-lbl">기안 본문 미리보기 · 직접 수정</span><span class="pl-badge muted" id="plBodyStats">${lines.length}줄</span></div><div class="pl-prev-acts"><button type="button" class="btn sm ghost" data-pl-act="format">서식 정리</button><button type="button" class="btn sm ghost" data-pl-act="rebuild">참고 계획서로 다시 채우기</button>${typeof teamDraftPlanReview === 'function' && typeof aiReady === 'function' && aiReady() ? '<button type="button" class="btn sm ghost" data-pl-act="aiReview">AI 팀 검토</button>' : ''}</div></div>`
@@ -219,6 +227,13 @@
           paint();
         });
 
+        if (typeof draftFilePicker === 'function') draftFilePicker($('#plFiles'), st.files, {id: 'plFile', rank: n => (/계획/.test(n) ? 0 : 1), change: () => {
+          if (ov.firstElementChild) ov.firstElementChild.dataset.touched = '1';
+          const cur = bodyEl ? bodyEl.value : st.bodyText, kept = !!cur.trim() && R.attachBlockOf(cur) !== st.attAuto, note = $('#plAttNote');
+          if (note) note.textContent = kept ? '붙임 줄을 직접 고치셔서 그대로 두었습니다' : '';
+          if (kept || !cur.trim()) return;
+          st.bodyText = attApply(cur).replace(/\r\n?/g, '\n'); if (bodyEl) bodyEl.value = st.bodyText; syncMetaPills();
+        }});
         const submit = () => {
           const rawTitle = (titleEl ? titleEl.value : st.title).trim();
           if (!rawTitle) { if (errEl) errEl.textContent = '기안 제목을 입력해 주세요.'; titleEl?.focus(); return; }
@@ -228,7 +243,7 @@
           const outLines = text ? text.split(/\r?\n/) : [];
           const pickedSrc = pool.find(d => d.id === st.srcId) || null;
           const binderBasis = st.binder ? (st.binderSrc === 'ref' && pickedSrc ? `참조 문서 “${pickedSrc.title}”의 기록물철` : '사용자가 사전 선택한 기록물철') : '';
-          done({title: finalTitle, kind: st.kind, binder: st.binder, binderBasis, body: text ? {text, lines: outLines} : null, basis: pickedSrc ? pickedSrc.title : ''});
+          done({title: finalTitle, kind: st.kind, binder: st.binder, binderBasis, body: text ? {text, lines: outLines} : null, basis: pickedSrc ? pickedSrc.title : '', attach: draftFilesOn(st.files)});
         };
 
         if (dlg) {
