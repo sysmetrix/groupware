@@ -71,7 +71,7 @@ flowchart LR
   mcore_motion_js["core/motion<br/>103줄"]
   mdrafting_result_evidence_js["drafting/result-evidence<br/>188줄"]
   mcore_usage_js["core/usage<br/>152줄"]
-  mdrafting_result_body_js["drafting/result-body<br/>76줄"]
+  mdrafting_result_body_js["drafting/result-body<br/>85줄"]
   mdrafting_result_review_js["drafting/result-review<br/>110줄"]
   mchat_understand_js["chat/understand<br/>246줄"]
   mchat_understand_2_js["chat/understand-2<br/>176줄"]
@@ -992,7 +992,7 @@ flowchart LR
 | core/motion.js | 103 | 17 |
 | drafting/result-evidence.js | 188 | 4 |
 | core/usage.js | 152 | 26 |
-| drafting/result-body.js | 76 | 1 |
+| drafting/result-body.js | 85 | 1 |
 | drafting/result-review.js | 110 | 1 |
 | chat/understand.js | 246 | 20 |
 | chat/understand-2.js | 176 | 4 |
