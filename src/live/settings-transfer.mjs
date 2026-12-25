@@ -13,7 +13,7 @@ export const SETX_LABELS = {
   gcal: '구글 일정(계정·캘린더·색)', navMore: '왼쪽 메뉴 더보기', chatSave: '대화 기록 저장', chatChips: '추천 질문 표시', notifyHours: '알림 받는 시간', notifyOff: '끈 알림 종류',
   aiTeam: '에이전트 팀', aiTeamReview: '에이전트 팀 답 검토', aiTeamMax: '질문당 AI 호출 한도', aiLead: '조정·정리·검토 담당 AI', aiWorker: '전문 담당 AI', aiLeadTier: '정리·검토 모델 등급',
   startView: '처음 열 화면', density: '화면 밀도', homeHide: '홈에서 숨긴 구역', workStart: '근무 시작 시각', workEnd: '근무 종료 시각', attBinders: '근태 신청 기록물철',
-  autoUpdate: '자동 업데이트', readMarkConfirm: '읽음 처리 전에 묻기', draftBudgetBreak: '예산과목 줄 나눔', draftSqueeze: '넘치는 줄 자간 맞춤', goodsTidy: '품의서 칸 너비·밑줄', resultPlanValues: '결과보고 금액·인원 처음 값', singleKeyShortcuts: '키보드 단축키',
+  autoUpdate: '자동 업데이트', readMarkConfirm: '읽음 처리 전에 묻기', draftBudgetBreak: '예산과목 줄 나눔', draftSqueeze: '넘치는 줄 자간 맞춤', goodsTidy: '품의서 칸 너비·밑줄', resultPlanValues: '결과보고 금액·인원 처음 값', toolShare: '다른 AI 도구에서 쓰기', singleKeyShortcuts: '키보드 단축키',
 };
 /** 구역 표시에 쓰는 키(homeHide:chat 포함)의 이름. */
 export const setxLabel = k => k === 'homeHide:chat' ? '홈 비서 대화창' : k === 'homeHide:rest' ? '홈에 보일 구역' : SETX_LABELS[k] || k;
@@ -62,6 +62,7 @@ const SETX_RULES = {
   draftSqueeze: v => setxBool(v) ? v : undefined,
   goodsTidy: v => setxBool(v) ? v : undefined,
   resultPlanValues: v => ['blank', 'plan'].includes(v) ? v : undefined,
+  toolShare: v => ['off', 'summary', 'full'].includes(v) ? v : undefined,
   singleKeyShortcuts: v => setxBool(v) ? v : undefined,
   chatChips: v => setxBool(v) ? v : undefined,
   notifyHours: v => ['always', 'work'].includes(v) ? v : undefined,
@@ -100,9 +101,9 @@ export const SETX_KEYS = Object.keys(SETX_RULES);
 export const SETX_SECTIONS = {
   basic: ['fontSize', 'font', 'theme', 'startView', 'workStart', 'workEnd', 'notify', 'roles'],
   work: ['urgentWords', 'homeHide:rest', 'density', 'refreshMin', 'mailCount', 'attBinders', 'notifyOff', 'notifyHours', 'draftBudgetBreak', 'draftSqueeze', 'goodsTidy', 'resultPlanValues', 'readMarkConfirm', 'singleKeyShortcuts', 'autoUpdate'],
-  ai: ['homeHide:chat', 'chatChips', 'chatSave', 'aiTeam', 'aiTeamReview', 'aiTeamMax', 'aiLead', 'aiWorker', 'aiLeadTier'],
+  ai: ['homeHide:chat', 'chatChips', 'chatSave', 'toolShare', 'aiTeam', 'aiTeamReview', 'aiTeamMax', 'aiLead', 'aiWorker', 'aiLeadTier'],
 };
-const SETX_DEFAULT = {roles: [], urgentWords: [], refreshMin: 5, mailCount: 100, startView: 'home', density: 'normal', 'homeHide:rest': [], 'homeHide:chat': true, workStart: '09:00', workEnd: '18:00', attBinders: [], chatChips: true, chatSave: true, fontSize: 'm', font: 'noto', theme: 'light', notify: false, notifyOff: [], notifyHours: 'always', autoUpdate: true, readMarkConfirm: true, draftBudgetBreak: 'item', draftSqueeze: true, goodsTidy: true, resultPlanValues: 'blank', singleKeyShortcuts: true, aiTeam: 'auto', aiTeamReview: true, aiTeamMax: 8, aiLead: 'auto', aiWorker: 'auto', aiLeadTier: 'smart'};
+const SETX_DEFAULT = {roles: [], urgentWords: [], refreshMin: 5, mailCount: 100, startView: 'home', density: 'normal', 'homeHide:rest': [], 'homeHide:chat': true, workStart: '09:00', workEnd: '18:00', attBinders: [], chatChips: true, chatSave: true, fontSize: 'm', font: 'noto', theme: 'light', notify: false, notifyOff: [], notifyHours: 'always', autoUpdate: true, readMarkConfirm: true, draftBudgetBreak: 'item', draftSqueeze: true, goodsTidy: true, resultPlanValues: 'blank', toolShare: 'off', singleKeyShortcuts: true, aiTeam: 'auto', aiTeamReview: true, aiTeamMax: 8, aiLead: 'auto', aiWorker: 'auto', aiLeadTier: 'smart'};
 const setxNorm = (st, k) => {
   const s = setxPlain(st) ? st : {};
   if (k === 'roles') return Object.keys(setxPlain(s.roles) ? s.roles : {}).filter(x => s.roles[x] === true).sort();
@@ -124,7 +125,7 @@ export function setxSectionReset(settings, sec) {
     if (k === 'homeHide:rest') patch.homeHide = (Array.isArray(patch.homeHide) ? patch.homeHide : (Array.isArray(s.homeHide) ? s.homeHide : [])).filter(x => x === 'chat');
     else if (k === 'homeHide:chat') { const cur = Array.isArray(patch.homeHide) ? patch.homeHide : (Array.isArray(s.homeHide) ? s.homeHide : []); patch.homeHide = cur.includes('chat') ? cur : [...cur, 'chat']; }
     else if (['roles', 'urgentWords', 'attBinders', 'notifyOff'].includes(k)) patch[k] = k === 'roles' ? {} : [];
-    else patch[k] = ['chatChips', 'chatSave', 'autoUpdate', 'readMarkConfirm', 'draftBudgetBreak', 'draftSqueeze', 'goodsTidy', 'resultPlanValues', 'singleKeyShortcuts', 'notifyHours', 'aiTeam', 'aiTeamReview', 'aiTeamMax', 'aiLead', 'aiWorker', 'aiLeadTier'].includes(k) ? undefined : SETX_DEFAULT[k];
+    else patch[k] = ['chatChips', 'chatSave', 'autoUpdate', 'readMarkConfirm', 'draftBudgetBreak', 'draftSqueeze', 'goodsTidy', 'resultPlanValues', 'toolShare', 'singleKeyShortcuts', 'notifyHours', 'aiTeam', 'aiTeamReview', 'aiTeamMax', 'aiLead', 'aiWorker', 'aiLeadTier'].includes(k) ? undefined : SETX_DEFAULT[k];
   }
   return patch;
 }

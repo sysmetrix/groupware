@@ -88,6 +88,7 @@
     "chat/tools-free-time.js",
     "chat/tools-external.js",
     "chat/tools-screens.js",
+    "chat/share.js",
     "todo/todo-views.js",
     "todo/kinds.js",
     "todo/report-sync.js",

@@ -9,7 +9,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.240.1';
+  const VERSION = '1.241.0';
   let api = null;
   // 시작 시간 재기(core/usage.js). hid: 재는 동안 탭이 한 번이라도 가려졌는지
   const startWatch = () => { const w = {at: performance.now(), wall: Date.now(), hid: document.hidden}; document.addEventListener('visibilitychange', () => { w.hid = true; }, {once: true}); return w; };
@@ -29,6 +29,9 @@
     // 구글 캘린더 대조(스킬 bwyf-gcal-sync): 대조할 날짜·후보를 얻고, 읽어 온 구글 일정을 넣는다.
     gsyncPlan() { if (!api) api = boot(); return api.gsyncPlan(); },
     gsyncImport(payload) { if (!api) api = boot(); return api.gsyncImport(payload); },
+    // 다른 AI 도구에서 쓰기(chat/share.js): 기능 묶음 목록과 실행. 설정이 꺼져 있으면(기본) 자료를 주지 않는다.
+    tools() { if (!api) { api = boot(); api.refresh({silent: true}).catch(() => {}); } return api.tools(); },
+    tool(name, args, opt) { if (!api) { api = boot(); api.refresh({silent: true}).catch(() => {}); } return api.tool(name, args, opt); },
   };
   if (window.BWYFGW_WC && typeof window.BWYFGW_WC.destroy === 'function') { try { window.BWYFGW_WC.destroy(); } catch {} }
   window.BWYFGW_WC = Object.freeze(lazy);
@@ -42,7 +45,7 @@
   startReady();
   return {open, close, destroy, refresh,
     state: () => ({booted: true, open: S.open, view: S.view, loading: S.loading, error: S.error, actions: S.a ? S.a.actions.length : 0, high: S.a ? S.a.summary.high : 0, focus: S.focus ? {i: S.focus.i, n: S.focus.keys.length} : null, lastRefresh: S.lastRefresh}),
-    gsyncPlan: gsyncPlanForAgent, gsyncImport,
+    gsyncPlan: gsyncPlanForAgent, gsyncImport, tools: shareList, tool: shareCall,
     debug: () => ({view: S.view, sel: S.sel, paneUrl: S.pane.url, mounted: S.pane.mounted, multi: [...S.multi], todos: S.todos.length, plan: Object.keys(S.plan).length, hidden: Object.keys(S.hidden).length, undo: S.undo.length})};
   }
 })();

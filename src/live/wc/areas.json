@@ -331,6 +331,7 @@
         "openAi",
         "openCommandConsole",
         "parseKoreanDate",
+        "shareNote",
         "teamAreaBtn",
         "teamDraftConsentText",
         "teamDraftPlanReview",

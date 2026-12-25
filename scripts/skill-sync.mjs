@@ -3,11 +3,12 @@
 // 사용: npm run skill:sync   (대상 폴더: 환경 변수 GW_SKILL_DIR, 없으면 ~/.aside/u/0/skills/user/bwyf-groupware/scripts, 그것도 없으면 예전 bwyf-groupware-live/scripts)
 // 대상 폴더가 없거나 main 이 아니면 아무것도 하지 않는다. 빌드 결과는 임시 폴더에 만들어 build/ 를 건드리지 않는다.
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdtempSync, rmSync, readFileSync} from 'node:fs';
+import {existsSync, mkdtempSync, rmSync, readFileSync, writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {packMcp} from './lib/mcp-pack.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 2026-12-06 groupware_Skills 에서 bwyf-groupware-live 를 bwyf-groupware 로 합쳤다. 아직 동기화하지 않은 PC는 예전 폴더를 쓴다.
@@ -24,5 +25,6 @@ try {
   const file = path.join(target, 'gw-live.js');
   const sha = createHash('sha256').update(readFileSync(file)).digest('hex');
   const version = (readFileSync(file, 'utf8').slice(0, 200).match(/live bundle v(\d+\.\d+\.\d+)/) || [])[1] || '?';
+  writeFileSync(path.join(target, 'gw-mcp.mjs'), packMcp(root)); // 다른 AI 도구용 MCP 서버(docs/engineering/share-tools.md)
   console.log(`스킬 사본을 v${version}(sha256 ${sha.slice(0, 12)})로 바꿨습니다: ${file}`);
 } finally { rmSync(out, {recursive: true, force: true}); }
