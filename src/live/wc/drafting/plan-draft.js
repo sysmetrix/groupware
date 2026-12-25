@@ -23,7 +23,7 @@
         continue;
       }
       if (inAttach) { out.push('      ' + tr); continue; }
-      if (/^\d+\.\s/.test(tr)) { out.push(tr.replace(/^(\d+\.)\s+/, '$1 ')); continue; }
+      if (/^\d+\.\s/.test(tr) && !/^ {2,}\d{1,2}\.\s+[^:：]+[:：]/.test(line)) { out.push(tr.replace(/^(\d+\.)\s+/, '$1 ')); continue; }
       const item = tr.match(/^([가-하]|\d{1,2})\.\s+([^:：]+[:：])\s*(.*)$/);
       if (item) {
         out.push(`  ${item[1]}. ${item[2].trim()}${item[3] ? ' ' + item[3].trim() : ' '}`);
@@ -35,11 +35,6 @@
     }
     while (out.length && out[out.length - 1] === '') out.pop();
     return out.join('\r\n');
-  }
-
-  function planComputeHang(lines) {
-    const widthFn = typeof R === 'object' && R && typeof R.textWidthPt === 'function' ? R.textWidthPt : null;
-    return lines.map(l => /^ {2}(?:[가-하]|\d{1,2})\.\s/.test(l) && (!widthFn || widthFn(l) > 440));
   }
 
   function planBudgetProjects() {
@@ -145,9 +140,8 @@
 
       const syncMetaPills = () => {
         const lines = st.bodyText ? st.bodyText.replace(/\r\n?/g, '\n').split('\n') : [];
-        const hangCnt = planComputeHang(lines).filter(Boolean).length;
         const statEl = $('#plBodyStats');
-        if (statEl) statEl.textContent = `${lines.length}줄${hangCnt ? ` · 내어쓰기 ${hangCnt}줄` : ''}`;
+        if (statEl) statEl.textContent = `${lines.length}줄`;
       };
 
       const loadSourceIfNeeded = async (doc, syncBinder = true) => {
@@ -172,7 +166,6 @@
         const binders = planRecommendBinders(projects, st.title || st.project, src, st.kind === '참가', st.binder);
         if (!st.bodyTouched && !st.bodyText) { const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; }
         const lines = st.bodyText ? st.bodyText.replace(/\r\n?/g, '\n').split('\n') : [];
-        const hangCnt = planComputeHang(lines).filter(Boolean).length;
         const binderBadge = st.binder
           ? (st.binderSrc === 'ref' ? '<span class="pl-badge">참조 문서 기준 자동 선택</span>' : '<span class="pl-badge muted">선택됨</span>')
           : '<span class="pl-note">직접 고른 기록물철만 적용합니다</span>';
@@ -194,11 +187,11 @@
           + binderChips
           + `</div>`
           + `<div class="pl-preview">`
-          + `<div class="pl-prev-bar"><div class="pl-prev-title"><span class="pl-lbl">기안 본문 미리보기 · 직접 수정</span><span class="pl-badge muted" id="plBodyStats">${lines.length}줄${hangCnt ? ` · 내어쓰기 ${hangCnt}줄` : ''}</span></div><div class="pl-prev-acts"><button type="button" class="btn sm ghost" data-pl-act="format">서식 정리</button><button type="button" class="btn sm ghost" data-pl-act="rebuild">참고 계획서로 다시 채우기</button>${typeof teamDraftPlanReview === 'function' && typeof aiReady === 'function' && aiReady() ? '<button type="button" class="btn sm ghost" data-pl-act="aiReview">AI 팀 검토</button>' : ''}</div></div>`
+          + `<div class="pl-prev-bar"><div class="pl-prev-title"><span class="pl-lbl">기안 본문 미리보기 · 직접 수정</span><span class="pl-badge muted" id="plBodyStats">${lines.length}줄</span></div><div class="pl-prev-acts"><button type="button" class="btn sm ghost" data-pl-act="format">서식 정리</button><button type="button" class="btn sm ghost" data-pl-act="rebuild">참고 계획서로 다시 채우기</button>${typeof teamDraftPlanReview === 'function' && typeof aiReady === 'function' && aiReady() ? '<button type="button" class="btn sm ghost" data-pl-act="aiReview">AI 팀 검토</button>' : ''}</div></div>`
           + (st.hintNote && !st.bodyTouched ? `<div class="muted" id="plHint" role="status" style="font-size:13px;margin:4px 0 6px">${esc(st.hintNote)}</div>` : '')
           + `<div class="pl-paper"><textarea class="pl-textarea" id="plBody" spellcheck="false">${esc(st.bodyText)}</textarea></div>`
           + (st.ai && st.ai.phase ? `<div class="pl-ai" role="status">${st.ai.phase === 'ask' ? `<p>${esc(typeof teamDraftConsentText === 'function' ? teamDraftConsentText('기안 제목과 본문(앞 6,000자)', st.ai.allow) : '기안 제목과 본문을 외부 AI로 보냅니다.')}</p><div class="acts"><button type="button" class="btn sm primary" data-pl-act="aiGo">보내고 검토</button><button type="button" class="btn sm ghost" data-pl-act="aiNo">취소</button></div>` : st.ai.phase === 'busy' ? '<p class="muted"><span class="spin"></span> 검토 담당이 본문을 확인하는 중…</p>' : st.ai.phase === 'err' ? `<p class="pl-ai-err">${esc(st.ai.text || '검토하지 못했습니다.')}</p><button type="button" class="btn sm ghost" data-pl-act="aiNo">닫기</button>` : `<p><b>AI 팀 검토</b> · ${st.ai.items.length ? `고칠 점 ${st.ai.items.length}개` : '고칠 점을 찾지 못했습니다'}${st.ai.summary ? ' · ' + esc(st.ai.summary) : ''}</p>${st.ai.items.length ? `<ol class="pl-ai-list">${st.ai.items.map(x => `<li>${x.where ? `<b>${esc(x.where)}</b> · ` : ''}${esc(x.problem)}${x.fix ? `<div class="muted">→ ${esc(x.fix)}</div>` : ''}</li>`).join('')}</ol>` : ''}<div class="muted u-fs-12px">본문은 바꾸지 않았습니다. 필요한 곳만 직접 고쳐 주세요. AI 검토는 틀릴 수 있습니다.</div><button type="button" class="btn sm ghost" data-pl-act="aiNo">닫기</button>`}</div>` : '')
-          + `<div class="pl-prev-foot">긴 항목(가. 나. …)은 기안 반영 시 한글 96pt 내어쓰기·왼쪽 정렬이 자동 적용됩니다.</div>`
+          + `<div class="pl-prev-foot">두 줄로 넘어가는 항목은 기안 창에 넣을 때 둘째 줄을 내용이 시작하는 자리에 맞춥니다.</div>`
           + `</div>`
           + `</div>`
           + `<div class="pl-foot"><div class="pl-foot-msg"><div id="plErr" role="alert"></div><span class="att-hint">다 채우면 임시저장까지 합니다(상신 안 함) · Ctrl+Enter로 반영</span></div><div class="acts"><button type="button" class="btn" id="plNo">취소</button><button type="button" class="btn primary" id="plOk">기안 화면에 반영</button></div></div>`
@@ -235,7 +228,7 @@
           const outLines = text ? text.split(/\r?\n/) : [];
           const pickedSrc = pool.find(d => d.id === st.srcId) || null;
           const binderBasis = st.binder ? (st.binderSrc === 'ref' && pickedSrc ? `참조 문서 “${pickedSrc.title}”의 기록물철` : '사용자가 사전 선택한 기록물철') : '';
-          done({title: finalTitle, kind: st.kind, binder: st.binder, binderBasis, body: text ? {text, lines: outLines, hang: planComputeHang(outLines)} : null, basis: pickedSrc ? pickedSrc.title : ''});
+          done({title: finalTitle, kind: st.kind, binder: st.binder, binderBasis, body: text ? {text, lines: outLines} : null, basis: pickedSrc ? pickedSrc.title : ''});
         };
 
         if (dlg) {

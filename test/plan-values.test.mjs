@@ -33,7 +33,7 @@ test('검토 지적: 날짜·장소·인원을 엉뚱한 칸에 넣지 않고, �
   assert.equal(B.planValuesFromText('12.10(수) 운영').when, '12.10(수)');
 });
 
-const SK = () => ({lines: ['1. 관련입니다.', '2. 캠프를 다음과 같이 운영하고자 합니다.', '  가. 사 업 명: 캠프', '  나. 운영일시: ', '  다. 운영장소: 지난 장소', '  라. 참여대상: ', '  마. 주요내용: ', '  바. 소요예산: ', '', '붙임  운영계획서 1부.  끝.'], text: '', hang: []});
+const SK = () => ({lines: ['1. 관련입니다.', '2. 캠프를 다음과 같이 운영하고자 합니다.', '  가. 사 업 명: 캠프', '  나. 운영일시: ', '  다. 운영장소: 지난 장소', '  라. 참여대상: ', '  마. 주요내용: ', '  바. 소요예산: ', '', '붙임  운영계획서 1부.  끝.'], text: ''});
 
 test('빈 칸은 채우고, 지난 값은 지시 값으로 바꾸며 알린다', () => {
   const r = B.applyPlanValues(SK(), {when: '12월 10일 오후 2시~4시', place: '청소년센터 강당', target: '중학생', people: '30명', budget: '130만원'});
@@ -44,7 +44,6 @@ test('빈 칸은 채우고, 지난 값은 지시 값으로 바꾸며 알린다',
   assert.deepEqual(r.replaced, ['장소']);
   assert.ok(r.notes.some(n => /지난 계획서의 장소 값을 지시한 값으로/.test(n)));
   assert.equal(r.text, r.lines.join('\r\n'));
-  assert.equal(r.hang.length, r.lines.length);
 });
 
 test('참가비 칸이 없으면 대상 뒤에 새 칸을 넣고 가나다를 다시 매긴다', () => {
@@ -56,7 +55,7 @@ test('참가비 칸이 없으면 대상 뒤에 새 칸을 넣고 가나다를 �
 });
 
 test('넣을 칸이 없는 값은 버리지 않고 알린다, 값이 없으면 뼈대를 그대로 둔다', () => {
-  const sk = {lines: ['1. 관련입니다.', '2. 본문입니다.'], text: '', hang: []};
+  const sk = {lines: ['1. 관련입니다.', '2. 본문입니다.'], text: ''};
   const r = B.applyPlanValues(sk, {place: '강당', fee: '무료'});
   assert.deepEqual(r.lines, sk.lines);
   assert.ok(r.notes.some(n => /장소 강당/.test(n)));
