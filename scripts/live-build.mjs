@@ -97,6 +97,7 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 export const MAX_POLICY_CHUNK_BYTES = 304 * 1024;
 // 2000KB(2026-12-23, 1975KB에서 상향: v1.218.0 구글 캘린더 화면으로 여유가 거의 없던 뒤 기록기의 표·새 창·고르기 칸 기록과 여러 건 실행이 약 +20KB).
 // 2100KB(2026-12-23, 사용자 승인 최적화 1~7번: 2000KB에서 배포 번들이 2,045.8KB(여유 2.2KB, 0.1%)까지 차 기능 한 줄이면 빌드가 멈추는 상태라 다음 수정 여유(약 100KB)를 확보했다. terser passes 3→2로 +44B).
+// v1.235.1(2026-12-25): 상한은 그대로 두고 템플릿의 고정 글자까지 묶어 배포 번들을 2,144.7KB에서 약 1,996KB(천 바이트 단위)로 줄였다. 여유 약 154KB.
 export const MAX_SHIPPED_BUNDLE_BYTES = 2100 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'recorder-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'gcal-view.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
@@ -381,29 +382,31 @@ export function packCssDictionary(wcCssSlim) {
 // 사전 치환 결과보다 작을 때만 쓰는 deflate 포장. 배포 번들 안에 작은 동기 inflate가 같이 들어가므로 브라우저 API(atob·TextDecoder·DecompressionStream)에 기대지 않는다.
 // 전달 형식: 원본 UTF-8 → raw deflate → 4바이트를 85진 5글자로(따옴표·역슬래시·<·&·$·백틱 없는 문자만).
 const CSS_B85 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#%()*+,-./:;=>?@[]^_|~';
+// v1.235.1: 비트를 하나씩 읽고 글자를 하나씩 붙이던 방식을 허프만 표 조회와 고정 길이 배열로 바꿨다(그룹웨어 화면을 열 때마다 도는 코드라 시간을 잰다). 되살린 값은 packCssDeflate 가 빌드마다 원문과 비교한다.
 const CSS_INFLATE_SRC = `(S,L,A)=>{
-let b=[],v=0,k=0,p=0,B=0,C=0,o=[],i,t,e;
-for(e of S){v=v*85+A.indexOf(e);if(++k%5==0){b.push(v>>>24,v>>>16&255,v>>>8&255,v&255);v=0}}
-const g=n=>{while(C<n){B|=(b[p++]||0)<<C;C+=8}t=B&((1<<n)-1);B>>>=n;C-=n;return t},
-H=l=>{const c=Array(16).fill(0),q=[0,0],s=[];l.map(x=>c[x]++);c[0]=0;for(i=1;i<15;i++)q[i+1]=q[i]+c[i];l.map((x,j)=>{if(x)s[q[x]++]=j});return[c,s]},
-D=([c,s])=>{let m=0,f=0,x=0,n,r;for(n=1;n<16;n++){m|=g(1);r=c[n];if(m-r<f)return s[x+m-f];x+=r;f=f+r<<1;m<<=1}},
-X=[],Y=[],Z=[];
+let v,i,j,k=0,p=0,B=0,C=0,q=0,t,u,w,d,l,y,z,h,U=Uint8Array,N=S.length;
+const M=new U(128),b=new U(N/5*4),o=new U(L),c=new Uint16Array(L),X=[],Y=[],Z=[],
+g=n=>{while(C<n){B|=b[p++]<<C;C+=8}t=B&(1<<n)-1;B>>>=n;C-=n;return t},
+H=l=>{let m=1<<Math.max(...l),T=new Uint16Array(m),c=0,n,j,r,x;for(n=1;1<<n<=m;n++){for(j=0;j<l.length;j++)if(l[j]==n){for(r=0,x=0;x<n;x++)r|=(c>>x&1)<<n-1-x;c++;for(;r<m;r+=1<<n)T[r]=j<<4|n}c<<=1}return T},
+D=T=>{while(C<15){B|=b[p++]<<C;C+=8}t=T[B&T.length-1];B>>>=t&15;C-=t&15;return t>>4};
+for(i=0;i<85;i++)M[A.charCodeAt(i)]=i;
+for(i=0;i<N;){for(v=j=0;j<5;j++)v=v*85+M[S.charCodeAt(i++)];b[k++]=v>>>24;b[k++]=v>>>16;b[k++]=v>>>8;b[k++]=v}
 for(i=0,t=3;i<29;i++){X[i]=t;Y[i]=i<8||i>27?0:i-4>>2;t+=1<<Y[i]}
 for(i=0,t=1;i<30;i++){Z[i]=t;t+=1<<(i<4?0:i-2>>1)}
-const F=[Array(144).fill(8).concat(Array(112).fill(9),Array(24).fill(7),Array(8).fill(8)),Array(30).fill(5)];
-let u,w,d,l,y,z,h;
+X[28]=258;
 do{u=g(1);w=g(2);
-if(!w){B=C=0;d=b[p]|b[p+1]<<8;p+=4;while(d--)o.push(b[p++])}
+if(!w){p-=C>>3;B=C=0;d=b[p]|b[p+1]<<8;p+=4;while(d--)o[q++]=b[p++]}
 else{
-if(w==1)[l,y]=F.map(H);
+if(w==1){l=H(Array(144).fill(8).concat(Array(112).fill(9),Array(24).fill(7),Array(8).fill(8)));y=H(Array(30).fill(5))}
 else{z=g(5)+257;h=g(5)+1;d=g(4)+4;l=Array(19).fill(0);for(i=0;i<d;i++)l[[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15][i]]=g(3);
 d=H(l);l=[];while(l.length<z+h){w=D(d);if(w<16)l.push(w);else{i=w==16?l[l.length-1]:0;w=w==16?3+g(2):w==17?3+g(3):11+g(7);while(w--)l.push(i)}}
 y=H(l.slice(z));l=H(l.slice(0,z))}
-for(;;){d=D(l);if(d<256)o.push(d);else if(d==256)break;else{d-=257;w=X[d]+g(Y[d]);d=D(y);h=Z[d]+g(d<4?0:d-2>>1);while(w--)o.push(o[o.length-h])}}
+for(;;){d=D(l);if(d<256)o[q++]=d;else if(d==256)break;else{d-=257;w=X[d]+g(Y[d]);d=D(y);h=Z[d]+g(d<4?0:d-2>>1);while(w--){o[q]=o[q-h];q++}}}
 }
 }while(!u);
-b="";for(e of o.slice(0,L))b+=String.fromCharCode(e);
-return decodeURIComponent(escape(b))}`;
+for(i=k=0;i<L;){t=o[i++];if(t>127){if(t<224)t=(t&31)<<6|o[i++]&63;else if(t<240)t=(t&15)<<12|(o[i++]&63)<<6|o[i++]&63;else{t=((t&7)<<18|(o[i++]&63)<<12|(o[i++]&63)<<6|o[i++]&63)-65536;c[k++]=55296|t>>10;t=56320|t&1023}}c[k++]=t}
+for(v="",i=0;i<k;i+=8192)v+=String.fromCharCode.apply(null,c.subarray(i,Math.min(k,i+8192)));
+return v}`;
 
 /** raw deflate(+85진 문자) 포장 식. 복원은 inflate 식을 실제로 실행해 원문과 비교한다. */
 export function packCssDeflate(wcCssSlim) {
@@ -442,11 +445,13 @@ export function packCss(wcCssSlim) {
 // v1.74.2: 40 → 16. 번들 상한(1480KB)까지 여유가 14KB뿐이라 낮췄다(약 39KB 줄어듦). 바꾸는 자리·값은 그대로라 동작은 같다.
 // v1.77.0: 16 → 13. 지출 점검 보고를 넣으니 상한을 2KB 넘어 낮췄다. 12 이하는 CSS 자리표시 '/*@WC_CSS@*/'(12자)까지 묶어 깨지므로 13이 하한이다. 값은 그대로 되살아나 동작은 같다.
 export const PACK_MIN_CHARS = 13;
+// v1.235.1: ${값}이 섞인 템플릿의 고정된 글자(`<div class="…">${x}</div>`의 태그 부분)도 묶는다. 바꾼 자리(${a[1234]})가 약 10바이트라 짧은 글자는 오히려 커져서 바이트로 하한을 둔다.
+export const PACK_SEG_MIN_BYTES = 20;
 /**
  * 조각 하나에서 긴 글자 상수를 찾아 wcPackedText[i] 로 바꾼다(R2). 구문 트리로 찾으므로 객체 키·지시어·태그 붙은 템플릿은 건드리지 않는다.
  * 같은 글자는 한 번만 넣는다. 바꾼 자리에는 원래 줄바꿈 수만큼 줄을 남겨 오류 줄 번호가 그대로다.
  */
-export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS) {
+export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS, segMin = PACK_SEG_MIN_BYTES) {
   const OFF = '(function boot(){'.length;
   let ast;
   try { ast = parseFragment(src); } catch { return src; } // 구문 오류는 뒤의 검사가 줄 번호와 함께 알린다
@@ -460,6 +465,13 @@ export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS) {
     else if (n.TYPE === 'TemplateString' && n.segments.length === 1 && !(parent && parent.TYPE === 'PrefixedTemplateString')) {
       const seg = n.segments[0]; if (seg.raw !== seg.value || seg.value.length < min) return;
       start = n.start.pos - OFF; if (src[start] !== '`') return; end = endOf(start, '`'); value = seg.value;
+    } else if (n.TYPE === 'TemplateString' && n.segments.length > 1 && !(parent && parent.TYPE === 'PrefixedTemplateString')) {
+      for (const g of n.segments) {
+        if (g.TYPE !== 'TemplateSegment' || g.raw !== g.value || g.value.includes('\0') || Buffer.byteLength(g.value) < segMin) continue;
+        const at = g.start.pos - OFF + 1; // 여는 따옴표(`)나 } 다음 글자
+        if (at > 0 && src.slice(at, at + g.raw.length) === g.raw) reps.push({start: at, end: at + g.raw.length, value: g.value, seg: true});
+      }
+      return;
     } else return;
     if (value.includes('\0') || start < 0 || end > src.length) return;
     reps.push({start, end, value});
@@ -470,6 +482,7 @@ export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS) {
     if (r.end > last) continue; // 겹치면 건너뛴다(안전)
     let i = texts.indexOf(r.value); if (i < 1) i = texts.push(r.value) - 1;
     const nl = (src.slice(r.start, r.end).match(/\n/g) || []).length;
+    if (r.seg) { out = out.slice(0, r.start) + `\${wcPackedText[${i}]${'\n'.repeat(nl)}}` + out.slice(r.end); last = r.start; continue; }
     const sp = /[\w$]/.test(src[r.start - 1] || '') ? ' ' : ''; // return'…' 처럼 붙어 있으면 띄운다
     out = out.slice(0, r.start) + sp + `wcPackedText[${i}]` + '\n'.repeat(nl) + out.slice(r.end);
     last = r.start;
