@@ -110,10 +110,10 @@ export function draftBreaks(paras, brk = [], {budget: byItem = true, squeeze = t
     if (budget && !byItem) return p.replace(/([^\s(])(?=(?:단위|세부|편성목?|통계목?|부기)\))/g, '$1 '); // 자동 줄바꿈: 붙어 읽힌 과목만 띄운다
     if (budget) {
       if (textWidthPt(p) <= DRAFT_LINE_PT) return p;
-      const slack = squeeze ? 1 / (1 - DRAFT_SQUEEZE / 100) : 1; // 과목마다 한 줄일 때는 자간을 좁혀 들어갈 만큼까지 한 줄로 본다(올린 문서와 같게)
+      const tight = squeeze ? DRAFT_LINE_PT / (1 - DRAFT_SQUEEZE / 100) - ind : room; // 과목마다 한 줄일 때는 문단 전체의 자간을 좁혀 들어갈 만큼까지 한 줄로 본다(올린 문서와 같게)
       const tok = p.split(/(?=(?:정책|단위|세부|편성목?|통계목?|부기)\))/), head = tok.shift(), many = re => tok.filter(t => re.test(t)).length > 1;
       const each = many(/^편성/) ? /^편성/ : many(/^통계/) ? /^통계/ : null, rows = [head + tok.shift()]; // 과목이 여럿이면 하나에 한 줄. 줄을 맞추려고 띄운 빈칸은 그대로 둔다
-      for (const t of tok) { const last = rows[rows.length - 1], next = last + (/\s$/.test(last) ? '' : ' ') + t; if ((each && each.test(t)) || textWidthPt(next.trimEnd()) > (rows.length > 1 ? room * (each ? slack : 1) : DRAFT_LINE_PT)) rows.push(t); else rows[rows.length - 1] = next; }
+      for (const t of tok) { const last = rows[rows.length - 1], next = last + (/\s$/.test(last) ? '' : ' ') + t; if ((each && each.test(t)) || textWidthPt(next.trimEnd()) > (rows.length > 1 ? (each ? tight : room) : DRAFT_LINE_PT)) rows.push(t); else rows[rows.length - 1] = next; }
       return rows.map((r, i, a) => (i < a.length - 1 ? r.trimEnd() : r)).join(' \v');
     }
     if (/[^\s([]※/.test(s) || s.includes('\v※') || (s === p && textWidthPt(p) > DRAFT_LINE_PT * (1 + DRAFT_SQUEEZE / 100))) s = s.replace(/([^\s([])\s*(?=※)/g, '$1 \v').replace(/\v\s*\v/g, '\v'); // 하나라도 새 줄이면 ※는 모두 새 줄
@@ -127,7 +127,9 @@ export function draftSqueeze(width, room) { if (width <= room) return 0; const n
 export function draftFit(para) {
   const ind = draftIndentPt(para), segs = String(para).split('\v').map((s, i, a) => (i < a.length - 1 ? s.trimEnd() + ' ' : s));
   const list = segs.map((text, i) => { const w = textWidthPt(text.trimEnd()), room = DRAFT_LINE_PT - (i ? ind : 0); return {text, sp: draftSqueeze(w, room), near: w > room - 14 && w < room * 1.1}; });
-  return {plain: segs.join(''), indent: ind, segs: list};
+  // 둘째 줄 이하가 그 줄만 좁혀서는 안 들어가고 문단 전체를 좁히면(앞자리도 당겨진다) 들어갈 때는 전체를 같은 자간으로 좁힌다.
+  const long = Math.max(0, ...list.slice(1).filter(g => g.near && !g.sp).map(g => textWidthPt(g.text.trimEnd()))), all = long > DRAFT_LINE_PT - ind ? draftSqueeze(long + ind, DRAFT_LINE_PT) : 0;
+  return {plain: segs.join(''), indent: ind, segs: list, all};
 }
 /** 한글 편집기의 HWPML에서 직접 나눈 줄을 찾는다. 글자로 읽은 본문(body)에 빈칸을 되돌리고, 나눈 자리의 앞뒤 글자를 함께 돌려준다. */
 export function hwpmlBreaks(xml, body = '') {

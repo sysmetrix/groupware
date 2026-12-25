@@ -11,7 +11,8 @@
     ctrl.PutFieldText('_F_CONTENTS_', plain);
     ctrl.MoveToField('_F_CONTENTS_', true, true, true);
     const st = ctrl.GetPos();
-    const want = fits.map((x, i) => [i, Math.round(x.indent * 200)]).filter(([, pt]) => pt); // 1pt = 200
+    const narrow = !(typeof S === 'object' && S.settings && S.settings.draftSqueeze === false); // 자간 맞춤은 설정에서 끌 수 있다
+    const want = fits.map((x, i) => [i, Math.round(x.indent * (narrow ? 1 + x.all / 100 : 1) * 200)]).filter(([, pt]) => pt); // 1pt = 200
     // 줄바꿈과 자간(v1.240). 뒤에서부터 나눠야 앞의 자리가 밀리지 않는다. 첫 문단은 본문 칸 표시만큼 자리가 밀려 있다.
     const base = i => (i ? 0 : st.pos), lineAt = (i, pos) => { ctrl.SetPos(st.list, st.para + i, pos); const k = ctrl.KeyIndicator(); return (Number(k.prnpageno) || 0) * 1000 + k.line; }; // 쪽이 넘어가면 줄 번호가 다시 1부터라 쪽까지 본다
     const cuts = fits.flatMap((x, i) => { let at = base(i); return x.segs.slice(0, -1).map(g => [i, (at += g.text.length)]); });
@@ -20,8 +21,9 @@
     const seen = new Map(); let broke = 0, squeezed = 0;
     for (const [i] of cuts) { const k = seen.get(i) || 0; seen.set(i, k + 1); const at = base(i) + fits[i].segs.slice(0, k + 1).reduce((s, g) => s + g.text.length, 0) + k; if (lineAt(i, at + 1) > lineAt(i, base(i))) broke++; }
     // 내어쓰기를 준 뒤 줄이 넘치는지 편집기에서 재며 자간을 1퍼센트씩 좁힌다. 끝까지 넘치면 원래대로 둔다.
-    const squeeze = () => fits.forEach((x, i) => { let at = base(i); for (const g of x.segs) { const from = at, to = at + g.text.trimEnd().length; at += g.text.length + 1; if (!g.near) continue;
+    const squeeze = () => fits.forEach((x, i) => { let at = base(i); for (const g of x.segs) { const from = at, to = at + g.text.trimEnd().length; at += g.text.length + 1; if (!g.near && !x.all) continue;
       const one = () => lineAt(i, from) === lineAt(i, to), put = sp => { ctrl.SelectText(st.para + i, from, st.para + i, to); const act = ctrl.CreateAction('CharShape'), set = act.CreateSet(); act.GetDefault(set); for (const k of ['Hangul', 'Latin', 'Hanja', 'Japanese', 'Other', 'Symbol', 'User']) set.SetItem('Spacing' + k, sp); act.Execute(set); ctrl.Run('Cancel'); };
+      if (x.all) { put(x.all); squeezed++; continue; }
       let sp = 0; while (!one() && sp > -R.DRAFT_SQUEEZE) put(--sp);
       if (sp && !one()) { put(0); sp = 0; } if (sp) squeezed++;
     } });
@@ -30,7 +32,7 @@
       set.SetItem('LeftMargin', 0); set.SetItem('Indentation', -pt); set.SetItem('AlignType', 1); set.SetItem('BreakNonLatinWord', 0);
       act.Execute(set);
     }
-    if (!(typeof S === 'object' && S.settings && S.settings.draftSqueeze === false)) squeeze(); // 설정에서 끌 수 있다
+    if (narrow) squeeze();
     const shaped = want.filter(([i, pt]) => { const set = shape(i)[1]; return Number(set.Item('Indentation')) === -pt && Number(set.Item('AlignType')) === 1 && Number(set.Item('BreakNonLatinWord')) === 0; }).length;
     ctrl.MoveToField('_F_CONTENTS_', true, true, true);
     const text = String(ctrl.GetFieldText('_F_CONTENTS_') || '').replace(/\r?\n/g, '\n');

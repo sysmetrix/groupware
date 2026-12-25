@@ -73,3 +73,7 @@ test('기안 칸: 표 자리가 없으면 본문만, 표를 못 읽으면 1년�
 test('과목이 다르면 결재상신 창을 열기 전에 멈춘다', () => {
   const e = read('wc/budget/expense-entry.js'), a = e.indexOf('R.expenseBudgetMatch('); assert.ok(a > 0 && a < e.indexOf("btnTxt(d, '결재상신')?.click()")); assert.match(e.slice(a, a + 700), /throw new Error\('예산과목'\)/);
 });
+
+test('열 너비를 따로 적어 첫 줄이 합쳐져 있어도 건의 표와 같은 너비로 그린다', () => {
+  const h = DT.payTableHtml(XML).html, w = [...h.matchAll(/<col style="width:(\d+)px">/g)].map(m => +m[1]); assert.ok(w.length >= 5); assert.ok(Math.abs(w.reduce((a, b) => a + b, 0) - 716) <= 4);
+});

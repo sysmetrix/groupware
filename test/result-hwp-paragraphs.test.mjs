@@ -81,6 +81,7 @@ test('예산과목은 다른 문서의 자리로 더 쪼개지 않고 맞춤 빈
 test('과목마다 한 줄일 때, 자간을 좁혀 들어가는 과목은 부기를 떼어 놓지 않는다', () => {
   const p = '  아. 예산과목: 정책)전략경영실 단위)시민성과 행동을 잇는 참여 플랫폼 구축 세부)젠더·유스 거버넌스 운영 편성목)경비 통계목)사무관리비 부기)젠더·유스 거버넌스 회의 참석수당(출) 편성목)경비 통계목)행사운영비 부기)젠더·유스 거버넌스 운영비(출)';
   assert.deepEqual(cut(p).slice(1), ['세부)젠더·유스 거버넌스 운영', '편성목)경비 통계목)사무관리비 부기)젠더·유스 거버넌스 회의 참석수당(출)', '편성목)경비 통계목)행사운영비 부기)젠더·유스 거버넌스 운영비(출)']);
-  assert.ok(draftFit(draftBreaks([p])[0]).segs[2].near); assert.equal(draftBreaks([p], [], {squeeze: false})[0].split('\v').length, 5);
+  const e = layEnv(), r = e.put(draftView(draftBreaks([p]))); assert.equal(r.ok, true, r.detail); assert.ok(e.sp(0).every((x, i) => e.text(0)[i] === '\v' || e.text(0)[i] === ' ' || x === -7), '문단 전체를 같은 자간으로');
+  assert.equal(draftBreaks([p], [], {squeeze: false})[0].split('\v').length, 5);
   assert.equal(draftBreaks([p.replace('운영 편성목', '운영편성목')], [], {budget: false})[0], p, '자동 줄바꿈을 고르면 나누지 않고 붙은 글자만 띄운다');
 });

@@ -105,7 +105,9 @@ export function payTableHtml(xml) {
     }).join('');
     return `<td${c.span > 1 ? ` colspan="${c.span}"` : ''}${c.rs > 1 ? ` rowspan="${c.rs}"` : ''}${face ? ` bgcolor="${face}"` : ''} style="width:${px(num(c.tag, 'Width'))}px;height:${Math.round(c.h / 75)}px;padding:${pad('Top')}px ${pad('Right')}px ${pad('Bottom')}px ${pad('Left')}px;vertical-align:${{Top: 'top', Bottom: 'bottom'}[va] || 'middle'};word-break:keep-all;${['Top', 'Right', 'Bottom', 'Left'].map(k => `border-${k.toLowerCase()}:${tblBorder(fill, k.toUpperCase())};`).join('')}${face ? `background-color:${face};` : ''}">${ps}</td>`;
   };
-  const html = `<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;table-layout:fixed;border:none;width:${TBL_W}px"><tbody>${p.rows.map(r => `<tr>${r.map(td).join('')}</tr>`).join('')}</tbody></table>`;
+  // 첫 줄이 통째로 합친 '(단위: 원)' 칸이라, 열 너비를 따로 적지 않으면 모든 열이 같은 너비로 그려진다.
+  const wide = {}; for (const c of p.rows.flat()) if (c.span === 1) wide[c.col] = num(c.tag, 'Width'); const cols = Object.keys(wide).map(Number).sort((x, y) => x - y).map(k => `<col style="width:${px(wide[k])}px">`).join('');
+  const html = `<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;table-layout:fixed;border:none;width:${TBL_W}px"><colgroup>${cols}</colgroup><tbody>${p.rows.map(r => `<tr>${r.map(td).join('')}</tr>`).join('')}</tbody></table>`;
   // 세로로 합친 칸은 걸친 줄마다 같은 값으로 읽는다
   const body = p.rows.slice(p.hi + 1, p.ti), at = (i, k) => { if (!(k in p.at)) return ''; for (let j = i; j >= 0; j--) { const c = body[j].find(x => x.col === p.at[k]); if (c) return c.rs > i - j ? c.text : ''; } return ''; };
   const sum = p.rows[p.ti].find(c => c.col === p.at.amount);
