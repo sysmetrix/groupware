@@ -264,6 +264,84 @@ export function moneyKo(n) {
   });
   return `금${v.toLocaleString('en-US')}원(금${out}원)`;
 }
+// ---------- 완성한 결과보고서(HWPX)에서 기안 값 읽기 (v1.236) ----------
+/** HWPX 구역 XML을 줄로 편다: 문단은 {text, cell}, 표의 줄은 {row: [칸 글자]}. 계산식·필드의 숨은 값은 뺀다. */
+export function hwpxLines(xml) {
+  const out = [], bufs = [], rows = []; let inT = 0, hide = 0, cells = 0;
+  const say = s => { if (bufs.length) bufs[bufs.length - 1] += s; };
+  for (const m of String(xml || '').matchAll(/<(\/?)(?:\w+:)?(p|t|tr|tc|lineBreak|tab|nbSpace|fwSpace|parameters)(?=[\s/>])[^>]*?(\/?)>|<[^>]*>|([^<]+)/g)) {
+    const [, end, tag, self, text] = m;
+    if (text !== undefined) { if (inT && !hide) say(text.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[\da-f]+);/gi, (_, e) => ({lt: '<', gt: '>', quot: '"', apos: "'", amp: '&'})[e.toLowerCase()] ?? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1)))); continue; }
+    if (!tag) continue;
+    if (tag === 'parameters') hide = Math.max(0, hide + (self ? 0 : end ? -1 : 1));
+    else if (tag === 't') inT = Math.max(0, inT + (self ? 0 : end ? -1 : 1));
+    else if (/^(?:lineBreak|tab|nbSpace|fwSpace)$/.test(tag)) say(' ');
+    else if (self) continue;
+    else if (tag === 'p') {
+      if (!end) { bufs.push(''); continue; }
+      const s = (bufs.pop() || '').replace(/\s+/g, ' ').trim(); if (!s) continue;
+      out.push({text: s, cell: cells > 0}); const r = rows[rows.length - 1]; if (r && r.length) r[r.length - 1] += (r[r.length - 1] ? ' ' : '') + s;
+    } else if (tag === 'tr') { if (!end) rows.push([]); else { const r = rows.pop(); if (r && r.some(Boolean)) out.push({row: r}); } }
+    else if (tag === 'tc') { if (!end) { cells++; rows[rows.length - 1]?.push(''); } else cells = Math.max(0, cells - 1); }
+  }
+  return out;
+}
+/** 항목 이름을 견줄 이름으로: '운 영 일 정'·'기    간' → 일시, '참가인원' → 인원. */
+export const reportKey = l => { const s = String(l || '').replace(/[\s·]/g, ''), b = s.replace(/^(?:운영|참가|행사|교육|회의|추진|활동)(?=(?:일정|일시|기간|장소|대상|인원|예산)$)/, ''); return /^(?:일정|기간|일시)$/.test(b) ? '일시' : /^(?:소요예산|예산|사업비)$/.test(b) ? '예산' : b === '내용' ? '주요내용' : b; };
+/** 결과보고서의 '사업 개요' 항목과 예산표 합계. 개요를 찾지 못하면 items가 비어 있다. */
+export function reportOverview(lines) {
+  const list = Array.isArray(lines) ? lines : [], totals = [], names = /^(?:사업명|행사명|교육명|조사명|도구명|일시|장소|대상|인원|주요내용|예산|예산과목|공동운영|참가자|참가비|주최|주관|조사기간|조사대상|조사방법)$/; let best = [];
+  for (const l of list) if (l.row && /^(?:합|총)?\s*계$/.test((l.row.find(Boolean) || '').trim())) for (const c of l.row) for (const n of c.match(/\d[\d,]{3,}/g) || []) totals.push(Number(n.replace(/,/g, '')));
+  list.forEach((l, i) => {
+    if (best.length >= 3 || !l.text || !/^(?:\d+\s*\.?\s*)?(?:사\s*업|운\s*영|행\s*사|교\s*육|조\s*사)?\s*개\s*요$/.test(l.text)) return;
+    const items = [];
+    for (const x of list.slice(i + 1, i + 60)) {
+      if (x.row) { if (!items.length || items.table) for (let k = 0; k + 1 < x.row.length; k++) if (names.test(reportKey(x.row[k])) && x.row[k + 1]) { items.push({label: x.row[k], value: x.row[k + 1]}); items.table = true; k++; } continue; }
+      if (x.cell) { if (items.length && !items.table) break; continue; }
+      const s = x.text.replace(/^[◯○●◦□ㅇ▪■·•\-\s]+/, ''), m = s.match(/^([가-힣A-Za-z/ ·]{1,14}?)\s*[:：]\s*(.+)$/);
+      if (items.table) break;
+      if (m) items.push({label: m[1].trim(), value: m[2].trim()}); else if (items.length && !/^※/.test(s)) items[items.length - 1].value = (items[items.length - 1].value + ' ' + s).slice(0, 400);
+    }
+    if (items.length > best.length) best = items.map(o => ({label: o.label, value: o.value}));
+  });
+  return {items: best, totals: [...new Set(totals)]};
+}
+/** 보고서가 이 계획의 것인지: 계획 제목의 낱말(흔한 말 제외) 절반 이상이 개요 앞 제목·목적에 있어야 한다. */
+export function reportMatchesPlan(planTitle, lines) {
+  const list = lines || [], to = list.findIndex(l => l.text && /개\s*요$/.test(l.text)), head = list.slice(0, to > 0 ? to : 80).map(l => l.text || '').join(' ').replace(/\s/g, ''), tk = patternTokens(planTitle).filter(w => !/^(?:사업|행사|교육|활동|프로젝트|워크숍)$/.test(w));
+  return !tk.length || tk.filter(t => head.includes(t)).length * 2 >= tk.length;
+}
+/**
+ * 계획서 항목에 보고서 값을 옮긴 본문. 결재된 기안문의 습관대로 인원·예산은 보고서 값, 일시·장소·대상·주요내용은 계획서 문구를 두되 어림수가 있으면 보고서 값을 쓴다.
+ * 계획서에 없던 예산과목·공동운영은 보고서에 있으면 끝에 더한다.
+ */
+export function applyReport(planBody, items) {
+  const by = new Map(); for (const x of items || []) if (!by.has(reportKey(x.label))) by.set(reportKey(x.label), x.value);
+  const used = new Set(), src = String(planBody || '').split(/\r\n?|\n/), out = []; let last = -1;
+  for (const line of src) {
+    const m = line.match(/^(\s*(?:[가-하]|\d{1,2})\.\s+)([^:：]{1,16})([:：]\s*)(.*)$/); if (!m || /^\d/.test(line)) { out.push(line); continue; }
+    const k = reportKey(m[2]), v = by.get(k); used.add(k); last = out.length;
+    const take = v && (/^(?:인원|예산|참가자|조사기간|조사대상)$/.test(k) || planEstimateBlank(m[4]) !== m[4]);
+    out.push(take ? m[1] + m[2] + m[3] + (k === '인원' ? v.replace(/\s*\(?※.*$/, '') : v) : line);
+  }
+  if (last >= 0) out.splice(last + 1, 0, ...['예산과목', '공동운영'].filter(k => by.has(k) && !used.has(k)).map(k => `  하. ${k}: ${by.get(k)}`));
+  return out.join('\n');
+}
+export const wonIn = s => { const m = String(s || '').match(/([\d,]+)\s*원/); return m ? Number(m[1].replace(/,/g, '')) : null; };
+/**
+ * 계획서 사업의 지출결의서 합계. rows: 수집기 expenseList. 제목에 사업명이 들어간 것만 세고, 계획 제목에 괄호 밖 이름(성과공유회 등)이 더 있으면 그것까지 맞아야 한다.
+ * 결재가 끝난 것만 더하고 진행 중인 건수는 따로 알린다(반려·삭제는 뺀다). 사업명이 짧아 가릴 수 없거나 금액을 읽지 못한 것이 있으면 null.
+ */
+export function planSpent(planTitle, rows) {
+  if (!Array.isArray(rows)) return null;
+  const compact = v => String(v || '').normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+  const base = String(planTitle || '').replace(/^\s*\d{4}\s*(?:년|\.)?\s*/, '').replace(/\s*(?:연간\s*)?(?:운영|참가|추진|개최|시행)?\s*계획(?:서)?(?:\s*\([^)]*\))?\s*$/, '');
+  const named = (base.match(/[『「“]([^』」”]{3,80})[』」”]/) || [])[1] || '', main = compact(named || base), rest = named ? compact(base.replace(/[『「“][^』」”]*[』」”]/, ' ')) : '';
+  if (main.length < 5) return null;
+  const mine = rows.filter(r => { const t = compact(r && r.title); return t.includes(main) && t.includes(rest); }), done = mine.filter(r => r.state === 'done');
+  if (done.some(r => !Number.isFinite(r.amount))) return null;
+  return {n: done.length, sum: done.reduce((a, r) => a + r.amount, 0), wait: mine.filter(r => ['waiting', 'progress', 'temp'].includes(r.state)).length, items: done.map(r => ({title: r.title, docNo: r.docNo, date: r.date, amount: r.amount}))};
+}
 export function parseWon(s) { const m = String(s || '').replace(/[,\s원]/g, '').match(/\d+/); return m ? Number(m[0]) : 0; }
 const isProposal = d => /지급\s*건의$/.test(String(d.title || '').trim()) && /^일반기안문/.test(d.form || '일반기안문');
 const isExpense = d => /지출결의/.test(d.form || '');

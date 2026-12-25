@@ -67,6 +67,7 @@
     "drafting/result-evidence.js",
     "core/usage.js",
     "drafting/result-body.js",
+    "drafting/report-file.js",
     "drafting/result-review.js",
     "chat/understand.js",
     "chat/understand-2.js",
