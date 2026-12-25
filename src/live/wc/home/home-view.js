@@ -208,8 +208,9 @@
     if (!d.loaded) return '';
     const sum = (S.a && S.a.summary) || {};
     const sig = (id, icon, k, v) => `<button class="hm-sig" data-act="homeTile" data-v="${id}" aria-label="${esc(k + ' ' + v)}">${typeof ic === 'function' ? ic(icon) : ''}<span class="hm-sig-k">${esc(k)}</span><b class="hm-sig-v">${esc(v)}</b></button>`;
+    const mq = typeof R.mailQuotaView === 'function' && !S.error && !(S.raw && S.raw.sessionExpired) ? R.mailQuotaView(S.raw && S.raw.data && S.raw.data.mail && S.raw.data.mail.quota) : null; // 85%부터만 알린다
     // v1.81: 0건인 신호는 숨긴다(빈 칸 세 개가 같은 모양으로 늘어서지 않게). 모두 0건이면 구역을 그리지 않는다.
-    const items = [homeRiskSig(), d.unread === 0 ? '' : sig('mail', 'mail', '안 읽은 메일', d.unread == null ? '확인 불가' : '최근 메일 중 ' + d.unread + '건'), sum.pending !== undefined && sum.pending !== 0 ? sig('approval', 'doc', '내가 결재할 문서', sum.pending == null ? '확인 불가' : sum.pending + '건') : ''].filter(Boolean);
+    const items = [homeRiskSig(), d.unread === 0 ? '' : sig('mail', 'mail', '안 읽은 메일', d.unread == null ? '확인 불가' : '최근 메일 중 ' + d.unread + '건'), mq && mq.level ? sig('mailbox', 'mail', '메일 용량', `${mq.pct}% 사용`) : '', sum.pending !== undefined && sum.pending !== 0 ? sig('approval', 'doc', '내가 결재할 문서', sum.pending == null ? '확인 불가' : sum.pending + '건') : ''].filter(Boolean);
     if (!items.length) return '';
     return `<section class="hm-card hm-sigs" aria-label="업무 참고 현황"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">챙겨 둘 것</h3></div><div class="hm-sig-l">${items.join('')}</div>${homeRiskOpen ? homeRiskListHtml() : ''}</section>`;
   }
@@ -346,6 +347,7 @@
     if (['urgent', 'todo', 'wait'].includes(v)) { S.filter = {...S.filter, level: v === 'urgent' ? 'urgent' : v === 'wait' ? 'wait' : 'all', area: 'all', q: '', onlyNew: false, showHidden: false}; S.todayTab = 'mine'; S.todoSrc = 'all'; go('today'); }
     else if (v === 'schedule' || v === 'away') { calendarResetOffset(); if (v === 'away') calendarSetDay(today().replace(/-/g, '')); go('calendar'); }
     else if (v === 'mail') openUnreadMail();
+    else if (v === 'mailbox') go('mail');
     else if (v === 'approval') { if (go('approval')) { approvalSetTab('pending'); renderMain(); } } // 이동한 뒤 고정해야 빈 목록이어도 '결재 대기'가 열린다
     else if (v === 'leave') go('attendance');
     else if (v === 'budget') go('budget');

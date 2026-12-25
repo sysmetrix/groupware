@@ -6,6 +6,20 @@
     if (![b?.basic, b?.reward, b?.change].every(Number.isFinite)) return '유형별 잔여 확인 불가';
     return `기본연차 ${fmtDays(b.basic)} · 보상휴가 ${fmtDays(b.reward)} · 대체휴가 ${fmtDays(b.change)}` + (pending > 0 ? ` (잠정: 결재 중 ${fmtDays(pending)} 차감 전)` : '');
   }
+  // 복지휴가(장기근속 등)는 연차와 다른 원장이라 남은 연차에 더하지 않고 따로 적는다. null = 읽지 못함, undefined = 아직 읽지 않은 자료.
+  const welfareEnd = k => (k.end ? `${ymd8(k.end)}까지${k.endRest < k.rest ? ` ${fmtDays(k.endRest)}` : ''}` : '');
+  function welfareText(lv, sep = ' · ') {
+    if (!lv || lv.welfare === undefined || typeof R.welfareLeaveView !== 'function') return '';
+    const v = R.welfareLeaveView(lv.welfare, today()); if (!v) return '복지휴가 확인 불가';
+    return v.filter(k => !k.overlap && k.rest > 0).map(k => `${k.kind} ${fmtDays(k.rest)}${k.end ? `(${welfareEnd(k)})` : ''}`).join(sep);
+  }
+  function welfareCardHtml(lv) {
+    if (!lv || lv.welfare === undefined || typeof R.welfareLeaveView !== 'function') return '';
+    const v = R.welfareLeaveView(lv.welfare, today()); if (v && !v.length) return '';
+    const link = lv.welfareUrl ? `<button type="button" class="btn sm ghost" data-act="openUrl" data-url="${esc(lv.welfareUrl)}" data-title="개인복지휴가현황">${ic('ext')}그룹웨어 복지휴가</button>` : '';
+    const body = !v ? '<p class="muted" role="status">복지휴가를 읽지 못해 남은 날을 확인할 수 없습니다.</p>' : `<div class="att-lv-pills">${v.map(k => `<span${k.daysLeft !== null && k.daysLeft <= 60 ? ' class="wait"' : ''}>${esc(k.kind)} <b>${fmtDays(k.rest)}</b>${k.end ? ` ${esc(welfareEnd(k))}` : ''}${k.future ? ` · 확정 전이거나 시작 전 ${fmtDays(k.future)}` : ''}</span>`).join('')}</div>${v.some(k => k.overlap) ? '<p class="muted">여기의 보상휴가는 연차 잔여의 보상휴가와 겹칠 수 있어 더하지 않습니다. 신청 전에 그룹웨어에서 확인하세요.</p>' : ''}`;
+    return `<div class="att-wf"><div class="ct">복지휴가<small class="muted">연차와 별도</small>${link}</div>${body}</div>`;
+  }
   function leaveStamp() {
     const d = new Date(S.raw.collectedAt);
     return S.raw.collectedAt && Number.isFinite(+d) ? `${R.kstNow(d).date} ${hhmm(d)} 수집` : '';
@@ -76,7 +90,7 @@
   // 연차 요약 한 줄. 종류별 잔여와 월별 사용은 누르면 바로 아래에 펼친다.
   function attLeaveLine(lv, open) {
     const up = lv?.upcoming || [], wait = lv?.breakdown?.inApproval;
-    const bits = [Number.isFinite(lv?.granted) ? `부여 ${fmtDays(lv.granted)} · 사용 ${fmtDays(lv?.used)}` : '', wait > 0 ? `결재 중 ${fmtDays(wait)}` : '', up.length ? `다음 휴가 ${ymd8(up[0].start).slice(5).replace('-', '/')} ${up[0].kind} ${fmtDays(up[0].days)}${up[0].approved ? '' : '(결재 중)'}${up.length > 1 ? ` 외 ${up.length - 1}건` : ''}` : ''].filter(Boolean);
+    const wf = welfareText(lv), bits = [wf === '복지휴가 확인 불가' ? wf : wf ? `별도 ${wf}` : '', Number.isFinite(lv?.granted) ? `부여 ${fmtDays(lv.granted)} · 사용 ${fmtDays(lv?.used)}` : '', wait > 0 ? `결재 중 ${fmtDays(wait)}` : '', up.length ? `다음 휴가 ${ymd8(up[0].start).slice(5).replace('-', '/')} ${up[0].kind} ${fmtDays(up[0].days)}${up[0].approved ? '' : '(결재 중)'}${up.length > 1 ? ` 외 ${up.length - 1}건` : ''}` : ''].filter(Boolean);
     return `<div class="att-lv-line"><span class="att-today-k">${lv?.year ? esc(lv.year) + '년 ' : ''}연차</span><span><b>${Number.isFinite(lv?.remaining) ? `${fmtDays(lv.remaining)} 남음` : '잔여 확인 불가'}</b>${bits.length ? ` · ${esc(bits.join(' · '))}` : ''}</span><button type="button" class="btn sm ghost" data-act="attLvOpen" aria-expanded="${!!open}" aria-controls="attLvBox">${open ? '접기' : '종류별 잔여·월별 사용'}</button></div>`;
   }
   // v1.192: 월별 사용을 한눈에 읽히는 가로 막대 차트로 개선(사용·예정·결재 중 범례 + 월별 비례 막대).
@@ -180,7 +194,7 @@
     return `${pgh('근태·연차', '', `<button class="btn sm" data-act="openUrl" data-url="${esc(at?.url || '')}" data-title="근무시간 현황">${ic('ext')}그룹웨어 근무시간 현황</button><button class="btn sm" data-act="openUrl" data-url="${esc(at?.requestUrl || '')}" data-title="근태신청">${ic('ext')}그룹웨어에서 근태신청</button>`)}
 ${attReq}
 <section class="att-today-strip" aria-label="오늘 근태"><span class="att-today-k">오늘 근태</span><span class="att-today-v">${todayBox}</span><span class="att-today-m">${wtd ? `이번 달 근무(${wtd.upTo}까지) <b>${wtd.total}시간</b> · 초과 <b>${wtd.ot}시간</b> ${tip('결재 완료된 신청서 기준입니다. 오늘은 근무 종료 시각이 지나면 셉니다.\n평소 근무하는 평일은 출퇴근 지문이 없어도 정상근무로 셉니다.')}` : `이번 달 인정 <b>${mins(at?.month?.recognizedMin)}</b> · 초과 <b>${mins(at?.month?.overtimeMin)}</b><span class="term" title="기본 ${mins(at?.month?.basicMin)}, 제외 ${mins(at?.month?.exceptMin)}"> (자세히)</span>`}</span></section>
-${attLeaveLine(lv, st.lvOpen)}${st.lvOpen ? `<div id="attLvBox"><div class="cards att-sum att-sum2"><section class="card2 att-lv-card" aria-label="연차 잔여"><div class="ct">${lv?.year ? esc(lv.year) + '년 ' : ''}연차 잔여<small class="muted">${leaveStamp()}</small></div><div class="att-lv-hero"><b>${Number.isFinite(lv?.remaining) ? fmtDays(lv.remaining) : '확인 불가'}</b><span>남음${Number.isFinite(lv?.granted) ? ` · 부여 ${fmtDays(lv.granted)} / 사용 ${fmtDays(lv?.used)}` : ''}</span></div>${Number.isFinite(lv?.granted) && lv.granted > 0 ? `<div class="att-lv-bar" aria-hidden="true"><i style="width:${lvPct.toFixed(1)}%"></i></div>` : ''}${lvPills}${(lv?.upcoming || []).length ? `<div class="att-lv-up">${(lv.upcoming || []).map(u => `<span class="att-lv-u">${ic('cal')}${esc(ymd8(u.start).slice(5).replace('-', '/'))} ${esc(u.kind)} ${fmtDays(u.days)} <small>(${u.approved ? '완료' : '결재 중'})</small></span>`).join('')}</div>` : ''}</section>${(() => { const m = attLeaveMonthsHtml(lv); return m ? `<section class="card2 att-mo-sec" aria-label="월별 연차 사용">${m}</section>` : ''; })()}</div></div>` : ''}
+${attLeaveLine(lv, st.lvOpen)}${st.lvOpen ? `<div id="attLvBox"><div class="cards att-sum att-sum2"><section class="card2 att-lv-card" aria-label="연차 잔여"><div class="ct">${lv?.year ? esc(lv.year) + '년 ' : ''}연차 잔여<small class="muted">${leaveStamp()}</small></div><div class="att-lv-hero"><b>${Number.isFinite(lv?.remaining) ? fmtDays(lv.remaining) : '확인 불가'}</b><span>남음${Number.isFinite(lv?.granted) ? ` · 부여 ${fmtDays(lv.granted)} / 사용 ${fmtDays(lv?.used)}` : ''}</span></div>${Number.isFinite(lv?.granted) && lv.granted > 0 ? `<div class="att-lv-bar" aria-hidden="true"><i style="width:${lvPct.toFixed(1)}%"></i></div>` : ''}${lvPills}${(lv?.upcoming || []).length ? `<div class="att-lv-up">${(lv.upcoming || []).map(u => `<span class="att-lv-u">${ic('cal')}${esc(ymd8(u.start).slice(5).replace('-', '/'))} ${esc(u.kind)} ${fmtDays(u.days)} <small>(${u.approved ? '완료' : '결재 중'})</small></span>`).join('')}</div>` : ''}${welfareCardHtml(lv)}</section>${(() => { const m = attLeaveMonthsHtml(lv); return m ? `<section class="card2 att-mo-sec" aria-label="월별 연차 사용">${m}</section>` : ''; })()}</div></div>` : ''}
 ${!attActs.length ? (unavailable ? `<div class="box warn att-fp-gap" role="status" aria-label="시간외·휴일근무 지문 확인">시간외·휴일근무 신청 또는 지문 자료를 읽지 못해 빠진 지문이 있는지 판단할 수 없습니다. <button class="btn sm" data-act="attMonth" data-v="${esc(month)}">다시 읽기</button></div>` : '') : `<section aria-label="시간외·휴일근무 지문 확인"><h2>시간외·휴일근무 지문 확인 ${tip('평일 시간외는 퇴근 지문만 확인합니다.\n주말·공휴일 등 근무일이 아닌 날의 시간외는 출근과 퇴근 지문을 확인합니다.', 'l')}</h2>
 ${attActs.length && unavailable ? `<div class="box warn" role="status">일부 자료를 읽지 못해 아래 목록이 전부가 아닐 수 있습니다. <button class="btn sm" data-act="attMonth" data-v="${esc(month)}">다시 읽기</button></div>` : ''}${attActs.length ? `<div class="muted">확인 항목 ${attActs.length}건 ${tip('‘완료 처리’는 근무함으로 기록합니다. 그룹웨어 근태 기록은 바뀌지 않습니다.', 'l')}</div><div class="list" role="list">${attActs.map(x => actionRow(x) + (() => { const ai = myAppInfos(String(x.ref.date).replace(/-/g, '')); return ai && ai.length ? `<div class="muted" style="padding:0 16px 10px 52px;font-size:13px">${esc(ai.map(i => `${i.item} ${R.appInfoLine(i)}`).join(' / '))}</div>` : ''; })()).join('')}</div>` : ''}</section>`}
 <section aria-label="내 근태 달력" data-att-sec="cal">

@@ -94,7 +94,9 @@
   HOME_ACTS.apMore = async (el, v, e) => { S.apFail = {...S.apFail, [S.apTab]: false}; await loadApprovalMore(); };
   HOME_ACTS.selDoc = (el, v, e) => { HOME_ACTS.apOpen(el, v, e); };
   HOME_ACTS.reloadRouting = async (el, v, e) => { toast('배부·접수 이력을 읽는 중…'); await loadRouting(true); render(); };
-  HOME_ACTS.mailFilter = (el, v, e) => { S.mailFilter = v; S.mailFilterAuto = false; renderMain(); };
+  HOME_ACTS.mailFilter = (el, v, e) => { S.mailFilter = v; S.mailFilterAuto = false; renderMain(); if (v === 'receipt' && typeof mailReceiptOpen === 'function') mailReceiptOpen(); };
+  HOME_ACTS.mailReceiptReload = () => { mailReceiptLoad(); };
+  HOME_ACTS.mailReceiptAll = (el, v) => { MRC.all = v === 'all'; mailReceiptDraw(); root.querySelector(`[data-act="mailReceiptAll"][data-v="${MRC.all ? 'all' : 'left'}"]`)?.focus(); };
   HOME_ACTS.selMail = (el, v, e) => { if (!leavePane()) return; S.sel = {type: 'mail', box: el.dataset.box, uid: el.dataset.uid}; S.pane.url = ''; renderMain(); renderPane(); };
   HOME_ACTS.selMailSearch = (el, v, e) => { if (!leavePane()) return; const it = (S.mailSearch.res && S.mailSearch.res.groups.mail.items || []).find(x => x.uid === el.dataset.uid); if (it) { S.sel = {type: 'search', item: it}; S.pane.url = ''; renderPane(); } };
   HOME_ACTS.mailSearchMore = () => { mailSearchMore(); };

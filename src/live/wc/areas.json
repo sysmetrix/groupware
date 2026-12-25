@@ -140,7 +140,7 @@
         "attDayJudge",
         "attPickBinder",
         "attTodayText",
-        "leaveTypesText",
+        "leaveTypesText", "welfareText",
         "loadAttendance",
         "quickAttendanceApplication",
         "vAttendance",

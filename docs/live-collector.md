@@ -102,11 +102,11 @@
 
 | 영역 | API |
 |---|---|
-| 메일 | `/mail/mail000A01`, `mail000A03`, `mail003A01` |
+| 메일 | `/mail/mail000A01`, `mail000A03`, `mail003A01`(수신확인함은 boxName `RECEPTION` + 보낸메일함 번호), `mail000A02`(용량, v1.233) |
 | 전자결재 | `/ea/api/getMenuCountInfo`, `/ea/ea036A02`(대기), `ea025A04`(부서 접수, 이력 UCA3024), `ea023A02`(배부, 이력 UCA3033), `ea027A02`(발송), `ea038A09`(상신·양식 사용 빈도), `ea038A15`(열람), `ea059A02`(추천 양식) |
 | 공지 | `/board/APIHandler/ViewBoardArtList`, `getBoardReadCnt` |
 | 일정 | `/schres/sc111A02`, `sc111A03`, `/gw/APIHandler/gw114A14` |
-| 근태·연차 | `getTodayComeLeaveInfo`, `/personal/hpd0220/0hr00001`, `/human/hrd0410/selectTab2`(일별), `/personal/hpd0550/0hp00002`, `0hp00003` |
+| 근태·연차 | `getTodayComeLeaveInfo`, `/personal/hpd0220/0hr00001`, `/human/hrd0410/selectTab2`(일별), `/personal/hpd0550/0hp00002`, `0hp00003`, `/human/hrd1220/0hr00002`(개인복지휴가현황, v1.233. 연차 원장과 합치지 않는다) |
 | 예산 | `/nonprofit/NCC0610/0BN00002`(누계·월별), `/nonprofit/popup/0BN00001`(결의 내역), `/nonprofit/cardAuth/0BN00001`(카드 사용내역, v1.21. 지출결의서 [카드승인내역] 창과 같은 조건·같은 암호화 요청. 응답은 그룹웨어 자체 복호화 함수로 풀고 카드번호·가맹점 사업자번호·대표자·전화·주소는 버린다) |
 | 검색·알림 | `/gw/APIHandler/gw018A02`(통합검색, 날짜는 YYYY-MM-DD), `/event/event02A01` |
 

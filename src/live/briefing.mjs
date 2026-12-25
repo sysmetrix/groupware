@@ -830,6 +830,23 @@ export const AI_SYSTEM = '당신은 GW 비서의 브리핑 담당입니다. "질
 // ---------------------------------------------------------------------------
 export * from './resource-model.mjs';
 
+// ---------- 메일 용량·수신확인(v1.233) ----------
+/** 메일 용량 {used,max}(바이트) → {pct, text, level}. 85%부터 '주의', 95%부터 '급함'. 읽지 못한 값은 null(0%로 보이지 않는다). */
+export function mailQuotaView(q) {
+  const used = q && q.used, max = q && q.max;
+  if (!Number.isFinite(used) || !Number.isFinite(max) || used < 0 || max <= 0) return null;
+  const gb = v => String(Math.round(v / 2 ** 30 * 100) / 100), pct = Math.floor(used / max * 100);
+  return {pct, text: `${gb(used)}GB / ${gb(max)}GB`, level: pct >= 95 ? 'high' : pct >= 85 ? 'warn' : ''};
+}
+/** 수신확인 한 통의 요약. 발송취소·삭제된 사람은 '안 읽음'에 넣지 않고, 뜻을 모르거나 빠진 사람은 unknown으로 남긴다. */
+export function mailReceiptSummary(row) {
+  const people = Array.isArray(row && row.people) ? row.people : [], of = s => people.filter(p => p && p.state === s);
+  const unread = of('unread'), read = of('read').length, canceled = of('canceled').length, deleted = of('deleted').length;
+  const count = Math.max(Number(row && row.count) || 0, people.length), unknown = count - unread.length - read - canceled - deleted;
+  const text = [`${count}명 중 ${read}명 읽음`, canceled ? `발송취소 ${canceled}명` : '', deleted ? `삭제됨 ${deleted}명` : '', unknown ? `확인 불가 ${unknown}명` : ''].filter(Boolean).join(' · ');
+  return {count, read, unread, canceled, deleted, unknown, text};
+}
+
 // ---------- 알림 종류 가르기(v1.50) ----------
 // 짧은 알림(토스트) 가운데 실패·중단을 알리는 것은 3~4초 만에 사라지면 놓친다. 그런 문구를 골라 오래 남기고 눈에 띄게 한다.
 // "변경 사항이 없습니다"처럼 단순한 안내는 실패로 보지 않는다.

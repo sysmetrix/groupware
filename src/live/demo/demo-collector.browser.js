@@ -126,6 +126,7 @@
     const unseen = records.filter(r => !r.seen).length;
     return {
       boxes: [{seq: 571, name: 'INBOX', total: 248, unseen}, {seq: 572, name: 'SENT', total: 131, unseen: 0}, {seq: 573, name: 'DRAFTS', total: 2, unseen: 0}, {seq: 580, name: '외부기관', total: 44, unseen: 1}],
+      quota: {used: 2.65 * 2 ** 30, max: 3 * 2 ** 30},
       inbox: {total: 248, unseen, fetched: records.length, records},
       otherUnseen: [{...m('2026 청소년 정책 포럼 초청장', '청소년정책연구원', at(-1, '11:00'), {seen: false, attach: true}), box: '외부기관'}],
       url: LINKS.route(ROUTES.mail),
@@ -192,7 +193,8 @@
     const use = (off, kind, days, approved = true, st = '', et = '') => ({start: day(off), end: day(off), startTime: st, endTime: et, kind, days, title: kind, approved, applied: day(off - 7)});
     const history = [use(workday(5), '연차', 1), use(workday(11), '오후반차', 0.5, false, '1400', '1800'), use(workday(-6, -1), '연차', 1), use(-24, '오전반차', 0.5, true, '0900', '1300'), use(-41, '연차', 1), use(-66, '대체휴가', 1), use(-93, '연차', 2)];
     return {year: day(0).slice(0, 4), granted: 19, used: 11, remaining: 8, balances: {basic: 6.5, reward: 1, change: 1}, breakdown: {basic: 15, add: 1, reward: 2, change: 1, etc: 0, usedBasic: 9.5, usedReward: 1, usedChange: 0, inApproval: 0.5},
-      upcoming: history.filter(u => u.end >= day(0)).sort((p, q) => p.start.localeCompare(q.start)), usedCount: history.length, history: [...history].sort((p, q) => q.start.localeCompare(p.start)), url: LINKS.route(ROUTES.leave)};
+      upcoming: history.filter(u => u.end >= day(0)).sort((p, q) => p.start.localeCompare(q.start)), usedCount: history.length, history: [...history].sort((p, q) => q.start.localeCompare(p.start)), url: LINKS.route(ROUTES.leave), welfareUrl: LINKS.route(ROUTES.welfare),
+      welfare: [{kind: '장기근속휴가', start: '20260101', end: '20351231', granted: 10, used: 0, rest: 10, fixed: true}, {kind: '보상휴가', start: '20260301', end: '22991231', granted: 1, used: 0, rest: 1, fixed: true}]};
   }
 
   const BUDGETS = {
@@ -412,6 +414,10 @@
     docPreview: async ({docNo = '', title = ''} = {}) => { await wait(); return {found: true, type: 'doc', docNo, title, form: '일반기안문', date: dash(), drafter: '', dept: '', files: [], snippet: '', text: `1. 관련: ${docNo || '내부 계획'}\n2. ${title} 건에 대하여 아래와 같이 보고합니다.\n  가. 일시: ${md(workday(3))} 14:00\n  나. 장소: 다목적홀\n  다. 소요 예산: 금 1,250,000원\n3. 회신 기한: ${md(workday(3))}까지\n\n(둘러보기용으로 지어낸 본문입니다.)`}; },
     frequentForms: async () => { await wait(); return [['F100', '일반기안문', 14], ['1007', '지출결의서', 9], ['40', '출장신청서', 6], ['36', '휴가신청서', 5], ['F210', '행사 결과 보고', 3], ['F220', '물품 구입 품의', 2]].map(([formId, name, count]) => { const isHr = /휴가|출장/.test(name), isErp = /지출결의/.test(name); return {formId, name, count, last: at(-count), isHr, isErp, isStandalone: !isHr && !isErp, url: LINKS.draft(formId, name)}; }); },
     sentMail: async () => { await wait(150); return [{uid: 'd-s1', subject: '[협조 요청] 마을실험실 참여자 모집 안내', date: '2026-11-18 16:20', to: '한도윤'}, {uid: 'd-s2', subject: 'RE: 청년 포럼 연사 추천', date: '2026-11-16 10:05', to: '시연 담당자'}]; },
+    sentReceipts: async () => { await wait(200); const p = (name, state, at0 = '') => ({name, email: 'sample@example.org', state, at: at0}); return {total: 3, url: LINKS.route(ROUTES.mail), rows: [
+      {uid: 'd-r1', subject: '[협조 요청] 마을실험실 참여자 모집 안내', date: '2026-11-18 16:20', count: 4, people: [p('한도윤', 'read', '2026-11-18 17:02'), p('오세린', 'unread'), p('윤태호', 'read', '2026-11-19 09:10'), p('정민재', 'unread')]},
+      {uid: 'd-r2', subject: 'RE: 청년 포럼 연사 추천', date: '2026-11-16 10:05', count: 1, people: [p('시연 담당자', 'read', '2026-11-16 10:30')]},
+      {uid: 'd-r3', subject: '운영위원회 자료 (잘못 보냄)', date: '2026-11-14 11:00', count: 1, people: [p('박서준', 'canceled')]}]}; },
     findReply: async () => { await wait(200); return {checked: true, found: false, uid: null, subject: '', date: '', to: '', hasAttach: false, size: 0}; },
     mailDetail: async ({uid, seen} = {}) => { await wait(180); const m = mail().inbox.records.find(r => r.uid === String(uid)) || mail().inbox.records[0]; return {uid: String(uid), subject: m.subject, from: `${m.from} <sample@example.org>`, to: `${ME.name} <demo@example.org>`, cc: '', date: m.date.slice(0, 16), readUrl: '', account: 'demo@example.org', files: m.attach ? [{name: '제출 양식.hwpx', size: 48211, ext: 'hwpx', sn: '1'}, {name: '참고 자료.pdf', size: 312440, ext: 'pdf', sn: '2'}] : [], bigFiles: [], bigUntil: '', text: `${m.preview}\n\n자세한 내용은 첨부 파일을 참고해 주세요. 감사합니다.\n\n(둘러보기용으로 지어낸 메일입니다.)`, html: `<p>${String(m.preview).replace(/[&<>]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[ch]))}</p><p>자세한 내용은 첨부 파일을 참고해 주세요.<br>감사합니다.</p><table border="1" cellpadding="6" style="border-collapse:collapse"><tr><th>항목</th><th>기한</th></tr><tr><td>제출 양식</td><td>이번 주 금요일</td></tr></table><p style="color:#6b7480">(둘러보기용으로 지어낸 메일입니다.)</p>`, plain: `${m.preview}\n\n자세한 내용은 첨부 파일을 참고해 주세요.\n감사합니다.\n\n(둘러보기용으로 지어낸 메일입니다.)`, wasUnread: seen !== true}; },
     mailInlineImage: async () => { throw new Error('둘러보기에는 본문 그림이 없습니다.'); }, mailAttachment: notHere('첨부 파일을 받을'), mailAttachmentPreview: notHere('첨부 파일을 미리 볼'), mailAttachmentPages: notHere('첨부 파일 내용을 읽을'), docAttachmentPages: notHere('문서 첨부 내용을 읽을'), synapPageImages: notHere('첨부 쪽 그림을 읽을'),
