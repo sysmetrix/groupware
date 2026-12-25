@@ -327,6 +327,19 @@ export function applyReport(planBody, items) {
   if (last >= 0) out.splice(last + 1, 0, ...['예산과목', '공동운영'].filter(k => by.has(k) && !used.has(k)).map(k => `  하. ${k}: ${by.get(k)}`));
   return out.join('\n');
 }
+/**
+ * 결과보고 본문의 붙임 줄. files: [{name, report}]. 결재문서처럼 보고서의 HWPX와 PDF(같은 이름)는 '결과보고서 1부' 하나로 세고, 다른 자료가 있으면 번호를 매긴다.
+ * 읽은 보고서가 없으면 이름에 '결과보고'가 든 파일을 보고서로 본다.
+ */
+export function reportAttachLines(files = []) {
+  const stem = n => String(n || '').normalize('NFC').replace(/\.[A-Za-z0-9]{1,5}$/, '').trim(), key = n => stem(n).replace(/[^\p{L}\p{N}]/gu, '').toLowerCase(), main = files.find(f => f.report), seen = new Set(main ? [key(main.name)] : []), names = [];
+  for (const f of files) {
+    const k = key(f.name); if (f.report || seen.has(k) || (!main && /결과\s*보고/.test(f.name))) continue;
+    seen.add(k); names.push(stem(f.name).replace(/^\s*(?:붙임|별첨)\s*\d*\s*[.)_:\-]*\s*/, '').replace(/^\d{1,2}\s*[.)_]\s*(?!\d)/, '').replace(/[_\s]+/g, ' ').trim() || stem(f.name));
+  }
+  if (!names.length) return ['붙임  결과보고서 1부.  끝.'];
+  return ['결과보고서', ...names].map((n, i, a) => `${i ? '      ' : '붙임  '}${i + 1}. ${n} 1부.${i === a.length - 1 ? '  끝.' : ''}`);
+}
 export const wonIn = s => { const m = String(s || '').match(/([\d,]+)\s*원/); return m ? Number(m[1].replace(/,/g, '')) : null; };
 /**
  * 계획서 사업의 지출결의서 합계. rows: 수집기 expenseList. 제목에 사업명이 들어간 것만 세고, 계획 제목에 괄호 밖 이름(성과공유회 등)이 더 있으면 그것까지 맞아야 한다.

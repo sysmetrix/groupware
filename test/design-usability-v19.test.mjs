@@ -139,7 +139,7 @@ test('v1.11.1: 연속 처리 안내는 위쪽 알림이 아니라 진행 막대�
   assert.match(s, /원래 화면에서 처리한 뒤 초록 버튼을 누르면 처리됐는지 확인합니다/);
 });
 test('v1.12.0 실제 실행 점검: 결과보고 검토 본문 칸, 자동 기입 뒤 입력 중 표시, 제목 다시 읽기', () => {
-  assert.match(read('wc.css'), /\.wc \.dlg\.rpt-review textarea#rptBody\{min-height:240px;height:auto\}/);
+  assert.match(read('wc.css'), /\.wc \.dlg\.rpt-review textarea#rptBody\{min-height:clamp\(300px,48vh,600px\);height:auto\}/);
   const de = read('wc/drafting/draft-engine.js');
   assert.match(de, /function showDraftReport\(title, steps, notes = \[\]\) \{\n    if \(typeof markPaneDirty === 'function'\)/);
   assert.match(de, /await ctrl\.GetFieldText\('doc_name'\)/);
