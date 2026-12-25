@@ -37,9 +37,10 @@
     let planNow = plan;
     // 붙임으로 올릴 파일들 {file, on, report}. 본문의 붙임 줄은 켜 둔 파일에 맞춘다.
     let attach = []; const attached = () => attach.filter(x => x.on);
+    const laid = m => { if (typeof R !== 'object' || typeof R.draftLayout !== 'function') return m; const text = R.draftLayout(m.text, typeof draftBrk === 'function' ? draftBrk() : []); return {...m, text, lines: text.split('\n')}; }; // 지난 문서처럼 줄을 나눈다
     const model = () => {
-      const m = resultReviewedBody(planNow, inputs.map(x => x.value.trim()), template), at = m.lines ? m.lines.findIndex(l => /^붙임\s/.test(l)) : -1; if (at < 0 || !attached().length) return m;
-      const lines = [...m.lines.slice(0, at), ...R.reportAttachLines(attached().map(x => ({name: x.file.name, report: x.report})))]; return {...m, lines, text: lines.join('\n')};
+      const m = resultReviewedBody(planNow, inputs.map(x => x.value.trim()), template), at = m.lines ? m.lines.findIndex(l => /^붙임\s/.test(l)) : -1; if (at < 0 || !attached().length) return laid(m);
+      const lines = [...m.lines.slice(0, at), ...R.reportAttachLines(attached().map(x => ({name: x.file.name, report: x.report})))]; return laid({...m, lines, text: lines.join('\n')});
     };
     const show = () => {
       if (!manual) body.value = model().text;

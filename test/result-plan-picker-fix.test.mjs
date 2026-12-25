@@ -49,5 +49,5 @@ test('onlyPlanReport 학습은 지출결의서·접수문서를 건너뛰고 일
 test('drafting/draft-engine.js는 600줄 이하이며 미학습 계획서 선택 시 온디맨드 본문 로드를 지원한다', () => {
   assert.ok(src.split('\n').length <= 600);
   assert.match(src, /const subMeta = !plan && getPendingPlansList\.sub/);
-  assert.match(src, /const loaded = await readDocPattern\(subMeta\)/);
+  assert.match(src, /const loaded = await readDocPattern\(stale \|\| subMeta\)/);
 });

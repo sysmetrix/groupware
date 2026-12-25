@@ -99,7 +99,7 @@ export const MAX_POLICY_CHUNK_BYTES = 304 * 1024;
 // 2100KB(2026-12-23, 사용자 승인 최적화 1~7번: 2000KB에서 배포 번들이 2,045.8KB(여유 2.2KB, 0.1%)까지 차 기능 한 줄이면 빌드가 멈추는 상태라 다음 수정 여유(약 100KB)를 확보했다. terser passes 3→2로 +44B).
 // v1.235.1(2026-12-25): 상한은 그대로 두고 템플릿의 고정 글자까지 묶어 배포 번들을 2,144.7KB에서 약 1,996KB(천 바이트 단위)로 줄였다. 여유 약 154KB.
 export const MAX_SHIPPED_BUNDLE_BYTES = 2100 * 1024;
-export const EXTRA_MODULES = ['draft-model.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'recorder-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'gcal-view.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
+export const EXTRA_MODULES = ['draft-model.mjs', 'draft-table.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'recorder-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'gcal-view.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
 const lf = s => s.replace(/\r\n?/g, '\n');

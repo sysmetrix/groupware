@@ -28,6 +28,7 @@
     "core/lifecycle.js",
     "chat/command-console.js",
     "drafting/draft-engine.js",
+    "drafting/hwp-fill.js",
     "drafting/attach-file.js",
     "drafting/temp-save.js",
     "drafting/approval-line.js",

@@ -32,12 +32,13 @@ flowchart LR
   mwork_receipt_js["work/receipt<br/>133줄"]
   mcore_lifecycle_js["core/lifecycle<br/>260줄"]
   mchat_command_console_js["chat/command-console<br/>435줄"]
-  mdrafting_draft_engine_js["drafting/draft-engine<br/>577줄"]
+  mdrafting_draft_engine_js["drafting/draft-engine<br/>515줄"]
+  mdrafting_hwp_fill_js["drafting/hwp-fill<br/>121줄"]
   mdrafting_attach_file_js["drafting/attach-file<br/>54줄"]
   mdrafting_temp_save_js["drafting/temp-save<br/>32줄"]
   mdrafting_approval_line_js["drafting/approval-line<br/>75줄"]
-  mdrafting_payment_goods_js["drafting/payment-goods<br/>209줄"]
-  mdrafting_plan_draft_js["drafting/plan-draft<br/>312줄"]
+  mdrafting_payment_goods_js["drafting/payment-goods<br/>299줄"]
+  mdrafting_plan_draft_js["drafting/plan-draft<br/>313줄"]
   msafety_recorder_target_js["safety/recorder-target<br/>262줄"]
   msafety_recorder_js["safety/recorder<br/>393줄"]
   msafety_recorder_view_js["safety/recorder-view<br/>287줄"]
@@ -74,7 +75,7 @@ flowchart LR
   mcore_usage_js["core/usage<br/>152줄"]
   mdrafting_result_body_js["drafting/result-body<br/>85줄"]
   mdrafting_report_file_js["drafting/report-file<br/>27줄"]
-  mdrafting_result_review_js["drafting/result-review<br/>175줄"]
+  mdrafting_result_review_js["drafting/result-review<br/>176줄"]
   mchat_understand_js["chat/understand<br/>246줄"]
   mchat_understand_2_js["chat/understand-2<br/>176줄"]
   mchat_attach_js["chat/attach<br/>186줄"]
@@ -322,19 +323,20 @@ flowchart LR
   mdrafting_draft_engine_js -->|4| mcore_overlays_js
   mdrafting_draft_engine_js -->|3| mwork_detail_pane_js
   mdrafting_draft_engine_js -->|2| mdrafting_approval_line_js
+  mdrafting_draft_engine_js -->|3| mdrafting_hwp_fill_js
   mdrafting_draft_engine_js -->|2| mdrafting_result_evidence_js
   mdrafting_draft_engine_js -->|2| mdrafting_temp_save_js
   mdrafting_attach_file_js -->|4| mdrafting_draft_engine_js
   mdrafting_temp_save_js -->|3| mdrafting_draft_engine_js
   mdrafting_approval_line_js -->|5| mcore_storage_js
   mdrafting_approval_line_js -->|4| mdrafting_draft_engine_js
-  mdrafting_payment_goods_js -->|10| mdrafting_draft_engine_js
+  mdrafting_payment_goods_js -->|12| mdrafting_draft_engine_js
+  mdrafting_payment_goods_js -->|4| mcore_storage_js
   mdrafting_payment_goods_js -->|2| mcore_shell_js
   mdrafting_payment_goods_js -->|3| mcore_overlays_js
-  mdrafting_payment_goods_js -->|3| mcore_storage_js
   mdrafting_payment_goods_js -->|2| mdrafting_attach_file_js
   mdrafting_plan_draft_js -->|2| mcore_storage_js
-  mdrafting_plan_draft_js -->|5| mdrafting_draft_engine_js
+  mdrafting_plan_draft_js -->|6| mdrafting_draft_engine_js
   mdrafting_plan_draft_js -->|2| mdrafting_attach_file_js
   mdrafting_plan_draft_js -->|2| mchat_team_js
   mdrafting_plan_draft_js -->|2| mchat_ai_js
@@ -521,6 +523,7 @@ flowchart LR
   mcore_usage_js -->|3| mworkcenter_browser_js
   mcore_usage_js -->|2| mcore_shell_js
   mdrafting_result_review_js -->|3| mcore_storage_js
+  mdrafting_result_review_js -->|2| mdrafting_draft_engine_js
   mdrafting_result_review_js -->|2| mchat_team_js
   mdrafting_result_review_js -->|2| mchat_ai_js
   mchat_understand_js -->|6| mcore_storage_js
@@ -958,12 +961,13 @@ flowchart LR
 | work/receipt.js | 133 | 4 |
 | core/lifecycle.js | 260 | 27 |
 | chat/command-console.js | 435 | 21 |
-| drafting/draft-engine.js | 577 | 44 |
+| drafting/draft-engine.js | 515 | 42 |
+| drafting/hwp-fill.js | 121 | 4 |
 | drafting/attach-file.js | 54 | 5 |
 | drafting/temp-save.js | 32 | 2 |
 | drafting/approval-line.js | 75 | 6 |
-| drafting/payment-goods.js | 209 | 20 |
-| drafting/plan-draft.js | 312 | 9 |
+| drafting/payment-goods.js | 299 | 33 |
+| drafting/plan-draft.js | 313 | 9 |
 | safety/recorder-target.js | 262 | 64 |
 | safety/recorder.js | 393 | 2 |
 | safety/recorder-view.js | 287 | 42 |
@@ -1000,7 +1004,7 @@ flowchart LR
 | core/usage.js | 152 | 26 |
 | drafting/result-body.js | 85 | 1 |
 | drafting/report-file.js | 27 | 1 |
-| drafting/result-review.js | 175 | 1 |
+| drafting/result-review.js | 176 | 1 |
 | chat/understand.js | 246 | 20 |
 | chat/understand-2.js | 176 | 4 |
 | chat/attach.js | 186 | 8 |

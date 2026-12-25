@@ -7,7 +7,7 @@
   };
 
   function planFormatBody(raw) {
-    const src = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
+    const src = R.draftParas(raw || '');
     const out = [];
     let inAttach = false;
     for (const line of src) {
@@ -34,7 +34,7 @@
       out.push(line.replace(/\s+$/, ''));
     }
     while (out.length && out[out.length - 1] === '') out.pop();
-    return out.join('\r\n');
+    return R.draftView(out).replace(/\n/g, '\r\n');
   }
 
   function planBudgetProjects() {
@@ -133,6 +133,7 @@
       const fullTitle = st.title.trim() ? (/계획\s*(\([^)]*\))?$/.test(st.title.trim()) ? st.title.trim() : `${st.title.trim()} ${st.kind}계획`) : `${year}년 사업 ${st.kind}계획`;
       let sk = R.buildPlanSkeleton(typeof patModel === 'function' ? patModel() : null, {title: fullTitle, sourceDoc: src && src.body ? src : null, keepContent: st.keepContent});
       if (sk && hintVals && typeof R.applyPlanValues === 'function') { sk = R.applyPlanValues(sk, hintVals); st.hintNote = planHintNote(sk); }
+      if (sk && sk.text && typeof R.draftLayout === 'function') sk = {...sk, text: R.draftLayout(sk.text, draftBrk())}; // 줄바꿈 자리까지 미리 보인다
       if (sk && sk.text && typeof R.attachBlockOf === 'function') {
         st.attBase = R.attachBlockOf(sk.text); st.attBaseText = st.attBase ? String(sk.text).split(/\r\n?|\n/).filter(x => x.trim()).slice(-st.attBase.split('\n').length).join('\n') : ''; st.attAuto = st.attBase;
         if (attLines().length) sk = {...sk, text: attApply(sk.text)};
@@ -152,7 +153,7 @@
       };
 
       const loadSourceIfNeeded = async (doc, syncBinder = true) => {
-        if (!doc || (doc.body && (!syncBinder || planValidBinder(doc.binder))) || typeof readDocPattern !== 'function') return doc;
+        if (!doc || (doc.body && doc.lay && (!syncBinder || planValidBinder(doc.binder))) || typeof readDocPattern !== 'function') return doc;
         st.loadingSrc = true; paint();
         const loaded = await readDocPattern(doc).catch(() => null);
         st.loadingSrc = false;
@@ -199,7 +200,7 @@
           + (st.hintNote && !st.bodyTouched ? `<div class="muted" id="plHint" role="status" style="font-size:13px;margin:4px 0 6px">${esc(st.hintNote)}</div>` : '')
           + `<div class="pl-paper"><textarea class="pl-textarea" id="plBody" spellcheck="false">${esc(st.bodyText)}</textarea></div>`
           + (st.ai && st.ai.phase ? `<div class="pl-ai" role="status">${st.ai.phase === 'ask' ? `<p>${esc(typeof teamDraftConsentText === 'function' ? teamDraftConsentText('기안 제목과 본문(앞 6,000자)', st.ai.allow) : '기안 제목과 본문을 외부 AI로 보냅니다.')}</p><div class="acts"><button type="button" class="btn sm primary" data-pl-act="aiGo">보내고 검토</button><button type="button" class="btn sm ghost" data-pl-act="aiNo">취소</button></div>` : st.ai.phase === 'busy' ? '<p class="muted"><span class="spin"></span> 검토 담당이 본문을 확인하는 중…</p>' : st.ai.phase === 'err' ? `<p class="pl-ai-err">${esc(st.ai.text || '검토하지 못했습니다.')}</p><button type="button" class="btn sm ghost" data-pl-act="aiNo">닫기</button>` : `<p><b>AI 팀 검토</b> · ${st.ai.items.length ? `고칠 점 ${st.ai.items.length}개` : '고칠 점을 찾지 못했습니다'}${st.ai.summary ? ' · ' + esc(st.ai.summary) : ''}</p>${st.ai.items.length ? `<ol class="pl-ai-list">${st.ai.items.map(x => `<li>${x.where ? `<b>${esc(x.where)}</b> · ` : ''}${esc(x.problem)}${x.fix ? `<div class="muted">→ ${esc(x.fix)}</div>` : ''}</li>`).join('')}</ol>` : ''}<div class="muted u-fs-12px">본문은 바꾸지 않았습니다. 필요한 곳만 직접 고쳐 주세요. AI 검토는 틀릴 수 있습니다.</div><button type="button" class="btn sm ghost" data-pl-act="aiNo">닫기</button>`}</div>` : '')
-          + `<div class="pl-prev-foot">두 줄로 넘어가는 항목은 기안 창에 넣을 때 둘째 줄을 내용이 시작하는 자리에 맞춥니다.</div>`
+          + `<div class="pl-prev-foot">앞을 10칸 넘게 띄운 줄은 윗줄에 이어진 줄로 넣습니다. 조금 넘치는 줄은 기안 창에서 자간을 좁혀 한 줄에 맞춥니다.</div>`
           + `</div>`
           + `</div>`
           + `<div class="pl-foot"><div class="pl-foot-msg"><div id="plErr" role="alert"></div><span class="att-hint">다 채우면 임시저장까지 합니다(상신 안 함) · Ctrl+Enter로 반영</span></div><div class="acts"><button type="button" class="btn" id="plNo">취소</button><button type="button" class="btn primary" id="plOk">기안 화면에 반영</button></div></div>`
@@ -219,7 +220,7 @@
           if (picked) {
             const pb = planValidBinder(picked.binder);
             if (pb) { st.binder = pb; st.binderSrc = 'ref'; }
-            if (!picked.body || !pb) { await loadSourceIfNeeded(picked, true); return; }
+            if (!picked.body || !picked.lay || !pb) { await loadSourceIfNeeded(picked, true); return; }
           } else if (st.binderSrc === 'ref') {
             st.binder = ''; st.binderSrc = '';
           }
@@ -272,12 +273,12 @@
               if (hb) { st.binder = hb; st.binderSrc = 'ref'; }
               else if (recBinders[0] && (planRecommendBinders.scores?.get(recBinders[0]) || 0) >= 8) { st.binder = recBinders[0]; st.binderSrc = 'rec'; }
               else { st.binder = ''; st.binderSrc = ''; }
-              if (hit && (!hit.body || !hb)) { await loadSourceIfNeeded(hit, true); return; }
+              if (hit && (!hit.body || !hit.lay || !hb)) { await loadSourceIfNeeded(hit, true); return; }
               const r = buildBody(); st.bodyText = r.sk ? r.sk.text : '';
               paint(); return;
             }
             if (act === 'binder') { st.binder = b.dataset.v || ''; st.binderSrc = st.binder ? 'manual' : ''; paint(); return; }
-            if (act === 'format') { st.bodyText = planFormatBody(bodyEl ? bodyEl.value : st.bodyText); st.bodyTouched = true; paint(); return; }
+            if (act === 'format') { st.bodyText = R.draftLayout(planFormatBody(bodyEl ? bodyEl.value : st.bodyText), draftBrk()); st.bodyTouched = true; paint(); return; }
             if (act === 'rebuild') { st.bodyTouched = false; const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; paint(); return; }
             // v1.80.0 AI 팀 검토: 창 안에서 동의 → 검토 담당의 고칠 점 목록(본문은 그대로)
             if (act === 'aiReview') { st.ai = {phase: 'ask', allow: typeof aiConsentIds === 'function' ? aiConsentIds() : null, owner: S.userKey}; paint(); return; }

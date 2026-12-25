@@ -3,6 +3,7 @@
 // Pure functions: no network, no file access.
 
 export * from './draft-model.mjs';
+export * from './draft-table.mjs';
 import {budgetRate} from './budget-model.mjs';
 export * from './budget-model.mjs';
 export * from './attendance-model.mjs';
