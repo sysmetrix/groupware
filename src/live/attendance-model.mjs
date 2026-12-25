@@ -158,8 +158,8 @@ export function approverStatus(members, {apps = null, idx = null, me = '', today
     if (id && id === String(me)) return {who, state: 'self', text: ''};
     if (m.absent) return {who, state: 'away', text: '부재 설정' + (m.absentName ? `(${m.absentName})` : '')};
     if (!Array.isArray(apps) || !idx || !id || !seen.has(id)) return {who, state: 'unknown', text: '휴가·출장 확인 불가'};
-    const day = idx[`${id}|${t}`] || [], hits = day.filter(i => !i.name || i.name === m.name).map(i => [{leave: '휴가', trip: '출장', swap: '근무일대체'}[attKindOf(i.item)], i]).filter(([k]) => k);
-    // 처음 보는 종류의 신청(휴직 등)이 있거나 이름이 다르면 자리에 있다고 하지 않는다. 연장·휴일근무만 있으면 근무 중이다.
+    const day = (idx[`${id}|${t}`] || []).filter(i => !/^\d+개월\s*단위$/.test(String(i.item || '').trim())), hits = day.filter(i => !i.name || i.name === m.name).map(i => [{leave: '휴가', trip: '출장', swap: '근무일대체'}[attKindOf(i.item)], i]).filter(([k]) => k);
+    // 선택적 근로시간제(1개월단위 등)는 근무제 적용 기간이라 자리 비움이 아니므로 위에서 뺐다. 처음 보는 종류의 신청(휴직 등)이 있거나 이름이 다르면 자리에 있다고 하지 않는다. 연장·휴일근무만 있으면 근무 중이다.
     if (!hits.length) return day.every(i => attKindOf(i.item) === 'ot' && (!i.name || i.name === m.name)) ? {who, state: 'ok', text: ''} : {who, state: 'unknown', text: '오늘 근태 신청 종류 확인 불가'};
     return {who, state: 'away', text: '오늘 ' + [...new Set(hits.map(([k, i]) => k + (i.time ? ' ' + i.time : '') + (i.pending ? '(결재 중)' : '')))].join(', ')};
   });
