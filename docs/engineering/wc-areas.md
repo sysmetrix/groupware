@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 41 | 18 | 4 | 9 | 46 | 6 | 14 | 13 | 19 | 8 |  |
+| **core** | · | 9 | 41 | 18 | 4 | 9 | 46 | 6 | 14 | 13 | 20 | 8 |  |
 | **home** | 41 | · | 13 | 6 | 2 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 48 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
 | **schedule** | 34 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
@@ -16,7 +16,7 @@
 | **drafting** | 24 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |
 | **chat** | 47 | 5 | 12 | 9 | 5 | 3 | 21 | 8 | 3 | · | 4 |  |  |
-| **settings** | 55 | 2 | 2 |  |  | 1 |  |  | 1 | 17 | · |  | 1 |
+| **settings** | 58 | 2 | 2 |  |  | 1 |  |  | 1 | 17 | · |  | 1 |
 | **policy** | 21 | 2 | 1 |  |  |  |  | 1 |  |  | 2 | · | 1 |
 | **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |
 
@@ -24,7 +24,7 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 846: 다른 영역 426, 같은 영역 다른 파일 326, 같은 파일 62, 조각 밖 32.
+전체 847: 다른 영역 427, 같은 영역 다른 파일 326, 같은 파일 62, 조각 밖 32.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
@@ -38,11 +38,11 @@
 | drafting | 35 | 20 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 166 | 70 | 79 | 15 | 2 |
-| settings | 37 | 28 | 5 | 1 | 3 |
+| settings | 38 | 29 | 5 | 1 | 3 |
 | policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (187)
+## 뼈대(core)가 기능 영역을 부르는 곳 (188)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -132,6 +132,7 @@
 | `autoFormInput` | settings/automation.js | core/events.js |
 | `autoStartTimer` | settings/automation.js | core/lifecycle.js |
 | `autoTimer` | settings/automation.js | core/lifecycle.js |
+| `briefExportText` | settings/report-settings.js | core/overlays.js |
 | `briefFrame` | settings/report-settings.js | core/events.js |
 | `briefHtml` | settings/report-settings.js | core/overlays.js |
 | `extConnSection` | settings/external-conn.js | core/overlays.js |
@@ -588,13 +589,14 @@
 
 ### settings: 설정·보고서·자동화
 
-공개 이름 26개.
+공개 이름 27개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `autoFormInput` | settings/automation.js | core |
 | `autoStartTimer` | settings/automation.js | core |
 | `autoTimer` | settings/automation.js | core |
+| `briefExportText` | settings/report-settings.js | core |
 | `briefFrame` | settings/report-settings.js | core |
 | `briefHtml` | settings/report-settings.js | core |
 | `extConnCall` | settings/external-conn.js | chat |

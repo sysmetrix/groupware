@@ -139,7 +139,7 @@
 
     const rows = history.map(item => {
       const timeStr = new Date(item.at).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'});
-      const stepsHtml = (item.steps || []).map(s => `<li>${esc(s)}</li>`).join('');
+      const stepsHtml = (item.steps || []).map(s => `<li${/^[✓✗]/.test(s) ? ' style="list-style:none"' : ''}>${esc(s)}</li>`).join('');
       const badge = item.verified ? '<span class="bdg confirm u-ml-auto">✓ 결과 확인됨</span>'
         : item.status === 'error' ? '<span class="bdg urgent u-ml-auto">✗ 실패</span>'
         : '<span class="bdg tag u-ml-auto">확인 필요</span>';

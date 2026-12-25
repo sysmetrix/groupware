@@ -11,7 +11,7 @@ test('P1-4 완결: get_budget·get_resource_status·get_work_hours가 비식별 
   const moreTools = await read('src/live/wc/chat/tools-more.js');
   assert.match(readTools, /llm: `예산 \$\{won\(top\.budget\)\}원/);
   assert.match(readTools, /const llm = `\$\{pk0\.label\} \$\{shown\.length\}곳/);
-  assert.match(moreTools, /const llm = `\$\{mLabel\} 근무시간 확정 집계/);
+  assert.match(moreTools, /const llm = `\$\{mLabel\} 근무시간 \$\{monthOk \? `확정 집계/);
 });
 
 test('P1-5 완결: vMyTodo 필터·도구 통합(td-tools) 및 900px 이하 --navW:72px 자동 축소', async () => {

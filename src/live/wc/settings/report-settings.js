@@ -16,13 +16,10 @@
   <div class="acts rp-dl-bar">${btn('richWeekly','초안 복사',!draft,'primary')}${btn('dlWeeklyHwpx',`${ic('down')}한글(HWPX)`,!draft)}${btn('dlWeeklyXlsx',`${ic('down')}엑셀(XLSX)`,!draft)}${btn('dlWeeklyHtml',`${ic('down')}HTML 저장`,!draft)}${btn('dlWeekly','TXT 저장',!draft)}${store.get('weeklyRecovery', null)?.text?.trim() ? btn('recoverWeekly','이전 초안 복구') : ''}</div></div></section></div>`;
   }
   function vBriefing() {
-    const summary = S.a.summary || {}, m = summary.mine || {};
     const btn = (act, label, cls = '') => `<button type="button" class="btn sm ${cls}" data-act="${act}">${label}</button>`;
-    const lvRem = Number.isFinite(summary.leaveRemaining) ? fmtDays(summary.leaveRemaining) : '미확인';
     return `${pgh('보고')}
 <section class="rp-sec rp-brief rp-brief-full" aria-labelledby="rpBriefTitle">
   <div class="rp-h"><h2 id="rpBriefTitle">오늘 브리핑</h2><p>${esc(briefCoverage('최근 조회 목록'))}</p></div>
-  <dl class="rp-metrics rp-metrics-4">${[['처리·확인', Number.isFinite(m.total) ? m.total + '건' : '미확인'], ['그중 급한 일', Number.isFinite(m.urgent) ? m.urgent + '건' : '미확인'], ['참고', Number.isFinite(summary.ref) ? summary.ref + '건' : '미확인'], ['남은 연차', lvRem]].map(([t, n]) => `<div><dt>${t}</dt><dd>${esc(n)}</dd></div>`).join('')}</dl>
   <div class="acts rp-dl-bar">${btn('richBrief', '브리핑 요약 복사', 'primary')}${btn('dlBriefHwpx', `${ic('down')}한글(HWPX)`)}${btn('dlBriefXlsx', `${ic('down')}엑셀(XLSX)`)}${btn('dlBrief', `${ic('down')}HTML 저장`)}${btn('printBrief', '인쇄·PDF')}${btn('csvQueue', '할 일 목록 CSV')}</div>
   <div class="rp-preview rp-preview-full">${briefFrame()}</div>
 </section>`;
@@ -32,7 +29,13 @@
     const f = $('#briefFrame');
     if (!f) return;
     const cs = getComputedStyle(wcEl), vars = ['card','fg','muted','line','accent','hi','md','ok'].map(n => '--' + n + ':' + cs.getPropertyValue('--' + n).trim()).join(';');
-    f.srcdoc = briefExportHtml().replace('</head>', `<style>:root{${vars};--bg:var(--card);color-scheme:${wcEl.classList.contains('dark') ? 'dark' : 'light'}}main{max-width:none;padding:12px;overflow:auto}h1{display:none}</style></head>`);
+    // 본문 길이만큼 틀을 늘려 화면 안에 또 하나의 스크롤이 생기지 않게 한다. 창 너비가 바뀌면 다시 잰다.
+    f.onload = () => {
+      const b = f.contentDocument && f.contentDocument.body; if (!b) return;
+      const fit = () => { const h = Math.ceil(b.getBoundingClientRect().height) + 24 + 'px'; if (f.isConnected && f.style.height !== h) f.style.height = h; };
+      fit(); f.contentWindow.addEventListener('resize', fit); f.contentDocument.fonts?.ready?.then(fit);
+    };
+    f.srcdoc = briefExportHtml().replace('</head>', `<style>:root{${vars};--bg:var(--card);color-scheme:${wcEl.classList.contains('dark') ? 'dark' : 'light'}}main{max-width:none;padding:12px;overflow:auto}body{margin:0}h1,h1+p.muted{display:none}</style></head>`);
   }
   const weeklyHtml = text => `<div style="font-family:'함초롬바탕','맑은 고딕',serif;font-size:11pt;line-height:1.7">${text.split('\n').map(l => l.startsWith('□') ? `<p><b>${esc(l)}</b></p>` : l.startsWith('○') ? `<p style="margin-left:10pt"><b>${esc(l)}</b></p>` : l.startsWith('  -') ? `<p style="margin-left:24pt">${esc(l.trim())}</p>` : l.startsWith('※') ? `<p style="color:#666;font-size:9pt">${esc(l)}</p>` : l ? `<p>${esc(l)}</p>` : '').join('')}</div>`;
   function reportCollectedAt(value) {
@@ -54,8 +57,18 @@
     const missing = a.sessionExpired || (a.failed || []).length || a.status?.some(x => !x.ok);
     return `자료 조회 기준: ${reportCollectedAt(a.collectedAt)} · ${scope} · ${missing ? `일부 자료 미조회${failed.length ? ': ' + failed.join(', ') : ''}${a.sessionExpired ? ' (로그인 필요)' : ''} — 미조회는 0건이 아닙니다.` : '그룹웨어에서 수집된 목록 기준이며 원본 전체가 아닙니다.'}`;
   }
-  const briefExportHtml = () => R.renderHtml(S.a).replace('<h1>그룹웨어 업무 브리핑</h1>', title => `${title}<p class="muted">${esc(briefCoverage('브리핑 조회 자료 · 최근 목록 및 표시 한도 적용'))}</p>`);
-  const briefExportText = () => briefCoverage('브리핑 조회 자료 · 요약 및 표시 한도 적용') + '\n\n' + R.renderMarkdown(S.a);
+  // 브리핑은 홈·할 일과 같은 일만 센다: 완료·숨김·미룬 일은 빼고 건수도 다시 센다.
+  function briefData() {
+    const a = S.a, st = x => (typeof stateOf === 'function' ? stateOf(x) : x.state);
+    if (typeof isHidden !== 'function' || !Array.isArray(a?.actions)) return a;
+    const actions = a.actions.filter(x => (!isHidden(x.key) || resurfaced(x.key)) && !isSnoozed(x.key)), mine = actions.filter(x => x.scope !== 'ref'), doing = mine.filter(x => st(x) !== 'wait'), n = (...k) => mine.filter(x => k.includes(st(x))).length;
+    const byArea = Object.fromEntries(Object.keys(a.summary?.mine?.byArea || {}).map(k => [k, doing.filter(x => x.area === k).length]));
+    const kept = new Set(actions.map(x => x.key)), gone = new Set(a.actions.filter(x => !kept.has(x.key)).map(x => x.key));
+    return {...a, actions, deadlines: (a.deadlines || []).filter(x => !gone.has(x.key)), summary: {...a.summary, ref: actions.length - mine.length, mine: {...a.summary?.mine, total: doing.length, urgent: n('overdue', 'urgent'), todo: n('todo'), check: n('check'), confirm: n('confirm'), wait: n('wait'), byArea}}};
+  }
+  const briefMine = a => (Array.isArray(a?.actions) ? a.actions.filter(x => isMine(x) && stateOf(x) !== 'wait') : []); // 표의 줄도 위 건수와 같은 일만(할 일 화면의 '완료 보기'를 따르지 않는다)
+  const briefExportHtml = () => R.renderHtml(briefData()).replace('<h1>그룹웨어 업무 브리핑</h1>', title => `${title}<p class="muted">${esc(briefCoverage('브리핑 조회 자료 · 최근 목록 및 표시 한도 적용'))}</p>`);
+  const briefExportText = () => briefCoverage('브리핑 조회 자료 · 요약 및 표시 한도 적용') + '\n\n' + R.renderMarkdown(briefData());
   const weeklyExportDocumentHtml = text => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>업무 실적 보고서</title><style>body{font-family:'맑은 고딕','Malgun Gothic',sans-serif;max-width:860px;margin:32px auto;padding:0 20px;color:#111;line-height:1.7}h1{font-size:20px;margin:0 0 12px;border-bottom:2px solid #222;padding-bottom:8px}</style></head><body><h1>업무 실적 보고서</h1>${weeklyHtml(text)}</body></html>`;
   function weeklyExportTable() {
     const text = weeklyExportText();
@@ -79,7 +92,7 @@
     };
   }
   function briefExportTable() {
-    const a = S.a, m = a.summary?.mine || {}, visible = mineVisible();
+    const a = briefData(), m = a.summary?.mine || {}, visible = briefMine(a);
     const rows = visible.map(x => [
       STATE_NAME[stateOf(x)] || '확인',
       x.title || '',
@@ -100,7 +113,7 @@
     };
   }
   const briefHtml = () => {
-    const a = S.a, m = a.summary.mine || {}, visible = mineVisible();
+    const a = briefData(), m = a.summary.mine || {}, visible = briefMine(a);
     const rows = visible.slice(0, 30).map(x => `<tr><td>${STATE_NAME[stateOf(x)]}</td><td>${esc(x.title)}</td><td>${esc(x.headline || x.kind)}</td><td>${esc(x.deadline ? x.deadline.date.slice(5) + ' ' + ddayText(x.deadline.dday) : '')}</td></tr>`).join('');
     return `<p><b>그룹웨어 업무 브리핑 요약</b></p><p>${esc(briefCoverage(`현재 화면의 내 업무 ${visible.length}건 중 ${Math.min(30, visible.length)}건 표시`))}</p><p>내 처리할 일 ${m.total ?? visible.length}건(급함 ${m.urgent ?? 0} · 할 일 ${m.todo ?? 0} · 확인 ${m.check ?? 0}), 참고 ${a.summary.ref ?? 0}건, 남은 연차 ${fmtDays(a.summary.leaveRemaining)}</p><table border="1" cellspacing="0" cellpadding="4" class="u-border-collapse-collapse u-fs-10pt"><tr><th>구분</th><th>내용</th><th>해야 할 일</th><th>기한</th></tr>${rows}</table>`;
   };

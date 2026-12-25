@@ -17,8 +17,11 @@ export function dfRecipient(text) {
 /** 접수는 양식, 기안·발송은 수신자로 추정한다. 수신자 근거가 없거나 불명확하면 unknown. 발송 완료 여부를 증명하지는 않는다. */
 export function dfKind(doc) {
   if (!doc) return 'unknown';
-  if (/접수/.test(dfStr(doc.form))) return 'recv';
+  const form = dfStr(doc.form), title = dfStr(doc.title).trim();
+  if (/접수/.test(form)) return 'recv';
+  // 신청서·지출결의서·품의서와 지급 건의는 재단 안에서만 결재하는 문서라 수신자 줄이 검색 발췌에 없어도 기안이다.
   const to = dfRecipient(doc.text);
+  if (/신청서|지출결의서|품의/.test(form) || (!to && /^일반기안문/.test(form) && /(지급\s*건의|품의)\s*$/.test(title))) return 'draft';
   if (/^내부\s*결재$/.test(to)) return 'draft';
   if (to && !/내부\s*결재|확인\s*불가|알\s*수\s*없|미정|^(?:[-?…]+)$/.test(to)) return 'send';
   return 'unknown';

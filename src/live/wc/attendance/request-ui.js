@@ -43,7 +43,7 @@
     const days = n => fmtDays(n / 480);
     const stamp = new Date(raw?.collectedAt);
     const balances = String(ledger?.year) === year ? ledger.balances : null;
-    const source = balances && Number.isFinite(+stamp) ? ` · ${R.kstNow(stamp).date} ${hhmm(stamp)} 조회` : '';
+    const source = balances && Number.isFinite(+stamp) ? `${R.kstNow(stamp).date} ${hhmm(stamp)} 조회` : '';
     const overview = [['basic', '기본연차'], ['reward', '보상휴가'], ['change', '대체휴가']].map(([key, label]) => {
       const active = key === p.key, value = balances?.[key];
       return `<div${active ? ' class="att-leave-current"' : ''}><dt>${esc(label)}${active ? '<span class="vh"> (선택한 휴가의 차감 항목)</span>' : ''}</dt><dd>${esc(Number.isFinite(value) ? fmtDays(value) : '확인 필요')}</dd></div>`;

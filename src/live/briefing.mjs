@@ -57,7 +57,7 @@ export const fmtYmd = s => (s && /^\d{8}/.test(s)) ? `${s.slice(0, 4)}-${s.slice
 const fmtYmdHm = s => (s && /^\d{12}/.test(s)) ? `${fmtYmd(s)} ${s.slice(8, 10)}:${s.slice(10, 12)}` : fmtYmd(s);
 export const cleanTitle = s => String(s ?? '').replace(/[\u0000-\u001f\u007f\ufffd]/g, ' ').replace(/^[\s?？\ufffd]+/, '').replace(/\s+/g, ' ').trim();
 // 6.59375 -> "6일 4시간 45분" (1일 = 8시간)
-export const fmtDays = v => { if (v === null || v === undefined || v === '') return '-'; const n = Number(v); if (!Number.isFinite(n)) return String(v); const d = Math.trunc(n); const m = Math.round((n - d) * 480); const h = Math.floor(m / 60), mi = m % 60; return [`${d}일`, h ? `${h}시간` : '', mi ? `${mi}분` : ''].filter(Boolean).join(' '); };
+export const fmtDays = v => { if (v === null || v === undefined || v === '') return '-'; const n = Number(v); if (!Number.isFinite(n)) return String(v); const d = Math.trunc(n); const m = Math.round((n - d) * 480); const h = Math.floor(m / 60), mi = m % 60; return [d || !(h || mi) ? `${d}일` : '', h ? `${h}시간` : '', mi ? `${mi}분` : ''].filter(Boolean).join(' '); };
 const WD = '일월화수목금토';
 const mdw = iso => `${iso.slice(5)}(${WD[new Date(iso + 'T00:00:00Z').getUTCDay()]})`;
 const won = n => Number(n || 0).toLocaleString('ko-KR');
@@ -384,6 +384,10 @@ export function weeklyReport({submitted = [], receipts = [], me = '', from = '',
   const md = s => s ? `${Number(s.slice(4, 6))}.${Number(s.slice(6, 8))}.` : '';
   const clean = t => String(t || '').replace(/^\(\d{2}-\d{2}\)/, '').trim();
   const isPersonal = d => PERSONAL_FORMS.test(d.form || '') || (/^\(\d{2}-\d{2}\)/.test(d.title || '') && /휴가|외출|반차|출장|시간외|대체|근무일대체|연장근무|조퇴/.test(d.title || ''));
+  // 상신문서함에는 내가 접수한 문서도 함께 온다. 기안·보고에서 빼고 접수 처리로 센다(접수 이력에 이미 있으면 한 번만).
+  const isRecv = d => d.form === '접수문서', keyOf = d => clean(String(d.title || '').slice(0, 100)), seen = new Set(receipts.map(keyOf));
+  receipts = [...receipts, ...submitted.filter(d => isRecv(d) && !seen.has(keyOf(d)))];
+  submitted = submitted.filter(d => !isRecv(d));
   const work = submitted.filter(d => !isPersonal(d));
   const personal = submitted.filter(d => isPersonal(d));
   const done = work.filter(d => /완료|종결/.test(d.status) || d.statusCode === '008');

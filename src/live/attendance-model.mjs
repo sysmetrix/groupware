@@ -333,9 +333,11 @@ export function leaveDocNos(history = [], docs = []) {
 }
 
 const ATT_LEAVE_ITEM = /휴가|연차|반차|병가|공가|보상|외출|조퇴|근무일대체/;
+/** 휴가처럼 근무에서 빠지는 신청인지. '연장근무(보상)'은 이름에 보상이 있어도 일한 것이다. */
+const attIsLeaveItem = item => ATT_LEAVE_ITEM.test(item) && !/(연장|휴일|조기|야간|시간외)\s*근무/.test(item);
 /** 평소 근무하는 평일인지. 재단은 평일 출퇴근 지문을 찍지 않으므로 그룹웨어가 '결근'으로 적은 날도 신청이 없으면 정상 근무다. */
 export function attPlainWorkday(r, dow, apps) {
-  return !!r && dow >= 1 && dow <= 5 && !r.holiday && !/휴일|휴가|조퇴|지각/.test(String(r.result || '')) && !(apps || []).some(x => ATT_LEAVE_ITEM.test(x.item));
+  return !!r && dow >= 1 && dow <= 5 && !r.holiday && !/휴일|휴가|조퇴|지각/.test(String(r.result || '')) && !(apps || []).some(x => attIsLeaveItem(x.item));
 }
 /** 승인된 하루 이상 휴가가 낀 날짜(yyyymmdd) 모음. */
 export function attLeaveDays(history) {
@@ -360,7 +362,7 @@ export function attDayState({d8, r = null, apps = [], leave = false, miss = null
   const rest = !!r && (!!r.holiday || /휴일/.test(result));
   const worked = !!r && (!!r.come || (/정상/.test(result) && !/휴일/.test(result)));
   const plain = attPlainWorkday(r, dow, list);
-  const pastNoRow = !r && !holiday && d8 < today && !weekend && !leave && !list.some(x => ATT_LEAVE_ITEM.test(x.item)); // 근태 자료가 아직 안 들어온 지난 평일(어제 등)
+  const pastNoRow = !r && !holiday && d8 < today && !weekend && !leave && !list.some(x => attIsLeaveItem(x.item)); // 근태 자료가 아직 안 들어온 지난 평일(어제 등)
   const kind = leave ? 'leave' : !r ? (pastNoRow ? 'work' : weekend || (holiday && !list.length) ? 'off' : list.length ? 'applied' : 'none') : miss ? 'missing' : plain || (worked && /정상/.test(result)) ? 'work' : worked ? 'part' : rest ? 'off' : 'part';
   const base = leave ? '휴가' : !r ? (pastNoRow ? '근무' : weekend ? '휴일' : list.length ? '신청' : '') : miss ? (miss.missing || ['퇴근']).join('·') + ' 지문 확인 필요' : worked || plain ? '근무' : rest ? '휴일' : r.item || (!r.come && !r.leave) ? '' : result.slice(0, 8);
   return {kind, label: holiday && (!base || base === '휴일') ? holiday : base, plain, system: kind === 'work' && result && !/정상/.test(result) ? result : ''};
