@@ -62,7 +62,7 @@
   function payForm(baseId) {
     const base = patLoad().docs[baseId];
     if (!base) { toast('기준 건의를 찾지 못했습니다.'); return; }
-    S.pay = {baseId};
+    S.pay = {baseId, files: []};
     const refNo = (String((base.refs || [])[0] || '').match(/^(\S+?)\(/) || [])[1] || '';
     const plans = planDocs();
     const plan0 = plans.find(p => p.docNo === refNo) || plans[0];
@@ -75,8 +75,19 @@
       <b>근거 계획서</b><select id="payPlan" style="width:100%;min-width:0;box-sizing:border-box;background:var(--card);color:var(--fg);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:14px">${plans.map(p => `<option value="${esc(p.id)}" ${p.docNo === refNo ? 'selected' : ''}>${esc(p.title)} (${esc(p.docNo)})</option>`).join('')}</select></div>
       <div class="sh u-mt-14px">지출내역 표 <span class="muted u-fw-400">빈 줄은 넣지 않습니다 · 줄 금액(단가×횟수)의 합계가 지급예정금액이 됩니다</span></div>
       <div id="payRows">${payRowsHtml(rows0)}</div>
+      <div class="sh u-mt-14px">붙임 파일 <span class="muted u-fw-400">청구서·견적서 등 · 없으면 그대로 두세요</span></div>
+      <div class="dfp" id="payFiles"></div>
+      <div id="payAttBox" hidden><label class="muted u-fs-13px" for="payAttText">본문에 적을 붙임 줄(고칠 수 있습니다)</label><textarea class="inp" id="payAttText" rows="2" spellcheck="false" style="width:100%;box-sizing:border-box;margin-top:4px;font-size:13px;line-height:1.6;white-space:pre-wrap"></textarea></div>
       <div class="muted u-fs-13px u-mt-6px">제목은 “… 지급 건의”로 끝나야 합니다. 결제방법·예산과목은 틀 문서·근거 계획서 값을 이어받고, 다 채우면 임시저장까지 합니다(상신은 하지 않습니다).</div>
       <div class="acts u-mt-14px u-jc-flex-end"><button class="btn sm ghost" data-act="openPay">뒤로</button><button class="btn sm primary" data-act="payRun">작성 시작</button></div></div></div>`;
+    if (typeof draftFilePicker === 'function') draftFilePicker($('#payFiles'), S.pay.files, {id: 'payFile', change: payAttSync});
+  }
+  // 붙임 줄 칸을 고른 파일에 맞춘다. 직접 고친 뒤에는 바꾸지 않는다.
+  function payAttSync() {
+    const box = $('#payAttBox'), el = $('#payAttText'), dlg = $('#overlay').firstElementChild; if (!box || !el || !S.pay) return;
+    const lines = R.draftAttachLines(draftFilesOn(S.pay.files).map(f => f.name)); if (dlg && dlg.dataset) dlg.dataset.touched = '1';
+    if (!el.value.trim() || el.value === el.dataset.auto) { el.value = lines.join('\n'); el.dataset.auto = el.value; }
+    el.rows = Math.min(7, lines.length + 1); box.hidden = !lines.length;
   }
 
   // 근거 계획서를 바꾸면 제목도 그 사업 이름으로 바꿔 준다(제목을 직접 고쳤으면 그대로 둔다)
@@ -105,6 +116,7 @@
     const plan = patLoad().docs[($('#payPlan') || {}).value];
     if (!base || !plan || !title) { toast('제목과 근거 계획서를 확인하세요.'); return; }
     if (!/지급\s*건의$/.test(title)) title += ' 지급 건의';
+    const files = draftFilesOn(S.pay.files), attText = files.length ? String(($('#payAttText') || {}).value || '').trim() : '';
     let rows = payRowsRead();
     if (!amount && !rows.length) { toast('금액이나 지출내역을 입력하세요.'); return; }
     closeOverlay();
@@ -113,13 +125,15 @@
     if (!rows.length) rows = R.paymentRowsFromPlan(src.body || '', amount);
     const table = R.paymentTableHtml(rows);
     const total = table.total || amount;
-    const body = R.buildPaymentProposalBody(base.body || '', {ref: R.formatRunRef(src.runday) || plan.docNo, title, amount: total, planBody: src.body || '', table: true});
+    let body = R.buildPaymentProposalBody(base.body || '', {ref: R.formatRunRef(src.runday) || plan.docNo, title, amount: total, planBody: src.body || '', table: true});
     if (!body) { toast('틀 문서의 본문을 읽지 못했습니다. 다른 건의를 선택하세요.'); return; }
+    if (attText) { const text = R.withAttachBlock(body.text, attText); body = {...body, text, lines: text.split('\r\n')}; }
     const meta = R.predictDraftMeta(patModel(), {title, sourceDocNo: plan.docNo, sourceTitle: plan.title});
     const f = await openDraftFrame('mg_20160303185413307', '일반기안문', `지급 건의: ${title}`);
     if (!f) { toast('기안 열기를 취소했거나 화면이 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
-    const steps = await fillDraft(f, {title, meta, body, table: {name: '지출내역 표', anchor: R.PAY_TABLE_ANCHOR, html: table.html, data: rows, rows: table.rows, total}, ref: {title: plan.title, docNo: plan.docNo}});
-    showDraftReport(title, steps, [...body.notes, `금액 ${R.moneyKo(total)}${amount && total !== amount ? ` (입력한 ${R.moneyKo(amount)} 대신 지출내역 합계)` : ''}`, '결제방법(카드·계좌이체)은 틀 문서 값입니다. 맞는지 확인하세요.']);
+    const steps = await fillDraft(f, {title, meta, body, table: {name: '지출내역 표', anchor: R.PAY_TABLE_ANCHOR, html: table.html, data: rows, rows: table.rows, total}, ref: {title: plan.title, docNo: plan.docNo}, attach: files});
+    const left = !files.length && R.attachBlockOf(body.text) ? ['틀 문서의 붙임 줄이 남아 있지만 파일은 넣지 않았습니다. 맞는지 확인하고 첨부하세요.'] : [];
+    showDraftReport(title, steps, [...left, ...body.notes, `금액 ${R.moneyKo(total)}${amount && total !== amount ? ` (입력한 ${R.moneyKo(amount)} 대신 지출내역 합계)` : ''}`, '결제방법(카드·계좌이체)은 틀 문서 값입니다. 맞는지 확인하세요.']);
   }
 
   // ---------- 물품매입 품의 (계획서를 참조문서로 지정) ----------

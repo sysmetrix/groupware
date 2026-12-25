@@ -32,12 +32,12 @@ flowchart LR
   mwork_receipt_js["work/receipt<br/>133줄"]
   mcore_lifecycle_js["core/lifecycle<br/>260줄"]
   mchat_command_console_js["chat/command-console<br/>435줄"]
-  mdrafting_draft_engine_js["drafting/draft-engine<br/>576줄"]
-  mdrafting_attach_file_js["drafting/attach-file<br/>31줄"]
+  mdrafting_draft_engine_js["drafting/draft-engine<br/>577줄"]
+  mdrafting_attach_file_js["drafting/attach-file<br/>54줄"]
   mdrafting_temp_save_js["drafting/temp-save<br/>32줄"]
   mdrafting_approval_line_js["drafting/approval-line<br/>75줄"]
-  mdrafting_payment_goods_js["drafting/payment-goods<br/>195줄"]
-  mdrafting_plan_draft_js["drafting/plan-draft<br/>297줄"]
+  mdrafting_payment_goods_js["drafting/payment-goods<br/>209줄"]
+  mdrafting_plan_draft_js["drafting/plan-draft<br/>312줄"]
   msafety_recorder_target_js["safety/recorder-target<br/>262줄"]
   msafety_recorder_js["safety/recorder<br/>393줄"]
   msafety_recorder_view_js["safety/recorder-view<br/>287줄"]
@@ -332,8 +332,10 @@ flowchart LR
   mdrafting_payment_goods_js -->|2| mcore_shell_js
   mdrafting_payment_goods_js -->|3| mcore_overlays_js
   mdrafting_payment_goods_js -->|3| mcore_storage_js
+  mdrafting_payment_goods_js -->|2| mdrafting_attach_file_js
   mdrafting_plan_draft_js -->|2| mcore_storage_js
   mdrafting_plan_draft_js -->|5| mdrafting_draft_engine_js
+  mdrafting_plan_draft_js -->|2| mdrafting_attach_file_js
   mdrafting_plan_draft_js -->|2| mchat_team_js
   mdrafting_plan_draft_js -->|2| mchat_ai_js
   msafety_recorder_target_js -->|2| mcore_shell_js
@@ -956,12 +958,12 @@ flowchart LR
 | work/receipt.js | 133 | 4 |
 | core/lifecycle.js | 260 | 27 |
 | chat/command-console.js | 435 | 21 |
-| drafting/draft-engine.js | 576 | 44 |
-| drafting/attach-file.js | 31 | 3 |
+| drafting/draft-engine.js | 577 | 44 |
+| drafting/attach-file.js | 54 | 5 |
 | drafting/temp-save.js | 32 | 2 |
 | drafting/approval-line.js | 75 | 6 |
-| drafting/payment-goods.js | 195 | 19 |
-| drafting/plan-draft.js | 297 | 9 |
+| drafting/payment-goods.js | 209 | 20 |
+| drafting/plan-draft.js | 312 | 9 |
 | safety/recorder-target.js | 262 | 64 |
 | safety/recorder.js | 393 | 2 |
 | safety/recorder-view.js | 287 | 42 |

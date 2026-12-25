@@ -327,18 +327,37 @@ export function applyReport(planBody, items) {
   if (last >= 0) out.splice(last + 1, 0, ...['예산과목', '공동운영'].filter(k => by.has(k) && !used.has(k)).map(k => `  하. ${k}: ${by.get(k)}`));
   return out.join('\n');
 }
+// ---------- 붙임 줄 (v1.237 결과보고, v1.239 운영·참가계획과 지급 건의) ----------
+const attachStem = n => String(n || '').normalize('NFC').replace(/\.[A-Za-z0-9]{1,5}$/, '').trim(), attachKey = n => attachStem(n).replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+/** 파일 이름에서 붙임 이름: 확장자, '붙임2.'·'1.' 같은 머리 번호, '(26.12.21.)' 날짜, 끝의 _v02·최종을 뗀다. */
+const attachName = n => attachStem(n).replace(/^\s*(?:붙임|별첨)\s*\d*\s*[.)_:\-]*\s*/, '').replace(/^\d{1,2}\s*[.)_]\s*(?!\d)/, '').replace(/^\(\d{2}\.\s*\d{1,2}\.\s*\d{1,2}\.?\)\s*/, '').replace(/(?:[\s_(]+(?:v\d{1,2}|최종본?|수정본?)\)?)+$/i, '').replace(/[_\s]+/g, ' ').trim() || attachStem(n);
+const attachLinesOf = names => (names.length === 1 ? [`붙임  ${names[0]} 1부.  끝.`] : names.map((n, i) => `${i ? '      ' : '붙임  '}${i + 1}. ${n} 1부.${i === names.length - 1 ? '  끝.' : ''}`));
 /**
  * 결과보고 본문의 붙임 줄. files: [{name, report}]. 결재문서처럼 보고서의 HWPX와 PDF(같은 이름)는 '결과보고서 1부' 하나로 세고, 다른 자료가 있으면 번호를 매긴다.
  * 읽은 보고서가 없으면 이름에 '결과보고'가 든 파일을 보고서로 본다.
  */
 export function reportAttachLines(files = []) {
-  const stem = n => String(n || '').normalize('NFC').replace(/\.[A-Za-z0-9]{1,5}$/, '').trim(), key = n => stem(n).replace(/[^\p{L}\p{N}]/gu, '').toLowerCase(), main = files.find(f => f.report), seen = new Set(main ? [key(main.name)] : []), names = [];
-  for (const f of files) {
-    const k = key(f.name); if (f.report || seen.has(k) || (!main && /결과\s*보고/.test(f.name))) continue;
-    seen.add(k); names.push(stem(f.name).replace(/^\s*(?:붙임|별첨)\s*\d*\s*[.)_:\-]*\s*/, '').replace(/^\d{1,2}\s*[.)_]\s*(?!\d)/, '').replace(/[_\s]+/g, ' ').trim() || stem(f.name));
-  }
-  if (!names.length) return ['붙임  결과보고서 1부.  끝.'];
-  return ['결과보고서', ...names].map((n, i, a) => `${i ? '      ' : '붙임  '}${i + 1}. ${n} 1부.${i === a.length - 1 ? '  끝.' : ''}`);
+  const main = files.find(f => f.report), seen = new Set(main ? [attachKey(main.name)] : []), names = [];
+  for (const f of files) { const k = attachKey(f.name); if (f.report || seen.has(k) || (!main && /결과\s*보고/.test(f.name))) continue; seen.add(k); names.push(attachName(f.name)); }
+  return attachLinesOf(['결과보고서', ...names]);
+}
+/** 운영·참가계획과 지급 건의의 붙임 줄. 계획서·안내문은 결재문서처럼 짧게 적고(운영계획서·참가계획서·안내문), 짧은 이름이 겹치면 파일 이름으로 가린다. */
+export function draftAttachLines(names = []) {
+  const seen = new Set(), full = [];
+  for (const n of names) { const k = attachKey(n); if (!seen.has(k)) { seen.add(k); full.push(attachName(n)); } }
+  const short = full.map(n => { const m = n.match(/(연간\s*)?(운영|참가)\s*계획(?:서|\s*\(안\)|안)?$/); return m ? (m[1] ? '연간 ' : '') + m[2] + '계획서' : /안내문$/.test(n) ? '안내문' : n; });
+  return full.length ? attachLinesOf(short.map((s, i) => (short.indexOf(s) === short.lastIndexOf(s) ? s : full[i]))) : [];
+}
+const attachAt = lines => lines.findIndex(l => /^\s*붙\s?임(?=[\s.])/.test(l));
+/** 본문의 붙임 부분(없으면 ''). 띄어쓰기 차이는 무시할 수 있게 한 칸으로 줄여 돌려준다. */
+export function attachBlockOf(text) { const l = String(text || '').split(/\r\n?|\n/), i = attachAt(l); return i < 0 ? '' : l.slice(i).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n'); }
+/** 본문의 붙임 부분을 바꾼다. 붙임이 없던 문서(지급 건의)는 마지막 항목의 '끝.'을 떼고 아래에 붙이고, block이 비면 붙임을 빼고 '끝.'을 돌려놓는다. */
+export function withAttachBlock(text, block) {
+  const l = String(text || '').split(/\r\n?|\n/), i = attachAt(l), head = i < 0 ? l : l.slice(0, i), add = (Array.isArray(block) ? block : String(block || '').split(/\r\n?|\n/)).filter(x => x.trim());
+  while (head.length && !head[head.length - 1].trim()) head.pop();
+  const k = head.length - 1; if (k < 0) return add.join('\r\n');
+  if (add.length) head[k] = head[k].replace(/\.?\s+끝\.\s*$/, ''); else if (!/끝\.\s*$/.test(head[k])) head[k] = head[k].trimEnd().replace(/\.$/, '') + '.  끝.';
+  return (add.length ? [...head, '', ...add] : head).join('\r\n');
 }
 export const wonIn = s => { const m = String(s || '').match(/([\d,]+)\s*원/); return m ? Number(m[1].replace(/,/g, '')) : null; };
 /**

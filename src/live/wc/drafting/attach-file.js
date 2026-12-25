@@ -27,4 +27,27 @@
     }
     return {ok: true, detail: (done.length > 1 ? done.length + '개 · ' : '') + done.join(', ')};
   }
+  /**
+   * 기안 준비 창의 붙임 칸(운영·참가계획, 지급 건의). items: [{file, on}]는 부르는 쪽이 들고 있어 창을 다시 그려도 남는다.
+   * rank(이름)이 작은 파일이 앞에 온다. 파일을 넣거나 체크를 바꾸면 change()를 부른다.
+   */
+  function draftFilePicker(box, items, {id, rank = () => 0, change = () => {}} = {}) {
+    if (!box) return;
+    const add = files => {
+      const bad = [];
+      for (const file of files) { if (!file.size) { bad.push(file.name); continue; } const i = items.findIndex(x => x.file.name.normalize('NFC') === file.name.normalize('NFC')); if (i >= 0) items[i] = {file, on: true}; else items.push({file, on: true}); }
+      items.sort((a, b) => rank(a.file.name) - rank(b.file.name)); draw(bad.length ? `빈 파일이거나 폴더라서 넣지 않았습니다: ${bad.join(', ')}` : ''); if (files.length > bad.length) change();
+    };
+    const draw = (say = '') => {
+      const n = items.filter(x => x.on).length;
+      box.innerHTML = `<div class="dfp-top"><input type="file" id="${id}" class="vh" multiple><label class="btn sm" for="${id}">붙임 파일 고르기</label><span class="muted">${items.length ? `기안에 붙임으로 올릴 파일 ${n}개` : '여러 개를 고르거나 끌어다 놓으세요'}</span></div>`
+        + items.map((x, i) => `<label class="dfp-row"><input type="checkbox" data-dfp="${i}"${x.on ? ' checked' : ''}><span>${esc(x.file.name)} (${draftFileSize(x.file.size)})</span></label>`).join('') + (say ? `<p class="rpt-ai-err" role="alert">${esc(say)}</p>` : '');
+      const inp = box.querySelector('#' + id); if (inp) inp.onchange = () => { const l = [...(inp.files || [])]; inp.value = ''; if (l.length) add(l); };
+      for (const c of box.querySelectorAll('[data-dfp]')) c.onchange = () => { const i = Number(c.dataset.dfp); items[i].on = c.checked; draw(); change(); box.querySelector(`[data-dfp="${i}"]`)?.focus(); };
+    };
+    box.ondragover = e => { e.preventDefault(); };
+    box.ondrop = e => { e.preventDefault(); const l = [...((e.dataTransfer && e.dataTransfer.files) || [])]; if (l.length) add(l); };
+    draw();
+  }
+  const draftFilesOn = items => (items || []).filter(x => x.on).map(x => x.file);
   const draftFileSize = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB');
