@@ -1443,7 +1443,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media (max-width:640px){.wc main .set .si{grid-template-columns:minmax(0,1fr);display:grid;gap:6px}.wc main .btn{white-space:normal;height:auto;min-height:32px}.wc .att .c{padding:4px 3px}.wc main table:not(.apt){display:block;max-width:100%;overflow-x:auto}}
 .wc header .stat,.wc header .hb{flex-shrink:0;white-space:nowrap}.wc header .srch{min-width:0;flex-shrink:1}
 .wc .toast{left:calc(var(--navW,172px) + 20px);transform:none;max-width:min(560px,44vw)}
-.wc .dlg.rpt-review textarea#rptBody{min-height:240px;height:auto}
+.wc .dlg.rpt-review textarea#rptBody{min-height:clamp(300px,48vh,600px);height:auto}
 .wc .rpt-review input.from-plan{background:var(--md-soft);border-color:var(--md)}
 /* v1.17 내 할 일(그룹웨어 ToDo) · 예산 집행 계획 */
 .wc .td-add{flex-wrap:wrap}
@@ -2167,7 +2167,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .rpt-col{overflow-y:auto;padding:16px 22px 18px;display:grid;gap:14px;align-content:start}.wc .rpt-preview{border-left:1px solid var(--line);background:var(--bg-subtle)}
 .wc .rpt-sec{display:grid;gap:10px}.wc .rpt-sec+.rpt-sec{padding-top:14px;border-top:1px solid var(--line)}.wc .rpt-sec-head h3{margin:0;font-size:14px;font-weight:700}
 .wc .rpt-facts{display:grid;gap:10px}.wc .rpt-fact-item,.wc .rpt-review .rpt-lbl{display:grid;gap:4px;margin:0}.wc .rpt-review .rpt-lbl>span{font-size:12px;font-weight:700;color:var(--muted)}
-.wc .rpt-review .rpt-body-inp{min-height:clamp(300px,48vh,600px);border-radius:12px;font-size:14px;line-height:1.65;margin:0;background:var(--card)}.wc .rpt-sug-chip{justify-self:start;color:var(--accent-text)}.wc .rpt-bud{display:flex;flex-wrap:wrap;gap:6px}.wc #rptFileBox{position:relative}.wc #rptFileBox .btn{justify-self:start;width:max-content;cursor:pointer}.wc .rpt-files{display:flex;flex-wrap:wrap;gap:8px}.wc .rpt-files .btn{margin:0}.wc #rptFile:focus-visible+.btn,.wc #rptMore:focus-visible+.btn{outline:2px solid var(--pri);outline-offset:2px}.wc #rptFileNote{display:grid;gap:6px}.wc #rptAttachBox .rpt-meta-chk{margin:4px 0;overflow-wrap:anywhere}
+.wc .rpt-review .rpt-body-inp{border-radius:12px;font-size:14px;line-height:1.65;margin:0;background:var(--card)}.wc .rpt-sug-chip{justify-self:start;color:var(--accent-text)}.wc .rpt-bud{display:flex;flex-wrap:wrap;gap:6px}.wc #rptFileBox{position:relative}.wc #rptFileBox .btn{justify-self:start;width:max-content;cursor:pointer}.wc .rpt-files{display:flex;flex-wrap:wrap;gap:8px}.wc .rpt-files .btn{margin:0}.wc #rptFile:focus-visible+.btn,.wc #rptMore:focus-visible+.btn{outline:2px solid var(--pri);outline-offset:2px}.wc #rptFileNote{display:grid;gap:6px}.wc #rptAttachBox .rpt-meta-chk{margin:4px 0;overflow-wrap:anywhere}
 .wc .rpt-det{border:0;border-bottom:1px solid var(--line);padding:8px 2px}.wc .rpt-det summary{font-size:13px;font-weight:600;cursor:pointer}.wc .rpt-det p{margin:6px 0 0;font-size:13px;color:var(--muted);line-height:1.55}
 .wc .rpt-review .rpt-meta-chk{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:13px;color:var(--fg-secondary);cursor:pointer}.wc .rpt-foot-msg #rptStatus{margin:0;font-size:13px;font-weight:600}
 /* 운영·참가계획 기안 준비 모달 (2열 워크벤치 · 대형 본문 미리보기) */

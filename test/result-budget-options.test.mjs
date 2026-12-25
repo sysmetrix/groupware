@@ -105,3 +105,7 @@ test('검토 창: 여러 파일을 놓으면 보고서를 가려 읽고 나머�
 test('붙임 이름: 번호·붙임 머리말은 떼고 날짜로 시작하는 이름은 살린다', () => {
   assert.deepEqual(DM.reportAttachLines([{name: 'a.hwpx', report: true}, {name: '1. 명단.pdf'}, {name: '2026. 12. 21. 사진.zip'}, {name: '별첨 3) 설문.xlsx'}]), ['붙임  1. 결과보고서 1부.', '      2. 명단 1부.', '      3. 2026. 12. 21. 사진 1부.', '      4. 설문 1부.  끝.']);
 });
+test('기안 초안 칸 높이는 한 곳에서만 정한다(가장 센 규칙이 작은 값으로 덮지 않게)', () => {
+  const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8'), h = [...css.matchAll(/([^{}]*(?:#rptBody|\.rpt-body-inp)[^{}]*)\{([^}]*)\}/g)].filter(m => /min-height/.test(m[2]));
+  assert.equal(h.length, 1); assert.match(h[0][1], /#rptBody/); assert.match(h[0][2], /min-height:clamp\(300px,48vh,600px\)/);
+});
