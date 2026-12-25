@@ -298,9 +298,9 @@
       <div class="muted u-fs-13px u-mt-8px">다 채우고 다시 읽어 맞으면 임시저장까지 합니다(상신은 하지 않습니다).</div>
       <div class="acts u-mt-12px u-jc-flex-end"><button class="btn sm ghost" data-act="goodsPickPlan">뒤로</button><button class="btn sm primary" data-act="goodsSubmit">작성 시작</button></div></div></div>`;
     if (typeof draftFilePicker === 'function') draftFilePicker($('#gdFiles'), S.goods.files, {id: 'gdFile', change: () => { const m = $('#overlay').firstElementChild; if (m && m.dataset) m.dataset.touched = '1'; }});
-    groups.forEach((g, i) => { const r = $('#gdG' + i); if (r) r.onchange = () => { goodsPickGroup(i, true); }; });
+    groups.forEach((g, i) => { const r = $('#gdG' + i); if (r) r.onchange = () => { const mine = pp && pp.value !== auto; goodsPickGroup(i, true); if (pp && !mine) auto = pp.value; }; }); // 과목만 고른 것은 집행목적을 직접 고친 것이 아니다
     // 쿠폰·상품권·보상 구입은 보상금 과목으로 올리셨다. 직접 고르기 전까지만 제목을 따라간다.
-    const tt = $('#gdTitle'), gift = groups.findIndex(g => /보상/.test(g.stat)), usual = S.goods.group; pp = $('#gdPurpose'); let auto = pp ? pp.value : '';
+    const tt = $('#gdTitle'), gift = groups.findIndex(g => /보상/.test(g.stat)), usual = S.goods.group, pp = $('#gdPurpose'); let auto = pp ? pp.value : '';
     // 집행목적도 직접 고치기 전까지 제목을 따라간다.
     if (tt) tt.oninput = () => {
       const mine = pp && pp.value !== auto; if (gift >= 0 && !S.goods.picked) goodsPickGroup(/쿠폰|상품권|기프트|보상/.test(tt.value) ? gift : usual);

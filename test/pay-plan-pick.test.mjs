@@ -41,7 +41,7 @@ function setup({refs = ['예시부서-1(2026. 2. 19., "가")'], list = true, rea
     openDraftFrame: async () => ({}), fillDraft: async (f, s) => { drafts.push(s); return []; }, showDraftReport: (t, s, n) => notes.push(...n),
     draftBrk: () => [], draftLay: t => t, PAT_KEY: 'p', store: {set() {}}, draftFilePicker() {}, draftFilesOn: l => (l || []).filter(x => x.on).map(x => x.file),
     R: {...DM, payTableBase: () => ({cols: 'amount', note: '운영물품 등', head: '일시'}), payTableXml: (x, rows) => ({xml: 'TBL', rows: rows.length, total: 1000}), buildPaymentProposalBody: () => ({text: '1. 관련', lines: ['1. 관련'], notes: []})}};
-  const f = runInNewContext(src + ';({payForm, payRun, payPlanChanged, payRowsFollowPlan, goodsRun, goodsSubmit, goodsPickPlan, planDocs, draftPlanListLoad})', ctx);
+  const f = runInNewContext("'use strict';" + src + ';({payForm, payRun, payPlanChanged, payRowsFollowPlan, goodsRun, goodsSubmit, goodsPickPlan, planDocs, draftPlanListLoad})', ctx);
   return {f, ctx, nodes, docs, toasts, reads, drafts, notes, overlay, hold() { gate = {}; gate.p = new Promise(r => { gate.open = r; }); return gate; }};
 }
 const row = (s, k) => s.nodes[`[data-pay-row="0"][data-pay-k="${k}"]`].value;
@@ -123,4 +123,19 @@ test('계획서에 과목이 여럿이면 고르고, 고르면 다섯 칸과 집
   s.nodes['#gdTitle'].value = '예시 모바일 쿠폰 구입'; s.nodes['#gdTitle'].oninput(); assert.equal(s.nodes['#gdB_stat'].value, '일반보상금'); assert.match(s.nodes['#gdPurpose'].value, /\[◎보상금\(자\)\]/); assert.equal(s.nodes['#gdB_policy'].value, '예시실'); assert.equal(s.nodes['#gdPurpose'].value, '예시에 필요한 모바일 쿠폰을 구입하고자 함. [◎보상금(자)]');
   s.nodes['#gdPurpose'].value = '직접 적은 목적'; s.nodes['#gdTitle'].value = '예시 배너 제작'; s.nodes['#gdTitle'].oninput(); assert.equal(s.nodes['#gdPurpose'].value, '직접 적은 목적');
   assert.equal(DM.goodsPurpose('2026년「예시」성과공유회 홍보물 제작', '운영비'), '2026년「예시」성과공유회에 필요한 홍보물을 제작하고자 함. [◎운영비]'); assert.equal(DM.goodsPurpose('제목'), '');
+});
+
+test('물품매입 창은 오류 없이 끝까지 열리고, 줄 추가로 10줄까지 적는다', async () => {
+  const s = setup(), more = {}, orig = Object.getOwnPropertyDescriptor(s.overlay, 'innerHTML');
+  Object.defineProperty(s.overlay, 'innerHTML', {get: orig.get, set(v) { orig.set.call(s.overlay, v); if (/id="gdMore"/.test(v)) { s.nodes['#gdMore'] = more; for (let i = 0; i < 10; i++) s.nodes['#gdTr' + i] = {hidden: i > 5}; } }});
+  await s.f.goodsRun('n'); assert.equal(typeof s.nodes['#gdTitle'].oninput, 'function'); assert.equal(typeof more.onclick, 'function');
+  for (let i = 0; i < 4; i++) more.onclick(); assert.equal(s.nodes['#gdTr9'].hidden, false); assert.equal(more.disabled, true);
+});
+
+test('과목을 직접 골라도 집행목적은 제목을 따라가고, 고른 과목은 그대로 둔다', async () => {
+  const s = setup(); s.docs.n.body = '  가. 예산과목: 정책)예시실 단위)플랫폼 세부)활동 편성목)경비 통계목)행사운영비 부기)운영비(출) 통계목)회의비 부기)회의비(자) 통계목)일반보상금 부기)보상금(자)';
+  const orig = Object.getOwnPropertyDescriptor(s.overlay, 'innerHTML'), radio = {}; Object.defineProperty(s.overlay, 'innerHTML', {get: orig.get, set(v) { orig.set.call(s.overlay, v); if (/id="gdG1"/.test(v)) s.nodes['#gdG1'] = radio; }});
+  await s.f.goodsRun('n'); const type = v => { s.nodes['#gdTitle'].value = v; s.nodes['#gdTitle'].oninput(); };
+  type('예시 배너 제작'); radio.onchange(); type('예시 상품권 구입');
+  assert.equal(s.nodes['#gdB_stat'].value, '회의비'); assert.equal(s.nodes['#gdPurpose'].value, '예시에 필요한 상품권을 구입하고자 함. [◎회의비(자)]');
 });
