@@ -9,7 +9,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.240.0';
+  const VERSION = '1.240.1';
   let api = null;
   // 시작 시간 재기(core/usage.js). hid: 재는 동안 탭이 한 번이라도 가려졌는지
   const startWatch = () => { const w = {at: performance.now(), wall: Date.now(), hid: document.hidden}; document.addEventListener('visibilitychange', () => { w.hid = true; }, {once: true}); return w; };
