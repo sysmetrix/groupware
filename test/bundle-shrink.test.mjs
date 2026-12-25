@@ -2,8 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import zlib from 'node:zlib';
 import {analyzeGuards, foldGuards} from '../scripts/lib/guards.mjs';
-import {packLongStrings, packCss, PACK_MIN_CHARS} from '../scripts/live-build.mjs';
+import {packLongStrings, packCss, packCssDeflate, readSources, PACK_MIN_CHARS} from '../scripts/live-build.mjs';
 
 test('guards: only function declarations inside a function, declared once, never written, outside blocks fold', () => {
   const src = [
@@ -88,4 +89,39 @@ test('long strings: packed texts restore exactly through packCss (both encodings
   const texts = [':host{all:initial}.a{color:red}', 'a'.repeat(50) + ' ~{ 토큰과 겹치는 글자', '한글 '.repeat(30)];
   const joined = texts.join('\0');
   assert.deepEqual([...vm.runInNewContext(packCss(joined)).split('\0')], texts);
+});
+
+test('template pieces: fixed text around ${} is packed, order and values stay, tagged and escaped pieces stay', () => {
+  const src = [
+    "  const log = []; const n = v => { log.push(v); return v; };",
+    "  const list = [1, 2].map(i => `<li class=\"row lean wide\" data-i=\"${n(i)}\"><span class=\"title-text\">${i > 1 ? `<b class=\"strong-text\">${n('둘')}</b>` : '하나'}</span></li>`).join('');",
+    "  const lines = `<section class=\"first line\">",
+    "    <p>${n('x')}</p>",
+    "  </section> 끝나는 글자 여러 개`;",
+    "  const esc = `줄바꿈을 글자로 적은 조각입니다\\n${1 + 1}`; const tag = (s, v) => s.raw.join('|') + v; const tagged = tag`태그가 붙은 템플릿은 그대로 둔다 ${3} 뒤쪽 글자도 그대로 둔다`;",
+    "  this.v = {list, lines, esc, tagged, log};",
+  ].join('\n');
+  const texts = ['css'], packed = packLongStrings(src, texts, 'test.js');
+  assert.ok(texts.length > 5, '고정 글자가 묶음에 들어간다');
+  assert.equal(packed.split('\n').length, src.split('\n').length, '줄 번호 그대로');
+  assert.ok(packed.includes('tag`태그가 붙은') && packed.includes('적은 조각입니다\\n'), '태그·이스케이프 조각은 그대로');
+  assert.deepEqual(fragmentValues(packed, texts), fragmentValues(src, ['css']));
+});
+
+test('template pieces: every real screen part restores to the exact same source', async () => {
+  let count = 0;
+  for (const p of (await readSources()).parts) {
+    const texts = ['css'], packed = packLongStrings(p.src, texts, p.file, Infinity); // 따옴표 문자열은 두고 템플릿 조각만 바꾼다
+    const back = packed.replace(/\$\{wcPackedText\[(\d+)\]\n*\}/g, (m, i) => { count++; return texts[i]; });
+    assert.ok(back === p.src, p.file + ': 되돌린 소스가 원문과 다르다');
+  }
+  assert.ok(count > 3000, '바꾼 자리 ' + count);
+});
+
+test('inflate: stored, fixed and dynamic blocks and long matches all restore', () => {
+  const shell = packCssDeflate('가'), at = shell.lastIndexOf(')("'), alphabet = JSON.parse(shell.slice(shell.lastIndexOf(',"') + 1, -1));
+  const b85 = z => { const p = Buffer.concat([z, Buffer.alloc((4 - z.length % 4) % 4)]); let s = ''; for (let i = 0; i < p.length; i += 4) { let v = p.readUInt32BE(i), g = ''; for (let j = 0; j < 5; j++) { g = alphabet[v % 85] + g; v = Math.floor(v / 85); } s += g; } return s; };
+  const run = z => (len => vm.runInNewContext(shell.slice(0, at) + ')(' + JSON.stringify(b85(z)) + ',' + len + ',' + JSON.stringify(alphabet) + ')'))(zlib.inflateRawSync(z).length);
+  const samples = ['a', 'é가😀\n', 'a'.repeat(1000), '반복😀'.repeat(30000), Array.from({length: 40000}, (_, i) => String.fromCodePoint(33 + (i * 7919) % 50000)).join('')];
+  for (const s of samples) for (const o of [{level: 0}, {level: 9}, {level: 9, strategy: zlib.constants.Z_FIXED}, {level: 9, strategy: zlib.constants.Z_HUFFMAN_ONLY}, {level: 1, memLevel: 1}]) assert.ok(run(zlib.deflateRawSync(Buffer.from(s), o)) === s, JSON.stringify(o) + ' ' + s.length);
 });
