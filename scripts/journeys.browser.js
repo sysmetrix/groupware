@@ -170,6 +170,12 @@
   check('고른 결과를 화면낭독기에 알림', /기다리는 일.*건/.test(text($('#monSay')) || $('#monSay').textContent), $('#monSay').textContent);
   { const b = $('#monList [data-act="monPick"]'); if (b) { b.focus(); b.click(); } } await wait(200); check('전체 보기를 누르면 처음으로 돌아가고 초점이 남음', !$$('#monMap .dim').length && root.activeElement && root.activeElement.closest('#monList'), root.activeElement && root.activeElement.tagName);
   check('업무 흐름에 깨진 값이나 상신·결재 버튼이 없음', !BAD.test(text(main())) && !noDanger().length, (text(main()).match(BAD) || [])[0] || noDanger().map(text).join());
+  // 부서 전체(v1.255): 기관 - 업무 - 담당 그물, 고르기, 주별 보기, 내 업무로 돌아오기
+  click($('[data-act="monMode"][data-v="dept"]')); await until(() => $$('#dpNodes .dp-n').length >= 4 && $$('#dpWire path.w').length > 4, 8000);
+  check('부서 전체: 기관·업무·담당이 그물로 이어지고 근태 신청은 빠짐', $$('.dp-e.o').length >= 2 && $$('.dp-e.p').length >= 3 && !/근무상황부/.test(text($('#dpMap'))) && /개인 사정/.test(text(main())) && !BAD.test(text(main())), text(main()).slice(0, 200));
+  { const b = $('.dp-n[data-v="t:k4"]'); b.focus(); b.click(); await wait(250); const on = $$('#dpWire path.w.on').length; check('업무를 누르면 이어진 것만 남고 맡은 분과 문서가 보임', on > 1 && on < $$('#dpWire path.w').length && /맡은 분/.test(text($('#dpInfo'))) && $$('#dpInfo .dp-d li').length > 0, on + ' ' + text($('#dpInfo')).slice(0, 120)); check('비공개 문서의 제목은 보이지 않음', !/비공개/.test(text($('#dpInfo'))) || !!$('#dpInfo .dp-d button:disabled')); click($('#dpInfo [data-act="dpSel"][data-v=""]')); await wait(200); }
+  { const w = $$('#dpWeeks [data-act="dpWeek"]'), b = w[w.length - 2], was = text($('#dpInfo .dp-s')); click(b); await wait(250); check('한 주를 고르면 그 주의 수로 바뀜', text($('#dpInfo .dp-s')) !== was && !!$('#dpWeeks [aria-pressed="true"][data-act="dpWeek"]'), text($('#dpInfo .dp-s'))); click($('#dpWeeks .btn[data-act="dpWeek"][data-v=""]')); await wait(200); }
+  click($('[data-act="monMode"][data-v=""]')); await until(() => $$('#monCols .mon-n').length > 12, 4000); await wait(300); check('내 업무로 돌아오면 지도가 다시 보임', $$('#monWire path').length > 0 && !$('#dpMap'));
   const monGo = $('#monList [data-act="chatOpenItem"]'); click(monGo); await wait(500); check('목록에서 누르면 그 일로 이동', monGo && !$('#monMap'), text($('#main h1'))); await closeAll();
 
   // ---------- 5. 비서에게 묻기 (다른 여정이 비서를 쓰므로 먼저 설정에서 켜고 확인) ----------
@@ -367,6 +373,10 @@
   check('칸반에 예정·진행·완료 칸이 보임', await until(() => $$('.td-kcol').length === 3), $$('.td-kcol').length);
   click($('[data-act="boardBy"][data-v="plan"]')); await until(() => $('#bdCols .board'));
   click($('[data-act="view"][data-v="today"]')); await until(() => $('[data-act="todoSrc"][data-v="mine"]')); click($('[data-act="todoSrc"][data-v="mine"]')); await until(() => $('[data-act="tdView"][data-v="timeline"]'));
+  click($('[data-act="tdView"][data-v="chain"]')); check('이어보기: 할 일마다 연결한 문서와 지금 할 것이 한 줄로 보임', await until(() => $$('#tdList .mf-r').length >= 3) && !BAD.test(text($('#tdList'))), text($('#tdList')).slice(0, 160));
+  click($('[data-act="tdView"][data-v="route"]')); await until(() => $$('#tdList .mr-p').length >= 3 && $$('#trWire path').length > 0, 8000);
+  check('결재 진행: 결재선의 사람과 문서가 이어지고 지금 차례가 표시됨', $$('#tdList .mr-p').length >= 3 && $$('#trWire path.lit').length >= 1 && /차례/.test(text($('.mf-route'))) && !BAD.test(text($('#tdList'))), text($('#tdList')).slice(0, 200));
+  { const n = Number(($('#tdList [data-act="trSel"][data-v="going"] .c') || {}).textContent); click($('#tdList .seg [data-act="trSel"][data-v="going"]')); await wait(200); check('결재 중만 고르면 그 수만큼 보임', n > 0 && $$('.mf-route .mf-r').length === n, `${n} / ${$$('.mf-route .mf-r').length}`); }
   click($('[data-act="tdView"][data-v="timeline"]'));
   check('일정표에 기간 막대가 보임', await until(() => $$('.tl-bar').length >= 2), $$('.tl-bar').length);
   click($('[data-act="tdView"][data-v="list"]')); await wait(200);

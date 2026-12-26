@@ -22,7 +22,7 @@
     if (S.view !== 'today') go('today'); else renderMain();
   };
 
-  const TODO_VIEWS = [['list', '목록'], ['timeline', '일정표']]; // 진행률 보드는 위쪽 [보드] 탭 하나로 모았다(보드 안에서 '계획/진행률'을 고른다)
+  const TODO_VIEWS = [['list', '목록'], ['chain', '이어보기'], ['route', '결재 진행'], ['timeline', '일정표']]; // 진행률 보드는 위쪽 [보드] 탭 하나로 모았다(보드 안에서 '계획/진행률'을 고른다)
   function todoViewSeg() {
     return `${segBar('개인 ToDo 보기 방식', 'tdView', TODO_VIEWS, TD.view)}`;
   }

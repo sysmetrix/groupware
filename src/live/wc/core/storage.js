@@ -140,7 +140,7 @@
       if (small.length < raw.length) { localStorage.setItem(p + 'policyCache', small); return true; }
     } catch {}
     if (excludeKey === 'policyCache' || excludeKey === 'policyPopG') return false;
-    for (const k of ['hookLog', 'hookSeen', 'hookFlow', 'flowSeen', 'routing', 'forms', 'gsyncExisting', 'chatModels', 'chatCool', 'chatHist']) {
+    for (const k of ['hookLog', 'hookSeen', 'hookFlow', 'flowSeen', 'docLines', 'routing', 'forms', 'gsyncExisting', 'chatModels', 'chatCool', 'chatHist']) {
       if (k === excludeKey) continue;
       if (localStorage.getItem(p + k) !== null) { try { localStorage.removeItem(p + k); freed = true; } catch {} }
     }

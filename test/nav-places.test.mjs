@@ -7,8 +7,8 @@ const src = files.map(f => readFileSync(new URL(f.replaceAll('\\', '/'), base), 
 
 // 화면 안의 눌림 버튼(segBar)을 새로 만들면 여기에 적는다: 뒤로 가기로 돌아올 화면이면 등록한 메뉴 이름, 아니면 이유.
 const SEG = {
-  bMode: 'budget', bmView: 'budget', budgetTab: 'budget', todoSrc: 'today', monPick: 'monitor', gcalMode: 'gcal', resSel: 'resource', boardBy: 'board', tdView: 'mytodo', mailFilter: 'mail', dfMode: 'docs',
-  bmMineSort: '정렬', area: '거르기', calLayer: '거르기', tdFilter: '거르기', apStatus: '거르기', bbsUnread: '거르기', mailReceiptAll: '거르기', polGrant: '거르기',
+  bMode: 'budget', bmView: 'budget', budgetTab: 'budget', todoSrc: 'today', monPick: 'monitor', monMode: 'monitor', gcalMode: 'gcal', resSel: 'resource', boardBy: 'board', tdView: 'mytodo', mailFilter: 'mail', dfMode: 'docs',
+  bmMineSort: '정렬', area: '거르기', calLayer: '거르기', tdFilter: '거르기', apStatus: '거르기', bbsUnread: '거르기', mailReceiptAll: '거르기', polGrant: '거르기', trSel: '거르기', dpSpan: '거르기',
 };
 const registered = new Set([...src.matchAll(/NAV_AT\.(\w+) = \{/g)].map(m => m[1]));
 for (const m of src.matchAll(/(?:^|[\s{,])(\w+): \{\s*at: \(\) =>/g)) registered.add(m[1]);

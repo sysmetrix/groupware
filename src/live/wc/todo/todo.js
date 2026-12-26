@@ -397,6 +397,8 @@
       const error = TD.err || (!todoGwOk() && '그룹웨어에 연결하지 못했습니다. 화면을 연 뒤 다시 읽어 주세요.');
       return error ? `<div class="empty" role="alert"><div class="ill">${ic('alert')}</div><b>그룹웨어 ToDo를 읽지 못했습니다</b>${esc(error)}<div class="acts"><button class="btn primary" data-act="tdReload">다시 읽기</button></div></div>` : `<div class="list" aria-busy="true" aria-label="개인 할 일 불러오는 중">${'<div class="sk row"></div>'.repeat(4)}</div>`;
     }
+    if (TD.view === 'chain' && typeof todoChainHtml === 'function') return todoChainHtml();
+    if (TD.view === 'route' && typeof todoRouteHtml === 'function') return todoRouteHtml();
     const list = R.tdSortBy(todoFiltered(), TD.sort);
     if (TD.view === 'timeline' && typeof todoTimelineHtml === 'function') return todoTimelineHtml(list);
     if (!list.length) {

@@ -92,6 +92,8 @@
     "chat/tools-records.js",
     "chat/share.js",
     "todo/todo-views.js",
+    "todo/todo-route.js",
+    "todo/todo-chain.js",
     "todo/kinds.js",
     "todo/report-sync.js",
     "todo/actions.js",
@@ -129,6 +131,7 @@
     "policy/actions.js",
     "policy/policy-home.js",
     "outlook/outlook.js",
-    "monitor/monitor.js"
+    "monitor/monitor.js",
+    "monitor/dept.js"
   ]
 }

@@ -235,6 +235,8 @@
 | `readAlert` | 그룹웨어에 쓰는 함수라 확인 카드나 화면의 단추로만 부릅니다. |
 | `routingHistory` | `list_routing` |
 | `submittedRange` | `list_approvals`, `list_my_requests` |
+| `docLine` | 결재 진행(할 일)에서 내 상신문서의 결재선만 읽습니다. |
+| `deptDocs` | 업무 흐름의 부서 전체 화면에서만 읽습니다. |
 | `approvalPage` | `list_approvals` |
 | `approvalFallback` | 다른 조회의 재료로만 씁니다. |
 | `docPreview` | 파일·본문은 비서 화면에서만 엽니다. |

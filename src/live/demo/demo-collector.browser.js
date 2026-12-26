@@ -413,7 +413,14 @@
       dept: [r('2025년 청소년 정책 참여기구 운영 실적 제출 요청', '경기도교육청', '청소년사업팀', ME.name, -160), r('청소년 참여기구 운영 실적 제출', '경기도교육청', '청소년사업팀', ME.name, -90), r('지역 청소년 안전망 실무협의회 개최', '여성가족부', '청소년사업팀', '정민재', -60)]}; },
     expenseList: async () => { await wait(); return []; }, // 둘러보기: 지난 결의서 없음(결의서 자동 작성은 실제 그룹웨어에서만)
     tempDocs: async () => { await wait(); return []; }, // 둘러보기: 임시보관문서 없음(임시저장은 실제 그룹웨어에서만)
-    submittedRange: async (o = {}) => { await wait(); const ok8 = s => /^\d{8}$/.test(String(s || '')); return {from: ok8(o.from) ? o.from : day(-7), to: ok8(o.to) ? o.to : day(0), docs: approval().lists.submitted.docs}; },
+    docLine: async id => { await wait(); const d = approval().lists.submitted.docs.find(x => x.docId === String(id)); if (!d) throw new Error('없는 문서'); const done = /완료/.test(d.status), at = h => new Date(Date.parse(d.date.slice(0, 10) + 'T' + (d.date.slice(11, 16) || '09:00') + ':00Z') + h * 36e5).toISOString().slice(0, 19).replace('T', ' '), s = (seq, name, duty, role, t, read = !!t) => ({seq, name, duty, role, at: t, read, by: ''}); return {steps: [s(1, ME.name, '대리', '기안', at(0)), s(2, '이도윤', '팀장', '검토', done ? at(1) : ''), s(3, '오세린', '센터장', '결재', done ? at(3) : '')], refs: []}; },
+    deptDocs: async ({page = 1} = {}) => {
+      await wait(200); if (page > 1) return {size: 1000, total: 260, docs: []};
+      const T = [['k1', '기획일반', ['정민재', '박서준'], ''], ['k2', '경영평가', ['박서준'], '예시시장/예산과'], ['k3', '직원교육', ['이도윤', '최유나'], '예시교육원장/교육팀'], ['k4', '참여기구 운영', ['정민재', '최유나', ME.name], '예시시장/청년청소년과'], ['k5', '진로체험 지원', ['최유나', ME.name], '예시중학교장'], ['k6', '근무상황부(예시)', ['이도윤'], '']], F = ['일반기안문', '', '물품매입 품의', '지출결의서(예시)', '일반기안문', ''];
+      const docs = Array.from({length: 260}, (_, i) => { const t = T[(i * 7 + (i % 5) * 3) % 6], k = i % 6, inn = k === 1 || k === 5, out = k === 4 && !!t[3]; return {id: String(90000 - i), title: `${t[1]} 예시 문서 ${i + 1}`, no: `예시부서-${9000 - i}`, date: at(-Math.floor(i / 3), '10:00').slice(0, 16) + ':00', in: inn && !!t[3], sent: out, inside: false, form: inn && t[3] ? '' : t[0] === 'k6' ? '연차휴가신청서' : F[k] || '일반기안문', who: t[2][i % t[2].length], duty: '대리', key: t[0], task: t[1], from: inn ? t[3] : '', to: out ? t[3].replace('/', '(') + '장)' : '', secret: i % 40 === 7, url: ''}; });
+      return {size: 1000, total: 260, docs};
+    },
+    submittedRange: async (o = {}) => { await wait(); const ok8 = s => /^\d{8}$/.test(String(s || '')); return {from: ok8(o.from) ? o.from : day(-7), to: ok8(o.to) ? o.to : day(0), docs: approval().lists.submitted.docs.map(d => (/완료/.test(d.status) ? {...d, end: d.date.slice(0, 11) + '18:00:00'} : d))}; },
     approvalPage: async (kind, page = 2, opt = {}) => {
       await wait();
       const flt = (opt && opt.filters) || {}, has = k => String(flt[k] || '').trim();

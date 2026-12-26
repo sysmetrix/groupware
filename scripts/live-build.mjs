@@ -100,8 +100,9 @@ export const MAX_POLICY_CHUNK_BYTES = 304 * 1024;
 // v1.235.1(2026-12-25): 상한은 그대로 두고 템플릿의 고정 글자까지 묶어 배포 번들을 2,144.7KB에서 약 1,996KB(천 바이트 단위)로 줄였다. 여유 약 154KB.
 // 2160KB(2026-12-26, v1.245.0): 같은 날 들어간 네 묶음(예산 집계·비교, 원본 연결, 정책 동향, 연간 실적·새해 준비)으로 2,103.2KB가 되어 3.2KB 넘었다. 내역은 이미 4건만 싣고 안 쓰는 이름도 빼고 있어 덜 자리가 거의 없다. 사용자 지시(고도화 완료, 의사결정은 스스로)에 따라 60KB만 올렸다.
 // 2200KB(2026-12-26, v1.250.0): 명령줄·이벤트(v1.248)로 여유가 16KB만 남은 데다 업무 흐름 화면(계산·화면·CSS)이 약 +18KB다. 다음 수정 여유까지 40KB만 올렸다.
-export const MAX_SHIPPED_BUNDLE_BYTES = 2200 * 1024;
-export const EXTRA_MODULES = ['draft-model.mjs', 'draft-table.mjs', 'tool-share.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'recorder-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'gcal-view.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'flow-model.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'monitor-model.mjs', 'policy-model.mjs', 'changelog.mjs'];
+// 2240KB(v1.255.0, 2026-12-26, 2200KB에서 상향: 사용자 요청 '부서 전체의 문서함으로 부서가 어떻게 운영되는지 노드로 보이는 화면'과 '만든 화면을 할 일의 기능으로' - 부서 전체(monitor/dept.js), 이어보기·결재 진행(todo/todo-chain.js, todo-route.js), 계산(route-model.mjs)과 CSS 약 +37KB, 올린 뒤 여유는 약 12KB).
+export const MAX_SHIPPED_BUNDLE_BYTES = 2240 * 1024;
+export const EXTRA_MODULES = ['draft-model.mjs', 'draft-table.mjs', 'tool-share.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'recorder-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'gcal-view.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'flow-model.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'monitor-model.mjs', 'route-model.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
 const lf = s => s.replace(/\r\n?/g, '\n');

@@ -25,6 +25,7 @@
     '/mail/mail000A01', '/mail/mail000A03', '/mail/mail003A01', '/mail/mail002A01', '/mail/mail002A37', '/mail/mail002A30', '/ecm/ecm001A07', '/ecm/ecm001A04', '/ecm/ecm001A03',
     '/ea/api/getMenuCountInfo', '/ea/ea036A02', '/ea/ea025A04', '/ea/ea023A02', '/ea/ea027A02',
     '/ea/ea038A09', '/ea/ea038A15', '/ea/ea033A01',
+    '/ea/ea040A05', // 문서를 열 때 그룹웨어가 부르는 조회(2026-12-26 확인). docLine()에서 내 상신문서의 결재선만 읽는다
     '/board/APIHandler/ViewBoardArtList', '/board/APIHandler/getBoardReadCnt',
     '/schres/sc111A02', '/schres/sc111A03', '/gw/APIHandler/gw114A14',
     '/human/common/judgeTimeManagement/getTodayComeLeaveInfo', '/personal/hpd0220/0hr00001', '/human/hrd0410/selectTab2', '/human/hrd1130/0hr00004', '/human/hrd0220/0hr00001',
@@ -279,6 +280,7 @@
       sender: str(r.riSendOrgName || r.orgDept || r.riSendDeptName, 100), sendOrg: str(r.riSendOrgName, 60), sendDept: str(r.riSendDeptName, 60), sendDeptCode: str(r.riSendDeptCode, 20),
       docNo: str([r.riDocFullNum, r.diDocNum, r.docNo, r.riSendDocNum].find(v => v && String(v).trim() !== '-') || '', 60), toDept: str(r.rsDeptName, 60), toEmp: str(r.rsEmpName || r.empName, 40),
       date: str(r.diWriteDate || r.riArriveDate || r.rsReceiveDate || r.rsReadDate, 25), attachments: num(r.attachCount), comments: num(r.commentCount),
+      ...(kind === 'submitted' && /^\d{4}-/.test(r.diEndDay || '') ? {end: str(r.diEndDay, 25)} : {}),
       // 열람문서 rows carry the reader's empSeq in riReadYn once read and '' before.
       unread: r.riReadYn === 'N' || r.readYn === 'N' || r.rsReadYn === 'N' || (kind === 'viewing' && !r.riReadYn),
     };
@@ -1677,6 +1679,22 @@
     return {from, to, docs: firstList(d).list.map(r => toDoc(r, 'submitted'))};
   }
 
+  /** 내가 올린 문서의 결재선: 누가 몇 번째이고(병렬 합의는 같은 번호), 언제 결재했고, 아직이면 열어 봤는지. 문서마다 그룹웨어에 적힌 그대로이며 본문은 돌려주지 않는다. */
+  async function docLine(docId) {
+    const c = context(); if (!/^\d+$/.test(String(docId))) throw new GwError('BAD_REQUEST', '문서 번호가 아닙니다.');
+    const d = await call('/ea/ea040A05', {compSeq: c.compSeq, deptSeq: c.deptSeq, empSeq: c.empSeq, dutyName: c.duty, positionName: c.position, docId: '', migYn: '0', userSe: c.userSe, isSend: '', recvOpenYN: '', RIGHT_VIEW: '', MANAGE_VIEW: '', classOpenYN: '', userOpenYN: '', REF_VIEW: '', srcDiKeyCode: '', searchAuthType: '', diKeyCode: String(docId), liKeyCode: '', tiKeyCode: '', approKey: '', upperMenuNo: ''}, {retries: 1});
+    if (!Array.isArray(d && d.apprvLineList) || !d.apprvLineList.length) throw new GwError('BAD_RESPONSE', '결재선 형식을 확인할 수 없습니다.');
+    const at = x => { const a = String(x.klSignDay || ''), b = String(x.klSignTime || '').padStart(6, '0'); return /^\d{8}$/.test(a) ? `${a.slice(0, 4)}-${a.slice(4, 6)}-${a.slice(6)} ${b.slice(0, 2)}:${b.slice(2, 4)}:${b.slice(4, 6)}` : ''; };
+    return {steps: d.apprvLineList.filter(x => x.klUserType !== '007').sort((a, b) => num(a.klSeqNum) - num(b.klSeqNum) || num(a.klASeqNum) - num(b.klASeqNum)).map(x => ({seq: num(x.klSeqNum), name: str(x.empName || x.deptName, 40), duty: x.empName ? str(x.dutyName, 30) : '', role: str(x.klUserTypeName, 20), at: at(x), read: x.C_READDAY === 'Y', by: x.SIGN_EMP_NAME && x.empName && x.SIGN_EMP_NAME !== x.empName ? str(x.SIGN_EMP_NAME, 40) : ''})),
+      refs: (d.refDocInfoList || []).filter(x => x && x.diKeyCode).map(x => ({docId: str(x.diKeyCode, 30), docNo: str(x.riDocFullNum, 60), title: mask(x.diTitle, 300), kind: str(x.diDocFlagName, 20)}))};
+  }
+
+  /** 부서문서함 목록(끝난 문서). 기록물철·담당·주고받은 곳까지. 한 번에 1000건, total 은 전체 건수. */
+  async function deptDocs({from = '', to = '', page = 1} = {}) {
+    const size = 1000, d = await call('/ea/ea033A01', {...approvalBase(context(), String(from).replace(/\D/g, ''), String(to).replace(/\D/g, ''), size), page: String(Math.max(+page || 1, 1)), nMenuID: '11003600', pageCode: 'UCA4020', periodPicker: 'riRegDate', sortField: 'riRegDate', topSort: 'riRegDate'}, {timeoutMs: 40000, retries: 1}), {list, total} = firstList(d), no = v => { const s = str(v, 400); return s === '-' ? '' : s; };
+    return {size, total, docs: list.map(r => ({id: str(r.diKeyCode, 30), title: mask(r.diTitle, 200), no: no(r.riDocFullNum), date: str(r.riRegDate, 19), in: r.diDocFlagName === '접수문서', sent: r.diDocFlagName !== '접수문서' && /^대(외|내)문서$/.test(r.diDocTypeName || ''), inside: r.diDocTypeName === '대내문서', form: no(r.tiName), who: no(r.riOwnEmpName) || no(r.diEmpName), duty: no(r.riDutyName), key: str(r.aiKeyCode, 40), task: no(r.aiTitle), from: no(r.riSendName), to: no(r.diReceiver), secret: !!r.diSecretGrade && r.diSecretGrade !== '000', url: toDoc(r, 'departmentDocs').url}))};
+  }
+
   // 임시보관문서 목록(읽기 전용: 상신/보관함과 같은 ea038A09, 메뉴 11000200·UCA1010·searchSts 001, 2026-12-06 실제 목록과 대조).
   // 자동 기입 뒤 임시저장이 정말 되었는지 확인할 때 쓴다(v1.75). 최근 것부터 {docId, title, at, files: 첨부 개수(모르면 null)}.
   async function tempDocs({days = 3, size = 30} = {}) {
@@ -1746,10 +1764,10 @@
       }
     };
   }
-  ;[search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages] = [search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages].map(whenReady);
+  ;[search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, docLine, deptDocs, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages] = [search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, docLine, deptDocs, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages].map(whenReady);
 
   window.BWYFGW = Object.freeze({
-    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
+    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, docLine, deptDocs, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
     context: () => { const c = context(); return {name: c.name, deptName: c.deptName, compName: c.compName, duty: c.duty, position: c.position}; },
     readOnlyEndpoints: () => [...READ_ONLY], routes: ROUTES, links: LINKS, searchLabels: SEARCH_LABELS, defaults: DEFAULTS,
   });
