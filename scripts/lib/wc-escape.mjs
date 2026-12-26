@@ -19,6 +19,7 @@ export const SAFE_FNS = ['esc', 'escAttr', 'hl', 'chatRich', 'encodeURIComponent
 // 인자를 스스로 이스케이프하는 화면 도우미(파일별). 새로 더하면 그 도우미 안에서 esc() 하는지 확인하고 이유를 적는다.
 export const ESCAPING_HELPERS = {
   'budget/expense.js': ['expField', 'cp'], // expField 는 val·ph 를 esc() 한다(label 은 고정 문구만 넘긴다), cp 는 둘 다 esc()
+  'budget/budget-home.js': ['budgetPinBtn'], // budget.js 의 별 단추: 사업·과목 코드와 이름을 모두 esc() 한다
   'schedule/resource.js': ['segBar'], // segBar 는 값·이름·건수·제목을 모두 esc() 한다(그대로 넣는 pre 는 이 파일에서 쓰지 않는다)
   'todo/editor.js': ['todoMemoLinksHtml'], // 주소·라벨·설명을 모두 esc() 한다(그룹웨어 주소와 바깥 http(s) 주소만 통과)
   'home/home-view.js': ['row'], // key·text 를 esc() 한다(v·tone·act 는 화면 코드가 만든 값만 넘긴다)

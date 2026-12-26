@@ -555,7 +555,8 @@ ${(() => { const issues = []; if (adv && typeof aiUseSw === 'function' && aiUseS
       return false;
     }
     const old = S.settings.budget;
-    S.settings.budget = rows.map(b => ({project: b.project, filter: b.filter || '', label: b.label || ''}));
+    // 이 화면에 칸이 없는 것(그룹, 세목이 든 단위사업)은 그대로 이어 준다
+    S.settings.budget = rows.map(b => { const was = old.find(x => x && x.project === b.project && (x.filter || '') === (b.filter || '')) || {}; return {project: b.project, filter: b.filter || '', label: b.label || '', ...(was.group ? {group: was.group} : {}), ...(was.h ? {h: was.h, hn: was.hn || ''} : {})}; });
     const saved = saveLocal();
     if (!saved) {
       S.settings.budget = old;
