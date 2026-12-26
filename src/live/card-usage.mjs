@@ -58,6 +58,22 @@ export function cduUnsettled(rows) {
   const m = cduCancelMap(rows);
   return (Array.isArray(rows) ? rows : []).filter(r => r && r.status === 'open' && !(m.get(r)?.pair && m.get(r).pair.status === 'open'));
 }
+/**
+ * 결의 전으로 남은 증빙 가운데 이미 같은 금액의 결의가 있는 것(그룹웨어 결의서에서 증빙만 연결하지 않은 경우)을 찾는다. rows: 카드·세금계산서 전체 줄, ledger: 결의 원장 줄.
+ * 다른 증빙에 이미 연결된 결의는 빼고, 증빙일 3일 전~60일 뒤의 같은 금액 가운데 날짜가 가장 가까운 결의를 한 번씩만 짝짓는다. Map(줄 → 결의 줄). 짐작이므로 화면에서는 '결의가 있는 것으로 보인다'고만 쓴다.
+ */
+export function evidenceSettled(rows, ledger) {
+  const day = s => (/^\d{8}$/.test(String(s || '')) ? Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8)) / 86400000 : NaN), out = new Map();
+  const list = (Array.isArray(rows) ? rows : []).filter(Boolean), linked = new Set(), by = new Map(), used = new Set();
+  for (const r of list) { const m = /^(\d{8})\s*-\s*(\d+)$/.exec(String(r.resolution || '')); if (m) linked.add(m[1] + '-' + Number(m[2])); }
+  for (const l of Array.isArray(ledger) ? ledger : []) { if (!l || linked.has(l.date + '-' + Number(l.seq))) continue; if (!by.has(l.amount)) by.set(l.amount, []); by.get(l.amount).push(l); }
+  const won = r => Math.round(Number(r.amount ?? r.sum) || 0), skip = cduCancelMap(list.filter(r => r.amount != null));
+  for (const r of list.filter(r => r.status === 'open' && won(r) > 0 && skip.get(r)?.kind !== 'canceled').sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
+    const gap = l => day(l.date) - day(r.date), hit = (by.get(won(r)) || []).filter(l => !used.has(l) && gap(l) >= -3 && gap(l) <= 60).sort((a, b) => Math.abs(gap(a)) - Math.abs(gap(b)))[0];
+    if (hit) { used.add(hit); out.set(r, hit); }
+  }
+  return out;
+}
 /** 결의서에 넣을 수 있는 카드 결제. 취소 전표와 취소된 결제를 뺀다. 회수된 건은 다시 결의할 수 있으므로 남긴다. */
 export function cduOpenPays(rows) {
   const m = cduCancelMap(rows);
@@ -189,11 +205,13 @@ const exaT = t => String(t || '').replace(/\s+/g, '');
 const exaD = s => { const m = String(s || '').replace(/\D/g, '').slice(0, 8); return /^\d{8}$/.test(m) ? Date.UTC(+m.slice(0, 4), +m.slice(4, 6) - 1, +m.slice(6, 8)) / 86400000 : NaN; };
 const exaWon = n => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원';
 /** pending: pendingPayments() 결과, docs: 학습 문서, cards: cardUsage 줄, expenses: expenseList 줄, submitted: submittedRange 문서, ignore: 숨긴 키, today: 'YYYYMMDD'. cardsRead: 카드 자료를 읽었는지(false면 카드와 맞지 않는다고 단정하지 않는다).
+ * settled: evidenceSettled() 결과(원장을 읽지 못했으면 null). 같은 금액의 결의가 있는 카드는 판단할 일이 아니라 done 목록으로 따로 돌려준다.
  * invoices: etaxInvoices 줄(읽지 못했으면 null). 돌려주는 etax는 미결의 요약이고 null이면 미확인이다. compared: 실제로 대조한 건의·품의 수. */
-export function exaReport({pending = [], docs = [], cards = [], expenses = [], submitted = [], ignore = [], today = '', cardsRead = true, invoices = null} = {}) {
+export function exaReport({pending = [], docs = [], cards = [], expenses = [], submitted = [], ignore = [], today = '', cardsRead = true, invoices = null, settled = null} = {}) {
   const now = exaD(today), hid = new Set(ignore), out = [], used = new Set(), backFrom = Number.isFinite(now) ? cduBackFrom(new Date(now * 86400000)) : '99999999';
   const open = cduOpenPays(cards), back = c => c.returned ? '(회수됨)' : ''; // 이미 취소된 결제는 결의할 일이 아니다. 회수된 카드는 다시 결의할 일이다
   let compared = 0;
+  const has = c => (settled && settled.get(c)) || null, seen = c => { const l = has(c); return l ? ` 다만 같은 금액의 결의(${String(l.date).slice(4, 6)}/${String(l.date).slice(6)} ${l.desc || '적요 없음'})가 이미 있으니 먼저 확인하세요.` : ''; }, done = [];
   const card = c => ({date: String(c.date || ''), merchant: c.place || '', amount: String(c.amount || ''), approval: String(c.approvalNo || '')});
   const add = x => { if (!hid.has(x.key)) out.push(x); };
   for (const p0 of Array.isArray(pending) ? pending : []) {
@@ -208,15 +226,15 @@ export function exaReport({pending = [], docs = [], cards = [], expenses = [], s
     if (dup) { add({...base, type: 'duplicate', level: 'decide', why: `같은 이름의 결의서${(dup.docNo || ((submitted || []).find(x => exaT(x.title) === exaT(dup.title)) || {}).docNo) ? ' ' + (dup.docNo || (submitted || []).find(x => exaT(x.title) === exaT(dup.title)).docNo) : ''}이(가) 이미 있습니다(참조: ${(dup.refs || [])[0] || '없음'}). 추가 구입이면 결의서를 새로 쓰고, 같은 건이면 숨기세요.`}); continue; }
     const amt = Number(p.amount) || 0, win = c => { const d = exaD(c.date); return d >= exaD(p.date) - 30 && d <= now; };
     const exact = amt ? open.filter(c => win(c) && Number(c.amount) === amt && !used.has(c.approvalNo)) : [];
-    if (exact.length === 1) { used.add(exact[0].approvalNo); add({...base, type: 'ready', level: 'todo', card: card(exact[0]), why: `결의 전${back(exact[0])} 카드(${exact[0].place}, ${String(exact[0].date).slice(4, 6)}/${String(exact[0].date).slice(6)}) 금액 ${exaWon(amt)}이 건의·품의와 같습니다. 자동 작성할 수 있습니다.`}); continue; }
+    if (exact.length === 1) { used.add(exact[0].approvalNo); add({...base, type: 'ready', level: has(exact[0]) ? 'decide' : 'todo', card: card(exact[0]), why: `결의 전${back(exact[0])} 카드(${exact[0].place}, ${String(exact[0].date).slice(4, 6)}/${String(exact[0].date).slice(6)}) 금액 ${exaWon(amt)}이 건의·품의와 같습니다.${seen(exact[0]) || ' 자동 작성할 수 있습니다.'}`}); continue; }
     const near = amt ? open.filter(c => win(c) && !used.has(c.approvalNo) && Math.abs(Number(c.amount) - amt) <= Math.max(1000, amt * 0.01)) : [];
-    if (exact.length > 1 || near.length === 1) { const c = exact[0] || near[0]; used.add(c.approvalNo); add({...base, type: 'candidate', level: 'decide', card: card(c), why: exact.length > 1 ? `금액이 같은 결의 전 카드가 ${exact.length}건입니다. 어느 것인지 고르세요.` : `결의 전${back(c)} 카드(${c.place}) ${exaWon(c.amount)} · 건의·품의 ${exaWon(amt)} · 차이 ${exaWon(Math.abs(Number(c.amount) - amt))}. 같은 지출이면 이 카드로 작성하세요.`}); continue; }
+    if (exact.length > 1 || near.length === 1) { const c = exact[0] || near[0]; used.add(c.approvalNo); add({...base, type: 'candidate', level: 'decide', card: card(c), why: exact.length > 1 ? `금액이 같은 결의 전 카드가 ${exact.length}건입니다. 어느 것인지 고르세요.` : `결의 전${back(c)} 카드(${c.place}) ${exaWon(c.amount)} · 건의·품의 ${exaWon(amt)} · 차이 ${exaWon(Math.abs(Number(c.amount) - amt))}. 같은 지출이면 이 카드로 작성하세요.${seen(c)}`}); continue; }
     if (!cardsRead) { add({...base, type: 'unread', level: 'wait', why: `${amt ? exaWon(amt) + ' · ' : ''}카드 자료를 읽지 못해 맞는 카드가 있는지 확인하지 못했습니다. [다시 확인]을 눌러 주세요.`}); continue; }
     add({...base, type: 'pending', level: age > 30 ? 'decide' : 'wait', why: `${amt ? exaWon(amt) + ' · ' : '금액 미확인 · '}결재 뒤 ${age}일째 결의서가 없습니다${age > 30 ? '. 지출이 끝났는지, 계좌이체인지 확인하세요' : '. 카드로 썼으면 결의 전 카드가 여기에 나오고, 세금계산서는 [카드·세금계산서]에서 확인하세요'}.`});
   }
-  for (const c of open) if (!used.has(c.approvalNo) && String(c.date || '') >= backFrom) add({key: 'card:' + c.approvalNo, type: 'card', level: 'decide', card: card(c), age: Math.round(now - exaD(c.date)), why: `${c.card} · ${c.returned ? '회수됨 · ' : ''}${now - exaD(c.date) > 45 ? `${Math.round(now - exaD(c.date))}일 지난 카드입니다 · ` : ''}건의·품의와 이어지지 않은 결의 전 카드입니다. 내 업무면 건의·품의를 고르고, 아니면 숨기세요.`});
+  for (const c of open) if (!used.has(c.approvalNo) && String(c.date || '') >= backFrom && has(c)) { if (!hid.has('card:' + c.approvalNo)) done.push({card: card(c), ledger: has(c)}); } else if (!used.has(c.approvalNo) && String(c.date || '') >= backFrom) add({key: 'card:' + c.approvalNo, type: 'card', level: 'decide', card: card(c), age: Math.round(now - exaD(c.date)), why: `${c.card} · ${c.returned ? '회수됨 · ' : ''}${now - exaD(c.date) > 45 ? `${Math.round(now - exaD(c.date))}일 지난 카드입니다 · ` : ''}건의·품의와 이어지지 않은 결의 전 카드입니다. 내 업무면 건의·품의를 고르고, 아니면 숨기세요.`});
   for (const e of Array.isArray(expenses) ? expenses : []) if (e && (e.state === 'waiting' || e.state === 'temp')) add({key: `exp:${e.date}-${e.seq}`, type: 'stuck', level: 'todo', exp: e, why: e.state === 'temp' ? '결재 문서를 임시저장해 둔 결의서입니다. 임시보관문서에서 확인한 뒤 결재하세요.' : '결의서입력에 결의대기로 남아 있습니다. 결재상신하거나 필요 없으면 지우세요.'});
   const rank = {decide: 0, todo: 1, wait: 2};
-  const inv = invoices ? etxOpenRows(invoices) : null;
-  return {compared, etax: inv && {count: inv.length, amount: inv.reduce((s, r) => s + etxDue(r), 0), oldest: inv.map(r => String(r.date || '')).filter(Boolean).sort()[0] || ''}, items: out.sort((a, b) => rank[a.level] - rank[b.level] || (b.age || 0) - (a.age || 0)), hidden: hid.size, decide: out.filter(x => x.level === 'decide').length, todo: out.filter(x => x.level === 'todo').length};
+  const inv = invoices ? etxOpenRows(invoices).filter(r => !has(r)) : null;
+  return {compared, etax: inv && {count: inv.length, amount: inv.reduce((s, r) => s + etxDue(r), 0), oldest: inv.map(r => String(r.date || '')).filter(Boolean).sort()[0] || '', settled: settled ? etxOpenRows(invoices).length - inv.length : null}, done, items: out.sort((a, b) => rank[a.level] - rank[b.level] || (b.age || 0) - (a.age || 0)), hidden: hid.size, decide: out.filter(x => x.level === 'decide').length, todo: out.filter(x => x.level === 'todo').length};
 }

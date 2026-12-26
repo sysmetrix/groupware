@@ -360,6 +360,7 @@
     budgetCatalog: async () => { await wait(); return Object.entries(BUDGETS).map(([project, b]) => ({project, name: b.name})); },
     budgetProject: async (t, opt = {}) => { await wait(); return budgetTable(t, opt); },
     budgetAll: async ({year} = {}) => { await wait(300); return {year: Number(year || day(0).slice(0, 4)), projects: Object.entries(BUDGETS).map(([project, b]) => ({project, name: b.name, rows: Number(year || 9999) < Number(day(0).slice(0, 4)) - 1 ? [] : bRows(b.rows).map(r => lastYearRow(r, year))})), empty: [bRow(['사1111140', '국외여비', '세', '사11|사111|사1111140|', 1, 0])].map(r => ({...r, budget: 0, balance: 0, rate: 0})), names: Object.fromEntries(Object.values(BUDGETS).flatMap(b => bRows(b.rows).map(r => [r.code, r.name]))), emptyError: '', at: Date.now()}; },
+    budgetLedgerRange: async ({from, to} = {}) => { await wait(120); return {from, to, rows: [], at: new Date().toISOString()}; },
     budgetLedger: async ({project, bgtCd} = {}) => { await wait(240); return ledger(project, bgtCd); },
     budgetMonthly: async ({project, code, year} = {}) => {
       await wait(240);

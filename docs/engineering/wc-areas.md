@@ -17,14 +17,14 @@
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |
 | **chat** | 47 | 5 | 12 | 9 | 5 | 3 | 21 | 8 | 3 | · | 4 |  |  |
 | **settings** | 58 | 2 | 2 |  |  | 1 |  |  | 1 | 17 | · |  | 1 |
-| **policy** | 21 | 2 | 1 |  |  |  |  | 1 |  |  | 2 | · | 1 |
+| **policy** | 22 | 2 | 1 |  |  |  |  |  |  |  | 2 | · | 1 |
 | **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 866: 다른 영역 438, 같은 영역 다른 파일 333, 같은 파일 62, 조각 밖 33.
+전체 871: 다른 영역 439, 같은 영역 다른 파일 336, 같은 파일 62, 조각 밖 34.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
@@ -33,13 +33,13 @@
 | todo | 118 | 41 | 68 | 8 | 1 |
 | schedule | 13 | 11 | 2 | 0 | 0 |
 | attendance | 59 | 27 | 31 | 0 | 1 |
-| budget | 78 | 43 | 25 | 10 | 0 |
+| budget | 81 | 44 | 27 | 10 | 0 |
 | work | 60 | 36 | 10 | 7 | 7 |
 | drafting | 35 | 20 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 166 | 70 | 79 | 15 | 2 |
 | settings | 38 | 29 | 5 | 1 | 3 |
-| policy | 78 | 15 | 58 | 0 | 5 |
+| policy | 80 | 15 | 59 | 0 | 6 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
 ## 뼈대(core)가 기능 영역을 부르는 곳 (189)
@@ -515,7 +515,7 @@
 | `planHintSet` | drafting/plan-draft.js | chat |
 | `readDocPattern` | drafting/draft-engine.js | budget |
 | `showDraftReport` | drafting/draft-engine.js | budget, work |
-| `wait` | drafting/draft-engine.js | attendance, budget, chat, policy, safety, work |
+| `wait` | drafting/draft-engine.js | attendance, budget, chat, safety, work |
 | `waitFor` | drafting/draft-engine.js | attendance, budget, chat, safety, work |
 
 ### safety: 안전·관리: 기록기, 거버넌스(정책·데이터 관리·진단·업데이트)
@@ -729,7 +729,7 @@
 | `S.pendingRefresh` | core |  |  | 1 |
 | `S.plan` | todo |  |  | 3 |
 | `S.planHint` | drafting |  |  | 1 |
-| `S.policy` | policy |  |  | 2 |
+| `S.policy` | policy |  |  | 3 |
 | `S.raw` | core |  |  | 10 |
 | `S.res` | schedule |  |  | 2 |
 | `S.routing` | core | safety, work | 배부 추천 학습 자료: 결재 영역이 쌓고 안전·관리 영역이 보존기간으로 지운다 | 3 |

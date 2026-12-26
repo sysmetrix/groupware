@@ -13,17 +13,19 @@
     exaBusy = (async () => {
       const errs = [], safe = (p, what) => p.catch(e => { errs.push(`${what}: ${String((e && e.message) || e).slice(0, 60)}`); return null; });
       const from = R.cduBackFrom(new Date());
-      const [cd, ex, sb, et] = await Promise.all([
+      const [cd, ex, sb, et, led] = await Promise.all([
         safe(GW.cardUsage({from, to: exaYmd(0), state: 'all'}), '카드'),
         typeof GW.expenseList === 'function' ? safe(GW.expenseList({from: exaYmd(240), to: exaYmd(0)}), '결의서') : null,
         typeof GW.submittedRange === 'function' ? safe(GW.submittedRange({days: 160, size: 1000}), '상신 문서') : null,
-        typeof GW.etaxInvoices === 'function' ? safe(GW.etaxInvoices({from, to: exaYmd(0), state: 'all'}), '세금계산서') : safe(Promise.reject(new Error('조회 없음')), '세금계산서')]);
+        typeof GW.etaxInvoices === 'function' ? safe(GW.etaxInvoices({from, to: exaYmd(0), state: 'all'}), '세금계산서') : safe(Promise.reject(new Error('조회 없음')), '세금계산서'),
+        typeof evidenceLedger === 'function' ? evidenceLedger() : null]);
       if (owner !== currentKey) return null;
       const docs = Object.values(patLoad().docs), sub = sb ? (sb.docs || sb.list || (Array.isArray(sb) ? sb : [])) : [];
-      const rep = R.exaReport({pending: R.pendingPayments(docs), docs, cards: cd ? cd.rows : [], cardsRead: !!cd, invoices: et ? et.rows : null, expenses: ex || [], submitted: sub, ignore: store.get(EXA_IGN, []), today: exaYmd(0)});
+      const settled = led && typeof R.evidenceSettled === 'function' ? R.evidenceSettled([...(cd ? cd.rows : []), ...(et ? et.rows : [])], led) : null;
+      const rep = R.exaReport({settled, pending: R.pendingPayments(docs), docs, cards: cd ? cd.rows : [], cardsRead: !!cd, invoices: et ? et.rows : null, expenses: ex || [], submitted: sub, ignore: store.get(EXA_IGN, []), today: exaYmd(0)});
       const dl = typeof bmDeadline === 'function' ? bmDeadline() : null;
-      const late = R.evidenceLateNote([...R.cduUnsettled(cd ? cd.rows : []), ...R.etxOpenRows(et ? et.rows : [])], {phase: dl ? dl.phase : '', now: new Date()});
-      exaCur = {rep, errs, late, from, docs: docs.length, at: Date.now()};
+      const late = R.evidenceLateNote([...R.cduUnsettled(cd ? cd.rows : []), ...R.etxOpenRows(et ? et.rows : [])].filter(r => !(settled && settled.has(r))), {phase: dl ? dl.phase : '', now: new Date()});
+      exaCur = {rep, errs, late, from, ledger: !!led, docs: docs.length, at: Date.now()};
       store.set(EXA_LAST, {at: exaCur.at, decide: rep.decide, todo: rep.todo, err: errs.length});
       return exaCur;
     })().finally(() => { exaBusy = null; });
@@ -44,7 +46,7 @@
     if (typeof overlayLive === 'function' && !overlayLive(mark)) return;
     exaRender(r);
   }
-  const exaEtaxText = e => e ? `결의 전 세금계산서 ${e.count}건${e.count ? ` · 미결의 ${won(e.amount)}원` : ''}` : '결의 전 세금계산서 미확인';
+  const exaEtaxText = e => e ? `${e.settled ? '결의를 찾지 못한' : '결의 전'} 세금계산서 ${e.count}건${e.count ? ` · 미결의 ${won(e.amount)}원` : ''}${e.settled ? ` · 같은 금액의 결의가 있는 ${e.settled}건 제외` : ''}` : '결의 전 세금계산서 미확인';
   // 대조할 건의·품의가 없으면 '대조했습니다'라고 하지 않는다
   const exaNoDocs = r => r.docs ? '결의서를 쓸 차례인 건의·품의 문서가 0건이라 카드와 대조하지 못했습니다' : '읽어 둔 건의·품의 문서가 0건이라 카드와 대조하지 못했습니다. [지출결의 준비]를 열면 문서를 읽습니다';
   function exaRender(r) {
@@ -56,9 +58,10 @@
     const row = x => `<div class="box u-m-6px-0"><span class="bdg tag">${esc(kw[x.type] || x.type)}</span> <b>${esc(head(x))}</b>${x.doc && x.doc.docNo ? ` <span class="muted">${esc(x.doc.docNo)}</span>` : ''}<div class="muted" style="font-size:13px;margin:3px 0">${esc(x.why)}</div><div class="acts u-mt-4px">${acts(x)}</div></div>`;
     const sec = (lv, t) => { const l = rep.items.filter(x => x.level === lv); return l.length ? `<div class="sec"><div class="sh">${t} <span class="muted">(${l.length}건)</span></div>${l.map(row).join('')}</div>` : ''; };
     const body = rep.items.length ? sec('decide', '먼저 판단할 일') + sec('todo', '바로 할 수 있는 일') + sec('wait', '기다리는 일') : errs.length ? '<div class="box warn">읽지 못한 자료가 있어 처리할 일이 더 있는지 확인하지 못했습니다. [다시 확인]을 눌러 주세요.</div>' : rep.compared && !(rep.etax && rep.etax.count) ? '<div class="box tip">판단하거나 처리할 지출결의 일이 없습니다.</div>' : '';
+    const done = rep.done && rep.done.length ? `<details class="box u-m-6px-0"><summary><b>같은 금액의 결의가 있는 카드 ${rep.done.length}건</b> <span class="muted">증빙만 연결되지 않은 것으로 보입니다</span></summary>${rep.done.map(x => `<div class="u-m-6px-0">${esc(R.cduDayLabel(x.card.date))} ${esc(x.card.merchant)} <b>${esc(expWon(Number(x.card.amount)))}</b><div class="muted">결의 ${esc(R.cduDayLabel(x.ledger.date))} ${esc(x.ledger.desc || '적요 없음')}</div></div>`).join('')}</details>` : '';
     const etax = `<div class="box ${rep.etax ? '' : 'warn'} u-m-6px-0"><b>${esc(exaEtaxText(rep.etax))}</b>${rep.etax ? rep.etax.oldest ? ` · 가장 오래된 건 ${esc(R.cduDayLabel(rep.etax.oldest))}` : '' : ' · 자료를 읽지 못했습니다. [다시 확인]을 눌러 주세요.'}${rep.etax && !rep.etax.count ? '' : `<div class="acts u-mt-4px">${btn('exaEtax', '', '세금계산서 보기')}</div>`}</div>`;
     const lead = !rep.compared ? `${exaNoDocs(r)}. ${esc(R.cduDash(r.from))}부터 결의 전 카드(부서 공용 카드 포함), 세금계산서, 내 결의서만 ${errs.length ? '모으려 했지만 일부를 읽지 못했습니다' : '모았습니다'}` : `결재 끝난 건의·품의, ${esc(R.cduDash(r.from))}부터 결의 전 카드(부서 공용 카드 포함), 내 결의서를 ${errs.length ? '대조하려 했지만 일부를 읽지 못했습니다' : '대조했습니다'}. 세금계산서는 결의 전 건수와 미결의 금액만 확인합니다`;
-    $('#overlay').innerHTML = exaShell(`<div class="muted u-mb-8px">${lead}. 취소된 결제는 뺐습니다. 결의서는 직접 고른 건만 만듭니다.</div>${errs.length ? `<div class="box warn">읽지 못한 자료: ${esc(errs.join(' / '))}</div>` : ''}${r.late ? `<div class="box warn" role="status">${esc(r.late)}</div>` : ''}${etax}${body}<div class="acts u-mt-10px">${btn('exaRefresh', '', '다시 확인')}${rep.hidden ? btn('exaUnhide', '', `숨긴 ${rep.hidden}건 다시 보기`, 'ghost') : ''}</div>`);
+    $('#overlay').innerHTML = exaShell(`<div class="muted u-mb-8px">${lead}. 취소된 결제는 뺐습니다. ${r.ledger ? '결의 원장에 같은 금액의 결의가 있는 카드는 따로 모았습니다.' : '결의 원장을 읽지 못해 이미 결의한 건이 섞여 있을 수 있습니다.'} 결의서는 직접 고른 건만 만듭니다.</div>${errs.length ? `<div class="box warn">읽지 못한 자료: ${esc(errs.join(' / '))}</div>` : ''}${r.late ? `<div class="box warn" role="status">${esc(r.late)}</div>` : ''}${etax}${body}${done}<div class="acts u-mt-10px">${btn('exaRefresh', '', '다시 확인')}${rep.hidden ? btn('exaUnhide', '', `숨긴 ${rep.hidden}건 다시 보기`, 'ghost') : ''}</div>`);
   }
   const exaDash8 = s => `${String(s).slice(4, 6)}/${String(s).slice(6, 8)}`;
   const exaItem = k => exaCur && exaCur.rep.items.find(x => x.key === k);
@@ -76,7 +79,7 @@
       const r = await exaLoad().catch(() => null);
       if (!r) return {ok: false, text: '지출 점검 자료를 읽지 못했습니다.', llm: '지출 점검 자료를 읽지 못했습니다.', data: {}, cards: []};
       const {rep} = r, main = rep.items.length ? `지출 점검: 먼저 판단할 일 ${rep.decide}건, 바로 할 수 있는 일 ${rep.todo}건${r.errs.length ? ` (읽지 못한 자료 ${r.errs.length}개)` : ''}.` : r.errs.length ? `지출 점검 자료 ${r.errs.length}개를 읽지 못해 처리할 일이 있는지 확인하지 못했습니다(${r.errs.join(' / ').slice(0, 120)}).` : rep.compared ? '건의·품의와 카드, 내 결의서 가운데 판단하거나 처리할 일이 없습니다.' : `${exaNoDocs(r)}.`;
-      const text = `${main} ${rep.items.length && !rep.compared ? exaNoDocs(r) + '. ' : ''}${exaEtaxText(rep.etax)}(${R.cduDash(r.from)}부터).${r.late ? ' ' + r.late : ''}`;
+      const text = `${main} ${rep.items.length && !rep.compared ? exaNoDocs(r) + '. ' : ''}${exaEtaxText(rep.etax)}(${R.cduDash(r.from)}부터).${rep.done && rep.done.length ? ` 같은 금액의 결의가 있는 카드 ${rep.done.length}건은 뺐습니다.` : ''}${r.late ? ' ' + r.late : ''}`;
       return {ok: true, text, llm: text, data: {decide: rep.decide, todo: rep.todo, compared: rep.compared, etax: rep.etax}, cards: [...(rep.items.length ? [{type: 'list', title: '지출 점검', items: rep.items.slice(0, 6).map(x => ({title: x.doc ? x.doc.title : x.card ? `${x.card.merchant} ${expWon(Number(x.card.amount))}` : x.exp.title, sub: x.why, tone: x.level === 'decide' ? 'todo' : 'info'})), more: Math.max(0, rep.items.length - 6)}] : []), {type: 'nav', label: '지출 점검 열기', view: 'budget', v: 'audit'}]};
     },
   });
