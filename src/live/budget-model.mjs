@@ -39,6 +39,8 @@ export function budgetRate(executed, budget) {
   const rate = Math.round(e * 10000 / b) / 100;
   return e < b ? Math.min(99.99, rate) : e > b ? Math.max(100.01, rate) : rate;
 }
+// 지출 사업 안에도 이자·기타수입 같은 세입 과목(코드가 '세입'으로 시작)이 들어 있다. 그 '집행액'은 수입액이라 지출 집행에 넣지 않는다.
+const bgtIncomeRow = r => /^세입/.test(String(r.code || '')) || /^세입/.test(String(r.path || ''));
 /** 집행률 글자. 예산이 0원이면 0.00%가 아니라 '-'(비율을 낼 수 없음). */
 export const budgetRateText = (executed, budget) => (Number(budget) > 0 ? budgetRate(executed, budget).toFixed(2) + '%' : '-');
 
@@ -49,7 +51,7 @@ export const budgetRateText = (executed, budget) => (Number(budget) > 0 ? budget
 export function budgetProjectTotals(all = {}) {
   const clean = s => String(s || '').replace(/^[○●·\s]+/, '').trim();
   return (all.projects || []).filter(p => p && !p.error).map(p => {
-    const gw = (p.rows || []).filter(r => r.level === '관' && (r.budget || r.executed));
+    const tops = (p.rows || []).filter(r => r.level === '관' && (r.budget || r.executed)), out = tops.filter(r => !bgtIncomeRow(r)), gw = /세입/.test(p.name || '') || !out.length ? tops : out;
     const budget = gw.reduce((s, r) => s + (Number(r.budget) || 0), 0), executed = gw.reduce((s, r) => s + (Number(r.executed) || 0), 0);
     const income = /세입/.test(p.name || '') || (!budget && executed > 0);
     const top = gw.map(r => {
@@ -136,19 +138,19 @@ export function budgetStat(name = '') {
   return m ? {code: m[1], name: m[2].trim()} : {code: '', name: '통계목 미분류'};
 }
 const bgtIncome = (p, budget, executed) => /세입/.test(p.name || '') || (!budget && executed > 0);
-/** 재단 전체 '사업별' 자료. 사업마다 관 합계와 관·항 줄. income=세입(수입), empty=예산 자료 없음, error=읽지 못함. */
+/** 재단 전체 '사업별' 자료. 사업마다 관 합계와 관·항 줄. income=세입(수입), incomeIn=지출 사업 안의 세입 과목 수입액(집행에서 뺌), empty=예산 자료 없음, error=읽지 못함. */
 export function budgetProjects(all = {}) {
   return (all.projects || []).map((p, i) => {
-    const rows = (p.rows || []).filter(r => ['관', '항'].includes(r.level) && (r.budget || r.executed)), gw = rows.filter(r => r.level === '관');
+    const all = (p.rows || []).filter(r => ['관', '항'].includes(r.level) && (r.budget || r.executed)), out = all.filter(r => !bgtIncomeRow(r)), rows = /세입/.test(p.name || '') || !out.length ? all : out, gw = rows.filter(r => r.level === '관');
     const budget = bgtSum(gw, 'budget'), executed = bgtSum(gw, 'executed'), income = !p.error && bgtIncome(p, budget, executed); // 읽지 못한 세입은 '수입 0원'이 아니라 미확인으로
-    return {key: p.project, code: p.project, name: p.name || p.project, p, i, rows, budget, executed, left: budget - executed, income, error: !!p.error, empty: !rows.length && !p.error};
+    return {key: p.project, code: p.project, name: p.name || p.project, p, i, rows, budget, executed, left: budget - executed, incomeIn: rows === all ? 0 : bgtSum(all.filter(r => r.level === '관' && bgtIncomeRow(r)), 'executed'), income, error: !!p.error, empty: !rows.length && !p.error};
   });
 }
 const bgtSpend = all => budgetProjects(all).filter(x => !x.income && !x.empty && !x.error);
 /** 재단 전체 '통계목별' 자료. 세입·읽지 못한 사업은 뺀다. rows는 그 통계목을 쓰는 사업별 합계. */
 export function budgetByStat(all = {}) {
   const map = new Map();
-  for (const x of bgtSpend(all)) for (const r of (x.p.rows || []).filter(r => r.level === '목' && (r.budget || r.executed))) {
+  for (const x of bgtSpend(all)) for (const r of (x.p.rows || []).filter(r => r.level === '목' && !bgtIncomeRow(r) && (r.budget || r.executed))) {
     const s = budgetStat(r.name), key = s.code || '미분류';
     let g = map.get(key); if (!g) map.set(key, g = {key: 'stat:' + key, code: s.code, names: new Map(), by: new Map(), budget: 0, executed: 0});
     g.names.set(s.name, (g.names.get(s.name) || 0) + 1);
@@ -163,7 +165,7 @@ export function budgetLeftRows(all = {}) {
   const out = [];
   for (const x of bgtSpend(all)) {
     const by = new Map((x.p.rows || []).map(r => [r.code, r]));
-    for (const r of x.p.rows || []) if (r.level === '세' && (r.budget || r.executed)) {
+    for (const r of x.p.rows || []) if (r.level === '세' && !bgtIncomeRow(r) && (r.budget || r.executed)) {
       const balance = (Number(r.budget) || 0) - (Number(r.executed) || 0); if (!balance) continue;
       const up = String(r.path || '').split('|').map(c => by.get(c)).filter(Boolean), hang = up.find(u => u.level === '항'), mok = up.find(u => u.level === '목');
       out.push({project: x.code, projectName: x.name, hang: hang ? hang.code : '', hangName: hang ? bgtClean(hang.name) : '', stat: mok ? budgetStat(mok.name).name : '', code: r.code, name: bgtClean(r.name), level: '세', budget: Number(r.budget) || 0, executed: Number(r.executed) || 0, balance});

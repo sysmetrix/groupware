@@ -26,6 +26,13 @@ test('통계목별 합계는 사업별 합계와 같고 세입·미조회 사업
   assert.deepEqual(g.map(x => [x.code, x.name, x.budget, x.executed, x.left, x.rows.length]), [['201-03', '행사운영비', 1300, 1210, 90, 2], ['301', '일반보상금', 700, 550, 150, 2]]);
   for (const k of ['budget', 'executed']) assert.equal(g.reduce((s, x) => s + x[k], 0), p.reduce((s, x) => s + x[k], 0));
 });
+test('지출 사업 안의 세입 과목은 집행액·통계목·집행잔액에 들어가지 않는다', () => {
+  const p = project('P1', '가사업', [1000, 900], [500, 500]); p.rows.push(row('관', '세입61', '영업외수익', '세입61|', 0, 400), row('목', '세입611', '기타이자수익(671-01)', '세입61|세입611|', 0, 400), row('세', '세입6111', '기타수입', '세입61|세입611|세입6111|', 0, 400));
+  const all = {projects: [p]}, [x] = R.budgetProjects(all);
+  assert.deepEqual([x.executed, x.incomeIn, x.income, x.rows.length], [1400, 400, false, 2]);
+  assert.equal(R.budgetByStat(all).reduce((s, g) => s + g.executed, 0), 1400); assert.deepEqual(R.budgetLeftRows(all).map(r => r.balance), [100]);
+  assert.equal(R.budgetProjectTotals(all)[0].executed, 1400, '비서 답도 같은 값');
+});
 test('집행잔액: 예산 초과가 맨 앞, 그다음 잔액 큰 순, 잔액 0인 세목은 뺀다', () => {
   assert.deepEqual(R.budgetLeftRows(ALL).map(r => [r.project, r.name, r.stat, r.hangName, r.balance]), [['P2', '예시 운영비', '행사운영비', '예시 활동', -10], ['P2', '예시 보상금', '일반보상금', '예시 활동', 150], ['P1', '예시 운영비', '행사운영비', '예시 활동', 100]]);
 });

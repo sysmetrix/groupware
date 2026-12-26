@@ -165,7 +165,7 @@ ${bmBar(rate, ready && T.budget ? T.planned / T.budget * 100 : 0, el)}
     const lead = `${head}${budgetModeTabs()}${budgetYear() ? '' : bmDeadlineHtml(bmDeadline())}${views}${tools}`;
     const failLine = fails.length ? `<p class="err">일부 사업 미조회 · 합계는 확인된 자료만 포함: ${esc(fails.join(', '))}</p>` : '';
     const off = R.budgetIntegrity(b.all), offLine = off.length ? `<p class="err">과목 단계별 합계가 서로 다릅니다: ${esc(off.slice(0, 3).map(x => x.level === '잔액' ? `${x.name} 잔액 ${x.rows}줄` : `${x.name} ${x.level} 합계(예산 ${won(x.budget)}원, 집행 ${won(x.executed)}원 차이)`).join(', '))}${off.length > 3 ? ` 외 ${off.length - 3}건` : ''}. 예실대비현황에서 확인하세요.</p>` : '';
-    const notes = `${incomes.length ? `<p class="muted bm-note">세입(수입) 사업 ${incomes.map(x => esc(x.name) + ' 수입 ' + won(x.executed) + '원').join(', ')}은 지출 집행이 아니라서 위 합계에서 뺐습니다.</p>` : ''}${empties.length && !stat && !left ? `<p class="muted bm-note">${budgetYear() ? budgetYear() + '년' : '올해'} 예산 자료가 없는 사업 ${empties.length}개: ${empties.map(x => esc(x.name)).join(', ')}</p>` : ''}`;
+    const notes = `${incomes.length ? `<p class="muted bm-note">세입(수입) 사업 ${incomes.map(x => esc(x.name) + ' 수입 ' + won(x.executed) + '원').join(', ')}은 지출 집행이 아니라서 위 합계에서 뺐습니다.</p>` : ''}${(l => l.length ? `<p class="muted bm-note">지출 사업 안의 세입 과목 수입도 집행에서 뺐습니다: ${l.map(x => `${esc(x.name)} ${won(x.incomeIn)}원`).join(', ')}</p>` : '')(spend.filter(x => x.incomeIn))}${empties.length && !stat && !left ? `<p class="muted bm-note">${budgetYear() ? budgetYear() + '년' : '올해'} 예산 자료가 없는 사업 ${empties.length}개: ${empties.map(x => esc(x.name)).join(', ')}</p>` : ''}`;
     const foot = `<p class="muted td-hint">인건비 등 모든 관을 합친 금액입니다.${off.length || !known ? '' : ' 관·항·목·세목 합계가 서로 맞는지 확인했습니다.'}</p>`;
     if (left) return `${lead}${bmLeftHtml(b, failLine + offLine, flag, known)}${notes}${foot}`;
     // 전년도 줄: 값 아래에 작은 글씨로. 짝이 없으면 0원이 아니라 '전년도 없음'.
@@ -223,7 +223,7 @@ ${!q && rows.length > BM_LEFT_MAX ? `<p id="bmLeftMore"><button type="button" cl
     }
     if (m !== 'all' || !b.all || b.allErr) return null;
     const d = bmAllData(), fails = d.projs.filter(x => x.error).map(x => x.name), inc = d.projs.filter(x => x.income).map(x => x.name);
-    const more = [fails.length ? '읽지 못해 제외한 사업: ' + fails.join(', ') : '', inc.length ? '세입 사업 제외: ' + inc.join(', ') : ''];
+    const more = [fails.length ? '읽지 못해 제외한 사업: ' + fails.join(', ') : '', inc.length ? '세입 사업 제외: ' + inc.join(', ') : '', (l => l.length ? '지출 사업 안의 세입 과목 수입 제외: ' + l.map(x => `${x.name} ${won(x.incomeIn)}원`).join(', ') : '')(d.projs.filter(x => x.incomeIn))];
     if (BM.view === 'left') {
       const rows = R.budgetLeftRows(b.all); if (!rows.length) return null;
       return {file: `집행잔액_세목별_${b.all.year}`, table: R.budgetSheet({title: `${b.all.year}년 세목별 집행잔액`, sub: sub(b.all.year, b.all.at || b.allAsOf, ...more), sheet: '집행잔액', labels: ['사업', '단위사업', '통계목', '세목', '코드'], widths: [24, 24, 16, 34, 13], lines: rows.map(r => ({cells: [r.projectName, r.hangName, r.stat, r.name, r.code], budget: r.budget, executed: r.executed}))})};
