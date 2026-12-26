@@ -27,5 +27,6 @@
       for (let i = 0; i < 6 && !(hit.files >= files); i++) { await wait(800); hit = (await GW.tempDocs({days: 1}).catch(() => [])).find(x => x.docId === hit.docId) || hit; }
       if (!(hit.files >= files)) return {ok: false, keep: 1, detail: `임시저장은 했지만 붙임 파일을 확인하지 못했습니다(서버의 첨부 ${hit.files === null || hit.files === undefined ? '확인 불가' : hit.files + '개'}). 임시보관문서에서 열어 파일을 확인하세요.`};
     }
+    if (hit && typeof hookEmit === 'function') hookEmit('draft.saved', {count: 1, items: [{title: hit.title}]});
     return hit ? {ok: true, keep: 1, docId: hit.docId, savedTitle: hit.title, detail: `임시보관문서에 저장했습니다(${hit.at.slice(5, 16)}${files ? ` · 붙임 ${hit.files}개` : ''}). 열어서 확인한 뒤 결재하세요.`} : {ok: false, keep: 1, detail: '기안 창은 닫혔지만 임시보관문서에서 찾지 못했습니다. 전자결재 > 임시보관문서를 확인하세요.'};
   }

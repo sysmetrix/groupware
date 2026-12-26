@@ -6,17 +6,17 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 41 | 19 | 4 | 10 | 46 | 6 | 14 | 13 | 20 | 8 |  |
+| **core** | · | 9 | 41 | 19 | 4 | 10 | 46 | 6 | 14 | 15 | 20 | 8 |  |
 | **home** | 41 | · | 15 | 11 | 3 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
-| **todo** | 49 | 6 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |
+| **todo** | 50 | 6 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |
 | **schedule** | 34 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
 | **attendance** | 41 | 4 |  | 11 | · |  | 4 | 4 | 1 | 2 |  |  |  |
 | **budget** | 41 | 2 | 7 | 1 |  | · | 3 | 16 | 1 | 2 |  |  |  |
 | **work** | 60 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
-| **drafting** | 24 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |
+| **drafting** | 25 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |
-| **chat** | 47 | 5 | 12 | 10 | 7 | 3 | 21 | 10 | 3 | · | 4 |  |  |
-| **settings** | 58 | 2 | 2 | 3 |  | 1 |  |  | 1 | 17 | · |  | 1 |
+| **chat** | 49 | 5 | 12 | 10 | 7 | 3 | 21 | 11 | 3 | · | 4 |  |  |
+| **settings** | 59 | 2 | 2 | 3 |  | 1 |  |  | 1 | 17 | · |  | 1 |
 | **policy** | 22 | 2 | 1 |  |  |  |  |  |  |  | 2 | · | 1 |
 | **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |
 
@@ -24,25 +24,25 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 932: 다른 영역 469, 같은 영역 다른 파일 365, 같은 파일 64, 조각 밖 34.
+전체 940: 다른 영역 474, 같은 영역 다른 파일 367, 같은 파일 65, 조각 밖 34.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 141 | 92 | 38 | 2 | 9 |
+| core | 144 | 93 | 40 | 2 | 9 |
 | home | 61 | 51 | 7 | 1 | 2 |
-| todo | 130 | 43 | 76 | 10 | 1 |
-| schedule | 16 | 14 | 2 | 0 | 0 |
+| todo | 131 | 44 | 76 | 10 | 1 |
+| schedule | 17 | 14 | 2 | 1 | 0 |
 | attendance | 84 | 34 | 49 | 0 | 1 |
 | budget | 81 | 44 | 27 | 10 | 0 |
 | work | 60 | 36 | 10 | 7 | 7 |
-| drafting | 35 | 20 | 11 | 3 | 1 |
+| drafting | 36 | 21 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
-| chat | 173 | 75 | 81 | 15 | 2 |
-| settings | 41 | 32 | 5 | 1 | 3 |
+| chat | 174 | 76 | 81 | 15 | 2 |
+| settings | 42 | 33 | 5 | 1 | 3 |
 | policy | 80 | 15 | 59 | 0 | 6 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (190)
+## 뼈대(core)가 기능 영역을 부르는 곳 (192)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -74,6 +74,8 @@
 | `getActionHistory` | chat/command-console.js | core/overlays.js |
 | `openAi` | chat/ai.js | core/overlays.js |
 | `openCommandConsole` | chat/command-console.js | core/overlays.js |
+| `shareGate` | chat/share.js | core/hooks.js |
+| `shareLevel` | chat/share.js | core/hooks.js |
 | `teamAreaBtn` | chat/team.js | core/views.js |
 | `AUTO` | drafting/draft-engine.js | core/events.js, core/timers-keys.js |
 | `autoStartDraft` | drafting/payment-goods.js | core/overlays.js |
@@ -511,6 +513,7 @@
 | `draftPlanListDocs` | drafting/payment-goods.js | budget |
 | `draftPlanListLoad` | drafting/payment-goods.js | budget |
 | `draftPlanRead` | drafting/payment-goods.js | budget |
+| `draftTempUrl` | drafting/temp-save.js | chat |
 | `fillDraft` | drafting/draft-engine.js | work |
 | `getPendingPlansList` | drafting/draft-engine.js | chat, home, todo |
 | `installGuard` | drafting/draft-engine.js | attendance, budget, chat, safety |
@@ -556,7 +559,7 @@
 
 ### chat: 비서 대화·AI: 대화 화면, 엔진, 도구, 이해 기능, AI 지시창
 
-공개 이름 42개.
+공개 이름 44개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -596,6 +599,8 @@
 | `openAi` | chat/ai.js | core |
 | `openCommandConsole` | chat/command-console.js | core |
 | `parseKoreanDate` | chat/command-console.js | attendance |
+| `shareGate` | chat/share.js | core |
+| `shareLevel` | chat/share.js | core |
 | `shareNote` | chat/share.js | settings |
 | `teamAreaBtn` | chat/team.js | core |
 | `teamDraftConsentText` | chat/team.js | drafting |
@@ -742,7 +747,7 @@
 | `S.pendingRefresh` | core |  |  | 1 |
 | `S.plan` | todo |  |  | 3 |
 | `S.planHint` | drafting |  |  | 1 |
-| `S.policy` | policy |  |  | 3 |
+| `S.policy` | policy |  |  | 4 |
 | `S.raw` | core |  |  | 10 |
 | `S.res` | schedule |  |  | 2 |
 | `S.routing` | core | safety, work | 배부 추천 학습 자료: 결재 영역이 쌓고 안전·관리 영역이 보존기간으로 지운다 | 3 |

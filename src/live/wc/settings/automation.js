@@ -135,6 +135,7 @@
           const nowList = autoList(), nowRule = nowList.find(x => x.id === id);
           const finalStatus = quiet ? 'quiet' : status;
           if (nowRule && nowRule.lastAt === stamp) { nowRule.lastStatus = finalStatus; if (autoSave(nowList) === false) logError('auto.save', '실행 상태 저장 실패'); }
+          if (typeof hookEmit === 'function') hookEmit('automation.done', {status: finalStatus, items: [{title: cur.name}]});
           if (!quiet && !manual && (status === 'result' || status === 'failed')) autoNotify(cur, status, reply);
           if (S.open && !(quiet && !manual)) toast(`“${cur.name}” ${status === 'failed' ? '조회에 실패했습니다. 홈 대화창에서 확인하세요.' : status === 'result' ? '조회 결과는 홈 대화창에서 확인하세요.' : '실행 결과를 확인하지 못했습니다. 홈 대화창을 확인해 주세요.'}`);
         }
