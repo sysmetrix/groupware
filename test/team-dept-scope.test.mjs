@@ -18,12 +18,34 @@ const ROWS = [
   {emp: '3', name: '박마바', dept: '청소년사업팀', date: '20261116', item: '연차', mine: false},
 ];
 
-test('attTeamDeptScope·attDeptFilter·attScopeMissingPlanned: 정규화·필터·예정 권한 범위 판정', () => {
+test('attTeamDeptScope·attDeptFilter·attScopeMissingPlanned·attOrgDepts: 정규화·지점 매칭·전체 조직도 병합', () => {
+  assert.equal(AM.attDeptBase('부천시여성회관(지점)'), '부천시여성회관');
+  assert.equal(AM.attDeptBase('부천시여성회관（지점）'), '부천시여성회관');
   assert.deepEqual(AM.attTeamDeptScope(undefined), {mode: 'mine', depts: []});
   assert.deepEqual(AM.attTeamDeptScope('all'), {mode: 'all', depts: []});
-  assert.deepEqual(AM.attTeamDeptScope({mode: 'pick', depts: [' 청소년사업팀 ', '경영지원팀', '경영지원팀', '']}), {mode: 'pick', depts: ['경영지원팀', '청소년사업팀']});
+  assert.deepEqual(AM.attTeamDeptScope({mode: 'pick', depts: [' 청소년사업팀 ', '경영지원팀(지점)', '경영지원팀', '']}), {mode: 'pick', depts: ['경영지원팀', '청소년사업팀']});
 
-  const avail = ['전략경영실', '경영지원팀', '청소년사업팀'];
+  // 조직도(GW.organizationTree) 병합: 지점 중복 제거, 숨긴/비부서 노드 제외, 공식 순서 유지, 근태 기록 없는 부서도 포함
+  const tree = [
+    {key: 'c1', name: '부천시여성청소년재단', orgGubun: 'c'},
+    {key: 'd10', name: '소사청소년센터', orgGubun: 'd'},
+    {key: 'd11', name: '부천시여성회관', orgGubun: 'd'},
+    {key: 'd12', name: '부천시여성회관(지점)', orgGubun: 'd'},
+    {key: 'd13', name: '전략경영실', orgGubun: 'd'},
+    {key: 'd14', name: '이사회', orgGubun: 'd'},
+    {key: 'd15', name: '고리울청소년센터', orgGubun: 'd'},
+    {key: 'd16', name: '산울림청소년센터', orgGubun: 'd'},
+    {key: 'd17', name: '신규TF팀', orgGubun: 'd'},
+  ];
+  const merged = AM.attOrgDepts(tree, {
+    myDept: '전략경영실',
+    extra: ['부천시여성회관(지점)'],
+    official: ['전략경영실', '부천시여성회관', '산울림청소년센터', '소사청소년센터', '고리울청소년센터'],
+    hidden: ['이사회', '이사장', '전략기획부', '경영지원부'],
+  });
+  assert.deepEqual(merged, ['전략경영실', '부천시여성회관', '산울림청소년센터', '소사청소년센터', '고리울청소년센터', '신규TF팀']);
+
+  const avail = ['전략경영실', '경영지원팀', '청소년사업팀', '부천시여성회관(지점)'];
   const fMine = AM.attDeptFilter(undefined, {myDept: '전략경영실', availableDepts: avail});
   assert.equal(fMine.match('전략경영실'), true);
   assert.equal(fMine.match('경영지원팀'), false);
@@ -32,10 +54,10 @@ test('attTeamDeptScope·attDeptFilter·attScopeMissingPlanned: 정규화·필터
   assert.equal(fAll.all, true);
   assert.equal(fAll.match('청소년사업팀'), true);
 
-  const fPick = AM.attDeptFilter({mode: 'pick', depts: ['경영지원팀', '청소년사업팀']}, {myDept: '전략경영실', availableDepts: avail});
-  assert.equal(fPick.label, '경영지원팀 외 1곳');
+  const fPick = AM.attDeptFilter({mode: 'pick', depts: ['부천시여성회관', '청소년사업팀']}, {myDept: '전략경영실', availableDepts: avail});
+  assert.equal(fPick.label, '부천시여성회관 외 1곳');
   assert.equal(fPick.match('전략경영실'), false);
-  assert.equal(fPick.match('경영지원팀'), true);
+  assert.equal(fPick.match('부천시여성회관(지점)'), true, '(지점) 접미사 근태 행도 같은 부서로 매칭된다');
   assert.equal(fPick.match('청소년사업팀'), true);
 
   const fEmpty = AM.attDeptFilter({mode: 'pick', depts: []}, {myDept: '전략경영실', availableDepts: avail});
@@ -68,7 +90,7 @@ test('settings-transfer: teamDeptScope 내보내기·가져오기·구역 초기
   assert.ok(bad.skipped.includes('근태 일정 표시 부서'));
 });
 
-test('일정 달력: 부서 빠른 전환·다중 선택·설정 저장·예정 권한 안내', () => {
+test('일정 달력: 조직도 전체 부서 연동·팝오버 다중 선택·설정 저장·예정 권한 안내', async () => {
   const cal = AM.buildTeamCalendar(ROWS, new Date('2026-11-16T09:00:00+09:00'));
   const S = {
     view: 'calendar',
@@ -79,15 +101,31 @@ test('일정 달력: 부서 빠른 전환·다중 선택·설정 저장·예정 
   };
   let saved = 0;
   const ctx = {
-    S, Date, HOME_ACTS: {}, esc, segBar,
+    S, Date, HOME_ACTS: {}, esc, segBar, currentKey: 'u1',
+    ic: n => `<i data-ic="${n}"></i>`,
     R: {...AM, kstNow: () => ({date: '2026-11-16'})},
     saveLocal: () => { saved++; return true; },
-    renderMain() {}, logError() {}, allowed: () => true,
-    GW: {},
+    renderMain() {}, logError() {}, allowed: () => true, closeOverlay() {},
+    GW: {
+      organizationTree: async () => [
+        {key: 'd1', name: '전략경영실', orgGubun: 'd'},
+        {key: 'd2', name: '부천시여성회관', orgGubun: 'd'},
+        {key: 'd3', name: '부천시여성회관(지점)', orgGubun: 'd'},
+        {key: 'd4', name: '소사청소년센터', orgGubun: 'd'},
+        {key: 'd5', name: '고리울청소년센터', orgGubun: 'd'},
+      ],
+    },
   };
   vm.createContext(ctx);
-  vm.runInContext(read('wc/schedule/calendar.js') + '\n' + read('wc/schedule/actions.js') + '\nthis.api = {teamEntries, teamBar, teamDeptScope, calDeptSelect, acts: HOME_ACTS};', ctx);
+  vm.runInContext(read('wc/schedule/calendar.js') + '\n' + read('wc/schedule/actions.js') + '\nthis.api = {teamEntries, teamBar, teamDeptScope, teamKnownDepts, teamDeptPopHtml, ensureTeamOrg, acts: HOME_ACTS};', ctx);
   const {api} = ctx;
+
+  // 조직도 불러오기: 근태 기록이 없는 소사·고리울청소년센터까지 모두 표시되고 (지점) 중복은 합쳐진다
+  api.ensureTeamOrg();
+  await new Promise(r => setImmediate(r));
+  const depts = api.teamKnownDepts();
+  assert.ok(depts.includes('부천시여성회관') && depts.includes('소사청소년센터') && depts.includes('고리울청소년센터'));
+  assert.ok(!depts.some(d => d.includes('지점')), '(지점) 중복 부서가 따로 노출되지 않는다');
 
   // 기본값: 우리 부서만
   assert.deepEqual(api.teamEntries('202611').byDate['20261116'].map(x => x.name), ['김가나']);
@@ -99,26 +137,30 @@ test('일정 달력: 부서 빠른 전환·다중 선택·설정 저장·예정 
   assert.deepEqual(api.teamEntries('202611').byDate['20261116'].map(x => x.name).sort(), ['김가나', '박마바', '이다라']);
   const barAll = api.teamBar(2026, 10);
   assert.match(barAll, /오늘·예정 근태 신청은 그룹웨어 조회 권한에 따라 우리 부서만 보일 수 있습니다/);
+  assert.doesNotMatch(barAll, /<select\b/, '구식 네이티브 select 대신 팝오버 트리거 버튼을 쓴다');
+  assert.match(barAll, /data-act="teamDeptPop"/);
 
-  // 드롭다운으로 특정 다른 부서 선택
-  api.calDeptSelect('경영지원팀');
+  // 팝오버 HTML에 전체 부서·검색·빠른 전환이 들어 있고 다중 선택 토글이 동작한다
+  const pop = api.teamDeptPopHtml();
+  assert.match(pop, /소사청소년센터/);
+  assert.match(pop, /id="deptPopQ"/);
+  api.acts.teamDeptToggle({dataset: {v: '경영지원팀'}});
   assert.deepEqual(JSON.parse(JSON.stringify(S.settings.teamDeptScope)), {mode: 'pick', depts: ['경영지원팀']});
   assert.deepEqual(api.teamEntries('202611').byDate['20261116'].map(x => x.name), ['이다라']);
 
-  // 보기 설정에서 부서 다중 선택 토글
-  api.acts.calDept({dataset: {v: '청소년사업팀'}}, '청소년사업팀');
+  api.acts.teamDeptToggle({dataset: {v: '청소년사업팀'}});
   assert.deepEqual(JSON.parse(JSON.stringify(S.settings.teamDeptScope)), {mode: 'pick', depts: ['경영지원팀', '청소년사업팀']});
   assert.deepEqual(api.teamEntries('202611').byDate['20261116'].map(x => x.name).sort(), ['박마바', '이다라']);
   const barMulti = api.teamBar(2026, 10);
   assert.match(barMulti, /경영지원팀 외 1곳/);
 
-  // 우리 부서로 복귀 시 설정 키 정리
-  api.acts.calDeptMode(null, 'mine');
+  // 초기화·우리 부서 복귀 시 설정 키 정리
+  api.acts.teamDeptReset();
   assert.equal(S.settings.teamDeptScope, undefined);
   assert.deepEqual(api.teamEntries('202611').byDate['20261116'].map(x => x.name), ['김가나']);
 });
 
-test('홈 근태 · 자원 일정: 부서 전환 컨트롤, 필터링, 부서명 표시(호버·상세·이름 툴팁)', () => {
+test('홈 근태 · 자원 일정: 깔끔한 부서 선택 버튼, 필터링, 부서명 표시(호버·상세·이름 툴팁)', () => {
   const cal = AM.buildTeamCalendar(ROWS, new Date('2026-11-16T09:00:00+09:00'));
   const S = {
     view: 'home',
@@ -132,8 +174,9 @@ test('홈 근태 · 자원 일정: 부서 전환 컨트롤, 필터링, 부서명
   };
   const ctx = {
     S, Date, currentKey: 'u1', esc, segBar,
+    ic: n => `<i data-ic="${n}"></i>`,
     fmtDays: x => String(x) + '일',
-    homeResEnsure() {}, logError() {}, saveLocal: () => true, renderMain() {}, allowed: () => true,
+    homeResEnsure() {}, logError() {}, saveLocal: () => true, renderMain() {}, allowed: () => true, closeOverlay() {},
     mineVisible: () => [], visibleActions: () => [], isMine: () => true, stateOf: x => x.state,
     STATE_NAME: {}, $: () => null, GW: {},
     R: {...AM, ...HM, kstNow: () => ({date: '2026-11-16', hh: 10, mm: 0}), teamHomeSummary: c => AM.teamHomeSummary(c, new Date('2026-11-16T09:00:00+09:00'))},
@@ -145,19 +188,21 @@ test('홈 근태 · 자원 일정: 부서 전환 컨트롤, 필터링, 부서명
     read('wc/home/home-view.js') + '\n' +
     read('wc/home/home-rail-view.js') + '\n' +
     read('wc/schedule/calendar.js') + '\n' +
-    'this.api = {homeData, homeDashHtml, homeDeptSelect, acts: HOME_ACTS};',
+    read('wc/schedule/actions.js') + '\n' +
+    'this.api = {homeData, homeDashHtml, acts: HOME_ACTS};',
     ctx,
   );
   const {api} = ctx;
 
-  // 기본(우리 부서만): 김가나만 표시, 이름 툴팁에 부서명 안 붙음
+  // 기본(우리 부서만): 깔끔한 팝오버 버튼(네이티브 select 없음), 김가나만 표시, 이름 툴팁에 부서명 안 붙음
   let h = api.homeDashHtml(api.homeData());
-  assert.match(h, /id="hmDeptSel"/);
+  assert.match(h, /data-act="teamDeptPop"/);
+  assert.doesNotMatch(h, /<select\b/);
   assert.match(h, /title="김가나">김가나/);
   assert.doesNotMatch(h, /이다라|박마바/);
 
   // 전체 부서로 전환: 3명 모두 표시 + 툴팁·호버카드·상세에 부서명 표시
-  api.acts.homeTeamScope(null, 'all');
+  api.acts.teamDeptQuick(null, 'all');
   const dAll = api.homeData();
   h = api.homeDashHtml(dAll);
   assert.match(h, /title="이다라 · 경영지원팀">이다라/);
@@ -167,8 +212,8 @@ test('홈 근태 · 자원 일정: 부서 전환 컨트롤, 필터링, 부서명
   const picked = api.homeDashHtml(dAll);
   assert.match(picked, /<dt>부서<\/dt><dd>/);
 
-  // 드롭다운으로 특정 다른 부서 선택
-  api.homeDeptSelect('청소년사업팀');
+  // 팝오버 토글로 특정 다른 부서 선택
+  api.acts.teamDeptToggle({dataset: {v: '청소년사업팀'}});
   h = api.homeDashHtml(api.homeData());
   assert.match(h, /박마바/);
   assert.doesNotMatch(h, /김가나|이다라/);

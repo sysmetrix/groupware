@@ -22,17 +22,22 @@
   HOME_ACTS.resHistory = (el, v, e) => { resHistory(); };
   HOME_ACTS.resMineMore = (el, v, e) => { resMineMore(); };
   HOME_ACTS.calLayer = (el, v, e) => { const cf = teamCfg(); cf.layers[el.dataset.v] = !cf.layers[el.dataset.v]; renderMain(); };
+  const teamScopeRepaint = () => { if (S.view === 'home' && typeof homePartialRefresh === 'function') homePartialRefresh(); else renderMain(); };
   HOME_ACTS.calDeptMode = (el, v) => { if (!['mine', 'all'].includes(v)) return; teamSetDeptScope({mode: v}); renderMain(); };
-  HOME_ACTS.calDept = (el, v, e) => {
-    const d = String(el.dataset.v || '');
-    if (!d) { teamSetDeptScope({mode: 'all'}); renderMain(); return; }
-    const sc = teamDeptScope(), dm = teamDeptMatch(teamKnownDepts());
-    const cur = dm.all ? [] : [...dm.depts];
+  HOME_ACTS.teamDeptPop = el => { if (typeof openMenu === 'function') openMenu('teamDept', el); };
+  HOME_ACTS.teamDeptQuick = (el, v) => { if (!['mine', 'all'].includes(v)) return; teamSetDeptScope({mode: v}); if (typeof closeOverlay === 'function') closeOverlay(); teamScopeRepaint(); };
+  HOME_ACTS.teamDeptToggle = el => {
+    const d = String((el && el.dataset && el.dataset.v) || '').trim();
+    if (!d) return;
+    const sc = teamDeptScope();
+    const cur = sc.mode === 'pick' ? [...sc.depts] : [];
     const next = cur.includes(d) ? cur.filter(x => x !== d) : [...cur, d];
-    if (!next.length || (next.length === 1 && next[0] === myDept() && sc.mode !== 'pick')) teamSetDeptScope({mode: 'mine'});
+    if (!next.length) teamSetDeptScope({mode: 'mine'});
     else teamSetDeptScope({mode: 'pick', depts: next});
-    renderMain();
+    teamScopeRepaint();
+    teamDeptPopSync();
   };
+  HOME_ACTS.teamDeptReset = () => { teamSetDeptScope({mode: 'mine'}); teamScopeRepaint(); teamDeptPopSync(); };
   HOME_ACTS.calOpts = (el, v, e) => { S.cal.opts = !S.cal.opts; renderMain(); };
   HOME_ACTS.calFull = (el, v, e) => { const cf = teamCfg(); cf.full = !cf.full; renderMain(); };
   HOME_ACTS.calMine = (el, v, e) => { const cf = teamCfg(); cf.mine = !cf.mine; renderMain(); };

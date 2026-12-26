@@ -303,6 +303,21 @@
       </div>`;
       $('#acct')?.setAttribute('aria-expanded', 'true');
       setTimeout(() => { if (S.menuOpen === 'acct') ($('#overlay .acct-pop button'))?.focus({preventScroll: true}); }, 0);
+    } else if (which === 'teamDept') {
+      const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
+      const popW = Math.min(460, Math.max(280, Math.round(hr.width - 24)));
+      const pos = r && r.width ? (() => {
+        const navW = root.querySelector('nav')?.offsetWidth || 0;
+        const rightAlign = Math.round(r.right - hr.left - popW);
+        const wantLeft = rightAlign >= navW + 8 ? rightAlign : Math.round(r.left - hr.left);
+        const left = Math.max(12, Math.min(Math.round(hr.width - popW - 12), wantLeft));
+        const below = hr.height - (r.bottom - hr.top) >= 340;
+        const top = below ? Math.round(r.bottom - hr.top + 6) : Math.max(56, Math.round(r.top - hr.top - 360));
+        return `top:${top}px;left:${left}px;right:auto;width:${popW}px`;
+      })() : '';
+      $('#overlay').innerHTML = typeof teamDeptPopHtml === 'function' ? teamDeptPopHtml(pos) : '';
+      root.querySelectorAll('[data-act="teamDeptPop"]').forEach(b => b.setAttribute('aria-expanded', 'true'));
+      setTimeout(() => { if (S.menuOpen === 'teamDept') ($('#overlay .dept-pop #deptPopQ, #overlay .dept-pop .dept-qbtn.on, #overlay .dept-pop .dept-qbtn'))?.focus({preventScroll: true}); }, 0);
     }
     $('#overlay').querySelectorAll('.mi[data-act]').forEach(el => { if (!el.hasAttribute('role')) el.setAttribute('role', 'button'); el.tabIndex = 0; });
     // v1.106.7: 새로 만들기·더 보기도 알림처럼 열면 첫 항목으로 초점이 가고(방향키로 이동, timers-keys), 단추에 열림 상태를 알린다.
@@ -333,7 +348,7 @@
     return askConfirm(title, message, okLabel, danger);
   }
   function closeOverlay() {
-    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false'); $('#acct')?.setAttribute('aria-expanded', 'false'); root.querySelectorAll('header [data-act=menuNew]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false'); $('#acct')?.setAttribute('aria-expanded', 'false'); root.querySelectorAll('header [data-act=menuNew]').forEach(b => b.setAttribute('aria-expanded', 'false')); root.querySelectorAll('[data-act="teamDeptPop"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
     if (lastOverlayFocus && lastOverlayFocus.isConnected && typeof lastOverlayFocus.focus === 'function') { try { lastOverlayFocus.focus(); } catch {} }
     lastOverlayFocus = null;
   }

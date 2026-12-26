@@ -446,7 +446,39 @@ export function attDayState({d8, r = null, apps = [], leave = false, miss = null
 // 직원 근태 일정 표시 부서 범위(우리 부서만 / 전체 부서 / 다른 부서 선택).
 // 달력·홈·설정·비서 대화가 같은 규칙으로 부서를 거르고, 예정 신청 권한 범위를 정직하게 판정한다.
 // ---------------------------------------------------------------------------
-const attCleanDepts = list => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string').map(x => x.trim()).filter(x => x && x.length <= 30))].sort((a, b) => a.localeCompare(b, 'ko')).slice(0, 30);
+/** 그룹웨어 조직도·근태의 `(지점)` 꼬리를 떼어 같은 부서를 하나로 맞춘다. */
+export const attDeptBase = name => String(name || '').replace(/\s*[（(]\s*지점\s*[)）]/g, '').trim();
+const attCleanDepts = list => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string').map(attDeptBase).filter(x => x && x.length <= 30))].sort((a, b) => a.localeCompare(b, 'ko')).slice(0, 30);
+
+/**
+ * 조직도(GW.organizationTree)와 조회된 근태 부서를 합쳐 전체 부서 목록을 만든다.
+ * - `(지점)` 분리 키는 본 부서 이름으로 합쳐 중복을 없앤다.
+ * - 회사/사업장 최상위(orgGubun c·b)와 d 숫자 키가 아닌 항목·숨긴 조직은 제외하되, 근태 기록에 실제로 있는 부서와 내 부서는 유지한다.
+ * - 내 부서 → 공식 조직 순서(실제로 존재하는 부서만) → 나머지 가나다순.
+ */
+export function attOrgDepts(tree = [], {myDept = '', extra = [], official = [], hidden = []} = {}) {
+  const mine = attDeptBase(myDept), hide = new Set((Array.isArray(hidden) ? hidden : []).map(attDeptBase).filter(Boolean));
+  const out = new Set();
+  if (mine) out.add(mine);
+  for (const raw of Array.isArray(extra) ? extra : []) { const d = attDeptBase(raw); if (d) out.add(d); }
+  for (const n of Array.isArray(tree) ? tree : []) {
+    if (!n || typeof n !== 'object') continue;
+    const key = String(n.key || ''), gubun = String(n.orgGubun || '').toLowerCase();
+    if (key && !/^d[0-9]+$/.test(key)) continue;
+    if (gubun === 'c' || gubun === 'b') continue;
+    const d = attDeptBase(n.name);
+    if (!d || d.length > 30 || hide.has(d)) continue;
+    out.add(d);
+  }
+  const rank = new Map((Array.isArray(official) ? official : []).map((n, i) => [attDeptBase(n), i]));
+  return [...out].sort((a, b) => {
+    if (a === mine) return -1;
+    if (b === mine) return 1;
+    const ra = rank.has(a) ? rank.get(a) : 1e6, rb = rank.has(b) ? rank.get(b) : 1e6;
+    if (ra !== rb) return ra - rb;
+    return a.localeCompare(b, 'ko');
+  });
+}
 
 /** 근태 일정 표시 부서 설정을 `{mode:'mine'|'all'|'pick', depts:string[]}`으로 정리한다. */
 export function attTeamDeptScope(v) {
@@ -463,18 +495,18 @@ export function attTeamDeptScope(v) {
  * myDept: 로그인 계정의 실제 부서명(모르면 ''), availableDepts: 조회된 부서 목록.
  */
 export function attDeptFilter(scope, {myDept = '', availableDepts = [], fallbackDept = '전략경영실'} = {}) {
-  const sc = attTeamDeptScope(scope), list = Array.isArray(availableDepts) ? availableDepts : [];
-  const real = String(myDept || '').trim(), fb = String(fallbackDept || '').trim();
+  const sc = attTeamDeptScope(scope), list = (Array.isArray(availableDepts) ? availableDepts : []).map(attDeptBase).filter(Boolean);
+  const real = attDeptBase(myDept), fb = attDeptBase(fallbackDept);
   const own = real || (!list.length || list.includes(fb) ? fb : '');
   if (sc.mode === 'all') return {mode: 'all', depts: [], all: true, empty: false, label: '전체 부서', match: () => true};
   if (sc.mode === 'pick') {
     if (sc.depts.length) {
-      const set = new Set(sc.depts), label = sc.depts.length === 1 ? sc.depts[0] : `${sc.depts[0]} 외 ${sc.depts.length - 1}곳`;
-      return {mode: 'pick', depts: sc.depts, all: false, empty: false, label, match: d => set.has(String(d || ''))};
+      const set = new Set(sc.depts.map(attDeptBase)), label = sc.depts.length === 1 ? sc.depts[0] : `${sc.depts[0]} 외 ${sc.depts.length - 1}곳`;
+      return {mode: 'pick', depts: sc.depts, all: false, empty: false, label, match: d => set.has(attDeptBase(d))};
     }
-    return {mode: 'pick', depts: own ? [own] : [], all: !own, empty: true, label: own ? `${own} (부서 미선택)` : '부서 미선택', match: own ? d => String(d || '') === own : () => true};
+    return {mode: 'pick', depts: own ? [own] : [], all: !own, empty: true, label: own ? `${own} (부서 미선택)` : '부서 미선택', match: own ? d => attDeptBase(d) === own : () => true};
   }
-  return {mode: 'mine', depts: own ? [own] : [], all: !own, empty: false, label: own || '우리 부서', match: own ? d => String(d || '') === own : () => true};
+  return {mode: 'mine', depts: own ? [own] : [], all: !own, empty: false, label: own || '우리 부서', match: own ? d => attDeptBase(d) === own : () => true};
 }
 
 /**
@@ -484,10 +516,10 @@ export function attDeptFilter(scope, {myDept = '', availableDepts = [], fallback
 export function attScopeMissingPlanned(scope, {myDept = '', plannedDepts = [], allDepts = []} = {}) {
   const sc = attTeamDeptScope(scope);
   if (sc.mode === 'mine') return false;
-  const mine = String(myDept || '').trim();
-  const planned = new Set((Array.isArray(plannedDepts) ? plannedDepts : []).map(x => String(x || '').trim()).filter(Boolean));
+  const mine = attDeptBase(myDept);
+  const planned = new Set((Array.isArray(plannedDepts) ? plannedDepts : []).map(attDeptBase).filter(Boolean));
   if (!mine || planned.size !== 1 || !planned.has(mine)) return false;
-  const all = new Set((Array.isArray(allDepts) ? allDepts : []).map(x => String(x || '').trim()).filter(Boolean));
+  const all = new Set((Array.isArray(allDepts) ? allDepts : []).map(attDeptBase).filter(Boolean));
   if (sc.mode === 'all') return [...all].some(d => d !== mine);
-  return sc.depts.some(d => d !== mine);
+  return sc.depts.some(d => attDeptBase(d) !== mine);
 }
