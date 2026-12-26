@@ -202,10 +202,15 @@
     Y102: {name: '청소년 참여기구 운영', rows: [['사21', '사업비', '관', '사21|', 41000000, 22530000], ['사211', '운영위원회', '항', '사21|사211|', 23000000, 15630000], ['사2111110', '회의비', '세목', '사21|사211|사2111110|', 9000000, 7310000], ['사2111120', '활동 지원비', '세목', '사21|사211|사2111120|', 14000000, 8320000], ['사212', '참여예산', '항', '사21|사212|', 18000000, 6900000], ['사2121110', '제안사업비', '세목', '사21|사212|사2121110|', 18000000, 6900000]]},
     Y201: {name: '시설 운영·관리', rows: [['운11', '운영비', '관', '운11|', 120000000, 96400000], ['운111', '시설 유지', '항', '운11|운111|', 120000000, 96400000], ['운1111110', '수선유지비', '세목', '운11|운111|운1111110|', 70000000, 61200000], ['운1111120', '공공요금', '세목', '운11|운111|운1111120|', 50000000, 35200000]]},
   };
+  // 실제 예실대비처럼 세목마다 통계목(목) 줄을 하나씩 둔다.
+  const STAT = {강사수당: '201-01 사무관리비', '홍보물 제작': '201-01 사무관리비', 행사운영비: '201-03 행사운영비', '체험 재료비': '206 재료비', 국내여비: '202 여비', 회의비: '201-14 회의비', '활동 지원비': '301 일반보상금', 제안사업비: '201-03 행사운영비', 수선유지비: '214 수선유지교체비', 공공요금: '201-02 공공운영비'};
+  const bRows = rows => rows.flatMap(r => { if (r[2] !== '세목') return [bRow(r)]; const mk = r[0].slice(0, -1), path = r[3].replace(r[0] + '|', mk + '|'); return [bRow([mk, '200 경비_' + (STAT[r[1]] || '201-01 사무관리비'), '목', path, r[4], r[5]]), bRow([r[0], r[1], '세', path + r[0] + '|', r[4], r[5]])]; });
   const bRow = ([code, name, level, path, budget, executed]) => ({code, name, level, path, budget, executed, balance: budget - executed, rate: +(executed / budget * 100).toFixed(3)});
+  // 지난해 자료는 예산 90%·전액에 가까운 집행으로 지어낸다(전년도 비교 둘러보기용).
+  const lastYearRow = (r, year) => { if (!year || Number(year) >= Number(day(0).slice(0, 4))) return r; const budget = Math.round(r.budget * 0.9), executed = Math.round(r.budget * 0.88); return {...r, budget, executed, balance: budget - executed, rate: +(executed / budget * 100).toFixed(3)}; };
   function budgetTable(t, opt = {}) {
     const b = BUDGETS[t.project] || BUDGETS.Y101;
-    const all = b.rows.map(bRow);
+    const all = bRows(b.rows);
     const rows = t.filter ? all.filter(r => r.path.split('|').includes(t.filter)) : all;
     const top = all.filter(r => r.level === '관');
     const budget = top.reduce((s, r) => s + r.budget, 0), executed = top.reduce((s, r) => s + r.executed, 0);
@@ -354,7 +359,7 @@
     call: notHere('그룹웨어 API를 부를'),
     budgetCatalog: async () => { await wait(); return Object.entries(BUDGETS).map(([project, b]) => ({project, name: b.name})); },
     budgetProject: async (t, opt = {}) => { await wait(); return budgetTable(t, opt); },
-    budgetAll: async ({year} = {}) => { await wait(300); return {year: Number(year || day(0).slice(0, 4)), projects: Object.entries(BUDGETS).map(([project, b]) => ({project, name: b.name, rows: b.rows.map(bRow)})), empty: [bRow(['사1111140', '국외여비', '세목', '사11|사111|사1111140|', 1, 0])].map(r => ({...r, budget: 0, balance: 0, rate: 0})), names: Object.fromEntries(Object.values(BUDGETS).flatMap(b => b.rows.map(r => [r[0], r[1]]))), emptyError: '', at: Date.now()}; },
+    budgetAll: async ({year} = {}) => { await wait(300); return {year: Number(year || day(0).slice(0, 4)), projects: Object.entries(BUDGETS).map(([project, b]) => ({project, name: b.name, rows: bRows(b.rows).map(r => lastYearRow(r, year))})), empty: [bRow(['사1111140', '국외여비', '세', '사11|사111|사1111140|', 1, 0])].map(r => ({...r, budget: 0, balance: 0, rate: 0})), names: Object.fromEntries(Object.values(BUDGETS).flatMap(b => bRows(b.rows).map(r => [r.code, r.name]))), emptyError: '', at: Date.now()}; },
     budgetLedger: async ({project, bgtCd} = {}) => { await wait(240); return ledger(project, bgtCd); },
     budgetMonthly: async ({project, code, year} = {}) => {
       await wait(240);

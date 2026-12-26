@@ -257,6 +257,7 @@ export function homeBudgetLine({unknown = false, why = '', cards = null, money =
   if (unknown) return {text: (why === 'expired' ? '로그인이 끝나 ' : why === 'error' ? '그룹웨어에서 자료를 받지 못해 ' : '') + '예산 자료를 확인하지 못했습니다', tone: 'warn'};
   if (!cards || cards.empty) return {text: '관심 사업 없음 · 예산 화면에서 내 사업에 별을 누르면 여기에 보입니다', tone: 'info'};
   const t = cards.total;
+  if (!t && (cards.items || []).length && cards.items.every(x => x.label === '자료 없음')) return {text: '올해 예산 자료가 아직 그룹웨어에 없습니다', tone: 'info'};
   if (!t) return {text: '관심 사업 예산을 읽지 못했습니다', tone: 'warn'};
   const parts = [`집행 ${pct(t.rate)}`];
   if (deadline && deadline.label) parts.push(deadline.label); // v1.109.3: 올해 경과율 대신 회계마감(12/15)까지 남은 영업일

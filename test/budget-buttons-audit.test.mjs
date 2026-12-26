@@ -61,7 +61,7 @@ test('load, detail, document and external source actions call the correct target
   assert.deepEqual(f.calls.filter(x=>x[0]==='findDocNo')[1],['findDocNo','D1','출장','20260101']);
 });
 test('exports use selected budget and filtered ledger, not current page only', async()=>{
-  const f=fixture(); await f.click('csvBudget'); await f.click('richBudget'); assert.match(f.calls.find(x=>x[0]==='download')[1],/^예산_A_/); assert.match(f.calls.find(x=>x[0]==='copyRich')[1],/<table/);
+  const f=fixture();
   f.S.budget.month='01'; f.S.budget.ledgerQuery='홍길동'; f.S.budget.ledgerPage=4; await f.click('csvLedger');
   const csv=f.calls.filter(x=>x[0]==='csv').at(-1); assert.equal(csv[1].length,1); assert.equal(csv[1][0].docNo,'D1'); assert.ok(csv[2].some(x=>x.label==='세목')); assert.match(f.calls.filter(x=>x[0]==='download').at(-1)[1],/결의내역___ALL_01월_/);
 });

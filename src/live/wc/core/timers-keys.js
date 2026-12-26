@@ -16,7 +16,7 @@
   // 전에는 "지금 반영"을 직접 눌러야만 띠가 사라졌다. 버튼은 바로 보고 싶을 때만 쓰면 된다.
   let pendingIdleAt = 0;
   function applyPendingRefresh() {
-    applyDeferredBudgetInvalidation();
+    if (S.view !== 'budget') applyDeferredBudgetInvalidation(); // 예산 화면에서는 떠날 때(viewDefaults) 비운다
     if (S.pendingReanalyze && S.raw) reanalyze(); // 다른 탭에서 바뀐 숨김·미루기·할 일을 반영
     S.pendingRefresh = false; S.pendingReanalyze = false; pendingIdleAt = 0;
     render();

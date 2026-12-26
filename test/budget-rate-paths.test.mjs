@@ -48,24 +48,21 @@ for (const c of CASES) {
     assert.equal(recs.find(x => x.empty).rate, 0);
   });
 
-  test(`${c.name}: 예산 CSV와 한글용 복사가 budgetRate를 쓴다`, () => {
+  test(`${c.name}: 사업 상세의 엑셀·한글용 표가 budgetRate를 쓴다`, () => {
     const actionsSrc = readWc('budget/actions.js');
-    const calls = {};
-    const HOME_ACTS = {};
+    const homeSrc = readWc('budget/budget-home.js').replaceAll('\r\n', '\n'), i = homeSrc.indexOf('  function budgetExportNow() {');
+    const calls = {}, HOME_ACTS = {}, table = {};
     const ctx = vm.createContext({
-      R, HOME_ACTS, esc, won, pct, today: () => '2026-12-22',
-      S: {budget: {busy: false, table: {project: 'P1', rows: [row('세', 'S1', '여비', 'G1|S1')]}}},
-      download: (name, body) => { calls.csv = {name, body}; },
-      copyRich: (html, tsv) => { calls.rich = {html, tsv}; },
+      R: {...R, docExportXlsx: t => { Object.assign(table, t); return new Uint8Array(1); }}, HOME_ACTS, Blob, today: () => '2026-12-22', budgetMode: () => 'detail', budgetBasis: y => `회계연도 ${y}`,
+      S: {budget: {busy: false, project: 'P1', table: {project: 'P1', year: 2026, rows: [row('세', 'S1', '여비', 'G1|S1')]}}},
+      GW: {saveBlob: (blob, name) => { calls.name = name; }}, toast: () => {}, copyRich: (html, tsv) => { calls.rich = {html, tsv}; },
     });
-    vm.runInContext(actionsSrc, ctx);
-    HOME_ACTS.csvBudget({}, '', {});
-    HOME_ACTS.richBudget({}, '', {});
-
-    const csvLine = calls.csv.body.trim().split('\r\n')[1];
-    assert.equal(csvLine.split(',').at(-1), c.expectedCsv);
-    assert.ok(calls.rich.html.includes(`<td align="right">${c.expectedText}</td>`), calls.rich.html);
-    assert.equal(calls.rich.tsv.split('\t').at(-1), c.expectedText);
+    vm.runInContext(actionsSrc + '\n' + homeSrc.slice(i, homeSrc.indexOf('\n  }\n', i) + 5), ctx);
+    HOME_ACTS.bExport({}, 'xlsx'); HOME_ACTS.bExport({}, 'rich');
+    assert.match(calls.name, /^예산집행_P1_2026_2026-12-22\.xlsx$/);
+    assert.equal(table.rows[0][table.head.indexOf('집행률(%)')], c.expected);
+    assert.ok(calls.rich.html.includes(`<td align="right">${c.expectedCsv}</td>`), calls.rich.html);
+    assert.ok(calls.rich.tsv.split('\n').at(-1).split('\t').includes(c.expectedCsv));
   });
 
   test(`${c.name}: 예산 차트(단일·복수 사업)가 budgetRate를 쓴다`, () => {
