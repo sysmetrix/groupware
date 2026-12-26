@@ -48,7 +48,7 @@ const bRatePlan = (executed, budget) => typeof R === 'object' && R && typeof R.b
   async function bpLoadLedger(project, filter, force = false) {
     const k = bpKey(project, filter);
     if (BP.busy[k]) return BP.busy[k];
-    if (!force && BP.ledger[k] && Date.now() - BP.ledger[k].t < 10 * 60000) return BP.ledger[k];
+    if (!force && BP.rows[k] && BP.ledger[k] && Date.now() - BP.ledger[k].t < 10 * 60000) return BP.ledger[k]; // 과목이 비워졌으면(전체 새로고침) 늦게 온 결의 내역만 믿고 끝내지 않는다
     const owner = currentKey, yr = bpYear();
     BP.busy[k] = (async () => {
       try {

@@ -12,7 +12,7 @@ const SRC = [
   cut(lifecycle, '  let navCur = null', "  window.addEventListener('popstate'"),
   cut(lifecycle, '  function navEnd(', '  // 사람이 닫을 때'),
   views.match(/const go = \(v, opts\) => \{[\s\S]+?\n  };\n/)[0],
-  'Object.assign(globalThis, {go, navStart, navNote, navEnd, onPop, navTouch, budgetKeepApply, budgetKeepDone});',
+  'Object.assign(globalThis, {go, navStart, navNote, navAfter, navEnd, onPop, navTouch, budgetKeepApply, budgetKeepDone});',
 ].join('\n');
 
 // 브라우저 기록을 흉내 낸다: 새로 쌓으면 앞으로 갈 칸이 지워지고, 이동은 나중에 popstate로 알린다.
@@ -202,6 +202,18 @@ test('결재 탭과 정책 동향의 보기·탭도 뒤로·앞으로 되살린�
   await h.back(); assert.equal(h.S.apTab, 'viewing', '들어올 때의 기본 탭에 덮이지 않는다');
   await h.forward(); await h.forward(); assert.deepEqual([h.S.view, h.S.policy.mode, h.S.policy.tab], ['policy', 'library', 'stat']);
   assert.deepEqual(acts, ['today', 'news', 'library', 'stat'], '이미 그 보기면 다시 부르지 않는다');
+});
+
+test('정책 동향 묶음을 늦게 받아도 보던 탭을 되살린다', async () => {
+  const a = makeHarness('home');
+  await a.go('policy'); await a.act(() => { a.S.policy = {mode: 'library', tab: 'stat'}; });
+  const h = makeHarness('policy', {entries: a.tape, at: a.pos}), n = h.tape.length;
+  Object.assign(h.ctx.HOME_ACTS, {polMode: (el, v) => { h.S.policy.mode = v; h.ctx.navNote(); }, polTab: (el, v) => { h.S.policy.tab = v; h.ctx.navNote(); }});
+  h.ctx.navAfter(h.tape[h.pos].bwyfgwNav); await h.auto(() => {});
+  assert.deepEqual(h.tape[h.pos].bwyfgwNav.place.p, ['library', 'stat'], '받기 전에는 칸을 덮지 않는다');
+  await h.auto(() => { h.S.policy = {mode: 'library', tab: 'all'}; });
+  assert.equal(h.S.policy.tab, 'stat'); assert.equal(h.tape.length, n);
+  assert.deepEqual(h.tape[h.pos].bwyfgwNav.place.p, ['library', 'stat']);
 });
 
 test('할 일 편집창이 떠 있으면 창만 닫는다', async () => {

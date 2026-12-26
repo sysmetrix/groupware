@@ -7,7 +7,7 @@
   const hideBrandFavicon = () => { if (brandFavicon) brandFavicon.remove(); brandFavicon = null; };
   // 뒤로·앞으로: 화면마다 브라우저 기록을 한 칸씩 남기고(예산 집행은 탭·사업·결의 내역·원본 문서까지, 결재·문서유통과 정책 동향은 탭까지), 어느 쪽으로 가든 그 칸의 화면을 되살린다.
   // 기록 칸(history.state.bwyfgwNav)에는 자리(place)와 그룹웨어 화면(0)에서 몇 칸 들어왔는지(i)를 두고, 스크롤·펼침·찾던 말은 navMem에만 둔다.
-  let navCur = null, navPend = null, navAct = false, navStay = false, navBack = false, navClosing = false, navTop = null, navSeq = 0;
+  let navCur = null, navPend = null, navAct = false, navStay = false, navBack = false, navClosing = false, navTop = null, navSeq = 0, navLate = null;
   const navMem = new Map();
   // 새 탭에서 주소로 바로 열면 사람이 아무것도 누르기 전에 쌓은 칸이 그룹웨어 칸을 덮어쓴다(2026-12-26 실화면 확인). 처음 누를 때부터 쌓는다.
   const navReady = () => navAct || navigator.userActivation?.hasBeenActive !== false;
@@ -18,7 +18,8 @@
   // 자리를 상태에 넣는다(그리기 전). 결재 탭은 들어올 때의 기본 탭 뒤에 넣는다.
   const navSet = (n, m) => { if (n.place.b && typeof budgetPlaceSet === 'function') budgetPlaceSet(n.place.b, m.b, m.open); if (n.place.a && typeof approvalSetTab === 'function') approvalSetTab(n.place.a); };
   // 그린 뒤에 되살린다: 예산은 결의 내역·원본 문서, 정책 동향은 그 화면의 단추와 같은 처리기로 보기와 탭을 고른다.
-  const navAfter = n => { const [mode, tab] = n.place.p || []; if (n.place.b && typeof budgetPlaceShow === 'function') budgetPlaceShow(); if (mode && S.policy && S.policy.mode !== mode) HOME_ACTS.polMode?.({dataset: {}}, mode); if (tab && S.policy && S.policy.tab !== tab) HOME_ACTS.polTab?.({dataset: {}}, tab); };
+  // 정책 동향 묶음을 아직 받지 못했으면 들고 있다가 받은 뒤 첫 그리기에서 고른다(navCommit).
+  const navAfter = n => { const [mode, tab] = n.place.p || []; navLate = mode && !S.policy ? n : null; if (n.place.b && typeof budgetPlaceShow === 'function') budgetPlaceShow(); if (mode && S.policy && S.policy.mode !== mode) HOME_ACTS.polMode?.({dataset: {}}, mode); if (tab && S.policy && S.policy.tab !== tab) HOME_ACTS.polTab?.({dataset: {}}, tab); };
   const navSig = p => JSON.stringify(p);
   const navNow = () => ({top: $('#main')?.scrollTop || 0, open: typeof BM === 'object' && BM.open ? [...BM.open] : []});
   const navSave = (n, more) => { navMem.set(n.id, {...navMem.get(n.id), ...more}); if (navMem.size > 100) navMem.delete(navMem.keys().next().value); };
@@ -52,6 +53,7 @@
     const left = navPend, act = navAct;
     navPend = null; navAct = false;
     if (!left || !navCur || !S.open || navBack) return;
+    if (navLate) { const n = navLate; if (act || S.view !== 'policy') navLate = null; else { if (S.policy) navAfter(n); return; } }
     const place = navPlace(), same = navSig(place) === navSig(navCur.place), sameView = place.v === navCur.place.v;
     const soft = place.b && typeof budgetPlaceSoft === 'function' ? budgetPlaceSoft() : undefined; // null: 되살리는 자료를 읽는 중
     if (!same) {

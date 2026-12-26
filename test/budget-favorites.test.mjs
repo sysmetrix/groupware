@@ -16,7 +16,7 @@ const ROWS = [row('가1', '관', '가1|', 1000, 600), row('가11', '항', '가1|
 
 function world(budget, {save = () => true, group = ''} = {}) {
   const S = {settings: {budget, budgetGroups: ['자주 봄']}, budget: {}, undo: []}, toasts = [];
-  const ctx = {S, R, HOME_ACTS: {}, BM: {group, mineSort: 'own', edit: false}, BP: {rows: {}}, budgetThisYear: () => 2026, toast: m => toasts.push(m), toastUndo: m => toasts.push('↩' + m), pushUndo: (l, sets) => S.undo.push(plain(sets)),
+  const ctx = {S, R, HOME_ACTS: {}, BM: {group, mineSort: 'own', edit: false}, BP: {rows: {}, basis: {}}, budgetThisYear: () => 2026, toast: m => toasts.push(m), toastUndo: m => toasts.push('↩' + m), pushUndo: (l, sets, run) => S.undo.push(run),
     renderMain() {}, root: {querySelector: () => null, querySelectorAll: () => []}, saveLocal: () => { const ok = save(S); S.settings = {...S.settings}; return ok; }};
   runInNewContext([cut(home, '  const bmGroups =', '  // 관심 사업 목록 정리'), cut(home, '  const bmPins =', '\n'), cut(home, '  function budgetPinned(', '  function budgetMode()'),
     cut(home, '  HOME_ACTS.bmMineSort =', '  HOME_ACTS.bmGrpAdd ='), cut(home, '  function bmMineOrder(', '  function vBudgetMine()'), cut(acts, '  HOME_ACTS.bPin =', '  HOME_ACTS.budgetTab ='),
@@ -28,7 +28,10 @@ test('빼면 되돌리기에 자리와 그룹까지 남기고, 그룹을 보던 
   const w = world([pin('가11', {group: '자주 봄'}), pin('가12')]);
   w.act('bPin', {p: 'P', f: '가11'});
   assert.deepEqual(w.list().map(x => x.filter), ['가12']); assert.match(w.toasts[0], /^↩/);
-  assert.deepEqual(w.S.undo[0].budget[0], pin('가11', {group: '자주 봄'}));
+  w.act('bPin', {p: 'P', f: '가13', l: '가13'}); w.act('bmGrpSet', {p: 'P', f: '가12'}, '자주 봄');
+  w.S.undo[0]();
+  assert.deepEqual(w.list().map(x => x.filter + (x.group || '')), ['가11자주 봄', '가12자주 봄', '가13'], '뺀 뒤에 한 일은 그대로 둔다');
+  w.S.undo[0](); assert.equal(w.list().length, 3, '이미 있으면 다시 넣지 않는다');
   const g = world([], {group: '자주 봄'});
   g.act('bPin', {p: 'P', f: '가1111', l: '강사수당', h: '가11', hn: '자치'});
   assert.equal(g.list()[0].group, '자주 봄'); assert.match(g.toasts[0], /세목을 내 사업 ‘자주 봄’ 그룹에 추가/);
@@ -65,6 +68,8 @@ test('홈은 새로고침 전에도 지금 담긴 목록을 따르고, 모르는
   assert.equal(cards.total.budget, 700); assert.equal(cards.failed, 1);
   w.S.budget.all.year = 2025; assert.equal(w.ctx.budgetPinned([])[0].wait, true, '지난해 자료로 채우지 않는다');
   assert.match(homeBudgetLine({cards: homeBudgetCards(w.ctx.budgetPinned([]))}).text, /다음 새로고침/);
+  w.ctx.BP.rows['P|가1111'] = []; w.ctx.BP.basis['P|가1111'] = {rowCount: 0};
+  assert.equal(homeBudgetCards(w.ctx.budgetPinned([])).items[0].label, '자료 없음', '예산이 아직 없는 해를 없어진 세목으로 말하지 않는다');
 });
 
 test('없어진 세목은 세목이라고 알리고, 그룹은 설정 파일로 옮겨진다', () => {
@@ -86,4 +91,15 @@ test('전체 새로고침은 내 사업 자료도 비우고, 보던 결의 내�
   const S = {view: 'budget', budget: {seq: 1, mode: 'detail', budgetTab: 'ledger', month: '03', ledger: {bgtCd: '__ALL'}}}, BP = {rows: {a: 1}, basis: {a: 1}, ledger: {a: 1}, err: {a: 1}};
   runInNewContext(plan + '\n' + src + ';invalidateBudgetRefresh()', {S, BP});
   assert.deepEqual(BP, {rows: {}, basis: {}, ledger: {}, err: {}}); assert.equal(S.budget.pendingLedger, '__ALL'); assert.equal(S.budget.keep.month, '03'); assert.equal(S.budget.ledger, null);
+});
+
+test('읽는 중에 새로고침으로 비워져도 과목부터 다시 읽고, 끝없이 다시 그리지 않는다', async () => {
+  const plan = read('wc/budget/plan.js'), waits = [], BM = {loading: new Set()}, S = {view: 'budget', budget: {}, settings: {budget: [pin('가1111')]}};
+  let draws = 0, asked = 0;
+  const ctx = {S, BM, currentKey: 'U', GW: {budgetProject: async () => { asked++; return {year: 2026, rows: ROWS.filter(r => r.code === '가1111'), rowCount: 3}; }, budgetLedger: () => new Promise(r => waits.push(() => r({rows: []})))}, logError() {}, budgetMode: () => 'mine', renderMain: () => { if (++draws > 50) throw new Error('다시 그리기가 끝나지 않는다'); ctx.bmEnsure(); }};
+  runInNewContext([cut(plan, '  const BP = {', '  function budgetBasis('), cut(plan, '  function bpRows(', '  // 편집기의'), cut(plan, '  async function bpLoadLedger(', '  const bpAllPlans ='), cut(home, '  const bmPins =', '\n'), cut(home, '  function bmEnsure()', '  function bmMineData()'), ';Object.assign(globalThis, {bmEnsure, budgetPlanForget, BP});'].join('\n'), ctx);
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
+  ctx.bmEnsure(); await settle(); ctx.budgetPlanForget();
+  while (waits.length) { waits.shift()(); await settle(); }
+  assert.ok(draws <= 3, '다시 그리기 ' + draws + '회'); assert.equal(asked, 2); assert.ok(ctx.BP.rows['P|가1111'] && ctx.BP.ledger['P|가1111']); assert.equal(BM.loading.size, 0);
 });

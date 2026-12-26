@@ -1,12 +1,13 @@
 // GW 비서 · hide / snooze / undo / to-do
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ---------- hide / snooze / undo / to-do ----------
-  // sets: 되돌릴 설정 값(바꾸기 전). 설정을 처음 값으로 돌릴 때 바뀐 것만 넘긴다.
-  function pushUndo(label, sets) { S.undo.push({label, whm: {...((S.settings && S.settings.whMarks) || {})}, hidden: {...S.hidden}, snooze: {...S.snooze}, plan: {...S.plan}, todos: JSON.parse(JSON.stringify(S.todos)), sets: sets ? JSON.parse(JSON.stringify(sets)) : undefined, rel: label === '관련성 규칙' ? JSON.parse(JSON.stringify((S.settings && S.settings.rel) || null)) : undefined}); if (S.undo.length > 20) S.undo.shift(); }
+  // sets: 되돌릴 설정 값(바꾸기 전). 설정을 처음 값으로 돌릴 때 바뀐 것만 넘긴다. run: 그 사이 바뀐 것을 지키며 한 가지만 되돌릴 때 부를 함수.
+  function pushUndo(label, sets, run) { S.undo.push({label, run, whm: {...((S.settings && S.settings.whMarks) || {})}, hidden: {...S.hidden}, snooze: {...S.snooze}, plan: {...S.plan}, todos: JSON.parse(JSON.stringify(S.todos)), sets: sets ? JSON.parse(JSON.stringify(sets)) : undefined, rel: label === '관련성 규칙' ? JSON.parse(JSON.stringify((S.settings && S.settings.rel) || null)) : undefined}); if (S.undo.length > 20) S.undo.shift(); }
   function undo() {
     const u = S.undo.pop();
     if (!u) { toast('되돌릴 작업이 없습니다.'); return; }
     S.hidden = u.hidden; S.snooze = u.snooze; S.plan = u.plan; if (u.whm && S.settings) { S.settings.whMarks = u.whm; if (S.raw && typeof reanalyze === 'function') reanalyze(); } if (!S.todosGw) S.todos = u.todos; if (u.sets) { for (const k of Object.keys(u.sets)) { if (u.sets[k] === undefined) delete S.settings[k]; else S.settings[k] = u.sets[k]; } applyLook(); schedule(); if (S.raw) reanalyze(); }
+    if (u.run) u.run();
     if (u.rel !== undefined) { S.settings.rel = u.rel || undefined; if (S.raw) reanalyze(); } if (u.dmAdd && u.dmAdd.length) doneSyncRemove(u.dmAdd); if (u.dmBack && u.dmBack.length) doneSyncAdd(u.dmBack); saveLocal(); render();
     if (u.after) u.after().then(r => toast(r && r.ok ? `되돌렸습니다: ${u.label}` : (r && r.text) || '되돌리지 못했습니다. 그룹웨어에서 확인하세요.'));
     else toast(`되돌렸습니다: ${u.label}`);

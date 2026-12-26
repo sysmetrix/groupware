@@ -36,7 +36,7 @@ const bRateHome = (executed, budget) => typeof R === 'object' && R && typeof R.b
       const full = b.full && !b.full.error && b.full.project === p.project && Number(b.full.year) === y ? b.full : null;
       const all = b.all && Number(b.all.year) === y ? (b.all.projects || []).find(x => x.project === p.project && !x.error) : null;
       const src = (full || all || {}).rows, rows = f ? BP.rows[`${p.project}|${f}`] || (src && src.filter(r => String(r.path || '').split('|').includes(f))) : full && full.total ? src : null;
-      return {project: p.project, filter: f, label: p.label || '', year: y, ...more, ...(rows ? {rows, total: full ? full.total : null, rowCount: rows.length || 1} : {wait: true, rows: []})};
+      return {project: p.project, filter: f, label: p.label || '', year: y, ...more, ...(rows ? {rows, total: full ? full.total : null, rowCount: (f && BP.rows[`${p.project}|${f}`] ? (BP.basis[`${p.project}|${f}`] || {}).rowCount : (src || []).length) ?? 1} : {wait: true, rows: []})};
     });
   }
   function budgetMode() {
@@ -353,7 +353,7 @@ ${!q && rows.length > BM_LEFT_MAX ? `<p id="bmLeftMore"><button type="button" cl
     if (!name) return;
     const gs = bmGroups();
     if (gs.includes(name)) { BM.group = name; renderMain(); return; }
-    S.settings.budgetGroups = [...gs, name]; saveLocal(); BM.group = name; BM.edit = true; renderMain(); toast(`‘${name}’ 그룹을 추가했습니다. 담을 항목을 골라 주세요.`);
+    S.settings.budgetGroups = [...gs, name]; saveLocal(); BM.group = name; BM.edit = true; renderMain(); toast(`‘${name}’ 그룹을 추가했습니다. 항목을 누르면 이 그룹으로 옮겨집니다.`);
   };
   HOME_ACTS.bmGrpRename = async (el, v) => {
     const old = String(v || '').trim(); if (!old) return;

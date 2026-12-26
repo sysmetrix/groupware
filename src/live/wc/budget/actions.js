@@ -25,7 +25,7 @@
     const g = typeof BM === 'object' && BM && BM.group && BM.group !== '__none' && bmGroups().includes(BM.group) ? BM.group : '';
     S.settings.budget = i >= 0 ? list.filter((x, k) => k !== i) : [...list, {project: p, filter: f, label: d.l || f || p, ...(g ? {group: g} : {}), ...(h ? {h, hn: d.hn || ''} : {})}];
     if (!saveLocal()) { S.settings.budget = before; toast('저장하지 못했습니다. 관심 사업 변경을 취소했습니다.'); } // 저장이 설정 객체를 새로 만들 수 있어 목록째 되돌린다
-    else if (i >= 0) { if (typeof pushUndo === 'function') { pushUndo('내 사업에서 빼기', {budget: before}); toastUndo('내 사업에서 뺐습니다.'); } else toast('내 사업에서 뺐습니다.'); }
+    else if (i >= 0) { if (typeof pushUndo === 'function') { pushUndo('내 사업에서 빼기', undefined, () => { const now = S.settings.budget; if (!now.some(x => x && x.project === p && (x.filter || '') === f)) S.settings.budget = [...now.slice(0, i), before[i], ...now.slice(i)]; }); toastUndo('내 사업에서 뺐습니다.'); } else toast('내 사업에서 뺐습니다.'); }
     else toast(`${h ? '세목을 ' : ''}내 사업${g ? ' ‘' + g + '’ 그룹' : ''}에 추가했습니다.${g ? '' : ' “내 사업”에서 함께 봅니다.'}`);
     renderMain();
   };
