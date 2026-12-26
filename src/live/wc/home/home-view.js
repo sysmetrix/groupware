@@ -69,9 +69,10 @@
       for (const x of day) if (x.mine && x.kind !== 'ot') out.timeline.push(homeMineRow(x));
       const sum = R.teamHomeSummary(team.cal, new Date());
       let aw = [...sum.leave, ...sum.trip, ...(sum.ot || []).filter(x => !x.mine), ...(sum.swap || []).filter(x => !x.mine)]; // v1.153 주말·휴일에 일하는 직원(휴일근무·근무일대체)도 줄로 보인다
-      const dp = typeof effDept === 'function' ? effDept(team.cal.depts) : '';
-      if (dp) aw = aw.filter(x => x.dept === dp);
+      if (typeof teamDeptMatch === 'function') { const dm = teamDeptMatch(team.cal.depts); aw = aw.filter(x => dm.match(x.dept)); }
+      else { const dp = typeof effDept === 'function' ? effDept(team.cal.depts) : ''; if (dp) aw = aw.filter(x => x.dept === dp); }
       out.away = aw;
+      out.teamDepts = team.cal.depts || [];
     } else for (const x of homeMineFromApps(t8)) out.timeline.push(homeMineRow(x)); // v1.152 부서 자료를 못 받아도(권한·오류·로딩) 내 휴가·출장·교육은 내 신청 현황에서 직접 보인다
     try { if (typeof homeResEnsure === 'function') homeResEnsure(); } catch (e) { logError('home.res', e.message); }
     const res = S.homeRes;
@@ -225,6 +226,20 @@
     return `<li class="hm-tl-${esc(x.kind)}"><span class="hm-tl-t">${esc(when)}</span>${open ? `<button type="button" class="hm-tl-l hm-tl-open" ${open}>${esc(x.label)}</button>` : `<span class="hm-tl-l">${esc(x.label)}</span>`}</li>`;
   }
 
+  function homeTeamScopeHtml(d) {
+    return typeof teamScopeControlsHtml === 'function' ? teamScopeControlsHtml((d && d.teamDepts) || [], {modeAct: 'homeTeamScope', selId: 'hmDeptSel', compact: true}) : '';
+  }
+  HOME_ACTS.homeTeamScope = (el, v) => {
+    if (!['mine', 'all'].includes(v) || typeof teamSetDeptScope !== 'function') return;
+    teamSetDeptScope({mode: v});
+    homePartialRefresh();
+  };
+  function homeDeptSelect(val) {
+    if (val === '__multi__' || val === '__none__' || typeof teamSetDeptScope !== 'function') return;
+    teamSetDeptScope(val ? {mode: 'pick', depts: [val]} : {mode: 'mine'});
+    homePartialRefresh();
+    const sel = $('#hmDeptSel'); if (sel && sel.focus) sel.focus({preventScroll: true});
+  }
   // 오른쪽: 오늘 일정(하루 띠 + 목록 + 자리 비움), 자원 예약, 잔여 연차. (자동화는 설정에서 관리, 챙겨 둘 것은 왼쪽)
   function homeDashHtml(d) {
     if (!d.loaded) return '';
@@ -242,7 +257,7 @@
     // v1.82: 하루 띠(일정 그래프)는 일정이 0건이어도 그린다. 다른 날을 보는 중이면 그날 목록은 띠 안에서 보이고, 아래 오늘 목록·안내는 감춘다.
     // 부서 사람이 띠의 줄로 보이면 '자리 비움' 글 줄은 겹치므로 뺀다.
     const railOff = homeRailOff(), laneAway = d.away.some(x => x && !x.mine);
-    const tlHtml = `<section class="hm-card hm-today" aria-label="${railOff ? '다른 날 일정' : '오늘 일정'}"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">${railOff ? '그룹웨어 일정' : '근태 · 자원 일정'}</h3></div><div id="hmRailBox">${homeRailHtml(d, dayInfo)}</div>${railOff ? '' : `${holiday ? `<div class="hm-empty">그룹웨어 휴일 정보: ${esc(holiday)} (근무 여부는 별도 확인)</div>` : ''}${tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(homeTlRow).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건 · <button class="hm-link" data-act="homeTile" data-v="schedule">일정 달력에서 보기</button></div>` : ''}` : d.scheduleUnknown || d.teamLoading || d.teamError || d.teamUnknown ? '<div class="hm-empty">일정 일부가 미확인입니다. 확인 후 다시 안내합니다.</div>' : `<div class="hm-empty">${(d.away && d.away.length) || (d.overtime && d.overtime.length) ? '조회된 그룹웨어 일정은 없고, 띠의 부재·근무는 직원 근태 기준입니다. 구글 일정은 별도로 확인하세요.' : '조회된 그룹웨어 일정이 없습니다. 구글 일정은 별도로 확인하세요.'}${typeof allowed === 'function' && allowed('googleCalendar') ? ' <button type="button" class="hm-link" data-act="homeTile" data-v="gcal">구글 캘린더 보기</button>' : ''}</div>`}${awayLine && !laneAway ? `<div class="hm-away"><span class="hm-away-k">자리 비움</span> ${esc(awayLine)}</div>` : ''}${d.teamError ? '<div class="hm-empty">직원 근태를 조회하지 못해 자리 비움 현황을 확인할 수 없습니다.</div>' : d.teamLoading ? '<div class="hm-empty">직원 근태를 확인하는 중입니다.</div>' : d.teamUnknown ? '<div class="hm-empty">직원 근태 조회 여부를 확인할 수 없습니다.</div>' : ''}${gaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}`}</section>`;
+    const tlHtml = `<section class="hm-card hm-today" aria-label="${railOff ? '다른 날 일정' : '오늘 일정'}"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">${railOff ? '그룹웨어 일정' : '근태 · 자원 일정'}</h3>${homeTeamScopeHtml(d)}</div><div id="hmRailBox">${homeRailHtml(d, dayInfo)}</div>${railOff ? '' : `${holiday ? `<div class="hm-empty">그룹웨어 휴일 정보: ${esc(holiday)} (근무 여부는 별도 확인)</div>` : ''}${tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(homeTlRow).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건 · <button class="hm-link" data-act="homeTile" data-v="schedule">일정 달력에서 보기</button></div>` : ''}` : d.scheduleUnknown || d.teamLoading || d.teamError || d.teamUnknown ? '<div class="hm-empty">일정 일부가 미확인입니다. 확인 후 다시 안내합니다.</div>' : `<div class="hm-empty">${(d.away && d.away.length) || (d.overtime && d.overtime.length) ? '조회된 그룹웨어 일정은 없고, 띠의 부재·근무는 직원 근태 기준입니다. 구글 일정은 별도로 확인하세요.' : '조회된 그룹웨어 일정이 없습니다. 구글 일정은 별도로 확인하세요.'}${typeof allowed === 'function' && allowed('googleCalendar') ? ' <button type="button" class="hm-link" data-act="homeTile" data-v="gcal">구글 캘린더 보기</button>' : ''}</div>`}${awayLine && !laneAway ? `<div class="hm-away"><span class="hm-away-k">자리 비움</span> ${esc(awayLine)}</div>` : ''}${d.teamError ? '<div class="hm-empty">직원 근태를 조회하지 못해 자리 비움 현황을 확인할 수 없습니다.</div>' : d.teamLoading ? '<div class="hm-empty">직원 근태를 확인하는 중입니다.</div>' : d.teamUnknown ? '<div class="hm-empty">직원 근태 조회 여부를 확인할 수 없습니다.</div>' : ''}${gaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}`}</section>`;
     const resources = R.homeTimelineCompact(d.resources, 5);
     function homeResSection() { return hmOff('resources') || (!resources.rows.length && !resourceGaps.length) ? '' : resourceHtml; }
     const resourceHtml = `<section class="hm-card hm-today hm-res" aria-label="오늘 자원 예약"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">오늘 자원 예약 (직원 전체)</h3></div>${resources.rows.length ? `<ul class="hm-tl">${resources.rows.map(r => `<li class="hm-tl-car"><span class="hm-tl-t">${esc(r.from)}${r.to ? '~' + esc(r.to) : ''}</span><span class="hm-tl-l">${esc(r.label)}</span></li>`).join('')}</ul>${resources.more ? `<div class="hm-more">외 ${resources.more}건</div>` : ''}` : resourceGaps.length ? '' : '<div class="hm-empty">조회된 자원 예약이 없습니다.</div>'}${resourceGaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}</section>`;

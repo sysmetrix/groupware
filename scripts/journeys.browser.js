@@ -141,7 +141,7 @@
   // ---------- 5. 비서에게 묻기 (다른 여정이 비서를 쓰므로 먼저 설정에서 켜고 확인) ----------
   journey = '5. 비서에게 묻기';
   await nav('settings');
-  check('설정은 기본 일곱 항목만 보임', $$('#main .si').filter(e => e.getClientRects().length).length === 7 && !$('.set-rail') && !$('[data-act="view"][data-v="gsync"]'), $$('#main .si-t b').map(text).join(','));
+  check('설정은 기본 여덟 항목만 보임', $$('#main .si').filter(e => e.getClientRects().length).length === 8 && !$('.set-rail') && !$('[data-act="view"][data-v="gsync"]'), $$('#main .si-t b').map(text).join(','));
   const openAdv = async n => { for (let i = 0; i < n; i++) click($('#main h1')); await wait(200); };
   await openAdv(4); check('제목을 네 번 눌러서는 상세 설정이 열리지 않음', !$('.set-rail'));
   await wait(3100); await openAdv(5); check('제목을 다섯 번 누르면 상세 설정이 열림', $('.set-rail') && $$('.set-rail .set-nl').length === 5, $$('.set-rail .set-nl').map(text).join(','));
@@ -298,6 +298,19 @@
   check('이번 달 달력이 보임', calGrid && /\d{4}년 \d{1,2}월/.test(text($('#main .cal-month'))), text(main()).slice(0, 160));
   check('달력에 오늘 날짜가 표시됨', !!$('#main .cal [aria-current="date"]'), '오늘 표시가 없습니다');
   check('달력에 깨진 값 없음', !BAD.test(text(main())), (text(main()).match(BAD) || [])[0]);
+  { // 근태 일정 표시 부서 전환: 우리 부서 → 전체 부서 → 다른 부서 → 우리 부서 복귀
+    const mineBtn = await until(() => $('#main [data-act="calDeptMode"][data-v="mine"]'), 4000);
+    const allBtn = $('#main [data-act="calDeptMode"][data-v="all"]');
+    const sel = await until(() => { const s = $('#calDeptSel'); return s && s.options.length > 1 ? s : null; }, 6000);
+    click(allBtn); await wait(150);
+    const allOn = $('#main [data-act="calDeptMode"][data-v="all"]')?.getAttribute('aria-pressed') === 'true';
+    const otherOpt = sel && [...sel.options].find(o => o.value && !o.value.startsWith('__'));
+    const pickedOk = otherOpt && pick('#calDeptSel', otherOpt.value); await wait(150);
+    const pickedVal = $('#calDeptSel')?.value;
+    click($('#main [data-act="calDeptMode"][data-v="mine"]')); await wait(150);
+    const backMine = $('#main [data-act="calDeptMode"][data-v="mine"]')?.getAttribute('aria-pressed') === 'true';
+    check('달력에서 전체·다른 부서 근태 전환과 복귀가 동작함', !!mineBtn && allOn && pickedOk && pickedVal === otherOpt.value && backMine && main().scrollWidth <= main().clientWidth + 1, `all=${allOn} pick=${pickedVal} mine=${backMine}`);
+  }
   { // 그룹웨어 일정 한 건을 누르면 그 일정의 원래 화면이 처리 창에 열린다
     const row = $('#main .ag-row[data-act="calItem"][data-url][title*="그룹웨어"]'), name = row && row.dataset.title;
     check('다가오는 일정을 누르면 그 일정 화면이 열림', click(row) && await until(() => { const p = $('#pane iframe'); return p && p.src === new URL(row.dataset.url, location.href).href && !$('#pane').hidden && text($('#pane')).includes(name); }, 4000), text($('#pane')).slice(0, 160));

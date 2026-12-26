@@ -141,7 +141,7 @@
   // 다른 메뉴에서 설정으로 들어올 때마다 기본 구역부터 보인다.
   function settingsEnter() { settingsAdvOnce = ''; settingsPane = 'set-basic'; }
   // 설정 찾기에서 함께 알아듣는 다른 말
-  const SET_ALIAS = {'글자 크기': '폰트 글씨 확대', '글꼴': '폰트 서체 노토 프리텐다드 코펍 KoPub', '화면 색': '테마 다크 라이트 모드 어두운 밝은', '처음 열 화면': '시작 화면 첫 화면', '근무 시간': '출근 퇴근 시각', '급한 일 알림': '바탕화면 푸시 권한', '내가 맡은 문서 업무': '문서 처리 담당', '내 긴급 키워드': '급함 단어', '홈에 보일 구역': '홈 화면 카드 숨기기', '화면 밀도': '간격 줄 간격', '자동 새로고침': '갱신 주기', '받은메일 읽는 수': '메일 개수 이메일', '키보드 단축키': '핫키', '자동 업데이트': '버전 최신', '예산 관심 사업': '즐겨찾기', 'AI 연결': '키 제미나이 클로드 챗지피티', '설정 전용 파일': '백업 이전', '저장 내용': '용량 캐시', '관리·진단': '버전 오류 로그', '이 브라우저의 내 자료 삭제': '초기화 비우기'};
+  const SET_ALIAS = {'글자 크기': '폰트 글씨 확대', '글꼴': '폰트 서체 노토 프리텐다드 코펍 KoPub', '화면 색': '테마 다크 라이트 모드 어두운 밝은', '처음 열 화면': '시작 화면 첫 화면', '근무 시간': '출근 퇴근 시각', '근태 일정 표시 부서': '근태 부서 전체 타부서 다른부서 달력 홈', '급한 일 알림': '바탕화면 푸시 권한', '내가 맡은 문서 업무': '문서 처리 담당', '내 긴급 키워드': '급함 단어', '홈에 보일 구역': '홈 화면 카드 숨기기', '화면 밀도': '간격 줄 간격', '자동 새로고침': '갱신 주기', '받은메일 읽는 수': '메일 개수 이메일', '키보드 단축키': '핫키', '자동 업데이트': '버전 최신', '예산 관심 사업': '즐겨찾기', 'AI 연결': '키 제미나이 클로드 챗지피티', '설정 전용 파일': '백업 이전', '저장 내용': '용량 캐시', '관리·진단': '버전 오류 로그', '이 브라우저의 내 자료 삭제': '초기화 비우기'};
   function vSettings() {
     const st = S.settings;
     const hasMini = !!LS.get('bwyfgw:wc:src') || !!window.BWYFGW_POLICY || !!document.documentElement.dataset.bwyfgwExt;
@@ -212,12 +212,21 @@
     const nav = `<div class="set-find"><input class="inp" id="setFind" type="search" placeholder="설정 찾기" aria-label="설정 항목 찾기" autocomplete="off"><span class="muted" id="setFindN" role="status" aria-live="polite"></span></div><div class="set-jump" role="navigation" aria-label="설정 구역">${jumpBuild()}</div>`;
     // 모두가 보는 기본 설정. 나머지는 상세 설정(settingsAdv)을 연 사람에게만 보인다.
     const views = [['home', '홈'], ['today', '할 일'], ['calendar', '일정·예약'], ['attendance', '근태·연차'], ['budget', '예산 집행'], ['approval', '결재·메일'], ['last', '마지막에 본 화면']], startV = st.startView || 'home';
+    const deptSc = typeof R.attTeamDeptScope === 'function' ? R.attTeamDeptScope(st.teamDeptScope) : {mode: 'mine', depts: []};
+    const teamMk = typeof R.kstNow === 'function' ? R.kstNow(new Date()).date.slice(0, 7).replace('-', '') : '';
+    if (deptSc.mode === 'pick' && teamMk && typeof ensureTeam === 'function') ensureTeam(teamMk);
+    const knownDepts = typeof teamKnownDepts === 'function' ? teamKnownDepts() : deptSc.depts;
+    const teamCur = teamMk && S.team && S.team[teamMk];
+    const deptPickHtml = deptSc.mode === 'pick'
+      ? `<div id="teamDeptPickBox" class="set-dept-pick">${knownDepts.length ? `<div class="att-choices" role="group" aria-label="표시할 부서 선택">${knownDepts.map(d => `<label class="att-choice"><input type="checkbox" class="setc" data-k="teamDeptPick" value="${esc(d)}" ${deptSc.depts.includes(d) ? 'checked' : ''}><span>${esc(d)}</span></label>`).join('')}</div>` : ''}${teamCur && teamCur.busy ? '<div class="muted">부서 목록을 불러오는 중입니다…</div>' : !deptSc.depts.length ? '<div class="muted">표시할 부서를 하나 이상 고르세요. 고르기 전까지는 우리 부서 기준으로 표시합니다.</div>' : ''}</div>`
+      : '';
     const basic = `<section aria-label="기본 설정" id="set-basic"><h2>기본</h2><div class="set">
 ${row('글자 크기', '', pick('fontSize', '글자 크기', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '아주 크게']], st.fontSize))}
 ${row('글꼴', '', pick('font', '글꼴', [['noto', 'Noto Sans KR'], ['pretendard', 'Pretendard'], ['kopub', 'KoPub 돋움체']], st.font || 'noto') + `<div class="muted" id="fontNote" role="status">${typeof fontNote === 'function' ? fontNote() : ''}</div>`)}
 ${row('화면 색', '', pick('theme', '테마', [['light', '밝게'], ['dark', '어둡게']], st.theme))}
 ${row('처음 열 화면', '', pick('startView', '처음 열 화면', views.filter(([id]) => adv || id === startV || ['home', 'today', 'calendar', 'last'].includes(id)), startV))}
 ${row('근무 시간', '홈 시간표와 자원 예약에 쓰입니다.', `<div class="acts u-ai-center"><label class="muted">시작 <select class="setc f" data-k="workStart" aria-label="근무 시작 시각">${workTimeOpts(7 * 60, 10 * 60, typeof workHours === 'function' ? workHours().start : '09:00')}</select></label><label class="muted">종료 <select class="setc f" data-k="workEnd" aria-label="근무 종료 시각">${workTimeOpts(16 * 60, 21 * 60, typeof workHours === 'function' ? workHours().end : '18:00')}</select></label></div>`)}
+${row('근태 일정 표시 부서', '홈과 일정 달력에 표시할 직원 근태 부서 범위입니다.||홈과 달력에서도 바로 바꿀 수 있으며, 오늘·예정 근태 신청은 그룹웨어 조회 권한에 따라 우리 부서만 보일 수 있습니다.', `${pick('teamDeptScope', '근태 일정 표시 부서', [['mine', '우리 부서만'], ['all', '전체 부서'], ['pick', '다른 부서 선택']], deptSc.mode)}${deptPickHtml}`)}
 ${row('급한 일 알림', '급한 일이 새로 생기거나 내 할 일 기한이 다가오면 바탕화면에 알려 줍니다.', `${sw('notify', st.notify, '급한 일 알림')}${permNote ? `<div class="muted" role="status">${permNote}</div>` : ''}`)}
 ${row('내가 맡은 문서 업무', '맡은 일만 할 일에 올라옵니다.||접수는 우리 부서로 온 문서를 받는 일, 배부는 받은 문서를 담당자에게 나눠 주는 일, 발송은 다른 사람이 기안한 문서를 내보내는 일입니다. 맡지 않은 일은 "참고"에 접혀 있습니다. 내 이름으로 온 접수와 내가 기안한 문서의 발송은 켜지 않아도 올라옵니다.', `<div class="att-choices" role="group" aria-label="내가 맡은 문서 업무 (복수 선택)"><label class="att-choice"><input type="checkbox" class="setc" data-k="roles.deptReceiver" ${st.roles?.deptReceiver ? 'checked' : ''}><span>부서 접수${roleN('deptWaiting')}</span></label><label class="att-choice"><input type="checkbox" class="setc" data-k="roles.distributor" ${st.roles?.distributor ? 'checked' : ''}><span>문서 배부${roleN('distWaiting')}</span></label><label class="att-choice"><input type="checkbox" class="setc" data-k="roles.sender" ${st.roles?.sender ? 'checked' : ''}><span>문서 발송${roleN('sendWaiting')}</span></label></div>${ruleChips('mute', '목록에서 뺀 것:')}${ruleChips('mine', '내 일로 지정한 것:')}`)}
 </div><div class="set-foot"><button class="btn sm" data-act="setSecReset" data-v="basic">처음 값으로</button><button class="btn sm" data-act="resetAll">이 PC에서 내 자료 지우기</button><span class="muted">버전 ${esc(VERSION)}</span></div></section>`;
@@ -371,11 +380,30 @@ ${(() => { const issues = []; if (adv && typeof aiUseSw === 'function' && aiUseS
   }
   function saveSettingField(el) {
     const st = S.settings, k = el.dataset.k;
-    const allowed = ['roles.deptReceiver', 'roles.distributor', 'roles.sender', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'font', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'draftBudgetBreak', 'draftSqueeze', 'goodsTidy', 'resultPlanValues', 'toolShare', 'autoUpdate', 'updateEarly', 'startView', 'density', 'workStart', 'workEnd', 'attBinders', 'chatSave', 'chatChips', 'notifyHours', 'aiTeam', 'aiTeamReview', 'aiTeamMax', 'aiLead', 'aiWorker', 'aiLeadTier'];
+    const allowed = ['roles.deptReceiver', 'roles.distributor', 'roles.sender', 'urgentWords', 'refreshMin', 'mailCount', 'notify', 'fontSize', 'font', 'theme', 'singleKeyShortcuts', 'readMarkConfirm', 'draftBudgetBreak', 'draftSqueeze', 'goodsTidy', 'resultPlanValues', 'toolShare', 'autoUpdate', 'updateEarly', 'startView', 'density', 'workStart', 'workEnd', 'teamDeptScope', 'teamDeptPick', 'attBinders', 'chatSave', 'chatChips', 'notifyHours', 'aiTeam', 'aiTeamReview', 'aiTeamMax', 'aiLead', 'aiWorker', 'aiLeadTier'];
     if (!k.startsWith('homeShow.') && !k.startsWith('notifyShow.') && !allowed.includes(k)) return;
-    const choices = {refreshMin: ['0', '3', '5', '10', '30'], mailCount: ['50', '100', '200'], fontSize: ['s', 'm', 'l', 'xl'], font: ['noto', 'pretendard', 'kopub'], theme: ['light', 'dark'], startView: R.HOME_START_VIEWS, density: ['normal', 'compact'], notifyHours: ['always', 'work'], aiTeam: ['auto', 'always', 'off'], aiTeamMax: ['4', '6', '8', '12'], aiLead: ['auto', 'gemini', 'openai', 'claude'], aiWorker: ['auto', 'gemini', 'openai', 'claude'], aiLeadTier: ['smart', 'fast']};
+    const choices = {refreshMin: ['0', '3', '5', '10', '30'], mailCount: ['50', '100', '200'], fontSize: ['s', 'm', 'l', 'xl'], font: ['noto', 'pretendard', 'kopub'], theme: ['light', 'dark'], startView: R.HOME_START_VIEWS, density: ['normal', 'compact'], teamDeptScope: ['mine', 'all', 'pick'], notifyHours: ['always', 'work'], aiTeam: ['auto', 'always', 'off'], aiTeamMax: ['4', '6', '8', '12'], aiLead: ['auto', 'gemini', 'openai', 'claude'], aiWorker: ['auto', 'gemini', 'openai', 'claude'], aiLeadTier: ['smart', 'fast']};
     if (choices[k] && !choices[k].includes(String(el.value))) { settingsSaveStatus(false, '설정값을 확인하세요. 저장하지 않았습니다.'); return; }
     const v = el.type === 'checkbox' ? el.checked : el.value;
+    if (k === 'teamDeptScope' || k === 'teamDeptPick') {
+      const prev = typeof R.attTeamDeptScope === 'function' ? R.attTeamDeptScope(st.teamDeptScope) : {mode: 'mine', depts: []};
+      let next;
+      if (k === 'teamDeptScope') next = v === 'pick' ? {mode: 'pick', depts: prev.depts} : {mode: v, depts: []};
+      else {
+        const d = String(el.value || '').trim();
+        if (!d || d.length > 30) return;
+        const list = v ? [...new Set([...prev.depts, d])] : prev.depts.filter(x => x !== d);
+        next = {mode: 'pick', depts: list};
+      }
+      const norm = typeof R.attTeamDeptScope === 'function' ? R.attTeamDeptScope(next) : next;
+      const sv = typeof teamSetDeptScope === 'function'
+        ? teamSetDeptScope(norm)
+        : (() => { if (norm.mode === 'mine') delete st.teamDeptScope; else st.teamDeptScope = norm; return saveLocal(); })();
+      settingsSaveStatus(sv); settingsSecBars();
+      if (!sv) toast('설정을 저장하지 못했습니다. 현재 화면에만 반영되어 있습니다. 저장 공간과 브라우저 설정을 확인하세요.');
+      if (S.view === 'settings' && (k === 'teamDeptScope' ? (prev.mode === 'pick' || norm.mode === 'pick') : (!norm.depts.length || !prev.depts.length))) renderMain();
+      return;
+    }
     if (k.startsWith('notifyShow.')) { const id = k.slice(11); if (!['urgent', 'todo', 'auto'].includes(id)) return; const cur = (st.notifyOff || []).filter(x => x !== id); st.notifyOff = v ? cur : [...cur, id]; const sv = saveLocal(); settingsSaveStatus(sv); settingsSecBars(); return; }
     if (k.startsWith('homeShow.')) { const id = k.slice(9); if (!R.HOME_CARDS.some(c => c[0] === id)) return; const cur = R.homeHiddenCards(st).filter(x => x !== id); st.homeHide = v ? cur : [...cur, id]; const sv = saveLocal(); settingsSaveStatus(sv); settingsSecBars(); return; }
     if (k === 'workStart' || k === 'workEnd') { const next = {workStart: '09:00', workEnd: '18:00', ...st, [k]: v}, w = R.homeWorkHours(next); if (w.start !== next.workStart || w.end !== next.workEnd) { settingsSaveStatus(false, '근무 시작은 종료보다 1시간 이상 앞서야 합니다. 저장하지 않았습니다.'); renderMain(); return; } }

@@ -150,8 +150,8 @@ const bRateRead = (executed, budget) => typeof R === 'object' && R && typeof R.b
 
   chatRegisterTool({
     name: 'get_staff_status', label: '직원 근태 확인', kind: 'read',
-    description: '직원의 휴가·출장·교육 일정(시간, 장소, 사유 포함). name을 주면 그 직원의 앞으로 일정을, 안 주면 같은 부서의 해당 날짜 부재 현황을 돌려준다. 시간외 근무·지문은 다루지 않는다.',
-    params: {type: 'object', properties: {name: {type: 'string'}, date: {type: 'string'}, days: {type: 'number'}, kind: {type: 'string', enum: ['trip', 'leave', 'edu'], description: '출장·휴가·교육만'}}},
+    description: '직원의 휴가·출장·교육 일정(시간, 장소, 사유 포함). name을 주면 그 직원의 앞으로 일정을, 안 주면 지정 부서(dept: 부서명 또는 all)나 설정된 근태 일정 표시 부서(기본 우리 부서)의 해당 날짜 부재 현황을 돌려준다. 시간외 근무·지문은 다루지 않는다.',
+    params: {type: 'object', properties: {name: {type: 'string'}, dept: {type: 'string', description: '조회할 부서 이름 또는 all(전체 부서). 비우면 근태 일정 표시 부서 설정을 따른다'}, date: {type: 'string'}, days: {type: 'number'}, kind: {type: 'string', enum: ['trip', 'leave', 'edu'], description: '출장·휴가·교육만'}}},
     run: async (a, ctx) => {
       if (!S.a || !S.raw) return chatNotReady();
       const maskExtNames = !!(ctx && ctx.viaAi && !(typeof POLICY !== 'undefined' && POLICY.aiEndpoint));
@@ -162,16 +162,40 @@ const bRateRead = (executed, budget) => typeof R === 'object' && R && typeof R.b
       const isos = Array.from({length: nn}, (_, i) => chatAddDays(d0, i));
       const ok = await chatLoadTeam(isos);
       if (!ok) return {ok: false, text: '직원 근태 자료를 읽지 못했습니다. 잠시 뒤 다시 시도하거나 일정 달력에서 확인해 주세요.'};
-      const known = new Set(); for (const mk of new Set(isos.map(i => i.slice(0, 7).replace('-', '')))) for (const r of (S.team[mk] && S.team[mk].rows) || []) known.add(r.name);
+      const mks = [...new Set(isos.map(i => i.slice(0, 7).replace('-', '')))];
+      const known = new Set(), allDeptsSet = new Set();
+      for (const mk of mks) {
+        const tm = S.team[mk];
+        for (const r of (tm && tm.rows) || []) { known.add(r.name); if (r.dept) allDeptsSet.add(r.dept); }
+        for (const d of (tm && tm.cal && tm.cal.depts) || []) if (d) allDeptsSet.add(d);
+      }
       if (name && ![...known].some(k => k.includes(name))) return {ok: true, text: `“${name}” 님을 직원 근태 자료에서 찾지 못했습니다. 이름을 확인해 주세요.`, data: {found: false}};
-      const dept = (typeof myDept === 'function' && myDept()) || '';
+      const allDepts = [...allDeptsSet].sort((x, y) => x.localeCompare(y, 'ko'));
+      const mineDept = (typeof myDept === 'function' && myDept()) || '';
+      const reqDept = String(a.dept || '').trim();
+      let dm;
+      if (!name && reqDept) {
+        if (/^(all|전체|전체\s*부서|전\s*부서|전\s*직원|재단\s*전체)$/i.test(reqDept)) {
+          dm = {mode: 'all', depts: [], all: true, label: '전체 부서', match: () => true};
+        } else {
+          const exact = allDepts.find(d => d === reqDept);
+          const sub = exact ? [exact] : allDepts.filter(d => d.includes(reqDept));
+          if (sub.length > 1) return {ok: true, text: `“${reqDept}”에 해당하는 부서가 여러 곳입니다: ${sub.slice(0, 6).join(', ')}. 부서 이름을 정확히 알려 주세요.`, data: {count: 0, depts: sub}};
+          const picked = sub[0] || reqDept;
+          dm = {mode: 'pick', depts: [picked], all: false, label: picked, match: d => d === picked};
+        }
+      } else if (!name) {
+        dm = typeof teamDeptMatch === 'function'
+          ? teamDeptMatch(allDepts)
+          : {mode: 'mine', depts: mineDept ? [mineDept] : [], all: !mineDept, label: mineDept || '우리 부서', match: d => !mineDept || d === mineDept};
+      }
       const hits = [], seenHit = new Set();
       for (const iso of isos) {
         const d8 = iso.replace(/-/g, ''), tm = S.team[d8.slice(0, 6)];
         for (const x of (tm && tm.cal && tm.cal.byDate[d8]) || []) {
           if (x.kind === 'ot') continue;
-          if (name ? !String(x.name).includes(name) : (dept && x.dept !== dept)) continue;
-          const hk = [iso, x.name, x.label, x.time].join('|'); if (seenHit.has(hk)) continue; seenHit.add(hk);
+          if (name ? !String(x.name).includes(name) : !dm.match(x.dept)) continue;
+          const hk = [iso, x.name, x.dept, x.label, x.time].join('|'); if (seenHit.has(hk)) continue; seenHit.add(hk);
           hits.push({iso, name: x.name, dept: x.dept, kind: x.kind === 'leave' ? '휴가' : x.kind === 'trip' ? '출장·교육' : '', label: x.label, time: x.time || '', place: x.place || '', reason: x.reason || '', pending: !!(x.info && x.info.pending)});
         }
       }
@@ -179,7 +203,12 @@ const bRateRead = (executed, budget) => typeof R === 'object' && R && typeof R.b
       if (KW) for (let i = hits.length - 1; i >= 0; i--) if (!KW.test(hits[i].label)) hits.splice(i, 1);
       const span = nn === 1 ? chatMd(d0) : `${chatMd(d0)}~${chatMd(isos[isos.length - 1])}`;
       const short = (x, n) => { x = String(x || ''); return x.length > n ? x.slice(0, n - 1) + '…' : x; };
-      if (!hits.length) return {ok: true, text: name ? `${span}${nn === 1 ? '에' : ' 사이에'} “${name}” 님의 휴가·출장·교육 일정이 없습니다.${a.exact ? ' (그룹웨어에 공유된 근태만 볼 수 있어, 개인 일정은 알 수 없습니다)' : ''}` : `${span}에 ${dept || '우리 부서'}에서 ${kName ? kName + ' 일정이 있는' : '휴가·출장·교육으로 자리를 비우는'} 직원이 없습니다.`, data: {count: 0}};
+      const plannedGap = !name && isos.some(iso => iso >= today()) && typeof R.attScopeMissingPlanned === 'function' && mks.some(mk => {
+        const tm = S.team[mk];
+        return tm && tm.cal && R.attScopeMissingPlanned({mode: dm.all ? 'all' : dm.mode, depts: dm.depts}, {myDept: mineDept, plannedDepts: tm.plannedDepts || [], allDepts});
+      });
+      const gapTail = plannedGap ? '\n참고: 오늘·예정 근태 신청은 그룹웨어 조회 권한에 따라 우리 부서만 보일 수 있습니다(지난 날 기록은 선택한 부서 포함).' : '';
+      if (!hits.length) return {ok: true, text: (name ? `${span}${nn === 1 ? '에' : ' 사이에'} “${name}” 님의 휴가·출장·교육 일정이 없습니다.${a.exact ? ' (그룹웨어에 공유된 근태만 볼 수 있어, 개인 일정은 알 수 없습니다)' : ''}` : `${span}에 ${dm.label || '우리 부서'}에서 ${kName ? kName + ' 일정이 있는' : '휴가·출장·교육으로 자리를 비우는'} 직원이 없습니다.`) + gapTail, data: {count: 0}};
       if (name) {
         const first = hits[0];
         const head = hits.length === 1 ? `${name} 님은 ${chatMd(first.iso)} ${first.label}${first.time ? ' ' + first.time : ''}${first.place ? ', ' + short(first.place, 30) : ''} 일정이 있습니다.` : `${name} 님의 일정은 ${hits.length}건이고, 가장 가까운 것은 ${chatMd(first.iso)} ${first.label}${first.time ? ' ' + first.time : ''}입니다.`;
@@ -189,15 +218,17 @@ const bRateRead = (executed, budget) => typeof R === 'object' && R && typeof R.b
           cards: [{type: 'list', title: `${name} 님 일정`, items, more: Math.max(0, hits.length - 20)}, {type: 'nav', label: '일정 달력에서 크게 보기', view: 'calendar'}]};
       }
       // 이름이 없으면 같은 일정(날짜·종류·시간·장소·사유)을 한 줄로 묶는다
+      const showDept = dm.all || dm.depts.length > 1 || (dm.depts.length === 1 && dm.depts[0] !== mineDept);
       const groups = new Map();
-      for (const h of hits) { const k = [h.iso, h.kind, h.label, h.time, h.place, h.reason].join('|'); const g = groups.get(k) || {...h, names: []}; g.names.push(h.name); groups.set(k, g); }
+      for (const h of hits) { const k = [h.iso, h.kind, h.label, h.time, h.place, h.reason].join('|'); const g = groups.get(k) || {...h, people: []}; g.people.push({name: h.name, dept: h.dept}); groups.set(k, g); }
       const gl = [...groups.values()], multiDay = nn > 1;
-      const head = `${span} ${dept || '우리 부서'} ${kName ? kName + (kName === '휴가' ? '는' : '은') : '자리 비움은'} ${new Set(hits.map(h => h.name)).size}명, ${gl.length}개 일정입니다.`;
-      const line = g => `${g.names.join('·')} — ${multiDay ? chatMd(g.iso) + ' ' : ''}${g.label}${g.time ? ' ' + g.time : ''}${g.place ? ' · ' + short(g.place, 24) : ''}`;
+      const head = `${span} ${dm.label || '우리 부서'} ${kName ? kName + (kName === '휴가' ? '는' : '은') : '자리 비움은'} ${new Set(hits.map(h => `${h.name}|${h.dept}`)).size}명, ${gl.length}개 일정입니다.`;
+      const whoOf = g => g.people.map(p => (showDept && p.dept ? `${p.name}(${p.dept})` : p.name)).join('·');
+      const line = g => `${whoOf(g)} — ${multiDay ? chatMd(g.iso) + ' ' : ''}${g.label}${g.time ? ' ' + g.time : ''}${g.place ? ' · ' + short(g.place, 24) : ''}`;
       const pMap = new Map();
       const alias = nm => { if (!maskExtNames) return nm; if (!pMap.has(nm)) pMap.set(nm, `직원${pMap.size + 1}`); return pMap.get(nm); };
-      return {ok: true, text: head + '\n' + gl.slice(0, 8).map(g => '• ' + line(g)).join('\n') + (gl.length > 8 ? `\n외 ${gl.length - 8}개 일정` : ''), llm: `${head} ${gl.slice(0, 10).map(g => `${g.names.map(alias).join('·')} ${multiDay ? chatMd(g.iso) + ' ' : ''}${g.label}${g.time ? ' ' + g.time : ''}`).join('; ')}`, data: {people: new Set(hits.map(h => h.name)).size, events: gl.length},
-        cards: [{type: 'list', title: '자세한 내용', items: gl.slice(0, 20).map(g => ({title: `${g.names.join('·')} ${g.label}`, sub: [multiDay ? chatMd(g.iso) : '', g.time, short(g.place, 30), short(g.reason, 36)].filter(Boolean).join(' · '), badge: g.pending ? '결재 중' : '', tone: 'info'})), more: Math.max(0, gl.length - 20)}, {type: 'nav', label: '일정 달력에서 크게 보기', view: 'calendar'}]};
+      return {ok: true, text: head + '\n' + gl.slice(0, 8).map(g => '• ' + line(g)).join('\n') + (gl.length > 8 ? `\n외 ${gl.length - 8}개 일정` : '') + gapTail, llm: `${head} ${gl.slice(0, 10).map(g => `${g.people.map(p => alias(p.name)).join('·')} ${multiDay ? chatMd(g.iso) + ' ' : ''}${g.label}${g.time ? ' ' + g.time : ''}`).join('; ')}`, data: {scope: dm.label, people: new Set(hits.map(h => `${h.name}|${h.dept}`)).size, events: gl.length},
+        cards: [{type: 'list', title: '자세한 내용', items: gl.slice(0, 20).map(g => ({title: `${whoOf(g)} ${g.label}`, sub: [multiDay ? chatMd(g.iso) : '', g.time, short(g.place, 30), short(g.reason, 36)].filter(Boolean).join(' · '), badge: g.pending ? '결재 중' : '', tone: 'info'})), more: Math.max(0, gl.length - 20)}, {type: 'nav', label: '일정 달력에서 크게 보기', view: 'calendar'}]};
     },
   });
 

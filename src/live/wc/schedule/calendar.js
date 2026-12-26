@@ -24,9 +24,9 @@
     const upAll = [...items, ...myLater].filter(x => x.date >= t0 && x.cls !== 'h' && (!x.cont || x.date === t0)).sort((a, b) => a.date.localeCompare(b.date));
     const upcoming = upAll.slice(0, 30), upMore = upAll.length - upcoming.length;
     // v1.9.0: 달력에 보이는 직원 휴가·출장도 앞으로 7일은 날짜별 한 줄로 보탠다(달력과 목록이 서로 다른 말을 하지 않게).
-    const teamSoon = [];
+    const teamSoon = [], showDept = teamDeptScope().mode !== 'mine';
     for (let i = 0; i < 7; i++) { const dt = new Date(Date.parse(t0 + 'T00:00:00Z') + i * 86400000).toISOString().slice(0, 10), d8 = dt.replace(/-/g, ''); const l = (teamEntries(d8.slice(0, 6)).byDate[d8] || []).filter(x => x.kind); if (l.length) teamSoon.push({date: dt, d8, l: l.sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0))}); }
-    const teamRows = teamSoon.map(g => ({date: g.date, pri: 1, html: `<div class="ag-row ag-team" role="button" tabindex="0" data-act="calDay" data-v="${g.d8}"><span class="ag-tag">직원 근태</span><span class="ag-chips">${g.l.map(x => `<span class="ag-chip${x.mine ? ' me' : ''}">${esc(x.name)}${x.mine ? '(나)' : ''} · ${esc(x.kind === 'ot' ? x.label + (x.state === 'miss' ? ' ✗' : x.state === 'ok' ? ' ✓' : '') : x.label)}${x.time ? ' ' + esc(x.time) : ''}</span>`).join('')}</span></div>`}));
+    const teamRows = teamSoon.map(g => ({date: g.date, pri: 1, html: `<div class="ag-row ag-team" role="button" tabindex="0" data-act="calDay" data-v="${g.d8}"><span class="ag-tag">직원 근태</span><span class="ag-chips">${g.l.map(x => `<span class="ag-chip${x.mine ? ' me' : ''}">${esc(x.name)}${x.mine ? '(나)' : showDept && x.dept ? `(${esc(x.dept)})` : ''} · ${esc(x.kind === 'ot' ? x.label + (x.state === 'miss' ? ' ✗' : x.state === 'ok' ? ' ✓' : '') : x.label)}${x.time ? ' ' + esc(x.time) : ''}</span>`).join('')}</span></div>`}));
     // 색 안내는 이 달 달력에 실제로 나온 것만 한 줄로 보인다. 쓰이지 않은 색까지 늘어놓으면 두 줄이 되고 읽지 않게 된다.
     const shownCls = new Set([...cells.join('').matchAll(/class="ev ([^"]*)"/g)].flatMap(m => { const c = m[1].trim().split(/\s+/); return c.includes('me') ? [c[0], c[0] + ' me'] : [c[0], c[0] + ' other']; }));
     const inMonth = c => (c === 'tm-l' ? ['tm-l', 'tm-t', 'tm-p', 'tm-s'].some(k => shownCls.has(k + ' other')) : c === 'l' ? shownCls.has('l') || shownCls.has('tm-l me') : c === 'n' ? ['tm-o', 'tm-w', 'tm-n'].some(k => shownCls.has(k)) : shownCls.has(c));
@@ -105,18 +105,71 @@ ${legend.length ? `<div class="legend cal-legend">${legend.map(([c, n]) => `<spa
     // v1.148 지난 날도 신청 현황(includePast)으로 채우고, 일별 기록은 지문과 신청 없는 날의 기록으로 합친다(R.mergeAttendanceRows). 근태가 둘 이상인 날 하나만 보이던 것을 고쳤다.
     const planned = appsP.then(p => (p ? R.expandPlanned(p.apps, {fromYmd: mk + '01', toYmd: monthEnd, todayYmd: todayY, meCd: p.me, includePast: true}) : []));
     Promise.all([past, planned, appsP])
-      .then(([rows, fut, ap]) => { if (owner !== currentKey) return; const all = R.mergeAttendanceRows(rows, fut, {todayYmd: todayY}); S.team[mk] = {busy: false, rows: all, err: '', cal: R.buildTeamCalendar(all, new Date(), ap && ap.idx), at: Date.now(), asOf: todayY === R.kstNow(new Date()).date.replace(/-/g, '') ? R.kstNow(new Date()).date : todayY, user: currentKey, planned: fut.length}; })
+      .then(([rows, fut, ap]) => { if (owner !== currentKey) return; const all = R.mergeAttendanceRows(rows, fut, {todayYmd: todayY}); const plannedDepts = [...new Set(((ap && ap.apps) || []).map(a => String(a && a.deptNm || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko')); S.team[mk] = {busy: false, rows: all, err: '', cal: R.buildTeamCalendar(all, new Date(), ap && ap.idx), plannedDepts, at: Date.now(), asOf: todayY === R.kstNow(new Date()).date.replace(/-/g, '') ? R.kstNow(new Date()).date : todayY, user: currentKey, planned: fut.length}; })
       .catch(e => { if (owner !== currentKey) return; S.team[mk] = {busy: false, rows: null, err: String(e.message || e).slice(0, 80), at: Date.now(), user: currentKey}; logError('team', e.message); })
-      .finally(() => { if (S.view === 'calendar' || S.view === 'today' || S.view === 'home') renderMain(); });
+      .finally(() => { if (S.view === 'calendar' || S.view === 'today' || S.view === 'home' || (S.view === 'settings' && typeof $ === 'function' && $('#teamDeptPickBox'))) renderMain(); });
   }
-  // 부서 필터 기본값은 내 부서(전략경영실). 사용자가 '전체 부서'나 다른 부서를 고르면 그 선택을 따른다.
+  // 부서 필터 기본값은 내 부서(전략경영실). 사용자가 '전체 부서'나 다른 부서를 고르면 설정(S.settings.teamDeptScope)에 저장해 달력·홈·비서가 함께 따른다.
   const myDept = () => (S.raw && S.raw.principal && S.raw.principal.deptName) || '전략경영실';
-  const effDept = depts => { const cfg = teamCfg(); if (cfg.dept !== undefined) return cfg.dept; return depts.includes(myDept()) ? myDept() : (depts.includes('전략경영실') ? '전략경영실' : ''); };
+  const myDeptReal = () => (S.raw && S.raw.principal && S.raw.principal.deptName) || '';
+  function teamDeptScope() {
+    return typeof R === 'object' && R && typeof R.attTeamDeptScope === 'function' ? R.attTeamDeptScope(S.settings && S.settings.teamDeptScope) : {mode: 'mine', depts: []};
+  }
+  function teamSetDeptScope(next) {
+    const sc = typeof R === 'object' && R && typeof R.attTeamDeptScope === 'function' ? R.attTeamDeptScope(next) : {mode: 'mine', depts: []};
+    S.settings = S.settings || {};
+    if (sc.mode === 'mine') delete S.settings.teamDeptScope; else S.settings.teamDeptScope = sc;
+    if (S.cal && S.cal.dept !== undefined) delete S.cal.dept;
+    return typeof saveLocal === 'function' ? saveLocal() : true;
+  }
+  function teamKnownDepts(extra = []) {
+    const set = new Set([myDept(), ...(Array.isArray(extra) ? extra : []), ...(teamDeptScope().depts || [])].filter(Boolean));
+    for (const t of Object.values(S.team || {})) {
+      for (const d of (t && t.cal && t.cal.depts) || []) if (d) set.add(d);
+      for (const d of (t && t.plannedDepts) || []) if (d) set.add(d);
+    }
+    const me = myDept();
+    return [...set].sort((a, b) => (a === me ? -1 : b === me ? 1 : a.localeCompare(b, 'ko')));
+  }
+  function teamDeptMatch(availableDepts = []) {
+    const cfg = teamCfg();
+    if (cfg.dept !== undefined) {
+      const dp = cfg.dept;
+      return {mode: dp ? 'pick' : 'all', depts: dp ? [dp] : [], all: !dp, empty: false, label: dp || '전체 부서', match: d => !dp || d === dp};
+    }
+    const sc = teamDeptScope();
+    if (typeof R === 'object' && R && typeof R.attDeptFilter === 'function') return R.attDeptFilter(sc, {myDept: myDeptReal(), availableDepts, fallbackDept: '전략경영실'});
+    const dp = availableDepts.includes(myDept()) ? myDept() : (availableDepts.includes('전략경영실') ? '전략경영실' : '');
+    return {mode: 'mine', depts: dp ? [dp] : [], all: !dp, empty: false, label: dp || '우리 부서', match: d => !dp || d === dp};
+  }
+  const effDept = depts => { const dm = teamDeptMatch(depts); return dm.all ? '' : dm.depts.length === 1 ? dm.depts[0] : ''; };
+  function teamPlannedGapNote(mk, availableDepts = []) {
+    const t = (S.team || {})[mk];
+    if (!t || !t.cal || typeof R !== 'object' || !R || typeof R.attScopeMissingPlanned !== 'function') return '';
+    const sc = teamDeptScope();
+    return R.attScopeMissingPlanned(sc, {myDept: myDept(), plannedDepts: t.plannedDepts || [], allDepts: availableDepts.length ? availableDepts : (t.cal.depts || [])})
+      ? '오늘·예정 근태 신청은 그룹웨어 조회 권한에 따라 우리 부서만 보일 수 있습니다(지난 날 기록은 선택한 부서 포함).' : '';
+  }
+  function teamScopeControlsHtml(depts = [], {modeAct = 'calDeptMode', selId = 'calDeptSel', compact = false} = {}) {
+    const sc = teamDeptScope(), me = myDept(), allD = teamKnownDepts(depts), others = allD.filter(d => d !== me);
+    const curMode = sc.mode === 'all' ? 'all' : sc.mode === 'mine' ? 'mine' : '';
+    const opts = [...others];
+    if (sc.mode === 'pick' && sc.depts.length === 1 && !opts.includes(sc.depts[0])) opts.unshift(sc.depts[0]);
+    const showSel = opts.length > 0 || sc.mode === 'pick';
+    const selHtml = showSel ? `<select class="f cal-dept-sel${sc.mode === 'pick' ? ' on' : ''}" id="${esc(selId)}" aria-label="다른 부서 근태 보기"><option value=""${sc.mode !== 'pick' ? ' selected' : ''}>다른 부서…</option>${sc.mode === 'pick' && sc.depts.length > 1 ? `<option value="__multi__" selected>${esc(`${sc.depts[0]} 외 ${sc.depts.length - 1}곳`)}</option>` : sc.mode === 'pick' && !sc.depts.length ? '<option value="__none__" selected>부서 선택 필요</option>' : ''}${opts.map(d => `<option value="${esc(d)}"${sc.mode === 'pick' && sc.depts.length === 1 && sc.depts[0] === d ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select>` : '';
+    const seg = typeof segBar === 'function' ? segBar('근태 일정 표시 부서', modeAct, [['mine', '우리 부서'], ['all', compact ? '전체' : '전체 부서']], curMode) : '';
+    return `<div class="hm-dept-ctrl${compact ? ' is-compact' : ''}">${seg}${selHtml}</div>`;
+  }
+  function calDeptSelect(val) {
+    if (val === '__multi__' || val === '__none__') return;
+    teamSetDeptScope(val ? {mode: 'pick', depts: [val]} : {mode: 'mine'});
+    renderMain();
+  }
   function teamEntries(mk) {
     const cfg = teamCfg(), t = (S.team || {})[mk];
     if (!t || !t.cal) return {byDate: {}, problems: [], depts: []};
-    const dp = effDept(t.cal.depts);
-    const keep = x => cfg.layers[x.kind] && (!dp || x.dept === dp) && (!cfg.mine || x.mine);
+    const dm = teamDeptMatch(t.cal.depts);
+    const keep = x => cfg.layers[x.kind] && dm.match(x.dept) && (!cfg.mine || x.mine);
     const byDate = {};
     for (const [d, l] of Object.entries(t.cal.byDate)) { const f = l.filter(keep); if (f.length) byDate[d] = f; }
     return {byDate, problems: t.cal.problems.filter(keep), depts: t.cal.depts};
@@ -132,8 +185,8 @@ ${legend.length ? `<div class="legend cal-legend">${legend.map(([c, n]) => `<spa
   // 내 일정·기한·내 근태가 먼저, 다른 직원은 그다음이다. '칸마다 모두 펼치기'를 켜면 예전처럼 전부 보인다.
   const CAL_CELL_ROWS = 5;
   function teamGroupChip(l, d8) {
-    const x = l[0], cls = x.kind === 'leave' ? 'tm-l' : x.kind === 'trip' ? 'tm-t' : x.kind === 'swap' ? 'tm-s' : 'tm-p';
-    return `<button type="button" class="ev ${cls}" data-act="calDay" data-v="${d8}" title="${esc(l.map(y => y.name).join(', '))}">${esc(x.label.replace(/^(관내|관외)/, '$1 '))} ${l.length}명</button>`;
+    const x = l[0], cls = x.kind === 'leave' ? 'tm-l' : x.kind === 'trip' ? 'tm-t' : x.kind === 'swap' ? 'tm-s' : 'tm-p', showDept = typeof teamDeptScope === 'function' && teamDeptScope().mode !== 'mine';
+    return `<button type="button" class="ev ${cls}" data-act="calDay" data-v="${d8}" title="${esc(l.map(y => (showDept && y.dept ? `${y.name}(${y.dept})` : y.name)).join(', '))}">${esc(x.label.replace(/^(관내|관외)/, '$1 '))} ${l.length}명</button>`;
   }
   function calCellHtml(tm, d8, itemChips) {
     const rows = itemChips.map(html => ({n: 1, html}));
@@ -146,15 +199,16 @@ ${legend.length ? `<div class="legend cal-legend">${legend.map(([c, n]) => `<spa
     return rows.slice(0, CAL_CELL_ROWS - 1).map(r => r.html).join('') + `<button type="button" class="ev more" data-act="calDay" data-v="${d8}">+${hidden}건 더 보기</button>`;
   }
   function teamBar(y, mo) {
-    const cfg = teamCfg(), mk = monthKey(), t = (S.team || {})[mk] || {};
-    const te = teamEntries(mk);
+    const cfg = teamCfg(), mk = Number.isInteger(y) && Number.isInteger(mo) ? `${y}${String(mo + 1).padStart(2, '0')}` : monthKey(), t = (S.team || {})[mk] || {};
+    const te = teamEntries(mk), dm = teamDeptMatch(te.depts), depts = teamKnownDepts(te.depts);
     const lay = [['leave', '휴가'], ['trip', '출장·교육'], ['ot', '시간외·휴일근무'], ['swap', '근무일대체']];
     const quiet = !t.busy && !t.err;
     const status = t.busy ? '<span class="muted"><span class="spin"></span> 직원 근태를 불러오는 중…</span>' : t.err ? `<span class="muted">직원 근태를 읽지 못했습니다(${esc(t.err)}) <button class="btn sm" data-act="calTeamReload">다시</button></span>` : t.rows ? `<span class="muted">직원 ${new Set(t.rows.map(r => r.emp)).size}명 · 읽기 전용 · 휴가·출장·교육·시간외·휴일근무·근무일대체를 신청 현황대로 모두 표시</span>` : '';
+    const gapNote = teamPlannedGapNote(mk, te.depts);
     const pr = te.problems;
-    return `${S.cal.opts || !quiet ? `<div class="teambar">${S.cal.opts ? `${segBar('표시할 근태', 'calLayer', lay, k => !!cfg.layers[k])}
-      ${segBar('부서', 'calDept', [['', '전체 부서'], ...te.depts.map(d => [d, d])], effDept(te.depts) || '')}
-      <label class="chk"><input type="checkbox" data-act="calMine" ${cfg.mine ? 'checked' : ''}> 내 것만</label> <label class="chk"><input type="checkbox" data-act="calFull" ${cfg.full ? 'checked' : ''}> 칸마다 모두 펼치기</label>` : ''}${status}</div>` : ''}
+    return `<div class="teambar teambar-scope"><span class="teambar-lbl">근태 일정</span>${teamScopeControlsHtml(te.depts, {modeAct: 'calDeptMode', selId: 'calDeptSel'})}${gapNote ? `<span class="muted teambar-note" role="status">${esc(gapNote)}</span>` : ''}${!quiet ? status : ''}</div>${S.cal.opts ? `<div class="teambar">${segBar('표시할 근태', 'calLayer', lay, k => !!cfg.layers[k])}
+      ${segBar('부서(복수 선택)', 'calDept', [['', '전체 부서'], ...depts.map(d => [d, d])], v => (v === '' ? dm.all : !dm.all && dm.match(v)))}
+      <label class="chk"><input type="checkbox" data-act="calMine" ${cfg.mine ? 'checked' : ''}> 내 것만</label> <label class="chk"><input type="checkbox" data-act="calFull" ${cfg.full ? 'checked' : ''}> 칸마다 모두 펼치기</label>${quiet ? status : ''}</div>` : ''}
       ${cfg.layers.ot && t.rows ? (pr.length ? `<div class="box warn tprob"><b>내 시간외·휴일근무 지문 확인 필요 ${pr.length}건</b> <span class="muted">(평일 시간외는 퇴근 지문, 근무일이 아닌 날의 시간외는 출근·퇴근 지문 확인)</span>${pr.slice(0, 4).map(p => `<div class="tp ${p.mine ? 'me' : ''}" role="button" tabindex="0" data-act="calDay" data-v="${p.date}"><span class="bdg ${p.state === 'miss' ? 'urgent' : 'check'}">${p.state === 'miss' ? '지문 없음' : '일찍 퇴근'}</span> <b>${esc(p.name)}</b>${p.mine ? ' (나)' : ''} <span class="muted">${esc(p.date.slice(4, 6))}/${esc(p.date.slice(6))} · ${esc(p.detail)}</span></div>`).join('')}${pr.length > 4 ? `<div class="muted">외 ${pr.length - 4}건은 날짜를 눌러 확인하세요</div>` : ''}</div>` : (S.cal.opts ? `<div class="muted tprob">조회된 내 시간외 신청일에 퇴근 지문 누락이 없습니다.</div>` : '')) : ''}`;
   }
   function teamDayPanel(items) {
