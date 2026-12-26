@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as model from '../src/live/home-model.mjs';
 import {buildTeamCalendar} from '../src/live/attendance-model.mjs';
+import * as PM from '../src/live/policy-model.mjs';
 
 const read = p => readFileSync(new URL('../src/live/' + p, import.meta.url), 'utf8');
 const home = read('wc/work/approval-mail.js') + '\n' + read('wc/home/home-view.js') + '\n' + read('wc/home/home-rail-view.js');
@@ -228,18 +229,20 @@ test('일정 0건인데 띠에 근태(부재·근무) 줄이 있으면 빈 일�
 test('메뉴의 정책 동향 배지는 참고 표시(ref)이며 처리할 일의 빨간 배지(hot)를 쓰지 않는다', () => {
   const src = readFileSync(new URL('../src/live/wc/policy/policy.js', import.meta.url), 'utf8');
   const fn = src.match(/function policyNavCount\(\) \{[\s\S]*?\n  \}\n/)[0];
-  const mk = (soon, more = {}) => vm.runInNewContext(fn + '\npolicyNavCount()', {
-    S: {policy: {cache: {'notice:a': {rows: [{id: 'x', due: 'd'}]}, 'notice:b': {rows: [{id: 'y', due: 'd'}]}, 'mnotice:b': {rows: [{id: 'z', due: 'd'}]}, ...more}}}, polYmd8: () => '20261213',
-    polTopicBase: () => ({label: 'a'}), polCk: t => t.label,
-    R: {policyDday: () => soon, policyDdayText: n => n + '일 뒤'}
-  });
+  const row = (id, soon) => ({id, name: '예시 ' + id, due: soon === null ? '' : '202612' + (13 + soon)}), feed = rows => ({rows});
+  const mk = (soon, more = {}) => {
+    const cache = {'notice:a': feed([row('x', soon)]), 'notice:b': feed([row('y', soon)]), 'mnotice:b': feed([row('z', soon)]), ...more};
+    return vm.runInNewContext(fn + '\npolicyNavCount()', {S: {policy: {cache}}, polYmd8: () => '20261213', polTopicBase: () => ({label: 'a'}), polFeedCache: (k, t) => cache[k + ':' + t.label], R: PM});
+  };
   for (const soon of [0, 3, 7]) assert.equal(mk(soon).cls, 'ref', `마감 ${soon}일 남음`);
   assert.equal(mk(3).n, 1, '지금 고른 주제만 센다(다른 주제의 옛 목록은 더하지 않는다)');
   assert.match(mk(3).tip, /^'a' 주제에서.* 국회 입법예고 1건/);
   assert.equal(mk(8), null);
-  // 부처 입법예고도 합쳐 세고(번호가 같아도 따로), 받은 종류만 말한다
-  const both = mk(3, {'mnotice:a': {rows: [{id: 'x', due: 'd'}, {id: 'w', due: 'd'}, {id: 'v', due: ''}]}});
-  assert.equal(both.n, 3); assert.match(both.tip, / 국회·부처 입법예고 3건/);
-  const only = mk(3, {'notice:a': undefined, 'mnotice:a': {rows: [{id: 'w', due: 'd'}]}});
+  // 부처 입법예고와 주제 관련 공모도 합쳐 세고(번호가 같아도 따로), 받은 종류만 말한다
+  const both = mk(3, {'mnotice:a': feed([row('x', 3), row('w', 3), row('v', null)])});
+  assert.equal(both.n, 3); assert.match(both.tip, / 입법예고 3건/);
+  const only = mk(3, {'notice:a': undefined, 'mnotice:a': feed([row('w', 3)])});
   assert.equal(only.n, 1); assert.match(only.tip, / 부처 입법예고 1건/);
+  const grant = mk(3, {'grant:a': feed([{...row('g', 2), tag: '주제'}, row('h', 2)])});
+  assert.equal(grant.n, 2); assert.match(grant.tip, /공모 1건/);
 });

@@ -21,6 +21,7 @@
       paint();
       for (let i = 0; i < want.length; i += 4) {
         const batch = want.slice(i, i + 4), got = await Promise.all(batch.map(m => polOdRegion(key, m.path, POL_POP_CODE)));
+        if (policyState() !== p) return; // 받는 사이 계정이 바뀌었다
         got.forEach((g, k) => { const r = g.ok ? R.policyPopLegal(g.rows, POL_POP_CODE, false) : null; if (r) months[batch[k].ym] = {total: r.total, youth: r.youth, young: r.young}; else fail++; done++; });
         p.cache.popx = {ok: true, months, sig: 'px0', at: Date.now(), total: want.length, done, fail};
         polCacheSave(); paint();
@@ -151,7 +152,7 @@
     const chip = (k, v, sub = '') => `<span class="pol-popk"><span class="muted">${esc(k)}</span> <b>${esc(v)}</b>${sub ? ` <span class="${esc(sub[0])}">${esc(sub[1])}</span>` : ''}</span>`;
     const summary = s ? `<div class="pol-popsum">${chip('최근', `${polNum(s.last.v)}명`, ['', s.last.label])}${chip(`${s.first.label} 대비`, `${polSigned(s.diff)}명`, [polDiffCls(s.diff), polPctText(s.pct)])}${chip('최고', `${polNum(s.hi.v)}명`, ['', s.hi.label])}${chip('최저', `${polNum(s.lo.v)}명`, ['', s.lo.label])}</div>` : '';
     const showTot = d.grp.id !== 'total'; // 전체가 아닌 무리는 전체 인구와 그 안의 비율을 함께 보인다
-    const head = `<tr><th scope="col">${m ? '달' : '연도'}</th><th scope="col">${esc(polAgeShort(d.age))} 인구(명)</th><th scope="col">${m ? '전 달' : '전년'} 대비</th><th scope="col">증감률</th>${m && d.legacy ? '<th scope="col">전년 같은 달 대비</th>' : ''}${showTot ? '<th scope="col" class="muted">전체 인구</th><th scope="col" class="muted">전체 중 비율</th>' : ''}</tr>`;
+    const head = `<tr><th scope="col">${m ? '달' : '연도'}</th><th scope="col">${esc(polAgeShort(d.age))} 인구(명)</th><th scope="col">${esc(R.policyPopStep(d.table, d.unit))} 대비</th><th scope="col">증감률</th>${m && d.legacy ? '<th scope="col">전년 같은 달 대비</th>' : ''}${showTot ? '<th scope="col" class="muted">전체 인구</th><th scope="col" class="muted">전체 중 비율</th>' : ''}</tr>`;
     const body = d.table.map(r => `<tr><th scope="row">${esc(r.label)}</th><td><b>${esc(polNum(r.v))}</b></td><td class="${esc(polDiffCls(r.diff))}">${esc(polSigned(r.diff))}</td><td class="${esc(polDiffCls(r.pct))}">${esc(polPctText(r.pct))}</td>${m && d.legacy ? `<td class="${esc(polDiffCls(r.yoy))}">${r.yoy === null ? '–' : `${esc(polSigned(r.yoy))} <span class="muted">${esc(polPctText(r.yoyPct))}</span>`}</td>` : ''}${showTot ? `<td class="muted">${esc(polNum(r.total))}</td><td class="muted">${esc(r.total ? (r.v / r.total * 100).toFixed(1) : '–')}%</td>` : ''}</tr>`).join('');
     const px = p.cache.popx, loading = d.legacy && (p.popxBusy || (px && px.sig === 'px0'));
     const note = loading ? `<span class="pol-warn"><span class="spin"></span> 더 많은 달을 받는 중입니다${px && px.total ? ` (${esc(px.done || 0)}/${esc(px.total)})` : ''}. 받는 대로 그래프와 표가 늘어납니다.</span>` : d.legacy && p.err.popx ? `<span class="pol-warn">${esc('더 많은 달을 받지 못했습니다: ' + p.err.popx)} <button class="btn sm" data-act="polRefresh">다시 받기</button></span>` : d.legacy && px && px.fail ? `<span class="pol-warn">${esc(px.fail)}개 달은 읽지 못해 빠져 있습니다.</span>` : !d.legacy ? '<span class="muted">경기도 자료는 두 달 간격 7개 시점(최근 1년)입니다. 부천시 기본 보기는 24개 달까지 봅니다.</span>' : '';

@@ -168,7 +168,7 @@ test('정책·기획 첫 화면: 같은 그림을 두 번 두지 않고, 긴 현
   assert.doesNotMatch(h, /이전 차트|class="pol-kpi [^>]*입법예고/); // 입법예고는 마감 띠 한 곳에서 이름까지 보인다
   assert.equal(h.split('입법예고 마감 띠').length, 2);
   const modes = await src('modes.js');
-  assert.match(modes, /pick = pm \? '' : polPickHtml\(p, c\.topic\)/); // 공공·경영에는 주제 줄이 없다
+  assert.match(modes, /pick = pm \? '' : polPickHtml\(p\)/); // 공공·경영에는 주제 줄이 없다
 });
 
 test('지난 입법예고 목록이 없으면 새 입법예고가 없다고 하지 않고 가려내지 못했다고 알린다', () => {

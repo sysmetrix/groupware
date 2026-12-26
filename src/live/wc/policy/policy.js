@@ -17,7 +17,7 @@
   const POL_GROUPS = [['모아보기', ['all']], ['국회', ['bill', 'notice', 'petition', 'report']], ['법령', ['law', 'ordin', 'council', 'mnotice', 'rule', 'expc']], ['정부·지원', ['gov', 'benefit', 'grant', 'ythp', 'facility', 'cert', 'field']], ['조사', ['survey', 'stat', 'kyci']]];
   const POL_GOV = 'https://apis.data.go.kr/1371000/policyNewsService2/policyNewsList2'; // 정책브리핑 정책뉴스(공공데이터포털 키, 활용신청 자동 승인)
   // 캐시 식별자: 조회 방식을 바꾸면 올려서 다른 PC도 다시 받게 한다. 지원 서비스 b4(v1.114 복지로 추가), 규칙·해석 r1, 인구 od2(v1.114 두 달 → 두 달 간격 7개 달과 행정동).
-  const polSigBenefit = t => t.words.concat(t.news || []).join(',') + '|b5'; // b5: 달만 적은 신청 마감도 읽는다
+  const polSigBenefit = t => t.words.concat(t.news || []).join(',') + '|b6'; // b6: 해를 넘기는 신청 기간을 바르게 읽는다
   const polSigRule = t => t.words.join(',') + '|r1';
   const polSigFac = 'fa2';
   const polSigCert = 'ce1';
@@ -29,7 +29,7 @@
       const visit = R.policyVisitNext(store.get('policyVisit', null), polYmd8()); // 지난 방문일: 같은 날 다시 열어도 이전 날을 유지한다(새 자료 표시용)
       store.set('policyVisit', visit);
       const last = store.get('policyView', null) || {}; // v1.115: 마지막으로 보던 주제·탭을 이 PC에서 이어 연다(직접 입력 주제는 아래 polApplyView 뒤에 확인)
-      S.policy = {topic: R.policyTopic(last.topic, null) ? last.topic : last.topic === 'custom' ? 'custom' : 'youth', role: R.policyRoleNorm(last.role), custom: null, customOpen: false, tab: POL_TABS.some(t => t[0] === last.tab) ? last.tab : 'all', mode: R.policyModeNorm(last.mode), sort: 'new', popu: last.popu === 'y' ? 'y' : 'm', popAge: last.pa === 'rng' || (typeof last.pa === 'string' && Object.hasOwn(R.POLICY_POP_GROUPS, last.pa)) ? last.pa : '', popSex: last.sx === 'f' || last.sx === 'm' ? last.sx : 'a', popReg: R.policyPopRegionNorm(last.pr), popRange: last.pg && R.policyPopRangeNorm(last.pg.from, last.pg.to) || {from: 10, to: 19}, popCmp: R.policyPopCmpNorm(last.pc, R.policyPopRegionNorm(last.pr)), popSort: 'n', localSub: last.ls === 'pop' || last.ls === 'found' ? last.ls : '', popg: (g => (R.policyPopGOk(g) ? g : null))(store.get('policyPopG', null)), basket: R.policyBasketClean(store.get('policyBasket', [])), snap: store.get('policySnap', null), past: store.get('policyPast', []), an: typeof last.an === 'string' ? last.an : 'flow', region: 'bucheon', more: 20, busy: 0, cache: store.get('policyCache', {}) || {}, err: {}, tried: new Set(), prev: visit.prev, q: '', mon: '', st: '', gt: {}};
+      S.policy = {topic: R.policyTopic(last.topic, null) ? last.topic : last.topic === 'custom' ? 'custom' : 'youth', role: R.policyRoleNorm(last.role), custom: null, customOpen: false, tab: POL_TABS.some(t => t[0] === last.tab) ? last.tab : 'all', mode: R.policyModeNorm(last.mode), sort: 'new', popu: last.popu === 'y' ? 'y' : 'm', popAge: last.pa === 'rng' || (typeof last.pa === 'string' && Object.hasOwn(R.POLICY_POP_GROUPS, last.pa)) ? last.pa : '', popSex: last.sx === 'f' || last.sx === 'm' ? last.sx : 'a', popReg: R.policyPopRegionNorm(last.pr), popRange: last.pg && R.policyPopRangeNorm(last.pg.from, last.pg.to) || {from: 10, to: 19}, popCmp: R.policyPopCmpNorm(last.pc, R.policyPopRegionNorm(last.pr)), popSort: 'n', localSub: last.ls === 'pop' || last.ls === 'found' ? last.ls : '', popg: (g => (R.policyPopGOk(g) ? g : null))(store.get('policyPopG', null)), basket: R.policyBasketClean(store.get('policyBasket', [])), snap: store.get('policySnap', null), past: store.get('policyPast', []), an: typeof last.an === 'string' ? last.an : 'flow', rf: Array.isArray(last.rf) ? last.rf : [], region: 'bucheon', more: 20, busy: 0, cache: store.get('policyCache', {}) || {}, err: {}, tried: new Set(), prev: visit.prev, q: '', mon: '', st: '', gt: {}};
       S.policy.mode = R.policyModeFit(S.policy.role, S.policy.mode); // 저장된 보기가 이 관점에 없으면(공공·경영의 지역 등) 오늘의 동향으로
       if (typeof polLocal === 'function' && typeof polApplyView === 'function') polApplyView(polLocal()); // 지역·직접 입력 주제는 다른 PC와 맞춘 값으로 시작
       if (S.policy.topic === 'custom' && !(S.policy.custom && S.policy.custom.words)) S.policy.topic = 'youth';
@@ -41,17 +41,14 @@
   // 캐시 이름: 직접 입력 주제는 기본 주제와 이름이 같아도 섞이지 않게 앞에 '직접:'을 붙인다.
   const polCk = t => (t && t.custom ? '직접:' : '') + (t ? t.label : '');
   // v1.115 마지막으로 본 주제·탭 기억(바뀌었을 때만 쓴다). 주제·탭을 바꾸는 곳(정책 동향 화면, 홈 카드)이 부른다.
-  function polViewSave() { const p = S.policy; if (!p) return; const v = {topic: p.topic, role: p.role, tab: p.tab, mode: p.mode, popu: p.popu, pa: p.popAge, sx: p.popSex, pr: p.popReg, pg: p.popRange, pc: p.popCmp, ls: p.localSub, an: p.an}, s = JSON.stringify(v); if (s !== polViewSave.last) { polViewSave.last = s; store.set('policyView', v); } }
-  // 왼쪽 메뉴 숫자: 지금 고른 주제에서 의견 제출이 7일 안에 끝나는 국회·부처 입법예고. 첫 화면이 세는 건수(R.policyFieldFeed 의 due)와 같다(예전에는 한 번이라도 열어 본 주제의 옛 목록까지 더해 화면과 맞지 않았다).
+  function polViewSave() { const p = S.policy; if (!p) return; const v = {topic: p.topic, role: p.role, tab: p.tab, mode: p.mode, popu: p.popu, pa: p.popAge, sx: p.popSex, pr: p.popReg, pg: p.popRange, pc: p.popCmp, ls: p.localSub, an: p.an, rf: p.rf}, s = JSON.stringify(v); if (s !== polViewSave.last) { polViewSave.last = s; store.set('policyView', v); } }
+  // 왼쪽 메뉴 숫자: 지금 고른 주제에서 7일 안에 마감되는 입법예고와 주제 관련 공모. 첫 화면과 같은 계산(R.policyFieldFeed 의 due·dueSay)을 쓴다.
   // 받아 둔 목록만 쓰고, 아직 받은 것이 없으면 숫자를 보이지 않는다.
   function policyNavCount() {
     const p = S.policy;
     if (!p) return null;
-    const t8 = polYmd8(), seen = new Map(), topic = polTopicBase(), got = [['notice', '국회'], ['mnotice', '부처']].filter(([k]) => { const c = p.cache[k + ':' + polCk(topic)]; return c && Array.isArray(c.rows); });
-    for (const [k] of got) for (const r of p.cache[k + ':' + polCk(topic)].rows) { const d = r.due ? R.policyDday(r.due, t8) : -1; if (d >= 0 && d <= 7) seen.set(k + r.id, d); }
-    if (!seen.size) return null;
-    const soon = Math.min(...seen.values());
-    return {n: seen.size, cls: 'ref', tip: `'${topic.label}' 주제에서 의견 제출이 7일 안에 끝나는 ${got.map(x => x[1]).join('·')} 입법예고 ${seen.size}건 (가장 빠른 것 ${R.policyDdayText(soon)})`};
+    const topic = polTopicBase(), rows = k => (polFeedCache(k, topic) || {}).rows, f = R.policyFieldFeed({t8: polYmd8(), notices: rows('notice'), mnotices: rows('mnotice'), grants: rows('grant')});
+    return f.due ? {n: f.due, cls: 'ref', tip: `'${topic.label}' 주제에서 7일 안에 마감되는 ${f.dueSay} (가장 빠른 것 ${R.policyDdayText(f.near)})`} : null;
   }
   const polKeys = () => { const k = store.get('policyKeys', {}) || {}; return {dataGo: R.policyKeyClean(k.dataGo), assembly: R.policyKeyClean(k.assembly), youth: R.policyKeyClean(k.youth)}; };
   // polTopicBase: 사람이 고른 주제(홈 카드와 저장은 이것). polTopicNow: 정책 동향 화면이 지금 보는 주제 — 공공·경영 관점에서는 '출자·출연 기관 운영' 하나로 정해진다(고른 주제는 건드리지 않는다).
@@ -169,6 +166,7 @@
     const lists = got.map(g => R.policyGovParse(g.body, [])), fail = lists.find(x => !x.ok);
     return fail ? {ok: false, rows: [], msg: fail.msg} : {ok: true, rows: R.policyMerge(lists.map(x => x.rows)).slice(0, 900).map(r => ({id: r.id, name: r.name, sum: r.sum, date: r.date, sub: r.sub, url: r.url}))};
   }
+  const POL_PART = '일부를 받지 못했습니다';
   // 정부24 공공서비스(혜택): 서비스 이름에 주제 낱말이 든 것. 낱말마다 한 번(100건)씩 받아 합친다. 온통청년은 그룹웨어 출처에서 직접 호출이 막혀 있어(CORS 403) 청년 정책은 이 목록으로 본다.
   async function polGov24Feed(topic, key) {
     const one = async (word, page) => {
@@ -183,7 +181,7 @@
     firsts.slice(0, -1).forEach((f, i) => { for (let pg = 2; pg <= Math.min(5, Math.ceil(f.total / 100)); pg++) more.push(one(words[i], pg)); });
     const rest = await Promise.all(more), lists = firsts.slice(0, -1).concat(rest).filter(x => x.ok).map(x => x.rows);
     const local = R.policyBenefitScope(firsts[firsts.length - 1].rows, topic.custom ? R.policyNeed(topic) : words);
-    return {ok: true, rows: R.policyBenefitScope(lists.flat().concat(local), [])};
+    return {ok: true, msg: rest.some(x => !x.ok) ? POL_PART : '', rows: R.policyBenefitScope(lists.flat().concat(local), [])};
   }
   // 복지로 복지서비스(한국사회보장정보원 15108347 지자체·15090532 중앙부처, 같은 공공데이터 키): 부천시 지자체복지서비스 전부(sggNm 거르기, 2026-12-10 실측 14건) + 경기도 제목 검색 + 중앙부처 낱말 검색. 쪽당 100건.
   // 경기도 검색에는 시·군 것이 섞여 오므로 범위 거르기(policyBenefitScope)에서 도 단위만 남는다. 한 곳이 막혀도 나머지는 쓴다.
@@ -193,7 +191,7 @@
     const words = R.policyAsk(topic).concat(topic.news || []).slice(0, 4);
     const got = await Promise.all([one('local', {sggNm: '부천시'}), ...words.map(w => one('local', {ctpvNm: '경기도', srchKeyCode: '001', searchWrd: w})), ...words.map(w => one('central', {srchKeyCode: '003', searchWrd: w}))]);
     const good = got.filter(x => x.ok), bad = got.find(x => !x.ok);
-    return {fail: !good.length, msg: bad ? bad.msg : '', rows: good.flatMap(x => x.rows)};
+    return {fail: !good.length, msg: bad ? (good.length ? POL_PART : bad.msg) : '', rows: good.flatMap(x => x.rows)};
   }
   // v1.171 온통청년 청년정책: 그룹웨어 화면에서는 CORS 로 막혀 확장(GW 비서 도우미)이 대신 받아 부천 거주자용만 돌려준다. 확장이 예전 판이면(data-bwyfgw-youth 표시 없음) 받지 않고 안내한다.
   const polExtHas = k => window.document?.documentElement?.getAttribute('data-bwyfgw-' + k) === '1', polYouthExtOk = () => polExtHas('youth'); // 확장이 그 자료를 읽어 줄 수 있는 판인지
@@ -227,17 +225,17 @@
     const parts = !asks.length ? [parse({error: 'bad-word'})] : await Promise.all(asks.map(async a => { const r = await polExtAsk('polsrc', a); return {...parse(r), n: Number(r.seen) || (r.rows || []).length}; }));
     return parts.find(x => !x.ok) || {ok: true, capped: parts.some(x => x.total > x.n), rows: R.policyMerge(parts.map(x => x.rows))};
   }
-  // 그 셋의 받기 목록 [묶음 이름, 식별자, 보관 시간, 물을 것, 해석]. 받을 때와 '없거나 오래됐는지' 볼 때(polSrcStale) 같은 표를 쓴다. 사이트가 멈춘 동안 주제를 바꿀 때마다 부르지 않게 의회·공모는 실패하면 10분 쉰다(p.failAt).
-  const polSrcJobs = (topic, t8 = polYmd8(), th = R.policyCouncilTerm(t8), y = +t8.slice(0, 4)) => [['mnotice:' + polCk(topic), topic.words.join(',') + '|m1', 3600_000, R.policyAskPlain(topic).map(word => ({src: 'mnotice', word})), R.policyMnoticeParse], ['council', 'c2|' + th, 24 * 3600_000, [{src: 'council', th}], R.policyCouncilParse], ['grantall', 'g1|' + y, POL_TTL, [y, y + 1].map(year => ({src: 'grant', year})), R.policyGrantParse], ...(polExtHas('press') ? [polPressJob(topic)] : [])].slice(0, topic.id === 'mgmt' ? 2 : 4);
+  // 그 셋의 받기 목록 [묶음 이름, 식별자, 보관 시간, 물을 것, 해석]. 받을 때와 '없거나 오래됐는지' 볼 때(polSrcStale) 같은 표를 쓴다. 공모는 사업 연도로 묻는다(전년도 사업의 1월 마감 공모가 빠지지 않게 앞뒤 한 해씩). 사이트가 멈춘 동안 주제를 바꿀 때마다 부르지 않게 의회·공모는 실패하면 10분 쉰다(p.failAt).
+  const polSrcJobs = (topic, t8 = polYmd8(), th = R.policyCouncilTerm(t8), y = +t8.slice(0, 4)) => [['mnotice:' + polCk(topic), topic.words.join(',') + '|m1', 3600_000, R.policyAskPlain(topic).map(word => ({src: 'mnotice', word})), R.policyMnoticeParse], ['council', 'c2|' + th, 24 * 3600_000, [{src: 'council', th}], R.policyCouncilParse], ['grantall', 'g2|' + y, POL_TTL, [y - 1, y, y + 1].map(year => ({src: 'grant', year})), R.policyGrantParse], ...(polExtHas('press') ? [polPressJob(topic)] : [])].slice(0, topic.id === 'mgmt' ? 2 : 4);
   // v1.212 부처 보도자료(정책브리핑 검색, 최근 30일). 확장이 이 자료를 읽을 수 있는 판일 때만 받는다(예전 판이면 정책뉴스만 보인다).
-  const polPressJob = topic => { const ws = R.policyGovWords(topic); return ['press:' + polCk(topic), ws.join(',') + '|p1', 3600_000, R.policyAskPlain(topic.custom ? topic : {words: ws}).map(word => ({src: 'press', word})), R.policyPressParse(ws)]; };
+  const polPressJob = topic => { const ws = R.policyGovWords(topic); return ['press:' + polCk(topic), ws.join(',') + '|p2', 3600_000, R.policyAskPlain(topic.custom ? topic : {words: ws}).map(word => ({src: 'press', word})), R.policyPressParse(ws)]; };
   const polResting = name => Date.now() - ((policyState().failAt || {})[name] || 0) < 600_000, polSrcStale = topic => polExtHas('polsrc') && polSrcJobs(topic).some(([n, sig, ttl]) => !polResting(n) && !R.policyFresh(policyState().cache[n], sig, Date.now(), ttl));
   async function polBenefitFeed(topic, key) {
     const [g, w] = await Promise.all([polGov24Feed(topic, key), polWelfareFeed(topic, key)]);
     if (!g.ok && w.fail) return g;
     const need = R.policyNeed(topic).concat(topic.news || []).slice(0, 4);
     const rows = R.policyBenefitScope((g.ok ? g.rows : []).concat(R.policyBenefitScope(w.rows, need)), topic.custom ? need : []);
-    const notes = [!g.ok && '정부24 공공서비스: ' + g.msg, w.fail && '복지로 복지서비스: ' + w.msg].filter(Boolean);
+    const notes = [g.msg && '정부24 공공서비스: ' + g.msg, w.msg && '복지로 복지서비스: ' + w.msg].filter(Boolean); // 하나라도 못 받았으면 알린다
     return {ok: true, capped: false, notes, rows: rows.slice(0, 300).map(r => ({id: r.id, name: r.name, org: r.org, orgType: r.orgType, due: r.due, sum: r.sum, date: r.date, sub: r.sub, url: r.url, rank: r.rank}))};
   }
   // 법제처 행정규칙(고시·훈령·예규)·법령해석례: 낱말마다 최대 3쪽(300건). 이름·안건명 검색이라 주제 낱말이 든 것만 온다.
@@ -340,9 +338,9 @@
     if (p.busy) { if (force) p.again = true; return; }
     if (window.BWYFGW_DEMO) { p.tried.add(polTrySig()); polDemo(); if (S.view === 'policy') renderMain(); else if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); if (typeof renderNav === 'function') renderNav(); return; }
     const keys = polKeys(), topic = polTopicNow(), region = R.POLICY_REGIONS.find(r => r.id === p.region) || R.POLICY_REGIONS[0];
-    const sig0 = polTrySig(), moved = () => polTrySig() !== sig0; // 받는 사이 주제·관점을 바꿨는지
-    p.tried.add(sig0);
-    p.busy = 1;
+    const sig0 = polTrySig(), mine = () => policyState() === p, moved = () => !mine() || polTrySig() !== sig0; // 받는 사이 주제·관점(또는 계정)을 바꿨는지
+    const mark = () => { p.tried.add(sig0); (p.triedAt = p.triedAt || {})[sig0] = Date.now(); };
+    mark();
     const jobs = [];
     // 법률안: 늘어난 주제를 고르려면 기본 주제 모두가 필요하다(+ 직접 입력 주제)
     const base = polTopicBase(), loadTopics = [...polLoadTopics(topic)]; // 복사본에 더한다(polLoadTopics 는 공용 기본 목록을 그대로 돌려줄 수 있다)
@@ -401,13 +399,14 @@
     let i = 0, lastPaint = Date.now();
     const policyPaint = () => { if (S.view === 'policy') renderMain(); else if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); if (typeof renderNav === 'function') renderNav(); /* 왼쪽 메뉴의 마감 임박 숫자 */ const sb = $('#polConnBox #extPubBox'); if (sb && !sb.contains(root.activeElement) && typeof extPubLoad === 'function') extPubLoad(); /* 열린 연결 창의 받은 상태만 고친다(입력 중인 키는 그대로) */ };
     const typing = () => { const a = root.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+    p.busy = 1; // 목록을 만들다 예외가 나도 '받는 중'에 갇히지 않게 try 바로 앞에서 켠다
     try {
       policyPaint();
       await Promise.all(Array.from({length: 3}, async () => {
         while (i < jobs.length && !moved()) { // 바꿨으면 남은 것은 두고 새 주제부터 받는다
           const j = jobs[i++];
           try { if (typeof j === 'function') await j(); else { polProgMark(j, 'run'); polProgPaint(); await j.run(); } } catch { /* 한 묶음 실패는 그 칸에만 보인다 */ }
-          if (typeof j !== 'function') {
+          if (typeof j !== 'function' && mine()) {
             polProgMark(j, 'done');
             // 화면 전체는 3초에 한 번까지만 다시 그린다. 글을 쓰는 중이면 건너뛰고 진행 표시만 고친다.
             if (S.view === 'policy' && !typing() && Date.now() - lastPaint > 3000) { lastPaint = Date.now(); policyPaint(); } else polProgPaint();
@@ -415,12 +414,14 @@
         }
       }));
     }
-    finally { p.busy = 0; clearInterval(p.progTimer); p.progTimer = 0; if (p.prog) p.prog.end = Date.now(); if (moved()) p.tried.delete(sig0); polCacheTidy(); }
-    if (p.again) { p.again = false; policyLoad(true); return; }
+    finally { p.busy = 0; clearInterval(p.progTimer); p.progTimer = 0; if (p.prog) p.prog.end = Date.now(); if (moved()) p.tried.delete(sig0); else mark(); /* 끝난 때부터 세어야 6시간 뒤 이번에 받은 것이 모두 오래된 것이 된다 */ if (mine()) polCacheTidy(); }
+    if (p.again && mine()) { p.again = false; policyLoad(true); return; }
     policyPaint();
+    // 정책 동향 화면은 다시 그리며 새 주제를 이어 받지만 홈 카드는 그렇지 않아 여기서 부른다.
+    if (S.view === 'home' && moved() && !(typeof homeOff === 'function' && homeOff('policy')) && typeof policyHomeKick === 'function') policyHomeKick();
   }
-  // 자동으로 받기는 같은 조건(주제·지역·키 유무·확장 지원 여부)에서 한 번만 한다. 실패해도 되풀이하지 않고 [새로 받기]를 기다린다.
-  const polTrySig = () => { const p = policyState(), k = polKeys(), t = polTopicNow(); return [t.label, t.words.join(','), p.region + (p.role === 'field' && p.region !== 'bucheon' ? '+bucheon' : ''), k.dataGo ? 'd' : '-', k.assembly ? 'a' : '-', polExtHas('polsrc') ? 'e' : '-'].join('|'); };
+  // 자동으로 받기는 같은 조건(주제·지역·키 유무·확장 지원 여부)에서 한 번만 한다. 실패해도 되풀이하지 않고 [새로 받기]를 기다리되, POL_TTL 이 지난 시도는 여기서 지워 화면을 열어 두어도 다시 받게 한다.
+  const polTrySig = () => { const p = policyState(), k = polKeys(), t = polTopicNow(), s = [t.label, t.words.join(','), p.region + (p.role === 'field' && p.region !== 'bucheon' ? '+bucheon' : ''), k.dataGo ? 'd' : '-', k.assembly ? 'a' : '-', polExtHas('polsrc') ? 'e' : '-'].join('|'); if (p.triedAt && Date.now() - p.triedAt[s] > POL_TTL) p.tried.delete(s); return s; };
   const polPopOk = c => c && c.ok && Array.isArray(c.bucheon) && c.bucheon.length && c.bucheon.every(r => r && Number.isFinite(r.youth) && Number.isFinite(r.young)) ? c : null;
   const polTopicGroup = t => R.policyPopProfile(t && t.id).main;
   const polAge = t => { const g = polTopicGroup(t); return [g.id, g.label]; };
@@ -474,7 +475,7 @@
   const polFilterText = () => { const p = policyState(); return [p.mon ? `${polYmText(p.mon)} 발의` : '', p.st ? `처리 결과 '${p.st}'` : '', p.q.trim() ? `낱말 '${p.q.trim()}'` : ''].filter(Boolean).join(' · '); };
   const polNoMatch = () => `<div class="empty pol-empty"><b>조건에 맞는 자료가 없습니다</b>${esc(polFilterText())}<div class="acts u-jc-center"><button class="btn sm" data-act="polFilterClear">거르기 풀기</button></div></div>`;
   // 지난 방문 뒤에 나온 자료에 '새' 표시(입법예고·지원 서비스·조사 문항의 날짜는 마감·등록일이라 제외, 부처 입법예고는 접수 시작일로 본다)
-  const polNew = (r, kind) => { const p = policyState(), d = kind === 'mnotice' ? r.from : r.date; return !!(p.prev && d && d > p.prev && !['notice', 'benefit', 'survey'].includes(kind)); };
+  const polNew = (r, kind) => { const p = policyState(), d = kind === 'mnotice' ? r.from : r.date; return !!(p.prev && d && d >= p.prev && !['notice', 'benefit', 'survey'].includes(kind)); };
   const polNewBadge = (r, kind) => (polNew(r, kind) ? '<span class="bdg info pol-new">새</span> ' : '');
   // v1.108 피드 목록(입법예고·청원·연구보고서·정부 발표): 한 줄 모양이 같다. 입법예고는 마감 임박 순에 D-일수를 보인다.
   function polFeedLi(r, kind, t8, cls = 'pol-row') {
@@ -482,21 +483,23 @@
     const home = cls !== 'pol-row', cd = home ? 'hmp-d' : 'pol-d', ct = home ? 'hmp-t2' : 'pol-t', cs = home ? 'hmp-c' : 'pol-sub';
     const left = dl ? `<span class="${cd} pol-dd ${dd !== null && dd <= 3 ? 'hot' : ''}">${esc(R.policyDdayText(dd) || '마감 미표기')}</span>` : `<span class="${cd}">${esc(R.policyDateText(r.date))}</span>`;
     const body = `${left}<span class="${ct}">${home ? '' : polNewBadge(r, kind)}${r.tag ? `<span class="bdg ${r.tag === '재단' ? 'check' : 'info'}">${esc(r.tag)}</span> ` : ''}${esc(r.name)}</span><span class="${cs}">${esc(nt && r.due ? '의견 제출 ~' + R.policyDateText(r.due) + ' · ' + r.sub : (kind === 'gov' || kind === 'benefit') && r.sum ? r.sub + ' · ' + r.sum : r.sub)}</span>${href && !home ? ic('ext') : ''}`;
-    const pin = !home && typeof polPin === 'function' ? polPin(R.POLICY_FEEDS[kind] ? R.POLICY_FEEDS[kind].label : kind, (typeof POL_SRC === 'object' && POL_SRC[kind]) || '', r.name, r.date, href) : '';
+    const pin = !home && typeof polPin === 'function' ? polPin(R.POLICY_FEEDS[kind] ? R.POLICY_FEEDS[kind].label : kind, (typeof POL_SRC === 'object' && POL_SRC[kind]) || '', r.name, r.date || (nt ? r.due : ''), href, kind === 'grant' && r.due ? `접수 ~${R.policyDateText(r.due)} ${r.time || ''}` : '') : '';
     return href ? `<li class="pol-li"><a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${body}</a>${pin}</li>` : `<li class="pol-li"><div class="${cls}">${body}</div>${pin}</li>`;
   }
   const polTry = t => (t.custom && t.words.some(w => w.includes(' ')) ? ' 띄어 쓴 낱말이 모두 든 것만 찾았습니다. 쉼표로 나누면 하나라도 든 것을 찾습니다.' : '');
   // 새로 받지 못했어도 전에 받은 목록은 가리지 않고, 그 사실을 함께 알린다.
   const polOldNote = err => (err ? `<span class="pol-warn">${esc('새로 받지 못해 전에 받은 자료입니다(' + err + ').')}</span> ` : '');
+  // 공모사업은 주제 낱말이 든 것이 있으면 그것만 먼저 보인다(p.gs: 사람이 고른 범위 'tag'·'all', 주제를 바꾸면 처음으로).
+  const polGrantOnly = rows => (policyState().gs || (rows.some(r => r.tag) ? 'tag' : 'all')) === 'tag';
   function polFeedList(tab, topic) {
     const p = policyState(), f = R.POLICY_FEEDS[tab], keys = polKeys(), c = polFeedCache(tab, topic), err = polFeedErr(tab, topic), t8 = polYmd8(), demo = !!window.BWYFGW_DEMO;
     const empty = (title, detail, button = '') => `<div class="empty pol-empty"><b>${esc(title)}</b>${esc(detail)}${button && `<div class="acts u-jc-center">${button}</div>`}</div>`;
     const need = f.key === 'ext' || (tab === 'gov' && (c || polExtHas('press'))) ? false : f.key === 'asm' ? !keys.assembly : f.key === 'youth' ? !keys.youth : !keys.dataGo, want = f.key === 'asm' ? 'assembly' : f.key === 'youth' ? 'youth' : 'dataGo';
     if (need && !demo) return empty(f.key === 'asm' ? '열린국회 연결이 필요합니다' : f.key === 'youth' ? '온통청년 연결이 필요합니다' : '공공데이터 연결이 필요합니다', f.key === 'asm' ? '열린국회 키를 연결하면 입법예고·청원·연구보고서를 볼 수 있습니다.' : f.key === 'youth' ? '온통청년 청년정책 인증키를 연결하면 부천 거주자가 신청할 수 있는 청년정책을 볼 수 있습니다.' : '공공데이터 키를 연결하면 정책브리핑 정책뉴스를 볼 수 있습니다.', `<button class="btn sm primary" data-act="polConnOpen" data-v="${want}">데이터 연결하기</button>`);
     if (!c || (err && !(c.rows || []).length)) return !err && p.busy ? `<div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>` : empty(err ? '조회 못 함' : '아직 받지 않았습니다', err || '', `<button class="btn sm" data-act="polRefresh">${err ? '다시 받기' : '받기'}</button>`);
-    const all = R.policyFeedSort(tab, c.rows, t8), rows = polFilterRows(all, tab);
+    const all = R.policyFeedSort(tab, c.rows, t8).filter(r => tab !== 'grant' || r.tag || !polGrantOnly(c.rows)), rows = polFilterRows(all, tab);
     if (all.length && !rows.length) return polNoMatch();
-    if (!rows.length) return empty('해당하는 자료가 없습니다', tab === 'grant' ? '지금 신청할 수 있는 공모가 없습니다.' : tab === 'council' ? `제목에 '${topic.words.join("', '")}'이나 재단·시설 이름이 든 의안을 찾지 못했습니다.` : /notice$/.test(tab) ? `의견을 받고 있는 '${topic.words.join("', '")}' ${f.label}가 없습니다.` : `'${(tab === 'gov' && !topic.custom ? R.policyGovWords(topic) : topic.words).join("', '")}'이(가) 들어간 자료가 없습니다.` + polTry(topic));
+    if (!rows.length) return empty('해당하는 자료가 없습니다', tab === 'grant' ? c.rows.length ? `이름에 '${topic.words.join("', '")}'이(가) 든 공모는 지금 없습니다.` : '지금 신청할 수 있는 공모가 없습니다.' : tab === 'council' ? `제목에 '${topic.words.join("', '")}'이나 재단·시설 이름이 든 의안을 찾지 못했습니다.` : /notice$/.test(tab) ? `의견을 받고 있는 '${topic.words.join("', '")}' ${f.label}가 없습니다.` : `'${(tab === 'gov' && !topic.custom ? R.policyGovWords(topic) : topic.words).join("', '")}'이(가) 들어간 자료가 없습니다.` + polTry(topic));
     const shown = rows.slice(0, p.more);
     const other = tab === 'grant' && !all.some(r => r.tag) ? `<b>이름에 '${esc(topic.words.join("', '"))}'이(가) 든 공모는 지금 없습니다.</b> 접수 중인 다른 공모를 보여 드립니다. ` : '';
     const warn = polOldNote(err) + (c.notes || []).map(n => `<span class="pol-warn">${esc(n)} (이 자료는 빼고 보여 드립니다)</span> `).join('');

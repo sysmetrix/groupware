@@ -141,7 +141,7 @@ test('공모사업: 다른 지역 지자체 것은 빼고, 주제 먼저·마감
 test('모아보기·현황판·근거: 새 종류가 맞는 자리와 상태로 나온다', () => {
   const tag = {id: 'g1', name: '청소년 공모', org: '예시부', due: '20261224', date: '20261201', sub: 's', url: '', tag: '주제'};
   const o = {t8: T, mnotice: [{id: '1', name: '가령', due: '20261224', date: '20261224', sub: '예시부', url: ''}], council: [{id: 'c', name: '재단 출연안', date: '20260821', tag: '재단', sub: '기타', url: ''}], grant: [tag, {...tag, id: 'g2', name: '무관 공모', due: '', tag: ''}], miss: {}};
-  assert.deepEqual(R.policyAllFeed(o).map(x => [x.label, x.name]), [['부처 입법예고', '가령'], ['공모사업', '청소년 공모'], ['부천시의회', '재단 출연안']]);
+  assert.deepEqual(R.policyAllFeed(o).map(x => [x.label, x.name]), [['공모사업', '청소년 공모'], ['부천시의회', '재단 출연안'], ['부처 입법예고', '가령']]);
   const by = x => Object.fromEntries(R.policyBoard(x).flatMap(g => g.rows).map(r => [r.id, r])), b = by(o);
   assert.deepEqual(['mnotice', 'council', 'grant'].map(k => [b[k].n, b[k].gist]), [[1, '7일 안 마감 1건 · 가장 빠른 D-2'], [1, '재단 관련 1건 · 그 밖의 주제 관련 0건'], [2, '주제 관련 1건 · 7일 안 마감 1건 · 가장 빠른 D-2']]);
   const none = by({t8: T, miss: {council: '조회 못 함'}}).council;
