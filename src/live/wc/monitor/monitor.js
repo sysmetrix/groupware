@@ -4,9 +4,13 @@
 
   const MON_FRESH = 10 * 60000;
   const monRuns = []; // 이번에 연 동안의 도구 실행(이름·성공 여부만, 저장하지 않음)
-  const monState = () => { if (!S.mon || S.mon.owner !== currentKey) { S.mon = {owner: currentKey, sel: '', all: false, res: null, resErr: false, sub: null, at: 0, busy: false, fresh: false}; monRuns.length = 0; } return S.mon; };
+  const monOut = new Set(); // 비서 대화 밖(명령줄·다른 AI 도구)에서 시킨 조회 가운데 지금 도는 것
+  const monDoneAt = {}; // 담당마다 조회가 막 끝난 때. 짧은 조회도 빛이 한 번은 지나가게 한다
+  const monState = () => { if (!S.mon || S.mon.owner !== currentKey) { S.mon = {owner: currentKey, sel: '', all: false, res: null, resErr: false, sub: null, at: 0, busy: false, fresh: false}; monRuns.length = 0; monOut.clear(); for (const k of Object.keys(monDoneAt)) delete monDoneAt[k]; } return S.mon; };
   /** 도구 하나가 끝났다(core/usage.js가 알린다). */
-  function monNote(kind, key) { const ok = !String(key).endsWith(':err'), m = monState(); monRuns.push({at: Date.now(), name: String(key).replace(/:err$/, ''), ok, by: kind === 'toolAi' ? 'AI' : '조회'}); if (monRuns.length > 60) monRuns.shift(); if (m) monLive(); }
+  function monNote(kind, key) { const ok = !String(key).endsWith(':err'), m = monState(); monRuns.push({at: Date.now(), name: String(key).replace(/:err$/, ''), ok, by: kind === 'toolAi' ? 'AI' : '조회'}); if (monRuns.length > 60) monRuns.shift(); const who = R.monAgentOfTool(monRuns[monRuns.length - 1].name); if (who) monDoneAt[who] = Date.now(); if (m) monLive(); }
+  /** 대화 밖에서 시킨 조회가 시작됐다(chat/share.js). 돌려주는 함수를 끝날 때 부른다. */
+  function monBegin(name) { monState(); const run = {name, state: 'run'}; monOut.add(run); monLive(); return () => { monOut.delete(run); monLive(); }; }
 
   function monGather() {
     const m = monState(), d = (S.raw && S.raw.data) || {}, un = S.a.unknown || {}, lists = (S.a.approval && S.a.approval.lists) || {}, sub = lists.submitted, unknown = {}, no = '읽지 못했습니다';
@@ -29,7 +33,7 @@
     return {items, unknown};
   }
   const monLabels = () => Object.fromEntries([...CHAT_TOOLS.values()].map(t => [t.name, t.label || t.name]));
-  const monMsg = () => { const st = S.chat; return st && st.busy ? st.activeReply || st.msgs[st.msgs.length - 1] || null : null; };
+  const monMsg = () => { const st = S.chat, m = st && st.busy ? st.activeReply || st.msgs[st.msgs.length - 1] || null : null; return monOut.size ? {tools: [...((m && m.tools) || []), ...monOut], team: m && m.team} : m; };
   const monHm = at => { const k = new Date(at + 9 * 3600000).toISOString(); return k.slice(0, 10) === today() ? k.slice(11, 16) : `${Number(k.slice(5, 7))}/${Number(k.slice(8, 10))} ${k.slice(11, 16)}`; };
 
   // ---------- 지도: 일 한 건이 가닥 하나 ----------
@@ -81,14 +85,24 @@
     }
     for (const r of root.querySelectorAll('#monList .mon-r')) r.classList.toggle('on', !!key && r.dataset.k === key);
   }
-  /** 가닥을 따라 흐르는 빛. once: 방금 고른 일이 어디로 가는지 한 번. 그 밖에는 일하는 담당의 가닥에서만 이어진다. */
+  /**
+   * 가닥을 따라 흐르는 빛. once: 방금 고른 일이 어디로 가는지 한 번. 그 밖에는 일하는 담당의 가닥에서 이어진다.
+   * 조회는 1초도 안 걸리는 일이 많아, 끝났다고 바로 끄지 않고 가던 빛은 끝까지 보낸다. 3초 안에 끝난 조회는 이 화면을 막 연 때도 한 번 보인다.
+   */
   function monFlow(once = false) {
     const svg = $('#monWire'); if (!svg || !svg.monKeys || !monView || (typeof motionOff === 'function' && motionOff())) return;
-    const ag = R.monAgents({msg: monMsg()}), {items, g} = monView, sel = monState().sel;
-    const run = (list, cls) => list.slice(0, 80).forEach((x, i) => { const p = svg.monKeys.get(x.key); if (!p) return; const c = p.cloneNode(); c.removeAttribute('style'); c.setAttribute('class', 'run ' + cls); c.style.setProperty('--i', i % 12); if (cls === 'once') c.addEventListener('animationend', () => c.remove(), {once: true}); svg.append(c); });
-    if (once) { svg.querySelectorAll('.run.once').forEach(p => p.remove()); if (sel) run(items.filter(x => g.of(x, sel)), 'once'); return; }
-    const live = items.filter(x => ag[x.agent].live), sig = live.map(x => x.key).join() + svg.getAttribute('width'); if (svg.monRun === sig) return;
-    svg.monRun = sig; svg.querySelectorAll('.run.loop').forEach(p => p.remove()); run(live, 'loop');
+    const {items, g, lay} = monView, sel = monState().sel, whose = new Map(items.map(x => [x.key, x]));
+    const run = (want, cls, who = '') => lay.strands.filter(s => want(whose.get(s.key))).slice(0, 80).forEach((s, i) => { const p = svg.monKeys.get(s.id); if (!p) return; const c = p.cloneNode(); c.removeAttribute('style'); c.setAttribute('class', 'run ' + cls); c.dataset.who = who; c.style.setProperty('--i', i % 12); if (cls === 'once') c.addEventListener('animationend', () => c.remove(), {once: true}); svg.append(c); });
+    if (once) { svg.querySelectorAll('.run.once').forEach(p => p.remove()); if (sel) run(x => g.of(x, sel), 'once'); return; }
+    const ag = R.monAgents({msg: monMsg()}), shape = lay.height + '/' + svg.getAttribute('width') + '/' + lay.strands.length;
+    if (svg.monShape !== shape) { svg.monShape = shape; svg.querySelectorAll('.run.loop').forEach(p => p.remove()); } // 가닥의 자리가 바뀌면 옛 자리의 빛은 지운다
+    for (const who of Object.keys(ag)) {
+      const lit = [...svg.querySelectorAll(`.run.loop[data-who="${who}"]`)], just = Date.now() - (monDoneAt[who] || 0) < 3000;
+      if (ag[who].live) { if (lit.some(p => p.monEnd)) lit.forEach(p => p.remove()); if (!lit.length || lit[0].monEnd) run(x => x.agent === who, 'loop', who); continue; }
+      if (!lit.length && just) { run(x => x.agent === who, 'loop', who); lit.push(...svg.querySelectorAll(`.run.loop[data-who="${who}"]`)); }
+      delete monDoneAt[who];
+      for (const p of lit) if (!p.monEnd) { p.monEnd = true; p.addEventListener('animationiteration', () => p.remove(), {once: true}); }
+    }
   }
   /** 가리키면 이어진 길이 켜지고, 가닥 위에서는 그 일이 무엇인지 보인다. 누르면 연다(#monHit의 data-act). */
   function monListen(map) {

@@ -58,7 +58,7 @@ test('가닥의 길은 상태 칸 뒤로 이어지고, 마우스에 가장 가�
   assert.equal(monStrandAt([s, e], x, 150, 105), null, '상태 칸 위에서는 칸이 먼저다'); assert.equal(monStrandAt([s, e], x, 20, 90), null); assert.equal(monStrandAt([e], x, 250, 60), null, '차례가 없는 일은 오른쪽에 없다'); assert.equal(monStrandAt([s], x, -5, 10), null);
 });
 test('담당 상태: 지금 하는 일은 실행 중으로, 끝난 일은 시각과 성공 여부로', () => {
-  assert.equal(monAgentOfTool('list_mail'), 'docs'); assert.equal(monAgentOfTool('없음'), '');
+  assert.equal(monAgentOfTool('list_mail'), 'docs'); assert.equal(monAgentOfTool('없음'), ''); assert.deepEqual(['get_expense_audit', 'get_budget_ledger', 'list_temp_docs', 'list_my_reservations', 'get_workflow', 'get_policy_trends', 'small_talk'].map(monAgentOfTool), ['money', 'money', 'docs', 'schedule', 'work', '', ''], 'AI 팀 명단에 없는 조회도 맡은 담당이 있다');
   const labels = {list_mail: '메일 목록 확인', get_budget: '예산 확인'}, a = monAgents({runs: [{at: 1, name: 'list_mail', ok: true}, {at: 2, name: 'get_budget', ok: false}], labels}); assert.deepEqual([a.docs.state, a.docs.text, a.money.state, a.people.state], ['ok', '메일 목록 확인', 'err', '']); assert.ok(TEAM_AGENT_IDS.every(id => !a[id].live));
   const b = monAgents({msg: {tools: [{name: 'list_mail', label: '메일 목록 확인', state: 'run'}, {name: 'get_budget', state: 'ok'}], team: {endedAt: 0, steps: [{role: 'work', agent: 'people', state: 'run'}, {role: 'work', agent: 'docs', state: 'run'}]}}, labels});
   assert.deepEqual([b.docs.live, b.docs.text, b.people.live, b.money.live], [true, '메일 목록 확인', true, false]); assert.equal(monAgents({msg: {tools: [], team: {endedAt: 5, steps: [{role: 'work', agent: 'people', state: 'run'}]}}}).people.live, false);
