@@ -23,11 +23,11 @@
     const {args, dropped, missing} = R.shareArgs(def.params, raw);
     if (missing.length) return no(`필요한 값이 없습니다: ${missing.join(', ')}`, 'BAD_ARGS');
     if (!await chatWait(() => S.a, 15000)) return no('그룹웨어 자료를 아직 읽지 못했습니다. 로그인 상태를 확인하고 잠시 뒤 다시 시도하세요.', 'NOT_READY');
-    const st = chatState(), owner = S.userKey, level = shareLevel(), who = String(app || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 30) || '다른 AI 도구'; let res, timer;
+    const st = chatState(), owner = S.userKey, level = shareLevel(), lit = typeof monBegin === 'function' ? monBegin(name) : null, who = String(app || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 30) || '다른 AI 도구'; let res, timer;
     st.autoTool = (st.autoTool || 0) + 1; // 본문을 외부 AI로 보내지 않는 자동화와 같은 자리(understand.js cuMode)
     try { res = await Promise.race([Object.prototype.hasOwnProperty.call(SHARE_CARD, name) ? SHARE_CARD[name](args, a => def.run(a, {S, now: new Date(), userText: '', viaAi: false})) : def.run(args, {S, now: new Date(), userText: '', viaAi: false, auto: true}), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('시간이 너무 오래 걸립니다')), 25000); })]); }
     catch (e) { logError('share.' + name, e.message); res = no('처리하지 못했습니다: ' + String(e.message || e).slice(0, 100)); }
-    finally { clearTimeout(timer); st.autoTool = Math.max(0, (st.autoTool || 1) - 1); }
+    finally { if (lit) lit(); clearTimeout(timer); st.autoTool = Math.max(0, (st.autoTool || 1) - 1); }
     if (S.userKey !== owner || S.chat !== st) return no('사용자가 바뀌어 결과를 버렸습니다.', 'CHANGED');
     if (shareLevel() !== level) return no('조회하는 동안 설정이 바뀌어 결과를 버렸습니다.', 'CHANGED');
     if (!res || typeof res !== 'object') res = no('결과를 받지 못했습니다.');

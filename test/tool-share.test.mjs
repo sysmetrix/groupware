@@ -75,6 +75,10 @@ test('요약만이면 준비한 일과 실패 이유에도 제목과 이름이 �
 test('로그인 정보를 읽기 전에는 꺼졌다고 하지 않는다', async () => {
   const e = env(); e.ctx.S.userKey = 'default'; const r = await e.shareCall('list_mail', {}); assert.equal(r.code, 'NOT_READY'); assert.equal(e.calls.length, 0);
 });
+test('밖에서 시킨 조회도 업무 흐름 지도에 시작과 끝을 알리고, 실패하거나 막혀도 켜진 채 남지 않는다', async () => {
+  const e = env(), on = []; let live = 0; e.ctx.monBegin = n => { on.push(n); live++; return () => { live--; }; };
+  await e.shareCall('list_mail', {}); e.ctx.CHAT_TOOLS.get('list_mail').run = async () => { assert.equal(live, 1); throw new Error('x'); }; assert.equal((await e.shareCall('list_mail', {})).ok, false); await e.shareCall('read_mail', {}); assert.deepEqual(on, ['list_mail', 'list_mail']); assert.equal(live, 0);
+});
 test('답에는 이유 값이 있고, 줄 자료는 제목·이름까지 줄 때만 있다', async () => {
   const f = await env().shareCall('list_mail', {}); assert.equal(f.code, 'OK'); assert.deepEqual(JSON.parse(JSON.stringify(f.rows)), [{title: '제목'}]); assert.ok(!('rows' in await env({level: 'summary'}).shareCall('list_mail', {})));
   assert.equal((await env({level: 'off'}).shareCall('list_mail', {})).code, 'OFF'); assert.equal((await env().shareCall('prepare_leave_request', {})).code, 'BAD_ARGS'); const b = await env().shareCall('read_mail', {}); assert.equal(b.code, 'BLOCKED'); assert.match(b.text, /본문이 밖으로/);

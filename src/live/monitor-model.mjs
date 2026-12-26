@@ -3,6 +3,7 @@
 // 약속: 한 건은 한 번만 세고(열쇠로 겹침 제거), 앞 두 단의 합은 늘 같다. 읽지 못한 곳은 0건이 아니라 '확인 불가'다.
 import {approvalStatus, dayNumber} from './briefing.mjs';
 import {TEAM_AGENTS} from './agent-team.mjs';
+import {shareBundleOf} from './tool-share.mjs';
 
 export const MON_DONE_DAYS = 7;
 /** 들어온 곳. agent: 살피는 비서 담당(TEAM_AGENTS). */
@@ -125,8 +126,9 @@ export function monStrandAt(strands, x, px, py, within = 9) {
 }
 
 // ---------- 담당이 하는 일 ----------
-/** 도구를 맡은 담당. 여러 담당이 아니면 첫 담당, 팀에 없는 도구는 이름으로 짐작하지 않고 ''. */
-export const monAgentOfTool = name => (TEAM_AGENTS.find(a => a.tools.includes(name)) || {id: ''}).id;
+const MON_BUNDLE = {gw_today: 'work', gw_docs: 'docs', gw_schedule: 'schedule', gw_attendance: 'people', gw_budget: 'money'};
+/** 도구를 맡은 담당. AI 팀 명단에 없는 도구(지출 점검·집행 내역 등)는 중앙 기능표의 업무 묶음으로 찾고, 거기에도 없으면 ''(정책 동향·대화). */
+export const monAgentOfTool = name => (TEAM_AGENTS.find(a => a.tools.includes(name)) || {id: MON_BUNDLE[(shareBundleOf(name) || {}).id] || ''}).id;
 const MON_TYPE = {기안: 'docs', 메일: 'docs', 검증: 'docs', 근태: 'people', 지출: 'money', 자원: 'schedule'};
 /**
  * 담당마다 지금 상태. msg: 비서가 만들고 있는 답(없으면 null), runs: 이번에 연 동안의 도구 실행 [{at, name, ok, by}].

@@ -432,6 +432,7 @@
     "monitor": {
       "role": "업무 흐름: 그룹웨어의 일을 들어온 곳·담당·상태·차례로 이은 지도",
       "exports": [
+        "monBegin",
         "monEnsure",
         "monLive",
         "monNote",
