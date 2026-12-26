@@ -10,7 +10,7 @@ const scriptPath = path.join(root, 'scripts', '90-menu-smoke.browser.js');
 const viewsPath = path.join(root, 'src', 'live', 'wc', 'core/views.js');
 // v1.23: 홈 다음에 핵심 4(할 일·일정·예약·근태·연차·예산 집행), 그 뒤에 문서·소통(결재·메일·찾기·보고)과 설정. 배열 순서 = 숫자 단축키 순서.
 // v1.115: 정책 동향이 보고 안의 탭에서 왼쪽 메뉴(문서·소통, 보고 바로 아래)로 나왔다. VIEWS 앞 9개가 숫자 1~9로 열리는 메뉴이며 Alt+숫자도 호환된다.
-const sidebar = ['home', 'today', 'calendar', 'attendance', 'budget', 'approval', 'report', 'policy', 'settings'];
+const sidebar = ['home', 'today', 'calendar', 'attendance', 'budget', 'approval', 'report', 'policy', 'settings', 'monitor'];
 const subtabs = ['mail', 'notifications', 'bbs', 'search', 'docs', 'people', 'mytodo', 'board', 'resource', 'gcal', 'gsync', 'briefing', 'overview'];
 
 test('work90 menu smoke is syntactically valid and read-only', async () => {
@@ -35,5 +35,5 @@ test('work90 menu smoke matches the 10 sidebar and ten embedded-view contracts',
   // 왼쪽 메뉴 9개가 VIEWS 맨 앞에 있어야 숫자 단축키 1~9가 메뉴 순서와 같다.
   assert.deepEqual(declared.slice(0, 9), sidebar.slice(0, 9));
   assert.equal(declared[7], 'policy');
-  assert.match(views, /const NAV_GROUPS = \[\['', \['home'\]\], \['핵심', \['today', 'calendar', 'attendance', 'budget'\]\], \['문서·소통', \['approval', 'report', 'policy'\]\]\];/);
+  assert.match(views, /const NAV_GROUPS = \[\['', \['home', 'monitor'\]\], \['핵심', \['today', 'calendar', 'attendance', 'budget'\]\], \['문서·소통', \['approval', 'report', 'policy'\]\]\];/);
 });

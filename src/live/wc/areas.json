@@ -153,8 +153,10 @@
         "attDayJudge",
         "attIsDayOff",
         "attPickBinder",
-        "attTodayText", "attUpcoming",
-        "leaveTypesText", "welfareText",
+        "attTodayText",
+        "attUpcoming",
+        "leaveTypesText",
+        "welfareText",
         "loadAttendance",
         "quickAttendanceApplication",
         "vAttendance",
@@ -330,7 +332,9 @@
         "chatCut",
         "chatDayTimer",
         "chatKey",
+        "chatLim",
         "chatMode",
+        "chatNotReady",
         "chatNoteFromView",
         "chatOnHome",
         "chatRefresh",
@@ -363,10 +367,12 @@
       "role": "설정·보고서·자동화",
       "exports": [
         "autoFormInput",
+        "autoList",
         "autoStartTimer",
         "autoTimer",
         "briefFrame",
-        "briefExportText", "briefHtml",
+        "briefExportText",
+        "briefHtml",
         "extConnCall",
         "extConnList",
         "extConnLoad",
@@ -418,6 +424,15 @@
         "outlookNewsKick",
         "outlookStatusInput",
         "weatherHomeHtml"
+      ]
+    },
+    "monitor": {
+      "role": "업무 흐름: 그룹웨어의 일을 들어온 곳·담당·상태·차례로 이은 지도",
+      "exports": [
+        "monEnsure",
+        "monLive",
+        "monNote",
+        "vMonitor"
       ]
     }
   }

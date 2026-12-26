@@ -6,7 +6,7 @@
 
 export const SHARE_BUNDLES = [
   {id: 'gw_today', label: '오늘·할 일', kind: 'read', about: '오늘 요약, 브리핑, 처리할 일, 개인 ToDo, 마감, 주간 실적', tools: {
-    get_overview: '오늘 전체 요약', run_briefing: '브리핑. kind(morning|evening|week)', plan_priorities: '먼저 할 일 순서', list_tasks: '처리할 일. state(urgent|todo|check|wait|all), area(결재|메일|근태|공지), need(reply), limit',
+    get_overview: '오늘 전체 요약', get_workflow: '일이 어디서 멈췄고 누구 차례인지. stage(now|mine|check|other|done), who, limit', run_briefing: '브리핑. kind(morning|evening|week)', plan_priorities: '먼저 할 일 순서', list_tasks: '처리할 일. state(urgent|todo|check|wait|all), area(결재|메일|근태|공지), need(reply), limit',
     list_todos: '그룹웨어 개인 ToDo. scope(open|due|week|important|plan|done), kind, biz(사업명)', list_deadlines: '다가오는 마감. days, include_overdue, limit', check_risks: '놓치기 쉬운 일', list_missing_reports: '결과보고가 확인되지 않은 내 계획서(저장된 자료 기준)', list_alerts: '알림. limit', get_weekly_summary: '주간·월간·연간 업무 실적. week(this|last), period(올해|작년|지난달|12월|작년 1월부터 3월), draft', get_data_status: '자료 기준 시각과 읽지 못한 영역', refresh_data: '그룹웨어 자료를 지금 다시 읽기', list_automations: '정해 둔 자동화 목록'}},
   {id: 'gw_docs', label: '메일·결재·문서', kind: 'read', about: '메일 목록, 결재함, 공지·게시판, 문서 검색(목록만, 본문은 읽지 않음)', tools: {
     list_mail: '받은 메일 목록. filter(unread|today|attach|recent), from, date, important, limit', list_sent_mail: '보낸 메일. date, end, query', list_mail_receipts: '수신확인. person', list_approvals: '결재함. queue(pending|myReceipt|deptWaiting|distWaiting|sendWaiting|submitted|viewing|all), status, limit',

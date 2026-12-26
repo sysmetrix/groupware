@@ -185,6 +185,7 @@
   // 대화 영역만 다시 그린다. 입력창(값·선택·포커스·IME)은 건드리지 않는다.
   function chatRefresh(force) {
     if (chatSoonTimer) { clearTimeout(chatSoonTimer); chatSoonTimer = 0; }
+    if (typeof monLive === 'function') monLive();
     const log = $('#chLog');
     if (!log) { // 꺼 둔 대화창으로 질문이 들어왔다: 홈을 다시 그려 대화창을 보인다
       if (S.view === 'home' && typeof homeOff === 'function' && homeOff('chat') && chatOnHome()) { renderMain(); const sec = $('.hm3-chat'); if (sec && typeof sec.scrollIntoView === 'function') sec.scrollIntoView({block: 'center'}); }

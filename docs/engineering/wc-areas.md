@@ -4,31 +4,32 @@
 
 ## 영역 사이 의존 (다른 영역 이름을 쓰는 종류 수)
 
-| 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 41 | 20 | 4 | 14 | 46 | 6 | 14 | 15 | 21 | 8 |  |
-| **home** | 41 | · | 15 | 10 | 3 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
-| **todo** | 50 | 6 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |
-| **schedule** | 35 | 3 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
-| **attendance** | 41 | 4 |  | 11 | · |  | 4 | 4 | 1 | 2 |  |  |  |
-| **budget** | 41 | 2 | 7 | 1 |  | · | 3 | 16 | 1 | 2 |  |  |  |
-| **work** | 59 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
-| **drafting** | 25 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |
-| **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |
-| **chat** | 50 | 5 | 12 | 10 | 7 | 3 | 21 | 11 | 3 | · | 4 |  |  |
-| **settings** | 59 | 2 | 2 | 6 |  | 1 |  |  | 1 | 17 | · |  | 1 |
-| **policy** | 22 | 2 | 1 |  |  |  |  |  |  |  | 2 | · | 1 |
-| **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |
+| 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook | monitor |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **core** | · | 9 | 41 | 20 | 4 | 14 | 46 | 6 | 14 | 15 | 21 | 8 |  | 3 |
+| **home** | 41 | · | 15 | 10 | 3 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |  |
+| **todo** | 50 | 6 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |  |
+| **schedule** | 35 | 3 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |  |
+| **attendance** | 41 | 4 |  | 11 | · |  | 4 | 4 | 1 | 2 |  |  |  |  |
+| **budget** | 41 | 2 | 7 | 1 |  | · | 3 | 16 | 1 | 2 |  |  |  |  |
+| **work** | 59 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |
+| **drafting** | 25 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |  |
+| **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |  |
+| **chat** | 50 | 5 | 12 | 10 | 7 | 3 | 21 | 11 | 3 | · | 4 |  |  | 1 |
+| **settings** | 59 | 2 | 2 | 6 |  | 1 |  |  | 1 | 17 | · |  | 1 |  |
+| **policy** | 22 | 2 | 1 |  |  |  |  |  |  |  | 2 | · | 1 |  |
+| **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |  |
+| **monitor** | 15 | 1 | 4 | 2 |  | 1 |  |  | 1 | 4 | 1 |  |  | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 968: 다른 영역 503, 같은 영역 다른 파일 366, 같은 파일 65, 조각 밖 34.
+전체 975: 다른 영역 510, 같은 영역 다른 파일 366, 같은 파일 65, 조각 밖 34.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 154 | 103 | 40 | 2 | 9 |
+| core | 156 | 105 | 40 | 2 | 9 |
 | home | 60 | 51 | 6 | 1 | 2 |
 | todo | 131 | 44 | 76 | 10 | 1 |
 | schedule | 30 | 27 | 2 | 1 | 0 |
@@ -37,12 +38,13 @@
 | work | 59 | 35 | 10 | 7 | 7 |
 | drafting | 36 | 21 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
-| chat | 175 | 77 | 81 | 15 | 2 |
+| chat | 176 | 78 | 81 | 15 | 2 |
 | settings | 48 | 39 | 5 | 1 | 3 |
 | policy | 80 | 15 | 59 | 0 | 6 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
+| monitor | 4 | 4 | 0 | 0 | 0 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (198)
+## 뼈대(core)가 기능 영역을 부르는 곳 (201)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -96,6 +98,9 @@
 | `refreshQueue` | home/today.js | core/events.js |
 | `vHome` | home/home-view.js | core/views.js |
 | `vToday` | home/today.js | core/views.js |
+| `monEnsure` | monitor/monitor.js | core/views.js |
+| `monNote` | monitor/monitor.js | core/usage.js |
+| `vMonitor` | monitor/monitor.js | core/views.js |
 | `polAgeInput` | policy/pop.js | core/events.js |
 | `polCustomInput` | policy/actions.js | core/events.js |
 | `polFilterInput` | policy/policy.js | core/events.js |
@@ -256,7 +261,7 @@
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `actionRow` | home/today.js | attendance |
-| `HOME_ACTS` | home/home-view.js | attendance, budget, chat, core, drafting, outlook, policy, safety, schedule, settings, todo, work |
+| `HOME_ACTS` | home/home-view.js | attendance, budget, chat, core, drafting, monitor, outlook, policy, safety, schedule, settings, todo, work |
 | `homeData` | home/home-view.js | chat |
 | `homeHm` | home/home-view.js | attendance |
 | `homeInfoKick` | home/home-view.js | core |
@@ -304,7 +309,7 @@
 | `snooze` | todo/hide-snooze-undo.js | chat, core |
 | `startFocus` | todo/hide-snooze-undo.js | core |
 | `stopFocus` | todo/hide-snooze-undo.js | core, work |
-| `TD` | todo/todo.js | budget, chat, core, home, work |
+| `TD` | todo/todo.js | budget, chat, core, home, monitor, work |
 | `todoAddFrom` | todo/editor.js | chat, schedule |
 | `todoAfterRefresh` | todo/todo-handlers.js | core |
 | `todoAttachSource` | todo/todo-views.js | core |
@@ -316,15 +321,15 @@
 | `todoDraftPut` | todo/todo.js | core |
 | `todoEnter` | todo/todo-handlers.js | core |
 | `todoFind` | todo/todo.js | budget, core |
-| `todoGwOk` | todo/todo.js | chat, core, home, policy, work |
+| `todoGwOk` | todo/todo.js | chat, core, home, monitor, policy, work |
 | `todoHasChanges` | todo/todo-handlers.js | core |
 | `todoInput` | todo/todo-handlers.js | core |
 | `todoKanbanDrop` | todo/todo-views.js | core |
 | `todoLaterDay` | todo/todo-views.js | home |
 | `todoLinkFull` | todo/editor.js | core |
-| `todoLoad` | todo/todo.js | budget, chat, core, home, work |
+| `todoLoad` | todo/todo.js | budget, chat, core, home, monitor, work |
 | `todoNavDue` | todo/editor.js | core, home |
-| `todoOpen` | todo/editor.js | budget, chat, core, schedule, work |
+| `todoOpen` | todo/editor.js | budget, chat, core, monitor, schedule, work |
 | `todoRefreshList` | todo/todo.js | home |
 | `todoReportNow` | todo/report-sync.js | home |
 | `todoRow` | todo/todo.js | home |
@@ -348,7 +353,7 @@
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `appInfoHtml` | schedule/calendar.js | work |
-| `appsError` | schedule/calendar.js | attendance |
+| `appsError` | schedule/calendar.js | attendance, monitor |
 | `appsReady` | schedule/calendar.js | attendance |
 | `appsReload` | schedule/calendar.js | attendance |
 | `calendarResetOffset` | schedule/calendar.js | home |
@@ -368,7 +373,7 @@
 | `gsyncMd` | schedule/gsync.js | chat |
 | `gsyncPick` | schedule/gsync.js | core |
 | `gvEnsure` | schedule/gcal-view.js | core |
-| `loadApps` | schedule/calendar.js | attendance, chat, core, drafting, work |
+| `loadApps` | schedule/calendar.js | attendance, chat, core, drafting, monitor, work |
 | `myAppInfos` | schedule/calendar.js | attendance, chat, work |
 | `myDept` | schedule/calendar.js | attendance, budget, chat, settings, work |
 | `resCarSlots` | schedule/resource.js | attendance |
@@ -439,7 +444,7 @@
 | `CDU` | budget/card.js | home |
 | `cduInput` | budget/card.js | core |
 | `etxInput` | budget/etax.js | core |
-| `exaHomeCount` | budget/expense-audit.js | chat, home |
+| `exaHomeCount` | budget/expense-audit.js | chat, home, monitor |
 | `exaTimer` | budget/expense-audit.js | core |
 | `expAuditOpen` | budget/expense-audit.js | chat |
 | `loadBudget` | budget/budget.js | core |
@@ -553,7 +558,7 @@
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
-| `allowed` | safety/governance.js | attendance, chat, core, home, schedule, settings, todo, work |
+| `allowed` | safety/governance.js | attendance, chat, core, home, monitor, schedule, settings, todo, work |
 | `autoUpdate` | safety/governance.js | core |
 | `autoUpdateApply` | safety/governance.js | core |
 | `checkUpdate` | safety/governance.js | core |
@@ -572,7 +577,7 @@
 
 ### chat: 비서 대화·AI: 대화 화면, 엔진, 도구, 이해 기능, AI 지시창
 
-공개 이름 44개.
+공개 이름 46개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -593,10 +598,12 @@
 | `chatCut` | chat/tools-more.js | settings |
 | `chatDayTimer` | chat/ui.js | core |
 | `chatKey` | chat/ui.js | core |
+| `chatLim` | chat/tools-more.js | monitor |
 | `chatNoteFromView` | chat/ui.js | core |
+| `chatNotReady` | chat/tools-read.js | monitor |
 | `chatOnHome` | chat/ui.js | home |
 | `chatRefresh` | chat/ui.js | home, settings |
-| `chatRegisterTool` | chat/engine.js | budget, settings |
+| `chatRegisterTool` | chat/engine.js | budget, monitor, settings |
 | `chatSave` | chat/engine.js | settings |
 | `chatSend` | chat/engine.js | core, settings |
 | `chatState` | chat/engine.js | home, settings |
@@ -607,7 +614,7 @@
 | `extInfo` | chat/ai.js | safety, schedule, settings |
 | `extOldMsg` | chat/ai.js | safety, settings |
 | `fillScheduleForm` | chat/precise.js | schedule |
-| `getActionHistory` | chat/command-console.js | core |
+| `getActionHistory` | chat/command-console.js | core, monitor |
 | `logActionRecord` | chat/command-console.js | attendance, budget, drafting, safety, schedule |
 | `openAi` | chat/ai.js | core |
 | `openCommandConsole` | chat/command-console.js | core |
@@ -622,11 +629,12 @@
 
 ### settings: 설정·보고서·자동화
 
-공개 이름 28개.
+공개 이름 29개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `autoFormInput` | settings/automation.js | core |
+| `autoList` | settings/automation.js | monitor |
 | `autoStartTimer` | settings/automation.js | core |
 | `autoTimer` | settings/automation.js | core |
 | `briefExportText` | settings/report-settings.js | core |
@@ -687,14 +695,25 @@
 | `outlookStatusInput` | outlook/outlook.js | settings |
 | `weatherHomeHtml` | outlook/outlook.js | home |
 
+### monitor: 업무 흐름: 그룹웨어의 일을 들어온 곳·담당·상태·차례로 이은 지도
+
+공개 이름 4개.
+
+| 이름 | 정의 | 쓰는 영역 |
+|---|---|---|
+| `monEnsure` | monitor/monitor.js | core |
+| `monLive` | monitor/monitor.js | chat |
+| `monNote` | monitor/monitor.js | core |
+| `vMonitor` | monitor/monitor.js | core |
+
 ## 화면 상태(S) 키의 주인
 
-`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 94개 가운데 여러 영역이 바꾸는 키 13개.
+`src/live/wc/state.json`. core 는 언제나 바꿀 수 있고(초기화·계정 전환), 그 밖에는 주인과 `writers`에 적힌 영역만 바꾼다. 키 95개 가운데 여러 영역이 바꾸는 키 13개.
 
 | 키 | 주인 | 함께 바꾸는 영역 | 함께 바꾸는 이유 | 읽는 영역 수 |
 |---|---|---|---|---|
-| `S.a` | core |  |  | 9 |
-| `S.activity` | core |  |  | 1 |
+| `S.a` | core |  |  | 10 |
+| `S.activity` | core |  |  | 2 |
 | `S.aiHist` | chat |  |  | 2 |
 | `S.aiSettingsOnly` | chat |  |  | 1 |
 | `S.apBusy` | work |  |  | 2 |
@@ -710,14 +729,14 @@
 | `S.apTab` | work |  |  | 3 |
 | `S.apStatus` | work |  |  | 1 |
 | `S.apTabPinned` | work |  |  | 2 |
-| `S.appsC` | schedule |  |  | 5 |
+| `S.appsC` | schedule |  |  | 6 |
 | `S.att` | attendance |  |  | 2 |
 | `S.autoForm` | settings |  |  | 1 |
 | `S.autoManageOpen` | settings |  |  | 1 |
 | `S.bodyOpen` | core |  |  | 1 |
 | `S.budget` | budget |  |  | 4 |
 | `S.cal` | schedule |  |  | 2 |
-| `S.chat` | chat |  |  | 3 |
+| `S.chat` | chat |  |  | 4 |
 | `S.contract` | core |  |  | 2 |
 | `S.contractOd` | core |  |  | 2 |
 | `S.docs` | work |  |  | 2 |
@@ -752,7 +771,7 @@
 | `S.newKeys` | work |  |  | 3 |
 | `S.notLoadedLogged` | core |  |  | 1 |
 | `S.notLoadedTries` | core |  |  | 1 |
-| `S.open` | core |  |  | 9 |
+| `S.open` | core |  |  | 10 |
 | `S.outlook` | outlook |  |  | 1 |
 | `S.paletteOpen` | core | attendance, budget, chat, drafting, policy, safety, schedule, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 9 |
 | `S.pane` | core | attendance, budget, chat, drafting, todo, work | 오른쪽 처리 창: 항목을 여는 영역이 주소·작성 중 표시를 바꾼다 | 9 |
@@ -762,7 +781,7 @@
 | `S.plan` | todo |  |  | 3 |
 | `S.planHint` | drafting |  |  | 1 |
 | `S.policy` | policy |  |  | 4 |
-| `S.raw` | core |  |  | 10 |
+| `S.raw` | core |  |  | 11 |
 | `S.res` | schedule |  |  | 2 |
 | `S.routing` | core | safety, work | 배부 추천 학습 자료: 결재 영역이 쌓고 안전·관리 영역이 보존기간으로 지운다 | 3 |
 | `S.search` | work |  |  | 2 |
@@ -785,5 +804,6 @@
 | `S.updReady` | safety |  |  | 2 |
 | `S.updToast` | core |  |  | 1 |
 | `S.userKey` | core |  |  | 7 |
-| `S.view` | core | todo, work | 지금 보는 화면: 화면 이동은 여러 영역에서 일어난다 | 12 |
+| `S.view` | core | todo, work | 지금 보는 화면: 화면 이동은 여러 영역에서 일어난다 | 13 |
 | `S.weekly` | core | safety, settings | 주간보고 초안: 보고 영역이 쓰고 안전·관리 영역이 보존기간·복구를 맡는다 | 3 |
+| `S.mon` | monitor |  |  | 1 |
