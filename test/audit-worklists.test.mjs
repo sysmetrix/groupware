@@ -8,7 +8,7 @@ import {approvalStatus, approvalStatusSummary, AP_STATUS_KINDS, AP_STATUS_NAME} 
 import {handlerSource} from './lib/handlers.mjs';
 import {segBar} from './lib/ui.mjs';
 
-const source = ['home/today', 'work/approval-mail', 'home/home-view', 'home/home-rail-view', 'todo/todo-views'].map(name =>
+const source = ['home/today', 'work/approval-mail', 'home/home-view', 'home/home-rail-view', 'todo/todo-views', 'todo/river'].map(name =>
   readFileSync(new URL('../src/live/wc/' + name + '.js', import.meta.url), 'utf8')).join('\n');
 const todoSrc = readFileSync(new URL('../src/live/wc/todo/todo.js', import.meta.url), 'utf8');
 const day = '2026-11-24';

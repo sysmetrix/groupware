@@ -23,6 +23,8 @@ test('개인 목록·편집: 빈 상태, 오류 복구, 미추가 입력 보존�
     ${read('core/date-picker.js').split('  // 코드에서 값을 바꾼 뒤')[0]}
     ${todoSource()}
     ${read('todo/todo-views.js')}
+    const segBar=(l,act,items)=>items.map(i=>'<button data-act="'+act+'" data-v="'+i[0]+'">'+i[1]+'</button>').join('');
+    ${read('todo/river.js').split('  // ---------- 홈의 지금 흐름')[0]}
     async function scenario() {
       const check = (ok, msg) => { if (!ok) throw Error(msg); };
       root.innerHTML='<div id="tdList"></div><div id="tdEd"></div><div id="overlay"></div>';
@@ -38,8 +40,10 @@ test('개인 목록·편집: 빈 상태, 오류 복구, 미추가 입력 보존�
       TD.list=[{id:'td1',title:'가상 완료',done:true}]; check(draw().includes('남은 개인 할 일이 없습니다'), '완료 항목만 있음');
       TD.filter='all'; TD.q='없는 제목'; check(draw().includes('조건에 맞는 개인 할 일이 없습니다'), '검색 결과 없음');
       TD.q=''; TD.view='timeline'; draw();
-      const previous=list.querySelector('[data-v="-14"]'); previous.focus(); HOME_ACTS.tdTl(previous,'-14');
-      check(TD.tlFrom==='2026-11-23' && root.activeElement!==previous && root.activeElement?.getAttribute('aria-label')==='2주 전','일정표 이전 기간과 포커스');
+      check(list.textContent.includes('날짜가 있는 할 일이 없습니다'),'일정표 빈 상태');
+      R.tdState=()=>'done'; R.tdDoneWithin=()=>true; R.dayNumber=s=>Math.floor(Date.parse(s+'T00:00:00Z')/864e5); R.riverText=s=>String(s||'').length*13; R.riverLay=()=>({items:[],lanes:0}); TD.list=[{id:'td1',title:'가상 완료',done:true,due:'2026-12-07'}]; draw();
+      const fold=list.querySelector('[data-act=rvDone]'); check(fold && !list.querySelector('.rv-i'),'끝낸 일은 접어 둔다'); fold.focus(); HOME_ACTS.rvDone();
+      check(list.querySelectorAll('.rv-i').length===1 && root.activeElement?.dataset.act==='rvDone' && root.activeElement.getAttribute('aria-pressed')==='true','끝낸 일 펼치기와 포커스');
       TD.sel='new'; $('#tdEd').innerHTML=todoEditorHtml();
       await todoSaveEditor(); check(root.activeElement===$('#tdeTitle') && $('#tdeTitle').required && messages.at(-1).includes('제목'), '제목 검증');
       $('#tdeTitle').value='가상 할 일'; $('#tdeRep').value='m'; todoChange($('#tdeRep'));

@@ -17,15 +17,12 @@
   // v1.23 할 일 한 목록: 출처 눌림 버튼(전체 · 그룹웨어 · 개인). 버튼은 home/today.js todoSrcSeg가 그린다.
   // 전체로 돌아올 때는 그룹웨어 전용 거르기(영역·부서 참고)를 푼다. 그 거르기는 전체 보기에 보이지 않아 숨은 조건이 되기 때문이다.
   HOME_ACTS.todoSrc = (el, v) => {
-    if (v === 'mine') { go('mytodo'); return; }
+    if (v === 'mine') { TD.view = 'list'; go('mytodo'); return; }
     todaySetSource(v === 'gw' ? 'gw' : 'all');
     if (S.view !== 'today') go('today'); else renderMain();
   };
 
   const TODO_VIEWS = [['list', '목록'], ['chain', '이어보기'], ['route', '결재 진행'], ['timeline', '일정표']]; // 진행률 보드는 위쪽 [보드] 탭 하나로 모았다(보드 안에서 '계획/진행률'을 고른다)
-  function todoViewSeg() {
-    return `${segBar('개인 ToDo 보기 방식', 'tdView', TODO_VIEWS, TD.view)}`;
-  }
   // 일정표는 찾기·중요도와 화면에 보이는 종류·사업 거르기를 적용한다. 보드에는 거르기 단추가 없으므로 모두 보인다(안 보이는 거르기로 빠지지 않게).
   function todoBaseFiltered() {
     if (S.view === 'board') return TD.list || [];
@@ -72,20 +69,6 @@
   // ---------- 일정표(그룹웨어 간트 보기) ----------
   const todoMonday = iso => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
   const todoAddDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-  function todoTimelineHtml() {
-    if (!TD.list) return '';
-    const days = 28, from = TD.tlFrom || todoMonday(today()), t0 = today();
-    const src = todoBaseFiltered().filter(t => !t.done || R.tdDoneWithin(t, TD.doneSpan));
-    const bars = R.tdTimeline(src, from, days);
-    const noDate = src.filter(t => !t.done && !t.due).length;
-    const head = Array.from({length: days}, (_, i) => { const d = todoAddDays(from, i), w = new Date(d + 'T00:00:00Z').getUTCDay(); return `<span class="tl-d ${w === 0 || w === 6 ? 'off' : ''} ${d === t0 ? 'now' : ''}" title="${esc(d)}">${i === 0 || d.endsWith('-01') ? `${Number(d.slice(5, 7))}/` : ''}${Number(d.slice(8, 10))}</span>`; }).join('');
-    const tcol = (Date.parse(t0) - Date.parse(from)) / 86400000;
-    const now = tcol >= 0 && tcol < days ? `<span class="tl-now" style="left:calc(${tcol} * 100% / ${days})" aria-hidden="true"></span>` : '';
-    const rows = bars.map(({t, col, span, cutL, cutR}) => { const st = R.tdState(t); return `<div class="tl-row"><button class="tl-lab" data-act="tdSel" data-id="${esc(t.id)}" title="${esc(t.title)}">${todoImpBadge(t)}${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</button><div class="tl-track" style="--tl-days:${days}">${now}<button class="tl-bar st-${st} ${cutL ? 'cut-l' : ''} ${cutR ? 'cut-r' : ''}" style="grid-column:${col + 1} / span ${span}" data-act="tdSel" data-id="${esc(t.id)}" aria-label="${esc(`${t.title} ${todoPeriod(t)} ${R.TD_STATES.find(s => s[0] === st)[1]}${st === 'doing' ? ' ' + t.rate + '%' : ''}`)}">${st === 'doing' ? `${t.rate}%` : st === 'late' ? '지연' : st === 'done' ? '완료' : ''}</button></div></div>`; }).join('');
-    return `<div class="bar tl-nav"><button class="btn sm" data-act="tdTl" data-v="-14" aria-label="2주 전">${ic('back')}2주 전</button><b>${esc(todoMd(from))} ~ ${esc(todoMd(todoAddDays(from, days - 1)))}</b><button class="btn sm" data-act="tdTl" data-v="0">이번 주</button><button class="btn sm" data-act="tdTl" data-v="14" aria-label="2주 뒤">2주 뒤</button><span class="muted">막대를 누르면 자세히 봅니다.${noDate ? ` 기한 없는 할 일 ${noDate}건은 목록 보기에서 보세요.` : ''}</span></div>
-<div class="tl" role="list" aria-label="할 일 일정표"><div class="tl-row tl-h"><span class="tl-lab">할 일</span><div class="tl-track" style="--tl-days:${days}">${head}</div></div>${rows || `<p class="muted" style="padding:10px">${personalTodoIncomplete() ? '전체 목록을 확인할 수 없습니다.' : '이 기간에 걸친 할 일이 없습니다.'}</p>`}</div>`;
-  }
-
   // ---------- 댓글(읽기). 쓰기는 그룹웨어 ToDo 화면에서 한다(받은 ToDo는 준 사람에게 알림이 간다) ----------
   const TD_CM = {};
   async function todoCommentsLoad(id, force = false) {
@@ -207,8 +190,8 @@ ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeR
   }
 
   // ---------- 처리기 ----------
-  HOME_ACTS.tdView = (el, v) => { if (typeof todoCanChangeView === 'function' && !todoCanChangeView()) return; if (!TODO_VIEWS.some(x => x[0] === v)) return; TD.view = v; S.multi?.clear(); todoPrefsSave(); renderMain(); root.querySelector(`[data-act="tdView"][data-v="${v}"]`)?.focus(); };
-  HOME_ACTS.tdTl = (el, v) => { const n = Number(v) || 0; TD.tlFrom = n ? todoAddDays(TD.tlFrom || todoMonday(today()), n) : ''; todoRefreshList(); root.querySelector(`[data-act=tdTl][data-v="${n}"]`)?.focus(); };
+  HOME_ACTS.tdView = (el, v) => { if (typeof todoCanChangeView === 'function' && !todoCanChangeView()) return; if (!TODO_VIEWS.some(x => x[0] === v)) return; const was = TD.view; TD.view = v; S.multi?.clear(); if (S.view !== 'mytodo') { if (!go('mytodo')) { TD.view = was; return; } } else renderMain(); todoPrefsSave(); root.querySelector(`.vtabs [data-act="tdView"][data-v="${v}"]`)?.focus({preventScroll: true}); }; // 어느 화면에서든 한 번에 연다
+
   HOME_ACTS.tdKanMove = async el => { await todoKanbanDrop(el.dataset.id, el.dataset.v); };
   HOME_ACTS.tdRoSave = async el => { const v = Number((($('#tdeRate') || {}).value) || 0); el.disabled = true; const r = await todoSetRate(el.dataset.id, v); toast(r.ok ? `진행률 ${v}%를 그룹웨어에 저장했습니다.` : r.text); if (S.view === 'mytodo') renderMain(); };
   HOME_ACTS.tdCopyLink = el => { const u = GW.todoLink ? GW.todoLink(el.dataset.id) : ''; if (!u) return; if (typeof copyText === 'function') copyText(u); else { try { navigator.clipboard.writeText(u); toast('링크를 복사했습니다.'); } catch { toast(u); } } };

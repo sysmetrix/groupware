@@ -287,7 +287,7 @@
     const chatOff = typeof chatOnHome === 'function' ? !chatOnHome() : hmOff('chat');
     const infoOff = hmOff('policy');
     const gridCls = ['hm3-grid', railOffAll ? 'solo' : '', chatOff ? 'no-chat' : '', infoOff ? 'no-info' : ''].filter(Boolean).join(' ');
-    return `<div class="hm desk hm3" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div><div class="${gridCls}"><div class="hm3-main"><div id="hmTop">${homeTopHtml(d)}</div></div><aside class="hm3-rail" aria-label="오늘 일정과 참고"><h2 class="desk-ref vh">일정과 참고</h2><div id="hmDash">${homeDashHtml(d)}</div><div id="hmWx">${homeWxHtml()}</div><div id="hmNews">${homeNewsHtml()}</div></aside>${chatOff ? '' : `<section class="hm3-chat" aria-label="비서에게 묻기">${typeof chatView === 'function' ? chatView() : ''}</section>`}${infoOff ? '' : `<div class="hm3-info" id="hmInfo">${homeInfoHtml()}</div>`}</div></div>`;
+    return `<div class="hm desk hm3" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div><div id="hmLive">${typeof homeLiveHtml === 'function' ? homeLiveHtml() : ''}</div><div class="${gridCls}"><div class="hm3-main"><div id="hmTop">${homeTopHtml(d)}</div></div><aside class="hm3-rail" aria-label="오늘 일정과 참고"><h2 class="desk-ref vh">일정과 참고</h2><div id="hmDash">${homeDashHtml(d)}</div><div id="hmWx">${homeWxHtml()}</div><div id="hmNews">${homeNewsHtml()}</div></aside>${chatOff ? '' : `<section class="hm3-chat" aria-label="비서에게 묻기">${typeof chatView === 'function' ? chatView() : ''}</section>`}${infoOff ? '' : `<div class="hm3-info" id="hmInfo">${homeInfoHtml()}</div>`}</div></div>`;
     // v1.81: 비서 대화는 왼쪽 단 맨 아래(두 단일 때 오른쪽 단 길이와 상관없이 현황 바로 밑). 한 단이면 일정·참고 다음 맨 아래.
   }
   // v1.107: 정책 동향(왼쪽 열 #hmInfo)과 날씨·관련 뉴스(오른쪽 열 #hmWx·#hmNews). 자료는 outlook/·policy/policy-home.js 가 받아 두고, 도착하면 homeInfoRefresh 로 이 세 구역만 다시 그린다.
@@ -342,7 +342,7 @@
     const d = homeData();
     // 이미 그려진 홈을 고칠 때는 막대가 0에서 다시 자라나지 않게 한다(등장 연출은 홈에 들어올 때 한 번만).
     const hm = $('#hm'); if (hm && !hm.classList.contains('hmx-still')) hm.classList.add('hmx-still');
-    homeReplaceHtml(head, homeHeadHtml(d)); homeReplaceHtml(dash, homeDashHtml(d));
+    homeReplaceHtml(head, homeHeadHtml(d)); homeReplaceHtml(dash, homeDashHtml(d)); if (typeof homeLiveRefresh === 'function') homeLiveRefresh();
     const top = $('#hmTop'); if (top) homeReplaceHtml(top, homeTopHtml(d));
     // 새 대화가 없을 때 보이는 첫 브리핑도 같은 자료로 맞춘다(입력창은 그대로 둔다).
     try { if (typeof chatRefresh === 'function' && typeof chatState === 'function' && !chatState().busy && !chatState().msgs.some(m => !m.restored)) chatRefresh(); } catch (e) { logError('home.brief', e.message); }

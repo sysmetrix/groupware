@@ -82,6 +82,7 @@
   function motionNeedle() {
     if (++motionTicks % 30 === 0 && typeof homeLiveTick === 'function') homeLiveTick();
     if (document.hidden) return;
+    if (typeof riverTick === 'function') riverTick();
     const now = $('#drNow'), past = $('#drPast');
     if (!now || typeof R.homeDayRail !== 'function' || typeof homeNowMin !== 'function') return;
     const rail = $('#dayRail'), sh = rail ? Number(rail.dataset.sh) : NaN, eh = rail ? Number(rail.dataset.eh) : NaN;

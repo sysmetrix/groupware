@@ -3,8 +3,8 @@
 // 내 상신문서와 그 결재선만 읽는다(GW.submittedRange, GW.docLine). 끝난 문서의 결재선은 바뀌지 않으므로 이 브라우저(docLines)에 적어 두고 다시 읽지 않는다. 계산은 route-model.mjs.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const TDR = {owner: '', docs: null, at: 0, busy: false, err: '', sel: '', lines: null, reading: false, failed: 0, view: null, size: null, timer: 0};
-  const todoRouteOwn = () => { if (TDR.owner !== currentKey) Object.assign(TDR, {owner: currentKey, docs: null, at: 0, busy: false, err: '', sel: '', lines: null, reading: false, failed: 0, view: null}); return TDR; };
+  const TDR = {owner: '', docs: null, at: 0, busy: false, err: '', sel: '', lines: null, reading: false, failed: 0, view: null, home: null, homeKey: '', homeAt: 0, homeBusy: false, timer: 0};
+  const todoRouteOwn = () => { if (TDR.owner !== currentKey) Object.assign(TDR, {owner: currentKey, docs: null, at: 0, busy: false, err: '', sel: '', lines: null, reading: false, failed: 0, view: null, home: null, homeKey: '', homeAt: 0, homeBusy: false}); return TDR; };
   const todoRouteLines = () => { const v = store.get('docLines', null); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
   /** 이 보기를 보고 있을 때만 다시 그린다. */
   function todoRouteLive() {
@@ -33,30 +33,54 @@
     return `<li class="mf-r ${f.going ? 'other' : 'done'}${f.slow ? ' late slow' : ''}" data-k="${esc(f.docId)}"><div class="mf-t"><b>${esc(f.title)}</b><small class="muted">${esc(f.form)}</small></div><div class="mf-c">${dots}</div><button type="button" class="mf-now" data-act="chatOpenUrl" data-v="${esc(f.url)}"><b class="vh ch-li-t">${esc(f.title)}</b><b>${esc(f.slow ? '평소보다 늦음' : big)}</b><small>${esc(f.slow ? big + ' · ' + sub : sub)}</small></button></li>`;
   }
 
+  /** 문서와 결재선으로 사람·문서의 흐름을 계산한다. */
+  function todoRouteGraph(docs, raw) {
+    const y = Number(today().slice(0, 4)), off = new Set([...R.workHoursKrHolidays(`${y - 1}0101`, `${y}1231`), ...((S.raw && S.raw.data.schedule && S.raw.data.schedule.holidays) || [])].map(h => String(h && h.date ? h.date : h).replace(/\D/g, '').replace(/^(\d{4})(\d\d)(\d\d).*$/, '$1-$2-$3')));
+    const lines = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v.s.map(([name, duty, role, at, read, seq, by]) => ({name, duty, role, at, read: !!read, seq, by}))]));
+    return R.flowRoute({docs, lines, now: new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 16).replace('T', ' '), off});
+  }
+  /** 사람의 자리. gap: 같은 순서의 사람 사이 높이. */
+  function todoRoutePlace(r, gap = 84) {
+    const max = Math.max(1, ...r.people.map(p => p.rank)) + 1, pos = {end: {x: max, y: 0}};
+    for (let k = 0; k < max; k++) r.people.filter(p => p.rank === k).forEach((p, i) => { pos[p.id] = {x: k, y: i ? (i % 2 ? 1 : -1) * Math.ceil(i / 2) : k && r.flows.length - p.pass > p.pass ? -1 : 0}; });
+    return {...r, pos, max, gap, high: 132 + Math.max(0, ...Object.values(pos).map(p => Math.abs(p.y))) * gap * 2};
+  }
+  function todoRouteMap(v, {id, act, sel = ''}) {
+    const me = (S.raw && S.raw.principal && S.raw.principal.name) || '', going = v.flows.filter(f => f.going).length, top = y => v.high / 2 + y * v.gap;
+    const node = p => { const at = v.pos[p.id], i = p.name === me && !p.rank; return `<button type="button" class="mr-p${p.hold ? ' on' : ''}${sel === 'p:' + p.id ? ' pick' : ''}" style="--x:${(at.x / v.max).toFixed(4)};top:${top(at.y)}px" data-act="${act}" data-v="${esc('p:' + p.id)}" aria-pressed="${sel === 'p:' + p.id}"><i>${i ? '나' : p.hold || ''}</i><b>${esc(i ? '올림' : `${p.name} ${p.duty}`)}</b><small>${esc(i ? `결재 중 ${going}건` : [p.unread ? `안 열어 본 것 ${p.unread}` : '', p.mid === null ? '' : `보통 ${todoRouteH(p.mid)}`].filter(Boolean).join(' · '))}</small></button>`; };
+    return `<div id="${id}" role="group" aria-label="결재가 지나가는 길"><div class="mr-b" style="height:${v.high}px"><svg aria-hidden="true"></svg>${v.people.map(node).join('')}<button type="button" class="mr-p end${sel === 'done' ? ' pick' : ''}" style="--x:1;top:${v.high / 2}px" data-act="${act}" data-v="done" aria-pressed="${sel === 'done'}"><i>${v.flows.length - going}</i><b>끝남</b><small>최근 7일</small></button></div></div>`;
+  }
   function todoRouteHtml() {
     const t = todoRouteOwn(); queueMicrotask(() => { todoRouteEnsure(true); todoRouteDraw(); });
     if (!t.docs) return t.err ? `<div class="empty" role="alert"><b>${esc(t.err)}</b></div>` : `<div class="list" aria-busy="true" aria-label="내 상신문서 불러오는 중">${'<div class="sk row"></div>'.repeat(4)}</div>`;
-    const y = Number(today().slice(0, 4)), off = new Set([...R.workHoursKrHolidays(`${y - 1}0101`, `${y}1231`), ...((S.raw && S.raw.data.schedule && S.raw.data.schedule.holidays) || [])].map(h => String(h && h.date ? h.date : h).replace(/\D/g, '').replace(/^(\d{4})(\d\d)(\d\d).*$/, '$1-$2-$3')));
-    const lines = Object.fromEntries(Object.entries({...todoRouteLines(), ...(t.lines || {})}).map(([k, v]) => [k, v.s.map(([name, duty, role, at, read, seq, by]) => ({name, duty, role, at, read: !!read, seq, by}))])), r = R.flowRoute({docs: t.docs, lines, now: new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 16).replace('T', ' '), off}), me = (S.raw && S.raw.principal && S.raw.principal.name) || '', q = TD.q.trim().toLowerCase();
+    const r = todoRouteGraph(t.docs, {...todoRouteLines(), ...(t.lines || {})}), q = TD.q.trim().toLowerCase();
     if (t.sel.startsWith('p:') && !r.people.some(p => 'p:' + p.id === t.sel)) t.sel = '';
-    const going = r.flows.filter(f => f.going), done = r.flows.filter(f => !f.going), slow = going.filter(f => f.slow), all = t.docs.filter(d => R.approvalStatus(d).kind === 'going').length, max = Math.max(1, ...r.people.map(p => p.rank)) + 1, pos = {end: {x: max, y: 0}};
-    for (let k = 0; k < max; k++) r.people.filter(p => p.rank === k).forEach((p, i) => { pos[p.id] = {x: k, y: i ? (i % 2 ? 1 : -1) * Math.ceil(i / 2) : k && r.flows.length - p.pass > p.pass ? -1 : 0}; });
-    const far = Math.max(0, ...Object.values(pos).map(p => Math.abs(p.y))), high = 132 + far * 168; TDR.view = {...r, pos, max, high};
-    const pass = f => (!q || f.title.toLowerCase().includes(q)) && (!t.sel ? true : t.sel === 'going' ? f.going : t.sel === 'slow' ? f.slow : t.sel === 'done' ? !f.going : f.steps.some(s => 'p:' + s.id === t.sel));
-    const part = (name, l, few = 0) => { const cut = few && !t.sel && !q && l.length > few ? few : l.length; return l.length ? `<section class="mf-s"><h2>${esc(name)} <span class="muted">${l.length}</span></h2><ul class="mf-l">${l.slice(0, cut).map(todoRouteRow).join('')}</ul>${cut < l.length ? `<button type="button" class="btn sm" data-act="trSel" data-v="done">${l.length - cut}건 더 보기</button>` : ''}</section>` : ''; };
-    const node = p => { const at = pos[p.id], i = p.name === me && !p.rank; return `<button type="button" class="mr-p${p.hold ? ' on' : ''}${t.sel === 'p:' + p.id ? ' pick' : ''}" style="--x:${(at.x / max).toFixed(4)};top:${high / 2 + at.y * 84}px" data-act="trSel" data-v="${esc('p:' + p.id)}" aria-pressed="${t.sel === 'p:' + p.id}"><i>${i ? '나' : p.hold || ''}</i><b>${esc(i ? '올림' : `${p.name} ${p.duty}`)}</b><small>${esc(i ? `결재 중 ${going.length}건` : [p.unread ? `안 열어 본 것 ${p.unread}` : '', p.mid === null ? '' : `보통 ${todoRouteH(p.mid)}`].filter(Boolean).join(' · '))}</small></button>`; };
-    const map = r.flows.length ? `<div id="trMap" role="group" aria-label="결재가 지나가는 길"><div class="mr-b" style="height:${high}px"><svg id="trWire" aria-hidden="true"></svg>${r.people.map(node).join('')}<button type="button" class="mr-p end${t.sel === 'done' ? ' pick' : ''}" style="--x:1;top:${high / 2}px" data-act="trSel" data-v="done" aria-pressed="${t.sel === 'done'}"><i>${done.length}</i><b>끝남</b><small>최근 7일</small></button></div></div>` : '';
+    const going = r.flows.filter(f => f.going), done = r.flows.filter(f => !f.going), slow = going.filter(f => f.slow), all = t.docs.filter(d => R.approvalStatus(d).kind === 'going').length; TDR.view = todoRoutePlace(r);
+    const pass = f => (!q || f.title.toLowerCase().includes(q)) && todoRouteOn(f, t.sel);
+    const part = (name, l) => (l.length ? `<section class="mf-s"><h2>${esc(name)} <span class="muted">${l.length}</span></h2><ul class="mf-l">${l.map(todoRouteRow).join('')}</ul></section>` : '');
     const note = [t.reading ? '결재선을 읽는 중' : '', all > going.length && !t.reading ? `결재선을 읽지 못한 문서 ${all - going.length}건` : '', '걸린 시간은 주말과 휴일을 빼고 셉니다'].filter(Boolean).join(' · ');
-    return `<div class="mon-lens">${segBar('볼 문서', 'trSel', [['', '전체', r.flows.length], ['going', '결재 중', going.length], ['slow', '평소보다 늦음', slow.length], ['done', '최근 7일에 끝남', done.length]], v => v === t.sel)}<p>${esc(note)}</p></div>${map}<div class="mf mf-route">${part('결재 중', going.filter(pass)) + part('최근 7일에 끝난 문서', done.filter(pass), 3) || `<p class="muted">${t.reading || !t.lines ? '결재선을 읽는 중입니다.' : '여기에 해당하는 문서가 없습니다.'}</p>`}</div>`;
+    return `<div class="mon-lens">${segBar('볼 문서', 'trSel', [['', '전체', r.flows.length], ['going', '결재 중', going.length], ['slow', '평소보다 늦음', slow.length], ['done', '최근 7일에 끝남', done.length]], v => v === t.sel)}<p>${esc(note)}</p></div>${r.flows.length ? todoRouteMap(TDR.view, {id: 'trMap', act: 'trSel', sel: t.sel}) : ''}<div class="mf mf-route">${part('결재 중', going.filter(pass)) + part('최근 7일에 끝난 문서', done.filter(pass)) || `<p class="muted">${t.reading || !t.lines ? '결재선을 읽는 중입니다.' : '여기에 해당하는 문서가 없습니다.'}</p>`}</div>`;
   }
-  /** 문서마다 한 줄을 사람 사이에 그린다. */
-  function todoRouteDraw() {
-    const map = $('#trMap'), svg = $('#trWire'); if (!map || !TDR.view) return;
-    if (!map.monOn) { map.monOn = true; if (typeof ResizeObserver === 'function') { if (TDR.size) TDR.size.disconnect(); TDR.size = new ResizeObserver(() => todoRouteDraw()); TDR.size.observe(map); } }
-    if (!svg) return; const w = svg.parentNode.clientWidth, {flows, pos, max, high} = TDR.view, sel = TDR.sel, key = [w, high, sel, flows.map(f => f.docId + f.at + f.path.join()).join()].join('|'); if (!w || svg.monKey === key) return; svg.monKey = key;
-    svg.setAttribute('width', w); svg.setAttribute('height', high); const n = flows.length, X = p => 60 + (w - 120) * pos[p].x / max, Y = (p, i) => high / 2 - 22 + pos[p].y * 84 + (i - (n - 1) / 2) * Math.min(5, 44 / n), out = [];
-    const on = f => !sel || (sel === 'going' ? f.going : sel === 'slow' ? f.slow : sel === 'done' ? !f.going : f.steps.some(s => 'p:' + s.id === sel));
-    [...flows].reverse().forEach((f, r) => { const i = n - 1 - r, ids = [...f.path, 'end'], cut = f.going ? f.at : ids.length; for (let k = 1; k < ids.length; k++) { const a = X(ids[k - 1]), b = X(ids[k]), c = Y(ids[k - 1], i), e = Y(ids[k], i), d = `M${a} ${c}C${(a + b) / 2} ${c} ${(a + b) / 2} ${e} ${b} ${e}`, cls = !f.going ? 'was' : k < cut ? 'ok' : k === cut ? 'cur' : 'next', dim = on(f) ? '' : ' dim'; out.push(`<path class="${cls}${dim}" d="${d}"/>`); if (cls === 'cur' && !dim) out.push(`<path class="lit${f.slow ? ' slow' : ''}" pathLength="1" style="--d:-${(i * 0.61 % 3).toFixed(2)}s" d="${d}"/>`); } });
+  const todoRouteOn = (f, sel) => !sel || (sel === 'going' ? f.going : sel === 'slow' ? f.slow : sel === 'done' ? !f.going : f.steps.some(s => 'p:' + s.id === sel));
+  /** 문서마다 한 줄을 사람 사이에 그린다. 폭이 바뀌면 다시 그린다. */
+  function todoRoutePaint(map, view, sel = '') {
+    if (!map || !view) return; map.trView = view; map.trSel = sel;
+    if (!map.monOn) { map.monOn = true; if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (map.isConnected) todoRoutePaint(map, map.trView, map.trSel); }).observe(map); }
+    const svg = map.querySelector('svg'), w = svg.parentNode.clientWidth, {flows, pos, max, high, gap} = view, key = [w, high, sel, flows.map(f => f.docId + f.at + f.path.join()).join()].join('|'); if (!w || svg.monKey === key) return; svg.monKey = key;
+    svg.setAttribute('width', w); svg.setAttribute('height', high); const n = flows.length, X = p => 60 + (w - 120) * pos[p].x / max, Y = (p, i) => high / 2 - 22 + pos[p].y * gap + (i - (n - 1) / 2) * Math.min(5, 44 / n), out = [];
+    [...flows].reverse().forEach((f, r) => { const i = n - 1 - r, ids = [...f.path, 'end'], cut = f.going ? f.at : ids.length; for (let k = 1; k < ids.length; k++) { const a = X(ids[k - 1]), b = X(ids[k]), c = Y(ids[k - 1], i), e = Y(ids[k], i), d = `M${a} ${c}C${(a + b) / 2} ${c} ${(a + b) / 2} ${e} ${b} ${e}`, cls = !f.going ? 'was' : k < cut ? 'ok' : k === cut ? 'cur' : 'next', dim = todoRouteOn(f, sel) ? '' : ' dim'; out.push(`<path class="${cls}${dim}" d="${d}"/>`); if (cls === 'cur' && !dim) out.push(`<path class="lit${f.slow ? ' slow' : ''}" pathLength="1" style="--d:-${(i * 0.61 % 3).toFixed(2)}s" d="${d}"/>`); } });
     svg.innerHTML = out.join('');
+  }
+  const todoRouteDraw = () => todoRoutePaint($('#trMap'), TDR.view, TDR.sel);
+  // 홈의 결재 진행: 이미 읽어 둔 내 상신문서(최근 것)를 쓰고, 결재 중인 문서의 결재선만 10분에 한 번 새로 읽는다.
+  const todoRouteHomeDocs = () => { const l = S.a && S.a.approval && S.a.approval.lists && S.a.approval.lists.submitted; return (l && !l.error && l.docs) || []; };
+  function todoRouteHomeView() {
+    const t = todoRouteOwn(), r = todoRouteGraph(todoRouteHomeDocs(), {...todoRouteLines(), ...(t.home || {})}); return r.flows.some(f => f.going) ? todoRoutePlace(r, 44) : null;
+  }
+  async function todoRouteHomeLoad(done) {
+    const t = todoRouteOwn(), owner = currentKey, docs = todoRouteHomeDocs().filter(d => R.approvalStatus(d).kind === 'going').slice(0, 8); if (!docs.length || typeof GW.docLine !== 'function') return;
+    const key = docs.map(d => d.docId + d.approver).join(); if (t.homeBusy || (t.homeKey === key && Date.now() - t.homeAt < 10 * 60000)) return; Object.assign(t, {homeBusy: true, homeKey: key, homeAt: Date.now()});
+    const got = {}; try { for (const d of docs) { try { const r = await GW.docLine(d.docId); got[d.docId] = {s: r.steps.map(x => [x.name, x.duty, x.role, x.at, x.read ? 1 : 0, x.seq, x.by])}; } catch (e) { logError('home.route', e.message); } if (currentKey !== owner) return; } t.home = got; } finally { if (TDR.owner === owner) t.homeBusy = false; }
+    done();
   }
   HOME_ACTS.trSel = (el, v) => { const t = todoRouteOwn(); t.sel = t.sel === v ? '' : v || ''; const l = $('#tdList'); if (l) { htmlSet(l, todoListHtml()); (l.querySelector(`[data-act="trSel"][data-v="${CSS.escape(t.sel)}"]`) || l.querySelector('[data-act="trSel"]'))?.focus({preventScroll: true}); } };
