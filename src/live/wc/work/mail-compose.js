@@ -203,6 +203,43 @@ ${custom.slice(0, 12).map(l => `<p>${esc(String(l).slice(0, 400))}</p>`).join('\
     if (typeof setTimeout === 'function') setTimeout(tick, 300);
   }
 
+  // 좁은 창: 결재 문서·메일 원문·게시글·첨부 미리보기는 정해진 폭보다 좁으면 오른쪽이 잘린다. 처리 창 안에서만 줄여 보이고(55%까지), 더 좁으면 가운데(종이 여백 안쪽)부터 보인다.
+  // 메일 쓰기·새 기안은 자동 입력이 화면 위치를 쓰므로 그대로 둔다.
+  const paneDocNeed = u => /SynapDocViewServer|ecm001A07/i.test(u) ? 940 : /MicroModuleCode=ea/.test(u) && /diKeyCode=\w/.test(u) ? 860 : (/MicroModuleCode=mail/.test(u) && /muid=/.test(u) && !isMailCompose(u)) || /art_seq_no=\d/.test(u) ? 680 : 0;
+  function fitPaneDoc(f, u) {
+    const need = paneDocNeed(u), box = f.parentElement;
+    if (!need || !box || typeof ResizeObserver !== 'function') return;
+    let last = 0;
+    const ro = new ResizeObserver(() => {
+      if (!f.isConnected) { ro.disconnect(); return; }
+      const w = box.clientWidth; if (!w || w === last || f.hidden) return;
+      last = w;
+      const s = Math.min(1, Math.max(.55, w / need)), over = need !== 940 && s * need > w + 8;
+      f.style.zoom = s < 1 ? String(s) : ''; f.style.width = over ? need + 'px' : '100%';
+      box.scrollLeft = over ? (s * need - w) / 2 : 0;
+    });
+    ro.observe(box);
+    if (need === 940) fitViewerPage(f);
+  }
+  // 첨부 뷰어는 문서를 창보다 몇 배 크게 여는 때가 있다. 크기가 멈춘 뒤에도 첫 쪽이 창보다 8% 넘게 크면 뷰어의 [축소]를 누른다(더 줄지 않으면 멈춘다).
+  function fitViewerPage(f) {
+    let tries = 0, before = 0, seen = '';
+    const tick = () => {
+      if (!f.isConnected || ++tries > 40) return;
+      try {
+        const d = f.contentDocument, area = d.querySelector('#contents'), page = d.querySelector('#page-area0 img'), out = d.querySelector('#controlbar-zoomout-btn'), w = page ? page.getBoundingClientRect().width : 0;
+        if (w && area && out) {
+          const now = w + '/' + area.clientWidth;
+          if (now !== seen) { seen = now; setTimeout(tick, 500); return; }
+          if (w <= area.clientWidth * 1.08 || w === before) { area.scrollLeft = (w - area.clientWidth) / 2; return; }
+          before = w; out.click(); setTimeout(tick, 900); return;
+        }
+      } catch {}
+      setTimeout(tick, 400);
+    };
+    setTimeout(tick, 400);
+  }
+
   // v1.14.0: 그룹웨어 전체 화면(일정 등 팝업이 아닌 화면)은 최소 너비가 처리 창보다 조금 넓어(1232 > 1138px) 오른쪽 등록 창이 잘렸다.
   // 넘친 정도가 20% 이내면 처리 창 안에서만 화면 배율을 줄여 한눈에 들어오게 한다. 그룹웨어 자료는 바꾸지 않는다.
   function fitFrameWidth(f, u) {

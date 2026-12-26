@@ -23,6 +23,6 @@ test('고른 글꼴 하나만 받고, KoPub은 이 PC에 설치된 것만 쓴다
 test('detail retains a fallback opener only when original opener is absent', async () => {
  const s = await read('work/detail-pane.js');
  assert.match(s, /const hasInlineOpen = !!ph\.querySelector/);
- assert.match(s, /hasInlineOpen \? '[^']+' : '<button class="btn primary" data-act="paneOpenMain">/);
+ assert.match(s, /hasInlineOpen \? '' : '<button class="btn primary" data-act="paneOpenMain">/);
  assert.match(s, /data-act="mailOpenItem"/);
 });

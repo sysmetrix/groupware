@@ -79,7 +79,7 @@
         const loading = document.createElement('div'); loading.className = 'fe'; loading.style.zIndex = '1'; loading.setAttribute('role', 'status'); loading.textContent = '그룹웨어 화면을 불러오는 중입니다…'; frame.append(loading);
         const f = document.createElement('iframe'); f.src = paneHref; f.title = '그룹웨어 원래 화면'; if (S.pane.previewBack) f.dataset.panePreview = '1'; const u = S.pane.url;
         f.addEventListener('error', () => { if (S.pane.url !== u) return; if (f.dataset.panePreview === '1') { toast('미리보기를 불러오지 못했습니다. 이전 메일 화면으로 돌아가 다시 시도하세요.'); return; } frame.innerHTML = `<div class="fe"><div>${ic('alert', 'class="u-w-28px u-h-28px"')}</div><div>그룹웨어 화면을 불러오지 못했습니다.</div><button class="btn primary" data-act="retryOriginal">다시 시도</button><a class="btn" href="${esc(paneHref)}" target="_blank" rel="noopener">${ic('ext')}새 창으로 열기</a></div>`; });
-        f.addEventListener('load', () => { loading.remove(); hookFrameWindow(f, u); scanFrame(f, u); watchDirty(f, u); if (typeof roomyDocFrame === 'function') roomyDocFrame(f, u); if (typeof fitFrameWidth === 'function') fitFrameWidth(f, u); }); frame.append(f);
+        f.addEventListener('load', () => { loading.remove(); hookFrameWindow(f, u); scanFrame(f, u); watchDirty(f, u); if (typeof roomyDocFrame === 'function') roomyDocFrame(f, u); if (typeof fitFrameWidth === 'function') fitFrameWidth(f, u); }); frame.append(f); if (typeof fitPaneDoc === 'function') fitPaneDoc(f, u);
       }
       S.pane.mounted = S.pane.url;
     }
@@ -98,7 +98,7 @@
     // Keep the fallback opener only when the detail already has no equivalent opener.
     // Do not mistake reply/forward buttons for the selected item's original screen.
     const hasInlineOpen = !!ph.querySelector('[data-act="mailOpenItem"], .acts .primary[data-act="openUrl"], [data-act="openUrl"][data-title="예실대비현황"]');
-    if (!S.pane.url) frame.innerHTML = mailBody ? '' : `<div class="fe">${info.url ? `<div>${ic('ext', 'style="width:30px;height:30px"')}</div><div>그룹웨어 원래 화면을 여기에 열어 그대로 처리할 수 있습니다.<br><span class="muted">원래 화면의 버튼(결재·접수·배부·발송·보내기)은 실제로 처리됩니다.</span></div>${hasInlineOpen ? '<div class="muted">위의 원문 열기 버튼을 이용하세요.</div>' : '<button class="btn primary" data-act="paneOpenMain">원래 화면 열기</button>'}` : '<div class="muted">이 항목은 열 화면이 없습니다.</div>'}</div>`;
+    if (!S.pane.url) frame.innerHTML = mailBody ? '' : `<div class="fe">${info.url ? `<div>${ic('ext', 'style="width:30px;height:30px"')}</div><div>${hasInlineOpen ? '' : '그룹웨어 원래 화면을 여기에 열어 그대로 처리할 수 있습니다.<br>'}<span class="muted">원래 화면의 버튼(결재·접수·배부·발송·보내기)은 실제로 처리됩니다.</span></div>${hasInlineOpen ? '' : '<button class="btn primary" data-act="paneOpenMain">원래 화면 열기</button>'}` : '<div class="muted">이 항목은 열 화면이 없습니다.</div>'}</div>`;
     $('#fbar').innerHTML = focusBar();
     const af = $('#autofill'); if (af) af.innerHTML = autoFillBar();
     if (!wasOpen || previousMode !== mode) keepPaneContext();
@@ -136,9 +136,11 @@
     const seen = new WeakSet();
     // 그룹웨어 문서 보기 화면(editorView)은 글을 다 그린 뒤 스스로 바뀐다. 사용자가 고친 것이 아니다.
     const viewer = doc => /editorView\.html/.test((doc && doc.location && doc.location.href) || '');
+    // 첨부 뷰어의 쪽 번호·찾기·배율 칸은 뷰어가 스스로 바꾼다. 사람이 메모 칸에 직접 쓴 것만 입력으로 센다.
+    const synap = doc => /SynapDocViewServer/i.test((doc && doc.location && doc.location.href) || '');
     // 칸마다 처음 본 값을 기준으로 삼는다. 문서 화면은 칸이 늦게 생기므로, 문서 전체를 한 번에 비교하면 늦게 생긴 칸이 고친 것으로 잡힌다.
     const base = new WeakMap();
-    const fieldsOf = doc => viewer(doc) ? [] : [...doc.querySelectorAll('input,textarea,select,[contenteditable="true"]')]
+    const fieldsOf = doc => viewer(doc) || synap(doc) ? [] : [...doc.querySelectorAll('input,textarea,select,[contenteditable="true"]')]
       .filter(el => !['hidden', 'password', 'button', 'submit', 'file'].includes(el.type));
     const fieldValue = el => JSON.stringify([el.type, el.value, el.checked, el.isContentEditable ? el.innerHTML : null]);
     const hwpValue = doc => { try { const ctrl = doc.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl; return ctrl ? String(ctrl.GetFieldText('_F_CONTENTS_') || '') : null; } catch { return null; } };
@@ -159,6 +161,7 @@
         if (!e.isTrusted) return;
         if (ev === 'keydown' && !['Backspace', 'Delete', 'Enter'].includes(e.key) && !(e.key?.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey)) return;
         const target = e.target;
+        if (synap(doc) && target?.tagName !== 'TEXTAREA') return;
         if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || doc.designMode === 'on')) markPaneDirty(f, url);
       }, true));
     };
