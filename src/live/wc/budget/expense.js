@@ -32,8 +32,23 @@
     }
   }
   const expField = (kind, i, k, label, val, ph = '', w = '') => `<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);${w}">${label}<input class="inp" data-f="${kind}.${i}.${k}" value="${esc(val)}" placeholder="${esc(ph)}" inputmode="${k === 'amount' || k === 'date' || k === 'account' ? 'numeric' : 'text'}" style="height:34px"></label>`;
-  const expOpenCards = () => (typeof cduSyncOwner === 'function' && cduSyncOwner() && typeof CDU === 'object' && CDU && CDU.data && Array.isArray(CDU.data.rows)) ? R.cduView(CDU.data.rows, {state: 'open'}).rows : [];
-  const expOpenEtax = () => (typeof etxSyncOwner === 'function' && etxSyncOwner() && typeof ETX === 'object' && ETX && ETX.data && Array.isArray(ETX.data.rows)) ? R.etxView(ETX.data.rows, {state: 'open'}).rows : [];
+  // 후보 자료: 이 창에서 읽은 최근 3개월(S.exp.evid)이 먼저, 없으면 카드·세금계산서 화면이 읽어 둔 자료. 화면 자료는 바꾸지 않는다.
+  function expSource(kind) {
+    const src = kind === 'card' ? (typeof cduSyncOwner === 'function' && cduSyncOwner() && typeof CDU === 'object' ? CDU : null) : (typeof etxSyncOwner === 'function' && etxSyncOwner() && typeof ETX === 'object' ? ETX : null);
+    if (!src) return null;
+    const own = S.exp && S.exp.evid && S.exp.evid[kind], d = own && own.owner === src.owner ? own.data : src.data;
+    return d && Array.isArray(d.rows) ? d : null;
+  }
+  const expOpenCards = () => { const d = expSource('card'); return d ? R.cduOpenPays(d.rows) : []; };
+  const expOpenEtax = () => { const d = expSource('etax'); return d ? R.etxOpenRows(d.rows).filter(r => Number(r.sum) > 0) : []; };
+  const expSpan = d => d && d.from && d.to ? `${R.cduDash(d.from)}~${R.cduDash(d.to)}` : '';
+  // 후보 목록 앞뒤: 조회 기간을 제목에 보이고, 최근 3개월을 다 읽지 않은 자료면 다시 찾는 단추를 둔다. 0건이면 기간과 함께 알린다.
+  function expEvidence(kind, what, rows, chip) {
+    const d = expSource(kind), p = R.cduPeriod('m3', new Date()), full = !!d && d.from <= p.from && d.to >= p.to, span = expSpan(d);
+    const load = label => `<button class="btn sm ghost" data-act="expLoadEvidence" data-kind="${kind}">${label}</button>`;
+    if (rows.length) return expPick(kind, `결의 전 ${what}${span ? `(${span})` : ''}`, rows, chip) + (full ? '' : load('최근 3개월에서 찾기'));
+    return full ? `<div class="muted" role="status">결의 전 증빙이 없습니다(${span} 조회). ${load('다시 불러오기')}</div>` : load(`결의 전 ${kind === 'card' ? '카드' : what} 불러오기`);
+  }
   // 불러올 증빙은 12건씩 보이고, 남은 건수와 [더 보기]를 함께 둔다.
   const EXP_PAGE = 12;
   const expPick = (kind, title, rows, chip) => {
@@ -75,21 +90,24 @@
   }
   async function expLoadEvidence(kind) {
     expSync();
-    const p = R.cduPeriod('month', new Date()), owner = typeof currentKey !== 'undefined' ? currentKey : '', session = S.exp, mark = typeof overlayMark === 'function' ? overlayMark() : 0;
+    const p = R.cduPeriod('m3', new Date()), owner = typeof currentKey !== 'undefined' ? currentKey : '', session = S.exp, mark = typeof overlayMark === 'function' ? overlayMark() : 0;
     const stillOpen = () => S.exp === session && (typeof currentKey === 'undefined' || currentKey === owner) && (typeof overlayLive !== 'function' || overlayLive(mark));
+    const keep = data => { session.evid = {...session.evid, [kind]: {owner, data: {from: p.from, to: p.to, ...data}}}; };
     try {
       if (kind === 'card' && typeof GW === 'object' && GW && typeof GW.cardUsage === 'function') {
         if (typeof cduSyncOwner !== 'function' || !cduSyncOwner()) return;
         const d = await GW.cardUsage({from: p.from, to: p.to, state: 'all'});
         if (!stillOpen() || !cduSyncOwner() || CDU.owner !== owner) return;
-        CDU.data = d;
+        keep(d);
       } else if (kind === 'etax' && typeof GW === 'object' && GW && typeof GW.etaxInvoices === 'function') {
         if (typeof etxSyncOwner !== 'function' || !etxSyncOwner()) return;
         const d = await GW.etaxInvoices({from: p.from, to: p.to, state: 'all'});
         if (!stillOpen() || !etxSyncOwner() || ETX.owner !== owner) return;
-        ETX.data = d;
-      }
-      if (stillOpen()) { expSync(); expRender(); } // 읽는 동안 적은 내용을 지키고 다시 그린다
+        keep(d);
+      } else { toast('그룹웨어 연결에 이 증빙 조회가 없습니다. 그룹웨어를 새로고침한 뒤 다시 열어 주세요.'); return; }
+      if (!stillOpen()) return;
+      expSync(); expRender(); // 읽는 동안 적은 내용을 지키고 다시 그린다
+      if (!(kind === 'card' ? expOpenCards() : expOpenEtax()).length) toast(`결의 전 증빙이 없습니다(${expSpan(expSource(kind))} 조회).`);
     } catch (err) { if (stillOpen()) toast('증빙 내역을 읽지 못했습니다: ' + String((err && err.message) || err).slice(0, 80)); }
   }
   function expRender() {
@@ -98,12 +116,8 @@
     const p = e.p;
     const oc = expOpenCards(), oe = expOpenEtax();
     e.picks = {card: oc, etax: oe};
-    const cardPick = oc.length
-      ? expPick('card', '결의 전 법인카드', oc, (r, i) => `<button class="chip" data-act="expImportCard" data-i="${i}">${esc(R.cduDayLabel(r.date))} ${esc(r.place)} · ${expWon(r.amount)}</button>`)
-      : `<button class="btn sm ghost" data-act="expLoadEvidence" data-kind="card">결의 전 카드 불러오기</button>`;
-    const etaxPick = oe.length
-      ? expPick('etax', '결의 전 세금계산서', oe, (r, i) => `<button class="chip" data-act="expImportEtax" data-i="${i}">${esc(R.cduDayLabel(r.date))} ${esc(r.supplier)} · ${r.status === 'partial' ? `총액 ${expWon(r.sum)} · 미결의 ${expWon(Number(r.balance))}` : expWon(r.sum)}</button>`)
-      : `<button class="btn sm ghost" data-act="expLoadEvidence" data-kind="etax">결의 전 세금계산서 불러오기</button>`;
+    const cardPick = expEvidence('card', '법인카드', oc, (r, i) => `<button class="chip" data-act="expImportCard" data-i="${i}">${esc(R.cduDayLabel(r.date))} ${esc(r.place)} · ${expWon(r.amount)}${r.returned ? ' · 회수됨' : ''}</button>`);
+    const etaxPick = expEvidence('etax', '세금계산서', oe, (r, i) => `<button class="chip" data-act="expImportEtax" data-i="${i}">${esc(R.cduDayLabel(r.date))} ${esc(r.supplier)} · ${r.status === 'partial' ? `총액 ${expWon(r.sum)} · 미결의 ${expWon(Number(r.balance))}` : expWon(r.sum)}</button>`);
     const cards = e.cards.map((r, i) => `<div class="box" style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">${expField('cards', i, 'date', '사용일', r.date, '20261105', 'width:110px')}${expField('cards', i, 'merchant', '가맹점(사용처)', r.merchant, '', 'flex:1;min-width:140px')}${expField('cards', i, 'amount', '금액(원)', r.amount, '120000', 'width:120px')}${expField('cards', i, 'approval', '승인번호', r.approval, '선택', 'width:110px')}<button class="btn sm danger ghost" data-act="expDel" data-kind="cards" data-i="${i}" aria-label="카드 내역 삭제">${ic('x')}</button></div>`).join('');
     const trans = e.transfers.map((r, i) => `<div class="box" style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">${expField('transfers', i, 'payee', '받는 사람·업체', r.payee, '', 'flex:1;min-width:130px')}${expField('transfers', i, 'bank', '은행', r.bank, '', 'width:90px')}${expField('transfers', i, 'account', '계좌번호', r.account, '', 'width:170px')}${expField('transfers', i, 'amount', '금액(원)', r.amount, '', 'width:120px')}${expField('transfers', i, 'date', '이체일', r.date, '20261106', 'width:110px')}${expField('transfers', i, 'memo', '적요', r.memo, '선택', 'flex:1;min-width:110px')}<button class="btn sm danger ghost" data-act="expDel" data-kind="transfers" data-i="${i}" aria-label="이체 내역 삭제">${ic('x')}</button></div>`).join('');
     let result = '';

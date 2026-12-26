@@ -392,7 +392,7 @@ function chatIntentRules(text, now = new Date(), _nested = false) {
   // v1.24: 결의 전 증빙(법인카드 사용내역·전자세금계산서). "결의 안 한 카드 있어?"의 '카드'를 직원 이름으로 읽지 않게 이름 규칙보다 먼저 본다.
   if (/(카드|계산서|증빙|결의)/.test(t) && /(결의|사용|썼|쓴|내역|있어|있나|얼마|안\s*한|못\s*한|남은|밀린|보여|알려|몇\s*건)/.test(t) && !/(결의서|품의|건의)\s*(?:를|을)?\s*(?:써|작성|만들|준비|올려|기안)/.test(t) && !/(예산|잔액|집행률)/.test(t) && (/(카드|계산서|증빙)/.test(t) || /(안\s*한|못\s*한|밀린|결의\s*전)/.test(t))) {
     const kind = /카드/.test(t) && !/계산서/.test(t) ? 'card' : /계산서/.test(t) && !/카드/.test(t) ? 'etax' : 'all';
-    return make('get_unresolved_evidence', {kind, period: /(지난|저번)\s*달/.test(t) ? 'last' : 'month', state: /(결의|안\s*한|못\s*한|밀린)/.test(t) ? 'open' : 'all'});
+    return make('get_unresolved_evidence', {kind, period: /(지난|저번)\s*달/.test(t) ? 'last' : /이번\s*달/.test(t) ? 'month' : /(올해|금년|연간)/.test(t) ? 'year' : 'month', state: /(결의|안\s*한|못\s*한|밀린)/.test(t) ? 'open' : 'all'});
   }
   // 특정 메일의 내용·요청을 묻는 말은 목록이 아니라 본문 읽기(v0.86.0)
   // v0.97.0: 업무 문장 쓰기 — 상급자 보고 문장, 부서 공유 메일(앞에서 다룬 메일 기준)

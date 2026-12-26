@@ -44,7 +44,7 @@ function expWorld(count) {
   const session = {p: {kind: '건의', title: '예시', docNo: '1'}, planned: 0, cards: [{date: '', merchant: '', amount: '', approval: ''}], transfers: []};
   const ctx = {S: {exp: session}, HOME_ACTS: {}, currentKey: 'A', CDU: {owner: 'A', data: {rows}}, cduSyncOwner: () => true, ETX: {}, etxSyncOwner: () => false, ic: () => '', esc: s => String(s ?? ''), toast() {},
     overlayMark: () => 1, overlayLive: () => true, GW: {},
-    R: {cduView: r => ({rows: r}), cduDayLabel: d => d, cduPeriod: () => ({}), moneyKo: String},
+    R: {cduOpenPays: r => r, cduDash: String, cduDayLabel: d => d, cduPeriod: () => ({}), moneyKo: String},
     $: q => q === '#overlay' ? overlay : q === '#expForm' && overlay.html.includes('id="expForm"') ? {querySelectorAll: () => inputs} : null};
   const f = runInNewContext(exp + ';({expRender, expMore, expImportCard, expLoadEvidence})', ctx);
   return {f, ctx, overlay, session, inputs, rows, chips: () => (overlay.html.match(/data-act="expImportCard"/g) || []).length};

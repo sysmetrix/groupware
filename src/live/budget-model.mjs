@@ -39,6 +39,8 @@ export function budgetRate(executed, budget) {
   const rate = Math.round(e * 10000 / b) / 100;
   return e < b ? Math.min(99.99, rate) : e > b ? Math.max(100.01, rate) : rate;
 }
+// 지출 사업 안에도 이자·기타수입 같은 세입 과목(코드가 '세입'으로 시작)이 들어 있다. 그 '집행액'은 수입액이라 지출 집행에 넣지 않는다.
+const bgtIncomeRow = r => /^세입/.test(String(r.code || '')) || /^세입/.test(String(r.path || ''));
 /** 집행률 글자. 예산이 0원이면 0.00%가 아니라 '-'(비율을 낼 수 없음). */
 export const budgetRateText = (executed, budget) => (Number(budget) > 0 ? budgetRate(executed, budget).toFixed(2) + '%' : '-');
 
@@ -49,7 +51,7 @@ export const budgetRateText = (executed, budget) => (Number(budget) > 0 ? budget
 export function budgetProjectTotals(all = {}) {
   const clean = s => String(s || '').replace(/^[○●·\s]+/, '').trim();
   return (all.projects || []).filter(p => p && !p.error).map(p => {
-    const gw = (p.rows || []).filter(r => r.level === '관' && (r.budget || r.executed));
+    const tops = (p.rows || []).filter(r => r.level === '관' && (r.budget || r.executed)), out = tops.filter(r => !bgtIncomeRow(r)), gw = /세입/.test(p.name || '') || !out.length ? tops : out;
     const budget = gw.reduce((s, r) => s + (Number(r.budget) || 0), 0), executed = gw.reduce((s, r) => s + (Number(r.executed) || 0), 0);
     const income = /세입/.test(p.name || '') || (!budget && executed > 0);
     const top = gw.map(r => {
@@ -122,6 +124,99 @@ export function budgetFlag(r = {}, elapsedPct = null) {
   if (budget > 0 && balance === 0) return {label: '전액 집행', tone: 'tag'};
   if (budget > 0 && balance > 0 && executed * 100 >= budget * 95) return {label: '95% 이상 집행', tone: 'check'};
   return null;
+}
+// ---------------------------------------------------------------------------
+// v1.242 재단 전체 집계: 사업별 · 통계목별 · 집행잔액, 전년도 비교, 합계 검산, 보고용 표. 자료는 budgetAll() 결과(all, 전년도는 prev) 하나로 계산한다.
+// ---------------------------------------------------------------------------
+const bgtClean = s => String(s || '').replace(/^[○●·\s]+/, '').trim();
+const bgtSum = (rows, k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
+// 비교용 이름: 띄어쓰기와 이월 표시 '(25년)'을 뗀다.
+const bgtSame = s => bgtNorm(String(s || '').replace(/\(\d{2}년\)/g, ''));
+/** 목 이름에서 통계목을 뽑는다. '200 경비_201-03 행사운영비(25년)' → {code:'201-03', name:'행사운영비'}. 코드가 없으면 '통계목 미분류'. */
+export function budgetStat(name = '') {
+  const m = /^(\d{3}(?:-\d{2})?)\s+(.+)$/.exec(String(name).split('_').pop().replace(/\(\d{2}년\)\s*$/, '').trim());
+  return m ? {code: m[1], name: m[2].trim()} : {code: '', name: '통계목 미분류'};
+}
+const bgtIncome = (p, budget, executed) => /세입/.test(p.name || '') || (!budget && executed > 0);
+/** 재단 전체 '사업별' 자료. 사업마다 관 합계와 관·항 줄. income=세입(수입), incomeIn=지출 사업 안의 세입 과목 수입액(집행에서 뺌), empty=예산 자료 없음, error=읽지 못함. */
+export function budgetProjects(all = {}) {
+  return (all.projects || []).map((p, i) => {
+    const all = (p.rows || []).filter(r => ['관', '항'].includes(r.level) && (r.budget || r.executed)), out = all.filter(r => !bgtIncomeRow(r)), rows = /세입/.test(p.name || '') || !out.length ? all : out, gw = rows.filter(r => r.level === '관');
+    const budget = bgtSum(gw, 'budget'), executed = bgtSum(gw, 'executed'), income = !p.error && bgtIncome(p, budget, executed); // 읽지 못한 세입은 '수입 0원'이 아니라 미확인으로
+    return {key: p.project, code: p.project, name: p.name || p.project, p, i, rows, budget, executed, left: budget - executed, incomeIn: rows === all ? 0 : bgtSum(all.filter(r => r.level === '관' && bgtIncomeRow(r)), 'executed'), income, error: !!p.error, empty: !rows.length && !p.error};
+  });
+}
+const bgtSpend = all => budgetProjects(all).filter(x => !x.income && !x.empty && !x.error);
+/** 재단 전체 '통계목별' 자료. 세입·읽지 못한 사업은 뺀다. rows는 그 통계목을 쓰는 사업별 합계. */
+export function budgetByStat(all = {}) {
+  const map = new Map();
+  for (const x of bgtSpend(all)) for (const r of (x.p.rows || []).filter(r => r.level === '목' && !bgtIncomeRow(r) && (r.budget || r.executed))) {
+    const s = budgetStat(r.name), key = s.code || '미분류';
+    let g = map.get(key); if (!g) map.set(key, g = {key: 'stat:' + key, code: s.code, names: new Map(), by: new Map(), budget: 0, executed: 0});
+    g.names.set(s.name, (g.names.get(s.name) || 0) + 1);
+    let q = g.by.get(x.code); if (!q) g.by.set(x.code, q = {code: x.code, name: x.name, level: '사업', budget: 0, executed: 0});
+    for (const t of [g, q]) { t.budget += Number(r.budget) || 0; t.executed += Number(r.executed) || 0; }
+  }
+  return [...map.values()].map(g => ({key: g.key, code: g.code, name: [...g.names].sort((a, b) => b[1] - a[1])[0][0], budget: g.budget, executed: g.executed, left: g.budget - g.executed, rows: [...g.by.values()].map(q => ({...q, balance: q.budget - q.executed}))}))
+    .sort((a, b) => (a.code || '9').localeCompare(b.code || '9')).map((g, i) => ({...g, i}));
+}
+/** 재단 전체 '집행잔액' 자료: 잔액이 0이 아닌 세목. 예산 초과가 맨 앞, 그다음 잔액 큰 순. */
+export function budgetLeftRows(all = {}) {
+  const out = [];
+  for (const x of bgtSpend(all)) {
+    const by = new Map((x.p.rows || []).map(r => [r.code, r]));
+    for (const r of x.p.rows || []) if (r.level === '세' && !bgtIncomeRow(r) && (r.budget || r.executed)) {
+      const balance = (Number(r.budget) || 0) - (Number(r.executed) || 0); if (!balance) continue;
+      const up = String(r.path || '').split('|').map(c => by.get(c)).filter(Boolean), hang = up.find(u => u.level === '항'), mok = up.find(u => u.level === '목');
+      out.push({project: x.code, projectName: x.name, hang: hang ? hang.code : '', hangName: hang ? bgtClean(hang.name) : '', stat: mok ? budgetStat(mok.name).name : '', code: r.code, name: bgtClean(r.name), level: '세', budget: Number(r.budget) || 0, executed: Number(r.executed) || 0, balance});
+    }
+  }
+  return out.sort((a, b) => (b.balance < 0) - (a.balance < 0) || (a.balance < 0 ? a.balance - b.balance : b.balance - a.balance));
+}
+/** 전년도에서 같은 과목 찾기. 과목 코드는 해마다 다른 사업에 다시 쓰이므로 코드와 이름이 모두 맞거나, 이름이 같은 과목이 두 해 모두 하나뿐일 때만 짝짓는다. */
+export function budgetPrevFinder(prev, cur = null) {
+  const index = x => new Map(((x && x.projects) || []).filter(p => !p.error).map(p => [p.project, p.rows || []])), by = index(prev), now = index(cur);
+  const same = (map, project, r) => (map.get(project) || []).filter(x => x.level === r.level && bgtSame(x.name) === bgtSame(r.name));
+  return (project, r) => {
+    const list = same(by, project, r);
+    return list.find(x => x.code === r.code) || (list.length === 1 && same(now, project, r).length < 2 ? list[0] : null);
+  };
+}
+/** 상위 과목 합계와 아래 단계(항·목·세) 합계, 예산−집행=잔액이 맞는지 본다. 다른 것만 돌려준다. 그 단계 줄이 아예 없는 사업은 견주지 않는다. */
+export function budgetIntegrity(all = {}) {
+  const out = [];
+  for (const p of all.projects || []) {
+    if (p.error) continue;
+    const at = l => (p.rows || []).filter(r => r.level === l), top = at('관'); if (!top.length) continue;
+    for (const l of ['항', '목', '세']) {
+      const rows = at(l); if (!rows.length) continue;
+      const budget = bgtSum(rows, 'budget') - bgtSum(top, 'budget'), executed = bgtSum(rows, 'executed') - bgtSum(top, 'executed');
+      if (budget || executed) out.push({project: p.project, name: p.name || p.project, level: l, budget, executed});
+    }
+    const off = (p.rows || []).filter(r => Number(r.budget) - Number(r.executed) !== Number(r.balance)).length;
+    if (off) out.push({project: p.project, name: p.name || p.project, level: '잔액', rows: off});
+  }
+  return out;
+}
+/**
+ * 보고용 표(엑셀 저장·한글용 복사). lines = [{cells:[글자 칸...], budget, executed, prev:{budget, executed}|null, total}], compare면 전년도 칸을 붙인다.
+ * 집행률은 소수점 둘째 자리 숫자이고, 예산이 0원이면 '-'. 합계 줄(total)은 굵게.
+ */
+export function budgetSheet({title = '', sub = [], labels = [], widths = [], lines = [], compare = false, sheet = '예산집행'} = {}) {
+  const rate = x => (x && Number(x.budget) > 0 ? budgetRate(x.executed, x.budget) : '-'), k = labels.length;
+  const head = [...labels, '예산액', '집행액', '집행률(%)', '집행잔액', ...(compare ? ['전년도 예산액', '전년도 집행액', '전년도 집행률(%)', '집행률 증감(%p)'] : []), '비고'];
+  const rows = lines.map(x => {
+    const f = budgetFlag({budget: x.budget, executed: x.executed, balance: x.budget - x.executed}), a = rate(x), b = rate(x.prev);
+    return [...x.cells, x.budget, x.executed, a, x.budget - x.executed, ...(compare ? [x.prev ? x.prev.budget : '-', x.prev ? x.prev.executed : '-', b, a === '-' || b === '-' ? '-' : Math.round((a - b) * 100) / 100] : []), f && f.tone === 'urgent' ? f.label : ''];
+  });
+  return {title, sub, sheet, head, rows, widths: [...widths, 17, 17, 11, 16, ...(compare ? [17, 17, 13, 13] : []), 12], num: [k, k + 1, k + 3, ...(compare ? [k + 4, k + 5] : [])], dec: [k + 2, ...(compare ? [k + 6, k + 7] : [])], bold: lines.map((x, i) => (x.total ? i : -1)).filter(i => i >= 0), landscape: head.length > 8};
+}
+/** budgetSheet()를 한글·워드에 붙여 넣을 HTML 표와 탭 구분 글로. */
+export function budgetSheetRich(t) {
+  const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const txt = (v, c) => (typeof v !== 'number' ? String(v ?? '') : t.dec.includes(c) ? v.toFixed(2) : v.toLocaleString('ko-KR')), right = c => t.num.includes(c) || t.dec.includes(c);
+  const html = `<p><b>${e(t.title)}</b></p>${t.sub.map(s => `<p>${e(s)}</p>`).join('')}<table border="1" cellspacing="0" cellpadding="4" style="border-collapse:collapse;font-size:10pt"><tr>${t.head.map(h => `<th>${e(h)}</th>`).join('')}</tr>${t.rows.map((r, i) => `<tr>${r.map((v, c) => { const x = e(txt(v, c)); return `<td${right(c) ? ' align="right"' : ''}>${t.bold.includes(i) ? `<b>${x}</b>` : x}</td>`; }).join('')}</tr>`).join('')}</table>`;
+  return {html, text: [t.title, ...t.sub, t.head.join('\t'), ...t.rows.map(r => r.map(txt).join('\t'))].join('\n')};
 }
 const BGT_LV = {세: 3, 목: 2, 항: 1, 관: 0};
 export function searchBudget(records = [], query = '', {max = 300} = {}) {

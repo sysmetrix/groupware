@@ -9,7 +9,7 @@ const home = read('budget/budget-home.js');
 test('사업 상세로 들어갈 때 온 곳·스크롤·사업을 기억한다', () => {
   assert.match(home, /const BM = \{[^}]*ret: null/);
   const open = home.slice(home.indexOf('HOME_ACTS.bOpen = '), home.indexOf('HOME_ACTS.bMineReload'));
-  assert.match(open, /BM\.ret = \{mode: from, scroll: [^}]*scrollTop[^}]*, p\}/);
+  assert.match(open, /BM\.ret = \{mode: from, scroll: [^}]*scrollTop[^}]*, p: \(el\.closest/);
   assert.match(open, /from === 'all' \|\| from === 'mine'/);
   assert.match(open, /const from = budgetMode\(\);[\s\S]*from !== 'detail'/);
 });

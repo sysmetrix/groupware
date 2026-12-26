@@ -28,7 +28,7 @@ const bRatePlan = (executed, budget) => typeof R === 'object' && R && typeof R.b
     if (!force && BP.rows[k]) return BP.rows[k];
     const t = await GW.budgetProject({project, filter: filter || '', ...bpYearArg(bpYear())});
     if (t.error || !Array.isArray(t.rows)) throw new Error(t.message || '예산 자료를 확인하지 못했습니다.');
-    BP.basis[k] = {year: t.year, asOf: t.asOf || new Date().toISOString()};
+    BP.basis[k] = {year: t.year, asOf: t.asOf || new Date().toISOString(), rowCount: Number(t.rowCount) || 0};
     BP.rows[k] = t.rows;
     return BP.rows[k];
   }
