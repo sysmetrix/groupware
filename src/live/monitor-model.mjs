@@ -194,13 +194,14 @@ export function monCases({items = [], todos = [], docs = [], ties = [], today = 
   for (const t of todos) for (const l of t.links || []) { const k = linkKey(l), was = links.get(k); if (!was || (!was.kind && l.kind)) links.set(k, l); join('todo:' + t.id, k); }
   for (const [a, b] of ties) if (up.has(a) && up.has(b)) join(a, b);
   const groups = new Map(); for (const k of up.keys()) { const r = root(k); groups.set(r, [...(groups.get(r) || []), k]); }
-  // 문서 번호는 만든 순서대로 커진다. 날짜를 모르는 문서도 번호로 앞뒤를 안다.
+  // 날짜순으로 놓는다. 날짜를 모르는 문서는 번호가 바로 앞인 문서의 날짜 자리에 둔다(번호 순서는 날짜와 어긋날 때가 있어 날짜가 먼저다).
+  const dated = docs.map(d => [Number(d.docId) || 0, monDay(d.date)]).filter(x => x[0] && x[1]).sort((a, b) => a[0] - b[0]), near = n => { let d = ''; for (const [id, at] of dated) { if (id > n) break; d = at; } return d; };
   const num = k => (k.startsWith('doc:') ? Number(k.slice(4)) || 0 : 0), out = [];
   for (const keys of groups.values()) {
     const mine = keys.map(k => it.get(k)).filter(Boolean); if (!mine.length) continue;
     const nows = monSort(mine.filter(x => x.stage !== 'done')), todo = keys.map(k => todoOf.get(k)).filter(Boolean).sort((a, b) => a.done - b.done || String(a.due || '9').localeCompare(String(b.due || '9')))[0];
     const nodes = keys.filter(k => /^(doc|mail):/.test(k) && !nows.some(x => x.key === k && x.stage !== 'other')).map(k => { const d = info.get(k) || {}, l = links.get(k) || {}, x = it.get(k) || {};
-      return {key: k, n: num(k), kind: l.kind || (k.startsWith('mail:') ? '받은 메일' : d.form === '접수문서' ? '접수한 공문' : info.has(k) || /^내가 올린/.test(x.what || '') ? '올린 문서' : '연결한 문서'), no: l.no || d.docNo || '', title: d.title || x.title || l.title || '', date: monDay(d.date), url: d.url || l.url || '', open: x.open || null}; }).sort((a, b) => a.n - b.n);
+      return {key: k, n: num(k), kind: l.kind || (k.startsWith('mail:') ? '받은 메일' : d.form === '접수문서' ? '접수한 공문' : info.has(k) || /^내가 올린/.test(x.what || '') ? '올린 문서' : '연결한 문서'), no: l.no || d.docNo || '', title: d.title || x.title || l.title || '', date: monDay(d.date), url: d.url || l.url || '', open: x.open || null}; }).map(x => ({...x, at: x.date || (x.n ? near(x.n) : '')})).sort((a, b) => a.at.localeCompare(b.at) || a.n - b.n);
     const main = nows[0] || mine[0], me = nows.filter(x => x.stage !== 'other'), first = todo || null;
     out.push({id: keys.map(k => k).sort()[0], keys, name: (first && (first.biz || first.title)) || main.title, state: me.length ? 'me' : nows.length ? 'other' : 'done', late: nows.some(x => x.stage === 'now'), slow: !me.length && nows.some(x => x.days >= MON_STUCK_DAYS), bare: !nodes.length && mine.every(x => x.src === 'todo'), nodes,
       nows: nows.map(x => { const t = todoOf.get(x.key); return {...x, kind: t ? t.kind || '할 일' : '', due: t ? t.due || '' : '', left: t && t.due ? dayNumber(t.due) - dayNumber(today) : null}; })});
