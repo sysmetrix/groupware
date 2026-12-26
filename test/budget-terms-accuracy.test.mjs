@@ -50,8 +50,8 @@ test('좁은 화면: 숨기는 다섯째 칸은 계획 칸이 있을 때만, 불
 });
 
 test('재단 전체: 안쪽 과목 표도 사업 줄과 같은 순서(예산·집행·집행률·잔액)', () => {
-  const src = read('wc/budget/budget-home.js'), i = src.indexOf('  function vBudgetAll() {'), fn = src.slice(i, src.indexOf('\n  }\n', i) + 5);
-  const h = vm.runInNewContext(fn + ';vBudgetAll()', {S: {a: {budget: {elapsedPct: 50, url: ''}}, budget: {all: {year: 2025, projects: [{project: 'P', name: '예시', rows: [{level: '관', code: 'G', name: '관', budget: 1000, executed: 500, balance: 500}]}, {project: 'E', name: '빈사업', rows: []}]}}}, GW: {}, BM: {q: '', sort: 'low', open: new Set()}, bmPins: () => [],
+  const src = read('wc/budget/budget-home.js'), i = src.indexOf('  const bmPrev ='), fn = src.slice(i, src.indexOf('  // ---------- 내보내기: 지금 보는 표를'));
+  const h = vm.runInNewContext(fn + ';vBudgetAll()', {R, bmExportBtns: () => '', segBar: () => '', currentKey: 'u', getUserKey: () => 'u', root: {}, renderMain() {}, S: {a: {budget: {elapsedPct: 50, url: ''}}, budget: {all: {year: 2025, projects: [{project: 'P', name: '예시', rows: [{level: '관', code: 'G', name: '관', budget: 1000, executed: 500, balance: 500}]}, {project: 'E', name: '빈사업', rows: []}]}}}, GW: {}, BM: {q: '', sort: 'low', open: new Set()}, bmPins: () => [],
     pgh: () => '', esc: String, won: String, pct: n => n + '%', ic: () => '', bmBar: () => '', bRateHome: (e, b) => e / b * 100, budgetYearHtml: () => '', budgetModeTabs: () => '', budgetBasis: () => '', budgetYear: () => 2025, bmDeadline: () => null, bmDeadlineHtml: () => '', budgetNoData: () => ''});
   assert.deepEqual([...h.match(/bm-all-tbl"><tr>(.*?)<\/tr>/)[1].matchAll(/>([^<]+)<\/th>/g)].map(m => m[1]), ['과목', '예산', '집행', '집행률', '잔액']);
   assert.match(h, /<span>50%<\/span><\/td><td class="num">500<\/td>/); assert.match(h, /2025년 예산 자료가 없는 사업/); assert.match(h, /\(단위: 원\)/);

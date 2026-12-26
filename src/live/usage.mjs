@@ -136,7 +136,7 @@ export const USAGE_JOURNEYS = [
     'quickAtt autoFillAtt attDay goAttendanceDay csvAtt',
     'prepare_leave_request prepare_trip_request prepare_overtime_request get_leave_status check_leave_day get_work_hours get_my_attendance get_staff_status list_my_requests'),
   usJourney('budget', '예산 집행', 'budget',
-    'ledger ledgerRow ledgerSearch bOpen bPick bSearch csvBudget csvLedger richBudget openPay payRun goodsRun expAdd expGo cduReload cduCsv etxReload etxCsv bpAdd bpImport bpConfirm',
+    'ledger ledgerRow ledgerSearch bOpen bPick bSearch bExport bmView bmCmp csvLedger openPay payRun goodsRun expAdd expGo cduReload cduCsv etxReload etxCsv bpAdd bpImport bpConfirm',
     'get_budget search_budget budget_forecast get_unresolved_evidence'),
   usJourney('approval', '결재·메일', 'approval mail notifications bbs search docs people',
     'apOpen selDoc selMail mailToDraft autoFillMail quickDraft selectPlanForResult notificationOpen',

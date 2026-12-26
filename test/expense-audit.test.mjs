@@ -21,7 +21,7 @@ const cards = [
   {date: '20261130', place: '예시마트', amount: 301520, approvalNo: '10000002', card: '(정책)법인카드0002', status: 'open'},
   {date: '20261202', place: '예시우편', amount: 4500, approvalNo: '10000003', card: '(정책)법인카드0001', status: 'open'},
   {date: '20260305', place: '예시문구', amount: -51000, approvalNo: '1', card: 'x', status: 'open'},
-  {date: '20260115', place: '오래된 카드', amount: 9000, approvalNo: '2', card: 'x', status: 'open'},
+  {date: '20251115', place: '오래된 카드', amount: 9000, approvalNo: '2', card: 'x', status: 'open'},
   {date: '20261201', place: '끝난 카드', amount: 5000, approvalNo: '3', card: 'x', status: 'done'},
 ];
 const submitted = [
@@ -38,7 +38,7 @@ test('지출 점검: 대체된 건의·중복 품의·카드 후보·작성 가�
   assert.equal(by('candidate')[0].doc.docNo, '예시부서-107'); // 학습 자료에 번호가 없어도 상신 문서에서 채운다
   assert.equal(by('candidate')[0].card.approval, '10000002');
   assert.equal(by('ready')[0].card.approval, '10000001');
-  assert.deepEqual(by('card').map(x => x.card.approval), ['10000003']); // 음수·45일 지난·결의 끝난 카드는 빼고, 이어진 카드도 뺀다
+  assert.deepEqual(by('card').map(x => x.card.approval), ['10000003']); // 음수·앞 기간 확인 시작일보다 오래된·결의 끝난 카드는 빼고, 이어진 카드도 뺀다
   assert.equal(by('stuck').length, 1);
   assert.equal(r.decide, 4); assert.equal(r.todo, 2);
   assert.deepEqual(r.items.slice(0, r.decide).map(x => x.level), Array(r.decide).fill('decide'));
