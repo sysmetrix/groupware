@@ -121,4 +121,4 @@
   }
 
   // ---------- 일정 등록: 그룹웨어 등록 창을 열어 채운다. [등록]은 사용자가 누른다(schedule/new-event.js) ----------
-  function calNewEvent(d8, seed = {}) { evOpen({to: 'gw', date: d8, title: seed.title, memo: seed.memo}); }
+  function calNewEvent(d8, seed = {}) { evOpen({...seed, to: 'gw', date: d8 || seed.date}); }

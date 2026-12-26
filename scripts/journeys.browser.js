@@ -731,6 +731,72 @@
   }
   await nav('home');
 
+  journey = '문서·메일에서 할 일로';
+  // 시연 문서는 주소가 실제 결재 모양이 아니라, 번호가 있는 읽은 메일로 본다
+  await nav('approval');
+  click([...$$('#main [role="tab"]')].find(b => text(b).startsWith('메일')));
+  click(await until(() => [...$$('#main [data-act="mailFilter"]')].find(b => text(b) === '최근 전체'), 5000));
+  await wait(300);
+  const seenMail = (await window.BWYFGW.collect({budget: [], mailCount: 30, days: 7})).data.mail.inbox.records.find(m => m.seen);
+  click(await until(() => $('#main [data-act="selMail"][data-uid="' + seenMail.uid + '"]'), 5000));
+  const flowActs = await until(() => $('#pane .flow-acts'), 6000);
+  const flowBtn = t => [...$$('#pane .flow-acts button')].find(b => b.textContent.trim().startsWith(t));
+  check('처리 창에 할 일·연결·일정 단추', flowActs && flowBtn('할 일 작성') && flowBtn('기존 할 일 연결') && flowBtn('일정 작성'), text(flowActs));
+  const paneTitle = text($('#paneName'));
+  click(flowBtn('일정 작성'));
+  const evTitle = await until(() => $('#evTitle'), 4000);
+  check('일정 창이 메일을 닫지 않고 위에 뜸', evTitle && !$('#pane').hidden && text($('#paneName')) === paneTitle);
+  if (evTitle) { evTitle.value += ' 고침'; $('#overlay').firstElementChild.dataset.touched = '1'; }
+  document.dispatchEvent(new KeyboardEvent('keydown', {altKey: true, code: 'Backquote', key: '`', bubbles: true}));
+  await wait(200);
+  check('적던 일정은 단축키로 닫을 때 먼저 물음', window.BWYFGW_WC.state().open && $('#overlay .ov-discard'));
+  click($('[data-act="ovDiscardYes"]')); await wait(200);
+  click(flowBtn('기존 할 일 연결'));
+  const pickRow = await until(() => $('.flow-pick [data-flow-id]'), 5000);
+  check('연결할 할 일 목록이 뜸', pickRow, JSON.stringify([text($('#overlay')), text($('.toast')), text(flowActs)]));
+  const pickQ = $('#flowPickQ') || document.createElement('input');
+  pickQ.value = '없는낱말검색'; pickQ.dispatchEvent(new Event('input', {bubbles: true}));
+  check('찾는 말이 없으면 빈 안내', text($('#flowPickL')).includes('찾은 할 일이 없습니다'));
+  pickQ.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true})); await wait(200);
+  check('Esc는 연결 창만 닫고 메일은 그대로', !$('.flow-pick') && !$('#pane').hidden);
+  click(flowBtn('할 일 작성'));
+  const newTitle = await until(() => $('#tdeTitle'), 4000);
+  check('메일 제목과 연결이 새 할 일에 담김', newTitle && newTitle.value && $('#tdeLn .td-lk'), newTitle && newTitle.value);
+  click($('[data-act="tdSave"]'));
+  const linkedBtn = await until(() => flowBtn('연결된 할 일'), 5000);
+  check('저장하면 열어 둔 메일에 연결된 할 일이 바로 보임', linkedBtn, text($('#pane .flow-acts')) + ' | ' + text($('.toast')));
+  if ($('#tdEd')) { click($('[data-act="tdClose"]')); await wait(300); }
+  click(flowBtn('연결된 할 일'));
+  check('연결된 할 일을 누르면 그 할 일이 열림', await until(() => $('#tdeTitle') && $('#tdeTitle').value === newTitle.value, 4000));
+  click($('[data-act="tdClose"]')); await wait(300);
+  click($('[data-act="closePane"]')); await wait(300);
+  await nav('home');
+
+  // 그룹웨어 원본 메일 화면(지어낸 메일): 제목의 기한을 읽고, 목록과 하나로 맞으면 메일을 잇는다
+  const boxMail = (await window.BWYFGW.collect({budget: [], mailCount: 30, days: 7})).data.mail.inbox.records[0];
+  window.BWYFGW_WC.close(); await wait(250);
+  const oldHash = location.hash, mailBox = document.createElement('div');
+  history.replaceState(history.state, '', '#/UD/UDA/UDA0000');
+  mailBox.id = 'mailContents';
+  mailBox.innerHTML = '<div class="mailViewHead"><div class="mailTitle"><div class="txt"></div></div><div class="sender"><span class="addr"></span></div><div class="columDateTime"></div></div>';
+  mailBox.querySelector('.txt').textContent = boxMail.subject;
+  mailBox.querySelector('.addr').textContent = boxMail.from + ' <' + boxMail.fromEmail + '>';
+  mailBox.querySelector('.columDateTime').textContent = String(boxMail.date).slice(0, 16);
+  document.body.append(mailBox);
+  launcher.focus();
+  launcher.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown'}));
+  const mailTodo = [...shortcuts.querySelectorAll('button')].find(b => b.textContent === '이 메일로 할 일');
+  check('원본 메일을 읽는 중이면 빠른 메뉴에 메일 단추', mailTodo, shortcuts.textContent);
+  click(mailTodo);
+  const mailTitle = await until(() => $('#tdeTitle'), 4000);
+  check('원본 메일 제목과 연결이 새 할 일에 담김', mailTitle && mailTitle.value === boxMail.subject.slice(0, 100) && $('#tdeLn .td-lk'), mailTitle && mailTitle.value);
+  click($('[data-act="tdClose"]')); await wait(300);
+  mailBox.remove();
+  window.BWYFGW_WC.close(); await wait(250);
+  history.replaceState(history.state, '', oldHash || location.pathname + location.search);
+  window.BWYFGW_WC.open(); await wait(300);
+  await nav('home');
+
   // ---------- 마무리: 사용 기록이 이름과 횟수만 남겼는가, 오류가 쌓이지 않았는가 ----------
   journey = '마무리';
   await wait(4500);

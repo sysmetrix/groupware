@@ -2501,6 +2501,12 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc>#pane .top{justify-content:space-between;gap:8px;flex-wrap:wrap}
 .wc>#pane .top .t{flex:1 1 240px;min-width:0}
 .wc>#pane .pane-actions{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto}
+.wc>#pane .flow-acts{display:inline-flex;flex-wrap:wrap;gap:4px;margin-right:8px}
+.wc .flow-pick{width:min(600px,94vw);max-height:86vh;padding:22px 24px;display:flex;flex-direction:column;gap:10px}
+.wc .flow-pick h2{margin:0;font-size:16px}
+.wc .flow-pick-src{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wc .flow-pick-l{flex:1 1 auto;min-height:120px;overflow-y:auto}
+.wc .flow-pick-l .td-lk-go{width:100%;border-bottom:1px solid var(--line);border-radius:0}
 .wc>#pane #dirtyNote{margin:0;border-radius:0;padding:6px 16px;font-size:13px}
 .wc>#pane .frame iframe[hidden]{display:none}
 @media(max-width:640px){.wc:not(.nopane)>#nav{grid-row:4/5}.wc>#pane,.wc>#pane[data-mode]{grid-column:1/-1;width:calc(100% - 16px);margin:6px 0 8px}.wc>#pane .top .t{flex-basis:100%}.wc>#pane .top{padding:8px 12px}.wc>#pane .mbody,.wc>#pane .frame:not(.idle){min-height:100px}}
