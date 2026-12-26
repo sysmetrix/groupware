@@ -1,4 +1,4 @@
-// GW 비서 · 업무 흐름 지도(v1.249)의 계산. 순수 함수: DOM·저장소·네트워크 없음.
+// GW 비서 · 업무 흐름 지도(v1.250)의 계산. 순수 함수: DOM·저장소·네트워크 없음.
 // 그룹웨어에서 읽은 일을 한 건씩 모아 '들어온 곳 → 비서 담당 → 지금 상태 → 누구 차례' 네 단의 노드와 연결로 바꾼다.
 // 약속: 한 건은 한 번만 세고(열쇠로 겹침 제거), 앞 세 단의 합은 늘 같다. 읽지 못한 곳은 0건이 아니라 '확인 불가'다.
 import {approvalStatus, dayNumber} from './briefing.mjs';
@@ -44,7 +44,7 @@ export function monItems(d = {}) {
   for (const t of d.todos || []) {
     if (t.done && !recent(t.doneDate)) continue;
     const left = t.due ? dayNumber(t.due) - t0 : null;
-    put('todo:' + t.id, 'todo', t.done ? 'done' : t.away ? 'other' : left !== null && left <= 0 ? 'now' : 'mine', {title: t.title, who: t.away, what: t.done ? '끝냄' : left === null ? '기한 없음' : left < 0 ? `기한 ${-left}일 지남` : left === 0 ? '오늘까지' : `${left}일 남음`, days: t.done ? ago(t.doneDate) : null, open: {act: 'monTodo', v: t.id}});
+    put('todo:' + t.id, 'todo', t.done ? 'done' : t.away ? 'other' : left !== null && left <= 0 ? 'now' : 'mine', {title: t.title, who: t.away, what: t.done ? '끝냄' : left === null ? '기한 없음' : left < 0 ? `기한 ${-left}일 지남` : left === 0 ? '오늘까지' : `${left}일 남음`, days: t.done ? ago(t.doneDate) : null, open: {act: 'todo', v: t.id}});
   }
   for (const a of waiting) {
     if (!goingTitles.has(flat(a.doc))) put(`app:${a.id}`, 'att', 'other', {title: a.title, who: '승인권자', what: '근태 신청 승인 전', days: ago(a.asked), open: {act: 'view', v: 'attendance'}});

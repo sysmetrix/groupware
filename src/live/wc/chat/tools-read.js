@@ -353,7 +353,8 @@ const bRateRead = (executed, budget) => typeof R === 'object' && R && typeof R.b
       if (!S.a) return chatNotReady();
       const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null, projects = S.a.budget && S.a.budget.projects || [];
       const q = String(a.project || '').replace(/\s+/g, '').toLowerCase();
-      const matches = q ? projects.filter(p => !p.error && (String(p.project || '').toLowerCase().includes(q) || String(p.label || '').replace(/\s+/g, '').toLowerCase().includes(q))) : projects.filter(p => !p.error);
+      let matches = q ? projects.filter(p => !p.error && (String(p.project || '').toLowerCase().includes(q) || String(p.label || '').replace(/\s+/g, '').toLowerCase().includes(q))) : projects.filter(p => !p.error);
+      if (q && matches.length > 1 && typeof R.budgetInside === 'function') { const inside = R.budgetInside(matches); matches = matches.filter((p, i) => !inside[i]); } // 단위사업과 그 세목이 함께 맞으면 단위사업으로 답한다
       if (q && matches.length > 1) return {ok: false, text: '일치하는 관심 사업이 여러 개입니다. 사업 코드나 구분되는 이름을 알려 주세요.'};
       const hit = matches.length === 1 ? matches[0] : null;
       const top = hit && (hit.filter ? (hit.rows || []).find(r => r.code === hit.filter) : hit.total);

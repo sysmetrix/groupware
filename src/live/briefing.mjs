@@ -883,7 +883,7 @@ export function nextState(raw, prev = null) {
   const docIds = keep('approval', Object.fromEntries(Object.entries(d.approval?.lists || {}).map(([k, l]) => [k, (l.docs || []).map(x => `${k}:${x.docId}`)]))) ?? prev?.docIds ?? {};
   const noticeIds = keep('notice', (d.notice?.articles || []).map(a => a.id)) ?? prev?.noticeIds ?? [];
   const curY = kstNow(raw?.collectedAt ? new Date(raw.collectedAt) : new Date()).y;
-  const budget = keep('budget', Object.fromEntries((d.budget?.projects || []).filter(p => !p.error).map(p => [`${p.year || curY}:${p.project}`, Object.fromEntries(p.rows.map(r => [r.code, r.executed]))]))) ?? prev?.budget ?? {};
+  const budget = keep('budget', (d.budget?.projects || []).filter(p => !p.error).reduce((o, p) => { const k = `${p.year || curY}:${p.project}`; o[k] = {...o[k], ...Object.fromEntries(p.rows.map(r => [r.code, r.executed]))}; return o; }, {})) ?? prev?.budget ?? {};
   return {at: raw?.collectedAt, mailUids, docIds, noticeIds, budget};
 }
 

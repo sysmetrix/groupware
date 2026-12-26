@@ -1,4 +1,4 @@
-// GW 비서 · 업무 흐름(v1.249): 그룹웨어의 일이 어디서 들어와 누가 살피고, 지금 어떤 상태이며, 누구 차례인지를 한 지도로 보인다.
+// GW 비서 · 업무 흐름(v1.250): 그룹웨어의 일이 어디서 들어와 누가 살피고, 지금 어떤 상태이며, 누구 차례인지를 한 지도로 보인다.
 // 새 조회 주소는 없다. 비서가 이미 읽는 자료(결재·메일·공지·근태·할 일·예약·지출 점검)를 모으고, 화면을 열 때 비어 있는 것만 10분에 한 번 읽는다. 계산은 monitor-model.mjs.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
@@ -49,7 +49,7 @@
     const m = monState(), n = monNodeOf(g, m.sel), stage = Object.fromEntries(R.MON_STAGE.map(s => [s.id, s.label])), src = Object.fromEntries(R.MON_SRC.map(s => [s.id, s.label]));
     const first = [...items.filter(x => x.stage === 'now'), ...R.monStuck(items)], list = n ? R.monSort(items.filter(x => g.of(x, n.id))) : first, lim = m.all ? 200 : 8, tone = {now: 'hi', check: 'md', done: 'ok'};
     const word = x => (!n && x.stage === 'other' ? '멈춤' : stage[x.stage]);
-    const row = (x, i, l) => `<li><button type="button" class="mon-r" ${x.open ? `data-act="${esc(x.open.act)}" data-v="${esc(x.open.v)}"` : 'disabled'}><span class="mon-s ${tone[x.stage] || ''}"><span${(n && n.col.id === 'stage') || (i && l[i - 1].stage === x.stage) ? ' class="vh"' : ''}>${esc(word(x))}</span></span><span class="mon-x"><b class="ch-li-t">${esc(x.title)}</b><small>${esc([src[x.src], x.who, x.what].filter(Boolean).join(' · '))}</small></span><span class="mon-d">${x.days === null || x.n > 1 ? '' : x.stage === 'done' ? (x.days ? `${x.days}일 전` : '오늘 끝냄') : x.days ? `${x.days}일째` : '오늘'}</span></button></li>`;
+    const row = (x, i, l) => `<li><button type="button" class="mon-r" ${!x.open ? 'disabled' : x.open.act === 'todo' ? `data-act="monTodo" data-v="${esc(x.open.v)}"` : `data-act="${esc(x.open.act)}" data-v="${esc(x.open.v)}"`}><span class="mon-s ${tone[x.stage] || ''}"><span${(n && n.col.id === 'stage') || (i && l[i - 1].stage === x.stage) ? ' class="vh"' : ''}>${esc(word(x))}</span></span><span class="mon-x"><b class="ch-li-t">${esc(x.title)}</b><small>${esc([src[x.src], x.who, x.what].filter(Boolean).join(' · '))}</small></span><span class="mon-d">${x.days === null || x.n > 1 ? '' : x.stage === 'done' ? (x.days ? `${x.days}일 전` : '오늘 끝냄') : x.days ? `${x.days}일째` : '오늘'}</span></button></li>`;
     const why = n && n.unknown ? `<p class="muted">${esc(n.label)}: ${esc(n.unknown)}${n.id === 'src:money' ? ' <button type="button" class="btn sm" data-act="expAudit">지출 점검 열기</button>' : ''}</p>` : '';
     return `<h2 tabindex="-1">${n ? `${esc(n.label)} <span class="muted">${esc(n.n)}건</span>` : '먼저 볼 것'}${n ? '<button type="button" class="btn sm ghost" data-act="monPick" data-v="">전체 보기</button>' : ''}</h2>${why}${list.length ? `<ul class="mon-l">${list.slice(0, lim).map(row).join('')}</ul>${list.length > lim ? `<button type="button" class="btn sm" data-act="monMore">${list.length - lim}줄 더 보기</button>` : ''}` : why ? '' : `<p class="muted">${n ? '여기에는 지금 일이 없습니다.' : '바로 처리할 일과 멈춘 일이 없습니다.'}</p>`}`;
   }

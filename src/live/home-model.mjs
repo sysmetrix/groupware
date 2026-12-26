@@ -1,7 +1,7 @@
 // GW 비서 · 홈 모델(순수 함수). 화면/DOM/브라우저 값에 의존하지 않는다.
 // briefing.mjs 뒤에 이어 붙어 한 범위로 번들되므로 import 금지, 비공개 이름은 hmo 접두, 내보내기 이름은 homeXxx.
 import {approvalStatus, dayNumber, kstNow} from './briefing.mjs';
-import {budgetFlag, budgetRate} from './budget-model.mjs';
+import {budgetFlag, budgetRate, budgetInside} from './budget-model.mjs';
 import {workHoursKrHolidays} from './work-hours.mjs';
 
 const hmoN = v => (Number.isFinite(Number(v)) ? Math.max(0, Math.trunc(Number(v))) : 0);
@@ -325,8 +325,9 @@ export function homeBudgetCards(projects = [], elapsedPct = null, nameOf = null)
     const label = flag?.label || '집행 중';
     return {...base, state, label, budget, executed, left, rate, leftRate: r1(Math.max(0, left) / budget * 100), tip: ''};
   });
-  // 사업 전체와 그 안의 단위사업을 함께 담았으면 합계에는 사업 전체만 넣는다(예산 화면 '내 사업'과 같은 계산).
-  const read = items.filter(x => x.state !== 'error'), whole = new Set(read.filter(x => !x.filter).map(x => x.project)), ok = read.filter(x => !x.filter || !whole.has(x.project));
+  // 사업 전체나 단위사업과 그 안의 것을 함께 담았으면 합계에는 큰 쪽만 넣는다(예산 화면 '내 사업'과 같은 계산).
+  const at = items.map((x, i) => i).filter(i => items[i].state !== 'error'), inside = budgetInside(at.map(i => ({project: items[i].project, filter: items[i].filter, rows: list[i].rows})));
+  const read = at.map(i => items[i]), ok = read.filter((x, i) => !inside[i]);
   const budget = ok.reduce((s, x) => s + x.budget, 0), executed = ok.reduce((s, x) => s + x.executed, 0);
   const total = ok.length && budget > 0 ? {budget, executed, left: budget - executed, rate: budgetRate(executed, budget), count: ok.length} : null;
   return {empty: !list.length, items, total, failed: items.length - read.length};

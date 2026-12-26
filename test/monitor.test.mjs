@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {MON_SRC, MON_STAGE, MON_NODE_H, MON_NODE_GAP, monAgentOfTool, monAgents, monGraph, monItems, monLayout, monLog, monSort, monStuck} from '../src/live/monitor-model.mjs';
 import {TEAM_AGENT_IDS, TEAM_AREAS, teamAreaOfTitle, teamAreaPlan} from '../src/live/agent-team.mjs';
 
-// 업무 흐름 화면(v1.249). 이름과 문서는 모두 지어낸 것이다.
+// 업무 흐름 화면(v1.250). 이름과 문서는 모두 지어낸 것이다.
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const T = '2026-12-26';
 const doc = (id, base, state, x = {}) => ({key: `doc:${base}:${id}`, type: 'doc', base, ref: {kind: base, docId: id}, state, scope: 'mine', title: '문서' + id, headline: '결재하기', when: '2026-12-21', bizWait: 4, ...x});
