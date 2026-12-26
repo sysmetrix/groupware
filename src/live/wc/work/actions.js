@@ -137,11 +137,12 @@
     Object.assign(NAV_AT, {
       approval: {at: () => S.apTab, put: t => { approvalSetTab(t); }},
       mail: {
-        at: () => [S.mailFilter || 'all', S.mailSearch.res || S.mailSearch.busy ? S.mailSearch.kw : ''], soft: () => (S.mailSearch.busy ? null : pickOf(S.mailSearch, ['kw', 'res', 'page', 'exhausted'])),
-        put: ([f, kw], s) => { S.mailFilter = f; S.mailFilterAuto = false; const st = S.mailSearch, had = !!kw && !!s && s.kw === kw && !!s.res; Object.assign(st, {kw: '', res: null, page: 1, exhausted: false}, had ? s : {}, {seq: (st.seq || 0) + 1, err: '', busy: false, moreBusy: false, moreErr: false}); },
+        at: () => [S.mailFilter || 'all', S.mailSearch.res || S.mailSearch.busy ? S.mailSearch.kw : ''], // 이어 불러오기가 목록을 그 자리에서 늘리므로 쪽 번호와 어긋나지 않게 베껴 둔다
+        soft: () => { const st = S.mailSearch, g = st.res && st.res.groups; return st.busy ? null : {...pickOf(st, ['kw', 'page', 'exhausted']), res: g ? {...st.res, groups: {...g, mail: g.mail && {...g.mail, items: [...(g.mail.items || [])]}}} : st.res}; },
+        put: ([f, kw], s) => { S.mailFilter = f; S.mailFilterAuto = false; const st = S.mailSearch, had = !!kw && !!s && s.kw === kw && !!s.res; Object.assign(st, {kw: (!kw && s && !s.res && s.kw) || '', res: null, page: 1, exhausted: false}, had ? s : {}, {seq: (st.seq || 0) + 1, err: '', busy: false, moreBusy: false, moreErr: false}); },
         then: ([f, kw]) => { if (f === 'receipt') mailReceiptOpen(); if (kw && !S.mailSearch.res) runMailSearch(kw); },
       },
-      notifications: {at: () => [NTF.type, NTF.filter, NTF.tag, NTF.page, NTF.search], put: ([type, filter, tag, page, search]) => { Object.assign(NTF, {type, filter, tag, page, search, query: search}); }},
+      notifications: {at: () => [NTF.type, NTF.filter, NTF.tag, NTF.page, NTF.search], soft: () => ({query: NTF.query}), put: ([type, filter, tag, page, search], s) => { Object.assign(NTF, {type, filter, tag, page, search, query: s ? s.query : search}); }},
       bbs: {
         at: () => BBS.no, soft: () => (BBS.busy || BBS.pBusy ? null : pickOf(BBS, BBS_KEEP)),
         put: (no, s) => { if (s && s.no === no && s.posts && BBS.list && BBS.owner === currentKey) { BBS.pseq++; Object.assign(BBS, s, {pBusy: false, pErr: ''}); } },
@@ -167,7 +168,7 @@
       },
       people: {
         at: () => (PEOPLE.org ? ['org', PEOPLE.org] : PEOPLE.asked ? ['q', PEOPLE.asked] : []), soft: () => (PEOPLE.loading ? null : pickOf(PEOPLE, ['org', 'asked', 'query', 'items', 'total', 'orgNote'])),
-        put: ([k, name], s) => { if (!k) { PEOPLE.seq++; Object.assign(PEOPLE, {org: '', asked: '', query: '', items: null, total: null, orgNote: '', loading: false, error: ''}); } else if (s && s.items && (k === 'org' ? s.org : s.asked) === name) { PEOPLE.seq++; Object.assign(PEOPLE, s, {loading: false, error: '', localFilter: ''}); } },
+        put: ([k, name], s) => { if (!k) { PEOPLE.seq++; Object.assign(PEOPLE, {org: '', asked: '', query: (s && !s.org && !s.asked && s.query) || '', items: null, total: null, orgNote: '', loading: false, error: ''}); } else if (s && s.items && (k === 'org' ? s.org : s.asked) === name) { PEOPLE.seq++; Object.assign(PEOPLE, s, {loading: false, error: '', localFilter: ''}); } },
         then: ([k, name]) => { if (!k || (k === 'org' ? PEOPLE.org : PEOPLE.asked) === name) return; if (k === 'q') { PEOPLE.query = name; peopleSearch(); } else { const t = (PEOPLE.tree || []).find(x => x.name === name); if (t) peopleDept(t.key); } },
       },
     });

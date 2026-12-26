@@ -6,7 +6,8 @@
   const GCAL_MODES = [['WEEK', '주'], ['MONTH', '월'], ['AGENDA', '목록']];
   const gcalCfg = () => (S.settings.gcal = S.settings.gcal || {});
   // v1.141 보기 방식의 기본은 월(저장한 선택이 있으면 그것을 따른다). 예전에는 주였다.
-  const gcalModeOf = c => (GCAL_MODES.some(m => m[0] === c.mode) ? c.mode : 'MONTH');
+  // 뒤로 가기로 되살린 보기(S.gcalv.mode)는 저장해 둔 기본 보기를 바꾸지 않는다.
+  const gcalModeOf = c => { const v = (typeof S === 'object' && S && S.gcalv && S.gcalv.mode) || c.mode; return GCAL_MODES.some(m => m[0] === v) ? v : 'MONTH'; };
   // v1.141 높이: 구글 퍼가기 화면의 '+N개 더보기'는 칸이 낮아서 생긴다. 높이를 키우면 칸마다 보이는 일정이 늘어난다.
   // 퍼가기 화면은 다른 출처라 안의 일정 수를 읽을 수 없으므로, 한 칸에 몇 건까지 보일지로 높이를 고르게 한다(월: 6주 × (날짜 26px + 일정 한 줄 22px × 건수) + 머리 70px).
   const GCAL_H_MIN = 520, GCAL_H_MAX = 3600, GCAL_H_MONTH_DEFAULT = 886;

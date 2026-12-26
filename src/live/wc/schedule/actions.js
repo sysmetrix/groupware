@@ -3,7 +3,7 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   HOME_ACTS.goResource = (el, v, e) => { closeOverlay(); go('resource'); };
   HOME_ACTS.gcalSize = (el, v) => { const c = gcalCfg(); if (v === 'auto') delete c.h; else { const n = Number(v); if (!(n >= 1)) return; c.h = gcalHForPerCell(n); } gcalApplyH(true); };
-  HOME_ACTS.gcalMode = (el, v, e) => { gcalCfg().mode = v; saveLocal(); renderMain(); };
+  HOME_ACTS.gcalMode = (el, v, e) => { delete gvState().mode; gcalCfg().mode = v; saveLocal(); renderMain(); };
   HOME_ACTS.gcalSave = (el, v, e) => { gcalSave(); };
   HOME_ACTS.gcalCancel = (el, v, e) => { S.gcalEdit = false; S.gcalPick = null; renderMain(); };
   HOME_ACTS.gcalEdit = (el, v, e) => { S.gcalEdit = true; S.gcalPick = null; renderMain(); if (gcalHasListBridge() && gcalCfg().email) gcalLoad(gcalCfg().email); };
@@ -11,7 +11,7 @@
   HOME_ACTS.gcalPickTog = (el, v, e) => { gcalPickToggle(el); };
   HOME_ACTS.gcalPickClear = (el, v, e) => { gcalPickClear(); };
   HOME_ACTS.gcalNew = (el, v) => { evOpen({to: 'google', date: v, from: el.dataset.s, till: el.dataset.s && el.dataset.e ? (evAdd(el.dataset.s, 60) < el.dataset.e ? evAdd(el.dataset.s, 60) : el.dataset.e) : ''}); };
-  HOME_ACTS.gcalOpen = (el, v, e) => { gvOpenTab('https://calendar.google.com/calendar/u/0/r/' + ({WEEK: 'week', AGENDA: 'agenda'}[gcalCfg().mode] || 'month')); };
+  HOME_ACTS.gcalOpen = (el, v, e) => { gvOpenTab('https://calendar.google.com/calendar/u/0/r/' + ({WEEK: 'week', AGENDA: 'agenda'}[gcalModeOf(gcalCfg())] || 'month')); };
   HOME_ACTS.resSel = (el, v, e) => { resSel(el.dataset.v); };
   HOME_ACTS.resDay = (el, v, e) => { resDay(el.dataset.v); };
   HOME_ACTS.resFree = (el, v, e) => { resFree(el.dataset.s, el.dataset.e); };
@@ -86,7 +86,8 @@
     },
     gcal: {
       at: () => { const st = gvState(), m = gcalModeOf(gcalCfg()); return [m, m === 'WEEK' ? R.gviewWeekStart(st.date) : st.date.slice(0, 6)]; }, soft: () => { const {date, day, ev} = gvState(); return {date, day, ev}; },
-      put: ([m, d], s) => { if (gcalModeOf(gcalCfg()) !== m) { gcalCfg().mode = m; saveLocal(); } Object.assign(gvState(), s || {date: d.length === 8 ? d : d === gvToday().slice(0, 6) ? gvToday() : d + '01', day: '', ev: ''}); },
+      fresh: () => { delete gvState().mode; },
+      put: ([m, d], s) => { Object.assign(gvState(), {mode: m}, s || {date: d.length === 8 ? d : d === gvToday().slice(0, 6) ? gvToday() : d + '01', day: '', ev: ''}); },
     },
     resource: {
       at: () => { const s = resState(); return [s.date || '', s.sel || '']; },

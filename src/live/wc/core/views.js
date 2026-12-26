@@ -2,7 +2,7 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ---------- views ----------
   // 뒤로·앞으로(core/lifecycle.js): 메뉴 안에서 바뀌는 화면을 그 영역이 여기에 등록한다. 새 탭·보기를 만들면 함께 등록한다.
-  // at() = 지금 자리(JSON으로 비교, 바뀌면 기록 한 칸) · put(자리, 곁들임) = 그리기 전에 상태에 넣기 · then(자리, 곁들임) = 그린 뒤 다시 읽을 것 · soft() = 자리는 아니지만 돌아왔을 때 이어질 것(읽는 중이면 null).
+  // at() = 지금 자리(JSON으로 비교, 바뀌면 기록 한 칸) · put(자리, 곁들임) = 그리기 전에 상태에 넣기 · then(자리, 곁들임) = 그린 뒤 다시 읽을 것 · soft() = 자리는 아니지만 돌아왔을 때 이어질 것(읽는 중이면 null) · fresh() = 메뉴로 새로 들어올 때 풀 것.
   const NAV_AT = {};
   const VIEWS = [
     // v1.23: 핵심 4(할 일·일정·예약·근태·연차·예산 집행)를 홈 다음 1~5번(Alt+1~5)에 고정하고, 나머지는 '문서·소통'으로 내린다.
@@ -117,6 +117,7 @@
       S.apTabPinned = false;
       viewDefaults(v);
       if (typeof carrySearchInputs === 'function') carrySearchInputs(S.view, v);
+      if (!(opts && opts.before)) NAV_AT[v]?.fresh?.();
       if (opts && opts.before) opts.before(); // 뒤로·앞으로: 기본값을 정한 뒤 그 칸의 자리를 넣는다
     }
     S.view = v; S.multi.clear(); S.pane.expanded = false; S.pane.tall = false;

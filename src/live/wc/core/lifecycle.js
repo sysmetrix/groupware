@@ -15,11 +15,14 @@
   const navPlace = () => ({v: S.view, ...(S.view === 'budget' && typeof budgetPlace === 'function' ? {b: budgetPlace()} : navX()), ...navO()});
   const navTry = (f, d) => { try { return f(); } catch (e) { if (typeof logError === 'function') logError('nav', e.message); return d; } }; // 자리를 적거나 되살리지 못해도 화면은 그대로 쓴다
   const navX = () => { const x = NAV_AT[S.view] && navTry(() => NAV_AT[S.view].at()); return x === undefined ? {} : {x}; };
+  // 다시 열어도 되는 읽기 화면인가. 메일 쓰기·새 기안·신청서 같은 입력 화면과 그룹웨어 메뉴 화면은 앞으로 가기로 새로 열지 않는다(빈 작성 화면이 뜨지 않게).
+  const navReopen = url => !!url && !/callComp=UDAP001|mailKind=/.test(url) && !(/callComp=UCAP001/.test(url) && !/diKeyCode=\w/.test(url)) && !/#\/(?!popup)/.test(url);
   // 오른쪽에 연 것: [무엇, 원본까지 열었는지]. 이어서 처리 중(S.focus)과 결의 내역의 원본(place.b.r)은 따로 다룬다.
   function navPane() {
     if (S.focus || !(S.sel || S.pane.url) || (S.view === 'budget' && S.sel && S.sel.type === 'ledger')) return null;
-    const s = S.sel || {}, it = s.item || {}, url = S.pane.previewBack ? S.pane.previewBack.url : S.pane.url;
-    return {o: [`${s.type || ''}:${s.key || s.uid || s.docId || it.docId || it.uid || it.id || it.fileId || s.url || ''}`, url ? 1 : 0], keep: {sel: s.type === 'frame' ? null : S.sel, url: url || '', title: s.title || it.title || $('#paneName')?.textContent || ''}};
+    const s = S.sel || {}, it = s.item || {}, at = S.pane.previewBack ? S.pane.previewBack.url : S.pane.url, url = navReopen(at) ? at : '';
+    if (!url && (!S.sel || s.type === 'frame')) return null;
+    return {o: [`${s.type || ''}:${s.key || s.uid || s.docId || it.docId || it.uid || it.id || it.fileId || s.url || ''}`, url ? 1 : 0], keep: {sel: s.type === 'frame' ? null : S.sel, url, title: s.title || it.title || $('#paneName')?.textContent || ''}};
   }
   const navO = () => { const p = navPane(); return p ? {o: p.o} : {}; };
   const navBase = p => { const {o, ...rest} = p; return navSig(rest); };
@@ -44,8 +47,10 @@
   const navNow = () => ({top: $('#main')?.scrollTop || 0, open: typeof BM === 'object' && BM.open ? [...BM.open] : []});
   const navSave = (n, more) => { navMem.set(n.id, {...navMem.get(n.id), ...more}); if (navMem.size > 100) navMem.delete(navMem.keys().next().value); };
   // Query goes before the groupware hash, so its router and the original pane URLs stay untouched.
+  // l: 오른쪽 상세를 열기 전 목록 칸 [번호, 자리]. 원본까지 들어갔다가 한 번에 닫아도 목록 칸으로 돌아가게 한다.
   function navWrite(place, i, replace) {
-    const n = {id: replace ? navCur.id : Date.now().toString(36) + '-' + ++navSeq, u: currentKey, i, place, prev: replace ? navCur.prev : navSig(navCur.place)};
+    const l = !place.o ? undefined : navCur.place.o || replace ? navCur.l : navCur.place.v === place.v ? [navCur.i, navSig(navCur.place)] : undefined;
+    const n = {id: replace ? navCur.id : Date.now().toString(36) + '-' + ++navSeq, u: currentKey, i, place, prev: replace ? navCur.prev : navSig(navCur.place), ...(l ? {l} : {})};
     try { history[replace ? 'replaceState' : 'pushState']({...history.state, bwyfgwWc: 1, bwyfgwNav: n}, '', viewUrl(place.v)); navCur = n; } catch {}
   }
   // 비서를 열 때: 새로고침했거나 '앞으로'로 돌아온 칸이면 그 칸을 이어 쓰고, 아니면 홈을 맨 아래에 깔고 지금 화면을 얹는다.
@@ -69,27 +74,30 @@
     navPend = navNow();
     queueMicrotask(navCommit);
   }
+  function navSoft(n, v) { const r = NAV_AT[v], x = r && r.soft && navTry(() => r.soft(), null); if (x) navSave(n, {x}); }
   function navCommit() {
     const left = navPend, act = navAct;
     navPend = null; navAct = false;
     if (!left || !navCur || !S.open || navBack) return;
     if (navLate) { const n = navLate; if (act || S.view !== 'policy') navLate = null; else { if (NAV_AT.policy) { navLate = null; navSet(n, {}); renderMain(); navAfter(n); } return; } }
+    if (navOwn(navCur) !== navCur) { navMem.clear(); navWrite(navPlace(), navCur.i, true); return; } // 계정이 바뀌었다: 앞 계정에서 본 것을 모두 버린다
     const place = navPlace(), was = navCur.place, same = navSig(place) === navSig(was), sameView = place.v === was.v, pane = navPane();
     const soft = place.b && typeof budgetPlaceSoft === 'function' ? budgetPlaceSoft() : undefined; // null: 되살리는 자료를 읽는 중
-    const goBack = () => { navBack = true; setTimeout(() => { navBack = false; }, 1000); history.back(); };
+    const goBack = (d = 1) => { navBack = true; setTimeout(() => { navBack = false; }, 1000); history.go(-d); };
     if (!same) {
+      if (!sameView) navSoft(navCur, was.v); // 떠나는 화면의 검색칸에 적던 말까지 남긴다
       if ((place.o || was.o) && navBase(place) === navBase(was)) { // 오른쪽 상세만 바뀜
         const same2 = place.o && was.o && place.o[0] === was.o[0], deeper = !was.o || (same2 && place.o[1] > was.o[1] && act);
         if (deeper) { navSave(navCur, left); navTop = null; navWrite(place, navCur.i + 1); } // 열기·원본까지 들어가기
-        else if ((!place.o || same2) && navCur.prev === navSig(place) && navMem.get(navCur.id)?.pane) { goBack(); return; } // 닫으면 목록 칸으로
+        else if (!place.o && navCur.l && navCur.l[1] === navSig(place) && navCur.l[0] < navCur.i && navMem.get(navCur.id)?.pane) { goBack(navCur.i - navCur.l[0]); return; } // 닫으면 목록 칸으로
+        else if (same2 && navCur.prev === navSig(place)) { goBack(); return; } // 원본만 닫으면 상세 칸으로
         else navWrite(place, navCur.i, true); // 다른 항목으로 넘어가면 그 칸을 바꾼다(다음 건마다 칸이 쌓이지 않게)
       } else if (sameView && !act) { if (soft === null) return; navWrite(place, navCur.i, true); } // 누른 일 없이 바뀐 것(첫 사업 고르기, 새로고침)은 칸을 늘리지 않는다
       else if (sameView && navCur.place.b?.r && !place.b?.r && navCur.prev === navSig(place)) { goBack(); return; } // 원본 문서를 닫으면 목록 칸으로 돌아간다
       else { navSave(navCur, left); navTop = null; navWrite(place, navCur.i + 1); }
     }
     if (soft) navSave(navCur, {b: soft});
-    const x = NAV_AT[place.v] && NAV_AT[place.v].soft && navTry(() => NAV_AT[place.v].soft(), null);
-    if (x) navSave(navCur, {x});
+    navSoft(navCur, place.v);
     if (pane) navSave(navCur, {pane: pane.keep});
     if (navTop !== null) { const m = $('#main'); if (m) { m.scrollTop = navTop; if (Math.abs(m.scrollTop - navTop) < 2) navTop = null; } }
   }
@@ -101,7 +109,7 @@
     const n = navOwn(at), from = navCur, m = (n === at && navMem.get(n.id)) || {}, sameView = S.view === n.place.v;
     const set = () => navSet(n, m);
     if (sameView && (S.sel || S.pane.url)) { if (!leavePane()) return false; S.sel = null; S.pane.url = ''; S.pane.finding = null; S.pane.expanded = false; S.pane.tall = false; }
-    navSave(from, navNow());
+    navSave(from, navNow()); navSoft(from, from.place.v);
     navCur = n;
     if (sameView) { set(); render(); } else if (!go(n.place.v, {before: set})) { navCur = from; return false; }
     navAfter(n, m);
@@ -111,7 +119,7 @@
   const onPop = () => {
     const n = navHere();
     if (navClosing) { if (n && n.i > 0) history.go(-n.i); else { navClosing = false; if (S.open) navStart(); } return; }
-    if (!S.open) { if (n && n.place && POLICY.enabled && viewAvailable(n.place.v)) { S.view = n.place.v; open(); } return; } // 닫은 뒤 '앞으로'
+    if (!S.open) { if (n && n.place && POLICY.enabled && viewAvailable(n.place.v)) { S.view = n.place.v; S.sel = null; S.pane.url = ''; open(); } return; } // 닫은 뒤 '앞으로'. 닫을 때 열려 있던 상세는 그 칸에 온 때만 다시 연다
     if (!navCur) return;
     if (navStay) { if (n && n.id === navCur.id) navStay = false; return; }
     if (navBack) { navBack = false; if (n) { navCur = n; return; } }
@@ -122,7 +130,7 @@
     if (typeof dpIsOpen === 'function' && dpIsOpen()) { dpClose(); stay(); return; } // 날짜 달력이 위에 있으면 달력부터 닫는다
     if (S.helpOpen || S.paletteOpen || S.menuOpen) { if (!(typeof overlayDiscardAsk === 'function' && overlayDiscardAsk())) closeOverlay(); stay(); return; } // 뒤로 가기(휴대폰)도 적던 내용이 있으면 묻는다
     if (typeof TD === 'object' && TD && TD.sel && (TD.over || S.view === 'mytodo') && HOME_ACTS.tdClose) { HOME_ACTS.tdClose(); stay(); return; } // 할 일 편집창도 창이다(적던 내용이 있으면 묻는다)
-    const doc = !!(navCur.place.b?.r || navCur.place.o); // 오른쪽에 연 상세·원본은 제 칸이 있다
+    const doc = !!(navCur.place.b?.r || (navCur.place.o && (!S.pane.url || navReopen(S.pane.url)))); // 오른쪽에 연 상세·원본은 제 칸이 있다(입력 화면은 창처럼 닫는다)
     if (S.pane.previewBack || (!S.focus && S.pane.url && !doc)) { returnFromOriginalScreen(); stay(); return; }
     if (S.focus || (S.sel && !doc)) { if (S.focus) stopFocus(); else { S.sel = null; render(); } stay(); return; }
     if (n) {

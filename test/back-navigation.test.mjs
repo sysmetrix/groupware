@@ -237,6 +237,41 @@ test('상세를 단추로 닫으면 목록 칸으로 돌아가고, 읽는 데 �
   await r.back(); assert.equal(r.S.view, 'mail');
 });
 
+test('작성 화면은 앞으로 가기로 새로 열지 않고, 뒤로 가면 창처럼 닫힌다', async () => {
+  const h = makeHarness('home'), open = []; h.ctx.openUrl = url => { open.push(url); return true; };
+  await h.go('mail'); const n = h.tape.length;
+  for (const url of ['https://gw/#popup?MicroModuleCode=mail&callComp=UDAP001&mailKind=plain', 'https://gw/#popup?MicroModuleCode=ea&tiKeyCode=20&callComp=UCAP001', 'https://gw/#/HP/HPD/HPD0110']) {
+    await h.act(() => { h.S.sel = {type: 'frame', url}; h.S.pane.url = url; }); assert.equal(h.tape.length, n, url);
+    await h.back(); assert.equal(h.S.view, 'mail'); assert.equal(h.S.pane.url, ''); h.S.sel = null;
+  }
+  await h.act(() => { h.S.sel = {type: 'doc', docId: '9'}; h.S.pane.url = 'https://gw/#popup?callComp=UCAP001&diKeyCode=9'; }); assert.equal(h.tape.length, n + 1);
+  await h.go('budget'); await h.back(); assert.deepEqual(open, ['https://gw/#popup?callComp=UCAP001&diKeyCode=9']);
+});
+
+test('원본까지 들어간 뒤 한 번에 닫으면 목록 칸으로 돌아가고, 다음 뒤로가 상세를 다시 열지 않는다', async () => {
+  const h = makeHarness('home');
+  await h.go('mail'); const list = h.pos;
+  await h.act(() => { h.S.sel = {type: 'mail', uid: '7'}; }); await h.act(() => { h.S.pane.url = 'doc7'; });
+  await h.act(() => { h.S.sel = null; h.S.pane.url = ''; }); assert.equal(h.pos, list);
+  await h.back(); assert.equal(h.S.view, 'home'); assert.equal(h.S.sel, null);
+});
+
+test('상세를 연 채 비서를 닫아도 앞으로 기록이 남고, 그 칸에 가야 상세가 다시 열린다', async () => {
+  const h = makeHarness('home');
+  await h.go('mail'); await h.act(() => { h.S.sel = {type: 'mail', uid: '7'}; }); const n = h.tape.length;
+  h.ctx.close(); await h.settle(); assert.equal(h.pos, 0);
+  await h.forward(); assert.equal(h.S.view, 'home'); assert.equal(h.S.sel, null); assert.equal(h.tape.length, n);
+  await h.forward(); await h.forward(); assert.equal(h.S.view, 'mail'); assert.equal(h.S.sel.uid, '7');
+});
+
+test('다른 메뉴로 떠날 때 다시 그리지 않은 값(검색칸에 적던 말)도 남긴다', async () => {
+  const h = makeHarness('home');
+  h.ctx.NAV_AT.people = {at: () => '', soft: () => ({q: h.S.q}), put: (v, s) => { h.S.q = s ? s.q : ''; }};
+  await h.go('people'); h.S.q = '홍길동'; await h.go('budget'); h.S.q = '';
+  await h.back(); assert.equal(h.S.q, '홍길동');
+  h.S.q = '김'; await h.back(); h.S.q = ''; await h.forward(); assert.equal(h.S.q, '김');
+});
+
 test('이어서 처리 중이거나 적던 내용이 있으면 상세를 함부로 닫지 않는다', async () => {
   const h = makeHarness('home');
   await h.go('mail'); await h.act(() => { h.S.sel = {type: 'mail', uid: '7'}; h.S.pane.url = 'w'; });
@@ -258,4 +293,5 @@ test('계정이 바뀌면 앞 계정이 보던 사업은 되살리지 않는다'
   h.ctx.currentKey = 'U2'; h.S.budget = {project: '', filter: '', table: null};
   await h.back(); assert.equal(h.S.view, 'budget'); assert.equal(h.S.budget.project, ''); assert.equal(h.S.budget.mode, 'mine');
   assert.equal(h.tape[h.pos].bwyfgwNav.place.b.p, undefined);
+  h.ctx.currentKey = 'U1'; await h.auto(() => {}); assert.equal(h.tape[h.pos].bwyfgwNav.u, 'U1', '다시 바뀌어도 앞 계정에서 본 것을 섞지 않는다');
 });

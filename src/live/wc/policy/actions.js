@@ -63,7 +63,7 @@
       if (R.policyModeFit(p.role, mode) === mode) p.mode = mode;
       if (tab && R.policyTabOk(p.topic, tab)) { const g = POL_GROUPS.find(x => x[1].includes(tab)); p.tab = tab; if (g) p.gt[g[0]] = tab; }
       if (an) p.an = an;
-      p.localSub = sub; if (i < 0) p.stx = null; p.more = 20; polViewSave();
+      p.localSub = sub; if (i < 0) p.stx = null; p.more = 20; // 지나가기만 해도 저장된 보기가 바뀌지 않게 polViewSave는 부르지 않는다
     },
     then: a => { const p = policyState(), i = a[6]; if (p.mode === 'library' && p.tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); if (i >= 0 && !(p.stx && p.stx.i === i) && typeof polStatLoad === 'function') polStatLoad(i); },
   };
