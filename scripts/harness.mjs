@@ -100,7 +100,7 @@ await stage('단위 테스트', async () => {
   // Structured results (one JSON line per test), and a child environment without host interpreter overrides
   // (PYTHONHOME from the launching app breaks the project's own Python); only the test processes get it.
   // v1.71: 테스트 하나가 10분을 넘기면 실패로 끝낸다(응답 없는 약속을 기다리는 시험이 하네스 전체를 멈추지 않게).
-  const r = sh(node, ['--test', `--test-concurrency=${Math.max(2, Math.min(os.cpus().length - 1, Math.floor(os.freemem() / 2 ** 30)))}`, /* 여유 메모리 1GB에 하나: 모자라면 시험 파일이 통째로 죽는다 */ '--test-timeout=600000', '--test-reporter=./scripts/lib/test-results.mjs', '--test-reporter-destination=stdout', ...files], {env: Object.fromEntries(Object.entries(testEnv()).filter(([k]) => k !== 'NODE_TEST_CONTEXT'))});
+  const r = sh(node, ['--test', '--test-timeout=600000', `--test-concurrency=${Math.max(2, Math.min(os.cpus().length - 1, Math.floor(os.freemem() / 2 ** 30)))}`, /* 여유 메모리 1GB에 하나: 모자라면 시험 파일이 통째로 죽는다 */ '--test-reporter=./scripts/lib/test-results.mjs', '--test-reporter-destination=stdout', ...files], {env: Object.fromEntries(Object.entries(testEnv()).filter(([k]) => k !== 'NODE_TEST_CONTEXT'))});
   let known = [];
   try { known = JSON.parse(await fs.readFile(path.join(root, 'scripts', 'harness-known.json'), 'utf8')).tests || []; } catch (e) { if (e.code !== 'ENOENT') return {fails: [`harness-known.json 을 읽지 못함: ${e.message}`]}; }
   const v = verdict(r, known);
