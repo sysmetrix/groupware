@@ -47,3 +47,8 @@
   };
   HOME_ACTS.attJump = (el, v, e) => { root.querySelector('[data-att-sec=' + JSON.stringify(String(v).replace(/[^a-z]/g, '')) + ']')?.scrollIntoView({block: 'start'}); };
   HOME_ACTS.csvAtt = (el, v, e) => { download(`근태_${S.att.month}.csv`, R.toCsv(S.att.rows, [{label: '날짜', value: r => ymd8(r.date)}, {label: '근무유형', key: 'workType'}, {label: '출결', key: 'result'}, {label: '근태항목', key: 'item'}, {label: '상태', key: 'status'}, {label: '출근', value: r => hm4(r.come)}, {label: '퇴근', value: r => hm4(r.leave)}, {label: '인정(분)', key: 'recognizedMin'}]), 'text/csv;charset=utf-8'); };
+  // 뒤로·앞으로(NAV_AT, core/views.js): 보던 달. 고른 날은 칸을 늘리지 않고 이어 준다.
+  if (typeof NAV_AT === 'object') NAV_AT.attendance = {
+    at: () => S.att.month || '', soft: () => ({day: S.att.day || ''}),
+    then: (m, s) => { const day = (s && s.day) || ''; if (m && S.att.month !== m) { S.att.day = day; loadAttendance(m); } else if ((S.att.day || '') !== day) { S.att.day = day; renderMain(); } },
+  };

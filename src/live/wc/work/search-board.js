@@ -111,7 +111,7 @@ ${res && !s.busy ? `<p role="status">“${esc(res.keyword)}” · ${query?.from 
     if (!selected.length && !mine) { toast('찾을 곳을 하나 이상 선택하세요.'); return; }
     const from = periodFrom(s.period);
     const seq = ++searchSeq, query = {kw, from, to: from ? R.kstNow(new Date()).date.replace(/-/g, '') : '', types: [...selected]};
-    s.busy = true; s.res = null; s.mineRes = null; s.mineShow = 8; s.moreBusy = {}; S.view = 'search'; render();
+    s.asked = kw; s.busy = true; s.res = null; s.mineRes = null; s.mineShow = 8; s.moreBusy = {}; S.view = 'search'; render();
     try {
       const mineP = mine ? mineSearchRun(kw) : Promise.resolve(null);
       const res = selected.length ? await GW.search(query.kw, {types: query.types, pageSize: 10, from: query.from, to: query.to}) : {keyword: kw, groups: {}};

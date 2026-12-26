@@ -71,7 +71,7 @@ function cdp(wsUrl) {
  * 둘러보기를 띄우고 스크립트를 실행한다. 스크립트는 값을 돌려주는 식(보통 async 즉시 실행 함수)이어야 한다.
  * 돌려주는 값: {result, pageErrors: [문자열], browser}
  */
-export async function runInDemo(script, {headed = false, timeoutMs = 240000, query = ''} = {}) {
+export async function runInDemo(script, {headed = false, timeoutMs = 420000, query = ''} = {}) {
   const exe = findBrowser();
   if (!exe) { const e = new Error('Chrome·Edge·Chromium 을 찾지 못했습니다. BROWSER_PATH 로 경로를 알려 주세요.'); e.code = 'NO_BROWSER'; throw e; }
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'gw-e2e-'));

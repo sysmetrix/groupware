@@ -227,7 +227,7 @@
   async function peopleDept(key) {
     const selected = PEOPLE.tree?.find(x => x.key === key); if (!selected || peopleIsBranchNode(selected) || PEOPLE.loading) return;
     const partners = PEOPLE.tree.filter(x => peopleIsBranchNode(x) && peopleBaseOrgName(x.name) === selected.name);
-    const seq = ++PEOPLE.seq, owner = currentKey; PEOPLE.loading = true; PEOPLE.error = ''; PEOPLE.orgNote = ''; PEOPLE.items = null; PEOPLE.total = null; PEOPLE.query = ''; PEOPLE.localFilter = ''; PEOPLE.org = selected.name; renderMain();
+    const seq = ++PEOPLE.seq, owner = currentKey; PEOPLE.loading = true; PEOPLE.error = ''; PEOPLE.orgNote = ''; PEOPLE.items = null; PEOPLE.total = null; PEOPLE.query = ''; PEOPLE.asked = ''; PEOPLE.localFilter = ''; PEOPLE.org = selected.name; renderMain();
     try {
       // 정식 키를 항상 첫 번째로 조회한다. 분리된 지점 키는 화면에 노출하지 않고, 누락 방지를 위해 결과만 병합한다.
       const sources = [selected, ...partners], settled = await Promise.allSettled(sources.map(x => GW.organizationMembers(x.key)));
@@ -244,7 +244,7 @@
   async function peopleSearch() {
     const q = String(PEOPLE.query || '').trim();
     if (q.length < 2) { toast('직원 이름을 두 글자 이상 입력하세요.'); return; }
-    const seq = ++PEOPLE.seq, owner = currentKey; PEOPLE.loading = true; PEOPLE.error = ''; PEOPLE.items = null; PEOPLE.total = null; PEOPLE.localFilter = ''; PEOPLE.org = ''; PEOPLE.orgNote = ''; renderMain();
+    const seq = ++PEOPLE.seq, owner = currentKey; PEOPLE.loading = true; PEOPLE.error = ''; PEOPLE.items = null; PEOPLE.total = null; PEOPLE.localFilter = ''; PEOPLE.org = ''; PEOPLE.asked = q; PEOPLE.orgNote = ''; renderMain();
     try {
       const result = await GW.search(q, {types:['person'], pageSize:50});
       if (seq !== PEOPLE.seq || owner !== currentKey || owner !== getUserKey()) return;

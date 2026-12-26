@@ -78,3 +78,18 @@
   HOME_ACTS.evCal = (el, v) => { EVF.cal = v; evTouched(); evSync(); };
   HOME_ACTS.evSave = () => evSave();
   HOME_ACTS.resSlot = (el, v, e) => { resSlot(v, e.clientX, el.getBoundingClientRect()); };
+  // 뒤로·앞으로(NAV_AT, core/views.js): 달력의 달, 구글 캘린더의 보기와 주·달, 자원 예약의 자원과 날짜. 고른 날은 칸을 늘리지 않고 이어 준다.
+  if (typeof NAV_AT === 'object') Object.assign(NAV_AT, {
+    calendar: {
+      at: () => monthKey(), soft: () => ({day: S.cal.day || ''}),
+      put: (m, s) => { const n = new Date(); S.cal.offset = (Number(m.slice(0, 4)) - n.getFullYear()) * 12 + Number(m.slice(4, 6)) - 1 - n.getMonth(); teamCfg().day = s ? s.day : S.cal.offset ? '' : today().replace(/-/g, ''); },
+    },
+    gcal: {
+      at: () => { const st = gvState(), m = gcalModeOf(gcalCfg()); return [m, m === 'WEEK' ? R.gviewWeekStart(st.date) : st.date.slice(0, 6)]; }, soft: () => { const {date, day, ev} = gvState(); return {date, day, ev}; },
+      put: ([m, d], s) => { if (gcalModeOf(gcalCfg()) !== m) { gcalCfg().mode = m; saveLocal(); } Object.assign(gvState(), s || {date: d.length === 8 ? d : d === gvToday().slice(0, 6) ? gvToday() : d + '01', day: '', ev: ''}); },
+    },
+    resource: {
+      at: () => { const s = resState(); return [s.date || '', s.sel || '']; },
+      then: ([d, sel]) => { const s = resState(); if (!d || s.confirm || (s.date === d && s.sel === sel)) return; resSyncForm(); s.date = d; s.sel = sel; resInvalidate(); resLoad(true); },
+    },
+  });

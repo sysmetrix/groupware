@@ -86,3 +86,5 @@
         return;
       }
   };
+  // 뒤로·앞으로(NAV_AT, core/views.js): 설정 구역. 상세 구역은 단추로 열 때처럼 이번 방문 동안만 연다.
+  if (typeof NAV_AT === 'object') NAV_AT.settings = {at: () => (settingsAdv() ? settingsPane : 'set-basic'), put: v => { settingsPane = v; if (v !== 'set-basic' && !settingsAdv()) settingsAdvOnce = currentKey; }};

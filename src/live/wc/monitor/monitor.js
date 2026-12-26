@@ -141,6 +141,7 @@
   }
   function monPaint() {
     if (S.view !== 'monitor' || !S.a || !$('#monMap')) return;
+    if (typeof navNote === 'function') navNote();
     const p = monParts(), f = root.activeElement, back = f && f.closest && f.closest('#monMap,#monList,#monLens') && f.dataset.act ? `#${f.closest('#monMap,#monList,#monLens').id} [data-act="${f.dataset.act}"][data-v="${CSS.escape(f.dataset.v || '')}"]` : '';
     for (const [id, k] of [['#monLens', 'lens'], ['#monCols', 'cols'], ['#monList', 'list'], ['#monLog', 'log']]) htmlSet($(id), p[k]);
     monDraw();
@@ -183,3 +184,5 @@
   }
   HOME_ACTS.monMore = () => { monState().all = true; monPaint(); };
   HOME_ACTS.monTodo = (el, v) => { if (go('mytodo')) todoOpen(v); };
+  // 뒤로·앞으로(NAV_AT, core/views.js): 고른 칸
+  if (typeof NAV_AT === 'object') NAV_AT.monitor = {at: () => monState().sel || '', put: v => { Object.assign(monState(), {sel: v, all: false}); }};
