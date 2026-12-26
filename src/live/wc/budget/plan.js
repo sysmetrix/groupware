@@ -213,7 +213,7 @@ ${BP.impBusy ? '<p><span class="spin"></span> 내 결재문서와 결의 내역�
     const name = String(row.name).replace(/^[○●·\s]+/, '');
     const title = v('bpNewTitle') || `${name} 집행`;
     BP.adding = true;
-    const r = await todoCreate({title, due: date, meta: {b: {p: b.project, h: bpHang(b, row), c: code, n: name, a: amt, d: date, st: 'plan'}}}).finally(() => { BP.adding = false; });
+    const r = await todoCreate({title, due: date, meta: {b: {p: b.project, h: typeof bpHang === 'function' ? bpHang(b, row) : b.filter, c: code, n: name, a: amt, d: date, st: 'plan'}}}).finally(() => { BP.adding = false; });
     toast(r.ok ? `계획을 추가했습니다(${won(amt)}원 · 내 할 일에도 저장).` : r.text);
     if (r.ok) renderMain();
   };
@@ -227,7 +227,7 @@ ${BP.impBusy ? '<p><span class="spin"></span> 내 결재문서와 결의 내역�
     const mark = typeof overlayMark === 'function' ? overlayMark() : 0;
     const name = String(row.name).replace(/^[○●·\s]+/, '');
     const short = c.title.replace(/^20\d\d년?\.?\s*/, '').replace(/\s*(운영|참가)?\s*계획(\s*\((안|변경)\))?$/, '').replace(/[『』「」‘’“”"']/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
-    const r = await todoCreate({title: `${short} 집행(${name.split(/\s+/).pop().slice(0, 20)})`.slice(0, 100), due: date, meta: {b: {p: b.project, h: bpHang(b, row), c: code, n: name, a: amt, d: date, st: 'plan', pd: c.docNo, pdDate: c.date, pt: c.title.slice(0, 80)}}});
+    const r = await todoCreate({title: `${short} 집행(${name.split(/\s+/).pop().slice(0, 20)})`.slice(0, 100), due: date, meta: {b: {p: b.project, h: typeof bpHang === 'function' ? bpHang(b, row) : b.filter, c: code, n: name, a: amt, d: date, st: 'plan', pd: c.docNo, pdDate: c.date, pt: c.title.slice(0, 80)}}});
     if (r.ok) { c.taken = true; toast(`“${short}” 계획을 추가했습니다.`); } else { el.disabled = false; toast(r.text); }
     if (typeof overlayRedraw === 'function') overlayRedraw(mark, bpImportHtml()); else if (S.paletteOpen) $('#overlay').innerHTML = bpImportHtml();
   };
