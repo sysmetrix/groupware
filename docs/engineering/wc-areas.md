@@ -6,30 +6,30 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook | monitor |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 41 | 20 | 4 | 16 | 47 | 6 | 14 | 15 | 21 | 8 |  | 3 |
-| **home** | 41 | · | 15 | 10 | 3 | 5 | 4 | 1 | 1 | 5 |  | 2 | 3 |  |
-| **todo** | 50 | 6 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |  |
-| **schedule** | 35 | 3 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |  |
-| **attendance** | 41 | 4 |  | 11 | · |  | 4 | 4 | 1 | 2 |  |  |  |  |
+| **core** | · | 9 | 41 | 20 | 4 | 16 | 46 | 6 | 14 | 15 | 21 | 8 |  | 3 |
+| **home** | 42 | · | 15 | 10 | 3 | 5 | 4 | 1 | 1 | 5 |  | 2 | 3 |  |
+| **todo** | 51 | 6 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |  |
+| **schedule** | 36 | 3 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |  |
+| **attendance** | 42 | 4 |  | 11 | · |  | 4 | 4 | 1 | 2 |  |  |  |  |
 | **budget** | 43 | 2 | 8 | 1 |  | · | 3 | 16 | 1 | 2 |  |  |  |  |
-| **work** | 59 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |
+| **work** | 60 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |
 | **drafting** | 25 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |  |
 | **chat** | 50 | 5 | 12 | 10 | 7 | 4 | 21 | 11 | 3 | · | 4 |  |  | 2 |
-| **settings** | 59 | 2 | 2 | 6 |  | 1 |  |  | 1 | 17 | · |  | 1 |  |
-| **policy** | 22 | 2 | 1 |  |  |  |  |  |  |  | 2 | · | 1 |  |
+| **settings** | 61 | 2 | 2 | 6 |  | 1 |  |  | 1 | 17 | · |  | 1 |  |
+| **policy** | 23 | 2 | 1 |  |  |  |  |  |  |  | 2 | · | 1 |  |
 | **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |  |
-| **monitor** | 19 | 1 | 5 | 2 |  | 1 |  |  | 1 | 4 | 1 |  |  | · |
+| **monitor** | 21 | 1 | 5 | 2 |  | 1 |  |  | 1 | 4 | 1 |  |  | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 988: 다른 영역 518, 같은 영역 다른 파일 367, 같은 파일 68, 조각 밖 35.
+전체 992: 다른 영역 519, 같은 영역 다른 파일 370, 같은 파일 68, 조각 밖 35.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 157 | 106 | 40 | 2 | 9 |
+| core | 157 | 105 | 41 | 2 | 9 |
 | home | 61 | 52 | 6 | 1 | 2 |
 | todo | 131 | 44 | 76 | 10 | 1 |
 | schedule | 30 | 27 | 2 | 1 | 0 |
@@ -39,12 +39,12 @@
 | drafting | 36 | 21 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 179 | 81 | 81 | 15 | 2 |
-| settings | 48 | 39 | 5 | 1 | 3 |
-| policy | 80 | 15 | 59 | 0 | 6 |
+| settings | 49 | 40 | 5 | 1 | 3 |
+| policy | 82 | 15 | 61 | 0 | 6 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
-| monitor | 7 | 6 | 0 | 0 | 1 |
+| monitor | 8 | 7 | 0 | 0 | 1 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (204)
+## 뼈대(core)가 기능 영역을 부르는 곳 (203)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -209,7 +209,6 @@
 | `vMyTodo` | todo/todo.js | core/views.js |
 | `apFGo` | work/approval-mail.js | core/timers-keys.js |
 | `apMoreWatch` | work/approval-mail.js | core/views.js |
-| `approvalSetTab` | work/approval-mail.js | core/lifecycle.js |
 | `apSearch` | work/approval-mail.js | core/events.js |
 | `autoMoreWatch` | work/approval-mail.js | core/views.js |
 | `bbsEnsure` | work/boards.js | core/views.js |
@@ -234,7 +233,7 @@
 | `ntfUnread` | work/notifications-people.js | core/views.js |
 | `openItem` | work/detail-pane.js | core/lifecycle.js, core/timers-keys.js |
 | `openUnreadMail` | work/approval-mail.js | core/events.js |
-| `openUrl` | work/detail-pane.js | core/overlays.js, core/shell.js |
+| `openUrl` | work/detail-pane.js | core/lifecycle.js, core/overlays.js, core/shell.js |
 | `openWindow` | work/detail-pane.js | core/timers-keys.js |
 | `PEOPLE` | work/notifications-people.js | core/data.js, core/events.js, core/timers-keys.js |
 | `peopleFilterRows` | work/notifications-people.js | core/events.js |
@@ -464,7 +463,7 @@
 |---|---|---|
 | `apFGo` | work/approval-mail.js | core |
 | `apMoreWatch` | work/approval-mail.js | core |
-| `approvalSetTab` | work/approval-mail.js | chat, core, home |
+| `approvalSetTab` | work/approval-mail.js | chat, home |
 | `apSearch` | work/approval-mail.js | core |
 | `autoFillMail` | work/mail-compose.js | chat |
 | `autoMoreWatch` | work/approval-mail.js | core, todo |

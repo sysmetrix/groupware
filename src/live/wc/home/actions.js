@@ -18,3 +18,5 @@
   HOME_ACTS.batchCsv = (el, v, e) => { const rows = S.a.actions.filter(x => S.multi.has(x.key)); download(`선택항목_${today()}.csv`, R.toCsv(rows, csvCols), 'text/csv;charset=utf-8'); };
   HOME_ACTS.batchClear = (el, v, e) => { S.multi.clear(); if (S.view === 'mytodo' && typeof todoRefreshList === 'function') todoRefreshList(); else refreshQueue(); };
   HOME_ACTS.csvQueue = (el, v, e) => { download(`할일목록_${today()}.csv`, R.toCsv(queue(), csvCols), 'text/csv;charset=utf-8'); };
+  // 뒤로·앞으로(NAV_AT, core/views.js): 할 일의 출처와 '내 일·참고'
+  if (typeof NAV_AT === 'object') NAV_AT.today = {at: () => [todoSrcNow(), S.todoSrc === 'gw' ? S.todayTab || 'mine' : 'mine'], put: ([src, tab]) => { S.todoSrc = src; S.todayTab = tab; if (src === 'all') S.filter = {...S.filter, area: 'all'}; }}; // 전체 보기에는 영역 단추가 없으므로 거르기도 푼다

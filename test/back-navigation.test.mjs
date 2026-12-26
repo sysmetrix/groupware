@@ -24,12 +24,12 @@ function makeHarness(initialView = 'home', {entries, at, touched} = {}) {
     pane: {url: '', previewBack: false, dirty: false}, budget: {mode: 'mine', project: '', table: {rows: []}}};
   const loads = [];
   const ctx = {
-    S, currentKey: 'U1', VIEWS: [], approvalSetTab: t => { S.apTab = t; }, POLICY: {enabled: true}, root: {activeElement: null, querySelector: () => null}, HOME_ACTS: {},
+    S, currentKey: 'U1', VIEWS: [], NAV_AT: {}, openUrl: () => false, renderMain: () => ctx.navNote(), POLICY: {enabled: true}, root: {activeElement: null, querySelector: () => null}, HOME_ACTS: {},
     BM: {ret: null, view: 'proj', open: new Set()}, bmPins: () => [1],
     window: {addEventListener() {}}, navigator: {userActivation: {hasBeenActive: touched !== false}}, queueMicrotask, setTimeout() {},
     history: {
-      get state() { return tape[pos]; },
-      pushState(s) { tape.length = pos + 1; tape.push(JSON.parse(JSON.stringify(s))); pos++; },
+      get state() { return tape[pos]; }, get length() { return tape.length; },
+      pushState(s) { tape.length = pos + 1; tape.push(JSON.parse(JSON.stringify(s))); pos++; if (tape.length > 50) { tape.shift(); pos--; } },
       replaceState(s) { tape[pos] = JSON.parse(JSON.stringify(s)); },
       back() { ctx.history.go(-1); },
       go(d) { assert.notEqual(d, 0, 'history.go(0)은 화면을 새로고침한다'); const to = pos + d; if (to < 0 || to >= tape.length) return; setImmediate(() => { pos = to; ctx.onPop(); }); },
@@ -179,6 +179,18 @@ test('새 탭에서 주소로 바로 열었으면 처음 누를 때부터 쌓아
   await h.back(2); assert.equal(h.closed, 1); assert.equal(h.pos, 0);
 });
 
+test('기록이 50칸을 넘어 그룹웨어 칸이 버려졌어도, 닫은 뒤 뒤로 가기로 비서가 다시 열리지 않는다', async () => {
+  for (const back of [0, 5]) {
+    const h = makeHarness('home');
+    for (let i = 0; i < 60; i++) await h.go(i % 2 ? 'mail' : 'budget');
+    assert.equal(h.tape.length, 50); if (back) await h.back(back);
+    h.ctx.close(); await h.settle();
+    assert.equal(h.pos, 0); assert.equal(h.tape[0].bwyfgwNav, undefined); assert.equal(h.S.open, false);
+    await h.back(); assert.equal(h.opened, 0);
+    await h.forward(); assert.equal(h.opened, 1, '앞으로는 다시 열린다');
+  }
+});
+
 test('관리자가 끈 화면은 뒤로 갈 때 건너뛴다', async () => {
   const h = makeHarness('home');
   for (const v of ['budget', 'mail', 'calendar']) await h.go(v);
@@ -188,32 +200,95 @@ test('관리자가 끈 화면은 뒤로 갈 때 건너뛴다', async () => {
   await h.back(); assert.equal(h.S.view, 'home', '다음 뒤로가 헛돌지 않는다');
 });
 
-test('결재 탭과 정책 동향의 보기·탭도 뒤로·앞으로 되살린다', async () => {
-  const h = makeHarness('home'), acts = [];
+test('메뉴가 등록한 자리(NAV_AT)도 뒤로·앞으로 되살리고, 저절로 바뀐 자리는 칸을 늘리지 않는다', async () => {
+  const h = makeHarness('home'), calls = [];
+  h.ctx.NAV_AT.approval = {at: () => h.S.apTab, put: (v, s) => { h.S.apTab = v; h.S.soft = s; }, then: v => { calls.push(v); }, soft: () => ({got: h.S.apTab})};
   await h.go('approval');
   await h.act(() => { h.S.apTab = 'viewing'; });
-  await h.back(); assert.equal(h.S.view, 'approval'); assert.equal(h.S.apTab, 'submitted');
-  await h.forward(); assert.equal(h.S.apTab, 'viewing');
-  h.S.policy = {mode: 'today', tab: 'news'};
-  Object.assign(h.ctx.HOME_ACTS, {polMode: (el, v) => { acts.push(v); h.S.policy.mode = v; h.ctx.navNote(); }, polTab: (el, v) => { acts.push(v); h.S.policy.tab = v; h.ctx.navNote(); }});
-  await h.go('policy');
-  await h.act(() => { h.S.policy.mode = 'library'; h.S.policy.tab = 'stat'; });
-  await h.back(); assert.deepEqual([h.S.policy.mode, h.S.policy.tab], ['today', 'news']);
-  await h.back(); assert.equal(h.S.apTab, 'viewing', '들어올 때의 기본 탭에 덮이지 않는다');
-  await h.forward(); await h.forward(); assert.deepEqual([h.S.view, h.S.policy.mode, h.S.policy.tab], ['policy', 'library', 'stat']);
-  assert.deepEqual(acts, ['today', 'news', 'library', 'stat'], '이미 그 보기면 다시 부르지 않는다');
+  await h.back(); assert.equal(h.S.view, 'approval'); assert.equal(h.S.apTab, 'submitted'); assert.equal(h.S.soft.got, 'submitted', '읽어 둔 것을 함께 돌려준다');
+  await h.forward(); assert.equal(h.S.apTab, 'viewing'); assert.deepEqual(calls, ['submitted', 'viewing']);
+  const n = h.tape.length; await h.auto(() => { h.S.apTab = 'pending'; }); assert.equal(h.tape.length, n); assert.equal(h.tape[h.pos].bwyfgwNav.place.x, 'pending');
+  await h.go('mail'); await h.back(); assert.equal(h.S.apTab, 'pending', '들어올 때의 기본 탭에 덮이지 않는다');
+  h.ctx.NAV_AT.approval.at = () => { throw new Error('x'); };
+  await h.go('mail'); await h.back(); assert.equal(h.S.view, 'approval', '자리를 적지 못해도 메뉴는 오간다');
 });
 
-test('정책 동향 묶음을 늦게 받아도 보던 탭을 되살린다', async () => {
-  const a = makeHarness('home');
-  await a.go('policy'); await a.act(() => { a.S.policy = {mode: 'library', tab: 'stat'}; });
+test('정책 동향 묶음을 늦게 받아도 보던 자리를 되살린다', async () => {
+  const reg = h => { h.ctx.NAV_AT.policy = {at: () => h.S.tab || 'all', put: v => { h.S.tab = v; }}; };
+  const a = makeHarness('home'); reg(a);
+  await a.go('policy'); await a.act(() => { a.S.tab = 'stat'; });
   const h = makeHarness('policy', {entries: a.tape, at: a.pos}), n = h.tape.length;
-  Object.assign(h.ctx.HOME_ACTS, {polMode: (el, v) => { h.S.policy.mode = v; h.ctx.navNote(); }, polTab: (el, v) => { h.S.policy.tab = v; h.ctx.navNote(); }});
   h.ctx.navAfter(h.tape[h.pos].bwyfgwNav); await h.auto(() => {});
-  assert.deepEqual(h.tape[h.pos].bwyfgwNav.place.p, ['library', 'stat'], '받기 전에는 칸을 덮지 않는다');
-  await h.auto(() => { h.S.policy = {mode: 'library', tab: 'all'}; });
-  assert.equal(h.S.policy.tab, 'stat'); assert.equal(h.tape.length, n);
-  assert.deepEqual(h.tape[h.pos].bwyfgwNav.place.p, ['library', 'stat']);
+  assert.equal(h.tape[h.pos].bwyfgwNav.place.x, 'stat', '받기 전에는 칸을 덮지 않는다');
+  await h.auto(() => reg(h)); assert.equal(h.S.tab, 'stat'); assert.equal(h.tape.length, n); assert.equal(h.tape[h.pos].bwyfgwNav.place.x, 'stat');
+});
+
+test('오른쪽 상세와 원본: 뒤로는 하나씩 닫고, 앞으로는 다시 연다', async () => {
+  const h = makeHarness('home'), open = [];
+  h.ctx.openUrl = (url, o) => { open.push([url, o.title]); if (!h.S.sel) h.S.sel = {type: 'frame', url, title: o.title}; h.S.pane.url = url; h.ctx.navNote(); return true; };
+  await h.go('mail');
+  await h.act(() => { h.S.sel = {type: 'mail', uid: '7'}; });
+  await h.act(() => { h.S.pane.url = 'doc7'; });
+  const top = h.pos;
+  await h.back(); assert.equal(h.S.pane.url, ''); assert.equal(h.S.sel.uid, '7');
+  await h.back(); assert.equal(h.S.sel, null); assert.equal(h.S.view, 'mail');
+  await h.forward(); assert.equal(h.S.sel.uid, '7'); await h.forward(); assert.equal(h.S.pane.url, 'doc7'); assert.equal(h.pos, top); assert.equal(h.tape.length, top + 1);
+  await h.act(() => { h.S.sel = {type: 'mail', uid: '8'}; h.S.pane.url = 'doc8'; }); assert.equal(h.pos, top, '다음 건으로 넘어가면 칸을 늘리지 않는다');
+  await h.go('budget'); await h.back(); assert.equal(h.S.sel.uid, '8'); assert.equal(h.S.pane.url, 'doc8');
+});
+
+test('상세를 단추로 닫으면 목록 칸으로 돌아가고, 읽는 데 걸려 늦게 열려도 목록 칸을 덮지 않는다', async () => {
+  const h = makeHarness('home');
+  await h.go('mail'); const list = h.pos;
+  await h.auto(() => { h.S.sel = {type: 'doc', docId: '1'}; }); assert.equal(h.pos, list + 1);
+  await h.act(() => { h.S.sel = null; }); assert.equal(h.pos, list);
+  await h.back(); assert.equal(h.S.view, 'home');
+  // 새로고침 뒤에는 무엇이 열려 있었는지 모르므로 목록만 보인다
+  await h.forward(); await h.act(() => { h.S.sel = {type: 'doc', docId: '1'}; });
+  const r = makeHarness('mail', {entries: h.tape, at: h.pos}); await r.auto(() => {}); assert.equal(r.S.sel, null); assert.equal(r.tape[r.pos].bwyfgwNav.place.o, undefined);
+  await r.back(); assert.equal(r.S.view, 'mail');
+});
+
+test('작성 화면은 앞으로 가기로 새로 열지 않고, 뒤로 가면 창처럼 닫힌다', async () => {
+  const h = makeHarness('home'), open = []; h.ctx.openUrl = url => { open.push(url); return true; };
+  await h.go('mail'); const n = h.tape.length;
+  for (const url of ['https://gw/#popup?MicroModuleCode=mail&callComp=UDAP001&mailKind=plain', 'https://gw/#popup?MicroModuleCode=ea&tiKeyCode=20&callComp=UCAP001', 'https://gw/#/HP/HPD/HPD0110']) {
+    await h.act(() => { h.S.sel = {type: 'frame', url}; h.S.pane.url = url; }); assert.equal(h.tape.length, n, url);
+    await h.back(); assert.equal(h.S.view, 'mail'); assert.equal(h.S.pane.url, ''); h.S.sel = null;
+  }
+  await h.act(() => { h.S.sel = {type: 'doc', docId: '9'}; h.S.pane.url = 'https://gw/#popup?callComp=UCAP001&diKeyCode=9'; }); assert.equal(h.tape.length, n + 1);
+  await h.go('budget'); await h.back(); assert.deepEqual(open, ['https://gw/#popup?callComp=UCAP001&diKeyCode=9']);
+});
+
+test('원본까지 들어간 뒤 한 번에 닫으면 목록 칸으로 돌아가고, 다음 뒤로가 상세를 다시 열지 않는다', async () => {
+  const h = makeHarness('home');
+  await h.go('mail'); const list = h.pos;
+  await h.act(() => { h.S.sel = {type: 'mail', uid: '7'}; }); await h.act(() => { h.S.pane.url = 'doc7'; });
+  await h.act(() => { h.S.sel = null; h.S.pane.url = ''; }); assert.equal(h.pos, list);
+  await h.back(); assert.equal(h.S.view, 'home'); assert.equal(h.S.sel, null);
+});
+
+test('상세를 연 채 비서를 닫아도 앞으로 기록이 남고, 그 칸에 가야 상세가 다시 열린다', async () => {
+  const h = makeHarness('home');
+  await h.go('mail'); await h.act(() => { h.S.sel = {type: 'mail', uid: '7'}; }); const n = h.tape.length;
+  h.ctx.close(); await h.settle(); assert.equal(h.pos, 0);
+  await h.forward(); assert.equal(h.S.view, 'home'); assert.equal(h.S.sel, null); assert.equal(h.tape.length, n);
+  await h.forward(); await h.forward(); assert.equal(h.S.view, 'mail'); assert.equal(h.S.sel.uid, '7');
+});
+
+test('다른 메뉴로 떠날 때 다시 그리지 않은 값(검색칸에 적던 말)도 남긴다', async () => {
+  const h = makeHarness('home');
+  h.ctx.NAV_AT.people = {at: () => '', soft: () => ({q: h.S.q}), put: (v, s) => { h.S.q = s ? s.q : ''; }};
+  await h.go('people'); h.S.q = '홍길동'; await h.go('budget'); h.S.q = '';
+  await h.back(); assert.equal(h.S.q, '홍길동');
+  h.S.q = '김'; await h.back(); h.S.q = ''; await h.forward(); assert.equal(h.S.q, '김');
+});
+
+test('이어서 처리 중이거나 적던 내용이 있으면 상세를 함부로 닫지 않는다', async () => {
+  const h = makeHarness('home');
+  await h.go('mail'); await h.act(() => { h.S.sel = {type: 'mail', uid: '7'}; h.S.pane.url = 'w'; });
+  h.setAllowLeave(false); await h.back(); assert.equal(h.S.pane.url, 'w'); assert.equal(h.S.view, 'mail');
+  h.setAllowLeave(true); await h.back(); assert.equal(h.S.pane.url, '');
 });
 
 test('할 일 편집창이 떠 있으면 창만 닫는다', async () => {
@@ -230,4 +305,5 @@ test('계정이 바뀌면 앞 계정이 보던 사업은 되살리지 않는다'
   h.ctx.currentKey = 'U2'; h.S.budget = {project: '', filter: '', table: null};
   await h.back(); assert.equal(h.S.view, 'budget'); assert.equal(h.S.budget.project, ''); assert.equal(h.S.budget.mode, 'mine');
   assert.equal(h.tape[h.pos].bwyfgwNav.place.b.p, undefined);
+  h.ctx.currentKey = 'U1'; await h.auto(() => {}); assert.equal(h.tape[h.pos].bwyfgwNav.u, 'U1', '다시 바뀌어도 앞 계정에서 본 것을 섞지 않는다');
 });

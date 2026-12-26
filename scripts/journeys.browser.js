@@ -898,6 +898,51 @@
   window.BWYFGW_WC.open(); await wait(300);
   await nav('home');
 
+  // ---------- 뒤로·앞으로: 모든 메뉴 안의 화면. 누르기 전 → 누른 뒤 → 뒤로 → 앞으로가 화면과 기록 칸에서 모두 맞는가 ----------
+  journey = '뒤로·앞으로: 모든 메뉴';
+  {
+  const spot = () => { const s = history.state && history.state.bwyfgwNav; return s ? JSON.stringify([s.place.v, s.place.x, s.place.o || null]) : ''; };
+  const onOf = act => () => { const e = $$(`#main [data-act="${act}"]`).find(x => x.classList.contains('on') || x.getAttribute('aria-pressed') === 'true' || x.getAttribute('aria-selected') === 'true'); return e ? e.dataset.v || text(e) : ''; };
+  const offOf = act => () => $$(`#main [data-act="${act}"]`).find(x => !x.disabled && !x.classList.contains('on') && x.getAttribute('aria-pressed') !== 'true' && x.getAttribute('aria-selected') !== 'true');
+  const tabTo = v => async () => { click($(`#main .vtabs [data-act="view"][data-v="${v}"]`)); await wait(300); };
+  const still = async f => { let a = f(), t = Date.now(); while (Date.now() - t < 450) { await wait(100); const b = f(); if (b !== a) { a = b; t = Date.now(); } } return a; };
+  const both = seen => () => spot() + ' · ' + seen();
+  const title = sel => () => text($(sel));
+  const LIST = [
+    ['할 일 출처', 'today', null, onOf('todoSrc'), () => $('#main [data-act="todoSrc"][data-v="gw"]')],
+    ['보드 기준', 'today', tabTo('board'), onOf('boardBy'), offOf('boardBy')],
+    ['일정 달', 'calendar', null, title('#main .cal-head, #main .cal-top, #main h1 + *'), () => $('#main [data-act="calNext"]')],
+    ['자원 예약 날짜', 'calendar', tabTo('resource'), spot, () => $('#main [data-act="resDay"][data-v="1"]')],
+    ['자원 고르기', 'calendar', tabTo('resource'), onOf('resSel'), offOf('resSel')],
+    ['근태 달', 'attendance', null, spot, () => $('#main .cal-nav [data-act="attMonth"]')],
+    ['결재함 탭', 'approval', null, onOf('apTab'), offOf('apTab')],
+    ['메일 묶음', 'approval', tabTo('mail'), onOf('mailFilter'), offOf('mailFilter')],
+    ['알림 유형', 'approval', tabTo('notifications'), onOf('notificationsType'), offOf('notificationsType')],
+    ['게시판', 'approval', tabTo('bbs'), onOf('bbsPick'), offOf('bbsPick')],
+    ['문서 찾기 방법', 'approval', tabTo('docs'), onOf('dfMode'), offOf('dfMode')],
+    ['기록물철', 'approval', async () => { await tabTo('docs')(); if (onOf('dfMode')() !== 'binder') { click($('#main [data-act="dfMode"][data-v="binder"]')); await until(() => $('#main [data-act="bndPick"]'), 4000); } }, onOf('bndPick'), offOf('bndPick')],
+    ['부서', 'approval', tabTo('people'), spot, () => $$('#main [data-act="peopleDept"]').at(-1)],
+    ['업무 흐름 칸', 'monitor', null, spot, () => $$('#main [data-act="monPick"][data-v]').find(x => x.dataset.v && x.getAttribute('aria-pressed') !== 'true')],
+    ['정책 동향 보기', 'policy', null, () => { const e = $('#main [role="tab"][data-act="polMode"][aria-selected="true"]'); return e ? e.dataset.v : ''; }, () => $('#main [role="tab"][data-act="polMode"][aria-selected="false"]')],
+    ['정책 자료 탭', 'policy', async () => { click(await until(() => $('#main [role="tab"][data-act="polMode"][data-v="library"]'), 4000)); await until(() => $('#main [data-act="polTab"]'), 4000); }, spot, () => { const now = JSON.parse(spot())[1]; return $$('#main [data-act="polTab"]').find(x => now && x.dataset.v !== now[3] && x.getAttribute('aria-selected') !== 'true' && x.getAttribute('aria-pressed') !== 'true'); }],
+    ['설정 구역', 'settings', async () => { for (let i = 0; i < 12 && !$('.set-rail .set-nl[data-v="set-work"]'); i++) { click($('#main [data-act="setTitle"]') || $('#main h1')); await wait(40); } }, () => { const e = $('.set-rail .set-nl.on'); return e ? e.dataset.v : ''; }, () => $('.set-rail .set-nl[data-v="set-work"]')],
+    ['통합검색', 'approval', async () => { await tabTo('search')(); const i = $('#sq'); i.value = '회의'; click($('#main [data-act="doSearch"]')); await until(() => /회의/.test(spot()) && $('#main [data-act="doSearch"]:not([disabled])'), 6000); $('#sq').value = '예산'; }, () => spot() + $$('#main h2').map(text).join('|'), () => $('#main [data-act="doSearch"]')],
+    ['메일 상세', 'approval', async () => { await tabTo('mail')(); click(await until(() => $('#main [data-act="mailFilter"][data-v="all"]'), 3000)); }, () => (!$('#pane').hidden ? text($('#paneName')) : '닫힘'), () => $('#main [data-act="selMail"]')],
+    ['결재 문서 원본', 'approval', null, () => (!$('#pane').hidden ? 'on' : 'off') + !!$('#pane iframe'), () => $('#main [data-act="selDoc"], #main [data-act="apOpen"]')],
+  ];
+  for (const [name, view, enter, seen, target] of LIST) {
+    await nav('home'); await nav(view); if (enter) await enter();
+    const el = await until(target, 5000), see = both(seen), a = await still(see);
+    if (!check(name + ': 바꿀 단추가 있음', el, text(main()).slice(0, 120))) continue;
+    click(target()); await wait(200); const b = await still(see);
+    if (!check(name + ': 누르면 기록이 한 칸 늘어남', a !== b && spot() !== a.split(' · ')[0], a + ' → ' + b)) continue;
+    history.back(); await wait(300); const c = await still(see); check(name + ': 뒤로', c === a, c + ' / 기대 ' + a);
+    history.forward(); await wait(300); const d = await still(see); check(name + ': 앞으로', d === b, d + ' / 기대 ' + b);
+    await closeAll();
+  }
+  }
+  await nav('home');
+
   // ---------- 마무리: 사용 기록이 이름과 횟수만 남겼는가, 오류가 쌓이지 않았는가 ----------
   journey = '마무리';
   await wait(4500);

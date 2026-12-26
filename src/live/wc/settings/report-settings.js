@@ -314,6 +314,7 @@ ${(() => { const issues = []; if (adv && typeof aiUseSw === 'function' && aiUseS
     if (!['set-basic', 'set-work', 'set-ai', 'set-conn', 'set-manage'].includes(pane)) return;
     if (!settingsAdv()) { if (pane === 'set-basic') return; settingsAdvOnce = currentKey; settingsPane = pane; renderMain(); }
     if (!root.querySelector('.set-rail .set-nl[data-v="' + pane + '"]')) return;
+    if (typeof navNote === 'function') navNote(); // 구역은 다시 그리지 않고 바꾸므로 여기서 자리를 적는다
     settingsPane = pane;
     const f = $('#setFind'); if (f && f.value) { f.value = ''; settingsFind(''); }
     settingsPaneApply();

@@ -14,7 +14,7 @@ test('기본 보기는 월이고, 저장한 선택(주·목록)은 그대로 따
   const a = make();
   assert.equal(a.gcalModeOf({}), 'MONTH'); assert.equal(a.gcalModeOf({mode: 'WEEK'}), 'WEEK'); assert.equal(a.gcalModeOf({mode: 'AGENDA'}), 'AGENDA'); assert.equal(a.gcalModeOf({mode: 'zzz'}), 'MONTH');
   assert.match(gcal, /'mode=' \+ gcalModeOf\(c\)/); assert.doesNotMatch(gcal, /\|\| 'WEEK'|: 'WEEK'\)/);
-  assert.match(read('schedule/actions.js'), /\{WEEK: 'week', AGENDA: 'agenda'\}\[gcalCfg\(\)\.mode\] \|\| 'month'/); // 구글 캘린더 열기도 월이 기본
+  assert.match(read('schedule/actions.js'), /\{WEEK: 'week', AGENDA: 'agenda'\}\[gcalModeOf\(gcalCfg\(\)\)\] \|\| 'month'/); // 구글 캘린더 열기도 월이 기본
 });
 
 test('높이: 한 칸에 보일 건수 ↔ 높이가 서로 맞고, 범위를 넘지 않는다', () => {

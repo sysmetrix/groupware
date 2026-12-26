@@ -111,7 +111,7 @@ const bRateHome = (executed, budget) => typeof R === 'object' && R && typeof R.b
     // 그룹에 담기: 이미 담은 항목을 한 번에 하나씩 눌러 옮긴다
     const rest = inGroup && (edit || !pins.length) ? allPins.filter(p => p.group !== BM.group) : [];
     const pick = rest.length ? `<div class="bar bm-pick" role="group" aria-label="이 그룹에 담을 항목"><span class="muted">누르면 ‘${esc(BM.group)}’ 그룹으로 옮깁니다</span>${rest.map(p => `<button type="button" class="chip" data-act="bmGrpSet" data-p="${esc(p.project)}" data-f="${esc(p.filter || '')}" data-v="${esc(BM.group)}">${ic('plus')}${esc(bmName(p))}${p.hn ? ` <span class="muted">${esc(p.hn)}</span>` : ''}</button>`).join('')}</div>` : '';
-    const dl = budgetYear() ? null : bmDeadline(), planOpen = budgetPlanOpen(), planCols = planOpen || T.planned > 0; // 마감 뒤·지난해에는 계획 칸을 접는다
+    const dl = budgetYear() ? null : bmDeadline(), planOpen = budgetPlanOpen(), planCols = !edit && (planOpen || T.planned > 0); // 마감 뒤·지난해, 그리고 순서·그룹을 정리하는 동안에는 계획 칸을 접는다(그룹 단추가 잘리지 않게)
     const basisOf = r => (BP.basis[r.k] ? budgetBasis(BP.basis[r.k].year, BP.basis[r.k].asOf) : ''), basis = rows.map(basisOf).find(Boolean) || ''; // 같은 시각은 위에 한 번만 적는다
     const own = !['left', 'low'].includes(BM.mineSort), list = bmMineOrder(rows);
     const ids = p => `data-p="${esc(p.project)}" data-f="${esc(p.filter || '')}"`;

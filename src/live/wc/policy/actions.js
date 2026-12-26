@@ -53,3 +53,17 @@
   HOME_ACTS.polConnCancel = (el, v, e) => { const c = polConn(); c.edit = ''; c.msg = {}; polConnRender(); };
   HOME_ACTS.polSyncNow = async (el, v, e) => { const s = polSyncState(); s.last = 0; await policySyncPull(); await polSyncPush(); polConnRender(); };
   HOME_ACTS.polSurveyGo = (el, v) => { const kw = v || ($('#polSv') || {}).value; if (!String(kw || '').trim()) { toast('찾을 낱말을 넣어 주세요.'); return; } policyState().more = 20; polSurveyLoad(kw); };
+  // 뒤로·앞으로(NAV_AT, core/views.js): 관점·주제·보기·탭·분석 갈래·지역 칸·연 통계
+  if (typeof NAV_AT === 'object') NAV_AT.policy = {
+    at: () => { const p = S.policy; return p && p.mode ? [p.role || '', p.topic || '', p.mode, p.tab || '', p.an || '', p.localSub || '', p.stx ? p.stx.i : -1] : undefined; },
+    put: ([role, topic, mode, tab, an, sub, i]) => {
+      const p = policyState();
+      if (R.policyRoleOk(role)) p.role = role;
+      if (p.topic !== topic && R.policyTopic(topic, p.custom)) { p.topic = topic; polTopicReset(p); }
+      if (R.policyModeFit(p.role, mode) === mode) p.mode = mode;
+      if (tab && R.policyTabOk(p.topic, tab)) { const g = POL_GROUPS.find(x => x[1].includes(tab)); p.tab = tab; if (g) p.gt[g[0]] = tab; }
+      if (an) p.an = an;
+      p.localSub = sub; if (i < 0) p.stx = null; p.more = 20; // 지나가기만 해도 저장된 보기가 바뀌지 않게 polViewSave는 부르지 않는다
+    },
+    then: a => { const p = policyState(), i = a[6]; if (p.mode === 'library' && p.tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); if (i >= 0 && !(p.stx && p.stx.i === i) && typeof polStatLoad === 'function') polStatLoad(i); },
+  };

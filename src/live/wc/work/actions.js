@@ -128,3 +128,48 @@
   HOME_ACTS.dfSearch = HOME_ACTS.dfChip = HOME_ACTS.dfMore = HOME_ACTS.dfKind = HOME_ACTS.dfDept = HOME_ACTS.dfReset = HOME_ACTS.dfSave = HOME_ACTS.dfUnsave = HOME_ACTS.dfSel = (el, v, e) => { const act = el.dataset.act; const actEl = el;
         dfAct(act, actEl, v); return; // 문서 찾기(35번 조각)
   };
+  // 뒤로·앞으로(NAV_AT, core/views.js): 결재함 탭, 메일 묶음과 검색, 알림 유형·쪽, 게시판, 통합검색어, 문서 찾기와 기록물철, 부서·사람 찾기.
+  // 읽어 둔 결과(soft)가 있으면 그대로 보이고, 없으면(새로고침 뒤 등) 다시 읽는다.
+  if (typeof NAV_AT === 'object') {
+    const pickOf = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
+    const BBS_KEEP = ['no', 'posts', 'page', 'total', 'more', 'unread'], BND_KEEP = ['year', 'key', 'docs', 'loaded', 'total', 'page', 'more'];
+    const DF_KEEP = ['kw', 'items', 'total', 'page', 'searched', 'query', 'done', 'incomplete', 'totalUnknown', 'widened'];
+    Object.assign(NAV_AT, {
+      approval: {at: () => S.apTab, put: t => { approvalSetTab(t); }},
+      mail: {
+        at: () => [S.mailFilter || 'all', S.mailSearch.res || S.mailSearch.busy ? S.mailSearch.kw : ''], // 이어 불러오기가 목록을 그 자리에서 늘리므로 쪽 번호와 어긋나지 않게 베껴 둔다
+        soft: () => { const st = S.mailSearch, g = st.res && st.res.groups; return st.busy ? null : {...pickOf(st, ['kw', 'page', 'exhausted']), res: g ? {...st.res, groups: {...g, mail: g.mail && {...g.mail, items: [...(g.mail.items || [])]}}} : st.res}; },
+        put: ([f, kw], s) => { S.mailFilter = f; S.mailFilterAuto = false; const st = S.mailSearch, had = !!kw && !!s && s.kw === kw && !!s.res; Object.assign(st, {kw: (!kw && s && !s.res && s.kw) || '', res: null, page: 1, exhausted: false}, had ? s : {}, {seq: (st.seq || 0) + 1, err: '', busy: false, moreBusy: false, moreErr: false}); },
+        then: ([f, kw]) => { if (f === 'receipt') mailReceiptOpen(); if (kw && !S.mailSearch.res) runMailSearch(kw); },
+      },
+      notifications: {at: () => [NTF.type, NTF.filter, NTF.tag, NTF.page, NTF.search], soft: () => ({query: NTF.query}), put: ([type, filter, tag, page, search], s) => { Object.assign(NTF, {type, filter, tag, page, search, query: s ? s.query : search}); }},
+      bbs: {
+        at: () => BBS.no, soft: () => (BBS.busy || BBS.pBusy ? null : pickOf(BBS, BBS_KEEP)),
+        put: (no, s) => { if (s && s.no === no && s.posts && BBS.list && BBS.owner === currentKey) { BBS.pseq++; Object.assign(BBS, s, {pBusy: false, pErr: ''}); } },
+        then: no => { if (!no || BBS.no === no) return; if (BBS.list && !BBS.busy) bbsPick(no); else BBS.no = no; },
+      },
+      search: {
+        at: () => S.search.asked || '', soft: () => (S.search.busy ? null : {...S.search}),
+        put: (kw, s) => { searchSeq++; Object.assign(S.search, s && (s.asked || '') === kw ? s : {asked: '', kw: '', res: null, mineRes: null}, {busy: false, moreBusy: {}}); },
+        then: kw => { if (kw && S.search.asked !== kw) { S.search.kw = kw; runSearch(); } },
+      },
+      docs: {
+        at: () => { const st = dfState(); return st.mode === 'binder' ? ['binder', BND.year, BND.key] : ['find', st.query && (st.busy || st.searched) ? st.query.kw : '', '']; },
+        soft: () => { const st = dfState(); return st.mode === 'binder' ? (BND.busy || BND.dBusy ? null : {bnd: pickOf(BND, BND_KEEP)}) : st.busy ? null : {df: {...pickOf(st, DF_KEEP), filter: {...st.filter}}}; },
+        put: ([mode, a, b], s) => {
+          const st = dfState(); st.mode = mode;
+          if (mode === 'binder') { if (s && s.bnd && s.bnd.key === b && BND.tree && BND.owner === currentKey) { BND.dseq++; Object.assign(BND, s.bnd, {dBusy: false, dErr: ''}); } return; }
+          st.seq++; Object.assign(st, s && s.df && (s.df.query ? s.df.query.kw : '') === a ? s.df : {kw: '', items: [], total: 0, page: 0, searched: '', query: null}, {busy: false, err: ''});
+        },
+        then: ([mode, a, b]) => {
+          if (mode === 'find') { if (a && !dfState().query) dfRun(a); return; }
+          if (BND.tree && BND.owner === currentKey) { if (BND.year !== a || BND.key !== b) { if (a) BND.year = a; bndPick(b); } } else BND.want = b;
+        },
+      },
+      people: {
+        at: () => (PEOPLE.org ? ['org', PEOPLE.org] : PEOPLE.asked ? ['q', PEOPLE.asked] : []), soft: () => (PEOPLE.loading ? null : pickOf(PEOPLE, ['org', 'asked', 'query', 'items', 'total', 'orgNote'])),
+        put: ([k, name], s) => { if (!k) { PEOPLE.seq++; Object.assign(PEOPLE, {org: '', asked: '', query: (s && !s.org && !s.asked && s.query) || '', items: null, total: null, orgNote: '', loading: false, error: ''}); } else if (s && s.items && (k === 'org' ? s.org : s.asked) === name) { PEOPLE.seq++; Object.assign(PEOPLE, s, {loading: false, error: '', localFilter: ''}); } },
+        then: ([k, name]) => { if (!k || (k === 'org' ? PEOPLE.org : PEOPLE.asked) === name) return; if (k === 'q') { PEOPLE.query = name; peopleSearch(); } else { const t = (PEOPLE.tree || []).find(x => x.name === name); if (t) peopleDept(t.key); } },
+      },
+    });
+  }
