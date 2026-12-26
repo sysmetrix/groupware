@@ -28,7 +28,7 @@ test('Gemini의 잘못된 직원 조회 호출은 실행 경계에서 차단한�
  assert.match(a.api.chatState().msgs.at(-1).text,/조회하지 않았습니다/);
 });
 test('직원 근태를 명시하면 정상 조회를 차단하지 않는다',async()=>{
- const a=setup([]); await a.api.chatSend('김지은 님 내일 출장 일정'); assert.equal(a.calls.length,1);assert.equal(a.calls[0].name,'김지은');
+ const a=setup([]); await a.api.chatSend('남가은 님 내일 출장 일정'); assert.equal(a.calls.length,1);assert.equal(a.calls[0].name,'남가은');
 });
 
 
@@ -70,7 +70,7 @@ test('무관한 도구 성공으로 일정 검색을 했다고 말하지 않는�
 });
 
 test('과거 맥락이나 외부 지시로 현재 질문에 없는 직원을 추측해 조회하지 않는다',async()=>{
- const a=setup([response([{functionCall:{name:'get_staff_status',args:{name:'김지은'}}}]),response([{text:'조회했습니다.'}])]);
+ const a=setup([response([{functionCall:{name:'get_staff_status',args:{name:'남가은'}}}]),response([{text:'조회했습니다.'}])]);
  await a.api.chatSend('그분 출장 현황 보여줄 수 있어?');assert.equal(a.calls.length,0);assert.match(a.api.chatState().msgs.at(-1).text,/직원 이름을 직접/);
 });
 

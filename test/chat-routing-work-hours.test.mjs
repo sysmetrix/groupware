@@ -42,7 +42,7 @@ test('v1.57: 월 단위 시간외·담당 사업·메일 발신자·개수·할 
   assert.equal(tool('내가 담당하는 사업 알려줘').tool, 'budget_forecast');
   assert.equal(tool('이번 달 휴가 쓴 날 알려줘').tool, 'list_my_requests');
   assert.equal(tool('금메달문구가 보낸 메일 있어?').args.from, '금메달문구');
-  assert.equal(tool('김소연이 보낸 메일 있어?').args.from, '김소연');
+  assert.equal(tool('남도현이 보낸 메일 있어?').args.from, '남도현');
   assert.equal(tool('최근에 온 메일 3개만 보여줘').args.limit, 3);
   assert.equal(tool('안 읽은 메일 몇 통이야?').args.limit, undefined);
   assert.equal(tool('내 할 일에 12월 5일까지 보고서 제출 추가해줘').args.title, '12월 5일까지 보고서 제출');

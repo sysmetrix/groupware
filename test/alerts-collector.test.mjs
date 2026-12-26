@@ -37,13 +37,13 @@ test('메일 알림: 자리표시자 주소를 그룹웨어와 같은 값으로 
 test('다른 알림: 여러 줄 내용은 첫 줄만 제목으로, 게시판 글쓴이도 채운다, 자리표시자 주소는 버린다', async () => {
   const {api} = await load([
     {alertId: 'hp_000001', eventType: 'HPD', eventSubType: 'HP013', readDate: '1', createDate: '20261119182700000', message: {alertTitle: '[급여명세서 도착 알림]', alertContent: '(재단)2026년 11월 급여명세서가 발송되었습니다.\r\n2026년 11월 19일 18:27부터 조회가 가능합니다.'}, url: '/#/HP/HPP0120/HPP0120?rvrsYm=202611&sq=13', data: JSON.stringify({titleNm: '', rvrsYm: '202611', senderName: ''})},
-    {alertId: 'bo_000001', eventType: 'BOARD', eventSubType: 'BO001', readDate: '', createDate: '20261120100000000', message: {alertTitle: '[게시판새글] 우윤지', alertContent: '[고리울] 공모전 수상'}, url: '/#/popup?callComp=UFAP003&art_seq_no=1', data: JSON.stringify({title: '[고리울] 공모전 수상', senderName: '우윤지', empName: '우윤지'})},
+    {alertId: 'bo_000001', eventType: 'BOARD', eventSubType: 'BO001', readDate: '', createDate: '20261120100000000', message: {alertTitle: '[게시판새글] 나다래', alertContent: '[고리울] 공모전 수상'}, url: '/#/popup?callComp=UFAP003&art_seq_no=1', data: JSON.stringify({title: '[고리울] 공모전 수상', senderName: '나다래', empName: '나다래'})},
     {alertId: 'x_0000001', eventType: 'WORK', eventSubType: 'X', readDate: '', createDate: '20261120100000000', message: {alertTitle: '[업무]', alertContent: '업무'}, url: '/#/popup?{0}', data: '{}'},
   ]);
   const [h, bo, w] = (await api.collect({modules: ['alerts'], alertCount: 10})).data.alerts.alerts;
   assert.equal(h.title, '(재단)2026년 11월 급여명세서가 발송되었습니다.');
   assert.equal(h.url, ORIGIN + '/#/HP/HPP0120/HPP0120?rvrsYm=202611&sq=13');
-  assert.equal(bo.who, '우윤지');
+  assert.equal(bo.who, '나다래');
   assert.equal(w.url, '');
 });
 
