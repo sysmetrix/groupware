@@ -65,6 +65,7 @@
       const got = [];
       for (let i = 0; i < list.length; i += 3) {
         const batch = list.slice(i, i + 3), rs = await Promise.all(batch.map(m => polOdRegion(key, m.path, '41', 10)));
+        if (policyState() !== p) return; // 받는 사이 계정이 바뀌었으면 그만둔다
         rs.forEach((g, k) => { got.push({ym: batch[k].ym, g, last: i + k === list.length - 1}); p.popgProg.done++; });
         polPopgProgPaint();
       }

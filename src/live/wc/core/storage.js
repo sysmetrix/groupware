@@ -112,12 +112,12 @@
         return true;
       }
       const raw = JSON.stringify(v);
-      try { localStorage.setItem(getPrefix() + k, raw); return true; } catch {
-        if (pruneStorageForQuota(k)) {
-          try { localStorage.setItem(getPrefix() + k, raw); return true; } catch {}
-        }
-        return false;
+      // 모자라면 한 단계씩(문서 뷰어 캐시 → 정책 캐시 → 나머지) 비우며 다시 써 본다.
+      for (let i = 0; i < 4; i++) {
+        if (i && !pruneStorageForQuota(k)) break;
+        try { localStorage.setItem(getPrefix() + k, raw); return true; } catch {}
       }
+      return false;
     },
     del(k) {
       if (IDB_KEYS.has(k)) idbDel(getPrefix() + k);
@@ -133,6 +133,12 @@
     } catch {}
     let freed = false;
     const p = getPrefix();
+    // 다음은 다시 받을 수 있는 정책 동향 자료다(작은 인구만 남긴다). 정책 자료를 저장하려고 대화 기록 등을 지우지는 않는다.
+    if (excludeKey !== 'policyCache') try {
+      const raw = localStorage.getItem(p + 'policyCache') || '', {pop} = JSON.parse(raw), small = JSON.stringify({pop});
+      if (small.length < raw.length) { localStorage.setItem(p + 'policyCache', small); return true; }
+    } catch {}
+    if (excludeKey === 'policyCache' || excludeKey === 'policyPopG') return false;
     for (const k of ['routing', 'forms', 'gsyncExisting', 'chatModels', 'chatCool', 'chatHist']) {
       if (k === excludeKey) continue;
       if (localStorage.getItem(p + k) !== null) { try { localStorage.removeItem(p + k); freed = true; } catch {} }
@@ -263,7 +269,7 @@
     S.errors = store.get('errors', []);
   }
   function clearUserViews() {
-    S.apMore = {}; S.apPages = {}; S.apBusy = {}; S.apFail = {}; S.apQ = {}; S.apSrch = {}; S.apF = {}; S.apFD = {}; S.apFOpen = false; S.ovSub = null; S.apEpoch++; S.gsync = null; S.gcalPick = null; // 앞 계정의 구글 대조·캘린더 고르기 화면 상태(계정·오류·목록)를 남기지 않는다
+    S.apMore = {}; S.apPages = {}; S.apBusy = {}; S.apFail = {}; S.apQ = {}; S.apSrch = {}; S.apF = {}; S.apFD = {}; S.apFOpen = false; S.ovSub = null; S.apEpoch++; S.gsync = null; S.gcalPick = null; S.policy = null; // 앞 계정의 구글 대조·캘린더 고르기 화면 상태(계정·오류·목록)를 남기지 않는다
     S.sel = null; S.pane = {url: '', mounted: '', expanded: false, extract: null, preview: null};
     S.focus = null; S.multi.clear(); S.undo = []; S.raw = null; S.a = null;
     previewCache.clear(); routingFailAt = 0; S.mailDet = {}; S.mailDetBusy = {}; S.bodyOpen = false;
@@ -324,7 +330,7 @@
     Object.assign(S, next, {newKeys: new Set(next.newKeys)});
     const fresh = localValues();
     localBaseline = write ? Object.fromEntries(Object.keys(fresh).map(k => [k, failed.has(k) ? localBaseline[k] : fresh[k]])) : JSON.parse(JSON.stringify(remote));
-    if (write) {
+    if (write && currentKey !== 'default') { // 새 탭에서 아직 누구인지 모르는 때는 저장 공간 문제가 아니다
       S.storageError = failed.size > 0;
       if (failed.size && typeof toast === 'function') toast('브라우저에 저장하지 못한 항목이 있습니다. 자료를 복사한 뒤 저장 공간·브라우저 설정을 확인하세요.');
     }

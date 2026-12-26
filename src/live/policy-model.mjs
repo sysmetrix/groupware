@@ -261,7 +261,7 @@ export function policySyncOverlay(base, dirty) {
   const patch = {};
   for (const f of POLICY_SYNC_FIELDS) if (Object.prototype.hasOwnProperty.call(d, f)) patch[f] = d[f];
   const n = policySyncNorm({...b, ...patch});
-  n.at = Math.max(Number(d.at) || 0, b.at + 1);
+  n.at = Math.max(Number(d.at) || 0, b.at + 1000); // 기록은 초 단위라 1초를 더해야 남는다
   return n;
 }
 export const policySyncDirty = d => !!(d && typeof d === 'object' && POLICY_SYNC_FIELDS.some(f => Object.prototype.hasOwnProperty.call(d, f)));

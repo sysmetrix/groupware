@@ -148,7 +148,7 @@ test('다른 PC와 맞추기: 바꾼 칸만 기록 위에 얹는다(키 없는 P
   // 새 PC: 키 없음, 지역만 바꿈
   const o1 = policySyncOverlay(remote, {region: 'gyeonggi', at: 1500});
   assert.deepEqual([o1.dataGo, o1.assembly, o1.custom, o1.region], [K1, K2, ['돌봄'], 'gyeonggi']);
-  assert.equal(o1.at, 2001); // PC 시계가 늦어도 기록보다 나중으로
+  assert.equal(o1.at, 3000); // PC 시계가 늦어도 기록보다 나중으로
   // 키를 일부러 뺀 것은 빈 값으로 올라간다
   const o2 = policySyncOverlay(remote, {assembly: '', at: 3000});
   assert.deepEqual([o2.dataGo, o2.assembly, o2.at], [K1, '', 3000]);

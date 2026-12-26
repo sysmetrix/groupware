@@ -59,14 +59,15 @@
   const focusLabel = e => e.getAttribute('aria-label') || e.textContent.trim().slice(0, 40);
   function focusKeep(el) {
     const f = root.activeElement;
-    // v1.127: 정책 동향 직접 입력칸은 글을 쓰는 중에 화면이 다시 그려져도 초점과 커서 자리를 지킨다
-    if (f && /^(pol(Custom|AgeFrom|AgeTo|PastQ)|gcalQ)$/.test(f.id || '') && el.contains(f)) return {input: f.id, s: f.selectionStart, e: f.selectionEnd};
+    // v1.127: 정책 동향 입력칸은 글을 쓰는 중에 화면이 다시 그려져도 초점과 커서 자리를 지킨다. 조사 문항 검색칸(polSv)은 쓰던 글자가 상태에 없어 글자도 옮긴다.
+    const at = !f ? '' : /^(pol(Custom|AgeFrom|AgeTo|PastQ|Q|Sv|Insight)|gcalQ)$/.test(f.id || '') ? '#' + f.id : f.classList?.contains('pol-memo') ? `.pol-memo[data-i="${f.dataset.i}"]` : '';
+    if (at && el.contains(f)) return {input: at, s: f.selectionStart, e: f.selectionEnd, v: f.id === 'polSv' ? f.value : undefined};
     if (!f || !el.contains(f) || f.closest('[role=tab]') || !f.dataset || !f.dataset.act) return null;
     const ok = f.tagName === 'BUTTON' || f.tagName === 'A' || f.getAttribute('role') === 'button' || (f.tagName === 'INPUT' && /^(checkbox|radio)$/.test(f.type));
     return ok ? {sig: focusSig(f), label: focusLabel(f), tag: f.tagName} : null;
   }
   function focusBack(el, k) {
-    if (k && k.input) { const i = el.querySelector('#' + k.input); if (i && root.activeElement !== i) { i.focus({preventScroll: true}); try { if (k.s !== null && k.s !== undefined) i.setSelectionRange(k.s, k.e); } catch { /* 입력칸이 아니면 건너뜀 */ } } return; }
+    if (k && k.input) { const i = el.querySelector(k.input); if (i && root.activeElement !== i) { if (k.v !== undefined) i.value = k.v; i.focus({preventScroll: true}); try { if (k.s !== null && k.s !== undefined) i.setSelectionRange(k.s, k.e); } catch { /* 입력칸이 아니면 건너뜀 */ } } return; }
     if (!k || (root.activeElement && el.contains(root.activeElement))) return;
     const same = [...el.querySelectorAll('[data-act]')].filter(e => e.tagName === k.tag && focusSig(e) === k.sig);
     const act = (k.sig.match(/^act=([^|]*)/) || [])[1], alt = () => [...el.querySelectorAll('[data-act]')].filter(e => e.tagName === k.tag && e.dataset.act === act && focusLabel(e) === k.label); // 값이 바뀐 같은 단추(이전·다음 달)
@@ -349,8 +350,9 @@
     else if (focused) nav.querySelector(focused.dataset.v ? `a[data-v="${focused.dataset.v}"]` : '.navver')?.focus({preventScroll: true});
   }
   function renderMain() {
-    // 정책 동향은 자료를 받을 때마다 다시 그린다. 누르는 중에 버튼이 새것으로 바뀌면 클릭이 사라지므로 손을 뗀 뒤로 미룬다(core/events.js). 뗀 신호를 놓쳐도 3초가 지나면 그린다.
-    if (S.view === 'policy' && renderMain.press && Date.now() - renderMain.press < 3000) { renderMain.late = true; return; }
+    // 정책 동향은 자료를 받을 때마다 다시 그린다. 누르는 중에 버튼이 새것으로 바뀌면 클릭이 사라지므로 손을 뗀 뒤로 미룬다(core/events.js). 뗀 신호를 놓쳐도 3초 뒤에는 그린다(late = 그 예약).
+    if (S.view === 'policy' && renderMain.press && Date.now() - renderMain.press < 3000) { renderMain.late ||= setTimeout(() => { renderMain.late = 0; renderMain(); }, 3000); return; }
+    if (renderMain.late) { clearTimeout(renderMain.late); renderMain.late = 0; }
     rememberPaneOpener();
     const el = $('#main');
     if (!S.a) { el.innerHTML = S.error && S.error !== 'SESSION' ? `<div class="empty"><div class="ill">${ic('alert')}</div><b>자료를 읽지 못했습니다</b>${esc(S.error)}<div class="acts u-jc-center"><button class="btn primary" data-act="refresh">다시 시도</button></div></div>` : `<div class="pgh"><h1>그룹웨어 자료를 읽는 중입니다</h1><span class="spin"></span></div><div class="list">${'<div class="sk row"></div>'.repeat(6)}</div>`; return; }
