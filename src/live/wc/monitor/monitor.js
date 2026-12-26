@@ -34,7 +34,10 @@
     const items = R.monItems({today: today(), me: (S.raw.principal && S.raw.principal.name) || '', ...from,
       going: R.stalledSubmitted(docs, new Date(), {days: 0, receipts: true, holidays: (d.schedule && d.schedule.holidays) || []}), submitted: docs, mails: (d.mail && d.mail.inbox && d.mail.inbox.records) || [],
       todos: work.map(t => ({...t, links: t.links.length, ...(t.done || t.mine || !t.owner || !me || t.owner === me ? {} : {away: t.ownerName || '다른 담당자'})})), apps: mine.map(x => ({id: [x.appDt, x.appSq, x.startDt].join('-'), title: `${ymd8(x.startDt).slice(5).replace('-', '/')} ${x.atNm || '근태 신청'}`, pending: String(x.approState) === '0', asked: x.appDt || '', start: x.startDt, doc: x.title || ''})), reservations: m.res || [], evidence: ev});
-    return {items, unknown, left: R.monLeft(from)};
+    const mailKey = l => (/^mail:/.test(String(l.k || '')) ? String(l.k) : `mail:${l.mb || 'INBOX'}:${l.uid || ''}`), full = l => (typeof todoLinkFull === 'function' ? todoLinkFull(l) : '');
+    const linkOf = l => { const i = R.tdLinkInfo(l, full(l)), id = l.t === 'mail' ? mailKey(l) : (/^(?:u|sub):(\d+)$/.exec(String(l.k || '')) || [])[1]; const tag = String(l.ti || '').match(/^\[([^\]]{2,8})\]/); return id ? {t: l.t, id, kind: l.t === 'mail' ? '받은 메일' : tag ? tag[1] : '', no: i.no, title: i.title, url: l.u || ''} : null; };
+    const all = (todos || []).map(t => ({id: t.id, title: t.title, biz: t.biz, kind: t.kind, due: t.due, done: !!t.done, links: [...((t.meta && t.meta.ln) || []), ...R.tdMemoLinks(t.memo || '', location.origin, {web: true}).map(R.tdMemoToLn)].filter(Boolean).map(linkOf).filter(Boolean)}));
+    return {items, unknown, left: R.monLeft(from), todos: all, docs};
   }
   /** 지난번 본 모습과 견준다. save: 화면을 실제로 보고 있을 때만 지금 모습을 적어 둔다. */
   function monSince(items, unknown, save) {
@@ -53,117 +56,48 @@
   const monMsg = () => { const st = S.chat, m = st && st.busy ? st.activeReply || st.msgs[st.msgs.length - 1] || null : null; return monOut.size ? {tools: [...((m && m.tools) || []), ...monOut], team: m && m.team} : m; };
   const monHm = at => { const k = new Date(at + 9 * 3600000).toISOString(); return k.slice(0, 10) === today() ? k.slice(11, 16) : `${Number(k.slice(5, 7))}/${Number(k.slice(8, 10))} ${k.slice(11, 16)}`; };
 
-  // ---------- 지도: 일 한 건이 가닥 하나 ----------
-  // 칸은 글자로, 가닥은 뒤에 깔린 그림(#monWire) 하나로 그린다. 자료가 바뀌면 가닥을 새로 만들지 않고 같은 일의 가닥을 새 자리로 옮긴다.
-  // 색은 검정과 청록뿐이다. 급한 일과 오래된 일은 색이 아니라 짙은 가닥으로, 지금 가리키거나 고른 것만 청록으로 보인다.
-  const MON_LENS = [['', '전체', 'total'], ['moved', '바뀐 일', 'moved'], ['stage:now', '바로 처리', 'now'], ['hold:me', '내 차례', 'me'], ['stage:other', '기다리는 일', 'other'], ['stuck', `${R.MON_STUCK_DAYS}일 이상`, 'stuck'], ['stage:done', '끝난 일', 'done']];
-  let monHot = null, monView = null, monSize = null; // 가리킨 것 {id}|{key}, 마지막으로 그린 것 {items, g, lay}, 폭을 지켜보는 관찰자
-  function monColsHtml(g, lay) {
-    const m = monState(), ag = R.monAgents({msg: monMsg(), runs: monRuns, labels: monLabels()});
-    const node = (c, n) => {
-      const cnt = n.unknown && !n.n ? '?' : n.n, sub = n.unknown || (n.stuck ? `${n.stuck}건이 ${R.MON_STUCK_DAYS}일 이상 지남` : ''), b = lay.box[n.id];
-      return `<button type="button" class="mon-n${n.n ? '' : ' none'}${n.id === 'stage:now' && n.n ? ' key' : ''}" style="top:${b.y}px;height:${b.h}px" data-act="monPick" data-v="${esc(n.id)}" aria-pressed="${m.sel === n.id}" aria-label="${esc(`${c.label} ${n.label}, ${cnt === '?' ? '확인 불가' : cnt + '건'}${sub ? ', ' + sub : ''}`)}"${sub ? ` title="${esc(sub)}"` : ''}><b>${esc(n.label)}</b>${n.stuck ? `<small>${R.MON_STUCK_DAYS}일 이상 ${esc(n.stuck)}건</small>` : ''}<i data-n="${esc(cnt)}">${esc(cnt)}</i></button>`;
-    };
-    // 담당은 자기가 살피는 칸들 옆에 묶어 둔다. 쉬는 중이면 빈 점만, 일하면 하는 일을 적는다.
-    const agent = a => {
-      const own = g.cols[0].nodes.filter(n => 'agent:' + n.agent === a.id).map(n => lay.box[n.id]), y = own[0].y, h = own[own.length - 1].y + own[own.length - 1].h - y, s = ag[a.id.slice(6)], say = s.live ? s.text : Date.now() - s.at < MON_FRESH ? `${monHm(s.at)} ${s.text}${s.state === 'err' ? ' 실패' : ''}` : '';
-      return `<button type="button" class="mon-a${s.live ? ' live' : ''}" style="top:${y}px;height:${h}px" data-act="monPick" data-v="${esc(a.id)}" aria-pressed="${m.sel === a.id}" aria-label="${esc(`${a.label}, 살피는 일 ${a.n}건, ${s.live ? '일하는 중 ' + say : say || '지금은 쉬는 중'}`)}"><b>${esc(a.label.replace(/ 담당$/, ''))}</b><small>${esc(say)}</small></button>`;
-    };
-    const col = (id, label, html) => `<section class="mon-c mon-c-${id}" aria-label="${esc(label)}"><h2>${esc(label)}</h2><div class="mon-b" style="height:${lay.height}px">${html}</div></section>`;
-    return col('agent', '살피는 비서', g.agents.map(agent).join('')) + g.cols.map(c => col(c.id, c.label, c.nodes.map(n => node(c, n)).join(''))).join('');
+  // ---------- 화면: 일 한 건이 한 줄, 지나온 문서에서 '지금'까지 ----------
+  // 지나온 구간은 멈춘 선, 지금으로 오는 마지막 구간에는 빛이 계속 흐른다. 오래 멈춘 일은 느리게 흐르고 끝난 일은 흐르지 않는다.
+  let monView = null;
+  const monTies = () => { const t = store.get('flowTies', null); return {yes: (t && Array.isArray(t.yes) && t.yes) || [], no: (t && Array.isArray(t.no) && t.no) || []}; };
+  const monOpenAttr = x => (!x ? '' : x.act === 'todo' ? `data-act="monTodo" data-v="${esc(x.v)}"` : `data-act="${esc(x.act)}" data-v="${esc(x.v)}"`);
+  const monMd = d => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '');
+  /** 지금 칸: 큰 글자는 언제까지(또는 누구 차례), 작은 글자는 무엇을. */
+  function monNowText(x) {
+    if (x.stage === 'other') return [`${x.who}${/담당|미룸|불가/.test(x.who) ? '' : ' 차례'}`, [x.what.replace(/^내가 (올린|접수한) 문서 /, ''), x.days ? `${x.days}일째` : x.days === 0 ? '오늘 올림' : ''].filter(Boolean).join(' · ')];
+    if (x.src === 'todo') return [x.left === null ? '기한 없음' : x.left < 0 ? `${-x.left}일 지남` : x.left === 0 ? '오늘까지' : `${x.left}일 남음`, [x.kind, x.due ? monMd(x.due) + '까지' : ''].filter(Boolean).join(' · ')];
+    return [x.stage === 'now' ? '바로 처리' : x.stage === 'check' ? '확인할 것' : '처리할 것', x.what];
   }
-  /** 가닥을 그리거나 새 자리로 옮긴다. 화면에 처음 들어올 때와 새로 생긴 일만 왼쪽에서 흘러 들어온다. */
-  function monDraw() {
-    const map = $('#monMap'), svg = $('#monWire'); if (!map || !svg || !monView) return;
-    if (!map.monOn) { map.monOn = true; monListen(map); if (typeof ResizeObserver === 'function') { if (monSize) monSize.disconnect(); monSize = new ResizeObserver(() => monDraw()); monSize.observe(map); } }
-    const at = map.getBoundingClientRect(), edge = (id, side) => { const c = map.querySelector('.mon-c-' + id); return c ? Math.round(c.getBoundingClientRect()[side] - at.left) : 0; };
-    if (!at.width || getComputedStyle(svg).display === 'none') { map.monX = null; return monLight(); }
-    const x = map.monX = [edge('src', 'right'), edge('stage', 'left'), edge('stage', 'right'), edge('hold', 'left')], {strands, height} = monView.lay, NS = 'http://www.w3.org/2000/svg';
-    svg.setAttribute('width', at.width); svg.setAttribute('height', height);
-    const had = svg.monKeys || (svg.monKeys = new Map()), again = typeof motionKey === 'string' && motionKey === 'monitor|data' && !had.size, seen = new Set(); // again: 자동 새로고침이 화면을 다시 만든 것뿐이라 연출하지 않는다
-    strands.forEach((s, i) => {
-      let p = had.get(s.id); seen.add(s.id);
-      if (!p) { p = document.createElementNS(NS, 'path'); p.setAttribute('pathLength', '1'); p.dataset.k = s.key; if (!again) { p.classList.add('in'); p.style.setProperty('--i', Math.min(i, 40)); p.addEventListener('animationend', () => p.classList.remove('in'), {once: true}); } had.set(s.id, p); svg.append(p); }
-      p.setAttribute('d', R.monPath(s, x)); p.classList.toggle('key', s.tone === 'key'); p.classList.toggle('faint', s.tone === 'faint');
-    });
-    for (const [k, p] of had) if (!seen.has(k)) { p.remove(); had.delete(k); }
-    // 바뀐 일이 지난번에 지나던 길. 가리키거나 골랐을 때만 점선으로 보인다
-    svg.querySelectorAll('path.was').forEach(p => p.remove());
-    for (const s of strands) { const w = R.monWas(monView.lay, s, monView.chg.get(s.key)); if (w) { const p = document.createElementNS(NS, 'path'); p.setAttribute('class', 'was'); p.dataset.k = s.key; p.setAttribute('d', R.monPath(w, x)); svg.prepend(p); } }
-    monLight(); monFlow();
-    const m = monState(); if (monView.g.summary.moved && m.told !== monView.at) { m.told = monView.at; if (!m.sel) monFlow(true, 'moved'); } // 열면 바뀐 일에 빛이 한 번 지나간다
+  function monRowHtml(c, i = 0) {
+    const show = c.nodes.slice(-4), hid = c.nodes.length - show.length, n = c.nows[0], chg = c.keys.filter(k => monView.chg.has(k)), dot = x => `<button type="button" class="mf-n" ${x.url ? `data-act="chatOpenUrl" data-v="${esc(x.url)}"` : x.open ? monOpenAttr(x.open) : 'disabled'} data-tip="${esc(x.title)}" data-sub="${esc([x.no, x.date].filter(Boolean).join(' · '))}" aria-label="${esc(`${x.kind} ${x.title} ${x.date}`)}"><b class="vh ch-li-t">${esc(x.title)}</b><span>${esc(x.kind)}</span><small>${esc(monMd(x.date))}</small></button>`;
+    const chain = (hid ? `<span class="mf-hid">앞 ${hid}건</span><i class="mf-w"></i>` : '') + show.map((x, i) => (i ? '<i class="mf-w"></i>' : '') + dot(x)).join('') + (n && show.length ? `<i class="mf-w go" style="--d:-${(i * 0.73 % 3).toFixed(2)}s"></i>` : '');
+    const [big, sub] = n ? monNowText(n) : ['끝남', ''], rest = c.nows.slice(1).map(x => monNowText(x)).map(([p, q]) => `${q.split(' · ')[0]} ${p}`);
+    return `<li class="mf-r ${c.state}${c.late ? ' late' : ''}${c.slow ? ' slow' : ''}" data-k="${esc(c.id)}"><div class="mf-t"><b>${esc(c.name)}</b>${chg.length ? `<small>${esc(monView.chg.get(chg[0]).text)}</small>` : ''}</div><div class="mf-c">${chain}</div>${n ? `<button type="button" class="mf-now" ${monOpenAttr(n.open)}><b>${esc(big)}</b><small>${esc(sub)}</small>${rest.length ? `<small>${esc(rest[0])}${rest.length > 1 ? ` 외 ${rest.length - 1}` : ''}</small>` : ''}</button>` : `<span class="mf-now"><b>${esc(big)}</b></span>`}</li>`;
   }
-  /** 가리킨 것(없으면 고른 것)에 이어진 칸과 가닥만 남긴다. 다시 그리지 않고 표시만 바꾼다. */
-  function monLight() {
-    const map = $('#monMap'); if (!map || !monView) return;
-    const {items, g} = monView, sel = monState().sel, id = monHot ? monHot.id : sel, key = monHot && monHot.key, on = key ? items.filter(x => x.key === key) : id ? items.filter(x => g.of(x, id)) : null, keys = on && new Set(on.map(x => x.key));
-    map.classList.toggle('lit', !!on);
-    for (const p of map.querySelectorAll('#monWire > path:not(.run)')) p.classList.toggle('on', !!on && keys.has(p.dataset.k));
-    for (const b of map.querySelectorAll('.mon-n,.mon-a')) {
-      const v = b.dataset.v, part = on ? on.filter(x => g.of(x, v)).reduce((s, x) => s + x.n, 0) : 0, i = b.querySelector('i');
-      b.classList.toggle('dim', !!on && !part && v !== id); b.classList.toggle('on', !!on && (v === id || !!part)); b.classList.toggle('pick', v === sel);
-      if (i) { const all = i.dataset.n, some = part && String(part) !== all; if (i.textContent !== (some ? String(part) : all)) i.textContent = some ? part : all; if (some) i.dataset.of = '/' + all; else delete i.dataset.of; }
-    }
-    for (const r of root.querySelectorAll('#monList .mon-r')) r.classList.toggle('on', !!key && r.dataset.k === key);
-  }
-  /**
-   * 가닥을 따라 흐르는 빛. once: 방금 고른 일이 어디로 가는지 한 번. 그 밖에는 일하는 담당의 가닥에서 이어진다.
-   * 조회는 1초도 안 걸리는 일이 많아, 끝났다고 바로 끄지 않고 가던 빛은 끝까지 보낸다. 3초 안에 끝난 조회는 이 화면을 막 연 때도 한 번 보인다.
-   */
-  function monFlow(once = false, id = monState().sel) {
-    const svg = $('#monWire'); if (!svg || !svg.monKeys || !monView || (typeof motionOff === 'function' && motionOff())) return;
-    const {items, g, lay} = monView, whose = new Map(items.map(x => [x.key, x]));
-    const run = (want, cls, who = '') => lay.strands.filter(s => want(whose.get(s.key))).slice(0, 80).forEach((s, i) => { const p = svg.monKeys.get(s.id); if (!p) return; const c = p.cloneNode(); c.removeAttribute('style'); c.setAttribute('class', 'run ' + cls); c.dataset.who = who; c.style.setProperty('--i', i % 12); if (cls === 'once') c.addEventListener('animationend', () => c.remove(), {once: true}); svg.append(c); });
-    if (once) { svg.querySelectorAll('.run.once').forEach(p => p.remove()); if (id) run(x => g.of(x, id), 'once'); return; }
-    const ag = R.monAgents({msg: monMsg()}), shape = lay.height + '/' + svg.getAttribute('width') + '/' + lay.strands.length;
-    if (svg.monShape !== shape) { svg.monShape = shape; svg.querySelectorAll('.run.loop').forEach(p => p.remove()); } // 가닥의 자리가 바뀌면 옛 자리의 빛은 지운다
-    for (const who of Object.keys(ag)) {
-      const lit = [...svg.querySelectorAll(`.run.loop[data-who="${who}"]`)], just = Date.now() - (monDoneAt[who] || 0) < 3000;
-      if (ag[who].live) { if (lit.some(p => p.monEnd)) lit.forEach(p => p.remove()); if (!lit.length || lit[0].monEnd) run(x => x.agent === who, 'loop', who); continue; }
-      if (!lit.length && just) { run(x => x.agent === who, 'loop', who); lit.push(...svg.querySelectorAll(`.run.loop[data-who="${who}"]`)); }
-      delete monDoneAt[who];
-      for (const p of lit) if (!p.monEnd) { p.monEnd = true; p.addEventListener('animationiteration', () => p.remove(), {once: true}); }
-    }
-  }
-  /** 가리키면 이어진 길이 켜지고, 가닥 위에서는 그 일이 무엇인지 보인다. 누르면 연다(#monHit의 data-act). */
-  function monListen(map) {
-    const hit = $('#monHit'), tip = $('#monTip'), set = h => { if ((h && (h.id || h.key)) === (monHot && (monHot.id || monHot.key))) return; monHot = h; monLight(); };
-    const off = () => { tip.hidden = true; delete hit.dataset.act; delete hit.dataset.v; hit.classList.remove('can'); };
-    map.addEventListener('pointermove', e => {
-      const n = e.target.closest('.mon-n,.mon-a'); if (n) { off(); return set({id: n.dataset.v}); }
-      const at = map.getBoundingClientRect(), top = hit.getBoundingClientRect().top, s = map.monX && monView && R.monStrandAt(monView.lay.strands, map.monX, e.clientX - at.left, e.clientY - top); if (!s) { off(); return set(null); }
-      const x = monView.items.find(i => i.key === s.key), can = x.open && e.pointerType !== 'touch';
-      if (!monHot || monHot.key !== s.key) { tip.firstChild.textContent = x.title; tip.lastChild.textContent = [monNodeOf(monView.g, s.s).label, monNodeOf(monView.g, s.g).label, x.who || (s.h ? '나' : ''), x.days ? `${x.days}일${x.stage === 'done' ? ' 전' : '째'}` : ''].filter(Boolean).join(' → ').replace(/ → (\d+일)/, ' · $1'); const c = monView.chg.get(x.key); if (c) tip.lastChild.textContent += c.from ? ` (지난번: ${c.text.split(' → ')[0]})` : ' (새로 생김)'; }
-      tip.hidden = false; hit.classList.toggle('can', !!can); if (can) { hit.dataset.act = x.open.act === 'todo' ? 'monTodo' : x.open.act; hit.dataset.v = x.open.v; } else { delete hit.dataset.act; delete hit.dataset.v; }
-      const w = tip.offsetWidth, px = e.clientX - at.left, py = e.clientY - top; tip.style.transform = `translate(${Math.round(Math.max(0, Math.min(at.width - w, px - w / 2)))}px,${Math.round(py > tip.offsetHeight + 22 ? py - tip.offsetHeight - 14 : py + 20)}px)`;
-      set({key: s.key});
-    });
-    map.addEventListener('pointerleave', () => { off(); set(null); });
-    const focus = e => { const n = e.target.closest('.mon-n,.mon-a,.mon-r'); if (n && n.matches(':focus-visible')) set(n.dataset.k ? {key: n.dataset.k} : {id: n.dataset.v}); }, list = $('#monList');
-    map.addEventListener('focusin', focus); map.addEventListener('focusout', () => set(null)); list.addEventListener('focusin', focus); list.addEventListener('focusout', () => set(null));
-    list.addEventListener('pointerover', e => { const r = e.target.closest('.mon-r'); set(r ? {key: r.dataset.k} : null); }); list.addEventListener('pointerleave', () => set(null));
-  }
-  const monNodeOf = (g, id) => { if (id === 'stuck') return {id, label: `${R.MON_STUCK_DAYS}일 이상 지난 일`, n: g.summary.stuck, col: {id: 'lens'}}; if (id === 'moved') return {id, label: '바뀐 일', n: g.summary.moved, col: {id: 'lens'}}; const a = g.agents.find(x => x.id === id); if (a) return {...a, col: {id: 'agent'}}; for (const c of g.cols) { const n = c.nodes.find(x => x.id === id); if (n) return {...n, col: c}; } return null; };
-  function monListHtml(g, items, unknown) {
-    const m = monState(), n = monNodeOf(g, m.sel), stage = Object.fromEntries(R.MON_STAGE.map(s => [s.id, s.label])), src = Object.fromEntries(R.MON_SRC.map(s => [s.id, s.label])), diff = m.sel === 'moved', {chg, at} = monView, kinds = R.MON_CHG.map(x => x.id), kind = x => chg.get(x.key).kind;
-    const first = [...items.filter(x => x.stage === 'now'), ...R.monStuck(items)], list = n ? R.monSort(items.filter(x => g.of(x, n.id))).sort((a, b) => (diff ? kinds.indexOf(kind(a)) - kinds.indexOf(kind(b)) : 0)) : first, lim = m.all ? 200 : 8;
-    const word = x => (diff ? R.MON_CHG[kinds.indexOf(kind(x))].label : !n && x.stage === 'other' ? `${R.MON_STUCK_DAYS}일 이상` : stage[x.stage]);
-    const row = (x, i, l) => `<li style="--i:${Math.min(i, 12)}"><button type="button" class="mon-r" data-k="${esc(x.key)}" ${!x.open ? 'disabled' : x.open.act === 'todo' ? `data-act="monTodo" data-v="${esc(x.open.v)}"` : `data-act="${esc(x.open.act)}" data-v="${esc(x.open.v)}"`}><span class="mon-s${x.stage === 'now' ? ' key' : ''}"><span${(n && n.col.id === 'stage') || (i && word(l[i - 1]) === word(x)) ? ' class="vh"' : ''}>${esc(word(x))}</span></span><span class="mon-x"><b class="ch-li-t">${esc(x.title)}</b><small>${esc((diff ? [src[x.src], chg.get(x.key).text] : [src[x.src], x.who, x.what]).filter(Boolean).join(' · '))}</small></span><span class="mon-d">${x.days === null || x.n > 1 ? '' : x.stage === 'done' ? (x.days ? `${x.days}일 전` : '오늘 끝냄') : x.days ? `${x.days}일째` : '오늘'}</span></button></li>`;
-    const rule = n && ['src:doc', 'agent:docs'].includes(n.id) ? `<p class="muted">결재·공문은 내 결재 차례, 나를 지정한 접수, 내가 올리거나 접수한 문서, 내 할 일에 연결한 문서만 셉니다.${monView.left ? ` 나머지 ${esc(monView.left)}건은 넣지 않았습니다. <button type="button" class="btn sm" data-act="view" data-v="approval">결재·메일에서 보기</button>` : ''}</p>` : '';
-    const why = rule + (n && n.unknown ? `<p class="muted">${esc(n.label)}: ${esc(n.unknown)}${n.id === 'src:money' ? ' <button type="button" class="btn sm" data-act="expAudit">지출 점검 열기</button>' : ''}</p>` : '');
-    return `<h2 tabindex="-1">${n ? `${esc(n.id === 'hold:me' ? '내 차례' : n.col.id === 'hold' ? n.label + ' 차례' : n.label)} <span class="muted">${esc(n.n)}건</span>` : '먼저 볼 것'}${n ? `${diff && list.length ? '<button type="button" class="btn sm" data-act="monSeenAll">모두 확인함</button>' : ''}<button type="button" class="btn sm ghost" data-act="monPick" data-v="">전체 보기</button>` : ''}</h2>${diff ? list.length ? '' : `<p class="muted">${esc(at ? `${monHm(at)}에 본 뒤로 바뀐 일이 없습니다.` : '지금 모습을 기억해 두었습니다. 다음에 열면 그 사이 바뀐 일이 여기에 보입니다.')}</p>` : why}${list.length ? `<ul class="mon-l${m.fresh ? ' fresh' : ''}${n && n.col.id === 'stage' ? ' flat' : ''}">${list.slice(0, lim).map(row).join('')}</ul>${list.length > lim ? `<button type="button" class="btn sm" data-act="monMore">${list.length - lim}줄 더 보기</button>` : ''}` : (n && n.unknown) || diff ? '' : `<p class="muted">${n ? '여기에는 지금 일이 없습니다.' : '바로 처리할 일과 오래 기다린 일이 없습니다.'}</p>`}`;
+  function monListHtml(cases, alike) {
+    const m = monState(), hit = c => c.keys.some(k => monView.chg.has(k)), of = {me: c => c.state === 'me' && !c.bare, other: c => c.state === 'other', bare: c => c.state === 'me' && c.bare, done: c => c.state === 'done'};
+    const part = (id, title, l, fold) => { if (!l.length) return ''; const open = !fold || m.sel === id || (m.open || {})[id]; return `<section class="mf-s"><h2>${fold && m.sel !== id ? `<button type="button" class="mf-f" data-act="monFold" data-v="${id}" aria-expanded="${!!open}">${esc(title)} <span class="muted">${l.length}</span></button>` : `${esc(title)} <span class="muted">${l.length}</span>`}</h2>${open ? `<ul class="mf-l">${l.map(monRowHtml).join('')}</ul>` : ''}</section>`; };
+    const pick = m.sel === 'moved' ? cases.filter(hit) : cases, want = id => !['me', 'other', 'done'].includes(m.sel) || m.sel === id || (m.sel === 'me' && id === 'bare');
+    const ask = !m.sel && alike.length ? `<div class="mf-ask">${alike.slice(0, 2).map(g => `<p><b>「${esc(g.name)}」</b> 이름이 같은 일이 ${g.cases.length}건 있습니다. 한 줄로 이을까요? <button type="button" class="btn sm" data-act="monTie" data-v="${esc(g.key)}">같은 일</button><button type="button" class="btn sm ghost" data-act="monUntie" data-v="${esc(g.key)}">아님</button></p>`).join('')}</div>` : '';
+    const body = ask + [want('me') ? part('me', '내가 할 것', pick.filter(of.me)) : '', want('other') ? part('other', '다른 사람 차례', pick.filter(of.other)) : '', want('bare') ? part('bare', '문서가 연결되지 않은 할 일', pick.filter(of.bare), true) : '', want('done') ? part('done', '최근 7일에 끝난 일', pick.filter(of.done), true) : ''].join('');
+    return body || `<p class="muted">${m.sel === 'moved' ? `${esc(monHm(monView.at || Date.now()))}에 본 뒤로 바뀐 일이 없습니다.` : '지금 진행 중인 일이 없습니다.'}</p>`;
   }
   function monParts() {
-    const {items, unknown, left} = monGather(), {at, chg} = monSince(items, unknown, true), g = R.monGraph(items, {unknown, changes: chg}), m = monState(), s = g.summary, miss = Object.keys(unknown).length;
-    if (m.sel && !monNodeOf(g, m.sel)) m.sel = ''; // 고른 사람이 목록에서 빠졌다
-    const lay = R.monLayout(g, items); monView = {items, g, lay, chg, at, left};
-    const note = [s.moved ? `바뀐 일은 ${monHm(at)}에 본 뒤의 것` : '', s.todo ? `내 차례에 개인 할 일 ${s.todo}건 포함` : '', s.later ? `기다리는 일에 내가 미룬 ${s.later}건 포함` : '', s.oldest ? `가장 오래된 일은 ${s.oldest.days}일째, 지금 ${s.oldest.who} 차례` : '', miss ? `모두 읽지 못한 곳 ${miss}곳` : ''].filter(Boolean).join(' · ');
-    const lens = segBar('볼 일', 'monPick', MON_LENS.map(([id, name, k]) => [id, name, k === 'total' ? g.total : s[k]]), id => id === m.sel) + `<p>${esc(note)}</p>`;
-    return {lens, cols: monColsHtml(g, lay), list: monListHtml(g, items, unknown)};
+    const {items, unknown, left, todos, docs} = monGather(), {at, chg} = monSince(items, unknown, true), m = monState(), tie = monTies(), cases = R.monCases({items, todos, docs, ties: tie.yes, today: today()}), alike = R.monAlike(cases, {no: tie.no});
+    monView = {items, cases, alike, chg, at, left}; const n = f => cases.filter(f).length, ag = Object.values(R.monAgents({msg: monMsg()})).filter(x => x.live).map(x => x.text);
+    const lens = segBar('볼 일', 'monPick', [['', '전체', n(c => c.state !== 'done')], ['moved', '바뀐 일', n(c => c.keys.some(k => chg.has(k)))], ['me', '내가 할 것', n(c => c.state === 'me')], ['other', '다른 사람 차례', n(c => c.state === 'other')], ['done', '끝난 일', n(c => c.state === 'done')]], v => v === m.sel);
+    const miss = Object.keys(unknown).filter(k => k !== 'money').map(k => (R.MON_SRC.find(x => x.id === k) || {}).label), note = [ag.length ? `비서가 ${ag.join(', ')} 중` : '', chg.size ? `바뀐 일은 ${monHm(at)}에 본 뒤의 것` : '', miss.length ? `모두 읽지 못한 곳: ${miss.join(', ')}` : ''].filter(Boolean).join(' · ');
+    return {lens: lens + (m.sel === 'moved' && chg.size ? '<button type="button" class="btn sm" data-act="monSeenAll">모두 확인함</button>' : '') + `<p>${esc(note)}</p>`, list: monListHtml(cases, alike)};
   }
   function vMonitor() {
     const p = monParts();
-    return `${pgh('업무 흐름')}<div class="mon-lens" id="monLens">${p.lens}</div><p class="vh" id="monSay" role="status"></p><div class="mon-map" id="monMap" role="group" aria-label="업무 흐름 지도. 칸을 누르면 아래에 그 일만 보입니다"><div class="mon-hit" id="monHit"><svg id="monWire" aria-hidden="true"></svg><div class="mon-tip" id="monTip" aria-hidden="true" hidden><b class="ch-li-t"></b><span></span></div></div><div class="mon-cols" id="monCols">${p.cols}</div></div><div class="mon-under"><section id="monList" aria-label="일 목록">${p.list}</section></div>`;
+    return `${pgh('업무 흐름')}<div class="mon-lens" id="monLens">${p.lens}</div><p class="vh" id="monSay" role="status"></p><div class="mf" id="monMap"><div id="monList">${p.list}</div><div class="mon-tip" id="monTip" aria-hidden="true" hidden><b></b><span></span></div></div>`;
+  }
+  /** 지나온 문서를 가리키면 제목과 번호가 뜬다. */
+  function monDraw() {
+    const map = $('#monMap'), tip = $('#monTip'); if (!map || map.monOn) return; map.monOn = true;
+    const show = e => { const n = e.target.closest('.mf-n'); if (!n) { tip.hidden = true; return; } tip.firstChild.textContent = n.dataset.tip; tip.lastChild.textContent = n.dataset.sub; tip.hidden = false; const a = map.getBoundingClientRect(), b = n.getBoundingClientRect(); tip.style.transform = `translate(${Math.round(Math.max(0, Math.min(a.width - tip.offsetWidth, b.left - a.left - 12)))}px,${Math.round(b.top - a.top - tip.offsetHeight - 6)}px)`; };
+    map.addEventListener('pointerover', show); map.addEventListener('focusin', show); map.addEventListener('pointerleave', () => { tip.hidden = true; }); map.addEventListener('focusout', () => { tip.hidden = true; });
   }
   /** 이 화면을 보고 있을 때만, 바뀐 구역만 다시 그린다(초점은 그대로). 여러 번 불려도 0.2초에 한 번이다. */
   let monTimer = 0;
@@ -175,13 +109,13 @@
     if (S.view !== 'monitor' || !S.a || !$('#monMap')) return;
     if (typeof navNote === 'function') navNote();
     const p = monParts(), f = root.activeElement, back = f && f.closest && f.closest('#monMap,#monList,#monLens') && f.dataset.act ? `#${f.closest('#monMap,#monList,#monLens').id} [data-act="${f.dataset.act}"][data-v="${CSS.escape(f.dataset.v || '')}"]` : '';
-    for (const [id, k] of [['#monLens', 'lens'], ['#monCols', 'cols'], ['#monList', 'list']]) htmlSet($(id), p[k]);
+    for (const [id, k] of [['#monLens', 'lens'], ['#monList', 'list']]) htmlSet($(id), p[k]);
     monDraw();
     if (back && root.activeElement !== f) ($('#main').querySelector(back) || $('#monList h2'))?.focus({preventScroll: true}); // 누른 단추가 사라졌으면(전체 보기·더 보기) 목록 제목으로
   }
   /** 화면을 열 때 비어 있는 자료만 읽는다. */
   function monEnsure() {
-    monHot = null; monDraw();
+    monDraw();
     const m = monState(), owner = currentKey, done = () => { if (currentKey === owner) monLive(); };
     if (GW.teamPlanned) loadApps().catch(() => {}).finally(done);
     if (!TD.list && !TD.busy && !TD.err && typeof todoGwOk === 'function' && todoGwOk()) Promise.resolve(todoLoad({sweep: false})).catch(() => {}).finally(done);
@@ -191,7 +125,7 @@
     const day = off => new Date(Date.parse(today() + 'T00:00:00Z') + off * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
     if (typeof GW.myReservations === 'function' && allowed('resource')) keep(GW.myReservations({from: day(-7), to: day(60)}), l => { m.res = l; m.resErr = false; }, () => { m.resErr = true; });
     // 결재 목록은 30건까지만 와서, 오래 멈춘 내 상신문서가 빠질 수 있다. 석 달 치를 한 번 더 읽는다.
-    if (typeof GW.submittedRange === 'function') keep(GW.submittedRange({days: 92, size: 1000}), r => { m.sub = r.docs; }, () => {});
+    if (typeof GW.submittedRange === 'function') keep(GW.submittedRange({days: 400, size: 1000}), r => { m.sub = r.docs; }, () => {});
     Promise.all(jobs).finally(() => { m.busy = false; done(); });
   }
   chatRegisterTool({
@@ -214,16 +148,14 @@
         cards: [...card(a.stage ? stage[a.stage] : a.who ? '차례인 일' : '먼저 볼 것', rows, x => ({sub: [x.who, x.what, x.days ? `${x.days}일${x.stage === 'done' ? ' 전' : '째'}` : ''].filter(Boolean).join(' · '), badge: stage[x.stage], tone: x.stage === 'now' ? 'urgent' : 'info'})), open]};
     },
   });
-  HOME_ACTS.monPick = (el, v) => { const m = monState(); m.sel = m.sel === v ? '' : v || ''; m.all = false; m.fresh = true; monHot = null; monPaint(); m.fresh = false; monFlow(true); monShow(); };
-  /** 고른 결과를 읽어 주고, 단이 위아래로 쌓인 좁은 화면에서는 목록까지 내려간다. */
-  function monShow() {
-    const h = $('#monList h2'), say = $('#monSay'); if (!h || !say) return;
-    say.textContent = monState().sel ? h.firstChild.textContent.trim() + ' ' + (h.querySelector('.muted')?.textContent || '') + '을 아래에 보였습니다' : '전체를 보입니다';
-    if (getComputedStyle($('#monHit')).display === 'none' && monState().sel) h.scrollIntoView({block: 'start', behavior: 'smooth'});
-  }
+  HOME_ACTS.monPick = (el, v) => { const m = monState(); m.sel = m.sel === v ? '' : v || ''; monPaint(); $('#monSay').textContent = text1($('#monLens .on')) + '건을 보입니다'; };
+  const text1 = e => (e ? e.textContent.trim() : '');
+  HOME_ACTS.monFold = (el, v) => { const m = monState(); m.open = {...(m.open || {}), [v]: !(m.open || {})[v]}; monPaint(); };
+  /** 같은 일이라고 고른 것. 이 브라우저의 계정별 자료에만 적고 그룹웨어의 할 일은 바꾸지 않는다. */
+  HOME_ACTS.monTie = (el, v) => { const g = monView && monView.alike.find(x => x.key === v), t = monTies(); if (!g) return; const k = g.cases.map(c => c.keys[0]); store.set('flowTies', {...t, yes: [...t.yes, ...k.slice(1).map(x => [k[0], x])].slice(-200)}); monPaint(); toast(`「${g.name}」 ${k.length}건을 한 줄로 이었습니다.`); };
+  HOME_ACTS.monUntie = (el, v) => { const t = monTies(); store.set('flowTies', {...t, no: [...t.no, v].slice(-100)}); monPaint(); };
   /** 바뀐 일을 모두 봤다: 지금 모습을 새 기준으로 삼는다. */
   HOME_ACTS.monSeenAll = () => { const {items, unknown} = monGather(), shot = R.monShot(R.monSeen(store.get('flowSeen', null), Date.now()).last, items, {unknown, at: Date.now()}); store.set('flowSeen', {base: shot, last: shot}); monState().sel = ''; monPaint(); $('#monSay').textContent = '바뀐 일을 모두 확인한 것으로 했습니다'; };
-  HOME_ACTS.monMore = () => { monState().all = true; monPaint(); };
   HOME_ACTS.monTodo = (el, v) => { if (go('mytodo')) todoOpen(v); };
   // 뒤로·앞으로(NAV_AT, core/views.js): 고른 칸
   if (typeof NAV_AT === 'object') NAV_AT.monitor = {at: () => monState().sel || '', put: v => { Object.assign(monState(), {sel: v, all: false}); }};

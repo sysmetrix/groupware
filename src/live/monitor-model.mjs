@@ -179,6 +179,41 @@ export function monStrandAt(strands, x, px, py, within = 9) {
   return best;
 }
 
+// ---------- 일 단위로 잇기 ----------
+const monName = s => String(s || '').replace(/[\s·‘’'"“”,.()\-]/g, '');
+const monQuoted = s => [...String(s || '').matchAll(/[「『《〈]([^」』》〉]{4,})[」』》〉]/g)].map(m => m[1].trim());
+/**
+ * 문서와 할 일을 '일 한 건'으로 잇는다. 잇는 근거는 사용자가 할 일에 연결한 문서·메일과, 같은 일이라고 직접 고른 것(ties)뿐이다. 제목이 비슷하다고 잇지 않는다.
+ * items: monItems, todos: [{id, title, biz, kind, due, done, links: [{t, id, kind, no, title, url}]}](끝낸 것도), docs: 내 상신문서(끝난 것도), ties: [[열쇠, 열쇠]]
+ * 한 건: {id, name, more, state: 'me'|'other'|'done', late, slow, bare: 연결된 문서가 없는 개인 할 일, nodes: 지나온 문서(오래된 순), nows: 지금 남은 것(급한 순), keys}
+ */
+export function monCases({items = [], todos = [], docs = [], ties = [], today = ''} = {}) {
+  const up = new Map(), root = k => { let r = k; while (up.has(r) && up.get(r) !== r) r = up.get(r); return r; }, join = (a, b) => { for (const k of [a, b]) if (!up.has(k)) up.set(k, k); up.set(root(a), root(b)); };
+  const linkKey = l => (l.t === 'mail' ? l.id : 'doc:' + l.id), info = new Map(docs.map(d => ['doc:' + d.docId, d])), links = new Map(), todoOf = new Map(todos.map(t => ['todo:' + t.id, t])), it = new Map(items.map(x => [x.key, x]));
+  for (const x of items) join(x.key, x.key);
+  for (const t of todos) for (const l of t.links || []) { const k = linkKey(l), was = links.get(k); if (!was || (!was.kind && l.kind)) links.set(k, l); join('todo:' + t.id, k); }
+  for (const [a, b] of ties) if (up.has(a) && up.has(b)) join(a, b);
+  const groups = new Map(); for (const k of up.keys()) { const r = root(k); groups.set(r, [...(groups.get(r) || []), k]); }
+  // 문서 번호는 만든 순서대로 커진다. 날짜를 모르는 문서도 번호로 앞뒤를 안다.
+  const num = k => (k.startsWith('doc:') ? Number(k.slice(4)) || 0 : 0), out = [];
+  for (const keys of groups.values()) {
+    const mine = keys.map(k => it.get(k)).filter(Boolean); if (!mine.length) continue;
+    const nows = monSort(mine.filter(x => x.stage !== 'done')), todo = keys.map(k => todoOf.get(k)).filter(Boolean).sort((a, b) => a.done - b.done || String(a.due || '9').localeCompare(String(b.due || '9')))[0];
+    const nodes = keys.filter(k => /^(doc|mail):/.test(k) && !nows.some(x => x.key === k && x.stage !== 'other')).map(k => { const d = info.get(k) || {}, l = links.get(k) || {}, x = it.get(k) || {};
+      return {key: k, n: num(k), kind: l.kind || (k.startsWith('mail:') ? '받은 메일' : d.form === '접수문서' ? '접수한 공문' : info.has(k) || /^내가 올린/.test(x.what || '') ? '올린 문서' : '연결한 문서'), no: l.no || d.docNo || '', title: d.title || x.title || l.title || '', date: monDay(d.date), url: d.url || l.url || '', open: x.open || null}; }).sort((a, b) => a.n - b.n);
+    const main = nows[0] || mine[0], me = nows.filter(x => x.stage !== 'other'), first = todo || null;
+    out.push({id: keys.map(k => k).sort()[0], keys, name: (first && (first.biz || first.title)) || main.title, state: me.length ? 'me' : nows.length ? 'other' : 'done', late: nows.some(x => x.stage === 'now'), slow: !me.length && nows.some(x => x.days >= MON_STUCK_DAYS), bare: !nodes.length && mine.every(x => x.src === 'todo'), nodes,
+      nows: nows.map(x => { const t = todoOf.get(x.key); return {...x, kind: t ? t.kind || '할 일' : '', due: t ? t.due || '' : '', left: t && t.due ? dayNumber(t.due) - dayNumber(today) : null}; })});
+  }
+  const rank = c => (c.state === 'me' ? 0 : c.state === 'other' ? 1 : 2), left = c => Math.min(999, ...c.nows.map(x => x.left ?? (x.stage === 'now' ? 0 : 500)));
+  return out.sort((a, b) => rank(a) - rank(b) || left(a) - left(b) || Math.max(0, ...b.nows.map(x => x.days || 0)) - Math.max(0, ...a.nows.map(x => x.days || 0)));
+}
+/** 같은 일인지 물어볼 것: 낫표 안의 사업 이름이 똑같은 서로 다른 일. 잇지는 않는다. no: 아니라고 한 이름. */
+export function monAlike(cases, {no = []} = {}) {
+  const by = new Map(); for (const c of cases) for (const q of new Set([c.name, ...c.nows.map(x => x.title), ...c.nodes.map(x => x.title)].flatMap(monQuoted))) { const k = monName(q), g = by.get(k) || {name: q, key: k, cases: []}; g.cases.push(c); by.set(k, g); }
+  return [...by.values()].filter(g => g.cases.length > 1 && !no.includes(g.key) && g.cases.some(c => c.state !== 'done'));
+}
+
 // ---------- 담당이 하는 일 ----------
 const MON_BUNDLE = {gw_today: 'work', gw_docs: 'docs', gw_schedule: 'schedule', gw_attendance: 'people', gw_budget: 'money'};
 /** 도구를 맡은 담당. AI 팀 명단에 없는 도구(지출 점검·집행 내역 등)는 중앙 기능표의 업무 묶음으로 찾고, 거기에도 없으면 ''(정책 동향·대화). */
