@@ -158,10 +158,10 @@
     const body = !s.list ? err ? retry('자원 정보를 읽지 못했습니다', err) : '<div role="status">자원 목록을 조회하는 중입니다…</div>'
       : !s.list.length ? '<div class="empty"><b>예약할 수 있는 자원이 없습니다</b></div>'
       : `<div class="bar">${segBar('자원 고르기', 'resSel', s.list.map(r => [r.resSeq, r.name]), s.sel)}
-          <button class="btn sm icon" data-act="resDay" data-v="-1" aria-label="이전 날">${ic('back')}</button>
+          <span class="keep"><button class="btn sm icon" data-act="resDay" data-v="-1" aria-label="이전 날">${ic('back')}</button>
           ${typeof dateField === 'function' ? dateField('resDate', ymdDash(s.date), '예약 날짜', {}) : ''}
           <button class="btn sm icon u-transform-scalex-1" data-act="resDay" data-v="1" aria-label="다음 날">${ic('back')}</button>
-          <button class="btn sm" data-act="resDay" data-v="0">오늘</button></div>
+          <button class="btn sm" data-act="resDay" data-v="0">오늘</button></span></div>
         ${resBoardHtml(s)}
         ${form}
         <div class="card2"><div class="ct">이 날의 예약 시간표 <span class="muted">빈 시간 기준 ${resWh().start}~${resWh().end}</span></div>
