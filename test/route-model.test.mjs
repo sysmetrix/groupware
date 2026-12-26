@@ -57,6 +57,9 @@ test('시간 띠: 자리는 날수로 정하고, 지난 일은 지금까지 밀�
   const s = read('src/live/wc/todo/river.js'); assert.match(s, /HOME_ACTS\.rvYes = /); assert.equal((s.match(/todoSave\(/g) || []).length, 2, '기한 저장은 [바꾸기]와 되돌리기에서만'); assert.doesNotMatch(s, /GW\.|setInterval/); assert.match(read('src/live/wc.css'), /prefers-reduced-motion:reduce\)\{\.wc \.rv \*/);
   const r = read('src/live/wc/todo/todo-route.js'); assert.doesNotMatch(r, /더 보기/, '최근 문서는 접지 않는다');
 });
+test('화면: 홈의 지금 흐름은 메일 줄이 쓰는 이름(hl)과 겹치지 않는다', () => {
+  assert.doesNotMatch(read('src/live/wc.css'), /\.wc \.hl[\s.>{]/); assert.match(read('src/live/wc/todo/river.js'), /class="hm-live/);
+});
 test('화면: 새 조회는 목록과 결재선 둘뿐이고, 비공개 문서의 제목은 보이지 않는다', () => {
   const s = read('src/live/wc/monitor/dept.js'), r = read('src/live/wc/todo/todo-route.js'); assert.deepEqual([...new Set([...(s + r).matchAll(/GW\.(\w+)\(/g)].map(m => m[1]))].sort(), ['binderTree', 'context', 'deptDocs', 'docLine', 'submittedRange']); assert.doesNotMatch(s + r, /GW\.call|setInterval/); assert.match(s, /d\.secret \? '비공개 문서' : d\.title/);
   const css = read('src/live/wc.css'); assert.match(css, /prefers-reduced-motion:reduce\)\{\.wc \.dp path\.f\{animation:none/); assert.match(css, /prefers-reduced-motion:reduce\)\{\.wc \.mr-b path\.lit,\.wc \.mr-p\.on i::after\{animation:none/);

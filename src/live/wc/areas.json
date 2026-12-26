@@ -37,6 +37,7 @@
         "homeLiveHtml",
         "homeLiveRefresh",
         "riverTick",
+        "riverWait",
         "doneLocalMap",
         "todoCleanupWorkspace",
         "todoAttachSource",

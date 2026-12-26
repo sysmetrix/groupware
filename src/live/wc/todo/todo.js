@@ -420,7 +420,7 @@
     const n = [...S.multi].filter(k => String(k).startsWith('td:')).length;
     return n ? `<div class="batch"><b>${n}건 선택됨</b><button class="btn sm done-btn" data-act="batchTdDone">${ic('check')}완료</button><button class="btn sm" data-act="batchTdLater">기한을 ${esc(typeof todoLaterDay === 'function' ? todoLaterDay().label : '내일로')}</button><button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>` : '';
   }
-  function todoRefreshList() { const el = $('#tdList'); if (el) el.innerHTML = todoListHtml(); else if (S.view === 'today' && S.todoSrc !== 'gw' && typeof refreshQueue === 'function') refreshQueue(); const b = $('#tdBatch'); if (b) b.innerHTML = todoBatchHtml(); const st = $('#tdStatus'); if (st) st.innerHTML = todoStatusHtml(); }
+  function todoRefreshList() { if (S.view === 'mytodo' && typeof riverWait === 'function' && riverWait()) return; const el = $('#tdList'); if (el) el.innerHTML = todoListHtml(); else if (S.view === 'today' && S.todoSrc !== 'gw' && typeof refreshQueue === 'function') refreshQueue(); const b = $('#tdBatch'); if (b) b.innerHTML = todoBatchHtml(); const st = $('#tdStatus'); if (st) st.innerHTML = todoStatusHtml(); }
   function todoStatusHtml() {
     const parts = [];
     if (TD.busy) parts.push('<span class="spin"></span> 그룹웨어 ToDo를 읽는 중…');

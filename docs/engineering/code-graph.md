@@ -12,7 +12,7 @@ flowchart LR
   mcore_data_js["core/data<br/>223줄"]
   mcore_hooks_js["core/hooks<br/>35줄"]
   mcore_timers_keys_js["core/timers-keys<br/>185줄"]
-  mcore_views_js["core/views<br/>549줄"]
+  mcore_views_js["core/views<br/>550줄"]
   mhome_today_js["home/today<br/>192줄"]
   mcore_charts_js["core/charts<br/>149줄"]
   mwork_approval_mail_js["work/approval-mail<br/>373줄"]
@@ -97,7 +97,7 @@ flowchart LR
   mchat_tools_records_js["chat/tools-records<br/>107줄"]
   mchat_share_js["chat/share<br/>60줄"]
   mtodo_todo_views_js["todo/todo-views<br/>315줄"]
-  mtodo_river_js["todo/river<br/>103줄"]
+  mtodo_river_js["todo/river<br/>112줄"]
   mtodo_people_js["todo/people<br/>42줄"]
   mtodo_todo_route_js["todo/todo-route<br/>87줄"]
   mtodo_todo_chain_js["todo/todo-chain<br/>31줄"]
@@ -607,6 +607,7 @@ flowchart LR
   mtodo_todo_js -->|4| mtodo_hide_snooze_undo_js
   mtodo_todo_js -->|5| mtodo_editor_js
   mtodo_todo_js -->|6| mtodo_kinds_js
+  mtodo_todo_js -->|2| mtodo_river_js
   mtodo_editor_js -->|7| mcore_storage_js
   mtodo_editor_js -->|2| mbudget_plan_js
   mtodo_editor_js -->|4| mcore_shell_js
@@ -674,7 +675,7 @@ flowchart LR
   mtodo_river_js -->|4| mcore_storage_js
   mtodo_river_js -->|3| mtodo_todo_views_js
   mtodo_river_js -->|3| mcore_shell_js
-  mtodo_river_js -->|5| mtodo_todo_js
+  mtodo_river_js -->|6| mtodo_todo_js
   mtodo_river_js -->|2| mhome_home_view_js
   mtodo_river_js -->|2| mcore_events_js
   mtodo_river_js -->|2| mtodo_hide_snooze_undo_js
@@ -1029,7 +1030,7 @@ flowchart LR
 | core/data.js | 223 | 29 |
 | core/hooks.js | 35 | 8 |
 | core/timers-keys.js | 185 | 11 |
-| core/views.js | 549 | 59 |
+| core/views.js | 550 | 59 |
 | home/today.js | 192 | 20 |
 | core/charts.js | 149 | 12 |
 | work/approval-mail.js | 373 | 55 |
@@ -1114,7 +1115,7 @@ flowchart LR
 | chat/tools-records.js | 107 | 6 |
 | chat/share.js | 60 | 10 |
 | todo/todo-views.js | 315 | 30 |
-| todo/river.js | 103 | 19 |
+| todo/river.js | 112 | 23 |
 | todo/people.js | 42 | 8 |
 | todo/todo-route.js | 87 | 19 |
 | todo/todo-chain.js | 31 | 5 |
