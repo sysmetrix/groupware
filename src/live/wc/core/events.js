@@ -155,6 +155,7 @@
     if (t.id === 'setImportFile') settingsImport(t);
     if (t.id === 'gcalEmail' && typeof gcalEmailChanged === 'function') { gcalEmailChanged(t); return; }
     if (t.id === 'apQuery' && typeof apSearch === 'function') { apSearch(t.value); return; }
+    if (t.id === 'calDeptSel' && typeof calDeptSelect === 'function') { calDeptSelect(t.value); return; }
     if (t.classList && t.classList.contains('setc')) saveSettingField(t);
     if (t.dataset && t.dataset.b) saveBudgetRows();
     if (t.dataset && t.dataset.gsl) gsyncPick(t.dataset.gsl, t.value);

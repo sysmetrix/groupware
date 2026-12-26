@@ -441,3 +441,53 @@ export function attDayState({d8, r = null, apps = [], leave = false, miss = null
   const base = leave ? '휴가' : !r ? (pastNoRow ? '근무' : weekend ? '휴일' : list.length ? '신청' : '') : miss ? (miss.missing || ['퇴근']).join('·') + ' 지문 확인 필요' : worked || plain ? '근무' : rest ? '휴일' : r.item || (!r.come && !r.leave) ? '' : result.slice(0, 8);
   return {kind, label: holiday && (!base || base === '휴일') ? holiday : base, plain, system: kind === 'work' && result && !/정상/.test(result) ? result : ''};
 }
+
+// ---------------------------------------------------------------------------
+// 직원 근태 일정 표시 부서 범위(우리 부서만 / 전체 부서 / 다른 부서 선택).
+// 달력·홈·설정·비서 대화가 같은 규칙으로 부서를 거르고, 예정 신청 권한 범위를 정직하게 판정한다.
+// ---------------------------------------------------------------------------
+const attCleanDepts = list => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string').map(x => x.trim()).filter(x => x && x.length <= 30))].sort((a, b) => a.localeCompare(b, 'ko')).slice(0, 30);
+
+/** 근태 일정 표시 부서 설정을 `{mode:'mine'|'all'|'pick', depts:string[]}`으로 정리한다. */
+export function attTeamDeptScope(v) {
+  if (v === 'all') return {mode: 'all', depts: []};
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    if (v.mode === 'all') return {mode: 'all', depts: []};
+    if (v.mode === 'pick') return {mode: 'pick', depts: attCleanDepts(v.depts)};
+  }
+  return {mode: 'mine', depts: []};
+}
+
+/**
+ * 현재 부서 범위 설정에 따라 어떤 부서의 직원 근태를 보여 줄지 계산한다.
+ * myDept: 로그인 계정의 실제 부서명(모르면 ''), availableDepts: 조회된 부서 목록.
+ */
+export function attDeptFilter(scope, {myDept = '', availableDepts = [], fallbackDept = '전략경영실'} = {}) {
+  const sc = attTeamDeptScope(scope), list = Array.isArray(availableDepts) ? availableDepts : [];
+  const real = String(myDept || '').trim(), fb = String(fallbackDept || '').trim();
+  const own = real || (!list.length || list.includes(fb) ? fb : '');
+  if (sc.mode === 'all') return {mode: 'all', depts: [], all: true, empty: false, label: '전체 부서', match: () => true};
+  if (sc.mode === 'pick') {
+    if (sc.depts.length) {
+      const set = new Set(sc.depts), label = sc.depts.length === 1 ? sc.depts[0] : `${sc.depts[0]} 외 ${sc.depts.length - 1}곳`;
+      return {mode: 'pick', depts: sc.depts, all: false, empty: false, label, match: d => set.has(String(d || ''))};
+    }
+    return {mode: 'pick', depts: own ? [own] : [], all: !own, empty: true, label: own ? `${own} (부서 미선택)` : '부서 미선택', match: own ? d => String(d || '') === own : () => true};
+  }
+  return {mode: 'mine', depts: own ? [own] : [], all: !own, empty: false, label: own || '우리 부서', match: own ? d => String(d || '') === own : () => true};
+}
+
+/**
+ * 전체 또는 다른 부서를 보는 중인데, 근태 신청 현황(오늘·예정)이 우리 부서 것만 내려온 것으로 보이면 true.
+ * 그룹웨어 권한 제한을 숨기지 않고 안내하기 위한 판정이다.
+ */
+export function attScopeMissingPlanned(scope, {myDept = '', plannedDepts = [], allDepts = []} = {}) {
+  const sc = attTeamDeptScope(scope);
+  if (sc.mode === 'mine') return false;
+  const mine = String(myDept || '').trim();
+  const planned = new Set((Array.isArray(plannedDepts) ? plannedDepts : []).map(x => String(x || '').trim()).filter(Boolean));
+  if (!mine || planned.size !== 1 || !planned.has(mine)) return false;
+  const all = new Set((Array.isArray(allDepts) ? allDepts : []).map(x => String(x || '').trim()).filter(Boolean));
+  if (sc.mode === 'all') return [...all].some(d => d !== mine);
+  return sc.depts.some(d => d !== mine);
+}

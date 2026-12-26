@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import * as TX from '../src/live/settings-transfer.mjs';
 import {HOME_CARDS, homeHiddenCards, homeWorkHours, HOME_START_VIEWS} from '../src/live/home-model.mjs';
-import {attBinderNames} from '../src/live/attendance-model.mjs';
+import {attBinderNames, attTeamDeptScope} from '../src/live/attendance-model.mjs';
 import {LS_SRC} from './lib/storage.mjs';
 
 const read = f => fs.readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -17,7 +17,7 @@ function world(settings, {answer = true, saveOk = true} = {}) {
   const undoSrc = read('todo/hide-snooze-undo.js');
   const pick = (re, src) => { const m = src.match(re); assert.ok(m, String(re)); return m[0]; };
   const ctx = {
-    S, R: {...TX, HOME_CARDS, homeHiddenCards, homeWorkHours, HOME_START_VIEWS, attBinderNames}, window: {}, document: {documentElement: {dataset: {}}}, localStorage: {getItem: () => null, length: 0},
+    S, R: {...TX, HOME_CARDS, homeHiddenCards, homeWorkHours, HOME_START_VIEWS, attBinderNames, attTeamDeptScope}, window: {}, document: {documentElement: {dataset: {}}}, localStorage: {getItem: () => null, length: 0},
     root: {querySelector: () => null, querySelectorAll: () => []}, $: () => null, currentKey: 'me', getUserKey: () => 'me', getPrefix: () => 'me:', VERSION: '9.9.9',
     rel: () => ({mute: S.settings.mute || [], mine: []}), GW: {version: '1', readOnlyEndpoints: () => []}, store: {del: k => log.del.push(k)}, chatClear: () => { log.clear = (log.clear || 0) + 1; },
     pgh: (t, sub, tools) => '<h1>' + t + '</h1>' + (sub || '') + (tools || ''), esc: v => String(v ?? '').replace(/</g, '&lt;'), ic: () => '',
@@ -29,9 +29,9 @@ function world(settings, {answer = true, saveOk = true} = {}) {
   return {S, log, ...ctx.api, setAccount: k => { ctx.currentKey = k; }};
 }
 const titles = html => [...html.matchAll(/<div class="si-t"><b>([^<]+)<\/b>/g)].map(m => m[1]);
-const BASIC = ['글자 크기', '글꼴', '화면 색', '처음 열 화면', '근무 시간', '급한 일 알림', '내가 맡은 문서 업무'];
+const BASIC = ['글자 크기', '글꼴', '화면 색', '처음 열 화면', '근무 시간', '근태 일정 표시 부서', '급한 일 알림', '내가 맡은 문서 업무'];
 
-test('기본 화면에는 일곱 항목만 있고 상세 구역·찾기·관리 단추가 없다', () => {
+test('기본 화면에는 여덟 항목만 있고 상세 구역·찾기·관리 단추가 없다', () => {
   const html = world({}).vSettings();
   assert.deepEqual(titles(html), BASIC);
   assert.doesNotMatch(html, /set-rail|setFind|id="set-(?:work|ai|conn|admin|data|move)"|openData|openDiag|상세 설정/);
@@ -86,7 +86,7 @@ test('기본 화면에서도 전에 바꾼 상세 설정과 목록에서 뺀 항
   await own.settingsSecDefaults('hidden'); assert.deepEqual(plain(own.S.settings.attBinders), ['인사팀']); assert.equal(own.S.settings.density, 'normal');
 });
 
-const CHANGED = {fontSize: 'l', font: 'kopub', theme: 'dark', startView: 'today', workStart: '08:00', workEnd: '17:00', notify: true, roles: {sender: true}, urgentWords: ['시의회'], homeHide: ['news'], density: 'compact', refreshMin: 10, mailCount: 200, attBinders: ['인사팀'], notifyOff: ['todo'], notifyHours: 'work', draftBudgetBreak: 'auto', draftSqueeze: false, goodsTidy: false, resultPlanValues: 'plan', toolShare: 'full', readMarkConfirm: false, singleKeyShortcuts: false, autoUpdate: false, chatChips: false, chatSave: false, aiTeam: 'off', aiTeamReview: false, aiTeamMax: 4, aiLead: 'claude', aiWorker: 'gemini', aiLeadTier: 'fast'};
+const CHANGED = {fontSize: 'l', font: 'kopub', theme: 'dark', startView: 'today', workStart: '08:00', workEnd: '17:00', teamDeptScope: {mode: 'pick', depts: ['경영지원팀', '시설운영팀']}, notify: true, roles: {sender: true}, urgentWords: ['시의회'], homeHide: ['news'], density: 'compact', refreshMin: 10, mailCount: 200, attBinders: ['인사팀'], notifyOff: ['todo'], notifyHours: 'work', draftBudgetBreak: 'auto', draftSqueeze: false, goodsTidy: false, resultPlanValues: 'plan', toolShare: 'full', readMarkConfirm: false, singleKeyShortcuts: false, autoUpdate: false, chatChips: false, chatSave: false, aiTeam: 'off', aiTeamReview: false, aiTeamMax: 4, aiLead: 'claude', aiWorker: 'gemini', aiLeadTier: 'fast'};
 test('처음 값으로 돌린 뒤 되돌리면 모든 설정이 그대로 돌아온다', async () => {
   for (const sec of ['basic', 'work', 'ai', 'hidden', 'all']) {
     const w = world(CHANGED), before = plain(w.S.settings);

@@ -45,4 +45,5 @@
   root.addEventListener('change', e => {
     const t = e.composedPath()[0];
     if (t && t.id === 'hmRailDate' && typeof homeRailPickDate === 'function') homeRailPickDate(t.value);
+    else if (t && t.id === 'hmDeptSel' && typeof homeDeptSelect === 'function') homeDeptSelect(t.value);
   });

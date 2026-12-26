@@ -4003,3 +4003,16 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 #wc .att-seg .att-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
 #wc .att-seg .att-choice span{min-height:40px;display:grid;place-items:center}
 }
+/* 근태 일정 표시 부서 전환(홈·달력·설정) */
+.wc .hm-today .hm-card-h{flex-wrap:wrap;gap:6px 10px}
+.wc .hm-dept-ctrl{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wc .hm-dept-ctrl .seg{padding:2px;border-radius:8px}
+.wc .hm-dept-ctrl.is-compact .seg button{height:24px;padding:0 8px;font-size:12px}
+.wc .cal-dept-sel{height:30px;padding:0 8px;font-size:13px;max-width:168px}
+.wc .hm-dept-ctrl.is-compact .cal-dept-sel{height:28px;font-size:12px;max-width:136px}
+.wc .cal-dept-sel.on{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.wc .teambar-scope{margin:6px 0 8px;gap:8px 10px}
+.wc .teambar-lbl{font-size:13px;font-weight:600;color:var(--muted)}
+.wc .teambar-scope .seg button.on::before{content:none}
+.wc .teambar-note{flex:1 1 260px;font-size:12px;line-height:1.45}
+.wc .set-dept-pick{margin-top:8px;display:flex;flex-direction:column;gap:6px}
