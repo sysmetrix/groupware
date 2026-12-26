@@ -4356,6 +4356,137 @@
       "cat": "새 화면",
       "q": "생일휴가 말고 연차 며칠 남았어요?",
       "tool": "get_leave_status"
+    },
+    {
+      "id": "yr1",
+      "cat": "기간 실적",
+      "q": "올해 업무 실적 정리해줘",
+      "tool": "get_weekly_summary",
+      "args": {
+        "period": "올해"
+      }
+    },
+    {
+      "id": "yr2",
+      "cat": "기간 실적",
+      "q": "작년 실적 정리해줘",
+      "tool": "get_weekly_summary",
+      "args": {
+        "period": "작년"
+      }
+    },
+    {
+      "id": "yr3",
+      "cat": "기간 실적",
+      "q": "지난달 업무 실적 정리해줘",
+      "tool": "get_weekly_summary"
+    },
+    {
+      "id": "yr4",
+      "cat": "기간 실적",
+      "q": "12월 실적 정리해줘",
+      "tool": "get_weekly_summary",
+      "args": {
+        "period": "12월"
+      }
+    },
+    {
+      "id": "yr5",
+      "cat": "기간 실적",
+      "q": "결과보고 안 한 계획서 알려줘",
+      "tool": "list_missing_reports"
+    },
+    {
+      "id": "yr6",
+      "cat": "기간 실적",
+      "q": "결과보고 밀린 거 뭐 있어",
+      "tool": "list_missing_reports"
+    },
+    {
+      "id": "yr7",
+      "cat": "기간 실적",
+      "q": "밀린 결과보고 써줘",
+      "tool": "prepare_draft",
+      "args": {
+        "kind": "result"
+      }
+    },
+    {
+      "id": "yr8",
+      "cat": "기간 실적",
+      "q": "올해 KPI 실적 정리해줘",
+      "tool": "",
+      "notTool": [
+        "get_weekly_summary"
+      ]
+    },
+    {
+      "id": "yr9",
+      "cat": "기간 실적",
+      "q": "11월 12일에 몇 시에 퇴근했어?",
+      "tool": "get_my_attendance",
+      "args": {
+        "date": "2026-11-12"
+      }
+    },
+    {
+      "id": "yr10",
+      "cat": "기간 실적",
+      "q": "어제 몇 시에 퇴근했어?",
+      "tool": "get_my_attendance",
+      "args": {
+        "date": "2026-11-15"
+      }
+    },
+    {
+      "id": "yr11",
+      "cat": "기간 실적",
+      "q": "작년 1월부터 3월 실적 정리해줘",
+      "tool": "get_weekly_summary",
+      "args": {
+        "period": "작년 1월부터 3월"
+      }
+    },
+    {
+      "id": "yr12",
+      "cat": "기간 실적",
+      "q": "1월 ~ 3월 업무 실적 정리해줘",
+      "tool": "get_weekly_summary",
+      "args": {
+        "period": "1월 ~ 3월"
+      }
+    },
+    {
+      "id": "yr13",
+      "cat": "기간 실적",
+      "q": "밀린 결과보고 있어?",
+      "tool": "list_missing_reports"
+    },
+    {
+      "id": "yr14",
+      "cat": "기간 실적",
+      "q": "결과보고 기한 며칠 남았어?",
+      "tool": [
+        "read_mail",
+        "list_deadlines",
+        ""
+      ],
+      "notTool": [
+        "list_missing_reports"
+      ]
+    },
+    {
+      "id": "yr15",
+      "cat": "기간 실적",
+      "q": "결과보고서에 누락된 첨부파일 찾아줘",
+      "tool": [
+        "search_documents",
+        "read_attachment",
+        ""
+      ],
+      "notTool": [
+        "list_missing_reports"
+      ]
     }
   ]
 }

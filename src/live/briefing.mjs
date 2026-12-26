@@ -71,66 +71,89 @@ const validIsoDate = (y, m, d) => {
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return '';
   return `${y}-${pad(m)}-${pad(d)}`;
 };
-// "~11.20.", "2028.11.20.까지", "11월 20일까지", "기한: 11/20", "(~11/9(월) 16:00)" -> {date, time}
-export function extractDeadlineInfo(text, now = new Date()) {
+// 연도 없는 날짜: 기준일(문서·메일 날짜, 모르면 오늘)의 60일 전부터 1년 안에 드는 해를 고른다.
+// 새해에 본 '~12.31.'은 지난해, 12월에 쓴 '~1.10.'은 다음 해가 된다.
+const guessYearIso = (month, day, now, ref) => {
+  const m = String(ref || '').match(/^\s*(20\d{2})[-./]?\s*(\d{2})[-./]?\s*(\d{2})/);
+  const base = (m && validIsoDate(+m[1], +m[2], +m[3])) || kstNow(now).date;
+  for (const add of [-1, 0, 1]) {
+    const iso = validIsoDate(+base.slice(0, 4) + add, month, day), gap = iso ? dayNumber(iso) - dayNumber(base) : NaN;
+    if (gap >= -60 && gap <= 305) return iso;
+  }
+  return '';
+};
+// 기한 뒤의 요일과 시각: '(수) 18:00', '(수요일), 18시', '오후 6시 30분'
+const DL_WD = '(?:\\([월화수목금토일](?:요일)?\\))?';
+const DL_TIME = '(?:오전|오후)?\\s*\\d{1,2}(?::\\d{2}|\\s*시(?:\\s*\\d{1,2}\\s*분)?(?=까지|[^가-힣]|$))';
+const readTime = text => {
+  const m = String(text || '').match(new RegExp(DL_TIME));
+  if (!m) return '';
+  const [h, mi = 0] = m[0].match(/\d+/g).map(Number);
+  const hh = /오후/.test(m[0]) && h < 12 ? h + 12 : /오전/.test(m[0]) && h === 12 ? 0 : h;
+  return hh <= 23 && mi <= 59 ? `${pad(hh)}:${pad(mi)}` : '';
+};
+// 기간의 끝('2026. 12. 30.~1. 9.')은 시작 날짜보다 앞설 수 없다. 앞 글(before)이 기간의 시작으로 끝나면 그 뒤 첫 날짜로, 아니면 기준일로 연도를 정한다.
+const RANGE_START = new RegExp(`(?<!\\d)(?:(20\\d{2})\\s*[.\\-/년]\\s*)?(\\d{1,2})\\s*[./월]\\s*(\\d{1,2})\\s*[.일]?\\s*${DL_WD}(?:\\s*,?\\s*${DL_TIME})?\\s*(?:[~∼〜\\-–]|부터)\\s*$`);
+const yearlessIso = (month, day, before, now, ref) => {
+  const r = before.slice(-60).match(RANGE_START);
+  const start = r ? (r[1] ? validIsoDate(+r[1], +r[2], +r[3]) : guessYearIso(+r[2], +r[3], now, ref)) : '';
+  if (!start) return guessYearIso(month, day, now, ref);
+  return [0, 1].map(add => validIsoDate(+start.slice(0, 4) + add, month, day)).find(iso => iso && iso >= start) || '';
+};
+// "~11.20.", "2028.11.20.까지", "11월 20일까지", "기한: 11/20", "(~11/9(월) 16:00)", "11.20.(금) 18시까지" -> {date, time}
+// ref: 글이 쓰인 날짜(있으면 연도 없는 날짜의 기준).
+export function extractDeadlineInfo(text, now = new Date(), {ref = ''} = {}) {
   const s = String(text || '');
   const patterns = [
-    /~\s*(?:(20\d{2})\s*[.\-/년]\s*)?(\d{1,2})\s*[./]\s*(\d{1,2})/,
-    /(?:(20\d{2})\s*[.\-/년]\s*)?(\d{1,2})\s*[./]\s*(\d{1,2})\.?\s*(?:\([월화수목금토일]\))?\s*까지/,
-    /(?:(20\d{2})\s*년\s*)?(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*(?:\([월화수목금토일]\))?\s*까지/,
-    /(?:기한|마감|제출기한)\s*[:：]?\s*(?:(20\d{2})\s*[.\-/년]\s*)?(\d{1,2})\s*[./월]\s*(\d{1,2})/,
+    // '월' 뒤는 날짜일 때만: '1~3월 2회', '12월 3주'는 기한이 아니다
+    /[~∼〜]\s*(?:(20\d{2})\s*[.\-/년]\s*)?(\d{1,2})\s*(?:[./]|월(?=\s*\d{1,2}\s*(?:일|\(|까지)))\s*(\d{1,2})/,
+    new RegExp(`(?:(20\\d{2})\\s*[.\\-/년]\\s*)?(\\d{1,2})\\s*[./]\\s*(\\d{1,2})\\.?\\s*${DL_WD}(?:\\s*,?\\s*${DL_TIME})?\\s*까지`),
+    new RegExp(`(?:(20\\d{2})\\s*년\\s*)?(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일\\s*${DL_WD}(?:\\s*,?\\s*${DL_TIME})?\\s*까지`),
+    /(?:기한|마감|제출기한)\s*[:：]?\s*(?:(20\d{2})\s*[.\-/년]\s*)?(\d{1,2})\s*(?:[./]|월(?=\s*\d{1,2}\s*(?:일|\(|까지)))\s*(\d{1,2})/,
   ];
   for (const re of patterns) {
     const m = s.match(re);
     if (!m) continue;
     const expYear = m[1] ? Number(m[1]) : 0;
     const month = Number(m[2]), day = Number(m[3]);
-    const {y} = kstNow(now);
-    const year = expYear || y;
-    let iso = validIsoDate(year, month, day);
+    const before = s.slice(0, m.index) + (/^[~∼〜]/.test(m[0]) ? '~' : '');
+    const iso = expYear ? validIsoDate(expYear, month, day) : yearlessIso(month, day, before, now, ref);
     if (!iso) continue;
-    if (!expYear && dday(iso, now) < -60) iso = validIsoDate(year + 1, month, day);
-    if (!iso) continue;
-    const after = s.slice(m.index + m[0].length, m.index + m[0].length + 18);
-    const t = after.match(/(\d{1,2}):(\d{2})/);
-    const hh = t ? Number(t[1]) : -1, mm = t ? Number(t[2]) : -1;
-    const time = (t && hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) ? `${pad(hh)}:${pad(mm)}` : '';
-    return {date: iso, time};
+    return {date: iso, time: readTime(s.slice(m.index, m.index + m[0].length + 18))};
   }
   return {date: '', time: ''};
 }
-export function extractDeadline(text, now = new Date()) { return extractDeadlineInfo(text, now).date; }
+export function extractDeadline(text, now = new Date(), opts = {}) { return extractDeadlineInfo(text, now, opts).date; }
 
 function docLink(raw, list) { return list?.url || raw?.data?.approval?.url || raw?.origin; }
 
 // Every deadline-like expression in a longer text (document body, mail preview).
 // A date counts only when it is introduced as a deadline (~, 까지, 기한, 마감, 제출, 회신, 신청) and ends like a date.
 // strict: for short previews, only explicit deadline words (~, 까지, 기한, 마감) count.
-export function extractAllDeadlines(text, now = new Date(), {strict = false} = {}) {
+// ref: 글이 쓰인 날짜(연도 없는 날짜의 기준).
+// 접수·시행 도장('전략경영실-123 (2026. 12. 26.)')처럼 문서번호 바로 뒤에 붙은 날짜는 기한이 아니다.
+const DOC_STAMP = /(?:[가-힣A-Za-z)]\s*[-–]\s*\d+\s*호?|(?:접수|시행)\s*(?:번호)?\s*[:：]?\s*\d+)\s*[(（]\s*$/;
+// '접수일자: 2026. 12. 26.', '접수번호: 123 2026. 12. 26.', '시행 2026. 12. 22.'의 날짜도 도장이다. '원서접수일'처럼 앞말이 붙은 것은 신청 안내라 그대로 둔다.
+const STAMP_LABEL = /(?<![가-힣])(?<!(?:서류|원서|신청서?)\s*)(?:(?:접수|발송|등록|기안)\s*(?:일자|일시|일)|시행\s*(?:일자|일시|일)?|(?:접수|시행|문서|등록)\s*번호\s*[:：]?\s*(?:[가-힣A-Za-z]*\s*[-–]?\s*\d[\d\-–]*\s*호?)?)\s*[:：]?\s*[(（]?\s*$/;
+const DOC_STAMP_BARE = /[가-힣A-Za-z)]\s*[-–]\s*\d+\s*호?\s*$/;
+export function extractAllDeadlines(text, now = new Date(), {strict = false, ref = ''} = {}) {
   const s = String(text || '').replace(/\s+/g, ' ');
   const found = [];
-  const re = /(?:(20\d{2})\s*[.\-/년]\s*)?(\d{1,2})\s*(?:[./]|월)\s*(\d{1,2})(?=\s*(?:\.|일|\(|까지|\s*\d{1,2}:\d{2}|$|[^\d부개명건회차]))\s*\.?\s*(?:일)?\s*(?:\(([월화수목금토일])\))?\s*(\d{1,2}:\d{2})?\s*(까지|마감|한|제출)?/g;
+  const re = new RegExp(String.raw`(?:(20\d{2})\s*[.\-/년]\s*)?(\d{1,2})\s*(?:[./]|월(?=\s*\d{1,2}\s*(?:일|\(|까지)))\s*(\d{1,2})(?=\s*(?:\.|일|\(|까지|\s*\d{1,2}:\d{2}|$|[^\d부개명건회차]))\s*\.?\s*(?:일)?\s*` + `${DL_WD}(?:\\s*,?\\s*(${DL_TIME}))?\\s*(까지|마감|한|제출)?`, 'g');
   let m;
   while ((m = re.exec(s)) && found.length < 30) {
     const lead = s.slice(Math.max(0, m.index - 14), m.index);
     const tail = s.slice(m.index + m[0].length, m.index + m[0].length + 4);
-    if (/^\s*[~\-–]\s*\d/.test(tail)) continue; // start of a range: the end date is the deadline
-    const isDeadline = strict ? (/까지|마감/.test(m[0]) || /~\s*$|기한|마감/.test(lead)) : (/까지|마감|제출/.test(m[0]) || /~\s*$|기한|마감|제출|회신|신청|접수/.test(lead));
+    if (/^\s*(?:[~∼〜\-–]\s*\d|부터)/.test(tail)) continue; // start of a range: the end date is the deadline
+    const near = s.slice(Math.max(0, m.index - 40), m.index);
+    if (!/까지|마감/.test(m[0]) && (DOC_STAMP.test(near) || STAMP_LABEL.test(near) || (m[1] && DOC_STAMP_BARE.test(near)))) continue;
+    const isDeadline = strict ? (/까지|마감/.test(m[0]) || /[~∼〜]\s*$|기한|마감/.test(lead)) : (/까지|마감|제출/.test(m[0]) || /[~∼〜]\s*$|기한|마감|제출|회신|신청|접수/.test(lead));
     if (!isDeadline) continue;
     const expYear = m[1] ? Number(m[1]) : 0;
     const month = Number(m[2]), day = Number(m[3]);
-    const {y} = kstNow(now);
-    const year = expYear || y;
-    let iso = validIsoDate(year, month, day);
+    const iso = expYear ? validIsoDate(expYear, month, day) : yearlessIso(month, day, s.slice(0, m.index), now, ref);
     if (!iso) continue;
-    if (!expYear && dday(iso, now) < -60) iso = validIsoDate(year + 1, month, day);
-    if (!iso) continue;
-    let tm = m[5] || '';
-    if (tm) {
-      const [hh, mm] = tm.split(':').map(Number);
-      if (hh < 0 || hh > 23 || mm < 0 || mm > 59) tm = '';
-      else tm = `${pad(hh)}:${pad(mm)}`;
-    }
+    const tm = readTime(m[4]);
     const context = s.slice(Math.max(0, m.index - 40), Math.min(s.length, m.index + m[0].length + 30)).trim();
     if (!found.some(f => f.date === iso && f.time === tm)) found.push({date: iso, time: tm, dday: dday(iso, now), context});
   }
@@ -354,6 +377,11 @@ export function recommendRouting(doc, history = [], {target = 'toDept', limit = 
 // v1.9.0: 저장된 주간 초안의 기간(머리줄 '□ 주간 업무 실적 (11.1. ~ 11.8.)')과 지난 날수. 끝난 지 7일이 넘으면 stale.
 export function weeklyDraftPeriod(text, now = new Date()) {
   const m = String(text || '').match(/(?:주간|월간|기간) 업무 실적 \((\d{1,2})\.(\d{1,2})\.\s*~\s*(\d{1,2})\.(\d{1,2})\.\)/);
+  const long = m ? null : String(text || '').match(/업무 실적 \((\d{4})\. (\d{1,2})\. (\d{1,2})\. ~ (?:(\d{4})\. )?(\d{1,2})\. (\d{1,2})\.\)/); // 90일 이상 초안은 연도를 적는다
+  if (long) {
+    const at = now.getTime() + 9 * 3600000, ageDays = Math.floor((at - Date.UTC(+(long[4] || long[1]), +long[5] - 1, +long[6])) / 86400000);
+    return {label: `${+long[2]}/${+long[3]}~${+long[5]}/${+long[6]}`, full: long[0].slice(long[0].indexOf('(') + 1, -1), ageDays, stale: ageDays > 7};
+  }
   if (!m) return null;
   const k = new Date(now.getTime() + 9 * 3600000), y = k.getUTCFullYear(), t0 = Date.UTC(y, k.getUTCMonth(), k.getUTCDate());
   let end = Date.UTC(y, +m[3] - 1, +m[4]); if (end > t0) end = Date.UTC(y - 1, +m[3] - 1, +m[4]);
@@ -380,21 +408,123 @@ export function planFacts(body = '') {
 }
 // Plain-text weekly report draft (주간 업무 실적) from my submitted documents and receipts.
 const PERSONAL_FORMS = /연차휴가신청서|출장신청서|근무일대체신청서|연장근무신청서|시간외근무신청서/;
+const reportMs = s => Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8));
+const reportDays = (from, to) => from && to ? Math.round((reportMs(to) - reportMs(from)) / 86400000) + 1 : 7;
+/** 머리말 낱말. 7일 이내 주간, 25일 이상 월간, 그 사이 기간. 90일부터는 한 해의 대부분(270일 이상, 같은 해)이면 연간, 아니면 기간. */
+export function reportKind(from = '', to = '') {
+  const n = reportDays(from, to);
+  if (n >= 90) return n >= 270 && from.slice(0, 4) === to.slice(0, 4) ? '연간' : '기간';
+  return n <= 7 ? '주간' : n >= 25 ? '월간' : '기간';
+}
+export const REPORT_DOC_KINDS = ['계획', '결과보고', '지급·지출', '요청·협조', '기타'];
+/** 기안문 제목 → 종류. 끝말을 먼저 본다('운영계획에 따른 물품 구입'은 지출). */
+export function reportDocKind(d = {}) {
+  const t = String(d.title || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+  if (/결과\s*보고서?$/.test(t)) return '결과보고';
+  if (/계획(?:서|안)?\s*(?:수립|변경)?$/.test(t)) return '계획';
+  if (/지급|지출|결의|구입|구매|품의|정산|납부/.test(t) || /지출결의/.test(d.form || '')) return '지급·지출';
+  if (/요청|협조|제출|회신|의뢰|신청/.test(t) || /(?:알림|안내|송부|통보)$/.test(t)) return '요청·협조';
+  return /결과\s*보고/.test(t) ? '결과보고' : /계획/.test(t) ? '계획' : '기타';
+}
+const reportKinds = docs => { const n = {}; for (const d of docs) { const k = reportDocKind(d); n[k] = (n[k] || 0) + 1; } return n; };
+const reportKindText = n => REPORT_DOC_KINDS.filter(k => n[k]).map(k => `${k} ${n[k]}건`).join(', ');
+const reportDay = d => String(d.date || '').replace(/\D/g, '').slice(0, 8);
+const reportNameKey = s => String(s || '').replace(/^20\d{2}\s*(?:학년도|년도?|\.)?\s*/, '').replace(/[\s‘’'"“”·ㆍ]/g, '');
+/** 『』 없이 쓴 계획·결과보고 제목에서 사업명만 남긴다('2026년 ○○ 운영 예산 변경(2차) 계획' → '○○'). 다른 제목은 ''. */
+export function reportPlanName(title = '') {
+  let t = String(title || '').replace(/\s+/g, ' ').trim();
+  const cut = re => { const n = t.replace(re, '').trim(), hit = n !== t; t = n; return hit; }, PAREN = /(?:\s*\((?:안|[^()]*(?:변경|수정|\d차)[^()]*)\))+$/;
+  cut(PAREN); cut(/\s*(?:변경|수정)$/); cut(PAREN);
+  if (!cut(/\s*(?:계획(?:서|안)?|결과\s?보고(?:서)?)$/)) return '';
+  cut(PAREN); if (cut(/\s*(?:변경|수정)$/)) cut(/\s*예산$/);
+  const whole = t; cut(/\s*(?:구축\s*[·ㆍ]\s*운영|연간\s*운영|운영|추진|참가|개최|연간)$/);
+  if (/(?:재단|센터|회관|쉼터|및)$/.test(t)) t = whole; // 기관 이름만 남거나('○○재단') 말이 끊기면('연간 사업 및') 떼지 않는다
+  cut(/^20\d{2}\s*(?:학년도|년도?|\.)?\s*/);
+  return reportNameKey(t).length >= 4 && !/^(?:주간|월간|연간|주요)?(?:업무|사업|행사|교육)(?:추진)?$/.test(reportNameKey(t)) ? t : '';
+}
+/**
+ * 사업별로 묶는다. 사업명은 제목의 『』·「」, 없으면 계획·결과보고 제목에서 찾는다. 지급·지출은 그렇게 찾은 사업명이 제목에 통째로 있을 때만 붙인다.
+ * 계획·결과보고가 있는 사업부터 건수 순, 같으면 먼저 시작한 순. 계획·결과보고가 아닌 문서 한 건뿐이면 rest로 센다. nos는 대표 문서(계획·결과보고 먼저).
+ */
+export function reportByProject(docs = []) {
+  const by = new Map(), derived = new Set(), loose = [];
+  for (const d of [...docs].sort((a, b) => reportDay(a).localeCompare(reportDay(b)))) {
+    const m = String(d.title || '').match(/[『「]([^』」]{2,40})[』」]/), name = m ? m[1].replace(/[‘’'"]/g, '').replace(/\s+/g, ' ').trim() : reportPlanName(d.title), key = reportNameKey(name);
+    if (key.length < 2) { loose.push(d); continue; }
+    if (!m) derived.add(key);
+    const g = by.get(key) || {name: name.replace(/^20\d{2}\s*(?:학년도|년도?|\.)?\s*/, '') || name, docs: []}; // 해가 다른 문서도 한 사업으로 묶으므로 이름에서 연도를 뺀다
+    g.docs.push(d); by.set(key, g);
+  }
+  const names = [...derived].sort((a, b) => b.length - a.length), rest = [];
+  for (const d of loose) { const t = reportNameKey(d.title), key = reportDocKind(d) === '지급·지출' && names.find(n => t.includes(n)); if (key) by.get(key).docs.push(d); else rest.push(d); }
+  const main = g => g.docs.some(d => /^(?:계획|결과보고)$/.test(reportDocKind(d)));
+  for (const [key, g] of by) { g.docs.sort((a, b) => reportDay(a).localeCompare(reportDay(b))); if (g.docs.length === 1 && !main(g)) { rest.push(g.docs[0]); by.delete(key); } }
+  const projects = [...by.values()].map(g => {
+    const first = k => g.docs.find(d => d.docNo && reportDocKind(d) === k), lead = [first('계획'), first('결과보고')].filter(Boolean);
+    return {name: g.name, main: main(g), count: g.docs.length, kinds: reportKinds(g.docs), first: reportDay(g.docs[0]), nos: [...lead, ...g.docs.filter(d => d.docNo && !lead.includes(d))].slice(0, 3).map(d => ({no: d.docNo, year: reportDay(d).slice(0, 4)}))};
+  }).sort((a, b) => b.main - a.main || b.count - a.count || a.first.localeCompare(b.first));
+  return {projects, rest: {count: rest.length, kinds: reportKinds(rest)}};
+}
+/** 90일 이상 실적의 본문. 문서를 하나씩 늘어놓지 않고 사업·종류·달로 센다. */
+function longReportLines({work, receipts, personal, extraLines, from, to}) {
+  const lines = [], {projects, rest} = reportByProject(work), MAX = 40, cross = from.slice(0, 4) !== to.slice(0, 4);
+  if (projects.length) {
+    lines.push('', '○ 사업별 추진 실적');
+    for (const p of projects.slice(0, MAX)) lines.push(`  - 『${p.name}』 ${p.count}건: ${reportKindText(p.kinds)}${p.nos.length ? ` (${p.nos.map(x => x.no + (cross && x.year ? `[${x.year}년]` : '')).join(', ')}${p.count > p.nos.length ? ' 등' : ''})` : ''}`);
+    if (projects.length > MAX) lines.push(`  - 그 밖의 사업 ${projects.length - MAX}개 ${projects.slice(MAX).reduce((n, p) => n + p.count, 0)}건`);
+  }
+  if (rest.count) lines.push('', `○ 그 밖의 업무 ${rest.count}건: ${reportKindText(rest.kinds)}`);
+  const months = new Map(), last = +to.slice(0, 4) * 12 + +to.slice(4, 6) - 1; let lost = 0;
+  for (let i = +from.slice(0, 4) * 12 + +from.slice(4, 6) - 1; i <= last; i++) months.set(`${Math.floor(i / 12)}${String(i % 12 + 1).padStart(2, '0')}`, 0);
+  for (const d of work) { const k = reportDay(d).slice(0, 6); if (months.has(k)) months.set(k, months.get(k) + 1); else lost++; }
+  lines.push('', `○ 월별 기안 건수: ${[...months].map(([k, n], i) => `${cross && (!i || k.endsWith('01')) ? k.slice(0, 4) + '년 ' : ''}${+k.slice(4)}월 ${n}건`).join(', ')}${lost ? `, 날짜 미확인 ${lost}건` : ''}`);
+  if (receipts.length) lines.push('', `○ 접수 처리 ${receipts.length}건: ${reportKindText(reportKinds(receipts))}`);
+  if (personal.length) {
+    const n = new Map(), types = [[/출장/, '출장'], [/시간외|연장근무|휴일근무|조기근무/, '시간외근무'], [/근무일\s*대체/, '근무일 대체'], [/외출|조퇴/, '외출·조퇴'], [/휴가|연차|반차/, '휴가']];
+    for (const d of personal) { const t = `${d.title || ''} ${d.form || ''}`, k = (types.find(x => x[0].test(t)) || [0, '기타'])[1]; n.set(k, (n.get(k) || 0) + 1); }
+    lines.push('', `○ 복무 신청 ${personal.length}건: ${[...n].map(([k, c]) => `${k} ${c}건`).join(', ')}`);
+  }
+  const extra = (Array.isArray(extraLines) ? extraLines : []).map(String);
+  if (extra.length) lines.push('', ...extra.slice(0, 11), ...(extra.length > 11 ? [`  - 외 ${extra.length - 11}줄`] : []));
+  return lines;
+}
+/**
+ * 상신 목록의 접수 문서 가운데 접수 이력에 없는 것. 이력 한 줄은 문서 하나하고만 짝짓는다.
+ * 문서 id나 번호가 둘 다 있으면 그것으로, 없으면 제목(이력은 100자에서 잘린다)·보낸 곳·날짜로 본다. 접수일은 도착일보다 며칠 늦을 수 있어 7일까지 같은 문서로 본다.
+ */
+function reportNewReceipts(docs, receipts) {
+  const title = d => String(d.title || '').slice(0, 100).replace(/^\(\d{2}-\d{2}\)/, '').trim(), org = d => String(d.sendOrg || '').replace(/^-$/, '').replace(/\s/g, '');
+  const seen = new Set(), list = docs.filter(d => { if (!d.docId) return true; if (seen.has(d.docId)) return false; seen.add(d.docId); return true; });
+  const gap = (d, r) => {
+    if (d.docId && r.docId) return d.docId === r.docId ? 0 : -1;
+    if (title(d) !== title(r) || (d.docNo && r.docNo && d.docNo !== r.docNo) || (org(d) && org(r) && org(d) !== org(r))) return -1;
+    const a = reportDay(d), b = reportDay(r), n = a.length === 8 && b.length === 8 ? Math.abs(reportMs(a) - reportMs(b)) / 86400000 : 0;
+    return n > 7 ? -1 : n + (org(d) && org(r) ? 0 : 0.5);
+  };
+  const pairs = [], usedD = new Set(), usedR = new Set();
+  list.forEach((d, i) => receipts.forEach((r, j) => { const g = gap(d, r); if (g >= 0) pairs.push([g, i, j]); }));
+  for (const [, i, j] of pairs.sort((x, y) => x[0] - y[0])) if (!usedD.has(i) && !usedR.has(j)) { usedD.add(i); usedR.add(j); }
+  return list.filter((d, i) => !usedD.has(i));
+}
 export function weeklyReport({submitted = [], receipts = [], me = '', from = '', to = '', now = new Date(), extraLines = []} = {}) {
   const md = s => s ? `${Number(s.slice(4, 6))}.${Number(s.slice(6, 8))}.` : '';
   const clean = t => String(t || '').replace(/^\(\d{2}-\d{2}\)/, '').trim();
   const isPersonal = d => PERSONAL_FORMS.test(d.form || '') || (/^\(\d{2}-\d{2}\)/.test(d.title || '') && /휴가|외출|반차|출장|시간외|대체|근무일대체|연장근무|조퇴/.test(d.title || ''));
   // 상신문서함에는 내가 접수한 문서도 함께 온다. 기안·보고에서 빼고 접수 처리로 센다(접수 이력에 이미 있으면 한 번만).
-  const isRecv = d => d.form === '접수문서', keyOf = d => clean(String(d.title || '').slice(0, 100)), seen = new Set(receipts.map(keyOf));
-  receipts = [...receipts, ...submitted.filter(d => isRecv(d) && !seen.has(keyOf(d)))];
+  const isRecv = d => d.form === '접수문서', long = reportDays(from, to) >= 90;
+  receipts = [...receipts, ...reportNewReceipts(submitted.filter(isRecv), receipts)];
   submitted = submitted.filter(d => !isRecv(d));
   const work = submitted.filter(d => !isPersonal(d));
   const personal = submitted.filter(d => isPersonal(d));
   const done = work.filter(d => /완료|종결/.test(d.status) || d.statusCode === '008');
   const going = work.filter(d => !done.includes(d));
   // 7일 이내는 주간, 25일 이상은 월간, 그 사이는 기간 업무 실적(v1.141). 저장된 옛 초안의 '주간' 머리도 weeklyDraftPeriod 가 그대로 읽는다.
-  const spanDays = from && to ? Math.round((Date.UTC(+to.slice(0, 4), +to.slice(4, 6) - 1, +to.slice(6, 8)) - Date.UTC(+from.slice(0, 4), +from.slice(4, 6) - 1, +from.slice(6, 8))) / 86400000) + 1 : 7;
-  const kindWord = spanDays <= 7 ? '주간' : spanDays >= 25 ? '월간' : '기간';
+  const kindWord = reportKind(from, to), foot = `※ 그룹웨어 목록 기준 자동 초안(${kstNow(now).date}). 제출 전 내용을 확인·보완하세요.`;
+  if (long) {
+    const ymd = (s, year) => `${year ? s.slice(0, 4) + '. ' : ''}${+s.slice(4, 6)}. ${+s.slice(6, 8)}.`;
+    return [`□ ${kindWord === '연간' ? from.slice(0, 4) + '년 ' : ''}${kindWord} 업무 실적 (${ymd(from, true)} ~ ${ymd(to, from.slice(0, 4) !== to.slice(0, 4))})${me ? ` — ${me}` : ''}`, '', `○ 기안·보고 ${work.length}건 (결재완료 ${done.length}, 진행 ${going.length})`,
+      ...longReportLines({work, receipts, personal, extraLines, from, to}), '', foot].join('\n');
+  }
   const lines = [`□ ${kindWord} 업무 실적 (${md(from)} ~ ${md(to)})${me ? ` — ${me}` : ''}`, ''];
   lines.push(`○ 기안·보고 ${work.length}건 (결재완료 ${done.length}, 진행 ${going.length})`);
   const grouped = new Map();
@@ -411,7 +541,7 @@ export function weeklyReport({submitted = [], receipts = [], me = '', from = '',
   }
   if (personal.length) { const kinds = new Map(); for (const d of personal) { const k = clean(d.title).replace(/\s*\([^)]*\)\s*$/, '').replace(/신청$/, '') || '기타'; kinds.set(k, (kinds.get(k) || 0) + 1); } lines.push('', `○ 복무 신청 ${personal.length}건: ${[...kinds].map(([k, n]) => n > 1 ? `${k} ${n}건` : k).join(', ')}`); }
   if (Array.isArray(extraLines) && extraLines.length) lines.push('', ...extraLines.map(String)); // v1.17: 끝낸 내 할 일(그룹웨어 ToDo)
-  lines.push('', `※ 그룹웨어 목록 기준 자동 초안(${kstNow(now).date}). 제출 전 내용을 확인·보완하세요.`);
+  lines.push('', foot);
   return lines.join('\n');
 }
 
@@ -428,7 +558,7 @@ export function toCsv(rows, columns) {
 const URGENT_WORDS = /긴급|필독|즉시|오늘까지|금일|시급|독촉|재요청/;
 const REQUEST_WORDS = /요청|제출|회신|협조|검토|확인|조사|취합|의견|신청|작성/;
 const PROMO_WORDS = /홍보|문화혜택|공연|모집|소식|초대|이벤트|할인|뉴스|웨비나|박람회|공모전 안내/;
-const BASE = {mailAnswered: 30, conflictAnswered: 30, mailReplyIn: 12, pending: 62, rejected: 70, myReceipt: 56, deptWaiting: 50, distWaiting: 48, sendWaiting: 34, viewing: 12, mailUnreadAsk: 46, mailUnread: 26, mailOther: 10, mailDeadline: 44, mailReply: 22, notice: 10, leave: 8, attHigh: 58, attMedium: 42, conflict: 85};
+const BASE = {mailAnswered: 30, conflictAnswered: 30, mailReplyIn: 12, pending: 62, rejected: 70, myReceipt: 56, deptWaiting: 50, distWaiting: 48, sendWaiting: 34, viewing: 12, mailUnreadAsk: 46, mailUnread: 26, mailOther: 10, mailDeadline: 44, mailReply: 22, mailAsk: 18, notice: 10, leave: 8, attHigh: 58, attMedium: 42, conflict: 85};
 // Working days between a date text and now (weekends and known holidays skipped).
 const isWorkdayIso = (iso, holSet) => {
   const w = new Date(iso + 'T00:00:00Z').getUTCDay();
@@ -472,6 +602,33 @@ const ASK_WORDS = /요청|회신|제출|검토|작성|부탁|바랍니다|주시
 // Who handles department-level work. Default: not me (the dept 문서담당 does it) unless the settings say so.
 const STATE_ORDER = {overdue: 0, urgent: 1, todo: 2, check: 3, confirm: 4, wait: 5, info: 6};
 const STATE_PRI = {overdue: 'high', urgent: 'high', todo: 'medium', check: 'medium', confirm: 'medium', wait: 'low', info: 'low'};
+// v1.242: 요청 메일인데 답장·전달 기록이 없는 것(읽은 지 며칠 지나 목록에서 사라지던 메일).
+const ASK_SUBJECT = /요청|제출|회신|협조|(?<!경)조사|취합/;
+const REPLY_SUBJECT = /^\s*(?:re|회신|답장)\s*[:：]|^\s*[[(【]\s*(?:re|회신|답장)\s*[\])】]/i;
+// 자료를 건네거나 이미 답한 제목('요청하신 자료 송부', '제출 자료 공유드립니다')은 요청이 아니다.
+// 어느 표현이든 그 뒤에 다시 부탁하는 말('…검토 후 회신 요청')이 오면 요청이다. '요청하신 조사 결과'의 '조사'는 부탁이 아니다.
+const GIVEN_SUBJECT = /(?:요청하신|요청\s*주신|보내\s*드|송부|공유|전달|(?:제출|회신)(?:드립니다|드려요|합니다|했습니다))(?!.*(?:요청(?!하신|\s*주신)|부탁|바랍|바람|주세요|주시기|주십시오|(?:제출|회신|협조|조사|취합)\s*(?:$|[(\[~]|요망|필요|기한|안내|참여)))/;
+const AUTO_LOCAL = /^(?:no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|system|auto|robot|bot|notify|notifications?|alerts?|alarm)(?:[-_.+\d][^@]*)?@/i;
+const AUTO_TEXT = /자동\s*(?:발송|회신|응답)|발신\s*전용/;
+const mailAge = (m, now) => -dday(String((m && m.date) || '').slice(0, 10), now);
+/**
+ * 제목에서 무언가를 요청했고 읽었는데 답장·전달 기록이 없는 메일. 최근 것부터 [{mail, days}] (days: 받은 지 며칠).
+ * 광고, 회신(Re:), 내가 보낸 메일, 자동 발송, 제목의 기한이 아직 남은 메일은 뺀다. 다른 방법으로 답했을 수 있으므로 '답하지 않았다'고 말하지 않는다.
+ */
+export function unansweredAsks(mails = [], now = new Date(), {min = 4, max = 21, limit = 5, me = '', login = ''} = {}) {
+  const out = [];
+  for (const m of Array.isArray(mails) ? mails : []) {
+    if (!m || !m.seen || m.answered || m.forwarded) continue;
+    const s = String(m.subject || ''), mail = String(m.fromEmail || '').toLowerCase(), days = mailAge(m, now);
+    if (!(days >= min && days <= max) || !ASK_SUBJECT.test(s) || REPLY_SUBJECT.test(s) || GIVEN_SUBJECT.test(s) || isNoiseMail(m)) continue;
+    if ((me && m.from === me) || (login && mail.startsWith(String(login).toLowerCase() + '@'))) continue;
+    if (AUTO_LOCAL.test(mail) || AUTO_TEXT.test(`${s} ${m.from || ''} ${m.preview || ''}`)) continue;
+    const due = extractDeadline(s, now, {ref: m.date});
+    if (due && dday(due, now) >= 0) continue;
+    out.push({mail: m, days});
+  }
+  return out.sort((a, b) => a.days - b.days).slice(0, limit);
+}
 // State-based judgement (state wins over score): what is it, and what should I do?
 function judge(a, now) {
   const lc = a.leaveConflict;
@@ -498,13 +655,16 @@ function judge(a, now) {
   } else if (a.base === 'mailAnswered' || a.base === 'conflictAnswered') {
     state = 'confirm';
     headline = effDate ? `${dueTxt}${left < 0 ? '였음' : ''} · 답장함 → 제출 끝났는지 확인` : '답장함 → 제출 끝났는지 확인';
+  } else if (a.base === 'mailAsk') {
+    state = 'check';
+    headline = `${a.askDays}일째 답장 기록 없음`;
   } else if (a.type === 'mail' || a.type === 'conflict') {
     if (left !== null && left < 0) { state = 'overdue'; headline = `${dueTxt} 제출했어야 함 · 지금 처리`; }
     else if (left !== null && left <= 1) { state = 'urgent'; headline = `${left === 0 ? '오늘' : '내일'}(${mdw(effDate)}) 마감 · 회신·제출`; }
     else if (left !== null) headline = `${dueTxt} 회신·제출`;
     else headline = {mailReplyIn: '내 요청에 온 회신 확인', mailReply: '답장이 필요한지 확인', mailUnreadAsk: '요청 메일 읽고 처리'}[a.base] || '메일 읽기';
   } else if (a.type === 'doc') {
-    if (a.base === 'pending' || a.base === 'rejected') { state = 'urgent'; headline = a.base === 'pending' ? '결재하기' : '반려된 내 문서 고쳐 다시 올리기'; }
+    if (a.base === 'pending' || a.base === 'rejected') { state = a.base === 'pending' && left !== null && left < 0 ? 'overdue' : 'urgent'; headline = a.base === 'pending' ? '결재하기' : '반려된 내 문서 고쳐 다시 올리기'; }
     else { headline = {myReceipt: '내 앞으로 온 접수 처리', deptWaiting: '부서 접수 처리', distWaiting: '배부 처리', sendWaiting: '발송 처리', viewing: '열람 문서 읽기'}[a.base] || '문서 확인'; state = left !== null && left < 0 ? 'overdue' : left !== null && left <= 1 ? 'urgent' : 'todo'; }
     if (effDate) facts.push(`기한 ${mdw(effDate)}`);
   } else if (a.type === 'notice') headline = '공지 읽기';
@@ -525,13 +685,14 @@ export function analyze(raw, prev = null, now = new Date(), {maxHigh = 6, roles 
   const hasPrev = !!prev;
   const actions = [];
   const deadlines = [];
-  const addDeadline = (title, source, url, key = '', preview = '') => {
-    let info = extractDeadlineInfo(title, now);
-    if (!info.date && preview) { const all = extractAllDeadlines(preview, now, {strict: true}); const nx = nextDeadline(all); if (nx) info = {date: nx.date, time: nx.time}; }
+  // ref: 문서·메일 날짜, late: 지난 지 며칠까지 기한으로 볼지. 하루 넘게 지난 기한은 그 일의 상태에만 쓰고 기한 목록(달력 등)에는 넣지 않는다.
+  const addDeadline = (title, source, url, key = '', preview = '', {ref = '', late = 1} = {}) => {
+    let info = extractDeadlineInfo(title, now, {ref});
+    if (!info.date && preview) { const all = extractAllDeadlines(preview, now, {strict: true, ref}); const nx = nextDeadline(all); if (nx) info = {date: nx.date, time: nx.time}; }
     if (!info.date) return null;
     const left = dday(info.date, now);
-    if (left < -1 || left > 60) return null;
-    if (!deadlines.some(x => x.title === title && x.date === info.date)) deadlines.push({date: info.date, time: info.time, dday: left, title, source, url, key});
+    if (left < -late || left > 60) return null;
+    if (left >= -1 && !deadlines.some(x => x.title === title && x.date === info.date)) deadlines.push({date: info.date, time: info.time, dday: left, title, source, url, key});
     return {...info, dday: left};
   };
   const push = a => { a.title = cleanTitle(a.title) || '(제목 없음)'; const ex = actions.find(x => x.key === a.key); if (ex) { if ((BASE[a.base] ?? 0) > (BASE[ex.base] ?? 0)) Object.assign(ex, a); return; } actions.push(a); };
@@ -547,7 +708,9 @@ export function analyze(raw, prev = null, now = new Date(), {maxHigh = 6, roles 
     for (const doc of l.docs) {
       if (key === 'deptWaiting' && myReceiptIds.has(doc.docId)) continue;
       const k = `doc:${key}:${doc.docId}`;
-      const deadline = addDeadline(doc.title, l.label, doc.url || docLink(raw, l), k);
+      // 아직 내가 처리해야 하는 문서는 기한이 오래 지나도 '기한 지남'으로 남긴다(아주 오래된 날짜는 60일에서 끊는다).
+      const forMe = key === 'pending' || key === 'myReceipt' || (key === 'deptWaiting' && (role.deptReceiver || (me && doc.toEmp === me))) || (key === 'distWaiting' && role.distributor) || (key === 'sendWaiting' && (role.sender || (me && doc.drafter === me)));
+      const deadline = addDeadline(doc.title, l.label, doc.url || docLink(raw, l), k, '', {ref: doc.date, late: forMe ? 60 : 1});
       push({key: k, type: 'doc', base: key, ref: {kind: key, docId: doc.docId}, drafter: doc.drafter || '', toEmp: doc.toEmp || '', sender: doc.sender || doc.sendOrg || doc.drafter || '', docNo: doc.docNo || '', attachN: doc.attachments || 0, area: '결재', kind: l.label, title: doc.title, detail: [verb, doc.sender || doc.drafter, doc.docNo, doc.attachments ? `첨부 ${doc.attachments}` : ''].filter(Boolean).join(' · '), when: doc.date, waitDays: ageDays(doc.date, now), bizWait: bizDays(doc.date, now, holSet), deadline, url: doc.url || docLink(raw, l), listUrl: l.url, isNew: hasPrev && !prevDocs.has(`${key}:${doc.docId}`)});
     }
   };
@@ -562,15 +725,16 @@ export function analyze(raw, prev = null, now = new Date(), {maxHigh = 6, roles 
   const inProgress = submitted.filter(x => x.statusCode !== '008' && !/완료|반려|회수/.test(x.status));
   const viewingUnread = (lists.viewing?.docs || []).filter(x => x.unread);
   for (const doc of viewingUnread) push({key: `doc:viewing:${doc.docId}`, type: 'doc', base: 'viewing', ref: {kind: 'viewing', docId: doc.docId}, area: '결재', kind: '열람문서', title: doc.title, detail: `미열람 · ${doc.status}`, when: doc.date, url: doc.url || lists.viewing.url, listUrl: lists.viewing.url, isNew: hasPrev && !prevDocs.has(`viewing:${doc.docId}`)});
-  for (const doc of lists.viewing?.docs || []) addDeadline(doc.title, '열람문서', doc.url || lists.viewing.url);
+  for (const doc of lists.viewing?.docs || []) addDeadline(doc.title, '열람문서', doc.url || lists.viewing.url, '', '', {ref: doc.date});
 
   // Mail
   const mails = [...(d.mail?.inbox?.records || []), ...(d.mail?.otherUnseen || [])];
   const seenUid = new Set();
   const uniqueMails = mails.filter(m => { const k = `${m.box}:${m.uid}`; if (seenUid.has(k)) return false; seenUid.add(k); return true; });
   const unreadMails = uniqueMails.filter(m => !m.seen && !isNoiseMail(m));
-  const recentAction = uniqueMails.filter(m => m.seen && !m.answered && !m.forwarded && ageDays(m.date, now) <= 3 && ACTION_WORDS.test(m.subject) && !isNoiseMail(m) && !/^re:|^회신:|^답장:/i.test(m.subject.trim()));
+  const recentAction = uniqueMails.filter(m => m.seen && !m.answered && !m.forwarded && mailAge(m, now) <= 3 && ACTION_WORDS.test(m.subject) && !isNoiseMail(m) && !/^re:|^회신:|^답장:/i.test(m.subject.trim()));
   const fromMe = m => (me && m.from === me) || (myLogin && String(m.fromEmail || '').toLowerCase().startsWith(myLogin + '@'));
+  const asked = new Map(unansweredAsks(uniqueMails, now, {me, login: myLogin}).map(x => [x.mail, x.days]));
   for (const m of uniqueMails) {
     const k = `mail:${m.box}:${m.uid}`;
     if (fromMe(m)) continue; // mails I sent to myself are notes, not tasks
@@ -581,12 +745,16 @@ export function analyze(raw, prev = null, now = new Date(), {maxHigh = 6, roles 
       if (!m.seen && !isNoiseMail(m)) push({key: k, type: 'mail', base: 'mailReplyIn', from: m.from, ref: {box: m.box, uid: m.uid}, area: '메일', kind: '내 요청에 온 회신', title: m.subject, detail: `${m.from} · 안 읽음`, when: m.date, url: d.mail.url, isNew: hasPrev && !prevMail.has(`${m.box}:${m.uid}`)});
       continue;
     }
-    const dl = ageDays(m.date, now) <= 30 ? addDeadline(m.subject, '메일', d.mail?.url, k, m.preview) : null;
+    const dl = ageDays(m.date, now) <= 30 ? addDeadline(m.subject, '메일', d.mail?.url, k, m.preview, {ref: m.date}) : null;
     const hasDeadline = dl && dl.dday >= -1 && dl.dday <= 7 && !isNoiseMail(m);
     const unread = !m.seen && !isNoiseMail(m);
     const asks = ASK_WORDS.test(`${m.subject} ${m.preview || ''}`);
     const shareOnly = SHARE_WORDS.test(m.subject) && !ASK_WORDS.test(m.subject);
     const replyCheck = recentAction.includes(m) && asks && !shareOnly;
+    if (!unread && !hasDeadline && !replyCheck && asked.has(m)) {
+      push({key: k, type: 'mail', base: 'mailAsk', askDays: asked.get(m), from: m.from, attachN: m.attach ? 1 : 0, ref: {box: m.box, uid: m.uid}, area: '메일', kind: '답장 기록이 없는 요청 메일', title: m.subject, detail: `${m.from} · 읽음${m.attach ? ' · 첨부' : ''}`, when: m.date, url: d.mail.url, isNew: false});
+      continue;
+    }
     if (!unread && !hasDeadline && !replyCheck) {
       // Material handed over to me: keep as reference (attachments are often what I need).
       if (shareOnly && ageDays(m.date, now) <= 7) push({key: k, type: 'mail', base: 'mailShared', from: m.from, attachN: (m.attach || /첨부/.test(m.preview || '')) ? (Number((String(m.preview || '').match(/첨부\s*(\d+)\s*개/) || [])[1]) || 1) : 0, ref: {box: m.box, uid: m.uid}, area: '메일', kind: '받은 자료', title: m.subject || '(제목 없음)', detail: `${m.from} · 읽음${m.attach || /첨부/.test(m.preview || '') ? ' · 첨부' : ''}`, when: m.date, url: d.mail.url, scope: 'ref', refReason: '자료를 공유한 메일(할 일 요청 없음)', isNew: false});
@@ -604,8 +772,8 @@ export function analyze(raw, prev = null, now = new Date(), {maxHigh = 6, roles 
   // Notices
   const articles = d.notice?.articles || [];
   const unreadNotices = articles.filter(a => !a.read && !a.reserved);
-  for (const a of articles) if (!a.reserved) addDeadline(a.title, '공지', a.url || d.notice?.url, `notice:${a.id}`);
-  for (const a of unreadNotices) push({key: `notice:${a.id}`, type: 'notice', base: 'notice', ref: {id: a.id}, area: '공지', kind: '안 읽은 공지', title: a.title, detail: `${a.dept} ${a.writer}${a.files ? ` · 첨부 ${a.files}` : ''}`, when: a.date, deadline: extractDeadlineInfo(a.title, now).date ? {...extractDeadlineInfo(a.title, now), dday: dday(extractDeadline(a.title, now), now)} : null, url: a.url || d.notice.url, listUrl: d.notice.url, isNew: hasPrev && !prevNotices.has(a.id)});
+  for (const a of articles) if (!a.reserved) addDeadline(a.title, '공지', a.url || d.notice?.url, `notice:${a.id}`, '', {ref: a.date});
+  for (const a of unreadNotices) push({key: `notice:${a.id}`, type: 'notice', base: 'notice', ref: {id: a.id}, area: '공지', kind: '안 읽은 공지', title: a.title, detail: `${a.dept} ${a.writer}${a.files ? ` · 첨부 ${a.files}` : ''}`, when: a.date, deadline: (x => x.date ? {...x, dday: dday(x.date, now)} : null)(extractDeadlineInfo(a.title, now, {ref: a.date})), url: a.url || d.notice.url, listUrl: d.notice.url, isNew: hasPrev && !prevNotices.has(a.id)});
   const newNotices = hasPrev ? articles.filter(a => !prevNotices.has(a.id)) : [];
 
   // Leave reminders and leave-deadline conflicts

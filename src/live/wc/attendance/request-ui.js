@@ -93,6 +93,59 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return '';
     return new Date(Date.parse(iso + 'T00:00:00Z') + deltaDays * 86400000).toISOString().slice(0, 10);
   }
+  // 신청 창을 열 때의 종류. 휴가는 최근 내 신청에서 가장 많이 쓴 것(usual), 시간외는 쉬는 날이면 휴일근무.
+  function attStartKind(type, iso) {
+    if (type === 'overtime' && typeof attIsDayOff === 'function' && attIsDayOff(iso)) return {kind: '휴일근무', usual: ''};
+    const dt = typeof myAppInfos === 'function' && myAppInfos('') !== null && S.appsC && S.appsC.data, lv = S.raw?.status?.leave?.ok && S.raw.data?.leave, wait = lv && lv.breakdown?.inApproval;
+    // 결재 중인 휴가는 유형을 알 수 없어 모든 유형에서 빼고 본다. 다른 해의 잔여로는 판단하지 않는다.
+    const bal = Number.isFinite(wait) && lv.balances && String(lv.year) === iso.slice(0, 4) ? Object.fromEntries(Object.entries(lv.balances).map(([k, v]) => [k, v - wait])) : null;
+    const usual = (type === 'leave' && dt && typeof R.usualAttendanceChoice === 'function' && R.usualAttendanceChoice(dt.apps, dt.me, type, bal)?.kind) || '';
+    return {kind: usual || ATT_KINDS[type][0], usual};
+  }
+  // 날짜를 바꿨을 때: 비서가 고른 종류(st.auto)면 새 날짜로 다시 정하고, 사용자가 고른 종류는 그대로 둔다. 바뀌었으면 true.
+  // 휴가는 잔여를 보는 해가 달라질 때만 다시 정하고, 시간을 직접 맞췄으면 그 종류로 정한 것으로 본다.
+  function attRekind(st, was) {
+    const iso = String(st.s || '').slice(0, 10), old = st.kind;
+    if (!st.auto || !(st.type === 'overtime' || st.type === 'leave' && !st.timeTouched && iso.slice(0, 4) !== String(was || '').slice(0, 4))) return false;
+    const next = attStartKind(st.type, iso);
+    if (st.type === 'leave' && !next.usual) return false; // 다음 해 잔여를 몰라 고를 근거가 없으면 보고 있던 종류를 말없이 연차로 바꾸지 않는다
+    Object.assign(st, next);
+    return st.kind !== old;
+  }
+  // 시간외: 고른 종류와 날짜가 맞지 않으면 알린다(신청은 막지 않는다).
+  function attKindMismatch(st) {
+    const iso = String(st.s || '').slice(0, 10);
+    if (typeof attIsDayOff !== 'function' || !/^\d{4}-\d{2}-\d{2}$/.test(iso) || attIsDayOff(iso) === (st.kind === '휴일근무')) return '';
+    return `${Number(iso.slice(5, 7))}/${Number(iso.slice(8))}은 ${st.kind === '휴일근무' ? '평일입니다. 연장근무' : '휴일입니다. 휴일근무'}가 맞는지 확인하세요. `;
+  }
+  // 날짜 아래 안내: 휴가·출장은 쉬는 날이 들었는지, 시간외는 종류가 날짜와 맞는지와 주 52시간을 넘는지, 근무일대체는 날짜가 뒤바뀌지 않았는지
+  function attDateWarn(st, kind) {
+    if (st.type === 'swap') return typeof attSwapWarn === 'function' ? attSwapWarn(st) : '';
+    if (st.type === 'overtime') return attKindMismatch(st) + (typeof attWeekNote === 'function' ? attWeekNote(st, kind) : '');
+    const days = [st.s, st.e].map(v => String(v || '').slice(0, 10)).filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v));
+    if (days.some(v => [0, 6].includes(new Date(v + 'T00:00:00Z').getUTCDay()))) return '고른 날짜에 토·일요일이 들어 있습니다. 날짜를 확인하세요.';
+    const hol = typeof attHolidayName === 'function' ? days.map(attHolidayName).find(Boolean) : '';
+    return hol ? `고른 날짜에 공휴일(${hol})이 들어 있습니다. 날짜를 확인하세요.` : '';
+  }
+  // 최근 방문처: 누르면 비어 있는 방문처·출장목적만 채운다(날짜·시간은 그대로).
+  function attRecentTripsHtml() {
+    const dt = typeof myAppInfos === 'function' && myAppInfos('') !== null && S.appsC && S.appsC.data, l = dt && typeof R.recentTrips === 'function' ? R.recentTrips(dt.apps, dt.me, 3) : [];
+    return l.length ? `<div class="att-row-head"><span class="att-sec-lbl">최근 방문처</span><div class="att-qchips" role="group" aria-label="최근 방문처">${l.map(x => `<button type="button" class="att-qchip" data-att-act="recentTrip" data-place="${esc(x.place)}" data-reason="${esc(x.reason)}" title="${esc([x.place, x.reason].filter(Boolean).join(' · '))}">${esc([x.place, x.reason].filter(Boolean).join(' · ').slice(0, 24))}</button>`).join('')}</div></div>` : '';
+  }
+  // 관용차량을 고르면 고른 시간의 예약 여부를 한 줄로 보인다. 날짜마다 한 번만 읽고, 읽지 못하면 비었다고 하지 않는다.
+  function attCarPaint(st, ui, live) {
+    const box = $('#att_car'); if (!box) return;
+    const [d1, s] = String(st.s || '').split('T'), [d2, e] = String(st.e || '').split('T'), n = attDayCount(d1, d2);
+    if (st.transport !== '관용차량' || typeof resCarSlots !== 'function' || !n || !attDurText(s, e)) { box.textContent = ''; return; }
+    if (n > 92) { box.textContent = '기간이 길어 관용차량 예약을 확인하지 않았습니다. 자원 예약에서 확인하세요.'; return; }
+    const key = d1 + d2;
+    if (!ui.car || ui.car.key !== key) {
+      const car = ui.car = {key, find: null, err: false}, done = () => { if (ui.car === car && live()) attCarPaint(st, ui, live); };
+      resCarSlots(Array.from({length: n}, (_, i) => attShiftIso(d1, i).replace(/-/g, ''))).then(f => { car.find = f; }, () => { car.err = true; }).then(done);
+    }
+    const hit = ui.car.find && ui.car.find(s, e);
+    box.textContent = ui.car.err ? '관용차량 예약을 확인하지 못했습니다.' : !ui.car.find ? '관용차량 예약을 확인하는 중입니다.' : (hit ? `관용차량 ${n > 1 ? attShortDate(ymd8(hit.date)) + ' ' : ''}${hit.start}~${hit.end} 예약 있음` : '이 시간 비어 있음') + ' · 조회 시점 기준';
+  }
   function attShortDate(iso) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return '';
     const d = new Date(iso + 'T00:00:00Z');
@@ -177,9 +230,9 @@
     const tmr = attShiftIso(td, 1);
     const nextWd = (() => {
       let cur = tmr;
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 10; i++) {
         const wd = new Date(cur + 'T00:00:00Z').getUTCDay();
-        if (wd !== 0 && wd !== 6) return cur;
+        if (typeof attIsDayOff === 'function' ? !attIsDayOff(cur) : wd !== 0 && wd !== 6) return cur;
         cur = attShiftIso(cur, 1);
       }
       return tmr;

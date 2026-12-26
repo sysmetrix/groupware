@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import * as B from '../src/live/briefing.mjs';
+import * as briefing from '../src/live/briefing.mjs';
+import {tdReportFits} from '../src/live/todo-plan.mjs';
+const B = {...briefing, tdReportFits};
 
 const src = readFileSync(new URL('../src/live/wc/drafting/draft-engine.js', import.meta.url), 'utf8');
 

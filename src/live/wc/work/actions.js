@@ -57,12 +57,13 @@
   HOME_ACTS.notificationRead = (el, v, e) => { const x = NTF.items && NTF.items[Number(el.dataset.i)]; if (x) ntfMarkRead([x]); };
   HOME_ACTS.notificationsReadAll = async (el, v, e) => {
     const items = ntfScopeUnread(); if (!items.length) return;
-    const ok = typeof askConfirm === 'function' ? await askConfirm('안 읽음 알림을 읽음으로 바꿉니다', `지금 조건에 맞는 안 읽음 알림 ${items.length}건을 읽음으로 바꿉니다. 원문은 열지 않으며, 그룹웨어 알림 목록에도 읽음으로 남습니다.`, '읽음 처리') : true;
+    const ok = typeof askConfirm === 'function' ? await askConfirm('안 읽음 알림을 읽음으로 바꿉니다', `${NTF.type === 'EAPPROVAL' && NTF.tag ? `전자결재 '${NTF.tag}' 단계에서 ` : ''}지금 조건에 맞는 안 읽음 알림 ${items.length}건을 읽음으로 바꿉니다. 원문은 열지 않으며, 그룹웨어 알림 목록에도 읽음으로 남습니다.`, '읽음 처리') : true;
     if (ok) ntfMarkRead(items);
   };
   HOME_ACTS.notificationsLoad = (el, v, e) => { loadNotifications(); };
   HOME_ACTS.notificationsFilter = (el, v, e) => { NTF.filter = v; NTF.page = 1; renderMain(); };
-  HOME_ACTS.notificationsType = (el, v, e) => { NTF.type = v; NTF.page = 1; renderMain(); };
+  HOME_ACTS.notificationsType = (el, v, e) => { NTF.type = v; NTF.tag = ''; NTF.page = 1; renderMain(); };
+  HOME_ACTS.notificationsTag = (el, v, e) => { NTF.tag = v || ''; NTF.page = 1; renderMain(); };
   HOME_ACTS.notificationsPage = (el, v, e) => { notificationsPage(v); };
   HOME_ACTS.notificationsSearch = (el, v, e) => { notificationsSearch(); };
   HOME_ACTS.notificationOpen = (el, v, e) => { openNotification(Number(el.dataset.i)); };

@@ -111,13 +111,14 @@
     const learnedMap = patLoad().docs, allLearned = Object.values(learnedMap), mergedMap = {...(getPendingPlansList.sub || {}), ...learnedMap};
     const docs = Object.values(mergedMap).filter(d => /^일반기안문/.test(d.form || '') && (!d.binder || !/^접수문서/.test(d.binder)));
     const plans = docs.filter(d => /계획(\(안\)|\(변경\))?$/.test(String(d.title).trim()) && !/결과/.test(d.title) && !/변경\s*(\(\d+차\))?\s*계획|계획\s*\(변경\)|계획\s*변경/.test(d.title));
-    const reportedNos = new Set(), reportedCores = new Set();
     const core = t => R.patternTokens(R.planToResultTitle(t).replace(/\s*(운영|참가)?\s*결과보고.*$/, '')).join(' ');
-    for (const d of docs) { if (!/결과보고/.test(d.title)) continue; for (const r of d.refs || []) { const m = String(r).match(/^(\S+?)\(/); if (m) reportedNos.add(m[1]); } reportedCores.add(core(d.title)); }
-    const pending = plans.filter(p => !p.docNo || !reportedNos.has(p.docNo)).map(p => ({...p, similarReport: !!core(p.title) && reportedCores.has(core(p.title))})).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    // 문서번호는 해마다 다시 시작하고 같은 이름의 사업이 해마다 있어, 연도와 앞뒤 순서까지 맞는 결과보고만 이 계획서의 것으로 본다(R.tdReportFits)
+    const reports = docs.filter(d => /결과보고/.test(d.title || '')).map(d => ({d, core: core(d.title)}));
+    const all = plans.map(p => { const c = core(p.title); return {...p, reported: reports.some(r => R.tdReportFits(p, r.d, 'ref', plans)), similarReport: !!c && reports.some(r => r.core === c && R.tdReportFits(p, r.d, 'name'))}; });
+    const pending = all.filter(p => !p.reported).map(({reported, ...p}) => p).sort((a, b) => String(b.date).localeCompare(String(a.date)));
     // 할 일 영역(결과보고 할 일 만들기)이 쓴다: 결과보고 연결 여부를 가린 전체 계획서와 결과보고 문서(참조 번호 포함)
-    pending.allPlans = plans.map(p => ({...p, reported: !!(p.docNo && reportedNos.has(p.docNo)), similarReport: !!core(p.title) && reportedCores.has(core(p.title))}));
-    pending.reportDocs = docs.filter(d => /결과보고/.test(d.title || ''));
+    pending.allPlans = all;
+    pending.reportDocs = reports.map(r => r.d);
     pending.totalPlans = plans.length; pending.excludedCount = plans.length - pending.length; pending.learnedCount = allLearned.length;
     pending.learnErrors = (lr && lr.errors) || 0; pending.learnLeft = (lr && lr.left) || 0;
     return pending;

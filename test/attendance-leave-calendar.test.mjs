@@ -41,9 +41,9 @@ function weeklyHarness({submittedRange, routing = async () => null, weekly = '',
 }
 
 test('weekly report names the actual cap and missing routing coverage instead of implying completeness', async () => {
-  const h = weeklyHarness({submittedRange: async () => ({from: '20261102', to: '20261106', docs: Array.from({length: 100}, (_, i) => ({date: `202611${String((i % 5) + 2).padStart(2, '0')}`}))}), routing: async () => null});
+  const h = weeklyHarness({submittedRange: async () => ({from: '20261102', to: '20261106', docs: Array.from({length: 1000}, (_, i) => ({date: `202611${String((i % 5) + 2).padStart(2, '0')}`}))}), routing: async () => null});
   await h.ctx.runWeekly();
-  assert.match(h.S.weekly, /^\[자료 범위: 상신 100건 \(최대 100건 조회\) · 접수 이력은 조회되지 않았거나 기간이 일부여서 접수 실적이 일부일 수 있음 · 원본과 대조 필요\]/);
+  assert.match(h.S.weekly, /^\[자료 범위: 상신 1000건 · 자료가 1,000건에서 잘려 앞부분이 빠졌을 수 있습니다 · 접수 이력은 조회되지 않았거나 기간이 일부여서 접수 실적이 일부일 수 있음 · 원본과 대조 필요\]/);
   assert.match(h.S.weekly, /REPORT 20261102-20261106/);
 });
 

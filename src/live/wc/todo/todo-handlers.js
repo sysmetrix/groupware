@@ -85,13 +85,19 @@
   };
   async function tdToggleRun(id, want) {
     const t = todoFind(id); if (!t || t.done === want) return; // 누른 사이 새로 읽혀 이미 바뀌었으면 거꾸로 되돌리지 않는다
-    const undoable = !t.done && !(t.meta && t.meta.rp); // 반복 ToDo는 다음 회차가 이미 만들어져 되돌리지 않는다
-    if (undoable) pushUndo('완료 처리');
+    const owner = currentKey, rate = Number(t.rate) || 0;
     const r = await todoToggle(id, want);
-    if (!r.ok) { if (undoable) S.undo.pop(); toast(r.text); return; }
+    if (currentKey !== owner) return; // 저장하는 사이 계정이 바뀌었으면 새 계정의 되돌리기·목록에 남기지 않는다
+    if (!r.ok) { toast(r.text); return; }
     if (typeof todoEditorSyncDone === 'function') todoEditorSyncDone(id);
-    if (r.done && t.meta && t.meta.rp) toast(`완료했습니다. 다음 회차(${R.tdRepeatLabel(t.meta.rp)})를 만듭니다.`);
-    else if (r.done) { const u = S.undo.at(-1); if (u) u.after = () => todoToggle(id, false); toastUndo('완료했습니다(그룹웨어 ToDo 완료).'); }
+    if (r.done && t.meta && t.meta.rp) /* 다음 회차가 이미 만들어져 되돌리지 않는다 */ toast(`완료했습니다. 다음 회차(${R.tdRepeatLabel(t.meta.rp)})를 만듭니다.`);
+    else if (r.done) { // 되돌리기는 저장이 끝난 뒤에 만들어 바로 그 항목에 붙인다(두 건을 잇달아 끝내도 서로 섞이지 않게)
+      pushUndo('완료 처리');
+      const u = S.undo.at(-1), src = !!(r.src && r.src.length);
+      if (src) u.dmAdd = r.src;
+      u.after = async () => { const x = await todoToggle(id, false, rate); if (typeof todoWrapRefresh === 'function') todoWrapRefresh(); return x; };
+      toastUndo(src ? '완료했습니다. 연결된 메일·공지도 완료로 표시했습니다.' : '완료했습니다(그룹웨어 ToDo 완료).');
+    }
     else toast('완료를 취소했습니다.');
     { const b = typeof root === 'object' && root ? root.querySelector('#tdEd [data-act=tdToggle]') : null; if (b && b.dataset.id === id) { const d = !!r.done; b.classList.toggle('on', d); b.setAttribute('aria-pressed', String(d)); b.classList.remove('is-on'); b.innerHTML = ic('check') + (d ? '완료 취소' : '완료'); } }
   }

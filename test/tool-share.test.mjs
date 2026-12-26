@@ -36,6 +36,15 @@ test('요약만이면 제목과 이름이 나가지 않고, 제목까지여도 �
   assert.match(SH.shareAnswer({level: 'full', res: {ok: true, text: '가'.repeat(9000)}, max: 100}), /길어서 100자/);
 });
 
+test('결과보고 없는 계획서: 조회 묶음에 있고, 요약만이면 건수만 나간다', () => {
+  assert.equal(SH.shareBundleOf('list_missing_reports').id, SH.shareBundleOf('check_risks').id);
+  const res = {ok: true, text: '결과보고가 확인되지 않은 계획서는 2건입니다.', llm: 'x', data: {count: 2}, cards: [{type: 'list', title: '계획서', items: [{title: '모의 비밀 운영계획', sub: '예시부서-7'}]}]};
+  assert.match(chatSrc, /CHAT_LLM_SUMMARY = new Set\(.*'list_missing_reports'/);
+  const src = readFileSync(new URL('../src/live/wc/chat/tools-read.js', import.meta.url), 'utf8'), tool = src.slice(src.indexOf("name: 'list_missing_reports'")), llms = [...tool.slice(0, tool.indexOf('chatRegisterTool(')).matchAll(/llm: (`[^`]*`|'[^']*')/g)].map(m => m[1]);
+  assert.ok(llms.length >= 2); for (const x of llms) assert.doesNotMatch(x, /title|docNo|sub\b/, 'AI에 보내는 요약에는 건수만 넣는다');
+  const s = SH.shareAnswer({level: 'summary', label: '결과보고 없는 계획서', res, safe: false}); assert.match(s, /2건/); assert.doesNotMatch(s, /비밀|예시부서/);
+});
+
 const env = ({level = 'full', policy = true, dirty = false} = {}) => {
   const calls = [], pushed = [], went = [], st = {msgs: [], pending: {}};
   const tool = (name, run, params) => [name, {name, label: name, params: params || {type: 'object', properties: {}}, run: async (a, ctx) => { calls.push([name, a, st.autoTool]); return run(a, ctx); }}];

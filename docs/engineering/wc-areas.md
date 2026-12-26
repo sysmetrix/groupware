@@ -7,15 +7,15 @@
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | **core** | · | 9 | 41 | 18 | 4 | 10 | 46 | 6 | 14 | 13 | 20 | 8 |  |
-| **home** | 41 | · | 13 | 6 | 2 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
-| **todo** | 49 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
+| **home** | 41 | · | 15 | 6 | 3 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
+| **todo** | 49 | 6 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |
 | **schedule** | 34 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
-| **attendance** | 41 | 4 |  | 10 | · |  | 4 | 4 | 1 | 2 |  |  |  |
+| **attendance** | 41 | 4 |  | 11 | · |  | 4 | 4 | 1 | 2 |  |  |  |
 | **budget** | 41 | 2 | 7 | 1 |  | · | 3 | 16 | 1 | 2 |  |  |  |
 | **work** | 60 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
 | **drafting** | 24 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |
-| **chat** | 47 | 5 | 12 | 9 | 5 | 3 | 21 | 8 | 3 | · | 4 |  |  |
+| **chat** | 47 | 5 | 12 | 9 | 7 | 3 | 21 | 10 | 3 | · | 4 |  |  |
 | **settings** | 58 | 2 | 2 |  |  | 1 |  |  | 1 | 17 | · |  | 1 |
 | **policy** | 22 | 2 | 1 |  |  |  |  |  |  |  | 2 | · | 1 |
 | **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |
@@ -24,20 +24,20 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 871: 다른 영역 439, 같은 영역 다른 파일 336, 같은 파일 62, 조각 밖 34.
+전체 918: 다른 영역 456, 같은 영역 다른 파일 364, 같은 파일 64, 조각 밖 34.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
 | core | 140 | 91 | 38 | 2 | 9 |
-| home | 51 | 42 | 6 | 1 | 2 |
-| todo | 118 | 41 | 68 | 8 | 1 |
+| home | 55 | 46 | 6 | 1 | 2 |
+| todo | 130 | 43 | 76 | 10 | 1 |
 | schedule | 13 | 11 | 2 | 0 | 0 |
-| attendance | 59 | 27 | 31 | 0 | 1 |
+| attendance | 84 | 34 | 49 | 0 | 1 |
 | budget | 81 | 44 | 27 | 10 | 0 |
 | work | 60 | 36 | 10 | 7 | 7 |
 | drafting | 35 | 20 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
-| chat | 166 | 70 | 79 | 15 | 2 |
+| chat | 172 | 74 | 81 | 15 | 2 |
 | settings | 38 | 29 | 5 | 1 | 3 |
 | policy | 80 | 15 | 59 | 0 | 6 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
@@ -268,7 +268,7 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 57개.
+공개 이름 59개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -311,11 +311,13 @@
 | `todoHasChanges` | todo/todo-handlers.js | core |
 | `todoInput` | todo/todo-handlers.js | core |
 | `todoKanbanDrop` | todo/todo-views.js | core |
+| `todoLaterDay` | todo/todo-views.js | home |
 | `todoLinkFull` | todo/editor.js | core |
 | `todoLoad` | todo/todo.js | budget, chat, core, home, work |
 | `todoNavDue` | todo/editor.js | core, home |
 | `todoOpen` | todo/editor.js | budget, chat, core, schedule, work |
 | `todoRefreshList` | todo/todo.js | home |
+| `todoReportNow` | todo/report-sync.js | home |
 | `todoRow` | todo/todo.js | home |
 | `todoSave` | todo/todo.js | budget, core |
 | `todoSrcRemember` | todo/todo.js | home |
@@ -332,7 +334,7 @@
 
 ### schedule: 일정·예약: 달력, 직원 근태 레이어, 자원 예약, 구글 캘린더
 
-공개 이름 38개.
+공개 이름 39개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -359,6 +361,7 @@
 | `loadApps` | schedule/calendar.js | attendance, chat, core, drafting, work |
 | `myAppInfos` | schedule/calendar.js | attendance, chat, work |
 | `myDept` | schedule/calendar.js | attendance, budget, chat, work |
+| `resCarSlots` | schedule/resource.js | attendance |
 | `resEnsure` | schedule/resource.js | core |
 | `resForgetBookings` | schedule/resource.js | chat |
 | `resGo` | schedule/resource.js | core |
@@ -377,13 +380,15 @@
 
 ### attendance: 근태·연차: 근태 화면, 근태 신청 준비, 근무시간 표
 
-공개 이름 9개.
+공개 이름 11개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `attDayJudge` | attendance/attendance.js | core |
+| `attIsDayOff` | attendance/work-hours.js | chat |
 | `attPickBinder` | attendance/request.js | work |
 | `attTodayText` | attendance/attendance.js | chat, home |
+| `attUpcoming` | attendance/attendance.js | chat, home |
 | `leaveTypesText` | attendance/attendance.js | chat |
 | `loadAttendance` | attendance/attendance.js | core |
 | `quickAttendanceApplication` | attendance/request.js | chat, core |
@@ -499,10 +504,10 @@
 | `draftPlanListLoad` | drafting/payment-goods.js | budget |
 | `draftPlanRead` | drafting/payment-goods.js | budget |
 | `fillDraft` | drafting/draft-engine.js | work |
-| `getPendingPlansList` | drafting/draft-engine.js | home, todo |
+| `getPendingPlansList` | drafting/draft-engine.js | chat, home, todo |
 | `installGuard` | drafting/draft-engine.js | attendance, budget, chat, safety |
 | `learning` | drafting/draft-engine.js | safety |
-| `learnPatterns` | drafting/draft-engine.js | budget, todo |
+| `learnPatterns` | drafting/draft-engine.js | budget, chat, todo |
 | `openDraftFrame` | drafting/draft-engine.js | work |
 | `openPaymentHub` | drafting/payment-goods.js | budget, core |
 | `openResultPlanPicker` | drafting/draft-engine.js | chat, core |
@@ -524,7 +529,7 @@
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
-| `allowed` | safety/governance.js | attendance, chat, core, home, schedule, settings, work |
+| `allowed` | safety/governance.js | attendance, chat, core, home, schedule, settings, todo, work |
 | `autoUpdate` | safety/governance.js | core |
 | `autoUpdateApply` | safety/governance.js | core |
 | `checkUpdate` | safety/governance.js | core |
@@ -708,7 +713,7 @@
 | `S.ovSub` | core |  |  | 1 |
 | `S.homeRes` | home |  |  | 1 |
 | `S.lastClickKey` | home |  |  | 1 |
-| `S.lastRefresh` | core |  |  | 4 |
+| `S.lastRefresh` | core |  |  | 5 |
 | `S.loading` | core |  |  | 3 |
 | `S.mailDet` | work |  |  | 3 |
 | `S.mailDetBusy` | work |  |  | 2 |

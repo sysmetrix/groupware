@@ -14,6 +14,14 @@
     const sched = S.raw && S.raw.data && S.raw.data.schedule, {from, to} = whRange(month), h = S.att && S.att.hol && S.att.hol.month === month ? S.att.hol.list : [];
     return [...h, ...((sched && sched.holidays) || []), ...R.workHoursKrHolidays(from, to)];
   }
+  // 쉬는 날 판정(YYYY-MM-DD): 주말 + 그룹웨어 휴일 + 법정 공휴일·대체공휴일. 그룹웨어 목록에는 대체공휴일이 없어 늘 함께 본다.
+  const attHolidayName = iso => { const d8 = iso.replace(/-/g, ''), h = whHolidays(d8.slice(0, 6)).find(x => String(x.date).replace(/-/g, '').slice(0, 8) === d8); return h ? h.title || '휴일' : ''; };
+  const attIsDayOff = iso => [0, 6].includes(new Date(iso + 'T00:00:00Z').getUTCDay()) || !!attHolidayName(iso);
+  function attNextWorkday(iso) {
+    let d = attShiftIso(iso, 1);
+    for (let i = 0; i < 14 && attIsDayOff(d); i++) d = attShiftIso(d, 1);
+    return d;
+  }
   async function whLoadHolidays(month) {
     if (!/^\d{6}$/.test(String(month || '')) || (S.att.hol && S.att.hol.month === month && !S.att.hol.error) || typeof GW.holidays !== 'function') return;
     const {from, to} = whRange(month);
@@ -27,6 +35,14 @@
   function workHoursCalc(month, opt = {}) {
     const rows = opt.rows || (S.att && S.att.rows) || [];
     return R.workHoursMonth({month, infosOf: d8 => myAppInfos(d8), rows, holidays: whHolidays(month), today: today().replace(/-/g, ''), until: opt.until || '', punchOf: d8 => { const row = rows.find(x => x.date === d8); return row ? {come: row.come || '', leave: row.leave || ''} : null; }, marks: (S.settings && S.settings.whMarks) || {}});
+  }
+  // 시간외 신청 창: 이 신청을 더한 그 주의 근무시간이 52시간을 넘을 때만 한 줄. 신청 자료를 읽지 못했으면 말하지 않는다(겹침 안내가 대신 알린다). 신청을 막지 않는다.
+  function attWeekNote(st, kind) {
+    const iso = String(st.s || '').slice(0, 10), s = String(st.s || '').slice(11, 16), e = String(st.e || '').slice(11, 16), m = iso.slice(0, 4) + iso.slice(5, 7);
+    if (!s || !e || typeof R.workWeekWith !== 'function') return '';
+    const rows = (S.att && S.att.month === m && S.att.rows) || S.raw?.data?.attendance?.overtime?.days || [], row = d8 => rows.find(x => x.date === d8);
+    const w = R.workWeekWith({date: iso, item: kind, time: `${s}~${e}`, infosOf: myAppInfos, rows, holidays: whHolidays(m), today: today().replace(/-/g, ''), punchOf: d8 => { const r = row(d8); return r ? {come: r.come || '', leave: r.leave || ''} : null; }, marks: (S.settings && S.settings.whMarks) || {}});
+    return w && w.total > 52 ? `이 신청을 더하면 ${w.range} 근무시간이 ${w.total}시간입니다(주 52시간 초과).` : '';
   }
   // 근태 화면 위쪽 카드용: 이번 달 근무·초과 시간(신청서 기준). 읽지 못했으면 null
   // v1.69: 오늘은 근무 종료 시각(설정의 근무 시간)이 지나야 센다. 아침에 오늘 8시간이 미리 들어가지 않게 upTo('오늘'|'어제')를 함께 돌려준다.

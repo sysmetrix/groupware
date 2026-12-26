@@ -11,7 +11,7 @@ function setup(todo, toggleResults) {
   const toasts = [], calls = [];
   const S = {undo: [], hidden: {}, snooze: {}, plan: {}, todos: [], todosGw: true, settings: {}};
   const c = {
-    S, HOME_ACTS: {}, R: {tdRepeatLabel: () => '매주'}, toasts, calls,
+    S, currentKey: 'u1', HOME_ACTS: {}, R: {tdRepeatLabel: () => '매주'}, toasts, calls,
     todoFind: () => todo,
     pushUndo: label => S.undo.push({label, hidden: {}, snooze: {}, plan: {}, todos: []}),
     todoToggle: async (id, done) => { calls.push([id, done]); return toggleResults.shift(); },

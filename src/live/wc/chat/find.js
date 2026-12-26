@@ -76,6 +76,8 @@
   // "오늘 몇 시에 퇴근해야 돼?" → 출근 기록 + 9시간(점심 1시간 포함)
   { const def = CHAT_TOOLS.get('get_work_hours'); if (def) { const run0 = def.run; def.params = {type: 'object', properties: {leave_time: {type: 'boolean'}}}; def.run = async (a, ctx) => {
     if (!a.leave_time || !S.raw) return run0(a, ctx);
+    const past = ctx && ctx.userText && typeof R.chatParseDate === 'function' ? R.chatParseDate(ctx.userText, new Date()) : null; // 지난 날짜를 물었으면 오늘 기록으로 답하지 않는다
+    if (past && !past.end && past.date < today() && CHAT_TOOLS.has('get_my_attendance')) return CHAT_TOOLS.get('get_my_attendance').run({date: past.date}, ctx);
     const t = today(), day = R.homeDayInfo({date: t, holidays: (S.raw.data.schedule && S.raw.data.schedule.holidays) || []});
     if (day.weekend || day.holiday) return {ok: true, text: `오늘 ${chatMd(t)}은 ${day.holiday || '주말'}이라 근무일이 아닙니다.`};
     const td = (S.raw.data.attendance || {}).today || {}, c = chatHm4(td.come);

@@ -7,17 +7,14 @@
   const ATT_LEAVE_KINDS = ['연차', '오전반차', '오후반차', '외출', '조퇴', '대체휴가', '보상휴가', '오전반차(보상)', '오후반차(보상)'];
   const ATT_KINDS = {trip: ['관내출장', '관외출장'], leave: ATT_LEAVE_KINDS, overtime: ['연장근무', '휴일근무', '조기근무'], swap: ['대체휴가 부여', '대체휴무일 지정']};
   const ATT_TRANSPORTS = ['대중교통', '자가용', '관용차량'];
-  // v1.12.0: 고른 기간(최대 14일)에 이미 낸 내 근태 신청을 찾아 한 줄로 알린다. 자료가 없으면 말하지 않는다.
+  // 고른 시간과 실제로 겹치는 내 근태 신청을 알린다. 신청을 읽는 중이거나 읽지 못했으면 없다고 하지 않고 그대로 말한다.
   function attOverlapNote(st) {
-    if (typeof myAppInfos !== 'function') return '';
-    const a = String(st.s || '').slice(0, 10), b = String(st.e || st.s || '').slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(a)) return '';
-    const out = [];
-    for (let i = 0, t = Date.parse(a + 'T00:00:00Z'), end = Date.parse((/^\d{4}-\d{2}-\d{2}$/.test(b) ? b : a) + 'T00:00:00Z'); i < 14 && t <= end; i++, t += 86400000) {
-      const d = new Date(t).toISOString().slice(0, 10), l = myAppInfos(d.replace(/-/g, '')) || [];
-      for (const x of l) if (x && x.item) out.push(`${Number(d.slice(5, 7))}/${Number(d.slice(8))} ${x.item}${x.time ? ' ' + x.time : ''}`);
-    }
-    return out.length ? '같은 기간에 이미 낸 신청이 있습니다: ' + [...new Set(out)].slice(0, 3).join(', ') + '. ' : '';
+    const a = String(st.s || '').slice(0, 10), b = typeof attCanMultiDay === 'function' && attCanMultiDay(st.type, st.kind) ? String(st.e || '').slice(0, 10) || a : a;
+    if (typeof myAppInfos !== 'function' || typeof R.attOverlaps !== 'function' || !/^\d{4}-\d{2}-\d{2}$/.test(a)) return '';
+    if (myAppInfos('') === null) return !GW.teamPlanned ? '' : typeof appsError === 'function' && appsError() ? '이미 낸 신청을 읽지 못해 겹치는지 확인하지 못했습니다. ' : '이미 낸 신청을 확인하는 중입니다. ';
+    const [ts, te, fixed] = attTimesOf(st.type, st.kind), time = {start: fixed ? ts : String(st.s).slice(11, 16) || ts, end: fixed ? te : String(st.e || '').slice(11, 16), infosOf: myAppInfos};
+    const all = st.type === 'swap' && b !== a ? [a, b].flatMap(from => R.attOverlaps({from, ...time})) : R.attOverlaps({from: a, to: b, ...time});
+    return [['시간이 겹치는 신청이 있습니다', all.filter(x => !x.unknown)], ['시각을 알 수 없는 신청이 있어 겹치는지 확인하세요', all.filter(x => x.unknown)]].map(([t, l]) => l.length ? t + ': ' + l.slice(0, 3).map(x => `${Number(x.date.slice(5, 7))}/${Number(x.date.slice(8))} ${x.item}${x.time ? ' ' + x.time : ''}`).join(', ') + (l.length > 3 ? ` 외 ${l.length - 3}건` : '') + '. ' : '').join('');
   }
   // 종류별 기본 시각 [시작, 종료, 신청서에서 시간이 고정되는가]. 고정 종류는 신청서의 시간칸이 잠겨 있어 날짜만 반영한다.
   // 기록물철: 설정 > 근태 신청 기록물철의 부서 이름(없으면 재단 기본 두 곳)으로 `근무상황부(부서)` 목록을 만든다.
@@ -79,25 +76,25 @@
         const field = (label, inner, cls = '') => '<label class="att-field ' + cls + '"><span class="att-field-lbl">' + label + '</span>' + inner + '</label>';
         const choices = (id, label, opts, cur, level = '') => '<div class="att-choice-field ' + level + '"><div class="att-choice-label" id="' + id + '_label">' + esc(label) + '</div><div class="att-choices" role="radiogroup" aria-labelledby="' + id + '_label">' + opts.map(([v, t]) => '<label class="att-choice"><input type="radio" name="' + id + '" value="' + esc(v) + '"' + (v === cur ? ' checked' : '') + '><span>' + esc(t) + '</span></label>').join('') + '</div></div>';
         const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b; };
-        const wkWarn = st.type === 'swap' ? (typeof attSwapWarn === 'function' ? attSwapWarn(st) : '') : st.type !== 'overtime' && [st.s, st.e].some(v => /^\d{4}-\d{2}-\d{2}/.test(v || '') && [0, 6].includes(new Date(String(v).slice(0, 10) + 'T00:00:00Z').getUTCDay())) ? '고른 날짜에 토·일요일이 들어 있습니다. 날짜를 확인하세요.' : '';
-        const note = attOverlapNote(st) + wkWarn;
+        const noteHtml = () => { const wkWarn = typeof attDateWarn === 'function' ? attDateWarn(st, kindOf()) : ''; const note = attOverlapNote(st) + wkWarn; return note.trim() ? '<div class="' + (/^이미 낸 신청을 확인하는 중입니다\. $/.test(note) ? 'att-hint' : 'att-alert') + '" id="att_note" role="status">' + esc(note.trim()) + '</div>' : '<div id="att_note" role="status" class="vh">' + esc(fixedTip) + '</div>'; };
+        const recentHtml = () => typeof attRecentTripsHtml === 'function' ? attRecentTripsHtml() : '', carPaint = () => { if (typeof attCarPaint === 'function') attCarPaint(st, ui, () => !settled); };
         const fixedTip = fixed ? '“' + st.kind + '”' + josa(st.kind, '은', '는') + ' 신청서에서 시간이 ' + ts + '~' + te + '로 고정됩니다.' : '';
-        const alertHtml = note.trim() ? '<div class="att-alert" id="att_note" role="status">' + esc(note.trim()) + '</div>' : '<div id="att_note" role="status" class="vh">' + esc(fixedTip) + '</div>';
+        ui.late = () => { const box = $('#att_note_box'); if (settled || !box) return; box.innerHTML = noteHtml(); const rt = $('#att_recent'); if (rt) rt.innerHTML = recentHtml(); };
         const summaryTxt = typeof attLiveSummary === 'function' ? attLiveSummary(st, fixed, ts, te) : '';
         const schedHtml = typeof attScheduleSectionHtml === 'function' ? attScheduleSectionHtml(st, ui, fixed, ts, te) : '';
         const detailHtml = st.type === 'trip'
-          ? '<div class="att-grid2">' + field('방문처', inp('att_visit', st.visit, '예) 부천시청')) + field('출장목적', inp('att_purpose', st.purpose, '예) 업무 협의')) + '</div>'
+          ? '<div id="att_recent">' + recentHtml() + '</div><div class="att-grid2">' + field('방문처', inp('att_visit', st.visit, '예) 부천시청')) + field('출장목적', inp('att_purpose', st.purpose, '예) 업무 협의')) + '</div>'
             + field('업무내용 <span class="att-opt">비우면 출장목적과 같게</span>', inp('att_content', st.content, '예) 청소년 정책 협의 회의 참석'))
-            + choices('att_tr', '교통수단', [['', '선택 안 함'], ...ATT_TRANSPORTS.map(t => [t, t])], st.transport, 'att-choice-compact')
+            + choices('att_tr', '교통수단', [['', '선택 안 함'], ...ATT_TRANSPORTS.map(t => [t, t])], st.transport, 'att-choice-compact') + '<div class="att-hint" id="att_car" role="status"></div>'
           : field(`비고(사유) <span class="att-opt">${st.type === 'leave' ? '선택' : '필수'}</span>`, inp('att_reason', st.reason, st.type === 'overtime' ? '예) 결과보고서 작성' : st.type === 'swap' ? '예) 행사 운영을 위한 휴일 근무' : '예) 개인 사유'));
         ov.innerHTML = '<div class="modal" data-act="closeOverlay"><div class="dlg att-dlg" data-stop="1" role="dialog" aria-label="근태 신청 준비">'
           + '<div class="att-head"><div class="att-head-main"><h2>근태 신청 준비</h2><div class="att-summary" id="att_summary" aria-live="polite">' + esc(summaryTxt) + '</div></div><button type="button" class="btn icon ghost att-x" data-att-act="closeDlg" aria-label="닫기">' + ic('x') + '</button></div>'
           + '<div class="att-body">'
           + choices('att_type', '신청 유형', ATT_TYPES, st.type, 'att-choice-primary att-seg')
-          + '<div class="att-sec att-kind-row">' + choices('att_kind', '종류', ATT_KINDS[st.type].map(k => [k, k]), st.kind, 'att-choice-compact')
+          + '<div class="att-sec att-kind-row">' + choices('att_kind', '종류', ATT_KINDS[st.type].map(k => [k, k]), st.kind, 'att-choice-compact') + (st.usual && st.usual === st.kind ? '<span class="att-basis">최근 신청 기준</span>' : '')
           + (st.type === 'overtime' ? choices('att_pay', '구분', [['수당', '수당'], ['보상', '보상']], st.pay, 'att-choice-compact att-pay-inline') : '') + '</div>'
           + (st.type === 'leave' ? '<section class="att-leave-preview" aria-label="휴가 잔여"><div id="att_leave_preview" role="status"></div><button type="button" class="btn sm ghost" data-att-act="leaveRefresh">잔여 새로 확인</button></section>' : '')
-          + '<div class="att-sec">' + schedHtml + alertHtml + '<div class="att-ctx" id="att_ctx" role="status"></div></div>'
+          + '<div class="att-sec">' + schedHtml + '<div id="att_note_box">' + noteHtml() + '</div><div class="att-ctx" id="att_ctx" role="status"></div></div>'
           + '<div class="att-sec">' + detailHtml + '</div>'
           + '<div class="att-sec att-meta-sec">'
           + choices('att_binder', '기록물철', attBinders().map(b => [b, b.slice(6, -1)]), st.binder || '', 'att-choice-compact att-binder-row')
@@ -107,15 +104,16 @@
           + '<div class="att-foot"><div class="att-foot-msg"><div id="att_err" role="alert"></div><span class="att-hint">그룹웨어에 신청을 저장하고 결재창까지 엽니다 · 마지막 [결재]는 직접</span></div><div class="att-foot-acts"><button type="button" class="btn" id="askNo">취소</button><button type="button" class="btn primary" id="askOk">신청하고 결재창 열기</button></div></div>'
           + '</div></div>';
         if (typeof attMarkTyped === 'function') attMarkTyped(ui, st, ov);
-        if (typeof attCtxPaint === 'function') attCtxPaint(st);
+        if (typeof attCtxPaint === 'function') attCtxPaint(st); carPaint();
         const bodyEl = ov.querySelector('.att-body');
         if (bodyEl && prevScroll) bodyEl.scrollTop = prevScroll;
         const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
         const err = t => { const x = $('#att_err'); if (x) x.textContent = t; };
         const dlg = ov.querySelector('.att-dlg');
-        ov.querySelectorAll('input[name="att_type"]').forEach(b => b.addEventListener('change', () => { read(); if (st.kind === '보상휴가') st.timeTouched = false; st.type = b.value; st.kind = ATT_KINDS[st.type][0]; st.titleTouched = false; ui.tp = ''; setDefaults(); retitle(); paint(); ov.querySelector('input[name="att_type"]:checked')?.focus(); }));
-        ov.querySelectorAll('input[name="att_kind"]').forEach(b => b.addEventListener('change', () => { const wasReward = st.kind === '보상휴가'; read(); if (wasReward || st.kind === '보상휴가') st.timeTouched = false; ui.tp = ''; setDefaults(); retitle(); paint(); ov.querySelector('input[name="att_kind"]:checked')?.focus(); }));
+        ov.querySelectorAll('input[name="att_type"]').forEach(b => b.addEventListener('change', () => { read(); st.timeTouched = false; st.auto = true; st.type = b.value; Object.assign(st, typeof attStartKind === 'function' ? attStartKind(st.type, String(st.s).slice(0, 10)) : {kind: ATT_KINDS[st.type][0], usual: ''}); st.titleTouched = false; ui.tp = ''; setDefaults(); retitle(); paint(); ov.querySelector('input[name="att_type"]:checked')?.focus(); }));
+        ov.querySelectorAll('input[name="att_kind"]').forEach(b => b.addEventListener('change', () => { const wasReward = st.kind === '보상휴가'; read(); st.auto = false; if (wasReward || st.kind === '보상휴가') st.timeTouched = false; ui.tp = ''; setDefaults(); retitle(); paint(); ov.querySelector('input[name="att_kind"]:checked')?.focus(); }));
         ov.querySelectorAll('input[name="att_pay"]').forEach(b => b.addEventListener('change', () => { read(); retitle(); paint(); ov.querySelector('input[name="att_pay"]:checked')?.focus(); }));
+        ov.querySelectorAll('input[name="att_tr"]').forEach(b => b.addEventListener('change', () => { read(); ui.car = null; carPaint(); }));
         ov.querySelectorAll('input[name="att_binder"]').forEach(b => b.addEventListener('change', () => { read(); err(''); }));
         for (const did of ['#att_s_d', '#att_e_d']) on(did, 'change', () => {
           read();
@@ -124,9 +122,9 @@
           if (dE < dS) dE = dS;
           const sT = String(st.s || '').slice(11, 16) || ts;
           const eT = st.e ? String(st.e).slice(11, 16) : '';
-          st.s = dS + 'T' + sT;
+          const was = st.s; st.s = dS + 'T' + sT;
           st.e = eT ? dE + 'T' + eT : '';
-          retitle(); paint();
+          if (typeof attRekind === 'function' && attRekind(st, was)) setDefaults(); retitle(); paint();
         });
         on('#att_title', 'input', () => { const v = ($('#att_title').value || '').trim(); st.titleTouched = !!v; if (!v) retitle(); });
         if (dlg) {
@@ -138,14 +136,15 @@
             if (act === 'leaveRefresh') { loadLeave(true); return; }
             read();
             if (act === 'binderEdit' || act === 'binderSave') { attBinderAct(act, st, ui, paint, ov); return; }
+            if (act === 'recentTrip') { st.visit = st.visit || btn.dataset.place; st.purpose = st.purpose || btn.dataset.reason; paint(); return; }
             if (act === 'quickDate') {
               const iso = btn.dataset.v;
               if (!iso) return;
               const sT = String(st.s || '').slice(11, 16) || ts;
               const eT = st.e ? String(st.e).slice(11, 16) : (st.type === 'overtime' ? '' : te);
-              st.s = iso + 'T' + sT;
+              const was = st.s; st.s = iso + 'T' + sT;
               st.e = eT ? iso + 'T' + eT : '';
-              retitle(); paint(); return;
+              if (typeof attRekind === 'function' && attRekind(st, was)) setDefaults(); retitle(); paint(); return;
             }
             if (act === 'quickSpan') {
               const n = Number(btn.dataset.v) || 1;
@@ -269,7 +268,7 @@
         obs.observe(ov, {childList: true});
         if (!ov.dataset.attFocused) { ov.dataset.attFocused = '1'; setTimeout(() => { const i = ov.querySelector('input[name="att_type"]:checked'); if (i) i.focus(); }, 30); }
       };
-      setDefaults(); if (!(st.reopened && st.title)) retitle(); paint(); }); // 다시 연 창은 보던 제목 그대로
+      setDefaults(); if (!(st.reopened && st.title)) retitle(); paint(); if (typeof myAppInfos === 'function' && myAppInfos('') === null && GW.teamPlanned) { const f = () => ui.late(); loadApps().then(f, f); } }); // 다시 연 창은 보던 제목 그대로
   }
 
   let attAskSeq = 0, attLastPop = null; // attLastPop: 마지막으로 연 전자결재 창(닫혔는지만 본다)
@@ -282,8 +281,8 @@
     const selDate = sel && sel.type === 'attendance' ? String(sel.when || '').slice(0, 10) : '';
     // 근태 달력에서 날짜를 고른 뒤 신청하면 그 날짜를 기본값으로 쓴다(오늘로 되돌아가지 않게).
     const pickedDay = S.view === 'attendance' && S.att && /^\d{8}$/.test(S.att.day || '') ? `${S.att.day.slice(0, 4)}-${S.att.day.slice(4, 6)}-${S.att.day.slice(6)}` : '';
-    // v1.11.0: 주말엔 다음 평일
-    const wkNext = type !== 'overtime' && type !== 'swap' && typeof R.homeDayInfo === 'function' ? (d => d.weekend ? d.next : '')(R.homeDayInfo({date: today})) : '';
+    // v1.11.0: 쉬는 날(주말·공휴일)엔 다음 근무일
+    const wkNext = type !== 'overtime' && type !== 'swap' && typeof attIsDayOff === 'function' && typeof attNextWorkday === 'function' && attIsDayOff(today) ? attNextWorkday(today) : '';
     const d0 = attYmd(preset.date) || selDate || pickedDay || wkNext || today; let d1 = attYmd(preset.to) || (type === 'swap' && typeof attSwapNextWorkday === 'function' ? attSwapNextWorkday(d0) : d0);
     // 내 지난 근태 신청 제목에서 제목 형식을 배운다(목록을 못 읽으면 기본 형식)
     const mark = typeof overlayMark === 'function' ? overlayMark() : 0;
@@ -292,12 +291,13 @@
     if (typeof overlayLive === 'function' && !overlayLive(mark)) { toast('다른 창이 열려 있어 근태 신청 창을 띄우지 않았습니다.'); if (preset.draft && typeof attReopenToastBtn === 'function') attReopenToastBtn(preset.draft); return; }
     const model = ap ? R.learnAttendanceTitles(ap.apps, ap.me) : null;
     const pk = String(preset.kind || '').replace(/\s+/g, '');
-    const kind = type === 'trip' ? (/관외/.test(pk) ? '관외출장' : '관내출장') : type === 'leave' ? ([...ATT_LEAVE_KINDS].sort((x, y) => y.length - x.length).find(k => pk.includes(k)) || '연차') : type === 'swap' ? (/지정|휴무일/.test(pk) ? ATT_KINDS.swap[1] : ATT_KINDS.swap[0]) : (/휴일/.test(pk) ? '휴일근무' : /조기/.test(pk) ? '조기근무' : '연장근무');
+    const first = preset.kind === undefined && typeof attStartKind === 'function' ? attStartKind(type, d0) : {usual: ''}; // 종류를 말하지 않았을 때만 최근에 자주 쓴 종류로 시작한다
+    const kind = type === 'trip' ? (/관외/.test(pk) ? '관외출장' : '관내출장') : type === 'leave' ? ([...ATT_LEAVE_KINDS].sort((x, y) => y.length - x.length).find(k => pk.includes(k)) || first.usual || '연차') : type === 'swap' ? (/지정|휴무일/.test(pk) ? ATT_KINDS.swap[1] : ATT_KINDS.swap[0]) : (/조기/.test(pk) ? '조기근무' : /휴일/.test(pk) || typeof attIsDayOff === 'function' && attIsDayOff(d0) ? '휴일근무' : '연장근무');
     const tp = String(preset.time || '').match(/(\d{1,2}):?(\d{2})\s*[~\-–]\s*(\d{1,2}):?(\d{2})/);
     const hh = (h, m) => String(h).padStart(2, '0') + ':' + m;
     const tr = ATT_TRANSPORTS.find(t => String(preset.transport || '').includes(t.slice(0, 2))) || '';
     const savedBinder = typeof attReadBinder === 'function' ? attReadBinder() : '';
-    const st = {type, kind, pay: /보상/.test(String(preset.pay || '') + pk) ? '보상' : '수당', s: d0 + 'T09:00', e: d1 + 'T18:00', visit: preset.visit || '', purpose: preset.purpose || '', content: preset.content || '', reason: preset.reason || '', transport: tr, binder: preset.binder || savedBinder, title: '', basis: '', titleTouched: false, timeTouched: !!tp, owner: S.userKey};
+    const st = {type, kind, usual: first.usual, auto: type === 'overtime' ? !/조기|휴일/.test(pk) : preset.kind === undefined, pay: /보상/.test(String(preset.pay || '') + pk) ? '보상' : '수당', s: d0 + 'T09:00', e: d1 + 'T18:00', visit: preset.visit || '', purpose: preset.purpose || '', content: preset.content || '', reason: preset.reason || '', transport: tr, binder: preset.binder || savedBinder, title: '', basis: '', titleTouched: false, timeTouched: !!tp, owner: S.userKey};
     if (tp) { st.s = d0 + 'T' + hh(tp[1], tp[2]); st.e = (kind === '보상휴가' ? d1 : d0) + 'T' + hh(tp[3], tp[4]); }
     if (preset.draft && !(typeof attReopenApply === 'function' && attReopenApply(st, preset.draft))) return; // 적은 값으로 다시 열기
     const end = typeof usageTask === 'function' ? usageTask('attendance') : () => {}; const spec = await askAttendance(st, model); if (!spec) { end('quit'); return; } if (typeof attReopenKeep === 'function') attReopenKeep(spec, st);

@@ -2,6 +2,7 @@
 // core/events.js 의 default 가 data-act 이름으로 HOME_ACTS 를 부른다. 처리기는 (el, v, e) 를 받으며, 예전 case 의 break 는 return 이다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   HOME_ACTS.attLvOpen = () => { S.att.lvOpen = !S.att.lvOpen; renderMain(); root.querySelector('[data-act="attLvOpen"]')?.focus(); };
+  HOME_ACTS.attLvYear = () => { attPrevToggle(); };
   HOME_ACTS.quickAtt = (el, v, e) => { quickAttendanceApplication(el.dataset.t, /^\d{8}$/.test(v || '') ? {date: ymd8(v)} : {}); };
   HOME_ACTS.attReopen = (el, v) => { attReopenOpen(v); }; // 결과 창·알림의 [적은 값으로 다시 열기]: 준비 창만 다시 연다
   HOME_ACTS.goAttendanceDay = (el, v, e) => { if (!go('attendance')) return; S.att.day = v; if (S.att.month !== v.slice(0, 6)) { S.att.rows = null; S.att.month = v.slice(0, 6); loadAttendance(v.slice(0, 6)); } else renderMain(); HOME_ACTS.attJump(null, 'cal'); };
@@ -25,7 +26,7 @@
     if (el.disabled) return;
     if (!attHistTable().count) { toast('내려받을 내역이 없습니다.'); return; }
     // 문서번호(일자)를 붙이려고 올해 내 상신 문서를 읽는다(읽기 전용). 못 읽으면 문서번호 칸에 '확인 불가'로 두고 그대로 만든다
-    const y = (S.raw && S.raw.data && S.raw.data.leave && S.raw.data.leave.year) || String(R.kstNow(new Date()).y);
+    const y = attHistTable().year;
     let docs = null; el.disabled = true; const label = el.innerHTML; el.textContent = '문서번호 찾는 중…';
     try { docs = (await GW.submittedRange({from: `${y}0101`, to: `${y}1231`, size: 1000})).docs; } catch { docs = null; }
     finally { el.disabled = false; el.innerHTML = label; }

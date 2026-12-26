@@ -1,7 +1,8 @@
 // GW 비서 · 홈 모델(순수 함수). 화면/DOM/브라우저 값에 의존하지 않는다.
 // briefing.mjs 뒤에 이어 붙어 한 범위로 번들되므로 import 금지, 비공개 이름은 hmo 접두, 내보내기 이름은 homeXxx.
-import {dayNumber, kstNow} from './briefing.mjs';
+import {approvalStatus, dayNumber, kstNow} from './briefing.mjs';
 import {budgetFlag, budgetRate} from './budget-model.mjs';
+import {workHoursKrHolidays} from './work-hours.mjs';
 
 const hmoN = v => (Number.isFinite(Number(v)) ? Math.max(0, Math.trunc(Number(v))) : 0);
 const hmoCut = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -430,19 +431,22 @@ export function homeTimedQuestion(nowMin, wh, workday = true) {
 // 홈: 내 상신문서 결재 지연, 퇴근 정리
 // ---------------------------------------------------------------------------
 // 내 상신문서 중 결재가 끝나지 않았는데 오래 머문 것. 상태 문구 예: "결재중(결재자 이름)"
-export function stalledSubmitted(docs = [], now = new Date(), {days = 2} = {}) {
-  const today = dayNumber(kstNow(now).date);
+// 결재중인지는 상신문서 목록의 상태 칩과 같은 기준(approvalStatus)으로 본다(상신대기·취소·삭제·부결은 아니다).
+// age·days 는 근무일로 센다(주말, 법정 공휴일, holidays 로 받은 그룹웨어 휴일은 빼고). 내가 접수한 문서는 내가 올린 것이 아니라 뺀다.
+export function stalledSubmitted(docs = [], now = new Date(), {days = 2, holidays = []} = {}) {
+  const t0 = kstNow(now).date, today = dayNumber(t0), y = Number(t0.slice(0, 4));
+  const off = new Set([...workHoursKrHolidays(`${y - 1}0101`, `${y}1231`), ...(Array.isArray(holidays) ? holidays : [])].map(h => String(h && h.date ? h.date : h).replace(/\D/g, '').slice(0, 8)));
+  const workdays = from => { let n = 0; for (let i = Math.max(from, today - 400) + 1; i <= today; i++) { const x = new Date(i * 86400000), w = x.getUTCDay(); if (w && w !== 6 && !off.has(x.toISOString().slice(0, 10).replace(/-/g, ''))) n++; } return n; };
   const out = [];
   for (const d of Array.isArray(docs) ? docs : []) {
-    if (!d) continue;
-    const st = String(d.status || '');
-    if (/결재완료|완료|반려|회수|종결|시행|접수|임시/.test(st) || !st) continue;
+    if (!d || d.form === '접수문서') continue;
+    const st = String(d.status || ''), info = approvalStatus(d);
+    if (info.kind !== 'going') continue;
     const m = String(d.date || '').match(/^(\d{4}-\d{2}-\d{2})/);
     if (!m) continue;
-    const age = today - dayNumber(m[1]);
+    const age = workdays(dayNumber(m[1]));
     if (age < days) continue;
-    const who = (st.match(/\(([^)]+)\)/) || [])[1] || '';
-    out.push({title: String(d.title || '').slice(0, 80), docNo: d.docNo || '', form: d.form || '', status: st, who, age, date: m[1], url: d.url || ''});
+    out.push({docId: d.docId || '', title: String(d.title || '').slice(0, 80), docNo: d.docNo || '', form: d.form || '', status: st, who: info.who, age, date: m[1], url: d.url || ''});
   }
   return out.sort((a, b) => b.age - a.age);
 }
