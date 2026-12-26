@@ -350,6 +350,8 @@
         "openAi",
         "openCommandConsole",
         "parseKoreanDate",
+        "shareGate",
+        "shareLevel",
         "shareNote",
         "teamAreaBtn",
         "teamDraftConsentText",

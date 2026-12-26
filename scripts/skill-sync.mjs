@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {packMcp} from './lib/mcp-pack.mjs';
+import {packFiles} from './lib/mcp-pack.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 2026-12-06 groupware_Skills 에서 bwyf-groupware-live 를 bwyf-groupware 로 합쳤다. 아직 동기화하지 않은 PC는 예전 폴더를 쓴다.
@@ -25,6 +25,6 @@ try {
   const file = path.join(target, 'gw-live.js');
   const sha = createHash('sha256').update(readFileSync(file)).digest('hex');
   const version = (readFileSync(file, 'utf8').slice(0, 200).match(/live bundle v(\d+\.\d+\.\d+)/) || [])[1] || '?';
-  writeFileSync(path.join(target, 'gw-mcp.mjs'), packMcp(root)); // 다른 AI 도구용 MCP 서버(docs/engineering/share-tools.md)
+  for (const [name, text] of Object.entries(packFiles(root))) writeFileSync(path.join(target, name), text); // 명령줄과 MCP 서버(docs/engineering/share-tools.md)
   console.log(`스킬 사본을 v${version}(sha256 ${sha.slice(0, 12)})로 바꿨습니다: ${file}`);
 } finally { rmSync(out, {recursive: true, force: true}); }

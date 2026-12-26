@@ -9,7 +9,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.247.2';
+  const VERSION = '1.248.0';
   let api = null;
   // 시작 시간 재기(core/usage.js). hid: 재는 동안 탭이 한 번이라도 가려졌는지
   const startWatch = () => { const w = {at: performance.now(), wall: Date.now(), hid: document.hidden}; document.addEventListener('visibilitychange', () => { w.hid = true; }, {once: true}); return w; };
@@ -32,6 +32,8 @@
     // 다른 AI 도구에서 쓰기(chat/share.js): 기능 묶음 목록과 실행. 설정이 꺼져 있으면(기본) 자료를 주지 않는다.
     tools() { if (!api) { api = boot(); api.refresh({silent: true}).catch(() => {}); } return api.tools(); },
     tool(name, args, opt) { if (!api) { api = boot(); api.refresh({silent: true}).catch(() => {}); } return api.tool(name, args, opt); },
+    // 비서 안에서 일어난 일(core/hooks.js): 새 메일·결재, 확인 카드 결과, 임시저장 등. 같은 페이지에서는 window 의 'bwyfgw:event' 로도 받는다.
+    events(opt) { if (!api) { api = boot(); api.refresh({silent: true}).catch(() => {}); } return api.events(opt); },
   };
   if (window.BWYFGW_WC && typeof window.BWYFGW_WC.destroy === 'function') { try { window.BWYFGW_WC.destroy(); } catch {} }
   window.BWYFGW_WC = Object.freeze(lazy);
@@ -45,7 +47,7 @@
   startReady();
   return {open, close, destroy, refresh,
     state: () => ({booted: true, open: S.open, view: S.view, loading: S.loading, error: S.error, actions: S.a ? S.a.actions.length : 0, high: S.a ? S.a.summary.high : 0, focus: S.focus ? {i: S.focus.i, n: S.focus.keys.length} : null, lastRefresh: S.lastRefresh}),
-    gsyncPlan: gsyncPlanForAgent, gsyncImport, tools: shareList, tool: shareCall,
+    gsyncPlan: gsyncPlanForAgent, gsyncImport, tools: shareList, tool: shareCall, events: shareEvents,
     debug: () => ({view: S.view, sel: S.sel, paneUrl: S.pane.url, mounted: S.pane.mounted, multi: [...S.multi], todos: S.todos.length, plan: Object.keys(S.plan).length, hidden: Object.keys(S.hidden).length, undo: S.undo.length})};
   }
 })();

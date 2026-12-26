@@ -210,16 +210,17 @@
   }
 
   // ---------- 확인 카드 ----------
+  const chatCardHook = (id, card, status) => { if (typeof hookEmit === 'function') hookEmit('card.closed', {card: id, status, items: [{title: card.title, sub: card.result}]}); };
   function chatCancel(id) {
     const st = chatState(), p = st.pending[id];
     if (!p) return;
-    delete st.pending[id]; p.card.state = 'cancel'; chatRefresh();
+    delete st.pending[id]; p.card.state = 'cancel'; chatCardHook(id, p.card, 'cancel'); chatRefresh();
   }
   async function chatConfirm(id, ev) {
     const st = chatState(), p = st.pending[id], owner = S.userKey;
     if (!p) { toast('이 확인 카드는 더 이상 유효하지 않습니다. 다시 요청해 주세요.'); return; }
     if (ev && ev.isTrusted === false) return;
-    if (Date.now() - p.at > 10 * 60000) { delete st.pending[id]; p.card.state = 'cancel'; p.card.result = ''; chatRefresh(); toast('시간이 지나 취소되었습니다. 다시 요청해 주세요.'); return; }
+    if (Date.now() - p.at > 10 * 60000) { delete st.pending[id]; p.card.state = 'cancel'; p.card.result = ''; chatCardHook(id, p.card, 'expired'); chatRefresh(); toast('시간이 지나 취소되었습니다. 다시 요청해 주세요.'); return; }
     if (!(navigator.userActivation && navigator.userActivation.isActive)) { toast('화면의 버튼을 직접 눌러 주세요.'); return; }
     delete st.pending[id]; p.card.state = 'running'; p.card.result = '진행 중…'; chatRefresh();
     try {
@@ -230,7 +231,7 @@
       chatAddCards(st, p.msg, (r && r.cards) || []);
     } catch (e) { if (S.userKey !== owner || S.chat !== st) return; logError('chatConfirm', e.message); p.card.state = 'err'; p.card.result = '처리하지 못했습니다: ' + String(e.message || e).slice(0, 100); }
     if (S.userKey !== owner || S.chat !== st) return;
-    chatRefresh(true); chatSave();
+    chatCardHook(id, p.card, p.card.state); chatRefresh(true); chatSave();
   }
 
   const CHAT_HELP = '아직 이해하지 못했습니다. 이렇게 말씀해 보세요.\n• 오늘 요약해줘 · 급한 일 알려줘\n• 안 읽은 메일 보여줘 · 결재할 문서 있어?\n• 오늘 뭐부터 해야 해? · ○○ 메일 무슨 내용이야?\n• 내일 일정 알려줘 · 연차 현황 알려줘\n• 11/12 연차 신청해줘 · 차량 예약 가능한 시간\n• 매일 9시에 아침 브리핑 해줘\n전체 목록은 “뭘 할 수 있어?”라고 물어보세요.';

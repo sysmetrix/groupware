@@ -39,6 +39,7 @@
         // 로그인이 풀려 화면이 안 뜨는 동안 자동 새로고침마다 같은 오류가 쌓이지 않게, 다시 읽기에 성공할 때까지 한 번만 남긴다.
         if (waiting) S.notLoadedLogged = true;
         logError(waiting ? '로그인 대기' : '자료 읽기', S.error);
+        if (typeof hookFailed === 'function') hookFailed('error');
       }
     }
     finally { S.loading = false; refreshQuiet = false; }
@@ -118,6 +119,7 @@
     S.raw = raw; S.a = a; S.lastRefresh = new Date(); S.pendingRefresh = false;
     if (raw.sessionExpired) S.error = 'SESSION';
     saveLocal();
+    if (typeof hookIngest === 'function') hookIngest(raw, a, fresh);
     notifyNew(fresh.filter(x => x.priority === 'high'));
   }
   function invalidateBudgetRefresh() {
