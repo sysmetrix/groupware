@@ -21,6 +21,7 @@
       paint();
       for (let i = 0; i < want.length; i += 4) {
         const batch = want.slice(i, i + 4), got = await Promise.all(batch.map(m => polOdRegion(key, m.path, POL_POP_CODE)));
+        if (policyState() !== p) return; // 받는 사이 계정이 바뀌었다
         got.forEach((g, k) => { const r = g.ok ? R.policyPopLegal(g.rows, POL_POP_CODE, false) : null; if (r) months[batch[k].ym] = {total: r.total, youth: r.youth, young: r.young}; else fail++; done++; });
         p.cache.popx = {ok: true, months, sig: 'px0', at: Date.now(), total: want.length, done, fail};
         polCacheSave(); paint();

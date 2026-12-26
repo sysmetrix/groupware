@@ -87,7 +87,7 @@
   HOME_ACTS.hmPolTopic = (el, v) => {
     const p = policyState();
     if (v === 'custom' ? !p.custom : !R.policyTopic(v, p.custom)) return;
-    p.topic = v; p.homeMore = false; p.popRangeDraft = null; if (!R.policyTabOk(v, p.tab)) p.tab = R.policyTabFit(v, p.tab); p.popAge = ''; p.more = 20; p.homeSel = ''; p.customOpen = false; p.mon = ''; p.st = '';
+    p.topic = v; p.homeMore = false; p.popRangeDraft = null; if (!R.policyTabOk(v, p.tab)) p.tab = R.policyTabFit(v, p.tab); p.popAge = ''; p.more = 20; p.homeSel = ''; p.customOpen = false; p.q = ''; p.gs = ''; p.mon = ''; p.st = '';
     if (typeof polViewSave === 'function') polViewSave();
     hmpRepaint(); policyHomeKick(); if (typeof outlookNewsKick === 'function') outlookNewsKick();
   };

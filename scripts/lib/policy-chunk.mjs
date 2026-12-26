@@ -24,7 +24,7 @@ const STUBS = {
   policyGovNews: `function policyGovNews(...a) { return POLCH.ex ? POLCH.ex.policyGovNews(...a) : null; }`,
   policyGovRefresh: `function policyGovRefresh(...a) { return POLCH.ex ? POLCH.ex.policyGovRefresh(...a) : polChunkLoad().then(() => POLCH.ex.policyGovRefresh(...a), () => {}); }`,
   policyNavCount: `function policyNavCount() { return POLCH.ex ? POLCH.ex.policyNavCount() : null; }`,
-  policySyncIngest: `function policySyncIngest(...a) { if (POLCH.ex) return POLCH.ex.policySyncIngest(...a); POLCH.ingest = a; }`,
+  policySyncIngest: `function policySyncIngest(...a) { if (POLCH.ex) return POLCH.ex.policySyncIngest(...a); POLCH.ingest = a; POLCH.key = currentKey; }`,
 };
 const INPUT_STUB = /^(pol[A-Za-z]*Input|polSecChange)$/; // 정책 화면 입력칸 이벤트(화면이 있어야 일어나므로 묶음이 이미 있다)
 
@@ -88,7 +88,7 @@ function polChunkLoad() {
     delete window.BWYFGW_POLCH;
     if (typeof make !== 'function') throw new Error('정책 동향 묶음을 실행하지 못했습니다');
     POLCH.ex = make(polBridge());
-    if (POLCH.ingest) { const a = POLCH.ingest; POLCH.ingest = null; try { POLCH.ex.policySyncIngest(...a); } catch (e) { logError('policy.chunk', e.message); } }
+    if (POLCH.ingest) { const a = POLCH.ingest; POLCH.ingest = null; if (POLCH.key === currentKey) try { POLCH.ex.policySyncIngest(...a); } catch (e) { logError('policy.chunk', e.message); } }
     return POLCH.ex;
   })().then(ex => { renderNav(); if (S.view === 'home') homeInfoRefresh(); else if (S.view === 'policy') renderMain(); return ex; }, e => { POLCH.err = String((e && e.message) || e); POLCH.p = null; if (S.view === 'policy') renderMain(); throw e; });
   return POLCH.p;

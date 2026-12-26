@@ -55,7 +55,7 @@
   }
   // 새 자료 종류 이름 → 자료 탭 id(출처는 POL_SRC, 오류 이름은 polFailKey 로 찾는다)
   const POL_NEW_ID = {'국회 입법예고': 'notice', '부처 입법예고': 'mnotice', '법률안': 'bill', '청원': 'petition', '연구보고서': 'report', '정부 발표': 'gov', '법령': 'law', '자치법규': 'ordin', '행정규칙': 'rule', '법령해석': 'expc', '부천시의회': 'council', '공모사업': 'grant'};
-  const polNewPin = x => polPin(x.kind, POL_SRC[POL_NEW_ID[x.kind]] || '', x.name, x.date, x.url), polNewTag = x => (x.tag ? `<span class="bdg check">${esc(x.tag)}</span> ` : '');
+  const polNewPin = x => polPin(x.kind, POL_SRC[POL_NEW_ID[x.kind]] || '', x.name, x.date, x.url, polRcv(x.sub)), polNewTag = x => (x.tag ? `<span class="bdg check">${esc(x.tag)}</span> ` : '');
   // 새 자료(최대 5건): 지난 방문 이후 나온 것. 지원 서비스는 날짜가 수정일이라 새 자료로 세지 않는다.
   function polNewCard(c) {
     const p = c.p, inp = polNewInput(c), f = R.policyFieldFeed(inp), found = R.policyNewItems(inp, 99), items = found.slice(0, 5), got = Object.keys(POL_NEW_ID).filter(k => !f.miss.includes(k) && !(f.blind && k === '국회 입법예고'));
@@ -72,7 +72,7 @@
       ...f.more.map(([tab, kind, n]) => `<button type="button" class="btn sm" data-act="polNarrGo" data-v="library|${esc(tab)}|">${esc(kind)} 전체 ${esc(polNum(n))}건</button>`),
       f.moreNews ? '<button type="button" class="btn sm" data-act="polNarrGo" data-v="library|all|">새 자료 더 보기</button>' : '',
       f.miss.includes('국회 입법예고') && state === '연결 필요' ? '<button type="button" class="btn sm" data-act="polConnOpen" data-v="assembly">열린국회 연결</button>' : '',
-      f.due === null && !p.busy && [state, m].some(s => s === '조회 못 함' || s === '아직 받지 않음') ? `<button type="button" class="btn sm" data-act="polRefresh">${[state, m].includes('조회 못 함') ? '다시 받기' : '받기'}</button>` : '',
+      !f.kinds.length && !p.busy && [state, m].some(s => s === '조회 못 함' || s === '아직 받지 않음') ? `<button type="button" class="btn sm" data-act="polRefresh">${[state, m].includes('조회 못 함') ? '다시 받기' : '받기'}</button>` : '',
     ].join('');
     return `<section class="pol-ff-todo" aria-labelledby="polFfH"><h2 class="pol-ff-h" id="polFfH">${esc(lead.text)}</h2>${li ? `<ul class="pol-list">${li}</ul>` : ''}${acts ? `<div class="acts">${acts}</div>` : ''}${lead.notes.length ? `<p class="muted pol-note">${esc(lead.notes.join(' '))}</p>` : ''}</section>`;
   }
