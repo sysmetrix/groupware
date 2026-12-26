@@ -21,6 +21,14 @@
   HOME_ACTS.notifyTest = (el, v, e) => { notifyTest(); };
   HOME_ACTS.setTitle = (el, v, e) => { settingsTitleClick(); };
   HOME_ACTS.setAdvClose = (el, v, e) => { settingsAdvSet(false); };
+  HOME_ACTS.setDeptToggle = el => {
+    const d = String((el && el.dataset && el.dataset.v) || '').trim();
+    if (!d) return;
+    const cur = typeof R.attTeamDeptScope === 'function' ? R.attTeamDeptScope(S.settings && S.settings.teamDeptScope).depts : [];
+    setDeptPickApply(cur.includes(d) ? cur.filter(x => x !== d) : [...cur, d]);
+  };
+  HOME_ACTS.setDeptAll = () => { setDeptPickApply(typeof teamKnownDepts === 'function' ? teamKnownDepts() : []); };
+  HOME_ACTS.setDeptClear = () => { setDeptPickApply([]); };
   // 다른 화면·창에서 설정의 한 구역을 바로 연다.
   HOME_ACTS.setOpen = (el, v, e) => { closeOverlay(); if (go('settings') !== false) settingsJump(v); };
   HOME_ACTS.setSecReset = (el, v, e) => { settingsSecDefaults(v); };

@@ -6,17 +6,17 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 41 | 19 | 4 | 10 | 46 | 6 | 14 | 13 | 20 | 8 |  |
-| **home** | 41 | · | 15 | 11 | 3 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
+| **core** | · | 9 | 41 | 20 | 4 | 10 | 46 | 6 | 14 | 13 | 21 | 8 |  |
+| **home** | 41 | · | 15 | 10 | 3 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 49 | 6 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |
-| **schedule** | 34 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
+| **schedule** | 35 | 3 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
 | **attendance** | 41 | 4 |  | 11 | · |  | 4 | 4 | 1 | 2 |  |  |  |
 | **budget** | 41 | 2 | 7 | 1 |  | · | 3 | 16 | 1 | 2 |  |  |  |
 | **work** | 60 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
 | **drafting** | 24 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |
 | **chat** | 47 | 5 | 12 | 10 | 7 | 3 | 21 | 10 | 3 | · | 4 |  |  |
-| **settings** | 58 | 2 | 2 | 3 |  | 1 |  |  | 1 | 17 | · |  | 1 |
+| **settings** | 58 | 2 | 2 | 6 |  | 1 |  |  | 1 | 17 | · |  | 1 |
 | **policy** | 22 | 2 | 1 |  |  |  |  |  |  |  | 2 | · | 1 |
 | **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |
 
@@ -24,25 +24,25 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 932: 다른 영역 469, 같은 영역 다른 파일 365, 같은 파일 64, 조각 밖 34.
+전체 955: 다른 영역 492, 같은 영역 다른 파일 364, 같은 파일 65, 조각 밖 34.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 141 | 92 | 38 | 2 | 9 |
-| home | 61 | 51 | 7 | 1 | 2 |
+| core | 145 | 96 | 38 | 2 | 9 |
+| home | 60 | 51 | 6 | 1 | 2 |
 | todo | 130 | 43 | 76 | 10 | 1 |
-| schedule | 16 | 14 | 2 | 0 | 0 |
+| schedule | 30 | 27 | 2 | 1 | 0 |
 | attendance | 84 | 34 | 49 | 0 | 1 |
 | budget | 81 | 44 | 27 | 10 | 0 |
 | work | 60 | 36 | 10 | 7 | 7 |
 | drafting | 35 | 20 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 173 | 75 | 81 | 15 | 2 |
-| settings | 41 | 32 | 5 | 1 | 3 |
+| settings | 47 | 38 | 5 | 1 | 3 |
 | policy | 80 | 15 | 59 | 0 | 6 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (190)
+## 뼈대(core)가 기능 영역을 부르는 곳 (192)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -112,7 +112,6 @@
 | `updateStop` | safety/governance.js | core/lifecycle.js |
 | `updBack` | safety/governance.js | core/changelog.js, core/views.js |
 | `updWait` | safety/governance.js | core/changelog.js |
-| `calDeptSelect` | schedule/calendar.js | core/events.js |
 | `calNewEvent` | schedule/calendar-month.js | core/views.js |
 | `calSources` | schedule/gcal-view.js | core/views.js |
 | `gcalEmailChanged` | schedule/gcal.js | core/events.js |
@@ -127,6 +126,8 @@
 | `resPChange` | schedule/resource.js | core/events.js |
 | `resState` | schedule/resource.js | core/events.js |
 | `resSyncForm` | schedule/resource.js | core/events.js |
+| `teamDeptPopFilter` | schedule/calendar.js | core/events.js |
+| `teamDeptPopHtml` | schedule/calendar.js | core/overlays.js |
 | `vCalendar` | schedule/calendar.js | core/views.js |
 | `vGcal` | schedule/gcal.js | core/views.js |
 | `vGsync` | schedule/gsync.js | core/views.js |
@@ -142,6 +143,7 @@
 | `reportCollectedAt` | settings/report-settings.js | core/overlays.js |
 | `saveBudgetRows` | settings/report-settings.js | core/events.js |
 | `saveSettingField` | settings/report-settings.js | core/events.js |
+| `setDeptFilter` | settings/report-settings.js | core/events.js |
 | `settingsAdv` | settings/report-settings.js | core/overlays.js, core/views.js |
 | `settingsEnter` | settings/report-settings.js | core/views.js |
 | `settingsFind` | settings/report-settings.js | core/events.js |
@@ -255,7 +257,7 @@
 | `homeInfoRefresh` | home/home-view.js | outlook, policy |
 | `homeLiveTick` | home/home-view.js | core |
 | `homeNowMin` | home/home-view.js | attendance, chat, core, schedule |
-| `homePartialRefresh` | home/home-view.js | budget, core, settings, todo |
+| `homePartialRefresh` | home/home-view.js | budget, core, schedule, settings, todo |
 | `homeRailFit` | home/home-rail-view.js | core |
 | `homeReplaceHtml` | home/home-view.js | chat |
 | `refreshQueue` | home/today.js | core, todo |
@@ -335,7 +337,7 @@
 
 ### schedule: 일정·예약: 달력, 직원 근태 레이어, 자원 예약, 구글 캘린더
 
-공개 이름 46개.
+공개 이름 49개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -343,7 +345,6 @@
 | `appsError` | schedule/calendar.js | attendance |
 | `appsReady` | schedule/calendar.js | attendance |
 | `appsReload` | schedule/calendar.js | attendance |
-| `calDeptSelect` | schedule/calendar.js | core |
 | `calendarResetOffset` | schedule/calendar.js | home |
 | `calendarSetDay` | schedule/calendar.js | home |
 | `calEventDays` | schedule/calendar-month.js | attendance |
@@ -353,6 +354,7 @@
 | `calSources` | schedule/gcal-view.js | core |
 | `effDept` | schedule/calendar.js | home |
 | `ensureTeam` | schedule/calendar.js | chat, home, settings |
+| `ensureTeamOrg` | schedule/calendar.js | settings |
 | `gcalEmailChanged` | schedule/gcal.js | core |
 | `gcalFindInput` | schedule/gcal-view.js | core |
 | `gcalHInput` | schedule/gcal.js | core |
@@ -362,7 +364,7 @@
 | `gvEnsure` | schedule/gcal-view.js | core |
 | `loadApps` | schedule/calendar.js | attendance, chat, core, drafting, work |
 | `myAppInfos` | schedule/calendar.js | attendance, chat, work |
-| `myDept` | schedule/calendar.js | attendance, budget, chat, work |
+| `myDept` | schedule/calendar.js | attendance, budget, chat, settings, work |
 | `resCarSlots` | schedule/resource.js | attendance |
 | `resEnsure` | schedule/resource.js | core |
 | `resForgetBookings` | schedule/resource.js | chat |
@@ -376,11 +378,14 @@
 | `resSyncForm` | schedule/resource.js | core |
 | `resUnsaved` | schedule/resource.js | safety |
 | `teamDeptMatch` | schedule/calendar.js | chat, home |
+| `teamDeptOrgBusy` | schedule/calendar.js | settings |
+| `teamDeptPopFilter` | schedule/calendar.js | core |
+| `teamDeptPopHtml` | schedule/calendar.js | core |
 | `teamDeptScope` | schedule/calendar.js | home |
 | `teamKnownDepts` | schedule/calendar.js | settings |
 | `teamPlannedGapNote` | schedule/calendar.js | home |
 | `teamScopeControlsHtml` | schedule/calendar.js | home |
-| `teamSetDeptScope` | schedule/calendar.js | home, settings |
+| `teamSetDeptScope` | schedule/calendar.js | settings |
 | `vCalendar` | schedule/calendar.js | core |
 | `vGcal` | schedule/gcal.js | core |
 | `vGsync` | schedule/gsync.js | core |
@@ -604,7 +609,7 @@
 
 ### settings: 설정·보고서·자동화
 
-공개 이름 27개.
+공개 이름 28개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -623,6 +628,7 @@
 | `reportCollectedAt` | settings/report-settings.js | core |
 | `saveBudgetRows` | settings/report-settings.js | core |
 | `saveSettingField` | settings/report-settings.js | core |
+| `setDeptFilter` | settings/report-settings.js | core |
 | `settingsAdv` | settings/report-settings.js | core, work |
 | `settingsEnter` | settings/report-settings.js | core |
 | `settingsFind` | settings/report-settings.js | core |
@@ -728,7 +734,7 @@
 | `S.mailFilter` | work |  |  | 2 |
 | `S.mailFilterAuto` | work |  |  | 2 |
 | `S.mailSearch` | work |  |  | 2 |
-| `S.menuOpen` | core | attendance, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 4 |
+| `S.menuOpen` | core | attendance, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 5 |
 | `S.multi` | core | home, todo | 할 일 목록 다중 선택: 홈 목록과 할 일 일괄 처리가 함께 쓴다 | 3 |
 | `S.newKeys` | work |  |  | 3 |
 | `S.notLoadedLogged` | core |  |  | 1 |
