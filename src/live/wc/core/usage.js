@@ -7,6 +7,7 @@
   function usagePerfOk(from) { return usageOn() && from > ((store.get('usage', null) || {}).since || 0); }
   /** 한 번 썼음을 적는다. 저장에 실패해도 조용히 넘어간다(기록 때문에 본래 일이 막히면 안 된다). */
   function usageNote(kind, key) {
+    if (key && (kind === 'tool' || kind === 'toolAi') && typeof monNote === 'function') { try { monNote(kind, key); } catch (e) { logError('monitor', e.message); } } // 업무 흐름 화면의 담당 상태(저장하지 않음)
     try {
       if (!usageOn() || !key || currentKey === 'default') return;
       // store.set 은 공간이 모자라면 대화 기록 같은 다른 자료를 지워 자리를 만든다. 횟수 세기 때문에 그렇게 되면 안 되므로 직접 쓰고, 실패하면 이번 한 번을 버린다.

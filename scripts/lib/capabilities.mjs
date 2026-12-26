@@ -7,7 +7,7 @@ import {wcPartNames} from './wc-parts.mjs';
 
 /** 화면(VIEWS)마다 밖에서 쓰는 도구. 도구가 없는 화면은 이유를 글자로 적는다. */
 export const VIEW_TOOLS = {
-  home: ['get_overview', 'run_briefing', 'plan_priorities'], today: ['list_tasks', 'list_deadlines', 'mark_task'], calendar: ['get_schedule', 'find_free_time', 'prepare_schedule'], attendance: ['get_my_attendance', 'get_leave_status', 'prepare_leave_request'],
+  monitor: ['get_workflow'], home: ['get_overview', 'run_briefing', 'plan_priorities'], today: ['list_tasks', 'list_deadlines', 'mark_task'], calendar: ['get_schedule', 'find_free_time', 'prepare_schedule'], attendance: ['get_my_attendance', 'get_leave_status', 'prepare_leave_request'],
   budget: ['get_budget', 'get_budget_ledger', 'get_expense_audit'], approval: ['list_approvals', 'prepare_approval_queue'], report: ['get_weekly_summary', 'prepare_draft'], policy: ['get_policy_trends'], settings: '설정은 사람이 비서 화면에서만 바꿉니다.',
   mail: ['list_mail', 'compose_mail'], notifications: ['list_alerts'], bbs: ['list_board_posts', 'list_notices'], search: ['search_documents'], docs: ['search_documents', 'list_binder_docs'], people: ['lookup_person', 'list_members', 'find_owner'],
   mytodo: ['list_todos', 'add_todo'], board: ['list_todos'], resource: ['get_resource_status', 'list_my_reservations', 'reserve_vehicle'], gcal: '구글 캘린더 일정은 밖으로 내보내지 않습니다.', gsync: '구글 캘린더 일정은 밖으로 내보내지 않습니다.', briefing: ['run_briefing'], overview: ['get_overview', 'get_weekly_summary'],

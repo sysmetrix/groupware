@@ -14,7 +14,7 @@ import path from 'node:path';
 import {createServer, asideCaller, pageCode, parseReply, toolList} from '../scripts/gw-mcp.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const chatSrc = ['chat', 'budget', 'settings'].flatMap(d => readdirSync(new URL(`../src/live/wc/${d}/`, import.meta.url)).filter(f => f.endsWith('.js')).map(f => read(`src/live/wc/${d}/${f}`))).join('\n');
+const chatSrc = ['chat', 'budget', 'settings', 'monitor'].flatMap(d => readdirSync(new URL(`../src/live/wc/${d}/`, import.meta.url)).filter(f => f.endsWith('.js')).map(f => read(`src/live/wc/${d}/${f}`))).join('\n');
 const kindOf = Object.fromEntries([...chatSrc.matchAll(/name: '([a-z_]+)', label: '[^']+', kind: '([a-z]+)'/g)].map(m => [m[1], m[2]]));
 
 test('묶음의 도구는 모두 실제로 있고, 조회 묶음에는 조회만, 준비 묶음에는 확인 카드 도구만 있다', () => {

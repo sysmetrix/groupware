@@ -445,6 +445,7 @@
     'n-wallet': '<rect fill="currentColor" fill-opacity=".14" x="3.5" y="7" width="17" height="13" rx="3.2"/><path d="M6.5 7 15 4.2a1.5 1.5 0 0 1 1.9 1V7"/><path d="M20.5 12.5h-4a1.75 1.75 0 0 0 0 3.5h4"/><path d="M16.6 14.25h.01" stroke-width="2.4"/>',
     'n-doc': '<path fill="currentColor" fill-opacity=".14" d="M6.8 3.5h7.7L19 8v11a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 .8-1.5z"/><path d="M14.5 3.5V8H19"/><path d="m9 14.3 2.2 2.2 4-4.4"/>',
     'n-find': '<circle fill="currentColor" fill-opacity=".14" cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5.1 5.1"/>',
+    'n-flow': '<path d="M7.5 6.5c4 0 5 5.5 9 5.5M7.5 17.5c4 0 5-5.5 9-5.5"/><circle fill="currentColor" fill-opacity=".14" cx="5" cy="6.5" r="2.5"/><circle fill="currentColor" fill-opacity=".14" cx="5" cy="17.5" r="2.5"/><circle fill="currentColor" fill-opacity=".14" cx="19" cy="12" r="2.5"/>',
     'n-report': '<rect fill="currentColor" fill-opacity=".14" x="3.5" y="3.5" width="17" height="17" rx="3.2"/><path d="M8 16.5v-4M12 16.5v-9M16 16.5v-6"/>',
     chev: '<path d="m6.5 9.5 5.5 5.5 5.5-5.5"/>',
     spark: '<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M19 15.5v4M17 17.5h4"/>',

@@ -5,7 +5,7 @@
 (async () => {
   const SIDEBAR = [
     ['home', '홈'], ['today', '할 일'], ['calendar', '일정·예약'], ['attendance', '근태·연차'], ['budget', '예산 집행'],
-    ['approval', '결재·메일'], ['report', '보고'], ['policy', '정책 동향'], ['settings', '설정'],
+    ['approval', '결재·메일'], ['report', '보고'], ['policy', '정책 동향'], ['settings', '설정'], ['monitor', '업무 흐름'],
   ];
   // [상위 메뉴, 화면 id, 이름, 여는 버튼 선택자, 고른 상태 속성]. 출처만 바꾸는 화면(개인 ToDo, 구글 캘린더)은 탭이 아니라 눌림 버튼이다.
   const tabSel = id => `button[role="tab"][data-act="view"][data-v="${id}"]`;

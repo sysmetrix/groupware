@@ -138,6 +138,21 @@
   click($('[data-act="chatHomeClose"]')); await wait(150);
   check('대화창 닫기를 누르면 다시 숨음', !$('.hm3-chat') && !!$('#hm'));
 
+  // ---------- 업무 흐름(v1.250): 단마다 합이 같고, 칸을 누르면 그 일만 남으며, 방금 물은 조회가 담당 칸과 기록에 남는가 ----------
+  journey = '업무 흐름';
+  await nav('monitor'); await until(() => $$('#monMap .mon-n').length > 15, 4000); await wait(700);
+  const monN = i => $$('#monMap .mon-c')[i] ? [...$$('#monMap .mon-c')[i].querySelectorAll('.mon-n > i')].reduce((n, e) => n + (Number(e.textContent) || 0), 0) : -1;
+  check('업무 흐름 지도가 네 단으로 그려짐', text($('#main h1')) === '업무 흐름' && $$('#monMap .mon-c').length === 4 && $$('#monMap path').length > 5, text(main()).slice(0, 100));
+  check('들어온 곳·담당·상태의 합이 같음', monN(0) > 0 && monN(0) === monN(1) && monN(1) === monN(2), [0, 1, 2].map(monN).join(' / '));
+  check('방금 물은 일정 조회가 담당 칸과 최근 기록에 보임', /일정/.test(text($('[data-v="agent:schedule"] small'))) && !/쉬는 중/.test(text($('[data-v="agent:schedule"]'))) && /일정/.test(text($('#monLog'))), text($('[data-v="agent:schedule"]')) + ' / ' + text($('#monLog')).slice(0, 80));
+  const monWait = $('[data-act="monPick"][data-v="stage:other"]'), monWant = Number(monWait && monWait.querySelector('i').textContent); if (monWait) { monWait.focus(); monWait.click(); } await wait(200);
+  if ($('[data-act="monMore"]')) { click($('[data-act="monMore"]')); await wait(200); }
+  check('칸을 누르면 그 건수만큼 목록이 보이고 나머지는 흐려짐', monWant > 0 && $$('#monList .mon-r').length === monWant && $$('#monMap .dim').length > 0 && $('[data-v="stage:other"]').getAttribute('aria-pressed') === 'true', `${monWant} / ${$$('#monList .mon-r').length}`);
+  check('고른 결과를 화면낭독기에 알림', /기다리는 일.*건/.test(text($('#monSay')) || $('#monSay').textContent), $('#monSay').textContent);
+  { const b = $('#monList [data-act="monPick"]'); if (b) { b.focus(); b.click(); } } await wait(200); check('전체 보기를 누르면 처음으로 돌아가고 초점이 남음', !$$('#monMap .dim').length && root.activeElement && root.activeElement.closest('#monList'), root.activeElement && root.activeElement.tagName);
+  check('업무 흐름에 깨진 값이나 상신·결재 버튼이 없음', !BAD.test(text(main())) && !noDanger().length, (text(main()).match(BAD) || [])[0] || noDanger().map(text).join());
+  const monGo = $('#monList [data-act="chatOpenItem"]'); click(monGo); await wait(500); check('목록에서 누르면 그 일로 이동', monGo && !$('#monMap'), text($('#main h1'))); await closeAll();
+
   // ---------- 5. 비서에게 묻기 (다른 여정이 비서를 쓰므로 먼저 설정에서 켜고 확인) ----------
   journey = '5. 비서에게 묻기';
   await nav('settings');
