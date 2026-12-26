@@ -2492,6 +2492,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .flow-pick-l .td-lk-go{width:100%;border-bottom:1px solid var(--line);border-radius:0}
 .wc>#pane #dirtyNote{margin:0;border-radius:0;padding:6px 16px;font-size:13px}
 .wc>#pane .frame iframe[hidden]{display:none}
+.wc>#pane .frame{overflow:auto}.wc>#pane .frame.idle{overflow:visible}
 @media(max-width:640px){.wc:not(.nopane)>#nav{grid-row:4/5}.wc>#pane,.wc>#pane[data-mode]{grid-column:1/-1;width:calc(100% - 16px);margin:6px 0 8px}.wc>#pane .top .t{flex-basis:100%}.wc>#pane .top{padding:8px 12px}.wc>#pane .mbody,.wc>#pane .frame:not(.idle){min-height:100px}}
 @media(max-width:480px){
  .wc:has(>#pane:not([hidden])){grid-template-rows:auto auto minmax(0,max-content) minmax(clamp(88px,30dvh,300px),1fr)}
@@ -3997,9 +3998,21 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc main .bm-sep{display:none}
 .wc main #bq{flex:1 1 200px}
 .wc .desk .ch-chips{overflow-x:auto;scrollbar-width:none}
-.wc .ph.mhead .file{flex-wrap:wrap}.wc .ph.mhead .file .nm{flex:1 1 calc(100% - 60px);flex-wrap:wrap;gap:0 8px}.wc .ph.mhead .file .nm b{white-space:normal;overflow-wrap:anywhere}
+.wc .ph.mhead .file{flex-wrap:wrap}.wc .ph.mhead .file .nm{flex:1 1 calc(100% - 60px);flex-wrap:wrap;gap:0 8px}
+#wc>#pane[data-mode="summary"]{max-height:72dvh}
 .wc main :is(.ntf-acts,.ap-go,td) .btn.sm{white-space:nowrap}
 }
+/* 상세 창 머리: 제목 옆에 닫기, 그 아래 단추는 그림 없이 글자만 이어 붙인다 */
+@media(max-width:900px){
+#wc>#pane .top .t{padding-right:76px}
+#wc>#pane .pane-actions{margin-left:0;width:100%;gap:4px}
+#wc>#pane .pane-actions .flow-acts{display:contents}
+#wc>#pane .pane-actions .btn{padding:0 9px}
+#wc>#pane :is(.pane-actions .btn:not([data-act="closePane"]),.autofill-bar .btn) .i{display:none}
+#wc>#pane .pane-actions [data-act="closePane"]{position:absolute;top:6px;right:8px}
+#wc>#pane .autofill-bar{padding:6px 12px;gap:6px}
+}
+@media(max-width:1050px){.wc .ph.mhead .file .nm b{white-space:normal;overflow-wrap:anywhere}}
 .wc .box+.bar{margin-top:12px}
 .wc .keep{display:inline-flex;align-items:center;gap:8px;max-width:100%}
 .wc .ov-wk{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:end;gap:0 2px;margin:10px 0 4px;font-size:12px;line-height:1.3}

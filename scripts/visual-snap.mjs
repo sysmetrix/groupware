@@ -83,6 +83,7 @@ export const SCREENS = [
   over('leave-prep', 'attendance', [C('.att-req [data-act="quickAtt"][data-t="leave"]'), {until: '[role="dialog"]'}]),
   over('leave-prep-date', 'attendance', [C('.att-req [data-act="quickAtt"][data-t="leave"]'), {until: '[role="dialog"]'}, C('[role="dialog"] [data-act="dpOpen"]')]),
   over('approval-pane', 'approval', [C('#main [data-act="selDoc"]'), {wait: 600}]),
+  over('approval-info', 'approval', [C('#main [data-act="selDoc"]'), {wait: 600}, C('#pane [data-act="returnOriginalScreen"]'), {wait: 400}]),
   over('mail-pane', 'mail', [C('#main [data-act="mailOpenItem"], #main [data-act="selMail"]'), {wait: 600}]),
   over('today-rowmenu', 'today', [C('#main [data-act="rowMenu"]')]),
   // 비서에게 묻기(읽기 질문만. 확인 카드는 누르지 않는다)
