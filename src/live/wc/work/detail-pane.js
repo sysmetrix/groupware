@@ -465,14 +465,15 @@
   async function openItem(x) {
     const what = x.type === 'mail' ? '메일' : x.type === 'notice' ? '게시글' : '문서';
     if (x.type === 'mail') {
-      const m = findMail(x.ref?.box, x.ref?.uid);
+      // 목록에 없는 예전 메일(할 일에 연결해 둔 것)도 번호로 그 메일을 연다. 받은메일함만 열리던 것을 고쳤다.
+      const m = findMail(x.ref?.box, x.ref?.uid) || (/^\d+$/.test(x.ref?.uid) ? {...mailStub(x.ref), subject: x.title || ''} : null);
       if (!m) { openUrl(x.url || S.a.mail.url, {title: x.title, unread: marksRead(x), what}); return; }
       const c = S.mailDet && S.mailDet[m.uid];
       if (c && c.readUrl) {
         openUrl(c.readUrl, {title: `메일: ${m.subject}`, unread: marksRead(x), what});
         return;
       }
-      if (!m.seen && !(typeof readMarkOk === 'function' ? readMarkOk : confirm)('아직 읽지 않은 메일입니다. 메일을 열면 그룹웨어에 읽음으로 표시됩니다. 열까요?')) return;
+      if (!m.seen && !(typeof readMarkOk === 'function' ? readMarkOk : confirm)(m.stub ? '최근 목록에 없는 메일이라 읽었는지 알 수 없습니다. 열면 그룹웨어에 읽음으로 표시됩니다. 열까요?' : '아직 읽지 않은 메일입니다. 메일을 열면 그룹웨어에 읽음으로 표시됩니다. 열까요?')) return;
       try {
         await loadMailDetail(m, true);
         const det = S.mailDet && S.mailDet[m.uid];

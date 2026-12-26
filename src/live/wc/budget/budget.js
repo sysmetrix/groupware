@@ -147,11 +147,18 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
     b.allBusy = false; if (S.view === 'budget') renderMain();
   }
   function budgetQuery() { const b = S.budget; if ((b.q || '').trim() && !b.all && !b.allBusy && GW.budgetAll) loadBudgetAll(); renderMain(); }
+  // 빠른 메뉴의 '최근'에서 다시 열기. 그때 보던 회계연도로 맞춘다.
+  function budgetRecall(p, f, y) {
+    open('budget');
+    if (!S.open || S.view !== 'budget') return;
+    if ((Number(S.budget.year) || 0) !== (y || 0)) budgetYearSet(y || budgetThisYear());
+    Object.assign(S.budget, {mode: 'detail', project: p, filter: f || ''}); loadBudget();
+  }
   async function loadBudget() {
     if (typeof flowRemember === 'function' && S.budget.project) {
-      const {project:p,filter:f} = S.budget;
+      const {project:p,filter:f} = S.budget, y = budgetYear();
       const label = S.settings.budget?.find(r => r.project === p && (r.filter || '') === (f || ''))?.label;
-      flowRemember('budget:' + p + ':' + f, '예산 · ' + (label || f || p), () => { open('budget'); if (S.open && S.view === 'budget') { S.budget.mode = 'detail'; S.budget.project = p; S.budget.filter = f || ''; loadBudget(); } });
+      flowRemember('budget:' + p + ':' + (f || '') + (y ? '#' + y : ''), '예산 · ' + (y ? y + '년 ' : '') + (label || f || p), () => budgetRecall(p, f, y));
     }
     const b = S.budget, seq = ++b.seq, owner = typeof currentKey === 'undefined' ? '' : currentKey;
     const valid = () => S.budget === b && seq === b.seq && (typeof currentKey === 'undefined' || owner === currentKey) && (typeof getUserKey !== 'function' || getUserKey() === owner);

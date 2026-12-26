@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 41 | 18 | 4 | 9 | 46 | 6 | 14 | 13 | 20 | 8 |  |
+| **core** | · | 9 | 41 | 18 | 4 | 10 | 46 | 6 | 14 | 13 | 20 | 8 |  |
 | **home** | 41 | · | 13 | 6 | 2 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 48 | 6 | · |  |  | 3 | 10 | 2 |  |  |  | 1 |  |
 | **schedule** | 34 | 2 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
@@ -24,11 +24,11 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 847: 다른 영역 427, 같은 영역 다른 파일 326, 같은 파일 62, 조각 밖 32.
+전체 858: 다른 영역 434, 같은 영역 다른 파일 329, 같은 파일 62, 조각 밖 33.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 128 | 84 | 34 | 2 | 8 |
+| core | 139 | 91 | 37 | 2 | 9 |
 | home | 51 | 42 | 6 | 1 | 2 |
 | todo | 117 | 40 | 68 | 8 | 1 |
 | schedule | 13 | 11 | 2 | 0 | 0 |
@@ -42,7 +42,7 @@
 | policy | 78 | 15 | 58 | 0 | 5 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (188)
+## 뼈대(core)가 기능 영역을 부르는 곳 (189)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -56,10 +56,11 @@
 | `bmChange` | budget/budget-home.js | core/events.js |
 | `bmFilterRows` | budget/budget-home.js | core/events.js, core/timers-keys.js |
 | `budgetQuery` | budget/budget.js | core/events.js, core/timers-keys.js |
+| `budgetRecall` | budget/budget.js | core/shell.js |
 | `cduInput` | budget/card.js | core/events.js |
 | `etxInput` | budget/etax.js | core/events.js |
 | `exaTimer` | budget/expense-audit.js | core/lifecycle.js |
-| `loadBudget` | budget/budget.js | core/events.js, core/timers-keys.js, core/views.js |
+| `loadBudget` | budget/budget.js | core/events.js, core/shell.js, core/timers-keys.js, core/views.js |
 | `vBudget` | budget/budget.js | core/views.js |
 | `aiAsk` | chat/ai.js | core/timers-keys.js |
 | `aiOnUserSwitch` | chat/ai.js | core/storage.js |
@@ -166,7 +167,7 @@
 | `snooze` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `startFocus` | todo/hide-snooze-undo.js | core/overlays.js, core/timers-keys.js |
 | `stopFocus` | todo/hide-snooze-undo.js | core/lifecycle.js, core/timers-keys.js, core/views.js |
-| `TD` | todo/todo.js | core/lifecycle.js, core/views.js |
+| `TD` | todo/todo.js | core/lifecycle.js, core/shell.js, core/views.js |
 | `todoAfterRefresh` | todo/todo-handlers.js | core/data.js |
 | `todoAttachSource` | todo/todo-views.js | core/views.js |
 | `todoChange` | todo/todo-handlers.js | core/events.js |
@@ -174,15 +175,15 @@
 | `todoDraftKeep` | todo/todo.js | core/views.js |
 | `todoDraftPut` | todo/todo.js | core/views.js |
 | `todoEnter` | todo/todo-handlers.js | core/timers-keys.js |
-| `todoFind` | todo/todo.js | core/views.js |
+| `todoFind` | todo/todo.js | core/shell.js, core/views.js |
 | `todoGwOk` | todo/todo.js | core/lifecycle.js |
 | `todoHasChanges` | todo/todo-handlers.js | core/views.js |
 | `todoInput` | todo/todo-handlers.js | core/events.js |
 | `todoKanbanDrop` | todo/todo-views.js | core/events.js |
 | `todoLinkFull` | todo/editor.js | core/lifecycle.js |
-| `todoLoad` | todo/todo.js | core/lifecycle.js, core/views.js |
+| `todoLoad` | todo/todo.js | core/lifecycle.js, core/shell.js, core/views.js |
 | `todoNavDue` | todo/editor.js | core/views.js |
-| `todoOpen` | todo/editor.js | core/lifecycle.js, core/overlays.js, core/views.js |
+| `todoOpen` | todo/editor.js | core/lifecycle.js, core/overlays.js, core/shell.js, core/views.js |
 | `todoSave` | todo/todo.js | core/events.js |
 | `todoSyncTimer` | todo/todo-handlers.js | core/lifecycle.js |
 | `todoTaskQuit` | todo/todo.js | core/views.js |
@@ -204,7 +205,7 @@
 | `findDoc` | work/detail-pane.js | core/data.js |
 | `findMail` | work/detail-pane.js | core/data.js |
 | `keepPaneContext` | work/detail-pane.js | core/timers-keys.js |
-| `leavePane` | work/detail-pane.js | core/events.js, core/lifecycle.js, core/timers-keys.js, core/views.js |
+| `leavePane` | work/detail-pane.js | core/lifecycle.js, core/views.js |
 | `loadNotifications` | work/notifications-people.js | core/views.js |
 | `mailSnapshot` | work/approval-mail.js | core/views.js |
 | `mineFind` | work/search-board.js | core/overlays.js |
@@ -216,7 +217,7 @@
 | `ntfUnread` | work/notifications-people.js | core/views.js |
 | `openItem` | work/detail-pane.js | core/lifecycle.js, core/timers-keys.js |
 | `openUnreadMail` | work/approval-mail.js | core/events.js |
-| `openUrl` | work/detail-pane.js | core/overlays.js |
+| `openUrl` | work/detail-pane.js | core/overlays.js, core/shell.js |
 | `openWindow` | work/detail-pane.js | core/timers-keys.js |
 | `PEOPLE` | work/notifications-people.js | core/data.js, core/events.js, core/timers-keys.js |
 | `peopleFilterRows` | work/notifications-people.js | core/events.js |
@@ -405,6 +406,7 @@
 | `bpRows` | budget/plan.js | todo |
 | `budgetForgetTable` | budget/budget-home.js | settings |
 | `budgetQuery` | budget/budget.js | core |
+| `budgetRecall` | budget/budget.js | core |
 | `budgetSetMode` | budget/budget-home.js | chat, home |
 | `CDU` | budget/card.js | home |
 | `cduInput` | budget/card.js | core |
