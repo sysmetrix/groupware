@@ -214,11 +214,14 @@
     const views = [['home', '홈'], ['today', '할 일'], ['calendar', '일정·예약'], ['attendance', '근태·연차'], ['budget', '예산 집행'], ['approval', '결재·메일'], ['last', '마지막에 본 화면']], startV = st.startView || 'home';
     const deptSc = typeof R.attTeamDeptScope === 'function' ? R.attTeamDeptScope(st.teamDeptScope) : {mode: 'mine', depts: []};
     const teamMk = typeof R.kstNow === 'function' ? R.kstNow(new Date()).date.slice(0, 7).replace('-', '') : '';
+    if (typeof ensureTeamOrg === 'function') ensureTeamOrg();
     if (deptSc.mode === 'pick' && teamMk && typeof ensureTeam === 'function') ensureTeam(teamMk);
     const knownDepts = typeof teamKnownDepts === 'function' ? teamKnownDepts() : deptSc.depts;
+    const myD = typeof myDept === 'function' ? myDept() : '';
     const teamCur = teamMk && S.team && S.team[teamMk];
+    const deptBusy = (typeof teamDeptOrgBusy === 'function' && teamDeptOrgBusy()) || !!(teamCur && teamCur.busy);
     const deptPickHtml = deptSc.mode === 'pick'
-      ? `<div id="teamDeptPickBox" class="set-dept-pick">${knownDepts.length ? `<div class="att-choices" role="group" aria-label="표시할 부서 선택">${knownDepts.map(d => `<label class="att-choice"><input type="checkbox" class="setc" data-k="teamDeptPick" value="${esc(d)}" ${deptSc.depts.includes(d) ? 'checked' : ''}><span>${esc(d)}</span></label>`).join('')}</div>` : ''}${teamCur && teamCur.busy ? '<div class="muted">부서 목록을 불러오는 중입니다…</div>' : !deptSc.depts.length ? '<div class="muted">표시할 부서를 하나 이상 고르세요. 고르기 전까지는 우리 부서 기준으로 표시합니다.</div>' : ''}</div>`
+      ? `<div id="teamDeptPickBox" class="set-dept-card"><div class="set-dept-bar"><span class="set-dept-stat" id="setDeptStat">선택 <b>${deptSc.depts.length}</b>개 · 전체 ${knownDepts.length}개 부서</span><div class="set-dept-acts"><button type="button" class="btn sm ghost" data-act="setDeptAll"${!knownDepts.length || deptSc.depts.length >= knownDepts.length ? ' disabled' : ''}>모두 선택</button><button type="button" class="btn sm ghost" data-act="setDeptClear"${!deptSc.depts.length ? ' disabled' : ''}>선택 해제</button></div></div>${knownDepts.length >= 6 ? `<label class="dept-srch">${ic('search')}<input type="search" id="setDeptQ" placeholder="부서 이름 찾기" aria-label="표시할 부서 찾기" autocomplete="off"></label>` : ''}${knownDepts.length ? `<div class="dept-grid is-settings" id="setDeptGrid" role="group" aria-label="표시할 부서 선택">${knownDepts.map(d => { const on = deptSc.depts.includes(d); return `<button type="button" class="dept-opt${on ? ' on' : ''}" data-act="setDeptToggle" data-v="${esc(d)}" data-dept-item="${esc(d.toLowerCase())}" aria-pressed="${on}"><span class="dept-chk" aria-hidden="true">${on ? ic('check') : ''}</span><span class="dept-name">${esc(d)}</span>${d === myD ? '<span class="dept-tag">내 부서</span>' : ''}</button>`; }).join('')}<div class="dept-empty muted" id="setDeptEmpty" hidden>찾은 부서가 없습니다.</div></div>` : ''}${deptBusy ? '<div class="muted set-dept-note"><span class="spin"></span> 전체 부서 목록을 불러오는 중입니다…</div>' : !deptSc.depts.length ? '<div class="muted set-dept-note">표시할 부서를 하나 이상 고르세요. 고르기 전까지는 우리 부서 기준으로 표시합니다.</div>' : ''}</div>`
       : '';
     const basic = `<section aria-label="기본 설정" id="set-basic"><h2>기본</h2><div class="set">
 ${row('글자 크기', '', pick('fontSize', '글자 크기', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '아주 크게']], st.fontSize))}
@@ -377,6 +380,45 @@ ${(() => { const issues = []; if (adv && typeof aiUseSw === 'function' && aiUseS
     renderNav(); renderHead(); renderMain();
     if (!saved) { toast('처음 값으로 바꿨지만 저장하지 못했습니다. 현재 화면에만 반영되어 있습니다.'); return; }
     toastUndo(`${name}을 처음 값으로 돌렸습니다.`);
+  }
+  function setDeptFilter(val = '') {
+    const grid = $('#setDeptGrid');
+    if (!grid) return;
+    const kw = String(val || '').trim().toLowerCase();
+    let shown = 0;
+    for (const el of grid.querySelectorAll('[data-dept-item]')) {
+      const hit = !kw || (el.dataset.deptItem || '').includes(kw);
+      el.hidden = !hit;
+      if (hit) shown++;
+    }
+    const empty = $('#setDeptEmpty');
+    if (empty) empty.hidden = shown > 0;
+  }
+  function setDeptPickApply(depts) {
+    const norm = typeof R.attTeamDeptScope === 'function' ? R.attTeamDeptScope({mode: 'pick', depts}) : {mode: 'pick', depts: []};
+    const sv = typeof teamSetDeptScope === 'function'
+      ? teamSetDeptScope(norm)
+      : (() => { S.settings.teamDeptScope = norm; return saveLocal(); })();
+    settingsSaveStatus(sv); settingsSecBars();
+    if (!sv) toast('설정을 저장하지 못했습니다. 현재 화면에만 반영되어 있습니다. 저장 공간과 브라우저 설정을 확인하세요.');
+    const box = $('#teamDeptPickBox');
+    if (!box) { if (S.view === 'settings') renderMain(); return; }
+    const sel = new Set(norm.depts), known = typeof teamKnownDepts === 'function' ? teamKnownDepts() : norm.depts;
+    for (const btn of box.querySelectorAll('[data-act="setDeptToggle"]')) {
+      const on = sel.has(btn.dataset.v);
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', String(on));
+      const chk = btn.querySelector('.dept-chk');
+      if (chk) chk.innerHTML = on ? ic('check') : '';
+    }
+    const stat = $('#setDeptStat');
+    if (stat) stat.innerHTML = `선택 <b>${norm.depts.length}</b>개 · 전체 ${known.length}개 부서`;
+    const allBtn = box.querySelector('[data-act="setDeptAll"]'), clrBtn = box.querySelector('[data-act="setDeptClear"]');
+    if (allBtn) allBtn.disabled = !known.length || norm.depts.length >= known.length;
+    if (clrBtn) clrBtn.disabled = !norm.depts.length;
+    const note = box.querySelector('.set-dept-note');
+    if (!norm.depts.length && !note) box.insertAdjacentHTML('beforeend', '<div class="muted set-dept-note">표시할 부서를 하나 이상 고르세요. 고르기 전까지는 우리 부서 기준으로 표시합니다.</div>');
+    else if (norm.depts.length && note && /하나 이상 고르세요/.test(note.textContent || '')) note.remove();
   }
   function saveSettingField(el) {
     const st = S.settings, k = el.dataset.k;

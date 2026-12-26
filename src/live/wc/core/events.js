@@ -45,7 +45,7 @@
     if (AUTO.running && $('#recplay') && !hasStop) { e.preventDefault(); recAbort(); toast('재생 중지를 요청했습니다.'); return; }
     // 1. If any overlay, dropdown menu, modal, or modal is open, clicking outside it closes it IMMEDIATELY
     if ((S.menuOpen || S.paletteOpen || S.helpOpen) && !hasStop) {
-      if (!['menuNew', 'menuBell', 'menuAcct', 'help', 'rowMenu'].includes(act)) {
+      if (!['menuNew', 'menuBell', 'menuAcct', 'help', 'rowMenu', 'teamDeptPop'].includes(act)) {
         if (S.paletteOpen && typeof overlayDiscardAsk === 'function' && overlayDiscardAsk()) return;
         closeOverlay();
       }
@@ -125,9 +125,11 @@
     else if (t.id === 'dfq') { dfState().kw = t.value; }
     else if (t.id === 'wkFrom' || t.id === 'wkTo') { const w = reportState(); w.range[t.id === 'wkFrom' ? 'from' : 'to'] = t.value; w.preset = ''; reportStatus(w, w.busy ? w.note : ''); }
     else if (t.id === 'weekly') { const shown = t.dataset.prev ?? t.defaultValue; if (S.weekly && S.weekly !== shown) store.set('weeklyRecovery', {at: Date.now(), text: S.weekly}); /* 다른 탭에서 바뀐 초안을 덮기 전에 보관 */ S.weekly = t.value; t.dataset.prev = t.value; const saved = saveLocal(); const w = $('#wkSaved'); if (w) { w.dataset.error = String(!saved); const label = !saved ? '저장 실패 · 내용을 복사하세요' : t.value.trim() ? '이 브라우저에 저장됨' : '작성 전'; if (w.textContent !== label) w.textContent = label; } if (typeof reportEditorSync === 'function') reportEditorSync(reportState().range); }
+    else if (t.id === 'deptPopQ' && typeof teamDeptPopFilter === 'function') { if (!e.isComposing) teamDeptPopFilter(t.value); }
+    else if (t.id === 'setDeptQ' && typeof setDeptFilter === 'function') { if (!e.isComposing) setDeptFilter(t.value); }
     else if (t.id === 'palq') palRender(t.value);
   });
-  root.addEventListener('compositionend', e => { const t = e.composedPath()[0]; if (t.id === 'polQ' && typeof polFilterInput === 'function') { polFilterInput(t, false); return; } if (t.id === 'gcalQ' && typeof gcalFindInput === 'function') { gcalFindInput(t, false); return; } if (t.id === 'peopleFilter') { PEOPLE.localFilter = t.value; peopleFilterRows(); return; } if (t.id === 'cduQ' && typeof cduInput === 'function') { cduInput(t, false); return; } if (t.id === 'etxQ' && typeof etxInput === 'function') { etxInput(t, false); return; } if (t.id === 'qfilter') { S.filter.q = t.value; refreshQueue(); } else if (t.id === 'dfIn') { dfState().filter.q = t.value; dfRefreshList(); } });
+  root.addEventListener('compositionend', e => { const t = e.composedPath()[0]; if (t.id === 'deptPopQ' && typeof teamDeptPopFilter === 'function') { teamDeptPopFilter(t.value); return; } if (t.id === 'setDeptQ' && typeof setDeptFilter === 'function') { setDeptFilter(t.value); return; } if (t.id === 'polQ' && typeof polFilterInput === 'function') { polFilterInput(t, false); return; } if (t.id === 'gcalQ' && typeof gcalFindInput === 'function') { gcalFindInput(t, false); return; } if (t.id === 'peopleFilter') { PEOPLE.localFilter = t.value; peopleFilterRows(); return; } if (t.id === 'cduQ' && typeof cduInput === 'function') { cduInput(t, false); return; } if (t.id === 'etxQ' && typeof etxInput === 'function') { etxInput(t, false); return; } if (t.id === 'qfilter') { S.filter.q = t.value; refreshQueue(); } else if (t.id === 'dfIn') { dfState().filter.q = t.value; dfRefreshList(); } });
   root.addEventListener('toggle', e => {
     const d = e.target;
     if (d.id !== 'briefDetails' || !d.isConnected) return;
@@ -155,7 +157,6 @@
     if (t.id === 'setImportFile') settingsImport(t);
     if (t.id === 'gcalEmail' && typeof gcalEmailChanged === 'function') { gcalEmailChanged(t); return; }
     if (t.id === 'apQuery' && typeof apSearch === 'function') { apSearch(t.value); return; }
-    if (t.id === 'calDeptSel' && typeof calDeptSelect === 'function') { calDeptSelect(t.value); return; }
     if (t.classList && t.classList.contains('setc')) saveSettingField(t);
     if (t.dataset && t.dataset.b) saveBudgetRows();
     if (t.dataset && t.dataset.gsl) gsyncPick(t.dataset.gsl, t.value);

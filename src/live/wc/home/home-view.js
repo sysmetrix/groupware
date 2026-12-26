@@ -227,18 +227,7 @@
   }
 
   function homeTeamScopeHtml(d) {
-    return typeof teamScopeControlsHtml === 'function' ? teamScopeControlsHtml((d && d.teamDepts) || [], {modeAct: 'homeTeamScope', selId: 'hmDeptSel', compact: true}) : '';
-  }
-  HOME_ACTS.homeTeamScope = (el, v) => {
-    if (!['mine', 'all'].includes(v) || typeof teamSetDeptScope !== 'function') return;
-    teamSetDeptScope({mode: v});
-    homePartialRefresh();
-  };
-  function homeDeptSelect(val) {
-    if (val === '__multi__' || val === '__none__' || typeof teamSetDeptScope !== 'function') return;
-    teamSetDeptScope(val ? {mode: 'pick', depts: [val]} : {mode: 'mine'});
-    homePartialRefresh();
-    const sel = $('#hmDeptSel'); if (sel && sel.focus) sel.focus({preventScroll: true});
+    return typeof teamScopeControlsHtml === 'function' ? teamScopeControlsHtml((d && d.teamDepts) || [], {compact: true}) : '';
   }
   // 오른쪽: 오늘 일정(하루 띠 + 목록 + 자리 비움), 자원 예약, 잔여 연차. (자동화는 설정에서 관리, 챙겨 둘 것은 왼쪽)
   function homeDashHtml(d) {

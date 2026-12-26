@@ -354,8 +354,15 @@
   window.BWYFGW_DEMO = true;
   window.BWYFGW = Object.freeze({
     version: VERSION, collect, search, ...todoApi,
-    organizationTree: async () => [{key:"d1", parent:"", name:"청소년사업팀 (예시)", count:2, orgGubun:"d"}],
-    organizationMembers: async key => key === "d1" ? [{name:"정민재", dept:"청소년사업팀 (예시)", duty:"팀장", position:"", tel:"", email:""}, {name:"김하늘", dept:"청소년사업팀 (예시)", duty:"직원", position:"", tel:"", email:""}] : [],
+    organizationTree: async () => [
+      {key: 'd1', parent: '', name: '청소년사업팀', count: 3, orgGubun: 'd'},
+      {key: 'd2', parent: '', name: '경영지원팀', count: 2, orgGubun: 'd'},
+      {key: 'd3', parent: '', name: '정책연구팀', count: 2, orgGubun: 'd'},
+      {key: 'd4', parent: '', name: '시설운영팀', count: 2, orgGubun: 'd'},
+      {key: 'd5', parent: '', name: '기획홍보팀', count: 3, orgGubun: 'd'},
+      {key: 'd6', parent: '', name: '교육문화팀', count: 4, orgGubun: 'd'},
+    ],
+    organizationMembers: async key => key === 'd1' ? [{name: '정민재', dept: '청소년사업팀', duty: '팀장', position: '', tel: '', email: ''}, {name: '김하늘', dept: '청소년사업팀', duty: '직원', position: '', tel: '', email: ''}] : [],
     call: notHere('그룹웨어 API를 부를'),
     budgetCatalog: async () => { await wait(); return Object.entries(BUDGETS).map(([project, b]) => ({project, name: b.name})); },
     budgetProject: async (t, opt = {}) => { await wait(); return budgetTable(t, opt); },

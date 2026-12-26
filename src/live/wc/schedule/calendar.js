@@ -97,6 +97,7 @@ ${legend.length ? `<div class="legend cal-legend">${legend.map(([c, n]) => `<spa
     const todayY = R.kstNow(new Date()).date.replace(/-/g, '');
     const monthEnd = mk + String(lastD).padStart(2, '0');
     const owner = currentKey;
+    ensureTeamOrg();
     S.team[mk] = {busy: true, rows: null, err: ''};
     // 지문이 있는 과거·오늘은 근태 기록, 아직 오지 않은 날은 신청 현황(결재 중 포함)으로 채운다
     const yest = R.kstNow(new Date(Date.now() - 86400000)).date.replace(/-/g, ''); // 근태 기록 조회는 오늘을 포함하면 빈 결과가 나와 어제까지만 읽는다
@@ -110,8 +111,40 @@ ${legend.length ? `<div class="legend cal-legend">${legend.map(([c, n]) => `<spa
       .finally(() => { if (S.view === 'calendar' || S.view === 'today' || S.view === 'home' || (S.view === 'settings' && typeof $ === 'function' && $('#teamDeptPickBox'))) renderMain(); });
   }
   // 부서 필터 기본값은 내 부서(전략경영실). 사용자가 '전체 부서'나 다른 부서를 고르면 설정(S.settings.teamDeptScope)에 저장해 달력·홈·비서가 함께 따른다.
-  const myDept = () => (S.raw && S.raw.principal && S.raw.principal.deptName) || '전략경영실';
-  const myDeptReal = () => (S.raw && S.raw.principal && S.raw.principal.deptName) || '';
+  const TEAM_ORG_ORDER = ['전략경영실', '윤리감사', '부천시여성회관', '부천여성청소년센터', '부천시청소년센터', '산울림청소년센터', '소사청소년센터', '부천시청소년상담복지센터', '부천시건강가정지원센터', '고리울청소년센터', '부천시일쉼지원센터', '대표이사'];
+  const TEAM_ORG_HIDDEN = ['이사회', '이사장', '전략기획부', '경영지원부'];
+  const TEAM_ORG = {busy: false, tree: null, at: 0, user: '', err: ''};
+  function teamDeptOrgBusy() { return !!(TEAM_ORG.busy && TEAM_ORG.user === (typeof currentKey !== 'undefined' ? currentKey : '')); }
+  function ensureTeamOrg() {
+    const owner = typeof currentKey !== 'undefined' ? currentKey : '';
+    const fresh = TEAM_ORG.user === owner && (TEAM_ORG.busy || (TEAM_ORG.tree && Date.now() - TEAM_ORG.at < 30 * 60000) || (TEAM_ORG.err && Date.now() - TEAM_ORG.at < 60000));
+    if (fresh) return;
+    if (typeof GW !== 'object' || !GW || typeof GW.organizationTree !== 'function') return;
+    TEAM_ORG.busy = true; TEAM_ORG.user = owner; TEAM_ORG.err = '';
+    Promise.resolve(GW.organizationTree())
+      .then(tree => {
+        if (TEAM_ORG.user !== owner || (typeof currentKey !== 'undefined' && currentKey !== owner)) return;
+        TEAM_ORG.tree = Array.isArray(tree) ? tree : [];
+        TEAM_ORG.at = Date.now(); TEAM_ORG.err = '';
+      })
+      .catch(e => {
+        if (TEAM_ORG.user !== owner) return;
+        TEAM_ORG.err = String((e && e.message) || e || '조직도 조회 실패').slice(0, 80);
+        TEAM_ORG.at = Date.now();
+        if (typeof logError === 'function') logError('team.org', TEAM_ORG.err);
+      })
+      .finally(() => {
+        if (TEAM_ORG.user !== owner) return;
+        TEAM_ORG.busy = false;
+        if (S.menuOpen === 'teamDept') teamDeptPopSync();
+        if (S.view === 'settings' && typeof $ === 'function' && $('#teamDeptPickBox')) renderMain();
+        else if (S.view === 'calendar') renderMain();
+        else if (S.view === 'home' && typeof homePartialRefresh === 'function') homePartialRefresh();
+      });
+  }
+  const teamDeptNorm = d => (typeof R === 'object' && R && typeof R.attDeptBase === 'function' ? R.attDeptBase(d) : String(d || '').trim());
+  const myDept = () => teamDeptNorm((S.raw && S.raw.principal && S.raw.principal.deptName) || '전략경영실');
+  const myDeptReal = () => teamDeptNorm((S.raw && S.raw.principal && S.raw.principal.deptName) || '');
   function teamDeptScope() {
     return typeof R === 'object' && R && typeof R.attTeamDeptScope === 'function' ? R.attTeamDeptScope(S.settings && S.settings.teamDeptScope) : {mode: 'mine', depts: []};
   }
@@ -123,47 +156,124 @@ ${legend.length ? `<div class="legend cal-legend">${legend.map(([c, n]) => `<spa
     return typeof saveLocal === 'function' ? saveLocal() : true;
   }
   function teamKnownDepts(extra = []) {
-    const set = new Set([myDept(), ...(Array.isArray(extra) ? extra : []), ...(teamDeptScope().depts || [])].filter(Boolean));
+    const owner = typeof currentKey !== 'undefined' ? currentKey : '';
+    const tree = TEAM_ORG.user === owner && Array.isArray(TEAM_ORG.tree) ? TEAM_ORG.tree : [];
+    const seen = [...(Array.isArray(extra) ? extra : []), ...(teamDeptScope().depts || [])];
     for (const t of Object.values(S.team || {})) {
-      for (const d of (t && t.cal && t.cal.depts) || []) if (d) set.add(d);
-      for (const d of (t && t.plannedDepts) || []) if (d) set.add(d);
+      for (const d of (t && t.cal && t.cal.depts) || []) if (d) seen.push(d);
+      for (const d of (t && t.plannedDepts) || []) if (d) seen.push(d);
     }
-    const me = myDept();
+    if (typeof R === 'object' && R && typeof R.attOrgDepts === 'function') {
+      return R.attOrgDepts(tree, {myDept: myDept(), extra: seen, official: TEAM_ORG_ORDER, hidden: TEAM_ORG_HIDDEN});
+    }
+    const me = myDept(), set = new Set([me, ...seen.map(teamDeptNorm)].filter(Boolean));
     return [...set].sort((a, b) => (a === me ? -1 : b === me ? 1 : a.localeCompare(b, 'ko')));
   }
   function teamDeptMatch(availableDepts = []) {
     const cfg = teamCfg();
     if (cfg.dept !== undefined) {
-      const dp = cfg.dept;
-      return {mode: dp ? 'pick' : 'all', depts: dp ? [dp] : [], all: !dp, empty: false, label: dp || '전체 부서', match: d => !dp || d === dp};
+      const dp = teamDeptNorm(cfg.dept);
+      return {mode: dp ? 'pick' : 'all', depts: dp ? [dp] : [], all: !dp, empty: false, label: dp || '전체 부서', match: d => !dp || teamDeptNorm(d) === dp};
     }
     const sc = teamDeptScope();
     if (typeof R === 'object' && R && typeof R.attDeptFilter === 'function') return R.attDeptFilter(sc, {myDept: myDeptReal(), availableDepts, fallbackDept: '전략경영실'});
     const dp = availableDepts.includes(myDept()) ? myDept() : (availableDepts.includes('전략경영실') ? '전략경영실' : '');
-    return {mode: 'mine', depts: dp ? [dp] : [], all: !dp, empty: false, label: dp || '우리 부서', match: d => !dp || d === dp};
+    return {mode: 'mine', depts: dp ? [dp] : [], all: !dp, empty: false, label: dp || '우리 부서', match: d => !dp || teamDeptNorm(d) === dp};
   }
   const effDept = depts => { const dm = teamDeptMatch(depts); return dm.all ? '' : dm.depts.length === 1 ? dm.depts[0] : ''; };
   function teamPlannedGapNote(mk, availableDepts = []) {
     const t = (S.team || {})[mk];
     if (!t || !t.cal || typeof R !== 'object' || !R || typeof R.attScopeMissingPlanned !== 'function') return '';
     const sc = teamDeptScope();
-    return R.attScopeMissingPlanned(sc, {myDept: myDept(), plannedDepts: t.plannedDepts || [], allDepts: availableDepts.length ? availableDepts : (t.cal.depts || [])})
+    const known = teamKnownDepts(availableDepts.length ? availableDepts : (t.cal.depts || []));
+    return R.attScopeMissingPlanned(sc, {myDept: myDept(), plannedDepts: t.plannedDepts || [], allDepts: known})
       ? '오늘·예정 근태 신청은 그룹웨어 조회 권한에 따라 우리 부서만 보일 수 있습니다(지난 날 기록은 선택한 부서 포함).' : '';
   }
-  function teamScopeControlsHtml(depts = [], {modeAct = 'calDeptMode', selId = 'calDeptSel', compact = false} = {}) {
-    const sc = teamDeptScope(), me = myDept(), allD = teamKnownDepts(depts), others = allD.filter(d => d !== me);
-    const curMode = sc.mode === 'all' ? 'all' : sc.mode === 'mine' ? 'mine' : '';
-    const opts = [...others];
-    if (sc.mode === 'pick' && sc.depts.length === 1 && !opts.includes(sc.depts[0])) opts.unshift(sc.depts[0]);
-    const showSel = opts.length > 0 || sc.mode === 'pick';
-    const selHtml = showSel ? `<select class="f cal-dept-sel${sc.mode === 'pick' ? ' on' : ''}" id="${esc(selId)}" aria-label="다른 부서 근태 보기"><option value=""${sc.mode !== 'pick' ? ' selected' : ''}>다른 부서…</option>${sc.mode === 'pick' && sc.depts.length > 1 ? `<option value="__multi__" selected>${esc(`${sc.depts[0]} 외 ${sc.depts.length - 1}곳`)}</option>` : sc.mode === 'pick' && !sc.depts.length ? '<option value="__none__" selected>부서 선택 필요</option>' : ''}${opts.map(d => `<option value="${esc(d)}"${sc.mode === 'pick' && sc.depts.length === 1 && sc.depts[0] === d ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select>` : '';
-    const seg = typeof segBar === 'function' ? segBar('근태 일정 표시 부서', modeAct, [['mine', '우리 부서'], ['all', compact ? '전체' : '전체 부서']], curMode) : '';
-    return `<div class="hm-dept-ctrl${compact ? ' is-compact' : ''}">${seg}${selHtml}</div>`;
+  function teamDeptCounts(mk) {
+    const t = (S.team || {})[mk], counts = new Map();
+    if (!t || !t.cal || !t.cal.byDate) return counts;
+    for (const list of Object.values(t.cal.byDate)) {
+      for (const x of list || []) {
+        const d = teamDeptNorm(x && x.dept);
+        if (d) counts.set(d, (counts.get(d) || 0) + 1);
+      }
+    }
+    return counts;
   }
-  function calDeptSelect(val) {
-    if (val === '__multi__' || val === '__none__') return;
-    teamSetDeptScope(val ? {mode: 'pick', depts: [val]} : {mode: 'mine'});
-    renderMain();
+  function teamScopeLabel(sc, compact = false) {
+    if (sc.mode === 'all') return compact ? '전체 부서' : '부서 선택';
+    if (sc.mode === 'pick') {
+      if (!sc.depts.length) return '부서 선택';
+      return sc.depts.length === 1 ? sc.depts[0] : `${sc.depts[0]} 외 ${sc.depts.length - 1}${compact ? '' : '곳'}`;
+    }
+    return compact ? '우리 부서' : '부서 선택';
+  }
+  function teamScopeControlsHtml(depts = [], {modeAct = 'calDeptMode', compact = false} = {}) {
+    ensureTeamOrg();
+    const sc = teamDeptScope(), open = S.menuOpen === 'teamDept';
+    const trigLabel = teamScopeLabel(sc, compact);
+    const active = compact ? sc.mode !== 'mine' : sc.mode === 'pick';
+    const chev = typeof ic === 'function' ? ic('chev') : '';
+    const trig = `<button type="button" class="dept-trig${compact ? ' is-compact' : ''}${active ? ' is-custom' : ''}" data-act="teamDeptPop" aria-haspopup="dialog" aria-expanded="${open}" aria-label="${esc('근태 일정 표시 부서 선택, 현재 ' + (sc.mode === 'all' ? '전체 부서' : sc.mode === 'pick' && sc.depts.length ? sc.depts.join(', ') : myDept()))}">${active ? '<i class="dept-dot" aria-hidden="true"></i>' : ''}<span class="dept-trig-lbl">${esc(trigLabel)}</span>${chev}</button>`;
+    if (compact) return `<div class="hm-dept-ctrl is-compact">${trig}</div>`;
+    const curMode = sc.mode === 'all' ? 'all' : sc.mode === 'mine' ? 'mine' : '';
+    const seg = typeof segBar === 'function' ? segBar('근태 일정 표시 부서', modeAct, [['mine', '우리 부서'], ['all', '전체 부서']], curMode) : '';
+    return `<div class="hm-dept-ctrl">${seg}${trig}</div>`;
+  }
+  function teamDeptGridHtml(depts, selected, {act = 'teamDeptToggle', counts = null, mine = ''} = {}) {
+    const sel = new Set(selected || []), checkIco = typeof ic === 'function' ? ic('check') : '✓';
+    return depts.map(d => {
+      const on = sel.has(d), cnt = counts && counts.get(d);
+      const badge = d === mine ? '<span class="dept-tag">내 부서</span>' : cnt ? `<span class="dept-cnt">${cnt}건</span>` : '';
+      return `<button type="button" class="dept-opt${on ? ' on' : ''}" data-act="${esc(act)}" data-v="${esc(d)}" data-dept-item="${esc(d.toLowerCase())}" aria-pressed="${on}"><span class="dept-chk" aria-hidden="true">${on ? checkIco : ''}</span><span class="dept-name">${esc(d)}</span>${badge}</button>`;
+    }).join('');
+  }
+  function teamDeptPopBodyHtml(q = '') {
+    const sc = teamDeptScope(), me = myDept(), depts = teamKnownDepts();
+    const mk = S.view === 'calendar' ? monthKey() : (typeof R === 'object' && R && typeof R.kstNow === 'function' ? R.kstNow(new Date()).date.slice(0, 7).replace('-', '') : monthKey());
+    const counts = teamDeptCounts(mk), gapNote = teamPlannedGapNote(mk, depts);
+    const stat = sc.mode === 'all' ? `전체 ${depts.length}개 부서` : sc.mode === 'pick' ? `${sc.depts.length}개 선택 · 전체 ${depts.length}개` : `우리 부서 · 전체 ${depts.length}개`;
+    const closeIco = typeof ic === 'function' ? ic('x') : '×';
+    const srchIco = typeof ic === 'function' ? ic('search') : '';
+    const grid = teamDeptGridHtml(depts, sc.mode === 'pick' ? sc.depts : [], {act: 'teamDeptToggle', counts, mine: me});
+    const busy = teamDeptOrgBusy();
+    return `<div class="dept-pop-h"><div><b>근태 일정 표시 부서</b><span class="dept-pop-stat">${esc(stat)}</span></div><button type="button" class="btn sm icon ghost" data-act="closeOverlay" aria-label="닫기">${closeIco}</button></div>
+      <div class="dept-pop-quick" role="group" aria-label="빠른 범위 선택">
+        <button type="button" class="dept-qbtn${sc.mode === 'mine' ? ' on' : ''}" data-act="teamDeptQuick" data-v="mine" aria-pressed="${sc.mode === 'mine'}"><b>우리 부서만</b><span>${esc(me)}</span></button>
+        <button type="button" class="dept-qbtn${sc.mode === 'all' ? ' on' : ''}" data-act="teamDeptQuick" data-v="all" aria-pressed="${sc.mode === 'all'}"><b>전체 부서</b><span>${depts.length}개 부서 모두</span></button>
+      </div>
+      <div class="dept-pop-sec"><div class="dept-pop-sub"><span>부서 직접 선택</span>${busy ? '<span class="muted"><span class="spin"></span> 조직도 불러오는 중…</span>' : '<span class="muted">여러 부서를 함께 고를 수 있습니다</span>'}</div>${depts.length >= 5 ? `<label class="dept-srch">${srchIco}<input type="search" id="deptPopQ" placeholder="부서 이름 찾기" aria-label="부서 이름 찾기" value="${esc(q)}" autocomplete="off"></label>` : ''}</div>
+      <div class="dept-grid" id="deptPopGrid" role="group" aria-label="부서 목록">${grid}<div class="dept-empty muted" id="deptPopEmpty" hidden>찾은 부서가 없습니다.</div></div>
+      ${gapNote ? `<div class="dept-pop-note" role="status">${esc(gapNote)}</div>` : ''}
+      <div class="dept-pop-f"><button type="button" class="btn sm ghost" data-act="teamDeptReset"${sc.mode === 'mine' ? ' disabled' : ''}>우리 부서로 초기화</button><button type="button" class="btn sm primary" data-act="closeOverlay">완료</button></div>`;
+  }
+  function teamDeptPopHtml(pos = '') {
+    ensureTeamOrg();
+    return `<div class="menu dept-pop" role="dialog" aria-modal="true" aria-label="근태 일정 표시 부서" data-stop="1"${pos ? ` style="${esc(pos)}"` : ''}>${teamDeptPopBodyHtml('')}</div>`;
+  }
+  function teamDeptPopFilter(val = '') {
+    const grid = typeof $ === 'function' ? $('#deptPopGrid') : null;
+    if (!grid) return;
+    const kw = String(val || '').trim().toLowerCase();
+    let shown = 0;
+    for (const el of grid.querySelectorAll('[data-dept-item]')) {
+      const hit = !kw || (el.dataset.deptItem || '').includes(kw);
+      el.hidden = !hit;
+      if (hit) shown++;
+    }
+    const empty = typeof $ === 'function' ? $('#deptPopEmpty') : null;
+    if (empty) empty.hidden = shown > 0;
+  }
+  function teamDeptPopSync() {
+    const pop = typeof $ === 'function' ? $('#overlay .dept-pop') : null;
+    if (!pop) return;
+    const qEl = pop.querySelector('#deptPopQ'), q = qEl ? qEl.value : '', hadQ = !!(qEl && typeof root !== 'undefined' && root.activeElement === qEl);
+    const gridOld = pop.querySelector('#deptPopGrid'), scrollTop = gridOld ? gridOld.scrollTop : 0;
+    pop.innerHTML = teamDeptPopBodyHtml(q);
+    if (q) teamDeptPopFilter(q);
+    const gridNew = pop.querySelector('#deptPopGrid');
+    if (gridNew) gridNew.scrollTop = scrollTop;
+    if (hadQ) { const nq = pop.querySelector('#deptPopQ'); if (nq) { nq.focus({preventScroll: true}); nq.setSelectionRange(q.length, q.length); } }
   }
   function teamEntries(mk) {
     const cfg = teamCfg(), t = (S.team || {})[mk];
@@ -200,14 +310,13 @@ ${legend.length ? `<div class="legend cal-legend">${legend.map(([c, n]) => `<spa
   }
   function teamBar(y, mo) {
     const cfg = teamCfg(), mk = Number.isInteger(y) && Number.isInteger(mo) ? `${y}${String(mo + 1).padStart(2, '0')}` : monthKey(), t = (S.team || {})[mk] || {};
-    const te = teamEntries(mk), dm = teamDeptMatch(te.depts), depts = teamKnownDepts(te.depts);
+    const te = teamEntries(mk);
     const lay = [['leave', '휴가'], ['trip', '출장·교육'], ['ot', '시간외·휴일근무'], ['swap', '근무일대체']];
     const quiet = !t.busy && !t.err;
     const status = t.busy ? '<span class="muted"><span class="spin"></span> 직원 근태를 불러오는 중…</span>' : t.err ? `<span class="muted">직원 근태를 읽지 못했습니다(${esc(t.err)}) <button class="btn sm" data-act="calTeamReload">다시</button></span>` : t.rows ? `<span class="muted">직원 ${new Set(t.rows.map(r => r.emp)).size}명 · 읽기 전용 · 휴가·출장·교육·시간외·휴일근무·근무일대체를 신청 현황대로 모두 표시</span>` : '';
     const gapNote = teamPlannedGapNote(mk, te.depts);
     const pr = te.problems;
-    return `<div class="teambar teambar-scope"><span class="teambar-lbl">근태 일정</span>${teamScopeControlsHtml(te.depts, {modeAct: 'calDeptMode', selId: 'calDeptSel'})}${gapNote ? `<span class="muted teambar-note" role="status">${esc(gapNote)}</span>` : ''}${!quiet ? status : ''}</div>${S.cal.opts ? `<div class="teambar">${segBar('표시할 근태', 'calLayer', lay, k => !!cfg.layers[k])}
-      ${segBar('부서(복수 선택)', 'calDept', [['', '전체 부서'], ...depts.map(d => [d, d])], v => (v === '' ? dm.all : !dm.all && dm.match(v)))}
+    return `<div class="teambar teambar-scope"><span class="teambar-lbl">근태 부서</span>${teamScopeControlsHtml(te.depts, {modeAct: 'calDeptMode'})}${gapNote ? `<span class="muted teambar-note" role="status">${esc(gapNote)}</span>` : ''}${!quiet ? status : ''}</div>${S.cal.opts ? `<div class="teambar">${segBar('표시할 근태', 'calLayer', lay, k => !!cfg.layers[k])}
       <label class="chk"><input type="checkbox" data-act="calMine" ${cfg.mine ? 'checked' : ''}> 내 것만</label> <label class="chk"><input type="checkbox" data-act="calFull" ${cfg.full ? 'checked' : ''}> 칸마다 모두 펼치기</label>${quiet ? status : ''}</div>` : ''}
       ${cfg.layers.ot && t.rows ? (pr.length ? `<div class="box warn tprob"><b>내 시간외·휴일근무 지문 확인 필요 ${pr.length}건</b> <span class="muted">(평일 시간외는 퇴근 지문, 근무일이 아닌 날의 시간외는 출근·퇴근 지문 확인)</span>${pr.slice(0, 4).map(p => `<div class="tp ${p.mine ? 'me' : ''}" role="button" tabindex="0" data-act="calDay" data-v="${p.date}"><span class="bdg ${p.state === 'miss' ? 'urgent' : 'check'}">${p.state === 'miss' ? '지문 없음' : '일찍 퇴근'}</span> <b>${esc(p.name)}</b>${p.mine ? ' (나)' : ''} <span class="muted">${esc(p.date.slice(4, 6))}/${esc(p.date.slice(6))} · ${esc(p.detail)}</span></div>`).join('')}${pr.length > 4 ? `<div class="muted">외 ${pr.length - 4}건은 날짜를 눌러 확인하세요</div>` : ''}</div>` : (S.cal.opts ? `<div class="muted tprob">조회된 내 시간외 신청일에 퇴근 지문 누락이 없습니다.</div>` : '')) : ''}`;
   }

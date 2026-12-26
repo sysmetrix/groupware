@@ -298,18 +298,24 @@
   check('이번 달 달력이 보임', calGrid && /\d{4}년 \d{1,2}월/.test(text($('#main .cal-month'))), text(main()).slice(0, 160));
   check('달력에 오늘 날짜가 표시됨', !!$('#main .cal [aria-current="date"]'), '오늘 표시가 없습니다');
   check('달력에 깨진 값 없음', !BAD.test(text(main())), (text(main()).match(BAD) || [])[0]);
-  { // 근태 일정 표시 부서 전환: 우리 부서 → 전체 부서 → 다른 부서 → 우리 부서 복귀
+  { // 근태 일정 표시 부서 전환: 우리 부서 → 전체 부서 → 팝오버(조직도 전체 부서·검색·다중 선택) → 우리 부서 복귀
     const mineBtn = await until(() => $('#main [data-act="calDeptMode"][data-v="mine"]'), 4000);
-    const allBtn = $('#main [data-act="calDeptMode"][data-v="all"]');
-    const sel = await until(() => { const s = $('#calDeptSel'); return s && s.options.length > 1 ? s : null; }, 6000);
-    click(allBtn); await wait(150);
+    click($('#main [data-act="calDeptMode"][data-v="all"]')); await wait(150);
     const allOn = $('#main [data-act="calDeptMode"][data-v="all"]')?.getAttribute('aria-pressed') === 'true';
-    const otherOpt = sel && [...sel.options].find(o => o.value && !o.value.startsWith('__'));
-    const pickedOk = otherOpt && pick('#calDeptSel', otherOpt.value); await wait(150);
-    const pickedVal = $('#calDeptSel')?.value;
+    click(await until(() => $('#main [data-act="teamDeptPop"]'), 4000));
+    const pop = await until(() => $('#overlay .dept-pop') && $$('#overlay .dept-pop [data-act="teamDeptToggle"]').length >= 6 ? $('#overlay .dept-pop') : null, 5000);
+    const allListed = !!pop && text(pop).includes('기획홍보팀') && text(pop).includes('교육문화팀');
+    const q = $('#deptPopQ');
+    if (q) { q.value = '경영'; q.dispatchEvent(new Event('input', {bubbles: true, composed: true})); await wait(80); }
+    const filteredOk = $$('#overlay .dept-pop [data-act="teamDeptToggle"]').filter(b => !b.hidden).length === 1;
+    if (q) { q.value = ''; q.dispatchEvent(new Event('input', {bubbles: true, composed: true})); await wait(80); }
+    click($('#overlay .dept-pop [data-act="teamDeptToggle"][data-v="경영지원팀"]')); await wait(120);
+    click($('#overlay .dept-pop [data-act="teamDeptToggle"][data-v="정책연구팀"]')); await wait(120);
+    click($('#overlay .dept-pop [data-act="closeOverlay"]')); await wait(120);
+    const pickedLbl = text($('#main [data-act="teamDeptPop"]'));
     click($('#main [data-act="calDeptMode"][data-v="mine"]')); await wait(150);
     const backMine = $('#main [data-act="calDeptMode"][data-v="mine"]')?.getAttribute('aria-pressed') === 'true';
-    check('달력에서 전체·다른 부서 근태 전환과 복귀가 동작함', !!mineBtn && allOn && pickedOk && pickedVal === otherOpt.value && backMine && main().scrollWidth <= main().clientWidth + 1, `all=${allOn} pick=${pickedVal} mine=${backMine}`);
+    check('달력에서 전체 부서 조직도 팝오버·검색·다중 선택·복귀가 동작함', !!mineBtn && allOn && allListed && filteredOk && /경영지원팀 외 1곳/.test(pickedLbl) && backMine && main().scrollWidth <= main().clientWidth + 1, `all=${allOn} listed=${allListed} flt=${filteredOk} lbl=${pickedLbl} mine=${backMine}`);
   }
   { // 그룹웨어 일정 한 건을 누르면 그 일정의 원래 화면이 처리 창에 열린다
     const row = $('#main .ag-row[data-act="calItem"][data-url][title*="그룹웨어"]'), name = row && row.dataset.title;
