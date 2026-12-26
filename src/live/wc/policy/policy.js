@@ -340,9 +340,9 @@
     if (p.busy) { if (force) p.again = true; return; }
     if (window.BWYFGW_DEMO) { p.tried.add(polTrySig()); polDemo(); if (S.view === 'policy') renderMain(); else if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); if (typeof renderNav === 'function') renderNav(); return; }
     const keys = polKeys(), topic = polTopicNow(), region = R.POLICY_REGIONS.find(r => r.id === p.region) || R.POLICY_REGIONS[0];
-    const sig0 = polTrySig(), moved = () => polTrySig() !== sig0; // 받는 사이 주제·관점을 바꿨는지
-    p.tried.add(sig0);
-    p.busy = 1;
+    const sig0 = polTrySig(), mine = () => policyState() === p, moved = () => !mine() || polTrySig() !== sig0; // 받는 사이 주제·관점(또는 계정)을 바꿨는지
+    const mark = () => { p.tried.add(sig0); (p.triedAt = p.triedAt || {})[sig0] = Date.now(); };
+    mark();
     const jobs = [];
     // 법률안: 늘어난 주제를 고르려면 기본 주제 모두가 필요하다(+ 직접 입력 주제)
     const base = polTopicBase(), loadTopics = [...polLoadTopics(topic)]; // 복사본에 더한다(polLoadTopics 는 공용 기본 목록을 그대로 돌려줄 수 있다)
@@ -401,13 +401,14 @@
     let i = 0, lastPaint = Date.now();
     const policyPaint = () => { if (S.view === 'policy') renderMain(); else if (S.view === 'home' && typeof homeInfoRefresh === 'function') homeInfoRefresh(); if (typeof renderNav === 'function') renderNav(); /* 왼쪽 메뉴의 마감 임박 숫자 */ const sb = $('#polConnBox #extPubBox'); if (sb && !sb.contains(root.activeElement) && typeof extPubLoad === 'function') extPubLoad(); /* 열린 연결 창의 받은 상태만 고친다(입력 중인 키는 그대로) */ };
     const typing = () => { const a = root.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+    p.busy = 1; // 목록을 만들다 예외가 나도 '받는 중'에 갇히지 않게 try 바로 앞에서 켠다
     try {
       policyPaint();
       await Promise.all(Array.from({length: 3}, async () => {
         while (i < jobs.length && !moved()) { // 바꿨으면 남은 것은 두고 새 주제부터 받는다
           const j = jobs[i++];
           try { if (typeof j === 'function') await j(); else { polProgMark(j, 'run'); polProgPaint(); await j.run(); } } catch { /* 한 묶음 실패는 그 칸에만 보인다 */ }
-          if (typeof j !== 'function') {
+          if (typeof j !== 'function' && mine()) {
             polProgMark(j, 'done');
             // 화면 전체는 3초에 한 번까지만 다시 그린다. 글을 쓰는 중이면 건너뛰고 진행 표시만 고친다.
             if (S.view === 'policy' && !typing() && Date.now() - lastPaint > 3000) { lastPaint = Date.now(); policyPaint(); } else polProgPaint();
@@ -415,12 +416,14 @@
         }
       }));
     }
-    finally { p.busy = 0; clearInterval(p.progTimer); p.progTimer = 0; if (p.prog) p.prog.end = Date.now(); if (moved()) p.tried.delete(sig0); polCacheTidy(); }
-    if (p.again) { p.again = false; policyLoad(true); return; }
+    finally { p.busy = 0; clearInterval(p.progTimer); p.progTimer = 0; if (p.prog) p.prog.end = Date.now(); if (moved()) p.tried.delete(sig0); else mark(); /* 끝난 때부터 세어야 6시간 뒤 이번에 받은 것이 모두 오래된 것이 된다 */ if (mine()) polCacheTidy(); }
+    if (p.again && mine()) { p.again = false; policyLoad(true); return; }
     policyPaint();
+    // 정책 동향 화면은 다시 그리며 새 주제를 이어 받지만 홈 카드는 그렇지 않아 여기서 부른다.
+    if (S.view === 'home' && moved() && !(typeof homeOff === 'function' && homeOff('policy')) && typeof policyHomeKick === 'function') policyHomeKick();
   }
-  // 자동으로 받기는 같은 조건(주제·지역·키 유무·확장 지원 여부)에서 한 번만 한다. 실패해도 되풀이하지 않고 [새로 받기]를 기다린다.
-  const polTrySig = () => { const p = policyState(), k = polKeys(), t = polTopicNow(); return [t.label, t.words.join(','), p.region + (p.role === 'field' && p.region !== 'bucheon' ? '+bucheon' : ''), k.dataGo ? 'd' : '-', k.assembly ? 'a' : '-', polExtHas('polsrc') ? 'e' : '-'].join('|'); };
+  // 자동으로 받기는 같은 조건(주제·지역·키 유무·확장 지원 여부)에서 한 번만 한다. 실패해도 되풀이하지 않고 [새로 받기]를 기다리되, POL_TTL 이 지난 시도는 여기서 지워 화면을 열어 두어도 다시 받게 한다.
+  const polTrySig = () => { const p = policyState(), k = polKeys(), t = polTopicNow(), s = [t.label, t.words.join(','), p.region + (p.role === 'field' && p.region !== 'bucheon' ? '+bucheon' : ''), k.dataGo ? 'd' : '-', k.assembly ? 'a' : '-', polExtHas('polsrc') ? 'e' : '-'].join('|'); if (p.triedAt && Date.now() - p.triedAt[s] > POL_TTL) p.tried.delete(s); return s; };
   const polPopOk = c => c && c.ok && Array.isArray(c.bucheon) && c.bucheon.length && c.bucheon.every(r => r && Number.isFinite(r.youth) && Number.isFinite(r.young)) ? c : null;
   const polTopicGroup = t => R.policyPopProfile(t && t.id).main;
   const polAge = t => { const g = polTopicGroup(t); return [g.id, g.label]; };

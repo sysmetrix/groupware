@@ -57,7 +57,8 @@
     const s = polSyncState();
     if (s.busy || Date.now() - s.last < 10 * 60e3 || window.BWYFGW_DEMO || !(typeof todoGwOk === 'function' && todoGwOk())) return;
     s.last = Date.now();
-    try { const fr = await GW.todoList(); policySyncIngest(fr.todos.filter(x => Number(x.todoLevel) <= 1).map(polNorm), fr.complete !== false); s.err = ''; }
+    const owner = currentKey;
+    try { const fr = await GW.todoList(); if (owner !== currentKey) return; policySyncIngest(fr.todos.filter(x => Number(x.todoLevel) <= 1).map(polNorm), fr.complete !== false); s.err = ''; }
     catch (e) { s.err = String((e && e.message) || e); logError('policy.sync', s.err); }
   }
   // 올리기: 새로 읽은 기록과 견주어 이 PC 값이 더 새로울 때만 쓴다. 그 사이 다른 PC가 고쳤으면(CONFLICT) 다시 읽어 두 번까지 다시 한다.
@@ -93,6 +94,7 @@
               for (const x of recs.filter(x => x !== keep)) await GW.todoDelete(x.id).catch(e => logError('policy.sync', e.message)); // 두 PC가 동시에 만든 기록은 하나로
             }
           } catch (e) { if (e && e.code === 'CONFLICT' && i < 2) continue; throw e; }
+          if (owner !== currentKey) return; // 쓰는 사이 계정이 바뀌었으면 앞 계정의 키를 새 계정에 저장하지 않는다
           if (write) { store.set('policyKeys', target); const d2 = polDirty(); if (Number(d2.at) === Number(dirty.at)) store.del('policySyncDirty'); } // 올린 뒤 더 바꾼 것이 없을 때만 비운다
         }
         s.at = Date.now(); s.last = s.at; s.err = '';
