@@ -4,15 +4,17 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
   const DP = {owner: '', docs: null, total: 0, at: 0, busy: false, err: '', span: 92, week: '', sel: '', hot: '', play: 0, memo: null, size: null};
-  function deptState() { if (DP.owner !== currentKey) { clearTimeout(DP.play); Object.assign(DP, {owner: currentKey, docs: null, total: 0, at: 0, busy: false, err: '', week: '', sel: '', hot: '', play: 0, memo: null}); } return DP; }
+  /** 로그인한 사람과 그 부서. 부서를 옮기거나 겸직 부서로 바꾸면 앞 부서의 자료를 버리고 다시 읽는다. */
+  const deptOwner = () => { const p = (S.raw && S.raw.principal) || {}; return [currentKey, p.compSeq, p.deptSeq].join('|'); };
+  function deptState() { const who = deptOwner(); if (DP.owner !== who) { clearTimeout(DP.play); Object.assign(DP, {owner: who, docs: null, total: 0, at: 0, busy: false, err: '', week: '', sel: '', hot: '', play: 0, memo: null}); } return DP; }
   const deptDay = off => new Date(Date.parse(today() + 'T00:00:00Z') + off * 864e5).toISOString().slice(0, 10);
   async function deptLoad() {
-    const p = deptState(), owner = currentKey; if (p.busy) return; p.busy = true; p.at = Date.now(); p.err = '';
+    const p = deptState(), owner = deptOwner(); if (p.busy) return; p.busy = true; p.at = Date.now(); p.err = '';
     try {
-      const [tree, first] = await Promise.all([typeof GW.binderTree === 'function' ? GW.binderTree().catch(() => []) : [], GW.deptDocs({from: deptDay(-91), to: today(), page: 1})]), docs = [...first.docs], pages = Math.min(8, Math.ceil((first.total || 0) / first.size)); if (currentKey !== owner) return;
-      for (let i = 2; i <= pages; i++) { docs.push(...(await GW.deptDocs({from: deptDay(-91), to: today(), page: i})).docs); if (currentKey !== owner) return; }
+      const [tree, first] = await Promise.all([typeof GW.binderTree === 'function' ? GW.binderTree().catch(() => []) : [], GW.deptDocs({from: deptDay(-91), to: today(), page: 1})]), docs = [...first.docs], pages = Math.min(8, Math.ceil((first.total || 0) / first.size)); if (deptOwner() !== owner) return;
+      for (let i = 2; i <= pages; i++) { docs.push(...(await GW.deptDocs({from: deptDay(-91), to: today(), page: i})).docs); if (deptOwner() !== owner) return; }
       const group = new Map(tree.map(b => [b.key, b.group])), seen = new Set(); p.docs = docs.filter(d => !seen.has(d.id) && seen.add(d.id)).map(d => ({...d, group: group.get(d.key) || '그 밖'})); p.total = first.total || p.docs.length; p.memo = null;
-    } catch (e) { if (currentKey === owner) { p.err = '부서문서함을 읽지 못했습니다.'; p.at = 0; logError('dept', e.message); } }
+    } catch (e) { if (deptOwner() === owner) { p.err = '부서문서함을 읽지 못했습니다.'; p.at = 0; logError('dept', e.message); } }
     finally { if (DP.owner === owner) { p.busy = false; if (S.view === 'monitor' && monState().mode === 'dept' && S.open) renderMain(); } }
   }
   function deptEnsure() { const p = deptState(); if (typeof GW.deptDocs !== 'function') return; if (!p.docs || Date.now() - p.at > 30 * 60000) { if (!p.err) deptLoad(); } deptDraw(); }
@@ -28,7 +30,7 @@
     const p = deptState(), head = pgh('업무 흐름') + monModeHtml(); if (typeof GW.deptDocs !== 'function') return head + '<div class="box warn">이 화면의 그룹웨어 연결에 부서문서함 조회가 없습니다. 그룹웨어를 새로고침한 뒤 다시 열어 주세요.</div>';
     if (p.err) return `${head}<div class="empty" role="alert"><b>${esc(p.err)}</b><div class="acts"><button type="button" class="btn primary" data-act="dpReload">다시 읽기</button></div></div>`; if (!p.docs) return `${head}<div class="list" aria-busy="true" aria-label="부서문서함 불러오는 중">${'<div class="sk row"></div>'.repeat(6)}</div>`;
     const {all} = deptGraphs(); if (!all.n) return `${head}<p class="muted">이 기간의 부서문서함에 문서가 없습니다.</p>`;
-    const note = [`끝난 문서 ${all.n.toLocaleString('ko-KR')}건`, all.skipped ? `근태 신청 ${all.skipped.toLocaleString('ko-KR')}건은 개인 사정이라 뺐습니다` : '', p.docs.length < p.total ? `전체 ${p.total.toLocaleString('ko-KR')}건 가운데 최근 것만 읽었습니다` : ''].filter(Boolean).join(' · ');
+    const note = [(S.raw && S.raw.principal && S.raw.principal.deptName) || '', `끝난 문서 ${all.n.toLocaleString('ko-KR')}건`, all.skipped ? `근태 신청 ${all.skipped.toLocaleString('ko-KR')}건은 개인 사정이라 뺐습니다` : '', p.docs.length < p.total ? `전체 ${p.total.toLocaleString('ko-KR')}건 가운데 최근 것만 읽었습니다` : ''].filter(Boolean).join(' · ');
     return `${head}<div class="mon-lens">${segBar('기간', 'dpSpan', [['28', '최근 4주'], ['92', '최근 3개월']], String(p.span))}<p>${esc(note)}</p><p class="dp-key" aria-hidden="true"><i class="a"></i>받음 <i class="b"></i>만들고 보냄 <i class="c"></i>품의·지출</p></div><div class="dp" id="dpMap" role="group" aria-label="부서가 돌아가는 그물. 기관, 업무, 담당을 누르면 이어진 것만 남습니다"><svg id="dpWire" aria-hidden="true"></svg><div id="dpNodes"></div></div><div class="dp-w" id="dpWeeks">${deptWeeksHtml(all)}</div><div class="dp-i" id="dpInfo">${deptInfoHtml()}</div><p class="vh" id="dpSay" role="status"></p>`;
   }
   const deptMd = d => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
@@ -37,7 +39,7 @@
   }
   const deptNodeName = id => (id.startsWith('t:') ? (deptGraphs().all.tasks.find(t => 't:' + t.key === id) || {name: ''}).name : id.slice(2));
   function deptInfoHtml() {
-    const p = DP, {all, cur, docs, put} = deptGraphs(), chip = (id, name) => `<button type="button" class="btn sm" data-act="dpSel" data-v="${esc(id)}">${esc(name)}</button>`, box = (t, body) => `<section><h2>${esc(t)}</h2>${body}</section>`, none = '<p class="muted">없습니다.</p>';
+    const p = DP, {all, cur, docs, put} = deptGraphs(), chip = (id, name) => `<button type="button" class="btn sm" data-act="dpSel" data-v="${esc(id)}">${esc(name)}</button>`, chipOf = t => chip('t:' + t.key, t.name), box = (t, body) => `<section><h2>${esc(t)}</h2>${body}</section>`, none = '<p class="muted">없습니다.</p>';
     const steps = k => `<ol class="dp-s">${R.DEPT_KIND.map(x => `<li class="${k[x.id] ? '' : 'no'}"><b>${esc((k[x.id] || 0).toLocaleString('ko-KR'))}</b><span>${esc(x.label)}</span></li>`).join('')}</ol>`, sum = l => l.reduce((m, t) => { for (const [k, n] of Object.entries(t.kinds)) m[k] = (m[k] || 0) + n; return m; }, {}), when = p.week ? `${deptMd(p.week)} 주` : '이 기간';
     const recent = f => { const l = docs.map(put).filter(d => !R.deptPrivate(d) && (!p.week || R.deptWeek(d.date) === p.week) && f(d)).slice(0, 8); return l.length ? `<ul class="dp-d">${l.map(d => `<li><button type="button" ${d.secret ? 'disabled' : `data-act="chatOpenUrl" data-v="${esc(d.url)}"`}><b class="ch-li-t">${esc(d.secret ? '비공개 문서' : d.title)}</b><small>${esc([deptMd(d.date), R.DEPT_KIND.find(k => k.id === R.deptKind(d)).label, d.in ? d.from.replace('/', ' ') : d.no].filter(Boolean).join(' · '))}</small></button></li>`).join('')}</ul>` : none; };
     if (!p.sel) {
@@ -46,7 +48,7 @@
     }
     const back = '<button type="button" class="btn sm ghost" data-act="dpSel" data-v="">전체 보기</button>', title = (n, extra = '') => `<div class="dp-h"><h2>${esc(n)}</h2><span class="muted">${esc(extra)}</span>${back}</div>`, id = p.sel.slice(2);
     if (p.sel.startsWith('t:')) { const t = all.tasks.find(x => x.key === id), c = cur.tasks.find(x => x.key === id) || {kinds: {}}; if (!t) return back; return title(t.name, t.group) + steps(c.kinds) + `<div class="dp-3">${box('맡은 분', `<p class="dp-c">${t.who.map(w => chip('p:' + w, w)).join('')}</p>`)}${box('주고받는 곳', t.orgs.length ? `<p class="dp-c">${t.orgs.map(o => chip('o:' + o, o)).join('')}</p>` : none)}${box(`${when}의 문서`, recent(d => d.key === id))}</div>`; }
-    const mine = all.tasks.filter(t => (p.sel.startsWith('p:') ? t.who : t.orgs).includes(id)), chips = `<p class="dp-c">${mine.map(t => chip('t:' + t.key, t.name)).join('')}</p>`;
+    const mine = all.tasks.filter(t => (p.sel.startsWith('p:') ? t.who : t.orgs).includes(id)), chips = `<p class="dp-c">${mine.map(t => chipOf(t)).join('')}</p>`;
     return title(id, p.sel.startsWith('p:') ? (all.people.find(x => x.id === id) || {duty: ''}).duty : (all.orgs.find(x => x.id === id) || {}).more ? `${all.orgs.find(x => x.id === id).more}곳` : '') + box(p.sel.startsWith('p:') ? '맡은 업무' : '이어진 업무', chips);
   }
   /** 자리는 고른 기간으로 정해 두고, 주를 바꾸면 원의 크기와 선만 바뀐다. */

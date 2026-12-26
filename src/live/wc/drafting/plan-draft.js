@@ -144,7 +144,7 @@
       const pool = planDocPool(st.kind === '참가');
       const src = pool.find(d => d.id === st.srcId) || null;
       const fullTitle = st.title.trim() ? (/계획\s*(\([^)]*\))?$/.test(st.title.trim()) ? st.title.trim() : `${st.title.trim()} ${st.kind}계획`) : `${year}년 사업 ${st.kind}계획`;
-      let sk = R.buildPlanSkeleton(typeof patModel === 'function' ? patModel() : null, {title: fullTitle, sourceDoc: src && src.body ? src : null, keepContent: st.keepContent, named: !!st.title.trim()});
+      let sk = R.buildPlanSkeleton(typeof patModel === 'function' ? patModel() : null, {title: fullTitle, sourceDoc: src && src.body ? src : null, keepContent: st.keepContent, named: !!st.title.trim(), dept: (S.raw && S.raw.principal && S.raw.principal.deptName) || ''});
       st.bodyFrom = sk && src && src.body && st.keepContent ? src.id : ''; st.names = sk && sk.namesOnly ? sk.basis || '' : '';
       if (sk && hintVals && typeof R.applyPlanValues === 'function') { sk = R.applyPlanValues(sk, hintVals); st.hintNote = planHintNote(sk); }
       st.stale = (sk && sk.stale) || [];

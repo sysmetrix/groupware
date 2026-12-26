@@ -17,8 +17,8 @@
     return [['시간이 겹치는 신청이 있습니다', all.filter(x => !x.unknown)], ['시각을 알 수 없는 신청이 있어 겹치는지 확인하세요', all.filter(x => x.unknown)]].map(([t, l]) => l.length ? t + ': ' + l.slice(0, 3).map(x => `${Number(x.date.slice(5, 7))}/${Number(x.date.slice(8))} ${x.item}${x.time ? ' ' + x.time : ''}`).join(', ') + (l.length > 3 ? ` 외 ${l.length - 3}건` : '') + '. ' : '').join('');
   }
   // 종류별 기본 시각 [시작, 종료, 신청서에서 시간이 고정되는가]. 고정 종류는 신청서의 시간칸이 잠겨 있어 날짜만 반영한다.
-  // 기록물철: 설정 > 근태 신청 기록물철의 부서 이름(없으면 재단 기본 두 곳)으로 `근무상황부(부서)` 목록을 만든다.
-  const attBinders = () => { const l = (typeof S === 'object' && S && S.settings && Array.isArray(S.settings.attBinders) ? S.settings.attBinders : []).filter(x => typeof x === 'string' && /^[^()\s][^()]{0,28}$/.test(x)).slice(0, 6).map(x => '근무상황부(' + x + ')'); return l.length ? l : ['근무상황부(전략기획부)', '근무상황부(경영지원부)']; };
+  // 기록물철: 설정 > 근태 신청 기록물철의 부서 이름으로 `근무상황부(부서)` 목록을 만든다. 설정이 없으면 로그인한 사람의 부서 기록물철에서 읽은 것을 쓰고, 읽지 못했을 때만 재단 기본 두 곳을 보인다.
+  const attBinders = () => { const l = (typeof S === 'object' && S && S.settings && Array.isArray(S.settings.attBinders) ? S.settings.attBinders : []).filter(x => typeof x === 'string' && /^[^()\s][^()]{0,28}$/.test(x)).slice(0, 6).map(x => '근무상황부(' + x + ')'); return l.length ? l : typeof ATT_BND === 'object' && ATT_BND.list.length && ATT_BND.owner === attBinderOwner() ? ATT_BND.list : ['근무상황부(전략기획부)', '근무상황부(경영지원부)']; };
   const ATT_TIMES = {trip: ['09:00', '18:00', false], 연차: ['09:00', '18:00', true], 오전반차: ['09:00', '14:00', true], 오후반차: ['14:00', '18:00', true], 대체휴가: ['09:00', '18:00', true], 보상휴가: ['09:00', '10:00', false], '오전반차(보상)': ['09:00', '14:00', true], '오후반차(보상)': ['14:00', '18:00', true], 외출: ['09:00', '10:00', false], 조퇴: ['16:00', '18:00', false], 연장근무: ['18:00', '21:00', false], 휴일근무: ['09:00', '18:00', false], 조기근무: ['07:00', '09:00', false]};
   const attTimesOf = (type, kind) => type === 'swap' ? ['09:00', '18:00', true] : ATT_TIMES[type === 'trip' ? 'trip' : kind] || ['09:00', '18:00', false];
   // 날짜 검증·연도 판단은 parseKoreanDate 한 곳에서 한다(2/30 거부, 적은 연도 우선). '11-20'만 여기서 11/20으로 바꿔 넘긴다.
@@ -268,7 +268,7 @@
         obs.observe(ov, {childList: true});
         if (!ov.dataset.attFocused) { ov.dataset.attFocused = '1'; setTimeout(() => { const i = ov.querySelector('input[name="att_type"]:checked'); if (i) i.focus(); }, 30); }
       };
-      setDefaults(); if (!(st.reopened && st.title)) retitle(); paint(); if (typeof myAppInfos === 'function' && myAppInfos('') === null && GW.teamPlanned) { const f = () => ui.late(); loadApps().then(f, f); } }); // 다시 연 창은 보던 제목 그대로
+      setDefaults(); if (!(st.reopened && st.title)) retitle(); paint(); if (typeof attBinderLoad === 'function') attBinderLoad().then(ok => { if (!ok || settled) return; read(); if (!attBinders().includes(st.binder)) st.binder = attReadBinder() || (attBinders().length === 1 ? attBinders()[0] : ''); const f = root.activeElement, id = f && f.id; paint(); if (id) $('#' + id)?.focus({preventScroll: true}); }); if (typeof myAppInfos === 'function' && myAppInfos('') === null && GW.teamPlanned) { const f = () => ui.late(); loadApps().then(f, f); } }); // 다시 연 창은 보던 제목 그대로
   }
 
   let attAskSeq = 0, attLastPop = null; // attLastPop: 마지막으로 연 전자결재 창(닫혔는지만 본다)

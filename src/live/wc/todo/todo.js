@@ -238,7 +238,7 @@
     await GW.todoUpdate(t.id, {contents: R.tdMetaCompose(t.memo, {...t.meta, nx: claim}).text}, {base: t.contents});
     const chk = await GW.todoDetail(t.id);
     if (R.tdMetaParse(chk.contents).meta.nx !== claim) return null;
-    const meta = {...t.meta, nx: undefined, sid: t.meta.sid};
+    const meta = {...t.meta, nx: undefined, sid: t.meta.sid, pp: (t.meta.pp || []).map(p => [p[0], p[1] || '', ''])}; // 다음 회차의 확인은 다시 받는다
     if (meta.b) meta.b = {...meta.b, m: [], x: [], st: 'plan', d: due};
     const r = await GW.todoCreate({title: t.title, due: todoYmd(due), start: todoYmd(R.tdNextStart(t, due)), contents: R.tdMetaCompose(t.memo, meta).text, important: t.important, importance: t.imp});
     for (const c of (t.checklist || []).slice(0, 30)) await GW.todoCreate({title: c.title, parent: r.id}).catch(e => logError('todo.repeatSub', e.message));
@@ -372,12 +372,13 @@
     const dueText = t.due ? `${todoPeriod(t)} · ${todoDdayText(t.due)}` : '';
     const duePill = t.due ? `<span class="bdg date td-due-pill ${dueTone}" title="기한">${ic('clock')}${esc(dueText)}</span>` : '';
     const memoLine = t.memo ? (typeof R.tdMemoLine === 'function' ? R.tdMemoLine(t.memo) : t.memo.split('\n')[0].slice(0, 48)) : '';
-    const quick = typeof todoQuickLinksHtml === 'function' ? todoQuickLinksHtml(t) : '';
+    const quick = typeof todoQuickLinksHtml === 'function' ? todoQuickLinksHtml(t) : '', pp = typeof R.tdPeople === 'function' ? R.tdPeople(t.meta) : [], ppNow = pp.find(p => !p.at);
     const sub = [
       st === 'doing' ? todoProg(t) : '',
       t.readonly ? `<span class="td-meta-tag">${esc(t.creatorName || '다른 사람')}님이 준 ToDo${t.projectName ? ' · ' + esc(t.projectName) : ''}</span>` : '',
       rp ? `<span class="td-meta-tag">${ic('refresh')}${esc(R.tdRepeatLabel(rp))}</span>` : '',
       b && b.c ? `<span class="td-meta-tag">예산 ${esc(b.n || b.c)} ${won(b.a)}원${b.st === 'done' ? ' · 집행 완료' : ''}</span>` : '',
+      pp.length ? `<span class="td-meta-tag">관계자 ${pp.filter(p => p.at).length}/${pp.length}${ppNow ? ` · ${esc(ppNow.name)} 차례` : ' 확인'}</span>` : '',
       t.files ? `<span class="td-meta-tag">${ic('clip')}첨부 ${t.files}</span>` : '',
       t.replies ? `<span class="td-meta-tag">댓글 ${t.replies}</span>` : '',
       memoLine ? `<span class="td-memo-snip" title="${esc(t.memo.slice(0, 400))}">${esc(memoLine)}</span>` : '',
