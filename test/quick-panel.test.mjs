@@ -7,7 +7,8 @@ const views = readFileSync('src/live/wc/core/views.js', 'utf8');
 const code = shell.slice(shell.indexOf('  const flowAccount'), shell.indexOf('  function quickRefreshPaint')) +
   views.slice(views.indexOf('  function flowSource('), views.indexOf('  async function flowPrepare('));
 const origin = 'https://gw.example', doc = id => `${origin}/#/popup?diKeyCode=${id}&callComp=UCAP001`;
-const recent = (key, label = 'Example item', at = Date.now()) => ({key, label, at});
+const NOW = Date.now(); // 만드는 사이 1ms가 넘어가면 최근순이 뒤바뀌므로 같은 시각을 쓴다
+const recent = (key, label = 'Example item', at = NOW) => ({key, label, at});
 
 function setup({saved = [], load, recall} = {}) {
   const account = {key:'sample-a', live:'sample-a'}, TD = {list:null, complete:false, cached:false, err:''};
