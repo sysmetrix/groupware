@@ -23,7 +23,9 @@ test('대화는 연차·메일·결재·공지·자동화 등 구체적 질문�
     ['내 신청 현황 알려줘', 'list_my_requests'], ['새 공지 있어?', 'list_notices'], ['알림 보여줘', 'list_alerts'],
     ['부서 참고 공문 보여줘', 'list_reference'], ['아침 브리핑 해줘', 'run_briefing'], ['퇴근 전 점검해줘', 'run_briefing'],
     ['자동화 목록 보여줘', 'list_automations'], ['새 메일 쓰기', 'compose_mail'], ['뭘 할 수 있어?', 'get_capabilities'],
+    ['지난번 이후 바뀐 일 알려줘', 'get_workflow'], ['그 사이 넘어간 결재 있어?', 'get_workflow'], ['업무 흐름 보여줘', 'get_workflow'], ['누구 차례야?', 'get_workflow'],
   ]) assert.equal(chat.chatIntent(q, new Date(NOW)).tool, tool, q);
+  assert.equal(chat.chatIntent('지난번 이후 바뀐 일 알려줘', new Date(NOW)).args.changed, true); for (const q of ['최근에 바뀐 법안 알려줘', '예산 바뀐 일 있어?']) assert.notEqual(chat.chatIntent(q, new Date(NOW)).tool, 'get_workflow', q);
 });
 
 test('자동화 시간·요일·문장을 분리하며 다른 주제의 매주 브리핑은 오인하지 않는다', () => {

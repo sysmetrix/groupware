@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook | monitor |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 41 | 20 | 4 | 16 | 46 | 6 | 14 | 15 | 21 | 8 |  | 3 |
+| **core** | · | 9 | 41 | 20 | 4 | 16 | 46 | 6 | 14 | 15 | 21 | 8 |  | 4 |
 | **home** | 42 | · | 15 | 10 | 3 | 5 | 4 | 1 | 1 | 5 |  | 2 | 3 |  |
 | **todo** | 51 | 6 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |  |
 | **schedule** | 36 | 3 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |  |
@@ -19,17 +19,17 @@
 | **settings** | 61 | 2 | 2 | 6 |  | 1 |  |  | 1 | 17 | · |  | 1 |  |
 | **policy** | 23 | 2 | 1 |  |  |  |  |  |  |  | 2 | · | 1 |  |
 | **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |  |
-| **monitor** | 21 | 1 | 5 | 2 |  | 1 |  |  | 1 | 4 | 1 |  |  | · |
+| **monitor** | 24 | 1 | 5 | 2 |  | 1 |  |  | 1 | 3 |  |  |  | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 992: 다른 영역 519, 같은 영역 다른 파일 370, 같은 파일 68, 조각 밖 35.
+전체 991: 다른 영역 518, 같은 영역 다른 파일 370, 같은 파일 68, 조각 밖 35.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 157 | 105 | 41 | 2 | 9 |
+| core | 158 | 106 | 41 | 2 | 9 |
 | home | 61 | 52 | 6 | 1 | 2 |
 | todo | 131 | 44 | 76 | 10 | 1 |
 | schedule | 30 | 27 | 2 | 1 | 0 |
@@ -42,9 +42,9 @@
 | settings | 49 | 40 | 5 | 1 | 3 |
 | policy | 82 | 15 | 61 | 0 | 6 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
-| monitor | 8 | 7 | 0 | 0 | 1 |
+| monitor | 6 | 5 | 0 | 0 | 1 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (203)
+## 뼈대(core)가 기능 영역을 부르는 곳 (204)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -101,6 +101,7 @@
 | `vHome` | home/home-view.js | core/views.js |
 | `vToday` | home/today.js | core/views.js |
 | `monEnsure` | monitor/monitor.js | core/views.js |
+| `monHook` | monitor/monitor.js | core/hooks.js |
 | `monNote` | monitor/monitor.js | core/usage.js |
 | `vMonitor` | monitor/monitor.js | core/views.js |
 | `polAgeInput` | policy/pop.js | core/events.js |
@@ -619,7 +620,7 @@
 | `extInfo` | chat/ai.js | safety, schedule, settings |
 | `extOldMsg` | chat/ai.js | safety, settings |
 | `fillScheduleForm` | chat/precise.js | schedule |
-| `getActionHistory` | chat/command-console.js | core, monitor |
+| `getActionHistory` | chat/command-console.js | core |
 | `logActionRecord` | chat/command-console.js | attendance, budget, drafting, safety, schedule |
 | `openAi` | chat/ai.js | core |
 | `openCommandConsole` | chat/command-console.js | core |
@@ -639,7 +640,6 @@
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `autoFormInput` | settings/automation.js | core |
-| `autoList` | settings/automation.js | monitor |
 | `autoStartTimer` | settings/automation.js | core |
 | `autoTimer` | settings/automation.js | core |
 | `briefExportText` | settings/report-settings.js | core |
@@ -702,12 +702,13 @@
 
 ### monitor: 업무 흐름: 그룹웨어의 일을 들어온 곳·담당·상태·차례로 이은 지도
 
-공개 이름 5개.
+공개 이름 6개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `monBegin` | monitor/monitor.js | chat |
 | `monEnsure` | monitor/monitor.js | core |
+| `monHook` | monitor/monitor.js | core |
 | `monLive` | monitor/monitor.js | chat |
 | `monNote` | monitor/monitor.js | core |
 | `vMonitor` | monitor/monitor.js | core |
@@ -719,7 +720,7 @@
 | 키 | 주인 | 함께 바꾸는 영역 | 함께 바꾸는 이유 | 읽는 영역 수 |
 |---|---|---|---|---|
 | `S.a` | core |  |  | 10 |
-| `S.activity` | core |  |  | 2 |
+| `S.activity` | core |  |  | 1 |
 | `S.aiHist` | chat |  |  | 2 |
 | `S.aiSettingsOnly` | chat |  |  | 1 |
 | `S.apBusy` | work |  |  | 2 |

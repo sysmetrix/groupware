@@ -4,7 +4,7 @@
 // 기록은 계정별 저장소에 최근 100건만 둔다. 탭이 여러 개여도 어느 탭에서 난 일이든 한 곳에서 읽힌다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   const hookOn = () => typeof shareGate === 'function' && !shareGate();
-  const hookForget = () => { for (const k of ['hookLog', 'hookSeen']) if (store.get(k, null)) store.del(k); };
+  const hookForget = () => { for (const k of ['hookLog', 'hookSeen', 'hookFlow']) if (store.get(k, null)) store.del(k); };
   function hookEmit(type, data) {
     try {
       const log = store.get('hookLog', null);
@@ -29,5 +29,6 @@
     const told = store.get('hookSeen', null), seen = new Set(Array.isArray(told) ? told : []); fresh = fresh.filter(x => !x.key || !seen.has(x.key)); if (fresh.length) store.set('hookSeen', [...seen, ...fresh.map(x => x.key).filter(Boolean)].slice(-500));
     for (const [area, type] of Object.entries(HOOK_AREA)) { const l = fresh.filter(x => x.area === area); if (l.length) hookEmit(type, hookItems(l)); }
     const hot = fresh.filter(x => x.priority === 'high'); if (hot.length) hookEmit('task.urgent', hookItems(hot));
+    if (typeof monHook === 'function') { try { monHook(); } catch (e) { logError('hook.flow', e.message); } }
     hookEmit('data.refreshed', {count: a.actions.length, status: areas.length ? 'partial' : 'ok'});
   }

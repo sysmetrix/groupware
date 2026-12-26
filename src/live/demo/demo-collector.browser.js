@@ -50,9 +50,9 @@
   };
 
   // ---------- 지어낸 자료 ----------
-  let docSeq = 5000;
+  let docSeq = 5000; const docIds = new Map(); // 다시 읽어도 같은 문서는 같은 번호다(진짜 그룹웨어처럼)
   const doc = (kind, title, extra = {}) => {
-    const d = {kind, docId: String(++docSeq), tiKeyCode: 'F100', diSeqNum: '1', form: '일반기안문', title, status: '진행중', statusCode: '002', drafter: '', drafterDept: '', approver: '', sender: '', sendOrg: '', sendDept: '', sendDeptCode: '',
+    const d = {kind, docId: docIds.get(kind + title) || docIds.set(kind + title, String(++docSeq)).get(kind + title), tiKeyCode: 'F100', diSeqNum: '1', form: '일반기안문', title, status: '진행중', statusCode: '002', drafter: '', drafterDept: '', approver: '', sender: '', sendOrg: '', sendDept: '', sendDeptCode: '',
       docNo: `청소년사업팀-${docSeq - 3800}`, toDept: '', toEmp: '', date: at(-1, '10:20'), attachments: 0, comments: 0, unread: false, ...extra};
     d.url = LINKS.doc(d, kind);
     return d;
