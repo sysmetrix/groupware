@@ -161,9 +161,12 @@
     const lens = segBar('볼 일', 'monPick', MON_LENS.map(([id, name, k]) => [id, name, k === 'total' ? g.total : s[k]]), id => id === m.sel) + `<p>${esc(note)}</p>`;
     return {lens, cols: monColsHtml(g, lay), list: monListHtml(g, items, unknown)};
   }
+  /** 보는 범위: 내 업무 지도(이 파일)와 부서 전체(monitor/dept.js). */
+  const monModeHtml = () => `<div class="bar mon-mode">${segBar('보는 범위', 'monMode', [['', '내 업무'], ['dept', '부서 전체']], monState().mode || '')}</div>`;
   function vMonitor() {
+    if (monState().mode === 'dept') return vDept();
     const p = monParts();
-    return `${pgh('업무 흐름')}<div class="mon-lens" id="monLens">${p.lens}</div><p class="vh" id="monSay" role="status"></p><div class="mon-map" id="monMap" role="group" aria-label="업무 흐름 지도. 칸을 누르면 아래에 그 일만 보입니다"><div class="mon-hit" id="monHit"><svg id="monWire" aria-hidden="true"></svg><div class="mon-tip" id="monTip" aria-hidden="true" hidden><b class="ch-li-t"></b><span></span></div></div><div class="mon-cols" id="monCols">${p.cols}</div></div><div class="mon-under"><section id="monList" aria-label="일 목록">${p.list}</section></div>`;
+    return `${pgh('업무 흐름')}${monModeHtml()}<div class="mon-lens" id="monLens">${p.lens}</div><p class="vh" id="monSay" role="status"></p><div class="mon-map" id="monMap" role="group" aria-label="업무 흐름 지도. 칸을 누르면 아래에 그 일만 보입니다"><div class="mon-hit" id="monHit"><svg id="monWire" aria-hidden="true"></svg><div class="mon-tip" id="monTip" aria-hidden="true" hidden><b class="ch-li-t"></b><span></span></div></div><div class="mon-cols" id="monCols">${p.cols}</div></div><div class="mon-under"><section id="monList" aria-label="일 목록">${p.list}</section></div>`;
   }
   /** 이 화면을 보고 있을 때만, 바뀐 구역만 다시 그린다(초점은 그대로). 여러 번 불려도 0.2초에 한 번이다. */
   let monTimer = 0;
@@ -181,6 +184,7 @@
   }
   /** 화면을 열 때 비어 있는 자료만 읽는다. */
   function monEnsure() {
+    if (monState().mode === 'dept') return deptEnsure();
     monHot = null; monDraw();
     const m = monState(), owner = currentKey, done = () => { if (currentKey === owner) monLive(); };
     if (GW.teamPlanned) loadApps().catch(() => {}).finally(done);
@@ -226,4 +230,5 @@
   HOME_ACTS.monMore = () => { monState().all = true; monPaint(); };
   HOME_ACTS.monTodo = (el, v) => { if (go('mytodo')) todoOpen(v); };
   // 뒤로·앞으로(NAV_AT, core/views.js): 고른 칸
-  if (typeof NAV_AT === 'object') NAV_AT.monitor = {at: () => monState().sel || '', put: v => { Object.assign(monState(), {sel: v, all: false}); }};
+  if (typeof NAV_AT === 'object') NAV_AT.monitor = {at: () => (monState().mode === 'dept' ? 'dept/' + deptState().sel : monState().sel || ''), put: v => { const d = /^dept\/(.*)$/s.exec(String(v)); if (d) { monState().mode = 'dept'; deptState().sel = d[1]; } else Object.assign(monState(), {mode: '', sel: v, all: false}); }};
+  HOME_ACTS.monMode = (el, v) => { monState().mode = v; renderMain(); $(`[data-act="monMode"][data-v="${v}"]`)?.focus(); };

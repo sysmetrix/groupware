@@ -326,8 +326,8 @@
   const ymd8 = off => day(off).replace(/-/g, '');
   const TODOS = [
     {todoSeq: 'td901', todoName: '주간 업무 실적 정리', endDate: ymd8(0), startDate: ymd8(0), todoStatus: '0', importDegree: '1', contents: '', createDate: ymd8(-3), children: []},
-    {todoSeq: 'td902', todoName: '구매(청소년 동아리 연합 발표회) 다과 견적', endDate: ymd8(5), startDate: ymd8(5), todoStatus: '0', importDegree: '0', contents: '견적 2곳 비교\n\n— GW 비서 정보(이 아래는 고치지 마세요) —\n⟦gwb:{"b":{"p":"Y101","h":"사111","c":"사1111110","n":"회의비","a":150000,"d":"' + day(5) + '","st":"plan"},"v":1}⟧', createDate: ymd8(-1), children: [{todoSeq: 'td903', todoName: '견적 받기', todoStatus: '2', todoLevel: 2}, {todoSeq: 'td904', todoName: '품의', todoStatus: '0', todoLevel: 2}]},
-    {todoSeq: 'td903', todoName: '계획서(진로교실) 운영계획 상신', startDate: ymd8(-1), endDate: ymd8(1), todoStatus: '0', importDegree: '2', contents: '', createDate: ymd8(-6), children: []},
+    {todoSeq: 'td902', todoName: '구매(청소년 동아리 연합 발표회) 다과 견적', endDate: ymd8(5), startDate: ymd8(5), todoStatus: '0', importDegree: '0', contents: '견적 2곳 비교\n\n— GW 비서 정보(이 아래는 고치지 마세요) —\n⟦gwb:{"b":{"p":"Y101","h":"사111","c":"사1111110","n":"회의비","a":150000,"d":"' + day(5) + '","st":"plan"},"v":1}⟧', createDate: ymd8(-1), children: [{todoSeq: 'td9021', todoName: '견적 받기', todoStatus: '2', todoLevel: 2}, {todoSeq: 'td9022', todoName: '품의', todoStatus: '0', todoLevel: 2}]},
+    {todoSeq: 'td903', todoName: '계획서(진로교실) 운영계획 상신', startDate: ymd8(-1), endDate: ymd8(1), todoStatus: '0', importDegree: '2', contents: '\n\n— GW 비서 정보(이 아래는 고치지 마세요) —\n관계자: 이도윤 팀장 · 오세린 센터장\n⟦gwb:{"pp":[["이도윤","팀장",""],["오세린","센터장",""]],"v":1}⟧', createDate: ymd8(-6), children: []},
     {todoSeq: 'td904', todoName: '지급(진로교실) 강사비', startDate: ymd8(3), endDate: ymd8(3), todoStatus: '0', importDegree: '0', contents: '', createDate: ymd8(-2), children: []},
     {todoSeq: 'td908', todoName: '제작(청소년 동아리 연합 발표회) 현수막', startDate: ymd8(1), endDate: ymd8(2), todoStatus: '0', importDegree: '3', contents: '시안 2종 비교\n계획서: 청소년사업팀-101 (발표회)\n' + location.origin + '/#/popup?MicroModuleCode=ea&diKeyCode=9001&callComp=UCAP001\n시안 폴더\nhttps://example.com/banner', createDate: ymd8(-2), children: []},
     {todoSeq: 'td909', todoName: '진로교실 강사 섭외 회신 요청', startDate: ymd8(6), endDate: ymd8(6), todoStatus: '0', importDegree: '0', contents: '', createDate: ymd8(-2), children: []},
@@ -413,7 +413,14 @@
       dept: [r('2025년 청소년 정책 참여기구 운영 실적 제출 요청', '경기도교육청', '청소년사업팀', ME.name, -160), r('청소년 참여기구 운영 실적 제출', '경기도교육청', '청소년사업팀', ME.name, -90), r('지역 청소년 안전망 실무협의회 개최', '여성가족부', '청소년사업팀', '정민재', -60)]}; },
     expenseList: async () => { await wait(); return []; }, // 둘러보기: 지난 결의서 없음(결의서 자동 작성은 실제 그룹웨어에서만)
     tempDocs: async () => { await wait(); return []; }, // 둘러보기: 임시보관문서 없음(임시저장은 실제 그룹웨어에서만)
-    submittedRange: async (o = {}) => { await wait(); const ok8 = s => /^\d{8}$/.test(String(s || '')); return {from: ok8(o.from) ? o.from : day(-7), to: ok8(o.to) ? o.to : day(0), docs: approval().lists.submitted.docs}; },
+    docLine: async id => { await wait(); const d = approval().lists.submitted.docs.find(x => x.docId === String(id)); if (!d) throw new Error('없는 문서'); const done = /완료/.test(d.status), at = h => new Date(Date.parse(d.date.slice(0, 10) + 'T' + (d.date.slice(11, 16) || '09:00') + ':00Z') + h * 36e5).toISOString().slice(0, 19).replace('T', ' '), s = (seq, name, duty, role, t, read = !!t) => ({seq, name, duty, role, at: t, read, by: ''}); return {steps: [s(1, ME.name, '대리', '기안', at(0)), s(2, '이도윤', '팀장', '검토', done ? at(1) : ''), s(3, '오세린', '센터장', '결재', done ? at(3) : '')], refs: []}; },
+    deptDocs: async ({page = 1} = {}) => {
+      await wait(200); if (page > 1) return {size: 1000, total: 260, docs: []};
+      const T = [['k1', '기획일반', ['정민재', '박서준'], ''], ['k2', '경영평가', ['박서준'], '예시시장/예산과'], ['k3', '직원교육', ['이도윤', '최유나'], '예시교육원장/교육팀'], ['k4', '참여기구 운영', ['정민재', '최유나', ME.name], '예시시장/청년청소년과'], ['k5', '진로체험 지원', ['최유나', ME.name], '예시중학교장'], ['k6', '근무상황부(예시)', ['이도윤'], '']], F = ['일반기안문', '', '물품매입 품의', '지출결의서(예시)', '일반기안문', ''];
+      const docs = Array.from({length: 260}, (_, i) => { const t = T[i % 6], k = (Math.floor(i / 6) + i) % 6, inn = k === 1 || k === 5, out = k === 4 && !!t[3]; return {id: String(90000 - i), title: `${t[1]} 예시 문서 ${i + 1}`, no: `예시부서-${9000 - i}`, date: at(-Math.floor(i / 3), '10:00').slice(0, 16) + ':00', in: inn && !!t[3], sent: out, inside: false, form: inn && t[3] ? '' : t[0] === 'k6' ? '연차휴가신청서' : F[k] || '일반기안문', who: t[2][i % t[2].length], duty: '대리', key: t[0], task: t[1], from: inn ? t[3] : '', to: out ? t[3].replace('/', '(') + '장)' : '', secret: i % 40 === 7, url: ''}; });
+      return {size: 1000, total: 260, docs};
+    },
+    submittedRange: async (o = {}) => { await wait(); const ok8 = s => /^\d{8}$/.test(String(s || '')); return {from: ok8(o.from) ? o.from : day(-7), to: ok8(o.to) ? o.to : day(0), docs: approval().lists.submitted.docs.map(d => (/완료/.test(d.status) ? {...d, end: d.date.slice(0, 11) + '18:00:00'} : d))}; },
     approvalPage: async (kind, page = 2, opt = {}) => {
       await wait();
       const flt = (opt && opt.filters) || {}, has = k => String(flt[k] || '').trim();

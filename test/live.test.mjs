@@ -520,8 +520,8 @@ test('org pattern: binder/meta prediction prefers the source document, then the 
 });
 test('org pattern: plan skeleton reuses only the labels of the closest past plan', () => {
   const m = buildPatternModel([{id: '1', docNo: 'X-1', title: '2026년『시험 사업』 운영계획', form: '일반기안문', binder: 'ESG 경영', date: '2026-10-22', body: PLAN_BODY}]);
-  const s = buildPlanSkeleton(m, {title: '2026년『시험 사업 2차』 운영계획'});
-  assert.match(s.lines[0], /^1\. 전략경영실- .*호와 관련입니다\.$/, '고르지 않은 문서의 번호는 적지 않는다');
+  const s = buildPlanSkeleton(m, {title: '2026년『시험 사업 2차』 운영계획', dept: '예시운영부'});
+  assert.match(s.lines[0], /^1\. 예시운영부- .*호와 관련입니다\.$/, '고르지 않은 문서의 번호는 적지 않는다');
   assert.equal(buildPlanSkeleton(m, {title: '2026년『시험 사업 2차』 운영계획', sourceDoc: m.entries[0]}).lines[0], '1. 가나부-1613(2026. 3. 4.)호와 관련입니다.');
   assert.equal(s.lines[1], '2. 2026년『시험 사업 2차』를 다음과 같이 운영하고자 합니다.');
   assert.equal(s.lines[2], '  가. 사 업 명: ');

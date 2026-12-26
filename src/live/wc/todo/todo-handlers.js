@@ -227,6 +227,7 @@
     if (t.id === 'tdQuick') { todoQuickAdd(); return true; }
     if (t.id === 'tdeSub') { HOME_ACTS.tdSubAdd(); return true; }
     if (t.id === 'tdeLinkQ') { HOME_ACTS.tdLinkFind(); return true; }
+    if (t.id === 'tdePerson') { HOME_ACTS.tdPpAdd(); return true; }
     return false;
   }
   // 다른 PC·모바일에서 바꾼 것을 따라잡는다: 창으로 돌아올 때(1분 넘게 지났으면)와 5분마다

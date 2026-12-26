@@ -490,11 +490,17 @@ export function attTeamDeptScope(v) {
   return {mode: 'mine', depts: []};
 }
 
+/** 우리 부서 기록물철 가운데 올해(없으면 가장 최근 해)의 근무상황부. */
+export function attBindersOf(tree = [], year = '') {
+  const l = (Array.isArray(tree) ? tree : []).filter(b => b && /^근무상황부\([^()]{1,28}\)$/.test(b.name || '') && (!year || String(b.year) <= String(year))), y = l.map(b => String(b.year)).sort().pop();
+  return [...new Set(l.filter(b => String(b.year) === y).map(b => b.name))].slice(0, 8);
+}
+
 /**
  * 현재 부서 범위 설정에 따라 어떤 부서의 직원 근태를 보여 줄지 계산한다.
  * myDept: 로그인 계정의 실제 부서명(모르면 ''), availableDepts: 조회된 부서 목록.
  */
-export function attDeptFilter(scope, {myDept = '', availableDepts = [], fallbackDept = '전략경영실'} = {}) {
+export function attDeptFilter(scope, {myDept = '', availableDepts = [], fallbackDept = ''} = {}) {
   const sc = attTeamDeptScope(scope), list = (Array.isArray(availableDepts) ? availableDepts : []).map(attDeptBase).filter(Boolean);
   const real = attDeptBase(myDept), fb = attDeptBase(fallbackDept);
   const own = real || (!list.length || list.includes(fb) ? fb : '');

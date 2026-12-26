@@ -110,7 +110,7 @@ ${legend.length ? `<div class="legend cal-legend">${legend.map(([c, n]) => `<spa
       .catch(e => { if (owner !== currentKey) return; S.team[mk] = {busy: false, rows: null, err: String(e.message || e).slice(0, 80), at: Date.now(), user: currentKey}; logError('team', e.message); })
       .finally(() => { if (S.view === 'calendar' || S.view === 'today' || S.view === 'home' || (S.view === 'settings' && typeof $ === 'function' && $('#teamDeptPickBox'))) renderMain(); });
   }
-  // 부서 필터 기본값은 내 부서(전략경영실). 사용자가 '전체 부서'나 다른 부서를 고르면 설정(S.settings.teamDeptScope)에 저장해 달력·홈·비서가 함께 따른다.
+  // 부서 필터 기본값은 로그인한 사람의 부서. 사용자가 '전체 부서'나 다른 부서를 고르면 설정(S.settings.teamDeptScope)에 저장해 달력·홈·비서가 함께 따른다.
   const TEAM_ORG_ORDER = ['전략경영실', '윤리감사', '부천시여성회관', '부천여성청소년센터', '부천시청소년센터', '산울림청소년센터', '소사청소년센터', '부천시청소년상담복지센터', '부천시건강가정지원센터', '고리울청소년센터', '부천시일쉼지원센터', '대표이사'];
   const TEAM_ORG_HIDDEN = ['이사회', '이사장', '전략기획부', '경영지원부'];
   const TEAM_ORG = {busy: false, tree: null, at: 0, user: '', err: ''};
@@ -143,7 +143,7 @@ ${legend.length ? `<div class="legend cal-legend">${legend.map(([c, n]) => `<spa
       });
   }
   const teamDeptNorm = d => (typeof R === 'object' && R && typeof R.attDeptBase === 'function' ? R.attDeptBase(d) : String(d || '').trim());
-  const myDept = () => teamDeptNorm((S.raw && S.raw.principal && S.raw.principal.deptName) || '전략경영실');
+  const myDept = () => teamDeptNorm((S.raw && S.raw.principal && S.raw.principal.deptName) || '');
   const myDeptReal = () => teamDeptNorm((S.raw && S.raw.principal && S.raw.principal.deptName) || '');
   function teamDeptScope() {
     return typeof R === 'object' && R && typeof R.attTeamDeptScope === 'function' ? R.attTeamDeptScope(S.settings && S.settings.teamDeptScope) : {mode: 'mine', depts: []};
@@ -176,8 +176,8 @@ ${legend.length ? `<div class="legend cal-legend">${legend.map(([c, n]) => `<spa
       return {mode: dp ? 'pick' : 'all', depts: dp ? [dp] : [], all: !dp, empty: false, label: dp || '전체 부서', match: d => !dp || teamDeptNorm(d) === dp};
     }
     const sc = teamDeptScope();
-    if (typeof R === 'object' && R && typeof R.attDeptFilter === 'function') return R.attDeptFilter(sc, {myDept: myDeptReal(), availableDepts, fallbackDept: '전략경영실'});
-    const dp = availableDepts.includes(myDept()) ? myDept() : (availableDepts.includes('전략경영실') ? '전략경영실' : '');
+    if (typeof R === 'object' && R && typeof R.attDeptFilter === 'function') return R.attDeptFilter(sc, {myDept: myDeptReal(), availableDepts});
+    const dp = availableDepts.includes(myDept()) ? myDept() : '';
     return {mode: 'mine', depts: dp ? [dp] : [], all: !dp, empty: false, label: dp || '우리 부서', match: d => !dp || teamDeptNorm(d) === dp};
   }
   const effDept = depts => { const dm = teamDeptMatch(depts); return dm.all ? '' : dm.depts.length === 1 ? dm.depts[0] : ''; };

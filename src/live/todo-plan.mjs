@@ -73,8 +73,22 @@ export function tdMetaLines(meta = {}) {
   if (b && b.pd) out.push('근거 계획서: ' + b.pd);
   const names = (Array.isArray(meta.ln) ? meta.ln : []).slice(0, TD_MAX_LN).map(l => String((l && (l.no || l.ti || l.t)) || '').slice(0, 24)).filter(Boolean);
   if (names.length) out.push('연결: ' + names.join(' · '));
+  const who = tdPeople(meta).map(p => `${p.name}${p.duty ? ' ' + p.duty : ''}${p.at ? `(확인 ${tdMd(p.at.slice(0, 10))})` : ''}`);
+  if (who.length) out.push('관계자: ' + who.join(' · '));
   return out;
 }
+// ---------- 관계자(v1.255): 이 일을 함께 보거나 확인할 사람. 결재선처럼 순서가 있고, 확인한 때를 적는다 ----------
+// 저장: meta.pp = [[이름, 직위, 확인한 때 YYMMDDHHmm 또는 '']]. 확인 표시는 할 일 주인이 하는 것이고 그 사람에게 알림이 가지 않는다.
+export const TD_MAX_PP = 8;
+export const tdPeople = (meta = {}) => (Array.isArray(meta && meta.pp) ? meta.pp : []).filter(p => Array.isArray(p) && p[0]).slice(0, TD_MAX_PP).map(([name, duty = '', at = '']) => { const m = String(at || '').match(/^(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)$/); return {name: String(name), duty: String(duty || ''), at: m ? `20${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : ''}; });
+/** '홍길동 차장, 김철수' → 목록 뒤에 더한다. 이미 있는 사람과 여덟 명 넘는 것은 넣지 않는다. */
+export function tdPeopleAdd(pp = [], text = '') {
+  const out = [...(Array.isArray(pp) ? pp : [])]; let skipped = 0;
+  for (const part of String(text || '').split(/[,\n·]/)) { const w = part.replace(/[⟦⟧]/g, '').trim().split(/\s+/).filter(Boolean); if (!w.length) continue; const duty = w.length > 1 ? w.pop().slice(0, 10) : '', name = w.join(' ').slice(0, 16); if (out.length >= TD_MAX_PP || out.some(p => p[0] === name && (p[1] || '') === duty)) skipped++; else out.push([name, duty, '']); }
+  return {pp: out, added: out.length - (Array.isArray(pp) ? pp.length : 0), skipped};
+}
+export const tdPeopleCheck = (pp = [], i, on, now = new Date()) => { const k = kstNow(now), hm = new Date(now.getTime() + 9 * 36e5).toISOString().slice(11, 16).replace(':', ''); return pp.map((p, n) => (n === i ? [p[0], p[1] || '', on ? k.date.slice(2).replace(/-/g, '') + hm : ''] : p)); };
+
 // 저장할 내용 칸 문자열. 정보가 없으면 메모만 둔다. 너무 길면 {ok:false}.
 export function tdMetaCompose(memo = '', meta = {}) {
   const clean = {};

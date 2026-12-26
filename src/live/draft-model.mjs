@@ -159,7 +159,8 @@ export function hwpmlBreaks(xml, body = '') {
 // 새 운영/참가 계획서의 뼈대: 같은 유형(운영 vs 참가)의 과거 계획서를 우선 참고하고, keepContent=true면 기존 본문 내용을 살린다.
 // 직접 고른 계획서(sourceDoc)가 있을 때만 값을 이어받는다. 고르지 않았으면 같은 종류의 최근 계획서에서 항목 이름만 쓴다(다른 사업의 일시·예산이 들어가지 않게).
 // 사업명 칸은 늘 새 제목의 이름으로 적는다. stale: 이어받아 고쳐야 할 지난 값 [{label, text}], namesOnly: 항목 이름만 썼는지. named: 제목을 실제로 적었는지.
-export function buildPlanSkeleton(model, {title = '', sourceDoc = null, keepContent = false, named = true} = {}) {
+export function buildPlanSkeleton(model, {title = '', sourceDoc = null, keepContent = false, named = true, dept = ''} = {}) {
+  const refBlank = `1. ${dept || '[부서명]'}-    (    .  .  .)호와 관련입니다.`; // 로그인한 사람의 부서
   const kind = /참가\s*계획/.test(title) ? '참가' : '운영';
   const isJoinPlan = t => /참가\s*계획|교육\s*참가/.test(String(t || ''));
   const tk = patternTokens(title);
@@ -182,7 +183,7 @@ export function buildPlanSkeleton(model, {title = '', sourceDoc = null, keepCont
     const defItems = kind === '참가'
       ? ['  가. 교 육 명: ', '  나. 교육일시: ', '  다. 교육장소: ', '  라. 참 가 자: ', '  마. 소요예산: ']
       : ['  가. 사 업 명: ' + (named ? name : ''), '  나. 운영일시: ', '  다. 운영장소: ', '  라. 참여대상: ', '  마. 주요내용: ', '  바. 소요예산: '];
-    const out = ['1. 전략경영실-    (    .  .  .)호와 관련입니다.', intro, ...defItems, '', `붙임  ${kind === '참가' ? '안내문' : '운영계획서'} 1부.  끝.`];
+    const out = [refBlank, intro, ...defItems, '', `붙임  ${kind === '참가' ? '안내문' : '운영계획서'} 1부.  끝.`];
     return {lines: out, text: out.join('\r\n'), basis: '기본 운영계획 서식', refCopied: false, stale: [], namesOnly: false};
   }
   const lines = String(best.e.body).split(/\r?\n/);
@@ -225,7 +226,7 @@ export function buildPlanSkeleton(model, {title = '', sourceDoc = null, keepCont
   }
   const tail = attachLines.length ? attachLines : [`붙임  ${kind === '참가' ? '안내문' : '운영계획서'} 1부.  끝.`];
   const bareIntro = inherit ? lead[0] : kind === '참가' ? '[참가 목적]을 위해 다음과 같이 교육에 참가하고자 합니다.' : intro.slice(3);
-  const out = [...(bare ? [bareIntro] : [refLine || '1. 전략경영실-    (    .  .  .)호와 관련입니다.', intro]), ...items, '', ...tail];
+  const out = [...(bare ? [bareIntro] : [refLine || refBlank, intro]), ...items, '', ...tail];
   if (bare && inherit) stale.unshift({label: '첫 문장', text: lead[0]});
   if (!bare && refLine) stale.unshift({label: '관련 문서번호', text: refLine});
   return {lines: out, text: out.join('\r\n'), basis: best.e.title, refCopied: !bare && !!refLine, stale, namesOnly: !own};

@@ -87,6 +87,7 @@
 ${typeof todoTitleFieldsHtml === 'function' ? todoTitleFieldsHtml(t) : `<label class="td-f">제목<input class="inp" id="tdeTitle" required value="${esc(t.title)}" maxlength="100" autocomplete="off"></label>`}
 ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : ''}
 <div class="td-lk-sec" id="tdeLn">${todoLinksHtml(t)}</div>
+<div class="td-lk-sec" id="tdePp">${typeof todoPeopleHtml === 'function' ? todoPeopleHtml(t) : ''}</div>
 <div class="td-f2"><div class="td-f">시작일${todoDateField('tdeStart', t.start || t.due || '', '시작일')}</div><div class="td-f">기한(종료일)${todoDateField('tdeDue', t.due || '', '기한(종료일)')}</div></div>
 <div class="td-f2"><label class="td-f">중요도<select class="inp" id="tdeImp">${R.TD_IMPS.slice().reverse().map(([v, n]) => `<option value="${v}" ${(t.imp || (t.important ? '2' : '0')) === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>${isNew ? '' : `<label class="td-f">진행률 <b id="tdeRateV">${Number(t.rate) || 0}%</b><input class="td-range" type="range" id="tdeRate" min="0" max="100" step="10" value="${Number(t.rate) || 0}"></label>`}</div>
 <div class="td-dd-wrap"><label class="sw-l td-dd" for="tdeDday"><input class="sw" type="checkbox" id="tdeDday" ${ddOn ? 'checked' : ''} ${ddDue ? '' : 'disabled'}><span class="sw-s" aria-hidden="true"><i></i></span><span class="td-dd-copy"><span class="td-dd-title">그룹웨어 첫 화면 D-day에 보이기</span><span class="td-dd-sub" id="tdeDdaySub">${esc(todoDdaySwitchSub(ddDue, ddOn))}</span></span><span class="sw-t td-dd-state" aria-hidden="true"></span></label></div>
@@ -242,7 +243,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     const a = $('#tdeCl'); if (a) { const input = $('#tdeSub'); const focused = input && root.activeElement === input, start = focused ? input.selectionStart : null, end = focused ? input.selectionEnd : null; if (input && !TD.subAdding) TD.subDraft = input.value; a.innerHTML = todoChecklistHtml(t, isNew); const next = $('#tdeSub'); if (focused && next) { next.focus(); if (start != null) next.setSelectionRange(start, end); } }
     const b = $('#tdeLn'); if (b) b.innerHTML = todoLinksHtml(t, {memo: ($('#tdeMemo') || {}).value});
   }
-  const todoDirtyField = id => /^tde/.test(id || '') && !/^(tdeLinkQ|tdeBulk\w*|tdeFx\w*)$/.test(id);
+  const todoDirtyField = id => /^tde/.test(id || '') && !/^(tdeLinkQ|tdePerson|tdeBulk\w*|tdeFx\w*)$/.test(id);
   // 편집기 값 → 저장할 값. 잘못된 값은 {err}
   function todoReadEditor() {
     const v = id => (($('#' + id) || {}).value || '').trim();
@@ -306,6 +307,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     if (TD.subEdit) { $('#tdeSubEdit')?.focus(); toast('체크리스트 제목 수정을 저장하거나 취소해 주세요.'); return; }
     const sub = $('#tdeSub');
     if (sub?.value.trim()) { sub.focus(); toast('입력 중인 체크리스트를 추가하거나 내용을 지운 뒤 저장해 주세요.'); return; }
+    if (typeof todoPeopleTake === 'function') todoPeopleTake();
     const f = todoReadEditor();
     if (f.err) {
       const field = $(f.field), details = field?.closest('details');
