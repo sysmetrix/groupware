@@ -118,3 +118,31 @@ test('원래 메일 화면의 메일 찾기', () => {
   assert.equal(flowMailMatch([rec('6', {subject: '', date: '2026-12-14 (월) 오후 6:13'})], {...ask, subject: '(제목없음)'}).uid, '6');
   assert.equal(flowMailMatch([rec('7', {subject: '(제목 없음)'})], {...ask, subject: ''}).uid, '7');
 });
+
+test('날짜 뒤의 요일, 기간의 끝날, 다음 달을 바르게 읽는다', () => {
+  assert.deepEqual(when('1월 8일 금요일까지 제출'), ['2027-01-08', '', true]);
+  assert.deepEqual(when('제출기한 2027-01-15 금요일까지'), ['2027-01-15', '', true]);
+  assert.deepEqual(when('1월 28일부터 30일까지 휴관'), ['2027-01-30', '', true]);
+  assert.deepEqual(when('다음달 5일까지'), ['2027-01-05', '', true]);
+  assert.deepEqual(when('익월 10일까지', new Date('2027-01-04T09:00:00+09:00')), ['2027-02-10', '', true]);
+  assert.equal(when('매월 5일까지 납부'), null);
+});
+
+test('마감이라고 분명히 적은 날짜를 앞세우고, 분수는 날짜로 보지 않는다', () => {
+  assert.deepEqual(when('1월 8일까지 제출(1월 5일 설명회)'), ['2027-01-08', '', true]);
+  assert.deepEqual(when('성과공유회에 초대합니다 (1/27, 예시홀)'), ['2027-01-27', '', false]);
+  assert.deepEqual(when('26. 12. 31.까지'), ['2026-12-31', '', true]);
+  for (const s of ['대금 1/3 지급', 'A동 1/2층 안내']) assert.equal(when(s), null, s);
+});
+
+test('오래된 글의 상대 날짜는 쓴 날에서 세고, 쓴 날을 모르면 읽지 않는다', () => {
+  assert.deepEqual([flowWhen('내일까지 회신', NOW, '2026-12-22 18:00').date, flowWhen('내일까지 회신', NOW, '2026-12-22 18:00').past], ['2026-12-23', true]);
+  assert.equal(flowWhen('4/10까지 제출', NOW, '2026-03-20').date, '2026-04-10');
+  assert.equal(flowWhen('내일까지 회신', NOW, null), null);
+  assert.equal(flowWhen('1/8까지 회신', NOW, null).date, '2027-01-08');
+});
+
+test('이미 뽑아 둔 마감은 문장을 다시 읽지 않고 쓴다', () => {
+  const w = flowWhenFrom([{text: '협조 요청', from: '제목'}, {from: '본문', body: true, dues: [{date: '2026-11-25', time: ''}, {date: '2027-02-26', time: '18:00'}]}], NOW);
+  assert.deepEqual([w.date, w.time, w.from], ['2027-02-26', '18:00', '본문']);
+});

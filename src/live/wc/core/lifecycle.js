@@ -223,7 +223,9 @@
       }
       if (!bar.childElementCount) continue;
       bar.dataset.bwyfgwBar = '';
-      bar.bwyfgwUndo = () => { if (el.textContent === shown) el.textContent = raw; bar.remove(); };
+      // 칸을 다른 할 일이 다시 쓰고 있으면 앞 할 일의 연결을 옮겨 붙이지 않는다(제목이 다르면 메모와 날짜가 모두 같을 때만 같은 할 일로 본다).
+      const day = () => el.previousElementSibling?.textContent || '', dayAt = day();
+      bar.bwyfgwUndo = () => { if (el.textContent === shown && (title() === name || (shown && day() === dayAt))) el.textContent = raw; bar.remove(); };
       // 원본이 글 묶음을 새로 그렸으면 예전 단추 줄이 남아 있을 수 있다.
       for (const n of Array.from(dl.parentElement.children)) if (n.dataset?.bwyfgwBar === '') n.remove();
       dl.after(bar);

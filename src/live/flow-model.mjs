@@ -7,14 +7,17 @@ import {tdMemoLinks, tdIsSystemRecord} from './todo-plan.mjs';
 // ---------- 날짜 읽기 ----------
 // 날짜로 볼 모양만 여기서 고른다. 해석기에 문장을 통째로 주면 '1.5배', '3/4분기', 'v1.12.3', '5일차'까지 날짜가 된다.
 const FLOW_YMD_RE = /(?<![\d.])(?:(20\d\d)\s*(?:년|[./-])|[’'‘](\d\d)\s*\.)\s*(\d{1,2})\s*(?:월|[./-])\s*(\d{1,2})(?!\d)/g;
+const FLOW_YY_RE = /(?<![A-Za-z\d.])(\d{2})\.\s*(\d{1,2})\.\s*(\d{1,2})\.(?!\d)/g; // '26. 12. 31.' 공문식 두 자리 연도
 const FLOW_MD_RE = /(?<!\d)(\d{1,2})\s*월\s*(\d{1,2})\s*일(?!\s*차)/g;
-const FLOW_NUM_RE = /(?<![A-Za-z\d.,/])(\d{1,2})\s*([./])\s*(\d{1,2})(?![\d,/]|\.\d)/g;
+const FLOW_NUM_RE = /(?<![A-Za-z\d.,/])(\d{1,2})\s*([./])\s*(\d{1,2})(?![\d/]|[.,]\d)/g;
 const FLOW_DAY_RE = /(?<![\d./])(\d{1,2})\s*일(?=\s*(?:\([월화수목금토일]\)|까지))/g;
 const FLOW_WORD_RE = /(?<![가-힣])(?:(?:다다음|다음|이번|지난)\s*주\s*[월화수목금토일](?:요일|(?![가-힣]))|[월화수목금토일]요일|(?:오늘|내일|모레|글피)(?=$|[^가-힣]|까지|부터|은|도|중|오전|오후))/g;
 // 날짜 바로 뒤의 '.', '일', '(수)'를 건너뛴 다음에야 시각과 '까지'가 온다.
-const FLOW_SKIP_RE = /^\s*\.?(?:\s*일(?!\s*[차정시자]))?\s*(?:\([월화수목금토일](?:요일)?\))?\s*,?\s*/;
+const FLOW_SKIP_RE = /^\s*\.?(?:\s*일(?!\s*[차정시자]))?\s*(?:\([월화수목금토일](?:요일)?\)|[월화수목금토일]요일)?\s*,?\s*/;
 const FLOW_TIME_RE = /^(?:오전|오후|아침|저녁|밤)?\s*(?:\d{1,2}\s*:\s*\d{2}|\d{1,2}\s*시(?!간)(?:\s*\d{1,2}\s*분|\s*반)?)/;
 const FLOW_LEAD_RE = /(?:~|기한|마감(?:일시?)?|(?:제출|회신|신청|접수)(?:기한|마감|일시?)?)\s*[:：]?\s*$/;
+
+const FLOW_FIRM_RE = /(?:~|기한|마감(?:일시?)?)\s*[:：]?\s*$/; // '제출(1/5 설명회)'처럼 가까이 있을 뿐인 말보다 앞세울 분명한 마감
 
 const flowIso = (y, m, d, now) => chatParseDate(`${y}-${m}-${d}`, now)?.date || ''; // 없는 날짜(2/30)는 ''
 // 연도 없는 월·일: 넉 달 전까지는 지난 날짜로 두고('9. 30.자 공문'), 그보다 오래면 다음 해. 1월에 읽는 '12/30'은 지난해다.
@@ -35,59 +38,84 @@ function flowLabel(date, time, now) {
 // 점·빗금만 있는 '1.5'는 배수·분수일 수 있어, 점은 날짜라는 단서가 있을 때만 읽는다.
 function flowLooksDate(s, m) {
   const tail = s.slice(m.index + m[0].length);
+  if (/^(?:1\/[2-4]|2\/3|3\/4)$/.test(m[0].replace(/\s/g, '')) && !/^\s*(?:\([월화수목금토일]|까지|,|\d{1,2}\s*[:시])/.test(tail) && !/[(~]\s*$/.test(s.slice(0, m.index))) return false; // 1/3 지급, 1/2층
   if (m[2] === '/') return !/^\s*(?:분기|반기|차|배|%|학기|씩|수준|지분)/.test(tail);
   return /^\s*(?:\.(?!\d)|\([월화수목금토일]\)|까지|\d{1,2}\s*[:시])/.test(tail) || /(?:~|기한|마감|제출|회신|일시|일자|날짜)\s*[:：]?\s*$/.test(s.slice(0, m.index));
 }
+// 글을 쓴 날(base): 받은 지 오래된 메일의 '내일까지'·'12/16'은 읽는 날이 아니라 쓴 날에서 센다. 모르면(null) 상대 날짜는 읽지 않는다.
+function flowBase(at, now) {
+  if (at === undefined) return now;
+  const d = /^\d{4}-\d{2}-\d{2}/.exec(String(at || ''));
+  return d ? new Date(d[0] + 'T09:00:00+09:00') : null;
+}
 // 글 속의 날짜를 나온 순서대로 모두 읽는다.
-function flowScan(text, now) {
+function flowScan(text, real, at) {
+  const base = flowBase(at, real), now = base || real;
   const s = String(text ?? '');
   const found = [];
   const add = (re, read) => { for (const m of s.matchAll(re)) { const date = read(m); if (date) found.push({at: m.index, end: m.index + m[0].length, date}); } };
   add(FLOW_YMD_RE, m => flowIso(m[1] || 2000 + +m[2], m[3], m[4], now));
+  add(FLOW_YY_RE, m => Math.abs(2000 + +m[1] - kstNow(now).y) <= 1 ? flowIso(2000 + +m[1], m[2], m[3], now) : '');
   add(FLOW_MD_RE, m => flowNear(m[1], m[2], now));
   add(FLOW_NUM_RE, m => flowLooksDate(s, m) ? flowNear(m[1], m[3], now) : '');
-  add(FLOW_DAY_RE, m => chatParseDate(`${m[1]}일`, now)?.date);
-  add(FLOW_WORD_RE, m => chatParseDate(m[0], now)?.date);
+  for (const m of s.matchAll(FLOW_DAY_RE)) found.push({at: m.index, end: m.index + m[0].length, day: +m[1]}); // 달은 앞말을 봐야 안다
+  if (base) add(FLOW_WORD_RE, m => chatParseDate(m[0], now)?.date);
   // 브리핑이 마감으로 읽는 날짜도 마감이다. 연도 규칙이 조금 달라 월·일만 견준다.
   const known = new Set([extractDeadlineInfo(s, now).date, ...extractAllDeadlines(s, now).map(x => x.date)].filter(Boolean).map(d => d.slice(5)));
-  const k = kstNow(now), clockNow = `${String(k.hh).padStart(2, '0')}:${String(k.mm).padStart(2, '0')}`;
-  let used = 0;
+  const k = kstNow(real), clockNow = `${String(k.hh).padStart(2, '0')}:${String(k.mm).padStart(2, '0')}`;
+  let used = 0, prev = null;
   const hits = [];
+  // '28일부터 30일까지'의 30일은 앞 날짜의 달, '다음 달 5일'은 다음 달이다.
+  const dayOf = f => {
+    const lead = s.slice(0, f.at);
+    if (/(?:매월|매달)\s*$/.test(lead)) return '';
+    if (prev && /^\s*(?:[~–-]|부터)\s*$/.test(s.slice(used, f.at))) return flowIso(prev.slice(0, 4), prev.slice(5, 7), f.day, now);
+    if (!base) return '';
+    if (!/(?:다음\s*달|내달|익월)\s*$/.test(lead)) return chatParseDate(`${f.day}일`, now)?.date || '';
+    const [y, m] = kstNow(now).date.split('-').map(Number);
+    return flowIso(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, f.day, now);
+  };
   for (const f of found.sort((a, b) => a.at - b.at || b.end - a.end)) {
     if (f.at < used) continue; // '2027.1.5' 안의 '1.5'처럼 겹친 것은 앞의 것만
-    used = f.end;
+    if (f.day && !(f.date = dayOf(f))) continue;
+    prev = f.date;
     let rest = s.slice(f.end).replace(FLOW_SKIP_RE, '');
+    used = s.length - rest.length; // 날짜에 붙은 '금요일'을 따로 읽지 않게 건너뛴 데까지 쓴 것으로 본다
     const tm = FLOW_TIME_RE.exec(rest);
     const time = tm ? flowClock(tm[0]) : '';
     if (tm) rest = rest.slice(tm[0].length);
     const rangeStart = /^\s*\)?\s*(?:[~–-]\s*\d|~|부터)/.test(rest); // 기간의 시작일은 마감이 아니다
-    const deadline = !rangeStart && (/^\s*\)?\s*(?:까지|마감|제출)/.test(rest) || FLOW_LEAD_RE.test(s.slice(Math.max(0, f.at - 14), f.at)) || known.has(f.date.slice(5)));
+    const firm = !rangeStart && (/^\s*\)?\s*(?:까지|마감)/.test(rest) || FLOW_FIRM_RE.test(s.slice(Math.max(0, f.at - 14), f.at)));
+    const deadline = !rangeStart && (firm || /^\s*\)?\s*(?:까지|마감|제출)/.test(rest) || FLOW_LEAD_RE.test(s.slice(Math.max(0, f.at - 14), f.at)) || known.has(f.date.slice(5)));
     const past = f.date < k.date || (f.date === k.date && !!time && time <= clockNow);
-    hits.push({date: f.date, time, deadline, past, label: flowLabel(f.date, time, now)});
+    hits.push({date: f.date, time, deadline, past, label: flowLabel(f.date, time, real), firm});
   }
   return hits;
 }
+const flowOut = ({firm: _firm, ...hit}) => hit;
 // 마감이 있으면 지나지 않은 가장 가까운 것(없으면 가장 늦은 것), 마감이 없으면 처음 나온 날짜.
 function flowPick(hits, now) {
-  const due = hits.filter(h => h.deadline).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-  if (!due.length) return hits[0] || null;
-  const {dday: _left, ...hit} = nextDeadline(due.map(h => ({...h, dday: h.past ? -1 : dday(h.date, now)})));
+  const all = hits.filter(h => h.deadline), firm = all.filter(h => h.firm);
+  const due = (firm.length ? firm : all).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+  if (!due.length) return hits[0] ? flowOut(hits[0]) : null;
+  const {dday: _left, firm: _firm, ...hit} = nextDeadline(due.map(h => ({...h, dday: h.past ? -1 : dday(h.date, now)})));
   return hit;
 }
 /** 제목이나 고른 문장이 가리키는 날짜 → {date, time, deadline, past, label} | null */
-export function flowWhen(text, now = new Date()) {
-  return flowPick(flowScan(text, now), now);
+export function flowWhen(text, now = new Date(), at) {
+  return flowPick(flowScan(text, now, at), now);
 }
-/** sources=[{text, from, body?}] (앞선 것이 우선). 본문(body)은 안내 날짜가 많아 마감으로 적힌 것만 본다. */
+/** sources=[{text, from, body?, at?, dues?}] (앞선 것이 우선). 본문(body)은 안내 날짜가 많아 마감으로 적힌 것만 본다.
+    at: 글을 쓴 날. dues: 이미 뽑아 둔 마감([{date, time}]). 잘린 문장을 다시 읽으면 '11. 25.'가 '1. 25.'가 될 수 있어 그대로 쓴다. */
 export function flowWhenFrom(sources = [], now = new Date()) {
-  const list = (sources || []).map(src => ({from: src?.from || '', body: src?.body === true, hits: flowScan(src?.text, now).filter(h => src?.body !== true || h.deadline)}));
+  const list = (sources || []).map(src => ({from: src?.from || '', body: src?.body === true, hits: src?.dues ? src.dues.map(d => ({date: d.date, time: d.time || '', deadline: true, past: dday(d.date, now) < 0, label: flowLabel(d.date, d.time, now)})) : flowScan(src?.text, now, src?.at).filter(h => src?.body !== true || h.deadline)}));
   for (const src of list) {
     const hit = flowPick(src.hits, now);
     if (hit && hit.deadline && !hit.past) return {...hit, from: src.from};
   }
   const first = list[0];
   const plain = first && !first.body && first.hits.find(h => !h.deadline && !h.past);
-  if (plain) return {...plain, from: first.from};
+  if (plain) return {...flowOut(plain), from: first.from};
   for (const src of list) {
     const hit = flowPick(src.hits.filter(h => h.past), now);
     if (hit) return {...hit, from: src.from};

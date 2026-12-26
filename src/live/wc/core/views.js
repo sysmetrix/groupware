@@ -405,15 +405,16 @@
     return null;
   }
   // 제목이 먼저, 본문은 '까지·기한'처럼 분명한 말만 본다. 지난 날짜는 채우지 않고 알리기만 한다.
-  function flowDue(title, body) {
-    const w = R.flowWhenFrom([{text: title, from: '제목'}, {text: body || '', from: '본문', body: true}]);
+  // src: {body 읽어 둔 본문, dues 이미 뽑아 둔 기한, at 받은 때}
+  function flowDue(title, src) {
+    const w = R.flowWhenFrom([{text: title, from: '제목', at: src.at}, {text: src.body || '', from: '본문', body: true, at: src.at, dues: src.dues}]);
     if (!w) return {date: today(), time: '', memo: '', say: ''};
     const what = w.deadline ? '기한' : '날짜';
     if (w.past) return {date: today(), time: '', memo: '', say: `${w.from}의 ${what} ${w.label}은 지났습니다. 날짜를 확인해 주세요.`};
     return {date: w.date, time: w.time, memo: w.time && w.deadline ? '기한 ' + w.label : '', say: `${w.from}에서 ${what} ${w.label}을 읽었습니다. 맞는지 확인해 주세요.`};
   }
-  // body: 기한만 찾는 데 쓰고 저장하지 않는다.
-  async function flowPrepare(link, text, mode, body = '') {
+  // src.body는 기한만 찾는 데 쓰고 저장하지 않는다.
+  async function flowPrepare(link, text, mode, src = {}) {
     const owner = currentKey;
     // 닫힌 상태의 안내 문구는 보이지 않으므로 먼저 연다.
     const say = m => { if (!S.open) open(); toast(m); };
@@ -427,9 +428,9 @@
     if ($('#overlay')?.childElementCount) return toast('열려 있는 창을 먼저 확인한 뒤 다시 눌러 주세요.');
     if (mode === 'search') { searchSetKeyword(title); renderMain(); runSearch(); return; }
     if (mode === 'attach') return link && flowAttachDlg(link);
-    const when = flowDue(text || link?.ti, body);
+    const when = flowDue(text || link?.ti, src), who = link?.from || src.from;
     // 원문 주소는 연결(meta.ln)에 담긴다. 메모에 넣으면 그룹웨어 D-day 카드가 긴 주소로 지저분해진다.
-    const notes = [link?.from ? '보낸 사람: ' + link.from : '', when.memo, text && text !== title ? text.slice(0, 600) : ''];
+    const notes = [who ? '보낸 사람: ' + who : '', when.memo, text && text !== title ? text.slice(0, 600) : ''];
     if (mode === 'calendar') {
       // 그룹웨어 등록 창에는 메모가 200자까지만 들어간다. 잘려도 원문 주소가 남게 맨 앞에 둔다.
       calNewEvent('', {title, date: when.date, from: when.time, memo: [link?.u, ...notes].filter(Boolean).join('\n')});
@@ -438,7 +439,8 @@
       todoOpen('new'); TD.pendingDraft = null;
     }
     const dup = mode === 'todo' && link ? R.flowLinked(TD.list || [], link).filter(t => !t.done).length : 0;
-    if (dup || when.say) toast([dup ? `이 자료에 연결된 진행 중인 할 일이 이미 ${dup}건 있습니다.` : '', when.say].filter(Boolean).join(' '));
+    const lost = src.lost ? '메일을 하나로 확인하지 못해 원문 연결 없이 채웠습니다.' : '';
+    if (dup || lost || when.say) toast([lost, dup ? `이 자료에 연결된 진행 중인 할 일이 이미 ${dup}건 있습니다.` : '', when.say].filter(Boolean).join(' '));
   }
   // 연결할 할 일 고르기. 다른 PC에서 끝냈거나 새로 만든 것이 있을 수 있어 열 때마다 목록을 다시 확인한다.
   async function flowAttachDlg(link) {
@@ -452,15 +454,17 @@
     await todoLoad({force: true, sweep: false});
     if (!live()) return;
     if (!TD.list || TD.err || TD.cached) { list.innerHTML = '<p class="muted" role="alert">할 일 목록을 읽지 못했습니다. 창을 닫고 다시 눌러 주세요.</p>'; return; }
-    const linked = new Set(R.flowLinked(TD.list, link).map(t => t.id));
+    const had = R.flowLinked(TD.list, link), linked = new Set(had.map(t => t.id));
     const pick = id => {
       if (!live() || !todoFind(id) || TD.dirty || TD.saving) return;
       closeOverlay(); todoOpen(id);
       if (TD.sel === id && !linked.has(id)) todoAttachSource(link);
     };
     const draw = () => {
-      const rows = R.flowFind(TD.list.filter(t => !t.readonly), q.value, {link});
-      list.innerHTML = rows.map(t => `<button type="button" class="td-lk-go" data-flow-id="${esc(t.id)}"><span class="td-lk-t on">${esc(t.title)}</span><span class="td-lk-no">${esc(t.due ? `${Number(t.due.slice(5, 7))}/${Number(t.due.slice(8, 10))}` : '기한 없음')}</span><span class="td-lk-cue">${linked.has(t.id) ? '연결됨 · 열기' : '연결'}</span></button>`).join('') || `<p class="muted" role="status">${q.value.trim() ? '찾은 할 일이 없습니다.' : '진행 중인 할 일이 없습니다.'}</p>`;
+      // 이미 연결된 할 일은 끝난 것까지 맨 위에 둔다. 받은 할 일(읽기 전용)은 연결을 저장할 수 없어 뺀다.
+      const found = R.flowFind(TD.list.filter(t => !t.readonly), q.value, {link});
+      const rows = q.value.trim() ? found : [...had, ...found.filter(t => !linked.has(t.id))];
+      list.innerHTML = rows.map(t => `<button type="button" class="td-lk-go" data-flow-id="${esc(t.id)}"><span class="td-lk-t on">${esc(t.title)}</span><span class="td-lk-no">${esc(t.due ? `${Number(t.due.slice(5, 7))}/${Number(t.due.slice(8, 10))}` : '기한 없음')}</span><span class="td-lk-cue">${linked.has(t.id) ? (t.done ? '완료 · 열기' : '연결됨 · 열기') : '연결'}</span></button>`).join('') || `<p class="muted" role="status">${q.value.trim() ? '찾은 할 일이 없습니다.' : '진행 중인 할 일이 없습니다.'}</p>`;
       for (const b of list.querySelectorAll('button')) b.onclick = () => pick(b.dataset.flowId);
     };
     q.oninput = draw;
@@ -473,24 +477,32 @@
     draw();
   }
   // 처리 창에 읽어 둔 본문. 새로 조회하지 않는다(안 읽은 메일이 읽음으로 바뀌지 않게).
-  function flowPaneText(uid) {
-    if (S.pane.url) return S.pane.extract?.url === S.pane.url ? S.pane.extract.deadlines.map(d => d.context).join('\n') : '';
-    return (uid && S.mailDet?.[uid]?.text) || '';
+  function flowPaneSrc(mail) {
+    const at = mail?.date || null; // 언제 쓴 글인지 모르면 '내일' 같은 말은 읽지 않는다
+    if (S.pane.url) return {at, dues: S.pane.extract?.url === S.pane.url ? S.pane.extract.deadlines : []};
+    return {at, body: (mail?.uid && S.mailDet?.[mail.uid]?.text) || ''};
   }
+  // 할 일을 저장하거나 목록이 늦게 와도 '연결된 할 일'이 맞게, 마지막에 그린 처리 창의 단추만 다시 맞춘다.
+  let flowPaneLast = null;
+  function flowPaneSync() { if (flowPaneLast && flowPaneLast.url === S.pane.url && flowPaneLast.sel === S.sel && flowPaneLast.args[0].isConnected) flowPaneActions(...flowPaneLast.args); }
   function flowPaneActions(ph, info, x, href, mail) {
-    const group = ph.querySelector('.pane-actions');
-    group?.querySelector('.flow-acts')?.remove(); // 처리 창 머리는 내용이 같으면 다시 그리지 않아 앞의 단추가 남아 있다
+    flowPaneLast = {url: S.pane.url, sel: S.sel, args: [ph, info, x, href, mail]};
+    const group = ph.querySelector('.pane-actions'), old = group?.querySelector('.flow-acts');
     const sel = S.sel || {}, uid = mail?.uid || '';
     const mb = mail?.box || sel.box || x?.ref?.box || x?.box || 'INBOX';
     const link = flowSource(href || info.url, info.title, location.origin) || (!href && /^\d+$/.test(uid) ? {t:'mail', k:`mail:${mb}:${uid}`, uid:String(uid), mb, ti:mail?.subject || info.title || '메일', from:mail?.from || x?.from} : null);
-    if (!group || !link || S.focus) return;
+    if (!group || !link || S.focus) { old?.remove(); return; }
     if (link.t === 'doc') link.no = x?.docNo || x?.ref?.docNo || '';
     const acts = document.createElement('span');
     acts.className = 'flow-acts';
     const add = (icon, label, run) => { const b = document.createElement('button'); b.className = 'btn sm'; b.innerHTML = ic(icon) + esc(label); b.onclick = run; acts.append(b); return b; };
     const linked = R.flowLinked(TD.list || [], link);
+    // 같은 내용이면 그대로 둔다(누르려던 단추의 초점이 사라지지 않게). 다르면 앞의 단추를 바꾼다.
+    acts.dataset.key = [link.k, ...linked.map(t => t.id + t.title)].join('|');
+    if (old?.dataset.key === acts.dataset.key) return;
+    old?.remove();
     if (linked.length) add('check', '연결된 할 일' + (linked.length > 1 ? ' ' + linked.length : ''), () => linked.length > 1 ? flowPrepare(link, '', 'attach') : todoOpen(linked[0].id)).title = linked[0].title;
-    for (const [icon, label, mode] of [['plus','할 일 작성','todo'], ['clip','기존 할 일 연결','attach'], ['cal','일정 작성','calendar']]) add(icon, label, () => flowPrepare(link, '', mode, flowPaneText(uid)));
+    for (const [icon, label, mode] of [['plus','할 일 작성','todo'], ['clip','기존 할 일 연결','attach'], ['cal','일정 작성','calendar']]) add(icon, label, () => flowPrepare(link, '', mode, flowPaneSrc(mail)));
     group.prepend(acts);
   }
   // 그룹웨어 원본 메일 화면에서 읽고 있는 메일. 화면에는 메일 번호가 없어, 읽어 둔 목록에서 제목·받은 시각이 꼭 하나 맞을 때만 연결한다.
@@ -502,7 +514,7 @@
     if (!subject) return null;
     const mail = S.raw?.data?.mail, m = R.flowMailMatch([...(mail?.inbox?.records || []), ...(mail?.otherUnseen || [])], {subject, from, at: own(view.querySelector('.columDateTime'))});
     const name = from.replace(/<.*/, '').replace(/"/g, '').trim(), mb = m?.box || 'INBOX';
-    return {subject, body: document.querySelector('#mailContents').innerText.slice(0, 6000), from: name, link: m ? {t:'mail', k:`mail:${mb}:${m.uid}`, uid:String(m.uid), mb, ti:subject, from:name} : null};
+    return {subject, src: {body: document.querySelector('#mailContents').innerText.slice(0, 6000), at: own(view.querySelector('.columDateTime')), from: name, lost: !m}, link: m ? {t:'mail', k:`mail:${mb}:${m.uid}`, uid:String(m.uid), mb, ti:subject, from:name} : null};
   }
   function flowSourceActions() {
     const selection = window.getSelection();
@@ -511,7 +523,7 @@
     const mail = flowNativeMail(), actions = [];
     if (text || mail) {
       const name = text ? '선택문' : '이 메일로', link = mail?.link || null;
-      for (const [label, mode] of [['할 일','todo'],['일정','calendar'],['검색','search']]) actions.push([`${name} ${label}`, () => flowPrepare(link, text || mail.subject, mode, mail?.body)]);
+      for (const [label, mode] of [['할 일','todo'],['일정','calendar'],['검색','search']]) actions.push([`${name} ${label}`, () => flowPrepare(link, text || mail.subject, mode, mail?.src)]);
       if (link) actions.push(['기존 할 일 연결', () => flowPrepare(link, text, 'attach')]);
     } else {
       const hit = [['#/UC/','관련 결재 찾기','docs'],['#/UD/','메일 보기','mail'],['#/UE/','회의실 예약','resource'],['#/HP/HPD','근태·연차 확인','attendance'],['#/HP/NPC','사업별 예산 보기','budget']].find(([prefix]) => location.hash.startsWith(prefix));
