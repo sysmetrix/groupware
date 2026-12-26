@@ -12,7 +12,7 @@
     const m = monState(), d = (S.raw && S.raw.data) || {}, un = S.a.unknown || {}, lists = (S.a.approval && S.a.approval.lists) || {}, sub = lists.submitted, unknown = {}, no = '읽지 못했습니다';
     const mark = x => (isCompleted(x.key) && !resurfaced(x.key) ? 'done' : isSnoozed(x.key) ? 'later' : isHidden(x.key) && !resurfaced(x.key) ? 'hide' : '');
     const markAt = k => { const t = Number((typeof doneState === 'function' && doneState().map[k]) || S.hidden[k]) || 0; return t > 1e12 ? new Date(t + 9 * 3600000).toISOString().slice(0, 10) : ''; };
-    const kept = new Map([...((sub && !sub.error && sub.docs) || []), ...(m.sub || [])].reverse().map(x => [x.docId, x])), docs = [...kept.values()], cut = Object.entries(lists).filter(([k, l]) => l && !l.error && (k === 'submitted' ? !m.sub : ['pending', 'myReceipt', 'deptWaiting', 'distWaiting', 'sendWaiting'].includes(k)) && l.total > l.fetched).map(([, l]) => l.label);
+    const kept = new Map([...((sub && !sub.error && sub.docs) || []), ...(m.sub || [])].reverse().map(x => [x.title + '|' + (x.date || x.docId), x])), docs = [...kept.values()], cut = Object.entries(lists).filter(([k, l]) => l && !l.error && (k === 'submitted' ? !m.sub : ['pending', 'myReceipt', 'deptWaiting', 'distWaiting', 'sendWaiting'].includes(k)) && l.total > l.fetched).map(([, l]) => l.label);
     const bad = Object.values(lists).filter(l => l && l.error).map(l => l.label);
     if (un.approval) unknown.doc = no; else if (bad.length) unknown.doc = `${bad.join(', ')} 목록을 ${no}`; else if (cut.length) unknown.doc = `${cut.join(', ')} 최근 것만 읽었습니다`;
     if (un.mail) unknown.mail = no; if (un.notice) unknown.notice = no;
