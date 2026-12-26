@@ -28,8 +28,8 @@ function makeHarness(initialView = 'home', {entries, at, touched} = {}) {
     BM: {ret: null, view: 'proj', open: new Set()}, bmPins: () => [1],
     window: {addEventListener() {}}, navigator: {userActivation: {hasBeenActive: touched !== false}}, queueMicrotask, setTimeout() {},
     history: {
-      get state() { return tape[pos]; },
-      pushState(s) { tape.length = pos + 1; tape.push(JSON.parse(JSON.stringify(s))); pos++; },
+      get state() { return tape[pos]; }, get length() { return tape.length; },
+      pushState(s) { tape.length = pos + 1; tape.push(JSON.parse(JSON.stringify(s))); pos++; if (tape.length > 50) { tape.shift(); pos--; } },
       replaceState(s) { tape[pos] = JSON.parse(JSON.stringify(s)); },
       back() { ctx.history.go(-1); },
       go(d) { assert.notEqual(d, 0, 'history.go(0)은 화면을 새로고침한다'); const to = pos + d; if (to < 0 || to >= tape.length) return; setImmediate(() => { pos = to; ctx.onPop(); }); },
@@ -177,6 +177,18 @@ test('새 탭에서 주소로 바로 열었으면 처음 누를 때부터 쌓아
   await h.act(detail('A1')); assert.equal(h.pos, 3, '그룹웨어 · 홈 · 내 사업 · 사업 상세');
   await h.back(); assert.equal(h.S.budget.mode, 'mine');
   await h.back(2); assert.equal(h.closed, 1); assert.equal(h.pos, 0);
+});
+
+test('기록이 50칸을 넘어 그룹웨어 칸이 버려졌어도, 닫은 뒤 뒤로 가기로 비서가 다시 열리지 않는다', async () => {
+  for (const back of [0, 5]) {
+    const h = makeHarness('home');
+    for (let i = 0; i < 60; i++) await h.go(i % 2 ? 'mail' : 'budget');
+    assert.equal(h.tape.length, 50); if (back) await h.back(back);
+    h.ctx.close(); await h.settle();
+    assert.equal(h.pos, 0); assert.equal(h.tape[0].bwyfgwNav, undefined); assert.equal(h.S.open, false);
+    await h.back(); assert.equal(h.opened, 0);
+    await h.forward(); assert.equal(h.opened, 1, '앞으로는 다시 열린다');
+  }
 });
 
 test('관리자가 끈 화면은 뒤로 갈 때 건너뛴다', async () => {

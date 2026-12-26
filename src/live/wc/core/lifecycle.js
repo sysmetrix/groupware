@@ -7,7 +7,7 @@
   const hideBrandFavicon = () => { if (brandFavicon) brandFavicon.remove(); brandFavicon = null; };
   // 뒤로·앞으로: 화면마다 브라우저 기록을 한 칸씩 남기고(메뉴, 메뉴 안의 탭·달·고른 게시판 같은 자리 NAV_AT, 오른쪽에 연 상세·원본), 어느 쪽으로 가든 그 칸의 화면을 되살린다.
   // 기록 칸(history.state.bwyfgwNav)에는 자리(place)와 그룹웨어 화면(0)에서 몇 칸 들어왔는지(i)를 두고, 스크롤·펼침·찾던 말은 navMem에만 둔다.
-  let navCur = null, navPend = null, navAct = false, navStay = false, navBack = false, navClosing = false, navTop = null, navSeq = 0, navLate = null;
+  let navCur = null, navPend = null, navAct = false, navStay = false, navBack = false, navClosing = false, navTop = null, navSeq = 0, navLate = null, navTip = 0, navFloor = 0;
   const navMem = new Map();
   // 새 탭에서 주소로 바로 열면 사람이 아무것도 누르기 전에 쌓은 칸이 그룹웨어 칸을 덮어쓴다(2026-12-26 실화면 확인). 처음 누를 때부터 쌓는다.
   const navReady = () => navAct || navigator.userActivation?.hasBeenActive !== false;
@@ -51,7 +51,7 @@
   function navWrite(place, i, replace) {
     const l = !place.o ? undefined : navCur.place.o || replace ? navCur.l : navCur.place.v === place.v ? [navCur.i, navSig(navCur.place)] : undefined;
     const n = {id: replace ? navCur.id : Date.now().toString(36) + '-' + ++navSeq, u: currentKey, i, place, prev: replace ? navCur.prev : navSig(navCur.place), ...(l ? {l} : {})};
-    try { history[replace ? 'replaceState' : 'pushState']({...history.state, bwyfgwWc: 1, bwyfgwNav: n}, '', viewUrl(place.v)); navCur = n; } catch {}
+    try { history[replace ? 'replaceState' : 'pushState']({...history.state, bwyfgwWc: 1, bwyfgwNav: n}, '', viewUrl(place.v)); navCur = n; if (!replace) navTip = i; } catch {}
   }
   // 비서를 열 때: 새로고침했거나 '앞으로'로 돌아온 칸이면 그 칸을 이어 쓰고, 아니면 홈을 맨 아래에 깔고 지금 화면을 얹는다.
   function navStart() {
@@ -118,7 +118,7 @@
   }
   const onPop = () => {
     const n = navHere();
-    if (navClosing) { if (n && n.i > 0) history.go(-n.i); else { navClosing = false; if (S.open) navStart(); } return; }
+    if (navClosing) { if (n && n.i > navFloor) history.go(navFloor - n.i); else { navClosing = false; if (S.open) navStart(); else navPlain(); } return; }
     if (!S.open) { if (n && n.place && POLICY.enabled && viewAvailable(n.place.v)) { S.view = n.place.v; S.sel = null; S.pane.url = ''; open(); } return; } // 닫은 뒤 '앞으로'. 닫을 때 열려 있던 상세는 그 칸에 온 때만 다시 연다
     if (!navCur) return;
     if (navStay) { if (n && n.id === navCur.id) navStay = false; return; }
@@ -203,10 +203,14 @@
     const n = navHere();
     navCur = null; navPend = null; navStay = false; navBack = false; navTop = null;
     if (popped || !n || !(n.i > 0)) return;
+    // 브라우저는 50칸까지만 두고 오래된 칸부터 버린다. 그룹웨어 칸이 이미 버려졌으면 남은 맨 앞 칸을 그룹웨어 칸으로 삼는다(닫은 뒤 '뒤로'로 비서가 다시 열리지 않게).
+    navFloor = history.length < 50 ? 0 : Math.max(0, navTip - history.length + 1);
+    if (n.i <= navFloor) { navPlain(); return; }
     navClosing = true;
-    setTimeout(() => { if (navClosing) { navClosing = false; if (S.open) navStart(); else if (navHere()) { const {bwyfgwNav, ...rest} = history.state; history.replaceState(rest, ''); } } }, 1000); // 돌아갈 칸이 없었으면 이 칸을 그룹웨어 칸으로 삼는다
-    history.go(-n.i);
+    setTimeout(() => { if (navClosing) { navClosing = false; if (S.open) navStart(); else navPlain(); } }, 1000); // 돌아갈 칸이 없었으면 이 칸을 그룹웨어 칸으로 삼는다
+    history.go(navFloor - n.i);
   }
+  function navPlain() { if (navHere()) { const {bwyfgwNav, ...rest} = history.state; history.replaceState(rest, ''); } }
   // 사람이 닫을 때: 창에 적던 내용이 있으면 먼저 묻는다(닫으면 창이 비워진다).
   function closeAsk() { if (S.paletteOpen && typeof overlayDiscardAsk === 'function' && overlayDiscardAsk()) return; if (leavePane()) close(); }
   function close(opts) { if (typeof startStop === 'function') startStop(); navEnd(opts?.popped); S.open = false; host.style.display = 'none'; fab.hidden = false; phoneFit(false);
