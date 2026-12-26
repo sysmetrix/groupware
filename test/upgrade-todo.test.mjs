@@ -205,6 +205,12 @@ test('멈춘 내 문서: 근무일로 세고 휴일과 접수문서는 뺀다', 
   assert.equal(B.stalledSubmitted([doc('연말', '2026-12-31 09:00:00')], new Date('2027-01-05T10:00:00+09:00'))[0].age, 2, '새해 첫날과 주말을 뺀다');
 });
 
+test('지금 차례는 상태 문구의 이름(마지막 처리자)이 아니라 다음 결재자 칸이고, 모르면 비운다', () => {
+  const now = new Date('2026-12-28T10:00:00+09:00'), d = {docId: '1', title: '가', status: '결재중(홍길동)', date: '2026-12-28 09:00:00'};
+  assert.equal(B.stalledSubmitted([{...d, approver: '이가람'}], now, {days: 0})[0].who, '이가람'); assert.equal(B.stalledSubmitted([d], now, {days: 0})[0].who, '');
+  assert.equal(B.stalledSubmitted([{...d, form: '접수문서'}], now, {days: 0}).length, 0); assert.equal(B.stalledSubmitted([{...d, form: '접수문서'}], now, {days: 0, receipts: true}).length, 1);
+});
+
 test('멈춘 내 문서: 상신문서 목록에서 결재중으로 보이는 문서만 센다', () => {
   const docs = ['상신대기', '취소', '삭제', '부결', '임시보관', '결재완료', '반려(이가람)', '시행', '', '결재중(이가람)', '진행'].map((status, i) => ({docId: String(i), title: status, status, date: '2026-12-01'}));
   const got = B.stalledSubmitted(docs, new Date('2026-12-28T10:00:00+09:00'));

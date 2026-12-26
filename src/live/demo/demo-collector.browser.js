@@ -79,8 +79,8 @@
       doc('sendWaiting', `청소년 운영위원회 위촉 결과 알림`, {drafter: ME.name, drafterDept: ME.deptName, date: at(-1, '17:20'), status: '발송대기', statusCode: '001', docNo: '청소년사업팀-1487'}),
     ];
     const submitted = [
-      doc('submitted', `11월 청소년 자치활동 지원금 교부 신청`, {drafter: ME.name, drafterDept: ME.deptName, status: '결재중(팀장)', statusCode: '002', date: at(workday(-5, -1), '10:00'), form: '일반기안문', tiKeyCode: 'F100', docNo: '청소년사업팀-1471'}),
-      doc('submitted', `관내 출장 신청 (한빛중학교 진로교실)`, {drafter: ME.name, drafterDept: ME.deptName, status: '결재중(팀장)', statusCode: '002', date: at(-1, '09:15'), form: '출장신청서', tiKeyCode: '40'}),
+      doc('submitted', `11월 청소년 자치활동 지원금 교부 신청`, {drafter: ME.name, drafterDept: ME.deptName, status: `결재중(${ME.name})`, approver: '팀장', statusCode: '002', date: at(workday(-5, -1), '10:00'), form: '일반기안문', tiKeyCode: 'F100', docNo: '청소년사업팀-1471'}),
+      doc('submitted', `관내 출장 신청 (한빛중학교 진로교실)`, {drafter: ME.name, drafterDept: ME.deptName, status: `결재중(${ME.name})`, approver: '팀장', statusCode: '002', date: at(-1, '09:15'), form: '출장신청서', tiKeyCode: '40'}),
       doc('submitted', `진로체험 물품 구입 지출결의`, {drafter: ME.name, drafterDept: ME.deptName, status: '반려(사무국장)', statusCode: '007', date: at(workday(-3, -1), '13:30'), form: '지출결의서', tiKeyCode: '1007', comments: 1, docNo: '청소년사업팀-1476'}),
       doc('submitted', `10월 사업 추진 실적 보고`, {drafter: ME.name, drafterDept: ME.deptName, status: '결재완료(대표이사)', statusCode: '008', date: at(-8, '11:00'), docNo: '청소년사업팀-1455'}),
       doc('submitted', `청소년 참여예산 설명회 결과 보고`, {drafter: ME.name, drafterDept: ME.deptName, status: '결재완료(사무국장)', statusCode: '008', date: at(-12, '15:00'), docNo: '청소년사업팀-1441'}),

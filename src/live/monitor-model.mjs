@@ -22,7 +22,8 @@ const monDay = v => { const m = String(v || '').match(/^(\d{4})-?(\d\d)-?(\d\d)/
 /**
  * 흩어진 자료를 일 한 건씩으로. null 인 자료는 읽지 못한 것이라 세지 않는다.
  * 끝난 일은 최근 7일 것만이다. 결재·메일은 끝난 날을 알 수 없어 올리거나 받은 날로 고르고 며칠 전이라고 말하지 않는다.
- * d: {today, actions:[{…분석 결과, mark:'done'|'later'|'hide'|'', markAt: 표시한 날}], going:[내 상신 중 결재가 도는 것(stalledSubmitted days:0)], submitted:[내 상신문서 목록], mails:[받은 메일], todos, apps:[내 근태 신청], reservations, evidence:{decide,todo}}
+ * me: 내 이름. 다음 결재자가 나면 기다리는 일이 아니라 내 차례다.
+ * d: {today, me, actions:[{…분석 결과, mark:'done'|'later'|'hide'|'', markAt: 표시한 날}], going:[내 상신 중 결재가 도는 것(stalledSubmitted days:0)], submitted:[내 상신문서 목록], mails:[받은 메일], todos, apps:[내 근태 신청], reservations, evidence:{decide,todo}}
  * 돌려주는 한 건: {key, src, agent, stage, title, who(기다리는 일일 때 쥔 사람), what, days, n(묶어서 센 건수), open:{act,v}}
  */
 export function monItems(d = {}) {
@@ -38,7 +39,7 @@ export function monItems(d = {}) {
     put(a.type === 'doc' && a.ref ? docKey(a.ref.docId) : a.key, src, stage, {title: a.title, who: a.mark === 'later' ? '내가 미룸' : keeper || a.from, what: a.mark === 'later' ? '내일 오전 8시에 다시 보입니다' : a.mark === 'done' ? '내가 끝냄 표시(그룹웨어 목록에는 남아 있음)' : a.headline || a.kind, days: a.mark === 'done' ? ago(a.markAt) : a.type === 'doc' && Number.isFinite(a.bizWait) ? a.bizWait : ago(a.when), open: {act: 'chatOpenItem', v: a.key}});
   }
   const url = u => (u ? {act: 'chatOpenUrl', v: u} : null);
-  for (const x of d.going || []) put(docKey(x.docId), 'doc', 'other', {title: x.title, who: x.who || '결재자 확인 불가', what: '내가 올린 문서 결재 중', days: x.age, open: url(x.url)});
+  for (const x of d.going || []) put(docKey(x.docId), 'doc', x.who && x.who === d.me ? 'now' : 'other', {title: x.title, who: x.who || '결재자 확인 불가', what: x.form === '접수문서' ? '내가 접수한 문서 결재 중' : '내가 올린 문서 결재 중', days: x.age, open: url(x.url)});
   for (const x of d.submitted || []) if (approvalStatus(x).kind === 'done' && recent(x.date)) put(docKey(x.docId), 'doc', 'done', {title: x.title, what: `${x.form === '접수문서' ? '접수' : '결재'} 끝남 · ${monDay(x.date).slice(5).replace('-', '/')} 문서`, open: url(x.url)});
   for (const m of d.mails || []) if (m.answered && recent(m.date)) put(`mail:${m.box}:${m.uid}`, 'mail', 'done', {title: m.subject, what: `답장함 · ${monDay(m.date).slice(5).replace('-', '/')} 받은 메일`, open: {act: 'view', v: 'mail'}});
   for (const t of d.todos || []) {
@@ -62,7 +63,7 @@ export function monItems(d = {}) {
 
 const monSum = l => l.reduce((s, x) => s + x.n, 0);
 export const MON_STUCK_DAYS = 3;
-/** 멈춘 일: 다른 사람 차례로 사흘(결재는 근무일) 이상 있는 것. 내가 미룬 것은 빼고 오래된 순서로. */
+/** 멈춘 일: 다른 사람 차례이고, 올리거나 받은 지 사흘(결재는 근무일) 이상 된 것. 그 사람이 쥔 기간은 알 수 없다. 내가 미룬 것은 빼고 오래된 순서로. */
 export const monStuck = items => items.filter(x => x.stage === 'other' && x.who !== '내가 미룸' && x.days >= MON_STUCK_DAYS).sort((a, b) => b.days - a.days);
 const MON_ORDER = Object.fromEntries(MON_STAGE.map((s, i) => [s.id, i]));
 /** 목록 순서: 상태 순, 같은 상태에서는 오래된 것부터. */
