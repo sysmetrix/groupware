@@ -16,6 +16,8 @@
     "harness:fast": "node scripts/harness.mjs --fast",
     "loop": "node scripts/loop.mjs",
     "loop:once": "node scripts/loop.mjs --once",
+    "gw": "node scripts/gw.mjs",
+    "capabilities": "node scripts/capabilities.mjs",
     "graph": "node scripts/graph.mjs",
     "graph:write": "node scripts/graph.mjs --write",
     "areas": "node scripts/areas.mjs",

@@ -89,6 +89,7 @@
         TD.at = r.at; TD.err = ''; TD.complete = r.complete !== false; TD.lastLoad = Date.now(); TD.cached = false; TD.notice = ck.ok ? '' : (typeof R.contractMessage === 'function' ? R.contractMessage(ck) : '');
         todoMirror(); todoCacheSave(); saveLocal();
         if (sweep && TD.complete) { await todoRepeatSweep(); await todoDdayWeekSweep(); }
+        if (owner !== currentKey) return;
         todoAlertSweep();
         if (typeof docTitlePrefetch === 'function') docTitlePrefetch(TD.list);
         return true;
@@ -308,6 +309,7 @@
     if (!fresh.length) return;
     for (const a of fresh) seen[a.key] = 1;
     store.set('tdAlertSeen', seen);
+    if (typeof hookEmit === 'function') hookEmit('todo.due', {count: fresh.length, items: fresh.map(a => ({title: a.title, sub: a.label}))});
     if (S.settings.notify && notifyOk('todo') && 'Notification' in window && Notification.permission === 'granted') {
       try { new Notification('GW 비서 · 내 할 일 기한 ' + fresh.length + '건', {body: fresh.slice(0, 4).map(a => `[${a.label}] ${a.title}`).join('\n'), tag: 'bwyfgw-todo'}); } catch {}
     }
