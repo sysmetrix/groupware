@@ -58,7 +58,7 @@ test('모아보기: 여러 종류를 한 모양으로 합치고 종류 이름·�
   assert.match(b.url, /billDetail\.do\?billId=b1/);
   assert.equal(f.find(x => x.tab === 'notice' && x.name === '예고 가').sub, '의견 제출 ~2026-12-12');
   assert.equal(f.find(x => x.tab === 'cert').url, '');
-  assert.deepEqual(f.slice(0, 3).map(x => x.name), ['예고 나', '예고 가', '정책 발표 가']); // 날짜(입법예고는 마감일) 내림차순
+  assert.deepEqual(f.slice(0, 3).map(x => x.name), ['정책 발표 가', '예시 고시', '가 법안']); // 자료 날짜 내림차순(국회 예고의 마감일은 자료 날짜가 아니다)
   const ds = f.map(x => x.date); assert.ok(ds.every((d, i) => i === 0 || ds[i - 1] >= d), '최신순');
   assert.equal(policyAllFeed(null).length, 0);
   assert.equal(policyAllFeed(base(), 1).filter(x => x.tab === 'bill').length, 1);

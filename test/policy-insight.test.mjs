@@ -58,7 +58,7 @@ test('지난 자료: 끝난 것만 보이고, 발의자 이름은 남기지 않�
   assert.equal(p.length, 6); assert.doesNotMatch(JSON.stringify(p), /예시인|javascript/);
   assert.equal(R.policyPastMerge(p, '청소년', {notice: base.notices}, T), p, '달라진 것이 없으면 다시 저장하지 않는다');
   const o = {topic: '청소년', t8: T, gov: [{id: 'g2'}], bills: [{id: 'x', result: '원안가결'}]}, rows = R.policyPastRows(p, o);
-  assert.deepEqual(rows.map(r => [r.kind, r.id, r.now]), [['공모사업', 'q', ''], ['국회 입법예고', 'x', '원안가결'], ['정부 발표', 'g1', '']]);
+  assert.deepEqual(rows.map(r => [r.kind, r.id, r.now]), [['지난 공모', 'q', ''], ['국회 입법예고', 'x', '원안가결'], ['정부 발표', 'g1', '']]);
   assert.equal(R.policyPastRows(p, {...o, gov: [{id: 'g1'}]}).length, 2, '아직 목록에 있는 발표는 지난 자료가 아니다');
   assert.equal(R.policyPastRows(p, {...o, t8: '20261215'}).some(r => r.k === 'gov'), false, '30일이 안 된 발표는 목록이 잘렸어도 지난 자료가 아니다');
   assert.equal(R.policyPastRows(p, {...o, topic: '청년'}).length, 0);

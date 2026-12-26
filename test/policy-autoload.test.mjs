@@ -27,18 +27,18 @@ function app({ext = true, keys = {}, view = 'policy', reply = () => ({ok: true, 
   const fill = (ago = 60_000) => { const at = clock.now - ago; for (const t of [...R.policyTopicAll(), R.POLICY_TOPIC_MGMT]) p.cache['bill:' + t.label] = {ok: true, at, sig: t.words.join(',') + '|-', total: 0, rows: []}; };
   return {...api, env, p, attr, asked, draw, fill, clock, kick: async () => { await api.policyHomeKick(); for (let i = 0; i < 400 && p.busy; i++) await new Promise(r => setImmediate(r)); }};
 }
-const ALL = ['mnotice:청소년', 'council:10', 'grant:2026', 'grant:2027'];
+const ALL = ['mnotice:청소년', 'council:10', 'grant:2025', 'grant:2026', 'grant:2027'];
 
 test('다른 자료가 새것이어도 새 셋이 없으면 받고, 다시 그려도 되풀이해 부르지 않는다', async () => {
   const a = app(); a.fill();
   await a.draw();
   assert.deepEqual(a.asked, ALL);
   for (let i = 0; i < 5; i++) await a.draw();
-  assert.equal(a.asked.length, 4, '같은 조건에서 한 번만');
+  assert.equal(a.asked.length, ALL.length, '같은 조건에서 한 번만');
   // 받은 것이 모두 새것이면 새로 열어도 부르지 않는다
-  a.p.tried.clear(); await a.draw(); assert.equal(a.asked.length, 4);
+  a.p.tried.clear(); await a.draw(); assert.equal(a.asked.length, ALL.length);
   // 부처 입법예고만 오래되면 그것만 받는다
-  a.clock.now += 2 * 3600_000; a.fill(); a.p.tried.clear(); await a.draw(); assert.deepEqual(a.asked.slice(4), ['mnotice:청소년']);
+  a.clock.now += 2 * 3600_000; a.fill(); a.p.tried.clear(); await a.draw(); assert.deepEqual(a.asked.slice(ALL.length), ['mnotice:청소년']);
 });
 
 test('키가 없어도 주제를 바꾸면 그 주제의 부처 입법예고를 받는다', async () => {
@@ -56,13 +56,13 @@ test('확장이 예전 판이면 부르지 않고, 새 판으로 바꾸면 그�
   await a.policyLoad(true); assert.match(a.p.err.council, /예전 판/); assert.equal(a.p.failAt, undefined, '예전 판이라 못 받은 것은 쉬는 시간을 두지 않는다');
   a.attr['data-bwyfgw-polsrc'] = '1';
   await a.draw(); assert.deepEqual(a.asked, ALL);
-  for (let i = 0; i < 3; i++) await a.draw(); assert.equal(a.asked.length, 4);
+  for (let i = 0; i < 3; i++) await a.draw(); assert.equal(a.asked.length, ALL.length);
 });
 
 test('홈 카드에서도 새 셋이 없으면 받고 되풀이하지 않는다', async () => {
   const a = app({view: 'home'}); a.fill();
   await a.kick(); assert.deepEqual(a.asked, ALL);
-  await a.kick(); await a.kick(); assert.equal(a.asked.length, 4);
+  await a.kick(); await a.kick(); assert.equal(a.asked.length, ALL.length);
   const b = app({view: 'home', ext: false}); b.fill(); await b.kick(); assert.equal(b.asked.length, 0);
 });
 
