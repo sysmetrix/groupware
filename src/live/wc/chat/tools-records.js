@@ -28,7 +28,7 @@
       // 수집기는 한쪽을 읽지 못해도 빈 목록을 준다. 비어 있으면 0건이라고 하지 않는다.
       if (!all.length) return {ok: false, text: '배부·접수 이력을 확인하지 못했습니다. 이력이 없거나, 볼 권한이 없거나, 읽지 못한 경우입니다.'};
       const gap = ['dist', 'dept'].filter(k => (!a.kind || a.kind === k) && !(r[k] || []).length).map(k => (k === 'dist' ? '배부' : '접수'));
-      return {ok: true, text: `최근 180일의 배부·접수 이력은 ${rows.length}건입니다.${gap.length ? ` ${gap.join()} 이력은 조회되지 않아 빠졌을 수 있습니다.` : ''}`, data: {count: rows.length, partial: gap.length > 0}, cards: rows.length ? [crList('배부·접수 이력', rows, chatLim(a.limit, 10, 30), x => ({title: x.title || '(제목 없음)', sub: [x.date.slice(0, 10), x.sendOrg, [x.toDept, x.toEmp].filter(Boolean).join(' ')].filter(Boolean).join(' · '), badge: x.k === 'dist' ? '배부' : '접수', tone: 'info'}))] : []};
+      return {ok: true, text: `최근 180일의 배부·접수 이력은 ${rows.length}건입니다(배부와 접수마다 최신 500건까지만 읽음).${gap.length ? ` ${gap.join()} 이력은 조회되지 않아 빠졌을 수 있습니다.` : ''}`, data: {count: rows.length, partial: gap.length > 0}, cards: rows.length ? [crList('배부·접수 이력', rows, chatLim(a.limit, 10, 30), x => ({title: x.title || '(제목 없음)', sub: [x.date.slice(0, 10), x.sendOrg, [x.toDept, x.toEmp].filter(Boolean).join(' ')].filter(Boolean).join(' · '), badge: x.k === 'dist' ? '배부' : '접수', tone: 'info'}))] : []};
     },
   });
 
@@ -84,7 +84,7 @@
       if (!from || !to || from > to) return {ok: false, text: '결의일 기간을 확인해 주세요. 예) 2026-12-01부터 2026-12-31'};
       let l; try { l = await GW.expenseList({from, to}); } catch (e) { return csFail('지출결의서를', e); }
       const rows = l.filter(x => !a.state || x.state === a.state);
-      return {ok: true, text: `${from}부터 ${to}까지 내 지출결의서는 ${rows.length}건, ${won(rows.reduce((s, x) => s + x.amount, 0))}원입니다.`, data: {count: rows.length}, cards: rows.length ? [crList('지출결의서', rows, chatLim(a.limit, 10, 50), x => ({title: x.title || '(적요 없음)', sub: `${x.date}-${x.seq} · ${won(x.amount)}원`, badge: CR_EXP[x.state], tone: 'info'}))] : []};
+      return {ok: true, text: `${from}부터 ${to}까지 내 지출결의서는 ${rows.length}건, ${won(rows.reduce((s, x) => s + x.amount, 0))}원입니다.`, data: {count: rows.length}, cards: rows.length ? [crList('지출결의서', rows, chatLim(a.limit, 10, 50), x => ({title: x.title || '(적요 없음)', sub: `${ymd8(x.date)} ${x.seq}번 · ${won(x.amount)}원`, badge: CR_EXP[x.state], tone: 'info'}))] : []};
     },
   });
 

@@ -38,8 +38,8 @@ test('집행 내역: 일부를 못 읽거나 합계가 다르면 그렇다고 �
   const odd = await env(budget({budgetLedger: async () => ({rows: [], checkSum: 0})})).tools.get_budget_ledger.run({project: 'Z101'}); assert.match(odd.text, /2개는 내역 합계가 집행액과 달라/); assert.equal((await env(budget({budgetLedger: async () => { throw new Error('x'); }})).tools.get_budget_ledger.run({project: 'Z101'})).ok, false);
 });
 test('지출결의서: 기간과 상태로 거르고 합계를 낸다', async () => {
-  const asked = [], t = env({expenseList: async q => { asked.push({...q}); return [{date: '2026-12-20', seq: 1, title: '예시', amount: 1000, state: 'temp'}, {date: '2026-12-10', seq: 2, title: '예시2', amount: 500, state: 'done'}]; }}).tools.list_expense_docs;
-  const r = await t.run({state: 'temp'}); assert.deepEqual(asked[0], {from: '2026-11-26', to: '2026-12-26'}); assert.equal(r.data.count, 1); assert.match(r.text, /1,000원/); assert.equal((await t.run({from: '2026-12-31', to: '2026-12-01'})).ok, false);
+  const asked = [], t = env({expenseList: async q => { asked.push({...q}); return [{date: '20261220', seq: 1, title: '예시', amount: 1000, state: 'temp'}, {date: '2026-12-10', seq: 2, title: '예시2', amount: 500, state: 'done'}]; }}).tools.list_expense_docs;
+  const r = await t.run({state: 'temp'}); assert.deepEqual(asked[0], {from: '2026-11-26', to: '2026-12-26'}); assert.equal(r.data.count, 1); assert.match(r.text, /1,000원/); assert.match(items(r)[0].sub, /^2026-12-20 1번/); assert.equal((await t.run({from: '2026-12-31', to: '2026-12-01'})).ok, false);
 });
 test('정책 동향: 지난 마감은 빼고 가까운 마감부터, 받아 둔 것이 없으면 없다고 단정하지 않는다', async () => {
   const at = Date.UTC(2026, 11, 26), cache = {grantall: {at, rows: [{name: '늦은 공모', org: '예시부', due: '20270110'}, {name: '지난 공모', due: '20261201'}, {name: '빠른 공모', due: '20261228'}]}, 'notice:예시': {at, rows: [{name: '지난 예고', date: '20261201', due: '20261201'}, {name: '남은 예고', date: '20261230', due: '20261230'}]}, pop: {at}};
