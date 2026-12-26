@@ -24,9 +24,9 @@ flowchart LR
   mbudget_budget_js["budget/budget<br/>288줄"]
   mattendance_attendance_js["attendance/attendance<br/>265줄"]
   msettings_report_settings_js["settings/report-settings<br/>579줄"]
-  mwork_detail_pane_js["work/detail-pane<br/>548줄"]
+  mwork_detail_pane_js["work/detail-pane<br/>551줄"]
   mwork_mail_pane_js["work/mail-pane<br/>122줄"]
-  mwork_mail_compose_js["work/mail-compose<br/>223줄"]
+  mwork_mail_compose_js["work/mail-compose<br/>260줄"]
   mtodo_hide_snooze_undo_js["todo/hide-snooze-undo<br/>279줄"]
   mcore_overlays_js["core/overlays<br/>578줄"]
   mcore_events_js["core/events<br/>215줄"]
@@ -53,7 +53,7 @@ flowchart LR
   mcore_changelog_js["core/changelog<br/>17줄"]
   mattendance_request_swap_js["attendance/request-swap<br/>64줄"]
   mattendance_request_js["attendance/request<br/>600줄"]
-  mattendance_request_ui_js["attendance/request-ui<br/>554줄"]
+  mattendance_request_ui_js["attendance/request-ui<br/>566줄"]
   mschedule_gcal_js["schedule/gcal<br/>219줄"]
   mschedule_gcal_view_js["schedule/gcal-view<br/>225줄"]
   mschedule_new_event_js["schedule/new-event<br/>87줄"]
@@ -71,7 +71,7 @@ flowchart LR
   msettings_automation_js["settings/automation<br/>363줄"]
   msettings_external_conn_js["settings/external-conn<br/>263줄"]
   mwork_notifications_people_js["work/notifications-people<br/>286줄"]
-  mcore_motion_js["core/motion<br/>103줄"]
+  mcore_motion_js["core/motion<br/>104줄"]
   mdrafting_result_evidence_js["drafting/result-evidence<br/>192줄"]
   mcore_usage_js["core/usage<br/>153줄"]
   mdrafting_result_body_js["drafting/result-body<br/>87줄"]
@@ -85,9 +85,9 @@ flowchart LR
   mchat_find_js["chat/find<br/>88줄"]
   mchat_habits_js["chat/habits<br/>95줄"]
   mchat_open_js["chat/open<br/>53줄"]
-  mtodo_todo_js["todo/todo<br/>476줄"]
-  mtodo_editor_js["todo/editor<br/>484줄"]
-  mtodo_todo_handlers_js["todo/todo-handlers<br/>245줄"]
+  mtodo_todo_js["todo/todo<br/>479줄"]
+  mtodo_editor_js["todo/editor<br/>486줄"]
+  mtodo_todo_handlers_js["todo/todo-handlers<br/>246줄"]
   mbudget_plan_js["budget/plan<br/>266줄"]
   mchat_tools_todo_js["chat/tools-todo<br/>32줄"]
   mbudget_budget_home_js["budget/budget-home<br/>431줄"]
@@ -96,7 +96,11 @@ flowchart LR
   mchat_tools_screens_js["chat/tools-screens<br/>155줄"]
   mchat_tools_records_js["chat/tools-records<br/>107줄"]
   mchat_share_js["chat/share<br/>60줄"]
-  mtodo_todo_views_js["todo/todo-views<br/>332줄"]
+  mtodo_todo_views_js["todo/todo-views<br/>315줄"]
+  mtodo_river_js["todo/river<br/>103줄"]
+  mtodo_people_js["todo/people<br/>42줄"]
+  mtodo_todo_route_js["todo/todo-route<br/>87줄"]
+  mtodo_todo_chain_js["todo/todo-chain<br/>31줄"]
   mtodo_kinds_js["todo/kinds<br/>172줄"]
   mtodo_report_sync_js["todo/report-sync<br/>116줄"]
   mtodo_actions_js["todo/actions<br/>81줄"]
@@ -134,7 +138,8 @@ flowchart LR
   mpolicy_actions_js["policy/actions<br/>70줄"]
   mpolicy_policy_home_js["policy/policy-home<br/>99줄"]
   moutlook_outlook_js["outlook/outlook<br/>295줄"]
-  mmonitor_monitor_js["monitor/monitor<br/>230줄"]
+  mmonitor_monitor_js["monitor/monitor<br/>235줄"]
+  mmonitor_dept_js["monitor/dept<br/>86줄"]
   mcore_storage_js -->|4| mtodo_hide_snooze_undo_js
   mcore_storage_js -->|3| mcore_data_js
   mcore_shell_js -->|7| mcore_storage_js
@@ -168,16 +173,16 @@ flowchart LR
   mcore_views_js -->|2| msafety_governance_js
   mcore_views_js -->|9| mcore_shell_js
   mcore_views_js -->|3| mcore_lifecycle_js
+  mcore_views_js -->|7| mtodo_todo_js
+  mcore_views_js -->|3| mtodo_todo_views_js
   mcore_views_js -->|2| mschedule_gcal_view_js
   mcore_views_js -->|7| msettings_report_settings_js
   mcore_views_js -->|4| mcore_data_js
-  mcore_views_js -->|7| mtodo_todo_js
   mcore_views_js -->|3| mtodo_editor_js
   mcore_views_js -->|4| mwork_detail_pane_js
   mcore_views_js -->|4| mwork_search_board_js
   mcore_views_js -->|2| mtodo_hide_snooze_undo_js
   mcore_views_js -->|6| mwork_notifications_people_js
-  mcore_views_js -->|2| mtodo_todo_views_js
   mcore_views_js -->|2| mworkcenter_browser_js
   mcore_views_js -->|4| mhome_home_view_js
   mcore_views_js -->|5| mwork_approval_mail_js
@@ -251,7 +256,7 @@ flowchart LR
   mwork_detail_pane_js -->|8| mcore_storage_js
   mwork_detail_pane_js -->|3| mcore_lifecycle_js
   mwork_detail_pane_js -->|8| mcore_views_js
-  mwork_detail_pane_js -->|3| mwork_mail_compose_js
+  mwork_detail_pane_js -->|4| mwork_mail_compose_js
   mwork_detail_pane_js -->|2| mtodo_hide_snooze_undo_js
   mwork_detail_pane_js -->|3| mcore_data_js
   mwork_detail_pane_js -->|2| mwork_mail_pane_js
@@ -408,7 +413,7 @@ flowchart LR
   mcore_changelog_js -->|2| mcore_shell_js
   mattendance_request_swap_js -->|2| mattendance_work_hours_js
   mattendance_request_swap_js -->|2| mdrafting_draft_engine_js
-  mattendance_request_js -->|29| mattendance_request_ui_js
+  mattendance_request_js -->|32| mattendance_request_ui_js
   mattendance_request_js -->|3| mschedule_calendar_js
   mattendance_request_js -->|3| mcore_shell_js
   mattendance_request_js -->|5| mcore_storage_js
@@ -418,15 +423,15 @@ flowchart LR
   mattendance_request_js -->|3| mattendance_request_swap_js
   mattendance_request_js -->|4| mdrafting_draft_engine_js
   mattendance_request_js -->|4| mwork_detail_pane_js
-  mattendance_request_ui_js -->|11| mcore_storage_js
+  mattendance_request_ui_js -->|12| mcore_storage_js
   mattendance_request_ui_js -->|3| mcore_shell_js
+  mattendance_request_ui_js -->|3| mcore_data_js
   mattendance_request_ui_js -->|4| mattendance_request_js
   mattendance_request_ui_js -->|3| mcore_lifecycle_js
   mattendance_request_ui_js -->|2| mcore_events_js
   mattendance_request_ui_js -->|3| mattendance_work_hours_js
   mattendance_request_ui_js -->|5| mschedule_calendar_js
   mattendance_request_ui_js -->|2| mdrafting_draft_engine_js
-  mattendance_request_ui_js -->|2| mcore_data_js
   mattendance_request_ui_js -->|3| mschedule_calendar_month_js
   mschedule_gcal_js -->|3| mcore_storage_js
   mschedule_gcal_js -->|4| mcore_shell_js
@@ -454,6 +459,7 @@ flowchart LR
   mhome_home_view_js -->|2| mhome_home_cards_js
   mhome_home_view_js -->|2| mtodo_todo_views_js
   mhome_home_view_js -->|3| mchat_ui_js
+  mhome_home_view_js -->|2| mtodo_river_js
   mhome_home_view_js -->|2| mpolicy_policy_home_js
   mhome_home_view_js -->|3| moutlook_outlook_js
   mhome_home_rail_view_js -->|4| mcore_storage_js
@@ -600,7 +606,6 @@ flowchart LR
   mtodo_todo_js -->|2| mcore_data_js
   mtodo_todo_js -->|4| mtodo_hide_snooze_undo_js
   mtodo_todo_js -->|5| mtodo_editor_js
-  mtodo_todo_js -->|3| mtodo_todo_views_js
   mtodo_todo_js -->|6| mtodo_kinds_js
   mtodo_editor_js -->|7| mcore_storage_js
   mtodo_editor_js -->|2| mbudget_plan_js
@@ -608,6 +613,7 @@ flowchart LR
   mtodo_editor_js -->|13| mtodo_todo_js
   mtodo_editor_js -->|3| mtodo_todo_views_js
   mtodo_editor_js -->|4| mtodo_kinds_js
+  mtodo_editor_js -->|2| mtodo_people_js
   mtodo_editor_js -->|2| mcore_views_js
   mtodo_editor_js -->|3| mtodo_todo_handlers_js
   mtodo_editor_js -->|2| mcore_date_picker_js
@@ -656,15 +662,34 @@ flowchart LR
   mchat_share_js -->|5| mchat_engine_js
   mchat_share_js -->|2| mchat_tools_read_js
   mchat_share_js -->|2| mcore_data_js
-  mtodo_todo_views_js -->|24| mtodo_todo_js
+  mtodo_todo_views_js -->|23| mtodo_todo_js
   mtodo_todo_views_js -->|7| mtodo_editor_js
   mtodo_todo_views_js -->|7| mcore_storage_js
-  mtodo_todo_views_js -->|4| mcore_shell_js
+  mtodo_todo_views_js -->|3| mcore_shell_js
   mtodo_todo_views_js -->|2| mcore_views_js
   mtodo_todo_views_js -->|2| mtodo_kinds_js
   mtodo_todo_views_js -->|5| mcore_overlays_js
   mtodo_todo_views_js -->|2| mtodo_todo_handlers_js
   mtodo_todo_views_js -->|3| mwork_detail_pane_js
+  mtodo_river_js -->|4| mcore_storage_js
+  mtodo_river_js -->|3| mtodo_todo_views_js
+  mtodo_river_js -->|3| mcore_shell_js
+  mtodo_river_js -->|5| mtodo_todo_js
+  mtodo_river_js -->|2| mhome_home_view_js
+  mtodo_river_js -->|2| mcore_events_js
+  mtodo_river_js -->|2| mtodo_hide_snooze_undo_js
+  mtodo_river_js -->|5| mtodo_todo_route_js
+  mtodo_people_js -->|3| mcore_shell_js
+  mtodo_people_js -->|4| mcore_storage_js
+  mtodo_people_js -->|5| mtodo_todo_js
+  mtodo_todo_route_js -->|2| mcore_timers_keys_js
+  mtodo_todo_route_js -->|5| mcore_storage_js
+  mtodo_todo_route_js -->|2| mtodo_todo_js
+  mtodo_todo_route_js -->|4| mcore_shell_js
+  mtodo_todo_chain_js -->|2| mtodo_todo_js
+  mtodo_todo_chain_js -->|4| mcore_storage_js
+  mtodo_todo_chain_js -->|2| mtodo_todo_route_js
+  mtodo_todo_chain_js -->|2| mtodo_editor_js
   mtodo_kinds_js -->|3| mcore_storage_js
   mtodo_kinds_js -->|3| mcore_shell_js
   mtodo_kinds_js -->|7| mtodo_todo_js
@@ -870,13 +895,19 @@ flowchart LR
   moutlook_outlook_js -->|2| mcore_data_js
   moutlook_outlook_js -->|2| mpolicy_policy_js
   mmonitor_monitor_js -->|9| mcore_storage_js
-  mmonitor_monitor_js -->|4| mcore_views_js
+  mmonitor_monitor_js -->|5| mcore_views_js
   mmonitor_monitor_js -->|5| mcore_shell_js
   mmonitor_monitor_js -->|2| mschedule_calendar_js
   mmonitor_monitor_js -->|3| mtodo_todo_js
   mmonitor_monitor_js -->|2| mchat_engine_js
   mmonitor_monitor_js -->|2| mcore_motion_js
   mmonitor_monitor_js -->|2| mcore_lifecycle_js
+  mmonitor_monitor_js -->|3| mmonitor_dept_js
+  mmonitor_dept_js -->|4| mcore_storage_js
+  mmonitor_dept_js -->|2| mmonitor_monitor_js
+  mmonitor_dept_js -->|2| mcore_lifecycle_js
+  mmonitor_dept_js -->|2| mcore_views_js
+  mmonitor_dept_js -->|3| mcore_shell_js
 ```
 
 ## 화면 이벤트 -> 처리 함수 (일부)
@@ -1010,9 +1041,9 @@ flowchart LR
 | budget/budget.js | 288 | 22 |
 | attendance/attendance.js | 265 | 22 |
 | settings/report-settings.js | 579 | 54 |
-| work/detail-pane.js | 548 | 43 |
+| work/detail-pane.js | 551 | 43 |
 | work/mail-pane.js | 122 | 5 |
-| work/mail-compose.js | 223 | 8 |
+| work/mail-compose.js | 260 | 11 |
 | todo/hide-snooze-undo.js | 279 | 33 |
 | core/overlays.js | 578 | 45 |
 | core/events.js | 215 | 13 |
@@ -1039,7 +1070,7 @@ flowchart LR
 | core/changelog.js | 17 | 1 |
 | attendance/request-swap.js | 64 | 4 |
 | attendance/request.js | 600 | 16 |
-| attendance/request-ui.js | 554 | 44 |
+| attendance/request-ui.js | 566 | 47 |
 | schedule/gcal.js | 219 | 35 |
 | schedule/gcal-view.js | 225 | 46 |
 | schedule/new-event.js | 87 | 14 |
@@ -1057,7 +1088,7 @@ flowchart LR
 | settings/automation.js | 363 | 30 |
 | settings/external-conn.js | 263 | 47 |
 | work/notifications-people.js | 286 | 46 |
-| core/motion.js | 103 | 17 |
+| core/motion.js | 104 | 17 |
 | drafting/result-evidence.js | 192 | 4 |
 | core/usage.js | 153 | 26 |
 | drafting/result-body.js | 87 | 1 |
@@ -1071,9 +1102,9 @@ flowchart LR
 | chat/find.js | 88 | 5 |
 | chat/habits.js | 95 | 0 |
 | chat/open.js | 53 | 0 |
-| todo/todo.js | 476 | 61 |
-| todo/editor.js | 484 | 53 |
-| todo/todo-handlers.js | 245 | 16 |
+| todo/todo.js | 479 | 61 |
+| todo/editor.js | 486 | 53 |
+| todo/todo-handlers.js | 246 | 16 |
 | budget/plan.js | 266 | 29 |
 | chat/tools-todo.js | 32 | 0 |
 | budget/budget-home.js | 431 | 38 |
@@ -1082,7 +1113,11 @@ flowchart LR
 | chat/tools-screens.js | 155 | 3 |
 | chat/tools-records.js | 107 | 6 |
 | chat/share.js | 60 | 10 |
-| todo/todo-views.js | 332 | 32 |
+| todo/todo-views.js | 315 | 30 |
+| todo/river.js | 103 | 19 |
+| todo/people.js | 42 | 8 |
+| todo/todo-route.js | 87 | 19 |
+| todo/todo-chain.js | 31 | 5 |
 | todo/kinds.js | 172 | 20 |
 | todo/report-sync.js | 116 | 13 |
 | todo/actions.js | 81 | 3 |
@@ -1120,4 +1155,5 @@ flowchart LR
 | policy/actions.js | 70 | 5 |
 | policy/policy-home.js | 99 | 7 |
 | outlook/outlook.js | 295 | 36 |
-| monitor/monitor.js | 230 | 29 |
+| monitor/monitor.js | 235 | 30 |
+| monitor/dept.js | 86 | 16 |
