@@ -17,7 +17,7 @@
       const out = [], d8 = d.replace(/-/g, '');
       const rem = lv && Number.isFinite(lv.remaining) ? lv.remaining : null;
       out.push(rem == null ? '• 남은 연차: 확인하지 못했습니다' : `• 남은 연차: ${fmtDays(rem)}${rem >= amt[1] ? ` → ${amt[0]}(${fmtDays(amt[1])}) 쓸 수 있습니다` : ` → ${amt[0]}(${fmtDays(amt[1])})에 모자랍니다`}`);
-      const dup = (lv && Array.isArray(lv.upcoming) ? lv.upcoming : []).filter(u => String(u.start || '') <= d8 && String(u.end || u.start || '') >= d8);
+      const dup = (typeof attUpcoming === 'function' ? attUpcoming(lv) : lv && Array.isArray(lv.upcoming) ? lv.upcoming : []).filter(u => String(u.start || '') <= d8 && String(u.end || u.start || '') >= d8);
       if (dup.length) out.push(`• 이미 신청한 휴가: ${dup.map(u => `${u.kind || '휴가'}(${u.approved ? '승인' : '결재 중'})`).join(', ')}`);
       const sc = await chatRunTool('get_schedule', {date: d, days: 1}), its = sc && sc.data && sc.data.days && sc.data.days[0] ? sc.data.days[0].items : [];
       out.push(sc && sc.ok ? (its.length ? `• 그날 내 일정 ${its.length}건: ${its.slice(0, 3).map(i => (i.time ? i.time + ' ' : '') + i.label).join(', ')}` : '• 그날 내 일정: 없음') : '• 그날 내 일정: 확인하지 못했습니다');

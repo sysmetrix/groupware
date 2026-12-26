@@ -214,6 +214,7 @@
     const hist = S.routing ? (S.apTab === 'distWaiting' ? S.routing.dist : S.routing.dept) : [];
     const target = S.apTab === 'distWaiting' ? 'toDept' : 'toEmp';
     const roleMine = {distWaiting: S.settings.roles?.distributor, deptWaiting: S.settings.roles?.deptReceiver, sendWaiting: S.settings.roles?.sender}[S.apTab];
+    const stalled = S.apTab === 'submitted' && typeof R.stalledSubmitted === 'function' ? new Map(R.stalledSubmitted(docs, new Date(), {holidays: S.raw?.data?.schedule?.holidays}).map(x => [x.docId, x.age])) : null;
     const rows = docs.map(d => {
       const title = (R.cleanTitle ? R.cleanTitle(d.title) : d.title) || '(제목 없음)';
       const verb = roleMine === false ? '원래 화면 보기' : AP_VERB[S.apTab];
@@ -222,7 +223,8 @@
       const docPrefix = (String(d.docNo || '').match(/^([가-힣A-Za-z0-9()]+?)-\d+/) || [])[1] || '';
       const senderDisp = isDept ? (d.flag === '접수문서' && d.sender ? `${d.sender} → ${d.drafter || d.drafterDept || ''}` : [d.drafter, d.drafterDept].filter(Boolean).join(' · ')) : [d.sendDept, d.sender && d.sender !== d.sendDept ? d.sender : '', docPrefix && docPrefix !== d.sender && docPrefix !== d.sendDept ? docPrefix : ''].filter(Boolean).join(' · ') || d.drafter || d.drafterDept || '';
       const stI = stView ? R.approvalStatus(d) : null;
-      const stHtml = stI ? apStatusChip(stI) : esc(AP_STATUS[S.apTab] || d.status);
+      const age = stalled && stI && stI.kind === 'going' ? stalled.get(d.docId) : 0;
+      const stHtml = (stI ? apStatusChip(stI) : esc(AP_STATUS[S.apTab] || d.status)) + (age ? `<span class="ap-who muted" title="근무일 기준">올린 지 ${+age}일</span>` : '');
       return `<tr class="click ${stI ? 'ap-k-' + stI.kind : ''} ${S.sel && S.sel.type === 'doc' && S.sel.docId === d.docId ? 'sel' : ''}" data-act="selDoc" data-kind="${S.apTab}" data-id="${esc(d.docId)}" tabindex="0"><td><div style="font-weight:700">${esc(title)}</div><div class="muted">${d.unread ? '<span class="unseen">아직 안 봄</span>' : ''}${esc(d.docNo) || '문서번호 없음'}${S.apTab === 'submitted' && d.form === '접수문서' ? ' · 내가 접수한 문서' : ''}${d.attachments ? ` · 첨부 ${d.attachments}` : ''}</div><div class="muted ap-narrow">${senderDisp ? esc(senderDisp) + ' · ' : ''}${stHtml}</div></td><td class="ap-from">${esc(senderDisp) || '–'}</td><td class="nowrap ap-st">${stHtml}</td>${withRec ? `<td class="ap-rec">${recHtml}</td>` : ''}<td class="nowrap">${esc(approvalDate(d.date))}</td><td class="nowrap ap-go${roleMine === false || !isWorkflow ? ' quiet' : ''}"><button class="btn sm ${roleMine === false || ['submitted', 'viewing', 'departmentDocs'].includes(S.apTab) ? '' : 'primary'}" data-act="apOpen" data-kind="${S.apTab}" data-id="${esc(d.docId)}" aria-label="${esc(`${verb}: ${title}${d.docNo ? ' · ' + d.docNo : ''}`)}">${verb}</button></td></tr>`;
     }).join('');
     const total = l ? (l.total ?? l.docs.length) : 0;

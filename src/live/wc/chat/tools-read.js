@@ -218,12 +218,24 @@ const bRateRead = (executed, budget) => typeof R === 'object' && R && typeof R.b
     },
   });
 
+  // "12월 30일에 몇 시에 퇴근했어?" → 그날의 출퇴근 기록. 읽지 못했으면 오늘 기록으로 대신하지 않는다.
+  async function chatDayRecord(iso) {
+    const nav = [{type: 'nav', label: '근태·연차 화면 열기', view: 'attendance'}], same = chatSameUser(), d8 = iso.replace(/-/g, '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || !Number.isFinite(Date.parse(iso)) || iso > today()) return {ok: false, text: '출퇴근 기록은 오늘까지의 날짜만 확인할 수 있습니다.', cards: nav};
+    const day = `${iso.slice(0, 4) === today().slice(0, 4) ? '' : iso.slice(0, 4) + '년 '}${chatMd(iso)}`, hm = v => (/^\d{4}$/.test(v || '') && v !== '0000' ? v.slice(0, 2) + ':' + v.slice(2) : '');
+    let rows; try { rows = await GW.attendanceDays({from: d8, to: d8}); } catch (e) { return {ok: false, text: `${day} 출퇴근 기록을 읽지 못해 확인할 수 없습니다.`, cards: nav}; }
+    if (!same()) return {ok: false, text: CHAT_SWITCHED};
+    const r = (Array.isArray(rows) ? rows : []).find(x => x && x.date === d8), c = r && hm(r.come), l = r && hm(r.leave);
+    if (!c && !l) return {ok: !!r, text: `${day} 출근·퇴근 기록은 확인되지 않습니다.${r && r.item ? ` 그날 근태는 ${r.item}입니다.` : ''}`, data: {count: 0}, cards: nav};
+    return {ok: true, text: `${day} 기록은 출근 ${c || '확인되지 않음'}, 퇴근 ${l || '확인되지 않음'}입니다.${r.item ? ` 그날 근태는 ${r.item}입니다.` : ''}`, data: {count: 1}, cards: nav};
+  }
   chatRegisterTool({
     name: 'get_my_attendance', label: '내 근태 확인', kind: 'read',
-    description: '내 남은 연차와 이번 달(또는 month=YYYY-MM) 시간외·휴일근무 신청일 중 지문 확인이 필요한 날짜(평일 시간외는 퇴근 지문, 근무일이 아닌 날의 시간외는 출근·퇴근 지문). 그 밖의 날 출근 지문 누락은 판정하지 않는다.',
-    params: {type: 'object', properties: {month: {type: 'string'}}},
+    description: '내 남은 연차와 이번 달(또는 month=YYYY-MM) 시간외·휴일근무 신청일 중 지문 확인이 필요한 날짜(평일 시간외는 퇴근 지문, 근무일이 아닌 날의 시간외는 출근·퇴근 지문). 그 밖의 날 출근 지문 누락은 판정하지 않는다. date(YYYY-MM-DD, 오늘 이전)를 주면 그날의 출근·퇴근 시각만 답한다.',
+    params: {type: 'object', properties: {month: {type: 'string'}, date: {type: 'string'}}},
     run: async (a, ctx) => {
       if (!S.a || !S.raw) return chatNotReady();
+      if (a.date) return chatDayRecord(String(a.date));
       const p = R.kstNow(new Date()), thisM = p.date.slice(0, 7);
       const m = /^\d{4}-\d{2}$/.test(String(a.month || '')) ? a.month : thisM, mm = m.replace('-', '');
       const last = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate(), t8 = p.date.replace(/-/g, '');
@@ -430,24 +442,88 @@ const bRateRead = (executed, budget) => typeof R === 'object' && R && typeof R.b
     },
   });
 
+  // 조회를 시작한 계정이 그대로인지. 결과를 보이거나 복사하기 직전에 다시 본다.
+  function chatSameUser() {
+    const owner = typeof currentKey === 'undefined' ? '' : currentKey;
+    return () => (typeof currentKey === 'undefined' || currentKey === owner) && (typeof getUserKey !== 'function' || getUserKey() === owner);
+  }
+  const CHAT_SWITCHED = '계정이 바뀌어 조회 결과를 버렸습니다. 다시 말씀해 주세요.';
+  // '올해'·'작년 12월'·'작년 1월부터 3월' 같은 말 → 조회 기간. 오늘 뒤는 잘라 낸다. 다 알아듣지 못했거나 아직 오지 않은 기간은 null(일부만 답하지 않는다).
+  function chatReportPeriod(raw) {
+    const td = today(), t8 = td.replace(/-/g, ''), y0 = +td.slice(0, 4), m0 = +td.slice(5, 7), text = raw.replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
+    const yearOf = s => { const m = s.match(/(\d{4}) ?년/); return m ? +m[1] : /작년|지난 ?해/.test(s) ? y0 - 1 : /올해|금년|올 ?한 ?해/.test(s) ? y0 : 0; };
+    const rg = text.match(/^((?:(?:작년|지난 ?해|올해|금년|\d{4} ?년) ?)?\d{1,2}|(?:이번|지난|저번) ?달) ?월? ?(?:부터|에서|[~∼–-]) ?(.*?) ?(?:까지)?$/);
+    if (rg) {
+      const end = /^(?:지금|오늘|현재|이제)?$/.test(rg[2]) ? '이번 달' : rg[2];
+      if (!/^(?:(?:(?:작년|지난 ?해|올해|금년|\d{4} ?년) ?)?\d{1,2} ?월|(?:이번|지난|저번) ?달)$/.test(end)) return null;
+      const at = s => (/달/.test(s) ? (/이번/.test(s) ? [y0, m0] : m0 === 1 ? [y0 - 1, 12] : [y0, m0 - 1]) : [yearOf(s), +s.match(/(\d{1,2})(?: ?월)?$/)[1]]);
+      let [ya, ma] = at(rg[1]), [yb, mb] = at(end);
+      if (ma < 1 || ma > 12 || mb < 1 || mb > 12) return null;
+      if (!ya && !yb) { ya = ma > m0 || (ma <= mb && mb > m0) ? y0 - 1 : y0; yb = mb < ma ? ya + 1 : ya; } // 연도를 말하지 않으면 가장 가까운 지난 기간
+      else if (!yb) yb = mb < ma ? ya + 1 : ya; else if (!ya) ya = ma > mb ? yb - 1 : yb;
+      const from = R.cuPeriod(ma + '월', ya + '-12-31').from, to = R.cuPeriod(mb + '월', yb + '-12-31').to;
+      if (from > to || from > t8) return null;
+      return {from, to: to > t8 ? t8 : to, label: `${ya}년 ${ma}월~${yb === ya ? '' : yb + '년 '}${mb}월`, clip: to > t8};
+    }
+    const one = text.match(/^(?:(?:작년|지난 ?해|올해|금년|올 ?한 ?해|\d{4} ?년)(?: ?(\d{1,2}) ?월)?|(\d{1,2}) ?월|(?:이번|지난|저번) ?달|(?:이번|지난|저번) ?주)(?: (?:전체|동안|업무|실적))*$/);
+    if (!one) return null;
+    const mo = +(one[1] || one[2] || 0), y = yearOf(text);
+    if ((one[1] || one[2]) && (mo < 1 || mo > 12)) return null;
+    const p = y ? R.cuPeriod(mo ? mo + '월' : '올해', y === y0 && !mo ? td : y + '-12-31') : R.cuPeriod(text, td);
+    if (p.from > t8) return null;
+    return {from: p.from, to: p.to > t8 ? t8 : p.to, label: y && (mo || y !== y0) ? `${y}년${mo ? ` ${mo}월` : ''}` : p.label.replace(/\(.*\)/, '')};
+  }
   chatRegisterTool({
     name: 'get_weekly_summary', label: '주간 실적 정리', kind: 'read',
-    description: '이번 주(월~오늘) 또는 지난주(월~일)에 내가 상신한 결재문서로 주간 업무 실적을 정리한다. week: this | last, draft=true면 보고용 초안 문장을 함께 보여 준다.',
-    params: {type: 'object', properties: {week: {type: 'string', enum: ['this', 'last']}, draft: {type: 'boolean'}}},
+    description: '이번 주(월~오늘) 또는 지난주(월~일)에 내가 상신한 결재문서로 주간 업무 실적을 정리한다. week: this | last, draft=true면 보고용 초안 문장을 함께 보여 준다. 달이나 해 단위는 period(올해·작년·지난달·이번 달·12월·2025년·작년 1월부터 3월)를 준다. KPI·예산 실적에는 쓰지 않는다.',
+    params: {type: 'object', properties: {week: {type: 'string', enum: ['this', 'last']}, period: {type: 'string'}, draft: {type: 'boolean'}}},
     run: async a => {
       if (!S.raw) return chatNotReady();
+      const per = a.period ? chatReportPeriod(String(a.period)) : null;
+      if (a.period && !per) return {ok: false, text: '그 기간은 알아듣지 못해 정리하지 않았습니다. 올해, 지난달, 1월부터 3월처럼 말씀하시거나 보고 화면에서 시작일과 종료일을 골라 주세요.', cards: [{type: 'nav', label: '보고서 화면 열기', view: 'report'}]};
+      const same = chatSameUser(), me = `${S.raw.principal?.deptName || ''} ${S.raw.principal?.name || ''}`.trim();
       try {
         // KST 기준 월요일부터. 지난주는 월~일 7일.
         const t0 = today(), dow = (new Date(t0 + 'T00:00:00Z').getUTCDay() + 6) % 7;
-        const mon = chatAddDays(t0, -dow - (a.week === 'last' ? 7 : 0)), end = a.week === 'last' ? chatAddDays(mon, 6) : t0;
-        const sub = await GW.submittedRange({size: 100, from: mon.replace(/-/g, ''), to: end.replace(/-/g, '')});
+        const iso8 = s => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}`;
+        const mon = per ? iso8(per.from) : chatAddDays(t0, -dow - (a.week === 'last' ? 7 : 0)), end = per ? iso8(per.to) : a.week === 'last' ? chatAddDays(mon, 6) : t0;
+        const sub = await GW.submittedRange({size: per ? 1000 : 100, from: mon.replace(/-/g, ''), to: end.replace(/-/g, '')});
+        if (!same()) return {ok: false, text: CHAT_SWITCHED};
         const all = sub.docs || [], docs = all.filter(d => d.form !== '접수문서'), recvN = all.length - docs.length;
-        const txt = R.weeklyReport({submitted: all, receipts: [], me: `${S.raw.principal?.deptName || ''} ${S.raw.principal?.name || ''}`.trim(), from: sub.from, to: sub.to, extraLines: typeof todoWeeklyFor === 'function' ? todoWeeklyFor(sub.from, sub.to) : []});
-        const span = `${a.week === 'last' ? '지난주' : '이번 주'}(${+mon.slice(5, 7)}/${+mon.slice(8, 10)}~${+end.slice(5, 7)}/${+end.slice(8, 10)})`;
-        const cards = [...(a.draft && docs.length ? [{type: 'note', tone: 'info', text: txt}] : []), {type: 'nav', label: '보고서 화면에서 초안 편집', view: 'report'}];
-        if (a.draft && docs.length) copyText(txt);
-        return {ok: true, text: `${span} 상신 문서는 ${docs.length}건${recvN ? `, 접수한 문서는 ${recvN}건` : ''}입니다.${a.draft && docs.length ? (/○ 처리한 할 일/.test(txt) ? ' 아래 초안을 복사해 두었습니다. 상신 문서와 끝낸 내 할 일로 만든 초안이라 회의·외부 활동 같은 실적은 직접 보태야 합니다.' : ' 아래 초안을 복사해 두었습니다. 상신 문서 목록만으로 만든 초안이라 회의·외부 활동 같은 실적은 직접 보태야 합니다.') : ''}\n` + (a.draft ? '' : docs.slice(0, 6).map(d => `• ${d.title} (${d.status || ''})`).join('\n')), llm: txt.slice(0, 1200), data: {count: docs.length, personal: +(txt.match(/^○ 복무 신청 (\d+)건/m) || [])[1] || 0, from: mon, to: end}, cards};
-      } catch (e) { return {ok: false, text: '주간 실적을 읽지 못했습니다: ' + String(e.message || e).slice(0, 80)}; }
+        const txt = R.weeklyReport({submitted: all, receipts: [], me, from: sub.from, to: sub.to, extraLines: typeof todoWeeklyFor === 'function' ? todoWeeklyFor(sub.from, sub.to) : []});
+        const cut = (per && per.clip ? ' 아직 끝나지 않은 기간이라 오늘까지의 자료입니다.' : '') + (per && all.length >= 1000 ? ' 자료가 1,000건에서 잘려 앞부분이 빠졌을 수 있습니다.' : ''), long = /^□ .*(?:연간|기간) 업무 실적 \(\d{4}\./.test(txt), show = (a.draft || long) && docs.length;
+        const span = `${per ? per.label : a.week === 'last' ? '지난주' : '이번 주'}(${+mon.slice(5, 7)}/${+mon.slice(8, 10)}~${+end.slice(5, 7)}/${+end.slice(8, 10)})`;
+        const cards = [...(show ? [{type: 'note', tone: 'info', text: txt}] : []), {type: 'nav', label: '보고서 화면에서 초안 편집', view: 'report'}];
+        if (a.draft && docs.length) { if (!same()) return {ok: false, text: CHAT_SWITCHED}; copyText(txt); }
+        return {ok: true, text: `${span} 상신 문서는 ${docs.length}건${recvN ? `, 접수한 문서는 ${recvN}건` : ''}입니다.${cut}${a.draft && docs.length ? (/○ 처리한 할 일/.test(txt) ? ' 아래 초안을 복사해 두었습니다. 상신 문서와 끝낸 내 할 일로 만든 초안이라 회의·외부 활동 같은 실적은 직접 보태야 합니다.' : ' 아래 초안을 복사해 두었습니다. 상신 문서 목록만으로 만든 초안이라 회의·외부 활동 같은 실적은 직접 보태야 합니다.') : ''}\n` + (a.draft || long ? '' : docs.slice(0, 6).map(d => `• ${d.title} (${d.status || ''})`).join('\n')), llm: txt.slice(0, 1200), data: {count: docs.length, personal: +(txt.match(/^○ 복무 신청 (\d+)건/m) || [])[1] || 0, from: mon, to: end}, cards};
+      } catch (e) { return {ok: false, text: (per ? '업무' : '주간') + ' 실적을 읽지 못했습니다: ' + String(e.message || e).slice(0, 80)}; }
+    },
+  });
+
+  // 결과보고가 확인되지 않은 내 계획서. 외부 AI에는 건수만 준다(제목·번호는 화면 카드에만).
+  chatRegisterTool({
+    name: 'list_missing_reports', label: '결과보고 없는 계획서', kind: 'read',
+    description: '최근 1년 내 계획서 가운데 결과보고가 확인되지 않은 것과 일정이 끝난 것을 센다. 조회만 한다. 결과보고를 쓰는 일은 prepare_draft(kind=result)가 맡는다.',
+    params: {type: 'object', properties: {}},
+    run: async (a, ctx) => {
+      if (!S.raw) return chatNotReady();
+      if (typeof getPendingPlansList !== 'function') return {ok: false, text: '이 화면에서는 계획서를 확인할 수 없습니다.'};
+      // 새 문서를 잠깐 읽고(15초), 다 읽지 못했으면 그렇다고 답한다. 자동 실행에서는 저장된 것만 본다.
+      const same = chatSameUser(); let lr = {late: true};
+      if (typeof learnPatterns === 'function' && !(ctx && ctx.auto)) { try { lr = await Promise.race([learnPatterns({limit: 12, budgetMs: 12000, quiet: true, onlyPlanReport: true}), chatSleep(15000).then(() => ({late: true}))]) || lr; } catch (e) { lr = {errMsg: String(e.message || e)}; } }
+      if (!same()) return {ok: false, text: CHAT_SWITCHED};
+      const pend = getPendingPlansList(lr), start = [];
+      if (!pend.learnedCount) return {ok: false, text: '결과보고가 없는 계획서가 있는지는 확인 불가입니다. 아직 본문을 읽은 결재문서가 없어 결과보고와 계획서를 맞춰 볼 수 없습니다.', llm: '확인 불가: 읽은 결재문서 0건.', cards: start};
+      const t0 = today(), since = chatAddDays(t0, -365), day = p => String(p.date || '').replace(/\D/g, '').slice(0, 8);
+      const recent = pend.filter(p => !day(p) || day(p) >= since.replace(/-/g, '')), alike = recent.filter(p => p.similarReport).length;
+      const rows = recent.filter(p => !p.similarReport).map(p => ({p, end: p.body && typeof R.tdPlanEnd === 'function' ? R.tdPlanEnd(p.body, day(p).replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3')) : ''})).sort((x, y) => (x.end || '9999').localeCompare(y.end || '9999'));
+      const ended = rows.filter(x => x.end && x.end < t0).length, unknown = rows.filter(x => !x.end).length, bad = +lr.errors || 0, left = +lr.left || 0;
+      const unread = lr.errMsg ? '문서 목록을 새로 읽지 못해 저장된 자료만 보았습니다.' : lr.late ? '새 문서를 다 확인하지 못했습니다. 읽지 못한 문서 수는 확인 불가입니다.' : bad + left ? `본문을 읽지 못한 문서가 ${bad + left}건 있어 결과가 바뀔 수 있습니다.` : '본문을 읽지 못한 문서는 없습니다.';
+      if (rows.length && CHAT_TOOLS.has('prepare_draft') && !(ctx && ctx.auto)) start.push(...((await CHAT_TOOLS.get('prepare_draft').run({kind: 'result'}, ctx)).cards || []));
+      const text = [`${rows.length ? `결과보고가 확인되지 않은 계획서는 ${rows.length}건입니다.${ended ? ` 일정이 끝난 것이 ${ended}건입니다.` : ''}${unknown ? ` 일정을 알 수 없는 것이 ${unknown}건입니다.` : ''}` : '확인한 문서에서는 결과보고가 없는 계획서를 찾지 못했습니다.'}${alike ? ` 제목이 비슷한 결과보고가 있는 ${alike}건은 뺐습니다.` : ''}`,
+        `최근 1년 내 문서 기준입니다. 동료가 올린 결과보고는 알 수 없습니다. ${unread}`].join('\n');
+      return {ok: true, text, llm: `결과보고가 확인되지 않은 계획서 ${rows.length}건, 일정이 끝난 것 ${ended}건, 일정 미확인 ${unknown}건, 비슷한 결과보고가 있어 뺀 것 ${alike}건, 읽지 못한 문서 ${lr.errMsg || lr.late ? '확인 불가' : bad + left + '건'}. 동료가 올린 결과보고는 알 수 없음.`, data: {count: rows.length, ended, unread: lr.errMsg || lr.late ? null : bad + left},
+        cards: rows.length ? [{type: 'list', title: '결과보고가 확인되지 않은 계획서', items: rows.slice(0, 10).map(x => ({title: x.p.title, sub: `${x.p.docNo || '문서번호 없음'} · ${x.end ? '일정 ~' + chatMd(x.end) : '일정 확인 불가'}`, ...(x.end && x.end < t0 ? {badge: '일정 종료', tone: 'todo'} : {})})), more: Math.max(0, rows.length - 10)}, ...start] : []};
     },
   });
 

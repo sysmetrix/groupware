@@ -132,7 +132,7 @@
     if (S.budget && S.budget.refreshInvalidationPending) invalidateBudgetRefresh();
   }
   // ----- 내 일 / 참고 구분 (user rules on top of the analyzer's defaults) -----
-  const RULE_KIND = {myReceipt: '내 접수 대기', deptWaiting: '부서 접수 대기', distWaiting: '배부 대기', sendWaiting: '발송 대기', viewing: '열람문서', notice: '공지', mailShared: '받은 자료 메일', mailUnread: '안 읽은 메일', mailReply: '답장 확인 메일', leave: '휴가 안내'};
+  const RULE_KIND = {myReceipt: '내 접수 대기', deptWaiting: '부서 접수 대기', distWaiting: '배부 대기', sendWaiting: '발송 대기', viewing: '열람문서', notice: '공지', mailShared: '받은 자료 메일', mailUnread: '안 읽은 메일', mailReply: '답장 확인 메일', mailAsk: '답장 기록이 없는 요청 메일', leave: '휴가 안내'};
   function senderOf(x) {
     if (x.type === 'mail') { const m = findMail(x.ref.box, x.ref.uid); return m ? m.from : ''; }
     if (x.type === 'doc') { const d = findDoc(x.ref.kind, x.ref.docId); return d ? (d.sendOrg || d.sender || d.drafter || '') : ''; }
@@ -161,7 +161,7 @@
     const words = (S.settings.urgentWords || []).filter(Boolean);
     if (!words.length) return;
     const re = new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
-    for (const x of a.actions) if (re.test(x.title)) { x.score += 30; x.why = [...(x.why || []), '내 긴급 키워드']; if (x.scope !== 'ref' && ['todo', 'check'].includes(x.state)) { x.state = 'urgent'; x.priority = 'high'; } }
+    for (const x of a.actions) if (re.test(x.title)) { x.score += 30; x.why = [...(x.why || []), '내 긴급 키워드']; if (x.scope !== 'ref' && ['todo', 'check'].includes(x.state) && x.base !== 'mailAsk') { x.state = 'urgent'; x.priority = 'high'; } }
     sortActions(a);
   }
   const ST_RANK = {overdue: 0, urgent: 1, todo: 2, check: 3, confirm: 4, wait: 5, info: 6};

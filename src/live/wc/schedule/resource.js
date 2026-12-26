@@ -173,6 +173,21 @@
     return `${pgh('일정·예약', '', `<button class="btn sm" data-act="openUrl" data-url="${esc(GW.links.route('#/UK/UKA/UKA0000?specialLnb=Y&moduleCode=UK&menuCode=UKA&pageCode=UKA0000'))}" data-title="그룹웨어 자원 화면">${ic('ext')}그룹웨어 자원 화면</button>`)}${body}`;
   }
 
+  // 출장 준비 창이 묻는 관용차량 예약: 고른 날들(YYYYMMDD)의 예약을 한 번 읽고, 시각을 주면 겹치는 예약(없으면 null)을 찾는 함수를 돌려준다.
+  // 차가 여러 대면 한 대라도 비어 있으면 null. 읽지 못하거나 어느 차인지 알 수 없으면 던진다(비었다고 하지 않는다).
+  async function resCarSlots(days) {
+    if (!allowed('resource')) throw new Error('자원 예약을 쓸 수 없습니다');
+    const owner = resOwner(), cars = (await GW.resourceList()).filter(r => r.useYn !== 'N' && R.resKindOf(r) === 'car');
+    if (!cars.length) throw new Error('관용차량을 찾지 못했습니다');
+    const rows = await GW.resourceBookings({from: days[0], to: days[days.length - 1], resSeqs: cars.map(r => r.resSeq)});
+    if (!resOwnerValid(owner) || !Array.isArray(rows) || (cars.length > 1 && rows.some(b => !b || !cars.some(r => String(r.resSeq) === String(b.resSeq))))) throw new Error('관용차량 예약을 확인할 수 없습니다');
+    const lists = cars.map(r => resRows(rows, r.resSeq));
+    return (start, end) => {
+      const hits = lists.map(l => { for (const d of days) { const b = R.resConflict(l, d, start, end); if (b) return {date: d, start: b.start.slice(0, 8) === d ? resHm(b.start) : '00:00', end: b.end.slice(0, 8) === d ? resHm(b.end) : '24:00'}; } return null; });
+      return hits.every(Boolean) ? hits[0] : null;
+    };
+  }
+
   function resEnsure() {
     if (!allowed('resource')) return;
     const s = resState();

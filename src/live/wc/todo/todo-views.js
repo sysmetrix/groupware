@@ -64,7 +64,8 @@
     const t = todoFind(id);
     if (!t || !TODO_KAN.some(c => c[0] === col) || todoKanCol(t) === col) return;
     const rate = col === 'todo' ? 0 : col === 'done' ? 100 : (t.rate > 0 && t.rate < 100 ? t.rate : 10);
-    const r = await todoSetRate(id, rate);
+    const owner = currentKey, r = await todoSetRate(id, rate);
+    if (currentKey !== owner) return;
     toast(r.ok ? `“${t.title}”을(를) ${TODO_KAN.find(c => c[0] === col)[1]}(으)로 옮겼습니다(진행률 ${rate}%).` : r.text);
   }
 
@@ -218,20 +219,25 @@ ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeR
   HOME_ACTS.tdBulkDrop = (el, v) => { const ta = $('#tdeBulk'); if (!ta) return; const n = Number(v); ta.value = ta.value.replace(/\r\n/g, '\n').split('\n').filter((_, i) => i !== n).join('\n'); todoBulkPreview(); ta.focus(); };
 
   // ---------- 퇴근 전 마무리·예전 할 일 옮기기 (todo/todo.js에서 옮김) ----------
-  // 퇴근 전 마무리 창: 오늘까지인데 끝내지 않은 일을 끝냄·다음 평일로·날짜 지정으로 정리
-  function todoNextWorkday() { const hol = (S.raw && S.raw.data && S.raw.data.schedule && S.raw.data.schedule.holidays) || []; return R.tdNextDue({f: 'wd'}, today(), hol); }
+  // 미룰 날(다음 근무일)과 버튼 글자. 그룹웨어 휴일 목록에는 대체공휴일이 없어 법정 공휴일 계산과 합친다. 줄마다 부르므로 그날 값은 한 번만 셈한다.
+  function todoLaterDay() {
+    const g = todoLaterDay, t0 = today(), hol = S.raw?.data?.schedule?.holidays, y = Number(t0.slice(0, 4));
+    if (!g.v || g.t0 !== t0 || g.hol !== hol) { g.t0 = t0; g.hol = hol; g.v = R.tdLaterDay(t0, [...(Array.isArray(hol) ? hol : []), ...(typeof R.workHoursKrHolidays === 'function' ? R.workHoursKrHolidays(`${y}0101`, `${y + 1}0131`) : [])]); }
+    return g.v;
+  }
+  // 퇴근 전 마무리 창: 오늘까지인데 끝내지 않은 일을 끝냄·다음 근무일로·날짜 지정으로 정리. 받은 할 일은 기한을 바꿀 수 없어 옮기기에서 뺀다.
   function todoWrapHtml() {
     const list = TD.list ? R.tdWrapUp(TD.list) : [];
-    const nx = todoNextWorkday();
+    const nx = todoLaterDay(), mv = list.filter(todoCanLater);
     return `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-label="퇴근 전 마무리" style="width:min(640px,94vw)"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 class="u-mt-0">퇴근 전 마무리</h2>
-${list.length ? `<p class="muted">${personalTodoIncomplete() ? '확인된 ' : ''}오늘까지인데 끝내지 않은 할 일 ${list.length}건입니다. 다음 평일은 ${esc(nx.slice(5).replace('-', '/'))}입니다.</p><div class="td-list" role="list">${list.map(t => `<div class="td-row" role="listitem"><span class="td-main"><span class="td-t">${t.important ? `<span class="td-star">${ic('star')}</span>` : ''}${esc(t.title)}</span><span class="td-sub"><span class="${R.dday(t.due) < 0 ? 'td-late' : ''}">${esc(t.due.slice(5).replace('-', '/'))} · ${esc(todoDdayText(t.due))}</span></span></span><span class="acts"><button class="btn sm done-btn" data-act="tdWrapDone" data-id="${esc(t.id)}">${ic('check')}완료</button><button class="btn sm" data-act="tdWrapNext" data-id="${esc(t.id)}">${esc(nx.slice(5).replace('-', '/'))}로</button><button class="btn sm ghost" data-act="tdWrapPick" data-id="${esc(t.id)}">날짜</button></span></div>`).join('')}</div><div class="acts u-jc-flex-end u-mt-14px"><button class="btn" data-act="closeOverlay">닫기</button><button class="btn primary" data-act="tdWrapAll">확인한 ${list.length}건을 ${esc(nx.slice(5).replace('-', '/'))}로</button></div>` : `<p>${!TD.list || personalTodoIncomplete() ? '오늘까지 남은 개인 ToDo를 모두 확인할 수 없습니다.' : '오늘까지 남은 할 일이 없습니다. 수고하셨습니다.'}</p><div class="acts u-jc-flex-end"><button class="btn primary" data-act="closeOverlay">닫기</button></div>`}</div></div>`;
+${list.length ? `<p class="muted">${personalTodoIncomplete() ? '확인된 ' : ''}오늘까지인데 끝내지 않은 할 일 ${list.length}건입니다. 다음 근무일은 ${esc(todoMd(nx.due))}입니다.${mv.length < list.length ? ` 받은 할 일 ${list.length - mv.length}건은 기한을 옮길 수 없습니다.` : ''}</p><div class="td-list" role="list">${list.map(t => `<div class="td-row" role="listitem"><span class="td-main"><span class="td-t">${t.important ? `<span class="td-star">${ic('star')}</span>` : ''}${esc(t.title)}</span><span class="td-sub"><span class="${R.dday(t.due) < 0 ? 'td-late' : ''}">${esc(t.due.slice(5).replace('-', '/'))} · ${esc(todoDdayText(t.due))}</span></span></span><span class="acts">${t.canProgress ? `<button class="btn sm done-btn" data-act="tdWrapDone" data-id="${esc(t.id)}">${ic('check')}완료</button>` : ''}${todoCanLater(t) ? `<button class="btn sm" data-act="tdWrapNext" data-id="${esc(t.id)}">${esc(nx.label)}</button><button class="btn sm ghost" data-act="tdWrapPick" data-id="${esc(t.id)}">날짜</button>` : ''}</span></div>`).join('')}</div><div class="acts u-jc-flex-end u-mt-14px"><button class="btn" data-act="closeOverlay">닫기</button>${mv.length ? `<button class="btn primary" data-act="tdWrapAll">확인한 ${mv.length}건을 ${esc(nx.label)}</button>` : ''}</div>` : `<p>${!TD.list || personalTodoIncomplete() ? '오늘까지 남은 개인 ToDo를 모두 확인할 수 없습니다.' : '오늘까지 남은 할 일이 없습니다. 수고하셨습니다.'}</p><div class="acts u-jc-flex-end"><button class="btn primary" data-act="closeOverlay">닫기</button></div>`}</div></div>`;
   }
   function todoWrapOpen() { if (!TD.list && !TD.err && todoGwOk()) { const mark = typeof overlayMark === 'function' ? overlayMark() : 0; todoLoad({force: true}).then(() => { if ((TD.list || TD.err) && (typeof overlayLive !== 'function' || overlayLive(mark))) todoWrapOpen(); }); return; } closeOverlay(); S.paletteOpen = true; $('#overlay').innerHTML = todoWrapHtml(); setTimeout(() => $('#overlay button.primary')?.focus(), 30); }
   const todoWrapRefresh = () => { if ($('#overlay .dlg[aria-label="퇴근 전 마무리"]')) $('#overlay').innerHTML = todoWrapHtml(); };
 
   HOME_ACTS.tdWrap = () => todoWrapOpen();
-  HOME_ACTS.tdWrapDone = async el => { const r = await todoToggle(el.dataset.id, true); if (!r.ok) toast(r.text); todoWrapRefresh(); };
-  HOME_ACTS.tdWrapNext = async el => { const r = await todoSave(el.dataset.id, {due: todoNextWorkday()}); if (!r.ok) toast(r.text); todoWrapRefresh(); };
+  HOME_ACTS.tdWrapDone = async el => { await tdToggleRun(el.dataset.id, true); todoWrapRefresh(); };
+  HOME_ACTS.tdWrapNext = async el => { const t = todoFind(el.dataset.id); if (todoCanLater(t)) await todoLaterRun([t]); todoWrapRefresh(); };
   HOME_ACTS.tdWrapPick = async el => {
     const id = el.dataset.id;
     const v = await askForm({title: '기한 바꾸기', fields: [{label: '새 기한 (예: 11/28, 다음주 월요일)', value: ''}]});
@@ -243,10 +249,8 @@ ${list.length ? `<p class="muted">${personalTodoIncomplete() ? '확인된 ' : ''
     if (typeof overlayLive !== 'function' || overlayLive(mark)) todoWrapOpen();
   };
   HOME_ACTS.tdWrapAll = async () => {
-    const list = TD.list ? R.tdWrapUp(TD.list) : [], nx = todoNextWorkday();
-    let ok = 0;
-    for (const t of list) { const r = await todoSave(t.id, {due: nx}); if (r.ok) ok++; }
-    toast(`${ok}건을 ${nx.slice(5).replace('-', '/')}로 옮겼습니다${ok < list.length ? ` (${list.length - ok}건 실패)` : ''}.`);
+    const list = TD.list ? R.tdWrapUp(TD.list).filter(todoCanLater) : [];
+    if (list.length) await todoLaterRun(list);
     todoWrapRefresh();
   };
   HOME_ACTS.tdMigrate = async el => {

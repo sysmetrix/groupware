@@ -441,6 +441,8 @@
     // v1.141: 이번 달(1일~오늘), 지난달(1일~말일). 월간 보고용.
     if (preset === 'month') return {from: new Date(Date.UTC(y, m - 1, 1)).toISOString().slice(0, 10), to: iso(0)};
     if (preset === 'lastmonth') return {from: new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10), to: new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10)};
+    if (preset === 'year') return {from: `${y}-01-01`, to: iso(0)};
+    if (preset === 'lastyear') return {from: `${y - 1}-01-01`, to: `${y - 1}-12-31`};
     return {from: iso(preset === 'last' ? -dow-6 : preset === 'recent' ? -6 : 1-dow), to: iso(preset === 'last' ? -dow-2 : 0)};
   }
   function reportPeriodNote(text, range) {
@@ -504,7 +506,7 @@
     const current = () => reportState() === w && getUserKey() === w.owner;
     w.busy = true; reportStatus(w, '선택한 기간의 상신·접수 자료를 읽고 있습니다.');
     try {
-      const [sub0, hist] = await Promise.all([GW.submittedRange({from: range.from, to: range.to, size: 100}), loadRouting()]);
+      const [sub0, hist] = await Promise.all([GW.submittedRange({from: range.from, to: range.to, size: 1000}), loadRouting()]);
       if (!current()) return;
       const sub = {...sub0, docs: sub0.docs.filter(dd => { const dt = String(dd.date || '').replace(/\D/g, '').slice(0, 8); return !dt || (dt >= range.from && dt <= range.to); })};
       const me = S.raw.principal.name;
@@ -512,7 +514,8 @@
       if (S.weekly !== original || w.range.from !== from || w.range.to !== to) { reportStatus(w, '조회 중 기간이나 초안이 바뀌어 기존 글을 유지했습니다.'); return; }
       const draft = R.weeklyReport({submitted: sub.docs, receipts, me: `${S.raw.principal.deptName} ${me}`, from: sub.from, to: sub.to, extraLines: typeof todoWeeklyFor === 'function' ? todoWeeklyFor(sub.from, sub.to) : []});
       const recvN = sub.docs.filter(d => d.form === '접수문서').length, recvAll = +(draft.match(/^○ 접수 처리 (\d+)건/m) || [])[1] || 0;
-      const notes = [`상신 ${sub.docs.length - recvN}건${sub.docs.length >= 100 ? ' (최대 100건 조회)' : ''}`];
+      const notes = [`상신 ${sub.docs.length - recvN}건`];
+      if (sub0.docs.length >= 1000) notes.push('자료가 1,000건에서 잘려 앞부분이 빠졌을 수 있습니다');
       const routingPartial = !hist || !Array.isArray(hist.dept) || (hist.from && hist.from > range.from) || (hist.to && hist.to < range.to) || (typeof routingFailedRecently === 'function' && routingFailedRecently());
       notes.push(routingPartial ? '접수 이력은 조회되지 않았거나 기간이 일부여서 접수 실적이 일부일 수 있음' : `접수 ${recvAll}건`);
       notes.push('원본과 대조 필요');

@@ -2,13 +2,14 @@
 // 근태신청 준비(request.js)의 fillAttendanceForm이 자기 도우미를 넘겨 부른다. 결재상신 직전까지만 채우고, 상신·결재는 하지 않는다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  // 휴일근무일은 쉬는 날이어야 하고, 쉬는 날로 바꿔 지정하는 대체휴무일은 근무일이어야 한다(공휴일 여부는 그룹웨어가 판단)
+  // 휴일근무일은 쉬는 날이어야 하고, 쉬는 날로 바꿔 지정하는 대체휴무일은 근무일이어야 한다(최종 판단은 그룹웨어)
   function attSwapWarn(st) {
-    const wk = v => /^\d{4}-\d{2}-\d{2}/.test(v || '') && [0, 6].includes(new Date(String(v).slice(0, 10) + 'T00:00:00Z').getUTCDay());
-    return (/^\d{4}-\d{2}-\d{2}/.test(st.s || '') && !wk(st.s) ? '휴일근무일이 평일입니다. 토·일·공휴일이 맞는지 확인하세요. ' : '') + (st.kind === ATT_KINDS.swap[1] && wk(st.e) ? '대체휴무일이 토·일요일입니다. 확인하세요.' : '');
+    const wk = v => /^\d{4}-\d{2}-\d{2}/.test(v || '') && (typeof attIsDayOff === 'function' ? attIsDayOff(String(v).slice(0, 10)) : [0, 6].includes(new Date(String(v).slice(0, 10) + 'T00:00:00Z').getUTCDay()));
+    return (/^\d{4}-\d{2}-\d{2}/.test(st.s || '') && !wk(st.s) ? '휴일근무일이 평일입니다. 토·일·공휴일이 맞는지 확인하세요. ' : '') + (st.kind === ATT_KINDS.swap[1] && wk(st.e) ? '대체휴무일이 쉬는 날(토·일·공휴일)입니다. 확인하세요.' : '');
   }
   // 대체휴무일 기본값: 휴일근무일 다음 평일(같은 날이면 신청할 수 없다)
   function attSwapNextWorkday(iso) {
+    if (typeof attNextWorkday === 'function') return attNextWorkday(iso);
     let t = Date.parse(iso + 'T00:00:00Z') + 86400000;
     while ([0, 6].includes(new Date(t).getUTCDay())) t += 86400000;
     return new Date(t).toISOString().slice(0, 10);

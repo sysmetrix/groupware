@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.244.1';
+  const VERSION = '1.245.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -286,6 +286,7 @@
     for (const k of ['sender', 'sendOrg', 'sendDept']) if (doc[k] === '-') doc[k] = '';
     // 내가 접수한 문서도 상신문서함에 함께 온다(양식 코드 0000000001, 양식 이름 '-'). 이름을 붙여 상신 건수·실적에 섞이지 않게 한다(2026-12-26 실제 자료로 확인).
     if (doc.tiKeyCode === '0000000001' && (!doc.form || doc.form === '-')) doc.form = '접수문서';
+    if (doc.form === 'temporary') doc.form = '접수문서'; // 2026년 1월까지의 접수문서는 이 이름으로 온다(통합검색도 같은 이름을 쓴다)
     // 부서문서함은 종결된 문서만 있고 결재 상태 글자를 주지 않는다. 종결일이 있으면 내 상신문서와 같은 모양(결재완료·최종 결재자)으로 보여 준다.
     if (kind === 'departmentDocs') {
       doc.flag = str(r.diDocFlagName, 10);

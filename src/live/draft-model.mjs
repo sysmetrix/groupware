@@ -52,6 +52,12 @@ export function formatRefDoc(runday = '', title = '') {
   const r = formatRunRef(runday).replace(/\.\)$/, '.');
   return r ? `${r.replace(/\.$/, '')}., "${title}")`.replace(/\.\.,/, '.,') : '';
 }
+/** 지난 계획서 제목을 그해 것으로: 끝의 (변경)·(안)을 떼고 사업 연도만 바꾼다. '2026.'은 맨 앞에서 날짜가 아닐 때만 연도로 본다. */
+export function planTitleForYear(title = '', year = 0) {
+  const t = String(title || '').replace(/(?:\s*\((?:[^()]*변경[^()]*|안|수정안?)\))+\s*$/, '').trim();
+  if (!/^20\d{2}$/.test(String(year))) return t;
+  return /(?<!\d)20\d{2}\s*(?=년|학년도)/.test(t) ? t.replace(/(?<!\d)20\d{2}(?=\s*(?:년|학년도))/, String(year)) : t.replace(/^20\d{2}(?=\.(?!\s*\d))/, String(year));
+}
 export function planToResultTitle(planTitle = '') {
   const t = String(planTitle).trim();
   if (/참가\s*계획(\(변경\))?$/.test(t)) return t.replace(/\s*참가\s*계획(\(변경\))?$/, ' 참가 결과보고');

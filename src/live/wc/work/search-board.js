@@ -8,9 +8,13 @@
       const r = await GW.search(q, {types: ['doc', 'mail'], pageSize: 6});
       const items = [
         ...(r.groups?.doc?.items || []).map(x => ({kind: '결재', title: x.title, sub: x.docNo || x.drafter || '', date: String(x.date || '').slice(0, 10), url: x.url || ''})),
-        ...(r.groups?.mail?.items || []).map(x => ({kind: '메일', title: x.subject, sub: x.from || '', date: String(x.date || '').slice(0, 10), url: ''})),
+        ...(r.groups?.mail?.items || []).map(x => ({kind: '메일', title: x.subject, sub: x.from || '', date: String(x.date || '').slice(0, 10), url: '', uid: x.uid || '', box: x.box || ''})),
       ].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 8);
-      box.innerHTML = `<div class="box tip"><b>관련 사안 흐름</b> <span class="muted">“${esc(q)}” 기준 ${items.length}건</span>${items.length ? items.map(it => `<div class="trow"><span><span class="bdg tag">${esc(it.kind)}</span> ${esc(it.title)}${it.sub ? ` <span class="muted">(${esc(it.sub)})</span>` : ''}</span><span class="muted nowrap">${esc(it.date)}${it.url ? ` <button class="btn sm ghost" data-act="openUrl" data-url="${esc(it.url)}" data-title="${esc(it.title)}">열기</button>` : ''}</span></div>`).join('') : '<div class="muted u-mt-4px">연결된 사안 문서를 찾지 못했습니다.</div>'}</div>`;
+      // 못 읽은 쪽은 '없음'으로 보이지 않게 따로 알린다.
+      const failed = [r.groups?.doc?.error && '결재문서를', r.groups?.mail?.error && '메일을'].filter(Boolean);
+      const warn = failed.map(t => `<div class="box warn" role="alert">${t} 읽지 못했습니다. 잠시 뒤 다시 눌러 주세요.</div>`).join('');
+      const none = failed.length > 1 ? '' : `<div class="muted u-mt-4px">${failed.length ? (r.groups?.doc?.error ? '메일에서는 ' : '결재문서에서는 ') : ''}연결된 사안 문서를 찾지 못했습니다.</div>`;
+      box.innerHTML = `<div class="box tip"><b>관련 사안 흐름</b> <span class="muted">“${esc(q)}” 기준 ${items.length}건</span>${items.length ? items.map(it => `<div class="trow"><span><span class="bdg tag">${esc(it.kind)}</span> ${esc(it.title)}${it.sub ? ` <span class="muted">(${esc(it.sub)})</span>` : ''}</span><span class="muted nowrap">${esc(it.date)}${it.url ? ` <button class="btn sm ghost" data-act="openUrl" data-url="${esc(it.url)}" data-title="${esc(it.title)}">열기</button>` : it.uid ? ` <button class="btn sm ghost" data-act="selMail" data-uid="${esc(it.uid)}" data-box="${esc(it.box || 'INBOX')}">열기</button>` : ''}</span></div>`).join('') : none}${warn}</div>`;
     } catch (e) { box.innerHTML = `<div class="box warn">사안 흐름을 읽지 못했습니다: ${esc(e.message)}</div>`; }
   }
 

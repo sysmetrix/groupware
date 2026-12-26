@@ -110,7 +110,9 @@
   // 주간 실적 비교: 지난주와 이번 주를 같은 기준(상신 문서, 업무·복무 구분)으로 나란히
   { const def = CHAT_TOOLS.get('get_weekly_summary'); if (def) { const run0 = def.run; def.params.properties.compare = {type: 'boolean'}; def.run = async (a, ctx) => {
     if (!a.compare) return run0(a, ctx);
+    const same = typeof chatSameUser === 'function' ? chatSameUser() : () => true;
     const [p, c] = [await run0({week: 'last', draft: true}, ctx), await run0({week: 'this', draft: true}, ctx)];
+    if (!same()) return {ok: false, text: '계정이 바뀌어 조회 결과를 버렸습니다. 다시 말씀해 주세요.'};
     if (!p.ok || !c.ok) return p.ok ? c : p;
     const nums = r => { const txt = String(r.llm || ''), w = txt.match(/기안·보고\s*(\d+)건\s*\(결재완료\s*(\d+),\s*진행\s*(\d+)\)/), m = txt.match(/복무 신청\s*(\d+)건/); return {all: (r.data && r.data.count) || 0, work: w ? +w[1] : 0, done: w ? +w[2] : 0, going: w ? +w[3] : 0, personal: (r.data && r.data.personal) ?? (m ? +m[1] : 0)}; };
     const A = nums(p), B = nums(c), md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`, sign = n => (n > 0 ? `+${n}` : String(n));
@@ -180,10 +182,11 @@
 
   // 주간 실적 "한 문단으로" → 줄글
   { const def = CHAT_TOOLS.get('get_weekly_summary'); if (def) { const run0 = def.run; def.run = async (a, ctx) => {
-    const r = await run0(a, ctx);
+    const same = typeof chatSameUser === 'function' ? chatSameUser() : () => true, r = await run0(a, ctx);
+    if (!same()) return {ok: false, text: '계정이 바뀌어 조회 결과를 버렸습니다. 다시 말씀해 주세요.'};
     if (!r || !r.ok || a.compare || !/(문단|문장으로|줄글|서술|한\s*단락)/.test((ctx && ctx.userText) || '') || typeof r.llm !== 'string') return r;
     const txt = r.llm, w = txt.match(/기안·보고\s*(\d+)건\s*\(결재완료\s*(\d+),\s*진행\s*(\d+)\)/), m = r.data && r.data.personal ? [0, r.data.personal] : txt.match(/복무 신청\s*(\d+)건/);
-    const titles = [...txt.split('○ 접수 처리')[0].matchAll(/^\s+-\s+(.+?)(?:\s+\(.*\))?$/gm)].map(x => x[1].replace(/\s*—.*$/, '')).slice(0, 3);
+    const titles = [...txt.split('○ 접수 처리')[0].matchAll(/^\s+-\s+(.+?)(?:\s+\(.*\))?$/gm)].map(x => x[1].replace(/\s*—.*$/, '')).map(x => /○ 사업별 추진 실적/.test(txt) ? x.replace(/ \d+건:.*$/, '') : x).slice(0, 3);
     const span = (r.text.match(/^(.+?\))\s*상신/) || [])[1] || '이번 주';
     const para = `${span}에는 기안·보고 ${w ? w[1] : 0}건(결재완료 ${w ? w[2] : 0}건, 진행 ${w ? w[3] : 0}건)을 처리했습니다.${titles.length ? ` 주요 업무는 ${titles.join(', ')} 등입니다.` : ''}${m ? ` 이 밖에 복무 신청 ${m[1]}건이 있었습니다.` : ''}`;
     copyText(para);

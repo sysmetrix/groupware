@@ -5,11 +5,12 @@
     const w = reportState(), range = w.range;
     const draft = !!S.weekly.trim();
     const saved = S.storageError ? '저장 실패 · 내용을 복사하세요' : draft ? '이 브라우저에 저장됨' : '작성 전';
+    const yr = typeof R.kstNow === 'function' && R.kstNow(new Date()).m <= 2 ? ['lastyear', '지난해'] : ['year', '올해']; // 1·2월에는 지난 한 해 실적을 쓴다
     const btn = (act, label, disabled = false, cls = '') => `<button type="button" class="btn sm ${cls}" data-act="${act}" ${disabled ? 'disabled' : ''}>${label}</button>`;
     return `${pgh('보고')}
 <div class="rp-single"><section class="rp-sec" aria-labelledby="rpWeeklyTitle">
   <div class="rp-h"><h2 id="rpWeeklyTitle">업무 실적 초안</h2><p>그룹웨어 상신·접수 자료 기준입니다. 그룹웨어에는 제출되지 않습니다.</p></div>
-  <div class="rp-range" role="group" aria-label="조회 기간"><div class="rp-row"><h3>조회 기간</h3><div class="acts">${[['week','이번 주'],['last','지난주'],['recent','최근 7일'],['month','이번 달'],['lastmonth','지난달']].map(([v,t])=>`<button type="button" class="btn sm" data-act="wkPreset" data-v="${v}" aria-pressed="${w.preset === v}">${t}</button>`).join('')}</div></div>
+  <div class="rp-range" role="group" aria-label="조회 기간"><div class="rp-row"><h3>조회 기간</h3><div class="acts">${[['week','이번 주'],['last','지난주'],['recent','최근 7일'],['month','이번 달'],['lastmonth','지난달'],yr].map(([v,t])=>`<button type="button" class="btn sm" data-act="wkPreset" data-v="${v}" aria-pressed="${w.preset === v}">${t}</button>`).join('')}</div></div>
   <div class="rp-dates">${[['wkFrom',range.from,'시작일',{maxOf:'wkTo'}],['wkTo',range.to,'종료일',{minOf:'wkFrom'}]].map(([id,d,label,opt])=>`<div class="rp-date"><span class="muted">${label}</span>${typeof dateField === 'function' ? dateField(id,d,label,opt) : `<input type="date" id="${id}" value="${esc(d)}" aria-label="${label}">`}</div>`).join('')}<button type="button" class="btn primary" data-act="mkWeekly" ${w.busy ? 'disabled' : ''}>${w.busy ? '조회 중…' : '이 기간으로 초안 만들기'}</button></div><p id="wkStatus" class="muted" role="status">${esc(w.note)}</p></div>
   <div class="rp-editor"><div class="rp-row"><h3><label for="weekly">초안 편집</label></h3><span class="rp-save" id="wkSaved" role="status" data-error="${!!S.storageError}">${saved}</span></div><p id="wkPeriod" class="rp-period${typeof reportPeriodNote === 'function' && /조회 기간과 다름|지난 초안/.test(reportPeriodNote(S.weekly, range)) ? ' stale' : ''}" role="status">${esc(typeof reportPeriodNote === 'function' ? reportPeriodNote(S.weekly, range) : '')}</p>
   <textarea id="weekly" aria-label="업무 실적 초안 편집" aria-describedby="wkPeriod" rows="15" spellcheck="false" placeholder="기간을 골라 초안을 만들거나 직접 작성하세요.">${esc(S.weekly)}</textarea>
@@ -46,7 +47,7 @@
     const text = S.weekly;
     const period = typeof R.weeklyDraftPeriod === 'function' ? R.weeklyDraftPeriod(text) : null;
     return [
-      !/^\[보고 기간:/m.test(text) && `[보고 기간: ${period?.label || '확인 불가'}]`,
+      !/^\[보고 기간:/m.test(text) && `[보고 기간: ${period?.full || period?.label || '확인 불가'}]`,
       !/^\[자료 조회 기준:/m.test(text) && '[자료 조회 기준: 확인 불가]',
       !/^\[자료 범위:/m.test(text) && '[자료 범위: 확인 불가 · 원본과 대조 필요]',
       text,
@@ -82,7 +83,7 @@
       rows.push([kind, l]);
     }
     return {
-      title: `업무 실적 보고서${period?.label ? ' (' + period.label + ')' : ''}`,
+      title: `업무 실적 보고서${period?.label ? ' (' + (period.full || period.label) + ')' : ''}`,
       sub: sub.length ? sub : ['GW 비서에서 내려받음'],
       head: ['구분', '보고 내용'],
       rows: rows.length ? rows : [['내용', text.trim() || '(내용 없음)']],

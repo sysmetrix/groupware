@@ -337,6 +337,17 @@ export function tdNextDue(rp, after, holidays = []) {
   }
   return '';
 }
+/** 기간이 있는 반복 할 일의 다음 회차 시작일: 기한과 같은 날수만큼 앞. 하루짜리면 ''. */
+export function tdNextStart(t = {}, due = '') {
+  if (!tdValidIso(t.start || '') || !tdValidIso(t.due || '') || !tdValidIso(due) || t.start >= t.due) return '';
+  return tdFromNum(tdDayNum(due) - (tdDayNum(t.due) - tdDayNum(t.start)));
+}
+/** 미룰 날: 다음 근무일. 내일이 근무일이면 '내일로', 아니면 '12/28로'처럼 날짜로 부른다. */
+export function tdLaterDay(today, holidays = []) {
+  if (!tdValidIso(today || '')) return {due: '', label: '내일로'};
+  const tm = tdFromNum(tdDayNum(today) + 1), due = tdNextDue({f: 'wd'}, today, holidays) || tm;
+  return {due, label: due === tm ? '내일로' : tdMd(due) + '로'};
+}
 // 반복 묶음(sid)마다 가장 늦은 회차만 본다. 그 회차가 끝났고 반복 규칙이 있으며 다음 회차 표시(nx)·멈춤(stop)이 없을 때만 다음 회차를 만든다.
 // 같은 묶음에 열린 회차가 하나라도 있으면 만들지 않는다(사용자가 지운 경우·예전 회차의 표시 실패로 중복 생성하지 않게).
 // nx가 'p<시각>'이면 다른 PC가 만드는 중이라는 표시다. 10분이 넘도록 바뀌지 않았으면 실패로 보고 다시 만든다.
@@ -751,14 +762,65 @@ export function tdReportDue(end = '', today = '') {
   const due = plus(e);
   return due < t ? t : due;
 }
-const tdRptHasLink = (todo, plan) => {
-  const ln = (todo && todo.meta && Array.isArray(todo.meta.ln)) ? todo.meta.ln : [];
-  return ln.some(l => l && ((plan.id && l.k === 'u:' + plan.id) || (plan.id && String(l.u || '').includes('diKeyCode=' + plan.id + '&')) || (plan.docNo && l.no === plan.docNo)));
+// 문서번호는 해마다 1번부터 다시 시작한다. 연결에 문서 키가 있으면 키로만 견주고, 키가 없는 옛 연결만 번호로 본다.
+const tdRptLn = todo => (todo && todo.meta && Array.isArray(todo.meta.ln)) ? todo.meta.ln.filter(Boolean) : [];
+const tdLnDocId = l => (String(l.k || '').match(/^u:(\d+)$/) || String(l.u || '').match(/diKeyCode=(\d+)/) || [])[1] || '';
+const tdRptHasLink = (todo, plan) => tdRptLn(todo).some(l => { const id = tdLnDocId(l); return id && plan.id ? id === String(plan.id) : !!plan.docNo && l.no === plan.docNo && !tdRptOlder(todo, plan); });
+// 계획서를 쓰기 전에 이미 끝낸 할 일은 지난해 같은 이름·같은 번호의 일이다.
+const tdRptOlder = (todo, plan) => !!(todo.done && todo.doneDate && tdIso(plan.date) && todo.doneDate < tdIso(plan.date));
+// 다른 계획서에 분명히 연결된 할 일인지. 그 계획서가 1년이 지나 목록에서 빠졌어도 연결에 남은 이름표와 제목으로 안다(품의서·공문 같은 다른 문서 연결은 아니다).
+const tdRptOtherPlan = (todo, plan, plans) => tdRptLn(todo).some(l => {
+  const id = tdLnDocId(l); if (!id || id === String(plan.id)) return false;
+  if (plans.some(q => String(q.id) === id)) return true;
+  const ti = String(l.ti || '').trim(), kind = (ti.match(new RegExp('^\\[(' + TD_LN_KINDS + ')\\]')) || [])[1];
+  if (kind) return /계획/.test(kind);
+  if (!ti || ti === l.no || (/계획/.test(ti) && !/결과/.test(ti))) return true;
+  const n = tdRptNorm(ti); return n.length >= 4 && tdRptNorm(plan.title).startsWith(n); // 연결 제목은 24자에서 잘려 '계획'이 안 보일 수 있다
+});
+// 이름만 같은 할 일: 계획서보다 먼저 끝냈거나 다른 계획서에 연결된 것은 이 계획서의 할 일이 아니다.
+const tdRptSameName = (todo, plan, plans) => {
+  const name = tdRptNorm(tdReportName(plan.title));
+  return !!name && tdRptNorm(todo.title.slice(TD_RPT_PREFIX.length, -1)) === name && !tdRptOlder(todo, plan) && !tdRptOtherPlan(todo, plan, plans);
 };
 /**
+ * 결과보고가 이 계획서의 것인지. 결과보고 찾기와 계획서 고르기가 함께 쓰는 한 가지 기준이다.
+ *  by 'ref': 참조 문서번호가 같고, 참조에 날짜가 있으면 계획서와 같은 해(연말에 써서 새해에 시행한 60일 안은 인정)
+ *  by 'name': 사업 이름이 같다고 이미 확인한 뒤, 제목에 적힌 연도가 서로 다르지 않은지
+ * 참조에 날짜가 없으면 적힌 사업 연도로 견주고, 연도도 없으면 같은 번호의 다른 계획서(plans)가 없을 때만 맞다고 본다.
+ * 어느 쪽이든 계획서보다 먼저 쓴 결과보고는 아니다.
+ */
+export function tdReportFits(plan = {}, report = {}, by = 'ref', plans = []) {
+  const pd = tdIso(plan.date), rd = tdIso(report.date);
+  if (pd && rd && rd < pd) return false;
+  if (by === 'name') { const a = tdYearOf(plan.title), b = tdYearOf(report.title); return !a || !b || a === b; }
+  return !!plan.docNo && (report.refs || []).some(x => {
+    const m = String(x).match(/^(\S+?)\((?:\s*(\d{4})\s*[.\-]\s*(\d{1,2})\s*[.\-]\s*(\d{1,2}))?/);
+    if (!m || m[1] !== plan.docNo) return false;
+    const d = m[2] ? `${m[2]}-${tdPad(m[3])}-${tdPad(m[4])}` : '';
+    if (!tdValidIso(d)) {
+      const y = tdYearOf(String(x).slice(plan.docNo.length)), mine = [tdYearOf(plan.title), pd.slice(0, 4)].filter(Boolean);
+      if (y && mine.length) return mine.includes(y);
+      return !(plans || []).some(q => q && q.docNo === plan.docNo && String(q.id) !== String(plan.id) && !(rd && tdIso(q.date) > rd));
+    }
+    if (!pd || d.slice(0, 4) === pd.slice(0, 4)) return true;
+    const gap = tdDayNum(d) - tdDayNum(pd);
+    return gap >= 0 && gap <= 60;
+  });
+}
+/** 계획서의 최종 결과보고(중간·상반기·하반기·분기 보고는 빼고). 없으면 undefined. */
+export const tdFinalReport = (plan, reports = [], plans = []) => (reports || []).find(r => !TD_RPT_INTERIM.test(r.title || '') && tdReportFits(plan, r, 'ref', plans));
+/** 보고서 할 일에서 바로 결과보고를 쓸 계획서 id. 끝내지 않았고, 이 PC에 있는 계획서 하나만 연결됐고, 아직 결과보고가 없을 때만. 아니면 ''. */
+export function tdReportPlanId(todo, plans = []) {
+  if (!todo || todo.done || todo.readonly || !String(todo.title || '').startsWith(TD_RPT_PREFIX)) return '';
+  if (tdRptLn(todo).filter(l => /^\[계획서\]/.test(l.ti || '')).length > 1) return '';
+  const mine = (plans || []).filter(p => p && p.id && tdRptHasLink(todo, p));
+  return mine.length === 1 && !mine[0].reported ? String(mine[0].id) : '';
+}
+/**
  * 계획서 → 보고서 할 일 제안.
- *  plans: [{id, docNo, title, date, body?, similarReport}] (올해 기안한 일반기안문 계획서)
+ *  plans: [{id, docNo, title, date, body?, similarReport}] (최근 1년 동안 기안한 일반기안문 계획서)
  *  reports: [{id, docNo, title, date, refs: ['전략경영실-1(2026. 1. 2., "제목")']}] 결과보고 문서(참조 번호 포함)
+ *  known: 이 PC가 아는 모든 계획서(1년이 지난 것 포함). 번호나 연결이 다른 계획서의 것인지 가릴 때만 쓴다
  *  todos: 내 할 일(tdFromGw 결과). 반환 {create:[…], finish:[…], skipped:{existing, similar}}
  * 결과보고로 치는 것은 참조 번호가 계획서와 맞고 제목에 중간·상반기·하반기·분기가 없는 문서뿐이다(연중 계획의 중간보고로 끝낸 것으로 보지 않는다).
  * 한 할 일에 계획서가 여럿 연결돼 있으면 모두 결과보고가 올라갔을 때만 끝내자고 제안한다.
@@ -767,14 +829,13 @@ const tdRptHasLink = (todo, plan) => {
 const TD_RPT_INTERIM = /중간|상반기|하반기|분기|반기/;
 // 만든 할 일 메모의 첫 줄(일정이 끝났는지 따라 바뀐다)
 const tdRptHead = (end, today, docNo) => `▶ 결과보고 미작성 · ${end && end < tdIso(today) ? '일정 종료' : end ? `일정 ~${end.slice(5).replace('-', '/')}` : '일정 미확인'} · ${docNo || '문서번호 없음'}`;
-export function tdReportSync({plans = [], reports = [], todos = [], today = '', origin = ''} = {}) {
+export function tdReportSync({plans = [], known = plans, reports = [], todos = [], today = '', origin = ''} = {}) {
   const mine = (todos || []).filter(t => !t.parent && !t.readonly && String(t.title || '').startsWith(TD_RPT_PREFIX));
   const url = id => `${origin}/#/popup?MicroModuleCode=ea&diKeyCode=${encodeURIComponent(id)}&callComp=UCAP001`;
   const create = [], finish = [], refresh = [], skipped = {existing: 0, similar: 0}, byTodo = new Map();
-  const finalReportOf = p => (reports || []).find(r => !TD_RPT_INTERIM.test(r.title || '') && p.docNo && (r.refs || []).some(x => String(x).match(/^(\S+?)\(/)?.[1] === p.docNo));
   for (const p of plans || []) {
-    const name = tdReportName(p.title), existing = mine.find(t => tdRptHasLink(t, p) || (name && tdRptNorm(t.title.slice(TD_RPT_PREFIX.length, -1)) === tdRptNorm(name)));
-    const rep = finalReportOf(p);
+    const name = tdReportName(p.title), existing = mine.find(t => tdRptHasLink(t, p)) || mine.find(t => tdRptSameName(t, p, known));
+    const rep = tdFinalReport(p, reports, known);
     if (existing) { skipped.existing++; const e = byTodo.get(existing.id) || {todo: existing, items: []}; e.items.push({p, rep}); byTodo.set(existing.id, e); continue; }
     if (rep) continue;
     if (p.similarReport) { skipped.similar++; continue; }

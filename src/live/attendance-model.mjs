@@ -245,11 +245,8 @@ export function teamHomeSummary(cal, now = new Date()) {
 // ---------------------------------------------------------------------------
 // 도래하지 않은 날짜: 근태/출장 신청 현황(결재 중 포함)을 날짜별 행으로 펼친다. 지문은 아직 없으므로 신청만 보여 준다.
 // ---------------------------------------------------------------------------
-export function expandPlanned(apps = [], {fromYmd, toYmd, todayYmd, meCd = '', includePast = false} = {}) {
-  const out = [];
-  const toDay = s => Math.floor(Date.parse(fmtYmd(s) + 'T00:00:00Z') / 86400000);
-  const ymdOf = n => new Date(n * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
-  const seen = new Set();
+/** 살아 있는 신청만 남긴다: 취소 신청 자체, 취소된 원 신청, 삭제 요청·삭제된 문서를 뺀다. */
+function attLiveApps(apps) {
   // 승인된 취소(음수 근태량)는 같은 직원·종류·기간·시간의 원 신청과 1:1로 상쇄한다.
   // 정확한 대응이 여러 건이면 임의로 삭제하지 않는다. 취소 신청 자체는 자리 비움이 아니다.
   const input = (Array.isArray(apps) ? apps : []).filter(Boolean);
@@ -262,12 +259,16 @@ export function expandPlanned(apps = [], {fromYmd, toYmd, todayYmd, meCd = '', i
     const matches = input.filter(x => !negative(x) && !cancelled.has(x) && String(x.approState) === '1' && identity(x).every((v, i) => v === key[i]) && Number(x.appTm) === -Number(a.appTm) && Number(x.appDy) === -Number(a.appDy));
     if (matches.length === 1) cancelled.add(matches[0]);
   }
-  for (const a of input) {
-    if (negative(a) || cancelled.has(a)) continue;
-    if (!a) continue;
+  return input.filter(a => !negative(a) && !cancelled.has(a) && a.deleteReqYn !== 'Y' && a.docdelYn !== 'N');
+}
+export function expandPlanned(apps = [], {fromYmd, toYmd, todayYmd, meCd = '', includePast = false} = {}) {
+  const out = [];
+  const toDay = s => Math.floor(Date.parse(fmtYmd(s) + 'T00:00:00Z') / 86400000);
+  const ymdOf = n => new Date(n * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
+  const seen = new Set();
+  for (const a of attLiveApps(apps)) {
     const s = String(a.startDt || a.atDt || ''), e = String(a.endDt || a.startDt || a.atDt || '');
     if (!/^\d{8}$/.test(s) || !/^\d{8}$/.test(e)) continue;
-    if (a.deleteReqYn === 'Y' || a.docdelYn === 'N') continue;
     const key = [a.empCd, a.appDt, a.appSq, s, e, a.atNm, a.startTm, a.endTm].join('|');
     if (seen.has(key)) continue; seen.add(key);
     const leaveLike = /휴가|연차|반차|병가|공가|보상|대체/.test(String(a.atNm || ''));
@@ -351,6 +352,79 @@ export function attLeaveDays(history) {
   }
   return out;
 }
+/** 그날 신청 가운데 승인된 종일 휴가가 있는지(반차·외출·조퇴·결재 중은 아니다). 연차 원장은 올해 것만 읽으므로 지난 연말 등은 신청으로 판정한다. */
+export function attFullDayLeave(infos) {
+  return (infos || []).some(x => {
+    if (!x || x.pending || attKindOf(x.item) !== 'leave' || /반차|외출|조퇴/.test(x.item)) return false;
+    const [a, b] = attDaySpan(x) || [0, 0];
+    return b - a - Math.max(0, Math.min(b, 780) - Math.max(a, 720)) >= 480;
+  });
+}
+// 신청 한 건이 그날 차지하는 [시작, 끝) 분. 시각이 비어 있으면(0000~0000 포함) 반차는 정해진 시간, 종일 휴가는 09:00~18:00, 그 밖(외출·출장·시간외 등)은 알 수 없어 null.
+// 자정을 넘기면 첫날은 자정까지·다음 날은 끝 시각까지다.
+function attDaySpan(x, d8 = '') {
+  const m = /^(\d{2}):(\d{2})~(\d{2}):(\d{2})$/.exec(x.time || '');
+  const a = m ? +m[1] * 60 + +m[2] : 0, b = m ? +m[3] * 60 + +m[4] : 0;
+  if (a === b) return /오전반차/.test(x.item) ? [540, 840] : /오후반차/.test(x.item) ? [840, 1080] : /휴가|연차|병가|공가/.test(x.item) && !/보상/.test(x.item) ? [540, 1080] : null;
+  return b > a ? [a, b] : d8 && x.start && x.start !== d8 ? [0, b] : [a, 1440];
+}
+/** 고른 기간(YYYY-MM-DD, 최대 1년)의 start~end(HH:MM)와 시간이 실제로 겹치는 내 신청. 시각을 알 수 없는 신청은 겹친다고 하지 않고 unknown으로 따로 표시한다. end가 비면 자정까지로 본다. 근무제 기간('1개월단위')처럼 근태 종류가 아닌 것은 뺀다. */
+export function attOverlaps({from, to = from, start, end = '', infosOf}) {
+  const min = v => +v.slice(0, 2) * 60 + +v.slice(3), a = min(start), b = end ? min(end) : 1440, out = [];
+  for (let i = 0, t = Date.parse(from + 'T00:00:00Z'), z = Date.parse(to + 'T00:00:00Z'); i < 366 && t <= z; i++, t += 86400000) {
+    const date = new Date(t).toISOString().slice(0, 10), d8 = date.replace(/-/g, '');
+    for (const x of infosOf(d8) || []) {
+      if (!attKindOf(x.item)) continue;
+      const span = attDaySpan(x, d8);
+      if ((!span || span[0] < b && span[1] > a) && !out.some(o => o.date === date && o.item === x.item && o.time === x.time)) out.push({date, item: x.item, time: x.time || '', ...(span ? {} : {unknown: true})});
+    }
+  }
+  return out;
+}
+
+// 내 신청(결재 중 포함). 취소·반려된 것은 뺀다.
+const attMyApps = (apps, me) => attLiveApps(apps).filter(a => me && String(a.empCd) === String(me) && ['0', '1', '5'].includes(String(a.approState)) && !/취소신청/.test(a.title || ''));
+const attHm4 = v => (/^\d{4}$/.test(v || '') && v !== '0000' ? v : '');
+/** 다가오는 휴가: 연차 원장(그 해 것만 있음)에 내 신청을 더한다. 같은 날·같은 종류는 한 번만. days가 null이면 일수를 모르는 것이다. */
+export function leaveUpcoming(ledger, apps, me, today) {
+  const t8 = String(today).replace(/\D/g, ''), out = (Array.isArray(ledger) ? ledger : []).filter(Boolean);
+  for (const a of attMyApps(apps, me)) {
+    const kind = String(a.atNm || ''), start = String(a.startDt || ''), end = String(a.endDt || a.startDt || ''), st = attHm4(a.startTm);
+    if (attKindOf(kind) !== 'leave' || !/^\d{8}$/.test(start) || end < t8) continue;
+    if (out.some(u => u.start === start && u.kind === kind && (!st || !attHm4(u.startTime) || u.startTime === st))) continue;
+    out.push({start, end, startTime: st, endTime: attHm4(a.endTm), kind, days: Number(a.appDy) > 0 ? Number(a.appDy) : null, title: a.title || '', approved: String(a.approState) === '1'});
+  }
+  return out.sort((a, b) => `${a.start}${attHm4(a.startTime)}`.localeCompare(`${b.start}${attHm4(b.startTime)}`));
+}
+const ATT_START_MIN = {외출: 60, 조퇴: 120, 보상휴가: 60}; // 시간으로 정하는 휴가의 처음 값(분)
+/**
+ * 최근 내 신청에서 가장 많이 쓴 종류(같으면 최근 것). type: leave|trip|overtime, balances: 유형별 남은 일수({basic, reward, change}).
+ * 휴가는 잔여가 처음 값보다 적거나 잔여를 모르면 고르지 않는다.
+ */
+export function usualAttendanceChoice(apps, me, type = 'leave', balances = null) {
+  const by = new Map();
+  for (const a of attMyApps(apps, me)) {
+    if (attendanceCategory(a) !== type) continue;
+    const name = String(a.atNm || '').replace(/\s+/g, ''), pay = type !== 'overtime' ? '' : /\(보상\)$/.test(name) ? '보상' : '수당', kind = pay ? name.replace(/\(보상\)$/, '') : name;
+    if (type === 'leave') {
+      const [key, , unit] = Object.hasOwn(LEAVE_PREVIEW_TYPES, kind) ? LEAVE_PREVIEW_TYPES[kind] : [];
+      if (!key || !(balances?.[key] * 480 >= (unit || ATT_START_MIN[kind]))) continue;
+    }
+    const k = kind + pay, o = by.get(k) || {kind, pay, n: 0, last: ''};
+    by.set(k, o); o.n++;
+    if (String(a.startDt) > o.last) o.last = String(a.startDt);
+  }
+  const top = [...by.values()].sort((a, b) => b.n - a.n || b.last.localeCompare(a.last))[0];
+  return top ? {kind: top.kind, pay: top.pay} : null;
+}
+/** 최근 방문처: 내 출장 신청을 최근 것부터, 방문처와 목적이 같으면 한 번만. */
+export function recentTrips(apps, me, max = 3) {
+  const seen = new Set(), at = a => `${a.appDt || ''}${a.startDt || ''}${a.startTm || ''}`;
+  return attMyApps(apps, me).filter(a => attendanceCategory(a) === 'trip' && String(a.place || '').trim()).sort((a, b) => at(b).localeCompare(at(a)))
+    .map(a => ({place: a.place.trim(), reason: String(a.reason || '').trim()}))
+    .filter(x => { const k = x.place + '\n' + x.reason; return !seen.has(k) && seen.add(k); }).slice(0, max);
+}
+
 /**
  * 하루의 근태 판정. 근태 달력과 업무 현황이 같은 함수를 쓴다(두 화면이 다른 답을 내지 않게).
  * kind: leave 휴가 · missing 지문 확인 필요 · work 정상 근무 · part 일부 근무 · off 휴일 · applied 신청 있음 · none 자료 없음

@@ -60,6 +60,8 @@ const WH_DOWN = ['일', '월', '화', '수', '목', '금', '토'];
 const WH_LUNAR = {2024: ['0210', '0515', '0917'], 2025: ['0129', '0505', '1006'], 2026: ['0217', '0524', '0925'], 2027: ['0207', '0513', '0915']};
 // [월일, 이름, 대체공휴일 종류] w = 토·일·다른 공휴일과 겹치면, s = 일요일·다른 공휴일과 겹치면(설·추석 연휴), '' = 대체 없음
 const WH_FIXED = [['0101', '신정', ''], ['0301', '삼일절', 'w'], ['0505', '어린이날', 'w'], ['0606', '현충일', ''], ['0815', '광복절', 'w'], ['1003', '개천절', 'w'], ['1009', '한글날', 'w'], ['1225', '성탄절', 'w']];
+// 2026년부터 공휴일이 된 날(대체공휴일 포함). 그 전 해에는 넣지 않는다.
+const WH_FIXED_2026 = [['0501', '노동절', 'w'], ['0717', '제헌절', 'w']];
 /** from~to(YYYYMMDD) 사이 법정 공휴일과 대체공휴일. [{date:'YYYYMMDD', title}] */
 export function workHoursKrHolidays(from, to) {
   const f = String(from || '').replace(/\D/g, '').slice(0, 8), t = String(to || '').replace(/\D/g, '').slice(0, 8);
@@ -68,7 +70,7 @@ export function workHoursKrHolidays(from, to) {
   for (let y = +f.slice(0, 4) - 1; y <= +t.slice(0, 4); y++) {
     const day = new Map(); // d8 -> [{title, sub}]
     const add = (d8, title, sub) => { if (!day.has(d8)) day.set(d8, []); day.get(d8).push({title, sub}); };
-    for (const [md, n, sub] of WH_FIXED) add(`${y}${md}`, n, sub);
+    for (const [md, n, sub] of y >= 2026 ? [...WH_FIXED, ...WH_FIXED_2026] : WH_FIXED) add(`${y}${md}`, n, sub);
     const lu = WH_LUNAR[y];
     if (lu) {
       for (const [md, n] of [[lu[0], '설날'], [lu[2], '추석']]) { const d = `${y}${md}`; add(whAdd(d, -1), `${n === '설날' ? '설' : n} 연휴`, 's'); add(d, n, 's'); add(whAdd(d, 1), `${n === '설날' ? '설' : n} 연휴`, 's'); }
@@ -206,6 +208,19 @@ export function workHoursMonth({month, infosOf, rows = [], holidays = [], today 
   for (const w of weeks) { show(w); w.days.forEach(show); for (const c of w.cuts) c.hours = wh2(c.hours); }
   show(total);
   return {ready: !weeks.some(w => w.unread), weeks, total, pending, estimated, checks, ahead};
+}
+
+/**
+ * 시간외 신청 1건을 더했을 때 그 주(월~일)의 근무시간. 이미 낸 신청은 결재 중인 것도 함께 센다(앞으로 일할 시간을 보는 것이라).
+ * @returns {{range:string, total:number}|null} 신청 자료를 읽지 못한 날이 있으면 null
+ */
+export function workWeekWith({date = '', item = '', time = '', infosOf, ...rest} = {}) {
+  const d8 = String(date).replace(/\D/g, '');
+  if (d8.length !== 8 || !/^\d{2}:\d{2}~\d{2}:\d{2}$/.test(time) || typeof infosOf !== 'function') return null;
+  const month = whAdd(d8, 3 - ((whDow(d8) + 6) % 7)).slice(0, 6); // 그 주 목요일이 있는 달의 주차
+  const withNew = d => { const l = infosOf(d); return l && [...l.map(x => ({...x, pending: false})), ...(d === d8 ? [{item, time, start: d8}] : [])]; };
+  const w = workHoursMonth({...rest, month, infosOf: withNew}).weeks.find(x => x.days.some(d => d.date === d8));
+  return w && !w.unread ? {range: w.range, total: w.total} : null;
 }
 
 /** 탭으로 나눈 표(엑셀·한글 표에 그대로 붙여넣기). 재단 양식처럼 합계 줄 없이 주차별 줄만. 0은 빈칸, 계 0은 '-' */

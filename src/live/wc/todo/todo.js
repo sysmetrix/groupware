@@ -147,8 +147,9 @@
   // 고치기. 중요도·진행률은 그룹웨어 화면처럼 전용 호출로 따로 저장한다(첨부가 있는 ToDo·받은 ToDo도 된다).
   async function todoSave(id, {title, due, start, important, importance, rate, dday, manHour, memo, meta, files, removeSns} = {}) {
     if (TD.cached || !TD.lastLoad) await todoLoad({force: true});
-    const t = todoFind(id);
+    const t = todoFind(id), owner = currentKey;
     if (!t) { if (typeof usageTask === 'function') usageTask('todo')('fail'); return {ok: false, text: '목록에서 이 할 일을 찾지 못했습니다. 새로 고친 뒤 다시 시도하세요.'}; }
+    const doneToo = () => { if (rateChg && Number(rate) >= 100 && typeof todoDoneSource === 'function') todoDoneSource(t, owner); };
     const impWant = importance !== undefined ? String(importance) : important !== undefined ? (important ? (t.imp !== '0' ? t.imp : '2') : '0') : undefined;
     const impChg = impWant !== undefined && impWant !== t.imp, rateChg = rate !== undefined && Number(rate) !== Number(t.rate);
     const bodyChg = !!files?.length || !!removeSns?.length || manHour !== undefined || [title, due, start, dday, memo, meta].some(v => v !== undefined) && (title !== undefined && title !== t.title || due !== undefined && due !== (t.due || '') || start !== undefined && start !== (t.start || '') || dday !== undefined && !!dday !== !!t.dday || memo !== undefined || meta !== undefined);
@@ -159,7 +160,7 @@
       const end = typeof usageTask === 'function' ? usageTask('todo') : null;
       try {
         if (impChg) await GW.todoSetImportance(id, impWant);
-        if (rateChg) await GW.todoSetProgress(id, Number(rate));
+        if (rateChg) { await GW.todoSetProgress(id, Number(rate)); doneToo(); }
         const read = await todoLoad({force: true});
         if (end) end(todoReadBack(read, id, {imp: impChg ? impWant : undefined, rate: rateChg ? rate : undefined}));
         return {ok: true};
@@ -181,20 +182,39 @@
     }
     if (dday === false) todoDdayMarkSeen(id, (due !== undefined ? due : t.due) || ''); // 저장 뒤 다시 읽을 때 자동 켜기가 되켜지 않게 먼저 적는다
     const end = typeof usageTask === 'function' ? usageTask('todo') : null, fileCount = files?.length || removeSns?.length ? Number(t.files || 0) - (removeSns?.length || 0) + (files?.length || 0) : undefined;
-    try { await GW.todoUpdate(id, patch, patch.contents !== undefined ? {base: t.contents} : {}); if (due !== undefined && due !== (t.due || '') && typeof planForget === 'function') planForget('todo:' + id); /* 저장된 뒤에만: 옮겨 둔 보드 칸보다 새 기한을 따른다 */ if (rateChg) await GW.todoSetProgress(id, Number(rate)); const read = await todoLoad({force: true}); if (end) end(todoReadBack(read, id, {title, due, start, contents: patch.contents, imp: impChg ? impWant : undefined, rate: rateChg ? rate : undefined, dday, manHour, files: fileCount})); return {ok: true}; }
+    try { await GW.todoUpdate(id, patch, patch.contents !== undefined ? {base: t.contents} : {}); if (due !== undefined && due !== (t.due || '') && typeof planForget === 'function') planForget('todo:' + id); /* 저장된 뒤에만: 옮겨 둔 보드 칸보다 새 기한을 따른다 */ if (rateChg) { await GW.todoSetProgress(id, Number(rate)); doneToo(); } const read = await todoLoad({force: true}); if (end) end(todoReadBack(read, id, {title, due, start, contents: patch.contents, imp: impChg ? impWant : undefined, rate: rateChg ? rate : undefined, dday, manHour, files: fileCount})); return {ok: true}; }
     catch (e) { if (end) end(todoTaskErr(e)); logError('todo.save', e.message); await todoLoad({force: true}); return {ok: false, conflict: e && e.code === 'CONFLICT', text: e && e.code === 'CONFLICT' ? '그 사이 다른 PC나 모바일에서 이 할 일이 바뀌었습니다. 새로 읽은 내용을 확인하고 다시 고쳐 주세요.' : todoFail(e, '그룹웨어에 저장하지 못했습니다')}; }
   }
-  async function todoToggle(id, done) {
-    const t = todoFind(id);
+  // 완료를 바꾸는 모든 화면(목록·일괄·보드·마무리·대화)이 지나는 길. src: 함께 완료로 표시한 메일·공지 키(되돌리기를 두는 쪽이 자기 항목에 적는다).
+  // rate: 완료를 되돌릴 때 돌아갈 진행률(1~99). 저장하는 사이 계정이 바뀌면 stale 을 돌려주고 뒤처리를 하지 않는다.
+  async function todoToggle(id, done, rate = 0) {
+    const t = todoFind(id), owner = currentKey, stale = {ok: false, stale: true, text: '계정이 바뀌어 뒤이은 처리를 멈췄습니다.'};
     if (!t) return {ok: false, text: '목록에서 이 할 일을 찾지 못했습니다.'};
     if (!t.canProgress) return {ok: false, text: '이 ToDo는 그룹웨어에서 처리해 주세요(내가 담당자가 아닙니다).'};
     const want = done === undefined ? !t.done : !!done;
-    t.done = want; t.rate = want ? 100 : 0; t.doneDate = want ? today() : ''; todoMirror(); todoRerender(); // 먼저 화면에 반영하고 그룹웨어 결과로 다시 맞춘다
+    const back = !want && rate > 0 && rate < 100 ? Math.round(rate) : 0;
+    t.done = want; t.rate = want ? 100 : back; t.doneDate = want ? today() : ''; todoMirror(); todoRerender(); // 먼저 화면에 반영하고 그룹웨어 결과로 다시 맞춘다
     try {
-      await GW.todoSetDone(id, want);
+      if (back) await GW.todoSetProgress(id, back); else await GW.todoSetDone(id, want);
+      if (currentKey !== owner) return stale;
+      const src = want ? todoDoneSource(t, owner) : []; if (!want && typeof todoUndoneSource === 'function') todoUndoneSource(t, owner); // 다시 읽기 전에 적어 두면 읽은 뒤 화면을 그릴 때 함께 반영된다
       await todoLoad({force: true});
-      return {ok: true, done: want};
-    } catch (e) { logError('todo.toggle', e.message); await todoLoad({force: true}); return {ok: false, text: todoFail(e, '완료 표시를 저장하지 못했습니다')}; }
+      return currentKey === owner ? {ok: true, done: want, src} : stale;
+    } catch (e) { if (currentKey !== owner) return stale; logError('todo.toggle', e.message); await todoLoad({force: true}); return {ok: false, text: todoFail(e, '완료 표시를 저장하지 못했습니다')}; }
+  }
+  // 메일·공지에서 만든 할 일을 끝내면 그 메일·공지 줄도 완료로 표시하고, 새로 표시한 키를 돌려준다. 결재·접수 문서는 그룹웨어에서 처리해야 하므로 건드리지 않는다.
+  function todoDoneSource(t, owner) {
+    const k = String((t && t.meta && t.meta.k) || '');
+    if (currentKey !== owner || !/^(mail|notice):/.test(k) || typeof doneHas !== 'function' || doneHas(k) || !doneSyncAdd([k])) return [];
+    if (S.view === 'today' && S.todoSrc === 'gw' && typeof refreshQueue === 'function') refreshQueue(); // 이 화면은 할 일을 다시 읽어도 새로 그리지 않는다
+    todoSrcDone.set(owner + '|' + t.id, k);
+    return [k];
+  }
+  // 완료를 취소하면 그때 함께 완료로 표시했던 메일·공지도 되살린다(이 화면에서 끝낸 것만. 따로 완료한 메일은 그대로).
+  const todoSrcDone = new Map();
+  function todoUndoneSource(t, owner) {
+    const id = owner + '|' + t.id, k = todoSrcDone.get(id); if (!k) return;
+    todoSrcDone.delete(id); if (typeof doneHas === 'function' && doneHas(k)) doneSyncRemove([k]);
   }
   async function todoRemove(id) {
     const t = todoFind(id);
@@ -219,7 +239,7 @@
     if (R.tdMetaParse(chk.contents).meta.nx !== claim) return null;
     const meta = {...t.meta, nx: undefined, sid: t.meta.sid};
     if (meta.b) meta.b = {...meta.b, m: [], x: [], st: 'plan', d: due};
-    const r = await GW.todoCreate({title: t.title, due: todoYmd(due), contents: R.tdMetaCompose(t.memo, meta).text, important: t.important});
+    const r = await GW.todoCreate({title: t.title, due: todoYmd(due), start: todoYmd(R.tdNextStart(t, due)), contents: R.tdMetaCompose(t.memo, meta).text, important: t.important, importance: t.imp});
     for (const c of (t.checklist || []).slice(0, 30)) await GW.todoCreate({title: c.title, parent: r.id}).catch(e => logError('todo.repeatSub', e.message));
     // 이전 회차에 다음 회차 번호를 적어 다시 만들지 않게 한다(완료 상태는 그대로)
     await GW.todoUpdate(t.id, {contents: R.tdMetaCompose(t.memo, {...t.meta, nx: r.id}).text}).catch(e => logError('todo.repeatMark', e.message));
@@ -338,7 +358,7 @@
     const body = editing ? `<input class="inp td-cl-edit" id="tdeSubEdit" aria-label="체크리스트 제목" value="${esc(TD.subEdit.value)}" ${busy || unknown ? 'disabled' : ''}><button type="button" class="btn sm" data-act="tdSubEditSave" ${locked ? 'disabled' : ''}>저장</button><button type="button" class="btn sm ghost" data-act="tdSubEditCancel" ${busy ? 'disabled' : ''}>취소</button>` : `<label class="td-cl-label"><input class="td-chk td-cl-check" type="checkbox" data-act="tdSubToggle" ${inList ? `data-parent="${esc(t.id)}" ` : ''}data-id="${esc(c.id)}" ${c.done ? 'checked' : ''} ${isNew || readonly || locked ? 'disabled' : ''}><span class="td-cl-title">${esc(c.title)}</span></label>`;
     return `<li class="td-cl${c.done && !editing ? ' done' : ''}"><div class="td-cl-row">${body}${state ? `<span class="td-cl-state${unknown ? ' needs-check' : ''}"${busy ? ' role="status"' : ''}>${state}</span>` : ''}${editing ? '' : edit + del}</div>${error ? `<p class="td-cl-error" role="alert">${esc(error)}</p>` : ''}</li>`;
   }
-  // 기한이 오늘이거나 지난 내 할 일만 '내일로' 미룰 수 있다(앞으로의 기한을 당기거나 줄이지 않는다).
+  // 기한이 오늘이거나 지난 내 할 일만 다음 근무일로 미룰 수 있다(앞으로의 기한을 당기거나 줄이지 않는다).
   const todoCanLater = t => !!t && !t.readonly && !t.done && !!t.due && t.due <= today();
   const todoLaterPatch = (t, tm) => ({due: tm, start: t.start && t.start === t.due ? tm : undefined});
   function todoRow(t, opts = {}) {
@@ -363,7 +383,8 @@
     const completion = t.done ? '완료 취소' : '완료 처리';
     const chk = t.canProgress ? `<button type="button" class="btn sm${t.done ? '' : ' done-btn'}" data-act="tdToggle" data-id="${esc(t.id)}" aria-label="${completion}: ${esc(t.title)}">${t.done ? '완료 취소' : `${ic('check')}완료`}</button>` : `<span class="td-fixed">${t.done ? '완료' : '미완료'} · 변경 불가</span>`;
     const pick = opts && opts.pick === true && !t.done && (t.canProgress || (typeof todoCanLater === 'function' && todoCanLater(t))) ? `<label class="task-pick"><input class="ck" type="checkbox" data-act="multi" data-k="td:${esc(t.id)}" ${S.multi?.has('td:' + t.id) ? 'checked' : ''} aria-label="선택: ${esc(t.title)} (여러 건 처리용)"></label>` : '';
-    const later = typeof todoCanLater === 'function' && todoCanLater(t) ? `<button type="button" class="btn sm td-later" data-act="tdLater" data-id="${esc(t.id)}" aria-label="기한을 내일로: ${esc(t.title)}" title="기한을 내일로">${ic('cal')}내일로</button>` : '';
+    const laterTo = typeof todoLaterDay === 'function' ? todoLaterDay().label : '내일로';
+    const later = typeof todoCanLater === 'function' && todoCanLater(t) ? `<button type="button" class="btn sm td-later" data-act="tdLater" data-id="${esc(t.id)}" aria-label="기한을 ${esc(laterTo)}: ${esc(t.title)}" title="기한을 ${esc(laterTo)}">${ic('cal')}${esc(laterTo)}</button>` : '';
     const expanded = !!TD.expanded?.[t.id], panelId = `td-tree-${esc(t.id)}`;
     const toggle = cl.length ? `<button type="button" class="btn sm td-expand" data-act="tdExpand" data-id="${esc(t.id)}" aria-expanded="${expanded}" aria-controls="${panelId}" aria-label="${esc(t.title)} 체크리스트: ${cl.length}개 중 ${cd}개 완료"><span class="td-expand-label">체크리스트</span><span class="td-expand-count">${cd}/${cl.length}</span><span class="td-expand-chevron"></span></button>` : '';
     const items = cl.length ? `<div class="td-tree" id="${panelId}"${expanded ? '' : ' hidden'}><p class="td-tree-hint">체크하면 그룹웨어에 바로 저장됩니다.</p><ul class="td-tree-list" role="list" aria-label="하위 항목">${cl.map(c => todoChecklistItem(t, c, {inList: true})).join('')}</ul></div>` : '';
@@ -392,7 +413,7 @@
     if (TD.view !== 'list' || !TD.list || !S.multi?.size) return '';
     if (S.view === 'mytodo') { const on = new Set(todoFiltered().map(t => 'td:' + t.id)); for (const k of S.multi) if (String(k).startsWith('td:') && !on.has(k)) S.multi.delete(k); }
     const n = [...S.multi].filter(k => String(k).startsWith('td:')).length;
-    return n ? `<div class="batch"><b>${n}건 선택됨</b><button class="btn sm done-btn" data-act="batchTdDone">${ic('check')}완료</button><button class="btn sm" data-act="batchTdLater">기한을 내일로</button><button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>` : '';
+    return n ? `<div class="batch"><b>${n}건 선택됨</b><button class="btn sm done-btn" data-act="batchTdDone">${ic('check')}완료</button><button class="btn sm" data-act="batchTdLater">기한을 ${esc(typeof todoLaterDay === 'function' ? todoLaterDay().label : '내일로')}</button><button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>` : '';
   }
   function todoRefreshList() { const el = $('#tdList'); if (el) el.innerHTML = todoListHtml(); else if (S.view === 'today' && S.todoSrc !== 'gw' && typeof refreshQueue === 'function') refreshQueue(); const b = $('#tdBatch'); if (b) b.innerHTML = todoBatchHtml(); const st = $('#tdStatus'); if (st) st.innerHTML = todoStatusHtml(); }
   function todoStatusHtml() {
@@ -412,7 +433,7 @@
     if (TD.kind) out.push(['kind', TD.kind === '-' ? '종류 없음' : TD.kind]);
     if (TD.biz) out.push(['biz', R.tdBizShort(TD.bizName || '고른 사업', 16)]);
     if (TD.imp !== 'all') out.push(['imp', '중요도 ' + name(R.TD_IMPS, TD.imp)]);
-    if (TD.sort !== 'smart') out.push(['sort', name(R.TD_SORTS, TD.sort) + ' 순']);
+    if (TD.sort !== 'smart') out.push(['sort', name(R.TD_SORTS, TD.sort)]);
     if (TD.doneSpan !== 'month') out.push(['doneSpan', '끝낸 일 ' + name(TODO_SPANS, TD.doneSpan)]);
     return out;
   }

@@ -108,6 +108,7 @@
     S.paletteOpen = true;
     const ov = $('#overlay');
     const year = typeof R === 'object' && R && typeof R.kstNow === 'function' ? R.kstNow(new Date()).y : new Date().getFullYear();
+    const december = typeof R === 'object' && R && typeof R.kstNow === 'function' && R.kstNow(new Date()).m === 12;
     const projects = planBudgetProjects();
     if (typeof getPendingPlansList === 'function' && !Object.keys(getPendingPlansList.sub || {}).length && typeof GW === 'object' && GW && typeof GW.submittedRange === 'function') {
       try {
@@ -123,7 +124,18 @@
     const hint = S.planHint && Date.now() - S.planHint.at < 60000 && typeof R === 'object' && R && typeof R.planValuesFromText === 'function' ? R.planValuesFromText(S.planHint.text) : null;
     S.planHint = null;
     const hintVals = hint && Object.keys(hint).some(k => k !== 'name') ? hint : null;
-    const st = {kind: '운영', project: '', title: hint && hint.name ? `${year}년『${hint.name}』` : '', srcId: '', keepContent: true, binder: '', binderSrc: '', bodyText: '', bodyTouched: false, loadingSrc: false, files: [], attBase: '', attBaseText: '', attAuto: '', bodyFrom: '', names: '', stale: [], srcErr: '', loadTok: null};
+    const st = {kind: '운영', project: '', title: hint && hint.name ? `${year}년『${hint.name}』` : '', srcId: '', keepContent: true, binder: '', binderSrc: '', bodyText: '', bodyTouched: false, loadingSrc: false, files: [], attBase: '', attBaseText: '', attAuto: '', bodyFrom: '', names: '', stale: [], srcErr: '', loadTok: null, autoTitle: '', titleNote: ''};
+    // 고른 지난 계획서로 빈 제목을 채운다. 사용자가 적은 제목은 바꾸지 않는다(autoTitle과 같을 때만 비서가 넣은 제목이다).
+    const titleFrom = src => {
+      if (!src || (st.title.trim() && st.title !== st.autoTitle) || typeof R.planTitleForYear !== 'function') return;
+      const old = String(src.title || '').trim(); st.title = st.autoTitle = R.planTitleForYear(old, year);
+      st.titleNote = st.title === old ? '지난 계획서 제목을 넣었습니다.' : st.title === R.planTitleForYear(old) ? '지난 계획서 제목에서 (변경)·(안)만 뺐습니다.' : '지난 계획서 제목에서 연도만 바꿨습니다.';
+    };
+    const titleNoteHtml = () => {
+      if (!st.titleNote || st.title !== st.autoTitle) return '';
+      const next = december && R.planTitleForYear(st.title, year + 1) !== st.title;
+      return `<div class="pl-note" id="plTitleNote">${esc(st.titleNote)}${next ? ` <button type="button" class="btn sm ghost" data-pl-act="nextYear">${year + 1}년으로</button>` : ''}</div>`;
+    };
     // 붙임 줄: 켜 둔 파일에 맞춘다. attBase는 틀의 붙임, attAuto는 비서가 마지막으로 적은 붙임(이것과 다르면 사용자가 고친 것이라 두고 알린다).
     const attLines = () => R.draftAttachLines(draftFilesOn(st.files).map(f => f.name));
     const attApply = text => { const l = attLines(), out = l.length || st.attBase ? R.withAttachBlock(text, l.length ? l : st.attBaseText) : R.withAttachBlock(text, ''); st.attAuto = R.attachBlockOf(out); return out; };
@@ -204,7 +216,7 @@
           + `<div class="pl-side">`
           + `<div class="pl-seg" role="radiogroup" aria-label="계획서 유형"><button type="button" class="pl-seg-btn${st.kind === '운영' ? ' on' : ''}" data-pl-act="kind" data-v="운영" aria-pressed="${st.kind === '운영'}">운영계획</button><button type="button" class="pl-seg-btn${st.kind === '참가' ? ' on' : ''}" data-pl-act="kind" data-v="참가" aria-pressed="${st.kind === '참가'}">참가계획 (교육·행사)</button></div>`
           + projChips
-          + `<div class="pl-sec"><label class="pl-field"><span class="pl-lbl">기안 제목</span><input class="inp pl-inp" id="plTitle" value="${esc(st.title)}" placeholder="예) ${year}년『사업명』 ${st.kind}계획" autocomplete="off"></label></div>`
+          + `<div class="pl-sec"><label class="pl-field"><span class="pl-lbl">기안 제목</span><input class="inp pl-inp" id="plTitle" value="${esc(st.title)}" placeholder="예) ${year}년『사업명』 ${st.kind}계획" autocomplete="off"></label>${titleNoteHtml()}</div>`
           + `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">참고할 기존 ${st.kind}계획서</span><label class="pl-chk"><input type="checkbox" id="plKeep"${st.keepContent ? ' checked' : ''}><span>기존 본문 유지</span></label></div><select class="inp pl-inp" id="plSrc">${srcOpts}</select>${st.loadingSrc ? '<div class="pl-loading">선택한 계획서의 본문과 기록물철을 읽어오는 중…</div>' : st.srcErr ? `<div class="pl-ai-err" role="alert">${esc(st.srcErr)}</div>` : !src ? (st.names ? `<div class="pl-note">최근 계획서 “${esc(st.names)}”의 항목 이름만 썼습니다.</div>` : '') : src ? `<div class="pl-note">참조: ${esc(src.title)}${src.binder ? ` · 기록물철 ${esc(src.binder)}` : ''}</div>` : ''}</div>`
           + binderChips
           + `<div class="pl-sec"><div class="pl-sec-head"><span class="pl-lbl">붙임 파일</span><span class="pl-note" id="plAttNote"></span></div><div class="dfp" id="plFiles"></div></div>`
@@ -225,13 +237,14 @@
         if (typed && ov.firstElementChild) ov.firstElementChild.dataset.touched = '1'; // 다시 그려도 '적던 내용 있음'을 잇는다(core/events.js overlayDiscardAsk)
         const dlg = ov.querySelector('.pl-dlg');
         const titleEl = $('#plTitle'), srcEl = $('#plSrc'), keepEl = $('#plKeep'), bodyEl = $('#plBody'), errEl = $('#plErr');
-        if (titleEl) titleEl.addEventListener('input', () => { st.title = titleEl.value; if (!st.bodyTouched) { const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; if (bodyEl) bodyEl.value = st.bodyText; syncMetaPills(); } });
+        if (titleEl) titleEl.addEventListener('input', () => { st.title = titleEl.value; $('#plTitleNote')?.remove(); if (!st.bodyTouched) { const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; if (bodyEl) bodyEl.value = st.bodyText; syncMetaPills(); } });
         if (bodyEl) bodyEl.addEventListener('input', () => { st.bodyText = bodyEl.value; st.bodyTouched = true; syncMetaPills(); });
         if (keepEl) keepEl.addEventListener('change', () => { st.keepContent = keepEl.checked; st.bodyTouched = false; const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; paint(); });
         if (srcEl) srcEl.addEventListener('change', async () => {
           st.srcId = srcEl.value; st.loadTok = null; st.loadingSrc = false; st.srcErr = '';
           st.bodyTouched = false;
           const picked = pool.find(d => d.id === st.srcId) || null;
+          titleFrom(picked);
           if (picked) {
             const pb = planValidBinder(picked.binder);
             if (pb) { st.binder = pb; st.binderSrc = 'ref'; } else if (st.binderSrc === 'ref') { st.binder = ''; st.binderSrc = ''; }
@@ -293,6 +306,7 @@
               const r = buildBody(); st.bodyText = r.sk ? r.sk.text : '';
               paint(); return;
             }
+            if (act === 'nextYear') { if (st.title !== st.autoTitle) return; st.title = st.autoTitle = R.planTitleForYear(st.title, year + 1); st.titleNote = '지난 계획서 제목에서 연도만 바꿨습니다.'; if (!st.bodyTouched) { const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; } paint(); return; }
             if (act === 'binder') { st.binder = b.dataset.v || ''; st.binderSrc = st.binder ? 'manual' : ''; paint(); return; }
             if (act === 'format') { st.bodyText = draftLay(planFormatBody(bodyEl ? bodyEl.value : st.bodyText)); st.bodyTouched = true; paint(); return; }
             if (act === 'rebuild') { st.bodyTouched = false; const r = buildBody(); st.bodyText = r.sk ? r.sk.text : ''; paint(); return; }

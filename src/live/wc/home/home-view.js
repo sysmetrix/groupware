@@ -168,8 +168,8 @@
     };
     const pick = next && ['overdue', 'urgent'].includes(next.state) ? 'gw' : p && p.late.length ? 'late' : p && p.today.length ? 'today' : next ? 'gw' : '';
     if (pick === 'late' || pick === 'today') {
-      const t = pick === 'late' ? p.late[0] : p.today[0];
-      return `<section class="hm-card hm-next hm-next-p" aria-label="먼저 할 일"><div class="hm-card-h"><h2 class="hm-card-k">먼저 할 일 · 개인 할 일</h2><span class="hm-badge hm-tone-urgent">${pick === 'late' ? '기한 지남' : '오늘 마감'}</span></div><div class="hm-next-b"><div class="hm-next-t" title="${esc(t.title)}">${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</div><div class="hm-next-s">${esc(typeof R.homeDueText === 'function' ? R.homeDueText(t.due, day) : t.due || '')}</div></div><div class="hm-next-a"><button class="ch-btn ch-btn-primary" data-act="tdSel" data-id="${esc(t.id)}">개인 할 일 열기</button>${t.canProgress ? `<button type="button" class="hm-link" data-act="homeTd" data-v="done" data-id="${esc(t.id)}"${homeTdBusy ? ' disabled' : ''} aria-label="완료 처리: ${esc(t.title)}">${homeTdBusy === 'done:' + t.id ? '저장 중…' : '완료'}</button>` : ''}${t.readonly ? '' : `<button type="button" class="hm-link" data-act="homeTd" data-v="later" data-id="${esc(t.id)}"${homeTdBusy ? ' disabled' : ''} aria-label="기한을 내일로: ${esc(t.title)}">${homeTdBusy === 'later:' + t.id ? '저장 중…' : '내일로'}</button>`}<button class="hm-link" data-act="homeOpenToday">할 일 목록 보기</button></div>${fu('my:' + t.id)}</section>`;
+      const t = pick === 'late' ? p.late[0] : p.today[0], laterTo = typeof todoLaterDay === 'function' ? todoLaterDay().label : '내일로';
+      return `<section class="hm-card hm-next hm-next-p" aria-label="먼저 할 일"><div class="hm-card-h"><h2 class="hm-card-k">먼저 할 일 · 개인 할 일</h2><span class="hm-badge hm-tone-urgent">${pick === 'late' ? '기한 지남' : '오늘 마감'}</span></div><div class="hm-next-b"><div class="hm-next-t" title="${esc(t.title)}">${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</div><div class="hm-next-s">${esc(typeof R.homeDueText === 'function' ? R.homeDueText(t.due, day) : t.due || '')}</div></div><div class="hm-next-a"><button class="ch-btn ch-btn-primary" data-act="tdSel" data-id="${esc(t.id)}">개인 할 일 열기</button>${t.canProgress ? `<button type="button" class="hm-link" data-act="homeTd" data-v="done" data-id="${esc(t.id)}"${homeTdBusy ? ' disabled' : ''} aria-label="완료 처리: ${esc(t.title)}">${homeTdBusy === 'done:' + t.id ? '저장 중…' : '완료'}</button>` : ''}${t.readonly ? '' : `<button type="button" class="hm-link" data-act="homeTd" data-v="later" data-id="${esc(t.id)}"${homeTdBusy ? ' disabled' : ''} aria-label="기한을 ${esc(laterTo)}: ${esc(t.title)}">${homeTdBusy === 'later:' + t.id ? '저장 중…' : esc(laterTo)}</button>`}<button class="hm-link" data-act="homeOpenToday">할 일 목록 보기</button></div>${fu('my:' + t.id)}</section>`;
     }
     const emptyTail = d.taskGaps ? '일부 자료를 읽지 못해 전체 할 일을 확인할 수 없습니다.' : d.refN ? `부서 참고 공문 ${d.refN}건이 등록되어 있습니다.` : p && p.known ? '오늘까지인 개인 ToDo도 없습니다.' : '개인 ToDo는 할 일 목록에서 확인하세요.';
     return pick === 'gw'
@@ -206,10 +206,13 @@
   function homeSignalsHtml(d) {
     if (!d.loaded) return '';
     const sum = (S.a && S.a.summary) || {};
-    const sig = (id, icon, k, v) => `<button class="hm-sig" data-act="homeTile" data-v="${id}" aria-label="${esc(k + ' ' + v)}">${typeof ic === 'function' ? ic(icon) : ''}<span class="hm-sig-k">${esc(k)}</span><b class="hm-sig-v">${esc(v)}</b></button>`;
+    const sig = (id, icon, k, v, note = '') => `<button class="hm-sig" data-act="homeTile" data-v="${id}" aria-label="${esc(k + ' ' + v + (note ? ', ' + note : ''))}">${typeof ic === 'function' ? ic(icon) : ''}<span class="hm-sig-k">${esc(k)}</span><b class="hm-sig-v">${esc(v)}</b>${note ? `<small class="muted">${esc(note)}</small>` : ''}</button>`;
     const mq = typeof R.mailQuotaView === 'function' && !S.error && !(S.raw && S.raw.sessionExpired) ? R.mailQuotaView(S.raw && S.raw.data && S.raw.data.mail && S.raw.data.mail.quota) : null; // 85%부터만 알린다
+    // 결과보고는 이 PC에 저장된 문서로, 멈춘 문서는 불러온 상신문서로만 센다. 목록은 펼치지 않고 해당 화면을 연다.
+    const rp = typeof todoReportNow === 'function' ? todoReportNow() : null, rpTxt = rp ? [rp.create ? `새로 만들 ${rp.create}건` : '', rp.finish ? `끝낼 ${rp.finish}건` : ''].filter(Boolean).join(' · ') : '';
+    const subs = S.a && S.a.approval && S.a.approval.lists && S.a.approval.lists.submitted, stN = subs && !subs.error && typeof R.stalledSubmitted === 'function' ? R.stalledSubmitted(subs.docs, new Date(), {holidays: S.raw?.data?.schedule?.holidays}).length : 0;
     // v1.81: 0건인 신호는 숨긴다(빈 칸 세 개가 같은 모양으로 늘어서지 않게). 모두 0건이면 구역을 그리지 않는다.
-    const items = [homeRiskSig(), d.unread === 0 ? '' : sig('mail', 'mail', '안 읽은 메일', d.unread == null ? '확인 불가' : '최근 메일 중 ' + d.unread + '건'), mq && mq.level ? sig('mailbox', 'mail', '메일 용량', `${mq.pct}% 사용`) : '', sum.pending !== undefined && sum.pending !== 0 ? sig('approval', 'doc', '내가 결재할 문서', sum.pending == null ? '확인 불가' : sum.pending + '건') : ''].filter(Boolean);
+    const items = [homeRiskSig(), d.unread === 0 ? '' : sig('mail', 'mail', '안 읽은 메일', d.unread == null ? '확인 불가' : '최근 메일 중 ' + d.unread + '건'), mq && mq.level ? sig('mailbox', 'mail', '메일 용량', `${mq.pct}% 사용`) : '', sum.pending !== undefined && sum.pending !== 0 ? sig('approval', 'doc', '내가 결재할 문서', sum.pending == null ? '확인 불가' : sum.pending + '건') : '', stN ? sig('stalled', 'clock', '멈춘 내 문서', stN + '건') : '', rpTxt ? sig('reports', 'doc', '결과보고 확인', rpTxt, '이 PC에 저장된 문서 기준') : ''].filter(Boolean);
     if (!items.length) return '';
     return `<section class="hm-card hm-sigs" aria-label="업무 참고 현황"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">챙겨 둘 것</h3></div><div class="hm-sig-l">${items.join('')}</div>${homeRiskOpen ? homeRiskListHtml() : ''}</section>`;
   }
@@ -348,6 +351,8 @@
     else if (v === 'mail') openUnreadMail();
     else if (v === 'mailbox') go('mail');
     else if (v === 'approval') { if (go('approval')) { approvalSetTab('pending'); renderMain(); } } // 이동한 뒤 고정해야 빈 목록이어도 '결재 대기'가 열린다
+    else if (v === 'stalled') { if (go('approval')) { approvalSetTab('submitted'); renderMain(); } }
+    else if (v === 'reports') HOME_ACTS.tdReportOpen();
     else if (v === 'leave') go('attendance');
     else if (v === 'budget') go('budget');
     else if (v === 'gcal') go('gcal');

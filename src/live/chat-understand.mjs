@@ -54,6 +54,7 @@ export function cuPriorities(items = [], {today = '', n = 3} = {}) {
     else if (x.type === 'doc' && x.base === 'rejected') why.push('반려되어 고쳐 다시 올려야 합니다');
     else if (x.base === 'mailUnreadAsk') why.push('요청이 담긴 메일인데 아직 읽지 않았습니다');
     else if (x.base === 'mailReply') why.push('답장이 필요한지 확인해야 합니다');
+    else if (x.base === 'mailAsk') why.push('요청 메일인데 답장 기록이 없습니다');
     else if (x.base === 'mailReplyIn') why.push('내 요청에 온 회신입니다');
     else if (x.type === 'attendance') why.push('근태 기록 확인이 필요합니다');
     else if (!why.length && x.headline) why.push(cuStr(x.headline, 40));
@@ -353,9 +354,10 @@ export function cuRisks(items = [], {today = '', until = ''} = {}) {
     else if (dl && t0 && (Date.parse(dl) - Date.parse(t0)) / 86400000 <= 3) { why.push(`${src}기한 ${cuMd(dl)}이 3일 안입니다`); level = 0; }
     if (x.base === 'rejected') { why.push('반려되어 다시 올려야 합니다'); level = Math.min(level, 0); }
     if (x.base === 'mailUnreadAsk' && a !== null && a >= 1) { why.push(`요청 메일을 ${a}일째 읽지 않았습니다`); level = Math.min(level, 1); }
-    if (x.base === 'mailReply' && a !== null && a >= 2) { why.push(`답장 필요 여부를 ${a}일째 확인하지 않았습니다`); level = Math.min(level, 1); }
+    if (x.base === 'mailReply' && a !== null && a >= 2) { why.push(`${a}일째 답장 기록이 없습니다`); level = Math.min(level, 1); }
+    if (x.base === 'mailAsk' && a !== null) { why.push(`${a}일째 답장 기록이 없습니다`); level = Math.min(level, 2); }
     if (x.type === 'attendance') { why.push('근태 기록 확인이 남아 있습니다'); level = Math.min(level, 1); }
-    if (lim && level > 1 && (x.base === 'mailUnreadAsk' || x.base === 'mailReply')) { why.push(`${cuMd(lim)}까지 회신해 두면 좋습니다`); level = 2; }
+    if (lim && level > 1 && ['mailUnreadAsk', 'mailReply', 'mailAsk'].includes(x.base)) { why.push(`${cuMd(lim)}까지 회신해 두면 좋습니다`); level = 2; }
     if (level < 3) out.push({key: x.key, title: cuStr(x.title, 70), why: why.slice(0, 2), level});
   }
   return out.sort((p, q) => p.level - q.level);

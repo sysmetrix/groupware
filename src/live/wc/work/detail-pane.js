@@ -236,6 +236,12 @@
     if (ck.pane === 'denied') { b.style.display = 'block'; b.innerHTML = `${ic('alert')} 이 문서를 열람할 권한이 없거나 이미 삭제된 문서입니다.`; }
     else if (!ck.ok) { b.style.display = 'block'; b.innerHTML = `${ic('alert')} 그룹웨어 원래 화면이 제대로 열리지 않았습니다(${esc(ck.issues[0].detail)}). 그룹웨어가 바뀌었을 수 있습니다. <button class="btn sm" data-act="retryOriginal">다시 시도</button>`; }
   }
+  // 지금 열린 원문이 고른 항목의 문서일 때만 그 문서 날짜를 준다(연도 없는 기한의 기준). 다른 문서를 열었으면 ''.
+  function paneDocDate(url) {
+    const s = S.sel;
+    const d = !s ? null : s.type === 'action' ? selectedAction() : s.type === 'doc' ? findDoc(s.kind, s.docId) || (S.apMore?.[s.kind] || []).find(x => x.docId === s.docId) : s.type === 'search' ? s.item : null;
+    return d && d.url && paneUrlSafe(d.url) === url ? d.when || d.date || '' : '';
+  }
   // After the user opens a document, read its text (same origin) and pull out deadlines.
   function scanFrame(f, url, tries = 0) {
     if (!f.isConnected || url !== S.pane.url) return;
@@ -264,7 +270,7 @@
     }
     if (text.replace(/\s/g, '').length < 80 && tries < 8 && !/권한이 없/.test(text)) { setTimeout(() => scanFrame(f, url, tries + 1), 1200); return; }
     paneContractNote(text, tries);
-    const deadlines = R.extractAllDeadlines(text).filter(x => x.dday >= -1 && x.dday <= 120);
+    const deadlines = R.extractAllDeadlines(text, new Date(), {ref: paneDocDate(url)}).filter(x => x.dday >= -1 && x.dday <= 120);
     const flat = text.replace(/\s+/g, ' ');
     const asks = (flat.match(/[^.。]*?(?:제출|회신|요청|협조|참석|신청)[^.。]{0,60}(?:바랍니다|주시기|요청드|부탁)/g) || []).slice(0, 3);
     const attach = (text.match(/붙임\s*[^\n]{0,80}/g) || []).slice(0, 4);
@@ -339,7 +345,7 @@
     if (!it) return {title: '검색 결과를 찾을 수 없습니다', url: '', body: ''};
     const kw = (S.sel && S.sel.kw) || (S.search.res && S.search.res.keyword);
     if (it.type === 'doc' || it.type === 'board') {
-      const dl = R.extractAllDeadlines(it.text || '').filter(x => x.dday >= -1);
+      const dl = R.extractAllDeadlines(it.text || '', new Date(), {ref: it.date}).filter(x => x.dday >= -1);
       const meta = it.type === 'doc' ? `<b>문서번호</b><span>${esc(it.docNo)}</span><b>양식</b><span>${esc(it.form)}</span><b>기안</b><span>${esc(it.dept)} ${esc(it.drafter)}</span><b>일자</b><span>${esc(ymd8(it.date))}</span>` : `<b>게시판</b><span>${esc(it.catTitle)}</span><b>작성</b><span>${esc(it.writer)}</span><b>등록</b><span>${esc(it.date)}</span>`;
       return {title: it.title, url: it.url, body: `<div class="kv">${meta}<b>첨부</b><span>${it.files.map(f => esc(f.name)).join('<br>') || '-'}</span></div>${it.type === 'board' && dl.length ? `<div class="box tip"><b>본문 기한</b> ${dl.map(d => `<span class="pill ${d.dday <= 1 ? 'solid' : 'medium'}" title="${esc(d.context)}">${esc(d.date.slice(5))} ${ddayText(d.dday)}</span>`).join('')}</div>` : ''}${it.type === 'board' ? `<div class="box"><b>본문 미리보기</b> <span class="muted">열람 기록 없음</span><div class="pv">${hl((it.text || it.snippet || '').slice(0, 4000), kw)}</div></div>` : ''}${actsFor(it.url, {q: relatedQ(it.title), title: it.title})}<div id="caseFlow"></div><div class="box" id="extract">${extractHtml()}</div>`};
     }
