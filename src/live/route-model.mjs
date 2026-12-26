@@ -123,3 +123,26 @@ export function deptLayout(g, w) {
   place(g.orgs.map(o => 'o:' + o.id), 'a', 150); place(g.people.map(p => 'p:' + p.id), 'b', w - 116);
   return {at, bands, height, max};
 }
+
+// ---------- 시간 띠(할 일 일정표, 홈의 지금 흐름) ----------
+/** 글자 폭 어림(13px): 한글은 13, 영문·숫자·빈칸은 7.4 */
+export const riverText = s => [...String(s || '')].reduce((n, ch) => n + (ch.charCodeAt(0) < 0x2000 ? 7.4 : 13), 0);
+/**
+ * 할 일을 날짜 위에 놓고, 막대와 이름이 겹치지 않게 줄을 나눈다. 자리는 오늘 0시를 0으로 한 날수다.
+ * items: [{id, start, due, state: todo|doing|late|done, w: 이름표 폭(px)}], px: 하루의 폭, now: 오늘 가운데 지난 부분(0~1)
+ * 한 건: {id, d: 시작, n: 날수, end: 이름표가 붙는 자리, trail: 지금까지 밀린 길이나 지금부터 다가오는 길 [어디서, 어디까지] 또는 null, soon: 이레 안, lane}
+ */
+export function riverLay(items = [], {today = '', px = 40, now = 0.5} = {}) {
+  const t0 = dayNumber(today), out = [], ends = [];
+  for (const t of items) {
+    const due = flowYmd(t.due || t.start), from = flowYmd(t.start || t.due); if (!due || !from) continue;
+    const b = Math.max(dayNumber(due), dayNumber(from)), a = Math.min(dayNumber(due), dayNumber(from)), d = a - t0, n = b - a + 1, stop = d + n, late = t.state === 'late' && stop <= 1;
+    const trail = t.state === 'done' ? null : late ? [Math.min(stop, now), now] : d > now ? [now, d] : null;
+    out.push({id: t.id, d, n, left: b - t0, late, done: t.state === 'done', end: late ? Math.max(stop, now) : stop, trail, soon: !!trail && !late && d <= 7, w: t.w || 0});
+  }
+  const from = x => (x.soon ? Math.min(x.d, now) : x.d);
+  out.sort((a, b) => a.done - b.done || from(a) - from(b) || a.left - b.left || String(a.id).localeCompare(String(b.id)));
+  let base = 0; // 끝낸 일은 남은 일 아래의 줄에 따로 놓는다
+  for (const x of out) { if (x.done && !base) base = ends.length; const s = from(x) * px; let k = ends.findIndex((e, i) => i >= (x.done ? base : 0) && e + 14 <= s); if (k < 0) k = ends.length; ends[k] = x.end * px + 8 + x.w; x.lane = k; }
+  return {items: out, lanes: ends.length};
+}

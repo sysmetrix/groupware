@@ -117,7 +117,7 @@
       if (!person) { person = {key, name: String(x.name || ''), dept: String(x.dept || ''), items: []}; people.push(person); }
       person.items.push(x);
     }
-    const shown = homeRailSt.allPeople ? people : people.slice(0, 4); // v1.153 4명에서 말없이 잘리던 것: '외 N명'을 눌러 모두 펼친다
+    const shown = homeRailSt.fewPeople ? people.slice(0, 4) : people; // v1.256 처음부터 모두 보인다(사용자 요청). 많으면 '4명만 보기'로 줄인다
     shown.forEach((person, i) => {
       const entries = person.items.map(x => {
         const t = String(x.time || ''), label = String(x.label || '').replace(/^(관내|관외)/, '').trim() || '자리 비움';
@@ -225,7 +225,7 @@
     const pickDay = typeof dateField === 'function' ? dateField('hmRailDate', iso, '볼 날', {cls: 'dr-date'}) : `<b class="dr-day">${esc(dl)}</b>`;
     const nav = `<div class="dr-top"><div class="dr-nav" role="group" aria-label="볼 날 고르기"><button type="button" class="dr-nb" data-act="homeRailDay" data-v="-1" aria-label="전날 보기"${off > -HOME_RAIL_SPAN ? '' : ' disabled'}>‹</button>${pickDay}<button type="button" class="dr-nb" data-act="homeRailDay" data-v="1" aria-label="다음 날 보기"${off < HOME_RAIL_SPAN ? '' : ' disabled'}>›</button><span class="dr-rel${today ? ' on' : ''}" aria-live="polite">${esc(dayName)}</span>${off ? '<button type="button" class="hm-link dr-back" data-act="homeRailDay" data-v="0">오늘로</button>' : ''}</div><div class="dr-lg" aria-hidden="true"><span><i class="dr-lg-e"></i>일정</span><span><i class="dr-lg-a"></i>부재·시간외</span>${lanes.some(x => x.k === 'r') ? '<span><i class="dr-lg-c"></i>자원</span>' : ''}${gaps.length ? '<span><i class="dr-lg-f"></i>빈 시간</span>' : ''}</div></div>`;
     const notes = [];
-    if (r.allDay.length) notes.push(`<span class="dr-allday"><i aria-hidden="true"></i>종일 <b>${esc(r.allDay.slice(0, 2).join(', '))}</b>${r.allDay.length > 2 ? ` 외 ${r.allDay.length - 2}건` : ''}</span>`);
+    if (r.allDay.length) notes.push(`<span class="dr-allday"><i aria-hidden="true"></i>종일 <b>${esc(r.allDay.join(', '))}</b></span>`);
     if (today) {
       if (r.next) notes.push(`<span>다음 일정 <b>${esc(r.next.label)}</b> ${homeDur(r.next.inMin)} 뒤</span>`);
       if (!d.otUnknown && (!restDay || overtime.length) && r.leftMin) notes.push(`<span>${useOtEnd ? '승인 시간외 종료' : '기본 근무 종료'}까지 <b>${homeDur(r.leftMin)}</b>${useOtEnd ? ` (예정 ${esc(String(Math.floor(end / 60) % 24).padStart(2, '0') + ':' + String(end % 60).padStart(2, '0'))}${end >= 1440 ? ' 다음 날' : ''})` : ` (${wh.end} 기준)`}</span>`);
@@ -240,7 +240,7 @@
       if (v.teamUnknown) notes.push('<span>부서 자리 비움은 아직 확인하지 못했습니다</span>');
       notes.push('<span>자원 예약은 오늘만 보여 드립니다</span>');
     }
-    if (people.length > 4) notes.push(`<button type="button" class="hm-link hm-btn" data-act="homeRailPeople" aria-expanded="${!!homeRailSt.allPeople}">${homeRailSt.allPeople ? '4명만 보기' : `외 ${people.length - 4}명 모두 보기`}</button>`);
+    if (people.length > 4) notes.push(`<button type="button" class="hm-link hm-btn" data-act="homeRailPeople" aria-expanded="${!homeRailSt.fewPeople}">${!homeRailSt.fewPeople ? '4명만 보기' : `외 ${people.length - 4}명 모두 보기`}</button>`);
     if (d8 >= t8 && typeof teamPlannedGapNote === 'function') { const gapNote = teamPlannedGapNote(d8.slice(0, 6)); if (gapNote) notes.push(`<span>${esc(gapNote)}</span>`); }
     if (r.outside) notes.push(`<span>이 시간대 밖 일정 ${r.outside}건</span>`);
     const free = gaps.length ? `<div class="dr-free"><span class="dr-free-k">${today ? '남은 빈 시간' : '빈 시간'}</span>${gaps.slice(0, 3).map((g, i) => `<button type="button" class="dr-fc${sel === 'g.' + i ? ' on' : ''}" data-act="homeRailSel" data-v="g.${i}" aria-pressed="${sel === 'g.' + i}">${esc(g.from)}~${esc(g.to)}</button>`).join('')}${gaps.length > 3 ? `<span class="dr-free-m">외 ${gaps.length - 3}곳</span>` : ''}</div>` : restDay || (today && nowMin >= wh.endMin) ? '' : `<div class="dr-free"><span class="dr-free-k">빈 시간</span><span class="dr-free-m">${schedKnown ? '근무 시간 안에 30분 넘게 빈 곳이 없습니다' : '일정을 확인하지 못해 빈 시간을 계산하지 않았습니다'}</span></div>`;
@@ -271,7 +271,7 @@
     const t = focusAct && [...box.querySelectorAll('[data-act]')].find(el => el.dataset.act === focusAct && (el.dataset.v || '') === (focusV || ''));
     if (t) t.focus({preventScroll: true});
   }
-  HOME_ACTS.homeRailPeople = () => { homeRailSt.allPeople = !homeRailSt.allPeople; if (homeRailLast) { const box = $('#hmRailBox'); if (box) htmlSet(box, homeRailHtml(homeRailLast.d, homeRailLast.day)); } };
+  HOME_ACTS.homeRailPeople = () => { homeRailSt.fewPeople = !homeRailSt.fewPeople; if (homeRailLast) { const box = $('#hmRailBox'); if (box) htmlSet(box, homeRailHtml(homeRailLast.d, homeRailLast.day)); } };
   HOME_ACTS.homeRailSel = (el, v) => {
     const id = String(v || '');
     const prev = homeRailSt.sel;

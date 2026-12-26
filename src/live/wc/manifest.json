@@ -92,6 +92,7 @@
     "chat/tools-records.js",
     "chat/share.js",
     "todo/todo-views.js",
+    "todo/river.js",
     "todo/people.js",
     "todo/todo-route.js",
     "todo/todo-chain.js",

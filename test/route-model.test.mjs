@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {deptGraph, deptKind, deptLayout, deptOrg, deptPrivate, deptSigns, deptWeek, flowCases, flowHours, flowRoute} from '../src/live/route-model.mjs';
+import {deptGraph, deptKind, deptLayout, deptOrg, deptPrivate, deptSigns, deptWeek, flowCases, flowHours, flowRoute, riverLay, riverText} from '../src/live/route-model.mjs';
 
 // 할 일의 이어보기·결재 진행과 업무 흐름의 부서 전체(v1.255). 이름과 문서는 모두 지어낸 것이다.
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -46,6 +46,16 @@ test('부서 전체: 자리는 서로 겹치지 않고, 눈여겨볼 업무는 �
   for (let i = 0; i < t.length; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(t[i].x - t[j].x, t[i].y - t[j].y) >= (t[i].d + t[j].d) / 2, '원이 겹치지 않는다'); assert.ok(t.every(a => a.x > 196 && a.x < 1200 - 176 && a.y + a.d / 2 < y.height));
   const wk = i => new Date(Date.UTC(2026, 9, 5 + i * 7)).toISOString().slice(0, 10), base = Array.from({length: 10}, (_, i) => dd('q' + i, 'Q', {date: wk(i % 5)})), busy = [...Array.from({length: 10}, (_, i) => dd('p' + i, 'P', {date: wk(i), who: i % 2 ? '예시가' : '예시나'})), ...Array.from({length: 5}, (_, i) => dd('n' + i, 'P'))], s = deptSigns(deptGraph([...base, ...busy], {today: '2026-12-23'}), '2026-12-23');
   assert.deepEqual([s.busy.map(x => x.key), s.quiet.map(x => x.key), s.solo.map(x => x.key)], [['P'], ['Q'], ['Q']]);
+});
+test('시간 띠: 자리는 날수로 정하고, 지난 일은 지금까지 밀리며, 이름이 겹치지 않게 줄을 나눈다', () => {
+  const today = '2026-12-23', t = (id, start, due, state = 'todo', w = 120) => ({id, start, due, state, w}), at = (l, id) => l.items.find(x => x.id === id);
+  const l = riverLay([t('late', '2026-12-20', '2026-12-21', 'late'), t('now', '2026-12-22', '2026-12-24', 'doing'), t('soon', '2026-12-26', '2026-12-26'), t('far', '2027-01-20', '2027-01-20'), t('done', '2026-12-10', '2026-12-10', 'done'), t('none', '', '')], {today, px: 40, now: .5});
+  assert.equal(l.items.length, 5, '날짜가 없으면 띠에 놓지 않는다'); assert.deepEqual([at(l, 'late').d, at(l, 'late').n, at(l, 'late').trail, at(l, 'late').end], [-3, 2, [-1, .5], .5]); assert.deepEqual([at(l, 'now').d, at(l, 'now').n, at(l, 'now').trail], [-1, 3, null]); assert.deepEqual([at(l, 'soon').trail, at(l, 'soon').soon, at(l, 'far').soon], [[.5, 3], true, false]);
+  assert.ok(at(l, 'done').lane > Math.max(...l.items.filter(x => !x.done).map(x => x.lane)), '끝낸 일은 남은 일 아래'); assert.equal(at(l, 'done').trail, null); assert.equal(at(l, 'far').lane, 0, '멀리 있는 일은 빈 줄에 놓인다');
+  for (const px of [8, 40, 90]) { const many = Array.from({length: 60}, (_, i) => t('m' + i, '', new Date(Date.UTC(2026, 11, 1 + i * 7 % 50)).toISOString().slice(0, 10), i % 5 ? 'todo' : 'done', 60 + i * 3)), m = riverLay(many, {today, px, now: .5}); for (const a of m.items) for (const b of m.items) if (a !== b && a.lane === b.lane && a.d <= b.d) assert.ok((a.d === b.d && a.id === b.id) || a.end * px + 8 + a.w + 14 <= (b.soon ? Math.min(b.d, .5) : b.d) * px + .01 || (b.end * px + 8 + b.w + 14 <= (a.soon ? .5 : a.d) * px + .01), `${px} ${a.id} ${b.id}`); }
+  assert.ok(riverText('가나') > riverText('ab')); assert.deepEqual(riverLay([], {today}), {items: [], lanes: 0});
+  const s = read('src/live/wc/todo/river.js'); assert.match(s, /HOME_ACTS\.rvYes = /); assert.equal((s.match(/todoSave\(/g) || []).length, 2, '기한 저장은 [바꾸기]와 되돌리기에서만'); assert.doesNotMatch(s, /GW\.|setInterval/); assert.match(read('src/live/wc.css'), /prefers-reduced-motion:reduce\)\{\.wc \.rv \*/);
+  const r = read('src/live/wc/todo/todo-route.js'); assert.doesNotMatch(r, /더 보기/, '최근 문서는 접지 않는다');
 });
 test('화면: 새 조회는 목록과 결재선 둘뿐이고, 비공개 문서의 제목은 보이지 않는다', () => {
   const s = read('src/live/wc/monitor/dept.js'), r = read('src/live/wc/todo/todo-route.js'); assert.deepEqual([...new Set([...(s + r).matchAll(/GW\.(\w+)\(/g)].map(m => m[1]))].sort(), ['binderTree', 'context', 'deptDocs', 'docLine', 'submittedRange']); assert.doesNotMatch(s + r, /GW\.call|setInterval/); assert.match(s, /d\.secret \? '비공개 문서' : d\.title/);

@@ -52,7 +52,7 @@ const SETX_RULES = {
   navMore: v => setxBool(v) ? v : undefined,
   startView: v => ['home', 'today', 'calendar', 'attendance', 'budget', 'approval', 'last'].includes(v) ? v : undefined,
   density: v => ['normal', 'compact'].includes(v) ? v : undefined,
-  homeHide: v => Array.isArray(v) && v.every(x => typeof x === 'string') ? [...new Set(v.filter(x => ['signals', 'budget', 'today', 'resources', 'leave', 'weather', 'policy', 'news', 'chat'].includes(x)))] : undefined,
+  homeHide: v => Array.isArray(v) && v.every(x => typeof x === 'string') ? [...new Set(v.filter(x => ['live', 'signals', 'budget', 'today', 'resources', 'leave', 'weather', 'policy', 'news', 'chat'].includes(x)))] : undefined,
   workStart: v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : undefined,
   attBinders: v => Array.isArray(v) && v.every(x => typeof x === 'string') ? [...new Set(v.map(x => x.trim()).filter(x => /^[^()\s][^()]{0,28}$/.test(x)))].slice(0, 6) : undefined,
   workEnd: v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : undefined,

@@ -357,7 +357,7 @@
   await nav('today');
   click(await until(() => $('[data-act="todoSrc"][data-v="mine"]'), 5000));
   await until(() => $$('[data-act="tdSel"]').length >= 3, 8000);
-  click($('[data-act="tdView"][data-v="list"]')); await wait(300);
+  check('할 일 탭에서 이어보기·결재 진행·일정표를 바로 고를 수 있음', $$('.vtabs [data-act="tdView"]').length === 3 && $('.vtabs [data-v="today"]').getAttribute('aria-selected') === 'true', text($('.vtabs')));
   check('내 할 일 목록이 보임', $$('.td-row').length >= 3, text(main()).slice(0, 160));
   check('중요도 표시와 진행률이 보임', /긴급/.test(text(main())) && /40%/.test(text(main())), text(main()).slice(0, 200));
   for (const [id, want] of [['td906', /첨부/], ['td907', /받은 할 일/], ['td901', /시작일/]]) {
@@ -372,16 +372,19 @@
   click($('[data-act="boardBy"][data-v="rate"]'));
   check('칸반에 예정·진행·완료 칸이 보임', await until(() => $$('.td-kcol').length === 3), $$('.td-kcol').length);
   click($('[data-act="boardBy"][data-v="plan"]')); await until(() => $('#bdCols .board'));
-  click($('[data-act="view"][data-v="today"]')); await until(() => $('[data-act="todoSrc"][data-v="mine"]')); click($('[data-act="todoSrc"][data-v="mine"]')); await until(() => $('[data-act="tdView"][data-v="timeline"]'));
+  click($('[data-act="view"][data-v="today"]')); await until(() => $('.vtabs [data-act="tdView"][data-v="timeline"]'));
   click($('[data-act="tdView"][data-v="chain"]')); check('이어보기: 할 일마다 연결한 문서와 지금 할 것이 한 줄로 보임', await until(() => $$('#tdList .mf-r').length >= 3) && !BAD.test(text($('#tdList'))), text($('#tdList')).slice(0, 160));
   { const b = $('#tdList [data-act="tdPpQuick"][data-id="td903"][data-i="0"]'), who = b && b.getAttribute('aria-label'); click(b); const ok = await until(() => { const x = $('#tdList [data-act="tdPpQuick"][data-id="td903"][data-i="0"]'); return x && x.getAttribute('aria-pressed') === 'true' ? x : null; }, 5000); check('이어보기: 관계자를 누르면 확인 표시가 남고 다음 사람 차례가 됨', /확인 전/.test(who || '') && !!ok && $('#tdList [data-act="tdPpQuick"][data-id="td903"][data-i="1"]').classList.contains('cur'), who + ' / ' + text($('#tdList')).slice(0, 120)); }
   click($('#tdList [data-act="tdSel"][data-id="td903"]')); await until(() => $('#tdePp'), 3000); { const i = $('#tdePerson'); i.value = '예시담당 주임'; i.dispatchEvent(new Event('input', {bubbles: true, composed: true})); click($('[data-act="tdPpAdd"]')); await wait(150); check('할 일 자세히: 관계자를 넣고 확인 상태가 보임', $$('#tdePp .td-pp li').length === 3 && /1\/3 확인/.test(text($('#tdePp'))) && /예시담당 주임/.test(text($('#tdePp'))), text($('#tdePp')).slice(0, 160)); click($('[data-act="tdPpDel"][data-i="2"]')); await wait(100); click($('[data-act="tdSave"]')); await wait(900); click($('[data-act="tdClose"]')); await wait(300); if ($('#tdEd')) { const y = $$('#overlay button').find(b => /버리|저장하지/.test(text(b))); if (y) click(y); await wait(300); } }
-  click($('[data-act="tdView"][data-v="route"]')); await until(() => $$('#tdList .mr-p').length >= 3 && $$('#trWire path').length > 0, 8000);
-  check('결재 진행: 결재선의 사람과 문서가 이어지고 지금 차례가 표시됨', $$('#tdList .mr-p').length >= 3 && $$('#trWire path.lit').length >= 1 && /차례/.test(text($('.mf-route'))) && !BAD.test(text($('#tdList'))), text($('#tdList')).slice(0, 200));
+  click($('[data-act="tdView"][data-v="route"]')); await until(() => $$('#tdList .mr-p').length >= 3 && $$('#trMap path').length > 0, 8000);
+  check('결재 진행: 결재선의 사람과 문서가 이어지고 지금 차례가 표시됨', $$('#tdList .mr-p').length >= 3 && $$('#trMap path.lit').length >= 1 && /차례/.test(text($('.mf-route'))) && !BAD.test(text($('#tdList'))), text($('#tdList')).slice(0, 200));
   { const n = Number(($('#tdList [data-act="trSel"][data-v="going"] .c') || {}).textContent); click($('#tdList .seg [data-act="trSel"][data-v="going"]')); await wait(200); check('결재 중만 고르면 그 수만큼 보임', n > 0 && $$('.mf-route .mf-r').length === n, `${n} / ${$$('.mf-route .mf-r').length}`); }
   click($('[data-act="tdView"][data-v="timeline"]'));
-  check('일정표에 기간 막대가 보임', await until(() => $$('.tl-bar').length >= 2), $$('.tl-bar').length);
-  click($('[data-act="tdView"][data-v="list"]')); await wait(200);
+  check('일정표에 할 일이 날짜 위의 막대로 보이고 지금 시각이 흐름', await until(() => $$('.rv-i').length >= 5) && /^\d\d:\d\d:\d\d$/.test(text($('.rv-now b'))) && !BAD.test($$('.rv-l').map(text).join()), $$('.rv-i').length + ' ' + text($('.rv-now b')));
+  { const px = () => Number($('.rv').style.getPropertyValue('--px')), a = px(); click($('[data-act="rvZoom"][data-v="w"]')); await wait(150); const b = px(); click($('[data-act="rvZoom"][data-v="m"]')); await wait(150); check('일정표를 확대·축소함', b > a * 1.5 && Math.abs(px() - a) < 1, a + ' → ' + b); }
+  { const el = $('.rv'), i = $('.rv-i[data-id="td909"]'), bar = i.querySelector('.rv-bar'), q = bar.getBoundingClientRect(), px = Number(el.style.getPropertyValue('--px')), was = text(i.querySelector('small')), ev = (t, x) => bar.dispatchEvent(new PointerEvent(t, {bubbles: true, composed: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: q.top + 4})), cap = el.setPointerCapture; el.setPointerCapture = () => {};
+    const drag = () => { ev('pointerdown', q.left + 4); ev('pointermove', q.left + 20); ev('pointermove', q.left + 4 + px * 2); ev('pointerup', q.left + 4 + px * 2); }; drag(); await wait(150); const said = text($('.rv-ask')); check('막대를 끌면 기한을 바꿀지 묻고, 누르기 전에는 저장하지 않음', !$('.rv-ask').hidden && /바꿀까요/.test(said), said); click($('[data-act="rvNo"]')); await wait(150); check('[그대로]를 누르면 제자리로 돌아감', $('.rv-ask').hidden && text(i.querySelector('small')) === was, text(i.querySelector('small'))); el.setPointerCapture = cap; }
+  click($('.vtabs [data-v="today"]')); await until(() => $('[data-act="todoSrc"][data-v="mine"]')); click($('[data-act="todoSrc"][data-v="mine"]')); await until(() => $('[data-act="tdBulk"]')); await wait(200);
   click($('[data-act="tdBulk"]'));
   const bulk = await until(() => $('#tdeBulk'));
   if (bulk) { bulk.value = '- 자료 준비 금요일\n- 결과보고 11/24~11/28 !긴급'; bulk.dispatchEvent(new Event('input', {bubbles: true, composed: true})); }
