@@ -23,8 +23,8 @@
     const todos = TD.list && (!TD.who || TD.who === currentKey) ? TD.list : null, me = String((S.raw.principal && S.raw.principal.empSeq) || '');
     if (!todos) unknown.todo = TD.err ? no : '읽는 중입니다'; else if (TD.cached || TD.err) unknown.todo = '지난번에 읽은 목록입니다'; else if (TD.complete === false) unknown.todo = '일부만 읽었습니다';
     const mine = apps ? (apps.apps || []).filter(x => String(x.empCd) === String(apps.me) && x.deleteReqYn !== 'Y' && x.docdelYn !== 'N') : [];
-    const items = R.monItems({today: today(), actions: S.a.actions.map(x => ({...x, mark: mark(x), markAt: markAt(x.key)})),
-      going: R.stalledSubmitted(docs, new Date(), {days: 0, holidays: (d.schedule && d.schedule.holidays) || []}), submitted: docs, mails: (d.mail && d.mail.inbox && d.mail.inbox.records) || [],
+    const items = R.monItems({today: today(), me: (S.raw.principal && S.raw.principal.name) || '', actions: S.a.actions.map(x => ({...x, mark: mark(x), markAt: markAt(x.key)})),
+      going: R.stalledSubmitted(docs, new Date(), {days: 0, receipts: true, holidays: (d.schedule && d.schedule.holidays) || []}), submitted: docs, mails: (d.mail && d.mail.inbox && d.mail.inbox.records) || [],
       todos: (todos || []).map(t => (t.done || t.mine || !t.owner || !me || t.owner === me ? t : {...t, away: t.ownerName || '다른 담당자'})), apps: mine.map(x => ({id: [x.appDt, x.appSq, x.startDt].join('-'), title: `${ymd8(x.startDt).slice(5).replace('-', '/')} ${x.atNm || '근태 신청'}`, pending: String(x.approState) === '0', asked: x.appDt || '', start: x.startDt, doc: x.title || ''})), reservations: m.res || [], evidence: ev});
     return {items, unknown};
   }
@@ -36,7 +36,7 @@
   function monMapHtml(g, items, unknown) {
     const m = monState(), lay = R.monLayout(g, items, m.sel), ag = R.monAgents({msg: monMsg(), runs: monRuns, labels: monLabels()}), dim = id => m.sel && !lay.lit.has(id);
     const node = (c, n) => {
-      const a = c.id === 'agent' ? ag[n.id.slice(6)] : null, sub = n.unknown ? n.unknown : a ? (a.live ? `일하는 중 · ${a.text}` : a.at ? `${monHm(a.at)} ${a.text}${a.state === 'err' ? ' 실패' : ''}` : '지금은 쉬는 중') : n.stuck ? `${n.stuck}건이 ${R.MON_STUCK_DAYS}일 이상 멈춤` : '';
+      const a = c.id === 'agent' ? ag[n.id.slice(6)] : null, sub = n.unknown ? n.unknown : a ? (a.live ? `일하는 중 · ${a.text}` : a.at ? `${monHm(a.at)} ${a.text}${a.state === 'err' ? ' 실패' : ''}` : '지금은 쉬는 중') : n.stuck ? `${n.stuck}건이 ${R.MON_STUCK_DAYS}일 이상 지남` : '';
       const cnt = n.unknown && !n.n ? '?' : n.n, part = m.sel && m.sel !== n.id && lay.part[n.id] && lay.part[n.id] !== n.n ? lay.part[n.id] : 0;
       return `<button type="button" class="mon-n${n.tone ? ' t-' + n.tone : ''}${m.sel === n.id ? ' on' : ''}${dim(n.id) ? ' dim' : ''}${a && a.live ? ' live' : ''}" style="top:${lay.y[n.id] - R.MON_NODE_H / 2}px" data-act="monPick" data-v="${esc(n.id)}" aria-pressed="${m.sel === n.id}" aria-label="${esc(`${c.label} ${n.label}, ${cnt === '?' ? '확인 불가' : part ? `${n.n}건 가운데 ${part}건` : cnt + '건'}${sub ? ', ' + sub : ''}`)}"${sub ? ` title="${esc(sub)}"` : ''}><span class="mon-t"><b>${esc(n.label)}</b>${sub ? `<small${n.unknown || n.stuck || (a && a.state === 'err' && !a.live) ? ' class="warn"' : ''}>${esc(sub)}</small>` : ''}</span><i>${part ? `${esc(part)}<s>/${esc(n.n)}</s>` : esc(cnt)}</i></button>`;
     };
@@ -48,10 +48,10 @@
   function monListHtml(g, items, unknown) {
     const m = monState(), n = monNodeOf(g, m.sel), stage = Object.fromEntries(R.MON_STAGE.map(s => [s.id, s.label])), src = Object.fromEntries(R.MON_SRC.map(s => [s.id, s.label]));
     const first = [...items.filter(x => x.stage === 'now'), ...R.monStuck(items)], list = n ? R.monSort(items.filter(x => g.of(x, n.id))) : first, lim = m.all ? 200 : 8, tone = {now: 'hi', check: 'md', done: 'ok'};
-    const word = x => (!n && x.stage === 'other' ? '멈춤' : stage[x.stage]);
+    const word = x => (!n && x.stage === 'other' ? '오래됨' : stage[x.stage]);
     const row = (x, i, l) => `<li><button type="button" class="mon-r" ${!x.open ? 'disabled' : x.open.act === 'todo' ? `data-act="monTodo" data-v="${esc(x.open.v)}"` : `data-act="${esc(x.open.act)}" data-v="${esc(x.open.v)}"`}><span class="mon-s ${tone[x.stage] || ''}"><span${(n && n.col.id === 'stage') || (i && l[i - 1].stage === x.stage) ? ' class="vh"' : ''}>${esc(word(x))}</span></span><span class="mon-x"><b class="ch-li-t">${esc(x.title)}</b><small>${esc([src[x.src], x.who, x.what].filter(Boolean).join(' · '))}</small></span><span class="mon-d">${x.days === null || x.n > 1 ? '' : x.stage === 'done' ? (x.days ? `${x.days}일 전` : '오늘 끝냄') : x.days ? `${x.days}일째` : '오늘'}</span></button></li>`;
     const why = n && n.unknown ? `<p class="muted">${esc(n.label)}: ${esc(n.unknown)}${n.id === 'src:money' ? ' <button type="button" class="btn sm" data-act="expAudit">지출 점검 열기</button>' : ''}</p>` : '';
-    return `<h2 tabindex="-1">${n ? `${esc(n.label)} <span class="muted">${esc(n.n)}건</span>` : '먼저 볼 것'}${n ? '<button type="button" class="btn sm ghost" data-act="monPick" data-v="">전체 보기</button>' : ''}</h2>${why}${list.length ? `<ul class="mon-l">${list.slice(0, lim).map(row).join('')}</ul>${list.length > lim ? `<button type="button" class="btn sm" data-act="monMore">${list.length - lim}줄 더 보기</button>` : ''}` : why ? '' : `<p class="muted">${n ? '여기에는 지금 일이 없습니다.' : '바로 처리할 일과 멈춘 일이 없습니다.'}</p>`}`;
+    return `<h2 tabindex="-1">${n ? `${esc(n.label)} <span class="muted">${esc(n.n)}건</span>` : '먼저 볼 것'}${n ? '<button type="button" class="btn sm ghost" data-act="monPick" data-v="">전체 보기</button>' : ''}</h2>${why}${list.length ? `<ul class="mon-l">${list.slice(0, lim).map(row).join('')}</ul>${list.length > lim ? `<button type="button" class="btn sm" data-act="monMore">${list.length - lim}줄 더 보기</button>` : ''}` : why ? '' : `<p class="muted">${n ? '여기에는 지금 일이 없습니다.' : '바로 처리할 일과 오래 기다린 일이 없습니다.'}</p>`}`;
   }
   function monLogHtml() {
     const m = monState(), agent = m.sel.startsWith('agent:') ? m.sel.slice(6) : '', rows = R.monLog({arrivals: S.activity || [], history: typeof getActionHistory === 'function' ? getActionHistory() : [], runs: monRuns, autos: typeof autoList === 'function' ? autoList() : [], labels: monLabels(), agent});
@@ -60,7 +60,7 @@
   function monParts() {
     const {items, unknown} = monGather(), g = R.monGraph(items, {unknown}), m = monState(), s = g.summary, miss = Object.keys(unknown).length;
     if (m.sel && !monNodeOf(g, m.sel)) m.sel = ''; // 고른 사람이 목록에서 빠졌다
-    const line = `내 차례 <b>${esc(s.me)}건</b>${s.todo ? `(개인 할 일 ${esc(s.todo)}건 포함)` : ''}${s.now ? `, 바로 처리 <b class="err">${esc(s.now)}건</b>` : ''} · 기다리는 일 <b>${esc(s.other)}건</b>${s.later ? `(내가 미룬 ${esc(s.later)}건 포함)` : ''}${s.oldest ? ` · <button type="button" class="mon-stuck" data-act="monStuck">멈춘 일 ${esc(s.stuck)}건, 가장 오래 ${esc(s.oldest.days)}일째 ${esc(s.oldest.who)}</button>` : ''} · 최근 ${R.MON_DONE_DAYS}일 일 가운데 끝난 것 <b>${esc(s.done)}건</b>${miss ? ` · 확인하지 못한 곳 <b>${esc(miss)}곳</b>` : ''}`;
+    const line = `내 차례 <b>${esc(s.me)}건</b>${s.todo ? `(개인 할 일 ${esc(s.todo)}건 포함)` : ''}${s.now ? `, 바로 처리 <b class="err">${esc(s.now)}건</b>` : ''} · 기다리는 일 <b>${esc(s.other)}건</b>${s.later ? `(내가 미룬 ${esc(s.later)}건 포함)` : ''}${s.oldest ? ` · <button type="button" class="mon-stuck" data-act="monStuck">${esc(R.MON_STUCK_DAYS)}일 이상 지난 일 ${esc(s.stuck)}건, 가장 오래된 것은 ${esc(s.oldest.days)}일째이고 지금 ${esc(s.oldest.who)} 차례</button>` : ''} · 최근 ${R.MON_DONE_DAYS}일 일 가운데 끝난 것 <b>${esc(s.done)}건</b>${miss ? ` · 확인하지 못한 곳 <b>${esc(miss)}곳</b>` : ''}`;
     return {line, map: monMapHtml(g, items, unknown), list: monListHtml(g, items, unknown), log: monLogHtml()};
   }
   function vMonitor() {
@@ -102,7 +102,7 @@
       if (GW.teamPlanned) { try { await loadApps(); } catch { /* 읽지 못한 곳으로 적힌다 */ } }
       const {items, unknown} = monGather(), g = R.monGraph(items, {unknown}), s = g.summary, stage = Object.fromEntries(R.MON_STAGE.map(x => [x.id, x.label])), miss = Object.keys(unknown).map(k => R.MON_SRC.find(x => x.id === k).label);
       const rows = R.monSort(a.stage || a.who ? items.filter(x => (!a.stage || x.stage === a.stage) && (!a.who || x.who.includes(String(a.who).trim()))) : [...items.filter(x => x.stage === 'now'), ...R.monStuck(items)]), lim = chatLim(a.limit, 10, 30);
-      return {ok: true, text: `지금 내 차례는 ${s.me}건(바로 처리 ${s.now}건), 다른 사람을 기다리는 일은 ${s.other - s.later}건입니다.${s.later ? ` 내가 미룬 일이 ${s.later}건 더 있습니다.` : ''} ${R.MON_STUCK_DAYS}일 이상 멈춘 일은 ${s.stuck}건, 최근 ${R.MON_DONE_DAYS}일 일 가운데 끝난 것은 ${s.done}건입니다.${miss.length ? ` 모두 확인하지 못한 곳: ${miss.join(', ')}.` : ''}`, data: {count: rows.length, me: s.me, now: s.now, other: s.other, stuck: s.stuck, done: s.done, partial: miss.length > 0},
+      return {ok: true, text: `지금 내 차례는 ${s.me}건(바로 처리 ${s.now}건), 다른 사람을 기다리는 일은 ${s.other - s.later}건입니다.${s.later ? ` 내가 미룬 일이 ${s.later}건 더 있습니다.` : ''} 그 가운데 ${R.MON_STUCK_DAYS}일 이상 지난 것은 ${s.stuck}건, 최근 ${R.MON_DONE_DAYS}일 일 가운데 끝난 것은 ${s.done}건입니다.${miss.length ? ` 모두 확인하지 못한 곳: ${miss.join(', ')}.` : ''}`, data: {count: rows.length, me: s.me, now: s.now, other: s.other, stuck: s.stuck, done: s.done, partial: miss.length > 0},
         cards: [...(rows.length ? [{type: 'list', title: a.stage ? stage[a.stage] : a.who ? '차례인 일' : '먼저 볼 것', items: rows.slice(0, lim).map(x => ({title: x.title, sub: [x.who, x.what, x.days ? `${x.days}일${x.stage === 'done' ? ' 전' : '째'}` : ''].filter(Boolean).join(' · '), badge: stage[x.stage], tone: x.stage === 'now' ? 'urgent' : 'info', ...(x.open && x.open.act.startsWith('chatOpen') ? {act: x.open} : {})})), more: Math.max(0, rows.length - lim)}] : []), {type: 'nav', label: '업무 흐름 화면 열기', view: 'monitor'}]};
     },
   });

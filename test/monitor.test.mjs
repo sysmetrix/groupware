@@ -66,6 +66,10 @@ test('날짜를 지어내지 않는다: 앞날은 오늘이 아니고, 끝난 �
   const l = monItems({today: T, actions: [{key: 'leave:x', type: 'leave', scope: 'ref', state: 'info', title: '휴가', when: '2026-12-31', ref: {}}, doc('1', 'pending', 'urgent', {mark: 'done', markAt: '2026-12-25'}), doc('2', 'pending', 'urgent', {mark: 'done', markAt: '2026-12-01'})], submitted: [{docId: '9', title: '끝난 문서', status: '결재완료(예시)', date: '2026-12-22'}]});
   assert.equal(of(l, 'leave:x').days, null); assert.equal(of(l, 'doc:9').days, null); assert.match(of(l, 'doc:9').what, /12\/22 문서/); assert.deepEqual([of(l, 'doc:1').stage, of(l, 'doc:1').days, /남아 있음/.test(of(l, 'doc:1').what)], ['done', 1, true]); assert.equal(of(l, 'doc:2'), undefined);
 });
+test('결재 차례: 다음 결재자가 나면 내 차례이고, 접수해 올린 문서도 보이며, 모르면 확인 불가다', () => {
+  const l = monItems({today: T, me: '예시본인', going: [{docId: '1', title: '가', who: '예시본인', age: 0}, {docId: '2', title: '나', who: '예시부장', age: 0, form: '접수문서'}, {docId: '3', title: '다', who: '', age: 0}]}), h = monGraph(l).cols[3].nodes.map(n => n.label);
+  assert.equal(of(l, 'doc:1').stage, 'now'); assert.match(of(l, 'doc:2').what, /접수한 문서/); assert.equal(of(l, 'doc:3').who, '결재자 확인 불가'); assert.ok(!h.includes('예시본인'));
+});
 test('다른 사람이 맡은 할 일은 내 차례가 아니고, 내가 미룬 일은 따로 적는다', () => {
   const l = monItems({today: T, todos: [{id: 'a', title: '맡긴 일', due: '2026-12-20', away: '예시대리'}, {id: 'b', title: '내 일', due: T}], actions: [doc('5', 'myReceipt', 'todo', {mark: 'later'})]}), s = monGraph(l).summary; assert.equal(of(l, 'todo:a').who, '예시대리'); assert.deepEqual([s.me, s.todo, s.other, s.later, s.stuck], [1, 1, 2, 1, 0]);
 });

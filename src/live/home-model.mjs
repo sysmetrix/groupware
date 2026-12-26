@@ -431,23 +431,25 @@ export function homeTimedQuestion(nowMin, wh, workday = true) {
 // ---------------------------------------------------------------------------
 // 홈: 내 상신문서 결재 지연, 퇴근 정리
 // ---------------------------------------------------------------------------
-// 내 상신문서 중 결재가 끝나지 않았는데 오래 머문 것. 상태 문구 예: "결재중(결재자 이름)"
+// 내 상신문서 중 결재가 끝나지 않았는데 오래 머문 것. 상태 문구의 괄호 안 이름은 마지막으로 처리한 사람이고(막 올렸으면 나),
+// 지금 결재할 사람은 approver 칸이다(2026-12-26 실제 자료: 결재 중 4건 모두 결재라인의 다음 사람, 끝난 216건은 빈칸). who 는 지금 차례인 사람이며 모르면 ''.
+// receipts: 내가 접수해 결재가 도는 문서도 넣는다(업무 흐름).
 // 결재중인지는 상신문서 목록의 상태 칩과 같은 기준(approvalStatus)으로 본다(상신대기·취소·삭제·부결은 아니다).
 // age·days 는 근무일로 센다(주말, 법정 공휴일, holidays 로 받은 그룹웨어 휴일은 빼고). 내가 접수한 문서는 내가 올린 것이 아니라 뺀다.
-export function stalledSubmitted(docs = [], now = new Date(), {days = 2, holidays = []} = {}) {
+export function stalledSubmitted(docs = [], now = new Date(), {days = 2, holidays = [], receipts = false} = {}) {
   const t0 = kstNow(now).date, today = dayNumber(t0), y = Number(t0.slice(0, 4));
   const off = new Set([...workHoursKrHolidays(`${y - 1}0101`, `${y}1231`), ...(Array.isArray(holidays) ? holidays : [])].map(h => String(h && h.date ? h.date : h).replace(/\D/g, '').slice(0, 8)));
   const workdays = from => { let n = 0; for (let i = Math.max(from, today - 400) + 1; i <= today; i++) { const x = new Date(i * 86400000), w = x.getUTCDay(); if (w && w !== 6 && !off.has(x.toISOString().slice(0, 10).replace(/-/g, ''))) n++; } return n; };
   const out = [];
   for (const d of Array.isArray(docs) ? docs : []) {
-    if (!d || d.form === '접수문서') continue;
+    if (!d || (d.form === '접수문서' && !receipts)) continue;
     const st = String(d.status || ''), info = approvalStatus(d);
     if (info.kind !== 'going') continue;
     const m = String(d.date || '').match(/^(\d{4}-\d{2}-\d{2})/);
     if (!m) continue;
     const age = workdays(dayNumber(m[1]));
     if (age < days) continue;
-    out.push({docId: d.docId || '', title: String(d.title || '').slice(0, 80), docNo: d.docNo || '', form: d.form || '', status: st, who: info.who, age, date: m[1], url: d.url || ''});
+    out.push({docId: d.docId || '', title: String(d.title || '').slice(0, 80), docNo: d.docNo || '', form: d.form || '', status: st, who: String(d.approver || '').trim(), age, date: m[1], url: d.url || ''});
   }
   return out.sort((a, b) => b.age - a.age);
 }

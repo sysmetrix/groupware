@@ -695,7 +695,7 @@ test('review v5.6 fixes: planned range clip, half-day keys, strict amounts, real
 
 test('home day helpers: stalled submissions', () => {
   const now = new Date('2026-11-09T17:40:00+09:00');
-  const docs = [{title: '가', status: '결재중(이가람)', date: '2026-11-04 10:00:00'}, {title: '나', status: '결재완료(홍길동)', date: '2026-10-01 10:00:00'}, {title: '다', status: '결재중(홍길동)', date: '2026-11-09 08:00:00'}, {title: '라', status: '반려(이가람)', date: '2026-10-20 10:00:00'}];
+  const docs = [{title: '가', status: '결재중(홍길동)', approver: '이가람', date: '2026-11-04 10:00:00'}, {title: '나', status: '결재완료(홍길동)', date: '2026-10-01 10:00:00'}, {title: '다', status: '결재중(홍길동)', date: '2026-11-09 08:00:00'}, {title: '라', status: '반려(이가람)', date: '2026-10-20 10:00:00'}];
   const s = stalledSubmitted(docs, now);
   assert.equal(s.length, 1); assert.equal(s[0].who, '이가람'); assert.equal(s[0].age, 3); // 근무일로 센다(주말 제외)
 });
