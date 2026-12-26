@@ -210,11 +210,11 @@
   const lastYearRow = (r, year) => { if (!year || Number(year) >= Number(day(0).slice(0, 4))) return r; const budget = Math.round(r.budget * 0.9), executed = Math.round(r.budget * 0.88); return {...r, budget, executed, balance: budget - executed, rate: +(executed / budget * 100).toFixed(3)}; };
   function budgetTable(t, opt = {}) {
     const b = BUDGETS[t.project] || BUDGETS.Y101;
-    const all = bRows(b.rows);
+    const year = Number(opt.year || t.year || day(0).slice(0, 4));
+    const all = bRows(b.rows).map(r => lastYearRow(r, year));
     const rows = t.filter ? all.filter(r => r.path.split('|').includes(t.filter)) : all;
     const top = all.filter(r => r.level === '관');
     const budget = top.reduce((s, r) => s + r.budget, 0), executed = top.reduce((s, r) => s + r.executed, 0);
-    const year = Number(opt.year || t.year || day(0).slice(0, 4));
     if (year < Number(day(0).slice(0, 4)) - 1) return {project: t.project, label: t.label || b.name, filter: t.filter || '', year, gisu: String(year - 2014), period: '누계', total: null, rows: [], rowCount: 0}; // 자료가 없는 해
     return {project: t.project, label: t.label || b.name, filter: t.filter || '', year, gisu: String(year - 2014), period: '누계', total: {code: t.project, name: '합계', level: '계', path: '', budget, executed, balance: budget - executed, rate: +(executed / budget * 100).toFixed(3)}, rows, rowCount: all.length};
   }
@@ -359,7 +359,7 @@
     call: notHere('그룹웨어 API를 부를'),
     budgetCatalog: async () => { await wait(); return Object.entries(BUDGETS).map(([project, b]) => ({project, name: b.name})); },
     budgetProject: async (t, opt = {}) => { await wait(); return budgetTable(t, opt); },
-    budgetAll: async ({year} = {}) => { await wait(300); return {year: Number(year || day(0).slice(0, 4)), projects: Object.entries(BUDGETS).map(([project, b]) => ({project, name: b.name, rows: bRows(b.rows).map(r => lastYearRow(r, year))})), empty: [bRow(['사1111140', '국외여비', '세', '사11|사111|사1111140|', 1, 0])].map(r => ({...r, budget: 0, balance: 0, rate: 0})), names: Object.fromEntries(Object.values(BUDGETS).flatMap(b => bRows(b.rows).map(r => [r.code, r.name]))), emptyError: '', at: Date.now()}; },
+    budgetAll: async ({year} = {}) => { await wait(300); return {year: Number(year || day(0).slice(0, 4)), projects: Object.entries(BUDGETS).map(([project, b]) => ({project, name: b.name, rows: Number(year || 9999) < Number(day(0).slice(0, 4)) - 1 ? [] : bRows(b.rows).map(r => lastYearRow(r, year))})), empty: [bRow(['사1111140', '국외여비', '세', '사11|사111|사1111140|', 1, 0])].map(r => ({...r, budget: 0, balance: 0, rate: 0})), names: Object.fromEntries(Object.values(BUDGETS).flatMap(b => bRows(b.rows).map(r => [r.code, r.name]))), emptyError: '', at: Date.now()}; },
     budgetLedger: async ({project, bgtCd} = {}) => { await wait(240); return ledger(project, bgtCd); },
     budgetMonthly: async ({project, code, year} = {}) => {
       await wait(240);

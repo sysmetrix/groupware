@@ -60,7 +60,7 @@
   function focusKeep(el) {
     const f = root.activeElement;
     // v1.127: 정책 동향 직접 입력칸은 글을 쓰는 중에 화면이 다시 그려져도 초점과 커서 자리를 지킨다
-    if (f && /^(pol(Custom|AgeFrom|AgeTo|PastQ)|gcalQ)$/.test(f.id || '') && el.contains(f)) return {input: f.id, s: f.selectionStart, e: f.selectionEnd};
+    if (f && /^(pol(Custom|AgeFrom|AgeTo|PastQ)|gcalQ|bAllFilter|bq)$/.test(f.id || '') && el.contains(f)) return {input: f.id, s: f.selectionStart, e: f.selectionEnd};
     if (!f || !el.contains(f) || f.closest('[role=tab]') || !f.dataset || !f.dataset.act) return null;
     const ok = f.tagName === 'BUTTON' || f.tagName === 'A' || f.getAttribute('role') === 'button' || (f.tagName === 'INPUT' && /^(checkbox|radio)$/.test(f.type));
     return ok ? {sig: focusSig(f), label: focusLabel(f), tag: f.tagName} : null;
@@ -90,7 +90,7 @@
   // v1.126(사용자 요청 2026-12-11): 결재·문서유통은 늘 '내 상신문서'부터 연다(v1.50의 '처리할 문서가 있는 대기 탭부터'를 되돌림).
   // 다른 탭이 필요한 곳(홈의 '결재 대기' 등)은 go() 뒤에 S.apTab을 다시 정한다.
   function viewDefaults(v) {
-    if (v !== 'budget' && typeof applyDeferredBudgetInvalidation === 'function') applyDeferredBudgetInvalidation();
+    if (typeof applyDeferredBudgetInvalidation === 'function') applyDeferredBudgetInvalidation(); // 예산 화면을 드나들 때 새로 읽게 한다
     if (v === 'approval') { S.apTab = 'submitted'; S.apTabPinned = false; } // v1.126: 들어오면 내 상신문서부터(처리 대기 탭은 오른쪽, 내 접수 대기가 있으면 탭만 강조)
     if (v === 'settings' && S.view !== 'gsync' && typeof settingsEnter === 'function') settingsEnter();
     // v1.219: 일정·예약과 근태·연차 사이를 오갈 때는 보던 달과 날짜를 둔다. 홈 등 다른 화면을 거쳐 들어오면 오늘부터.

@@ -329,9 +329,10 @@
       const qn = q.replace(/\s+/g, ''), units = qn.length >= 3 ? recs.filter(r => !r.empty && (r.level === '항' || r.level === '관') && r.name.replace(/\s+/g, '').includes(qn)) : [];
       const unit = units.length === 1 ? units[0] : null;
       const unitTxt = unit ? `${unit.name}(${unit.projectName || unit.project}) ${unit.level} 과목: 예산 ${won(unit.budget)}원 · 집행 ${won(unit.executed)}원(${pct(unit.rate)}) · 잔액 ${won(unit.balance)}원입니다.\n` : '';
-      const st = !unit && qn.length >= 2 && typeof R.budgetByStat === 'function' ? R.budgetByStat(all).find(g => g.code && (g.name.replace(/\s+/g, '') === qn || g.code === qn)) : null;
+      const sn = qn.replace(/재단|전체|통계목|합계/g, ''), st = !unit && sn.length >= 2 && typeof R.budgetByStat === 'function' ? R.budgetByStat(all).find(g => g.code && (g.name.replace(/\s+/g, '') === sn || g.code === sn)) : null;
       const statTxt = st ? `재단 전체 ${st.name}(${st.code}): 예산 ${won(st.budget)}원 · 집행 ${won(st.executed)}원(${pct(typeof R.budgetRate === 'function' ? R.budgetRate(st.executed, st.budget) : 0)}) · 잔액 ${won(st.left)}원, 사업 ${st.rows.length}개입니다.\n` : '';
       const limit = failed ? `\n확인 제한: 사업 ${failed}개는 읽지 못해 결과에서 빠졌을 수 있습니다.` : '';
+      if (!res.rows.length && st) return {ok: true, text: statTxt.trim() + limit, data: {count: 1}, cards: [nav]};
       if (!res.rows.length) return {ok: true, text: `“${q}”에 해당하는 예산 과목을 찾지 못했습니다. 과목 이름의 일부나 사업 코드로 다시 물어봐 주세요.${limit}`, data: {count: 0}, cards: [nav]};
       { const seen = new Map(); for (const r of res.rows) { const k = `${r.project}|${r.budget}|${r.executed}|${r.balance}`, p = seen.get(k); if (!p || (({세: 3, 목: 2, 항: 1, 관: 0})[r.level] || 0) > (({세: 3, 목: 2, 항: 1, 관: 0})[p.level] || 0)) seen.set(k, r); } const kept = [...seen.values()]; if (kept.length < res.rows.length) { res = {...res, rows: kept, total: res.total - (res.rows.length - kept.length)}; if (deptNote) deptNote = deptNote.replace(/에서는 \d+건/, `에서는 ${res.total}건`); } }
       const top = res.rows[0];

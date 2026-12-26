@@ -258,6 +258,7 @@ export function homeBudgetLine({unknown = false, why = '', cards = null, money =
   if (!cards || cards.empty) return {text: '관심 사업 없음 · 예산 화면에서 내 사업에 별을 누르면 여기에 보입니다', tone: 'info'};
   const t = cards.total;
   if (!t && (cards.items || []).length && cards.items.every(x => x.label === '자료 없음')) return {text: '올해 예산 자료가 아직 그룹웨어에 없습니다', tone: 'info'};
+  if (!t && (cards.items || []).some(x => x.label === '단위사업 없음')) return {text: '올해 예산에 없는 단위사업이 있습니다 · 예산 화면에서 다시 골라 주세요', tone: 'warn'};
   if (!t) return {text: '관심 사업 예산을 읽지 못했습니다', tone: 'warn'};
   const parts = [`집행 ${pct(t.rate)}`];
   if (deadline && deadline.label) parts.push(deadline.label); // v1.109.3: 올해 경과율 대신 회계마감(12/15)까지 남은 영업일
@@ -314,7 +315,7 @@ export function homeBudgetCards(projects = [], elapsedPct = null, nameOf = null)
     // 사업 전체를 담은 항목은 rows[0]이 첫 번째 관(款)일 뿐이라 사업 합계(total)를 쓴다
     const top = p.error || !Array.isArray(p.rows) ? null : !p.filter && p.total && Number.isFinite(Number(p.total.budget)) ? p.total : p.rows[0] || null;
     const budget = top ? Number(top.budget) : NaN, executed = top ? Number(top.executed) : NaN;
-    if (!p.error && Array.isArray(p.rows) && !p.rows.length && !top) return {...base, state: 'error', label: '자료 없음', tip: `${p.year ? p.year + '년 ' : ''}예산 자료가 아직 그룹웨어에 없습니다`};
+    if (!p.error && Array.isArray(p.rows) && !p.rows.length && !top) return Number(p.rowCount) > 0 ? {...base, state: 'error', label: '단위사업 없음', tip: `${p.year ? p.year + '년 ' : ''}예산에 이 단위사업이 없습니다. 예산 화면에서 다시 골라 주세요`} : {...base, state: 'error', label: '자료 없음', tip: `${p.year ? p.year + '년 ' : ''}예산 자료가 아직 그룹웨어에 없습니다`};
     if (!top || !Number.isFinite(budget) || !Number.isFinite(executed)) return {...base, state: 'error', label: '조회 실패', tip: '이 사업의 예산을 읽지 못했습니다'};
     if (!(budget > 0)) return {...base, state: 'error', label: '예산 0원', budget, executed, tip: '조회된 예산이 0원이라 집행률을 계산할 수 없습니다'};
     const left = budget - executed, rate = budgetRate(executed, budget);

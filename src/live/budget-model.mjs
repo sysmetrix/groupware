@@ -171,12 +171,13 @@ export function budgetLeftRows(all = {}) {
   }
   return out.sort((a, b) => (b.balance < 0) - (a.balance < 0) || (a.balance < 0 ? a.balance - b.balance : b.balance - a.balance));
 }
-/** 전년도에서 같은 과목 찾기. 과목 코드는 해마다 다른 사업에 다시 쓰이므로 코드와 이름이 모두 맞거나, 이름이 같은 과목이 하나뿐일 때만 짝짓는다. */
-export function budgetPrevFinder(prev) {
-  const by = new Map(((prev && prev.projects) || []).filter(p => !p.error).map(p => [p.project, p.rows || []]));
+/** 전년도에서 같은 과목 찾기. 과목 코드는 해마다 다른 사업에 다시 쓰이므로 코드와 이름이 모두 맞거나, 이름이 같은 과목이 두 해 모두 하나뿐일 때만 짝짓는다. */
+export function budgetPrevFinder(prev, cur = null) {
+  const index = x => new Map(((x && x.projects) || []).filter(p => !p.error).map(p => [p.project, p.rows || []])), by = index(prev), now = index(cur);
+  const same = (map, project, r) => (map.get(project) || []).filter(x => x.level === r.level && bgtSame(x.name) === bgtSame(r.name));
   return (project, r) => {
-    const list = (by.get(project) || []).filter(x => x.level === r.level && bgtSame(x.name) === bgtSame(r.name));
-    return list.find(x => x.code === r.code) || (list.length === 1 ? list[0] : null);
+    const list = same(by, project, r);
+    return list.find(x => x.code === r.code) || (list.length === 1 && same(now, project, r).length < 2 ? list[0] : null);
   };
 }
 /** 상위 과목 합계와 아래 단계(항·목·세) 합계, 예산−집행=잔액이 맞는지 본다. 다른 것만 돌려준다. 그 단계 줄이 아예 없는 사업은 견주지 않는다. */

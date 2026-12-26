@@ -53,7 +53,7 @@ for (const c of CASES) {
     const homeSrc = readWc('budget/budget-home.js').replaceAll('\r\n', '\n'), i = homeSrc.indexOf('  function budgetExportNow() {');
     const calls = {}, HOME_ACTS = {}, table = {};
     const ctx = vm.createContext({
-      R: {...R, docExportXlsx: t => { Object.assign(table, t); return new Uint8Array(1); }}, HOME_ACTS, Blob, today: () => '2026-12-22', budgetMode: () => 'detail', budgetBasis: y => `회계연도 ${y}`,
+      R: {...R, docExportXlsx: t => { Object.assign(table, t); return new Uint8Array(1); }}, HOME_ACTS, Blob, today: () => '2026-12-22', budgetMode: () => 'detail', BM: {q: ''}, budgetBasis: y => `회계연도 ${y}`,
       S: {budget: {busy: false, project: 'P1', table: {project: 'P1', year: 2026, rows: [row('세', 'S1', '여비', 'G1|S1')]}}},
       GW: {saveBlob: (blob, name) => { calls.name = name; }}, toast: () => {}, copyRich: (html, tsv) => { calls.rich = {html, tsv}; },
     });

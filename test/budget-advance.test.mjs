@@ -61,15 +61,40 @@ test('한글용 표: 특수문자를 막고 숫자는 쉼표·둘째 자리', ()
 });
 test('자동 새로고침은 예산 화면을 보는 동안 자료를 비우지 않고, 떠날 때 비운다', () => {
   assert.match(read('wc/core/data.js'), /deferBudgetInvalidation: deferRender \|\| \(silent && !!S\.open && S\.view === 'budget'\)/);
-  assert.match(read('wc/core/timers-keys.js'), /if \(S\.view !== 'budget'\) applyDeferredBudgetInvalidation\(\)/);
+  assert.match(read('wc/core/timers-keys.js'), /if \(!auto \|\| S\.view !== 'budget'\) applyDeferredBudgetInvalidation\(\)/); assert.match(read('wc/core/timers-keys.js'), /applyPendingRefresh\(\{auto: true\}\)/);
   const v = read('wc/core/views.js'), i = v.indexOf('  function viewDefaults(v) {'), fn = v.slice(i, v.indexOf('\n  }\n', i) + 5);
   const run = to => { let n = 0; vm.runInNewContext(fn + `;viewDefaults('${to}')`, {S: {}, applyDeferredBudgetInvalidation: () => { n++; }, today: () => '2026-12-22'}); return n; };
-  assert.equal(run('home'), 1); assert.equal(run('budget'), 0);
+  assert.equal(run('home'), 1); assert.equal(run('budget'), 1, '다른 화면에서 들어올 때도 옛 자료를 남기지 않는다');
 });
 test('새해: 자료가 아직 없는 것과 읽기 실패를 다르게 말한다', () => {
   assert.match(homeBudgetLine({cards: homeBudgetCards([{project: 'P', rows: []}])}).text, /아직 그룹웨어에 없습니다/);
   assert.match(homeBudgetLine({cards: homeBudgetCards([{project: 'P', error: 'X'}])}).text, /읽지 못했습니다/);
   assert.match(read('wc/budget/budget-home.js'), /예산에 이 단위사업/); assert.match(read('wc/budget/budget.js'), /예산에 이 단위사업/);
+});
+test('전년도 비교: 못 읽은 사업이 있으면 합계를 견주지 않고, 자료 없는 해는 0원으로 보지 않는다', () => {
+  const src = read('wc/budget/budget-home.js'), i = src.indexOf('  const bmPrev ='), code = src.slice(i, src.indexOf('  function vBudgetAll() {'));
+  const run = (prev, view = 'proj', all = ALL) => vm.runInNewContext(code + ';bmAllData()', {R, S: {budget: {all, prevAll: prev, prevOwner: 'u'}}, BM: {cmp: true, view, sort: 'order'}, bmPins: () => [], currentKey: 'u', GW: {}, esc: String});
+  const clean = {...ALL, projects: ALL.projects.slice(0, 3)}, last = {...clean, year: 2025};
+  assert.equal(run(last, 'proj', clean).total.prev.budget, 2000);
+  for (const view of ['proj', 'stat']) { const d = run(last, view); assert.equal(d.total.prev, null, '올해 못 읽은 사업이 있으면 합계 비교 생략'); assert.deepEqual([...d.gap], ['못읽음']); }
+  const half = {year: 2025, projects: [clean.projects[0], {project: 'P2', name: '나사업', rows: [], error: 'X'}]}, d = run(half, 'proj', clean);
+  assert.equal(d.list.find(x => x.code === 'P2').prevMiss, true); assert.equal(d.list.find(x => x.code === 'P1').prev.budget, 1500);
+  const none = run({year: 2025, projects: clean.projects.map(p => ({...p, rows: []}))}, 'proj', clean); assert.equal(none.noPrev, true); assert.equal(none.prev, null); assert.equal(none.total.prev, null);
+});
+test('전년도 응답: 연도를 바꾼 뒤 늦게 온 옛 응답은 버리고, 계정이 바뀌면 담지 않는다', async () => {
+  const src = read('wc/budget/budget-home.js'), i = src.indexOf('  const bmPrev ='), code = src.slice(i, src.indexOf('  const bmRowName ='));
+  const waits = [], b = {all: {year: 2026}}, ctx = {S: {budget: b, view: 'budget'}, GW: {budgetAll: () => new Promise(r => waits.push(r))}, budgetMode: () => 'all', renderMain() {}, currentKey: 'u', getUserKey: () => ctx.live, live: 'u'};
+  vm.createContext(ctx); vm.runInContext(code + ';this.load = loadBudgetPrev;', ctx);
+  const p1 = ctx.load(); b.prevReq++; b.prevBusy = 0; const p2 = ctx.load(); waits[1]({year: 2025, tag: 'new'}); await p2; waits[0]({year: 2025, tag: 'old'}); await p1;
+  assert.equal(b.prevAll.tag, 'new'); assert.equal(b.prevBusy, 0);
+  b.prevAll = null; const p3 = ctx.load(); ctx.live = 'v'; waits[2]({year: 2025}); await p3; assert.equal(b.prevAll, null); assert.equal(b.prevBusy, 0, '읽는 중 표시가 남지 않는다');
+});
+test('사업을 읽는 사이 사업만 바뀌면 멈추지 않고 바뀐 사업을 읽는다', async () => {
+  const src = read('wc/budget/budget.js'), code = src.slice(src.indexOf('  async function loadBudget()'), src.indexOf('  async function loadLedger('));
+  const asked = [], b = {project: 'A', filter: '', seq: 0, catalog: [{}]}, ctx = {S: {budget: b, view: 'budget', settings: {budget: []}}, GW: {budgetProject: async t => { asked.push(t.project); if (asked.length === 1) b.project = 'B'; return {project: t.project, rows: [{code: 'x', path: 'x'}]}; }}, renderMain() {}, loadLedger() {}};
+  vm.createContext(ctx); vm.runInContext(code + ';this.load = loadBudget', ctx); await ctx.load(); await new Promise(r => setImmediate(r));
+  assert.deepEqual(asked, ['A', 'B']); assert.equal(b.busy, false); assert.equal(b.table.project, 'B');
+  assert.match(read('wc/core/overlays.js'), /if \(go\('budget'\)\) HOME_ACTS\.bOpen/);
 });
 test('올해 경과율과 견주는 표시가 예산 차트·브리핑에 남아 있지 않다', () => {
   for (const f of ['wc/core/charts.js', 'briefing.mjs']) assert.doesNotMatch(read(f), /연간 경과/, f);
