@@ -66,7 +66,7 @@ export function chatRefine(text) {
 }
 
 // ---------- v1.0.0: 일정 잡기 ----------
-/** "내일 3시 김소연이랑 회의 잡아줘" → {date, start:'15:00', end:'16:00', title:'회의', memo:'함께: 김소연'}. 시각 1~7시는 오전·새벽이라고 하지 않으면 오후로 본다. */
+/** "내일 3시 남도현이랑 회의 잡아줘" → {date, start:'15:00', end:'16:00', title:'회의', memo:'함께: 남도현'}. 시각 1~7시는 오전·새벽이라고 하지 않으면 오후로 본다. */
 export function chatScheduleRequest(text, now = new Date()) {
   const t = chatNormalize(text);
   const dt = chatParseDate(t, now), rg = chatParseRange(t.replace(/(\d{1,2})\s*시\s*(?=[~\-–])/g, '$1시'));

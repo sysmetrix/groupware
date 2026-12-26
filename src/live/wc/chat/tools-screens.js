@@ -57,7 +57,7 @@
       let d; try { d = await GW.sentReceipts(); } catch (e) { return csFail('수신확인을', e, [nav]); }
       const ST = {read: '읽음', unread: '안 읽음', canceled: '발송취소', deleted: '삭제됨'}, n = d.rows.length, tail = '외부 주소는 읽어도 표시가 남지 않을 수 있습니다.';
       if (who) {
-        // "김지은 내 메일 읽었어?"는 끝 글자를 조사로 읽어 '김지'로 온다. 꼭 맞는 이름이 없을 때만 조사 한 글자가 더 붙은 이름을 본다.
+        // "남가은 내 메일 읽었어?"는 끝 글자를 조사로 읽어 '남가'로 온다. 꼭 맞는 이름이 없을 때만 조사 한 글자가 더 붙은 이름을 본다.
         const pickBy = f => d.rows.map(x => [x, x.people.find(f)]).filter(([, p]) => p), exact = pickBy(p => p.name === who), rows = exact.length ? exact : pickBy(p => p.name.length === who.length + 1 && p.name.startsWith(who) && /[은는이가도]$/.test(p.name));
         if (!rows.length) return {ok: true, text: `최근 보낸 ${n}통 가운데 받는 사람이 ${who}인 메일을 찾지 못했습니다.`, data: {count: 0}, cards: [nav]};
         const rank = p => (p.state === 'unread' ? 0 : ST[p.state] ? 2 : 1); rows.sort((x, y) => rank(x[1]) - rank(y[1])); // 안 읽은 메일이 '외 N건'에 숨지 않게 앞에 둔다

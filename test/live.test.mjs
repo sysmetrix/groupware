@@ -720,7 +720,7 @@ test('v0.30 usability: promo mail detection, command detection, palette/keyboard
   assert.match(wc, /S\.paletteOpen && \$\('#palq'\)/, 'palette keys only when the palette input exists');
   assert.match(wc, /c === 'KeyE'/, 'E marks done');
   assert.doesNotMatch(wc, /2026-11-14/, 'no hard-coded dates in commands');
-  assert.doesNotMatch(wc, /이하림 담당자|3번째 시트/, 'no fake sent-mail verification');
+  assert.doesNotMatch(wc, /남하람 담당자|3번째 시트/, 'no fake sent-mail verification');
   assert.match(wc, /id: 'overview'/, 'overview view reachable');
 });
 
