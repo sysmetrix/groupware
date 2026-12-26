@@ -67,7 +67,7 @@
       case 'refresh': refresh({announce: true}); break;
       case 'applyRefresh': applyPendingRefresh(); break;
       case 'relogin': if (!S.pane.dirty || confirm('처리 창에 입력 중인 내용이 있습니다. 그룹웨어를 새로 고치면 사라집니다. 계속할까요?')) location.reload(); break;
-      case 'close': if (leavePane()) close(); break;
+      case 'close': closeAsk(); break;
       case 'home': goHome(); break;
       case 'copyErrors': copyText((S.errors || []).map(x => `${new Date(x.at).toISOString()} ${x.where}: ${x.msg}`).join('\n')); break;
       case 'rowMenu': e.stopPropagation(); if (S.menuOpen === 'row:' + el.dataset.k) closeOverlay(); else { closeOverlay(); openMenu('row:' + el.dataset.k, el); } break;

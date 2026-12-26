@@ -66,6 +66,7 @@
       else if (S.view === 'today' && S.todoSrc !== 'gw' && typeof refreshQueue === 'function') refreshQueue();
       else if (S.view === 'home' && typeof homePartialRefresh === 'function') homePartialRefresh();
       else if (S.view === 'budget' && S.budget && S.budget.budgetTab === 'plan') renderMain();
+      if (typeof flowPaneSync === 'function') flowPaneSync();
     } catch (e) { logError('todo.render', e.message); }
   }
   // force: 쓰기 직후처럼 반드시 새 목록이 필요할 때. 읽는 중이면 그 뒤에 한 번 더 읽는다(낡은 목록을 돌려주지 않게).

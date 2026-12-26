@@ -96,6 +96,8 @@
     if (!noticed && S.settings.seenVersion !== VERSION) { const first = !S.settings.seenVersion || R.compareVersions(S.settings.seenVersion, VERSION) > 0; S.settings.seenVersion = VERSION; saveLocal(); if (!first) setTimeout(() => { if (S.open && !S.paletteOpen) openChangelog(); }, 1500); }
     checkUpdate(false).then(i => { renderHead(); renderNav(); if (i && i.latest && R.compareVersions(i.latest, VERSION) > 0) { if (S.settings.autoUpdate === false || window.BWYFGW_DEMO) { if (!S.updToast) { S.updToast = true; toast(`새 버전 v${i.latest} 이 있습니다. 왼쪽 아래 버전 표시를 누르면 바로 바꿀 수 있습니다.`); } } else autoUpdate().catch(() => {}); } }).catch(() => {});
   }
+  // 사람이 닫을 때: 창에 적던 내용이 있으면 먼저 묻는다(닫으면 창이 비워진다).
+  function closeAsk() { if (S.paletteOpen && typeof overlayDiscardAsk === 'function' && overlayDiscardAsk()) return; if (leavePane()) close(); }
   function close() { if (typeof startStop === 'function') startStop(); viewHistory.length = 0; if (backArmed) { backArmed = false; try { history.back(); } catch {} } S.open = false; host.style.display = 'none'; fab.hidden = false; phoneFit(false);
     const field = gwReturnField;
     gwReturnField = null;
@@ -140,7 +142,7 @@
       const old = ddayTools.get(el);
       if (old) {
         if (old.live()) continue;
-        old.bar.remove();
+        old.bar.bwyfgwUndo(); // 원본이 제목만 바꿨으면 메모 칸에는 감춘 글이 남아 있다. 되살린 뒤 다시 읽는다
         ddayTools.delete(el);
       }
       const raw = el.textContent;
@@ -181,7 +183,7 @@
         b.popoverTargetElement = list;
         list.setAttribute('role', 'group');
         list.setAttribute('aria-label', name + ' ' + label);
-        const hide = e => { if (!list.contains(e.target)) list.hidePopover(); };
+        const hide = e => { if (!list.isConnected) return window.removeEventListener('scroll', hide, true); if (!list.contains(e.target)) list.hidePopover(); };
         list.addEventListener('beforetoggle', e => {
           if (e.newState !== 'open') return window.removeEventListener('scroll', hide, true);
           list.replaceChildren();
@@ -221,7 +223,9 @@
       }
       if (!bar.childElementCount) continue;
       bar.dataset.bwyfgwBar = '';
-      bar.bwyfgwUndo = () => { if (el.textContent === shown) el.textContent = raw; bar.remove(); };
+      // 칸을 다른 할 일이 다시 쓰고 있으면 앞 할 일의 연결을 옮겨 붙이지 않는다(제목이 다르면 메모와 날짜가 모두 같을 때만 같은 할 일로 본다).
+      const day = () => el.previousElementSibling?.textContent || '', dayAt = day();
+      bar.bwyfgwUndo = () => { if (el.textContent === shown && (title() === name || (shown && day() === dayAt))) el.textContent = raw; bar.remove(); };
       // 원본이 글 묶음을 새로 그렸으면 예전 단추 줄이 남아 있을 수 있다.
       for (const n of Array.from(dl.parentElement.children)) if (n.dataset?.bwyfgwBar === '') n.remove();
       dl.after(bar);

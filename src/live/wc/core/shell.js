@@ -65,10 +65,13 @@
 #bwyfgw-wc-fab .sm small{display:block;color:#d1e7ed;font-size:12px;font-weight:500}
 #bwyfgw-wc-fab:not(.drag):is(:hover,:focus-visible) .sm{clip-path:none}
 #bwyfgw-wc-fab[aria-expanded=true] .sm{clip-path:inset(50%)}
-#bwyfgw-quick:not([hidden]){position:fixed;z-index:2147483501;box-sizing:border-box;width:min(272px,calc(100vw - 16px));padding:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;overflow:auto;background:#17344a;color:white;border-radius:12px;box-shadow:0 4px 18px #102d4059;font:600 13px/1.45 var(--bwyfgw-font,"Noto Sans KR","NotoSans","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif)}
+#bwyfgw-quick:not([hidden]){position:fixed;z-index:2147483501;box-sizing:border-box;width:min(272px,calc(100vw - 16px));padding:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;overflow:auto;background:#17344a;color:white;border-radius:12px;box-shadow:0 4px 18px #102d4059;font:600 13px/1.45 var(--bwyfgw-font,"Noto Sans KR","NotoSans","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif)}
 #bwyfgw-quick[hidden]{display:none}
 #bwyfgw-quick strong{grid-column:1/-1;color:#fff;padding:0 3px 4px;font:inherit}
+#bwyfgw-quick .quick-label{grid-column:1/-1;color:#d1e7ed;padding:4px 3px 0;font-size:12px}
+#bwyfgw-quick [role=status]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #bwyfgw-quick button{border:0;border-radius:8px;background:#294c63;color:white;cursor:pointer;font:inherit;min-height:36px;padding:4px}
+#bwyfgw-quick button.quick-wide{grid-column:1/-1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #bwyfgw-quick button:is(:hover,:focus-visible){background:#d9f1ed;color:#0d463a;outline-offset:-2px}
 [data-bwyfgw-bar]{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0 3px}
 [data-bwyfgw-bar] button{appearance:none;box-sizing:border-box;margin:0;border:0;font-family:inherit;font-size:12px;font-weight:600;line-height:1.4;letter-spacing:0;text-align:left;cursor:pointer;transition:background .15s}
@@ -134,7 +137,10 @@
   tipBubble.style.cssText = 'position:fixed;right:22px;bottom:70px;z-index:2147483500;background:#202124;color:#fff;font:13px var(--bwyfgw-font,"Noto Sans KR","NotoSans","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif);padding:9px 13px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none;max-width:280px;line-height:1.5';
   tipBubble.textContent = 'GW 비서는 화면 가장자리의 "GW 비서" 버튼(또는 Alt+`, 숫자 1 왼쪽 키)으로 다시 엽니다.';
   let tipTimer = 0;
-  fab.addEventListener('click', e => { if ((wasDrag && e.detail > 0) || e.altKey) return; open(); });
+  fab.addEventListener('click', e => {
+    if (e.detail > 0 && (wasDrag || quickPress?.held)) { e.preventDefault(); e.stopPropagation(); return; }
+    if (!e.altKey) open();
+  });
   const quickPanel = document.createElement('div');
   quickPanel.id = 'bwyfgw-quick';
   quickPanel.hidden = true;
@@ -142,83 +148,221 @@
   quickPanel.setAttribute('aria-label', '비서 빠른 이동');
   fab.setAttribute('aria-controls', quickPanel.id);
   fab.setAttribute('aria-expanded', 'false');
-  const quickTitle = document.createElement('strong');
-  quickPanel.append(quickTitle);
-  let quickTimer;
+  const quickTitle = document.createElement('strong'), quickLive = document.createElement('span');
+  quickLive.setAttribute('role', 'status');
+  quickPanel.append(quickTitle, quickLive);
+  let quickTimer, quickPressTimer, quickPress, quickRefreshTimer;
+  function quickOutside(e) { if (!fab.contains(e.target) && !quickPanel.contains(e.target)) quickHide(); }
   function quickHide() {
     clearTimeout(quickTimer);
+    clearTimeout(quickPressTimer);
+    clearTimeout(quickRefreshTimer);
+    document.removeEventListener('pointerdown', quickOutside, true);
+    if (quickPanel.contains(document.activeElement) && !fab.hidden) fab.focus({preventScroll:true});
     quickPanel.hidden = true;
     fab.setAttribute('aria-expanded', 'false');
   }
-  function quickShow(edit = false) {
+  function quickShow(edit = false, fromPress = false) {
     clearTimeout(quickTimer);
-    if (fab.hidden || dragSt || S.open || !POLICY.enabled) return;
+    if (fab.hidden || (dragSt && !fromPress) || S.open || !POLICY.enabled) return;
     const r = fab.getBoundingClientRect(), above = r.top > innerHeight - r.bottom;
-    quickFill(edit);
     quickPanel.hidden = false;
+    quickFill(edit);
+    document.addEventListener('pointerdown', quickOutside, true);
     fab.setAttribute('aria-expanded', 'true');
     const css = quickPanel.style;
     css.maxHeight = Math.max(40, (above ? r.top : innerHeight - r.bottom) - 14) + 'px';
     css.left = Math.max(8, Math.min(innerWidth - quickPanel.offsetWidth - 8, fab.dataset.side === 'left' ? r.left : r.right - quickPanel.offsetWidth)) + 'px';
     css.top = (above ? r.top - quickPanel.offsetHeight - 6 : r.bottom + 6) + 'px';
+    quickPanel.scrollTop = 0;
   }
   const flowViews = {today:'할 일', calendar:'일정·예약', attendance:'근태·연차', budget:'예산 집행', approval:'결재·메일', search:'통합검색', mail:'메일', docs:'문서 찾기', resource:'자원 예약', report:'보고', policy:'정책 동향'};
-  let flowHistory = [], flowOwner = '';
+  const flowAccount = owner => owner !== 'default' && owner === currentKey && owner === getUserKey();
+  let flowRuns = new Map(), flowOwner = '';
+  function flowRecentKey(key, label) {
+    if (typeof key !== 'string' || !key || key.trim() !== key) return null;
+    const todo = /^todo:([\w-]+)$/.exec(key);
+    if (todo && todo[1] !== 'new') return {type:'todo', id:todo[1]};
+    const budget = /^budget:([^:\s]+):([^\r\n]*?)(?:#(\d{4}))?$/.exec(key);
+    if (budget) return {type:'budget', project:budget[1], filter:budget[2], year:Number(budget[3] || 0)};
+    if (!/^(todo|budget):/.test(key) && typeof flowSource === 'function' && flowSource(key, label, location.origin)?.t === 'doc') return {type:'doc'};
+    return null;
+  }
+  function flowRecentClean(list, now = Date.now()) {
+    if (!Array.isArray(list)) return [];
+    const items = list.filter(x => x && typeof x.label === 'string' && x.label.trim() &&
+      Number.isFinite(x.at) && x.at > 0 && x.at <= now && now - x.at <= 7 * 864e5 && flowRecentKey(x.key, x.label));
+    const seen = new Set();
+    return items.sort((a,b) => b.at - a.at).filter(x => !seen.has(x.key) && seen.add(x.key)).slice(0,5).map(({key,label,at}) => ({key,label,at}));
+  }
   function flowRemember(key, label, run) {
-    if (currentKey === 'default' || getUserKey() !== currentKey) return;
-    if (flowOwner !== currentKey) flowHistory = [];
-    flowOwner = currentKey;
-    flowHistory = [{key, label, run}, ...flowHistory.filter(x => x.key !== key)].slice(0, 3);
+    const owner = currentKey, at = Date.now();
+    if (!flowAccount(owner) || !flowRecentClean([{key,label,at}], at).length) return;
+    const saved = store.get('flowRecent', []);
+    const items = flowRecentClean([{key,label,at}, ...(Array.isArray(saved) ? saved : [])], at);
+    store.set('flowRecent', items);
+    if (flowOwner !== owner) flowRuns.clear();
+    flowOwner = owner;
+    if (typeof run === 'function') flowRuns.set(key, run);
+    flowRuns = new Map(items.filter(x => flowRuns.has(x.key)).map(x => [x.key, flowRuns.get(x.key)]));
+  }
+  function flowRecentAction({key,label}, owner) {
+    const target = flowRecentKey(key, label);
+    if (!target || !flowAccount(owner)) return null;
+    if (target.type === 'todo') {
+      const {id} = target, t = typeof todoFind === 'function' ? todoFind(id) : null;
+      if (t?.done || (!t && Array.isArray(TD.list) && TD.complete && !TD.cached && !TD.err)) return null;
+      return {label:t?.title || label, run:async () => {
+        if (!flowAccount(owner)) return;
+        open('today');
+        if (!S.open) return;
+        if (typeof todoLoad === 'function') await todoLoad({sweep:false});
+        if (!flowAccount(owner) || !S.open || S.view !== 'today') return;
+        const found = typeof todoFind === 'function' ? todoFind(id) : null;
+        if (found && !found.done && typeof todoOpen === 'function') todoOpen(id);
+        else if (typeof toast === 'function') toast('할 일을 찾지 못했습니다.');
+      }};
+    }
+    return {label, run:() => {
+      if (!flowAccount(owner)) return;
+      if (flowOwner === owner && flowRuns.has(key)) { flowRuns.get(key)(); return; }
+      if (target.type === 'doc') {
+        open('approval');
+        if (S.open && typeof openUrl === 'function') openUrl(key, {title:label});
+      } else if (typeof budgetRecall === 'function') budgetRecall(target.project, target.filter, target.year);
+      else if (!target.year) {
+        open('budget');
+        if (S.open && S.view === 'budget' && typeof loadBudget === 'function') {
+          S.budget.mode = 'detail'; S.budget.project = target.project; S.budget.filter = target.filter;
+          loadBudget();
+        }
+      }
+    }};
+  }
+  function flowRecentItems(owner) {
+    if (!flowAccount(owner)) return [];
+    return flowRecentClean(store.get('flowRecent', [])).map(item => flowRecentAction(item, owner)).filter(Boolean).slice(0,3);
+  }
+  function quickNext(rects, i, key) {
+    if (key === 'Home') return 0;
+    if (key === 'End') return rects.length - 1;
+    if (key === 'ArrowLeft') return Math.max(0, i - 1);
+    if (key === 'ArrowRight') return Math.min(rects.length - 1, i + 1);
+    const up = key === 'ArrowUp', here = rects[i], center = r => (r.left + r.right) / 2;
+    let next = up ? -1 : i, row = Infinity, col = Infinity;
+    for (const [j,r] of rects.entries()) {
+      const dy = up ? here.top - r.top : r.top - here.top, dx = Math.abs(center(r) - center(here));
+      if (dy > 0 && (dy < row || (dy === row && dx < col))) { next = j; row = dy; col = dx; }
+    }
+    return next;
+  }
+  function quickRefreshPaint(ref, owner, liveKey, failed = false) {
+    if (!quickPanel.contains(ref) || quickPanel.hidden) return;
+    if (getUserKey() !== liveKey || (owner !== 'default' && currentKey !== owner)) { quickHide(); return; }
+    const status = S.loading ? '조회 중' : failed || S.error ? '조회 실패' : !S.lastRefresh ? '조회 필요' : `${S.lastRefresh.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 조회${Date.now()-S.lastRefresh.getTime()>300000 ? ' · 갱신 필요' : ''}`;
+    if (ref.textContent !== status + ' ↻') { ref.textContent = status + ' ↻'; quickLive.textContent = status; }
+    clearTimeout(quickRefreshTimer);
+    if (S.loading) quickRefreshTimer = setTimeout(() => quickRefreshPaint(ref, owner, liveKey), 250);
   }
   function quickFill(edit = false) {
-    const owner = currentKey, saved = store.get('flowPins', []);
+    const owner = currentKey, liveKey = getUserKey(), saved = owner === liveKey ? store.get('flowPins', []) : [];
     const order = [...new Set([...(Array.isArray(saved) ? saved : []), ...Object.keys(flowViews)])].filter(id => typeof id === 'string' && Object.hasOwn(flowViews,id) && viewAvailable(id));
-    const button = (label, run, wide = false) => {
+    const button = (label, run, wide = false, keep = edit) => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
-      if (wide) b.style.cssText = 'grid-column:1/-1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden';
+      if (wide) { b.className = 'quick-wide'; b.title = label; }
       b.onclick = () => {
-        // 새 탭 직후에는 로그인 정보가 늦게 적혀 'default'다. 그때는 막지 않는다(여는 쪽이 사용자 저장소로 바꾼다).
-        if (owner !== 'default' && (owner !== currentKey || owner !== getUserKey())) { quickHide(); return; }
-        if (!edit) quickHide();
+        // 새 탭 직후에는 로그인 정보가 늦게 적혀 'default'다. 여는 쪽에서 사용자 저장소로 바꾼다.
+        if (owner !== 'default' && !flowAccount(owner)) { quickHide(); return; }
+        if (!keep) quickHide();
         run();
       };
       quickPanel.append(b); return b;
     };
-    quickPanel.replaceChildren(quickTitle);
+    const group = label => { const el = document.createElement('span'); el.className = 'quick-label'; el.textContent = label; quickPanel.append(el); };
+    clearTimeout(quickRefreshTimer);
+    quickLive.textContent = '';
+    quickPanel.replaceChildren(quickTitle, quickLive);
     quickTitle.textContent = edit ? '누른 항목이 맨 앞으로 이동합니다. 앞 6개를 표시합니다.' : fabSummary.textContent;
     if (edit) {
+      const editAgain = () => { quickShow(true); quickPanel.querySelector('button')?.focus(); };
       order.forEach((id,i) => button(`${i+1} ${flowViews[id]}`, () => {
         if (!store.set('flowPins', [id,...order.filter(x => x !== id)])) { quickTitle.textContent = '설정을 저장하지 못했습니다.'; return; }
-        quickShow(true); quickPanel.querySelector('button').focus();
+        editAgain();
       }));
-      button('초기화', () => { store.set('flowPins', []); quickShow(true); });
-      button('완료', () => quickShow(), true); return;
+      button('초기화', () => {
+        if (!store.set('flowPins', [])) { quickTitle.textContent = '설정을 저장하지 못했습니다.'; return; }
+        editAgain();
+      });
+      button('완료', () => { quickShow(); quickPanel.querySelector('.quick-edit')?.focus(); }, true); return;
     }
+    const actions = typeof flowSourceActions === 'function' ? flowSourceActions() : [];
+    if (actions.length) { group('지금 화면'); for (const [label,run] of actions) button(label, run, true); }
     for (const id of order.slice(0,6)) button(flowViews[id], () => open(id)).dataset.flowView = id;
-    if (typeof flowSourceActions === 'function') for (const [label,run] of flowSourceActions()) button(label, run, true);
-    const status = S.loading ? '조회 중' : S.error ? '조회 실패' : !S.lastRefresh ? '조회 필요' : `${S.lastRefresh.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 조회${Date.now()-S.lastRefresh.getTime()>300000 ? ' · 갱신 필요' : ''}`;
-    const ref = button(status + ' ↻', () => refresh({silent:true})); ref.style.gridColumn = 'span 2'; ref.title = '지금 다시 조회';
-    button('메뉴 편집', () => { quickShow(true); quickPanel.querySelector('button').focus(); });
-    if (owner === flowOwner && owner === getUserKey()) for (const item of flowHistory) button(`최근 · ${item.label}`,item.run,true);
+    const ref = button('', async () => {
+      if (S.loading || typeof refresh !== 'function') return;
+      try {
+        const pending = refresh({silent:true});
+        quickRefreshPaint(ref, owner, liveKey);
+        await pending;
+        quickRefreshPaint(ref, owner, liveKey);
+      } catch { quickRefreshPaint(ref, owner, liveKey, true); }
+    }, false, true);
+    ref.style.gridColumn = 'span 2'; ref.title = '지금 다시 조회';
+    quickRefreshPaint(ref, owner, liveKey);
+    button('메뉴 편집', () => { quickShow(true); quickPanel.querySelector('button')?.focus(); }, false, true).className = 'quick-edit';
+    const recent = flowRecentItems(owner);
+    if (recent.length) { group('최근'); for (const {label,run} of recent) button(label, run, true).setAttribute('aria-label', `최근 · ${label}`); }
   }
   for (const node of [fab, quickPanel]) {
     node.addEventListener('pointerdown', rememberGwField, true);
     node.addEventListener('pointerenter', e => {
+      if (e.pointerType !== 'mouse') return;
       clearTimeout(quickTimer);
-      if (node === fab && e.pointerType === 'mouse') quickTimer = setTimeout(quickShow, 300);
+      if (node === fab && quickPanel.hidden) quickTimer = setTimeout(quickShow, 300);
     });
-    node.addEventListener('pointerleave', () => {
+    node.addEventListener('pointerleave', e => {
+      if (e.pointerType !== 'mouse') return;
       clearTimeout(quickTimer);
       if (!quickPanel.contains(document.activeElement)) quickTimer = setTimeout(quickHide, 240);
     });
     // 메뉴를 다시 그리면 초점 있던 단추가 사라지므로, 한 박자 뒤 초점이 어디에 있는지 보고 닫는다.
     node.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (a !== fab && !quickPanel.contains(a)) quickHide(); }, 0));
     node.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && !quickPanel.hidden) { e.preventDefault(); e.stopPropagation(); quickHide(); fab.focus(); }
-      if (node === fab && e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); quickShow(); quickPanel.querySelector('button')?.focus(); }
+      if (e.key === 'Escape' && !quickPanel.hidden) { e.preventDefault(); e.stopPropagation(); quickHide(); return; }
+      if (node === fab && e.key === 'ArrowDown') {
+        e.preventDefault(); e.stopPropagation();
+        if (quickPanel.hidden) quickShow();
+        if (!quickPanel.hidden) quickPanel.querySelector('button')?.focus();
+      } else if (node === quickPanel && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)) {
+        const buttons = [...quickPanel.querySelectorAll('button')], i = buttons.indexOf(e.target);
+        if (i < 0) return;
+        e.preventDefault(); e.stopPropagation();
+        const next = quickNext(buttons.map(b => b.getBoundingClientRect()), i, e.key);
+        if (next < 0) fab.focus({preventScroll:true});
+        else buttons[next].focus();
+      }
     });
   }
-  fab.addEventListener('pointerdown', quickHide);
+  fab.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    quickHide();
+    quickPress = null;
+    if (e.pointerType !== 'touch') return;
+    const press = quickPress = {id:e.pointerId, held:false};
+    quickPressTimer = setTimeout(() => {
+      if (dragSt?.id !== press.id || dragSt.moved) return;
+      quickShow(false, true);
+      press.held = !quickPanel.hidden;
+    }, 500);
+  });
+  fab.addEventListener('pointermove', e => { if (quickPress?.id === e.pointerId && dragSt?.moved) quickHide(); });
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) fab.addEventListener(type, e => {
+    if (quickPress?.id === e.pointerId) clearTimeout(quickPressTimer);
+  });
+  fab.addEventListener('contextmenu', e => {
+    if ((e.pointerType === 'touch' || (!e.pointerType && e.sourceCapabilities?.firesTouchEvents)) &&
+        quickPress && (quickPress.held || (dragSt?.id === quickPress.id && !dragSt.moved))) e.preventDefault();
+  });
   document.body.append(host, fab, quickPanel, tipBubble);
   fabTipPosition();
   // 그룹웨어가 화면을 통째로 다시 그리면(로그인 직후, 세션 만료 뒤 등) 버튼과 스타일이 문서에서 떨어져 나가 버튼이 보이지 않게 된다.
