@@ -272,7 +272,7 @@
     } else if (which === 'bell') {
       // v1.19.0: 종을 누르면 통합알림 미리보기 팝업. 안 읽은 알림을 먼저 보여 주고, 전체는 '통합알림 전체 보기'로 간다.
       const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
-      NTF.popPos = r ? `top:${Math.round(r.bottom - hr.top + 6)}px;right:${Math.max(8, Math.round(hr.right - r.right))}px;left:auto` : '';
+      NTF.popPos = r ? `top:${Math.round(r.bottom - hr.top + 6)}px;right:${Math.max(8, Math.min(Math.round(hr.right - r.right), Math.round(hr.width - Math.min(400, hr.width - 24)) - 12))}px;left:auto` : '';
       NTF.popConfirm = false; $('#overlay').innerHTML = ntfPopHtml(); $('#bell')?.setAttribute('aria-expanded', 'true');
       ntfPopRefresh(false);
       setTimeout(() => { if (S.menuOpen === 'bell') ($('#overlay .ntf-pop .ntf-pi') || $('#overlay .ntf-pop button'))?.focus(); }, 0);

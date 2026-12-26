@@ -4,6 +4,7 @@
 //   node scripts/visual-snap.mjs --compare <dirA> <dirB>   두 폴더를 바이트 단위로 비교해 다른 화면 목록을 낸다(다르면 종료 코드 1)
 //   찍지 못한 화면이 하나라도 있으면 종료 코드 1로 끝난다.
 //   node scripts/visual-snap.mjs --twice --out <dir>       같은 코드로 두 번 찍어(<dir>/a, <dir>/b) 차이가 0인지 확인한다
+//   node scripts/visual-snap.mjs --fit --out <dir>         좁은 창 폭(FIT_WIDTHS)마다 찍으면서 잘림·겹침·가로 넘침을 재고 fit.json 과 목록을 낸다
 //   옵션: --only <이름 일부[,이름 일부]> · --themes light,dark · --widths 1366,760 · --jobs 4 · --headed
 // 화면마다 새 브라우저 저장소에서 시작하고, 시각(2026-11-25 수 10:00 KST에서 출발)·난수·애니메이션·커서 깜빡임을 고정한다.
 // 화면을 여는 데에만 누르며, 확인 카드·실행 버튼(상신·결재·삭제·발송·예약·신청 등)은 누르지 않는다.
@@ -19,10 +20,12 @@ import {fileURLToPath} from 'node:url';
 import {ROOT} from './live-build.mjs';
 import {buildDemo, serveDemo} from './live-demo.mjs';
 import {findBrowser} from './e2e.mjs';
+import {layoutProbe} from './lib/layout-probe.mjs';
 
 export const THEMES = ['light', 'dark'];
 export const WIDTHS = [1366, 760];
 export const HEIGHT = 900;
+export const FIT_WIDTHS = [390, 560, 760, 1024, 1280];
 const MAX_SLICES = 4;
 
 // 누르지 않는 것: 실행·삭제·확정류. 화면을 여는 버튼만 누른다.
@@ -32,6 +35,7 @@ export const DENY_TEXT = /^(상신|결재|임시저장|삭제|발송|보내기 �
 const C = sel => ({click: sel});
 const view = (name, v, extra = {}) => ({name, view: v, scroll: true, ...extra});
 const over = (name, v, steps, extra = {}) => ({name, view: v, steps, scroll: false, ...extra});
+const PIN2 = [C('#main [data-act="bPin"][aria-pressed="false"], #main [data-act="bPin"]:not(.on)'), {wait: 300}, C('#main [data-act="bPin"][aria-pressed="false"], #main [data-act="bPin"]:not(.on)'), {wait: 300}]; // 내 사업 둘을 골라 둔다(둘러보기 자료)
 const ADV = Array.from({length: 5}, () => C('#main h1')); // 상세 설정 열기
 
 /**
@@ -46,7 +50,9 @@ export const SCREENS = [
   view('mytodo', 'mytodo', {onSel: '[data-act="view"][data-v="today"][aria-selected="true"]'}), view('board', 'board'), view('gcal', 'gcal'), view('resource', 'resource'), view('mail', 'mail'), view('notifications', 'notifications'),
   // 정책 동향은 별도 묶음을 받은 뒤에 그려지므로 모드 단추가 나타날 때까지 기다린다(v1.172).
   view('policy', 'policy', {steps: [{until: '#main [data-act="polMode"]', ms: 8000}, {wait: 400}]}),
-  view('docs', 'docs'), view('people', 'people'), view('overview', 'overview'), view('monitor', 'monitor'), view('monitor-pick', 'monitor', {steps: [C('#monCols [data-v="stage:other"]'), {wait: 300}]}), view('gsync', 'gsync'),
+  view('docs', 'docs'), view('docs-binder', 'docs', {steps: [C('#main [data-act="dfMode"][data-v="binder"]'), {wait: 600}]}), view('bbs', 'bbs'), view('briefing', 'briefing'),
+  view('budget-mine', 'budget', {steps: [...PIN2, C('#main [data-act="bMode"][data-v="mine"]'), {wait: 500}]}), view('budget-mine-edit', 'budget', {steps: [...PIN2, C('#main [data-act="bMode"][data-v="mine"]'), {wait: 500}, C('.bm-mine-tools [data-act="bmEdit"]')]}), view('budget-card', 'budget', {steps: [C('#main [data-act="bMode"][data-v="card"]'), {wait: 500}]}),
+  over('calendar-day', 'calendar', [C('#main [data-act="calDay"]'), {wait: 300}]), view('people', 'people'), view('overview', 'overview'), view('monitor', 'monitor'), view('monitor-pick', 'monitor', {steps: [C('#monCols [data-v="stage:other"]'), {wait: 300}]}), view('gsync', 'gsync'),
   // 화면 안의 작은 탭과 거르기
   view('today-src', 'today', {each: '#main [data-act="todoSrc"]'}),
   view('mytodo-view', 'mytodo', {each: '#main [data-act="tdView"]', onSel: '[data-act="view"][data-v="today"][aria-selected="true"]'}),
@@ -63,7 +69,7 @@ export const SCREENS = [
   over('header-search', 'home', [C('#gsearch')]),
   over('help', 'home', [C('#acct'), C('#overlay [data-act="help"]')]),
   over('history', 'home', [C('#acct'), C('#overlay [data-act="openHistory"]')]),
-  over('changelog', 'home', [C('#nav [data-act="openChangelog"]')]),
+  over('changelog', 'home', [C('#nav [data-act="openChangelog"]')], {minWidth: 481}),
   over('ai-cmd', 'home', [C('[data-act="menuNew"]'), C('#overlay [data-act="openCmd"]')]),
   over('notice', 'home', [{until: '[data-act="govAck"]'}], {notice: true}),
   over('toast', 'home', [{until: '.toast', ms: 8000}, {wait: 300}], {toast: true}),
@@ -229,7 +235,7 @@ const timeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTim
 const sha = buf => createHash('sha256').update(buf).digest('hex');
 
 /** 새 브라우저 문맥(저장소 따로)에서 화면 하나를 열고 찍는다. 돌려주는 값: {shots: [{file, buf}], found, error} */
-async function shootOne(conn, baseUrl, screen, theme, width, deny) {
+async function shootOne(conn, baseUrl, screen, theme, width, deny, fit = false) {
   const {browserContextId} = await conn.send('Target.createBrowserContext', {disposeOnDetach: true});
   let targetId;
   try {
@@ -265,11 +271,12 @@ async function shootOne(conn, baseUrl, screen, theme, width, deny) {
     if (!v.ok) return {error: v.detail || '열지 못함'};
     if (screen.each) return {found: v.found || []};
     await S('Runtime.evaluate', {expression: 'document.fonts.ready.then(() => 1)', awaitPromise: true});
-    const shots = [];
+    const shots = [], layout = [];
     for (let i = 0; i < (v.slices || 1); i++) {
       if (i) {
         await S('Runtime.evaluate', {expression: `(() => { const m = document.querySelector('#bwyfgw-workcenter').shadowRoot.querySelector('#main'); m.scrollTop = ${i} * m.clientHeight; return m.scrollTop; })()`, returnByValue: true});
       }
+      if (fit) { const p = await S('Runtime.evaluate', {expression: `(${layoutProbe})()`, returnByValue: true}); if (p.exceptionDetails) return {error: '배치 측정 오류: ' + String(p.exceptionDetails.exception?.description).slice(0, 200)}; for (const x of p.result.value || []) if (!layout.some(y => y.kind === x.kind && y.at === x.at)) layout.push(x); }
       // 두 번 연속 같은 그림이 나올 때까지 찍는다(늦게 그려지는 것 기다리기).
       let prev = null, buf = null, stable = false, same = 0;
       for (let k = 0; k < 12; k++) {
@@ -281,7 +288,7 @@ async function shootOne(conn, baseUrl, screen, theme, width, deny) {
       }
       shots.push({file: fileName(theme, width, screen.name, i), buf, stable});
     }
-    return {shots};
+    return {shots, layout};
   } finally {
     if (targetId) await conn.send('Target.closeTarget', {targetId}).catch(() => {});
     await conn.send('Target.disposeBrowserContext', {browserContextId}).catch(() => {});
@@ -294,7 +301,7 @@ async function pool(items, jobs, fn) {
 }
 
 /** 둘러보기를 빌드해 모든 화면을 찍어 outDir 에 저장한다. 돌려주는 값: manifest */
-export async function snap({outDir, themes = THEMES, widths = WIDTHS, only = '', jobs = 4, headed = false, log = () => {}} = {}) {
+export async function snap({outDir, themes = THEMES, widths = WIDTHS, only = '', jobs = 4, headed = false, fit = false, log = () => {}} = {}) {
   const exe = findBrowser();
   if (!exe) { const e = new Error('Chrome·Edge·Chromium 을 찾지 못했습니다. BROWSER_PATH 로 경로를 알려 주세요.'); e.code = 'NO_BROWSER'; throw e; }
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'gw-snap-'));
@@ -318,13 +325,14 @@ export async function snap({outDir, themes = THEMES, widths = WIDTHS, only = '',
     await fs.mkdir(outDir, {recursive: true});
     const tasks = [];
     for (const theme of themes) for (const width of widths) for (const s of screens) if (width >= (s.minWidth || 0)) tasks.push({theme, width, s});
-    const manifest = {version: demo.version, browser: path.basename(exe), at: new Date().toISOString(), themes, widths, screens: screens.map(s => s.name), files: {}, skipped: [], unstable: []};
+    const manifest = {version: demo.version, browser: path.basename(exe), at: new Date().toISOString(), themes, widths, screens: screens.map(s => s.name), files: {}, skipped: [], unstable: [], ...(fit ? {layout: []} : {})};
     let done = 0;
     await pool(tasks, jobs, async ({theme, width, s}) => {
       let r;
-      for (let attempt = 0; attempt < 2; attempt++) { r = await shootOne(conn, baseUrl, s, theme, width, deny).catch(e => ({error: e.message})); if (!r.error || !/초과|연결|capture/.test(r.error)) break; }
+      for (let attempt = 0; attempt < 2; attempt++) { r = await timeout(shootOne(conn, baseUrl, s, theme, width, deny, fit), 90000, '화면 찍기').catch(e => ({error: e.message})); if (!r.error || !/초과|연결|capture/.test(r.error)) break; }
       done++;
       if (r.error) { manifest.skipped.push({screen: s.name, theme, width, reason: r.error}); log(`  [${done}/${tasks.length}] 건너뜀 ${theme}-${width}-${s.name}: ${r.error}`); return; }
+      if (fit) for (const x of r.layout) manifest.layout.push({screen: s.name, width, ...x});
       for (const sh of r.shots) {
         await fs.writeFile(path.join(outDir, sh.file), sh.buf);
         manifest.files[sh.file] = sha(sh.buf);
@@ -405,6 +413,18 @@ function printManifest(m, dir) {
   if (m.unstable.length) console.log(`안정되지 않은 그림 ${m.unstable.length}장: ${m.unstable.join(', ')}`);
 }
 
+/** 같은 자리는 한 줄로 묶어 어느 화면·폭에서 나왔는지 적는다. */
+export function groupLayout(list) {
+  const by = new Map();
+  for (const x of list) { const k = x.kind + '\t' + x.at, g = by.get(k) || {kind: x.kind, at: x.at, text: x.text, px: 0, where: {}}; g.px = Math.max(g.px, x.px); (g.where[x.width] ||= []).push(x.screen); by.set(k, g); }
+  return [...by.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.at.localeCompare(b.at));
+}
+
+function printLayout(list) {
+  const g = groupLayout(list); console.log(`배치 문제 후보 ${g.length}곳`);
+  for (const x of g) console.log(`  ${x.kind} ${x.px}px · ${x.at} · "${x.text}" · ${Object.entries(x.where).map(([w, s]) => `${w}:${s.slice(0, 3).join(',')}${s.length > 3 ? ` 외 ${s.length - 3}` : ''}`).join(' ')}`);
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);
   const arg = flag => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : undefined; };
@@ -414,8 +434,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const i = argv.indexOf('--compare'), a = path.resolve(argv[i + 1]), b = path.resolve(argv[i + 2]);
       process.exit(printCompare(await compareDirs(a, b), a, b) ? 0 : 1);
     }
+    const fit = argv.includes('--fit');
     const out = path.resolve(arg('--out') || path.join(ROOT, 'build', 'snap', 'latest'));
-    const opts = {themes: list(arg('--themes'), THEMES), widths: list(arg('--widths'), WIDTHS).map(Number), only: arg('--only') || '', jobs: Number(arg('--jobs') || 4), headed: argv.includes('--headed'), log: s => console.log(s)};
+    const opts = {fit, themes: list(arg('--themes'), fit ? ['light'] : THEMES), widths: list(arg('--widths'), fit ? FIT_WIDTHS : WIDTHS).map(Number), only: arg('--only') || '', jobs: Number(arg('--jobs') || 4), headed: argv.includes('--headed'), log: s => console.log(s)};
     if (argv.includes('--twice')) {
       const [da, db] = [path.join(out, 'a'), path.join(out, 'b')];
       const ma = await snap({...opts, outDir: da}); printManifest(ma, da);
@@ -423,6 +444,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       process.exit(printCompare(await compareDirs(da, db), da, db) ? exitCodeOf(ma, mb) : 1);
     }
     const m = await snap({...opts, outDir: out}); printManifest(m, out);
+    if (fit) printLayout(m.layout);
     process.exit(exitCodeOf(m));
   } catch (e) {
     console.error((e && e.message) || e);

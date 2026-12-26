@@ -53,11 +53,11 @@ const bRateChart = (executed, budget) => typeof R === 'object' && R && typeof R.
       n[wi]++; const f = String(d.form || '기타').replace(/\(.*$/, '').trim() || '기타'; forms.set(f, (forms.get(f) || 0) + 1);
     }
     const max = Math.max(1, ...n), label = w => { const x = new Date(w); return (x.getUTCMonth() + 1) + '/' + x.getUTCDate(); };
-    const bars = n.map((v, i) => { const h = Math.round(38 * v / max); return '<g><title>' + label(weeks[i]) + ' 주 ' + v + '건</title><rect x="' + (8 + i * 32) + '" y="' + (56 - h) + '" width="24" height="' + h + '" rx="3" fill="' + (i === 7 ? 'var(--accent)' : 'var(--line2)') + '"/><text x="' + (20 + i * 32) + '" y="' + (53 - h) + '" font-size="12" text-anchor="middle" fill="var(--fg)">' + (v || '') + '</text><text x="' + (20 + i * 32) + '" y="72" font-size="12" text-anchor="middle" fill="var(--muted)">' + label(weeks[i]) + '</text></g>'; }).join('');
+    const bars = n.map((v, i) => '<span' + (i === 7 ? ' class="now"' : '') + ' title="' + label(weeks[i]) + ' 주 ' + v + '건"><b>' + (v || '') + '</b><i style="height:' + Math.round(44 * v / max) + 'px"></i><em>' + label(weeks[i]) + '</em></span>').join('');
     const top = [...forms.entries()].sort((p, q) => q[1] - p[1]).slice(0, 5), fmax = Math.max(1, ...top.map(x => x[1]));
     const frows = top.map(([k, v]) => '<div class="rp-flow"><span>' + esc(k) + '</span><span class="budget-bar-track" aria-hidden="true"><span class="budget-bar-fill" style="width:' + (100 * v / fmax) + '%"></span></span><b>' + v + '건</b></div>').join('');
     const total = n.reduce((p, q) => p + q, 0), note = o.partial ? '최근 ' + o.docs.length + '건까지만 읽음' : '합계 ' + total + '건' + (recv ? '(접수문서 ' + recv + '건은 뺌)' : '');
-    return chartHead('최근 8주 상신', note + ' · 막대 아래는 주 시작일(월)') + '<svg role="img" aria-label="주별 상신 건수, 자세한 수치는 아래 데이터 표" viewBox="0 0 270 78" width="100%" height="96">' + bars + '</svg>' + (frows ? '<div class="ov-sub">양식별 상위 5</div>' + frows : '') + chartTable('최근 8주 상신', ['주 시작', '건수'], weeks.map((w, i) => [esc(label(w)), esc(n[i])])) + '</div>';
+    return chartHead('최근 8주 상신', note + ' · 막대 아래는 주 시작일(월)') + '<div class="ov-wk" role="img" aria-label="주별 상신 건수, 자세한 수치는 아래 데이터 표">' + bars + '</div>' + (frows ? '<div class="ov-sub">양식별 상위 5</div>' + frows : '') + chartTable('최근 8주 상신', ['주 시작', '건수'], weeks.map((w, i) => [esc(label(w)), esc(n[i])])) + '</div>';
   }
   // 화면을 열 때 부른다(views.js). 10분 안에 읽은 자료가 있으면 다시 읽지 않는다. 실패하면 그 화면에서는 다시 시도하지 않는다.
   async function ovLoad() {

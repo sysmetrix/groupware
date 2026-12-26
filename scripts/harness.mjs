@@ -100,7 +100,7 @@ await stage('단위 테스트', async () => {
   // Structured results (one JSON line per test), and a child environment without host interpreter overrides
   // (PYTHONHOME from the launching app breaks the project's own Python); only the test processes get it.
   // v1.71: 테스트 하나가 10분을 넘기면 실패로 끝낸다(응답 없는 약속을 기다리는 시험이 하네스 전체를 멈추지 않게).
-  const r = sh(node, ['--test', '--test-timeout=600000', '--test-reporter=./scripts/lib/test-results.mjs', '--test-reporter-destination=stdout', ...files], {env: Object.fromEntries(Object.entries(testEnv()).filter(([k]) => k !== 'NODE_TEST_CONTEXT'))});
+  const r = sh(node, ['--test', '--test-timeout=600000', `--test-concurrency=${Math.max(2, Math.min(os.cpus().length - 1, Math.floor(os.freemem() / 2 ** 30)))}`, /* 여유 메모리 1GB에 하나: 모자라면 시험 파일이 통째로 죽는다 */ '--test-reporter=./scripts/lib/test-results.mjs', '--test-reporter-destination=stdout', ...files], {env: Object.fromEntries(Object.entries(testEnv()).filter(([k]) => k !== 'NODE_TEST_CONTEXT'))});
   let known = [];
   try { known = JSON.parse(await fs.readFile(path.join(root, 'scripts', 'harness-known.json'), 'utf8')).tests || []; } catch (e) { if (e.code !== 'ENOENT') return {fails: [`harness-known.json 을 읽지 못함: ${e.message}`]}; }
   const v = verdict(r, known);
@@ -110,7 +110,7 @@ await stage('단위 테스트', async () => {
 if (!FAST) {
   await stage('핵심 여정', async () => {
     // 둘러보기를 실제 브라우저(설치된 Chrome·Edge)에 띄워 다섯 여정을 사람처럼 눌러 본다. 브라우저가 없는 PC에서는 주의로만 남긴다(CI 에서는 실패).
-    const r = sh(node, ['scripts/e2e.mjs', '--json'], {timeout: 240000});
+    const r = sh(node, ['scripts/e2e.mjs', '--json'], {timeout: 480000} /* e2e.mjs 의 자체 제한(420초)보다 길게: 짧으면 까닭 없이 '종료 코드 null'로 끝난다 */);
     if (r.status === 2) return process.env.CI ? {fails: ['브라우저를 찾지 못해 핵심 여정을 검사하지 못함']} : {warns: ['브라우저를 찾지 못해 핵심 여정을 검사하지 못함(BROWSER_PATH 로 지정 가능)'], info: '건너뜀'};
     let out = null; try { out = JSON.parse(r.stdout); } catch {}
     if (!out) return {fails: ['핵심 여정 검사가 결과를 내지 못함: ' + ((r.stderr || r.stdout || '').split('\n').find(l => l.trim()) || `종료 코드 ${r.status}`).slice(0, 200)]};
