@@ -278,7 +278,6 @@ flowchart LR
   mcore_overlays_js -->|3| mtodo_hide_snooze_undo_js
   mcore_overlays_js -->|5| mcore_data_js
   mcore_overlays_js -->|2| mwork_detail_pane_js
-  mcore_overlays_js -->|2| mworkcenter_browser_js
   mcore_overlays_js -->|4| msettings_report_settings_js
   mcore_overlays_js -->|2| mdrafting_payment_goods_js
   mcore_overlays_js -->|3| msafety_governance_js

@@ -298,7 +298,7 @@
         ${expired || S.error ? `<div class="acct-band ${sessCls}" role="alert"><span>${expired ? '그룹웨어 로그인이 끝났습니다. 다시 불러와 로그인해 주세요.' : '그룹웨어 연결에 문제가 있습니다.'}</span><button type="button" class="acct-bb" data-act="relogin">${ic('refresh')}다시 불러오기</button></div>` : ''}
         <div class="acct-sec"><div class="acct-sl">화면 모드</div>${seg('theme', '화면 모드', S.settings.theme === 'dark' ? 'dark' : 'light', [['light', '밝게', 'sun'], ['dark', '어둡게', 'moon']])}</div>
         <div class="acct-sec"><div class="acct-sl">글자 크기 <span class="acct-sv" data-acct-fs>${fsName[S.settings.fontSize] || '보통'}</span></div>${seg('fs', '글자 크기', S.settings.fontSize || 'm', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '아주 크게']])}</div>
-        <div class="acct-list">${li('view', 'settings', 'gear', '설정')}${li('openHistory', '', 'hist', '자동화 작업 내역', histN ? '오늘 ' + histN + '건' : '')}${li('help', '', 'help', '사용법·단축키')}${li('openChangelog', '', 'doc', '업데이트 내역', 'v' + VERSION)}</div>
+        <div class="acct-list">${li('view', 'settings', 'gear', '설정')}${li('openHistory', '', 'hist', '자동화 작업 내역', histN ? '오늘 ' + histN + '건' : '')}${li('help', '', 'help', '사용법·단축키')}</div>
         <div class="acct-foot"><span>Esc 닫기 · ↑↓ 이동</span>${syncTxt ? `<span>동기화 ${esc(syncTxt)}</span>` : ''}</div>
       </div>`;
       $('#acct')?.setAttribute('aria-expanded', 'true');

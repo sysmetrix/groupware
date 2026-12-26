@@ -4018,8 +4018,6 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .ph.mhead .file{flex-wrap:wrap}.wc .ph.mhead .file .nm{flex:1 1 calc(100% - 60px);flex-wrap:wrap;gap:0 8px}.wc .ph.mhead .file .nm b{white-space:normal;overflow-wrap:anywhere}
 .wc main :is(.ntf-acts,.ap-go,td) .btn.sm{white-space:nowrap}
 }
-.wc .acct-list>[data-act="openChangelog"]{display:none}
-@media(max-width:480px){.wc .acct-list>[data-act="openChangelog"]{display:flex}}
 .wc .box+.bar{margin-top:12px}
 .wc .keep{display:inline-flex;align-items:center;gap:8px;max-width:100%}
 .wc .ov-wk{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:end;gap:0 2px;margin:10px 0 4px;font-size:12px;line-height:1.3}
