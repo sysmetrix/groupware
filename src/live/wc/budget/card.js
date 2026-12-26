@@ -35,9 +35,23 @@
       if (cduSyncOwner() && CDU.owner === owner && seq === CDU.seq) { CDU.busy = false; if (S.view === 'budget' && typeof budgetMode === 'function' && budgetMode() === 'card') renderMain(); }
     }
   }
+  // 결의 전 증빙과 견줄 결의 원장(전 사업). 계정별로 10분 보관하고, 읽지 못하면 null(견주지 않은 것으로 보인다).
+  const EVL = {owner: '', at: 0, rows: null, wait: null};
+  function evidenceLedger() {
+    const owner = currentKey; if (EVL.owner !== owner) Object.assign(EVL, {owner, at: 0, rows: null, wait: null});
+    if (typeof GW.budgetLedgerRange !== 'function') return Promise.resolve(null);
+    if (EVL.wait) return EVL.wait;
+    if (EVL.at && Date.now() - EVL.at < (EVL.rows ? 10 * 60000 : 60000)) return Promise.resolve(EVL.rows);
+    const wait = EVL.wait = GW.budgetLedgerRange({from: R.cduBackFrom(new Date()), to: cduDaysAgo(0)}).then(d => d.rows, e => { if (typeof logError === 'function') logError('evidence.ledger', String((e && e.message) || e).slice(0, 120)); return null; }).then(rows => { if (EVL.wait !== wait) return null; Object.assign(EVL, {rows, at: Date.now(), wait: null}); return rows; });
+    return wait;
+  }
+  // 지금 보는 자료(앞 기간 포함)에서 같은 금액의 결의가 있는 줄. 원장을 읽지 못했으면 null.
+  const evidenceDone = src => (typeof R.evidenceSettled === 'function' && EVL.owner === currentKey && EVL.rows && src.data ? R.evidenceSettled([...evidenceBackRows(src), ...src.data.rows], EVL.rows) : null);
+  const evidenceDoneNote = l => l ? `<div class="muted" title="${esc(l.desc || '')}">같은 금액의 결의 있음(${esc(l.date.slice(4, 6))}/${esc(l.date.slice(6))})</div>` : '';
   // 고른 기간 앞(R.cduBackFrom부터)에 결의 전으로 남은 증빙. '이번 달'만 보면 지난달 것이 조용히 가려지므로 따로 읽어 알린다.
   // 카드와 세금계산서가 함께 쓴다. src: CDU·ETX, sync: 계정 확인, read: 조회, mode: 화면 모드.
   function evidenceBackLoad(src, sync, read, mode, from) {
+    if (!EVL.wait && !(EVL.owner === currentKey && EVL.at && Date.now() - EVL.at < 10 * 60000)) evidenceLedger().then(rows => { if (rows && sync() && S.view === 'budget' && budgetMode() === mode) renderMain(); });
     const start = R.cduBackFrom(new Date()), b = src.back;
     if (typeof read !== 'function' || !(from > start) || b && b.from === start && b.before === from && (b.busy || Date.now() - b.at < (b.err ? 60000 : 10 * 60000))) return;
     const owner = src.owner, slot = src.back = {from: start, before: from, busy: true, at: Date.now(), rows: [], err: false};
@@ -53,9 +67,13 @@
     const b = src.back;
     if (!b || b.before !== from || b.busy) return '';
     if (b.err) return `<p class="muted" role="status">이 기간보다 앞(${esc(R.cduDash(b.from))}부터)에 결의 전 ${what}가 남아 있는지는 확인하지 못했습니다. [다시 읽기]를 눌러 주세요.</p>`;
-    const o = find([...b.rows, ...(src.data ? src.data.rows : [])], from); if (!o.count) return '';
+    const every = find([...b.rows, ...(src.data ? src.data.rows : [])], from); if (!every.count) return '';
+    // 같은 금액의 결의가 있는 건은 빼고 알린다. 원장을 읽지 못했으면 모두 알린다.
+    const done = evidenceDone(src), left = done ? every.rows.filter(r => !done.has(r)) : every.rows, out = every.count - left.length, tail = out ? ` 같은 금액의 결의가 있는 ${out}건은 뺐습니다(증빙만 연결되지 않은 것으로 보입니다).` : '';
+    const o = {rows: left, count: left.length, amount: left.reduce((s, r) => s + (Number(what === '카드' ? r.amount : r.status === 'partial' ? r.balance : r.balance || r.sum) || 0), 0), oldest: left.map(r => r.date).sort()[0] || ''};
+    if (!o.count) return `<p class="muted" role="status">이 기간보다 앞(${esc(R.cduDash(b.from))}부터)의 결의 전 ${what} ${out}건은 모두 같은 금액의 결의가 있습니다(증빙만 연결되지 않은 것으로 보입니다). <button type="button" class="btn sm" data-act="${act}">함께 보기</button></p>`;
     const minus = what === '카드' ? o.rows.filter(r => Number(r.amount) < 0).length : 0, age = R.cduAgeDays(o.oldest);
-    return `<div class="box warn cu-back" role="status"><b>이 기간보다 앞에도 결의 전 ${what}가 ${o.count}건 있습니다</b> · ${what === '카드' ? '' : '미결의 '}${won(o.amount)}원${minus ? ` (취소 전표 ${minus}건 포함)` : ''} · 가장 오래된 건 ${esc(R.cduDayLabel(o.oldest))}${age > 0 ? `, ${age}일 지남` : ''} · ${esc(R.cduDash(b.from))}부터 확인 <button type="button" class="btn sm" data-act="${act}">함께 보기</button></div>`;
+    return `<div class="box warn cu-back" role="status"><b>이 기간보다 앞에도 결의 전 ${what}가 ${o.count}건 있습니다</b> · ${what === '카드' ? '' : '미결의 '}${won(o.amount)}원${minus ? ` (취소 전표 ${minus}건 포함)` : ''} · 가장 오래된 건 ${esc(R.cduDayLabel(o.oldest))}${age > 0 ? `, ${age}일 지남` : ''} · ${esc(R.cduDash(b.from))}부터 확인.${tail} <button type="button" class="btn sm" data-act="${act}">함께 보기</button></div>`;
   }
   // 회계마감이 지난 결의 전 건 안내 한 줄. open: 결의 전인 줄만
   function evidenceLateHtml(open) {
@@ -107,11 +125,11 @@
       const why = CDU.q ? '찾는 말과 맞는 카드 사용이 없습니다.' : CDU.state === 'open' ? '이 기간에 결의 전인 카드 사용이 없습니다.' : '이 기간에 해당하는 카드 사용이 없습니다.';
       return `<div class="empty"><div class="ill">${ic('check')}</div><b>${why}</b>${CDU.state === 'open' && !CDU.q ? '다른 기간이나 [전체]에서 확인해 보세요.' : ''}</div>`;
     }
-    const cancels = cduCancels();
+    const cancels = cduCancels(), done = evidenceDone(CDU);
     // 취소 전표와 이미 취소된 결제에는 [지출 준비]를 두지 않는다. 어느 결제의 취소인지만 알려 준다.
     const cancelNote = r => { const c = cancels.get(r); if (!c || (c.kind === 'canceled' && r.status !== 'open')) return ''; const p = c.pair || c.guess; return c.kind === 'canceled' ? `<div class="muted">${esc(R.cduDayLabel(p.date))} 취소됨</div>` : `<div class="muted">${p ? `원래 결제${c.pair ? '' : '로 보이는 건'} ${esc(R.cduDayLabel(p.date))}, ${esc(R.cduStatusLabel(p))}` : '원래 결제를 이 자료에서 찾지 못했습니다'}</div>`; };
     const badge = r => { const c = cancels.get(r); return r.status === 'open' && c ? `<span class="bdg tag">${c.kind === 'cancel' ? '취소 전표' : '취소된 결제'}</span>` : cduBadge(r); };
-    const tr = r => `<tr data-cdu-row><td class="nowrap">${esc(R.cduDayLabel(r.date))}<div class="muted">${esc(r.time)}</div></td><td>${esc(r.card)}</td><td class="cu-place">${esc(r.place)}${r.approvalNo ? `<div class="muted">승인 ${esc(r.approvalNo)}</div>` : ''}</td><td class="num">${R.cduSlipUrl(r) ? `<button class="linkbtn" data-act="cduSlip" data-url="${esc(R.cduSlipUrl(r))}" data-owner="${esc(CDU.owner)}" aria-label="${esc(r.place)} 매출전표 팝업 보기">${won(r.amount)}</button>` : won(r.amount)}${r.vat ? `<div class="muted">부가세 ${won(r.vat)}</div>` : ''}</td><td>${badge(r)}${cancelNote(r)}${evidenceAuthorHtml(r, CDU.data)}${r.status === 'open' && !cancels.has(r) ? `<div><button class="cu-prepare" data-act="cduPrepare" data-owner="${esc(CDU.owner)}" data-i="${CDU.data.rows.indexOf(r)}" aria-label="${esc(r.place)} 카드로 지출 준비">${ic('doc')}<span>지출 준비</span><span aria-hidden="true">›</span></button></div>` : ''}</td></tr>`;
+    const tr = r => `<tr data-cdu-row><td class="nowrap">${esc(R.cduDayLabel(r.date))}<div class="muted">${esc(r.time)}</div></td><td>${esc(r.card)}</td><td class="cu-place">${esc(r.place)}${r.approvalNo ? `<div class="muted">승인 ${esc(r.approvalNo)}</div>` : ''}</td><td class="num">${R.cduSlipUrl(r) ? `<button class="linkbtn" data-act="cduSlip" data-url="${esc(R.cduSlipUrl(r))}" data-owner="${esc(CDU.owner)}" aria-label="${esc(r.place)} 매출전표 팝업 보기">${won(r.amount)}</button>` : won(r.amount)}${r.vat ? `<div class="muted">부가세 ${won(r.vat)}</div>` : ''}</td><td>${badge(r)}${done && done.has(r) ? evidenceDoneNote(done.get(r)) : ''}${cancelNote(r)}${evidenceAuthorHtml(r, CDU.data)}${r.status === 'open' && !cancels.has(r) ? `<div><button class="cu-prepare" data-act="cduPrepare" data-owner="${esc(CDU.owner)}" data-i="${CDU.data.rows.indexOf(r)}" aria-label="${esc(r.place)} 카드로 지출 준비">${ic('doc')}<span>지출 준비</span><span aria-hidden="true">›</span></button></div>` : ''}</td></tr>`;
     return evidenceTable(v, tr, ['승인일시', '카드', '사용처', '금액(원)', '결의']);
   }
   function evidenceHead(sub, d, busy, entry, prefix) { return pgh('예산 집행', sub, `<button class="btn sm" data-act="expAudit" title="결의할 카드·건의·품의를 모아 봅니다">${ic('wallet')}지출 점검</button><button class="btn sm" data-act="${prefix}Reload" ${busy ? 'disabled' : ''}>${ic('refresh')}다시 읽기</button>${d && d.rows.length ? `<button class="btn sm" data-act="${prefix}Csv">CSV 저장</button>` : ''}${entry ? `<button class="btn sm" data-act="openUrl" data-url="${esc(entry)}" data-title="지출결의서 입력">${ic('ext')}지출결의서 입력</button>` : ''}<button class="btn sm primary" data-act="openPay" title="GW 비서에서 지급 건의·지출결의 서식을 채웁니다. 상신은 직접 합니다.">${ic('wallet')}지출결의 준비</button>`); }
@@ -272,7 +290,7 @@
   };
   HOME_ACTS.cduState = (el, v) => { if (!R.CDU_STATES.some(([k]) => k === v)) return; CDU.state = v; renderMain(); root.querySelector(`[data-act="cduState"][data-v="${v}"]`)?.focus(); };
   HOME_ACTS.cduCard = el => { CDU.card = el.dataset.c || ''; renderMain(); };
-  HOME_ACTS.cduReload = () => { CDU.err = ''; CDU.back = null; cduLoad(); };
+  HOME_ACTS.cduReload = () => { if (typeof EVL === 'object') EVL.at = 0; CDU.err = ''; CDU.back = null; cduLoad(); };
   HOME_ACTS.cduBackAll = () => { CDU.from = R.cduBackFrom(new Date()); CDU.to = cduDaysAgo(0); CDU.period = 'custom'; CDU.state = 'open'; CDU.card = ''; CDU.q = ''; renderMain(); };
   HOME_ACTS.cduCsv = () => {
     if (!cduSyncOwner()) return;

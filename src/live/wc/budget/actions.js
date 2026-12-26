@@ -73,4 +73,4 @@
   HOME_ACTS.exaPick = (el, v, e) => { exaPick(el.dataset.k); };
   HOME_ACTS.exaHide = (el, v, e) => { exaHide(el.dataset.k); };
   HOME_ACTS.exaUnhide = (el, v, e) => { exaUnhide(); };
-  HOME_ACTS.exaRefresh = (el, v, e) => { exaCur = null; expAuditOpen(); };
+  HOME_ACTS.exaRefresh = (el, v, e) => { if (typeof EVL === 'object') EVL.at = 0; exaCur = null; expAuditOpen(); };

@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.244.0';
+  const VERSION = '1.244.1';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -1055,6 +1055,19 @@
       status: other ? 'other' : (resolved && !returned) ? 'done' : 'open',
     };
   };
+  // 결의 전으로 남은 증빙에 이미 같은 금액의 결의가 있는지 보려고, 볼 수 있는 모든 사업의 결의를 기간으로 한 번에 읽는다(읽기만, 이름은 담지 않는다).
+  async function budgetLedgerRange({from, to} = {}) {
+    const ctx = context(), f = String(from || '').replace(/-/g, ''), t = String(to || '').replace(/-/g, '');
+    if (!ymd8(f) || !ymd8(t) || f > t) throw new GwError('BAD_QUERY', '결의일 기간을 확인하세요.');
+    const projects = [...new Set((await budgetCatalog()).map(x => x.project))], rows = [];
+    if (!projects.length) throw new GwError('BAD_RESPONSE', '사업 목록을 확인할 수 없습니다.');
+    for (let y = Number(f.slice(0, 4)); y <= Number(t.slice(0, 4)); y++) {
+      const d = await budgetLedgerSource(ctx, {projects, codes: [], year: y, from: f > `${y}0101` ? f : `${y}0101`, to: t < `${y}1231` ? t : `${y}1231`}, {timeoutMs: 30000});
+      if (!Array.isArray(d && d.result)) throw new GwError('BAD_RESPONSE', '결의 원장 형식을 확인할 수 없습니다.');
+      for (const r of d.result) if (r) rows.push({date: str(r.gisuDt, 8), seq: num(r.gisuSq), amount: won(r.unitAm), desc: mask(r.rmkDc || r.subject, 80)});
+    }
+    return {from: f, to: t, rows, at: new Date().toISOString()};
+  }
   // 증빙 화면에서만 결의번호를 예실대비 원장과 대조한다. 증빙일이 아닌 결의일로 조회하며, 인가되지 않거나 서로 다른 원장 행은 이름을 추정하지 않는다.
   async function evidenceAuthors(ctx, rows) {
     const key = (date, seq) => /^20\d{6}$/.test(date) && /^\d{1,9}$/.test(seq) && Number(seq) > 0 ? `${date}-${Number(seq)}` : '';
@@ -1725,10 +1738,10 @@
       }
     };
   }
-  ;[search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages] = [search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages].map(whenReady);
+  ;[search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages] = [search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages].map(whenReady);
 
   window.BWYFGW = Object.freeze({
-    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
+    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
     context: () => { const c = context(); return {name: c.name, deptName: c.deptName, compName: c.compName, duty: c.duty, position: c.position}; },
     readOnlyEndpoints: () => [...READ_ONLY], routes: ROUTES, links: LINKS, searchLabels: SEARCH_LABELS, defaults: DEFAULTS,
   });

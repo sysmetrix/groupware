@@ -42,7 +42,8 @@
     }
     // [결의 전]에서는 금액 칸이 미결의 금액이라 합계가 위 요약과 같다. 다른 보기에서는 총액을 보이고 미결의 금액을 아래에 적는다.
     const due = ETX.state === 'open', part = r => r.status !== 'partial' ? '' : `<div class="muted">${due ? `총액 ${won(r.sum)}` : `미결의 ${won(R.etxDue(r))}`}</div>`;
-    const tr = r => `<tr data-etx-row><td class="nowrap">${esc(R.cduDayLabel(r.date))}</td><td class="cu-place">${esc(r.supplier)}<div class="muted">${esc(R.etxBizNo(r.bizNo))}${r.item ? ` · ${esc(r.item)}` : ''}</div></td><td>${esc(R.etxTaxLabel(r))}</td><td class="num">${won(due ? R.etxDue(r) : r.sum)}${part(r)}${r.vat ? `<div class="muted">부가세 ${won(r.vat)}</div>` : ''}</td><td>${etxBadge(r)}${r.status === 'partial' && r.resolution ? `<div class="muted">결의 ${esc(r.resolution)}</div>` : ''}${typeof evidenceAuthorHtml === 'function' ? evidenceAuthorHtml(r, ETX.data) : ''}</td></tr>`;
+    const done = typeof evidenceDone === 'function' ? evidenceDone(ETX) : null;
+    const tr = r => `<tr data-etx-row><td class="nowrap">${esc(R.cduDayLabel(r.date))}</td><td class="cu-place">${esc(r.supplier)}<div class="muted">${esc(R.etxBizNo(r.bizNo))}${r.item ? ` · ${esc(r.item)}` : ''}</div></td><td>${esc(R.etxTaxLabel(r))}</td><td class="num">${won(due ? R.etxDue(r) : r.sum)}${part(r)}${r.vat ? `<div class="muted">부가세 ${won(r.vat)}</div>` : ''}</td><td>${etxBadge(r)}${done && done.has(r) ? evidenceDoneNote(done.get(r)) : ''}${r.status === 'partial' && r.resolution ? `<div class="muted">결의 ${esc(r.resolution)}</div>` : ''}${typeof evidenceAuthorHtml === 'function' ? evidenceAuthorHtml(r, ETX.data) : ''}</td></tr>`;
     return evidenceTable(v, tr, ['발행일', '공급자', '구분', due ? '미결의(원)' : '합계(원)', '결의'], !due && v.due ? `미결의 ${won(v.due)}` : '');
   }
   function vBudgetEtax() {
@@ -84,7 +85,7 @@
     ETX.period = 'custom'; ETX.from = p.from; ETX.to = p.to; renderMain();
   };
   HOME_ACTS.etxState = (el, v) => { if (!R.ETX_STATES.some(([k]) => k === v)) return; ETX.state = v; renderMain(); root.querySelector(`[data-act="etxState"][data-v="${v}"]`)?.focus(); };
-  HOME_ACTS.etxReload = () => { ETX.err = ''; ETX.back = null; etxLoad(); };
+  HOME_ACTS.etxReload = () => { if (typeof EVL === 'object') EVL.at = 0; ETX.err = ''; ETX.back = null; etxLoad(); };
   // 앞 기간까지 결의 전 세금계산서를 모두 보도록 화면 상태를 맞춘다(지출 점검의 이동 단추도 쓴다)
   function etxShowOpen() { ETX.from = R.cduBackFrom(new Date()); ETX.to = cduDaysAgo(0); ETX.period = 'custom'; ETX.state = 'open'; ETX.q = ''; }
   HOME_ACTS.etxBackAll = () => { etxShowOpen(); renderMain(); };
