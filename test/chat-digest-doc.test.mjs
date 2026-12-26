@@ -393,7 +393,7 @@ test('v0.99.0: 줄임말·이어서 거르기·두 가지 함께·오전/오후'
   assert.deepEqual(m.args.steps.map(x => x.tool), ['get_schedule', 'list_tasks']);
   assert.equal(m.args.steps[0].args.date, '2026-11-22');
   assert.equal(C5.chatCompound('회의실이랑 차량 예약 현황', now), null, '같은 도구는 묶지 않는다');
-  assert.equal(C5.chatCompound('김소연이랑 메일 보내줘', now), null, '실행 요청은 묶지 않는다');
+  assert.equal(C5.chatCompound('남도현이랑 메일 보내줘', now), null, '실행 요청은 묶지 않는다');
   assert.deepEqual(C5.chatRefine('그중에 안 읽은 거만'), {filter: 'unread'});
   assert.deepEqual(C5.chatRefine('거기서 출장만'), {kind: 'trip'});
   assert.equal(C5.chatRefine('안 읽은 메일'), null, '앞말(그중에) 없으면 새 질문');
@@ -407,10 +407,10 @@ test('v0.99.0: 줄임말·이어서 거르기·두 가지 함께·오전/오후'
 test('v1.0.0: 일정 잡기(등록 창 채우기만), 등록 자동 클릭 차단, 쓰지 않는 공개 함수 덜어 내기', async () => {
   const C6 = await import('../src/live/chat.mjs');
   const now = new Date('2026-11-20T18:30:00Z');
-  assert.deepEqual(C6.chatScheduleRequest('모레 4시 이하림 과장하고 예산 점검 회의 잡아줘', now), {date: '2026-11-23', start: '16:00', end: '17:00', title: '예산 점검 회의', memo: '함께: 이하림'});
+  assert.deepEqual(C6.chatScheduleRequest('모레 4시 남하람 과장하고 예산 점검 회의 잡아줘', now), {date: '2026-11-23', start: '16:00', end: '17:00', title: '예산 점검 회의', memo: '함께: 남하람'});
   assert.deepEqual(C6.chatScheduleRequest('25일 2시~4시 간담회 일정 넣어줘', now), {date: '2026-11-25', start: '14:00', end: '16:00', title: '간담회', memo: ''});
   assert.equal(C6.chatScheduleRequest('내일 오전 7시 조찬 회의 잡아줘', now).start, '07:00', '오전이라고 하면 오후로 바꾸지 않는다');
-  assert.equal(C6.chatScheduleRequest('김소연이랑 회의 일정 잡아줘', now).date, '', '날짜가 없으면 묻는다');
+  assert.equal(C6.chatScheduleRequest('남도현이랑 회의 일정 잡아줘', now).date, '', '날짜가 없으면 묻는다');
   assert.equal(C6.chatIntent('회의실 예약해줘', now).tool === 'prepare_schedule', false);
   const eng = fs.readFileSync(new URL('../src/live/wc/drafting/draft-engine.js', import.meta.url), 'utf8');
   const deny = new Function('return ' + eng.match(/const DENY_BTN = (\/.*\/);/)[1])();
@@ -481,7 +481,7 @@ test('v1.4.0: 회귀 점검 수정 — 순번은 같은 종류 목록에서, 첨
   const C10 = await import('../src/live/chat.mjs');
   const now = new Date('2026-11-20T18:30:00Z');
   assert.equal(C10.chatIntent('이 메일 바로 보내줘', now).args.kind, 'send');
-  assert.equal(C10.chatIntent('김소연한테 내일 회의 취소됐다고 메일 보내줘', now).tool, 'compose_mail', '내용이 있으면 채움 준비');
+  assert.equal(C10.chatIntent('남도현한테 내일 회의 취소됐다고 메일 보내줘', now).tool, 'compose_mail', '내용이 있으면 채움 준비');
   assert.equal(C10.chatExtractName('선생님들 휴가 일정 알려줘'), '');
   const eng = fs.readFileSync(new URL('../src/live/wc/chat/engine.js', import.meta.url), 'utf8');
   assert.match(eng, /read_mail: 'mail', draft_mail_reply: 'mail', check_sent_reply: 'mail', read_doc: 'doc'/, '메일 도구는 메일 목록의 순번을 쓴다');
@@ -522,7 +522,7 @@ test('v1.6.0: 왜 먼저야, 바쁜·한가한 날, 한 문단으로', async () 
 test('v1.7.0: 직원의 그날 근태, 오늘 출근 시각, 지문 날짜, 이번 달 예산 안내, 지난 요일 자원', async () => {
   const C13 = await import('../src/live/chat.mjs');
   const now = new Date('2026-11-20T18:30:00Z');
-  assert.deepEqual(C13.chatIntent('김소연 내일 뭐 해?', now).args, {name: '김소연', date: '2026-11-22', days: 1, exact: true});
+  assert.deepEqual(C13.chatIntent('남도현 내일 뭐 해?', now).args, {name: '남도현', date: '2026-11-22', days: 1, exact: true});
   assert.equal(C13.chatIntent('가을 축제 일정 알려줘', now).tool, '', '행사 이름을 사람으로 보지 않는다');
   assert.equal(C13.chatIntent('지난달 강사료 지급 건의 어디 있지?', now).tool, 'search_documents');
   assert.equal(C13.chatIntent('진행비 얼마 남았어?', now).tool, 'get_budget');
@@ -543,7 +543,7 @@ test('v1.8.0: 이름으로 열기, 공지 번호, 이번 주 근무시간, 여�
   assert.deepEqual(C14.chatIntent('공지 2번 열어줘', now).args, {kind: 'board', index: 2});
   assert.deepEqual(C14.chatIntent('다음 주 월~수 휴가 가능해?', now).args, {date: '2026-11-23', end: '2026-11-25', amount: 'full'});
   assert.equal(C14.chatIntent('청년 포럼 언제야?', now).tool, 'find_when');
-  assert.equal(C14.chatIntent('김소연 휴가 언제야?', now).tool, 'get_staff_status');
+  assert.equal(C14.chatIntent('남도현 휴가 언제야?', now).tool, 'get_staff_status');
   assert.equal(C14.chatIntent('다음 주 바쁜 날이 언제야?', now).tool, 'busy_days');
   assert.equal(C14.chatIntent('세 번째는 내일 다시 알려줘', now).tool, 'mark_task');
   assert.equal(C14.chatIntent('가을 축제 일정 알려줘', now).tool, '');

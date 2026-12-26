@@ -145,7 +145,7 @@ test('비는 시간 질문은 find_free_time으로, 회의실·직원·행사 �
   assert.equal(chat.chatIntent('다음 주 월요일 비는 시간', new Date('2026-12-03T03:00:00Z')).args.date, '2026-12-07');
   for (const q of ['청년 포럼 언제야?', '다음 주 한가한 날 알려줘']) assert.notEqual(tool(q), 'find_free_time', q);
   assert.notEqual(tool('회의실 비는 시간 알려줘'), 'find_free_time');
-  assert.notEqual(tool('김소연 님 비는 시간 알려줘'), 'find_free_time');
+  assert.notEqual(tool('남도현 님 비는 시간 알려줘'), 'find_free_time');
 });
 
 const freeSrc = readFileSync(new URL('../src/live/wc/chat/tools-free-time.js', import.meta.url), 'utf8');

@@ -30,11 +30,11 @@ test('문서 선택 전에는 본문을 조회하지 않고 모호하거나 불�
   result = {found: true, text: 'SECRET_DOC_BODY'}; out = await card.onConfirm(); assert.equal(out.ok, true); assert.doesNotMatch(out.text, /SECRET_DOC_BODY/); assert.match(out.cards[0].text, /SECRET_DOC_BODY/);
 });
 test('메일 본문 확인 카드는 공격적 경고 대신 컴팩트 mail variant를 쓰고 열람 결과에 메타·첨부·액션을 담는다', async () => {
-  const S = {raw: {data: {mail: {otherUnseen: [], inbox: {records: [{uid: '42', box: 'INBOX', subject: '11월 시간외근무 확인 요청(~12/7)', from: '이하림', seen: false, attach: true, date: '2026-12-02 10:00'}], fetched: 1, unseen: 1}}}}, a: {actions: []}};
+  const S = {raw: {data: {mail: {otherUnseen: [], inbox: {records: [{uid: '42', box: 'INBOX', subject: '11월 시간외근무 확인 요청(~12/7)', from: '남하람', seen: false, attach: true, date: '2026-12-02 10:00'}], fetched: 1, unseen: 1}}}}, a: {actions: []}};
   let focused = null;
   const defs = await tools('chat/tools-more.js', {
     S,
-    GW: {mailDetail: async () => ({subject: '11월 시간외근무 확인 요청(~12/7)', from: '이하림', to: '전략실', date: '2026-12-02 10:00', account: 'me@bwyf.or.kr', text: '12/7까지 회신 부탁드립니다. 상세 본문 내용입니다.', files: [{name: '근무표.xlsx', size: 24576}], bigFiles: []})},
+    GW: {mailDetail: async () => ({subject: '11월 시간외근무 확인 요청(~12/7)', from: '남하람', to: '전략실', date: '2026-12-02 10:00', account: 'me@bwyf.or.kr', text: '12/7까지 회신 부탁드립니다. 상세 본문 내용입니다.', files: [{name: '근무표.xlsx', size: 24576}], bigFiles: []})},
     chatModuleOk: () => true, chatLim: () => 8, today: () => '2026-12-02',
     cuSetFocus: x => { focused = x; },
     R: {
@@ -54,7 +54,7 @@ test('메일 본문 확인 카드는 공격적 경고 대신 컴팩트 mail vari
 
   const out = await card.onConfirm();
   assert.equal(out.ok, true);
-  assert.equal(S.mailDet && S.mailDet['42'] && S.mailDet['42'].from, '이하림');
+  assert.equal(S.mailDet && S.mailDet['42'] && S.mailDet['42'].from, '남하람');
   assert.equal(focused && focused.ref && focused.ref.uid, '42');
   const bodyCard = out.cards[0];
   assert.equal(bodyCard.type, 'mailBody');
