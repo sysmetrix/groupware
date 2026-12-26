@@ -16,7 +16,7 @@ const SRC = [
 ].join('\n');
 
 // 브라우저 기록을 흉내 낸다: 새로 쌓으면 앞으로 갈 칸이 지워지고, 이동은 나중에 popstate로 알린다.
-function makeHarness(initialView = 'home', {entries, at} = {}) {
+function makeHarness(initialView = 'home', {entries, at, touched} = {}) {
   const tape = entries || [{groupware: true}];
   let pos = at ?? tape.length - 1, closed = 0, opened = 0, allowLeave = true, blocked = '';
   const main = {scrollTop: 0, focus() {}, querySelector: () => null};
@@ -26,7 +26,7 @@ function makeHarness(initialView = 'home', {entries, at} = {}) {
   const ctx = {
     S, VIEWS: [], POLICY: {enabled: true}, root: {activeElement: null, querySelector: () => null}, HOME_ACTS: {},
     BM: {ret: null, view: 'proj', open: new Set()}, bmPins: () => [1],
-    window: {addEventListener() {}}, document: {readyState: 'complete'}, queueMicrotask, setTimeout() {},
+    window: {addEventListener() {}}, navigator: {userActivation: {hasBeenActive: touched !== false}}, queueMicrotask, setTimeout() {},
     history: {
       get state() { return tape[pos]; },
       pushState(s) { tape.length = pos + 1; tape.push(JSON.parse(JSON.stringify(s))); pos++; },
@@ -169,6 +169,14 @@ test('비서를 닫으면 쌓은 칸을 지나 그룹웨어 칸으로 가고, �
   h.ctx.open(); await h.settle(); await h.go('budget');
   h.ctx.close(); h.ctx.open(); await h.settle();
   assert.equal(h.S.open, true); assert.equal(h.closed, 2); assert.ok(h.pos > 0);
+});
+
+test('새 탭에서 주소로 바로 열었으면 처음 누를 때부터 쌓아 그룹웨어 칸을 남긴다', async () => {
+  const h = makeHarness('budget', {touched: false});
+  await h.auto(() => {}); assert.equal(h.tape.length, 1);
+  await h.act(detail('A1')); assert.equal(h.pos, 3, '그룹웨어 · 홈 · 내 사업 · 사업 상세');
+  await h.back(); assert.equal(h.S.budget.mode, 'mine');
+  await h.back(2); assert.equal(h.closed, 1); assert.equal(h.pos, 0);
 });
 
 test('관리자가 끈 화면은 건너뛴다', async () => {

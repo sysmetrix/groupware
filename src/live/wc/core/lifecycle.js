@@ -9,10 +9,8 @@
   // 기록 칸(history.state.bwyfgwNav)에는 자리(place)와 그룹웨어 화면(0)에서 몇 칸 들어왔는지(i)를 두고, 스크롤·펼침·찾던 말은 navMem에만 둔다.
   let navCur = null, navPend = null, navAct = false, navStay = false, navBack = false, navClosing = false, navTop = null, navSeq = 0;
   const navMem = new Map();
-  // 새 탭에서 주소로 바로 열면 페이지를 다 읽기 전에 쌓은 칸이 그룹웨어 칸을 덮어쓴다(2026-12-26 실화면 확인). 다 읽은 뒤부터 쌓는다.
-  let navReady = document.readyState === 'complete';
-  const onNavLoad = () => setTimeout(() => { navReady = true; if (S.open) navStart(); }, 0);
-  if (!navReady) window.addEventListener('load', onNavLoad, {once: true});
+  // 새 탭에서 주소로 바로 열면 사람이 아무것도 누르기 전에 쌓은 칸이 그룹웨어 칸을 덮어쓴다(2026-12-26 실화면 확인). 처음 누를 때부터 쌓는다.
+  const navReady = () => navAct || navigator.userActivation?.hasBeenActive !== false;
   const navHere = () => (history.state && history.state.bwyfgwNav) || null;
   const navPlace = () => ({v: S.view, ...(S.view === 'budget' && typeof budgetPlace === 'function' ? {b: budgetPlace()} : {})});
   const navSig = p => JSON.stringify(p);
@@ -34,7 +32,7 @@
       if (n.place.b && n.place.v === S.view && typeof budgetPlaceSet === 'function') budgetPlaceSet(n.place.b, m.b, m.open);
       return;
     }
-    if (!navReady) return;
+    if (!navReady()) return;
     navCur = {id: '', i: 0, place: {}};
     if (S.view !== 'home' && viewAvailable('home')) navWrite({v: 'home'}, 1);
     navWrite(navPlace(), navCur.i + 1);
@@ -59,7 +57,7 @@
     if (soft) navSave(navCur, {b: soft});
     if (navTop !== null) { const m = $('#main'); if (m) { m.scrollTop = navTop; if (Math.abs(m.scrollTop - navTop) < 2) navTop = null; } }
   }
-  const navTouch = e => { navTop = null; if (e.type === 'wheel') return; navAct = true; setTimeout(() => { navAct = false; }, 0); };
+  const navTouch = e => { navTop = null; if (e.type === 'wheel') return; navAct = true; setTimeout(() => { navAct = false; }, 0); if (S.open && !navCur) navStart(); };
   const NAV_TOUCH = ['click', 'change', 'keydown', 'wheel'];
   NAV_TOUCH.forEach(t => window.addEventListener(t, navTouch, {capture: true, passive: true}));
   // 기록 칸 n의 화면으로. 적던 내용이 있어 떠나지 않기로 했으면 false.
@@ -161,7 +159,7 @@
     navCur = null; navPend = null; navStay = false; navBack = false; navTop = null;
     if (popped || !n || !(n.i > 0)) return;
     navClosing = true;
-    setTimeout(() => { if (navClosing) { navClosing = false; if (S.open) navStart(); } }, 1000);
+    setTimeout(() => { if (navClosing) { navClosing = false; if (S.open) navStart(); else if (navHere()) { const {bwyfgwNav, ...rest} = history.state; history.replaceState(rest, ''); } } }, 1000); // 돌아갈 칸이 없었으면 이 칸을 그룹웨어 칸으로 삼는다
     history.go(-n.i);
   }
   // 사람이 닫을 때: 창에 적던 내용이 있으면 먼저 묻는다(닫으면 창이 비워진다).
@@ -327,5 +325,5 @@
   window.addEventListener('focus', flowReload);
   function destroy() { if (typeof startStop === 'function') startStop(); phoneFit(false); window.removeEventListener('resize', phoneFab); window.removeEventListener('focus', flowReload); document.removeEventListener('visibilitychange', flowReload); if (ddayObserver) ddayObserver.disconnect();
     // 새 판이 다시 붙일 수 있게 카드를 원래 글로 돌려 둔다.
-    for (const bar of document.querySelectorAll?.('[data-bwyfgw-bar]') || []) bar.bwyfgwUndo?.(); hideBrandFavicon(); if (typeof motionStop === 'function') motionStop(); clearInterval(timer); clearInterval(pendingTimer); clearInterval(fabKeepTimer); clearInterval(fabLiftTimer); clearInterval(usageTimer); clearInterval(todoSyncTimer); clearInterval(exaTimer); if (onTodoVisible) document.removeEventListener('visibilitychange', onTodoVisible); window.removeEventListener('resize', onFabResize); updateStop(); clearInterval(chatDayTimer); clearInterval(autoTimer); clearTimeout(autoStartTimer); document.removeEventListener('keydown', onDocKey, true); window.removeEventListener('resize', onResize); window.removeEventListener('popstate', onPop); window.removeEventListener('load', onNavLoad); NAV_TOUCH.forEach(t => window.removeEventListener(t, navTouch, {capture: true})); window.removeEventListener('storage', onStorage); if (bc) { try { bc.onmessage = null; bc.close(); } catch {} } quickHide(); quickPanel.remove(); host.remove(); fab.remove(); tipBubble.remove(); }
+    for (const bar of document.querySelectorAll?.('[data-bwyfgw-bar]') || []) bar.bwyfgwUndo?.(); hideBrandFavicon(); if (typeof motionStop === 'function') motionStop(); clearInterval(timer); clearInterval(pendingTimer); clearInterval(fabKeepTimer); clearInterval(fabLiftTimer); clearInterval(usageTimer); clearInterval(todoSyncTimer); clearInterval(exaTimer); if (onTodoVisible) document.removeEventListener('visibilitychange', onTodoVisible); window.removeEventListener('resize', onFabResize); updateStop(); clearInterval(chatDayTimer); clearInterval(autoTimer); clearTimeout(autoStartTimer); document.removeEventListener('keydown', onDocKey, true); window.removeEventListener('resize', onResize); window.removeEventListener('popstate', onPop); NAV_TOUCH.forEach(t => window.removeEventListener(t, navTouch, {capture: true})); window.removeEventListener('storage', onStorage); if (bc) { try { bc.onmessage = null; bc.close(); } catch {} } quickHide(); quickPanel.remove(); host.remove(); fab.remove(); tipBubble.remove(); }
 
