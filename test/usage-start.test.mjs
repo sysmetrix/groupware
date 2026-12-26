@@ -122,7 +122,7 @@ test('재는 곳이 이어져 있다', () => {
   assert.match(read('workcenter.browser.js'), /schedule\(\);\n {2}startReady\(\);\n {2}return/);
   const life = read('wc/core/lifecycle.js');
   assert.match(life, /autoUpdateApply\(true\)\) return;\n[^\n]*startOpen\(\);/);
-  for (const f of ['close', 'destroy']) assert.match(life, new RegExp(`function ${f}\\(\\) \\{[^\\n]*startStop\\(\\);`));
+  for (const f of ['close', 'destroy']) assert.match(life, new RegExp(`function ${f}\\(\\w*\\) \\{[^\\n]*startStop\\(\\);`));
   assert.match(read('wc/core/data.js'), /finally \{ S\.loading = false;[^\n]*\n[^\n]*startData\(deferRender\);/);
 });
 

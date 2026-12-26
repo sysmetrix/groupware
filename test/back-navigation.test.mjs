@@ -3,98 +3,178 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const lifecycle = readFileSync(new URL('../src/live/wc/core/lifecycle.js', import.meta.url), 'utf8');
-const views = readFileSync(new URL('../src/live/wc/core/views.js', import.meta.url), 'utf8');
-const searchBoard = readFileSync(new URL('../src/live/wc/work/search-board.js', import.meta.url), 'utf8');
+const read = p => readFileSync(new URL('../src/live/wc/' + p, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+const lifecycle = read('core/lifecycle.js'), views = read('core/views.js'), home = read('budget/budget-home.js');
+const cut = (s, a, b) => { const i = s.indexOf(a); assert.ok(i >= 0, a); const j = s.indexOf(b, i); assert.ok(j > i, b); return s.slice(i, j); };
+const SRC = [
+  cut(home, '  function budgetMode()', '  // v1.23: 탭 5개'),
+  home.slice(home.indexOf('  function budgetPlace()')),
+  cut(lifecycle, '  let navCur = null', "  window.addEventListener('popstate'"),
+  cut(lifecycle, '  function navEnd(', '  // 사람이 닫을 때'),
+  views.match(/const go = \(v, opts\) => \{[\s\S]+?\n  };\n/)[0],
+  'Object.assign(globalThis, {go, navStart, navNote, navEnd, onPop, navTouch, budgetKeepApply, budgetKeepDone});',
+].join('\n');
 
-function makeHarness(initialView = 'home') {
-  const goCode = views.match(/const go = (?:\(v, opts\)|v) => \{[\s\S]+?\n  };\r?\n/)[0];
-  const popCode = lifecycle.match(/let backArmed = false;[\s\S]+?const onPop = \(\) => \{[\s\S]+?\n  };\r?\n/)[0];
-  let closed = 0, allowLeave = true;
-  const S = {
-    open: true,
-    view: initialView,
-    sel: null,
-    focus: false,
-    helpOpen: false,
-    paletteOpen: false,
-    menuOpen: '',
-    pane: {url: '', previewBack: false, dirty: false, expanded: false, tall: false},
-    multi: new Set(),
-    settings: {},
+// 브라우저 기록을 흉내 낸다: 새로 쌓으면 앞으로 갈 칸이 지워지고, 이동은 나중에 popstate로 알린다.
+function makeHarness(initialView = 'home', {entries, at} = {}) {
+  const tape = entries || [{groupware: true}];
+  let pos = at ?? tape.length - 1, closed = 0, opened = 0, allowLeave = true, blocked = '';
+  const main = {scrollTop: 0, focus() {}, querySelector: () => null};
+  const S = {open: true, view: initialView, sel: null, focus: false, helpOpen: false, paletteOpen: false, menuOpen: '', multi: new Set(), settings: {},
+    pane: {url: '', previewBack: false, dirty: false}, budget: {mode: 'mine', project: '', table: {rows: []}}};
+  const loads = [];
+  const ctx = {
+    S, VIEWS: [], POLICY: {enabled: true}, root: {activeElement: null, querySelector: () => null}, HOME_ACTS: {},
+    BM: {ret: null, view: 'proj', open: new Set()}, bmPins: () => [1],
+    window: {addEventListener() {}}, document: {readyState: 'complete'}, queueMicrotask, setTimeout() {},
+    history: {
+      get state() { return tape[pos]; },
+      pushState(s) { tape.length = pos + 1; tape.push(JSON.parse(JSON.stringify(s))); pos++; },
+      replaceState(s) { tape[pos] = JSON.parse(JSON.stringify(s)); },
+      back() { ctx.history.go(-1); },
+      go(d) { assert.notEqual(d, 0, 'history.go(0)은 화면을 새로고침한다'); const to = pos + d; if (to < 0 || to >= tape.length) return; setImmediate(() => { pos = to; ctx.onPop(); }); },
+    },
+    viewUrl: v => '?gw-view=' + v, viewAvailable: v => v !== blocked, viewDefaults: v => { if (v === 'budget') { ctx.BM.open.clear(); ctx.BM.ret = null; } },
+    leavePane: () => allowLeave, closeOverlay: () => { S.paletteOpen = false; }, stopFocus: () => { S.focus = false; },
+    returnFromOriginalScreen: () => { S.pane.url = ''; }, render: () => ctx.navNote(), $: q => (q === '#main' ? main : null), navView: () => S.view,
+    close: o => { closed++; ctx.navEnd(o && o.popped); S.open = false; }, open: () => { opened++; S.open = true; ctx.navStart(); ctx.navNote(); },
+    budgetYearReset: y => { S.budget.year = y; S.budget.table = null; },
+    loadLedger: c => { loads.push(c); S.budget.ledger = {bgtCd: c, rows: [{docNo: 'D-1'}, {docNo: 'D-2'}]}; ctx.budgetKeepApply(c); ctx.navNote(); ctx.budgetKeepDone(); },
+    loadLedgerAll: () => ctx.loadLedger('__ALL'),
   };
-  const context = {
-    S,
-    VIEWS: [],
-    root: {activeElement: null, querySelector: () => null},
-    location: {href: 'https://gw.bwyf.or.kr/?gw-view=home#/'},
-    history: {state: null, pushState() {}, replaceState() {}, back() {}},
-    viewUrl: v => `https://gw.bwyf.or.kr/?gw-view=${v}#/`,
-    viewAvailable: () => true,
-    viewDefaults: () => {},
-    leavePane: () => allowLeave,
-    closeOverlay: () => {},
-    returnFromOriginalScreen: () => {},
-    stopFocus: () => {},
-    render: () => {},
-    $: () => null,
-    navView: () => S.view,
-    close: () => { closed++; S.open = false; },
-  };
-  vm.createContext(context);
-  vm.runInContext(popCode + '\n' + goCode + '\nthis.go = go; this.armBack = armBack; this.onPop = onPop; this.pushViewHistory = pushViewHistory;', context);
-  context.armBack();
+  vm.createContext(ctx);
+  vm.runInContext(SRC, ctx);
+  ctx.HOME_ACTS.ledgerRow = el => { S.sel = {type: 'ledger', row: S.budget.ledger.rows[el.dataset.i]}; S.pane.url = 'doc'; ctx.navNote(); };
+  ctx.navStart();
+  const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(r => setImmediate(r)); };
   return {
-    S,
-    go: (...a) => context.go(...a),
-    pop: () => context.onPop(),
-    pushHistory: v => context.pushViewHistory(v),
-    setAllowLeave: v => { allowLeave = v; },
-    get closed() { return closed; },
+    S, ctx, main, tape, loads, settle,
+    go: async v => { const r = ctx.go(v); await settle(); return r; },
+    act: async fn => { ctx.navTouch({type: 'click'}); fn(S.budget); ctx.navNote(); await settle(); }, // 사람이 눌러서 바뀐 것
+    auto: async fn => { fn(S.budget); ctx.navNote(); await settle(); }, // 자료를 읽다가 저절로 바뀐 것
+    back: async (n = 1) => { ctx.history.go(-n); await settle(); }, forward: async () => { ctx.history.go(1); await settle(); },
+    setAllowLeave: v => { allowLeave = v; }, block: v => { blocked = v; },
+    get closed() { return closed; }, get opened() { return opened; }, get pos() { return pos; },
   };
 }
+const detail = (project, more) => b => Object.assign(b, {mode: 'detail', project, filter: '', budgetTab: 'subjects', ...more});
+const ledger = (code, rows = [{docNo: 'D-1'}, {docNo: 'D-2'}]) => ({budgetTab: 'ledger', ledger: {bgtCd: code, rows}});
 
-test('뒤로가기를 누르면 첫 화면이 아니라 직전 화면으로 차례대로 돌아간다', () => {
+test('뒤로 가기는 직전 화면으로 차례대로, 앞으로 가기는 갔던 순서대로 돌아간다', async () => {
   const h = makeHarness('home');
-  assert.equal(h.go('budget'), true);
-  assert.equal(h.go('calendar'), true);
-  assert.equal(h.go('mail'), true);
-  assert.equal(h.S.view, 'mail');
-
-  h.pop(); assert.equal(h.S.view, 'calendar');
-  h.pop(); assert.equal(h.S.view, 'budget');
-  h.pop(); assert.equal(h.S.view, 'home');
-  assert.equal(h.closed, 0);
-
-  h.pop(); assert.equal(h.closed, 1);
+  for (const v of ['budget', 'calendar', 'mail']) assert.equal(await h.go(v), true);
+  for (const v of ['calendar', 'budget', 'home']) { await h.back(); assert.equal(h.S.view, v); }
+  for (const v of ['budget', 'calendar', 'mail']) { await h.forward(); assert.equal(h.S.view, v); }
+  await h.back(3); assert.equal(h.S.view, 'home'); assert.equal(h.closed, 0);
+  await h.back(); assert.equal(h.closed, 1);
+  await h.forward(); assert.equal(h.opened, 1, '닫힌 뒤 앞으로 가면 다시 열린다'); assert.equal(h.S.view, 'home');
 });
 
-test('방문 이력이 없는 상태에서 홈이 아닌 화면이면 뒤로가기로 홈으로 이동한다', () => {
+test('홈이 아닌 화면으로 열었으면 뒤로 가기로 홈을 거쳐 그룹웨어로 나간다', async () => {
   const h = makeHarness('budget');
-  h.pop(); assert.equal(h.S.view, 'home');
-  assert.equal(h.closed, 0);
-  h.pop(); assert.equal(h.closed, 1);
+  await h.back(); assert.equal(h.S.view, 'home'); assert.equal(h.closed, 0);
+  await h.back(); assert.equal(h.closed, 1); assert.equal(h.pos, 0);
 });
 
-test('이탈이 취소되면 직전 화면 이력을 잃지 않고 다음 뒤로가기에서 복귀한다', () => {
+test('적던 내용이 있어 떠나지 않으면 보던 칸에 남고 앞으로 갈 기록도 그대로다', async () => {
   const h = makeHarness('home');
-  assert.equal(h.go('budget'), true);
-  assert.equal(h.go('mail'), true);
+  for (const v of ['budget', 'mail', 'calendar']) await h.go(v);
+  await h.back();
   h.setAllowLeave(false);
-
-  h.pop(); assert.equal(h.S.view, 'mail');
-
+  await h.back(); assert.equal(h.S.view, 'mail');
   h.setAllowLeave(true);
-  h.pop(); assert.equal(h.S.view, 'budget');
-  h.pop(); assert.equal(h.S.view, 'home');
+  await h.forward(); assert.equal(h.S.view, 'calendar');
+  await h.back(2); assert.equal(h.S.view, 'budget');
 });
 
-test('통합검색으로 바로 전환할 때도 직전 화면을 이력에 남긴다', () => {
-  assert.match(searchBoard, /pushViewHistory\(S\.view\)/);
+test('열린 창이 있으면 창만 닫고 화면과 앞으로 갈 기록을 지킨다', async () => {
   const h = makeHarness('home');
-  assert.equal(h.go('budget'), true);
-  h.pushHistory(h.S.view);
-  h.S.view = 'search';
+  await h.go('budget'); await h.go('mail'); await h.back();
+  h.S.paletteOpen = true;
+  await h.back(); assert.equal(h.S.paletteOpen, false); assert.equal(h.S.view, 'budget');
+  await h.forward(); assert.equal(h.S.view, 'mail');
+});
 
-  h.pop(); assert.equal(h.S.view, 'budget');
+test('예산 집행에서 들어간 단계를 하나씩 되돌아가고 다시 들어간다', async () => {
+  const h = makeHarness('home'), b = h.S.budget, back = {mode: 'mine', scroll: 340, p: 'A1'};
+  await h.go('budget');
+  h.main.scrollTop = 340;
+  await h.act(x => { detail('A1', {filter: 'F1'})(x); h.ctx.BM.ret = back; });
+  h.main.scrollTop = 0;
+  await h.act(x => Object.assign(x, ledger('C1')));
+  await h.act(x => { x.month = '03'; });
+  await h.act(() => h.ctx.HOME_ACTS.ledgerRow({dataset: {i: 1}}));
+  assert.equal(h.pos, 5, '홈 · 내 사업 · 사업 상세 · 결의 내역 · 원본 문서');
+
+  await h.back(); assert.equal(h.S.pane.url, ''); assert.equal(h.S.sel, null); assert.equal(b.budgetTab, 'ledger'); assert.equal(b.month, '03');
+  await h.back(); assert.equal(b.mode, 'detail'); assert.equal(b.budgetTab, 'subjects'); assert.equal(h.ctx.BM.ret, back);
+  await h.back(); assert.equal(h.S.view, 'budget'); assert.equal(b.mode, 'mine'); assert.equal(h.main.scrollTop, 340, '보던 위치로');
+  await h.forward(); assert.equal(b.mode, 'detail'); assert.equal(b.budgetTab, 'subjects'); assert.equal(h.main.scrollTop, 0);
+  await h.forward(); assert.equal(b.budgetTab, 'ledger'); assert.equal(b.ledger.bgtCd, 'C1'); assert.equal(b.month, '03');
+  await h.forward(); assert.equal(h.S.pane.url, 'doc'); assert.equal(h.S.sel.row.docNo, 'D-2');
+  assert.deepEqual(h.loads, [], '읽어 둔 결의 내역은 다시 읽지 않는다');
+  await h.back(4); assert.equal(h.S.view, 'home'); assert.equal(h.S.pane.url, '');
+});
+
+test('다른 과목의 결의 내역으로 돌아가면 그 과목을 다시 읽고, 보던 원본 문서까지 연다', async () => {
+  const h = makeHarness('home'), b = h.S.budget;
+  await h.go('budget');
+  await h.act(detail('A1', ledger('C1')));
+  await h.act(() => h.ctx.HOME_ACTS.ledgerRow({dataset: {i: 1}}));
+  await h.act(x => { h.S.sel = null; h.S.pane.url = ''; Object.assign(x, ledger('C2', [])); });
+  const n = h.tape.length;
+  await h.back(); assert.equal(b.ledger.bgtCd, 'C1'); assert.deepEqual(h.loads, ['C1']); assert.equal(h.S.sel.row.docNo, 'D-2');
+  await h.forward(); assert.equal(b.ledger.bgtCd, 'C2'); assert.equal(h.S.sel, null);
+  assert.equal(h.tape.length, n);
+});
+
+test('사업이 다르면 표부터 새로 읽게 하고 읽을 결의 내역을 남긴다', async () => {
+  const h = makeHarness('home'), b = h.S.budget;
+  await h.go('budget');
+  await h.act(detail('A1', ledger('__ALL')));
+  await h.act(detail('B1', {ledger: null}));
+  await h.back(); assert.equal(b.project, 'A1'); assert.equal(b.table, null); assert.equal(b.pendingLedger, '__ALL');
+  const n = h.tape.length;
+  await h.auto(x => { x.pendingLedger = ''; }); // 읽는 중에 다시 그려져도 칸을 건드리지 않는다
+  assert.equal(h.tape.length, n); assert.equal(h.tape[h.pos].bwyfgwNav.place.b.l, '__ALL');
+});
+
+test('누르지 않고 바뀐 것은 칸을 늘리지 않고, 원본 문서를 닫으면 목록 칸으로 돌아간다', async () => {
+  const h = makeHarness('home'), b = h.S.budget;
+  await h.go('budget');
+  await h.act(detail(''));
+  const n = h.tape.length;
+  await h.auto(x => { x.project = 'A1'; }); assert.equal(h.tape.length, n);
+  await h.act(x => Object.assign(x, ledger('C1')));
+  const list = h.pos;
+  await h.act(() => h.ctx.HOME_ACTS.ledgerRow({dataset: {i: 0}})); assert.equal(h.pos, list + 1);
+  await h.act(() => { h.S.sel = null; h.S.pane.url = ''; }); assert.equal(h.pos, list);
+  await h.back(); assert.equal(b.budgetTab, 'subjects'); assert.equal(b.project, 'A1');
+});
+
+test('새로고침한 뒤에도 보던 예산 화면을 이어 열고 뒤로 갈 수 있다', async () => {
+  const a = makeHarness('home');
+  await a.go('budget');
+  await a.act(detail('A1', {filter: 'F1', ...ledger('C1')}));
+  const n = a.tape.length, h = makeHarness('budget', {entries: a.tape, at: a.pos}), b = h.S.budget;
+  assert.equal(h.tape.length, n, '칸을 더 쌓지 않는다');
+  assert.equal(b.mode, 'detail'); assert.equal(b.project, 'A1'); assert.equal(b.pendingLedger, 'C1');
+  await h.back(); assert.equal(b.mode, 'mine');
+});
+
+test('비서를 닫으면 쌓은 칸을 지나 그룹웨어 칸으로 가고, 바로 다시 열어도 닫히지 않는다', async () => {
+  const h = makeHarness('home');
+  await h.go('budget'); await h.go('mail');
+  h.ctx.close(); await h.settle(); assert.equal(h.pos, 0); assert.equal(h.closed, 1);
+  h.ctx.open(); await h.settle(); await h.go('budget');
+  h.ctx.close(); h.ctx.open(); await h.settle();
+  assert.equal(h.S.open, true); assert.equal(h.closed, 2); assert.ok(h.pos > 0);
+});
+
+test('관리자가 끈 화면은 건너뛴다', async () => {
+  const h = makeHarness('home');
+  for (const v of ['budget', 'mail', 'calendar']) await h.go(v);
+  h.block('mail');
+  await h.back(); assert.equal(h.S.view, 'budget');
+  await h.forward(); assert.equal(h.S.view, 'calendar');
 });
