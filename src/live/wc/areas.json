@@ -45,6 +45,7 @@
         "doneBtnHtml",
         "doneHas",
         "doneOffered",
+        "doneState",
         "dropTo",
         "focusBar",
         "focusNext",

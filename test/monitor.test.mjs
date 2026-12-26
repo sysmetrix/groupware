@@ -59,8 +59,18 @@ test('최근 기록: 시간순으로 섞고, 이어진 같은 줄은 묶으며, 
   assert.deepEqual(l.map(x => x.text), ['결과보고', '휴가', '아침 브리핑', '새 공문', '메일 목록 확인']); assert.equal(l[0].note, '결과 미확인'); assert.equal(l[1].ok, false); assert.equal(l[2].ok, false); assert.equal(l[4].times, 2);
   assert.deepEqual(monLog({arrivals: [{at: 5, title: '새 공문', area: '결재'}], runs: [{at: 1, name: 'get_budget', ok: true}], agent: 'money'}).map(x => x.agent), ['money']);
 });
+test('겹쳐 세지 않는다: 상신 문서로 이미 센 근태 신청, 신청과 같은 날의 휴가 안내', () => {
+  const l = monItems({today: T, going: [{docId: '1', title: '연차 신청서(예시)', who: '예시팀장', age: 1}], apps: [{id: '1', title: '연차', pending: true, asked: '20261225', start: '20261230', doc: '연차 신청서 (예시)'}], actions: [{key: 'leave:20261230:연차', type: 'leave', base: 'leave', ref: {start: '20261230'}, scope: 'ref', state: 'info', title: '연차', when: '2026-12-30'}]}); assert.deepEqual(l.map(x => x.key), ['doc:1']);
+});
+test('날짜를 지어내지 않는다: 앞날은 오늘이 아니고, 끝난 날을 모르면 비우며, 오래전에 끝냄 표시한 것은 뺀다', () => {
+  const l = monItems({today: T, actions: [{key: 'leave:x', type: 'leave', scope: 'ref', state: 'info', title: '휴가', when: '2026-12-31', ref: {}}, doc('1', 'pending', 'urgent', {mark: 'done', markAt: '2026-12-25'}), doc('2', 'pending', 'urgent', {mark: 'done', markAt: '2026-12-01'})], submitted: [{docId: '9', title: '끝난 문서', status: '결재완료(예시)', date: '2026-12-22'}]});
+  assert.equal(of(l, 'leave:x').days, null); assert.equal(of(l, 'doc:9').days, null); assert.match(of(l, 'doc:9').what, /12\/22 문서/); assert.deepEqual([of(l, 'doc:1').stage, of(l, 'doc:1').days, /남아 있음/.test(of(l, 'doc:1').what)], ['done', 1, true]); assert.equal(of(l, 'doc:2'), undefined);
+});
+test('다른 사람이 맡은 할 일은 내 차례가 아니고, 내가 미룬 일은 따로 적는다', () => {
+  const l = monItems({today: T, todos: [{id: 'a', title: '맡긴 일', due: '2026-12-20', away: '예시대리'}, {id: 'b', title: '내 일', due: T}], actions: [doc('5', 'myReceipt', 'todo', {mark: 'later'})]}), s = monGraph(l).summary; assert.equal(of(l, 'todo:a').who, '예시대리'); assert.deepEqual([s.me, s.todo, s.other, s.later, s.stuck], [1, 1, 2, 1, 0]);
+});
 test('화면: 그룹웨어 글자는 이스케이프하고, 새 조회 주소 없이 읽기만 하며, 보고 있을 때만 다시 그린다', () => {
-  const s = read('src/live/wc/monitor/monitor.js'); assert.doesNotMatch(s, /GW\.call|fetch\(|setInterval/); assert.deepEqual([...new Set([...s.matchAll(/GW\.(\w+)\(/g)].map(m => m[1]))], ['myReservations']);
+  const s = read('src/live/wc/monitor/monitor.js'); assert.doesNotMatch(s, /GW\.call|fetch\(|setInterval/); assert.deepEqual([...new Set([...s.matchAll(/GW\.(\w+)\(/g)].map(m => m[1]))], ['myReservations', 'submittedRange']);
   assert.match(s, /if \(S\.view !== 'monitor' \|\| !S\.open \|\| monTimer\) return;/); const css = read('src/live/wc.css'); assert.match(css, new RegExp(`\\.mon-n\\{[^}]*height:${MON_NODE_H}px`)); assert.match(css, /prefers-reduced-motion:reduce\)\{\.wc \.mon-w path\.live\{animation:none/);
   assert.ok(MON_SRC.every(x => TEAM_AGENT_IDS.includes(x.agent))); assert.equal(new Set(MON_STAGE.map(x => x.id)).size, MON_STAGE.length);
   assert.equal(teamAreaOfTitle('업무 흐름'), 'monitor'); assert.ok(teamAreaPlan('monitor').steps.every(x => TEAM_AGENT_IDS.includes(x.agent))); assert.ok(TEAM_AREAS.monitor.question);

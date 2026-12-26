@@ -11,7 +11,7 @@ export const MON_SRC = [
   {id: 'att', label: '근태·휴가', agent: 'people'}, {id: 'res', label: '자원 예약', agent: 'schedule'}, {id: 'money', label: '지출 증빙', agent: 'money'}, {id: 'todo', label: '개인 할 일', agent: 'work'},
 ];
 export const MON_STAGE = [
-  {id: 'now', label: '바로 처리', tone: 'hi'}, {id: 'mine', label: '처리할 일', tone: ''}, {id: 'check', label: '확인할 일', tone: 'md'}, {id: 'other', label: '남의 차례', tone: ''}, {id: 'ref', label: '참고', tone: 'mute'}, {id: 'done', label: `끝남 (${MON_DONE_DAYS}일)`, tone: 'ok'},
+  {id: 'now', label: '바로 처리', tone: 'hi'}, {id: 'mine', label: '처리할 일', tone: ''}, {id: 'check', label: '확인할 일', tone: 'md'}, {id: 'other', label: '기다리는 일', tone: ''}, {id: 'ref', label: '참고', tone: 'mute'}, {id: 'done', label: '끝난 일', tone: 'ok'},
 ];
 const MON_STATE = {overdue: 'now', urgent: 'now', todo: 'mine', check: 'check', confirm: 'check', wait: 'other', info: 'ref'};
 // 내 담당이 아니어서 참고로 보이는 공문도, 실제로는 다른 사람이 처리할 차례다.
@@ -21,31 +21,33 @@ const monDay = v => { const m = String(v || '').match(/^(\d{4})-?(\d\d)-?(\d\d)/
 
 /**
  * 흩어진 자료를 일 한 건씩으로. null 인 자료는 읽지 못한 것이라 세지 않는다.
- * d: {today, actions:[{…분석 결과, mark:'done'|'later'|'hide'|''}], going:[내 상신 중 결재가 도는 것(stalledSubmitted days:0)], submitted:[내 상신문서 목록], mails:[받은 메일], todos, apps:[내 근태 신청], reservations, evidence:{decide,todo}}
- * 돌려주는 한 건: {key, src, agent, stage, title, who(남의 차례일 때), what, days, n(묶어서 센 건수), open:{act,v}}
+ * 끝난 일은 최근 7일 것만이다. 결재·메일은 끝난 날을 알 수 없어 올리거나 받은 날로 고르고 며칠 전이라고 말하지 않는다.
+ * d: {today, actions:[{…분석 결과, mark:'done'|'later'|'hide'|'', markAt: 표시한 날}], going:[내 상신 중 결재가 도는 것(stalledSubmitted days:0)], submitted:[내 상신문서 목록], mails:[받은 메일], todos, apps:[내 근태 신청], reservations, evidence:{decide,todo}}
+ * 돌려주는 한 건: {key, src, agent, stage, title, who(기다리는 일일 때 쥔 사람), what, days, n(묶어서 센 건수), open:{act,v}}
  */
 export function monItems(d = {}) {
   const t0 = dayNumber(d.today), out = [], seen = new Set(), ago = v => { const x = monDay(v); return x ? t0 - dayNumber(x) : null; }, recent = v => { const a = ago(v); return a !== null && a >= 0 && a <= MON_DONE_DAYS; };
-  const put = (key, src, stage, x) => { if (!key || seen.has(key)) return; seen.add(key); out.push({key, src, agent: MON_SRC.find(s => s.id === src).agent, stage, title: String(x.title || '(제목 없음)').slice(0, 120), who: stage === 'other' ? String(x.who || '확인 불가').slice(0, 24) : '', what: String(x.what || '').slice(0, 60), days: Number.isFinite(x.days) ? Math.max(0, x.days) : null, n: x.n || 1, open: x.open || null}); };
-  const docKey = id => 'doc:' + id;
+  const put = (key, src, stage, x) => { if (!key || seen.has(key)) return; seen.add(key); out.push({key, src, agent: MON_SRC.find(s => s.id === src).agent, stage, title: String(x.title || '(제목 없음)').slice(0, 120), who: stage === 'other' ? String(x.who || '확인 불가').slice(0, 24) : '', what: String(x.what || '').slice(0, 60), days: x.days >= 0 && Number.isFinite(x.days) ? x.days : null, n: x.n || 1, open: x.open || null}); };
+  const docKey = id => 'doc:' + id, flat = s => String(s || '').replace(/\s+/g, ''), goingTitles = new Set((d.going || []).map(x => flat(x.title))), waiting = (d.apps || []).filter(a => a.pending);
   for (const a of d.actions || []) {
-    if (a.mark === 'hide') continue;
+    if (a.mark === 'hide' || (a.mark === 'done' && a.markAt && !recent(a.markAt))) continue;
+    if (a.type === 'leave' && waiting.some(x => x.start && monDay(x.start) === monDay(a.ref && a.ref.start))) continue; // 승인을 기다리는 신청으로 한 번만 센다
     const src = a.type === 'doc' ? 'doc' : a.type === 'mail' ? 'mail' : a.type === 'notice' ? 'notice' : a.type === 'attendance' || a.type === 'leave' ? 'att' : /^mail:/.test((a.ref && a.ref.key) || '') ? 'mail' : 'doc';
     const keeper = a.type === 'doc' && a.scope === 'ref' ? MON_KEEPER[a.base] : '';
     const stage = a.mark === 'done' ? 'done' : a.mark === 'later' || keeper ? 'other' : a.scope === 'ref' ? 'ref' : MON_STATE[a.state] || 'mine';
-    put(a.type === 'doc' && a.ref ? docKey(a.ref.docId) : a.key, src, stage, {title: a.title, who: a.mark === 'later' ? '내가 미룸' : keeper || a.from, what: a.mark === 'later' ? '내일 오전 8시에 다시 보입니다' : a.headline || a.kind, days: a.type === 'doc' && Number.isFinite(a.bizWait) ? a.bizWait : ago(a.when), open: {act: 'chatOpenItem', v: a.key}});
+    put(a.type === 'doc' && a.ref ? docKey(a.ref.docId) : a.key, src, stage, {title: a.title, who: a.mark === 'later' ? '내가 미룸' : keeper || a.from, what: a.mark === 'later' ? '내일 오전 8시에 다시 보입니다' : a.mark === 'done' ? '내가 끝냄 표시(그룹웨어 목록에는 남아 있음)' : a.headline || a.kind, days: a.mark === 'done' ? ago(a.markAt) : a.type === 'doc' && Number.isFinite(a.bizWait) ? a.bizWait : ago(a.when), open: {act: 'chatOpenItem', v: a.key}});
   }
   const url = u => (u ? {act: 'chatOpenUrl', v: u} : null);
   for (const x of d.going || []) put(docKey(x.docId), 'doc', 'other', {title: x.title, who: x.who || '결재자 확인 불가', what: '내가 올린 문서 결재 중', days: x.age, open: url(x.url)});
-  for (const x of d.submitted || []) if (approvalStatus(x).kind === 'done' && recent(x.date)) put(docKey(x.docId), 'doc', 'done', {title: x.title, what: x.form === '접수문서' ? '접수 끝남' : '결재 끝남', days: ago(x.date), open: url(x.url)});
-  for (const m of d.mails || []) if (m.answered && recent(m.date)) put(`mail:${m.box}:${m.uid}`, 'mail', 'done', {title: m.subject, what: '답장함', days: ago(m.date), open: {act: 'view', v: 'mail'}});
+  for (const x of d.submitted || []) if (approvalStatus(x).kind === 'done' && recent(x.date)) put(docKey(x.docId), 'doc', 'done', {title: x.title, what: `${x.form === '접수문서' ? '접수' : '결재'} 끝남 · ${monDay(x.date).slice(5).replace('-', '/')} 문서`, open: url(x.url)});
+  for (const m of d.mails || []) if (m.answered && recent(m.date)) put(`mail:${m.box}:${m.uid}`, 'mail', 'done', {title: m.subject, what: `답장함 · ${monDay(m.date).slice(5).replace('-', '/')} 받은 메일`, open: {act: 'view', v: 'mail'}});
   for (const t of d.todos || []) {
     if (t.done && !recent(t.doneDate)) continue;
     const left = t.due ? dayNumber(t.due) - t0 : null;
-    put('todo:' + t.id, 'todo', t.done ? 'done' : left !== null && left <= 0 ? 'now' : 'mine', {title: t.title, what: t.done ? '끝냄' : left === null ? '기한 없음' : left < 0 ? `기한 ${-left}일 지남` : left === 0 ? '오늘까지' : `${left}일 남음`, days: t.done ? ago(t.doneDate) : null, open: {act: 'monTodo', v: t.id}});
+    put('todo:' + t.id, 'todo', t.done ? 'done' : t.away ? 'other' : left !== null && left <= 0 ? 'now' : 'mine', {title: t.title, who: t.away, what: t.done ? '끝냄' : left === null ? '기한 없음' : left < 0 ? `기한 ${-left}일 지남` : left === 0 ? '오늘까지' : `${left}일 남음`, days: t.done ? ago(t.doneDate) : null, open: {act: 'monTodo', v: t.id}});
   }
-  for (const a of d.apps || []) {
-    if (a.pending) put(`app:${a.id}`, 'att', 'other', {title: a.title, who: '승인권자', what: '근태 신청 승인 전', days: ago(a.asked), open: {act: 'view', v: 'attendance'}});
+  for (const a of waiting) {
+    if (!goingTitles.has(flat(a.doc))) put(`app:${a.id}`, 'att', 'other', {title: a.title, who: '승인권자', what: '근태 신청 승인 전', days: ago(a.asked), open: {act: 'view', v: 'attendance'}});
   }
   for (const r of d.reservations || []) {
     const title = [r.name, r.title].filter(Boolean).join(' · '), open = {act: 'view', v: 'resource'};
@@ -60,7 +62,7 @@ export function monItems(d = {}) {
 
 const monSum = l => l.reduce((s, x) => s + x.n, 0);
 export const MON_STUCK_DAYS = 3;
-/** 멈춘 일: 남의 차례로 사흘(결재는 근무일) 넘게 있는 것. 내가 미룬 것은 빼고 오래된 순서로. */
+/** 멈춘 일: 다른 사람 차례로 사흘(결재는 근무일) 이상 있는 것. 내가 미룬 것은 빼고 오래된 순서로. */
 export const monStuck = items => items.filter(x => x.stage === 'other' && x.who !== '내가 미룸' && x.days >= MON_STUCK_DAYS).sort((a, b) => b.days - a.days);
 const MON_ORDER = Object.fromEntries(MON_STAGE.map((s, i) => [s.id, i]));
 /** 목록 순서: 상태 순, 같은 상태에서는 오래된 것부터. */
@@ -76,13 +78,14 @@ export function monGraph(items = [], {unknown = {}, holders = 5} = {}) {
   const agents = TEAM_AGENTS.map(a => a.id).sort((a, b) => MON_SRC.findIndex(s => s.agent === a) - MON_SRC.findIndex(s => s.agent === b));
   const cols = [
     {id: 'src', label: '들어온 곳', nodes: MON_SRC.map(s => ({id: 'src:' + s.id, label: s.label, n: src.get(s.id) || 0, ...(unknown[s.id] ? {unknown: unknown[s.id]} : {})}))},
-    {id: 'agent', label: '비서 담당', nodes: agents.map(id => ({id: 'agent:' + id, label: monAgentName(id), n: agent.get(id) || 0}))},
+    {id: 'agent', label: '살피는 비서', nodes: agents.map(id => ({id: 'agent:' + id, label: monAgentName(id), n: agent.get(id) || 0}))},
     {id: 'stage', label: '지금 상태', nodes: MON_STAGE.map(s => ({id: 'stage:' + s.id, label: s.label, tone: s.tone, n: stage.get(s.id) || 0}))},
     {id: 'hold', label: '누구 차례', nodes: [{id: 'hold:me', label: '나', n: hold.get('me') || 0}, ...top.map(w => ({id: 'hold:w:' + w, label: w, n: hold.get('w:' + w) || 0, stuck: stuckOf.get('w:' + w) || 0})), ...(hold.get('rest') ? [{id: 'hold:rest', label: `그 밖 ${away.size - top.length}곳`, n: hold.get('rest'), stuck: stuckOf.get('rest') || 0}] : [])]},
   ];
   const at = {src: x => 'src:' + x.src, agent: x => 'agent:' + x.agent, stage: x => 'stage:' + x.stage, hold: x => (holder(x) ? 'hold:' + holder(x) : '')}, edges = [];
   for (let i = 0; i < cols.length - 1; i++) { const m = new Map(); for (const x of items) { const a = at[cols[i].id](x), b = at[cols[i + 1].id](x); if (a && b) { const k = a + '>' + b; m.set(k, (m.get(k) || 0) + x.n); } } for (const [k, n] of m) { const [from, to] = k.split('>'); edges.push({col: i, from, to, n}); } }
-  return {cols, edges, of: (x, id) => cols.some(c => at[c.id](x) === id), total: monSum(items), summary: {me: hold.get('me') || 0, now: stage.get('now') || 0, other: stage.get('other') || 0, done: stage.get('done') || 0, stuck: monSum(monStuck(items)), oldest: monStuck(items)[0] || null}};
+  const mineAll = items.filter(x => holder(x) === 'me'), later = items.filter(x => x.who === '내가 미룸').length;
+  return {cols, edges, of: (x, id) => cols.some(c => at[c.id](x) === id), total: monSum(items), summary: {me: hold.get('me') || 0, now: stage.get('now') || 0, other: stage.get('other') || 0, later, todo: monSum(mineAll.filter(x => x.src === 'todo')), done: stage.get('done') || 0, stuck: monSum(monStuck(items)), oldest: monStuck(items)[0] || null}};
 }
 
 export const MON_NODE_H = 44, MON_NODE_GAP = 10;

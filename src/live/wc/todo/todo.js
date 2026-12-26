@@ -21,7 +21,7 @@
       const cur = Array.isArray(S.todos) ? S.todos.filter(t => t && !todoIsGwId(t.id)) : [];
       if (cur.length && !store.get('todosLegacy', null)) store.set('todosLegacy', cur);
       const c = store.get('gwTodoCache', null);
-      if (c && Array.isArray(c.items)) { TD.list = c.items.filter(t => !(R && typeof R.tdIsSystemRecord === 'function' && R.tdIsSystemRecord(t))); TD.at = c.at || ''; TD.cached = true; }
+      if (c && Array.isArray(c.items)) { TD.list = c.items.filter(t => !(R && typeof R.tdIsSystemRecord === 'function' && R.tdIsSystemRecord(t))); TD.at = c.at || ''; TD.cached = true; TD.who = currentKey; }
     } catch {}
   })();
 
@@ -86,7 +86,7 @@
         try { if (typeof doneSyncIngest === 'function') doneSyncIngest(all, r.complete !== false); } catch (e) { logError('done.sync', e.message); }
         try { if (typeof policySyncIngest === 'function') policySyncIngest(all, r.complete !== false); } catch (e) { logError('policy.sync', e.message); }
         const ck = typeof contractNote === 'function' ? contractNote('todoList', r) : typeof R.contractCheckOnDemand === 'function' ? R.contractCheckOnDemand('todoList', r) : {ok: true};
-        TD.at = r.at; TD.err = ''; TD.complete = r.complete !== false; TD.lastLoad = Date.now(); TD.cached = false; TD.notice = ck.ok ? '' : (typeof R.contractMessage === 'function' ? R.contractMessage(ck) : '');
+        TD.who = owner; TD.at = r.at; TD.err = ''; TD.complete = r.complete !== false; TD.lastLoad = Date.now(); TD.cached = false; TD.notice = ck.ok ? '' : (typeof R.contractMessage === 'function' ? R.contractMessage(ck) : '');
         todoMirror(); todoCacheSave(); saveLocal();
         if (sweep && TD.complete) { await todoRepeatSweep(); await todoDdayWeekSweep(); }
         if (owner !== currentKey) return;

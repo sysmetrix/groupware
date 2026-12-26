@@ -4078,12 +4078,14 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .mon-w path.live{stroke-opacity:.8;stroke-dasharray:7 6;animation:monFlow 1s linear infinite}
 @keyframes monFlow{to{stroke-dashoffset:-13}}
 .wc .mon-n{position:absolute;left:0;right:0;height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--fg);font:inherit;text-align:left;cursor:pointer}
-.wc .mon-n:hover{border-color:var(--accent)}.wc .mon-n.on{border-color:var(--accent);background:var(--accent-soft)}.wc .mon-n.dim{opacity:.45}
+.wc .mon-n:hover{border-color:var(--accent)}.wc .mon-n.on{border-color:var(--accent);background:var(--accent-soft)}
 .wc .mon-t{flex:1;min-width:0;display:grid}.wc .mon-t b,.wc .mon-t small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wc .mon-t b{font-size:14px;font-weight:600;line-height:1.35}.wc .mon-t small{font-size:12px;line-height:1.3;color:var(--muted)}.wc .mon-t small.warn{color:var(--md-text)}
 .wc .mon-n i{font-style:normal;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
 .wc .mon-n i s{text-decoration:none;font-weight:400;font-size:13px;color:var(--muted)}
 .wc .mon-n.t-hi i{color:var(--hi)}.wc .mon-n.t-md i{color:var(--md)}.wc .mon-n.t-ok i{color:var(--ok)}.wc .mon-n.t-mute i{color:var(--muted)}
+.wc .mon-n.dim{border-color:var(--line)}.wc .mon-n.dim :is(b,i,small){color:var(--muted);font-weight:400}
+.wc .mon-stuck{border:0;padding:0;background:none;color:var(--md-text);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .wc .mon-n.live{border-color:var(--accent)}.wc .mon-n.live .mon-t small{color:var(--accent)}
 .wc .mon-under{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 36px}
 .wc .mon-under h2{color:var(--fg);font-size:15px;height:34px}.wc .mon-under h2 .btn{margin-left:auto}
@@ -4094,5 +4096,6 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .mon-x{min-width:0;display:grid}.wc .mon-x b{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wc .mon-x small,.wc .mon-h small{font-size:12.5px;color:var(--muted)}
 .wc .mon-d{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .wc .mon-h li{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;padding:8px 0;font-size:13.5px}.wc .mon-h time{color:var(--muted);font-variant-numeric:tabular-nums}.wc .mon-h b{font-weight:600}.wc .mon-h em{font-style:normal;color:var(--muted)}.wc .mon-h small{display:block}.wc .mon-h .bad small{color:var(--hi)}.wc .mon-h span{overflow-wrap:anywhere}
+@container (min-width:861px){.wc .mon-under:not(:has(.mon-h)){grid-template-columns:minmax(0,1fr) 240px}}
 @container (max-width:860px){.wc .mon-map{grid-template-columns:1fr;gap:14px}.wc .mon-g{display:none}.wc .mon-b{height:auto!important;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.wc .mon-n{position:static}.wc .mon-under{grid-template-columns:1fr;gap:18px}}
 @media (prefers-reduced-motion:reduce){.wc .mon-w path.live{animation:none}}
