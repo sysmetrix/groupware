@@ -760,6 +760,12 @@
   click(flowBtn('할 일 작성'));
   const newTitle = await until(() => $('#tdeTitle'), 4000);
   check('메일 제목과 연결이 새 할 일에 담김', newTitle && newTitle.value && $('#tdeLn .td-lk'), newTitle && newTitle.value);
+  click($('[data-act="tdSave"]'));
+  const linkedBtn = await until(() => flowBtn('연결된 할 일'), 5000);
+  check('저장하면 열어 둔 메일에 연결된 할 일이 바로 보임', linkedBtn, text($('#pane .flow-acts')) + ' | ' + text($('.toast')));
+  if ($('#tdEd')) { click($('[data-act="tdClose"]')); await wait(300); }
+  click(flowBtn('연결된 할 일'));
+  check('연결된 할 일을 누르면 그 할 일이 열림', await until(() => $('#tdeTitle') && $('#tdeTitle').value === newTitle.value, 4000));
   click($('[data-act="tdClose"]')); await wait(300);
   click($('[data-act="closePane"]')); await wait(300);
   await nav('home');

@@ -146,3 +146,12 @@ test('이미 뽑아 둔 마감은 문장을 다시 읽지 않고 쓴다', () => 
   const w = flowWhenFrom([{text: '협조 요청', from: '제목'}, {from: '본문', body: true, dues: [{date: '2026-11-25', time: ''}, {date: '2027-02-26', time: '18:00'}]}], NOW);
   assert.deepEqual([w.date, w.time, w.from], ['2027-02-26', '18:00', '본문']);
 });
+
+test('연초 짧은 날짜, 지난 마감 뒤의 새 마감, 일요일, 달을 넘는 기간', () => {
+  assert.deepEqual(when('제출기한: 1/4'), ['2027-01-04', '', true]);
+  assert.deepEqual(when('회신 기한 1/3'), ['2027-01-03', '', true]);
+  assert.deepEqual(when('1/4 오전 10시 회의'), ['2027-01-04', '10:00', false]);
+  assert.deepEqual(when('12.24.까지 미제출 자료 제출 요청(1. 8.)'), ['2027-01-08', '', true]);
+  assert.deepEqual(when('1월 10일 일요일 18시까지 제출'), ['2027-01-10', '18:00', true]);
+  assert.deepEqual(when('12월 30일~2일까지 접수'), ['2027-01-02', '', true]);
+});

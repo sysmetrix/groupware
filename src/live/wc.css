@@ -2503,7 +2503,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc>#pane .pane-actions{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto}
 .wc>#pane .flow-acts{display:inline-flex;flex-wrap:wrap;gap:4px;margin-right:8px}
 .wc .flow-pick{width:min(600px,94vw);max-height:86vh;padding:22px 24px;display:flex;flex-direction:column;gap:10px}
-.wc .flow-pick h2{margin:0;font-size:18px}
+.wc .flow-pick h2{margin:0;font-size:16px}
 .wc .flow-pick-src{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wc .flow-pick-l{flex:1 1 auto;min-height:120px;overflow-y:auto}
 .wc .flow-pick-l .td-lk-go{width:100%;border-bottom:1px solid var(--line);border-radius:0}

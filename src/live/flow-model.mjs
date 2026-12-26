@@ -13,7 +13,7 @@ const FLOW_NUM_RE = /(?<![A-Za-z\d.,/])(\d{1,2})\s*([./])\s*(\d{1,2})(?![\d/]|[.
 const FLOW_DAY_RE = /(?<![\d./])(\d{1,2})\s*일(?=\s*(?:\([월화수목금토일]\)|까지))/g;
 const FLOW_WORD_RE = /(?<![가-힣])(?:(?:다다음|다음|이번|지난)\s*주\s*[월화수목금토일](?:요일|(?![가-힣]))|[월화수목금토일]요일|(?:오늘|내일|모레|글피)(?=$|[^가-힣]|까지|부터|은|도|중|오전|오후))/g;
 // 날짜 바로 뒤의 '.', '일', '(수)'를 건너뛴 다음에야 시각과 '까지'가 온다.
-const FLOW_SKIP_RE = /^\s*\.?(?:\s*일(?!\s*[차정시자]))?\s*(?:\([월화수목금토일](?:요일)?\)|[월화수목금토일]요일)?\s*,?\s*/;
+const FLOW_SKIP_RE = /^\s*\.?(?:\s*일(?!\s*[차정시자요]))?\s*(?:\([월화수목금토일](?:요일)?\)|[월화수목금토일]요일)?\s*,?\s*/;
 const FLOW_TIME_RE = /^(?:오전|오후|아침|저녁|밤)?\s*(?:\d{1,2}\s*:\s*\d{2}|\d{1,2}\s*시(?!간)(?:\s*\d{1,2}\s*분|\s*반)?)/;
 const FLOW_LEAD_RE = /(?:~|기한|마감(?:일시?)?|(?:제출|회신|신청|접수)(?:기한|마감|일시?)?)\s*[:：]?\s*$/;
 
@@ -38,7 +38,7 @@ function flowLabel(date, time, now) {
 // 점·빗금만 있는 '1.5'는 배수·분수일 수 있어, 점은 날짜라는 단서가 있을 때만 읽는다.
 function flowLooksDate(s, m) {
   const tail = s.slice(m.index + m[0].length);
-  if (/^(?:1\/[2-4]|2\/3|3\/4)$/.test(m[0].replace(/\s/g, '')) && !/^\s*(?:\([월화수목금토일]|까지|,|\d{1,2}\s*[:시])/.test(tail) && !/[(~]\s*$/.test(s.slice(0, m.index))) return false; // 1/3 지급, 1/2층
+  if (/^(?:1\/[2-4]|2\/3|3\/4)$/.test(m[0].replace(/\s/g, '')) && !/^\s*(?:\([월화수목금토일]|까지|,|오전|오후|\d{1,2}\s*[:시])/.test(tail) && !/[(~]\s*$/.test(s.slice(0, m.index)) && !FLOW_LEAD_RE.test(s.slice(0, m.index))) return false; // 1/3 지급, 1/2층
   if (m[2] === '/') return !/^\s*(?:분기|반기|차|배|%|학기|씩|수준|지분)/.test(tail);
   return /^\s*(?:\.(?!\d)|\([월화수목금토일]\)|까지|\d{1,2}\s*[:시])/.test(tail) || /(?:~|기한|마감|제출|회신|일시|일자|날짜)\s*[:：]?\s*$/.test(s.slice(0, m.index));
 }
@@ -69,7 +69,10 @@ function flowScan(text, real, at) {
   const dayOf = f => {
     const lead = s.slice(0, f.at);
     if (/(?:매월|매달)\s*$/.test(lead)) return '';
-    if (prev && /^\s*(?:[~–-]|부터)\s*$/.test(s.slice(used, f.at))) return flowIso(prev.slice(0, 4), prev.slice(5, 7), f.day, now);
+    if (prev && /^\s*(?:[~–-]|부터)\s*$/.test(s.slice(used, f.at))) {
+      const [py, pm, pd] = prev.split('-').map(Number), next = f.day < pd; // '12월 30일~2일'은 다음 달 2일
+      return flowIso(next && pm === 12 ? py + 1 : py, next ? pm % 12 + 1 : pm, f.day, now);
+    }
     if (!base) return '';
     if (!/(?:다음\s*달|내달|익월)\s*$/.test(lead)) return chatParseDate(`${f.day}일`, now)?.date || '';
     const [y, m] = kstNow(now).date.split('-').map(Number);
@@ -95,7 +98,7 @@ function flowScan(text, real, at) {
 const flowOut = ({firm: _firm, ...hit}) => hit;
 // 마감이 있으면 지나지 않은 가장 가까운 것(없으면 가장 늦은 것), 마감이 없으면 처음 나온 날짜.
 function flowPick(hits, now) {
-  const all = hits.filter(h => h.deadline), firm = all.filter(h => h.firm);
+  const all = hits.filter(h => h.deadline), firm = all.filter(h => h.firm && !h.past);
   const due = (firm.length ? firm : all).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
   if (!due.length) return hits[0] ? flowOut(hits[0]) : null;
   const {dday: _left, firm: _firm, ...hit} = nextDeadline(due.map(h => ({...h, dday: h.past ? -1 : dday(h.date, now)})));

@@ -150,6 +150,7 @@
     "budget": {
       "role": "예산 집행: 사업·과목 조회, 결의 내역, 집행 계획, 카드·세금계산서, 지출 확인",
       "exports": [
+        "budgetRecall",
         "BM",
         "CDU",
         "bmChange",
