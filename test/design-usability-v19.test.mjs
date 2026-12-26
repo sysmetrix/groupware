@@ -204,7 +204,7 @@ test('v1.15.0 실제 실행 점검: 나에게 메일, 시제, 인사말, 내 일
   const now = new Date('2026-11-21T11:00:00Z');
   const a = chatIntent('나에게 "점검 메일입니다."라고 메일 보내줘', now);
   assert.equal(a.tool, 'compose_mail'); assert.equal(a.args.to, '나'); assert.equal(a.args.body, '점검 메일입니다.');
-  assert.equal(chatIntent('김지은에게 내일 회의 참석한다고 메일 보내줘', now).args.body, '11/22 회의 참석합니다.');
+  assert.equal(chatIntent('남가은에게 내일 회의 참석한다고 메일 보내줘', now).args.body, '11/22 회의 참석합니다.');
   assert.equal(chatIntent('나한테 테스트라고 메일 써줘', now).args.body, '테스트입니다.');
   const pane = (read('wc/work/detail-pane.js') + read('wc/work/mail-compose.js'));
   assert.match(pane, /<p>안녕하세요\.<\/p>\n<p>\$\{esc\(greetMe\)\}입니다\.<\/p>/);

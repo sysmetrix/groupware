@@ -166,13 +166,13 @@ test('approval v1.134: sticky head, auto-continue sentinel, compact menu chips',
 test('approval v1.137: department box looks like my submitted list, and has search', async () => {
   const c = setup();
   c.S.apTab = 'departmentDocs'; c.S.apTabPinned = true; c.S.apPages = {}; c.S.apEpoch = 0; c.S.apFail = {};
-  const prod = id => ({docId: id, title: '생산 ' + id, docNo: '전략-' + id, date: day, drafter: '박하나', drafterDept: '전략경영실', sender: '', status: '결재완료(홍길동)', statusCode: '008', flag: '생산문서'});
-  const recv = id => ({...prod(id), title: '접수 ' + id, sender: '부천시장/청년청소년과', status: '접수완료(이강인)', flag: '접수문서'});
+  const prod = id => ({docId: id, title: '생산 ' + id, docNo: '전략-' + id, date: day, drafter: '표다미', drafterDept: '전략경영실', sender: '', status: '결재완료(홍길동)', statusCode: '008', flag: '생산문서'});
+  const recv = id => ({...prod(id), title: '접수 ' + id, sender: '부천시장/청년청소년과', status: '접수완료(표민재)', flag: '접수문서'});
   c.lists.departmentDocs = {docs: [prod('1'), recv('2')], total: 50, label: '부서문서함', url: ''};
   let html = c.vApproval();
   assert.doesNotMatch(html, /- ·|>-</, "'-' 값이 화면에 나오지 않는다");
-  assert.match(html, /박하나 · 전략경영실/, '생산문서는 기안자·부서');
-  assert.match(html, /부천시장\/청년청소년과 → 박하나/, '접수문서는 보낸 곳 → 담당');
+  assert.match(html, /표다미 · 전략경영실/, '생산문서는 기안자·부서');
+  assert.match(html, /부천시장\/청년청소년과 → 표다미/, '접수문서는 보낸 곳 → 담당');
   assert.match(html, /ap-chip ap-c-done.*결재완료/s);
   assert.match(html, /aria-label="문서 구분으로 거르기".+생산문서<span class="c">1<\/span>.+접수문서<span class="c">1<\/span>/s, '생산·접수 막대와 거르기');
   assert.match(html, /<th>작성일<\/th>/); assert.match(html, /id="apQuery"[^>]*placeholder="키워드로 찾기/); assert.match(html, /data-act="apFToggle"[^>]*aria-expanded="false"/);

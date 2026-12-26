@@ -1435,7 +1435,7 @@
     {
       "id": "s1",
       "cat": "실행",
-      "q": "김소연이랑 회의 일정 잡아줘",
+      "q": "남도현이랑 회의 일정 잡아줘",
       "tool": "prepare_schedule",
       "notTool": [
         "get_schedule"
@@ -1748,10 +1748,10 @@
     {
       "id": "z1",
       "cat": "조회",
-      "q": "김소연 내일 뭐 해?",
+      "q": "남도현 내일 뭐 해?",
       "tool": "get_staff_status",
       "args": {
-        "name": "김소연",
+        "name": "남도현",
         "exact": true
       },
       "notTool": [
@@ -4092,10 +4092,10 @@
     {
       "id": "ns38",
       "cat": "새 화면",
-      "q": "김지은 대리가 내 메일 읽었어?",
+      "q": "남가은 대리가 내 메일 읽었어?",
       "tool": "list_mail_receipts",
       "args": {
-        "person": "김지은"
+        "person": "남가은"
       }
     },
     {

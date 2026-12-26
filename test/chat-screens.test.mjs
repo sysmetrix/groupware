@@ -49,7 +49,7 @@ test('수신확인 답: 안 읽은 사람 이름은 화면에만, 상태를 모�
   assert.match(r.text, /2통 가운데 1통에 아직 안 읽은/); assert.doesNotMatch(r.text, /한지우/); assert.equal(r.llm, undefined); assert.match(r.cards[0].items[0].sub, /안 읽음: 한지우/);
   assert.match((await e.run('list_mail_receipts', {person: '한지우'})).text, /2통이고, 안 읽은 것은 1통/);
   const u = await env({GW: {sentReceipts: async () => ({rows: [row('모름', [p('가', 'unknown')])]})}}).run('list_mail_receipts'); assert.match(u.text, /확인된 범위에는/); assert.match(u.text, /1통은 일부 상태를 확인하지 못했습니다/);
-  const pu = await env({GW: {sentReceipts: async () => ({rows: [row('모름', [p('김지은', 'unknown')])]})}}).run('list_mail_receipts', {person: '김지'}); assert.match(pu.text, /김지은에게 보낸 메일은 1통이고, 읽었는지 확인하지 못했습니다/); assert.doesNotMatch(pu.text, /0통/);
+  const pu = await env({GW: {sentReceipts: async () => ({rows: [row('모름', [p('남가은', 'unknown')])]})}}).run('list_mail_receipts', {person: '남가'}); assert.match(pu.text, /남가은에게 보낸 메일은 1통이고, 읽었는지 확인하지 못했습니다/); assert.doesNotMatch(pu.text, /0통/);
 });
 test('번호로 열어도 안 읽은 글은 먼저 묻고, 카드 단추가 실제로 눌린다', async () => {
   const e = env({GW: {boardList: async () => [BOARDS[1]], boardPosts: async () => ({total: 2, posts: [{title: '읽은 글', url: 'https://gw.example/1', read: true}, {title: '새 글', url: 'https://gw.example/2', read: false}]})}}), r = await e.run('list_board_posts', {board: '행정자료실'});

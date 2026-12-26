@@ -16,7 +16,7 @@
     },
   });
 
-  // "김소연한테 내일 회의 취소됐다고 메일 보내줘" → 새 메일 창에 제목·본문을 채운다. 받는 사람과 [보내기]는 직접.
+  // "남도현한테 내일 회의 취소됐다고 메일 보내줘" → 새 메일 창에 제목·본문을 채운다. 받는 사람과 [보내기]는 직접.
   { const def = CHAT_TOOLS.get('compose_mail'); if (def) { const run0 = def.run; def.params = {type: 'object', properties: {to: {type: 'string'}, subject: {type: 'string'}, body: {type: 'string'}}}; def.run = async (a, ctx) => {
     const body = String(a.body || '').trim();
     if (!body) return run0(a, ctx);
