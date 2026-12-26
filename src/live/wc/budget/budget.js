@@ -14,9 +14,13 @@ const bRateBudget = (executed, budget) => typeof R === 'object' && R && typeof R
   function budgetYearSet(v) {
     const b = S.budget, y = Number(v), now = budgetThisYear();
     if (!Number.isInteger(y) || y < now - 2 || y > now) return;
-    b.year = y === now ? 0 : y; b.seq = (b.seq || 0) + 1; b.allReq = (b.allReq || 0) + 1; b.mreq = (b.mreq || 0) + 1;
-    Object.assign(b, {table: null, full: null, ledger: null, monthly: null, prevAll: null, prevErr: '', prevBusy: 0, prevReq: (b.prevReq || 0) + 1, pendingLedger: '', all: null, allRecs: null, allErr: '', allBusy: false, monthlyBusy: false, busy: false, month: '', budgetTab: 'subjects'});
+    budgetYearReset(y === now ? 0 : y);
     renderMain(); root.querySelector(`.bd-year [data-v="${y}"]`)?.focus();
+  }
+  function budgetYearReset(y) {
+    const b = S.budget;
+    b.year = y; b.seq = (b.seq || 0) + 1; b.allReq = (b.allReq || 0) + 1; b.mreq = (b.mreq || 0) + 1;
+    Object.assign(b, {table: null, full: null, ledger: null, monthly: null, prevAll: null, prevErr: '', prevBusy: 0, prevReq: (b.prevReq || 0) + 1, pendingLedger: '', all: null, allRecs: null, allErr: '', allBusy: false, monthlyBusy: false, busy: false, month: '', budgetTab: 'subjects'});
   }
   const budgetNoData = y => `<div class="empty" role="status"><div class="ill">${ic('alert')}</div><b>${esc(y)}년 예산 자료가 아직 그룹웨어에 없습니다</b>0원이라는 뜻이 아닙니다. 예산이 등록되면 여기에 보입니다.<div class="acts u-jc-center">${(go => `<button type="button" class="btn primary" data-act="bYearGo" data-v="${go}">${go}년 보기</button>`)(Number(y) === budgetThisYear() ? Number(y) - 1 : budgetThisYear())}</div></div>`;
   const bKey = (p, f) => `${p}|${f || ''}`;
@@ -168,7 +172,9 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
     b.busy = true; b.table = null;
     const yearArg = typeof budgetYearArg === 'function' ? budgetYearArg() : {}; // 읽는 사이 화면을 떠나도 고른 회계연도로 읽는다
     if (b.full && b.full.project !== b.project) b.full = null;
-    b.q = ''; b.ledgerQuery = ''; b.ledgerPage = 1; b.budgetTab = b.budgetTab === 'plan' ? 'plan' : 'subjects';
+    if (b.mode !== 'all') b.q = ''; // 재단 전체에서 찾던 말은 뒤에서 자료를 읽는 동안에도 둔다
+    if (b.keep && b.keep.l !== b.pendingLedger) b.keep = null;
+    b.ledgerQuery = ''; b.ledgerPage = 1; b.budgetTab = b.budgetTab === 'plan' ? 'plan' : 'subjects';
     b.ledger = null; b.monthly = null; b.month = ''; b.monthlyBusy = false; b.mreq = (b.mreq || 0) + 1;
     if (S.view === 'budget') renderMain();
     if (!b.catalog) {
@@ -202,7 +208,7 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
       b.table = {...full, filter: b.filter, rows};
     }
     b.busy = false; if (S.view === 'budget') renderMain();
-    if (b.pendingLedger) { const pc = b.pendingLedger; b.pendingLedger = ''; if (b.table && !b.table.error) loadLedger(pc); }
+    if (b.pendingLedger) { const pc = b.pendingLedger; b.pendingLedger = ''; if (!b.table || b.table.error) b.keep = null; else if (pc === '__ALL') loadLedgerAll(); else loadLedger(pc); }
     if (b.filter && b.table && !b.table.error && !b.monthly && !b.monthlyBusy && typeof loadMonthly === 'function') loadMonthly();
   }
   async function loadLedger(code) {
@@ -212,6 +218,7 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
     const row = b.table && b.table.rows.find(r => r.code === code);
     const seq = ++b.seq;
     b.ledger = {bgtCd: code, name: row ? row.name : code, rows: null}; b.month = ''; b.ledgerQuery = ''; b.ledgerPage = 1; b.budgetTab = 'ledger';
+    if (b.keep) budgetKeepApply(code);
     renderMain();
     let res;
     try { res = await GW.budgetLedger({project: b.project, bgtCd: code, year: b.table && b.table.year, gisu: b.table && b.table.gisu}); } catch (e) { res = {error: e.message}; }
@@ -219,6 +226,7 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
     if (res.error) b.ledger.error = res.error;
     else { if (typeof contractNote === 'function') contractNote('budgetLedger', res); const ok = row ? res.checkSum === row.executed : null; Object.assign(b.ledger, {rows: res.rows, checkSum: res.checkSum, check: ok === null ? '합계' : ok ? `합계 ✓ 집행액 ${won(row.executed)}원과 일치` : `합계 ⚠ 집행액 ${won(row.executed)}원과 ${won(row.executed - res.checkSum)}원 차이`}); }
     if (S.view === 'budget') renderMain();
+    if (b.keep) budgetKeepDone();
   }
   // All subjects under the selected 항 at once (예: 노121 → 26건), checked against the 항 total.
   async function loadLedgerAll() {
@@ -231,6 +239,7 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
     const leaves = t.rows.filter(r => r.level === '세');
     const seq = ++b.seq;
     b.ledger = {bgtCd: '__ALL', name: `${b.filter ? (head ? head.name : b.filter) : ((b.catalog || []).find(p => p.project === b.project)?.name || t.label || t.project)} 전체`, rows: null}; b.month = ''; b.ledgerQuery = ''; b.ledgerPage = 1; b.budgetTab = 'ledger';
+    if (b.keep) budgetKeepApply('__ALL');
     renderMain();
     try {
       // 한 세목이 실패해도 나머지는 보여 주고, 실패한 세목은 따로 알린다
@@ -246,6 +255,7 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
       Object.assign(b.ledger, {rows, checkSum: sum, check: !leaves.length ? '⚠ 조회할 세목이 없어 대조할 수 없습니다' : failed.length ? `⚠ 일부만 읽음: 세목 ${failed.join(', ')} 조회 실패 · 읽은 합계 ${won(sum)}원${target === null ? ' (대조 기준 없음)' : ` (전체 ${won(target)}원)`}` : target === null ? `⚠ 대조 기준 없음 · 읽은 합계 ${won(sum)}원${bad.length ? ` · 확인 필요 세목 ${bad.map(p => p.r.code).join(', ')}` : ''}` : sum === target && !bad.length ? `합계 ✓ ${won(target)}원과 일치 (세목 ${parts.length}개, ${rows.length}건)` : `합계 ⚠ ${won(target)}원과 ${won(target - sum)}원 차이${bad.length ? ` · 확인 필요 세목 ${bad.map(p => p.r.code).join(', ')}` : ''}`});
     } catch (e) { if (validOwner() && seq === b.seq) b.ledger.error = e.message; }
     if (validOwner() && S.view === 'budget') renderMain();
+    if (validOwner() && seq === b.seq && b.keep) budgetKeepDone();
   }
   async function loadMonthly() {
     const b = S.budget;

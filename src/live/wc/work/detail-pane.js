@@ -17,6 +17,7 @@
     paneOpenerKey90 = d?.act ? paneFocusKeys.map(k => d[k]) : null;
   }
   function renderPane() {
+    if (typeof navNote === 'function') navNote();
     const pane = $('#pane');
     const show = !!(S.sel || S.pane.url || S.focus);
     const wasOpen = !pane.hidden;

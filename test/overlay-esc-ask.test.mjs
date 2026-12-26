@@ -16,7 +16,7 @@ function world(touched) {
   const S = {open: true, paletteOpen: true, pane: {}};
   const ctx = {S, AUTO: {running: false}, root: {activeElement: field}, closeOverlay: () => { closed++; S.paletteOpen = false; },
     $: q => q === '#overlay' ? {firstElementChild: first} : q === '#overlay .ov-discard' ? bar : q.startsWith('#overlay .dlg input') ? firstInput : null,
-    backArmed: true, armBack: () => armed++};
+    navCur: {i: 2, place: {v: 'home'}}, navClosing: false, navStay: false, navBack: false, navHere: () => ({id: 'a', i: 1, place: {v: 'home'}}), setTimeout() {}, history: {go: d => { assert.equal(d, 1); armed++; }}};
   const src = chunk(events, '  let ovDiscardBack', "  root.addEventListener('click', async e") + chunk(keys, '  function handleKey(e)', "  root.addEventListener('keyup'")
     + chunk(life, '  const onPop = () => {', "  window.addEventListener('popstate'") + ';({handleKey, onPop})';
   const f = runInNewContext(src, ctx);

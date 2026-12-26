@@ -334,3 +334,46 @@ ${!q && rows.length > BM_LEFT_MAX ? `<p id="bmLeftMore"><button type="button" cl
   // ---------- 다른 영역이 예산 화면 상태를 바꿀 때 쓰는 창구(R2: S.budget 은 예산 영역만 바꾼다) ----------
   function budgetSetMode(mode, tab) { S.budget.mode = mode; if (tab) S.budget.budgetTab = tab; }
   function budgetForgetTable() { S.budget.table = null; }
+  // ---------- 브라우저 뒤로·앞으로(core/lifecycle.js)가 쓰는 자리 ----------
+  // 자리: 탭·회계연도·사업·보기·결의 내역 과목·연 원본 문서. 이 가운데 하나라도 바뀌면 기록이 한 칸 늘어난다.
+  function budgetPlace() {
+    const b = S.budget, m = budgetMode(), y = Number(b.year) || 0;
+    if (m !== 'detail') return {m, y, ...(m === 'all' ? {w: BM.view} : {})};
+    const t = b.pendingLedger ? 'ledger' : b.budgetTab || 'subjects', l = t === 'ledger' ? b.pendingLedger || (b.ledger && b.ledger.bgtCd) || '' : '';
+    const i = l && S.sel && S.sel.type === 'ledger' && b.ledger ? (b.ledger.rows || []).indexOf(S.sel.row) : -1;
+    return {m, y, p: b.project, f: b.filter || '', t, ...(l ? {l} : {}), ...(i >= 0 ? {r: i + '|' + (S.sel.row.docNo || '')} : {})};
+  }
+  // 자리는 같아도 되돌아왔을 때 이어져야 하는 것. 되살리는 자료를 읽는 중이면 null.
+  function budgetPlaceSoft() { const b = S.budget; return b.keep ? null : {ret: BM.ret, q: b.q || '', month: b.month || '', ledgerQuery: b.ledgerQuery || '', ledgerPage: b.ledgerPage || 1}; }
+  // 자리를 상태에 넣는다(그리기는 부른 쪽). 이미 읽어 둔 표·결의 내역이 같은 것이면 그대로 쓴다.
+  function budgetPlaceSet(p, soft, open) {
+    const b = S.budget, s = soft || {};
+    if ((Number(b.year) || 0) !== p.y) budgetYearReset(p.y);
+    b.mode = p.m; b.pendingLedger = ''; b.keep = null; b.q = p.m === 'all' ? s.q || '' : '';
+    BM.ret = s.ret || null; if (p.w) BM.view = p.w;
+    BM.open.clear(); for (const k of open || []) BM.open.add(k);
+    if (p.m !== 'detail') return;
+    const kept = {month: s.month || '', ledgerQuery: s.ledgerQuery || '', ledgerPage: s.ledgerPage || 1};
+    if (p.l) b.keep = {l: p.l, r: p.r || '', ...kept};
+    if (b.project !== p.p || (b.filter || '') !== p.f || !b.table || b.table.error) {
+      b.seq = (b.seq || 0) + 1; b.busy = false;
+      Object.assign(b, {project: p.p, filter: p.f, table: null, ledger: null, pendingLedger: p.l || '', budgetTab: p.t === 'plan' ? 'plan' : 'subjects'});
+      return;
+    }
+    b.budgetTab = p.t;
+    if (!p.l) return;
+    if (b.ledger && b.ledger.bgtCd === p.l && !b.ledger.error) Object.assign(b, kept); else { b.ledger = null; b.pendingLedger = p.l; }
+  }
+  // 그린 뒤: 없는 결의 내역은 읽고, 이미 있으면 보던 원본 문서까지 연다(표가 없으면 renderMain이 loadBudget으로 읽는다).
+  function budgetPlaceShow() {
+    const b = S.budget, l = b.pendingLedger;
+    if (!b.keep || b.busy || !b.table || b.table.error) return;
+    if (l) { b.pendingLedger = ''; if (l === '__ALL') loadLedgerAll(); else loadLedger(l); }
+    else if (b.ledger && b.ledger.rows) budgetKeepDone();
+  }
+  function budgetKeepApply(code) { const b = S.budget, k = b.keep; if (k.l !== code) b.keep = null; else Object.assign(b, {month: k.month, ledgerQuery: k.ledgerQuery, ledgerPage: k.ledgerPage}); }
+  function budgetKeepDone() {
+    const b = S.budget, k = b.keep, i = parseInt(k.r, 10), row = b.ledger && (b.ledger.rows || [])[i];
+    b.keep = null;
+    if (row && k.r === i + '|' + (row.docNo || '') && b.ledger.bgtCd === k.l && S.open && S.view === 'budget' && b.mode === 'detail' && b.budgetTab === 'ledger' && !S.sel) HOME_ACTS.ledgerRow({dataset: {i}});
+  }
