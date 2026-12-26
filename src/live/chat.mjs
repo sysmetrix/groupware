@@ -541,6 +541,8 @@ function chatIntentRules(text, now = new Date(), _nested = false) {
   if (/(연차|휴가|반차|대체\s*휴가|보상\s*휴가)/.test(t) && /(언제|며칠|날짜|무슨\s*날|어느\s*날|쓴\s*날|간\s*날|다녀온\s*날)/.test(t) && /(썼|쓴|갔|간|냈|다녀)/.test(t) && !chatExtractName(t) && !chatMentionsOther(t)) return make('list_my_requests', {kind: '휴가', period: t.slice(0, 40)});
   if (/(결재|승인)\s*(?:을|를|이|가)?\s*(?:기다리|대기|안\s*난|안\s*된|중인|전인|나지\s*않)/.test(t) && /(신청|올린|낸|내\s)/.test(t) && !/(문서|공문|상신\s*문서)/.test(t)) return make('list_my_requests', {pending: true});
   if (/(공지|게시판|게시글)/.test(t) && /(나랑|나와|나한테|내\s*(?:업무|일|사업)|우리\s*(?:부서|팀)|관련\s*(?:있|된)|해당\s*(?:되|하))/.test(t)) return make('list_notices', {relevant: true});
+  if (/(지난번|아까|그\s*사이|그동안|업무\s*흐름).*(바뀐|달라진|변한|넘어간)|(바뀐|달라진|넘어간)\s*(일|결재|문서)(?![가-힣]*정)/.test(t) && !/(정책|법안|조례|공모|예산|일정|버전|업데이트|기능|설정|게시판|비밀번호)/.test(t) && !doAct) return make('get_workflow', {changed: true});
+  if (/업무\s*흐름|누구\s*차례|어디서\s*(멈|막)/.test(t) && !/(검색|찾아)/.test(t) && !doAct) return make('get_workflow', {});
   if (/(놓치|빠뜨|빼먹|까먹|잊기\s*쉬|잊어\s*버리|놓친\s*(?:거|것)|빠진\s*(?:거|것)\s*(?:없|있))/.test(t) && !doAct) return make('check_risks', {});
   if (/(휴가|연차|반차|대체\s*휴가|보상\s*휴가|출장|교육)\S*\s*(?:\S+\s*)?(?:전에|가기\s*전|떠나기\s*전|앞두고|이니까|인데|이라서|라서)/.test(t) && /(처리|해야|할\s*일|챙길|챙겨|마무리|정리)/.test(t) && !/(신청|올려|내줘|쓰고\s*싶)/.test(t)) {
     const d = dt ? dt.date : '';

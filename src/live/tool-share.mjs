@@ -6,7 +6,7 @@
 
 export const SHARE_BUNDLES = [
   {id: 'gw_today', label: '오늘·할 일', kind: 'read', about: '오늘 요약, 브리핑, 처리할 일, 개인 ToDo, 마감, 주간 실적', tools: {
-    get_overview: '오늘 전체 요약', get_workflow: '일이 어디서 멈췄고 누구 차례인지. stage(now|mine|check|other|done), who, limit', run_briefing: '브리핑. kind(morning|evening|week)', plan_priorities: '먼저 할 일 순서', list_tasks: '처리할 일. state(urgent|todo|check|wait|all), area(결재|메일|근태|공지), need(reply), limit',
+    get_overview: '오늘 전체 요약', get_workflow: '일이 어디서 멈췄고 누구 차례인지. stage(now|mine|check|other|done), who, changed(지난번 본 뒤 바뀐 일만), limit', run_briefing: '브리핑. kind(morning|evening|week)', plan_priorities: '먼저 할 일 순서', list_tasks: '처리할 일. state(urgent|todo|check|wait|all), area(결재|메일|근태|공지), need(reply), limit',
     list_todos: '그룹웨어 개인 ToDo. scope(open|due|week|important|plan|done), kind, biz(사업명)', list_deadlines: '다가오는 마감. days, include_overdue, limit', check_risks: '놓치기 쉬운 일', list_missing_reports: '결과보고가 확인되지 않은 내 계획서(저장된 자료 기준)', list_alerts: '알림. limit', get_weekly_summary: '주간·월간·연간 업무 실적. week(this|last), period(올해|작년|지난달|12월|작년 1월부터 3월), draft', get_data_status: '자료 기준 시각과 읽지 못한 영역', refresh_data: '그룹웨어 자료를 지금 다시 읽기', list_automations: '정해 둔 자동화 목록'}},
   {id: 'gw_docs', label: '메일·결재·문서', kind: 'read', about: '메일 목록, 결재함, 공지·게시판, 문서 검색(목록만, 본문은 읽지 않음)', tools: {
     list_mail: '받은 메일 목록. filter(unread|today|attach|recent), from, date, important, limit', list_sent_mail: '보낸 메일. date, end, query', list_mail_receipts: '수신확인. person', list_approvals: '결재함. queue(pending|myReceipt|deptWaiting|distWaiting|sendWaiting|submitted|viewing|all), status, limit',
@@ -41,7 +41,7 @@ export const shareWhyBlocked = name => (shareHas(SHARE_BLOCKED, name) ? SHARE_BL
 /** 밖에 알리는 이벤트(훅). latest: 여러 번 나도 마지막 하나만 남긴다. */
 export const HOOK_EVENTS = {
   'mail.new': {label: '새 메일이 옴'}, 'approval.new': {label: '새 결재·접수 문서가 옴'}, 'notice.new': {label: '새 공지가 올라옴'}, 'attendance.new': {label: '확인할 근태가 생김'}, 'task.urgent': {label: '급한 일이 새로 생김'},
-  'todo.due': {label: '내 할 일의 기한이 다가오거나 지남'}, 'card.closed': {label: '확인 카드를 누르거나 취소함. status(done|err|cancel|expired)'}, 'draft.saved': {label: '기안이 임시보관문서에 저장됨'}, 'automation.done': {label: '자동화가 한 번 끝남. status'},
+  'flow.moved': {label: '결재·근태·예약의 차례가 다음 사람이나 나에게 넘어오거나 끝남. count, items'}, 'todo.due': {label: '내 할 일의 기한이 다가오거나 지남'}, 'card.closed': {label: '확인 카드를 누르거나 취소함. status(done|err|cancel|expired)'}, 'draft.saved': {label: '기안이 임시보관문서에 저장됨'}, 'automation.done': {label: '자동화가 한 번 끝남. status'},
   'data.refreshed': {label: '그룹웨어 자료를 새로 읽음', latest: true}, 'data.failed': {label: '자료를 읽지 못함(로그인 만료 포함). areas, status', latest: true},
 };
 export const HOOK_KEEP = 100;

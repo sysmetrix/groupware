@@ -73,7 +73,9 @@ test('기다리는 쪽이 부르면 오래된 자료를 한 번 새로 읽고, �
 });
 test('계속 읽지 못하면 한 번만 알리고, 저장 공간이 모자라도 다른 자료를 지우지 않는다', () => {
   const e = hookEnv('full'); e.hookFailed('error'); e.hookFailed('error'); assert.equal(e.sent.length, 1); e.hookIngest({status: {}}, {actions: []}, []); e.hookFailed('error'); assert.equal(e.sent.filter(v => v.detail.type === 'data.failed').length, 2);
-  assert.match(read('src/live/wc/core/storage.js'), /function pruneStorageForQuota\(excludeKey\) \{\r?\n\s*if \(excludeKey === 'hookLog'/);
+  assert.match(read('src/live/wc/core/storage.js'), /function pruneStorageForQuota\(excludeKey\) \{\r?\n\s*if \(\['hookLog', 'hookSeen', 'hookFlow', 'flowSeen'\]\.includes\(excludeKey\)\) return false;/);
+  const h = hookEnv('full'); let n = 0; h.ctx.monHook = () => { n++; throw new Error('x'); }; h.hookIngest({status: {}}, {actions: []}, []); assert.deepEqual([n, h.sent.at(-1).detail.type, h.errs.length], [1, 'data.refreshed', 1], '업무 흐름 계산이 실패해도 나머지 이벤트는 나간다');
+  h.db.hookFlow = '1'; h.S.settings.toolShare = 'off'; h.hookIngest({status: {}}, {actions: []}, []); assert.deepEqual([n, h.db.hookFlow], [1, undefined], '끄면 견주지도 않고 기억도 지운다');
 });
 test('목록에는 이벤트 종류와 막은 기능의 이유가 함께 온다', () => {
   const l = hookEnv().shareList(); assert.equal(l.api, 2); assert.equal(l.events.length, Object.keys(SH.HOOK_EVENTS).length); assert.ok(l.bundles.length === SH.SHARE_BUNDLES.length);

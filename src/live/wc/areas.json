@@ -434,6 +434,7 @@
       "exports": [
         "monBegin",
         "monEnsure",
+        "monHook",
         "monLive",
         "monNote",
         "vMonitor"

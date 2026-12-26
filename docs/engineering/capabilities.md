@@ -2,7 +2,7 @@
 
 <!-- npm run capabilities -- --write 로 만든다. 손으로 고치지 않는다. 원본은 src/live/tool-share.mjs 와 scripts/lib/capabilities.mjs -->
 
-비서 도구 79개 가운데 61개를 API·명령줄·MCP에서 똑같이 쓰고, 18개는 이유를 적어 막았다. 이벤트는 11가지다. 쓰는 법은 [share-tools.md](share-tools.md).
+비서 도구 79개 가운데 61개를 API·명령줄·MCP에서 똑같이 쓰고, 18개는 이유를 적어 막았다. 이벤트는 12가지다. 쓰는 법은 [share-tools.md](share-tools.md).
 
 ## 오늘·할 일 (`gw_today`)
 
@@ -11,7 +11,7 @@
 | 기능 | 이름 | 값 |
 | --- | --- | --- |
 | `get_overview` | 오늘 요약 확인 | 오늘 전체 요약 |
-| `get_workflow` | 업무 흐름 확인 | 일이 어디서 멈췄고 누구 차례인지. stage(now\|mine\|check\|other\|done), who, limit |
+| `get_workflow` | 업무 흐름 확인 | 일이 어디서 멈췄고 누구 차례인지. stage(now\|mine\|check\|other\|done), who, changed(지난번 본 뒤 바뀐 일만), limit |
 | `run_briefing` | 브리핑 준비 | 브리핑. kind(morning\|evening\|week) |
 | `plan_priorities` | 먼저 할 일 정리 | 먼저 할 일 순서 |
 | `list_tasks` | 할 일 확인 | 처리할 일. state(urgent\|todo\|check\|wait\|all), area(결재\|메일\|근태\|공지), need(reply), limit |
@@ -146,6 +146,7 @@
 | `notice.new` | 새 공지가 올라옴 |
 | `attendance.new` | 확인할 근태가 생김 |
 | `task.urgent` | 급한 일이 새로 생김 |
+| `flow.moved` | 결재·근태·예약의 차례가 다음 사람이나 나에게 넘어오거나 끝남. count, items |
 | `todo.due` | 내 할 일의 기한이 다가오거나 지남 |
 | `card.closed` | 확인 카드를 누르거나 취소함. status(done\|err\|cancel\|expired) |
 | `draft.saved` | 기안이 임시보관문서에 저장됨 |
