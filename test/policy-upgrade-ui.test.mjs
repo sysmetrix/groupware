@@ -85,8 +85,8 @@ test('근거: 공모의 접수 마감이 초안에 남고, 다른 주제에서 �
 
 test("전체 최신: 날짜가 없는 입법예고는 남은 날을 보이고 마감일로 담는다. '새' 표시는 지난 방문일 자료부터", async () => {
   const {p, env, api} = await screen(); p.tab = 'all';
-  env.R = {...R, policyAllFeed: () => [{tab: 'notice', label: '국회 입법예고', name: '예시 예고', date: '', sub: '의견 제출 ~2026-12-25', url: ''}, {tab: 'mnotice', label: '부처 입법예고', name: '예시 둘', date: '', due: '20261222', sub: '', url: ''}]};
-  const h = api.polAllView(); assert.match(h, /pol-d">D-3<[\s\S]*data-d="2026-12-25"/); assert.match(h, /pol-d">오늘 마감</);
+  env.R = {...R, policyAllFeed: () => [{tab: 'notice', label: '국회 입법예고', name: '예시 예고', date: '', due: '20261225', sub: '의견 제출 ~2026-12-25', url: ''}, {tab: 'mnotice', label: '부처 입법예고', name: '예시 둘', date: '', due: '20261222', sub: '', url: ''}]};
+  const h = api.polAllView(); assert.match(h, /pol-d">D-3<[\s\S]*data-d="20261225"/); assert.match(h, /pol-d">오늘 마감</);
   assert.deepEqual(['20261219', '20261220', '20261221'].map(date => api.polNew({date}, 'law')), [false, true, true]);
 });
 

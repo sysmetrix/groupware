@@ -45,7 +45,7 @@ async function stubEnv({text, sha = null, fail = false}) {
   const ctx = {
     S: {view: 'policy'}, R: {OUTLOOK_DEFAULT_TOPIC: '기본'}, HOME_ACTS: {}, painted: [], toasts: [], got: null,
     pgh: t => `<h1>${t}</h1>`, esc: s => String(s), renderNav() { ctx.painted.push('nav'); }, renderMain() { ctx.painted.push('main'); }, homeInfoRefresh() { ctx.painted.push('home'); },
-    logError() {}, toast(m) { ctx.toasts.push(m); },
+    logError() {}, toast(m) { ctx.toasts.push(m); }, currentKey: 'a',
     TextEncoder, Response, AbortController, setTimeout, clearTimeout, Promise, Array, Uint8Array, crypto: crypto.webcrypto,
     fetch: async url => { ctx.fetched = url; return fail ? {ok: false, status: 404, text: async () => ''} : {ok: true, status: 200, text: async () => text}; },
   };
@@ -73,6 +73,14 @@ test('자리표시: 묶음이 없을 때의 값과, 받은 뒤 묶음으로 넘�
   assert.equal(a.policyHomeHtml(), '<b>카드</b>');
   assert.equal(a.policyNavCount().n, 2);
   assert.deepEqual(ctx.painted.sort(), ['main', 'nav']);
+});
+
+test('자리표시: 묶음을 받는 사이 계정이 바뀌면 앞 계정의 할 일 목록을 넘기지 않는다', async () => {
+  const text = FAKE.replace('B.got = a;', 'window.got = a;'), same = await stubEnv({text}), other = await stubEnv({text});
+  for (const c of [same, other]) c.api.policySyncIngest([1], true);
+  other.currentKey = 'b';
+  await same.api.polChunkLoad(); await other.api.polChunkLoad();
+  assert.equal(same.got[1], true); assert.equal(other.got, null);
 });
 
 test('자리표시: 해시가 다른 묶음은 실행하지 않고 오류와 다시 시도를 보인다', async () => {
