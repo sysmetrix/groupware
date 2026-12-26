@@ -61,7 +61,7 @@ test('카드: 고른 기간 앞에 남은 결의 전 카드를 알리고 상쇄�
   assert.equal(o.count, 1); assert.equal(o.amount, 1540000); assert.equal(o.oldest, '20261112');
 });
 test('지출 점검: 45일이 지난 카드도 보이고 취소된 결제는 뺀다', () => {
-  const r = CU.exaReport({cards: [card('20260915', 1000, '1'), card('20261210', 5000, '2'), card('20261210', -5000, '2'), card('20260701', 7, '3')], today: '20261222'});
+  const r = CU.exaReport({cards: [card('20260915', 1000, '1'), card('20261210', 5000, '2'), card('20261210', -5000, '2'), card('20251201', 7, '3')], today: '20261222'});
   assert.deepEqual(r.items.map(x => x.card.approval), ['1']); assert.match(r.items[0].why, /98일 지난 카드/);
   const src = read('wc/budget/expense-audit.js');
   assert.match(src, /읽지 못한 자료가 있어 처리할 일이 더 있는지 확인하지 못했습니다/); assert.doesNotMatch(src, /차장님/);

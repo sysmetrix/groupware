@@ -18,7 +18,8 @@
       try { if (typeof R.perfEntry === 'function' && typeof usagePerfOk === 'function' && usagePerfOk(refreshAt)) store.set('perf', R.perfAdd(store.get('perf', []), R.perfEntry(raw))); } catch {}
       const returnedOwner = raw?.principal && String(raw.principal.empSeq || raw.principal.loginId || '').replace(/[^0-9A-Za-z_-]/g, '');
       if (getUserKey() !== refreshOwner || (returnedOwner && refreshOwner !== 'default' && returnedOwner !== refreshOwner)) { S.error = '계정이 변경되어 이전 조회 결과를 폐기했습니다. 다시 새로고침해 주세요.'; S.raw = null; S.a = null; discarded = true; }
-      else { deferRender = silent && isUserBusy(); ingest(raw, {deferBudgetInvalidation: deferRender}); loadForms(); }
+      else { deferRender = silent && isUserBusy(); ingest(raw, {deferBudgetInvalidation: deferRender || (silent && !!S.open && S.view === 'budget')}); // 자동 새로고침이 보고 있는 결의 내역을 닫지 않게, 예산 화면을 떠날 때 비운다
+        loadForms(); }
       S.notLoadedTries = 0; S.notLoadedLogged = false;
       // 로그인 전이라 기다린 기록은 읽기에 성공하면 해결된 것이다. 설정에 '오류 1건'으로 남지 않게 지운다.
       const loginWait = x => !!x && (x.where === '로그인 대기' || (x.where === '자료 읽기' && /아직 로드되지 않았습니다/.test(x.msg || ''))); // 뒤쪽은 예전 판이 남긴 기록

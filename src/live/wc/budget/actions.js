@@ -14,10 +14,10 @@
   HOME_ACTS.expAutoStart = (el, v, e) => { expAutoStart(); };
   HOME_ACTS.expAutoPick = (el, v, e) => { const a = S.exp && S.exp.auto, i = Number(el.dataset.i); if (a && Number.isInteger(i) && a.cands[i]) a.pick = i; };
   HOME_ACTS.expAutoRun = (el, v, e) => { expAutoRun(); };
-  HOME_ACTS.goBudgetCode = (el, v, e) => { const b = S.budget, pj = el.dataset.p || ''; b.mode = 'detail'; if (S.view !== 'budget' && !S.focus && !leavePane()) return; if (pj && pj !== b.project) { b.seq++; b.busy = false; b.project = pj; b.filter = ''; b.table = null; b.full = null; } if (v && !(b.table && !b.table.error && !b.busy && (!pj || b.table.project === pj))) b.pendingLedger = v; if (!go('budget')) return; if (v && b.table && !b.table.error && !b.busy && (!pj || b.table.project === pj)) { b.pendingLedger = ''; loadLedger(v); } else renderMain(); };
+  HOME_ACTS.goBudgetCode = (el, v, e) => { if (S.view !== 'budget' && typeof applyDeferredBudgetInvalidation === 'function') applyDeferredBudgetInvalidation(); const b = S.budget, pj = el.dataset.p || ''; b.mode = 'detail'; if (S.view !== 'budget' && !S.focus && !leavePane()) return; if (pj && pj !== b.project) { b.seq++; b.busy = false; b.project = pj; b.filter = ''; b.table = null; b.full = null; } if (v && !(b.table && !b.table.error && !b.busy && (!pj || b.table.project === pj))) b.pendingLedger = v; if (!go('budget')) return; if (v && b.table && !b.table.error && !b.busy && (!pj || b.table.project === pj)) { b.pendingLedger = ''; loadLedger(v); } else renderMain(); };
   HOME_ACTS.goBudgetPick = (el, v, e) => { S.budget.mode = 'all'; go('budget'); };
   HOME_ACTS.bTogglePick = (el, v, e) => { S.budget.mode = 'all'; renderMain(); };
-  HOME_ACTS.bPick = (el, v, e) => { e.stopPropagation(); S.budget.pickOpen = false; S.budget.mode = 'detail'; S.budget.project = el.dataset.p; S.budget.filter = el.dataset.f || ''; loadBudget(); };
+  HOME_ACTS.bPick = (el, v, e) => { e.stopPropagation(); S.budget.pickOpen = false; S.budget.mode = 'detail'; S.budget.pendingLedger = ''; S.budget.project = el.dataset.p; S.budget.filter = el.dataset.f || ''; loadBudget(); };
   HOME_ACTS.bPin = (el, v, e) => { e.stopPropagation(); const p = el.dataset.p, f = el.dataset.f || '', l = el.dataset.l || f || p; const list = S.settings.budget, before = list.slice(); const i = list.findIndex(x => x && x.project === p && (x.filter || '') === f); if (i >= 0) list.splice(i, 1); else list.push({project: p, filter: f, label: l}); if (!saveLocal()) { list.splice(0, list.length, ...before); toast('저장하지 못했습니다. 관심 사업 변경을 취소했습니다.'); } else toast(i >= 0 ? '내 사업에서 뺐습니다.' : '내 사업에 추가했습니다. “내 사업”에서 함께 봅니다.'); renderMain(); };
   HOME_ACTS.bUnpin = (el, v, e) => { e.stopPropagation(); const list = S.settings.budget, i = Number(el.dataset.i); if (!Number.isInteger(i) || i < 0 || i >= list.length) return; const before = list.slice(); list.splice(i, 1); if (!saveLocal()) { list.splice(0, list.length, ...before); toast('저장하지 못했습니다. 관심 사업 변경을 취소했습니다.'); } else toast('내 관심 사업에서 뺐습니다.'); renderMain(); };
   HOME_ACTS.budgetTab = (el, v, e) => { if (['subjects', 'ledger', 'plan'].includes(v)) { S.budget.budgetTab = v; if (v === 'ledger' && S.budget.table && !S.budget.table.error && !S.budget.ledger && typeof loadLedgerAll === 'function') loadLedgerAll(); else renderMain(); } };
@@ -25,7 +25,7 @@
   HOME_ACTS.bSearchRetry = (el, v, e) => { loadBudgetAll(true); };
   HOME_ACTS.bSearch = (el, v, e) => { const input = root.querySelector('#bq'); if (input) S.budget.q = input.value; S.budget.pickOpen = false; budgetQuery(); };
   HOME_ACTS.bSearchClear = (el, v, e) => { S.budget.q = ''; budgetQuery(); root.querySelector('#bq')?.focus(); };
-  HOME_ACTS.bHit = (el, v, e) => { const d = el.dataset; if (d.empty) { toast(`이 과목은 ${typeof budgetYear === 'function' && budgetYear() ? budgetYear() + '년' : '올해'} 예산·집행이 없습니다(공통 과목표에만 있는 과목).`); return; } const b = S.budget; b.mode = 'detail'; b.project = d.p; b.filter = d.h || ''; b.q = ''; b.pendingLedger = d.lv === '세' ? d.code : ''; loadBudget(); };
+  HOME_ACTS.bHit = (el, v, e) => { const d = el.dataset; if (d.empty) { toast(`이 과목은 ${typeof budgetYear === 'function' && budgetYear() ? budgetYear() + '년' : '올해'} 예산·집행이 없습니다(공통 과목표에만 있는 과목).`); return; } const b = S.budget; if (b.mode === 'all' && typeof BM === 'object') { const m = typeof $ === 'function' ? $('#main') : null; BM.ret = {mode: 'all', scroll: m ? m.scrollTop : 0, p: d.p}; } b.mode = 'detail'; b.project = d.p; b.filter = d.h || ''; b.q = ''; b.pendingLedger = d.lv === '세' ? d.code : ''; loadBudget(); };
   HOME_ACTS.loadMonthly = (el, v, e) => { loadMonthly(); };
   HOME_ACTS.budgetMonth = (el, v, e) => { const b = S.budget, m = b.month === v ? '' : v; if (!b.ledger || b.ledger.bgtCd !== '__ALL') loadLedgerAll(); b.budgetTab = 'ledger'; b.month = m; b.ledgerPage = 1; renderMain(); };
   HOME_ACTS.ledgerAll = (el, v, e) => { loadLedgerAll(); };
@@ -48,8 +48,24 @@
       const out = $('#docNoResult'); if (out && msg && !/찾는 중/.test(msg)) out.innerHTML = msg;
     });
   };
-  HOME_ACTS.csvBudget = (el, v, e) => { const t = S.budget.table; if (S.budget.busy || !t || t.error) return; download(`예산_${t.project}_${today()}.csv`, R.toCsv(t.rows, [{label: '구분', key: 'level'}, {label: '코드', key: 'code'}, {label: '과목', key: 'name'}, {label: '예산', key: 'budget'}, {label: '집행', key: 'executed'}, {label: '잔액', key: 'balance'}, {label: '집행률(%)', value: r => r.budget > 0 ? (typeof R === 'object' && R && typeof R.budgetRate === 'function' ? R.budgetRate(r.executed, r.budget) : r.executed / r.budget * 100).toFixed(2) : ''}]), 'text/csv;charset=utf-8'); };
-  HOME_ACTS.richBudget = (el, v, e) => { const t = S.budget.table; if (S.budget.busy || !t || t.error) return; const html = `<table border="1" cellspacing="0" cellpadding="4" class="u-border-collapse-collapse u-fs-10pt"><tr><th>과목</th><th>예산</th><th>집행</th><th>잔액</th><th>집행률</th></tr>${t.rows.map(r => `<tr><td>${esc(r.level)} ${esc(r.name)}</td><td align="right">${won(r.budget)}</td><td align="right">${won(r.executed)}</td><td align="right">${won(r.balance)}</td><td align="right">${r.budget > 0 ? pct(typeof R === 'object' && R && typeof R.budgetRate === 'function' ? R.budgetRate(r.executed, r.budget) : r.executed / r.budget * 100) : '-'}</td></tr>`).join('')}</table>`; copyRich(html, t.rows.map(r => `${r.level} ${r.name}\t${won(r.budget)}\t${won(r.executed)}\t${won(r.balance)}\t${r.budget > 0 ? pct(typeof R === 'object' && R && typeof R.budgetRate === 'function' ? R.budgetRate(r.executed, r.budget) : r.executed / r.budget * 100) : '-'}`).join('\n')); };
+  // 지금 보는 예산 표(내 사업·재단 전체·사업 상세)를 엑셀 파일이나 한글용 표로. 무엇을 담는지는 budgetExportNow(budget-home.js)가 정한다.
+  HOME_ACTS.bExport = (el, v) => {
+    const x = budgetExportNow(); if (!x) { toast('내보낼 예산 자료가 없습니다. 자료를 읽은 뒤 다시 눌러 주세요.'); return; }
+    if (v === 'rich') { const c = R.budgetSheetRich(x.table); copyRich(c.html, c.text); if (BM.q.trim() && budgetMode() === 'all') toast('찾기와 관계없이 전체 자료를 복사했습니다. 한글에 붙여 넣으세요.'); return; }
+    try {
+      const name = `${x.file}_${today()}.xlsx`.replace(/[\\/:*?"<>|]/g, '');
+      GW.saveBlob(new Blob([R.docExportXlsx(x.table)], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), name);
+      toast(`엑셀 파일로 저장했습니다${BM.q.trim() && budgetMode() === 'all' ? '(찾기와 관계없이 전체 자료)' : ''}: ${name}`);
+    } catch (e) { toast('파일을 만들지 못했습니다: ' + String((e && e.message) || e).slice(0, 80)); }
+  };
+  // 사업 상세 다시 읽기: 보던 탭(결의 내역의 세목·전체)을 그대로 둔다.
+  HOME_ACTS.bDetailReload = async () => {
+    const b = S.budget, led = b.budgetTab === 'ledger' && b.ledger ? b.ledger.bgtCd : '';
+    if (b.busy) return; if (typeof BP === 'object') for (const m of [BP.rows, BP.ledger, BP.err]) delete m[bpKey(b.project, b.filter)];
+    b.full = null; if (led && led !== '__ALL') b.pendingLedger = led;
+    const at = [b.project, b.filter, b.year].join('|'); await loadBudget();
+    if (led === '__ALL' && S.budget === b && at === [b.project, b.filter, b.year].join('|') && b.table && !b.table.error) loadLedgerAll();
+  };
   HOME_ACTS.csvLedger = (el, v, e) => { const b = S.budget, l = b?.ledger; if (!l || !Array.isArray(l.rows)) { toast('결의 내역이 새로 고쳐졌습니다. 다시 조회해 주세요.'); return; } const month = b.month, rows = ledgerView(S.budget).map(({row}) => row); download(`결의내역_${l.bgtCd}${month ? '_' + month + '월' : ''}_${today()}.csv`, R.toCsv(rows, [{label: '결의일', value: r => ymd8(r.date)}, ...(l.bgtCd === '__ALL' ? [{label: '세목', key: 'name'}] : []), {label: '적요', key: 'desc'}, {label: '금액', key: 'amount'}, {label: '문서번호', key: 'docNo'}, {label: '작성', key: 'writer'}, {label: '전표', key: 'slip'}]), 'text/csv;charset=utf-8'); };
   HOME_ACTS.bYearGo = (el, v) => { budgetYearSet(v); };
   HOME_ACTS.expAudit = (el, v, e) => { expAuditOpen(); };

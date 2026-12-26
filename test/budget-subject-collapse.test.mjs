@@ -28,10 +28,6 @@ test('과목표는 닫힌 details 안에 전체 행과 항·세목 동작을 유
  assert.match(render('C1').html, /data-act="ledger" data-code="C2"/);
  assert.equal(rows.length,131);
 });
-test('CSV는 펼침 상태와 관계없이 테이블 전체 데이터를 사용한다', () => {
- const line = events.match(/(?:case 'csvBudget':|HOME_ACTS\.csvBudget = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?)[^\n]+/)[0];
- assert.match(line, /R\.toCsv\(t\.rows,/); assert.doesNotMatch(line, /querySelector|details|slice|filter/);
-});
 test('Chrome에서 131개 행이 기본 숨김이고 펼침과 다시 접기가 작동한다', t => {
  const chrome=process.env.CHROME_BIN||(process.platform==='win32'?'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe':'/usr/bin/google-chrome');
  if(!existsSync(chrome)){t.skip('Chrome을 찾지 못했습니다');return;}

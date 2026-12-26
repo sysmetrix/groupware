@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const src = readFileSync(new URL('../src/live/wc/budget/budget-home.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-const i = src.indexOf('  function vBudgetAll() {'), fn = src.slice(i, src.indexOf('\n  }\n', i) + 5);
-const view = projects => runInNewContext(fn + ';vBudgetAll()', {S: {a: {budget: {elapsedPct: 50, url: ''}}, budget: {all: {year: 2026, projects}}}, GW: {}, BM: {q: '', sort: 'order', open: new Set()}, bmPins: () => [],
-  pgh: () => '', esc: s => String(s ?? ''), won: n => Number(n).toLocaleString('ko-KR'), pct: n => n + '%', ic: () => '', bmBar: () => '', bRateHome: (e, b) => b ? Math.round(e / b * 100) : 0,
+import * as R from '../src/live/briefing.mjs';
+import {segBar} from './lib/ui.mjs';
+const i = src.indexOf('  const bmPrev ='), fn = src.slice(i, src.indexOf('  // ---------- 내보내기: 지금 보는 표를'));
+const view = projects => runInNewContext(fn + ';vBudgetAll()', {R, bmExportBtns: () => '', segBar, currentKey: 'u', getUserKey: () => 'u', root: {}, renderMain() {}, S: {a: {budget: {elapsedPct: 50, url: ''}}, budget: {all: {year: 2026, projects}}}, GW: {}, BM: {q: '', sort: 'order', open: new Set()}, bmPins: () => [],
+  pgh: () => '', esc: s => String(s ?? ''), won: n => Number(n).toLocaleString('ko-KR'), pct: n => n + '%', ic: () => '', bmBar: () => '', bRateHome: (e, b) => b ? Math.round(e / b * 100) : 0, budgetMode: () => 'all',
   budgetYearHtml: () => '', budgetModeTabs: () => '', budgetBasis: () => '', budgetYear: () => 0, bmDeadline: () => null, bmDeadlineHtml: () => '', budgetNoData: () => '자료 없음'});
 const ok = {project: 'P1', name: '예시사업', rows: [{level: '관', code: 'G', name: '관', budget: 1000, executed: 500, balance: 500}]};
 const bad = (project, name) => ({project, name, rows: [], error: 'BAD_NUMBER', message: '금액 형식을 읽지 못했습니다.'});

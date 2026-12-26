@@ -91,6 +91,7 @@
     const failed = projects.filter(p => p.error || !rowFor(p)).length;
     const list = projects.filter(p => !p.error && rowFor(p)).map(p => { const top = rowFor(p); return {name: p.label || p.filter || p.project, budget: top.budget, executed: top.executed, balance: top.balance, rate: typeof R === 'object' && R && typeof R.budgetRate === 'function' ? R.budgetRate(top.executed, top.budget) : (top.budget > 0 ? top.executed / top.budget * 100 : 0)}; });
     const nav = {type: 'nav', label: '예산 집행 화면 열기', view: 'budget'};
+    if (!list.length && projects.length && projects.every(p => !p.error && Array.isArray(p.rows) && !p.rows.length && !(p.rowCount > 0))) return {ok: true, text: '올해 예산 자료가 아직 그룹웨어에 없습니다. 0원이라는 뜻이 아니며, 예산이 등록되면 보입니다. 지난해 자료는 예산 화면에서 연도를 골라 볼 수 있습니다.', data: {count: 0, noData: true}, cards: [nav]};
     if (!list.length) return {ok: false, text: failed || (S.a.unknown && S.a.unknown.budget) || (S.settings.budget || []).length ? '관심 사업 예산을 읽지 못했습니다. 예산 화면에서 다시 확인해 주세요.' : '확인된 관심 사업이 없습니다. 예산 화면에서 내 사업을 추가해 주세요.', cards: [nav]};
     const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null, over = list.filter(x => Number(x.balance) < 0).length;
     const text = `확인된 관심 사업 ${list.length}개의 집행 현황입니다. ${dl ? dl.label + '.' : '회계마감일은 확인하지 못했습니다.'}${over ? ` 예산을 초과한 사업이 ${over}개 있습니다.` : ''}${failed ? ` ${failed}개 사업은 읽지 못해 제외했습니다.` : ''} 계획 없는 잔액과 불용 위험은 집행 계획·결의 내역 확인 후 예산 화면에서 확인해 주세요.`;

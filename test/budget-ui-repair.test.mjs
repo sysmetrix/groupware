@@ -10,7 +10,7 @@ test('사업 전환 즉시 표를 비우고 내보내기를 방지한다',async(
  const ctx={S:{budget:b,view:'budget',settings:{budget:[]}},GW:{budgetProject:()=>wait},renderMain(){assert.equal(b.table,null)},loadLedger(){}};
  vm.createContext(ctx); vm.runInContext(ui.slice(ui.indexOf('  async function loadBudget()'),ui.indexOf('  async function loadLedger('))+';this.load=loadBudget',ctx);
  const p=ctx.load(); assert.equal(b.table,null); assert.equal(b.full,null); ctx.renderMain=()=>{}; finish({project:'NEW',rows:[]}); await p;
- for(const action of ['csvBudget','richBudget']) { const line=handlerOf(action, ev); assert.match(line,/S\.budget\.busy \|\| !t \|\| t\.error/); }
+ assert.match(readFileSync(new URL('../src/live/wc/budget/budget-home.js',import.meta.url),'utf8'),/if \(b\.busy \|\| !t \|\| t\.error/); assert.match(handlerOf('bExport', ev),/if \(!x\)/);
 });
 test('0원 및 음수 세목도 결의로 이동한다',async()=>{
  const line=caseText('bHit', ev); const b={}; const ctx={S:{budget:b},el:{dataset:{}},toast(){},loadBudget(){}}; vm.createContext(ctx);

@@ -16,5 +16,5 @@ test('v1.23 budget menu: three tabs, search lives in 재단 전체, detail is a 
   assert.match(home,/id="bSel"/); assert.match(ui,/budgetDetailHead\(curName\)/); assert.match(ui,/const searching = typeof budgetMode === 'function' \? false/);
   // 사업을 고르면 상세로 간다
   assert.match(events,/(?:case 'bPick':|HOME_ACTS\.bPick = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?)[\s\S]{0,150}mode = 'detail'/);
-  assert.match(events,/(?:case 'bHit':|HOME_ACTS\.bHit = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?)[\s\S]{0,200}mode = 'detail'/);
+  assert.match(events,/(?:case 'bHit':|HOME_ACTS\.bHit = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?)[\s\S]{0,420}mode = 'detail'/);
 });
