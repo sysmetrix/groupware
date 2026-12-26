@@ -165,7 +165,7 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
   function budgetRecall(p, f, y) {
     open('budget');
     if (!S.open || S.view !== 'budget') return;
-    Object.assign(S.budget, {mode: 'detail', project: p, filter: f || ''}); // 연도를 바꾸면 화면을 다시 그리므로 사업을 먼저 정한다
+    Object.assign(S.budget, {mode: 'detail', project: p, filter: f || '', pendingLedger: ''}); // 연도를 바꾸면 화면을 다시 그리므로 사업을 먼저 정한다
     const year = y || budgetThisYear();
     if ((Number(S.budget.year) || budgetThisYear()) !== year) budgetYearSet(year);
     loadBudget();

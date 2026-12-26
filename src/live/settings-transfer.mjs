@@ -9,7 +9,7 @@ export const SETX_KIND = 'bwyf-gw-bisu-settings';
 // 사람이 알아볼 이름. 여기 없는 설정(seenVersion, tourDone, noticeAck, fabTip*, palRecent, paneWidth 등)은 PC마다 다른 값이라 옮기지 않는다.
 export const SETX_LABELS = {
   roles: '내가 맡은 문서 업무', urgentWords: '내 긴급 키워드', rel: '내 일로/목록에서 뺀 지정', refreshMin: '자동 새로고침', notify: '급한 일 알림',
-  fontSize: '글자 크기', font: '글꼴', theme: '화면 색', budget: '예산 관심 사업', mailCount: '받은메일 읽는 수', days: '조회 기간',
+  fontSize: '글자 크기', font: '글꼴', theme: '화면 색', budget: '예산 관심 사업', budgetGroups: '예산 사업 그룹', mailCount: '받은메일 읽는 수', days: '조회 기간',
   gcal: '구글 일정(계정·캘린더·색)', navMore: '왼쪽 메뉴 더보기', chatSave: '대화 기록 저장', chatChips: '추천 질문 표시', notifyHours: '알림 받는 시간', notifyOff: '끈 알림 종류',
   aiTeam: '에이전트 팀', aiTeamReview: '에이전트 팀 답 검토', aiTeamMax: '질문당 AI 호출 한도', aiLead: '조정·정리·검토 담당 AI', aiWorker: '전문 담당 AI', aiLeadTier: '정리·검토 모델 등급',
   startView: '처음 열 화면', density: '화면 밀도', homeHide: '홈에서 숨긴 구역', workStart: '근무 시작 시각', workEnd: '근무 종료 시각', teamDeptScope: '근태 일정 표시 부서', attBinders: '근태 신청 기록물철',
@@ -45,7 +45,8 @@ const SETX_RULES = {
   fontSize: v => ['s', 'm', 'l', 'xl'].includes(v) ? v : undefined,
   font: v => ['noto', 'pretendard', 'kopub'].includes(v) ? v : undefined,
   theme: v => ['light', 'dark'].includes(v) ? v : undefined,
-  budget: v => Array.isArray(v) && v.every(b => setxPlain(b) && typeof b.project === 'string' && /^[A-Za-z0-9가-힣]+$/.test(b.project)) ? v.map(b => ({project: b.project, filter: setxStr(b.filter, 60), label: setxStr(b.label, 60), ...(typeof b.h === 'string' && b.h ? {h: setxStr(b.h, 60), hn: setxStr(b.hn, 60)} : {})})) : undefined,
+  budget: v => Array.isArray(v) && v.every(b => setxPlain(b) && typeof b.project === 'string' && /^[A-Za-z0-9가-힣]+$/.test(b.project)) ? v.map(b => ({project: b.project, filter: setxStr(b.filter, 60), label: setxStr(b.label, 60), ...(typeof b.h === 'string' && b.h ? {h: setxStr(b.h, 60), hn: setxStr(b.hn, 60)} : {}), ...(typeof b.group === 'string' && b.group.trim() ? {group: b.group.trim().slice(0, 24)} : {})})) : undefined,
+  budgetGroups: v => Array.isArray(v) && v.every(x => typeof x === 'string') ? [...new Set(v.map(x => x.trim().slice(0, 24)).filter(Boolean))].slice(0, 30) : undefined,
   mailCount: v => setxNum(v) && [50, 100, 200].includes(Number(v)) ? Number(v) : undefined,
   days: v => setxNum(v) && Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 120 ? Number(v) : undefined,
   navMore: v => setxBool(v) ? v : undefined,

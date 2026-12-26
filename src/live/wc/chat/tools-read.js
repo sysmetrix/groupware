@@ -351,16 +351,19 @@ const bRateRead = (executed, budget) => typeof R === 'object' && R && typeof R.b
     params: {type: 'object', properties: {project: {type: 'string'}}},
     run: async a => {
       if (!S.a) return chatNotReady();
-      const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null, projects = S.a.budget && S.a.budget.projects || [];
-      const q = String(a.project || '').replace(/\s+/g, '').toLowerCase();
-      let matches = q ? projects.filter(p => !p.error && (String(p.project || '').toLowerCase().includes(q) || String(p.label || '').replace(/\s+/g, '').toLowerCase().includes(q))) : projects.filter(p => !p.error);
+      const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null, projects = (typeof budgetPinned === 'function' ? budgetPinned(S.a.budget && S.a.budget.projects) : S.a.budget && S.a.budget.projects || []).filter(p => !p.wait);
+      const flat = s => String(s || '').replace(/\s+/g, '').toLowerCase(), q = flat(a.project);
+      // 세목은 이름만으로 겹칠 수 있어 '단위사업 이름 + 세목 이름'으로도 찾는다. 사업 코드를 그대로 말하면 그 사업 전체를 답한다.
+      const fits = p => flat(p.project).includes(q) || flat(p.label).includes(q) || (!!p.hn && (flat(p.hn + p.label).includes(q) || (q.includes(flat(p.hn)) && q.includes(flat(p.label)))));
+      const code = q && projects.find(p => !p.error && flat(p.project) === q && p.total);
+      let matches = code ? [code.filter ? {...code, filter: '', label: '사업 전체', rows: []} : code] : q ? projects.filter(p => !p.error && fits(p)) : projects.filter(p => !p.error);
       if (q && matches.length > 1 && typeof R.budgetInside === 'function') { const inside = R.budgetInside(matches); matches = matches.filter((p, i) => !inside[i]); } // 단위사업과 그 세목이 함께 맞으면 단위사업으로 답한다
-      if (q && matches.length > 1) return {ok: false, text: '일치하는 관심 사업이 여러 개입니다. 사업 코드나 구분되는 이름을 알려 주세요.'};
+      if (q && matches.length > 1) return {ok: false, text: `일치하는 관심 사업이 여러 개입니다: ${matches.slice(0, 5).map(p => (p.label || p.filter || p.project) + (p.hn ? ` (${p.hn})` : '')).join(', ')}. ${matches.some(p => p.hn) ? '단위사업 이름과 함께' : '구분되는 이름으로'} 알려 주세요.`};
       const hit = matches.length === 1 ? matches[0] : null;
       const top = hit && (hit.filter ? (hit.rows || []).find(r => r.code === hit.filter) : hit.total);
       if (hit && top) {
         const nm = hit.label || hit.filter || hit.project;
-        const subs = hit.rows.filter(r => r.level === '세').slice(0, 5);
+        const subs = hit.rows.filter(r => r.level === '세' && r.code !== hit.filter).slice(0, 5);
         const topRate = bRateRead(top.executed, top.budget);
         const subTxt = subs.length ? '\n' + subs.map(r => `• ${r.name}: 집행 ${won(r.executed)}원 (${pct(bRateRead(r.executed, r.budget))}) / 잔액 ${won(r.balance)}원`).join('\n') : '';
         return {ok: true, text: `${nm}(${hit.project}) 예산 ${won(top.budget)}원 · 집행 ${won(top.executed)}원(${pct(topRate)}) · 잔액 ${won(top.balance)}원입니다.${dl ? ` ${dl.label}.` : ''}${subTxt}`, llm: `예산 ${won(top.budget)}원 · 집행 ${won(top.executed)}원(${pct(topRate)}) · 잔액 ${won(top.balance)}원. ${dl ? dl.label + '.' : '회계마감 미확인.'} 계획 없는 잔액은 별도 확인 필요.`, data: {project: hit.project, name: nm, budget: top.budget, executed: top.executed, balance: top.balance, rate: topRate, details: subs.map(r => ({code: r.code, name: r.name, executed: r.executed, balance: r.balance, rate: bRateRead(r.executed, r.budget)}))}, cards: [{type: 'nav', label: '예산 집행 화면 열기', view: 'budget'}]};
