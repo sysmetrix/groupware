@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+
+// v1.214 머리줄 검색 한 칸, 접은 메뉴의 하위 메뉴, 늘 보이는 설정·버전.
+const wc = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const shell = wc('core/shell.js'), overlays = wc('core/overlays.js'), views = wc('core/views.js'), keys = wc('core/timers-keys.js');
+const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
+const key = (k, extra = {}) => ({key: k, prevented: 0, preventDefault() { this.prevented++; }, ...extra});
+
+function search({value = '', cmds = [], command = false} = {}) {
+  const log = [];
+  const node = () => ({hidden: true, value: '', style: {}, attrs: {}, innerHTML: '', setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, querySelectorAll: () => [], blur() { log.push('blur'); }, focus() { log.push('focus'); }, select() {}, closest: () => null, getClientRects: () => [1]});
+  const els = {'#srchPop': node(), '#gsearch': Object.assign(node(), {value})};
+  const S = {search: {}, menuOpen: '', paletteOpen: false, helpOpen: false};
+  const ctx = {S, $: s => els[s] || null, root: {querySelector: () => null}, wcEl: null, esc: s => String(s).replace(/</g, '&lt;'), ic: () => '', R: {looksLikeCommand: () => command}, allowed: () => true,
+    palMatch: () => cmds.map(l => ({label: l, hint: '', run: () => log.push('run:' + l)})), palExec: c => { log.push('exec:' + c.label); c.run(); }, runSearch: () => log.push('search:' + S.search.kw), closeOverlay: () => { S.menuOpen = ''; log.push('closeOverlay'); }, go: v => log.push('go:' + v), chatSend: q => log.push('chat:' + q), setTimeout: f => f()};
+  vm.createContext(ctx);
+  vm.runInContext(cut(overlays, '  let srchItems = []', "  { const inp = $('#gsearch')") + '\nthis.api = {srchOpen, srchKey, srchFocus, srchIsOpen};', ctx);
+  return {...ctx.api, S, log, pop: els['#srchPop'], inp: els['#gsearch']};
+}
+
+test('Enter는 언제나 첫 줄인 통합검색이고, 후보가 같은 이름을 되풀이하지 않는다', () => {
+  const h = search({value: '예산', cmds: ['예산 집행', '통합검색: 예산']});
+  h.srchOpen();
+  assert.equal(h.srchIsOpen(), true); assert.equal(h.inp.attrs['aria-expanded'], 'true'); assert.equal(h.inp.attrs['aria-activedescendant'], 'srchIt0');
+  assert.equal((h.pop.innerHTML.match(/통합검색: 예산/g) || []).length, 1);
+  assert.equal(h.srchKey(key('Enter'), h.inp), true);
+  assert.ok(h.log.includes('search:예산')); assert.equal(h.srchIsOpen(), false);
+});
+
+test('↓로 고른 명령을 실행하고, 끝에서 처음으로 돈다', () => {
+  const h = search({value: '예산', cmds: ['예산 집행']});
+  h.srchOpen(); h.srchKey(key('ArrowDown'), h.inp); assert.equal(h.inp.attrs['aria-activedescendant'], 'srchIt1');
+  h.srchKey(key('ArrowDown'), h.inp); assert.equal(h.inp.attrs['aria-activedescendant'], 'srchIt0');
+  h.srchKey(key('ArrowUp'), h.inp); h.srchKey(key('Enter'), h.inp);
+  assert.ok(h.log.includes('run:예산 집행')); assert.equal(h.inp.value, '');
+});
+
+test('맡기는 말은 비서로 보내고, 검색어는 이스케이프한다', () => {
+  const h = search({value: '내일 휴가 신청해 줘', command: true}); h.srchOpen(); h.srchKey(key('Enter'), h.inp);
+  assert.ok(h.log.includes('go:home') && h.log.includes('chat:내일 휴가 신청해 줘'));
+  const x = search({value: '<img>'}); x.srchOpen(); assert.doesNotMatch(x.pop.innerHTML, /<img>/);
+});
+
+test('Esc는 후보만 닫고(열려 있을 때만), 후보가 닫힌 채 Enter를 눌러도 검색한다', () => {
+  const h = search({value: '공문'}); h.srchOpen();
+  assert.equal(h.srchKey(key('Escape'), h.inp), true); assert.equal(h.srchIsOpen(), false);
+  assert.equal(h.srchKey(key('Escape'), h.inp), false, '닫힌 뒤의 Esc는 전역 처리로 넘긴다');
+  h.srchKey(key('Enter'), h.inp); assert.ok(h.log.includes('search:공문'));
+});
+
+test('Ctrl+K는 머리줄 검색칸으로 가고, 대화상자가 열려 있으면 명령 찾기 창에 맡긴다', () => {
+  const h = search(); assert.equal(h.srchFocus(), true); assert.equal(h.srchIsOpen(), true);
+  h.S.paletteOpen = true; assert.equal(h.srchFocus(), false);
+  h.S.paletteOpen = false; h.inp.closest = () => ({}); assert.equal(h.srchFocus(), false, '처리 창이 열려 머리줄이 잠긴 때');
+  assert.match(keys, /!srchFocus\(\)\) openPalette\(''\)/);
+});
+
+test('검색칸은 콤보박스로 읽히고 후보 목록과 이어진다', () => {
+  assert.match(shell, /id="gsearch"[^>]*role="combobox"[^>]*aria-expanded="false" aria-controls="srchPop"/);
+  assert.match(shell, /id="srchPop" class="srch-pop" role="listbox"/);
+  assert.match(overlays, /role="option"/);
+});
+
+test('접은 메뉴의 결재·메일은 안내에서 하위 메뉴를 열고, 편 메뉴의 목록과 같은 단추를 쓴다', () => {
+  assert.match(shell, /<div id="navFly" class="nav-fly"/);
+  assert.match(views, /\$\('#navApprovalLinks'\)\.children\]\.map\(n => n\.cloneNode\(true\)\)/);
+  const nav = cut(views, '  function renderNav() {', '  function renderMain() {');
+  assert.doesNotMatch(nav, / title="/, '메뉴는 브라우저 기본 말풍선을 쓰지 않는다');
+  assert.match(nav, /aria-keyshortcuts="Alt\+/);
+});
+
+test('메뉴 키: ↑↓는 돌고, 수정키가 있으면 받지 않는다', () => {
+  let focused = '';
+  const mk = v => ({dataset: {v}, matches: () => false, closest(s) { return s === '#nav a, #nav button' ? this : null; }, getClientRects: () => [1], focus() { focused = v; }});
+  const links = ['home', 'today', 'settings'].map(mk);
+  const ctx = {root: {querySelectorAll: () => links, querySelector: () => null}, $: () => ({hidden: true}), HOME_ACTS: {}, approvalNavOpen: false};
+  vm.createContext(ctx);
+  vm.runInContext("let navFlyId = '';" + cut(views, '  function navKey(e, t) {', "  { const nv = $('#nav')") + '\nthis.navKey = navKey;', ctx);
+  assert.equal(ctx.navKey(key('ArrowUp'), links[0]), true); assert.equal(focused, 'settings');
+  ctx.navKey(key('ArrowDown'), links[2]); assert.equal(focused, 'home');
+  ctx.navKey(key('End'), links[0]); assert.equal(focused, 'settings');
+  assert.equal(ctx.navKey(key('ArrowDown', {altKey: true}), links[0]), false);
+});
+
+test('설정과 버전은 아래에 붙어 늘 보이고, 낮은 화면에서는 칸을 줄인다', () => {
+  assert.match(views, /<div class="nav-end">/);
+  assert.match(css, /#wc nav \.nav-end\{position:sticky;bottom:0;/);
+  assert.match(css, /@media\(max-height:740px\)\{#wc\.navmini nav a\{min-height:48px;/);
+});
+
+test('갱신 시각은 한 가지만 보이고 폭이 고정된다', () => {
+  assert.ok(views.includes("age >= 10 ? `${age}분 전 자료` : `${hhmm(S.lastRefresh)} 기준`"));
+  assert.match(css, /#wc header \.stat\{min-width:100px;/);
+});
