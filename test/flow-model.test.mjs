@@ -155,3 +155,13 @@ test('연초 짧은 날짜, 지난 마감 뒤의 새 마감, 일요일, 달을 �
   assert.deepEqual(when('1월 10일 일요일 18시까지 제출'), ['2027-01-10', '18:00', true]);
   assert.deepEqual(when('12월 30일~2일까지 접수'), ['2027-01-02', '', true]);
 });
+
+test('일정으로 만들 때는 신청 마감이 아니라 행사 날을 쓴다', () => {
+  const src = [{text: '예시 인증 세미나(2/3) 신청 안내', from: '제목'}, {text: '1/27까지 신청해 주세요. 일시: 2027년 2월 3일(수) 14:00', from: '본문', body: true}];
+  const todo = flowWhenFrom(src, NOW), event = flowWhenFrom(src, NOW, {event: true});
+  assert.deepEqual([todo.date, todo.deadline], ['2027-01-27', true]);
+  assert.deepEqual([event.date, event.time, event.deadline, event.from], ['2027-02-03', '14:00', false, '제목']);
+  const body = flowWhenFrom([{text: '설명회 안내', from: '제목'}, src[1]], NOW, {event: true});
+  assert.deepEqual([body.date, body.time, body.from], ['2027-02-03', '14:00', '본문']);
+  assert.equal(flowWhenFrom([{text: '자료 제출(~1/8)', from: '제목'}], NOW, {event: true}).date, '2027-01-08', '행사 날이 없으면 마감');
+});

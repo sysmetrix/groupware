@@ -406,8 +406,8 @@
   }
   // 제목이 먼저, 본문은 '까지·기한'처럼 분명한 말만 본다. 지난 날짜는 채우지 않고 알리기만 한다.
   // src: {body 읽어 둔 본문, dues 이미 뽑아 둔 기한, at 받은 때}
-  function flowDue(title, src) {
-    const w = R.flowWhenFrom([{text: title, from: '제목', at: src.at}, {text: src.body || '', from: '본문', body: true, at: src.at, dues: src.dues}]);
+  function flowDue(title, src, event) {
+    const w = R.flowWhenFrom([{text: title, from: '제목', at: src.at}, {text: src.body || '', from: '본문', body: true, at: src.at, dues: src.dues}], new Date(), {event});
     if (!w) return {date: today(), time: '', memo: '', say: ''};
     const what = w.deadline ? '기한' : '날짜';
     if (w.past) return {date: today(), time: '', memo: '', say: `${w.from}의 ${what} ${w.label}은 지났습니다. 날짜를 확인해 주세요.`};
@@ -428,7 +428,7 @@
     if ($('#overlay')?.childElementCount) return toast('열려 있는 창을 먼저 확인한 뒤 다시 눌러 주세요.');
     if (mode === 'search') { searchSetKeyword(title); renderMain(); runSearch(); return; }
     if (mode === 'attach') return link && flowAttachDlg(link);
-    const when = flowDue(text || link?.ti, src), who = link?.from || src.from;
+    const when = flowDue(text || link?.ti, src, mode === 'calendar'), who = link?.from || src.from;
     // 원문 주소는 연결(meta.ln)에 담긴다. 메모에 넣으면 그룹웨어 D-day 카드가 긴 주소로 지저분해진다.
     const notes = [who ? '보낸 사람: ' + who : '', when.memo, text && text !== title ? text.slice(0, 600) : ''];
     if (mode === 'calendar') {

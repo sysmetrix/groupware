@@ -91,26 +91,36 @@ function flowScan(text, real, at) {
     const firm = !rangeStart && (/^\s*\)?\s*(?:까지|마감)/.test(rest) || FLOW_FIRM_RE.test(s.slice(Math.max(0, f.at - 14), f.at)));
     const deadline = !rangeStart && (firm || /^\s*\)?\s*(?:까지|마감|제출)/.test(rest) || FLOW_LEAD_RE.test(s.slice(Math.max(0, f.at - 14), f.at)) || known.has(f.date.slice(5)));
     const past = f.date < k.date || (f.date === k.date && !!time && time <= clockNow);
-    hits.push({date: f.date, time, deadline, past, label: flowLabel(f.date, time, real), firm});
+    hits.push({date: f.date, time, deadline, past, label: flowLabel(f.date, time, real), firm, held: /(?:일\s*시|일\s*자|날\s*짜)\s*[:：|]?\s*$/.test(s.slice(Math.max(0, f.at - 10), f.at))});
   }
   return hits;
 }
-const flowOut = ({firm: _firm, ...hit}) => hit;
+const flowOut = ({firm: _firm, held: _held, ...hit}) => hit;
 // 마감이 있으면 지나지 않은 가장 가까운 것(없으면 가장 늦은 것), 마감이 없으면 처음 나온 날짜.
 function flowPick(hits, now) {
   const all = hits.filter(h => h.deadline), firm = all.filter(h => h.firm && !h.past);
   const due = (firm.length ? firm : all).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
   if (!due.length) return hits[0] ? flowOut(hits[0]) : null;
-  const {dday: _left, firm: _firm, ...hit} = nextDeadline(due.map(h => ({...h, dday: h.past ? -1 : dday(h.date, now)})));
-  return hit;
+  const {dday: _left, ...hit} = nextDeadline(due.map(h => ({...h, dday: h.past ? -1 : dday(h.date, now)})));
+  return flowOut(hit);
 }
 /** 제목이나 고른 문장이 가리키는 날짜 → {date, time, deadline, past, label} | null */
 export function flowWhen(text, now = new Date(), at) {
   return flowPick(flowScan(text, now, at), now);
 }
 /** sources=[{text, from, body?, at?, dues?}] (앞선 것이 우선). 본문(body)은 안내 날짜가 많아 마감으로 적힌 것만 본다.
-    at: 글을 쓴 날. dues: 이미 뽑아 둔 마감([{date, time}]). 잘린 문장을 다시 읽으면 '11. 25.'가 '1. 25.'가 될 수 있어 그대로 쓴다. */
-export function flowWhenFrom(sources = [], now = new Date()) {
+    at: 글을 쓴 날. dues: 이미 뽑아 둔 마감([{date, time}]). 잘린 문장을 다시 읽으면 '11. 25.'가 '1. 25.'가 될 수 있어 그대로 쓴다.
+    event: 일정으로 만들 때. 신청 마감이 아니라 행사 날(제목의 날짜, 본문의 '일시:')을 먼저 본다. */
+export function flowWhenFrom(sources = [], now = new Date(), {event = false} = {}) {
+  if (event) {
+    const all = (sources || []).filter(s => s && !s.dues).map(s => ({from: s.from || '', body: s.body === true, hits: flowScan(s.text, now, s.at).filter(h => !h.past)}));
+    for (const s of all) {
+      const hit = s.hits.find(h => s.body ? h.held : !h.deadline);
+      if (!hit) continue;
+      const same = hit.time ? hit : all.flatMap(x => x.hits).find(h => h.date === hit.date && h.time) || hit; // 제목에 시각이 없으면 본문의 같은 날 시각
+      return {...flowOut(same), deadline: false, from: s.from};
+    }
+  }
   const list = (sources || []).map(src => ({from: src?.from || '', body: src?.body === true, hits: src?.dues ? src.dues.map(d => ({date: d.date, time: d.time || '', deadline: true, past: dday(d.date, now) < 0, label: flowLabel(d.date, d.time, now)})) : flowScan(src?.text, now, src?.at).filter(h => src?.body !== true || h.deadline)}));
   for (const src of list) {
     const hit = flowPick(src.hits, now);
