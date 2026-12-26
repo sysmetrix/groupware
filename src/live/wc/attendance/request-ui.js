@@ -57,12 +57,16 @@
     return `<b>유형별 휴가 잔여</b>${source ? `<span class="muted">${esc(source)}</span>` : ''}<dl aria-label="유형별 남은 휴가">${overview}</dl><div class="att-leave-impact"><b>${esc(p.label || '휴가')}에서 차감</b><span>예상 차감 <strong>${esc(p.deduction === null ? '확인 필요' : days(p.deduction))}</strong></span><span>신청 후 예상 <strong>${esc(shortage ? '잔여 부족' : after)}</strong></span></div>${notes ? `<div class="muted">${esc(notes)}</div>` : ''}`;
   }
 
-  // 로그인한 사람의 부서 기록물철에서 근무상황부를 읽는다(attBinders가 쓴다). 계정이나 부서가 바뀌면 다시 읽는다.
+  // 로그인한 사람의 부서 기록물철에서 근무상황부를 읽어, 내가 최근에 쓴 철을 앞에 둔다(attBinders가 쓴다). 철마다 최근 문서 100건의 기안자만 보고, 3초 안에 못 읽으면 순서를 바꾸지 않는다. 계정이나 부서가 바뀌면 다시 읽는다.
   const ATT_BND = {owner: '', list: [], busy: false};
   const attBinderOwner = () => { const p = (S.raw && S.raw.principal) || {}; return [typeof currentKey === 'string' ? currentKey : '', p.deptSeq].join('|'); };
   async function attBinderLoad() {
     const owner = attBinderOwner(); if (ATT_BND.busy || (ATT_BND.owner === owner && ATT_BND.list.length) || typeof GW.binderTree !== 'function') return false; ATT_BND.busy = true;
-    try { const list = R.attBindersOf(await GW.binderTree(), today().slice(0, 4)); if (attBinderOwner() !== owner) return false; Object.assign(ATT_BND, {owner, list}); return list.length > 0; } catch (e) { logError('attendance.binder', e.message); return false; } finally { ATT_BND.busy = false; }
+    try {
+      const tree = await GW.binderTree(), names = R.attBindersOf(tree, today().slice(0, 4)), keyOf = n => (tree.filter(b => b.name === n && String(b.year) <= today().slice(0, 4)).sort((a, b) => String(b.year).localeCompare(String(a.year)))[0] || {}).key, docs = {};
+      if (names.length > 1 && typeof GW.binderDocs === 'function') await Promise.race([Promise.all(names.map(n => GW.binderDocs({key: keyOf(n)}).then(r => { docs[n] = r.docs; }, () => {}))), new Promise(r => setTimeout(r, 3000))]);
+      const list = R.attBinderSort(names, docs, (S.raw && S.raw.principal && S.raw.principal.name) || ''); if (attBinderOwner() !== owner) return false; Object.assign(ATT_BND, {owner, list}); return list.length > 0;
+    } catch (e) { logError('attendance.binder', e.message); return false; } finally { ATT_BND.busy = false; }
   }
 
   function attReadBinder() {

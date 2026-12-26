@@ -495,6 +495,14 @@ export function attBindersOf(tree = [], year = '') {
   const l = (Array.isArray(tree) ? tree : []).filter(b => b && /^근무상황부\([^()]{1,28}\)$/.test(b.name || '') && (!year || String(b.year) <= String(year))), y = l.map(b => String(b.year)).sort().pop();
   return [...new Set(l.filter(b => String(b.year) === y).map(b => b.name))].slice(0, 8);
 }
+/**
+ * 기록물철을 고르기 쉬운 순서로: 내가 최근에 쓴 철이 먼저, 쓴 적이 없으면 여러 사람이 함께 쓰는 철이 먼저(한 사람만 쓰는 철은 뒤로).
+ * docs: {철 이름: 최근 문서 [{drafter, date}]}. 문서를 읽지 못한 철은 순서를 짐작하지 않고 뒤에 원래 순서로 둔다.
+ */
+export function attBinderSort(names = [], docs = {}, me = '') {
+  const info = new Map(names.map((n, i) => { const l = Array.isArray(docs[n]) ? docs[n] : []; return [n, {i, mine: me ? l.filter(d => d.drafter === me).map(d => String(d.date || '')).sort().pop() || '' : '', many: new Set(l.map(d => d.drafter).filter(Boolean)).size}]; }));
+  return [...names].sort((a, b) => { const x = info.get(a), y = info.get(b); return y.mine.localeCompare(x.mine) || y.many - x.many || x.i - y.i; });
+}
 
 /**
  * 현재 부서 범위 설정에 따라 어떤 부서의 직원 근태를 보여 줄지 계산한다.
