@@ -1,6 +1,6 @@
 // GW 비서 · 업무 흐름 지도(v1.250)의 계산. 순수 함수: DOM·저장소·네트워크 없음.
-// 그룹웨어에서 읽은 일을 한 건씩 모아 '들어온 곳 → 비서 담당 → 지금 상태 → 누구 차례' 네 단의 노드와 연결로 바꾼다.
-// 약속: 한 건은 한 번만 세고(열쇠로 겹침 제거), 앞 세 단의 합은 늘 같다. 읽지 못한 곳은 0건이 아니라 '확인 불가'다.
+// 그룹웨어에서 읽은 일을 한 건씩 모아 '들어온 곳 → 지금 상태 → 누구 차례' 세 단의 칸과, 일마다 하나씩인 가닥으로 바꾼다.
+// 약속: 한 건은 한 번만 세고(열쇠로 겹침 제거), 앞 두 단의 합은 늘 같다. 읽지 못한 곳은 0건이 아니라 '확인 불가'다.
 import {approvalStatus, dayNumber} from './briefing.mjs';
 import {TEAM_AGENTS} from './agent-team.mjs';
 
@@ -11,7 +11,7 @@ export const MON_SRC = [
   {id: 'att', label: '근태·휴가', agent: 'people'}, {id: 'res', label: '자원 예약', agent: 'schedule'}, {id: 'money', label: '지출 증빙', agent: 'money'}, {id: 'todo', label: '개인 할 일', agent: 'work'},
 ];
 export const MON_STAGE = [
-  {id: 'now', label: '바로 처리', tone: 'hi'}, {id: 'mine', label: '처리할 일', tone: ''}, {id: 'check', label: '확인할 일', tone: 'md'}, {id: 'other', label: '기다리는 일', tone: ''}, {id: 'ref', label: '참고', tone: 'mute'}, {id: 'done', label: '끝난 일', tone: 'ok'},
+  {id: 'now', label: '바로 처리'}, {id: 'mine', label: '처리할 일'}, {id: 'check', label: '확인할 일'}, {id: 'other', label: '기다리는 일'}, {id: 'ref', label: '참고'}, {id: 'done', label: '끝난 일'},
 ];
 const MON_STATE = {overdue: 'now', urgent: 'now', todo: 'mine', check: 'check', confirm: 'check', wait: 'other', info: 'ref'};
 // 내 담당이 아니어서 참고로 보이는 공문도, 실제로는 다른 사람이 처리할 차례다.
@@ -69,35 +69,59 @@ const MON_ORDER = Object.fromEntries(MON_STAGE.map((s, i) => [s.id, i]));
 /** 목록 순서: 상태 순, 같은 상태에서는 오래된 것부터. */
 export const monSort = items => [...items].sort((a, b) => MON_ORDER[a.stage] - MON_ORDER[b.stage] || (b.days ?? -1) - (a.days ?? -1));
 
-/** unknown: {들어온 곳 id: 이유}. 읽지 못한 곳. holders: 누구 차례에 이름을 따로 보일 최대 수. */
+const MON_AT = {src: x => 'src:' + x.src, agent: x => 'agent:' + x.agent, stage: x => 'stage:' + x.stage};
+/**
+ * 세 단(들어온 곳·지금 상태·누구 차례)과, 들어온 곳을 묶는 비서 담당. 앞 두 단의 합은 늘 전체와 같다.
+ * unknown: {들어온 곳 id: 이유}. 읽지 못한 곳. holders: 누구 차례에 이름을 따로 보일 최대 수.
+ * of(일, id): 그 일이 그 칸에 드는지. id 는 칸 말고도 'stuck'(오래된 일)을 받는다.
+ */
 export function monGraph(items = [], {unknown = {}, holders = 5} = {}) {
   const by = (l, f) => { const m = new Map(); for (const x of l) { const k = f(x); if (k) m.set(k, (m.get(k) || 0) + x.n); } return m; };
-  const src = by(items, x => x.src), agent = by(items, x => x.agent), stage = by(items, x => x.stage), away = by(items.filter(x => x.stage === 'other'), x => x.who);
+  const src = by(items, MON_AT.src), agent = by(items, MON_AT.agent), stage = by(items, MON_AT.stage), away = by(items.filter(x => x.stage === 'other'), x => x.who), old = monStuck(items), oldKeys = new Set(old.map(x => x.key));
   const top = [...away].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, away.size > holders ? holders - 1 : holders).map(x => x[0]);
-  const holder = x => (['now', 'mine', 'check'].includes(x.stage) ? 'me' : x.stage !== 'other' ? '' : top.includes(x.who) ? 'w:' + x.who : 'rest');
-  const hold = by(items, holder), stuckOf = by(monStuck(items), holder);
-  const agents = TEAM_AGENTS.map(a => a.id).sort((a, b) => MON_SRC.findIndex(s => s.agent === a) - MON_SRC.findIndex(s => s.agent === b));
+  const holder = x => (['now', 'mine', 'check'].includes(x.stage) ? 'hold:me' : x.stage !== 'other' ? '' : top.includes(x.who) ? 'hold:w:' + x.who : 'hold:rest');
+  const hold = by(items, holder), oldOf = by(old, holder), n = (m, k) => m.get(k) || 0, at = {...MON_AT, hold: holder};
   const cols = [
-    {id: 'src', label: '들어온 곳', nodes: MON_SRC.map(s => ({id: 'src:' + s.id, label: s.label, n: src.get(s.id) || 0, ...(unknown[s.id] ? {unknown: unknown[s.id]} : {})}))},
-    {id: 'agent', label: '살피는 비서', nodes: agents.map(id => ({id: 'agent:' + id, label: monAgentName(id), n: agent.get(id) || 0}))},
-    {id: 'stage', label: '지금 상태', nodes: MON_STAGE.map(s => ({id: 'stage:' + s.id, label: s.label, tone: s.tone, n: stage.get(s.id) || 0}))},
-    {id: 'hold', label: '누구 차례', nodes: [{id: 'hold:me', label: '나', n: hold.get('me') || 0}, ...top.map(w => ({id: 'hold:w:' + w, label: w, n: hold.get('w:' + w) || 0, stuck: stuckOf.get('w:' + w) || 0})), ...(hold.get('rest') ? [{id: 'hold:rest', label: `그 밖 ${away.size - top.length}곳`, n: hold.get('rest'), stuck: stuckOf.get('rest') || 0}] : [])]},
+    {id: 'src', label: '들어온 곳', nodes: MON_SRC.map(s => ({id: 'src:' + s.id, label: s.label, agent: s.agent, n: n(src, 'src:' + s.id), ...(unknown[s.id] ? {unknown: unknown[s.id]} : {})}))},
+    {id: 'stage', label: '지금 상태', nodes: MON_STAGE.map(s => ({id: 'stage:' + s.id, label: s.label, n: n(stage, 'stage:' + s.id)}))},
+    {id: 'hold', label: '누구 차례', nodes: [{id: 'hold:me', label: '나', n: n(hold, 'hold:me')}, ...top.map(w => ({id: 'hold:w:' + w, label: w, n: n(hold, 'hold:w:' + w), stuck: n(oldOf, 'hold:w:' + w)})), ...(hold.get('hold:rest') ? [{id: 'hold:rest', label: `그 밖 ${away.size - top.length}곳`, n: n(hold, 'hold:rest'), stuck: n(oldOf, 'hold:rest')}] : [])]},
   ];
-  const at = {src: x => 'src:' + x.src, agent: x => 'agent:' + x.agent, stage: x => 'stage:' + x.stage, hold: x => (holder(x) ? 'hold:' + holder(x) : '')}, edges = [];
-  for (let i = 0; i < cols.length - 1; i++) { const m = new Map(); for (const x of items) { const a = at[cols[i].id](x), b = at[cols[i + 1].id](x); if (a && b) { const k = a + '>' + b; m.set(k, (m.get(k) || 0) + x.n); } } for (const [k, n] of m) { const [from, to] = k.split('>'); edges.push({col: i, from, to, n}); } }
-  const mineAll = items.filter(x => holder(x) === 'me'), later = items.filter(x => x.who === '내가 미룸').length;
-  return {cols, edges, of: (x, id) => cols.some(c => at[c.id](x) === id), total: monSum(items), summary: {me: hold.get('me') || 0, now: stage.get('now') || 0, other: stage.get('other') || 0, later, todo: monSum(mineAll.filter(x => x.src === 'todo')), done: stage.get('done') || 0, stuck: monSum(monStuck(items)), oldest: monStuck(items)[0] || null}};
+  const agents = [...new Set(MON_SRC.map(s => s.agent))].map(id => ({id: 'agent:' + id, label: monAgentName(id), n: n(agent, 'agent:' + id)}));
+  const mine = items.filter(x => holder(x) === 'hold:me'), later = items.filter(x => x.who === '내가 미룸').length;
+  return {cols, agents, at, of: (x, id) => (id === 'stuck' ? oldKeys.has(x.key) : !!id && Object.values(at).some(f => f(x) === id)), total: monSum(items),
+    summary: {me: n(hold, 'hold:me'), now: n(stage, 'stage:now'), other: n(stage, 'stage:other'), later, todo: monSum(mine.filter(x => x.src === 'todo')), done: n(stage, 'stage:done'), stuck: monSum(old), oldest: old[0] || null}};
 }
 
-export const MON_NODE_H = 44, MON_NODE_GAP = 10;
-/** 노드의 세로 자리와 연결선. 높이를 정해 두어 화면을 재지 않고 그린다. on: 고른 노드. lit: 이어진 노드, part: 고른 일 가운데 그 노드에 든 건수. */
-export function monLayout(graph, items = [], on = '') {
-  const step = MON_NODE_H + MON_NODE_GAP, height = Math.max(...graph.cols.map(c => c.nodes.length)) * step - MON_NODE_GAP, y = {};
-  graph.cols.forEach(c => { const top = (height - (c.nodes.length * step - MON_NODE_GAP)) / 2; c.nodes.forEach((n, i) => { y[n.id] = Math.round(top + i * step + MON_NODE_H / 2); }); });
-  const max = Math.max(1, ...graph.edges.map(e => e.n)), picked = on ? items.filter(x => graph.of(x, on)) : null, lit = new Set(on ? [on] : []), part = {};
-  if (picked) for (const c of graph.cols) for (const n of c.nodes) { part[n.id] = monSum(picked.filter(x => graph.of(x, n.id))); if (part[n.id]) lit.add(n.id); }
-  const share = e => monSum(picked.filter(x => graph.of(x, e.from) && graph.of(x, e.to)));
-  return {height, y, lit, part, edges: graph.edges.map(e => { const n = picked ? share(e) : e.n, a = y[e.from], b = y[e.to]; return {...e, on: !picked || n > 0, w: Math.round((1.5 + 10 * Math.sqrt((n || e.n) / max)) * 10) / 10, d: `M0 ${a}C50 ${a} 50 ${b} 100 ${b}`}; })};
+export const MON_NODE_H = 36, MON_NODE_GAP = 12;
+/**
+ * 칸의 자리와 가닥. 일 한 건이 가닥 하나이고(여러 건을 묶어 센 것은 그 수만큼), 칸의 높이는 건수를 따른다(가장 작은 칸은 누를 수 있게 36px).
+ * 가닥은 {id, key(어느 일인지), tone, y:[들어온 곳, 상태 왼쪽, 상태 오른쪽, 누구 차례]}. 참고·끝난 일은 차례가 없어 뒤의 둘이 null 이다.
+ * tone: 'key'(바로 처리·오래된 일) | ''(나머지) | 'faint'(참고·끝난 일). 색이 아니라 짙기로 가른다.
+ */
+export function monLayout(graph, items = []) {
+  const u = Math.max(1.4, Math.min(5, 240 / Math.max(1, graph.total))), box = {}, h = n => Math.max(MON_NODE_H, Math.round(n.n * u) + 10);
+  const tall = c => c.nodes.reduce((s, n) => s + h(n) + MON_NODE_GAP, -MON_NODE_GAP), height = Math.max(...graph.cols.map(tall));
+  for (const c of graph.cols) { let y = Math.round((height - tall(c)) / 2); for (const n of c.nodes) { box[n.id] = {y, h: h(n)}; y += h(n) + MON_NODE_GAP; } }
+  const rank = Object.fromEntries(graph.cols.flatMap(c => c.nodes.map((n, i) => [n.id, i])));
+  const list = items.flatMap(x => Array.from({length: Math.min(x.n, 60)}, (_, i) => ({x, id: i ? x.key + '#' + i : x.key, s: graph.at.src(x), g: graph.at.stage(x), h: graph.at.hold(x)})));
+  // 한 칸 안에서는 건너편 칸의 순서대로 늘어놓아 가닥이 서로 덜 꼬이게 한다
+  const port = (own, order) => { const out = new Map(), seat = {}; for (const t of [...list].sort((a, b) => { for (const f of order) { const d = (rank[a[f]] ?? 99) - (rank[b[f]] ?? 99); if (d) return d; } return a.id < b.id ? -1 : 1; })) { const id = t[own]; if (!id) continue; if (seat[id] === undefined) { const n = graph.cols.flatMap(c => c.nodes).find(k => k.id === id); seat[id] = box[id].y + (box[id].h - n.n * u) / 2; } out.set(t.id, Math.round((seat[id] + u / 2) * 10) / 10); seat[id] += u; } return out; };
+  const a = port('s', ['g', 'h']), b = port('g', ['s', 'h']), c = port('g', ['h', 's']), d = port('h', ['g', 's']);
+  return {height, box, strands: list.map(({x, id, s, g, h: k}) => ({id, key: x.key, s, g, h: k, tone: x.stage === 'now' || graph.of(x, 'stuck') ? 'key' : ['ref', 'done'].includes(x.stage) ? 'faint' : '', y: [a.get(id), b.get(id), k ? c.get(id) : null, k ? d.get(id) : null]}))};
+}
+/** 가닥 한 줄의 길. x: [들어온 곳 끝, 상태 왼쪽, 상태 오른쪽, 누구 차례 앞]. 상태 칸 뒤로 이어져 한 줄로 흐른다. */
+export function monPath(strand, x) {
+  const [a, b, c, d] = strand.y, bend = (x1, y1, x2, y2) => `C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
+  return `M${x[0]} ${a}${bend(x[0], a, x[1], b)}` + (c === null ? '' : bend(x[1], b, x[2], c) + bend(x[2], c, x[3], d));
+}
+/** 마우스에 가장 가까운 가닥. 칸 사이의 빈 곳에서만 찾고, 멀면 null. */
+export function monStrandAt(strands, x, px, py, within = 9) {
+  const gap = px > x[0] && px < x[1] ? 0 : px > x[2] && px < x[3] ? 2 : -1; if (gap < 0) return null;
+  const t = (px - x[gap]) / (x[gap + 1] - x[gap]); let lo = 0, hi = 1;
+  for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (1.5 * m * (1 - m) + m * m * m < t) lo = m; else hi = m; }
+  const k = 3 * lo * lo - 2 * lo * lo * lo; let best = null, near = within;
+  for (const s of strands) { const a = s.y[gap], b = s.y[gap + 1]; if (a === null || b === null) continue; const off = Math.abs(a + (b - a) * k - py); if (off < near) { near = off; best = s; } }
+  return best;
 }
 
 // ---------- 담당이 하는 일 ----------
