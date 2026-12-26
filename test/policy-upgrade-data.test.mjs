@@ -31,6 +31,9 @@ test('직접 입력: 묶음마다 같은 낱말을 쓸 수 있고, 뺀 낱말을
   assert.deepEqual([t.words, t.dropped, R.policyAsk(t)], [['청소년 활동', '청소년 보호'], [], ['청소년']]);
   assert.deepEqual(['청소년활동 진흥 예시법', '청소년 보호 예시법', '아동 보호 예시법'].filter(n => R.policyHit(n, R.policyNeed(t))), ['청소년활동 진흥 예시법', '청소년 보호 예시법']);
   assert.deepEqual(R.policyCustomTopic('가나 다라, 마바 사아 가나, 자차').dropped, ['사아', '자차']);
+  const wide = R.policyCustomTopic('청소년 정책, 청소년 복지, 청소년 상담');
+  assert.deepEqual([wide.words, wide.dropped], [['청소년 정책', '청소년 복지'], ['청소년 상담']]); // '청소년'만 남겨 넓히지 않는다
+  for (const s of ['2026.05.20 09:00~18:00', '2026.5.20(수) 09:00 ~ 18:00', '2026.05.20. 10시~17시', '2026.05.20 09시부터 18시까지']) assert.equal(R.policyBenefitDue(s), '20260520', s); // 하루짜리 기한의 시각은 기간이 아니다
   assert.deepEqual(R.policyCustomTopic('청소년 청소년, 청소년').words, ['청소년']);
   // 저장(쉼표로 다시 합침)·캐시 이름(가운뎃점)·다른 PC 와 맞추기를 거쳐도 그대로
   for (const s of ['청소년 활동, 청소년 보호', '가나 다라, 마바 사아 가나, 자차', '디지털 성범죄, 딥페이크 넷째', '청소년, 청소년 활동 보호, 활동']) {

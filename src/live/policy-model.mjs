@@ -59,14 +59,17 @@ export const POLICY_REGIONS = [
 export const POLICY_RISE = {recent: 3, base: 9, ratio: 1.5, min: 5};
 
 // 직접 입력한 주제: 띄어 쓴 낱말은 모두 든 것만, 쉼표(·)로 나눈 것은 하나라도 든 것을 찾는다. words 는 쉼표로 나눈 묶음(예: ['디지털 성범죄', '딥페이크']). 낱말은 모두 합해 최대 3가지(여러 묶음에 같은 낱말이 있으면 한 가지로 센다), 각 2~20자. 쓸 수 없으면 null.
-// dropped: 세 가지를 넘겨 뺀 낱말(부르는 쪽이 알린다). words·label 을 다시 넣어도 같은 값이 나온다(저장·다른 PC와 맞추기).
+// dropped: 세 가지를 넘겨 뺀 낱말이나 묶음(부르는 쪽이 알린다). words·label 을 다시 넣어도 같은 값이 나온다(저장·다른 PC와 맞추기).
 export function policyCustomTopic(text) {
   const seen = new Set(), words = [], dropped = [];
   for (const g of String(text || '').replace(/[<>"'`&;]/g, ' ').split(/[,·]+/)) {
-    const w = [...new Set(g.split(/\s+/))].filter(x => x.length >= 2 && x.length <= 20 && (seen.has(x) || (seen.size < 3 ? seen.add(x) : !dropped.push(x)))).join(' ');
+    const all = [...new Set(g.split(/\s+/))].filter(x => x.length >= 2 && x.length <= 20);
+    // 세 가지가 다 찼는데 새 낱말이 든 묶음은 덜어 내면 앞 묶음까지 넓어지므로('청소년 상담' → '청소년') 묶음째 뺀다.
+    if (seen.size > 2 && !all.every(x => seen.has(x))) { dropped.push(...(all.some(x => seen.has(x)) ? [all.join(' ')] : all)); continue; }
+    const w = all.filter(x => seen.has(x) || (seen.size < 3 ? seen.add(x) : !dropped.push(x))).join(' ');
     if (w && !words.includes(w)) words.push(w);
   }
-  return words.length ? {id: 'custom', label: words.join('·'), words, custom: true, dropped} : null;
+  return words.length ? {id: 'custom', label: words.join('·'), words, custom: true, dropped: [...new Set(dropped)]} : null;
 }
 // 사이트에 물을 낱말: 묶음마다 가장 긴 낱말 하나(같으면 뒤엣것). 받은 뒤 policyNeed 로 나머지 낱말까지 든 것만 남긴다.
 export const policyAsk = t => (t.custom ? [...new Set(t.words.map(w => w.split(' ').reduce((a, x) => (x.length >= a.length ? x : a))))] : t.words);
@@ -470,7 +473,7 @@ export function policyBenefitDue(text) {
     if (to && !m[1] && md < last.slice(4)) year++;
     last = year + md; at = m.index + m[0].length;
   }
-  const from = !to && /^(?:\([^)]*\)|[\s.일\d:시분])*(?:[~∼～]|부터)/.test(s.slice(at)) ? last : '';
+  const from = !to && /^(?:\([^)]*\)|[\s.일\d:시분])*(?:[~∼～]|부터)(?!\s*\d{1,2}\s*[:시])/.test(s.slice(at)) ? last : '';
   // 날 없이 달만 적은 마감('2026년 3월중', '2026년 3월~5월까지')은 그 달의 마지막 날로 본다. 해마다 받는 것과 시작만 적은 것('3월부터')은 마감으로 보지 않는다.
   if (!/매년|매월|연중/.test(s)) {
     let y = from ? year : 0, pm = +from.slice(4, 6);
@@ -1223,7 +1226,7 @@ export function policyBoard(o) {
   const num = n => Number(n).toLocaleString('ko-KR'), miss = (o && o.miss) || {};
   const R1 = (id, label, rows, f) => (Array.isArray(rows) ? {id, label, n: rows.length, latest: polLatest(rows), tone: '', state: '', ...f(rows)} : {id, label, n: null, latest: '', gist: '', tone: '', top: [], state: miss[id] || '받는 중'});
   const g = [];
-  const due = (id, label, none) => R1(id, label, Array.isArray(o[id]) ? policyFeedSort(id, o[id], t8) : null, rows => { const ds = rows.filter(r => r.due).map(r => policyDday(r.due, t8)), soon = ds.filter(d => d <= 7).length, first = policyDdayText(Math.min(...ds)), hit = rows.filter(r => r.tag).length; return {latest: '', tone: soon ? 'hot' : '', gist: rows.length ? (id === 'grant' ? `주제 관련 ${hit}건 · ` : '') + (soon ? `7일 안 마감 ${soon}건 · 가장 빠른 ${first}` : ds.length ? `가장 빠른 마감 ${first}` : '마감일 표시 없음') : none, top: rows.slice(0, 3).map(r => ({name: r.name, date: r.date || r.due || '', when: policyDdayText(policyDday(r.due, t8)), url: r.url || '', sub: r.sub || ''}))}; });
+  const due = (id, label, none) => R1(id, label, Array.isArray(o[id]) ? policyFeedSort(id, o[id], t8) : null, rows => { const ds = rows.filter(r => r.due).map(r => policyDday(r.due, t8)), soon = ds.filter(d => d <= 7).length, first = policyDdayText(Math.min(...ds)), hit = rows.filter(r => r.tag).length; return {latest: '', tone: soon ? 'hot' : '', gist: rows.length ? (id === 'grant' ? `주제 관련 ${hit}건 · ` : '') + (soon ? `7일 안 마감 ${soon}건 · 가장 빠른 ${first}` : ds.length ? `가장 빠른 마감 ${first}` : '마감일 표시 없음') : none, top: rows.slice(0, 3).map(r => ({name: r.name, date: r.date || (id === 'grant' ? '' : r.due) || '', when: policyDdayText(policyDday(r.due, t8)), url: r.url || '', sub: r.sub || ''}))}; });
   g.push({id: 'now', label: '지금 확인', rows: [due('notice', '국회 입법예고(의견 제출 중)', '의견을 받는 입법예고가 없습니다'), due('mnotice', '부처 입법예고(의견 제출 중)', '의견을 받는 부처 입법예고가 없습니다')]});
   const b = o.bills, full = b && b.full;
   g.push({id: 'law', label: '국회', rows: [
@@ -1593,8 +1596,8 @@ export const policyCouncilScope = (rows, words, ours, need = ['여성청소년�
 // 다른 시·도, 시·군·구가 자기 지역에 내는 공모는 신청할 수 없어 뺀다(경기도 본청과 부천시만 남긴다). 중앙부처·공공기관·민간 보조사업자 것은 남긴다.
 const POL_SIDO = /^(서울특별시|(부산|대구|인천|광주|대전|울산)광역시|세종특별자치시|경기도|(강원|충청[남북]|전라[남북]|경상[남북]|전북|제주)(특별자치)?도)/, POL_SGG = /^[가-힣]{1,4}[시군구](?=[\s(]|청|$)/;
 export const policyGrantLocal = (org, type) => (/기초|광역/.test(type) || POL_SIDO.test(org) || POL_SGG.test(org) ? /^(경기도\s*)?부천시|^경기도(?!\s*[가-힣]+[시군](?=[\s(]|청|$))/.test(org) : true);
-/** 보조금통합포털 접수 중 공모 → {id, name, org, from, due, time, date(등록일), url}. '기관자체(AI)' 는 원문 주소를 확인하지 못해 목록 화면으로 연다. */
-export const policyGrantParse = res => polSrcRows(res, r => { const id = String(r.id || ''), name = polStr(r.name, 160), org = polStr(r.org, 60); return /^[0-9A-Za-z]+$/.test(id) && name && policyGrantLocal(org, String(r.type || '')) ? {id, name, org, from: polD8(r.from), due: polD8(r.due), time: polStr(r.time, 5), date: polD8(r.reg),
+/** 보조금통합포털 접수 중 공모 → {id, name, org, from, due, time, date(등록일, 없으면 접수 시작일), url}. '기관자체(AI)' 는 원문 주소를 확인하지 못해 목록 화면으로 연다. */
+export const policyGrantParse = res => polSrcRows(res, r => { const id = String(r.id || ''), name = polStr(r.name, 160), org = polStr(r.org, 60); return /^[0-9A-Za-z]+$/.test(id) && name && policyGrantLocal(org, String(r.type || '')) ? {id, name, org, from: polD8(r.from), due: polD8(r.due), time: polStr(r.time, 5), date: polD8(r.reg) || polD8(r.from),
   url: 'https://www.bojo.go.kr/' + (/AI/.test(r.by) ? 'da/getDA001200View.do' : 'bojo.do?popShareUrl=/ia/getIA005100Popup.do?&bsnsyear=&wdrLcgvCode=&labSfrndCode=&manageBsnsId=&nttId=' + id + '&pid=POPUP&title=%EA%B3%B5%EB%AA%A8%EC%A0%95%EB%B3%B4')} : null; });
 /** 이름에 주제 낱말이 든 공모(tag '주제', 기관 이름은 보지 않는다)를 앞에, 나머지도 마감순으로. 같은 이름·기관·마감은 한 줄. */
 export function policyGrantScope(rows, words, today8) {

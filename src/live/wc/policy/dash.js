@@ -69,7 +69,7 @@
     const f = R.policyFieldFeed(polNewInput(c)), lead = R.policyFieldLead(f, state, {m, busy: !!p.busy, errs});
     const li = f.items.map(x => `<li class="pol-li">${x.url ? `<a class="pol-row" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">` : '<div class="pol-row">'}<span class="pol-d"><b class="${x.hot ? 'hot' : ''}">${esc(x.when)}</b> ${esc(x.kind)}</span><span class="pol-t">${polNewTag(x)}${esc(x.name)}</span>${x.sub ? `<span class="pol-sub">${esc(x.sub)}</span>` : ''}${x.url ? ic('ext') + '</a>' : '</div>'}${polNewPin(x)}</li>`).join('');
     const acts = [
-      ...f.more.map(([tab, kind, n]) => `<button type="button" class="btn sm" data-act="polNarrGo" data-v="library|${esc(tab)}|">${esc(kind)} 전체 ${esc(polNum(n))}건</button>`),
+      ...f.more.map(([tab, kind, n]) => `<button type="button" class="btn sm" data-act="${tab === 'grant' ? 'polGrant' : 'polNarrGo'}" data-v="${tab === 'grant' ? 'all' : `library|${esc(tab)}|`}">${esc(kind)} 전체 ${esc(polNum(n))}건</button>`),
       f.moreNews ? '<button type="button" class="btn sm" data-act="polNarrGo" data-v="library|all|">새 자료 더 보기</button>' : '',
       f.miss.includes('국회 입법예고') && state === '연결 필요' ? '<button type="button" class="btn sm" data-act="polConnOpen" data-v="assembly">열린국회 연결</button>' : '',
       !f.kinds.length && !p.busy && [state, m].some(s => s === '조회 못 함' || s === '아직 받지 않음') ? `<button type="button" class="btn sm" data-act="polRefresh">${[state, m].includes('조회 못 함') ? '다시 받기' : '받기'}</button>` : '',
