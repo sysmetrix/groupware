@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook | monitor |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 43 | 20 | 4 | 16 | 46 | 6 | 14 | 15 | 21 | 8 |  | 4 |
+| **core** | · | 9 | 44 | 20 | 4 | 16 | 46 | 6 | 14 | 15 | 21 | 8 |  | 4 |
 | **home** | 42 | · | 17 | 10 | 3 | 5 | 4 | 1 | 1 | 5 |  | 2 | 3 |  |
 | **todo** | 53 | 7 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |  |
 | **schedule** | 36 | 3 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |  |
@@ -25,13 +25,13 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 1004: 다른 영역 524, 같은 영역 다른 파일 374, 같은 파일 68, 조각 밖 38.
+전체 1006: 다른 영역 525, 같은 영역 다른 파일 375, 같은 파일 68, 조각 밖 38.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 159 | 107 | 41 | 2 | 9 |
+| core | 160 | 108 | 41 | 2 | 9 |
 | home | 63 | 54 | 6 | 1 | 2 |
-| todo | 137 | 45 | 79 | 10 | 3 |
+| todo | 138 | 45 | 80 | 10 | 3 |
 | schedule | 30 | 27 | 2 | 1 | 0 |
 | attendance | 85 | 34 | 50 | 0 | 1 |
 | budget | 86 | 45 | 28 | 13 | 0 |
@@ -44,7 +44,7 @@
 | outlook | 6 | 4 | 0 | 0 | 2 |
 | monitor | 9 | 7 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (206)
+## 뼈대(core)가 기능 영역을 부르는 곳 (207)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -182,6 +182,7 @@
 | `personalHomeDue` | todo/todo-views.js | core/views.js |
 | `pushUndo` | todo/hide-snooze-undo.js | core/data.js, core/events.js |
 | `riverTick` | todo/river.js | core/motion.js |
+| `riverWait` | todo/river.js | core/views.js |
 | `snooze` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `startFocus` | todo/hide-snooze-undo.js | core/overlays.js, core/timers-keys.js |
 | `stopFocus` | todo/hide-snooze-undo.js | core/lifecycle.js, core/timers-keys.js, core/views.js |
@@ -287,7 +288,7 @@
 
 ### todo: 할 일: 그룹웨어 ToDo 연동, 숨김·미루기·되돌리기, 칸반·일정표
 
-공개 이름 64개.
+공개 이름 65개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -315,6 +316,7 @@
 | `pushUndo` | todo/hide-snooze-undo.js | budget, core, settings |
 | `resetQueueMarks` | todo/hide-snooze-undo.js | settings |
 | `riverTick` | todo/river.js | core |
+| `riverWait` | todo/river.js | core |
 | `snooze` | todo/hide-snooze-undo.js | chat, core |
 | `startFocus` | todo/hide-snooze-undo.js | core |
 | `stopFocus` | todo/hide-snooze-undo.js | core, work |

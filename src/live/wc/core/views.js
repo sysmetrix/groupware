@@ -363,6 +363,7 @@
   function renderMain() {
     // 정책 동향은 자료를 받을 때마다 다시 그린다. 누르는 중에 버튼이 새것으로 바뀌면 클릭이 사라지므로 손을 뗀 뒤로 미룬다(core/events.js). 뗀 신호를 놓쳐도 3초 뒤에는 그린다(late = 그 예약).
     if (S.view === 'policy' && renderMain.press && Date.now() - renderMain.press < 3000) { renderMain.late ||= setTimeout(() => { renderMain.late = 0; renderMain(); }, 3000); return; }
+    if (S.view === 'mytodo' && typeof riverWait === 'function' && riverWait()) return; // 일정표의 막대를 끄는 중
     if (renderMain.late) { clearTimeout(renderMain.late); renderMain.late = 0; }
     if (typeof navNote === 'function') navNote();
     rememberPaneOpener();
