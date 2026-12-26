@@ -41,6 +41,16 @@ export function budgetRate(executed, budget) {
 }
 // 지출 사업 안에도 이자·기타수입 같은 세입 과목(코드가 '세입'으로 시작)이 들어 있다. 그 '집행액'은 수입액이라 지출 집행에 넣지 않는다.
 const bgtIncomeRow = r => /^세입/.test(String(r.code || '')) || /^세입/.test(String(r.path || ''));
+/** 세목이 든 단위사업(항) 코드. 세목이 아니거나 상위 과목을 모르면 ''. */
+export const budgetHangOf = r => (r && r.level === '세' ? String(r.path || '').split('|').filter(Boolean).slice(0, -1)[1] || '' : '');
+/**
+ * 함께 담은 예산 항목 가운데 다른 항목(사업 전체·단위사업)에 이미 들어 있는 것을 true로 준다. 합계를 낼 때 뺀다(두 번 더하지 않게).
+ * items: [{project, filter, rows}] (rows는 그 항목으로 거른 예실대비 줄)
+ */
+export function budgetInside(items = []) {
+  const path = x => String(((x.rows || []).find(r => r.code === x.filter) || {}).path || '').split('|');
+  return items.map(x => !!x.filter && items.some(y => y !== x && y.project === x.project && (!y.filter || (y.filter !== x.filter && path(x).includes(y.filter)))));
+}
 /** 집행률 글자. 예산이 0원이면 0.00%가 아니라 '-'(비율을 낼 수 없음). */
 export const budgetRateText = (executed, budget) => (Number(budget) > 0 ? budgetRate(executed, budget).toFixed(2) + '%' : '-');
 

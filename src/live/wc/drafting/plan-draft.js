@@ -41,6 +41,7 @@
     const list = Array.isArray(S?.settings?.budget) ? S.settings.budget : [];
     const seen = new Set(), out = [];
     for (const b of list) {
+      if (b && b.h) continue; // 세목은 사업 이름이 아니다
       const name = String((b && (b.label || b.project)) || '').trim();
       if (!name || seen.has(name)) continue;
       seen.add(name);

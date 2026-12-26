@@ -4,10 +4,12 @@
   const TODO_WD = ['일', '월', '화', '수', '목', '금', '토'];
   function todoBudgetOptions(cur) {
     const out = [];
-    for (const p of (S.settings.budget || []).filter(x => x && x.project)) {
+    // 세목만 담은 것은 뒤로: 같은 세목이 단위사업에서 이미 나왔으면 다시 넣지 않고, 고르면 그 세목이 든 단위사업으로 잇는다.
+    const pins = (S.settings.budget || []).filter(x => x && x.project);
+    for (const p of [...pins.filter(x => !x.h), ...pins.filter(x => x.h)]) {
       const rows = typeof bpRows === 'function' ? bpRows(p.project, p.filter || '') : null;
       const se = rows ? rows.filter(r => r.level === '세') : [];
-      for (const r of se) out.push({v: `${p.project}|${p.filter || ''}|${r.code}`, label: `${p.label || p.filter || p.project} · ${String(r.name).replace(/^[○●·\s]+/, '')}`, name: String(r.name).replace(/^[○●·\s]+/, '')});
+      for (const r of se) if (!p.h || !out.some(o => o.v.startsWith(p.project + '|') && o.v.endsWith('|' + r.code))) out.push({v: `${p.project}|${p.h || p.filter || ''}|${r.code}`, label: `${p.h ? p.hn || p.h : p.label || p.filter || p.project} · ${String(r.name).replace(/^[○●·\s]+/, '')}`, name: String(r.name).replace(/^[○●·\s]+/, '')});
     }
     if (cur && cur.c && !out.some(o => o.v === `${cur.p || ''}|${cur.h || ''}|${cur.c}`)) out.unshift({v: `${cur.p || ''}|${cur.h || ''}|${cur.c}`, label: `${cur.h || ''} · ${cur.n || cur.c}`, name: cur.n || cur.c});
     return out;

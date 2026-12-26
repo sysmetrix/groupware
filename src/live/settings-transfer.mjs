@@ -45,7 +45,7 @@ const SETX_RULES = {
   fontSize: v => ['s', 'm', 'l', 'xl'].includes(v) ? v : undefined,
   font: v => ['noto', 'pretendard', 'kopub'].includes(v) ? v : undefined,
   theme: v => ['light', 'dark'].includes(v) ? v : undefined,
-  budget: v => Array.isArray(v) && v.every(b => setxPlain(b) && typeof b.project === 'string' && /^[A-Za-z0-9가-힣]+$/.test(b.project)) ? v.map(b => ({project: b.project, filter: setxStr(b.filter, 60), label: setxStr(b.label, 60)})) : undefined,
+  budget: v => Array.isArray(v) && v.every(b => setxPlain(b) && typeof b.project === 'string' && /^[A-Za-z0-9가-힣]+$/.test(b.project)) ? v.map(b => ({project: b.project, filter: setxStr(b.filter, 60), label: setxStr(b.label, 60), ...(typeof b.h === 'string' && b.h ? {h: setxStr(b.h, 60), hn: setxStr(b.hn, 60)} : {})})) : undefined,
   mailCount: v => setxNum(v) && [50, 100, 200].includes(Number(v)) ? Number(v) : undefined,
   days: v => setxNum(v) && Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 120 ? Number(v) : undefined,
   navMore: v => setxBool(v) ? v : undefined,

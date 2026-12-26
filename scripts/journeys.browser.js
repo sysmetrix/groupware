@@ -271,6 +271,26 @@
   await step4('앞으로: 결의 내역', 'detail/ledger/L', fwd4);
   await step4('앞으로: 원본 문서', 'detail/ledger/L/R', fwd4);
   await step4('원본 문서를 닫으면 결의 내역 칸', 'detail/ledger/L', () => { closeAll(); });
+  // 세목 즐겨찾기: 단위사업과 그 세목을 함께 담아도 합계는 그대로고, 별을 다시 누르면 빠진다
+  const sum4 = () => text($('.bm-sum p')), mine4 = async () => { click($('[data-act="bMode"][data-v="mine"]')); return until(() => $('.bm-mine-tbl') && !/읽는 중/.test(text($('.bm-mine-tbl'))) && /집행 현황/.test(sum4()) && sum4(), 8000); };
+  click($('[data-act="bMode"][data-v="all"]'));
+  click(await until(() => $('#main [data-bm-proj] [data-act="bPin"][aria-pressed="false"]'), 6000));
+  const before4 = await mine4(), rows4 = $$('.bm-mine-tbl .bm-row').length;
+  click($('.bm-mine-tbl .bm-name'));
+  click(await until(() => $('#main [data-act="budgetTab"][data-v="subjects"]'), 6000));
+  await until(() => $('.budget-bar-item .bd-pin'), 6000);
+  check('세목마다 별이 있음', $$('.budget-bar-item').length > 1 && $$('.budget-bar-item').every(x => x.querySelector('.bd-pin')) && $$('.budget-subjects tr.lv-세').every(x => x.querySelector('.bd-pin')), text(main()).slice(0, 120));
+  const star4 = $('.budget-bar-item .bd-pin[aria-pressed="false"]'), code4 = star4 && star4.dataset.f;
+  click(star4);
+  check('세목의 별이 켜지고 결의 내역으로 넘어가지 않음', await until(() => $(`.budget-bar-item .bd-pin[data-f="${code4}"][aria-pressed="true"]`), 2000) && at4() === 'detail/subjects', at4());
+  const after4 = await mine4(), leaf4 = $$('.bm-mine-tbl .bm-row').find(x => / 세목 /.test(text(x)));
+  check('내 사업에 세목 줄이 생김', leaf4 && $$('.bm-mine-tbl .bm-row').length === rows4 + 1, text($('.bm-mine-tbl')).slice(0, 200));
+  check('단위사업에 든 세목은 합계에 두 번 더하지 않음', before4 && before4 === after4, before4 + ' / ' + after4);
+  click(leaf4 && leaf4.querySelector('.bm-name'));
+  click(await until(() => $('.bd-head [data-act="bPin"][aria-pressed="true"]'), 6000));
+  await mine4();
+  check('별을 다시 누르면 내 사업에서 빠짐', $$('.bm-mine-tbl .bm-row').length === rows4, text($('.bm-mine-tbl')).slice(0, 200));
+  click($('.bm-mine-tbl .bm-name')); click(await until(() => $('.bd-head [data-act="bPin"][aria-pressed="true"]'), 6000)); // 뒤 여정에 영향이 없게 처음으로
   await nav('home');
   await until(() => $('#chInput'), 5000);
   const d1 = await ask('예산 잔액 얼마 남았어?');

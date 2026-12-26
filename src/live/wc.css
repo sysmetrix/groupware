@@ -361,7 +361,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .budget-bars>summary{cursor:pointer;color:var(--accent);font-weight:600;padding:6px 0}
 .wc .budget-bars-top{max-height:490px;overflow:auto}
 .wc .budget-bars-all{max-height:490px;overflow:auto}
-.wc .budget-bar-row{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:4px 8px;width:100%;padding:8px 4px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--fg);text-align:left;font:inherit;cursor:pointer}
+.wc .budget-bar-item{display:flex;align-items:flex-start;gap:4px;border-bottom:1px solid var(--line)}.wc .budget-bar-item>.bd-pin{flex:none;margin-top:6px}
+.wc .budget-bar-row{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:4px 8px;flex:1;min-width:0;padding:8px 4px;border:0;background:transparent;color:var(--fg);text-align:left;font:inherit;cursor:pointer}
 .wc .budget-bar-row:hover,.wc .budget-month:hover{background:var(--soft)}
 .wc .budget-bar-label{grid-column:1/-1;overflow-wrap:anywhere}
 .wc .budget-bar-track{position:relative;align-self:center;height:10px;background:var(--soft);border:1px solid var(--line2);border-radius:8px}

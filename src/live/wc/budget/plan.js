@@ -38,7 +38,8 @@ const bRatePlan = (executed, budget) => typeof R === 'object' && R && typeof R.b
     if (bpPinnedLoading) return bpPinnedLoading;
     const pins = (S.settings.budget || []).filter(p => p && p.project && !BP.rows[bpKey(p.project, p.filter)]);
     if (!pins.length || typeof GW !== 'object' || !GW.budgetProject) return Promise.resolve();
-    bpPinnedLoading = Promise.all(pins.slice(0, 6).map(p => bpLoadRows(p.project, p.filter || '').catch(e => logError('bp.rows', e.message)))).finally(() => { bpPinnedLoading = null; });
+    const near = [...new Set(pins.map(p => p.project))].slice(0, 6); // 같은 사업은 한 번만 조회하므로 사업 수로 끊는다
+    bpPinnedLoading = Promise.all(pins.filter(p => near.includes(p.project)).map(p => bpLoadRows(p.project, p.filter || '').catch(e => logError('bp.rows', e.message)))).finally(() => { bpPinnedLoading = null; });
     return bpPinnedLoading;
   }
   // 범위 안 세목마다 결의 내역을 모은다(집행액이 있는 세목만, 4개씩)
@@ -199,6 +200,8 @@ ${BP.impBusy ? '<p><span class="spin"></span> 내 결재문서와 결의 내역�
     return r;
   }
   HOME_ACTS.bpReload = () => { const b = S.budget; if (b.filter) { BP.rows[bpKey(b.project, b.filter)] = null; bpLoadLedger(b.project, b.filter, true); if (typeof todoLoad === 'function') todoLoad({force: true}); renderMain(); } };
+  // 계획에 적는 단위사업: 세목을 담아 보고 있으면 그 세목이 든 단위사업으로 적는다(단위사업 화면에서도 같은 계획이 보이게).
+  const bpHang = (b, row) => (row.code === b.filter && typeof R.budgetHangOf === 'function' && R.budgetHangOf(row)) || b.filter;
   HOME_ACTS.bpAdd = async () => {
     if (BP.adding) return;
     const b = S.budget, v = id => (($('#' + id) || {}).value || '').trim();
@@ -210,7 +213,7 @@ ${BP.impBusy ? '<p><span class="spin"></span> 내 결재문서와 결의 내역�
     const name = String(row.name).replace(/^[○●·\s]+/, '');
     const title = v('bpNewTitle') || `${name} 집행`;
     BP.adding = true;
-    const r = await todoCreate({title, due: date, meta: {b: {p: b.project, h: b.filter, c: code, n: name, a: amt, d: date, st: 'plan'}}}).finally(() => { BP.adding = false; });
+    const r = await todoCreate({title, due: date, meta: {b: {p: b.project, h: typeof bpHang === 'function' ? bpHang(b, row) : b.filter, c: code, n: name, a: amt, d: date, st: 'plan'}}}).finally(() => { BP.adding = false; });
     toast(r.ok ? `계획을 추가했습니다(${won(amt)}원 · 내 할 일에도 저장).` : r.text);
     if (r.ok) renderMain();
   };
@@ -224,7 +227,7 @@ ${BP.impBusy ? '<p><span class="spin"></span> 내 결재문서와 결의 내역�
     const mark = typeof overlayMark === 'function' ? overlayMark() : 0;
     const name = String(row.name).replace(/^[○●·\s]+/, '');
     const short = c.title.replace(/^20\d\d년?\.?\s*/, '').replace(/\s*(운영|참가)?\s*계획(\s*\((안|변경)\))?$/, '').replace(/[『』「」‘’“”"']/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
-    const r = await todoCreate({title: `${short} 집행(${name.split(/\s+/).pop().slice(0, 20)})`.slice(0, 100), due: date, meta: {b: {p: b.project, h: b.filter, c: code, n: name, a: amt, d: date, st: 'plan', pd: c.docNo, pdDate: c.date, pt: c.title.slice(0, 80)}}});
+    const r = await todoCreate({title: `${short} 집행(${name.split(/\s+/).pop().slice(0, 20)})`.slice(0, 100), due: date, meta: {b: {p: b.project, h: typeof bpHang === 'function' ? bpHang(b, row) : b.filter, c: code, n: name, a: amt, d: date, st: 'plan', pd: c.docNo, pdDate: c.date, pt: c.title.slice(0, 80)}}});
     if (r.ok) { c.taken = true; toast(`“${short}” 계획을 추가했습니다.`); } else { el.disabled = false; toast(r.text); }
     if (typeof overlayRedraw === 'function') overlayRedraw(mark, bpImportHtml()); else if (S.paletteOpen) $('#overlay').innerHTML = bpImportHtml();
   };
