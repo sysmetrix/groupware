@@ -6,13 +6,13 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 41 | 20 | 4 | 10 | 46 | 6 | 14 | 15 | 21 | 8 |  |
+| **core** | · | 9 | 41 | 20 | 4 | 14 | 46 | 6 | 14 | 15 | 21 | 8 |  |
 | **home** | 41 | · | 15 | 10 | 3 | 4 | 4 | 1 | 1 | 5 |  | 2 | 3 |
 | **todo** | 50 | 6 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |
 | **schedule** | 35 | 3 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |
 | **attendance** | 41 | 4 |  | 11 | · |  | 4 | 4 | 1 | 2 |  |  |  |
 | **budget** | 41 | 2 | 7 | 1 |  | · | 3 | 16 | 1 | 2 |  |  |  |
-| **work** | 60 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
+| **work** | 59 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |
 | **drafting** | 25 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |
 | **chat** | 50 | 5 | 12 | 10 | 7 | 3 | 21 | 11 | 3 | · | 4 |  |  |
@@ -24,17 +24,17 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 963: 다른 영역 498, 같은 영역 다른 파일 366, 같은 파일 65, 조각 밖 34.
+전체 968: 다른 영역 503, 같은 영역 다른 파일 366, 같은 파일 65, 조각 밖 34.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 148 | 97 | 40 | 2 | 9 |
+| core | 154 | 103 | 40 | 2 | 9 |
 | home | 60 | 51 | 6 | 1 | 2 |
 | todo | 131 | 44 | 76 | 10 | 1 |
 | schedule | 30 | 27 | 2 | 1 | 0 |
 | attendance | 84 | 34 | 49 | 0 | 1 |
 | budget | 81 | 44 | 27 | 10 | 0 |
-| work | 60 | 36 | 10 | 7 | 7 |
+| work | 59 | 35 | 10 | 7 | 7 |
 | drafting | 36 | 21 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 175 | 77 | 81 | 15 | 2 |
@@ -42,7 +42,7 @@
 | policy | 80 | 15 | 59 | 0 | 6 |
 | outlook | 6 | 4 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (194)
+## 뼈대(core)가 기능 영역을 부르는 곳 (198)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -52,9 +52,13 @@
 | `loadAttendance` | attendance/attendance.js | core/overlays.js, core/views.js |
 | `quickAttendanceApplication` | attendance/request.js | core/overlays.js |
 | `vAttendance` | attendance/attendance.js | core/views.js |
-| `BM` | budget/budget-home.js | core/events.js, core/views.js |
+| `BM` | budget/budget-home.js | core/events.js, core/lifecycle.js, core/views.js |
 | `bmChange` | budget/budget-home.js | core/events.js |
 | `bmFilterRows` | budget/budget-home.js | core/events.js, core/timers-keys.js |
+| `budgetPlace` | budget/budget-home.js | core/lifecycle.js |
+| `budgetPlaceSet` | budget/budget-home.js | core/lifecycle.js |
+| `budgetPlaceShow` | budget/budget-home.js | core/lifecycle.js |
+| `budgetPlaceSoft` | budget/budget-home.js | core/lifecycle.js |
 | `budgetQuery` | budget/budget.js | core/events.js, core/timers-keys.js |
 | `budgetRecall` | budget/budget.js | core/shell.js |
 | `cduInput` | budget/card.js | core/events.js |
@@ -413,7 +417,7 @@
 
 ### budget: 예산 집행: 사업·과목 조회, 결의 내역, 집행 계획, 카드·세금계산서, 지출 확인
 
-공개 이름 20개.
+공개 이름 24개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -425,6 +429,10 @@
 | `bpEnsurePinnedRows` | budget/plan.js | todo |
 | `bpRows` | budget/plan.js | todo |
 | `budgetForgetTable` | budget/budget-home.js | settings |
+| `budgetPlace` | budget/budget-home.js | core |
+| `budgetPlaceSet` | budget/budget-home.js | core |
+| `budgetPlaceShow` | budget/budget-home.js | core |
+| `budgetPlaceSoft` | budget/budget-home.js | core |
 | `budgetQuery` | budget/budget.js | core |
 | `budgetRecall` | budget/budget.js | core |
 | `budgetSetMode` | budget/budget-home.js | chat, home |

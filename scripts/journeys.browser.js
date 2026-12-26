@@ -249,6 +249,28 @@
   await until(() => /\d{1,3}(,\d{3})+/.test(text(main())), 10000);
   check('예산 화면에 금액이 보임', /\d{1,3}(,\d{3})+/.test(text(main())), text(main()).slice(0, 160));
   check('예산 화면에 깨진 값 없음', !BAD.test(text(main())), (text(main()).match(BAD) || [])[0]);
+  // 들어간 단계마다 브라우저 뒤로·앞으로가 되는가: 재단 전체 → 사업 상세 → 결의 내역 → 원본 문서
+  const at4 = () => { const s = history.state && history.state.bwyfgwNav, b = s && s.place.b; return b ? [b.m, b.t, b.l && 'L', b.r && 'R'].filter(Boolean).join('/') : s && s.place.v; };
+  const seen4 = {
+    'all': () => $('#main [data-bm-proj]'),
+    'detail/subjects': () => $('#main button[data-act="ledger"]'),
+    'detail/ledger/L': () => $('#pane').hidden && $('#main [data-act="ledgerRow"]'),
+    'detail/ledger/L/R': () => !$('#pane').hidden,
+  };
+  const step4 = async (name, want, move) => check(name, move() !== false && await until(() => at4() === want && seen4[want](), 8000), at4());
+  const open4 = sel => () => click($('#main ' + sel));
+  await step4('재단 전체 탭', 'all', open4('[data-act="bMode"][data-v="all"]'));
+  await step4('재단 전체 → 사업 상세', 'detail/subjects', open4('[data-bm-proj] [data-act="bOpen"]'));
+  await step4('사업 상세 → 결의 내역', 'detail/ledger/L', open4('button[data-act="ledger"]'));
+  await step4('결의 내역 → 원본 문서', 'detail/ledger/L/R', open4('[data-act="ledgerRow"]'));
+  const back4 = () => history.back(), fwd4 = () => history.forward();
+  await step4('뒤로: 결의 내역', 'detail/ledger/L', back4);
+  await step4('뒤로: 사업 상세', 'detail/subjects', back4);
+  await step4('뒤로: 재단 전체', 'all', back4);
+  await step4('앞으로: 사업 상세', 'detail/subjects', fwd4);
+  await step4('앞으로: 결의 내역', 'detail/ledger/L', fwd4);
+  await step4('앞으로: 원본 문서', 'detail/ledger/L/R', fwd4);
+  await step4('원본 문서를 닫으면 결의 내역 칸', 'detail/ledger/L', () => { closeAll(); });
   await nav('home');
   await until(() => $('#chInput'), 5000);
   const d1 = await ask('예산 잔액 얼마 남았어?');

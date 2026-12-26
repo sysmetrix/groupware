@@ -62,9 +62,8 @@
   HOME_ACTS.bDetailReload = async () => {
     const b = S.budget, led = b.budgetTab === 'ledger' && b.ledger ? b.ledger.bgtCd : '';
     if (b.busy) return; if (typeof BP === 'object') for (const m of [BP.rows, BP.ledger, BP.err]) delete m[bpKey(b.project, b.filter)];
-    b.full = null; if (led && led !== '__ALL') b.pendingLedger = led;
-    const at = [b.project, b.filter, b.year].join('|'); await loadBudget();
-    if (led === '__ALL' && S.budget === b && at === [b.project, b.filter, b.year].join('|') && b.table && !b.table.error) loadLedgerAll();
+    b.full = null; if (led) b.pendingLedger = led;
+    await loadBudget();
   };
   HOME_ACTS.csvLedger = (el, v, e) => { const b = S.budget, l = b?.ledger; if (!l || !Array.isArray(l.rows)) { toast('결의 내역이 새로 고쳐졌습니다. 다시 조회해 주세요.'); return; } const month = b.month, rows = ledgerView(S.budget).map(({row}) => row); download(`결의내역_${l.bgtCd}${month ? '_' + month + '월' : ''}_${today()}.csv`, R.toCsv(rows, [{label: '결의일', value: r => ymd8(r.date)}, ...(l.bgtCd === '__ALL' ? [{label: '세목', key: 'name'}] : []), {label: '적요', key: 'desc'}, {label: '금액', key: 'amount'}, {label: '문서번호', key: 'docNo'}, {label: '작성', key: 'writer'}, {label: '전표', key: 'slip'}]), 'text/csv;charset=utf-8'); };
   HOME_ACTS.bYearGo = (el, v) => { budgetYearSet(v); };

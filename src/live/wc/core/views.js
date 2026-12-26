@@ -114,11 +114,10 @@
       S.apTabPinned = false;
       viewDefaults(v);
       if (typeof carrySearchInputs === 'function') carrySearchInputs(S.view, v);
-      if (!(opts && opts.fromBack) && typeof pushViewHistory === 'function') pushViewHistory(prevView);
+      if (opts && opts.before) opts.before(); // 뒤로·앞으로: 기본값을 정한 뒤 그 칸의 자리를 넣는다
     }
     S.view = v; S.multi.clear(); S.pane.expanded = false; S.pane.tall = false;
     if (S.settings.startView === 'last' && changed) store.set('lastView', v);
-    writeViewUrl(v);
     render();
     const mm = $('#main'); if (mm) mm.scrollTop = 0;
     if (fromNav) root.querySelector(`#nav a[data-v="${navView()}"]`)?.focus({preventScroll: true});
@@ -354,6 +353,7 @@
     // 정책 동향은 자료를 받을 때마다 다시 그린다. 누르는 중에 버튼이 새것으로 바뀌면 클릭이 사라지므로 손을 뗀 뒤로 미룬다(core/events.js). 뗀 신호를 놓쳐도 3초 뒤에는 그린다(late = 그 예약).
     if (S.view === 'policy' && renderMain.press && Date.now() - renderMain.press < 3000) { renderMain.late ||= setTimeout(() => { renderMain.late = 0; renderMain(); }, 3000); return; }
     if (renderMain.late) { clearTimeout(renderMain.late); renderMain.late = 0; }
+    if (typeof navNote === 'function') navNote();
     rememberPaneOpener();
     const el = $('#main');
     if (!S.a) { el.innerHTML = S.error && S.error !== 'SESSION' ? `<div class="empty"><div class="ill">${ic('alert')}</div><b>자료를 읽지 못했습니다</b>${esc(S.error)}<div class="acts u-jc-center"><button class="btn primary" data-act="refresh">다시 시도</button></div></div>` : `<div class="pgh"><h1>그룹웨어 자료를 읽는 중입니다</h1><span class="spin"></span></div><div class="list">${'<div class="sk row"></div>'.repeat(6)}</div>`; return; }

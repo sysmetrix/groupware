@@ -5,39 +5,98 @@
   let brandFavicon = null;
   const showBrandFavicon = () => { if (brandFavicon) return; brandFavicon = document.createElement('link'); brandFavicon.rel = 'icon'; brandFavicon.type = 'image/png'; brandFavicon.href = BRAND_ICON; document.head.append(brandFavicon); };
   const hideBrandFavicon = () => { if (brandFavicon) brandFavicon.remove(); brandFavicon = null; };
-  // Browser Back button: step back inside the work center (overlay → pane → selection → previous view → home → groupware).
-  let backArmed = false;
-  const viewHistory = [];
-  const pushViewHistory = v => {
-    if (!v || viewHistory[viewHistory.length - 1] === v) return;
-    viewHistory.push(v);
-    if (viewHistory.length > 50) viewHistory.shift();
-  };
+  // 뒤로·앞으로: 화면마다 브라우저 기록을 한 칸씩 남기고(예산 집행은 탭·사업·결의 내역·원본 문서까지), 어느 쪽으로 가든 그 칸의 화면을 되살린다.
+  // 기록 칸(history.state.bwyfgwNav)에는 자리(place)와 그룹웨어 화면(0)에서 몇 칸 들어왔는지(i)를 두고, 스크롤·펼침·찾던 말은 navMem에만 둔다.
+  let navCur = null, navPend = null, navAct = false, navStay = false, navBack = false, navClosing = false, navTop = null, navSeq = 0;
+  const navMem = new Map();
+  // 새 탭에서 주소로 바로 열면 페이지를 다 읽기 전에 쌓은 칸이 그룹웨어 칸을 덮어쓴다(2026-12-26 실화면 확인). 다 읽은 뒤부터 쌓는다.
+  let navReady = document.readyState === 'complete';
+  const onNavLoad = () => setTimeout(() => { navReady = true; if (S.open) navStart(); }, 0);
+  if (!navReady) window.addEventListener('load', onNavLoad, {once: true});
+  const navHere = () => (history.state && history.state.bwyfgwNav) || null;
+  const navPlace = () => ({v: S.view, ...(S.view === 'budget' && typeof budgetPlace === 'function' ? {b: budgetPlace()} : {})});
+  const navSig = p => JSON.stringify(p);
+  const navNow = () => ({top: $('#main')?.scrollTop || 0, open: typeof BM === 'object' && BM.open ? [...BM.open] : []});
+  const navSave = (n, more) => { navMem.set(n.id, {...navMem.get(n.id), ...more}); if (navMem.size > 100) navMem.delete(navMem.keys().next().value); };
   // Query goes before the groupware hash, so its router and the original pane URLs stay untouched.
-  const writeViewUrl = v => {
-    if (!backArmed) return;
-    const href = viewUrl(v);
-    if (href !== location.href) { try { history.replaceState({...history.state, bwyfgwWc: 1}, '', href); } catch {} }
-  };
-  const armBack = () => { if (!backArmed) { try { history.pushState({...history.state, bwyfgwWc: 1}, '', viewUrl(S.view)); backArmed = true; } catch {} } };
-  const onPop = () => {
-    if (!backArmed || !S.open) return;
-    backArmed = false;
-    if (typeof dpIsOpen === 'function' && dpIsOpen()) { dpClose(); armBack(); return; } // 날짜 달력이 위에 있으면 달력부터 닫는다
-    if (S.helpOpen || S.paletteOpen || S.menuOpen) { if (!(typeof overlayDiscardAsk === 'function' && overlayDiscardAsk())) closeOverlay(); armBack(); return; } // 뒤로 가기(휴대폰)도 적던 내용이 있으면 묻는다
-    if (S.pane.previewBack || (!S.focus && S.pane.url)) { returnFromOriginalScreen(); armBack(); return; }
-    if (S.focus || S.sel) { if (S.focus) stopFocus(); else { S.sel = null; render(); } armBack(); return; }
-    while (viewHistory.length) {
-      const prev = viewHistory.pop();
-      if (prev && prev !== S.view && viewAvailable(prev)) {
-        armBack();
-        if (!go(prev, {fromBack: true})) viewHistory.push(prev);
-        return;
-      }
+  function navWrite(place, i, replace) {
+    const n = {id: replace ? navCur.id : Date.now().toString(36) + '-' + ++navSeq, i, place, prev: replace ? navCur.prev : navSig(navCur.place)};
+    try { history[replace ? 'replaceState' : 'pushState']({...history.state, bwyfgwWc: 1, bwyfgwNav: n}, '', viewUrl(place.v)); navCur = n; } catch {}
+  }
+  // 비서를 열 때: 새로고침했거나 '앞으로'로 돌아온 칸이면 그 칸을 이어 쓰고, 아니면 홈을 맨 아래에 깔고 지금 화면을 얹는다.
+  function navStart() {
+    if (navCur || navClosing) return;
+    const n = navHere();
+    if (n && n.place) {
+      navCur = n;
+      const m = navMem.get(n.id) || {};
+      navTop = m.top || 0;
+      if (n.place.b && n.place.v === S.view && typeof budgetPlaceSet === 'function') budgetPlaceSet(n.place.b, m.b, m.open);
+      return;
     }
-    if (S.view !== 'home') { armBack(); go('home', {fromBack: true}); return; }
-    if (S.pane.dirty && !leavePane()) { armBack(); return; }
-    close();
+    if (!navReady) return;
+    navCur = {id: '', i: 0, place: {}};
+    if (S.view !== 'home' && viewAvailable('home')) navWrite({v: 'home'}, 1);
+    navWrite(navPlace(), navCur.i + 1);
+  }
+  // 화면을 다시 그리기 직전에 부른다. 한 번 누른 일이 여러 번 그려도 끝난 자리 하나만 남도록 처리기가 끝난 뒤에 적는다.
+  function navNote() {
+    if (navPend || !navCur) return;
+    navPend = navNow();
+    queueMicrotask(navCommit);
+  }
+  function navCommit() {
+    const left = navPend, act = navAct;
+    navPend = null; navAct = false;
+    if (!left || !navCur || !S.open || navBack) return;
+    const place = navPlace(), same = navSig(place) === navSig(navCur.place), sameView = place.v === navCur.place.v;
+    const soft = place.b && typeof budgetPlaceSoft === 'function' ? budgetPlaceSoft() : undefined; // null: 되살리는 자료를 읽는 중
+    if (!same) {
+      if (sameView && !act) { if (soft === null) return; navWrite(place, navCur.i, true); } // 누른 일 없이 바뀐 것(첫 사업 고르기, 새로고침)은 칸을 늘리지 않는다
+      else if (sameView && navCur.place.b?.r && !place.b?.r && navCur.prev === navSig(place)) { navBack = true; setTimeout(() => { navBack = false; }, 1000); history.back(); return; } // 원본 문서를 닫으면 목록 칸으로 돌아간다
+      else { navSave(navCur, left); navTop = null; navWrite(place, navCur.i + 1); }
+    }
+    if (soft) navSave(navCur, {b: soft});
+    if (navTop !== null) { const m = $('#main'); if (m) { m.scrollTop = navTop; if (Math.abs(m.scrollTop - navTop) < 2) navTop = null; } }
+  }
+  const navTouch = e => { navTop = null; if (e.type === 'wheel') return; navAct = true; setTimeout(() => { navAct = false; }, 0); };
+  const NAV_TOUCH = ['click', 'change', 'keydown', 'wheel'];
+  NAV_TOUCH.forEach(t => window.addEventListener(t, navTouch, {capture: true, passive: true}));
+  // 기록 칸 n의 화면으로. 적던 내용이 있어 떠나지 않기로 했으면 false.
+  function navShow(n) {
+    const from = navCur, m = navMem.get(n.id) || {}, sameView = S.view === n.place.v;
+    const set = () => { if (n.place.b && typeof budgetPlaceSet === 'function') budgetPlaceSet(n.place.b, m.b, m.open); };
+    if (sameView && (S.sel || S.pane.url)) { if (!leavePane()) return false; S.sel = null; S.pane.url = ''; S.pane.finding = null; S.pane.expanded = false; S.pane.tall = false; }
+    navSave(from, navNow());
+    navCur = n;
+    if (sameView) { set(); render(); } else if (!go(n.place.v, {before: set})) { navCur = from; return false; }
+    if (n.place.b && typeof budgetPlaceShow === 'function') budgetPlaceShow();
+    navTop = m.top || 0;
+    return true;
+  }
+  const onPop = () => {
+    const n = navHere();
+    if (navClosing) { if (n && n.i > 0) history.go(-n.i); else { navClosing = false; if (S.open) navStart(); } return; }
+    if (!S.open) { if (n && n.place && POLICY.enabled && viewAvailable(n.place.v)) { S.view = n.place.v; open(); } return; } // 닫은 뒤 '앞으로'
+    if (!navCur) return;
+    if (navStay) { if (n && n.id === navCur.id) navStay = false; return; }
+    if (navBack) { navBack = false; if (n) { navCur = n; return; } }
+    if (n && n.id === navCur.id) return; // 원본 창 안에서만 움직인 기록
+    const step = (n ? n.i : 0) - navCur.i;
+    // 열린 창·상세를 먼저 닫을 때는 보던 칸으로 되돌려 놓는다. 새로 쌓지 않으므로 '앞으로' 기록이 남는다.
+    const stay = () => { if (!step) return; navStay = true; setTimeout(() => { navStay = false; }, 1000); history.go(-step); };
+    if (typeof dpIsOpen === 'function' && dpIsOpen()) { dpClose(); stay(); return; } // 날짜 달력이 위에 있으면 달력부터 닫는다
+    if (S.helpOpen || S.paletteOpen || S.menuOpen) { if (!(typeof overlayDiscardAsk === 'function' && overlayDiscardAsk())) closeOverlay(); stay(); return; } // 뒤로 가기(휴대폰)도 적던 내용이 있으면 묻는다
+    const doc = !!navCur.place.b?.r; // 결의 내역에서 연 원본 문서는 제 칸이 있다
+    if (S.pane.previewBack || (!S.focus && S.pane.url && !doc)) { returnFromOriginalScreen(); stay(); return; }
+    if (S.focus || (S.sel && !doc)) { if (S.focus) stopFocus(); else { S.sel = null; render(); } stay(); return; }
+    if (n) {
+      if (!viewAvailable(n.place.v)) { if (step) history.go(Math.sign(step)); return; } // 관리자가 끈 화면은 건너뛴다
+      if (!navShow(n)) stay();
+      return;
+    }
+    if (S.pane.dirty && !leavePane()) { stay(); return; }
+    close({popped: true});
   };
   window.addEventListener('popstate', onPop);
   // 휴대폰: 그룹웨어 문서는 화면 폭을 1280으로 고정해 두어 글자가 깨알같이 보인다. 비서가 열려 있는 동안만 기기 폭에 맞추고,
@@ -83,10 +142,10 @@
     if (!S.started) { S.started = true; const sv = !target && startViewPick(); if (sv) { S.view = sv; if (typeof viewDefaults === 'function') viewDefaults(sv); } }
     phoneFit(true);
     S.open = true; host.style.display = 'block'; fab.hidden = true; prevTitle = document.title;
-    viewHistory.length = 0;
-    armBack();
+    navStart();
     showBrandFavicon();
     applyLook(); render();
+    if (navCur?.place.b && typeof budgetPlaceShow === 'function') budgetPlaceShow();
     if (document.activeElement && document.activeElement !== document.body) { try { document.activeElement.blur(); } catch {} }
     if (!S.a || !S.lastRefresh || Date.now() - S.lastRefresh.getTime() > 60_000) refresh();
     if (typeof quickView === 'string' && VIEWS.some(v => v.id === quickView)) go(quickView);
@@ -96,9 +155,18 @@
     if (!noticed && S.settings.seenVersion !== VERSION) { const first = !S.settings.seenVersion || R.compareVersions(S.settings.seenVersion, VERSION) > 0; S.settings.seenVersion = VERSION; saveLocal(); if (!first) setTimeout(() => { if (S.open && !S.paletteOpen) openChangelog(); }, 1500); }
     checkUpdate(false).then(i => { renderHead(); renderNav(); if (i && i.latest && R.compareVersions(i.latest, VERSION) > 0) { if (S.settings.autoUpdate === false || window.BWYFGW_DEMO) { if (!S.updToast) { S.updToast = true; toast(`새 버전 v${i.latest} 이 있습니다. 왼쪽 아래 버전 표시를 누르면 바로 바꿀 수 있습니다.`); } } else autoUpdate().catch(() => {}); } }).catch(() => {});
   }
+  // 닫으면 비서가 쌓은 칸을 모두 지나 그룹웨어 화면의 칸으로 돌아간다('앞으로'를 누르면 다시 열린다).
+  function navEnd(popped) {
+    const n = navHere();
+    navCur = null; navPend = null; navStay = false; navBack = false; navTop = null;
+    if (popped || !n || !(n.i > 0)) return;
+    navClosing = true;
+    setTimeout(() => { if (navClosing) { navClosing = false; if (S.open) navStart(); } }, 1000);
+    history.go(-n.i);
+  }
   // 사람이 닫을 때: 창에 적던 내용이 있으면 먼저 묻는다(닫으면 창이 비워진다).
   function closeAsk() { if (S.paletteOpen && typeof overlayDiscardAsk === 'function' && overlayDiscardAsk()) return; if (leavePane()) close(); }
-  function close() { if (typeof startStop === 'function') startStop(); viewHistory.length = 0; if (backArmed) { backArmed = false; try { history.back(); } catch {} } S.open = false; host.style.display = 'none'; fab.hidden = false; phoneFit(false);
+  function close(opts) { if (typeof startStop === 'function') startStop(); navEnd(opts?.popped); S.open = false; host.style.display = 'none'; fab.hidden = false; phoneFit(false);
     const field = gwReturnField;
     gwReturnField = null;
     if (field?.isConnected && field.getClientRects().length) field.focus({preventScroll: true});
@@ -259,5 +327,5 @@
   window.addEventListener('focus', flowReload);
   function destroy() { if (typeof startStop === 'function') startStop(); phoneFit(false); window.removeEventListener('resize', phoneFab); window.removeEventListener('focus', flowReload); document.removeEventListener('visibilitychange', flowReload); if (ddayObserver) ddayObserver.disconnect();
     // 새 판이 다시 붙일 수 있게 카드를 원래 글로 돌려 둔다.
-    for (const bar of document.querySelectorAll?.('[data-bwyfgw-bar]') || []) bar.bwyfgwUndo?.(); hideBrandFavicon(); if (typeof motionStop === 'function') motionStop(); clearInterval(timer); clearInterval(pendingTimer); clearInterval(fabKeepTimer); clearInterval(fabLiftTimer); clearInterval(usageTimer); clearInterval(todoSyncTimer); clearInterval(exaTimer); if (onTodoVisible) document.removeEventListener('visibilitychange', onTodoVisible); window.removeEventListener('resize', onFabResize); updateStop(); clearInterval(chatDayTimer); clearInterval(autoTimer); clearTimeout(autoStartTimer); document.removeEventListener('keydown', onDocKey, true); window.removeEventListener('resize', onResize); window.removeEventListener('popstate', onPop); window.removeEventListener('storage', onStorage); if (bc) { try { bc.onmessage = null; bc.close(); } catch {} } quickHide(); quickPanel.remove(); host.remove(); fab.remove(); tipBubble.remove(); }
+    for (const bar of document.querySelectorAll?.('[data-bwyfgw-bar]') || []) bar.bwyfgwUndo?.(); hideBrandFavicon(); if (typeof motionStop === 'function') motionStop(); clearInterval(timer); clearInterval(pendingTimer); clearInterval(fabKeepTimer); clearInterval(fabLiftTimer); clearInterval(usageTimer); clearInterval(todoSyncTimer); clearInterval(exaTimer); if (onTodoVisible) document.removeEventListener('visibilitychange', onTodoVisible); window.removeEventListener('resize', onFabResize); updateStop(); clearInterval(chatDayTimer); clearInterval(autoTimer); clearTimeout(autoStartTimer); document.removeEventListener('keydown', onDocKey, true); window.removeEventListener('resize', onResize); window.removeEventListener('popstate', onPop); window.removeEventListener('load', onNavLoad); NAV_TOUCH.forEach(t => window.removeEventListener(t, navTouch, {capture: true})); window.removeEventListener('storage', onStorage); if (bc) { try { bc.onmessage = null; bc.close(); } catch {} } quickHide(); quickPanel.remove(); host.remove(); fab.remove(); tipBubble.remove(); }
 
