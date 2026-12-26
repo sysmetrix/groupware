@@ -83,7 +83,7 @@ const bRateChart = (executed, budget) => typeof R === 'object' && R && typeof R.
     if (S.view === 'overview') renderMain();
   }
   function chartBudget() {
-    const projs = (S.a.budget.projects || []).filter(x => !x.error && x.rows.length);
+    const projs = (typeof budgetPinned === 'function' ? budgetPinned(S.a.budget.projects) : S.a.budget.projects || []).filter(x => !x.error && x.rows.length);
     if (!projs.length) return '';
     // 사업 전체를 담은 항목의 rows[0]은 첫 번째 관일 뿐이라 사업 합계(total)를 쓴다(홈 카드와 같은 규칙).
     const dl = typeof R.budgetDeadline === 'function' && typeof R.kstNow === 'function' ? (p => R.budgetDeadline(p, typeof R.workHoursKrHolidays === 'function' ? R.workHoursKrHolidays(`${p.y}0101`, `${p.y}1231`) : []))(R.kstNow(new Date())) : null, note = dl ? dl.label : '예산 대비 집행률'; // 올해 경과율과 견주지 않는다(연말에 몰아 집행)
@@ -99,7 +99,7 @@ const bRateChart = (executed, budget) => typeof R === 'object' && R && typeof R.
       return `${chartHead(`예산 · 내 사업 ${projs.length}개`, note)}<svg viewBox="0 0 304 ${shown.length * 18}" width="100%" height="${shown.length * 18}">${rows}</svg>${chartTable('내 사업 예산 집행', ['사업', '예산', '집행', '잔액', '집행률'], shown.map(p => { const head = headOf(p), name = nameOf(p); return [chartButton('goBudgetCode', `data-v="${esc(head.code)}" data-p="${esc(p.project || '')}"`, name), won(head.budget), won(head.executed), won(head.balance), pct(bRateChart(head.executed, head.budget))]; }))}</div>`;
     }
     const p = projs[0], head = headOf(p);
-    const leaves = p.rows.filter(r => r.level === '세').slice(0, 5);
+    const leaves = p.rows.filter(r => r.level === '세' && r.code !== p.filter).slice(0, 5); // 세목 하나만 담았으면 머리줄과 같은 줄이다
     const short = shortLabels(leaves.map(r => r.name));
     const rows = [bar(head, 0, head.name, p.project), ...leaves.map((r, i) => bar(r, (i + 1) * 18, short[i], p.project))].join('');
     return `${chartHead(`예산 · ${nameOf(p)}`,note)}<svg viewBox="0 0 304 ${(leaves.length + 1) * 18}" width="100%" height="${(leaves.length + 1) * 18}">${rows}</svg>${chartTable('예산 집행', ['과목', '예산', '집행', '잔액', '집행률'], [head, ...leaves].map(r => [chartButton('goBudgetCode', `data-v="${esc(r.code)}" data-p="${esc(p.project || '')}"`, r.name), won(r.budget), won(r.executed), won(r.balance), pct(bRateChart(r.executed, r.budget))]))}</div>`;

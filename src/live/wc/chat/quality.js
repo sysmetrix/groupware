@@ -86,14 +86,14 @@
   { const def = CHAT_TOOLS.get('get_budget'); if (def) { const run0 = def.run; def.run = async (a, ctx) => {
     const rest = String(a.project || '').replace(/(이번\s*달|이번\s*년|올해|지금|현재|요즘|최근|요새|내가|제가|맡은|담당|담당한|우리|내|저희|사업들?|예산|집행률?|괜찮[가-힣]*|어때|어떤가요?|잘|되고|되는지|돼|있어|있나|현황|전체|부서|관심|상태|좀|해\s*줘|알려\s*줘|봐\s*줘|확인|[?？!.,])/g, ' ').replace(/\s+/g, '').trim();
     if (rest.length >= 2 || !S.a || !S.a.budget) return run0(a, ctx);
-    const projects = S.a.budget.projects || [];
+    const projects = typeof budgetPinned === 'function' ? budgetPinned(S.a.budget.projects).filter(p => !p.wait) : S.a.budget.projects || [];
     const rowFor = p => p.filter ? (p.rows || []).find(r => r.code === p.filter) : p.total;
     const failed = projects.filter(p => p.error || !rowFor(p)).length;
-    const list = projects.filter(p => !p.error && rowFor(p)).map(p => { const top = rowFor(p); return {name: p.label || p.filter || p.project, budget: top.budget, executed: top.executed, balance: top.balance, rate: typeof R === 'object' && R && typeof R.budgetRate === 'function' ? R.budgetRate(top.executed, top.budget) : (top.budget > 0 ? top.executed / top.budget * 100 : 0)}; });
+    const list = projects.filter(p => !p.error && rowFor(p)).map(p => { const top = rowFor(p); return {name: (p.label || p.filter || p.project) + (p.hn ? ` (${p.hn})` : ''), budget: top.budget, executed: top.executed, balance: top.balance, rate: typeof R === 'object' && R && typeof R.budgetRate === 'function' ? R.budgetRate(top.executed, top.budget) : (top.budget > 0 ? top.executed / top.budget * 100 : 0)}; });
     const nav = {type: 'nav', label: '예산 집행 화면 열기', view: 'budget'};
     if (!list.length && projects.length && projects.every(p => !p.error && Array.isArray(p.rows) && !p.rows.length && !(p.rowCount > 0))) return {ok: true, text: '올해 예산 자료가 아직 그룹웨어에 없습니다. 0원이라는 뜻이 아니며, 예산이 등록되면 보입니다. 지난해 자료는 예산 화면에서 연도를 골라 볼 수 있습니다.', data: {count: 0, noData: true}, cards: [nav]};
     if (!list.length) return {ok: false, text: failed || (S.a.unknown && S.a.unknown.budget) || (S.settings.budget || []).length ? '관심 사업 예산을 읽지 못했습니다. 예산 화면에서 다시 확인해 주세요.' : '확인된 관심 사업이 없습니다. 예산 화면에서 내 사업을 추가해 주세요.', cards: [nav]};
-    const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null, over = list.filter(x => Number(x.balance) < 0).length;
+    const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null, read = projects.filter(p => !p.error && rowFor(p)), inside = typeof R === 'object' && R && typeof R.budgetInside === 'function' ? R.budgetInside(read) : [], over = list.filter((x, i) => Number(x.balance) < 0 && !inside[i]).length; // 단위사업과 그 안의 세목이 함께 초과면 한 번만 센다
     const text = `확인된 관심 사업 ${list.length}개의 집행 현황입니다. ${dl ? dl.label + '.' : '회계마감일은 확인하지 못했습니다.'}${over ? ` 예산을 초과한 사업이 ${over}개 있습니다.` : ''}${failed ? ` ${failed}개 사업은 읽지 못해 제외했습니다.` : ''} 계획 없는 잔액과 불용 위험은 집행 계획·결의 내역 확인 후 예산 화면에서 확인해 주세요.`;
     return {ok: true, text, llm: `확인된 관심 사업 ${list.length}개, 예산 초과 사업 ${over}개. ${dl ? dl.label : '회계마감 미확인'}. ${failed ? `미조회 ${failed}개. ` : ''}계획 없는 잔액·불용 위험 미확인.`, data: {count: list.length, failed, over},
       cards: [{type: 'list', title: '관심 사업 집행 현황', items: list.slice(0, 8).map(x => ({title: x.name, sub: `집행 ${pct(x.rate)} · 잔액 ${won(x.balance)}원`, ...(Number(x.balance) < 0 ? {badge: '예산 초과', tone: 'urgent'} : {})}))}, nav]};

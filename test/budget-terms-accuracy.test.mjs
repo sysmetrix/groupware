@@ -41,10 +41,9 @@ test('마감 문구는 괄호를 겹쳐 쓰지 않는다', () => {
   assert.equal(R.budgetDeadline({y: 2026, m: 12, d: 26}, []).label, '올해 회계마감(12/15 화)이 지났습니다');
 });
 
-test('좁은 화면: 숨기는 다섯째 칸은 계획 칸이 있을 때만, 불러오는 중·실패 안내는 숨기지 않는다', () => {
+test('좁은 화면: 잔액은 늘 보이고 계획 칸만 숨기며, 불러오는 중·실패 안내는 숨기지 않는다', () => {
   const css = read('wc.css'), home = read('wc/budget/budget-home.js');
-  assert.match(css, /\.bm-mine-tbl\.has-plan td:nth-child\(5\)/); assert.doesNotMatch(css, /\.bm-mine-tbl td:nth-child\(5\)/);
-  assert.match(css, /\.bm-mine-tbl td:nth-child\(2\):not\(\[colspan\]\)/);
+  assert.match(css, /\.bm-mine-tbl\.has-plan td\[data-l="집행 예정액"\]/); assert.doesNotMatch(css, /\.bm-mine-tbl[^{,]*td:nth-child/); assert.doesNotMatch(css, /td\[data-l="잔액"\][^{]*\{display:none/);
   assert.match(css, /\.wc td\.bm-rate\{display:table-cell/, '표 칸을 flex로 바꾸면 줄이 어긋난다');
   assert.match(home, /planCols \? ' has-plan' : ''/);
 });

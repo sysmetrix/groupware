@@ -8,6 +8,8 @@ const bRatePlan = (executed, budget) => typeof R === 'object' && R && typeof R.b
   const BP = {rows: {}, basis: {}, ledger: {}, busy: {}, err: {}, imp: null, impBusy: false, impErr: ''};
   // 지난 회계연도를 볼 때는 자료를 따로 담는다(올해 것과 섞이지 않게)
   const bpYear = () => (typeof budgetYear === 'function' ? budgetYear() : 0), bpYearArg = y => (y ? {year: y} : {});
+  // 전체 새로고침 뒤에는 내 사업 표와 집행 계획도 새로 읽는다(홈·사업 상세와 숫자가 달라지지 않게).
+  function budgetPlanForget() { for (const m of [BP.rows, BP.basis, BP.ledger, BP.err]) for (const k of Object.keys(m)) delete m[k]; }
   const bpKey = (p, f) => `${p}|${f || ''}${bpYear() ? '@' + bpYear() : ''}`;
   function budgetBasis(year, asOf) {
     const d = asOf ? new Date(asOf) : null;

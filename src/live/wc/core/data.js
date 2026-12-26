@@ -126,6 +126,9 @@
     const b = S.budget;
     if (!b) return;
     b.refreshInvalidationPending = false;
+    if (typeof budgetPlanForget === 'function') budgetPlanForget();
+    // 결의 내역을 보던 중이면 새 자료로 같은 과목·달·찾던 말을 다시 연다
+    if (S.view === 'budget' && b.mode === 'detail' && b.budgetTab === 'ledger' && b.ledger && !b.pendingLedger) { b.pendingLedger = b.ledger.bgtCd; b.keep = {l: b.ledger.bgtCd, r: '', month: b.month || '', ledgerQuery: b.ledgerQuery || '', ledgerPage: b.ledgerPage || 1}; }
     b.generation = (b.generation || 0) + 1; b.seq++; b.mreq = (b.mreq || 0) + 1; b.allReq = (b.allReq || 0) + 1;
     b.full = null; b.table = null; b.ledger = null; b.monthly = null; b.all = null; b.allRecs = null;
     b.busy = false; b.monthlyBusy = false; b.allBusy = false; b.allErr = ''; b.forceAll = true;

@@ -34,7 +34,7 @@
     out.attCheck = mine.filter(x => x.area === '근태').length;
     out.budgetUnknown = !!(S.error || S.raw.sessionExpired || S.a.unknown?.budget || !Array.isArray(S.raw.data?.budget?.projects));
     out.dataWhy = S.error ? 'error' : S.raw.sessionExpired ? 'expired' : ''; // 예산·연차를 '확인 못 함'으로만 두지 않고 이유를 알린다(연결 오류 / 로그인 끝남)
-    out.budgetProjects = (S.a.budget && S.a.budget.projects) || [];
+    out.budgetProjects = typeof budgetPinned === 'function' ? budgetPinned(S.a.budget && S.a.budget.projects) : (S.a.budget && S.a.budget.projects) || []; // 별을 바꾸면 새로고침 전에도 바로 보인다
     out.elapsedPct = S.a.budget ? S.a.budget.elapsedPct : null;
     try { out.cardOpen = typeof CDU === 'object' && CDU && CDU.data && CDU.period === 'month' && Array.isArray(CDU.data.rows) ? CDU.data.rows.filter(r => r.status === 'open').length : null; } catch { out.cardOpen = null; }
     out.leave = Number.isFinite(lv?.remaining) ? fmtDays(lv.remaining) : '';

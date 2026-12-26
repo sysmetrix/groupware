@@ -41,7 +41,7 @@ test('같은 사업에서 단위사업과 세목을 함께 읽어도 지난 집�
 
 test('별을 누르면 세목이 단위사업 정보와 함께 담기고, 다시 누르면 빠진다', () => {
   const src = read('wc/budget/actions.js'), S = {settings: {budget: [{project: 'P', filter: '가11', label: '자치활동'}]}}, toasts = [];
-  const line = src.split('\n').find(l => l.includes('HOME_ACTS.bPin ='));
+  const line = src.slice(src.indexOf('  HOME_ACTS.bPin ='), src.indexOf('  HOME_ACTS.bUnpin ='));
   const ctx = {S, HOME_ACTS: {}, saveLocal: () => true, toast: t => toasts.push(t), renderMain() {}};
   runInNewContext(line, ctx);
   const btn = {dataset: {p: 'P', f: '가1111', l: '강사수당', h: '가11', hn: '자치활동'}}, ev = {stopPropagation() {}};
