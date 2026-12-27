@@ -33,6 +33,7 @@
   let railDrag = null, railSkip = false; // railSkip: 끌고 놓을 때 따라오는 누름은 버린다
   function railDrop(go) {
     const g = railDrag; railDrag = null; homeRailSt.drag = false;
+    if (g && g.axis && homeRailSt.at !== null && g.touch) setTimeout(() => { if (!railDrag) railAt(null); }, 2500); // 손가락을 떼면 잠깐 보인 뒤 지금으로 돌아간다
     if (!g || !g.on) return;
     railSkip = true; setTimeout(() => { railSkip = false; }, 50);
     g.lanes.style.transform = ''; g.body.classList.remove('drag');
@@ -41,7 +42,7 @@
   root.addEventListener('pointerdown', e => {
     const {body, axis} = railOf(e);
     if (!body || e.button) return;
-    railDrag = {id: e.pointerId, x: e.clientX, dx: 0, axis, body, lanes: body.querySelector('.dr-lanes')};
+    railDrag = {id: e.pointerId, x: e.clientX, dx: 0, touch: e.pointerType === 'touch', axis, body, lanes: body.querySelector('.dr-lanes')};
     if (axis) { axis.setPointerCapture(e.pointerId); railMove(e); }
   });
   root.addEventListener('pointermove', e => {
@@ -75,7 +76,7 @@
   }
   let homeLitEl = null;
   function homeLit(t) {
-    const el = t && t.closest ? t.closest('.hmx-leave [data-k],.wx-scrub li,.hmp-b') : null;
+    const el = t && t.closest ? t.closest('.hmx-leave [data-k],.wx-scrub li,.hm-card .hmp-b') : null;
     if (el === homeLitEl) return;
     const was = homeLitEl; homeLitEl = el;
     for (const x of [was, el]) {

@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook | monitor |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 11 | 44 | 20 | 4 | 16 | 48 | 6 | 14 | 15 | 21 | 8 |  | 5 |
+| **core** | · | 11 | 44 | 20 | 4 | 16 | 49 | 6 | 14 | 15 | 21 | 8 |  | 5 |
 | **home** | 47 | · | 17 | 10 | 3 | 5 | 5 | 1 | 1 | 6 |  | 2 | 3 |  |
 | **todo** | 54 | 7 | · |  |  | 3 | 11 | 2 | 1 |  |  | 1 |  |  |
 | **schedule** | 37 | 3 | 2 | · |  |  | 3 |  | 2 | 3 |  |  |  |  |
@@ -25,11 +25,11 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 1073: 다른 영역 562, 같은 영역 다른 파일 401, 같은 파일 69, 조각 밖 41.
+전체 1074: 다른 영역 563, 같은 영역 다른 파일 401, 같은 파일 69, 조각 밖 41.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 177 | 117 | 47 | 2 | 11 |
+| core | 178 | 118 | 47 | 2 | 11 |
 | home | 68 | 55 | 9 | 1 | 3 |
 | todo | 146 | 47 | 85 | 11 | 3 |
 | schedule | 33 | 30 | 2 | 1 | 0 |
@@ -44,7 +44,7 @@
 | outlook | 7 | 5 | 0 | 0 | 2 |
 | monitor | 12 | 10 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (212)
+## 뼈대(core)가 기능 영역을 부르는 곳 (213)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -233,6 +233,7 @@
 | `mailMoveMenuHtml` | work/mail-tools.js | core/overlays.js |
 | `mailSnapshot` | work/approval-mail.js | core/views.js |
 | `mineFind` | work/search-board.js | core/overlays.js |
+| `natLeave` | work/native-tools.js | core/views.js |
 | `notificationsBackground` | work/notifications-people.js | core/views.js |
 | `notificationsSearch` | work/notifications-people.js | core/timers-keys.js |
 | `NTF` | work/notifications-people.js | core/data.js, core/events.js, core/overlays.js, core/views.js |
@@ -474,7 +475,7 @@
 
 ### work: 결재·메일·문서: 목록, 처리 창, 메일 쓰기, 접수 준비, 통합검색, 알림·사람 찾기
 
-공개 이름 63개.
+공개 이름 64개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -508,6 +509,7 @@
 | `markPaneDirty` | work/detail-pane.js | attendance, chat, drafting |
 | `marksRead` | work/detail-pane.js | chat, todo |
 | `mineFind` | work/search-board.js | core |
+| `natLeave` | work/native-tools.js | core |
 | `natLine` | work/native-tools.js | attendance, budget, home, schedule, todo |
 | `notificationsBackground` | work/notifications-people.js | core |
 | `notificationsSearch` | work/notifications-people.js | core |

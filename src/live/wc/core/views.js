@@ -367,6 +367,7 @@
     if (S.view === 'mytodo' && typeof riverWait === 'function' && riverWait()) return; // 일정표의 막대를 끄는 중
     if (renderMain.late) { clearTimeout(renderMain.late); renderMain.late = 0; }
     if (typeof navNote === 'function') navNote();
+    if (typeof natLeave === 'function') natLeave(); // 다른 화면으로 가면 골라 둔 문서·메일을 비운다
     rememberPaneOpener();
     const el = $('#main');
     if (!S.a) { el.innerHTML = S.error && S.error !== 'SESSION' ? `<div class="empty"><div class="ill">${ic('alert')}</div><b>자료를 읽지 못했습니다</b>${esc(S.error)}<div class="acts u-jc-center"><button class="btn primary" data-act="refresh">다시 시도</button></div></div>` : `<div class="pgh"><h1>그룹웨어 자료를 읽는 중입니다</h1><span class="spin"></span></div><div class="list">${'<div class="sk row"></div>'.repeat(6)}</div>`; return; }

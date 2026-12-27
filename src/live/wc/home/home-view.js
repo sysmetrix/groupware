@@ -261,7 +261,7 @@
     // v1.23: 남은 연차는 핵심 4의 근태 줄, 부서 참고는 할 일(그룹웨어 › 부서 참고)으로 옮겼다. 자동화는 만든 것이 있을 때만 보이고 관리는 설정에서 한다.
     // v1.47: 홈에서 자동화 카드를 뺐다(관리는 설정). 오른쪽은 일정 → 자원 예약 → 잔여 연차.
     // v1.81에서는 일정 0건이면 띠 대신 한 줄로 줄였으나, v1.82에서 띠를 다시 늘 그린다(지금 시각·빈 시간·부서 자리 비움을 한눈에, 사용자 요청 2026-12-07).
-    return (hmOff('today') ? homeResSection() : tlHtml) + (typeof homeLeaveHtml === 'function' && !hmOff('leave') ? homeLeaveHtml(d) : '');
+    return (hmOff('today') ? homeResSection() : tlHtml + (d.loaded ? '' : homeResSection())) + (typeof homeLeaveHtml === 'function' && !hmOff('leave') ? homeLeaveHtml(d) : '');
   }
 
   // v0.94.0: "놓치기 쉬운 일"을 묻지 않아도 보이게(지난·임박 기한, 하루 넘게 안 읽은 요청 메일, 오래된 답장 확인, 근태 확인, 반려). 누르면 바로 아래에 이유를 펼친다.

@@ -32,6 +32,7 @@
     if (all) for (const id of NAT.ids) if (!all.includes(id)) NAT.ids.delete(id);
     return [...NAT.ids];
   }
+  function natLeave() { if (NAT.ids.size && !(S.view === 'mail' ? NAT.key.endsWith('|mail') : S.view === 'approval' && NAT.key.endsWith('|' + S.apTab))) NAT.ids.clear(); }
   const natBox = (id, on, label) => `<label class="task-pick nat-pick" data-act="${id ? 'natPick' : 'natAll'}" data-id="${esc(id)}"><input class="ck" type="checkbox" ${on ? 'checked' : ''} aria-label="${esc(label)}"></label>`;
   const natPickHtml = (id, title) => natBox(id, NAT.ids.has(id), '선택: ' + title);
   const natOneBox = () => { const s = new Set([...NAT.ids].map(id => (findMail('', id) || {}).box || '')); return s.size === 1 ? [...s][0] : ''; }; // 옮길 곳 목록에서 지금 메일함을 뺀다
@@ -77,6 +78,8 @@
     return null;
   }
   const natOn = row => !!row.querySelector('label svg polygon'); // 고른 줄에만 체크 표시(다각형)가 그려진다
+  // 지금 원래 목록에 골라진 것이 고른 것과 정확히 같은가
+  function natSame(d, ids, mail) { const now = natList(d, mail), on = now ? now.ids.filter((id, i) => natOn(now.rows[i])) : []; return !!now && on.length === ids.length && ids.every(id => on.includes(id)); }
   async function natTick(d, ids, mail, live) {
     let list = null;
     for (let i = 0; i < 40; i++) {
@@ -89,31 +92,32 @@
     if (!list || !ids.every(id => list.ids.includes(id))) return false;
     for (const id of ids) { const row = list.rows[list.ids.indexOf(id)]; if (!natOn(row)) row.querySelector('label')?.click(); await wait(60); }
     await wait(200);
-    const now = live() && natList(d, mail);
-    if (!now) return false;
-    const on = now.ids.filter((id, i) => natOn(now.rows[i]));
-    return on.length === ids.length && ids.every(id => on.includes(id));
+    if (!live()) return false;
+    return natSame(d, ids, mail);
   }
   const natFind = (d, b) => b.img ? d.querySelector(`button img[src*="${b.img}"]`)?.closest('button') : ['button', 'span'].flatMap(q => [...d.querySelectorAll(q)]).find(x => (x.textContent || '').trim() === (b.b || b.l) && x.getClientRects().length); // 연락처 화면은 단추를 글자(span)로 그린다
   async function natOpen(bar, b, ids) {
     const c = NAT_BARS[bar], route = b.r || c.r || (bar === 'bbs' && typeof bbsRoute === 'function' ? bbsRoute() : '');
     if (!route || !openUrl(GW.links.route(route), {title: b.l && b.b !== '' ? `${natName(bar)} · ${b.l}` : b.l || natName(bar), fresh: true})) return;
     const run = ++NAT.run, url = S.pane.url, frame = $('#frame iframe');
-    const live = () => run === NAT.run && !!frame && frame.isConnected && S.pane.url === url && $('#frame iframe') === frame;
+    const owner = currentKey, want = (route.match(/pageCode=\w+|^#\/[\w/]+/g) || [route]).pop();
+    let d = null, btn = null;
+    // 창을 닫거나, 계정이 바뀌거나, 창 안에서 다른 메뉴로 옮기면 그만둔다.
+    const live = () => { if (run !== NAT.run || owner !== currentKey || !frame || !frame.isConnected || S.pane.url !== url || $('#frame iframe') !== frame) return false; try { const now = frame.contentDocument; return !d || (now === d && String(d.location.hash).includes(want)); } catch { return false; } };
     natAfter(url, frame);
     if (!b.l || b.b === '') return;
-    let d = null, btn = null;
-    for (let i = 0; i < 60 && !btn; i++) { await wait(250); if (!live()) return; try { d = frame.contentDocument; btn = natFind(d, b); } catch {} }
+    for (let i = 0; i < 60 && !btn; i++) { await wait(250); if (!live()) return; try { const x = frame.contentDocument; btn = natFind(x, b); if (btn) d = x; } catch {} }
     if (!btn) { toast(`이 화면에서 [${b.l}] 버튼을 찾지 못했습니다. 권한이 없는 기능일 수 있습니다.`); return; }
     if (ids.length) {
       const ok = await natTick(d, ids, bar === 'mail', live);
       if (!live()) return;
-      if (!ok) { toast(`원래 목록에서 고른 ${bar === 'mail' ? '메일' : '문서'}을(를) 똑같이 고르지 못해 [${b.l}]을(를) 누르지 않았습니다. 이 화면에서 직접 고른 뒤 눌러 주세요.`.replace('메일을(를)', '메일을').replace('문서을(를)', '문서를')); return; }
+      if (!ok) { toast(`원래 목록에서 고른 ${bar === 'mail' ? '메일' : '문서'}을(를) 똑같이 고르지 못해 [${b.l}]을(를) 누르지 않았습니다. 이 화면에서 직접 고른 뒤 눌러 주세요.${bar === 'mail' ? '' : ' 원래 목록은 최근 3개월만 보이므로, 더 오래된 문서는 그 화면에서 기간을 넓혀야 합니다.'}`.replace('메일을(를)', '메일을').replace('문서을(를)', '문서를')); return; }
     } else await wait(600);
     for (let i = 0; i < 20; i++) { btn = natFind(d, b); if (btn && !btn.disabled) break; await wait(150); if (!live()) return; }
     if (!btn || btn.disabled) { toast(`고른 문서에는 [${b.l}]을(를) 쓸 수 없습니다.`); return; }
     // 새 창을 띄우는 버튼은 사람이 막 누른 때가 아니면 브라우저가 막는다. 그때는 어디를 누를지 짚어 준다.
     if (b.win && !(navigator.userActivation && navigator.userActivation.isActive)) { btn.style.outline = '3px solid #16667c'; btn.style.outlineOffset = '2px'; btn.scrollIntoView({block: 'nearest'}); toast(`고른 문서를 표시했습니다. 위쪽의 [${b.l}]을(를) 눌러 주세요.`); return; }
+    if (!live() || (ids.length && !natSame(d, ids, bar === 'mail'))) { toast(`고른 것이 바뀌어 [${b.l}]을(를) 누르지 않았습니다.`); return; }
     btn.click();
   }
   // 원래 화면을 닫고 돌아오면 바뀐 것이 있을 수 있어 고른 것을 비우고 목록을 새로 읽는다.
