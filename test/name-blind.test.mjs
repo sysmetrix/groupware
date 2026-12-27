@@ -9,8 +9,8 @@ const read = p => fs.readFileSync(new URL('../src/live/wc/' + p, import.meta.url
 const cut = (s, m) => m.map(([a, n]) => s.slice(a, a + n));
 
 test('이름의 자리를 원문 그대로 돌려주고, 다른 낱말 속 글자는 이름으로 보지 않는다', () => {
-  const s = '오세린 확인 · 담당김하늘 · 이솔 연차 · 해이솔길 · 오세린 센터장', find = nameFinder(['김하늘', '이솔'], s);
-  assert.deepEqual(cut(s, find(s)), ['오세린', '김하늘', '이솔', '오세린']);
+  const s = '오세린 확인 · 담당김하늘 · 이솔 연차 · 해이솔길 · 담당이솔 · 오세린 센터장', find = nameFinder(['김하늘', '이솔'], s);
+  assert.deepEqual(cut(s, find(s)), ['오세린', '김하늘', '이솔', '이솔', '오세린']);
   assert.deepEqual(find('회의 3건'), []);
   assert.deepEqual(nameFinder([])('김하늘'), []);
 });
@@ -50,6 +50,10 @@ test('명단을 읽지 못하면 가렸다고 하지 않고, 저절로 되풀이
 test('읽는 중에 끄면 늦게 온 명단이 다시 켜지 않는다', async () => {
   let done; const c = setup({roster: () => new Promise(r => { done = r; })});
   c.api.nameBlindToggle(); c.api.nameBlindToggle(); done(createNameMask([])); await tick();
+  assert.equal(c.api.NB.on, false); assert.equal(c.cls.size, 0);
+});
+test('명단을 읽는 사이 계정이 바뀌면 앞 계정의 명단을 쓰지 않는다', async () => {
+  const c = setup(); c.api.nameBlindToggle(); c.store.get = () => false; c.currentKey = 'b'; await tick();
   assert.equal(c.api.NB.on, false); assert.equal(c.cls.size, 0);
 });
 test('실패한 뒤 계정이 바뀌면 새 계정의 설정으로 다시 켠다', async () => {

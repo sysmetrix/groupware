@@ -12,7 +12,7 @@
     for (const [el, was] of NB.tips) for (const [k, [raw, hid]] of Object.entries(was)) if (el.getAttribute(k) === hid) el.setAttribute(k, raw);
     NB.tips.clear(); wcEl.classList.remove('nb-on');
   }
-  function nameBlindScan() {
+  function nameBlindScan(first) {
     if (!NB.on || !NB.mask) return;
     if (S.view !== 'home') { nameBlindClear(); nameBlindObs.takeRecords(); return; }
     wcEl.classList.add('nb-on');
@@ -34,14 +34,14 @@
       let hid = raw; for (const [at, len] of hit) hid = hid.slice(0, at) + '○'.repeat(len) + hid.slice(at + len);
       NB.tips.set(el, {...NB.tips.get(el), [k]: [raw, hid]}); if (hid !== now) el.setAttribute(k, hid);
     }
-    for (const el of wcEl.querySelectorAll('input,textarea,select')) nameBlindField(el);
+    for (const el of wcEl.querySelectorAll('input,textarea,select')) if (first === true || el !== root.activeElement) nameBlindField(el);
     nameBlindObs.takeRecords(); // 방금 우리가 바꾼 설명 때문에 다시 찾지 않는다
   }
-  // 입력칸의 글자는 일부만 덮을 수 없어, 이름이 든 칸은 고치는 동안(초점이 있을 때)만 빼고 통째로 흐리게 둔다
+  // 입력칸의 글자는 일부만 덮을 수 없어, 이름이 든 칸은 통째로 흐리게 둔다. 칸을 누르거나 글자를 치면 고칠 수 있게 보이고, 벗어나면 다시 흐려진다
   function nameBlindField(el) { if (NB.find) el.toggleAttribute('data-nb', NB.find(el.tagName === 'SELECT' ? el.selectedOptions[0]?.text : el.value).length > 0); }
-  for (const k of ['input', 'change', 'focusout']) wcEl.addEventListener(k, e => { if (NB.on && S.view === 'home' && e.target.matches?.('input,textarea,select')) nameBlindField(e.target); });
+  for (const k of ['input', 'focusin', 'focusout']) wcEl.addEventListener(k, e => { const el = e.target; if (!NB.on || S.view !== 'home' || !el.matches?.('input,textarea,select')) return; if (k === 'focusout') nameBlindField(el); else el.removeAttribute('data-nb'); });
   // 1초마다 도는 시계처럼 한글이 없는 변화에는 다시 찾지 않는다. 화면에 그려지기 전에 불리므로 새로 그린 이름이 잠깐 보이지 않는다.
-  const nameBlindObs = typeof MutationObserver === 'function' ? new MutationObserver(list => { if (list.some(m => m.type !== 'childList' || [...m.addedNodes].some(n => /[가-힣]/.test(n.textContent)))) nameBlindScan(); }) : null;
+  const nameBlindObs = typeof MutationObserver === 'function' ? new MutationObserver(list => { if (list.some(m => m.type !== 'childList' || [...m.addedNodes].some(n => /[가-힣]/.test(n.outerHTML || n.data)))) nameBlindScan(); }) : null;
   function nameBlindPaint() { const head = $('#hmHead'); if (S.view === 'home' && head) homeReplaceHtml(head, homeHeadHtml(homeData())); }
   function nameBlindOff() { NB.run++; NB.on = NB.busy = false; NB.mask = NB.find = null; nameBlindObs?.disconnect(); wcEl.classList.remove('nb-wait'); nameBlindClear(); }
   async function nameBlindOn() {
@@ -52,9 +52,10 @@
     try {
       const mask = await aiNameMask();
       if (run !== NB.run) return;
+      if (NB.key !== currentKey) { nameBlindKick(); return; } // 읽는 사이 계정이 바뀌었다
       NB.mask = mask; NB.busy = false;
       nameBlindObs.observe(wcEl, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: NB_TIPS});
-      nameBlindScan(); wcEl.classList.remove('nb-wait');
+      nameBlindScan(true); wcEl.classList.remove('nb-wait');
     } catch (e) {
       if (run !== NB.run) return;
       nameBlindOff(); NB.fail = true; logError('home.nameBlind', e.message);

@@ -193,11 +193,11 @@ export function createNameMask(staff = []) {
   return {mask, names: () => [...known], restore, maskDeep: v => { walk(v, learn); return walk(v, mask); }, restoreDeep: v => walk(v, s => restore(s))};
 }
 
-/** 화면에서 이름을 덮을 때: 아는 이름과 page 안에서 호칭이 붙어 나온 이름의 자리 [시작, 길이]를 찾는 함수를 만든다. AI용 이름표에는 아무것도 더하지 않는다. 세 글자부터는 '담당홍길동'처럼 붙여 쓴 것도 찾는다. */
+/** 화면에서 이름을 덮을 때: 아는 이름과 page 안에서 호칭이 붙어 나온 이름의 자리 [시작, 길이]를 찾는 함수를 만든다. AI용 이름표에는 아무것도 더하지 않는다. '담당홍길동'처럼 붙여 쓴 것도 찾되, 두 글자 이름은 담당·○○자·팀·센터 뒤만 본다. */
 export function nameFinder(names, page = '') {
   const all = [...new Set([...names, ...(page.match(NAME_OUTSIDER) || []).filter(n => !NAME_NOT.has(n))])].filter(n => /^[가-힣]{2,4}$/.test(n)).sort((a, b) => b.length - a.length);
   if (!all.length) return () => [];
-  const re = new RegExp(all.map(n => n.length > 2 ? n : '(?<![가-힣])' + n).join('|'), 'g');
+  const re = new RegExp(all.map(n => n.length > 2 ? n : '(?:(?<![가-힣])|(?<=담당|자|팀|센터))' + n).join('|'), 'g');
   return s => [...String(s ?? '').matchAll(re)].map(m => [m.index, m[0].length]);
 }
 /** 이미 받은 자료의 사람 칸(기안자·결재자·작성자·예약자·보낸 사람, 사번이 붙은 name)에서 이름을 모은다. 직원 명단에 없는 사람도 화면에서 가리는 데 쓴다. 기관·알림 이름이 섞이는 칸은 세 글자와 복성 네 글자만 믿는다. */
