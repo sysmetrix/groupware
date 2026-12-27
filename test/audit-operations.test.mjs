@@ -18,13 +18,13 @@ test('attendance separates checks, original record and monthly export', () => {
   const S = {raw:{data:{attendance:{requestUrl:'/apply'}}}, a:{actions:[{type:'attendance', ref:{date:'20261102'}}]},
     att:{month:'202611', rows:[{date:'20261102', result:'정상'}], day:'20261102', lvOpen:true}};
   const {vAttendance} = use('attendance/attendance', 'vAttendance', {S, today:()=> '2026-11-24',
-    R:{...attModel, kstNow:()=> ({y:2026,m:11,d:24}), appInfoLine:()=> ''}, hm4:String, fmtDays:String, mins:String,
+    natLine: k => `<div data-bar="${k}"></div>`, R:{...attModel, kstNow:()=> ({y:2026,m:11,d:24}), appInfoLine:()=> ''}, hm4:String, fmtDays:String, mins:String,
     ymd8:String, workHoursView:()=>'', workHoursToDate:()=>null, tip:t=>t, myAppInfos:()=> [], WD:[], actionRow:()=> '<button data-act="markDone">완료 처리</button>'});
   const html = vAttendance();
   for (const label of ['오늘 근태', '연차 잔여', '시간외·휴일근무 지문 확인', '내 근태 달력', '올해 연차·휴가 사용 내역']) assert.ok(html.includes(`aria-label="${label}"`), label);
   assert.match(html, /완료 처리.*근무함[\s\S]*그룹웨어 근태 기록은 바뀌지 않습니다/); // v1.65: 완료 처리 = 근무함, 그룹웨어는 그대로
   assert.match(html, /그룹웨어 근태 상태 정상/);
-  assert.match(html, /data-url="\/apply"[^>]*>그룹웨어에서 근태신청/);
+  assert.match(html, /data-bar="attendance"/); // 근태신청·근무시간 현황은 그룹웨어 기능 줄로 옮겼다(v1.265)
   assert.match(html, /data-act="csvAtt"[^>]*>이 달 근태 CSV 저장/);
   S.att.busy = true;
   assert.doesNotMatch(vAttendance(), /data-act="csvAtt"|그룹웨어 근태 상태 정상/);

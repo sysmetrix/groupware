@@ -1013,6 +1013,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .rate i{border-radius:4px}
 .wc .empty{padding:44px 20px}
 /* 좁아진 본문(처리 창을 열었을 때): 첫 줄에 보낸 사람과 받은 날, 둘째 줄에 제목, 셋째 줄에 표시와 미리보기를 한 줄로 둔다 */
+.wc .row[data-act="selMail"] .hl{flex-wrap:nowrap}.wc .row[data-act="selMail"] .hl>.bdg{flex:none}
 @container (max-width:680px){.wc .row[data-act="selMail"]{grid-template-columns:auto 1fr auto!important;row-gap:2px}.wc .row[data-act="selMail"]>.nat-pick{grid-column:1;grid-row:1}.wc .row[data-act="selMail"]>div:first-of-type{grid-column:2;grid-row:1;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wc .row[data-act="selMail"]>.w{grid-column:3;grid-row:1}.wc .row[data-act="selMail"]>.mn{grid-column:1/-1;grid-row:2}.wc .row[data-act="selMail"] .hl{flex-wrap:nowrap}.wc .row[data-act="selMail"] .hl>.muted{flex:1 1 auto;min-width:0}.wc .row[data-act="selMail"] .hl>.bdg{flex:0 0 auto}}
 /* 달력·근태: 한 장의 표. 오늘은 옅은 파랑 */
 .wc .cal{border-radius:var(--r);box-shadow:none}
@@ -1310,8 +1311,6 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .nat{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:10px 0;min-height:36px}
 .wc .nat-n{font-size:13px;color:var(--muted);min-width:76px}.wc .nat-n.on{color:var(--fg);font-weight:700}
 .wc .nat .mt-g+.mt-g:not(.mt-nav){padding-left:14px;border-left:1px solid var(--line)}
-.wc .row[data-act="selMail"] .hl{flex-wrap:nowrap}.wc .row[data-act="selMail"] .hl>.bdg{flex:none}
-@container (max-width:680px){.wc .nat{gap:6px}.wc .nat .mt-g+.mt-g:not(.mt-nav){padding-left:8px}}
 .wc .nat-row{display:flex;align-items:center;gap:6px;padding-left:16px}.wc .nat-row .nat{flex:1 1 auto}
 #wc .nat-pick{min-width:28px;min-height:28px;padding:0 2px}
 .wc table.apt .nat-td{width:40px;padding:0 0 0 14px}

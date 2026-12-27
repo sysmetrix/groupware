@@ -57,7 +57,7 @@ test('확정된 날이 없으면 주차별 근무시간과 같은 계산으로 �
   const calls = [], week = (mon, last) => { calls.push([mon, last]); return {total: 18, ot: 2, unsure: 1, end: '2026-11-17'}; };
   const r = await run({month, days: [day('20261116', {status: '대기'}), day('20261117', {status: '대기'}), day('20261118', {status: '대기', leave: ''})]}, {today: '2026-11-18', week});
   assert.equal(r.ok, true);
-  assert.match(r.text.split('\n')[0], /^이번 주 11\/16~11\/17 근무시간은 18시간\(초과근무 2시간 포함\)입니다\. .*확정 전 값입니다\. 지문이 빠진 1일은 신청대로 넣었습니다\. 인정 시간이 확정된 날은 아직 없습니다\(미확정 3일\)\.$/);
+  assert.match(r.text.split('\n')[0], /^이번 주 11\/16~11\/17 근무시간은 18시간\(초과근무 2시간 포함\)입니다\. .*확정 전 값입니다\. 지문을 확인하지 못한 1일은 신청대로 넣었습니다\. 인정 시간이 확정된 날은 아직 없습니다\(미확정 3일\)\.$/);
   assert.equal(r.data.week_recognized, '');
   assert.equal(r.data.week_estimated, '18시간(확정 전)');
   assert.deepEqual(calls, [['2026-11-16', false]]);
@@ -92,4 +92,11 @@ test('지난달이라 조회되지 않은 날이 있으면 확정 전 계산을 
   const r = await run({month, days: [day('20261201')]}, {today: '2026-12-01', week: () => ({total: 16, ot: 0, unsure: 0, end: '2026-12-01', noHol: true})});
   assert.match(r.text.split('\n')[0], /합계는 8시간입니다\(확정된 1일\)/);
   assert.match(r.text.split('\n')[1], /근무시간은 16시간입니다\. .*재단 휴일 목록을 읽지 못해/);
+});
+
+test('평일이 모두 확정돼도 기록이 아직 없는 주말 신청이 있으면 확정 전 계산을 함께 말한다', async () => {
+  const days = ['09', '10', '11', '12', '13'].map(d => day('202611' + d));
+  const r = await run({month, days}, {today: '2026-11-16', args: {week: true, last: true}, week: () => ({total: 48, ot: 0, unsure: 1, miss: 1, end: '2026-11-15'})});
+  assert.match(r.text.split('\n')[0], /합계는 40시간입니다\(확정된 5일\)/);
+  assert.match(r.text.split('\n')[1], /근무시간은 48시간입니다\. .*지문을 확인하지 못한 1일은 신청대로/);
 });

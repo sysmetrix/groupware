@@ -144,10 +144,10 @@
   {
     await nav('home');
     const key = () => document.dispatchEvent(new KeyboardEvent('keydown', {key: 'n', code: 'KeyN', bubbles: true, cancelable: true}));
-    const people = /김하늘|이도윤|오세린|최유나|박서준/g, bare = () => { const on = [...(CSS.highlights.get('bwyfgw-name') || [])], out = [], tw = document.createTreeWalker($('#wc'), NodeFilter.SHOW_TEXT); for (let n; (n = tw.nextNode());) for (const m of n.data.matchAll(people)) if (!on.some(r => r.startContainer === n && r.startOffset <= m.index && r.endOffset >= m.index + m[0].length)) out.push(n.data.slice(0, 30)); for (const e of $$('#wc [title], #wc [data-tip]')) for (const k of ['title', 'data-tip']) if ((e.getAttribute(k) || '').match(people)) out.push(e.getAttribute(k).slice(0, 30)); return out; };
+    const people = /김하늘|이도윤|오세린|최유나|박서준/g, bare = () => { const on = [...(CSS.highlights.get('bwyfgw-name') || [])], out = [], tw = document.createTreeWalker($('#main'), NodeFilter.SHOW_TEXT); for (let n; (n = tw.nextNode());) for (const m of n.data.matchAll(people)) if (!on.some(r => r.startContainer === n && r.startOffset <= m.index && r.endOffset >= m.index + m[0].length)) out.push(n.data.slice(0, 30)); for (const e of $$('#main [title], #main [data-tip]')) for (const k of ['title', 'data-tip']) if ((e.getAttribute(k) || '').match(people)) out.push(e.getAttribute(k).slice(0, 30)); return out; };
     const btn = () => $('#main [data-act="nameBlind"]'), all = bare().length;
     click(btn()); await until(() => /이름 보이기/.test(text(btn())), 5000);
-    check('[이름 가리기]를 누르면 홈과 머리줄의 이름이 모두 덮임', all > 0 && bare().length === 0, all + ' / ' + bare().join(' | '));
+    check('[이름 가리기]를 누르면 홈 본문의 이름이 모두 덮이고 머리줄은 그대로임', all > 0 && bare().length === 0 && ![...CSS.highlights.get('bwyfgw-name')].some(r => $('#wc > header').contains(r.startContainer)), all + ' / ' + bare().join(' | '));
     key(); await wait(200);
     check('N을 누르면 이름이 다시 보임', /이름 가리기/.test(text(btn())) && bare().length === all, text(btn()));
   }
