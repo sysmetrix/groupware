@@ -45,7 +45,7 @@
     if (p.o && p.o[1] && m.pane && m.pane.url) openUrl(m.pane.url, {title: m.pane.title});
   };
   // 화면 묶음을 막 받았을 때: 첫 그리기 전에 자리를 넣어 기본 기간으로 먼저 조회하지 않게 한다.
-  function navLateSet() { const n = navLate; if (!n || S.view !== n.place.v || !NAV_AT[n.place.v] || navOwn(n) !== n) return null; navLate = null; navSet(n, {}); return n; }
+  function navLateSet() { const n = navLate; if (!n || S.view !== n.place.v || !NAV_AT[n.place.v]) return null; navLate = null; if (navOwn(n) !== n) return null; /* 받는 사이 계정이 바뀌었다 */ navSet(n, {}); return n; }
   const navIndex = () => (navCur ? navCur.i : 0);
   const navSig = p => JSON.stringify(p);
   const navNow = () => ({top: $('#main')?.scrollTop || 0, open: typeof BM === 'object' && BM.open ? [...BM.open] : []});

@@ -100,7 +100,7 @@ async function polChunkGet() {
     src = await r.text();
   } finally { clearTimeout(to); }
   if (await polHex(src) !== POLCH.sha) throw new Error('추가 화면 묶음의 무결성을 확인하지 못했습니다');
-  try { if (window.caches) { const c = await caches.open('bwyfgw-pol'); for (const k of (await c.keys()).slice(0, -2)) await c.delete(k); /* 다른 탭이 쓰는 앞 판은 두 개까지 남긴다 */ await c.put(polChunkKey, new Response(src, {headers: {'content-type': 'text/javascript; charset=utf-8'}})); } } catch {}
+  try { if (window.caches) { const c = await caches.open('bwyfgw-pol'); await c.put(polChunkKey, new Response(src, {headers: {'content-type': 'text/javascript; charset=utf-8'}})); for (const k of (await c.keys()).slice(0, -3)) await c.delete(k); /* 저장한 뒤에 정리하고, 다른 탭이 쓰는 앞 판은 두 개까지 남긴다 */ } } catch {}
   return src;
 }
 // 미리 받아 보관만 한다(실행하지 않음). 뒤에 인터넷이 막히거나 이 판의 파일이 사이트에서 내려가도 보고·정책 화면을 열 수 있다. 실패하면 화면을 열 때 다시 받는다.
