@@ -1,3 +1,5 @@
+import { monthCloseReport } from "./report.mjs";
+
 const site = "https://bwyf-kpi.vercel.app";
 const id = (name) => document.getElementById(name);
 const gw = Number(new URL(location.href).searchParams.get("gw")) || null;
@@ -16,6 +18,7 @@ const errors = {
   RELOAD: "GW와 KPI 탭을 새로고침한 뒤 다시 조회해 주세요.",
 };
 let summary = null;
+let previousSummary = null;
 let kpiTab = null;
 let gwMarker = null;
 let revision = 0;
@@ -97,10 +100,15 @@ async function refresh(month) {
   id("detail").replaceChildren();
   id("summary").replaceChildren();
   id("month").disabled = true;
+  id("month-report").disabled = true;
+  id("report").hidden = true;
+  id("report").replaceChildren();
   id("basis").textContent = "GW 비서 개인판";
   const data = await read({ month, year: summary?.year });
   if (!data) return;
+  previousSummary = summary;
   summary = data;
+  id("month-report").disabled = !monthCloseReport(data);
   id("basis").textContent = data.year + "년 " + data.month + "월 · " + displayTime(data.asOf)
     + (data.deadline ? " · 제출 마감 " + data.deadline : "");
   const choices = Array.from({ length: data.maxMonth }, (_, index) => {
@@ -298,6 +306,29 @@ function compareField(item) {
   return field;
 }
 
+id("month-report").addEventListener("click", () => {
+  if (!summary) return;
+  const block = id("report");
+  const value = monthCloseReport(summary, previousSummary);
+  if (!value) return;
+  const area = node("textarea");
+  area.readOnly = true;
+  area.value = value;
+  area.setAttribute("aria-label", "현재 조회 기준 월마감 요약 초안");
+  const copy = node("button", "월마감 초안 복사");
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      id("status").textContent = "월마감 초안을 복사했습니다.";
+    } catch {
+      area.focus();
+      area.select();
+    }
+  });
+  block.replaceChildren(area, copy);
+  block.hidden = false;
+  area.focus();
+});
 id("refresh").addEventListener("click", () => refresh(summary?.month));
 id("month").addEventListener("change", (event) => refresh(Number(event.target.value)));
 refresh();

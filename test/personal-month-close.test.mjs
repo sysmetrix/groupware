@@ -75,3 +75,15 @@ test("GW 탭의 계정이나 문서 세션이 바뀌면 KPI와 문서를 조회�
   assert.equal(result.code, "GW_CHANGED");
   assert.equal(session.calls.length, 0);
 });
+
+test("월마감 보고는 확인된 부서만 합산하고 같은 연월의 조회만 비교한다", async () => {
+  const { monthCloseReport } = await import(new URL("report.mjs", source));
+  const counts = { code: "example", name: "예시 부서", dutyCount: 5, unenteredCount: 1,
+    enteredOnlyCount: 1, pendingCount: 1, rejectedCount: 0, approvedCount: 2 };
+  const snapshot = { year: 2026, month: 11, asOf: "2026-12-28T00:00:00.000Z", departments: [counts] };
+  assert.match(monthCloseReport(snapshot), /전체 · 대상 5칸/);
+  assert.match(monthCloseReport(snapshot, { ...snapshot, departments: [{ ...counts, pendingCount: 2 }] }),
+    /이전 조회 대비 확인대기 -1칸/);
+  assert.doesNotMatch(monthCloseReport(snapshot, { ...snapshot, year: 2025 }), /이전 조회 대비/);
+  assert.equal(monthCloseReport({ ...snapshot, departments: [{ ...counts, pendingCount: null }] }), "");
+});
