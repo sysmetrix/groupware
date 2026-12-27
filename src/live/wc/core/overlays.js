@@ -206,6 +206,7 @@
     lastOverlayFocus = root.activeElement;
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg help-dlg" data-stop="1" role="dialog" aria-label="사용법"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 class="u-mt-0">GW 비서 사용법</h2>
 <p class="help-lead">필요한 일을 고르고, 자료를 확인한 뒤 처리하세요.</p>
+<p class="help-actions"><a class="btn primary" href="https://sysmetrix.github.io/groupware/guide.html" target="_blank" rel="noopener">화면으로 보는 안내서 열기</a><span class="muted">설치 · 첫 사용 · 업무별 따라 하기</span></p>
 <section class="help-section" aria-labelledby="help-start"><h3 id="help-start">빠르게 시작</h3><div class="help-cards">
 <div class="help-card"><span class="help-num">1</span><div><b>메뉴 열기</b><p>숫자 1–9를 눌러 메뉴를 열거나 왼쪽에서 선택</p></div></div>
 <div class="help-card"><span class="help-num">2</span><div><b>내용 찾기</b><p>위 검색창에 낱말이나 명령을 쓰고 ↑↓로 골라 Enter</p></div></div>
