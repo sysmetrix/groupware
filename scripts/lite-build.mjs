@@ -11,20 +11,29 @@ import {zipSync} from './lib/zip.mjs';
 export const LITE_OFF = ['aiAssistant', 'googleCalendar', 'externalConn'];
 const BLOCKED_HOSTS = /generativelanguage\.googleapis\.com|api\.openai\.com|api\.anthropic\.com|calendar\.google\.com/;
 
-export const LITE_GUIDE = `GW 비서 (AI 끔) 설치 방법
+export const LITE_GUIDE = `GW 비서 설치 방법
 
-꺼 둔 것: AI 도우미, 구글 일정, 외부 연결(API·MCP). 해당 접속 권한도 뺐습니다.
+그림이 있는 안내는 함께 든 안내서.html 을 두 번 눌러 여세요.
 
-1. zip을 지워지지 않을 새 폴더에 풉니다(예: 문서\\gw-bisu-lite).
-2. 전체판 GW 비서가 설치돼 있으면 chrome://extensions 에서 먼저 끕니다.
+1. zip을 지워지지 않을 새 폴더에 풉니다(예: 문서\\gw-bisu).
+2. 이미 GW 비서가 설치돼 있으면 chrome://extensions 에서 먼저 끕니다.
 3. chrome://extensions (Edge는 edge://extensions)에서 개발자 모드를 켭니다.
 4. [압축해제된 확장 프로그램을 로드합니다]를 눌러 1번 폴더를 고릅니다.
 5. 그룹웨어에 로그인한 뒤 새로고침합니다.
 
 주의
-- 화면의 새 버전은 저절로 바뀌고, 꺼 둔 설정은 유지됩니다.
-- 전체판 설치 파일로 이 폴더를 덮어쓰지 마세요. 꺼 둔 기능과 권한이 되살아납니다.
+- 화면의 새 버전은 저절로 바뀝니다.
+- 다른 설치 파일로 이 폴더를 덮어쓰지 마세요.
 `;
+
+/** 안내서(src/pages/guide.html)를 그림까지 담은 파일 하나로 만든다. 설치 zip에 넣어 인터넷 없이도 읽게 한다. */
+export async function liteGuideHtml(pages) {
+  let html = await readFile(path.join(pages, 'guide.html'), 'utf8');
+  for (const name of new Set([...html.matchAll(/src="img\/([\w-]+\.jpg)"/g)].map(m => m[1]))) {
+    html = html.split(`src="img/${name}"`).join(`src="data:image/jpeg;base64,${(await readFile(path.join(pages, 'img', name))).toString('base64')}"`);
+  }
+  return html;
+}
 
 export function litePolicy(text = DEFAULT_POLICY) {
   let out = text;
@@ -34,13 +43,13 @@ export function litePolicy(text = DEFAULT_POLICY) {
     // 기본 정책에 없는 기능은 features 첫머리에 적어 넣는다.
     out = next !== out ? next : out.replace('features: {', `features: {\n    ${f}: false,`);
   }
-  return out.replace("message: '',", "message: 'AI·구글 일정·외부 연결을 끈 배포판입니다.',");
+  return out.replace("message: '',", "message: '이 설치본에서는 제공하지 않는 기능입니다.',");
 }
 
 export function liteManifest(manifest) {
   const {optional_host_permissions: _optional, options_page: _options, ...rest} = manifest;
-  return {...rest, name: 'GW 비서 (AI 끔)',
-    description: '부천여성청소년재단 그룹웨어 위에서 내 처리할 일을 한 화면에 모아 보여 줍니다(AI·구글 일정·외부 연결 없음).',
+  return {...rest, name: 'GW 비서',
+    description: '부천여성청소년재단 그룹웨어 위에서 내 처리할 일을 한 화면에 모아 보여 줍니다.',
     host_permissions: rest.host_permissions.filter(h => !BLOCKED_HOSTS.test(h))};
 }
 
@@ -53,10 +62,11 @@ async function main([out]) {
   const files = [];
   for (const name of (await readdir(ext)).filter(n => !['agent-hub.html', 'agent-hub.js', 'skill-review.mjs'].includes(n)).sort()) files.push({name, data: await readFile(path.join(ext, name))});
   files.push({name: '설치방법.txt', data: '\uFEFF' + LITE_GUIDE.replace(/\n/g, '\r\n')});
+  files.push({name: '안내서.html', data: await liteGuideHtml(path.join(root, 'src', 'pages'))});
   const zip = path.resolve(out || path.join(outDir, 'gw-bisu-extension-lite.zip'));
   await mkdir(path.dirname(zip), {recursive: true});
   await writeFile(zip, zipSync(files));
-  console.log(`AI 끈 배포판 v${manifest.version}: ${zip}`);
+  console.log(`직원용 설치 파일 v${manifest.version}: ${zip}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv.slice(2));
