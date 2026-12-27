@@ -268,7 +268,7 @@
     S.paletteOpen = true;
     $('#overlay').innerHTML = aiShell(`
       <h2 class="u-m-0-0-4px u-fs-18px">AI 연결 (처음 한 번, 약 3분)</h2>
-      <div class="muted u-mb-12px">Google Gemini(무료 사용량 있음), OpenAI ChatGPT(사용한 만큼 요금), Anthropic Claude(사용한 만큼 요금)를 하나 이상 연결할 수 있습니다. 어느 쪽이든 민감한 내부 본문은 보내지 않도록 가림 처리됩니다. 개인 구글 계정 무료 등급은 서비스 개선에 활용될 수 있습니다.</div>
+      <div class="muted u-mb-12px">Google Gemini(무료 사용량 있음), OpenAI ChatGPT(사용한 만큼 요금), Anthropic Claude(사용한 만큼 요금)를 하나 이상 연결할 수 있습니다. 어느 쪽이든 직원 이름과 연락처·계좌 등은 가리고 보냅니다(첨부 그림은 가릴 수 없습니다). 개인 구글 계정 무료 등급은 서비스 개선에 활용될 수 있습니다.</div>
       ${aiConnected().length ? aiProviderRowsHtml() + '<div style="height:10px"></div>' : ''}
       ${aiConnectHtml(msg)}`);
   }
@@ -329,12 +329,35 @@
     $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 class="u-m-0-0-4px u-fs-18px">AI 설정</h2><div class="muted">아직 연결한 AI가 없어 정해진 문장 위주로 답합니다. 아래에서 키를 넣으면 바로 연결됩니다.</div>${aiProviderRowsHtml()}${typeof teamSettingsNote === 'function' ? teamSettingsNote() : ''}<h3 style="margin:18px 0 6px;font-size:14px">AI 연결하기</h3>${aiConnectHtml(msg)}${cuBodyModeHtml()}<div class="acts"><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
   }
 
+  // 외부 AI로 나가는 것은 모두 aiOutbound를 거친다: 관리자 정책이 끄면 보내지 않고, 이름은 표시로 바꿔 보낸 뒤 답에서 되돌린다(R.createNameMask).
+  let aiNames = null, aiNamesOwner = '';
+  function aiNameMask() {
+    const owner = typeof currentKey !== 'undefined' ? currentKey : '';
+    if (aiNames && aiNamesOwner === owner) return aiNames;
+    aiNamesOwner = owner;
+    const loading = aiNames = (async () => {
+      if (typeof GW === 'undefined' || !GW || typeof GW.organizationTree !== 'function') return R.createNameMask();
+      const keys = (await GW.organizationTree()).map(x => x.key).filter(k => /^[dcb][0-9]+$/.test(k)), names = [];
+      for (let i = 0; i < keys.length; i += 6) for (const list of await Promise.all(keys.slice(i, i + 6).map(k => GW.organizationMembers(k)))) for (const m of list) names.push(m.name);
+      if (!names.length) throw new Error('empty');
+      return R.createNameMask(names);
+    })().catch(() => { if (aiNames === loading) aiNames = null; throw Object.assign(new Error('직원 명단을 읽지 못해 AI로 보내지 않았습니다. 잠시 뒤 다시 해 주세요.'), {status: 0, kind: 'roster'}); });
+    return loading;
+  }
+  async function aiOutbound(body) {
+    if (typeof allowed === 'function' && !allowed('aiAssistant')) throw Object.assign(new Error('관리자 설정으로 AI 기능이 꺼져 있습니다.'), {status: 403});
+    if (!body) return {body, back: j => j, text: s => s};
+    const names = await aiNameMask();
+    return {body: names.maskDeep(body), back: names.restoreDeep, text: names.restore};
+  }
+
   // path가 'claude/'로 시작하면 Anthropic, 'openai/'로 시작하면 OpenAI로 보낸다(예: 'claude/messages', 'openai/chat/completions'). opts.signal로 중단, opts.timeoutMs로 시간 제한.
   async function aiRequest(path, body, key, opts = {}) {
     const claude = /^claude\//.test(path), openai = /^openai\//.test(path);
     if ((claude || openai) && aiPolicyHost()) { const err = new Error(`관리자가 정한 AI 주소만 쓸 수 있어 ${claude ? 'Claude' : 'ChatGPT'}로 보내지 않았습니다`); err.status = 403; throw err; }
+    const out = await aiOutbound(body);
     if (typeof aiUseSw === 'function' && aiUseSw()) {
-      const res = await aiSwCall({op: 'request', path, body: body || undefined, key: key && key !== '__SW__' ? key : undefined}, {signal: opts.signal, timeoutMs: opts.timeoutMs});
+      const res = await aiSwCall({op: 'request', path, body: out.body || undefined, key: key && key !== '__SW__' ? key : undefined}, {signal: opts.signal, timeoutMs: opts.timeoutMs});
       if (res && res.aborted) throw Object.assign(new Error('abort'), {name: 'AbortError', aborted: true});
       if (!res || !res.ok) {
         // 옛 확장은 Claude 주소와 키를 모른다.
@@ -342,7 +365,7 @@
         const err = new Error(old ? `확장 프로그램이 ${claude ? 'Claude' : 'ChatGPT'}를 지원하지 않는 예전 판입니다. 최신 확장 파일로 바꾸고 확장 페이지에서 새로고침하세요.` : (res && res.error) || 'AI 요청 실패');
         err.status = old ? 0 : (res && res.status) || 0; err.details = res && res.details; err.extOld = old; throw err;
       }
-      return res.data || {};
+      return out.back(res.data || {});
     }
     const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), opts.timeoutMs || 30000);
     const onStop = () => ctl.abort();
@@ -350,10 +373,10 @@
     try {
       const url = claude ? `${CLAUDE_HOST}/${path.slice(7)}` : openai ? `${OPENAI_HOST}/${path.slice(7)}` : `${AI_HOST}/${path}`;
       const headers = claude ? {'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'} : openai ? {'Authorization': 'Bearer ' + key} : {'x-goog-api-key': key};
-      const r = await fetch(url, {method: body ? 'POST' : 'GET', headers: {...headers, ...(body ? {'Content-Type': 'application/json'} : {})}, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal});
+      const r = await fetch(url, {method: body ? 'POST' : 'GET', headers: {...headers, ...(body ? {'Content-Type': 'application/json'} : {})}, body: body ? JSON.stringify(out.body) : undefined, signal: ctl.signal});
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { const m = aiScrub((j.error && j.error.message) || ('HTTP ' + r.status)); const err = new Error(m); err.status = r.status; throw err; }
-      return j;
+      return out.back(j);
     } finally { clearTimeout(tm); if (opts.signal) opts.signal.removeEventListener('abort', onStop); }
   }
   // Gemini 형식 본문으로 한 번 답을 받는다. Claude면 오가는 형식을 바꾼다. 답은 늘 Gemini 모양이다.
