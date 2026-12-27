@@ -228,7 +228,7 @@ async function openReview(args, previous = null) {
     box.textContent = label + " · " + (number || "문서번호 미등록");
     if (!number) continue;
     const find = node("button", "GW에서 " + label + " 찾기");
-    async function findDocument(attachment = false) {
+    async function findDocument(attachment = kind === "evidence") {
       if (kind === "evidence") {
         evidenceDoc = null;
         comparison.replaceChildren();
@@ -262,11 +262,9 @@ async function openReview(args, previous = null) {
         evidenceDoc = doc;
         const numbers = detectedNumbers(doc.numbers);
         comparison.replaceChildren(numbers);
-        if (doc.attachmentAvailable && !attachment) {
-          comparison.append(action("GW 결과보고 붙임에서 수치 찾기", () => findDocument(true)));
-        }
-        if (attachment && doc.attachment !== "COMPLETE") {
+        if (attachment && doc.attachmentAvailable && doc.attachment !== "COMPLETE") {
           comparison.append(node("p", "붙임 전체를 읽지 못했습니다. 확인한 본문 후보만 표시합니다."));
+          comparison.append(action("GW 결과보고 붙임 다시 읽기", () => findDocument(true)));
         }
         if (doc.approved) {
           const localSource = node("label", "결재 원문에서 받은 HWPX 붙임을 선택해 수치 찾기 ");
