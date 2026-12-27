@@ -209,7 +209,7 @@ async function openReview(args, previous = null) {
   const again = node("button", "KPI 저장 후 다시 확인");
   again.addEventListener("click", () => openReview(args, check));
   choices.append(again);
-  const evidence = node("p");
+  const evidence = node("div");
   const plan = node("p");
   const docYear = node("select");
   docYear.setAttribute("aria-label", "그룹웨어 문서 연도");
@@ -228,6 +228,9 @@ async function openReview(args, previous = null) {
     box.textContent = label + " · " + (number || "문서번호 미등록");
     if (!number) continue;
     const find = node("button", "GW에서 " + label + " 찾기");
+    if (kind === "evidence") {
+      find.title = "검색에 없는 한글 본문은 결재함의 원문 뷰어에서 읽습니다. GW에 열람 기록이 남을 수 있습니다.";
+    }
     async function findDocument(attachment = kind === "evidence") {
       if (kind === "evidence") {
         evidenceDoc = null;
@@ -241,66 +244,83 @@ async function openReview(args, previous = null) {
         id("status").textContent = "KPI 기록이 바뀌어 최신 실적을 표시했습니다. 근거를 다시 확인하세요.";
         return;
       }
-      const doc = response.document;
-      box.replaceChildren(node("span", label + " · " + (doc?.number || number) + " · "));
-      if (!doc?.number) {
-        box.append(node("span", doc?.code === "PROGRAM_UNCONFIRMED"
-          ? "문서와 KPI 사업의 연결 근거를 확인하지 못했습니다."
-          : "현재 GW 계정에서 원문을 확인하지 못했습니다."));
-        return;
-      }
-      const title = (doc.title || "문서") + (doc.date ? " · " + doc.date : "");
-      if (!doc.href) { box.append(node("span", title)); return; }
-      const gwUrl = new URL(doc.href);
-      if (gwUrl.origin !== "https://gw.bwyf.or.kr") { box.append(node("span", title)); return; }
-      const original = node("a", title);
-      original.href = gwUrl.href;
-      original.target = "_blank";
-      original.rel = "noopener";
-      box.append(original);
-      if (kind === "evidence") {
-        evidenceDoc = doc;
-        const numbers = detectedNumbers(doc.numbers);
-        comparison.replaceChildren(numbers);
-        if (attachment && doc.attachmentAvailable && doc.attachment !== "COMPLETE") {
-          comparison.append(node("p", "붙임 전체를 읽지 못했습니다. 확인한 본문 후보만 표시합니다."));
-          comparison.append(action("GW 결과보고 붙임 다시 읽기", () => findDocument(true)));
+      const documents = response.document?.documents ?? [response.document];
+      box.replaceChildren();
+      if (kind === "evidence") comparison.replaceChildren();
+      for (const doc of documents) {
+        const row = node("p", label + " · " + (doc?.number || number) + " · ");
+        box.append(row);
+        if (!doc?.number || doc.code) {
+          const notes = {
+            ACCESS: "결재함에서 확인했으나 현재 계정에 원문 열람 권한이 없습니다.",
+            ORIGINAL: "결재함에서 확인했으나 원문을 읽지 못했습니다.",
+            LIST_UNCONFIRMED: "결재함 검색 범위를 확인하지 못했습니다.",
+            AMBIGUOUS: "같은 번호의 문서가 여러 건입니다.",
+            NUMBER_FORMAT: "등록된 증빙번호 형식을 확인해 주세요.",
+            APPROVAL: "결재 완료를 확인하지 못했습니다.",
+            PROGRAM_UNCONFIRMED: "문서와 KPI 사업의 연결 근거를 확인하지 못했습니다.",
+          };
+          row.append(node("span", notes[doc?.code] || "현재 GW 계정에서 원문을 확인하지 못했습니다."));
+          continue;
         }
-        if (doc.approved) {
-          const localSource = node("label", "결재 원문에서 받은 HWPX 붙임을 선택해 수치 찾기 ");
-          const pickFile = node("input");
-          pickFile.type = "file";
-          pickFile.accept = ".hwpx";
-          pickFile.addEventListener("change", async () => {
-            const file = pickFile.files?.[0];
-            if (!file) return;
-            const local = node("div");
-            comparison.querySelector("[data-local-report]")?.remove();
-            local.setAttribute("data-local-report", "");
-            local.append(node("p", "선택한 파일을 읽는 중입니다."));
-            comparison.append(local);
-            try {
-              const sections = await readHwpx(file);
-              const normalized = (value) => String(value).normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
-              const program = normalized(item.name);
-              if (program.length < 5 || !sections.some(({ lines }) => lines.some((line) => normalized(line).includes(program)))) {
-                throw new Error("선택한 붙임 본문에서 KPI 사업 이름을 확인하지 못했습니다.");
+        const title = (doc.title || "문서") + (doc.date ? " · " + doc.date : "");
+        if (!doc.href) { row.append(node("span", title)); continue; }
+        const gwUrl = new URL(doc.href);
+        if (gwUrl.origin !== "https://gw.bwyf.or.kr") { row.append(node("span", title)); continue; }
+        const original = node("a", title);
+        original.href = gwUrl.href;
+        original.target = "_blank";
+        original.rel = "noopener";
+        row.append(original);
+        if (kind === "evidence") {
+          if (documents.length === 1) evidenceDoc = doc;
+          const evidenceGroup = node("section");
+          if (documents.length > 1) evidenceGroup.append(node("h3", doc.number));
+          evidenceGroup.append(detectedNumbers(doc.numbers));
+          comparison.append(evidenceGroup);
+          if (["TIMEOUT", "UNAVAILABLE", "PARTIAL", "UNREAD"].includes(doc.bodyState)) {
+            evidenceGroup.append(node("p", "결재함에서 원문 정보를 찾았지만 본문 글자를 모두 읽지 못했습니다."));
+          }
+          if (attachment && ["PARTIAL", "LIMIT"].includes(doc.attachment)) {
+            evidenceGroup.append(node("p", "확인 범위 내에서 읽은 본문과 붙임의 수치만 표시합니다."));
+            if (doc.attachmentAvailable) evidenceGroup.append(action("GW 결과보고 붙임 다시 읽기", () => findDocument(true)));
+          }
+          if (doc.approved) {
+            const localSource = node("label", "결재 원문에서 받은 HWPX 붙임을 선택해 수치 찾기 ");
+            const pickFile = node("input");
+            pickFile.type = "file";
+            pickFile.accept = ".hwpx";
+            pickFile.addEventListener("change", async () => {
+              const file = pickFile.files?.[0];
+              if (!file) return;
+              const local = node("div");
+              evidenceGroup.querySelector("[data-local-report]")?.remove();
+              local.setAttribute("data-local-report", "");
+              local.append(node("p", "선택한 파일을 읽는 중입니다."));
+              evidenceGroup.append(local);
+              try {
+                const sections = await readHwpx(file);
+                const normalized = (value) => String(value).normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
+                const program = normalized(item.name);
+                if (program.length < 5 || !sections.some(({ lines }) => lines.some((line) => normalized(line).includes(program)))) {
+                  throw new Error("선택한 붙임 본문에서 KPI 사업 이름을 확인하지 못했습니다.");
+                }
+                const localNumbers = extractResultNumbers({ ...doc, fields: hwpxResultFields(sections) }, result);
+                local.replaceChildren(node("p", "선택한 파일이 원문에 붙은 보고서와 같은지 확인해 주세요."),
+                  detectedNumbers(localNumbers));
+                if (item.unit && item.numerator == null && item.denominator == null && !item.notApplicable) {
+                  local.append(compareField(item, localNumbers.metrics ?? []));
+                }
+              } catch (error) {
+                local.replaceChildren(node("p", error.message));
               }
-              const localNumbers = extractResultNumbers({ ...doc, fields: hwpxResultFields(sections) }, result);
-              local.replaceChildren(node("p", "선택한 파일이 원문에 붙은 보고서와 같은지 확인해 주세요."),
-                detectedNumbers(localNumbers));
-              if (item.unit && item.numerator == null && item.denominator == null && !item.notApplicable) {
-                local.append(compareField(item, localNumbers.metrics ?? []));
-              }
-            } catch (error) {
-              local.replaceChildren(node("p", error.message));
-            }
-          });
-          localSource.append(pickFile);
-          comparison.append(localSource);
-        }
-        if (item.unit && item.numerator == null && item.denominator == null && !item.notApplicable) {
-          comparison.append(compareField(item, doc.numbers?.metrics ?? []));
+            });
+            localSource.append(pickFile);
+            evidenceGroup.append(localSource);
+          }
+          if (item.unit && item.numerator == null && item.denominator == null && !item.notApplicable) {
+            evidenceGroup.append(compareField(item, doc.numbers?.metrics ?? []));
+          }
         }
       }
     }
