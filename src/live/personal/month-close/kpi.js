@@ -103,7 +103,7 @@
 
   async function load(input) {
     const query = new URLSearchParams();
-    for (const key of ["year", "month", "dept"]) if (input[key] != null) query.set(key, input[key]);
+    for (const key of ["year", "month", "dept", "program"]) if (input[key] != null) query.set(key, input[key]);
     const response = await read("/api/personal/month-close?" + query, { "x-bwyf-month-close": "1" });
     if (response.status === 404 && !input.dept) return readVisible(input);
     if (response.status === 404 && input.visibleOnly === true) return readVisible(input);
@@ -112,7 +112,7 @@
     if (!response.ok) throw new Error("UNAVAILABLE");
     const data = await response.json();
     if (data.version !== 1) throw new Error("LAYOUT");
-    for (const item of data.items ?? []) {
+    for (const item of data.items ?? (data.item ? [data.item] : [])) {
       item.href = safePath(item.href);
       if (!item.href) throw new Error("LAYOUT");
     }
