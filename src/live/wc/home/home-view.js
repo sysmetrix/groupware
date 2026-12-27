@@ -110,7 +110,8 @@
     // v1.81: 제목은 늘 같은 '오늘의 업무'가 아니라 지금 상황 한 문장(디자인 원칙 '홈에 적용한 모습'). 날짜와 인사는 그 위 작은 글씨.
     const p = homePersonal();
     const h = typeof R.homeHeadline === 'function' ? R.homeHeadline({loading: !d.loaded && !S.error, error: !d.loaded && !!S.error, overdue: d.mine.filter(x => stateOf(x) === 'overdue').length, urgent: d.urgent, total: d.urgent + d.todo + d.check, personalLate: p && p.late ? p.late.length : 0, personalToday: p && p.today ? p.today.length : 0, taskGaps: d.loaded && d.taskGaps, weekend: day.weekend, nextLabel: day.nextLabel}) : {text: g.sub || '오늘의 업무', tone: g.tone};
-    return `<div class="hm-head">${typeof nameBlindBtn === 'function' ? nameBlindBtn() : ''}<div class="hm-eyebrow">${esc(day.label)}${day.weekend ? ' · 주말' : ''}${g.title ? ' · ' + esc(g.title) : ''}</div><h1 class="hm-headline hm-tone-${esc(h.tone)}">${esc(h.text)}</h1></div>`;
+    const headActs = [d.loaded ? `<button type="button" class="btn sm ghost hm-brief-btn" data-act="homeBriefOpen">${typeof ic === 'function' ? ic('n-report') : ''}브리핑 출력</button>` : '', typeof nameBlindBtn === 'function' ? nameBlindBtn() : ''].filter(Boolean).join('');
+    return `<div class="hm-head"><div class="hm-head-row"><div class="hm-eyebrow">${esc(day.label)}${day.weekend ? ' · 주말' : ''}${g.title ? ' · ' + esc(g.title) : ''}</div>${headActs ? `<div class="hm-head-acts">${headActs}</div>` : ''}</div><h1 class="hm-headline hm-tone-${esc(h.tone)}">${esc(h.text)}</h1></div>`;
   }
 
   // 하루 띠: 08~19시를 한 줄로 놓고 오늘 일정과 내 부재를 칸으로, 지금 시각을 바늘로 보여 준다(계산은 R.homeDayRail).

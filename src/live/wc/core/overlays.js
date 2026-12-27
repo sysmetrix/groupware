@@ -1,7 +1,7 @@
 // GW 비서 · overlays: palette, help, menus
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ---------- overlays: palette, help, menus ----------
-  let palItems = [], palIndex = 0, lastOverlayFocus = null, report;
+  let palItems = [], palIndex = 0, lastOverlayFocus = null;
   // 대화창이 열리면 키보드 초점을 창 안으로 옮기고, 닫을 때 연 버튼으로 돌려준다(closeOverlay가 복원). 창이 직접 초점을 둔 경우는 건드리지 않는다.
   { const ovEl = $('#overlay'); if (ovEl && typeof MutationObserver === 'function') new MutationObserver(() => {
     if (!ovEl.firstElementChild) return;
@@ -30,7 +30,7 @@
     const qq = q.trim();
     const add = (label, hint, run, extra = '', icon = 'play') => cmds.push({label, hint: '', run, icon, text: label + ' ' + hint + ' ' + extra}); // 정해진 명령은 설명문을 보이지 않고 찾는 글자에만 쓴다(이름이 곧 설명)
     const addShown = (label, hint, run, extra = '', icon = 'play') => { add(label, hint, run, extra, icon); cmds[cmds.length - 1].hint = hint; };
-    const VIEW_WORDS = {bbs: '게시판 자료실 회의록 부서게시판 월간업무 행정자료 규정집 공지', docs: '기록물철 문서 찾기 부서 문서 기안 접수 발송 시행 공문 검색 재단 전체', today: '할 일 오늘 긴급 대시보드', approval: '배부 접수 결재 발송 열람 공문 문서유통', mail: '메일 답장 받은메일', search: '검색 찾기', board: '할 일 계획 보드', calendar: '일정 달력 기한', gcal: '구글 일정 캘린더 google calendar 내 일정', gsync: '구글 동기화 캘린더 올리기 등록 연동 근태 출장 시간외', budget: '예산 집행 결의 예실', attendance: '근태 연차 휴가 출근 퇴근', report: '보고서 주간 브리핑 실적', settings: '설정 글자 테마 알림', notifications: '통합알림 알림 안 읽음', people: '조직 사람 직원 조직도 연락처', mytodo: '내 할 일 개인 todo', resource: '회의실 차량 자원 예약', overview: '업무 현황 차트 현황 통계', policy: '정책 국회 법률안 입법예고 청원 청소년 청년 여성 지역 돌봄 인공지능 공공데이터 복지 지원 서비스 법령 조례 인구 뉴스 동향 아동 보육 가족 다문화 장애 노인 세대 교육 진로 일자리 창업 건강 마음 안전 폭력 문화 여가 인권 주거 환경 기후 현장 시설 인증 프로그램 실태조사 행정동 경기도 시군 비교 보고서 근거 개조식 직접 입력'};
+    const VIEW_WORDS = {bbs: '게시판 자료실 회의록 부서게시판 월간업무 행정자료 규정집 공지', docs: '기록물철 문서 찾기 부서 문서 기안 접수 발송 시행 공문 검색 재단 전체', today: '할 일 오늘 긴급 대시보드', approval: '배부 접수 결재 발송 열람 공문 문서유통', mail: '메일 답장 받은메일', search: '검색 찾기', board: '할 일 계획 보드', calendar: '일정 달력 기한', gcal: '구글 일정 캘린더 google calendar 내 일정', gsync: '구글 동기화 캘린더 올리기 등록 연동 근태 출장 시간외', budget: '예산 집행 결의 예실', attendance: '근태 연차 휴가 출근 퇴근', monitor: '업무 흐름 흐름 보고 부서 전체 실적 보고서 브리핑', report: '보고서 주간 월간 부서 보고 실적', settings: '설정 글자 테마 알림', notifications: '통합알림 알림 안 읽음', people: '조직 사람 직원 조직도 연락처', mytodo: '내 할 일 개인 todo', resource: '회의실 차량 자원 예약', overview: '실적 현황 업무 현황 차트 통계', briefing: '점검 브리핑 오늘 브리핑 결과보고 미상신', policy: '정책 국회 법률안 입법예고 청원 청소년 청년 여성 지역 돌봄 인공지능 공공데이터 복지 지원 서비스 법령 조례 인구 뉴스 동향 아동 보육 가족 다문화 장애 노인 세대 교육 진로 일자리 창업 건강 마음 안전 폭력 문화 여가 인권 주거 환경 기후 현장 시설 인증 프로그램 실태조사 행정동 경기도 시군 비교 보고서 근거 개조식 직접 입력'};
     for (const v of VIEWS) add(`${v.label}`, '화면으로 이동', () => go(v.id), VIEW_WORDS[v.id] || '', VIEW_ICON[v.id]);
     add('연속 처리 시작', '처리할 일을 하나씩', () => startFocus(), '처리 모드');
     add('새로고침', '자료 다시 읽기', () => refresh());
@@ -258,6 +258,7 @@
         ${action('quickDraft','물품매입품의','inbox','data-t="goods"')}
         ${action('openPay','지급·지출 문서','wallet')}
       </div><div class="new-foot"><div class="new-section">기타</div><div class="new-list">
+        ${action('view','업무 실적 보고서','n-report','data-v="report"','new-sub')}
         ${action('openRec','반복 작업 기록기','play','','new-sub')}
         ${action('openUrl','전자결재 전체 양식','ext','data-url="'+esc(GW.links.route(GW.routes.draft))+'" data-title="결재작성"','new-sub')}
         ${action('openUrl','새 메일 쓰기','mail','data-url="'+esc(GW.links.compose('plain'))+'" data-title="새 메일 쓰기"','new-sub')}
@@ -459,101 +460,6 @@
       if (p.found && p.url) { if (openUrl(p.url, {title: p.title})) return; say('문서를 열지 않았습니다.'); return; }
       say(p.reason === 'ambiguous' ? '같은 제목의 문서가 여러 건이라 자동으로 열지 않았습니다.' : '아직 문서번호가 없는 결재 중 문서라 원본을 찾지 못했습니다. 결재·메일의 내 상신문서에서 열어 주세요.');
     } catch (err) { if (!current()) return; say('문서 검색 실패: ' + (err && err.message ? err.message : '다시 시도해 주세요.')); }
-  }  function reportRange(preset, now = new Date()) {
-    const {y,m,d} = R.kstNow(now), base = Date.UTC(y,m-1,d), dow = new Date(base).getUTCDay() || 7;
-    const iso = offset => new Date(base + offset * 86400000).toISOString().slice(0,10);
-    // v1.141: 이번 달(1일~오늘), 지난달(1일~말일). 월간 보고용.
-    if (preset === 'month') return {from: new Date(Date.UTC(y, m - 1, 1)).toISOString().slice(0, 10), to: iso(0)};
-    if (preset === 'lastmonth') return {from: new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10), to: new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10)};
-    if (preset === 'year') return {from: `${y}-01-01`, to: iso(0)};
-    if (preset === 'lastyear') return {from: `${y - 1}-01-01`, to: `${y - 1}-12-31`};
-    return {from: iso(preset === 'last' ? -dow-6 : preset === 'recent' ? -6 : 1-dow), to: iso(preset === 'last' ? -dow-2 : 0)};
-  }
-  function reportPeriodNote(text, range) {
-    if (!text.trim()) return '';
-    const m = text.match(/^\[보고 기간: (\d{8}) ~ (\d{8})\]/m);
-    if (m) {
-      const iso = d => d.slice(0,4) + '-' + d.slice(4,6) + '-' + d.slice(6);
-      const from = iso(m[1]), to = iso(m[2]);
-      const curFrom = range && range.from, curTo = range && range.to;
-      const different = !!(curFrom && curTo && (from !== curFrom || to !== curTo));
-      return '초안 기간: ' + from + ' ~ ' + to + (different ? ' · 조회 기간과 다름(지금 ' + curFrom + ' ~ ' + curTo + ')' : '') + reportAgeNote(text) + (different ? ' — [이 기간으로 초안 만들기]를 누르면 새로 만듭니다' : '');
-    }
-    const p = R.weeklyDraftPeriod(text);
-    if (!p) return '초안에 보고 기간이 표시되어 있지 않습니다.';
-    const md = d => Number(d.slice(5,7)) + '/' + Number(d.slice(8,10));
-    const curLabel = range && range.from && range.to ? md(range.from) + '~' + md(range.to) : '';
-    const different = !!curLabel && p.label !== curLabel;
-    return '초안 기간: ' + p.label + (p.stale ? ' · 지난 초안' : '') + (different ? ' · 조회 기간과 다름(지금 ' + curLabel + ') — [이 기간으로 초안 만들기]를 누르면 새로 만듭니다' : '');
-  }
-  // v1.141: 초안 머리의 '자료 조회 기준' 시각이 한 시간 넘게 지났으면 알려 준다(자료가 그사이 바뀌었을 수 있다).
-  function reportAgeNote(text) {
-    const m = String(text || '').match(/^\[자료 조회 기준: (\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}) KST\]/m);
-    if (!m) return '';
-    const at = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]), mins = Math.round((Date.now() + 9 * 3600000 - at) / 60000);
-    if (!(mins >= 60)) return '';
-    return ' \u00b7 자료는 ' + m[4] + ':' + m[5] + ' 기준(' + (mins >= 1440 ? Math.floor(mins / 1440) + '일' : Math.floor(mins / 60) + '시간') + ' 전)이라 다시 만들면 최신으로 바뀝니다';
-  }
-  function reportEditorSync(range) {
-    const p = $('#wkPeriod');
-    if (p) { const label = reportPeriodNote(S.weekly, range); if (label !== p.textContent) p.textContent = label; p.classList.toggle('stale', /조회 기간과 다름|지난 초안/.test(label)); }
-    for (const el of root.querySelectorAll?.('[data-act="richWeekly"],[data-act="dlWeekly"]') || []) el.disabled = !S.weekly.trim();
-  }
-  function reportState() {
-    if (!report || report.owner !== currentKey) report = {owner: currentKey, range: reportRange('week'), preset: 'week', note: '', busy: false};
-    return report;
-  }
-  function reportPreset(v) {
-    const w = reportState();
-    w.range = reportRange(v); w.preset = v;
-    $('#wkFrom').value = w.range.from; $('#wkTo').value = w.range.to; if (typeof dateFieldSync === 'function') { dateFieldSync('wkFrom'); dateFieldSync('wkTo'); }
-    reportStatus(w, w.busy ? w.note : '');
-  }
-  function reportStatus(w, note) {
-    w.note = note;
-    if (S.view !== 'report') return;
-    const status = $('#wkStatus'), b = root.querySelector('[data-act="mkWeekly"]');
-    if (status) status.textContent = note;
-    for (const el of root.querySelectorAll?.('[data-act="wkPreset"]') || []) { const on = el.dataset.v === w.preset; el.setAttribute('aria-pressed', String(on)); el.classList.toggle('on', on); }
-    reportEditorSync(w.range);
-    if (b) { b.disabled = w.busy; b.textContent = w.busy ? '조회 중…' : '이 기간으로 초안 만들기'; }
-  }
-  async function makeWeekly() {
-    const w = reportState(), {from, to} = w.range;
-    if (w.busy) return;
-    const valid = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
-    if (!valid(from) || !valid(to) || from > to) { reportStatus(w, '시작일과 종료일을 날짜 순서에 맞게 입력하세요.'); return; }
-    if (to > reportRange('week').to) { reportStatus(w, '종료일은 오늘까지 선택할 수 있습니다.'); return; }
-    const range = {from: from.replaceAll('-', ''), to: to.replaceAll('-', '')};
-    const original = S.weekly;
-    if (original.trim() && !(typeof askConfirm === 'function' ? await askConfirm('초안 새로 만들기', '기존 초안을 새로 만들까요? 현재 초안은 조회에 성공한 뒤 복구본으로 보관합니다.', '새로 만들기') : confirm('기존 초안을 새로 만들까요? 현재 초안은 조회에 성공한 뒤 복구본으로 보관합니다.'))) return;
-    const current = () => reportState() === w && getUserKey() === w.owner;
-    w.busy = true; reportStatus(w, '선택한 기간의 상신·접수 자료를 읽고 있습니다.');
-    try {
-      const [sub0, hist] = await Promise.all([GW.submittedRange({from: range.from, to: range.to, size: 1000}), loadRouting()]);
-      if (!current()) return;
-      const sub = {...sub0, docs: sub0.docs.filter(dd => { const dt = String(dd.date || '').replace(/\D/g, '').slice(0, 8); return !dt || (dt >= range.from && dt <= range.to); })};
-      const me = S.raw.principal.name;
-      const receipts = (Array.isArray(hist?.dept) ? hist.dept : []).filter(r => String(r.toEmp).replace(/\s/g, '') === String(me).replace(/\s/g, '') && String(r.date).replace(/-/g, '').slice(0, 8) >= sub.from && String(r.date).replace(/-/g, '').slice(0, 8) <= sub.to);
-      if (S.weekly !== original || w.range.from !== from || w.range.to !== to) { reportStatus(w, '조회 중 기간이나 초안이 바뀌어 기존 글을 유지했습니다.'); return; }
-      const draft = R.weeklyReport({submitted: sub.docs, receipts, me: `${S.raw.principal.deptName} ${me}`, from: sub.from, to: sub.to, extraLines: typeof todoWeeklyFor === 'function' ? todoWeeklyFor(sub.from, sub.to) : []});
-      const recvN = sub.docs.filter(d => d.form === '접수문서').length, recvAll = +(draft.match(/^○ 접수 처리 (\d+)건/m) || [])[1] || 0;
-      const notes = [`상신 ${sub.docs.length - recvN}건`];
-      if (sub0.docs.length >= 1000) notes.push('자료가 1,000건에서 잘려 앞부분이 빠졌을 수 있습니다');
-      const routingPartial = !hist || !Array.isArray(hist.dept) || hist.failed?.includes('dept') || (hist.from && hist.from > range.from) || (hist.to && hist.to < range.to) || (!hist.failed && typeof routingFailedRecently === 'function' && routingFailedRecently());
-      // 전 직원 접수 이력은 최신 500건까지만 읽힌다. 기간 시작이 읽은 가장 오래된 날보다 앞이면 접수 건수가 모자랄 수 있다.
-      const oldest = hist?.capped?.includes('dept') ? hist.dept.reduce((o, r) => { const d = String(r.date || '').replace(/\D/g, '').slice(0, 8); return d && (!o || d < o) ? d : o; }, '') : '';
-      notes.push(!routingPartial && hist?.capped?.includes('dept') && !(oldest && oldest < range.from) ? `접수 이력이 최신 500건에서 잘려 접수 실적이 일부일 수 있음` : routingPartial ? '접수 이력은 조회되지 않았거나 기간이 일부여서 접수 실적이 일부일 수 있음' : `접수 ${recvAll}건`);
-      notes.push('원본과 대조 필요');
-      if (original.trim() && !store.set('weeklyRecovery', {at: Date.now(), text: original})) {
-        reportStatus(w, '복구본을 저장할 수 없어 기존 초안을 유지했습니다.'); return;
-      }
-      S.weekly = `[자료 범위: ${notes.join(' · ')}]\n[자료 조회 기준: ${reportCollectedAt(new Date())}]\n[보고 기간: ${range.from} ~ ${range.to}]\n\n` + draft;
-      if (!saveLocal()) { S.weekly = original; reportStatus(w, '저장할 수 없어 기존 초안을 유지했습니다.'); return; }
-      w.note = '초안을 만들었습니다. 내용을 확인하고 편집하세요.';
-      if (S.view === 'report') { w.busy = false; const active = root.activeElement?.id; renderMain(); $(active === 'wkFrom' || active === 'wkTo' ? '#' + active : '#weekly')?.focus({preventScroll: true}); }
-    } catch (err) { if (current()) reportStatus(w, '자료를 읽지 못했습니다. 기존 초안은 그대로입니다.'); }
-    finally { if (current()) { w.busy = false; reportStatus(w, w.note); } }
   }
 
 

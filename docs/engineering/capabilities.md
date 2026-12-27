@@ -164,10 +164,9 @@
 | 근태·연차 | `get_my_attendance`, `get_leave_status`, `prepare_leave_request` |
 | 예산 집행 | `get_budget`, `get_budget_ledger`, `get_expense_audit` |
 | 결재·메일 | `list_approvals`, `prepare_approval_queue` |
-| 보고 | `get_weekly_summary`, `prepare_draft` |
+| 흐름·보고 | `get_workflow` |
 | 정책 동향 | `get_policy_trends` |
 | 설정 | 설정은 사람이 비서 화면에서만 바꿉니다. |
-| 업무 흐름 | `get_workflow` |
 | 메일 | `list_mail`, `compose_mail` |
 | 알림 | `list_alerts` |
 | 게시판 | `list_board_posts`, `list_notices` |
@@ -179,8 +178,9 @@
 | 자원 예약 | `get_resource_status`, `list_my_reservations`, `reserve_vehicle` |
 | 구글 캘린더 | 구글 캘린더 일정은 밖으로 내보내지 않습니다. |
 | 구글 연동 | 구글 캘린더 일정은 밖으로 내보내지 않습니다. |
-| 오늘 브리핑 | `run_briefing` |
-| 업무 현황 | `get_overview`, `get_weekly_summary` |
+| 실적·현황 | `get_overview`, `get_weekly_summary` |
+| 보고서 작성 | `get_weekly_summary`, `prepare_draft` |
+| 점검·브리핑 | `run_briefing` |
 
 ## 그룹웨어 조회 함수별
 

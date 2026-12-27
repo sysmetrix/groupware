@@ -5,7 +5,7 @@
 (async () => {
   const SIDEBAR = [
     ['home', '홈'], ['today', '할 일'], ['calendar', '일정·예약'], ['attendance', '근태·연차'], ['budget', '예산 집행'],
-    ['approval', '결재·메일'], ['report', '보고'], ['policy', '정책 동향'], ['settings', '설정'], ['monitor', '업무 흐름'],
+    ['approval', '결재·메일'], ['monitor', '흐름·보고'], ['policy', '정책 동향'], ['settings', '설정'],
   ];
   // [상위 메뉴, 화면 id, 이름, 여는 버튼 선택자, 고른 상태 속성]. 출처만 바꾸는 화면(개인 ToDo, 구글 캘린더)은 탭이 아니라 눌림 버튼이다.
   const tabSel = id => `button[role="tab"][data-act="view"][data-v="${id}"]`;
@@ -14,7 +14,7 @@
     ['calendar', 'resource', '자원 예약', tabSel('resource'), 'aria-selected'], ['calendar', 'gcal', '구글 캘린더', 'button[aria-pressed][data-act="view"][data-v="gcal"]', 'aria-pressed'],
     ['approval', 'mail', '메일', tabSel('mail'), 'aria-selected'], ['approval', 'notifications', '알림', tabSel('notifications'), 'aria-selected'],
     ['approval', 'bbs', '게시판', tabSel('bbs'), 'aria-selected'], ['approval', 'search', '통합검색', tabSel('search'), 'aria-selected'], ['approval', 'docs', '결재문서 찾기', tabSel('docs'), 'aria-selected'], ['approval', 'people', '사람·조직', tabSel('people'), 'aria-selected'],
-    ['report', 'briefing', '오늘 브리핑', tabSel('briefing'), 'aria-selected'], ['report', 'overview', '현황 차트', tabSel('overview'), 'aria-selected'], ['settings', 'gsync', '구글 연동', tabSel('gsync'), 'aria-selected'],
+    ['monitor', 'overview', '실적·현황', tabSel('overview'), 'aria-selected'], ['monitor', 'report', '보고서 작성', tabSel('report'), 'aria-selected'], ['monitor', 'briefing', '점검·브리핑', tabSel('briefing'), 'aria-selected'], ['settings', 'gsync', '구글 연동', tabSel('gsync'), 'aria-selected'],
   ];
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const checks = [];

@@ -65,7 +65,7 @@ test('화면: 로그인 대기는 읽기에 성공하면 오류 기록에서 지
 });
 
 test('오늘 브리핑: 완료·숨김·미룬 일을 빼고 홈과 같은 건수를 쓴다', () => {
-  const s = src('wc/settings/report-settings.js'), a = s.indexOf('  function briefData()'), b = s.indexOf('  const briefExportHtml');
+  const s = src('wc/report/report-state.js'), a = s.indexOf('  function briefData()'), b = s.indexOf('  const briefExportHtml');
   const actions = [{key: 'a', state: 'todo', area: '메일'}, {key: 'b', state: 'todo', area: '메일'}, {key: 'c', state: 'urgent', area: '결재'}, {key: 'd', state: 'wait', area: '결재'}, {key: 'e', state: 'info', scope: 'ref', area: '결재'}, {key: 'z', state: 'todo', area: '메일'}];
   const S = {a: {actions, deadlines: [{key: 'b'}, {key: 'c'}, {key: 'x'}], summary: {leaveRemaining: 1, ref: 1, mine: {total: 4, byArea: {결재: 1, 메일: 3}}}}};
   const r = vm.runInNewContext("'use strict';" + s.slice(a, b) + ';briefData()', {S, isHidden: k => k === 'b', resurfaced: () => false, isSnoozed: k => k === 'z', stateOf: x => x.state});

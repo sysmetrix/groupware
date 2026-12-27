@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
-const overlays = readFileSync(new URL('../src/live/wc/core/overlays.js', import.meta.url), 'utf8');
-const settingsSrc = readFileSync(new URL('../src/live/wc/settings/report-settings.js', import.meta.url), 'utf8');
+const rpState = readFileSync(new URL('../src/live/wc/report/report-state.js', import.meta.url), 'utf8');
+const editorSrc = readFileSync(new URL('../src/live/wc/report/report-editor.js', import.meta.url), 'utf8');
 
-const fnBlock = overlays.slice(
-  overlays.indexOf('  function reportPeriodNote('),
-  overlays.indexOf('  function reportState('),
+const fnBlock = rpState.slice(
+  rpState.indexOf('  function reportAgeNote('),
+  rpState.indexOf('  function reportState('),
 );
 
 function makeHarness(draftPeriodFn) {
@@ -50,8 +50,8 @@ function makeHarness(draftPeriodFn) {
   };
 }
 
-// report-settings.js의 초기 렌더 stale 판정 정규식 추출
-const settingsStaleMatch = settingsSrc.match(/id="wkPeriod"[^>]*?(\/[^/]+\/)\.test\(reportPeriodNote/);
+// report-editor.js의 초기 렌더 stale 판정 정규식 추출
+const settingsStaleMatch = editorSrc.match(/const stale = (\/[^/]+\/)\.test\(periodNote\)/);
 const settingsStaleRe = settingsStaleMatch ? new RegExp(settingsStaleMatch[1].slice(1, -1)) : null;
 
 test('빈 초안과 기간 없는 초안은 기존 문구를 유지하고 stale이 켜지지 않는다', () => {

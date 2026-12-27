@@ -65,35 +65,39 @@ for (const c of CASES) {
     assert.ok(calls.rich.tsv.split('\n').at(-1).split('\t').includes(c.expectedCsv));
   });
 
-  test(`${c.name}: 예산 차트(단일·복수 사업)가 budgetRate를 쓴다`, () => {
-    const chartsSrc = readWc('core/charts.js');
+  test(`${c.name}: 실적·현황 예산 요약(단일·복수 사업)이 budgetRate를 쓴다`, async () => {
+    const RM = await import('../src/live/report-model.mjs');
+    const stateSrc = readWc('report/report-state.js'), dashSrc = readWc('report/report-dash.js');
     const makeProj = (id, label) => ({
       project: id, label, error: false,
       rows: [row('관', 'G1', label, 'G1'), row('세', 'S1', '운영비', 'G1|S1')],
     });
-    const runChart = projects => {
+    const runOverview = projects => {
       const ctx = vm.createContext({
-        R, esc, won, pct, pgh: () => '', ddayText: () => '', ymd8: s => s, today: () => '2026-12-22',
+        R: {...R, ...RM}, esc, won, pct, pgh: () => '', segBar: () => '', ddayText: () => '', ymd8: s => s, today: () => '2026-12-22',
+        currentKey: 'u', getUserKey: () => 'u', root: {}, $: () => null, GW: {}, store: {get: () => []},
         S: {
+          view: 'overview',
           a: {budget: {elapsedPct: 90, projects}, deadlines: [], anomalies: [], approval: {lists: {}, counts: []}},
           settings: {budget: projects.map(p => ({project: p.project, label: p.label}))},
           raw: {data: {}}, history: [],
         },
       });
-      return vm.runInContext(`${chartsSrc}\nchartBudget();`, ctx);
+      vm.runInContext(`${stateSrc}\n${dashSrc}`, ctx);
+      const w = ctx.reportState();
+      w.cache = {key: '20261201:20261222', docs: [], receipts: [], dept: null, at: Date.now(), err: ''};
+      return ctx.vOverview();
     };
 
-    const single = runChart([makeProj('P1', '시험사업')]);
-    assert.ok(single.includes(`aria-label="시험사업 집행률 ${c.expectedText}"`), single);
-    assert.ok(single.includes(`집행 ${c.expectedText} (`), single);
-    assert.ok(single.includes(`>${c.expectedText}</text>`), single);
-    assert.ok(single.includes(`<td>${c.expectedText}</td>`), single);
-    if (c.expected < 100) assert.ok(!single.includes('>100%</text>') && !single.includes('100.00%'), single);
+    const single = runOverview([makeProj('P1', '시험사업')]);
+    assert.ok(single.includes('시험사업'), single);
+    assert.ok(single.includes(`<b>${c.expectedText}</b>`), single);
+    if (c.expected < 100) assert.ok(!single.includes('100.00%'), single);
 
-    const multi = runChart([makeProj('P1', '사업A'), makeProj('P2', '사업B')]);
-    assert.ok(multi.includes(`>${c.expectedText}</text>`), multi);
-    assert.ok(multi.includes(`<td>${c.expectedText}</td>`), multi);
-    if (c.expected < 100) assert.ok(!multi.includes('>100%</text>') && !multi.includes('100.00%'), multi);
+    const multi = runOverview([makeProj('P1', '사업A'), makeProj('P2', '사업B')]);
+    assert.ok(multi.includes('사업A') && multi.includes('사업B'), multi);
+    assert.ok(multi.includes(`<b>${c.expectedText}</b>`), multi);
+    if (c.expected < 100) assert.ok(!multi.includes('100.00%'), multi);
   });
 
   test(`${c.name}: 비서 예산 답변(tools-read·quality·tools-more)이 budgetRate를 쓴다`, async () => {
