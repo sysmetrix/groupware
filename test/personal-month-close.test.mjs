@@ -1,0 +1,89 @@
+import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const source = new URL("../src/live/personal/month-close/", import.meta.url);
+const workerSource = await readFile(new URL("worker.mjs", source), "utf8");
+const kpiSource = await readFile(new URL("kpi.js", source), "utf8");
+const panel = "chrome-extension://test/panel.html";
+
+function worker(kpiTabs) {
+  let listener;
+  const calls = [];
+  runInNewContext(workerSource, {
+    URL,
+    chrome: {
+      action: { onClicked: { addListener() {} } },
+      runtime: { getURL: () => panel, onMessage: { addListener: (fn) => { listener = fn; } } },
+      scripting: { executeScript: async () => [{ result: "current-gw" }] },
+      tabs: {
+        get: async () => ({ url: "https://gw.bwyf.or.kr/", windowId: 1 }),
+        query: async () => kpiTabs,
+        sendMessage: async (...args) => { calls.push(args); return { data: { version: 1 } }; },
+      },
+    },
+  });
+  return { listener, calls };
+}
+
+const tab = (id, path = "/confirm") => ({ id, url: "https://bwyf-kpi.vercel.app" + path });
+const request = { type: "month-close-read", gw: 1, month: 11, year: 2026 };
+const send = (listener, message, sender = { url: panel }) =>
+  new Promise((resolve) => listener(message, sender, resolve));
+
+test("KPI 세션이 없거나 탭을 구분할 수 없으면 읽지 않는다", async () => {
+  const signedOut = worker([tab(2, "/login")]);
+  assert.equal((await send(signedOut.listener, request)).code, "KPI_TAB");
+  const multiple = worker([tab(2), tab(3)]);
+  assert.equal((await send(multiple.listener, request)).code, "KPI_MULTIPLE");
+  assert.equal((await send(multiple.listener, { ...request, kpiTab: 4 })).code, "KPI_CHANGED");
+  assert.equal(multiple.calls.length, 0);
+});
+
+test("선택했던 탭에만 부서 상세를 요청하고 일반 웹 페이지의 요청은 막는다", async () => {
+  const session = worker([tab(2), tab(3)]);
+  assert.equal(session.listener(request, { url: "https://gw.bwyf.or.kr/" }, () => {}), false);
+  const response = await send(session.listener, { ...request, dept: "demo", kpiTab: 3, program: "selected-program" });
+  assert.equal(response.kpiTab, 3);
+  assert.equal(session.calls[0][0], 3);
+  assert.equal(session.calls[0][1].program, "selected-program");
+  assert.equal(session.calls[0][2].frameId, 0);
+});
+
+test("KPI 계약이 실패하거나 다른 출처를 실적 링크로 보내면 중지한다", async () => {
+  let listener;
+  let response;
+  runInNewContext(kpiSource, {
+    URL, URLSearchParams, AbortSignal,
+    location: new URL("https://bwyf-kpi.vercel.app/"),
+    fetch: async () => response,
+    chrome: { runtime: { id: "test", onMessage: { addListener: (fn) => { listener = fn; } } } },
+  });
+  const invoke = (payload) => send(listener, payload, { id: "test" });
+  assert.equal((await invoke({ ...request, month: 13 })).code, "MONTH");
+  response = { status: 409, url: "https://bwyf-kpi.vercel.app/api/personal/month-close" };
+  assert.equal((await invoke(request)).code, "YEAR_CHANGED");
+  response = { status: 200, ok: true, url: "https://bwyf-kpi.vercel.app/api/personal/month-close",
+    json: async () => ({ version: 1, items: [{ href: "https://example.org/kpi" }] }) };
+  assert.equal((await invoke(request)).code, "LAYOUT");
+});
+
+test("GW 탭의 계정이나 문서 세션이 바뀌면 KPI와 문서를 조회하지 않는다", async () => {
+  const session = worker([tab(2)]);
+  const result = await send(session.listener, { ...request, gwMarker: "different-gw", kpiTab: 2 });
+  assert.equal(result.code, "GW_CHANGED");
+  assert.equal(session.calls.length, 0);
+});
+
+test("월마감 보고는 확인된 부서만 합산하고 같은 연월의 조회만 비교한다", async () => {
+  const { monthCloseReport } = await import(new URL("report.mjs", source));
+  const counts = { code: "example", name: "예시 부서", dutyCount: 5, unenteredCount: 1,
+    enteredOnlyCount: 1, pendingCount: 1, rejectedCount: 0, approvedCount: 2 };
+  const snapshot = { year: 2026, month: 11, asOf: "2026-12-28T00:00:00.000Z", departments: [counts] };
+  assert.match(monthCloseReport(snapshot), /전체 · 대상 5칸/);
+  assert.match(monthCloseReport(snapshot, { ...snapshot, departments: [{ ...counts, pendingCount: 2 }] }),
+    /이전 조회 대비 확인대기 -1칸/);
+  assert.doesNotMatch(monthCloseReport(snapshot, { ...snapshot, year: 2025 }), /이전 조회 대비/);
+  assert.equal(monthCloseReport({ ...snapshot, departments: [{ ...counts, pendingCount: null }] }), "");
+});
