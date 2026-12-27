@@ -406,8 +406,6 @@
     "report": {
       "role": "흐름·보고의 실적·현황, 보고서 작성, 점검·브리핑 및 홈 브리핑 출력",
       "exports": [
-        "briefExportText",
-        "briefHtml",
         "reportEditorSync",
         "reportEnsure",
         "reportState",

@@ -7,8 +7,8 @@ import {fileURLToPath} from 'node:url';
 import {assemble, readSources, finalizeChunk} from '../scripts/live-build.mjs';
 import {stubSource, SHA_TOKEN} from '../scripts/lib/policy-chunk.mjs';
 
-const EXPORTS = ['polAgeInput', 'polCustomInput', 'polFilterInput', 'polInsightInput', 'polMemoInput', 'polSecChange', 'policyGovNews', 'policyGovRefresh', 'policyHomeHtml', 'policyHomeKick', 'policyHomeTopic', 'policyNavCount', 'policySyncIngest', 'vPolicy', 'openRecorder', 'recAbort', 'recPopup', 'recPrep'];
-const BROWSER = new Set(['AbortController', 'Array', 'Blob', 'Boolean', 'CSS', 'Date', 'DecompressionStream', 'Error', 'JSON', 'Map', 'Math', 'MutationObserver', 'Number', 'Object', 'Promise', 'Response', 'Set', 'String', 'TextDecoder', 'URL', 'URLSearchParams', 'Uint8Array', 'WeakMap', 'WeakSet', '__polKey', 'clearInterval', 'clearTimeout', 'confirm', 'document', 'encodeURIComponent', 'fetch', 'getComputedStyle', 'setInterval', 'setTimeout', 'undefined', 'window']);
+const EXPORTS = ['reportEditorSync', 'reportEnsure', 'reportState', 'reportStatus', 'vBriefing', 'vOverview', 'vReport', 'polAgeInput', 'polCustomInput', 'polFilterInput', 'polInsightInput', 'polMemoInput', 'polSecChange', 'policyGovNews', 'policyGovRefresh', 'policyHomeHtml', 'policyHomeKick', 'policyHomeTopic', 'policyNavCount', 'policySyncIngest', 'vPolicy', 'openRecorder', 'recAbort', 'recPopup', 'recPrep'];
+const BROWSER = new Set(['NaN', 'AbortController', 'Array', 'Blob', 'Boolean', 'CSS', 'Date', 'DecompressionStream', 'Error', 'JSON', 'Map', 'Math', 'MutationObserver', 'Number', 'Object', 'Promise', 'Response', 'Set', 'String', 'TextDecoder', 'URL', 'URLSearchParams', 'Uint8Array', 'WeakMap', 'WeakSet', '__polKey', 'clearInterval', 'clearTimeout', 'confirm', 'document', 'encodeURIComponent', 'fetch', 'getComputedStyle', 'setInterval', 'setTimeout', 'undefined', 'window']);
 
 const asmSources = await readSources(fileURLToPath(new URL('..', import.meta.url)));
 const asm = assemble(asmSources, {chunk: true});
@@ -173,4 +173,42 @@ test('기록기 자리표시: 묶음이 없으면 멈추기·새 창 따라가�
   const no = await stubEnv({text, fail: true}); await run(no, 'a'.repeat(64));
   await no.rec.openRecorder(); assert.match(no.toasts.at(-1), /반복 작업 기록기를 불러오지 못했습니다/);
   no.toasts.length = 0; await no.HOME_ACTS.recPlay(null, 'x', null); assert.deepEqual(no.toasts.length, 1); assert.match(no.toasts[0], /반복 작업 기록기/, '정책 동향이 아니라 기록기라고 알린다');
+});
+
+// ---------- v1.267: 흐름·보고 화면도 같은 묶음에 싣는다 ----------
+test('흐름·보고: 화면 조각과 계산 모듈은 묶음에만 있고, 묶음 안의 계산은 본 번들 함수를 R 에서 꺼내 쓴다', () => {
+  for (const n of ['function reportBuildStructured(', 'function makeWeekly(', 'function openHomeBriefModal(']) { assert.ok(asm.policyChunk.src.includes(n), n + ' 묶음'); assert.ok(!asm.bundle.includes(n), n + ' 본 번들'); }
+  const uses = asm.policyChunk.src.match(/const \{([^}]*)\} = R;/)[1].split(', ');
+  for (const n of ['tdMetaCompose', 'cleanTitle', 'budgetRate', 'deptGraph']) { assert.ok(uses.includes(n), n); assert.ok(asm.shipped.includes(n), n + ' 은 본 번들 R 에도 있어야 한다'); }
+  assert.deepEqual(uses.filter(n => !asm.shipped.includes(n)), []);
+  for (const n of ['homeBriefOpen', 'richBrief', 'mkWeekly', 'dlWeeklyHwpx']) assert.ok(asm.policyChunk.acts.includes(n), n);
+});
+
+test('흐름·보고 자리표시: 받는 동안 안내를 보이고, 받으면 그 화면을 다시 그리며, 실패하면 다시 시도를 보인다', async () => {
+  const text = 'window.BWYFGW_POLCH = function (B) { return {vReport: () => "<p>보고서</p>", vOverview: () => "<p>실적</p>", vBriefing: () => "<p>브리핑</p>", reportEnsure: () => "읽음"}; };';
+  const hash = crypto.createHash('sha256').update(text).digest('hex');
+  const load = (ctx, sha) => vm.runInContext(`(function(){ ${stubSource({exports: EXPORTS, acts: ['homeBriefOpen', 'mkWeekly'], needs: [], usesKey: false}).split(SHA_TOKEN).join(sha)}\nthis.rp = {vReport, vOverview, vBriefing, reportEnsure, reportState, polChunkLoad}; }).call(this)`, ctx);
+  for (const [view, name, done] of [['report', 'vReport', '보고서'], ['overview', 'vOverview', '실적'], ['briefing', 'vBriefing', '브리핑']]) {
+    const c = await stubEnv({text}); c.S.view = view; load(c, hash);
+    assert.equal(c.rp.reportEnsure(), undefined); assert.equal(c.rp.reportState(), undefined);
+    assert.match(c.rp[name](), /불러오는 중/); await c.rp.polChunkLoad();
+    assert.ok(c.painted.includes('main'), '받으면 다시 그린다'); assert.equal(c.rp[name](), `<p>${done}</p>`); assert.equal(c.rp.reportEnsure(), '읽음');
+  }
+  const no = await stubEnv({text, fail: true}); no.S.view = 'report'; load(no, hash);
+  no.rp.vReport(); await assert.rejects(no.rp.polChunkLoad()); assert.ok(no.painted.includes('main'));
+  no.fetched = ''; assert.match(no.rp.vReport(), /화면을 불러오지 못했습니다[\s\S]*polChunkRetry/); assert.equal(no.fetched, '', '실패한 뒤 다시 그릴 때마다 또 받지 않는다');
+  await no.HOME_ACTS.mkWeekly(null, '', null); assert.match(no.toasts.at(-1), /보고 화면을 불러오지 못했습니다/);
+});
+
+test('오늘 브리핑 자리표시: 받는 중임을 알리고 연 뒤, 그 사이 계정이나 연 창이 바뀌면 열지 않는다', async () => {
+  const text = 'window.BWYFGW_POLCH = function (B) { B.HOME_ACTS.homeBriefOpen = () => { B.HOME_ACTS.opened = (B.HOME_ACTS.opened || 0) + 1; }; return {}; };';
+  const hash = crypto.createHash('sha256').update(text).digest('hex');
+  const run = async change => {
+    const c = await stubEnv({text}); let m = 0; c.overlayMark = () => m; c.overlayLive = x => x === m;
+    vm.runInContext(`(function(){ ${stubSource({exports: [], acts: ['homeBriefOpen'], needs: ['HOME_ACTS'], usesKey: false}).split(SHA_TOKEN).join(hash)} }).call(this)`, c);
+    const w = c.HOME_ACTS.homeBriefOpen(null, '', null); assert.match(c.toasts[0], /브리핑을 불러오는 중/); change(c, v => { m = v; }); await w; return c.HOME_ACTS.opened || 0;
+  };
+  assert.equal(await run(() => {}), 1);
+  assert.equal(await run(c => { c.currentKey = 'b'; }), 0);
+  assert.equal(await run((c, set) => set(5)), 0);
 });

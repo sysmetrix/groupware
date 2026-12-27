@@ -7,7 +7,9 @@ import {parseFragment, walk} from './js-ast.mjs';
 export const POLICY_DIR = 'policy/';
 // v1.261: 반복 작업 기록기도 같은 묶음에 싣는다(처음 쓸 때만 필요하다). 위험 단추 판정과 저장한 작업 목록(safety/recorder-guard.js)은 본 번들에 남긴다.
 export const RECORDER_PARTS = ['safety/recorder-target.js', 'safety/recorder.js', 'safety/recorder-view.js', 'safety/recorder-run.js', 'safety/recorder-actions.js'];
-const late = f => f.startsWith(POLICY_DIR) || RECORDER_PARTS.includes(f);
+// v1.267: 흐름·보고 화면(실적·현황, 보고서 작성, 점검·브리핑)도 그 화면을 열 때만 필요해 같은 묶음에 싣는다.
+export const REPORT_DIR = 'report/';
+const late = f => f.startsWith(POLICY_DIR) || f.startsWith(REPORT_DIR) || RECORDER_PARTS.includes(f);
 // 글자 묶음(PACK_MIN_CHARS=13자 이상은 압축 묶음 안으로 들어가 찾을 수 없다)에 들어가지 않도록 13자보다 짧게 둔다.
 export const SHA_TOKEN = '@@PCSHA@@';
 // 본 번들에서 값이 바뀌는 이름(let)은 값 복사가 아니라 호출로 읽는다: 이름 → 묶음 안에서 대신 쓸 식.
@@ -21,6 +23,11 @@ const STUBS = {
     if (!POLCH.err) polChunkLoad().catch(() => {});
     return pgh('정책 동향') + (POLCH.err ? '<div class="empty pol-empty"><b>정책 동향을 불러오지 못했습니다</b>' + esc(POLCH.err) + '<div class="acts" style="justify-content:center"><button class="btn sm" data-act="polChunkRetry">다시 시도</button></div></div>' : '<div class="empty pol-empty" role="status">정책 동향을 불러오는 중입니다.</div>');
   }`,
+  // 흐름·보고: 화면은 받는 동안의 안내를 보이고, 받으면 그 화면을 다시 그린다(다시 그릴 때 reportEnsure 가 자료를 읽는다). 입력칸은 화면이 있어야 생기므로 묶음이 이미 있다.
+  vOverview: `function vOverview() { return POLCH.ex ? POLCH.ex.vOverview() : lateView('실적·현황'); }`,
+  vReport: `function vReport() { return POLCH.ex ? POLCH.ex.vReport() : lateView('보고서 작성'); }`,
+  vBriefing: `function vBriefing() { return POLCH.ex ? POLCH.ex.vBriefing() : lateView('점검·브리핑'); }`,
+  reportEnsure: `function reportEnsure() { if (POLCH.ex) return POLCH.ex.reportEnsure(); }`,
   policyHomeHtml: `function policyHomeHtml() { return POLCH.ex ? POLCH.ex.policyHomeHtml() : ''; }`,
   policyHomeKick: `function policyHomeKick() { return POLCH.ex ? POLCH.ex.policyHomeKick() : polChunkLoad().then(() => POLCH.ex.policyHomeKick(), () => {}); }`,
   policyHomeTopic: `function policyHomeTopic() { return POLCH.ex ? POLCH.ex.policyHomeTopic() : R.OUTLOOK_DEFAULT_TOPIC; }`,
@@ -34,7 +41,7 @@ const STUBS = {
   policyNavCount: `function policyNavCount() { return POLCH.ex ? POLCH.ex.policyNavCount() : null; }`,
   policySyncIngest: `function policySyncIngest(...a) { if (POLCH.ex) return POLCH.ex.policySyncIngest(...a); POLCH.ingest = a; POLCH.key = currentKey; }`,
 };
-const INPUT_STUB = /^(pol[A-Za-z]*Input|polSecChange)$/; // 정책 화면 입력칸 이벤트(화면이 있어야 일어나므로 묶음이 이미 있다)
+const INPUT_STUB = /^(pol[A-Za-z]*Input|polSecChange|report(State|Status|EditorSync))$/; // 정책·보고 화면 입력칸 이벤트(화면이 있어야 일어나므로 묶음이 이미 있다)
 
 function scan(src) {
   const ast = parseFragment(src);
@@ -70,6 +77,11 @@ export function stubSource({exports, acts, needs, usesKey}) {
   const stubs = exports.map(n => STUBS[n] || `function ${n}(...a) { return POLCH.ex ? POLCH.ex.${n}(...a) : undefined; }`);
   const bridge = [...needs, ...(usesKey ? ['__polKey: () => currentKey'] : [])].join(', ');
   return `const POLCH = {sha: '${SHA_TOKEN}', ex: null, p: null, err: '', ingest: null};
+const lateShown = () => ['policy', 'overview', 'report', 'briefing'].includes(S.view);
+function lateView(name) {
+  if (!POLCH.err) polChunkLoad().catch(() => {});
+  return pgh(name) + (POLCH.err ? '<div class="empty pol-empty"><b>화면을 불러오지 못했습니다</b>' + esc(POLCH.err) + '<div class="acts" style="justify-content:center"><button class="btn sm" data-act="polChunkRetry">다시 시도</button></div></div>' : '<div class="empty pol-empty" role="status">화면을 불러오는 중입니다.</div>');
+}
 function polBridge() { return {${bridge}}; }
 function polChunkLoad() {
   if (POLCH.ex) return Promise.resolve(POLCH.ex);
@@ -88,17 +100,17 @@ function polChunkLoad() {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         src = await r.text();
       } finally { clearTimeout(to); }
-      if (await hex(src) !== POLCH.sha) throw new Error('정책 동향 묶음의 무결성을 확인하지 못했습니다');
+      if (await hex(src) !== POLCH.sha) throw new Error('추가 화면 묶음의 무결성을 확인하지 못했습니다');
       try { if (window.caches) { const c = await caches.open('bwyfgw-pol'); for (const k of await c.keys()) await c.delete(k); await c.put(key, new Response(src, {headers: {'content-type': 'text/javascript; charset=utf-8'}})); } } catch {}
     }
     (0, eval)(src);
     const make = window.BWYFGW_POLCH;
     delete window.BWYFGW_POLCH;
-    if (typeof make !== 'function') throw new Error('정책 동향 묶음을 실행하지 못했습니다');
+    if (typeof make !== 'function') throw new Error('추가 화면 묶음을 실행하지 못했습니다');
     POLCH.ex = make(polBridge());
     if (POLCH.ingest) { const a = POLCH.ingest; POLCH.ingest = null; if (POLCH.key === currentKey) try { POLCH.ex.policySyncIngest(...a); } catch (e) { logError('policy.chunk', e.message); } }
     return POLCH.ex;
-  })().then(ex => { renderNav(); if (S.view === 'home') homeInfoRefresh(); else if (S.view === 'policy') renderMain(); return ex; }, e => { POLCH.err = String((e && e.message) || e); POLCH.p = null; if (S.view === 'policy') renderMain(); throw e; });
+  })().then(ex => { renderNav(); if (S.view === 'home') homeInfoRefresh(); else if (lateShown()) renderMain(); return ex; }, e => { POLCH.err = String((e && e.message) || e); POLCH.p = null; if (lateShown()) renderMain(); throw e; });
   return POLCH.p;
 }
 ${stubs.join('\n')}
@@ -107,9 +119,9 @@ const recLateFail = () => { toast('반복 작업 기록기를 불러오지 못�
 let recLateSeq = 0;
 const recLateTicket = () => { const my = ++recLateSeq, key = currentKey, mark = typeof overlayMark === 'function' ? overlayMark() : 0; return () => my === recLateSeq && key === currentKey && (typeof overlayMark !== 'function' || !overlayMark() || overlayLive(mark)); }; // 그 사이 다른 창을 열었으면 그 창을 닫지 않는다
 function recLate(n, ...a) { if (POLCH.ex) return POLCH.ex[n](...a); const live = recLateTicket(); toast('반복 작업 기록기를 불러오는 중입니다.'); return polChunkLoad().then(ex => (live() ? ex[n](...a) : undefined), recLateFail); }
-HOME_ACTS.polChunkRetry = () => { POLCH.err = ''; polChunkLoad().catch(() => {}); if (S.view === 'policy') renderMain(); };
+HOME_ACTS.polChunkRetry = () => { POLCH.err = ''; polChunkLoad().catch(() => {}); if (lateShown()) renderMain(); };
 for (const n of ${JSON.stringify([...acts].sort())}) {
-  const lazy = (el, v, e) => { const rec = /^(openRec|rec[A-Z])/.test(n), key = currentKey, live = rec ? recLateTicket() : () => key === currentKey; return polChunkLoad().then(() => { if (!live()) return; const h = HOME_ACTS[n]; if (typeof h === 'function' && !h.lazy) return h(el, v, e); }, () => { if (rec) return recLateFail(); toast('정책 동향을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }); };
+  const lazy = (el, v, e) => { const rec = /^(openRec|rec[A-Z])/.test(n), brief = n === 'homeBriefOpen' || n === 'richBrief', key = currentKey, live = rec || brief ? recLateTicket() : () => key === currentKey; if (brief) toast('브리핑을 불러오는 중입니다.'); return polChunkLoad().then(() => { if (!live()) return; const h = HOME_ACTS[n]; if (typeof h === 'function' && !h.lazy) return h(el, v, e); }, () => { if (rec) return recLateFail(); toast((/^(pol|hmPol)/.test(n) ? '정책 동향을' : '보고 화면을') + ' 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }); };
   lazy.lazy = 1;
   HOME_ACTS[n] = lazy;
 }
@@ -132,7 +144,7 @@ export function planPolicyChunk(parts, template, {packLongStrings, packCss}, mod
   let modelCode = '';
   if (model) {
     const body = packLongStrings(model.body, ctexts, 'policy-model.mjs');
-    modelCode = `const __PM = (function (R) {\nconst {tdMetaCompose} = R;\n${body}\nreturn {${model.exports.join(', ')}};\n})(__R0);\nconst R = Object.freeze({...__R0, ...__PM});\n`;
+    modelCode = `const __PM = (function (R) {\nconst {${model.uses.join(', ')}} = R;\n${body}\nreturn {${model.exports.join(', ')}};\n})(__R0);\nconst R = Object.freeze({...__R0, ...__PM});\n`;
   } // 0번 칸은 본 번들에서 CSS 자리라 여기서도 비워 둔다(같은 해독기를 쓴다)
   for (const p of cs) p.src = packLongStrings(p.src, ctexts, p.file);
   const mainScan = mainParts.map(p => scan(p.src));

@@ -125,3 +125,30 @@ test('inflate: stored, fixed and dynamic blocks and long matches all restore', (
   const samples = ['a', 'é가😀\n', 'a'.repeat(1000), '반복😀'.repeat(30000), Array.from({length: 40000}, (_, i) => String.fromCodePoint(33 + (i * 7919) % 50000)).join('')];
   for (const s of samples) for (const o of [{level: 0}, {level: 9}, {level: 9, strategy: zlib.constants.Z_FIXED}, {level: 9, strategy: zlib.constants.Z_HUFFMAN_ONLY}, {level: 1, memLevel: 1}]) assert.ok(run(zlib.deflateRawSync(Buffer.from(s), o)) === s, JSON.stringify(o) + ' ' + s.length);
 });
+
+// ---------- v1.267: 계산 모듈의 긴 글자와 짧은 한글도 묶는다 ----------
+import {assemble, finalizeChunk, CHANGELOG_SHIP, PACK_MIN_BYTES} from '../scripts/live-build.mjs';
+
+test('짧은 한글은 바이트로 재어 묶고, 영문 자리표시와 짧은 글자는 그대로 둔다', () => {
+  const src = "  const a = '처리할 결재'; const b = '짧은'; const c = '/*@WC_CSS@*/'; const d = '@@PCSHA@@'; const e = `대기 문서`; this.v = {a, b, c, d, e};";
+  const texts = ['css'], packed = packLongStrings(src, texts, 'test.js');
+  assert.ok(PACK_MIN_BYTES > 12, '자리표시(12바이트)보다 커야 한다');
+  assert.deepEqual(texts.slice(1).sort(), ['처리할 결재'].concat(Buffer.byteLength('대기 문서') >= PACK_MIN_BYTES ? ['대기 문서'] : []).sort());
+  assert.ok(packed.includes("'짧은'") && packed.includes("'/*@WC_CSS@*/'") && packed.includes("'@@PCSHA@@'"));
+  assert.deepEqual(fragmentValues(packed, texts), fragmentValues(src, ['css']));
+});
+
+test('계산 모듈: 배포 번들의 R 은 글자를 묶어도 원문 모듈과 같은 값을 돌려준다', async () => {
+  const src = await readSources(), {bundle} = await finalizeChunk(assemble(src, {chunk: true}), {minify: false});
+  const mono = assemble(src, {}).bundle;
+  const briefingOf = b => { const end = b.indexOf('\n})();\n', b.indexOf('window.BWYFGW_REPORT = Object.freeze(')) + 7, start = b.lastIndexOf('\n(() => {\n', b.indexOf('window.BWYFGW_REPORT = Object.freeze(')) + 1; return b.slice(start, end); };
+  const run = b => { const c = {window: {}, console, URL, URLSearchParams, TextEncoder, TextDecoder, Intl}; vm.runInNewContext(briefingOf(b), c); return c.window.BWYFGW_REPORT; };
+  const a = run(bundle), m = run(mono), show = v => (typeof v === 'function' ? 'fn' : JSON.stringify(v, (k, x) => (x instanceof RegExp || Object.prototype.toString.call(x) === '[object RegExp]' ? String(x) : Object.prototype.toString.call(x) === '[object Set]' ? [...x] : x)));
+  assert.ok(briefingOf(bundle).includes('wcPackedText[') && !briefingOf(mono).includes('wcPackedText['));
+  assert.ok(Object.keys(a).length > 500);
+  const same = Object.keys(a).filter(k => k in m); // 묶음이 꺼내 쓰려고 남긴 이름은 한 덩어리 조립의 R 에는 없다
+  assert.ok(same.length > 500);
+  for (const k of same) assert.equal(show(a[k]), show(m[k]), k);
+  assert.ok(a.CHANGELOG.length <= CHANGELOG_SHIP);
+  for (const [k, ...args] of [['chatSystemPrompt', {}], ['reportAiPrompts', 'formal', '□ 실적'], ['chatErrorHint', 429, '', ''], ['chatIntent', '내일 연차 신청해 줘'], ['chatIntent', '예산 집행 현황 알려줘']]) if (a[k]) assert.equal(JSON.stringify(a[k](...args)), JSON.stringify(m[k](...args)), k);
+});

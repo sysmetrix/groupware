@@ -95,7 +95,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // v1.210: 300KB. 사용자 지시 '묻지 말고 완료해' - 주제 비교를 18개 주제로 넓히는 받기·보관·실패 안내.
 // v1.212: 304KB. 사용자 요청 '정부 발표에 새로 고침이 없고 뉴스가 별로 없다' - 부처 보도자료 받기·합치기와 정부 발표만 새로 받는 함수(policy.js·policy-model.mjs) 약 +3KB.
 // v1.261: 400KB. 반복 작업 기록기(화면 조각 5개와 recorder-model.mjs)를 본 번들에서 이 묶음으로 옮겼다. 본 번들은 그만큼 줄었다.
-export const MAX_POLICY_CHUNK_BYTES = 400 * 1024;
+// v1.267: 460KB. 흐름·보고 화면(조각 5개)과 report-model.mjs를 본 번들에서 옮겨 와 약 +60KB. 본 번들은 그만큼 줄었다.
+export const MAX_POLICY_CHUNK_BYTES = 460 * 1024;
 // 2000KB(2026-12-23, 1975KB에서 상향: v1.218.0 구글 캘린더 화면으로 여유가 거의 없던 뒤 기록기의 표·새 창·고르기 칸 기록과 여러 건 실행이 약 +20KB).
 // 2100KB(2026-12-23, 사용자 승인 최적화 1~7번: 2000KB에서 배포 번들이 2,045.8KB(여유 2.2KB, 0.1%)까지 차 기능 한 줄이면 빌드가 멈추는 상태라 다음 수정 여유(약 100KB)를 확보했다. terser passes 3→2로 +44B).
 // v1.235.1(2026-12-25): 상한은 그대로 두고 템플릿의 고정 글자까지 묶어 배포 번들을 2,144.7KB에서 약 1,996KB(천 바이트 단위)로 줄였다. 여유 약 154KB.
@@ -253,6 +254,7 @@ export async function readSources(root = ROOT) {
     // 모듈끼리는 Node용으로 "import {이름} from './x.mjs'"만 쓸 수 있고, 번들에서는 그 줄을 지운다(R1 6단계).
     briefing: [await read('briefing.mjs'), ...(await Promise.all(EXTRA_MODULES.map(f => read(f).catch(() => ''))))].join('\n'),
     recorderModel: await read('recorder-model.mjs').catch(() => ''), // v1.261: 기록기 판정도 묶음으로 간다
+    reportModel: await read('report-model.mjs').catch(() => ''), // v1.267: 흐름·보고 계산도 묶음으로 간다
     policyModel: await read('policy-model.mjs').catch(() => ''), // 묶음 분리(assemble 의 chunk 모드)에서 본 번들 briefing 에서 빼고 정책 묶음에 넣는다
   };
 }
@@ -455,12 +457,15 @@ export function packCss(wcCssSlim) {
 export const PACK_MIN_CHARS = 13;
 // v1.235.1: ${값}이 섞인 템플릿의 고정된 글자(`<div class="…">${x}</div>`의 태그 부분)도 묶는다. 바꾼 자리(${a[1234]})가 약 10바이트라 짧은 글자는 오히려 커져서 바이트로 하한을 둔다.
 export const PACK_SEG_MIN_BYTES = 20;
+// v1.267: 따옴표 글자는 13자보다 짧아도 바이트가 이만큼이면 묶는다(한글은 한 자가 3바이트라 5자부터 이득. 15·18·21·24를 재어 가장 작은 15로 정했다). 영문·숫자만 있는 12자 이하는 바이트도 12 이하라 자리표시(CSS_MARK·SHA_TOKEN)는 여전히 안전하다.
+export const PACK_MIN_BYTES = 15;
 /**
  * 조각 하나에서 긴 글자 상수를 찾아 wcPackedText[i] 로 바꾼다(R2). 구문 트리로 찾으므로 객체 키·지시어·태그 붙은 템플릿은 건드리지 않는다.
  * 같은 글자는 한 번만 넣는다. 바꾼 자리에는 원래 줄바꿈 수만큼 줄을 남겨 오류 줄 번호가 그대로다.
  */
-export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS, segMin = PACK_SEG_MIN_BYTES) {
+export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS, segMin = PACK_SEG_MIN_BYTES, minBytes = min === PACK_MIN_CHARS ? PACK_MIN_BYTES : Infinity) {
   const OFF = '(function boot(){'.length;
+  const long = v => v.length >= min || Buffer.byteLength(v) >= minBytes;
   let ast;
   try { ast = parseFragment(src); } catch { return src; } // 구문 오류는 뒤의 검사가 줄 번호와 함께 알린다
   const reps = [];
@@ -469,9 +474,9 @@ export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS, seg
     // delete '…' 는 값이 아니라 참조가 되면 묶음 칸을 지우므로 건드리지 않는다(R2 독립 검토).
     if (parent && parent.TYPE === 'UnaryPrefix' && parent.operator === 'delete') return;
     let value = null, start, end;
-    if (n.TYPE === 'String' && n.value.length >= min) { start = n.start.pos - OFF; const q = src[start]; if (q !== "'" && q !== '"') return; end = endOf(start, q); value = n.value; }
+    if (n.TYPE === 'String' && long(n.value)) { start = n.start.pos - OFF; const q = src[start]; if (q !== "'" && q !== '"') return; end = endOf(start, q); value = n.value; }
     else if (n.TYPE === 'TemplateString' && n.segments.length === 1 && !(parent && parent.TYPE === 'PrefixedTemplateString')) {
-      const seg = n.segments[0]; if (seg.raw !== seg.value || seg.value.length < min) return;
+      const seg = n.segments[0]; if (seg.raw !== seg.value || !long(seg.value)) return;
       start = n.start.pos - OFF; if (src[start] !== '`') return; end = endOf(start, '`'); value = seg.value;
     } else if (n.TYPE === 'TemplateString' && n.segments.length > 1 && !(parent && parent.TYPE === 'PrefixedTemplateString')) {
       for (const g of n.segments) {
@@ -499,18 +504,21 @@ export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS, seg
 }
 
 /** Assembles the bundle text from sources. Pure: same input, same output. Returns a line map for error reporting. */
-export function assemble({collector, css, parts, template, briefing: briefingSrc, brand, policyModel, recorderModel}, {chunk: wantChunk = false} = {}) {
+export function assemble({collector, css, parts, template, briefing: briefingSrc, brand, policyModel, recorderModel, reportModel}, {chunk: wantChunk = false} = {}) {
   if (parts.length < 10) throw new Error('work center parts missing');
   collector = trimIndentLines(stripCommentLines(collector));
   // v1.174: 묶음 모드에서는 정책 계산 모듈(policy-model.mjs)을 본 번들 briefing 에서 빼 정책 묶음으로 옮긴다. briefing 안에 원문이 정확히 한 번 있을 때만 한다.
   let model = null;
   if (wantChunk && policyModel && briefingSrc.split(policyModel).length === 2) {
     briefingSrc = briefingSrc.split(policyModel).join('');
-    const withRec = !!recorderModel && briefingSrc.split(recorderModel).length === 2;
-    if (withRec) briefingSrc = briefingSrc.split(recorderModel).join('');
-    const m0 = trimIndentLines(stripCommentLines(policyModel + (withRec ? '\n' + recorderModel : ''))).replace(/^import[ \t]*\{[^}\n]*\}[ \t]*from[ \t]*'\.\/[\w-]+\.mjs';[ \t]*$/gm, '');
+    const more = [recorderModel, reportModel].filter(x => x && briefingSrc.split(x).length === 2);
+    for (const x of more) briefingSrc = briefingSrc.split(x).join('');
+    const m0 = trimIndentLines(stripCommentLines([policyModel, ...more].join('\n'))).replace(/^import[ \t]*\{[^}\n]*\}[ \t]*from[ \t]*'\.\/[\w-]+\.mjs';[ \t]*$/gm, '');
     if (/^\s*import\s/m.test(m0)) throw new Error('policy-model.mjs must stay dependency-free to be bundled.');
     model = {body: m0.replace(/^export\s+(?=(async\s+)?function|const|let|class)/gm, ''), exports: [...m0.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z0-9_]+)/gm)].map(x => x[1])};
+    // 모델이 쓰는 본 번들 함수(본 번들 briefing 이 내보내는 이름): 묶음 안에서 R 로 꺼내 쓰고, 본 번들 R 에 강제로 남긴다.
+    const free = new Set(parseFragment(model.body).globals.keys());
+    model.uses = [...briefingSrc.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z0-9_]+)/gm)].map(x => x[1]).filter(n => free.has(n)).sort();
   }
   const trimmedBriefing = trimChangelog(briefingSrc, CHANGELOG_DETAIL, CHANGELOG_SHIP);
   {
@@ -582,11 +590,11 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
   const outside = collector + runner + workcenter + (policyChunk ? policyChunk.src : ''); // 정책 묶음이 R.이름 으로 부르는 순수 함수도 본 번들의 R 에 있어야 한다
   if (model) {
     // 모델이 묶음 안에서 본 번들 R 에서 꺼내 쓰는 이름만 허용한다(그 밖의 자유 변수는 묶음이 실행될 때 ReferenceError 가 되므로 빌드가 멈춘다).
-    const t = parseFragment(model.body), free = t.globals ? [...t.globals.keys()] : [], ok = new Set(['tdMetaCompose', 'Array', 'Boolean', 'Date', 'Error', 'JSON', 'Map', 'Math', 'Number', 'Object', 'Promise', 'RegExp', 'Set', 'String', 'Symbol', 'URL', 'URLSearchParams', 'Intl', 'isFinite', 'isNaN', 'parseFloat', 'parseInt', 'encodeURIComponent', 'decodeURIComponent', 'encodeURI', 'decodeURI', 'undefined', 'NaN', 'Infinity', 'TextEncoder', 'TextDecoder', 'window', 'console']);
+    const t = parseFragment(model.body), free = t.globals ? [...t.globals.keys()] : [], ok = new Set([...model.uses, 'Array', 'Boolean', 'Date', 'Error', 'JSON', 'Map', 'Math', 'Number', 'Object', 'Promise', 'RegExp', 'Set', 'String', 'Symbol', 'URL', 'URLSearchParams', 'Intl', 'isFinite', 'isNaN', 'parseFloat', 'parseInt', 'encodeURIComponent', 'decodeURIComponent', 'encodeURI', 'decodeURI', 'undefined', 'NaN', 'Infinity', 'TextEncoder', 'TextDecoder', 'window', 'console']);
     const extra = free.filter(n => !ok.has(n));
     if (extra.length) throw new Error(`정책 모델이 묶음 안에서 찾을 수 없는 이름을 씁니다: ${extra.slice(0, 8).join(', ')}`);
   }
-  const forced = new Set(model ? ['tdMetaCompose'] : []); // 정책 모델이 묶음 안에서 R 에서 꺼내 쓰는 본 번들 함수
+  const forced = new Set(model ? model.uses : []); // 정책 모델이 묶음 안에서 R 에서 꺼내 쓰는 본 번들 함수
   const shipped = exported.filter(n => PUBLIC_REPORT_API.has(n) || forced.has(n) || new RegExp(`\\b(?:R|BWYFGW_REPORT)\\.${n}\\b`).test(outside));
   if (model) {
     // 옮긴 이름을 본 번들이 아직 부르면 번들이 도는 중에 깨진다: R.이름 참조와 briefing 안의 맨 이름 참조를 모두 막는다.
@@ -595,10 +603,18 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
     const bad = [...model.exports.filter(n => new RegExp(`\\b(?:R|BWYFGW_REPORT)\\.${n}\\b`).test(mainText)), ...[...declared].filter(n => new RegExp(`(?<![\\w$.])${n}(?![\\w$])`).test(briefing))];
     if (bad.length) { const at = n => { for (const [lab, txt] of [['collector', collector], ['runner', runner], ['workcenter', workcenter], ['briefing', briefing]]) { const i = txt.search(new RegExp(`(?<![\\w$])${n}(?![\\w$])`)); if (i >= 0) return `${lab}: …${txt.slice(Math.max(0, i - 60), i + 40).replace(/\n/g, ' ')}…`; } return ''; }; throw new Error(`정책 묶음으로 옮긴 정책 모델 이름을 본 번들이 아직 씁니다: ${[...new Set(bad)].slice(0, 8).map(n => n + ' ← ' + at(n)).join(' | ')}`); }
   }
+  // v1.267: 계산 모듈의 긴 글자(안내 문장·AI 지침)도 화면 조각처럼 압축 묶음에 넣는다. 화면 조각과 범위가 달라 묶음도 따로 둔다.
+  // 이름 참조를 살피는 위 검사가 끝난 뒤에 바꾼다. 배포 조립에서만 하므로 시험·검사가 읽는 기본 조립은 원문 그대로다.
+  let briefingBody = briefing;
+  if (wantChunk) {
+    if (/(?<![\w$])wcPackedText(?![\w$])/.test(briefing)) throw new Error('wcPackedText 는 빌드 전용 이름입니다: briefing');
+    const bt = [''], body = packLongStrings(briefing, bt, 'briefing.mjs');
+    if (bt.length > 1) briefingBody = `const wcPackedText = (${packCss(bt.join('\0'))}).split("\\x00");${body}`;
+  }
   const segs = [
     {label: 'header', text: `/* BWYF groupware live bundle v${version} — generated by scripts/live-build.mjs */\n`},
     {label: 'collector.browser.js', text: `${collector}\n`},
-    {label: 'briefing.mjs', text: `(() => {\n${briefing}\nwindow.BWYFGW_REPORT = Object.freeze({${shipped.join(', ')}});\n})();\n`},
+    {label: 'briefing.mjs', text: `(() => {\n${briefingBody}\nwindow.BWYFGW_REPORT = Object.freeze({${shipped.join(', ')}});\n})();\n`},
     {label: 'runner', text: `${runner}\n`},
     ...wcSegs, {label: 'footer', text: '\n'},
   ];
