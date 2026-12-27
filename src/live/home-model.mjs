@@ -136,7 +136,7 @@ export function homeDayRail(items = [], {nowMin = 540, startH = 8, endH = 19, wo
     if (it.allDay || f === null) { allDay.push(hmoCut(it.label, 24)); continue; }
     const t0 = hmoMin(it.to), t = t0 !== null && t0 > f ? t0 : f + 30;
     if (t <= s || f >= e) { outside++; continue; }
-    blocks.push({left: pct(f), width: +(pct(t) - pct(f)).toFixed(2), label: hmoCut(it.label, 40), time: hmoHm(f) + '~' + hmoHm(t), kind: ['away', 'car', 'ot', 'otp'].includes(it.kind) ? it.kind : 'etc', done: t <= now, fromMin: f, ...(it.url ? {url: String(it.url)} : {}), ...(it.place ? {place: hmoCut(it.place, 40)} : {}), ...(it.reason ? {reason: hmoCut(it.reason, 80)} : {})});
+    blocks.push({left: pct(f), width: +(pct(t) - pct(f)).toFixed(2), label: hmoCut(it.label, 40), time: hmoHm(f) + '~' + hmoHm(t), kind: ['away', 'car', 'ot', 'otp'].includes(it.kind) ? it.kind : 'etc', done: t <= now, fromMin: f, ...(it.url ? {url: String(it.url)} : {}), ...(it.place ? {place: hmoCut(it.place, 40)} : {}), ...(it.reason ? {reason: hmoCut(it.reason, 80)} : {}), ...(it.ref >= 0 ? {ref: it.ref} : {})});
   }
   blocks.sort((a, b) => a.fromMin - b.fromMin || b.width - a.width);
   const next = blocks.find(b => b.fromMin > now) || null;
@@ -176,6 +176,19 @@ export function homeFreeGaps(items = [], {startMin = 540, endMin = 1080, nowMin 
   }
   if (e - cur >= minMin) out.push([cur, e]);
   return out.map(([a, b]) => ({from: hmoHm(a), to: hmoHm(b), min: b - a}));
+}
+
+/**
+ * 하루 띠의 한 시각에 걸린 것: 내 일정(m)·자리 비움(a)·근무(w)·자원(r)과 빈 시간. 칸은 {id, k, who, name, f, t}(분, 끝은 넣지 않음), who는 사람마다 다른 값.
+ * 확인하지 못한 것(sched·team이 거짓)은 없다고 하지 않는다. at은 걸린 칸의 id.
+ */
+export function homeRailAtMin(min, {spans = [], free = [], sched = true, team = true} = {}) {
+  const m = Math.trunc(hmoN(min)), hit = spans.filter(x => x.f <= m && m < x.t), of = k => hit.filter(x => x.k === k), gap = free.findIndex(g => g[0] <= m && m < g[1]);
+  const people = k => { const u = [...new Map(of(k).map(x => [x.who, x.name])).values()]; return u.length ? `${u.length}명(${u.slice(0, 3).join('·')}${u.length > 3 ? ` 외 ${u.length - 3}` : ''})` : ''; };
+  const mine = of('m'), away = people('a'), work = people('w'), res = of('r').length;
+  return {time: hmoHm(m), at: [...hit.map(x => x.id), ...(gap >= 0 ? ['g.' + gap] : [])], text: [
+    mine.length ? mine[0].name + (mine.length > 1 ? ` 외 ${mine.length - 1}건` : '') : !sched ? '내 일정 확인 전' : gap >= 0 ? '비어 있음' : '내 일정 없음',
+    away ? '자리 비움 ' + away : team ? '자리 비움 없음' : '자리 비움 확인 전', work ? '근무 ' + work : '', res ? `자원 ${res}건` : ''].filter(Boolean).join(' · ')};
 }
 
 /** 하루 띠 위의 위치(0~100%)를 시각(분)으로. 30분 단위로 내린다. */

@@ -28,7 +28,7 @@ const nested = h => { let n = 0; for (const t of h.match(/<button\b|<\/button>/g
 test('오늘 일정 줄: 주소가 있는 그룹웨어 일정만 누를 수 있고, 제목과 주소는 이스케이프한다', () => {
   const c = setup([ev('<b>"회의"', '202611161000', '202611161100', url(1)), ev('주소 없는 일정', '202611161300', '202611161400', ''), ev('옛 자료', '202611161500', '202611161600', undefined), ev('종일 행사', '202611160000', '202611160000', url(2), {allDay: true})],
     {mine: [{mine: true, kind: 'leave', label: '외출', time: '16:00~17:00', url: url(9)}], items: [{start: '202611161000', end: '202611161100', label: '회의실', url: url(8)}]});
-  const h = c.homeDashHtml(c.homeData());
+  c.acts.homeRailResAll(); const h = c.homeDashHtml(c.homeData());
   assert.deepEqual(opens(h).map(b => b.match(/data-url="([^"]*)"/)[1]), [esc(url(2)), esc(url(1))], '근태·자원·주소 없는 일정에는 붙지 않는다');
   assert.match(h, /<button type="button" class="hm-tl-l hm-tl-open"[^>]*aria-label="10:00~11:00 &lt;b&gt;&quot;회의&quot; 일정, 그룹웨어에서 열기">&lt;b&gt;&quot;회의&quot;<\/button>/);
   assert.match(h, /aria-label="종일 종일 행사 일정, 그룹웨어에서 열기"/);
