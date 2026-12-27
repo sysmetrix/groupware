@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createNameMask} from '../src/live/chat-llm.mjs';
-import {litePolicy, liteManifest} from '../scripts/lite-build.mjs';
+import {litePolicy, liteManifest, liteGuideHtml} from '../scripts/lite-build.mjs';
+import {fileURLToPath} from 'node:url';
 import {evaluatePolicy} from '../scripts/live-build.mjs';
 import {featureAllowed} from '../src/live/governance-model.mjs';
 
@@ -70,4 +71,11 @@ test('AI 끈 배포판: AI·구글 일정·외부 연결을 끄고 접속 권한
   const m = liteManifest({name: 'GW 비서', options_page: 'agent-hub.html', optional_host_permissions: ['https://*/*'], host_permissions: ['https://calendar.google.com/*', 'https://api.openai.com/*', 'https://api.anthropic.com/*', 'https://generativelanguage.googleapis.com/*', 'https://gw.bwyf.or.kr/*']});
   assert.deepEqual(m.host_permissions, ['https://gw.bwyf.or.kr/*']);
   assert.equal('optional_host_permissions' in m || 'options_page' in m, false);
+});
+
+test('안내서: 그림까지 담은 파일 하나가 되고, 앱이 여는 주소와 같은 곳에 게시된다', async () => {
+  const html = await liteGuideHtml(fileURLToPath(new URL('../src/pages', import.meta.url)));
+  assert.doesNotMatch(html, /src="img\//);
+  assert.equal(html.match(/data:image\/jpeg;base64,/g).length, 8);
+  for (const f of ['../src/live/wc/safety/governance.js', '../src/live/wc/core/overlays.js']) assert.match(await readFile(new URL(f, import.meta.url), 'utf8'), /sysmetrix\.github\.io\/groupware\/guide\.html/);
 });

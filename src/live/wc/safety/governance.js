@@ -312,7 +312,7 @@
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(760px,95vw);padding:22px 24px;max-height:88vh;overflow:auto" role="dialog" aria-label="데이터 관리">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
       <h2 class="u-m-0-0-4px u-fs-18px">데이터 관리</h2>
-      <div class="muted u-mb-10px">업무 자료는 이 브라우저(사용자별)에 저장되며, 사용자가 연결·실행한 경우에만 연결한 AI(Google Gemini·OpenAI ChatGPT·Anthropic Claude, 글 속 연락처·계좌 등은 가림, 첨부 그림은 가릴 수 없어 보낼 때마다 물음)·구글 캘린더·GitHub 업데이트 확인과 통신합니다. 학습한 결재문서는 ${POLICY.retentionDays}일이 지나면 자동으로 지워집니다.</div>
+      <div class="muted u-mb-10px">설정과 학습 자료는 이 브라우저(사용자별)에, 할 일과 일부 완료 기록은 그룹웨어 개인 ToDo에 저장됩니다. ${allowed('aiAssistant') ? '연결·실행한 경우에만 AI(Google Gemini·OpenAI ChatGPT·Anthropic Claude, 직원 이름·연락처·계좌는 가림, 첨부 그림은 보낼 때마다 물음)·구글 캘린더로 보내며, 새 버전 확인·뉴스·날씨·공공데이터는 인터넷에서 받습니다.' : '새 버전 확인·뉴스·날씨·공공데이터만 인터넷에서 받습니다.'} 학습한 결재문서는 ${POLICY.retentionDays}일이 지나면 자동으로 지워집니다.</div>
       <div class="box ${au.ok ? 'tip' : 'warn'} u-mb-10px">작업 기록 점검: <b>${au.ok ? '이상 없음' : '바뀌거나 빠진 기록이 있을 수 있음 (' + esc(au.reason || '') + ')'}</b>${au.legacy ? ` · 이전 버전 기록 ${au.legacy}건은 점검하지 않음` : ''}</div>
       <table class="u-w-100p u-border-collapse-collapse u-fs-13px"><tbody>
       ${inv.map(r => `<tr class="u-border-top-1px-solid-var-line"><td style="padding:6px 4px"><b>${esc(r.label)}</b>${r.note ? `<div class="muted u-fs-12px">${esc(r.note)}</div>` : ''}</td><td class="u-ta-right u-ws-nowrap">${r.kb}KB</td><td class="u-ta-right">${['patterns', 'macros', 'errors', 'routing', 'forms', 'weekly', 'flowSeen'].includes(r.key) ? `<button class="btn sm danger ghost" data-act="govDel" data-k="${esc(r.key)}">지우기</button>` : ''}</td></tr>`).join('')}
@@ -408,17 +408,18 @@
   function showNoticeIfNeeded() {
     if (S.settings.noticeAck === NOTICE_VER) return false;
     S.paletteOpen = true;
-    $('#overlay').innerHTML = `<div class="modal"><div class="dlg" data-stop="1" style="width:min(640px,95vw);padding:24px 26px;max-height:88vh;overflow:auto" role="dialog" aria-label="사용 안내">
-      <h2 class="u-m-0-0-8px u-fs-18px">GW 비서 사용 안내</h2>
+    // AI 기능이 없는 설치본에는 AI 설명을 넣지 않는다.
+    const ai = allowed('aiAssistant');
+    $('#overlay').innerHTML = `<div class="modal"><div class="dlg" data-stop="1" style="width:min(600px,95vw);padding:24px 26px;max-height:88vh;overflow:auto" role="dialog" aria-label="사용 안내">
+      <h2 class="u-m-0-0-8px u-fs-18px">GW 비서 처음 사용 안내</h2>
       <ul style="line-height:1.8;padding-left:18px;margin:0 0 10px">
-        <li>이 도구는 <b>내 화면에서 조회</b>하고, 기안 화면에 <b>값을 채워 주는 보조 도구</b>입니다.</li>
-        <li><b>상신·결재·발송·삭제는 하지 않습니다.</b> 기안 자동 입력은 칸을 다 채우고 다시 읽어 맞으면 <b>임시저장</b>까지 합니다. 임시보관문서에서 열어 확인한 뒤 결재는 본인이 합니다.</li>
-        <li>내 결재문서를 읽어 기안 서식을 학습합니다. 학습 자료는 <b>이 브라우저에만</b> 저장되고 ${POLICY.retentionDays}일 뒤 자동 삭제됩니다. (AI를 연결하면 질문과 업무 요약이 연결한 회사(Google Gemini·OpenAI ChatGPT·Anthropic Claude)로 전송됩니다. 메일·문서 본문은 허용한 때만 보내며, 이메일·전화·계좌·주민번호는 가리지만 이름과 기관명은 남을 수 있습니다. 첨부 그림은 가릴 수 없어 보낼 때마다 묻습니다. 자원 예약은 확인 버튼 클릭 시에만 등록됩니다.)</li>
-        <li>비밀번호는 기록·저장하지 않습니다. 공용 PC에서는 사용 후 설정의 “이 PC에서 내 자료 지우기”로 지워 주세요.</li>
-        <li>자동 입력 결과는 단계별로 ✓/✗로 보고합니다. ✗ 항목과 금액·결재라인·기록물철은 반드시 직접 확인하세요.</li>
-        ${POLICY.orgName ? `<li>배포 기관: ${esc(POLICY.orgName)}${POLICY.message ? ' · ' + esc(POLICY.message) : ''}</li>` : ''}
+        <li>결재·메일·근태·예산·일정을 <b>내 계정으로 읽어</b> 한 화면에 모아 보여 줍니다.</li>
+        <li><b>결재문서를 대신 상신·결재하거나 메일을 대신 보내지 않습니다.</b> 기안 자동 입력은 임시저장까지 합니다. 지출결의서와 근태 신청은 그룹웨어에 저장하고 결재창을 여는 데까지 합니다. 자원 예약은 확인 단추를 누르면 등록됩니다. 내용·금액·결재선은 직접 확인하세요.</li>
+        <li>설정과 학습 자료는 <b>이 브라우저에</b>, 할 일과 일부 완료 기록은 그룹웨어 개인 ToDo에 저장됩니다. 학습한 결재문서는 ${POLICY.retentionDays}일 뒤 지워집니다. 공용 PC에서는 설정에서 내 자료를 지워 주세요.</li>
+        ${ai ? '<li>AI를 연결하면 질문에 필요한 업무 정보가 그 AI 회사로 갑니다. 직원 이름은 가명으로, 연락처·계좌는 가려 보내지만 완전하지 않습니다. 첨부 그림은 보낼 때마다 묻습니다.</li>' : ''}
+        ${POLICY.orgName ? `<li>배포 기관: ${esc(POLICY.orgName)}</li>` : ''}
       </ul>
-      <div class="acts u-jc-flex-end"><button class="btn primary" data-act="govAck">확인했습니다</button></div></div></div>`;
+      <div class="acts u-jc-flex-end"><a class="btn" href="https://sysmetrix.github.io/groupware/guide.html" target="_blank" rel="noopener">${ic('ext')}화면으로 보는 안내서</a><button class="btn primary" data-act="govAck">확인했습니다</button></div></div></div>`;
     return true;
   }
   function govAck() { S.settings.noticeAck = NOTICE_VER; saveLocal(); closeOverlay(); }
