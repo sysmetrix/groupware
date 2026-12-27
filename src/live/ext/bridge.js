@@ -17,9 +17,36 @@
   root.setAttribute('data-bwyfgw-polsrc', '1');
   root.setAttribute('data-bwyfgw-press', '1');
   root.setAttribute('data-bwyfgw-extconn', '1');
+  const monthClose = chrome.runtime.getManifest?.()?.content_scripts?.some(entry => entry.js?.includes('kpi.js'));
+  if (monthClose) root.setAttribute('data-bwyfgw-kpi-review', '1');
+  else root.removeAttribute?.('data-bwyfgw-kpi-review');
   // GW 비서 화면이 확장 판을 보고 "확장을 최신으로 바꿔 달라"고 알릴 수 있게 버전을 적어 둔다.
   try { var extVer = chrome.runtime.getManifest().version; if (typeof extVer === 'string' && /^\d+(\.\d+){0,3}$/.test(extVer)) root.setAttribute('data-bwyfgw-ext', extVer); } catch (e) { /* ignore */ }
   function isOwner() { try { return typeof root.getAttribute !== 'function' || root.getAttribute('data-bwyfgw-bridge') === token; } catch (e) { return true; } }
+  async function openMonthClose() {
+    const id = 'bwyfgw-kpi-review-dialog';
+    if (document.getElementById(id)) return;
+    const reply = await chrome.runtime.sendMessage({type: 'month-close-open'});
+    if (!isOwner() || !reply?.href?.startsWith(chrome.runtime.getURL('panel.html') + '?gw=') || document.getElementById(id)) return;
+    const dialog = document.createElement('dialog');
+    dialog.id = id;
+    dialog.setAttribute('aria-label', 'KPI 월마감 검토함');
+    dialog.style.cssText = 'box-sizing:border-box;width:min(1120px,96vw);height:92vh;max-height:92vh;padding:0;border:1px solid #8998aa;border-radius:10px;overflow:hidden;color-scheme:light dark';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = '검토함 닫기';
+    close.style.cssText = 'display:block;margin:8px 12px 8px auto;padding:5px 10px;font:600 13px system-ui';
+    const frame = document.createElement('iframe');
+    frame.title = 'KPI 월마감 검토함';
+    frame.src = reply.href;
+    frame.allow = 'clipboard-write';
+    frame.style.cssText = 'display:block;width:100%;height:calc(100% - 50px);border:0';
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => dialog.remove(), {once: true});
+    dialog.append(close, frame);
+    document.body.append(dialog);
+    dialog.showModal();
+  }
   var aiPorts = Object.create(null);
   var AI_OPS = Object.assign(Object.create(null), {status: 1, save: 1, setModel: 1, setPrimary: 1, clear: 1, request: 1, abort: 1, claimLegacy: 1, dropLegacy: 1});
   window.addEventListener('message', function onMsg(ev) {
@@ -27,6 +54,12 @@
     if (ev.source !== window || ev.origin !== location.origin) return;
     var m = ev.data;
     if (!m || typeof m.id !== 'string' || !m.id || m.id.length > 60) return;
+    if (m.bwyfgw === 'kpi-review-open') {
+      if (monthClose && navigator.userActivation?.isActive) {
+        openMonthClose().catch(() => {});
+      }
+      return;
+    }
     if (m.bwyfgw === 'gcal-read') {
       if (!Array.isArray(m.dates) || m.dates.length > 60) return;
       var finished = false;

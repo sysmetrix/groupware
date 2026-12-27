@@ -2,6 +2,7 @@ import { extractResultNumbers } from "./result-numbers.mjs";
 
 const GW = "https://gw.bwyf.or.kr";
 const KPI = "https://bwyf-kpi.vercel.app";
+const panelGrantKey = (tabId) => "kpi-review:" + tabId;
 
 async function accountMarker(tabId) {
   const [entry] = await chrome.scripting.executeScript({
@@ -18,25 +19,27 @@ async function accountMarker(tabId) {
   return entry?.result ?? null;
 }
 
-function openPanel(tabId) {
-  return chrome.tabs.create({ url: chrome.runtime.getURL("panel.html") + (tabId ? "?gw=" + tabId : "") });
-}
-
 function isSite(raw, site) {
   try { return new URL(raw).origin === site; } catch { return false; }
 }
 
-chrome.action.onClicked.addListener((tab) => openPanel(isSite(tab.url, GW) ? tab.id : null));
-
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (message?.type === "month-close-open" && isSite(sender.url, GW) && sender.frameId === 0) {
-    openPanel(sender.tab?.id).then(() => respond({ ok: true }), () => respond({ code: "UNAVAILABLE" }));
+  if (message?.type === "month-close-open" && sender.id === chrome.runtime.id && isSite(sender.url, GW) && sender.frameId === 0 && Number.isInteger(sender.tab?.id)) {
+    const tabId = sender.tab.id;
+    const nonce = crypto.randomUUID();
+    chrome.storage.session.set({ [panelGrantKey(tabId)]: { nonce, expires: Date.now() + 4 * 60 * 60 * 1000 } })
+      .then(() => respond({ href: chrome.runtime.getURL("panel.html") + "?" + new URLSearchParams({ gw: tabId, nonce }) }),
+        () => respond({ code: "UNAVAILABLE" }));
     return true;
   }
   if (sender.url?.split("?")[0] !== chrome.runtime.getURL("panel.html")) return false;
 
   async function run() {
     if (!["month-close-read", "month-close-evidence", "month-close-budget"].includes(message?.type)) return { code: "UNAVAILABLE" };
+    if (sender.tab?.id !== message.gw || sender.frameId === 0) return { code: "GW_TAB" };
+    const key = panelGrantKey(message.gw);
+    const grant = (await chrome.storage.session.get(key))[key];
+    if (!grant || grant.expires < Date.now() || new URL(sender.url).searchParams.get("nonce") !== grant.nonce) return { code: "GW_TAB" };
     const originTab = Number.isInteger(message.gw) ? await chrome.tabs.get(message.gw).catch(() => null) : null;
     if (!originTab || !isSite(originTab.url, GW)) return { code: "GW_TAB" };
     const tabs = await chrome.tabs.query({ url: KPI + "/*", windowId: originTab.windowId });
@@ -138,8 +141,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         const [entry] = await chrome.scripting.executeScript({
           target: { tabId: originTab.id },
           world: "MAIN",
-          args: [number, docYear, marker, kind === "evidence", message.attachment === true, item.name, item.planNumber],
-          func: async (docNo, expectedYear, expectedMarker, readNumbers, readAttachment, programName, planNumber) => {
+          args: [number, docYear, marker, kind === "evidence", message.attachment === true, item.name],
+          func: async (docNo, expectedYear, expectedMarker, readNumbers, readAttachment, programName) => {
             if (location.origin !== "https://gw.bwyf.or.kr" || typeof window.BWYFGW?.docPreview !== "function") {
               return { code: "UNAVAILABLE" };
             }
@@ -148,16 +151,13 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
             const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(markerText));
             const currentMarker = [...new Uint8Array(bytes)].map((value) => value.toString(16).padStart(2, "0")).join("");
             if (currentMarker !== expectedMarker) return { code: "GW_CHANGED" };
-            const source = await window.BWYFGW.docPreview({ docNo, year: String(expectedYear) });
-            if (!source?.found || source.docNo !== docNo) return { code: "UNCONFIRMED" };
+            const source = await window.BWYFGW.docPreview({ docNo, ...(readNumbers ? {} : { year: String(expectedYear) }) });
+            if (!source?.found || source.docNo !== docNo || (readNumbers && String(source.date).slice(0, 4) !== String(expectedYear))) return { code: "UNCONFIRMED" };
             const compact = (value) => String(value ?? "").normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
             const name = compact(programName);
-            let sameProgram = name.length >= 5 && compact(source.title).includes(name);
-            if (readNumbers && planNumber && window.BWYFGW.docLine) {
-              const line = await window.BWYFGW.docLine(source.docId).catch(() => null);
-              if (line?.refs.length) sameProgram = line.refs.length === 1 && line.refs[0].docNo === planNumber;
-            }
-            if (!sameProgram) return { code: "PROGRAM_UNCONFIRMED" };
+            // For evidence, the fresh and scoped KPI row supplied the exact registered number.
+            // A plan lookup still checks the title before displaying an independent planning document.
+            if (!readNumbers && !(name.length >= 5 && compact(source.title).includes(name))) return { code: "PROGRAM_UNCONFIRMED" };
             let approved = false;
             if (readNumbers && typeof window.BWYFGW.approvalPage === "function") {
               const range = { from: expectedYear + "-01-01", to: expectedYear + "-12-31", size: 50 };
@@ -169,8 +169,10 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
                 ? check.value.docs.filter((row) => row.docId === source.docId && row.docNo === docNo) : []);
               approved = matching.length > 0 && matching.every((row) => {
                 const status = String(row.status ?? "").replace(/\s/g, "");
-                return /^(?:결재완료|종결|시행완료|완료)$/.test(status) ||
-                  (row.statusCode === "008" && /^(?:결재완료|접수완료)(?:\([^()]+\))?$/.test(status));
+                const original = String(row.sourceStatus ?? "").replace(/\s/g, "");
+                const evidenceCode = row.sourceStatusCode || row.statusCode;
+                return evidenceCode === "008" && !/반려|취소|회수|결재중|진행중|진행대기|상신대기/.test(original) &&
+                  /^(?:(?:결재완료|접수완료)(?:\([^()]+\))?|종결|시행완료|완료)$/.test(status);
               });
             }
             const reports = (source.files ?? []).filter((file) => /^[A-Za-z0-9]{16,64}$/.test(file.id) &&
@@ -199,7 +201,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
               return text.split(/\r?\n/).flatMap((raw) => {
                 const line = raw.normalize("NFKC").trim().replace(/^[\s○◯❍·•\-]+/, "")
                   .replace(/([가-힣])\s{2,}(?=\d)/g, "$1: ");
-                const heading = compact(line);
+                const heading = compact(line.replace(/^\d{1,2}(?:[.)]\s*|\s+)/, ""));
                 if (/^(?:월간실적|당월실적|해당월실적|월별실적)$/.test(heading)) {
                   scope = "month";
                   remaining = 12;
@@ -221,14 +223,18 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
                 if (line.length > 160) return [];
                 const colon = line.indexOf(":");
                 if (colon < 0) return [];
-                const label = line.slice(0, colon).replace(/\s/g, "");
-                const value = line.slice(colon + 1).trim();
+                let label = line.slice(0, colon).replace(/\s/g, "");
+                let value = line.slice(colon + 1).trim();
                 if (/^(?:실적(?:귀속월|대상월|기준월|기간)|보고대상월|(?:(?:사업|행사|진행|운영|추진))?(?:일시|일자|기간))$/.test(label) &&
                     /^[\d\s.,:/~～∼()년월일화수목금토요-]+$/.test(value)) {
                   return [{ text: label + ": " + value, page, scope }];
                 }
                 if (!/^(?:실제)?(?:총)?(?:실인원|연인원|참여인원|참가인원|참석인원|인원|운영횟수|실시횟수|운영회차|집행금액|집행액)$/.test(label)) return [];
-                if (/잠정|추정|예상|가집계|미확정|계획|목표|누계|대략|내외|약\s*\d|이상|이하/.test(value)) return [];
+                if (/잠정|추정|예상|가집계|미확정|계획|목표|누[계적]|대략|내외|약\s*\d|이상|이하|\d\s*월/.test(value)) return [];
+                if (label === "인원" && /^실\s*(?=\d)/.test(value)) {
+                  label = "실인원";
+                  value = value.replace(/^실\s*/, "");
+                }
                 const amount = /^(?:총\s*)?(\d[\d,]*\s*(?:명|회|원))(?:\s*\([^()]*\))?(?:\s*※.*)?$/.exec(value)?.[1];
                 if (!amount) return [];
                 return [{ text: label + ": " + amount, page, scope }];

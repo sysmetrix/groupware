@@ -10,20 +10,22 @@ const workerSource = await readFile(new URL("worker.mjs", source), "utf8");
 const kpiSource = await readFile(new URL("kpi.js", source), "utf8");
 const panel = "chrome-extension://test/panel.html";
 
-function worker(kpiTabs) {
+function worker(kpiTabs, fixture) {
   let listener;
   const calls = [];
   runInNewContext(workerSource.replace(/^import .*\r?\n/, ""), {
     extractResultNumbers,
     URL,
+    ...(fixture?.globals ?? {}),
     chrome: {
       action: { onClicked: { addListener() {} } },
+      storage: { session: { get: async (key) => ({ [key]: { nonce: "test-nonce", expires: Date.now() + 60000 } }) } },
       runtime: { getURL: () => panel, onMessage: { addListener: (fn) => { listener = fn; } } },
-      scripting: { executeScript: async () => [{ result: "current-gw" }] },
+      scripting: { executeScript: async ({ func, args }) => [{ result: fixture ? await func(...(args ?? [])) : "current-gw" }] },
       tabs: {
         get: async () => ({ url: "https://gw.bwyf.or.kr/", windowId: 1 }),
         query: async () => kpiTabs,
-        sendMessage: async (...args) => { calls.push(args); return { data: { version: 1 } }; },
+        sendMessage: async (...args) => { calls.push(args); return { data: fixture?.data ?? { version: 1 } }; },
       },
     },
   });
@@ -32,7 +34,7 @@ function worker(kpiTabs) {
 
 const tab = (id, path = "/confirm") => ({ id, url: "https://bwyf-kpi.vercel.app" + path });
 const request = { type: "month-close-read", gw: 1, month: 11, year: 2026 };
-const send = (listener, message, sender = { url: panel }) =>
+const send = (listener, message, sender = { url: panel + "?nonce=test-nonce", tab: { id: 1 }, frameId: 2 }) =>
   new Promise((resolve) => listener(message, sender, resolve));
 
 test("KPI 세션이 없거나 탭을 구분할 수 없으면 읽지 않는다", async () => {
@@ -77,6 +79,49 @@ test("GW 탭의 계정이나 문서 세션이 바뀌면 KPI와 문서를 조회�
   const result = await send(session.listener, { ...request, gwMarker: "different-gw", kpiTab: 2 });
   assert.equal(result.code, "GW_CHANGED");
   assert.equal(session.calls.length, 0);
+});
+
+test("내장 검토함은 자신이 열린 GW 탭만 조회한다", async () => {
+  const session = worker([tab(2)]);
+  const mismatched = { url: panel, tab: { id: 4 }, frameId: 2 };
+  const detached = { url: panel, tab: { id: 1 }, frameId: 0 };
+  const ungranted = { url: panel + "?nonce=another-opening", tab: { id: 1 }, frameId: 2 };
+  assert.equal((await send(session.listener, request, mismatched)).code, "GW_TAB");
+  assert.equal((await send(session.listener, request, detached)).code, "GW_TAB");
+  assert.equal((await send(session.listener, request, ungranted)).code, "GW_TAB");
+  assert.equal(session.calls.length, 0);
+});
+
+test("KPI 등록 번호가 일치하는 완료 보고서는 별칭인 제목에서도 붙임 실인원을 읽는다", async () => {
+  const data = { year: 2026, month: 7, item: { name: "가상 통합 사업", evidenceNumber: "예시부서-1234" } };
+  let statusCode = "008";
+  let documentNumber = data.item.evidenceNumber;
+  let reads = 0;
+  const session = worker([tab(2)], { data, globals: {
+    location: new URL("https://gw.bwyf.or.kr/"), performance: { timeOrigin: 1 },
+    TextEncoder, crypto: { subtle: { digest: async () => new Uint8Array(32).buffer } },
+    window: {
+      BWYFGW: {
+        context: () => ({ name: "예시", deptName: "예시부서", compName: "기관" }),
+        docPreview: async () => ({ found: true, docNo: documentNumber, docId: "fixture", title: "지역 행사 운영 결과보고",
+          date: "2026-07-10", url: "https://gw.bwyf.or.kr/#fixture", files: [{ id: "TESTRESULTFILEID99", name: "결과보고서.hwpx" }] }),
+        approvalPage: async () => ({ docs: [{ docId: "fixture", docNo: documentNumber, statusCode, status: "결재완료(예시)" }] }),
+        docAttachmentPages: async () => { reads++; return { pages: ["fixture"], total: 1 }; },
+      },
+      BWYFGW_REPORT: { cuSynapText: () => "2 사업 개요\n◯ 기 간 : 2026. 7. 6.(월) 10:00 ~ 17:00\n◯ 인 원 : 실 21명 (참여 17명, 운영 4명)\n실제 연인원: 300명 (1~7월 누적)\n3. 연간 누계\n실제 연인원: 400명" },
+    },
+  } });
+  const ask = () => send(session.listener, { ...request, month: 7, type: "month-close-evidence", attachment: true });
+  const { document } = await ask();
+  assert.equal(document.numbers.metrics[0].value, 21);
+  assert.equal(document.numbers.metrics[0].label, "실인원");
+  assert.match(document.numbers.metrics[0].source, /붙임 1쪽/);
+  assert.equal(document.numbers.metrics.length, 1);
+  statusCode = "002";
+  assert.equal((await ask()).document.numbers.code, "APPROVAL");
+  documentNumber = "예시부서-9999";
+  assert.equal((await ask()).document.code, "UNCONFIRMED");
+  assert.equal(reads, 1);
 });
 
 test("월마감 보고는 확인된 부서만 합산하고 같은 연월의 조회만 비교한다", async () => {
