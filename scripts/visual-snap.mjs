@@ -67,6 +67,7 @@ export const SCREENS = [
   over('menu-bell', 'home', [C('#bell'), {wait: 500}]),
   over('menu-acct', 'home', [C('#acct')]),
   over('header-search', 'home', [C('#gsearch')]),
+  view('home-blind', 'home', {steps: [C('#main [data-act="nameBlind"]'), {until: '#wc.nb-on', ms: 8000}]}),
   over('help', 'home', [C('#acct'), C('#overlay [data-act="help"]')]),
   over('history', 'home', [C('#acct'), C('#overlay [data-act="openHistory"]')]),
   over('changelog', 'home', [C('#nav [data-act="openChangelog"]')], {minWidth: 481}),
