@@ -21,9 +21,9 @@
     const morePanel = moreOn ? `<div class="hmp-more" id="hmpMore" role="group" aria-label="다른 정책 주제">${rest.map(([name, ts]) => `<div class="pol-pg"><span class="pol-pgl">${esc(name)}</span><div class="hmp-chips">${ts.map(t => `<button class="chip" aria-pressed="false" data-act="hmPolTopic" data-v="${esc(t.id)}">${esc(t.label)}</button>`).join('')}</div></div>`).join('')}</div>` : '';
     // v1.151 정책 동향의 대상별 '현장' 탭(청소년은 시설·인증)을 홈에서도 바로 연다(예전에는 홈에 길이 없었다).
     const fieldTab = topic.id === 'youth' ? 'facility' : 'field', fieldF = topic.id === 'youth' ? {label: '시설·인증'} : R.policyFieldFor(topic.id, topic.words);
-    const fieldBtn = fieldF && R.policyTabOk(topic.id, fieldTab) ? `<button class="hm-link" data-act="hmPolOpen" data-v="${fieldTab}">${esc(fieldF.label)} →</button>` : '';
-    const src = R.POLICY_FEEDS[p.homeSrc] ? p.homeSrc : 'bill';
-    const seg = `<div class="wx-seg hmp-src" role="group" aria-label="자료 종류">${[['bill', '법률안'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구'], ['gov', '정부 발표'], ['benefit', '지원'], ['ythp', '청년정책']].map(([id, n]) => `<button class="${src === id ? 'on' : ''}" aria-pressed="${src === id}" data-act="hmPolSrc" data-v="${id}">${n}</button>`).join('')}</div>`;
+    const fieldBtn = fieldF && R.policyTabOk(topic, fieldTab) ? `<button class="hm-link" data-act="hmPolOpen" data-v="${fieldTab}">${esc(fieldF.label)} →</button>` : '';
+    const src = R.POLICY_FEEDS[p.homeSrc] && R.policyTabOk(topic, p.homeSrc) ? p.homeSrc : 'bill'; // 고른 종류가 이 주제에 없으면 법률안을 보인다(고른 값은 남겨 그 주제로 돌아오면 이어진다)
+    const seg = `<div class="wx-seg hmp-src" role="group" aria-label="자료 종류">${[['bill', '법률안'], ['notice', '입법예고'], ['petition', '청원'], ['report', '연구'], ['gov', '정부 발표'], ['benefit', '지원'], ['ythp', '온통청년']].filter(([id]) => R.policyTabOk(topic, id)).map(([id, n]) => `<button class="${src === id ? 'on' : ''}" aria-pressed="${src === id}" data-act="hmPolSrc" data-v="${id}">${n}</button>`).join('')}</div>`;
     const head = `<div class="hm-card-h"><h3 class="hm-card-k">정책 동향 <span class="hm-sub">· ${src === 'bill' ? '제22대 국회 법률안' : src === 'notice' ? '의견을 받고 있는 입법예고(마감 순)' : esc(R.POLICY_FEEDS[src].hint)}</span></h3><span class="hmp-hl">${fieldBtn}<button type="button" class="hm-link" data-act="hmPolRefresh" ${p.busy ? 'disabled' : ''}>새로고침</button></span></div><div class="hmp-chips" role="group" aria-label="정책 주제">${chips}${moreChip}</div>${morePanel}${seg}`;
     const wrap = body => `<section class="hm-card hm-pol" aria-label="정책 동향">${head}${body}</section>`;
     if (src !== 'bill') return wrap(homeFeedHtml(src, topic, p, keys, t8, demo));
@@ -87,12 +87,12 @@
   HOME_ACTS.hmPolTopic = (el, v) => {
     const p = policyState();
     if (v === 'custom' ? !p.custom : !R.policyTopic(v, p.custom)) return;
-    p.topic = v; p.homeMore = false; p.popRangeDraft = null; if (!R.policyTabOk(v, p.tab)) p.tab = R.policyTabFit(v, p.tab); p.popAge = ''; p.more = 20; p.homeSel = ''; p.customOpen = false; p.q = ''; p.gs = ''; p.mon = ''; p.st = '';
+    p.topic = v; p.homeMore = false; p.popRangeDraft = null; p.tab = R.policyTabFit(policyHomeTopic(), p.tab); p.popAge = ''; p.more = 20; p.homeSel = ''; p.customOpen = false; p.q = ''; p.gs = ''; p.mon = ''; p.st = '';
     if (typeof polViewSave === 'function') polViewSave();
     hmpRepaint(); policyHomeKick(); if (typeof outlookNewsKick === 'function') outlookNewsKick();
   };
   HOME_ACTS.hmPolMore = () => { const p = policyState(); p.homeMore = !p.homeMore; hmpRepaint(); };
   HOME_ACTS.hmPolBar = (el, v) => { const p = policyState(); p.homeSel = p.homeSel === v ? '' : v; hmpRepaint(); };
   HOME_ACTS.hmPolRefresh = () => { policyLoad(true); };
-  HOME_ACTS.hmPolSrc = (el, v) => { const p = policyState(); if (v !== 'bill' && !R.POLICY_FEEDS[v]) return; p.homeSrc = v; hmpRepaint(); policyHomeKick(); };
-  HOME_ACTS.hmPolOpen = (el, v) => { const p = policyState(); if (R.POLICY_FEEDS[v]) { p.tab = v; p.more = 20; } else if (v === 'bill' || !v) { p.tab = 'bill'; p.more = 20; } else if ((v === 'field' || v === 'facility') && R.policyTabOk(p.topic, v)) { p.tab = v; p.more = 20; const g = typeof POL_GROUPS !== 'undefined' ? POL_GROUPS.find(x => x[1].includes(v)) : null; if (g && p.gt) p.gt[g[0]] = v; } p.q = ''; p.mon = ''; p.st = ''; p.mode = 'library'; go('policy'); };
+  HOME_ACTS.hmPolSrc = (el, v) => { const p = policyState(); if ((v !== 'bill' && !R.POLICY_FEEDS[v]) || !R.policyTabOk(policyHomeTopic(), v)) return; p.homeSrc = v; hmpRepaint(); policyHomeKick(); };
+  HOME_ACTS.hmPolOpen = (el, v) => { const p = policyState(); if (R.POLICY_FEEDS[v]) { p.tab = R.policyTabFit(policyHomeTopic(), v); p.more = 20; } else if (v === 'bill' || !v) { p.tab = 'bill'; p.more = 20; } else if ((v === 'field' || v === 'facility') && R.policyTabOk(policyHomeTopic(), v)) { p.tab = v; p.more = 20; const g = typeof POL_GROUPS !== 'undefined' ? POL_GROUPS.find(x => x[1].includes(v)) : null; if (g && p.gt) p.gt[g[0]] = v; } p.q = ''; p.mon = ''; p.st = ''; p.mode = 'library'; go('policy'); };

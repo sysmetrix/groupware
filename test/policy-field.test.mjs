@@ -3,25 +3,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {policyTabsFor, policyTabOk, policyTabFit, policyFieldFor, POLICY_FIELD, POLICY_LINKS, POLICY_LIVE, policyFieldParse, policyFieldView, policyStatUrl, policyTopicAll} from '../src/live/policy-model.mjs';
 
-const COMMON = ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'mnotice', 'council', 'petition', 'report', 'gov', 'benefit', 'grant', 'ythp'];
+const COMMON = ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'mnotice', 'council', 'petition', 'report', 'gov', 'benefit', 'grant'];
 
 test('청소년 전용 탭(시설·인증·실태조사 통계)은 청소년에서만, 조사 문항은 청소년·청년·아동에서만 보인다', () => {
   const ids = t => policyTabsFor(t);
-  assert.deepEqual(ids('youth'), [...COMMON, 'facility', 'cert', 'survey', 'stat', 'kyci']);
-  assert.deepEqual(ids('young'), [...COMMON, 'field', 'survey']);
+  assert.deepEqual(ids('youth'), [...COMMON, 'ythp', 'facility', 'cert', 'survey', 'stat', 'kyci']);
+  assert.deepEqual(ids('young'), [...COMMON, 'ythp', 'field', 'survey']);
   assert.deepEqual(ids('child'), [...COMMON, 'field', 'survey', 'kyci']);
   assert.equal(policyTabOk('health', 'kyci'), true);
   assert.equal(policyTabOk('care', 'kyci'), true);
   assert.equal(policyTabOk('young', 'kyci'), false);
   for (const t of policyTopicAll().map(x => x.id).filter(x => !['youth', 'young', 'child', 'health', 'care'].includes(x)).concat('custom', '', undefined)) {
     assert.deepEqual(ids(t), [...COMMON, 'field'], String(t));
-    for (const only of ['facility', 'cert', 'stat', 'survey']) assert.equal(policyTabOk(t, only), false, `${t}에 ${only}`);
+    for (const only of ['ythp', 'facility', 'cert', 'stat', 'survey']) assert.equal(policyTabOk(t, only), false, `${t}에 ${only}`);
   }
   assert.equal(policyTabOk('youth', 'field'), false, '청소년은 기존 시설·인증 탭을 쓴다');
 });
 
 test('보던 탭이 새 주제에 없으면 전체 최신으로', () => {
   assert.equal(policyTabFit('senior', 'facility'), 'all');
+  assert.equal(policyTabFit('child', 'ythp'), 'all');
+  assert.equal(policyTabFit('young', 'ythp'), 'ythp');
   assert.equal(policyTabFit('senior', 'field'), 'field');
   assert.equal(policyTabFit('youth', 'field'), 'all');
   assert.equal(policyTabFit('youth', 'stat'), 'stat');
