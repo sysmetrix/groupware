@@ -39,7 +39,7 @@
   // 그린 뒤에 되살린다: 다시 읽을 것과 오른쪽에 열려 있던 원본. 정책 동향 묶음을 아직 받지 못했으면 받은 뒤 첫 그리기에서 한다(navCommit).
   const navAfter = (n, m = {}) => {
     const p = n.place, r = NAV_AT[p.v];
-    navLate = p.x !== undefined && p.v === 'policy' && !r ? n : null;
+    navLate = p.x !== undefined && ['policy', 'overview', 'report'].includes(p.v) && !r ? n : null; // 화면 묶음을 아직 받지 못한 화면
     if (p.b && typeof budgetPlaceShow === 'function') budgetPlaceShow();
     if (p.x !== undefined && r && r.then) navTry(() => r.then(p.x, m.x));
     if (p.o && p.o[1] && m.pane && m.pane.url) openUrl(m.pane.url, {title: m.pane.title});
@@ -80,7 +80,7 @@
     const left = navPend, act = navAct;
     navPend = null; navAct = false;
     if (!left || !navCur || !S.open || navBack) return;
-    if (navLate) { const n = navLate; if (act || S.view !== 'policy') navLate = null; else { if (NAV_AT.policy) { navLate = null; navSet(n, {}); renderMain(); navAfter(n); } return; } }
+    if (navLate) { const n = navLate, v = n.place.v; if (act || S.view !== v) navLate = null; else { if (NAV_AT[v]) { navLate = null; navSet(n, {}); renderMain(); navAfter(n); } return; } }
     if (navOwn(navCur) !== navCur) { navMem.clear(); navWrite(navPlace(), navCur.i, true); return; } // 계정이 바뀌었다: 앞 계정에서 본 것을 모두 버린다
     const place = navPlace(), was = navCur.place, same = navSig(place) === navSig(was), sameView = place.v === was.v, pane = navPane();
     const soft = place.b && typeof budgetPlaceSoft === 'function' ? budgetPlaceSoft() : undefined; // null: 되살리는 자료를 읽는 중

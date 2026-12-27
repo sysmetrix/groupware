@@ -213,11 +213,11 @@ test('메뉴가 등록한 자리(NAV_AT)도 뒤로·앞으로 되살리고, 저�
   await h.go('mail'); await h.back(); assert.equal(h.S.view, 'approval', '자리를 적지 못해도 메뉴는 오간다');
 });
 
-test('정책 동향 묶음을 늦게 받아도 보던 자리를 되살린다', async () => {
-  const reg = h => { h.ctx.NAV_AT.policy = {at: () => h.S.tab || 'all', put: v => { h.S.tab = v; }}; };
+for (const view of ['policy', 'overview', 'report']) test(view + ' 화면 묶음을 늦게 받아도 보던 자리를 되살린다', async () => {
+  const reg = h => { h.ctx.NAV_AT[view] = {at: () => h.S.tab || 'all', put: v => { h.S.tab = v; }}; };
   const a = makeHarness('home'); reg(a);
-  await a.go('policy'); await a.act(() => { a.S.tab = 'stat'; });
-  const h = makeHarness('policy', {entries: a.tape, at: a.pos}), n = h.tape.length;
+  await a.go(view); await a.act(() => { a.S.tab = 'stat'; });
+  const h = makeHarness(view, {entries: a.tape, at: a.pos}), n = h.tape.length;
   h.ctx.navAfter(h.tape[h.pos].bwyfgwNav); await h.auto(() => {});
   assert.equal(h.tape[h.pos].bwyfgwNav.place.x, 'stat', '받기 전에는 칸을 덮지 않는다');
   await h.auto(() => reg(h)); assert.equal(h.S.tab, 'stat'); assert.equal(h.tape.length, n); assert.equal(h.tape[h.pos].bwyfgwNav.place.x, 'stat');
