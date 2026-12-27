@@ -108,3 +108,19 @@ test("결재 완료 결과보고의 대상월과 표시된 항목을 확인해 �
   assert.equal(conflict.metrics.some(({label})=>label==="연인원"), false);
   assert.equal(extractResultNumbers({...document, fields:[...document.fields, "실적 귀속월: 2026년 10월"]}, period).code, "PERIOD");
 });
+
+test("결재 붙임의 기간에 시간대가 있어도 같은 쪽의 인원을 월별로 확인한다", () => {
+  const fields = [
+    { page: 1, scope: "report", text: "기간: 2026. 10. 12.(월) 14:00~16:30" },
+    { page: 1, scope: "report", text: "인원: 24명" },
+    { page: 2, scope: "report", text: "집행금액: 300,000원" },
+  ];
+  const document = { approved: true, title: "지역 교육 결과보고", fields };
+  const date = { year: 2026, month: 10 };
+  assert.deepEqual(extractResultNumbers(document, date).metrics.map(({ label, value }) => [label, value]), [["인원", 24]]);
+  assert.equal(extractResultNumbers(document, { ...date, month: 11 }).code, "PERIOD");
+  const conflicting = { ...document, fields: [...fields, "실적 대상월: 2026년 10월",
+    { page: 1, scope: "report", text: "운영기간: 2026. 1. 1.~2026. 12. 31." },
+  ] };
+  assert.equal(extractResultNumbers(conflicting, date).code, "FIELDS");
+});

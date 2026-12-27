@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.266.0';
+  const VERSION = '1.266.1';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -239,6 +239,7 @@
     if (!Number.isFinite(n)) throw new GwError('BAD_NUMBER', '금액 형식을 읽지 못했습니다. 그룹웨어 화면이 바뀌었을 수 있으니 원본에서 확인하세요.');
     return n;
   };
+  const wonReported = v => (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && /^[-+]?\d+(?:,\d{3})*(?:\.\d+)?$/.test(v.trim()));
   // 금액 칸의 이름이 바뀌면 모든 줄이 빈 값(0원)으로 읽힌다. 줄은 있는데 그 칸이 한 줄에도 없으면 조회 실패로 알린다.
   const needKey = (list, key) => {
     if (list.length && !list.some(r => r && key in r)) throw new GwError('SHAPE_CHANGED', '금액 칸을 찾지 못했습니다. 그룹웨어 화면이 바뀌었을 수 있으니 원본에서 확인하세요.');
@@ -1069,8 +1070,10 @@
       date: str(r.gisuDt, 8), desc: mask(r.rmkDc || r.subject, 300), amount: won(r.unitAm), docNo: str(r.noDoc, 60), writer: str(r.korNm, 40), dept: str(r.deptNm, 60),
       project: str(r.mgtCd || r.pjtCd, 20),
       slip: str(r.abdIsuNumber || r.slipApprovNum, 40), fillDate: str(r.docuFillDt, 8), code: str(r.bgtCd, 30), name: str(r.bgtNm, 120), authorized: r.isAuthorized !== 'N',
+      authorization: r.isAuthorized === 'Y' ? 'confirmed' : r.isAuthorized == null || r.isAuthorized === '' ? 'unspecified' : 'restricted',
+      amountReported: wonReported(r.unitAm),
     }));
-    return {project, bgtCd, year: y, rows, sum: won(d && d.unitAmSum), checkSum: rows.reduce((s, r) => s + r.amount, 0)};
+    return {project, bgtCd, year: y, rows, sum: won(d && d.unitAmSum), sumReported: wonReported(d?.unitAmSum), checkSum: rows.reduce((s, r) => s + r.amount, 0)};
   }
 
   // ---------- 카드 사용내역 (v1.21) ----------
@@ -1375,7 +1378,14 @@
     let key = '';
     const scan = (w, depth) => {
       if (!w || depth > 3 || key) return;
-      try { for (const e of w.performance.getEntriesByType('resource')) { const m = String(e.name).match(/^https:\/\/[^/]+\/SynapDocViewServer\/status\/([A-Za-z0-9_=+-]{10,300})\?/); if (m && new URL(e.name).origin === ORIGIN) { key = m[1]; return; } } } catch {}
+      try {
+        for (const e of w.performance.getEntriesByType('resource')) {
+          const url = new URL(e.name);
+          if (url.origin !== ORIGIN) continue;
+          const match = url.pathname.match(/^\/SynapDocViewServer\/status\/([A-Za-z0-9_=+-]{10,300})$/);
+          if (match) { key = match[1]; return; }
+        }
+      } catch {}
       try { for (const fr of w.document.querySelectorAll('iframe')) { scan(fr.contentWindow, depth + 1); if (key) return; } } catch {}
     };
     try {
@@ -1672,7 +1682,7 @@
     const res = [];
     for (let i = 0; i < months.length; i += 4) {
       const part = await Promise.all(months.slice(i, i + 4).map(m => call('/nonprofit/NCC0610/0BN00002', {bgtFrYm: `${y}${m}`, bgtToYm: `${y}${m}`, bgtBeforeFrYm: '', bgtBeforeToYm: '', bgtStartFrYm: `${y}0101`, summaryYn: 'N', abgtFg: '2', divCds: `${ctx.erpCompSeq}|`, mgtCds: `${project}|`, bottomCds: '', mgtBottomList: [], bgtCnt: '1', abdocuFg: '1', acctdefFg: 'N001', abdocuDtFg: '1', grFg: '0', zeroFg: '2', divFg: '8', sumRtFg: '2', ctrCd05: '3', ctrCd10: '1', optionBN03: '1', optionBN10: '1', optionBN11: '0', optionBN14: '0', pOptionBn15: '0', coCd: ctx.erpCompSeq, gisu: g, empCd: ctx.erpEmpSeq, gisuFrDt: `${y}0101`, gisuToDt: `${y}1231`}, {timeoutMs: 30000})
-        .then(d => { const rows = arr(d && d.printList).map(budgetRow); const sel = code ? rows.filter(r => r.path.split('|').includes(code)) : rows; return {month: m, rows: sel, read: rows.length}; }) // read: 그 달에 받은 전체 줄 수(고른 과목 줄이 없는 달이 '집행 0원'인지 '자료 없음'인지 가른다)
+        .then(d => { const rows = arr(d && d.printList).map(r => ({...budgetRow(r), executedReported: wonReported(r.unitAm)})); const sel = code ? rows.filter(r => r.path.split('|').includes(code)) : rows; return {month: m, rows: sel, read: rows.length}; }) // read: 그 달에 받은 전체 줄 수(고른 과목 줄이 없는 달이 '집행 0원'인지 '자료 없음'인지 가른다)
         .catch(e => ({month: m, error: e.code}))));
       res.push(...part);
     }

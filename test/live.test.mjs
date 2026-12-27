@@ -117,7 +117,7 @@ test('buildReport writes latest/history files and a state baseline', async () =>
 });
 
 // ---------- collector (browser script) in a sandbox ----------
-async function loadCollector({respond, userInfo = {ucUserInfo: {empSeq: '1', groupSeq: 'g', compSeq: 'c', deptSeq: 'd', loginId: 'u', empName: '홍길동'}}}) {
+async function loadCollector({respond, globals = {}, userInfo = {ucUserInfo: {empSeq: '1', groupSeq: 'g', compSeq: 'c', deptSeq: 'd', loginId: 'u', empName: '홍길동'}}}) {
   const src = await fs.readFile(new URL('../src/live/collector.browser.js', import.meta.url), 'utf8');
   const calls = [];
   const client = {call() {}, post: (p, body) => { calls.push(p); return respond(p, body); }};
@@ -125,11 +125,40 @@ async function loadCollector({respond, userInfo = {ucUserInfo: {empSeq: '1', gro
   const req = id => ({A: client});
   req.m = {42: moduleFactory};
   const window = {webpackChunkklago_ui_gw: {push: ([, , cb]) => cb(req)}};
-  const sandbox = {window, location: {origin: ORIGIN}, sessionStorage: {getItem: () => JSON.stringify(userInfo)}, performance: {now: () => 0}, Intl, Date, JSON, Promise, setTimeout, clearTimeout, Object, Array, String, Number, Set, Map, Math, Function, Error};
+  const sandbox = {window, location: {origin: ORIGIN}, sessionStorage: {getItem: () => JSON.stringify(userInfo)}, performance: {now: () => 0}, Intl, Date, JSON, Promise, setTimeout, clearTimeout, Object, Array, String, Number, Set, Map, Math, Function, Error, ...globals};
   vm.createContext(sandbox);
   vm.runInContext(src, sandbox);
   return {api: window.BWYFGW, calls};
 }
+
+test('approval attachment recognizes the production viewer status path without a query', async () => {
+  const viewer = 'FixtureDoc123';
+  const status = `/SynapDocViewServer/status/${viewer}`;
+  const requests = [];
+  let removed = false;
+  const frame = {
+    setAttribute() {}, style: {}, remove() { removed = true; },
+    contentWindow: {performance: {getEntriesByType: () => [
+      {name: 'https://outside.example' + status},
+      {name: ORIGIN + status + '/extra'},
+      {name: ORIGIN + status},
+    ]}, document: {querySelectorAll: () => []}},
+  };
+  const {api} = await loadCollector({globals: {
+    URL,
+    document: {createElement: () => frame, body: {appendChild() {}}},
+    fetch: async input => {
+      const url = new URL(input);
+      assert.equal(url.origin, ORIGIN);
+      requests.push(url.pathname);
+      return {ok: true, text: async () => url.pathname === status ? '{"pageNum":1,"format":"hwpx"}' : '<page />'};
+    },
+  }});
+  const result = await api.docAttachmentPages({fileId: 'ABCDEFGHIJKLMNOP'});
+  assert.equal(removed, true);
+  assert.equal(result.pages[0], '<page />');
+  assert.deepEqual(requests, [status, `/SynapDocViewServer/thumbnailxml/${viewer}/0`]);
+});
 
 test('attendance collection scopes overtime to self and preserves read failures', async () => {
   const seen = [];

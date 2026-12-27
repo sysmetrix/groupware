@@ -433,14 +433,23 @@ async function renderBudget(args, section, stillCurrent) {
       only.hidden = !data.rows.length;
     }
     const ledger = data.ledger;
+    const ledgerNote = {
+      LEAF_REQUIRED: "원장은 세목을 선택해 조회하세요.",
+      MATCHED: "원장 합계가 예실대비표 월 집행액과 일치합니다.",
+      DIFFERENT: "원장 합계와 예실대비표 월 집행액이 다릅니다.",
+      MONTH_UNCONFIRMED: "원장은 조회했으나 예실대비표 월 집행액은 확인하지 못했습니다.",
+    }[data.ledgerStatus];
     const row = data.requested ?? data.total;
     const detail = node("p", data.year + "년 " + data.project.name + (data.requested ? " · " + data.requested.name : " · 사업 전체")
       + (row ? " · 예산 " + money(row.budget) + " · 집행 누계 " + money(row.executed) + " · 잔액 " + money(row.balance) : "")
       + (c ? " · " + data.month + "월 예실대비표 집행 " + money(data.monthly) : "")
-      + (c ? " · " + data.month + "월 원장 " + (ledger ? money(ledger.amount) + " (" + ledger.count + "건)" : "확인하지 못함") : "")
+      + (c && data.ledgerStatus !== "LEAF_REQUIRED" ? " · " + data.month + "월 원장 " + (ledger ? money(ledger.amount) + " (" + ledger.count + "건)" : "확인하지 못함") : "")
       + " · " + displayTime(data.asOf));
-    detail.setAttribute("data-budget-summary", "");
-    view.append(detail);
+    const summary = node("div");
+    summary.setAttribute("data-budget-summary", "");
+    summary.append(detail);
+    if (ledgerNote) summary.append(node("p", " " + ledgerNote));
+    view.append(summary);
     view.append(node("p", "선택한 회계 범위의 금액입니다. 공동 사업은 별도 배분 근거를 확인하세요."));
     if (data.href && new URL(data.href, site).origin === "https://gw.bwyf.or.kr") {
       const source = node("a", "GW 예산 화면 열기");

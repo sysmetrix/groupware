@@ -82,13 +82,16 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
           const requested = code ? rows.find((row) => row.code === code) : null;
           if (code && !requested) return { code: "BUDGET_CODE" };
           let ledger = null;
+          let ledgerStatus = "";
           let monthly = null;
           if (requested) {
+            const isLeafAccount = /^(?:세|세목)$/.test(String(requested.level).trim());
+            ledgerStatus = isLeafAccount ? "UNCONFIRMED" : "LEAF_REQUIRED";
             const from = String(year) + String(month).padStart(2, "0") + "01";
             const end = new Date(Date.UTC(year, month, 0)).getUTCDate();
             const to = from.slice(0, 6) + end;
             const [ledgerReply, monthReply] = await Promise.allSettled([
-              gw.budgetLedger({ project, bgtCd: code, year, from, to }),
+              isLeafAccount ? gw.budgetLedger({ project, bgtCd: code, year, from, to }) : null,
               gw.budgetMonthly?.({ project, code, year, month }),
             ]);
             if (monthReply.status === "fulfilled") {
@@ -97,19 +100,24 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
               const matching = periods.length === 1 ? periods[0].rows?.filter(({ code: actual }) => actual === code) : [];
               if (report?.project === project && report.year === year && matching?.length === 1) {
                 const amount = matching[0].executed;
-                if (Number.isFinite(amount)) monthly = amount;
+                if (matching[0].executedReported && Number.isFinite(amount)) monthly = amount;
               }
             }
             const listing = ledgerReply.status === "fulfilled" ? ledgerReply.value : null;
-            const sameScope = listing?.rows.every((row) =>
-              row.authorized && row.project === project && row.code === code && row.date >= from && row.date <= to);
-            if (sameScope && listing.rows.length && listing.checkSum === listing.sum) {
+            const sameScope = listing?.project === project && listing?.bgtCd === code && listing?.year === year && listing.rows.every((row) =>
+              row.amountReported && row.project === project && row.code === code && /^\d{8}$/.test(row.date) && row.date >= from && row.date <= to);
+            // The live ledger can omit per-row authorization. Only corroborate the already visible
+            // monthly total in that case. A restricted row, an unknown flag or a mismatch stays hidden.
+            const canSummarize = sameScope && (listing.rows.every((row) => row.authorization === "confirmed") ||
+              (monthly === listing.sum && listing.rows.every((row) => row.authorization === "confirmed" || row.authorization === "unspecified")));
+            if (canSummarize && listing.rows.length && listing.sumReported && listing.checkSum === listing.sum && Number.isFinite(listing.sum)) {
               ledger = { amount: listing.sum, count: listing.rows.length };
+              ledgerStatus = monthly === null ? "MONTH_UNCONFIRMED" : monthly === listing.sum ? "MATCHED" : "DIFFERENT";
             }
           }
           const url = gw.links.route(gw.routes.budget);
           return { project: picked, year, month, asOf: new Date().toISOString(), rows, requested,
-            total: table.total ? simple(table.total) : null, ledger, monthly, href: url };
+            total: table.total ? simple(table.total) : null, ledger, ledgerStatus, monthly, href: url };
         },
       });
       return { ...data, kpiTab: selected.id, gwMarker: marker, budget: entry?.result };
@@ -147,7 +155,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
             let sameProgram = name.length >= 5 && compact(source.title).includes(name);
             if (readNumbers && planNumber && window.BWYFGW.docLine) {
               const line = await window.BWYFGW.docLine(source.docId).catch(() => null);
-              if (line) sameProgram = line.refs.length === 1 && line.refs[0].docNo === planNumber;
+              if (line?.refs.length) sameProgram = line.refs.length === 1 && line.refs[0].docNo === planNumber;
             }
             if (!sameProgram) return { code: "PROGRAM_UNCONFIRMED" };
             let approved = false;
@@ -159,8 +167,11 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
               ]);
               const matching = checks.flatMap((check) => check.status === "fulfilled"
                 ? check.value.docs.filter((row) => row.docId === source.docId && row.docNo === docNo) : []);
-              approved = matching.length > 0 && matching.every((row) =>
-                /^(?:결재완료|종결|시행완료|완료)$/.test(String(row.status ?? "").replace(/\s/g, "")));
+              approved = matching.length > 0 && matching.every((row) => {
+                const status = String(row.status ?? "").replace(/\s/g, "");
+                return /^(?:결재완료|종결|시행완료|완료)$/.test(status) ||
+                  (row.statusCode === "008" && /^(?:결재완료|접수완료)(?:\([^()]+\))?$/.test(status));
+              });
             }
             const reports = (source.files ?? []).filter((file) => /^[A-Za-z0-9]{16,64}$/.test(file.id) &&
               /(?:결과\s*보고|실적\s*보고|운영\s*결과|추진\s*결과).*\.(?:hwpx?|pdf|docx)$/i.test(file.name) &&
@@ -169,7 +180,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
             const candidates = [{ text: String(source.text || ""), page: null }];
             if (readAttachment && approved && reports.length === 1 && window.BWYFGW_REPORT?.cuSynapText) {
               try {
-                const result = await window.BWYFGW.docAttachmentPages({ fileId: reports[0].id, maxPages: 6 });
+                const result = await window.BWYFGW.docAttachmentPages({ fileId: reports[0].id, maxPages: 12 });
                 if (result.pages.length === result.total && result.pages.every(Boolean) && !result.image) {
                   candidates.push(...result.pages.map((xml, index) => ({
                     text: window.BWYFGW_REPORT.cuSynapText(xml), page: index + 1,
@@ -183,25 +194,44 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
               }
             }
             const fields = approved ? candidates.flatMap(({ text, page }) => {
-              let scope = "";
+              let scope = page ? "report" : "";
               let remaining = 0;
               return text.split(/\r?\n/).flatMap((raw) => {
-                const line = raw.trim().replace(/([가-힣])\s{2,}(?=[\d])/g, "$1: ");
+                const line = raw.normalize("NFKC").trim().replace(/^[\s○◯❍·•\-]+/, "")
+                  .replace(/([가-힣])\s{2,}(?=\d)/g, "$1: ");
                 const heading = compact(line);
                 if (/^(?:월간실적|당월실적|해당월실적|월별실적)$/.test(heading)) {
                   scope = "month";
                   remaining = 12;
                   return [];
                 }
-                if (/누계|연간|목표|계획|예정|합동|통합/.test(line)) {
+                // A reference such as "관련: 기존 운영계획" is not a heading for the rows that follow.
+                if (/^(?:연간|누계|목표|계획|예정|합동|통합)(?:실적|성과|개요|인원|집행|예산|내용|사업|일정|현황)?$/.test(heading) ||
+                    /^(?:운영|추진|집행|사업|참여|참가|성과|향후)(?:계획|목표|예정)$/.test(heading)) {
                   scope = "exclude";
                   remaining = 0;
                   return [];
                 }
+                if (/^(?:사업|운영|행사|추진|진행|결과)개요$/.test(heading)) {
+                  scope = page ? "report" : "";
+                  remaining = 0;
+                  return [];
+                }
                 if (remaining > 0 && --remaining === 0) scope = "";
-                if (line.length > 100 || !/^[\s○·•\-~～가-힣\d,.:：/]+$/.test(line)) return [];
-                if (!/(?:귀속월|대상월|기준월|실적\s*기간|(?:운영|추진)\s*(?:일시|일자|기간)|실인원|연인원|참여\s*인원|참가\s*인원|운영\s*횟수|실시\s*횟수|운영\s*회차|집행\s*(?:금\s*액|액))\s*[:：]/.test(line)) return [];
-                return [{ text: line, page, scope }];
+                if (line.length > 160) return [];
+                const colon = line.indexOf(":");
+                if (colon < 0) return [];
+                const label = line.slice(0, colon).replace(/\s/g, "");
+                const value = line.slice(colon + 1).trim();
+                if (/^(?:실적(?:귀속월|대상월|기준월|기간)|보고대상월|(?:(?:사업|행사|진행|운영|추진))?(?:일시|일자|기간))$/.test(label) &&
+                    /^[\d\s.,:/~～∼()년월일화수목금토요-]+$/.test(value)) {
+                  return [{ text: label + ": " + value, page, scope }];
+                }
+                if (!/^(?:실제)?(?:총)?(?:실인원|연인원|참여인원|참가인원|참석인원|인원|운영횟수|실시횟수|운영회차|집행금액|집행액)$/.test(label)) return [];
+                if (/잠정|추정|예상|가집계|미확정|계획|목표|누계|대략|내외|약\s*\d|이상|이하/.test(value)) return [];
+                const amount = /^(?:총\s*)?(\d[\d,]*\s*(?:명|회|원))(?:\s*\([^()]*\))?(?:\s*※.*)?$/.exec(value)?.[1];
+                if (!amount) return [];
+                return [{ text: label + ": " + amount, page, scope }];
               });
             }).slice(0, 61) : [];
             const address = new URL(source.url, location.origin);
