@@ -92,7 +92,7 @@
   const POL_FAILS = [['bill', '법률안'], ['notice', '국회 입법예고'], ['mnotice', '부처 입법예고'], ['council', '부천시의회'], ['petition', '청원'], ['report', '연구보고서'], ['law', '법령'], ['ordin', '자치법규'], ['rule', '행정규칙'], ['expc', '법령해석'], ['gov', '정부 발표'], ['benefit', '지원 서비스'], ['ythp', '온통청년'], ['grant', '공모사업'], ['facility', '청소년 시설'], ['cert', '인증 프로그램']];
   const polFailKey = (id, c) => ({gov: 'govall', ythp: 'ythall', council: 'council', grant: 'grantall', facility: 'facility', cert: 'cert', pop: 'pop'})[id] || (id === 'ordin' ? 'ordin:' + c.region.id : id) + ':' + polCk(c.topic);
   function polFailBox(c) {
-    const p = c.p, tabs = R.policyTabsFor(c.topic.id), all = POL_FAILS.filter(([id]) => tabs.includes(id)).concat(tabs.includes('gov') ? [['press', '정부 보도자료']] : [], p.role === 'public-management' ? [] : [['pop', '인구']]);
+    const p = c.p, tabs = R.policyTabsFor(c.topic), all = POL_FAILS.filter(([id]) => tabs.includes(id)).concat(tabs.includes('gov') ? [['press', '정부 보도자료']] : [], p.role === 'public-management' ? [] : [['pop', '인구']]);
     const bad = all.map(([id, n]) => [n, p.err[polFailKey(id, c)], p.cache[polFailKey(id, c)], id]).filter(x => x[1]);
     if (!bad.length) return '';
     // 확장이 예전 판이라 못 받은 것은 고장이 아니므로 한 줄 안내로 묶는다(다시 받아도 같으므로 단추를 두지 않는다).
@@ -109,7 +109,7 @@
     const pm = p.role === 'public-management', rl = R.policyRole(p.role), pick = pm ? '' : polPickHtml(p); // 공공·경영은 주제가 정해져 있어 고르는 줄이 없다
     const roleSeg = `<div class="pol-role" role="group" aria-label="정책 자료를 볼 관점"><span class="muted">관점</span><div class="seg">${R.POLICY_ROLES.map(({id: v, name: n}) => `<button type="button" class="${p.role === v ? 'on' : ''}" aria-pressed="${p.role === v}" data-act="polRole" data-v="${v}">${n}</button>`).join('')}</div></div>`;
     const bar = `${pick}<div class="pol-bar">${roleSeg}<div class="pol-tools"><span class="muted pol-asof">${p.busy ? '<span class="spin"></span> 받는 중' : ats.length ? esc(polAt(Math.min(...ats))) + ' 기준' : ''}</span><button class="btn sm" data-act="polRefresh" ${p.busy ? 'disabled' : ''}>${ic('refresh')}새로 받기</button>${pm ? '' : `<button type="button" class="btn sm ghost" data-act="polCompareOpen" title="모든 주제의 법률안 추이를 한 표로 비교합니다">${ic('bar')}주제 비교</button>`}<button class="btn sm ${p.basket.length ? 'primary' : 'ghost'}" id="polBaskChip" data-act="polMode" data-v="report" ${p.basket.length ? '' : 'hidden'}>${ic('doc')}근거 ${p.basket.length}건 · 초안 만들기</button><button class="btn sm ghost" data-act="polCopy">보고서 초안 복사</button>${typeof polConnButton === 'function' ? polConnButton() : ''}</div></div>`;
-    const modes = `<div class="pol-modebar"><div><span class="muted">보기</span><div class="seg pol-modes" role="tablist" aria-label="${esc(rl.name)} 관점의 보기">${rl.modes.map(([id, n, hint]) => `<button role="tab" id="polmode-${id}" aria-selected="${p.mode === id}" class="${p.mode === id ? 'on' : ''}" data-act="polMode" data-v="${id}" title="${esc(hint)}">${esc(n)}${id === 'report' && p.basket.length ? `<span class="c">${p.basket.length}</span>` : ''}</button>`).join('')}</div></div><span class="muted pol-modehint">${esc(R.policyModeHint(p.role, p.mode))}</span></div>`;
+    const modes = `<div class="pol-modebar"><div><span class="muted">보기</span><div class="seg pol-modes" role="tablist" aria-label="${esc(rl.name)} 관점의 보기">${rl.modes.map(([id, n]) => `<button role="tab" id="polmode-${id}" aria-selected="${p.mode === id}" class="${p.mode === id ? 'on' : ''}" data-act="polMode" data-v="${id}" title="${esc(R.policyModeHint(p.role, id, c.topic))}">${esc(n)}${id === 'report' && p.basket.length ? `<span class="c">${p.basket.length}</span>` : ''}</button>`).join('')}</div></div><span class="muted pol-modehint">${esc(R.policyModeHint(p.role, p.mode, c.topic))}</span></div>`;
     const keyBox = c.noKey ? `<div class="pol-connect-cta" role="note"><div class="pol-cta-ic" aria-hidden="true">${ic('spark')}</div><div class="pol-cta-b"><b>공공데이터를 연결하면 법령·자치법규·인구도 볼 수 있습니다</b><span class="muted">지금은 법률안만 표시합니다. 연결한 키는 다른 PC에서도 함께 씁니다.</span></div><button class="btn primary" data-act="polConnOpen" data-v="dataGo">데이터 연결하기</button></div>` : '';
     return `${bar}${polProgBanner(c)}${modes}${keyBox}${polFailBox(c)}`;
   }
@@ -165,7 +165,7 @@
     counts.all = R.policyAllFeed(polBoardInput(c)).length;
     const tabName = Object.fromEntries(POL_TABS), fld = R.policyFieldFor(topic.id, topic.words);
     if (fld) tabName.field = fld.label; // 현장 탭 이름은 주제마다 다르다(아동·보육 시설, 노인 일자리·시설 …)
-    const tabIds = new Set(R.policyTabsFor(topic.id));
+    const tabIds = new Set(R.policyTabsFor(topic));
     if (!tabIds.has(p.tab)) { p.tab = 'all'; polViewSave(); } // 주제를 바꿨는데 보던 탭이 이 주제에 없으면 전체 최신으로
     const live0 = fld && fld.live.length ? fld.live.map(id => p.cache['field:' + id]).find(x => x && x.rows) : null;
     if (live0 && fld.live.length === 1) counts.field = R.policyFieldView(live0.rows, p.region).length;
@@ -179,7 +179,8 @@
     const gr = p.tab === 'grant' ? c.rows('grant') || [] : [], grantBar = gr.length ? segBar('공모 범위', 'polGrant', [['tag', '주제 관련', polNum(gr.filter(r => r.tag).length)], ['all', '전체', polNum(gr.length)]], polGrantOnly(gr) ? 'tag' : 'all') : '';
     const filterBar = p.tab === 'survey' || (p.tab === 'stat' && p.stx) ? '' : `<div class="pol-filter"><input id="polQ" class="inp" type="search" maxlength="30" autocomplete="off" placeholder="${p.tab === 'all' ? '모든 자료에서 낱말로 찾기 (이름·위원회·기관)' : '목록에서 낱말로 거르기 (이름·위원회·기관)'}" value="${esc(p.q)}" aria-label="목록 거르기">${grantBar}${sortBar}${fchips}</div>`;
     const regions = ['ordin', 'cert'].includes(p.tab) || (p.tab === 'field' && fld && fld.live.length) ? `<div class="seg" role="group" aria-label="${p.tab === 'ordin' ? '자치법규 지역' : '시설·프로그램 지역'}">${R.POLICY_REGIONS.map(r => `<button class="${p.region === r.id ? 'on' : ''}" aria-pressed="${p.region === r.id}" data-act="polRegion" data-v="${esc(r.id)}">${esc(p.tab !== 'ordin' && r.id === 'gyeonggi' ? '경기도 전체' : r.label)}</button>`).join('')}</div>` : '';
-    return `${catBar}${subBar}${regions ? `<div class="pol-sec-h">${regions}</div>` : ''}${filterBar}<div id="polListBody">${polList(p.tab, topic, region)}</div><p class="muted pol-note">열린국회정보 · 법제처 · 성평등가족부 · 복지로 · 온통청년 · 한국청소년정책연구원 공공자료 기준 (6시간 캐시)</p>`;
+    const srcs = [['법제처', 'law'], ['성평등가족부', 'cert'], ['복지로', 'benefit'], ['온통청년', 'ythp'], ['한국청소년정책연구원', 'survey']].filter(([, id]) => tabIds.has(id)).reduce((s, [n]) => s + ' · ' + n, '열린국회정보'); // 이 주제에서 보이는 자료의 출처만
+    return `${catBar}${subBar}${regions ? `<div class="pol-sec-h">${regions}</div>` : ''}${filterBar}<div id="polListBody">${polList(p.tab, topic, region)}</div><p class="muted pol-note">${srcs} 공공자료 기준 (6시간 캐시)</p>`;
   }
   // ---- 모드 5: 보고서·근거 (v1.140 근거 노트) ----
   // 흐름: ① 자료·목록에서 [담기] → ② 여기서 자료마다 '이 자료로 말하려는 것'(메모)과 들어갈 자리를 정한다 → ③ 시사점·제안을 직접 쓴다 → ④ 초안을 복사해 한글 문서에 붙인다.
@@ -235,7 +236,7 @@
   function polBasketSave() { store.set('policyBasket', policyState().basket); polBasketBadge(); }
   HOME_ACTS.polMode = (el, v) => { const p = policyState(); if (R.policyModeFit(p.role, v) !== v) return; p.mode = v; p.more = 20; polViewSave(); renderMain(); if (v === 'library' && p.tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
   // 관점을 바꾸면 보던 보기는 그대로 두고(그 관점에 없는 보기만 오늘의 동향으로), 지역 칸·자료 종류·거름은 그 관점의 처음 자리로 돌린다.
-  HOME_ACTS.polRole = (el, v) => { const p = policyState(); if (!R.policyRoleOk(v) || v === p.role) return; p.role = v; p.mode = R.policyModeFit(v, p.mode); p.localSub = ''; p.tab = R.policyRoleTab(v, polTopicNow().id); p.q = ''; p.mon = ''; p.st = ''; p.more = 20; polViewSave(); renderMain(); if (v === 'public-management' && typeof policyLoad === 'function') policyLoad(false); };
+  HOME_ACTS.polRole = (el, v) => { const p = policyState(); if (!R.policyRoleOk(v) || v === p.role) return; p.role = v; p.mode = R.policyModeFit(v, p.mode); p.localSub = ''; p.tab = R.policyRoleTab(v, polTopicNow()); p.q = ''; p.mon = ''; p.st = ''; p.more = 20; polViewSave(); renderMain(); if (v === 'public-management' && typeof policyLoad === 'function') policyLoad(false); };
   HOME_ACTS.polCompareOpen = () => {
     const ov = $('#overlay'); if (!ov) return;
     if (typeof closeOverlay === 'function') closeOverlay();
@@ -244,7 +245,8 @@
     polCmpLoad(false);
   };
   HOME_ACTS.polCmpPick = (el, v) => { const p = policyState(); if (!R.policyTopic(v, p.custom)) return; if (typeof closeOverlay === 'function') closeOverlay(); p.mode = 'brief'; HOME_ACTS.polTopic(el, v); };
-  HOME_ACTS.polNarrGo = (el, v) => { const p = policyState(), [mode, tab, at, st] = String(v || '').split('|'); if (!R.policyModeOk(mode)) return; p.mode = R.policyModeFit(p.role, mode); if (mode === 'local' && (at === 'pop' || at === 'found')) p.localSub = at; if (tab && POL_TABS.some(t => t[0] === tab)) { const g = POL_GROUPS.find(x => x[1].includes(tab)); p.tab = tab; if (g) p.gt[g[0]] = tab; p.q = ''; p.mon = ''; p.st = st || ''; } p.more = 20; renderMain(); if (at) setTimeout(() => polJumpTo('pol-s-' + at), 0); if (mode === 'library' && tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
+  // 정책 동향 밖(설정의 연결 지도, el 없음)에서 이 주제에 없는 탭을 열면 그 탭이 있는 주제로 맞춘다. 화면 안의 단추는 있는 탭만 만들고, 그래도 없는 탭이면 polLibraryMode 가 전체 최신으로 연다.
+  HOME_ACTS.polNarrGo = (el, v) => { const p = policyState(), [mode, tab, at, st] = String(v || '').split('|'); if (!R.policyModeOk(mode)) return; p.mode = R.policyModeFit(p.role, mode); if (!el && tab && p.role !== 'public-management' && !R.policyTabOk(polTopicNow(), tab)) { const id = R.policyTabTopic(tab); if (id) { p.topic = id; polTopicReset(p); } } if (mode === 'local' && (at === 'pop' || at === 'found')) p.localSub = at; if (tab && POL_TABS.some(t => t[0] === tab)) { const g = POL_GROUPS.find(x => x[1].includes(tab)); p.tab = tab; if (g) p.gt[g[0]] = tab; p.q = ''; p.mon = ''; p.st = st || ''; } p.more = 20; renderMain(); if (at) setTimeout(() => polJumpTo('pol-s-' + at), 0); if (mode === 'library' && tab === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
   HOME_ACTS.polPin = (el) => {
     const p = policyState(), d = el.dataset, k = polBasketKey(d.t, d.d), i = p.basket.findIndex(x => x.t + '|' + x.d === k);
     if (i >= 0) { p.basket = R.policyBasketRemove(p.basket, i); toast('근거에서 뺐습니다.'); }

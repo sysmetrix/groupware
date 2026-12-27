@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-import {POLICY_ROLES, POLICY_MODES, POLICY_TOPIC_MGMT, policyRole, policyRoleOk, policyRoleNorm, policyModeFit, policyModeLabel, policyModeHint, policyLibCats, policyRoleTab, policyTabsFor, policyTopic, policyTopicAll, POLICY_TOPIC_GROUPS, policyBriefDraft, policyPmView, policyPmNarr, POLICY_PM_SELF} from '../src/live/policy-model.mjs';
+import {POLICY_ROLES, POLICY_MODES, POLICY_TOPIC_MGMT, policyRole, policyRoleOk, policyRoleNorm, policyModeFit, policyModeLabel, policyModeHint, policyLibCats, policyRoleTab, policyTabsFor, policyTabOk, policyTabTopic, policyCustomTopic, policyUses, policyFieldFor, policyTopic, policyTopicAll, POLICY_TOPIC_GROUPS, policyBriefDraft, policyPmView, policyPmNarr, POLICY_PM_SELF} from '../src/live/policy-model.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = f => readFile(path.join(root, f), 'utf8');
@@ -42,6 +42,35 @@ test('자료 찾기: 묶음 차례와 처음 열리는 종류가 관점마다 �
   assert.deepEqual(['field', 'plan', 'public-management'].map(r => policyRoleTab(r, 'youth')), ['benefit', 'notice', 'law']);
   assert.equal(policyRoleTab('public-management', 'mgmt'), 'law');
   assert.equal(policyRoleTab('field', 'mgmt'), 'all', '그 주제에 없는 종류는 전체 최신으로');
+});
+
+test('주제 × 관점: 묶음 이름·종류·설명이 그 주제에 맞고, 청년·청소년 시설 말은 그 주제에서만 나온다', () => {
+  const customs = ['청년 주거', '노인 돌봄', '청소년 상담'].map(policyCustomTopic), hasYouth = t => ['young', 'youth'].includes(t.id) || t === customs[0];
+  for (const t of [...policyTopicAll(), POLICY_TOPIC_MGMT, ...customs]) for (const {id: role} of POLICY_ROLES) {
+    const at = t.label + ' × ' + role, tabs = policyTabsFor(t), cats = policyLibCats(role, tabs), sup = cats.find(c => c[0] === 'support');
+    assert.deepEqual(cats.flatMap(c => c[2]).sort(), tabs.slice().sort(), at + ': 묶음의 종류(건수 합계)는 보이는 탭과 꼭 같다');
+    assert.ok(policyTabOk(t, policyRoleTab(role, t)), at + ': 처음 여는 종류는 있는 탭');
+    assert.deepEqual(policyUses(t).flatMap(u => u.tabs).sort(), tabs.filter(x => x !== 'all').sort(), at + ': 쓰임별 찾기');
+    assert.equal(tabs.includes('ythp'), hasYouth(t), at + ': 온통청년');
+    assert.equal(sup && sup[1], t.id === 'mgmt' ? undefined : t.id === 'youth' ? '지원·시설·인증' : hasYouth(t) ? '지원·청년·현장' : '지원·현장', at);
+    const words = [...cats.map(c => c[1]), ...policyRole(role).modes.map(m => policyModeHint(role, m[0], t))].join(' ');
+    assert.ok(!/undefined|null/.test(words), at);
+    if (!hasYouth(t)) assert.doesNotMatch(words, /청년/, at);
+    if (t.id !== 'youth') assert.doesNotMatch(words, /인증|청소년/, at);
+  }
+  const hint = t => policyModeHint('field', 'library', t);
+  assert.equal(hint(policyTopic('child')), '지원 서비스, 공모사업, ' + policyFieldFor('child', []).label + ' 순으로 먼저 보여 줍니다');
+  assert.equal(hint(policyTopic('youth')), '지원 서비스, 공모사업, 온통청년, 청소년 시설, 인증 프로그램 순으로 먼저 보여 줍니다');
+  assert.match(hint(policyTopic('young')), /온통청년/);
+  assert.equal(policyModeHint('plan', 'library', policyTopic('child')), policyModeHint('plan', 'library'));
+});
+
+test('숨은 탭으로 가지 않는다: 홈 카드·바로가기·뒤로 가기가 모두 같은 판정을 쓰고, 밖에서 열면 그 탭이 있는 주제로 맞춘다', async () => {
+  assert.deepEqual(['ythp', 'facility', 'cert', 'stat', 'field', 'benefit', '없는탭'].map(policyTabTopic), ['young', 'youth', 'youth', 'youth', 'young', 'youth', '']);
+  const files = ['actions', 'modes', 'dash', 'insight', 'policy-home', 'policy'], all = (await Promise.all(files.map(f => src(`src/live/wc/policy/${f}.js`)))).join('\n');
+  assert.doesNotMatch(all, /policy(?:TabsFor|TabOk|TabFit|Uses)\((?:[\w.]+\.id|p\.topic)\b/, '직접 입력 주제의 낱말을 보도록 id 가 아니라 주제를 넘긴다');
+  const home = await src('src/live/wc/policy/policy-home.js');
+  assert.match(home, /\['ythp', '온통청년'\]\]\.filter\(\(\[id\]\) => R\.policyTabOk\(topic, id\)\)/);
 });
 
 test('경영 주제: 규정·근거 탭만 있고, 주제 고르기·비교 목록에는 나오지 않는다', () => {

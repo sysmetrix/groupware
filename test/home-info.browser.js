@@ -35,7 +35,7 @@
   check('3일 예보 다시 보기', root.querySelectorAll('#hmWx .wx-days li').length === 3);
   $('#hmInfo [data-act="newsScope"][data-v="local"]').click();
   check('부천 소식으로 바꿔도 목록 유지', root.querySelectorAll('#hmInfo .nw-row').length > 0 && $('#hmInfo [data-act="newsScope"][data-v="local"]').getAttribute('aria-pressed') === 'true');
-  // v1.171 온통청년: 키가 있으면 홈 카드의 '청년정책' 자료 종류에 범위 순서 목록이 나온다(둘러보기는 지어낸 자료)
+  // v1.171 온통청년: 키가 있으면 홈 카드의 '온통청년' 자료 종류(청년·청소년 주제에만 있다)에 범위 순서 목록이 나온다(둘러보기는 지어낸 자료)
   $('#hmInfo [data-act="hmPolSrc"][data-v="ythp"]').click();
   check('온통청년: 홈 카드에 청년정책이 부천 → 경기도 → 중앙 순으로', root.querySelectorAll('#hmInfo .hmp-feed .hmp-row').length >= 3 && /부천시/.test($('#hmInfo .hmp-feed .hmp-row').textContent) && $('#hmInfo [data-act="hmPolSrc"][data-v="ythp"]').getAttribute('aria-pressed') === 'true');
   // v1.108 정책 피드: 홈 카드의 자료 종류와 정책 동향 화면의 새 탭
@@ -50,6 +50,10 @@
   $('#hmInfo [data-act="hmPolOpen"][data-v="gov"]').click();
   await waitFor('#pol-list');
   check('전체 보기로 정책 동향 정부 발표 탭', $('[role="tab"][data-act="polTab"][aria-selected="true"]').textContent.startsWith('정부 발표'));
+  check('AI·AX 주제에는 온통청년 탭과 청년 묶음 이름이 없음', !$('[data-act="polTab"][data-v="ythp"]') && !/청년/.test($('.pol-catbar').textContent + $('.pol-modehint').textContent));
+  $('.pol-pick [data-act="polTopic"][data-v="young"]').click();
+  await waitFor('#pol-list');
+  $('.pol-catbar [data-act="polTab"][data-v="benefit"]').click();
   $('[data-act="polTab"][data-v="ythp"]').click();
   check('온통청년 탭: 부천이 맨 위, 신청 기간이 있는 줄은 기간 표시', root.querySelectorAll('#pol-list .pol-row').length >= 3 && /부천시/.test($('#pol-list .pol-row').textContent) && /신청 ~/.test($('#pol-list').textContent));
   if (!$('[data-act="polTab"][data-v="survey"]')) return {steps}; // 조사 문항 탭은 청소년·청년·아동 주제에만 있다

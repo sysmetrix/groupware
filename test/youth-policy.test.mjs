@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import {policyYouthRow, policyYouthRank, policyYouthScope, policyYouthParse, policyFeedSort, POLICY_FEEDS, policyTabsFor, policySyncNorm} from '../src/live/policy-model.mjs';
+import {policyYouthRow, policyYouthRank, policyYouthScope, policyYouthParse, policyYouthTopic, policyCustomTopic, policyTopic, policyFeedSort, POLICY_FEEDS, policyTabsFor, policySyncNorm} from '../src/live/policy-model.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = p => fs.readFile(new URL(p, root), 'utf8');
@@ -134,9 +134,19 @@ test('확장 응답 풀이: 정상이면 줄로, 오류 이름은 한국어로(�
   assert.equal(policyYouthParse(null).ok, false);
 });
 
-test('피드·탭·동기화: 온통청년은 youth 키를 쓰고 모든 주제 탭에 있으며 키는 다른 PC와 맞춘다', () => {
+test('피드·탭·동기화: 온통청년은 youth 키를 쓰고 청년·청소년과 청년을 넣은 직접 입력에서만 보이며 키는 다른 PC와 맞춘다', () => {
   assert.equal(POLICY_FEEDS.ythp.key, 'youth');
-  for (const t of ['youth', 'young', 'care', 'custom']) assert.ok(policyTabsFor(t).includes('ythp'), t);
+  for (const t of ['youth', 'young', policyCustomTopic('청년 주거'), policyCustomTopic('노인, 청년')]) assert.ok(policyTabsFor(t).includes('ythp'), JSON.stringify(t));
+  for (const t of ['child', 'care', 'job', 'custom', 'mgmt', policyCustomTopic('청소년 상담'), policyCustomTopic('보육')]) assert.ok(!policyTabsFor(t).includes('ythp'), JSON.stringify(t));
   assert.equal(policySyncNorm({youth: KEY}).youth, KEY);
   assert.equal(policySyncNorm({youth: '<x>'}).youth, '');
+});
+
+test('주제별 온통청년 목록: 청년은 모두, 청소년은 낱말이 들고 24세까지 신청할 수 있는 것만', () => {
+  const row = (id, name, age) => ({id, name, kw: '', sum: '', rank: 1, sub: ['예시기관', age, '상시·기간 별도'].filter(Boolean).join(' · ')});
+  const rows = [row('a', '청소년·청년 예시 활동', '만 19~34세'), row('b', '전직 청소년지도사 예시 지원', '만 25~39세'), row('c', '청년 예시 수당', '만 19~34세'), row('d', '청소년 예시 상담', ''), row('e', '청소년 예시 카드', '만 24세 이하'), row('f', '청소년 예시 멘토', '만 30세 이상')];
+  const ids = t => policyYouthTopic(rows, t).map(r => r.id).join('');
+  assert.equal(ids(policyTopic('youth')), 'ade');
+  assert.equal(ids(policyTopic('young')), 'abcdef');
+  assert.equal(ids(policyCustomTopic('청년 수당')), 'c');
 });

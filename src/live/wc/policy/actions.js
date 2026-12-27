@@ -27,7 +27,7 @@
   };
   // v1.114: 'benefit'(지원 서비스)가 빠져 있어 이 탭을 눌러도 아무 일도 일어나지 않던 것을 고침. 탭 목록은 POL_TABS 한 곣에서 만든다.
   HOME_ACTS.polLocalSub = (el, v) => { const p = policyState(); p.localSub = v === 'found' ? 'found' : 'pop'; p.mode = 'local'; polViewSave(); renderMain(); };
-  HOME_ACTS.polTab = (el, v, e) => { const p = policyState(), g = POL_GROUPS.find(x => x[1].includes(v)); if (!g || !R.policyTabOk(p.topic, v)) return; p.tab = v; p.gt[g[0]] = v; p.more = 20; renderMain(); if (v === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
+  HOME_ACTS.polTab = (el, v, e) => { const p = policyState(), g = POL_GROUPS.find(x => x[1].includes(v)); if (!g || !R.policyTabOk(polTopicNow(), v)) return; p.tab = v; p.gt[g[0]] = v; p.more = 20; renderMain(); if (v === 'stat' && typeof polStatEnsure === 'function') polStatEnsure(false); };
   // v1.117 실태조사 통계: 통계 고르기·목록으로·나누는 기준·추천 낱말·다시 받기
   HOME_ACTS.polStatPick = (el, v) => { const i = Number(v); if (Number.isInteger(i) && typeof polStatLoad === 'function') polStatLoad(i); };
   HOME_ACTS.polStatBack = () => { const p = policyState(); p.stx = null; p.more = 20; renderMain(); };
@@ -61,7 +61,7 @@
       if (R.policyRoleOk(role)) p.role = role;
       if (p.topic !== topic && R.policyTopic(topic, p.custom)) { p.topic = topic; polTopicReset(p); }
       if (R.policyModeFit(p.role, mode) === mode) p.mode = mode;
-      if (tab && R.policyTabOk(p.topic, tab)) { const g = POL_GROUPS.find(x => x[1].includes(tab)); p.tab = tab; if (g) p.gt[g[0]] = tab; }
+      if (tab) { const t = R.policyTabFit(polTopicNow(), tab), g = POL_GROUPS.find(x => x[1].includes(t)); p.tab = t; if (g) p.gt[g[0]] = t; } // 그 사이 주제가 바뀌어 없어진 탭이면 전체 최신으로
       if (an) p.an = an;
       p.localSub = sub; if (i < 0) p.stx = null; p.more = 20; // 지나가기만 해도 저장된 보기가 바뀌지 않게 polViewSave는 부르지 않는다
     },
