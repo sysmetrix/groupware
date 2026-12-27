@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KPI 월마감 검토함</title><link rel="stylesheet" href="panel.css"></head>
+<body><main>
+<header><div><h1>KPI 월마감 검토함</h1><p id="basis">GW 비서 개인판</p></div>
+<a id="source" href="https://bwyf-kpi.vercel.app/confirm?tab=overview&amp;scope=cumulative" target="_blank" rel="noopener">KPI 원본</a></header>
+<div class="controls"><label>기준 월 <select id="month" disabled aria-label="기준 월"></select></label>
+<button id="refresh">다시 조회</button></div>
+<p id="status" role="status" aria-live="polite"></p>
+<section id="summary" aria-label="부서별 마감"></section>
+<section id="detail" tabindex="-1" aria-label="사업별 마감"></section>
+</main><script src="panel.mjs" type="module"></script></body>
+</html>
