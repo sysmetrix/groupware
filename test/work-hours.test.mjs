@@ -319,3 +319,14 @@ test('workHoursWeek onlyMiss: 기록이 다 있으면 휴일을 읽지 않고 nu
   assert.equal(asked.length, 0);
   assert.equal((await weekOf('2026-11-16', 10, '2026-11-09', {last: true, ot, onlyMiss: true, asked, apps: {20261115: [['근무일대체', '09:00~18:00']]}})).total, 48);
 });
+
+test('whLoadHolidays: 같은 달을 다시 연 뒤 늦게 실패한 첫 조회가 새 휴일 목록을 덮지 않는다', async () => {
+  const src = readFileSync(new URL('../src/live/wc/attendance/work-hours.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const code = src.slice(src.indexOf('  async function whLoadHolidays('), src.indexOf('  // 주차별 계산에 쓸 날짜별 기록'));
+  const S = {view: 'home', att: {}}, calls = [];
+  const load = new Function('S', 'GW', 'whRange', 'renderMain', code + '\nreturn whLoadHolidays;')(S, {holidays: () => new Promise((ok, no) => calls.push({ok, no}))}, () => ({from: '', to: ''}), () => {});
+  const a = load('202611'), b = load('202610'), c = load('202611');
+  calls[2].ok([{date: '20261110', title: '재단 휴일'}]); await c;
+  calls[0].no(new Error('늦은 실패')); calls[1].ok([]); await Promise.all([a, b]);
+  assert.deepEqual(S.att.hol, {month: '202611', list: [{date: '20261110', title: '재단 휴일'}], error: false, busy: false});
+});

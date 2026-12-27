@@ -25,10 +25,10 @@
   async function whLoadHolidays(month) {
     if (!/^\d{6}$/.test(String(month || '')) || (S.att.hol && S.att.hol.month === month && !S.att.hol.error) || typeof GW.holidays !== 'function') return;
     const {from, to} = whRange(month);
-    S.att.hol = {month, list: [], error: false, busy: true};
+    const mine = S.att.hol = {month, list: [], error: false, busy: true};
     let list = [], error = false;
     try { list = await GW.holidays({from, to}); } catch { error = true; }
-    if (!S.att.hol || S.att.hol.month !== month) return;
+    if (S.att.hol !== mine) return; // 다른 달에 갔다가 돌아온 뒤 늦게 온 첫 답이 새 목록을 덮지 않게 한다
     S.att.hol = {month, list: Array.isArray(list) ? list : [], error, busy: false};
     if (S.view === 'attendance') renderMain();
   }
