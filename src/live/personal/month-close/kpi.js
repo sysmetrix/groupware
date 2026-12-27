@@ -18,6 +18,7 @@
   async function load(input) {
     const query = new URLSearchParams();
     for (const key of ["year", "month", "dept", "program"]) if (input[key] != null) query.set(key, input[key]);
+    if (input.evaluation === true) query.set("evaluation", "1");
     const response = await read("/api/personal/month-close?" + query, { "x-bwyf-month-close": "1" });
     if (response.status === 404) throw new Error("DISABLED");
     if (response.status === 403) throw new Error("FORBIDDEN");
