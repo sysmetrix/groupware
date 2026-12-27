@@ -1410,10 +1410,11 @@
   }
   // 읽음·안읽음, 중요 표시, 메일함 이동. 화면에서 직접 누른 경우에만 보내고, 결과를 모르면 모른다고 알린다.
   const MAIL_FIXED_BOX = ['SENT', 'DRAFTS', 'TRASH', 'SPAM'];
-  async function mailMark({uid, op, box = '', seq = ''} = {}) {
+  async function mailMark({uid, uids, op, box = '', seq = ''} = {}) {
     if (!(navigator.userActivation && navigator.userActivation.isActive)) throw new GwError('NO_GESTURE', '화면에서 직접 누른 경우에만 바꿀 수 있습니다');
-    const id = String(uid || '');
-    if (!/^\d{1,20}$/.test(id)) throw new GwError('BAD_ID', '메일 번호가 올바르지 않습니다');
+    const list = [...new Set((uids === undefined ? [uid] : arr(uids)).map(x => String(x || '')))], id = list.join(',');
+    if (!list.length || list.some(x => !/^\d{1,20}$/.test(x))) throw new GwError('BAD_ID', '메일 번호가 올바르지 않습니다');
+    if (list.length > 100) throw new GwError('BAD_ARG', '메일은 한 번에 100통까지 바꿀 수 있습니다');
     const ctx = context();
     if (!ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다. 새로고침 후 다시 시도하세요');
     let path, body, to = '';
@@ -1720,7 +1721,7 @@
       if (!Array.isArray(d)) throw new GwError('BAD_RESPONSE', '게시판 메뉴 형식을 확인할 수 없습니다.');
       const parts = await Promise.all(d.map(async m => {
         const u = new URLSearchParams(String(m.urlPath || '').split('?')[1] || ''), no = u.get('boardNo') || '', c = String(m.count || '').match(/^(\d+)\/(\d+)$/), name = str(m.name, 60);
-        const own = /^\d+$/.test(no) ? [{no, type: str(u.get('catType') || 'L', 4), name, group, unread: c ? +c[1] : null, total: c ? +c[2] : null}] : [];
+        const own = /^\d+$/.test(no) ? [{no, menu: str(m.menuNo, 40), type: str(u.get('catType') || 'L', 4), name, group, unread: c ? +c[1] : null, total: c ? +c[2] : null}] : [];
         return num(m.childCount) > 0 ? [...own, ...await walk(String(m.menuNo), num(m.menuDepth) || level + 1, level > 9 ? name : '')] : own;
       }));
       return parts.flat();

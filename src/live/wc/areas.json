@@ -232,6 +232,7 @@
         "mineFind",
         "mailDetRemember",
         "mailMoveMenuHtml",
+        "natLine",
         "mailSnapshot",
         "mailToDraft",
         "markPaneDirty",

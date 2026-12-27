@@ -1294,9 +1294,19 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .ph.mhead .sec{margin-top:12px}
 /* 메일 기능 줄: 원래 메일 화면의 버튼을 묶음별로 붙여 한 줄로 보이고, 좁으면 묶음째 다음 줄로 넘긴다 */
 .wc .ph.mhead .mail-tools{margin-top:8px;gap:6px 10px}
-.wc .mail-tools .mt-g{display:inline-flex;flex-wrap:wrap;gap:4px}
-.wc .mail-tools .mt-nav{margin-left:auto}
-.wc .mail-tools .btn{height:30px;padding:0 9px;font-size:13px;font-weight:500}
+.wc :is(.mail-tools,.nat) .mt-g{display:inline-flex;flex-wrap:wrap;gap:4px}
+.wc :is(.mail-tools,.nat) .mt-nav{margin-left:auto}
+#wc :is(.mail-tools,.nat) .btn{height:30px;padding:0 9px;font-size:13px;font-weight:500}
+/* 그룹웨어 기능 줄: 모든 목록 화면에서 내용 바로 위, 같은 높이와 같은 순서(하는 일 · 되돌리기 어려운 일 · 원래 화면) */
+.wc .nat{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:10px 0;min-height:36px}
+.wc .nat-n{font-size:13px;color:var(--muted);min-width:76px}.wc .nat-n.on{color:var(--fg);font-weight:700}
+.wc .nat .mt-g+.mt-g:not(.mt-nav){padding-left:14px;border-left:1px solid var(--line)}
+.wc .nat-row{display:flex;align-items:center;gap:6px}.wc .nat-row .nat{flex:1 1 auto}
+#wc .nat-pick{min-width:28px;min-height:28px;padding:0 2px}
+.wc table.apt .nat-td{width:40px;padding:0 0 0 14px}
+.wc table.apt tr[class*="ap-k-"] td.nat-td+td{padding-left:8px}
+.wc :is(.apt tr,.row).nat-on{background:var(--accent-soft)}
+.wc .ap-mc>button{padding:2px 9px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--muted);font:inherit;white-space:nowrap;cursor:pointer}.wc .ap-mc>button:hover{background:var(--soft);color:var(--fg)}.wc .ap-mc>button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wc .mail-tools [data-act="mailFlag"][aria-pressed="true"] .i{fill:currentColor}
 .wc .ph.mhead .sec>.sh{margin-bottom:6px}
 .wc .ph.mhead .files{gap:4px}

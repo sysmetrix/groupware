@@ -111,6 +111,7 @@
     "attendance/work-hours.js",
     "work/actions.js",
     "work/mail-tools.js",
+    "work/native-tools.js",
     "home/actions.js",
     "chat/actions.js",
     "settings/actions.js",
