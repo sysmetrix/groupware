@@ -166,7 +166,7 @@
       const through = Math.min(busy[tab]?.through || S.apPages[tab] || 1, 6); // 첫 쪽 뒤 최대 5쪽
       const before = search === l ? search : previous?.[tab];
       const hasMore = l && !l.error && (l.total == null || l.total > l.docs.length);
-      if (hasMore && !busy[tab]?.through && R.sameApprovalFirstPage(before, l)) continue;
+      if (hasMore && through === 1 && R.sameApprovalFirstPage(before, l)) continue; // 이어 읽은 뒤쪽은 첫 쪽이 같아도 결재 상태가 바뀔 수 있어 늘 다시 읽는다
       if (hasMore && through > 1) apReadMore(tab, through, busy[tab]?.previousMore || S.apMore[tab]);
       else {
         delete S.apMore[tab]; delete S.apPages[tab];

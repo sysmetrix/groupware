@@ -79,7 +79,7 @@ const bRateHome = (executed, budget) => typeof R === 'object' && R && typeof R.b
     if (typeof bpCheckOwner === 'function') bpCheckOwner();
     for (const p of bmPins()) {
       const k = bpKey(p.project, p.filter), basis = BP.basis[k];
-      if (basis?.stale && !BP.busy[k] && typeof budgetWithinRefreshWindow === 'function' && !budgetWithinRefreshWindow(basis.asOf)) { delete BP.rows[k]; delete BP.basis[k]; }
+      if (basis?.stale && typeof budgetWithinRefreshWindow === 'function' && !budgetWithinRefreshWindow(basis.asOf)) { delete BP.rows[k]; delete BP.basis[k]; }
     }
     const need = bmPins().filter(p => { const k = bpKey(p.project, p.filter); return !BP.busy[k] && !BP.err[k] && (!BP.rows[k] || !BP.ledger[k]); });
     if (!need.length) return;
@@ -190,7 +190,7 @@ ${tools}${pick}<p class="bm-unit">(단위: 원)</p>
   }
   function vBudgetAll() {
     const b = S.budget, el = S.a && S.a.budget ? S.a.budget.elapsedPct : null;
-    if (b.all && b.forceAll && !b.allBusy && typeof budgetWithinRefreshWindow === 'function' && !budgetWithinRefreshWindow(b.all.at || b.allAsOf)) { b.all = null; b.allRecs = null; b.allAsOf = ''; }
+    if (b.all && b.forceAll && typeof budgetWithinRefreshWindow === 'function' && !budgetWithinRefreshWindow(b.all.at || b.allAsOf)) { b.all = null; b.allRecs = null; b.allAsOf = ''; }
     if ((!b.all || b.forceAll) && !b.allBusy && !b.allErr && GW.budgetAll) loadBudgetAll();
     // v1.25.1: 잔액 0은 '전액 집행'(보통 도장). 판정은 R.budgetFlag 한 곳(10번 조각 사업 상세 표와 같은 기준).
     const flag = r => { const f = typeof R === 'object' && R && typeof R.budgetFlag === 'function' ? R.budgetFlag(r, el) : null; return f ? `<span class="bdg ${f.tone}">${esc(f.label)}</span>` : ''; };
@@ -415,7 +415,7 @@ ${!q && rows.length > BM_LEFT_MAX ? `<p id="bmLeftMore"><button type="button" cl
     b.mode = p.m; b.pendingLedger = ''; b.keep = null; b.q = p.m === 'all' ? s.q || '' : '';
     BM.ret = s.ret || null; if (p.w) BM.view = p.w;
     BM.open.clear(); for (const k of open || []) BM.open.add(k);
-    if (p.m !== 'detail') return;
+    if (p.m !== 'detail') { if (typeof applyDeferredBudgetInvalidation === 'function') applyDeferredBudgetInvalidation(); return; }
     const kept = {month: s.month || '', ledgerQuery: s.ledgerQuery || '', ledgerPage: s.ledgerPage || 1};
     if (p.l) b.keep = {l: p.l, r: p.r || '', ...kept};
     if (b.project !== p.p || (b.filter || '') !== p.f || !b.table || b.table.error) {

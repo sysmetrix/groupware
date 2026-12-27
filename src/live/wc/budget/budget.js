@@ -162,7 +162,7 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
     try {
       const all = await GW.budgetAll({year: (typeof budgetYear === 'function' && budgetYear()) || b.table?.year, force});
       if (!valid()) return;
-      if (keep && (all.emptyError || all.projects?.some(p => p.error))) throw new Error('일부 과목 미조회');
+      if (keep && b.all && (all.emptyError || all.projects?.some(p => p.error))) throw new Error('일부 과목 미조회');
       b.allRecs = R.budgetRecords(all); b.all = all; b.forceAll = false; b.allAsOf = new Date().toISOString();
     } catch (e) { if (!valid()) return; b.allErr = String(e.message || e); }
     if (!valid()) return;

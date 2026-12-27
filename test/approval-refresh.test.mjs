@@ -59,7 +59,12 @@ test('조용한 새로고침은 같은 첫 쪽과 이어 읽은 60건, 입력 �
   assert.equal(h.S.apFOpen, true);
   assert.equal(h.S.pendingRefresh, true);
   assert.deepEqual(h.draws, []);
-  assert.deepEqual(h.calls, []);
+  assert.deepEqual(h.calls.map(x => x.n), [2]); // 첫 쪽이 같아도 뒤쪽 문서의 결재 상태는 바뀔 수 있다
+  h.calls[0].resolve({docs: page(31, 60).map(d => (d.docId === '40' ? {...d, status: '완료'} : d))});
+  await flush();
+  assert.equal(h.S.apMore.submitted.find(d => d.docId === '40').status, '완료');
+  assert.equal(h.S.apMore.submitted.length, 30);
+  assert.equal(h.S.apPages.submitted, 2);
 });
 
 test('첫 쪽 변경 뒤 늦은 더 보기 응답은 버리고 새 뒤쪽을 중복 없이 붙인다', async () => {
@@ -126,12 +131,15 @@ test('총건수를 몰라도 중간 결과를 반영하지 않고 목표 쪽까�
   assert.equal(h.S.apPages.submitted, 3);
 });
 
-test('같은 첫 쪽으로 새로고침하면 이어 읽기만 풀고 늦게 온 응답은 버린다', async () => {
+test('같은 첫 쪽으로 새로고침하면 뒤쪽을 다시 읽고 늦게 온 응답은 버린다', async () => {
   const h = setup(), stale = h.loadApprovalMore();
   await h.refresh({silent: true});
-  assert.equal(!!h.S.apBusy.submitted, false);
+  assert.deepEqual(h.calls.map(x => x.n), [3, 2]);
   h.calls[0].resolve({docs: page(61, 90)});
   await stale;
+  h.calls[1].resolve({docs: page(31, 60)});
+  await flush();
+  assert.equal(!!h.S.apBusy.submitted, false);
   assert.equal(h.S.apMore.submitted.length, 30);
   assert.equal(h.S.apPages.submitted, 2);
 });

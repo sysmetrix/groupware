@@ -115,6 +115,12 @@ test('상세를 보다 미뤄 둔 예산 갱신은 다른 보기로 옮기거나
   S.budget.forceAll = false; ctx.query(); assert.equal(loads, 1);
 });
 
+test('읽는 중이어도 10분이 지난 앞 금액은 비우고, 뒤로 가기로 상세를 떠나도 미룬 갱신을 시작한다', () => {
+  assert.match(cut(home, '  function bmEnsure(', '  function bmMineData('), /if \(basis\?\.stale && typeof budgetWithinRefreshWindow/);
+  assert.match(cut(home, '  function vBudgetAll(', '    // v1.25.1'), /if \(b\.all && b\.forceAll && typeof budgetWithinRefreshWindow/);
+  assert.match(cut(home, '  function budgetPlaceSet(', '    const kept ='), /if \(p\.m !== 'detail'\) \{[^}]*applyDeferredBudgetInvalidation\(\); return; \}/);
+});
+
 test('다시 읽기에 실패한 관심 사업도 10분이 지나면 앞 금액을 비운다', () => {
   const at = min => new Date(Date.now() - min * 60000).toISOString();
   const BP = {rows: {A: [1], B: [2]}, basis: {A: {stale: true, asOf: at(12)}, B: {stale: true, asOf: at(5)}}, err: {A: 'offline', B: 'offline'}, busy: {}, ledger: {}};

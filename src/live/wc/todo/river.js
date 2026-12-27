@@ -54,10 +54,10 @@
       const x = byId.get(b.dataset.id), m = meta.get(b.dataset.id); if (!x || !m) return;
       const endX = x.end * px + st.pan, barL = x.d * px + st.pan, rightRem = w - (endX + 8) - 8;
       const kw = m.kw || 0, nw = m.nw || 0, tw = m.tw || 0, needMin = Math.min(nw, 54) + tw + 12, needFull = kw + nw + tw + 12;
-      const flip = barL < w - 16 && rightRem < needMin;
-      let avail = rightRem;
-      if (flip) { const anchor = barL - 16 >= needMin ? Math.min(barL - 8, w - 8) : Math.min(endX, w - 8); b.style.setProperty('--lx', (anchor - st.pan).toFixed(1)); avail = anchor - 8; }
-      b.classList.toggle('flip', flip); b.classList.toggle('no-k', kw > 0 && avail < needFull); b.style.setProperty('--lw', Math.max(80, Math.min(330, Math.floor(avail))));
+      const edge = Math.max(8, x.free + st.pan), anchor = barL - 8 - edge >= needMin ? Math.min(barL - 8, w - 8) : Math.min(endX, w - 8);
+      const flip = barL < w - 16 && rightRem < needMin && anchor - edge > rightRem, avail = flip ? anchor - edge : rightRem;
+      if (flip) b.style.setProperty('--lx', (anchor - st.pan).toFixed(1));
+      b.classList.toggle('flip', flip); b.classList.toggle('no-k', kw > 0 && avail < needFull); b.style.setProperty('--lw', Math.max(40, Math.min(330, Math.floor(avail))));
     });
     for (const k of ['l', 'r']) { const b = el.querySelector('.rv-e.' + k), n = off[k].length; b.hidden = !n; b.textContent = k === 'l' ? `← ${n}` : `${n} →`; b.setAttribute('aria-label', `${k === 'l' ? '이전' : '이후'} 할 일 ${n}건 보기`); }
   }

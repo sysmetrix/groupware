@@ -143,6 +143,6 @@ export function riverLay(items = [], {today = '', px = 40, now = 0.5} = {}) {
   const from = x => (x.soon ? Math.min(x.d, now) : x.d);
   out.sort((a, b) => a.done - b.done || from(a) - from(b) || a.left - b.left || String(a.id).localeCompare(String(b.id)));
   let base = 0; // 끝낸 일은 남은 일 아래의 줄에 따로 놓는다
-  for (const x of out) { if (x.done && !base) base = ends.length; const s = from(x) * px; let k = ends.findIndex((e, i) => i >= (x.done ? base : 0) && e + 14 <= s); if (k < 0) k = ends.length; ends[k] = x.end * px + 8 + x.w; x.lane = k; }
+  for (const x of out) { if (x.done && !base) base = ends.length; const s = from(x) * px; let k = ends.findIndex((e, i) => i >= (x.done ? base : 0) && e + 14 <= s); if (k < 0) k = ends.length; x.free = ends[k] ?? -1e9; /* 같은 줄 앞 이름표가 끝나는 자리(px) */ ends[k] = x.end * px + 8 + x.w; x.lane = k; }
   return {items: out, lanes: ends.length};
 }

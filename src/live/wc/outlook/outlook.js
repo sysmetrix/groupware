@@ -55,10 +55,11 @@
         olGet(`https://api.open-meteo.com/v1/forecast?${q}&forecast_days=3&wind_speed_unit=ms&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m,precipitation,is_day&hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset`),
         olGet(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}&current=pm10,pm2_5`),
       ]);
+      if (olWxKey(o.loc) !== olWxKey(loc)) return; // 받는 사이 위치가 바뀌었으면 버리고 새 위치로 다시 받는다
       const data = f.error ? null : R.outlookWeatherParse(f.body, a.error ? null : a.body);
       if (data) { o.wx = {key: olWxKey(loc), at: Date.now(), data}; olSave(); } else o.wxErr = f.error || '날씨 자료를 읽지 못했습니다.';
     } catch (e) { o.wxErr = '날씨 자료를 읽지 못했습니다.'; logError('outlook.wx', e.message); }
-    finally { o.wxBusy = false; olRepaint(); }
+    finally { o.wxBusy = false; if (olWxKey(o.loc) !== olWxKey(loc)) weatherLoad(true); else olRepaint(); }
   }
   // 현재 위치 찾기. auto 이면 조용히(실패해도 안내만), 아니면 눌러서 한 것이라 실패 이유를 알린다.
   async function weatherLocate(auto = false) {

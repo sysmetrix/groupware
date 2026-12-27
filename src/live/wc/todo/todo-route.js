@@ -87,7 +87,10 @@
     const unknownMore = !hasMore && !knownAll;
     if (!total && !hasMore) return null;
     if (!total) return {flows: [], total: 0, fetched, hasMore, unknownMore: false, missing: 0, loading: false, stale: 0, staleAt: 0};
-    const merged = {...todoRouteLines(), ...(t.home || {})}, r = todoRouteGraph(docs, merged), drawn = r.flows.filter(f => f.going).length, missing = Math.max(0, total - drawn);
+    const lines = {...todoRouteLines(), ...(t.home || {})}, going = docs.filter(d => R.approvalStatus(d).kind === 'going').map(d => d.docId);
+    // 이번에 읽는 앞 8건 밖의 결재선은 방금 읽은 것만 쓴다(옛 결재자를 지금 차례처럼 보이지 않게).
+    const old = new Set(going.slice(8).filter(id => !(Date.now() - lines[id]?.a < 10 * 60000)));
+    const merged = Object.fromEntries(Object.entries(lines).filter(([id]) => !old.has(id))), r = todoRouteGraph(docs, merged), drawn = r.flows.filter(f => f.going).length, missing = Math.max(0, total - drawn);
     const loading = !!(t.homeBusy || (!t.homeAt && typeof GW.docLine === 'function'));
     const staleIds = loading ? [] : (t.homeFail || []).filter(id => merged[id] && r.flows.some(f => f.going && f.docId === id));
     const staleAts = staleIds.map(id => merged[id].a).filter(Number.isFinite);

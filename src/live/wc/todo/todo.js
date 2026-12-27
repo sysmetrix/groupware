@@ -471,7 +471,8 @@
   }
   const todoAddHintText = (p = todoQuickPlan()) => {
     const when = p.start && p.due && p.start !== p.due ? `기간 ${todoMd(p.start)}~${todoMd(p.due)}` : p.due ? '기한 ' + todoMd(p.due) : '기한 없음';
-    return [when, TD.kind && TD.kind !== '-' ? '종류 ' + TD.kind : '', p.importance && p.importance !== '0' && typeof R.tdImpLabel === 'function' ? '중요도 ' + R.tdImpLabel(p.importance) : ''].filter(Boolean).join(' · ');
+    const typed = p.sp && p.sp.title && typeof todoQuickTitle === 'function' && typeof R.tdTitleParse === 'function', kind = typed ? R.tdTitleParse(todoQuickTitle(p.sp.title)).kind : TD.kind !== '-' ? TD.kind : '';
+    return [when, kind ? '종류 ' + kind : '', p.importance && p.importance !== '0' && typeof R.tdImpLabel === 'function' ? '중요도 ' + R.tdImpLabel(p.importance) : ''].filter(Boolean).join(' · ');
   };
   function todoAddHintSync() { const hint = $('#tdAddHint'); if (hint) hint.textContent = todoAddHintText(); }
   if (typeof root === 'object' && root && typeof root.addEventListener === 'function') {

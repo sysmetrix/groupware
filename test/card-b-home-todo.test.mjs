@@ -659,3 +659,40 @@ test('B2-6: 하루 띠 겹친 예약의 오른쪽 이름은 자기 줄 세로 �
   api.homeRailFit(fakeRail);
   assert.equal(cap0.hidden, true, '같은 줄 오른쪽 막대와 겹치는 이름표는 숨긴다');
 });
+
+test('통합 검토 1: 홈은 이번에 읽는 8건 밖으로 밀린 문서의 옛 결재선을 지금 차례로 보이지 않는다', async () => {
+  const now = Date.UTC(2026, 11, 27, 1, 30, 0), line = a => ({f: 0, a, s: [['홍길동', '주임', '기안', '2026-12-26 09:00', 1, 1, ''], ['박부장', '부장', '결재', '', 0, 2, '']]});
+  const docs = Array.from({length: 9}, (_, i) => mkGoing(i + 1)), docLines = Object.fromEntries(docs.map(d => [d.docId, line(now - 3600000)]));
+  const {api} = routeCtx({docs, docLines, docLine: async () => mkLine(), nowMs: now});
+  await api.todoRouteHomeLoad(() => {});
+  const v = api.todoRouteHomeView();
+  assert.equal(v.total, 9); assert.equal(v.missing, 1);
+  assert.equal(v.flows.some(x => x.docId === '9'), false);
+});
+
+test('통합 검토 2: 시간 띠의 왼쪽으로 옮긴 이름표는 같은 줄 앞 이름표를 덮지 않는다', () => {
+  const lay = RM.riverLay([{id: 'a', start: '2027-01-04', due: '2027-01-04', w: 60}, {id: 'b', start: '2027-01-08', due: '2027-01-08', w: 330}], {today: '2026-12-27', px: 44, now: 0.5});
+  const [a, b] = lay.items; assert.equal(a.lane, b.lane);
+  assert.equal(a.free, -1e9); assert.equal(b.free, a.end * 44 + 8 + 60);
+  assert.match(read('todo/river.js'), /edge = Math\.max\(8, x\.free \+ st\.pan\)/);
+});
+
+test('통합 검토 3: 날씨를 받는 사이 위치가 바뀌면 그 응답을 버리고 새 위치로 다시 받는다', async () => {
+  const saved = {outlookLoc: {lat: 37.56, lon: 126.97, name: '서울특별시 중구', src: 'gps'}}, urls = [], waits = [];
+  const c = {
+    S: {view: 'home', outlook: null}, HOME_ACTS: {}, Date, AbortController, setTimeout, clearTimeout,
+    store: {get: (k, d) => (k in saved ? saved[k] : d), set: (k, v) => { saved[k] = v; }},
+    window: {BWYFGW_DEMO: false, addEventListener() {}, removeEventListener() {}, postMessage() {}}, navigator: {}, document: {documentElement: {getAttribute: () => ''}}, location: {origin: 'https://gw.example'},
+    R: {OUTLOOK_DEFAULT_LOC: {lat: 37.5, lon: 126.76, name: '부천시', src: 'default'}, outlookLocClean: x => x, outlookWeatherParse: b => ({from: b.from})},
+    fetch: url => new Promise(res => { urls.push(url); waits.push(() => res({ok: true, json: async () => ({from: url.includes('37.56') ? '서울' : '부천'})})); }),
+    today: () => '2026-12-27', esc, ic: () => '', homeInfoRefresh() {}, logError() {},
+  };
+  vm.createContext(c);
+  vm.runInContext(read('outlook/outlook.js') + '\nthis.api={outlookState,weatherLoad};', c);
+  const o = c.api.outlookState(), first = c.api.weatherLoad(true);
+  o.loc = {...c.R.OUTLOOK_DEFAULT_LOC};
+  waits.splice(0).forEach(f => f()); await first;
+  assert.equal(o.wx?.data?.from, undefined);
+  waits.splice(0).forEach(f => f()); await new Promise(r => setTimeout(r, 10));
+  assert.equal(o.wx.data.from, '부천'); assert.equal(o.wxBusy, false); assert.equal(urls.length, 4);
+});
