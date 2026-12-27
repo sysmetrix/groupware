@@ -258,10 +258,12 @@ test('workHoursWeek: 달·해가 바뀌는 주도 센다', async () => {
   assert.equal((await weekOf('2026-12-01', 10, '2026-11-23', {last: true, ot: punches('20261123', 5)})).total, 40);
 });
 
-test('workHoursWeek: 오늘 지문을 쓰고, 지문 기록이 없는 시간외는 신청대로 더하지 않으며, 재단 휴일을 뺀다', async () => {
+test('workHoursWeek: 오늘 지문을 쓰고, 지문 기록이 없는 시간외는 신청대로 세되 그 날 수를 알리며, 재단 휴일을 뺀다', async () => {
   const apps = {20261110: [['연장근무', '18:00~21:00']]};
   assert.deepEqual(await weekOf('2026-11-10', 20, '2026-11-09', {apps, ot: punches('20261109', 1), days: punches('20261110', 1, {leave: '1900'})}), {total: 17, ot: 1, unsure: 0, end: '2026-11-10'});
-  assert.equal(await weekOf('2026-11-11', 10, '2026-11-09', {apps}), null);
+  assert.deepEqual(await weekOf('2026-11-11', 10, '2026-11-09', {apps}), {total: 19, ot: 3, unsure: 1, end: '2026-11-10'});
+  // 일요일 근무일대체의 기록이 아직 생기지 않은 월요일 새벽에도 지난주를 답한다
+  assert.deepEqual(await weekOf('2026-11-16', 0, '2026-11-09', {last: true, apps: {20261115: [['근무일대체', '09:00~18:00']]}, ot: punches('20261109', 5)}), {total: 48, ot: 0, unsure: 1, end: '2026-11-15'});
   assert.equal((await weekOf('2026-11-10', 10, '2026-11-09', {ot: punches('20261109', 1), holidays: [{date: '20261109', title: '재단 휴일'}]})).total, 0);
 });
 
