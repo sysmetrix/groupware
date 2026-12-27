@@ -231,6 +231,7 @@
         "keepPaneContext",
         "mineFind",
         "mailDetRemember",
+        "mailMoveMenuHtml",
         "mailSnapshot",
         "mailToDraft",
         "markPaneDirty",

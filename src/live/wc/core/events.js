@@ -45,7 +45,7 @@
     if (AUTO.running && $('#recplay') && !hasStop) { e.preventDefault(); recAbort(); toast('재생 중지를 요청했습니다.'); return; }
     // 1. If any overlay, dropdown menu, modal, or modal is open, clicking outside it closes it IMMEDIATELY
     if ((S.menuOpen || S.paletteOpen || S.helpOpen) && !hasStop) {
-      if (!['menuNew', 'menuBell', 'menuAcct', 'help', 'rowMenu', 'teamDeptPop'].includes(act)) {
+      if (!['menuNew', 'menuBell', 'menuAcct', 'help', 'rowMenu', 'teamDeptPop', 'mailMove'].includes(act)) {
         if (S.paletteOpen && typeof overlayDiscardAsk === 'function' && overlayDiscardAsk()) return;
         closeOverlay();
       }

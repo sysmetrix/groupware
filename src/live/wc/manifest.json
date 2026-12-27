@@ -110,6 +110,7 @@
     "home/home-rail.js",
     "attendance/work-hours.js",
     "work/actions.js",
+    "work/mail-tools.js",
     "home/actions.js",
     "chat/actions.js",
     "settings/actions.js",

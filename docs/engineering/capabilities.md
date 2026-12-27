@@ -243,6 +243,9 @@
 | `frequentForms` | 다른 조회의 재료로만 씁니다. |
 | `findReply` | `check_sent_reply` |
 | `mailDetail` | 파일·본문은 비서 화면에서만 엽니다. |
+| `mailMark` | 그룹웨어에 쓰는 함수라 확인 카드나 화면의 단추로만 부릅니다. |
+| `mailThread` | 메일 창의 [주고받은메일]에서만 봅니다. |
+| `mailFile` | 파일·본문은 비서 화면에서만 엽니다. |
 | `mailInlineImage` | 파일·본문은 비서 화면에서만 엽니다. |
 | `mailAttachment` | 파일·본문은 비서 화면에서만 엽니다. |
 | `mailAttachmentPreview` | 파일·본문은 비서 화면에서만 엽니다. |

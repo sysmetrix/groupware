@@ -307,3 +307,25 @@ test('계정이 바뀌면 앞 계정이 보던 사업은 되살리지 않는다'
   assert.equal(h.tape[h.pos].bwyfgwNav.place.b.p, undefined);
   h.ctx.currentKey = 'U1'; await h.auto(() => {}); assert.equal(h.tape[h.pos].bwyfgwNav.u, 'U1', '다시 바뀌어도 앞 계정에서 본 것을 섞지 않는다');
 });
+
+test('그룹웨어 화면이 기록의 비서 표시를 지워도 원본을 닫을 때 비서가 닫히지 않는다', async () => {
+  const h = makeHarness('home');
+  await h.go('mail');
+  await h.act(() => { h.S.sel = {type: 'mail', uid: '7'}; });
+  await h.act(() => { h.S.pane.url = 'doc7'; });
+  h.tape[h.pos - 1] = {key: 'gw-router'}; // 그룹웨어 라우터가 상세 칸을 고쳐 썼다
+  await h.act(() => { h.S.pane.url = ''; });
+  assert.equal(h.closed, 0); assert.equal(h.S.sel.uid, '7'); assert.equal(h.tape[h.pos].bwyfgwNav.place.v, 'mail');
+  await h.act(() => { h.S.sel = null; }); assert.equal(h.closed, 0); assert.equal(h.S.view, 'mail');
+  await h.back(); assert.equal(h.S.view, 'home'); assert.equal(h.closed, 0);
+});
+
+test('표시가 지워진 목록 칸으로 두 칸을 한 번에 돌아가도 번호가 맞아, 닫으면 그룹웨어로 나간다', async () => {
+  const h = makeHarness('home');
+  await h.go('mail'); const list = h.pos;
+  await h.act(() => { h.S.sel = {type: 'mail', uid: '7'}; }); await h.act(() => { h.S.pane.url = 'doc7'; });
+  h.tape[list] = {key: 'gw-router'};
+  await h.act(() => { h.S.sel = null; h.S.pane.url = ''; });
+  assert.equal(h.pos, list); assert.equal(h.tape[list].bwyfgwNav.i, list); assert.equal(h.closed, 0);
+  h.ctx.close(); await h.settle(); assert.equal(h.pos, 0);
+});

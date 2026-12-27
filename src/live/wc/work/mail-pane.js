@@ -84,10 +84,13 @@
   }
   function mailPane(m, action, why) {
     if (!m) return {title: action ? action.title : '메일', url: S.a.mail.url, body: actsFor(S.a.mail.url, {key: action && action.key, title: '받은메일함', primaryLabel: '받은메일함 열기'})};
+    // [안읽음]으로 되돌린 메일을 다시 열면 들고 있던 본문을 버리고 새로 읽는다(그때 그룹웨어에도 다시 읽음으로 남는다).
+    const kept = S.mailDet && S.mailDet[m.uid];
+    if (kept && kept.unreadSel && kept.unreadSel !== S.sel) { delete S.mailDet[m.uid]; m.seen = false; }
     const ur = m.seen ? '' : 'data-unread="1" data-what="메일"';
     const c = S.mailDet && S.mailDet[m.uid];
     const ready = !!(c && !c.error);
-    if (m.stub && ready) { m.subject = m.subject || c.subject; m.from = m.from || c.from; m.date = m.date || c.date || ''; m.seen = true; }
+    if (m.stub && ready) { m.subject = m.subject || c.subject; m.from = m.from || c.from; m.date = m.date || c.date || ''; m.seen = !c.unreadSel; }
     const people = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\s*,\s*/g, ', ').trim();
     const clip = s => s.length > 90 ? s.slice(0, 90) + '…' : s;
     const to = ready ? people(c.to) : '', cc = ready ? people(c.cc) : '';
@@ -110,6 +113,7 @@
     if (ready) return {title: m.subject || '(제목 없음)', url: mailUrl, mailBody: {key: `${m.uid}:${view.kind}:${view.doc.length}`, doc: view.doc}, body: `${why || ''}${kv}
 ${notes.map(t => `<div class="muted u-mt-6px u-fs-13px">${ic('alert')} ${esc(t)}</div>`).join('')}
 <div class="acts">${replyBtn}${reply}${draftBtn}${flowBtn}${openOrigBtn}${moreBtn}</div>
+${typeof mailToolsHtml === 'function' ? mailToolsHtml(m, c) : ''}
 ${mailFilesBox(m)}
 <div id="caseFlow"></div>`};
     return {title: m.subject || '(제목 없음)', url: mailUrl, body: `${why || ''}${kv}

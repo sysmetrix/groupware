@@ -15,14 +15,14 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.262.0';
+  const VERSION = '1.263.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
   const READ_ONLY = new Set([
   // 자원(회의실·차량) 조회: 목록, 예약 현황, 자원 상세, 중복·한도 확인(POST지만 읽기 전용), 속성/옵션, 나의예약현황(rs121A08, v1.26 승인 여부 확인)
   '/schres/rs121A01', '/schres/rs121A04', '/schres/rs121A05', '/schres/rs121A42', '/schres/rs121A49', '/schres/rs121A24', '/schres/rs121A10', '/schres/rs121A08',
-    '/mail/mail000A01', '/mail/mail000A03', '/mail/mail003A01', '/mail/mail002A01', '/mail/mail002A37', '/mail/mail002A30', '/ecm/ecm001A07', '/ecm/ecm001A04', '/ecm/ecm001A03',
+    '/mail/mail000A01', '/mail/mail000A03', '/mail/mail003A01', '/mail/mail002A01', '/mail/mail002A37', '/mail/mail002A30', '/mail/mail002A11', '/mail/mail003A07', '/ecm/ecm001A07', '/ecm/ecm001A04', '/ecm/ecm001A03',
     '/ea/api/getMenuCountInfo', '/ea/ea036A02', '/ea/ea025A04', '/ea/ea023A02', '/ea/ea027A02',
     '/ea/ea038A09', '/ea/ea038A15', '/ea/ea033A01',
     '/ea/ea040A05', // 문서를 열 때 그룹웨어가 부르는 조회(2026-12-26 확인). docLine()에서 내 상신문서의 결재선만 읽는다
@@ -104,6 +104,8 @@
     },
     // Mail compose (re = 답장, reall = 전체 답장, fw = 전달, plain = 새 메일). Nothing is sent until the user presses 보내기.
     compose: (kind, mail) => `${ORIGIN}/#popup?${qs({MicroModuleCode: 'mail', callComp: 'UDAP001', mailKind: kind, uid: mail && mail.uid, mbox: mail && mail.box, popType: 'Y', moduleSeq: '700'})}`,
+    // 그룹웨어가 메일을 새 창으로 띄울 때 쓰는 읽기 화면. 상세 응답의 url(UDAP007)은 바깥 링크용이라 삭제·읽음·안읽음·이동 버튼이 없다(2026-12-28 확인).
+    mailRead: m => (m && /^\d{1,20}$/.test(String(m.uid || '')) && /^\d{1,20}$/.test(String(m.seq || '')) && m.box ? `${ORIGIN}/#/popup?${qs({MicroModuleCode: 'mail', callComp: 'UDAP006', muid: m.uid, boxName: m.box, mboxSeq: m.seq, email: m.account, rejectFromEmail: m.from, print: 'false', inOutCheck: '1'})}` : ''),
     // New approval draft with a given form (nothing is saved until 임시저장/상신).
     draft: (formId, name = '') => {
       const fid = String(formId || '');
@@ -180,13 +182,17 @@
   // 쓰기는 이 목록의 주소만, 전용 함수(reserveResource)에서만 허용한다. 상신·결재·삭제·발송 계열은 여기에 절대 넣지 않는다.
   // v1.17: 개인 ToDo 만들기(A01)·고치기(A02)·지우기(A03)·완료(A07). todo* 전용 함수에서만, 내가 만든 내 개인 ToDo에만 쓴다.
   const WRITE_ALLOWED = new Set(['/ecm/ecm001A01', '/schres/rs121A06', '/kiss/APIHandler/prj001A01', '/kiss/APIHandler/prj001A02', '/kiss/APIHandler/prj001A03', '/kiss/APIHandler/prj001A07', '/kiss/APIHandler/prj001A09', '/event/event02A03']);
+  // 메일 창의 기능 줄: 읽음·안읽음(A15), 중요 표시(A20), 메일함 이동(A08). 모두 되돌릴 수 있고, mailMark()가 사용자의 누름을 확인한 뒤에만 보낸다.
+  // 삭제·스팸신고·수신차단은 넣지 않는다. 그룹웨어 원래 메일 창(UDAP006)의 확인창에서 사용자가 정한다.
+  const MAIL_WRITE = new Set(['/mail/mail002A15', '/mail/mail002A20', '/mail/mail002A08']);
   const INTERNAL_CALL = Symbol('internalCall');
   async function call(path, body = {}, opts = {}) {
     if (!READ_ONLY.has(path)) throw new GwError('NOT_ALLOWED', `읽기 전용 허용 목록에 없는 API입니다: ${path}`);
     if (path === '/mail/mail002A01' && opts[INTERNAL_CALL] !== true) throw new GwError('USE_MAIL_DETAIL', '메일 상세는 읽음 보호 확인을 위해 mailDetail()로만 조회하세요.');
     return transport(path, body, opts);
   }
-  async function transport(path, body = {}, {timeoutMs = 15000, retries = 3, encrypt = false} = {}) {
+  async function transport(path, body = {}, {timeoutMs = 15000, retries = 3, encrypt = false, [INTERNAL_CALL]: inner = false} = {}) {
+    if (MAIL_WRITE.has(path) && inner !== 'mailMark') throw new GwError('NOT_ALLOWED', '메일 쓰기는 mailMark()로만 할 수 있습니다.');
     const client = findClient();
     for (let attempt = 0; attempt <= retries; attempt++) {
       let timer;
@@ -1238,7 +1244,7 @@
       try { const p = new URL(rawReadUrl, ORIGIN); return (p.origin === ORIGIN || /^https:\/\/(?:[a-z0-9-]+\.)*amaranth10\.co\.kr$/i.test(p.origin)) ? p.href : ''; } catch { return ''; }
     })();
     return {uid: String(uid), subject: str(dm.subject, 300), from: dec(str(dm.from, 200)), to: dec(str(dm.to, 2000)), cc: dec(str(dm.cc, 2000)), date: str(dm.date, 20),
-      readUrl: safeReadUrl, account: str(dm.email, 120), files, bigFiles, bigUntil, text: mask(plain, 4000), wasUnread: seen !== true,
+      readUrl: LINKS.mailRead({uid: d.muid, box: str(d.mboxName, 60), seq: d.mboxSeq, account: str(dm.email, 120), from: (dec(str(dm.from, 200)).match(/[^\s<>"',;]+@[^\s<>"',;]+/) || [''])[0]}) || safeReadUrl, box: str(d.mboxName, 60), flagged: String(d.flagged ?? '') === '1', account: str(dm.email, 120), files, bigFiles, bigUntil, text: mask(plain, 4000), wasUnread: seen !== true,
       // 화면 표시 전용: 그룹웨어 메일 화면과 같은 원문. 스크립트가 막힌 틀에만 싣고, AI·저장소·기록에는 넘기지 않는다(그쪽은 가려진 text만 쓴다).
       html: html.length <= 800000 ? html : '', htmlTooLong: html.length > 800000, plain: dec(String(mime.body?.plain || '').replace(/&nbsp;/g, ' ')).replace(/\r\n?/g, '\n').slice(0, 200000)};
   }
@@ -1399,6 +1405,51 @@
       const head = new Uint8Array(res.slice(0, 1))[0];
       if (head === 0x7b && res.byteLength < 2000) { const txt = new TextDecoder().decode(res); if (/resultCode|errors/.test(txt)) throw parseRejection(txt); }
       return new Blob([res]);
+    } catch (e) { throw parseRejection(e); }
+    finally { clearTimeout(timer); }
+  }
+  // 읽음·안읽음, 중요 표시, 메일함 이동. 화면에서 직접 누른 경우에만 보내고, 결과를 모르면 모른다고 알린다.
+  const MAIL_FIXED_BOX = ['SENT', 'DRAFTS', 'TRASH', 'SPAM'];
+  async function mailMark({uid, op, box = '', seq = ''} = {}) {
+    if (!(navigator.userActivation && navigator.userActivation.isActive)) throw new GwError('NO_GESTURE', '화면에서 직접 누른 경우에만 바꿀 수 있습니다');
+    const id = String(uid || '');
+    if (!/^\d{1,20}$/.test(id)) throw new GwError('BAD_ID', '메일 번호가 올바르지 않습니다');
+    const ctx = context();
+    if (!ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다. 새로고침 후 다시 시도하세요');
+    let path, body, to = '';
+    if (op === 'seen' || op === 'unseen') { path = '/mail/mail002A15'; body = {mbox: str(box, 60) || 'INBOX', uids: id, type: op}; }
+    else if (op === 'flag' || op === 'unflag') { path = '/mail/mail002A20'; body = {uid: id, flagged: op === 'flag' ? '1' : '0'}; }
+    else if (op === 'move') {
+      const target = arr((await call('/mail/mail000A01')).mailboxList).find(b => String(b.mboxSeq) === String(seq));
+      if (!target || MAIL_FIXED_BOX.includes(target.name)) throw new GwError('BAD_BOX', '옮길 수 없는 메일함입니다. 목록을 새로 고친 뒤 다시 고르세요');
+      path = '/mail/mail002A08'; body = {uids: id, targetbox: '', targetSeq: String(target.mboxSeq)}; to = str(target.name, 60);
+    } else throw new GwError('BAD_ARG', '알 수 없는 메일 동작입니다');
+    if (!MAIL_WRITE.has(path)) throw new GwError('NOT_ALLOWED', '쓰기 허용 목록 오류');
+    try { await transport(path, body, {timeoutMs: 15000, retries: 0, [INTERNAL_CALL]: 'mailMark'}); }
+    catch (e) { if (isUnk(e)) throw new GwError('UNKNOWN', UNK_HEAD + '반영 여부를 확인하지 못했습니다. 목록을 새로 고쳐 확인하세요'); throw e; }
+    return {ok: true, uid: id, op, to};
+  }
+  // 이 메일과 주고받은 메일(원래 화면의 [주고받은메일]이 부르는 조회). 읽음 상태는 바뀌지 않는다.
+  async function mailThread(uid) {
+    if (!/^\d{1,20}$/.test(String(uid || ''))) throw new GwError('BAD_ID', '메일 번호가 올바르지 않습니다');
+    const d = await call('/mail/mail003A07', {muid: String(uid)});
+    if (!Array.isArray(d && d.Records)) throw new GwError('BAD_RESPONSE', '주고받은 메일 목록을 확인할 수 없습니다');
+    return d.Records.map(r => ({uid: str(r.muid, 40), box: str(r.boxName, 60), subject: mask(r.subject, 300), from: str(r.fromAddrName || r.from, 80), to: str(r.toAddrName || r.to, 80), date: str(r.tooltipDate || r.rfc822date, 40), seen: num(r.seen) === 1}));
+  }
+  // 메일 한 통을 파일로(원래 화면의 [PC에 저장하기]). 그룹웨어는 .eml이 든 zip을 준다.
+  async function mailFile({uid, box = ''} = {}) {
+    if (!/^\d{1,20}$/.test(String(uid || ''))) throw new GwError('BAD_ID', '메일 번호가 올바르지 않습니다');
+    if (!READ_ONLY.has('/mail/mail002A11')) throw new GwError('NOT_ALLOWED', '허용되지 않은 API입니다.');
+    context();
+    let timer;
+    try {
+      const res = await Promise.race([
+        findClient().post('/mail/mail002A11', {filedownload: true, uids: String(uid), mbox: str(box, 60) || 'INBOX'}, {filedownload: true, contextType: 'application/json'}),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new GwError('TIMEOUT', '메일 저장 시간 초과')), 120000); }),
+      ]);
+      const h = res instanceof ArrayBuffer && res.byteLength > 4 ? new Uint8Array(res.slice(0, 2)) : null;
+      if (!h || h[0] !== 0x50 || h[1] !== 0x4b) throw new GwError('API_ERROR', '메일 파일을 받지 못했습니다.');
+      return new Blob([res], {type: 'application/zip'});
     } catch (e) { throw parseRejection(e); }
     finally { clearTimeout(timer); }
   }
@@ -1811,7 +1862,7 @@
   ;[search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, docLine, deptDocs, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages] = [search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, docLine, deptDocs, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages].map(whenReady);
 
   window.BWYFGW = Object.freeze({
-    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, docLine, deptDocs, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
+    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, docLine, deptDocs, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailMark, mailThread, mailFile, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
     context: () => { const c = context(); return {name: c.name, deptName: c.deptName, compName: c.compName, duty: c.duty, position: c.position}; },
     readOnlyEndpoints: () => [...READ_ONLY], routes: ROUTES, links: LINKS, searchLabels: SEARCH_LABELS, defaults: DEFAULTS,
   });
