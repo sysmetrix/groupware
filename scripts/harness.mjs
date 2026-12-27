@@ -172,6 +172,14 @@ await stage('안전 규칙', async () => {
   const wl = wm ? [...wm[1].matchAll(/'([^']+)'/g)].map(x => x[1]) : [];
   if (wl.length !== WRITE_EXPECT.length || WRITE_EXPECT.some(e => !wl.includes(e))) fails.push('쓰기 허용 목록이 승인된 자원·ToDo·첨부·알림 경로와 다름: ' + wl.join(','));
   for (const e of eps) if (WRITE_EXPECT.includes(e)) fails.push('쓰기 주소가 읽기 전용 목록에 있음: ' + e);
+  // 메일 쓰기는 되돌릴 수 있는 셋(읽음·안읽음, 중요, 이동)뿐이고 mailMark 안에서, 사용자가 누른 때에만 보낸다. 삭제·스팸·수신차단·발송 주소는 넣지 않는다.
+  const mw = [...((col.match(/const MAIL_WRITE = new Set\(\[([^\]]*)\]/) || [])[1] || '').matchAll(/'([^']+)'/g)].map(x => x[1]).sort().join(',');
+  if (mw !== '/mail/mail002A08,/mail/mail002A15,/mail/mail002A20') fails.push('메일 쓰기 허용 목록이 승인된 경로와 다름: ' + mw);
+  if (!/async function mailMark\([^)]*\) \{\r?\n\s*if \(!\(navigator\.userActivation/.test(col)) fails.push('mailMark가 사용자 동작 확인 없이 실행될 수 있음');
+  if (/\/mail\/mail002A(?:08|15|20)'|'mailMark'/.test(col.replace(/const MAIL_WRITE = [^\n]*/, '').replace(/if \(MAIL_WRITE\.has\(path\) && inner !== 'mailMark'\)/, '').replace(/ {2}async function mailMark\([\s\S]*?\r?\n {2}\}\r?\n/, ''))) fails.push('메일 쓰기 주소나 권한 표시를 mailMark 밖에서 씀');
+  if (!/if \(MAIL_WRITE\.has\(path\) && inner !== 'mailMark'\) throw/.test(col)) fails.push('transport가 mailMark 밖의 메일 쓰기를 막지 않음');
+  for (const p of mw.split(',')) if (eps.includes(p)) fails.push('메일 쓰기 주소가 읽기 전용 목록에 있음: ' + p);
+  if (/mail002A0[569]|mail002A23|mail002A40/.test(col)) fails.push('메일 삭제·스팸·수신차단 주소가 수집기에 있음');
   if (!/todoWrite\('\/ecm\/ecm001A01', form\)/.test(col) || /call\('\/ecm\/ecm001A01'/.test(col)) fails.push('첨부 업로드 전용 쓰기 경계 오류');
   // ToDo 고치기·중요도·지우기는 반드시 내 ToDo 확인(todoOwned)을 거친다. 지우기는 사용자 동작이 있어야 한다.
   // 진행률·완료는 그룹웨어처럼 내가 담당자인 ToDo(받은 ToDo 포함)에서만: todoAssigned 확인(v1.20).

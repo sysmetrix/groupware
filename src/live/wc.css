@@ -1292,6 +1292,12 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .ph.mhead .kv{margin:8px 0 0;gap:4px 12px}
 .wc .ph.mhead .acts{margin-top:10px;gap:6px}
 .wc .ph.mhead .sec{margin-top:12px}
+/* 메일 기능 줄: 원래 메일 화면의 버튼을 묶음별로 붙여 한 줄로 보이고, 좁으면 묶음째 다음 줄로 넘긴다 */
+.wc .ph.mhead .mail-tools{margin-top:8px;gap:6px 10px}
+.wc .mail-tools .mt-g{display:inline-flex;flex-wrap:wrap;gap:4px}
+.wc .mail-tools .mt-nav{margin-left:auto}
+.wc .mail-tools .btn{height:30px;padding:0 9px;font-size:13px;font-weight:500}
+.wc .mail-tools [data-act="mailFlag"][aria-pressed="true"] .i{fill:currentColor}
 .wc .ph.mhead .sec>.sh{margin-bottom:6px}
 .wc .ph.mhead .files{gap:4px}
 .wc .ph.mhead .file{padding:4px 8px;gap:8px}
@@ -2456,7 +2462,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc>#pane[data-mode="reader"]{width:min(1080px,calc(100% - 24px));height:59dvh;max-height:59dvh;display:flex;flex-direction:column;overflow:hidden}
 .wc>#pane[data-mode="workspace"]{width:calc(100% - 24px);height:61dvh;max-height:61dvh;border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
 .wc>#pane.tall,.wc>#pane.tall[data-mode]{align-self:stretch;height:calc(100% - 20px);max-height:calc(100% - 20px)}
-.wc>#pane .ph.mhead{max-height:52%}.wc>#pane.tall .ph.mhead{max-height:50%}
+.wc>#pane .ph.mhead{max-height:52%}.wc>#pane.tall .ph.mhead{max-height:56%}
 .wc>#pane .mbody{min-height:140px}
 .wc>#pane .ph.original{max-height:35%}
 .wc>#pane[data-mode="workspace"] .ph.original{flex:0 0 auto;max-height:none}
