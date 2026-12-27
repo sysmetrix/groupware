@@ -206,7 +206,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
                   return [];
                 }
                 // A reference such as "관련: 기존 운영계획" is not a heading for the rows that follow.
-                if (/^(?:연간|누계|목표|계획|예정|합동|통합)(?:실적|성과|개요|인원|집행|예산|내용|사업|일정|현황)?$/.test(heading) ||
+                if (/^(?:연간누계|연간|누계|목표|계획|예정|합동|통합)(?:실적|성과|개요|인원|집행|예산|내용|사업|일정|현황)?$/.test(heading) ||
                     /^(?:운영|추진|집행|사업|참여|참가|성과|향후)(?:계획|목표|예정)$/.test(heading)) {
                   scope = "exclude";
                   remaining = 0;
