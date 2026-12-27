@@ -64,11 +64,25 @@
     render(); renderHead();
   }
   // 자주 쓰는 결재 양식(팔레트의 "새 기안: 양식")을 하루 한 번 읽는다.
+  let formsRetry = null;
   function loadForms() {
     if (S.forms && S.forms.list && Date.now() - (S.forms.at || 0) < 864e5) return;
     if (typeof GW.frequentForms !== 'function') return;
     const owner = currentKey;
-    GW.frequentForms().then(l => { if (owner !== currentKey) return; const list = Array.isArray(l) ? l : (l && l.list) || []; S.forms = {list, at: Date.now()}; if (!store.set('forms', S.forms)) S.storageError = true; }).catch(() => {});
+    if (formsRetry?.owner === owner && Date.now() < formsRetry.at) return;
+    const retry = formsRetry = {owner, at: Infinity};
+    return GW.frequentForms().then(l => {
+      if (owner !== currentKey || retry !== formsRetry) { retry.at = 0; return; }
+      const list = Array.isArray(l) ? l : l?.list;
+      if (!Array.isArray(list)) return;
+      if (l.partial || list.partial) {
+        if (!S.forms?.list && list.length) S.forms = {list, partial: true};
+        return;
+      }
+      S.forms = {list, at: Date.now()};
+      if (!store.set('forms', S.forms)) S.storageError = true;
+      retry.at = 0;
+    }).catch(() => {}).finally(() => { if (retry.at) retry.at = Date.now() + 600_000; });
   }
   // 새로고침·페이지 이동 때 진행 중이던 요청이 끊기는 것은 오류가 아니다. 떠나는 중에 나온 '연결 끊김' 메시지는 기록하지 않는다(설정의 '확인이 필요합니다'가 거짓으로 뜨지 않게).
   let leavingAt = 0;
@@ -214,10 +228,12 @@
   }
   // 배부·접수 이력: 진행 중 요청은 하나만, 실패하면 1분 동안 자동 재시도하지 않는다(무한 재조회·재렌더링 방지).
   let routingP = null, routingFailAt = 0;
+  // 처음이거나 그 탭의 근거(배부·접수)를 읽지 못했으면 다시 읽어야 한다.
+  const routingNeeds = tab => !S.routing || !!S.routing.failed?.includes(tab === 'distWaiting' ? 'dist' : 'dept');
   const routingBusy = () => !!routingP;
   const routingFailedRecently = () => routingFailAt && Date.now() - routingFailAt < 60_000;
   async function loadRouting(force = false) {
-    const fresh = S.routing && S.routing.fetchedAt && Date.now() - Date.parse(S.routing.fetchedAt) < 12 * 3600_000;
+    const fresh = S.routing?.fetchedAt && !S.routing.failed?.length && Date.now() - Date.parse(S.routing.fetchedAt) < 12 * 3600_000;
     if (fresh && !force) return S.routing;
     if (routingP) return routingP;
     if (!force && routingFailedRecently()) return S.routing;
@@ -227,10 +243,18 @@
         const rows = await GW.routingHistory({days: 180, size: 500});
         if (owner !== currentKey) return null;
         const slim = r => ({title: String(r.title || '').slice(0, 100), sendOrg: r.sendOrg || '', sendDept: r.sendDept || '', sendDeptCode: r.sendDeptCode || '', toDept: r.toDept || '', toEmp: r.toEmp || '', date: String(r.date || '').slice(0, 16)});
-        S.routing = {from: rows.from, to: rows.to, fetchedAt: rows.fetchedAt, dist: (rows.dist || []).map(slim), dept: (rows.dept || []).map(slim)};
+        const failed = rows.failed || [];
+        const side = k => failed.includes(k) ? S.routing?.[k] || [] : (rows[k] || []).map(slim);
+        S.routing = {from: rows.from, to: rows.to, fetchedAt: rows.fetchedAt, failed, dist: side('dist'), dept: side('dept')};
+        if (failed.length) { routingFailAt = Date.now(); return S.routing; }
         if (!store.set('routing', S.routing)) S.storageError = true;
         routingFailAt = 0;
-      } catch (e) { if (owner !== currentKey) return null; routingFailAt = Date.now(); toast('배부·접수 이력을 읽지 못했습니다: ' + e.message); }
+      } catch (e) {
+        if (owner !== currentKey) return null;
+        routingFailAt = Date.now();
+        if (S.routing) S.routing = {...S.routing, failed: ['dist', 'dept']};
+        toast('배부·접수 이력을 읽지 못했습니다: ' + e.message);
+      }
       return S.routing;
     })();
     try { return await routingP; } finally { routingP = null; }

@@ -388,6 +388,7 @@
     focusBack(el, keptFocus);
     if (draft && typeof todoDraftPut === 'function') todoDraftPut(draft);
     el.scrollTop = scroll;
+    if (S.view === 'home' && typeof homeRailFit === 'function') homeRailFit(el); // 다른 메뉴에서 넘어올 때도 하루 띠의 이름이 들어가는지 잰다
     if (S.view === 'notifications' && NTF.items === null && !NTF.loading && !NTF.error) { loadNotifications(); return; }
     if (S.view === 'briefing' && typeof renderBriefFrame === 'function') renderBriefFrame();
     if (S.view === 'settings' && typeof settingsPaneApply === 'function') settingsPaneApply();
@@ -403,7 +404,7 @@
     if (S.view === 'overview' && typeof ovLoad === 'function') ovLoad(); // 업무 현황: 최근 8주 상신을 한 번 읽는다
     if (typeof autoMoreWatch === 'function') autoMoreWatch(); // 찾기·문서 찾기·할 일 등 data-auto-more 줄이 보이면 이어서 불러온다
     if (typeof apMoreWatch === 'function') apMoreWatch(); // 결재 목록 끝에 닿으면 다음 쪽을 자동으로 이어 불러온다(없으면 해제)
-    if (S.view === 'approval' && ['distWaiting', 'deptWaiting'].includes(S.apTab) && !S.routing && !routingBusy() && !routingFailedRecently()) loadRouting().then(() => { if (S.view === 'approval') renderMain(); });
+    if (S.view === 'approval' && ['distWaiting', 'deptWaiting'].includes(S.apTab) && routingNeeds(S.apTab) && !routingBusy() && !routingFailedRecently()) loadRouting().then(() => { if (S.view === 'approval') renderMain(); });
   }
   // v1.80.0: 핵심 화면(할 일·일정·근태·예산·결재메일) 머리에 'AI 팀 점검' 단추를 붙인다(AI 연결·에이전트 팀 켬일 때만, chat/team.js).
   const pgh = (title, sub = '', tools = '') => { const tb = typeof teamAreaBtn === 'function' && typeof R.teamAreaOfTitle === 'function' ? teamAreaBtn(R.teamAreaOfTitle(title)) : ''; const all = tb + tools; return `<div class="pgh"><h1>${title}</h1>${sub ? `<span class="sub">${sub}</span>` : ''}${all ? `<div class="tools">${all}</div>` : ''}</div>`; };

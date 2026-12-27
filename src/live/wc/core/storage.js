@@ -341,16 +341,20 @@
   if (bc) bc.onmessage = ev => {
     const msg = ev && ev.data;
     if (!msg || msg.user !== currentKey) return;
-    if (msg.type === 'sync') onStorage({key: getPrefix() + 'state'});
+    if (msg.type === 'sync') onStorage({key: getPrefix() + 'state'}, true);
   };
   const saveLocal = () => { const ok = syncLocal(true); if (ok && bc) try { bc.postMessage({type: 'sync', user: currentKey}); } catch {} return ok; };
   let storageTimer = null;
-  const onStorage = e => {
-    if (e.key !== null && !e.key.startsWith(getPrefix())) return;
+  const onStorage = (e, sync = false) => {
+    const prefix = getPrefix();
+    if (e.key !== null && !e.key.startsWith(prefix)) return;
     if (getUserKey() !== currentKey) return;
+    // 사용·속도·오류는 진단 창을 열 때, hook 기록은 알림 처리 때만 읽는다. 업무 흐름은 flowSeen을 다시 읽는다.
+    if (e.key && ['usage', 'perf', 'errors', 'hookLog', 'hookSeen', 'hookFlow'].includes(e.key.slice(prefix.length))) return;
     const before = JSON.stringify(localValues());
     syncLocal();
     if (JSON.stringify(localValues()) !== before) S.undo = []; // 되돌리기 기록은 다른 탭의 변경을 지울 수 있다
+    else if (sync) return;
     if (S.open && !isUserBusy()) {
       if (typeof setTimeout === 'function') {
         clearTimeout(storageTimer);

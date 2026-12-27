@@ -40,6 +40,12 @@ function weeklyHarness({submittedRange, routing = async () => null, weekly = '',
   return {S, ctx, toasts, renders, recovered};
 }
 
+test('접수 실패로 이전 이력을 유지해도 업무보고에 일부 조회로 표시한다', async () => {
+  const h = weeklyHarness({submittedRange: async () => ({from: '20261102', to: '20261106', docs: []}),
+    routing: async () => ({dept: [], failed: ['dept']})});
+  await h.ctx.runWeekly();
+  assert.match(h.S.weekly, /접수 실적이 일부일 수 있음/);
+});
 test('weekly report names the actual cap and missing routing coverage instead of implying completeness', async () => {
   const h = weeklyHarness({submittedRange: async () => ({from: '20261102', to: '20261106', docs: Array.from({length: 1000}, (_, i) => ({date: `202611${String((i % 5) + 2).padStart(2, '0')}`}))}), routing: async () => null});
   await h.ctx.runWeekly();

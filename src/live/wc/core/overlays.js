@@ -531,7 +531,7 @@
       const recvN = sub.docs.filter(d => d.form === '접수문서').length, recvAll = +(draft.match(/^○ 접수 처리 (\d+)건/m) || [])[1] || 0;
       const notes = [`상신 ${sub.docs.length - recvN}건`];
       if (sub0.docs.length >= 1000) notes.push('자료가 1,000건에서 잘려 앞부분이 빠졌을 수 있습니다');
-      const routingPartial = !hist || !Array.isArray(hist.dept) || (hist.from && hist.from > range.from) || (hist.to && hist.to < range.to) || (typeof routingFailedRecently === 'function' && routingFailedRecently());
+      const routingPartial = !hist || !Array.isArray(hist.dept) || hist.failed?.includes('dept') || (hist.from && hist.from > range.from) || (hist.to && hist.to < range.to) || (!hist.failed && typeof routingFailedRecently === 'function' && routingFailedRecently());
       notes.push(routingPartial ? '접수 이력은 조회되지 않았거나 기간이 일부여서 접수 실적이 일부일 수 있음' : `접수 ${recvAll}건`);
       notes.push('원본과 대조 필요');
       if (original.trim() && !store.set('weeklyRecovery', {at: Date.now(), text: original})) {

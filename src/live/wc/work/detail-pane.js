@@ -331,6 +331,7 @@
     if (['distWaiting', 'deptWaiting'].includes(kind)) {
       const label = kind === 'distWaiting' ? '배부 추천' : '접수 추천 담당자';
       if (!S.routing) recBox = `<div class="box tip"><b>${label}</b> <button class="btn sm" data-act="reloadRouting">처리 이력 읽고 추천 받기</button></div>`;
+      else if (S.routing.failed?.includes(kind === 'distWaiting' ? 'dist' : 'dept')) recBox = `<div class="box warn"><b>${label}</b> 처리 이력을 읽지 못했습니다. <button class="btn sm" data-act="reloadRouting">다시 읽기</button></div>`;
       else {
         const grp = rec && rec.group;
         recBox = `<div class="box tip"><b>${label}</b> <span class="muted">최근 180일 비슷한 문서 ${rec ? rec.similar : 0}건 기준</span>${grp ? `<div style="margin:4px 0">가장 비슷한 지난 문서는 <b>${grp.targets.length}곳</b>에 함께 ${kind === 'distWaiting' ? '배부' : '접수'}: ${esc(grp.targets.join(', '))}<div class="muted">${esc(grp.title)} · ${esc(grp.from)} · ${esc(String(grp.date).slice(0, 10))}</div></div>` : ''}${rec && rec.length ? rec.map(r => `<div>${esc(r.name)} <span class="pill ${r.level === '높음' ? 'ok' : 'low'}">${r.level === '높음' ? '가능성 높음' : '가능성 낮음'}</span><span class="muted">비슷한 ${r.of}건 중 ${r.count}건 · ${esc(r.reasons.join(', '))}</span>${r.examples[0] ? `<div class="muted">예: ${esc(r.examples[0].title)} (${esc(String(r.examples[0].date).slice(0, 10))})</div>` : ''}</div>`).join('') : '<div class="muted">제목 주제가 겹치는 처리 이력이 없습니다.</div>'}</div>`;
@@ -386,7 +387,7 @@
     if (!keepPane) { S.pane.url = ''; S.pane.extract = null; S.pane.preview = null; }
     if (S.newKeys.delete(key)) saveLocal();
     const x = selectedAction();
-    if (x && x.type === 'doc' && ['distWaiting', 'deptWaiting'].includes(x.ref.kind) && !S.routing) loadRouting().then(() => renderPane());
+    if (x && x.type === 'doc' && ['distWaiting', 'deptWaiting'].includes(x.ref.kind) && (typeof routingNeeds === 'function' ? routingNeeds(x.ref.kind) : !S.routing)) loadRouting().then(() => renderPane());
     if (!keepPane && openDocument && x && x.type === 'doc') { if (!x.url) { toast('문서 원본 주소를 확인하지 못했습니다.'); renderPane(); return; } if (openUrl(x.url, {title: x.title}) && x.ref?.kind === 'myReceipt') prepareMyReceipt(S.pane.url, x.ref.docId); return; }
     if (S.view === 'today') { root.querySelectorAll('.row.sel').forEach(r => r.classList.remove('sel')); const row = root.querySelector(`.row[data-k="${CSS.escape(key)}"]`); if (row) { row.classList.add('sel'); row.querySelector('.bdg.new')?.remove(); setTimeout(() => row.scrollIntoView({block: 'nearest'}), 50); } renderNav(); }
     else if (S.view !== 'home') renderMain();

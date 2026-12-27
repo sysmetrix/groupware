@@ -21,6 +21,20 @@ test('배부·접수 이력: 비어 있으면 확인하지 못했다고 하고, 
   assert.equal((await run(null)).ok, false); assert.equal((await run({dist: [], dept: []})).ok, false);
   const r = await run({dist: [row], dept: []}); assert.equal(r.data.count, 1); assert.equal(r.data.partial, true); assert.match(r.text, /접수 이력은 조회되지 않아/); assert.equal((await run({dist: [row], dept: [row]})).data.partial, false);
 });
+test('이전에 읽은 접수 이력이 있어도 이번 실패를 알린다', async () => {
+  const r = await env({routingHistory: async () => ({})}, {loadRouting: async () => ({
+    dist: [{date: '2026-12-01'}], dept: [{date: '2026-12-02'}], failed: ['dept']
+  })}).tools.list_routing.run({});
+  assert.equal(r.data.partial, true);
+  assert.match(r.text, /접수 이력은 조회되지 않아/);
+});
+test('내 예약 안내는 더 읽을 수 있는지에 따라 달라진다', async () => {
+  const run = rows => env({myReservations: async () => rows}).tools.list_my_reservations.run({});
+  assert.doesNotMatch((await run([])).text, /50건|더 있을/);
+  const r = await run(Object.assign([], {more: true}));
+  assert.match(r.text, /예약이 더 있을 수 있습니다/);
+  assert.doesNotMatch(r.text, /0건입니다/);
+});
 test('내 자원 예약: 취소·반려는 건수에서 빼고 따로 적는다', async () => {
   const b = (status, d) => ({name: '예시 차량', title: '점검', start: d + '0900', end: d + '1200', status}), r = await env({myReservations: async () => [b('CA', '20261230'), b('RC', '20261228')]}).tools.list_my_reservations.run({});
   assert.equal(r.data.count, 1); assert.match(r.text, /취소·반려 1건/); assert.deepEqual(Array.from(items(r), x => x.badge), ['예약 완료', '취소']); assert.match(items(r)[0].sub, /2026-12-28 09:00~12:00/);
