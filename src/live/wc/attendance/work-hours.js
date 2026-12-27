@@ -58,6 +58,18 @@
     const r = workHoursCalc(m, {rows, until});
     return r.ready && r.weeks.length ? {total: r.total.total, ot: r.total.ot, unsure: r.checks.filter(c => !c.mark).length, upTo} : null;
   }
+  // 비서의 '이번 주·지난주' 답용: 월요일부터 어제(근무가 끝났으면 오늘)까지. 지문을 읽은 달만 다루고, 다른 달이 섞이거나 읽지 못했으면 null. 아직 마친 날이 없으면 {none: true}
+  function workHoursWeek(mon, last) {
+    if (!appsReady() || typeof R.workWeekTo !== 'function') return null;
+    const p = R.kstNow(new Date()), t = today(), m = t.slice(0, 7).replace('-', ''), days = S.raw?.data?.attendance?.overtime?.days;
+    const rows = S.att && S.att.month === m && Array.isArray(S.att.rows) ? S.att.rows : Array.isArray(days) ? days : null;
+    if (!rows || mon.slice(0, 7) !== t.slice(0, 7)) return null;
+    const done = `${String(p.hh).padStart(2, '0')}:${String(p.mm).padStart(2, '0')}` >= ((typeof workHours === 'function' && workHours().end) || '18:00');
+    const end = last ? attShiftIso(mon, 6) : done ? t : attShiftIso(t, -1), d8 = iso => iso.replace(/-/g, ''), row = d => rows.find(x => x.date === d);
+    if (end < mon) return {none: true};
+    const w = R.workWeekTo({mon: d8(mon), until: d8(end), infosOf: myAppInfos, rows, holidays: whHolidays(d8(attShiftIso(mon, 3)).slice(0, 6)), today: d8(t), punchOf: d => { const r = row(d); return r ? {come: r.come || '', leave: r.leave || ''} : null; }, marks: (S.settings && S.settings.whMarks) || {}});
+    return w && {...w, end};
+  }
   // 화면 상태(이 브라우저 탭 안에서만): 강조한 항목, 펼친 주차, 막대 애니메이션을 마지막으로 보여 준 달
   const whUi = {hl: '', open: {}, shown: ''};
   const WH_CATS = [['normal', '소정근로'], ['ot', '초과근무'], ['duty', '당직'], ['hol', '휴일근무'], ['etc', '기타']];

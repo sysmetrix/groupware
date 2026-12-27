@@ -32,7 +32,7 @@
     },
   });
 
-  /** 이번 주(월~오늘) 답: 확정(승인)되고 인정 시간이 있는 날만 더하고, 빠진 날은 이유별 일수를 밝힌다. 월 집계로 대신하지 않는다. */
+  /** 이번 주(월~오늘) 답: 확정(승인)되고 인정 시간이 있는 날만 더하고, 빠진 날은 이유별 일수를 밝힌다. 월 집계로 대신하지 않는다. 확정이 늦어 빠진 날이 있으면 근태 화면의 주차별 근무시간과 같은 계산을 확정 전 값이라고 밝히고 함께 말한다. */
   function chatWeekHours(at, nav, last) {
     const no = why => ({ok: false, text: (last ? '지난주' : '이번 주') + ' 합계는 계산할 수 없습니다. ' + why, cards: [nav]});
     if (!at || !chatModuleOk('attendance')) return no('근태 자료를 읽지 못했습니다.');
@@ -53,19 +53,22 @@
     }
     const out = [pend && `미확정 ${pend}일`, none && `인정 시간 없음 ${none}일`, before && `지난달이라 조회되지 않은 ${before}일`].filter(Boolean).join(', ');
     const span = `${last ? '지난주' : '이번 주'}(${chatMd(mon)}~${chatMd(t)})`, now = !last && typeof attTodayText === 'function' ? attTodayText() : '';
-    const head = n ? `${span} 인정 근무시간 합계는 ${chatMin(sum)}입니다(확정된 ${n}일).${out ? ` 합계에서 빠진 날: ${out}.` : ''}` : `${last ? '지난주' : '이번 주'} 합계는 계산할 수 없습니다. ${span}에 확정되고 인정 시간이 있는 날이 없습니다${out ? `(${out})` : ''}.`;
-    const more = [both ? `출근·퇴근 기록이 모두 있는 ${both}일의 머문 시간은 ${chatMin(stay)}입니다(점심시간 포함).` : '출근·퇴근 지문이 함께 남은 날이 없어 머문 시간은 계산하지 않았습니다.', now && `오늘: ${now}`].filter(Boolean);
-    return {ok: n > 0, text: [head, ...more, ...lines].join('\n'), data: {week_recognized: n ? chatMin(sum) : '', counted_days: n, pending_days: pend, no_record_days: none + before}, cards: [nav]};
+    const est = (!n || pend || none) && typeof workHoursWeek === 'function' ? workHoursWeek(mon, last) : null, has = !!est && !est.none;
+    const calc = has ? `${chatMd(mon)}~${chatMd(est.end)} 근무시간은 ${est.total}시간${est.ot ? `(초과근무 ${est.ot}시간 포함)` : ''}입니다. 근태 화면의 주차별 근무시간과 같은 계산(신청서와 지문 기준)이며 확정 전 값입니다${est.unsure ? `. 지문이 빠진 ${est.unsure}일은 신청대로 넣었습니다` : ''}.` : '';
+    const wait = est && est.none ? `${span}에는 아직 마친 근무일이 없어 합계가 없습니다.` : '';
+    const head = !n && calc ? `${last ? '지난주' : '이번 주'} ${calc} 확정된 날은 아직 없습니다${out ? `(${out})` : ''}.` : !n && wait ? wait : n ? `${span} 인정 근무시간 합계는 ${chatMin(sum)}입니다(확정된 ${n}일).${out ? ` 합계에서 빠진 날: ${out}.` : ''}` : `${last ? '지난주' : '이번 주'} 합계는 계산할 수 없습니다. ${span}에 확정되고 인정 시간이 있는 날이 없습니다${out ? `(${out})` : ''}.`;
+    const more = [n && calc && `확정 전까지 넣으면 ${calc}`, both ? `출근·퇴근 기록이 모두 있는 ${both}일의 머문 시간은 ${chatMin(stay)}입니다(점심시간 포함).` : '출근·퇴근 지문이 함께 남은 날이 없어 머문 시간은 계산하지 않았습니다.', now && `오늘: ${now}`].filter(Boolean);
+    return {ok: n > 0 || !!calc || !!wait, text: [head, ...more, ...lines].join('\n'), data: {week_recognized: n ? chatMin(sum) : '', week_estimated: has ? `${est.total}시간(확정 전)` : '', counted_days: n, pending_days: pend, no_record_days: none + before}, cards: [nav]};
   }
 
   chatRegisterTool({
     name: 'get_work_hours', label: '근무시간 확인', kind: 'read',
-    description: '오늘 내 출근·퇴근 지문 시각과 이번 달 인정 근무시간(기본·시간외·야간)을 알려준다. week=true면 이번 주(월~오늘) 합계. 다른 직원의 기록은 다루지 않는다.',
+    description: '오늘 내 출근·퇴근 지문 시각과 이번 달 인정 근무시간(기본·시간외·야간)을 알려준다. week=true면 이번 주(월~오늘) 합계, last=true를 함께 주면 지난주 합계. 다른 직원의 기록은 다루지 않는다.',
     params: {type: 'object', properties: {}},
     run: async a => {
       if (!S.raw) return chatNotReady();
       const at = S.raw.data && S.raw.data.attendance, nav = {type: 'nav', label: '근태·연차 화면 열기', view: 'attendance'};
-      if (a.week) return chatWeekHours(at, nav, !!a.last);
+      if (a.week || a.last) return chatWeekHours(at, nav, !!a.last);
       if (!chatModuleOk('attendance')) return {ok: false, text: '근태 자료를 읽지 못해 근무시간을 확인할 수 없습니다.', cards: [nav]};
       const td = at.today || {}, mo = at.month || {}, bits = [];
       if (td.error) bits.push('오늘 출퇴근 기록은 읽지 못했습니다.');

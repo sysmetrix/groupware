@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {workHoursMonth, workHoursTsv, workHoursKrHolidays, workHoursNormalWhy} from '../src/live/work-hours.mjs';
+import {workHoursMonth, workWeekTo, workHoursTsv, workHoursKrHolidays, workHoursNormalWhy} from '../src/live/work-hours.mjs';
 import {workHoursXlsx, workHoursXlsxName} from '../src/live/work-hours-xlsx.mjs';
 import zlib from 'node:zlib';
 
@@ -221,4 +221,28 @@ test('소정근로가 줄어든 까닭: 공휴일·휴가가 빠진 시간과 �
   const d25 = w4.days.find(x => x.date === '20261225');
   assert.equal(d25.holiday, '성탄절');
   assert.equal(d25.rest, true);
+});
+
+test('workWeekTo: 그 주만 until까지 표와 같은 값으로 세고, 읽지 못한 날이 있으면 null', () => {
+  const o = {infosOf, punchOf, today: '20261130'}, m = workHoursMonth({...o, month: '202611'});
+  assert.equal(workWeekTo({...o, mon: '20261109', until: '20261115'}).total, m.weeks[1].total);
+  assert.deepEqual(workWeekTo({...o, mon: '20261109', until: '20261112'}), {total: 27, ot: 3, unsure: 1});
+  assert.equal(workWeekTo({...o, mon: '20261109', until: '20261112', infosOf: d => (d === '20261111' ? null : infosOf(d))}), null);
+  assert.equal(workWeekTo({...o, mon: '20261109', until: '20261108'}), null);
+  assert.equal(workWeekTo({...o, mon: '20261228', until: '20270101', holidays: ['20270101'], infosOf: () => [], punchOf: null, today: '20270102'}).total, 32); // 해가 바뀌는 주
+});
+
+test('workHoursWeek: 근무가 끝나기 전에는 어제까지, 월요일 근무 중에는 none, 지난달이 섞이면 null', async () => {
+  const wh = await import('../src/live/work-hours.mjs');
+  const src = readFileSync(new URL('../src/live/wc/attendance/work-hours.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const code = src.slice(src.indexOf('  function workHoursWeek('), src.indexOf('  // 화면 상태(이 브라우저 탭 안에서만)'));
+  const shift = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const go = (day, hh, mon, last, ready = true) => new Function('S', 'R', 'appsReady', 'today', 'attShiftIso', 'whHolidays', 'myAppInfos', code + '\nreturn workHoursWeek;')(
+    {raw: {data: {attendance: {overtime: {days: ['09', '10', '11', '12', '13'].map(d => ({date: '202611' + d, come: '0900', leave: '1800'}))}}}}}, {...wh, kstNow: () => ({hh, mm: 0})}, () => ready, () => day, shift, () => [], () => [])(mon, last);
+  assert.deepEqual(go('2026-11-11', 10, '2026-11-09', false), {total: 16, ot: 0, unsure: 0, end: '2026-11-10'});
+  assert.equal(go('2026-11-11', 19, '2026-11-09', false).total, 24);
+  assert.deepEqual(go('2026-11-09', 10, '2026-11-09', false), {none: true});
+  assert.equal(go('2026-11-18', 10, '2026-11-09', true).total, 40);
+  assert.equal(go('2026-12-02', 10, '2026-11-30', false), null);
+  assert.equal(go('2026-11-11', 10, '2026-11-09', false, false), null);
 });

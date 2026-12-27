@@ -166,7 +166,8 @@
         "loadAttendance",
         "quickAttendanceApplication",
         "vAttendance",
-        "workHoursToDate"
+        "workHoursToDate",
+        "workHoursWeek"
       ]
     },
     "budget": {

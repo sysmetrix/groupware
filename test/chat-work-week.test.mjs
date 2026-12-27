@@ -8,12 +8,12 @@ const pick = (from, to) => src.slice(src.indexOf(from), src.indexOf(to));
 const code = pick('  const chatModuleOk', '  const chatLim') + pick('  /** 이번 주(월~오늘) 답', "  chatRegisterTool({\n    name: 'list_mail'");
 
 /** 조각에서 근무시간 도구만 떼어 돌린다. */
-function run(attendance, {today = '2026-11-19', args = {week: true}, now = ''} = {}) {
+function run(attendance, {today = '2026-11-19', args = {week: true}, now = '', week = null} = {}) {
   let tool;
   const S = {raw: {data: {attendance}, status: {}}};
   const addDays = (iso, k) => new Date(Date.parse(iso + 'T00:00:00Z') + k * 864e5).toISOString().slice(0, 10);
-  new Function('S', 'today', 'chatAddDays', 'chatMd', 'chatNotReady', 'chatRegisterTool', 'attTodayText', 'R', code)(
-    S, () => today, addDays, iso => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`, () => ({ok: false}), def => { tool = def; }, () => now, {});
+  new Function('S', 'today', 'chatAddDays', 'chatMd', 'chatNotReady', 'chatRegisterTool', 'attTodayText', 'R', 'workHoursWeek', code)(
+    S, () => today, addDays, iso => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`, () => ({ok: false}), def => { tool = def; }, () => now, {}, week || (() => null));
   return tool.run(args, {});
 }
 const day = (date, extra = {}) => ({date, result: '정상', item: '', status: '승인', come: '0900', leave: '1800', recognizedMin: 480, holiday: false, ...extra});
@@ -50,5 +50,33 @@ test('days of the week that fall in last month are reported as not read', async 
 });
 
 test('without the week argument the month answer is unchanged', () => {
-  assert.match(src, /if \(a\.week\) return chatWeekHours\(at, nav, !!a\.last\);/);
+  assert.match(src, /if \(a\.week \|\| a\.last\) return chatWeekHours\(at, nav, !!a\.last\);/);
+});
+
+test('확정된 날이 없으면 주차별 근무시간과 같은 계산으로 답하고 확정 전 값임을 밝힌다', async () => {
+  const calls = [], week = (mon, last) => { calls.push([mon, last]); return {total: 18, ot: 2, unsure: 1, end: '2026-11-17'}; };
+  const r = await run({month, days: [day('20261116', {status: '대기'}), day('20261117', {status: '대기'}), day('20261118', {status: '대기', leave: ''})]}, {today: '2026-11-18', week});
+  assert.equal(r.ok, true);
+  assert.match(r.text.split('\n')[0], /^이번 주 11\/16~11\/17 근무시간은 18시간\(초과근무 2시간 포함\)입니다\. .*확정 전 값입니다\. 지문이 빠진 1일은 신청대로 넣었습니다\. 확정된 날은 아직 없습니다\(미확정 3일\)\.$/);
+  assert.equal(r.data.week_recognized, '');
+  assert.equal(r.data.week_estimated, '18시간(확정 전)');
+  assert.deepEqual(calls, [['2026-11-16', false]]);
+});
+
+test('일부만 확정됐으면 확정 합계를 먼저 말하고, 모두 확정됐으면 확정 전 값을 붙이지 않는다', async () => {
+  const week = () => ({total: 16, ot: 0, unsure: 0, end: '2026-11-17'});
+  const part = await run({month, days: [day('20261116'), day('20261117', {status: '대기'})]}, {today: '2026-11-17', week});
+  assert.match(part.text.split('\n')[0], /인정 근무시간 합계는 8시간입니다\(확정된 1일\)/);
+  assert.match(part.text.split('\n')[1], /^확정 전까지 넣으면 11\/16~11\/17 근무시간은 16시간입니다\./);
+  const all = await run({month, days: [day('20261116'), day('20261117')]}, {today: '2026-11-17', week});
+  assert.ok(!all.text.includes('확정 전'));
+});
+
+test('월요일 근무 중에는 마친 날이 없다고 답하고, 지난주(last만 줘도)는 지난 월요일부터 센다', async () => {
+  const r = await run({month, days: [day('20261116', {status: '대기', leave: '', recognizedMin: null})]}, {today: '2026-11-16', week: () => ({none: true})});
+  assert.equal(r.ok, true);
+  assert.match(r.text, /아직 마친 근무일이 없어 합계가 없습니다/);
+  const calls = [];
+  await run({month, days: []}, {today: '2026-11-18', args: {last: true}, week: (mon, last) => { calls.push([mon, last]); return null; }});
+  assert.deepEqual(calls, [['2026-11-09', true]]);
 });

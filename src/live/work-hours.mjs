@@ -223,6 +223,16 @@ export function workWeekWith({date = '', item = '', time = '', infosOf, ...rest}
   return w && !w.unread ? {range: w.range, total: w.total} : null;
 }
 
+/**
+ * 월요일(mon)부터 until까지 그 주의 근무시간. 주차별 근무시간 표와 같은 계산이다.
+ * @returns {{total:number, ot:number, unsure:number}|null} 신청 자료를 읽지 못한 날이 있거나 날짜가 맞지 않으면 null
+ */
+export function workWeekTo({mon = '', until = '', ...rest} = {}) {
+  if (!/^\d{8}$/.test(mon) || !/^\d{8}$/.test(until) || until < mon) return null;
+  const r = workHoursMonth({...rest, month: whAdd(mon, 3).slice(0, 6), until}), w = r.weeks.find(x => x.days.some(d => d.date === mon)); // 그 주 목요일이 있는 달의 주차
+  return w && !w.unread ? {total: w.total, ot: w.ot, unsure: r.checks.filter(c => !c.mark && c.date >= mon && c.date <= until).length} : null;
+}
+
 /** 탭으로 나눈 표(엑셀·한글 표에 그대로 붙여넣기). 재단 양식처럼 합계 줄 없이 주차별 줄만. 0은 빈칸, 계 0은 '-' */
 export function workHoursTsv(result, name = '') {
   const c = n => (n ? String(n) : '');

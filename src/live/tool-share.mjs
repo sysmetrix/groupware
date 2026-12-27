@@ -16,7 +16,7 @@ export const SHARE_BUNDLES = [
     get_schedule: '일정. date, days, query, kind, part(am|pm)', find_free_time: '비는 시간. date, days', busy_days: '바쁜 날. free', find_when: '행사·업무의 날짜 찾기. query', get_staff_status: '직원 출장·휴가·교육. name, date, days, kind(trip|leave|edu)', lookup_person: '직원 찾기. name(필수)',
     list_members: '부서 명단. dept', find_owner: '담당자 찾기. topic(필수)', get_resource_status: '자원 예약 현황. date, kind(car|room|led), resource', list_my_reservations: '내가 한 자원 예약. days'}},
   {id: 'gw_attendance', label: '내 근태·연차', kind: 'read', about: '내 근태, 근무시간, 남은 연차, 휴가 가능 여부, 신청 현황', tools: {
-    get_my_attendance: '월별 근태. month(YYYY-MM)', get_work_hours: '근무시간. today_only, week, leave_time', get_leave_status: '남은 연차. welfare(복지휴가)', check_leave_day: '그날 쉬어도 되는지. date(필수), end', list_my_requests: '내 근태 신청. limit, latest, pending'}},
+    get_my_attendance: '월별 근태. month(YYYY-MM)', get_work_hours: '근무시간. today_only, week, last(지난주), leave_time', get_leave_status: '남은 연차. welfare(복지휴가)', check_leave_day: '그날 쉬어도 되는지. date(필수), end', list_my_requests: '내 근태 신청. limit, latest, pending'}},
   {id: 'gw_budget', label: '예산·지출', kind: 'read', about: '사업별 예산과 집행, 예산 과목 찾기, 예상 집행률, 지출 점검, 결의 전 증빙', tools: {
     get_budget: '사업 예산·집행·잔액. project, month', search_budget: '예산 과목 찾기. query', budget_forecast: '예상 집행률. project', get_expense_audit: '지출 점검', get_unresolved_evidence: '결의 전 카드·세금계산서', get_budget_ledger: '사업의 집행 내역. project(필수: 코드나 이름), item(예산 과목), month(YYYY-MM), limit', list_expense_docs: '내 지출결의서. from, to, state(done|waiting|temp|progress|other), limit'}},
   {id: 'gw_policy', label: '정책 동향', kind: 'read', about: '비서가 받아 둔 공모·정부 발표·입법예고·시의회 안건·법안(공개 자료)', tools: {
