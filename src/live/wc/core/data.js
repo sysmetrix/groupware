@@ -3,6 +3,7 @@
   // ---------- data ----------
   // v1.78.1: 자동(조용한) 새로고침 동안에는 머리줄 로딩 띠를 돌리지 않는다(core/motion.js가 본다). 직접 누른 새로고침만 보인다.
   let refreshQuiet = false;
+  const approvalRefresh = {};
   async function refresh({silent = false, announce = false} = {}) {
     if (S.loading) { if (announce) toast('이미 읽는 중입니다…'); return; }
     S.loading = true; S.error = ''; refreshQuiet = !!silent;
@@ -17,9 +18,17 @@
       const raw = await GW.collect({budget: S.settings.budget, mailCount: S.settings.mailCount, days: S.settings.days});
       try { if (typeof R.perfEntry === 'function' && typeof usagePerfOk === 'function' && usagePerfOk(refreshAt)) store.set('perf', R.perfAdd(store.get('perf', []), R.perfEntry(raw))); } catch {}
       const returnedOwner = raw?.principal && String(raw.principal.empSeq || raw.principal.loginId || '').replace(/[^0-9A-Za-z_-]/g, '');
-      if (getUserKey() !== refreshOwner || (returnedOwner && refreshOwner !== 'default' && returnedOwner !== refreshOwner)) { S.error = '계정이 변경되어 이전 조회 결과를 폐기했습니다. 다시 새로고침해 주세요.'; S.raw = null; S.a = null; discarded = true; }
-      else { deferRender = silent && isUserBusy(); ingest(raw, {deferBudgetInvalidation: deferRender || (silent && !!S.open && S.view === 'budget')}); // 자동 새로고침이 보고 있는 결의 내역을 닫지 않게, 예산 화면을 떠날 때 비운다
-        loadForms(); }
+      if (getUserKey() !== refreshOwner || (returnedOwner && refreshOwner !== 'default' && returnedOwner !== refreshOwner)) {
+        S.error = '계정이 변경되어 이전 조회 결과를 폐기했습니다. 다시 새로고침해 주세요.';
+        discardOldAccount(); discarded = true;
+      }
+      else {
+        const sameAccount = !S.userKey || (returnedOwner || refreshOwner) === S.userKey;
+        deferRender = silent && sameAccount && isUserBusy();
+        // 보고 있는 사업 상세와 결의 내역은 화면을 떠날 때 갱신한다.
+        ingest(raw, {silent: silent && sameAccount, deferBudgetInvalidation: deferRender || (silent && !!S.open && S.view === 'budget' && S.budget?.mode === 'detail')});
+        loadForms();
+      }
       S.notLoadedTries = 0; S.notLoadedLogged = false;
       // 로그인 전이라 기다린 기록은 읽기에 성공하면 해결된 것이다. 설정에 '오류 1건'으로 남지 않게 지운다.
       const loginWait = x => !!x && (x.where === '로그인 대기' || (x.where === '자료 읽기' && /아직 로드되지 않았습니다/.test(x.msg || ''))); // 뒤쪽은 예전 판이 남긴 기록
@@ -28,6 +37,8 @@
       if (!discarded && typeof todoAfterRefresh === 'function') todoAfterRefresh();
     } catch (e) {
       S.error = e && e.message || String(e);
+      const live = getUserKey();
+      if (live !== refreshOwner || (S.userKey && live !== S.userKey)) { discardOldAccount(); discarded = true; }
       // 그룹웨어 화면이 아직 다 뜨지 않았거나(APP_NOT_LOADED) 로그인 정보를 아직 적지 않았을 때(NOT_LOGGED_IN, 새 탭 직후)는
       // 오류로 남기지 않고 잠시 뒤 조용히 다시 읽는다(최대 12번, 약 1분 반; 로그인 직후 화면이 늦게 뜨는 PC가 있다). 처음에 로그인 정보가 없었으면('default') 그 사이 생긴 사용자로 다시 읽는다.
       const waiting = !!(e && (e.code === 'APP_NOT_LOADED' || e.code === 'NOT_LOGGED_IN'));
@@ -61,7 +72,10 @@
   }
   // 새로고침·페이지 이동 때 진행 중이던 요청이 끊기는 것은 오류가 아니다. 떠나는 중에 나온 '연결 끊김' 메시지는 기록하지 않는다(설정의 '확인이 필요합니다'가 거짓으로 뜨지 않게).
   let leavingAt = 0;
-  if (typeof window === 'object' && window && typeof window.addEventListener === 'function') { const leave = () => { leavingAt = Date.now(); }; window.addEventListener('beforeunload', leave); window.addEventListener('pagehide', leave); }
+  const bootListeners = typeof AbortController === 'function' ? new AbortController() : null;
+  function bootListenerOptions(capture = false) { return {capture, signal: bootListeners?.signal}; }
+  function stopBootListeners() { bootListeners?.abort(); }
+  if (typeof window === 'object' && window && typeof window.addEventListener === 'function') { const leave = () => { leavingAt = Date.now(); }; window.addEventListener('beforeunload', leave, bootListenerOptions()); window.addEventListener('pagehide', leave, bootListenerOptions()); }
   const leaveNoise = msg => leavingAt > 0 && Date.now() - leavingAt < 3000 && /Failed to fetch|NetworkError|Load failed|aborted|Failed to execute 'fetch'/i.test(String(msg));
   function logError(where, msg) { if (leaveNoise(msg)) return; S.errors = [...(S.errors || []), {at: Date.now(), where, msg: String(msg).slice(0, 300)}].slice(-30); store.set('errors', S.errors); }
   // 화면을 열 때 따로 읽는 자료(카드·세금계산서·자원·ToDo·원장)의 모양을 검사하고 결과를 진단에 남긴다. 검사 함수가 없으면 문제없음으로 본다.
@@ -72,12 +86,27 @@
     if (sig && (!prev || prev.sig !== sig)) logError('자료 모양', ck.issues.slice(0, 3).map(i => `${i.area} ${i.field || i.kind}: ${i.detail}`).join(' / '));
     return ck;
   }
+  function resetApproval() {
+    S.apMore = {}; S.apPages = {}; S.apBusy = {}; S.apFail = {}; S.apQ = {}; S.apSrch = {}; S.apF = {}; S.apFD = {}; S.apFOpen = false;
+  }
+  function discardOldAccount() {
+    if (typeof clearUserViews === 'function') clearUserViews();
+    else { S.raw = null; S.a = null; resetApproval(); S.ovSub = null; S.apEpoch++; }
+  }
+  function renderApprovalRefresh(tab) {
+    if (!S.open || S.view !== 'approval' || S.apTab !== tab || S.pendingRefresh) return;
+    if (isUserBusy()) { S.pendingRefresh = true; renderBand(); }
+    else render();
+  }
   function ingest(raw, options = {}) {
+    const previousApproval = S.a?.approval?.lists;
+    let preserveApproval = options.silent;
     if (raw && raw.principal && (raw.principal.empSeq || raw.principal.loginId)) {
       const pKey = String(raw.principal.empSeq || raw.principal.loginId).replace(/[^0-9A-Za-z_-]/g, '');
       const switched = switchUserStorage(pKey);
       if (typeof touchAccountMeta === 'function') touchAccountMeta(raw.principal.name);
       if (switched) {
+        preserveApproval = false;
         // user switched, clear current view state
         S.sel = null; S.pane.url = ''; S.pane.expanded = false; S.multi.clear();
         NTF.seq++; NTF.items = null; NTF.at = ''; NTF.error = ''; NTF.loading = false; NTF.query = ''; NTF.search = ''; NTF.page = 1;
@@ -88,11 +117,13 @@
     // During a silent refresh, keep the currently rendered ledger intact until the deferred
     // refresh is applied; otherwise its still-visible controls could dereference null.
     if (S.budget) {
-      if (options.deferBudgetInvalidation) S.budget.refreshInvalidationPending = true;
-      else invalidateBudgetRefresh();
+      const keep = !!(options.silent && preserveApproval && !raw.sessionExpired);
+      if (keep && options.deferBudgetInvalidation) S.budget.refreshInvalidationPending = S.budget.forceAll = true;
+      else invalidateBudgetRefresh(keep);
     }
     syncLocal();
-    S.apMore = {}; S.apPages = {}; S.apBusy = {}; S.apFail = {}; S.apQ = {}; S.apSrch = {}; S.apF = {}; S.apFD = {}; S.apFOpen = false; S.ovSub = null; S.apEpoch++;
+    if (!preserveApproval) resetApproval();
+    S.ovSub = null; S.apEpoch++;
     const prev = store.get('state', null);
     const usablePrev = prev && prev.at && Date.parse(prev.at) < Date.parse(raw.collectedAt) ? prev : null;
     const a = R.analyze(raw, usablePrev, new Date(), {roles: S.settings.roles, otMarks: S.settings.whMarks});
@@ -117,24 +148,27 @@
     const entry = {date: d, total: a.actions.length, high: a.summary.high, approval: a.summary.approvalAction, mail: a.summary.mailUnread};
     if (h) Object.assign(h, entry); else S.history.push(entry);
     S.raw = raw; S.a = a; S.lastRefresh = new Date(); S.pendingRefresh = false;
+    if (preserveApproval && typeof approvalRefresh.reconcile === 'function') approvalRefresh.reconcile(previousApproval);
     if (raw.sessionExpired) S.error = 'SESSION';
     saveLocal();
     if (typeof hookIngest === 'function') hookIngest(raw, a, fresh);
     notifyNew(fresh.filter(x => x.priority === 'high'));
   }
-  function invalidateBudgetRefresh() {
+  function budgetWithinRefreshWindow(at) { const age = Date.now() - new Date(at).getTime(); return age >= 0 && age < 600000; }
+  function invalidateBudgetRefresh(keep = false) {
     const b = S.budget;
     if (!b) return;
     b.refreshInvalidationPending = false;
-    if (typeof budgetPlanForget === 'function') budgetPlanForget();
+    if (typeof budgetPlanForget === 'function') budgetPlanForget(keep);
     // 결의 내역을 보던 중이면 새 자료로 같은 과목·달·찾던 말을 다시 연다
     if (S.view === 'budget' && b.mode === 'detail' && b.budgetTab === 'ledger' && b.ledger && !b.pendingLedger) { b.pendingLedger = b.ledger.bgtCd; b.keep = {l: b.ledger.bgtCd, r: '', month: b.month || '', ledgerQuery: b.ledgerQuery || '', ledgerPage: b.ledgerPage || 1}; }
     b.generation = (b.generation || 0) + 1; b.seq++; b.mreq = (b.mreq || 0) + 1; b.allReq = (b.allReq || 0) + 1;
-    b.full = null; b.table = null; b.ledger = null; b.monthly = null; b.all = null; b.allRecs = null;
+    b.full = null; b.table = null; b.ledger = null; b.monthly = null;
+    if (!keep || !budgetWithinRefreshWindow(b.all?.at || b.allAsOf)) { b.all = null; b.allRecs = null; b.allAsOf = ''; }
     b.busy = false; b.monthlyBusy = false; b.allBusy = false; b.allErr = ''; b.forceAll = true;
   }
   function applyDeferredBudgetInvalidation() {
-    if (S.budget && S.budget.refreshInvalidationPending) invalidateBudgetRefresh();
+    if (S.budget && S.budget.refreshInvalidationPending) invalidateBudgetRefresh(true);
   }
   // ----- 내 일 / 참고 구분 (user rules on top of the analyzer's defaults) -----
   const RULE_KIND = {myReceipt: '내 접수 대기', deptWaiting: '부서 접수 대기', distWaiting: '배부 대기', sendWaiting: '발송 대기', viewing: '열람문서', notice: '공지', mailShared: '받은 자료 메일', mailUnread: '안 읽은 메일', mailReply: '답장 확인 메일', mailAsk: '답장 기록이 없는 요청 메일', leave: '휴가 안내'};
@@ -201,19 +235,7 @@
     })();
     try { return await routingP; } finally { routingP = null; }
   }
-  const previewCache = new Map();
-  const previewKey = doc => JSON.stringify([currentKey, doc.docId || '', doc.docNo || '', doc.title || '', doc.year || '']);
-  async function loadPreview(doc) {
-    const k = previewKey(doc);
-    if (previewCache.has(k)) return previewCache.get(k);
-    if (previewCache.size >= 50) previewCache.delete(previewCache.keys().next().value);
-    const p = Promise.resolve().then(() => GW.docPreview({docNo: doc.docNo, title: doc.title, year: doc.year || ''}))
-      .catch(() => ({found: false, reason: 'error'}));
-    previewCache.set(k, p);
-    const result = await p;
-    if (!result?.found && previewCache.get(k) === p) previewCache.delete(k);
-    return result || {found: false, reason: 'error'};
-  }
+  const previewCache = new Map(); // 계정 전환 코드에서 참조한다.
   const isUserBusy = () => {
     const ae = root.activeElement;
     if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName) && ae.id !== 'gsearch' && !(ae.id === 'chInput' && S.view === 'home')) return true; // 홈의 채팅 입력은 부분 갱신으로 지켜지므로 바쁜 것으로 보지 않는다

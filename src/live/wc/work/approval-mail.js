@@ -32,6 +32,7 @@
   }
   const apActive = tab => AP_SERVER.includes(tab) && !!(apQueryOf(tab) || Object.keys(apConds(tab)).length);
   const apList = tab => (apActive(tab) && (S.apSrch || {})[tab]) || S.a?.approval?.lists?.[tab];
+  const apRequestLive = (owner, epoch) => owner === currentKey && epoch === S.apEpoch && (typeof getUserKey !== 'function' || getUserKey() === owner);
   const apMatch = (d, q) => { const w = q.toLowerCase().split(/\s+/).filter(Boolean), hay = [d.title, d.docNo, d.drafter, d.drafterDept, d.sender, d.form, d.approver].join(' ').toLowerCase(); return w.every(x => hay.includes(x)); };
   const apOpts = tab => { const c = apConds(tab), {from, to, ...filters} = c; return {query: apQueryOf(tab), filters, from: from || '', to: to || '', days: AP_SPAN}; };
   // 조건 요약 글자(결과 줄에 보인다)
@@ -45,15 +46,17 @@
     return out.filter(Boolean).join(' · ');
   }
   // 조건이 바뀌었을 때 서버에 묻는다. 조건이 모두 비었으면 원래 목록으로 돌아간다.
-  async function apRun(tab) {
+  async function apRun(tab, quiet = false) {
     const owner = currentKey, epoch = S.apEpoch;
-    S.apMore[tab] = []; S.apPages[tab] = 1; S.apFail = {...S.apFail, [tab]: false};
-    if (!apActive(tab)) { const s = {...S.apSrch}; delete s[tab]; S.apSrch = s; renderMain(); return; }
-    const opts = apOpts(tab), key = tab + '|' + JSON.stringify(opts), hit = apCache.get(key), base = S.a?.approval?.lists?.[tab] || {};
-    if (hit && Date.now() - hit.at < AP_CACHE_MS) { S.apSrch = {...S.apSrch, [tab]: {...hit.res, key, opts}}; renderMain(); return; }
-    S.apSrch = {...S.apSrch, [tab]: {label: base.label || '', url: base.url || '', key, opts, docs: [], total: null, loading: true}};
-    renderMain();
-    const mine = () => owner === currentKey && epoch === S.apEpoch && (S.apSrch[tab] || {}).key === key;
+    const draw = () => { if (!quiet) renderMain(); else if (typeof renderApprovalRefresh === 'function') renderApprovalRefresh(tab); };
+    S.apMore[tab] = []; S.apPages[tab] = 1; S.apBusy[tab] = false; S.apFail = {...S.apFail, [tab]: false};
+    if (!apActive(tab)) { const s = {...S.apSrch}; delete s[tab]; S.apSrch = s; draw(); return; }
+    const opts = apOpts(tab), key = JSON.stringify([owner, tab, opts]), hit = apCache.get(key), base = S.a?.approval?.lists?.[tab] || {};
+    if (!quiet && hit && Date.now() - hit.at < AP_CACHE_MS) { S.apSrch = {...S.apSrch, [tab]: {...hit.res, key, opts}}; draw(); return; }
+    const pending = {label: base.label || '', url: base.url || '', key, opts, docs: [], total: null, loading: true};
+    S.apSrch = {...S.apSrch, [tab]: pending};
+    if (!quiet) draw();
+    const mine = () => apRequestLive(owner, epoch) && S.apSrch[tab] === pending;
     try {
       const r = await GW.approvalPage(tab, 1, opts);
       if (!mine()) return;
@@ -64,13 +67,13 @@
       if (!mine()) return;
       S.apSrch = {...S.apSrch, [tab]: {label: base.label || '', url: base.url || '', key, opts, docs: [], total: 0, error: 'SEARCH', message: err.message || '검색하지 못했습니다.'}};
     }
-    renderMain();
+    draw();
   }
   // 위쪽 한 줄 검색 칸(키워드). 상신문서·부서문서함은 서버 검색, 그 밖은 불러온 목록 안에서 거른다.
   async function apSearch(text) {
     const tab = S.apTab, q = String(text || '').trim().slice(0, 100);
     S.apQ = {...S.apQ, [tab]: q};
-    if (!AP_SERVER.includes(tab)) { S.apMore[tab] = []; S.apPages[tab] = 1; renderMain(); return; }
+    if (!AP_SERVER.includes(tab)) { S.apMore[tab] = []; S.apPages[tab] = 1; S.apBusy[tab] = false; renderMain(); return; }
     await apRun(tab);
   }
   // 상세검색 칸: 입력한 값을 초안(S.apFD)에 읽어 둔다. 화면을 다시 그리기 전에 부르면 쓰던 글자가 사라지지 않는다.
@@ -114,24 +117,63 @@
       + '<div class="acts"><button type="button" class="btn primary" data-act="apFGo">' + ic('search') + '조회</button><button type="button" class="btn" data-act="apFReset">조건 지우기</button><button type="button" class="btn" data-act="apFToggle">닫기</button><span class="muted">Enter로도 조회합니다</span></div></div>';
   }
   const approvalDate = value => String(value || '').replace(/^(\d{4})[-./]?(\d{2})[-./]?(\d{2})(?:[ T].*|\d{4,6})?$/, '$1-$2-$3') || '–';
-  async function loadApprovalMore() {
-    const tab = S.apTab, owner = currentKey, epoch = S.apEpoch;
+  function loadApprovalMore() { return apReadMore(S.apTab); }
+  async function apReadMore(tab, through, previousMore) {
+    const owner = currentKey, epoch = S.apEpoch;
     const l = apList(tab);
     if (!l || l.error || l.loading || S.apBusy[tab]) return;
-    const page = (S.apPages[tab] || 1) + 1;
-    S.apBusy[tab] = true; renderMain();
+    let page = through ? 1 : S.apPages[tab] || 1;
+    const request = {through, previousMore};
+    const mine = () => apRequestLive(owner, epoch) && S.apBusy[tab] === request && apList(tab) === l;
+    S.apBusy[tab] = request; S.apFail = {...S.apFail, [tab]: false};
+    if (!through) renderMain();
     try {
-      const r = await GW.approvalPage(tab, page, l.opts);
-      if (owner !== currentKey || epoch !== S.apEpoch || apList(tab) !== l) return;
-      const docs = new Map([...l.docs, ...(S.apMore[tab] || [])].map(d => [d.docId, d]));
-      for (const d of r.docs) if (!docs.has(d.docId)) docs.set(d.docId, d);
       const first = new Set(l.docs.map(d => d.docId));
-      const before = (S.apMore[tab] || []).length;
-      S.apMore[tab] = [...docs.values()].filter(d => !first.has(d.docId)); S.apPages[tab] = page;
-      if (S.apMore[tab].length === before) S.apFail = {...S.apFail, [tab]: 'end'}; // 새 문서가 하나도 없으면 더 이상 자동으로 이어 불러오지 않는다(총건수와 안 맞는 경우 무한 반복 방지)
-    } catch (err) { if (owner === currentKey && epoch === S.apEpoch) { S.apFail = {...S.apFail, [tab]: true}; toast(err.message); } } // 실패하면 자동 이어불러오기를 멈추고 [더 보기] 단추로 다시 시도한다
-    finally { if (owner === currentKey && epoch === S.apEpoch) { S.apBusy[tab] = false; renderMain(); } }
+      const kept = (previousMore || S.apMore[tab] || []).filter(d => !first.has(d.docId));
+      if (through) S.apMore[tab] = kept;
+      const docs = new Map(through ? [] : kept.map(d => [d.docId, d]));
+      let end;
+      do {
+        const r = await GW.approvalPage(tab, ++page, l.opts);
+        if (!mine()) return;
+        const before = docs.size;
+        for (const d of r.docs) if (!first.has(d.docId) && !docs.has(d.docId)) docs.set(d.docId, d);
+        end = !r.docs.length || (!through && docs.size === before);
+      } while (!end && page < through && (l.total == null || first.size + docs.size < l.total));
+      S.apMore[tab] = [...docs.values()]; S.apPages[tab] = page;
+      if (end) S.apFail = {...S.apFail, [tab]: 'end'};
+    } catch (err) {
+      if (mine()) {
+        S.apFail = {...S.apFail, [tab]: true};
+        if (through) { delete S.apMore[tab]; S.apPages[tab] = 1; }
+        else toast(err.message);
+      }
+    } finally {
+      if (mine()) {
+        S.apBusy[tab] = false;
+        if (!through) renderMain();
+        else if (typeof renderApprovalRefresh === 'function') renderApprovalRefresh(tab);
+      }
+    }
   }
+  if (typeof approvalRefresh === 'object') approvalRefresh.reconcile = previous => {
+    const busy = S.apBusy;
+    S.apBusy = {};
+    const tabs = new Set([S.apPages, S.apFail, S.apSrch, busy].flatMap(state => Object.keys(state)));
+    for (const tab of tabs) {
+      const l = apList(tab), search = S.apSrch?.[tab];
+      if (search?.loading) { apRun(tab, true); continue; }
+      const through = Math.min(busy[tab]?.through || S.apPages[tab] || 1, 6); // 첫 쪽 뒤 최대 5쪽
+      const before = search === l ? search : previous?.[tab];
+      const hasMore = l && !l.error && (l.total == null || l.total > l.docs.length);
+      if (hasMore && through === 1 && R.sameApprovalFirstPage(before, l)) continue; // 이어 읽은 뒤쪽은 첫 쪽이 같아도 결재 상태가 바뀔 수 있어 늘 다시 읽는다
+      if (hasMore && through > 1) apReadMore(tab, through, busy[tab]?.previousMore || S.apMore[tab]);
+      else {
+        delete S.apMore[tab]; delete S.apPages[tab];
+        if (!hasMore || l.total != null || S.apFail[tab] !== true) delete S.apFail[tab];
+      }
+    }
+  };
   // v1.134: 목록 끝(#apMoreEnd[data-auto])이 보이면 다음 쪽을 자동으로 불러온다. 화면을 다시 그릴 때마다 새로 걸고, 실패한 탭은 걸지 않는다(무한 재시도 방지).
   let apWatch = null;
   function apMoreWatch() {
@@ -222,12 +264,13 @@
       const recHtml = !withRec ? '' : !S.routing ? (routingFailedRecently() ? '<span class="muted">이력을 읽지 못함</span>' : '<span class="spin"></span>') : rec.group && rec.group.targets.length >= 2 ? `<b>${rec.group.targets.length}곳 함께</b><div class="muted">${esc(rec.group.targets.slice(0, 3).join(', '))}${rec.group.targets.length > 3 ? ' 외' : ''}</div>` : rec.length ? rec.map(r => `<div class="nowrap">${esc(r.name)} <span class="muted" title="비슷한 문서 ${r.of}건 가운데 ${r.count}건을 이곳에 배부·접수">· ${r.of}건 중 ${r.count}건</span></div>`).join('') : '<span class="muted">비슷한 이력 없음</span>';
       const docPrefix = (String(d.docNo || '').match(/^([가-힣A-Za-z0-9()]+?)-\d+/) || [])[1] || '';
       const senderDisp = isDept ? (d.flag === '접수문서' && d.sender ? `${d.sender} → ${d.drafter || d.drafterDept || ''}` : [d.drafter, d.drafterDept].filter(Boolean).join(' · ')) : [d.sendDept, d.sender && d.sender !== d.sendDept ? d.sender : '', docPrefix && docPrefix !== d.sender && docPrefix !== d.sendDept ? docPrefix : ''].filter(Boolean).join(' · ') || d.drafter || d.drafterDept || '';
-      const stI = stView ? R.approvalStatus(d) : null;
+      const stI = stView ? R.approvalDisplayStatus(d) : null;
       const age = stalled && stI && stI.kind === 'going' ? stalled.get(d.docId) : 0;
       const stHtml = (stI ? apStatusChip(stI) : esc(AP_STATUS[S.apTab] || d.status)) + (age ? `<span class="ap-who muted" title="근무일 기준">올린 지 ${+age}일</span>` : '');
       return `<tr class="click ${stI ? 'ap-k-' + stI.kind : ''} ${S.sel && S.sel.type === 'doc' && S.sel.docId === d.docId ? 'sel' : ''}" data-act="selDoc" data-kind="${S.apTab}" data-id="${esc(d.docId)}" tabindex="0"><td><div style="font-weight:700">${esc(title)}</div><div class="muted">${d.unread ? '<span class="unseen">아직 안 봄</span>' : ''}${esc(d.docNo) || '문서번호 없음'}${S.apTab === 'submitted' && d.form === '접수문서' ? ' · 내가 접수한 문서' : ''}${d.attachments ? ` · 첨부 ${d.attachments}` : ''}</div><div class="muted ap-narrow">${senderDisp ? esc(senderDisp) + ' · ' : ''}${stHtml}</div></td><td class="ap-from">${esc(senderDisp) || '–'}</td><td class="nowrap ap-st">${stHtml}</td>${withRec ? `<td class="ap-rec">${recHtml}</td>` : ''}<td class="nowrap">${esc(approvalDate(d.date))}</td><td class="nowrap ap-go${roleMine === false || !isWorkflow ? ' quiet' : ''}"><button class="btn sm ${roleMine === false || ['submitted', 'viewing', 'departmentDocs'].includes(S.apTab) ? '' : 'primary'}" data-act="apOpen" data-kind="${S.apTab}" data-id="${esc(d.docId)}" aria-label="${esc(`${verb}: ${title}${d.docNo ? ' · ' + d.docNo : ''}`)}">${verb}</button></td></tr>`;
     }).join('');
     const total = l ? (l.total ?? l.docs.length) : 0;
+    const moreFail = S.apFail?.[S.apTab];
     const note = roleMine === false ? `<div class="box" style="margin:0 0 12px">이 목록은 설정상 <b>참고</b>(부서 담당자가 처리)로 분류되어 그룹웨어 처리·확인 목록에는 나오지 않습니다. 내 업무라면 <a class="btn sm" data-act="view" data-v="settings">설정에서 바꾸기</a></div>` : '';
     const tabGroup = (label, items) => `<div class="tg"><b>${label}</b>${segBar(label, 'apTab', items.map(([k, n]) => { const c = lists[k], cnt = c && !c.error ? c.total ?? c.docs.length : '?', hot = k === 'myReceipt' && Number(cnt) > 0; return [k, n, cnt, hot ? {cls: 'hot', title: '내 접수 대기 ' + cnt + '건'} : {}]; }), S.apTab, {tabs: true})}</div>`;
     // 건수는 조회 기간 안의 값이다(기본 최근 92일). 기간을 밝혀 두어 부서문서함 같은 큰 목록의 총건수를 전체로 오해하지 않게 한다.
@@ -244,7 +287,7 @@ ${serverTab && S.apFOpen ? apFPanel(S.apTab) : ''}
 ${note}
 ${qNote}
 ${l && l.loading ? `<div class="list"><div class="empty" role="status"><span class="spin"></span> ${isDept ? '부서문서함' : '상신문서'}에서 찾는 중…</div></div>` : !l || l.error ? `<div class="box errb" role="status">${esc(l?.message || '이 결재 목록을 읽지 못했습니다.')} <button class="btn sm" data-act="${searching ? 'apFToggle' : 'refresh'}">${searching ? '조건 바꾸기' : '다시 시도'}</button></div>` : docs.length ? `<table class="apt"><tr><th>제목</th><th class="ap-from">보낸 곳·기안</th><th class="ap-st">상태</th>${withRec ? `<th class="ap-rec" title="최근 180일 동안 제목 주제가 비슷한 문서가 어디로 갔는지 센 값">비슷한 문서 배부처</th>` : ''}<th>${AP_DATES[S.apTab] || '문서 일자'}</th><th><span class="vh">열기</span></th></tr>${rows}</table>` : `<div class="list"><div class="empty"><b>${esc((tabs.find(t => t[0] === S.apTab) || [])[1] || '')} ${emptyMsg}</b>${isWorkflow && otherQueueUnknown ? '<p>다른 처리 목록 중 일부를 확인할 수 없습니다.</p>' : ''}</div></div>`}
-${l && !l.error && allDocs.length < total ? (S.apFail || {})[S.apTab] === 'end' ? `<div class="acts ap-end muted" id="apMoreEnd">더 불러올 문서가 없습니다 · ${allDocs.length}/${total}건</div>` : (S.apFail || {})[S.apTab] ? `<div class="acts ap-end" id="apMoreEnd"><button class="btn" data-act="apMore">다시 불러오기 (${allDocs.length}/${total})</button></div>` : `<div class="acts ap-end muted" id="apMoreEnd" data-auto="1" role="status">${S.apBusy[S.apTab] ? '<span class="spin"></span> 이어서 읽는 중… ' : '아래로 내리면 이어서 불러옵니다 · '}${allDocs.length}/${total}건</div>` : ''}`;
+${l && !l.error && (allDocs.length < total || (l.total == null && moreFail === true)) ? moreFail === 'end' ? `<div class="acts ap-end muted" id="apMoreEnd">더 불러올 문서가 없습니다 · ${allDocs.length}/${total}건</div>` : moreFail ? `<div class="acts ap-end" id="apMoreEnd"><button class="btn" data-act="apMore">다시 불러오기${l.total == null ? '' : ` (${allDocs.length}/${total})`}</button></div>` : `<div class="acts ap-end muted" id="apMoreEnd" data-auto="1" role="status">${S.apBusy[S.apTab] ? '<span class="spin"></span> 이어서 읽는 중… ' : '아래로 내리면 이어서 불러옵니다 · '}${allDocs.length}/${total}건</div>` : ''}`;
   }
 
   // ----- 메일 -----

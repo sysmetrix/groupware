@@ -23,7 +23,7 @@ export const isNoiseMail = m => {
   return PROMO_SENDER.test(e) || /^\s*[\u{1F000}-\u{1FAFF}]/u.test(s);
 };
 // 결재 상태 글자('결재중(홍길동)', '결재완료(김길동)')를 화면 표시용 종류로 나눈다(v1.111).
-// going=결재중, done=결재완료, rejected=반려·회수·취소, draft=임시보관, wait=접수·배부·발송 대기 같은 그 밖의 단계. 괄호 안 이름은 그룹웨어가 붙인 값을 그대로 보인다(누구의 차례인지 따로 해석하지 않는다).
+// going=결재중, done=결재완료, rejected=반려·회수·취소, draft=임시보관, wait=접수·배부·발송 대기 등. 괄호 안 이름은 처리한 사람이며, 다음 결재자는 approver에 있다.
 export const AP_STATUS_KINDS = ['going', 'done', 'rejected', 'draft'];
 export const AP_STATUS_NAME = {going: '결재중', done: '결재완료', rejected: '반려·회수', draft: '임시보관'};
 export function approvalStatus(doc) {
@@ -37,6 +37,16 @@ export function approvalStatus(doc) {
   else if (/완료|종결|결재됨|승인/.test(raw) || (!raw && code === '008')) kind = 'done';
   else if (/결재\s*중|진행|상신|합의\s*중|검토\s*중/.test(raw) || (!raw && code === '002')) kind = 'going';
   return {kind, label: label || raw || AP_STATUS_NAME[kind] || '', who};
+}
+export function approvalDisplayStatus(doc) {
+  const info = approvalStatus(doc);
+  if (info.kind !== 'going') return info;
+  const approver = String(doc.approver || '').trim();
+  return {...info, who: approver ? approver + ' 차례' : ''};
+}
+export function sameApprovalFirstPage(before, after) {
+  return !!before && !before.error && !!after && !after.error && before.total != null && before.total === after.total &&
+    before.docs.length === after.docs.length && before.docs.every((d, i) => d.docId === after.docs[i].docId && !!d.unread === !!after.docs[i].unread);
 }
 // 목록 안 문서의 상태별 건수와 비율. 종류가 둘 이상일 때만 요약을 보일 가치가 있다(multi).
 export function approvalStatusSummary(docs) {

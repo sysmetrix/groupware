@@ -157,7 +157,7 @@
     const {items, unknown, left} = monGather(), {at, chg} = monSince(items, unknown, true), g = R.monGraph(items, {unknown, changes: chg}), m = monState(), s = g.summary, miss = Object.keys(unknown).length;
     if (m.sel && !monNodeOf(g, m.sel)) m.sel = ''; // 고른 사람이 목록에서 빠졌다
     const lay = R.monLayout(g, items); monView = {items, g, lay, chg, at, left};
-    const note = [s.moved ? `바뀐 일은 ${monHm(at)}에 본 뒤의 것` : '', s.todo ? `내 차례에 개인 할 일 ${s.todo}건 포함` : '', s.later ? `기다리는 일에 내가 미룬 ${s.later}건 포함` : '', s.oldest ? `가장 오래된 일은 ${s.oldest.days}일째, 지금 ${s.oldest.who} 차례` : '', miss ? `모두 읽지 못한 곳 ${miss}곳` : ''].filter(Boolean).join(' · ');
+    const note = [s.moved ? `바뀐 일은 ${monHm(at)}에 본 뒤의 것` : '', s.nowTodo ? `바로 처리에 개인 할 일 ${s.nowTodo}건 포함` : '', s.todo ? `내 차례에 개인 할 일 ${s.todo}건 포함` : '', s.later ? `기다리는 일에 내가 미룬 ${s.later}건 포함` : '', s.oldest ? `가장 오래된 일은 ${s.oldest.days}일째, 지금 ${s.oldest.who} 차례` : '', miss ? `모두 읽지 못한 곳 ${miss}곳` : ''].filter(Boolean).join(' · ');
     const lens = segBar('볼 일', 'monPick', MON_LENS.map(([id, name, k]) => [id, name, k === 'total' ? g.total : s[k]]), id => id === m.sel) + `<p>${esc(note)}</p>`;
     return {lens, cols: monColsHtml(g, lay), list: monListHtml(g, items, unknown)};
   }

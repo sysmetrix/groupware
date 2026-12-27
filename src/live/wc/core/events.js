@@ -10,7 +10,7 @@
   // 단추 위의 스페이스도 떼는 순간 클릭이 되므로 똑같이 미룬다. 글을 쓰는 칸은 해당하지 않는다.
   root.addEventListener("keydown", e => { if (e.key === ' ' && !e.repeat && e.composedPath()[0].matches?.('button, summary, [type=checkbox], [type=radio]')) renderMain.press = Date.now(); }, true);
   const pressEnd = e => { if (e.type === 'keyup' && e.key !== ' ') return; renderMain.press = 0; if (renderMain.late) { clearTimeout(renderMain.late); renderMain.late = 0; setTimeout(renderMain, 50); } };
-  ['pointerup', 'pointercancel', 'keyup'].forEach(n => document.addEventListener(n, pressEnd, true));
+  ['pointerup', 'pointercancel', 'keyup'].forEach(n => document.addEventListener(n, pressEnd, typeof bootListenerOptions === 'function' ? bootListenerOptions(true) : true));
   // 창에 직접 입력한 흔적(검색·명령 입력창은 제외). 바깥을 눌러 닫을 때 입력하던 내용이 있으면 한 번 묻는다.
   root.addEventListener("input", e => {
     if (!e.isTrusted) return;

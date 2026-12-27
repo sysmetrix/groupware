@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as home from '../src/live/home-model.mjs';
 import * as todo from '../src/live/todo-plan.mjs';
-import {approvalStatus, approvalStatusSummary, AP_STATUS_KINDS, AP_STATUS_NAME} from '../src/live/briefing.mjs';
+import {approvalDisplayStatus, approvalStatus, approvalStatusSummary, AP_STATUS_KINDS, AP_STATUS_NAME} from '../src/live/briefing.mjs';
 import {handlerSource} from './lib/handlers.mjs';
 import {segBar} from './lib/ui.mjs';
 
@@ -32,7 +32,7 @@ function setup() {
     S, TD, visibleActions, isMine, stateOf: x => x.state, queue: visibleActions,
     mineVisible: () => visibleActions().filter(x => isMine(x) && x.state !== 'wait'),
     STATE_NAME, STATE_GROUP: {...STATE_NAME, overdue: STATE_NAME.urgent},
-    R: {...home, ...todo, approvalStatus, approvalStatusSummary, AP_STATUS_KINDS, AP_STATUS_NAME, kstNow: () => ({date: day}), isNoiseMail: x => x.subject.includes('광고')},
+    R: {...home, ...todo, approvalDisplayStatus, approvalStatus, approvalStatusSummary, AP_STATUS_KINDS, AP_STATUS_NAME, kstNow: () => ({date: day}), isNoiseMail: x => x.subject.includes('광고')},
     GW: {links: {compose: () => ''}}, ic: () => '', segBar, esc: x => String(x ?? '').replaceAll('"', '&quot;'),
     today: () => day, isHidden: () => false, isCompleted: () => false, isSnoozed: () => false, todoMd: String,
     todoNavDue: () => todo.tdWrapUp(TD.list, new Date(day+'T03:00:00Z')).filter(t => !t.readonly),
@@ -163,6 +163,28 @@ test('approval v1.134: sticky head, auto-continue sentinel, compact menu chips',
   assert.doesNotMatch(c.vApproval(), /apMoreEnd/, '다 불러왔으면 끝점도 없다');
 });
 
+test('총건수를 모르는 결재 목록도 다시 읽기에 실패하면 재시도할 수 있다', () => {
+  const c = setup();
+  c.S.apTab = 'submitted'; c.S.apTabPinned = true;
+  c.lists.submitted = {docs: [doc('1')], total: null};
+  c.S.apFail = {submitted: true};
+  assert.match(c.vApproval(), /data-act="apMore">다시 불러오기<\/button>/);
+});
+
+test('결재 상세는 새 기본 목록을 먼저 찾고 검색 결과는 그다음에 찾는다', () => {
+  const c = setup();
+  const fresh = {...doc('1'), unread: false};
+  const stale = {...doc('1'), unread: true};
+  const searchOnly = doc('2');
+  c.lists.submitted = {docs: [fresh]};
+  c.S.apQ = {submitted: '문서'};
+  c.S.apSrch = {submitted: {docs: [stale, searchOnly]}};
+  const detail = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
+  const findDoc = vm.runInContext(detail + '\nfindDoc', c.ctx);
+  assert.equal(findDoc('submitted', '1'), fresh);
+  assert.equal(findDoc('submitted', '2'), searchOnly);
+});
+
 test('approval v1.137: department box looks like my submitted list, and has search', async () => {
   const c = setup();
   c.S.apTab = 'departmentDocs'; c.S.apTabPinned = true; c.S.apPages = {}; c.S.apEpoch = 0; c.S.apFail = {};
@@ -193,6 +215,27 @@ test('approval v1.137: department box looks like my submitted list, and has sear
   calls.length = 0; await c.apSearch('출장');
   html = c.vApproval(); assert.match(html, /출장 보고/); assert.doesNotMatch(html, /휴가 신청/); assert.equal(calls.length, 0);
   await c.apSearch('없는말'); assert.match(c.vApproval(), /검색 결과가 없습니다/);
+});
+
+test('결재 목록과 상세는 진행 중이면 다음 차례를, 완료·반려면 처리한 사람을 보인다', () => {
+  const c = setup();
+  c.S.apTab = 'submitted';
+  const detail = readFileSync(new URL('../src/live/wc/work/detail-pane.js', import.meta.url), 'utf8');
+  const docPane = vm.runInNewContext(detail.slice(detail.indexOf('  function docPane('), detail.indexOf('  function actsFor(')) + '\ndocPane', {
+    ...c.ctx, actsFor: () => '', relatedQ: () => '', extractHtml: () => '',
+  });
+  for (const [status, approver, chipWho, detailText] of [
+    ['결재중(앞사람)', '뒷사람', '뒷사람 차례', '결재중 · 뒷사람 차례'],
+    ['결재중(앞사람)', '', '', '결재중'],
+    ['결재완료(처리자)', '뒷사람', '처리자', '결재완료(처리자)'],
+    ['반려(처리자)', '뒷사람', '처리자', '반려(처리자)'],
+  ]) {
+    const d = {...doc('1'), status, approver};
+    c.lists.submitted.docs = [d];
+    const html = c.vApproval();
+    assert.equal(html.match(/class="ap-who muted">([^<]*)/)?.[1] || '', chipWho);
+    assert.ok(docPane(d, 'submitted').body.includes('<b>상태</b><span>' + detailText + '</span>'));
+  }
 });
 
 test('approval v1.139: detail search panel for submitted/department docs', async () => {
@@ -299,7 +342,7 @@ test('할 일 화면: 같은 기한이면 중요한 일이 먼저, 한 줄 추�
   const html = c.queueRows(), at = t => html.indexOf('>' + t + '<');
   assert.ok(at('즉시건') < at('긴급건') && at('긴급건') < at('중요건') && at('중요건') < at('일반건'), '즉시 > 긴급 > 중요 > 일반');
   const top = c.vToday();
-  assert.match(top, /id="tdQuick"[^>]*placeholder="개인 할 일을 쓰고 Enter/); assert.match(top, /data-act="tdAdd"/); assert.match(top, /자세히 추가/);
+  assert.match(top, /id="tdQuick"[^>]*placeholder="개인 할 일을 쓰고 Enter/); assert.match(top, /data-act="tdAdd"/); assert.match(top, /data-act="tdNew"[^>]*>자세히<\/button>/);
   assert.doesNotMatch(c.queueRows(), /조건에 맞는 \d+건/, '조건이 없으면 건수를 쓰지 않는다');
   c.S.filter.q = '긴급건'; assert.match(c.queueRows(), /조건에 맞는 1건/); c.S.filter.q = '';
   c.S.todoSrc = 'gw'; assert.doesNotMatch(c.vToday(), /id="tdQuick"/, '그룹웨어 보기에는 개인 할 일 추가칸이 없다');

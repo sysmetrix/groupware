@@ -338,7 +338,9 @@
     }
     const warn = d.unread ? '<div class="box warn">아직 열람하지 않은 문서입니다. 처리 창에 열면 그룹웨어에 열람으로 기록됩니다.</div>' : '';
     const title = d.title || (action && action.title) || '';
-    return {title, url, body: `${why || ''}<div class="kv"><b>구분</b><span>${esc((S.a.approval.lists[kind] || {}).label || kind)}</span><b>문서번호</b><span>${esc(d.docNo || '-')}</span><b>보낸 곳</b><span>${esc(d.sender || '-')}</span><b>기안·담당</b><span>${esc([d.drafterDept, d.drafter, d.toEmp].filter(Boolean).join(' ') || '-')}</span><b>상태</b><span>${esc(d.status || '-')}</span><b>일시</b><span>${esc(d.date || '-')}</span><b>첨부</b><span>${d.attachments || 0}개</span>${action && action.deadline ? `<b>기한</b><span>${esc(action.deadline.date)}${action.deadline.time ? ' ' + esc(action.deadline.time) : ''} (${ddayText(action.deadline.dday)})</span>` : ''}</div>${recBox}${warn}${actsFor(url, {key: action ? action.key : `doc:${kind}:${d.docId}`, q: relatedQ(title), title})}<div id="caseFlow"></div><div class="box" id="extract">${extractHtml()}</div>`};
+    const info = R.approvalDisplayStatus(d);
+    const status = info.kind === 'going' ? [info.label, info.who].filter(Boolean).join(' · ') : d.status || '-';
+    return {title, url, body: `${why || ''}<div class="kv"><b>구분</b><span>${esc((S.a.approval.lists[kind] || {}).label || kind)}</span><b>문서번호</b><span>${esc(d.docNo || '-')}</span><b>보낸 곳</b><span>${esc(d.sender || '-')}</span><b>기안·담당</b><span>${esc([d.drafterDept, d.drafter, d.toEmp].filter(Boolean).join(' ') || '-')}</span><b>상태</b><span>${esc(status)}</span><b>일시</b><span>${esc(d.date || '-')}</span><b>첨부</b><span>${d.attachments || 0}개</span>${action && action.deadline ? `<b>기한</b><span>${esc(action.deadline.date)}${action.deadline.time ? ' ' + esc(action.deadline.time) : ''} (${ddayText(action.deadline.dday)})</span>` : ''}</div>${recBox}${warn}${actsFor(url, {key: action ? action.key : `doc:${kind}:${d.docId}`, q: relatedQ(title), title})}<div id="caseFlow"></div><div class="box" id="extract">${extractHtml()}</div>`};
   }
   function actsFor(url, {key, q, title, unread, what, extra, primaryLabel} = {}) {
     return `<div class="acts">${url ? `<button class="btn primary" data-act="openUrl" data-url="${esc(url)}" data-title="${esc(title || '')}" ${unread ? `data-unread="1" data-what="${esc(what || '문서')}"` : ''}>${ic('ext')}${esc(primaryLabel || '원래 화면 열기')}</button>` : ''}${extra || ''}${key && !/data-act="markDone"/.test(extra || '') && typeof doneBtnHtml === 'function' && S.a ? doneBtnHtml(S.a.actions.find(a => a.key === key)) : ''}<button class="btn" data-act="todoFromSel">${ic('plus')}할 일에 추가</button>${q ? `<button class="btn" data-act="paneCaseFlow" data-q="${esc(q)}">${ic('doc')}사안 흐름</button><button class="btn" data-act="related" data-q="${esc(q)}">${ic('search')}관련 문서</button>` : ''}${key ? `<button class="btn icon" data-act="rowMenu" data-k="${esc(key)}" aria-label="더 보기" title="내일 다시 보기 · 숨기기 · 상관없음">${ic('more')}</button>` : ''}</div>`;
@@ -359,7 +361,13 @@
   }
   // 받은메일함 목록에 없는 메일(다른 메일함·검색 결과)도 본문을 읽어 같은 창으로 보이기 위한 임시 기록. 제목·보낸 사람은 본문을 읽은 뒤 채운다.
   const mailStub = r => r && r.uid ? {uid: String(r.uid), box: r.box || 'INBOX', subject: '', from: '', fromEmail: '', date: '', preview: '', stub: true} : null;
-  const findDoc = (kind, id) => ((S.a.approval.lists[kind] || {}).docs || []).find(d => d.docId === id);
+  const findDoc = (kind, id) => {
+    const base = S.a.approval.lists[kind];
+    const doc = base?.docs?.find(d => d.docId === id);
+    if (doc) return doc;
+    const displayed = typeof apList === 'function' ? apList(kind) : null;
+    if (displayed !== base) return displayed?.docs?.find(d => d.docId === id);
+  };
   const findMail = (box, uid) => [...(S.raw.data.mail?.inbox.records || []), ...(S.raw.data.mail?.otherUnseen || [])].find(m => (!box || m.box === box) && m.uid === uid);
 
   function selectAction(key, {keepPane = false, openDocument = false} = {}) {

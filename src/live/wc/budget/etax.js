@@ -55,11 +55,10 @@
     const sub = `${esc(R.cduDayLabel(p.from))} ~ ${esc(R.cduDayLabel(p.to))} 발행${d ? ` · ${d.rows.length}건 · ${esc(cduAt(d.at))} 조회` : ''}`;
     const entry = (d && d.url) || (GW.links && GW.routes ? GW.links.route(GW.routes.expenseEntry) : '');
     const head = evidenceHead(sub, d, ETX.busy, entry, 'etx');
-    const chip = evidenceChip;
-    const periods = R.CDU_PERIODS.map(([k, l]) => chip('etxPeriod', k, ETX.period === k, l)).join('');
+    const periods = evidenceSeg('발행일 기간', 'etxPeriod', R.CDU_PERIODS, ETX.period);
     const custom = evidenceDates('etx', p, ETX.period);
-    const states = R.ETX_STATES.map(([k, l]) => chip('etxState', k, ETX.state === k, `${l}${d ? ` ${v.counts[k]}` : ''}`)).join('');
-    const tools = `${budgetModeTabs()}<div class="bar cu-period" role="group" aria-label="발행일 기간">${periods}<span class="bm-sep" aria-hidden="true"></span>${custom}</div><div class="bar cu-state" role="group" aria-label="결의 여부">${states}<span class="bm-sep" aria-hidden="true"></span><label for="etxQ" class="vh">세금계산서 검색 (공급자, 품목, 승인번호, 금액, 결의번호, 작성자, 부서, 문서번호)</label><input class="inp grow" id="etxQ" placeholder="공급자·승인번호·결의 작성자 등 찾기" value="${esc(ETX.q)}" autocomplete="off"></div>`;
+    const states = evidenceSeg('결의 여부', 'etxState', R.ETX_STATES.map(([k, l]) => d ? [k, l, v.counts[k]] : [k, l]), ETX.state);
+    const tools = `${budgetModeTabs()}<div class="bar cu-period">${periods}<span class="bm-sep" aria-hidden="true"></span>${custom}</div><div class="bar cu-state">${states}<span class="bm-sep" aria-hidden="true"></span><label for="etxQ" class="vh">세금계산서 검색 (공급자, 품목, 승인번호, 금액, 결의번호, 작성자, 부서, 문서번호)</label><input class="inp grow" id="etxQ" placeholder="공급자·승인번호·결의 작성자 등 찾기" value="${esc(ETX.q)}" autocomplete="off"></div>`;
     if (ETX.err) return `${head}${tools}<div class="box errb">세금계산서를 읽지 못했습니다: ${esc(ETX.err)} <button class="btn sm" data-act="etxReload">다시 시도</button></div>`;
     if (!d) return `${head}${tools}<p class="muted"><span class="spin"></span> 세금계산서를 읽는 중입니다…</p><div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>`;
     if (typeof evidenceAuthorLoad === 'function' && d.rows.some(r => r.status === 'partial' || (r.status === 'done' && ETX.state !== 'open'))) evidenceAuthorLoad(ETX, GW.etaxInvoices, () => { if (etxSyncOwner() && S.view === 'budget' && budgetMode() === 'etax') evidenceAuthorDraw(ETX.data, etxRange(), $('#etxList'), () => etxListHtml(R.etxView(ETX.data.rows, {state: ETX.state, q: ETX.q}))); });

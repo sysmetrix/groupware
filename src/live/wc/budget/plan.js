@@ -9,7 +9,24 @@ const bRatePlan = (executed, budget) => typeof R === 'object' && R && typeof R.b
   // 지난 회계연도를 볼 때는 자료를 따로 담는다(올해 것과 섞이지 않게)
   const bpYear = () => (typeof budgetYear === 'function' ? budgetYear() : 0), bpYearArg = y => (y ? {year: y} : {});
   // 전체 새로고침 뒤에는 내 사업 표와 집행 계획도 새로 읽는다(홈·사업 상세와 숫자가 달라지지 않게).
-  function budgetPlanForget() { for (const m of [BP.rows, BP.basis, BP.ledger, BP.err]) for (const k of Object.keys(m)) delete m[k]; }
+  let bpGeneration = 0, bpOwner = typeof currentKey === 'undefined' ? '' : currentKey, bpPinnedLoading = null;
+  function budgetPlanForget(keep = false) {
+    bpGeneration++; bpPinnedLoading = null;
+    for (const m of [BP.busy, BP.ledger, BP.err]) for (const k of Object.keys(m)) delete m[k];
+    for (const k of Object.keys(BP.rows)) {
+      if (keep && BP.rows[k] && typeof budgetWithinRefreshWindow === 'function' && budgetWithinRefreshWindow(BP.basis[k]?.asOf)) BP.basis[k].stale = true;
+      else { delete BP.rows[k]; delete BP.basis[k]; }
+    }
+  }
+  function bpCheckOwner() {
+    const owner = typeof currentKey === 'undefined' ? '' : currentKey;
+    if (bpOwner !== owner) { budgetPlanForget(); bpOwner = owner; }
+    return owner;
+  }
+  function bpRequestValid() {
+    const owner = bpCheckOwner(), b = S.budget, gen = bpGeneration;
+    return () => S.budget === b && gen === bpGeneration && bpCheckOwner() === owner && (typeof getUserKey !== 'function' || getUserKey() === owner);
+  }
   const bpKey = (p, f) => `${p}|${f || ''}${bpYear() ? '@' + bpYear() : ''}`;
   function budgetBasis(year, asOf) {
     const d = asOf ? new Date(asOf) : null;
@@ -18,54 +35,60 @@ const bRatePlan = (executed, budget) => typeof R === 'object' && R && typeof R.b
   const bpPlansReady = () => typeof TD === 'object' && Array.isArray(TD.list);
   const bpPlansPartial = () => bpPlansReady() && (TD.cached || TD.complete === false || TD.err);
   const bpPlanPurpose = '남은 지출을 미리 배분해 연말 집행을 가늠하는 계획입니다. 확정 집행액이 아닙니다.';
-  function bpRows(project, filter) {
+  function bpRows(project, filter, display = false) {
+    bpCheckOwner();
     const k = bpKey(project, filter);
-    if (BP.rows[k]) return BP.rows[k];
+    if (BP.rows[k] && (display || !BP.basis[k]?.stale)) return BP.rows[k];
     const t = S.budget && S.budget.table;
     if (t && !t.error && S.budget.project === project && (S.budget.filter || '') === (filter || '') && Array.isArray(t.rows) && (!bpYear() || Number(t.year) === bpYear())) return t.rows;
     return null;
   }
   async function bpLoadRows(project, filter, force = false) {
+    const valid = bpRequestValid();
     const k = bpKey(project, filter);
-    if (!force && BP.rows[k]) return BP.rows[k];
+    if (!force && BP.rows[k] && !BP.basis[k]?.stale) return BP.rows[k];
     const t = await GW.budgetProject({project, filter: filter || '', ...bpYearArg(bpYear())});
+    if (!valid()) return null;
     if (t.error || !Array.isArray(t.rows)) throw new Error(t.message || '예산 자료를 확인하지 못했습니다.');
     BP.basis[k] = {year: t.year, asOf: t.asOf || new Date().toISOString(), rowCount: Number(t.rowCount) || 0};
     BP.rows[k] = t.rows;
     return BP.rows[k];
   }
   // 편집기의 '예산 연결' 선택지를 위해 내 관심 사업의 세목을 미리 읽는다
-  let bpPinnedLoading = null;
   function bpEnsurePinnedRows() {
+    bpCheckOwner();
     if (bpPinnedLoading) return bpPinnedLoading;
-    const pins = (S.settings.budget || []).filter(p => p && p.project && !BP.rows[bpKey(p.project, p.filter)]);
+    const pins = (S.settings.budget || []).filter(p => p && p.project && (!BP.rows[bpKey(p.project, p.filter)] || BP.basis[bpKey(p.project, p.filter)]?.stale));
     if (!pins.length || typeof GW !== 'object' || !GW.budgetProject) return Promise.resolve();
     const near = [...new Set(pins.map(p => p.project))].slice(0, 6); // 같은 사업은 한 번만 조회하므로 사업 수로 끊는다
-    bpPinnedLoading = Promise.all(pins.filter(p => near.includes(p.project)).map(p => bpLoadRows(p.project, p.filter || '').catch(e => logError('bp.rows', e.message)))).finally(() => { bpPinnedLoading = null; });
+    const pending = Promise.all(pins.filter(p => near.includes(p.project)).map(p => bpLoadRows(p.project, p.filter || '').catch(e => logError('bp.rows', e.message)))).finally(() => { if (bpPinnedLoading === pending) bpPinnedLoading = null; });
+    bpPinnedLoading = pending;
     return bpPinnedLoading;
   }
   // 범위 안 세목마다 결의 내역을 모은다(집행액이 있는 세목만, 4개씩)
   async function bpLoadLedger(project, filter, force = false) {
+    const valid = bpRequestValid();
     const k = bpKey(project, filter);
     if (BP.busy[k]) return BP.busy[k];
     if (!force && BP.rows[k] && BP.ledger[k] && Date.now() - BP.ledger[k].t < 10 * 60000) return BP.ledger[k]; // 과목이 비워졌으면(전체 새로고침) 늦게 온 결의 내역만 믿고 끝내지 않는다
-    const owner = currentKey, yr = bpYear();
+    const yr = bpYear();
     BP.busy[k] = (async () => {
       try {
         const rows = await bpLoadRows(project, filter, force);
+        if (!valid() || !rows) return null;
         const se = rows.filter(r => r.level === '세' && Number(r.executed) > 0);
         const out = [], fails = [];
         for (let i = 0; i < se.length; i += 4) {
-          const part = await Promise.all(se.slice(i, i + 4).map(r => GW.budgetLedger({project, bgtCd: r.code, ...bpYearArg(yr)}).then(l => (l.rows || []).map(x => ({...x, code: x.code || r.code}))).catch(e => { fails.push(r.code); logError('bp.ledger', e.message); return []; })));
+          const part = await Promise.all(se.slice(i, i + 4).map(r => GW.budgetLedger({project, bgtCd: r.code, ...bpYearArg(yr)}).then(l => (l.rows || []).map(x => ({...x, code: x.code || r.code}))).catch(e => { fails.push(r.code); if (valid()) logError('bp.ledger', e.message); return []; })));
+          if (!valid()) return null;
           for (const p of part) out.push(...p);
         }
-        if (owner !== currentKey) return null;
         const exec = se.reduce((s, r) => s + (Number(r.executed) || 0), 0), sum = out.reduce((s, r) => s + (Number(r.amount) || 0), 0);
         BP.ledger[k] = {rows: out, t: Date.now(), at: new Date().toISOString(), fails, exec, sum};
         BP.err[k] = '';
         return BP.ledger[k];
-      } catch (e) { BP.err[k] = String(e.message || e); logError('bp.load', BP.err[k]); return null; }
-      finally { BP.busy[k] = null; if (S.view === 'budget' && S.budget.budgetTab === 'plan') renderMain(); }
+      } catch (e) { if (valid()) { BP.err[k] = String(e.message || e); logError('bp.load', BP.err[k]); } return null; }
+      finally { if (valid()) { BP.busy[k] = null; if (S.view === 'budget' && S.budget.budgetTab === 'plan' && bpKey(project, filter) === k) renderMain(); } }
     })();
     return BP.busy[k];
   }
@@ -76,8 +99,8 @@ const bRatePlan = (executed, budget) => typeof R === 'object' && R && typeof R.b
   const bpTarget = () => { const v = Number(S.settings.bpTarget); return v > 0 && v <= 150 ? v : 100; };
   const bpClose = () => { const v = String(S.settings.bpClose || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) && v.slice(0, 4) === today().slice(0, 4) ? v : `${today().slice(0, 4)}-${R.BUDGET_CLOSE ? `${String(R.BUDGET_CLOSE.m).padStart(2, '0')}-${String(R.BUDGET_CLOSE.d).padStart(2, '0')}` : '12-31'}`; }; // 따로 정하지 않으면 재단 회계마감(12/15)
   // 계획·결의·짝 제안을 합쳐 예상치를 만든다
-  function bpCompute(project, filter) {
-    const rows = bpRows(project, filter) || [];
+  function bpCompute(project, filter, display = false) {
+    const rows = bpRows(project, filter, display) || [];
     const led = BP.ledger[bpKey(project, filter)];
     const plans = bpPlansFor(project, filter);
     const claimed = new Set(bpAllPlans().flatMap(t => (t.meta.b.m || []).map(m => m.k)));
@@ -95,12 +118,6 @@ const bRatePlan = (executed, budget) => typeof R === 'object' && R && typeof R.b
       proj = R.bpProjection({monthly, items: f.items, budget: f.budget, target: bpTarget()});
     }
     return {rows, led, plans, sug, f, proj};
-  }
-  // 다른 화면(대화·홈)에서 쓰는 요약. 자료가 없으면 읽는다.
-  async function bpForecastFor(project, filter) {
-    await bpLoadLedger(project, filter);
-    if (typeof todoLoad === 'function' && (!TD.list || Date.now() - TD.lastLoad > 5 * 60000)) await todoLoad({force: true, sweep: false});
-    return bpCompute(project, filter);
   }
 
   // ---------- 화면 ----------
@@ -130,6 +147,7 @@ ${last != null ? `<circle class="bp-dot" cx="${x(11)}" cy="${y(last)}" r="4"/><t
       return `<div class="box"><b>집행 계획은 단위사업(항)별로 세웁니다.</b> 계획을 세울 사업을 고르세요.<div class="bar u-mt-8px">${hang.map(r => `<button class="chip" data-act="bPick" data-p="${esc(b.project)}" data-f="${esc(r.code)}">${esc(r.name)} <span class="muted">${esc(r.code)}</span></button>`).join('')}</div></div>`;
     }
     const k = bpKey(b.project, b.filter);
+    bpCheckOwner();
     if (!BP.ledger[k] && !BP.busy[k] && !BP.err[k]) bpLoadLedger(b.project, b.filter);
     if (typeof TD === 'object' && !TD.list && !TD.busy && typeof todoLoad === 'function') todoLoad();
     const c = bpCompute(b.project, b.filter), f = c.f, led = c.led;
@@ -142,7 +160,7 @@ ${last != null ? `<circle class="bp-dot" cx="${x(11)}" cy="${y(last)}" r="4"/><t
     const planRows = f.items;
     const status = [BP.busy[k] ? '<span class="spin"></span> 결의 내역을 읽는 중…' : led ? `결의 내역 ${esc(new Date(led.at).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul'}))} KST 기준 ${led.rows.length}건${led.sum !== led.exec ? ` · <span class="err">결의 합계 ${won(led.sum)}원이 집행액 ${won(led.exec)}원과 ${won(Math.abs(led.exec - led.sum))}원 다릅니다(월별 곡선은 결의 기준)</span>` : led.fails.length ? '' : ' · 집행액과 일치'}${led.fails.length ? ` · <span class="err">세목 ${led.fails.length}개는 결의 내역을 읽지 못했습니다</span>` : ''}` : BP.err[k] ? `<span class="err">결의 내역을 읽지 못했습니다: ${esc(BP.err[k])}</span>` : '',
       bpPlansPartial() ? '<span class="err">계획 자료가 이전 저장본이거나 일부만 확인되었습니다</span>' : ''].filter(Boolean).join(' · ');
-    const planOpen = typeof budgetPlanOpen === 'function' ? budgetPlanOpen() : true, ready = bpPlansReady(), basis = (BP.rows[k] && BP.basis[k]) || t;
+    const planOpen = typeof budgetPlanOpen === 'function' ? budgetPlanOpen() : true, ready = bpPlansReady(), basis = (BP.rows[k] && !BP.basis[k]?.stale && BP.basis[k]) || t;
     return `<section class="bp-sum" aria-label="집행 현황과 연말 예상"><div class="bp-big">${esc(head.name || b.filter)}</div>
 <p><b>집행 현황</b> · 예산 ${won(f.budget)}원 · 집행 ${won(f.executed)}원 (${pct(f.rate)}) · 잔액 ${won(f.budget - f.executed)}원</p>
 <p class="muted">예실대비 세목 누계 · ${budgetBasis(basis.year, basis.asOf)}</p>

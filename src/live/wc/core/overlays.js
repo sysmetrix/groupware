@@ -505,7 +505,7 @@
     if (S.view !== 'report') return;
     const status = $('#wkStatus'), b = root.querySelector('[data-act="mkWeekly"]');
     if (status) status.textContent = note;
-    for (const el of root.querySelectorAll?.('[data-act="wkPreset"]') || []) el.setAttribute('aria-pressed', String(el.dataset.v === w.preset));
+    for (const el of root.querySelectorAll?.('[data-act="wkPreset"]') || []) { const on = el.dataset.v === w.preset; el.setAttribute('aria-pressed', String(on)); el.classList.toggle('on', on); }
     reportEditorSync(w.range);
     if (b) { b.disabled = w.busy; b.textContent = w.busy ? '조회 중…' : '이 기간으로 초안 만들기'; }
   }

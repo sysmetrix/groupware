@@ -134,6 +134,7 @@
   }
   function evidenceHead(sub, d, busy, entry, prefix) { return pgh('예산 집행', sub, `<button class="btn sm" data-act="expAudit" title="결의할 카드·건의·품의를 모아 봅니다">${ic('wallet')}지출 점검</button><button class="btn sm" data-act="${prefix}Reload" ${busy ? 'disabled' : ''}>${ic('refresh')}다시 읽기</button>${d && d.rows.length ? `<button class="btn sm" data-act="${prefix}Csv">CSV 저장</button>` : ''}${entry ? `<button class="btn sm" data-act="openUrl" data-url="${esc(entry)}" data-title="지출결의서 입력">${ic('ext')}지출결의서 입력</button>` : ''}<button class="btn sm primary" data-act="openPay" title="GW 비서에서 지급 건의·지출결의 서식을 채웁니다. 상신은 직접 합니다.">${ic('wallet')}지출결의 준비</button>`); }
   const evidenceChip = (act, val, on, label, attr = 'data-v') => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" ${attr}="${esc(val)}" aria-pressed="${on}">${label}</button>`;
+  const evidenceSeg = (label, act, items, cur) => typeof segBar === 'function' ? segBar(label, act, items, cur) : items.map(([k, l, c]) => evidenceChip(act, k, cur === k, c === undefined ? l : `${l} ${c}`)).join('');
   function evidenceDates(prefix, p, period) { return `${typeof dateField === 'function' ? dateField(prefix + 'From', R.cduDash(p.from), '시작일', {maxOf: prefix + 'To'}) : ''}<span class="muted">~</span>${typeof dateField === 'function' ? dateField(prefix + 'To', R.cduDash(p.to), '종료일', {minOf: prefix + 'From'}) : ''}<button class="btn sm ${period === 'custom' ? 'on' : ''}" data-act="${prefix}Custom">기간 조회</button>`; }
   function vBudgetCard() {
     const validOwner = cduSyncOwner();
@@ -145,11 +146,11 @@
     const entry = (d && d.url) || (GW.links && GW.routes ? GW.links.route(GW.routes.expenseEntry) : '');
     const head = evidenceHead(sub, d, CDU.busy, entry, 'cdu');
     const chip = evidenceChip;
-    const periods = R.CDU_PERIODS.map(([k, l]) => chip('cduPeriod', k, CDU.period === k, l)).join('');
+    const periods = evidenceSeg('승인일 기간', 'cduPeriod', R.CDU_PERIODS, CDU.period);
     const custom = evidenceDates('cdu', p, CDU.period);
-    const states = R.CDU_STATES.map(([k, l]) => chip('cduState', k, CDU.state === k, `${l}${d ? ` ${v.counts[k]}` : ''}`)).join('');
+    const states = evidenceSeg('결의 여부', 'cduState', R.CDU_STATES.map(([k, l]) => d ? [k, l, v.counts[k]] : [k, l]), CDU.state);
     const cards = d && v.cards.length > 1 ? `<div class="bar cu-cards" role="group" aria-label="카드 고르기">${chip('cduCard', '', !CDU.card, '모든 카드', 'data-c')}${v.cards.map(c => chip('cduCard', c.card, CDU.card === c.card, `${esc(c.card)} ${c.count}`, 'data-c')).join('')}</div>` : '';
-    const tools = `${budgetModeTabs()}<div class="bar cu-period" role="group" aria-label="승인일 기간">${periods}<span class="bm-sep" aria-hidden="true"></span>${custom}</div><div class="bar cu-state" role="group" aria-label="결의 여부">${states}<span class="bm-sep" aria-hidden="true"></span><label for="cduQ" class="vh">카드 사용내역 검색 (사용처, 카드, 승인번호, 금액, 결의번호, 작성자, 부서, 문서번호)</label><input class="inp grow" id="cduQ" placeholder="사용처·승인번호·결의 작성자 등 찾기" value="${esc(CDU.q)}" autocomplete="off"></div>${cards}`;
+    const tools = `${budgetModeTabs()}<div class="bar cu-period">${periods}<span class="bm-sep" aria-hidden="true"></span>${custom}</div><div class="bar cu-state">${states}<span class="bm-sep" aria-hidden="true"></span><label for="cduQ" class="vh">카드 사용내역 검색 (사용처, 카드, 승인번호, 금액, 결의번호, 작성자, 부서, 문서번호)</label><input class="inp grow" id="cduQ" placeholder="사용처·승인번호·결의 작성자 등 찾기" value="${esc(CDU.q)}" autocomplete="off"></div>${cards}`;
     if (CDU.err) return `${head}${tools}<div class="box errb">카드 사용내역을 읽지 못했습니다: ${esc(CDU.err)} <button class="btn sm" data-act="cduReload">다시 시도</button></div>`;
     if (!d) return `${head}${tools}<p class="muted"><span class="spin"></span> 카드 사용내역을 읽는 중입니다…</p><div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>`;
     evidenceBackLoad(CDU, cduSyncOwner, GW.cardUsage, 'card', p.from);

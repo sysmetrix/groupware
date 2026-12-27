@@ -3,8 +3,9 @@
 // 내 상신문서와 그 결재선만 읽는다(GW.submittedRange, GW.docLine). 끝난 문서의 결재선은 바뀌지 않으므로 이 브라우저(docLines)에 적어 두고 다시 읽지 않는다. 계산은 route-model.mjs.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const TDR = {owner: '', docs: null, at: 0, busy: false, err: '', sel: '', lines: null, reading: false, failed: 0, view: null, home: null, homeKey: '', homeAt: 0, homeBusy: false, timer: 0};
-  const todoRouteOwn = () => { if (TDR.owner !== currentKey) Object.assign(TDR, {owner: currentKey, docs: null, at: 0, busy: false, err: '', sel: '', lines: null, reading: false, failed: 0, view: null, home: null, homeKey: '', homeAt: 0, homeBusy: false}); return TDR; };
+  const TDR = {owner: '', docs: null, at: 0, okAt: 0, busy: false, err: '', sel: '', lines: null, reading: false, failed: 0, lineFail: [], view: null, home: null, homeKey: '', homeAt: 0, homeBusy: false, homeFail: [], timer: 0};
+  const todoRouteOwn = () => { if (TDR.owner !== currentKey) Object.assign(TDR, {owner: currentKey, docs: null, at: 0, okAt: 0, busy: false, err: '', sel: '', lines: null, reading: false, failed: 0, lineFail: [], view: null, home: null, homeKey: '', homeAt: 0, homeBusy: false, homeFail: []}); return TDR; };
+  const todoRouteHm = ms => new Date(ms + 9 * 36e5).toISOString().slice(11, 16);
   const todoRouteLines = () => { const v = store.get('docLines', null); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
   /** 이 보기를 보고 있을 때만 다시 그린다. */
   function todoRouteLive() {
@@ -17,13 +18,13 @@
     if (t.docs && lines && !t.lines && !t.reading) todoRouteRead(t.docs);
     if (t.busy || Date.now() - t.at < 10 * 60000) return;
     t.busy = true; t.at = Date.now();
-    GW.submittedRange({days: 400, size: 1000}).then(r => { if (currentKey !== owner) return; t.docs = r.docs; t.err = ''; if (lines) todoRouteRead(r.docs); }, e => { if (currentKey !== owner) return; t.err = '내 상신문서를 읽지 못했습니다.'; logError('todo.route', e.message); }).finally(() => { if (TDR.owner === owner) { t.busy = false; todoRouteLive(); } });
+    GW.submittedRange({days: 400, size: 1000}).then(r => { if (currentKey !== owner) return; t.docs = r.docs; t.okAt = Date.now(); t.err = ''; if (lines) todoRouteRead(r.docs); }, e => { if (currentKey !== owner) return; t.err = '내 상신문서를 읽지 못했습니다.'; logError('todo.route', e.message); }).finally(() => { if (TDR.owner === owner) { t.busy = false; todoRouteLive(); } });
   }
   async function todoRouteRead(docs) {
     const t = TDR, owner = currentKey; if (t.reading || typeof GW.docLine !== 'function') return; t.reading = true;
-    const kind = d => R.approvalStatus(d).kind, have = todoRouteLines(), going = docs.filter(d => kind(d) === 'going').slice(0, 30), done = docs.filter(d => d.end && kind(d) === 'done').slice(0, 40), want = [...going, ...done.filter(d => !(have[d.docId] && have[d.docId].f))], got = {}; let i = 0, bad = 0;
-    try { await Promise.all([0, 1, 2].map(async () => { while (i < want.length && currentKey === owner && bad < 4) { const d = want[i++]; try { const r = await GW.docLine(d.docId); got[d.docId] = {f: d.end ? 1 : 0, s: r.steps.map(x => [x.name, x.duty, x.role, x.at, x.read ? 1 : 0, x.seq, x.by])}; } catch (e) { bad++; logError('todo.line', e.message); } if (i === going.length || i % 12 === 0) { t.lines = {...have, ...got}; todoRouteLive(); } } })); }
-    finally { if (TDR.owner === owner) { t.reading = false; t.failed = bad; t.lines = {...have, ...got}; const keep = new Set([...going, ...docs.filter(d => d.end).slice(0, 120)].map(d => d.docId)); store.set('docLines', Object.fromEntries(Object.entries(t.lines).filter(([k]) => keep.has(k)))); todoRouteLive(); } }
+    const kind = d => R.approvalStatus(d).kind, have = todoRouteLines(), going = docs.filter(d => kind(d) === 'going').slice(0, 30), done = docs.filter(d => d.end && kind(d) === 'done').slice(0, 40), want = [...going, ...done.filter(d => !(have[d.docId] && have[d.docId].f))], got = {}, fail = []; let i = 0, bad = 0;
+    try { await Promise.all([0, 1, 2].map(async () => { while (i < want.length && currentKey === owner && bad < 4) { const d = want[i++]; try { const r = await GW.docLine(d.docId); got[d.docId] = {f: d.end ? 1 : 0, a: Date.now(), s: r.steps.map(x => [x.name, x.duty, x.role, x.at, x.read ? 1 : 0, x.seq, x.by])}; } catch (e) { bad++; fail.push(d.docId); logError('todo.line', e.message); } if (i === going.length || i % 12 === 0) { t.lines = {...have, ...got}; todoRouteLive(); } } })); if (currentKey === owner && i < want.length) for (let k = i; k < want.length; k++) fail.push(want[k].docId); }
+    finally { if (TDR.owner === owner) { t.reading = false; t.failed = bad; t.lineFail = fail; t.lines = {...have, ...got}; const keep = new Set([...going, ...docs.filter(d => d.end).slice(0, 120)].map(d => d.docId)); store.set('docLines', Object.fromEntries(Object.entries(t.lines).filter(([k]) => keep.has(k)))); todoRouteLive(); } }
   }
   const todoRouteH = h => (h === null ? '' : h < 1 ? `${Math.max(1, Math.round(h * 60))}분` : h < 24 ? `${Math.round(h * 10) / 10}시간` : `${Math.round(h / 2.4) / 10}일`);
   const todoRouteClock = v => (v ? (v.slice(0, 10) === today() ? v.slice(11, 16) : `${Number(v.slice(5, 7))}/${Number(v.slice(8, 10))} ${v.slice(11, 16)}`) : '');
@@ -53,12 +54,15 @@
   function todoRouteHtml() {
     const t = todoRouteOwn(); queueMicrotask(() => { todoRouteEnsure(true); todoRouteDraw(); });
     if (!t.docs) return t.err ? `<div class="empty" role="alert"><b>${esc(t.err)}</b></div>` : `<div class="list" aria-busy="true" aria-label="내 상신문서 불러오는 중">${'<div class="sk row"></div>'.repeat(4)}</div>`;
-    const r = todoRouteGraph(t.docs, {...todoRouteLines(), ...(t.lines || {})}), q = TD.q.trim().toLowerCase();
+    const merged = {...todoRouteLines(), ...(t.lines || {})}, r = todoRouteGraph(t.docs, merged), q = TD.q.trim().toLowerCase();
     if (t.sel.startsWith('p:') && !r.people.some(p => 'p:' + p.id === t.sel)) t.sel = '';
     const going = r.flows.filter(f => f.going), done = r.flows.filter(f => !f.going), slow = going.filter(f => f.slow), all = t.docs.filter(d => R.approvalStatus(d).kind === 'going').length; TDR.view = todoRoutePlace(r);
     const pass = f => (!q || f.title.toLowerCase().includes(q)) && todoRouteOn(f, t.sel);
     const part = (name, l) => (l.length ? `<section class="mf-s"><h2>${esc(name)} <span class="muted">${l.length}</span></h2><ul class="mf-l">${l.map(todoRouteRow).join('')}</ul></section>` : '');
-    const note = [t.reading ? '결재선을 읽는 중' : '', all > going.length && !t.reading ? `결재선을 읽지 못한 문서 ${all - going.length}건` : '', '걸린 시간은 주말과 휴일을 빼고 셉니다'].filter(Boolean).join(' · ');
+    const staleIds = t.reading ? [] : (t.lineFail || []).filter(id => merged[id] && r.flows.some(f => f.docId === id));
+    const staleAts = staleIds.map(id => merged[id].a).filter(Number.isFinite);
+    const staleNote = staleIds.length ? `결재선 ${staleIds.length}건은 새로 읽지 못했습니다${staleAts.length ? ` · ${todoRouteHm(Math.min(...staleAts))} 기준` : ''}` : '';
+    const note = [t.err ? (t.okAt ? `새로 읽지 못했습니다 · ${todoRouteHm(t.okAt)} 기준` : '새로 읽지 못했습니다') : '', t.reading ? '결재선을 읽는 중' : '', staleNote, all > going.length && !t.reading ? `결재선을 읽지 못한 문서 ${all - going.length}건` : '', '걸린 시간은 주말과 휴일을 빼고 셉니다'].filter(Boolean).join(' · ');
     return `<div class="mon-lens">${segBar('볼 문서', 'trSel', [['', '전체', r.flows.length], ['going', '결재 중', going.length], ['slow', '평소보다 늦음', slow.length], ['done', '최근 7일에 끝남', done.length]], v => v === t.sel)}<p>${esc(note)}</p></div>${r.flows.length ? todoRouteMap(TDR.view, {id: 'trMap', act: 'trSel', sel: t.sel}) : ''}<div class="mf mf-route">${part('결재 중', going.filter(pass)) + part('최근 7일에 끝난 문서', done.filter(pass)) || `<p class="muted">${t.reading || !t.lines ? '결재선을 읽는 중입니다.' : '여기에 해당하는 문서가 없습니다.'}</p>`}</div>`;
   }
   const todoRouteOn = (f, sel) => !sel || (sel === 'going' ? f.going : sel === 'slow' ? f.slow : sel === 'done' ? !f.going : f.steps.some(s => 'p:' + s.id === sel));
@@ -73,14 +77,30 @@
   }
   const todoRouteDraw = () => todoRoutePaint($('#trMap'), TDR.view, TDR.sel);
   // 홈의 결재 진행: 이미 읽어 둔 내 상신문서(최근 것)를 쓰고, 결재 중인 문서의 결재선만 10분에 한 번 새로 읽는다.
-  const todoRouteHomeDocs = () => { const l = S.a && S.a.approval && S.a.approval.lists && S.a.approval.lists.submitted; return (l && !l.error && l.docs) || []; };
+  const todoRouteHomeList = () => { const l = S.a && S.a.approval && S.a.approval.lists && S.a.approval.lists.submitted; return l && !l.error && Array.isArray(l.docs) ? l : null; };
+  const todoRouteHomeDocs = () => { const l = todoRouteHomeList(); return l ? l.docs : []; };
   function todoRouteHomeView() {
-    const t = todoRouteOwn(), r = todoRouteGraph(todoRouteHomeDocs(), {...todoRouteLines(), ...(t.home || {})}); return r.flows.some(f => f.going) ? todoRoutePlace(r, 44) : null;
+    const t = todoRouteOwn(), l = todoRouteHomeList(), docs = l ? l.docs : [], fetched = docs.length;
+    const total = docs.filter(d => R.approvalStatus(d).kind === 'going').length;
+    const hasMore = !!(l && (l.more === true || (Number.isFinite(l.total) && l.total > fetched)));
+    const knownAll = !!(l && (l.more === false || (Number.isFinite(l.total) && l.total <= fetched)));
+    const unknownMore = !hasMore && !knownAll;
+    if (!total && !hasMore) return null;
+    if (!total) return {flows: [], total: 0, fetched, hasMore, unknownMore: false, missing: 0, loading: false, stale: 0, staleAt: 0};
+    const lines = {...todoRouteLines(), ...(t.home || {})}, going = docs.filter(d => R.approvalStatus(d).kind === 'going').map(d => d.docId);
+    // 이번에 읽는 앞 8건 밖의 결재선은 방금 읽은 것만 쓴다(옛 결재자를 지금 차례처럼 보이지 않게).
+    const old = new Set(going.slice(8).filter(id => !(Date.now() - lines[id]?.a < 10 * 60000)));
+    const merged = Object.fromEntries(Object.entries(lines).filter(([id]) => !old.has(id))), r = todoRouteGraph(docs, merged), drawn = r.flows.filter(f => f.going).length, missing = Math.max(0, total - drawn);
+    const loading = !!(t.homeBusy || (!t.homeAt && typeof GW.docLine === 'function'));
+    const staleIds = loading ? [] : (t.homeFail || []).filter(id => merged[id] && r.flows.some(f => f.going && f.docId === id));
+    const staleAts = staleIds.map(id => merged[id].a).filter(Number.isFinite);
+    const stale = staleIds.length, staleAt = staleAts.length ? Math.min(...staleAts) : 0;
+    return drawn ? {...todoRoutePlace(r, 44), total, fetched, hasMore, unknownMore, missing, loading, stale, staleAt} : {flows: [], total, fetched, hasMore, unknownMore, missing, loading, stale, staleAt};
   }
   async function todoRouteHomeLoad(done) {
     const t = todoRouteOwn(), owner = currentKey, docs = todoRouteHomeDocs().filter(d => R.approvalStatus(d).kind === 'going').slice(0, 8); if (!docs.length || typeof GW.docLine !== 'function') return;
     const key = docs.map(d => d.docId + d.approver).join(); if (t.homeBusy || (t.homeKey === key && Date.now() - t.homeAt < 10 * 60000)) return; Object.assign(t, {homeBusy: true, homeKey: key, homeAt: Date.now()});
-    const got = {}; try { for (const d of docs) { try { const r = await GW.docLine(d.docId); got[d.docId] = {s: r.steps.map(x => [x.name, x.duty, x.role, x.at, x.read ? 1 : 0, x.seq, x.by])}; } catch (e) { logError('home.route', e.message); } if (currentKey !== owner) return; } t.home = got; } finally { if (TDR.owner === owner) t.homeBusy = false; }
+    const got = {}, fail = []; try { for (const d of docs) { try { const r = await GW.docLine(d.docId); got[d.docId] = {a: Date.now(), s: r.steps.map(x => [x.name, x.duty, x.role, x.at, x.read ? 1 : 0, x.seq, x.by])}; } catch (e) { fail.push(d.docId); logError('home.route', e.message); } if (currentKey !== owner) return; } t.home = {...(t.home || {}), ...got}; t.homeFail = fail; } finally { if (TDR.owner === owner) t.homeBusy = false; }
     done();
   }
   HOME_ACTS.trSel = (el, v) => { const t = todoRouteOwn(); t.sel = t.sel === v ? '' : v || ''; const l = $('#tdList'); if (l) { htmlSet(l, todoListHtml()); (l.querySelector(`[data-act="trSel"][data-v="${CSS.escape(t.sel)}"]`) || l.querySelector('[data-act="trSel"]'))?.focus({preventScroll: true}); } };

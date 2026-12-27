@@ -313,7 +313,7 @@
           css.top = up ? 'auto' : r.bottom + 6 + 'px';
           css.bottom = up ? innerHeight - r.top + 6 + 'px' : 'auto';
           css.maxHeight = (up ? r.top : below) - 14 + 'px';
-          window.addEventListener('scroll', hide, true); // 카드 목록을 넘기면 창만 남지 않게 닫는다
+          window.addEventListener('scroll', hide, typeof bootListenerOptions === 'function' ? bootListenerOptions(true) : true); // 카드 목록을 넘기면 창만 남지 않게 닫는다
         });
         bar.append(list);
       }
@@ -372,7 +372,7 @@
   }
   document.addEventListener('visibilitychange', flowReload);
   window.addEventListener('focus', flowReload);
-  function destroy() { if (typeof startStop === 'function') startStop(); phoneFit(false); window.removeEventListener('resize', phoneFab); window.removeEventListener('focus', flowReload); document.removeEventListener('visibilitychange', flowReload); if (ddayObserver) ddayObserver.disconnect();
+  function destroy() { if (typeof stopBootListeners === 'function') stopBootListeners(); if (typeof todoCleanupWorkspace === 'function') todoCleanupWorkspace(); if (typeof startStop === 'function') startStop(); phoneFit(false); window.removeEventListener('resize', phoneFab); window.removeEventListener('focus', flowReload); document.removeEventListener('visibilitychange', flowReload); if (ddayObserver) ddayObserver.disconnect();
     // 새 판이 다시 붙일 수 있게 카드를 원래 글로 돌려 둔다.
     for (const bar of document.querySelectorAll?.('[data-bwyfgw-bar]') || []) bar.bwyfgwUndo?.(); hideBrandFavicon(); if (typeof motionStop === 'function') motionStop(); clearInterval(timer); clearInterval(pendingTimer); clearInterval(fabKeepTimer); clearInterval(fabLiftTimer); clearInterval(usageTimer); clearInterval(todoSyncTimer); clearInterval(exaTimer); if (onTodoVisible) document.removeEventListener('visibilitychange', onTodoVisible); window.removeEventListener('resize', onFabResize); updateStop(); clearInterval(chatDayTimer); clearInterval(autoTimer); clearTimeout(autoStartTimer); document.removeEventListener('keydown', onDocKey, true); window.removeEventListener('resize', onResize); window.removeEventListener('popstate', onPop); NAV_TOUCH.forEach(t => window.removeEventListener(t, navTouch, {capture: true})); window.removeEventListener('storage', onStorage); if (bc) { try { bc.onmessage = null; bc.close(); } catch {} } quickHide(); quickPanel.remove(); host.remove(); fab.remove(); tipBubble.remove(); }
 

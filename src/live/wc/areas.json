@@ -186,7 +186,6 @@
         "bmName",
         "bpChange",
         "bpEnsurePinnedRows",
-        "bpForecastFor",
         "bpRows",
         "budgetForgetTable",
         "budgetQuery",
