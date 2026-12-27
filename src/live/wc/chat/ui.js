@@ -24,7 +24,7 @@
     if (c.type === 'timeline') return `<div class="ch-card ch-card-time">${c.title ? `<div class="ch-card-t">${esc(c.title)}</div>` : ''}<ul class="ch-ul">${(c.items || []).map(r => `<li class="ch-li"><span class="ch-li-t"><span class="ch-time">${esc(r.from || '종일')}${r.to ? '~' + esc(r.to) : ''}</span> ${esc(r.label)}</span></li>`).join('') || '<li class="ch-card-empty">일정이 없습니다.</li>'}</ul></div>`;
     // 예시 문장 묶음: 누르면 그 문장을 그대로 보낸다.
     if (c.type === 'chips') return `<div class="ch-card ch-card-chips">${c.title ? `<div class="ch-card-t">${esc(c.title)}</div>` : ''}<div class="ch-chips">${(c.items || []).slice(0, 8).map(q => `<button class="ch-chip" data-act="chatChip" data-v="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`;
-    if (c.type === 'setup') return `<div class="ch-card ch-card-note ch-tone-info"><b>AI 연결이 필요합니다</b><br>${esc(c.reason || '말로 자유롭게 시키려면 AI 키(Gemini 또는 Claude)를 한 번 연결하세요(약 3분).')}<div class="ch-actions"><button class="ch-btn ch-btn-primary" data-act="chatSetupAi">AI 연결하기</button></div></div>`;
+    if (c.type === 'setup') return typeof allowed === 'function' && !allowed('aiAssistant') ? '' : `<div class="ch-card ch-card-note ch-tone-info"><b>AI 연결이 필요합니다</b><br>${esc(c.reason || '말로 자유롭게 시키려면 AI 키(Gemini 또는 Claude)를 한 번 연결하세요(약 3분).')}<div class="ch-actions"><button class="ch-btn ch-btn-primary" data-act="chatSetupAi">AI 연결하기</button></div></div>`;
     if (c.type === 'mailBody') {
       const isDoc = c.kind === 'doc', text = String(c.text || ''), cid = String(c.cid || (isDoc ? 'doc:' + (c.docNo || '') : 'mail:' + (c.uid || '')));
       const files = Array.isArray(c.files) ? c.files : [];
@@ -155,7 +155,7 @@
   function chatNoteFromView(v) { chatState().fromView = v && v !== 'home' ? v : ''; }
   const chatHeadActsHtml = () => {
     const fv = typeof S !== 'undefined' && S.view === 'home' ? chatState().fromView : '', lb = fv && fv !== 'home' ? ((typeof VIEWS !== 'undefined' && (VIEWS.find(x => x.id === fv) || {}).label) || '이전 화면') : '';
-    return `${lb ? `<button class="ch-hbtn" data-act="chatReturnView" title="이전 화면으로">${ic('back')}<span>${esc(lb)} 화면으로</span></button>` : ''}${chatState().msgs.length ? `<button class="ch-hbtn" data-act="chatClear" title="대화 기록을 지우고 새로 시작합니다">${ic('refresh')}<span>새 대화</span></button>` : ''}<button class="ch-hbtn" data-act="chatSetupAi" aria-label="${chatMode().ready ? 'AI 설정' : 'AI 설정 (연결 안 됨)'}" title="${chatMode().ready ? 'AI 설정' : 'AI 설정 · 아직 연결한 AI가 없습니다'}">${ic('gear')}<span>AI 설정</span></button>${typeof homeOff === 'function' && homeOff('chat') ? `<button class="ch-hbtn" data-act="chatHomeClose" title="대화창을 닫습니다. 대화 기록은 남습니다">${ic('x')}<span>닫기</span></button>` : ''}`;
+    return `${lb ? `<button class="ch-hbtn" data-act="chatReturnView" title="이전 화면으로">${ic('back')}<span>${esc(lb)} 화면으로</span></button>` : ''}${chatState().msgs.length ? `<button class="ch-hbtn" data-act="chatClear" title="대화 기록을 지우고 새로 시작합니다">${ic('refresh')}<span>새 대화</span></button>` : ''}${typeof allowed === 'function' && !allowed('aiAssistant') ? '' : `<button class="ch-hbtn" data-act="chatSetupAi" aria-label="${chatMode().ready ? 'AI 설정' : 'AI 설정 (연결 안 됨)'}" title="${chatMode().ready ? 'AI 설정' : 'AI 설정 · 아직 연결한 AI가 없습니다'}">${ic('gear')}<span>AI 설정</span></button>`}${typeof homeOff === 'function' && homeOff('chat') ? `<button class="ch-hbtn" data-act="chatHomeClose" title="대화창을 닫습니다. 대화 기록은 남습니다">${ic('x')}<span>닫기</span></button>` : ''}`;
   };
 
   function chatView() {

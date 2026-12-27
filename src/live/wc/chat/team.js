@@ -424,4 +424,4 @@
     } catch (e) { cs.state = 'err'; logError('teamPlanReview', String(e && e.message || e)); return {ok: false, text: R.chatErrorHint(e.status || 0, e.message || '', e.kind || ''), trace: run.trace}; }
   }
   /** 기안 창 안의 동의 문구: 무엇을 어디로 보내는지. */
-  const teamDraftConsentText = (what, allow = null) => `${what}을(를) ${typeof aiRecipient === 'function' ? aiRecipient(false, allow) : '외부 AI'}로 보냅니다. 이메일·전화·계좌·주민번호는 가리지만 완전하지 않습니다. 개인정보가 많으면 보내지 마세요.`;
+  const teamDraftConsentText = (what, allow = null) => `${what}을(를) ${typeof aiRecipient === 'function' ? aiRecipient(false, allow) : '외부 AI'}로 보냅니다. 직원 이름·이메일·전화·계좌·주민번호는 가리지만 완전하지 않습니다. 개인정보가 많으면 보내지 마세요.`;

@@ -153,6 +153,46 @@ export function chatSanitizeText(s, max = 120) {
   return t.length > max ? t.slice(0, max) + '…' : t;
 }
 
+// ---------- 이름 가리기 (외부 AI로 나가기 전) ----------
+// 조직도의 직원 이름과 '홍길동 님'·'홍길동 대리'처럼 호칭이 붙은 이름을 NAME_01 꼴 표시로 바꿔 보내고, 받은 답에서는 되돌린다.
+// 되돌릴 수 있으므로 이름이 아닌 낱말을 잘못 바꿔도 화면에는 원래 글자가 나온다. 그림, 호칭 없는 외부인 이름, 성을 뺀 이름은 가리지 못한다.
+const NAME_OUTSIDER = /(?<![가-힣])[김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민진지엄채원천방공현함변염여추도석선설마길연위표명반라왕금옥육인맹제모탁국어은편용][가-힣]{2}(?=\s?님|\s?씨(?=$|[^가-힣]|과|와|가|는|를|에|의|도|한테|께)|\s(?:대표이사|이사장|실장|부장|차장|과장|대리|주임|사원|팀장|센터장|관장|소장|원장|국장|선생|학생|강사|위원|의원|주무관))/g;
+const NAME_NOT = new Set(['담당자', '관리자', '선생님', '위원장', '센터장', '신청자', '이용자', '참여자', '방문객', '강사님', '주무관', '대표이', '청소년', '고객님', '이사장', '상담원', '연구원', '조합원', '사무장', '결재라인', '감사관', '꿈드림']);
+// 긴 값(base64 그림·서명)은 건드리지 않는다.
+const NAME_SKIP_KEYS = new Set(['inlineData', 'source', 'image_url', 'thoughtSignature', 'signature']);
+const nameBatchim = name => (name.charCodeAt(name.length - 1) - 0xAC00) % 28;
+function nameJosa(name, josa) {
+  const b = nameBatchim(name), pair = [['은', '는'], ['이', '가'], ['을', '를'], ['과', '와'], ['으로', '로']].find(p => p.includes(josa));
+  return pair[(pair[0] === '으로' ? b === 0 || b === 8 : b === 0) ? 1 : 0];
+}
+export function createNameMask(staff = []) {
+  const known = new Set([...staff].map(n => String(n || '').replace(/\s*[（(].*$/, '').replace(/[A-Za-z0-9\s]+$/, '').trim()).filter(n => /^[가-힣]{2,4}$/.test(n) && !NAME_NOT.has(n)));
+  const list = [], token = new Map();
+  let found = null, pattern = null;
+  const learn = s => { for (const [name] of s.matchAll(NAME_OUTSIDER)) if (!known.has(name) && !NAME_NOT.has(name)) { known.add(name); pattern = null; } return s; };
+  const mask = value => {
+    const s = learn(String(value ?? ''));
+    if (!known.size) return s;
+    pattern ||= new RegExp('(?<![가-힣])(?:' + [...known].sort((a, b) => b.length - a.length).join('|') + ')', 'g');
+    return s.replace(pattern, name => {
+      found = token.get(name);
+      if (!found) { list.push(name); found = 'NAME_' + String(list.length).padStart(2, '0'); token.set(name, found); }
+      return found;
+    });
+  };
+  // partial: 나눠 받는 중이면 끝에 걸린 표시 조각은 다음 글자가 올 때까지 감춘다.
+  const restore = (value, partial = false) => {
+    let s = String(value ?? '');
+    if (partial) s = s.replace(/N(?:A(?:M(?:E(?:_\d*)?)?)?)?$/, '');
+    return s.replace(/NAME_(\d+)(?:(으로|로|은|는|이|가|을|를|과|와)(?![가-힣]))?/g, (m, n, josa) => {
+      const name = list[Number(n) - 1];
+      return name ? name + (josa ? nameJosa(name, josa) : '') : m;
+    });
+  };
+  const walk = (v, f) => Array.isArray(v) ? v.map(x => walk(x, f)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, NAME_SKIP_KEYS.has(k) ? x : walk(x, f)])) : typeof v === 'string' ? f(v) : v;
+  return {mask, restore, maskDeep: v => { walk(v, learn); return walk(v, mask); }, restoreDeep: v => walk(v, s => restore(s))};
+}
+
 // ---------- 질문 하나의 시간 한도 ----------
 /** 질문을 보낸 때부터 재는 전체 한도(ms). 호출별 제한(25초 등)과 따로, 모델·회사를 차례로 넘겨도 이 안에서 끝낸다. */
 export const CHAT_LIMIT_MS = {chat: 45000, team: 90000};
@@ -170,6 +210,7 @@ export function chatTimeLeft(deadline, now, cap) {
 export function chatErrorKind(status, message = '', kind = '') {
   const m = String(message || '');
   if (kind === 'limit') return 'limit';
+  if (kind === 'roster') return 'roster';
   if (kind === 'blocked') return 'blocked';
   if (kind === 'policy' || /관리자가 정한 AI 주소/.test(m)) return 'policy';
   if (kind === 'billing' || status === 402 || (status < 500 && /credit balance is too low/i.test(m))) return 'billing';
@@ -194,6 +235,7 @@ const CH_ERR_TEXT = {
   format: 'AI가 요청 형식을 받지 않았습니다. 키 문제는 아닙니다. 계속되면 관리자에게 알려 주세요.',
   timeout: 'AI 응답이 늦어 기다리다 멈췄습니다. 잠시 뒤 다시 시도해 주세요.',
   net: 'AI에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.',
+  roster: '직원 명단을 읽지 못해 AI로 보내지 않았습니다. 잠시 뒤 다시 시도해 주세요.',
   other: 'AI 응답을 받지 못했습니다.',
 };
 /** 까닭과 할 일만(연결 시험·AI 질문 창). */

@@ -104,7 +104,7 @@
   // 카드를 만드는 순간의 회사 목록을 카드에 보이고(배지), 누르면 그 목록 안에서만 보낸다(한도 때 넘김 포함).
   const cuAnalyzeCard = (x, det, body) => { const allow = typeof aiConsentIds === 'function' ? aiConsentIds() : null; return {type: 'confirm', variant: 'mail', risk: 'low', title: 'AI로 요약·할 일 정리',
     meta: `제목·본문 앞 ${Math.min(body.length, 6000).toLocaleString()}자 (이메일·전화·계좌·주민번호 가림)`, badge: typeof aiRecipient === 'function' ? aiRecipient(true, allow) : 'Gemini', badgeTone: 'info',
-    warn: '외부 AI 전송 · 이름·기관명은 유지됨' + (allow && allow.length > 1 ? ' · 앞쪽이 기본, 한도 때 다음 곳' : ''), confirmLabel: 'AI 정리', cancelLabel: '닫기', onConfirm: async () => cuAnalyze(x, det, body, allow)}; };
+    warn: '외부 AI 전송 · 직원 이름은 가림, 기관명은 유지됨' + (allow && allow.length > 1 ? ' · 앞쪽이 기본, 한도 때 다음 곳' : ''), confirmLabel: 'AI 정리', cancelLabel: '닫기', onConfirm: async () => cuAnalyze(x, det, body, allow)}; };
 
   async function cuGeminiText(system, user, json, maxTokens = 1024, allow = null) {
     const body = {systemInstruction: {parts: [{text: system}]}, contents: [{role: 'user', parts: [{text: user}]}], generationConfig: {temperature: json ? 0.1 : 0.3, maxOutputTokens: maxTokens, ...(json ? {responseMimeType: 'application/json'} : {})}};

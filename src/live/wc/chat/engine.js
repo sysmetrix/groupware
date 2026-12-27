@@ -257,18 +257,20 @@
             ok = true; status = 200;
           } catch (e) {
             if (e.name === 'AbortError' || e.aborted) throw Object.assign(new Error('abort'), {name: 'AbortError'});
-            if (!e.status) throw Object.assign(new Error(String(e.message || e)), {status: 0, kind: e.extOld ? 'key' : 'net'});
+            if (!e.status) throw Object.assign(new Error(String(e.message || e)), {status: 0, kind: e.kind === 'roster' ? 'roster' : e.extOld ? 'key' : 'net'});
             status = e.status; errMsg = String(e.message || ''); if (status === 401) errMsg = errMsg || 'API key';
           }
           if (ctl.signal.aborted || S.chat !== st || S.userKey !== owner) throw Object.assign(new Error('abort'), {name: 'AbortError'});
         } else if (typeof aiUseSw === 'function' && aiUseSw()) {
-          const sw = await aiSwCall({op: 'request', path: `models/${model}:generateContent`, body}, {signal: t.signal, timeoutMs: t.ms + 1000});
+          const out = typeof aiOutbound === 'function' ? await aiOutbound(body) : {body, back: x => x};
+          const sw = await aiSwCall({op: 'request', path: `models/${model}:generateContent`, body: out.body}, {signal: t.signal, timeoutMs: t.ms + 1000});
           if (ctl.signal.aborted || S.chat !== st || S.userKey !== owner) throw Object.assign(new Error('abort'), {name: 'AbortError'});
-          ok = !!(sw && sw.ok); status = (sw && sw.status) || 0; j = (sw && sw.data) || {}; errMsg = (sw && sw.error) || ('HTTP ' + status); errDetails = sw && sw.details;
+          ok = !!(sw && sw.ok); status = (sw && sw.status) || 0; j = out.back((sw && sw.data) || {}); errMsg = (sw && sw.error) || ('HTTP ' + status); errDetails = sw && sw.details;
           if (!ok && sw && sw.aborted) throw Object.assign(new Error('abort'), {name: 'AbortError'});
         } else {
-          const r = await fetch(`${AI_HOST}/models/${model}:generateContent`, {method: 'POST', headers: {'x-goog-api-key': c.key, 'Content-Type': 'application/json'}, body: JSON.stringify(body), signal: t.signal});
-          j = await r.json().catch(() => ({}));
+          const out = typeof aiOutbound === 'function' ? await aiOutbound(body) : {body, back: x => x};
+          const r = await fetch(`${AI_HOST}/models/${model}:generateContent`, {method: 'POST', headers: {'x-goog-api-key': c.key, 'Content-Type': 'application/json'}, body: JSON.stringify(out.body), signal: t.signal});
+          j = out.back(await r.json().catch(() => ({})));
           if (ctl.signal.aborted || S.chat !== st || S.userKey !== owner) throw Object.assign(new Error('abort'), {name: 'AbortError'});
           ok = r.ok; status = r.status; errMsg = (j.error && j.error.message) || 'HTTP ' + r.status; errDetails = j.error && j.error.details;
         }
@@ -284,7 +286,7 @@
       } catch (e) {
         if (e === last) throw e;
         if (e.name === 'AbortError') { if (ctl.signal.aborted || chatState().stopped || !t.timedOut) throw Object.assign(new Error('abort'), {status: 0, kind: 'net', aborted: true}); if (!t.short) chatSetCool(model, 60000); /* 남은 시간이 짧아 끊긴 모델은 느린 모델로 쉬게 하지 않는다 */ if (t.cut) throw chatLimitErr(); last = Object.assign(new Error('timeout'), {status: 0, kind: 'net'}); continue; }
-        throw Object.assign(new Error(String(e.message || e)), {status: 0, kind: 'net'});
+        throw Object.assign(new Error(String(e.message || e)), {status: 0, kind: e.kind === 'roster' ? 'roster' : 'net'});
       } finally { t.end(); }
     }
     throw last || Object.assign(new Error('retry'), {status: 503, kind: 'server'});
@@ -304,6 +306,7 @@
       const avail = chatAvailable(await chatModelList(deadline));
       if (S.chat !== st || st.stopped || st.seq !== runSeq) return;
       let streamed = '';
+      const out = typeof aiOutbound === 'function' ? await aiOutbound(body) : {body, text: x => x};
       // Claude·ChatGPT는 아직 나눠 받기(스트리밍)를 쓰지 않고 아래에서 한 번에 받는다.
       if (avail.length && !chatFixed()) {
         const model = avail[0];
@@ -312,13 +315,13 @@
         const t = chatCallTimer(ctl, ms, 20000, deadline);
         try {
           if (typeof aiUseSw === 'function' && aiUseSw()) {
-            await aiSwCall({op: 'request', path: `models/${model}:streamGenerateContent?alt=sse`, body, stream: true}, {
+            await aiSwCall({op: 'request', path: `models/${model}:streamGenerateContent?alt=sse`, body: out.body, stream: true}, {
               signal: t.signal, timeoutMs: t.ms + 1000,
-              onChunk: chunk => { if (S.chat === st && !st.stopped && st.seq === runSeq && chunk) { streamed += chunk; ai.text = streamed; ai.composed = true; if (typeof chatRefreshSoon === 'function') chatRefreshSoon(); else chatRefresh(); } },
+              onChunk: chunk => { if (S.chat === st && !st.stopped && st.seq === runSeq && chunk) { streamed += chunk; ai.text = out.text(streamed, true); ai.composed = true; if (typeof chatRefreshSoon === 'function') chatRefreshSoon(); else chatRefresh(); } },
             });
-            if (streamed.trim() && !st.stopped && st.seq === runSeq) { st.model = model; chip.state = 'ok'; return; }
+            if (streamed.trim() && !st.stopped && st.seq === runSeq) { ai.text = out.text(streamed); st.model = model; chip.state = 'ok'; return; }
           } else {
-            const resp = await fetch(`${AI_HOST}/models/${model}:streamGenerateContent?alt=sse`, {method: 'POST', headers: {'x-goog-api-key': c.key, 'Content-Type': 'application/json'}, body: JSON.stringify(body), signal: t.signal});
+            const resp = await fetch(`${AI_HOST}/models/${model}:streamGenerateContent?alt=sse`, {method: 'POST', headers: {'x-goog-api-key': c.key, 'Content-Type': 'application/json'}, body: JSON.stringify(out.body), signal: t.signal});
             if (resp.ok && resp.body && typeof resp.body.getReader === 'function') {
               const reader = resp.body.getReader(), dec = new TextDecoder();
               let buf = '';
@@ -332,11 +335,11 @@
                   try {
                     const j = JSON.parse(ln.slice(5));
                     const chunk = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
-                    if (chunk) { streamed += chunk; ai.text = streamed; ai.composed = true; if (typeof chatRefreshSoon === 'function') chatRefreshSoon(); else chatRefresh(); }
+                    if (chunk) { streamed += chunk; ai.text = out.text(streamed, true); ai.composed = true; if (typeof chatRefreshSoon === 'function') chatRefreshSoon(); else chatRefresh(); }
                   } catch {}
                 }
               }
-              if (streamed.trim() && !st.stopped && st.seq === runSeq) { st.model = model; chip.state = 'ok'; return; }
+              if (streamed.trim() && !st.stopped && st.seq === runSeq) { ai.text = out.text(streamed); st.model = model; chip.state = 'ok'; return; }
             }
           }
         } catch {} finally { t.end(); }
@@ -349,6 +352,7 @@
       if (!st.stopped && st.seq === runSeq) logError('chatCompose', e.message);
       // 쓰다 만 문장 대신 먼저 보여 준 조회 결과로 되돌리고, 정리를 마치지 못했다고 알린다.
       if (e.kind === 'limit' && !st.stopped && st.seq === runSeq) { ai.text = local; ai.composed = false; ai.cards.push({type: 'note', tone: 'warn', text: `${R.chatErrorHint(0, '', 'limit')} AI 정리 없이 조회 결과만 보여 드립니다.`}); }
+      if (e.kind === 'roster' && !st.stopped && st.seq === runSeq) { ai.text = local; ai.composed = false; ai.cards.push({type: 'note', tone: 'warn', text: `${R.chatErrorHint(0, '', 'roster')} AI 정리 없이 조회 결과만 보여 드립니다.`}); }
       if (e.kind === 'key' && st.seq === runSeq && !ai.cards.some(c => c.type === 'setup')) ai.cards.push({type: 'setup', reason: '저장된 AI 키가 거절되었습니다. 다시 연결해 주세요.'});
     }
     ai.tools = ai.tools.filter(t => t !== chip);
