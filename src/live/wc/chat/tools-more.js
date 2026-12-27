@@ -33,16 +33,16 @@
   });
 
   /** 이번 주(월~오늘) 답: 확정(승인)되고 인정 시간이 있는 날만 더하고, 빠진 날은 이유별 일수를 밝힌다. 월 집계로 대신하지 않는다. 확정이 늦어 빠진 날이 있으면 근태 화면의 주차별 근무시간과 같은 계산을 확정 전 값이라고 밝히고 함께 말한다. */
-  function chatWeekHours(at, nav, last) {
+  async function chatWeekHours(at, nav, last) {
     const no = why => ({ok: false, text: (last ? '지난주' : '이번 주') + ' 합계는 계산할 수 없습니다. ' + why, cards: [nav]});
     if (!at || !chatModuleOk('attendance')) return no('근태 자료를 읽지 못했습니다.');
-    if (at.daysError || !Array.isArray(at.days)) return no('날짜별 근태 기록을 읽지 못했습니다.');
+    const bad = !!at.daysError || !Array.isArray(at.days), days = bad ? [] : at.days;
     const t0 = today(), mon0 = chatAddDays(t0, -((new Date(t0 + 'T00:00:00Z').getUTCDay() + 6) % 7)), mon = last ? chatAddDays(mon0, -7) : mon0, t = last ? chatAddDays(mon0, -1) : t0;
     const mm = s => (/^\d{4}$/.test(s || '') ? +s.slice(0, 2) * 60 + +s.slice(2) : null);
     let sum = 0, n = 0, pend = 0, none = 0, before = 0, stay = 0, both = 0;
     const lines = [];
     for (let iso = mon; iso <= t; iso = chatAddDays(iso, 1)) {
-      const d = at.days.find(x => x && x.date === iso.replace(/-/g, '')), weekend = new Date(iso + 'T00:00:00Z').getUTCDay() % 6 === 0;
+      const d = days.find(x => x && x.date === iso.replace(/-/g, '')), weekend = new Date(iso + 'T00:00:00Z').getUTCDay() % 6 === 0;
       if (!d) { if (!weekend) { if (iso.slice(0, 7) !== t0.slice(0, 7)) before++; else none++; } continue; }
       const off = d.holiday || /휴일/.test(d.result || ''), has = Number.isFinite(d.recognizedMin);
       if (String(d.status || '') === '승인' && has) { sum += d.recognizedMin; if (!off || d.recognizedMin > 0) n++; }
@@ -53,12 +53,13 @@
     }
     const out = [pend && `미확정 ${pend}일`, none && `인정 시간 없음 ${none}일`, before && `지난달이라 조회되지 않은 ${before}일`].filter(Boolean).join(', ');
     const span = `${last ? '지난주' : '이번 주'}(${chatMd(mon)}~${chatMd(t)})`, now = !last && typeof attTodayText === 'function' ? attTodayText() : '';
-    const est = (!n || pend || none) && typeof workHoursWeek === 'function' ? workHoursWeek(mon, last) : null, has = !!est && !est.none;
+    const est = (!n || pend || none) && typeof workHoursWeek === 'function' ? await workHoursWeek(mon, last).catch(() => null) : null, has = !!est && !est.none;
     const calc = has ? `${chatMd(mon)}~${chatMd(est.end)} 근무시간은 ${est.total}시간${est.ot ? `(초과근무 ${est.ot}시간 포함)` : ''}입니다. 근태 화면의 주차별 근무시간과 같은 계산(신청서와 지문 기준)이며 확정 전 값입니다${est.unsure ? `. 지문이 빠진 ${est.unsure}일은 신청대로 넣었습니다` : ''}.` : '';
-    const wait = est && est.none ? `${span}에는 아직 마친 근무일이 없어 합계가 없습니다.` : '';
-    const head = !n && calc ? `${last ? '지난주' : '이번 주'} ${calc} 확정된 날은 아직 없습니다${out ? `(${out})` : ''}.` : !n && wait ? wait : n ? `${span} 인정 근무시간 합계는 ${chatMin(sum)}입니다(확정된 ${n}일).${out ? ` 합계에서 빠진 날: ${out}.` : ''}` : `${last ? '지난주' : '이번 주'} 합계는 계산할 수 없습니다. ${span}에 확정되고 인정 시간이 있는 날이 없습니다${out ? `(${out})` : ''}.`;
+    if (bad) return calc ? {ok: true, text: `${last ? '지난주' : '이번 주'} ${calc} 날짜별 확정 기록은 읽지 못했습니다.`, data: {week_recognized: '', week_estimated: `${est.total}시간(확정 전)`}, cards: [nav]} : no('날짜별 근태 기록을 읽지 못했습니다.');
+    const idle = est && est.none ? `${span}에는 아직 마친 근무일이 없어 합계가 없습니다.` : '';
+    const head = !n && calc ? `${last ? '지난주' : '이번 주'} ${calc} 인정 시간이 확정된 날은 아직 없습니다${out ? `(${out})` : ''}.` : !n && idle ? idle : n ? `${span} 인정 근무시간 합계는 ${chatMin(sum)}입니다(확정된 ${n}일).${out ? ` 합계에서 빠진 날: ${out}.` : ''}` : `${last ? '지난주' : '이번 주'} 합계는 계산할 수 없습니다. ${span}에 확정되고 인정 시간이 있는 날이 없습니다${out ? `(${out})` : ''}.`;
     const more = [n && calc && `확정 전까지 넣으면 ${calc}`, both ? `출근·퇴근 기록이 모두 있는 ${both}일의 머문 시간은 ${chatMin(stay)}입니다(점심시간 포함).` : '출근·퇴근 지문이 함께 남은 날이 없어 머문 시간은 계산하지 않았습니다.', now && `오늘: ${now}`].filter(Boolean);
-    return {ok: n > 0 || !!calc || !!wait, text: [head, ...more, ...lines].join('\n'), data: {week_recognized: n ? chatMin(sum) : '', week_estimated: has ? `${est.total}시간(확정 전)` : '', counted_days: n, pending_days: pend, no_record_days: none + before}, cards: [nav]};
+    return {ok: n > 0 || !!calc || !!idle, text: [head, ...more, ...lines].join('\n'), data: {week_recognized: n ? chatMin(sum) : '', week_estimated: has ? `${est.total}시간(확정 전)` : '', counted_days: n, pending_days: pend, no_record_days: none + before}, cards: [nav]};
   }
 
   chatRegisterTool({

@@ -480,7 +480,8 @@ test('B2-3: 접힌 추가 줄 안내는 실제 저장 해석과 같고, 입력·
       todoCreate: async p => { created = p; return {id: 'td99'}; },
       links: {route: () => ''}, routes: {schedule: ''},
     },
-    R: {...B, ...TP, tdFromGw: x => x, tdIsSystemRecord: () => false},
+    // '내일'을 실제 시계가 아니라 today()와 같은 날 기준으로 읽는다
+    R: {...B, ...TP, tdParseQuick: t => TP.tdParseQuick(t, new Date('2026-12-27T10:00:00+09:00')), tdFromGw: x => x, tdIsSystemRecord: () => false},
     HOME_ACTS: {}, Date,
     store: {get: () => null, set() {}},
     today: () => '2026-12-27', esc, ic: () => '', segBar, pgh: () => '',

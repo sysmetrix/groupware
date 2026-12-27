@@ -232,17 +232,35 @@ test('workWeekTo: 그 주만 until까지 표와 같은 값으로 세고, 읽지 
   assert.equal(workWeekTo({...o, mon: '20261228', until: '20270101', holidays: ['20270101'], infosOf: () => [], punchOf: null, today: '20270102'}).total, 32); // 해가 바뀌는 주
 });
 
-test('workHoursWeek: 근무가 끝나기 전에는 어제까지, 월요일 근무 중에는 none, 지난달이 섞이면 null', async () => {
+// 화면 조각의 workHoursWeek 를 지어낸 자료로 돌린다.
+async function weekOf(day, hh, mon, {last = false, apps = {}, days = [], ot = [], holidays = [], loadFail = false} = {}) {
   const wh = await import('../src/live/work-hours.mjs');
   const src = readFileSync(new URL('../src/live/wc/attendance/work-hours.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  const code = src.slice(src.indexOf('  function workHoursWeek('), src.indexOf('  // 화면 상태(이 브라우저 탭 안에서만)'));
+  const code = src.slice(src.indexOf('  async function workHoursWeek('), src.indexOf('  // 화면 상태(이 브라우저 탭 안에서만)'));
   const shift = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-  const go = (day, hh, mon, last, ready = true) => new Function('S', 'R', 'appsReady', 'today', 'attShiftIso', 'whHolidays', 'myAppInfos', code + '\nreturn workHoursWeek;')(
-    {raw: {data: {attendance: {overtime: {days: ['09', '10', '11', '12', '13'].map(d => ({date: '202611' + d, come: '0900', leave: '1800'}))}}}}}, {...wh, kstNow: () => ({hh, mm: 0})}, () => ready, () => day, shift, () => [], () => [])(mon, last);
-  assert.deepEqual(go('2026-11-11', 10, '2026-11-09', false), {total: 16, ot: 0, unsure: 0, end: '2026-11-10'});
-  assert.equal(go('2026-11-11', 19, '2026-11-09', false).total, 24);
-  assert.deepEqual(go('2026-11-09', 10, '2026-11-09', false), {none: true});
-  assert.equal(go('2026-11-18', 10, '2026-11-09', true).total, 40);
-  assert.equal(go('2026-12-02', 10, '2026-11-30', false), null);
-  assert.equal(go('2026-11-11', 10, '2026-11-09', false, false), null);
+  const ctx = {S: {raw: {data: {attendance: {days, overtime: {days: ot}}}}}, R: {...wh, kstNow: () => ({hh, mm: 0})}, GW: {teamPlanned: () => {}, holidays: async () => holidays}, currentKey: 'u1', today: () => day, attShiftIso: shift,
+    loadApps: async () => { if (loadFail) throw new Error('x'); return {}; }, wait: () => new Promise(() => {}), whHolidays: () => [], myAppInfos: d => (apps[d] || []).map(([item, time]) => ({item, time, start: d}))};
+  return new Function(...Object.keys(ctx), code + '\nreturn workHoursWeek;')(...Object.values(ctx))(mon, last);
+}
+const punches = (from, n, extra = {}) => Array.from({length: n}, (_, i) => ({date: String(Number(from) + i), come: '0900', leave: '1800', ...extra}));
+
+test('workHoursWeek: 근무가 끝나기 전에는 어제까지, 월요일 근무 중에는 none, 지난주는 일요일까지', async () => {
+  const ot = punches('20261109', 5);
+  assert.deepEqual(await weekOf('2026-11-11', 10, '2026-11-09', {ot}), {total: 16, ot: 0, unsure: 0, end: '2026-11-10'});
+  assert.equal((await weekOf('2026-11-11', 19, '2026-11-09', {ot})).total, 24);
+  assert.deepEqual(await weekOf('2026-11-09', 10, '2026-11-09', {ot}), {none: true});
+  assert.equal((await weekOf('2026-11-18', 10, '2026-11-09', {ot, last: true})).total, 40);
+  assert.equal(await weekOf('2026-11-11', 10, '2026-11-09', {ot, loadFail: true}), null);
+});
+
+test('workHoursWeek: 달·해가 바뀌는 주도 센다', async () => {
+  assert.equal((await weekOf('2027-01-02', 10, '2026-12-28', {ot: punches('20261228', 4), holidays: [{date: '20270101', title: '신정'}]})).total, 32);
+  assert.equal((await weekOf('2026-12-01', 10, '2026-11-23', {last: true, ot: punches('20261123', 5)})).total, 40);
+});
+
+test('workHoursWeek: 오늘 지문을 쓰고, 지문 기록이 없는 시간외는 신청대로 더하지 않으며, 재단 휴일을 뺀다', async () => {
+  const apps = {20261110: [['연장근무', '18:00~21:00']]};
+  assert.deepEqual(await weekOf('2026-11-10', 20, '2026-11-09', {apps, ot: punches('20261109', 1), days: punches('20261110', 1, {leave: '1900'})}), {total: 17, ot: 1, unsure: 0, end: '2026-11-10'});
+  assert.equal(await weekOf('2026-11-11', 10, '2026-11-09', {apps}), null);
+  assert.equal((await weekOf('2026-11-10', 10, '2026-11-09', {ot: punches('20261109', 1), holidays: [{date: '20261109', title: '재단 휴일'}]})).total, 0);
 });

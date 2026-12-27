@@ -13,7 +13,7 @@ function run(attendance, {today = '2026-11-19', args = {week: true}, now = '', w
   const S = {raw: {data: {attendance}, status: {}}};
   const addDays = (iso, k) => new Date(Date.parse(iso + 'T00:00:00Z') + k * 864e5).toISOString().slice(0, 10);
   new Function('S', 'today', 'chatAddDays', 'chatMd', 'chatNotReady', 'chatRegisterTool', 'attTodayText', 'R', 'workHoursWeek', code)(
-    S, () => today, addDays, iso => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`, () => ({ok: false}), def => { tool = def; }, () => now, {}, week || (() => null));
+    S, () => today, addDays, iso => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`, () => ({ok: false}), def => { tool = def; }, () => now, {}, async (...a) => (week ? week(...a) : null));
   return tool.run(args, {});
 }
 const day = (date, extra = {}) => ({date, result: '정상', item: '', status: '승인', come: '0900', leave: '1800', recognizedMin: 480, holiday: false, ...extra});
@@ -57,10 +57,17 @@ test('확정된 날이 없으면 주차별 근무시간과 같은 계산으로 �
   const calls = [], week = (mon, last) => { calls.push([mon, last]); return {total: 18, ot: 2, unsure: 1, end: '2026-11-17'}; };
   const r = await run({month, days: [day('20261116', {status: '대기'}), day('20261117', {status: '대기'}), day('20261118', {status: '대기', leave: ''})]}, {today: '2026-11-18', week});
   assert.equal(r.ok, true);
-  assert.match(r.text.split('\n')[0], /^이번 주 11\/16~11\/17 근무시간은 18시간\(초과근무 2시간 포함\)입니다\. .*확정 전 값입니다\. 지문이 빠진 1일은 신청대로 넣었습니다\. 확정된 날은 아직 없습니다\(미확정 3일\)\.$/);
+  assert.match(r.text.split('\n')[0], /^이번 주 11\/16~11\/17 근무시간은 18시간\(초과근무 2시간 포함\)입니다\. .*확정 전 값입니다\. 지문이 빠진 1일은 신청대로 넣었습니다\. 인정 시간이 확정된 날은 아직 없습니다\(미확정 3일\)\.$/);
   assert.equal(r.data.week_recognized, '');
   assert.equal(r.data.week_estimated, '18시간(확정 전)');
   assert.deepEqual(calls, [['2026-11-16', false]]);
+});
+
+test('날짜별 확정 기록을 읽지 못해도 주차별 계산이 있으면 그 사실을 밝히고 답한다', async () => {
+  const r = await run({month, days: [], daysError: '조회 실패'}, {today: '2026-11-18', week: () => ({total: 16, ot: 0, unsure: 0, end: '2026-11-17'})});
+  assert.equal(r.ok, true);
+  assert.match(r.text, /근무시간은 16시간입니다\. .*확정 전 값입니다\. 날짜별 확정 기록은 읽지 못했습니다\.$/);
+  assert.ok(!/인정 시간 없음|미확정/.test(r.text));
 });
 
 test('일부만 확정됐으면 확정 합계를 먼저 말하고, 모두 확정됐으면 확정 전 값을 붙이지 않는다', async () => {

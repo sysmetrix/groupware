@@ -70,7 +70,7 @@
 | 기능 | 이름 | 값 |
 | --- | --- | --- |
 | `get_my_attendance` | 내 근태 확인 | 월별 근태. month(YYYY-MM) |
-| `get_work_hours` | 근무시간 확인 | 근무시간. today_only, week, leave_time |
+| `get_work_hours` | 근무시간 확인 | 근무시간. today_only, week, last(지난주), leave_time |
 | `get_leave_status` | 연차 현황 확인 | 남은 연차. welfare(복지휴가) |
 | `check_leave_day` | 휴가 가능 여부 확인 | 그날 쉬어도 되는지. date(필수), end |
 | `list_my_requests` | 내 신청 현황 확인 | 내 근태 신청. limit, latest, pending |
