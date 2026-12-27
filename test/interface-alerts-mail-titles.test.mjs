@@ -48,10 +48,10 @@ test('화면 제목은 왼쪽 메뉴 이름과 같고, 하위 탭은 제목 아�
   const views = await read('wc/core/views.js');
   assert.match(views, /el\.innerHTML = fn\(\);/);
   assert.match(views, /querySelector\(':scope > \.pgh'\)[\s\S]{0,80}insertAdjacentHTML\('afterend', vt\)/);
-  // v1.23 메뉴 통폐합: 메뉴 안 탭으로 들어간 화면도 제목은 상위 메뉴 이름이다.
-  const labels = {'work/search-board.js':"pgh('결재·메일'", 'work/docs.js':"pgh('결재·메일'", 'settings/report-settings.js':"pgh('보고'", 'core/charts.js':"pgh('보고'", 'schedule/calendar.js':"pgh('일정·예약'", 'schedule/gcal.js':"pgh('일정·예약'", 'schedule/gsync.js':"pgh('설정'", 'schedule/resource.js':"pgh('일정·예약'", 'work/notifications-people.js':"pgh('결재·메일'", 'work/approval-mail.js':"pgh('결재·메일'"};
+  // v1.23 메뉴 통폐합 · v1.258 흐름·보고 통합: 메뉴 안 탭으로 들어간 화면도 제목은 상위 메뉴 이름이다.
+  const labels = {'work/search-board.js':"pgh('결재·메일'", 'work/docs.js':"pgh('결재·메일'", 'report/report-dash.js':"pgh('흐름·보고'", 'report/report-editor.js':"pgh('흐름·보고'", 'report/report-check.js':"pgh('흐름·보고'", 'monitor/monitor.js':"pgh('흐름·보고'", 'monitor/dept.js':"pgh('흐름·보고'", 'schedule/calendar.js':"pgh('일정·예약'", 'schedule/gcal.js':"pgh('일정·예약'", 'schedule/gsync.js':"pgh('설정'", 'schedule/resource.js':"pgh('일정·예약'", 'work/notifications-people.js':"pgh('결재·메일'", 'work/approval-mail.js':"pgh('결재·메일'"};
   for (const [f, needle] of Object.entries(labels)) assert.ok((await read('wc/' + f)).includes(needle), f + ' 제목');
-  for (const old of ["pgh('통합알림'", "pgh('조직·사람'", "pgh('메일'", "pgh('결재·문서유통'", "pgh('보고·현황'"]) for (const f of ['work/approval-mail.js', 'work/notifications-people.js', 'settings/report-settings.js', 'core/charts.js']) assert.ok(!(await read('wc/' + f)).includes(old), f + ' 옛 제목 ' + old);
+  for (const old of ["pgh('통합알림'", "pgh('조직·사람'", "pgh('메일'", "pgh('결재·문서유통'", "pgh('보고·현황'", "pgh('보고'"]) for (const f of ['work/approval-mail.js', 'work/notifications-people.js', 'report/report-dash.js', 'report/report-editor.js', 'report/report-check.js']) assert.ok(!(await read('wc/' + f)).includes(old), f + ' 옛 제목 ' + old);
   const css = await read('wc.css');
   assert.doesNotMatch(css, /#194957|#d8eeed|#b2e6d8/, '홈 강조면은 테마 토큰만 쓴다');
   assert.doesNotMatch(css, /font-size:\s*1[2-5]\.5px/, '반 픽셀 글자 단계는 쓰지 않는다');

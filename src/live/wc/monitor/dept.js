@@ -27,7 +27,7 @@
     return (p.memo = {key, docs, all, cur, put});
   }
   function vDept() {
-    const p = deptState(), head = pgh('업무 흐름') + monModeHtml(); if (typeof GW.deptDocs !== 'function') return head + '<div class="box warn">이 화면의 그룹웨어 연결에 부서문서함 조회가 없습니다. 그룹웨어를 새로고침한 뒤 다시 열어 주세요.</div>';
+    const p = deptState(), head = pgh('흐름·보고') + monModeHtml(); if (typeof GW.deptDocs !== 'function') return head + '<div class="box warn">이 화면의 그룹웨어 연결에 부서문서함 조회가 없습니다. 그룹웨어를 새로고침한 뒤 다시 열어 주세요.</div>';
     if (p.err) return `${head}<div class="empty" role="alert"><b>${esc(p.err)}</b><div class="acts"><button type="button" class="btn primary" data-act="dpReload">다시 읽기</button></div></div>`; if (!p.docs) return `${head}<div class="list" aria-busy="true" aria-label="부서문서함 불러오는 중">${'<div class="sk row"></div>'.repeat(6)}</div>`;
     const {all} = deptGraphs(); if (!all.n) return `${head}<p class="muted">이 기간의 부서문서함에 문서가 없습니다.</p>`;
     const note = [(S.raw && S.raw.principal && S.raw.principal.deptName) || '', `끝난 문서 ${all.n.toLocaleString('ko-KR')}건`, all.skipped ? `근태 신청 ${all.skipped.toLocaleString('ko-KR')}건은 개인 사정이라 뺐습니다` : '', p.docs.length < p.total ? `전체 ${p.total.toLocaleString('ko-KR')}건 가운데 최근 것만 읽었습니다` : ''].filter(Boolean).join(' · ');

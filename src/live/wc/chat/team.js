@@ -423,5 +423,24 @@
       return {ok: true, items: rv.items, summary: rv.summary, trace: run.trace};
     } catch (e) { cs.state = 'err'; logError('teamPlanReview', String(e && e.message || e)); return {ok: false, text: R.chatErrorHint(e.status || 0, e.message || '', e.kind || ''), trace: run.trace}; }
   }
+  /** 보고서 초안 AI 다듬기(v1.258): 관리자 정책 확인·개인정보 가림·원문 숫자 대조를 거쳐 제안 텍스트만 돌려준다(자동 덮어쓰기 금지). */
+  async function teamReportPolish(mode, text, opts = {}) {
+    if (typeof allowed === 'function' && !allowed('aiAssistant')) return {ok: false, text: '관리자 정책으로 AI 기능이 꺼져 있습니다.'};
+    const run = teamDraftRunCtx(2, opts);
+    if (!run.connected.length) return {ok: false, text: 'AI가 연결되어 있지 않습니다.'};
+    const ws = {role: 'write', label: '정리 담당', state: 'run'};
+    run.trace.steps.push(ws);
+    const clipped = String(text || '').length > 6000;
+    const masked = typeof R.cuMaskBody === 'function' ? R.cuMaskBody(text, 6000) : R.chatSanitizeText(text, 6000);
+    const pr = R.reportAiPrompts(mode, masked);
+    try {
+      const out = teamText(await teamLlm('write', R.chatBuildRequest({system: pr.system, contents: [{role: 'user', parts: [{text: pr.user}]}], maxTokens: 1600}), run, ws));
+      ws.state = out ? 'ok' : 'err'; run.trace.endedAt = Date.now();
+      if (!out || run.stopped()) return {ok: false, text: run.stopped() ? '계정이 바뀌어 멈췄습니다.' : '제안을 만들지 못했습니다.'};
+      const unknown = R.teamGroundCheck(out, [masked]);
+      if (typeof logActionRecord === 'function') { try { logActionRecord({command: 'AI 팀: 보고서 다듬기', type: 'AI', target: '', summary: '보고서 초안 다듬기 제안을 만들었습니다(적용은 사용자가 직접). ' + R.teamTraceSummary(run.trace), steps: R.teamTraceSteps(run.trace), verified: true}); } catch (e) { if (typeof logError === 'function') logError('AI 팀 기록', String((e && e.message) || e)); } }
+      return {ok: true, text: out.trim(), unknown, clipped, trace: run.trace};
+    } catch (e) { ws.state = 'err'; logError('teamReportPolish', String(e && e.message || e)); return {ok: false, text: R.chatErrorHint(e.status || 0, e.message || '', e.kind || ''), trace: run.trace}; }
+  }
   /** 기안 창 안의 동의 문구: 무엇을 어디로 보내는지. */
   const teamDraftConsentText = (what, allow = null) => `${what}을(를) ${typeof aiRecipient === 'function' ? aiRecipient(false, allow) : '외부 AI'}로 보냅니다. 직원 이름·이메일·전화·계좌·주민번호는 가리지만 완전하지 않습니다. 개인정보가 많으면 보내지 마세요.`;

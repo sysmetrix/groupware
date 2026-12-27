@@ -4,33 +4,34 @@
 
 ## 영역 사이 의존 (다른 영역 이름을 쓰는 종류 수)
 
-| 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook | monitor |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 10 | 44 | 20 | 4 | 16 | 48 | 6 | 14 | 15 | 21 | 8 |  | 5 |
-| **home** | 46 | · | 17 | 10 | 3 | 5 | 4 | 1 | 1 | 6 |  | 2 | 3 |  |
-| **todo** | 54 | 7 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |  |
-| **schedule** | 37 | 3 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |  |
-| **attendance** | 43 | 4 |  | 11 | · |  | 4 | 4 | 1 | 2 |  |  |  |  |
-| **budget** | 44 | 2 | 8 | 1 |  | · | 3 | 16 | 1 | 2 |  |  |  |  |
-| **work** | 65 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |
-| **drafting** | 25 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |  |
-| **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |  |
-| **chat** | 50 | 5 | 12 | 10 | 8 | 4 | 21 | 11 | 3 | · | 4 |  |  | 2 |
-| **settings** | 62 | 2 | 2 | 6 |  | 1 |  |  | 1 | 17 | · |  | 1 |  |
-| **policy** | 23 | 2 | 1 |  |  |  |  |  |  |  | 2 | · | 1 |  |
-| **outlook** | 11 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |  |
-| **monitor** | 27 | 1 | 5 | 2 |  | 1 |  |  | 1 | 3 |  |  |  | · |
+| 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | report | policy | outlook | monitor |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **core** | · | 10 | 43 | 20 | 3 | 15 | 48 | 6 | 14 | 15 | 14 | 9 | 8 |  | 5 |
+| **home** | 46 | · | 17 | 10 | 3 | 5 | 4 | 1 | 1 | 6 |  |  | 2 | 3 |  |
+| **todo** | 54 | 7 | · |  |  | 3 | 10 | 2 | 1 |  |  |  | 1 |  |  |
+| **schedule** | 37 | 3 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |  |  |
+| **attendance** | 43 | 4 |  | 11 | · |  | 4 | 4 | 1 | 2 |  |  |  |  |  |
+| **budget** | 44 | 2 | 8 | 1 |  | · | 3 | 16 | 1 | 2 |  |  |  |  |  |
+| **work** | 65 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |  |
+| **drafting** | 25 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |  |  |
+| **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |  |  |
+| **chat** | 50 | 5 | 12 | 10 | 8 | 4 | 21 | 11 | 3 | · | 4 |  |  |  | 2 |
+| **settings** | 45 | 2 | 2 | 6 |  | 1 |  |  | 1 | 17 | · |  |  | 1 |  |
+| **report** | 36 | 1 | 4 |  |  | 2 | 2 | 1 | 2 | 5 |  | · |  |  |  |
+| **policy** | 23 | 2 | 1 |  |  |  |  |  |  |  | 2 |  | · | 1 |  |
+| **outlook** | 11 | 2 |  |  |  |  |  |  |  |  |  |  | 3 | · |  |
+| **monitor** | 27 | 1 | 5 | 2 |  | 1 |  |  | 1 | 3 |  |  |  |  | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 1066: 다른 영역 555, 같은 영역 다른 파일 401, 같은 파일 69, 조각 밖 41.
+전체 1091: 다른 영역 582, 같은 영역 다른 파일 400, 같은 파일 68, 조각 밖 41.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 176 | 116 | 47 | 2 | 11 |
-| home | 67 | 54 | 9 | 1 | 3 |
+| core | 174 | 120 | 42 | 1 | 11 |
+| home | 68 | 55 | 9 | 1 | 3 |
 | todo | 145 | 46 | 85 | 11 | 3 |
 | schedule | 31 | 28 | 2 | 1 | 0 |
 | attendance | 87 | 35 | 51 | 0 | 1 |
@@ -38,26 +39,25 @@
 | work | 66 | 39 | 13 | 7 | 7 |
 | drafting | 36 | 21 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
-| chat | 186 | 85 | 84 | 15 | 2 |
-| settings | 50 | 41 | 5 | 1 | 3 |
+| chat | 189 | 87 | 85 | 15 | 2 |
+| settings | 45 | 36 | 5 | 1 | 3 |
+| report | 28 | 25 | 3 | 0 | 0 |
 | policy | 82 | 15 | 61 | 0 | 6 |
 | outlook | 7 | 5 | 0 | 0 | 2 |
 | monitor | 12 | 10 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (211)
+## 뼈대(core)가 기능 영역을 부르는 곳 (210)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
 | 이름 | 정의 | 부르는 core 파일 |
 |---|---|---|
-| `attDayJudge` | attendance/attendance.js | core/charts.js |
 | `loadAttendance` | attendance/attendance.js | core/overlays.js, core/views.js |
 | `quickAttendanceApplication` | attendance/request.js | core/overlays.js |
 | `vAttendance` | attendance/attendance.js | core/views.js |
 | `BM` | budget/budget-home.js | core/events.js, core/lifecycle.js, core/views.js |
 | `bmChange` | budget/budget-home.js | core/events.js |
 | `bmFilterRows` | budget/budget-home.js | core/events.js, core/timers-keys.js |
-| `budgetPinned` | budget/budget-home.js | core/charts.js |
 | `budgetPlace` | budget/budget-home.js | core/lifecycle.js |
 | `budgetPlaceSet` | budget/budget-home.js | core/lifecycle.js |
 | `budgetPlaceShow` | budget/budget-home.js | core/lifecycle.js |
@@ -114,6 +114,15 @@
 | `polMemoInput` | policy/modes.js | core/events.js |
 | `polSecChange` | policy/modes.js | core/events.js |
 | `vPolicy` | policy/modes.js | core/views.js |
+| `briefExportText` | report/report-state.js | core/overlays.js |
+| `briefHtml` | report/report-state.js | core/overlays.js |
+| `reportEditorSync` | report/report-state.js | core/events.js |
+| `reportEnsure` | report/report-state.js | core/views.js |
+| `reportState` | report/report-state.js | core/events.js |
+| `reportStatus` | report/report-state.js | core/events.js |
+| `vBriefing` | report/report-check.js | core/views.js |
+| `vOverview` | report/report-dash.js | core/views.js |
+| `vReport` | report/report-editor.js | core/views.js |
 | `allowed` | safety/governance.js | core/changelog.js, core/overlays.js, core/views.js |
 | `autoUpdate` | safety/governance.js | core/lifecycle.js |
 | `autoUpdateApply` | safety/governance.js | core/lifecycle.js |
@@ -151,12 +160,7 @@
 | `autoFormInput` | settings/automation.js | core/events.js |
 | `autoStartTimer` | settings/automation.js | core/lifecycle.js |
 | `autoTimer` | settings/automation.js | core/lifecycle.js |
-| `briefExportText` | settings/report-settings.js | core/overlays.js |
-| `briefFrame` | settings/report-settings.js | core/events.js |
-| `briefHtml` | settings/report-settings.js | core/overlays.js |
 | `extConnSection` | settings/external-conn.js | core/overlays.js |
-| `renderBriefFrame` | settings/report-settings.js | core/events.js, core/views.js |
-| `reportCollectedAt` | settings/report-settings.js | core/overlays.js |
 | `saveBudgetRows` | settings/report-settings.js | core/events.js |
 | `saveSettingField` | settings/report-settings.js | core/events.js |
 | `setDeptFilter` | settings/report-settings.js | core/events.js |
@@ -166,8 +170,6 @@
 | `settingsImport` | settings/report-settings.js | core/events.js |
 | `settingsPaneApply` | settings/report-settings.js | core/views.js |
 | `urgentWordAdd` | settings/report-settings.js | core/timers-keys.js |
-| `vBriefing` | settings/report-settings.js | core/views.js |
-| `vReport` | settings/report-settings.js | core/views.js |
 | `vSettings` | settings/report-settings.js | core/views.js |
 | `addTodo` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `addTodoFromInput` | todo/hide-snooze-undo.js | core/timers-keys.js |
@@ -209,7 +211,6 @@
 | `todoSave` | todo/todo.js | core/events.js |
 | `todoSyncTimer` | todo/todo-handlers.js | core/lifecycle.js |
 | `todoTaskQuit` | todo/todo.js | core/views.js |
-| `todoWeeklyFor` | todo/editor.js | core/overlays.js |
 | `undo` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
 | `vBoard` | todo/board.js | core/views.js |
 | `vMyTodo` | todo/todo.js | core/views.js |
@@ -271,7 +272,7 @@
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `actionRow` | home/today.js | attendance |
-| `HOME_ACTS` | home/home-view.js | attendance, budget, chat, core, drafting, monitor, outlook, policy, safety, schedule, settings, todo, work |
+| `HOME_ACTS` | home/home-view.js | attendance, budget, chat, core, drafting, monitor, outlook, policy, report, safety, schedule, settings, todo, work |
 | `homeData` | home/home-view.js | chat |
 | `homeHm` | home/home-view.js | attendance |
 | `homeInfoKick` | home/home-view.js | core |
@@ -325,7 +326,7 @@
 | `snooze` | todo/hide-snooze-undo.js | chat, core |
 | `startFocus` | todo/hide-snooze-undo.js | core |
 | `stopFocus` | todo/hide-snooze-undo.js | core, work |
-| `TD` | todo/todo.js | budget, chat, core, home, monitor, work |
+| `TD` | todo/todo.js | budget, chat, core, home, monitor, report, work |
 | `TODO_VIEWS` | todo/todo-views.js | core |
 | `todoAddFrom` | todo/editor.js | chat, schedule |
 | `todoAfterRefresh` | todo/todo-handlers.js | core |
@@ -338,13 +339,13 @@
 | `todoDraftPut` | todo/todo.js | core |
 | `todoEnter` | todo/todo-handlers.js | core |
 | `todoFind` | todo/todo.js | budget, core |
-| `todoGwOk` | todo/todo.js | chat, core, home, monitor, policy, work |
+| `todoGwOk` | todo/todo.js | chat, core, home, monitor, policy, report, work |
 | `todoHasChanges` | todo/todo-handlers.js | core |
 | `todoInput` | todo/todo-handlers.js | core |
 | `todoKanbanDrop` | todo/todo-views.js | core |
 | `todoLaterDay` | todo/todo-views.js | home |
 | `todoLinkFull` | todo/editor.js | core |
-| `todoLoad` | todo/todo.js | budget, chat, core, home, monitor, work |
+| `todoLoad` | todo/todo.js | budget, chat, core, home, monitor, report, work |
 | `todoNavDue` | todo/editor.js | core, home |
 | `todoOpen` | todo/editor.js | budget, chat, core, monitor, schedule, work |
 | `todoRefreshList` | todo/todo.js | home |
@@ -357,7 +358,7 @@
 | `todoTitleHtml` | todo/kinds.js | home |
 | `todoToggle` | todo/todo.js | budget |
 | `todoUnsaved` | todo/todo-handlers.js | safety |
-| `todoWeeklyFor` | todo/editor.js | chat, core |
+| `todoWeeklyFor` | todo/editor.js | chat, report |
 | `todoWrapOpen` | todo/todo-views.js | chat |
 | `undo` | todo/hide-snooze-undo.js | core, safety |
 | `vBoard` | todo/board.js | core |
@@ -425,7 +426,6 @@
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
-| `attDayJudge` | attendance/attendance.js | core |
 | `attIsDayOff` | attendance/work-hours.js | chat |
 | `attPickBinder` | attendance/request.js | work |
 | `attTodayText` | attendance/attendance.js | chat, home |
@@ -452,7 +452,7 @@
 | `bpEnsurePinnedRows` | budget/plan.js | todo |
 | `bpRows` | budget/plan.js | todo |
 | `budgetForgetTable` | budget/budget-home.js | settings |
-| `budgetPinned` | budget/budget-home.js | chat, core, home |
+| `budgetPinned` | budget/budget-home.js | chat, home, report |
 | `budgetPlace` | budget/budget-home.js | core |
 | `budgetPlaceSet` | budget/budget-home.js | core |
 | `budgetPlaceShow` | budget/budget-home.js | core |
@@ -464,7 +464,7 @@
 | `CDU` | budget/card.js | home |
 | `cduInput` | budget/card.js | core |
 | `etxInput` | budget/etax.js | core |
-| `exaHomeCount` | budget/expense-audit.js | chat, home, monitor |
+| `exaHomeCount` | budget/expense-audit.js | chat, home, monitor, report |
 | `exaTimer` | budget/expense-audit.js | core |
 | `expAuditOpen` | budget/expense-audit.js | chat |
 | `loadBudget` | budget/budget.js | core |
@@ -515,7 +515,7 @@
 | `ntfUnread` | work/notifications-people.js | core |
 | `openItem` | work/detail-pane.js | core, todo |
 | `openUnreadMail` | work/approval-mail.js | core, home |
-| `openUrl` | work/detail-pane.js | attendance, budget, chat, core, drafting, safety, schedule, todo |
+| `openUrl` | work/detail-pane.js | attendance, budget, chat, core, drafting, report, safety, schedule, todo |
 | `openWindow` | work/detail-pane.js | core, todo |
 | `paneInfo` | work/detail-pane.js | todo |
 | `paneUrlSafe` | work/detail-pane.js | chat |
@@ -530,7 +530,7 @@
 | `searchFromInputs` | work/search-board.js | core |
 | `searchSetKeyword` | work/search-board.js | chat, core |
 | `secureMailOn` | work/detail-pane.js | chat |
-| `selectAction` | work/detail-pane.js | chat, core, home, schedule, todo |
+| `selectAction` | work/detail-pane.js | chat, core, home, report, schedule, todo |
 | `vApproval` | work/approval-mail.js | core |
 | `vBbs` | work/boards.js | core |
 | `vDocs` | work/docs.js | core |
@@ -555,7 +555,7 @@
 | `draftPlanRead` | drafting/payment-goods.js | budget |
 | `draftTempUrl` | drafting/temp-save.js | chat |
 | `fillDraft` | drafting/draft-engine.js | work |
-| `getPendingPlansList` | drafting/draft-engine.js | chat, home, todo |
+| `getPendingPlansList` | drafting/draft-engine.js | chat, home, report, todo |
 | `installGuard` | drafting/draft-engine.js | attendance, budget, chat, safety |
 | `learning` | drafting/draft-engine.js | safety |
 | `learnPatterns` | drafting/draft-engine.js | budget, chat, todo |
@@ -580,11 +580,11 @@
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
-| `allowed` | safety/governance.js | attendance, chat, core, home, monitor, schedule, settings, todo, work |
+| `allowed` | safety/governance.js | attendance, chat, core, home, monitor, report, schedule, settings, todo, work |
 | `autoUpdate` | safety/governance.js | core |
 | `autoUpdateApply` | safety/governance.js | core |
 | `checkUpdate` | safety/governance.js | core |
-| `gated` | safety/governance.js | budget, chat, drafting, schedule |
+| `gated` | safety/governance.js | budget, chat, drafting, report, schedule |
 | `govPurge` | safety/governance.js | core |
 | `openDataCenter` | safety/governance.js | core |
 | `openDiag` | safety/governance.js | core |
@@ -599,16 +599,16 @@
 
 ### chat: 비서 대화·AI: 대화 화면, 엔진, 도구, 이해 기능, AI 지시창
 
-공개 이름 47개.
+공개 이름 48개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `aiAsk` | chat/ai.js | core |
-| `aiConnected` | chat/ai.js | settings |
-| `aiConsentIds` | chat/ai.js | drafting |
+| `aiConnected` | chat/ai.js | report, settings |
+| `aiConsentIds` | chat/ai.js | drafting, report |
 | `aiNameMask` | chat/ai.js | home |
 | `aiOnUserSwitch` | chat/ai.js | core |
-| `aiReady` | chat/ai.js | drafting |
+| `aiReady` | chat/ai.js | drafting, report |
 | `aiSaveKey` | chat/ai.js | core |
 | `aiSessKey` | chat/ai.js | settings |
 | `aiStatusLine` | chat/ai.js | settings |
@@ -646,29 +646,25 @@
 | `shareLevel` | chat/share.js | core |
 | `shareNote` | chat/share.js | settings |
 | `teamAreaBtn` | chat/team.js | core |
-| `teamDraftConsentText` | chat/team.js | drafting |
+| `teamDraftConsentText` | chat/team.js | drafting, report |
 | `teamDraftPlanReview` | chat/team.js | drafting |
 | `teamDraftResult` | chat/team.js | drafting |
+| `teamReportPolish` | chat/team.js | report |
 
-### settings: 설정·보고서·자동화
+### settings: 설정·자동화
 
-공개 이름 29개.
+공개 이름 22개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `autoFormInput` | settings/automation.js | core |
 | `autoStartTimer` | settings/automation.js | core |
 | `autoTimer` | settings/automation.js | core |
-| `briefExportText` | settings/report-settings.js | core |
-| `briefFrame` | settings/report-settings.js | core |
-| `briefHtml` | settings/report-settings.js | core |
 | `extConnCall` | settings/external-conn.js | chat |
 | `extConnList` | settings/external-conn.js | chat |
 | `extConnSection` | settings/external-conn.js | core |
 | `extPubFold` | settings/external-conn.js | policy |
 | `extPubLoad` | settings/external-conn.js | policy |
-| `renderBriefFrame` | settings/report-settings.js | core |
-| `reportCollectedAt` | settings/report-settings.js | core |
 | `saveBudgetRows` | settings/report-settings.js | core |
 | `saveSettingField` | settings/report-settings.js | core |
 | `setDeptFilter` | settings/report-settings.js | core |
@@ -679,10 +675,24 @@
 | `settingsPaneApply` | settings/report-settings.js | core |
 | `settingsRailPaint` | settings/report-settings.js | chat |
 | `urgentWordAdd` | settings/report-settings.js | core |
-| `vBriefing` | settings/report-settings.js | core |
-| `vReport` | settings/report-settings.js | core |
 | `vSettings` | settings/report-settings.js | core |
 | `xcErrText` | settings/external-conn.js | chat |
+
+### report: 흐름·보고의 실적·현황, 보고서 작성, 점검·브리핑 및 홈 브리핑 출력
+
+공개 이름 9개.
+
+| 이름 | 정의 | 쓰는 영역 |
+|---|---|---|
+| `briefExportText` | report/report-state.js | core |
+| `briefHtml` | report/report-state.js | core |
+| `reportEditorSync` | report/report-state.js | core |
+| `reportEnsure` | report/report-state.js | core |
+| `reportState` | report/report-state.js | core |
+| `reportStatus` | report/report-state.js | core |
+| `vBriefing` | report/report-check.js | core |
+| `vOverview` | report/report-dash.js | core |
+| `vReport` | report/report-editor.js | core |
 
 ### policy: 정책 동향: 국가 공공데이터(국회 법률안·법령·자치법규·인구)로 사회정책 흐름 보기(정책 동향(왼쪽 메뉴))
 
@@ -737,7 +747,7 @@
 
 | 키 | 주인 | 함께 바꾸는 영역 | 함께 바꾸는 이유 | 읽는 영역 수 |
 |---|---|---|---|---|
-| `S.a` | core |  |  | 10 |
+| `S.a` | core |  |  | 11 |
 | `S.activity` | core |  |  | 1 |
 | `S.aiHist` | chat |  |  | 2 |
 | `S.aiSettingsOnly` | chat |  |  | 1 |
@@ -798,7 +808,7 @@
 | `S.notLoadedTries` | core |  |  | 1 |
 | `S.open` | core |  |  | 10 |
 | `S.outlook` | outlook |  |  | 1 |
-| `S.paletteOpen` | core | attendance, budget, chat, drafting, policy, safety, schedule, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 9 |
+| `S.paletteOpen` | core | attendance, budget, chat, drafting, policy, report, safety, schedule, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 10 |
 | `S.pane` | core | attendance, budget, chat, drafting, todo, work | 오른쪽 처리 창: 항목을 여는 영역이 주소·작성 중 표시를 바꾼다 | 9 |
 | `S.pay` | drafting |  |  | 1 |
 | `S.pendingReanalyze` | core |  |  | 1 |
@@ -806,17 +816,17 @@
 | `S.plan` | todo |  |  | 3 |
 | `S.planHint` | drafting |  |  | 1 |
 | `S.policy` | policy |  |  | 4 |
-| `S.raw` | core |  |  | 11 |
+| `S.raw` | core |  |  | 12 |
 | `S.res` | schedule |  |  | 2 |
 | `S.routing` | core | safety, work | 배부 추천 학습 자료: 결재 영역이 쌓고 안전·관리 영역이 보존기간으로 지운다 | 3 |
 | `S.search` | work |  |  | 2 |
 | `S.searchRecent` | work |  |  | 1 |
 | `S.seenActivity` | core |  |  | 1 |
 | `S.sel` | core | budget, chat, todo, work | 처리 창에 띄운 항목: 목록을 가진 영역이 무엇을 띄울지 고른다 | 7 |
-| `S.settings` | core | attendance, budget, chat, home, safety, schedule, settings, todo, work | 사용자 설정: 각 영역이 자기 설정 칸만 바꾸고 core 가 저장한다 | 11 |
+| `S.settings` | core | attendance, budget, chat, home, safety, schedule, settings, todo, work | 사용자 설정: 각 영역이 자기 설정 칸만 바꾸고 core 가 저장한다 | 12 |
 | `S.snooze` | todo |  |  | 2 |
 | `S.started` | core |  |  | 1 |
-| `S.storageError` | core | chat, drafting | 저장 실패 알림: 저장에 실패한 영역이 표시한다 | 5 |
+| `S.storageError` | core | chat, drafting | 저장 실패 알림: 저장에 실패한 영역이 표시한다 | 6 |
 | `S.team` | schedule |  |  | 5 |
 | `S.todayTab` | home |  |  | 1 |
 | `S.todoSrc` | home |  |  | 2 |
@@ -829,6 +839,6 @@
 | `S.updReady` | safety |  |  | 2 |
 | `S.updToast` | core |  |  | 1 |
 | `S.userKey` | core |  |  | 7 |
-| `S.view` | core | todo, work | 지금 보는 화면: 화면 이동은 여러 영역에서 일어난다 | 13 |
-| `S.weekly` | core | safety, settings | 주간보고 초안: 보고 영역이 쓰고 안전·관리 영역이 보존기간·복구를 맡는다 | 3 |
+| `S.view` | core | todo, work | 지금 보는 화면: 화면 이동은 여러 영역에서 일어난다 | 14 |
+| `S.weekly` | core | report, safety | 주간보고 초안: 보고 영역이 쓰고 안전·관리 영역이 보존기간·복구를 맡는다 | 3 |
 | `S.mon` | monitor |  |  | 1 |

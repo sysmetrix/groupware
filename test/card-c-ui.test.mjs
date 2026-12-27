@@ -58,10 +58,10 @@ test('C6: 카드·세금계산서의 기간·결의 여부는 segBar로 그리�
 });
 
 test('C6: 보고 화면의 조회 기간은 segBar로 그리고 data-act·data-v·aria-pressed가 유지된다', () => {
-  const rs = read('settings/report-settings.js');
-  const html = vm.runInNewContext(rs.slice(rs.indexOf('  function vReport('), rs.indexOf('  function vBriefing(')) + ';vReport()', {
+  const rs = read('report/report-editor.js');
+  const html = vm.runInNewContext(rs + ';vReport()', {
     S: {weekly: ''}, R: {kstNow: () => ({m: 12})},
-    reportState: () => ({preset: 'month', range: {from: '2026-12-01', to: '2026-12-27'}, note: ''}),
+    reportState: () => ({preset: 'month', range: {from: '2026-12-01', to: '2026-12-27'}, note: '', template: 'personal', editorMode: 'text', basket: new Set(), sources: {}}),
     pgh: () => '', ic: () => '', esc: String, segBar, store: {get: () => null},
   });
   assert.match(html, /<div class="seg" role="group" aria-label="조회 기간">/);
@@ -85,9 +85,9 @@ test('C7: periodFrom은 KST 기준으로 월말을 넘기지 않고 옮긴 달�
 });
 
 test('C6: 보고 기간을 바꾸면 눌림 표시와 켜진 모양이 함께 옮겨 간다', () => {
-  const src = read('core/overlays.js'), at = src.indexOf('  function reportStatus(');
+  const src = read('report/report-state.js'), at = src.indexOf('  function reportStatus(');
   const list = ['week', 'month'].map(v => { const x = {dataset: {v}, on: v === 'week', setAttribute(_, p) { x.pressed = p; }, classList: {toggle(_, on) { x.on = on; }}}; return x; });
-  const reportStatus = vm.runInNewContext(src.slice(at, src.indexOf('  async function makeWeekly(')) + ';reportStatus', {S: {view: 'report'}, $: () => null, reportEditorSync() {}, root: {querySelector: () => null, querySelectorAll: () => list}});
+  const reportStatus = vm.runInNewContext(src.slice(at, src.indexOf('  const reportValidDate')) + ';reportStatus', {S: {view: 'report'}, $: () => null, reportEditorSync() {}, root: {querySelector: () => null, querySelectorAll: () => list}});
   reportStatus({preset: 'month', range: {}}, '');
   assert.deepEqual(list.map(x => [x.pressed, x.on]), [['false', false], ['true', true]]);
 });

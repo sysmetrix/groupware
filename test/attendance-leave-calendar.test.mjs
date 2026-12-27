@@ -5,10 +5,8 @@ import vm from 'node:vm';
 import * as attModel from '../src/live/attendance-model.mjs';
 
 const attendance = readFileSync(new URL('../src/live/wc/attendance/attendance.js', import.meta.url), 'utf8');
-const overlays = readFileSync(new URL('../src/live/wc/core/overlays.js', import.meta.url), 'utf8');
-const report = readFileSync(new URL('../src/live/wc/settings/report-settings.js', import.meta.url), 'utf8');
-const reportTimeCode = report.slice(report.indexOf('  function reportCollectedAt'), report.indexOf('  function briefCoverage'));
-const makeWeeklyCode = reportTimeCode + 'let report;\n' + overlays.slice(overlays.indexOf('  function reportRange('));
+const rpState = readFileSync(new URL('../src/live/wc/report/report-state.js', import.meta.url), 'utf8');
+const makeWeeklyCode = rpState.slice(0, rpState.indexOf('  // ----- 내보내기·브리핑 공통 -----'));
 
 function attendanceHtml(history) {
   const S = {raw: {data: {attendance: {overtime: {me: 'me', apps: [], days: []}, today: {}, month: {}}, leave: {year: 2026, history}}}, att: {month: '202611', rows: [], day: '', error: false, busy: false}, a: {actions: [], today: {isWorkday: true}}};

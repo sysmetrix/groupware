@@ -155,7 +155,7 @@
   journey = '업무 흐름';
   await nav('monitor'); await until(() => $$('#monCols .mon-n').length > 12, 4000); await wait(900);
   const monN = c => [...$$(`#monCols .mon-c-${c} .mon-n > i`)].reduce((n, e) => n + (Number(e.dataset.n) || 0), 0), monOn = () => $$('#monWire path.w.on').length;
-  check('업무 흐름 지도가 담당과 세 단, 일마다 원과 가닥으로 그려짐', text($('#main h1')) === '업무 흐름' && $$('#monCols .mon-c').length === 4 && monN('src') > 0 && $$('#monWire path.w').length === monN('src') && $$('#monNodes .mon-i').length > 5, `${$$('#monWire path.w').length} / ${monN('src')} / ${$$('#monNodes .mon-i').length}`);
+  check('업무 흐름 지도가 담당과 세 단, 일마다 원과 가닥으로 그려짐', text($('#main h1')) === '흐름·보고' && $$('#monCols .mon-c').length === 4 && monN('src') > 0 && $$('#monWire path.w').length === monN('src') && $$('#monNodes .mon-i').length > 5, `${$$('#monWire path.w').length} / ${monN('src')} / ${$$('#monNodes .mon-i').length}`);
   check('들어온 곳과 상태의 합이 같고 보기 단추의 전체와도 같음', monN('src') === monN('stage') && text($('#monLens [data-v=""]')).endsWith(String(monN('src'))), [monN('src'), monN('stage'), text($('#monLens [data-v=""]'))].join(' / '));
   { const row = $('#monList .mon-r'); row.dispatchEvent(new PointerEvent('pointerover', {bubbles: true, composed: true})); await wait(60); const one = monOn(); $('#monList').dispatchEvent(new PointerEvent('pointerleave')); await wait(60); check('목록의 일을 가리키면 그 일의 가닥만 켜지고 떼면 꺼짐', one === 1 && !$('#monMap.lit'), String(one)); }
   { const p = $$('#monWire path.w.key')[0], q = p.getPointAtLength(p.getTotalLength() * .06), b = $('#monWire').getBoundingClientRect(), at = {bubbles: true, composed: true, pointerType: 'mouse', clientX: b.left + q.x, clientY: b.top + q.y}; $('#monHit').dispatchEvent(new PointerEvent('pointermove', at)); await wait(80);
@@ -201,6 +201,16 @@
   { const q = $('#dpQ'); q.focus(); q.value = '직원교육'; q.dispatchEvent(new Event('input', {bubbles: true})); await wait(400); check('찾는 말을 넣으면 그 문서와 업무만 남고 입력칸이 그대로임', /찾은 문서/.test(text($('#dpInfo h2'))) && $$('#dpNodes .dp-n.on').length === 1 && root.activeElement === q, text($('#dpInfo')).slice(0, 80)); click($('#dpInfo .dp-h [data-act="dpSel"]')); await wait(200); check('전체 보기를 누르면 찾는 말도 비워짐', !q.value && !$('#dpMap.lit')); }
   { const w = $$('#dpWeeks [data-act="dpWeek"]'), b = w[w.length - 2], was = text($('#dpInfo .dp-s')); click(b); await wait(250); check('한 주를 고르면 그 주의 수로 바뀜', text($('#dpInfo .dp-s')) !== was && !!$('#dpWeeks [aria-pressed="true"][data-act="dpWeek"]'), text($('#dpInfo .dp-s'))); click($('#dpWeeks .btn[data-act="dpWeek"][data-v=""]')); await wait(200); }
   click($('[data-act="monMode"][data-v=""]')); await until(() => $$('#monCols .mon-n').length > 12, 4000); await wait(300); check('내 업무로 돌아오면 지도가 다시 보임', $$('#monWire path').length > 0 && !$('#dpMap'));
+  // 흐름·보고 통합 탭(v1.265): 실적·현황 → 보고서 담기 → 보고서 작성 → 점검·브리핑
+  click($('.vtabs [data-act="view"][data-v="overview"]')); await until(() => $('#rpTrH') && $$('#main [data-act="rpBasketToggle"]').length > 0, 5000);
+  check('실적·현황: 기간 추이·사업 비중·목록이 그려지고 깨진 값 없음', text($('#main h1')) === '흐름·보고' && !!$('#rpTrH') && !!$('#rpPrH') && !BAD.test(text(main())), text($('#main .ov-line')));
+  click($('#main [data-act="rpBasketToggle"]')); await wait(200);
+  check('실적·현황에서 항목을 담으면 보고서 만들기 단추가 뜸', !!$('[data-act="rpMakeFromBasket"]'));
+  click($('[data-act="rpMakeFromBasket"]')); await until(() => $('#weekly') && $('#rpPreview'), 4000);
+  check('보고서 작성: 담은 항목으로 초안과 실시간 개조식 미리보기가 그려짐', ($('#weekly').value || '').length > 20 && text($('#rpPreview')).length > 10 && !BAD.test(text(main())), String(($('#weekly').value || '').length));
+  click($('.vtabs [data-act="view"][data-v="briefing"]')); await until(() => $('#rpBriefTitle'), 4000);
+  check('점검·브리핑: 구버전 iframe 없이 네이티브 브리핑과 누락 점검이 보임', !$('#briefFrame') && !!$('#rpMissH') && !!$('#rpBriefTitle') && !BAD.test(text(main())));
+  click($('.vtabs [data-act="view"][data-v="monitor"]')); await until(() => $$('#monCols .mon-n').length > 12, 4000); await wait(200);
   { const r = $$('#monList .mon-r').find(x => x.dataset.v.startsWith('doc:')); if (r) click(r); await wait(250); } const monGo = $('#monList [data-act="chatOpenItem"]'); click(monGo); await wait(500); check('내용에서 [처리 창에서 열기]를 누르면 그 일로 이동', monGo && !$('#monMap'), text($('#main h1'))); await closeAll();
 
   // ---------- 5. 비서에게 묻기 (다른 여정이 비서를 쓰므로 먼저 설정에서 켜고 확인) ----------

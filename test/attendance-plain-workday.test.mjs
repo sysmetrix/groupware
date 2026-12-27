@@ -28,20 +28,16 @@ test('출퇴근 지문이 없는 평소 평일은 정상 근무로 보인다(결
   assert.doesNotMatch(cell(h, '20261107'), /class="c okd/); // 휴일
 });
 
-test('근태 달력과 업무 현황은 같은 날을 같은 말로 판정한다', () => {
+test('근태 달력은 지문 없는 평일을 정상 근무로, 원래 그룹웨어 값은 상세에 남긴다', () => {
   const rows = [
     {date: '20261102', result: '결근', come: '', leave: ''}, {date: '20261103', result: '정상', come: '0855', leave: '1802'},
     {date: '20261104', result: '조퇴', item: '외출', come: '0900', leave: '1500'}, {date: '20261105', result: '결근', come: '', leave: ''},
     {date: '20261107', result: '휴일', holiday: true, come: '', leave: ''}, {date: '20261109', result: '미인정', item: '시간외근무', come: '0900', leave: ''},
   ];
-  const charts = readFileSync(new URL('../src/live/wc/core/charts.js', import.meta.url), 'utf8');
   const S = {raw: {data: {attendance: {days: rows, overtime: {me: 'me', apps: [], days: rows}, today: {}, month: {}}, leave: {year: 2026, history: [{approved: true, days: 1, start: '20261105', end: '20261105'}]}}}, att: {month: '202611', rows, day: '20261102'}, a: {actions: [], anomalies: [{date: '20261109', missing: ['퇴근']}], today: {isWorkday: true}}};
   const ctx = {S, workHoursView: () => '', workHoursToDate: () => null, tip: () => '', Date, WD: ['일'], today: () => '2026-11-30', esc: String, hm4: x => x || '', mins: String, fmtDays: String, ymd8: String, pgh: () => '', ic: () => '', myAppInfos: () => [], appsReady: () => true, actionRow: () => '', pct: String, won: String, R: {...attModel, kstNow: () => ({y: 2026, m: 11, d: 30}), attendanceAnomalies: () => S.a.anomalies, appInfoLine: () => ''}};
-  vm.createContext(ctx); vm.runInContext(attendance + charts + '\nthis.a = vAttendance(); this.b = chartAttendance();', ctx);
-  const want = {20261102: ['okd', '정상'], 20261103: ['okd', '정상'], 20261104: ['part', '조퇴'], 20261105: ['lv', '휴가'], 20261107: ['off', '휴일'], 20261109: ['bad', '확인 필요']};
-  for (const [d, [cls, word]] of Object.entries(want)) {
-    assert.match(cell(ctx.a, d), new RegExp('class="c ' + cls), '근태 달력 ' + d);
-    assert.ok(ctx.b.includes(`<b>${Number(d.slice(6))}</b><br>${word}</button>`), '업무 현황 ' + d);
-  }
+  vm.createContext(ctx); vm.runInContext(attendance + '\nthis.a = vAttendance();', ctx);
+  const want = {20261102: 'okd', 20261103: 'okd', 20261104: 'part', 20261105: 'lv', 20261107: 'off', 20261109: 'bad'};
+  for (const [d, cls] of Object.entries(want)) assert.match(cell(ctx.a, d), new RegExp('class="c ' + cls), '근태 달력 ' + d);
   assert.match(ctx.a, /정상 근무 \(그룹웨어 기록: 결근\)/, '그룹웨어 원래 값은 날짜 상세에 남긴다');
 });

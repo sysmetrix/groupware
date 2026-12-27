@@ -9,7 +9,7 @@ const rd = p => readFileSync(new URL('../src/live/wc/' + p, import.meta.url), 'u
 test('AI 팀 실행 기록 저장 실패는 오류 기록(logError)에 남고 조용히 넘어가지 않는다', () => {
   const src = rd('chat/team.js');
   const hits = src.match(/catch \(e\) \{ if \(typeof logError === 'function'\) logError\('AI 팀 기록'/g) || [];
-  assert.equal(hits.length, 2, '결과보고 문장 초안·계획서 검토 두 곳');
+  assert.equal(hits.length, 3, '결과보고 문장 초안·계획서 검토·보고서 다듬기 세 곳');
   assert.doesNotMatch(src, /logActionRecord\(\{command: 'AI 팀:[^\n]*\} catch \{\} \}/);
 });
 
