@@ -4487,6 +4487,28 @@
       "notTool": [
         "list_missing_reports"
       ]
-    }
+    },
+    {"id":"ny01","cat":"새해·일상말","q":"불용 위험 있는 사업","tool":"budget_forecast"},
+    {"id":"ny02","cat":"새해·일상말","q":"불용될 돈 있어?","tool":"budget_forecast"},
+    {"id":"ny03","cat":"새해·일상말","q":"새해 연차 며칠 생겼어?","tool":"get_leave_status"},
+    {"id":"ny04","cat":"새해·일상말","q":"작년에 연차 다 썼나","tool":"get_leave_status","args":{"year":"last"}},
+    {"id":"ny05","cat":"새해·일상말","q":"작년 12월 출장 몇 번 갔어","tool":"list_my_requests","args":{"kind":"출장"}},
+    {"id":"ny06","cat":"새해·일상말","q":"4분기 출장 몇 번 갔지","tool":"list_my_requests","args":{"kind":"출장"}},
+    {"id":"ny07","cat":"새해·일상말","q":"작년 하반기 업무 실적 정리해줘","tool":"get_weekly_summary"},
+    {"id":"ny08","cat":"새해·일상말","q":"12월 시간외 몇 번 했어","tool":"list_my_requests","args":{"kind":"시간외"}},
+    {"id":"ny09","cat":"새해·일상말","q":"다음 달 휴가 신청한 거 있어?","tool":"list_my_requests","args":{"kind":"휴가"}},
+    {"id":"ny10","cat":"새해·일상말","q":"우리 팀 내일 출근 안 하는 사람","tool":"get_staff_status","args":{"date":"2026-11-17"}},
+    {"id":"ny11","cat":"새해·일상말","q":"내가 올린 품의 누가 붙잡고 있어","tool":"get_workflow"},
+    {"id":"ny12","cat":"새해·일상말","q":"세금계산서 처리 안 된 거 있나","tool":"get_unresolved_evidence","args":{"kind":"etax","state":"open"}},
+    {"id":"ny13","cat":"새해·일상말","q":"메일 온 거 중에 답장해야 하는 거","tool":"list_tasks","args":{"need":"reply"}},
+    {"id":"ny14","cat":"새해·일상말","q":"강사비 지급한 거 찾아줘","tool":"search_documents"},
+    {"id":"ny15","cat":"새해·일상말","q":"밀린 일 뭐 있어","tool":"list_tasks"},
+    {"id":"ny16","cat":"새해·일상말","q":"오늘까지 내야 되는 거","tool":"list_deadlines","args":{"days":1}},
+    {"id":"ny21","cat":"새해·일상말","q":"내일까지 제출해야 할 거 있어?","tool":"list_deadlines","args":{"days":2}},
+    {"id":"ny22","cat":"새해·일상말","q":"다음 주 휴가 신청한 거 있어?","tool":"list_my_requests","args":{"kind":"휴가"}},
+    {"id":"ny17","cat":"새해·일상말","q":"작년 예산 얼마 썼어","tool":"get_budget"},
+    {"id":"ny18","cat":"새해·일상말","q":"다음 월급날 언제","tool":["find_when",""]},
+    {"id":"ny19","cat":"새해·일상말","q":"다음 달 휴가 신청해줘","tool":"prepare_leave_request"},
+    {"id":"ny20","cat":"새해·일상말","q":"급한 거 뭐야","tool":"list_tasks"}
   ]
 }

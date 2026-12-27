@@ -532,7 +532,9 @@
       const notes = [`상신 ${sub.docs.length - recvN}건`];
       if (sub0.docs.length >= 1000) notes.push('자료가 1,000건에서 잘려 앞부분이 빠졌을 수 있습니다');
       const routingPartial = !hist || !Array.isArray(hist.dept) || hist.failed?.includes('dept') || (hist.from && hist.from > range.from) || (hist.to && hist.to < range.to) || (!hist.failed && typeof routingFailedRecently === 'function' && routingFailedRecently());
-      notes.push(routingPartial ? '접수 이력은 조회되지 않았거나 기간이 일부여서 접수 실적이 일부일 수 있음' : `접수 ${recvAll}건`);
+      // 전 직원 접수 이력은 최신 500건까지만 읽힌다. 기간 시작이 읽은 가장 오래된 날보다 앞이면 접수 건수가 모자랄 수 있다.
+      const oldest = hist?.capped?.includes('dept') ? hist.dept.reduce((o, r) => { const d = String(r.date || '').replace(/\D/g, '').slice(0, 8); return d && (!o || d < o) ? d : o; }, '') : '';
+      notes.push(!routingPartial && hist?.capped?.includes('dept') && !(oldest && oldest < range.from) ? `접수 이력이 최신 500건에서 잘려 접수 실적이 일부일 수 있음` : routingPartial ? '접수 이력은 조회되지 않았거나 기간이 일부여서 접수 실적이 일부일 수 있음' : `접수 ${recvAll}건`);
       notes.push('원본과 대조 필요');
       if (original.trim() && !store.set('weeklyRecovery', {at: Date.now(), text: original})) {
         reportStatus(w, '복구본을 저장할 수 없어 기존 초안을 유지했습니다.'); return;

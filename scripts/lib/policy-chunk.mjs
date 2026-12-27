@@ -5,6 +5,9 @@
 import {parseFragment, walk} from './js-ast.mjs';
 
 export const POLICY_DIR = 'policy/';
+// v1.261: 반복 작업 기록기도 같은 묶음에 싣는다(처음 쓸 때만 필요하다). 위험 단추 판정과 저장한 작업 목록(safety/recorder-guard.js)은 본 번들에 남긴다.
+export const RECORDER_PARTS = ['safety/recorder-target.js', 'safety/recorder.js', 'safety/recorder-view.js', 'safety/recorder-run.js', 'safety/recorder-actions.js'];
+const late = f => f.startsWith(POLICY_DIR) || RECORDER_PARTS.includes(f);
 // 글자 묶음(PACK_MIN_CHARS=13자 이상은 압축 묶음 안으로 들어가 찾을 수 없다)에 들어가지 않도록 13자보다 짧게 둔다.
 export const SHA_TOKEN = '@@PCSHA@@';
 // 본 번들에서 값이 바뀌는 이름(let)은 값 복사가 아니라 호출로 읽는다: 이름 → 묶음 안에서 대신 쓸 식.
@@ -23,6 +26,11 @@ const STUBS = {
   policyHomeTopic: `function policyHomeTopic() { return POLCH.ex ? POLCH.ex.policyHomeTopic() : R.OUTLOOK_DEFAULT_TOPIC; }`,
   policyGovNews: `function policyGovNews(...a) { return POLCH.ex ? POLCH.ex.policyGovNews(...a) : null; }`,
   policyGovRefresh: `function policyGovRefresh(...a) { return POLCH.ex ? POLCH.ex.policyGovRefresh(...a) : polChunkLoad().then(() => POLCH.ex.policyGovRefresh(...a), () => {}); }`,
+  // 기록기: 실행·기록은 묶음이 있어야 시작되므로, 묶음이 없으면 멈출 실행도 따라갈 새 창도 없다.
+  recAbort: `function recAbort() { if (POLCH.ex) POLCH.ex.recAbort(); }`,
+  recPopup: `function recPopup(w) { if (POLCH.ex) POLCH.ex.recPopup(w); }`,
+  openRecorder: `function openRecorder() { return recLate('openRecorder'); }`,
+  recPrep: `function recPrep(id) { return recLate('recPrep', id); }`,
   policyNavCount: `function policyNavCount() { return POLCH.ex ? POLCH.ex.policyNavCount() : null; }`,
   policySyncIngest: `function policySyncIngest(...a) { if (POLCH.ex) return POLCH.ex.policySyncIngest(...a); POLCH.ingest = a; POLCH.key = currentKey; }`,
 };
@@ -94,9 +102,14 @@ function polChunkLoad() {
   return POLCH.p;
 }
 ${stubs.join('\n')}
+const recLateFail = () => { toast('반복 작업 기록기를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.'); };
+// 받는 동안 계정이 바뀌면 앞 계정의 요청을 버리고, 여러 번 눌렀으면 마지막 것만 한 번 한다.
+let recLateSeq = 0;
+const recLateTicket = () => { const my = ++recLateSeq, key = currentKey; return () => my === recLateSeq && key === currentKey; };
+function recLate(n, ...a) { if (POLCH.ex) return POLCH.ex[n](...a); const live = recLateTicket(); toast('반복 작업 기록기를 불러오는 중입니다.'); return polChunkLoad().then(ex => (live() ? ex[n](...a) : undefined), recLateFail); }
 HOME_ACTS.polChunkRetry = () => { POLCH.err = ''; polChunkLoad().catch(() => {}); if (S.view === 'policy') renderMain(); };
 for (const n of ${JSON.stringify([...acts].sort())}) {
-  const lazy = (el, v, e) => polChunkLoad().then(() => { const h = HOME_ACTS[n]; if (typeof h === 'function' && !h.lazy) return h(el, v, e); }, () => { toast('정책 동향을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); });
+  const lazy = (el, v, e) => { const rec = /^(openRec|rec[A-Z])/.test(n), key = currentKey, live = rec ? recLateTicket() : () => key === currentKey; return polChunkLoad().then(() => { if (!live()) return; const h = HOME_ACTS[n]; if (typeof h === 'function' && !h.lazy) return h(el, v, e); }, () => { if (rec) return recLateFail(); toast('정책 동향을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }); };
   lazy.lazy = 1;
   HOME_ACTS[n] = lazy;
 }
@@ -110,10 +123,10 @@ for (const n of ${JSON.stringify([...acts].sort())}) {
 export function planPolicyChunk(parts, template, {packLongStrings, packCss}, model = null) {
   const first = parts.findIndex(p => p.file.startsWith(POLICY_DIR));
   if (first < 0) return null;
-  const mainParts = parts.filter(p => !p.file.startsWith(POLICY_DIR));
-  if (parts.slice(first, first + parts.length - mainParts.length).some(p => !p.file.startsWith(POLICY_DIR))) throw new Error('정책 조각은 manifest 에서 연달아 있어야 합니다');
+  const mainParts = parts.filter(p => !late(p.file)), policyCount = parts.filter(p => p.file.startsWith(POLICY_DIR)).length, at = parts.slice(0, first).filter(p => !late(p.file)).length;
+  if (parts.slice(first, first + policyCount).some(p => !p.file.startsWith(POLICY_DIR))) throw new Error('정책 조각은 manifest 에서 연달아 있어야 합니다');
   let usesKey = false;
-  const cs = parts.filter(p => p.file.startsWith(POLICY_DIR)).map(p => { const r = rewriteLive(p.src); usesKey ||= r.used; return {file: p.file, src: r.src}; });
+  const cs = parts.filter(p => late(p.file)).map(p => { const r = rewriteLive(p.src); usesKey ||= r.used; return {file: p.file, src: r.src}; });
   const ctexts = [''];
   // 정책 계산 모듈(policy-model.mjs)은 본 번들에서 빼 묶음 안의 한 함수로 넣고, 묶음 안의 R 을 '본 번들 R + 정책 모델'로 합친다.
   let modelCode = '';
@@ -139,5 +152,5 @@ export function planPolicyChunk(parts, template, {packLongStrings, packCss}, mod
   const prologue = `'use strict';\nconst {${[...needs.filter(n => !(model && n === 'R')), ...(usesKey ? ['__polKey'] : [])].join(', ')}} = B;\n` + (model ? 'const __R0 = B.R;\n' : '') + (ctexts.length > 1 ? `const wcPackedText = (${packCss(ctexts.join('\0'))}).split("\\x00");\n` : '') + modelCode;
   const src = `window.BWYFGW_POLCH = function (B) {\n${prologue}${cs.map(p => p.src).join('\n')}\nreturn {${exports.join(', ')}};\n};\n`;
   const stub = {file: 'core/policy-lazy.generated.js', src: stubSource({exports, acts, needs, usesKey})};
-  return {mainParts: [...mainParts.slice(0, first), stub, ...mainParts.slice(first)], chunk: {src, exports, acts: [...acts].sort(), needs, residual}};
+  return {mainParts: [...mainParts.slice(0, at), stub, ...mainParts.slice(at)], chunk: {src, exports, acts: [...acts].sort(), needs, residual}};
 }

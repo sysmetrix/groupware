@@ -116,11 +116,11 @@ export function shareRows(cards = [], mask = x => x) {
 export function shareAnswer({level, label = '', res = {}, safe = false, act = false, mask = x => x, max = 8000} = {}) {
   const cut = s => { const t = mask(String(s || '').split('\n').filter(l => !/라고 하면 원문을 엽니다|확인 카드를 보여 드립니다\.?$/.test(l) || /\d+건/.test(l)).join('\n')).trim(); // 화면에서만 뜻이 있는 안내는 뺀다
     return t.length > max ? `${t.slice(0, max)}\n(길어서 ${max}자까지만 보냈습니다. 기간이나 건수를 좁혀 다시 물어보세요.)` : t; };
-  const part = res.data && res.data.partial ? ' 일부는 읽지 못했거나 확인이 필요합니다.' : '';
+  const part = res.data && res.data.partial ? ' 일부는 읽지 못했거나 확인이 필요합니다.' : '', cap = res.data && res.data.capped ? ' 한 번에 읽는 한도까지만 세어 실제는 더 많을 수 있습니다.' : '';
   if (level === 'full') return cut([res.text, level === 'full' ? shareCards(act ? res.cards : (res.cards || []).filter(c => c && c.type !== 'confirm')) : ''].filter(Boolean).join('\n'));
   if (!res.ok) return `${label}: 처리하지 못했습니다. 이유에는 제목이나 이름이 있을 수 있어 보내지 않았습니다(설정이 ‘가린 요약만’). 비서 화면에서 확인하세요.`;
   if (act) return `${label}: 확인 카드를 준비했습니다. 내용은 비서 화면에서 확인하세요.`;
   if (safe && typeof res.llm === 'string' && res.llm.trim()) return cut(res.llm) + part;
   const n = res.data && Number.isFinite(res.data.count) ? res.data.count : null;
-  return `${label}: ${n === null ? '조회했습니다' : n + '건'}.${part} 자세한 내용은 보내지 않았습니다(설정이 ‘가린 요약만’).`;
+  return `${label}: ${n === null ? '조회했습니다' : n + '건'}.${cap}${part} 자세한 내용은 보내지 않았습니다(설정이 ‘가린 요약만’).`;
 }

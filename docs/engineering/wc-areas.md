@@ -25,12 +25,12 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 1051: 다른 영역 546, 같은 영역 다른 파일 396, 같은 파일 69, 조각 밖 40.
+전체 1052: 다른 영역 546, 같은 영역 다른 파일 397, 같은 파일 69, 조각 밖 40.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
 | core | 169 | 112 | 45 | 2 | 10 |
-| home | 66 | 54 | 8 | 1 | 3 |
+| home | 67 | 54 | 9 | 1 | 3 |
 | todo | 145 | 46 | 85 | 11 | 3 |
 | schedule | 31 | 28 | 2 | 1 | 0 |
 | attendance | 85 | 34 | 50 | 0 | 1 |
@@ -122,7 +122,7 @@
 | `openDiag` | safety/governance.js | core/overlays.js |
 | `POLICY` | safety/governance.js | core/lifecycle.js, core/shell.js |
 | `recAbort` | safety/recorder-run.js | core/events.js, core/timers-keys.js |
-| `recCommands` | safety/recorder-view.js | core/overlays.js |
+| `recCommands` | safety/recorder-guard.js | core/overlays.js |
 | `showNoticeIfNeeded` | safety/governance.js | core/lifecycle.js |
 | `updateStop` | safety/governance.js | core/lifecycle.js |
 | `updBack` | safety/governance.js | core/changelog.js, core/views.js |
@@ -584,7 +584,7 @@
 | `openDiag` | safety/governance.js | core |
 | `POLICY` | safety/governance.js | chat, core, drafting |
 | `recAbort` | safety/recorder-run.js | core |
-| `recCommands` | safety/recorder-view.js | core |
+| `recCommands` | safety/recorder-guard.js | core |
 | `recPopup` | safety/recorder-run.js | work |
 | `showNoticeIfNeeded` | safety/governance.js | core |
 | `updateStop` | safety/governance.js | core |

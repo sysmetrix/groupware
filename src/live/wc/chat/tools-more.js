@@ -14,11 +14,13 @@
   chatRegisterTool({
     name: 'get_leave_status', label: '연차 현황 확인', kind: 'read',
     description: '내 연차·휴가 현황: 올해 받은 일수, 쓴 일수, 유형별 잔여, 결재 중인 일수, 앞으로 예정된 휴가, 최근 사용 내역. 다른 직원의 연차는 다루지 않는다.',
-    params: {type: 'object', properties: {history: {type: 'number'}}},
+    params: {type: 'object', properties: {history: {type: 'number'}, year: {type: 'string', enum: ['this', 'last']}}},
     run: async a => {
       if (!S.raw) return chatNotReady();
+      if (a.year === 'last') return chatLastLeave();
       const lv = S.raw.data && S.raw.data.leave, nav = {type: 'nav', label: '근태·연차 화면 열기', view: 'attendance'};
       if (!chatModuleOk('leave') || !Number.isFinite(lv.remaining)) return {ok: false, text: '연차 자료를 읽지 못해 현황을 확인할 수 없습니다. “새로 고침해줘”라고 한 뒤 다시 물어봐 주세요.', cards: [nav]};
+      if (typeof R.leaveUngranted === 'function' && R.leaveUngranted(lv)) return {ok: true, text: `${lv.year ? lv.year + "년" : "올해"} 연차가 그룹웨어에 아직 부여되지 않아 남은 연차를 알 수 없습니다. 0일이라는 뜻이 아닙니다. 부여된 뒤 다시 물어봐 주세요.`, data: {year: lv.year, granted: '', remaining: ''}, cards: [nav]};
       const b = lv.breakdown || {}, t8 = today().replace(/-/g, ''), n = chatLim(a.history, 5, 12);
       const row = u => ({title: `${chatSpan8(u.start, u.end)} ${u.kind || '휴가'}`, sub: [fmtDays(u.days), chatHm4(u.startTime) && chatHm4(u.endTime) ? `${chatHm4(u.startTime)}~${chatHm4(u.endTime)}` : ''].filter(Boolean).join(' · '), badge: u.approved ? '승인' : '결재 중', tone: u.approved ? 'ok' : 'todo'});
       const up = typeof attUpcoming === 'function' ? attUpcoming(lv) : (Array.isArray(lv.upcoming) ? lv.upcoming : []), past = (Array.isArray(lv.history) ? lv.history : []).filter(u => String(u.end || '') < t8).slice(0, n);
@@ -299,19 +301,32 @@
 
   chatRegisterTool({
     name: 'search_budget', label: '예산 과목 찾기', kind: 'read',
-    description: '재단 전체 사업에서 예산 과목을 이름으로 찾아 예산·집행·잔액·집행률을 알려준다. 예) 출장비, 사무용품, A201 홍보.',
+    description: '재단 전체 사업에서 예산 과목을 이름으로 찾아 예산·집행·잔액·집행률을 알려준다. 예) 출장비, 사무용품, A201 홍보. 지난해 자료는 “작년 출장비”처럼 작년을 붙인다.',
     params: {type: 'object', properties: {query: {type: 'string'}}, required: ['query']},
     run: async a => {
+      // '작년'을 붙여 물으면 지난해 자료를 읽는다(올해 숫자로 답하지 않는다). 답 앞에 어느 해인지 늘 적는다.
+      const last = /(작년|지난\s*해)/.test(String(a.query || '')), yr = Number(R.kstNow(new Date()).y) - (last ? 1 : 0), tell = r => (last && r.ok ? {...r, text: `${yr}년 자료입니다. ${r.text}`} : r);
+      return tell(await chatSearchBudget(last ? {query: String(a.query).replace(/작년(?:에|의|도)?|지난\s*해(?:에|의|도)?|얼마|썼[가-힣]*/g, ' ')} : a, last ? yr : 0));
+    },
+  });
+  // year 0은 올해. 이름 없이 지난해만 물으면 재단 전체 합계를 답한다.
+  async function chatSearchBudget(a, year) {
       const q = String(a.query || '').replace(/(예산|집행률?|잔액|현황|얼마나?|남았어?|남은|어때|썼어|썼나|썼지|쓴|사용했어|사용액|집행했어|집행액|알려\s*줘|보여\s*줘|확인|해\s*줘|좀|[?？])/g, ' ').replace(/\s+/g, ' ').trim();
       const nav = {type: 'nav', label: '예산 집행 화면 열기', view: 'budget'};
-      if (q.length < 2) return {ok: false, text: '찾을 사업이나 예산 과목 이름을 알려 주세요. 예) 출장비 잔액 알려줘', cards: [nav]};
+      if (q.length < 2 && !year) return {ok: false, text: '찾을 사업이나 예산 과목 이름을 알려 주세요. 예) 출장비 잔액 알려줘', cards: [nav]};
       if (!GW.budgetAll) return {ok: false, text: '전체 사업 예산 조회를 쓸 수 없습니다.', cards: [nav]};
-      let all; try { all = await GW.budgetAll({}); } catch (e) { return {ok: false, text: '전체 사업 예산을 읽지 못했습니다: ' + String(e.message || e).slice(0, 80), cards: [nav]}; }
+      let all; try { all = await GW.budgetAll(year ? {year} : {}); } catch (e) { return {ok: false, text: '전체 사업 예산을 읽지 못했습니다: ' + String(e.message || e).slice(0, 80), cards: [nav]}; }
       const recs = R.budgetRecords(all), failed = (all.projects || []).filter(p => p.error).length;
+      if (!failed && !(all.projects || []).some(p => (p.rows || []).length)) return {ok: true, text: `${all.year ? all.year + '년' : '올해'} 예산 자료가 ${year ? '그룹웨어에 없습니다. 0원이라는 뜻이 아닙니다.' : '아직 그룹웨어에 없습니다. 0원이라는 뜻이 아니며, 예산이 등록되면 보입니다. 지난해 자료는 예산 화면에서 연도를 골라 볼 수 있습니다.'}`, data: {count: 0, noData: true}, cards: [nav]};
+      if (q.length < 2) { // 지난해 전체
+        const l = R.budgetProjects(all).filter(x => !x.income && !x.empty && !x.error), sum = k => l.reduce((n, x) => n + (Number(x[k]) || 0), 0), b = sum('budget'), e = sum('executed');
+        if (!l.length) return {ok: false, text: '지난해 예산을 읽지 못했습니다. 예산 화면에서 확인해 주세요.', cards: [nav]};
+        return {ok: true, text: `조회된 사업 ${l.length}개 합계: 예산 ${won(b)}원 · 집행 ${won(e)}원(${pct(R.budgetRate(e, b))}) · 잔액 ${won(b - e)}원입니다.${failed ? ` 사업 ${failed}개는 읽지 못해 빠졌습니다.` : ''} 지금 쓰는 사업 목록으로 조회해, 작년에 끝난 사업은 빠졌을 수 있습니다. 사업이나 과목 이름을 붙이면 그것만 찾아 드립니다.`, data: {count: l.length, year, budget: b, executed: e, partial: failed > 0}, cards: [nav]};
+      }
       // v1.24: 사업 이름이나 코드(전략경영실운영, A201)를 물으면 과목을 나열하지 않고 사업 전체 합계(재단 전체 화면과 같은 계산)를 먼저 답한다.
       const proj = typeof R.budgetPickProject === 'function' ? R.budgetPickProject(R.budgetProjectTotals(all), q) : null;
       if (proj) {
-        const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null;
+        const dl = !year && typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null;
         return {ok: true, text: `${proj.name}(${proj.project}) 사업 전체: 예산 ${won(proj.budget)}원 · 집행 ${won(proj.executed)}원(${pct(proj.rate)}) · 잔액 ${won(proj.balance)}원입니다.${dl ? ` ${dl.label}.` : ''}
 과목별 잔액은 “${proj.name} 출장비 잔액”처럼 과목 이름을 붙여 물어봐 주세요.`,
           data: {project: proj.project, name: proj.name, budget: proj.budget, executed: proj.executed, balance: proj.balance, rate: proj.rate},
@@ -340,8 +355,17 @@
       return {ok: true, text: `${unitTxt}${statTxt}“${q}” 과목은 ${res.total}건 찾았습니다${res.mode === 'any' ? '(일부 단어만 일치)' : ''}.${deptNote}${res.total === 1 ? ` ${(top.projectName || top.project) ? (top.projectName || top.project) + '의 ' : ''}${line(top)}입니다.` : res.total <= 4 ? '\n' + res.rows.slice(0, 4).map(r => '• ' + line(r)).join('\n') : ' 여러 사업이 일치합니다. 아래 목록에서 사업과 과목을 확인해 주세요.'}${limit}`,
         data: {count: res.total, ...(unit ? {unit: {name: unit.name, budget: unit.budget, executed: unit.executed, balance: unit.balance, rate: unit.rate}} : {}), items: res.rows.map(r => ({project: r.projectName || r.project, name: r.name, level: r.level, budget: r.budget, executed: r.executed, balance: r.balance, rate: r.rate}))},
         cards: [{type: 'list', title: '예산 과목', items: res.rows.map(r => ({title: `${r.name} (${r.level})`, sub: [r.projectName || r.project, ...r.trail.slice(-2)].filter(Boolean).join(' › ') + ` · 집행 ${won(r.executed)}원 / 잔액 ${won(r.balance)}원`, badge: r.empty ? '예산 배정 없음' : pct(r.rate), tone: 'info'})), more: Math.max(0, res.total - res.rows.length)}, nav]};
-    },
-  });
+  }
+  // 지난해 연차. 근태 화면의 '작년 보기'와 같은 원장을 따로 읽고, 올해 자료와 섞지 않는다.
+  async function chatLastLeave() {
+    const y = String(R.kstNow(new Date()).y - 1), nav = {type: 'nav', label: '근태·연차 화면 열기', view: 'attendance'}, same = chatSameUser();
+    let r = null; try { r = await GW.collect({modules: ['leave'], leaveYear: y}); } catch {}
+    const lv = r && r.status && r.status.leave && r.status.leave.ok && r.data && r.data.leave;
+    if (!same()) return {ok: false, text: '계정이 바뀌어 조회 결과를 버렸습니다. 다시 말씀해 주세요.'};
+    if (!lv || String(lv.year) !== y || !Number.isFinite(lv.remaining)) return {ok: false, text: `${y}년 연차를 읽지 못했습니다. 그룹웨어의 개인연차현황에서 확인해 주세요.`, cards: [nav]};
+    if (typeof R.leaveUngranted === 'function' && R.leaveUngranted(lv)) return {ok: true, text: `그룹웨어에 ${y}년 연차 기록이 없습니다.`, data: {year: y, granted: '', remaining: ''}, cards: [nav]};
+    return {ok: true, text: `${y}년 연차는 받은 ${fmtDays(lv.granted)} 가운데 ${fmtDays(lv.used)}을 써서 ${fmtDays(lv.remaining)}이 남았습니다.\n${leaveTypesText(lv)}\n남은 날이 올해로 넘어왔는지는 이 자료로 알 수 없습니다.`, data: {year: y, granted: fmtDays(lv.granted), used: fmtDays(lv.used), remaining: fmtDays(lv.remaining)}, cards: [nav]};
+  }
 
   const CHAT_SRC_NAME = {mail: '메일', approval: '결재·문서유통', notice: '공지', schedule: '일정', attendance: '근태', leave: '연차', budget: '예산', alerts: '알림'};
   function chatDataStatus(prefix = '') {
