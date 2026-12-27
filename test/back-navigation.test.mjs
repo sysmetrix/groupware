@@ -220,6 +220,7 @@ for (const view of ['policy', 'overview', 'report']) test(view + ' 화면 묶음
   const h = makeHarness(view, {entries: a.tape, at: a.pos}), n = h.tape.length;
   h.ctx.navAfter(h.tape[h.pos].bwyfgwNav); await h.auto(() => {});
   assert.equal(h.tape[h.pos].bwyfgwNav.place.x, 'stat', '받기 전에는 칸을 덮지 않는다');
+  await h.act(() => {}); assert.equal(h.tape.length, n, '[다시 시도]를 눌러도 칸이 늘거나 자리가 사라지지 않는다');
   await h.auto(() => reg(h)); assert.equal(h.S.tab, 'stat'); assert.equal(h.tape.length, n); assert.equal(h.tape[h.pos].bwyfgwNav.place.x, 'stat');
 });
 

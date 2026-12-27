@@ -204,8 +204,8 @@ test('흐름·보고 자리표시: 받는 동안 안내를 보이고, 받으면 
 test('오늘 브리핑 자리표시: 받는 중임을 알리고 연 뒤, 그 사이 계정이나 연 창이 바뀌면 열지 않는다', async () => {
   const text = 'window.BWYFGW_POLCH = function (B) { B.HOME_ACTS.homeBriefOpen = () => { B.HOME_ACTS.opened = (B.HOME_ACTS.opened || 0) + 1; }; return {}; };';
   const hash = crypto.createHash('sha256').update(text).digest('hex');
-  const run = async change => {
-    const c = await stubEnv({text}); let m = 0; c.overlayMark = () => m; c.overlayLive = x => x === m;
+  const run = async (change, who) => {
+    const c = await stubEnv({text}); c.who = who; c.nav = 1; c.navIndex = () => c.nav; let m = 0; c.overlayMark = () => m; c.overlayLive = x => x === m;
     vm.runInContext(`(function(){ ${stubSource({exports: [], acts: ['homeBriefOpen'], needs: ['HOME_ACTS'], usesKey: false}).split(SHA_TOKEN).join(hash)} }).call(this)`, c);
     const w = c.HOME_ACTS.homeBriefOpen(null, '', null); assert.match(c.toasts[0], /브리핑을 불러오는 중/); change(c, v => { m = v; }); await w; return c.HOME_ACTS.opened || 0;
   };
@@ -214,19 +214,32 @@ test('오늘 브리핑 자리표시: 받는 중임을 알리고 연 뒤, 그 사
   assert.equal(await run((c, set) => set(5)), 0);
   assert.equal(await run(c => { c.who = 'b'; }), 0, '비서가 아직 앞 계정 자료를 들고 있어도 실제 로그인 계정이 바뀌면 하지 않는다');
   assert.equal(await run(c => { c.S.view = 'mail'; }), 0, '다른 메뉴로 갔으면 열지 않는다');
+  assert.equal(await run(c => { c.nav = 2; }), 0, '다른 메뉴에 갔다 돌아왔어도 열지 않는다');
+  assert.equal(await run(() => {}, 'b'), 0, '비서 자료와 로그인 계정이 처음부터 다르면 하지 않는다');
   assert.equal(await run(c => { c.S.open = true; }), 0, '비서를 닫거나 새로 열었으면 하지 않는다');
 });
 
 test('미리 받기: 보관본이 없으면 받아서 보관만 하고 실행하지 않으며, 다음에는 인터넷 없이 연다', async () => {
   const text = 'window.ran = (window.ran || 0) + 1; window.BWYFGW_POLCH = function () { return {vPolicy: () => "정책"}; };', hash = crypto.createHash('sha256').update(text).digest('hex');
-  const c = await stubEnv({text}), box = new Map([['/bwyfgw-pol/old', new Response('옛것')]]);
+  const c = await stubEnv({text}), box = new Map(['a', 'b', 'c'].map(k => ['/bwyfgw-pol/' + k, new Response('옛것')]));
   c.caches = {open: async () => ({match: async k => box.get(k)?.clone(), keys: async () => [...box.keys()], delete: async k => box.delete(k), put: async (k, r) => { box.set(k, r); }})};
   let n = 0; const get = c.fetch, timers = []; c.fetch = async u => { n++; return get(u); };
   const real = c.setTimeout; c.setTimeout = (fn, ms) => { if (ms !== 8000) return real(fn, ms); timers.push(fn); };
   vm.runInContext(`(function(){ ${stubSource({exports: ['vPolicy'], acts: [], needs: [], usesKey: false}).split(SHA_TOKEN).join(hash)}\nthis.k = {polChunkLoad, vPolicy}; }).call(this)`, c);
   assert.equal(timers.length, 1); await timers[0]();
-  assert.equal(n, 1); assert.deepEqual([...box.keys()], ['/bwyfgw-pol/' + hash]); assert.equal(c.ran, undefined, '실행은 하지 않는다');
+  assert.equal(n, 1); assert.deepEqual([...box.keys()], ['/bwyfgw-pol/b', '/bwyfgw-pol/c', '/bwyfgw-pol/' + hash], '앞 판은 두 개까지 남긴다'); assert.equal(c.ran, undefined, '실행은 하지 않는다');
   await timers[0](); assert.equal(n, 1, '이미 있으면 또 받지 않는다');
   c.fetch = async () => { throw new Error('인터넷 막힘'); };
   await c.k.polChunkLoad(); assert.equal(c.ran, 1); assert.equal(c.k.vPolicy(), '정책');
+});
+
+test('미리 받기와 화면 열기가 겹치면 한 번만 받고, 받은 뒤 첫 그리기 전에 보던 자리를 넣는다', async () => {
+  const text = 'window.BWYFGW_POLCH = function () { return {vReport: () => "보고서"}; };', hash = crypto.createHash('sha256').update(text).digest('hex');
+  const c = await stubEnv({text}), log = [], timers = []; c.S.view = 'report';
+  c.caches = {open: async () => ({match: async () => undefined, keys: async () => [], delete: async () => {}, put: async () => {}})};
+  let n = 0; const get = c.fetch, real = c.setTimeout; c.fetch = async u => { n++; return get(u); }; c.setTimeout = (fn, ms) => { if (ms !== 8000) return real(fn, ms); timers.push(fn); };
+  c.navLateSet = () => { log.push('자리'); return {}; }; c.navAfter = () => log.push('뒤처리'); c.renderMain = () => log.push('그리기');
+  vm.runInContext(`(function(){ ${stubSource({exports: ['vReport'], acts: [], needs: [], usesKey: false}).split(SHA_TOKEN).join(hash)}\nthis.k = {polChunkLoad}; }).call(this)`, c);
+  await Promise.all([timers[0](), c.k.polChunkLoad()]);
+  assert.equal(n, 1); assert.deepEqual(log, ['자리', '그리기', '뒤처리']);
 });
