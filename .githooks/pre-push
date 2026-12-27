@@ -2,4 +2,6 @@
 # 푸시 전에는 빠른 하네스(구문·영역·계약·핵심 단위 테스트·안전 규칙, 약 1분)만 돌린다.
 # 전체 단위 테스트·e2e는 PR의 CI(ci.yml: check + e2e + npm test, ubuntu·windows)가 같은 내용을 다시 돌리므로 푸시 때는 중복하지 않는다(2026-12-17 사용자 승인).
 # 마무리 전 npm run harness 전체는 AGENTS.md 지침대로 필요할 때 직접 돌린다. 훅을 건너뛰려면: git push --no-verify
+# 실제 직원 이름·옛 기록이 공개 저장소로 나가지 않게 먼저 본다(명단은 이 PC의 ~/.gw-guard/names.txt).
+node scripts/name-guard.mjs "$1" || exit 1
 node scripts/harness.mjs --fast || { echo "하네스(빠른 검사) 실패: 푸시를 중단합니다"; exit 1; }
