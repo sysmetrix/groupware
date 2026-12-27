@@ -238,8 +238,8 @@ async function weekOf(day, hh, mon, {last = false, apps = {}, days = [], ot = []
   const src = readFileSync(new URL('../src/live/wc/attendance/work-hours.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const code = src.slice(src.indexOf('  async function workHoursWeek('), src.indexOf('  // 화면 상태(이 브라우저 탭 안에서만)'));
   const shift = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-  const ctx = {S: {raw: {data: {attendance: {days, overtime: {days: ot}}}}}, R: {...wh, kstNow: () => ({hh, mm: 0})}, GW: {teamPlanned: () => {}, holidays: async () => holidays}, currentKey: 'u1', today: () => day, attShiftIso: shift,
-    loadApps: async () => { if (loadFail) throw new Error('x'); return {}; }, wait: () => new Promise(() => {}), whHolidays: () => [], myAppInfos: d => (apps[d] || []).map(([item, time]) => ({item, time, start: d}))};
+  const ctx = {S: {raw: {data: {attendance: {days, overtime: {days: ot}}}}}, R: {...wh, kstNow: () => ({hh, mm: 0})}, GW: {teamPlanned: () => {}, holidays: async () => { if (!holidays) throw new Error('x'); return holidays; }}, currentKey: 'u1', today: () => day, attShiftIso: shift,
+    loadApps: async () => { if (loadFail) throw new Error('x'); return {}; }, wait: () => new Promise(() => {}), whHolidays: () => [], myAppInfos: d => (apps[d] || []).map(([item, time, start = d]) => ({item, time, start}))};
   return new Function(...Object.keys(ctx), code + '\nreturn workHoursWeek;')(...Object.values(ctx))(mon, last);
 }
 const punches = (from, n, extra = {}) => Array.from({length: n}, (_, i) => ({date: String(Number(from) + i), come: '0900', leave: '1800', ...extra}));
@@ -263,4 +263,12 @@ test('workHoursWeek: 오늘 지문을 쓰고, 지문 기록이 없는 시간외�
   assert.deepEqual(await weekOf('2026-11-10', 20, '2026-11-09', {apps, ot: punches('20261109', 1), days: punches('20261110', 1, {leave: '1900'})}), {total: 17, ot: 1, unsure: 0, end: '2026-11-10'});
   assert.equal(await weekOf('2026-11-11', 10, '2026-11-09', {apps}), null);
   assert.equal((await weekOf('2026-11-10', 10, '2026-11-09', {ot: punches('20261109', 1), holidays: [{date: '20261109', title: '재단 휴일'}]})).total, 0);
+});
+
+test('workHoursWeek: 자정을 넘긴 시간외의 다음 날 기록이 없어도 계산하고, 재단 휴일을 못 읽었으면 알린다', async () => {
+  const apps = {20261114: [['휴일근무', '22:00~01:00']], 20261115: [['휴일근무', '22:00~01:00', '20261114']]};
+  const r = await weekOf('2026-11-18', 10, '2026-11-09', {last: true, apps, ot: [...punches('20261109', 5), {date: '20261114', come: '2150', leave: '0110', holiday: true}]});
+  assert.ok(r && r.total >= 40);
+  assert.equal(r.noHol, undefined);
+  assert.equal((await weekOf('2026-11-11', 10, '2026-11-09', {ot: punches('20261109', 2), holidays: null})).noHol, true);
 });
