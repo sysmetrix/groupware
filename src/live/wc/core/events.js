@@ -80,6 +80,7 @@
       case 'ovDiscardYes': closeOverlay(); break;
       case 'closeHelp': case 'closeOverlay': closeOverlay(); break;
       case 'menuNew': openMenu('new'); break;
+      case 'openKpiReview': window.postMessage({bwyfgw: 'kpi-review-open', id: 'kpi-review'}, location.origin); break;
       case 'menuBell': if (S.menuOpen === 'bell') closeOverlay(); else { closeOverlay(); openMenu('bell', el); } break;
       case 'theme': toggleTheme(); toast(S.settings.theme === 'dark' ? '다크 모드' : '라이트 모드'); break;
       case 'palRun': palExec(palItems[Number(el.dataset.i)]); break;

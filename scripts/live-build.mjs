@@ -723,12 +723,13 @@ export function parseArgs(argv) {
     const value = () => { const v = inline ?? argv[++i]; if (!v || v.startsWith('--')) throw new Error(`${flag} 다음에 폴더를 지정하세요.`); return path.resolve(v); };
     if (flag === '--out-dir') opts.outDir = value();
     else if (flag === '--copy-to') opts.copyTo = value();
-    else throw new Error(`알 수 없는 옵션: ${a} (사용법: node scripts/live-build.mjs [--out-dir <dir>] [--copy-to <dir>])`);
+    else if (a === '--personal-kpi') opts.personalKpi = true;
+    else throw new Error(`알 수 없는 옵션: ${a} (사용법: node scripts/live-build.mjs [--out-dir <dir>] [--copy-to <dir>] [--personal-kpi])`);
   }
   return opts;
 }
 
-export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROOT} = {}) {
+export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROOT, personalKpi = false} = {}) {
   const asm = assemble(await readSources(root), {chunk: true});
   const {workcenter, exported, version, lineMap} = asm;
   const {bundle: assembledBundle, chunk} = await finalizeChunk(asm);
@@ -769,12 +770,14 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
     // MCP 연결 점검은 확장 전용 화면에서 사용자가 지정한 HTTPS 호스트만 선택적으로 승인한다.
     optional_host_permissions: ['https://*/*'],
     options_page: 'agent-hub.html',
-    host_permissions: ['https://calendar.google.com/*', 'https://news.google.com/*', 'https://www.youthcenter.go.kr/*', 'https://opinion.lawmaking.go.kr/*', 'https://council.bucheon.go.kr/*', 'https://www.bojo.go.kr/*', 'https://www.korea.kr/*', 'https://generativelanguage.googleapis.com/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*', 'https://gw.bwyf.or.kr/*'],
-    background: {service_worker: 'background.js'},
+    host_permissions: ['https://calendar.google.com/*', 'https://news.google.com/*', 'https://www.youthcenter.go.kr/*', 'https://opinion.lawmaking.go.kr/*', 'https://council.bucheon.go.kr/*', 'https://www.bojo.go.kr/*', 'https://www.korea.kr/*', 'https://generativelanguage.googleapis.com/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*', 'https://gw.bwyf.or.kr/*', ...(personalKpi ? ['https://bwyf-kpi.vercel.app/*'] : [])],
+    background: {service_worker: 'background.js', ...(personalKpi ? {type: 'module'} : {})},
+    ...(personalKpi ? {web_accessible_resources: [{resources: ['panel.html'], matches: ['https://gw.bwyf.or.kr/*']}]} : {}),
     content_scripts: [
       // MAIN world: runs in the page itself (needs the page's own groupware client); no string injection.
       {matches: ['https://gw.bwyf.or.kr/*'], js: ['policy.js', 'gw-live.js', 'mount.js'], run_at: 'document_idle', world: 'MAIN', all_frames: false},
       {matches: ['https://gw.bwyf.or.kr/*'], js: ['bridge.js'], run_at: 'document_start', all_frames: false},
+      ...(personalKpi ? [{matches: ['https://bwyf-kpi.vercel.app/*'], js: ['kpi.js'], run_at: 'document_idle', all_frames: false}] : []),
     ],
   }, null, 2));
   if (policy.action !== 'preserved') await fs.writeFile(path.join(extDir, 'policy.js'), policy.text);
@@ -785,10 +788,16 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
     const text = await fs.readFile(path.join(root, 'src', 'live', 'ext', f), 'utf8');
     const err = syntaxError(text, f);
     if (err) throw new Error(`${f} 문법 오류: ${err.message}`);
-    await fs.writeFile(path.join(extDir, f), text.replace(/\r\n/g, '\n'));
+    const prelude = personalKpi && f === 'background.js' ? "import './worker.mjs';\n" : '';
+    await fs.writeFile(path.join(extDir, f), prelude + text.replace(/\r\n/g, '\n'));
   }
   for (const f of ['agent-hub.html', 'agent-hub.js']) await fs.copyFile(path.join(root, 'src', 'live', 'ext', f), path.join(extDir, f));
   await fs.copyFile(path.join(root, 'src', 'live', 'ext', 'skill-review.mjs'), path.join(extDir, 'skill-review.mjs'));
+  for (const f of ['worker.mjs', 'kpi.js', 'panel.html', 'panel.css', 'panel.mjs', 'hwpx.mjs', 'report.mjs', 'result-numbers.mjs']) {
+    const target = path.join(extDir, f);
+    if (personalKpi) await fs.copyFile(path.join(root, 'src', 'live', 'personal', 'month-close', f), target);
+    else await fs.rm(target, {force: true});
+  }
   await fs.writeFile(path.join(extDir, 'gw-live.js'), bundle);
 
   const guard = `if(location.origin!=='https://gw.bwyf.or.kr'){alert('그룹웨어(gw.bwyf.or.kr)에 로그인한 화면에서 눌러 주세요.');return;}`;
