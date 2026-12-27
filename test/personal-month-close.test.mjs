@@ -140,7 +140,7 @@ test("KPI 등록 번호가 일치하는 완료 보고서는 별칭인 제목에�
         approvalPage: async () => ({ reliableTotal: 1, docs: [{ docId: "fixture", docNo: documentNumber, statusCode, status: "결재완료(예시)" }] }),
         docAttachmentPages: async () => { reads++; return { pages: ["fixture"], total: 1 }; },
       },
-      BWYFGW_REPORT: { cuSynapText: () => "2 사업 개요\n◯ 기 간 : 2026. 7. 6.(월) 10:00 ~ 17:00\n◯ 인 원 : 실 21명 (참여 17명, 운영 4명)\n실제 연인원: 300명 (1~7월 누적)\n3. 연간 누계\n실제 연인원: 400명" },
+      BWYFGW_REPORT: { cuSynapText: () => "2 사업 개요\n◯ 기 간 : 2026. 7. 6.(월) ~ 31.(금) / 3시간 이수(회당 1시간)\n◯ 인 원 : 실 21명 (참여 17명, 운영 4명)\n실제 연인원: 300명 (1~7월 누적)\n3. 연간 누계\n실제 연인원: 400명" },
     },
   } });
   const ask = () => send(session.listener, { ...request, month: 7, type: "month-close-evidence", attachment: true });

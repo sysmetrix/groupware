@@ -119,7 +119,7 @@ export async function readEvidenceDocument(docNo, expectedYear, expectedMarker, 
       let label = line.slice(0, colon).replace(/\s/g, "");
       let value = line.slice(colon + 1).trim();
       if (/^(?:실적(?:귀속월|대상월|기준월|기간)|보고대상월|(?:사업|행사|진행|운영|추진|교육)?(?:일시|일자|기간))$/.test(label)) {
-        const period = value.replace(/\s*\/\s*\d+(?:\.\d+)?\s*시간(?:\s*(?:인정|이수|교육))?\s*$/, "");
+        const period = value.replace(/(?:\s*\/\s*|\s+)\d+(?:\.\d+)?\s*시간(?:\s*(?:인정|이수|교육))?(?:\s*\([가-힣\s]{1,12}\s*\d+(?:\.\d+)?\s*시간\))?\s*$/, "");
         return /^[\d\s.,:/~～∼()년월일화수목금토요-]+$/.test(period) ? [{ text: label + ": " + period, page, scope, file }] : [];
       }
       if (!/^(?:실제)?(?:총)?(?:실인원|연인원|참여인원|참가인원|참석인원|인원|이수인원|수료인원|운영횟수|실시횟수|운영회차|집행금액|집행액)$/.test(label)) return [];
@@ -127,6 +127,10 @@ export async function readEvidenceDocument(docNo, expectedYear, expectedMarker, 
       if (label === "인원" && /^실\s*(?=\d)/.test(value)) {
         label = "실인원";
         value = value.replace(/^실\s*/, "");
+      }
+      if (label === "이수인원" && /^연\s*(?=\d)/.test(value)) {
+        label = "이수연인원";
+        value = value.replace(/^연\s*/, "");
       }
       const amount = /^(?:총\s*)?(\d[\d,]*\s*(?:명|회|원))(?:\s*\([^()]*\))?(?:\s*※.*)?$/.exec(value)?.[1];
       if (!amount) return [];

@@ -1,6 +1,6 @@
-const field = /^(?:실제\s*)?(총\s*)?(실인원|연인원|참여인원|참가인원|참석인원|인원|이수인원|수료인원|운영횟수|실시횟수|운영회차|집행금액|집행액)\s*[:：]\s*(0|[1-9]\d{0,8}|[1-9]\d{0,2}(?:,\d{3}){1,2})\s*(명|회|원)$/;
+const field = /^(?:실제\s*)?(총\s*)?(실인원|연인원|참여인원|참가인원|참석인원|인원|이수인원|이수연인원|수료인원|운영횟수|실시횟수|운영회차|집행금액|집행액)\s*[:：]\s*(0|[1-9]\d{0,8}|[1-9]\d{0,2}(?:,\d{3}){1,2})\s*(명|회|원)$/;
 const units = {
-  실인원: "명", 연인원: "명", 참여인원: "명", 참가인원: "명", 참석인원: "명", 인원: "명", 이수인원: "명", 수료인원: "명",
+  실인원: "명", 연인원: "명", 참여인원: "명", 참가인원: "명", 참석인원: "명", 인원: "명", 이수인원: "명", 이수연인원: "명", 수료인원: "명",
   운영횟수: "회", 실시횟수: "회", 운영회차: "회", 집행금액: "원", 집행액: "원",
 };
 const period = /^(?:실적\s*(?:귀속월|대상월|기준월|기간)|보고\s*대상월)\s*[:：]\s*(20\d{2})\s*(?:년|[-./])\s*(0?[1-9]|1[0-2])\s*월?$/;
@@ -69,7 +69,7 @@ export function extractResultNumbers(document, { year, month }) {
     if (scope === "exclude" || (page && activities.some((entry) => entry.page === page) && !validActivityPages.has(page)) ||
       (scope !== "month" && !/^실제\s*/.test(line) &&
       !(scope === "report" && page && validActivityPages.has(page)) &&
-      !(document.bodyState === "COMPLETE" && !page && /^(?:이수인원|수료인원)\s*:/.test(line) && validActivityPages.has(null)))) continue;
+      !(document.bodyState === "COMPLETE" && !page && /^(?:이수인원|이수연인원|수료인원)\s*:/.test(line) && validActivityPages.has(null)))) continue;
     const match = line.replace(/\s/g, "").match(field);
     if (!match) continue;
     const [, , kind, raw, unit] = match;
