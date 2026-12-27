@@ -105,7 +105,7 @@ ${stubs.join('\n')}
 const recLateFail = () => { toast('반복 작업 기록기를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.'); };
 // 받는 동안 계정이 바뀌면 앞 계정의 요청을 버리고, 여러 번 눌렀으면 마지막 것만 한 번 한다.
 let recLateSeq = 0;
-const recLateTicket = () => { const my = ++recLateSeq, key = currentKey; return () => my === recLateSeq && key === currentKey; };
+const recLateTicket = () => { const my = ++recLateSeq, key = currentKey, mark = typeof overlayMark === 'function' ? overlayMark() : 0; return () => my === recLateSeq && key === currentKey && (typeof overlayMark !== 'function' || !overlayMark() || overlayLive(mark)); }; // 그 사이 다른 창을 열었으면 그 창을 닫지 않는다
 function recLate(n, ...a) { if (POLCH.ex) return POLCH.ex[n](...a); const live = recLateTicket(); toast('반복 작업 기록기를 불러오는 중입니다.'); return polChunkLoad().then(ex => (live() ? ex[n](...a) : undefined), recLateFail); }
 HOME_ACTS.polChunkRetry = () => { POLCH.err = ''; polChunkLoad().catch(() => {}); if (S.view === 'policy') renderMain(); };
 for (const n of ${JSON.stringify([...acts].sort())}) {

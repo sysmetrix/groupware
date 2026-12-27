@@ -95,7 +95,7 @@ export function contractGuard(raw, result) {
   else if (has('leave', () => true)) { data.leave = {...data.leave, history: null, usedCount: null, upcoming: []}; stopped.add('leave'); }
   if (has('attendance', i => i.where !== '일별 근태')) stop('attendance');
   else if (has('attendance', () => true)) { data.attendance = {...data.attendance, days: [], daysError: 'SHAPE_CHANGED'}; stopped.add('attendance'); }
-  if (has('schedule', i => i.field === 'start')) { const holidays = data.schedule.holidays; stop('schedule'); data.schedule = {events: null, holidays}; } // 공휴일은 따로 읽은 것이라 남긴다(처리일 계산에 쓴다)
+  if (has('schedule', i => i.field === 'start')) { const rest = {...data.schedule, events: null}; stop('schedule'); data.schedule = rest; } // 공휴일·주소는 따로 읽은 것이라 남긴다(처리일 계산에 쓴다)
   if (has('mail', i => i.field === 'uid')) stop('mail');
   // 문서 번호가 빠진 결재함만 멈춘다(다른 문서를 열거나 처리하지 않게).
   if (has('approval', i => i.field === 'docId')) {

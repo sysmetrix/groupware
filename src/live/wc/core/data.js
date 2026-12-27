@@ -153,7 +153,7 @@
     for (const x of fresh) { S.newKeys.add(x.key); S.activity.push({at: Date.now(), key: x.key, title: x.title, kind: x.kind, area: x.area, priority: x.priority}); }
     if (!raw.sessionExpired) { if (!store.set('state', R.nextState(raw, usablePrev))) S.storageError = true; }
     // Clean local marks only for areas that were read successfully this time.
-    const okAreas = new Set(a.status.filter(s => s.ok && !guard.stopped.includes(s.name)).map(s => s.name)); // 일부만 멈춘 영역도 표시를 지우지 않는다
+    const okAreas = new Set(a.status.filter(s => s.ok && !guard.stopped.includes(s.name) && !(s.name === 'approval' && Object.values(raw.data?.approval?.lists || {}).some(l => l?.error))).map(s => s.name)); // 일부만 멈춘 영역도 표시를 지우지 않는다
     const areaOf = k => k.startsWith('doc:') ? 'approval' : k.startsWith('mail:') ? 'mail' : k.startsWith('notice:') ? 'notice' : k.startsWith('att:') ? 'attendance' : k.startsWith('leave:') ? 'leave' : '';
     const live = new Set(a.actions.map(x => x.key));
     for (const k of Object.keys(S.snooze)) if (S.snooze[k] < Date.now() || (okAreas.has(areaOf(k)) && !live.has(k))) delete S.snooze[k];

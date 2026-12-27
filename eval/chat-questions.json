@@ -4506,6 +4506,7 @@
     {"id":"ny16","cat":"새해·일상말","q":"오늘까지 내야 되는 거","tool":"list_deadlines","args":{"days":1}},
     {"id":"ny21","cat":"새해·일상말","q":"내일까지 제출해야 할 거 있어?","tool":"list_deadlines","args":{"days":2}},
     {"id":"ny22","cat":"새해·일상말","q":"다음 주 휴가 신청한 거 있어?","tool":"list_my_requests","args":{"kind":"휴가"}},
+    {"id":"ny23","cat":"새해·일상말","q":"내일까지 제출 마감 알려줘","tool":"list_deadlines","args":{"days":2}},
     {"id":"ny17","cat":"새해·일상말","q":"작년 예산 얼마 썼어","tool":"get_budget"},
     {"id":"ny18","cat":"새해·일상말","q":"다음 월급날 언제","tool":["find_when",""]},
     {"id":"ny19","cat":"새해·일상말","q":"다음 달 휴가 신청해줘","tool":"prepare_leave_request"},

@@ -29,7 +29,7 @@
       if (!all.length) return {ok: false, text: '배부·접수 이력을 확인하지 못했습니다. 이력이 없거나, 볼 권한이 없거나, 읽지 못한 경우입니다.'};
       const gap = ['dist', 'dept'].filter(k => (!a.kind || a.kind === k) && (r.failed?.includes(k) || !(r[k] || []).length)).map(k => (k === 'dist' ? '배부' : '접수'));
       const capped = ['dist', 'dept'].some(k => (!a.kind || a.kind === k) && r.capped?.includes(k));
-      return {ok: true, text: `최근 180일의 배부·접수 이력은 ${rows.length}건입니다(배부와 접수마다 최신 500건까지만 읽음).${gap.length ? ` ${gap.join()} 이력은 조회되지 않아 빠졌을 수 있습니다.` : ''}`, data: {count: rows.length, partial: gap.length > 0, capped}, cards: rows.length ? [crList('배부·접수 이력', rows, chatLim(a.limit, 10, 30), x => ({title: x.title || '(제목 없음)', sub: [x.date.slice(0, 10), x.sendOrg, [x.toDept, x.toEmp].filter(Boolean).join(' ')].filter(Boolean).join(' · '), badge: x.k === 'dist' ? '배부' : '접수', tone: 'info'}))] : []};
+      return {ok: true, text: `최근 180일의 배부·접수 이력은 ${rows.length}건입니다(배부와 접수마다 최신 500건까지만 읽음).${capped ? ' 이번에는 그 한도에 걸려 더 오래된 이력이 빠졌습니다.' : ''}${gap.length ? ` ${gap.join()} 이력은 조회되지 않아 빠졌을 수 있습니다.` : ''}`, data: {count: rows.length, partial: gap.length > 0, capped}, cards: rows.length ? [crList('배부·접수 이력', rows, chatLim(a.limit, 10, 30), x => ({title: x.title || '(제목 없음)', sub: [x.date.slice(0, 10), x.sendOrg, [x.toDept, x.toEmp].filter(Boolean).join(' ')].filter(Boolean).join(' · '), badge: x.k === 'dist' ? '배부' : '접수', tone: 'info'}))] : []};
     },
   });
 

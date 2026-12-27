@@ -669,13 +669,13 @@ function chatIntentRules(text, now = new Date(), _nested = false) {
   if (/(작년|지난\s*해)/.test(t) && /(연차|휴가)/.test(t) && !chatMentionsOther(t) && !doAct) return make('get_leave_status', {year: 'last'});
   if (/새해|올해/.test(t) && /연차/.test(t) && /(몇|며칠|얼마|생겼|나왔|부여)/.test(t) && !chatMentionsOther(t)) return make('get_leave_status', /작년|지난\s*해/.test(t) ? {year: 'last'} : {});
   if (/(남은 연차|연차 ?잔여|잔여 ?연차|연차 몇|내 근태|출근|퇴근|지문|근태 확인|내 휴가)/.test(t)) return make('get_my_attendance', {month: dt ? dt.date.slice(0, 7) : ''});
+  { const by = t.match(/(오늘|내일|이번\s*주)\s*까지\s*(?:꼭\s*)?(?:내야|제출해야|보내야|끝내야|(?:제출|낼)?\s*(?:마감|기한))/); if (by && !doAct && !/(신청|등록|추가|변경|삭제)/.test(t)) return make('list_deadlines', {days: /주/.test(by[1]) ? 7 - (new Date(now.getTime() + 9 * 3600000).getUTCDay() + 6) % 7 : by[1] === '내일' ? 2 : 1, /* 오늘을 첫날로 센다 */ include_overdue: false, limit: 10}); }
   if (/(마감|기한)/.test(t) && /(언제|알려|보여|조회|목록|기한|마감)/.test(t) && !/(신청|등록|추가|변경|삭제)/.test(t)) {
     const wk = t.match(/(\d+)\s*주/), day = t.match(/(\d+)\s*일/);
     const mo = t.match(/(\d{1,2})\s*월\s*(?:안|중|까지|마감|기한)/), k0 = chKst(now), monthDays = mo && Number(mo[1]) >= 1 && Number(mo[1]) <= 12 ? (() => { const y = Number(mo[1]) < k0.m ? k0.y + 1 : k0.y, end = chUtc(y, Number(mo[1]) + 1, 0); return Math.min(Math.round((end - chUtc(k0.y, k0.m, k0.d)) / 864e5) + 1, 90); })() : 0;
     const days = monthDays || (wk ? Math.min(Number(wk[1]) * 7, 90) : day ? Math.min(Number(day[1]), 90) : /이번\s*주/.test(t) ? 7 : 14);
     return make('list_deadlines', {days, include_overdue: /지난|지났|초과|밀린/.test(t), limit: 10});
   }
-  { const by = t.match(/(오늘|내일|이번\s*주)\s*까지\s*(?:꼭\s*)?(?:내야|제출해야|보내야|끝내야)/); if (by && !doAct) return make('list_deadlines', {days: /주/.test(by[1]) ? 7 - (new Date(now.getTime() + 9 * 3600000).getUTCDay() + 6) % 7 : by[1] === '내일' ? 2 : 1, /* 오늘을 첫날로 센다 */ include_overdue: false, limit: 10}); }
   if (/(뭐\s*부터|무엇\s*부터|뭘\s*먼저|뭐\s*먼저|무엇을?\s*먼저|먼저\s*(?:해야|할|처리|챙길)|우선\s*순위|(?:제일|가장)\s*(?:중요|급|먼저)|어떤\s*(?:것|거|일)\s*부터|맨\s*먼저|챙겨야\s*할)/.test(t) && !doAct && !/(메일|결재|공지)\s*(?:목록|보여)/.test(t)) return make('plan_priorities', {n: /(?:제일|가장|맨)\s*(?:먼저|급|중요)/.test(t) ? 1 : 3});
   if (/((?<!지)급한|긴급|시급|마감|기한)/.test(t)) return make('list_tasks', {state: 'urgent', limit: 8});
   if (/(결재 대기|기다리는|결재 중)/.test(t)) return make('list_tasks', {state: 'wait', limit: 8});

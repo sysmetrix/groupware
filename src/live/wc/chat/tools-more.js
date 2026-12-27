@@ -317,7 +317,7 @@
       if (!GW.budgetAll) return {ok: false, text: '전체 사업 예산 조회를 쓸 수 없습니다.', cards: [nav]};
       let all; try { all = await GW.budgetAll(year ? {year} : {}); } catch (e) { return {ok: false, text: '전체 사업 예산을 읽지 못했습니다: ' + String(e.message || e).slice(0, 80), cards: [nav]}; }
       const recs = R.budgetRecords(all), failed = (all.projects || []).filter(p => p.error).length;
-      if (!failed && !(all.projects || []).some(p => (p.rows || []).length)) return {ok: true, text: `${all.year ? all.year + '년' : '올해'} 예산 자료가 ${year ? '그룹웨어에 없습니다. 0원이라는 뜻이 아닙니다.' : '아직 그룹웨어에 없습니다. 0원이라는 뜻이 아니며, 예산이 등록되면 보입니다. 지난해 자료는 예산 화면에서 연도를 골라 볼 수 있습니다.'}`, data: {count: 0, noData: true}, cards: [nav]};
+      if (!failed && !(all.projects || []).some(p => (p.rows || []).length)) return {ok: true, text: `${all.year ? all.year + '년' : '올해'} 예산 자료가 ${year ? '지금 쓰는 사업 목록에는 없습니다. 0원이라는 뜻이 아니며, 작년에 끝난 사업은 그룹웨어에서 확인해 주세요.' : '아직 그룹웨어에 없습니다. 0원이라는 뜻이 아니며, 예산이 등록되면 보입니다. 지난해 자료는 예산 화면에서 연도를 골라 볼 수 있습니다.'}`, data: {count: 0, noData: true}, cards: [nav]};
       if (q.length < 2) { // 지난해 전체
         const l = R.budgetProjects(all).filter(x => !x.income && !x.empty && !x.error), sum = k => l.reduce((n, x) => n + (Number(x[k]) || 0), 0), b = sum('budget'), e = sum('executed');
         if (!l.length) return {ok: false, text: '지난해 예산을 읽지 못했습니다. 예산 화면에서 확인해 주세요.', cards: [nav]};
@@ -363,7 +363,7 @@
     const lv = r && r.status && r.status.leave && r.status.leave.ok && r.data && r.data.leave;
     if (!same()) return {ok: false, text: '계정이 바뀌어 조회 결과를 버렸습니다. 다시 말씀해 주세요.'};
     if (!lv || String(lv.year) !== y || !Number.isFinite(lv.remaining)) return {ok: false, text: `${y}년 연차를 읽지 못했습니다. 그룹웨어의 개인연차현황에서 확인해 주세요.`, cards: [nav]};
-    if (typeof R.leaveUngranted === 'function' && R.leaveUngranted(lv)) return {ok: true, text: `그룹웨어에 ${y}년 연차 기록이 없습니다.`, data: {year: y, granted: '', remaining: ''}, cards: [nav]};
+    if (typeof R.leaveUngranted === 'function' && R.leaveUngranted(lv)) return lv.history && lv.history.length ? {ok: false, text: `${y}년 사용 내역은 있지만 부여된 연차를 확인하지 못했습니다. 그룹웨어의 개인연차현황에서 확인해 주세요.`, cards: [nav]} : {ok: true, text: `그룹웨어에 ${y}년 연차 기록이 없습니다.`, data: {year: y, granted: '', remaining: ''}, cards: [nav]};
     return {ok: true, text: `${y}년 연차는 받은 ${fmtDays(lv.granted)} 가운데 ${fmtDays(lv.used)}을 써서 ${fmtDays(lv.remaining)}이 남았습니다.\n${leaveTypesText(lv)}\n남은 날이 올해로 넘어왔는지는 이 자료로 알 수 없습니다.`, data: {year: y, granted: fmtDays(lv.granted), used: fmtDays(lv.used), remaining: fmtDays(lv.remaining)}, cards: [nav]};
   }
 

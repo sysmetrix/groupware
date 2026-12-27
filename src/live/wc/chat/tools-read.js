@@ -502,8 +502,8 @@ const bRateRead = (executed, budget) => typeof R === 'object' && R && typeof R.b
     }
     const half = text.match(/^(?:(?:작년|지난 ?해|올해|금년|\d{4} ?년) ?)?(?:[1-4] ?분기|[상하]반기)(?: (?:전체|동안|업무|실적))*$/);
     if (half) {
-      const yy = (text.match(/^(\d{4}) ?년/) || [])[1], p = yy ? R.cuPeriod('올해 ' + text.replace(/^\d{4} ?년 ?/, ''), yy + '-12-31') : R.cuPeriod(text, td);
-      return p.from > t8 ? null : {from: p.from, to: p.to > t8 ? t8 : p.to, label: (yy && +yy !== y0 ? yy + '년 ' : '') + p.label, clip: p.to > t8};
+      const p = R.cuPeriod(text, td);
+      return p.from > t8 ? null : {from: p.from, to: p.to > t8 ? t8 : p.to, label: p.label, clip: p.to > t8};
     }
     const one = text.match(/^(?:(?:작년|지난 ?해|올해|금년|올 ?한 ?해|\d{4} ?년)(?: ?(\d{1,2}) ?월)?|(\d{1,2}) ?월|(?:이번|지난|저번) ?달|(?:이번|지난|저번) ?주)(?: (?:전체|동안|업무|실적))*$/);
     if (!one) return null;

@@ -169,6 +169,7 @@ test('기록기 자리표시: 묶음이 없으면 멈추기·새 창 따라가�
   const hash = crypto.createHash('sha256').update(text).digest('hex'), two = await stubEnv({text}); await run(two, hash);
   await Promise.all([two.rec.recPrep('m1'), two.rec.openRecorder(), two.rec.recPrep('m2')]); assert.deepEqual([[...two.seen.prep], two.seen.open], [['m2'], 0], '받는 동안 여러 번 누르면 마지막 것만 한 번');
   const sw = await stubEnv({text}); await run(sw, hash); const wait = sw.rec.recPrep('m1'); sw.currentKey = 'b'; await wait; assert.deepEqual([...sw.seen.prep], [], '계정이 바뀌면 앞 계정의 요청을 버린다');
+  for (const [now, n] of [[0, 1], [7, 0]]) { const ov = await stubEnv({text}); let m = 3; ov.overlayMark = () => m; ov.overlayLive = x => x === m; await run(ov, hash); const w = ov.rec.recPrep('m1'); m = now; await w; assert.equal(ov.seen.prep.length, n, now ? '그 사이 연 다른 창을 닫지 않는다' : '메뉴가 닫힌 것은 괜찮다'); }
   const no = await stubEnv({text, fail: true}); await run(no, 'a'.repeat(64));
   await no.rec.openRecorder(); assert.match(no.toasts.at(-1), /반복 작업 기록기를 불러오지 못했습니다/);
   no.toasts.length = 0; await no.HOME_ACTS.recPlay(null, 'x', null); assert.deepEqual(no.toasts.length, 1); assert.match(no.toasts[0], /반복 작업 기록기/, '정책 동향이 아니라 기록기라고 알린다');
