@@ -1201,6 +1201,15 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .dr2 .dr-note{gap:4px 14px;margin:6px 0 10px}
 .wc.m-view .dr2 .dr-gap{animation:stDraw var(--t3) var(--e-out) both;animation-delay:120ms}
 .wc .dr2 .hm-tl{margin-top:8px}
+/* 훑어보기: 가리킨 시각에 걸린 칸·줄·빈 시간이 켜진다. 읽는 줄은 두 줄 자리를 미리 잡아 아래가 밀리지 않는다 */
+.wc .dr2 .dr-body{touch-action:pan-y}.wc .dr2 .dr-lanes{transition:transform var(--t2) var(--e-out)}.wc .dr2 .drag .dr-lanes{transition:none}.wc .dr2 .drag,.wc .dr2 .drag *{cursor:grabbing!important}
+.wc .dr2 .dr-lanes.in-r{animation:drIn var(--t3) var(--e-out)}.wc .dr2 .dr-lanes.in-l{--dx:-32px;animation:drIn var(--t3) var(--e-out)}@keyframes drIn{from{transform:translateX(var(--dx,32px));opacity:.2}}
+.wc .dr2 .dr-scrub{position:absolute;left:var(--g);right:0;bottom:-4px;height:26px;border-radius:8px;cursor:ew-resize;touch-action:none;z-index:4}.wc .dr2 .dr-scrub:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}.wc .dr2 .dr-scrub:focus-visible{outline:2px solid var(--accent)}
+.wc .dr2 .dr-say{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;height:40px;margin:8px 0 4px;font-size:13px;line-height:20px;color:var(--muted)}.wc .dr2 .dr-say b{margin-right:4px;color:var(--fg);font-variant-numeric:tabular-nums}.wc .dr2.scrub .dr-say{color:var(--fg)}
+.wc .dr2.scrub .dr-b:not(.at){opacity:.4}.wc .dr2 .dr-lane.at .dr-lk{color:var(--fg);font-weight:700}.wc .dr2 .dr-gap.at{border-style:solid;border-color:var(--ok);background:color-mix(in srgb,var(--ok) 22%,transparent)}
+.wc .dr2 .dr-b{transition:opacity var(--t1),box-shadow var(--t1),filter var(--t1)}.wc .dr2 .dr-bt{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wc .dr2 .dr-w{flex:none;margin-left:auto;padding-left:8px;font-size:12px;font-variant-numeric:tabular-nums}.wc .dr2 .dr-b:not(.dr-wide) .dr-w,.wc .dr2 .dr-rmore:not(.must){display:none}
+@media (max-width:900px){.wc .dr2 .dr-rmore.dr-rmore{display:inline-flex}}
 @container (max-width:1000px){.wc #hmHead{order:1}.wc #hmTop{order:2}.wc #hmDash{order:4;margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}}
 /* 하루 띠: 08~19시 한 줄. 일정은 칸, 지금은 바늘. (그리는 곳: wc/home/home-rail-view.js homeRailHtml) */
 .wc .dr{position:relative;margin:14px 0 2px;padding:26px 0 22px;user-select:none}
@@ -2241,14 +2250,17 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .hmx-lg b{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .wc .hmx-lg-t{display:flex;justify-content:space-between;gap:8px;margin-top:4px;padding:8px 8px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 .wc .hmx-lg-t b{color:var(--fg);font-weight:700}
-.wc .hmx-leave:has(.hmx-lg:hover) .hmx-arc{opacity:.25}
+.wc .hmx-leave.lit .hmx-arc:not(.on){opacity:.25}.wc .hmx-arc.on{stroke-width:16}.wc .hmx-lg.on{background:var(--soft)}.wc .hmx-lg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.wc .hmx-sw{display:inline-grid}.wc .hmx-sw>*{grid-area:1/1}.wc .hmx-sw>:last-child,.wc .hmx-bi:is(:hover,:focus-visible,:active) .hmx-sw>:first-child{visibility:hidden}.wc .hmx-bi:is(:hover,:focus-visible,:active) .hmx-sw>:last-child{visibility:visible;color:var(--fg)}
+.wc .hmx-bar i{transition:opacity .15s}.wc .hmx-bl:has(.hmx-bi:is(:hover,:focus-visible)) .hmx-bi:not(:hover,:focus-visible) .hmx-bar i{opacity:.35}
+.wc.m-view .hmx-arc{animation:hmxArc .7s var(--e-out)}@keyframes hmxArc{from{stroke-dasharray:0 302}}.wc.m-view .hmp-track i{animation:hmpUp .6s var(--e-out)}@keyframes hmpUp{from{height:0}}
+.wc .hmp-kpis:has(.hmp-kpi:nth-child(-n+2):hover)+.hmp-chart .hmp-b:not(:nth-last-child(n+2):nth-last-child(-n+4)) .hmp-track i{opacity:.35}
+.wc .wx-scrub{border-radius:12px;touch-action:pan-y}.wc .wx-scrub:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.wc .wx-hours li{cursor:default;transition:background .15s}.wc .wx-hours li.on{background:var(--accent-soft)}.wc .wx-hours li.on .wx-h{color:var(--fg)}
+/* 오늘 현황: 줄 전체가 한 덩어리로 반응하고 눌린다(오른쪽 단추는 따로) */
+.wc .hm3-row{position:relative;border-radius:8px;transition:background .15s}.wc .hm3-row:has(.hm3-go):hover{background:var(--soft)}.wc .hm3-go:hover{background:none}.wc .hm3-go::after{content:"";position:absolute;inset:0}.wc .hm3-act{position:relative;z-index:1}
 .wc .hmx-notes{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px;font-size:13px;line-height:1.5;color:var(--muted)}
 .wc .hmx-notes b{color:var(--fg);font-weight:700}
 @media (prefers-reduced-motion:reduce){.wc .hmx-bar i{animation:none}.wc .hmx-arc,.wc .hmx-lg,.wc .hmx-bi{transition:none}}
-.wc .hmx-leave:has(.hmx-lg[data-k="basic"]:hover) .hmx-arc[data-k="basic"]{opacity:1;stroke-width:16}
-.wc .hmx-leave:has(.hmx-lg[data-k="reward"]:hover) .hmx-arc[data-k="reward"]{opacity:1;stroke-width:16}
-.wc .hmx-leave:has(.hmx-lg[data-k="change"]:hover) .hmx-arc[data-k="change"]{opacity:1;stroke-width:16}
-.wc .hmx-leave:has(.hmx-lg[data-k="used"]:hover) .hmx-arc[data-k="used"]{opacity:1;stroke-width:16}
 
 .wc .hm-sigs .hm-card-h,.wc .hm-sigs .hm-sig::after{display:none}
 .wc .hm-sigs .hm-sig{min-height:0;border:0}
@@ -2419,8 +2431,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .nb-btn{float:right;margin:-6px 0 0 12px}
 .wc .nb-btn.on{background:var(--accent-soft);color:var(--accent-text)}
 ::highlight(bwyfgw-name){color:transparent;background-color:var(--line)}
-.wc.nb-on ::selection{color:transparent}
-.wc.nb-wait:has(#hm) :is(.hm-eyebrow,#hmLive,.hm3-grid,#acct,#gsearch,#srchPop,#overlay>*,#pane),.wc.nb-on [data-nb]{filter:blur(7px)}
+.wc.nb-on :is(#main,#pane) ::selection{color:transparent}
+.wc.nb-wait:has(#hm) :is(.hm-eyebrow,#hmLive,.hm3-grid,#pane),.wc.nb-on [data-nb]{filter:blur(7px)}
 .wc #hm .hm-eyebrow{font-size:13px;font-weight:500;color:var(--muted)}
 .wc #hm .hm-headline{margin:6px 0 0;font-size:24px;font-weight:700;letter-spacing:-.03em;line-height:1.3;color:var(--fg)}
 .wc #hm .hm-headline.hm-tone-urgent{color:var(--fg)}

@@ -22,15 +22,16 @@
       const won = n => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원', ex = x.left !== 0 && money(x.executed) === money(x.budget) ? won(x.executed) : money(x.executed); // 반올림하면 예산과 같아 보이는데 잔액이 있으면 원 단위로
       const w = showLeft ? Math.min(100, Math.max(0, 100 - x.rate)) : Math.min(100, Math.max(0, x.rate));
       const sub = showLeft ? `예산 ${money(x.budget)} · 집행 ${ex} (${pct(x.rate)})` : `집행 ${ex} / 예산 ${money(x.budget)} · 잔액 ${money(x.left)}`;
+      const all = `집행 ${won(x.executed)} / 예산 ${won(x.budget)} · 잔액 ${won(x.left)}`; // 가리키거나 초점이 가면 같은 자리에 원 단위로
       const aria = `${x.name}, 집행률 ${pct(x.rate)}, 예산 ${money(x.budget)} 중 ${ex} 집행, 잔액 ${money(x.left)}${x.tip ? ', ' + x.tip : ''}, ${x.label}. 누르면 사업 상세`;
-      return `<li><button type="button" class="hmx-bi hmx-s-${x.state}" data-act="homeBudOpen" data-p="${esc(x.project)}" data-f="${esc(x.filter)}" title="${esc(x.tip)}" aria-label="${esc(aria)}"><span class="hmx-bn">${esc(x.name)}${unit(x)}</span><span class="hmx-bv">${esc(val)}</span><span class="hmx-bar" aria-hidden="true"><i style="--w:${w}%"></i></span><span class="hmx-bs">${esc(sub)}${x.state === 'ok' ? '' : `<em class="hmx-tag">${esc(x.label)}</em>`}</span></button></li>`;
+      return `<li><button type="button" class="hmx-bi hmx-s-${x.state}" data-act="homeBudOpen" data-p="${esc(x.project)}" data-f="${esc(x.filter)}" title="${esc(x.tip)}" aria-label="${esc(aria)}"><span class="hmx-bn">${esc(x.name)}${unit(x)}</span><span class="hmx-bv">${esc(val)}</span><span class="hmx-bar" aria-hidden="true"><i style="--w:${w}%"></i></span><span class="hmx-bs"><span class="hmx-sw"><span>${esc(sub)}</span><span aria-hidden="true">${esc(all)}</span></span>${x.state === 'ok' ? '' : `<em class="hmx-tag">${esc(x.label)}</em>`}</span></button></li>`;
     };
     const ea = typeof exaHomeCount === 'function' ? exaHomeCount() : null;
     const card = ea && (ea.decide || ea.todo || ea.err) ? `<div class="hmx-note">지출 점검: 먼저 판단할 일 ${ea.decide}건 · 바로 할 수 있는 일 ${ea.todo}건${esc(ea.note || '')} <button type="button" class="hm-link" data-act="expAudit">보기</button></div>` : d.cardOpen > 0 ? `<div class="hmx-note">이번 달 결의 전 카드 사용 ${d.cardOpen}건이 있습니다.</div>` : '';
     const fail = v.failed ? `<div class="hmx-note hmx-warn">${v.failed}개 사업은 읽지 못했거나 예산이 0원이라 합계에서 뺐습니다.</div>` : '';
     return `<section class="hm-card hmx-card hmx-budget" aria-label="내 담당사업 예산 집행률">${head}<ul class="hmx-bl">${v.items.map(row).join('')}</ul>${fail}${card}<div class="hmx-foot"><button type="button" class="hm-link" data-act="homeTile" data-v="budget">예산 집행 전체 보기</button><button type="button" class="hm-link" data-act="expAudit">지출 점검</button></div></section>`;
   }
-  HOME_ACTS.homeBudView = (el, v) => { homeBudView = v === 'left' ? 'left' : 'rate'; if (typeof homePartialRefresh === 'function') homePartialRefresh(); };
+  HOME_ACTS.homeBudView = (el, v) => { homeBudView = v === 'left' ? 'left' : 'rate'; if (typeof homePartialRefresh === 'function') homeMorph('.hmx-bar i', 'width', '--w', homePartialRefresh); };
   HOME_ACTS.homeBudOpen = el => {
     const p = el && el.dataset && el.dataset.p; if (!p) return;
     budgetSetMode('detail');
