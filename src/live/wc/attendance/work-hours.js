@@ -32,15 +32,22 @@
     S.att.hol = {month, list: Array.isArray(list) ? list : [], error, busy: false};
     if (S.view === 'attendance') renderMain();
   }
+  // 주차별 계산에 쓸 날짜별 기록. 월 경계 주에는 다른 달 날짜가 섞이므로 받은 기록에 없는 날을 채운다.
+  // 뒤에 넣은 것이 이긴다: 최근 30일(어제까지) → 이번 달 수집(오늘 지문 포함) → 근태 화면이 읽은 앞뒤 달 며칠 → 받은 기록
+  function whRows(list) {
+    const at = (S.raw && S.raw.data && S.raw.data.attendance) || {}, by = new Map();
+    for (const l of [at.overtime && at.overtime.days, at.days, S.att && S.att.edge, list]) for (const r of Array.isArray(l) ? l : []) if (r && r.date) by.set(r.date, r);
+    return [...by.values()];
+  }
   function workHoursCalc(month, opt = {}) {
-    const rows = opt.rows || (S.att && S.att.rows) || [];
+    const rows = whRows(opt.rows || (S.att && S.att.rows));
     return R.workHoursMonth({month, infosOf: d8 => myAppInfos(d8), rows, holidays: whHolidays(month), today: today().replace(/-/g, ''), until: opt.until || '', punchOf: d8 => { const row = rows.find(x => x.date === d8); return row ? {come: row.come || '', leave: row.leave || ''} : null; }, marks: (S.settings && S.settings.whMarks) || {}});
   }
   // 시간외 신청 창: 이 신청을 더한 그 주의 근무시간이 52시간을 넘을 때만 한 줄. 신청 자료를 읽지 못했으면 말하지 않는다(겹침 안내가 대신 알린다). 신청을 막지 않는다.
   function attWeekNote(st, kind) {
     const iso = String(st.s || '').slice(0, 10), s = String(st.s || '').slice(11, 16), e = String(st.e || '').slice(11, 16), m = iso.slice(0, 4) + iso.slice(5, 7);
     if (!s || !e || typeof R.workWeekWith !== 'function') return '';
-    const rows = (S.att && S.att.month === m && S.att.rows) || S.raw?.data?.attendance?.overtime?.days || [], row = d8 => rows.find(x => x.date === d8);
+    const rows = whRows(S.att && S.att.rows), row = d8 => rows.find(x => x.date === d8);
     const w = R.workWeekWith({date: iso, item: kind, time: `${s}~${e}`, infosOf: myAppInfos, rows, holidays: whHolidays(m), today: today().replace(/-/g, ''), punchOf: d8 => { const r = row(d8); return r ? {come: r.come || '', leave: r.leave || ''} : null; }, marks: (S.settings && S.settings.whMarks) || {}});
     return w && w.total > 52 ? `이 신청을 더하면 ${w.range} 근무시간이 ${w.total}시간입니다(주 52시간 초과).` : '';
   }
@@ -68,12 +75,11 @@
     if (end < mon) return {none: true};
     const [apps, hol] = await Promise.all([Promise.race([loadApps().catch(() => null), wait(12000).then(() => null)]), typeof GW.holidays === 'function' ? Promise.race([GW.holidays({from: d8(mon), to: d8(end)}).catch(() => null), wait(8000).then(() => null)]) : null]);
     if (!apps || currentKey !== owner) return null;
-    const at = (S.raw && S.raw.data && S.raw.data.attendance) || {}, rows = new Map(); // 뒤에 넣은 것이 이긴다: 최근 30일(어제까지) → 근태 화면의 달 → 이번 달(오늘 지문 포함)
-    for (const l of [at.overtime && at.overtime.days, S.att && S.att.rows, at.days]) for (const r of Array.isArray(l) ? l : []) if (r && r.date) rows.set(r.date, r);
+    const rows = new Map(whRows(S.att && S.att.rows).map(r => [r.date, r]));
     let miss = 0;
     for (let d = mon; d <= end; d = attShiftIso(d, 1)) if (!rows.has(d8(d)) && (myAppInfos(d8(d)) || []).some(x => !x.pending && (!x.start || x.start === d8(d)) && /휴일근무|연장근무|조기근무|시간외|근무일대체|휴일대체/.test(x.item || ''))) miss++;
-    const w = R.workWeekTo({mon: d8(mon), until: d8(end), infosOf: myAppInfos, rows: [...rows.values()], holidays: [...(Array.isArray(hol) ? hol : []), ...whHolidays(month)], today: d8(t), punchOf: d => { const r = rows.get(d); return r ? {come: r.come || '', leave: r.leave || ''} : null; }, marks: (S.settings && S.settings.whMarks) || {}});
-    return w && {...w, unsure: w.unsure + miss, end, ...(Array.isArray(hol) ? {} : {noHol: true})}; // noHol: 재단 휴일 목록을 읽지 못해 법정 공휴일만 뺐다
+    const w = R.workWeekTo({mon: d8(mon), until: d8(end), infosOf: myAppInfos, rows: [...rows.values()], holidays: [...(Array.isArray(hol) ? hol : []), ...whHolidays(month)], today: d8(attShiftIso(end, 1)), punchOf: d => { const r = rows.get(d); return r ? {come: r.come || '', leave: r.leave || ''} : null; }, marks: (S.settings && S.settings.whMarks) || {}});
+    return w && {...w, unsure: w.unsure + miss, miss, end, ...(Array.isArray(hol) ? {} : {noHol: true})}; // noHol: 재단 휴일 목록을 읽지 못해 법정 공휴일만 뺐다
   }
   // 화면 상태(이 브라우저 탭 안에서만): 강조한 항목, 펼친 주차, 막대 애니메이션을 마지막으로 보여 준 달
   const whUi = {hl: '', open: {}, shown: ''};
