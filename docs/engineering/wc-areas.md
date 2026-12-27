@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | report | policy | outlook | monitor |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 11 | 43 | 20 | 3 | 15 | 49 | 6 | 14 | 15 | 14 | 9 | 8 |  | 5 |
+| **core** | · | 11 | 43 | 20 | 3 | 15 | 49 | 6 | 14 | 15 | 14 | 7 | 8 |  | 5 |
 | **home** | 47 | · | 17 | 10 | 3 | 5 | 5 | 1 | 1 | 6 |  |  | 2 | 3 |  |
 | **todo** | 54 | 7 | · |  |  | 3 | 11 | 2 | 1 |  |  |  | 1 |  |  |
 | **schedule** | 37 | 3 | 2 | · |  |  | 3 |  | 2 | 3 |  |  |  |  |  |
@@ -46,7 +46,7 @@
 | outlook | 7 | 5 | 0 | 0 | 2 |
 | monitor | 12 | 10 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (212)
+## 뼈대(core)가 기능 영역을 부르는 곳 (210)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -115,8 +115,6 @@
 | `polMemoInput` | policy/modes.js | core/events.js |
 | `polSecChange` | policy/modes.js | core/events.js |
 | `vPolicy` | policy/modes.js | core/views.js |
-| `briefExportText` | report/report-state.js | core/overlays.js |
-| `briefHtml` | report/report-state.js | core/overlays.js |
 | `reportEditorSync` | report/report-state.js | core/events.js |
 | `reportEnsure` | report/report-state.js | core/views.js |
 | `reportState` | report/report-state.js | core/events.js |
@@ -685,12 +683,10 @@
 
 ### report: 흐름·보고의 실적·현황, 보고서 작성, 점검·브리핑 및 홈 브리핑 출력
 
-공개 이름 9개.
+공개 이름 7개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
-| `briefExportText` | report/report-state.js | core |
-| `briefHtml` | report/report-state.js | core |
 | `reportEditorSync` | report/report-state.js | core |
 | `reportEnsure` | report/report-state.js | core |
 | `reportState` | report/report-state.js | core |

@@ -213,13 +213,16 @@ test('메뉴가 등록한 자리(NAV_AT)도 뒤로·앞으로 되살리고, 저�
   await h.go('mail'); await h.back(); assert.equal(h.S.view, 'approval', '자리를 적지 못해도 메뉴는 오간다');
 });
 
-test('정책 동향 묶음을 늦게 받아도 보던 자리를 되살린다', async () => {
-  const reg = h => { h.ctx.NAV_AT.policy = {at: () => h.S.tab || 'all', put: v => { h.S.tab = v; }}; };
+for (const view of ['policy', 'overview', 'report']) test(view + ' 화면 묶음을 늦게 받아도 보던 자리를 되살린다', async () => {
+  const reg = h => { h.ctx.NAV_AT[view] = {at: () => h.S.tab || 'all', put: v => { h.S.tab = v; }}; };
   const a = makeHarness('home'); reg(a);
-  await a.go('policy'); await a.act(() => { a.S.tab = 'stat'; });
-  const h = makeHarness('policy', {entries: a.tape, at: a.pos}), n = h.tape.length;
+  await a.go(view); await a.act(() => { a.S.tab = 'stat'; });
+  const h = makeHarness(view, {entries: a.tape, at: a.pos}), n = h.tape.length;
   h.ctx.navAfter(h.tape[h.pos].bwyfgwNav); await h.auto(() => {});
   assert.equal(h.tape[h.pos].bwyfgwNav.place.x, 'stat', '받기 전에는 칸을 덮지 않는다');
+  await h.act(() => {}); assert.equal(h.tape.length, n, '[다시 시도]를 눌러도 칸이 늘거나 자리가 사라지지 않는다');
+  const o = makeHarness(view, {entries: a.tape, at: a.pos}); o.ctx.navAfter({...o.tape[o.pos].bwyfgwNav, u: '다른사람'}); reg(o); o.ctx.currentKey = '나';
+  assert.equal(o.ctx.navLateSet(), null); assert.equal(o.S.tab, undefined, '받는 사이 계정이 바뀌면 앞 계정의 자리를 넣지 않는다');
   await h.auto(() => reg(h)); assert.equal(h.S.tab, 'stat'); assert.equal(h.tape.length, n); assert.equal(h.tape[h.pos].bwyfgwNav.place.x, 'stat');
 });
 

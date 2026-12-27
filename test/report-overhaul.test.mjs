@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   reportRangeCalc, reportPeriodSummary, reportBudgetRows, reportNextItems, reportPolicyItems,
-  reportBuildStructured, reportParseForHwpx, reportBuildXlsxSheets, reportAiPrompts, reportDiffLines, reportNativeBriefing,
+  reportBuildStructured, reportParseForHwpx, reportBuildXlsxSheets, reportDiffLines, reportNativeBriefing,
 } from '../src/live/report-model.mjs';
 import {docExportReportHwpx, docExportXlsxSheets} from '../src/live/doc-export.mjs';
-import {teamAreaOfTitle, TEAM_AREAS} from '../src/live/agent-team.mjs';
+import {teamAreaOfTitle, TEAM_AREAS, reportAiPrompts} from '../src/live/agent-team.mjs';
 
 const NOW = new Date('2026-12-28T01:00:00Z'); // KST 2026-12-28 10:00
 

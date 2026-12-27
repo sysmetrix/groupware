@@ -39,11 +39,14 @@
   // 그린 뒤에 되살린다: 다시 읽을 것과 오른쪽에 열려 있던 원본. 정책 동향 묶음을 아직 받지 못했으면 받은 뒤 첫 그리기에서 한다(navCommit).
   const navAfter = (n, m = {}) => {
     const p = n.place, r = NAV_AT[p.v];
-    navLate = p.x !== undefined && p.v === 'policy' && !r ? n : null;
+    navLate = p.x !== undefined && ['policy', 'overview', 'report'].includes(p.v) && !r ? n : null; // 화면 묶음을 아직 받지 못한 화면
     if (p.b && typeof budgetPlaceShow === 'function') budgetPlaceShow();
     if (p.x !== undefined && r && r.then) navTry(() => r.then(p.x, m.x));
     if (p.o && p.o[1] && m.pane && m.pane.url) openUrl(m.pane.url, {title: m.pane.title});
   };
+  // 화면 묶음을 막 받았을 때: 첫 그리기 전에 자리를 넣어 기본 기간으로 먼저 조회하지 않게 한다.
+  function navLateSet() { const n = navLate; if (!n || S.view !== n.place.v || !NAV_AT[n.place.v]) return null; navLate = null; if (navOwn(n) !== n) return null; /* 받는 사이 계정이 바뀌었다 */ navSet(n, {}); return n; }
+  const navIndex = () => (navCur ? navCur.i : 0);
   const navSig = p => JSON.stringify(p);
   const navNow = () => ({top: $('#main')?.scrollTop || 0, open: typeof BM === 'object' && BM.open ? [...BM.open] : []});
   const navSave = (n, more) => { navMem.set(n.id, {...navMem.get(n.id), ...more}); if (navMem.size > 100) navMem.delete(navMem.keys().next().value); };
@@ -80,7 +83,7 @@
     const left = navPend, act = navAct;
     navPend = null; navAct = false;
     if (!left || !navCur || !S.open || navBack) return;
-    if (navLate) { const n = navLate; if (act || S.view !== 'policy') navLate = null; else { if (NAV_AT.policy) { navLate = null; navSet(n, {}); renderMain(); navAfter(n); } return; } }
+    if (navLate) { const n = navLate, v = n.place.v; if ((act && NAV_AT[v]) || S.view !== v) navLate = null; /* 받지 못해 [다시 시도]를 누른 것은 자리를 바꾼 일이 아니다 */ else { if (NAV_AT[v]) { navLate = null; navSet(n, {}); renderMain(); navAfter(n); } return; } }
     if (navOwn(navCur) !== navCur) { navMem.clear(); navWrite(navPlace(), navCur.i, true); return; } // 계정이 바뀌었다: 앞 계정에서 본 것을 모두 버린다
     const place = navPlace(), was = navCur.place, same = navSig(place) === navSig(was), sameView = place.v === was.v, pane = navPane();
     const soft = place.b && typeof budgetPlaceSoft === 'function' ? budgetPlaceSoft() : undefined; // null: 되살리는 자료를 읽는 중
