@@ -16,6 +16,7 @@ function worker(kpiTabs) {
     chrome: {
       action: { onClicked: { addListener() {} } },
       runtime: { getURL: () => panel, onMessage: { addListener: (fn) => { listener = fn; } } },
+      scripting: { executeScript: async () => [{ result: "current-gw" }] },
       tabs: {
         get: async () => ({ url: "https://gw.bwyf.or.kr/", windowId: 1 }),
         query: async () => kpiTabs,
@@ -43,10 +44,10 @@ test("KPI 세션이 없거나 탭을 구분할 수 없으면 읽지 않는다", 
 test("선택했던 탭에만 부서 상세를 요청하고 일반 웹 페이지의 요청은 막는다", async () => {
   const session = worker([tab(2), tab(3)]);
   assert.equal(session.listener(request, { url: "https://gw.bwyf.or.kr/" }, () => {}), false);
-  const response = await send(session.listener, { ...request, dept: "demo", kpiTab: 3, visibleOnly: true });
+  const response = await send(session.listener, { ...request, dept: "demo", kpiTab: 3, program: "selected-program" });
   assert.equal(response.kpiTab, 3);
   assert.equal(session.calls[0][0], 3);
-  assert.equal(session.calls[0][1].visibleOnly, true);
+  assert.equal(session.calls[0][1].program, "selected-program");
   assert.equal(session.calls[0][2].frameId, 0);
 });
 
@@ -66,4 +67,11 @@ test("KPI 계약이 실패하거나 다른 출처를 실적 링크로 보내면 
   response = { status: 200, ok: true, url: "https://bwyf-kpi.vercel.app/api/personal/month-close",
     json: async () => ({ version: 1, items: [{ href: "https://example.org/kpi" }] }) };
   assert.equal((await invoke(request)).code, "LAYOUT");
+});
+
+test("GW 탭의 계정이나 문서 세션이 바뀌면 KPI와 문서를 조회하지 않는다", async () => {
+  const session = worker([tab(2)]);
+  const result = await send(session.listener, { ...request, gwMarker: "different-gw", kpiTab: 2 });
+  assert.equal(result.code, "GW_CHANGED");
+  assert.equal(session.calls.length, 0);
 });
