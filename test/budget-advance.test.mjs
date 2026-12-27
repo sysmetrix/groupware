@@ -66,12 +66,12 @@ test('한글용 표: 특수문자를 막고 숫자는 쉼표·둘째 자리', ()
   const c = R.budgetSheetRich(R.budgetSheet({title: '<b>', labels: ['사업'], lines: [{cells: ['<img src=x>'], budget: 1234567, executed: 1234567}]}));
   assert.doesNotMatch(c.html, /<img|<b><b>/); assert.match(c.html, /<td align="right">1,234,567<\/td>/); assert.match(c.text, /1,234,567\t1,234,567\t100\.00\t0/);
 });
-test('자동 새로고침은 예산 화면을 보는 동안 자료를 비우지 않고, 떠날 때 비운다', () => {
-  assert.match(read('wc/core/data.js'), /deferBudgetInvalidation: deferRender \|\| \(silent && !!S\.open && S\.view === 'budget'\)/);
-  assert.match(read('wc/core/timers-keys.js'), /if \(!auto \|\| S\.view !== 'budget'\) applyDeferredBudgetInvalidation\(\)/); assert.match(read('wc/core/timers-keys.js'), /applyPendingRefresh\(\{auto: true\}\)/);
+test('자동 새로고침은 보고 있는 사업 상세의 자료를 떠날 때 갱신한다', () => {
+  assert.match(read('wc/core/data.js'), /deferBudgetInvalidation: deferRender \|\| \(silent && !!S\.open && S\.view === 'budget' && S\.budget\?\.mode === 'detail'\)/);
+  assert.match(read('wc/core/timers-keys.js'), /if \(!auto \|\| S\.view !== 'budget' \|\| S\.budget\?\.mode !== 'detail'\) applyDeferredBudgetInvalidation\(\)/); assert.match(read('wc/core/timers-keys.js'), /applyPendingRefresh\(\{auto: true\}\)/);
   const v = read('wc/core/views.js'), i = v.indexOf('  function viewDefaults(v) {'), fn = v.slice(i, v.indexOf('\n  }\n', i) + 5);
   const run = to => { let n = 0; vm.runInNewContext(fn + `;viewDefaults('${to}')`, {S: {}, applyDeferredBudgetInvalidation: () => { n++; }, today: () => '2026-12-22'}); return n; };
-  assert.equal(run('home'), 1); assert.equal(run('budget'), 1, '다른 화면에서 들어올 때도 옛 자료를 남기지 않는다');
+  assert.equal(run('home'), 1); assert.equal(run('budget'), 1, '다른 화면에서 들어올 때도 미룬 갱신을 반영한다');
 });
 test('새해: 자료가 아직 없는 것과 읽기 실패를 다르게 말한다', () => {
   assert.match(homeBudgetLine({cards: homeBudgetCards([{project: 'P', rows: []}])}).text, /아직 그룹웨어에 없습니다/);

@@ -25,8 +25,8 @@
       else {
         const sameAccount = !S.userKey || (returnedOwner || refreshOwner) === S.userKey;
         deferRender = silent && sameAccount && isUserBusy();
-        // 자동 새로고침이 보고 있는 결의 내역을 닫지 않게, 예산 화면을 떠날 때 비운다.
-        ingest(raw, {silent: silent && sameAccount, deferBudgetInvalidation: deferRender || (silent && !!S.open && S.view === 'budget')});
+        // 보고 있는 사업 상세와 결의 내역은 화면을 떠날 때 갱신한다.
+        ingest(raw, {silent: silent && sameAccount, deferBudgetInvalidation: deferRender || (silent && !!S.open && S.view === 'budget' && S.budget?.mode === 'detail')});
         loadForms();
       }
       S.notLoadedTries = 0; S.notLoadedLogged = false;
@@ -72,7 +72,10 @@
   }
   // 새로고침·페이지 이동 때 진행 중이던 요청이 끊기는 것은 오류가 아니다. 떠나는 중에 나온 '연결 끊김' 메시지는 기록하지 않는다(설정의 '확인이 필요합니다'가 거짓으로 뜨지 않게).
   let leavingAt = 0;
-  if (typeof window === 'object' && window && typeof window.addEventListener === 'function') { const leave = () => { leavingAt = Date.now(); }; window.addEventListener('beforeunload', leave); window.addEventListener('pagehide', leave); }
+  const bootListeners = typeof AbortController === 'function' ? new AbortController() : null;
+  function bootListenerOptions(capture = false) { return {capture, signal: bootListeners?.signal}; }
+  function stopBootListeners() { bootListeners?.abort(); }
+  if (typeof window === 'object' && window && typeof window.addEventListener === 'function') { const leave = () => { leavingAt = Date.now(); }; window.addEventListener('beforeunload', leave, bootListenerOptions()); window.addEventListener('pagehide', leave, bootListenerOptions()); }
   const leaveNoise = msg => leavingAt > 0 && Date.now() - leavingAt < 3000 && /Failed to fetch|NetworkError|Load failed|aborted|Failed to execute 'fetch'/i.test(String(msg));
   function logError(where, msg) { if (leaveNoise(msg)) return; S.errors = [...(S.errors || []), {at: Date.now(), where, msg: String(msg).slice(0, 300)}].slice(-30); store.set('errors', S.errors); }
   // 화면을 열 때 따로 읽는 자료(카드·세금계산서·자원·ToDo·원장)의 모양을 검사하고 결과를 진단에 남긴다. 검사 함수가 없으면 문제없음으로 본다.
@@ -114,8 +117,9 @@
     // During a silent refresh, keep the currently rendered ledger intact until the deferred
     // refresh is applied; otherwise its still-visible controls could dereference null.
     if (S.budget) {
-      if (options.deferBudgetInvalidation) S.budget.refreshInvalidationPending = true;
-      else invalidateBudgetRefresh();
+      const keep = !!(options.silent && preserveApproval && !raw.sessionExpired);
+      if (keep && options.deferBudgetInvalidation) S.budget.refreshInvalidationPending = S.budget.forceAll = true;
+      else invalidateBudgetRefresh(keep);
     }
     syncLocal();
     if (!preserveApproval) resetApproval();
@@ -150,19 +154,21 @@
     if (typeof hookIngest === 'function') hookIngest(raw, a, fresh);
     notifyNew(fresh.filter(x => x.priority === 'high'));
   }
-  function invalidateBudgetRefresh() {
+  function budgetWithinRefreshWindow(at) { const age = Date.now() - new Date(at).getTime(); return age >= 0 && age < 600000; }
+  function invalidateBudgetRefresh(keep = false) {
     const b = S.budget;
     if (!b) return;
     b.refreshInvalidationPending = false;
-    if (typeof budgetPlanForget === 'function') budgetPlanForget();
+    if (typeof budgetPlanForget === 'function') budgetPlanForget(keep);
     // 결의 내역을 보던 중이면 새 자료로 같은 과목·달·찾던 말을 다시 연다
     if (S.view === 'budget' && b.mode === 'detail' && b.budgetTab === 'ledger' && b.ledger && !b.pendingLedger) { b.pendingLedger = b.ledger.bgtCd; b.keep = {l: b.ledger.bgtCd, r: '', month: b.month || '', ledgerQuery: b.ledgerQuery || '', ledgerPage: b.ledgerPage || 1}; }
     b.generation = (b.generation || 0) + 1; b.seq++; b.mreq = (b.mreq || 0) + 1; b.allReq = (b.allReq || 0) + 1;
-    b.full = null; b.table = null; b.ledger = null; b.monthly = null; b.all = null; b.allRecs = null;
+    b.full = null; b.table = null; b.ledger = null; b.monthly = null;
+    if (!keep || !budgetWithinRefreshWindow(b.all?.at || b.allAsOf)) { b.all = null; b.allRecs = null; b.allAsOf = ''; }
     b.busy = false; b.monthlyBusy = false; b.allBusy = false; b.allErr = ''; b.forceAll = true;
   }
   function applyDeferredBudgetInvalidation() {
-    if (S.budget && S.budget.refreshInvalidationPending) invalidateBudgetRefresh();
+    if (S.budget && S.budget.refreshInvalidationPending) invalidateBudgetRefresh(true);
   }
   // ----- 내 일 / 참고 구분 (user rules on top of the analyzer's defaults) -----
   const RULE_KIND = {myReceipt: '내 접수 대기', deptWaiting: '부서 접수 대기', distWaiting: '배부 대기', sendWaiting: '발송 대기', viewing: '열람문서', notice: '공지', mailShared: '받은 자료 메일', mailUnread: '안 읽은 메일', mailReply: '답장 확인 메일', mailAsk: '답장 기록이 없는 요청 메일', leave: '휴가 안내'};

@@ -52,7 +52,7 @@
     GV.wait.push(mk); gvPump();
   }
   async function gvPump() {
-    if (!GV.bound) { GV.bound = true; const back = () => { if (document.hidden) return; gvBack(); gvPump(); }; document.addEventListener('visibilitychange', back); window.addEventListener('focus', back); }
+    if (!GV.bound) { GV.bound = true; const back = () => { if (document.hidden) return; gvBack(); gvPump(); }; const bootOptions = typeof bootListenerOptions === 'function' ? bootListenerOptions() : undefined; document.addEventListener('visibilitychange', back, bootOptions); window.addEventListener('focus', back, bootOptions); }
     if (GV.run || !GV.wait.length || document.hidden) return; // 가려진 탭에서는 구글이 화면을 그리지 않는다. 다시 보일 때 이어서 읽는다.
     const mk = GV.wait.shift(), run = GV.run = {mk}, s = GV.m[mk]; // run: 이 읽기의 표. 계정·설정이 바뀌면 새것으로 갈리므로, 늦게 온 옛 답은 버린다(설정을 바꿨다 되돌려도)
     let r = {ok: false, error: 'failed'};

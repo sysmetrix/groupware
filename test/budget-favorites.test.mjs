@@ -87,19 +87,20 @@ test('다른 화면에서 같은 사업의 다른 세목·사업 전체를 누�
 });
 
 test('전체 새로고침은 내 사업 자료도 비우고, 보던 결의 내역을 다시 열게 한다', () => {
-  const src = cut(read('wc/core/data.js'), '  function invalidateBudgetRefresh()', '  function applyDeferredBudgetInvalidation()'), plan = cut(read('wc/budget/plan.js'), '  function budgetPlanForget()', '\n');
-  const S = {view: 'budget', budget: {seq: 1, mode: 'detail', budgetTab: 'ledger', month: '03', ledger: {bgtCd: '__ALL'}}}, BP = {rows: {a: 1}, basis: {a: 1}, ledger: {a: 1}, err: {a: 1}};
-  runInNewContext(plan + '\n' + src + ';invalidateBudgetRefresh()', {S, BP});
-  assert.deepEqual(BP, {rows: {}, basis: {}, ledger: {}, err: {}}); assert.equal(S.budget.pendingLedger, '__ALL'); assert.equal(S.budget.keep.month, '03'); assert.equal(S.budget.ledger, null);
+  const src = cut(read('wc/core/data.js'), '  function invalidateBudgetRefresh(', '  function applyDeferredBudgetInvalidation()'), plan = cut(read('wc/budget/plan.js'), '  const BP =', '  function budgetBasis(');
+  const S = {view: 'budget', budget: {seq: 1, mode: 'detail', budgetTab: 'ledger', month: '03', ledger: {bgtCd: '__ALL'}}};
+  const BP = runInNewContext(plan + '\n' + src + ';for (const m of [BP.rows, BP.basis, BP.ledger, BP.err, BP.busy]) m.a = 1; invalidateBudgetRefresh(); BP;', {S});
+  for (const m of [BP.rows, BP.basis, BP.ledger, BP.err, BP.busy]) assert.deepEqual(Object.keys(m), []);
+  assert.equal(S.budget.pendingLedger, '__ALL'); assert.equal(S.budget.keep.month, '03'); assert.equal(S.budget.ledger, null);
 });
 
 test('읽는 중에 새로고침으로 비워져도 과목부터 다시 읽고, 끝없이 다시 그리지 않는다', async () => {
-  const plan = read('wc/budget/plan.js'), waits = [], BM = {loading: new Set()}, S = {view: 'budget', budget: {}, settings: {budget: [pin('가1111')]}};
+  const plan = read('wc/budget/plan.js'), waits = [], S = {view: 'budget', budget: {}, settings: {budget: [pin('가1111')]}};
   let draws = 0, asked = 0;
-  const ctx = {S, BM, currentKey: 'U', GW: {budgetProject: async () => { asked++; return {year: 2026, rows: ROWS.filter(r => r.code === '가1111'), rowCount: 3}; }, budgetLedger: () => new Promise(r => waits.push(() => r({rows: []})))}, logError() {}, budgetMode: () => 'mine', renderMain: () => { if (++draws > 50) throw new Error('다시 그리기가 끝나지 않는다'); ctx.bmEnsure(); }};
+  const ctx = {S, currentKey: 'U', GW: {budgetProject: async () => { asked++; return {year: 2026, rows: ROWS.filter(r => r.code === '가1111'), rowCount: 3}; }, budgetLedger: () => new Promise(r => waits.push(() => r({rows: []})))}, logError() {}, budgetMode: () => 'mine', renderMain: () => { if (++draws > 50) throw new Error('다시 그리기가 끝나지 않는다'); ctx.bmEnsure(); }};
   runInNewContext([cut(plan, '  const BP = {', '  function budgetBasis('), cut(plan, '  function bpRows(', '  // 편집기의'), cut(plan, '  async function bpLoadLedger(', '  const bpAllPlans ='), cut(home, '  const bmPins =', '\n'), cut(home, '  function bmEnsure()', '  function bmMineData()'), ';Object.assign(globalThis, {bmEnsure, budgetPlanForget, BP});'].join('\n'), ctx);
   const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
   ctx.bmEnsure(); await settle(); ctx.budgetPlanForget();
   while (waits.length) { waits.shift()(); await settle(); }
-  assert.ok(draws <= 3, '다시 그리기 ' + draws + '회'); assert.equal(asked, 2); assert.ok(ctx.BP.rows['P|가1111'] && ctx.BP.ledger['P|가1111']); assert.equal(BM.loading.size, 0);
+  assert.ok(draws <= 3, '다시 그리기 ' + draws + '회'); assert.equal(asked, 2); assert.ok(ctx.BP.rows['P|가1111'] && ctx.BP.ledger['P|가1111']); assert.equal(ctx.BP.busy['P|가1111'], null);
 });

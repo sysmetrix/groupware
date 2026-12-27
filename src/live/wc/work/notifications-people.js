@@ -30,7 +30,7 @@
   function ntfUnread() { try { return NTF.items ? NTF.items.filter(x => !x.read).length : null; } catch { return null; } }
   let ntfBgAt = 0;
   // 다른 탭에서 돌아오면 30초 안에 다시 확인
-  if (typeof document === 'object' && document && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!document.hidden) ntfBgAt = Math.min(ntfBgAt, Date.now() - 150000); });
+  if (typeof document === 'object' && document && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!document.hidden) ntfBgAt = Math.min(ntfBgAt, Date.now() - 150000); }, typeof bootListenerOptions === 'function' ? bootListenerOptions() : undefined);
   async function notificationsBackground() {
     try { if (NTF.loading || S.view === 'notifications' || Date.now() - ntfBgAt < 180000) return; } catch { return; }
     ntfBgAt = Date.now(); const seq = NTF.seq, owner = currentKey;

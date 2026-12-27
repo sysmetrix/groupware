@@ -400,7 +400,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
       const body = pv.querySelector('.td-pv-b'), fr = document.createElement('iframe');
       fr.title = x.name; fr.src = v.url; fr.setAttribute('referrerpolicy', 'same-origin');
       // 뷰어 안을 누른 뒤에도 Esc로 닫히게(같은 출처라 키를 들을 수 있다)
-      fr.addEventListener('load', () => { try { fr.contentWindow.addEventListener('keydown', e => { if (e.key === 'Escape') todoPreviewClose(); }); } catch {} });
+      fr.addEventListener('load', () => { try { fr.contentWindow.addEventListener('keydown', e => { if (e.key === 'Escape') todoPreviewClose(); }, typeof bootListenerOptions === 'function' ? bootListenerOptions() : undefined); } catch {} });
       body.replaceChildren(fr);
     } catch (e) {
       if (seq !== todoPvSeq || !pv.isConnected) return;
