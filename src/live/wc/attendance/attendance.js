@@ -103,7 +103,7 @@
       return [ymd(s) + (e && e !== s ? '~' + ymd(e).slice(5) : ''), s.length === 8 ? DOW[new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8))).getUTCDay()] : '', kind(u), dd == null ? '확인 불가' : fmtDays(dd), info, nos[i] ? `${nos[i].docNo}\n(${dot(nos[i].date)})` : Array.isArray(docs) ? '' : '확인 불가', String(u.title || '').trim(), u.approved === true ? '결재 완료' : u.approved === false ? '진행 중' : '확인 불가'];
     });
     const who = S.raw?.principal?.name || '', year = lv?.year || String(R.kstNow(new Date()).y), p = R.kstNow(new Date());
-    const sum = Number.isFinite(lv?.granted) ? `받은 연차 ${fmtDays(lv.granted)} · 사용 ${fmtDays(lv.used)} · 남은 연차 ${fmtDays(lv.remaining)}${leaveTypesText(lv) ? ' (' + leaveTypesText(lv) + ')' : ''}` : '';
+    const sum = Number.isFinite(lv?.granted) ? `받은 연차 ${fmtDays(lv.granted)} · ${leaveUsedText(lv)} · 남은 연차 ${fmtDays(lv.remaining)}${leaveTypesText(lv) ? ' (' + leaveTypesText(lv) + ')' : ''}` : '';
     const noDoc = Array.isArray(docs) ? '' : ' · 문서번호는 조회하지 못했습니다';
     const partial = Number.isFinite(lv?.usedCount) && lv.usedCount > all.length ? ` · 전체 ${lv.usedCount}건 중 최근 조회된 ${all.length}건 기준` : '';
     return {sel, count: list.length, who, year, table: {title: `${year}년 연차·휴가 사용 내역${sel ? ' – ' + sel : ''}${who ? ' (' + who + ')' : ''}`, sub: [sum, `${p.y}. ${p.m}. ${p.d}. 기준 · ${list.length}건${partial}${noDoc} · GW 비서에서 내려받음`].filter(Boolean), head: ['날짜', '요일', '구분', '기간', '시간·장소·사유', '문서번호(일자)', '제목', '상태'], widths: [13, 5, 12, 11, 13, 17, 16, 10], center: [0, 1, 2, 3, 5, 7], sheet: '연차 사용 내역', rows}};
@@ -121,10 +121,12 @@
     return dt ? R.leaveUpcoming(lv?.upcoming, dt.apps, dt.me, today()) : lv?.upcoming || [];
   }
   const attUpDays = u => (u.days == null ? '' : ' ' + fmtDays(u.days));
+  // 원장의 '사용'은 결재 중인 휴가까지 뺀 값이다(홈의 '사용'은 결재 끝난 것만). 포함한 만큼을 함께 적는다.
+  const leaveUsedText = lv => `사용 ${fmtDays(lv?.used)}${lv?.breakdown?.inApproval > 0 ? `(결재 중 ${fmtDays(lv.breakdown.inApproval)} 포함)` : ''}`;
   // 연차 요약 한 줄. 종류별 잔여와 월별 사용은 누르면 바로 아래에 펼친다.
   function attLeaveLine(lv, open) {
-    const up = attUpcoming(lv), wait = lv?.breakdown?.inApproval;
-    const wf = welfareText(lv), bits = [wf === '복지휴가 확인 불가' ? wf : wf ? `별도 ${wf}` : '', Number.isFinite(lv?.granted) ? `부여 ${fmtDays(lv.granted)} · 사용 ${fmtDays(lv?.used)}` : '', wait > 0 ? `결재 중 ${fmtDays(wait)}` : '', up.length ? `다음 휴가 ${ymd8(up[0].start).slice(5).replace('-', '/')} ${up[0].kind}${attUpDays(up[0])}${up[0].approved ? '' : '(결재 중)'}${up.length > 1 ? ` 외 ${up.length - 1}건` : ''}` : ''].filter(Boolean);
+    const up = attUpcoming(lv);
+    const wf = welfareText(lv), bits = [wf === '복지휴가 확인 불가' ? wf : wf ? `별도 ${wf}` : '', Number.isFinite(lv?.granted) ? `부여 ${fmtDays(lv.granted)} · ${leaveUsedText(lv)}` : '', up.length ? `다음 휴가 ${ymd8(up[0].start).slice(5).replace('-', '/')} ${up[0].kind}${attUpDays(up[0])}${up[0].approved ? '' : '(결재 중)'}${up.length > 1 ? ` 외 ${up.length - 1}건` : ''}` : ''].filter(Boolean);
     return `<div class="att-lv-line"><span class="att-today-k">${lv?.year ? esc(lv.year) + '년 ' : ''}연차</span><span><b>${Number.isFinite(lv?.remaining) ? `${fmtDays(lv.remaining)} 남음` : '잔여 확인 불가'}</b>${bits.length ? ` · ${esc(bits.join(' · '))}` : ''}</span><button type="button" class="btn sm ghost" data-act="attLvOpen" aria-expanded="${!!open}" aria-controls="attLvBox">${open ? '접기' : '종류별 잔여·월별 사용'}</button></div>`;
   }
   // v1.192: 월별 사용을 한눈에 읽히는 가로 막대 차트로 개선(사용·예정·결재 중 범례 + 월별 비례 막대).
