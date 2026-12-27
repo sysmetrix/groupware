@@ -77,8 +77,9 @@
       o.wx = null;
     } catch (e) {
       const denied = e && e.code === 1;
-      o.locNote = denied ? '위치 사용이 허용되지 않아 부천시 날씨를 보여 드립니다. 주소창 왼쪽 자물쇠에서 허용할 수 있습니다.' : auto && !stamp ? '' : '현재 위치를 확인하지 못해 부천시 날씨를 보여 드립니다.';
-      if (denied) { o.loc = {...R.OUTLOOK_DEFAULT_LOC}; store.set('outlookLoc', null); }
+      if (denied) { o.loc = {...R.OUTLOOK_DEFAULT_LOC}; store.set('outlookLoc', null); if (o.wx && o.wx.key !== olWxKey(o.loc)) { o.wx = null; olSave(); } }
+      const place = (o.loc && o.loc.name) || R.OUTLOOK_DEFAULT_LOC.name;
+      o.locNote = denied ? `위치 사용이 허용되지 않아 ${place} 날씨를 보여 드립니다. 주소창 왼쪽 자물쇠에서 허용할 수 있습니다.` : auto && !stamp ? '' : `현재 위치를 확인하지 못해 ${place} 날씨를 보여 드립니다.`;
     } finally { o.locBusy = false; }
     weatherLoad(true);
   }
@@ -92,7 +93,7 @@
     const stale = !saved || Date.now() - (saved.at || 0) > 30 * 60_000;
     if (perm === 'granted' && stale) { await weatherLocate(true); return; }
     if (perm !== 'denied' && !asked && !saved) { await weatherLocate(true); return; }
-    if (perm === 'denied' && o.loc.src === 'gps') { o.loc = {...R.OUTLOOK_DEFAULT_LOC}; store.set('outlookLoc', null); }
+    if (perm === 'denied' && o.loc.src === 'gps') { o.loc = {...R.OUTLOOK_DEFAULT_LOC}; store.set('outlookLoc', null); if (o.wx && o.wx.key !== olWxKey(o.loc)) { o.wx = null; olSave(); } }
     weatherLoad();
   }
 
@@ -121,15 +122,17 @@
   const olDow = d => '일월화수목금토'[new Date(d + 'T12:00:00Z').getUTCDay()];
   function wxChip(label, grade) { return `<span class="wx-chip wx-g${grade >= 0 ? grade : 'n'}"><i></i>${esc(label)}</span>`; }
   function weatherHomeHtml() {
-    const o = outlookState(), loc = o.loc, w = o.wx ? o.wx.data : null, gps = loc.src === 'gps';
+    const o = outlookState(), loc = o.loc, w = o.wx && o.wx.key === olWxKey(loc) ? o.wx.data : null, gps = loc.src === 'gps';
     const tools = `<div class="hm-wx-tools"><button class="wx-btn" data-act="wxLocate" aria-label="현재 위치로 다시 찾기" title="현재 위치로 다시 찾기" ${o.locBusy ? 'disabled' : ''}>${OL_LOCATE}</button><button class="wx-btn" data-act="wxRefresh" aria-label="날씨 새로 받기" title="날씨 새로 받기" ${o.wxBusy ? 'disabled' : ''}>${ic('refresh')}</button></div>`;
     const head = `<div class="hm-card-h"><h3 class="hm-card-k">날씨</h3>${tools}</div>`;
     if (!w) {
       const body = o.wxErr ? `<div class="hm-empty">${esc(o.wxErr)} <button class="hm-link" data-act="wxRefresh">다시 받기</button></div>` : `<div class="wx-skel" aria-busy="true"><i></i><i></i><i></i></div>`;
-      return `<section class="hm-card hm-wx" aria-label="날씨">${head}${body}</section>`;
+      return `<section class="hm-card hm-wx" aria-label="날씨">${head}${body}${o.locNote ? `<p class="wx-note" role="status">${esc(o.locNote)}</p>` : ''}</section>`;
     }
     const n = w.now, wx = R.outlookWx(n.code, n.isDay), td = w.days[0] || {};
-    const place = `<div class="wx-place"><b>${esc(loc.name)}</b><span class="wx-src ${gps ? 'gps' : ''}">${gps ? '현재 위치' : '기본 위치'}</span><span class="muted">${esc(n.time.slice(11, 16))} 기준${o.wxBusy ? ' · 갱신 중' : ''}</span></div>`;
+    const d0 = String(n.time || '').slice(0, 10), hm = String(n.time || '').slice(11, 16);
+    const stamp = d0 && typeof today === 'function' && d0 !== today() ? `${Number(d0.slice(5, 7))}/${Number(d0.slice(8, 10))} ${hm}` : hm;
+    const place = `<div class="wx-place"><b>${esc(loc.name)}</b><span class="wx-src ${gps ? 'gps' : ''}">${gps ? '현재 위치' : '기본 위치'}</span><span class="muted">${esc(stamp)} 기준${o.wxBusy ? ' · 갱신 중' : ''}</span></div>`;
     const hero = `<div class="wx-hero">${olIcon(wx.kind, 'big')}<div class="wx-temp">${esc(olDeg(n.temp))}</div><div class="wx-desc"><b>${esc(wx.label)}</b><span>체감 ${esc(olDeg(n.feels))} · 최고 ${esc(olDeg(td.max))} / 최저 ${esc(olDeg(td.min))}</span></div></div>`;
     const air = w.air ? `${w.air.pm10 !== null ? wxChip('미세먼지 ' + w.air.pm10Label, w.air.pm10) : ''}${w.air.pm25 !== null ? wxChip('초미세 ' + w.air.pm25Label, w.air.pm25) : ''}` : '';
     const facts = `<div class="wx-facts"><span>강수확률 <b>${esc(td.pop === null || td.pop === undefined ? '–' : td.pop + '%')}</b></span><span>습도 <b>${esc(n.hum === null ? '–' : n.hum + '%')}</b></span><span>바람 <b>${esc(n.wind === null ? '–' : n.wind + 'm/s')}</b></span>${td.sunrise ? `<span>일출 <b>${esc(td.sunrise)}</b> · 일몰 <b>${esc(td.sunset)}</b></span>` : ''}</div>`;
@@ -139,7 +142,8 @@
     const hrs = w.hours.slice(0, 12);
     const hourly = `<ul class="wx-hours" aria-label="시간별 예보">${hrs.map((h, i) => { return `<li><span class="wx-h">${i === 0 ? '지금' : h.hh + '시'}</span>${olIcon(R.outlookWx(h.code, h.day).kind)}<b class="wx-t">${esc(olDeg(h.temp))}</b><span class="wx-bar" style="--p:${h.pop || 0}%" aria-hidden="true"><i></i></span><span class="wx-pop ${h.pop >= 50 ? 'hi' : ''}">${h.pop === null ? '–' : h.pop + '%'}</span></li>`; }).join('')}</ul>`;
     const daily = `<ul class="wx-days" aria-label="3일 예보">${w.days.map((d, i) => { const dw = R.outlookWx(d.code, true); return `<li><span class="wx-dn">${i === 0 ? '오늘' : i === 1 ? '내일' : esc(olDow(d.date) + '요일')}</span>${olIcon(dw.kind)}<span class="wx-dl">${esc(dw.label)}</span><span class="wx-pop ${d.pop >= 50 ? 'hi' : ''}">${d.pop === null ? '–' : d.pop + '%'}</span><b>${esc(olDeg(d.min))} <em>/</em> ${esc(olDeg(d.max))}</b></li>`; }).join('')}</ul>`;
-    const note = o.locNote ? `<p class="wx-note" role="status">${esc(o.locNote)}</p>` : !gps ? `<p class="wx-note">현재 위치를 허용하면 지금 계신 곳의 날씨를 보여 드립니다. <button class="hm-link" data-act="wxLocate">현재 위치로 보기</button></p>` : '';
+    const errNote = o.wxErr && !o.wxBusy ? `<p class="wx-note" role="status">새로 받지 못했습니다${o.wxErr ? `(${esc(o.wxErr)})` : ''}</p>` : '';
+    const note = errNote + (o.locNote ? `<p class="wx-note" role="status">${esc(o.locNote)}</p>` : !gps ? `<p class="wx-note">현재 위치를 허용하면 지금 계신 곳의 날씨를 보여 드립니다. <button class="hm-link" data-act="wxLocate">현재 위치로 보기</button></p>` : '');
     return `<section class="hm-card hm-wx" aria-label="날씨">${head}${place}${hero}${air ? `<div class="wx-air">${air}</div>` : ''}${tip ? `<p class="wx-tip">${esc(tip)}</p>` : ''}${facts}<button type="button" class="hm-link hm-btn wx-fc-t" data-act="wxFc" aria-expanded="${fcOpen}">${fcOpen ? '예보 접기' : '3일·시간별 예보 보기'}</button>${fcOpen ? `<div class="wx-sub">${seg}</div>${tab === 'hours' ? hourly : daily}` : ''}${note}<p class="wx-src-line muted">자료: Open-Meteo(예보·공기질)</p></section>`;
   }
   HOME_ACTS.wxLocate = () => { weatherLocate(false); };

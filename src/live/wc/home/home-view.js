@@ -80,7 +80,17 @@
     out.resError = !!(res && res.err);
     out.resUnknown = !res || out.resLoading || out.resError || res.day !== t8 || !Array.isArray(res.items);
     out.resPartial = !!(res && res.partial);
-    for (const b of (!out.resUnknown && res.items) || []) { const s = String(b.start || ''), z = String(b.end || ''); if (s.slice(0, 8) === t8) out.resources.push({from: s.slice(8, 10) + ':' + s.slice(10, 12), to: z.slice(8, 10) + ':' + z.slice(10, 12), label: b.label, kind: 'car'}); }
+    const hmOf = x => (x.length >= 12 ? x.slice(8, 10) + ':' + x.slice(10, 12) : '');
+    const dayRel = (d8, suf) => { const df = R.dayNumber(`${d8.slice(0, 4)}-${d8.slice(4, 6)}-${d8.slice(6)}`) - R.dayNumber(p.date); return df === -1 ? '어제' + suf : df === 1 ? '내일' + suf : `${+d8.slice(4, 6)}/${+d8.slice(6)}${suf}`; };
+    for (const b of (!out.resUnknown && res.items) || []) {
+      const s = String(b.start || ''), z = String(b.end || s), sd = s.slice(0, 8), ed = z.slice(0, 8);
+      if (!sd || !ed || sd > t8 || ed < t8) continue;
+      const sh = hmOf(s), zh = hmOf(z);
+      if (sd < t8 && ed === t8 && zh === '00:00') continue;
+      const from = sd < t8 ? '00:00' : sh || '00:00', to = ed > t8 ? '24:00' : zh;
+      const when = sd < t8 && ed > t8 ? `${dayRel(sd, '부터')} ~ ${dayRel(ed, '까지')}` : sd < t8 ? `${dayRel(sd, '부터')} ~ ${zh || '24:00'}` : ed > t8 ? `${sh || '00:00'} ~ ${dayRel(ed, '까지')}` : sh + (zh ? '~' + zh : '');
+      out.resources.push({from, to, when, label: b.label, kind: 'car'});
+    }
     out.events = out.timeline;
     out.teamError = team && team.err ? team.err : '';
     out.teamLoading = !!(team && team.busy);
@@ -247,9 +257,10 @@
     // 부서 사람이 띠의 줄로 보이면 '자리 비움' 글 줄은 겹치므로 뺀다.
     const railOff = homeRailOff(), laneAway = d.away.some(x => x && !x.mine);
     const tlHtml = `<section class="hm-card hm-today" aria-label="${railOff ? '다른 날 일정' : '오늘 일정'}"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">${railOff ? '그룹웨어 일정' : '근태 · 자원 일정'}</h3>${homeTeamScopeHtml(d)}</div><div id="hmRailBox">${homeRailHtml(d, dayInfo)}</div>${railOff ? '' : `${holiday ? `<div class="hm-empty">그룹웨어 휴일 정보: ${esc(holiday)} (근무 여부는 별도 확인)</div>` : ''}${tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(homeTlRow).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건 · <button class="hm-link" data-act="homeTile" data-v="schedule">일정 달력에서 보기</button></div>` : ''}` : d.scheduleUnknown || d.teamLoading || d.teamError || d.teamUnknown ? '<div class="hm-empty">일정 일부가 미확인입니다. 확인 후 다시 안내합니다.</div>' : `<div class="hm-empty">${(d.away && d.away.length) || (d.overtime && d.overtime.length) ? '조회된 그룹웨어 일정은 없고, 띠의 부재·근무는 직원 근태 기준입니다. 구글 일정은 별도로 확인하세요.' : '조회된 그룹웨어 일정이 없습니다. 구글 일정은 별도로 확인하세요.'}${typeof allowed === 'function' && allowed('googleCalendar') ? ' <button type="button" class="hm-link" data-act="homeTile" data-v="gcal">구글 캘린더 보기</button>' : ''}</div>`}${awayLine && !laneAway ? `<div class="hm-away"><span class="hm-away-k">자리 비움</span> ${esc(awayLine)}</div>` : ''}${d.teamError ? '<div class="hm-empty">직원 근태를 조회하지 못해 자리 비움 현황을 확인할 수 없습니다.</div>' : d.teamLoading ? '<div class="hm-empty">직원 근태를 확인하는 중입니다.</div>' : d.teamUnknown ? '<div class="hm-empty">직원 근태 조회 여부를 확인할 수 없습니다.</div>' : ''}${gaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}`}</section>`;
-    const resources = R.homeTimelineCompact(d.resources, 5);
+    const resAll = [...(d.resources || [])].sort((a, b) => String(a.from || '').localeCompare(String(b.from || '')));
+    const resources = {rows: resAll.slice(0, 5), more: Math.max(0, resAll.length - 5)};
     function homeResSection() { return hmOff('resources') || (!resources.rows.length && !resourceGaps.length) ? '' : resourceHtml; }
-    const resourceHtml = `<section class="hm-card hm-today hm-res" aria-label="오늘 자원 예약"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">오늘 자원 예약 (직원 전체)</h3></div>${resources.rows.length ? `<ul class="hm-tl">${resources.rows.map(r => `<li class="hm-tl-car"><span class="hm-tl-t">${esc(r.from)}${r.to ? '~' + esc(r.to) : ''}</span><span class="hm-tl-l">${esc(r.label)}</span></li>`).join('')}</ul>${resources.more ? `<div class="hm-more">외 ${resources.more}건</div>` : ''}` : resourceGaps.length ? '' : '<div class="hm-empty">조회된 자원 예약이 없습니다.</div>'}${resourceGaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}</section>`;
+    const resourceHtml = `<section class="hm-card hm-today hm-res" aria-label="오늘 자원 예약"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">오늘 자원 예약 (직원 전체)</h3></div>${resources.rows.length ? `<ul class="hm-tl">${resources.rows.map(r => `<li class="hm-tl-car"><span class="hm-tl-t">${esc(r.when || (r.from + (r.to ? '~' + r.to : '')))}</span><span class="hm-tl-l">${esc(r.label)}</span></li>`).join('')}</ul>${resources.more ? `<div class="hm-more">외 ${resources.more}건</div>` : ''}` : resourceGaps.length ? '' : '<div class="hm-empty">조회된 자원 예약이 없습니다.</div>'}${resourceGaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}</section>`;
     // v1.23: 남은 연차는 핵심 4의 근태 줄, 부서 참고는 할 일(그룹웨어 › 부서 참고)으로 옮겼다. 자동화는 만든 것이 있을 때만 보이고 관리는 설정에서 한다.
     // v1.47: 홈에서 자동화 카드를 뺐다(관리는 설정). 오른쪽은 일정 → 자원 예약 → 잔여 연차.
     // v1.81에서는 일정 0건이면 띠 대신 한 줄로 줄였으나, v1.82에서 띠를 다시 늘 그린다(지금 시각·빈 시간·부서 자리 비움을 한눈에, 사용자 요청 2026-12-07).

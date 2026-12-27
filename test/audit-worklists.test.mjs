@@ -342,7 +342,7 @@ test('할 일 화면: 같은 기한이면 중요한 일이 먼저, 한 줄 추�
   const html = c.queueRows(), at = t => html.indexOf('>' + t + '<');
   assert.ok(at('즉시건') < at('긴급건') && at('긴급건') < at('중요건') && at('중요건') < at('일반건'), '즉시 > 긴급 > 중요 > 일반');
   const top = c.vToday();
-  assert.match(top, /id="tdQuick"[^>]*placeholder="개인 할 일을 쓰고 Enter/); assert.match(top, /data-act="tdAdd"/); assert.match(top, /자세히 추가/);
+  assert.match(top, /id="tdQuick"[^>]*placeholder="개인 할 일을 쓰고 Enter/); assert.match(top, /data-act="tdAdd"/); assert.match(top, /data-act="tdNew"[^>]*>자세히<\/button>/);
   assert.doesNotMatch(c.queueRows(), /조건에 맞는 \d+건/, '조건이 없으면 건수를 쓰지 않는다');
   c.S.filter.q = '긴급건'; assert.match(c.queueRows(), /조건에 맞는 1건/); c.S.filter.q = '';
   c.S.todoSrc = 'gw'; assert.doesNotMatch(c.vToday(), /id="tdQuick"/, '그룹웨어 보기에는 개인 할 일 추가칸이 없다');

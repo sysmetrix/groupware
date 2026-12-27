@@ -102,7 +102,8 @@ export const MAX_POLICY_CHUNK_BYTES = 304 * 1024;
 // 2200KB(2026-12-26, v1.250.0): 명령줄·이벤트(v1.248)로 여유가 16KB만 남은 데다 업무 흐름 화면(계산·화면·CSS)이 약 +18KB다. 다음 수정 여유까지 40KB만 올렸다.
 // 2240KB(v1.255.0, 2026-12-26, 2200KB에서 상향: 사용자 요청 '부서 전체의 문서함으로 부서가 어떻게 운영되는지 노드로 보이는 화면'과 '만든 화면을 할 일의 기능으로' - 부서 전체(monitor/dept.js), 이어보기·결재 진행(todo/todo-chain.js, todo-route.js), 계산(route-model.mjs)과 CSS 약 +37KB, 올린 뒤 여유는 약 12KB).
 // 2264KB(v1.256.0, 2026-12-27, 2240KB에서 상향: 사용자 요청 '일정표를 인터랙티브하게', '움직이는 화면을 초기에', '홈도 움직이게' - 끌어서 넘기고 확대하는 시간 띠와 홈의 지금 흐름(todo/river.js)·자리 계산·CSS 약 +11KB. 옛 일정표 표와 CSS는 지웠다. 올린 뒤 여유는 약 15KB).
-export const MAX_SHIPPED_BUNDLE_BYTES = 2264 * 1024;
+// 2272KB(v1.259.0, 2026-12-27, 2264KB에서 상향: 조회 실패·센 범위·기준 시각을 사실대로 보이는 코드와 결재 목록 유지가 약 +13KB. 안 쓰는 CSS와 함수는 먼저 지웠다).
+export const MAX_SHIPPED_BUNDLE_BYTES = 2272 * 1024;
 export const EXTRA_MODULES = ['draft-model.mjs', 'draft-table.mjs', 'tool-share.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'recorder-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'gcal-view.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'flow-model.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'monitor-model.mjs', 'route-model.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";

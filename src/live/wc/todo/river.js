@@ -13,7 +13,8 @@
   function riverItems(list) {
     return list.filter(t => t.due || t.start).map(t => {
       const state = R.tdState(t), left = riverDay(t.due || t.start), when = state === 'done' ? '끝냄' : left < 0 ? `${-left}일 지남` : left === 0 ? '오늘까지' : left === 1 ? '내일까지' : `${left}일 남음`, tail = [state === 'doing' || (state === 'late' && t.rate > 0) ? t.rate + '%' : '', when].filter(Boolean).join(' · '), name = String(t.biz || t.title).replace(new RegExp('^' + today().slice(0, 4) + '년\\s*'), '');
-      return {id: t.id, start: t.start, due: t.due, state, rate: Number(t.rate) || 0, kind: t.kind || '', name, title: t.title, tail, move: !t.done && !t.readonly && !!t.due, w: Math.min(330, 12 + R.riverText(name) + R.riverText(t.kind) * .92 + R.riverText(tail) * .92 + 14)};
+      const kw = t.kind ? R.riverText(t.kind) * .92 + 6 : 0, nw = R.riverText(name), tw = tail ? R.riverText(tail) * .92 + 6 : 0;
+      return {id: t.id, start: t.start, due: t.due, state, rate: Number(t.rate) || 0, kind: t.kind || '', name, title: t.title, tail, move: !t.done && !t.readonly && !!t.due, kw, nw, tw, w: Math.min(330, 12 + nw + kw + tw + 14)};
     });
   }
   function riverHtml(id, items) {
@@ -36,7 +37,7 @@
       if (first) { riverListen(el, st); el.classList.add('still'); const key = S.view + '|' + id; if (RV.seen !== key && !(typeof motionOff === 'function' && motionOff()) && !$('#hm.hmx-still')) { el.classList.add('in'); setTimeout(() => el.classList.remove('in'), 1500); } RV.seen = key; }
       const px = st.px = home ? Math.max(34, w / 17) : Math.max(st.zoom === 'w' ? 44 : st.zoom === 'm' ? 20 : 7, w / {w: 16, m: 32, q: 92}[st.zoom]); if (!st.own) st.pan = riverHomeAt(w, home);
       const lay = R.riverLay(st.items, {today: today(), px, now}), at = new Map(lay.items.map(x => [String(x.id), x])), max = home ? 4 : 999, rows = Math.max(home ? 2 : 6, Math.min(max, lay.lanes)); st.lay = lay;
-      el.dataset.z = px < 15 ? 's' : px < 34 ? 'm' : 'l'; el.style.setProperty('--px', px); el.style.setProperty('--now', now); if (first && st.ask) riverAskBack(el, st); el.style.height = RV_TOP + rows * RV_ROW + 12 + (st.ask ? 64 : 0) + 'px';
+      el.dataset.z = px < 15 ? 's' : px < 34 ? 'm' : 'l'; el.style.setProperty('--px', px); el.style.setProperty('--now', now); el.style.setProperty('--w', w); if (first && st.ask) riverAskBack(el, st); el.style.height = RV_TOP + rows * RV_ROW + 12 + (st.ask ? 64 : 0) + 'px';
       el.querySelectorAll('.rv-i').forEach((b, i) => { const x = at.get(b.dataset.id); b.hidden = !x || x.lane >= max; if (b.hidden) return; b.style.top = RV_TOP + x.lane * RV_ROW + 'px'; for (const [k, v] of [['--d', x.d], ['--n', x.n], ['--e', x.end], ['--a', x.trail ? x.trail[0] : 0], ['--b', x.trail ? x.trail[1] - x.trail[0] : 0], ['--i', Math.min(i, 16)]]) b.style.setProperty(k, v); b.classList.toggle('late', x.late); b.classList.toggle('soon', x.soon); b.classList.toggle('far', !!x.trail && !x.late && !x.soon); });
       riverPan(el, st, st.pan); if (first) { void el.offsetWidth; requestAnimationFrame(() => el.classList.remove('still')); }
     }
@@ -45,8 +46,19 @@
   /** 띠를 pan(오늘 0시가 놓일 자리, px)으로 옮기고, 가려진 할 일이 몇 건인지 양쪽에 적는다. */
   const riverMove = (el, st, pan) => { st.own = true; riverPan(el, st, pan); };
   function riverPan(el, st, pan) {
-    const w = el.clientWidth, {px} = st; st.pan = Math.max(w * .6 - st.hi * px, Math.min(w * .4 - st.lo * px, pan)); el.querySelector('.rv-in').style.transform = `translateX(${st.pan.toFixed(1)}px)`;
+    const w = el.clientWidth, {px} = st; st.pan = Math.max(w * .6 - st.hi * px, Math.min(w * .4 - st.lo * px, pan)); el.style.setProperty('--pan', st.pan.toFixed(1)); el.querySelector('.rv-in').style.transform = `translateX(${st.pan.toFixed(1)}px)`;
     const max = el.classList.contains('mini') ? 4 : 999, l = st.lay.items, off = {l: l.filter(x => x.lane < max && x.end * px + x.w + st.pan < 24), r: l.filter(x => x.lane >= max || x.d * px + st.pan > w - 30)};
+    const byId = new Map(l.map(x => [String(x.id), x])), meta = new Map(st.items.map(x => [String(x.id), x]));
+    el.querySelectorAll('.rv-i').forEach(b => {
+      if (b.hidden) return;
+      const x = byId.get(b.dataset.id), m = meta.get(b.dataset.id); if (!x || !m) return;
+      const endX = x.end * px + st.pan, barL = x.d * px + st.pan, rightRem = w - (endX + 8) - 8;
+      const kw = m.kw || 0, nw = m.nw || 0, tw = m.tw || 0, needMin = Math.min(nw, 54) + tw + 12, needFull = kw + nw + tw + 12;
+      const flip = barL < w - 16 && rightRem < needMin;
+      let avail = rightRem;
+      if (flip) { const anchor = barL - 16 >= needMin ? Math.min(barL - 8, w - 8) : Math.min(endX, w - 8); b.style.setProperty('--lx', (anchor - st.pan).toFixed(1)); avail = anchor - 8; }
+      b.classList.toggle('flip', flip); b.classList.toggle('no-k', kw > 0 && avail < needFull); b.style.setProperty('--lw', Math.max(80, Math.min(330, Math.floor(avail))));
+    });
     for (const k of ['l', 'r']) { const b = el.querySelector('.rv-e.' + k), n = off[k].length; b.hidden = !n; b.textContent = k === 'l' ? `← ${n}` : `${n} →`; b.setAttribute('aria-label', `${k === 'l' ? '이전' : '이후'} 할 일 ${n}건 보기`); }
   }
   /** 초마다: 지금 시각. 분이 바뀌면 지금 선과 밀린 길도 함께 옮긴다. */
@@ -102,10 +114,14 @@
 
   // ---------- 홈의 지금 흐름: 들어가지 않아도 보이는 다가오는 일과 결재 진행 ----------
   function homeLiveHtml() {
-    if (homeOff('live')) return ''; const list = (TD.list || []).filter(t => { const n = t.due || t.start ? riverDay(t.due || t.start) : 999; return !t.done && n >= -60 && n <= 60; }), items = riverItems(list), v = todoRouteHomeView(); RV.homeRoute = v;
+    if (homeOff('live')) return ''; const list = (TD.list || []).filter(t => { const n = t.due || t.start ? riverDay(t.due || t.start) : 999; return !t.done && n >= -60 && n <= 60; }), items = riverItems(list), v = todoRouteHomeView(); RV.homeRoute = v && v.flows.length ? v : null;
     queueMicrotask(() => { todoRoutePaint($('#hmRoute'), RV.homeRoute); todoRouteHomeLoad(homeLiveRefresh); }); if (!items.length && !v) return '';
     const head = (t, act, val, go) => `<h2>${t}<button type="button" class="btn sm ghost" data-act="${act}" data-v="${val}">${go}</button></h2>`;
-    return `<section class="hm-live${items.length && v ? ' two' : ''}" aria-label="지금 흐름">${items.length ? `<div>${head('다가오는 일', 'tdView', 'timeline', '일정표')}${riverHtml('home', items)}</div>` : ''}${v ? `<div>${head(`내 문서 결재 중 ${v.flows.filter(f => f.going).length}건`, 'hmRoute', '', '결재 진행')}${todoRouteMap(v, {id: 'hmRoute', act: 'hmRoute'})}</div>` : ''}</section>`;
+    const routeTitle = v ? (v.hasMore ? `내 문서 결재 중 · 최근 상신 문서 ${v.fetched}건 중 ${v.total}건` : v.unknownMore ? `내 문서 결재 중 ${v.total}건 · 최근 상신 문서 기준` : `내 문서 결재 중 ${v.total}건`) : '';
+    const staleTxt = v && v.stale && !v.loading ? `결재선 ${v.stale}건은 새로 읽지 못했습니다${v.staleAt && typeof todoRouteHm === 'function' ? ` · ${todoRouteHm(v.staleAt)} 기준` : ''}` : '';
+    const routeNote = v ? [v.missing ? (v.loading ? '결재선을 읽는 중입니다.' : `그림에 없는 문서 ${v.missing}건`) : '', staleTxt].filter(Boolean).join(' · ') : '';
+    const routeBody = v ? (!v.total && v.hasMore ? `<p class="muted">최근 상신 문서 ${v.fetched}건 안에서는 확인되지 않았습니다. 이전 상신 문서에 남아 있을 수 있습니다.</p>` : v.flows.length ? `${todoRouteMap(v, {id: 'hmRoute', act: 'hmRoute'})}${routeNote ? `<p class="muted">${esc(routeNote)}</p>` : ''}` : `<p class="muted" role="status">${v.loading ? '결재선을 읽는 중입니다.' : '결재선을 읽지 못했습니다.'}</p>`) : '';
+    return `<section class="hm-live${items.length && v ? ' two' : ''}" aria-label="지금 흐름">${items.length ? `<div>${head('다가오는 일', 'tdView', 'timeline', '일정표')}${riverHtml('home', items)}</div>` : ''}${v ? `<div>${head(routeTitle, 'hmRoute', '', '결재 진행')}${routeBody}</div>` : ''}</section>`;
   }
   function homeLiveRefresh() { const el = S.view === 'home' && $('#hmLive'); if (el && !riverWait()) homeReplaceHtml(el, homeLiveHtml()); }
   HOME_ACTS.hmRoute = (el, v) => { todoRouteOwn().sel = v || ''; HOME_ACTS.tdView(el, 'route'); };

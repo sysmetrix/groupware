@@ -433,16 +433,12 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     const i = $('#tdQuick'); if (!i || TD.adding) return;
     const raw = i.value.trim();
     if (!raw && !(typeof todoQKind === 'function' && todoQKind() && todoQBiz())) { i.focus(); toast('할 일을 입력하세요.'); return; }
-    const sp = todoSplitQuick(raw);
+    const {sp, due, start, importance} = typeof todoQuickPlan === 'function' ? todoQuickPlan() : (() => { const sp0 = todoSplitQuick(raw), picked = ($('#tdQuickDue') || {}).value || '', due0 = ($('#tdQuickDue') || {}).dataset?.userSet ? picked : sp0.due || today(), sel = ($('#tdQuickImp') || {}).value || '0'; return {sp: sp0, due: due0, start: sp0.due === due0 && sp0.start ? sp0.start : due0, importance: sel !== '0' ? sel : sp0.imp || '0'}; })();
     const qTitle = typeof todoQuickTitle === 'function' ? todoQuickTitle(sp.title) : sp.title;
-    const picked = ($('#tdQuickDue') || {}).value || '';
-    const due = ($('#tdQuickDue') || {}).dataset?.userSet ? picked : sp.due || today();
-    const start = sp.due === due && sp.start ? sp.start : due;
-    const sel = ($('#tdQuickImp') || {}).value || '0', importance = sel !== '0' ? sel : sp.imp || '0';
     i.disabled = true; TD.adding = true;
     const r = await todoCreate({title: qTitle, due, start, importance}).finally(() => { TD.adding = false; });
     const i2 = $('#tdQuick'); if (i2) i2.disabled = false;
-    if (r.ok) { const q = $('#tdQuick'); if (q) q.value = ''; const d = $('#tdQuickDue'); if (d) { d.value = today(); delete d.dataset.userSet; if (typeof dateFieldSync === 'function') dateFieldSync('tdQuickDue'); } const c = $('#tdQuickImp'); if (c) c.value = '0'; toast(`그룹웨어 ToDo에 추가했습니다${due ? ` (${sp.start && due === sp.due && sp.start !== due ? '기간 ' + todoMd(sp.start) + '~' : '기한 '}${todoMd(due)})` : ''}${importance !== '0' ? ' · ' + R.tdImpLabel(importance) : ''}.`); }
+    if (r.ok) { const q = $('#tdQuick'); if (q) q.value = ''; const d = $('#tdQuickDue'); if (d) { d.value = today(); delete d.dataset.userSet; if (typeof dateFieldSync === 'function') dateFieldSync('tdQuickDue'); } const c = $('#tdQuickImp'); if (c) c.value = '0'; if (typeof todoAddHintSync === 'function') todoAddHintSync(); toast(`그룹웨어 ToDo에 추가했습니다${due ? ` (${sp.start && due === sp.due && sp.start !== due ? '기간 ' + todoMd(sp.start) + '~' : '기한 '}${todoMd(due)})` : ''}${importance !== '0' ? ' · ' + R.tdImpLabel(importance) : ''}.`); }
     else { const q = $('#tdQuick'); if (q && !q.value) q.value = raw; toast(r.text); } // 저장하지 못했으면 쓴 글을 되돌려 둔다
     setTimeout(() => $('#tdQuick')?.focus(), 30);
   }

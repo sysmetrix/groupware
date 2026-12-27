@@ -138,7 +138,7 @@ export function monGraph(items = [], {unknown = {}, holders = 5, changes = new M
   const agents = [...new Set(MON_SRC.map(s => s.agent))].map(id => ({id: 'agent:' + id, label: monAgentName(id), n: n(agent, 'agent:' + id)}));
   const mine = items.filter(x => holder(x) === 'hold:me'), later = items.filter(x => x.who === '내가 미룸').length;
   return {cols, agents, at, of: (x, id) => (id === 'stuck' ? oldKeys.has(x.key) : id === 'moved' ? changes.has(x.key) : !!id && Object.values(at).some(f => f(x) === id)), total: monSum(items),
-    summary: {me: n(hold, 'hold:me'), now: n(stage, 'stage:now'), other: n(stage, 'stage:other'), later, todo: monSum(mine.filter(x => x.src === 'todo')), done: n(stage, 'stage:done'), stuck: monSum(old), moved: items.filter(x => changes.has(x.key)).length, oldest: old[0] || null}};
+    summary: {me: n(hold, 'hold:me'), now: n(stage, 'stage:now'), other: n(stage, 'stage:other'), later, todo: monSum(mine.filter(x => x.src === 'todo')), nowTodo: monSum(items.filter(x => x.stage === 'now' && x.src === 'todo')), done: n(stage, 'stage:done'), stuck: monSum(old), moved: items.filter(x => changes.has(x.key)).length, oldest: old[0] || null}};
 }
 
 export const MON_NODE_H = 36, MON_NODE_GAP = 12;
