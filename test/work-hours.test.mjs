@@ -233,20 +233,20 @@ test('workWeekTo: 그 주만 until까지 표와 같은 값으로 세고, 읽지 
 });
 
 // 화면 조각의 workHoursWeek 를 지어낸 자료로 돌린다.
-async function weekOf(day, hh, mon, {last = false, apps = {}, days = [], ot = [], holidays = [], loadFail = false} = {}) {
+async function weekOf(day, hh, mon, {last = false, apps = {}, days = [], ot = [], holidays = [], loadFail = false, onlyMiss = false, asked = []} = {}) {
   const wh = await import('../src/live/work-hours.mjs');
   const src = readFileSync(new URL('../src/live/wc/attendance/work-hours.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  const code = src.slice(src.indexOf('  async function workHoursWeek('), src.indexOf('  // 화면 상태(이 브라우저 탭 안에서만)'));
+  const code = src.slice(src.indexOf('  function whRows('), src.indexOf('  // 월 경계 주(그 주 목요일')) + src.slice(src.indexOf('  async function workHoursWeek('), src.indexOf('  // 화면 상태(이 브라우저 탭 안에서만)'));
   const shift = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-  const ctx = {S: {raw: {data: {attendance: {days, overtime: {days: ot}}}}}, R: {...wh, kstNow: () => ({hh, mm: 0})}, GW: {teamPlanned: () => {}, holidays: async () => { if (!holidays) throw new Error('x'); return holidays; }}, currentKey: 'u1', today: () => day, attShiftIso: shift,
+  const ctx = {S: {raw: {data: {attendance: {days, overtime: {days: ot}}}}}, R: {...wh, kstNow: () => ({hh, mm: 0})}, GW: {teamPlanned: () => {}, holidays: async () => { asked.push(1); if (!holidays) throw new Error('x'); return holidays; }}, currentKey: 'u1', today: () => day, attShiftIso: shift,
     loadApps: async () => { if (loadFail) throw new Error('x'); return {}; }, wait: () => new Promise(() => {}), whHolidays: () => [], myAppInfos: d => (apps[d] || []).map(([item, time, start = d]) => ({item, time, start}))};
-  return new Function(...Object.keys(ctx), code + '\nreturn workHoursWeek;')(...Object.values(ctx))(mon, last);
+  return new Function(...Object.keys(ctx), code + '\nreturn workHoursWeek;')(...Object.values(ctx))(mon, last, onlyMiss);
 }
 const punches = (from, n, extra = {}) => Array.from({length: n}, (_, i) => ({date: String(Number(from) + i), come: '0900', leave: '1800', ...extra}));
 
 test('workHoursWeek: 근무가 끝나기 전에는 어제까지, 월요일 근무 중에는 none, 지난주는 일요일까지', async () => {
   const ot = punches('20261109', 5);
-  assert.deepEqual(await weekOf('2026-11-11', 10, '2026-11-09', {ot}), {total: 16, ot: 0, unsure: 0, end: '2026-11-10'});
+  assert.deepEqual(await weekOf('2026-11-11', 10, '2026-11-09', {ot}), {total: 16, ot: 0, unsure: 0, miss: 0, end: '2026-11-10'});
   assert.equal((await weekOf('2026-11-11', 19, '2026-11-09', {ot})).total, 24);
   assert.deepEqual(await weekOf('2026-11-09', 10, '2026-11-09', {ot}), {none: true});
   assert.equal((await weekOf('2026-11-18', 10, '2026-11-09', {ot, last: true})).total, 40);
@@ -260,10 +260,10 @@ test('workHoursWeek: 달·해가 바뀌는 주도 센다', async () => {
 
 test('workHoursWeek: 오늘 지문을 쓰고, 지문 기록이 없는 시간외는 신청대로 세되 그 날 수를 알리며, 재단 휴일을 뺀다', async () => {
   const apps = {20261110: [['연장근무', '18:00~21:00']]};
-  assert.deepEqual(await weekOf('2026-11-10', 20, '2026-11-09', {apps, ot: punches('20261109', 1), days: punches('20261110', 1, {leave: '1900'})}), {total: 17, ot: 1, unsure: 0, end: '2026-11-10'});
-  assert.deepEqual(await weekOf('2026-11-11', 10, '2026-11-09', {apps}), {total: 19, ot: 3, unsure: 1, end: '2026-11-10'});
+  assert.deepEqual(await weekOf('2026-11-10', 20, '2026-11-09', {apps, ot: punches('20261109', 1), days: punches('20261110', 1, {leave: '1900'})}), {total: 17, ot: 1, unsure: 0, miss: 0, end: '2026-11-10'});
+  assert.deepEqual(await weekOf('2026-11-11', 10, '2026-11-09', {apps}), {total: 19, ot: 3, unsure: 1, miss: 1, end: '2026-11-10'});
   // 일요일 근무일대체의 기록이 아직 생기지 않은 월요일 새벽에도 지난주를 답한다
-  assert.deepEqual(await weekOf('2026-11-16', 0, '2026-11-09', {last: true, apps: {20261115: [['근무일대체', '09:00~18:00']]}, ot: punches('20261109', 5)}), {total: 48, ot: 0, unsure: 1, end: '2026-11-15'});
+  assert.deepEqual(await weekOf('2026-11-16', 0, '2026-11-09', {last: true, apps: {20261115: [['근무일대체', '09:00~18:00']]}, ot: punches('20261109', 5)}), {total: 48, ot: 0, unsure: 1, miss: 1, end: '2026-11-15'});
   assert.equal((await weekOf('2026-11-10', 10, '2026-11-09', {ot: punches('20261109', 1), holidays: [{date: '20261109', title: '재단 휴일'}]})).total, 0);
 });
 
@@ -273,4 +273,60 @@ test('workHoursWeek: 자정을 넘긴 시간외의 다음 날 기록이 없어�
   assert.ok(r && r.total >= 40);
   assert.equal(r.noHol, undefined);
   assert.equal((await weekOf('2026-11-11', 10, '2026-11-09', {ot: punches('20261109', 2), holidays: null})).noHol, true);
+});
+
+test('workHoursWeek: 오늘 연장근무의 퇴근 지문이 비어 있으면 신청대로 넣은 날로 센다', async () => {
+  const r = await weekOf('2026-11-10', 20, '2026-11-09', {apps: {20261110: [['연장근무', '18:00~19:00']]}, ot: punches('20261109', 1), days: punches('20261110', 1, {leave: ''})});
+  assert.deepEqual(r, {total: 17, ot: 1, unsure: 1, miss: 0, end: '2026-11-10'});
+});
+
+test('주차별 표: 월 경계 주에는 앞뒤 달 며칠의 지문도 쓴다', () => {
+  const src = readFileSync(new URL('../src/live/wc/attendance/work-hours.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const code = src.slice(src.indexOf('  function whRows('), src.indexOf('  // 시간외 신청 창:'));
+  const calc = (edge, raw, readAt) => new Function('S', 'R', 'myAppInfos', 'whHolidays', 'today', code + "\nreturn workHoursCalc('202612');")(
+    {att: {rows: punches('20261201', 4), edge, readAt}, raw}, {workHoursMonth}, d => (d === '20261130' ? [{item: '연장근무', time: '18:00~21:00', start: d}] : []), () => [], () => '2026-12-07').weeks[0].total;
+  const nov30 = [{date: '20261130', come: '0900', leave: '1900'}];
+  assert.equal(calc([], null), 43); // 읽지 못했으면 신청대로
+  assert.equal(calc(nov30, null), 41);
+  assert.equal(calc([], {data: {attendance: {overtime: {days: nov30}}}}), 41);
+  // 화면(19시)과 수집본(21시)이 다르면 나중에 읽은 것을 쓴다
+  const raw = {collectedAt: '2026-12-07T01:00:00Z', data: {attendance: {days: [{date: '20261130', come: '0900', leave: '2100'}]}}}, got = Date.parse(raw.collectedAt);
+  assert.equal(calc(nov30, raw, got - 1000), 43);
+  assert.equal(calc(nov30, raw, got + 1000), 41);
+  assert.equal(calc(nov30, raw), 43);
+});
+
+test('whLoadEdge: 앞뒤 달 며칠만 읽고, 그사이 달이나 계정이 바뀌면 버린다', async () => {
+  const src = readFileSync(new URL('../src/live/wc/attendance/work-hours.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const code = src.slice(src.indexOf('  async function whLoadEdge('), src.indexOf('  function whEdgeNote('));
+  const go = async (month, day, {during = () => {}, fail = false} = {}) => {
+    const asked = [], S = {view: 'attendance', att: {month, busy: false, seq: 1}}, who = {key: 'u1'};
+    const GW = {attendanceDays: async a => { asked.push(a.from + '~' + a.to); during(S, who); if (fail) throw new Error('x'); return [{date: a.from}]; }};
+    await new Function('S', 'GW', 'today', 'getUserKey', 'renderMain', 'currentKey', code + '\nreturn whLoadEdge;')(S, GW, () => day, () => who.key, () => {}, 'u1')(month);
+    return {asked, edge: S.att.edge};
+  };
+  assert.deepEqual(await go('202611', '2026-12-28'), {asked: ['20261029~20261031', '20261201~20261203'], edge: [{date: '20261029'}, {date: '20261201'}]});
+  assert.deepEqual((await go('202612', '2026-11-30')).asked, ['20261128~20261130']); // 다음 달을 미리 연 때
+  assert.equal((await go('202611', '2026-12-28', {during: S => { S.att.month = '202610'; }})).edge, undefined);
+  assert.equal((await go('202611', '2026-12-28', {during: S => { S.att.seq = 3; }})).edge, undefined); // 다른 달에 갔다가 돌아온 때의 늦은 답
+  assert.equal((await go('202611', '2026-12-28', {during: (S, who) => { who.key = 'u2'; }})).edge, undefined);
+  assert.deepEqual((await go('202611', '2026-12-28', {fail: true})).edge, []);
+});
+
+test('workHoursWeek onlyMiss: 기록이 다 있으면 휴일을 읽지 않고 null, 기록이 없는 주말 신청이 있으면 계산한다', async () => {
+  const asked = [], ot = punches('20261109', 5);
+  assert.equal(await weekOf('2026-11-16', 10, '2026-11-09', {last: true, ot, onlyMiss: true, asked}), null);
+  assert.equal(asked.length, 0);
+  assert.equal((await weekOf('2026-11-16', 10, '2026-11-09', {last: true, ot, onlyMiss: true, asked, apps: {20261115: [['근무일대체', '09:00~18:00']]}})).total, 48);
+});
+
+test('whLoadHolidays: 같은 달을 다시 연 뒤 늦게 실패한 첫 조회가 새 휴일 목록을 덮지 않는다', async () => {
+  const src = readFileSync(new URL('../src/live/wc/attendance/work-hours.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const code = src.slice(src.indexOf('  async function whLoadHolidays('), src.indexOf('  // 주차별 계산에 쓸 날짜별 기록'));
+  const S = {view: 'home', att: {}}, calls = [];
+  const load = new Function('S', 'GW', 'whRange', 'renderMain', code + '\nreturn whLoadHolidays;')(S, {holidays: () => new Promise((ok, no) => calls.push({ok, no}))}, () => ({from: '', to: ''}), () => {});
+  const a = load('202611'), b = load('202610'), c = load('202611');
+  calls[2].ok([{date: '20261110', title: '재단 휴일'}]); await c;
+  calls[0].no(new Error('늦은 실패')); calls[1].ok([]); await Promise.all([a, b]);
+  assert.deepEqual(S.att.hol, {month: '202611', list: [{date: '20261110', title: '재단 휴일'}], error: false, busy: false});
 });
