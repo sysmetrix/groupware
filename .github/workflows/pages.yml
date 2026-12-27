@@ -152,3 +152,16 @@ jobs:
             tail -n +3 notes.md > body.md
             gh release create "$v" --target "$SHA" --title "$(cat title.txt)" --notes-file body.md
           fi
+      # AI를 끈 배포판을 릴리스에 붙인다. releases/latest/download/ 주소가 늘 최신 배포판을 가리킨다.
+      # 릴리스를 만든 뒤에 하므로 여기서 실패해도 릴리스는 남는다. 이미 붙어 있으면 바꾸지 않는다.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="v$(node scripts/release-notes.mjs notes.md)"
+          if gh release view "$v" --json assets --jq '.assets[].name' | grep -qx gw-bisu-extension-lite.zip; then
+            echo "$v 에 배포판이 이미 있습니다."
+          else
+            npm ci
+            npm run live:lite
+            gh release upload "$v" build/live-lite/gw-bisu-extension-lite.zip
+          fi
