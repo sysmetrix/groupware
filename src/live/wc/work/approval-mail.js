@@ -329,7 +329,7 @@ ${l && !l.error && (allDocs.length < total || (l.total == null && moreFail === t
     const raw = S.raw, m = raw?.data?.mail, st = raw?.status?.mail, keys = new Set();
     const valid = !S.error && !raw?.sessionExpired && st?.ok !== false && !st?.error && Array.isArray(m?.inbox?.records) && Array.isArray(m?.otherUnseen);
     const rows = valid ? [...m.inbox.records, ...m.otherUnseen].filter(x => {
-      if (!x) return false;
+      if (!x || x.gone) return false;
       if (!x.uid || !x.box) return true;
       const key = JSON.stringify([x.box, x.uid]);
       if (keys.has(key)) return false;

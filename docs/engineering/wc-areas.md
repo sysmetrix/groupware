@@ -6,7 +6,7 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook | monitor |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 10 | 44 | 20 | 4 | 16 | 46 | 6 | 14 | 15 | 21 | 8 |  | 4 |
+| **core** | · | 10 | 44 | 20 | 4 | 16 | 47 | 6 | 14 | 15 | 21 | 8 |  | 4 |
 | **home** | 46 | · | 17 | 10 | 3 | 5 | 4 | 1 | 1 | 6 |  | 2 | 3 |  |
 | **todo** | 54 | 7 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |  |
 | **schedule** | 37 | 3 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |  |
@@ -25,7 +25,7 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 1056: 다른 영역 549, 같은 영역 다른 파일 398, 같은 파일 69, 조각 밖 40.
+전체 1057: 다른 영역 549, 같은 영역 다른 파일 399, 같은 파일 69, 조각 밖 40.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
@@ -35,7 +35,7 @@
 | schedule | 31 | 28 | 2 | 1 | 0 |
 | attendance | 87 | 35 | 51 | 0 | 1 |
 | budget | 97 | 51 | 33 | 13 | 0 |
-| work | 65 | 39 | 12 | 7 | 7 |
+| work | 66 | 39 | 13 | 7 | 7 |
 | drafting | 36 | 21 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 186 | 85 | 84 | 15 | 2 |
@@ -44,7 +44,7 @@
 | outlook | 7 | 5 | 0 | 0 | 2 |
 | monitor | 9 | 7 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (208)
+## 뼈대(core)가 기능 영역을 부르는 곳 (209)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -228,6 +228,7 @@
 | `keepPaneContext` | work/detail-pane.js | core/timers-keys.js |
 | `leavePane` | work/detail-pane.js | core/lifecycle.js, core/views.js |
 | `loadNotifications` | work/notifications-people.js | core/views.js |
+| `mailMoveMenuHtml` | work/mail-tools.js | core/overlays.js |
 | `mailSnapshot` | work/approval-mail.js | core/views.js |
 | `mineFind` | work/search-board.js | core/overlays.js |
 | `notificationsBackground` | work/notifications-people.js | core/views.js |
@@ -469,7 +470,7 @@
 
 ### work: 결재·메일·문서: 목록, 처리 창, 메일 쓰기, 접수 준비, 통합검색, 알림·사람 찾기
 
-공개 이름 60개.
+공개 이름 61개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -497,6 +498,7 @@
 | `loadMailDetail` | work/mail-pane.js | chat |
 | `loadNotifications` | work/notifications-people.js | core |
 | `mailDetRemember` | work/detail-pane.js | chat |
+| `mailMoveMenuHtml` | work/mail-tools.js | core |
 | `mailSnapshot` | work/approval-mail.js | chat, core, home |
 | `mailToDraft` | work/detail-pane.js | chat |
 | `markPaneDirty` | work/detail-pane.js | attendance, chat, drafting |

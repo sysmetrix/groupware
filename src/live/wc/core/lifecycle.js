@@ -7,6 +7,7 @@
   const hideBrandFavicon = () => { if (brandFavicon) brandFavicon.remove(); brandFavicon = null; };
   // 뒤로·앞으로: 화면마다 브라우저 기록을 한 칸씩 남기고(메뉴, 메뉴 안의 탭·달·고른 게시판 같은 자리 NAV_AT, 오른쪽에 연 상세·원본), 어느 쪽으로 가든 그 칸의 화면을 되살린다.
   // 기록 칸(history.state.bwyfgwNav)에는 자리(place)와 그룹웨어 화면(0)에서 몇 칸 들어왔는지(i)를 두고, 스크롤·펼침·찾던 말은 navMem에만 둔다.
+  let navBackTo = 0; // 비서가 스스로 되돌아갈 칸 번호
   let navCur = null, navPend = null, navAct = false, navStay = false, navBack = false, navClosing = false, navTop = null, navSeq = 0, navLate = null, navTip = 0, navFloor = 0;
   const navMem = new Map();
   // 새 탭에서 주소로 바로 열면 사람이 아무것도 누르기 전에 쌓은 칸이 그룹웨어 칸을 덮어쓴다(2026-12-26 실화면 확인). 처음 누를 때부터 쌓는다.
@@ -83,7 +84,7 @@
     if (navOwn(navCur) !== navCur) { navMem.clear(); navWrite(navPlace(), navCur.i, true); return; } // 계정이 바뀌었다: 앞 계정에서 본 것을 모두 버린다
     const place = navPlace(), was = navCur.place, same = navSig(place) === navSig(was), sameView = place.v === was.v, pane = navPane();
     const soft = place.b && typeof budgetPlaceSoft === 'function' ? budgetPlaceSoft() : undefined; // null: 되살리는 자료를 읽는 중
-    const goBack = (d = 1) => { navBack = true; setTimeout(() => { navBack = false; }, 1000); history.go(-d); };
+    const goBack = (d = 1) => { navBack = true; navBackTo = navCur.i - d; setTimeout(() => { navBack = false; }, 1000); history.go(-d); };
     if (!same) {
       if (!sameView) navSoft(navCur, was.v); // 떠나는 화면의 검색칸에 적던 말까지 남긴다
       if ((place.o || was.o) && navBase(place) === navBase(was)) { // 오른쪽 상세만 바뀜
@@ -122,7 +123,12 @@
     if (!S.open) { if (n && n.place && POLICY.enabled && viewAvailable(n.place.v)) { S.view = n.place.v; S.sel = null; S.pane.url = ''; open(); } return; } // 닫은 뒤 '앞으로'. 닫을 때 열려 있던 상세는 그 칸에 온 때만 다시 연다
     if (!navCur) return;
     if (navStay) { if (n && n.id === navCur.id) navStay = false; return; }
-    if (navBack) { navBack = false; if (n) { navCur = n; return; } }
+    if (navBack) {
+      navBack = false;
+      if (n) { navCur = n; return; }
+      // 비서가 스스로 되돌아온 칸인데 표시가 없다: 뒤에 있는 그룹웨어 화면(메일 메뉴)이 기록을 고쳐 쓴 것이다. 닫지 않고 이 칸에 자리를 다시 적는다(2026-12-28 실화면 확인).
+      if (navBackTo > 0) { navWrite(navPlace(), navBackTo, true); return; }
+    }
     if (n && n.id === navCur.id) return; // 원본 창 안에서만 움직인 기록
     const step = (n ? n.i : 0) - navCur.i;
     // 열린 창·상세를 먼저 닫을 때는 보던 칸으로 되돌려 놓는다. 새로 쌓지 않으므로 '앞으로' 기록이 남는다.

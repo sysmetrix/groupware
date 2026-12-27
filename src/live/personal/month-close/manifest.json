@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "GW 비서 개인판 · KPI 월마감",
+  "version": "0.2.1",
+  "description": "개인 전체판에서 KPI 월마감 조회와 사업별 원본 이동을 제공합니다.",
+  "action": { "default_title": "KPI 월마감 검토함" },
+  "background": { "service_worker": "worker.mjs", "type": "module" },
+  "permissions": ["scripting"],
+  "host_permissions": ["https://gw.bwyf.or.kr/*", "https://bwyf-kpi.vercel.app/*"],
+  "content_scripts": [
+    { "matches": ["https://gw.bwyf.or.kr/*"], "js": ["launcher.js"], "run_at": "document_idle" },
+    { "matches": ["https://bwyf-kpi.vercel.app/*"], "js": ["kpi.js"], "run_at": "document_idle" }
+  ]
+}
