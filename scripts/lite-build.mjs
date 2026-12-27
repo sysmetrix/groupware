@@ -11,6 +11,21 @@ import {zipSync} from './lib/zip.mjs';
 export const LITE_OFF = ['aiAssistant', 'googleCalendar', 'externalConn'];
 const BLOCKED_HOSTS = /generativelanguage\.googleapis\.com|api\.openai\.com|api\.anthropic\.com|calendar\.google\.com/;
 
+export const LITE_GUIDE = `GW 비서 (AI 끔) 설치 방법
+
+꺼 둔 것: AI 도우미, 구글 일정, 외부 연결(API·MCP). 해당 접속 권한도 뺐습니다.
+
+1. zip을 지워지지 않을 새 폴더에 풉니다(예: 문서\\gw-bisu-lite).
+2. 전체판 GW 비서가 설치돼 있으면 chrome://extensions 에서 먼저 끕니다.
+3. chrome://extensions (Edge는 edge://extensions)에서 개발자 모드를 켭니다.
+4. [압축해제된 확장 프로그램을 로드합니다]를 눌러 1번 폴더를 고릅니다.
+5. 그룹웨어에 로그인한 뒤 새로고침합니다.
+
+주의
+- 화면의 새 버전은 저절로 바뀌고, 꺼 둔 설정은 유지됩니다.
+- 전체판 설치 파일로 이 폴더를 덮어쓰지 마세요. 꺼 둔 기능과 권한이 되살아납니다.
+`;
+
 export function litePolicy(text = DEFAULT_POLICY) {
   let out = text;
   for (const f of LITE_OFF) {
@@ -37,6 +52,7 @@ async function main([out]) {
   await writeFile(path.join(ext, 'policy.js'), litePolicy());
   const files = [];
   for (const name of (await readdir(ext)).filter(n => !['agent-hub.html', 'agent-hub.js', 'skill-review.mjs'].includes(n)).sort()) files.push({name, data: await readFile(path.join(ext, name))});
+  files.push({name: '설치방법.txt', data: '\uFEFF' + LITE_GUIDE.replace(/\n/g, '\r\n')});
   const zip = path.resolve(out || path.join(outDir, 'gw-bisu-extension-lite.zip'));
   await mkdir(path.dirname(zip), {recursive: true});
   await writeFile(zip, zipSync(files));
