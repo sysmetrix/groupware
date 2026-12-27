@@ -1067,6 +1067,7 @@
     const d = await budgetLedgerSource(ctx, {projects: [project], codes: [bgtCd], year: y, gisu, from, to}, {timeoutMs: 30000});
     const rows = needKey(arr(d && d.result), 'unitAm').map(r => ({
       date: str(r.gisuDt, 8), desc: mask(r.rmkDc || r.subject, 300), amount: won(r.unitAm), docNo: str(r.noDoc, 60), writer: str(r.korNm, 40), dept: str(r.deptNm, 60),
+      project: str(r.mgtCd || r.pjtCd, 20),
       slip: str(r.abdIsuNumber || r.slipApprovNum, 40), fillDate: str(r.docuFillDt, 8), code: str(r.bgtCd, 30), name: str(r.bgtNm, 120), authorized: r.isAuthorized !== 'N',
     }));
     return {project, bgtCd, year: y, rows, sum: won(d && d.unitAmSum), checkSum: rows.reduce((s, r) => s + r.amount, 0)};
