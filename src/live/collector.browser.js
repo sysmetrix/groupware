@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.259.0';
+  const VERSION = '1.259.1';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -237,10 +237,11 @@
   const SECRET = /((?:비밀\s*번호|비번|패스워드|임시\s*번호|인증\s*번호|(?<![A-Za-z])(?:password|passwd|pwd|pw|OTP)(?![A-Za-z]))\s*[:：=]?\s*)(\S+)/gi;
   const mask = (s, max = 1000) => str(s, max).replace(SECRET, '$1[MASKED]');
   const arr = v => Array.isArray(v) ? v : [];
-  const firstList = obj => {
-    if (!obj || typeof obj !== 'object') return {list: [], total: null};
-    if (Array.isArray(obj.list)) return {list: obj.list, total: obj.totalCount !== undefined ? num(obj.totalCount) : (obj.startCount !== undefined ? num(obj.startCount) : null)};
-    for (const k of ['map', 'list', 'result']) if (obj[k] && typeof obj[k] === 'object' && !Array.isArray(obj[k])) return firstList(obj[k]);
+  const firstList = (obj, strict = false) => {
+    if (Array.isArray(obj?.list)) return {list: obj.list, total: obj.totalCount !== undefined ? num(obj.totalCount) : (obj.startCount !== undefined ? num(obj.startCount) : null)};
+    for (const k of ['map', 'list', 'result']) if (obj?.[k] && typeof obj[k] === 'object' && !Array.isArray(obj[k])) return firstList(obj[k], strict);
+    // 결과가 없으면 null·빈 객체·list:null·totalCount:0 으로 올 수 있다. 그 밖의 모르는 모양만 실패로 본다.
+    if (strict && obj != null && (typeof obj !== 'object' || (Object.keys(obj).length && obj.list !== null && Number(obj.totalCount) !== 0))) throw new GwError('API_ERROR', '목록 형식을 확인할 수 없습니다');
     return {list: [], total: null};
   };
   const snippetAround = (text, keyword, size = 160) => {
@@ -463,9 +464,29 @@
   async function myReservations({from, to}) {
     if (!/^\d{8}$/.test(String(from)) || !/^\d{8}$/.test(String(to))) throw new GwError('BAD_INPUT', '조회 기간이 올바르지 않습니다');
     const c = context();
-    const d = await call('/schres/rs121A08', {companyInfo: {compSeq: c.compSeq, groupSeq: c.groupSeq, deptSeq: c.deptSeq, emailAddr: c.emailAddr, emailDomain: c.emailDomain}, menuAuth: 'USER', attrSeq: 'A', startDate: String(from), endDate: String(to), statusCode: '', sechText: '', pageNum: 1, pageSize: 50, myResYn: 'N', langCode: c.langCode});
-    if (!Array.isArray(d?.resourceSearchList)) throw new GwError('API_ERROR', '나의예약현황 형식을 확인할 수 없습니다');
-    return d.resourceSearchList.filter(r => r && (r.myResYn === 'Y' || String(r.createSeq || '') === String(c.empSeq))).map(r => ({resSeq: str(r.resSeq, 12), seqNum: str(r.seqNum, 12), name: str(r.resName, 60), title: str(r.reqText, 120), start: str(r.startDate, 12), end: str(r.endDate, 12), status: str(r.statusCode, 4), desc: str(r.descText, 120), createdAt: str(r.createDate, 14), url: LINKS.reservation(r)}));
+    const seen = new Set(), rows = [], pageSize = 50;
+    for (let pageNum = 1; pageNum <= 6; pageNum++) {
+      try {
+        const d = await call('/schres/rs121A08', {companyInfo: {compSeq: c.compSeq, groupSeq: c.groupSeq, deptSeq: c.deptSeq, emailAddr: c.emailAddr, emailDomain: c.emailDomain}, menuAuth: 'USER', attrSeq: 'A', startDate: String(from), endDate: String(to), statusCode: '', sechText: '', pageNum, pageSize, myResYn: 'N', langCode: c.langCode});
+        const list = d?.resourceSearchList;
+        if (!Array.isArray(list)) throw new GwError('API_ERROR', '나의예약현황 형식을 확인할 수 없습니다');
+        const before = seen.size;
+        for (const r of list) {
+          if (!r) continue;
+          const id = r.seqNum ? r.resSeq + ':' + r.seqNum : JSON.stringify(r);
+          if (seen.has(id)) continue;
+          seen.add(id);
+          if (r.myResYn === 'Y' || String(r.createSeq || '') === String(c.empSeq)) rows.push({resSeq: str(r.resSeq, 12), seqNum: str(r.seqNum, 12), name: str(r.resName, 60), title: str(r.reqText, 120), start: str(r.startDate, 12), end: str(r.endDate, 12), status: str(r.statusCode, 4), desc: str(r.descText, 120), createdAt: str(r.createDate, 14), url: LINKS.reservation(r)});
+        }
+        if (list.length < pageSize) return rows;
+        if (before === seen.size) break;
+      } catch (e) {
+        if (pageNum === 1) throw e;
+        break;
+      }
+    }
+    rows.more = true;
+    return rows;
   }
   async function resourceCheck({resSeq, start, end}) {
     const d = await call('/schres/rs121A04', {resSeq: String(resSeq), startDate: start, endDate: end, alldayYn: 'N', resStartDate: start.slice(0, 8)});
@@ -1379,10 +1400,14 @@
     const base = approvalBase(ctx, from, to, Math.min(size, 1000));
     const pick = r => ({title: mask(r.diTitle, 200), sendOrg: str(r.riSendOrgName, 60), sendDept: str(r.riSendDeptName, 60), sendDeptCode: str(r.riSendDeptCode, 20), toDept: str(r.rsDeptName, 60), toEmp: str(r.rsEmpName || r.empName, 40), date: str(r.riArriveDate, 25)});
     const [dist, dept] = await Promise.all([
-      call('/ea/ea023A02', {...base, nMenuID: '11002800', pageCode: 'UCA3033', periodPicker: 'riArriveDate', sortField: 'riArriveDate', topSort: 'riArriveDate'}, {timeoutMs: 30000}).then(d => firstList(d).list.map(pick)).catch(() => []),
-      call('/ea/ea025A04', {...base, nMenuID: '11002400', pageCode: 'UCA3024', periodPicker: 'riArriveDate', sortField: 'riArriveDate', topSort: 'riArriveDate'}, {timeoutMs: 30000}).then(d => firstList(d).list.map(pick)).catch(() => []),
+      call('/ea/ea023A02', {...base, nMenuID: '11002800', pageCode: 'UCA3033', periodPicker: 'riArriveDate', sortField: 'riArriveDate', topSort: 'riArriveDate'}, {timeoutMs: 30000}).then(d => firstList(d, true).list.map(pick)).catch(() => null),
+      call('/ea/ea025A04', {...base, nMenuID: '11002400', pageCode: 'UCA3024', periodPicker: 'riArriveDate', sortField: 'riArriveDate', topSort: 'riArriveDate'}, {timeoutMs: 30000}).then(d => firstList(d, true).list.map(pick)).catch(() => null),
     ]);
-    return {from, to, dist: dist.filter(r => r.toDept), dept: dept.filter(r => r.toEmp), fetchedAt: new Date().toISOString()};
+    if (!dist && !dept) throw new GwError('API_ERROR', '배부·접수 이력을 읽지 못했습니다');
+    const failed = [];
+    if (!dist) failed.push('dist');
+    if (!dept) failed.push('dept');
+    return {from, to, failed, dist: (dist || []).filter(r => r.toDept), dept: (dept || []).filter(r => r.toEmp), fetchedAt: new Date().toISOString()};
   }
 
   // 결재 목록 상세검색: 그룹웨어 화면(상신문서·부서문서함)의 조회 조건과 같은 서버 매개변수다(2026-12-11 실화면에서 확인).
@@ -1537,11 +1562,12 @@
     const now = new Date();
     const from = ymd(addDays(now, -days)), to = ymd(now);
     const [mine, rec] = await Promise.all([
-      call('/ea/ea038A09', {...approvalBase(ctx, from, to, 200), nMenuID: '11000300', pageCode: 'UCA1020', periodPicker: 'diWriteDate', sortField: 'diWriteDate', topSort: 'diWriteDate', searchSts: '002'}).then(d => firstList(d).list).catch(() => []),
-      call('/ea/ea059A02', {}).catch(() => []),
+      call('/ea/ea038A09', {...approvalBase(ctx, from, to, 200), nMenuID: '11000300', pageCode: 'UCA1020', periodPicker: 'diWriteDate', sortField: 'diWriteDate', topSort: 'diWriteDate', searchSts: '002'}).then(d => firstList(d, true).list).catch(() => null),
+      call('/ea/ea059A02', {}).then(d => d ?? []).catch(() => null),
     ]);
+    if (!mine && !Array.isArray(rec)) throw new GwError('API_ERROR', '결재 양식을 읽지 못했습니다');
     const count = new Map();
-    for (const r of mine) {
+    for (const r of mine || []) {
       const id = str(r.tiKeyCode, 40), name = str(r.tiName, 60);
       if (!id || !name || name === '-' || id === '0000000001') continue;
       const e = count.get(id) || {formId: id, name, count: 0, last: ''};
@@ -1549,7 +1575,7 @@
       count.set(id, e);
     }
     for (const f of arr(rec)) { const id = str(f.form_id, 40); if (id && !count.has(id)) count.set(id, {formId: id, name: str(f.form_name, 60), count: 0, last: '', recommended: true}); }
-    return [...count.values()].sort((a, b) => b.count - a.count).map(f => {
+    const list = [...count.values()].sort((a, b) => b.count - a.count).map(f => {
       const fid = String(f.formId || '');
       const isHr = /^(36|40|43|1012|1021)$/.test(fid) || /휴가|출장|근태|연장|대체/.test(f.name);
       const isErp = /^(1007|1009|1011|1013)$/.test(fid) || /지출결의|구입과지출/.test(f.name);
@@ -1560,6 +1586,8 @@
         url: LINKS.draft(f.formId, f.name)
       };
     });
+    if (!mine || !Array.isArray(rec)) list.partial = true;
+    return list;
   }
 
   // Executed amount per month for one budget code (and its children) — batched in groups of 4.

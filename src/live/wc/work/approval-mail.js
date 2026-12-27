@@ -253,15 +253,16 @@
     if (q && !serverTab) docs = docs.filter(d => apMatch(d, q));
     const otherQueueUnknown = workflow.some(([k]) => !lists[k] || lists[k].error);
     const withRec = ['distWaiting', 'deptWaiting'].includes(S.apTab);
-    const hist = S.routing ? (S.apTab === 'distWaiting' ? S.routing.dist : S.routing.dept) : [];
+    const side = S.apTab === 'distWaiting' ? 'dist' : 'dept';
+    const hist = S.routing?.[side] || [], failed = S.routing?.failed?.includes(side);
     const target = S.apTab === 'distWaiting' ? 'toDept' : 'toEmp';
     const roleMine = {distWaiting: S.settings.roles?.distributor, deptWaiting: S.settings.roles?.deptReceiver, sendWaiting: S.settings.roles?.sender}[S.apTab];
     const stalled = S.apTab === 'submitted' && typeof R.stalledSubmitted === 'function' ? new Map(R.stalledSubmitted(docs, new Date(), {holidays: S.raw?.data?.schedule?.holidays}).map(x => [x.docId, x.age])) : null;
     const rows = docs.map(d => {
       const title = (R.cleanTitle ? R.cleanTitle(d.title) : d.title) || '(제목 없음)';
       const verb = roleMine === false ? '원래 화면 보기' : AP_VERB[S.apTab];
-      const rec = withRec && hist.length ? R.recommendRouting(d, hist, {target, limit: 2}) : Object.assign([], {group: null});
-      const recHtml = !withRec ? '' : !S.routing ? (routingFailedRecently() ? '<span class="muted">이력을 읽지 못함</span>' : '<span class="spin"></span>') : rec.group && rec.group.targets.length >= 2 ? `<b>${rec.group.targets.length}곳 함께</b><div class="muted">${esc(rec.group.targets.slice(0, 3).join(', '))}${rec.group.targets.length > 3 ? ' 외' : ''}</div>` : rec.length ? rec.map(r => `<div class="nowrap">${esc(r.name)} <span class="muted" title="비슷한 문서 ${r.of}건 가운데 ${r.count}건을 이곳에 배부·접수">· ${r.of}건 중 ${r.count}건</span></div>`).join('') : '<span class="muted">비슷한 이력 없음</span>';
+      const rec = withRec && !failed && hist.length ? R.recommendRouting(d, hist, {target, limit: 2}) : Object.assign([], {group: null});
+      const recHtml = !withRec ? '' : !S.routing || failed ? (failed || routingFailedRecently() ? '<span class="muted">이력을 읽지 못함</span>' : '<span class="spin"></span>') : rec.group && rec.group.targets.length >= 2 ? `<b>${rec.group.targets.length}곳 함께</b><div class="muted">${esc(rec.group.targets.slice(0, 3).join(', '))}${rec.group.targets.length > 3 ? ' 외' : ''}</div>` : rec.length ? rec.map(r => `<div class="nowrap">${esc(r.name)} <span class="muted" title="비슷한 문서 ${r.of}건 가운데 ${r.count}건을 이곳에 배부·접수">· ${r.of}건 중 ${r.count}건</span></div>`).join('') : '<span class="muted">비슷한 이력 없음</span>';
       const docPrefix = (String(d.docNo || '').match(/^([가-힣A-Za-z0-9()]+?)-\d+/) || [])[1] || '';
       const senderDisp = isDept ? (d.flag === '접수문서' && d.sender ? `${d.sender} → ${d.drafter || d.drafterDept || ''}` : [d.drafter, d.drafterDept].filter(Boolean).join(' · ')) : [d.sendDept, d.sender && d.sender !== d.sendDept ? d.sender : '', docPrefix && docPrefix !== d.sender && docPrefix !== d.sendDept ? docPrefix : ''].filter(Boolean).join(' · ') || d.drafter || d.drafterDept || '';
       const stI = stView ? R.approvalDisplayStatus(d) : null;

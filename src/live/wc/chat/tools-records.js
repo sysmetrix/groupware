@@ -25,9 +25,9 @@
       if (typeof GW.routingHistory !== 'function') return csNone('배부·접수 이력');
       const r = await loadRouting(); if (!r) return csFail('배부·접수 이력을');
       const all = ['dist', 'dept'].filter(k => !a.kind || a.kind === k).flatMap(k => (r[k] || []).map(x => ({...x, k}))).sort((x, y) => y.date.localeCompare(x.date)), rows = all.filter(x => crHas(a.query, x.title, x.sendOrg, x.toDept, x.toEmp));
-      // 수집기는 한쪽을 읽지 못해도 빈 목록을 준다. 비어 있으면 0건이라고 하지 않는다.
+      // 이전 이력이 남아 있어도 이번에 읽지 못한 쪽을 알린다.
       if (!all.length) return {ok: false, text: '배부·접수 이력을 확인하지 못했습니다. 이력이 없거나, 볼 권한이 없거나, 읽지 못한 경우입니다.'};
-      const gap = ['dist', 'dept'].filter(k => (!a.kind || a.kind === k) && !(r[k] || []).length).map(k => (k === 'dist' ? '배부' : '접수'));
+      const gap = ['dist', 'dept'].filter(k => (!a.kind || a.kind === k) && (r.failed?.includes(k) || !(r[k] || []).length)).map(k => (k === 'dist' ? '배부' : '접수'));
       return {ok: true, text: `최근 180일의 배부·접수 이력은 ${rows.length}건입니다(배부와 접수마다 최신 500건까지만 읽음).${gap.length ? ` ${gap.join()} 이력은 조회되지 않아 빠졌을 수 있습니다.` : ''}`, data: {count: rows.length, partial: gap.length > 0}, cards: rows.length ? [crList('배부·접수 이력', rows, chatLim(a.limit, 10, 30), x => ({title: x.title || '(제목 없음)', sub: [x.date.slice(0, 10), x.sendOrg, [x.toDept, x.toEmp].filter(Boolean).join(' ')].filter(Boolean).join(' · '), badge: x.k === 'dist' ? '배부' : '접수', tone: 'info'}))] : []};
     },
   });
@@ -43,7 +43,7 @@
       const days = chatLim(a.days, 30, 180), nav = {type: 'nav', label: '자원 예약 화면 열기', view: 'resource'}, at = s => `${ymd8(s)} ${s.slice(8, 10)}:${s.slice(10, 12)}`;
       let l; try { l = await GW.myReservations({from: crDay(0).replace(/-/g, ''), to: crDay(days).replace(/-/g, '')}); } catch (e) { return csFail('내 자원 예약을', e, [nav]); }
       const rows = [...l].sort((x, y) => x.start.localeCompare(y.start)), live = rows.filter(x => !['RJ', 'CR', 'CA', 'AC'].includes(x.status)).length;
-      return {ok: true, text: `오늘부터 ${days}일 동안 내가 한 자원 예약은 ${live}건입니다${rows.length > live ? ` (취소·반려 ${rows.length - live}건은 따로)` : ''}. 예약 목록에서 50건까지만 확인했습니다.`, data: {count: live}, cards: [...(rows.length ? [crList('내 자원 예약', rows, 15, x => ({title: x.name, sub: [`${at(x.start)}~${x.end.slice(0, 8) === x.start.slice(0, 8) ? at(x.end).slice(11) : at(x.end)}`, x.title].filter(Boolean).join(' · '), badge: CR_RES[x.status] || '상태 확인 필요', tone: 'info'}))] : []), nav]};
+      return {ok: true, text: `오늘부터 ${days}일 동안 ${l.more ? '확인한 ' : ''}내 자원 예약은 ${l.more && !live ? '아직 확인되지 않았습니다' : `${live}건입니다`}${rows.length > live ? ` (취소·반려 ${rows.length - live}건은 따로)` : ''}.${l.more ? ' 예약이 더 있을 수 있습니다.' : ''}`, data: {count: live, partial: !!l.more}, cards: [...(rows.length ? [crList('내 자원 예약', rows, 15, x => ({title: x.name, sub: [`${at(x.start)}~${x.end.slice(0, 8) === x.start.slice(0, 8) ? at(x.end).slice(11) : at(x.end)}`, x.title].filter(Boolean).join(' · '), badge: CR_RES[x.status] || '상태 확인 필요', tone: 'info'}))] : []), nav]};
     },
   });
 

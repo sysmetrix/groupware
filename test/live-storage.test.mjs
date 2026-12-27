@@ -7,15 +7,56 @@ const approval = await fs.readFile(new URL('../src/live/wc/work/approval-mail.js
 function fixture(shared = new Map(), gw = {}) {
   const listeners = {};
   const sandbox = vm.createContext({console, Date, Math, Set, Map, JSON,
+    BroadcastChannel: class { constructor() { listeners.channel = this; } postMessage() {} },
     localStorage: {getItem: k => shared.has(k) ? shared.get(k) : null, setItem: (k,v) => shared.set(k,String(v)), removeItem: k => shared.delete(k)},
     sessionStorage: {getItem: () => JSON.stringify({ucUserInfo:{empSeq:'A'}})},
     window: {addEventListener:(k,fn)=>{listeners[k]=fn;}}, previewCache: new Map(), routingFailAt: 0, GW:gw, renderMain:()=>{}, toast:()=>{}, isUserBusy:()=>false, reanalyze:()=>{}, render:()=>{},
   });
   vm.runInContext(source + approval + ';globalThis.api={S,saveLocal,syncLocal,switchUserStorage,loadApprovalMore,store};', sandbox);
-  return {api:sandbox.api, shared, listeners};
+  return {api:sandbox.api, shared, listeners, sandbox};
 }
 const todos = a => JSON.parse(JSON.stringify(a.S.todos));
 const key = k => 'bwyfgw:wc:A:' + k;
+test('기록과 중복 sync는 다시 그리지 않고 실제 state와 모르는 키는 처리한다', () => {
+  const {api: {S}, listeners} = fixture();
+  S.undo = [{}];
+  for (const k of ['usage', 'perf', 'errors', 'hookSeen', 'hookFlow', 'hookLog']) {
+    listeners.storage({key: key(k)});
+    assert.equal(S.pendingRefresh, false, k);
+  }
+  listeners.channel.onmessage({data: {type: 'sync', user: 'A'}});
+  assert.equal(S.pendingRefresh, false);
+  assert.equal(S.undo.length, 1);
+  for (const k of ['state', 'flowSeen', 'unknown']) {
+    listeners.storage({key: key(k)});
+    assert.equal(S.pendingRefresh, true);
+    S.pendingRefresh = false;
+  }
+});
+test('열린 탭에서 사용 기록과 중복 sync는 분석과 그리기를 건너뛴다', () => {
+  const {api: {S}, listeners, sandbox} = fixture();
+  S.open = true;
+  S.raw = {};
+  const calls = [];
+  sandbox.render = () => calls.push('render');
+  sandbox.reanalyze = () => calls.push('reanalyze');
+  listeners.storage({key: key('usage')});
+  listeners.channel.onmessage({data: {type: 'sync', user: 'A'}});
+  assert.deepEqual(calls, []);
+  listeners.storage({key: key('state')});
+  assert.deepEqual(calls, ['reanalyze', 'render']);
+});
+test('sync로 숨김·미룸·설정이 바뀌면 다시 그리고 되돌리기 기록을 지운다', () => {
+  const a = fixture(), b = fixture(a.shared), S = a.api.S;
+  S.undo = [{}];
+  Object.assign(b.api.S, {hidden: {x: 1}, snooze: {y: 2}});
+  b.api.S.settings.theme = 'dark';
+  b.api.saveLocal();
+  a.listeners.channel.onmessage({data: {type: 'sync', user: 'B'}});
+  assert.equal(S.pendingRefresh, false);
+  a.listeners.channel.onmessage({data: {type: 'sync', user: 'A'}});
+  assert.deepEqual([S.hidden.x, S.snooze.y, S.settings.theme, S.undo.length, S.pendingRefresh], [1, 2, 'dark', 0, true]);
+});
 test('stale tab save preserves additions and concurrent unrelated settings',()=>{
   const a=fixture(),b=fixture(a.shared);a.api.S.todos.push({id:'one',title:'A task'});a.api.saveLocal();
   b.api.S.settings.theme='dark';b.api.saveLocal();a.api.S.settings.fontSize='l';a.api.saveLocal();
