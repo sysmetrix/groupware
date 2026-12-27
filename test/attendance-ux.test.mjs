@@ -18,7 +18,17 @@ test('날짜를 고르지 않아도 이번 달은 오늘의 상세와 신청 준
   const {render} = setup({apps: [{item: '연장근무', time: '18:00~21:00'}]});
   const html = render();
   assert.match(html, /class="att-day-preview"[^>]*data-date="20261209"[\s\S]*연장근무[\s\S]*att-preview-foot/);
-  assert.equal((html.match(/data-act="openUrl"[^>]*>그룹웨어에서 이 날짜 근태신청/g) || []).length, 1);
+  assert.equal((html.match(/data-act="openUrl"[^>]*>그룹웨어에서 직접 신청/g) || []).length, 1);
+});
+
+test('날짜 상세에서는 휴가 신청 준비만 주 단추이고, 그룹웨어 직접 신청은 날짜를 넘기는 것처럼 말하지 않는다', () => {
+  const {render} = setup({day: '20261209', apps: [{item: '연장근무', time: '18:00~21:00'}]});
+  const html = render();
+  const foot = html.match(/<div class="att-preview-foot">[\s\S]*?<\/div><\/div>/)?.[0] || '';
+  assert.match(foot, /<button class="btn sm primary" data-act="quickAtt" data-t="leave">[^<]*휴가 신청 준비<\/button>/);
+  assert.equal((foot.match(/\bprimary\b/g) || []).length, 1);
+  assert.match(foot, /<button class="btn sm" data-act="openUrl"[^>]*data-title="근태신청">그룹웨어에서 직접 신청<\/button>/);
+  assert.doesNotMatch(foot, /이 날짜 근태신청|data-title="근태신청 2026/);
 });
 
 test('다른 달에는 오늘을 억지로 고르지 않고 안내만 보인다', () => {

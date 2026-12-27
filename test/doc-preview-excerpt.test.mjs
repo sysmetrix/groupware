@@ -6,24 +6,8 @@ import {handlerSource} from './lib/handlers.mjs';
 
 const read = p => fs.readFileSync(new URL('../src/live/' + p, import.meta.url), 'utf8');
 const data = read('wc/core/data.js');
-const cacheCode = data.slice(data.indexOf('  const previewCache ='), data.indexOf('  const isUserBusy ='));
-function cacheFixture(docPreview) {
-  const c = vm.createContext({currentKey:'A', GW:{docPreview}, Map, Promise, JSON});
-  vm.runInContext(cacheCode + '\nthis.api={loadPreview,previewKey,previewCache,setUser:u=>currentKey=u};', c);
-  return c.api;
-}
-test('preview cache isolates users and document identities, and coalesces in-flight requests', async () => {
-  let calls=0, finish; const a=cacheFixture(() => {calls++; return new Promise(r=>finish=r);});
-  const d={docId:'1',docNo:'N',title:'제목'};
-  const p=a.loadPreview(d), q=a.loadPreview(d); await Promise.resolve(); assert.equal(calls,1);
-  finish({found:true,text:'A'}); assert.equal((await p).text,'A'); await q;
-  a.setUser('B'); const r=a.loadPreview(d); await Promise.resolve(); assert.equal(calls,2); finish({found:true,text:'B'}); assert.equal((await r).text,'B');
-  const s=a.loadPreview({...d,docId:'2'}); await Promise.resolve(); assert.equal(calls,3); finish({found:true}); await s;
-});
-test('failed and ambiguous lookups can be retried without caching the failure', async () => {
-  let calls=0; const a=cacheFixture(() => {calls++; if(calls===1) throw Error('offline'); return calls===2 ? {found:false,reason:'ambiguous'} : {found:true};});
-  const d={docNo:'N',title:'제목'};
-  assert.equal((await a.loadPreview(d)).reason,'error'); assert.equal((await a.loadPreview(d)).reason,'ambiguous'); assert.equal((await a.loadPreview(d)).found,true); assert.equal(calls,3);
+test('결재 상세에서 쓰지 않는 발췌 조회 도우미를 제거한다', () => {
+  assert.equal(data.includes('function loadPreview('), false);
 });
 test('document search index preserves available newlines while masking secrets', () => {
   const src=read('collector.browser.js');

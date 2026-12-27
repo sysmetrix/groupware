@@ -20,7 +20,7 @@
 
   // ----- 통합검색 -----
   const cleanSnip = t => String(t || '').replace(/^[\s\S]{0,80}?수신자[\s\S]{0,160}?제목\s*/, '').replace(/\s+/g, ' ').trim();
-  const periodFrom = p => { if (!p) return ''; const d = new Date(); d.setMonth(d.getMonth() - Number(p)); return R.kstNow(d).date.replace(/-/g, ''); };
+  const periodFrom = (p, now = new Date()) => { const n = Number(p); if (!p || !Number.isFinite(n)) return ''; const [ky, km, kd] = R.kstNow(now).date.split('-').map(Number), t = new Date(Date.UTC(ky, km - 1 - n, 1)), y = t.getUTCFullYear(), m = t.getUTCMonth() + 1; return `${y}${String(m).padStart(2, '0')}${String(Math.min(kd, new Date(Date.UTC(y, m, 0)).getUTCDate())).padStart(2, '0')}`; };
   let searchSeq = 0;
   const searchDateText = d => String(d).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
   const searchTypeLabel = type => type === 'doc' ? '결재문서' : type === 'mine' ? '내 할 일' : GW.searchLabels[type] || type;
