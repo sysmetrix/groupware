@@ -1,17 +1,53 @@
 // GW 비서 · timers & keys
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ---------- timers & keys ----------
-  let timer = null;
-  function schedule() {
-    clearInterval(timer);
-    const m = Number(S.settings.refreshMin || 0);
-    if (m > 0) timer = setInterval(() => {
-      if (document.visibilityState === 'hidden' && !S.settings.notify) return;
-      if (navigator.locks && typeof navigator.locks.request === 'function') {
-        navigator.locks.request('bwyfgw-wc-refresh', {ifAvailable: true}, lock => lock ? refresh({silent: true}) : undefined).catch(() => {});
-      } else refresh({silent: true});
-    }, m * 60_000); // 보이지 않는 탭은 알림을 켠 경우에만 조회 + 멀티탭 중복 수집 방지
+  // v1.264: 그룹웨어가 바뀌면 먼저 알려 주는 길이 없어 우리가 물어본다. 1분마다 가벼운 알림 조회 1건만 하고, 새 알림이 있으면 그때 전체를 읽는다.
+  // 전체 새로 읽기(설정의 주기)는 알림이 오지 않는 변화를 위해 그대로 둔다. 한 탭이 읽은 자료는 같은 계정의 다른 탭에 메모리로만 건넨다(저장하지 않는다).
+  const LIVE_TICK = 15_000, LIVE_PULSE = 60_000, LIVE_GAP = 30_000, LIVE_ALERTS = 20;
+  let timer = null, liveKnown = null, liveAt = 0, liveFail = 0, liveTried = 0;
+  const liveIds = list => (list || []).slice(0, LIVE_ALERTS).map(x => String(x.id));
+  const liveAge = () => Date.now() - Math.max(liveTried, S.lastRefresh ? S.lastRefresh.getTime() : 0);
+  const liveOn = () => Number(S.settings.refreshMin || 0) > 0 && (document.visibilityState !== 'hidden' || !!S.settings.notify); // 보이지 않는 탭은 알림을 켠 경우에만 조회
+  const liveBc = typeof BroadcastChannel === 'function' ? new BroadcastChannel('bwyfgw-wc-live') : null;
+  const liveSay = msg => { if (liveBc) try { liveBc.postMessage({...msg, v: GW.version, user: currentKey}); } catch { /* 건네지 못하면 다른 탭이 제 주기에 읽는다 */ } };
+  /** 전체를 새로 읽은 탭이 부른다(core/data.js). prev: 새 항목을 가린 지난번 기준. */
+  const liveSend = (raw, prev) => { if (!raw.sessionExpired) liveSay({type: 'raw', raw, prev, known: liveKnown}); };
+  if (liveBc) liveBc.onmessage = ev => {
+    const m = ev && ev.data;
+    if (!m || m.v !== GW.version || currentKey === 'default' || m.user !== currentKey || getUserKey() !== currentKey) return;
+    if (m.type === 'alerts') { liveAt = Date.now(); liveFail = 0; if (typeof ntfTake === 'function') ntfTake(m.list, m.at, m.from); }
+    else if (m.type === 'raw' && !S.loading && R.liveUsable(S.raw, m.raw, S.settings)) { liveKnown = m.known; liveStale(m.raw.data.alerts); applyFresh(m.raw, {silent: true, shared: {prev: m.prev || null}}); }
+  };
+  // 새 결재·예약 알림이 있으면 업무 흐름이 따로 읽어 둔 자료(10분)도 다시 읽게 한다.
+  function liveStale(a) {
+    const had = new Set(liveIds(S.raw && S.raw.data && S.raw.data.alerts && S.raw.data.alerts.alerts));
+    if (had.size && a && (a.alerts || []).slice(0, LIVE_ALERTS).some(x => !had.has(String(x.id)) && ['EAPPROVAL', 'RESOURCE'].includes(x.type)) && typeof monStale === 'function') monStale();
   }
+  async function livePulse() {
+    const owner = currentKey, from = liveAt = Date.now();
+    try {
+      const r = await GW.collect({modules: ['alerts'], alertCount: 100}), list = r.data && r.data.alerts && r.data.alerts.alerts;
+      if (owner !== currentKey || owner !== getUserKey()) return;
+      if (!r.status?.alerts?.ok || !Array.isArray(list)) { liveFail++; return; }
+      liveFail = 0; liveSay({type: 'alerts', list, at: r.collectedAt, from}); if (typeof ntfTake === 'function') ntfTake(list, r.collectedAt, from);
+      const ids = liveIds(list), base = liveKnown || (S.raw?.status?.alerts?.ok ? liveIds(S.raw.data.alerts.alerts) : ids);
+      if (!ids.some(id => !base.includes(id))) { liveKnown = ids; return; }
+      if (S.loading || liveAge() < LIVE_GAP) return; // 기준을 그대로 두어 다음 확인 때 읽는다
+      // 읽는 사이에 온 알림은 ids에 없으므로 다음 확인에서 다시 잡힌다. 읽지 못했으면 기준을 되돌린다.
+      const before = liveKnown; liveKnown = ids; liveStale(r.data.alerts); liveTried = Date.now(); await refresh({silent: true}); if (S.error) { liveKnown = before || base; liveFail = 1; }
+    } catch { liveFail++; }
+  }
+  async function liveStep() {
+    if (!liveOn() || S.loading) return;
+    if (liveAge() >= Number(S.settings.refreshMin) * 60_000) { liveTried = Date.now(); await refresh({silent: true}); }
+    else if (S.raw && Date.now() - liveAt >= Math.min(LIVE_PULSE * 2 ** liveFail, 600_000)) await livePulse(); // 실패하면 간격을 늘린다(최대 10분)
+  }
+  const liveTick = () => navigator.locks && typeof navigator.locks.request === 'function'
+    ? navigator.locks.request('bwyfgw-wc-refresh', {ifAvailable: true}, lock => lock ? liveStep() : undefined).catch(() => {}) : liveStep(); // 멀티탭 중복 수집 방지
+  function schedule() { clearInterval(timer); liveTried = Date.now(); timer = Number(S.settings.refreshMin || 0) > 0 ? setInterval(liveTick, LIVE_TICK) : null; }
+  const onLiveBack = () => { if (document.hidden || !timer) return; if (!liveFail && Date.now() - liveAt >= 20_000) liveAt = 0; liveTick(); }; // 돌아온 탭은 기다리지 않고 확인한다
+  document.addEventListener('visibilitychange', onLiveBack);
+  function liveStop() { clearInterval(timer); timer = null; document.removeEventListener('visibilitychange', onLiveBack); if (liveBc) liveBc.close(); }
   // v1.19.2: 작업 중이라 미뤄 둔 새 자료는 입력 칸·처리 창·명령창에서 손을 뗀 뒤 잠깐(약 2초) 조용하면 알아서 반영한다.
   // 전에는 "지금 반영"을 직접 눌러야만 띠가 사라졌다. 버튼은 바로 보고 싶을 때만 쓰면 된다.
   let pendingIdleAt = 0;

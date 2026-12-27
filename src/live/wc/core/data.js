@@ -4,6 +4,12 @@
   // v1.78.1: 자동(조용한) 새로고침 동안에는 머리줄 로딩 띠를 돌리지 않는다(core/motion.js가 본다). 직접 누른 새로고침만 보인다.
   let refreshQuiet = false;
   const approvalRefresh = {};
+  /** 다른 탭이 읽어 건넨 자료를 이 탭에 넣는다. shared.prev: 읽은 탭이 새 항목을 가린 기준(저장된 기준은 그 탭이 이미 옮겼다). 작업 중이면 스스로 읽었을 때와 똑같이 화면을 미룬다. */
+  function applyFresh(raw, {silent, shared}) {
+    const deferRender = isUserBusy();
+    ingest(raw, {silent, shared, deferBudgetInvalidation: deferRender || (!!S.open && S.view === 'budget' && S.budget?.mode === 'detail')}); S.error = '';
+    if (deferRender) { S.pendingRefresh = true; renderHead(); renderBand(); renderNav(); } else { render(); renderHead(); }
+  }
   async function refresh({silent = false, announce = false} = {}) {
     if (S.loading) { if (announce) toast('이미 읽는 중입니다…'); return; }
     S.loading = true; S.error = ''; refreshQuiet = !!silent;
@@ -26,7 +32,8 @@
         const sameAccount = !S.userKey || (returnedOwner || refreshOwner) === S.userKey;
         deferRender = silent && sameAccount && isUserBusy();
         // 보고 있는 사업 상세와 결의 내역은 화면을 떠날 때 갱신한다.
-        ingest(raw, {silent: silent && sameAccount, deferBudgetInvalidation: deferRender || (silent && !!S.open && S.view === 'budget' && S.budget?.mode === 'detail')});
+        const prev = ingest(raw, {silent: silent && sameAccount, deferBudgetInvalidation: deferRender || (silent && !!S.open && S.view === 'budget' && S.budget?.mode === 'detail')});
+        if (typeof liveSend === 'function') liveSend(raw, prev); // 같은 계정의 다른 탭도 같은 자료를 보게 한다
         loadForms();
       }
       S.notLoadedTries = 0; S.notLoadedLogged = false;
@@ -141,7 +148,7 @@
     const prev = store.get('state', null);
     const shape = R.contractCheck(raw), guard = typeof R.contractGuard === 'function' ? R.contractGuard(raw, shape) : {raw, stopped: []};
     raw = guard.raw; // 어긋난 영역만 '읽지 못함'으로 바꾼 자료로 계산한다
-    const usablePrev = prev && prev.at && Date.parse(prev.at) < Date.parse(raw.collectedAt) ? prev : null;
+    const usablePrev = options.shared ? options.shared.prev : prev && prev.at && Date.parse(prev.at) < Date.parse(raw.collectedAt) ? prev : null;
     const a = R.analyze(raw, usablePrev, new Date(), {roles: S.settings.roles, otMarks: S.settings.whMarks});
     // 그룹웨어 응답 모양이 바뀐 흔적(조회는 성공인데 제목·날짜가 빈 줄)을 찾는다. 같은 내용은 한 번만 오류 기록에 남긴다.
     { const prevSig = S.contract && !S.contract.ok ? S.contract.issues.map(i => i.area + '/' + i.where + '/' + (i.field || i.kind)).join('|') : '';
@@ -150,8 +157,8 @@
       if (sig && sig !== prevSig) logError('자료 모양', S.contract.issues.slice(0, 5).map(i => `${i.area} ${i.field || i.kind}: ${i.detail}`).join(' / ')); }
     applyUrgentWords(a);
     const fresh = a.actions.filter(x => x.isNew);
-    for (const x of fresh) { S.newKeys.add(x.key); S.activity.push({at: Date.now(), key: x.key, title: x.title, kind: x.kind, area: x.area, priority: x.priority}); }
-    if (!raw.sessionExpired) { if (!store.set('state', R.nextState(raw, usablePrev))) S.storageError = true; }
+    for (const x of fresh) { S.newKeys.add(x.key); if (!options.shared) S.activity.push({at: Date.now(), key: x.key, title: x.title, kind: x.kind, area: x.area, priority: x.priority}); }
+    if (!raw.sessionExpired && !options.shared) { if (!store.set('state', R.nextState(raw, usablePrev))) S.storageError = true; }
     // Clean local marks only for areas that were read successfully this time.
     const okAreas = new Set(a.status.filter(s => s.ok && !guard.stopped.includes(s.name) && !(s.name === 'approval' && Object.values(raw.data?.approval?.lists || {}).some(l => l?.error))).map(s => s.name)); // 일부만 멈춘 영역도 표시를 지우지 않는다
     const areaOf = k => k.startsWith('doc:') ? 'approval' : k.startsWith('mail:') ? 'mail' : k.startsWith('notice:') ? 'notice' : k.startsWith('att:') ? 'attendance' : k.startsWith('leave:') ? 'leave' : '';
@@ -167,8 +174,11 @@
     if (preserveApproval && typeof approvalRefresh.reconcile === 'function') approvalRefresh.reconcile(previousApproval);
     if (raw.sessionExpired) S.error = 'SESSION';
     saveLocal();
-    if (typeof hookIngest === 'function') hookIngest(raw, a, fresh);
-    notifyNew(fresh.filter(x => x.priority === 'high'));
+    if (!options.shared) { // 알림과 이벤트는 읽은 탭이 한 번만 낸다
+      if (typeof hookIngest === 'function') hookIngest(raw, a, fresh);
+      notifyNew(fresh.filter(x => x.priority === 'high'));
+    }
+    return usablePrev; // 다른 탭이 같은 기준으로 새 항목을 가리게 건넨다
   }
   function budgetWithinRefreshWindow(at) { const age = Date.now() - new Date(at).getTime(); return age >= 0 && age < 600000; }
   function invalidateBudgetRefresh(keep = false) {

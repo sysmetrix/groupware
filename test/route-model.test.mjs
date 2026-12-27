@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {deptGraph, deptKind, deptLayout, deptOrg, deptPrivate, deptSigns, deptWeek, flowCases, flowHours, flowRoute, riverLay, riverText} from '../src/live/route-model.mjs';
+import {deptGraph, deptIn, deptKind, deptLayout, deptOrg, deptPrivate, deptSigns, deptWeek, flowCases, flowHours, flowRoute, riverLay, riverText} from '../src/live/route-model.mjs';
 
 // 할 일의 이어보기·결재 진행과 업무 흐름의 부서 전체(v1.255). 이름과 문서는 모두 지어낸 것이다.
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -60,7 +60,12 @@ test('시간 띠: 자리는 날수로 정하고, 지난 일은 지금까지 밀�
 test('화면: 홈의 지금 흐름은 메일 줄이 쓰는 이름(hl)과 겹치지 않는다', () => {
   assert.doesNotMatch(read('src/live/wc.css'), /\.wc \.hl[\s.>{]/); assert.match(read('src/live/wc/todo/river.js'), /class="hm-live/);
 });
+test('부서 전체: 업무·기관·사람·선을 고르면 그 문서만 남고, 선의 건수와 맞는다', () => {
+  const docs = [...Array.from({length: 5}, (_, i) => dd('a' + i, 'A', {who: i % 2 ? '예시가' : '예시나'})), dd('r1', 'A', {in: true, from: '예시시장/청년과'}), dd('s1', 'A', {sent: true, to: '예시시장(청년과장), 예시대학교총장'}), ...Array.from({length: 5}, (_, i) => dd('b' + i, 'B', {in: true, from: i ? '예시구청장' : '예시교육원장'}))], g = deptGraph(docs, {today: '2026-12-23', orgMax: 2}), ids = sel => docs.filter(d => deptIn(d, sel, g)).map(d => d.id);
+  assert.equal(ids('').length, docs.length); assert.equal(ids('t:B').length, 5); assert.deepEqual(ids('p:예시나'), ['a0', 'a2', 'a4']); assert.deepEqual(ids('o:예시시'), ['r1', 's1']); assert.deepEqual(ids('l:o:예시시\tt:A'), ['r1', 's1']); assert.deepEqual(ids('l:o:예시시\tt:B'), []); assert.deepEqual(ids('o:그 밖 기관').sort(), ['b0', 's1'], '이름을 따로 보이지 않는 기관은 묶인 칸에서 보인다');
+  for (const l of g.links) assert.equal(ids(`l:${l.a}\t${l.b}`).length, l.n, l.a + l.b);
+});
 test('화면: 새 조회는 목록과 결재선 둘뿐이고, 비공개 문서의 제목은 보이지 않는다', () => {
-  const s = read('src/live/wc/monitor/dept.js'), r = read('src/live/wc/todo/todo-route.js'); assert.deepEqual([...new Set([...(s + r).matchAll(/GW\.(\w+)\(/g)].map(m => m[1]))].sort(), ['binderTree', 'context', 'deptDocs', 'docLine', 'submittedRange']); assert.doesNotMatch(s + r, /GW\.call|setInterval/); assert.match(s, /d\.secret \? '비공개 문서' : d\.title/);
+  const s = read('src/live/wc/monitor/dept.js'), r = read('src/live/wc/todo/todo-route.js'); assert.deepEqual([...new Set([...(s + r).matchAll(/GW\.(\w+)\(/g)].map(m => m[1]))].sort(), ['binderTree', 'context', 'deptDocs', 'docLine', 'submittedRange']); assert.match(s, /d\.secret \? 'disabled'/); assert.match(s, /if \(deptSolo\(p\.sel\)\) week = kind = ''/); assert.match(s, /solo \? list\.slice\(0, 8\) : list/, '사람을 고르면 끝까지 넘겨 셀 수 없다'); assert.match(s, /if \(d && !d\.secret && !R\.deptPrivate\(d\)\) return deptDocHtml/, '비공개·근태 문서의 본문은 열지 않는다'); assert.doesNotMatch(s + r, /GW\.call|setInterval/); assert.match(s, /d\.secret \? '비공개 문서' : d\.title/);
   const css = read('src/live/wc.css'); assert.match(css, /prefers-reduced-motion:reduce\)\{\.wc \.dp path\.f\{animation:none/); assert.match(css, /prefers-reduced-motion:reduce\)\{\.wc \.mr-b path\.lit,\.wc \.mr-p\.on i::after\{animation:none/);
 });
