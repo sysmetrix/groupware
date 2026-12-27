@@ -217,6 +217,7 @@
         "chat",
         "drafting",
         "policy",
+        "report",
         "safety",
         "schedule",
         "todo"
@@ -362,8 +363,8 @@
     "weekly": {
       "owner": "core",
       "writers": [
-        "safety",
-        "settings"
+        "report",
+        "safety"
       ],
       "why": "주간보고 초안: 보고 영역이 쓰고 안전·관리 영역이 보존기간·복구를 맡는다"
     },

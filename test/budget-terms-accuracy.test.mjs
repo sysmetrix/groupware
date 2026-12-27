@@ -18,13 +18,13 @@ test('홈 합계: 사업 전체와 그 안의 단위사업을 함께 담아도 �
   assert.deepEqual([c.items.length, c.total.count, c.total.budget, c.total.executed, c.total.rate, c.failed], [3, 2, 2000, 750, 37.5, 0]);
 });
 
-test('보고 차트: 사업 전체는 첫 번째 관이 아니라 합계, 같은 사업의 단위사업은 각자 이름', () => {
-  const pct = n => Number(n).toFixed(2) + '%', S = {a: {budget: {elapsedPct: 50, projects: [
+test('실적·현황 예산 요약: 사업 전체는 첫 번째 관이 아니라 합계, 같은 사업의 단위사업은 각자 이름', async () => {
+  const {reportBudgetRows} = await import('../src/live/report-model.mjs');
+  const rows = reportBudgetRows([
     {project: 'P1', filter: '', rows: [{level: '관', code: 'G', name: '첫관', budget: 100, executed: 100, balance: 0}], total: {budget: 1000, executed: 500, balance: 500}},
     {project: 'P1', filter: 'U', rows: [{level: '항', code: 'U', name: '단위', budget: 400, executed: 100, balance: 300}]},
-  ]}}, settings: {budget: [{project: 'P1', filter: '', label: '전체이름'}, {project: 'P1', filter: 'U', label: '단위이름'}]}, raw: {data: {}}, history: []};
-  const h = vm.runInNewContext(read('wc/core/charts.js') + '\nchartBudget();', {R, S, pct, esc: String, won: String, pgh: () => '', ddayText: () => '', ymd8: String, today: () => '2026-12-22'});
-  assert.match(h, /aria-label="전체이름 집행률 50\.00%"/); assert.match(h, /aria-label="단위이름 집행률 25\.00%"/); assert.doesNotMatch(h, /100\.00%/);
+  ], [{project: 'P1', filter: '', label: '전체이름'}, {project: 'P1', filter: 'U', label: '단위이름'}]);
+  assert.deepEqual(rows.map(r => [r.name, r.rateText]), [['전체이름', '50.00%'], ['단위이름', '25.00%']]);
 });
 
 test('예산이 0원이면 0.00%가 아니라 비율 없음', () => {

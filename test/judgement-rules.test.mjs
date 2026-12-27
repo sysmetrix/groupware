@@ -78,7 +78,7 @@ test('v0.55 Phase 2: ordinal AI intents, sent-check/weekly-summary intents, Inde
   const views = await fs.readFile(path.join(root, 'src/live/wc/core/views.js'), 'utf8');
   assert.match(views, /docs:\s*'search'/);
   assert.match(views, /resource:\s*'calendar'/);
-  assert.match(views, /overview:\s*'report'/);
+  assert.match(views, /overview:\s*'monitor'/);
   assert.doesNotMatch(views, /data-act="navMore"/);
 
   const storage = await fs.readFile(path.join(root, 'src/live/wc/core/storage.js'), 'utf8');

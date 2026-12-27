@@ -5,8 +5,8 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {weeklyReport, weeklyDraftPeriod, kstNow} from '../src/live/briefing.mjs';
 
-const overlays = readFileSync(new URL('../src/live/wc/core/overlays.js', import.meta.url), 'utf8');
-const code = overlays.slice(overlays.indexOf('  function reportRange('), overlays.indexOf('  function reportEditorSync('));
+const rpState = readFileSync(new URL('../src/live/wc/report/report-state.js', import.meta.url), 'utf8');
+const code = rpState.slice(rpState.indexOf('  function reportRange('), rpState.indexOf('  function reportEditorSync('));
 const ctx = {R: {kstNow, weeklyDraftPeriod}, Date, Number, String, Math};
 runInNewContext(code + '\nthis.range = reportRange; this.note = reportPeriodNote; this.age = reportAgeNote;', ctx);
 const NOW = new Date('2026-12-11T06:00:00Z'); // KST 15:00 금요일

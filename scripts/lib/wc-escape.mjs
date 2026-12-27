@@ -23,6 +23,8 @@ export const ESCAPING_HELPERS = {
   'budget/expense.js': ['expField', 'cp'], // expField 는 val·ph 를 esc() 한다(label 은 고정 문구만 넘긴다), cp 는 둘 다 esc()
   'budget/budget-home.js': ['budgetPinBtn'], // budget.js 의 별 단추: 사업·과목 코드와 이름을 모두 esc() 한다
   'schedule/resource.js': ['segBar'], // segBar 는 값·이름·건수·제목을 모두 esc() 한다(그대로 넣는 pre 는 이 파일에서 쓰지 않는다)
+  'report/report-editor.js': ['segBar'], // segBar 는 값·이름을 모두 esc() 한다(프리셋·편집 방식 고정 항목만 전달)
+  'report/report-dash.js': ['segBar'], // segBar 는 값·이름을 모두 esc() 한다(내 업무·우리 부서 고정 항목만 전달)
   'todo/editor.js': ['todoMemoLinksHtml'], // 주소·라벨·설명을 모두 esc() 한다(그룹웨어 주소와 바깥 http(s) 주소만 통과)
   'home/home-view.js': ['row'], // key·text 를 esc() 한다(v·tone·act 는 화면 코드가 만든 값만 넘긴다)
   'policy/modes.js': ['polPin', 'polFacLinks', 'go'], // polPin 은 kind·src·name·date·url 을 모두 esc() 한다(근거 담기 단추의 data-* 값). go(tab, label)는 둘 다 esc() 한다(현장 탭 이름은 주제 표의 고정 글자)

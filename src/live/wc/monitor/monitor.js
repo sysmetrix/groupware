@@ -251,7 +251,7 @@
   function vMonitor() {
     if (monState().mode === 'dept') return vDept();
     const p = monParts();
-    return `${pgh('업무 흐름')}${monModeHtml()}<div class="mon-lens" id="monLens">${p.lens}</div><p class="vh" id="monSay" role="status"></p><div class="fl"><div class="mon-map" id="monMap" role="group" aria-label="업무 흐름 그물. 일이나 칸을 누르면 옆 칸에 내용이 보입니다"><div class="mon-hit" id="monHit"><svg id="monWire" aria-hidden="true"></svg></div><div class="mon-cols" id="monCols"></div><div id="monNodes"></div><div class="mon-tip" id="monTip" aria-hidden="true" hidden><b class="ch-li-t"></b><span></span></div></div><section class="fl-p" id="monList" aria-label="일 내용">${p.list}</section></div>`;
+    return `${pgh('흐름·보고')}${monModeHtml()}<div class="mon-lens" id="monLens">${p.lens}</div><p class="vh" id="monSay" role="status"></p><div class="fl"><div class="mon-map" id="monMap" role="group" aria-label="업무 흐름 그물. 일이나 칸을 누르면 옆 칸에 내용이 보입니다"><div class="mon-hit" id="monHit"><svg id="monWire" aria-hidden="true"></svg></div><div class="mon-cols" id="monCols"></div><div id="monNodes"></div><div class="mon-tip" id="monTip" aria-hidden="true" hidden><b class="ch-li-t"></b><span></span></div></div><section class="fl-p" id="monList" aria-label="일 내용">${p.list}</section></div>`;
   }
   /** 이 화면을 보고 있을 때만, 바뀐 구역만 다시 그린다(초점은 그대로). 여러 번 불려도 0.2초에 한 번이다. */
   let monTimer = 0;

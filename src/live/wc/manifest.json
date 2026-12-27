@@ -139,6 +139,11 @@
     "policy/policy-home.js",
     "outlook/outlook.js",
     "monitor/monitor.js",
-    "monitor/dept.js"
+    "monitor/dept.js",
+    "report/report-state.js",
+    "report/report-dash.js",
+    "report/report-editor.js",
+    "report/report-check.js",
+    "report/actions.js"
   ]
 }

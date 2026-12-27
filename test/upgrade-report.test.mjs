@@ -54,14 +54,14 @@ test('주간·월간 초안은 그대로다', () => {
   assert.equal(B.weeklyReport({submitted: docs, from: '20261201', to: '20261226', now: NOW}), '□ 월간 업무 실적 (12.1. ~ 12.26.)\n\n' + body);
 });
 test('조회 기간 버튼: 올해, 1·2월에는 지난해. 내려받는 파일에도 연도가 들어간다', () => {
-  const ov = read('core/overlays.js'), rs = read('settings/report-settings.js');
-  const range = vm.runInNewContext(ov.slice(ov.indexOf('  function reportRange('), ov.indexOf('  function reportPeriodNote(')) + ';reportRange', {R: B});
+  const rs = read('report/report-state.js'), ed = read('report/report-editor.js');
+  const range = vm.runInNewContext(rs.slice(rs.indexOf('  function reportRange('), rs.indexOf('  function reportCollectedAt(')) + ';reportRange', {R: B});
   assert.deepEqual({...range('year', NOW)}, {from: '2026-01-01', to: '2026-12-26'}); assert.deepEqual({...range('lastyear', JAN)}, {from: '2026-01-01', to: '2026-12-31'});
   for (const [m, on, off] of [[12, '올해', '지난해'], [2, '지난해', '올해']]) {
-    const html = vm.runInNewContext(rs.slice(rs.indexOf('  function vReport('), rs.indexOf('  function vBriefing(')) + ';vReport()', {S: {weekly: ''}, R: {kstNow: () => ({m})}, reportState: () => ({range: {from: '', to: ''}, note: ''}), pgh: () => '', ic: () => '', esc: String, store: {get: () => null}});
+    const html = vm.runInNewContext(ed + ';vReport()', {S: {weekly: ''}, R: {kstNow: () => ({m}), REPORT_TEMPLATES: [{id: 'personal', label: '개인 업무실적'}], REPORT_SOURCES: []}, reportState: () => ({range: {from: '', to: ''}, note: '', template: 'personal', editorMode: 'text', sources: {}, basket: new Set(), excluded: new Set(), manual: [], manualDraft: '', built: null}), weeklyHtml: () => '', pgh: () => '', ic: () => '', esc: String, store: {get: () => null}});
     assert.ok(html.includes('>' + on + '</button>')); assert.ok(!html.includes('>' + off + '</button>'));
   }
-  const table = vm.runInNewContext(rs.slice(rs.indexOf('  function weeklyExportText('), rs.indexOf('  function briefCoverage(')) + rs.slice(rs.indexOf('  function weeklyExportTable('), rs.indexOf('  function briefExportTable(')) + ';weeklyExportTable()', {S: {weekly: B.weeklyReport(YR)}, R: B});
+  const table = vm.runInNewContext(rs.slice(rs.indexOf('  function weeklyExportText('), rs.indexOf('  function briefCoverage(')) + ';weeklyExportTable()', {S: {weekly: B.weeklyReport(YR)}, R: B});
   assert.equal(table.title, '업무 실적 보고서 (2026. 1. 1. ~ 12. 26.)'); assert.ok(table.rows.some(r => /월별 기안 건수/.test(r[1])));
 });
 
