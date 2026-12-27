@@ -411,7 +411,7 @@ async function renderBudget(args, section, stillCurrent) {
   const view = node("div");
   const money = (value) => Number.isFinite(value) ? value.toLocaleString("ko-KR") + "원" : "확인하지 못함";
   let selection = 0;
-  const ledgerButton = action("월 원장 조회", () => query(true));
+  const ledgerButton = action("월 집행·원장 조회", () => query(true));
   ledgerButton.disabled = true;
 
   async function query(withCode) {
@@ -436,6 +436,7 @@ async function renderBudget(args, section, stillCurrent) {
     const row = data.requested ?? data.total;
     const detail = node("p", data.year + "년 " + data.project.name + (data.requested ? " · " + data.requested.name : " · 사업 전체")
       + (row ? " · 예산 " + money(row.budget) + " · 집행 누계 " + money(row.executed) + " · 잔액 " + money(row.balance) : "")
+      + (c ? " · " + data.month + "월 예실대비표 집행 " + money(data.monthly) : "")
       + (c ? " · " + data.month + "월 원장 " + (ledger ? money(ledger.amount) + " (" + ledger.count + "건)" : "확인하지 못함") : "")
       + " · " + displayTime(data.asOf));
     detail.setAttribute("data-budget-summary", "");

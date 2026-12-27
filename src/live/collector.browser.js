@@ -1659,12 +1659,15 @@
   }
 
   // Executed amount per month for one budget code (and its children) — batched in groups of 4.
-  async function budgetMonthly({project, code, year, gisu} = {}) {
+  async function budgetMonthly({project, code, year, gisu, month} = {}) {
     if (!project) throw new GwError('BAD_QUERY', '프로젝트 코드가 필요합니다.');
     const ctx = context();
     const y = Number(year || kstParts().y);
     const g = String(gisu || (y - 2014));
-    const months = Array.from({length: 12}, (_, i) => String(i + 1).padStart(2, '0'));
+    if (month != null && (!Number.isInteger(month) || month < 1 || month > 12))
+      throw new GwError('BAD_QUERY', '예산 조회 월을 확인하세요.');
+    const months = month == null ? Array.from({length: 12}, (_, i) => String(i + 1).padStart(2, '0'))
+      : [String(month).padStart(2, '0')];
     const res = [];
     for (let i = 0; i < months.length; i += 4) {
       const part = await Promise.all(months.slice(i, i + 4).map(m => call('/nonprofit/NCC0610/0BN00002', {bgtFrYm: `${y}${m}`, bgtToYm: `${y}${m}`, bgtBeforeFrYm: '', bgtBeforeToYm: '', bgtStartFrYm: `${y}0101`, summaryYn: 'N', abgtFg: '2', divCds: `${ctx.erpCompSeq}|`, mgtCds: `${project}|`, bottomCds: '', mgtBottomList: [], bgtCnt: '1', abdocuFg: '1', acctdefFg: 'N001', abdocuDtFg: '1', grFg: '0', zeroFg: '2', divFg: '8', sumRtFg: '2', ctrCd05: '3', ctrCd10: '1', optionBN03: '1', optionBN10: '1', optionBN11: '0', optionBN14: '0', pOptionBn15: '0', coCd: ctx.erpCompSeq, gisu: g, empCd: ctx.erpEmpSeq, gisuFrDt: `${y}0101`, gisuToDt: `${y}1231`}, {timeoutMs: 30000})

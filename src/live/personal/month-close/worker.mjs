@@ -82,12 +82,26 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
           const requested = code ? rows.find((row) => row.code === code) : null;
           if (code && !requested) return { code: "BUDGET_CODE" };
           let ledger = null;
+          let monthly = null;
           if (requested) {
             const from = String(year) + String(month).padStart(2, "0") + "01";
             const end = new Date(Date.UTC(year, month, 0)).getUTCDate();
             const to = from.slice(0, 6) + end;
-            const listing = await gw.budgetLedger({ project, bgtCd: code, year, from, to });
-            const sameScope = listing.rows.every((row) =>
+            const [ledgerReply, monthReply] = await Promise.allSettled([
+              gw.budgetLedger({ project, bgtCd: code, year, from, to }),
+              gw.budgetMonthly?.({ project, code, year, month }),
+            ]);
+            if (monthReply.status === "fulfilled") {
+              const report = monthReply.value;
+              const periods = report?.months.filter((entry) => Number(entry.month) === month) ?? [];
+              const matching = periods.length === 1 ? periods[0].rows?.filter(({ code: actual }) => actual === code) : [];
+              if (report?.project === project && report.year === year && matching?.length === 1) {
+                const amount = matching[0].executed;
+                if (Number.isFinite(amount)) monthly = amount;
+              }
+            }
+            const listing = ledgerReply.status === "fulfilled" ? ledgerReply.value : null;
+            const sameScope = listing?.rows.every((row) =>
               row.authorized && row.project === project && row.code === code && row.date >= from && row.date <= to);
             if (sameScope && listing.rows.length && listing.checkSum === listing.sum) {
               ledger = { amount: listing.sum, count: listing.rows.length };
@@ -95,7 +109,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
           }
           const url = gw.links.route(gw.routes.budget);
           return { project: picked, year, month, asOf: new Date().toISOString(), rows, requested,
-            total: table.total ? simple(table.total) : null, ledger, href: url };
+            total: table.total ? simple(table.total) : null, ledger, monthly, href: url };
         },
       });
       return { ...data, kpiTab: selected.id, gwMarker: marker, budget: entry?.result };
