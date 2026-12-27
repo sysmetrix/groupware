@@ -1,4 +1,6 @@
 import { monthCloseReport } from "./report.mjs";
+import { readHwpx } from "./hwpx.mjs";
+import { extractResultNumbers, hwpxResultFields } from "./result-numbers.mjs";
 
 const site = "https://bwyf-kpi.vercel.app";
 const id = (name) => document.getElementById(name);
@@ -33,7 +35,7 @@ function node(tag, value) {
 
 function link(path, label) {
   const url = new URL(path, site);
-  if (url.origin !== site || !["/confirm", "/kpi", "/headcount", "/opinion", "/management"].includes(url.pathname)) {
+  if (url.origin !== site || !["/confirm", "/kpi", "/headcount", "/opinion", "/management", "/evaluation"].includes(url.pathname)) {
     throw new Error("LAYOUT");
   }
   const element = node("a", label);
@@ -80,7 +82,7 @@ async function read(args) {
     kpiTab = response.kpiTab;
     gwMarker = response.gwMarker;
     id("status").textContent = "";
-    return { ...response.data, document: response.document };
+    return { ...response.data, document: response.document, budget: response.budget };
   } catch (error) {
     if (request === revision) id("status").textContent = errors[error.message] || "KPI 조회에 실패했습니다.";
     return null;
@@ -199,6 +201,9 @@ async function openReview(args, previous = null) {
   const current = node("p", "KPI " + valueText(item) + " · " + item.status + condition + state + " · " + displayTime(result.asOf));
   const choices = node("div");
   const comparison = node("div");
+  const budgetSection = node("section");
+  const evaluationSection = node("section");
+  let evidenceDoc = null;
   choices.className = "controls";
   choices.append(link(item.href, "KPI 실적 칸 열기"));
   const again = node("button", "KPI 저장 후 다시 확인");
@@ -223,8 +228,13 @@ async function openReview(args, previous = null) {
     box.textContent = label + " · " + (number || "문서번호 미등록");
     if (!number) continue;
     const find = node("button", "GW에서 " + label + " 찾기");
-    find.addEventListener("click", async () => {
-      const response = await read({ ...args, type: "month-close-evidence", kind, docYear: Number(docYear.value) });
+    async function findDocument(attachment = false) {
+      if (kind === "evidence") {
+        evidenceDoc = null;
+        comparison.replaceChildren();
+        evaluationSection.replaceChildren();
+      }
+      const response = await read({ ...args, type: "month-close-evidence", kind, attachment, docYear: Number(docYear.value) });
       if (reviewFor !== args || !response) return;
       if (!response.item || JSON.stringify(check) !== JSON.stringify(fingerprint(response.item))) {
         await openReview(args, check);
@@ -234,7 +244,9 @@ async function openReview(args, previous = null) {
       const doc = response.document;
       box.replaceChildren(node("span", label + " · " + (doc?.number || number) + " · "));
       if (!doc?.number) {
-        box.append(node("span", "현재 GW 계정에서 원문을 확인하지 못했습니다."));
+        box.append(node("span", doc?.code === "PROGRAM_UNCONFIRMED"
+          ? "문서와 KPI 사업의 연결 근거를 확인하지 못했습니다."
+          : "현재 GW 계정에서 원문을 확인하지 못했습니다."));
         return;
       }
       const title = (doc.title || "문서") + (doc.date ? " · " + doc.date : "");
@@ -246,12 +258,85 @@ async function openReview(args, previous = null) {
       original.target = "_blank";
       original.rel = "noopener";
       box.append(original);
-      if (kind === "evidence" && item.unit && item.numerator == null && item.denominator == null && !item.notApplicable) {
-        comparison.replaceChildren(compareField(item));
+      if (kind === "evidence") {
+        evidenceDoc = doc;
+        const numbers = detectedNumbers(doc.numbers);
+        comparison.replaceChildren(numbers);
+        if (doc.attachmentAvailable && !attachment) {
+          comparison.append(action("GW 결과보고 붙임에서 수치 찾기", () => findDocument(true)));
+        }
+        if (attachment && doc.attachment !== "COMPLETE") {
+          comparison.append(node("p", "붙임 전체를 읽지 못했습니다. 확인한 본문 후보만 표시합니다."));
+        }
+        if (doc.approved) {
+          const localSource = node("label", "결재 원문에서 받은 HWPX 붙임을 선택해 수치 찾기 ");
+          const pickFile = node("input");
+          pickFile.type = "file";
+          pickFile.accept = ".hwpx";
+          pickFile.addEventListener("change", async () => {
+            const file = pickFile.files?.[0];
+            if (!file) return;
+            const local = node("div");
+            comparison.querySelector("[data-local-report]")?.remove();
+            local.setAttribute("data-local-report", "");
+            local.append(node("p", "선택한 파일을 읽는 중입니다."));
+            comparison.append(local);
+            try {
+              const sections = await readHwpx(file);
+              const normalized = (value) => String(value).normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
+              const program = normalized(item.name);
+              if (program.length < 5 || !sections.some(({ lines }) => lines.some((line) => normalized(line).includes(program)))) {
+                throw new Error("선택한 붙임 본문에서 KPI 사업 이름을 확인하지 못했습니다.");
+              }
+              const localNumbers = extractResultNumbers({ ...doc, fields: hwpxResultFields(sections) }, result);
+              local.replaceChildren(node("p", "선택한 파일이 원문에 붙은 보고서와 같은지 확인해 주세요."),
+                detectedNumbers(localNumbers));
+              if (item.unit && item.numerator == null && item.denominator == null && !item.notApplicable) {
+                local.append(compareField(item, localNumbers.metrics ?? []));
+              }
+            } catch (error) {
+              local.replaceChildren(node("p", error.message));
+            }
+          });
+          localSource.append(pickFile);
+          comparison.append(localSource);
+        }
+        if (item.unit && item.numerator == null && item.denominator == null && !item.notApplicable) {
+          comparison.append(compareField(item, doc.numbers?.metrics ?? []));
+        }
       }
-    });
+    }
+    find.addEventListener("click", () => findDocument());
     choices.append(find);
   }
+  const scopeStillCurrent = async (response) => {
+    if (reviewFor !== args || !response) return false;
+    if (response.item && JSON.stringify(fingerprint(response.item)) === JSON.stringify(check)) return true;
+    await openReview(args, check);
+    id("status").textContent = "KPI 기록이 바뀌었습니다. 새 값을 기준으로 다시 확인해 주세요.";
+    return false;
+  };
+  choices.append(action("예산 집행 조회", () => renderBudget(args, budgetSection, scopeStillCurrent)));
+  choices.append(action("경영평가 연결", async () => {
+    evaluationSection.replaceChildren(node("p", "경영평가 연결을 다시 읽는 중입니다."));
+    const latest = await read({ ...args, evaluation: true });
+    if (!await scopeStillCurrent(latest)) {
+      if (!latest && reviewFor === args) evaluationSection.replaceChildren(node("p", "경영평가 연결을 확인하지 못했습니다."));
+      return;
+    }
+    renderEvaluation(evaluationSection, latest.item.evaluation, item, result, evidenceDoc, async () => {
+      const response = await read({ ...args, evaluation: true });
+      const current = await scopeStillCurrent(response);
+      return current ? response.item.evaluation : null;
+    });
+  }));
+  docYear.addEventListener("change", () => {
+    evidenceDoc = null;
+    comparison.replaceChildren();
+    evaluationSection.replaceChildren();
+    evidence.textContent = "결과 증빙 · " + (item.evidenceNumber || "문서번호 미등록");
+    plan.textContent = "사업 계획 · " + (item.planNumber || "문서번호 미등록");
+  });
   const copy = node("button", "보고용 근거 초안 복사");
   copy.addEventListener("click", async () => {
     const draft = [
@@ -260,6 +345,7 @@ async function openReview(args, previous = null) {
       evidence.textContent,
       plan.textContent,
       comparison.querySelector("[role=status]")?.textContent,
+      budgetSection.querySelector("[data-budget-summary]")?.textContent,
       "KPI 원본 " + new URL(item.href, site).href,
     ].join("\n");
     try {
@@ -275,11 +361,155 @@ async function openReview(args, previous = null) {
     }
   });
   choices.append(copy);
-  section.replaceChildren(sectionTitle, current, choices, evidence, plan, comparison);
+  section.replaceChildren(sectionTitle, current, choices, evidence, plan, comparison, budgetSection, evaluationSection);
   section.focus();
 }
 
-function compareField(item) {
+function action(label, callback) {
+  const button = node("button", label);
+  button.type = "button";
+  button.addEventListener("click", callback);
+  return button;
+}
+
+function detectedNumbers(result) {
+  const wrap = node("div");
+  const notices = {
+    APPROVAL: "결재완료를 확인하지 못해 수치 후보를 만들지 않았습니다.",
+    FORM: "결과보고 양식을 확인하지 못했습니다.",
+    PERIOD: "문서에서 같은 연도의 실적 귀속월을 확인하지 못했습니다.",
+    PARTIAL: "확인 범위를 넘어 수치 후보를 중지했습니다.",
+    FIELDS: "정해진 항목 이름과 단위로 적힌 수치를 찾지 못했습니다.",
+  };
+  wrap.append(node("h3", "결과보고 수치 후보"));
+  if (notices[result?.code]) wrap.append(node("p", notices[result.code]));
+  if (result?.metrics?.length) {
+    wrap.append(table(["원문 항목", "읽은 값"], result.metrics.map((entry) => [entry.source, entry.value + " " + entry.unit])));
+  }
+  if (result?.conflicts?.length) wrap.append(node("p", "값이 여러 개여서 확인이 필요합니다 · " + result.conflicts.join(", ")));
+  return wrap;
+}
+
+async function renderBudget(args, section, stillCurrent) {
+  section.replaceChildren(node("h3", "예산 집행 근거"));
+  const found = await read({ ...args, type: "month-close-budget" });
+  if (!await stillCurrent(found)) return;
+  const projects = found.budget?.projects;
+  if (!projects?.length) {
+    section.append(node("p", "현재 GW 계정에서 회계 사업을 확인하지 못했습니다."));
+    return;
+  }
+  const controls = node("div");
+  controls.className = "controls";
+  const project = node("select");
+  project.setAttribute("aria-label", "연결할 GW 회계 사업");
+  project.append(new Option("회계 사업 선택", ""));
+  for (const next of projects) project.append(new Option(next.name + " · " + next.project, next.project));
+  const only = node("select");
+  only.setAttribute("aria-label", "월 집행을 확인할 예산 과목");
+  only.hidden = true;
+  const view = node("div");
+  const money = (value) => Number.isFinite(value) ? value.toLocaleString("ko-KR") + "원" : "확인하지 못함";
+  let selection = 0;
+  const ledgerButton = action("월 집행·원장 조회", () => query(true));
+  ledgerButton.disabled = true;
+
+  async function query(withCode) {
+    const request = ++selection;
+    const p = project.value;
+    const c = withCode ? only.value : "";
+    view.replaceChildren();
+    if (!p || (withCode && !c)) return;
+    const response = await read({ ...args, type: "month-close-budget", project: p, budgetCode: c });
+    if (request !== selection || !await stillCurrent(response)) return;
+    const data = response.budget;
+    if (!data?.project) {
+      view.append(node("p", "선택한 회계 범위의 자료를 확인하지 못했습니다."));
+      return;
+    }
+    if (!withCode) {
+      only.replaceChildren(new Option("월 집행 과목 선택", ""));
+      for (const row of data.rows) only.append(new Option(row.level + " " + row.name + " · " + row.code, row.code));
+      only.hidden = !data.rows.length;
+    }
+    const ledger = data.ledger;
+    const row = data.requested ?? data.total;
+    const detail = node("p", data.year + "년 " + data.project.name + (data.requested ? " · " + data.requested.name : " · 사업 전체")
+      + (row ? " · 예산 " + money(row.budget) + " · 집행 누계 " + money(row.executed) + " · 잔액 " + money(row.balance) : "")
+      + (c ? " · " + data.month + "월 예실대비표 집행 " + money(data.monthly) : "")
+      + (c ? " · " + data.month + "월 원장 " + (ledger ? money(ledger.amount) + " (" + ledger.count + "건)" : "확인하지 못함") : "")
+      + " · " + displayTime(data.asOf));
+    detail.setAttribute("data-budget-summary", "");
+    view.append(detail);
+    view.append(node("p", "선택한 회계 범위의 금액입니다. 공동 사업은 별도 배분 근거를 확인하세요."));
+    if (data.href && new URL(data.href, site).origin === "https://gw.bwyf.or.kr") {
+      const source = node("a", "GW 예산 화면 열기");
+      source.href = data.href;
+      source.target = "_blank";
+      source.rel = "noopener";
+      view.append(source);
+    }
+  }
+  project.addEventListener("change", () => {
+    ++selection;
+    only.replaceChildren(new Option("월 집행 과목 선택", ""));
+    only.hidden = true;
+    ledgerButton.disabled = true;
+    view.replaceChildren();
+  });
+  only.addEventListener("change", () => { ledgerButton.disabled = !only.value; });
+  controls.append(project, action("회계 사업 조회", () => query(false)), only, ledgerButton);
+  section.append(controls, view);
+}
+
+function renderEvaluation(section, evaluation, item, basis, document, reload) {
+  section.replaceChildren(node("h3", "경영평가 증빙 연결"));
+  if (!evaluation?.enabled) {
+    section.append(node("p", "이 연도의 경영평가 연결을 사용할 수 없습니다."));
+    return;
+  }
+  if (evaluation.frozen) section.append(node("p", "평가 주기가 동결되어 있습니다."));
+  if (!evaluation.links.length) {
+    section.append(node("p", "이 KPI 지표·사업이 연결된 평가 항목이 없습니다."));
+    return;
+  }
+  const ready = (state, entry) => state?.enabled && !state.frozen && !entry?.registered &&
+    entry && [null, "draft", "returned"].includes(entry.status);
+  const rows = evaluation.links.map((entry) => {
+    const controls = node("div");
+    controls.append(link(entry.href, "평가 항목 열기"));
+    if (ready(evaluation, entry) && document?.number && document.href && document.approved &&
+        document.numbers?.code === "OK" && item.status === "확인완료") {
+      controls.append(action("증빙 초안", async () => {
+        const response = await reload();
+        if (!section.isConnected) return;
+        const selected = response?.links.find((link) => link.href === entry.href);
+        if (!ready(response, selected)) {
+          renderEvaluation(section, response, item, basis, null, reload);
+          return;
+        }
+        const prior = section.querySelector("textarea");
+        prior?.remove();
+        const output = node("textarea");
+        output.readOnly = true;
+        output.setAttribute("aria-label", "경영평가 증빙 초안");
+        output.value = [
+          entry.code + " " + entry.name + " · " + entry.scope + (entry.suggested ? " · 편람 후보" : ""),
+          "증빙 제목 " + document.title, "문서번호 " + document.number, "GW 원문 " + document.href,
+          "실적 " + basis.year + "년 " + basis.month + "월 · " + item.name + " · " + valueText(item),
+        ].join("\n");
+        section.append(output);
+        output.focus();
+        output.select();
+      }));
+    }
+    return [entry.code + " " + entry.name, entry.scope, entry.registered ? "같은 번호 등록 이력" :
+      entry.suggested ? "편람 후보" : "연결된 매핑", controls];
+  });
+  section.append(table(["평가 항목", "범위", "증빙", "열기"], rows));
+}
+
+function compareField(item, candidates) {
   const field = node("div");
   field.className = "controls";
   const label = node("label", "GW 원문에서 확인한 같은 월·단위의 값 (" + item.unit + ") ");
@@ -302,6 +532,19 @@ function compareField(item) {
         : "원문 확인값 " + candidate + " " + item.unit + " · KPI 대비 " + shown.format(difference) + " " + item.unit;
     }
   });
+  const matching = candidates.filter((entry) => entry.unit === item.unit);
+  if (matching.length) {
+    const choices = node("select");
+    choices.setAttribute("aria-label", "지표 정의와 일치하는 보고서 항목");
+    choices.append(new Option("지표 정의와 맞는 항목 선택", ""));
+    matching.forEach((entry, index) => choices.append(new Option(entry.source, String(index))));
+    choices.addEventListener("change", () => {
+      const entry = choices.value === "" ? null : matching[Number(choices.value)];
+      input.value = entry ? String(entry.value) : "";
+      input.dispatchEvent(new Event("input"));
+    });
+    field.append(choices);
+  }
   field.append(label, output);
   return field;
 }

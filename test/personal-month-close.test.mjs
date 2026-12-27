@@ -3,6 +3,8 @@ import { runInNewContext } from "node:vm";
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { extractResultNumbers } from "../src/live/personal/month-close/result-numbers.mjs";
+
 const source = new URL("../src/live/personal/month-close/", import.meta.url);
 const workerSource = await readFile(new URL("worker.mjs", source), "utf8");
 const kpiSource = await readFile(new URL("kpi.js", source), "utf8");
@@ -11,7 +13,8 @@ const panel = "chrome-extension://test/panel.html";
 function worker(kpiTabs) {
   let listener;
   const calls = [];
-  runInNewContext(workerSource, {
+  runInNewContext(workerSource.replace(/^import .*\r?\n/, ""), {
+    extractResultNumbers,
     URL,
     chrome: {
       action: { onClicked: { addListener() {} } },
@@ -86,4 +89,22 @@ test("월마감 보고는 확인된 부서만 합산하고 같은 연월의 조�
     /이전 조회 대비 확인대기 -1칸/);
   assert.doesNotMatch(monthCloseReport(snapshot, { ...snapshot, year: 2025 }), /이전 조회 대비/);
   assert.equal(monthCloseReport({ ...snapshot, departments: [{ ...counts, pendingCount: null }] }), "");
+});
+
+test("결재 완료 결과보고의 대상월과 표시된 항목을 확인해 서로 다른 인원 단위를 유지한다", () => {
+  const document = { approved: true, title: "11월 프로그램 운영 결과보고", fields: [
+    "실적 귀속월: 2026년 11월", "실제 실인원: 76명", "실제 연인원: 128명", "실제 총 집행 금액: 1,210,000원",
+    "예정 인원: 200명", {text:"운영횟수: 0회",scope:"month"}, {text:"실제 연인원: 300명",scope:"exclude"},
+  ] };
+  const period = { year: 2026, month: 11 };
+  const result = extractResultNumbers(document, period);
+  assert.equal(result.code, "OK");
+  assert.deepEqual(result.metrics.map(({value}) => value), [76,128,1210000,0]);
+  assert.equal(extractResultNumbers({...document, approved:false}, period).code, "APPROVAL");
+  assert.equal(extractResultNumbers({...document, title:"합동 결과보고"}, period).code, "FORM");
+  assert.equal(extractResultNumbers(document, {...period, month:12}).code, "PERIOD");
+  const conflict = extractResultNumbers({...document, fields:[...document.fields, "실제 연인원: 130명"]}, period);
+  assert.deepEqual(conflict.conflicts, ["연인원"]);
+  assert.equal(conflict.metrics.some(({label})=>label==="연인원"), false);
+  assert.equal(extractResultNumbers({...document, fields:[...document.fields, "실적 귀속월: 2026년 10월"]}, period).code, "PERIOD");
 });
