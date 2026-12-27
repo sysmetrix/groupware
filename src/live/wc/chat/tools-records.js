@@ -13,7 +13,7 @@
       if (typeof GW.tempDocs !== 'function') return csNone('임시보관 문서');
       const days = chatLim(a.days, 30, 180), size = 100; let l; try { l = await GW.tempDocs({days, size}); } catch (e) { return csFail('임시보관 문서를', e); }
       const rows = l.filter(x => crHas(a.query, x.title)), lim = chatLim(a.limit, 10, 30);
-      return {ok: true, text: `최근 ${days}일의 임시보관 문서는 ${rows.length}건입니다${l.length >= size ? ` (최근 ${size}건 안에서)` : ''}.`, data: {count: rows.length}, cards: rows.length ? [crList('임시보관 문서', rows, lim, x => ({title: x.title || '(제목 없음)', sub: [x.at.slice(0, 16), x.files ? `첨부 ${x.files}개` : ''].filter(Boolean).join(' · '), tone: 'info', act: {act: 'chatOpenUrl', v: draftTempUrl(x.docId)}}))] : []};
+      return {ok: true, text: `최근 ${days}일의 임시보관 문서는 ${rows.length}건입니다${l.length >= size ? ` (최근 ${size}건 안에서)` : ''}.`, data: {count: rows.length, capped: l.length >= size}, cards: rows.length ? [crList('임시보관 문서', rows, lim, x => ({title: x.title || '(제목 없음)', sub: [x.at.slice(0, 16), x.files ? `첨부 ${x.files}개` : ''].filter(Boolean).join(' · '), tone: 'info', act: {act: 'chatOpenUrl', v: draftTempUrl(x.docId)}}))] : []};
     },
   });
 
@@ -28,7 +28,8 @@
       // 이전 이력이 남아 있어도 이번에 읽지 못한 쪽을 알린다.
       if (!all.length) return {ok: false, text: '배부·접수 이력을 확인하지 못했습니다. 이력이 없거나, 볼 권한이 없거나, 읽지 못한 경우입니다.'};
       const gap = ['dist', 'dept'].filter(k => (!a.kind || a.kind === k) && (r.failed?.includes(k) || !(r[k] || []).length)).map(k => (k === 'dist' ? '배부' : '접수'));
-      return {ok: true, text: `최근 180일의 배부·접수 이력은 ${rows.length}건입니다(배부와 접수마다 최신 500건까지만 읽음).${gap.length ? ` ${gap.join()} 이력은 조회되지 않아 빠졌을 수 있습니다.` : ''}`, data: {count: rows.length, partial: gap.length > 0}, cards: rows.length ? [crList('배부·접수 이력', rows, chatLim(a.limit, 10, 30), x => ({title: x.title || '(제목 없음)', sub: [x.date.slice(0, 10), x.sendOrg, [x.toDept, x.toEmp].filter(Boolean).join(' ')].filter(Boolean).join(' · '), badge: x.k === 'dist' ? '배부' : '접수', tone: 'info'}))] : []};
+      const capped = ['dist', 'dept'].some(k => (!a.kind || a.kind === k) && r.capped?.includes(k));
+      return {ok: true, text: `최근 180일의 배부·접수 이력은 ${rows.length}건입니다(배부와 접수마다 최신 500건까지만 읽음).${capped ? ' 이번에는 그 한도에 걸려 더 오래된 이력이 빠졌습니다.' : ''}${gap.length ? ` ${gap.join()} 이력은 조회되지 않아 빠졌을 수 있습니다.` : ''}`, data: {count: rows.length, partial: gap.length > 0, capped}, cards: rows.length ? [crList('배부·접수 이력', rows, chatLim(a.limit, 10, 30), x => ({title: x.title || '(제목 없음)', sub: [x.date.slice(0, 10), x.sendOrg, [x.toDept, x.toEmp].filter(Boolean).join(' ')].filter(Boolean).join(' · '), badge: x.k === 'dist' ? '배부' : '접수', tone: 'info'}))] : []};
     },
   });
 

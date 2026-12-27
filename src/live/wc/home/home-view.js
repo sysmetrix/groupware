@@ -37,7 +37,7 @@
     out.budgetProjects = typeof budgetPinned === 'function' ? budgetPinned(S.a.budget && S.a.budget.projects) : (S.a.budget && S.a.budget.projects) || []; // 별을 바꾸면 새로고침 전에도 바로 보인다
     out.elapsedPct = S.a.budget ? S.a.budget.elapsedPct : null;
     try { out.cardOpen = typeof CDU === 'object' && CDU && CDU.data && CDU.period === 'month' && Array.isArray(CDU.data.rows) ? CDU.data.rows.filter(r => r.status === 'open').length : null; } catch { out.cardOpen = null; }
-    out.leave = Number.isFinite(lv?.remaining) ? fmtDays(lv.remaining) : '';
+    out.leave = Number.isFinite(lv?.remaining) && !(typeof R.leaveUngranted === 'function' && R.leaveUngranted(lv)) ? fmtDays(lv.remaining) : '';
     out.leaveInfo = lv && typeof lv === 'object' ? lv : null;
     const p = R.kstNow(new Date()), t8 = p.date.replace(/-/g, ''), mk = t8.slice(0, 6);
     // 오늘 일정은 그룹웨어 일정과 내 휴가·출장만 포함한다. 자원 예약은 별도 섹션이다.

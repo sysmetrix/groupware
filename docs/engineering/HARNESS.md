@@ -45,6 +45,10 @@
 
 `npm run live:demo` → <http://127.0.0.1:3220>. 그룹웨어 로그인 없이 지어낸 자료로 모든 메뉴를 띄운다. 화면·CSS를 고쳤으면 밝게·어둡게와 좁은 창(약 760px)까지 여기서 확인한다. 실제 그룹웨어 동작(원래 화면 열기, 첨부 받기)은 확인되지 않으므로 실화면 스모크를 대신하지 않는다.
 
+- 날짜: 주소에 `?on=2027-01-04`(시각은 `&at=10:00`)를 붙이면 그날로 본다. 해가 바뀌는 때를 확인할 때 쓴다.
+- 새해에 연차·예산이 아직 등록되지 않은 때: 업무센터를 열기 전에 `window.__gwDemoNewYear = 1`.
+- 그룹웨어 자료 모양이 바뀐 때: `window.__gwDemoShape = 'leave,budget'`(leave, attendance, schedule, mail, approval, budget). 적은 영역만 멈추고 나머지는 그대로 보여야 한다(`contractGuard`).
+
 ## 3-1. 핵심 여정과 대화 평가
 
 - **핵심 여정**(`npm run e2e`)은 패키지를 설치하지 않는다. `scripts/e2e.mjs`가 설치된 브라우저를 찾아 DevTools 프로토콜로 직접 조종한다. 다른 브라우저는 `BROWSER_PATH`로 지정하고, 눈으로 보려면 `node scripts/e2e.mjs --headed`. 지어낸 자료로 도는 검사라 실제 그룹웨어 동작은 증명하지 않는다.

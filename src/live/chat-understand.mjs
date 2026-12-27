@@ -301,20 +301,27 @@ export function cuParseImageAi(text) {
 
 // ---------- 자유 질문 품질 (v0.91.0): 기간, 신청 횟수, 놓치기 쉬운 일, 예산 상태 ----------
 const cuYmd = d => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
-/** 말 속 기간 → {from, to(YYYYMMDD), label}. 이번 달(기본)·지난달·올해·작년·N월·이번 주·지난주. today는 YYYY-MM-DD(KST). */
+/** 말 속 기간 → {from, to(YYYYMMDD), label}. 이번 달(기본)·지난달·다음 달·올해·작년·(올해·작년) N월·N분기·상하반기·이번 주·지난주. today는 YYYY-MM-DD(KST). */
 export function cuPeriod(text = '', today = '') {
   const t = String(text || ''), d0 = cuIso(today) ? new Date(today + 'T00:00:00Z') : new Date();
   const y = d0.getUTCFullYear(), m = d0.getUTCMonth();
   const month = (yy, mm) => ({from: cuYmd(new Date(Date.UTC(yy, mm, 1))), to: cuYmd(new Date(Date.UTC(yy, mm + 1, 0))), label: `${yy === y ? '' : yy + '년 '}${mm + 1}월`});
   if (/(지난\s*달|저번\s*달)/.test(t)) return month(m === 0 ? y - 1 : y, (m + 11) % 12);
-  if (/(올해|금년|올\s*한\s*해)/.test(t)) return {from: `${y}0101`, to: cuYmd(d0), label: `올해(${y}년)`};
+  if (/(다음\s*달|내달)/.test(t)) return month(m === 11 ? y + 1 : y, (m + 1) % 12);
+  const nm = t.match(/(?<!\d)(1[0-2]|0?[1-9])\s*월/), last = /(작년|지난\s*해)/.test(t), now = /(올해|금년)/.test(t);
+  // 연도를 말하지 않은 달·분기·반기는 이미 시작한 가장 가까운 것이다(1월에 묻는 4분기는 지난해 4분기).
+  const ey = +(t.match(/(20\d{2})\s*년/) || [0, 0])[1], fix = ey || (last ? y - 1 : now ? y : 0), yearOf = s => fix || (s <= m ? y : y - 1);
+  const pt = t.match(/([1-4])\s*(?:사)?\s*분기|([상하])\s*반기/);
+  if (pt) { const n = pt[1] ? 3 : 6, s = pt[1] ? (+pt[1] - 1) * 3 : pt[2] === '상' ? 0 : 6, yy = yearOf(s); return {from: month(yy, s).from, to: month(yy, s + n - 1).to, label: `${yy === y ? '' : yy + '년 '}${pt[1] ? pt[1] + '분기' : pt[2] + '반기'}`}; }
+  if (nm && fix) return month(fix, +nm[1] - 1);
+  if (ey && ey !== y) return {from: `${ey}0101`, to: `${ey}1231`, label: `${ey}년`};
+  if (ey || /(올해|금년|올\s*한\s*해)/.test(t)) return {from: `${y}0101`, to: cuYmd(d0), label: `올해(${y}년)`};
   if (/(작년|지난\s*해)/.test(t)) return {from: `${y - 1}0101`, to: `${y - 1}1231`, label: `작년(${y - 1}년)`};
-  if (/(이번|금)\s*주/.test(t) || /(지난|저번)\s*주/.test(t)) {
-    const dow = (d0.getUTCDay() + 6) % 7, mon = new Date(d0.getTime() - (dow + (/(지난|저번)\s*주/.test(t) ? 7 : 0)) * 86400000);
-    return {from: cuYmd(mon), to: cuYmd(new Date(mon.getTime() + 6 * 86400000)), label: /(지난|저번)\s*주/.test(t) ? '지난주' : '이번 주'};
+  if (/(이번|금|지난|저번|다음)\s*주(?!말|일|년|간)|다음\s*주/.test(t)) {
+    const dow = (d0.getUTCDay() + 6) % 7, mon = new Date(d0.getTime() - (dow + (/(지난|저번)\s*주/.test(t) ? 7 : /다음\s*주/.test(t) ? (/다다음\s*주/.test(t) ? -14 : -7) : 0)) * 86400000);
+    return {from: cuYmd(mon), to: cuYmd(new Date(mon.getTime() + 6 * 86400000)), label: /(지난|저번)\s*주/.test(t) ? '지난주' : /다음\s*주/.test(t) ? (/다다음\s*주/.test(t) ? '다다음 주' : '다음 주') : '이번 주'};
   }
-  const nm = t.match(/(\d{1,2})\s*월/);
-  if (nm && +nm[1] >= 1 && +nm[1] <= 12) return month(+nm[1] - 1 > m ? y - 1 : y, +nm[1] - 1);
+  if (nm) return month(yearOf(+nm[1] - 1), +nm[1] - 1);
   return month(y, m);
 }
 const CU_KIND = {출장: /출장/, 휴가: /휴가|연차|반차|반반차|대체\s*휴가|보상\s*휴가|(?<!관)외출|조퇴/, 시간외: /연장근무|휴일근무|조기근무|시간외/, 외출: /외출/, 교육: /교육/};

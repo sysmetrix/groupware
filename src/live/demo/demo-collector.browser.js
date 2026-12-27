@@ -189,7 +189,10 @@
     const rec = days.reduce((s, r) => s + (r.recognizedMin || 0), 0);
     return {today: {date: day(0), come: '0852', leave: '', error: ''}, month: {from, to, recognizedMin: rec, basicMin: rec - 180, overtimeMin: 180, exceptMin: 0, nightMin: 0, error: ''}, days, daysError: '', url: LINKS.route(ROUTES.worktime), requestUrl: LINKS.route(ROUTES.attendanceRequest)};
   }
+  // 시험용: window.__gwDemoNewYear = 1 이면 새해에 연차·예산이 아직 등록되지 않은 상태로 답한다.
+  const newYear = () => !!window.__gwDemoNewYear;
   function leave() {
+    if (newYear()) return {year: day(0).slice(0, 4), granted: 0, used: 0, remaining: 0, balances: null, breakdown: {basic: 0, add: 0, reward: 0, change: 0, etc: 0, usedBasic: 0, usedReward: 0, usedChange: 0, inApproval: 0}, upcoming: [], usedCount: 0, history: [], url: LINKS.route(ROUTES.leave), welfareUrl: LINKS.route(ROUTES.welfare), welfare: []};
     const use = (off, kind, days, approved = true, st = '', et = '') => ({start: day(off), end: day(off), startTime: st, endTime: et, kind, days, title: kind, approved, applied: day(off - 7)});
     const history = [use(workday(5), '연차', 1), use(workday(11), '오후반차', 0.5, false, '1400', '1800'), use(workday(-6, -1), '연차', 1), use(-24, '오전반차', 0.5, true, '0900', '1300'), use(-41, '연차', 1), use(-66, '대체휴가', 1), use(-93, '연차', 2)];
     return {year: day(0).slice(0, 4), granted: 19, used: 11, remaining: 8, balances: {basic: 6.5, reward: 1, change: 1}, breakdown: {basic: 15, add: 1, reward: 2, change: 1, etc: 0, usedBasic: 9.5, usedReward: 1, usedChange: 0, inApproval: 0.5},
@@ -215,7 +218,7 @@
     const rows = t.filter ? all.filter(r => r.path.split('|').includes(t.filter)) : all;
     const top = all.filter(r => r.level === '관');
     const budget = top.reduce((s, r) => s + r.budget, 0), executed = top.reduce((s, r) => s + r.executed, 0);
-    if (year < Number(day(0).slice(0, 4)) - 1) return {project: t.project, label: t.label || b.name, filter: t.filter || '', year, gisu: String(year - 2014), period: '누계', total: null, rows: [], rowCount: 0}; // 자료가 없는 해
+    if (year < Number(day(0).slice(0, 4)) - 1 || (newYear() && year >= Number(day(0).slice(0, 4)))) return {project: t.project, label: t.label || b.name, filter: t.filter || '', year, gisu: String(year - 2014), period: '누계', total: null, rows: [], rowCount: 0}; // 자료가 없는 해
     return {project: t.project, label: t.label || b.name, filter: t.filter || '', year, gisu: String(year - 2014), period: '누계', total: {code: t.project, name: '합계', level: '계', path: '', budget, executed, balance: budget - executed, rate: +(executed / budget * 100).toFixed(3)}, rows, rowCount: all.length};
   }
   const DEFAULTS = {
@@ -239,6 +242,15 @@
         {id: 'demoAlert-005', type: 'EAPPROVAL', subType: 'EA101', head: '결재 요청', title: '운영위원회 회의 자료 검토 요청 (12.14. 기한)', docNo: '운영팀-0720', who: '박서준', dept: '운영팀', time: at(0, '07:50'), read: false, url: ''},
       ].map(a => ({...a, read: a.read || demoReadAlerts.has(a.id)}))},
     };
+    if (window.__gwDemoShape) { // 그룹웨어 칸 이름이 바뀐 때를 흉내 낸다(시험용)
+      const bad = String(window.__gwDemoShape).split(','), blank = (rows, k) => rows.map(r => ({...r, [k]: ''}));
+      if (bad.includes('leave')) data.leave = {...data.leave, granted: NaN};
+      if (bad.includes('attendance')) data.attendance = {...data.attendance, today: {...data.attendance.today, date: ''}};
+      if (bad.includes('schedule')) data.schedule = {...data.schedule, events: blank(data.schedule.events, 'start')};
+      if (bad.includes('mail')) data.mail = {...data.mail, inbox: {...data.mail.inbox, records: blank(data.mail.inbox.records, 'uid')}};
+      if (bad.includes('budget')) data.budget = {...data.budget, projects: data.budget.projects.map(p => ({...p, rows: blank(p.rows, 'name')}))};
+      if (bad.includes('approval')) data.approval = {...data.approval, lists: Object.fromEntries(Object.entries(data.approval.lists).map(([k, l]) => [k, {...l, docs: blank(l.docs, 'docId')}]))};
+    }
     const status = Object.fromEntries(Object.keys(data).map((k, i) => [k, {ok: true, ms: 40 + i * 17}]));
     return {schemaVersion: 1, collector: VERSION, origin: ORIGIN, collectedAt: new Date().toISOString(), durationMs: Math.round(performance.now() - started), sessionExpired: false,
       principal: {empSeq: ME.empSeq, loginId: ME.loginId, name: ME.name, deptSeq: 'D10', deptName: ME.deptName, compSeq: 'C1', compName: ME.compName, position: ME.position, duty: ME.duty},
@@ -366,7 +378,7 @@
     call: notHere('그룹웨어 API를 부를'),
     budgetCatalog: async () => { await wait(); return Object.entries(BUDGETS).map(([project, b]) => ({project, name: b.name})); },
     budgetProject: async (t, opt = {}) => { await wait(); return budgetTable(t, opt); },
-    budgetAll: async ({year} = {}) => { await wait(300); return {year: Number(year || day(0).slice(0, 4)), projects: Object.entries(BUDGETS).map(([project, b]) => ({project, name: b.name, rows: Number(year || 9999) < Number(day(0).slice(0, 4)) - 1 ? [] : bRows(b.rows).map(r => lastYearRow(r, year))})), empty: [bRow(['사1111140', '국외여비', '세', '사11|사111|사1111140|', 1, 0])].map(r => ({...r, budget: 0, balance: 0, rate: 0})), names: Object.fromEntries(Object.values(BUDGETS).flatMap(b => bRows(b.rows).map(r => [r.code, r.name]))), emptyError: '', at: Date.now()}; },
+    budgetAll: async ({year} = {}) => { await wait(300); return {year: Number(year || day(0).slice(0, 4)), projects: Object.entries(BUDGETS).map(([project, b]) => ({project, name: b.name, rows: Number(year || 9999) < Number(day(0).slice(0, 4)) - 1 || (newYear() && Number(year || 9999) >= Number(day(0).slice(0, 4))) ? [] : bRows(b.rows).map(r => lastYearRow(r, year))})), empty: [bRow(['사1111140', '국외여비', '세', '사11|사111|사1111140|', 1, 0])].map(r => ({...r, budget: 0, balance: 0, rate: 0})), names: Object.fromEntries(Object.values(BUDGETS).flatMap(b => bRows(b.rows).map(r => [r.code, r.name]))), emptyError: '', at: Date.now()}; },
     budgetLedgerRange: async ({from, to} = {}) => { await wait(120); return {from, to, rows: [], at: new Date().toISOString()}; },
     budgetLedger: async ({project, bgtCd} = {}) => { await wait(240); return ledger(project, bgtCd); },
     budgetMonthly: async ({project, code, year} = {}) => {

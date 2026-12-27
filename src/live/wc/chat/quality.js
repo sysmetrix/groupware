@@ -84,6 +84,7 @@
 
   // 예산: 사업 이름이 없으면 확인된 집행액과 회계마감을 답한다. 집행률만으로 계획 없는 잔액을 추정하지 않는다.
   { const def = CHAT_TOOLS.get('get_budget'); if (def) { const run0 = def.run; def.run = async (a, ctx) => {
+    if (/(작년|지난\s*해)/.test(String(a.project || '')) && CHAT_TOOLS.has('search_budget')) return CHAT_TOOLS.get('search_budget').run({query: a.project}, ctx);
     const rest = String(a.project || '').replace(/(이번\s*달|이번\s*년|올해|지금|현재|요즘|최근|요새|내가|제가|맡은|담당|담당한|우리|내|저희|사업들?|예산|집행률?|괜찮[가-힣]*|어때|어떤가요?|잘|되고|되는지|돼|있어|있나|현황|전체|부서|관심|상태|좀|해\s*줘|알려\s*줘|봐\s*줘|확인|[?？!.,])/g, ' ').replace(/\s+/g, '').trim();
     if (rest.length >= 2 || !S.a || !S.a.budget) return run0(a, ctx);
     const projects = typeof budgetPinned === 'function' ? budgetPinned(S.a.budget.projects).filter(p => !p.wait) : S.a.budget.projects || [];

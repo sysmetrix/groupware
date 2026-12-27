@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.260.0';
+  const VERSION = '1.261.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -232,6 +232,11 @@
     const n = !s.includes(',') ? Number(s) : /^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s) ? Number(s.replaceAll(',', '')) : NaN; // '1,2'를 12로 읽지 않는다
     if (!Number.isFinite(n)) throw new GwError('BAD_NUMBER', '금액 형식을 읽지 못했습니다. 그룹웨어 화면이 바뀌었을 수 있으니 원본에서 확인하세요.');
     return n;
+  };
+  // 금액 칸의 이름이 바뀌면 모든 줄이 빈 값(0원)으로 읽힌다. 줄은 있는데 그 칸이 한 줄에도 없으면 조회 실패로 알린다.
+  const needKey = (list, key) => {
+    if (list.length && !list.some(r => r && key in r)) throw new GwError('SHAPE_CHANGED', '금액 칸을 찾지 못했습니다. 그룹웨어 화면이 바뀌었을 수 있으니 원본에서 확인하세요.');
+    return list;
   };
   // 영문 낱말은 앞뒤가 글자가 아닐 때만 본다("groupware" 안의 pw를 비밀번호로 잘못 가리지 않게).
   const SECRET = /((?:비밀\s*번호|비번|패스워드|임시\s*번호|인증\s*번호|(?<![A-Za-z])(?:password|passwd|pwd|pw|OTP)(?![A-Za-z]))\s*[:：=]?\s*)(\S+)/gi;
@@ -454,7 +459,11 @@
   async function resourceBookings({from, to, resSeqs = []}) {
     const d = await call('/schres/rs121A05', {startDate: from, endDate: to, statusType: ['10', '20'], resList: resSeqs.map(s => ({resSeq: String(s)})), statusCode: '', searchType: '', sechType: '', menuAuth: 'USER'});
     if (!Array.isArray(d?.resultList)) throw new GwError('API_ERROR', '자원 예약 목록 형식을 확인할 수 없습니다');
-    return d.resultList.map(r => ({resSeq: str(r.resSeq, 12), seqNum: str(r.seqNum, 12), name: str(r.resName, 60), title: str(r.reqText || r.resTitleDisplay, 120), start: str(r.resStartDate || r.startDate, 12), end: str(r.resEndDate || r.endDate, 12), status: str(r.statusCode, 4), who: str(r.empName || r.createName || r.reqEmpName, 20), mine: !!r.mineYn || undefined, raw: undefined}));
+    const rows = d.resultList.map(r => ({resSeq: str(r.resSeq, 12), seqNum: str(r.seqNum, 12), name: str(r.resName, 60), title: str(r.reqText || r.resTitleDisplay, 120), start: str(r.resStartDate || r.startDate, 12), end: str(r.resEndDate || r.endDate, 12), status: str(r.statusCode, 4), who: str(r.empName || r.createName || r.reqEmpName, 20), mine: !!r.mineYn || undefined, raw: undefined}));
+    // 시각을 읽지 못한 예약은 걸러져 '비어 있음'으로 보인다. 대부분이 그러면 비었다고 하지 않고 조회 실패로 알린다.
+    const bad = rows.filter(r => !/^\d{8}/.test(r.start) || !/^\d{8}/.test(r.end)).length;
+    if (bad && bad / rows.length >= 0.6) throw new GwError('SHAPE_CHANGED', '예약 시각을 읽지 못했습니다. 그룹웨어 자원 화면에서 확인하세요.');
+    return rows;
   }
   async function resourceDetail(resSeq) {
     const d = await call('/schres/rs121A42', {resSeq: String(resSeq)});
@@ -857,9 +866,12 @@
       call('/personal/hpd0550/0hp00003', {ycYy: year, applyStDt: `${year}0101`, applyEdDt: `${year}1231`}).then(d => (Array.isArray(d) ? d : null)).catch(() => null), // null = 읽지 못함(0건과 구분)
       welfareLeave(ctx).catch(() => null),
     ]);
-    const s = Array.isArray(sumRaw) && sumRaw.length === 1 && sumRaw[0];
+    let s = Array.isArray(sumRaw) && sumRaw.length === 1 && sumRaw[0];
     // One ledger row for this year. Never turn an absent/changed ledger into zero leave.
     const keys = 'basicDy belowBasicDy basicAdjustDy addDy etcDy rewDy changeDy boBasicDy boRewDy boChangeDy useDy useRewDy useChangeDy appProcessDy'.split(' ');
+    // 아직 등록되지 않은 해는 칸은 모두 있고 값이 비어(null) 온다(2026-12-27 실제 응답 확인). 조회 실패가 아니라 '부여 전'이므로 부여·사용 0, 유형별 잔여는 모름(null)으로 둔다.
+    const blank = !!s && keys.every(k => k in s && (s[k] === null || s[k] === 0)) && s.basicDy === null && s.useDy === null;
+    if (blank) s = Object.fromEntries(keys.map(k => [k, 0]));
     if (!s || !keys.every(k => typeof s[k] === 'number' && Number.isFinite(s[k]) || typeof s[k] === 'string' && s[k].trim() && Number.isFinite(+s[k]))) throw new Error('개인연차현황 원장 확인 불가');
     // Same formula as the 개인연차현황 screen (checked 2026-11-08: 38.15625 - 31.5625 = 6.59375).
     const basic = +s.basicDy + +s.belowBasicDy + +s.basicAdjustDy + +s.addDy + +s.etcDy + +s.boBasicDy, reward = +s.rewDy + +s.boRewDy, change = +s.changeDy + +s.boChangeDy;
@@ -869,7 +881,7 @@
     return {
       year, granted: +granted.toFixed(5), used: +used.toFixed(5), remaining: +(granted - used).toFixed(5),
       // The ledger contains a single unallocated pending deduction; never spread it across types.
-      balances: {basic: basic - s.useDy, reward: reward - s.useRewDy, change: change - s.useChangeDy},
+      balances: blank ? null : {basic: basic - s.useDy, reward: reward - s.useRewDy, change: change - s.useChangeDy},
       breakdown: {basic: num(s.basicDy), add: num(s.addDy), reward: num(s.rewDy), change: num(s.changeDy), etc: num(s.etcDy), usedBasic: num(s.useDy), usedReward: num(s.useRewDy), usedChange: num(s.useChangeDy), inApproval: num(s.appProcessDy)},
       upcoming: uses.filter(u => u.end >= today).sort((a, b) => a.start.localeCompare(b.start)), usedCount: usesRaw === null ? null : uses.length,
       history: usesRaw === null ? null : uses.sort((a, b) => b.start.localeCompare(a.start)).slice(0, 400),
@@ -906,6 +918,9 @@
     // 과목 범위를 먼저 좁힌다: 다른 과목의 금액을 읽지 못해도 고른 과목은 보인다.
     const all = arr(d && d.printList), mine = r => str(r.bglistCd, 160).split('|').includes(t.filter);
     const rows = (t.filter ? all.filter(mine) : all).map(budgetRow);
+    // 서버가 빈 금액 칸을 빼고 줄 수도 있어(새해에 집행이 전혀 없을 때), 칸이 통째로 없으면서 예산-집행=잔액도 맞지 않을 때만 바뀐 것으로 본다.
+    const lost = ['abgtSumAm', 'unitAm', 'subAm'].filter(k => all.length && !all.some(r => k in r));
+    if (lost.length === 3 && !opt.zero || lost.length && rows.some(r => Math.abs(r.budget - r.executed - r.balance) > 1)) throw new GwError('SHAPE_CHANGED', '예산 금액 칸을 찾지 못했습니다. 그룹웨어 화면이 바뀌었을 수 있으니 원본에서 확인하세요.');
     let total = null, totalError = '';
     if (d && d.expendSum) try { total = budgetRow({...d.expendSum, bgtCd: t.project, bgtNm: '합계', divFgNm: '계'}); } catch (e) { if (!t.filter) throw e; totalError = e.message; }
     return {project: t.project, label: t.label || '', filter: t.filter || '', year, gisu, period: '누계', total, totalError, rows, rowCount: all.length};
@@ -1044,7 +1059,7 @@
     const ctx = context();
     const y = Number(year || kstParts().y);
     const d = await budgetLedgerSource(ctx, {projects: [project], codes: [bgtCd], year: y, gisu, from, to}, {timeoutMs: 30000});
-    const rows = arr(d && d.result).map(r => ({
+    const rows = needKey(arr(d && d.result), 'unitAm').map(r => ({
       date: str(r.gisuDt, 8), desc: mask(r.rmkDc || r.subject, 300), amount: won(r.unitAm), docNo: str(r.noDoc, 60), writer: str(r.korNm, 40), dept: str(r.deptNm, 60),
       slip: str(r.abdIsuNumber || r.slipApprovNum, 40), fillDate: str(r.docuFillDt, 8), code: str(r.bgtCd, 30), name: str(r.bgtNm, 120), authorized: r.isAuthorized !== 'N',
     }));
@@ -1095,7 +1110,7 @@
     for (let y = Number(f.slice(0, 4)); y <= Number(t.slice(0, 4)); y++) {
       const d = await budgetLedgerSource(ctx, {projects, codes: [], year: y, from: f > `${y}0101` ? f : `${y}0101`, to: t < `${y}1231` ? t : `${y}1231`}, {timeoutMs: 30000});
       if (!Array.isArray(d && d.result)) throw new GwError('BAD_RESPONSE', '결의 원장 형식을 확인할 수 없습니다.');
-      for (const r of d.result) if (r) rows.push({date: str(r.gisuDt, 8), seq: num(r.gisuSq), amount: won(r.unitAm), desc: mask(r.rmkDc || r.subject, 80)});
+      for (const r of needKey(d.result, 'unitAm')) if (r) rows.push({date: str(r.gisuDt, 8), seq: num(r.gisuSq), amount: won(r.unitAm), desc: mask(r.rmkDc || r.subject, 80)});
     }
     return {from: f, to: t, rows, at: new Date().toISOString()};
   }
@@ -1160,7 +1175,7 @@
       if (a < 0 || b <= a) return v;
       try { return findCrypto().decrypt(v.substring(a + 5, b), key, 'AES'); } catch (e) { throw e instanceof GwError ? e : new GwError('DECRYPT_FAILED', '카드 내역을 풀어 읽지 못했습니다.'); }
     };
-    const rows = d.map(r => { const x = {}; for (const k of CARD_KEEP) x[k] = dec(r && r[k]); return cardRow(x); })
+    const rows = needKey(d, 'sunginAm').map(r => { const x = {}; for (const k of CARD_KEEP) x[k] = dec(r && r[k]); return cardRow(x); })
       .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time) || b.seq - a.seq);
     const at = new Date().toISOString();
     const authorError = withAuthors && await evidenceAuthors(ctx, rows);
@@ -1191,7 +1206,7 @@
     const body = {issDtFrom: f, issDtTo: t, searchText: '', divObj: [co], docuFg: '4', reflectFg: ETAX_STATE[state] || '0', docuNbText: '지출결의/계산서', evidType: ['2', '4']};
     const d = await call('/nonprofit/etaxAuth/0BN00001', body, {timeoutMs: 30000});
     if (!Array.isArray(d)) throw new GwError('BAD_RESPONSE', '전자세금계산서 내역 형식을 확인할 수 없습니다.');
-    const rows = d.map(etaxRow).sort((a, b) => b.date.localeCompare(a.date) || b.seq - a.seq);
+    const rows = needKey(d, 'sumAm').map(etaxRow).sort((a, b) => b.date.localeCompare(a.date) || b.seq - a.seq);
     const at = new Date().toISOString();
     // 세금계산서와 원장의 회계단위가 다르면 같은 번호가 다른 결의일 수 있어 작성자를 붙이지 않는다.
     const authorError = withAuthors && (co !== String(ctx.erpCompSeq || '') || await evidenceAuthors(ctx, rows));
@@ -1397,17 +1412,18 @@
     const ctx = context();
     const now = new Date();
     const from = ymd(addDays(now, -days)), to = ymd(now);
-    const base = approvalBase(ctx, from, to, Math.min(size, 1000));
+    const top = Math.min(size, 1000), base = approvalBase(ctx, from, to, top), capped = []; // capped: 한 번에 읽는 한도를 채워 더 오래된 이력이 빠진 쪽
+    const took = k => d => { const {list, total} = firstList(d, true); if (list.length >= top || total > list.length) capped.push(k); return list.map(pick); };
     const pick = r => ({title: mask(r.diTitle, 200), sendOrg: str(r.riSendOrgName, 60), sendDept: str(r.riSendDeptName, 60), sendDeptCode: str(r.riSendDeptCode, 20), toDept: str(r.rsDeptName, 60), toEmp: str(r.rsEmpName || r.empName, 40), date: str(r.riArriveDate, 25)});
     const [dist, dept] = await Promise.all([
-      call('/ea/ea023A02', {...base, nMenuID: '11002800', pageCode: 'UCA3033', periodPicker: 'riArriveDate', sortField: 'riArriveDate', topSort: 'riArriveDate'}, {timeoutMs: 30000}).then(d => firstList(d, true).list.map(pick)).catch(() => null),
-      call('/ea/ea025A04', {...base, nMenuID: '11002400', pageCode: 'UCA3024', periodPicker: 'riArriveDate', sortField: 'riArriveDate', topSort: 'riArriveDate'}, {timeoutMs: 30000}).then(d => firstList(d, true).list.map(pick)).catch(() => null),
+      call('/ea/ea023A02', {...base, nMenuID: '11002800', pageCode: 'UCA3033', periodPicker: 'riArriveDate', sortField: 'riArriveDate', topSort: 'riArriveDate'}, {timeoutMs: 30000}).then(took('dist')).catch(() => null),
+      call('/ea/ea025A04', {...base, nMenuID: '11002400', pageCode: 'UCA3024', periodPicker: 'riArriveDate', sortField: 'riArriveDate', topSort: 'riArriveDate'}, {timeoutMs: 30000}).then(took('dept')).catch(() => null),
     ]);
     if (!dist && !dept) throw new GwError('API_ERROR', '배부·접수 이력을 읽지 못했습니다');
     const failed = [];
     if (!dist) failed.push('dist');
     if (!dept) failed.push('dept');
-    return {from, to, failed, dist: (dist || []).filter(r => r.toDept), dept: (dept || []).filter(r => r.toEmp), fetchedAt: new Date().toISOString()};
+    return {from, to, failed, capped, dist: (dist || []).filter(r => r.toDept), dept: (dept || []).filter(r => r.toEmp), fetchedAt: new Date().toISOString()};
   }
 
   // 결재 목록 상세검색: 그룹웨어 화면(상신문서·부서문서함)의 조회 조건과 같은 서버 매개변수다(2026-12-11 실화면에서 확인).
@@ -1743,7 +1759,7 @@
     const body = {divCd: String(erp.bizareaCode || erp.companyCode || ''), writeDeptCd: String(erp.deptCode), writeEmpCd: String(erp.userCode), frDt: f, toDt: t, mgt: [], bgt: [], account: [], trade: [], docuFg: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '89', '99'], approvalSt: ['-1', '-2', '-3', '0', '1', '2', '3', '4', '5'], paySt: '0', abdocuSt: '0', optionBN01: '2', optionBN14: '0', totalFromAm: 0, totalToAm: 0, tradeFromAm: 0, tradeToAm: 0, trFg: ['1', '2', '3', '4', '8', '9'], sofFg: ''};
     const d = await call('/nonprofit/NCA0020/0BN00001', body, {timeoutMs: 30000});
     if (!Array.isArray(d)) throw new GwError('BAD_RESPONSE', '결의서 목록 형식을 확인할 수 없습니다.');
-    return d.map(r => ({date: ymd8(r.gisuDt), seq: num(r.gisuSq), title: str(r.rmkDc, 300), amount: won(r.unitAm), state: EXPENSE_STATE[String(r.approvalSt)] || 'other', docNo: str(r.noDoc, 40), from: ymd8(r.risuDt), fromSeq: str(r.risuSq, 10)}))
+    return needKey(d, 'unitAm').map(r => ({date: ymd8(r.gisuDt), seq: num(r.gisuSq), title: str(r.rmkDc, 300), amount: won(r.unitAm), state: EXPENSE_STATE[String(r.approvalSt)] || 'other', docNo: str(r.noDoc, 40), from: ymd8(r.risuDt), fromSeq: str(r.risuSq, 10)}))
       .filter(r => r.date && r.seq).sort((a, b) => b.date.localeCompare(a.date) || b.seq - a.seq);
   }
 

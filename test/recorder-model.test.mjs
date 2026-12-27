@@ -90,7 +90,7 @@ test('예전 기록·가져온 기록·실행할 때 넣은 값·내보내기에
 });
 
 test('앞뒤에 말이 붙은 위험 단추도 묻고, 평범한 단추는 묻지 않는다', () => {
-  const src = fs.readFileSync(new URL('../src/live/wc/safety/recorder-target.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../src/live/wc/safety/recorder-guard.js', import.meta.url), 'utf8');
   const risk = vm.runInNewContext(src.match(/const REC_DANGER = [^\n]+/)[0] + '\n' + src.match(/const REC_RISKY = [^\n]+/)[0] + '\n' + src.match(/const recRisk = [^\n]+/)[0] + '\nrecRisk');
   for (const t of ['저장', '선택 삭제', '임시 저장', '저장 후 닫기', '일괄 승인', '결재상신', '메일 보내기', '삭제(3)']) assert.equal(risk(t), true, t);
   for (const t of ['조회', '검색', '닫기', '출장신청서', '결재현황', '등록일', '저장소 안내', '']) assert.equal(risk(t), false, t);
@@ -161,7 +161,7 @@ test('기록 중 잘못 열었다 닫은 창은 번호에서 빠진다. 이어�
   assert.deepEqual(M.rcFinish([{...field('제목', '가'), win: 1}, {...button('찾기'), win: 1, opens: 3}, {...field('이름', '나'), win: 3}], 1).steps.map(s => s.win), [1, 1, 2]);
 });
 
-const target = fs.readFileSync(new URL('../src/live/wc/safety/recorder-target.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const target = ['recorder-guard', 'recorder-target'].map(n => fs.readFileSync(new URL(`../src/live/wc/safety/${n}.js`, import.meta.url), 'utf8')).join('\n').replace(/\r\n/g, '\n');
 const tctx = vm.runInNewContext(target.replace(/^\/\/.*$/gm, '') + '\n({recYes, recAsking, recFindRow, recShown, recRowKeys})', {GW_SEL: {clickable: 'button'}});
 test('‘삭제하시겠습니까?’의 [확인]은 위험 단추로 보고, ‘저장되었습니다’의 [확인]은 아니다', () => {
   for (const t of ['선택한 문서를 삭제하시겠습니까?', '결재를 상신하시겠습니까', '저장할까요?', '작성 중인 내용이 초기화됩니다.']) assert.ok(tctx.recAsking('확인', t), t);

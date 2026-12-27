@@ -65,7 +65,7 @@ export function contractCheck(raw) {
   if (data.leave && okArea('leave')) {
     const l = data.leave;
     if (![l.granted, l.used, l.remaining].every(Number.isFinite)) issues.push({area: 'leave', where: '연차 합계', kind: 'bad-format', field: 'granted', detail: '연차 합계가 숫자가 아닙니다'});
-    else if (l.granted === 0 && l.used === 0 && ctArr(l.history).length >= CT_MIN_ROWS) issues.push({area: 'leave', where: '연차 합계', kind: 'missing-field', field: 'granted', detail: '사용 내역은 있는데 부여·사용 일수가 모두 0입니다'});
+    else if (l.granted === 0 && l.used === 0 && ctArr(l.history).filter(h => h && h.days !== 0).length >= CT_MIN_ROWS) /* 공가처럼 연차를 쓰지 않는 줄은 새해에 부여 전에도 있다 */ issues.push({area: 'leave', where: '연차 합계', kind: 'missing-field', field: 'granted', detail: '사용 내역은 있는데 부여·사용 일수가 모두 0입니다'});
     issues.push(...ctList('leave', '연차 사용 내역', l.history, ['start', 'kind']));
   }
   if (data.budget && okArea('budget') && !data.budget.skipped) {
@@ -79,6 +79,34 @@ export function contractCheck(raw) {
 
   const areas = [...new Set(issues.map(i => i.area))];
   return {ok: issues.length === 0, issues, areas};
+}
+
+/**
+ * 모양이 어긋난 자료 가운데 틀린 숫자나 엉뚱한 처리로 이어지는 것만 '읽지 못함'으로 바꾼다. 나머지 영역은 그대로 쓴다.
+ * 화면·비서는 조회 실패를 이미 '확인 불가'로 다루므로 같은 길을 탄다. 원본은 바꾸지 않는다. 돌려주는 값: {raw, stopped: [영역 이름]}
+ */
+export function contractGuard(raw, result) {
+  const issues = result && !result.ok ? ctArr(result.issues) : [];
+  if (!issues.length || !raw || !raw.data) return {raw, stopped: []};
+  const data = {...raw.data}, status = {...raw.status}, stopped = new Set(), message = '그룹웨어 자료 모양이 바뀌어 표시를 멈췄습니다';
+  const has = (area, test) => issues.some(i => i.area === area && test(i));
+  const stop = area => { delete data[area]; status[area] = {...status[area], ok: false, error: 'SHAPE_CHANGED', message}; stopped.add(area); };
+  if (has('leave', i => i.where === '연차 합계')) stop('leave');
+  else if (has('leave', () => true)) { data.leave = {...data.leave, history: null, usedCount: null, upcoming: []}; stopped.add('leave'); }
+  if (has('attendance', i => i.where !== '일별 근태')) stop('attendance');
+  else if (has('attendance', () => true)) { data.attendance = {...data.attendance, days: [], daysError: 'SHAPE_CHANGED'}; stopped.add('attendance'); }
+  if (has('schedule', i => i.field === 'start')) { const rest = {...data.schedule, events: null}; stop('schedule'); data.schedule = rest; } // 공휴일·주소는 따로 읽은 것이라 남긴다(처리일 계산에 쓴다)
+  if (has('mail', i => i.field === 'uid')) stop('mail');
+  // 문서 번호가 빠진 결재함만 멈춘다(다른 문서를 열거나 처리하지 않게).
+  if (has('approval', i => i.field === 'docId')) {
+    const lists = {...data.approval.lists};
+    for (const [k, l] of Object.entries(lists)) if (l && !l.error && ctList('approval', '', l.docs, ['docId']).length) { lists[k] = {...l, docs: [], total: null, error: 'SHAPE_CHANGED', message}; stopped.add('approval'); }
+    data.approval = {...data.approval, lists};
+  }
+  if (has('budget', () => true)) {
+    data.budget = {...data.budget, projects: ctArr(data.budget.projects).map(p => { if (!p || p.error || !ctList('budget', '', p.rows, ['code', 'name']).length) return p; stopped.add('budget'); return {...p, rows: [], total: null, error: 'SHAPE_CHANGED', message}; })};
+  }
+  return {raw: {...raw, data, status}, stopped: [...stopped]};
 }
 
 /** 온디맨드 조회 API(카드·세금계산서·자원·ToDo·통합검색) 응답 모양 검사. */
@@ -139,9 +167,10 @@ export function contractOdRows(records) {
 }
 
 /** 사용자에게 보일 한 줄. 문제가 없으면 빈 문자열. */
-export function contractMessage(result) {
+export function contractMessage(result, stopped = []) {
   if (!result || result.ok || !result.areas || !result.areas.length) return '';
   const extra = {todo: '할 일', search: '통합검색'}; // (budget·schedule 등은 CONTRACT_AREA_LABEL)
   const names = result.areas.map(a => CONTRACT_AREA_LABEL[a] || extra[a] || a).join(', ');
-  return `그룹웨어 화면이 바뀐 것으로 보입니다. ${names} 자료가 정확하지 않을 수 있으니 그룹웨어 원래 화면에서 확인해 주세요.`;
+  const off = ctArr(stopped).map(a => CONTRACT_AREA_LABEL[a] || a).join(', ');
+  return `그룹웨어 화면이 바뀐 것으로 보입니다. ${names} 자료가 정확하지 않을 수 있으니 그룹웨어 원래 화면에서 확인해 주세요.${off ? ` 틀린 숫자를 보이지 않도록 ${off}에서 읽지 못한 부분은 멈췄습니다. 다른 기능은 그대로 쓰실 수 있습니다.` : ''}`;
 }

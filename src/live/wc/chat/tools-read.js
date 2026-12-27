@@ -273,7 +273,7 @@ const bRateRead = (executed, budget) => typeof R === 'object' && R && typeof R.b
       const to = `${mm}${String(last).padStart(2, '0')}`;
       let rows = [];
       try { rows = await GW.attendanceDays({from: mm + '01', to: to > t8 ? t8 : to}); } catch (e) { return {ok: false, text: '근태 자료를 읽지 못했습니다: ' + String(e.message || e).slice(0, 80)}; }
-      const lv = S.raw.data?.leave && chatModuleOk('leave') && S.raw.data.leave, at = S.raw.data?.attendance;
+      const lv0 = S.raw.data?.leave && chatModuleOk('leave') && S.raw.data.leave, lv = lv0 && !(typeof R.leaveUngranted === 'function' && R.leaveUngranted(lv0)) ? lv0 : null, at = S.raw.data?.attendance;
       const ot = at && at.overtime;
       const cutoff = new Date(Date.UTC(+p.date.slice(0, 4), +p.date.slice(5, 7) - 1, +p.date.slice(8, 10) - 150)).toISOString().slice(0, 10).replace(/-/g, '');
       if (!ot || !ot.me || !Array.isArray(ot.apps) || ot.appsError || (m === thisM && (!Array.isArray(ot.days) || ot.daysError)) || mm + '01' < cutoff || m > thisM) return {ok: false, text: '시간외·휴일근무 신청 또는 지문 자료를 확인할 수 없어 누락 여부를 판단할 수 없습니다.'};
@@ -499,6 +499,11 @@ const bRateRead = (executed, budget) => typeof R === 'object' && R && typeof R.b
       const from = R.cuPeriod(ma + '월', ya + '-12-31').from, to = R.cuPeriod(mb + '월', yb + '-12-31').to;
       if (from > to || from > t8) return null;
       return {from, to: to > t8 ? t8 : to, label: `${ya}년 ${ma}월~${yb === ya ? '' : yb + '년 '}${mb}월`, clip: to > t8};
+    }
+    const half = text.match(/^(?:(?:작년|지난 ?해|올해|금년|\d{4} ?년) ?)?(?:[1-4] ?분기|[상하]반기)(?: (?:전체|동안|업무|실적))*$/);
+    if (half) {
+      const p = R.cuPeriod(text, td);
+      return p.from > t8 ? null : {from: p.from, to: p.to > t8 ? t8 : p.to, label: p.label, clip: p.to > t8};
     }
     const one = text.match(/^(?:(?:작년|지난 ?해|올해|금년|올 ?한 ?해|\d{4} ?년)(?: ?(\d{1,2}) ?월)?|(\d{1,2}) ?월|(?:이번|지난|저번) ?달|(?:이번|지난|저번) ?주)(?: (?:전체|동안|업무|실적))*$/);
     if (!one) return null;

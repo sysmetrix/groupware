@@ -139,11 +139,13 @@
     if (!preserveApproval) resetApproval();
     S.ovSub = null; S.apEpoch++;
     const prev = store.get('state', null);
+    const shape = R.contractCheck(raw), guard = typeof R.contractGuard === 'function' ? R.contractGuard(raw, shape) : {raw, stopped: []};
+    raw = guard.raw; // 어긋난 영역만 '읽지 못함'으로 바꾼 자료로 계산한다
     const usablePrev = prev && prev.at && Date.parse(prev.at) < Date.parse(raw.collectedAt) ? prev : null;
     const a = R.analyze(raw, usablePrev, new Date(), {roles: S.settings.roles, otMarks: S.settings.whMarks});
     // 그룹웨어 응답 모양이 바뀐 흔적(조회는 성공인데 제목·날짜가 빈 줄)을 찾는다. 같은 내용은 한 번만 오류 기록에 남긴다.
     { const prevSig = S.contract && !S.contract.ok ? S.contract.issues.map(i => i.area + '/' + i.where + '/' + (i.field || i.kind)).join('|') : '';
-      S.contract = R.contractCheck(raw);
+      S.contract = {...shape, stopped: guard.stopped};
       const sig = S.contract.ok ? '' : S.contract.issues.map(i => i.area + '/' + i.where + '/' + (i.field || i.kind)).join('|');
       if (sig && sig !== prevSig) logError('자료 모양', S.contract.issues.slice(0, 5).map(i => `${i.area} ${i.field || i.kind}: ${i.detail}`).join(' / ')); }
     applyUrgentWords(a);
@@ -151,7 +153,7 @@
     for (const x of fresh) { S.newKeys.add(x.key); S.activity.push({at: Date.now(), key: x.key, title: x.title, kind: x.kind, area: x.area, priority: x.priority}); }
     if (!raw.sessionExpired) { if (!store.set('state', R.nextState(raw, usablePrev))) S.storageError = true; }
     // Clean local marks only for areas that were read successfully this time.
-    const okAreas = new Set(a.status.filter(s => s.ok).map(s => s.name));
+    const okAreas = new Set(a.status.filter(s => s.ok && !guard.stopped.includes(s.name) && !(s.name === 'approval' && Object.values(raw.data?.approval?.lists || {}).some(l => l?.error))).map(s => s.name)); // 일부만 멈춘 영역도 표시를 지우지 않는다
     const areaOf = k => k.startsWith('doc:') ? 'approval' : k.startsWith('mail:') ? 'mail' : k.startsWith('notice:') ? 'notice' : k.startsWith('att:') ? 'attendance' : k.startsWith('leave:') ? 'leave' : '';
     const live = new Set(a.actions.map(x => x.key));
     for (const k of Object.keys(S.snooze)) if (S.snooze[k] < Date.now() || (okAreas.has(areaOf(k)) && !live.has(k))) delete S.snooze[k];
@@ -245,7 +247,7 @@
         const slim = r => ({title: String(r.title || '').slice(0, 100), sendOrg: r.sendOrg || '', sendDept: r.sendDept || '', sendDeptCode: r.sendDeptCode || '', toDept: r.toDept || '', toEmp: r.toEmp || '', date: String(r.date || '').slice(0, 16)});
         const failed = rows.failed || [];
         const side = k => failed.includes(k) ? S.routing?.[k] || [] : (rows[k] || []).map(slim);
-        S.routing = {from: rows.from, to: rows.to, fetchedAt: rows.fetchedAt, failed, dist: side('dist'), dept: side('dept')};
+        S.routing = {from: rows.from, to: rows.to, fetchedAt: rows.fetchedAt, failed, capped: rows.capped || [], dist: side('dist'), dept: side('dept')};
         if (failed.length) { routingFailAt = Date.now(); return S.routing; }
         if (!store.set('routing', S.routing)) S.storageError = true;
         routingFailAt = 0;

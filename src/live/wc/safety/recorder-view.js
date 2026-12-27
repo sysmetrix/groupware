@@ -2,8 +2,6 @@
 // 기록·실행 엔진은 safety/recorder.js, 순수 판정은 src/live/recorder-model.mjs 에 있다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const macroLoad = () => { const m = store.get('macros', []); return (Array.isArray(m) ? m : []).filter(x => x && Array.isArray(x.steps)).map((x, i) => (x.id ? x : {...x, id: 'old' + i})); };
-  const macroSave = m => store.set('macros', m);
   // 예전 판에서 저장한 기록에 민감한 값이 남아 있으면 읽을 때 지우고 다시 저장한다.
   function macroFind(id) { const ms = macroLoad(), m = ms.find(x => x.id === id) || null; if (m && R.rcScrub(m).length) macroSave(ms); return m; }
   // 다시 읽어 같아야 저장된 것이다. 로그인 사용자를 모르면(default) store.set 이 저장을 막는다.
@@ -149,7 +147,6 @@
     if (q) q.addEventListener('input', () => { const k = q.value.replace(/\s+/g, '').toLowerCase(); let n = 0; root.querySelectorAll('.rec-list li').forEach(li => { const hit = li.querySelector('.rec-i').textContent.replace(/\s+/g, '').toLowerCase().includes(k); li.hidden = !hit; if (hit) n++; }); $('#recNone').hidden = !!n; });
   }
   // 명령 찾기에 넣을 줄: 기록기와 저장한 작업.
-  function recCommands() { return allowed('recorder') ? [{label: '반복 작업 기록기', run: () => openRecorder(), words: '매크로 기록 녹화 재생 자동 입력'}, ...macroLoad().slice(0, 30).map(m => ({label: `작업 실행: ${m.name}`, run: () => recPrep(m.id), words: '반복 작업 기록 재생'}))] : []; }
   async function recDiscard() {
     if (!pendingRecording) return;
     const n = pendingRecording.steps.length;

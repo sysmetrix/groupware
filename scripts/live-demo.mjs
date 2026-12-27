@@ -37,11 +37,13 @@ body{font:15px/1.6 "Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",system-u
 <p><button id="open" type="button">GW 비서 열기</button></p>
 <div class="gw-note">실제 그룹웨어에는 아무 요청도 보내지 않습니다. 숨기기·할 일·설정은 이 브라우저의 둘러보기 전용 저장소에만 남습니다.</div></main></div>
 <script>
-// 둘러보기 전용: 주소에 ?at=13:20 을 붙이면 그 시각(한국 시간)인 것처럼 보여 준다. 근무 시간 밖에도 하루 띠의 바늘 같은 화면을 확인하려는 용도.
+// 둘러보기 전용: 주소에 ?at=13:20 을 붙이면 그 시각(한국 시간)인 것처럼, ?on=2027-01-04 를 붙이면 그 날짜인 것처럼 보여 준다(함께 쓸 수 있다).
+// 근무 시간 밖의 하루 띠, 연말·새해처럼 날짜가 바뀔 때의 화면을 미리 확인하려는 용도.
 (function () {
-  var m = /[?&]at=(\\d{1,2}):(\\d{2})/.exec(location.search);
-  if (!m) return;
-  var RD = Date, k = new RD(RD.now() + 9 * 36e5), shift = ((+m[1]) * 60 + (+m[2]) - (k.getUTCHours() * 60 + k.getUTCMinutes())) * 6e4;
+  var m = /[?&]at=(\\d{1,2}):(\\d{2})/.exec(location.search), o = /[?&]on=(\\d{4})-(\\d{2})-(\\d{2})/.exec(location.search);
+  if (!m && !o) return;
+  var RD = Date, k = new RD(RD.now() + 9 * 36e5), shift = m ? ((+m[1]) * 60 + (+m[2]) - (k.getUTCHours() * 60 + k.getUTCMinutes())) * 6e4 : 0;
+  if (o) shift += RD.UTC(+o[1], +o[2] - 1, +o[3]) - RD.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate());
   function FD() { if (!new.target) return new RD(RD.now() + shift).toString(); return arguments.length ? new RD(...arguments) : new RD(RD.now() + shift); }
   FD.prototype = RD.prototype; FD.now = function () { return RD.now() + shift; }; FD.parse = RD.parse; FD.UTC = RD.UTC;
   window.Date = FD;

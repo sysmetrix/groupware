@@ -7,13 +7,13 @@ import {fileURLToPath} from 'node:url';
 import {assemble, readSources, finalizeChunk} from '../scripts/live-build.mjs';
 import {stubSource, SHA_TOKEN} from '../scripts/lib/policy-chunk.mjs';
 
-const EXPORTS = ['polAgeInput', 'polCustomInput', 'polFilterInput', 'polInsightInput', 'polMemoInput', 'polSecChange', 'policyGovNews', 'policyGovRefresh', 'policyHomeHtml', 'policyHomeKick', 'policyHomeTopic', 'policyNavCount', 'policySyncIngest', 'vPolicy'];
-const BROWSER = new Set(['AbortController', 'Array', 'Blob', 'Boolean', 'Date', 'DecompressionStream', 'Error', 'JSON', 'Map', 'Math', 'Number', 'Object', 'Promise', 'Response', 'Set', 'String', 'TextDecoder', 'Uint8Array', '__polKey', 'clearInterval', 'clearTimeout', 'confirm', 'encodeURIComponent', 'fetch', 'setInterval', 'setTimeout', 'undefined', 'window']);
+const EXPORTS = ['polAgeInput', 'polCustomInput', 'polFilterInput', 'polInsightInput', 'polMemoInput', 'polSecChange', 'policyGovNews', 'policyGovRefresh', 'policyHomeHtml', 'policyHomeKick', 'policyHomeTopic', 'policyNavCount', 'policySyncIngest', 'vPolicy', 'openRecorder', 'recAbort', 'recPopup', 'recPrep'];
+const BROWSER = new Set(['AbortController', 'Array', 'Blob', 'Boolean', 'CSS', 'Date', 'DecompressionStream', 'Error', 'JSON', 'Map', 'Math', 'MutationObserver', 'Number', 'Object', 'Promise', 'Response', 'Set', 'String', 'TextDecoder', 'URL', 'URLSearchParams', 'Uint8Array', 'WeakMap', 'WeakSet', '__polKey', 'clearInterval', 'clearTimeout', 'confirm', 'document', 'encodeURIComponent', 'fetch', 'getComputedStyle', 'setInterval', 'setTimeout', 'undefined', 'window']);
 
 const asmSources = await readSources(fileURLToPath(new URL('..', import.meta.url)));
 const asm = assemble(asmSources, {chunk: true});
 
-test('정책 묶음: 바깥이 쓰는 이름 13개만 내보내고, 쓰는 본 번들 이름·브라우저 이름이 예상 밖으로 늘지 않는다', () => {
+test('정책 묶음: 바깥이 쓰는 이름만 내보내고, 쓰는 본 번들 이름·브라우저 이름이 예상 밖으로 늘지 않는다', () => {
   const c = asm.policyChunk;
   assert.deepEqual(c.exports, [...EXPORTS].sort());
   assert.deepEqual(c.residual.filter(n => !BROWSER.has(n)), [], '브라우저 기본 이름이 아닌 것이 섞였다(본 번들 이름이면 needs 에 들어가야 한다)');
@@ -143,4 +143,34 @@ test('빌드 검사: 정책 모델이 본 번들 이름을 새로 쓰거나, 본
   assert.throws(() => assemble(bad1, {chunk: true}), /찾을 수 없는 이름을 씁니다: someBriefingOnly/);
   const bad2 = {...asmSources, template: asmSources.template.replace('const GW = window.BWYFGW', 'const __x = R.policyBillsParse; const GW = window.BWYFGW')};
   assert.throws(() => assemble(bad2, {chunk: true}), /본 번들이 아직 씁니다: policyBillsParse/);
+});
+
+// ---------- v1.261: 반복 작업 기록기도 같은 묶음에 싣는다 ----------
+import fs from 'node:fs';
+import {RECORDER_PARTS} from '../scripts/lib/policy-chunk.mjs';
+
+test('기록기: 실행·화면·판정은 묶음에만 있고, 위험 단추 판정과 저장한 작업 목록은 본 번들에 있다', () => {
+  for (const n of ['async function recPlay(', 'function rcFinish(']) { assert.ok(asm.policyChunk.src.includes(n), n + ' 묶음'); assert.ok(!asm.bundle.includes(n), n + ' 본 번들'); }
+  for (const n of ['const recDanger = ', 'const REC_DANGER = ', 'const macroLoad = ', 'function recCommands(']) { assert.ok(asm.bundle.includes(n), n + ' 본 번들'); assert.ok(!asm.policyChunk.src.includes(n), n + ' 묶음'); }
+  assert.ok(asm.policyChunk.needs.includes('recDanger') && asm.policyChunk.needs.includes('installGuard'), '기록기는 본 번들의 차단 규칙을 받아 쓴다');
+  for (const n of ['openRec', 'recGo', 'recPlay', 'recImportText']) assert.ok(asm.policyChunk.acts.includes(n), n);
+  const wc = new URL('../src/live/wc/', import.meta.url), man = JSON.parse(fs.readFileSync(new URL('manifest.json', wc), 'utf8')).parts;
+  assert.deepEqual(man.filter(f => /^safety\/recorder/.test(f)), ['safety/recorder-guard.js', ...RECORDER_PARTS], '새 기록기 조각은 어디에 둘지 RECORDER_PARTS 에 정한다');
+});
+
+test('기록기 자리표시: 묶음이 없으면 멈추기·새 창 따라가기는 아무 일도 하지 않고, 열기는 묶음을 받은 뒤 한 번 실행한다', async () => {
+  const text = 'window.BWYFGW_POLCH = function (B) { const n = {open: 0, prep: []}; window.seen = n; return {vPolicy: () => "", openRecorder: () => { n.open++; }, recPrep: id => { n.prep.push(id); }, recAbort: () => { n.abort = 1; }, recPopup: w => { n.popup = w; }}; };';
+  const code = hash => stubSource({exports: ['vPolicy', 'openRecorder', 'recPrep', 'recAbort', 'recPopup'], acts: ['recPlay'], needs: [], usesKey: false}).split(SHA_TOKEN).join(hash);
+  const run = async (ctx, hash) => vm.runInContext(`(function(){ ${code(hash)}\nthis.rec = {openRecorder, recPrep, recAbort, recPopup}; }).call(this)`, ctx);
+  const ok = await stubEnv({text}); await run(ok, crypto.createHash('sha256').update(text).digest('hex'));
+  assert.equal(ok.rec.recAbort(), undefined); assert.equal(ok.rec.recPopup({}), undefined); assert.equal(ok.seen, undefined, '이 둘은 묶음을 부르지도 않는다');
+  await ok.rec.recPrep('m1'); assert.deepEqual([...ok.seen.prep], ['m1']); assert.match(ok.toasts[0], /불러오는 중/);
+  ok.rec.openRecorder(); assert.equal(ok.seen.open, 1, '받은 뒤에는 바로 연다'); ok.rec.recAbort(); assert.equal(ok.seen.abort, 1);
+  const hash = crypto.createHash('sha256').update(text).digest('hex'), two = await stubEnv({text}); await run(two, hash);
+  await Promise.all([two.rec.recPrep('m1'), two.rec.openRecorder(), two.rec.recPrep('m2')]); assert.deepEqual([[...two.seen.prep], two.seen.open], [['m2'], 0], '받는 동안 여러 번 누르면 마지막 것만 한 번');
+  const sw = await stubEnv({text}); await run(sw, hash); const wait = sw.rec.recPrep('m1'); sw.currentKey = 'b'; await wait; assert.deepEqual([...sw.seen.prep], [], '계정이 바뀌면 앞 계정의 요청을 버린다');
+  for (const [now, n] of [[0, 1], [7, 0]]) { const ov = await stubEnv({text}); let m = 3; ov.overlayMark = () => m; ov.overlayLive = x => x === m; await run(ov, hash); const w = ov.rec.recPrep('m1'); m = now; await w; assert.equal(ov.seen.prep.length, n, now ? '그 사이 연 다른 창을 닫지 않는다' : '메뉴가 닫힌 것은 괜찮다'); }
+  const no = await stubEnv({text, fail: true}); await run(no, 'a'.repeat(64));
+  await no.rec.openRecorder(); assert.match(no.toasts.at(-1), /반복 작업 기록기를 불러오지 못했습니다/);
+  no.toasts.length = 0; await no.HOME_ACTS.recPlay(null, 'x', null); assert.deepEqual(no.toasts.length, 1); assert.match(no.toasts[0], /반복 작업 기록기/, '정책 동향이 아니라 기록기라고 알린다');
 });
