@@ -20,7 +20,7 @@
   }; } }
 
   // "이번 주 몇 시간 일했어?" → 답은 36번 조각이 낸다. 48번 조각이 params를 새로 쓰므로 week 인자는 여기서 다시 선언한다.
-  { const def = CHAT_TOOLS.get('get_work_hours'); if (def) def.params.properties.week = {type: 'boolean'}; }
+  { const def = CHAT_TOOLS.get('get_work_hours'); if (def) Object.assign(def.params.properties, {week: {type: 'boolean'}, last: {type: 'boolean', description: 'week와 함께: 지난주'}}); }
 
   // "다음 주 월화 연차 써도 돼?" → 날마다 판단 자료를 모아 한 번에
   { const def = CHAT_TOOLS.get('check_leave_day'); if (def) { const run0 = def.run; def.params.properties.end = {type: 'string'}; def.run = async (a, ctx) => {
