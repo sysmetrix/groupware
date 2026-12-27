@@ -181,7 +181,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
                 }
                 if (/누계|연간|목표|계획|예정|합동|통합/.test(line)) {
                   scope = "exclude";
-                  remaining = 12;
+                  remaining = 0;
                   return [];
                 }
                 if (remaining > 0 && --remaining === 0) scope = "";

@@ -1,4 +1,6 @@
 import { monthCloseReport } from "./report.mjs";
+import { readHwpx } from "./hwpx.mjs";
+import { extractResultNumbers, hwpxResultFields } from "./result-numbers.mjs";
 
 const site = "https://bwyf-kpi.vercel.app";
 const id = (name) => document.getElementById(name);
@@ -265,6 +267,39 @@ async function openReview(args, previous = null) {
         }
         if (attachment && doc.attachment !== "COMPLETE") {
           comparison.append(node("p", "붙임 전체를 읽지 못했습니다. 확인한 본문 후보만 표시합니다."));
+        }
+        if (doc.approved) {
+          const localSource = node("label", "결재 원문에서 받은 HWPX 붙임을 선택해 수치 찾기 ");
+          const pickFile = node("input");
+          pickFile.type = "file";
+          pickFile.accept = ".hwpx";
+          pickFile.addEventListener("change", async () => {
+            const file = pickFile.files?.[0];
+            if (!file) return;
+            const local = node("div");
+            comparison.querySelector("[data-local-report]")?.remove();
+            local.setAttribute("data-local-report", "");
+            local.append(node("p", "선택한 파일을 읽는 중입니다."));
+            comparison.append(local);
+            try {
+              const sections = await readHwpx(file);
+              const normalized = (value) => String(value).normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
+              const program = normalized(item.name);
+              if (program.length < 5 || !sections.some(({ lines }) => lines.some((line) => normalized(line).includes(program)))) {
+                throw new Error("선택한 붙임 본문에서 KPI 사업 이름을 확인하지 못했습니다.");
+              }
+              const localNumbers = extractResultNumbers({ ...doc, fields: hwpxResultFields(sections) }, result);
+              local.replaceChildren(node("p", "선택한 파일이 원문에 붙은 보고서와 같은지 확인해 주세요."),
+                detectedNumbers(localNumbers));
+              if (item.unit && item.numerator == null && item.denominator == null && !item.notApplicable) {
+                local.append(compareField(item, localNumbers.metrics ?? []));
+              }
+            } catch (error) {
+              local.replaceChildren(node("p", error.message));
+            }
+          });
+          localSource.append(pickFile);
+          comparison.append(localSource);
         }
         if (item.unit && item.numerator == null && item.denominator == null && !item.notApplicable) {
           comparison.append(compareField(item, doc.numbers?.metrics ?? []));

@@ -30,6 +30,7 @@ export function extractResultNumbers(document, { year, month }) {
   if (document.fields?.length > 60) return { code: "PARTIAL" };
   const lines = (document.fields ?? []).map((line) => ({
     page: typeof line === "object" && line?.page ? line.page : null,
+    section: typeof line === "object" ? line.section : undefined,
     scope: typeof line === "object" ? line.scope : "",
     text: String(typeof line === "object" ? line?.text : line)
       .normalize("NFKC").replace(/^[-○·•]\s*/, "").trim(),
@@ -42,14 +43,15 @@ export function extractResultNumbers(document, { year, month }) {
   if (!sameMonth) return { code: "PERIOD" };
 
   const byLabel = new Map();
-  for (const { text: line, page, scope } of lines) {
+  for (const { text: line, page, section, scope } of lines) {
     if (scope === "exclude" || (scope !== "month" && !/^실제\s*/.test(line))) continue;
     const match = line.replace(/\s/g, "").match(field);
     if (!match) continue;
     const [, , kind, raw, unit] = match;
     if (units[kind] !== unit) continue;
     const value = Number(raw.replaceAll(",", ""));
-    const record = { label: kind, unit, value, source: (page ? "붙임 " + page + "쪽 · " : "GW 본문 · ") + line };
+    const record = { label: kind, unit, value, source: (section != null ? "선택한 HWPX 구역 " + section + " · "
+      : page ? "붙임 " + page + "쪽 · " : "GW 본문 · ") + line };
     const group = byLabel.get(kind) ?? new Map();
     group.set(value, record);
     byLabel.set(kind, group);
@@ -61,4 +63,17 @@ export function extractResultNumbers(document, { year, month }) {
     else metrics.push(...values.values());
   }
   return { code: metrics.length ? "OK" : conflicts.length ? "CONFLICT" : "FIELDS", metrics, conflicts };
+}
+
+export function hwpxResultFields(sections) {
+  return sections.flatMap(({ id, lines }) => {
+    let scope = "";
+    return lines.flatMap((line) => {
+      const normalized = line.replace(/\s/g, "");
+      if (/^(?:월간실적|당월실적|해당월실적|월별실적)$/.test(normalized)) { scope = "month"; return []; }
+      if (/누계|연간|목표|계획|예정|합동|통합/.test(line)) { scope = "exclude"; return []; }
+      if (![field, period, activity].some((pattern) => pattern.test(line) || pattern === field && pattern.test(normalized))) return [];
+      return [{ text: line, section: id, scope }];
+    });
+  }).slice(0, 61);
 }
