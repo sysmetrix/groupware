@@ -21,7 +21,7 @@
     resource: {r: '#/UK/UKA/UKA0000?specialLnb=Y&moduleCode=UK&menuCode=UKA&pageCode=UKA0000', g: [[{l: '월간', any: 1}, {l: '주간', any: 1}, {l: '목록', any: 1}], [{l: '필터', any: 1}]], x: 1},
     attendance: {r: '#/HP/HPD0220/HPD0220', name: '근무시간 현황', g: [[{l: '근태신청', r: '#/HP/HPD0110/HPD0110', b: ''}, {l: '대리신청', r: '#/HP/HPD0110/HPD0110', any: 1}], [{l: '연차 현황', r: '#/HP/HPD0550/HPD0550', b: ''}, {l: '연차변경이력', r: '#/HP/HPD0550/HPD0550', any: 1}]]},
     budget: {r: '#/HP/NPC2040/NCC0610', name: '예실대비현황', g: [[{l: '인쇄', img: 'icon-func-print', any: 1}, {l: '금액단위', b: '금액단위 처리설정', any: 1}], [{l: '결의서입력', r: '#/HP/NPC1030/NCA0020', b: ''}]]},
-    people: {r: '#/UY/UYA/UYA0000?specialLnb=Y&moduleCode=UY&menuCode=UYA&pageCode=UYA1000', name: '내 연락처', g: [[{l: '연락처 추가', any: 1}]], x: 1},
+    people: {r: '#/UY/UYA/UYA0000?specialLnb=Y&moduleCode=UY&menuCode=UYA&pageCode=UYA1000', name: '내 연락처', g: [[{l: '연락처 추가', any: 1}]]},
     mytodo: {r: '#/UG/UGA/UGA0000', name: '업무관리', g: [[{l: 'ToDo 달력', r: '#/UE/UEA/UEA0000?specialLnb=Y&moduleCode=UE&menuCode=UEA&pageCode=UEA0000', b: ''}], [{l: '나의업무 이력', any: 1}, {l: '프로젝트별 업무', any: 1}]]},
   };
   const natName = bar => ({mail: '받은메일함', bbs: '그룹웨어 게시판', calendar: '그룹웨어 일정', resource: '그룹웨어 자원'}[bar] || NAT_BARS[bar].name || '그룹웨어 목록');
@@ -44,7 +44,7 @@
   function natInner(bar) {
     const c = NAT_BARS[bar], pick = c.g.flat().some(b => !b.any && !b.r), n = pick ? NAT.ids.size : 0;
     const groups = c.g.map((g, gi) => `<span class="mt-g" role="group">${g.map((b, i) => natBtn(bar, gi, i, b, n)).join('')}</span>`).join('');
-    return `${pick ? `<span class="nat-n${n ? ' on' : ''}" aria-live="polite">${n ? `${n}건 고름` : '고르고 누르기'}</span>` : ''}${groups}<span class="mt-g mt-nav" role="group">${c.x || AP_VERB[bar] ? `<button type="button" class="btn sm ghost" data-act="natRun" data-v="${bar}:x" title="그룹웨어 화면의 엑셀 내려받기를 누릅니다">${ic('down')}엑셀</button>` : ''}<button type="button" class="btn sm ghost" data-act="natRun" data-v="${bar}:o" title="그룹웨어 원래 화면을 처리 창에 엽니다">${ic('ext')}${natName(bar)}</button></span>`;
+    return `${pick ? `<span class="nat-n${n ? ' on' : ''}" aria-live="polite">${n ? `${n}건 고름` : '고르고 누르기'}</span>` : '<span class="nat-n">그룹웨어</span>'}${groups}<span class="mt-g mt-nav" role="group">${c.x || AP_VERB[bar] ? `<button type="button" class="btn sm ghost" data-act="natRun" data-v="${bar}:x" title="그룹웨어 화면의 엑셀 내려받기를 누릅니다">${ic('down')}엑셀</button>` : ''}<button type="button" class="btn sm ghost" data-act="natRun" data-v="${bar}:o" title="그룹웨어 원래 화면을 처리 창에 엽니다">${ic('ext')}${natName(bar)}</button></span>`;
   }
   const natLine = bar => NAT_BARS[bar] ? `<div class="nat" id="natLine" data-bar="${bar}" role="toolbar" aria-label="그룹웨어 기능">${natInner(bar)}</div>` : '';
   // 고를 때마다 화면 전체를 다시 그리지 않고 줄과 표시만 맞춘다.
@@ -94,13 +94,13 @@
     const on = now.ids.filter((id, i) => natOn(now.rows[i]));
     return on.length === ids.length && ids.every(id => on.includes(id));
   }
-  const natFind = (d, b) => b.img ? d.querySelector(`button img[src*="${b.img}"]`)?.closest('button') : [...d.querySelectorAll('button')].find(x => (x.textContent || '').trim() === (b.b || b.l) && x.getClientRects().length);
+  const natFind = (d, b) => b.img ? d.querySelector(`button img[src*="${b.img}"]`)?.closest('button') : ['button', 'span'].flatMap(q => [...d.querySelectorAll(q)]).find(x => (x.textContent || '').trim() === (b.b || b.l) && x.getClientRects().length); // 연락처 화면은 단추를 글자(span)로 그린다
   async function natOpen(bar, b, ids) {
     const c = NAT_BARS[bar], route = b.r || c.r || (bar === 'bbs' && typeof bbsRoute === 'function' ? bbsRoute() : '');
     if (!route || !openUrl(GW.links.route(route), {title: b.l && b.b !== '' ? `${natName(bar)} · ${b.l}` : b.l || natName(bar), fresh: true})) return;
     const run = ++NAT.run, url = S.pane.url, frame = $('#frame iframe');
     const live = () => run === NAT.run && !!frame && frame.isConnected && S.pane.url === url && $('#frame iframe') === frame;
-    natAfter(live, url, frame);
+    natAfter(url, frame);
     if (!b.l || b.b === '') return;
     let d = null, btn = null;
     for (let i = 0; i < 60 && !btn; i++) { await wait(250); if (!live()) return; try { d = frame.contentDocument; btn = natFind(d, b); } catch {} }
@@ -117,10 +117,11 @@
     btn.click();
   }
   // 원래 화면을 닫고 돌아오면 바뀐 것이 있을 수 있어 고른 것을 비우고 목록을 새로 읽는다.
-  function natAfter(live, url, frame) {
+  function natAfter(url, frame) {
+    const key = NAT.key; // 그 사이 다른 목록으로 옮겨 새로 고른 것은 지우지 않는다
     let n = 0;
-    const tick = () => { if (frame && frame.isConnected && S.pane.url === url && ++n < 900) { setTimeout(tick, 2000); return; } if (!S.open) return; NAT.ids.clear(); natPaint(); refresh({silent: true}); };
-    setTimeout(tick, 2000);
+    const tick = () => { if (frame && frame.isConnected && S.pane.url === url && ++n < 3600) { setTimeout(tick, 500); return; } if (!S.open) return; if (NAT.key === key) { NAT.ids.clear(); natPaint(); } refresh({silent: true}); };
+    setTimeout(tick, 500);
   }
   async function natMail(el, op, ids) {
     if (op === 'move') { if (S.menuOpen === 'mailMove') closeOverlay(); else { closeOverlay(); openMenu('mailMove', el); } return; }

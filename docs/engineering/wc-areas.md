@@ -6,45 +6,45 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook | monitor |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 11 | 44 | 20 | 4 | 16 | 47 | 6 | 14 | 15 | 21 | 8 |  | 4 |
-| **home** | 47 | · | 17 | 11 | 3 | 5 | 4 | 1 | 1 | 6 |  | 2 | 3 |  |
-| **todo** | 54 | 7 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |  |
-| **schedule** | 37 | 3 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |  |
-| **attendance** | 43 | 4 |  | 11 | · |  | 4 | 4 | 1 | 2 |  |  |  |  |
-| **budget** | 44 | 2 | 8 | 1 |  | · | 3 | 16 | 1 | 2 |  |  |  |  |
-| **work** | 64 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |
+| **core** | · | 11 | 44 | 20 | 4 | 16 | 48 | 6 | 14 | 15 | 21 | 8 |  | 5 |
+| **home** | 47 | · | 17 | 10 | 3 | 5 | 5 | 1 | 1 | 6 |  | 2 | 3 |  |
+| **todo** | 54 | 7 | · |  |  | 3 | 11 | 2 | 1 |  |  | 1 |  |  |
+| **schedule** | 37 | 3 | 2 | · |  |  | 3 |  | 2 | 3 |  |  |  |  |
+| **attendance** | 43 | 4 |  | 11 | · |  | 5 | 4 | 1 | 2 |  |  |  |  |
+| **budget** | 44 | 2 | 8 | 1 |  | · | 4 | 16 | 1 | 2 |  |  |  |  |
+| **work** | 65 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |
 | **drafting** | 25 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |  |
 | **chat** | 50 | 5 | 12 | 10 | 8 | 4 | 21 | 11 | 3 | · | 4 |  |  | 2 |
 | **settings** | 62 | 2 | 2 | 6 |  | 1 |  |  | 1 | 17 | · |  | 1 |  |
 | **policy** | 23 | 2 | 1 |  |  |  |  |  |  |  | 2 | · | 1 |  |
 | **outlook** | 11 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |  |
-| **monitor** | 25 | 1 | 5 | 2 |  | 1 |  |  | 1 | 3 |  |  |  | · |
+| **monitor** | 27 | 1 | 5 | 2 |  | 1 |  |  | 1 | 3 |  |  |  | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 1057: 다른 영역 550, 같은 영역 다른 파일 398, 같은 파일 69, 조각 밖 40.
+전체 1073: 다른 영역 562, 같은 영역 다른 파일 401, 같은 파일 69, 조각 밖 41.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 171 | 114 | 45 | 2 | 10 |
-| home | 67 | 54 | 9 | 1 | 3 |
-| todo | 145 | 46 | 85 | 11 | 3 |
-| schedule | 31 | 28 | 2 | 1 | 0 |
-| attendance | 86 | 35 | 50 | 0 | 1 |
-| budget | 97 | 51 | 33 | 13 | 0 |
-| work | 66 | 39 | 13 | 7 | 7 |
+| core | 177 | 117 | 47 | 2 | 11 |
+| home | 68 | 55 | 9 | 1 | 3 |
+| todo | 146 | 47 | 85 | 11 | 3 |
+| schedule | 33 | 30 | 2 | 1 | 0 |
+| attendance | 87 | 36 | 50 | 0 | 1 |
+| budget | 98 | 52 | 33 | 13 | 0 |
+| work | 67 | 39 | 14 | 7 | 7 |
 | drafting | 36 | 21 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 186 | 85 | 84 | 15 | 2 |
 | settings | 50 | 41 | 5 | 1 | 3 |
 | policy | 82 | 15 | 61 | 0 | 6 |
 | outlook | 7 | 5 | 0 | 0 | 2 |
-| monitor | 9 | 7 | 0 | 0 | 2 |
+| monitor | 12 | 10 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (210)
+## 뼈대(core)가 기능 영역을 부르는 곳 (212)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -105,6 +105,7 @@
 | `monEnsure` | monitor/monitor.js | core/views.js |
 | `monHook` | monitor/monitor.js | core/hooks.js |
 | `monNote` | monitor/monitor.js | core/usage.js |
+| `monStale` | monitor/monitor.js | core/timers-keys.js |
 | `vMonitor` | monitor/monitor.js | core/views.js |
 | `polAgeInput` | policy/pop.js | core/events.js |
 | `polCustomInput` | policy/actions.js | core/events.js |
@@ -237,6 +238,7 @@
 | `NTF` | work/notifications-people.js | core/data.js, core/events.js, core/overlays.js, core/views.js |
 | `ntfPopHtml` | work/notifications-people.js | core/overlays.js |
 | `ntfPopRefresh` | work/notifications-people.js | core/overlays.js |
+| `ntfTake` | work/notifications-people.js | core/timers-keys.js |
 | `ntfUnread` | work/notifications-people.js | core/views.js |
 | `openItem` | work/detail-pane.js | core/lifecycle.js, core/timers-keys.js |
 | `openUnreadMail` | work/approval-mail.js | core/events.js |
@@ -401,7 +403,6 @@
 | `resPChange` | schedule/resource.js | core |
 | `resPreset` | schedule/resource.js | chat, home |
 | `resPresetCar` | schedule/resource.js | attendance |
-| `resRows` | schedule/resource.js | home |
 | `resSetDate` | schedule/resource.js | home |
 | `resState` | schedule/resource.js | chat, core |
 | `resSyncForm` | schedule/resource.js | core |
@@ -473,7 +474,7 @@
 
 ### work: 결재·메일·문서: 목록, 처리 창, 메일 쓰기, 접수 준비, 통합검색, 알림·사람 찾기
 
-공개 이름 61개.
+공개 이름 63개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -507,11 +508,13 @@
 | `markPaneDirty` | work/detail-pane.js | attendance, chat, drafting |
 | `marksRead` | work/detail-pane.js | chat, todo |
 | `mineFind` | work/search-board.js | core |
+| `natLine` | work/native-tools.js | attendance, budget, home, schedule, todo |
 | `notificationsBackground` | work/notifications-people.js | core |
 | `notificationsSearch` | work/notifications-people.js | core |
 | `NTF` | work/notifications-people.js | core |
 | `ntfPopHtml` | work/notifications-people.js | core |
 | `ntfPopRefresh` | work/notifications-people.js | core |
+| `ntfTake` | work/notifications-people.js | core |
 | `ntfUnread` | work/notifications-people.js | core |
 | `openItem` | work/detail-pane.js | core, todo |
 | `openUnreadMail` | work/approval-mail.js | core, home |
@@ -719,7 +722,7 @@
 
 ### monitor: 업무 흐름: 그룹웨어의 일을 들어온 곳·담당·상태·차례로 이은 지도
 
-공개 이름 6개.
+공개 이름 7개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -728,6 +731,7 @@
 | `monHook` | monitor/monitor.js | core |
 | `monLive` | monitor/monitor.js | chat |
 | `monNote` | monitor/monitor.js | core |
+| `monStale` | monitor/monitor.js | core |
 | `vMonitor` | monitor/monitor.js | core |
 
 ## 화면 상태(S) 키의 주인

@@ -1,5 +1,5 @@
 // GW 비서 · 그룹웨어 알림과 사람 찾기 (read-only until the user opens a compose screen)
-  const NTF = {items: null, loading: false, error: '', filter: 'all', type: 'all', tag: '', query: '', search: '', page: 1, at: '', seq: 0};
+  const NTF = {items: null, loading: false, error: '', filter: 'all', type: 'all', tag: '', query: '', search: '', page: 1, at: '', seq: 0, touched: 0};
   const PEOPLE = {query: '', items: null, total: null, loading: false, error: '', seq: 0, tree: null, treeError: '', orgLoading: false, orgSeq: 0, org: '', orgNote: '', localFilter: ''};
   const notificationLabel = type => ({EAPPROVAL:'전자결재', MAIL:'메일', BOARD:'게시판', RESOURCE:'자원', SCHEDULE:'일정', WORK:'업무관리', HPD:'급여·인사', TALK:'대화', REPORT:'보고', KISS:'업무관리'}[type] || type || '기타');
   // '[과접수도착] 발송처:…' → '과접수도착'. 메일은 머리글이 제목과 같아 빼고, 대괄호가 없으면 비운다.
@@ -31,12 +31,20 @@
   let ntfBgAt = 0;
   // 다른 탭에서 돌아오면 30초 안에 다시 확인
   if (typeof document === 'object' && document && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!document.hidden) ntfBgAt = Math.min(ntfBgAt, Date.now() - 150000); }, typeof bootListenerOptions === 'function' ? bootListenerOptions() : undefined);
+  /** 1분마다의 가벼운 확인(core/timers-keys.js)이나 다른 탭이 읽은 알림을 받는다. 찾거나 넘겨 보는 중, 읽음으로 바꾸는 중에는 두고 넘어간다. */
+  function ntfTake(list, at, from) { // from: 묻기 시작한 때. 그 뒤에 읽음으로 바꾼 것이 있으면 옛 답이라 버린다
+    ntfBgAt = Date.now(); if (NTF.loading || ntfMarking || from <= NTF.touched || (NTF.at && Date.parse(at) <= Date.parse(NTF.at))) return;
+    const onView = S.view === 'notifications'; if (onView && (NTF.page > 1 || NTF.query || NTF.search || isUserBusy())) return;
+    const sig = l => (l || []).map(x => x.id + (x.read ? '' : '*')).join(), same = !!NTF.items && sig(NTF.items) === sig(list);
+    NTF.at = at; NTF.error = ''; if (same) return; NTF.items = list; renderHead();
+    if (onView && S.open) renderMain(); else if (S.menuOpen === 'bell') ntfPopDraw();
+  }
   async function notificationsBackground() {
     try { if (NTF.loading || S.view === 'notifications' || Date.now() - ntfBgAt < 180000) return; } catch { return; }
     ntfBgAt = Date.now(); const seq = NTF.seq, owner = currentKey;
     try {
       const result = await GW.collect({modules:['alerts'], alertCount:100});
-      if (seq !== NTF.seq || NTF.loading || S.view === 'notifications' || owner !== currentKey || owner !== getUserKey()) return;
+      if (seq !== NTF.seq || NTF.loading || ntfMarking || ntfBgAt <= NTF.touched || S.view === 'notifications' || owner !== currentKey || owner !== getUserKey()) return;
       if (result.status?.alerts?.ok && Array.isArray(result.data?.alerts?.alerts)) { NTF.items = result.data.alerts.alerts; NTF.at = result.collectedAt; NTF.error = ''; renderHead(); }
     } catch {}
   }
@@ -52,14 +60,14 @@
     if (!todo.length) { if (typeof toast === 'function') toast('읽음으로 바꿀 알림이 없습니다.'); return {ok: 0, fail: 0}; }
     if (ntfMarking) return {ok: 0, fail: 0};
     if (typeof GW !== 'object' || !GW || typeof GW.readAlert !== 'function') { if (typeof toast === 'function') toast('그룹웨어에 연결하지 못해 읽음 처리를 하지 못했습니다.'); return {ok: 0, fail: todo.length}; }
-    const owner = currentKey; ntfMarking = true;
+    const owner = currentKey; ntfMarking = true; NTF.touched = Date.now();
     todo.forEach(x => { x.read = true; });
     if (typeof renderHead === 'function') renderHead();
     if (S.menuOpen === 'bell') ntfPopDraw(); if (S.view === 'notifications') renderMain();
     const failed = []; let next = 0;
     const worker = async () => { while (next < todo.length) { const x = todo[next++]; try { await GW.readAlert(x.id); } catch { failed.push(x); } } };
     try { await Promise.all(Array.from({length: Math.min(4, todo.length)}, worker)); }
-    finally { ntfMarking = false; }
+    finally { ntfMarking = false; NTF.touched = Date.now(); }
     if (owner !== currentKey) return {ok: todo.length - failed.length, fail: failed.length};
     failed.forEach(x => { x.read = false; });
     if (typeof renderHead === 'function') renderHead();
@@ -162,8 +170,8 @@
     const wasUnread = !x.read, opened = openUrl(url, {title:x.title || x.head || '알림', unread:wasUnread, what:'알림'});
     // v1.10.0: 연 알림은 곧바로 숫자에서 뺀다. v1.19.1: 열기를 취소했으면 그대로 두고, 열었으면 그룹웨어에도 알림 읽음을 남긴다.
     if (!wasUnread || opened === false) return;
-    x.read = true; if (typeof renderHead === 'function') renderHead(); if (S.view === 'notifications') renderMain();
-    if (x.id && typeof GW.readAlert === 'function') GW.readAlert(x.id).catch(() => { if (typeof toast === 'function') toast('그룹웨어 알림 목록에는 아직 안 읽음으로 남아 있을 수 있습니다.'); });
+    x.read = true; if (typeof renderHead === 'function') renderHead(); if (S.view === 'notifications') renderMain(); NTF.touched = Date.now();
+    if (x.id && typeof GW.readAlert === 'function') GW.readAlert(x.id).catch(() => { if (typeof toast === 'function') toast('그룹웨어 알림 목록에는 아직 안 읽음으로 남아 있을 수 있습니다.'); }).finally(() => { NTF.touched = Date.now(); });
   }
   // 홈페이지 기준 공식 순서다. 이름을 비슷하게 고쳐 맞추지 않고, GW의 정확한 정식 명칭·키만 연결한다.
   const PEOPLE_OFFICIAL_ORG = [

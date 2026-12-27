@@ -238,6 +238,7 @@
         "markPaneDirty",
         "marksRead",
         "notificationsBackground",
+        "ntfTake",
         "notificationsSearch",
         "ntfPopHtml",
         "ntfPopRefresh",
@@ -444,6 +445,7 @@
         "monHook",
         "monLive",
         "monNote",
+        "monStale",
         "vMonitor"
       ]
     }

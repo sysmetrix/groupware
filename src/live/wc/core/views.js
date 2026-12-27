@@ -63,7 +63,7 @@
   function focusKeep(el) {
     const f = root.activeElement;
     // v1.127: 정책 동향 입력칸은 글을 쓰는 중에 화면이 다시 그려져도 초점과 커서 자리를 지킨다. 조사 문항 검색칸(polSv)은 쓰던 글자가 상태에 없어 글자도 옮긴다.
-    const at = !f ? '' : /^(pol(Custom|AgeFrom|AgeTo|PastQ|Q|Sv|Insight)|gcalQ|bAllFilter|bq)$/.test(f.id || '') ? '#' + f.id : f.classList?.contains('pol-memo') ? `.pol-memo[data-i="${f.dataset.i}"]` : '';
+    const at = !f ? '' : /^(pol(Custom|AgeFrom|AgeTo|PastQ|Q|Sv|Insight)|gcalQ|bAllFilter|bq|dpQ)$/.test(f.id || '') ? '#' + f.id : f.classList?.contains('pol-memo') ? `.pol-memo[data-i="${f.dataset.i}"]` : '';
     if (at && el.contains(f)) return {input: at, s: f.selectionStart, e: f.selectionEnd, v: f.id === 'polSv' ? f.value : undefined};
     if (!f || !el.contains(f) || f.closest('[role=tab]') || !f.dataset || !f.dataset.act) return null;
     const ok = f.tagName === 'BUTTON' || f.tagName === 'A' || f.getAttribute('role') === 'button' || (f.tagName === 'INPUT' && /^(checkbox|radio)$/.test(f.type));

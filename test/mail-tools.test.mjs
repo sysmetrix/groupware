@@ -42,6 +42,14 @@ test('메일 쓰기는 사람이 누른 때에만, 숫자 번호 하나에만 �
   await assert.rejects(on.api.mailMark({uid: '7', op: 'delete'}), /알 수 없는/);
   assert.equal(off.calls.length + on.calls.length, 0);
 });
+test('여러 통은 쉼표로 이어 한 번에 보내고, 하나라도 번호가 이상하거나 100통이 넘으면 보내지 않는다', async () => {
+  const {api, calls} = collector();
+  await api.mailMark({uids: ['7', '8', '7'], op: 'unseen', box: 'INBOX'});
+  assert.deepEqual(plain(calls), [{p: '/mail/mail002A15', body: {mbox: 'INBOX', uids: '7,8', type: 'unseen'}}]);
+  await assert.rejects(api.mailMark({uids: ['7', '8,9'], op: 'seen'}), /번호/); await assert.rejects(api.mailMark({uids: [], op: 'seen'}), /번호/);
+  await assert.rejects(api.mailMark({uids: Array.from({length: 101}, (_, i) => String(i + 1)), op: 'seen'}), /100통/);
+  assert.equal(calls.length, 1);
+});
 test('이동: 있는 메일함으로만 옮기고 휴지통·보낸메일함은 거절한다', async () => {
   const {api, calls} = collector({reply: BOXES});
   assert.equal((await api.mailMark({uid: '7', op: 'move', seq: '7324'})).to, '외부');

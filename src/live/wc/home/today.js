@@ -56,6 +56,7 @@ ${gaps ? '<p class="muted lean-note" role="status">일부 그룹웨어 자료를
 </div>
 ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="bar td-add today-add${addOpen ? ' open' : ''}"><input class="inp grow" id="tdQuick" aria-label="새 개인 할 일" placeholder="개인 할 일을 쓰고 Enter (예: 보고서 금요일 !중요)" autocomplete="off"><button class="btn primary" data-act="tdAdd">${ic('plus')}추가</button><button type="button" class="btn td-add-more" data-act="tdAddMore" aria-expanded="${!!addOpen}">${addOpen ? '접기' : '더 보기'}</button><button class="btn td-add-x" data-act="tdNew">${ic('plus')}자세히</button></div>` : ''}
 
+${typeof natLine === 'function' ? natLine('mytodo') : ''}
 <div id="batch">${batchBar()}</div>
 <div id="qlist">${queueRows()}</div>`;
   }

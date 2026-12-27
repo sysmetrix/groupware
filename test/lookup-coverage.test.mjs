@@ -22,7 +22,7 @@ test('예약을 끝까지 읽지 못하면 자원 화면과 업무 흐름에 표
   const mine = Object.assign([], {more: true}), S = {raw: {}, a: {actions: []}, mon: {owner: 'A', res: mine}};
   const ctx = {S, currentKey: 'A', esc: String, allowed: () => true, pgh: () => '', ic: () => '',
     GW: {links: {route: () => ''}}, TD: {}, today: () => '', appsError: () => false,
-    R: {stalledSubmitted: () => [], monItems: () => [], monLeft: () => []}};
+    R: {stalledSubmitted: () => [], monItems: () => [], monLeft: () => [], monTies: () => []}};
   const resource = runInNewContext(cut(read('wc/schedule/resource.js'), '  function vResource()', '  // 출장 준비') + ';vResource', {
     ...ctx, ymdDash: String, wdName: String, resState: () => ({date: '20261227', list: [{}], mine, form: {}}), resOwnerValid: () => true,
     segBar: () => '', resBoardHtml: () => '', resWh: () => ({}),

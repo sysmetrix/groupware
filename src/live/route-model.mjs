@@ -103,6 +103,14 @@ export function deptGraph(docs = [], {today = '', comp = '', small = 5, orgMax =
   const groups = Object.keys(sum).sort((a, b) => sum[b] - sum[a] || a.localeCompare(b)), rest = [...orgN.keys()].filter(o => !top.has(o)).length;
   return {n: use.length, skipped: docs.filter(deptPrivate).length, groups, tasks: list.sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group) || a.few - b.few || b.n - a.n), people: [...people].map(([id, duty]) => ({id, duty})), orgs: [...top].map(id => ({id})).concat(rest ? [{id: '그 밖 기관', more: rest}] : []), links: [...links.values()], weeks: [...weeks].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([id, n]) => ({id, n}))};
 }
+/**
+ * 고른 것(sel)에 든 문서인지. sel: 't:업무' · 'p:사람' · 'o:기관' · 'l:왼쪽<탭>오른쪽'(두 끝을 잇는 선). g: deptGraph 의 결과, d 의 key 는 그 그물의 업무 열쇠.
+ */
+export function deptIn(d, sel, g, comp = '') {
+  if (!sel) return true; if (sel.startsWith('l:')) return sel.slice(2).split('\t').every(id => deptIn(d, id, g, comp));
+  const id = sel.slice(2); if (sel.startsWith('t:')) return d.key === id; if (sel.startsWith('p:')) return d.who === id;
+  return deptOrgsOf(d, comp).some(o => (g.orgs.some(x => x.id === o && !x.more) ? o : '그 밖 기관') === id);
+}
 /** 눈여겨볼 업무. busy: 최근 7일이 평소 한 주의 두 배 이상, quiet: 꾸준하던 업무가 3주 넘게 문서 없음, solo: 기간 내내 한 사람만 문서를 쓴 업무. */
 export function deptSigns(g, today = '') {
   const t0 = dayNumber(today), real = g.tasks.filter(t => !t.few), span = Math.max(1, g.weeks.length - 1), usual = t => (t.n - t.recent) / span;
@@ -111,7 +119,7 @@ export function deptSigns(g, today = '') {
 export const deptSize = (n, max) => (n ? Math.round(20 + 46 * Math.sqrt(n / Math.max(1, max))) : 10);
 /** 자리. 가운데에 단위업무마다 한 띠로 업무 원을 놓고, 왼쪽 기관과 오른쪽 사람은 이어진 업무의 높이 순서로 고르게 둔다. */
 export function deptLayout(g, w) {
-  const left = 196, right = w - 176, max = Math.max(1, ...g.tasks.map(t => t.n)), at = {}, bands = []; let y = 0;
+  const left = 176, right = w - 156, max = Math.max(1, ...g.tasks.map(t => t.n)), at = {}, bands = []; let y = 0;
   for (const name of g.groups) {
     const list = g.tasks.filter(t => t.group === name).map(t => ({t, d: deptSize(t.n, max)})), rows = [[]]; let used = 0;
     for (const x of list) { const cell = Math.max(x.d + 18, 92); if (used + cell > right - left && rows[rows.length - 1].length) { rows.push([]); used = 0; } rows[rows.length - 1].push({...x, cell}); used += cell; }
@@ -120,7 +128,7 @@ export function deptLayout(g, w) {
   }
   const height = Math.max(y, 30 * Math.max(g.people.length, g.orgs.length) + 24), mean = (id, end) => { let s = 0, n = 0; for (const l of g.links) { const o = l[end] === id ? l[end === 'a' ? 'b' : 'a'] : ''; if (o && at[o]) { s += at[o].y * l.n; n += l.n; } } return n ? s / n : height / 2; };
   const place = (ids, end, x) => { const l = ids.map(id => [id, mean(id, end)]).sort((a, b) => a[1] - b[1]), step = height / l.length; l.forEach(([id], i) => { at[id] = {x, y: Math.round(step * (i + .5))}; }); };
-  place(g.orgs.map(o => 'o:' + o.id), 'a', 150); place(g.people.map(p => 'p:' + p.id), 'b', w - 116);
+  place(g.orgs.map(o => 'o:' + o.id), 'a', 134); place(g.people.map(p => 'p:' + p.id), 'b', w - 106);
   return {at, bands, height, max};
 }
 
