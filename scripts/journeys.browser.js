@@ -143,13 +143,13 @@
   journey = '홈의 이름 가리기';
   {
     await nav('home');
-    const key = () => document.dispatchEvent(new KeyboardEvent('keydown', {key: 'n', code: 'KeyN', altKey: true, bubbles: true, cancelable: true}));
-    const people = /김하늘|이도윤|오세린|최유나|박서준/g, bare = () => { const on = [...(CSS.highlights.get('bwyfgw-name') || [])], out = [], tw = document.createTreeWalker($('#wc'), NodeFilter.SHOW_TEXT); for (let n; (n = tw.nextNode());) for (const m of n.data.matchAll(people)) if (!on.some(r => r.startContainer === n && r.startOffset <= m.index && r.endOffset >= m.index + m[0].length)) out.push(n.data.slice(0, 30)); for (const e of $$('#wc [title], #wc [data-tip]')) for (const k of ['title', 'data-tip']) if ((e.getAttribute(k) || '').match(people)) out.push(e.getAttribute(k).slice(0, 30)); return out; };
+    const key = () => document.dispatchEvent(new KeyboardEvent('keydown', {key: 'n', code: 'KeyN', bubbles: true, cancelable: true}));
+    const people = /김하늘|이도윤|오세린|최유나|박서준/g, bare = () => { const on = [...(CSS.highlights.get('bwyfgw-name') || [])], out = [], tw = document.createTreeWalker($('#main'), NodeFilter.SHOW_TEXT); for (let n; (n = tw.nextNode());) for (const m of n.data.matchAll(people)) if (!on.some(r => r.startContainer === n && r.startOffset <= m.index && r.endOffset >= m.index + m[0].length)) out.push(n.data.slice(0, 30)); for (const e of $$('#main [title], #main [data-tip]')) for (const k of ['title', 'data-tip']) if ((e.getAttribute(k) || '').match(people)) out.push(e.getAttribute(k).slice(0, 30)); return out; };
     const btn = () => $('#main [data-act="nameBlind"]'), all = bare().length;
     click(btn()); await until(() => /이름 보이기/.test(text(btn())), 5000);
-    check('[이름 가리기]를 누르면 홈과 머리줄의 이름이 모두 덮임', all > 0 && bare().length === 0, all + ' / ' + bare().join(' | '));
+    check('[이름 가리기]를 누르면 홈 본문의 이름이 모두 덮이고 머리줄은 그대로임', all > 0 && bare().length === 0 && ![...CSS.highlights.get('bwyfgw-name')].some(r => $('#wc > header').contains(r.startContainer)), all + ' / ' + bare().join(' | '));
     key(); await wait(200);
-    check('Alt+N을 누르면 이름이 다시 보임', /이름 가리기/.test(text(btn())) && bare().length === all, text(btn()));
+    check('N을 누르면 이름이 다시 보임', /이름 가리기/.test(text(btn())) && bare().length === all, text(btn()));
   }
 
   journey = '업무 흐름';
@@ -625,7 +625,7 @@
   for (const mode of ['library', 'report']) { seen[mode] = {}; for (const role of polRoles) { pickRole(role); await wait(400); await goMode(mode); seen[mode][role] = text($('.pol-sec')); } check(`${mode} 보기의 내용이 세 관점에서 모두 다름`, new Set(Object.values(seen[mode])).size === 3, Object.values(seen[mode]).map(s => s.length).join('/')); }
   const libFirst = {};
   for (const role of polRoles) { pickRole(role); await wait(400); await goMode('library'); libFirst[role] = {cats: $$('.pol-catbar [role="tab"]').map(b => text(b).replace(/\d+$/, '')).join('>'), tab: ($('.pol-subbar .chip.on') || {dataset: {}}).dataset.v, hint: text($('.pol-modehint'))}; }
-  check('자료 찾기: 시설·현장은 지원·청년·현장 묶음이 먼저, 정책·기획과 공공·경영은 법령·입법예고·조례가 먼저', /^전체 최신>지원·청년·현장/.test(libFirst.field.cats) && /^전체 최신>법령·입법예고·조례/.test(libFirst.plan.cats) && /^전체 최신>법령·입법예고·조례/.test(libFirst['public-management'].cats), JSON.stringify(libFirst));
+  check('자료 찾기: 시설·현장은 지원 묶음(청소년: 지원·시설·인증)이 먼저, 정책·기획과 공공·경영은 법령·입법예고·조례가 먼저', /^전체 최신>지원·시설·인증/.test(libFirst.field.cats) && /^전체 최신>법령·입법예고·조례/.test(libFirst.plan.cats) && /^전체 최신>법령·입법예고·조례/.test(libFirst['public-management'].cats), JSON.stringify(libFirst));
   check('자료 찾기: 관점을 바꾸면 처음 열리는 종류가 다름(지원 서비스 / 입법예고 / 법령)', libFirst.field.tab === 'benefit' && libFirst.plan.tab === 'notice' && libFirst['public-management'].tab === 'law', JSON.stringify(Object.fromEntries(Object.entries(libFirst).map(([k, v]) => [k, v.tab]))));
   check('보기 줄의 설명이 관점마다 다르고 자료 찾기 설명이 그 관점에 맞음', new Set(polRoles.map(r => libFirst[r].hint)).size === 3 && /지원 서비스/.test(libFirst.field.hint) && /입법예고/.test(libFirst.plan.hint) && /법령·조례/.test(libFirst['public-management'].hint), JSON.stringify(polRoles.map(r => libFirst[r].hint)));
   for (const role of polRoles) { pickRole(role); await wait(400); await goMode('report'); const nm = role === 'field' ? '시설·현장' : role === 'plan' ? '정책·기획' : '공공·경영'; check(`보고서 초안 제목에 ${nm} 관점이 적힘`, new RegExp('· ' + nm + ' 관점\\]').test(($('#polDraft') || {}).textContent || ''), ($('#polDraft') || {}).textContent); }

@@ -6,12 +6,12 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | report | policy | outlook | monitor |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 10 | 43 | 20 | 3 | 15 | 48 | 6 | 14 | 15 | 14 | 9 | 8 |  | 5 |
-| **home** | 46 | · | 17 | 10 | 3 | 5 | 4 | 1 | 1 | 6 |  |  | 2 | 3 |  |
-| **todo** | 54 | 7 | · |  |  | 3 | 10 | 2 | 1 |  |  |  | 1 |  |  |
-| **schedule** | 37 | 3 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |  |  |
-| **attendance** | 43 | 4 |  | 11 | · |  | 4 | 4 | 1 | 2 |  |  |  |  |  |
-| **budget** | 44 | 2 | 8 | 1 |  | · | 3 | 16 | 1 | 2 |  |  |  |  |  |
+| **core** | · | 11 | 43 | 20 | 3 | 15 | 49 | 6 | 14 | 15 | 14 | 9 | 8 |  | 5 |
+| **home** | 47 | · | 17 | 10 | 3 | 5 | 5 | 1 | 1 | 6 |  |  | 2 | 3 |  |
+| **todo** | 54 | 7 | · |  |  | 3 | 11 | 2 | 1 |  |  |  | 1 |  |  |
+| **schedule** | 37 | 3 | 2 | · |  |  | 3 |  | 2 | 3 |  |  |  |  |  |
+| **attendance** | 43 | 4 |  | 11 | · |  | 5 | 4 | 1 | 2 |  |  |  |  |  |
+| **budget** | 44 | 2 | 8 | 1 |  | · | 4 | 16 | 1 | 2 |  |  |  |  |  |
 | **work** | 65 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |  |
 | **drafting** | 25 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |  |  |
@@ -26,17 +26,17 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 1091: 다른 영역 582, 같은 영역 다른 파일 400, 같은 파일 68, 조각 밖 41.
+전체 1110: 다른 영역 590, 같은 영역 다른 파일 411, 같은 파일 68, 조각 밖 41.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 174 | 120 | 42 | 1 | 11 |
-| home | 68 | 55 | 9 | 1 | 3 |
-| todo | 145 | 46 | 85 | 11 | 3 |
-| schedule | 31 | 28 | 2 | 1 | 0 |
-| attendance | 87 | 35 | 51 | 0 | 1 |
-| budget | 97 | 51 | 33 | 13 | 0 |
-| work | 66 | 39 | 13 | 7 | 7 |
+| core | 176 | 122 | 42 | 1 | 11 |
+| home | 69 | 56 | 9 | 1 | 3 |
+| todo | 146 | 47 | 85 | 11 | 3 |
+| schedule | 33 | 30 | 2 | 1 | 0 |
+| attendance | 88 | 36 | 51 | 0 | 1 |
+| budget | 98 | 52 | 33 | 13 | 0 |
+| work | 77 | 39 | 24 | 7 | 7 |
 | drafting | 36 | 21 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 189 | 87 | 85 | 15 | 2 |
@@ -46,7 +46,7 @@
 | outlook | 7 | 5 | 0 | 0 | 2 |
 | monitor | 12 | 10 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (210)
+## 뼈대(core)가 기능 영역을 부르는 곳 (212)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -93,6 +93,7 @@
 | `payRowsFollowPlan` | drafting/payment-goods.js | core/events.js |
 | `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/lifecycle.js, core/overlays.js, core/timers-keys.js, core/usage.js, core/views.js |
 | `homeInfoKick` | home/home-view.js | core/views.js |
+| `homeKey` | home/home-rail.js | core/timers-keys.js |
 | `homeLiveTick` | home/home-view.js | core/motion.js |
 | `homeNowMin` | home/home-view.js | core/motion.js |
 | `homePartialRefresh` | home/home-view.js | core/views.js |
@@ -233,6 +234,7 @@
 | `mailMoveMenuHtml` | work/mail-tools.js | core/overlays.js |
 | `mailSnapshot` | work/approval-mail.js | core/views.js |
 | `mineFind` | work/search-board.js | core/overlays.js |
+| `natLeave` | work/native-tools.js | core/views.js |
 | `notificationsBackground` | work/notifications-people.js | core/views.js |
 | `notificationsSearch` | work/notifications-people.js | core/timers-keys.js |
 | `NTF` | work/notifications-people.js | core/data.js, core/events.js, core/overlays.js, core/views.js |
@@ -267,7 +269,7 @@
 
 ### home: 홈: 먼저 할 일, 오늘 현황(핵심 4), 홈 카드
 
-공개 이름 20개.
+공개 이름 21개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -277,6 +279,7 @@
 | `homeHm` | home/home-view.js | attendance |
 | `homeInfoKick` | home/home-view.js | core |
 | `homeInfoRefresh` | home/home-view.js | outlook, policy |
+| `homeKey` | home/home-rail.js | core |
 | `homeLiveTick` | home/home-view.js | core |
 | `homeNowMin` | home/home-view.js | attendance, chat, core, schedule |
 | `homePartialRefresh` | home/home-view.js | budget, core, schedule, settings, todo |
@@ -472,7 +475,7 @@
 
 ### work: 결재·메일·문서: 목록, 처리 창, 메일 쓰기, 접수 준비, 통합검색, 알림·사람 찾기
 
-공개 이름 62개.
+공개 이름 64개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -506,6 +509,8 @@
 | `markPaneDirty` | work/detail-pane.js | attendance, chat, drafting |
 | `marksRead` | work/detail-pane.js | chat, todo |
 | `mineFind` | work/search-board.js | core |
+| `natLeave` | work/native-tools.js | core |
+| `natLine` | work/native-tools.js | attendance, budget, home, schedule, todo |
 | `notificationsBackground` | work/notifications-people.js | core |
 | `notificationsSearch` | work/notifications-people.js | core |
 | `NTF` | work/notifications-people.js | core |

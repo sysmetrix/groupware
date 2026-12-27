@@ -1391,22 +1391,28 @@ export function policyFieldPop(points, ch) {
 // 설계: D:\Coding\Aside\2026-12-11_정책동향_대상별탭_설계\설계.md
 // 자료 종류 탭 가운데 청소년 시설·인증 프로그램·실태조사 통계는 청소년 자료이고, 조사 문항은 청소년·청년·아동 조사다. 다른 주제에서는 보이지 않고,
 // 대신 주제마다 이름이 다른 "현장" 탭(시설·기관 바로가기, 활용신청이 된 공공데이터, 관련 통계 찾기)을 둔다. 계산만 하며 DOM·저장소·네트워크는 쓰지 않는다.
-const POL_TAB_BASE = ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'mnotice', 'council', 'petition', 'report', 'gov', 'benefit', 'grant', 'ythp'];
+const POL_TAB_BASE = ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'mnotice', 'council', 'petition', 'report', 'gov', 'benefit', 'grant'];
 const POL_SURVEY_TOPICS = ['youth', 'young', 'child']; // 청소년정책연구원 아동·청소년·청년 조사
-/** 그 주제에서 보이는 자료 종류 탭 id(차례는 화면 묶음 순서를 따로 정한다). 모르는 주제(직접 입력 포함)는 공통 + 현장. */
-export function policyTabsFor(topicId) {
-  const t = String(topicId || '');
+// 온통청년은 청년(19~34세) 정책 목록이다. 청년, 나이가 겹치는 청소년(9~24세, policyYouthTopic 이 한 번 더 거른다), 낱말에 '청년'을 넣은 직접 입력 주제에서만 보인다.
+const polYouthTab = (id, words) => id === 'young' || id === 'youth' || (id === 'custom' && (words || []).some(w => /청년/.test(polFlat(w))));
+/** 그 주제에서 보이는 자료 종류 탭 id(차례는 화면 묶음 순서를 따로 정한다). 모르는 주제(직접 입력 포함)는 공통 + 현장.
+ *  topic 은 주제 객체나 id. 직접 입력 주제는 낱말을 봐야 하므로 화면에서는 객체를 넘긴다. 탭·묶음 이름·설명·바로가기·홈 카드가 모두 이 답을 쓴다. */
+export function policyTabsFor(topic) {
+  const o = topic && typeof topic === 'object' ? topic : {id: topic}, t = String(o.id || (o.custom ? 'custom' : ''));
   if (t === 'mgmt') return ['all', 'bill', 'law', 'ordin', 'rule', 'expc', 'notice', 'mnotice', 'council', 'gov']; // 청원·보고서·지원 서비스·현장은 이 주제와 무관
   const ids = POL_TAB_BASE.slice();
+  if (polYouthTab(t, o.words)) ids.push('ythp');
   if (t === 'youth') ids.push('facility', 'cert'); else ids.push('field');
   if (POL_SURVEY_TOPICS.includes(t)) ids.push('survey');
   if (t === 'youth') ids.push('stat');
   if (['youth', 'child', 'health', 'care'].includes(t)) ids.push('kyci');
   return ids;
 }
-export const policyTabOk = (topicId, tab) => policyTabsFor(topicId).includes(String(tab || ''));
+export const policyTabOk = (topic, tab) => policyTabsFor(topic).includes(String(tab || ''));
 /** 보던 탭이 이 주제에 없으면 '전체 최신'으로. */
-export const policyTabFit = (topicId, tab) => (policyTabOk(topicId, tab) ? String(tab) : 'all');
+export const policyTabFit = (topic, tab) => (policyTabOk(topic, tab) ? String(tab) : 'all');
+/** 그 탭이 있는 대표 주제 id(설정의 연결 지도처럼 주제를 모르고 탭을 여는 곳). 온통청년은 청년, 나머지는 기본 주제 차례. 없으면 ''. */
+export const policyTabTopic = tab => (tab === 'ythp' ? 'young' : (policyTopicAll().find(t => policyTabOk(t, tab)) || {id: ''}).id);
 
 // 공식 누리집 바로가기. 2026-12-11 직접 응답(200)을 확인한 주소만 둔다. 시설 "검색 결과"가 아니라 그 시설·서비스를 찾는 공식 입구다.
 const polLnk = (n, u, d) => ({n, u, d});
@@ -1566,6 +1572,11 @@ export function policyYouthScope(rows, words, all = false) {
   }
   return out;
 }
+/** 그 주제의 온통청년 목록. 청년은 모두, 다른 주제는 낱말이 든 것만. 청소년은 24세가 넘어야 신청하는 것(만 25~39세 등)도 뺀다. */
+export function policyYouthTopic(rows, topic) {
+  const list = policyYouthScope(rows, policyNeed(topic).concat(topic.news || []), topic.id === 'young');
+  return topic.id === 'youth' ? list.filter(r => { const m = / 만 (\d+)(?:~\d+세|세 이상)/.exec(r.sub); return !m || +m[1] <= 24; }) : list;
+}
 /** 확장 응답 → {ok, total, rows(받아 둘 줄), msg}. 오류 이름을 한국어로. */
 export function policyYouthParse(res) {
   const r = res && typeof res === 'object' ? res : null;
@@ -1671,7 +1682,7 @@ export function policyPmView(fin, mem, scope = 'peer', self = POLICY_PM_SELF) {
 // narr: 이 관점의 해석 문장·초안에 남길 문장 id(없으면 모두). 공공·경영에는 부천시 인구·지원 서비스·시설 문장이 맞지 않아 입법·정부 발표만 남긴다.
 // tab: 이 관점으로 바꿀 때 자료 찾기가 처음 여는 종류. cats: 자료 묶음 차례. local: 지역 보기의 처음 칸. order: 보고서 초안에서 앞세우는 절.
 export const POLICY_ROLES = [
-  {id: 'field', name: '시설·현장', modes: [['brief', '오늘 챙길 것', '마감이 가까운 입법예고와 새 자료, 부천시 지원 현황을 한눈에 봅니다'], ['local', '시설·지원', '부천시 시설·인증 프로그램·지원 서비스·자치법규'], ['library', '지원·자료', '지원 서비스·청년정책·시설·인증을 먼저 보여 줍니다'], ['insight', '분석 모음', '법률안 흐름·처리 단계·마감·주제 비교와 쓰임별 자료, 지난 자료를 모아 봅니다'], ['report', '현장 보고', '현장 사례와 지원 연계를 앞세운 보고서 초안을 만듭니다']], tab: 'benefit', cats: ['support', 'law', 'gov', 'stat'], local: 'found', order: ['field', 'support', 'stat', 'trend', 'law']},
+  {id: 'field', name: '시설·현장', modes: [['brief', '오늘 챙길 것', '마감이 가까운 입법예고와 새 자료, 부천시 지원 현황을 한눈에 봅니다'], ['local', '시설·지원', '부천시 현장 자료·지원 서비스·자치법규'], ['library', '지원·자료', '지원 서비스·공모사업·현장 자료를 먼저 보여 줍니다'], ['insight', '분석 모음', '법률안 흐름·처리 단계·마감·주제 비교와 쓰임별 자료, 지난 자료를 모아 봅니다'], ['report', '현장 보고', '현장 사례와 지원 연계를 앞세운 보고서 초안을 만듭니다']], tab: 'benefit', cats: ['support', 'law', 'gov', 'stat'], local: 'found', order: ['field', 'support', 'stat', 'trend', 'law']},
   {id: 'plan', name: '정책·기획', modes: [['brief', '정책 흐름', '법률안 추이·처리 현황·입법예고 마감과 주제 비교를 봅니다'], ['local', '지역·인구', '부천시와 경기도 시·군의 연령별 인구 변화'], ['library', '법령·자료', '입법예고·법률안·법령·자치법규를 먼저 보여 줍니다'], ['insight', '분석 모음', '첫 화면보다 자세한 표와 문장, 주제 비교, 지난 자료를 모아 보고서에 담습니다'], ['report', '기획 보고', '법적 근거와 입법 동향을 앞세운 보고서 초안을 만듭니다']], tab: 'notice', cats: ['law', 'gov', 'stat', 'support'], local: 'pop', order: ['law', 'trend', 'stat', 'support', 'field']},
   {id: 'public-management', name: '공공·경영', modes: [['brief', '경영 비교', '우리 재단과 지방 출자·출연기관의 정원·재무 공시를 견줍니다'], ['library', '규정·근거', '출자·출연 기관 운영에 쓰는 법령·조례·행정규칙·해석'], ['insight', '분석 모음', '출자·출연 기관 관련 법률안의 흐름·처리 단계·마감과 지난 자료를 모아 봅니다'], ['report', '경영 보고', '경영 비교 요약과 근거를 묶은 보고서 초안을 만듭니다']], tab: 'law', cats: ['law', 'gov'], local: '', order: ['mgmt', 'law', 'trend', 'stat', 'support', 'field'], narr: ['bill', 'status', 'notice', 'petition', 'gov']},
 ];
@@ -1681,17 +1692,26 @@ export const policyRoleNorm = id => (policyRoleOk(id) ? id : POLICY_ROLES[0].id)
 /** 그 관점에 있는 보기만 허용한다. 없는 보기(공공·경영의 지역·시설 등)는 '오늘의 동향'으로. */
 export const policyModeFit = (role, mode) => (policyRole(role).modes.some(m => m[0] === mode) ? mode : 'brief');
 export const policyModeLabel = (role, mode) => (policyRole(role).modes.find(m => m[0] === mode) || [0, ''])[1];
-export const policyModeHint = (role, mode) => (policyRole(role).modes.find(m => m[0] === mode) || [0, '', ''])[2];
+/** 보기의 한 줄 설명. 주제를 주면 시설·현장 관점의 설명에 그 주제에서 실제로 보이는 자료 이름을 쓴다. */
+export function policyModeHint(role, mode, topic) {
+  const r = policyRole(role), hint = (r.modes.find(m => m[0] === mode) || [0, '', ''])[2];
+  if (!topic || r.id !== 'field') return hint;
+  const field = policyFieldFor(topic.id, topic.words), name = id => (POLICY_FEEDS[id] || {label: {facility: '청소년 시설', cert: '인증 프로그램'}[id] || (field && field.label)}).label;
+  if (mode === 'library') return policyLibCats(role, policyTabsFor(topic)).find(c => c[0] === 'support')?.[2].map(name).join(', ').concat(' 순으로 먼저 보여 줍니다') || hint;
+  return mode === 'local' && policyTabOk(topic, 'facility') ? '부천시 청소년 시설·인증 프로그램·지원 서비스·자치법규' : hint;
+}
 // 자료 찾기의 묶음(화면 이름, 들어 있는 종류). 관점이 차례를 정한다('전체 최신'은 늘 맨 앞).
-export const POLICY_LIB_CATS = [['all', '전체 최신', ['all']], ['support', '지원·청년·현장', ['benefit', 'grant', 'ythp', 'facility', 'cert', 'field']], ['law', '법령·입법예고·조례', ['notice', 'mnotice', 'ordin', 'council', 'bill', 'law', 'rule', 'expc']], ['gov', '정부·연구', ['gov', 'report', 'petition']], ['stat', '통계·조사', ['stat', 'survey', 'kyci']]];
+export const POLICY_LIB_CATS = [['all', '전체 최신', ['all']], ['support', '지원·현장', ['benefit', 'grant', 'ythp', 'facility', 'cert', 'field']], ['law', '법령·입법예고·조례', ['notice', 'mnotice', 'ordin', 'council', 'bill', 'law', 'rule', 'expc']], ['gov', '정부·연구', ['gov', 'report', 'petition']], ['stat', '통계·조사', ['stat', 'survey', 'kyci']]];
+// 지원 묶음의 이름은 그 주제에서 보이는 종류를 따른다: 시설·인증이 있으면(청소년) 지원·시설·인증, 온통청년이 있으면(청년) 지원·청년·현장, 나머지는 지원·현장.
+const polSupportName = has => (has.has('facility') ? '지원·시설·인증' : has.has('ythp') ? '지원·청년·현장' : '지원·현장');
 /** tabIds: 그 주제에서 보이는 종류. 관점의 차례로 늘어놓고, 비는 묶음은 뺀다. */
 export function policyLibCats(role, tabIds) {
   const has = new Set(tabIds || []), order = ['all', ...policyRole(role).cats];
   const rank = id => (order.includes(id) ? order.indexOf(id) : order.length);
-  return POLICY_LIB_CATS.map(([id, name, ids]) => [id, name, ids.filter(x => has.has(x))]).filter(([, , ids]) => ids.length).sort((a, b) => rank(a[0]) - rank(b[0]));
+  return POLICY_LIB_CATS.map(([id, name, ids]) => [id, id === 'support' ? polSupportName(has) : name, ids.filter(x => has.has(x))]).filter(([, , ids]) => ids.length).sort((a, b) => rank(a[0]) - rank(b[0]));
 }
 /** 관점을 바꿀 때 자료 찾기가 처음 여는 종류(그 주제에 없으면 '전체 최신'). */
-export const policyRoleTab = (role, topicId) => policyTabFit(topicId, policyRole(role).tab);
+export const policyRoleTab = (role, topic) => policyTabFit(topic, policyRole(role).tab);
 const pmFmtN = x => String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 /** 경영 비교 해석 문장. v = policyPmView 결과, o = {memYear, nFin}. 기준을 문장에 적는다. */
 export function policyPmNarr(v, o = {}) {
@@ -1835,7 +1855,7 @@ const POL_USES = [
   {g: 'field', q: '현장 사례를 들 때', how: '부천과 경기도의 시설과 프로그램을 찾습니다.', tabs: ['facility', 'cert', 'field']},
   {g: 'support', q: '예산·연계 사업을 찾을 때', how: '지금 신청할 수 있는 공모와 지원 서비스를 찾습니다.', tabs: ['grant', 'benefit', 'ythp']},
 ];
-export const policyUses = topicId => { const has = new Set(policyTabsFor(topicId)); return POL_USES.map(u => ({...u, sec: POLICY_BASKET_SECTIONS.find(x => x[0] === u.g)[1], tabs: u.tabs.filter(t => has.has(t))})).filter(u => u.tabs.length); };
+export const policyUses = topic => { const has = new Set(policyTabsFor(topic)); return POL_USES.map(u => ({...u, sec: POLICY_BASKET_SECTIONS.find(x => x[0] === u.g)[1], tabs: u.tabs.filter(t => has.has(t))})).filter(u => u.tabs.length); };
 // 지난 자료: 본 자료를 [종류 k, id, 이름 n, 날짜 d(입법예고·공모는 마감일), 주소 u, 기관 s, 주제 t[]] 로 이 PC에 남긴다. 사람 이름(발의자)은 남기지 않는다.
 // 종류마다 몫을 나눠 정부 발표가 지난 예고를 밀어내지 않게 한다. 정부 발표는 곧 목록에서 내려갈 것(14일 넘은 것)만 남긴다.
 const POL_PAST_CAP = {notice: 130, mnotice: 100, grant: 50, gov: 120};

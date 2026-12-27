@@ -67,19 +67,18 @@
   }
   HOME_ACTS.mailMove = (el, v, e) => { e.stopPropagation(); if (S.menuOpen === 'mailMove') closeOverlay(); else { closeOverlay(); openMenu('mailMove', el); } };
   HOME_ACTS.mailMoveTo = async (el, v) => {
-    const uid = el.dataset.uid, owner = currentKey;
+    const uids = el.dataset.uid.split(','), uid = uids[0], owner = currentKey;
     closeOverlay();
     try {
-      const r = await GW.mailMark({uid, op: 'move', seq: v});
+      const r = await GW.mailMark({uids, op: 'move', seq: v});
       if (owner !== currentKey) return;
-      const m = findMail('', uid); if (m) m.gone = true; // 새로 읽을 때까지 예전 자리에 남아 있지 않게
-      if (S.mailDet) delete S.mailDet[uid];
+      for (const id of uids) { const m = findMail('', id); if (m) m.gone = true; if (S.mailDet) delete S.mailDet[id]; if (typeof NAT === 'object') NAT.ids.delete(id); } // 새로 읽을 때까지 예전 자리에 남아 있지 않게
       // 옮기면 그룹웨어가 메일 번호를 새로 매긴다. 예전 번호를 든 검색 결과와 이전·다음 차례에서도 뺀다.
       const found = S.mailSearch && S.mailSearch.res && S.mailSearch.res.groups && S.mailSearch.res.groups.mail;
-      if (found && Array.isArray(found.items)) found.items = found.items.filter(x => x.uid !== uid);
-      MAIL_NAV.list = MAIL_NAV.list.filter(x => x.uid !== uid);
+      if (found && Array.isArray(found.items)) found.items = found.items.filter(x => !uids.includes(x.uid));
+      MAIL_NAV.list = MAIL_NAV.list.filter(x => !uids.includes(x.uid));
       if (mailToolNow(uid)) HOME_ACTS.closePane(); else if (S.view === 'mail') renderMain();
-      toast(`메일을 '${r.to === 'INBOX' ? '받은메일함' : r.to}'(으)로 옮겼습니다.`);
+      toast(`메일${uids.length > 1 ? ` ${uids.length}통` : ''}을 '${r.to === 'INBOX' ? '받은메일함' : r.to}'(으)로 옮겼습니다.`);
       refresh({silent: true});
     } catch (err) { toast(String(err.message || err).slice(0, 160)); }
   };

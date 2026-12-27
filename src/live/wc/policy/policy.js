@@ -270,7 +270,7 @@
   }
   // 피드 묶음 읽기: 주제와 상관없이 한 번 받는 종류(POL_WHOLE)는 그 묶음에서 주제로 거른다.
   const POL_WHOLE = {gov: 'govall', ythp: 'ythall', council: 'council', grant: 'grantall'};
-  const polFeedCache = (kind, topic) => { if (kind === 'gov') return polGovFeed(topic); const p = policyState(), c = p.cache[POL_WHOLE[kind] || kind + ':' + polCk(topic)]; return c && c.rows && kind === 'council' ? {...c, rows: R.policyCouncilScope(c.rows, R.policyNeed(topic), ((p.cache.facility || {}).rows || []).filter(r => r.ours).map(r => r.name))} : c && c.rows && kind === 'grant' ? {...c, rows: R.policyGrantScope(c.rows, R.policyNeed(topic), polYmd8())} : c ? (kind === 'ythp' ? {...c, rows: R.policyYouthScope(c.rows, R.policyNeed(topic).concat(topic.news || []), topic.id === 'young')} : c) : null; };
+  const polFeedCache = (kind, topic) => { if (kind === 'gov') return polGovFeed(topic); const p = policyState(), c = p.cache[POL_WHOLE[kind] || kind + ':' + polCk(topic)]; return c && c.rows && kind === 'council' ? {...c, rows: R.policyCouncilScope(c.rows, R.policyNeed(topic), ((p.cache.facility || {}).rows || []).filter(r => r.ours).map(r => r.name))} : c && c.rows && kind === 'grant' ? {...c, rows: R.policyGrantScope(c.rows, R.policyNeed(topic), polYmd8())} : c ? (kind === 'ythp' ? {...c, rows: R.policyYouthTopic(c.rows, topic)} : c) : null; };
   // v1.212 정부 발표 = 부처 보도자료(확장) + 정책뉴스(공공데이터 키). 예전에는 정책뉴스(하루 약 11건의 편집 기사)뿐이라 주제로 거르면 한두 건만 남았다(2026-12-23 실측: 청소년 30일 2건, 보도자료를 더하면 약 25건).
   // stat: 주별 추이·증감을 셀 목록. 보도자료가 많아 30일을 다 받지 못했으면(capped) 앞쪽 주가 비어 '늘었다'고 잘못 말하므로 정책뉴스로만 세고(이름도 '정책뉴스'로 적는다), 정책뉴스도 없으면 0건이 아니라 null(세지 않음)이다.
   function polGovFeed(topic) {

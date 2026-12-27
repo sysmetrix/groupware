@@ -65,7 +65,6 @@
   const pendingTimer = setInterval(autoApplyPending, 1000);
   const onDocKey = e => {
     if (e.altKey && e.code === 'Backquote') { e.preventDefault(); e.stopPropagation(); if (!S.open) open(); else closeAsk(); return; }
-    if (S.open && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyN' && S.view === 'home' && typeof nameBlindToggle === 'function') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) nameBlindToggle(); return; } // 급히 가릴 때를 위해 입력 중이거나 창이 떠 있어도 듣는다
     if (S.open) handleKey(e);
   };
   document.addEventListener('keydown', onDocKey, true);
@@ -130,6 +129,7 @@
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); if (typeof srchFocus !== 'function' || !srchFocus()) openPalette(''); return; }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && !typing) { e.preventDefault(); undo(); return; }
     if (t.id === 'gsearch' && typeof srchKey === 'function' && srchKey(e, t)) return;
+    if (!typing && !S.paletteOpen && !S.helpOpen && !S.menuOpen && typeof homeKey === 'function' && homeKey(e, t)) return; // 홈의 시각 눈금·날씨·막대
     if (typeof navKey === 'function' && navKey(e, t)) return; // 왼쪽 메뉴: ↑↓ 이동, →로 결재·메일 하위 메뉴
     if (t.id === 'tdeSubEdit' && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); HOME_ACTS[e.key === 'Enter' ? 'tdSubEditSave' : 'tdSubEditCancel'](); return; }
     if (e.key === 'Escape') {
@@ -206,6 +206,7 @@
     if (c === 'KeyF') { startFocus(); return; }
     if (/^Digit[1-9]$/.test(c)) { const v = VIEWS[Number(c.slice(5)) - 1]; if (v) go(v.id); return; }
     if (S.focus) { if (c === 'KeyN') focusNext(true); else if (c === 'KeyB') focusPrev(); return; }
+    if (c === 'KeyN' && S.view === 'home' && !e.shiftKey && !S.menuOpen && typeof nameBlindToggle === 'function') { if (!e.repeat) nameBlindToggle(); return; } // 홈에서만: 이름 가리기·보이기(연속 처리 중의 N은 위에서 다음 건)
     if (S.view === 'today' && ['KeyJ', 'KeyK', 'ArrowDown', 'ArrowUp'].includes(c)) { e.preventDefault(); moveSel(c === 'KeyJ' || c === 'ArrowDown' ? 1 : -1); return; }
     if (S.view !== 'today') { listNav(c, e); return; }
     const x = selectedAction();

@@ -63,7 +63,31 @@ test('실패한 뒤 계정이 바뀌면 새 계정의 설정으로 다시 켠다
 test('켜 둔 것은 홈을 다시 열 때 이어진다', async () => {
   const c = setup(); c.saved.nameBlind = true; c.api.nameBlindKick(); await tick(); assert.ok(c.cls.has('nb-on'));
 });
-test('Alt+N은 글자를 입력하는 중에도 홈에서만 듣는다', () => {
-  const s = read('core/timers-keys.js'), at = s.indexOf("e.code === 'KeyN' && S.view === 'home'");
-  assert.ok(at > 0 && at < s.indexOf('if (S.open) handleKey(e);'));
+
+// 홈의 N 키: core/timers-keys.js를 그대로 불러 실제 누름으로 본다.
+function keys(over = {}) {
+  const log = [], doc = {}, noop = () => {};
+  const S = {open: true, view: 'home', settings: {singleKeyShortcuts: true}, pane: {}, sel: null, focus: null, ...over};
+  const ctx = vm.createContext({S, VIEWS: [], AUTO: {}, HOME_ACTS: {}, $: () => null, setInterval: noop, clearInterval: noop, navigator: {}, setTimeout,
+    document: {addEventListener: (k, fn) => { doc[k] = fn; }}, root: {activeElement: null, addEventListener: noop, querySelectorAll: () => []}, window: {addEventListener: noop, innerWidth: 1400},
+    nameBlindToggle: () => log.push('blind'), focusNext: () => log.push('next'), focusPrev: noop, selectedAction: () => null, homeKey: () => false});
+  vm.runInContext(read('core/timers-keys.js'), ctx);
+  return (e = {}, t = {tagName: 'DIV'}) => { log.length = 0; doc.keydown({key: 'n', code: 'KeyN', keyCode: 78, composedPath: () => [{getAttribute: () => null, closest: () => null, ...t}], preventDefault: noop, stopPropagation: noop, ...e}); return log.join(); };
+}
+test('N 하나로 가린다: 홈에서만, 조합 키·길게 누르기·글자 입력 중에는 듣지 않는다', () => {
+  const press = keys();
+  assert.equal(press(), 'blind');
+  for (const e of [{altKey: true}, {ctrlKey: true}, {metaKey: true}, {shiftKey: true}, {repeat: true}, {isComposing: true}, {keyCode: 229}]) assert.equal(press(e), '', JSON.stringify(e));
+  for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) assert.equal(press({}, {tagName}), '', tagName);
+  assert.equal(press({}, {tagName: 'DIV', isContentEditable: true}), '');
+  assert.equal(keys({view: 'today'})(), '');
+});
+test('N은 창·메뉴가 떠 있거나 한 글자 단축키를 끄면 듣지 않고, 연속 처리에서는 그대로 다음 건이다', () => {
+  for (const o of [{paletteOpen: true}, {helpOpen: true}, {menuOpen: 'bell'}, {sel: 'x'}, {pane: {url: 'u'}}, {settings: {singleKeyShortcuts: false}}]) assert.equal(keys(o)(), '', JSON.stringify(o));
+  assert.equal(keys({focus: {}})(), 'next');
+});
+test('가리는 곳은 홈 본문과 홈에서 연 창뿐이다(머리줄·왼쪽 메뉴는 기다리는 동안에도 그대로)', () => {
+  const css = fs.readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8'), wait = css.match(/\.wc\.nb-wait[^{]*\{/)[0];
+  assert.match(read('home/name-blind.js'), /\[\$\('#main'\), \$\('#pane'\)\]/); assert.doesNotMatch(read('home/name-blind.js'), /wcEl\.querySelectorAll|observe\(wcEl/);
+  assert.doesNotMatch(wait, /#acct|#gsearch|#srchPop|#overlay|header|nav/);
 });

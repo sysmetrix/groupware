@@ -54,8 +54,10 @@
     const day = String(p.date || '').slice(0, 10);
     return `<div class="row lean bbs-row" role="listitem" tabindex="0" data-act="openUrl" data-url="${esc(p.url)}" data-title="${esc(p.title)}" data-what="게시글" data-unread="${p.read ? '' : '1'}"><div class="mn"><span class="t">${p.read ? '' : '<span class="unseen">안 읽음</span>'}${esc(p.title || '(제목 없음)')}</span><span class="what">${esc([p.writer, p.dept].filter(Boolean).join(' · '))}</span></div>${p.files ? `<span class="bdg tag">${ic('clip')}${esc(p.files)}</span>` : ''}<span class="w">${esc(day ? day.slice(2).replace(/-/g, '.') : '날짜 확인 불가')}</span></div>`;
   }
+  // 지금 고른 게시판의 원래 화면. 메뉴 번호를 모르면 게시판 첫 화면을 연다.
+  const bbsRoute = () => { const b = (BBS.list || []).find(x => x.no === BBS.no) || (BBS.list || [])[0]; return b && /^\w{4,40}$/.test(b.menu || '') ? `#/UF/UFA/UFA0000?specialLnb=Y&moduleCode=UF&menuCode=${b.menu}&pageCode=UFA3000` : GW.routes.board || GW.routes.notice; };
   function vBbs() {
-    const tools = `<button class="btn sm" data-act="bbsReload" ${BBS.busy ? 'disabled' : ''}>${ic('refresh')}다시 읽기</button><button class="btn sm" data-act="openUrl" data-url="${esc(GW.links.route(GW.routes.board || GW.routes.notice))}" data-title="그룹웨어 게시판">${ic('ext')}그룹웨어 게시판</button>`;
+    const tools = `<button class="btn sm" data-act="bbsReload" ${BBS.busy ? 'disabled' : ''}>${ic('refresh')}다시 읽기</button>`;
     if (!wbLive()) return pgh('결재·메일') + '<div class="box warn">계정이 변경되었습니다. 새로고침 후 확인하세요.</div>';
     if (typeof GW.boardList !== 'function') return pgh('결재·메일') + '<div class="box warn">이 화면의 그룹웨어 연결에 게시판 조회가 없습니다. 그룹웨어를 새로고침한 뒤 다시 열어 주세요.</div>';
     const mine = BBS.owner === currentKey;
@@ -69,7 +71,7 @@
     const more = lack && posts.length ? `<p class="muted" role="status">전체 ${esc(BBS.total)}건 중 ${posts.length}건만 확인했습니다. 나머지는 그룹웨어 게시판에서 확인하세요.</p>` : BBS.posts && BBS.more ? `<div class="acts ap-end"><button class="btn sm" data-act="bbsMore" ${BBS.pBusy ? 'disabled' : ''}>${BBS.pBusy ? '<span class="spin"></span> 불러오는 중' : `더 불러오기 (${posts.length}/${BBS.total == null ? '전체 확인 불가' : esc(BBS.total)})`}</button></div>` : '';
     const body = !BBS.posts && BBS.pBusy ? '<p class="muted" role="status"><span class="spin"></span> 글을 읽는 중입니다…</p>'
       : `${BBS.pErr ? `<div class="box errb" role="alert">글 목록을 읽지 못했습니다: ${esc(BBS.pErr)} <button class="btn sm" data-act="bbsMore">다시 시도</button></div>` : ''}${rows.length ? `<div class="list" role="list">${rows.map(bbsPostRow).join('')}</div>` : BBS.pErr ? '' : `<div class="list"><div class="empty"><b>${BBS.unread && posts.length ? `불러온 ${posts.length}건 중에는 안 읽은 글이 없습니다` : lack ? '글을 확인하지 못했습니다' : '글이 없습니다'}</b></div></div>`}${more}`;
-    return `${pgh('결재·메일', '게시판', tools)}<div class="bbs"><div class="bbs-nav" role="navigation" aria-label="게시판 고르기">${nav}</div><section class="bbs-main" aria-label="${esc(cur.name)}"><div class="bar"><h2 class="u-m-0">${esc(cur.name)} <span class="muted u-fs-12px">${cur.total == null ? '전체 건수 확인 불가' : `전체 ${esc(cur.total)}건`}</span></h2>${segBar('글 거르기', 'bbsUnread', [['all', '전체'], ['unread', '안 읽음']], BBS.unread ? 'unread' : 'all')}</div>${body}</section></div>`;
+    return `${pgh('결재·메일', '게시판', tools)}<div class="bbs"><div class="bbs-nav" role="navigation" aria-label="게시판 고르기">${nav}</div><section class="bbs-main" aria-label="${esc(cur.name)}"><div class="bar"><h2 class="u-m-0">${esc(cur.name)} <span class="muted u-fs-12px">${cur.total == null ? '전체 건수 확인 불가' : `전체 ${esc(cur.total)}건`}</span></h2>${segBar('글 거르기', 'bbsUnread', [['all', '전체'], ['unread', '안 읽음']], BBS.unread ? 'unread' : 'all')}</div>${typeof natLine === 'function' ? natLine('bbs') : ''}${body}</section></div>`;
   }
 
   // ----- 기록물철별 문서 (결재문서 찾기 화면 안) -----
