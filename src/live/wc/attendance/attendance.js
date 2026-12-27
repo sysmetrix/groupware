@@ -248,7 +248,7 @@ ${workHoursView(month)}
     const thisM = `${p.y}${String(p.m).padStart(2, '0')}`;
     const m = month || S.att.month || thisM;
     const seq = ++S.att.seq;
-    S.att.month = m; S.att.busy = true; S.att.error = false; if (!S.att.day.startsWith(m)) S.att.day = ''; renderMain();
+    S.att.month = m; S.att.readAt = Date.now(); S.att.busy = true; S.att.error = false; if (!S.att.day.startsWith(m)) S.att.day = ''; renderMain();
     if (typeof whLoadEdge === 'function') whLoadEdge(m);
     if (typeof whLoadHolidays === 'function') whLoadHolidays(m); // 주차별 근무시간에 쓸 그 달 공휴일(기다리지 않음)
     const y = Number(m.slice(0, 4)), mo = Number(m.slice(4, 6));

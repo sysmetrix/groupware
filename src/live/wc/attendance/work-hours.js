@@ -33,11 +33,17 @@
     if (S.view === 'attendance') renderMain();
   }
   // 주차별 계산에 쓸 날짜별 기록. 월 경계 주에는 다른 달 날짜가 섞이므로 받은 기록에 없는 날을 채운다.
-  // 뒤에 넣은 것이 이긴다: 근태 화면이 읽어 둔 앞뒤 달 며칠 → 받은 기록 → 늘 새로 읽는 수집본(최근 30일, 이번 달과 오늘 지문). 오래 열어 둔 화면의 기록이 최신 지문을 덮지 않게 한다.
+  // 같은 날이 여럿이면 나중에 읽은 것을 쓴다(수집본은 몇 분마다, 화면의 기록은 그 달을 열 때 읽는다). 화면의 기록을 읽은 때를 모르면 수집본을 쓴다.
   function whRows(list) {
-    const at = (S.raw && S.raw.data && S.raw.data.attendance) || {}, by = new Map();
-    for (const l of [S.att && S.att.edge, list, at.overtime && at.overtime.days, at.days]) for (const r of Array.isArray(l) ? l : []) if (r && r.date) by.set(r.date, r);
+    const at = (S.raw && S.raw.data && S.raw.data.attendance) || {}, by = new Map(), got = Date.parse(S.raw && S.raw.collectedAt) || 0;
+    const screen = [S.att && S.att.edge, list], fresh = [at.overtime && at.overtime.days, at.days];
+    for (const l of got && S.att && S.att.readAt > got ? [...fresh, ...screen] : [...screen, ...fresh]) for (const r of Array.isArray(l) ? l : []) if (r && r.date) by.set(r.date, r);
     return [...by.values()];
+  }
+  /** 근무를 마친 마지막 날(YYYY-MM-DD): 근무 종료 시각이 지났으면 오늘, 아니면 어제 */
+  function whDoneDay() {
+    const p = R.kstNow(new Date());
+    return `${String(p.hh).padStart(2, '0')}:${String(p.mm).padStart(2, '0')}` >= ((typeof workHours === 'function' && workHours().end) || '18:00') ? today() : attShiftIso(today(), -1);
   }
   /** from~to(YYYY-MM-DD) 가운데 지문으로 시간을 정하는 신청이 있는데 날짜별 기록이 없는 날. 신청대로 세므로 화면과 비서가 알린다. */
   function whNoRow(rows, from, to) {
@@ -47,16 +53,16 @@
   }
   // 월 경계 주(그 주 목요일이 있는 달에 든다)에 섞이는 앞뒤 달 며칠의 기록. 화면을 기다리게 하지 않고 따로 읽어 다시 그린다. 읽지 못하면 표에 알린다(whEdgeNote).
   async function whLoadEdge(month) {
-    const t = today().replace(/-/g, ''), y = +month.slice(0, 4), mo = +month.slice(4, 6), last = new Date(Date.UTC(y, mo, 0)).getUTCDate(), owner = currentKey, att = S.att;
+    const t = today().replace(/-/g, ''), y = +month.slice(0, 4), mo = +month.slice(4, 6), last = new Date(Date.UTC(y, mo, 0)).getUTCDate(), owner = currentKey, att = S.att, seq = att.seq;
     const d = n => new Date(Date.UTC(y, mo - 1, n)).toISOString().slice(0, 10).replace(/-/g, '');
     const near = (a, b) => { const f = d(a), e = d(b) > t ? t : d(b); return f > e ? [] : Promise.resolve().then(() => GW.attendanceDays({from: f, to: e})).catch(() => []); };
     const list = (await Promise.all([near(-2, 0), near(last + 1, last + 3)])).flat();
-    if (S.att !== att || att.month !== month || currentKey !== owner || getUserKey() !== owner) return;
+    if (S.att !== att || att.seq !== seq || att.month !== month || currentKey !== owner || getUserKey() !== owner) return;
     att.edge = list;
     if (S.view === 'attendance' && !att.busy) renderMain();
   }
   function whEdgeNote(r) {
-    const all = r.weeks.flatMap(w => w.days.map(d => d.date)).sort(), iso = d => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`, end = attShiftIso(today(), -1);
+    const all = r.weeks.flatMap(w => w.days.map(d => d.date)).sort(), iso = d => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`, end = whDoneDay();
     const n = all.length ? whNoRow(whRows(S.att && S.att.rows), iso(all[0]), iso(all[all.length - 1]) < end ? iso(all[all.length - 1]) : end).length : 0;
     return n ? `<div class="muted" role="status">근태 기록을 확인하지 못한 신청일 ${n}일은 신청대로 셌습니다.</div>` : '';
   }
@@ -88,16 +94,17 @@
   }
   // 비서의 '이번 주·지난주' 답용: 월요일부터 어제(근무가 끝났으면 오늘)까지. 신청 내역과 그룹웨어 휴일을 읽은 뒤 계산한다.
   // 신청 내역을 읽지 못했으면 null. 그날 기록이 아직 없는 시간외·근무일대체는 근태 화면처럼 신청대로 세고 unsure(신청대로 넣은 날 수)에 더해 알린다. 아직 마친 날이 없으면 {none: true}
-  async function workHoursWeek(mon, last) {
+  // onlyMiss: 확정 합계가 이미 있어, 기록이 아직 없는 신청이 있을 때만 계산이 필요하다(없으면 휴일을 읽지 않고 null).
+  async function workHoursWeek(mon, last, onlyMiss) {
     if (typeof R.workWeekTo !== 'function' || !GW.teamPlanned) return null;
-    const p = R.kstNow(new Date()), t = today(), d8 = iso => iso.replace(/-/g, ''), owner = currentKey;
-    const done = `${String(p.hh).padStart(2, '0')}:${String(p.mm).padStart(2, '0')}` >= ((typeof workHours === 'function' && workHours().end) || '18:00');
-    const end = last ? attShiftIso(mon, 6) : done ? t : attShiftIso(t, -1), month = d8(attShiftIso(mon, 3)).slice(0, 6);
+    const d8 = iso => iso.replace(/-/g, ''), owner = currentKey, end = last ? attShiftIso(mon, 6) : whDoneDay(), month = d8(attShiftIso(mon, 3)).slice(0, 6);
     if (end < mon) return {none: true};
-    const [apps, hol] = await Promise.all([Promise.race([loadApps().catch(() => null), wait(12000).then(() => null)]), typeof GW.holidays === 'function' ? Promise.race([GW.holidays({from: d8(mon), to: d8(end)}).catch(() => null), wait(8000).then(() => null)]) : null]);
+    const apps = await Promise.race([loadApps().catch(() => null), wait(12000).then(() => null)]);
     if (!apps || currentKey !== owner) return null;
-    const rows = new Map(whRows(S.att && S.att.rows).map(r => [r.date, r]));
-    const miss = whNoRow([...rows.values()], mon, end).length;
+    if (onlyMiss && !whNoRow(whRows(S.att && S.att.rows), mon, end).length) return null;
+    const hol = typeof GW.holidays === 'function' ? await Promise.race([GW.holidays({from: d8(mon), to: d8(end)}).catch(() => null), wait(8000).then(() => null)]) : null;
+    if (currentKey !== owner) return null;
+    const rows = new Map(whRows(S.att && S.att.rows).map(r => [r.date, r])), miss = whNoRow([...rows.values()], mon, end).length;
     const w = R.workWeekTo({mon: d8(mon), until: d8(end), infosOf: myAppInfos, rows: [...rows.values()], holidays: [...(Array.isArray(hol) ? hol : []), ...whHolidays(month)], today: d8(attShiftIso(end, 1)), punchOf: d => { const r = rows.get(d); return r ? {come: r.come || '', leave: r.leave || ''} : null; }, marks: (S.settings && S.settings.whMarks) || {}});
     return w && {...w, unsure: w.unsure + miss, miss, end, ...(Array.isArray(hol) ? {} : {noHol: true})}; // noHol: 재단 휴일 목록을 읽지 못해 법정 공휴일만 뺐다
   }
