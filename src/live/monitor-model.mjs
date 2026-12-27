@@ -1,5 +1,5 @@
 // GW 비서 · 업무 흐름 지도(v1.250)의 계산. 순수 함수: DOM·저장소·네트워크 없음.
-// 그룹웨어에서 읽은 일을 한 건씩 모아 '들어온 곳 → 지금 상태 → 누구 차례' 세 단의 칸과, 일마다 하나씩인 가닥으로 바꾼다.
+// 그룹웨어에서 읽은 일을 한 건씩 모아 '들어온 곳 → 지금 상태 → 누구 차례' 세 단과, 일마다 하나씩인 원과 가닥으로 바꾼다.
 // 약속: 한 건은 한 번만 세고(열쇠로 겹침 제거), 앞 두 단의 합은 늘 같다. 읽지 못한 곳은 0건이 아니라 '확인 불가'다.
 import {approvalStatus, dayNumber} from './briefing.mjs';
 import {TEAM_AGENTS} from './agent-team.mjs';
@@ -33,11 +33,11 @@ const monDay = v => { const m = String(v || '').match(/^(\d{4})-?(\d\d)-?(\d\d)/
  * 끝난 일은 최근 7일 것만이다. 결재·메일은 끝난 날을 알 수 없어 올리거나 받은 날로 고르고 며칠 전이라고 말하지 않는다.
  * me: 내 이름. 다음 결재자가 나면 기다리는 일이 아니라 내 차례다.
  * d: {today, me, actions:[{…분석 결과, mark:'done'|'later'|'hide'|'', markAt: 표시한 날}], going:[내 상신 중 결재가 도는 것(stalledSubmitted days:0)], submitted:[내 상신문서 목록], mails:[받은 메일], todos, apps:[내 근태 신청], reservations, evidence:{decide,todo}, links:[내 할 일에 연결한 문서 번호]}
- * 돌려주는 한 건: {key, src, agent, stage, title, who(기다리는 일일 때 쥔 사람), what, days, n(묶어서 센 건수), open:{act,v}, self(내가 끝냄·미룸 표시를 해 둔 것)}
+ * 돌려주는 한 건: {key, src, agent, stage, title, who(기다리는 일일 때 쥔 사람), what, days, n(묶어서 센 건수), open:{act,v}, self(내가 끝냄·미룸 표시를 해 둔 것), left(할 일의 남은 날)}
  */
 export function monItems(d = {}) {
   const t0 = dayNumber(d.today), out = [], seen = new Set(), ago = v => { const x = monDay(v); return x ? t0 - dayNumber(x) : null; }, recent = v => { const a = ago(v); return a !== null && a >= 0 && a <= MON_DONE_DAYS; };
-  const put = (key, src, stage, x) => { if (!key || seen.has(key)) return; seen.add(key); out.push({key, src, agent: MON_SRC.find(s => s.id === src).agent, stage, title: String(x.title || '(제목 없음)').slice(0, 120), who: stage === 'other' ? String(x.who || '확인 불가').slice(0, 24) : '', what: String(x.what || '').slice(0, 60) + (x.docs > 0 ? ` · 연결한 문서 ${x.docs}건` : ''), days: x.days >= 0 && Number.isFinite(x.days) ? x.days : null, n: x.n || 1, open: x.open || null, ...(x.self ? {self: true} : {})}); };
+  const put = (key, src, stage, x) => { if (!key || seen.has(key)) return; seen.add(key); out.push({key, src, agent: MON_SRC.find(s => s.id === src).agent, stage, title: String(x.title || '(제목 없음)').slice(0, 120), who: stage === 'other' ? String(x.who || '확인 불가').slice(0, 24) : '', what: String(x.what || '').slice(0, 60) + (x.docs > 0 ? ` · 연결한 문서 ${x.docs}건` : ''), days: x.days >= 0 && Number.isFinite(x.days) ? x.days : null, n: x.n || 1, open: x.open || null, ...(Number.isFinite(x.left) ? {left: x.left} : {}), ...(x.self ? {self: true} : {})}); };
   const docKey = id => 'doc:' + id, flat = s => String(s || '').replace(/\s+/g, ''), goingTitles = new Set((d.going || []).map(x => flat(x.title))), waiting = (d.apps || []).filter(a => a.pending), links = new Set(d.links || []);
   for (const a of d.actions || []) {
     if (!monMine(a, links)) continue;
@@ -55,7 +55,7 @@ export function monItems(d = {}) {
   for (const t of d.todos || []) {
     if (t.done && !recent(t.doneDate)) continue;
     const left = t.due ? dayNumber(t.due) - t0 : null;
-    put('todo:' + t.id, 'todo', t.done ? 'done' : t.away ? 'other' : left !== null && left <= 0 ? 'now' : 'mine', {title: t.title, who: t.away, what: t.done ? '끝냄' : left === null ? '기한 없음' : left < 0 ? `기한 ${-left}일 지남` : left === 0 ? '오늘까지' : `${left}일 남음`, docs: t.done ? 0 : t.links, days: t.done ? ago(t.doneDate) : null, open: {act: 'todo', v: t.id}});
+    put('todo:' + t.id, 'todo', t.done ? 'done' : t.away ? 'other' : left !== null && left <= 0 ? 'now' : 'mine', {title: t.title, who: t.away, what: t.done ? '끝냄' : left === null ? '기한 없음' : left < 0 ? `기한 ${-left}일 지남` : left === 0 ? '오늘까지' : `${left}일 남음`, docs: t.done ? 0 : t.links, days: t.done ? ago(t.doneDate) : null, left: t.done ? null : left, open: {act: 'todo', v: t.id}});
   }
   for (const a of waiting) {
     if (!goingTitles.has(flat(a.doc))) put(`app:${a.id}`, 'att', 'other', {title: a.title, who: '승인권자', what: '근태 신청 승인 전', days: ago(a.asked), open: {act: 'view', v: 'attendance'}});
@@ -141,41 +141,65 @@ export function monGraph(items = [], {unknown = {}, holders = 5, changes = new M
     summary: {me: n(hold, 'hold:me'), now: n(stage, 'stage:now'), other: n(stage, 'stage:other'), later, todo: monSum(mine.filter(x => x.src === 'todo')), nowTodo: monSum(items.filter(x => x.stage === 'now' && x.src === 'todo')), done: n(stage, 'stage:done'), stuck: monSum(old), moved: items.filter(x => changes.has(x.key)).length, oldest: old[0] || null}};
 }
 
-export const MON_NODE_H = 36, MON_NODE_GAP = 12;
+export const MON_NODE_H = 36, MON_NODE_GAP = 12, MON_HEAD = 28, MON_CELL = 98;
+/** 할 일과 거기에 연결해 둔 문서가 둘 다 지도에 있으면 잇는다. 근거는 사용자가 연결한 것뿐이다. todos: [{id, links:[문서 번호]}] → [[할 일 열쇠, 문서 열쇠]] */
+export function monTies(items = [], todos = []) {
+  const has = new Set(items.map(x => x.key));
+  return todos.flatMap(t => (has.has('todo:' + t.id) ? [...new Set(t.links || [])].filter(id => has.has('doc:' + id)).map(id => ['todo:' + t.id, 'doc:' + id]) : []));
+}
+/** 원 안의 글자: 묶은 건수, 지난 날수, 남은 날. 모르면 비운다. */
+export const monMark = x => (x.n > 1 ? `${x.n}건` : x.stage === 'done' ? '끝' : x.left > 0 ? `D-${x.left}` : x.left === 0 ? '오늘' : x.left < 0 ? `${-x.left}일` : x.days > 0 ? `${x.days}일` : x.days === 0 ? '오늘' : '');
+/** 원의 지름. 오래되거나 기한이 많이 지난 일일수록 크다. */
+export const monSize = x => (x.n > 1 ? 46 : x.stage === 'done' ? 30 : Math.round(36 + 1.5 * Math.min(14, Math.max(0, x.days || 0, -(x.left || 0)))));
 /**
- * 칸의 자리와 가닥. 일 한 건이 가닥 하나이고(여러 건을 묶어 센 것은 그 수만큼), 칸의 높이는 건수를 따른다(가장 작은 칸은 누를 수 있게 36px).
- * 가닥은 {id, key(어느 일인지), tone, y:[들어온 곳, 상태 왼쪽, 상태 오른쪽, 누구 차례]}. 끝난 일은 차례가 없어 뒤의 둘이 null 이다.
- * tone: 'key'(바로 처리·오래된 일) | ''(나머지) | 'faint'(끝난 일). 색이 아니라 짙기로 가른다.
+ * 지도의 자리. 가운데에 상태마다 한 띠로 일을 원으로 놓고, 왼쪽은 들어온 곳, 오른쪽은 누구 차례다. 일 한 건이 가닥 하나이고(묶어 센 것은 그 수만큼) 자기 원을 지나간다.
+ * w: 지도의 폭. → {side: 양옆 칸의 폭, height, box: {칸 id: {y, h}}, nodes: [{key, x, y, d}] 또는 접은 것 [{rest: 건수, id: 상태 칸}], strands: [{id, key, s, g, h, tone, seg: [[x1, y1, x2, y2], …]}]}
+ * 띠마다 보이는 줄 수에 끝이 있고, 넘치는 일은 '외 n건' 원 하나를 함께 지나간다. tone: 'key'(바로 처리·오래된 일) | '' | 'faint'(끝난 일).
  */
-export function monLayout(graph, items = []) {
-  const u = Math.max(1.4, Math.min(5, 240 / Math.max(1, graph.total))), box = {}, h = n => Math.max(MON_NODE_H, Math.round(n.n * u) + 10);
-  const tall = c => c.nodes.reduce((s, n) => s + h(n) + MON_NODE_GAP, -MON_NODE_GAP), height = Math.max(...graph.cols.map(tall));
-  for (const c of graph.cols) { let y = Math.round((height - tall(c)) / 2); for (const n of c.nodes) { box[n.id] = {y, h: h(n)}; y += h(n) + MON_NODE_GAP; } }
-  const rank = Object.fromEntries(graph.cols.flatMap(c => c.nodes.map((n, i) => [n.id, i])));
-  const list = items.flatMap(x => Array.from({length: Math.min(x.n, 60)}, (_, i) => ({x, id: i ? x.key + '#' + i : x.key, s: graph.at.src(x), g: graph.at.stage(x), h: graph.at.hold(x)})));
-  // 한 칸 안에서는 건너편 칸의 순서대로 늘어놓아 가닥이 서로 덜 꼬이게 한다
-  const port = (own, order) => { const out = new Map(), seat = {}; for (const t of [...list].sort((a, b) => { for (const f of order) { const d = (rank[a[f]] ?? 99) - (rank[b[f]] ?? 99); if (d) return d; } return a.id < b.id ? -1 : 1; })) { const id = t[own]; if (!id) continue; if (seat[id] === undefined) { const n = graph.cols.flatMap(c => c.nodes).find(k => k.id === id); seat[id] = box[id].y + (box[id].h - n.n * u) / 2; } out.set(t.id, Math.round((seat[id] + u / 2) * 10) / 10); seat[id] += u; } return out; };
-  const a = port('s', ['g', 'h']), b = port('g', ['s', 'h']), c = port('g', ['h', 's']), d = port('h', ['g', 's']);
-  return {height, box, strands: list.map(({x, id, s, g, h: k}) => ({id, key: x.key, s, g, h: k, tone: x.stage === 'now' || graph.of(x, 'stuck') ? 'key' : x.stage === 'done' ? 'faint' : '', y: [a.get(id), b.get(id), k ? c.get(id) : null, k ? d.get(id) : null]}))};
+export function monLayout(graph, items = [], w = 820) {
+  const side = w < 720 ? 116 : 136, left = side + 26, right = w - side - 26, per = Math.max(2, Math.floor((right - left) / MON_CELL)), box = {}, nodes = [], spot = new Map(), [srcs, stages, holds] = graph.cols; let y = MON_HEAD;
+  for (const st of stages.nodes) {
+    const list = monSort(items.filter(x => graph.at.stage(x) === st.id)), cap = per * (st.id === 'stage:now' ? 3 : st.id === 'stage:done' ? 1 : 2), show = list.length > cap ? list.slice(0, cap - 1) : list, rest = list.slice(show.length), top = y; y += 34;
+    const cells = show.map(x => ({x, d: monSize(x)})); if (rest.length) cells.push({rest: monSum(rest), d: 40});
+    for (let i = 0; i < cells.length; i += per) {
+      const row = cells.slice(i, i + per), h = Math.max(...row.map(c => c.d)), step = Math.min(150, (right - left) / row.length), x0 = (left + right - step * (row.length - 1)) / 2;
+      row.forEach((c, k) => { const at = {x: Math.round(x0 + step * k), y: Math.round(y + h / 2 + (k % 2 ? 12 : 0)), d: c.d}; if (c.x) { spot.set(c.x.key, at); nodes.push({key: c.x.key, ...at}); } else { for (const x of rest) spot.set(x.key, at); nodes.push({rest: c.rest, id: st.id, ...at}); } });
+      y += h + (row.length > 1 ? 12 : 0) + 42;
+    }
+    box[st.id] = {y: top, h: y - top}; y += MON_NODE_GAP;
+  }
+  const u = Math.max(1.2, Math.min(4, 170 / Math.max(1, graph.total))), tall = n => Math.max(MON_NODE_H, Math.round(n.n * u) + 10), tag = 20; // tag: 담당 이름표 자리
+  // 양옆 칸은 자기 일들의 높이 가까이에 놓아 가닥이 덜 꼬이게 하고, 겹치면 아래로 민다. 같은 담당이 살피는 칸은 붙여 둔다
+  const want = of => { const m = new Map(); for (const x of items) { const id = of(x); if (id) { const e = m.get(id) || [0, 0]; e[0] += spot.get(x.key).y * x.n; e[1] += x.n; m.set(id, e); } } return id => (m.has(id) ? m.get(id)[0] / m.get(id)[1] : 1e6); };
+  const srcY = want(graph.at.src), agentY = want(graph.at.agent), holdY = want(graph.at.hold), groups = graph.agents.map(a => ({y: agentY(a.id), l: srcs.nodes.filter(n => 'agent:' + n.agent === a.id).sort((p, q) => srcY(p.id) - srcY(q.id))})).filter(k => k.l.length).map(k => ({...k, h: tag + k.l.reduce((s, n) => s + tall(n) + MON_NODE_GAP, -MON_NODE_GAP)}));
+  const sides = [groups, holds.nodes.map(n => ({y: holdY(n.id), l: [n], h: tall(n)}))], need = Math.max(...sides.map(l => l.reduce((s, k) => s + k.h + MON_NODE_GAP, MON_HEAD))), height = Math.ceil(Math.max(y - MON_NODE_GAP, need));
+  sides.forEach((l, k) => {
+    let edge = MON_HEAD; l.sort((p, q) => p.y - q.y); for (const c of l) { c.top = Math.max(edge, Math.min(height, c.y) - c.h / 2); edge = c.top + c.h + MON_NODE_GAP; }
+    edge = height; for (const c of [...l].reverse()) { c.top = Math.min(c.top, edge - c.h); edge = c.top - MON_NODE_GAP; }
+    for (const c of l) { let at = c.top + (k ? 0 : tag); for (const n of c.l) { box[n.id] = {y: Math.round(at), h: tall(n)}; at += tall(n) + MON_NODE_GAP; } }
+  });
+  const list = items.flatMap(x => Array.from({length: Math.min(x.n, 60)}, (_, i) => ({x, id: i ? x.key + '#' + i : x.key, s: graph.at.src(x), g: graph.at.stage(x), h: graph.at.hold(x), at: spot.get(x.key)})));
+  // 한 칸 안에서는 원의 높이 순서로 드나들게 해 가닥이 덜 꼬인다
+  const port = own => { const out = new Map(), seat = {}, all = new Map([...srcs.nodes, ...holds.nodes].map(n => [n.id, n])); for (const t of [...list].sort((p, q) => p.at.y - q.at.y || p.at.x - q.at.x || (p.id < q.id ? -1 : 1))) { const id = t[own]; if (!id) continue; if (seat[id] === undefined) seat[id] = box[id].y + (box[id].h - all.get(id).n * u) / 2; out.set(t.id, Math.round((seat[id] + u / 2) * 10) / 10); seat[id] += u; } return out; };
+  const from = port('s'), to = port('h');
+  return {side, height, box, nodes, strands: list.map(({x, id, s, g, h, at}) => ({id, key: x.key, s, g, h, tone: x.stage === 'now' || graph.of(x, 'stuck') ? 'key' : x.stage === 'done' ? 'faint' : '', seg: [[side, from.get(id), at.x - at.d / 2, at.y], ...(h ? [[at.x + at.d / 2, at.y, w - side, to.get(id)]] : [])]}))};
 }
-/** 바뀐 일이 지난번에 지나던 길(칸의 한가운데). 새로 생긴 일이나 지금 없는 칸이면 null. */
-export function monWas(layout, strand, change) {
+/** 바뀐 일이 지난번에 지나던 길: 들어온 곳 → 그때 상태 띠의 머리 → 그때 쥔 사람. 새로 생긴 일이나 지금 없는 칸이면 null. */
+export function monWas(layout, strand, change, w = 820) {
   const from = change && change.from, s = from && layout.box['stage:' + from.stage]; if (!s) return null;
-  const mid = b => b.y + b.h / 2, h = from.stage === 'done' ? null : from.stage === 'other' ? layout.box['hold:w:' + from.who] || layout.box['hold:rest'] : layout.box['hold:me'];
-  return {y: [strand.y[0], mid(s), h ? mid(s) : null, h ? mid(h) : null]};
+  const x = w / 2, y = s.y + 17, h = from.stage === 'done' ? null : from.stage === 'other' ? layout.box['hold:w:' + from.who] || layout.box['hold:rest'] : layout.box['hold:me'];
+  return {seg: [[layout.side, strand.seg[0][1], x, y], ...(h ? [[x, y, w - layout.side, h.y + h.h / 2]] : [])]};
 }
-/** 가닥 한 줄의 길. x: [들어온 곳 끝, 상태 왼쪽, 상태 오른쪽, 누구 차례 앞]. 상태 칸 뒤로 이어져 한 줄로 흐른다. */
-export function monPath(strand, x) {
-  const [a, b, c, d] = strand.y, bend = (x1, y1, x2, y2) => `C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
-  return `M${x[0]} ${a}${bend(x[0], a, x[1], b)}` + (c === null ? '' : bend(x[1], b, x[2], c) + bend(x[2], c, x[3], d));
-}
-/** 마우스에 가장 가까운 가닥. 칸 사이의 빈 곳에서만 찾고, 멀면 null. */
-export function monStrandAt(strands, x, px, py, within = 9) {
-  const gap = px > x[0] && px < x[1] ? 0 : px > x[2] && px < x[3] ? 2 : -1; if (gap < 0) return null;
-  const t = (px - x[gap]) / (x[gap + 1] - x[gap]); let lo = 0, hi = 1;
-  for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (1.5 * m * (1 - m) + m * m * m < t) lo = m; else hi = m; }
-  const k = 3 * lo * lo - 2 * lo * lo * lo; let best = null, near = within;
-  for (const s of strands) { const a = s.y[gap], b = s.y[gap + 1]; if (a === null || b === null) continue; const off = Math.abs(a + (b - a) * k - py); if (off < near) { near = off; best = s; } }
+/** 가닥 한 줄의 길. 마디 사이는 원 뒤로 이어져 한 줄로 흐른다. */
+export const netPath = seg => seg.map(([x1, y1, x2, y2], i) => { const m = (x1 + x2) / 2; return `${i ? 'L' : 'M'}${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}`; }).join('');
+/** 마우스에 가장 가까운 줄(내 업무의 가닥, 부서 전체의 선). 멀면 null. lines: [{seg, …}] */
+export function netAt(lines, px, py, within = 8) {
+  let best = null, near = within;
+  for (const l of lines) for (const [x1, y1, x2, y2] of l.seg) {
+    if (px <= x1 || px >= x2) continue; const t = (px - x1) / (x2 - x1); let lo = 0, hi = 1;
+    for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (1.5 * m * (1 - m) + m * m * m < t) lo = m; else hi = m; }
+    const off = Math.abs(y1 + (y2 - y1) * (3 * lo * lo - 2 * lo * lo * lo) - py); if (off < near) { near = off; best = l; }
+  }
   return best;
 }
 

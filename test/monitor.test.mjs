@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {MON_AWAY, MON_CHG, MON_SRC, MON_STAGE, monChanges, monFill, monSeen, monShot, monWas, MON_NODE_H, MON_NODE_GAP, monAgentOfTool, monAgents, monGraph, monItems, monLayout, monLeft, monPath, monSort, monStrandAt, monStuck} from '../src/live/monitor-model.mjs';
+import {MON_AWAY, MON_CHG, MON_SRC, MON_STAGE, monChanges, monFill, monSeen, monShot, monWas, MON_NODE_H, MON_NODE_GAP, monAgentOfTool, monAgents, monGraph, monItems, monLayout, monLeft, monMark, monSize, monSort, monStuck, monTies, netAt, netPath} from '../src/live/monitor-model.mjs';
 import {TEAM_AGENT_IDS, TEAM_AREAS, teamAreaOfTitle, teamAreaPlan} from '../src/live/agent-team.mjs';
 
 // 업무 흐름 화면(v1.250). 이름과 문서는 모두 지어낸 것이다.
@@ -39,7 +39,7 @@ test('들어온 곳·담당·상태의 합은 늘 전체와 같고, 칸을 고�
   assert.equal(sum(g.cols[2].nodes), sum(l.filter(x => x.stage !== 'done')));
   for (const n of [...g.agents, ...g.cols.flatMap(c => c.nodes)]) assert.equal(sum(l.filter(x => g.of(x, n.id))), n.n, n.id);
   assert.equal(sum(l.filter(x => g.of(x, 'stuck'))), g.summary.stuck); assert.ok(!l.some(x => g.of(x, '')), '차례가 없는 일이 빈 이름에 걸리지 않는다');
-  assert.deepEqual(monLayout(monGraph([]), []).strands, []); assert.equal(monGraph([]).cols[0].nodes.length, MON_SRC.length);
+  assert.deepEqual([monLayout(monGraph([]), []).strands, monLayout(monGraph([]), []).nodes], [[], []]); assert.equal(monGraph([]).cols[0].nodes.length, MON_SRC.length);
 });
 test('차례인 사람이 많으면 많이 쥔 쪽만 이름을 보이고 나머지는 묶는다', () => {
   const l = Array.from({length: 8}, (_, i) => Array.from({length: 8 - i}, (_, k) => ({key: `d${i}-${k}`, src: 'doc', agent: 'docs', stage: 'other', title: 't', who: '예시' + i, days: 5, n: 1}))).flat(), g = monGraph(l), h = g.cols[2].nodes;
@@ -50,19 +50,30 @@ test('읽지 못한 곳은 표시가 남고, 멈춘 일은 남의 차례로 사�
   const s = monStuck(monItems(data())); assert.deepEqual(s.map(x => x.key), ['doc:10', 'app:1'], '내가 미룬 문서는 멈춘 일이 아니다'); assert.equal(g.summary.oldest.days, 5);
   assert.deepEqual(monSort(monItems(data())).slice(0, 2).map(x => x.stage), ['now', 'now']);
 });
-test('칸은 겹치지 않고 건수만큼 높아지며, 가닥은 일마다 하나씩 자기 칸 안에서 드나든다', () => {
-  const l = monItems(data()), g = monGraph(l), a = monLayout(g, l); assert.equal(a.strands.length, sum(l), '묶어 센 일은 그 수만큼 가닥이 있다'); assert.equal(new Set(a.strands.map(s => s.id)).size, a.strands.length);
-  for (const c of g.cols) for (let i = 0; i < c.nodes.length; i++) { const b = a.box[c.nodes[i].id], p = i && a.box[c.nodes[i - 1].id]; assert.ok(b.h >= MON_NODE_H && b.y >= 0 && b.y + b.h <= a.height + 1); if (p) assert.ok(b.y >= p.y + p.h + MON_NODE_GAP - 1); }
-  const inside = (y, id) => y > a.box[id].y && y < a.box[id].y + a.box[id].h; for (const s of a.strands) { assert.ok(inside(s.y[0], s.s) && inside(s.y[1], s.g)); if (s.h) assert.ok(inside(s.y[2], s.g) && inside(s.y[3], s.h)); else assert.deepEqual(s.y.slice(2), [null, null]); }
-  for (const [i, k] of [[0, 's'], [1, 'g'], [3, 'h']]) for (const id of new Set(a.strands.map(s => s[k]).filter(Boolean))) { const ys = a.strands.filter(s => s[k] === id).map(s => s.y[i]); assert.equal(new Set(ys).size, ys.length, id + ' 안에서 가닥이 겹치지 않는다'); }
-  assert.ok(a.strands.filter(s => s.g === 'stage:now').every(s => s.tone === 'key')); assert.ok(a.strands.filter(s => s.g === 'stage:done').every(s => s.tone === 'faint'));
-  const many = Array.from({length: 400}, (_, i) => ({key: 'k' + i, src: 'doc', agent: 'docs', stage: 'mine', title: 't', who: '', days: 1, n: 1})), t = performance.now(), big = monLayout(monGraph(many), many); assert.ok(performance.now() - t < 1000); assert.ok(big.height < 900, '일이 많아도 지도가 끝없이 길어지지 않는다');
+test('일마다 원 하나와 가닥 하나: 원은 자기 상태의 띠 안에서 겹치지 않고, 가닥은 자기 원과 자기 칸을 지난다', () => {
+  for (const w of [640, 820, 1200]) {
+    const l = monItems(data()), g = monGraph(l), a = monLayout(g, l, w), at = new Map(a.nodes.filter(n => n.key).map(n => [n.key, n])); assert.equal(a.strands.length, sum(l), '묶어 센 일은 그 수만큼 가닥이 있다'); assert.equal(new Set(a.strands.map(s => s.id)).size, a.strands.length);
+    for (const x of l) { const n = at.get(x.key), b = a.box['stage:' + x.stage]; if (!n) continue; assert.ok(n.y - n.d / 2 >= b.y && n.y + n.d / 2 <= b.y + b.h && n.x - n.d / 2 > a.side && n.x + n.d / 2 < w - a.side, x.key + ' ' + w); }
+    for (const p of a.nodes) for (const q of a.nodes) if (p !== q) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= (p.d + q.d) / 2, '원이 겹치지 않는다');
+    for (const c of [g.cols[0], g.cols[2]]) { const bs = c.nodes.map(n => a.box[n.id]).sort((p, q) => p.y - q.y); bs.forEach((b, i) => { assert.ok(b.h >= MON_NODE_H && b.y >= 0 && b.y + b.h <= a.height + 1); if (i) assert.ok(b.y >= bs[i - 1].y + bs[i - 1].h + MON_NODE_GAP - 1); }); }
+    for (const s of a.strands) { const n = at.get(s.key), [x1, y1, x2, y2] = s.seg[0], b = a.box[s.s]; assert.ok(x1 === a.side && y1 > b.y && y1 < b.y + b.h); if (n) assert.deepEqual([x2, y2], [n.x - n.d / 2, n.y]); if (s.h) { const h = a.box[s.h]; assert.ok(s.seg[1][2] === w - a.side && s.seg[1][3] > h.y && s.seg[1][3] < h.y + h.h); } else assert.equal(s.seg.length, 1, '끝난 일은 차례가 없다'); }
+    assert.ok(a.strands.filter(s => s.g === 'stage:now').every(s => s.tone === 'key')); assert.ok(a.strands.filter(s => s.g === 'stage:done').every(s => s.tone === 'faint'));
+  }
+  const many = Array.from({length: 400}, (_, i) => ({key: 'k' + i, src: 'doc', agent: 'docs', stage: 'mine', title: 't', who: '', days: 1, n: 1})), t = performance.now(), big = monLayout(monGraph(many), many, 820); assert.ok(performance.now() - t < 1000); assert.ok(big.height < 900, '일이 많아도 지도가 끝없이 길어지지 않는다');
+  const rest = big.nodes.find(n => n.rest); assert.equal(rest.id, 'stage:mine'); assert.equal(rest.rest + big.nodes.filter(n => n.key).length, 400, '접은 일도 수를 밝힌다'); assert.equal(big.strands.length, 400);
 });
-test('가닥의 길은 상태 칸 뒤로 이어지고, 마우스에 가장 가까운 것만 잡힌다', () => {
-  const s = {key: 'a', y: [10, 100, 110, 200]}, e = {key: 'b', y: [60, 60, null, null]}, x = [0, 100, 200, 300];
-  assert.equal(monPath(s, x), 'M0 10C50 10 50 100 100 100C150 100 150 110 200 110C250 110 250 200 300 200'); assert.equal(monPath(e, x), 'M0 60C50 60 50 60 100 60');
-  assert.equal(monStrandAt([s, e], x, 2, 12).key, 'a'); assert.equal(monStrandAt([s, e], x, 98, 99).key, 'a'); assert.equal(monStrandAt([s, e], x, 20, 60).key, 'b'); assert.equal(monStrandAt([s, e], x, 298, 198).key, 'a');
-  assert.equal(monStrandAt([s, e], x, 150, 105), null, '상태 칸 위에서는 칸이 먼저다'); assert.equal(monStrandAt([s, e], x, 20, 90), null); assert.equal(monStrandAt([e], x, 250, 60), null, '차례가 없는 일은 오른쪽에 없다'); assert.equal(monStrandAt([s], x, -5, 10), null);
+test('원 안의 글자와 크기: 지난 날, 남은 날, 묶은 수를 가르고 모르면 비운다', () => {
+  const x = o => ({n: 1, stage: 'mine', days: null, ...o}); assert.deepEqual([x({n: 3}), x({stage: 'done', days: 2}), x({left: 3}), x({left: 0}), x({left: -2}), x({days: 5}), x({days: 0}), x({})].map(monMark), ['3건', '끝', 'D-3', '오늘', '2일', '5일', '오늘', '']);
+  assert.ok(monSize(x({days: 9})) > monSize(x({days: 1}))); assert.ok(monSize(x({left: -9})) > monSize(x({left: 5}))); assert.equal(monSize(x({days: 99})), monSize(x({days: 14})));
+});
+test('이어진 일: 사용자가 할 일에 연결한 문서가 지도에 있을 때만 잇는다', () => {
+  const l = [{key: 'todo:a'}, {key: 'doc:1'}, {key: 'doc:2'}]; assert.deepEqual(monTies(l, [{id: 'a', links: ['1', '1', '9']}, {id: 'b', links: ['2']}, {id: 'a'}]), [['todo:a', 'doc:1']]); assert.deepEqual(monTies(), []);
+});
+test('줄의 길은 원 뒤로 이어지고, 마우스에 가장 가까운 것만 잡힌다', () => {
+  const s = {key: 'a', seg: [[0, 10, 100, 100], [140, 100, 300, 200]]}, e = {key: 'b', seg: [[0, 60, 100, 60]]};
+  assert.equal(netPath(s.seg), 'M0 10C50 10 50 100 100 100L140 100C220 100 220 200 300 200'); assert.equal(netPath(e.seg), 'M0 60C50 60 50 60 100 60');
+  assert.equal(netAt([s, e], 2, 12).key, 'a'); assert.equal(netAt([s, e], 98, 99).key, 'a'); assert.equal(netAt([s, e], 20, 60).key, 'b'); assert.equal(netAt([s, e], 298, 198).key, 'a');
+  assert.equal(netAt([s, e], 120, 100), null, '원 위에서는 원이 먼저다'); assert.equal(netAt([s, e], 20, 90), null); assert.equal(netAt([e], 250, 60), null); assert.equal(netAt([s], -5, 10), null); assert.equal(netAt([], 1, 1), null);
 });
 // ---------- 지난번 본 뒤 바뀐 일(v1.254) ----------
 const it = (key, src, stage, who = '', x = {}) => ({key, src, agent: 'docs', stage, title: key, who, what: '', days: 1, n: 1, open: null, ...x});
@@ -81,9 +92,9 @@ test('바뀐 일의 기준: 늦게 읽힌 곳은 그때부터, 못 읽은 곳은
   const T0 = 1e12, base = {...b, at: T0}, last = {...s, at: T0 + 1000}; assert.equal(monSeen({base, last}, T0 + 2000).base, base, '일을 열어 보고 곧 돌아오면 그대로다'); assert.equal(monSeen({base, last}, T0 + 1000 + MON_AWAY).base, last); assert.equal(monSeen({last}, T0 + 2000).base, last);
   for (const x of [null, 1, 'x', {}, {base: {at: T0}}, {base: {at: T0 + 9e9, ok: [], k: {}}}, {base: {at: 1, ok: [], k: {a: 1}}}]) assert.deepEqual(monSeen(x, T0 + 1), {base: null, last: null}, '깨진 자료와 앞날의 자료는 쓰지 않는다');
 });
-test('지난번에 지나던 길: 있던 칸으로 이어지고, 사라진 사람은 그 밖으로, 새로 생긴 일은 길이 없다', () => {
-  const l = [it('a', 'doc', 'mine'), it('b', 'doc', 'other', '예시과장'), it('c', 'doc', 'done')], y = monLayout(monGraph(l), l), s = y.strands[0], mid = id => y.box[id].y + y.box[id].h / 2;
-  assert.deepEqual(monWas(y, s, {from: {stage: 'other', who: '예시과장'}}).y, [s.y[0], mid('stage:other'), mid('stage:other'), mid('hold:w:예시과장')]); assert.deepEqual(monWas(y, s, {from: {stage: 'other', who: '떠난사람'}}).y.slice(2), [null, null]); assert.deepEqual(monWas(y, s, {from: {stage: 'mine', who: ''}}).y[3], mid('hold:me')); assert.equal(monWas(y, s, {from: null}), null); assert.equal(monWas(y, s, undefined), null);
+test('지난번에 지나던 길: 그때 상태의 띠로 이어지고, 사라진 사람은 그 밖으로, 새로 생긴 일은 길이 없다', () => {
+  const l = [it('a', 'doc', 'mine'), it('b', 'doc', 'other', '예시과장'), it('c', 'doc', 'done')], y = monLayout(monGraph(l), l, 820), s = y.strands[0], top = id => y.box[id].y + 17, mid = id => y.box[id].y + y.box[id].h / 2, end = from => monWas(y, s, {from}, 820).seg;
+  assert.deepEqual(end({stage: 'other', who: '예시과장'}), [[y.side, s.seg[0][1], 410, top('stage:other')], [410, top('stage:other'), 820 - y.side, mid('hold:w:예시과장')]]); assert.equal(end({stage: 'other', who: '떠난사람'}).length, 1); assert.equal(end({stage: 'mine', who: ''})[1][3], mid('hold:me')); assert.equal(monWas(y, s, {from: null}), null); assert.equal(monWas(y, s, undefined), null);
 });
 test('담당 상태: 지금 하는 일은 실행 중으로, 끝난 일은 시각과 성공 여부로', () => {
   assert.equal(monAgentOfTool('list_mail'), 'docs'); assert.equal(monAgentOfTool('없음'), ''); assert.deepEqual(['get_expense_audit', 'get_budget_ledger', 'list_temp_docs', 'list_my_reservations', 'get_workflow', 'get_policy_trends', 'small_talk'].map(monAgentOfTool), ['money', 'money', 'docs', 'schedule', 'work', '', ''], 'AI 팀 명단에 없는 조회도 맡은 담당이 있다');
@@ -111,8 +122,14 @@ test('이벤트: 켠 뒤 처음 읽은 모습은 알리지 않고, 결재·근�
   hook(); hook(); assert.deepEqual(sent, []); items = [it('doc:a', 'doc', 'other', '예시부장'), it('todo:t', 'todo', 'done'), it('mail:n', 'mail', 'check'), it('doc:new', 'doc', 'mine')]; hook(); hook();
   assert.deepEqual(sent, [['flow.moved', {count: 1, items: [{title: 'doc:a', sub: '차례가 넘어감 · 예시과장 → 예시부장'}]}]]);
 });
+test('읽는 칸: 바로 그 문서의 글만 보이고, 제목만 같은 다른 문서는 쓰지 않는다', async () => {
+  const {runInNewContext} = await import('node:vm'), s = read('src/live/wc/monitor/monitor.js'), same = runInNewContext(s.match(/const peekSame = [^\n]*/)[0] + ';peekSame'), d = {id: '7', no: '예시팀-3', title: '운영 계획'};
+  assert.ok(same({docId: '7', title: '딴 제목'}, d)); assert.ok(same({docId: '', docNo: '예시팀-3', title: '운영  계획'}, d)); assert.ok(!same({docId: '8', docNo: '예시팀-4', title: '운영 계획'}, d)); assert.ok(!same({docId: '8', docNo: '', title: '운영 계획'}, {...d, no: ''})); assert.ok(!same({docId: '8', docNo: '예시팀-3', title: '다른 문서'}, d));
+  assert.match(s, /b\.found && !peekSame\(b, d\) \? \{found: false\}/); assert.match(s, /peekLine\(id, x\.stage === 'done'\)/);
+});
 test('화면: 그룹웨어 글자는 이스케이프하고, 새 조회 주소 없이 읽기만 하며, 보고 있을 때만 다시 그린다', () => {
-  const s = read('src/live/wc/monitor/monitor.js'); assert.doesNotMatch(s, /GW\.call|fetch\(|setInterval/); assert.deepEqual([...new Set([...s.matchAll(/GW\.(\w+)\(/g)].map(m => m[1]))], ['myReservations', 'submittedRange']);
+  const s = read('src/live/wc/monitor/monitor.js'); assert.doesNotMatch(s, /GW\.call|fetch\(|setInterval/); assert.deepEqual([...new Set([...s.matchAll(/GW\.(\w+)\(/g)].map(m => m[1]))], ['docPreview', 'docLine', 'mailDetail', 'myReservations', 'submittedRange']);
+  assert.equal((s.match(/GW\.mailDetail\(/g) || []).length, 1); assert.match(s, /m\.seen === true && [^\n]*GW\.mailDetail\(\{uid, seen: true\}\)/, '안 읽은 메일은 읽음으로 바뀌므로 여기에서 열지 않는다'); assert.doesNotMatch(s, /store\.set\('(?!flowSeen|hookFlow)/, '읽은 본문은 저장하지 않는다');
   assert.match(s, /if \(S\.view !== 'monitor' \|\| !S\.open \|\| monTimer\) return;/); const css = read('src/live/wc.css'); const mon = css.slice(css.indexOf('/* 업무 흐름(')); assert.match(mon, /prefers-reduced-motion:reduce\)\{\.wc #monWire path[^}]*animation:none/);
   assert.deepEqual([...new Set([...mon.matchAll(/stroke:var\((--[a-z-]+)\)/g)].map(m => m[1]))].sort(), ['--accent', '--fg'], '가닥의 색은 글자색과 청록뿐이다'); assert.doesNotMatch(mon, /--(md|ok|lv|ev)[-)]/, '황토·초록·보라는 쓰지 않는다');
   assert.ok(MON_SRC.every(x => TEAM_AGENT_IDS.includes(x.agent))); assert.equal(new Set(MON_STAGE.map(x => x.id)).size, MON_STAGE.length);

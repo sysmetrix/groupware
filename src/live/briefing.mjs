@@ -888,6 +888,18 @@ export function analyze(raw, prev = null, now = new Date(), {maxHigh = 6, roles 
   };
 }
 
+/**
+ * 다른 탭이 읽어 건넨 자료(raw)를 지금 자료(cur) 대신 써도 되는가: 같은 사람·회사·부서, 같은 조회 설정, 더 새 것이고, 지금은 읽혀 있는 영역이 거기서 실패하지 않았을 때만.
+ */
+export function liveUsable(cur, raw, settings = {}) {
+  if (!cur?.principal || !raw?.principal || !raw.data || !raw.status || raw.sessionExpired) return false;
+  const from = r => Date.parse(r.collectedAt) - (Number(r.durationMs) || 0); // 읽기 시작한 때로 견준다(먼저 시작해 늦게 끝난 읽기가 새 자료를 덮지 않게)
+  const who = p => JSON.stringify([p.empSeq, p.loginId, p.compSeq, p.deptSeq].map(x => String(x ?? ''))), ask = o => JSON.stringify([o?.budget ?? null, o?.mailCount ?? null, o?.days ?? null]);
+  if (who(cur.principal) !== who(raw.principal) || ask(raw.options) !== ask(settings) || !(from(raw) > from(cur))) return false;
+  const lists = r => r.data?.approval?.lists || {};
+  return Object.keys(cur.status || {}).every(k => !cur.status[k]?.ok || raw.status[k]?.ok) && Object.entries(lists(cur)).every(([k, l]) => l?.error || (lists(raw)[k] && !lists(raw)[k].error));
+}
+
 export function nextState(raw, prev = null) {
   const d = raw?.data || {};
   const keep = (key, fresh) => (raw?.status?.[key]?.ok ? fresh : undefined);
