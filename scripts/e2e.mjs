@@ -95,7 +95,8 @@ export async function runInDemo(script, {headed = false, timeoutMs = 420000, que
     });
     await conn.send('Runtime.enable', {}, sessionId);
     await conn.send('Page.enable', {}, sessionId);
-    const loaded = new Promise(resolve => conn.on(m => { if (m.sessionId === sessionId && m.method === 'Page.loadEventFired') resolve(); }));
+    // load 가 아니라 DOMContentLoaded 를 기다린다: load 는 외부 글꼴 서버가 답하지 않으면 끝없이 늦어져 앱이 멀쩡해도 실패했다. 앱이 떴는지는 여정 스크립트가 따로 기다린다.
+    const loaded = new Promise(resolve => conn.on(m => { if (m.sessionId === sessionId && m.method === 'Page.domContentEventFired') resolve(); }));
     await conn.send('Page.navigate', {url}, sessionId);
     await Promise.race([loaded, new Promise((_, rej) => setTimeout(() => rej(new Error('둘러보기가 15초 안에 열리지 않았습니다')), 15000))]);
     const r = await Promise.race([

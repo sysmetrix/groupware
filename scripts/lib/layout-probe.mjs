@@ -17,6 +17,7 @@ export function layoutProbe(inner) {
     if (/auto|scroll/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 2) add('가로 스크롤', e, e.scrollWidth - e.clientWidth);
     const act = e.matches('button, a, input, select, textarea, summary, [data-act]');
     if (!act && !own(e)) continue;
+    if (e.closest('.rv-d')) continue; // 할 일 시간 띠의 날짜 눈금: 끌거나 화살표로 넘겨 보는 띠라 창 밖 날짜는 잘린 것이 아니다
     // 잘림: 감싼 상자(가로로 밀어 볼 수 있는 상자 제외)나 창 밖으로 나간 만큼
     if (s.position !== 'fixed') for (let p = e.parentElement; p; p = p.parentElement) {
       const o = css(p); if (/auto|scroll/.test(o.overflowX) && p.id !== 'main') break;
