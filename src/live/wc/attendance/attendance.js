@@ -249,6 +249,7 @@ ${workHoursView(month)}
     const m = month || S.att.month || thisM;
     const seq = ++S.att.seq;
     S.att.month = m; S.att.busy = true; S.att.error = false; if (!S.att.day.startsWith(m)) S.att.day = ''; renderMain();
+    if (typeof whLoadEdge === 'function') whLoadEdge(m);
     if (typeof whLoadHolidays === 'function') whLoadHolidays(m); // 주차별 근무시간에 쓸 그 달 공휴일(기다리지 않음)
     const y = Number(m.slice(0, 4)), mo = Number(m.slice(4, 6));
     const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
@@ -258,13 +259,9 @@ ${workHoursView(month)}
       S.att.rows = []; S.att.error = false; S.att.busy = false; if (S.view === 'attendance') renderMain();
       return;
     }
-    // 월 경계 주(그 주 목요일이 있는 달에 든다)에 섞이는 앞뒤 달 며칠. 읽지 못해도 그 달 표시는 그대로 한다.
-    const near = (a, b) => { const d = n => new Date(Date.UTC(y, mo - 1, n)).toISOString().slice(0, 10).replace(/-/g, ''), f = d(a), e = d(b) > t ? t : d(b); return f > e ? [] : GW.attendanceDays({from: f, to: e}).catch(() => []); };
-    const edge = Promise.all([near(-2, 0), near(last + 1, last + 3)]);
     let rows, error = false;
     try { rows = await GW.attendanceDays({from, to: to > t ? t : to}); } catch (e) { rows = null; error = true; toast('근태 자료를 읽지 못했습니다: ' + e.message); }
-    const around = (await edge).flat();
     if (seq !== S.att.seq) return;
-    S.att.edge = around; S.att.rows = rows; S.att.error = error; S.att.busy = false; if (S.view === 'attendance') renderMain();
+    S.att.rows = rows; S.att.error = error; S.att.busy = false; if (S.view === 'attendance') renderMain();
   }
 

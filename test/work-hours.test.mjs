@@ -236,7 +236,7 @@ test('workWeekTo: 그 주만 until까지 표와 같은 값으로 세고, 읽지 
 async function weekOf(day, hh, mon, {last = false, apps = {}, days = [], ot = [], holidays = [], loadFail = false} = {}) {
   const wh = await import('../src/live/work-hours.mjs');
   const src = readFileSync(new URL('../src/live/wc/attendance/work-hours.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  const code = src.slice(src.indexOf('  function whRows('), src.indexOf('  function workHoursCalc(')) + src.slice(src.indexOf('  async function workHoursWeek('), src.indexOf('  // 화면 상태(이 브라우저 탭 안에서만)'));
+  const code = src.slice(src.indexOf('  function whRows('), src.indexOf('  // 월 경계 주(그 주 목요일')) + src.slice(src.indexOf('  async function workHoursWeek('), src.indexOf('  // 화면 상태(이 브라우저 탭 안에서만)'));
   const shift = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
   const ctx = {S: {raw: {data: {attendance: {days, overtime: {days: ot}}}}}, R: {...wh, kstNow: () => ({hh, mm: 0})}, GW: {teamPlanned: () => {}, holidays: async () => { if (!holidays) throw new Error('x'); return holidays; }}, currentKey: 'u1', today: () => day, attShiftIso: shift,
     loadApps: async () => { if (loadFail) throw new Error('x'); return {}; }, wait: () => new Promise(() => {}), whHolidays: () => [], myAppInfos: d => (apps[d] || []).map(([item, time, start = d]) => ({item, time, start}))};
@@ -289,4 +289,22 @@ test('주차별 표: 월 경계 주에는 앞뒤 달 며칠의 지문도 쓴다'
   assert.equal(calc([], null), 43); // 읽지 못했으면 신청대로
   assert.equal(calc(nov30, null), 41);
   assert.equal(calc([], {data: {attendance: {overtime: {days: nov30}}}}), 41);
+  // 화면이 예전에 읽은 19시보다 새로 수집한 21시를 쓴다
+  assert.equal(calc(nov30, {data: {attendance: {days: [{date: '20261130', come: '0900', leave: '2100'}]}}}), 43);
+});
+
+test('whLoadEdge: 앞뒤 달 며칠만 읽고, 그사이 달이나 계정이 바뀌면 버린다', async () => {
+  const src = readFileSync(new URL('../src/live/wc/attendance/work-hours.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const code = src.slice(src.indexOf('  async function whLoadEdge('), src.indexOf('  function whEdgeNote('));
+  const go = async (month, day, {during = () => {}, fail = false} = {}) => {
+    const asked = [], S = {view: 'attendance', att: {month, busy: false}}, who = {key: 'u1'};
+    const GW = {attendanceDays: async a => { asked.push(a.from + '~' + a.to); during(S, who); if (fail) throw new Error('x'); return [{date: a.from}]; }};
+    await new Function('S', 'GW', 'today', 'getUserKey', 'renderMain', 'currentKey', code + '\nreturn whLoadEdge;')(S, GW, () => day, () => who.key, () => {}, 'u1')(month);
+    return {asked, edge: S.att.edge};
+  };
+  assert.deepEqual(await go('202611', '2026-12-28'), {asked: ['20261029~20261031', '20261201~20261203'], edge: [{date: '20261029'}, {date: '20261201'}]});
+  assert.deepEqual((await go('202612', '2026-11-30')).asked, ['20261128~20261130']); // 다음 달을 미리 연 때
+  assert.equal((await go('202611', '2026-12-28', {during: S => { S.att.month = '202610'; }})).edge, undefined);
+  assert.equal((await go('202611', '2026-12-28', {during: (S, who) => { who.key = 'u2'; }})).edge, undefined);
+  assert.deepEqual((await go('202611', '2026-12-28', {fail: true})).edge, []);
 });

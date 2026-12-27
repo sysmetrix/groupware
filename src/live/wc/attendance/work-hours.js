@@ -33,11 +33,32 @@
     if (S.view === 'attendance') renderMain();
   }
   // 주차별 계산에 쓸 날짜별 기록. 월 경계 주에는 다른 달 날짜가 섞이므로 받은 기록에 없는 날을 채운다.
-  // 뒤에 넣은 것이 이긴다: 최근 30일(어제까지) → 이번 달 수집(오늘 지문 포함) → 근태 화면이 읽은 앞뒤 달 며칠 → 받은 기록
+  // 뒤에 넣은 것이 이긴다: 근태 화면이 읽어 둔 앞뒤 달 며칠 → 받은 기록 → 늘 새로 읽는 수집본(최근 30일, 이번 달과 오늘 지문). 오래 열어 둔 화면의 기록이 최신 지문을 덮지 않게 한다.
   function whRows(list) {
     const at = (S.raw && S.raw.data && S.raw.data.attendance) || {}, by = new Map();
-    for (const l of [at.overtime && at.overtime.days, at.days, S.att && S.att.edge, list]) for (const r of Array.isArray(l) ? l : []) if (r && r.date) by.set(r.date, r);
+    for (const l of [S.att && S.att.edge, list, at.overtime && at.overtime.days, at.days]) for (const r of Array.isArray(l) ? l : []) if (r && r.date) by.set(r.date, r);
     return [...by.values()];
+  }
+  /** from~to(YYYY-MM-DD) 가운데 지문으로 시간을 정하는 신청이 있는데 날짜별 기록이 없는 날. 신청대로 세므로 화면과 비서가 알린다. */
+  function whNoRow(rows, from, to) {
+    const has = new Set(rows.map(r => r.date)), out = [];
+    for (let d = from; d <= to; d = attShiftIso(d, 1)) { const d8 = d.replace(/-/g, ''); if (!has.has(d8) && (myAppInfos(d8) || []).some(x => !x.pending && (!x.start || x.start === d8) && /휴일근무|연장근무|조기근무|시간외|근무일대체|휴일대체/.test(x.item || ''))) out.push(d8); }
+    return out;
+  }
+  // 월 경계 주(그 주 목요일이 있는 달에 든다)에 섞이는 앞뒤 달 며칠의 기록. 화면을 기다리게 하지 않고 따로 읽어 다시 그린다. 읽지 못하면 표에 알린다(whEdgeNote).
+  async function whLoadEdge(month) {
+    const t = today().replace(/-/g, ''), y = +month.slice(0, 4), mo = +month.slice(4, 6), last = new Date(Date.UTC(y, mo, 0)).getUTCDate(), owner = currentKey, att = S.att;
+    const d = n => new Date(Date.UTC(y, mo - 1, n)).toISOString().slice(0, 10).replace(/-/g, '');
+    const near = (a, b) => { const f = d(a), e = d(b) > t ? t : d(b); return f > e ? [] : Promise.resolve().then(() => GW.attendanceDays({from: f, to: e})).catch(() => []); };
+    const list = (await Promise.all([near(-2, 0), near(last + 1, last + 3)])).flat();
+    if (S.att !== att || att.month !== month || currentKey !== owner || getUserKey() !== owner) return;
+    att.edge = list;
+    if (S.view === 'attendance' && !att.busy) renderMain();
+  }
+  function whEdgeNote(r) {
+    const all = r.weeks.flatMap(w => w.days.map(d => d.date)).sort(), iso = d => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`, end = attShiftIso(today(), -1);
+    const n = all.length ? whNoRow(whRows(S.att && S.att.rows), iso(all[0]), iso(all[all.length - 1]) < end ? iso(all[all.length - 1]) : end).length : 0;
+    return n ? `<div class="muted" role="status">근태 기록을 확인하지 못한 신청일 ${n}일은 신청대로 셌습니다.</div>` : '';
   }
   function workHoursCalc(month, opt = {}) {
     const rows = whRows(opt.rows || (S.att && S.att.rows));
@@ -76,8 +97,7 @@
     const [apps, hol] = await Promise.all([Promise.race([loadApps().catch(() => null), wait(12000).then(() => null)]), typeof GW.holidays === 'function' ? Promise.race([GW.holidays({from: d8(mon), to: d8(end)}).catch(() => null), wait(8000).then(() => null)]) : null]);
     if (!apps || currentKey !== owner) return null;
     const rows = new Map(whRows(S.att && S.att.rows).map(r => [r.date, r]));
-    let miss = 0;
-    for (let d = mon; d <= end; d = attShiftIso(d, 1)) if (!rows.has(d8(d)) && (myAppInfos(d8(d)) || []).some(x => !x.pending && (!x.start || x.start === d8(d)) && /휴일근무|연장근무|조기근무|시간외|근무일대체|휴일대체/.test(x.item || ''))) miss++;
+    const miss = whNoRow([...rows.values()], mon, end).length;
     const w = R.workWeekTo({mon: d8(mon), until: d8(end), infosOf: myAppInfos, rows: [...rows.values()], holidays: [...(Array.isArray(hol) ? hol : []), ...whHolidays(month)], today: d8(attShiftIso(end, 1)), punchOf: d => { const r = rows.get(d); return r ? {come: r.come || '', leave: r.leave || ''} : null; }, marks: (S.settings && S.settings.whMarks) || {}});
     return w && {...w, unsure: w.unsure + miss, miss, end, ...(Array.isArray(hol) ? {} : {noHol: true})}; // noHol: 재단 휴일 목록을 읽지 못해 법정 공휴일만 뺐다
   }
@@ -167,7 +187,7 @@
     ].filter(Boolean);
     return `${head.replace('class="wh"', `class="wh${anim ? ' wh-anim' : ''}" data-hl="${whUi.hl}"`)}<div class="wh-head"><div class="wh-ttl"><h2>주차별 근무시간</h2><span class="wh-month">${esc(month.slice(0, 4))}년 ${Number(month.slice(4, 6))}월</span>${tip('주를 누르면 일별로 펼쳐집니다.\n점선은 주 40시간입니다.\n항목 알약을 누르면 그 항목만 강조됩니다.\n\n' + notes.join('\n'), 'l')}</div><div class="wh-acts"><button class="btn sm ${whUi.hl === '' ? 'on' : ''}" data-act="whHl" data-v="all" aria-pressed="${whUi.hl === ''}">전체 보기</button><span class="wh-tog wh-view" role="group" aria-label="보기 방식">${[['card', '카드'], ['table', '표']].map(([m, n]) => `<button class="${view === m ? 'on' : ''}" data-act="whView" data-v="${m}" aria-pressed="${view === m}">${n}</button>`).join('')}</span><button class="btn sm" data-act="whXlsx" data-v="${esc(month)}">${ic('down')}엑셀 내려받기</button><button class="btn sm" data-act="whRich" data-v="${esc(month)}">한글·워드용 복사</button><button class="btn sm" data-act="whTsv" data-v="${esc(month)}">탭으로 복사</button></div></div>
 <div class="wh-kpis"><div class="wh-total"><span>총 근무시간</span><b>${t.total || '-'}</b><small>시간 · 주평균 ${(t.total / r.weeks.length).toFixed(1).replace(/\.0$/, '')}</small>${r.ahead ? `<em class="wh-ahead">내일 이후 예정 ${r.ahead}시간 포함</em>` : ''}</div><div class="wh-chips" role="group" aria-label="항목별 합계(시간)">${chips}</div></div>
-${view === 'table' ? whTableHtml(r) : `<div class="wh-weeks">${rows}</div>`}${checks}<div class="wh-why-pop" role="tooltip" hidden></div></section>`;
+${view === 'table' ? whTableHtml(r) : `<div class="wh-weeks">${rows}</div>`}${whEdgeNote(r)}${checks}<div class="wh-why-pop" role="tooltip" hidden></div></section>`;
   }
   // 내려받기·복사한 표에는 예정 표시가 없으므로 합계에 섞인 예정 시간을 알려 준다
   const whAheadMsg = (r, msg) => r && r.ahead ? `${msg} 내일 이후 예정 ${r.ahead}시간이 들어 있으니 실적으로 낼 때는 다시 확인해 주세요.` : msg;
