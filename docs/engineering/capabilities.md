@@ -240,6 +240,7 @@
 | `approvalPage` | `list_approvals` |
 | `approvalFallback` | 다른 조회의 재료로만 씁니다. |
 | `docPreview` | 파일·본문은 비서 화면에서만 엽니다. |
+| `approvalDocument` | 개인 KPI 월마감 검토함에서 결재함의 완료 원문과 붙임을 조회합니다. |
 | `frequentForms` | 다른 조회의 재료로만 씁니다. |
 | `findReply` | `check_sent_reply` |
 | `mailDetail` | 파일·본문은 비서 화면에서만 엽니다. |
