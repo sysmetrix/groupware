@@ -6,45 +6,45 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | policy | outlook | monitor |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 9 | 44 | 20 | 4 | 16 | 46 | 6 | 14 | 15 | 21 | 8 |  | 4 |
-| **home** | 42 | · | 17 | 10 | 3 | 5 | 4 | 1 | 1 | 5 |  | 2 | 3 |  |
+| **core** | · | 10 | 44 | 20 | 4 | 16 | 46 | 6 | 14 | 15 | 21 | 8 |  | 4 |
+| **home** | 46 | · | 17 | 10 | 3 | 5 | 4 | 1 | 1 | 6 |  | 2 | 3 |  |
 | **todo** | 54 | 7 | · |  |  | 3 | 10 | 2 | 1 |  |  | 1 |  |  |
 | **schedule** | 37 | 3 | 2 | · |  |  | 2 |  | 2 | 3 |  |  |  |  |
 | **attendance** | 43 | 4 |  | 11 | · |  | 4 | 4 | 1 | 2 |  |  |  |  |
 | **budget** | 44 | 2 | 8 | 1 |  | · | 3 | 16 | 1 | 2 |  |  |  |  |
-| **work** | 63 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |
+| **work** | 64 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |
 | **drafting** | 25 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |  |
 | **chat** | 50 | 5 | 12 | 10 | 7 | 4 | 21 | 11 | 3 | · | 4 |  |  | 2 |
 | **settings** | 62 | 2 | 2 | 6 |  | 1 |  |  | 1 | 17 | · |  | 1 |  |
 | **policy** | 23 | 2 | 1 |  |  |  |  |  |  |  | 2 | · | 1 |  |
-| **outlook** | 10 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |  |
+| **outlook** | 11 | 2 |  |  |  |  |  |  |  |  |  | 3 | · |  |
 | **monitor** | 25 | 1 | 5 | 2 |  | 1 |  |  | 1 | 3 |  |  |  | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 1036: 다른 영역 540, 같은 영역 다른 파일 389, 같은 파일 68, 조각 밖 39.
+전체 1051: 다른 영역 546, 같은 영역 다른 파일 396, 같은 파일 69, 조각 밖 40.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 166 | 109 | 45 | 2 | 10 |
-| home | 63 | 54 | 6 | 1 | 2 |
-| todo | 139 | 46 | 80 | 10 | 3 |
+| core | 169 | 112 | 45 | 2 | 10 |
+| home | 66 | 54 | 8 | 1 | 3 |
+| todo | 145 | 46 | 85 | 11 | 3 |
 | schedule | 31 | 28 | 2 | 1 | 0 |
 | attendance | 85 | 34 | 50 | 0 | 1 |
-| budget | 96 | 50 | 33 | 13 | 0 |
-| work | 64 | 38 | 12 | 7 | 7 |
+| budget | 97 | 51 | 33 | 13 | 0 |
+| work | 65 | 39 | 12 | 7 | 7 |
 | drafting | 36 | 21 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 185 | 84 | 84 | 15 | 2 |
 | settings | 50 | 41 | 5 | 1 | 3 |
 | policy | 82 | 15 | 61 | 0 | 6 |
-| outlook | 6 | 4 | 0 | 0 | 2 |
+| outlook | 7 | 5 | 0 | 0 | 2 |
 | monitor | 9 | 7 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (207)
+## 뼈대(core)가 기능 영역을 부르는 곳 (208)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -96,7 +96,8 @@
 | `homeLiveTick` | home/home-view.js | core/motion.js |
 | `homeNowMin` | home/home-view.js | core/motion.js |
 | `homePartialRefresh` | home/home-view.js | core/views.js |
-| `homeRailFit` | home/home-rail-view.js | core/shell.js, core/timers-keys.js |
+| `homeRailFit` | home/home-rail-view.js | core/shell.js, core/timers-keys.js, core/views.js |
+| `nameBlindToggle` | home/name-blind.js | core/timers-keys.js |
 | `refreshQueue` | home/today.js | core/events.js |
 | `vHome` | home/home-view.js | core/views.js |
 | `vToday` | home/today.js | core/views.js |
@@ -112,7 +113,7 @@
 | `polMemoInput` | policy/modes.js | core/events.js |
 | `polSecChange` | policy/modes.js | core/events.js |
 | `vPolicy` | policy/modes.js | core/views.js |
-| `allowed` | safety/governance.js | core/overlays.js, core/views.js |
+| `allowed` | safety/governance.js | core/changelog.js, core/overlays.js, core/views.js |
 | `autoUpdate` | safety/governance.js | core/lifecycle.js |
 | `autoUpdateApply` | safety/governance.js | core/lifecycle.js |
 | `checkUpdate` | safety/governance.js | core/lifecycle.js |
@@ -262,7 +263,7 @@
 
 ### home: 홈: 먼저 할 일, 오늘 현황(핵심 4), 홈 카드
 
-공개 이름 19개.
+공개 이름 20개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
@@ -277,6 +278,7 @@
 | `homePartialRefresh` | home/home-view.js | budget, core, schedule, settings, todo |
 | `homeRailFit` | home/home-rail-view.js | core |
 | `homeReplaceHtml` | home/home-view.js | chat, todo |
+| `nameBlindToggle` | home/name-blind.js | core |
 | `refreshQueue` | home/today.js | core, todo |
 | `shortWhen` | home/today.js | work |
 | `todayQueue` | home/today.js | todo |
@@ -591,13 +593,14 @@
 
 ### chat: 비서 대화·AI: 대화 화면, 엔진, 도구, 이해 기능, AI 지시창
 
-공개 이름 46개.
+공개 이름 47개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `aiAsk` | chat/ai.js | core |
 | `aiConnected` | chat/ai.js | settings |
 | `aiConsentIds` | chat/ai.js | drafting |
+| `aiNameMask` | chat/ai.js | home |
 | `aiOnUserSwitch` | chat/ai.js | core |
 | `aiReady` | chat/ai.js | drafting |
 | `aiSaveKey` | chat/ai.js | core |

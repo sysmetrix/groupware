@@ -29,6 +29,7 @@
   const pendingTimer = setInterval(autoApplyPending, 1000);
   const onDocKey = e => {
     if (e.altKey && e.code === 'Backquote') { e.preventDefault(); e.stopPropagation(); if (!S.open) open(); else closeAsk(); return; }
+    if (S.open && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyN' && S.view === 'home' && typeof nameBlindToggle === 'function') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) nameBlindToggle(); return; } // 급히 가릴 때를 위해 입력 중이거나 창이 떠 있어도 듣는다
     if (S.open) handleKey(e);
   };
   document.addEventListener('keydown', onDocKey, true);

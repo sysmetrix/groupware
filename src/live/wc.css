@@ -2400,6 +2400,11 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 
 /* v1.81 홈 재정리(디자인 평가 반영): 상자 대신 가는 선, 제목은 상황 한 문장, 동작은 한 모양, 좁은 화면에서도 두 단 */
 .wc #hm .hm-head{margin:0 0 14px}
+.wc .nb-btn{float:right;margin:-6px 0 0 12px}
+.wc .nb-btn.on{background:var(--accent-soft);color:var(--accent-text)}
+::highlight(bwyfgw-name){color:transparent;background-color:var(--line)}
+.wc.nb-on ::selection{color:transparent}
+.wc.nb-wait:has(#hm) :is(.hm-eyebrow,#hmLive,.hm3-grid,#acct,#gsearch,#srchPop,#overlay>*,#pane),.wc.nb-on [data-nb]{filter:blur(7px)}
 .wc #hm .hm-eyebrow{font-size:13px;font-weight:500;color:var(--muted)}
 .wc #hm .hm-headline{margin:6px 0 0;font-size:24px;font-weight:700;letter-spacing:-.03em;line-height:1.3;color:var(--fg)}
 .wc #hm .hm-headline.hm-tone-urgent{color:var(--fg)}

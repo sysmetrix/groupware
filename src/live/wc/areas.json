@@ -12,7 +12,7 @@
         "actionRow",
         "homeData",
         "homeHm",
-        "homeRailFit",
+        "homeRailFit", "nameBlindToggle",
         "homeLiveTick",
         "homeNowMin",
         "homeInfoKick",
@@ -324,7 +324,7 @@
       "exports": [
         "CHAT_AUTO_BLOCK",
         "CHAT_TOOLS",
-        "aiAsk",
+        "aiAsk", "aiNameMask",
         "aiConnected",
         "aiConsentIds",
         "aiOnUserSwitch",

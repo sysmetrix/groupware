@@ -103,6 +103,7 @@
     "core/date-picker.js",
     "budget/etax.js",
     "budget/expense-audit.js",
+    "home/name-blind.js",
     "home/home-cards.js",
     "home/home-rail.js",
     "attendance/work-hours.js",

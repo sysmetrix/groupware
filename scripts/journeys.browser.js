@@ -140,6 +140,18 @@
   check('대화창 닫기를 누르면 다시 숨음', !$('.hm3-chat') && !!$('#hm'));
 
   // ---------- 업무 흐름(v1.250): 단마다 합이 같고, 칸을 누르면 그 일만 남으며, 방금 물은 조회가 담당 칸과 기록에 남는가 ----------
+  journey = '홈의 이름 가리기';
+  {
+    await nav('home');
+    const key = () => document.dispatchEvent(new KeyboardEvent('keydown', {key: 'n', code: 'KeyN', altKey: true, bubbles: true, cancelable: true}));
+    const people = /김하늘|이도윤|오세린|최유나|박서준/g, bare = () => { const on = [...(CSS.highlights.get('bwyfgw-name') || [])], out = [], tw = document.createTreeWalker($('#wc'), NodeFilter.SHOW_TEXT); for (let n; (n = tw.nextNode());) for (const m of n.data.matchAll(people)) if (!on.some(r => r.startContainer === n && r.startOffset <= m.index && r.endOffset >= m.index + m[0].length)) out.push(n.data.slice(0, 30)); for (const e of $$('#wc [title], #wc [data-tip]')) for (const k of ['title', 'data-tip']) if ((e.getAttribute(k) || '').match(people)) out.push(e.getAttribute(k).slice(0, 30)); return out; };
+    const btn = () => $('#main [data-act="nameBlind"]'), all = bare().length;
+    click(btn()); await until(() => /이름 보이기/.test(text(btn())), 5000);
+    check('[이름 가리기]를 누르면 홈과 머리줄의 이름이 모두 덮임', all > 0 && bare().length === 0, all + ' / ' + bare().join(' | '));
+    key(); await wait(200);
+    check('Alt+N을 누르면 이름이 다시 보임', /이름 가리기/.test(text(btn())) && bare().length === all, text(btn()));
+  }
+
   journey = '업무 흐름';
   await nav('monitor'); await until(() => $$('#monCols .mon-n').length > 12, 4000); await wait(900);
   const monN = c => [...$$(`#monCols .mon-c-${c} .mon-n > i`)].reduce((n, e) => n + (Number(e.dataset.n) || 0), 0), monOn = () => $$('#monWire path.on:not(.run):not(.was)').length;
