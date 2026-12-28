@@ -356,11 +356,11 @@ export function tdNextStart(t = {}, due = '') {
   if (!tdValidIso(t.start || '') || !tdValidIso(t.due || '') || !tdValidIso(due) || t.start >= t.due) return '';
   return tdFromNum(tdDayNum(due) - (tdDayNum(t.due) - tdDayNum(t.start)));
 }
-/** 미룰 날: 다음 근무일. 내일이 근무일이면 '내일로', 아니면 '12/28로'처럼 날짜로 부른다. */
+/** 미룰 날: 다음 근무일. 내일이 근무일이면 '익일로', 아니면 '12/28로'처럼 날짜로 부른다. */
 export function tdLaterDay(today, holidays = []) {
-  if (!tdValidIso(today || '')) return {due: '', label: '내일로'};
+  if (!tdValidIso(today || '')) return {due: '', label: '익일로'};
   const tm = tdFromNum(tdDayNum(today) + 1), due = tdNextDue({f: 'wd'}, today, holidays) || tm;
-  return {due, label: due === tm ? '내일로' : tdMd(due) + '로'};
+  return {due, label: due === tm ? '익일로' : tdMd(due) + '로'};
 }
 // 반복 묶음(sid)마다 가장 늦은 회차만 본다. 그 회차가 끝났고 반복 규칙이 있으며 다음 회차 표시(nx)·멈춤(stop)이 없을 때만 다음 회차를 만든다.
 // 같은 묶음에 열린 회차가 하나라도 있으면 만들지 않는다(사용자가 지운 경우·예전 회차의 표시 실패로 중복 생성하지 않게).

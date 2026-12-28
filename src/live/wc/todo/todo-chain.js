@@ -4,7 +4,7 @@
 
   const todoChainMd = d => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '');
   function todoChainNow(x) {
-    if (x.src !== 'todo') return [`${x.who || '나'}${/담당|미룸|불가/.test(x.who) ? '' : ' 차례'}`, x.what.replace(/^(?:내가 (?:올린|접수한)|상신|접수) 문서 /, '')];
+    if (x.src !== 'todo') return [`${x.who || '나'}${/담당|보류|불가/.test(x.who) ? '' : ' 차례'}`, x.what.replace(/^(?:내가 (?:올린|접수한)|상신|접수) 문서 /, '')];
     return [x.left === null ? '기한 없음' : x.left < 0 ? `${-x.left}일 경과` : x.left === 0 ? '오늘까지' : `${x.left}일 남음`, [x.kind, x.due ? todoChainMd(x.due) + '까지' : ''].filter(Boolean).join(' · ')];
   }
   /** 그 줄의 할 일에 넣은 관계자. */

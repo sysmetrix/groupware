@@ -55,7 +55,7 @@
       dlg.querySelector('.rpt-head-main').append(reference);
     }
     let manual = false, changed = false;
-    const fillFromPlan = () => inputs.forEach((x, i) => { if (!x.value && !x.dataset.typed && pf[i] && !holdBack(i, pf[i])) { x.value = pf[i]; x.dataset.fromPlan = '1'; x.classList.add('from-plan'); x.title = '계획서 값입니다. 실제와 다르면 고치세요.'; } });
+    const fillFromPlan = () => inputs.forEach((x, i) => { if (!x.value && !x.dataset.typed && pf[i] && !holdBack(i, pf[i])) { x.value = pf[i]; x.dataset.fromPlan = '1'; x.classList.add('from-plan'); x.title = '계획서 값입니다. 실제와 다르면 수정하세요.'; } });
     fillFromPlan();
     body.readOnly = reading; // 읽기 전 본문을 고치면 늦게 온 값과 어긋나므로, 다 읽을 때까지 본문은 잠근다
     let planNow = plan;
@@ -70,7 +70,7 @@
       if (!manual) body.value = model().text;
       const fromPlan = inputs.filter(x => x.dataset.fromPlan === '1').length;
       status.textContent = (reading ? '계획서를 조회 중 · ' : '') + (manual ? '직접 편집 중 · ' : '') + (manual && attached().length > 1 ? '붙임 줄은 직접 맞추세요 · ' : '') + (changed ? '실적 변경을 본문에 다시 반영하세요.' : ((fromPlan ? '계획서 값 그대로인 칸 '+fromPlan+'개 · ' : '') + '미입력 ' + inputs.filter(x => !x.value.trim()).length + '개 · 원문 대조 필요'));
-      const blanks = typeof R.draftBlankCount === 'function' ? R.draftBlankCount(body.value) : 0; if (blanks) status.textContent += ` · ○ ${blanks}곳을 실제 값으로 바꾸세요`;
+      const blanks = typeof R.draftBlankCount === 'function' ? R.draftBlankCount(body.value) : 0; if (blanks) status.textContent += ` · ○ ${blanks}곳을 실제 값으로 수정하세요`;
     };
     // 단추([반영], AI 초안)로 채운 값도 적던 내용으로 본다: 뒤로 가기가 묻지 않고 닫지 않게(core/events.js overlayDiscardAsk)
     const markTyped = () => { if (dlg.parentElement?.dataset) dlg.parentElement.dataset.touched = '1'; };
@@ -78,7 +78,7 @@
     inputs.forEach(x => x.addEventListener('input', update));
     const bindChips = () => {
       for (const btn of dlg.querySelectorAll('[data-suggestion]')) btn.onclick = () => { const x = sug[Number(btn.dataset.suggestion)]; inputs[x.index].value = x.value; update({target: inputs[x.index]}); };
-      for (const b of dlg.querySelectorAll('[data-bud]')) b.onclick = () => { const k = /^plan(\d)$/.exec(b.dataset.bud || ''), i = k ? Number(k[1]) : 3; inputs[i].value = k ? pf[i] : spentText; update({target: inputs[i]}); if (k) { inputs[i].dataset.fromPlan = '1'; inputs[i].classList.add('from-plan'); inputs[i].title = '계획서 값입니다. 실제와 다르면 고치세요.'; show(); } };
+      for (const b of dlg.querySelectorAll('[data-bud]')) b.onclick = () => { const k = /^plan(\d)$/.exec(b.dataset.bud || ''), i = k ? Number(k[1]) : 3; inputs[i].value = k ? pf[i] : spentText; update({target: inputs[i]}); if (k) { inputs[i].dataset.fromPlan = '1'; inputs[i].classList.add('from-plan'); inputs[i].title = '계획서 값입니다. 실제와 다르면 수정하세요.'; show(); } };
     };
     bindChips();
     // 늦게 온 계획서 본문·실적 자료는 적던 칸을 건드리지 않고 빈 칸·단추·자료 목록만 다시 채운다.
@@ -97,7 +97,7 @@
     const attachBox = dlg.querySelector('#rptAttachBox'), moreIn = dlg.querySelector('#rptMore');
     const drawAttach = (say = '') => {
       if (!attachBox) return;
-      attachBox.innerHTML = (attach.length ? `<p class="rpt-scope">기안에 붙임으로 올릴 파일 ${attached().length}개</p>` : '') + attach.map((x, i) => `<label class="rpt-meta-chk"><input type="checkbox" data-att="${i}"${x.on ? ' checked' : ''}><span>${esc(x.file.name)} (${draftFileSize(x.file.size)})${x.report ? ' · 읽은 보고서' : ''}</span></label>`).join('') + (say ? `<p class="rpt-ai-err">${esc(say)}</p>` : '');
+      attachBox.innerHTML = (attach.length ? `<p class="rpt-scope">기안에 붙임으로 올릴 파일 ${attached().length}개</p>` : '') + attach.map((x, i) => `<label class="rpt-meta-chk"><input type="checkbox" data-att="${i}"${x.on ? ' checked' : ''}><span>${esc(x.file.name)} (${draftFileSize(x.file.size)})${x.report ? ' · 확인한 보고서' : ''}</span></label>`).join('') + (say ? `<p class="rpt-ai-err">${esc(say)}</p>` : '');
       for (const c of attachBox.querySelectorAll('[data-att]')) c.onchange = () => { attach[Number(c.dataset.att)].on = c.checked; markTyped(); drawAttach(); show(); attachBox.querySelector(`[data-att="${c.dataset.att}"]`)?.focus(); };
     };
     const sameFile = (x, y) => x.name.normalize('NFC') === y.name.normalize('NFC');
@@ -111,9 +111,9 @@
     const useReport = async (file, force = false) => {
       if (!file || !fileNote) return;
       if (!force && manual && !confirm('직접 편집한 본문을 보고서 값으로 다시 만들까요?')) return;
-      setAttach(null); fileNote.innerHTML = '<p class="muted"><span class="spin"></span> 보고서를 읽는 중…</p>';
+      setAttach(null); fileNote.innerHTML = '<p class="muted"><span class="spin"></span> 보고서를 확인 중…</p>';
       if (reading) await planReady;
-      let lines, ov2; try { lines = await reportFileLines(file); ov2 = R.reportOverview(lines); } catch (e) { if (dlg.isConnected) fileNote.innerHTML = `<p class="rpt-ai-err">${esc(e.message || '보고서를 읽지 못했습니다.')} 지금 값은 그대로 두었습니다.</p>`; return; }
+      let lines, ov2; try { lines = await reportFileLines(file); ov2 = R.reportOverview(lines); } catch (e) { if (dlg.isConnected) fileNote.innerHTML = `<p class="rpt-ai-err">${esc(e.message || '보고서를 확인하지 못했습니다.')} 지금 값은 그대로 두었습니다.</p>`; return; }
       if (!dlg.isConnected) return;
       if (ov2.items.length < 3) { setAttach(file); fileNote.innerHTML = '<p class="rpt-ai-err">보고서에서 ‘사업 개요’의 항목을 찾지 못했습니다. 지금 값은 그대로 두었으니 직접 입력해 주세요.</p>'; return; }
       // 다른 사업의 보고서로 채우면 사실과 다른 기안이 되므로, 채우기 전에 묻는다.
@@ -125,19 +125,19 @@
       setAttach(file); planNow = {...plan, body: R.applyReport(plan.body, ov2.items)};
       const next = R.planFacts(planNow.body), warn = [];
       const given = inputs.map((x, i) => (ov2.items.find(o => R.planFactIndex(o.label) === i) || {}).value || '');
-      inputs.forEach((x, i) => { const keep = !given[i] && holdBack(i, next[i]); x.value = next[i] && !keep ? R.planEstimateBlank(next[i]) : ''; const same = !keep && next[i] && next[i] === (R.planFacts(plan.body)[i] || ''); if (same) x.dataset.fromPlan = '1'; else delete x.dataset.fromPlan; x.classList[same ? 'add' : 'remove']('from-plan'); x.title = same ? '계획서와 같은 값입니다.' : '보고서에서 읽은 값입니다.'; });
+      inputs.forEach((x, i) => { const keep = !given[i] && holdBack(i, next[i]); x.value = next[i] && !keep ? R.planEstimateBlank(next[i]) : ''; const same = !keep && next[i] && next[i] === (R.planFacts(plan.body)[i] || ''); if (same) x.dataset.fromPlan = '1'; else delete x.dataset.fromPlan; x.classList[same ? 'add' : 'remove']('from-plan'); x.title = same ? '계획서와 같은 값입니다.' : '보고서에서 확인한 값입니다.'; });
       const amt = R.wonIn(given[3]);
       if (amt !== null && ov2.totals.length && !ov2.totals.includes(amt)) warn.push(`개요의 예산 ${won(amt)}이 보고서 표의 합계(${ov2.totals.slice(0, 3).map(won).join(', ')})와 다릅니다.`);
       if (amt !== null && spent && amt !== spent.sum) warn.push(`개요의 예산 ${won(amt)}이 결재된 지출결의서 합계 ${won(spent.sum)}과 다릅니다.${spent.wait ? ` 결재 중 ${spent.wait}건이 있습니다.` : ''}`);
       if (alien) warn.unshift('이 계획서와 다른 사업의 보고서일 수 있습니다. 파일을 확인하세요.');
       const other = inputs.map((x, i) => [i, given[i]]).filter(([i, v]) => v && v.replace(/\s/g, '') !== inputs[i].value.replace(/\s/g, '') && !(i === 2 && v.replace(/\s*\(?※.*$/, '') === inputs[i].value));
-      fileNote.innerHTML = `<p class="rpt-ai-ok">${esc(file.name)}의 개요에서 ${ov2.items.length}개 항목을 읽어 채웠습니다.${amt !== null && !warn.length && (ov2.totals.length || spent) ? ' 예산은 합계와 맞습니다.' : ''}</p>`
+      fileNote.innerHTML = `<p class="rpt-ai-ok">${esc(file.name)}의 개요에서 ${ov2.items.length}개 항목을 확인해 채웠습니다.${amt !== null && !warn.length && (ov2.totals.length || spent) ? ' 예산은 합계와 맞습니다.' : ''}</p>`
         + (warn.length ? `<ul class="rpt-ai-notes">${warn.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') + other.map(([i, v]) => `<button type="button" class="rpt-sug-chip" data-rep="${i}">보고서의 ${labels[i].replace(/^실제\s*/, '')} 쓰기: ${esc(v.slice(0, 60))}${v.length > 60 ? '…' : ''}</button>`).join('');
       for (const b of fileNote.querySelectorAll('[data-rep]')) b.onclick = () => { const i = Number(b.dataset.rep); inputs[i].value = given[i]; update({target: inputs[i]}); b.remove(); };
       const from = dlg.querySelector('#rptFrom'); if (from) from.textContent = given[2] && given[3] ? '보고서의 인원·예산을 넣었습니다' : `보고서에서 ${[!given[2] && '인원', !given[3] && '예산'].filter(Boolean).join('·')}을 찾지 못했습니다`;
       manual = changed = false; markTyped(); show();
     };
-    // 한꺼번에 놓은 파일: 아직 읽은 보고서가 없으면 이름에 '결과보고'가 든 HWPX(없으면 첫 HWPX)를 보고서로 읽고, 나머지는 붙임으로만 둔다.
+    // 한꺼번에 놓은 파일: 아직 확인한 보고서가 없으면 이름에 '결과보고'가 든 HWPX(없으면 첫 HWPX)를 보고서로 읽고, 나머지는 붙임으로만 둔다.
     const takeFiles = l => {
       const hw = l.filter(x => /\.hwpx$/i.test(x.name)), main = attach.some(x => x.report) ? null : hw.find(x => /결과\s*보고/.test(x.name)) || hw[0] || (l.length === 1 && /\.hwp$/i.test(l[0].name) ? l[0] : null);
       const rest = l.filter(x => x !== main); if (rest.length) addMore(rest); if (main) return useReport(main);
@@ -165,11 +165,11 @@
         if (!dlg.isConnected || (consent && consent.owner !== S.userKey)) return;
         if (!r.ok) { aiBox.innerHTML = `<p class="rpt-ai-err">${esc(r.text || '초안을 만들지 못했습니다.')}</p>`; setTimeout(() => { if (dlg.isConnected) reset(); }, 4000); return; }
         // 기다리는 동안 실적이 바뀌었으면 이전 실적으로 만든 초안은 '칸에 넣기' 단추로만 보여 준다.
-        const put = () => { t.value = r.text; update({target: t}); t.classList.add('from-plan'); t.title = 'AI 팀 초안입니다. 실제와 다르면 고치세요.'; };
+        const put = () => { t.value = r.text; update({target: t}); t.classList.add('from-plan'); t.title = 'AI 팀 초안입니다. 실제와 다르면 수정하세요.'; };
         const edited = inputs.some((input, i) => input.value !== before[i]);
         if (!edited) put();
         const notes = [...(r.issues || []).map(x => '검토: ' + x), ...((r.unknown || []).length ? ['실적에서 찾지 못한 숫자: ' + r.unknown.join(', ')] : [])];
-        aiBox.innerHTML = (edited ? `<p class="rpt-ai-ok">입력한 실적이 바뀌어 자동으로 넣지 않았습니다. 다시 만들거나 확인 후 넣으세요</p><pre class="rpt-ai-pre">${esc(r.text)}</pre><button type="button" class="btn sm" id="rptAiPut">칸에 넣기</button> ` : `<p class="rpt-ai-ok">'주요 성과·특이사항' 칸에 AI 팀 초안을 넣었습니다. 실제와 맞는지 확인하고 고쳐 주세요.${r.trace ? ' · ' + esc(R.teamTraceSummary(r.trace)) : ''}</p>`) + `${notes.length ? `<ul class="rpt-ai-notes">${notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<button type="button" class="btn sm ghost" id="rptAiGo">다시 쓰기</button>`;
+        aiBox.innerHTML = (edited ? `<p class="rpt-ai-ok">입력한 실적이 변경되어 자동으로 넣지 않았습니다. 다시 만들거나 확인 후 넣으세요</p><pre class="rpt-ai-pre">${esc(r.text)}</pre><button type="button" class="btn sm" id="rptAiPut">칸에 넣기</button> ` : `<p class="rpt-ai-ok">'주요 성과·특이사항' 칸에 AI 팀 초안을 넣었습니다. 실제와 맞는지 확인하고 고쳐 주세요.${r.trace ? ' · ' + esc(R.teamTraceSummary(r.trace)) : ''}</p>`) + `${notes.length ? `<ul class="rpt-ai-notes">${notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<button type="button" class="btn sm ghost" id="rptAiGo">다시 쓰기</button>`;
         aiBox.querySelector('#rptAiGo').onclick = ask;
         const pb = aiBox.querySelector('#rptAiPut'); if (pb) pb.onclick = () => { put(); pb.remove(); };
       };

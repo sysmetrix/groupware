@@ -329,7 +329,7 @@ test('개인 ToDo 줄: 선택 상자는 요청할 때만, 내일로 버튼은 �
   assert.match(ctx.row({...t, done: true}), /data-act="tdToggle"[^>]*>완료 취소<\/button>/);
   assert.doesNotMatch(ctx.row({...t, canProgress: false}), /data-act="tdToggle"/);
   assert.match(ctx.row({...t, canProgress: false}), /미완료 · 변경 불가/);
-  assert.match(ctx.row(t), /data-act="tdLater"[^>]*aria-label="기한을 내일로: [^"]*"[^>]*>(?:<svg[\s\S]*?<\/svg>)?내일로<\/button>/);
+  assert.match(ctx.row(t), /data-act="tdLater"[^>]*aria-label="기한을 익일로 연기: [^"]*"[^>]*>(?:<svg[\s\S]*?<\/svg>)?익일로 연기<\/button>/);
   assert.match(ctx.row({...t, due: '2026-12-07'}), /data-act="tdLater"/);
   for (const x of [{due: '2026-12-09'}, {due: ''}, {readonly: true}, {done: true}]) assert.doesNotMatch(ctx.row({...t, ...x}), /data-act="tdLater"/, JSON.stringify(x));
 });

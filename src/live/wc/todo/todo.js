@@ -389,8 +389,8 @@
     const completion = t.done ? '완료 취소' : '완료 처리';
     const chk = t.canProgress ? `<button type="button" class="btn sm${t.done ? '' : ' done-btn'}" data-act="tdToggle" data-id="${esc(t.id)}" aria-label="${completion}: ${esc(t.title)}">${t.done ? '완료 취소' : `${ic('check')}완료`}</button>` : `<span class="td-fixed">${t.done ? '완료' : '미완료'} · 변경 불가</span>`;
     const pick = opts && opts.pick === true && !t.done && (t.canProgress || (typeof todoCanLater === 'function' && todoCanLater(t))) ? `<label class="task-pick"><input class="ck" type="checkbox" data-act="multi" data-k="td:${esc(t.id)}" ${S.multi?.has('td:' + t.id) ? 'checked' : ''} aria-label="선택: ${esc(t.title)} (여러 건 처리용)"></label>` : '';
-    const laterTo = typeof todoLaterDay === 'function' ? todoLaterDay().label : '내일로';
-    const later = typeof todoCanLater === 'function' && todoCanLater(t) ? `<button type="button" class="btn sm td-later" data-act="tdLater" data-id="${esc(t.id)}" aria-label="기한을 ${esc(laterTo)}: ${esc(t.title)}" title="기한을 ${esc(laterTo)}">${ic('cal')}${esc(laterTo)}</button>` : '';
+    const laterTo = typeof todoLaterDay === 'function' ? todoLaterDay().label : '익일로';
+    const later = typeof todoCanLater === 'function' && todoCanLater(t) ? `<button type="button" class="btn sm td-later" data-act="tdLater" data-id="${esc(t.id)}" aria-label="기한을 ${esc(laterTo)} 연기: ${esc(t.title)}" title="기한을 ${esc(laterTo)} 연기">${ic('cal')}${esc(laterTo)} 연기</button>` : '';
     const expanded = !!TD.expanded?.[t.id], panelId = `td-tree-${esc(t.id)}`;
     const toggle = cl.length ? `<button type="button" class="btn sm td-expand" data-act="tdExpand" data-id="${esc(t.id)}" aria-expanded="${expanded}" aria-controls="${panelId}" aria-label="${esc(t.title)} 체크리스트: ${cl.length}개 중 ${cd}개 완료"><span class="td-expand-label">체크리스트</span><span class="td-expand-count">${cd}/${cl.length}</span><span class="td-expand-chevron"></span></button>` : '';
     const items = cl.length ? `<div class="td-tree" id="${panelId}"${expanded ? '' : ' hidden'}><p class="td-tree-hint">체크하면 그룹웨어에 바로 저장됩니다.</p><ul class="td-tree-list" role="list" aria-label="하위 항목">${cl.map(c => todoChecklistItem(t, c, {inList: true})).join('')}</ul></div>` : '';
@@ -421,7 +421,7 @@
     if (TD.view !== 'list' || !TD.list || !S.multi?.size) return '';
     if (S.view === 'mytodo') { const on = new Set(todoFiltered().map(t => 'td:' + t.id)); for (const k of S.multi) if (String(k).startsWith('td:') && !on.has(k)) S.multi.delete(k); }
     const n = [...S.multi].filter(k => String(k).startsWith('td:')).length;
-    return n ? `<div class="batch"><b>${n}건 선택됨</b><button class="btn sm done-btn" data-act="batchTdDone">${ic('check')}완료</button><button class="btn sm" data-act="batchTdLater">기한을 ${esc(typeof todoLaterDay === 'function' ? todoLaterDay().label : '내일로')}</button><button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>` : '';
+    return n ? `<div class="batch"><b>${n}건 선택됨</b><button class="btn sm done-btn" data-act="batchTdDone">${ic('check')}완료</button><button class="btn sm" data-act="batchTdLater">기한을 ${esc(typeof todoLaterDay === 'function' ? todoLaterDay().label : '익일로')} 연기</button><button class="btn sm ghost" data-act="batchClear">선택 해제</button></div>` : '';
   }
   function todoRefreshList() { if (S.view === 'mytodo' && typeof riverWait === 'function' && riverWait()) return; const el = $('#tdList'); if (el) el.innerHTML = todoListHtml(); else if (S.view === 'today' && S.todoSrc !== 'gw' && typeof refreshQueue === 'function') refreshQueue(); const b = $('#tdBatch'); if (b) b.innerHTML = todoBatchHtml(); const st = $('#tdStatus'); if (st) st.innerHTML = todoStatusHtml(); }
   function todoStatusHtml() {

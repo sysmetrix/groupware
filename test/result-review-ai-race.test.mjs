@@ -65,7 +65,7 @@ test('AI 응답을 기다리며 참여 인원을 바꾸면 수동 반영만 제�
 
   assert.equal(review.inputs[4].value, '기존 성과');
   assert.match(review.body.value, /40명.*기존 성과/);
-  assert.match(review.aiBox.innerHTML, /입력한 실적이 바뀌어 자동으로 넣지 않았습니다\. 다시 만들거나 확인 후 넣으세요/);
+  assert.match(review.aiBox.innerHTML, /입력한 실적이 변경되어 자동으로 넣지 않았습니다\. 다시 만들거나 확인 후 넣으세요/);
   assert.match(review.aiBox.innerHTML, /<pre class="rpt-ai-pre">참여자 30명이 활동을 마쳤습니다\.<\/pre>/);
   const put = review.aiBox.querySelector('#rptAiPut');
   assert.ok(put);
