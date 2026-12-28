@@ -84,7 +84,7 @@ test('할 일 목록은 출처와 마감을 구분하고 필터 밖 선택을 �
   c.TD.list = [{title:'지난 건', due:'2026-11-23'}, {title:'오늘 건', due:day}, {title:'날짜 없는 건'}, {title:'끝낸 건', due:day, done:true}];
   c.S.multi.add('일반 문서'); c.S.multi.add('긴급 문서'); c.S.filter.level = 'urgent';
   const html = c.vToday();
-  assert.match(html, /그룹웨어 · 긴급[\s\S]*개인 · 기한 경과[\s\S]*지난 건[\s\S]*개인 · 오늘 마감[\s\S]*오늘 건/);
+  assert.match(html, /그룹웨어 · 급함[\s\S]*개인 · 기한 경과[\s\S]*지난 건[\s\S]*개인 · 오늘 마감[\s\S]*오늘 건/);
   assert.doesNotMatch(html, /날짜 없는 건|끝낸 건|일반 문서/);
   assert.match(html, /1건 선택됨/); assert.deepEqual([...c.S.multi], ['긴급 문서']);
   assert.match(html, /검색·필터 초기화/); assert.match(html, /그룹웨어 하나씩 처리/);
