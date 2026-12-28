@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {weeklyReport} from '../src/live/briefing.mjs';
 import {
-  reportRangeCalc, reportPeriodSummary, reportBudgetRows, reportNextItems, reportPolicyItems,
+  reportRangeCalc, reportPeriodSummary, reportFilterItems, reportBudgetRows, reportNextItems, reportPolicyItems,
   reportBuildStructured, reportParseForHwpx, reportBuildXlsxSheets, reportDiffLines, reportNativeBriefing,
 } from '../src/live/report-model.mjs';
 import {docExportReportHwpx, docExportXlsxSheets} from '../src/live/doc-export.mjs';
@@ -205,4 +205,21 @@ test('오늘 브리핑 한글·엑셀·복사 표에 가까운 기한과 관심 
   const cut = run(many, [day('k30', '서른한 번째 기한', 2), day('k0', '줄에 기한이 없는 일', 3)], []);
   assert.match(cut.h, /서른한 번째 기한/, '30건 뒤로 잘린 일의 기한은 복사 표에 남긴다'); assert.match(cut.h, /줄에 기한이 없는 일/);
   assert.equal(cut.t.rows.length, 32);
+});
+
+test('v1.269 개선: 개인 근태 문서(연가 신청 등) 제외 및 업무 계획서 보존 + 키워드 필터', () => {
+  const sum = reportPeriodSummary({
+    docs: [
+      {docId: '1', title: '연가 신청', date: '2026-12-03', form: '일반기안문', status: '결재완료'},
+      {docId: '2', title: '외출 신청', date: '2026-12-04', form: '외출신청서', status: '결재완료'},
+      {docId: '3', title: '직원 출장 관리 계획', date: '2026-12-05', form: '일반기안문', status: '결재완료', docNo: '기획-10'},
+      {docId: '4', title: '『청소년 동아리』 결과 보고', date: '2026-12-06', form: '일반기안문', status: '결재완료', docNo: '청사-22'},
+    ],
+    scope: 'mine', from: '2026-12-01', to: '2026-12-28',
+  });
+  assert.equal(sum.personalN, 2, '연가 신청·외출신청서는 개인 근태로 제외된다');
+  assert.equal(sum.total, 2, '실제 업무 문서(출장 관리 계획·결과 보고)만 집계된다');
+  assert.equal(reportFilterItems(sum.items, {q: '청사-22'}).length, 1);
+  assert.equal(reportFilterItems(sum.items, {q: '출장 관리'}).length, 1);
+  assert.equal(reportFilterItems(sum.items, {q: '없는단어'}).length, 0);
 });

@@ -421,8 +421,10 @@ export function planFacts(body = '') {
 // Plain-text weekly report draft (주간 업무 실적) from my submitted documents and receipts.
 /** 근태 신청 제목 앞의 날짜. 하루는 (12-24), 여러 날은 (01-04~01-08)로 온다. */
 const PERSONAL_DATE = /^\(\d{2}-\d{2}(?:\s*~\s*\d{2}-\d{2})?\)/;
+/** 제목 전체가 '연가 신청', '병가계'처럼 근태 신청뿐인 것(기안문으로 올려도 개인 사정이다). */
+const PERSONAL_TITLE = /^(?:연가|연차|반차|휴가|병가|공가|출장|외출|조퇴|시간외|연장근무|근무일대체)\s*(?:신청|계|원)서?$/;
 /** 휴가·출장·근무 신청은 개인 사정이라 업무 실적으로 세지 않는다. 양식은 종류마다 이름이 달라(연차휴가·기타휴가신청서 등) 끝말로 본다. 제목은 기안문·지출결의서가 아닐 때만 본다('병가 대체인력 운영계획' 같은 업무 문서를 빼지 않게). */
-export const isPersonalDoc = d => /(휴가|휴직|출장|외출|조퇴|근태|근무일\s*대체|(연장|시간외|휴일|대체|단축|유연|재택|조기)\s*근무)\s*신청서/.test(d.form || '') || (!/기안|지출|품의/.test(d.form || '') && PERSONAL_DATE.test(d.title || '') && /휴가|휴직|연차|반차|병가|공가|외출|조퇴|출장|시간외|대체\s*(휴가|근무)|근무일\s*대체|연장근무|단축근무/.test(d.title || ''));
+export const isPersonalDoc = d => /(휴가|연가|병가|공가|휴직|출장|외출|조퇴|근태|근무일\s*대체|(연장|시간외|휴일|대체|단축|유연|재택|조기)\s*근무)\s*신청서/.test(d.form || '') || PERSONAL_TITLE.test(stripPersonalDate(d.title)) || (!/기안|지출|품의/.test(d.form || '') && PERSONAL_DATE.test(d.title || '') && /휴가|휴직|연가|연차|반차|병가|공가|외출|조퇴|출장|시간외|대체\s*(휴가|근무)|근무일\s*대체|연장근무|단축근무/.test(d.title || ''));
 export const stripPersonalDate = t => String(t || '').replace(PERSONAL_DATE, '').trim();
 const reportMs = s => Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8));
 const reportDays = (from, to) => from && to ? Math.round((reportMs(to) - reportMs(from)) / 86400000) + 1 : 7;
@@ -496,7 +498,7 @@ function longReportLines({work, receipts, personal, extraLines, from, to}) {
   lines.push('', `○ 월별 기안 건수: ${[...months].map(([k, n], i) => `${cross && (!i || k.endsWith('01')) ? k.slice(0, 4) + '년 ' : ''}${+k.slice(4)}월 ${n}건`).join(', ')}${lost ? `, 날짜 미확인 ${lost}건` : ''}`);
   if (receipts.length) lines.push('', `○ 접수 처리 ${receipts.length}건: ${reportKindText(reportKinds(receipts))}`);
   if (personal.length) {
-    const n = new Map(), types = [[/출장/, '출장'], [/시간외|연장근무|휴일근무|조기근무/, '시간외근무'], [/근무일\s*대체/, '근무일 대체'], [/외출|조퇴/, '외출·조퇴'], [/휴가|연차|반차|병가|공가|휴직/, '휴가']];
+    const n = new Map(), types = [[/출장/, '출장'], [/시간외|연장근무|휴일근무|조기근무/, '시간외근무'], [/근무일\s*대체/, '근무일 대체'], [/외출|조퇴/, '외출·조퇴'], [/휴가|연가|연차|반차|병가|공가|휴직/, '휴가']];
     for (const d of personal) { const t = `${d.title || ''} ${d.form || ''}`, k = (types.find(x => x[0].test(t)) || [0, '기타'])[1]; n.set(k, (n.get(k) || 0) + 1); }
     lines.push('', `○ 복무 신청 ${personal.length}건: ${[...n].map(([k, c]) => `${k} ${c}건`).join(', ')}`);
   }

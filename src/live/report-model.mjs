@@ -229,6 +229,21 @@ export function reportPeriodSummary({docs = [], receipts = [], todos = [], deptD
   };
 }
 
+/** 실적·현황 목록을 버킷·사업·유형·검색어로 거른다(순수 함수). */
+export function reportFilterItems(items = [], {bucketSet = null, project = '', kind = '', q = ''} = {}) {
+  const kw = String(q || '').trim().toLowerCase();
+  return (items || []).filter(it => {
+    if (bucketSet && !bucketSet.has(it.id)) return false;
+    if (project && it.project !== project) return false;
+    if (kind && it.kind !== kind) return false;
+    if (kw) {
+      const hay = `${it.title || ''} ${it.project || ''} ${it.kind || ''} ${it.docNo || ''} ${it.from || ''} ${it.date || ''}`.toLowerCase();
+      if (!hay.includes(kw)) return false;
+    }
+    return true;
+  });
+}
+
 /** 관심 사업 예산 한 줄 목록 (행정 용어: 예산·집행·잔액·집행률·전액 집행·예산 초과). */
 export function reportBudgetRows(projects = [], settingsBudget = []) {
   const out = [];

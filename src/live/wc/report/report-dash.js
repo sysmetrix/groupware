@@ -1,16 +1,63 @@
-// GW 비서 · 흐름·보고 > 실적·현황 탭 (v1.258): 기간·범위(내 업무/우리 부서) 연동 인터랙티브 분석 + 드릴다운 + 보고서 담기.
+// GW 비서 · 흐름·보고 > 실적·현황 탭 (v1.269): 기간·범위(내 업무/우리 부서) 연동 인터랙티브 분석 + 검색 + 즉시 엑셀 + 보고서 담기.
 // 홈·근태·결재와 중복되던 정적 카드 4종을 없애고, 기간별 추진 추이·사업/기록물철 비중·예산 요약만 검정+청록 톤으로 보인다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
+
+  function reportDashFiltered(sum, w) {
+    const f = w.filter || {};
+    const bucketSet = f.bucket ? new Set((sum.buckets.find(b => b.id === f.bucket) || {}).itemIds || []) : null;
+    if (typeof R.reportFilterItems === 'function') return R.reportFilterItems(sum.items, {bucketSet, project: f.project, kind: f.kind, q: f.q});
+    const kw = String(f.q || '').trim().toLowerCase();
+    return sum.items.filter(it => (!bucketSet || bucketSet.has(it.id)) && (!f.project || it.project === f.project) && (!f.kind || it.kind === f.kind) && (!kw || `${it.title} ${it.project} ${it.kind} ${it.docNo} ${it.from}`.toLowerCase().includes(kw)));
+  }
+
+  function reportDashListInner(sum, w) {
+    const filtered = reportDashFiltered(sum, w);
+    w.lastFiltered = filtered;
+    const limit = w.showAll ? filtered.length : 40;
+    const shown = filtered.slice(0, limit);
+    if (!shown.length) return '<p class="muted">조건에 맞는 항목이 없습니다.</p>';
+    const rows = shown.map(it => {
+      const pinned = w.basket.has(it.id);
+      return `<li class="rp-li">
+        <div class="rp-li-main">${it.url ? `<button type="button" class="rp-li-link" data-act="rpOpenDoc" data-url="${esc(it.url)}" data-title="${esc(it.title)}"><b>${esc(it.title)}</b></button>` : `<b class="rp-li-t">${esc(it.title)}</b>`}
+          <span class="rp-li-sub">${esc([it.date, it.kind, it.project !== it.kind ? it.project : '', it.docNo, it.from, it.status].filter(Boolean).join(' · '))}</span>
+        </div>
+        <button type="button" class="btn sm ${pinned ? 'primary' : ''}" data-act="rpBasketToggle" data-k="${esc(it.id)}" aria-pressed="${pinned}">${pinned ? '담김' : '담기'}</button>
+      </li>`;
+    }).join('');
+    const more = filtered.length > 40
+      ? `<div class="rp-more-bar"><span class="muted">${w.showAll ? `전체 ${filtered.length}건 표시 중` : `최근 40건만 표시합니다(전체 ${filtered.length}건)`}</span><button type="button" class="btn sm ghost" data-act="rpListMore">${w.showAll ? '40건만 보기' : `전체 ${filtered.length}건 보기`}</button></div>`
+      : '';
+    return `<ul class="rp-list">${rows}</ul>${more}`;
+  }
+
+  function reportDashSyncList() {
+    const box = $('#rpListBody');
+    if (!box || S.view !== 'overview') return false;
+    const w = reportState(), {from, to} = w.range, c = w.cache;
+    const todos = typeof TD === 'object' && TD && Array.isArray(TD.list) ? TD.list : [];
+    const compName = typeof GW.context === 'function' ? (GW.context().compName || '') : '';
+    const sum = R.reportPeriodSummary({docs: c.docs || [], receipts: c.receipts || [], todos, deptDocs: c.dept || [], scope: w.scope, from, to, compName});
+    box.innerHTML = reportDashListInner(sum, w);
+    const cnt = $('#rpListCnt'), n = (w.lastFiltered || []).length;
+    if (cnt) cnt.textContent = `${n}건`;
+    const clr = $('[data-act="rpFilterClear"]');
+    const f = w.filter || {}, hasFilter = !!(f.bucket || f.project || f.kind || String(f.q || '').trim());
+    if (clr) clr.hidden = !hasFilter;
+    const xl = $('[data-act="rpDashXlsx"]'), addAll = $('[data-act="rpBasketAddShown"]');
+    if (xl) xl.disabled = !n;
+    if (addAll) { addAll.disabled = !n; addAll.textContent = `보이는 ${Math.min(n, 100)}건 담기`; }
+    return true;
+  }
 
   function vOverview() {
     const w = reportState(), {from, to} = w.range, c = w.cache, isDept = w.scope === 'dept';
     const yr = typeof R.kstNow === 'function' && R.kstNow(new Date()).m <= 2 ? ['lastyear', '지난해'] : ['year', '올해'];
     const presets = [['week', '이번 주'], ['last', '지난주'], ['month', '이번 달'], ['lastmonth', '지난달'], ['quarter', '이번 분기'], yr];
+    const presetBar = typeof segBar === 'function' ? segBar('조회 기간', 'wkPreset', presets, w.preset) : `<div class="acts">${presets.map(([v, t]) => `<button type="button" class="btn sm" data-act="wkPreset" data-v="${v}" aria-pressed="${w.preset === v}">${t}</button>`).join('')}</div>`;
     const head = pgh('흐름·보고');
     const toolbar = `<div class="rp-bar">
-      <div class="rp-bar-top">${segBar('보는 범위', 'rpScope', [['mine', '내 업무'], ['dept', '우리 부서']], w.scope)}
-        <div class="acts">${presets.map(([v, t]) => `<button type="button" class="btn sm" data-act="wkPreset" data-v="${v}" aria-pressed="${w.preset === v}">${t}</button>`).join('')}</div>
-      </div>
+      <div class="rp-bar-top">${segBar('보는 범위', 'rpScope', [['mine', '내 업무'], ['dept', '우리 부서']], w.scope)}${presetBar}</div>
       <div class="rp-dates">
         <div class="rp-date"><span class="muted">시작일</span>${typeof dateField === 'function' ? dateField('wkFrom', from, '시작일', {maxOf: 'wkTo'}) : `<input type="date" id="wkFrom" value="${esc(from)}" aria-label="시작일">`}</div>
         <div class="rp-date"><span class="muted">종료일</span>${typeof dateField === 'function' ? dateField('wkTo', to, '종료일', {minOf: 'wkFrom'}) : `<input type="date" id="wkTo" value="${esc(to)}" aria-label="종료일">`}</div>
@@ -35,6 +82,7 @@
       `${from} ~ ${to}`,
       isDept ? `부서문서함 완료 ${sum.total}건` : `기안 ${sum.total}건 (결재완료 ${sum.done} · 진행 ${sum.going})`,
       isDept && sum.skippedPrivate ? `근태 신청 ${sum.skippedPrivate}건 제외(개인 사정)` : '',
+      !isDept && sum.personalN ? `근태 신청 ${sum.personalN}건 제외` : '',
       !isDept && sum.receiptN ? `접수 처리 ${sum.receiptN}건` : '',
       !isDept && sum.todoDoneN ? `완료 할 일 ${sum.todoDoneN}건` : '',
       !isDept && c.partial ? '상신 1,000건 상한 도달(일부 누락 가능)' : '',
@@ -63,24 +111,19 @@
           <div class="rp-bgt-list">${budgetRows.slice(0, 6).map(b => `<button type="button" class="rp-bgt-row" data-act="goBudgetCode" data-v="${esc(b.code)}" data-p="${esc(b.project)}"><span class="rp-bgt-n">${esc(b.name)}</span><span class="rp-hbt" aria-hidden="true"><i class="${b.status === '예산 초과' ? 'over' : ''}" style="width:${Math.min(100, Math.max(0, b.rate))}%"></i></span><span class="rp-bgt-v"><b>${esc(b.rateText)}</b><small>잔액 ${won(b.balance)}원</small></span></button>`).join('')}</div>
         </section>` : '';
 
-    // ④ 드릴다운 목록 + 보고서 담기
-    const f = w.filter, hasFilter = !!(f.bucket || f.project || f.kind);
-    const bucketSet = f.bucket ? new Set((sum.buckets.find(b => b.id === f.bucket) || {}).itemIds || []) : null;
-    const filtered = sum.items.filter(it => (!bucketSet || bucketSet.has(it.id)) && (!f.project || it.project === f.project) && (!f.kind || it.kind === f.kind));
+    // ④ 드릴다운 목록 + 키워드 검색 + 즉시 엑셀 + 보고서 담기
+    const f = w.filter || {}, listBody = reportDashListInner(sum, w), filtered = w.lastFiltered || [];
+    const hasFilter = !!(f.bucket || f.project || f.kind || String(f.q || '').trim());
     const activeLabel = [f.bucket && (sum.buckets.find(b => b.id === f.bucket) || {}).label, f.project, f.kind].filter(Boolean).join(' · ');
     const listHtml = `<section class="rp-panel rp-panel-wide" aria-labelledby="rpLsH">
-      <div class="rp-ph"><h2 id="rpLsH">${hasFilter ? `${esc(activeLabel)} 목록` : '기간 실적 목록'} <span class="muted">${filtered.length}건</span></h2>
-        <div class="acts">${hasFilter ? '<button type="button" class="btn sm ghost" data-act="rpFilterClear">필터 초기화</button>' : ''}${filtered.length ? `<button type="button" class="btn sm" data-act="rpBasketAddShown">보이는 ${Math.min(filtered.length, 30)}건 모두 추가</button>` : ''}</div>
+      <div class="rp-ph"><h2 id="rpLsH">${activeLabel ? `${esc(activeLabel)} 목록` : '기간 실적 목록'} <span class="muted" id="rpListCnt">${filtered.length}건</span></h2>
+        <div class="rp-list-ctl">
+          <input type="search" id="rpSearch" class="inp rp-search" value="${esc(f.q || '')}" placeholder="제목·사업·문서번호 검색" aria-label="기간 실적 목록 검색" autocomplete="off">
+          <button type="button" class="btn sm ghost" data-act="rpFilterClear"${hasFilter ? '' : ' hidden'}>필터 초기화</button>
+          ${filtered.length ? `<button type="button" class="btn sm" data-act="rpDashXlsx">${typeof ic === 'function' ? ic('down') : ''}엑셀(XLSX)</button><button type="button" class="btn sm" data-act="rpBasketAddShown">보이는 ${Math.min(filtered.length, 100)}건 담기</button>` : ''}
+        </div>
       </div>
-      ${filtered.length ? `<ul class="rp-list">${filtered.slice(0, 40).map(it => {
-        const pinned = w.basket.has(it.id);
-        return `<li class="rp-li">
-          <div class="rp-li-main">${it.url ? `<button type="button" class="rp-li-link" data-act="rpOpenDoc" data-url="${esc(it.url)}" data-title="${esc(it.title)}"><b>${esc(it.title)}</b></button>` : `<b class="rp-li-t">${esc(it.title)}</b>`}
-            <span class="rp-li-sub">${esc([it.date, it.kind, it.project !== it.kind ? it.project : '', it.docNo, it.from, it.status].filter(Boolean).join(' · '))}</span>
-          </div>
-          <button type="button" class="btn sm ${pinned ? 'primary' : ''}" data-act="rpBasketToggle" data-k="${esc(it.id)}" aria-pressed="${pinned}">${pinned ? '담김' : '담기'}</button>
-        </li>`;
-      }).join('')}</ul>${filtered.length > 40 ? `<p class="muted">최근 40건만 표시합니다(전체 ${filtered.length}건).</p>` : ''}` : '<p class="muted">조건에 맞는 항목이 없습니다.</p>'}
+      <div id="rpListBody">${listBody}</div>
     </section>`;
 
     return `${head}${toolbar}<p class="ov-line" role="status">${esc(notes)}${isDept ? ' · 직원별 처리 건수는 비교하지 않습니다.' : ''}</p><div class="rp-grid">${trendHtml}${projHtml}${budgetHtml}${listHtml}</div>`;

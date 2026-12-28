@@ -49,7 +49,9 @@
     const p = $('#wkPeriod');
     if (p) { const label = reportPeriodNote(S.weekly, range); if (label !== p.textContent) p.textContent = label; p.classList.toggle('stale', /조회 기간과 다름|지난 초안/.test(label)); }
     const pv = $('#rpPreview');
-    if (pv) pv.innerHTML = weeklyHtml(S.weekly || '');
+    if (pv) pv.innerHTML = S.weekly.trim() ? weeklyHtml(S.weekly) : '<p class="muted">초안을 만들거나 입력하면 여기에 보고서 서식으로 보입니다.</p>';
+    const ln = $('#rpLen');
+    if (ln) ln.textContent = S.weekly.trim() ? `${S.weekly.trim().length.toLocaleString('ko-KR')}자 · 한글·인쇄 모양` : '한글·인쇄 모양';
     for (const el of root.querySelectorAll?.('[data-act="richWeekly"],[data-act="dlWeekly"],[data-act="dlWeeklyHwpx"],[data-act="dlWeeklyXlsx"],[data-act="dlWeeklyHtml"],[data-act="printWeekly"]') || []) el.disabled = !S.weekly.trim();
   }
 
@@ -60,7 +62,7 @@
         scope: 'mine', template: 'personal', editorMode: 'text',
         sources: {submitted: true, receipts: true, todos: true, budget: false, next: true, policy: false},
         basket: new Set(), excluded: new Set(), manual: [], manualDraft: '',
-        filter: {bucket: '', project: '', kind: ''},
+        filter: {bucket: '', project: '', kind: '', q: ''}, showAll: false,
         cache: {key: '', docs: null, receipts: null, dept: null, at: 0, partial: false, deptPartial: false, err: '', deptErr: '', routingPartial: false, routingCapped: false},
         built: null, aiBusy: false, aiDiff: null, aiErr: '',
       };
@@ -71,7 +73,7 @@
   function reportPreset(v) {
     const w = reportState();
     w.range = reportRange(v); w.preset = v;
-    w.filter = {bucket: '', project: '', kind: ''};
+    w.filter = {bucket: '', project: '', kind: '', q: ''}; w.showAll = false;
     const fr = $('#wkFrom'), to = $('#wkTo');
     if (fr) fr.value = w.range.from;
     if (to) to.value = w.range.to;
