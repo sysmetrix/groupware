@@ -187,7 +187,7 @@
     const m = $('#meta');
     if (!m) return;
     const reading = renderMeta(m);
-    if (typeof srchOwner === 'string' && srchOwner !== currentKey) srchClose(); // 앞 계정의 검색 후보를 남기지 않는다
+    if (typeof srchOwner === 'string' && srchOwner && srchOwner !== currentKey) { srchClose(); srchOwner = ''; const g = $('#gsearch'); if (g) g.value = ''; } // 앞 계정의 검색 후보와 쓰던 말을 남기지 않는다
     // v1.110.1 계정 칩: 지금 어느 계정으로 읽고 있는지 머리줄에서 바로 확인한다(이름·부서). 누르면 설정. 이름을 모르면 숨긴다.
     { const ac = $('#acct'), pr = S.raw && S.raw.principal, nm = pr && String(pr.name || '').trim(), dp = pr && String(pr.deptName || '').trim();
       if (ac) { if (!nm) { if (!ac.hidden) ac.hidden = true; } else { ac.hidden = false; const cst = S.error === 'SESSION' || (S.raw && S.raw.sessionExpired) ? 'err' : S.error ? 'warn' : ''; htmlSet(ac, `<span class="av"${cst ? ` data-st="${cst}"` : ''} aria-hidden="true">${esc(nm.slice(0, 1))}</span><span class="an">${esc(nm)}</span>`); attrSet(ac, 'aria-label', `${nm}${dp ? ', ' + dp : ''}, 내 정보·접속 상태 보기`); attrSet(ac, 'data-tip', `${nm}${dp ? ' · ' + dp : ''} · 내 정보·작업 내역·사용법`); } } }

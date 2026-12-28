@@ -54,7 +54,7 @@ test('P1-4: AI_SYSTEM 간접 인젝션 방어, 23-ai 미리보기 마스킹 일�
 test('P1-5: 760px 분할 창 헤더 반응형 및 vMyTodo 상시 힌트 툴팁 통합', async () => {
   const css = await read('src/live/wc.css');
   const todo = todoSource();
-  assert.match(css, /@media\(max-width:900px\)\{.*menuNew/);
+  assert.match(css, /@media \(max-width:640px\)\{.*menuNew/); // 900px 의 빠른 작업 규칙은 늘 덮여 쓰이지 않던 것이라 v1.272 에서 뺐다(화면 그림 동일)
   assert.doesNotMatch(todo, /<p class="muted td-hint">날짜를 쓰지 않으면/);
   assert.match(todo, /title="날짜를 쓰지 않으면/);
 });
