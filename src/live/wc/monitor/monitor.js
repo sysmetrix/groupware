@@ -190,7 +190,7 @@
     const year = (/^\d{4}/.exec(d.date || '') || [''])[0], r = peekRead('doc:' + d.id, async () => { const a = d.no ? await GW.docPreview({docNo: d.no, title: d.title, year}) : {found: false}; const b = a.found || !d.title || a.reason ? a : await GW.docPreview({title: d.title, year}); return b.found && !peekSame(b, d) ? {found: false} : b; });
     if (r.busy) return peekBusy; if (r.err) return `<p class="muted">본문을 조회하지 못했습니다. <button type="button" class="btn sm" data-act="fpRetry" data-v="${esc('doc:' + d.id)}">다시 조회</button></p>`;
     if (r.reason === 'incomplete') return `<p class="muted">검색 결과를 끝까지 확인하지 못해 본문을 보이지 않습니다. <button type="button" class="btn sm" data-act="fpRetry" data-v="${esc('doc:' + d.id)}">다시 조회</button></p>`;
-    if (!r.found || !r.text) return `<p class="muted">${esc(r.reason === 'ambiguous' ? '제목이 같은 문서가 여러 건이라 본문을 보이지 않습니다. 원문을 열어 확인해 주세요.' : r.found ? '통합검색에 본문이 없는 문서입니다. 원문을 열어 확인해 주세요.' : '통합검색에서 이 문서를 찾지 못했습니다(결재 중이거나 막 종결 문서일 수 있습니다). 원문을 열어 확인해 주세요.')}</p>`;
+    if (!r.found || !r.text) return `<p class="muted">${esc(r.reason === 'ambiguous' ? '제목이 같은 문서가 여러 건이라 본문을 보이지 않습니다. 원문을 열어 확인해 주세요.' : r.found ? '통합검색에 본문이 없는 문서입니다. 원문을 열어 확인해 주세요.' : '통합검색에서 이 문서를 찾지 못했습니다(결재 중이거나 막 종결된 문서일 수 있습니다). 원문을 열어 확인해 주세요.')}</p>`;
     const files = (r.files || []).map(f => f.name).filter(Boolean); return `<h3>본문</h3>${peekText(r.text)}${files.length ? `<h3>붙임 ${files.length}개</h3><ul class="fp-f">${files.slice(0, 8).map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`;
   }
   /** 내가 올린 문서가 결재선을 어디까지 지나갔는지. done: 끝난 문서면 전결로 지나가지 않은 줄을 뺀다. */
@@ -287,7 +287,7 @@
   }
   chatRegisterTool({
     name: 'get_workflow', label: '업무 흐름 확인', kind: 'read',
-    description: '그룹웨어의 일이 지금 어떤 상태이고 처리 주체인지(내 처리 대상, 대기 업무, 멈춘 일, 최근 7일에 종결 업무). changed: true면 사용자가 지난번 업무 흐름을 본 뒤 변동 사항(신규·처리자 변경·종결)만. stage: now(즉시 처리)|mine(처리할 일)|check(확인할 일)|other(대기 업무)|done(종결 업무), who: 대기 업무를 쥔 사람.',
+    description: '그룹웨어의 일이 지금 어떤 상태이고 처리 주체가 누구인지(내 처리 대상, 대기 업무, 멈춘 일, 최근 7일에 종결된 업무). changed: true면 사용자가 지난번 업무 흐름을 본 뒤 변동 사항(신규·처리자 변경·종결)만. stage: now(즉시 처리)|mine(처리할 일)|check(확인할 일)|other(대기 업무)|done(종결 업무), who: 대기 업무를 쥔 사람.',
     params: {type: 'object', properties: {stage: {type: 'string', enum: ['now', 'mine', 'check', 'other', 'done']}, who: {type: 'string'}, changed: {type: 'boolean'}, limit: {type: 'number'}}},
     run: async a => {
       if (!S.a) return chatNotReady();
