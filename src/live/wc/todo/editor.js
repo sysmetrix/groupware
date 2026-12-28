@@ -171,8 +171,8 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     const fill = (title, more) => {
       const [head, main, foot] = p.children;
       head.textContent = [kind, no].filter(Boolean).join(' · '); main.textContent = title || name || no; foot.textContent = [more, note].filter(Boolean).join(' · ');
-      const r = el.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight, up = r.bottom + 8 + h > innerHeight && r.top - 8 - h > 0;
-      p.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)).toFixed(0) + 'px'; p.style.top = (up ? r.top - 8 - h : r.bottom + 8).toFixed(0) + 'px';
+      const r = uiRect(el), v = uiRect(wcEl), w = p.offsetWidth, h = p.offsetHeight, up = r.bottom + 8 + h > v.bottom && r.top - 8 - h > 0;
+      p.style.left = Math.max(8, Math.min(r.left, v.right - w - 8)).toFixed(0) + 'px'; p.style.top = (up ? r.top - 8 - h : r.bottom + 8).toFixed(0) + 'px';
     };
     p.owner = el; el.setAttribute('aria-describedby', p.id); p.showPopover();
     const known = l ? todoLinkFull(l) : name;

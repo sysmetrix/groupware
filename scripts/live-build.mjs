@@ -111,6 +111,8 @@ export const EXTRA_MODULES = ['draft-model.mjs', 'draft-table.mjs', 'tool-share.
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
 const lf = s => s.replace(/\r\n?/g, '\n');
+// 글자 크기를 키우면 .wc 전체에 zoom이 걸려 vh·vw도 같은 배율로 커지고 창이 화면 밖으로 나간다. 싣기 전에 배율(--vz)로 나눠 새 규칙에도 저절로 적용한다.
+export const zoomViewportUnits = css => css.replace(/(?<![\w.-])(\d*\.?\d+)(dvh|dvw|vh|vw)(?![\w-])/g, 'calc($1$2/var(--vz,1))');
 
 const runner = `
 (() => {
@@ -532,7 +534,7 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
   if (wantChunk) { const plan = planPolicyChunk(parts, template, {packLongStrings, packCss}, model); if (plan) { parts = plan.mainParts; policyChunk = plan.chunk; } }
   const halves = template.split(PARTS_MARK);
   if (halves.length !== 2) throw new Error('work center parts were not assembled (workcenter.browser.js needs exactly one /*@WC_PARTS@*/ marker)');
-  const wcCss = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n+/g, '\n').replace(/^[ \t]+/gm, '').replace(/;\s+/g, ';').replace(/\{\s+/g, '{').replace(/\s+\}/g, '}')
+  const wcCss = zoomViewportUnits(css.replace(/\/\*[\s\S]*?\*\//g, '')).replace(/\n+/g, '\n').replace(/^[ \t]+/gm, '').replace(/;\s+/g, ';').replace(/\{\s+/g, '{').replace(/\s+\}/g, '}')
     // 규칙 사이 줄바꿈·마지막 세미콜론·쉼표/선택자 사이 공백은 뜻이 없다(문자열 안에 해당 문자가 없는지 하네스가 아니라 이 주석의 전제로 둔다: wc.css의 content 값에는 쉼표·콜론을 쓰지 않는다).
     .replace(/\}\n/g, '}').replace(/;\}/g, '}').replace(/,\s+/g, ',').replace(/\s*>\s*/g, '>').replace(/\s*\{/g, '{').replace(/:\s+/g, ':');
   const wcCssSlim = dropShadowedCss(wcCss);

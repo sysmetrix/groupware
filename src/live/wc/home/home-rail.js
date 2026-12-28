@@ -50,7 +50,7 @@
     if (g && g.id === e.pointerId) {
       if (!g.body.isConnected) { railDrag = null; homeRailSt.drag = false; return; } // 끄는 사이 띠가 다시 그려졌다
       if (g.axis) { railMove(e); return; }
-      g.dx = e.clientX - g.x;
+      g.dx = (e.clientX - g.x) / (typeof uiZoom === 'function' ? uiZoom() : 1);
       if (!g.on && Math.abs(g.dx) > 10) { g.on = homeRailSt.drag = true; g.body.setPointerCapture(e.pointerId); g.body.classList.add('drag'); railAt(null); }
       if (g.on) { g.lanes.style.transform = `translateX(${Math.max(-60, Math.min(60, g.dx * .5))}px)`; return; }
     }

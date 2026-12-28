@@ -114,7 +114,7 @@
   function srchPlace() {
     const pop = $('#srchPop'), box = root.querySelector('header .srch');
     if (!pop || pop.hidden || !box) return;
-    const hr = wcEl.getBoundingClientRect(), r = box.getBoundingClientRect(), w = Math.min(hr.width - 16, Math.max(r.width, 440));
+    const hr = uiRect(wcEl), r = uiRect(box), w = Math.min(hr.width - 16, Math.max(r.width, 440));
     pop.style.width = w + 'px';
     pop.style.left = Math.max(8, Math.min(r.left - hr.left, hr.width - w - 8)) + 'px';
     pop.style.top = r.bottom - hr.top + 6 + 'px';
@@ -233,6 +233,41 @@
 <p class="help-actions"><button class="btn primary" data-act="closeHelp">닫기</button><span class="muted">Esc로도 닫힙니다</span></p></div></div>`;
 
   }
+  // 글자 크기를 키우면 .wc 전체에 화면 배율(zoom)이 걸린다. 화면에서 잰 자리(getBoundingClientRect·clientX)는 화면 px이고
+  // style에 넣는 값은 .wc 안 px이라, 자리를 잴 때는 아래 두 함수로 배율을 나눠 맞춘다.
+  function uiZoom() { return (typeof wcEl === 'object' && wcEl && (wcEl.currentCSSZoom || Number(getComputedStyle(wcEl).zoom))) || 1; }
+  function uiRect(el) { const z = uiZoom(), b = el.getBoundingClientRect(); return {left: b.left / z, top: b.top / z, right: b.right / z, bottom: b.bottom / z, width: b.width / z, height: b.height / z}; }
+  // 누른 단추(anchor) 곁에 뜬 창을 놓는다. 실제 크기를 재서 화면 밖으로 나가지 않게 가두고, 아래가 좁으면 위로 뒤집고, 남는 높이만큼만 키운다.
+  var uiPlaced; // applyLook(shell.js)이 조각을 다 읽기 전에도 부르므로 var
+  function uiPlace(pop, anchor, {align = 'right', minLeft = 8} = {}) {
+    if (!pop || !anchor || !anchor.getClientRects().length) return;
+    uiPlaced = [pop, anchor, {align, minLeft}];
+    const s = pop.style; Object.assign(s, {maxHeight: '', right: 'auto', bottom: 'auto', left: '0px', top: '0px'});
+    const at = uiRect(anchor), v = uiRect(wcEl), w = pop.offsetWidth, h = pop.offsetHeight, cap = parseFloat(getComputedStyle(pop).maxHeight) || Infinity;
+    const inView = y => Math.max(v.top, Math.min(y, v.bottom)), a = {left: at.left, right: at.right, top: inView(at.top), bottom: inView(at.bottom)}; // 단추가 스크롤 밖이어도 창은 화면 안
+    let left = align === 'right' ? a.right - w : a.left;
+    if (left < minLeft) left = a.left; else if (left + w > v.right - 8) left = a.right - w;
+    s.left = Math.round(Math.max(8, Math.min(left, v.right - w - 8)) - v.left) + 'px';
+    const below = v.bottom - a.bottom - 14, above = a.top - v.top - 14, up = h > below && above > below, room = up ? above : below;
+    if (room < Math.min(h, 240)) { s.top = '8px'; s.maxHeight = Math.min(cap, v.height - 16) + 'px'; return; }
+    if (up) { s.top = 'auto'; s.bottom = Math.round(v.bottom - a.top + 6) + 'px'; } else s.top = Math.round(a.bottom - v.top + 6) + 'px';
+    s.maxHeight = Math.min(cap, room) + 'px';
+  }
+  // 창 크기나 글자 크기가 바뀌면(브라우저 옆 패널을 여닫는 경우 등) 떠 있는 창을 다시 놓는다.
+  function uiReplace() { if (uiPlaced && uiPlaced[0].isConnected) uiPlace(...uiPlaced); }
+  window.addEventListener('resize', () => { uiReplace(); if (srchIsOpen()) srchPlace(); }, typeof bootListenerOptions === 'function' ? bootListenerOptions() : false);
+  // ⓘ 말풍선은 CSS로 단추 가운데 아래에 뜬다. 화면 끝의 단추는 뜨기 직전에 방향을 바꿔 잘리지 않게 한다(화면 코드가 정한 l·r은 들어갈 때 그대로 쓴다).
+  function tipFit(e) {
+    const el = e.target.closest && e.target.closest('.infotip');
+    if (!el) return;
+    const a = uiRect(el), v = uiRect(wcEl), box = getComputedStyle(el, '::after'), w = (parseFloat(box.width) || 330) + 24, h = (parseFloat(box.height) || 80) + 18, mid = a.left + a.width / 2;
+    const own = el.dataset.side ?? (el.dataset.side = el.classList.contains('l') ? 'l' : el.classList.contains('r') ? 'r' : '');
+    const fits = {'': mid - w / 2 >= v.left + 8 && mid + w / 2 <= v.right - 8, l: a.left - 10 + w <= v.right - 8, r: a.right + 10 - w >= v.left + 8};
+    const side = fits[own] ? own : ['', 'l', 'r'].find(k => fits[k]) ?? own;
+    el.classList.toggle('l', side === 'l'); el.classList.toggle('r', side === 'r');
+    el.classList.toggle('up', a.bottom + h > v.bottom && a.top - h > v.top);
+  }
+  if (typeof root === 'object' && root && root.addEventListener) for (const type of ['pointerover', 'focusin']) root.addEventListener(type, tipFit);
   async function openMenu(which, anchor) {
     if (S.menuOpen === which) { closeOverlay(); return; }
     // 메뉴 안에서 다시 여는 경우(글자 크기·화면 모드)는 처음 눌렀던 단추를 기억해 둔다. 안의 항목은 곧 사라지기 때문이다.
@@ -240,13 +275,6 @@
     const keepAct = inMenu ? root.activeElement.dataset && root.activeElement.dataset.act : '';
     if (!inMenu) lastOverlayFocus = anchor || root.activeElement;
     S.menuOpen = which; S.paletteOpen = false; S.helpOpen = false;
-    // 누른 단추 옆에 붙는 메뉴의 자리(줄 메뉴, 메일 이동 메뉴가 함께 쓴다).
-    const menuPos = () => {
-      // 글자 크기를 키우면 화면 전체에 배율(zoom)이 걸린다. 잰 자리를 배율로 나눠야 단추 바로 옆에 뜬다.
-      const z = Number(getComputedStyle(wcEl).zoom) || 1, box = el => { const b = el.getBoundingClientRect(); return {left: b.left / z, right: b.right / z, top: b.top / z, bottom: b.bottom / z, width: b.width / z, height: b.height / z}; };
-      const r = anchor ? box(anchor) : null, hr = box(wcEl);
-      return r ? (() => { const navW = root.querySelector('nav')?.offsetWidth || 200; const wantLeft = r.right - hr.left + 328 <= hr.width ? r.left - hr.left : r.right - hr.left - 320; const left = Math.max(navW + 8, Math.min(hr.width - 332, wantLeft)); const top = r.bottom - hr.top + 280 <= hr.height ? r.bottom - hr.top + 4 : Math.max(60, r.top - hr.top - 260); return `top:${top}px;left:${left}px;right:auto`; })() : '';
-    };
     if (which === 'new') {
       const action = (type, label, icon, extra = '', cls = '') => `<button type="button" class="new-action${cls ? ' ' + cls : ''}" role="menuitem" data-act="${type}" ${extra}><span class="new-icon">${ic(icon)}</span><span class="new-label">${label}</span></button>`;
       $('#overlay').innerHTML = `<div class="menu new-menu" role="menu" data-stop="1" aria-label="빠른 작업">${allowed('aiConsole') ? action('openCmd','AI에게 말로 맡기기','spark','data-first="1"','new-ai') : ''}<div class="new-section">근태 및 예약</div><div class="new-grid">
@@ -267,11 +295,11 @@
       const key = which.slice(4);
       const x = S.a.actions.find(a => a.key === key);
       if (!x) { closeOverlay(); return; }
-      const k = esc(key), pos = menuPos();
-      $('#overlay').innerHTML = `<div class="menu" data-stop="1" role="menu" style="${pos}"><div class="mh" title="${esc(x.title)}">${esc(x.title)}</div>${isMine(x) && typeof doneOffered === 'function' && doneOffered(x) && !(typeof doneHas === 'function' && doneHas(x.key)) ? `<div class="mi" role="menuitem" data-act="rmDone" data-k="${k}">${ic('check')}완료</div>` : ''}${isMine(x) ? `<div class="mi" role="menuitem" data-act="rmSnooze" data-k="${k}">${ic('snooze')}내일 아침에 다시 보기</div><div class="mi" role="menuitem" data-act="rmTodo" data-k="${k}">${ic('plus')}할 일 보드에 추가</div><div class="mi" role="menuitem" data-act="rmWindow" data-k="${k}">${ic('ext')}새 창으로 열기</div><div class="mi" role="menuitem" data-act="rmHide" data-k="${k}">${ic('eye')}이 화면에서 숨기기</div><div class="mi danger" role="menuitem" data-act="rmMute" data-k="${k}">${ic('x')}나와 상관없음…</div>` : `<div class="mi" role="menuitem" data-act="rmMine" data-k="${k}">${ic('star')}내 일로 지정…</div><div class="mi" role="menuitem" data-act="rmWindow" data-k="${k}">${ic('ext')}새 창으로 열기</div><div class="mi" role="menuitem" data-act="rmHide" data-k="${k}">${ic('eye')}이 화면에서 숨기기</div>`}</div>`;
+      const k = esc(key);
+      $('#overlay').innerHTML = `<div class="menu" data-stop="1" role="menu"><div class="mh" title="${esc(x.title)}">${esc(x.title)}</div>${isMine(x) && typeof doneOffered === 'function' && doneOffered(x) && !(typeof doneHas === 'function' && doneHas(x.key)) ? `<div class="mi" role="menuitem" data-act="rmDone" data-k="${k}">${ic('check')}완료</div>` : ''}${isMine(x) ? `<div class="mi" role="menuitem" data-act="rmSnooze" data-k="${k}">${ic('snooze')}내일 아침에 다시 보기</div><div class="mi" role="menuitem" data-act="rmTodo" data-k="${k}">${ic('plus')}할 일 보드에 추가</div><div class="mi" role="menuitem" data-act="rmWindow" data-k="${k}">${ic('ext')}새 창으로 열기</div><div class="mi" role="menuitem" data-act="rmHide" data-k="${k}">${ic('eye')}이 화면에서 숨기기</div><div class="mi danger" role="menuitem" data-act="rmMute" data-k="${k}">${ic('x')}나와 상관없음…</div>` : `<div class="mi" role="menuitem" data-act="rmMine" data-k="${k}">${ic('star')}내 일로 지정…</div><div class="mi" role="menuitem" data-act="rmWindow" data-k="${k}">${ic('ext')}새 창으로 열기</div><div class="mi" role="menuitem" data-act="rmHide" data-k="${k}">${ic('eye')}이 화면에서 숨기기</div>`}</div>`;
     } else if (which === 'mailMove') {
       if (typeof mailMoveMenuHtml !== 'function' || !anchor) { closeOverlay(); return; }
-      $('#overlay').innerHTML = mailMoveMenuHtml(menuPos(), anchor);
+      $('#overlay').innerHTML = mailMoveMenuHtml('', anchor);
     } else if (which.startsWith('mute:') || which.startsWith('mine:')) {
       const list = which.slice(0, 4), key = which.slice(5);
       const x = S.a.actions.find(a => a.key === key);
@@ -281,8 +309,6 @@
       $('#overlay').innerHTML = `<div class="menu" data-stop="1" style="right:auto;left:50%;top:30%;transform:translateX(-50%);min-width:360px"><div class="mh">${head}</div><div class="mi" data-act="relAdd" data-l="${list}" data-t="key" data-v="${esc(key)}" data-label="${esc(x.title.slice(0, 40))}">이 항목만 <span class="muted">${esc(x.title.slice(0, 28))}</span></div>${who ? `<div class="mi" data-act="relAdd" data-l="${list}" data-t="sender" data-v="${esc(who)}" data-label="보낸 곳: ${esc(who)}">보낸 곳이 ‘${esc(who)}’인 항목 모두</div>` : ''}${RULE_KIND[x.base] ? `<div class="mi" data-act="relAdd" data-l="${list}" data-t="kind" data-v="${esc(x.base)}" data-label="종류: ${esc(kindName)}">‘${esc(kindName)}’ 종류 모두</div>` : ''}<div class="mi muted" data-act="closeOverlay">취소</div></div>`;
     } else if (which === 'bell') {
       // v1.19.0: 종을 누르면 통합알림 미리보기 팝업. 안 읽은 알림을 먼저 보여 주고, 전체는 '통합알림 전체 보기'로 간다.
-      const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
-      NTF.popPos = r ? `top:${Math.round(r.bottom - hr.top + 6)}px;right:${Math.max(8, Math.min(Math.round(hr.right - r.right), Math.round(hr.width - Math.min(400, hr.width - 24)) - 12))}px;left:auto` : '';
       NTF.popConfirm = false; $('#overlay').innerHTML = ntfPopHtml(); $('#bell')?.setAttribute('aria-expanded', 'true');
       ntfPopRefresh(false);
       setTimeout(() => { if (S.menuOpen === 'bell') ($('#overlay .ntf-pop .ntf-pi') || $('#overlay .ntf-pop button'))?.focus(); }, 0);
@@ -301,9 +327,7 @@
       const seg = (k, label, cur, opts) => `<div class="acct-seg" role="group" aria-label="${label}" data-k="${k}" style="--n:${opts.length};--i:${Math.max(0, opts.findIndex(o => o[0] === cur))}">${opts.map(([v, t, ico]) => `<button type="button" class="acct-opt" aria-pressed="${v === cur}" data-act="${k === 'theme' ? 'acctTheme' : 'acctFs'}" data-v="${v}">${ico ? ic(ico) : ''}${t}</button>`).join('')}</div>`;
       const fsName = {s: '작게', m: '보통', l: '크게', xl: '아주 크게'};
       const li = (act, v, icon, label, sub) => `<button type="button" class="acct-li" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${ic(icon)}<span class="acct-lt">${label}</span>${sub ? `<span class="acct-ls">${sub}</span>` : ''}${ic('chev')}</button>`;
-      const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
-      const pos = r && r.width ? `top:${Math.round(r.bottom - hr.top + 6)}px;right:${Math.max(8, Math.round(hr.right - r.right))}px;left:auto` : '';
-      $('#overlay').innerHTML = `<div class="menu acct-pop" role="dialog" aria-label="내 정보 및 접속 상태" data-stop="1" style="${pos}">
+      $('#overlay').innerHTML = `<div class="menu acct-pop" role="dialog" aria-label="내 정보 및 접속 상태" data-stop="1">
         <div class="acct-hd"><span class="acct-av st-${sessCls}" role="img" aria-label="그룹웨어 ${sessTxt}" title="그룹웨어 ${sessTxt}">${esc(nm.slice(0, 1))}</span><div class="acct-id"><b>${esc(nm)}${role ? ` <span class="acct-role">${esc(role)}</span>` : ''}</b>${org ? `<div class="acct-org">${esc(org)}</div>` : ''}</div></div>
         ${expired || S.error ? `<div class="acct-band ${sessCls}" role="alert"><span>${expired ? '그룹웨어 로그인이 끝났습니다. 다시 불러와 로그인해 주세요.' : '그룹웨어 연결에 문제가 있습니다.'}</span><button type="button" class="acct-bb" data-act="relogin">${ic('refresh')}다시 불러오기</button></div>` : ''}
         <div class="acct-sec"><div class="acct-sl">화면 모드</div>${seg('theme', '화면 모드', S.settings.theme === 'dark' ? 'dark' : 'light', [['light', '밝게', 'sun'], ['dark', '어둡게', 'moon']])}</div>
@@ -314,21 +338,13 @@
       $('#acct')?.setAttribute('aria-expanded', 'true');
       setTimeout(() => { if (S.menuOpen === 'acct') ($('#overlay .acct-pop button'))?.focus({preventScroll: true}); }, 0);
     } else if (which === 'teamDept') {
-      const r = anchor ? anchor.getBoundingClientRect() : null, hr = wcEl.getBoundingClientRect();
-      const popW = Math.min(460, Math.max(280, Math.round(hr.width - 24)));
-      const pos = r && r.width ? (() => {
-        const navW = root.querySelector('nav')?.offsetWidth || 0;
-        const rightAlign = Math.round(r.right - hr.left - popW);
-        const wantLeft = rightAlign >= navW + 8 ? rightAlign : Math.round(r.left - hr.left);
-        const left = Math.max(12, Math.min(Math.round(hr.width - popW - 12), wantLeft));
-        const below = hr.height - (r.bottom - hr.top) >= 340;
-        const top = below ? Math.round(r.bottom - hr.top + 6) : Math.max(56, Math.round(r.top - hr.top - 360));
-        return `top:${top}px;left:${left}px;right:auto;width:${popW}px`;
-      })() : '';
-      $('#overlay').innerHTML = typeof teamDeptPopHtml === 'function' ? teamDeptPopHtml(pos) : '';
+      $('#overlay').innerHTML = typeof teamDeptPopHtml === 'function' ? teamDeptPopHtml() : '';
       root.querySelectorAll('[data-act="teamDeptPop"]').forEach(b => b.setAttribute('aria-expanded', 'true'));
       setTimeout(() => { if (S.menuOpen === 'teamDept') ($('#overlay .dept-pop #deptPopQ, #overlay .dept-pop .dept-qbtn.on, #overlay .dept-pop .dept-qbtn'))?.focus({preventScroll: true}); }, 0);
     }
+    // 단추 곁에 붙는 창은 모두 여기서 자리를 잡는다. 창 안에서 다시 그린 경우(글자 크기 등)는 처음 누른 단추를 쓴다.
+    const at = anchor || (which === 'bell' ? $('#bell') : which === 'acct' ? $('#acct') : lastOverlayFocus), navW = root.querySelector('nav')?.offsetWidth || 0;
+    if (which !== 'new' && !/^(mute|mine):/.test(which) && at && at.closest) uiPlace($('#overlay .menu'), at, which.startsWith('row:') || which === 'mailMove' ? {align: 'left', minLeft: navW + 8} : {minLeft: which === 'teamDept' ? navW + 8 : 8});
     $('#overlay').querySelectorAll('.mi[data-act]').forEach(el => { if (!el.hasAttribute('role')) el.setAttribute('role', 'button'); el.tabIndex = 0; });
     // v1.106.7: 새로 만들기·더 보기도 알림처럼 열면 첫 항목으로 초점이 가고(방향키로 이동, timers-keys), 단추에 열림 상태를 알린다.
     if (which === 'new') {

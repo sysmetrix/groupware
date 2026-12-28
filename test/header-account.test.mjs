@@ -63,7 +63,7 @@ test('내 카드: 방향키(위아래 줄 이동·좌우 고르기)와 작은 �
   assert.match(keys, /S\.menuOpen === 'acct' && \['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'\]/);
   assert.doesNotMatch(overlays, /acct-entry/);
   assert.match(css, /@media\(max-width:640px\)\{#wc header \.acct\{display:flex;/);
-  assert.match(overlays, /r && r\.width/);
+  assert.match(overlays, /uiPlace\(\$\('#overlay \.menu'\), at,/); // 자리는 공통 함수가 잰다(popup-place.test)
 });
 
 test('내 카드: 모션은 움직임 줄이기에서 끈다', () => {

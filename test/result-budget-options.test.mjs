@@ -82,9 +82,10 @@ test('검토 창: 보고서가 없으면 결재된 지출결의서 합계를 재
   const x = dialog({spent: {...SPENT, wait: 1}}); assert.match(x.html, /지출결의서 2건 합계 1,500원으로 적기/); assert.match(x.html, /결재 중이라 뺀 것 1건/);
   x.btn('spent').onclick(); assert.match(x.text(), /소요예산: 금1,500원\(금일천오백원\) \[자부담\]/); assert.equal(dialog().btn('spent'), undefined);
 });
-test('글자를 키워도 창이 화면보다 커지지 않는다: 배율마다 나눈 높이를 둔다', () => {
-  const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8'), big = [...css.matchAll(/\.wc\[data-fs="(\w+)"\]\{zoom:([\d.]+)\}/g)].filter(m => +m[2] > 1);
-  assert.ok(big.length >= 2); for (const [, k, z] of big) assert.ok(css.includes('.wc[data-fs="' + k + '"] .modal .dlg{max-height:calc(92vh / ' + z + ')!important}'), k);
+test('글자를 키워도 창이 화면보다 커지지 않는다: 배율마다 --vz를 같은 값으로 두고 창 높이를 붙든다', () => {
+  const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8'), zoomed = [...css.matchAll(/\.wc\[data-fs="\w+"\]\{zoom:([\d.]+)(?:;--vz:([\d.]+))?\}/g)];
+  assert.ok(zoomed.length >= 3); for (const [rule, z, vz] of zoomed) assert.equal(vz, z, rule); // vh·vw는 빌드가 --vz로 나눈다(popup-place.test)
+  assert.match(css, /\.wc\[data-fs="l"\] \.modal \.dlg,\.wc\[data-fs="xl"\] \.modal \.dlg\{max-height:92vh!important\}/);
 });
 const other = (name, size = 10) => { const b = new Blob([new Uint8Array(size)]); Object.defineProperty(b, 'name', {value: name}); return b; }, good = (name = '모의 보고서.hwpx') => hwpx([['Contents/section0.xml', xml()]], {name}), names = r => Array.from(r.attach, x => x.name);
 test('검토 창: 읽은 보고서와 다른 파일을 붙임으로 함께 넘기고, 체크를 끈 것과 다른 사업으로 멈춘 파일은 뺀다', async () => {

@@ -248,9 +248,9 @@ ${typeof natLine === 'function' ? natLine('calendar') : ''}
       ${gapNote ? `<div class="dept-pop-note" role="status">${esc(gapNote)}</div>` : ''}
       <div class="dept-pop-f"><button type="button" class="btn sm ghost" data-act="teamDeptReset"${sc.mode === 'mine' ? ' disabled' : ''}>우리 부서로 초기화</button><button type="button" class="btn sm primary" data-act="closeOverlay">완료</button></div>`;
   }
-  function teamDeptPopHtml(pos = '') {
+  function teamDeptPopHtml() {
     ensureTeamOrg();
-    return `<div class="menu dept-pop" role="dialog" aria-modal="true" aria-label="근태 일정 표시 부서" data-stop="1"${pos ? ` style="${esc(pos)}"` : ''}>${teamDeptPopBodyHtml('')}</div>`;
+    return `<div class="menu dept-pop" role="dialog" aria-modal="true" aria-label="근태 일정 표시 부서" data-stop="1">${teamDeptPopBodyHtml('')}</div>`;
   }
   function teamDeptPopFilter(val = '') {
     const grid = typeof $ === 'function' ? $('#deptPopGrid') : null;

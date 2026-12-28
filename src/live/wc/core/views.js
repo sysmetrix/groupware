@@ -178,14 +178,15 @@
     const m = $('#meta');
     if (!m) return;
     const age = S.lastRefresh ? Math.floor((Date.now() - S.lastRefresh.getTime()) / 60000) : null;
+    const reading = S.loading && !(typeof refreshQuiet === 'boolean' && refreshQuiet); // 자동 새로 읽기는 머리줄을 깜빡이지 않는다
     { const mc = 'stat' + (age !== null && age >= 10 ? ' stale' : ''); if (m.className !== mc) m.className = mc; }
-    attrSet(m, 'data-tip', S.loading ? '자료를 읽는 중입니다' : S.lastRefresh ? `${hhmm(S.lastRefresh)} 기준${age >= 10 ? ` · ${age}분 지난 자료입니다` : age ? ` · ${age}분 전` : ''} · 누르면 지금 다시 읽습니다 (R)` : '지금 다시 읽기 (R)');
-    htmlSet(m, S.loading ? '<span class="spin"></span> 읽는 중' : S.lastRefresh ? `${ic('refresh')}${age >= 10 ? `${age}분 전 자료` : `${hhmm(S.lastRefresh)} 기준`}` : `${ic('refresh')}새로고침`);
+    attrSet(m, 'data-tip', reading ? '자료를 읽는 중입니다' : S.lastRefresh ? `${hhmm(S.lastRefresh)} 기준${age >= 10 ? ` · ${age}분 지난 자료입니다` : age ? ` · ${age}분 전` : ''} · 누르면 지금 다시 읽습니다 (R)` : '지금 다시 읽기 (R)');
+    htmlSet(m, reading ? '<span class="spin"></span> 읽는 중' : S.lastRefresh ? `${ic('refresh')}${age >= 10 ? `${age}분 전 자료` : `${hhmm(S.lastRefresh)} 기준`}` : `${ic('refresh')}새로고침`);
     // v1.110.1 계정 칩: 지금 어느 계정으로 읽고 있는지 머리줄에서 바로 확인한다(이름·부서). 누르면 설정. 이름을 모르면 숨긴다.
     { const ac = $('#acct'), pr = S.raw && S.raw.principal, nm = pr && String(pr.name || '').trim(), dp = pr && String(pr.deptName || '').trim();
       if (ac) { if (!nm) { if (!ac.hidden) ac.hidden = true; } else { ac.hidden = false; const cst = S.error === 'SESSION' || (S.raw && S.raw.sessionExpired) ? 'err' : S.error ? 'warn' : ''; htmlSet(ac, `<span class="av"${cst ? ` data-st="${cst}"` : ''} aria-hidden="true">${esc(nm.slice(0, 1))}</span><span class="an">${esc(nm)}</span>`); attrSet(ac, 'aria-label', `${nm}${dp ? ', ' + dp : ''}, 내 정보·접속 상태 보기`); attrSet(ac, 'data-tip', `${nm}${dp ? ' · ' + dp : ''} · 내 정보·접속 상태`); } } }
     // v1.106.9: 로고 옆 상태 표시. 읽는 중이면 로고 둘레가 돌고, 10분 넘게 새로 읽지 않았으면 모서리에 호박색 점이 붙는다(갱신 시각 단추와 같은 기준).
-    { const hb = $('header .home'), st = S.loading ? 'loading' : age !== null && age >= 10 ? 'stale' : ''; if (hb && (hb.dataset.st || '') !== st) { if (st) hb.dataset.st = st; else delete hb.dataset.st; } }
+    { const hb = $('header .home'), st = reading ? 'loading' : age !== null && age >= 10 ? 'stale' : ''; if (hb && (hb.dataset.st || '') !== st) { if (st) hb.dataset.st = st; else delete hb.dataset.st; } }
     // v1.9.1: 종은 통합알림 화면을 연다. 숫자도 통합알림의 안 읽음 수(조회한 최근 100건 기준)로 맞춘다.
     { const unread = typeof ntfUnread === 'function' ? ntfUnread() : null, bl = $('#bell'); htmlSet(bl, `${ic('bell')}${unread ? `<span class="dot" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>` : ''}`); attrSet(bl, 'aria-label', unread ? `통합알림, 최근 조회분에서 안 읽음 ${unread}건` : '통합알림'); attrSet(bl, 'data-tip', unread ? `통합알림 · 최근 100건 중 안 읽음 ${unread}건` : '통합알림'); if (S.a && typeof notificationsBackground === 'function') notificationsBackground(); if (bl.dataset.unread !== String(unread)) { bl.dataset.unread = String(unread); renderNav(); } }
     const items = S.a ? mineVisible() : [];
@@ -250,7 +251,7 @@
     f.replaceChildren(head, ...body);
     f.classList.toggle('has-sub', sub);
     f.hidden = false; navFlyId = navFlyKey(a);
-    const hr = wcEl.getBoundingClientRect(), r = a.getBoundingClientRect(), nr = $('#nav').getBoundingClientRect();
+    const hr = uiRect(wcEl), r = uiRect(a), nr = uiRect($('#nav'));
     f.style.left = nr.right - hr.left + 4 + 'px';
     f.style.top = Math.max(8, Math.min(hr.height - f.offsetHeight - 8, r.top - hr.top + (sub ? 0 : (r.height - f.offsetHeight) / 2))) + 'px';
   }
@@ -307,7 +308,7 @@
     if (!(nav.scrollWidth > nav.clientWidth + 1)) { delete nav.dataset.at; return; }
     const on = nav.querySelector('[aria-current="page"]');
     nav.scrollLeft = left;
-    if (on && nav.dataset.at !== on.dataset.v) { const a = on.getBoundingClientRect(), b = nav.getBoundingClientRect(); nav.scrollLeft += a.left + a.width / 2 - b.left - b.width / 2; nav.dataset.at = on.dataset.v; }
+    if (on && nav.dataset.at !== on.dataset.v) { const a = uiRect(on), b = uiRect(nav); nav.scrollLeft += a.left + a.width / 2 - b.left - b.width / 2; nav.dataset.at = on.dataset.v; }
   }
   function renderNav() {
     const u = S.a ? S.a.unknown : {};

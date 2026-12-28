@@ -486,7 +486,7 @@
   const attrSet = (el, k, v) => { if (el && el.getAttribute(k) !== v) el.setAttribute(k, v); };
   // 값이 바뀐 것만 고친다(창 크기를 끄는 동안 같은 값을 계속 다시 써서 화면이 움찔하지 않게).
   const applyLook = () => {
-    if (wcEl.dataset.fs !== String(S.settings.fontSize)) wcEl.dataset.fs = S.settings.fontSize;
+    if (wcEl.dataset.fs !== String(S.settings.fontSize)) { wcEl.dataset.fs = S.settings.fontSize; if (typeof uiReplace === 'function') uiReplace(); }
     fontUse(S.settings.font); fontNotePaint();
     wcEl.classList.toggle('dark', S.settings.theme === 'dark');
     wcEl.classList.toggle('navmini', !!S.settings.navMini);

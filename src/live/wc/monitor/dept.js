@@ -103,7 +103,7 @@
     const tip = $('#dpTip'), hit = $('#dpHit'), paint = v => { if (v !== DP.hot) { DP.hot = v; deptLight(); } }, off = () => { tip.hidden = true; delete hit.dataset.act; delete hit.dataset.v; hit.classList.remove('can'); };
     box.addEventListener('pointermove', e => {
       const n = e.target.closest('.dp-n,.dp-e'); if (n) { off(); return paint(n.dataset.v); }
-      const at = box.getBoundingClientRect(), px = e.clientX - at.left, py = e.clientY - at.top, l = e.pointerType === 'touch' || $('#dpWire').getClientRects().length === 0 ? null : R.netAt(DP.lines || [], px, py); if (!l) { off(); return paint(''); }
+      const at = uiRect(box), px = e.clientX / uiZoom() - at.left, py = e.clientY / uiZoom() - at.top, l = e.pointerType === 'touch' || $('#dpWire').getClientRects().length === 0 ? null : R.netAt(DP.lines || [], px, py); if (!l) { off(); return paint(''); }
       const id = `l:${l.a}\t${l.b}`; tip.firstChild.textContent = deptNodeName(id); tip.lastChild.textContent = l.b.startsWith('p:') ? '누르면 최근 문서가 보입니다' : [l.in && `받음 ${l.in}건`, l.out && `보냄 ${l.out}건`].filter(Boolean).join(' · '); tip.hidden = false; hit.classList.add('can'); hit.dataset.act = 'dpSel'; hit.dataset.v = id; netTip(tip, at.width, px, py); paint(id);
     });
     const leave = () => { off(); paint(''); }; box.addEventListener('pointerleave', leave); box.addEventListener('focusin', e => { const b = e.target.closest('.dp-n,.dp-e'); if (b && b.matches(':focus-visible')) paint(b.dataset.v); }); box.addEventListener('focusout', leave);

@@ -155,7 +155,7 @@
     const off = () => { tip.hidden = true; delete hit.dataset.act; delete hit.dataset.v; hit.classList.remove('can'); }, of = n => (n.dataset.act === 'monPeek' ? {key: n.dataset.v} : {id: n.dataset.v});
     const label = x => { tip.firstChild.textContent = x.title; const c = monView.chg.get(x.key); tip.lastChild.textContent = [monNodeOf(monView.g, monView.g.at.src(x)).label, monNodeOf(monView.g, monView.g.at.stage(x)).label, x.stage === 'other' ? x.who : x.stage === 'done' ? '' : '나'].filter(Boolean).join(' → ') + (x.days ? ` · ${x.days}일${x.stage === 'done' ? ' 전' : '째'}` : '') + (c ? (c.from ? ` (지난번: ${c.text.split(' → ')[0]})` : ' (새로 생김)') : ''); };
     map.addEventListener('pointermove', e => {
-      const n = e.target.closest('.mon-n,.mon-a,.mon-i'), at = map.getBoundingClientRect(), px = e.clientX - at.left, py = e.clientY - at.top, s = n || !monView ? null : R.netAt(monView.lay.strands, px, py), x = monView && monView.items.find(i => i.key === (n ? n.dataset.act === 'monPeek' && n.dataset.v : s && s.key));
+      const n = e.target.closest('.mon-n,.mon-a,.mon-i'), at = uiRect(map), px = e.clientX / uiZoom() - at.left, py = e.clientY / uiZoom() - at.top, s = n || !monView ? null : R.netAt(monView.lay.strands, px, py), x = monView && monView.items.find(i => i.key === (n ? n.dataset.act === 'monPeek' && n.dataset.v : s && s.key));
       if (n) { off(); set(of(n)); } if (!x) { if (!n) { off(); set(null); } return; }
       label(x); tip.hidden = false; if (!n) { const can = e.pointerType !== 'touch'; hit.classList.toggle('can', can); if (can) { hit.dataset.act = 'monPeek'; hit.dataset.v = x.key; } set({key: x.key}); }
       netTip(tip, at.width, px, py);
