@@ -122,7 +122,7 @@
         if (stops.length) { e.preventDefault(); stops[e.key === 'Home' ? 0 : e.key === 'End' ? last : at < 0 ? 0 : (at + (e.key === 'ArrowDown' ? 1 : -1) + stops.length) % stops.length].focus(); return; }
       }
     }
-    if (S.menuOpen === 'new' && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) { // 빠른 작업 메뉴: 방향키로 항목 이동(가장자리에서 처음↔끝으로 돈다)
+    if ((S.menuOpen === 'new' || S.menuOpen === 'fav') && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) { // 빠른 작업 메뉴: 방향키로 항목 이동(가장자리에서 처음↔끝으로 돈다)
       const items = [...root.querySelectorAll('#overlay .menu [role=menuitem]')].filter(x => x.getClientRects().length);
       if (items.length) { e.preventDefault(); const i = items.indexOf(root.activeElement), last = items.length - 1; items[e.key === 'Home' ? 0 : e.key === 'End' ? last : i < 0 ? (e.key === 'ArrowDown' ? 0 : last) : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); return; }
     }
@@ -166,6 +166,7 @@
       if (/^ask_\d+$/.test(t.id || '')) { e.preventDefault(); const nx = $('#ask_' + (Number(t.id.slice(4)) + 1)); if (nx) nx.focus(); else $('#askOk')?.click(); return; }
       if (t.id === 'evTitle' || t.id === 'evPlace') { e.preventDefault(); $('#askOk')?.click(); return; } // 새 일정 창(schedule/new-event.js)
       if (t.id === 'aiKey') { e.preventDefault(); aiSaveKey(); return; }
+      if (/^fav(E?Url|E?Name|EMark)$/.test(t.id || '') && typeof favEnter === 'function') { e.preventDefault(); favEnter(t); return; } // 즐겨찾기 관리 창
       else if (t.id === 'sq') { e.preventDefault(); searchFromInputs(); }
       else if (t.id === 'mailq') runMailSearch(t.value.trim());
       else if (t.id === 'dfq') dfRun(t.value);
@@ -184,7 +185,7 @@
         next.focus(); if (next !== t) next.click(); return;
       }
     }
-    if (!typing && t.closest?.('#nav a[href], .vtabs a[href], [role=tab]') && (e.key === 'Enter' || e.key === ' ')) {
+    if (!typing && t.closest?.('#nav a[href], .fav-menu a[href], .vtabs a[href], [role=tab]') && (e.key === 'Enter' || e.key === ' ')) {
       if (e.key === ' ' && t.tagName === 'A') { e.preventDefault(); t.click(); }
       return;
     }

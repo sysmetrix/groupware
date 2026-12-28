@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {favUrl, favClean, favAdd, favEdit, favMove, favDrop, favPut, favMerge, favMark, favHost, FAV_MAX, FAV_NAME} from '../src/live/fav-model.mjs';
+import {setxBuild, setxParse} from '../src/live/settings-transfer.mjs';
+
+// v1.268 왼쪽 메뉴 즐겨찾기. 주소는 지어낸 것이다.
+const mk = (...hosts) => hosts.reduce((l, h) => favAdd(l, {url: h, name: h.split('.')[0]}).list, []);
+
+test('주소: https를 붙여 주고, 웹 주소가 아니면 받지 않는다', () => {
+  assert.equal(favUrl(' survey.example.com ').url, 'https://survey.example.com/');
+  assert.equal(favUrl('http://a.example.com:8080/x#/start').url, 'http://a.example.com:8080/x#/start');
+  assert.equal(favUrl('localhost:3000').url, 'https://localhost:3000/');
+  for (const bad of ['', 'javascript:alert(1)', ' JavaScript:alert(1)', 'java\nscript:alert(1)', 'data:text/html,x', 'file:///c:/x', 'ftp://a.example.com', 'chrome://settings', 'hello', 'https://', 'https://user:pw@a.example.com', 'https://a.example.com/' + 'x'.repeat(2000), null, {}, 3])
+    assert.equal(favUrl(bad).ok, false, String(bad).slice(0, 40));
+});
+
+test('추가: 이름이 비면 주소에서, 같은 주소는 한 번만, 정해진 수까지만', () => {
+  const a = favAdd([], {url: 'https://www.survey-tool.example.com/'});
+  assert.equal(a.item.name, 'survey-tool'); assert.equal(favHost(a.item.url), 'survey-tool.example.com');
+  assert.match(favAdd(a.list, {url: 'www.survey-tool.example.com'}).error, /이미 있는 주소입니다: survey-tool/);
+  assert.equal(favAdd([], {url: 'a.example.com', name: '가'.repeat(60)}).item.name.length, FAV_NAME);
+  const full = favClean(Array.from({length: FAV_MAX + 5}, (_, i) => ({url: `https://s${i}.example.com`})));
+  assert.equal(full.length, FAV_MAX); assert.equal(new Set(full.map(f => f.id)).size, FAV_MAX);
+  assert.match(favAdd(full, {url: 'new.example.com'}).error, /30개까지/);
+});
+
+test('저장된 값은 믿지 않는다: 잘못된 주소·겹친 id·모양이 다른 값을 정리한다', () => {
+  assert.deepEqual(favClean(undefined), []); assert.deepEqual(favClean('x'), []);
+  const l = favClean([null, 1, {url: 'javascript:alert(1)', name: 'x'}, {id: '"><img', url: 'https://a.example.com', name: ' 가  나 '}, {id: 'f1', url: 'https://b.example.com'}, {id: 'f1', url: 'https://c.example.com'}, {url: 'https://a.example.com/'}]);
+  assert.deepEqual(l.map(f => f.name), ['가 나', 'b', 'c']);
+  for (const f of l) assert.match(f.id, /^f[a-z0-9]+$/);
+  assert.equal(new Set(l.map(f => f.id)).size, 3);
+  assert.deepEqual(favClean(l), l, '두 번 정리해도 같다');
+});
+
+test('고치기·옮기기·지우기·되돌리기는 다른 항목을 건드리지 않는다', () => {
+  const l = mk('a.example.com', 'b.example.com', 'c.example.com'), names = x => x.map(f => f.name).join('');
+  const e = favEdit(l, l[1].id, {url: 'b2.example.com', name: 'B', mark: '비'});
+  assert.equal(e.list[1].id, l[1].id); assert.equal(names(e.list), 'aBc'); assert.equal(favMark(e.item), '비');
+  assert.match(favEdit(l, l[1].id, {url: 'a.example.com'}).error, /이미 있는 주소/);
+  assert.equal(favEdit(l, 'fnone', {url: 'z.example.com'}).ok, false);
+  assert.equal(names(favMove(l, l[2].id, -1)), 'acb'); assert.equal(names(favMove(l, l[0].id, -1)), 'abc'); assert.equal(names(favMove(l, l[2].id, 1)), 'abc');
+  const gone = favDrop(l, l[1].id); assert.equal(names(gone), 'ac');
+  assert.equal(names(favPut(gone, l[1], 1)), 'abc');
+  assert.equal(names(favPut(favAdd(gone, {url: 'd.example.com', name: 'd'}).list, l[1], 1)), 'abcd', '그 사이 넣은 것도 남는다');
+});
+
+test('표시 글자는 한 글자(그림 글자 포함)이고 영문은 크게', () => {
+  assert.equal(favMark({name: 'kpi'}), 'K'); assert.equal(favMark({name: '설문', mark: '분석'}), '분'); assert.equal(favMark({name: '👨‍👩‍👧 가족'}), '👨‍👩‍👧');
+});
+
+test('설정 가져오기는 지금 즐겨찾기를 지우지 않고 없는 주소만 더한다', () => {
+  const mine = mk('a.example.com', 'b.example.com'), file = setxBuild({favLinks: mk('b.example.com', 'c.example.com')});
+  const r = setxParse(file, {favLinks: mine});
+  assert.deepEqual(r.patch.favLinks.map(f => f.name), ['a', 'b', 'c']);
+  assert.match(r.changed[0].label, /즐겨찾기\(지금 목록에 더함\)/);
+  assert.equal(setxParse(setxBuild({favLinks: mine}), {favLinks: mine}).changed.length, 0);
+  assert.deepEqual(favMerge(mine, undefined), mine);
+  assert.equal(setxParse(JSON.stringify({kind: 'bwyf-gw-bisu-settings', format: 1, settings: {theme: 'dark', favLinks: 'x'}}), {}).skipped[0], '즐겨찾기');
+});
+
+test('화면: 새 탭 링크로 두고 바깥에 아이콘을 물어보지 않으며, 저장소에 실제 주소를 넣지 않는다', () => {
+  const src = readFileSync(new URL('../src/live/wc/core/fav.js', import.meta.url), 'utf8'), model = readFileSync(new URL('../src/live/fav-model.mjs', import.meta.url), 'utf8');
+  assert.match(src, /target="_blank" rel="noopener noreferrer" data-act="favOpen"/);
+  assert.match(src, /'_blank', 'noopener,noreferrer'/);
+  assert.doesNotMatch(src + model, /favicon|fetch\(|https?:\/\/(?!example\.com)[a-z]/);
+  const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8');
+  assert.match(css, /#wc\.fav-head header \.fav-hb\{display:inline-flex\}/);
+});
+const ext = f => readFileSync(new URL('../src/live/ext/' + f, import.meta.url), 'utf8');
+const hub = () => { const a = []; return {add: fn => a.push(fn), fire: (...x) => a.forEach(f => f(...x))}; };
+function port(name, origin = 'https://gw.bwyf.or.kr') {
+  const m = hub(), d = hub(), sent = [];
+  return {name, sent, sender: {origin, tab: {id: 7, windowId: 1, index: 3}}, onMessage: {addListener: m.add}, onDisconnect: {addListener: d.add}, postMessage: x => sent.push(x), disconnect() { d.fire(); }, _msg: x => m.fire(x)};
+}
+function background() {
+  const on = hub(), mem = {}, open = new Map(), log = []; let next = 100;
+  const chrome = {runtime: {onConnect: {addListener: on.add}}, scripting: {}, storage: {session: {get: async k => ({[k]: mem[k]}), set: async o => { Object.assign(mem, o); }}},
+    windows: {update: async (id, o) => { log.push(['window', id, o.focused]); }},
+    tabs: {create: async o => { const id = next++; open.set(id, o); log.push(['create', o.url, o.openerTabId, o.index]); return {id, windowId: 1}; }, update: async (id, o) => { if (!open.has(id)) throw new Error('No tab'); log.push(['front', id, o.active]); return {id, windowId: open.get(id).windowId}; }}};
+  const ctx = vm.createContext({chrome, setTimeout, clearTimeout, Date, JSON, Promise, Array, Set, Object, Error, URL, RegExp, String, Math, Number, AbortController, fetch: async () => { throw new Error('no fetch'); }, atob: x => x});
+  vm.runInContext(ext('background.js'), ctx, {filename: 'background.js'});
+  const ask = async url => { const p = port('fav-open'); on.fire(p); p._msg({url}); for (let i = 0; i < 100 && !p.sent.length; i++) await new Promise(r => setTimeout(r, 5)); return p.sent[0]; };
+  return {ask, log, open, on};
+}
+
+test('확장: 다시 누르면 전에 연 탭을 앞으로, 닫혔으면 새로 열고, 빠르게 두 번 눌러도 하나만 연다', async () => {
+  const b = background(), u = 'https://a.example.com/';
+  const two = await Promise.all([b.ask(u), b.ask(u)]);
+  assert.deepEqual(two.map(x => x.reused), [false, true]);
+  assert.deepEqual(b.log.map(x => x[0]), ['create', 'front']); assert.deepEqual(b.log[0], ['create', u, 7, 4]);
+  b.open.get(100).windowId = 2; await b.ask(u); assert.deepEqual(b.log.at(-1), ['window', 2, true], '다른 창이면 그 창도 앞으로');
+  b.open.delete(100); assert.equal((await b.ask(u)).reused, false);
+  assert.equal(b.log.filter(x => x[0] === 'create').length, 2);
+});
+
+test('확장: 웹 주소가 아니거나 다른 출처면 열지 않는다', async () => {
+  const b = background();
+  for (const bad of ['javascript:alert(1)', 'chrome://settings', 'file:///c:/', 'https://u:p@a.example.com/', 'x'.repeat(2001), null, {}]) assert.equal((await b.ask(bad)).ok, false, String(bad).slice(0, 30));
+  assert.equal(b.log.length, 0);
+  const evil = port('fav-open', 'https://evil.example'); let cut = false; evil.disconnect = () => { cut = true; }; b.on.fire(evil); assert.equal(cut, true);
+});
+
+test('다리: 방금 누른 때만 주소 하나를 전하고 한 번만 답한다', () => {
+  const run = active => {
+    const posted = [], hs = [], at = {}, p = port('x'), win = {addEventListener: (t, f) => { if (t === 'message') hs.push(f); }, postMessage: m => posted.push(m)}; win.top = win;
+    let as = '';
+    const ctx = vm.createContext({window: win, navigator: {userActivation: {isActive: active}}, document: {documentElement: {setAttribute: (k, v) => { at[k] = v; }, getAttribute: k => at[k]}}, location: {origin: 'https://gw.bwyf.or.kr'}, chrome: {runtime: {connect: o => { as = o.name; return p; }, getManifest: () => ({version: '1.268.0'})}}, Object, Math, Date, String});
+    vm.runInContext(ext('bridge.js'), ctx, {filename: 'bridge.js'});
+    const send = data => hs[0]({source: win, origin: 'https://gw.bwyf.or.kr', data});
+    send({bwyfgw: 'fav-open', id: 'a', url: 'javascript:alert(1)'}); assert.equal(as, '');
+    send({bwyfgw: 'fav-open', id: 'a', url: 'https://a.example.com/', extra: 1});
+    return {at, as, p, posted};
+  };
+  const idle = run(false); assert.equal(idle.as, ''); assert.equal(idle.posted[0].error, 'no-gesture');
+  const r = run(true); assert.equal(r.at['data-bwyfgw-favtab'], '1'); assert.equal(r.as, 'fav-open'); assert.equal(JSON.stringify(r.p.sent), '[{"url":"https://a.example.com/"}]');
+  r.p._msg({type: 'result', ok: true}); r.p.disconnect(); assert.deepEqual(r.posted.map(x => [x.bwyfgw, x.id, x.ok]), [['fav-reply', 'a', true]]);
+});
+
+test('30개를 채운 뒤 되돌려도 다른 항목을 밀어내지 않는다', () => {
+  const full = favClean(Array.from({length: FAV_MAX}, (_, i) => ({url: `https://s${i}.example.com`}))), gone = full[0];
+  const again = favAdd(favDrop(full, gone.id), {url: 'new.example.com'}).list;
+  assert.deepEqual(favPut(again, gone, 0), again);
+});
+
+test('빈 상태에서 두 탭이 저마다 추가해도 둘 다 남는다', () => {
+  const src = readFileSync(new URL('../src/live/wc/core/storage.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(src, /const DEFAULT_SETTINGS = \{[^\n]*favLinks: \[\]/, '기준값이 배열이어야 합쳐진다');
+  const ctx = vm.createContext({}), i = src.indexOf('  const sameLocal ='), j = src.indexOf('  // Stored values read', i);
+  vm.runInContext(src.slice(i, j) + '\nthis.m = mergeLocal;', ctx);
+  const a = {favLinks: mk('a.example.com')}, b = {favLinks: mk('b.example.com')};
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.m({favLinks: []}, a, b).favLinks.map(f => f.name))).sort(), ['a', 'b']);
+});

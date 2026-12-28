@@ -18,6 +18,7 @@ export const TRUSTED_VALUES = {
 export const SAFE_FNS = ['esc', 'escAttr', 'hl', 'chatRich', 'encodeURIComponent', 'Number', 'fmtDays', 'won', 'moneyKo', 'ordKo', 'dday', 'minToHm', 'kstText', 'CSS.escape'];
 // 인자를 스스로 이스케이프하는 화면 도우미(파일별). 새로 더하면 그 도우미 안에서 esc() 하는지 확인하고 이유를 적는다.
 export const ESCAPING_HELPERS = {
+  'core/fav.js': ['favField'], // 즐겨찾기 관리 창의 입력칸: 이름표·id·값·안내 글을 모두 esc() 한다(이 파일에 선언)
   'work/approval-mail.js': ['natPickHtml'], // native-tools.js 의 고르기 칸: 번호와 제목을 모두 esc() 한다(natBox)
   'monitor/monitor.js': ['peekText', 'chip'], // peekText 는 본문·메모를, chip(동작, 값, 글자)은 값과 글자를 esc() 한다(이 파일에 선언)
   'budget/expense.js': ['expField', 'cp'], // expField 는 val·ph 를 esc() 한다(label 은 고정 문구만 넘긴다), cp 는 둘 다 esc()
@@ -239,6 +240,7 @@ export function unescapedAst(parts) {
 // esc() 는 javascript: 같은 주소를 막지 못한다. 그래서 주소 속성에 값을 넣는 곳은 출처를 확인한 식만 허용하고, 새로 생기면 하네스가 멈춘다.
 // 늘릴 때는 그 값이 어디서 확인되는지(같은 출처·https 그룹웨어 하위 도메인 등) 이유를 함께 적는다.
 export const URL_ATTR_OK = {
+  'core/fav.js': [/^esc\(f\.url\)$/], // 사용자가 넣은 즐겨찾기 주소: favList() 의 R.favClean 이 http·https 만 남긴다(새 탭으로 여는 링크)
   'core/views.js': [/^esc\(viewUrl\(/], // 업무센터 화면 주소(같은 출처 ?gw-view=)
   'work/detail-pane.js': [/^esc\(paneHref\)$/, /^esc\(paneUrlSafe\(/], // paneUrlSafe: 같은 출처·https 그룹웨어 하위 도메인·내부 Synap 만 통과(띄우는 자리에서 확인)
   'work/mail-pane.js': [/^esc\(paneUrlSafe\(/], // 메일 처리 창(detail-pane.js 에서 옮김, v1.173): 같은 paneUrlSafe 를 거친다

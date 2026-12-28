@@ -53,7 +53,7 @@ test('홈 부분 갱신은 바뀌지 않은 영역을 다시 그리지 않는다
 });
 
 test('메뉴·머리줄·알림띠는 같은 내용이면 다시 그리지 않는 경로를 쓴다', () => {
-  assert.match(views, /if \(!htmlSet\(nav, navGroups/);
+  assert.match(views, /if \(!htmlSet\(nav, \(typeof favNavHtml === 'function' \? favNavHtml\(\) : ''\) \+ navGroups/);
   assert.match(views, /htmlSet\(b, parts\.join\(''\)\)/);
   assert.match(views, /htmlSet\(m, reading \?/);
   assert.doesNotMatch(views, /nav\.innerHTML\s*=/);

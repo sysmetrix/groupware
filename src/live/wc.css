@@ -3955,6 +3955,41 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media(max-height:740px){#wc.navmini nav a{min-height:48px;padding:4px 2px;gap:2px}#wc.navmini nav .nav-g{margin-bottom:4px;padding-bottom:4px}#wc.navmini nav .nav-g+.nav-g{padding-top:4px}#wc.navmini nav .foot .navver{min-height:36px}#wc nav .nav-end{padding:4px 6px 6px}}
 @media(max-height:740px) and (max-width:900px){#wc nav a{min-height:48px;padding:4px 2px;gap:2px}#wc nav .nav-g{margin-bottom:4px;padding-bottom:4px}#wc nav .nav-g+.nav-g{padding-top:4px}#wc nav .foot .navver{min-height:36px}}
 @media(prefers-reduced-motion:reduce){#wc :is(.srch-pop,.nav-fly){animation:none}}
+/* v1.268 즐겨찾기: 메뉴 맨 위. 몇 개를 보일지는 core/fav.js favFit이 남는 높이로 정한다 */
+#wc nav a[hidden],#wc.fav-head.fav-head #nav .nav-fav,#wc header .fav-hb{display:none}
+#wc.fav-head header .fav-hb{display:inline-flex}
+#wc.fav-head.fav-head.fav-head nav .nav-fav+.nav-g{border-top:0;padding-top:0}
+#wc .fav-g{display:grid;place-items:center;flex:none;box-sizing:border-box;width:20px;height:20px;overflow:hidden;border:1.5px solid var(--muted);border-radius:4px;color:var(--fg);font-size:12px;font-weight:700;line-height:1}
+@media(min-width:901px){#wc:not(.navmini) .nav-fav{padding-bottom:12px;border-bottom:1px solid var(--line)}#wc:not(.navmini) .nav-fav:not(.none) .fav-star{display:none}#wc:not(.navmini) nav .fav-h{display:flex;align-items:center;justify-content:space-between;padding-right:4px}}
+#wc .fav-h button{min-height:24px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--fg-secondary);font:inherit;font-weight:500;cursor:pointer}
+#wc .fav-h button:hover{background:var(--soft);color:var(--fg)}
+#wc .fav-h button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#wc .nav-fav:not(.more) .fav-all,#wc .nav-fav.more .fav-mng{display:none}
+#wc.navmini.fav-tight nav a{min-height:48px;padding:4px 2px;gap:2px}#wc.navmini.fav-tight nav .nav-g{margin-bottom:4px;padding-bottom:4px}#wc.navmini.fav-tight nav .nav-g+.nav-g{padding-top:4px}#wc.navmini.fav-tight nav .foot .navver{min-height:36px}#wc.navmini.fav-tight nav .nav-end{padding:4px 6px 6px}
+@media(max-width:900px){#wc.fav-tight nav a{min-height:48px;padding:4px 2px;gap:2px}#wc.fav-tight nav .nav-g{margin-bottom:4px;padding-bottom:4px}#wc.fav-tight nav .nav-g+.nav-g{padding-top:4px}#wc.fav-tight nav .foot .navver{min-height:36px}#wc.fav-tight nav .nav-end{padding:4px 6px 6px}}
+#wc .fav-menu a.mi{color:var(--fg);text-decoration:none}
+#wc .fav-menu .lb{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wc .fav-menu .mi>.i{flex:none;width:16px;height:16px;color:var(--muted)}
+#wc .fav-menu>div.mi{margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 8px 8px}
+#wc .fav-menu>div.mi>.i{width:20px;height:20px}
+#wc .dlg.fav-dlg{width:min(600px,94vw)}
+#wc .fav-dlg p.muted{margin:0 0 12px;font-size:13px;color:var(--muted)}
+#wc .fav-add{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+#wc .fav-f{display:grid;gap:4px;min-width:0;font-size:13px;color:var(--fg-secondary)}
+#wc .fav-f .inp{width:100%;height:40px;font-size:14px;color:var(--fg)}
+#wc .fav-add>.btn{height:40px}
+#wc .fav-dlg .fav-say{display:flex;align-items:center;gap:10px;min-height:30px;margin:8px 0 4px;font-size:13px}
+#wc .fav-dlg .fav-say.err{color:var(--hi)}
+#wc .fav-rows{list-style:none;margin:0 0 14px;padding:0;border-top:1px solid var(--line)}
+#wc .fav-rows li{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 0;border-bottom:1px solid var(--line)}
+#wc .fav-t{flex:1;min-width:0;display:grid;line-height:1.4}
+#wc .fav-t :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wc .fav-t b{font-size:14px;font-weight:600}#wc .fav-t small{font-size:12px}
+#wc .fav-b{display:flex;flex:none;gap:2px}
+#wc .fav-b .btn{padding:0 9px;color:var(--fg-secondary)}#wc .fav-b .fav-mv{min-width:30px;padding:0}#wc .fav-b [aria-disabled="true"]{opacity:.35;cursor:default}
+#wc .fav-rows li.fav-edit{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 84px;align-items:end;padding:12px 0}
+#wc .fav-edit .acts{grid-column:1/-1;display:flex;justify-content:flex-end}
+@media(max-width:560px){#wc .fav-add,#wc .fav-rows li.fav-edit{grid-template-columns:minmax(0,1fr)}#wc .fav-rows li:not(.fav-edit,.fav-empty){flex-wrap:wrap}#wc .fav-t{flex-basis:calc(100% - 40px)}#wc .fav-b{margin-left:auto}#wc .fav-b .btn{min-height:40px}}
 /* 휴대폰(폭 480px 이하): 왼쪽 메뉴를 아래 탭으로 내리고, 줄·달력·원래 화면을 손가락으로 쓸 수 있게 한다(core/lifecycle.js의 phoneFit이 폭을 맞춘다). */
 @media(max-width:480px){
 #wc.nopane{--navW:0px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto}

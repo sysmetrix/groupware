@@ -3,6 +3,8 @@
 //       가져올 때는 형식을 검증하고 어떤 항목이 바뀌는지 먼저 알려 준다(이 모듈은 계산만 하고 저장하지 않는다).
 // 이 파일은 briefing.mjs 뒤에 이어 붙어 한 범위로 번들되므로 import 없이, 이름은 setx* 접두를 쓴다.
 
+import {favClean, favMerge} from './fav-model.mjs';
+
 export const SETX_VERSION = 1;
 export const SETX_KIND = 'bwyf-gw-bisu-settings';
 
@@ -10,7 +12,7 @@ export const SETX_KIND = 'bwyf-gw-bisu-settings';
 export const SETX_LABELS = {
   roles: '내가 맡은 문서 업무', urgentWords: '내 긴급 키워드', rel: '내 일로/목록에서 뺀 지정', refreshMin: '자동 새로고침', notify: '급한 일 알림',
   fontSize: '글자 크기', font: '글꼴', theme: '화면 색', budget: '예산 관심 사업', budgetGroups: '예산 사업 그룹', mailCount: '받은메일 읽는 수', days: '조회 기간',
-  gcal: '구글 일정(계정·캘린더·색)', navMore: '왼쪽 메뉴 더보기', chatSave: '대화 기록 저장', chatChips: '추천 질문 표시', notifyHours: '알림 받는 시간', notifyOff: '끈 알림 종류',
+  gcal: '구글 일정(계정·캘린더·색)', navMore: '왼쪽 메뉴 더보기', favLinks: '즐겨찾기', chatSave: '대화 기록 저장', chatChips: '추천 질문 표시', notifyHours: '알림 받는 시간', notifyOff: '끈 알림 종류',
   aiTeam: '에이전트 팀', aiTeamReview: '에이전트 팀 답 검토', aiTeamMax: '질문당 AI 호출 한도', aiLead: '조정·정리·검토 담당 AI', aiWorker: '전문 담당 AI', aiLeadTier: '정리·검토 모델 등급',
   startView: '처음 열 화면', density: '화면 밀도', homeHide: '홈에서 숨긴 구역', workStart: '근무 시작 시각', workEnd: '근무 종료 시각', teamDeptScope: '근태 일정 표시 부서', attBinders: '근태 신청 기록물철',
   autoUpdate: '자동 업데이트', readMarkConfirm: '읽음 처리 전에 묻기', draftBudgetBreak: '예산과목 줄 나눔', draftSqueeze: '넘치는 줄 자간 맞춤', goodsTidy: '품의서 칸 너비·밑줄', resultPlanValues: '결과보고 금액·인원 처음 값', toolShare: '다른 AI 도구에서 쓰기', singleKeyShortcuts: '키보드 단축키',
@@ -50,6 +52,7 @@ const SETX_RULES = {
   mailCount: v => setxNum(v) && [50, 100, 200].includes(Number(v)) ? Number(v) : undefined,
   days: v => setxNum(v) && Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 120 ? Number(v) : undefined,
   navMore: v => setxBool(v) ? v : undefined,
+  favLinks: v => Array.isArray(v) ? favClean(v) : undefined,
   startView: v => ['home', 'today', 'calendar', 'attendance', 'budget', 'approval', 'last'].includes(v) ? v : undefined,
   density: v => ['normal', 'compact'].includes(v) ? v : undefined,
   homeHide: v => Array.isArray(v) && v.every(x => typeof x === 'string') ? [...new Set(v.filter(x => ['live', 'signals', 'budget', 'today', 'resources', 'leave', 'weather', 'policy', 'news', 'chat'].includes(x)))] : undefined,
@@ -174,12 +177,13 @@ export function setxParse(text, current = {}) {
   const patch = {}, changed = [], same = [], skipped = [];
   for (const k of SETX_KEYS) {
     if (!(k in doc.settings)) continue;
-    const v = SETX_RULES[k](doc.settings[k]);
+    let v = SETX_RULES[k](doc.settings[k]);
+    if (k === 'favLinks' && v) v = favMerge(cur.favLinks, v); // 즐겨찾기는 지금 목록에 더한다(옛 파일이 새로 담은 것을 지우지 않게)
     if (v === undefined) { skipped.push(SETX_LABELS[k]); continue; }
     patch[k] = v;
     // 현재 값도 같은 규칙으로 정리해 비교한다(없으면 기본값과 다름으로 본다).
     const before = cur[k] === undefined ? undefined : SETX_RULES[k](cur[k]);
-    (setxSame(before, v) ? same : changed).push(setxSame(before, v) ? SETX_LABELS[k] : {key: k, label: SETX_LABELS[k]});
+    (setxSame(before, v) ? same : changed).push(setxSame(before, v) ? SETX_LABELS[k] : {key: k, label: SETX_LABELS[k] + (k === 'favLinks' ? '(지금 목록에 더함)' : '')});
   }
   // 화면에서 고를 때와 같은 규칙: 종료는 시작보다 1시간 이상 늦어야 한다. 맞지 않으면 둘 다 그대로 둔다.
   if ('workStart' in patch || 'workEnd' in patch) {
