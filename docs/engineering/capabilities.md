@@ -112,7 +112,7 @@
 | `compose_mail` | 새 메일 작성 준비 | 새 메일. to, subject, body |
 | `prepare_draft` | 기안 시작 준비 | 기안 시작. kind(result\|plan\|payment\|goods, 필수) |
 | `prepare_approval_queue` | 결재·문서유통 목록 열기 준비 | 결재·접수 목록 열기. queue(필수) |
-| `mark_task` | 할 일 표시 준비 | 할 일 완료·미루기 표시(비서 목록에서만). action(done\|snooze, 필수), query |
+| `mark_task` | 할 일 표시 준비 | 할 일 완료·보류 표시(비서 목록에서만). action(done\|snooze, 필수), query |
 
 ## 막은 기능
 

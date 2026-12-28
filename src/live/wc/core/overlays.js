@@ -212,7 +212,7 @@
 <div class="help-card"><span class="help-num">1</span><div><b>메뉴 열기</b><p>숫자 1–9를 눌러 메뉴를 열거나 왼쪽에서 선택</p></div></div>
 <div class="help-card"><span class="help-num">2</span><div><b>내용 찾기</b><p>위 검색창에 낱말이나 명령을 쓰고 ↑↓로 골라 Enter</p></div></div>
 <div class="help-card"><span class="help-num">3</span><div><b>원본 확인</b><p>문서·메일을 열고 그룹웨어 원문과 첨부 확인</p></div></div>
-<div class="help-card"><span class="help-num">4</span><div><b>안전하게 처리</b><p>미루기·숨기기·내 할 일 지정은 줄 오른쪽 메뉴</p></div></div>
+<div class="help-card"><span class="help-num">4</span><div><b>안전하게 처리</b><p>보류·숨기기·내 할 일 지정은 줄 오른쪽 메뉴</p></div></div>
 </div></section>
 <section class="help-section" aria-labelledby="help-special"><h3 id="help-special">자주 쓰는 화면</h3><div class="help-cards help-cards-3">
 <div class="help-card"><span class="help-icon">오늘</span><div><b>할 일</b><p>긴급순으로 확인하고, 처리 후 완료 여부를 확인</p></div></div>
@@ -224,7 +224,7 @@
 <div class="help-key"><kbd>[</kbd><span>왼쪽 메뉴 접기·펴기</span></div><div class="help-key"><kbd>↑</kbd><kbd>↓</kbd><span>왼쪽 메뉴 안에서 이동</span></div>
 <div class="help-key"><kbd>J</kbd><kbd>K</kbd><span>목록에서 이동</span></div><div class="help-key"><kbd>Enter</kbd><span>선택한 내용 열기</span></div>
 <div class="help-key"><kbd>E</kbd><span>완료 표시</span></div><div class="help-key"><kbd>X</kbd><span>목록에서 숨기기</span></div>
-<div class="help-key"><kbd>S</kbd><span>내일 다시 보기</span></div><div class="help-key"><kbd>T</kbd><span>내 할 일로 추가</span></div>
+<div class="help-key"><kbd>S</kbd><span>익일 재표시</span></div><div class="help-key"><kbd>T</kbd><span>내 할 일로 추가</span></div>
 <div class="help-key"><kbd>F</kbd><span>연속 처리</span></div><div class="help-key"><kbd>R</kbd><span>새로고침</span></div>
 <div class="help-key"><kbd>Shift</kbd><kbd>/</kbd><span>도움말 열기</span></div>
 <div class="help-key"><kbd>/</kbd><span>검색</span></div><div class="help-key"><kbd>Ctrl</kbd><kbd>K</kbd><span>명령 찾기</span></div>
@@ -303,7 +303,7 @@
       const x = S.a.actions.find(a => a.key === key);
       if (!x) { closeOverlay(); return; }
       const k = esc(key);
-      $('#overlay').innerHTML = `<div class="menu" data-stop="1" role="menu"><div class="mh" title="${esc(x.title)}">${esc(x.title)}</div>${isMine(x) && typeof doneOffered === 'function' && doneOffered(x) && !(typeof doneHas === 'function' && doneHas(x.key)) ? `<div class="mi" role="menuitem" data-act="rmDone" data-k="${k}">${ic('check')}완료</div>` : ''}${isMine(x) ? `<div class="mi" role="menuitem" data-act="rmSnooze" data-k="${k}">${ic('snooze')}익일 아침에 다시 보기</div><div class="mi" role="menuitem" data-act="rmTodo" data-k="${k}">${ic('plus')}할 일 보드에 추가</div><div class="mi" role="menuitem" data-act="rmWindow" data-k="${k}">${ic('ext')}새 창으로 열기</div><div class="mi" role="menuitem" data-act="rmHide" data-k="${k}">${ic('eye')}이 화면에서 숨기기</div><div class="mi danger" role="menuitem" data-act="rmMute" data-k="${k}">${ic('x')}나와 상관없음…</div>` : `<div class="mi" role="menuitem" data-act="rmMine" data-k="${k}">${ic('star')}내 일로 지정…</div><div class="mi" role="menuitem" data-act="rmWindow" data-k="${k}">${ic('ext')}새 창으로 열기</div><div class="mi" role="menuitem" data-act="rmHide" data-k="${k}">${ic('eye')}이 화면에서 숨기기</div>`}</div>`;
+      $('#overlay').innerHTML = `<div class="menu" data-stop="1" role="menu"><div class="mh" title="${esc(x.title)}">${esc(x.title)}</div>${isMine(x) && typeof doneOffered === 'function' && doneOffered(x) && !(typeof doneHas === 'function' && doneHas(x.key)) ? `<div class="mi" role="menuitem" data-act="rmDone" data-k="${k}">${ic('check')}완료</div>` : ''}${isMine(x) ? `<div class="mi" role="menuitem" data-act="rmSnooze" data-k="${k}">${ic('snooze')}익일 아침 재표시</div><div class="mi" role="menuitem" data-act="rmTodo" data-k="${k}">${ic('plus')}할 일 보드에 추가</div><div class="mi" role="menuitem" data-act="rmWindow" data-k="${k}">${ic('ext')}새 창으로 열기</div><div class="mi" role="menuitem" data-act="rmHide" data-k="${k}">${ic('eye')}이 화면에서 숨기기</div><div class="mi danger" role="menuitem" data-act="rmMute" data-k="${k}">${ic('x')}나와 상관없음…</div>` : `<div class="mi" role="menuitem" data-act="rmMine" data-k="${k}">${ic('star')}내 일로 지정…</div><div class="mi" role="menuitem" data-act="rmWindow" data-k="${k}">${ic('ext')}새 창으로 열기</div><div class="mi" role="menuitem" data-act="rmHide" data-k="${k}">${ic('eye')}이 화면에서 숨기기</div>`}</div>`;
     } else if (which === 'mailMove') {
       if (typeof mailMoveMenuHtml !== 'function' || !anchor) { closeOverlay(); return; }
       $('#overlay').innerHTML = mailMoveMenuHtml('', anchor);

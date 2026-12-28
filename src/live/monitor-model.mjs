@@ -46,7 +46,7 @@ export function monItems(d = {}) {
     const src = a.type === 'doc' ? 'doc' : a.type === 'mail' ? 'mail' : a.type === 'attendance' || a.type === 'leave' ? 'att' : /^mail:/.test((a.ref && a.ref.key) || '') ? 'mail' : 'doc';
     const keeper = monTied(a, links) ? MON_KEEPER[a.base] : '';
     const stage = a.mark === 'done' ? 'done' : a.mark === 'later' || keeper ? 'other' : MON_STATE[a.state] || 'mine';
-    put(a.type === 'doc' && a.ref ? docKey(a.ref.docId) : a.key, src, stage, {title: a.title, who: a.mark === 'later' ? '내가 미룸' : keeper || a.from, what: a.mark === 'later' ? '내일 오전 8시에 다시 보입니다' : a.mark === 'done' ? '완료 표시(그룹웨어 목록에는 남아 있음)' : keeper ? '내 할 일에 연결한 문서' : (a.type === 'doc' && MON_WHY[a.base]) || a.headline || a.kind, days: a.mark === 'done' ? ago(a.markAt) : a.type === 'doc' && Number.isFinite(a.bizWait) ? a.bizWait : ago(a.when), self: !!a.mark, open: {act: 'chatOpenItem', v: a.key}});
+    put(a.type === 'doc' && a.ref ? docKey(a.ref.docId) : a.key, src, stage, {title: a.title, who: a.mark === 'later' ? '내가 보류' : keeper || a.from, what: a.mark === 'later' ? '익일 오전 8시에 다시 표시됩니다' : a.mark === 'done' ? '완료 표시(그룹웨어 목록에는 남아 있음)' : keeper ? '내 할 일에 연결한 문서' : (a.type === 'doc' && MON_WHY[a.base]) || a.headline || a.kind, days: a.mark === 'done' ? ago(a.markAt) : a.type === 'doc' && Number.isFinite(a.bizWait) ? a.bizWait : ago(a.when), self: !!a.mark, open: {act: 'chatOpenItem', v: a.key}});
   }
   const url = u => (u ? {act: 'chatOpenUrl', v: u} : null);
   for (const x of d.going || []) put(docKey(x.docId), 'doc', x.who && x.who === d.me ? 'now' : 'other', {title: x.title, who: x.who || '결재자 확인 불가', what: x.form === '접수문서' ? '접수 문서 결재 중' : '상신 문서 결재 중', days: x.age, open: url(x.url)});
@@ -74,7 +74,7 @@ export function monItems(d = {}) {
 const monSum = l => l.reduce((s, x) => s + x.n, 0);
 export const MON_STUCK_DAYS = 3;
 /** 멈춘 일: 다른 사람 차례이고, 올리거나 받은 지 사흘(결재는 근무일) 이상 된 것. 그 사람이 쥔 기간은 알 수 없다. 내가 미룬 것은 빼고 오래된 순서로. */
-export const monStuck = items => items.filter(x => x.stage === 'other' && x.who !== '내가 미룸' && x.days >= MON_STUCK_DAYS).sort((a, b) => b.days - a.days);
+export const monStuck = items => items.filter(x => x.stage === 'other' && x.who !== '내가 보류' && x.days >= MON_STUCK_DAYS).sort((a, b) => b.days - a.days);
 const MON_ORDER = Object.fromEntries(MON_STAGE.map((s, i) => [s.id, i]));
 /** 목록 순서: 상태 순, 같은 상태에서는 오래된 것부터. */
 export const monSort = items => [...items].sort((a, b) => MON_ORDER[a.stage] - MON_ORDER[b.stage] || (b.days ?? -1) - (a.days ?? -1));
@@ -136,7 +136,7 @@ export function monGraph(items = [], {unknown = {}, holders = 5, changes = new M
     {id: 'hold', label: '처리 주체', nodes: [{id: 'hold:me', label: '나', n: n(hold, 'hold:me')}, ...top.map(w => ({id: 'hold:w:' + w, label: w, n: n(hold, 'hold:w:' + w), stuck: n(oldOf, 'hold:w:' + w)})), ...(hold.get('hold:rest') ? [{id: 'hold:rest', label: `그 밖 ${away.size - top.length}곳`, n: n(hold, 'hold:rest'), stuck: n(oldOf, 'hold:rest')}] : [])]},
   ];
   const agents = [...new Set(MON_SRC.map(s => s.agent))].map(id => ({id: 'agent:' + id, label: monAgentName(id), n: n(agent, 'agent:' + id)}));
-  const mine = items.filter(x => holder(x) === 'hold:me'), later = items.filter(x => x.who === '내가 미룸').length;
+  const mine = items.filter(x => holder(x) === 'hold:me'), later = items.filter(x => x.who === '내가 보류').length;
   return {cols, agents, at, of: (x, id) => (id === 'stuck' ? oldKeys.has(x.key) : id === 'moved' ? changes.has(x.key) : !!id && Object.values(at).some(f => f(x) === id)), total: monSum(items),
     summary: {me: n(hold, 'hold:me'), now: n(stage, 'stage:now'), other: n(stage, 'stage:other'), later, todo: monSum(mine.filter(x => x.src === 'todo')), nowTodo: monSum(items.filter(x => x.stage === 'now' && x.src === 'todo')), done: n(stage, 'stage:done'), stuck: monSum(old), moved: items.filter(x => changes.has(x.key)).length, oldest: old[0] || null}};
 }

@@ -9,11 +9,11 @@ const errors = {
   GW_TAB: "그룹웨어 탭의 [KPI 월마감]에서 다시 열어 주세요.",
   KPI_TAB: "같은 브라우저 창에서 KPI에 로그인한 뒤 다시 조회해 주세요.",
   KPI_MULTIPLE: "같은 창에 KPI 탭이 여러 개 있습니다. 사용할 탭 하나를 남겨 주세요.",
-  GW_CHANGED: "GW 로그인 또는 탭 상태가 바뀌었습니다. 그룹웨어에서 검토함을 다시 열어 주세요.",
+  GW_CHANGED: "GW 로그인 또는 탭 상태가 변경되었습니다. 그룹웨어에서 검토함을 다시 열어 주세요.",
   DISABLED: "이 계정의 개인 월마감 API를 사용할 수 없습니다.",
   DOC_YEAR: "문서 연도 선택을 확인해 주세요.",
-  KPI_CHANGED: "연결했던 KPI 탭이 바뀌었습니다. 검토함을 다시 열어 주세요.",
-  YEAR_CHANGED: "KPI 조회 연도가 바뀌었습니다. 검토함을 다시 열어 주세요.",
+  KPI_CHANGED: "연결했던 KPI 탭이 변경되었습니다. 검토함을 다시 열어 주세요.",
+  YEAR_CHANGED: "KPI 조회 연도가 변경되었습니다. 검토함을 다시 열어 주세요.",
   FORBIDDEN: "이 조회 기능을 이용할 수 있는 KPI 계정인지 확인해 주세요.",
   MONTH: "KPI에서 조회할 수 있는 월인지 확인해 주세요.",
   LAYOUT: "KPI 원본의 표 또는 조회 범위를 확인하지 못했습니다. KPI 원본에서 확인해 주세요.",
@@ -72,7 +72,7 @@ function table(headers, rows, numeric = []) {
 
 async function read(args) {
   const request = ++revision;
-  id("status").textContent = "KPI에서 읽는 중입니다.";
+  id("status").textContent = "KPI 조회 중입니다.";
   try {
     const response = await chrome.runtime.sendMessage({
       type: "month-close-read", gw, kpiTab, gwMarker, ...args,
@@ -140,7 +140,7 @@ async function showDepartment(dept, button) {
   id("review").replaceChildren();
   button.setAttribute("aria-pressed", "true");
   const section = id("detail");
-  section.replaceChildren(node("h2", dept.name), node("p", "사업별 현황을 읽는 중입니다."));
+  section.replaceChildren(node("h2", dept.name), node("p", "사업별 현황을 조회 중입니다."));
   const data = await read({
     dept: dept.code, month: summary.month, year: summary.year,
   });
@@ -229,7 +229,7 @@ async function openReview(args, previous = null) {
     if (!number) continue;
     const find = node("button", "GW에서 " + label + " 찾기");
     if (kind === "evidence") {
-      find.title = "검색에 없는 한글 본문은 결재함의 원문 뷰어에서 읽습니다. GW에 열람 기록이 남을 수 있습니다.";
+      find.title = "검색에 없는 한글 본문은 결재함의 원문 뷰어에서 조회합니다. GW에 열람 기록이 남을 수 있습니다.";
     }
     async function findDocument(attachment = kind === "evidence") {
       if (kind === "evidence") {
@@ -253,7 +253,7 @@ async function openReview(args, previous = null) {
         if (!doc?.number || doc.code) {
           const notes = {
             ACCESS: "결재함에서 확인했으나 현재 계정에 원문 열람 권한이 없습니다.",
-            ORIGINAL: "결재함에서 확인했으나 원문을 읽지 못했습니다.",
+            ORIGINAL: "결재함에서 확인했으나 원문을 확인하지 못했습니다.",
             LIST_UNCONFIRMED: "결재함 검색 범위를 확인하지 못했습니다.",
             AMBIGUOUS: "같은 번호의 문서가 여러 건입니다.",
             NUMBER_FORMAT: "등록된 증빙번호 형식을 확인해 주세요.",
@@ -281,16 +281,16 @@ async function openReview(args, previous = null) {
           evidenceGroup.append(detectedNumbers(doc.numbers));
           comparison.append(evidenceGroup);
           if (["TIMEOUT", "UNAVAILABLE", "PARTIAL", "UNREAD"].includes(doc.bodyState)) {
-            evidenceGroup.append(node("p", "결재함에서 원문 정보를 찾았지만 본문 글자를 모두 읽지 못했습니다."));
+            evidenceGroup.append(node("p", "결재함에서 원문 정보를 찾았지만 본문 전체를 확인하지 못했습니다."));
           }
           if (attachment && ["PARTIAL", "LIMIT"].includes(doc.attachment)) {
-            evidenceGroup.append(node("p", "확인 범위 내에서 읽은 본문과 붙임의 수치만 표시합니다."));
+            evidenceGroup.append(node("p", "확인 범위 내에서 조회한 본문과 붙임의 수치만 표시합니다."));
             for (const file of doc.attachmentCoverage ?? []) {
               if (file.state === "PARTIAL" && Number.isInteger(file.total) && file.total > file.read) {
                 evidenceGroup.append(node("p", "붙임 " + file.index + " · 전체 " + file.total + "쪽 중 " + file.read + "쪽 확인. 이 붙임의 수치는 후보에서 제외했습니다."));
               }
             }
-            if (doc.attachmentAvailable) evidenceGroup.append(action("GW 결과보고 붙임 다시 읽기", () => findDocument(true)));
+            if (doc.attachmentAvailable) evidenceGroup.append(action("GW 결과보고 붙임 다시 조회", () => findDocument(true)));
           }
           if (doc.approved) {
             const localSource = node("label", "결재 원문에서 받은 HWPX 붙임을 선택해 수치 찾기 ");
@@ -303,7 +303,7 @@ async function openReview(args, previous = null) {
               const local = node("div");
               evidenceGroup.querySelector("[data-local-report]")?.remove();
               local.setAttribute("data-local-report", "");
-              local.append(node("p", "선택한 파일을 읽는 중입니다."));
+              local.append(node("p", "선택한 파일을 확인 중입니다."));
               evidenceGroup.append(local);
               try {
                 const sections = await readHwpx(file);
@@ -313,7 +313,7 @@ async function openReview(args, previous = null) {
                   throw new Error("선택한 붙임 본문에서 KPI 사업 이름을 확인하지 못했습니다.");
                 }
                 const localNumbers = extractResultNumbers({ ...doc, fields: hwpxResultFields(sections) }, result);
-                local.replaceChildren(node("p", "선택한 파일이 원문에 붙은 보고서와 같은지 확인해 주세요."),
+                local.replaceChildren(node("p", "선택한 파일이 원문에 첨부된 보고서와 같은지 확인해 주세요."),
                   detectedNumbers(localNumbers));
                 if (item.unit && item.numerator == null && item.denominator == null && !item.notApplicable) {
                   local.append(compareField(item, localNumbers.metrics ?? []));
@@ -338,12 +338,12 @@ async function openReview(args, previous = null) {
     if (reviewFor !== args || !response) return false;
     if (response.item && JSON.stringify(fingerprint(response.item)) === JSON.stringify(check)) return true;
     await openReview(args, check);
-    id("status").textContent = "KPI 기록이 바뀌었습니다. 새 값을 기준으로 다시 확인해 주세요.";
+    id("status").textContent = "KPI 기록이 변경되었습니다. 새 값을 기준으로 다시 확인해 주세요.";
     return false;
   };
   choices.append(action("예산 집행 조회", () => renderBudget(args, budgetSection, scopeStillCurrent)));
   choices.append(action("경영평가 연결", async () => {
-    evaluationSection.replaceChildren(node("p", "경영평가 연결을 다시 읽는 중입니다."));
+    evaluationSection.replaceChildren(node("p", "경영평가 연결을 다시 조회 중입니다."));
     const latest = await read({ ...args, evaluation: true });
     if (!await scopeStillCurrent(latest)) {
       if (!latest && reviewFor === args) evaluationSection.replaceChildren(node("p", "경영평가 연결을 확인하지 못했습니다."));
@@ -413,7 +413,7 @@ function detectedNumbers(result) {
     wrap.append(node("p", "원문의 실적 기간에서 확인한 다른 월 · " + result.otherMonths.map(month => month + "월").join(", ")));
   }
   if (result?.metrics?.length) {
-    wrap.append(table(["원문 항목", "읽은 값"], result.metrics.map((entry) => [entry.source, entry.value + " " + entry.unit])));
+    wrap.append(table(["원문 항목", "확인 값"], result.metrics.map((entry) => [entry.source, entry.value + " " + entry.unit])));
   }
   if (result?.conflicts?.length) wrap.append(node("p", "값이 여러 개여서 확인이 필요합니다 · " + result.conflicts.join(", ")));
   return wrap;

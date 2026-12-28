@@ -24,7 +24,7 @@
     S.undo[S.undo.length - 1].dmBack = dm;
     saveLocal(); afterMark(); toastUndo(`${keys.length}건을 다시 목록에 보입니다${dm.length ? '(다른 PC에도 반영)' : ''}.`);
   }
-  function snooze(keys) { pushUndo(`${keys.length}건 미루기`); const t = tomorrow8(); for (const k of keys) S.snooze[k] = t; S.multi.clear(); saveLocal(); afterMark(); toastUndo(`${keys.length}건을 내일 오전 8시까지 미뤘습니다.`); }
+  function snooze(keys) { pushUndo(`${keys.length}건 보류`); const t = tomorrow8(); for (const k of keys) S.snooze[k] = t; S.multi.clear(); saveLocal(); afterMark(); toastUndo(`${keys.length}건을 익일 오전 8시까지 보류했습니다.`); }
   // 끝냄 표시(GW 비서 목록에서만). 그룹웨어 처리 여부와 별개라는 점을 문구로 분명히 한다.
   // v1.74: 확인 표시는 그룹웨어 개인 ToDo의 확인 기록에 남겨 다른 PC·모바일에서도 사라진다(doneSyncAdd). 하루 뒤 다시 나오지 않는다.
   // 결재·접수 문서는 그룹웨어에서 처리해야 목록에서 빠지므로 예전처럼 이 PC에서만 숨기고 하루 뒤 다시 보여 준다('끝났는지 확인' 문서는 기록한다).
@@ -39,7 +39,7 @@
     const attDays = keys.map(k => (/^att:(\d{8})$/.exec(k) || [])[1]).filter(Boolean);
     if (attDays.length) { const m = Object.assign({}, S.settings.whMarks || {}); for (const d of attDays) if (m[d] !== 'none') m[d] = 'onsite'; S.settings.whMarks = m; if (S.raw && typeof reanalyze === 'function') reanalyze(); }
     S.multi.clear(); saveLocal(); afterMark();
-    toastUndo(keys.every(k => k.startsWith('att:')) ? `근무함으로 완료했습니다${synced ? '(다른 PC에도 반영)' : ''}.` : synced && sync.length === keys.length ? '완료했습니다. 다른 PC·모바일에도 반영됩니다.' : '완료했습니다. 그룹웨어에 남아 있으면 내일 다시 보입니다.');
+    toastUndo(keys.every(k => k.startsWith('att:')) ? `근무함으로 완료했습니다${synced ? '(다른 PC에도 반영)' : ''}.` : synced && sync.length === keys.length ? '완료했습니다. 다른 PC·모바일에도 반영됩니다.' : '완료했습니다. 그룹웨어에 남아 있으면 익일 다시 표시됩니다.');
   }
   function afterMark() { if (S.view === 'today') { const m = $('#main'), top = m ? m.scrollTop : 0; renderMain(); if (m) m.scrollTop = top; } else render(); if (S.sel && S.sel.type === 'action' && (isHidden(S.sel.key) || isSnoozed(S.sel.key)) && !S.focus) { const q = queue(); if (q[0]) selectAction(q[0].key); else { S.sel = null; renderPane(); } } }
   // v1.17: 할 일은 그룹웨어 개인 ToDo에 저장한다(51번 조각). 연결할 수 없을 때만 예전처럼 이 PC에 둔다. 결과 객체(Promise)를 돌려준다.

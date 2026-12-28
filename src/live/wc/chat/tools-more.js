@@ -459,7 +459,7 @@
   // ---------- 실행(확인 카드) ----------
   chatRegisterTool({
     name: 'mark_task', label: '할 일 표시 준비', kind: 'act',
-    description: '할 일 항목을 완료로 표시(done)하거나 내일 오전 8시까지 미룬다(snooze). GW 비서 목록에서만 바뀌고 그룹웨어 자료는 바꾸지 않는다. 확인 카드에서 눌러야 적용된다. index는 직전 목록의 순서, query는 제목 일부.',
+    description: '할 일 항목을 완료로 표시(done)하거나 익일 오전 8시까지 보류한다(snooze). GW 비서 목록에서만 바뀌고 그룹웨어 자료는 바꾸지 않는다. 확인 카드에서 눌러야 적용된다. index는 직전 목록의 순서, query는 제목 일부.',
     params: {type: 'object', properties: {action: {type: 'string', enum: ['done', 'snooze']}, index: {type: 'number'}, itemId: {type: 'string'}, query: {type: 'string'}}, required: ['action']},
     run: async a => {
       if (!S.a) return chatNotReady();
@@ -468,11 +468,11 @@
       let hit = a.itemId ? list.filter(x => x.key === a.itemId) : a.index ? [list[Number(a.index) - 1]].filter(Boolean) : q.length >= 2 ? list.filter(x => String(x.title || '').replace(/\s+/g, '').toLocaleLowerCase().includes(q)) : [];
       if (!hit.length) return {ok: false, text: '어느 항목인지 찾지 못했습니다. “할 일 보여줘”로 목록을 본 뒤 “2번 완료 표시해줘”처럼 말씀해 주세요.', cards: list.length ? [{type: 'list', title: '처리할 일', items: list.slice(0, 6).map((x, i) => ({...chatTaskItem(x), title: `${i + 1}. ${x.title}`}))}] : []};
       if (hit.length > 1) return {ok: false, text: `일치하는 항목이 ${hit.length}건입니다. 더 구체적인 제목이나 번호로 알려 주세요.`, cards: [{type: 'list', title: '일치하는 항목', items: hit.slice(0, 8).map(chatTaskItem)}]};
-      const x = hit[0], key = x.key, title = x.title || '(제목 없음)', what = action === 'done' ? '완료 표시' : '내일 오전 8시까지 미루기';
-      return {ok: true, text: `“${chatCut(title, 40)}”${typeof R === 'object' && R && typeof R.cuJosa === 'function' ? R.cuJosa(String(chatCut(title, 40)), '을를').slice(-1) : '을(를)'} ${what} 할 준비를 했습니다. 그룹웨어 자료는 바뀌지 않습니다.`, cards: [{type: 'confirm', title: what, risk: 'low', rows: [['항목', title], ['적용 범위', 'GW 비서 목록에서만'], ['되돌리기', '적용 뒤 알림의 [되돌리기] 또는 Ctrl+Z']], confirmLabel: action === 'done' ? '완료로 표시' : '내일로 미루기', cancelLabel: '취소', onConfirm: async () => {
+      const x = hit[0], key = x.key, title = x.title || '(제목 없음)', what = action === 'done' ? '완료 표시' : '익일 오전 8시까지 보류';
+      return {ok: true, text: `“${chatCut(title, 40)}”${typeof R === 'object' && R && typeof R.cuJosa === 'function' ? R.cuJosa(String(chatCut(title, 40)), '을를').slice(-1) : '을(를)'} ${what} 할 준비를 했습니다. 그룹웨어 자료는 바뀌지 않습니다.`, cards: [{type: 'confirm', title: what, risk: 'low', rows: [['항목', title], ['적용 범위', 'GW 비서 목록에서만'], ['되돌리기', '적용 뒤 알림의 [되돌리기] 또는 Ctrl+Z']], confirmLabel: action === 'done' ? '완료로 표시' : '익일로 보류', cancelLabel: '취소', onConfirm: async () => {
         if (!S.a || !visibleActions().some(t => t.key === key)) return {ok: false, text: '항목이 이미 목록에서 사라졌습니다.'};
         if (action === 'done') markDoneKeys([key]); else snooze([key]);
-        return {ok: true, text: action === 'done' ? '완료로 표시했습니다. 그룹웨어에 아직 남아 있으면 다시 보여 드립니다.' : '내일 오전 8시까지 미뤘습니다.'};
+        return {ok: true, text: action === 'done' ? '완료로 표시했습니다. 그룹웨어에 아직 남아 있으면 다시 보여 드립니다.' : '익일 오전 8시까지 보류했습니다.'};
       }}]};
     },
   });

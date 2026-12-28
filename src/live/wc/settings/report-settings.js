@@ -157,7 +157,7 @@ ${typeof extConnSection === 'function' ? extConnSection() : ''}
 <div class="set">${row('설정 전용 파일', '내 설정만 파일로 옮깁니다. 자료 백업이 아닙니다.||화면·알림·담당·비서·예산·구글 일정 설정을 옮깁니다. 할 일 등 작업 자료, 그룹웨어 원본·로그인 정보, AI 키는 제외됩니다. 이메일·캘린더 ID가 포함될 수 있으니 공유하지 마세요.', `<div class="acts"><button class="btn sm" data-act="setExport">설정만 내보내기 (JSON)</button><button class="btn sm" data-act="setImport">설정 가져오기</button><input type="file" id="setImportFile" accept=".json,application/json" hidden></div>`)}
 ${row('모든 설정을 처음 값으로', '기본, 업무·홈, 비서·AI의 설정을 한꺼번에 처음 값으로 돌립니다.||예산 관심 사업, 구글 설정, 외부 연결, 자동화, 할 일은 그대로 둡니다. 한 구역만 돌리려면 그 구역 위쪽의 단추를 쓰세요.', '<div class="acts"><button class="btn sm" data-act="setSecReset" data-v="all">모든 설정을 처음 값으로</button></div>')}</div></section>
 <section aria-label="이 PC에 저장된 자료" id="set-data"><h2>이 PC에 저장된 자료</h2>
-<div class="set">${row('저장 내용', `이 PC에 저장한 내 자료 약 ${usedKB.toLocaleString('ko-KR')}KB · 브라우저 저장 공간의 약 ${originStat.allPct}% 사용${originStat.synapCnt ? ` · 문서 미리보기 임시 자료 ${originStat.synapCnt}건` : ''}.${S.storageError ? ' <b class="err">저장 공간이 부족합니다. 아래 버튼으로 임시 자료를 비우세요.</b>' : ''}||숨기기·미루기 표시, 이 PC에만 있는 할 일, 설정, 최근 처리 기록(최대 40일), 배부 추천 이력(12시간)이 이 브라우저에 저장됩니다. 대화 기록처럼 큰 자료는 따로 저장되어 위 숫자에 들어가지 않으며 ‘데이터 관리’에서 볼 수 있습니다. ‘숨기기·미루기만 초기화’는 직접 추가한 할 일·기한·보드 계획을 지우지 않고 되돌릴 수 있습니다. 로그인 정보는 저장하지 않습니다. 여러 사람이 쓰는 PC라면 다 쓴 뒤 지워 주세요.`, `<div class="acts"><button class="btn sm" data-act="resetDone">숨기기·미루기만 초기화</button><button class="btn sm" data-act="resetRouting">추천 이력 삭제</button>${originStat.synapCnt ? `<button class="btn sm" data-act="cleanSynap">문서 미리보기 임시 자료 비우기</button>` : ''}</div>`)}${othersHtml}</div></section>
+<div class="set">${row('저장 내용', `이 PC에 저장한 내 자료 약 ${usedKB.toLocaleString('ko-KR')}KB · 브라우저 저장 공간의 약 ${originStat.allPct}% 사용${originStat.synapCnt ? ` · 문서 미리보기 임시 자료 ${originStat.synapCnt}건` : ''}.${S.storageError ? ' <b class="err">저장 공간이 부족합니다. 아래 버튼으로 임시 자료를 비우세요.</b>' : ''}||숨기기·보류 표시, 이 PC에만 있는 할 일, 설정, 최근 처리 기록(최대 40일), 배부 추천 이력(12시간)이 이 브라우저에 저장됩니다. 대화 기록처럼 큰 자료는 따로 저장되어 위 숫자에 들어가지 않으며 ‘데이터 관리’에서 볼 수 있습니다. ‘숨기기·미루기만 초기화’는 직접 추가한 할 일·기한·보드 계획을 지우지 않고 되돌릴 수 있습니다. 로그인 정보는 저장하지 않습니다. 여러 사람이 쓰는 PC라면 다 쓴 뒤 지워 주세요.`, `<div class="acts"><button class="btn sm" data-act="resetDone">숨기기·보류만 초기화</button><button class="btn sm" data-act="resetRouting">추천 이력 삭제</button>${originStat.synapCnt ? `<button class="btn sm" data-act="cleanSynap">문서 미리보기 임시 자료 비우기</button>` : ''}</div>`)}${othersHtml}</div></section>
 <section aria-label="관리·진단" id="set-admin"><h2>관리·진단</h2><div class="set">
 ${row('관리·진단', '저장된 자료 확인·삭제, 작업 기록 점검, 오류 진단을 할 수 있습니다.', '<div class="acts"><button class="btn sm" data-act="openData">데이터 관리</button><button class="btn sm" data-act="openDiag">진단</button><button class="btn sm" data-act="openUsage">사용 기록</button><button class="btn sm" data-act="openChangelog">업데이트 내역</button></div>')}
 ${row('확장 프로그램', '확장이 해 주는 일(구글 일정 읽기·캘린더 고르기·AI 연결·뉴스 직접 받기)이 지금 이 화면에서 쓸 수 있는지 한눈에 보여 줍니다. 빠진 것이 있으면 확장 파일이 예전 판입니다.', extCapsHtml())}
@@ -452,9 +452,9 @@ ${(() => { const issues = []; if (adv && typeof aiUseSw === 'function' && aiUseS
     return true;
   }
   function resetDoneMarks() {
-    pushUndo('숨기기·미루기 초기화');
+    pushUndo('숨기기·보류 초기화');
     resetQueueMarks();
     const saved = saveLocal(); render();
     if (!saved) { toast('초기화 표시를 저장하지 못했습니다. 현재 화면에만 반영되어 있습니다.'); return; }
-    toastUndo('숨기기·미루기만 지웠습니다. 보드 계획과 할 일·기한은 유지됩니다.');
+    toastUndo('숨기기·보류만 삭제했습니다. 보드 계획과 할 일·기한은 유지됩니다.');
   }

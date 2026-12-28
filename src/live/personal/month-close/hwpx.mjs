@@ -32,7 +32,7 @@ export async function readHwpx(file) {
   let at = tail.byteLength - 22;
   while (at >= 0 && (tail.getUint32(at, true) !== 0x06054b50 ||
     at + 22 + tail.getUint16(at + 20, true) !== tail.byteLength)) at--;
-  if (at < 0) throw new Error("HWPX 파일 정보를 읽지 못했습니다.");
+  if (at < 0) throw new Error("HWPX 파일 정보를 확인하지 못했습니다.");
   const directorySize = tail.getUint32(at + 12, true);
   if (directorySize > maximumBody || tail.getUint16(at + 4, true) || tail.getUint16(at + 6, true)) {
     throw new Error("지원하는 HWPX 압축 형식인지 확인해 주세요.");
@@ -42,7 +42,7 @@ export async function readHwpx(file) {
   let bodySize = 0;
   for (let i = 0; i < directory.byteLength;) {
     if (i + 46 > directory.byteLength || directory.getUint32(i, true) !== 0x02014b50) {
-      throw new Error("HWPX 목차를 읽지 못했습니다.");
+      throw new Error("HWPX 목차를 확인하지 못했습니다.");
     }
     const size = directory.getUint16(i + 28, true);
     const next = i + 46 + size + directory.getUint16(i + 30, true) + directory.getUint16(i + 32, true);
@@ -66,7 +66,7 @@ export async function readHwpx(file) {
   for (const [id, part] of [...entries].sort(([a], [b]) => a - b)) {
     const header = await read(part.offset, 30);
     if (header.getUint32(0, true) !== 0x04034b50 || header.getUint16(8, true) !== part.method) {
-      throw new Error("HWPX 본문 데이터를 읽지 못했습니다.");
+      throw new Error("HWPX 본문 데이터를 확인하지 못했습니다.");
     }
     const offset = part.offset + 30 + header.getUint16(26, true) + header.getUint16(28, true);
     const view = await read(offset, part.packed);
@@ -75,7 +75,7 @@ export async function readHwpx(file) {
       throw new Error("HWPX 본문 정보를 확인할 수 없습니다.");
     }
     const doc = new DOMParser().parseFromString(xml, "application/xml");
-    if (doc.getElementsByTagName("parsererror").length) throw new Error("한글 본문을 읽지 못했습니다.");
+    if (doc.getElementsByTagName("parsererror").length) throw new Error("한글 본문을 확인하지 못했습니다.");
     const lines = [];
     function paragraphText(p) {
       return [...p.getElementsByTagNameNS("*", "t")].filter((t) => {
