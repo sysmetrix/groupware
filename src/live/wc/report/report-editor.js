@@ -27,9 +27,12 @@
     const manualBar = `<div class="rp-manual-add"><input id="rpManualIn" class="inp" type="text" maxlength="160" placeholder="그룹웨어에 없는 실적 추가 (예: 유관기관 실무협의회 참석)" value="${esc(w.manualDraft || '')}" aria-label="직접 추가할 실적 내용"><button type="button" class="btn sm" data-act="rpManualAdd">${ic('plus')}항목 추가</button></div>`;
 
     const structBody = w.built && w.built.sections && w.built.sections.length
-      ? `<div class="rp-struct">${w.built.sections.map(s => `<div class="rp-sgrp"><div class="rp-sgh"><b>${esc(s.title)}</b><span class="muted">${s.items.filter(x => x.included).length}/${s.items.length}건 포함</span></div>
+      ? `<div class="rp-struct">${w.built.sections.map(s => {
+          const incN = s.items.filter(x => x.included).length, allOn = incN === s.items.length;
+          return `<div class="rp-sgrp"><div class="rp-sgh"><b>${esc(s.title)}</b><div class="rp-sgh-r"><span class="muted">${incN}/${s.items.length}건 포함</span><button type="button" class="btn sm ghost" data-act="rpSecToggle" data-k="${esc(s.id)}">${allOn ? '모두 해제' : '모두 선택'}</button></div></div>
           <ul class="rp-slist">${s.items.map(it => `<li class="rp-sit"><label><input type="checkbox" data-act="rpItemToggle" data-k="${esc(it.id)}" ${it.included ? 'checked' : ''}><span>${esc(it.text)}</span></label>${it.id.startsWith('man:') ? `<button type="button" class="btn sm ghost" data-act="rpManualDel" data-k="${esc(it.id)}" aria-label="삭제">${ic('x')}</button>` : ''}</li>`).join('')}</ul>
-        </div>`).join('')}</div>`
+        </div>`;
+        }).join('')}</div>`
       : '<p class="muted">먼저 [이 기간으로 초안 만들기]를 누르면 항목별 체크 편집을 쓸 수 있습니다.</p>';
 
     const aiBar = hasAi && draft
@@ -83,7 +86,7 @@
         </div>
       </div>
       <aside class="rp-prev-pane" aria-label="보고서 미리보기">
-        <div class="rp-row"><h3>미리보기 (개조식)</h3><span class="muted">한글·인쇄 모양</span></div>
+        <div class="rp-row"><h3>미리보기 (개조식)</h3><span class="muted" id="rpLen">${draft ? `${S.weekly.trim().length.toLocaleString('ko-KR')}자 · 한글·인쇄 모양` : '한글·인쇄 모양'}</span></div>
         <div id="rpPreview" class="rp-prev-box">${draft ? weeklyHtml(S.weekly) : '<p class="muted">초안을 만들거나 입력하면 여기에 보고서 서식으로 보입니다.</p>'}</div>
       </aside>
     </div>
