@@ -460,27 +460,27 @@
   async function startResultFromPlan(planDocId) {
     if (gated('draftResult')) return;
     closeOverlay();
-    const owner = currentKey, ov = $('#overlay');
-    let plan = patLoad().docs[planDocId];
-    const stale = plan && !plan.lay ? plan : null; // 줄바꿈을 읽지 않던 때의 사본이면 다시 읽고, 못 읽으면 그대로 쓴다
-    const subMeta = !plan && getPendingPlansList.sub ? getPendingPlansList.sub[planDocId] : null;
-    if (!plan && !subMeta) { toast('선택한 계획서 정보를 찾지 못했습니다.'); return; }
-    toast(`“${(plan || subMeta).title.slice(0, 24)}…” 결과보고를 준비하는 중…`);
-    S.paletteOpen = true;
-    ov.innerHTML = '<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-label="관련 자료 조회"><h2>관련 자료 조회</h2><p>선택한 계획서 본문과 연결된 자료를 찾습니다.</p><button class="btn" data-act="closeHelp">취소</button></div></div>';
-    const loading = ov.firstElementChild;
-    if (stale || (!plan && subMeta)) {
-      const loaded = await readDocPattern(stale || subMeta);
-      if (owner !== currentKey || owner !== getUserKey() || ov.firstElementChild !== loading) return;
-      if (loaded && !loaded.err && (loaded.body || !stale)) { patSaveDoc(loaded); plan = patLoad().docs[planDocId] || loaded; } else plan = stale || subMeta;
-    }
-    const evidence = await resultEvidence(plan).catch(() => ({scope:'관련 자료 조회 실패. 직접 확인한 실적만 입력하세요.',sources:[],suggestions:[]}));
-    if (owner !== currentKey || owner !== getUserKey() || ov.firstElementChild !== loading) return;
-    const templates = Object.values(patLoad().docs).filter(x => x.body && /결과보고/.test(x.title) && x.id !== plan.id);
-    const kindOf = t => /참가/.test(t || '') ? '참가' : /운영/.test(t || '') ? '운영' : '';
-    templates.sort((a,b) => Number(kindOf(b.title) === kindOf(plan.title)) - Number(kindOf(a.title) === kindOf(plan.title)) || Number(b.binder === plan.binder) - Number(a.binder === plan.binder) || String(b.date).localeCompare(String(a.date)));
+    const owner = currentKey, cached = patLoad().docs[planDocId];
+    const stale = cached && !cached.lay ? cached : null; // 줄바꿈을 읽지 않던 때의 사본이면 다시 읽고, 못 읽으면 그대로 쓴다
+    const subMeta = !cached && getPendingPlansList.sub ? getPendingPlansList.sub[planDocId] : null;
+    if (!cached && !subMeta) { toast('선택한 계획서 정보를 찾지 못했습니다.'); return; }
+    let plan = cached || subMeta;
+    const templatesFor = p => {
+      const kindOf = t => /참가/.test(t || '') ? '참가' : /운영/.test(t || '') ? '운영' : '';
+      return Object.values(patLoad().docs).filter(x => x.body && /결과보고/.test(x.title) && x.id !== p.id)
+        .sort((a,b) => Number(kindOf(b.title) === kindOf(p.title)) - Number(kindOf(a.title) === kindOf(p.title)) || Number(b.binder === p.binder) - Number(a.binder === p.binder) || String(b.date).localeCompare(String(a.date)));
+    };
+    // 계획서는 이미 연결돼 있으므로 검토 창을 바로 연다. 본문 읽기(필요할 때)와 실적 자료 찾기(제목·번호·날짜만 쓴다)는 동시에 돌려 창 안에서 채운다.
+    const planP = stale || !cached ? readDocPattern(stale || subMeta).then(loaded => {
+      if (owner !== currentKey || owner !== getUserKey() || !loaded || loaded.err || !(loaded.body || !stale)) return stale || subMeta;
+      patSaveDoc(loaded); return patLoad().docs[planDocId] || loaded;
+    }).catch(() => stale || subMeta) : null;
+    const found = resultEvidence(plan).catch(() => ({scope:'관련 자료 조회 실패. 직접 확인한 실적만 입력하세요.',sources:[],suggestions:[]}));
+    const evidence = {sources: [], suggestions: [], scope: '', later: {plan: planP && planP.then(p => ({plan: p, template: templatesFor(p)[0]})), evidence: found}};
+    const templates = templatesFor(plan);
     const reviewed = await reviewResultDraft(plan,evidence,templates[0]);
     if (!reviewed || owner !== currentKey || owner !== getUserKey()) return;
+    if (planP) plan = await planP;
     const {title,body} = reviewed;
     const meta = reviewed.useMeta ? R.predictDraftMeta(patModel(), {title, sourceDocNo: plan.docNo, sourceTitle: plan.title}) : {};
     if (plan.binder && !/^접수문서/.test(plan.binder)) { meta.binder = plan.binder; meta.basis = `계획서(${plan.docNo || '선택한 계획서'})와 같은 기록물철`; }
