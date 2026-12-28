@@ -251,7 +251,7 @@
     f.replaceChildren(head, ...body);
     f.classList.toggle('has-sub', sub);
     f.hidden = false; navFlyId = navFlyKey(a);
-    const hr = wcEl.getBoundingClientRect(), r = a.getBoundingClientRect(), nr = $('#nav').getBoundingClientRect();
+    const hr = uiRect(wcEl), r = uiRect(a), nr = uiRect($('#nav'));
     f.style.left = nr.right - hr.left + 4 + 'px';
     f.style.top = Math.max(8, Math.min(hr.height - f.offsetHeight - 8, r.top - hr.top + (sub ? 0 : (r.height - f.offsetHeight) / 2))) + 'px';
   }
@@ -308,7 +308,7 @@
     if (!(nav.scrollWidth > nav.clientWidth + 1)) { delete nav.dataset.at; return; }
     const on = nav.querySelector('[aria-current="page"]');
     nav.scrollLeft = left;
-    if (on && nav.dataset.at !== on.dataset.v) { const a = on.getBoundingClientRect(), b = nav.getBoundingClientRect(); nav.scrollLeft += a.left + a.width / 2 - b.left - b.width / 2; nav.dataset.at = on.dataset.v; }
+    if (on && nav.dataset.at !== on.dataset.v) { const a = uiRect(on), b = uiRect(nav); nav.scrollLeft += a.left + a.width / 2 - b.left - b.width / 2; nav.dataset.at = on.dataset.v; }
   }
   function renderNav() {
     const u = S.a ? S.a.unknown : {};

@@ -15,8 +15,8 @@
   function gcalHForPerCell(n) { return Math.min(GCAL_H_MAX, Math.max(GCAL_H_MIN, 70 + 6 * (26 + 22 * Math.max(1, Math.floor(n))))); }
   function gcalPerCell(h) { return Math.max(0, Math.floor(((h - 70) / 6 - 26) / 22)); }
   // 높이를 정하지 않았으면(자동): 월은 일정 5건이 보이는 높이 이상, 그 밖은 화면 높이에 맞춘다.
-  const gcalHeightCss = c => (gcalHOk(c.h) ? c.h + 'px' : gcalModeOf(c) === 'MONTH' ? 'max(calc(100vh - 270px), ' + GCAL_H_MONTH_DEFAULT + 'px)' : 'calc(100vh - 270px)');
-  const gcalHNow = c => (gcalHOk(c.h) ? Math.round(c.h) : Math.round(Math.max(window.innerHeight - 270, gcalModeOf(c) === 'MONTH' ? GCAL_H_MONTH_DEFAULT : GCAL_H_MIN)));
+  const gcalHeightCss = c => (gcalHOk(c.h) ? c.h + 'px' : gcalModeOf(c) === 'MONTH' ? 'max(calc(100vh / var(--vz,1) - 270px), ' + GCAL_H_MONTH_DEFAULT + 'px)' : 'calc(100vh / var(--vz,1) - 270px)');
+  const gcalHNow = c => (gcalHOk(c.h) ? Math.round(c.h) : Math.round(Math.max(window.innerHeight / (typeof uiZoom === 'function' ? uiZoom() : 1) - 270, gcalModeOf(c) === 'MONTH' ? GCAL_H_MONTH_DEFAULT : GCAL_H_MIN)));
   const GCAL_PER_CELL = [5, 8, 12, 20];
   function gcalSizeHtml(c) {
     const month = gcalModeOf(c) === 'MONTH', h = gcalHNow(c), auto = !gcalHOk(c.h), n = gcalPerCell(h);

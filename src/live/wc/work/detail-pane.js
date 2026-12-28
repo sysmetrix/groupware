@@ -6,7 +6,7 @@
     if ($('#pane').hidden) return;
     const main = $('#main'), row = main.querySelector('.sel[data-act]');
     if (!row) return;
-    const item = row.getBoundingClientRect(), list = main.getBoundingClientRect();
+    const item = uiRect(row), list = uiRect(main);
     if (item.top < list.top || item.bottom > list.bottom) main.scrollTop += item.top - list.top - 12;
   }
   const paneFocusKeys = ['act', 'k', 'v', 'uid', 'box', 'id', 'kind', 'i', 'url'];

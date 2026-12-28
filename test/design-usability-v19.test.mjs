@@ -73,7 +73,7 @@ test('v1.9.1 검수: 근태 칸은 그룹웨어 판정 대신 지문 기록 유�
 });
 test('글자 크기 설정은 화면 전체 배율로, 상세 팝업은 배율을 적용한 컨테이너를 넘지 않는다', () => {
   const css = read('wc.css');
-  assert.match(css, /\.wc\[data-fs="xl"\]\{zoom:1\.28\}/);
+  assert.match(css, /\.wc\[data-fs="xl"\]\{zoom:1\.28;--vz:1\.28\}/);
   assert.match(css, /\.wc\[data-fs\]\{--fs:14px\}/);
   assert.match(css, /\.wc>#pane\{[^}]*width:min\(760px,calc\(100% - 24px\)\)[^}]*max-height:54dvh/);
   assert.match(css, /\.wc:not\(\.nopane\)>#main\{grid-area:4\/2\/5\/-1/);
