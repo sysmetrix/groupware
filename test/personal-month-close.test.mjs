@@ -91,8 +91,11 @@ test("선택했던 탭에만 부서 상세를 요청하고 일반 웹 페이지�
 test("KPI 계약이 실패하거나 다른 출처를 실적 링크로 보내면 중지한다", async () => {
   let listener;
   let response;
+  const window = {};
+  window.top = window;
   runInNewContext(kpiSource, {
     URL, URLSearchParams, AbortSignal,
+    window,
     location: new URL("https://bwyf-kpi.vercel.app/"),
     fetch: async () => response,
     chrome: { runtime: { id: "test", onMessage: { addListener: (fn) => { listener = fn; } } } },
@@ -104,6 +107,11 @@ test("KPI 계약이 실패하거나 다른 출처를 실적 링크로 보내면 
   response = { status: 200, ok: true, url: "https://bwyf-kpi.vercel.app/api/personal/month-close",
     json: async () => ({ version: 1, items: [{ href: "https://example.org/kpi" }] }) };
   assert.equal((await invoke(request)).code, "LAYOUT");
+  response.json = async () => ({
+    version: 1, year: 2026, month: 5, item: { id: "다른-사업", href: "/kpi", value: 0 },
+  });
+  assert.equal((await invoke({ ...request, year: 2026, month: 5, program: "요청-사업" })).code, "LAYOUT");
+  assert.equal((await invoke({ ...request, year: 2026, month: 5, program: "다른-사업" })).data.item.value, 0);
 });
 
 test("GW 탭의 계정이나 문서 세션이 바뀌면 KPI와 문서를 조회하지 않는다", async () => {
@@ -197,12 +205,31 @@ test("월마감 보고는 확인된 부서만 합산하고 같은 연월의 조�
   const { monthCloseReport } = await import(new URL("report.mjs", source));
   const counts = { code: "example", name: "예시 부서", dutyCount: 5, unenteredCount: 1,
     enteredOnlyCount: 1, pendingCount: 1, rejectedCount: 0, approvedCount: 2 };
-  const snapshot = { year: 2026, month: 11, asOf: "2026-12-28T00:00:00.000Z", departments: [counts] };
+  const snapshot = { year: 2026, month: 11, membershipKey: "sample", asOf: "2026-12-28T00:00:00.000Z", departments: [counts] };
   assert.match(monthCloseReport(snapshot), /전체 · 대상 5칸/);
   assert.match(monthCloseReport(snapshot, { ...snapshot, departments: [{ ...counts, pendingCount: 2 }] }),
     /이전 조회 대비 확인대기 -1칸/);
   assert.doesNotMatch(monthCloseReport(snapshot, { ...snapshot, year: 2025 }), /이전 조회 대비/);
+  assert.doesNotMatch(monthCloseReport(snapshot, { ...snapshot, membershipKey: "changed",
+    departments: [{ ...counts, pendingCount: 2 }] }), /이전 조회 대비/);
   assert.equal(monthCloseReport({ ...snapshot, departments: [{ ...counts, pendingCount: null }] }), "");
+});
+
+test("마감 상태를 우선순위로 조회하고 저장 전후 값과 증빙 변경을 따로 표시한다", async () => {
+  const { compareReadback, departmentQueue, followupDraft } = await import(new URL("report.mjs", source));
+  const href = "/kpi?example=1";
+  const items = [
+    { name: "예시 월간 운영", indicator: "관리-1", status: "확인완료", href },
+    { name: "예시 교육", indicator: "관리-2", status: "확인요청", href },
+    { name: "다른 사업", indicator: "관리-3", status: "반려", href },
+  ];
+  assert.deepEqual(departmentQueue(items).map(item => item.status), ["반려", "확인요청", "확인완료"]);
+  assert.deepEqual(departmentQueue(items, "확인요청", "관리-2"), [items[1]]);
+  const draft = followupDraft({ year: 2026, month: 5 }, "예시 부서", items, "https://example.com");
+  assert.match(draft, /부서 확인을 진행/);
+  assert.doesNotMatch(draft, /예시 월간 운영/);
+  assert.deepEqual(compareReadback({ value: 0, evidenceNumber: null }, { value: 0, evidenceNumber: "예시-1" }),
+    [{ label: "결과 증빙", before: null, after: "예시-1" }]);
 });
 
 test("결재 완료 결과보고의 대상월과 표시된 항목을 확인해 서로 다른 인원 단위를 유지한다", () => {

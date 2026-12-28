@@ -44,6 +44,16 @@
       + `<div class="rpt-foot"><div class="rpt-foot-msg"><p id="rptStatus" role="status"></p><small>다 채우면 임시저장까지 합니다(상신 안 함) · Ctrl+Enter로 반영</small></div><div class="acts"><button class="btn" type="button" id="rptCancel">취소</button><button class="btn primary" id="rptApply">기안 화면에 반영</button></div></div>`
       + `</section></div>`;
     const dlg = ov.querySelector('.rpt-review'), inputs = [...dlg.querySelectorAll('[data-fact]')], body = dlg.querySelector('#rptBody'), title = dlg.querySelector('#rptTitle'), status = dlg.querySelector('#rptStatus');
+    if (plan.docNo && dlg.ownerDocument?.documentElement.getAttribute('data-bwyfgw-kpi-review') === '1') {
+      const reference = document.createElement('button');
+      reference.type = 'button';
+      reference.className = 'btn sm';
+      reference.textContent = 'KPI 측정 항목 보기';
+      reference.addEventListener('click', () => window.postMessage({
+        bwyfgw: 'kpi-review-open', id: 'kpi-draft-context', planNumber: plan.docNo,
+      }, location.origin));
+      dlg.querySelector('.rpt-head-main').append(reference);
+    }
     let manual = false, changed = false;
     const fillFromPlan = () => inputs.forEach((x, i) => { if (!x.value && !x.dataset.typed && pf[i] && !holdBack(i, pf[i])) { x.value = pf[i]; x.dataset.fromPlan = '1'; x.classList.add('from-plan'); x.title = '계획서 값입니다. 실제와 다르면 고치세요.'; } });
     fillFromPlan();

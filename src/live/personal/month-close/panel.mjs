@@ -1,14 +1,22 @@
-import { monthCloseReport } from "./report.mjs";
+import { closeStatuses, compareReadback, departmentQueue, followupDraft, monthCloseReport } from "./report.mjs";
 import { readHwpx } from "./hwpx.mjs";
 import { extractResultNumbers, hwpxResultFields } from "./result-numbers.mjs";
 
 const site = "https://bwyf-kpi.vercel.app";
 const id = (name) => document.getElementById(name);
-const gw = Number(new URL(location.href).searchParams.get("gw")) || null;
+const query = new URL(location.href).searchParams;
+const gw = Number(query.get("gw")) || null;
+const setTheme = (theme) => { document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light"; };
+setTheme(query.get("theme"));
+window.addEventListener("message", (event) => {
+  if (event.source === window.parent && event.origin === "https://gw.bwyf.or.kr" && event.data?.type === "month-close-theme") {
+    setTheme(event.data.theme);
+  }
+});
 const errors = {
   GW_TAB: "그룹웨어 탭의 [KPI 월마감]에서 다시 열어 주세요.",
   KPI_TAB: "같은 브라우저 창에서 KPI에 로그인한 뒤 다시 조회해 주세요.",
-  KPI_MULTIPLE: "같은 창에 KPI 탭이 여러 개 있습니다. 사용할 탭 하나를 남겨 주세요.",
+  KPI_MULTIPLE: "조회에 사용할 KPI 탭을 선택해 주세요.",
   GW_CHANGED: "GW 로그인 또는 탭 상태가 바뀌었습니다. 그룹웨어에서 검토함을 다시 열어 주세요.",
   DISABLED: "이 계정의 개인 월마감 API를 사용할 수 없습니다.",
   DOC_YEAR: "문서 연도 선택을 확인해 주세요.",
@@ -16,6 +24,9 @@ const errors = {
   YEAR_CHANGED: "KPI 조회 연도가 바뀌었습니다. 검토함을 다시 열어 주세요.",
   FORBIDDEN: "이 조회 기능을 이용할 수 있는 KPI 계정인지 확인해 주세요.",
   MONTH: "KPI에서 조회할 수 있는 월인지 확인해 주세요.",
+  DEPT: "이 부서의 현재 마감 범위를 확인하지 못했습니다.",
+  PROGRAM: "이 사업이 현재 월의 제출 대상인지 확인해 주세요.",
+  ROLLUP: "이 지표에서 선택한 계산 방식을 적용할 수 없습니다.",
   LAYOUT: "KPI 원본의 표 또는 조회 범위를 확인하지 못했습니다. KPI 원본에서 확인해 주세요.",
   RELOAD: "GW와 KPI 탭을 새로고침한 뒤 다시 조회해 주세요.",
 };
@@ -24,8 +35,13 @@ let previousSummary = null;
 let kpiTab = null;
 let gwMarker = null;
 let revision = 0;
+let monthRequest = 0;
 let selected = null;
 let reviewFor = null;
+const draftPlan = query.get("plan");
+const reportEvidence = new Map();
+const departmentHistory = new Map();
+const planIndexKey = (scope, year, number) => ["kpi-plan-index", scope, year, number].join(":");
 
 function node(tag, value) {
   const element = document.createElement(tag);
@@ -73,16 +89,30 @@ function table(headers, rows, numeric = []) {
 async function read(args) {
   const request = ++revision;
   id("status").textContent = "KPI에서 읽는 중입니다.";
+  id("kpi-tabs").hidden = true;
   try {
     const response = await chrome.runtime.sendMessage({
       type: "month-close-read", gw, kpiTab, gwMarker, ...args,
     });
     if (request !== revision) return null;
-    if (!response?.data) throw new Error(response?.code || "UNAVAILABLE");
+    if (!response?.data) {
+      if (response?.code === "KPI_MULTIPLE") {
+        const tabs = id("kpi-tabs");
+        const choices = (response.tabs ?? []).filter(tab => Number.isInteger(tab.id) && Number.isInteger(tab.index));
+        const names = { "/": "KPI 홈", "/confirm": "확인·마감", "/kpi": "KPI 실적",
+          "/headcount": "인원수", "/opinion": "의견반영률", "/management": "통합관리", "/evaluation": "경영평가" };
+        tabs.replaceChildren(...choices.map(tab => action("탭 " + (tab.index + 1) + " · " + (names[tab.path] || "KPI"), () => {
+          kpiTab = tab.id;
+          void refresh(summary?.month);
+        })));
+        tabs.hidden = !choices.length;
+      }
+      throw new Error(response?.code || "UNAVAILABLE");
+    }
     kpiTab = response.kpiTab;
     gwMarker = response.gwMarker;
     id("status").textContent = "";
-    return { ...response.data, document: response.document, budget: response.budget };
+    return { ...response.data, document: response.document, budget: response.budget, profileScope: response.profileScope };
   } catch (error) {
     if (request === revision) id("status").textContent = errors[error.message] || "KPI 조회에 실패했습니다.";
     return null;
@@ -96,6 +126,7 @@ function displayTime(iso) {
 }
 
 async function refresh(month) {
+  const request = ++monthRequest;
   selected = null;
   reviewFor = null;
   id("review").replaceChildren();
@@ -105,9 +136,14 @@ async function refresh(month) {
   id("month-report").disabled = true;
   id("report").hidden = true;
   id("report").replaceChildren();
-  id("basis").textContent = "GW 비서 개인판";
+  id("basis").textContent = "조회 기준 확인 중";
   const data = await read({ month, year: summary?.year });
-  if (!data) return;
+  if (request !== monthRequest) return;
+  if (!data) {
+    id("month").disabled = !summary;
+    if (summary) id("month").value = String(summary.month);
+    return;
+  }
   previousSummary = summary;
   summary = data;
   id("month-report").disabled = !monthCloseReport(data);
@@ -121,19 +157,63 @@ async function refresh(month) {
   });
   id("month").replaceChildren(...choices);
   id("month").disabled = false;
-  const note = node("p", "KPI 전용 조회 기준입니다. 부서를 눌러 입력·확인이 필요한 사업을 확인하세요.");
+  const heading = node("h2", "부서별 마감 현황");
+  const statusColumns = ["", "미입력", "입력", "확인요청", "반려", "확인완료"];
   const rows = data.departments.map((dept) => {
     const button = node("button", dept.name);
     button.type = "button";
     button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => showDepartment(dept, button));
-    return [button, dept.dutyCount, dept.unenteredCount, dept.enteredOnlyCount, dept.pendingCount, dept.rejectedCount, dept.approvedCount];
+    const counts = [dept.dutyCount, dept.unenteredCount, dept.enteredOnlyCount, dept.pendingCount, dept.rejectedCount, dept.approvedCount];
+    return [button, ...counts.map((count, index) => {
+      if (!statusColumns[index] || !count) return count;
+      const filter = action(String(count), () => showDepartment(dept, button, statusColumns[index]));
+      filter.className = "count-action";
+      filter.setAttribute("aria-label", dept.name + " " + statusColumns[index] + " " + count + "칸");
+      return filter;
+    })];
   });
   const headings = ["부서", "대상", "미입력", "입력만", "확인대기", "반려", "확인완료"];
-  id("summary").replaceChildren(note, table(headings, rows, [1, 2, 3, 4, 5, 6]));
+  id("summary").replaceChildren(heading);
+  if (draftPlan) {
+    const guidance = node("section");
+    guidance.className = "draft-context";
+    const caption = node("h3", "결과보고 측정 기준");
+    const output = node("div");
+    guidance.append(caption, node("p", "GW 계획서 " + draftPlan), output);
+    id("summary").append(guidance);
+    void readDraftContext(data, output);
+  }
+  id("summary").append(table(headings, rows, [1, 2, 3, 4, 5, 6]));
 }
 
-async function showDepartment(dept, button) {
+async function readDraftContext(data, output) {
+  const result = await read({ plan: draftPlan, year: data.year, month: data.month, profileScope: true });
+  if (data !== summary) return;
+  const localKey = result?.profileScope ? planIndexKey(result.profileScope, data.year, draftPlan) : null;
+  const local = localKey ? (await chrome.storage.local.get(localKey).catch(() => ({})))[localKey] : null;
+  if (data !== summary) return;
+  if (!result?.plans?.length && !local?.length) {
+    output.replaceChildren(node("p", result?.plans ? "계획서와 같은 번호로 등록된 KPI 사업이 없습니다."
+      : "계획서 연결을 조회하지 못했습니다. 아래에서 부서를 열어 확인해 주세요."));
+    return;
+  }
+  const candidates = result.plans ?? [];
+  const existing = new Set(candidates.map(plan => plan.id));
+  const rows = candidates.map(plan => {
+    const program = action(plan.name, () => openReview({ dept: plan.dept, program: plan.id, year: data.year, month: data.month }));
+    program.disabled = !plan.dept;
+    return [program, plan.indicator, plan.definition, plan.formula, plan.unit];
+  });
+  for (const match of local ?? []) {
+    if (existing.has(match.id)) continue;
+    const open = action("연결한 KPI 사업 열기", () => openReview({ dept: match.dept, program: match.id, year: data.year, month: data.month }));
+    rows.push([open, match.indicator, "개인 연결 · 사업을 열면 현재 정의를 확인합니다.", "", ""]);
+  }
+  output.replaceChildren(table(["KPI 사업", "지표", "정의", "산식", "단위"], rows));
+}
+
+async function showDepartment(dept, button, initialStatus = "") {
   selected?.setAttribute("aria-pressed", "false");
   selected = button;
   reviewFor = null;
@@ -152,15 +232,63 @@ async function showDepartment(dept, button) {
   const header = node("div");
   header.className = "detail-head";
   header.append(node("h2", dept.name + " · " + data.month + "월"), link(data.href || "/confirm", "KPI 원본 열기"));
-  const note = node("p", data.locked ? "입력 잠금 기간입니다. 저장 권한은 KPI에서 확인하세요." : "기준월의 제출 대상 사업입니다.");
-  const order = ["반려", "확인요청", "미입력", "입력", "확인완료"];
-  const sorted = [...data.items].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
-  const rows = sorted.map((item) => [
-    item.name, item.indicator, item.status + (item.notApplicable ? " · 해당월 아님" : ""),
-    reviewButton(item, dept, data),
-  ]);
-  section.replaceChildren(header, note, rows.length
-    ? table(["사업", "지표", "상태", "KPI"], rows) : node("p", "이 달 대상 사업이 없습니다."));
+  const tools = node("div");
+  tools.className = "section-tools";
+  const status = node("select");
+  status.setAttribute("aria-label", "처리 상태");
+  status.append(new Option("모든 처리 상태", ""), ...closeStatuses.map(value => new Option(value === "확인요청" ? "확인대기" : value, value)));
+  status.value = initialStatus;
+  const search = node("input");
+  search.type = "search";
+  search.placeholder = "사업명 또는 지표";
+  search.setAttribute("aria-label", search.placeholder);
+  const list = node("div");
+  const draftView = node("div");
+  const changes = node("div");
+  const snapshotKey = [data.year, data.month, dept.code].join(":");
+  const before = departmentHistory.get(snapshotKey);
+  const current = new Map(data.items.map(item => [item.id, item]));
+  departmentHistory.set(snapshotKey, current);
+  if (before) {
+    const added = data.items.filter(item => !before.has(item.id));
+    const removed = [...before.values()].filter(item => !current.has(item.id));
+    const moved = data.items.filter(item => before.has(item.id) && before.get(item.id).status !== item.status);
+    if (added.length || removed.length || moved.length) {
+      const details = node("details");
+      details.append(node("summary", "직전 조회에서 바뀐 사업 " + (added.length + removed.length + moved.length) + "개"));
+      for (const item of added) details.append(node("p", "제출 대상에 포함 · " + item.name + " · " + item.indicator));
+      for (const item of removed) details.append(node("p", "제출 대상에서 제외 · " + item.name + " · " + item.indicator));
+      for (const item of moved) details.append(node("p", item.name + " · " + item.indicator + " · " + before.get(item.id).status + " → " + item.status));
+      changes.append(details);
+    }
+  }
+  const draft = action("처리 요청 초안", () => {
+    const items = departmentQueue(data.items, status.value, search.value).filter(item => item.status !== "확인완료");
+    const area = node("textarea");
+    area.setAttribute("aria-label", "처리 요청 초안");
+    area.value = followupDraft(data, dept.name, items, site);
+    draftView.replaceChildren(area);
+    area.focus();
+  });
+  tools.append(status, search, draft);
+  function renderQueue() {
+    const items = departmentQueue(data.items, status.value, search.value);
+    draft.disabled = !items.some(item => item.status !== "확인완료");
+    draftView.replaceChildren();
+    const rows = items.map((item) => {
+      const state = node("span", (item.status === "확인요청" ? "확인대기" : item.status) + (item.notApplicable ? " · 해당월 아님" : ""));
+      state.className = "pill";
+      state.dataset.tone = { "반려": "attention", "확인요청": "waiting", "확인완료": "done" }[item.status] || "";
+      return [item.name, item.indicator, state, reviewButton(item, dept, data)];
+    });
+    list.replaceChildren(rows.length ? table(["사업", "지표", "상태", "검토"], rows) : node("p", "해당하는 사업이 없습니다."));
+  }
+  status.addEventListener("change", renderQueue);
+  search.addEventListener("input", renderQueue);
+  section.replaceChildren(header);
+  if (data.locked) section.append(node("p", "입력 잠금 기간입니다. 저장 권한은 KPI에서 확인하세요."));
+  section.append(tools, changes, list, draftView);
+  renderQueue();
   section.focus();
 }
 
@@ -183,32 +311,41 @@ function valueText(item) {
 async function openReview(args, previous = null) {
   reviewFor = args;
   const section = id("review");
-  const result = await read(args);
+  const result = await read({ ...args, profileScope: true });
   if (reviewFor !== args) return;
   if (!result?.item) {
     section.replaceChildren(node("p", "사업의 현재 실적을 확인하지 못했습니다."));
     return;
   }
   const { item } = result;
+  const mappingKey = result.profileScope ? ["kpi-plan", result.profileScope, args.year, args.dept, args.program].join(":") : null;
+  const savedMapping = mappingKey ? (await chrome.storage.local.get(mappingKey).catch(() => ({})))[mappingKey] : null;
+  if (reviewFor !== args) return;
   const fingerprint = (entry) => [
     entry.value, entry.unit, entry.status, entry.notApplicable, entry.evidenceNumber,
-    entry.planNumber, entry.numerator, entry.denominator,
+    entry.planNumber, entry.numerator, entry.denominator, entry.updatedAt, entry.rejectReason,
   ];
   const check = fingerprint(item);
   const sectionTitle = node("h2", item.name + " · " + result.month + "월");
   const condition = result.locked ? " · 입력 잠금" : "";
-  const state = previous ? (JSON.stringify(check) === JSON.stringify(previous) ? " · 이전 조회와 동일" : " · 이전 조회에서 변경됨") : "";
+  const changes = previous ? compareReadback(previous, item) : [];
+  const state = previous ? (changes.length ? " · 이전 조회에서 변경됨" : " · 이전 조회와 동일") : "";
   const current = node("p", "KPI " + valueText(item) + " · " + item.status + condition + state + " · " + displayTime(result.asOf));
   const choices = node("div");
   const comparison = node("div");
   const budgetSection = node("section");
   const evaluationSection = node("section");
+  const diagnosis = node("section");
+  const impact = node("section");
   let evidenceDoc = null;
   choices.className = "controls";
   choices.append(link(item.href, "KPI 실적 칸 열기"));
   const again = node("button", "KPI 저장 후 다시 확인");
-  again.addEventListener("click", () => openReview(args, check));
+  again.addEventListener("click", () => openReview(args, item));
   choices.append(again);
+  if (item.status === "확인완료") {
+    choices.append(link(item.href, "KPI 재수정 요청 화면 열기"));
+  }
   const evidence = node("div");
   const plan = node("p");
   const docYear = node("select");
@@ -220,13 +357,25 @@ async function openReview(args, previous = null) {
     option.selected = offset === 0;
     return option;
   }));
+  const planYear = docYear.cloneNode(true);
+  planYear.setAttribute("aria-label", "GW 계획서 연도");
+  planYear.value = String(savedMapping?.current?.year ?? result.year);
   choices.append(docYear);
   for (const [kind, number, label, box] of [
     ["evidence", item.evidenceNumber, "결과 증빙", evidence],
     ["plan", item.planNumber, "사업 계획", plan],
   ]) {
     box.textContent = label + " · " + (number || "문서번호 미등록");
-    if (!number) continue;
+    if (!number && kind === "evidence") continue;
+    const planCandidate = kind === "plan" ? node("input") : null;
+    if (planCandidate) {
+      planCandidate.value = savedMapping?.current?.number || number || "";
+      planCandidate.maxLength = 60;
+      planCandidate.placeholder = "GW 계획서 문서번호";
+      planCandidate.setAttribute("aria-label", planCandidate.placeholder);
+      choices.append(planYear, planCandidate);
+    }
+    const selectedYear = kind === "plan" ? planYear : docYear;
     const find = node("button", "GW에서 " + label + " 찾기");
     if (kind === "evidence") {
       find.title = "검색에 없는 한글 본문은 결재함의 원문 뷰어에서 읽습니다. GW에 열람 기록이 남을 수 있습니다.";
@@ -237,10 +386,19 @@ async function openReview(args, previous = null) {
         comparison.replaceChildren();
         evaluationSection.replaceChildren();
       }
-      const response = await read({ ...args, type: "month-close-evidence", kind, attachment, docYear: Number(docYear.value) });
-      if (reviewFor !== args || !response) return;
+      const requestedPlan = planCandidate?.value.trim();
+      const requestedYear = Number(selectedYear.value);
+      if (planCandidate && !requestedPlan) {
+        id("status").textContent = "연결할 GW 계획서 문서번호를 입력해 주세요.";
+        planCandidate.focus();
+        return;
+      }
+      const response = await read({ ...args, type: "month-close-evidence", kind, attachment,
+        docYear: requestedYear, planCandidate: requestedPlan });
+      if (reviewFor !== args || !response || Number(selectedYear.value) !== requestedYear
+          || planCandidate && planCandidate.value.trim() !== requestedPlan) return;
       if (!response.item || JSON.stringify(check) !== JSON.stringify(fingerprint(response.item))) {
-        await openReview(args, check);
+        await openReview(args, item);
         id("status").textContent = "KPI 기록이 바뀌어 최신 실적을 표시했습니다. 근거를 다시 확인하세요.";
         return;
       }
@@ -259,6 +417,7 @@ async function openReview(args, previous = null) {
             NUMBER_FORMAT: "등록된 증빙번호 형식을 확인해 주세요.",
             APPROVAL: "결재 완료를 확인하지 못했습니다.",
             PROGRAM_UNCONFIRMED: "문서와 KPI 사업의 연결 근거를 확인하지 못했습니다.",
+            PLAN_FORM: "연결하려는 원문이 사업 계획서인지 확인해 주세요.",
             UNCONFIRMED: "현재 계정의 통합검색과 결재함에서 등록번호가 정확히 일치하는 원문을 확인하지 못했습니다.",
             INDEX_UNCONFIRMED: "통합검색의 전체 결과를 확인하지 못했고 결재함에서도 등록번호가 일치하는 원문을 찾지 못했습니다.",
           };
@@ -274,6 +433,51 @@ async function openReview(args, previous = null) {
         original.target = "_blank";
         original.rel = "noopener";
         row.append(original);
+        if (kind === "plan" && mappingKey && doc.number === requestedPlan) {
+          const saved = (await chrome.storage.local.get(mappingKey).catch(() => ({})))[mappingKey];
+          if (reviewFor !== args) return;
+          const preview = node("div");
+          const proposal = { number: doc.number, date: doc.date, docId: doc.docId, year: requestedYear };
+          preview.append(node("p", "개인 연결 변경 · " + (saved?.current?.number || "미승인") + " → " + proposal.number
+            + " · " + item.name + " / " + item.indicator + " / " + result.year + "년"));
+          const commit = action("이 사업의 연결 승인", async () => {
+            commit.disabled = true;
+            try {
+              const latest = await read({ ...args, profileScope: true });
+              if (!await scopeStillCurrent(latest)) return;
+              if (latest.profileScope !== result.profileScope || Number(selectedYear.value) !== requestedYear ||
+                  planCandidate.value.trim() !== requestedPlan) {
+                preview.replaceChildren(node("p", "계정 또는 문서 선택이 바뀌었습니다. 다시 확인해 주세요."));
+                return;
+              }
+              await navigator.locks.request("kpi-plan-mappings:" + result.profileScope, async () => {
+                const prior = (await chrome.storage.local.get(mappingKey))[mappingKey];
+                if (JSON.stringify(prior) !== JSON.stringify(saved)) {
+                  preview.replaceChildren(node("p", "다른 창에서 연결이 바뀌었습니다. 문서를 다시 확인해 주세요."));
+                  return;
+                }
+                const newIndex = planIndexKey(result.profileScope, args.year, proposal.number);
+                const oldIndex = prior?.current?.number && planIndexKey(result.profileScope, args.year, prior.current.number);
+                const indexKeys = oldIndex && oldIndex !== newIndex ? [newIndex, oldIndex] : [newIndex];
+                const indexes = await chrome.storage.local.get(indexKeys);
+                const remaining = key => (indexes[key] ?? []).filter(entry => entry.id !== args.program || entry.dept !== args.dept);
+                const update = { [mappingKey]: {
+                  current: { ...proposal, approvedAt: new Date().toISOString() }, previous: prior?.current ?? null,
+                }, [newIndex]: [...remaining(newIndex), { id: args.program, dept: args.dept, indicator: item.indicator }] };
+                if (oldIndex && oldIndex !== newIndex) update[oldIndex] = remaining(oldIndex);
+                await chrome.storage.local.set(update);
+                preview.replaceChildren(node("p", "개인 연결을 기록했습니다 · " + proposal.number));
+              });
+            } catch {
+              preview.replaceChildren(node("p", "개인 연결을 기록하지 못했습니다."));
+            } finally { commit.disabled = false; }
+          });
+          commit.disabled = saved?.current?.docId === proposal.docId && saved.current.year === proposal.year;
+          if (commit.disabled) preview.replaceChildren(node("p", "승인한 개인 연결 · " + proposal.number
+            + (saved.previous ? " · 이전 " + saved.previous.number : "")));
+          else preview.append(commit);
+          box.append(preview);
+        }
         if (kind === "evidence") {
           if (documents.length === 1) evidenceDoc = doc;
           const evidenceGroup = node("section");
@@ -337,11 +541,67 @@ async function openReview(args, previous = null) {
   const scopeStillCurrent = async (response) => {
     if (reviewFor !== args || !response) return false;
     if (response.item && JSON.stringify(fingerprint(response.item)) === JSON.stringify(check)) return true;
-    await openReview(args, check);
+    await openReview(args, item);
     id("status").textContent = "KPI 기록이 바뀌었습니다. 새 값을 기준으로 다시 확인해 주세요.";
     return false;
   };
   choices.append(action("예산 집행 조회", () => renderBudget(args, budgetSection, scopeStillCurrent)));
+  choices.append(action("지표 비교·처리 이력", async () => {
+    diagnosis.replaceChildren(node("h3", "같은 지표의 확인완료 실적"));
+    const response = await read({ ...args, cohort: true });
+    if (!await scopeStillCurrent(response)) return;
+    const history = response.item.rejectionHistory;
+    if (history?.state === "available" && Number.isSafeInteger(history.count)) {
+      diagnosis.append(node("p", "현재 월 실적의 반려 기록 " + history.count + "회"
+        + (history.latestAt ? " · 최근 " + displayTime(history.latestAt) : "")));
+    } else if (history?.state === "unavailable") {
+      diagnosis.append(node("p", "현재 월 실적의 반려 이력을 확인하지 못했습니다."));
+    }
+    if (response.item.submittedAt && response.item.status === "확인요청") {
+      diagnosis.append(node("p", "확인 요청 " + displayTime(response.item.submittedAt)));
+    }
+    const cohort = response.item.organizationCohort;
+    if (!cohort) {
+      diagnosis.append(node("p", "같은 지표의 비교값을 확인하지 못했습니다."));
+      return;
+    }
+    if (!cohort.confirmedValueCount) {
+      diagnosis.append(node("p", "이 달에 확인완료된 비교 실적이 없습니다."));
+      return;
+    }
+    const fmt = value => Number.isFinite(value) ? value.toLocaleString("ko-KR", { maximumFractionDigits: 2 }) + (item.unit ? " " + item.unit : "") : "—";
+    diagnosis.append(node("p", cohort.departmentCount + "개 부서 · 확인완료 실적 " + cohort.confirmedValueCount + "건"),
+      table(["현재 사업", "최솟값", "중앙값", "최댓값"], [[valueText(item), fmt(cohort.min), fmt(cohort.median), fmt(cohort.max)]], [1, 2, 3]));
+  }));
+  choices.append(action("집계 기준 비교", () => {
+    const rules = { inherit: "지표 기본", sum: "사업 실적 합계", coverage: "적용 사업률" };
+    const select = node("select");
+    select.setAttribute("aria-label", "비교할 사업 집계 기준");
+    select.append(...Object.entries(rules).map(([value, text]) => new Option(text, value)));
+    const output = node("div");
+    const run = action("적용 전후 보기", async () => {
+      const rule = select.value;
+      const response = await read({ ...args, rollup: rule });
+      if (reviewFor !== args || select.value !== rule) return;
+      const preview = response?.item?.rollupPreview;
+      if (!preview || preview.rule !== rule) {
+        output.replaceChildren(node("p", "이 계산 기준으로 비교한 값을 확인하지 못했습니다."));
+        return;
+      }
+      const format = (value, unit) => Number.isFinite(value)
+        ? value.toLocaleString("ko-KR", { maximumFractionDigits: 2 }) + (unit ? " " + unit : "") : "미확인";
+      const rows = preview.rows.map(row => [row.name, rules[row.beforeRule] || row.beforeRule,
+        format(row.before, row.beforeRule === "coverage" ? "%" : row.unit),
+        format(row.after, rule === "coverage" ? "%" : row.unit)]);
+      output.replaceChildren(rows.length ? table(["부서", "현재 기준", "현재 집계", "비교 집계"], rows, [2, 3])
+        : node("p", "이 지표에 해당하는 사업이 없습니다."));
+    });
+    select.addEventListener("change", () => output.replaceChildren());
+    const controls = node("div");
+    controls.className = "section-tools";
+    controls.append(select, run);
+    impact.replaceChildren(node("h3", "기준월 확인완료 실적의 계산 기준 비교"), controls, output);
+  }));
   choices.append(action("경영평가 연결", async () => {
     evaluationSection.replaceChildren(node("p", "경영평가 연결을 다시 읽는 중입니다."));
     const latest = await read({ ...args, evaluation: true });
@@ -385,8 +645,31 @@ async function openReview(args, previous = null) {
       text.select();
     }
   });
-  choices.append(copy);
-  section.replaceChildren(sectionTitle, current, choices, evidence, plan, comparison, budgetSection, evaluationSection);
+  const attachToReport = action("월간 보고에 근거 담기", async () => {
+    if (item.status !== "확인완료" || item.notApplicable || item.value == null) {
+      id("status").textContent = "확인완료된 실적값만 월간 보고에 담을 수 있습니다.";
+      return;
+    }
+    const latest = await read(args);
+    if (!await scopeStillCurrent(latest)) return;
+    const docs = evidenceDoc?.approved && evidenceDoc.numbers?.code === "OK"
+      ? [evidenceDoc.number, ...evidenceDoc.numbers.metrics.map(metric => metric.source)].join(" · ") : "확인한 결과보고 수치 없음";
+    const ledger = budgetSection.querySelector("[data-ledger-matched]")?.textContent || "대조한 원장 집행값 없음";
+    const recordKey = [args.year, args.month, args.dept, args.program].join(":");
+    reportEvidence.set(recordKey, { args, item, title: sectionTitle.textContent, docs, ledger });
+    id("status").textContent = "이 사업의 근거를 기준월 초안에 담았습니다.";
+  });
+  choices.append(copy, attachToReport);
+  const fieldText = value => typeof value === "boolean" ? (value ? "예" : "아니요") : value ?? "미등록";
+  section.replaceChildren(sectionTitle, current);
+  if (draftPlan) section.append(node("p", (item.planNumber === draftPlan || savedMapping?.current?.number === draftPlan)
+    ? "기안의 계획서 번호와 KPI 사업이 일치합니다." : "기안의 계획서 번호와 이 KPI 사업의 번호가 다릅니다."));
+  const measurement = [item.indicator, item.indicatorName, item.definition, item.measurementFormula, item.unit].filter(Boolean);
+  if (measurement.length) section.append(node("p", "KPI 측정 기준 · " + measurement.join(" · ")));
+  if (item.rejectReason && item.status === "반려") section.append(node("p", "KPI 반려 사유 · " + item.rejectReason));
+  if (changes.length) section.append(table(["항목", "직전 조회", "현재 조회"], changes.map(change =>
+    [change.label, fieldText(change.before), fieldText(change.after)])));
+  section.append(choices, evidence, plan, comparison, diagnosis, impact, budgetSection, evaluationSection);
   section.focus();
 }
 
@@ -476,6 +759,7 @@ async function renderBudget(args, section, stillCurrent) {
       + " · " + displayTime(data.asOf));
     const summary = node("div");
     summary.setAttribute("data-budget-summary", "");
+    if (data.ledgerStatus === "MATCHED") summary.setAttribute("data-ledger-matched", "");
     summary.append(detail);
     if (ledgerNote) summary.append(node("p", " " + ledgerNote));
     view.append(summary);
@@ -587,11 +871,32 @@ function compareField(item, candidates) {
   return field;
 }
 
-id("month-report").addEventListener("click", () => {
+id("month-report").addEventListener("click", async () => {
   if (!summary) return;
+  const snapshot = summary;
   const block = id("report");
-  const value = monthCloseReport(summary, previousSummary);
-  if (!value) return;
+  const overview = monthCloseReport(snapshot, previousSummary);
+  if (!overview) return;
+  const lines = [];
+  const button = id("month-report");
+  const requestMonth = monthRequest;
+  button.disabled = true;
+  try {
+    for (const { args, item, title, docs, ledger } of reportEvidence.values()) {
+      if (args.year !== snapshot.year || args.month !== snapshot.month) continue;
+      const latest = await read(args);
+      if (requestMonth !== monthRequest) return;
+      if (!latest?.item || compareReadback(item, latest.item).length) {
+        lines.push(title + " · 현재 실적을 다시 확인해 주세요.");
+        continue;
+      }
+      lines.push([title, "확인완료 KPI " + valueText(latest.item), docs, ledger].join("\n"));
+    }
+  } finally {
+    if (requestMonth === monthRequest) button.disabled = false;
+  }
+  if (requestMonth !== monthRequest) return;
+  const value = [overview, ...lines].join("\n\n");
   const area = node("textarea");
   area.readOnly = true;
   area.value = value;

@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.270.2';
+  const VERSION = '1.270.3';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -1986,6 +1986,13 @@
   window.BWYFGW = Object.freeze({
     version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, docLine, deptDocs, submittedRange, approvalPage, approvalFallback, docPreview, approvalDocument, frequentForms, findReply, mailDetail, mailMark, mailThread, mailFile, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
     context: () => { const c = context(); return {name: c.name, deptName: c.deptName, compName: c.compName, duty: c.duty, position: c.position}; },
+    accountScope: async () => {
+      const c = context();
+      if (!c.compSeq || !c.empSeq) return null;
+      const identity = JSON.stringify(['bwyf-kpi-mapping', c.groupSeq ?? '', c.compSeq, c.empSeq]);
+      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity));
+      return Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, '0')).join('');
+    },
     readOnlyEndpoints: () => [...READ_ONLY], routes: ROUTES, links: LINKS, searchLabels: SEARCH_LABELS, defaults: DEFAULTS,
   });
 })();

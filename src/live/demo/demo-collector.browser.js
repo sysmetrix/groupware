@@ -464,6 +464,7 @@
     mailInlineImage: async () => { throw new Error('둘러보기에는 본문 그림이 없습니다.'); }, mailAttachment: notHere('첨부 파일을 받을'), mailAttachmentPreview: notHere('첨부 파일을 미리 볼'), mailAttachmentPages: notHere('첨부 파일 내용을 읽을'), docAttachmentPages: notHere('문서 첨부 내용을 읽을'), synapPageImages: notHere('첨부 쪽 그림을 읽을'),
     saveBlob: notHere('파일을 저장할'),
     context: () => ({name: ME.name, deptName: ME.deptName, compName: ME.compName, duty: ME.duty, position: ME.position}),
+    accountScope: async () => null,
     readOnlyEndpoints: () => [], routes: ROUTES, links: LINKS, searchLabels: SEARCH_LABELS, defaults: DEFAULTS,
   });
 })();

@@ -1,15 +1,100 @@
-:root{color-scheme:light dark;--bg:#eef3f8;--surface:#fff;--text:#142638;--muted:#455c74;--line:#cfdae5;--link:#07655d}
-@media(prefers-color-scheme:dark){:root{--bg:#101923;--surface:#182430;--text:#f0f4f9;--muted:#bac9d8;--line:#3d5264;--link:#8bdbcd}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
-main{max-width:1100px;margin:auto;padding:36px 24px 60px}
-header,.controls,.detail-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
-h1{margin:0;font-size:24px}h2{font-size:20px}p{margin:6px 0 14px;color:var(--muted)}
-.controls{justify-content:flex-start;margin:16px 0}.controls label{display:flex;gap:8px;align-items:center}
-a{color:var(--link);font-weight:600}button,select{font:inherit;padding:6px 11px;border:1px solid var(--line);border-radius:7px;color:var(--text);background:var(--surface)}
-button{cursor:pointer;text-align:left}button[aria-pressed=true]{border-color:var(--link);outline:1px solid var(--link)}
-.table-wrap{overflow:auto;border-top:1px solid var(--line)}
-table{border-collapse:collapse;width:100%}td,th{padding:10px 13px;border-bottom:1px solid var(--line);text-align:left}
-td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-tr:last-child td{border-bottom:0}#detail{margin-top:26px}.pill{font-weight:700;white-space:nowrap}
-@media(max-width:600px){main{padding:24px 12px}h1{font-size:24px}td,th{padding:8px}table{min-width:570px}}
-#review{margin-top:26px}input,textarea{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text)}input[type=number]{width:9rem}textarea{display:block;width:100%;min-height:9rem}
+:root {
+  color-scheme: light;
+  --bg: #f6f8f8;
+  --card: #fff;
+  --fg: #111b20;
+  --muted: #4d5960;
+  --line: #e7ebed;
+  --line2: #cbd4d8;
+  --soft: #f2f5f6;
+  --accent: #16667c;
+  --accent-soft: #e1f0f3;
+  --pri: #202124;
+  --pri-fg: #fff;
+  --hi-soft: #fdecee;
+  --hi-text: #a3161f;
+  --md-soft: #fff3d4;
+  --md-text: #6b4500;
+  --ok-soft: #e2f5eb;
+  --ok-text: #085a38;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1517;
+  --card: #172024;
+  --fg: #e8eef0;
+  --muted: #a3b0b6;
+  --line: #2a373c;
+  --line2: #415055;
+  --soft: #1d282c;
+  --accent: #a4dbea;
+  --accent-soft: #16323b;
+  --pri: #d5d7dc;
+  --pri-fg: #17181a;
+  --hi-soft: #3d1d20;
+  --hi-text: #ffb8b8;
+  --md-soft: #3b3015;
+  --md-text: #f5d595;
+  --ok-soft: #173326;
+  --ok-text: #a5e6c4;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.55 "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  letter-spacing: -.01em;
+}
+main { max-width: 1160px; margin: auto; padding: 22px 28px 48px; }
+.page-head, .controls, .detail-head, .section-tools {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.page-head { margin-bottom: 16px; }
+h1, h2, h3 { margin: 0; line-height: 1.35; overflow-wrap: anywhere; }
+h1 { font-size: clamp(21px, 3vw, 29px); }
+h2 { font-size: 19px; }
+h3 { font-size: 16px; }
+p { margin: 8px 0; color: var(--muted); overflow-wrap: anywhere; }
+.controls, .section-tools { justify-content: flex-start; }
+.controls label { font-weight: 650; }
+.toolbar { padding-block: 12px; border-block: 1px solid var(--line); }
+.toolbar #month-report { margin-inline-start: auto; }
+#status:not(:empty) { padding: 10px 12px; border-radius: 8px; background: var(--soft); }
+#status:empty, main > section:empty { display: none; }
+main > section { min-width: 0; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.section-tools { margin-top: 12px; }
+.count-action { min-width: 32px; padding-inline: 6px; color: var(--accent); background: transparent; border-color: transparent; text-align: right; }
+#review > div, #review > section { margin-top: 12px; }
+#review > section:not(:empty) { padding-top: 14px; border-top: 1px solid var(--line); }
+#review > div > section { border-top: 1px solid var(--line); padding-top: 12px; margin-block: 12px; }
+a { color: var(--accent); font-weight: 650; text-underline-offset: .19em; }
+button, select, input, textarea, .button {
+  max-width: 100%; min-height: 36px; padding: 6px 11px; border: 1px solid var(--line2);
+  border-radius: 8px; color: var(--fg); background: var(--card); font: inherit;
+}
+button, .button { cursor: pointer; text-align: left; font-weight: 650; text-decoration: none; }
+button:disabled, select:disabled { opacity: .55; cursor: default; }
+button:not(:disabled):hover, .button:hover { border-color: var(--accent); background: var(--accent-soft); }
+button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.primary, .primary:not(:disabled):hover { color: var(--pri-fg); background: var(--pri); border-color: var(--pri); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.table-wrap { overflow: auto; margin-top: 12px; border-block: 1px solid var(--line); }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+th { background: var(--soft); color: var(--muted); font-size: 13px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tbody tr:hover { background: var(--soft); }
+tr:last-child td { border-bottom: 0; }
+.pill { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--soft); }
+.pill[data-tone="attention"] { background: var(--hi-soft); color: var(--hi-text); }
+.pill[data-tone="waiting"] { background: var(--md-soft); color: var(--md-text); }
+.pill[data-tone="done"] { background: var(--ok-soft); color: var(--ok-text); }
+input[type="number"] { width: 9rem; }
+textarea { display: block; width: 100%; min-height: 9rem; }
+@media (max-width: 640px) {
+  main { padding: 14px 12px 32px; }
+  th, td { padding: 8px 9px; }
+  .toolbar #month-report { margin-inline-start: 0; }
+}

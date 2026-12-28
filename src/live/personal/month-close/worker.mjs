@@ -5,11 +5,13 @@ const GW = "https://gw.bwyf.or.kr";
 const KPI = "https://bwyf-kpi.vercel.app";
 const panelGrantKey = (tabId) => "kpi-review:" + tabId;
 
-async function accountMarker(tabId) {
+async function accountMarker(tabId, stable = false) {
   const [entry] = await chrome.scripting.executeScript({
     target: { tabId }, world: "MAIN",
-    func: async () => {
+    args: [stable],
+    func: async (stable) => {
       if (location.origin !== "https://gw.bwyf.or.kr") return null;
+      if (stable) return await window.BWYFGW?.accountScope?.() ?? null;
       const profile = window.BWYFGW?.context?.();
       if (!profile?.name || !profile.deptName || !profile.compName) return null;
       const marker = JSON.stringify([profile.compName, profile.deptName, profile.name, performance.timeOrigin]);
@@ -48,7 +50,7 @@ export async function readEvidenceDocument(docNo, expectedYear, expectedMarker, 
     source = await window.BWYFGW.approvalDocument({ docNo, year: expectedYear, readBody: readAttachment });
     if (incomplete && source?.code === "UNCONFIRMED") return { number: docNo, code: "INDEX_UNCONFIRMED" };
   }
-  if (!source?.found || source.docNo !== docNo || (readNumbers && String(source.date).slice(0, 4) !== String(expectedYear))) {
+  if (!source?.found || source.docNo !== docNo || String(source.date).slice(0, 4) !== String(expectedYear)) {
     return { number: docNo, title: source?.title, code: source?.code || (source?.reason === "ambiguous" ? "AMBIGUOUS" : "UNCONFIRMED") };
   }
   const compact = (value) => String(value ?? "").normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
@@ -56,6 +58,10 @@ export async function readEvidenceDocument(docNo, expectedYear, expectedMarker, 
   // For evidence, the fresh and scoped KPI row supplied the exact registered number.
   // A plan lookup still checks the title before displaying an independent planning document.
   if (!readNumbers && !(name.length >= 5 && compact(source.title).includes(name))) return { code: "PROGRAM_UNCONFIRMED" };
+  if (!readNumbers && (!source.docId || !/계획/.test(source.title) ||
+      /결과\s*보고|실적\s*보고|이수\s*현황/.test(source.title))) {
+    return { number: docNo, code: "PLAN_FORM" };
+  }
   let approved = source.source === "approval";
   if (readNumbers && !approved && typeof window.BWYFGW.approvalPage === "function") {
     const range = { from: expectedYear + "-01-01", to: expectedYear + "-12-31", size: 50 };
@@ -157,7 +163,8 @@ export async function readEvidenceDocument(docNo, expectedYear, expectedMarker, 
     readFields(file.pages.map((text, index) => ({ text, page: index + 1, file: reports.length > 1 ? file.index : null }))));
   const address = new URL(source.url, location.origin);
   return {
-    number: source.docNo, title: source.title, approved, fields, attachments, attachment,
+    number: source.docNo, ...(!readNumbers ? { docId: source.docId } : {}),
+    title: source.title, approved, fields, attachments, attachment,
     attachmentStates, attachmentCoverage, source: source.source || "index", bodyState: source.bodyState || (source.text ? "TEXT" : ""),
     attachmentAvailable: approved && reports.length > 0 && reports.length <= 4,
     date: String(source.date ?? "").slice(0, 10),
@@ -190,13 +197,29 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     const tab = signedInTabs.find((item) => item.id === message.kpiTab);
     if (message.kpiTab && !tab) return { code: "KPI_CHANGED" };
     const selected = tab ?? (signedInTabs.length === 1 ? signedInTabs[0] : null);
-    if (!selected) return { code: "KPI_MULTIPLE" };
+    if (!selected) return { code: "KPI_MULTIPLE", tabs: signedInTabs.map(tab => ({
+      id: tab.id, index: tab.index, path: new URL(tab.url).pathname,
+    })) };
     const marker = await accountMarker(originTab.id).catch(() => null);
     if (!marker || (message.gwMarker && marker !== message.gwMarker)) return { code: "GW_CHANGED" };
-    const data = await chrome.tabs.sendMessage(selected.id, {
+    const request = {
       type: "month-close-read", year: message.year, month: message.month, dept: message.dept,
       program: message.program, evaluation: message.evaluation === true,
-    }, { frameId: 0 });
+      cohort: message.cohort === true,
+      rollup: ["inherit", "sum", "coverage"].includes(message.rollup) ? message.rollup : undefined,
+      plan: typeof message.plan === "string" && /^[\p{L}\p{N} ._()-]{2,50}$/u.test(message.plan) ? message.plan : undefined,
+    };
+    let data;
+    try {
+      data = await chrome.tabs.sendMessage(selected.id, request, { frameId: 0 });
+    } catch (error) {
+      if (!/Receiving end does not exist/i.test(error?.message || "")) return { code: "RELOAD" };
+      const live = await chrome.tabs.get(selected.id).catch(() => null);
+      if (!live || !isSite(live.url, KPI) || new URL(live.url).pathname.startsWith("/login")) return { code: "KPI_CHANGED" };
+      // Unpacked reloads can leave an already-open tab without the new listener.
+      await chrome.scripting.executeScript({ target: { tabId: selected.id }, files: ["kpi.js"] });
+      data = await chrome.tabs.sendMessage(selected.id, request, { frameId: 0 });
+    }
     if (message.type === "month-close-budget" && data.data?.item) {
       const project = message.project || "";
       const code = message.budgetCode || "";
@@ -270,7 +293,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (message.type === "month-close-evidence" && data.data?.item) {
       const item = data.data.item;
       const kind = message.kind === "plan" ? "plan" : "evidence";
-      const number = kind === "plan" ? item.planNumber : item.evidenceNumber;
+      const number = kind === "plan" ? message.planCandidate ?? item.planNumber : item.evidenceNumber;
       const docYear = message.docYear ?? data.data.year;
       if (!Number.isInteger(docYear) || Math.abs(docYear - data.data.year) > 1) {
         return { code: "DOC_YEAR" };
@@ -295,7 +318,9 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       const document = documents.length === 1 ? documents[0] : { documents };
       return { ...data, kpiTab: selected.id, gwMarker: marker, document };
     }
-    return { ...data, kpiTab: selected.id, gwMarker: marker };
+    const profileScope = (data.data?.item || Array.isArray(data.data?.plans)) && message.profileScope === true
+      ? await accountMarker(originTab.id, true).catch(() => null) : null;
+    return { ...data, kpiTab: selected.id, gwMarker: marker, profileScope };
   }
 
   run().then(respond, () => respond({ code: "RELOAD" }));
