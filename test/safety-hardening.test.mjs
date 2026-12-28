@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import {assemble, readSources, dropShadowedCss, packCss, MAX_SHIPPED_BUNDLE_BYTES} from '../scripts/live-build.mjs';
+import {assemble, readSources, dropShadowedCss, packCss, zoomViewportUnits, MAX_SHIPPED_BUNDLE_BYTES} from '../scripts/live-build.mjs';
 
 const read = p => fs.readFile(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -37,7 +37,7 @@ test('P0-2: 비가역 차단 정규식 부분일치·Space·중첩 iframe·click
 test('P0-3: 번들 CSS 패킹 확장 및 CHANGELOG 축소 실패 감지', async () => {
   const src = await readSources();
   const {bundle} = assemble(src);
-  const expected = dropShadowedCss(src.css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n+/g, '\n').replace(/^[ \t]+/gm, '').replace(/;\s+/g, ';').replace(/\{\s+/g, '{').replace(/\s+\}/g, '}').replace(/\}\n/g, '}').replace(/;\}/g, '}').replace(/,\s+/g, ',').replace(/\s*>\s*/g, '>').replace(/\s*\{/g, '{').replace(/:\s+/g, ':'));
+  const expected = dropShadowedCss(zoomViewportUnits(src.css.replace(/\/\*[\s\S]*?\*\//g, '')).replace(/\n+/g, '\n').replace(/^[ \t]+/gm, '').replace(/;\s+/g, ';').replace(/\{\s+/g, '{').replace(/\s+\}/g, '}').replace(/\}\n/g, '}').replace(/;\}/g, '}').replace(/,\s+/g, ',').replace(/\s*>\s*/g, '>').replace(/\s*\{/g, '{').replace(/:\s+/g, ':'));
   const packed = packCss(expected);
   const shared = bundle.match(/const wcPackedText = \((.*?)\)\.split\("\\x00"\);/s);
   assert.ok(shared, '정적 자산 공동 포장식이 있어야 한다');

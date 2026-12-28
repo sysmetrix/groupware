@@ -136,7 +136,7 @@
     if (!pop) return;
     if (pop.textContent !== el.dataset.why) pop.textContent = el.dataset.why;
     pop.hidden = false;
-    const s = sec.getBoundingClientRect(), r = el.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    const s = uiRect(sec), r = uiRect(el), w = pop.offsetWidth, h = pop.offsetHeight;
     const left = Math.max(8, Math.min(r.left - s.left + r.width / 2 - w / 2, s.width - w - 8));
     const below = r.bottom - s.top + 8, top = below + h > s.height && r.top - s.top - h - 8 > 0 ? r.top - s.top - h - 8 : below;
     pop.style.left = left.toFixed(0) + 'px'; pop.style.top = top.toFixed(0) + 'px';

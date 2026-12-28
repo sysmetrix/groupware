@@ -73,11 +73,11 @@
   HOME_ACTS.gvTodo = async el => { const x = gvFind(el.dataset.k); if (!x) return; el.disabled = true; const r = await todoAddFrom({title: x.title.replace(/^\[마감\]\s*/, ''), due: ymd8(R.gviewLastDay(x)), source: '구글 캘린더'}); toast((r && r.text) || (r && r.ok ? `할 일에 추가했습니다(기한 ${gvMd(R.gviewLastDay(x))}).` : '할 일을 저장하지 못했습니다.')); el.disabled = false; };
   HOME_ACTS.gvToGw = el => { const x = gvFind(el.dataset.k); if (x) evOpen({to: 'gw', title: x.title, date: x.start, from: x.from, till: x.end === x.start ? x.to : '', place: x.place}); };
   // 주 보기의 빈 곳: 누른 높이로 시각을 정한다(30분 단위). 키보드로는 하루 상세의 '새 일정'과 빈 시간 단추를 쓴다.
-  HOME_ACTS.gvSlot = (el, v, e) => { const m = Math.max(0, Math.min(1380, Number(el.dataset.h) * 60 + Math.floor((e.clientY - el.getBoundingClientRect().top) / GV_HOUR * 2) * 30)), a = evAdd('00:00', m); evOpen({to: 'google', date: v, from: a, till: evAdd(a, 60)}); };
+  HOME_ACTS.gvSlot = (el, v, e) => { const m = Math.max(0, Math.min(1380, Number(el.dataset.h) * 60 + Math.floor((e.clientY / uiZoom() - uiRect(el).top) / GV_HOUR * 2) * 30)), a = evAdd('00:00', m); evOpen({to: 'google', date: v, from: a, till: evAdd(a, 60)}); };
   HOME_ACTS.evTo = (el, v) => { EVF.to = v === 'google' ? 'google' : 'gw'; evTouched(); evSync(); };
   HOME_ACTS.evCal = (el, v) => { EVF.cal = v; evTouched(); evSync(); };
   HOME_ACTS.evSave = () => evSave();
-  HOME_ACTS.resSlot = (el, v, e) => { resSlot(v, e.clientX, {left: el.getBoundingClientRect().left + el.clientLeft, width: el.clientWidth}); }; // 눈금과 같게 테두리 안쪽을 기준으로
+  HOME_ACTS.resSlot = (el, v, e) => { resSlot(v, e.clientX / uiZoom(), {left: uiRect(el).left + el.clientLeft, width: el.clientWidth}); }; // 눈금과 같게 테두리 안쪽을 기준으로
   // 뒤로·앞으로(NAV_AT, core/views.js): 달력의 달, 구글 캘린더의 보기와 주·달, 자원 예약의 자원과 날짜. 고른 날은 칸을 늘리지 않고 이어 준다.
   if (typeof NAV_AT === 'object') Object.assign(NAV_AT, {
     calendar: {

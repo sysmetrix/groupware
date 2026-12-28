@@ -76,8 +76,8 @@
     if (typeof ResizeObserver === 'function') { let w0 = el.clientWidth; new ResizeObserver(() => { if (el.isConnected && Math.abs(el.clientWidth - w0) > 1) { w0 = el.clientWidth; riverDraw(); } }).observe(el); }
     el.addEventListener('pointerdown', e => { riverHold = Date.now(); for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, riverFree, {once: true, capture: true}); if (e.button || e.target.closest('.rv-e,.rv-ask')) return; st.moved = false; const bar = e.target.closest('.rv-bar.can'); g = {x: e.clientX, y: e.clientY, pan: st.pan, t: e.timeStamp, lx: e.clientX, v: 0, id: e.pointerId, item: bar && e.pointerType !== 'touch' ? bar.parentNode : null, n: 0}; });
     el.addEventListener('pointermove', e => {
-      if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x; if (!st.moved) { if (Math.abs(dx) < 5) return; st.moved = true; el.setPointerCapture(e.pointerId); el.classList.add('drag'); riverAskEnd(el); }
-      const dt = Math.max(1, e.timeStamp - g.t); g.v = .7 * g.v + .3 * (e.clientX - g.lx) / dt; g.lx = e.clientX; g.t = e.timeStamp;
+      if (!g || e.pointerId !== g.id) return; const z = typeof uiZoom === 'function' ? uiZoom() : 1, dx = (e.clientX - g.x) / z; if (!st.moved) { if (Math.abs(dx) < 5) return; st.moved = true; el.setPointerCapture(e.pointerId); el.classList.add('drag'); riverAskEnd(el); }
+      const dt = Math.max(1, e.timeStamp - g.t); g.v = .7 * g.v + .3 * (e.clientX - g.lx) / z / dt; g.lx = e.clientX; g.t = e.timeStamp;
       if (g.item) { const n = Math.round(dx / st.px); if (n !== g.n) { g.n = n; g.item.style.setProperty('--m', n); const t = st.items.find(x => x.id === g.item.dataset.id); g.item.querySelector('small').textContent = n ? riverSay(riverDay(t.due) + n) + '로' : t.tail; } } else riverMove(el, st, g.pan + dx);
     });
     el.addEventListener('pointerup', () => { if (!g) return; const {item, n, v} = g; stop(); if (!st.moved) return; setTimeout(() => { st.moved = false; }, 50); /* 놓을 때 따라오는 누름만 막는다 */ if (item) { if (n) riverAsk(el, st, item, n); } else if (Math.abs(v) > .15) riverMove(el, st, st.pan + v * 260); });

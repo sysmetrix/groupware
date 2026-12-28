@@ -28,8 +28,8 @@ test('높이: 한 칸에 보일 건수 ↔ 높이가 서로 맞고, 범위를 �
 
 test('높이 자동값: 월은 일정 5건이 보이는 높이 이상, 그 밖은 화면에 맞춤, 정한 높이가 있으면 그것', () => {
   const a = make({innerHeight: 800});
-  assert.equal(a.gcalHeightCss({}), 'max(calc(100vh - 270px), 886px)'); assert.equal(a.gcalHeightCss({mode: 'WEEK'}), 'calc(100vh - 270px)'); assert.equal(a.gcalHeightCss({mode: 'AGENDA'}), 'calc(100vh - 270px)');
-  assert.equal(a.gcalHeightCss({h: 1500}), '1500px'); assert.equal(a.gcalHeightCss({h: 100}), 'max(calc(100vh - 270px), 886px)'); // 범위 밖은 무시
+  assert.equal(a.gcalHeightCss({}), 'max(calc(100vh / var(--vz,1) - 270px), 886px)'); assert.equal(a.gcalHeightCss({mode: 'WEEK'}), 'calc(100vh / var(--vz,1) - 270px)'); assert.equal(a.gcalHeightCss({mode: 'AGENDA'}), 'calc(100vh / var(--vz,1) - 270px)');
+  assert.equal(a.gcalHeightCss({h: 1500}), '1500px'); assert.equal(a.gcalHeightCss({h: 100}), 'max(calc(100vh / var(--vz,1) - 270px), 886px)'); // 범위 밖은 무시
   assert.equal(a.gcalHNow({}), 886); assert.equal(a.gcalHNow({mode: 'WEEK'}), 530); assert.equal(a.gcalHNow({h: 1500}), 1500);
   assert.equal(make({innerHeight: 1600}).gcalHNow({}), 1330); // 큰 화면은 화면 높이를 따른다
 });
