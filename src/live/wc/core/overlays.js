@@ -105,12 +105,12 @@
   function palExec(c) { closeOverlay(); if (!c) return; S.settings.palRecent = [c.label, ...(S.settings.palRecent || []).filter(l => l !== c.label)].slice(0, 6); saveLocal(); c.run(); }
   function paletteKey(e) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); palIndex = Math.max(0, Math.min(palItems.length - 1, palIndex + (e.key === 'ArrowDown' ? 1 : -1))); root.querySelectorAll('.pal .it').forEach((n, i) => n.classList.toggle('on', i === palIndex)); return; }
-    if (e.key === 'Enter') { e.preventDefault(); if (typeof usageNote === 'function') usageNote('act', 'palRun'); palExec(palItems[palIndex]); } // 누름은 events.js 가 세고, 키보드는 여기서 센다
+    if (e.key === 'Enter') { e.preventDefault(); if (typeof usageNote === 'function' && palItems[palIndex]) usageNote('act', 'palRun'); palExec(palItems[palIndex]); } // 누름은 events.js 가 세고, 키보드는 여기서 센다
   }
   // 입력 대화상자: 값 배열(취소·Esc·바깥 클릭이면 null)을 돌려준다. Enter는 handleKey에서 #askOk로 연결
   // v1.214 머리줄 검색: 검색칸 하나에서 통합검색·명령·내 할 일을 함께 고른다. 첫 줄은 언제나 통합검색(맡기는 말이면 비서)이라 Enter의 뜻은 전과 같다.
   // 처리 창 등으로 머리줄이 잠겼을 때의 Ctrl+K는 전처럼 명령 찾기 창(openPalette)을 연다.
-  let srchItems = [], srchIndex = 0;
+  let srchItems = [], srchIndex = 0, srchOwner = '';
   const srchIsOpen = () => { const p = $('#srchPop'); return !!p && !p.hidden; };
   function srchPlace() {
     const pop = $('#srchPop'), box = root.querySelector('header .srch');
@@ -129,6 +129,7 @@
     const pop = $('#srchPop'), inp = $('#gsearch');
     if (!pop || !inp) return;
     if (S.menuOpen) closeOverlay(); // 알림·내 카드·빠른 작업과 겹쳐 뜨지 않게
+    srchOwner = currentKey;
     const q = inp.value.trim(), ask = !!q && R.looksLikeCommand(q) && allowed('aiConsole');
     // 묶음: 최근 검색(빈 칸일 때) · 화면·명령 · 할 일·문서. 보이는 순서와 ↑↓ 순서가 같게 한 배열로 잇는다(v1.272).
     const found = palMatch(q, q ? 6 : 8).filter(c => !c.label.startsWith('통합검색') && !(ask && c.label === 'AI 업무 지시'));
@@ -139,7 +140,7 @@
     srchIndex = 0;
     let i = -1;
     const row = c => { i++; return `<div class="it" id="srchIt${i}" role="option" aria-selected="false" data-act="srchRun" data-i="${i}">${ic(c.icon || 'play')}<span class="lb">${esc(c.label)}</span><span class="k">${esc(c.hint)}</span>${c.recent ? `<span class="srch-x" data-act="srchForget" data-i="${i}" title="이 검색어 지우기 (Delete)" aria-hidden="true">${ic('x')}</span>` : ''}</div>`; };
-    pop.innerHTML = groups.map(([name, list]) => `<div role="group"${name ? ` aria-label="${name}"` : ''}>${name ? `<div class="srch-cap" role="presentation">${name}${list[0].recent ? '<button type="button" class="srch-clear" tabindex="-1" data-act="srchForget" data-i="">모두 지우기</button>' : ''}</div>` : ''}${list.map(row).join('')}</div>`).join('');
+    pop.innerHTML = groups.map(([name, list]) => `<div role="group"${name ? ` aria-label="${name}"` : ''}>${name ? `<div class="srch-cap" role="presentation">${name}${list[0].recent ? '<button type="button" class="srch-clear" tabindex="-1" data-act="srchForget" data-i="" title="모두 지우기 (Shift+Delete)">모두 지우기</button>' : ''}</div>` : ''}${list.map(row).join('')}</div>`).join('');
     pop.hidden = false; inp.setAttribute('aria-expanded', 'true');
     srchPlace(); srchPaint();
   }
@@ -175,6 +176,8 @@
     const inp = $('#gsearch');
     srchClose();
     if (!c) return;
+    // 후보를 연 뒤 계정이 바뀌었거나 다른 탭에서 지운 검색어면 실행하지 않고 지금 것으로 다시 연다
+    if (srchOwner !== currentKey || (c.recent && !srchRecent().includes(c.recent))) { srchOpen(); return; }
     if (c.direct) { c.run(); return; }
     inp.value = ''; inp.blur(); palExec(c);
   }
@@ -187,12 +190,12 @@
       else if (srchItems.length) { srchIndex = (srchIndex + (e.key === 'ArrowDown' ? 1 : -1) + srchItems.length) % srchItems.length; srchPaint(); }
       return true;
     }
-    if (e.key === 'Delete' && !t.value && srchIsOpen() && (srchItems[srchIndex] || {}).recent) { e.preventDefault(); srchForget(srchIndex); return true; }
+    if (e.key === 'Delete' && !t.value && srchIsOpen() && (srchItems[srchIndex] || {}).recent) { e.preventDefault(); srchForget(e.shiftKey ? '' : srchIndex); return true; }
     if (e.key === 'Escape' && srchIsOpen()) { e.preventDefault(); srchClose(); return true; }
     if (e.key === 'Enter') {
       e.preventDefault();
       const q = t.value.trim();
-      if (typeof usageNote === 'function' && (q || srchIsOpen())) usageNote('act', 'srchRun'); // 횟수만 센다(검색어는 적지 않음)
+      if (typeof usageNote === 'function' && (q || srchIsOpen() && srchItems.length)) usageNote('act', 'srchRun'); // 횟수만 센다(검색어는 적지 않음)
       if (srchIsOpen()) srchExec(srchItems[srchIndex]); else if (q) srchSubmit(q);
       return true;
     }

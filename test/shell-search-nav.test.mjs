@@ -16,11 +16,11 @@ function search({value = '', cmds = [], command = false, recent} = {}) {
   const node = () => ({hidden: true, value: '', style: {}, attrs: {}, innerHTML: '', setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, querySelectorAll: () => [], blur() { log.push('blur'); }, focus() { log.push('focus'); }, select() {}, closest: () => null, getClientRects: () => [1]});
   const els = {'#srchPop': node(), '#gsearch': Object.assign(node(), {value})};
   const S = {settings: {srchRecent: recent}, search: {}, menuOpen: '', paletteOpen: false, helpOpen: false};
-  const ctx = {S, $: s => els[s] || null, root: {querySelector: () => null}, wcEl: null, esc: s => String(s).replace(/</g, '&lt;'), ic: () => '', R: {looksLikeCommand: () => command, recentAdd}, saveLocal: () => log.push('save'), usageNote: (k, v) => log.push('count:' + v), allowed: () => true,
+  const ctx = {S, $: s => els[s] || null, root: {querySelector: () => null}, wcEl: null, esc: s => String(s).replace(/</g, '&lt;'), ic: () => '', R: {looksLikeCommand: () => command, recentAdd}, currentKey: 'A', saveLocal: () => log.push('save'), usageNote: (k, v) => log.push('count:' + v), allowed: () => true,
     palMatch: () => cmds.map(l => ({label: l, work: l.startsWith('할 일:') ? 2 : 0, hint: '', run: () => log.push('run:' + l)})), palExec: c => { log.push('exec:' + c.label); c.run(); }, runSearch: () => log.push('search:' + S.search.kw), closeOverlay: () => { S.menuOpen = ''; log.push('closeOverlay'); }, go: v => log.push('go:' + v), chatSend: q => log.push('chat:' + q), setTimeout: f => f()};
   vm.createContext(ctx);
   vm.runInContext(cut(overlays, '  let srchItems = []', "  { const inp = $('#gsearch')") + '\nthis.api = {srchForget, items: () => srchItems.map(c => c.label), srchOpen, srchKey, srchFocus, srchIsOpen};', ctx);
-  return {...ctx.api, S, log, pop: els['#srchPop'], inp: els['#gsearch']};
+  return {...ctx.api, ctx, S, log, pop: els['#srchPop'], inp: els['#gsearch']};
 }
 
 test('Enter는 언제나 첫 줄인 통합검색이고, 후보가 같은 이름을 되풀이하지 않는다', () => {
@@ -77,6 +77,9 @@ test('검색어는 두 글자부터 다섯 개까지 이 브라우저에 남고,
   const d = search({recent: ['연차', '예산']}); d.srchOpen(); d.srchKey(key('ArrowDown'), d.inp);
   assert.equal(d.srchKey(key('Delete'), d.inp), true); assert.deepEqual([...d.S.settings.srchRecent], ['연차']);
   d.srchForget(''); assert.equal(d.S.settings.srchRecent.length, 0);
+  const all = search({recent: ['연차', '예산']}); all.srchOpen(); all.srchKey(key('Delete', {shiftKey: true}), all.inp); assert.equal(all.S.settings.srchRecent.length, 0);
+  const gone = search({recent: ['연차']}); gone.srchOpen(); gone.S.settings.srchRecent = []; gone.srchKey(key('Enter'), gone.inp); assert.ok(!gone.log.includes('search:연차'), '다른 탭에서 지운 말은 되살리지 않는다');
+  const sw = search({recent: ['연차']}); sw.srchOpen(); sw.ctx.currentKey = 'B'; sw.S.settings = {}; sw.srchKey(key('Enter'), sw.inp); assert.ok(!sw.log.includes('search:연차')); assert.equal(sw.S.settings.srchRecent, undefined, '앞 계정의 검색어를 옮기지 않는다');
   const run = search({recent: ['연차']}); run.srchOpen(); run.srchKey(key('Enter'), run.inp); assert.ok(run.log.includes('search:연차')); assert.equal(run.inp.value, '연차');
 });
 
