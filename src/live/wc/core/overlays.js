@@ -249,7 +249,7 @@
     if (left < minLeft) left = a.left; else if (left + w > v.right - 8) left = a.right - w;
     s.left = Math.round(Math.max(8, Math.min(left, v.right - w - 8)) - v.left) + 'px';
     const below = v.bottom - a.bottom - 14, above = a.top - v.top - 14, up = h > below && above > below, room = up ? above : below;
-    if (room < 200) { s.top = '8px'; s.maxHeight = Math.min(cap, v.height - 16) + 'px'; return; }
+    if (room < Math.min(h, 240)) { s.top = '8px'; s.maxHeight = Math.min(cap, v.height - 16) + 'px'; return; }
     if (up) { s.top = 'auto'; s.bottom = Math.round(v.bottom - a.top + 6) + 'px'; } else s.top = Math.round(a.bottom - v.top + 6) + 'px';
     s.maxHeight = Math.min(cap, room) + 'px';
   }
