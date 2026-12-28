@@ -761,7 +761,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .card2,.wc .box,.wc .list,.wc .cal .c,.wc .att .c,.wc .col,.wc .card,.wc table,.wc .cmd-preset,.wc .hist-card,.wc .runner-box{border-radius:8px;box-shadow:none}
 @media(max-width:1050px){.wc header{overflow-x:auto}}
 @media(prefers-reduced-motion:reduce){.wc *, .wc *::before,.wc *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
-@media(max-width:1050px){.wc header .home{padding-left:2px}.wc header .stat,.wc header [data-act="openHistory"],.wc header [data-act="help"]{display:none}.wc header .sp{display:none}.wc header .hb{padding-left:8px;padding-right:8px}}
+@media(max-width:1050px){.wc header .home{padding-left:2px}.wc header .stat{display:none}.wc header .sp{display:none}.wc header .hb{padding-left:8px;padding-right:8px}}
 /* 브랜드 마크는 충분한 크기로 유지하고 배경 장식을 사용하지 않는다. */
 .wc header .home .logo{padding:0;background:var(--white);box-shadow:none;border-radius:8px}.wc header .home .logo img{width:100%;height:100%;object-fit:contain;display:block}
 /* 탐색 크롬: 업무 본문보다 한 단계 차분하게, 작업과 전역 명령은 명확하게. */
@@ -772,7 +772,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc header .sp{min-width:0;flex:1}.wc header .stat{border:0;background:transparent;box-shadow:none}.wc header .stat:hover{transform:none}
 .wc header .hb:hover{border-color:var(--line)}.wc header .hb[data-act="openCmd"]{border-color:transparent;box-shadow:none}.wc header .hb[data-act="menuNew"]{border-color:var(--brand-mid)}.wc header .hb.back{border-color:var(--line2)}
 .wc nav a svg{width:17px;height:17px;stroke-width:1.8;opacity:.85}.wc nav a:hover{border-color:var(--line)}.wc nav a.on{border-color:var(--line)}.wc nav a.on svg{color:var(--accent);opacity:1}.wc nav a .n{border-radius:8px;line-height:20px}.wc nav a .n.mine{background:var(--accent-soft)}.wc nav .foot a{min-height:34px;font-size:12px}
-@media(max-width:1200px){.wc header .srch{flex-basis:200px}.wc header [data-act="help"],.wc header [data-act="openHistory"]{display:none}.wc header .stat{display:none}}
+@media(max-width:1200px){.wc header .srch{flex-basis:200px}.wc header .stat{display:none}}
 @media(max-width:1050px){.wc header .home .logo{flex-basis:33px}.wc header .back{margin-left:auto}}
 @media(max-width:900px){.wc nav .nav-label,.wc nav a .lb,.wc nav .foot{display:none}.wc nav a{justify-content:center}.wc header .srch{flex-basis:130px}.wc header .hb[data-act="menuNew"]{padding-left:8px;padding-right:8px}.wc header .hb[data-act="menuNew"] span{display:none}}
 /* 대화상자와 작업 메뉴: 내용을 먼저 읽고 다음 행동을 고를 수 있게 정돈한다. */
@@ -881,7 +881,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .btn,.wc .hb,.wc .ch-btn,.wc .chip,.wc .ch-chip,.wc nav a{transition:background var(--t1),border-color var(--t1),color var(--t1),box-shadow var(--t1),transform var(--t1) var(--e-out)}
 .wc .btn:active,.wc .hb:active,.wc .ch-btn:active,.wc .chip:active,.wc .ch-chip:active{transform:scale(.97)}
 /* ---------- 머리글: 흰 바탕, 아래 가는 선 하나 ---------- */
-.wc header,.wc.dark header{background:var(--card);border:0;border-bottom:1px solid var(--line);padding:0 14px 0 0;gap:6px;position:relative;backdrop-filter:none;-webkit-backdrop-filter:none}
+.wc header{background:var(--card);border:0;border-bottom:1px solid var(--line);padding:0 14px 0 0;gap:6px;position:relative;backdrop-filter:none;-webkit-backdrop-filter:none}
 .wc header .home{width:auto;min-width:0;flex:0 0 calc(var(--navW) - 48px);padding:0 0 0 16px;gap:10px;border-radius:8px}
 .wc header .home .logo{width:28px;height:28px;flex:0 0 28px}
 .wc header .brand-name{overflow:hidden}
@@ -1365,7 +1365,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .unseen{display:inline-flex;align-items:center;gap:5px;margin-right:8px;color:var(--fg);font-weight:600}
 .wc .unseen::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--accent)}
 /* 머리글: 알림 수는 중립색, 종 모서리에. 전역 '새로 만들기'는 본문의 주 버튼과 다투지 않게 */
-.wc header #bell .dot{top:-6px;right:-10px;min-width:18px;height:18px;line-height:18px;padding:0 5px;background:var(--fg-secondary);color:var(--card)}
+.wc header #bell .dot{top:1px;right:auto;left:17px;min-width:16px;height:16px;line-height:16px;padding:0 4px;background:var(--fg-secondary);color:var(--card)}
 .wc.dark header #bell .dot{color:var(--bg)}
 .wc>header .hb[data-act="menuNew"],.wc.dark>header .hb[data-act="menuNew"]{background:transparent;color:var(--fg);border:1px solid var(--line2)}
 .wc>header .hb[data-act="menuNew"]:hover{background:var(--soft)}
@@ -1459,7 +1459,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media(max-width:760px){.wc .mrc-row>summary{grid-template-columns:minmax(0,1fr) auto}.wc .mrc-t{grid-column:1/-1;white-space:normal}}
 .wc .mail-ads{margin-top:14px}.wc .mail-ads>summary{cursor:pointer;color:var(--muted);font-size:13px;padding:8px 4px;border-top:1px solid var(--line)}
 .wc .rp-frame{display:block;width:100%;height:auto;min-height:200px;border:0;border-radius:0;background:transparent}
-@media (max-width:640px){.wc header{flex-wrap:nowrap;gap:4px;padding:0 8px;overflow:visible}.wc header #bell .dot{top:3px;right:-6px;min-width:16px;height:16px;line-height:16px;padding:0 4px}.wc header .srch{flex:1 1 auto}.wc header .srch input{min-width:0;width:100%}.wc header .demo-pill{display:none}.wc header .hb[data-act="menuNew"]{font-size:0;gap:0;width:36px;flex:0 0 36px;padding:0;justify-content:center}.wc header .hb.back{font-size:0;gap:0;width:36px;flex:0 0 36px;padding:0;margin-left:0;justify-content:center;overflow:hidden}.wc header .hb.icon{flex:0 0 34px}}
+@media (max-width:640px){.wc header{flex-wrap:nowrap;gap:4px;padding:0 8px;overflow:visible}.wc header .srch{flex:1 1 auto}.wc header .srch input{min-width:0;width:100%}.wc header .demo-pill{display:none}.wc header .hb[data-act="menuNew"]{font-size:0;gap:0;width:36px;flex:0 0 36px;padding:0;justify-content:center}.wc header .hb.back{font-size:0;gap:0;width:36px;flex:0 0 36px;padding:0;margin-left:0;justify-content:center;overflow:hidden}.wc header .hb.icon{flex:0 0 34px}}
 @media (max-width:640px){.wc header .hb[data-act="menuNew"] .i{width:17px;height:17px}.wc nav a{position:relative}.wc nav a .n{position:absolute;top:1px;right:2px;margin:0;padding:0 4px;min-width:0;height:17px;line-height:17px;font-size:12px}}
 .wc[data-fs]{--fs:14px}.wc[data-fs="s"]{zoom:.93;--vz:.93}.wc[data-fs="l"]{zoom:1.14;--vz:1.14}.wc[data-fs="xl"]{zoom:1.28;--vz:1.28}
 /* 글자를 키우면 vh·vw도 같은 배율로 커져 창의 머리와 아래 단추가 화면 밖으로 나간다. 빌드가 모든 vh·vw를 --vz(배율)로 나눠 싣는다(live-build.mjs zoomViewportUnits).
@@ -2792,7 +2792,6 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 #wc header .home .bn-b{position:absolute;left:0;top:0;color:var(--muted);transform:translateY(100%);opacity:0}
 #wc header .home:is(:hover,:focus-visible) .bn-a{transform:translateY(-100%);opacity:0}
 #wc header .home:is(:hover,:focus-visible) .bn-b{transform:none;opacity:1}
-#wc header .home[data-st="stale"] .logo::after{content:"";position:absolute;right:-3px;bottom:-3px;width:10px;height:10px;border-radius:50%;background:var(--md);box-shadow:0 0 0 2px var(--card)}
 #wc header .home[data-st="loading"] .logo::before{content:"";position:absolute;inset:-4px;border-radius:12px;border:2px solid transparent;border-top-color:var(--accent);border-right-color:var(--accent)}
 @media(prefers-reduced-motion:no-preference){#wc header .home[data-st="loading"] .logo::before{animation:brandSpin .9s linear infinite}}
 @keyframes brandSpin{to{transform:rotate(360deg)}}
@@ -3935,6 +3934,11 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 #wc .srch-pop .it.on .i{color:var(--accent)}
 #wc header .stat{min-width:100px;justify-content:center;font-variant-numeric:tabular-nums}
 @media(max-width:1200px){#wc header .stat{min-width:0}}
+/* v1.271 오래된 자료는 이 단추 하나로 알린다: 바탕과 글자색을 바꾸고, 아이콘만 보이는 폭에서도 '12분 전'을 글자로 남긴다 */
+#wc header .stat.stale{background:var(--md-soft);color:var(--md-text)}
+@media(max-width:1200px){#wc header .stat.stale{width:auto;padding:0 8px;gap:5px;font-size:13px}#wc header .stat .st-w{display:none}}
+#wc header #helpBtn[hidden]{display:none}
+@media(max-width:640px){#wc header #helpBtn{display:none}}
 #wc header .navtg[data-tip]::after{left:0;right:auto}
 #wc header .hb[aria-haspopup][aria-expanded="true"]::after{display:none}
 #wc header .hb.back{overflow:visible}

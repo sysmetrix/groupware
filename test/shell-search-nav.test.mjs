@@ -93,6 +93,6 @@ test('설정과 버전은 아래에 붙어 늘 보이고, 낮은 화면에서는
 });
 
 test('갱신 시각은 한 가지만 보이고 폭이 고정된다', () => {
-  assert.ok(views.includes("age >= 10 ? `${age}분 전 자료` : `${hhmm(S.lastRefresh)} 기준`"));
+  assert.ok(views.includes("age >= 10 ? `${R.agoText(age)}<span class=\"st-w\"> 자료</span>` : `${hhmm(S.lastRefresh)} 기준`"));
   assert.match(css, /#wc header \.stat\{min-width:100px;/);
 });

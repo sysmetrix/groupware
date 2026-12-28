@@ -174,19 +174,25 @@
   const stateOf = x => x.state || (x.scope === 'ref' ? 'info' : x.priority === 'high' ? 'urgent' : 'todo');
   const isMine = x => x.scope !== 'ref';
   const mineVisible = () => visibleActions().filter(x => isMine(x) && stateOf(x) !== 'wait');
-  function renderHead() {
-    const m = $('#meta');
-    if (!m) return;
+  /** 갱신 시각 단추만 다시 쓴다. 읽는 중인지 돌려준다. */
+  function renderMeta(m) {
     const age = S.lastRefresh ? Math.floor((Date.now() - S.lastRefresh.getTime()) / 60000) : null;
     const reading = S.loading && !(typeof refreshQuiet === 'boolean' && refreshQuiet); // 자동 새로 읽기는 머리줄을 깜빡이지 않는다
     { const mc = 'stat' + (age !== null && age >= 10 ? ' stale' : ''); if (m.className !== mc) m.className = mc; }
-    attrSet(m, 'data-tip', reading ? '자료를 조회 중입니다' : S.lastRefresh ? `${hhmm(S.lastRefresh)} 기준${age >= 10 ? ` · ${age}분 지난 자료입니다` : age ? ` · ${age}분 전` : ''} · 누르면 지금 다시 조회합니다 (R)` : '지금 새로 고침 (R)');
-    htmlSet(m, reading ? '<span class="spin"></span> 읽는 중' : S.lastRefresh ? `${ic('refresh')}${age >= 10 ? `${age}분 전 자료` : `${hhmm(S.lastRefresh)} 기준`}` : `${ic('refresh')}새로고침`);
+    attrSet(m, 'data-tip', reading ? '자료를 조회 중입니다' : S.lastRefresh ? `${hhmm(S.lastRefresh)} 기준${age >= 10 ? ` · ${R.agoText(age)} 자료입니다` : age ? ` · ${R.agoText(age)}` : ''} · 누르면 지금 다시 조회합니다 (R)` : '지금 새로 고침 (R)');
+    htmlSet(m, reading ? '<span class="spin"></span> 읽는 중' : S.lastRefresh ? `${ic('refresh')}${age >= 10 ? `${R.agoText(age)}<span class="st-w"> 자료</span>` : `${hhmm(S.lastRefresh)} 기준`}` : `${ic('refresh')}새로고침`);
+    return reading;
+  }
+  function renderHead() {
+    const m = $('#meta');
+    if (!m) return;
+    const reading = renderMeta(m);
     // v1.110.1 계정 칩: 지금 어느 계정으로 읽고 있는지 머리줄에서 바로 확인한다(이름·부서). 누르면 설정. 이름을 모르면 숨긴다.
     { const ac = $('#acct'), pr = S.raw && S.raw.principal, nm = pr && String(pr.name || '').trim(), dp = pr && String(pr.deptName || '').trim();
-      if (ac) { if (!nm) { if (!ac.hidden) ac.hidden = true; } else { ac.hidden = false; const cst = S.error === 'SESSION' || (S.raw && S.raw.sessionExpired) ? 'err' : S.error ? 'warn' : ''; htmlSet(ac, `<span class="av"${cst ? ` data-st="${cst}"` : ''} aria-hidden="true">${esc(nm.slice(0, 1))}</span><span class="an">${esc(nm)}</span>`); attrSet(ac, 'aria-label', `${nm}${dp ? ', ' + dp : ''}, 내 정보·접속 상태 보기`); attrSet(ac, 'data-tip', `${nm}${dp ? ' · ' + dp : ''} · 내 정보·접속 상태`); } } }
-    // v1.106.9: 로고 옆 상태 표시. 읽는 중이면 로고 둘레가 돌고, 10분 넘게 새로 읽지 않았으면 모서리에 호박색 점이 붙는다(갱신 시각 단추와 같은 기준).
-    { const hb = $('header .home'), st = reading ? 'loading' : age !== null && age >= 10 ? 'stale' : ''; if (hb && (hb.dataset.st || '') !== st) { if (st) hb.dataset.st = st; else delete hb.dataset.st; } }
+      if (ac) { if (!nm) { if (!ac.hidden) ac.hidden = true; } else { ac.hidden = false; const cst = S.error === 'SESSION' || (S.raw && S.raw.sessionExpired) ? 'err' : S.error ? 'warn' : ''; htmlSet(ac, `<span class="av"${cst ? ` data-st="${cst}"` : ''} aria-hidden="true">${esc(nm.slice(0, 1))}</span><span class="an">${esc(nm)}</span>`); attrSet(ac, 'aria-label', `${nm}${dp ? ', ' + dp : ''}, 내 정보·접속 상태 보기`); attrSet(ac, 'data-tip', `${nm}${dp ? ' · ' + dp : ''} · 내 정보·작업 내역·사용법`); } } }
+    // 읽는 중이면 로고 둘레가 돈다. 오래된 자료는 갱신 단추 한 곳에서만 알린다(v1.271).
+    { const hb = $('header .home'), st = reading ? 'loading' : ''; if (hb && (hb.dataset.st || '') !== st) { if (st) hb.dataset.st = st; else delete hb.dataset.st; } }
+    helpBtnPaint();
     // v1.9.1: 종은 통합알림 화면을 연다. 숫자도 통합알림의 안 읽음 수(조회한 최근 100건 기준)로 맞춘다.
     { const unread = typeof ntfUnread === 'function' ? ntfUnread() : null, bl = $('#bell'); htmlSet(bl, `${ic('bell')}${unread ? `<span class="dot" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>` : ''}`); attrSet(bl, 'aria-label', unread ? `통합알림, 최근 조회분에서 미확인 ${unread}건` : '통합알림'); attrSet(bl, 'data-tip', unread ? `통합알림 · 최근 100건 중 미확인 ${unread}건` : '통합알림'); if (S.a && typeof notificationsBackground === 'function') notificationsBackground(); if (bl.dataset.unread !== String(unread)) { bl.dataset.unread = String(unread); renderNav(); } }
     const items = S.a ? mineVisible() : [];
@@ -200,6 +206,13 @@
     const badge = incomplete ? '!' : count ? (count > 99 ? '99+' : String(count)) : S.a && !pdUnsure ? '✓' : '…';
     if (fabBadge.textContent !== badge) fabBadge.textContent = badge;
     if (fabSummary.textContent !== sum) fabSummary.textContent = sum;
+  }
+  // 도움말 단추는 처음 2주만 머리줄에 둔다. 그 뒤에는 계정 메뉴의 '사용법·단축키'와 Shift+/ 로 연다(v1.271).
+  function helpBtnPaint() {
+    const b = $('#helpBtn');
+    if (!b) return;
+    const ac = $('#acct'), off = !R.helpButtonOn(S.settings.firstUse) && !!ac && !ac.hidden; // 계정 메뉴를 열 수 없을 때는 남겨 둔다
+    if (b.hidden !== off) b.hidden = off;
   }
   // 설치된 버전과 갱신 상태(왼쪽 메뉴 아래 · 접힌 런처 버튼).
   function versionInfo() {
@@ -225,7 +238,8 @@
     { const cm = R.contractMessage(S.contract, S.contract?.stopped); if (cm) parts.push(`<div class="b warn">${ic('alert')}${esc(cm)} <button class="btn sm" data-act="openDiag">자세히</button></div>`); }
     if (S.pendingRefresh) parts.push(`<div class="b info">새 자료가 도착했습니다. 작업 중이라 화면은 그대로 두었고, 작업을 마치면 자동 반영합니다. <button class="btn sm primary" data-act="applyRefresh">지금 반영</button></div>`);
     const age = S.lastRefresh ? (Date.now() - S.lastRefresh.getTime()) / 60000 : 0;
-    if (age >= 15 && !S.loading) parts.push(`<div class="b warn">${Math.floor(age)}분 전 자료입니다. <button class="btn sm" data-act="refresh">새로고침</button></div>`);
+    // 갱신 단추가 보이면 그 단추만 알린다. 단추가 없는 휴대폰 폭에서만 띠로 알린다(한 화면에 한 곳).
+    if (age >= 10 && !S.loading && !$('#meta')?.getClientRects().length) parts.push(`<div class="b warn">${R.agoText(age)} 자료입니다. <button class="btn sm" data-act="refresh">새로고침</button></div>`);
     htmlSet(b, parts.join(''));
   }
   const MODNAME = {mail: '메일', approval: '전자결재', notice: '공지', schedule: '일정', attendance: '근태', leave: '연차', budget: '예산', alerts: '알림'};

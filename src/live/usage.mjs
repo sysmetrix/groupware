@@ -23,6 +23,18 @@ const US_MAX_KEYS_PER_DAY = 400;
 import {kstNow} from './briefing.mjs';
 export function usageDay(now = Date.now()) { return kstNow(new Date(Number(now))).date; }
 
+/** 지난 분을 짧은 말로: 12분 전, 2시간 전. */
+export const agoText = min => { const m = Math.max(0, Math.floor(Number(min) || 0)); return m < 60 ? `${m}분 전` : `${Math.floor(m / 60)}시간 전`; };
+/** 도움말 단추를 머리줄에 두는 날수(처음 쓴 날부터). */
+export const HELP_DAYS = 14;
+/** 처음 쓴 때. 이미 쓰던 사람은 사용 기록의 가장 이른 날로 본다. 기록이 없으면 지금이다. */
+export function firstUseAt(log, now = Date.now()) {
+  const day = Object.keys(usageNormalize(log).days).sort()[0], at = day ? Date.parse(day + 'T00:00:00+09:00') : NaN;
+  return Number.isFinite(at) && at < now ? at : now;
+}
+/** 처음 쓴 때를 아직 모르면 보인다. */
+export const helpButtonOn = (firstUse, now = Date.now()) => !(Number(firstUse) > 0) || now - Number(firstUse) < HELP_DAYS * 86400000;
+
 /** 시작 시간. 준비는 코드 실행부터, 첫 화면·첫 자료는 처음 연 순간부터 잰 ms. 기록 모양은 start: {ready: [{at, ms}], …}, 조회 속도(perf*)와 같은 틀을 쓴다. */
 export const USAGE_STARTS = [{id: 'ready', label: '준비'}, {id: 'open', label: '첫 화면'}, {id: 'data', label: '첫 자료'}];
 export const USAGE_START_MIN = 5;

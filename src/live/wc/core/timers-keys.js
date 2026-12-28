@@ -64,7 +64,15 @@
     if (!pendingIdleAt) { pendingIdleAt = Date.now(); return; }
     if (Date.now() - pendingIdleAt >= 1500) applyPendingRefresh({auto: true});
   }
-  const pendingTimer = setInterval(autoApplyPending, 1000);
+  // 새로 읽지 못하고 있어도 갱신 단추의 '○분 전'은 분이 바뀔 때마다 다시 쓴다(자동 새로고침을 껐거나 조회가 막힌 때, v1.271).
+  let ageSeen = 0;
+  function ageTick() {
+    const m = S.lastRefresh ? Math.floor((Date.now() - S.lastRefresh.getTime()) / 60_000) : 0;
+    if (!S.open || S.loading || m === ageSeen) return;
+    ageSeen = m;
+    if (m >= 10) { const b = $('#meta'); if (b) renderMeta(b); renderBand(); } // 알림 조회까지 부르는 renderHead 는 쓰지 않는다
+  }
+  const pendingTimer = setInterval(() => { autoApplyPending(); ageTick(); }, 1000);
   const onDocKey = e => {
     if (e.altKey && e.code === 'Backquote') { e.preventDefault(); e.stopPropagation(); if (!S.open) open(); else closeAsk(); return; }
     if (S.open) handleKey(e);
@@ -72,7 +80,7 @@
   document.addEventListener('keydown', onDocKey, true);
   // 창 크기를 끄는 동안 쏟아지는 resize 를 한 화면 그리기에 한 번으로 줄인다.
   let lookRaf = 0;
-  const onResize = () => { if (lookRaf) return; lookRaf = requestAnimationFrame(() => { lookRaf = 0; applyLook(); keepPaneContext(); if (typeof homeRailFit === 'function') homeRailFit($('#hmRailBox')); }); };
+  const onResize = () => { if (lookRaf) return; lookRaf = requestAnimationFrame(() => { lookRaf = 0; applyLook(); if (S.open) renderBand(); keepPaneContext(); if (typeof homeRailFit === 'function') homeRailFit($('#hmRailBox')); }); };
   window.addEventListener('resize', onResize);
   // 할 일 밖의 목록(결재·메일·알림·검색 결과 등): J/K는 다음·이전 줄로 초점을 옮기고, 줄에 초점이 있을 때는 방향키도 같다. 열기는 Enter(줄의 기본 동작).
   function listNav(c, e) {
