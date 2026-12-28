@@ -259,6 +259,8 @@ async function openReview(args, previous = null) {
             NUMBER_FORMAT: "등록된 증빙번호 형식을 확인해 주세요.",
             APPROVAL: "결재 완료를 확인하지 못했습니다.",
             PROGRAM_UNCONFIRMED: "문서와 KPI 사업의 연결 근거를 확인하지 못했습니다.",
+            UNCONFIRMED: "현재 계정의 통합검색과 결재함에서 등록번호가 정확히 일치하는 원문을 확인하지 못했습니다.",
+            INDEX_UNCONFIRMED: "통합검색의 전체 결과를 확인하지 못했고 결재함에서도 등록번호가 일치하는 원문을 찾지 못했습니다.",
           };
           row.append(node("span", notes[doc?.code] || "현재 GW 계정에서 원문을 확인하지 못했습니다."));
           continue;
@@ -283,6 +285,11 @@ async function openReview(args, previous = null) {
           }
           if (attachment && ["PARTIAL", "LIMIT"].includes(doc.attachment)) {
             evidenceGroup.append(node("p", "확인 범위 내에서 읽은 본문과 붙임의 수치만 표시합니다."));
+            for (const file of doc.attachmentCoverage ?? []) {
+              if (file.state === "PARTIAL" && Number.isInteger(file.total) && file.total > file.read) {
+                evidenceGroup.append(node("p", "붙임 " + file.index + " · 전체 " + file.total + "쪽 중 " + file.read + "쪽 확인. 이 붙임의 수치는 후보에서 제외했습니다."));
+              }
+            }
             if (doc.attachmentAvailable) evidenceGroup.append(action("GW 결과보고 붙임 다시 읽기", () => findDocument(true)));
           }
           if (doc.approved) {
@@ -395,12 +402,16 @@ function detectedNumbers(result) {
   const notices = {
     APPROVAL: "결재완료를 확인하지 못해 수치 후보를 만들지 않았습니다.",
     FORM: "결과보고 양식을 확인하지 못했습니다.",
+    PLAN: "등록된 원문은 계획 문서입니다. 실적 수치 후보에서 제외했습니다.",
     PERIOD: "문서에서 같은 연도의 실적 귀속월을 확인하지 못했습니다.",
     PARTIAL: "확인 범위를 넘어 수치 후보를 중지했습니다.",
     FIELDS: "정해진 항목 이름과 단위로 적힌 수치를 찾지 못했습니다.",
   };
   wrap.append(node("h3", "결과보고 수치 후보"));
   if (notices[result?.code]) wrap.append(node("p", notices[result.code]));
+  if (result?.otherMonths?.length) {
+    wrap.append(node("p", "원문의 실적 기간에서 확인한 다른 월 · " + result.otherMonths.map(month => month + "월").join(", ")));
+  }
   if (result?.metrics?.length) {
     wrap.append(table(["원문 항목", "읽은 값"], result.metrics.map((entry) => [entry.source, entry.value + " " + entry.unit])));
   }
