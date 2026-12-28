@@ -30,7 +30,7 @@
 
   chatRegisterTool({
     name: 'check_risks', label: '놓치기 쉬운 일 점검', kind: 'read',
-    description: '지난·임박 기한, 오래 미확인 요청 메일, 오래된 답장 확인, 근태 확인, 반려 문서와 앞으로 사흘(또는 until 전날까지) 일정의 확인 사항을 모아 놓치기 쉬운 일을 알려준다. until(YYYY-MM-DD)은 휴가·출장 시작일로, 그 전에 완료할 업무를 고른다.',
+    description: '지난·임박 기한, 오래 확인하지 않은 요청 메일, 오래된 답장 확인, 근태 확인, 반려 문서와 앞으로 사흘(또는 until 전날까지) 일정의 확인 사항을 모아 놓치기 쉬운 일을 알려준다. until(YYYY-MM-DD)은 휴가·출장 시작일로, 그 전에 완료할 업무를 고른다.',
     params: {type: 'object', properties: {until: {type: 'string'}, reason: {type: 'string'}}},
     run: async a => {
       if (!S.a) return chatNotReady();
@@ -54,7 +54,7 @@
       }
       const why = a.reason || '휴가';
       const head = start ? `${cuMdw(start)} ${why}${startLabels.length ? `(${startLabels.join(', ')})` : ''} 전, ${cuMdw(before)}까지 처리하면 좋은 일 ${risks.length}건입니다.` : risks.length ? `놓치기 쉬운 일 ${risks.length}건입니다.` : '놓치기 쉬운 일은 찾지 못했습니다.';
-      const basis = `기준: 기한(회신·제출을 요구하는 메일은 본문의 날짜 포함), 하루 넘게 미확인 요청 메일, 이틀 넘은 답장 확인, 근태 확인, 반려 문서.${unread ? ` 미확인 메일 ${unread}통은 열면 읽음으로 바뀌어 본문 기한을 보지 않았습니다.` : ''}`;
+      const basis = `기준: 기한(회신·제출을 요구하는 메일은 본문의 날짜 포함), 하루 넘게 확인하지 않은 요청 메일, 이틀 넘은 답장 확인, 근태 확인, 반려 문서.${unread ? ` 미확인 메일 ${unread}통은 열면 읽음으로 바뀌어 본문 기한을 보지 않았습니다.` : ''}`;
       const cards = [];
       if (risks.length) cards.push({type: 'list', title: start ? `${why} 전에 처리` : '놓치기 쉬운 일', items: risks.slice(0, 8).map(r => ({title: r.title, sub: r.why.join(' · '), badge: r.level === 0 ? '먼저' : r.level === 1 ? '확인' : '권장', tone: r.level === 0 ? 'urgent' : r.level === 1 ? 'todo' : 'info', act: {act: 'chatOpenItem', v: r.key}})), more: Math.max(0, risks.length - 8)});
       if (tips.length) cards.push({type: 'note', tone: 'info', text: `**일정 확인 사항**\n${[...new Set(tips)].map(x => '• ' + x).join('\n')}`});

@@ -258,7 +258,7 @@ export function homeHeadline({loading = false, error = false, overdue = 0, urgen
   if (loading) return {text: '그룹웨어 자료를 조회 중입니다', tone: 'info'};
   const o = hmoN(overdue), u = hmoN(urgent), p = hmoN(personalLate), t = hmoN(total), pt = hmoN(personalToday);
   const gap = taskGaps ? ' (일부 자료 미확인)' : '';
-  if (o) return {text: `기한 경과 일 ${o}건이 있습니다${gap}`, tone: 'urgent'};
+  if (o) return {text: `기한 경과 업무 ${o}건이 있습니다${gap}`, tone: 'urgent'};
   if (u) return {text: `즉시 처리 업무 ${u}건이 있습니다${gap}`, tone: 'urgent'};
   if (p) return {text: `기한 경과 개인 할 일 ${p}건이 있습니다${gap}`, tone: 'urgent'};
   // 홈 '먼저 할 일'은 개인 오늘 마감도 고르므로 제목 숫자에도 넣고, 출처별로 나눠 적는다.
