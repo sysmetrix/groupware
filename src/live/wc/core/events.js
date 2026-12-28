@@ -62,6 +62,7 @@
     }
     if (typeof usageNote === 'function') { usageNote('act', act); setTimeout(usageViewCheck, 0); } // 이름과 횟수만 센다(core/usage.js)
     const el = actEl;
+    if (el.classList && el.classList.contains('new-action') && act !== 'openCmd' && typeof quickUsed === 'function') quickUsed(el);
     if (act === 'closeOverlay' && hasStop && !actEl.closest('[data-stop]')) return;
     if (el.tagName === 'A' && el.getAttribute('href') === '#') e.preventDefault();
     switch (act) {
@@ -85,6 +86,7 @@
       case 'theme': toggleTheme(); toast(S.settings.theme === 'dark' ? '다크 모드' : '라이트 모드'); break;
       case 'palRun': palExec(palItems[Number(el.dataset.i)]); break;
       case 'srchRun': srchExec(srchItems[Number(el.dataset.i)]); break;
+      case 'srchForget': srchForget(el.dataset.i); break;
       case 'area': S.filter.area = v; renderMain(); break;
       case 'showHidden': S.filter.showHidden = v === 'done' ? (S.filter.showHidden === 'done' ? false : 'done') : (S.filter.showHidden === true ? false : true); renderMain(); break;
       case 'menuAcct': if (S.menuOpen === 'acct') closeOverlay(); else { closeOverlay(); openMenu('acct', el); } break;

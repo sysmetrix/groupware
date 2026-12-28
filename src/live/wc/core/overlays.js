@@ -93,7 +93,7 @@
     if (mine && mine.items.length) {
       const md = d => String(d || '').slice(5, 10).replace('-', '/');
       const si = items.findIndex(c => c.label.startsWith('통합검색'));
-      items.splice(si + 1, 0, ...mine.items.map(x => ({label: x.title, hint: x.done ? `완료 업무${x.doneDate ? ' · ' + md(x.doneDate) : ''}` : `할 일${x.due ? ' · 기한 ' + md(x.due) : ''}`, icon: 'n-todo', run: () => { if (typeof todoOpen === 'function') todoOpen(x.id); }})));
+      items.splice(si + 1, 0, ...mine.items.map(x => ({label: x.title, hint: x.done ? `완료 업무${x.doneDate ? ' · ' + md(x.doneDate) : ''}` : `할 일${x.due ? ' · 기한 ' + md(x.due) : ''}`, icon: 'n-todo', work: 2, run: () => { if (typeof todoOpen === 'function') todoOpen(x.id); }})));
     }
     return items;
   }
@@ -105,7 +105,7 @@
   function palExec(c) { closeOverlay(); if (!c) return; S.settings.palRecent = [c.label, ...(S.settings.palRecent || []).filter(l => l !== c.label)].slice(0, 6); saveLocal(); c.run(); }
   function paletteKey(e) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); palIndex = Math.max(0, Math.min(palItems.length - 1, palIndex + (e.key === 'ArrowDown' ? 1 : -1))); root.querySelectorAll('.pal .it').forEach((n, i) => n.classList.toggle('on', i === palIndex)); return; }
-    if (e.key === 'Enter') { e.preventDefault(); palExec(palItems[palIndex]); }
+    if (e.key === 'Enter') { e.preventDefault(); if (typeof usageNote === 'function') usageNote('act', 'palRun'); palExec(palItems[palIndex]); } // 누름은 events.js 가 세고, 키보드는 여기서 센다
   }
   // 입력 대화상자: 값 배열(취소·Esc·바깥 클릭이면 null)을 돌려준다. Enter는 handleKey에서 #askOk로 연결
   // v1.214 머리줄 검색: 검색칸 하나에서 통합검색·명령·내 할 일을 함께 고른다. 첫 줄은 언제나 통합검색(맡기는 말이면 비서)이라 Enter의 뜻은 전과 같다.
@@ -130,12 +130,27 @@
     if (!pop || !inp) return;
     if (S.menuOpen) closeOverlay(); // 알림·내 카드·빠른 작업과 겹쳐 뜨지 않게
     const q = inp.value.trim(), ask = !!q && R.looksLikeCommand(q) && allowed('aiConsole');
-    srchItems = palMatch(q, q ? 6 : 8).filter(c => !c.label.startsWith('통합검색') && !(ask && c.label === 'AI 업무 지시'));
-    if (q) srchItems.unshift({label: ask ? `비서에게 맡기기: ${q}` : `통합검색: ${q}`, hint: 'Enter', icon: ask ? 'spark' : 'search', direct: true, run: () => srchSubmit(q)});
+    // 묶음: 최근 검색(빈 칸일 때) · 화면·명령 · 할 일·문서. 보이는 순서와 ↑↓ 순서가 같게 한 배열로 잇는다(v1.272).
+    const found = palMatch(q, q ? 6 : 8).filter(c => !c.label.startsWith('통합검색') && !(ask && c.label === 'AI 업무 지시'));
+    const groups = [['', q ? [{label: ask ? `비서에게 맡기기: ${q}` : `통합검색: ${q}`, hint: 'Enter', icon: ask ? 'spark' : 'search', direct: true, run: () => srchSubmit(q)}] : []],
+      ['최근 검색', q ? [] : srchRecent().map(k => ({label: k, hint: '', icon: 'hist', direct: true, recent: k, run: () => { inp.value = k; srchSubmit(k); }}))],
+      ['화면·명령', found.filter(c => !c.work)], ['할 일·문서', found.filter(c => c.work)]].filter(g => g[1].length);
+    srchItems = groups.flatMap(g => g[1]);
     srchIndex = 0;
-    pop.innerHTML = (q ? '' : '<div class="srch-cap" role="presentation">최근 쓴 명령 · 처리할 일</div>') + srchItems.map((c, i) => `<div class="it" id="srchIt${i}" role="option" aria-selected="false" data-act="srchRun" data-i="${i}">${ic(c.icon || 'play')}<span class="lb">${esc(c.label)}</span><span class="k">${esc(c.hint)}</span></div>`).join('');
+    let i = -1;
+    const row = c => { i++; return `<div class="it" id="srchIt${i}" role="option" aria-selected="false" data-act="srchRun" data-i="${i}">${ic(c.icon || 'play')}<span class="lb">${esc(c.label)}</span><span class="k">${esc(c.hint)}</span>${c.recent ? `<span class="srch-x" data-act="srchForget" data-i="${i}" title="이 검색어 지우기 (Delete)" aria-hidden="true">${ic('x')}</span>` : ''}</div>`; };
+    pop.innerHTML = groups.map(([name, list]) => `<div role="group"${name ? ` aria-label="${name}"` : ''}>${name ? `<div class="srch-cap" role="presentation">${name}${list[0].recent ? '<button type="button" class="srch-clear" tabindex="-1" data-act="srchForget" data-i="">모두 지우기</button>' : ''}</div>` : ''}${list.map(row).join('')}</div>`).join('');
     pop.hidden = false; inp.setAttribute('aria-expanded', 'true');
     srchPlace(); srchPaint();
+  }
+  // 최근 검색어는 이 브라우저의 설정에만 두고, 설정 옮기기 파일에는 담지 않는다(settings-transfer.mjs 의 허용 목록에 없음).
+  const srchRecent = () => (Array.isArray(S.settings.srchRecent) ? S.settings.srchRecent : []).filter(x => typeof x === 'string' && x).slice(0, 5);
+  /** 검색어 하나를 지운다. i 가 비었으면 모두 지운다. */
+  function srchForget(i) {
+    const k = i === '' ? '' : (srchItems[Number(i)] || {}).recent;
+    if (i !== '' && !k) return;
+    S.settings.srchRecent = k ? srchRecent().filter(x => x !== k) : [];
+    saveLocal(); srchOpen();
   }
   function srchClose() {
     const pop = $('#srchPop'), inp = $('#gsearch');
@@ -154,7 +169,7 @@
     const inp = $('#gsearch');
     inp.blur();
     if (R.looksLikeCommand(q) && allowed('aiConsole')) { inp.value = ''; go('home'); setTimeout(() => chatSend(q), 60); }
-    else { S.search.kw = q; runSearch(); }
+    else { if (q.length >= 2) { S.settings.srchRecent = R.recentAdd(srchRecent(), q); saveLocal(); } S.search.kw = q; runSearch(); }
   }
   function srchExec(c) {
     const inp = $('#gsearch');
@@ -172,10 +187,12 @@
       else if (srchItems.length) { srchIndex = (srchIndex + (e.key === 'ArrowDown' ? 1 : -1) + srchItems.length) % srchItems.length; srchPaint(); }
       return true;
     }
+    if (e.key === 'Delete' && !t.value && srchIsOpen() && (srchItems[srchIndex] || {}).recent) { e.preventDefault(); srchForget(srchIndex); return true; }
     if (e.key === 'Escape' && srchIsOpen()) { e.preventDefault(); srchClose(); return true; }
     if (e.key === 'Enter') {
       e.preventDefault();
       const q = t.value.trim();
+      if (typeof usageNote === 'function' && (q || srchIsOpen())) usageNote('act', 'srchRun'); // 횟수만 센다(검색어는 적지 않음)
       if (srchIsOpen()) srchExec(srchItems[srchIndex]); else if (q) srchSubmit(q);
       return true;
     }
@@ -270,6 +287,17 @@
     el.classList.toggle('up', a.bottom + h > v.bottom && a.top - h > v.top);
   }
   if (typeof root === 'object' && root && root.addEventListener) for (const type of ['pointerover', 'focusin']) root.addEventListener(type, tipFit);
+  // 빠른 작업에서 자주 쓴 것 셋을 맨 위에 한 번 더 보인다. 아래 목록의 자리는 바꾸지 않는다(v1.272).
+  const quickKey = el => el.dataset.act + ':' + (el.dataset.t || el.dataset.v || el.dataset.title || '');
+  function quickUsed(el) { S.settings.quickUse = R.quickBump(S.settings.quickUse, quickKey(el)); saveLocal(); }
+  function quickFreq(menu) {
+    const all = [...menu.querySelectorAll('.new-action:not(.new-ai)')], top = R.quickTop(S.settings.quickUse, all.map(quickKey));
+    if (!top.length) return;
+    const box = document.createElement('div');
+    box.className = 'new-freq'; box.innerHTML = '<div class="new-section">자주 쓴 작업</div><div class="new-grid"></div>';
+    for (const k of top) { const b = all.find(x => quickKey(x) === k).cloneNode(true); b.classList.remove('new-sub'); box.lastElementChild.append(b); }
+    menu.prepend(box);
+  }
   async function openMenu(which, anchor) {
     if (S.menuOpen === which) { closeOverlay(); return; }
     // 메뉴 안에서 다시 여는 경우(글자 크기·화면 모드)는 처음 눌렀던 단추를 기억해 둔다. 안의 항목은 곧 사라지기 때문이다.
@@ -293,6 +321,7 @@
         ${action('openUrl','전자결재 전체 양식','ext','data-url="'+esc(GW.links.route(GW.routes.draft))+'" data-title="결재작성"','new-sub')}
         ${action('openUrl','새 메일 쓰기','mail','data-url="'+esc(GW.links.compose('plain'))+'" data-title="새 메일 쓰기"','new-sub')}
       </div></div></div>`;
+      quickFreq($('#overlay .new-menu'));
     } else if (which === 'fav') {
       if (typeof favMenuHtml !== 'function') { closeOverlay(); return; }
       $('#overlay').innerHTML = favMenuHtml();

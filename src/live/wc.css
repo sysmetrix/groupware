@@ -3925,6 +3925,13 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 #wc .srch-pop{position:absolute;z-index:61;max-height:min(520px,calc(100dvh - 76px));overflow:auto;padding:6px;border-radius:12px;background:var(--card);color:var(--fg);box-shadow:var(--sh2);animation:stDrop var(--t1) var(--e-out) both}
 #wc :is(.srch-pop,.nav-fly)[hidden]{display:none}
 #wc .srch-cap{padding:6px 10px 4px;font-size:12px;font-weight:600;color:var(--muted)}
+#wc .srch-pop [role=group]+[role=group]{margin-top:4px;padding-top:4px;border-top:1px solid var(--line)}
+#wc header .srch input:focus-visible{outline:0;box-shadow:none}
+#wc .srch-cap{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#wc .srch-clear{min-height:24px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--muted);font:inherit;cursor:pointer}
+#wc .srch-x{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px}
+#wc :is(.srch-clear,.srch-x):hover{background:var(--line);color:var(--fg)}
+#wc .srch-pop .srch-x .i{width:14px;height:14px}
 #wc .srch-pop .it{display:flex;align-items:center;gap:10px;min-height:38px;padding:6px 10px;border-radius:8px;font-size:14px;cursor:pointer}
 #wc .srch-pop .it .i{flex:none;width:17px;height:17px;color:var(--muted)}
 #wc .srch-pop .it .lb{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3938,7 +3945,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 #wc header .stat.stale{background:var(--md-soft);color:var(--md-text)}
 @media(max-width:1200px){#wc header .stat.stale{width:auto;padding:0 8px;gap:5px;font-size:13px}#wc header .stat .st-w{display:none}}
 #wc header #helpBtn[hidden]{display:none}
-@media(max-width:640px){#wc header #helpBtn{display:none}}
+@media(max-width:640px){#wc header:has(#acct:not([hidden])) #helpBtn{display:none}}
 #wc header .navtg[data-tip]::after{left:0;right:auto}
 #wc header .hb[aria-haspopup][aria-expanded="true"]::after{display:none}
 #wc header .hb.back{overflow:visible}
@@ -3959,6 +3966,12 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media(max-height:740px){#wc.navmini nav a{min-height:48px;padding:4px 2px;gap:2px}#wc.navmini nav .nav-g{margin-bottom:4px;padding-bottom:4px}#wc.navmini nav .nav-g+.nav-g{padding-top:4px}#wc.navmini nav .foot .navver{min-height:36px}#wc nav .nav-end{padding:4px 6px 6px}}
 @media(max-height:740px) and (max-width:900px){#wc nav a{min-height:48px;padding:4px 2px;gap:2px}#wc nav .nav-g{margin-bottom:4px;padding-bottom:4px}#wc nav .nav-g+.nav-g{padding-top:4px}#wc nav .foot .navver{min-height:36px}}
 @media(prefers-reduced-motion:reduce){#wc :is(.srch-pop,.nav-fly){animation:none}}
+/* v1.272 빠른 작업: 자주 쓴 작업 셋은 세로 타일로 한 줄에 */
+#wc .new-freq{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+#wc .new-freq .new-section{padding-top:2px}
+#wc .new-freq .new-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#wc .new-freq .new-action{flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:72px;padding:8px 4px;text-align:center}
+#wc .new-freq .new-label{white-space:normal;word-break:keep-all}
 /* v1.268 즐겨찾기: 메뉴 맨 아래 단추 하나(v1.270.1). 낮은 화면·휴대폰에서는 머리줄로 옮긴다(core/fav.js favFit) */
 #wc.fav-head #nav .fav-star,#wc header .fav-hb{display:none}
 #wc.fav-head header .fav-hb{display:inline-flex}

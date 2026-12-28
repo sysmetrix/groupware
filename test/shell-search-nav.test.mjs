@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
+import {recentAdd, quickBump, quickTop} from '../src/live/usage.mjs';
 
 // v1.214 머리줄 검색 한 칸, 접은 메뉴의 하위 메뉴, 늘 보이는 설정·버전.
 const wc = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -10,15 +11,15 @@ const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8')
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
 const key = (k, extra = {}) => ({key: k, prevented: 0, preventDefault() { this.prevented++; }, ...extra});
 
-function search({value = '', cmds = [], command = false} = {}) {
+function search({value = '', cmds = [], command = false, recent} = {}) {
   const log = [];
   const node = () => ({hidden: true, value: '', style: {}, attrs: {}, innerHTML: '', setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, querySelectorAll: () => [], blur() { log.push('blur'); }, focus() { log.push('focus'); }, select() {}, closest: () => null, getClientRects: () => [1]});
   const els = {'#srchPop': node(), '#gsearch': Object.assign(node(), {value})};
-  const S = {search: {}, menuOpen: '', paletteOpen: false, helpOpen: false};
-  const ctx = {S, $: s => els[s] || null, root: {querySelector: () => null}, wcEl: null, esc: s => String(s).replace(/</g, '&lt;'), ic: () => '', R: {looksLikeCommand: () => command}, allowed: () => true,
-    palMatch: () => cmds.map(l => ({label: l, hint: '', run: () => log.push('run:' + l)})), palExec: c => { log.push('exec:' + c.label); c.run(); }, runSearch: () => log.push('search:' + S.search.kw), closeOverlay: () => { S.menuOpen = ''; log.push('closeOverlay'); }, go: v => log.push('go:' + v), chatSend: q => log.push('chat:' + q), setTimeout: f => f()};
+  const S = {settings: {srchRecent: recent}, search: {}, menuOpen: '', paletteOpen: false, helpOpen: false};
+  const ctx = {S, $: s => els[s] || null, root: {querySelector: () => null}, wcEl: null, esc: s => String(s).replace(/</g, '&lt;'), ic: () => '', R: {looksLikeCommand: () => command, recentAdd}, saveLocal: () => log.push('save'), usageNote: (k, v) => log.push('count:' + v), allowed: () => true,
+    palMatch: () => cmds.map(l => ({label: l, work: l.startsWith('할 일:') ? 2 : 0, hint: '', run: () => log.push('run:' + l)})), palExec: c => { log.push('exec:' + c.label); c.run(); }, runSearch: () => log.push('search:' + S.search.kw), closeOverlay: () => { S.menuOpen = ''; log.push('closeOverlay'); }, go: v => log.push('go:' + v), chatSend: q => log.push('chat:' + q), setTimeout: f => f()};
   vm.createContext(ctx);
-  vm.runInContext(cut(overlays, '  let srchItems = []', "  { const inp = $('#gsearch')") + '\nthis.api = {srchOpen, srchKey, srchFocus, srchIsOpen};', ctx);
+  vm.runInContext(cut(overlays, '  let srchItems = []', "  { const inp = $('#gsearch')") + '\nthis.api = {srchForget, items: () => srchItems.map(c => c.label), srchOpen, srchKey, srchFocus, srchIsOpen};', ctx);
   return {...ctx.api, S, log, pop: els['#srchPop'], inp: els['#gsearch']};
 }
 
@@ -57,6 +58,35 @@ test('Ctrl+K는 머리줄 검색칸으로 가고, 대화상자가 열려 있으�
   h.S.paletteOpen = true; assert.equal(h.srchFocus(), false);
   h.S.paletteOpen = false; h.inp.closest = () => ({}); assert.equal(h.srchFocus(), false, '처리 창이 열려 머리줄이 잠긴 때');
   assert.match(keys, /!srchFocus\(\)\) openPalette\(''\)/);
+});
+
+test('후보는 최근 검색 · 화면·명령 · 할 일로 묶고, 보이는 순서와 ↑↓ 순서가 같다', () => {
+  const h = search({value: '예산', cmds: ['할 일: 예산 정리', '예산 집행']}); h.srchOpen();
+  assert.deepEqual([...h.items()], ['통합검색: 예산', '예산 집행', '할 일: 예산 정리']);
+  assert.deepEqual([...h.pop.innerHTML.matchAll(/id="srchIt(\d)"/g)].map(m => m[1]), ['0', '1', '2']);
+  assert.match(h.pop.innerHTML, /화면·명령[\s\S]*할 일·문서/); assert.doesNotMatch(h.pop.innerHTML, /최근 검색/);
+  const e = search({recent: ['연차', '<b>'], cmds: ['예산 집행']}); e.srchOpen();
+  assert.deepEqual([...e.items()], ['연차', '<b>', '예산 집행']); assert.doesNotMatch(e.pop.innerHTML, /<b>/);
+});
+
+test('검색어는 두 글자부터 다섯 개까지 이 브라우저에 남고, 하나씩 또는 모두 지운다', () => {
+  const h = search({value: '공문', recent: ['a1', 'b1', '공문', 'c1', 'd1']}); h.srchOpen(); h.srchKey(key('Enter'), h.inp);
+  assert.deepEqual([...h.S.settings.srchRecent], ['공문', 'a1', 'b1', 'c1', 'd1']); assert.ok(h.log.includes('count:srchRun'), '키보드 검색도 횟수만 센다');
+  const one = search({value: '공'}); one.srchOpen(); one.srchKey(key('Enter'), one.inp); assert.equal(one.S.settings.srchRecent, undefined);
+  const ai = search({value: '내일 휴가 신청해 줘', command: true}); ai.srchOpen(); ai.srchKey(key('Enter'), ai.inp); assert.equal(ai.S.settings.srchRecent, undefined, '맡기는 말은 남기지 않는다');
+  const d = search({recent: ['연차', '예산']}); d.srchOpen(); d.srchKey(key('ArrowDown'), d.inp);
+  assert.equal(d.srchKey(key('Delete'), d.inp), true); assert.deepEqual([...d.S.settings.srchRecent], ['연차']);
+  d.srchForget(''); assert.equal(d.S.settings.srchRecent.length, 0);
+  const run = search({recent: ['연차']}); run.srchOpen(); run.srchKey(key('Enter'), run.inp); assert.ok(run.log.includes('search:연차')); assert.equal(run.inp.value, '연차');
+});
+
+test('빠른 작업: 두 번 넘게 쓴 것만 많이 쓴 순서로 셋까지, 메뉴에 없는 이름은 뺀다', () => {
+  let use; for (const k of ['a', 'b', 'b', 'c', 'c', 'c', 'd', 'd', 'e', 'e']) use = quickBump(use, k, Object.keys(use || {}).length + 1);
+  assert.deepEqual(quickTop(use, ['a', 'b', 'c', 'd', 'e']), ['c', 'e', 'd']); assert.deepEqual(quickTop(use, ['a', 'b']), ['b']);
+  assert.deepEqual(quickTop(undefined, ['a']), []); assert.deepEqual(quickTop({}, ['constructor']), []);
+  let many = {x: {n: 40, at: 1}, y: {n: 6, at: 1}}; many = quickBump(many, 'x', 2); assert.deepEqual([many.x.n, many.y.n], [20, 3]);
+  assert.match(overlays, /quickFreq\(\$\('#overlay \.new-menu'\)\)/);
+  assert.match(wc('core/events.js'), /classList\.contains\('new-action'\) && act !== 'openCmd'[^\n]*quickUsed\(el\)/);
 });
 
 test('검색칸은 콤보박스로 읽히고 후보 목록과 이어진다', () => {

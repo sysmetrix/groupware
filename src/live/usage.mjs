@@ -35,6 +35,22 @@ export function firstUseAt(log, now = Date.now()) {
 /** 처음 쓴 때를 아직 모르면 보인다. */
 export const helpButtonOn = (firstUse, now = Date.now()) => !(Number(firstUse) > 0) || now - Number(firstUse) < HELP_DAYS * 86400000;
 
+/** 빠른 작업에서 누른 것을 센다: {이름: {n: 횟수, at: 마지막}}. 오래 쓰면 모두 절반으로 줄여 요즘 쓰는 것이 앞선다. */
+export function quickBump(use, id, now = Date.now()) {
+  const out = {};
+  for (const [k, x] of Object.entries(use && typeof use === 'object' ? use : {})) if (x && x.n > 0) out[k] = {n: x.n, at: Number(x.at) || 0};
+  out[id] = {n: ((Object.hasOwn(out, id) && out[id].n) || 0) + 1, at: now};
+  if (out[id].n > 40) for (const k of Object.keys(out)) out[k].n = Math.floor(out[k].n / 2) || 1;
+  return out;
+}
+/** 두 번 넘게 쓴 것 가운데 많이 쓴 순서(같으면 최근 것). ids 는 지금 메뉴에 있는 이름이다. */
+export function quickTop(use, ids, max = 3) {
+  const n = id => (use && Object.hasOwn(use, id) && use[id]) || {n: 0, at: 0};
+  return [...new Set(ids)].filter(id => n(id).n >= 2).sort((a, b) => n(b).n - n(a).n || n(b).at - n(a).at).slice(0, max);
+}
+/** 최근 검색어: 새것이 앞, 같은 말은 하나만. */
+export const recentAdd = (list, q, max = 5) => [q, ...(Array.isArray(list) ? list : []).filter(x => x !== q)].slice(0, max);
+
 /** 시작 시간. 준비는 코드 실행부터, 첫 화면·첫 자료는 처음 연 순간부터 잰 ms. 기록 모양은 start: {ready: [{at, ms}], …}, 조회 속도(perf*)와 같은 틀을 쓴다. */
 export const USAGE_STARTS = [{id: 'ready', label: '준비'}, {id: 'open', label: '첫 화면'}, {id: 'data', label: '첫 자료'}];
 export const USAGE_START_MIN = 5;
