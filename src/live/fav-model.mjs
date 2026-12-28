@@ -1,6 +1,8 @@
 // GW 비서 · 왼쪽 메뉴 즐겨찾기(자주 쓰는 웹서비스 바로가기) 순수 함수. 저장·화면은 wc/core/fav.js.
 // 원칙: http·https 주소만 받는다 / 아이디·비밀번호가 든 주소는 받지 않는다 / 사이트 아이콘을 받으려고 바깥에 주소를 보내지 않는다(이름 첫 글자로 표시).
 
+import {tdMetaCompose, favSyncIsRecord} from './todo-plan.mjs';
+
 export const FAV_MAX = 30;   // 담을 수 있는 수
 export const FAV_SHOW = 5;   // 메뉴에 바로 보이는 최대 수(화면이 낮으면 화면 쪽에서 더 줄인다)
 export const FAV_NAME = 24;  // 이름 길이
@@ -23,19 +25,20 @@ export function favUrl(raw) {
 }
 /** 화면에 보일 사이트 이름(www. 뺌). */
 export const favHost = url => { try { return new URL(url).host.replace(/^www\./, ''); } catch { return ''; } };
-const favChar = s => { const x = [...new Intl.Segmenter('ko').segment(String(s ?? '').trim())][0]; return x ? x.segment.slice(0, 12) : ''; };
+const favChar = s => { const x = [...new Intl.Segmenter('ko').segment(String(s ?? '').replace(/[⟦⟧]/g, '').trim())][0]; return x ? x.segment.slice(0, 12) : ''; };
 /** 아이콘 자리에 쓰는 한 글자. 따로 정하지 않으면 이름 첫 글자. */
 export const favMark = f => (favChar(f.mark) || favChar(f.name)).toUpperCase();
-const favName = (name, url) => (String(name ?? '').replace(/\s+/g, ' ').trim() || favHost(url).split('.')[0]).slice(0, FAV_NAME).trim();
+const favName = (name, url) => (String(name ?? '').replace(/[⟦⟧]/g, '').replace(/\s+/g, ' ').trim() || favHost(url).split('.')[0]).slice(0, FAV_NAME).trim();
 // 같은 주소는 어느 PC·탭에서 넣어도 같은 id가 되어 합칠 때 겹치지 않는다.
-const favId = (url, used) => { let h = 5381; for (const c of url) h = (h * 33 + c.codePointAt(0)) >>> 0; let id = 'f' + h.toString(36); while (used.has(id)) id += 'x'; return id; };
+const favHash = s => { let h = 5381; for (const c of s) h = (h * 33 + c.codePointAt(0)) >>> 0; return h.toString(36); };
+const favId = (url, used) => { let id = 'f' + favHash(url); while (used.has(id)) id += 'x'; return id; };
 const favItem = (id, name, url, mark) => ({id, name: favName(name, url), url, ...(favChar(mark) ? {mark: favChar(mark)} : {})});
 
 /** 저장된 값이나 파일 내용을 믿을 수 있는 목록으로. 잘못된 주소·겹친 주소는 버린다. */
-export function favClean(list) {
+export function favClean(list, max = FAV_MAX) {
   const out = [], ids = new Set(), urls = new Set();
   for (const x of Array.isArray(list) ? list : []) {
-    if (out.length >= FAV_MAX) break;
+    if (out.length >= max) break;
     if (!x || typeof x !== 'object') continue;
     const r = favUrl(x.url);
     if (!r.ok || urls.has(r.url)) continue;
@@ -80,3 +83,59 @@ export function favPut(list, item, index) {
 }
 /** 가져오기: 지금 목록을 지키고 없는 주소만 뒤에 더한다. */
 export const favMerge = (list, more) => favClean([...favClean(list), ...favClean(more)]);
+// ---------- 다른 PC와 맞추기 (v1.269) ----------
+// 그룹웨어 개인 ToDo 하나(FAV_SYNC_TITLE, 완료 상태)의 정보 묶음 fav: {h: 확인값, l: [[이름, 주소(https:// 뺌), 표시 글자, id]]}. 뒤의 빈 칸은 뺀다.
+const FAV_SYNC_MEMO = 'GW 비서가 집·사무실·노트북에서 왼쪽 메뉴 즐겨찾기를 맞추는 데 씁니다. 지우면 다음에 GW 비서를 열 때 다시 만들어집니다.';
+const FAV_ROOM = 999; // 합치는 동안에는 개수로 자르지 않는다(넘치면 알리고 멈춘다)
+const favCell = f => [f.name, f.url, f.mark || ''].join('\n');
+/** 이름·주소·표시 글자·순서가 모두 같은지. */
+export const favSame = (a, b) => a.length === b.length && a.every((f, i) => f.id === b[i].id && favCell(f) === favCell(b[i]));
+/** 저장할 내용 칸. 1,500자를 넘으면 ok: false. */
+export function favSyncCompose(list) {
+  const l = favClean(list).map(f => { const row = [f.name, f.url.replace(/^https:\/\//, ''), f.mark || '', f.id === favId(f.url, new Set()) ? '' : f.id]; while (row.length > 2 && !row.at(-1)) row.pop(); return row; });
+  return tdMetaCompose(FAV_SYNC_MEMO, {fav: {h: favHash(JSON.stringify(l)), l}});
+}
+/** 두 PC가 동시에 만들어 쓰지 않게 된 기록. 다시 읽지 않는다. */
+export const favSyncRetire = () => tdMetaCompose('GW 비서가 더는 쓰지 않는 즐겨찾기 기록입니다. 지워도 됩니다.', {fav: {x: 1}}).text;
+export const favSyncRetired = t => !!(favSyncIsRecord(t) && t.meta && t.meta.fav && t.meta.fav.x === 1);
+/** 기록들 → {list, ok}. 기록이 없으면 null. ok가 false면 내용이 망가져 '없는 것 = 삭제한 것'으로 볼 수 없다. */
+export function favSyncRead(records = []) {
+  const live = records.filter(t => favSyncIsRecord(t) && !favSyncRetired(t));
+  if (!live.length) return null;
+  let ok = true, all = [];
+  for (const t of live) {
+    const v = t.meta && t.meta.fav, rows = v && Array.isArray(v.l) ? v.l : null;
+    const l = favClean((rows || []).map(r => Array.isArray(r) ? {name: r[0], url: r[1], mark: r[2], id: r[3]} : null), FAV_ROOM);
+    if (!rows || v.h !== favHash(JSON.stringify(rows))) ok = false; // 한 줄이 빠지거나 글자가 바뀌었다
+    all = [...all, ...l];
+  }
+  return {ok, list: favClean(all, FAV_ROOM)};
+}
+/** 비교 기준: 지난번에 맞춘 목록에, 이 PC가 쓰기 시작했고 기록에 그대로 보이는 것을 더한다(결과를 확인하기 전이라도 이 PC가 넣은 것임을 안다). */
+export function favSyncKnown(base, sent, remote) {
+  const r = new Map(favClean(remote, FAV_ROOM).map(f => [f.id, f]));
+  const mine = favClean(sent, FAV_ROOM).filter(f => r.has(f.id) && favCell(r.get(f.id)) === favCell(f)), ids = new Set(mine.map(f => f.id));
+  return [...favClean(base, FAV_ROOM).filter(f => !ids.has(f.id)), ...mine];
+}
+/**
+ * 지난번에 맞춘 목록(base)과 견주어 이 PC(local)와 기록(remote)을 합친다. base가 없으면(처음 맞추는 PC) 둘 다 남긴다.
+ * 한쪽만 고치거나 삭제했으면 그쪽을 따르고, 삭제와 수정이 겹치면 수정한 것을 남기며, 둘 다 고쳤으면 이 PC 것을 쓴다.
+ * 돌려주는 값: {list} 또는 정해진 수를 넘으면 {over: 합친 개수}
+ */
+export function favSyncMerge(base, local, remote) {
+  const L = favClean(local, FAV_ROOM), M = favClean(remote, FAV_ROOM), B = base ? favClean(base, FAV_ROOM) : [];
+  const map = l => new Map(l.map(f => [f.id, f])), b = map(B), l = map(L), r = map(M);
+  const same = (x, y) => !!x && !!y && favCell(x) === favCell(y);
+  const pick = id => {
+    const o = b.get(id), x = l.get(id), y = r.get(id);
+    if (x && y) return same(x, y) || !same(x, o) ? x : y;
+    return x ? (same(x, o) ? null : x) : same(y, o) ? null : y;
+  };
+  // 순서: 이 PC에서 순서를 바꿨을 때만 이 PC 순서를, 아니면 기록 순서를 따른다. 한쪽에만 있는 것은 그쪽에서 바로 앞에 있던 것 뒤에 넣는다.
+  const both = B.map(f => f.id).filter(id => l.has(id) && r.has(id)), order = list => list.map(f => f.id).filter(id => both.includes(id)).join();
+  const moved = both.length > 1 && order(L) !== both.join(), first = moved ? L : M, second = moved ? M : L;
+  const ids = first.map(f => f.id);
+  second.forEach((f, i) => { if (!ids.includes(f.id)) ids.splice(i ? ids.indexOf(second[i - 1].id) + 1 : base ? 0 : ids.length, 0, f.id); });
+  const list = favClean(ids.map(pick).filter(Boolean), FAV_ROOM);
+  return list.length > FAV_MAX ? {over: list.length} : {list};
+}
