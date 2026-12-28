@@ -118,7 +118,7 @@
   const deptGo = (set, say, show = true) => { const p = deptState(); if (typeof navNote === 'function') navNote(); Object.assign(p, set, {hot: ''}); deptPaint(); if (typeof navNote === 'function') navNote(); $('#dpSay').textContent = say(p); if (show) peekShow($('#dpInfo')); };
   const deptStop = () => { clearTimeout(DP.play); DP.play = 0; }; // 읽는 동안 주별 보기가 화면을 넘기지 않게 한다
   const deptQOff = () => { const q = $('#dpQ'); if (q) q.value = ''; };
-  HOME_ACTS.dpSel = (el, v) => { const p = deptState(); if (!p.docs) return; deptStop(); const sel = p.sel === v && !p.doc ? '' : v || ''; deptQOff(); deptGo({sel, doc: '', kind: '', q: '', more: false, ...(sel ? {} : {week: ''})}, () => (sel ? deptNodeName(sel) + '에 연계 항목만 보입니다' : '부서 전체를 보입니다'), !!sel); };
+  HOME_ACTS.dpSel = (el, v) => { const p = deptState(); if (!p.docs) return; deptStop(); const sel = p.sel === v && !p.doc ? '' : v || ''; deptQOff(); deptGo({sel, doc: '', kind: '', q: '', more: false, ...(sel ? {} : {week: ''})}, () => (sel ? deptNodeName(sel) + ' 연계 항목만 보입니다' : '부서 전체를 보입니다'), !!sel); };
   HOME_ACTS.dpDoc = (el, v) => { if (!deptState().docs) return; deptStop(); deptGo({doc: v || ''}, p => (p.doc ? $('#dpInfo h2').textContent + ' 내용을 보였습니다' : '문서 목록을 보입니다'), !(el && el.dataset.step)); };
   HOME_ACTS.dpKind = (el, v) => { const p = deptState(); if (!p.docs) return; deptGo({kind: p.kind === v ? '' : v, doc: '', more: false}, () => $('#dpInfo h2').textContent, false); };
   HOME_ACTS.dpMore = () => { deptState().more = true; deptPaint(); };

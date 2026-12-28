@@ -46,7 +46,7 @@
     toastUndo(msg);
   };
   async function todoLaterRun(ts, skipped = 0) {
-    if (TD.laterBusy) { toast('앞의 할 일을 저장하는 중입니다. 저장이 완료 후 다시 눌러 주세요.'); return; } TD.laterBusy = true;
+    if (TD.laterBusy) { toast('앞의 할 일을 저장하는 중입니다. 저장이 완료된 뒤 다시 눌러 주세요.'); return; } TD.laterBusy = true;
     try {
       const tm = typeof todoLaterDay === 'function' ? todoLaterDay().due : todoAddDays(today(), 1), ok = [], owner = currentKey; let text = '';
       for (const t of ts) { const was = {id: t.id, due: t.due, start: t.start || ''}, r = await todoSave(t.id, todoLaterPatch(t, tm)); if (currentKey !== owner) return; if (r.ok) ok.push(was); else text = r.text; }
