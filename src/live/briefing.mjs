@@ -422,7 +422,7 @@ export function planFacts(body = '') {
 /** 근태 신청 제목 앞의 날짜. 하루는 (12-24), 여러 날은 (01-04~01-08)로 온다. */
 const PERSONAL_DATE = /^\(\d{2}-\d{2}(?:\s*~\s*\d{2}-\d{2})?\)/;
 /** 휴가·출장·근무 신청은 개인 사정이라 업무 실적으로 세지 않는다. 양식은 종류마다 이름이 달라(연차휴가·기타휴가신청서 등) 끝말로 본다. 제목은 기안문·지출결의서가 아닐 때만 본다('병가 대체인력 운영계획' 같은 업무 문서를 빼지 않게). */
-export const isPersonalDoc = d => /(휴가|휴직|출장|외출|조퇴|근태|근무일\s*대체|(연장|시간외|휴일|대체|단축|유연|재택|조기)\s*근무)\s*신청서/.test(d.form || '') || (!/기안|지출|품의/.test(d.form || '') && PERSONAL_DATE.test(d.title || '') && /휴가|휴직|연차|반차|병가|공가|외출|조퇴|출장|시간외|대체|연장근무|단축근무/.test(d.title || ''));
+export const isPersonalDoc = d => /(휴가|휴직|출장|외출|조퇴|근태|근무일\s*대체|(연장|시간외|휴일|대체|단축|유연|재택|조기)\s*근무)\s*신청서/.test(d.form || '') || (!/기안|지출|품의/.test(d.form || '') && PERSONAL_DATE.test(d.title || '') && /휴가|휴직|연차|반차|병가|공가|외출|조퇴|출장|시간외|대체\s*(휴가|근무)|근무일\s*대체|연장근무|단축근무/.test(d.title || ''));
 export const stripPersonalDate = t => String(t || '').replace(PERSONAL_DATE, '').trim();
 const reportMs = s => Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8));
 const reportDays = (from, to) => from && to ? Math.round((reportMs(to) - reportMs(from)) / 86400000) + 1 : 7;
