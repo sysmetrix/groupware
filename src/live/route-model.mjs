@@ -118,13 +118,18 @@ export function deptSigns(g, today = '') {
 }
 export const deptSize = (n, max) => (n ? Math.round(20 + 46 * Math.sqrt(n / Math.max(1, max))) : 10);
 /** 자리. 가운데에 단위업무마다 한 띠로 업무 원을 놓고, 왼쪽 기관과 오른쪽 사람은 이어진 업무의 높이 순서로 고르게 둔다. */
-export function deptLayout(g, w) {
+export function deptLayout(g, w, fit = Infinity) {
   const left = 176, right = w - 156, max = Math.max(1, ...g.tasks.map(t => t.n)), at = {}, bands = []; let y = 0;
+  // 화면에 다 안 들어가면(fit) 띠 머리·줄 사이를 이름이 겹치지 않는 데까지만 좁힌다
+  const lines = g.groups.map(name => { let n = 0, used = 0; for (const t of g.tasks.filter(t => t.group === name)) { const cell = Math.max(deptSize(t.n, max) + 18, 92); if (!n || used + cell > right - left) { n++; used = 0; } used += cell; } return n; });
+  const rowsAll = lines.reduce((a, b) => a + b, 0), circles = g.groups.reduce((sum, name) => sum + g.tasks.filter(t => t.group === name).reduce((h, t) => Math.max(h, deptSize(t.n, max)), 0), 0); // 줄이 하나일 때 정확하고, 여러 줄이면 넉넉히 좁힌다
+  const room = g.groups.length * 40 + rowsAll * 30, tight = g.groups.length * 28 + rowsAll * 22, k = Math.min(1, Math.max(0, (circles + room - fit) / Math.max(1, room - tight)));
+  const HEAD = Math.floor(32 - 8 * k), ROW = Math.floor(30 - 8 * k), BAND = Math.floor(8 - 4 * k);
   for (const name of g.groups) {
     const list = g.tasks.filter(t => t.group === name).map(t => ({t, d: deptSize(t.n, max)})), rows = [[]]; let used = 0;
     for (const x of list) { const cell = Math.max(x.d + 18, 92); if (used + cell > right - left && rows[rows.length - 1].length) { rows.push([]); used = 0; } rows[rows.length - 1].push({...x, cell}); used += cell; }
-    const top = y; y += 32; for (const r of rows) { const h = Math.max(...r.map(x => x.d)), wide = r.reduce((s, x) => s + x.cell, 0), gap = Math.min(26, (right - left - wide) / Math.max(1, r.length)); let x0 = left + (right - left - wide - gap * (r.length - 1)) / 2; for (const x of r) { at['t:' + x.t.key] = {x: Math.round(x0 + x.cell / 2), y: Math.round(y + h / 2), d: x.d}; x0 += x.cell + gap; } y += h + 30; }
-    bands.push({name, y: top, h: y - top}); y += 8;
+    const top = y; y += HEAD; for (const r of rows) { const h = Math.max(...r.map(x => x.d)), wide = r.reduce((s, x) => s + x.cell, 0), gap = Math.min(26, (right - left - wide) / Math.max(1, r.length)); let x0 = left + (right - left - wide - gap * (r.length - 1)) / 2; for (const x of r) { at['t:' + x.t.key] = {x: Math.round(x0 + x.cell / 2), y: Math.round(y + h / 2), d: x.d}; x0 += x.cell + gap; } y += h + ROW; }
+    bands.push({name, y: top, h: y - top}); y += BAND;
   }
   const height = Math.max(y, 30 * Math.max(g.people.length, g.orgs.length) + 24), mean = (id, end) => { let s = 0, n = 0; for (const l of g.links) { const o = l[end] === id ? l[end === 'a' ? 'b' : 'a'] : ''; if (o && at[o]) { s += at[o].y * l.n; n += l.n; } } return n ? s / n : height / 2; };
   const place = (ids, end, x) => { const l = ids.map(id => [id, mean(id, end)]).sort((a, b) => a[1] - b[1]), step = height / l.length; l.forEach(([id], i) => { at[id] = {x, y: Math.round(step * (i + .5))}; }); };
