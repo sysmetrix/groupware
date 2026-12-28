@@ -68,4 +68,9 @@ test('부서 전체: 업무·기관·사람·선을 고르면 그 문서만 남�
 test('화면: 새 조회는 목록과 결재선 둘뿐이고, 비공개 문서의 제목은 보이지 않는다', () => {
   const s = read('src/live/wc/monitor/dept.js'), r = read('src/live/wc/todo/todo-route.js'); assert.deepEqual([...new Set([...(s + r).matchAll(/GW\.(\w+)\(/g)].map(m => m[1]))].sort(), ['binderTree', 'context', 'deptDocs', 'docLine', 'submittedRange']); assert.match(s, /d\.secret \? 'disabled'/); assert.match(s, /if \(deptSolo\(p\.sel\)\) week = kind = ''/); assert.match(s, /solo \? list\.slice\(0, 8\) : list/, '사람을 고르면 끝까지 넘겨 셀 수 없다'); assert.match(s, /if \(d && !d\.secret && !R\.deptPrivate\(d\)\) return deptDocHtml/, '비공개·근태 문서의 본문은 열지 않는다'); assert.doesNotMatch(s + r, /GW\.call|setInterval/); assert.match(s, /d\.secret \? '비공개 문서' : d\.title/);
   const css = read('src/live/wc.css'); assert.match(css, /prefers-reduced-motion:reduce\)\{\.wc \.dp path\.f\{animation:none/); assert.match(css, /prefers-reduced-motion:reduce\)\{\.wc \.mr-b path\.lit,\.wc \.mr-p\.on i::after\{animation:none/);
+});test('부서 전체: 화면이 낮으면 줄 간격만 좁히고 원과 이름은 겹치지 않는다', () => {
+  const docs = ['재무', '기획', '인사', '시설'].flatMap((group, k) => Array.from({length: 10 + k}, (_, i) => dd(`f${k}-${i}`, 'F' + k, {group, who: '예시' + (i % 3)}))), g = deptGraph(docs, {today: '2026-11-25'});
+  const wide = deptLayout(g, 1200), low = deptLayout(g, 1200, wide.height - 40), tiny = deptLayout(g, 1200, 100);
+  assert.ok(low.height <= wide.height - 40 && tiny.height < low.height);
+  for (const l of [low, tiny]) l.bands.slice(1).forEach((b, i) => { const above = g.tasks.filter(t => t.group === l.bands[i].name).map(t => l.at['t:' + t.key]); assert.ok(above.every(a => a.y + a.d / 2 + 19 <= b.y), '이름(원 아래 19px)이 다음 띠에 닿지 않는다'); });
 });
