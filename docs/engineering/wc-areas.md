@@ -7,12 +7,12 @@
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | report | policy | outlook | monitor |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | **core** | · | 11 | 43 | 20 | 3 | 15 | 49 | 6 | 14 | 15 | 14 | 7 | 8 |  | 5 |
-| **home** | 47 | · | 17 | 10 | 3 | 5 | 5 | 1 | 1 | 6 |  |  | 2 | 3 |  |
-| **todo** | 54 | 7 | · |  |  | 3 | 11 | 2 | 1 |  |  |  | 1 |  |  |
-| **schedule** | 37 | 3 | 2 | · |  |  | 3 |  | 2 | 3 |  |  |  |  |  |
-| **attendance** | 43 | 4 |  | 11 | · |  | 5 | 4 | 1 | 2 |  |  |  |  |  |
+| **home** | 48 | · | 17 | 10 | 3 | 5 | 5 | 1 | 1 | 6 |  |  | 2 | 3 |  |
+| **todo** | 57 | 7 | · |  |  | 3 | 11 | 2 | 1 |  |  |  | 1 |  |  |
+| **schedule** | 39 | 3 | 2 | · |  |  | 3 |  | 2 | 3 |  |  |  |  |  |
+| **attendance** | 44 | 4 |  | 11 | · |  | 5 | 4 | 1 | 2 |  |  |  |  |  |
 | **budget** | 44 | 2 | 8 | 1 |  | · | 4 | 16 | 1 | 2 |  |  |  |  |  |
-| **work** | 65 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |  |
+| **work** | 67 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |  |
 | **drafting** | 25 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |  |  |
 | **chat** | 50 | 5 | 12 | 10 | 8 | 4 | 21 | 11 | 3 | · | 4 |  |  |  | 2 |
@@ -20,28 +20,28 @@
 | **report** | 36 | 1 | 4 |  |  | 2 | 2 | 1 | 2 | 5 |  | · |  |  |  |
 | **policy** | 23 | 2 | 1 |  |  |  |  |  |  |  | 2 |  | · | 1 |  |
 | **outlook** | 11 | 2 |  |  |  |  |  |  |  |  |  |  | 3 | · |  |
-| **monitor** | 27 | 1 | 5 | 2 |  | 1 |  |  | 1 | 3 |  |  |  |  | · |
+| **monitor** | 29 | 1 | 5 | 2 |  | 1 |  |  | 1 | 3 |  |  |  |  | · |
 
 ## typeof 가드 분류
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 1110: 다른 영역 590, 같은 영역 다른 파일 411, 같은 파일 68, 조각 밖 41.
+전체 1124: 다른 영역 596, 같은 영역 다른 파일 418, 같은 파일 68, 조각 밖 42.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 176 | 122 | 42 | 1 | 11 |
-| home | 69 | 56 | 9 | 1 | 3 |
-| todo | 146 | 47 | 85 | 11 | 3 |
-| schedule | 33 | 30 | 2 | 1 | 0 |
+| core | 184 | 122 | 49 | 1 | 12 |
+| home | 70 | 57 | 9 | 1 | 3 |
+| todo | 147 | 48 | 85 | 11 | 3 |
+| schedule | 34 | 31 | 2 | 1 | 0 |
 | attendance | 88 | 36 | 51 | 0 | 1 |
 | budget | 98 | 52 | 33 | 13 | 0 |
-| work | 77 | 39 | 24 | 7 | 7 |
+| work | 78 | 40 | 24 | 7 | 7 |
 | drafting | 36 | 21 | 11 | 3 | 1 |
 | safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 189 | 87 | 85 | 15 | 2 |
 | settings | 45 | 36 | 5 | 1 | 3 |
-| report | 28 | 25 | 3 | 0 | 0 |
+| report | 30 | 27 | 3 | 0 | 0 |
 | policy | 82 | 15 | 61 | 0 | 6 |
 | outlook | 7 | 5 | 0 | 0 | 2 |
 | monitor | 12 | 10 | 0 | 0 | 2 |
@@ -91,7 +91,7 @@
 | `openResultPlanPicker` | drafting/draft-engine.js | core/overlays.js |
 | `payPlanChanged` | drafting/payment-goods.js | core/events.js |
 | `payRowsFollowPlan` | drafting/payment-goods.js | core/events.js |
-| `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/lifecycle.js, core/overlays.js, core/timers-keys.js, core/usage.js, core/views.js |
+| `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/fav.js, core/lifecycle.js, core/overlays.js, core/timers-keys.js, core/usage.js, core/views.js |
 | `homeInfoKick` | home/home-view.js | core/views.js |
 | `homeKey` | home/home-rail.js | core/timers-keys.js |
 | `homeLiveTick` | home/home-view.js | core/motion.js |
@@ -183,7 +183,7 @@
 | `markDoneKeys` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `onTodoVisible` | todo/todo-handlers.js | core/lifecycle.js |
 | `personalHomeDue` | todo/todo-views.js | core/views.js |
-| `pushUndo` | todo/hide-snooze-undo.js | core/data.js, core/events.js |
+| `pushUndo` | todo/hide-snooze-undo.js | core/data.js, core/events.js, core/fav.js |
 | `riverTick` | todo/river.js | core/motion.js |
 | `riverWait` | todo/river.js | core/views.js |
 | `snooze` | todo/hide-snooze-undo.js | core/timers-keys.js |
@@ -210,7 +210,7 @@
 | `todoSave` | todo/todo.js | core/events.js |
 | `todoSyncTimer` | todo/todo-handlers.js | core/lifecycle.js |
 | `todoTaskQuit` | todo/todo.js | core/views.js |
-| `undo` | todo/hide-snooze-undo.js | core/events.js, core/timers-keys.js |
+| `undo` | todo/hide-snooze-undo.js | core/events.js, core/fav.js, core/timers-keys.js |
 | `vBoard` | todo/board.js | core/views.js |
 | `vMyTodo` | todo/todo.js | core/views.js |
 | `apFGo` | work/approval-mail.js | core/timers-keys.js |
