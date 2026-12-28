@@ -41,6 +41,19 @@
     give('#main .row'); give('#main .hm-card,#main .box,#main .card2');
     give('#main .bdg.urgent,#main .bdg.overdue,#main .hm-badge.hm-tone-urgent');
   }
+  // 같은 화면을 다시 그리면(자동 새로 읽기·탭 복귀·대화상자 갱신) 새로 만든 요소의 등장 연출이 투명한 상태부터 다시 돌아 깜빡인다.
+  // 내용을 바꿔 끼운 자리의 등장 연출만 끝 모습으로 넘긴다. 새로 나타난 것, 화면을 바꾼 본문, 진행 표시는 그대로 움직인다.
+  const MOTION_ENTRY = new Set(['stIn', 'stRise', 'stDrop', 'stDraw', 'setIn', 'drPickIn', 'acctPop', 'acctRise', 'hmxGrow', 'hmxArc', 'hmpUp']);
+  const motionViewKey = () => S.view + '|' + (S.a ? 'data' : 'wait');
+  function motionSettle(records) {
+    const swapped = new Set(records.filter(r => [...r.removedNodes].some(n => n.nodeType === 1)).map(r => r.target));
+    if (!swapped.size) return;
+    const main = $('#main'), entering = motionKey !== motionViewKey();
+    for (const r of records) {
+      if (!swapped.has(r.target) || entering && main.contains(r.target)) continue;
+      r.addedNodes.forEach(n => n.getAnimations?.({subtree: true}).forEach(a => { if (MOTION_ENTRY.has(a.animationName)) a.finish(); }));
+    }
+  }
   function motionSync() {
     motionQueued = false;
     if (!S.open) return;
@@ -53,7 +66,7 @@
       if (n && !off && motionNav.has(v) && motionNav.get(v) !== cur && motionNav.get(v) !== '') n.classList.add('m-bump');
       motionNav.set(v, cur);
     });
-    const key = S.view + '|' + (S.a ? 'data' : 'wait');
+    const key = motionViewKey();
     const entering = key !== motionKey;
     motionKey = key;
     if (off) { motionNumbers(false); return; }
@@ -65,6 +78,8 @@
   motionMainObs.observe($('#main'), {childList: true, subtree: true});
   motionMainObs.observe($('#nav'), {childList: true});
   { const meta = $('#meta'); if (meta) motionMainObs.observe(meta, {childList: true}); }
+  const motionRedrawObs = new MutationObserver(motionSettle); // 그려지기 전에(마이크로태스크) 넘긴다
+  motionRedrawObs.observe(root, {childList: true, subtree: true});
 
   // 처리 창이 열릴 때와 밝게·어둡게를 바꿀 때 (wc의 class만 본다. 내가 붙이는 m-* 는 상태 비교에 걸리지 않는다)
   const motionShellObs = new MutationObserver(() => {
@@ -100,4 +115,4 @@
     if (past) past.style.width = left;
   }
   const motionTimer = setInterval(motionNeedle, 1000);
-  function motionStop() { clearInterval(motionTimer); motionMainObs.disconnect(); motionShellObs.disconnect(); Object.values(motionFlags).forEach(clearTimeout); }
+  function motionStop() { clearInterval(motionTimer); motionMainObs.disconnect(); motionShellObs.disconnect(); motionRedrawObs.disconnect(); Object.values(motionFlags).forEach(clearTimeout); }
