@@ -111,7 +111,7 @@
     let html;
     try {
       const list = (await GW.mailThread(uid)).filter(x => x.uid !== String(uid)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-      html = `<div class="box tip"><b>주고받은 메일</b> <span class="muted">${list.length}건</span>${list.map(x => `<div class="trow"><span><span class="bdg tag">${x.box === 'SENT' ? '보냄' : '받음'}</span> ${esc(x.subject || '(제목 없음)')} <span class="muted">(${esc(x.box === 'SENT' ? x.to : x.from)})</span></span><span class="muted nowrap">${esc(x.date.slice(0, 16))} <button class="btn sm ghost" data-act="selMail" data-uid="${esc(x.uid)}" data-box="${esc(x.box)}">열기</button></span></div>`).join('') || '<div class="muted u-mt-4px">이 메일 말고는 주고받은 메일이 없습니다.</div>'}</div>`;
+      html = `<div class="box tip"><b>주고받은 메일</b> <span class="muted">${list.length}건</span>${list.map(x => `<div class="trow"><span><span class="bdg tag">${x.box === 'SENT' ? '발신' : '수신'}</span> ${esc(x.subject || '(제목 없음)')} <span class="muted">(${esc(x.box === 'SENT' ? x.to : x.from)})</span></span><span class="muted nowrap">${esc(x.date.slice(0, 16))} <button class="btn sm ghost" data-act="selMail" data-uid="${esc(x.uid)}" data-box="${esc(x.box)}">열기</button></span></div>`).join('') || '<div class="muted u-mt-4px">이 메일 말고는 주고받은 메일이 없습니다.</div>'}</div>`;
     } catch (e) { html = `<div class="box warn" role="alert">주고받은 메일을 읽지 못했습니다: ${esc(e.message)}</div>`; }
     if (!mailToolNow(uid)) return;
     const now = $('#caseFlow'); if (now) { now.innerHTML = html; now.scrollIntoView({block: 'nearest'}); }
