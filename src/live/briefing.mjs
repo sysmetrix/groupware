@@ -419,7 +419,11 @@ export function planFacts(body = '') {
   return out;
 }
 // Plain-text weekly report draft (주간 업무 실적) from my submitted documents and receipts.
-const PERSONAL_FORMS = /연차휴가신청서|출장신청서|근무일대체신청서|연장근무신청서|시간외근무신청서/;
+/** 근태 신청 제목 앞의 날짜. 하루는 (12-24), 여러 날은 (01-04~01-08)로 온다. */
+const PERSONAL_DATE = /^\(\d{2}-\d{2}(?:\s*~\s*\d{2}-\d{2})?\)/;
+/** 휴가·출장·근무 신청은 개인 사정이라 업무 실적으로 세지 않는다. 양식은 종류마다 이름이 달라(연차휴가·기타휴가신청서 등) 낱말로 본다. */
+export const isPersonalDoc = d => /(휴가|휴직|출장|외출|조퇴|근무|근태).*신청서/.test(d.form || '') || (PERSONAL_DATE.test(d.title || '') && /휴가|휴직|연차|반차|병가|공가|외출|조퇴|출장|시간외|대체|연장근무|단축근무/.test(d.title || ''));
+export const stripPersonalDate = t => String(t || '').replace(PERSONAL_DATE, '').trim();
 const reportMs = s => Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8));
 const reportDays = (from, to) => from && to ? Math.round((reportMs(to) - reportMs(from)) / 86400000) + 1 : 7;
 /** 머리말 낱말. 7일 이내 주간, 25일 이상 월간, 그 사이 기간. 90일부터는 한 해의 대부분(270일 이상, 같은 해)이면 연간, 아니면 기간. */
@@ -492,7 +496,7 @@ function longReportLines({work, receipts, personal, extraLines, from, to}) {
   lines.push('', `○ 월별 기안 건수: ${[...months].map(([k, n], i) => `${cross && (!i || k.endsWith('01')) ? k.slice(0, 4) + '년 ' : ''}${+k.slice(4)}월 ${n}건`).join(', ')}${lost ? `, 날짜 미확인 ${lost}건` : ''}`);
   if (receipts.length) lines.push('', `○ 접수 처리 ${receipts.length}건: ${reportKindText(reportKinds(receipts))}`);
   if (personal.length) {
-    const n = new Map(), types = [[/출장/, '출장'], [/시간외|연장근무|휴일근무|조기근무/, '시간외근무'], [/근무일\s*대체/, '근무일 대체'], [/외출|조퇴/, '외출·조퇴'], [/휴가|연차|반차/, '휴가']];
+    const n = new Map(), types = [[/출장/, '출장'], [/시간외|연장근무|휴일근무|조기근무/, '시간외근무'], [/근무일\s*대체/, '근무일 대체'], [/외출|조퇴/, '외출·조퇴'], [/휴가|연차|반차|병가|공가|휴직/, '휴가']];
     for (const d of personal) { const t = `${d.title || ''} ${d.form || ''}`, k = (types.find(x => x[0].test(t)) || [0, '기타'])[1]; n.set(k, (n.get(k) || 0) + 1); }
     lines.push('', `○ 복무 신청 ${personal.length}건: ${[...n].map(([k, c]) => `${k} ${c}건`).join(', ')}`);
   }
@@ -520,8 +524,7 @@ function reportNewReceipts(docs, receipts) {
 }
 export function weeklyReport({submitted = [], receipts = [], me = '', from = '', to = '', now = new Date(), extraLines = []} = {}) {
   const md = s => s ? `${Number(s.slice(4, 6))}.${Number(s.slice(6, 8))}.` : '';
-  const clean = t => String(t || '').replace(/^\(\d{2}-\d{2}\)/, '').trim();
-  const isPersonal = d => PERSONAL_FORMS.test(d.form || '') || (/^\(\d{2}-\d{2}\)/.test(d.title || '') && /휴가|외출|반차|출장|시간외|대체|근무일대체|연장근무|조퇴/.test(d.title || ''));
+  const clean = stripPersonalDate, isPersonal = isPersonalDoc;
   // 상신문서함에는 내가 접수한 문서도 함께 온다. 기안·보고에서 빼고 접수 처리로 센다(접수 이력에 이미 있으면 한 번만).
   const isRecv = d => d.form === '접수문서', long = reportDays(from, to) >= 90;
   receipts = [...receipts, ...reportNewReceipts(submitted.filter(isRecv), receipts)];
@@ -551,7 +554,7 @@ export function weeklyReport({submitted = [], receipts = [], me = '', from = '',
     for (const r of receipts.slice(0, 15)) lines.push(`  - ${clean(r.title)}${r.sendOrg || r.sendDept ? ` (${[r.sendOrg, r.sendDept].filter(Boolean).join(' ')})` : ''}`);
     if (receipts.length > 15) lines.push(`  - 외 ${receipts.length - 15}건`);
   }
-  if (personal.length) { const kinds = new Map(); for (const d of personal) { const k = clean(d.title).replace(/\s*\([^)]*\)\s*$/, '').replace(/신청$/, '') || '기타'; kinds.set(k, (kinds.get(k) || 0) + 1); } lines.push('', `○ 복무 신청 ${personal.length}건: ${[...kinds].map(([k, n]) => n > 1 ? `${k} ${n}건` : k).join(', ')}`); }
+  if (personal.length) { const kinds = new Map(); for (const d of personal) { const k = clean(d.title).replace(/\s*\([^)]*\)\s*$/, '').replace(/신청$/, '').replace(/^병가.*$/, '휴가') || '기타'; kinds.set(k, (kinds.get(k) || 0) + 1); } lines.push('', `○ 복무 신청 ${personal.length}건: ${[...kinds].map(([k, n]) => n > 1 ? `${k} ${n}건` : k).join(', ')}`); }
   if (Array.isArray(extraLines) && extraLines.length) lines.push('', ...extraLines.map(String)); // v1.17: 끝낸 내 할 일(그룹웨어 ToDo)
   lines.push('', foot);
   return lines.join('\n');
