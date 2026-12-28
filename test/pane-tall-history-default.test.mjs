@@ -10,7 +10,8 @@ test('처리 창은 문서 종류와 상관없이 열 때 크게 보기가 기�
   assert.doesNotMatch(pane, /MicroModuleCode=ea\|diKeyCode=\|UCAP001\/i\.test\(url\) \|\| S\.sel/);
 });
 
-test('자동화 작업 내역은 사용자 카드 안이 아니라 머리줄 앞쪽에 바로 보인다', () => {
-  const hist = shell.indexOf('data-act="openHistory"'), quick = shell.indexOf('data-act="menuNew"'), acct = shell.indexOf('id="acct"');
-  assert.ok(hist > 0 && hist < quick && quick < acct);
+// v1.271: 머리줄에서 19일 동안 한 번도 누르지 않아 계정 메뉴로 모았다(사용자 결정 2026-12-29).
+test('자동화 작업 내역은 머리줄이 아니라 계정 메뉴에 있다', () => {
+  assert.ok(!shell.includes('data-act="openHistory"'));
+  assert.match(wc('core/overlays.js'), /li\('openHistory', '', 'hist', '자동화 작업 내역'/);
 });

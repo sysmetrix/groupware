@@ -25,7 +25,7 @@ test('방향키·Home·End로 빠른 작업 메뉴 항목을 옮긴다(끝에서
 });
 
 test('갱신 시각은 말풍선으로 시각과 지난 시간을 알리고, 좁은 폭에서도 숨기지 않고 아이콘으로 남긴다', () => {
-  assert.match(views, /attrSet\(m, 'data-tip'/); assert.match(views, /분 지난 자료입니다/);
+  assert.match(views, /attrSet\(m, 'data-tip'/); assert.match(views, /R\.agoText\(age\)\} 자료입니다/);
   assert.match(shell, /id="meta" data-act="refresh" data-tip=/);
   assert.match(css, /@media\(max-width:1200px\)\{\.wc header \.stat\{display:inline-flex;/);
   assert.match(css, /\.wc header :is\(\.stat,\.hb\)\[data-tip\]:is\(:hover,:focus-visible\)::after/);
