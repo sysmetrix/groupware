@@ -1315,7 +1315,7 @@
   }
   // Read a converted document by its viewer key: status (page count) then one positioned-character XML per page.
   const SYNAP_IMG = /^(jpe?g|png|gif|bmp|tiff?)$/i;
-  async function synapPages(key, maxPages = 8) {
+  async function synapPages(key, maxPages = 8, extended = false) {
     if (!/^[A-Za-z0-9_=+-]{10,300}$/.test(String(key || ''))) throw new GwError('BAD_ARG', '문서 뷰어 키가 올바르지 않습니다.');
     const get = async (p, ms = 20000) => {
       const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -1337,9 +1337,23 @@
     // 그림 파일은 쪽 수가 0으로 오고 글자 XML이 없다: 한 장짜리 그림으로 돌려준다(글자는 AI 그림 읽기로만)
     if (!total && st && SYNAP_IMG.test(String(st.format || ''))) return {format: str(st.format, 10), total: 1, pages: [], key, image: true};
     if (!total) throw new GwError('NOT_READY', '문서 변환이 아직 끝나지 않았습니다. 잠시 뒤 다시 시도하세요.');
-    const n = Math.min(total, Math.max(1, Math.min(20, Number(maxPages) || 8)));
+    const n = Math.min(total, Math.max(1, Math.min(extended ? 64 : 20, Math.floor(Number(maxPages) || 8))));
+    const readPage = async (page, timeout) => {
+      const xml = await get(`thumbnailxml/${key}/${page}?dpi=96&dispAnnot=2&`, timeout);
+      return xml.length > 600000 ? '' : xml;
+    };
     const pages = [];
-    for (let p = 0; p < n; p++) { const x = await get(`thumbnailxml/${key}/${p}?dpi=96&dispAnnot=2&`); pages.push(x.length > 600000 ? '' : x); }
+    if (extended) {
+      const deadline = Date.now() + 12000;
+      for (let start = 0; start < n && Date.now() < deadline; start += 4) {
+        const timeout = Math.max(1, deadline - Date.now());
+        const batch = Array.from({length: Math.min(4, n - start)}, (_, offset) =>
+          readPage(start + offset, timeout).catch(() => ''));
+        pages.push(...await Promise.all(batch));
+      }
+    } else {
+      for (let p = 0; p < n; p++) pages.push(await readPage(p));
+    }
     return {format: str(st.format, 10), total, pages, key};
   }
   // Page images of a converted document (v0.90.0), for reading scans and pictures with AI after the user agrees.
@@ -1371,7 +1385,7 @@
   }
   // Text of an approval-document (ECM) attachment (v0.89.0). The groupware's own file popup converts the file for the
   // signed-in user's permissions; a hidden frame opens it only until the viewer key appears, then the same page XML is read.
-  async function docAttachmentPages({fileId, maxPages = 8, waitMs = 25000} = {}) {
+  async function docAttachmentPages({fileId, maxPages = 8, waitMs = 25000, extended = false} = {}) {
     if (!/^[A-Za-z0-9]{16,64}$/.test(String(fileId || ''))) throw new GwError('BAD_ARG', '첨부 식별자가 올바르지 않습니다.');
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true'); frame.tabIndex = -1;
@@ -1397,7 +1411,7 @@
       while (!key && Date.now() - t0 < wait) { await new Promise(r => setTimeout(r, 300)); scan(frame.contentWindow, 0); }
     } finally { frame.remove(); }
     if (!key) throw new GwError('TIMEOUT', '첨부 미리보기를 준비하지 못했습니다(권한이 없거나 변환 시간이 지났습니다).');
-    try { return await synapPages(key, maxPages); }
+    try { return await synapPages(key, maxPages, extended); }
     finally {
       // 숨은 미리보기 창의 문서 뷰어가 남긴 쪽 정보 캐시(synap_<key>_*, 건당 50~160KB)를 지워 저장 공간이 차지 않게 한다
       try { for (const k of Object.keys(localStorage)) if (k.startsWith('synap_' + key)) localStorage.removeItem(k); } catch {}
@@ -1591,7 +1605,7 @@
   }
 
   // Preview of an approval document from the search index: no popup is opened, so no 열람 record.
-  async function docPreview({docNo = '', title = '', year = ''} = {}) {
+  async function docPreview({docNo = '', title = '', year = '', exactFallback = false} = {}) {
     const number = String(docNo || '').trim();
     const name = String(title || '').replace(/\s/g, '');
     const q = number || String(title || '').replace(/[\[\]()「」『』]/g, ' ').trim().slice(0, 40);
@@ -1624,7 +1638,8 @@
     if (!items) return {found: false, reason: 'incomplete'};
     // Some indexes tokenize the numeric part but return zero hits for the full number.
     const suffix = number.match(/-(\d{2,})$/)?.[1] || '';
-    if (number && items.length === 0 && suffix && suffix !== q) {
+    if (number && suffix && suffix !== q && (!items.length ||
+      (exactFallback && items.every(row => String(row.docNo || '').trim() !== number)))) {
       items = await collect(suffix);
       if (!items) return {found: false, reason: 'incomplete'};
     }
