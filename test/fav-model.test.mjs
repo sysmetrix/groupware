@@ -133,3 +133,12 @@ test('빈 상태에서 두 탭이 저마다 추가해도 둘 다 남는다', () 
   const a = {favLinks: mk('a.example.com')}, b = {favLinks: mk('b.example.com')};
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.m({favLinks: []}, a, b).favLinks.map(f => f.name))).sort(), ['a', 'b']);
 });
+
+test('메뉴 맨 아래(설정 밑)에 즐겨찾기 단추 하나만 둔다: 담은 수와 상관없이 링크를 늘어놓지 않는다', () => {
+  assert.match(readFileSync(new URL('../src/live/wc/core/views.js', import.meta.url), 'utf8'), /item\(settingsView\) : ''\) \+ \(typeof favNavHtml === 'function' \? favNavHtml\(\) : ''\)/);
+  const src = readFileSync(new URL('../src/live/wc/core/fav.js', import.meta.url), 'utf8'), i = src.indexOf('  function favNavHtml() {'), j = src.indexOf('  // 단추 한 칸도', i);
+  for (const list of [[], mk('a.example.com'), mk('a.example.com', 'b.example.com', 'c.example.com')]) {
+    const ctx = vm.createContext({favList: () => list, ic: () => ''}); const html = vm.runInContext(src.slice(i, j) + ';favNavHtml()', ctx);
+    assert.equal((html.match(/<(a|button)\b/g) || []).length, 1); assert.doesNotMatch(html, /href|example\.com/); assert.match(html, list.length ? /data-act="favMenu"/ : /data-act="favManage"/);
+  }
+});

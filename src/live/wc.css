@@ -3955,18 +3955,10 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media(max-height:740px){#wc.navmini nav a{min-height:48px;padding:4px 2px;gap:2px}#wc.navmini nav .nav-g{margin-bottom:4px;padding-bottom:4px}#wc.navmini nav .nav-g+.nav-g{padding-top:4px}#wc.navmini nav .foot .navver{min-height:36px}#wc nav .nav-end{padding:4px 6px 6px}}
 @media(max-height:740px) and (max-width:900px){#wc nav a{min-height:48px;padding:4px 2px;gap:2px}#wc nav .nav-g{margin-bottom:4px;padding-bottom:4px}#wc nav .nav-g+.nav-g{padding-top:4px}#wc nav .foot .navver{min-height:36px}}
 @media(prefers-reduced-motion:reduce){#wc :is(.srch-pop,.nav-fly){animation:none}}
-/* v1.268 즐겨찾기: 메뉴 맨 위. 몇 개를 보일지는 core/fav.js favFit이 남는 높이로 정한다 */
-#wc nav a[hidden],#wc.fav-head.fav-head #nav .nav-fav,#wc header .fav-hb{display:none}
+/* v1.268 즐겨찾기: 메뉴 맨 아래 단추 하나(v1.270.1). 낮은 화면·휴대폰에서는 머리줄로 옮긴다(core/fav.js favFit) */
+#wc.fav-head #nav .fav-star,#wc header .fav-hb{display:none}
 #wc.fav-head header .fav-hb{display:inline-flex}
-#wc.fav-head.fav-head.fav-head nav .nav-fav+.nav-g{border-top:0;padding-top:0}
 #wc .fav-g{display:grid;place-items:center;flex:none;box-sizing:border-box;width:20px;height:20px;overflow:hidden;border:1.5px solid var(--muted);border-radius:4px;color:var(--fg);font-size:12px;font-weight:700;line-height:1}
-@media(min-width:901px){#wc:not(.navmini) .nav-fav{padding-bottom:12px;border-bottom:1px solid var(--line)}#wc:not(.navmini) .nav-fav:not(.none) .fav-star{display:none}#wc:not(.navmini) nav .fav-h{display:flex;align-items:center;justify-content:space-between;padding-right:4px}}
-#wc .fav-h button{min-height:24px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--fg-secondary);font:inherit;font-weight:500;cursor:pointer}
-#wc .fav-h button:hover{background:var(--soft);color:var(--fg)}
-#wc .fav-h button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-#wc .nav-fav:not(.more) .fav-all,#wc .nav-fav.more .fav-mng{display:none}
-#wc.navmini.fav-tight nav a{min-height:48px;padding:4px 2px;gap:2px}#wc.navmini.fav-tight nav .nav-g{margin-bottom:4px;padding-bottom:4px}#wc.navmini.fav-tight nav .nav-g+.nav-g{padding-top:4px}#wc.navmini.fav-tight nav .foot .navver{min-height:36px}#wc.navmini.fav-tight nav .nav-end{padding:4px 6px 6px}
-@media(max-width:900px){#wc.fav-tight nav a{min-height:48px;padding:4px 2px;gap:2px}#wc.fav-tight nav .nav-g{margin-bottom:4px;padding-bottom:4px}#wc.fav-tight nav .nav-g+.nav-g{padding-top:4px}#wc.fav-tight nav .foot .navver{min-height:36px}#wc.fav-tight nav .nav-end{padding:4px 6px 6px}}
 #wc .fav-menu a.mi{color:var(--fg);text-decoration:none}
 #wc .fav-menu .lb{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #wc .fav-menu .mi>.i{flex:none;width:16px;height:16px;color:var(--muted)}

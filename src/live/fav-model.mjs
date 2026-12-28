@@ -4,7 +4,6 @@
 import {tdMetaCompose, favSyncIsRecord} from './todo-plan.mjs';
 
 export const FAV_MAX = 30;   // 담을 수 있는 수
-export const FAV_SHOW = 5;   // 메뉴에 바로 보이는 최대 수(화면이 낮으면 화면 쪽에서 더 줄인다)
 export const FAV_NAME = 24;  // 이름 길이
 
 /** 적은 주소를 검사해 정리한다. {ok, url} 또는 {ok: false, error} */

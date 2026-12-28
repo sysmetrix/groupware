@@ -6,30 +6,20 @@
   function favState() { return favState.st ||= {edit: ''}; } // edit: 고치는 중인 항목 id
   function favGlyph(f) { return `<span class="fav-g" aria-hidden="true">${esc(R.favMark(f))}</span>`; }
   function favLink(f, cls, body, extra = '') { return `<a class="${cls}" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer" data-act="favOpen" data-v="${esc(f.id)}" ${extra}>${favGlyph(f)}<span class="lb">${esc(f.name)}</span>${body}</a>`; }
+  // 메뉴 맨 아래(설정 밑)에 단추 하나만 둔다(2026-12-29 사용자 결정: 링크를 늘어놓지 않는다). 목록은 누르면 옆에 뜬다.
   function favNavHtml() {
-    const list = favList(), n = list.length;
-    const star = `<a role="button" tabindex="0" class="fav-star" data-act="${n ? 'favMenu' : 'favManage'}" data-v="fav" data-name="즐겨찾기" data-note="${n ? `전체 ${n}개` : '자주 쓰는 웹서비스를 추가합니다'}" aria-haspopup="${n ? 'menu' : 'dialog'}" aria-label="${n ? `즐겨찾기 전체 ${n}개` : '즐겨찾기 추가'}">${ic(n ? 'star' : 'plus')}<span class="lb">즐겨찾기</span></a>`;
-    const head = n ? `<div class="nav-label fav-h"><span>즐겨찾기</span><button type="button" class="fav-all" data-act="favMenu" aria-haspopup="menu">전체 ${n}개</button><button type="button" class="fav-mng" data-act="favManage">관리</button></div>` : '';
-    return `<div class="nav-g nav-fav${n ? '' : ' none'}" role="group" aria-label="즐겨찾기" data-n="${n}">${head}${star}${list.slice(0, R.FAV_SHOW).map(f => favLink(f, 'fav-l', '', `data-name="${esc(f.name)}" data-note="${esc(R.favHost(f.url))}" aria-label="${esc(f.name + ', 새 탭에서 열기')}"`)).join('')}</div>`;
+    const n = favList().length;
+    return `<a role="button" tabindex="0" class="fav-star" data-act="${n ? 'favMenu' : 'favManage'}" data-v="fav" data-name="즐겨찾기" data-note="${n ? `${n}개` : '자주 쓰는 웹서비스를 추가합니다'}" aria-haspopup="${n ? 'menu' : 'dialog'}" aria-label="${n ? `즐겨찾기 ${n}개` : '즐겨찾기 추가'}">${ic('star')}<span class="lb">즐겨찾기</span></a>`;
   }
-  // 남는 높이만큼만 메뉴에 바로 보인다. 원래 메뉴를 밀어내 스크롤을 만들지 않는다.
-  // 1) 그대로 3개까지 들어가는지 → 2) 아니면 칸을 줄여(fav-tight) 되는 만큼 → 3) 별 한 칸도 안 되면(휴대폰 포함) 머리줄의 별로(fav-head).
+  // 단추 한 칸도 들어가지 않는 낮은 화면과 휴대폰에서는 머리줄의 별로 옮긴다(fav-head). 메뉴에 스크롤을 만들지 않는다.
   function favFit() {
-    const nav = $('#nav'), box = nav && nav.querySelector('.nav-fav'), c = wcEl.classList;
-    if (!box) return;
-    if (window.matchMedia('(max-width:480px)').matches) { c.remove('fav-tight'); c.add('fav-head'); return; }
+    const nav = $('#nav'), c = wcEl.classList;
+    if (!nav || !nav.querySelector('.fav-star')) return;
+    if (window.matchMedia('(max-width:480px)').matches) { c.add('fav-head'); return; }
     if (!nav.getClientRects().length) return;
-    const links = [...box.querySelectorAll('.fav-l')], sub = $('#navApprovalLinks'), top = nav.scrollTop;
-    const fits = () => nav.scrollHeight - nav.clientHeight <= (sub ? sub.offsetHeight : 0); // 펼친 결재 하위 메뉴는 세지 않는다(펼칠 때 즐겨찾기가 사라지지 않게)
-    let n = 0;
-    const show = v => { n = v; links.forEach((a, i) => { a.hidden = i >= v; }); };
-    const shrink = min => { show(links.length); while (n > min && !fits()) show(n - 1); return fits(); };
-    c.remove('fav-head', 'fav-tight');
-    if (!shrink(Math.min(3, links.length))) {
-      if (links.length) c.add('fav-tight');
-      if (!links.length || !shrink(0)) { c.remove('fav-tight'); c.add('fav-head'); }
-    }
-    box.classList.toggle('more', n < Number(box.dataset.n));
+    const sub = $('#navApprovalLinks'), top = nav.scrollTop;
+    c.remove('fav-head');
+    c.toggle('fav-head', nav.scrollHeight - nav.clientHeight > (sub ? sub.offsetHeight : 0)); // 펼친 결재 하위 메뉴는 세지 않는다(펼칠 때 단추가 옮겨 가지 않게)
     if (nav.scrollTop !== top) nav.scrollTop = top;
   }
   if (typeof ResizeObserver === 'function' && $('#nav')) new ResizeObserver(favFit).observe($('#nav')); // 창 크기·글자 크기·메뉴 접기·위쪽 알림 줄
@@ -69,7 +59,7 @@
     favState().edit = '';
     S.paletteOpen = true; S.menuOpen = ''; S.helpOpen = false;
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg fav-dlg" data-stop="1" role="dialog" aria-label="즐겨찾기 관리"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2>즐겨찾기 관리</h2>
-<p class="muted">목록 위쪽부터 최대 ${R.FAV_SHOW}개를 왼쪽 메뉴에 표시합니다. 화면이 낮으면 표시 개수가 줄며, 전체 목록은 별 단추에서 확인합니다.</p>
+<p class="muted">왼쪽 메뉴의 즐겨찾기를 누르면 아래 순서로 표시됩니다.</p>
 <div class="fav-add">${favField('favUrl', '주소', '', 'https://')}${favField('favName', '이름', '', '비우면 주소에서 가져옵니다', R.FAV_NAME)}<button type="button" class="btn primary" data-act="favAdd">추가</button></div>
 <p id="favSay" class="fav-say" role="status"></p><ul id="favRows" class="fav-rows">${favRowsHtml()}</ul>
 <div id="favSync" class="fav-sync"></div></div></div>`;
@@ -99,7 +89,7 @@
   // 관리 창이 열린 채 메뉴를 다시 그리면(renderNav) 창을 연 단추가 새것으로 바뀐다. 닫을 때 돌아갈 곳을 새 단추로 맞춘다.
   function favBack() {
     if (!$('.fav-dlg') || !lastOverlayFocus || lastOverlayFocus.isConnected) return;
-    lastOverlayFocus = [...root.querySelectorAll('header .fav-hb, #nav .fav-star, #nav .fav-h button')].find(x => x.getClientRects().length) || null;
+    lastOverlayFocus = [...root.querySelectorAll('header .fav-hb, #nav .fav-star')].find(x => x.getClientRects().length) || null;
   }
   function favStore(list) {
     S.settings.favLinks = list;
