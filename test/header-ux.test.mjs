@@ -20,7 +20,7 @@ test('메뉴를 열면 첫 항목으로 초점이 가고, 글자 크기·화면 
 });
 
 test('방향키·Home·End로 빠른 작업 메뉴 항목을 옮긴다(끝에서 처음으로 돈다)', () => {
-  assert.match(keys, /S\.menuOpen === 'new' && \['ArrowDown', 'ArrowUp', 'Home', 'End'\]/);
+  assert.match(keys, /\(S\.menuOpen === 'new' \|\| S\.menuOpen === 'fav'\) && \['ArrowDown', 'ArrowUp', 'Home', 'End'\]/);
   assert.match(keys, /\(i \+ \(e\.key === 'ArrowDown' \? 1 : -1\) \+ items\.length\) % items\.length/);
 });
 

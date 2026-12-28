@@ -58,6 +58,7 @@
     if (allowed('aiConsole')) add('AI 업무 지시', '입력한 말로 질문·일 시키기', () => openCommandConsole(qq), 'ai 도우미 비서 명령 콘솔 지시 빠른 업무 실행');
     if (allowed('aiAssistant')) add('AI 연결 설정', 'Gemini · ChatGPT · Claude 키 관리', () => openAi(true), 'ai 설정 gemini chatgpt claude 인공지능 키');
     if (typeof recCommands === 'function') for (const c of recCommands()) add(c.label, '반복 작업', c.run, c.words, 'play');
+    if (typeof favList === 'function') { for (const f of favList()) add(`${f.name} 열기`, '즐겨찾기 웹서비스 바로가기', () => favGo(f.id), R.favHost(f.url), 'star'); add('즐겨찾기 관리', '왼쪽 메뉴', () => favManage(), '추가 웹서비스 링크 바로가기 북마크'); }
     add('업데이트 내역', '버전', () => openChangelog(), '버전 변경');
     add('데이터 관리', '저장한 자료', () => openDataCenter(), '삭제 개인정보');
     add('진단', '오류·상태', () => openDiag(), '오류 문제');
@@ -239,11 +240,12 @@
   function uiRect(el) { const z = uiZoom(), b = el.getBoundingClientRect(); return {left: b.left / z, top: b.top / z, right: b.right / z, bottom: b.bottom / z, width: b.width / z, height: b.height / z}; }
   // 누른 단추(anchor) 곁에 뜬 창을 놓는다. 실제 크기를 재서 화면 밖으로 나가지 않게 가두고, 아래가 좁으면 위로 뒤집고, 남는 높이만큼만 키운다.
   var uiPlaced; // applyLook(shell.js)이 조각을 다 읽기 전에도 부르므로 var
-  function uiPlace(pop, anchor, {align = 'right', minLeft = 8} = {}) {
+  function uiPlace(pop, anchor, {align = 'right', minLeft = 8, side = false} = {}) {
     if (!pop || !anchor || !anchor.getClientRects().length) return;
-    uiPlaced = [pop, anchor, {align, minLeft}];
+    uiPlaced = [pop, anchor, {align, minLeft, side}];
     const s = pop.style; Object.assign(s, {maxHeight: '', right: 'auto', bottom: 'auto', left: '0px', top: '0px'});
     const at = uiRect(anchor), v = uiRect(wcEl), w = pop.offsetWidth, h = pop.offsetHeight, cap = parseFloat(getComputedStyle(pop).maxHeight) || Infinity;
+    if (side) { s.left = Math.round(at.right - v.left + 8) + 'px'; s.top = Math.round(Math.max(8, Math.min(at.top - v.top, v.height - Math.min(h, v.height - 16) - 8))) + 'px'; s.maxHeight = Math.min(cap, v.height - 16) + 'px'; return; } // 왼쪽 메뉴의 단추: 오른쪽 옆에 나란히
     const inView = y => Math.max(v.top, Math.min(y, v.bottom)), a = {left: at.left, right: at.right, top: inView(at.top), bottom: inView(at.bottom)}; // 단추가 스크롤 밖이어도 창은 화면 안
     let left = align === 'right' ? a.right - w : a.left;
     if (left < minLeft) left = a.left; else if (left + w > v.right - 8) left = a.right - w;
@@ -291,6 +293,11 @@
         ${action('openUrl','전자결재 전체 양식','ext','data-url="'+esc(GW.links.route(GW.routes.draft))+'" data-title="결재작성"','new-sub')}
         ${action('openUrl','새 메일 쓰기','mail','data-url="'+esc(GW.links.compose('plain'))+'" data-title="새 메일 쓰기"','new-sub')}
       </div></div></div>`;
+    } else if (which === 'fav') {
+      if (typeof favMenuHtml !== 'function') { closeOverlay(); return; }
+      $('#overlay').innerHTML = favMenuHtml();
+      root.querySelectorAll('[data-act="favMenu"]').forEach(b => b.setAttribute('aria-expanded', 'true'));
+      setTimeout(() => { if (S.menuOpen === 'fav') $('#overlay .fav-menu .mi')?.focus({preventScroll: true}); }, 0);
     } else if (which.startsWith('row:')) {
       const key = which.slice(4);
       const x = S.a.actions.find(a => a.key === key);
@@ -344,7 +351,7 @@
     }
     // 단추 곁에 붙는 창은 모두 여기서 자리를 잡는다. 창 안에서 다시 그린 경우(글자 크기 등)는 처음 누른 단추를 쓴다.
     const at = anchor || (which === 'bell' ? $('#bell') : which === 'acct' ? $('#acct') : lastOverlayFocus), navW = root.querySelector('nav')?.offsetWidth || 0;
-    if (which !== 'new' && !/^(mute|mine):/.test(which) && at && at.closest) uiPlace($('#overlay .menu'), at, which.startsWith('row:') || which === 'mailMove' ? {align: 'left', minLeft: navW + 8} : {minLeft: which === 'teamDept' ? navW + 8 : 8});
+    if (which !== 'new' && !/^(mute|mine):/.test(which) && at && at.closest) uiPlace($('#overlay .menu'), at, which === 'fav' && at.closest('#nav') ? {side: true} : which.startsWith('row:') || which === 'mailMove' ? {align: 'left', minLeft: navW + 8} : {minLeft: which === 'teamDept' ? navW + 8 : 8});
     $('#overlay').querySelectorAll('.mi[data-act]').forEach(el => { if (!el.hasAttribute('role')) el.setAttribute('role', 'button'); el.tabIndex = 0; });
     // v1.106.7: 새로 만들기·더 보기도 알림처럼 열면 첫 항목으로 초점이 가고(방향키로 이동, timers-keys), 단추에 열림 상태를 알린다.
     if (which === 'new') {
@@ -374,7 +381,7 @@
     return askConfirm(title, message, okLabel, danger);
   }
   function closeOverlay() {
-    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false'); $('#acct')?.setAttribute('aria-expanded', 'false'); root.querySelectorAll('header [data-act=menuNew]').forEach(b => b.setAttribute('aria-expanded', 'false')); root.querySelectorAll('[data-act="teamDeptPop"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false'); $('#acct')?.setAttribute('aria-expanded', 'false'); root.querySelectorAll('header [data-act=menuNew]').forEach(b => b.setAttribute('aria-expanded', 'false')); root.querySelectorAll('[data-act="teamDeptPop"], [data-act="favMenu"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
     if (lastOverlayFocus && lastOverlayFocus.isConnected && typeof lastOverlayFocus.focus === 'function') { try { lastOverlayFocus.focus(); } catch {} }
     lastOverlayFocus = null;
   }

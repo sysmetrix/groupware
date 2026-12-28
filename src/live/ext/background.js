@@ -860,6 +860,43 @@ async function handleAiPort(port) {
   });
 }
 
+// v1.268 왼쪽 메뉴 즐겨찾기: 새 탭으로 열고, 다시 누르면 전에 연 그 탭을 앞으로 가져온다(다시 불러오지 않아 하던 작업이 남는다).
+// 화면(페이지)이 직접 열면 연 사이트가 그룹웨어 탭을 바꿀 수 있는 연결(opener)을 남겨야만 그 탭으로 돌아갈 수 있어, 연결 없이 여기서 탭 번호로 찾는다.
+// 안전: 사용자가 누른 http·https 주소만 받고, 여기서 연 탭만 다룬다. 탭의 주소나 내용은 읽지 않는다. 탭 번호는 브라우저를 닫으면 지워진다.
+const FAV_TABS = 'favTabs';
+let favQ = Promise.resolve(); // 빠르게 두 번 눌러도 탭이 하나만 열리게 차례로 처리한다
+function favTabUrl(raw) {
+  if (typeof raw !== 'string' || raw.length > 2000) return '';
+  try { const u = new URL(raw); return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password ? u.href : ''; } catch (e) { return ''; }
+}
+async function favTabOpen(url, from) {
+  const ss = sessStore();
+  let map = {};
+  try { map = (ss && (await ss.get(FAV_TABS))[FAV_TABS]) || {}; } catch (e) { /* 기억을 못 읽으면 새로 연다 */ }
+  if (Object.hasOwn(map, url)) {
+    try {
+      const t = await chrome.tabs.update(map[url], {active: true});
+      if (t && t.windowId !== undefined && (!from || t.windowId !== from.windowId) && chrome.windows) await chrome.windows.update(t.windowId, {focused: true});
+      return {ok: true, reused: true};
+    } catch (e) { /* 닫힌 탭 */ }
+  }
+  const tab = await chrome.tabs.create(Object.assign({url, active: true}, from && from.id !== undefined ? {windowId: from.windowId, index: from.index + 1, openerTabId: from.id} : {}));
+  try { if (ss) await ss.set({[FAV_TABS]: Object.fromEntries([...Object.entries(map).filter(([k]) => k !== url).slice(-59), [url, tab.id]])}); } catch (e) { /* 다음에 새로 열릴 뿐이다 */ }
+  return {ok: true, reused: false};
+}
+function handleFavPort(port) {
+  let gone = false;
+  port.onDisconnect.addListener(() => { gone = true; });
+  port.onMessage.addListener(msg => {
+    const url = favTabUrl(msg && msg.url), from = port.sender && port.sender.tab;
+    favQ = favQ.then(async () => {
+      let r = {ok: false, error: 'bad-url'};
+      if (url) { try { r = await favTabOpen(url, from); } catch (e) { r = {ok: false, error: 'failed'}; } }
+      if (!gone) { try { port.postMessage(Object.assign({type: 'result'}, r)); } catch (e) { /* ignore */ } }
+    });
+  });
+}
+
 // v1.162: 자동 교체가 설치 폴더의 확장 파일을 새 판으로 바꿨는데 크롬이 아직 옛 판을 돌리고 있으면 스스로 새로고침한다(사람이 chrome://extensions 에서 [새로고침]을 누르지 않아도 된다).
 // 디스크의 manifest.json 버전이 실행 중인 버전보다 높을 때만 하고, 작업 중(구글 일정 읽기·AI 연결)이면 미루며, 같은 판으로는 한 시간에 한 번만 시도해 되풀이를 막는다. 그룹웨어 화면의 다리(bridge.js)가 열릴 때와 10분마다 부른다.
 const extNewer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 4; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
@@ -898,6 +935,7 @@ chrome.runtime.onConnect.addListener(port => {
   if (port.name === 'youth-read') { handleYouthPort(port); return; }
   if (port.name === 'polsrc-read') { handlePolSrcPort(port); return; }
   if (port.name === 'ext-conn') { handleExtConnPort(port); return; }
+  if (port.name === 'fav-open') { handleFavPort(port); return; }
   if (port.name !== 'gcal-read') { try { port.disconnect(); } catch (e) { /* ignore */ } return; }
   let gone = false;
   port.onDisconnect.addListener(() => { gone = true; });

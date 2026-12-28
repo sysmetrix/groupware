@@ -64,6 +64,7 @@ export const SCREENS = [
   view('nav-mini', 'home', {steps: [C('#navTg')], minWidth: 901}),
   // 머리 줄의 창과 메뉴
   over('menu-new', 'home', [C('[data-act="menuNew"]')]),
+  over('fav-manage', 'home', [C('#nav [data-act="favManage"], .fav-hb'), {wait: 300}]),
   over('menu-bell', 'home', [C('#bell'), {wait: 500}]),
   over('menu-acct', 'home', [C('#acct')]),
   over('header-search', 'home', [C('#gsearch')]),

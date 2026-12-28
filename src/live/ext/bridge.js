@@ -17,6 +17,7 @@
   root.setAttribute('data-bwyfgw-polsrc', '1');
   root.setAttribute('data-bwyfgw-press', '1');
   root.setAttribute('data-bwyfgw-extconn', '1');
+  root.setAttribute('data-bwyfgw-favtab', '1');
   const monthClose = chrome.runtime.getManifest?.()?.content_scripts?.some(entry => entry.js?.includes('kpi.js'));
   if (monthClose) root.setAttribute('data-bwyfgw-kpi-review', '1');
   else root.removeAttribute?.('data-bwyfgw-kpi-review');
@@ -124,6 +125,22 @@
       });
       xPort.onDisconnect.addListener(function () { xReply({type: 'result', ok: false, error: 'disconnected'}); });
       xPort.postMessage(JSON.parse(xBody));
+      return;
+    }
+    // v1.268 즐겨찾기 열기: 사용자가 방금 누른 http·https 주소만 확장에 전한다.
+    if (m.bwyfgw === 'fav-open') {
+      if (typeof m.url !== 'string' || m.url.length > 2000 || !/^https?:\/\//i.test(m.url)) return;
+      if (!(typeof navigator !== 'undefined' && navigator.userActivation && navigator.userActivation.isActive)) { window.postMessage({bwyfgw: 'fav-reply', id: m.id, type: 'result', ok: false, error: 'no-gesture'}, location.origin); return; }
+      var fDone = false;
+      function fReply(obj) { if (fDone) return; fDone = true; window.postMessage(Object.assign({bwyfgw: 'fav-reply', id: m.id}, obj), location.origin); }
+      var fPort;
+      try { fPort = chrome.runtime.connect({name: 'fav-open'}); } catch (e) { fReply({type: 'result', ok: false, error: 'no-extension'}); return; }
+      fPort.onMessage.addListener(function (r) {
+        if (!r || typeof r !== 'object' || r.type !== 'result') return;
+        fReply(r); try { fPort.disconnect(); } catch (e) { /* ignore */ }
+      });
+      fPort.onDisconnect.addListener(function () { fReply({type: 'result', ok: false, error: 'disconnected'}); });
+      fPort.postMessage({url: m.url});
       return;
     }
     // 홈 관련 뉴스: 검색어만 확장에 전하고 RSS 원문을 받아 돌려준다(읽기 전용).

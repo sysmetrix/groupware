@@ -269,7 +269,7 @@
     }
     if (!here) return false;
     if (step || e.key === 'Home' || e.key === 'End') {
-      const els = [...root.querySelectorAll('#nav a, #nav .nav-ap-sub button')].filter(x => x.getClientRects().length), last = els.length - 1;
+      const els = [...root.querySelectorAll('#nav a, #nav .nav-ap-sub button, #nav .fav-h button')].filter(x => x.getClientRects().length), last = els.length - 1;
       const i = els.indexOf(here.matches('.nav-ap-toggle') ? here.previousElementSibling : here);
       e.preventDefault(); els[e.key === 'Home' ? 0 : e.key === 'End' ? last : (i + step + els.length) % els.length]?.focus(); return true;
     }
@@ -354,13 +354,16 @@
     }).join('');
     const kpi = document.documentElement?.getAttribute('data-bwyfgw-kpi-review') === '1'
       ? `<a role="button" tabindex="0" data-act="openKpiReview" data-name="KPI 월마감" aria-label="KPI 월마감">${ic('doc')}<span class="lb">KPI 월마감</span></a>` : '';
-    const nav = $('#nav'), focused = root.activeElement?.closest('#nav a'), toggleFocused = root.activeElement?.dataset.act === 'toggleApprovalNav';
+    const nav = $('#nav'), focused = root.activeElement?.closest('#nav a'), toggleFocused = root.activeElement?.dataset.act === 'toggleApprovalNav', favFocused = root.activeElement?.closest('#nav .fav-h button')?.dataset.act;
     const top = nav.scrollTop, left = nav.scrollLeft;
     // 같은 메뉴면 다시 그리지 않는다(자동 새로고침·탭 복귀 때 메뉴 깜빡임 방지). 초점과 스크롤도 그대로 남는다.
-    if (!htmlSet(nav, navGroups + '<div class="nav-end">' + kpi + (settingsView ? item(settingsView) : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" data-name="업데이트 내역" data-note="${esc(['v' + VERSION + (v.label ? ' ' + v.label : ''), v.applied && v.applied + ' 적용'].filter(Boolean).join(' · '))}" aria-label="${esc('설치된 버전 v' + VERSION + (v.label ? ', ' + v.label : '') + (v.applied ? ', ' + v.applied + ' 적용' : '') + '. 업데이트 내역 열기')}"><span class="lb"><span class="vl"><i class="vdot" aria-hidden="true"></i><b><span class="vv">v</span>${esc(VERSION)}</b>${v.label ? `<span class="vs"> · ${esc(v.label)}</span>` : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })() + '</div>')) return;
+    if (!htmlSet(nav, (typeof favNavHtml === 'function' ? favNavHtml() : '') + navGroups + '<div class="nav-end">' + kpi + (settingsView ? item(settingsView) : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" data-name="업데이트 내역" data-note="${esc(['v' + VERSION + (v.label ? ' ' + v.label : ''), v.applied && v.applied + ' 적용'].filter(Boolean).join(' · '))}" aria-label="${esc('설치된 버전 v' + VERSION + (v.label ? ', ' + v.label : '') + (v.applied ? ', ' + v.applied + ' 적용' : '') + '. 업데이트 내역 열기')}"><span class="lb"><span class="vl"><i class="vdot" aria-hidden="true"></i><b><span class="vv">v</span>${esc(VERSION)}</b>${v.label ? `<span class="vs"> · ${esc(v.label)}</span>` : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })() + '</div>')) return;
+    if (typeof favFit === 'function') favFit();
+    if (typeof favBack === 'function') favBack();
     nav.scrollTop = top; navRow(nav, left);
     if (navFlyId && !$('#navFly').contains(root.activeElement)) { const a = [...nav.querySelectorAll('a')].find(x => navFlyKey(x) === navFlyId); if (a) navFlyShow(a); else navFlyHide(); } // 건수가 바뀌면 열린 안내도 맞춘다
     if (toggleFocused) nav.querySelector('[data-act="toggleApprovalNav"]')?.focus({preventScroll: true});
+    else if (favFocused) (nav.querySelector(`.fav-h [data-act="${favFocused}"]`) || nav.querySelector('.fav-star'))?.focus({preventScroll: true});
     else if (focused) nav.querySelector(focused.dataset.v ? `a[data-v="${focused.dataset.v}"]` : '.navver')?.focus({preventScroll: true});
   }
   function renderMain() {

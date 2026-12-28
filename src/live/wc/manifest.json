@@ -55,6 +55,7 @@
     "schedule/gcal-view.js",
     "schedule/new-event.js",
     "home/home-view.js",
+    "core/fav.js",
     "home/home-rail-view.js",
     "chat/ui.js",
     "chat/engine.js",
