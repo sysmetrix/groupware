@@ -123,17 +123,17 @@ const raw = ({mails = [], lists = {}} = {}) => ({principal: {name: '홍길동', 
 }});
 const run = (r, opts, now = NOW) => analyze(r, null, now, opts);
 
-// ---------- C. 지난 기한 ----------
-test('내 접수 문서는 기한이 여러 날 지나도 기한 지남으로 남고, 60일이 넘으면 끊는다', () => {
+// ---------- C. 기한 경과 ----------
+test('내 접수 문서는 기한이 여러 날 지나도 기한 경과으로 남고, 60일이 넘으면 끊는다', () => {
   const a = run(raw({lists: {myReceipt: [doc('1', '실적 제출(~12.23.)', '2026-12-18 10:00:00'), doc('2', '실적 제출(~11.10.)', '2026-11-01 10:00:00'), doc('3', '실적 제출(~9.10.)', '2026-09-01 10:00:00')]}}));
   const by = id => a.actions.find(x => x.ref.docId === id);
   assert.equal(by('1').state, 'overdue'); assert.equal(by('1').deadline.date, '2026-12-23');
   assert.equal(by('2').state, 'overdue'); assert.equal(by('2').deadline.dday, -46);
   assert.equal(by('3').state, 'todo'); assert.equal(by('3').deadline, null);
-  assert.deepEqual(a.deadlines, [], '오래 지난 기한은 달력 등에 쓰는 기한 목록에 넣지 않는다');
+  assert.deepEqual(a.deadlines, [], '오래 기한 경과은 달력 등에 쓰는 기한 목록에 넣지 않는다');
 });
 
-test('새해에도 지난해 접수 문서가 기한 지남으로 보이고, 남의 접수 문서는 예전대로다', () => {
+test('새해에도 지난해 접수 문서가 기한 경과으로 보이고, 남의 접수 문서는 예전대로다', () => {
   const lists = {myReceipt: [doc('1', '실적 제출(~12.31.)', '2026-12-20 10:00:00')], deptWaiting: [doc('2', '현황 제출(~12.31.)', '2026-12-20 10:00:00')]};
   const a = run(raw({lists}), {}, NEWYEAR), by = (r, id) => r.actions.find(x => x.ref.docId === id);
   assert.equal(by(a, '1').state, 'overdue'); assert.equal(by(a, '1').deadline.date, '2026-12-31');
@@ -141,7 +141,7 @@ test('새해에도 지난해 접수 문서가 기한 지남으로 보이고, 남
   assert.equal(by(run(raw({lists}), {roles: {deptReceiver: true}}, NEWYEAR), '2').state, 'overdue', '부서 접수를 맡았으면 내 일');
 });
 
-test('내 결재 차례인 문서도 기한이 지나면 급함이 아니라 기한 지남이다', () => {
+test('내 결재 차례인 문서도 기한이 지나면 급함이 아니라 기한 경과이다', () => {
   const st = (title, date) => run(raw({lists: {pending: [doc('1', title, date)]}}), {}, NEWYEAR).actions[0];
   const late = st('자료 제출(~12.31.)', '2026-12-20 10:00:00');
   assert.deepEqual([late.state, late.deadline.dday, late.headline, late.priority], ['overdue', -5, '결재하기', 'high']);
@@ -241,7 +241,7 @@ function ntf(items) {
 const al = (id, tag, extra = {}) => ({id: String(id), type: 'EAPPROVAL', title: '문서 ' + id, head: tag ? `[${tag}] 가람` : '가람', time: '202612201000', read: false, ...extra});
 const chips = html => [...html.matchAll(/data-act="notificationsTag" data-v="([^"]*)"[^>]*>([^<]*)</g)].map(m => m[2]);
 
-test('전자결재를 고르면 안 읽음이 있는 단계만 많은 순으로 보인다', () => {
+test('전자결재를 고르면 미확인이 있는 단계만 많은 순으로 보인다', () => {
   const c = ntf([al(1, '결재종결 알림'), al(2, '결재종결'), al(3, '과접수도착'), al(4, '반려', {read: true}), al(5, ''), al(6, '', {type: 'MAIL', head: '[외부] 안내'})]);
   assert.deepEqual(chips(c.view()), [], '다른 유형에서는 보이지 않는다');
   c.act('notificationsType', 'EAPPROVAL');
@@ -256,7 +256,7 @@ test('고른 단계의 숫자·확인 문구·실제 읽음 처리 건수가 같
   const c = ntf([al(1, '결재종결'), al(2, '결재종결'), al(3, '과접수도착'), al(4, '결재종결', {read: true}), al(5, '결재종결', {id: ''})]);
   c.act('notificationsType', 'EAPPROVAL'); c.act('notificationsTag', '결재종결');
   const html = c.view();
-  assert.ok(chips(html).includes('결재종결 2')); assert.match(html, /안 읽음 2건 읽음 처리/); assert.doesNotMatch(html, /문서 3/);
+  assert.ok(chips(html).includes('결재종결 2')); assert.match(html, /미확인 2건 읽음 처리/); assert.doesNotMatch(html, /문서 3/);
   await c.act('notificationsReadAll'); await new Promise(r => setImmediate(r));
   assert.match(c.asked[0], /'결재종결' 단계에서 .*2건을/);
   assert.deepEqual([...c.marked].sort(), ['1', '2']);
@@ -265,10 +265,10 @@ test('고른 단계의 숫자·확인 문구·실제 읽음 처리 건수가 같
   assert.equal(c.NTF.tag, ''); assert.match(c.view(), /문서 3/);
 });
 
-test('검색을 함께 쓰면 단계 숫자도 검색 범위로 줄고, 새로 읽어 없어진 단계는 풀린다', async () => {
+test('검색을 함께 쓰면 단계 숫자도 검색 범위로 줄고, 새로 조회해 없어진 단계는 풀린다', async () => {
   const c = ntf([al(1, '결재종결'), al(2, '결재종결'), al(3, '과접수도착')]);
   c.NTF.type = 'EAPPROVAL'; c.NTF.search = '문서 1';
-  assert.deepEqual(chips(c.view()), ['모든 단계 1', '결재종결 1']); assert.match(c.view(), /안 읽음 1건 읽음 처리/);
+  assert.deepEqual(chips(c.view()), ['모든 단계 1', '결재종결 1']); assert.match(c.view(), /미확인 1건 읽음 처리/);
   c.NTF.search = ''; c.NTF.tag = '결재종결'; c.next = [al(9, '과접수도착')];
   await c.load();
   assert.equal(c.NTF.tag, ''); assert.match(c.view(), /문서 9/);

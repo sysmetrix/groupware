@@ -60,7 +60,7 @@
         if (!f.big && Number.isInteger(f.idx) && c.uid) return `<span class="ch-mail-fgrp"><button class="ch-mail-file ch-mail-fbtn" data-act="dlFile" data-uid="${esc(c.uid)}" data-i="${f.idx}" title="클릭하여 다운로드">${lbl}</button>${c.hasAccount ? `<button class="ch-mail-fpv" data-act="pvFile" data-uid="${esc(c.uid)}" data-i="${f.idx}" title="문서 미리보기">보기</button>` : ''}</span>`;
         if (f.big && f.href) return `<a class="ch-mail-file ch-mail-fbtn" href="${esc(f.href)}" target="_blank" rel="noopener" title="대용량 첨부 다운로드">${lbl}</a>`;
         return `<span class="ch-mail-file">${lbl}</span>`;
-      }).join('')}${files.length > 6 ? `<span class="ch-mail-file">+${files.length - 6}건</span>` : ''}${normalCnt > 1 && c.uid ? `<button class="ch-mail-file ch-mail-fbtn ch-mail-fall" data-act="dlAll" data-uid="${esc(c.uid)}" title="일반 첨부파일 전체 다운로드">모두 받기</button>` : ''}</div>` : '';
+      }).join('')}${files.length > 6 ? `<span class="ch-mail-file">+${files.length - 6}건</span>` : ''}${normalCnt > 1 && c.uid ? `<button class="ch-mail-file ch-mail-fbtn ch-mail-fall" data-act="dlAll" data-uid="${esc(c.uid)}" title="일반 첨부파일 전체 다운로드">전체 내려받기</button>` : ''}</div>` : '';
       const due0 = dls[0] ? dls[0].date : '';
       const refVal = `${c.box || 'INBOX'}|${c.uid || ''}|${c.itemKey || ''}`;
       const schedBtn = due0 ? `<button class="ch-mact" data-act="chatMailAct" data-v="${esc(`sched|${isDoc ? 'doc' : (c.box || 'INBOX')}|${isDoc ? cid : (c.uid || '')}|${due0}`)}">일정 등록</button>` : '';
@@ -127,7 +127,7 @@
     if (typeof homeData !== 'function') return '';
     let d; try { d = homeData(); } catch (e) { logError('chat.brief', e.message); return ''; }
     const wrap = inner => `<article class="ch-msg ch-ai ch-brief">${CHAT_AV}<div class="ch-body">${inner}</div></article>`;
-    if (!d.loaded) return wrap(`<div class="ch-bubble">${S.error ? '그룹웨어 자료를 읽지 못했습니다. 위쪽의 새로 고침을 누른 뒤 다시 확인해 주세요.' : '<span class="ch-dots" aria-hidden="true"><i></i><i></i><i></i></span> 그룹웨어 자료를 읽고 있습니다.'}</div>`);
+    if (!d.loaded) return wrap(`<div class="ch-bubble">${S.error ? '그룹웨어 자료를 조회하지 못했습니다. 위쪽의 새로 고침을 누른 뒤 다시 확인해 주세요.' : '<span class="ch-dots" aria-hidden="true"><i></i><i></i><i></i></span> 그룹웨어 자료를 읽고 있습니다.'}</div>`);
     const total = d.urgent + d.todo + d.check, teamGap = !!(d.teamLoading || d.teamError || d.teamUnknown);
     const next = R.homeNextAction(d.mine.map(x => ({key: x.key, title: x.title, state: stateOf(x)})));
     const b = R.homeBriefing({urgent: d.urgent, total, wait: d.wait, events: d.scheduleUnknown || teamGap ? null : d.events.length, away: teamGap ? null : R.homeAwayCount(d.away).away, unread: d.unread, leave: d.leave, refN: d.refN, gaps: d.taskGaps, first: next ? next.title : ''});
@@ -218,7 +218,7 @@
     const i = $('#chInput');
     const text = ((i && i.value) || '').trim();
     if (!text) { if (i) i.focus(); return; }
-    if (chatState().busy) { toast('답변을 만드는 중입니다. 끝난 뒤 보내 주세요.'); return; }
+    if (chatState().busy) { toast('답변을 만드는 중입니다. 완료 후 보내 주세요.'); return; }
     if (i) { i.value = ''; chatAutosize(i); }
     chatState().draft = '';
     chatSend(text);

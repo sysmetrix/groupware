@@ -130,8 +130,8 @@
     try { unread = mailSnapshot().unread ?? 0; pending = Number(S.a && S.a.summary && S.a.summary.pending) || 0; } catch {}
     // 근무시간 기준 시간대 질문(출근 직후 브리핑, 퇴근 1시간 전 점검)을 맨 앞에 둔다. 근무일이 아니면 넣지 않는다.
     const timed = typeof homeNowMin === 'function' && typeof workHours === 'function' ? R.homeTimedQuestion(homeNowMin(), workHours(), S.a && S.a.today ? S.a.today.isWorkday !== false : false) : ''; if (timed) out.push(timed);
-    if (urgent) out.push('급한 일 알려줘');
-    if (unread) out.push('안 읽은 메일 보여줘');
+    if (urgent) out.push('긴급 업무 알려줘');
+    if (unread) out.push('미확인 메일 보여줘');
     if (pending) out.push('결재할 문서 있어?');
     out.push('오늘 뭐부터 해야 해?', '오늘 요약해줘', '앞으로 2주 마감 기한 알려줘', '내일 일정 알려줘', '연차 현황 알려줘', '오늘 누가 출장이야?', '답장 필요한 메일 있어?', '뭘 할 수 있어?');
     return [...new Set(out)];
@@ -151,7 +151,7 @@
     // 특정 행사 조건을 지원하지 않는 일반 일정 도구가 조건을 버리고 '없음'이라고 답하지 않도록 한다.
     if (ctx.viaAi && name === 'get_schedule' && /(일정|스케줄|약속|회의)/.test(ctx.userText || '') && !R.chatIntent(ctx.userText, new Date()).tool && R.chatScheduleSubject(ctx.userText) && !(args && typeof args.query === 'string' && args.query.trim().length >= 2)) return {ok: false, text: '특정 행사나 사업을 일반 일정 조회만으로 확인할 수 없습니다. 일정의 출처와 날짜를 확인해 주세요. 구글 캘린더는 직접 읽지 않습니다.'};
     // AI가 사업·행사명을 직원으로 추정한 경우에도 실제 직원 근태를 조회하지 않는다.
-    if (ctx.viaAi && name === 'get_staff_status' && /(일정|스케줄|약속|회의)/.test(ctx.userText || '') && (/(사업|행사|프로그램|프로젝트)/.test(ctx.userText || '') || !/(님|씨|팀장|실장|과장|대리|주임|센터장|선생님|직원|출장|휴가|연차|교육|근태|자리|어디|계셔|누가)/.test(ctx.userText || ''))) return {ok: false, text: '행사·사업 일정인지 직원 근태 일정인지 명확하지 않아 직원 근태를 조회하지 않았습니다. 대상을 확인해 주세요.'};
+    if (ctx.viaAi && name === 'get_staff_status' && /(일정|스케줄|약속|회의)/.test(ctx.userText || '') && (/(사업|행사|프로그램|프로젝트)/.test(ctx.userText || '') || !/(님|씨|팀장|실장|과장|대리|주임|센터장|선생님|직원|출장|휴가|연차|교육|근태|자리|부재|어디|계셔|누가)/.test(ctx.userText || ''))) return {ok: false, text: '행사·사업 일정인지 직원 근태 일정인지 명확하지 않아 직원 근태를 조회하지 않았습니다. 대상을 확인해 주세요.'};
     const chip = {name, label: def.label || name, state: 'run'};
     msg.tools.push(chip); chatRefresh();
     if (ctx.auto && (def.kind === 'act' || CHAT_AUTO_BLOCK.has(name))) { chip.state = 'err'; return {ok: false, text: '자동 실행에서는 조회만 합니다. 신청·예약·작성·화면 이동은 직접 요청해 주세요.'}; }
@@ -234,7 +234,7 @@
     chatCardHook(id, p.card, p.card.state); chatRefresh(true); chatSave();
   }
 
-  const CHAT_HELP = '아직 이해하지 못했습니다. 이렇게 말씀해 보세요.\n• 오늘 요약해줘 · 급한 일 알려줘\n• 안 읽은 메일 보여줘 · 결재할 문서 있어?\n• 오늘 뭐부터 해야 해? · ○○ 메일 무슨 내용이야?\n• 내일 일정 알려줘 · 연차 현황 알려줘\n• 11/12 연차 신청해줘 · 차량 예약 가능한 시간\n• 매일 9시에 아침 브리핑 해줘\n전체 목록은 “뭘 할 수 있어?”라고 물어보세요.';
+  const CHAT_HELP = '아직 이해하지 못했습니다. 이렇게 말씀해 보세요.\n• 오늘 요약해줘 · 긴급 업무 알려줘\n• 미확인 메일 보여줘 · 결재할 문서 있어?\n• 오늘 뭐부터 해야 해? · ○○ 메일 무슨 내용이야?\n• 내일 일정 알려줘 · 연차 현황 알려줘\n• 11/12 연차 신청해줘 · 차량 예약 가능한 시간\n• 매일 9시에 아침 브리핑 해줘\n전체 목록은 “뭘 할 수 있어?”라고 물어보세요.';
 
   // ---------- Gemini 호출 (모델 자동 전환) ----------
   // deadline: 질문 전체의 마감 시각. 남은 시간이 없으면 다음 모델로 넘어가지 않고 한도 오류(kind 'limit')로 끝낸다.
@@ -462,7 +462,7 @@
       }
       if (typeof R.chatRefersDay === 'function' && R.chatRefersDay(text) && st.ctx.lastRead && st.ctx.lastRead.args && /^\d{4}-\d{2}-\d{2}$/.test(String(st.ctx.lastRead.args.date || '')) && ['get_schedule', 'get_staff_status', 'get_resource_status'].includes(it.tool) && !R.chatParseDate(text, new Date())) it = {...it, args: {...it.args, date: st.ctx.lastRead.args.date}};
       // 우선순위 질문에만 표시 개수를 좁힌다. 목록 순서는 기존 홈 기준을 유지한다.
-      if (it.tool === 'list_tasks' && /(?:제일|가장)\s*먼저|맨\s*먼저/.test(text) && !/(신청|등록|삭제|변경|보내|예약)/.test(text)) {
+      if (it.tool === 'list_tasks' && /(?:제일|가장)\s*(?:먼저|우선)|맨\s*먼저/.test(text) && !/(신청|등록|삭제|변경|보내|예약)/.test(text)) {
         const target = R.chatParseDate(text, new Date());
         it = {...it, args: {...it.args, limit: 1, ...(target ? {requested_date: target.date} : {})}};
       }

@@ -226,7 +226,7 @@
     const awayList = [...sum.leave, ...sum.trip].map((x, i) => ({name: `직원${i + 1}`, label: x.label}));
     return R.buildAiContext({mine, deadlines: S.a.deadlines || [], todayAway: awayList, ownProblems: sum.problems, leave: S.raw && S.raw.data && S.raw.data.leave});
   }
-  const STATE_LABEL_OF = x => ({overdue: '기한 지남', urgent: '급함', todo: '할 일', check: '확인', confirm: '제출 확인', wait: '기다리는 중', verify: '확인'}[stateOf(x)] || stateOf(x));
+  const STATE_LABEL_OF = x => ({overdue: '기한 경과', urgent: '긴급', todo: '할 일', check: '확인', confirm: '제출 확인', wait: '대기 중', verify: '확인'}[stateOf(x)] || stateOf(x));
 
   function openAi(settingsOnly = false) {
     if (gated('aiAssistant')) return;
@@ -237,7 +237,7 @@
     if (!c.key) { if (settingsOnly) aiSettingsEmpty(); else aiSetup(); return; }
     const ctxHtml = `<details class="u-mt-10px"><summary class="muted u-cursor-pointer">AI에게 보내는 내용 보기</summary><pre style="white-space:pre-wrap;font:inherit;font-size:13px;margin:6px 0 0">${esc(typeof R.chatSanitizeText === 'function' ? R.chatSanitizeText(aiContext(), 3500) : aiContext())}</pre><div class="muted u-fs-12px">업무 제목·상태·마감, 직원 부재 구분, 내 연차·근태 점검 요약을 보냅니다. 계정의 이름·기관·부서 항목은 보내지 않으며 연락처·계좌성 숫자는 가립니다. 메일 본문은 대화에서 메일 정리·AI 답장 초안을 고를 때 그 한 통만 가려서 보내며, 계좌번호·비밀번호는 보내지 않습니다.</div></details>`;
     if (settingsOnly) {
-      $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 class="u-m-0-0-4px u-fs-18px">AI 설정</h2><div class="muted">${c.sessionOnly ? '세션 전용 · ' : ''}${c.viaSw ? '키는 확장 보안 저장소에 격리' : '키는 이 브라우저에만 저장'}</div>${aiProviderRowsHtml()}${typeof teamSettingsNote === 'function' ? teamSettingsNote() : ''}${cuBodyModeHtml()}${ctxHtml}<div class="acts"><button class="btn sm" data-act="aiSetup">${ic('plus')}다른 AI 연결·키 바꾸기</button><button class="btn sm ghost danger" data-act="aiForget">모든 키 지우기</button><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
+      $('#overlay').innerHTML = aiShell(`<div id="aiSettingsBox"><h2 class="u-m-0-0-4px u-fs-18px">AI 설정</h2><div class="muted">${c.sessionOnly ? '세션 전용 · ' : ''}${c.viaSw ? '키는 확장 보안 저장소에 격리' : '키는 이 브라우저에만 저장'}</div>${aiProviderRowsHtml()}${typeof teamSettingsNote === 'function' ? teamSettingsNote() : ''}${cuBodyModeHtml()}${ctxHtml}<div class="acts"><button class="btn sm" data-act="aiSetup">${ic('plus')}다른 AI 연결·키 변경</button><button class="btn sm ghost danger" data-act="aiForget">모든 키 지우기</button><button class="btn sm ghost" data-act="aiClose">닫기</button></div></div>`, 'AI 설정');
       return;
     }
     $('#overlay').innerHTML = aiShell(`
@@ -341,7 +341,7 @@
       for (let i = 0; i < keys.length; i += 6) for (const list of await Promise.all(keys.slice(i, i + 6).map(k => GW.organizationMembers(k)))) for (const m of list) names.push(m.name);
       if (!names.length) throw new Error('empty');
       return R.createNameMask(names);
-    })().catch(() => { if (aiNames === loading) aiNames = null; throw Object.assign(new Error('직원 명단을 읽지 못해 AI로 보내지 않았습니다. 잠시 뒤 다시 해 주세요.'), {status: 0, kind: 'roster'}); });
+    })().catch(() => { if (aiNames === loading) aiNames = null; throw Object.assign(new Error('직원 명단을 조회하지 못해 AI로 보내지 않았습니다. 잠시 뒤 다시 해 주세요.'), {status: 0, kind: 'roster'}); });
     return loading;
   }
   async function aiOutbound(body) {

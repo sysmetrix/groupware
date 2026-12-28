@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
-// 지급 문서(지출결의 준비) 창: 분석(learnPatterns)을 기다리는 동안 사용자가 창을 닫으면 끝난 뒤 저절로 다시 뜨지 않아야 한다.
+// 지급 문서(지출결의 준비) 창: 분석(learnPatterns)을 기다리는 동안 사용자가 창을 닫으면 완료 후 저절로 다시 뜨지 않아야 한다.
 // 조회 실패와 확인하지 못한 범위는 숨기지 않고, 읽어 둔 문서가 있으면 기다리지 않고 바로 그린다.
 const read = f => readFileSync(new URL('../src/live/wc/' + f, import.meta.url), 'utf8');
 const source = read('drafting/payment-goods.js');
@@ -87,7 +87,7 @@ test('목록 조회가 실패하면 "없습니다" 대신 실패와 확인 범�
   const {overlay, open, finish} = setup();
   const p = open();
   finish({done: 0, errors: 1, errMsg: '서버 응답 없음'}); await p;
-  assert.match(overlay.innerHTML, /문서 목록을 읽지 못했습니다\(서버 응답 없음\)/);
+  assert.match(overlay.innerHTML, /문서 목록을 조회하지 못했습니다\(서버 응답 없음\)/);
   assert.match(overlay.innerHTML, /전에 읽어 둔 0건만 보입니다/);
   assert.match(overlay.innerHTML, /role="status"/);
   assert.doesNotMatch(overlay.innerHTML, /학습된 지급 건의가 없습니다|지출결의서가 필요한 문서가 없습니다/);
@@ -106,7 +106,7 @@ test('분석이 예외로 끝나도 열려 있는 창에 실패를 그린다', a
   const p = open();
   failAll(); await p;
   assert.match(overlay.innerHTML, /지급 건의 새로 작성/);
-  assert.match(overlay.innerHTML, /읽지 못했습니다/);
+  assert.match(overlay.innerHTML, /조회하지 못했습니다/);
 });
 
 test('읽어 둔 문서가 있으면 기다리지 않고 바로 그리고, 새 문서 확인 중임을 작게 보인다', async () => {

@@ -290,7 +290,7 @@ test('AI 답장 지시문은 아는 정보 되풀이와 항목 나열 양식을 
   assert.deepEqual(cuParseReply('양식을 검토했습니다.\n(검토 의견을 적으세요)'), ['양식을 검토했습니다.', '(검토 의견을 적으세요)']);
 });
 
-test('답장 초안 쓰기 버튼: 메일 본문 맞춤 초안을 넣고 인사·맺음만 붙인다', async () => {
+test('답장 초안 작성 버튼: 메일 본문 맞춤 초안을 넣고 인사·맺음만 붙인다', async () => {
   const body = editorBody();
   const cuMailDraftFor = spy(async () => ({via: 'ai', lines: ['양식을 검토했습니다.', '(검토 의견을 적으세요)'], note: ''}));
   const {g, fn} = fillEnv({url: READ, sel: {type: 'mail', box: 'INBOX', uid: '7'}, body, extra: {cuMailDraftFor}});
@@ -307,7 +307,7 @@ test('답장 초안 쓰기 버튼: 메일 본문 맞춤 초안을 넣고 인사�
 
 test('AI를 쓸 수 없으면(한도·오류·거절) 막히지 않고 기본 문안을 넣고 이유를 알린다', async () => {
   const body = editorBody();
-  const note = 'AI 초안을 만들지 못해(요청 한도 초과) 간결한 기본 문안을 넣었습니다. 괄호 안내를 지우고 내용을 적어 주세요.';
+  const note = 'AI 초안을 만들지 못해(요청 한도 초과) 간결한 기본 문안을 넣었습니다. 괄호 안내를 지우고 내용을 입력해 주세요.';
   const cuMailDraftFor = spy(async () => ({via: 'plain', lines: cuPlainReply({subject: '정산 자료 제출 요청'}), note}));
   const {g, fn} = fillEnv({url: READ, sel: {type: 'mail', box: 'INBOX', uid: '7'}, body, extra: {cuMailDraftFor}});
   assert.equal(await fn('ai'), true);
@@ -327,7 +327,7 @@ test('목록에서 고른 메일 없이 열린 답장 화면은 답장 제목만
   assert.equal(await fn('ai'), true);
   assert.match(body.tpl, /보내주신 내용을 검토했습니다/);
   assert.doesNotMatch(body.tpl, /양식 검토 및 의견 요청/);
-  assert.match(g.toast.calls.at(-1)[0], /원본 메일을 읽지 못해/);
+  assert.match(g.toast.calls.at(-1)[0], /원본 메일을 조회하지 못해/);
   const none = fillEnv({url: READ, sel: {type: 'frame', url: READ}});
   assert.equal(await none.fn('ai'), false);
   assert.match(none.g.toast.calls[0][0], /답장할 메일을 먼저 고르세요/);
@@ -368,7 +368,7 @@ test('cuMailDraftFor: 연결 안 됨·본문 못 읽음·전송 거절이면 본
   const b = await noBody.fn(MAIL_X, {});
   assert.equal(b.via, 'plain');
   assert.equal(noBody.g.cuGeminiText.calls.length, 0);
-  assert.match(b.note, /본문을 읽지 못해/);
+  assert.match(b.note, /본문을 조회하지 못해/);
   const ask = draftEnv({mode: 'ask', confirmOk: false});
   const c = await ask.fn(MAIL_X, {anchor: 'btn'});
   assert.equal(c.via, 'plain');
@@ -384,6 +384,6 @@ test('cuMailDraftFor: 연결 안 됨·본문 못 읽음·전송 거절이면 본
 
 test('회신 버튼 줄에 본문 맞춤 초안 버튼이 먼저 놓인다', () => {
   const bar = run(mailEnv({ic: () => '', esc, S: {pane: {url: READ}, sel: {type: 'mail', box: 'INBOX', uid: '7'}}}), [...MAILREF, pick('work/mail-compose.js', 'function autoFillBar(')], 'autoFillBar')();
-  assert.match(bar, /data-act="autoFillMail" data-v="ai"[^>]*>[^<]*<?[^>]*>?[\s\S]*?답장 초안 쓰기/);
+  assert.match(bar, /data-act="autoFillMail" data-v="ai"[^>]*>[^<]*<?[^>]*>?[\s\S]*?답장 초안 작성/);
   assert.ok(bar.indexOf('data-v="ai"') < bar.indexOf('data-v="confirm"'));
 });

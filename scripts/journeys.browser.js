@@ -173,14 +173,14 @@
     await nav('home'); if (a && b) { last.at = Date.now() - 3 * 3600e3; last.k[a[0]] = ['doc', 'mine', '']; delete last.k[b[0]]; localStorage.setItem(k, JSON.stringify({base: last, last})); } await nav('monitor'); await wait(500);
     check('지난번 본 뒤 바뀐 일이 없으면 0, 바뀌면 그 수만큼 셈', /0$/.test(n0) && /2$/.test(text($('#monLens [data-v="moved"]'))), n0 + ' / ' + text($('#monLens [data-v="moved"]')));
     click($('#monLens [data-v="moved"]')); await wait(200); const l = text($('#monList'));
-    check('바뀐 일만 보이고 있던 자리가 점선으로 이어짐', $$('#monList .mon-r').length === 2 && /새로 생김/.test(l) && /처리할 일 →/.test(l) && monOn() === 2 && $$('#monWire path.was.on').length === 1, l.slice(0, 160));
+    check('바뀐 일만 보이고 있던 자리가 점선으로 이어짐', $$('#monList .mon-r').length === 2 && /신규/.test(l) && /처리할 일 →/.test(l) && monOn() === 2 && $$('#monWire path.was.on').length === 1, l.slice(0, 160));
     await nav('home'); await nav('monitor'); await wait(300); check('곧 다시 열면 바뀐 일이 그대로 남아 있음', /2$/.test(text($('#monLens [data-v="moved"]'))), text($('#monLens')).slice(0, 60));
     if (!$('[data-act="monSeenAll"]')) click($('#monLens [data-v="moved"]')); await wait(150); const ok = $('[data-act="monSeenAll"]'); if (ok) { ok.focus(); ok.click(); } await wait(200);
     check('모두 확인함을 누르면 0이 되고 초점이 남음', /0$/.test(text($('#monLens [data-v="moved"]'))) && !$$('#monWire path.was').length && root.activeElement && !!root.activeElement.closest('#monList'), text($('#monLens [data-v="moved"]'))); }
   const monWait = $('#monCols [data-v="stage:other"]'), monWant = Number(monWait && monWait.querySelector('i').dataset.n); if (monWait) { monWait.focus(); monWait.click(); } await wait(200);
   if ($('[data-act="monMore"]')) { click($('[data-act="monMore"]')); await wait(200); }
   check('칸을 누르면 그 건수만큼 목록이 보이고 나머지는 흐려짐', monWant > 0 && $$('#monList .mon-r').length === monWant && monOn() === monWant && $$('#monMap .dim').length > 0 && $$('[data-v="stage:other"][aria-pressed="true"]').length === 2, `${monWant} / ${$$('#monList .mon-r').length}`);
-  check('고른 결과를 화면낭독기에 알림', /기다리는 일.*건/.test(text($('#monSay')) || $('#monSay').textContent), $('#monSay').textContent);
+  check('고른 결과를 화면낭독기에 알림', /대기 업무.*건/.test(text($('#monSay')) || $('#monSay').textContent), $('#monSay').textContent);
   { const b = $('#monList [data-act="monPick"]'); if (b) { b.focus(); b.click(); } } await wait(200); check('전체 보기를 누르면 처음으로 돌아가고 초점이 남음', !$$('#monMap .dim').length && root.activeElement && root.activeElement.closest('#monList'), root.activeElement && root.activeElement.tagName);
   check('업무 흐름에 깨진 값이나 상신·결재 버튼이 없음', !BAD.test(text(main())) && !noDanger().length, (text(main()).match(BAD) || [])[0] || noDanger().map(text).join());
   // 읽는 칸(v1.264): 원을 누르면 그 자리에서 본문을 읽고, 앞뒤로 넘기고, 목록으로 돌아온다
@@ -190,14 +190,14 @@
     click($('#monList .fp-n [data-act="monPeek"][data-v=""]')); await wait(200); check('목록으로를 누르면 목록과 지도가 처음으로 돌아감', $$('#monList .mon-r').length > 0 && !$('#monMap.lit')); }
   // 부서 전체(v1.255): 기관 - 업무 - 담당 그물, 고르기, 주별 보기, 내 업무로 돌아오기
   click($('[data-act="monMode"][data-v="dept"]')); await until(() => $$('#dpNodes .dp-n').length >= 4 && $$('#dpWire path.w').length > 4, 8000);
-  check('부서 전체: 기관·업무·담당이 그물로 이어지고 근태 신청은 빠짐', $$('.dp-e.o').length >= 2 && $$('.dp-e.p').length >= 3 && !/근무상황부/.test(text($('#dpMap'))) && /개인 사정/.test(text(main())) && !BAD.test(text(main())), text(main()).slice(0, 200));
-  { const b = $('.dp-n[data-v="t:k4"]'); b.focus(); b.click(); await wait(250); const on = $$('#dpWire path.w.on').length; check('업무를 누르면 이어진 것만 남고 맡은 분과 문서가 보임', on > 1 && on < $$('#dpWire path.w').length && /맡은 분/.test(text($('#dpInfo'))) && $$('#dpInfo .dp-d li').length > 0, on + ' ' + text($('#dpInfo')).slice(0, 120)); check('비공개 문서의 제목은 보이지 않음', !/비공개/.test(text($('#dpInfo'))) || !!$('#dpInfo .dp-d button:disabled')); click($('#dpInfo [data-act="dpSel"][data-v=""]')); await wait(200); }
+  check('부서 전체: 기관·업무·담당이 그물로 이어지고 근태 신청은 빠짐', $$('.dp-e.o').length >= 2 && $$('.dp-e.p').length >= 3 && !/근무상황부/.test(text($('#dpMap'))) && /개인 사유/.test(text(main())) && !BAD.test(text(main())), text(main()).slice(0, 200));
+  { const b = $('.dp-n[data-v="t:k4"]'); b.focus(); b.click(); await wait(250); const on = $$('#dpWire path.w.on').length; check('업무를 누르면 이어진 것만 남고 맡은 분과 문서가 보임', on > 1 && on < $$('#dpWire path.w').length && /담당자/.test(text($('#dpInfo'))) && $$('#dpInfo .dp-d li').length > 0, on + ' ' + text($('#dpInfo')).slice(0, 120)); check('비공개 문서의 제목은 보이지 않음', !/비공개/.test(text($('#dpInfo'))) || !!$('#dpInfo .dp-d button:disabled')); click($('#dpInfo [data-act="dpSel"][data-v=""]')); await wait(200); }
   { click($('.dp-n[data-v="t:k4"]')); await wait(200); const r = $('#dpInfo [data-act="dpDoc"]'), name = text(r.querySelector('b')); r.focus(); r.click(); await until(() => $('#dpInfo .fp-t'), 5000);
     check('부서 전체: 문서를 누르면 그 자리에서 본문이 보임', !!$('#dpInfo .fp-t') && text($('#dpInfo h2')) === name && !!root.activeElement.closest('#dpInfo'), text($('#dpInfo')).slice(0, 140)); click($('#dpInfo [data-act="dpDoc"][data-v=""]')); await wait(200);
-    const all = $$('#dpInfo .dp-d li').length; click($('#dpInfo [data-act="dpKind"]:not(:disabled)')); await wait(200); check('종류를 누르면 그 종류의 문서만 남음', $$('#dpInfo .dp-d li').length > 0 && $$('#dpInfo .dp-d small').every(e => /받음/.test(text(e))) && $('#dpInfo [data-act="dpKind"][aria-pressed="true"]'), all + ' ' + text($('#dpInfo .dp-d'))); }
+    const all = $$('#dpInfo .dp-d li').length; click($('#dpInfo [data-act="dpKind"]:not(:disabled)')); await wait(200); check('종류를 누르면 그 종류의 문서만 남음', $$('#dpInfo .dp-d li').length > 0 && $$('#dpInfo .dp-d small').every(e => /접수/.test(text(e))) && $('#dpInfo [data-act="dpKind"][aria-pressed="true"]'), all + ' ' + text($('#dpInfo .dp-d'))); }
   { click($('.dp-e.o')); await wait(200); const org = text($('#dpInfo')); click($('.dp-e.p')); await wait(200); const who = text($('#dpInfo')); check('기관이나 사람을 눌러도 문서가 보이고, 사람의 건수는 말하지 않음', /문서 \d+건/.test(org) && /최근 문서/.test(who) && !/문서 \d+건/.test(who) && !$('#dpInfo .dp-s') && $$('#dpInfo .dp-d li').length <= 8, who.slice(0, 120)); }
   { const p = $('#dpWire path.w[data-a^="o:"]'), q = p.getPointAtLength(p.getTotalLength() * .5), b = $('#dpWire').getBoundingClientRect(), at = {bubbles: true, composed: true, pointerType: 'mouse', clientX: b.left + q.x, clientY: b.top + q.y}; $('#dpHit').dispatchEvent(new PointerEvent('pointermove', at)); await wait(80); const tip = text($('#dpTip')); $('#dpHit').click(); await wait(200);
-    check('기관과 업무를 잇는 선을 누르면 그 사이에 오간 문서가 보임', /→/.test(tip) && /받음|보냄/.test(tip) && /→/.test(text($('#dpInfo h2'))) && $$('#dpInfo .dp-d li').length > 0 && $$('#dpWire path.w.on').length === 1, tip + ' / ' + text($('#dpInfo')).slice(0, 80)); $('#dpMap').dispatchEvent(new PointerEvent('pointerleave')); }
+    check('기관과 업무를 잇는 선을 누르면 그 사이에 오간 문서가 보임', /→/.test(tip) && /접수|발신/.test(tip) && /→/.test(text($('#dpInfo h2'))) && $$('#dpInfo .dp-d li').length > 0 && $$('#dpWire path.w.on').length === 1, tip + ' / ' + text($('#dpInfo')).slice(0, 80)); $('#dpMap').dispatchEvent(new PointerEvent('pointerleave')); }
   { const q = $('#dpQ'); q.focus(); q.value = '직원교육'; q.dispatchEvent(new Event('input', {bubbles: true})); await wait(400); check('찾는 말을 넣으면 그 문서와 업무만 남고 입력칸이 그대로임', /찾은 문서/.test(text($('#dpInfo h2'))) && $$('#dpNodes .dp-n.on').length === 1 && root.activeElement === q, text($('#dpInfo')).slice(0, 80)); click($('#dpInfo .dp-h [data-act="dpSel"]')); await wait(200); check('전체 보기를 누르면 찾는 말도 비워짐', !q.value && !$('#dpMap.lit')); }
   { const w = $$('#dpWeeks [data-act="dpWeek"]'), b = w[w.length - 2], was = text($('#dpInfo .dp-s')); click(b); await wait(250); check('한 주를 고르면 그 주의 수로 바뀜', text($('#dpInfo .dp-s')) !== was && !!$('#dpWeeks [aria-pressed="true"][data-act="dpWeek"]'), text($('#dpInfo .dp-s'))); click($('#dpWeeks .btn[data-act="dpWeek"][data-v=""]')); await wait(200); }
   click($('[data-act="monMode"][data-v=""]')); await until(() => $$('#monCols .mon-n').length > 12, 4000); await wait(300); check('내 업무로 돌아오면 지도가 다시 보임', $$('#monWire path').length > 0 && !$('#dpMap'));
@@ -239,7 +239,7 @@
   click($('[data-k="homeShow.chat"]'));
   await wait(150);
   click($('[data-act="setAdvClose"]')); await wait(200);
-  check('상세 설정을 닫으면 기본 화면으로 돌아가고, 바꾼 설정이 있다고 알림', !$('.set-rail') && /전에 바꾼 설정 1개.*홈 비서 대화창/.test(text($('.set-hidden'))), text($('.set-hidden')));
+  check('상세 설정을 닫으면 기본 화면으로 돌아가고, 바꾼 설정이 있다고 알림', !$('.set-rail') && /전에 변경한 설정 1개.*홈 비서 대화창/.test(text($('.set-hidden'))), text($('.set-hidden')));
   await nav('home');
   await until(() => $('#chInput'), 5000);
   const a1 = await ask('오늘 일정 알려줘');
@@ -347,7 +347,7 @@
   await step4('앞으로: 원본 문서', 'detail/ledger/L/R', fwd4);
   await step4('원본 문서를 닫으면 결의 내역 칸', 'detail/ledger/L', () => { closeAll(); });
   // 세목 즐겨찾기: 단위사업과 그 세목을 함께 담아도 합계는 그대로고, 별을 다시 누르면 빠진다
-  const sum4 = () => text($('.bm-sum p')), mine4 = async () => { click($('[data-act="bMode"][data-v="mine"]')); return until(() => $('.bm-mine-tbl') && !/읽는 중/.test(text($('.bm-mine-tbl'))) && /집행 현황/.test(sum4()) && sum4(), 8000); };
+  const sum4 = () => text($('.bm-sum p')), mine4 = async () => { click($('[data-act="bMode"][data-v="mine"]')); return until(() => $('.bm-mine-tbl') && !/조회 중|읽는 중/.test(text($('.bm-mine-tbl'))) && /집행 현황/.test(sum4()) && sum4(), 8000); };
   click($('[data-act="bMode"][data-v="all"]'));
   click(await until(() => $('#main [data-bm-proj] [data-act="bPin"][aria-pressed="false"]'), 6000));
   const before4 = await mine4(), rows4 = $$('.bm-mine-tbl .bm-row').length;
@@ -418,9 +418,9 @@
   check('일정표에 할 일이 날짜 위의 막대로 보이고 지금 시각이 흐름', await until(() => $$('.rv-i').length >= 5) && /^\d\d:\d\d:\d\d$/.test(text($('.rv-now b'))) && !BAD.test($$('.rv-l').map(text).join()), $$('.rv-i').length + ' ' + text($('.rv-now b')));
   { const px = () => Number($('.rv').style.getPropertyValue('--px')), a = px(); click($('[data-act="rvZoom"][data-v="w"]')); await wait(150); const b = px(); click($('[data-act="rvZoom"][data-v="m"]')); await wait(150); check('일정표를 확대·축소함', b > a * 1.5 && Math.abs(px() - a) < 1, a + ' → ' + b); }
   { const el = $('.rv'), i = $('.rv-i[data-id="td909"]'), bar = i.querySelector('.rv-bar'), q = bar.getBoundingClientRect(), px = Number(el.style.getPropertyValue('--px')), was = text(i.querySelector('small')), ev = (t, x) => bar.dispatchEvent(new PointerEvent(t, {bubbles: true, composed: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: q.top + 4})), cap = el.setPointerCapture; el.setPointerCapture = () => {};
-    const drag = () => { ev('pointerdown', q.left + 4); ev('pointermove', q.left + 20); ev('pointermove', q.left + 4 + px * 2); ev('pointerup', q.left + 4 + px * 2); }; drag(); await wait(150); const said = text($('.rv-ask')); check('막대를 끌면 기한을 바꿀지 묻고, 누르기 전에는 저장하지 않음', !$('.rv-ask').hidden && /바꿀까요/.test(said), said); click($('[data-act="rvNo"]')); await wait(150); check('[그대로]를 누르면 제자리로 돌아감', $('.rv-ask').hidden && text(i.querySelector('small')) === was, text(i.querySelector('small'))); el.setPointerCapture = cap; }
+    const drag = () => { ev('pointerdown', q.left + 4); ev('pointermove', q.left + 20); ev('pointermove', q.left + 4 + px * 2); ev('pointerup', q.left + 4 + px * 2); }; drag(); await wait(150); const said = text($('.rv-ask')); check('막대를 끌면 기한을 바꿀지 묻고, 누르기 전에는 저장하지 않음', !$('.rv-ask').hidden && /변경할까요/.test(said), said); click($('[data-act="rvNo"]')); await wait(150); check('[그대로]를 누르면 제자리로 돌아감', $('.rv-ask').hidden && text(i.querySelector('small')) === was, text(i.querySelector('small'))); el.setPointerCapture = cap; }
   { const cap = Element.prototype.setPointerCapture; Element.prototype.setPointerCapture = () => {}; const el = $('.rv'), bar = $('.rv-i[data-id="td909"] .rv-bar'), q = bar.getBoundingClientRect(), px = Number(el.style.getPropertyValue('--px')), ev = (t, x) => bar.dispatchEvent(new PointerEvent(t, {bubbles: true, composed: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: q.top + 4})), again = () => click($('.vtabs [data-act="tdView"][data-v="timeline"]'));
-    ev('pointerdown', q.left + 4); ev('pointermove', q.left + 20); again(); await wait(100); const held = $('.rv') === el; ev('pointermove', q.left + 4 + px * 2); ev('pointerup', q.left + 4 + px * 2); await wait(300); const said = text($('.rv-ask')); check('막대를 끄는 동안 자료를 새로 읽어도 끌던 것이 끊기지 않음', held && !$('.rv-ask').hidden && /바꿀까요/.test(said), held + ' ' + said);
+    ev('pointerdown', q.left + 4); ev('pointermove', q.left + 20); again(); await wait(100); const held = $('.rv') === el; ev('pointermove', q.left + 4 + px * 2); ev('pointerup', q.left + 4 + px * 2); await wait(300); const said = text($('.rv-ask')); check('막대를 끄는 동안 자료를 새로 읽어도 끌던 것이 끊기지 않음', held && !$('.rv-ask').hidden && /변경할까요/.test(said), held + ' ' + said);
     const before = $('.rv'); again(); await wait(300); check('물음이 떠 있을 때 다시 그려도 물음과 옮긴 막대가 남음', $('.rv') !== before && !$('.rv-ask').hidden && text($('.rv-ask')) === said && $('.rv-i[data-id="td909"]').style.getPropertyValue('--m') === '2', text($('.rv-ask'))); click($('[data-act="rvNo"]')); await wait(150); Element.prototype.setPointerCapture = cap; }
   click($('.vtabs [data-v="today"]')); await until(() => $('[data-act="todoSrc"][data-v="mine"]')); click($('[data-act="todoSrc"][data-v="mine"]')); await until(() => $('[data-act="tdBulk"]')); await wait(200);
   click($('[data-act="tdBulk"]'));
@@ -585,7 +585,7 @@
   check('관점 선택에 시설·현장, 정책·기획, 공공·경영이 있음', polRoles.join(',') === 'field,plan,public-management', polRoles.join(','));
   const selMode = () => ($('.pol-modes [aria-selected="true"]') || {dataset: {}}).dataset.v;
   const urlBefore = location.href;
-  const TABS = {field: '오늘 챙길 것,시설·지원,지원·자료,분석 모음,현장 보고', plan: '정책 흐름,지역·인구,법령·자료,분석 모음,기획 보고', 'public-management': '경영 비교,규정·근거,분석 모음,경영 보고'};
+  const TABS = {field: '금일 확인,시설·지원,지원·자료,분석 모음,현장 보고', plan: '정책 흐름,지역·인구,법령·자료,분석 모음,기획 보고', 'public-management': '경영 비교,규정·근거,분석 모음,경영 보고'};
   const pickRole = r => click($(`.pol-role [data-act="polRole"][data-v="${r}"]`));
   const goMode = async m => { click($(`.pol-modes [data-act="polMode"][data-v="${m}"]`)); await wait(450); };
   const legends = [...root.querySelectorAll('.pol-role > .muted, .pol-modebar > div > .muted')].map(text);

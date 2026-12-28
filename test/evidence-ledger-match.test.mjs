@@ -32,5 +32,5 @@ test('건의·품의와 금액이 같아도 이미 결의가 있으면 자동 �
 });
 test('화면: 원장을 읽지 못한 때를 밝히고, 단정하지 않는다', () => {
   const s = readFileSync(new URL('../src/live/wc/budget/expense-audit.js', import.meta.url), 'utf8'), c = readFileSync(new URL('../src/live/wc/budget/card.js', import.meta.url), 'utf8');
-  assert.match(s, /결의 원장을 읽지 못해 이미 결의한 건이 섞여 있을 수 있습니다/); assert.match(s, /증빙만 연결되지 않은 것으로 보입니다/); assert.match(c, /같은 금액의 결의 있음/);
+  assert.match(s, /결의 원장을 조회하지 못해 이미 결의한 건이 섞여 있을 수 있습니다/); assert.match(s, /증빙만 연결되지 않은 것으로 보입니다/); assert.match(c, /같은 금액의 결의 있음/);
 });

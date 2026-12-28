@@ -27,11 +27,11 @@ test('창이 먼저 열리고, 계획서를 읽는 동안에는 반영하지 않
   run({title: '사업 계획', docNo: '실-1'}, {sources: [], suggestions: [], scope: '', later: {plan: plan.promise, evidence: found.promise}}, undefined).then(v => { result = v; });
   assert.match(ov.innerHTML, /aria-label="결과보고 검토"/);
   assert.match(ov.innerHTML, /찾는 중/);
-  assert.match(ov.innerHTML, /계획서 본문을 읽는 중/);
+  assert.match(ov.innerHTML, /계획서 본문을 조회 중/);
   els['#rptApply'].onclick();
   await tick();
   assert.equal(result, 'open');
-  assert.match(els['#rptStatus'].textContent, /읽는 중/);
+  assert.match(els['#rptStatus'].textContent, /조회 중/);
   assert.equal(els['#rptBody'].readOnly, true);
   inputs[0].dataset.typed = '1'; // 사용자가 적었다가 비운 칸
 

@@ -1,4 +1,4 @@
-// 할 일 고도화: 새해에도 맞는 결과보고 짝, 다음 근무일로 미루기, 섞이지 않는 되돌리기, 홈 '챙겨 둘 것'. 이름과 문서는 모두 지어낸 것이다.
+// 할 일 고도화: 새해에도 맞는 결과보고 짝, 다음 근무일로 미루기, 섞이지 않는 되돌리기, 홈 '유의 사항'. 이름과 문서는 모두 지어낸 것이다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -94,7 +94,7 @@ test('결과보고 확인 건수: 그릴 때마다가 아니라 자료나 할 �
   c.TD.list = []; c.now(); assert.equal(reads(), 3);
 });
 
-test('결과보고 쓰기: 끝내지 않은 보고서 할 일에 이 PC의 미보고 계획서 하나만 연결됐을 때', () => {
+test('결과보고 작성: 미완료 보고서 할 일에 이 PC의 미보고 계획서 하나만 연결됐을 때', () => {
   const t = (o = {}) => ({title: '보고서(청년 포럼)', done: false, meta: {ln: [{k: 'u:100', no: '예시부서-87', ti: '[계획서] 청년 포럼'}]}, ...o});
   assert.equal(T.tdReportPlanId(t(), [P26, P27]), '100', '번호가 같은 다른 해 계획서와 섞지 않는다');
   assert.equal(T.tdReportPlanId(t(), [{...P26, reported: true}]), '');
@@ -181,10 +181,10 @@ test('저장하는 사이 계정이 바뀌면 새 계정에 되돌리기·완료
   }
 });
 
-test('퇴근 전 마무리: 받은 할 일은 옮기지 않고, 옮긴 날짜를 알리고, 기한과 시작일을 되돌린다', async () => {
+test('퇴근 전 마무리: 배정받은 할 일은 옮기지 않고, 옮긴 날짜를 알리고, 기한과 시작일을 되돌린다', async () => {
   const {c, calls, toasts} = undoSetup([my('a'), my('b', {start: '2026-12-21'}), my('r', {readonly: true})]);
   const h = c.wrapHtml();
-  assert.match(h, /확인한 2건을 12\/28로/); assert.match(h, /받은 할 일 1건은 기한을 옮길 수 없습니다/);
+  assert.match(h, /확인한 2건을 12\/28로/); assert.match(h, /배정받은 할 일 1건은 기한을 옮길 수 없습니다/);
   assert.equal((h.match(/data-act="tdWrapNext"/g) || []).length, 2); assert.equal((h.match(/data-act="tdWrapDone"/g) || []).length, 3);
   await c.HOME_ACTS.tdWrapAll();
   assert.deepEqual(calls, [['save', 'a', '2026-12-28', '2026-12-28'], ['save', 'b', '2026-12-28', undefined]]); assert.match(toasts.at(-1), /2건의 기한을 12\/28로 미뤘습니다/);
@@ -197,7 +197,7 @@ test('정렬 칩: 순을 두 번 쓰지 않는다', () => {
   assert.deepEqual(plain(chips()), [['sort', '종료일순']]);
 });
 
-test('멈춘 내 문서: 근무일로 세고 휴일과 접수문서는 뺀다', () => {
+test('지연 중인 내 문서: 근무일로 세고 휴일과 접수문서는 뺀다', () => {
   const now = new Date('2026-12-28T10:00:00+09:00'), doc = (docId, date, o = {}) => ({docId, title: docId, status: '결재중(이가람)', date, ...o});
   const docs = [doc('목', '2026-12-24 17:00:00'), doc('화', '2026-12-22 09:00:00'), doc('접수', '2026-12-01 09:00:00', {form: '접수문서'})];
   assert.deepEqual(B.stalledSubmitted(docs, now).map(x => [x.docId, x.age]), [['화', 3]]); // 성탄절과 주말을 빼면 목요일 문서는 하루째
@@ -211,7 +211,7 @@ test('지금 차례는 상태 문구의 이름(마지막 처리자)이 아니라
   assert.equal(B.stalledSubmitted([{...d, form: '접수문서'}], now, {days: 0}).length, 0); assert.equal(B.stalledSubmitted([{...d, form: '접수문서'}], now, {days: 0, receipts: true}).length, 1);
 });
 
-test('멈춘 내 문서: 상신문서 목록에서 결재중으로 보이는 문서만 센다', () => {
+test('지연 중인 내 문서: 상신문서 목록에서 결재중으로 보이는 문서만 센다', () => {
   const docs = ['상신대기', '취소', '삭제', '부결', '임시보관', '결재완료', '반려(이가람)', '시행', '', '결재중(이가람)', '진행'].map((status, i) => ({docId: String(i), title: status, status, date: '2026-12-01'}));
   const got = B.stalledSubmitted(docs, new Date('2026-12-28T10:00:00+09:00'));
   assert.deepEqual(got.map(x => x.status), ['결재중(이가람)', '진행']); assert.deepEqual(got.map(x => x.status), docs.filter(d => B.approvalStatus(d).kind === 'going').map(d => d.status));
@@ -223,11 +223,11 @@ function home({submitted = [], report = null} = {}) {
   vm.runInNewContext(read('work/approval-mail.js') + '\n' + read('home/home-view.js') + '\nthis.acts = HOME_ACTS; this.sig = homeSignalsHtml;', c);
   return {c, went};
 }
-test('챙겨 둘 것: 0건이면 보이지 않고, 있으면 건수와 기준을 적고 해당 화면을 연다', () => {
-  assert.doesNotMatch(home({report: {create: 0, finish: 0}}).c.sig({loaded: true, unread: 0}), /멈춘 내 문서|결과보고 확인/);
+test('유의 사항: 0건이면 보이지 않고, 있으면 건수와 기준을 적고 해당 화면을 연다', () => {
+  assert.doesNotMatch(home({report: {create: 0, finish: 0}}).c.sig({loaded: true, unread: 0}), /지연 중인 내 문서|결과보고 확인/);
   const {c, went} = home({submitted: [{docId: '1', title: '가', status: '결재중(이가람)', date: '2020-01-02'}], report: {create: 3, finish: 1}});
   const h = c.sig({loaded: true, unread: 0});
-  assert.match(h, /멈춘 내 문서<\/span><b class="hm-sig-v">1건/); assert.match(h, /새로 만들 3건 · 끝낼 1건/); assert.match(h, /이 PC에 저장된 문서 기준/);
+  assert.match(h, /지연 중인 내 문서<\/span><b class="hm-sig-v">1건/); assert.match(h, /신규 작성 3건 · 완료 처리 1건/); assert.match(h, /이 PC에 저장된 문서 기준/);
   c.acts.homeTile(null, 'stalled'); assert.deepEqual(went, ['approval', 'draw']); assert.equal(c.S.apTab, 'submitted');
   let opened = 0; c.acts.tdReportOpen = () => { opened++; }; c.acts.homeTile(null, 'reports'); assert.equal(opened, 1);
 });

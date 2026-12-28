@@ -30,7 +30,7 @@
 
   chatRegisterTool({
     name: 'check_risks', label: '놓치기 쉬운 일 점검', kind: 'read',
-    description: '지난·임박 기한, 오래 안 읽은 요청 메일, 오래된 답장 확인, 근태 확인, 반려 문서와 앞으로 사흘(또는 until 전날까지) 일정의 확인 사항을 모아 놓치기 쉬운 일을 알려준다. until(YYYY-MM-DD)은 휴가·출장 시작일로, 그 전에 끝낼 일을 고른다.',
+    description: '지난·임박 기한, 오래 미확인 요청 메일, 오래된 답장 확인, 근태 확인, 반려 문서와 앞으로 사흘(또는 until 전날까지) 일정의 확인 사항을 모아 놓치기 쉬운 일을 알려준다. until(YYYY-MM-DD)은 휴가·출장 시작일로, 그 전에 완료할 업무를 고른다.',
     params: {type: 'object', properties: {until: {type: 'string'}, reason: {type: 'string'}}},
     run: async a => {
       if (!S.a) return chatNotReady();
@@ -54,11 +54,11 @@
       }
       const why = a.reason || '휴가';
       const head = start ? `${cuMdw(start)} ${why}${startLabels.length ? `(${startLabels.join(', ')})` : ''} 전, ${cuMdw(before)}까지 처리하면 좋은 일 ${risks.length}건입니다.` : risks.length ? `놓치기 쉬운 일 ${risks.length}건입니다.` : '놓치기 쉬운 일은 찾지 못했습니다.';
-      const basis = `기준: 기한(회신·제출을 요구하는 메일은 본문의 날짜 포함), 하루 넘게 안 읽은 요청 메일, 이틀 넘은 답장 확인, 근태 확인, 반려 문서.${unread ? ` 안 읽은 메일 ${unread}통은 열면 읽음으로 바뀌어 본문 기한을 보지 않았습니다.` : ''}`;
+      const basis = `기준: 기한(회신·제출을 요구하는 메일은 본문의 날짜 포함), 하루 넘게 미확인 요청 메일, 이틀 넘은 답장 확인, 근태 확인, 반려 문서.${unread ? ` 미확인 메일 ${unread}통은 열면 읽음으로 바뀌어 본문 기한을 보지 않았습니다.` : ''}`;
       const cards = [];
       if (risks.length) cards.push({type: 'list', title: start ? `${why} 전에 처리` : '놓치기 쉬운 일', items: risks.slice(0, 8).map(r => ({title: r.title, sub: r.why.join(' · '), badge: r.level === 0 ? '먼저' : r.level === 1 ? '확인' : '권장', tone: r.level === 0 ? 'urgent' : r.level === 1 ? 'todo' : 'info', act: {act: 'chatOpenItem', v: r.key}})), more: Math.max(0, risks.length - 8)});
       if (tips.length) cards.push({type: 'note', tone: 'info', text: `**일정 확인 사항**\n${[...new Set(tips)].map(x => '• ' + x).join('\n')}`});
-      if (!teamOk) cards.push({type: 'note', tone: 'warn', text: '근태 일정을 읽지 못해 일정 확인 사항이 빠졌을 수 있습니다.'});
+      if (!teamOk) cards.push({type: 'note', tone: 'warn', text: '근태 일정을 조회하지 못해 일정 확인 사항이 빠졌을 수 있습니다.'});
       return {ok: true, text: `${head}${tips.length ? ` 일정 확인 사항 ${new Set(tips).size}가지도 있습니다.` : ''}\n${basis}`, llm: `놓치기 쉬운 일 ${risks.length}건, 일정 확인 사항 ${new Set(tips).size}가지를 화면에 표시했습니다.`,
         data: {count: risks.length, items: risks.slice(0, 8).map(r => ({itemId: r.key, title: r.title}))}, cards};
     },
@@ -72,7 +72,7 @@
     def.run = async (a, ctx) => {
       if (!a.kind) return run0(a, ctx);
       if (!S.raw) return chatNotReady();
-      let dt; try { dt = await loadApps(); } catch (e) { return {ok: false, text: '근태 신청 내역을 읽지 못했습니다: ' + cuCut(e.message, 80)}; }
+      let dt; try { dt = await loadApps(); } catch (e) { return {ok: false, text: '근태 신청 내역을 조회하지 못했습니다: ' + cuCut(e.message, 80)}; }
       const p = R.cuPeriod(a.period || '', today()), c = R.cuRequestCount(dt.apps || [], {me: dt.me, kind: a.kind, from: p.from, to: p.to});
       const cutoff = chatAddDays(today(), -150).replace(/-/g, ''), partial = p.from < cutoff;
       const md8 = d => `${+d.slice(4, 6)}/${+d.slice(6, 8)}`;
@@ -93,9 +93,9 @@
     const list = projects.filter(p => !p.error && rowFor(p)).map(p => { const top = rowFor(p); return {name: (p.label || p.filter || p.project) + (p.hn ? ` (${p.hn})` : ''), budget: top.budget, executed: top.executed, balance: top.balance, rate: typeof R === 'object' && R && typeof R.budgetRate === 'function' ? R.budgetRate(top.executed, top.budget) : (top.budget > 0 ? top.executed / top.budget * 100 : 0)}; });
     const nav = {type: 'nav', label: '예산 집행 화면 열기', view: 'budget'};
     if (!list.length && projects.length && projects.every(p => !p.error && Array.isArray(p.rows) && !p.rows.length && !(p.rowCount > 0))) return {ok: true, text: '올해 예산 자료가 아직 그룹웨어에 없습니다. 0원이라는 뜻이 아니며, 예산이 등록되면 보입니다. 지난해 자료는 예산 화면에서 연도를 골라 볼 수 있습니다.', data: {count: 0, noData: true}, cards: [nav]};
-    if (!list.length) return {ok: false, text: failed || (S.a.unknown && S.a.unknown.budget) || (S.settings.budget || []).length ? '관심 사업 예산을 읽지 못했습니다. 예산 화면에서 다시 확인해 주세요.' : '확인된 관심 사업이 없습니다. 예산 화면에서 내 사업을 추가해 주세요.', cards: [nav]};
+    if (!list.length) return {ok: false, text: failed || (S.a.unknown && S.a.unknown.budget) || (S.settings.budget || []).length ? '관심 사업 예산을 조회하지 못했습니다. 예산 화면에서 다시 확인해 주세요.' : '확인된 관심 사업이 없습니다. 예산 화면에서 내 사업을 추가해 주세요.', cards: [nav]};
     const dl = typeof chatBudgetDeadline === 'function' ? chatBudgetDeadline() : null, read = projects.filter(p => !p.error && rowFor(p)), inside = typeof R === 'object' && R && typeof R.budgetInside === 'function' ? R.budgetInside(read) : [], over = list.filter((x, i) => Number(x.balance) < 0 && !inside[i]).length; // 단위사업과 그 안의 세목이 함께 초과면 한 번만 센다
-    const text = `확인된 관심 사업 ${list.length}개의 집행 현황입니다. ${dl ? dl.label + '.' : '회계마감일은 확인하지 못했습니다.'}${over ? ` 예산을 초과한 사업이 ${over}개 있습니다.` : ''}${failed ? ` ${failed}개 사업은 읽지 못해 제외했습니다.` : ''} 계획 없는 잔액과 불용 위험은 집행 계획·결의 내역 확인 후 예산 화면에서 확인해 주세요.`;
+    const text = `확인된 관심 사업 ${list.length}개의 집행 현황입니다. ${dl ? dl.label + '.' : '회계마감일은 확인하지 못했습니다.'}${over ? ` 예산을 초과한 사업이 ${over}개 있습니다.` : ''}${failed ? ` ${failed}개 사업은 조회하지 못해 제외했습니다.` : ''} 계획 없는 잔액과 불용 위험은 집행 계획·결의 내역 확인 후 예산 화면에서 확인해 주세요.`;
     return {ok: true, text, llm: `확인된 관심 사업 ${list.length}개, 예산 초과 사업 ${over}개. ${dl ? dl.label : '회계마감 미확인'}. ${failed ? `미조회 ${failed}개. ` : ''}계획 없는 잔액·불용 위험 미확인.`, data: {count: list.length, failed, over},
       cards: [{type: 'list', title: '관심 사업 집행 현황', items: list.slice(0, 8).map(x => ({title: x.name, sub: `집행 ${pct(x.rate)} · 잔액 ${won(x.balance)}원`, ...(Number(x.balance) < 0 ? {badge: '예산 초과', tone: 'urgent'} : {})}))}, nav]};
   }; } }
@@ -142,18 +142,18 @@
     if (!list.length) return {ok: true, text: '최근 공지가 없습니다.', data: {count: 0}};
     return {ok: true, text: hits.length ? `최근 공지 ${list.length}건 가운데 내 부서·사업·최근 문서와 낱말이 겹치는 공지는 ${hits.length}건입니다.` : `최근 공지 ${list.length}건 가운데 내 부서·사업·최근 문서와 낱말이 겹치는 공지는 없습니다.`, llm: `관련 공지 ${hits.length}건.`,
       data: {count: hits.length, items: hits.slice(0, 8).map(x => ({itemId: '', title: x.title || '', url: x.url || '', type: 'board'}))},
-      cards: [...(hits.length ? [{type: 'list', title: '관련 있어 보이는 공지', items: hits.slice(0, 8).map(x => ({title: x.title || '(제목 없음)', sub: `겹친 낱말: ${x.matched.slice(0, 3).join(', ')} · ${String(x.date || '').slice(0, 10)}`, badge: x.read ? '' : '안 읽음', tone: x.read ? 'info' : 'todo', ...(x.url ? {act: {act: 'chatOpenUrl', v: x.url}} : {})}))}] : []), {type: 'note', tone: 'info', text: '판단 기준: 부서 이름, 관심 사업, 최근 내가 올린 문서 제목의 낱말. 낱말이 겹치지 않는 관련 공지는 놓칠 수 있습니다.'}]};
+      cards: [...(hits.length ? [{type: 'list', title: '관련 있어 보이는 공지', items: hits.slice(0, 8).map(x => ({title: x.title || '(제목 없음)', sub: `겹친 낱말: ${x.matched.slice(0, 3).join(', ')} · ${String(x.date || '').slice(0, 10)}`, badge: x.read ? '' : '미확인', tone: x.read ? 'info' : 'todo', ...(x.url ? {act: {act: 'chatOpenUrl', v: x.url}} : {})}))}] : []), {type: 'note', tone: 'info', text: '판단 기준: 부서 이름, 관심 사업, 최근 내가 상신한 문서 제목의 낱말. 낱말이 겹치지 않는 관련 공지는 놓칠 수 있습니다.'}]};
   }; } }
 
   // 결재 기다리는 내 신청: 승인 전 근태 신청만
   { const def = CHAT_TOOLS.get('list_my_requests'); if (def) { const run0 = def.run; def.params.properties.pending = {type: 'boolean'}; def.run = async (a, ctx) => {
     if (!a.pending) return run0(a, ctx);
     if (!S.raw) return chatNotReady();
-    let dt; try { dt = await loadApps(); } catch (e) { return {ok: false, text: '근태 신청 내역을 읽지 못했습니다: ' + cuCut(e.message, 80)}; }
+    let dt; try { dt = await loadApps(); } catch (e) { return {ok: false, text: '근태 신청 내역을 조회하지 못했습니다: ' + cuCut(e.message, 80)}; }
     const pend = (dt.apps || []).filter(x => String(x.empCd) === String(dt.me) && x.deleteReqYn !== 'Y' && String(x.approState) === '0').sort((x, y) => String(x.startDt).localeCompare(String(y.startDt)));
     const md8 = d => `${+String(d).slice(4, 6)}/${+String(d).slice(6, 8)}`;
     return {ok: true, text: pend.length ? `결재를 기다리는 내 근태 신청은 ${pend.length}건입니다.` : '결재를 기다리는 내 근태 신청은 없습니다(최근 150일 신청 기준).', llm: `승인 전 신청 ${pend.length}건.`, data: {count: pend.length},
-      cards: pend.length ? [{type: 'list', title: '승인 전 신청', items: pend.slice(0, 8).map(x => ({title: `${md8(x.startDt)}${x.endDt && x.endDt !== x.startDt ? '~' + md8(x.endDt) : ''} ${x.atNm || '신청'}`, badge: '승인 전', tone: 'todo'}))}, {type: 'nav', label: '근태·연차 화면 열기', view: 'attendance'}] : [{type: 'note', tone: 'info', text: '결재문서(상신 문서)의 진행 상황은 “결재 올린 거 중에 안 끝난 거 있어?”로 확인할 수 있습니다.'}]};
+      cards: pend.length ? [{type: 'list', title: '승인 전 신청', items: pend.slice(0, 8).map(x => ({title: `${md8(x.startDt)}${x.endDt && x.endDt !== x.startDt ? '~' + md8(x.endDt) : ''} ${x.atNm || '신청'}`, badge: '승인 전', tone: 'todo'}))}, {type: 'nav', label: '근태·연차 화면 열기', view: 'attendance'}] : [{type: 'note', tone: 'info', text: '결재문서(상신 문서)의 진행 상황은 “상신 문서 진행 상황 알려줘”로 확인할 수 있습니다.'}]};
   }; } }
 
   // ---------- v0.97.0: 업무 문장 쓰기 ----------

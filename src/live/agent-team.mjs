@@ -122,7 +122,7 @@ export function openaiToGemini(j) {
 // 메일·문서 본문·첨부를 따로 외부 AI에 보낼 수 있는 도구(read_mail, digest_mail, read_attachment, read_doc)도 팀에 주지 않는다. 본문 전송은 기존 대화에서 별도 동의로만 한다.
 export const TEAM_EXCLUDED_TOOLS = ['open_view', 'open_item', 'refresh_data', 'small_talk', 'multi_read', 'read_mail', 'digest_mail', 'read_attachment', 'read_doc'];
 export const TEAM_AGENTS = [
-  {id: 'work', name: '업무·할 일 담당', focus: '오늘 할 일, 마감 기한, 먼저 할 일, 놓치기 쉬운 일, 주간 실적', tools: ['get_overview', 'list_tasks', 'list_todos', 'list_deadlines', 'plan_priorities', 'check_risks', 'get_weekly_summary', 'run_briefing', 'get_data_status', 'write_text', 'add_todo', 'mark_task', 'prepare_task_screen']},
+  {id: 'work', name: '업무·할 일 담당', focus: '오늘 할 일, 마감 기한, 우선 처리 업무, 놓치기 쉬운 일, 주간 실적', tools: ['get_overview', 'list_tasks', 'list_todos', 'list_deadlines', 'plan_priorities', 'check_risks', 'get_weekly_summary', 'run_briefing', 'get_data_status', 'write_text', 'add_todo', 'mark_task', 'prepare_task_screen']},
   {id: 'schedule', name: '일정·예약 담당', focus: '그룹웨어 일정, 비는 시간, 바쁜 날, 차량·자원 예약', tools: ['get_schedule', 'find_free_time', 'busy_days', 'find_when', 'get_resource_status', 'get_weekday', 'get_gcal_access', 'get_gcal_sync', 'prepare_schedule', 'reserve_vehicle']},
   {id: 'people', name: '근태·인사 담당', focus: '연차·휴가, 내 근태와 근무시간, 직원 부재·출장, 담당자 찾기, 근태 신청 준비', tools: ['get_leave_status', 'check_leave_day', 'get_my_attendance', 'get_work_hours', 'get_staff_status', 'list_members', 'lookup_person', 'find_owner', 'list_my_requests', 'prepare_leave_request', 'prepare_trip_request', 'prepare_overtime_request']},
   {id: 'docs', name: '메일·결재 담당', focus: '메일, 결재함, 공문·문서 검색, 공지·알림, 답장 초안, 기안 준비', tools: ['list_mail', 'list_sent_mail', 'check_sent_reply', 'draft_mail_reply', 'compose_mail', 'list_approvals', 'search_documents', 'list_notices', 'list_alerts', 'list_reference', 'list_board_posts', 'list_mail_receipts', 'get_mail_quota', 'list_binder_docs', 'get_approval_lines', 'prepare_approval_queue', 'prepare_draft']},
@@ -242,7 +242,7 @@ export function teamFallbackPlan(question) {
 // ---------- 전문 담당 ----------
 export function teamWorkerSystem(agentId, nowKst = '') {
   const a = teamAgent(agentId) || TEAM_AGENTS[0];
-  return `당신은 그룹웨어 "GW 비서" 에이전트 팀의 ${a.name}입니다(맡은 분야: ${a.focus}). 현재 시각(KST): ${nowKst}.
+  return `당신은 그룹웨어 "GW 비서" 에이전트 팀의 ${a.name}입니다(담당 분야: ${a.focus}). 현재 시각(KST): ${nowKst}.
 "요청"의 대상·기간 안에서 "맡은 일"에 해당하는 도구만 쓰세요. 맡은 일은 자동 생성된 계획이며 사용자 요청 범위를 넓히지 않습니다.
 ${CHAT_PROMPT_BOUNDARY}
 ${CHAT_EVIDENCE_RULE}
@@ -339,12 +339,12 @@ export function teamTraceSteps(trace = {}) {
 // ---------- v1.80.0 다른 영역으로: 화면별 AI 팀 점검 ----------
 // 핵심 화면(할 일·일정·근태·예산·결재메일)의 'AI 팀 점검' 단추. 조정 담당 대신 정해 둔 계획으로 바로 담당을 부른다(호출 1회 절약, 늘 같은 담당).
 export const TEAM_AREAS = {
-  monitor: {label: '흐름·보고', question: '결재·메일, 할 일, 근태, 예산을 점검해서 지금 어디에서 일이 멈춰 있고 무엇부터 풀어야 하는지 알려줘', steps: [['docs', '결재 대기 문서와 내가 올린 문서의 진행 상황, 답장이 필요한 메일 확인'], ['work', '기한이 지났거나 가까운 할 일과 놓치기 쉬운 일 확인'], ['people', '승인 전인 내 근태 신청과 이번 주 부재 확인'], ['money', '결의하지 않은 증빙과 사업 집행률 확인']]},
-  todo: {label: '할 일', question: '내 할 일과 마감 기한을 점검해서 오늘·이번 주에 먼저 할 일을 순서대로 알려줘', steps: [['work', '오늘·이번 주 할 일과 마감 기한, 기한 지난 일, 먼저 할 일 확인'], ['docs', '처리가 필요한 결재 대기 문서와 답장이 필요한 메일 확인']]},
-  schedule: {label: '일정·예약', question: '이번 주 일정과 비는 시간, 자원 예약, 부서 부재를 점검해서 겹치거나 챙길 것을 알려줘', steps: [['schedule', '이번 주 그룹웨어 일정, 바쁜 날, 비는 시간, 자원 예약 확인'], ['people', '이번 주 부서 직원 휴가·출장 등 부재 확인']]},
-  attendance: {label: '근태·연차', question: '내 연차 잔여와 근무시간, 근태 신청 현황을 점검해서 챙길 것을 알려줘', steps: [['people', '내 연차 잔여, 이번 달 근무시간, 내 근태 신청 현황 확인'], ['schedule', '앞으로 2주 일정 중 휴가 쓰기 좋은 날과 바쁜 날 확인']]},
-  budget: {label: '예산 집행', question: '내 사업 예산 집행률과 잔액, 예상 집행률을 점검해서 연말까지 챙길 것을 알려줘', steps: [['money', '관심 사업 예산 잔액·집행률·예상 집행률과 증빙 확인'], ['work', '예산과 관련된 마감 기한과 할 일 확인']]},
-  approval: {label: '결재·메일', question: '결재 대기 문서와 안 읽은·답장 필요한 메일을 점검해서 먼저 처리할 것을 알려줘', steps: [['docs', '결재 대기 문서, 안 읽은 메일, 답장이 필요한 메일, 공지 확인'], ['work', '메일·결재와 연결된 마감 기한과 먼저 할 일 확인']]},
+  monitor: {label: '흐름·보고', question: '결재·메일, 할 일, 근태, 예산을 점검해서 지금 어디에서 일이 멈춰 있고 무엇부터 풀어야 하는지 알려줘', steps: [['docs', '결재 대기 문서와 내가 상신한 문서의 진행 상황, 답장이 필요한 메일 확인'], ['work', '기한이 지났거나 가까운 할 일과 놓치기 쉬운 일 확인'], ['people', '승인 전인 내 근태 신청과 이번 주 부재 확인'], ['money', '결의하지 않은 증빙과 사업 집행률 확인']]},
+  todo: {label: '할 일', question: '내 할 일과 마감 기한을 점검해서 오늘·이번 주에 우선 처리 업무를 순서대로 알려줘', steps: [['work', '오늘·이번 주 할 일과 마감 기한, 기한 경과 업무, 우선 처리 업무 확인'], ['docs', '처리가 필요한 결재 대기 문서와 답장이 필요한 메일 확인']]},
+  schedule: {label: '일정·예약', question: '이번 주 일정과 비는 시간, 자원 예약, 부서 부재를 점검해서 겹치거나 확인 사항을 알려줘', steps: [['schedule', '이번 주 그룹웨어 일정, 바쁜 날, 비는 시간, 자원 예약 확인'], ['people', '이번 주 부서 직원 휴가·출장 등 부재 확인']]},
+  attendance: {label: '근태·연차', question: '내 연차 잔여와 근무시간, 근태 신청 현황을 점검해서 확인 사항을 알려줘', steps: [['people', '내 연차 잔여, 이번 달 근무시간, 내 근태 신청 현황 확인'], ['schedule', '앞으로 2주 일정 중 휴가 쓰기 좋은 날과 바쁜 날 확인']]},
+  budget: {label: '예산 집행', question: '내 사업 예산 집행률과 잔액, 예상 집행률을 점검해서 연말까지 확인 사항을 알려줘', steps: [['money', '관심 사업 예산 잔액·집행률·예상 집행률과 증빙 확인'], ['work', '예산과 관련된 마감 기한과 할 일 확인']]},
+  approval: {label: '결재·메일', question: '결재 대기 문서와 미확인·답장 필요한 메일을 점검해서 먼저 처리할 것을 알려줘', steps: [['docs', '결재 대기 문서, 미확인 메일, 답장이 필요한 메일, 공지 확인'], ['work', '메일·결재와 연결된 마감 기한과 우선 처리 업무 확인']]},
 };
 export const TEAM_AREA_IDS = Object.keys(TEAM_AREAS);
 /** 화면 제목(pgh)으로 점검 영역을 찾는다. 없으면 ''. */

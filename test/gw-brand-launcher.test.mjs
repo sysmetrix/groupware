@@ -34,7 +34,7 @@ test('launcher distinguishes loading, zero, partial and failed reads, capping on
   assert.deepEqual(check({a:{failed:[]},error:'SESSION'}).slice(0,2), ['unknown','!']);
   assert.deepEqual(check({a:{failed:[{}]}}).slice(0,2), ['unknown','!']);
   assert.deepEqual(check({loading:true}).slice(0,2), ['idle','…']);
-  assert.deepEqual(check({a:{failed:[]}}, Array(103).fill('urgent')), ['urgent','99+','급한 일 103건 · 전체 103건']);
+  assert.deepEqual(check({a:{failed:[]}}, Array(103).fill('urgent')), ['urgent','99+','긴급 업무 103건 · 전체 103건']);
 });
 
 test('hot update replaces the old launcher style without reloading the groupware tab', async () => {

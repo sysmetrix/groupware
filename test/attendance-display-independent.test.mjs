@@ -19,7 +19,7 @@ test('AI 응답은 출근 지문을 표시하지 않고 시간외 퇴근 지문�
   assert.doesNotMatch(JSON.stringify(r.cards), /결근/);
 });
 test('조회 실패는 정상으로 판정하지 않음', async () => {
-  const r = await chat({fail: true}); assert.equal(r.ok, false); assert.match(r.text, /읽지 못했습니다/); assert.doesNotMatch(r.text, /없습니다|정상/);
+  const r = await chat({fail: true}); assert.equal(r.ok, false); assert.match(r.text, /조회하지 못했습니다/); assert.doesNotMatch(r.text, /없습니다|정상/);
   const missing = await chat({attendance: {today: {error: 'FAIL'}, overtime: {me: '1', days: [], apps: []}}}); assert.match(missing.text, /어제까지/); assert.doesNotMatch(missing.text, /오늘 퇴근/);
   const noApps = await chat({attendance: null}); assert.equal(noApps.ok, false); assert.match(noApps.text, /판단할 수 없습니다/);
 });

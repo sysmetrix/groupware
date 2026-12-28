@@ -21,7 +21,7 @@
     'no-frame': '구글 캘린더 창을 열지 못했습니다. 인터넷 연결을 확인한 뒤 다시 읽어 주세요.',
     'no-extension': '확장 프로그램이 응답하지 않습니다. 그룹웨어를 새로고침(F5)한 뒤 다시 읽어 주세요.',
     disconnected: '확장 프로그램과의 연결이 끊겼습니다. 그룹웨어를 새로고침(F5)한 뒤 다시 읽어 주세요.',
-    failed: '구글 일정을 읽지 못했습니다. 잠시 뒤 다시 읽어 주세요.',
+    failed: '구글 일정을 조회하지 못했습니다. 잠시 뒤 다시 읽어 주세요.',
   };
   // 구글 창 하나를 띄워 한 달을 읽고 바로 치운다. 창이 낮으면 '+N개 더보기'로 접히므로 아주 높게(6000px) 띄운다. 화면 밖이나 숨김으로 두면 구글이 그리지 않아, 투명하게 뒤에 둔다.
   function gvRead(mk) {
@@ -166,20 +166,20 @@
         ${on ? `<dl class="gv-dl-info"><dt>일시</dt><dd>${esc(gvWhen(e))}</dd>${e.place ? `<dt>장소</dt><dd>${esc(e.place)}</dd>` : ''}<dt>캘린더</dt><dd>${esc(e.cal)}</dd></dl><div class="acts">${e.ro ? '' : `<button type="button" class="btn sm primary" data-act="gvEdit" data-v="${esc(e.eid)}">${ic('ext')}구글에서 열어 수정</button>`}${e.ro ? '' : `<button type="button" class="btn sm" data-act="gvTodo" data-k="${esc(e.key)}">할 일로 추가</button><button type="button" class="btn sm" data-act="gvToGw" data-k="${esc(e.key)}">그룹웨어에도 등록</button>`}<button type="button" class="btn sm" data-act="copy" data-v="${esc(text)}">복사</button></div>` : ''}</div>`;
     };
     return `<aside class="box cal-day gv-day" aria-label="${gvMd(d)} 일정"><div class="cal-day-head"><div><h2>${gvMd(d)} (${WD[dow]})${n === 0 ? ' <span class="bdg info">오늘</span>' : ''}</h2><span class="muted">일정 ${l.length}건${hidden ? ` · 숨긴 캘린더에 ${hidden}건` : ''}</span></div><button type="button" class="btn sm" data-act="gcalNew" data-v="${d}">${ic('plus')}이 날 새 일정</button>${allowed('resource') ? `<button type="button" class="btn sm" data-act="calReserve" data-v="${d}">자원 예약</button>` : ''}<button type="button" class="btn sm ghost" data-act="gvDay" data-v="" aria-label="날짜 상세 닫기">닫기</button></div>
-      ${l.length ? `<div class="gv-items">${l.map(item).join('')}</div>` : `<p class="muted">${known ? hidden ? '표시 중인 캘린더에는 일정이 없습니다.' : '이 날은 일정이 없습니다.' : (gvSlot(gvMk()) || {}).data ? '이 날의 일정을 다 읽지 못했습니다. 일정이 더 있을 수 있습니다.' : '일정을 읽는 중입니다.'}</p>`}
-      ${free.length ? `<div class="gv-free"><h3>근무시간 중 빈 시간</h3><div>${free.map(([a, b]) => `<button type="button" class="chip" data-act="gcalNew" data-v="${d}" data-s="${a}" data-e="${b}" aria-label="${a}부터 ${b}까지 비어 있음, 새 일정 적기">${a}~${b}</button>`).join('')}</div></div>` : ''}</aside>`;
+      ${l.length ? `<div class="gv-items">${l.map(item).join('')}</div>` : `<p class="muted">${known ? hidden ? '표시 중인 캘린더에는 일정이 없습니다.' : '이 날은 일정이 없습니다.' : (gvSlot(gvMk()) || {}).data ? '이 날의 일정을 다 읽지 못했습니다. 일정이 더 있을 수 있습니다.' : '일정을 조회 중입니다.'}</p>`}
+      ${free.length ? `<div class="gv-free"><h3>근무시간 중 가용 시간</h3><div>${free.map(([a, b]) => `<button type="button" class="chip" data-act="gcalNew" data-v="${d}" data-s="${a}" data-e="${b}" aria-label="${a}부터 ${b}까지 비어 있음, 새 일정 적기">${a}~${b}</button>`).join('')}</div></div>` : ''}</aside>`;
   }
   function gvStatHtml(mk) {
     const s = gvSlot(mk), d = s && s.data;
     if (s && s.err && !d) return '';
-    const again = `<button type="button" class="btn sm icon ghost" data-act="gvReload" aria-label="구글 일정 다시 읽기" title="다시 읽기">${ic('refresh')}</button>`;
-    if (!d) return `<span class="spin"></span> ${+mk.slice(4)}월 일정을 읽는 중…`;
-    const miss = d.missing, warn = s.err ? '새로 읽지 못해 앞서 읽은 일정을 보이고 있습니다.' : miss.length ? `${miss.slice(0, 4).map(x => `${+x.slice(4, 6)}/${+x.slice(6)}`).join(', ')}${miss.length > 4 ? ` 등 ${miss.length}일` : ''}은 일정을 다 읽지 못했습니다.` : d.denied ? '볼 수 있는 권한이 없는 캘린더가 있어 그 일정은 빠져 있습니다.' : !d.settled ? '답이 늦은 캘린더가 있어 일부 일정이 빠졌을 수 있습니다.' : '';
-    return `${s.busy ? '<span class="spin"></span> 새로 읽는 중…' : `${hhmm(new Date(s.at))}에 읽음`}${warn ? ` <span class="err">${esc(warn)}</span>` : ''}${s.busy ? '' : again}`;
+    const again = `<button type="button" class="btn sm icon ghost" data-act="gvReload" aria-label="구글 일정 다시 조회" title="다시 조회">${ic('refresh')}</button>`;
+    if (!d) return `<span class="spin"></span> ${+mk.slice(4)}월 일정을 조회 중…`;
+    const miss = d.missing, warn = s.err ? '새로 조회하지 못해 앞서 읽은 일정을 보이고 있습니다.' : miss.length ? `${miss.slice(0, 4).map(x => `${+x.slice(4, 6)}/${+x.slice(6)}`).join(', ')}${miss.length > 4 ? ` 등 ${miss.length}일` : ''}은 일정을 다 읽지 못했습니다.` : d.denied ? '볼 수 있는 권한이 없는 캘린더가 있어 그 일정은 빠져 있습니다.' : !d.settled ? '답이 늦은 캘린더가 있어 일부 일정이 빠졌을 수 있습니다.' : '';
+    return `${s.busy ? '<span class="spin"></span> 새로 조회 중…' : `${hhmm(new Date(s.at))}에 읽음`}${warn ? ` <span class="err">${esc(warn)}</span>` : ''}${s.busy ? '' : again}`;
   }
   function gvBody() {
     const c = gcalCfg(), st = gvState(), mk = gvMk(), s = gvSlot(mk), mode = gcalModeOf(c), list = gvShown(gvEvents(mk));
-    if (s && s.err && !s.data) return `<div class="box warn gv-err" role="alert"><b>${+mk.slice(4)}월 구글 일정을 읽지 못했습니다</b><p>${esc(s.err)}</p><div class="acts"><button type="button" class="btn sm primary" data-act="gvReload">다시 읽기</button><button type="button" class="btn sm" data-act="gcalOpen">구글 캘린더 열기</button><button type="button" class="btn sm" data-act="gvEmbed" data-v="1">구글 원본 화면으로 보기</button></div></div>`;
+    if (s && s.err && !s.data) return `<div class="box warn gv-err" role="alert"><b>${+mk.slice(4)}월 구글 일정을 조회하지 못했습니다</b><p>${esc(s.err)}</p><div class="acts"><button type="button" class="btn sm primary" data-act="gvReload">다시 조회</button><button type="button" class="btn sm" data-act="gcalOpen">구글 캘린더 열기</button><button type="button" class="btn sm" data-act="gvEmbed" data-v="1">구글 원본 화면으로 보기</button></div></div>`;
     const main = st.q.trim() ? gvSearchHtml() : mode === 'WEEK' ? gvWeekHtml(list) : mode === 'AGENDA' ? gvAgendaHtml(mk, list) : gvMonthHtml(mk, list), panel = gvPanel(list);
     return `<div class="cal-layout${panel ? ' has-day' : ''}${s && s.data ? '' : ' gv-wait'}"><div class="gv-main">${main}</div>${panel}</div>`;
   }

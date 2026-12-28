@@ -155,7 +155,7 @@
     if (x.err || !x.rows) return `${back}<div class="empty pol-empty"><b>조회 못 함</b>${esc(x.err || '통계를 읽지 못했습니다.')}</div>`;
     const t = R.policyStatTable(x.rows, x.g);
     if (!t.lines.length) return `${back}<div class="empty pol-empty"><b>표시할 값이 없습니다</b>${esc(x.name)}</div>`;
-    const g = `<div class="seg" role="group" aria-label="나누는 기준">${t.groups.map((n, i) => `<button class="${t.group === n ? 'on' : ''}" aria-pressed="${t.group === n}" data-act="polStatGroup" data-v="${i}">${esc(n)}</button>`).join('')}</div>`;
+    const g = `<div class="seg" role="group" aria-label="분류 기준">${t.groups.map((n, i) => `<button class="${t.group === n ? 'on' : ''}" aria-pressed="${t.group === n}" data-act="polStatGroup" data-v="${i}">${esc(n)}</button>`).join('')}</div>`;
     const shown = t.lines.slice(0, p.more + 20);
     const th = t.cols.map(c1 => `<th scope="col">${esc(c1)}</th>`).join('');
     const tr = shown.map(l => `<tr><th scope="row">${esc(l.label)}</th>${l.vals.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('');

@@ -34,7 +34,7 @@ test('메일 용량: 85%·95% 경계와 읽지 못한 값', () => {
   assert.equal(mailQuotaView({used: 0.96 * G, max: G}).level, 'high');
   for (const q of [null, undefined, {}, {used: 1, max: 0}, {used: NaN, max: G}]) assert.equal(mailQuotaView(q), null);
 });
-test('수신확인: 발송취소·삭제는 안 읽음으로 세지 않고, 빠진 사람은 확인 불가로 남긴다', () => {
+test('수신확인: 발송취소·삭제는 미확인 상태로 세지 않고, 빠진 사람은 확인 불가로 남긴다', () => {
   const r = mailReceiptSummary({count: 6, people: ['read', 'unread', 'canceled', 'deleted', 'unknown'].map(state => ({state}))});
   assert.deepEqual([r.count, r.read, r.unread.length, r.canceled, r.deleted, r.unknown], [6, 1, 1, 1, 1, 2]);
   assert.equal(r.text, '6명 중 1명 읽음 · 발송취소 1명 · 삭제됨 1명 · 확인 불가 2명');
@@ -65,14 +65,14 @@ test('수집기 welfareLeave: 내 사번 줄만 남기고, 실패해도 연차 �
   const bad = await run(() => Promise.reject(new Error('x')));
   assert.equal(bad.welfare, null); assert.ok(Number.isFinite(bad.remaining));
 });
-test('화면: 받는 사람 이름과 제목을 이스케이프하고 안 읽은 주소만 복사한다', () => {
+test('화면: 받는 사람 이름과 제목을 이스케이프하고 미확인 주소만 복사한다', () => {
   const c = {currentKey: 'me', Date, hhmm: () => '10:00', $: () => null, S: {view: 'mail', mailFilter: 'receipt', raw: {data: {mail: {quota: null}}}}, R: {mailReceiptSummary, mailQuotaView}, tip: () => '', segBar: (...a) => a[2].map(x => x.join(':')).join('|'), mailWhen: String, esc: v => String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;'),
     rows: [{subject: '<b>제목', count: 2, people: [{name: '<img>', email: 'u@example.org', state: 'unread'}, {name: '읽은이', email: 'r@example.org', state: 'read'}]}, {subject: '취소', count: 1, people: [{state: 'canceled'}]}]};
   vm.runInNewContext(read('wc/work/mail-receipt.js') + "; Object.assign(MRC, {owner: 'me', at: Date.now(), data: {rows}}); this.out = mailReceiptHtml(); this.quota = mailQuotaHtml(); S.raw.data.mail = {}; this.none = mailQuotaHtml(); MRC.data = {rows: [{subject: '모름', count: 1, people: [{state: 'unknown'}]}]}; this.lost = mailReceiptHtml(); S.error = 'x'; S.raw.data.mail = {quota: {used: 1, max: 2}}; this.stale = mailQuotaHtml(); this.getUserKey = () => 'you'; this.live = mailReceiptHtml(); currentKey = 'other'; this.other = mailReceiptHtml();", c);
   assert.match(c.lost, /상태 확인 불가 1통/); assert.match(c.lost, /확인된 범위에는/);
   assert.match(c.stale, /확인 불가/, '새로 고침이 실패하면 예전 용량을 지금 값처럼 보이지 않는다');
   assert.doesNotMatch(c.live, /모름/, '다른 계정으로 다시 로그인하면 바로 가린다');
-  assert.match(c.out, /left:안 읽은 사람 있음:1\|all:전체:2/);
+  assert.match(c.out, /left:미확인자 있음:1\|all:전체:2/);
   assert.match(c.out, /&lt;b>제목/);
   assert.doesNotMatch(c.out, /<img>|r@example\.org/);
   assert.match(c.out, /data-act="copy" data-v="u@example\.org"/);

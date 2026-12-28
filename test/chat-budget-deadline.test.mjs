@@ -21,7 +21,7 @@ test('AI 예산 전체 현황: 회계마감과 집행액만 제시하고 계획 
   const tool = load([{project:'A',total:{budget:1000000,executed:200000,balance:800000,rate:20},rows:[{budget:10,executed:2,balance:8,rate:20}]},{project:'B',error:true}], [{project:'A',label:'사업 A'}]);
   const r = await tool.run({project:''}, {});
   assert.match(r.text, /회계마감 12\/15/);
-  assert.match(r.text, /1개 사업은 읽지 못해 제외/);
+  assert.match(r.text, /1개 사업은 조회하지 못해 제외/);
   assert.match(r.text, /계획 없는 잔액/);
   assert.match(r.llm, /미확인/);
   assert.match(r.cards[0].items[0].sub, /800000원/, '첫 과목이 아닌 사업 합계를 사용');
@@ -31,7 +31,7 @@ test('AI 예산 전체 현황: 회계마감과 집행액만 제시하고 계획 
 test('AI 예산 전체 현황: 실패를 관심 사업 미설정으로 표시하지 않는다', async () => {
   const r = await load([{project:'A',error:true}]).run({project:''}, {});
   assert.equal(r.ok, false);
-  assert.match(r.text, /읽지 못했습니다/);
+  assert.match(r.text, /조회하지 못했습니다/);
 });
 
 test('모든 예산 조회 경로는 연간 경과율을 답변이나 AI 요약으로 보내지 않는다', () => {

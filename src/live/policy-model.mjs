@@ -138,7 +138,7 @@ export function policyBillsParse(json) {
   if (!Array.isArray(blk)) {
     const r = j.RESULT || {};
     if (r.CODE === 'INFO-200') return {ok: true, total: 0, rows: [], msg: ''};
-    return {ok: false, total: 0, rows: [], msg: r.CODE === 'ERROR-290' || r.CODE === 'ERROR-300' ? '열린국회 인증키가 맞지 않습니다.' : r.MESSAGE || '국회 자료를 읽지 못했습니다.'};
+    return {ok: false, total: 0, rows: [], msg: r.CODE === 'ERROR-290' || r.CODE === 'ERROR-300' ? '열린국회 인증키가 맞지 않습니다.' : r.MESSAGE || '국회 자료를 조회하지 못했습니다.'};
   }
   const head = (blk[0] && blk[0].head) || [];
   const total = Number((head.find(h => h && h.list_total_count !== undefined) || {}).list_total_count) || 0;
@@ -342,7 +342,7 @@ export function policyAsmParse(json, code) {
   if (!Array.isArray(blk)) {
     const r = j.RESULT || {};
     if (r.CODE === 'INFO-200') return {ok: true, total: 0, rows: [], msg: ''};
-    return {ok: false, total: 0, rows: [], msg: /ERROR-290|ERROR-300|INFO-100/.test(r.CODE || '') ? '열린국회 인증키가 맞지 않습니다.' : /INFO-300|ERROR-337/.test(r.CODE || '') ? '열린국회 조회 한도를 넘었습니다.' : r.MESSAGE || '국회 자료를 읽지 못했습니다.'};
+    return {ok: false, total: 0, rows: [], msg: /ERROR-290|ERROR-300|INFO-100/.test(r.CODE || '') ? '열린국회 인증키가 맞지 않습니다.' : /INFO-300|ERROR-337/.test(r.CODE || '') ? '열린국회 조회 한도를 넘었습니다.' : r.MESSAGE || '국회 자료를 조회하지 못했습니다.'};
   }
   const head = (blk[0] && blk[0].head) || [];
   const total = Number((head.find(h => h && h.list_total_count !== undefined) || {}).list_total_count) || 0;
@@ -447,7 +447,7 @@ export function policySurveyParse(body) {
   const err = policyDataGoError(body);
   if (err) return {ok: false, total: 0, rows: [], msg: err};
   const b = (body && body.response && body.response.body) || null, h = (body && body.response && body.response.header) || {};
-  if (!b) return {ok: false, total: 0, rows: [], msg: '조사 문항 자료를 읽지 못했습니다.'};
+  if (!b) return {ok: false, total: 0, rows: [], msg: '조사 문항 자료를 조회하지 못했습니다.'};
   if (h.resultCode && h.resultCode !== '0000' && h.resultCode !== '00') return {ok: false, total: 0, rows: [], msg: h.resultMsg || `결과 코드 ${h.resultCode}`};
   const raw = b.items && b.items.item, list = Array.isArray(raw) ? raw : raw ? [raw] : [];
   const rows = list.map(r => {
@@ -492,12 +492,12 @@ export function policyBenefitDue(text) {
 // 오류는 {code, msg} 모양이다(-4 등록되지 않은 인증키, -401 권한 없음). 상세 주소는 정부24(www.gov.kr) 것만 남긴다.
 export function policyBenefitParse(body) {
   const j = body && typeof body === 'object' ? body : null;
-  if (!j) return {ok: false, total: 0, rows: [], msg: '공공서비스 자료를 읽지 못했습니다.'};
+  if (!j) return {ok: false, total: 0, rows: [], msg: '공공서비스 자료를 조회하지 못했습니다.'};
   if (j.code !== undefined && !Array.isArray(j.data)) {
     const m = String(j.msg || '');
     return {ok: false, total: 0, rows: [], msg: /등록되지 않은|인증키|권한|-4$|^-4|-401/.test(m + String(j.code)) ? "이 자료의 활용신청이 필요합니다(공공데이터포털 '활용신청', 자동 승인)." : m || `결과 코드 ${j.code}`};
   }
-  if (!Array.isArray(j.data)) return {ok: false, total: 0, rows: [], msg: '공공서비스 자료를 읽지 못했습니다.'};
+  if (!Array.isArray(j.data)) return {ok: false, total: 0, rows: [], msg: '공공서비스 자료를 조회하지 못했습니다.'};
   const clip = (s, n) => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
   const rows = j.data.map(r => {
     const id = String(r['서비스ID'] || ''), name = clip(r['서비스명'], 90), org = clip(r['소관기관명'], 30), orgType = clip(r['소관기관유형'], 20);
@@ -596,7 +596,7 @@ export function policyVisitNext(visit, today8) {
 // 응답은 {response:{header:{resultCode:'0'}, body:{totalCount, items:{item:[…]}}}}. 홈페이지 주소는 외부 임의 주소라 링크로 쓰지 않는다.
 export function policyFacilityParse(json) {
   const r = json && json.response;
-  if (!r || !r.header) return {ok: false, total: 0, rows: [], msg: '청소년 시설 자료를 읽지 못했습니다.'};
+  if (!r || !r.header) return {ok: false, total: 0, rows: [], msg: '청소년 시설 자료를 조회하지 못했습니다.'};
   if (String(r.header.resultCode) !== '0' && String(r.header.resultCode) !== '00') return {ok: false, total: 0, rows: [], msg: /NO_OPENAPI|SERVICE_KEY|등록되지|NOT_REGISTERED/i.test(JSON.stringify(r.header)) ? "이 자료의 활용신청이 필요합니다(공공데이터포털 '활용신청', 자동 승인)." : r.header.resultMsg || `결과 코드 ${r.header.resultCode}`};
   const raw = r.body && r.body.items && r.body.items.item, list = Array.isArray(raw) ? raw : raw ? [raw] : [];
   const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
@@ -1500,12 +1500,12 @@ export function policyFieldParse(json, srcId) {
   const need = "이 자료의 활용신청이 필요합니다(공공데이터포털 '활용신청', 자동 승인).";
   if (!src) return {ok: false, total: 0, rows: [], msg: '알 수 없는 자료입니다.'};
   const e = json && json.OpenAPI_ServiceResponse && json.OpenAPI_ServiceResponse.cmmMsgHeader;
-  if (e) return {ok: false, total: 0, rows: [], msg: /NOT_REGISTERED|ACCESS_DENIED|등록되지/i.test(JSON.stringify(e)) ? need : polFdClip(e.returnAuthMsg || e.errMsg, 80) || '자료를 읽지 못했습니다.'};
+  if (e) return {ok: false, total: 0, rows: [], msg: /NOT_REGISTERED|ACCESS_DENIED|등록되지/i.test(JSON.stringify(e)) ? need : polFdClip(e.returnAuthMsg || e.errMsg, 80) || '자료를 조회하지 못했습니다.'};
   const r = json && typeof json === 'object' ? (json.response && typeof json.response === 'object' ? json.response : json) : null;
-  if (!r || !r.header || typeof r.header !== 'object') return {ok: false, total: 0, rows: [], msg: '자료를 읽지 못했습니다(응답 모양이 달랐습니다).'};
+  if (!r || !r.header || typeof r.header !== 'object') return {ok: false, total: 0, rows: [], msg: '자료를 조회하지 못했습니다(응답 모양이 달랐습니다).'};
   const code = String(r.header.resultCode == null ? '' : r.header.resultCode);
   if (code === '03') return {ok: true, total: 0, rows: [], msg: ''};
-  if (code !== '00' && code !== '0') return {ok: false, total: 0, rows: [], msg: /SERVICE_KEY|NOT_REGISTERED|ACCESS_DENIED|등록되지/i.test(JSON.stringify(r.header)) ? need : polFdClip(r.header.resultMsg, 80) || '자료를 읽지 못했습니다.'};
+  if (code !== '00' && code !== '0') return {ok: false, total: 0, rows: [], msg: /SERVICE_KEY|NOT_REGISTERED|ACCESS_DENIED|등록되지/i.test(JSON.stringify(r.header)) ? need : polFdClip(r.header.resultMsg, 80) || '자료를 조회하지 못했습니다.'};
   const body = r.body || {}, total = polFdNum(body.totalCount) ?? 0;
   const rows = polFdItems(body).slice(0, 1500).map(x => polFdRow(x, srcId)).filter(Boolean);
   return {ok: true, total, rows, msg: ''};
@@ -1583,7 +1583,7 @@ export function policyYouthParse(res) {
   if (!r) return {ok: false, total: 0, rows: [], msg: '확장이 응답하지 않았습니다.'};
   if (!r.ok) {
     const e = String(r.error || '');
-    const msg = e === 'no-extension' ? '확장 프로그램이 응답하지 않습니다. GW 비서 확장을 최신 판으로 바꿔 주세요.' : e === 'timeout' ? '온통청년이 늦게 응답해 멈췄습니다.' : /^http-(\d+)$/.test(e) ? '온통청년 응답 오류(' + e.slice(5) + ')' : e === 'bad-key' ? '온통청년 인증키 모양이 아닙니다.' : e === 'disconnected' ? '확장 연결이 끊겼습니다.' : e.startsWith('api-') ? '온통청년이 오류를 돌려 줬습니다(' + e.slice(4) + ').' : '온통청년 자료를 읽지 못했습니다.';
+    const msg = e === 'no-extension' ? '확장 프로그램이 응답하지 않습니다. GW 비서 확장을 최신 판으로 바꿔 주세요.' : e === 'timeout' ? '온통청년이 늦게 응답해 멈췄습니다.' : /^http-(\d+)$/.test(e) ? '온통청년 응답 오류(' + e.slice(5) + ')' : e === 'bad-key' ? '온통청년 인증키 모양이 아닙니다.' : e === 'disconnected' ? '확장 연결이 끊겼습니다.' : e.startsWith('api-') ? '온통청년이 오류를 돌려 줬습니다(' + e.slice(4) + ').' : '온통청년 자료를 조회하지 못했습니다.';
     return {ok: false, total: 0, rows: [], msg};
   }
   const rows = (Array.isArray(r.rows) ? r.rows : []).map(policyYouthRow).filter(Boolean);
@@ -1592,7 +1592,7 @@ export function policyYouthParse(res) {
 
 // ---------- v1.202 부처 입법예고·부천시의회 의안·보조금통합포털 공모(확장이 읽어 온 목록) ----------
 const POL_SRC_ERR = {'no-extension': '확장 프로그램이 응답하지 않습니다. GW 비서 확장을 최신 판으로 바꿔 주세요.', timeout: '응답이 늦어 멈췄습니다.', 'bad-shape': '사이트의 표 모양이 바뀌어 읽지 못했습니다.', 'too-big': '자료가 너무 커서 읽지 못했습니다.', 'bad-word': '이 주제 낱말로는 찾을 수 없습니다(한글·영문·숫자 20자까지).', disconnected: '확장 연결이 끊겼습니다.'};
-const polSrcRows = (res, f) => { const r = res || {}, e = String(r.error || ''); return r.ok && Array.isArray(r.rows) ? {ok: true, total: Number(r.total) || 0, rows: r.rows.map(f).filter(Boolean)} : {ok: false, total: 0, rows: [], msg: POL_SRC_ERR[e] || (/^http-\d+$/.test(e) ? '사이트 응답 오류(' + e.slice(5) + ')' : '자료를 읽지 못했습니다.')}; };
+const polSrcRows = (res, f) => { const r = res || {}, e = String(r.error || ''); return r.ok && Array.isArray(r.rows) ? {ok: true, total: Number(r.total) || 0, rows: r.rows.map(f).filter(Boolean)} : {ok: false, total: 0, rows: [], msg: POL_SRC_ERR[e] || (/^http-\d+$/.test(e) ? '사이트 응답 오류(' + e.slice(5) + ')' : '자료를 조회하지 못했습니다.')}; };
 const polStr = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n), polD8 = v => polDate8(String(v ?? '').replace(/\D/g, '').slice(0, 8));
 /** 부처 입법예고: 국회 입법예고와 같은 줄 모양(date·due 는 의견 마감일, from 은 접수 시작일). */
 export const policyMnoticeParse = res => polSrcRows(res, r => { const id = String(r.id || ''), name = polStr(r.name, 200), due = polD8(r.due); return /^\d+$/.test(id) && name && due ? {id, name, date: due, due, from: polD8(r.from), sub: [r.org, r.kind].map(x => polStr(x, 40)).filter(Boolean).join(' · '), url: 'https://opinion.lawmaking.go.kr/gcom/ogLmPp/' + id} : null; });
@@ -1682,7 +1682,7 @@ export function policyPmView(fin, mem, scope = 'peer', self = POLICY_PM_SELF) {
 // narr: 이 관점의 해석 문장·초안에 남길 문장 id(없으면 모두). 공공·경영에는 부천시 인구·지원 서비스·시설 문장이 맞지 않아 입법·정부 발표만 남긴다.
 // tab: 이 관점으로 바꿀 때 자료 찾기가 처음 여는 종류. cats: 자료 묶음 차례. local: 지역 보기의 처음 칸. order: 보고서 초안에서 앞세우는 절.
 export const POLICY_ROLES = [
-  {id: 'field', name: '시설·현장', modes: [['brief', '오늘 챙길 것', '마감이 가까운 입법예고와 새 자료, 부천시 지원 현황을 한눈에 봅니다'], ['local', '시설·지원', '부천시 현장 자료·지원 서비스·자치법규'], ['library', '지원·자료', '지원 서비스·공모사업·현장 자료를 먼저 보여 줍니다'], ['insight', '분석 모음', '법률안 흐름·처리 단계·마감·주제 비교와 쓰임별 자료, 지난 자료를 모아 봅니다'], ['report', '현장 보고', '현장 사례와 지원 연계를 앞세운 보고서 초안을 만듭니다']], tab: 'benefit', cats: ['support', 'law', 'gov', 'stat'], local: 'found', order: ['field', 'support', 'stat', 'trend', 'law']},
+  {id: 'field', name: '시설·현장', modes: [['brief', '금일 확인', '마감이 가까운 입법예고와 새 자료, 부천시 지원 현황을 한눈에 봅니다'], ['local', '시설·지원', '부천시 현장 자료·지원 서비스·자치법규'], ['library', '지원·자료', '지원 서비스·공모사업·현장 자료를 먼저 보여 줍니다'], ['insight', '분석 모음', '법률안 흐름·처리 단계·마감·주제 비교와 쓰임별 자료, 지난 자료를 모아 봅니다'], ['report', '현장 보고', '현장 사례와 지원 연계를 앞세운 보고서 초안을 만듭니다']], tab: 'benefit', cats: ['support', 'law', 'gov', 'stat'], local: 'found', order: ['field', 'support', 'stat', 'trend', 'law']},
   {id: 'plan', name: '정책·기획', modes: [['brief', '정책 흐름', '법률안 추이·처리 현황·입법예고 마감과 주제 비교를 봅니다'], ['local', '지역·인구', '부천시와 경기도 시·군의 연령별 인구 변화'], ['library', '법령·자료', '입법예고·법률안·법령·자치법규를 먼저 보여 줍니다'], ['insight', '분석 모음', '첫 화면보다 자세한 표와 문장, 주제 비교, 지난 자료를 모아 보고서에 담습니다'], ['report', '기획 보고', '법적 근거와 입법 동향을 앞세운 보고서 초안을 만듭니다']], tab: 'notice', cats: ['law', 'gov', 'stat', 'support'], local: 'pop', order: ['law', 'trend', 'stat', 'support', 'field']},
   {id: 'public-management', name: '공공·경영', modes: [['brief', '경영 비교', '우리 재단과 지방 출자·출연기관의 정원·재무 공시를 견줍니다'], ['library', '규정·근거', '출자·출연 기관 운영에 쓰는 법령·조례·행정규칙·해석'], ['insight', '분석 모음', '출자·출연 기관 관련 법률안의 흐름·처리 단계·마감과 지난 자료를 모아 봅니다'], ['report', '경영 보고', '경영 비교 요약과 근거를 묶은 보고서 초안을 만듭니다']], tab: 'law', cats: ['law', 'gov'], local: '', order: ['mgmt', 'law', 'trend', 'stat', 'support', 'field'], narr: ['bill', 'status', 'notice', 'petition', 'gov']},
 ];

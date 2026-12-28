@@ -48,7 +48,7 @@
     return f.files.map(x => {
       const d = (TD.edDrop || []).find(y => y.sn === x.sn);
       const note = d ? `<small class="td-fnote">${d.swap ? `저장하면 ‘${esc(d.swap.name)}’(으)로 바뀝니다` : '저장하면 빠집니다'}</small>` : '';
-      const acts = !x.sn ? `<button class="btn sm ghost" data-act="tdFileOpen" data-url="${esc(x.url)}" data-title="${esc(x.name)}">열기 ↗</button>` : b('tdFileView', x, '미리보기') + b('tdFileDown', x, '내려받기') + (ro ? '' : d ? b('tdFileKeep', x, '되돌리기') : b('tdFileSwap', x, '바꾸기') + b('tdFileDrop', x, '빼기'));
+      const acts = !x.sn ? `<button class="btn sm ghost" data-act="tdFileOpen" data-url="${esc(x.url)}" data-title="${esc(x.name)}">열기 ↗</button>` : b('tdFileView', x, '미리보기') + b('tdFileDown', x, '내려받기') + (ro ? '' : d ? b('tdFileKeep', x, '되돌리기') : b('tdFileSwap', x, '변경') + b('tdFileDrop', x, '제외'));
       return `<div class="td-file-row${d ? ' off' : ''}">${ic('clip')}<span class="td-fn"><span>${esc(x.name)}${x.size ? ` <small class="muted">${sz(x.size)}</small>` : ''}</span>${note}</span><span class="td-fa">${acts}</span></div>`;
     }).join('') || '<p class="muted td-hint">첨부파일이 없습니다.</p>';
   }
@@ -75,7 +75,7 @@
   function todoEditorHtml() {
     const isNew = TD.sel === 'new';
     const t = isNew ? (TD.draft || {title: '', due: '', important: false, memo: '', meta: {}, checklist: []}) : todoFind(TD.sel);
-    if (!t) return `<p class="muted">이 할 일을 목록에서 확인하지 못했습니다. 다시 읽어 주세요.</p>${TD.subRecovery?.length ? `<label class="td-f">확인이 필요한 체크리스트<textarea class="inp" readonly rows="5">${esc(TD.subRecovery.map(x => x.title).join('\n'))}</textarea></label>` : ''}<button class="btn" data-act="tdReload">다시 읽기</button><button class="btn" data-act="tdClose">닫기</button>`;
+    if (!t) return `<p class="muted">이 할 일을 목록에서 확인하지 못했습니다. 다시 읽어 주세요.</p>${TD.subRecovery?.length ? `<label class="td-f">확인이 필요한 체크리스트<textarea class="inp" readonly rows="5">${esc(TD.subRecovery.map(x => x.title).join('\n'))}</textarea></label>` : ''}<button class="btn" data-act="tdReload">다시 조회</button><button class="btn" data-act="tdClose">닫기</button>`;
     if (!isNew && t.readonly && typeof todoEditorReadonlyHtml === 'function') return todoEditorReadonlyHtml(t);
     const meta = t.meta || {}, rp = meta.rp || null, b = meta.b || null;
     const repV = !rp ? '' : rp.f === 'm' && rp.md === -1 ? 'me' : rp.f;
@@ -235,7 +235,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
     if (!all.length) return '';
     // 보고서 할 일: 연결한 계획서로 결과보고 쓰기를 바로 시작한다(계획서 고르기의 [작성]과 같은 처리기)
     const rp = /^보고서\(/.test(t.title || '') && !t.done && typeof todoReportNow === 'function' && (typeof allowed !== 'function' || allowed('draftResult')) ? R.tdReportPlanId(t, (todoReportNow() || {}).plans) : '';
-    return `<div class="td-ql" role="group" aria-label="문서·링크 바로 열기">${all.slice(0, 3).map(x => `<button type="button" class="td-ql-b" ${x.go} ${docTipAttrs({kind: x.kind, no: x.no, name: x.full, l: x.l, note: x.tab ? '새 탭에서 엽니다' : 'GW 비서에서 엽니다'})}>${ic(x.icon)}<span class="td-ql-k">${esc(x.kind)}</span><span class="td-ql-n">${esc(x.name)}</span></button>`).join('')}${all.length > 3 ? `<button type="button" class="td-ql-b" data-act="tdSel" data-id="${id}">외 ${all.length - 3}개</button>` : ''}${rp ? `<button type="button" class="td-ql-b" data-act="selectPlanForResult" data-id="${esc(rp)}" title="연결한 계획서로 결과보고 기안을 준비합니다">${ic('doc')}<span class="td-ql-n">결과보고 쓰기</span></button>` : ''}</div>`;
+    return `<div class="td-ql" role="group" aria-label="문서·링크 바로 열기">${all.slice(0, 3).map(x => `<button type="button" class="td-ql-b" ${x.go} ${docTipAttrs({kind: x.kind, no: x.no, name: x.full, l: x.l, note: x.tab ? '새 탭에서 엽니다' : 'GW 비서에서 엽니다'})}>${ic(x.icon)}<span class="td-ql-k">${esc(x.kind)}</span><span class="td-ql-n">${esc(x.name)}</span></button>`).join('')}${all.length > 3 ? `<button type="button" class="td-ql-b" data-act="tdSel" data-id="${id}">외 ${all.length - 3}개</button>` : ''}${rp ? `<button type="button" class="td-ql-b" data-act="selectPlanForResult" data-id="${esc(rp)}" title="연결한 계획서로 결과보고 기안을 준비합니다">${ic('doc')}<span class="td-ql-n">결과보고 작성</span></button>` : ''}</div>`;
   }
   // 체크리스트·연결 칸만 다시 그린다(고치던 제목·메모는 그대로)
   function todoRefreshSections() {
@@ -409,7 +409,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   }
   function todoOpen(id) {
     if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean) || (TD.sel === id && TD.dirty)) return;
-    if ((TD.dirty || TD.subEdit) && TD.sel && TD.sel !== id && !confirm('고치던 내용이 저장되지 않았습니다. 버리고 다른 할 일을 열까요?')) return;
+    if ((TD.dirty || TD.subEdit) && TD.sel && TD.sel !== id && !confirm('수정 중인 내용이 저장되지 않았습니다. 버리고 다른 할 일을 열까요?')) return;
     if ((TD.dirty || TD.subEdit) && TD.sel && TD.sel !== id && typeof todoTaskQuit === 'function' && (typeof todoHasChanges !== 'function' || todoHasChanges())) todoTaskQuit();
     TD.saveTried = false;
     if (!TD.sel) { const active = root.activeElement; todoReturnFocus = {element: active, act: active?.dataset?.act, id: active?.dataset?.id}; window.addEventListener('keydown', todoWorkspaceKey, true); todoMainObserver = new MutationObserver(() => { if (!TD.sel || !(S.view === 'mytodo' || TD.over)) todoCleanupWorkspace(); }); const main = $('#main'); if (main) todoMainObserver.observe(main, {childList: true}); }
@@ -457,15 +457,15 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   async function todoBriefLines(kind) {
     if (!todoGwOk()) return null;
     if (!TD.list || Date.now() - TD.lastLoad > 5 * 60000) await todoLoad({force: true, sweep: false});
-    if (!TD.list) return {lines: ['• 내 할 일은 그룹웨어 ToDo를 읽지 못해 확인할 수 없습니다'], card: null};
+    if (!TD.list) return {lines: ['• 내 할 일은 그룹웨어 ToDo를 조회하지 못해 확인할 수 없습니다'], card: null};
     const s = R.tdSummary(TD.list), lines = [];
     if (kind === 'evening') {
       const w = R.tdWrapUp(TD.list);
-      lines.push(w.length ? `• 오늘까지인데 끝내지 않은 내 할 일 ${w.length}건` : '• 오늘까지 남은 내 할 일이 없습니다');
+      lines.push(w.length ? `• 오늘까지인데 미완료 내 할 일 ${w.length}건` : '• 오늘까지 남은 내 할 일이 없습니다');
       return {lines, card: w.length ? {type: 'nav', label: '퇴근 전 마무리 열기', view: 'mytodo', v: 'wrap'} : null};
     }
-    if (kind === 'week') { lines.push(`• 7일 안에 기한인 내 할 일 ${s.today + s.tomorrow + s.week}건${s.late ? `, 지난 기한 ${s.late}건` : ''}`); return {lines, card: null}; }
-    lines.push(s.total ? `• 내 할 일 ${s.total}건: 오늘 마감 ${s.today}건, 지난 기한 ${s.late}건, 중요 ${s.important}건` : '• 내 할 일이 없습니다');
+    if (kind === 'week') { lines.push(`• 7일 안에 기한인 내 할 일 ${s.today + s.tomorrow + s.week}건${s.late ? `, 기한 경과 ${s.late}건` : ''}`); return {lines, card: null}; }
+    lines.push(s.total ? `• 내 할 일 ${s.total}건: 오늘 마감 ${s.today}건, 기한 경과 ${s.late}건, 중요 ${s.important}건` : '• 내 할 일이 없습니다');
     const top = R.tdSort(TD.list.filter(t => !t.done && ((t.due && t.due <= today()) || t.important))).slice(0, 4);
     return {lines, card: top.length ? {type: 'nav', label: `내 할 일 보기 (오늘까지 ${s.today + s.late}건 · 중요 ${s.important}건)`, view: 'mytodo'} : null};
   }

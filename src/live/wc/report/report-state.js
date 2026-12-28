@@ -111,7 +111,7 @@
         Object.assign(w.cache, {key, docs, receipts, partial: (sub0.docs || []).length >= 1000, routingPartial, routingCapped, err: '', at: Date.now()});
       }).catch(e => {
         if (currentKey !== owner || reportState() !== w) return;
-        Object.assign(w.cache, {key, err: '상신·접수 문서를 읽지 못했습니다.'});
+        Object.assign(w.cache, {key, err: '상신·접수 문서를 조회하지 못했습니다.'});
         logError('report.mine', String((e && e.message) || e));
       }));
     }
@@ -125,11 +125,11 @@
           if (currentKey !== owner || reportState() !== w) return;
         }
         const group = new Map((tree || []).map(b => [b.key, b.group])), seen = new Set();
-        const clean = docs.filter(d => !seen.has(d.id) && seen.add(d.id)).map(d => ({...d, group: group.get(d.key) || '그 밖'}));
+        const clean = docs.filter(d => !seen.has(d.id) && seen.add(d.id)).map(d => ({...d, group: group.get(d.key) || '기타'}));
         Object.assign(w.cache, {key, dept: clean, deptPartial: clean.length < (first.total || 0), deptErr: '', at: Date.now()});
       })().catch(e => {
         if (currentKey !== owner || reportState() !== w) return;
-        Object.assign(w.cache, {key, deptErr: '부서문서함을 읽지 못했습니다.'});
+        Object.assign(w.cache, {key, deptErr: '부서문서함을 조회하지 못했습니다.'});
         logError('report.dept', String((e && e.message) || e));
       }));
     }
@@ -204,7 +204,7 @@
       if (c.partial) notes.push('자료가 1,000건에서 잘려 앞부분이 빠졌을 수 있습니다');
       notes.push(c.routingCapped ? '접수 이력이 최신 500건에서 잘려 접수 실적이 일부일 수 있음' : c.routingPartial ? '접수 이력은 조회되지 않았거나 기간이 일부여서 접수 실적이 일부일 수 있음' : `접수 ${(c.receipts || []).length}건`);
     }
-    if (w.basket.size) notes.push(`실적·현황에서 담은 ${w.basket.size}건 기준`);
+    if (w.basket.size) notes.push(`실적·현황에서 선택한 ${w.basket.size}건 기준`);
     notes.push('원본과 대조 필요');
     const head = `[자료 범위: ${notes.join(' · ')}]\n[자료 조회 기준: ${reportCollectedAt(new Date())}]\n[보고 기간: ${from.replaceAll('-', '')} ~ ${to.replaceAll('-', '')}]\n\n`;
     S.weekly = head + built.text;
@@ -257,7 +257,7 @@
       }
       w.note = '초안을 만들었습니다. 항목을 고르거나 내용을 편집하세요.';
       if (S.view === 'report') { w.busy = false; const active = root.activeElement?.id; renderMain(); $(active === 'wkFrom' || active === 'wkTo' ? '#' + active : '#weekly')?.focus({preventScroll: true}); }
-    } catch (err) { if (current()) reportStatus(w, '자료를 읽지 못했습니다. 기존 초안은 그대로입니다.'); }
+    } catch (err) { if (current()) reportStatus(w, '자료를 조회하지 못했습니다. 기존 초안은 그대로입니다.'); }
     finally { if (current()) { w.busy = false; reportStatus(w, w.note); } }
   }
 
@@ -335,7 +335,7 @@
       title: `그룹웨어 업무 브리핑 (${today()})`,
       sub: [
         briefCoverage(`내 업무 ${visible.length}건${extra.note} 기준`),
-        `처리·확인 ${m.total ?? visible.length}건 (급함 ${m.urgent ?? 0} · 할 일 ${m.todo ?? 0} · 확인 ${m.check ?? 0}) · 참고 ${a.summary?.ref ?? 0}건 · 남은 연차 ${fmtDays(a.summary?.leaveRemaining)}`,
+        `처리·확인 ${m.total ?? visible.length}건 (급함 ${m.urgent ?? 0} · 할 일 ${m.todo ?? 0} · 확인 ${m.check ?? 0}) · 참고 ${a.summary?.ref ?? 0}건 · 잔여 연차 ${fmtDays(a.summary?.leaveRemaining)}`,
       ],
       head: ['구분', '제목 · 내용', '해야 할 일 · 참고', '기한'],
       rows: [...(rows.length ? rows : [['안내', '오늘 처리할 업무가 없습니다.', '', '']]), ...extra.rows],
@@ -346,5 +346,5 @@
     const a = briefData(), m = a.summary.mine || {}, visible = briefMine(a), extra = briefExtraRows(a, visible.slice(0, 30));
     const more = extra.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
     const rows = visible.slice(0, 30).map(x => `<tr><td>${STATE_NAME[stateOf(x)]}</td><td>${esc(x.title)}</td><td>${esc(x.headline || x.kind)}</td><td>${esc(x.deadline ? x.deadline.date.slice(5) + ' ' + ddayText(x.deadline.dday) : '')}</td></tr>`).join('');
-    return `<p><b>그룹웨어 업무 브리핑 요약</b></p><p>${esc(briefCoverage(`현재 화면의 내 업무 ${visible.length}건 중 ${Math.min(30, visible.length)}건 표시${extra.note}`))}</p><p>내 처리할 일 ${m.total ?? visible.length}건(급함 ${m.urgent ?? 0} · 할 일 ${m.todo ?? 0} · 확인 ${m.check ?? 0}), 참고 ${a.summary.ref ?? 0}건, 남은 연차 ${fmtDays(a.summary.leaveRemaining)}</p><table border="1" cellspacing="0" cellpadding="4" class="u-border-collapse-collapse u-fs-10pt"><tr><th>구분</th><th>내용</th><th>해야 할 일 · 참고</th><th>기한</th></tr>${rows}${more}</table>`;
+    return `<p><b>그룹웨어 업무 브리핑 요약</b></p><p>${esc(briefCoverage(`현재 화면의 내 업무 ${visible.length}건 중 ${Math.min(30, visible.length)}건 표시${extra.note}`))}</p><p>내 처리할 일 ${m.total ?? visible.length}건(급함 ${m.urgent ?? 0} · 할 일 ${m.todo ?? 0} · 확인 ${m.check ?? 0}), 참고 ${a.summary.ref ?? 0}건, 잔여 연차 ${fmtDays(a.summary.leaveRemaining)}</p><table border="1" cellspacing="0" cellpadding="4" class="u-border-collapse-collapse u-fs-10pt"><tr><th>구분</th><th>내용</th><th>해야 할 일 · 참고</th><th>기한</th></tr>${rows}${more}</table>`;
   };

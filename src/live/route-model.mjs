@@ -23,7 +23,7 @@ export function flowCases({items = [], todos = [], docs = [], today = ''} = {}) 
     const mine = keys.map(k => it.get(k)).filter(Boolean); if (!mine.length) continue;
     const nows = monSort(mine.filter(x => x.stage !== 'done')), todo = keys.map(k => todoOf.get(k)).filter(Boolean).sort((a, b) => a.done - b.done || String(a.due || '9').localeCompare(String(b.due || '9')))[0];
     const nodes = keys.filter(k => /^(doc|mail):/.test(k) && !nows.some(x => x.key === k && x.stage !== 'other')).map(k => { const d = info.get(k) || {}, l = links.get(k) || {}, x = it.get(k) || {};
-      return {key: k, n: num(k), kind: l.kind || (k.startsWith('mail:') ? '받은 메일' : d.form === '접수문서' ? '접수한 공문' : info.has(k) || /^내가 올린/.test(x.what || '') ? '올린 문서' : '연결한 문서'), no: l.no || d.docNo || '', title: d.title || x.title || l.title || '', date: flowYmd(d.date), url: d.url || l.url || '', open: x.open || null}; }).map(x => ({...x, at: x.date || (x.n ? near(x.n) : '')})).sort((a, b) => a.at.localeCompare(b.at) || a.n - b.n);
+      return {key: k, n: num(k), kind: l.kind || (k.startsWith('mail:') ? '받은 메일' : d.form === '접수문서' ? '접수한 공문' : info.has(k) || /^(?:내가 올린|상신 문서)/.test(x.what || '') ? '상신 문서' : '연결한 문서'), no: l.no || d.docNo || '', title: d.title || x.title || l.title || '', date: flowYmd(d.date), url: d.url || l.url || '', open: x.open || null}; }).map(x => ({...x, at: x.date || (x.n ? near(x.n) : '')})).sort((a, b) => a.at.localeCompare(b.at) || a.n - b.n);
     const main = nows[0] || mine[0], me = nows.filter(x => x.stage !== 'other'), first = todo;
     out.push({id: keys.map(k => k).sort()[0], keys, name: (first && (first.biz || first.title)) || main.title, state: me.length ? 'me' : nows.length ? 'other' : 'done', late: nows.some(x => x.stage === 'now'), nodes,
       nows: nows.map(x => { const t = todoOf.get(x.key); return {...x, kind: t ? t.kind || '할 일' : '', due: t ? t.due || '' : '', left: t && t.due ? dayNumber(t.due) - dayNumber(today) : null}; })});
@@ -69,7 +69,7 @@ export function flowRoute({docs = [], lines = {}, now = '', off = new Set(), day
 // ---------- 부서가 돌아가는 모양 ----------
 // 부서문서함의 끝난 문서를 '밖의 기관 - 업무(기록물철) - 담당'으로 잇는다. 묶는 근거는 문서에 적힌 기록물철과 단위업무, 기안·담당자, 발신·수신처뿐이다.
 // 근태 신청(근무상황부 철, 휴가·출장·단축근무 같은 신청서)은 개인 사정이라 넣지 않는다. 사람마다의 처리 건수는 실적 비교가 될 수 있어 돌려주지 않는다.
-export const DEPT_KIND = [{id: 'in', label: '받음'}, {id: 'make', label: '기안'}, {id: 'ask', label: '품의'}, {id: 'money', label: '지출·수입'}, {id: 'out', label: '보냄'}];
+export const DEPT_KIND = [{id: 'in', label: '접수'}, {id: 'make', label: '기안'}, {id: 'ask', label: '품의'}, {id: 'money', label: '지출·수입'}, {id: 'out', label: '발신'}];
 export const deptKind = d => (d.in ? 'in' : d.sent ? 'out' : /품의/.test(d.form) ? 'ask' : /결의서/.test(d.form) ? 'money' : 'make');
 export const deptPrivate = d => /^근무상황부/.test(d.group || '') || /^근무상황부/.test(d.task || '') || /(휴가|근무|출장|외출|조퇴|휴직|교육).*신청서/.test(d.form || '');
 /** 그 날이 든 주의 월요일 */
@@ -91,7 +91,7 @@ export function deptGraph(docs = [], {today = '', comp = '', small = 5, orgMax =
   for (const d of use) { size.set(d.key, (size.get(d.key) || 0) + 1); for (const o of deptOrgsOf(d, comp)) orgN.set(o, (orgN.get(o) || 0) + 1); }
   const top = new Set([...orgN].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, orgMax).map(x => x[0])), tasks = new Map(), links = new Map(), people = new Map(), weeks = new Map(), fewOf = new Map();
   for (const d of use) if (size.get(d.key) < small) fewOf.set(d.group, (fewOf.get(d.group) || new Set()).add(d.key));
-  const taskId = d => { const f = fewOf.get(d.group); return size.get(d.key) < small && f.size > 1 ? 'few:' + d.group : d.key; }, orgId = o => (top.has(o) ? o : '그 밖 기관');
+  const taskId = d => { const f = fewOf.get(d.group); return size.get(d.key) < small && f.size > 1 ? 'few:' + d.group : d.key; }, orgId = o => (top.has(o) ? o : '기타 기관');
   const tie = (a, b, d, out) => { const k = a + '\n' + b, l = links.get(k) || {a, b, n: 0, in: 0, out: 0, recent: 0}; l.n++; if (out) l.out++; else l.in++; if (fresh(d)) l.recent++; links.set(k, l); };
   for (const d of use) {
     const id = taskId(d), t = tasks.get(id) || {key: id, name: id.startsWith('few:') ? `그 밖 ${fewOf.get(d.group).size}개` : d.task, few: id.startsWith('few:'), group: d.group || '', n: 0, kinds: {}, weeks: {}, last: '', recent: 0, who: new Map(), orgs: new Map()}, w = deptWeek(d.date), day = flowYmd(d.date), k = deptKind(d);
@@ -101,7 +101,7 @@ export function deptGraph(docs = [], {today = '', comp = '', small = 5, orgMax =
   }
   const many = m => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(x => x[0]), list = [...tasks.values()].map(t => ({...t, who: many(t.who), orgs: many(t.orgs)})), sum = {}; for (const t of list) sum[t.group] = (sum[t.group] || 0) + t.n;
   const groups = Object.keys(sum).sort((a, b) => sum[b] - sum[a] || a.localeCompare(b)), rest = [...orgN.keys()].filter(o => !top.has(o)).length;
-  return {n: use.length, skipped: docs.filter(deptPrivate).length, groups, tasks: list.sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group) || a.few - b.few || b.n - a.n), people: [...people].map(([id, duty]) => ({id, duty})), orgs: [...top].map(id => ({id})).concat(rest ? [{id: '그 밖 기관', more: rest}] : []), links: [...links.values()], weeks: [...weeks].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([id, n]) => ({id, n}))};
+  return {n: use.length, skipped: docs.filter(deptPrivate).length, groups, tasks: list.sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group) || a.few - b.few || b.n - a.n), people: [...people].map(([id, duty]) => ({id, duty})), orgs: [...top].map(id => ({id})).concat(rest ? [{id: '기타 기관', more: rest}] : []), links: [...links.values()], weeks: [...weeks].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([id, n]) => ({id, n}))};
 }
 /**
  * 고른 것(sel)에 든 문서인지. sel: 't:업무' · 'p:사람' · 'o:기관' · 'l:왼쪽<탭>오른쪽'(두 끝을 잇는 선). g: deptGraph 의 결과, d 의 key 는 그 그물의 업무 열쇠.
@@ -109,7 +109,7 @@ export function deptGraph(docs = [], {today = '', comp = '', small = 5, orgMax =
 export function deptIn(d, sel, g, comp = '') {
   if (!sel) return true; if (sel.startsWith('l:')) return sel.slice(2).split('\t').every(id => deptIn(d, id, g, comp));
   const id = sel.slice(2); if (sel.startsWith('t:')) return d.key === id; if (sel.startsWith('p:')) return d.who === id;
-  return deptOrgsOf(d, comp).some(o => (g.orgs.some(x => x.id === o && !x.more) ? o : '그 밖 기관') === id);
+  return deptOrgsOf(d, comp).some(o => (g.orgs.some(x => x.id === o && !x.more) ? o : '기타 기관') === id);
 }
 /** 눈여겨볼 업무. busy: 최근 7일이 평소 한 주의 두 배 이상, quiet: 꾸준하던 업무가 3주 넘게 문서 없음, solo: 기간 내내 한 사람만 문서를 쓴 업무. */
 export function deptSigns(g, today = '') {

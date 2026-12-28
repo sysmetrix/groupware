@@ -19,7 +19,7 @@ test('날짜 패널은 그날 일정의 시간·장소·참석자와 직원 근�
 });
 test('내역 없음과 직원 근태 조회 실패를 구분한다', () => {
   assert.match(render('20261101', [], [], {cal: {}}), /표시할 내역이 없습니다/);
-  const failed = render('20261101', [], [], {err: 'offline'}); assert.match(failed, /직원 근태를 읽지 못했습니다/); assert.doesNotMatch(failed, /표시할 내역이 없습니다/);
+  const failed = render('20261101', [], [], {err: 'offline'}); assert.match(failed, /직원 근태를 조회하지 못했습니다/); assert.doesNotMatch(failed, /표시할 내역이 없습니다/);
 });
 test('달력 칸·칩·다음 일정은 날짜 상세로 연결된다', () => {
   assert.match(src, /data-drop-date="\$\{iso\}" data-act="calDay" data-v="\$\{d8\}"/);

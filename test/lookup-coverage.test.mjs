@@ -14,7 +14,7 @@ test('결재 표는 현재 탭의 이력 실패만 표시한다', () => {
   for (const tab of ['distWaiting', 'deptWaiting']) {
     S.apTab = tab;
     S.a.approval.lists[tab] = {docs: [{title: '예시'}]};
-    assert.match(html(), tab === 'distWaiting' ? /비슷한 이력 없음/ : /이력을 읽지 못함/);
+    assert.match(html(), tab === 'distWaiting' ? /비슷한 이력 없음/ : /이력을 (?:읽지|조회하지) 못/);
   }
 });
 
@@ -101,7 +101,7 @@ test('읽지 못한 쪽의 탭과 상세 창은 다시 읽고, 0건이라고 하
   const pane = read('wc/work/detail-pane.js');
   const docPane = runInNewContext(cut(pane, '  function docPane(', '  function actsFor(') + ';docPane', {
     S: {routing: {dist: [], dept: [], failed: ['dist']}, a: {approval: {lists: {}}}}, R: {approvalDisplayStatus: () => ({})}, esc: String, actsFor: () => '', ic: () => '', relatedQ: () => '', extractHtml: () => ''});
-  assert.match(docPane({}, 'distWaiting').body, /처리 이력을 읽지 못했습니다/);
+  assert.match(docPane({}, 'distWaiting').body, /처리 이력을 조회하지 못했습니다/);
   assert.match(docPane({}, 'deptWaiting').body, /비슷한 문서 0건/);
 });
 

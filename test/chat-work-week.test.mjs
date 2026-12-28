@@ -66,7 +66,7 @@ test('확정된 날이 없으면 주차별 근무시간과 같은 계산으로 �
 test('날짜별 확정 기록을 읽지 못해도 주차별 계산이 있으면 그 사실을 밝히고 답한다', async () => {
   const r = await run({month, days: [], daysError: '조회 실패'}, {today: '2026-11-18', week: () => ({total: 16, ot: 0, unsure: 0, end: '2026-11-17'})});
   assert.equal(r.ok, true);
-  assert.match(r.text, /근무시간은 16시간입니다\. .*확정 전 값입니다\. 날짜별 확정 기록은 읽지 못했습니다\.$/);
+  assert.match(r.text, /근무시간은 16시간입니다\. .*확정 전 값입니다\. 날짜별 확정 기록은 조회하지 못했습니다\.$/);
   assert.ok(!/인정 시간 없음|미확정/.test(r.text));
 });
 
@@ -91,7 +91,7 @@ test('월요일 근무 중에는 마친 날이 없다고 답하고, 지난주(la
 test('지난달이라 조회되지 않은 날이 있으면 확정 전 계산을 함께 말하고, 재단 휴일을 못 읽었으면 밝힌다', async () => {
   const r = await run({month, days: [day('20261201')]}, {today: '2026-12-01', week: () => ({total: 16, ot: 0, unsure: 0, end: '2026-12-01', noHol: true})});
   assert.match(r.text.split('\n')[0], /합계는 8시간입니다\(확정된 1일\)/);
-  assert.match(r.text.split('\n')[1], /근무시간은 16시간입니다\. .*재단 휴일 목록을 읽지 못해/);
+  assert.match(r.text.split('\n')[1], /근무시간은 16시간입니다\. .*재단 휴일 목록을 조회하지 못해/);
 });
 
 test('평일이 모두 확정돼도 기록이 아직 없는 주말 신청이 있으면 확정 전 계산을 함께 말한다', async () => {

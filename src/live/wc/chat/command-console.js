@@ -371,7 +371,7 @@
     const pre = plan.preset || {};
     const toChat = () => {
       if (typeof chatSend !== 'function') { toast('비서 대화를 열 수 없습니다.'); return; }
-      if (typeof chatState === 'function' && chatState().busy) { toast('비서가 답변을 만드는 중입니다. 끝난 뒤 다시 지시해 주세요.'); return; }
+      if (typeof chatState === 'function' && chatState().busy) { toast('비서가 답변을 만드는 중입니다. 완료 후 다시 지시해 주세요.'); return; }
       const from = S.view && S.view !== 'home' ? S.view : '';
       closeOverlay();
       if (go('home') === false) return;

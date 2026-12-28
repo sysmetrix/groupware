@@ -48,9 +48,9 @@
   }
   function calStatusHtml(mk, c) {
     const g = calGoogleBar(mk);
-    const s = c.busy && !c.data ? '<span class="muted" role="status"><span class="spin"></span> 이 달의 그룹웨어 일정을 읽는 중…</span>'
-      : c.err ? `<span class="err" role="status">이 달의 그룹웨어 일정을 읽지 못했습니다. 비어 있는 날도 일정이 있을 수 있습니다. <button type="button" class="btn sm" data-act="calSchedReload">다시 읽기</button></span>`
-        : c.data && !c.data.holidaysOk ? '<span class="muted" role="status">재단 휴일 목록을 읽지 못해 법정 공휴일만 표시했습니다. <button type="button" class="btn sm" data-act="calSchedReload">다시 읽기</button></span>' : '';
+    const s = c.busy && !c.data ? '<span class="muted" role="status"><span class="spin"></span> 이 달의 그룹웨어 일정을 조회 중…</span>'
+      : c.err ? `<span class="err" role="status">이 달의 그룹웨어 일정을 조회하지 못했습니다. 비어 있는 날도 일정이 있을 수 있습니다. <button type="button" class="btn sm" data-act="calSchedReload">다시 조회</button></span>`
+        : c.data && !c.data.holidaysOk ? '<span class="muted" role="status">재단 휴일 목록을 조회하지 못해 법정 공휴일만 표시했습니다. <button type="button" class="btn sm" data-act="calSchedReload">다시 조회</button></span>' : '';
     return s || g ? `<div class="bar cal-src">${s}${g}</div>` : '';
   }
 
@@ -84,12 +84,12 @@
       const on = calGoogleOn();
       if (on) gvLoad(mk);
       const s = on ? gvSlot(mk) : null;
-      return `<button type="button" class="btn sm ${on ? 'on' : ''}" data-act="calGoogle" aria-pressed="${on}">${ic('gcal')}구글 일정 함께 보기</button>${!s ? '' : s.err && !s.data ? `<span class="err" role="status">${esc(s.err)}</span><button type="button" class="btn sm" data-act="calGoogleReload">다시 읽기</button>` : `<span class="muted" role="status">${s.data ? '구글 일정 ' : ''}${gvStatHtml(mk).replace('data-act="gvReload"', 'data-act="calGoogleReload"')}</span>`}`;
+      return `<button type="button" class="btn sm ${on ? 'on' : ''}" data-act="calGoogle" aria-pressed="${on}">${ic('gcal')}구글 일정 함께 보기</button>${!s ? '' : s.err && !s.data ? `<span class="err" role="status">${esc(s.err)}</span><button type="button" class="btn sm" data-act="calGoogleReload">다시 조회</button>` : `<span class="muted" role="status">${s.data ? '구글 일정 ' : ''}${gvStatHtml(mk).replace('data-act="gvReload"', 'data-act="calGoogleReload"')}</span>`}`;
     }
     const on = calGoogleOn(), d = CAL_G.m[mk], miss = d ? d.unknownDates.length : 0;
     const note = !on ? '' : CAL_G.busy ? `<span class="muted" role="status"><span class="spin"></span> 구글 일정 ${CAL_G.busy.done}/${CAL_G.busy.total}일 읽는 중…</span>`
-      : CAL_G.err ? `<span class="err" role="status">${esc(CAL_G.err)}</span><button type="button" class="btn sm" data-act="calGoogleReload">다시 읽기</button>`
-        : d ? `<span class="muted" role="status">구글 일정 ${hhmm(new Date(d.at))} 읽음${miss ? ` · 읽지 못한 날 ${miss}일(${esc(gsyncDatesText(d.unknownDates.slice(0, 6)))}${miss > 6 ? ' 등' : ''})` : ''}</span><button type="button" class="btn sm ghost" data-act="calGoogleReload">다시 읽기</button>`
+      : CAL_G.err ? `<span class="err" role="status">${esc(CAL_G.err)}</span><button type="button" class="btn sm" data-act="calGoogleReload">다시 조회</button>`
+        : d ? `<span class="muted" role="status">구글 일정 ${hhmm(new Date(d.at))} 읽음${miss ? ` · 읽지 못한 날 ${miss}일(${esc(gsyncDatesText(d.unknownDates.slice(0, 6)))}${miss > 6 ? ' 등' : ''})` : ''}</span><button type="button" class="btn sm ghost" data-act="calGoogleReload">다시 조회</button>`
           : '<button type="button" class="btn sm" data-act="calGoogleReload">이 달 구글 일정 읽기</button>';
     return `<button type="button" class="btn sm ${on ? 'on' : ''}" data-act="calGoogle" aria-pressed="${on}">${ic('gcal')}구글 일정 함께 보기</button>${note}`;
   }

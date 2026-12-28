@@ -75,7 +75,7 @@ test('자동 새로고침은 보고 있는 사업 상세의 자료를 떠날 때
 });
 test('새해: 자료가 아직 없는 것과 읽기 실패를 다르게 말한다', () => {
   assert.match(homeBudgetLine({cards: homeBudgetCards([{project: 'P', rows: []}])}).text, /아직 그룹웨어에 없습니다/);
-  assert.match(homeBudgetLine({cards: homeBudgetCards([{project: 'P', error: 'X'}])}).text, /읽지 못했습니다/);
+  assert.match(homeBudgetLine({cards: homeBudgetCards([{project: 'P', error: 'X'}])}).text, /조회하지 못했습니다/);
   for (const f of ['budget-home.js', 'budget.js']) assert.match(read('wc/budget/' + f), /예산에 이 \$\{[^}]*'세목' : '단위사업'\}/);
 });
 test('전년도 비교: 못 읽은 사업이 있으면 합계를 견주지 않고, 자료 없는 해는 0원으로 보지 않는다', () => {

@@ -9,7 +9,7 @@ import {planFacts, planFactIndex} from '../src/live/briefing.mjs';
 const read = f => readFileSync(new URL('../src/live/wc/drafting/' + f, import.meta.url), 'utf8'), {planSpent} = DM;
 const row = (title, amount, state = 'done', docNo = '모의-1') => ({title, amount, state, docNo, date: '20260901'});
 
-test('지출결의서 합계: 같은 사업의 결재 끝난 것만 더하고, 진행 중은 건수만, 반려는 뺀다', () => {
+test('지출결의서 합계: 같은 사업의 결재 완료된 것만 더하고, 진행 중은 건수만, 반려는 뺀다', () => {
   const rows = [row('2026년「모의 별빛 사업」물품비 지급', 1000), row('2026년「모의 별빛 사업」성과공유회 홍보물 지급', 500), row('2026년「모의 별빛 사업」강사비 지급', 300, 'progress'), row('2026년「모의 별빛 사업」취소 건', 900, 'other'), row('2026년「모의 달빛 사업」물품비 지급', 7000)];
   const s = planSpent('2026년「모의 별빛 사업」운영계획', rows); assert.deepEqual([s.n, s.sum, s.wait, s.items.length], [2, 1500, 1, 2]);
   assert.equal(planSpent('2026년「모의 별빛 사업」성과공유회 운영계획', rows).sum, 500, '하위 행사는 그 이름까지 맞는 것만');
@@ -79,7 +79,7 @@ test('검토 창: 예산이 합계표·지출결의서와 다르거나 다른 �
   const z = dialog(); z.by['#rptBody'].value = '직접 쓴 본문'; z.by['#rptBody'].oninput(); z.say(false); z.by['#rptFile'].files = [hwpx([['Contents/section0.xml', xml()]])]; z.by['#rptFile'].onchange(); assert.equal(z.text(), '직접 쓴 본문', '직접 고친 본문은 묻고 바꾼다');
 });
 test('검토 창: 보고서가 없으면 결재된 지출결의서 합계를 재원 표시와 함께 적을 수 있다', () => {
-  const x = dialog({spent: {...SPENT, wait: 1}}); assert.match(x.html, /지출결의서 2건 합계 1,500원으로 적기/); assert.match(x.html, /결재 중이라 뺀 것 1건/);
+  const x = dialog({spent: {...SPENT, wait: 1}}); assert.match(x.html, /지출결의서 2건 합계 1,500원으로 적기/); assert.match(x.html, /결재 중 제외 1건/);
   x.btn('spent').onclick(); assert.match(x.text(), /소요예산: 금1,500원\(금일천오백원\) \[자부담\]/); assert.equal(dialog().btn('spent'), undefined);
 });
 test('글자를 키워도 창이 화면보다 커지지 않는다: 배율마다 --vz를 같은 값으로 두고 창 높이를 붙든다', () => {

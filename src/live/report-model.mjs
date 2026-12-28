@@ -98,8 +98,8 @@ export function reportPeriodSummary({docs = [], receipts = [], todos = [], deptD
       title: d.secret ? '비공개 문서' : rpClean(d.title || '(제목 없음)'),
       date: rpDash(d.date),
       kind: (DEPT_KIND.find(x => x.id === deptKind(d)) || {label: '기안'}).label,
-      project: d.task || d.group || '그 밖',
-      group: d.group || '그 밖',
+      project: d.task || d.group || '기타',
+      group: d.group || '기타',
       status: d.in ? '접수' : d.sent ? '발송' : '완료',
       docNo: d.secret ? '' : (d.no || ''),
       url: d.secret ? '' : (d.url || ''),
@@ -116,13 +116,13 @@ export function reportPeriodSummary({docs = [], receipts = [], todos = [], deptD
       p.count++; p.kinds[it.kind] = (p.kinds[it.kind] || 0) + 1; p.itemIds.push(it.id); byProj.set(it.project, p);
     }
     const projects = [...byProj.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-    const orgs = (g.orgs || []).filter(o => o.id !== '그 밖 기관').map(o => ({
+    const orgs = (g.orgs || []).filter(o => o.id !== '기타 기관').map(o => ({
       name: o.id,
       count: g.links.filter(l => l.a === 'o:' + o.id).reduce((s, l) => s + l.n, 0),
     })).sort((a, b) => b.count - a.count);
     return {
       scope: 'dept', gran, days, total: items.length, done: items.length, going: 0,
-      receiptN: items.filter(x => x.kind === '받음').length, todoDoneN: 0, personalN: 0, skippedPrivate,
+      receiptN: items.filter(x => x.kind === '접수').length, todoDoneN: 0, personalN: 0, skippedPrivate,
       buckets: makeBuckets(items), projects, kinds, orgs, items,
     };
   }
@@ -306,7 +306,7 @@ export function reportBuildStructured({
     const pickItems = onlyBasket ? sum.items.filter(x => bset.has(x.id)) : sum.items;
     const byGroup = new Map();
     for (const it of pickItems) {
-      const k = it.project || '그 밖';
+      const k = it.project || '기타';
       const arr = byGroup.get(k) || [];
       arr.push(it); byGroup.set(k, arr);
     }
@@ -351,7 +351,7 @@ export function reportBuildStructured({
     const m = (briefSummary && briefSummary.mine) || {};
     addSec('brief-sum', '오늘 업무 현황', [
       {id: 'bs:1', text: `내 처리·확인할 일 ${m.total ?? briefMineList.length}건 (급함 ${m.urgent ?? 0} · 할 일 ${m.todo ?? 0} · 확인 ${(m.check ?? 0) + (m.confirm ?? 0)}) · 참고 ${briefSummary?.ref ?? 0}건`},
-      ...(briefSummary && briefSummary.leaveRemaining !== undefined && briefSummary.leaveRemaining !== null ? [{id: 'bs:2', text: `남은 연차 ${fmtDays(briefSummary.leaveRemaining)}`}] : []),
+      ...(briefSummary && briefSummary.leaveRemaining !== undefined && briefSummary.leaveRemaining !== null ? [{id: 'bs:2', text: `잔여 연차 ${fmtDays(briefSummary.leaveRemaining)}`}] : []),
     ]);
     if (briefMineList.length) {
       addSec('brief-mine', '우선 처리할 일', briefMineList.slice(0, 20).map((x, i) => ({
@@ -537,7 +537,7 @@ export function reportNativeBriefing(a = {}, {mine = [], budgetRows = [], today 
   const events = (a.schedule && Array.isArray(a.schedule.events) ? a.schedule.events : []).slice(0, 8);
   const leave = a.leave || null;
   const att = a.attendance || null;
-  const headline = `처리·확인 ${m.total ?? mine.length}건 (급함 ${m.urgent ?? urgent.length} · 할 일 ${m.todo ?? 0} · 확인 ${(m.check ?? 0) + (m.confirm ?? 0)}) · 참고 ${s.ref ?? 0}건${leave && Number.isFinite(leave.remaining) ? ` · 남은 연차 ${fmtDays(leave.remaining)}` : ''}`;
+  const headline = `처리·확인 ${m.total ?? mine.length}건 (급함 ${m.urgent ?? urgent.length} · 할 일 ${m.todo ?? 0} · 확인 ${(m.check ?? 0) + (m.confirm ?? 0)}) · 참고 ${s.ref ?? 0}건${leave && Number.isFinite(leave.remaining) ? ` · 잔여 연차 ${fmtDays(leave.remaining)}` : ''}`;
   return {
     today: today || kstNow(new Date()).date,
     headline,

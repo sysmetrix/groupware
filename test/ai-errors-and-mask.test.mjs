@@ -74,10 +74,10 @@ test('근태 상신 결과: 제목이 같은 새 문서 하나일 때만 상신 
   const [ok] = await run(docs(T), ['1']);
   assert.equal(ok.verified, true); assert.equal(ok.status, 'success'); assert.match(ok.summary, /^상신 확인: /); assert.equal(ok.command, '근태 상신 확인: 휴가신청'); assert.equal(ok.target, '2026-12-30 연차');
   for (const [logs, why] of [
-    [await run(async () => { throw new Error('x'); }, ['1']), /읽지 못했습니다/],
+    [await run(async () => { throw new Error('x'); }, ['1']), /조회하지 못했습니다/],
     [await run(docs(), ['1']), /찾지 못했습니다/],
     [await run(docs('다른 문서'), ['1']), /이 신청인지 확인하지 못했습니다/],
-    [await run(docs(T), null), /방금 올린 것인지 알 수 없습니다/],
+    [await run(docs(T), null), /방금 상신한 것인지 알 수 없습니다/],
     [await run(docs(T, T), ['1']), /2건이라/],
     [await run(docs('제목 모름'), ['1'], {title: ''}), /이 신청인지 확인하지 못했습니다/],
     [await run(null, ['1'], {noGw: true}), /조회할 수 없었습니다/]]) {

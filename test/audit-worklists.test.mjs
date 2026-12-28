@@ -26,7 +26,7 @@ function setup() {
   const TD = {complete: true, list: [], q: '', imp: 'all', sort: 'smart', doneSpan: 'all'};
   const visibleActions = () => S.a.actions;
   const isMine = x => x.scope !== 'ref';
-  const STATE_NAME = {wait: '기다리는 중', todo: '할 일', urgent: '급함', check: '확인', confirm: '끝났는지 확인'};
+  const STATE_NAME = {wait: '대기 중', todo: '할 일', urgent: '급함', check: '확인', confirm: '종결 여부 확인'};
   const c = {
     todoRow: (t, o) => '<div data-pick="' + !!(o && o.pick) + '">' + t.title + '</div>',
     S, TD, visibleActions, isMine, stateOf: x => x.state, queue: visibleActions,
@@ -50,10 +50,10 @@ test('Home separates personal deadlines from the groupware process/check count',
     {id: '3', title: '다음 주', due: '2026-11-30'}, {id: '4', title: '언젠가', due: ''},
   ];
   const html = c.homeTopHtml(c.homeData());
-  // v1.23: 건수는 '오늘 현황'의 할 일 줄에 출처별로 따로 쓴다(한 숫자로 합치지 않음). 먼저 할 일은 그룹웨어 급함이 개인 오늘 마감보다 먼저다.
-  assert.match(html, /그룹웨어 처리·확인 14건\(바로 처리 1\) · 기다리는 중 1건 · 개인 오늘 마감 2건/);
-  assert.doesNotMatch(html, /기한 지남 0건/, 'v1.81.2: 전체를 확인한 0건은 쓰지 않는다');
-  assert.match(html, /먼저 할 일 · 그룹웨어/);
+  // v1.23: 건수는 '오늘 현황'의 할 일 줄에 출처별로 따로 쓴다(한 숫자로 합치지 않음). 우선 처리은 그룹웨어 급함이 개인 오늘 마감보다 먼저다.
+  assert.match(html, /그룹웨어 처리·확인 14건\(즉시 처리 1\) · 대기 중 1건 · 개인 오늘 마감 2건/);
+  assert.doesNotMatch(html, /기한 경과 0건/, 'v1.81.2: 전체를 확인한 0건은 쓰지 않는다');
+  assert.match(html, /우선 처리 업무 · 그룹웨어/);
   assert.doesNotMatch(html, /처리·확인 14건 보기/, '홈에서 같은 숫자는 한 번만');
   assert.match(html, /내 결재가 대기 중입니다 · 확인된 기한 없음<br>다음: 결재하기/);
   assert.match(c.vToday(), /<h1>할 일<\/h1>그룹웨어 처리·확인 14건/);
@@ -61,7 +61,7 @@ test('Home separates personal deadlines from the groupware process/check count',
   assert.match(c.vToday(), /그룹웨어 처리·확인 14건.*개인 ToDo 제외/);
   c.S.todoSrc = 'all';
   c.TD.list[0].due = '2026-11-23';
-  assert.match(c.homeTopHtml(c.homeData()), /개인 오늘 마감 1건 · 개인 기한 지남 1건/);
+  assert.match(c.homeTopHtml(c.homeData()), /개인 오늘 마감 1건 · 개인 기한 경과 1건/);
   c.S.filter.level = 'wait';
   assert.equal(c.todayQueue().map(x => x.key).join(','), '대기 중');
 });
@@ -72,10 +72,10 @@ test('partial groupware and personal lists do not imply definitive empty results
   c.TD.complete = false;
   assert.match(c.vToday(), /확인된 그룹웨어 처리·확인 0건/);
   assert.match(c.queueRows(), /전체 목록을 확인할 수 없습니다/);
-  assert.match(c.homeTopHtml(c.homeData()), /개인 확인된 오늘 마감 0건 · 기한 지남 0건 · 전체 목록 확인 불가/);
+  assert.match(c.homeTopHtml(c.homeData()), /개인 확인된 오늘 마감 0건 · 기한 경과 0건 · 전체 목록 확인 불가/);
   assert.match(c.todoTimelineHtml(), /전체 목록을 확인할 수 없습니다/);
   c.TD.list = null; c.TD.err = 'ToDo 조회 실패';
-  assert.match(c.homeTopHtml(c.homeData()), /개인 할 일을 읽지 못했습니다/);
+  assert.match(c.homeTopHtml(c.homeData()), /개인 할 일을 조회하지 못했습니다/);
 });
 
 test('할 일 목록은 출처와 마감을 구분하고 필터 밖 선택을 일괄 처리하지 않는다', () => {
@@ -84,12 +84,12 @@ test('할 일 목록은 출처와 마감을 구분하고 필터 밖 선택을 �
   c.TD.list = [{title:'지난 건', due:'2026-11-23'}, {title:'오늘 건', due:day}, {title:'날짜 없는 건'}, {title:'끝낸 건', due:day, done:true}];
   c.S.multi.add('일반 문서'); c.S.multi.add('긴급 문서'); c.S.filter.level = 'urgent';
   const html = c.vToday();
-  assert.match(html, /그룹웨어 · 급함[\s\S]*개인 · 기한 지남[\s\S]*지난 건[\s\S]*개인 · 오늘 마감[\s\S]*오늘 건/);
+  assert.match(html, /그룹웨어 · 급함[\s\S]*개인 · 기한 경과[\s\S]*지난 건[\s\S]*개인 · 오늘 마감[\s\S]*오늘 건/);
   assert.doesNotMatch(html, /날짜 없는 건|끝낸 건|일반 문서/);
   assert.match(html, /1건 선택됨/); assert.deepEqual([...c.S.multi], ['긴급 문서']);
   assert.match(html, /검색·필터 초기화/); assert.match(html, /그룹웨어 하나씩 처리/);
   c.S.a.actions = []; c.TD.list = null; c.TD.err = '통신 오류';
-  assert.match(c.queueRows(), /개인 ToDo를 읽지 못해/);
+  assert.match(c.queueRows(), /개인 ToDo를 조회하지 못해/);
   assert.doesNotMatch(c.queueRows(), /조회된 할 일이 없습니다|그룹웨어 하나씩 처리/);
 });
 
@@ -98,7 +98,7 @@ test('선택 막대는 그룹웨어·개인 선택을 나눠 보여 주고, 화�
   c.S.a.actions = [action('긴급 문서', 'urgent', {type: 'doc'})];
   c.TD.list = [{id:'1', title:'지난 건', due:'2026-11-23'}, {id:'2', title:'다음 달', due:'2026-12-30'}];
   const html = c.queueRows();
-  assert.equal((html.match(/data-pick="true"/g) || []).length, 2, '개인 줄은 모두 선택할 수 있다');
+  assert.equal((html.match(/data-pick="true"/g) || []).length, 2, '개인 줄은 전체 선택할 수 있다');
   c.S.multi = new Set(['긴급 문서', 'td:1']);
   let bar = c.batchBar();
   assert.match(bar, /2건 선택됨 \(그룹웨어 1 · 개인 1\)/); assert.match(bar, /data-act="batchTdDone"/); assert.match(bar, /data-act="batchTdLater"/); assert.match(bar, /선택한 그룹웨어 업무에만 적용/);
@@ -106,7 +106,7 @@ test('선택 막대는 그룹웨어·개인 선택을 나눠 보여 주고, 화�
   assert.doesNotMatch(bar, /batchFocus|batchSnooze|batchCsv/); assert.match(bar, /1건 선택됨/);
   c.S.multi = new Set(['td:1', 'td:999', '없는 업무']); c.batchBar();
   assert.deepEqual([...c.S.multi], ['td:1'], '목록에 없는 선택은 일괄 처리 대상에서 뺀다');
-  c.S.filter.level = 'urgent'; c.S.multi = new Set(['td:2']); assert.equal(c.batchBar(), '', '긴급 거르기에서 안 보이는 개인 선택은 뺀다');
+  c.S.filter.level = 'urgent'; c.S.multi = new Set(['td:2']); assert.equal(c.batchBar(), '', '긴급 필터에서 안 보이는 개인 선택은 뺀다');
 });
 
 test('approval keeps workflow/history routing keys and gives open buttons document names', () => {
@@ -138,7 +138,7 @@ test('approval keeps workflow/history routing keys and gives open buttons docume
   assert.doesNotMatch(html, /받은 날|data-act="focusList"/);
   for (const id of ['1', '2']) assert.ok(html.includes('data-kind="submitted" data-id="' + id + '" aria-label="열기: 문서 &quot;가&quot; · DOC-' + id + '"'));
   c.S.apTab = 'deptWaiting';
-  assert.match(c.vApproval(), /결재 목록을 읽지 못했습니다/);
+  assert.match(c.vApproval(), /결재 목록을 조회하지 못했습니다/);
 });
 
 test('approval v1.134: sticky head, auto-continue sentinel, compact menu chips', () => {
@@ -163,7 +163,7 @@ test('approval v1.134: sticky head, auto-continue sentinel, compact menu chips',
   assert.doesNotMatch(c.vApproval(), /apMoreEnd/, '다 불러왔으면 끝점도 없다');
 });
 
-test('총건수를 모르는 결재 목록도 다시 읽기에 실패하면 재시도할 수 있다', () => {
+test('총건수를 모르는 결재 목록도 다시 조회에 실패하면 재시도할 수 있다', () => {
   const c = setup();
   c.S.apTab = 'submitted'; c.S.apTabPinned = true;
   c.lists.submitted = {docs: [doc('1')], total: null};
@@ -196,7 +196,7 @@ test('approval v1.137: department box looks like my submitted list, and has sear
   assert.match(html, /표다미 · 전략경영실/, '생산문서는 기안자·부서');
   assert.match(html, /부천시장\/청년청소년과 → 표다미/, '접수문서는 보낸 곳 → 담당');
   assert.match(html, /ap-chip ap-c-done.*결재완료/s);
-  assert.match(html, /aria-label="문서 구분으로 거르기".+생산문서<span class="c">1<\/span>.+접수문서<span class="c">1<\/span>/s, '생산·접수 막대와 거르기');
+  assert.match(html, /aria-label="문서 구분 필터".+생산문서<span class="c">1<\/span>.+접수문서<span class="c">1<\/span>/s, '생산·접수 막대와 필터');
   assert.match(html, /<th>작성일<\/th>/); assert.match(html, /id="apQuery"[^>]*placeholder="키워드로 찾기/); assert.match(html, /data-act="apFToggle"[^>]*aria-expanded="false"/);
   c.S.apStatus = {departmentDocs: 'recv'};
   html = c.vApproval(); assert.match(html, /접수 2/); assert.doesNotMatch(html, /생산 1<\/div>/);
@@ -208,7 +208,7 @@ test('approval v1.137: department box looks like my submitted list, and has sear
   await c.apSearch('건강검진');
   assert.equal(JSON.stringify(calls[0]), JSON.stringify(['departmentDocs', 1, {query: '건강검진', filters: {}, from: '', to: '', days: 1095}]));
   html = c.vApproval(); assert.match(html, /키워드 “건강검진” · 그룹웨어 부서문서함 전체에서.*<b>1건<\/b>/s); assert.match(html, /생산 9/); assert.doesNotMatch(html, /생산 1</);
-  assert.match(html, /data-act="apFReset">검색 지우기/);
+  assert.match(html, /data-act="apFReset">검색 초기화/);
   await c.apSearch(''); html = c.vApproval(); assert.match(html, /생산 1/); assert.doesNotMatch(html, /apFReset/);
   // 다른 탭은 불러온 문서 안에서 거른다(서버 호출 없음)
   c.S.apTab = 'viewing'; c.lists.viewing = {docs: [{...doc('1'), title: '휴가 신청'}, {...doc('2'), title: '출장 보고'}], total: 2};
@@ -260,7 +260,7 @@ test('approval v1.139: detail search panel for submitted/department docs', async
   assert.equal(c.S.apFOpen, false, '조회하면 칸은 접히고 조건 요약이 나온다');
   html = c.vApproval();
   assert.match(html, /기간 2026-01-01 ~ \d{4}-\d{2}-\d{2} · 제목 “결의” · 결재완료 · 그룹웨어 상신문서 전체에서.*<b>26건<\/b>/s);
-  assert.match(html, /지급 결의/); assert.doesNotMatch(html, /문서 &quot;가&quot;/); assert.match(html, /조건 바꾸기/); assert.match(html, /<span class="c">3<\/span>/, '조건 개수 표시(기간·제목·상태)');
+  assert.match(html, /지급 결의/); assert.doesNotMatch(html, /문서 &quot;가&quot;/); assert.match(html, /조건 변경/); assert.match(html, /<span class="c">3<\/span>/, '조건 개수 표시(기간·제목·상태)');
   // 같은 조건을 다시 돌리면 5분 안에는 서버를 다시 부르지 않는다
   await c.apSearch(''); await c.apFGo(); assert.equal(calls.length, 1, '캐시');
   // 이어불러오기도 같은 조건을 쓴다
@@ -291,14 +291,14 @@ test('recent Mail scope and one-step ad filtering preserve partial results', () 
   assert.doesNotMatch(c.vMail(), /메일이 없습니다/);
 });
 
-test('메일 화면 첫 필터: 안 읽은 메일이 있으면 안 읽음, 없으면 전체, 고른 뒤에는 바뀌지 않는다', () => {
+test('메일 화면 첫 필터: 미확인 메일이 있으면 미확인, 없으면 전체, 고른 뒤에는 바뀌지 않는다', () => {
   const read = mail('읽음 A'); read.seen = true;
-  // 1) 안 읽은 메일이 있다 → 안 읽음
+  // 1) 미확인 메일이 있다 → 미확인
   let c = setup(), m = c.S.raw.data.mail;
   m.inbox.records = [mail('새 메일'), read]; c.S.mailFilter = 'unread'; c.S.mailFilterAuto = true;
   let html = c.vMail(); assert.equal(c.S.mailFilter, 'unread'); assert.equal(c.S.mailFilterAuto, false);
   assert.match(html, /data-uid="새 메일"/); assert.doesNotMatch(html, /data-uid="읽음 A"/);
-  // 2) 안 읽은 메일이 없다 → 최근 전체
+  // 2) 미확인 메일이 없다 → 최근 전체
   c = setup(); m = c.S.raw.data.mail; m.inbox.records = [read, {...read, uid: '읽음 B', seen: true}]; c.S.mailFilter = 'unread'; c.S.mailFilterAuto = true;
   html = c.vMail(); assert.equal(c.S.mailFilter, 'all'); assert.match(html, /data-uid="읽음 A"/); assert.match(html, /data-uid="읽음 B"/);
   // 3) 한 번 정해지면 그 뒤 새 메일이 와도 고정(보는 중 목록이 갑자기 바뀌지 않음)

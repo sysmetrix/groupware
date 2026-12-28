@@ -157,7 +157,7 @@ export function gviewSearch(events, q) {
 /** 새 일정 입력 확인. 반환 {ok, error} 또는 {ok:true, allDay, dates}(구글 일정 작성 주소의 dates 값) */
 export function gviewNewCheck({title = '', start = '', end = '', from = '', to = '', allDay = false} = {}) {
   const s = String(start).replace(/-/g, ''), e = String(end || start).replace(/-/g, '');
-  if (!String(title).trim()) return {ok: false, error: '제목을 적어 주세요.', field: 'title'};
+  if (!String(title).trim()) return {ok: false, error: '제목을 입력해 주세요.', field: 'title'};
   if (!/^\d{8}$/.test(s) || !/^\d{8}$/.test(e)) return {ok: false, error: '날짜를 골라 주세요.', field: 'start'};
   if (e < s) return {ok: false, error: '끝나는 날이 시작하는 날보다 빠릅니다.', field: 'end'};
   if (allDay) { const d = gsyncDates(s, e); return d ? {ok: true, ...d} : {ok: false, error: '날짜를 확인해 주세요.', field: 'start'}; }

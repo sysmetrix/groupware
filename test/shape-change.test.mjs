@@ -54,5 +54,5 @@ test('비서: 아직 없는 새해 예산은 0원이라 하지 않고, 작년 �
   const fail = await run('모의비 잔액', {year: 2027, projects: [{project: 'A', name: '사업', rows: [], error: 'TIMEOUT'}], empty: [], names: {}});
   assert.doesNotMatch(fail.r.text, /아직 그룹웨어에 없습니다/, '읽지 못한 것을 없다고 하지 않는다');
   const last = await run('작년 예산 얼마 썼어', {year: 2026, projects: [{project: 'A', name: '사업', rows}], empty: [], names: {}});
-  assert.equal(last.asked[0].year, 2026); assert.match(last.r.text, /^2026년 자료입니다\. 조회된 사업 1개 합계: 예산 1000원 · 집행 250원\(25%\)/); assert.match(last.r.text, /작년에 끝난 사업은 빠졌을 수/);
+  assert.equal(last.asked[0].year, 2026); assert.match(last.r.text, /^2026년 자료입니다\. 조회된 사업 1개 합계: 예산 1000원 · 집행 250원\(25%\)/); assert.match(last.r.text, /작년에 종료된 사업은 빠졌을 수/);
 });

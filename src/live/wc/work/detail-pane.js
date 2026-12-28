@@ -215,7 +215,7 @@
     w.close = function () {
       if (!live()) return nativeClose.call(w);
       S.pane.dirty = false; delete S.pane.previewBack; S.pane.url = ''; S.pane.expanded = false; S.pane.tall = false; render();
-      toast('그룹웨어 화면이 닫혔습니다. 처리 결과는 목록을 새로 읽어 확인합니다.');
+      toast('그룹웨어 화면이 닫혔습니다. 처리 결과는 목록을 새로 조회해 확인합니다.');
       setTimeout(() => { try { refresh({silent: true}); } catch {} }, 1200);
     };
   }
@@ -300,7 +300,7 @@
       if (x.type === 'doc') return docPane(findDoc(x.ref.kind, x.ref.docId) || {title: x.title, url: x.url, docId: x.ref.docId}, x.ref.kind, x, why);
       if (x.type === 'mail') return mailPane(findMail(x.ref.box, x.ref.uid) || mailStub(x.ref), x, why);
       if (x.type === 'notice') return {title: x.title, url: x.url, body: `${why}<div class="kv"><b>구분</b><span>${esc(x.kind)}</span><b>작성</b><span>${esc(x.detail)}</span><b>등록</b><span>${esc(x.when)}</span></div><div class="mail-unread-bar u-mt-8px"><span class="mail-unread-t">원문 열람 시 읽음 처리 · 조회수 반영</span></div>${actsFor(x.url, {key: x.key, q: relatedQ(x.title), title: x.title, unread: true, what: '게시글'})}<div class="box" id="extract">${extractHtml()}</div>`};
-      if (x.type === 'attendance') return {title: x.title, url: x.url, body: `<div class="kv"><b>그룹웨어 기록</b><span>${esc(x.att ? `${x.att.result}${x.att.status ? `(${x.att.status})` : ''}${x.att.item ? ` · ${x.att.item}` : ''}` : x.detail)}</span>${(() => { if (GW.teamPlanned) loadApps().catch(() => {}); const ai = x.ref && x.ref.date ? myAppInfos(String(x.ref.date).replace(/-/g, '')) : null; return ai && ai.length ? `<b>신청 내용</b><span>${appInfoHtml(ai)}</span>` : ''; })()}<b>알아 둘 것</b><span>${esc(x.context || x.detail)}</span></div><div class="muted">${x.att && x.att.nonWork && !/연장근무/.test(x.att.item || '') ? `근무일이 아닌 날의 휴일근무·시간외 신청일이라 출근·퇴근 지문 기록을 확인해 주세요.` : `시간외 신청일의 퇴근 지문 기록을 확인해 주세요.`} 이 화면의 확인 표시는 그룹웨어 기록을 변경하지 않습니다.</div>${actsFor(x.url, {key: x.key, title: '근태신청', primaryLabel: '근태신청 화면 열기', extra: `<button class="btn" data-act="markDone" data-k="${esc(x.key)}">${ic('check')}확인했습니다</button>`})}<div class="acts u-mt-4px"><button class="btn sm ghost" data-act="goAttendanceDay" data-v="${esc(x.ref.date)}">${ic('cal')}근태 달력에서 이 날 보기</button></div>`};
+      if (x.type === 'attendance') return {title: x.title, url: x.url, body: `<div class="kv"><b>그룹웨어 기록</b><span>${esc(x.att ? `${x.att.result}${x.att.status ? `(${x.att.status})` : ''}${x.att.item ? ` · ${x.att.item}` : ''}` : x.detail)}</span>${(() => { if (GW.teamPlanned) loadApps().catch(() => {}); const ai = x.ref && x.ref.date ? myAppInfos(String(x.ref.date).replace(/-/g, '')) : null; return ai && ai.length ? `<b>신청 내용</b><span>${appInfoHtml(ai)}</span>` : ''; })()}<b>참고 사항</b><span>${esc(x.context || x.detail)}</span></div><div class="muted">${x.att && x.att.nonWork && !/연장근무/.test(x.att.item || '') ? `근무일이 아닌 날의 휴일근무·시간외 신청일이라 출근·퇴근 지문 기록을 확인해 주세요.` : `시간외 신청일의 퇴근 지문 기록을 확인해 주세요.`} 이 화면의 확인 표시는 그룹웨어 기록을 변경하지 않습니다.</div>${actsFor(x.url, {key: x.key, title: '근태신청', primaryLabel: '근태신청 화면 열기', extra: `<button class="btn" data-act="markDone" data-k="${esc(x.key)}">${ic('check')}확인했습니다</button>`})}<div class="acts u-mt-4px"><button class="btn sm ghost" data-act="goAttendanceDay" data-v="${esc(x.ref.date)}">${ic('cal')}근태 달력에서 이 날 보기</button></div>`};
       if (x.type === 'conflict') return {title: x.title, url: x.url, body: `${why}<div class="box warn"><b>휴가일 마감</b> ${esc(x.detail)}</div>${actsFor(x.url, {key: x.key, title: x.title})}`};
       return {title: x.title, url: x.url, body: `${why}<div class="kv"><b>구분</b><span>${esc(x.area)} · ${esc(x.kind)}</span><b>내용</b><span>${esc(x.detail)}</span></div>${actsFor(x.url, {key: x.key, title: x.title})}`};
     }
@@ -331,7 +331,7 @@
     if (['distWaiting', 'deptWaiting'].includes(kind)) {
       const label = kind === 'distWaiting' ? '배부 추천' : '접수 추천 담당자';
       if (!S.routing) recBox = `<div class="box tip"><b>${label}</b> <button class="btn sm" data-act="reloadRouting">처리 이력 읽고 추천 받기</button></div>`;
-      else if (S.routing.failed?.includes(kind === 'distWaiting' ? 'dist' : 'dept')) recBox = `<div class="box warn"><b>${label}</b> 처리 이력을 읽지 못했습니다. <button class="btn sm" data-act="reloadRouting">다시 읽기</button></div>`;
+      else if (S.routing.failed?.includes(kind === 'distWaiting' ? 'dist' : 'dept')) recBox = `<div class="box warn"><b>${label}</b> 처리 이력을 조회하지 못했습니다. <button class="btn sm" data-act="reloadRouting">다시 조회</button></div>`;
       else {
         const grp = rec && rec.group;
         recBox = `<div class="box tip"><b>${label}</b> <span class="muted">최근 180일 비슷한 문서 ${rec ? rec.similar : 0}건 기준</span>${grp ? `<div style="margin:4px 0">가장 비슷한 지난 문서는 <b>${grp.targets.length}곳</b>에 함께 ${kind === 'distWaiting' ? '배부' : '접수'}: ${esc(grp.targets.join(', '))}<div class="muted">${esc(grp.title)} · ${esc(grp.from)} · ${esc(String(grp.date).slice(0, 10))}</div></div>` : ''}${rec && rec.length ? rec.map(r => `<div>${esc(r.name)} <span class="pill ${r.level === '높음' ? 'ok' : 'low'}">${r.level === '높음' ? '가능성 높음' : '가능성 낮음'}</span><span class="muted">비슷한 ${r.of}건 중 ${r.count}건 · ${esc(r.reasons.join(', '))}</span>${r.examples[0] ? `<div class="muted">예: ${esc(r.examples[0].title)} (${esc(String(r.examples[0].date).slice(0, 10))})</div>` : ''}</div>`).join('') : '<div class="muted">제목 주제가 겹치는 처리 이력이 없습니다.</div>'}</div>`;
@@ -356,7 +356,7 @@
       const meta = it.type === 'doc' ? `<b>문서번호</b><span>${esc(it.docNo)}</span><b>양식</b><span>${esc(it.form)}</span><b>기안</b><span>${esc(it.dept)} ${esc(it.drafter)}</span><b>일자</b><span>${esc(ymd8(it.date))}</span>` : `<b>게시판</b><span>${esc(it.catTitle)}</span><b>작성</b><span>${esc(it.writer)}</span><b>등록</b><span>${esc(it.date)}</span>`;
       return {title: it.title, url: it.url, body: `<div class="kv">${meta}<b>첨부</b><span>${it.files.map(f => esc(f.name)).join('<br>') || '-'}</span></div>${it.type === 'board' && dl.length ? `<div class="box tip"><b>본문 기한</b> ${dl.map(d => `<span class="pill ${d.dday <= 1 ? 'solid' : 'medium'}" title="${esc(d.context)}">${esc(d.date.slice(5))} ${ddayText(d.dday)}</span>`).join('')}</div>` : ''}${it.type === 'board' ? `<div class="box"><b>본문 미리보기</b> <span class="muted">열람 기록 없음</span><div class="pv">${hl((it.text || it.snippet || '').slice(0, 4000), kw)}</div></div>` : ''}${actsFor(it.url, {q: relatedQ(it.title), title: it.title})}<div id="caseFlow"></div><div class="box" id="extract">${extractHtml()}</div>`};
     }
-    if (it.type === 'file') return {title: it.name, url: it.url, body: `<div class="kv"><b>출처</b><span>${esc(it.parent)}</span><b>올린 사람</b><span>${esc(it.owner)}</span><b>일자</b><span>${esc(it.date)}</span><b>크기</b><span>${won(it.size)} B</span></div>${actsFor(it.url, {q: relatedQ(it.parent), title: it.name})}<div class="box tip">첨부파일 미리보기(그룹웨어 문서 뷰어)가 열립니다.</div>`};
+    if (it.type === 'file') return {title: it.name, url: it.url, body: `<div class="kv"><b>출처</b><span>${esc(it.parent)}</span><b>기안자</b><span>${esc(it.owner)}</span><b>일자</b><span>${esc(it.date)}</span><b>크기</b><span>${won(it.size)} B</span></div>${actsFor(it.url, {q: relatedQ(it.parent), title: it.name})}<div class="box tip">첨부파일 미리보기(그룹웨어 문서 뷰어)가 열립니다.</div>`};
     if (it.type === 'mail') return mailPane({uid: it.uid, box: it.box || 'INBOX', subject: it.subject, from: it.from, fromEmail: '', date: it.date || '', preview: it.snippet || '', stub: true}, null, '');
     return {title: it.title || it.name, url: '', body: `<div class="box">${esc(it.snippet || '')}</div>`};
   }
@@ -492,7 +492,7 @@
         openUrl(c.readUrl, {title: `메일: ${m.subject}`, unread: marksRead(x), what});
         return;
       }
-      if (!m.seen && !(typeof readMarkOk === 'function' ? readMarkOk : confirm)(m.stub ? '최근 목록에 없는 메일이라 읽었는지 알 수 없습니다. 열면 그룹웨어에 읽음으로 표시됩니다. 열까요?' : '아직 읽지 않은 메일입니다. 메일을 열면 그룹웨어에 읽음으로 표시됩니다. 열까요?')) return;
+      if (!m.seen && !(typeof readMarkOk === 'function' ? readMarkOk : confirm)(m.stub ? '최근 목록에 없는 메일이라 읽었는지 알 수 없습니다. 열면 그룹웨어에 읽음으로 표시됩니다. 열까요?' : '미확인 메일입니다. 메일을 열면 그룹웨어에 읽음으로 표시됩니다. 열까요?')) return;
       try {
         await loadMailDetail(m, true);
         const det = S.mailDet && S.mailDet[m.uid];
@@ -511,7 +511,7 @@
     const d = x && x.type === 'doc' ? findDoc(x.ref?.kind, x.ref?.docId) : null;
     if (d && d.unread && !(typeof readMarkOk === 'function' ? readMarkOk : confirm)('아직 열람하지 않은 문서입니다. 새 창으로 열면 열람으로 기록됩니다. 열까요?')) return;
     const m = x && x.type === 'mail' ? findMail(x.ref?.box, x.ref?.uid) : null;
-    if (m && !m.seen && !(typeof readMarkOk === 'function' ? readMarkOk : confirm)('아직 읽지 않은 메일입니다. 새 창으로 열면 그룹웨어에 읽음으로 표시됩니다. 열까요?')) return;
+    if (m && !m.seen && !(typeof readMarkOk === 'function' ? readMarkOk : confirm)('미확인 메일입니다. 새 창으로 열면 그룹웨어에 읽음으로 표시됩니다. 열까요?')) return;
     window.open(cleanUrl, '_blank', 'noopener');
   }
   // ---------- Smart Auto-Submission & Auto-Fill Service Engine ----------

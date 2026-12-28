@@ -24,7 +24,7 @@ test('사전점검: 한글 본문을 읽다 예외가 나면 비어 있다고 �
     return ctx.f(f, {title: '제목', body: {text: '새 본문'}});
   };
   const msg = await mk({GetFieldText() { throw new Error('not ready'); }});
-  assert.match(msg, /본문을 읽지 못했습니다.*덮어쓰지 않으려고 멈췄습니다/);
+  assert.match(msg, /본문을 조회하지 못했습니다.*덮어쓰지 않으려고 멈췄습니다/);
 });
 test('사전점검: 본문 필드가 없는 표 양식은 읽기 예외가 나도 비어 있는 것으로 보고 진행한다', async () => {
   const src = rd('drafting/draft-engine.js');
@@ -39,7 +39,7 @@ test('사전점검: 본문 필드가 없는 표 양식은 읽기 예외가 나�
   const noField = {FieldExist: () => false, GetFieldText() { throw new Error('no field'); }};
   assert.equal(await run(noField), '', '필드가 없으면 진행');
   const hasField = {FieldExist: () => true, GetFieldText() { throw new Error('not ready'); }};
-  assert.match(await run(hasField), /본문을 읽지 못했습니다/, '필드가 있는데 못 읽으면 멈춤');
+  assert.match(await run(hasField), /본문을 조회하지 못했습니다/, '필드가 있는데 못 읽으면 멈춤');
   const noApi = {GetFieldText() { throw new Error('x'); }};
-  assert.match(await run(noApi), /본문을 읽지 못했습니다/, 'FieldExist 를 못 쓰면 안전한 쪽(멈춤)');
+  assert.match(await run(noApi), /본문을 조회하지 못했습니다/, 'FieldExist 를 못 쓰면 안전한 쪽(멈춤)');
 });

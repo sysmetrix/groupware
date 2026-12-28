@@ -317,7 +317,7 @@
     const closed = !!(await waitFor(() => !dlgOf(d), 5000, 60));
     if (!guardLive(guard)) return guardStopped();
     if (!closed) return giveUp('결재라인 창이 닫히지 않아 반영을 확인하지 못했습니다(직접 지정 필요).');
-    if (!members) return {ok: false, detail: `“${name}” 결재선을 넣었지만 내 결재라인 목록을 읽지 못해 결재자를 대조하지 못했습니다. 결재란을 직접 확인하세요`};
+    if (!members) return {ok: false, detail: `“${name}” 결재선을 넣었지만 내 결재라인 목록을 조회하지 못해 결재자를 대조하지 못했습니다. 결재란을 직접 확인하세요`};
     // 결재란(본문 서식의 approver1~8 칸)에 실제로 들어간 직위도 다시 읽는다. 지출결의서 결재 창(ERP 연동)처럼 한글 결재란이 없으면 대조를 마친 결재선 표를 보여 준다(v1.76)
     const hasHwp = (() => { try { return !!d.querySelector(GW_SEL.hwpFrame)?.contentWindow?.HwpCtrl; } catch { return false; } })();
     const readSeq = () => { const out = []; try { const H = d.querySelector(GW_SEL.hwpFrame).contentWindow.HwpCtrl; for (let i = 1; i <= 8; i++) { const v = String(H.GetFieldText('approver' + i) || '').trim(); if (v) out.push(v); } } catch {} return out; };
@@ -346,7 +346,7 @@
     const t = d.querySelector(GW_SEL.draftTitle); let body = '', bodyReadFail = false; try { body = String(ctrl.GetFieldText('_F_CONTENTS_') || '').trim(); } catch { bodyReadFail = bodyFieldPresent(ctrl); }
     // v1.173: 본문 필드가 있는데 읽지 못한 것을 '비어 있음'으로 보면 이미 쓴 내용을 확인 없이 덮어쓸 수 있다. 읽지 못하면 멈춘다.
     // 본문 필드가 없는 표 양식(물품매입품의 등)은 읽을 것이 없으므로 비어 있는 것으로 보고 그대로 진행한다.
-    if (bodyReadFail) return '한글 편집기의 본문을 읽지 못했습니다. 기존 내용을 덮어쓰지 않으려고 멈췄습니다. 잠시 후 다시 시도하세요.';
+    if (bodyReadFail) return '한글 편집기의 본문을 조회하지 못했습니다. 기존 내용을 덮어쓰지 않으려고 멈췄습니다. 잠시 후 다시 시도하세요.';
     const want = String((spec.body && spec.body.text) || '').replace(/\r\n?/g, '\n').trim();
     // 본문이 이미 있으면 바꿔 넣을 본문이 있든 없든 앱 확인창으로 묻는다(같은 본문을 다시 넣는 경우와 비서가 막 연 양식의 예시 글은 제외, 판단: R.draftOverwriteCheck). 확인창을 보는 동안 내용이 바뀌면 덮어쓰지 않는다.
     const w0 = f.contentWindow || {}, t0 = t ? t.value : '', chk = R.draftOverwriteCheck({curTitle: t0, curBody: body, newTitle: spec.title, newBody: want, filled: !!w0.__wcFilled, base: S.pane && S.pane.dirty ? null : (w0.__wcBase || null)}); if (!chk.ask) return '';
