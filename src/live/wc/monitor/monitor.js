@@ -242,7 +242,7 @@
     if (m.sel && !monNodeOf(g, m.sel)) m.sel = ''; // 고른 사람이 목록에서 빠졌다
     if (m.peek && !items.some(x => x.key === m.peek)) m.peek = ''; // 보던 일이 목록에서 빠졌다
     monView = {items, g, lay: monView && monView.lay, chg, at, left, ties};
-    const note = [s.moved ? `변동 사항은 ${monHm(at)}에 본 뒤의 것` : '', s.nowTodo ? `즉시 처리에 개인 할 일 ${s.nowTodo}건 포함` : '', s.todo ? `내 처리 대상에 개인 할 일 ${s.todo}건 포함` : '', s.later ? `대기 업무에 내가 미룬 ${s.later}건 포함` : '', s.oldest ? `가장 오래된 일은 ${s.oldest.days}일째, 지금 ${s.oldest.who} 차례` : '', miss ? `모두 읽지 못한 곳 ${miss}곳` : ''].filter(Boolean).join(' · ');
+    const note = [s.moved ? `변동 사항은 ${monHm(at)}에 본 뒤의 것` : '', s.nowTodo ? `즉시 처리에 개인 할 일 ${s.nowTodo}건 포함` : '', s.todo ? `내 처리 대상에 개인 할 일 ${s.todo}건 포함` : '', s.later ? `대기 업무에 내가 미룬 ${s.later}건 포함` : '', s.oldest ? `가장 오래된 일은 ${s.oldest.days}일째, 지금 ${s.oldest.who} 차례` : '', miss ? `일부 조회 실패 ${miss}곳` : ''].filter(Boolean).join(' · ');
     const lens = segBar('확인 대상', 'monPick', MON_LENS.map(([id, name, k]) => [id, name, k === 'total' ? g.total : s[k]]), id => id === m.sel) + `<p>${esc(note)}</p><p class="dp-key" aria-hidden="true"><i class="b"></i>즉시 처리 <i class="a"></i>처리·확인할 일 <i class="o"></i>타 담당 대기</p>`;
     return {lens, list: monListHtml(g, items, unknown)};
   }

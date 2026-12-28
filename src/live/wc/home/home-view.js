@@ -173,7 +173,7 @@
       if (!f.rows.length) return '';
       const md = s => String(s).replace(/^0?(\d+)-0?(\d+)/, '$1/$2');
       const li = f.rows.map(x => {
-        const tag = x.state === 'late' ? `${md(x.due)} 기한 경과` : x.state === 'today' ? '오늘 마감' : x.due ? `기한 ${md(x.due)}` : x.state === 'urgent' ? '' : STATE_NAME[x.state] || ''; // '급함'은 묶음 머리에 한 번만 쓴다
+        const tag = x.state === 'late' ? `${md(x.due)} 기한 경과` : x.state === 'today' ? '오늘 마감' : x.due ? `기한 ${md(x.due)}` : x.state === 'urgent' ? '' : STATE_NAME[x.state] || ''; // '긴급'은 묶음 머리에 한 번만 쓴다
         return `<li><button type="button" class="hm-next-r" ${x.src === 'gw' ? `data-act="homeNext" data-v="${esc(x.id)}"` : `data-act="tdSel" data-id="${esc(x.id)}"`}><span class="hm-next-rk">${x.src === 'gw' ? '그룹웨어' : '개인'}</span><span class="hm-next-rt" title="${esc(x.title)}">${esc(x.title)}</span><span class="hm-next-rs${['late', 'overdue', 'urgent'].includes(x.state) ? ' hot' : ''}">${esc(tag)}</span></button></li>`;
       }).join('');
       return `<div class="hm-next-more"><span class="hm-next-mk">후속 업무(긴급순)${f.more ? ` · 외 ${f.more}건은 할 일 목록에` : ''}</span><ul class="hm-next-l">${li}</ul></div>`;

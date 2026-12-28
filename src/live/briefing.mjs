@@ -914,7 +914,7 @@ export function nextState(raw, prev = null) {
 // ---------- rendering ----------
 const kstText = iso => { if (!iso) return '-'; const k = kstNow(new Date(iso)); return `${k.date} ${pad(k.hh)}:${pad(k.mm)}`; };
 const ddayText = n => n === 0 ? 'D-day' : n > 0 ? `D-${n}` : `D+${-n}`;
-export const STATE_LABEL = {overdue: '기한 경과', urgent: '급함', todo: '할 일', check: '확인 필요', confirm: '종결 여부 확인', wait: '대기 중', info: '참고'};
+export const STATE_LABEL = {overdue: '기한 경과', urgent: '긴급', todo: '할 일', check: '확인 필요', confirm: '종결 여부 확인', wait: '대기 중', info: '참고'};
 
 export function renderMarkdown(a) {
   const s = a.summary;
@@ -1034,7 +1034,7 @@ export const AI_SYSTEM = '당신은 GW 비서의 브리핑 담당입니다. "질
 export * from './resource-model.mjs';
 
 // ---------- 메일 용량·수신확인(v1.233) ----------
-/** 메일 용량 {used,max}(바이트) → {pct, text, level}. 85%부터 '주의', 95%부터 '급함'. 읽지 못한 값은 null(0%로 보이지 않는다). */
+/** 메일 용량 {used,max}(바이트) → {pct, text, level}. 85%부터 '주의', 95%부터 '긴급'. 읽지 못한 값은 null(0%로 보이지 않는다). */
 export function mailQuotaView(q) {
   const used = q && q.used, max = q && q.max;
   if (!Number.isFinite(used) || !Number.isFinite(max) || used < 0 || max <= 0) return null;
