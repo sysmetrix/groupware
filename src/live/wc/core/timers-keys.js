@@ -15,7 +15,8 @@
   if (liveBc) liveBc.onmessage = ev => {
     const m = ev && ev.data;
     if (!m || m.v !== GW.version || currentKey === 'default' || m.user !== currentKey || getUserKey() !== currentKey) return;
-    if (m.type === 'alerts') { liveAt = Date.now(); liveFail = 0; if (typeof ntfTake === 'function') ntfTake(m.list, m.at, m.from); }
+    if (m.type === 'fail') liveFail = m.n;
+    else if (m.type === 'alerts') { liveAt = Date.now(); liveFail = 0; if (typeof ntfTake === 'function') ntfTake(m.list, m.at, m.from); }
     else if (m.type === 'raw' && !S.loading && R.liveUsable(S.raw, m.raw, S.settings)) { liveKnown = m.known; liveStale(m.raw.data.alerts); applyFresh(m.raw, {silent: true, shared: {prev: m.prev || null}}); }
   };
   // 새 결재·예약 알림이 있으면 업무 흐름이 따로 읽어 둔 자료(10분)도 다시 읽게 한다.
@@ -24,7 +25,7 @@
     if (had.size && a && (a.alerts || []).slice(0, LIVE_ALERTS).some(x => !had.has(String(x.id)) && ['EAPPROVAL', 'RESOURCE'].includes(x.type)) && typeof monStale === 'function') monStale();
   }
   async function livePulse() {
-    const owner = currentKey, from = liveAt = Date.now();
+    const owner = currentKey, from = liveAt = Date.now(), failed = liveFail;
     try {
       const r = await GW.collect({modules: ['alerts'], alertCount: 100}), list = r.data && r.data.alerts && r.data.alerts.alerts;
       if (owner !== currentKey || owner !== getUserKey()) return;
@@ -33,8 +34,9 @@
       const ids = liveIds(list), base = liveKnown || (S.raw?.status?.alerts?.ok ? liveIds(S.raw.data.alerts.alerts) : ids);
       if (!ids.some(id => !base.includes(id))) { liveKnown = ids; return; }
       if (S.loading || liveAge() < LIVE_GAP) return; // 기준을 그대로 두어 다음 확인 때 읽는다
-      // 읽는 사이에 온 알림은 ids에 없으므로 다음 확인에서 다시 잡힌다. 읽지 못했으면 기준을 되돌린다.
-      const before = liveKnown; liveKnown = ids; liveStale(r.data.alerts); liveTried = Date.now(); await refresh({silent: true}); if (S.error) { liveKnown = before || base; liveFail = 1; }
+      // 읽는 사이에 온 알림은 ids에 없으므로 다음 확인에서 다시 잡힌다. 읽지 못했으면 기준을 되돌리고, 거듭 실패하면 간격을 늘린다.
+      // 잘 읽히던 영역만 빠졌으면(결재함 일시 오류 등) 한 번만 더 읽는다. 계속 막힌 영역 하나 때문에 알림 확인까지 늦추지 않는다.
+      const before = liveKnown, had = S.raw; liveKnown = ids; liveStale(r.data.alerts); liveTried = Date.now(); await refresh({silent: true}); if (owner === currentKey && (S.error || (!failed && had && S.raw !== had && !R.liveUsable(had, S.raw, S.raw.options)))) { liveKnown = before || base; liveFail = failed + 1; liveSay({type: 'fail', n: liveFail}); }
     } catch { liveFail++; }
   }
   async function liveStep() {

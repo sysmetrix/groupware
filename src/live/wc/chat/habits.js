@@ -69,7 +69,7 @@
     const d = r.data, n = (d.urgent || 0) + (d.todo || 0) + (d.check || 0);
     const pr = await chatRunTool('plan_priorities', {n: 1}, ctx), it = pr && pr.cards && pr.cards[0] && pr.cards[0].items[0];
     const rk = await chatRunTool('check_risks', {}, ctx), rn = rk && rk.data ? +rk.data.count || 0 : 0;
-    const para = [`지금 처리하거나 확인할 일은 ${n}건이고 ${d.urgent ? `그중 긴급 업무가 ${d.urgent}건입니다` : '긴급 업무는 없습니다'}.`, it ? ` 가장 우선 확인 대상은 「${it.title.replace(/^\d+\.\s*/, '')}」(${String(it.sub || '').split(' · ')[0]})입니다.` : '', rn ? ` 놓치기 쉬운 일은 ${rn}건 있습니다.` : '', d.waiting ? ` 결재를 대기 업무가 ${d.waiting}건입니다.` : '', d.unread_mail != null ? ` 미확인 메일은 ${d.unread_mail}통${d.reference_docs ? `, 부서 참고 공문은 ${d.reference_docs}건` : ''}입니다.` : '', d.remaining_leave ? ` 잔여 연차는 ${d.remaining_leave}입니다.` : ''].join('');
+    const para = [`지금 처리하거나 확인할 일은 ${n}건이고 ${d.urgent ? `그중 긴급 업무가 ${d.urgent}건입니다` : '긴급 업무는 없습니다'}.`, it ? ` 가장 우선 확인 대상은 「${it.title.replace(/^\d+\.\s*/, '')}」(${String(it.sub || '').split(' · ')[0]})입니다.` : '', rn ? ` 놓치기 쉬운 일은 ${rn}건 있습니다.` : '', d.waiting ? ` 대기 업무가 ${d.waiting}건입니다.` : '', d.unread_mail != null ? ` 미확인 메일은 ${d.unread_mail}통${d.reference_docs ? `, 부서 참고 공문은 ${d.reference_docs}건` : ''}입니다.` : '', d.remaining_leave ? ` 잔여 연차는 ${d.remaining_leave}입니다.` : ''].join('');
     copyText(para);
     return {...r, text: para + '\n(복사해 두었습니다)', cards: []};
   }; } }

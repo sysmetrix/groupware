@@ -10,15 +10,15 @@ const ME = {empSeq: '1', loginId: 'a', compSeq: 'C', deptSeq: 'D'};
 const T0 = Date.parse('2026-12-28T00:00:00Z');
 
 function world({locks = true} = {}) {
-  const w = {now: T0, alerts: ['1'], tabs: [], pulses: 0, reads: 0, failPulse: false, failRead: false, held: false, onRead: null};
+  const w = {now: T0, alerts: ['1'], tabs: [], pulses: 0, reads: 0, failPulse: false, failRead: false, partial: false, held: false, onRead: null};
   const D = class extends Date { constructor(...a) { super(...(a.length ? a : [w.now])); } static now() { return w.now; } };
   const alerts = () => ({alerts: w.alerts.map(id => ({id, type: 'EAPPROVAL'}))});
   w.tab = ({hidden = false, user = 'u1', version = '1', settings = {refreshMin: 5}, principal = ME} = {}) => {
     const t = {hidden, applied: [], stale: 0, listeners: {}, S: {settings, loading: false, error: '', raw: null, lastRefresh: null}};
     const Bc = class { constructor() { t.bc = this; } postMessage(m) { const c = structuredClone(m); for (const o of w.tabs) if (o !== t) o.bc.onmessage({data: c}); } close() { t.closed = true; } };
-    const make = () => ({principal, collectedAt: new Date(w.now).toISOString(), options: {}, status: {alerts: {ok: true}, mail: {ok: true}}, data: {alerts: alerts()}});
+    const make = () => ({principal, collectedAt: new Date(w.now).toISOString(), options: {}, status: {alerts: {ok: true}, mail: {ok: true}, approval: {ok: true}}, data: {alerts: alerts()}});
     const GW = {version, collect: async () => { w.pulses++; if (w.failPulse) return {status: {alerts: {ok: false}}, data: {}}; return make(); }};
-    const refresh = async () => { w.reads++; t.S.loading = true; const raw = make(); if (w.onRead) w.onRead(); w.now += 3000; t.S.loading = false; if (w.failRead) { t.S.error = 'x'; return; } t.S.error = ''; raw.collectedAt = new Date(w.now).toISOString(); t.S.raw = raw; t.S.lastRefresh = new D(); t.api.liveSend(raw, {at: 'p'}); };
+    const refresh = async () => { w.reads++; t.S.loading = true; const raw = make(); if (w.onRead) w.onRead(); w.now += 3000; t.S.loading = false; if (w.failRead) { t.S.error = 'x'; return; } t.S.error = ''; raw.collectedAt = new Date(w.now).toISOString(); if (w.partial) raw.status.approval = {ok: false}; t.S.raw = raw; t.S.lastRefresh = new D(); t.api.liveSend(raw, {at: 'p'}); };
     const nav = locks ? {locks: {request: async (n, o, f) => { if (w.held) return f(null); w.held = true; try { return await f({}); } finally { w.held = false; } }}} : {};
     const doc = {get hidden() { return t.hidden; }, get visibilityState() { return t.hidden ? 'hidden' : 'visible'; }, addEventListener: (k, f) => { t.listeners[k] = f; }, removeEventListener: k => { delete t.listeners[k]; }};
     const names = ['S', 'GW', 'R', 'BroadcastChannel', 'navigator', 'document', 'currentKey', 'getUserKey', 'refresh', 'applyFresh', 'monStale', 'ntfTake', 'setInterval', 'clearInterval', 'Date'];
@@ -75,6 +75,22 @@ test('가려진 탭과 끔에서는 묻지 않고, 실패하면 간격을 늘리
 test('다시 읽기에 실패하면 새 알림을 본 것으로 치지 않는다', async () => {
   const w = world({locks: false}), a = w.tab(); await a.refresh(); await w.run(60); w.reads = 0; w.failRead = true; w.alerts = ['2', '1'];
   await w.run(75); assert.equal(w.reads, 1); w.failRead = false; await w.run(150); assert.equal(w.reads, 2); assert.equal(a.S.error, '');
+});
+
+test('전체 읽기가 거듭 실패하면 간격을 늘리고, 탭이 둘이어도 같다', async () => {
+  for (const n of [1, 2]) {
+    const w = world(), tabs = Array.from({length: n}, () => w.tab({settings: {refreshMin: 60}})); for (const t of tabs) await t.refresh();
+    await w.run(60); w.reads = 0; w.failRead = true; w.alerts = ['2', '1'];
+    await w.run(1200); assert.ok(w.reads >= 3 && w.reads <= 5, `${n}탭 ${w.reads}번`);
+    w.failRead = false; await w.run(660); const done = w.reads; await w.run(600); assert.equal(w.reads, done, '읽고 나면 멈춘다');
+  }
+});
+
+test('잘 읽히던 영역만 빠지면 한 번 더 읽고, 계속 막혀 있으면 되풀이하지 않는다', async () => {
+  const w = world(), a = w.tab({settings: {refreshMin: 60}}); await a.refresh(); await w.run(60); w.reads = 0; w.partial = true; w.alerts = ['2', '1'];
+  await w.run(75); assert.equal(w.reads, 1); w.partial = false; await w.run(150); assert.equal(w.reads, 2); assert.equal(a.S.raw.status.approval.ok, true);
+  w.reads = 0; w.partial = true; w.alerts = ['3', '2', '1']; await w.run(900); assert.equal(w.reads, 2);
+  w.pulses = 0; await w.run(240); assert.ok(w.pulses >= 3, '알림 확인은 제 간격으로 돌아온다');
 });
 
 test('더 오래됐거나, 잘 읽힌 영역이 실패했거나, 조회 설정이 다른 자료는 쓰지 않는다', () => {

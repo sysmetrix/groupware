@@ -11,7 +11,7 @@
 | 기능 | 이름 | 값 |
 | --- | --- | --- |
 | `get_overview` | 오늘 요약 확인 | 오늘 전체 요약 |
-| `get_workflow` | 업무 흐름 확인 | 일이 어디서 멈췄고 처리 주체인지. stage(now\|mine\|check\|other\|done), who, changed(이전 확인 이후 변동 사항만), limit |
+| `get_workflow` | 업무 흐름 확인 | 일이 어디서 멈췄고 처리 주체가 누구인지. stage(now\|mine\|check\|other\|done), who, changed(이전 확인 이후 변동 사항만), limit |
 | `run_briefing` | 브리핑 준비 | 브리핑. kind(morning\|evening\|week) |
 | `plan_priorities` | 우선 처리 업무 정리 | 우선 처리 업무 순서 |
 | `list_tasks` | 할 일 확인 | 처리할 일. state(urgent\|todo\|check\|wait\|all), area(결재\|메일\|근태\|공지), need(reply), limit |

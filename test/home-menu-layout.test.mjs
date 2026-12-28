@@ -15,7 +15,7 @@ test('근태 한 줄: 확인하지 못한 값은 확인 불가로 남기고, 근
   assert.equal(home.homeAttendanceLine({come: '', leave: '', remaining: null, nowMin: 470, hours: '09:00~18:00'}).text, '근무 시간 09:00~18:00', 'v1.81: 출근 전에도 줄이 비지 않는다');
   assert.equal(home.homeAttendanceLine({come: '08:52', remaining: null, nowMin: 600, hours: '09:00~18:00'}).text, '출근 08:52 · 출근 후 1시간 8분');
   // v1.81 제목 한 문장과 예산 줄
-  assert.equal(home.homeHeadline({overdue: 2, urgent: 3, total: 5}).text, '기한 경과 일 2건이 있습니다');
+  assert.equal(home.homeHeadline({overdue: 2, urgent: 3, total: 5}).text, '기한 경과 업무 2건이 있습니다');
   assert.equal(home.homeHeadline({urgent: 1, total: 4}).text, '즉시 처리 업무 1건이 있습니다');
   assert.equal(home.homeHeadline({personalLate: 2, total: 2}).text, '기한 경과 개인 할 일 2건이 있습니다');
   assert.equal(home.homeHeadline({total: 4, taskGaps: true}).tone, 'warn');
