@@ -138,6 +138,8 @@ test('꺼 둔 동안 삭제한 것은 다른 PC에서 사라지지 않고, 다�
   const gw = fakeGw(), a = pc(gw, mk('a', 'b')), b = pc(gw); await a.sync(); await b.sync();
   b.ctx.HOME_ACTS.favSyncSet({checked: false}); b.set(F.favAdd(F.favDrop(b.list, ids(b, 'a')), {url: 'c.example.com', name: 'c'}).list);
   b.ctx.HOME_ACTS.favSyncSet({checked: true}); await b.flush(); await a.sync(); assert.equal(names(a.list), 'abc');
+  // 껐다 켜기만 해도 그 사이 다른 PC가 바꾼 이름을 옛 이름으로 되돌리지 않는다
+  a.set(F.favEdit(a.list, ids(a, 'b'), {url: 'b.example.com', name: 'B'}).list); await a.sync(); for (const checked of [false, true]) b.ctx.HOME_ACTS.favSyncSet({checked}); await b.flush(); await a.sync(); assert.equal(names(a.list), 'aBc'); assert.equal(names(b.list), 'aBc');
 });
 
 test('맞추는 도중에 끄고 삭제해도 다른 PC에 퍼지지 않는다', async () => {

@@ -119,7 +119,7 @@ export function favSyncKnown(base, sent, remote) {
   return [...favClean(base, FAV_ROOM).filter(f => !ids.has(f.id)), ...mine];
 }
 /**
- * 지난번에 맞춘 목록(base)과 견주어 이 PC(local)와 기록(remote)을 합친다. base가 없으면(처음 맞추는 PC) 둘 다 남긴다.
+ * 지난번에 맞춘 목록(base)과 견주어 이 PC(local)와 기록(remote)을 합친다. base가 없으면(처음 맞추거나 다시 켠 PC) 둘 다 남기고, 같은 항목은 기록을 따른다.
  * 한쪽만 고치거나 삭제했으면 그쪽을 따르고, 삭제와 수정이 겹치면 수정한 것을 남기며, 둘 다 고쳤으면 이 PC 것을 쓴다.
  * 돌려주는 값: {list} 또는 정해진 수를 넘으면 {over: 합친 개수}
  */
@@ -132,7 +132,7 @@ export function favSyncMerge(base, local, remote) {
   const same = (x, y) => !!x && !!y && favCell(x) === favCell(y);
   const pick = id => {
     const o = b.get(id), x = l.get(id), y = r.get(id);
-    if (x && y) return same(x, y) || !same(x, o) ? x : y;
+    if (x && y) return same(x, y) || (o && !same(x, o)) ? x : y; // 기준이 없으면(처음이거나 다시 켠 PC) 기록을 따른다
     return x ? (same(x, o) ? null : x) : same(y, o) ? null : y;
   };
   // 순서: 이 PC에서 순서를 바꿨을 때만 이 PC 순서를, 아니면 기록 순서를 따른다. 한쪽에만 있는 것은 그쪽에서 바로 앞에 있던 것 뒤에 넣는다.
