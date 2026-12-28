@@ -140,7 +140,7 @@
         for (const id of uids) { const m = findMail('', id), c = S.mailDet && S.mailDet[id]; if (m) { if (op === 'flag') m.flagged = true; else m.seen = op === 'seen'; } if (c && op === 'flag') c.flagged = true; else if (c && op === 'unseen') delete S.mailDet[id]; }
         done += uids.length;
       }
-      NAT.ids.clear(); renderMain(); toast(`메일 ${done}통을 ${{seen: '읽음으로 표시했습니다', unseen: '안 읽음으로 되돌렸습니다', flag: '중요 메일로 표시했습니다'}[op]}.`);
+      NAT.ids.clear(); renderMain(); toast(`메일 ${done}통을 ${{seen: '읽음으로 표시했습니다', unseen: '미확인 상태로 되돌렸습니다', flag: '중요 메일로 표시했습니다'}[op]}.`);
     } catch (e) { if (done) renderMain(); toast(`${done ? `${done}통은 처리했고 나머지는 하지 못했습니다: ` : ''}${String(e.message || e).slice(0, 140)}`); }
     finally { el.disabled = false; }
   }

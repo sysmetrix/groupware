@@ -493,14 +493,14 @@
       } catch {}
     }
     if (!sameUser()) return; // 기다리는 사이 계정이 바뀌면 다른 사람 문서로 알리지 않는다
-    record(!!hit && sure && same === 1, !read ? '상신문서 목록을 읽지 못했습니다. 다시 신청하기 전에 내 상신문서를 먼저 확인하세요.'
+    record(!!hit && sure && same === 1, !read ? '상신문서 목록을 조회하지 못했습니다. 다시 신청하기 전에 내 상신문서를 먼저 확인하세요.'
       : hit && sure && same === 1 ? `제목이 같은 새 상신문서 1건을 찾았습니다: ${String(hit.title || '').trim()}${hit.status ? ` (${hit.status})` : ''}`
-        : hit && !sure ? '같은 제목의 문서가 있지만, 상신 전 목록을 읽지 못해 방금 올린 것인지 알 수 없습니다.'
+        : hit && !sure ? '같은 제목의 문서가 있지만, 상신 전 목록을 조회하지 못해 방금 상신한 것인지 알 수 없습니다.'
           : hit && same > 1 ? `같은 제목의 새 문서가 ${same}건이라 어느 것인지 알 수 없습니다.`
             : other ? `새 문서가 있지만 이 신청인지 확인하지 못했습니다: ${String(other.title || '').trim()}`
               : '확인한 때까지 상신문서 목록에서 찾지 못했습니다. 늦게 반영될 수 있으니 내 상신문서를 확인하세요.');
     if (hit && (!sure || same > 1)) {
-      if (typeof toast === 'function') toast(`같은 제목의 상신 문서가 있습니다: ${String(hit.title || '').trim()}. 방금 올린 것인지 내 상신문서에서 확인해 주세요.`);
+      if (typeof toast === 'function') toast(`같은 제목의 상신 문서가 있습니다: ${String(hit.title || '').trim()}. 방금 상신한 것인지 내 상신문서에서 확인해 주세요.`);
     } else if (hit) {
       const label = String(hit.title || ATT_FORM[spec?.type] || '근태 신청').trim();
       const status = hit.status ? ` (${hit.status})` : '';
@@ -535,11 +535,11 @@
   // 결과 창·알림에 넣는 단추. 신청완료를 누르지 않은 것이 분명하고(submitAttempted === false) 같은 계정일 때만 나온다.
   function attReopenBtn(spec, out) {
     const rec = attReopen;
-    return rec && rec.spec === spec && out && out.submitAttempted === false && attReopenLive(rec) ? `<button class="btn sm" data-act="attReopen" data-v="${esc(rec.id)}">적은 값으로 다시 열기</button>` : '';
+    return rec && rec.spec === spec && out && out.submitAttempted === false && attReopenLive(rec) ? `<button class="btn sm" data-act="attReopen" data-v="${esc(rec.id)}">입력한 값으로 다시 열기</button>` : '';
   }
   function attReopenToastBtn(rec) {
     if (!attReopenLive(rec)) return;
-    root.querySelector('.toast')?.insertAdjacentHTML('beforeend', `<button data-keep data-act="attReopen" data-v="${esc(rec.id)}">적은 값으로 다시 열기</button>`);
+    root.querySelector('.toast')?.insertAdjacentHTML('beforeend', `<button data-keep data-act="attReopen" data-v="${esc(rec.id)}">입력한 값으로 다시 열기</button>`);
     if (typeof toastHold === 'function') toastHold(); // 사라지면 다시 열 길이 없으므로 닫을 때까지 둔다
   }
   // 자동 입력이 끝난 뒤: 시도했으면 값을 지우고, 결과 창 없이 알림만 갔거나 양식을 열지 못했으면 알림에 단추를 붙인다.
@@ -548,7 +548,7 @@
     if (!rec || rec.spec !== spec) return;
     if (!out || out.submitAttempted !== false || !attReopenLive(rec)) { attReopen = null; return; }
     if ($('#overlay')?.querySelector('[data-act="attReopen"]')) return;
-    if (out.total === undefined) toast(out.status === 'cancelled' ? '근태신청서를 채우지 않았습니다.' : '근태신청서를 채우지 못했습니다. 화면에서 직접 고르거나 적은 값으로 다시 열어 주세요.');
+    if (out.total === undefined) toast(out.status === 'cancelled' ? '근태신청서를 채우지 않았습니다.' : '근태신청서를 채우지 못했습니다. 화면에서 직접 고르거나 입력한 값으로 다시 열어 주세요.');
     attReopenToastBtn(rec);
   }
   // 새로 만든 st에 적었던 값을 덮어쓴다. 기다리는 사이 계정이 바뀌었으면 쓰지 않는다. 잔여·휴일은 st에 없어 창이 새로 조회한다.

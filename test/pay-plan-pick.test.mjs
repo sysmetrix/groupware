@@ -58,7 +58,7 @@ test('참조한 계획서를 비서가 읽어 둔 문서에 없어도 1년치 �
 });
 
 test('찾지 못하면 비워 두고 이유를 적으며, 고르기 전에는 작성하지 않는다', async () => {
-  for (const [o, re] of [[{refs: ['예시부서-777(2025. 1. 2., "가")']}, /예시부서-777.*찾지 못했습니다/], [{refs: []}, /번호가 없습니다/], [{list: false}, /목록을 읽지 못했습니다/]]) {
+  for (const [o, re] of [[{refs: ['예시부서-777(2025. 1. 2., "가")']}, /예시부서-777.*찾지 못했습니다/], [{refs: []}, /번호가 없습니다/], [{list: false}, /목록을 조회하지 못했습니다/]]) {
     const s = setup(o); await s.f.payForm('b');
     assert.equal(s.nodes['#payPlan'].value, ''); assert.match(s.nodes['#payPlanNote'].textContent, re);
     await s.f.payRun(); assert.equal(s.drafts.length, 0); assert.match(s.toasts.at(-1), /근거 계획서를 골라/);
@@ -73,7 +73,7 @@ test('찾는 동안 직접 고른 계획서는 바꾸지 않는다', async () =>
 
 test('계획서를 읽지 못하면 창과 적은 내용을 두고 작성하지 않는다', async () => {
   const s = setup({readErr: true}); await s.f.payForm('b');
-  assert.match(s.nodes['#payPlanNote'].textContent, /읽지 못했습니다/);
+  assert.match(s.nodes['#payPlanNote'].textContent, /조회하지 못했습니다/);
   await s.f.payRun(); assert.equal(s.drafts.length, 0); assert.ok(s.nodes['#payTitle']); assert.match(s.toasts.at(-1), /작성하지 않았습니다/);
 });
 
@@ -89,7 +89,7 @@ test('물품매입 품의: 목록에서 찾은 계획서로 열고, 고른 파�
 test('물품매입 품의: 붙임이 없으면 알리고, 계획서를 읽지 못하면 열지 않는다', async () => {
   const s = setup(); await s.f.goodsRun('n'); s.nodes['#gdR0_name'].value = '예시물품'; s.nodes['#gdR0_price'].value = '1000'; s.nodes['#gdR0_qty'].value = '1';
   await s.f.goodsSubmit(); assert.equal(s.drafts[0].attach.length, 0); assert.ok(s.notes.some(n => /붙임 파일은 넣지 않았습니다/.test(n)));
-  const e = setup({readErr: true}); await e.f.draftPlanListLoad(); await e.f.goodsRun('o'); assert.doesNotMatch(e.overlay.innerHTML, /물품매입 품의 작성/); assert.match(e.toasts.at(-1), /읽지 못했습니다/);
+  const e = setup({readErr: true}); await e.f.draftPlanListLoad(); await e.f.goodsRun('o'); assert.doesNotMatch(e.overlay.innerHTML, /물품매입 품의 작성/); assert.match(e.toasts.at(-1), /조회하지 못했습니다/);
 });
 
 test('작성 시작을 누르고 기다리는 동안 계획서를 바꾸면 섞어 쓰지 않고 멈춘다', async () => {

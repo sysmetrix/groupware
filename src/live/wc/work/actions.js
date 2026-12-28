@@ -36,7 +36,7 @@
   HOME_ACTS.rmMine = (el, v, e) => { openMenu('mine:' + el.dataset.k); };
   HOME_ACTS.rmWindow = (el, v, e) => { const x = S.a.actions.find(a => a.key === el.dataset.k); closeOverlay(); if (x) openWindow(x.url, x); };
   HOME_ACTS.relAdd = (el, v, e) => { {
-        if (el.dataset.l === 'mine' && el.dataset.t === 'kind' && ['deptWaiting', 'distWaiting', 'sendWaiting'].includes(el.dataset.v)) { const ro = S.settings.roles = {...(S.settings.roles || {})}; ro[{deptWaiting: 'deptReceiver', distWaiting: 'distributor', sendWaiting: 'sender'}[el.dataset.v]] = true; saveLocal(); reanalyze(); closeOverlay(); render(); toast('설정의 “내가 맡은 문서 업무”에 반영했습니다.'); return; }
+        if (el.dataset.l === 'mine' && el.dataset.t === 'kind' && ['deptWaiting', 'distWaiting', 'sendWaiting'].includes(el.dataset.v)) { const ro = S.settings.roles = {...(S.settings.roles || {})}; ro[{deptWaiting: 'deptReceiver', distWaiting: 'distributor', sendWaiting: 'sender'}[el.dataset.v]] = true; saveLocal(); reanalyze(); closeOverlay(); render(); toast('설정의 “내 담당 문서 업무”에 반영했습니다.'); return; }
         addRule(el.dataset.l, el.dataset.t, el.dataset.v, el.dataset.label);
         toast(el.dataset.l === 'mute' ? '목록에서 뺐습니다. Ctrl+Z 또는 설정에서 되돌릴 수 있습니다.' : '내 처리할 일로 옮겼습니다.');
         return;
@@ -57,7 +57,7 @@
   HOME_ACTS.notificationRead = (el, v, e) => { const x = NTF.items && NTF.items[Number(el.dataset.i)]; if (x) ntfMarkRead([x]); };
   HOME_ACTS.notificationsReadAll = async (el, v, e) => {
     const items = ntfScopeUnread(); if (!items.length) return;
-    const ok = typeof askConfirm === 'function' ? await askConfirm('안 읽음 알림을 읽음으로 바꿉니다', `${NTF.type === 'EAPPROVAL' && NTF.tag ? `전자결재 '${NTF.tag}' 단계에서 ` : ''}지금 조건에 맞는 안 읽음 알림 ${items.length}건을 읽음으로 바꿉니다. 원문은 열지 않으며, 그룹웨어 알림 목록에도 읽음으로 남습니다.`, '읽음 처리') : true;
+    const ok = typeof askConfirm === 'function' ? await askConfirm('미확인 알림을 확인 처리합니다', `${NTF.type === 'EAPPROVAL' && NTF.tag ? `전자결재 '${NTF.tag}' 단계에서 ` : ''}지금 조건에 맞는 미확인 알림 ${items.length}건을 확인 처리합니다. 원문은 열지 않으며, 그룹웨어 알림 목록에도 읽음으로 남습니다.`, '읽음 처리') : true;
     if (ok) ntfMarkRead(items);
   };
   HOME_ACTS.notificationsLoad = (el, v, e) => { loadNotifications(); };

@@ -88,7 +88,7 @@ test('내 사업은 앞 세목을 표시용으로만 쓰고, 계정 전환 뒤 �
   assert.deepEqual(ctx.BP.rows['P|F'], ['old']);
   assert.equal(ctx.BP.err['P|F'], 'offline');
   const status = runInNewContext(cut(home, '  function budgetRefreshStatus(', '  function bmEnsure(') + '\nbudgetRefreshStatus("2026-12-27T04:05:00Z", true)', {esc: String});
-  assert.match(status, /새로 읽지 못했습니다 · 13:05 기준/);
+  assert.match(status, /새로 조회하지 못했습니다 · 13:05 기준/);
   let finish;
   ctx.GW.budgetProject = () => new Promise(res => { finish = res; });
   const running = ctx.bpLoadRows('P', 'F');
@@ -121,7 +121,7 @@ test('읽는 중이어도 10분이 지난 앞 금액은 비우고, 뒤로 가기
   assert.match(cut(home, '  function budgetPlaceSet(', '    const kept ='), /if \(p\.m !== 'detail'\) \{[^}]*applyDeferredBudgetInvalidation\(\); return; \}/);
 });
 
-test('다시 읽기에 실패한 관심 사업도 10분이 지나면 앞 금액을 비운다', () => {
+test('다시 조회에 실패한 관심 사업도 10분이 지나면 앞 금액을 비운다', () => {
   const at = min => new Date(Date.now() - min * 60000).toISOString();
   const BP = {rows: {A: [1], B: [2]}, basis: {A: {stale: true, asOf: at(12)}, B: {stale: true, asOf: at(5)}}, err: {A: 'offline', B: 'offline'}, busy: {}, ledger: {}};
   const ctx = {BP, bmPins: () => [{project: 'A'}, {project: 'B'}], bpKey: p => p, bpLoadLedger: () => assert.fail('실패한 조회를 저절로 되풀이하지 않는다')};

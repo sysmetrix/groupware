@@ -11,7 +11,7 @@
   function attOverlapNote(st) {
     const a = String(st.s || '').slice(0, 10), b = typeof attCanMultiDay === 'function' && attCanMultiDay(st.type, st.kind) ? String(st.e || '').slice(0, 10) || a : a;
     if (typeof myAppInfos !== 'function' || typeof R.attOverlaps !== 'function' || !/^\d{4}-\d{2}-\d{2}$/.test(a)) return '';
-    if (myAppInfos('') === null) return !GW.teamPlanned ? '' : typeof appsError === 'function' && appsError() ? '이미 낸 신청을 읽지 못해 겹치는지 확인하지 못했습니다. ' : '이미 낸 신청을 확인하는 중입니다. ';
+    if (myAppInfos('') === null) return !GW.teamPlanned ? '' : typeof appsError === 'function' && appsError() ? '이미 낸 신청을 조회하지 못해 겹치는지 확인하지 못했습니다. ' : '이미 낸 신청을 확인하는 중입니다. ';
     const [ts, te, fixed] = attTimesOf(st.type, st.kind), time = {start: fixed ? ts : String(st.s).slice(11, 16) || ts, end: fixed ? te : String(st.e || '').slice(11, 16), infosOf: myAppInfos};
     const all = st.type === 'swap' && b !== a ? [a, b].flatMap(from => R.attOverlaps({from, ...time})) : R.attOverlaps({from: a, to: b, ...time});
     return [['시간이 겹치는 신청이 있습니다', all.filter(x => !x.unknown)], ['시각을 알 수 없는 신청이 있어 겹치는지 확인하세요', all.filter(x => x.unknown)]].map(([t, l]) => l.length ? t + ': ' + l.slice(0, 3).map(x => `${Number(x.date.slice(5, 7))}/${Number(x.date.slice(8))} ${x.item}${x.time ? ' ' + x.time : ''}`).join(', ') + (l.length > 3 ? ` 외 ${l.length - 3}건` : '') + '. ' : '').join('');
@@ -234,7 +234,7 @@
           read();
           if (st.type === 'leave' && typeof attLeaveOwner === 'function') {
             if (leave.owner && !attLeaveOwner(leave)) { err('계정이 바뀌었습니다. 신청 창을 다시 열어 주세요.'); return; }
-            if (leave.year === st.s.slice(0, 4) && (leave.state === 'loading' || leave.holidays.get(leave.year) === null)) { err('잔여와 휴일 조회가 끝난 뒤 다시 눌러 주세요.'); return; }
+            if (leave.year === st.s.slice(0, 4) && (leave.state === 'loading' || leave.holidays.get(leave.year) === null)) { err('잔여와 휴일 조회 완료 후 다시 눌러 주세요.'); return; }
           }
           if (!attBinders().includes(st.binder)) { err('기록물철을 선택해 주세요.'); return; }
           const [dS, tS] = [String(st.s).slice(0, 10), String(st.s).slice(11, 16)], [dE, tE] = [String(st.e || '').slice(0, 10), String(st.e || '').slice(11, 16)];
@@ -253,7 +253,7 @@
           }
           if (st.type === 'leave' && (st.kind === '외출' || st.kind === '조퇴') && from !== to) { err(st.kind + '은 하루 안에서만 신청할 수 있어요.'); return; }
           if (st.kind === '보상휴가' && (tS < '09:00' || tE > '18:00' || tS >= '12:00' && tE <= '13:00')) { err('보상휴가는 근무시간(09:00~18:00) 안에서 점심시간 외 시간을 포함해 선택해 주세요.'); return; }
-          if (st.type !== 'leave' && st.type !== 'trip' && !String(st.reason || '').trim()) { err('비고(사유)를 적어 주세요. 시간외·휴일근무와 근무일대체는 사유가 필요합니다.'); $('#att_reason')?.focus(); return; }
+          if (st.type !== 'leave' && st.type !== 'trip' && !String(st.reason || '').trim()) { err('비고(사유)를 입력해 주세요. 시간외·휴일근무와 근무일대체는 사유가 필요합니다.'); $('#att_reason')?.focus(); return; }
           if (st.type === 'overtime') to = from;
           if (typeof attSaveBinder === 'function') attSaveBinder(st.binder);
           const common = {type: st.type, kind: st.kind, from, to, time, title: st.title, binder: st.binder};

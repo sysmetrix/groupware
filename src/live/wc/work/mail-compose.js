@@ -38,11 +38,11 @@
       let note = '';
       if (templateType === 'ai') {
         const m = paneMailRef();
-        const plainNote = why => `${why} 간결한 기본 문안을 넣었습니다. 괄호 안내를 지우고 내용을 적어 주세요.`;
+        const plainNote = why => `${why} 간결한 기본 문안을 넣었습니다. 괄호 안내를 지우고 내용을 입력해 주세요.`;
         if (!m && isMailCompose(S.pane.url)) {
           // 목록에서 고른 메일이 없는 직접 열린 답장 화면: 원문을 읽을 수 없으니 답장 제목만 보고 기본 문안을 넣는다.
           const subj = (() => { try { return [...($('#frame iframe')?.contentDocument?.querySelectorAll('input[type=text],input:not([type])') || [])].map(i => i.value || '').find(v => /^\s*(re|fw|fwd)\s*:/i.test(v)) || ''; } catch { return ''; } })().replace(/^\s*((re|fw|fwd|전달|회신|답장)\s*:\s*)+/i, '').trim();
-          templateType = 'custom'; custom = R.cuPlainReply({subject: subj}); note = plainNote('원본 메일을 읽지 못해');
+          templateType = 'custom'; custom = R.cuPlainReply({subject: subj}); note = plainNote('원본 메일을 조회하지 못해');
         } else if (!m) { toast('답장할 메일을 먼저 고르세요. 메일 목록에서 메일을 누른 뒤 초안 버튼을 누르면 됩니다.'); return false; }
         else {
           if (typeof toast === 'function') toast('메일을 읽고 답장 초안을 쓰는 중입니다…');
@@ -170,13 +170,13 @@ ${custom.slice(0, 12).map(l => `<p>${esc(String(l).slice(0, 400))}</p>`).join('\
     const isMail = u.includes('MicroModuleCode=mail');
     const isDraft = u.includes('MicroModuleCode=ea') && !u.includes('diKeyCode');
     const isAtt = u.includes('HPD0100') || u.includes('HPD0110');
-    if (u.includes('NCA0020') && S.expBar) return `<div class="autofill-bar"><span class="lbl" title="${esc(S.expBar.title || '')}">${ic('star')} 지출 값 복사 · ${esc(String(S.expBar.title || '').slice(0, 24))}${String(S.expBar.title || '').length > 24 ? '…' : ''}:</span><button class="btn sm ghost" data-act="expBarClear" title="다른 건을 입력할 때는 이 값을 지우세요">이 값 지우기</button>${S.expBar.items.map(([k, v]) => `<button class="btn sm" data-act="copy" data-v="${esc(v)}" title="${esc(v)}">${esc(k)}</button>`).join('')}<span class="muted u-fs-12px">결의서입력에서 [결재상신]은 직접 누르세요</span></div>`;
+    if (u.includes('NCA0020') && S.expBar) return `<div class="autofill-bar"><span class="lbl" title="${esc(S.expBar.title || '')}">${ic('star')} 지출 값 복사 · ${esc(String(S.expBar.title || '').slice(0, 24))}${String(S.expBar.title || '').length > 24 ? '…' : ''}:</span><button class="btn sm ghost" data-act="expBarClear" title="다른 건을 입력할 때는 이 값을 지우세요">이 값 삭제</button>${S.expBar.items.map(([k, v]) => `<button class="btn sm" data-act="copy" data-v="${esc(v)}" title="${esc(v)}">${esc(k)}</button>`).join('')}<span class="muted u-fs-12px">결의서입력에서 [결재상신]은 직접 누르세요</span></div>`;
     
     if (isMail) {
       // 답장 쓰기 화면이면 바로 넣고, 읽기 화면이면 고른 메일의 답장 화면을 이 창에 연 뒤 넣는다.
       const compose = isMailCompose(u);
       if (compose ? /mailKind=(plain|fw|fwd)(&|$)/.test(u) : !paneMailRef()) return ''; // 새 메일·전달에는 "보내주신 … 건" 회신문이 맞지 않는다
-      return `<div class="autofill-bar"><span class="lbl">${ic('star')} ${compose ? '회신 자동 기입:' : '답장 화면을 열고 회신문 넣기:'}</span><button class="btn sm primary" data-act="autoFillMail" data-v="ai" title="메일 본문을 읽어 맞춤 초안을 씁니다. AI를 쓸 수 없으면 간결한 기본 문안을 넣습니다">${ic('mail')}답장 초안 쓰기</button><button class="btn sm" data-act="autoFillMail" data-v="confirm">${ic('mail')}확인 회신문</button><button class="btn sm" data-act="autoFillMail" data-v="submit">${ic('mail')}자료 제출 회신문</button><button class="btn sm" data-act="autoFillMail" data-v="extend">${ic('mail')}기한 연장 요청</button></div>`;
+      return `<div class="autofill-bar"><span class="lbl">${ic('star')} ${compose ? '회신 자동 기입:' : '답장 화면을 열고 회신문 넣기:'}</span><button class="btn sm primary" data-act="autoFillMail" data-v="ai" title="메일 본문을 읽어 맞춤 초안을 씁니다. AI를 쓸 수 없으면 간결한 기본 문안을 넣습니다">${ic('mail')}답장 초안 작성</button><button class="btn sm" data-act="autoFillMail" data-v="confirm">${ic('mail')}확인 회신문</button><button class="btn sm" data-act="autoFillMail" data-v="submit">${ic('mail')}자료 제출 회신문</button><button class="btn sm" data-act="autoFillMail" data-v="extend">${ic('mail')}기한 연장 요청</button></div>`;
     }
     if (isDraft) {
       return `<div class="autofill-bar"><span class="lbl">${ic('star')} 새로 쓰기 (내 결재문서 패턴):</span><button class="btn sm primary" data-act="quickDraft" data-t="result">${ic('doc')}결과보고(계획서 선택)</button><button class="btn sm" data-act="quickDraft" data-t="plan">${ic('doc')}계획서</button><button class="btn sm" data-act="quickDraft" data-t="goods">${ic('doc')}물품구입</button></div>`;

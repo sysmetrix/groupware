@@ -6,8 +6,8 @@
 
 export const SHARE_BUNDLES = [
   {id: 'gw_today', label: '오늘·할 일', kind: 'read', about: '오늘 요약, 브리핑, 처리할 일, 개인 ToDo, 마감, 주간 실적', tools: {
-    get_overview: '오늘 전체 요약', get_workflow: '일이 어디서 멈췄고 누구 차례인지. stage(now|mine|check|other|done), who, changed(지난번 본 뒤 바뀐 일만), limit', run_briefing: '브리핑. kind(morning|evening|week)', plan_priorities: '먼저 할 일 순서', list_tasks: '처리할 일. state(urgent|todo|check|wait|all), area(결재|메일|근태|공지), need(reply), limit',
-    list_todos: '그룹웨어 개인 ToDo. scope(open|due|week|important|plan|done), kind, biz(사업명)', list_deadlines: '다가오는 마감. days, include_overdue, limit', check_risks: '놓치기 쉬운 일', list_missing_reports: '결과보고가 확인되지 않은 내 계획서(저장된 자료 기준)', list_alerts: '알림. limit', get_weekly_summary: '주간·월간·연간 업무 실적. week(this|last), period(올해|작년|지난달|12월|작년 1월부터 3월), draft', get_data_status: '자료 기준 시각과 읽지 못한 영역', refresh_data: '그룹웨어 자료를 지금 다시 읽기', list_automations: '정해 둔 자동화 목록'}},
+    get_overview: '오늘 전체 요약', get_workflow: '일이 어디서 멈췄고 처리 주체인지. stage(now|mine|check|other|done), who, changed(이전 확인 이후 변동 사항만), limit', run_briefing: '브리핑. kind(morning|evening|week)', plan_priorities: '우선 처리 업무 순서', list_tasks: '처리할 일. state(urgent|todo|check|wait|all), area(결재|메일|근태|공지), need(reply), limit',
+    list_todos: '그룹웨어 개인 ToDo. scope(open|due|week|important|plan|done), kind, biz(사업명)', list_deadlines: '다가오는 마감. days, include_overdue, limit', check_risks: '놓치기 쉬운 일', list_missing_reports: '결과보고가 확인되지 않은 내 계획서(저장된 자료 기준)', list_alerts: '알림. limit', get_weekly_summary: '주간·월간·연간 업무 실적. week(this|last), period(올해|작년|지난달|12월|작년 1월부터 3월), draft', get_data_status: '자료 기준 시각과 조회하지 못한 영역', refresh_data: '그룹웨어 자료를 지금 새로 고침', list_automations: '정해 둔 자동화 목록'}},
   {id: 'gw_docs', label: '메일·결재·문서', kind: 'read', about: '메일 목록, 결재함, 공지·게시판, 문서 검색(목록만, 본문은 읽지 않음)', tools: {
     list_mail: '받은 메일 목록. filter(unread|today|attach|recent), from, date, important, limit', list_sent_mail: '보낸 메일. date, end, query', list_mail_receipts: '수신확인. person', list_approvals: '결재함. queue(pending|myReceipt|deptWaiting|distWaiting|sendWaiting|submitted|viewing|all), status, limit',
     get_approval_lines: '내 결재라인', list_binder_docs: '기록물철의 문서. name(필수), year', list_notices: '공지. unread, limit', list_board_posts: '게시판. board, mine, unread', search_documents: '문서·메일·공지 검색. query(필수), scope(all|approval|mail|notice)',
@@ -15,15 +15,15 @@ export const SHARE_BUNDLES = [
   {id: 'gw_schedule', label: '일정·사람·자원', kind: 'read', about: '그룹웨어 일정, 비는 시간, 직원 근태, 담당자, 차량·회의실 예약 현황(구글 캘린더 제외)', tools: {
     get_schedule: '일정. date, days, query, kind, part(am|pm)', find_free_time: '비는 시간. date, days', busy_days: '바쁜 날. free', find_when: '행사·업무의 날짜 찾기. query', get_staff_status: '직원 출장·휴가·교육. name, date, days, kind(trip|leave|edu)', lookup_person: '직원 찾기. name(필수)',
     list_members: '부서 명단. dept', find_owner: '담당자 찾기. topic(필수)', get_resource_status: '자원 예약 현황. date, kind(car|room|led), resource', list_my_reservations: '내가 한 자원 예약. days'}},
-  {id: 'gw_attendance', label: '내 근태·연차', kind: 'read', about: '내 근태, 근무시간, 남은 연차, 휴가 가능 여부, 신청 현황', tools: {
-    get_my_attendance: '월별 근태. month(YYYY-MM)', get_work_hours: '근무시간. today_only, week, last(지난주), leave_time', get_leave_status: '남은 연차. welfare(복지휴가)', check_leave_day: '그날 쉬어도 되는지. date(필수), end', list_my_requests: '내 근태 신청. limit, latest, pending'}},
+  {id: 'gw_attendance', label: '내 근태·연차', kind: 'read', about: '내 근태, 근무시간, 잔여 연차, 휴가 가능 여부, 신청 현황', tools: {
+    get_my_attendance: '월별 근태. month(YYYY-MM)', get_work_hours: '근무시간. today_only, week, last(지난주), leave_time', get_leave_status: '잔여 연차. welfare(복지휴가)', check_leave_day: '그날 쉬어도 되는지. date(필수), end', list_my_requests: '내 근태 신청. limit, latest, pending'}},
   {id: 'gw_budget', label: '예산·지출', kind: 'read', about: '사업별 예산과 집행, 예산 과목 찾기, 예상 집행률, 지출 점검, 결의 전 증빙', tools: {
     get_budget: '사업 예산·집행·잔액. project, month', search_budget: '예산 과목 찾기. query', budget_forecast: '예상 집행률. project', get_expense_audit: '지출 점검', get_unresolved_evidence: '결의 전 카드·세금계산서', get_budget_ledger: '사업의 집행 내역. project(필수: 코드나 이름), item(예산 과목), month(YYYY-MM), limit', list_expense_docs: '내 지출결의서. from, to, state(done|waiting|temp|progress|other), limit'}},
   {id: 'gw_policy', label: '정책 동향', kind: 'read', about: '비서가 받아 둔 공모·정부 발표·입법예고·시의회 안건·법안(공개 자료)', tools: {
     get_policy_trends: '정책 동향. kind(grant|gov|notice|council|bill), query, limit'}},
   {id: 'gw_prepare', label: '신청·기안 준비', kind: 'act', about: '휴가·출장·시간외 신청, 일정 등록, 할 일 추가, 차량 예약, 새 메일, 기안 시작을 준비한다. 비서 화면에 확인 카드만 띄우며, 사용자가 직접 눌러야 진행된다. 제출·상신·발송은 하지 않는다', tools: {
     prepare_leave_request: '휴가. date(필수), end_date, kind(연차|오전반차|오후반차|대체휴가|보상휴가), start, end, reason', prepare_trip_request: '출장. date(필수), end_date, scope(관내|관외), place, reason, start, end', prepare_overtime_request: '시간외·휴일근무. date(필수), start, end, reason',
-    add_todo: '할 일 추가. title(필수), due, kind(보고서|계획서|구매|지급|제작|요청|제출|회의), biz(사업명)', prepare_schedule: '그룹웨어 일정. title, date, start, end', reserve_vehicle: '차량 예약. date, start, end(모두 필수), resource, title', compose_mail: '새 메일. to, subject, body', prepare_draft: '기안 시작. kind(result|plan|payment|goods, 필수)', prepare_approval_queue: '결재·접수 목록 열기. queue(필수)', mark_task: '할 일 끝냄·미루기 표시(비서 목록에서만). action(done|snooze, 필수), query'}},
+    add_todo: '할 일 추가. title(필수), due, kind(보고서|계획서|구매|지급|제작|요청|제출|회의), biz(사업명)', prepare_schedule: '그룹웨어 일정. title, date, start, end', reserve_vehicle: '차량 예약. date, start, end(모두 필수), resource, title', compose_mail: '새 메일. to, subject, body', prepare_draft: '기안 시작. kind(result|plan|payment|goods, 필수)', prepare_approval_queue: '결재·접수 목록 열기. queue(필수)', mark_task: '할 일 완료·미루기 표시(비서 목록에서만). action(done|snooze, 필수), query'}},
 ];
 const SHARE_BODY = '본문이 밖으로 나가고 읽음 표시가 남을 수 있어 비서 화면에서만 합니다.', SHARE_MOVE = '사용자가 보던 화면을 바꾸므로 비서 화면에서만 합니다.', SHARE_TALK = '비서 대화를 위한 기능이라 밖에서는 필요하지 않습니다.', SHARE_GCAL = '구글 캘린더 연동 상태는 비서 설정에서만 봅니다.', SHARE_AUTO = '자동화 등록과 변경은 비서 화면에서만 합니다.';
 /** 밖에서 부를 수 없게 막은 도구와 그 이유. */
@@ -40,9 +40,9 @@ export const shareWhyBlocked = name => (shareHas(SHARE_BLOCKED, name) ? SHARE_BL
 
 /** 밖에 알리는 이벤트(훅). latest: 여러 번 나도 마지막 하나만 남긴다. */
 export const HOOK_EVENTS = {
-  'mail.new': {label: '새 메일이 옴'}, 'approval.new': {label: '새 결재·접수 문서가 옴'}, 'notice.new': {label: '새 공지가 올라옴'}, 'attendance.new': {label: '확인할 근태가 생김'}, 'task.urgent': {label: '급한 일이 새로 생김'},
-  'flow.moved': {label: '결재·근태·예약의 차례가 다음 사람이나 나에게 넘어오거나 끝남. count, items'}, 'todo.due': {label: '내 할 일의 기한이 다가오거나 지남'}, 'card.closed': {label: '확인 카드를 누르거나 취소함. status(done|err|cancel|expired)'}, 'draft.saved': {label: '기안이 임시보관문서에 저장됨'}, 'automation.done': {label: '자동화가 한 번 끝남. status'},
-  'data.refreshed': {label: '그룹웨어 자료를 새로 읽음', latest: true}, 'data.failed': {label: '자료를 읽지 못함(로그인 만료 포함). areas, status', latest: true},
+  'mail.new': {label: '새 메일이 옴'}, 'approval.new': {label: '새 결재·접수 문서가 옴'}, 'notice.new': {label: '새 공지가 올라옴'}, 'attendance.new': {label: '확인할 근태가 생김'}, 'task.urgent': {label: '새 긴급 업무 발생'},
+  'flow.moved': {label: '결재·근태·예약의 차례가 다음 사람이나 나에게 넘어오거나 종결됨. count, items'}, 'todo.due': {label: '내 할 일의 기한이 다가오거나 지남'}, 'card.closed': {label: '확인 카드를 누르거나 취소함. status(done|err|cancel|expired)'}, 'draft.saved': {label: '기안이 임시보관문서에 저장됨'}, 'automation.done': {label: '자동화가 한 번 완료됨. status'},
+  'data.refreshed': {label: '그룹웨어 자료를 새로 읽음', latest: true}, 'data.failed': {label: '자료를 조회하지 못함(로그인 만료 포함). areas, status', latest: true},
 };
 export const HOOK_KEEP = 100;
 const hookText = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);

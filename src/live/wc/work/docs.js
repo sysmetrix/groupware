@@ -63,7 +63,7 @@
   function dfListHtml() {
     const st = dfState(), f = st.filter;
     const list = R.dfApply(st.items, f);
-    if (!list.length) return `<div class="list"><div class="empty"><b>${st.items.length ? '불러온 결과 중 조건에 맞는 문서 0건' : st.totalUnknown || st.incomplete ? '이 범위의 결과 유무를 확인하지 못했습니다' : '이 검색 범위에서 결과 0건'}</b>${st.items.length ? '구분·부서·양식 조건을 풀어 보세요.' : '검색어나 기간을 바꿔 보세요.'}${st.items.length ? '<div class="acts u-jc-center"><button class="btn sm" data-act="dfReset">조건 모두 풀기</button></div>' : ''}</div></div>`;
+    if (!list.length) return `<div class="list"><div class="empty"><b>${st.items.length ? '불러온 결과 중 조건에 맞는 문서 0건' : st.totalUnknown || st.incomplete ? '이 범위의 결과 유무를 확인하지 못했습니다' : '이 검색 범위에서 결과 0건'}</b>${st.items.length ? '구분·부서·양식 조건을 풀어 보세요.' : '검색어나 기간을 바꿔 보세요.'}${st.items.length ? '<div class="acts u-jc-center"><button class="btn sm" data-act="dfReset">조건 전체 해제</button></div>' : ''}</div></div>`;
     const groups = f.sort === 'rel' ? [{label: '', items: list}] : R.dfMonths(list);
     return groups.map(g => `${g.label ? `<div class="grp">${esc(g.label)}<span class="c">${g.items.length}</span></div>` : ''}<div class="list" role="list">${g.items.map(d => dfRow(d, st.searched)).join('')}</div>`).join('');
   }
@@ -92,7 +92,7 @@
     const isSaved = st.searched && saved.includes(st.searched);
     const shown = st.items.length ? R.dfApply(st.items, st.filter).length : 0;
     const sub = st.busy && !st.items.length ? '' : st.searched ? `“${esc(st.searched)}” ${st.totalUnknown ? `${st.items.length}건 확인 · 전체 건수 미확인` : `${st.total}건${st.items.length < st.total ? ` 중 ${st.items.length}건 불러옴` : ''}`} · ${st.query?.from ? `${searchDateText(st.query.from)} ~ ${searchDateText(st.query.to)}` : '전체 기간'}${shown !== st.items.length ? ` · 조건에 맞는 문서 ${shown}건` : ''}` : '결재문서만 찾고, 기안·접수·발송과 부서로 걸러 봅니다';
-    const chips = (list, cls, del) => list.map(k => `<span class="df-chipw"><button class="chip ${cls}" data-act="dfChip" data-v="${esc(k)}">${ic(del ? 'star' : 'search')}${esc(k)}</button>${del ? `<button class="df-x" data-act="dfUnsave" data-v="${esc(k)}" title="저장한 검색에서 빼기" aria-label="${esc(k)} 저장 해제">${ic('x')}</button>` : ''}</span>`).join('');
+    const chips = (list, cls, del) => list.map(k => `<span class="df-chipw"><button class="chip ${cls}" data-act="dfChip" data-v="${esc(k)}">${ic(del ? 'star' : 'search')}${esc(k)}</button>${del ? `<button class="df-x" data-act="dfUnsave" data-v="${esc(k)}" title="저장한 검색에서 삭제" aria-label="${esc(k)} 저장 해제">${ic('x')}</button>` : ''}</span>`).join('');
     const quick = `<div class="bar df-quick">${my ? `<button class="chip df-mine" data-act="dfChip" data-v="${esc(my)}" title="문서번호에 부서 이름이 들어간 문서를 찾습니다">${ic('doc')}${esc(my)} 문서 찾기</button>` : ''}${chips(saved, 'on', true)}${chips(recent, '', false)}</div>`;
     const body = st.err && !st.searched ? `<div class="box errb">${esc(st.err)} <button class="btn sm" data-act="dfSearch">다시 시도</button></div>`
       : st.busy && !st.items.length ? `<div class="list">${'<div class="sk row"></div>'.repeat(6)}</div><p class="muted"><span class="spin"></span> “${esc(st.kw)}” 문서를 찾는 중입니다…</p>`
@@ -100,7 +100,7 @@
       : `${st.widened ? `<p class="muted lean-note">첫 페이지에서 내 부서 문서를 찾지 못해 부서 필터를 풀었습니다.</p>` : ''}${st.err ? `<p class="err" role="status">추가 조회 실패: ${esc(st.err)} · 불러온 결과만 표시합니다.</p>` : ''}${st.incomplete ? '<p class="muted">추가 응답이 없어 전체 결과를 확인하지 못했습니다.</p>' : ''}${dfFiltersHtml()}<div id="dfList">${dfListHtml()}</div>${!st.done ? `<div class="acts ap-end"><button class="btn" data-act="dfMore" ${st.err ? '' : 'data-auto-more="1" '}${st.busy ? 'disabled' : ''}>${st.busy ? '<span class="spin"></span> 불러오는 중' : `${ic('down')}${st.totalUnknown ? '문서 더 불러오기' : `다음 ${Math.min(DF_PAGE, st.total - st.items.length)}건 더 불러오기`}`}</button></div>` : ''}<p class="muted df-foot">구분은 양식 이름과 수신자 줄에 근거한 추정이며 실제 발송 완료를 뜻하지 않습니다. 근거가 없거나 상충하면 확인 불가로 표시합니다.</p>`;
     const modes = segBar('문서 찾는 방법', 'dfMode', [['find', '검색'], ['binder', '기록물철별']], st.mode === 'binder' ? 'binder' : 'find', {tabs: true});
     if (st.mode === 'binder' && typeof bndHtml === 'function') return `${pgh('결재·메일', '우리 부서 문서를 기록물철별로 모아 봅니다')}<div class="bar">${modes}</div>${bndHtml()}`;
-    return `${pgh('결재·메일', sub, st.searched && !st.busy ? `<button class="btn sm ${isSaved ? 'on' : ''}" data-act="${isSaved ? 'dfUnsave' : 'dfSave'}" data-v="${esc(st.searched)}" title="${isSaved ? '저장한 검색에서 빼기' : '이 검색어를 버튼으로 저장'}">${ic('star')}${isSaved ? '저장됨' : '저장'}</button>` : '')}
+    return `${pgh('결재·메일', sub, st.searched && !st.busy ? `<button class="btn sm ${isSaved ? 'on' : ''}" data-act="${isSaved ? 'dfUnsave' : 'dfSave'}" data-v="${esc(st.searched)}" title="${isSaved ? '저장한 검색에서 삭제' : '이 검색어를 버튼으로 저장'}">${ic('star')}${isSaved ? '저장됨' : '저장'}</button>` : '')}
 <div class="bar">${modes}</div>
 <section class="card2 ap-search-box" aria-label="결재문서 찾기">
 <div class="bar"><input class="inp grow" id="dfq" placeholder="검색어 (예: 월간업무보고, 문서번호, 기안자 이름)" value="${esc(st.kw)}" aria-label="문서 검색어"><select class="f" id="dfPeriod" aria-label="기간">${[['1', '최근 1개월'], ['3', '최근 3개월'], ['12', '최근 1년'], ['', '전체 기간']].map(([v, n]) => `<option value="${v}" ${st.period === v ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="btn primary" data-act="dfSearch" ${st.busy ? 'disabled' : ''}>${ic('search')}찾기</button></div>

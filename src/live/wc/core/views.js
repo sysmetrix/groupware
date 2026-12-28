@@ -169,8 +169,8 @@
     renderHead(); renderBand(); renderNav(); renderMain(); renderPane();
   }
   const STATE_ORDER = ['overdue', 'urgent', 'todo', 'check', 'confirm', 'wait', 'info'];
-  const STATE_NAME = {overdue: '기한 지남', urgent: '급함', todo: '할 일', check: '확인 필요', confirm: '끝났는지 확인', wait: '기다리는 중', info: '참고'};
-  const STATE_GROUP = {overdue: '급한 일', urgent: '급한 일', todo: '할 일', check: '확인이 필요한 일', confirm: '끝났는지만 확인', wait: '기다리는 중', info: '참고'};
+  const STATE_NAME = {overdue: '기한 경과', urgent: '급함', todo: '할 일', check: '확인 필요', confirm: '종결 여부 확인', wait: '대기 중', info: '참고'};
+  const STATE_GROUP = {overdue: '긴급 업무', urgent: '긴급 업무', todo: '할 일', check: '확인이 필요한 일', confirm: '종결 여부만 확인', wait: '대기 중', info: '참고'};
   const stateOf = x => x.state || (x.scope === 'ref' ? 'info' : x.priority === 'high' ? 'urgent' : 'todo');
   const isMine = x => x.scope !== 'ref';
   const mineVisible = () => visibleActions().filter(x => isMine(x) && stateOf(x) !== 'wait');
@@ -180,7 +180,7 @@
     const age = S.lastRefresh ? Math.floor((Date.now() - S.lastRefresh.getTime()) / 60000) : null;
     const reading = S.loading && !(typeof refreshQuiet === 'boolean' && refreshQuiet); // 자동 새로 읽기는 머리줄을 깜빡이지 않는다
     { const mc = 'stat' + (age !== null && age >= 10 ? ' stale' : ''); if (m.className !== mc) m.className = mc; }
-    attrSet(m, 'data-tip', reading ? '자료를 읽는 중입니다' : S.lastRefresh ? `${hhmm(S.lastRefresh)} 기준${age >= 10 ? ` · ${age}분 지난 자료입니다` : age ? ` · ${age}분 전` : ''} · 누르면 지금 다시 읽습니다 (R)` : '지금 다시 읽기 (R)');
+    attrSet(m, 'data-tip', reading ? '자료를 조회 중입니다' : S.lastRefresh ? `${hhmm(S.lastRefresh)} 기준${age >= 10 ? ` · ${age}분 지난 자료입니다` : age ? ` · ${age}분 전` : ''} · 누르면 지금 다시 조회합니다 (R)` : '지금 새로 고침 (R)');
     htmlSet(m, reading ? '<span class="spin"></span> 읽는 중' : S.lastRefresh ? `${ic('refresh')}${age >= 10 ? `${age}분 전 자료` : `${hhmm(S.lastRefresh)} 기준`}` : `${ic('refresh')}새로고침`);
     // v1.110.1 계정 칩: 지금 어느 계정으로 읽고 있는지 머리줄에서 바로 확인한다(이름·부서). 누르면 설정. 이름을 모르면 숨긴다.
     { const ac = $('#acct'), pr = S.raw && S.raw.principal, nm = pr && String(pr.name || '').trim(), dp = pr && String(pr.deptName || '').trim();
@@ -188,14 +188,14 @@
     // v1.106.9: 로고 옆 상태 표시. 읽는 중이면 로고 둘레가 돌고, 10분 넘게 새로 읽지 않았으면 모서리에 호박색 점이 붙는다(갱신 시각 단추와 같은 기준).
     { const hb = $('header .home'), st = reading ? 'loading' : age !== null && age >= 10 ? 'stale' : ''; if (hb && (hb.dataset.st || '') !== st) { if (st) hb.dataset.st = st; else delete hb.dataset.st; } }
     // v1.9.1: 종은 통합알림 화면을 연다. 숫자도 통합알림의 안 읽음 수(조회한 최근 100건 기준)로 맞춘다.
-    { const unread = typeof ntfUnread === 'function' ? ntfUnread() : null, bl = $('#bell'); htmlSet(bl, `${ic('bell')}${unread ? `<span class="dot" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>` : ''}`); attrSet(bl, 'aria-label', unread ? `통합알림, 최근 조회분에서 안 읽음 ${unread}건` : '통합알림'); attrSet(bl, 'data-tip', unread ? `통합알림 · 최근 100건 중 안 읽음 ${unread}건` : '통합알림'); if (S.a && typeof notificationsBackground === 'function') notificationsBackground(); if (bl.dataset.unread !== String(unread)) { bl.dataset.unread = String(unread); renderNav(); } }
+    { const unread = typeof ntfUnread === 'function' ? ntfUnread() : null, bl = $('#bell'); htmlSet(bl, `${ic('bell')}${unread ? `<span class="dot" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>` : ''}`); attrSet(bl, 'aria-label', unread ? `통합알림, 최근 조회분에서 미확인 ${unread}건` : '통합알림'); attrSet(bl, 'data-tip', unread ? `통합알림 · 최근 100건 중 미확인 ${unread}건` : '통합알림'); if (S.a && typeof notificationsBackground === 'function') notificationsBackground(); if (bl.dataset.unread !== String(unread)) { bl.dataset.unread = String(unread); renderNav(); } }
     const items = S.a ? mineVisible() : [];
     // 개인 할 일 중 오늘 마감·기한 지남도 같이 센다(홈 제목과 같은 기준). 개인 목록을 못 읽었으면 그룹웨어 건수만 쓴다.
     const pd = typeof personalHomeDue === 'function' && typeof TD === 'object' && TD ? personalHomeDue() : null, pn = pd && pd.known ? pd.n : 0, pdUnsure = !!(pd && !pd.known);
     const urgent = items.filter(x => ['overdue', 'urgent'].includes(stateOf(x))).length + pn, total = items.length + pn;
     const incomplete = S.error || S.a?.failed?.length;
     const st = incomplete ? 'unknown' : !S.a || !total && pdUnsure ? 'idle' : urgent ? 'urgent' : total ? 'todo' : 'ok', count = urgent || total;
-    const sum = incomplete ? (S.error ? '처리할 일의 최신 건수를 확인하지 못했습니다' : '일부 업무를 읽지 못해 전체 건수를 확인하지 못했습니다') : !S.a ? (S.loading ? '처리할 일을 불러오는 중입니다' : '처리할 일을 아직 불러오지 않았습니다') : urgent ? '급한 일 ' + urgent + '건 · 전체 ' + total + '건' : total ? '처리할 일 ' + total + '건' : pdUnsure ? '개인 할 일을 아직 확인하지 못했습니다' : '오늘 처리할 일 없음';
+    const sum = incomplete ? (S.error ? '처리할 일의 최신 건수를 확인하지 못했습니다' : '일부 업무를 조회하지 못해 전체 건수를 확인하지 못했습니다') : !S.a ? (S.loading ? '처리할 일을 불러오는 중입니다' : '처리할 일을 아직 불러오지 않았습니다') : urgent ? '긴급 업무 ' + urgent + '건 · 전체 ' + total + '건' : total ? '처리할 일 ' + total + '건' : pdUnsure ? '개인 할 일을 아직 확인하지 못했습니다' : '오늘 처리할 일 없음';
     if (fab.dataset.st !== st) fab.dataset.st = st;
     const badge = incomplete ? '!' : count ? (count > 99 ? '99+' : String(count)) : S.a && !pdUnsure ? '✓' : '…';
     if (fabBadge.textContent !== badge) fabBadge.textContent = badge;
@@ -219,11 +219,11 @@
     const b = $('#band');
     const parts = [];
     if (S.error === 'SESSION') parts.push(`<div class="b err">${ic('alert')}<b>그룹웨어 로그인이 끊겼습니다.</b> 지금 보이는 숫자는 최신이 아닙니다. <button class="btn sm" data-act="relogin">다시 로그인</button></div>`);
-    else if (S.error) parts.push(`<div class="b err">${ic('alert')}자료를 읽지 못했습니다: ${esc(S.error)} <button class="btn sm" data-act="refresh">다시 시도</button></div>`);
+    else if (S.error) parts.push(`<div class="b err">${ic('alert')}자료를 조회하지 못했습니다: ${esc(S.error)} <button class="btn sm" data-act="refresh">다시 시도</button></div>`);
     const failed = S.a ? S.a.failed.filter(f => f.error !== 'SHAPE_CHANGED') : []; // 모양이 바뀐 영역은 아래 줄에서 따로 알린다
     if (failed.length) parts.push(`<div class="b warn">${ic('alert')}${failed.map(f => esc(MODNAME[f.name] || f.name)).join(', ')} 자료를 지금 확인할 수 없습니다. 해당 숫자는 "확인 불가"로 표시합니다. <button class="btn sm" data-act="refresh">다시 시도</button></div>`);
     { const cm = R.contractMessage(S.contract, S.contract?.stopped); if (cm) parts.push(`<div class="b warn">${ic('alert')}${esc(cm)} <button class="btn sm" data-act="openDiag">자세히</button></div>`); }
-    if (S.pendingRefresh) parts.push(`<div class="b info">새 자료가 도착했습니다. 작업 중이라 화면은 그대로 두었고, 작업을 마치면 알아서 반영합니다. <button class="btn sm primary" data-act="applyRefresh">지금 반영</button></div>`);
+    if (S.pendingRefresh) parts.push(`<div class="b info">새 자료가 도착했습니다. 작업 중이라 화면은 그대로 두었고, 작업을 마치면 자동 반영합니다. <button class="btn sm primary" data-act="applyRefresh">지금 반영</button></div>`);
     const age = S.lastRefresh ? (Date.now() - S.lastRefresh.getTime()) / 60000 : 0;
     if (age >= 15 && !S.loading) parts.push(`<div class="b warn">${Math.floor(age)}분 전 자료입니다. <button class="btn sm" data-act="refresh">새로고침</button></div>`);
     htmlSet(b, parts.join(''));
@@ -325,7 +325,7 @@
         const ml = mailSnapshot().unread;
         // 메뉴에는 합계 한 숫자만 둔다(종류별 건수는 말풍선과 펼침 목록). 하나라도 확인하지 못했으면 '+'를 붙여 최소 건수임을 알린다.
         const unknown = ap == null || rec == null || ml == null, sum = (ap || 0) + (rec || 0) + (ml || 0);
-        return {n: sum || unknown ? (sum || '?') + (sum && unknown ? '+' : '') : 0, parts: {ap, rec, ml}, cls: ap || rec || ml ? 'mine' : '', tip: (ap == null ? '결재 대기 확인 불가' : '결재 대기 ' + ap + '건') + ' · ' + (rec == null ? '내 접수 대기 확인 불가' : '내 접수 대기 ' + rec + '건') + ' · ' + (ml == null ? '안 읽은 메일 확인 불가' : '안 읽은 메일 조회분 ' + ml + '건')};
+        return {n: sum || unknown ? (sum || '?') + (sum && unknown ? '+' : '') : 0, parts: {ap, rec, ml}, cls: ap || rec || ml ? 'mine' : '', tip: (ap == null ? '결재 대기 확인 불가' : '결재 대기 ' + ap + '건') + ' · ' + (rec == null ? '내 접수 대기 확인 불가' : '내 접수 대기 ' + rec + '건') + ' · ' + (ml == null ? '미확인 메일 확인 불가' : '미확인 메일 조회분 ' + ml + '건')};
       })() : null,
       attendance: S.a ? {n: byArea('근태'), cls: byArea('근태') ? 'mine' : '', tip: '지문 확인 ' + byArea('근태') + '건'} : null,
       calendar: S.a ? (() => { const n = mine.filter(x => x.deadline && x.deadline.dday >= 0 && x.deadline.dday <= 7).length; return {n, cls: n ? 'mine' : '', tip: '7일 안 기한 ' + n + '건'}; })() : null,
@@ -375,7 +375,7 @@
     if (typeof natLeave === 'function') natLeave(); // 다른 화면으로 가면 골라 둔 문서·메일을 비운다
     rememberPaneOpener();
     const el = $('#main');
-    if (!S.a) { el.innerHTML = S.error && S.error !== 'SESSION' ? `<div class="empty"><div class="ill">${ic('alert')}</div><b>자료를 읽지 못했습니다</b>${esc(S.error)}<div class="acts u-jc-center"><button class="btn primary" data-act="refresh">다시 시도</button></div></div>` : `<div class="pgh"><h1>그룹웨어 자료를 읽는 중입니다</h1><span class="spin"></span></div><div class="list">${'<div class="sk row"></div>'.repeat(6)}</div>`; return; }
+    if (!S.a) { el.innerHTML = S.error && S.error !== 'SESSION' ? `<div class="empty"><div class="ill">${ic('alert')}</div><b>자료를 조회하지 못했습니다</b>${esc(S.error)}<div class="acts u-jc-center"><button class="btn primary" data-act="refresh">다시 시도</button></div></div>` : `<div class="pgh"><h1>그룹웨어 자료를 조회 중입니다</h1><span class="spin"></span></div><div class="list">${'<div class="sk row"></div>'.repeat(6)}</div>`; return; }
     const scroll = el.scrollTop, boards = el.querySelector('.bbs-nav')?.scrollTop;
     if (S.view === 'home' && typeof homePartialRefresh === 'function' && homePartialRefresh()) { if (typeof homeInfoKick === 'function') homeInfoKick(true); return; } // 홈이 이미 그려져 있으면 입력창을 건드리지 않고 요약만 갱신
     const fn = {notifications: vNotifications, bbs: vBbs, people: vPeople, docs: vDocs, home: vHome, today: vToday, briefing: typeof vBriefing === 'function' ? vBriefing : vReport, overview: vOverview, monitor: vMonitor, approval: vApproval, mail: vMail, search: vSearch, board: vBoard, mytodo: vMyTodo, calendar: vCalendar, gcal: vGcal, gsync: vGsync, budget: vBudget, attendance: vAttendance, resource: vResource, report: vReport, settings: vSettings, policy: typeof vPolicy === 'function' ? vPolicy : vToday}[S.view] || vToday;
@@ -477,7 +477,7 @@
     const live = () => box.isConnected && owner === currentKey && owner === getUserKey();
     await todoLoad({force: true, sweep: false});
     if (!live()) return;
-    if (!TD.list || TD.err || TD.cached) { list.innerHTML = '<p class="muted" role="alert">할 일 목록을 읽지 못했습니다. 창을 닫고 다시 눌러 주세요.</p>'; return; }
+    if (!TD.list || TD.err || TD.cached) { list.innerHTML = '<p class="muted" role="alert">할 일 목록을 조회하지 못했습니다. 창을 닫고 다시 눌러 주세요.</p>'; return; }
     const had = R.flowLinked(TD.list, link), linked = new Set(had.map(t => t.id));
     const pick = id => {
       if (!live() || !todoFind(id) || TD.dirty || TD.saving) return;

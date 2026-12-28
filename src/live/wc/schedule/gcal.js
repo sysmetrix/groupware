@@ -73,11 +73,11 @@
   const gcalHasListBridge = () => document.documentElement.getAttribute('data-bwyfgw-gcal-list') === '1';
   const GCAL_PICK_ERR = {
     login: '구글 캘린더에 로그인되어 있지 않습니다. 이 브라우저에서 구글 캘린더(calendar.google.com)에 로그인한 뒤 다시 눌러 주세요.',
-    busy: '다른 구글 읽기가 진행 중입니다. 끝난 뒤 다시 눌러 주세요.',
+    busy: '다른 구글 읽기가 진행 중입니다. 완료 후 다시 눌러 주세요.',
     'no-extension': '확장 프로그램이 응답하지 않습니다. 확장 프로그램 페이지에서 GW 비서를 새로고침한 뒤 그룹웨어를 새로고침(F5) 해 주세요.',
     disconnected: '확장 프로그램과의 연결이 끊겼습니다. 그룹웨어를 새로고침(F5)한 뒤 다시 눌러 주세요.',
     timeout: '구글 캘린더를 읽는 데 시간이 너무 오래 걸렸습니다. 잠시 뒤 다시 눌러 주세요.',
-    failed: '구글 캘린더 목록을 읽지 못했습니다. 잠시 뒤 다시 눌러 주세요.',
+    failed: '구글 캘린더 목록을 조회하지 못했습니다. 잠시 뒤 다시 눌러 주세요.',
   };
   function gcalReadList(want) {
     return new Promise(resolve => {
@@ -138,8 +138,8 @@
     pk.list = null; pk.err = ''; renderMain();
   }
   function gcalPickHtml(pk) {
-    if (!gcalHasBridge()) return '<div class="muted u-fs-12px">이 화면에는 확장 프로그램이 연결되어 있지 않아 캘린더 목록을 자동으로 불러올 수 없습니다. 아래 칸에 캘린더 ID를 직접 적어 주세요.</div>';
-    if (!gcalHasListBridge()) return '<div class="muted u-fs-12px">설치된 확장 프로그램이 예전 판이라 캘린더 목록 불러오기가 없습니다. 확장을 최신판으로 바꾸고 새로고침하면 목록에서 고를 수 있습니다. 지금은 아래 칸에 직접 적어 주세요.</div>';
+    if (!gcalHasBridge()) return '<div class="muted u-fs-12px">이 화면에는 확장 프로그램이 연결되어 있지 않아 캘린더 목록을 자동으로 불러올 수 없습니다. 아래 칸에 캘린더 ID를 직접 입력해 주세요.</div>';
+    if (!gcalHasListBridge()) return '<div class="muted u-fs-12px">설치된 확장 프로그램이 예전 판이라 캘린더 목록 불러오기가 없습니다. 확장을 최신판으로 바꾸고 새로고침하면 목록에서 고를 수 있습니다. 지금은 아래 칸에 직접 입력해 주세요.</div>';
     const btn = pk.busy ? '<button class="btn" disabled>구글에서 캘린더 읽는 중…</button>' : `<button class="btn" data-act="gcalLoad">${pk.list ? '목록 다시 불러오기' : '내 캘린더 불러오기'}</button>`;
     const err = pk.err ? `<div style="font-size:12px;color:var(--bad, #b42318)" role="alert"><b>${esc(pk.err)}</b></div>` : '';
     let body = '';
@@ -177,7 +177,7 @@
       </div></div>`;
     }
     if (gvNative()) return gvView(c);
-    const list = gcalList(c), why = gvHasBridge() ? '' : '확장 프로그램이 예전 판이라 구글 원본 화면으로 보이고 있습니다. 확장을 최신판으로 바꾸면 캘린더 거르기·찾기·일정 상세를 쓸 수 있습니다.';
+    const list = gcalList(c), why = gvHasBridge() ? '' : '확장 프로그램이 예전 판이라 구글 원본 화면으로 보이고 있습니다. 확장을 최신판으로 바꾸면 캘린더 필터·찾기·일정 상세를 쓸 수 있습니다.';
     const legend = list.filter(x => x.name || x.color).map(x => `<span style="display:inline-flex;align-items:center;gap:5px;margin:0 12px 4px 0"><i style="width:11px;height:11px;border-radius:4px;background:${gcalColorOk(x.color) ? x.color : '#9aa0a6'};display:inline-block"></i>${esc(x.name || x.id.replace(/@.*/, '').slice(0, 14))}</span>`).join('');
     const tools = `${segBar('구글 일정 보기 방식', 'gcalMode', GCAL_MODES, gcalModeOf(c))}
       <button class="btn sm primary" data-act="gcalNew">${ic('plus')}새 일정</button>

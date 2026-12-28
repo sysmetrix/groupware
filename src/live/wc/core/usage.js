@@ -140,7 +140,7 @@
       ${s.unusedViews.length ? `<div class="muted u-mt-6px">한 번도 열지 않은 화면: ${esc(s.unusedViews.map(viewLabel).join(', '))}</div>` : ''}
       <h3 class="u-m-14px-0-4px u-fs-14px">비서에게 시킨 일</h3>
       <table class="u-w-100p u-border-collapse-collapse u-fs-13px"><tbody>${list(s.tools, toolLabel)}</tbody></table>
-      <div class="acts u-mt-14px"><button class="btn sm" data-act="usageExport">파일로 내보내기</button><button class="btn sm" data-act="usageExportJson">분석용 파일</button><button class="btn sm" data-act="usageCopy">복사</button><button class="btn sm" data-act="usageToggle">${usageOn() ? '기록 끄기' : '기록 켜기'}</button><button class="btn sm danger" data-act="usageClear">기록 지우기</button></div></div></div>`;
+      <div class="acts u-mt-14px"><button class="btn sm" data-act="usageExport">파일로 내보내기</button><button class="btn sm" data-act="usageExportJson">분석용 파일</button><button class="btn sm" data-act="usageCopy">복사</button><button class="btn sm" data-act="usageToggle">${usageOn() ? '기록 끄기' : '기록 켜기'}</button><button class="btn sm danger" data-act="usageClear">기록 삭제</button></div></div></div>`;
   }
   HOME_ACTS.openUsage = () => openUsage();
   HOME_ACTS.usageExport = () => { const {log, opt} = usageData(USAGE_EXPORT_DAYS); download(`GW 비서_사용기록_${R.usageDay()}.md`, R.usageReport(log, opt), 'text/markdown;charset=utf-8'); toast('사용 기록 파일을 만들었습니다.'); };

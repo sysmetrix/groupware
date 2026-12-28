@@ -22,13 +22,13 @@
     if (un.approval) unknown.doc = no; else if (bad.length) unknown.doc = `${bad.join(', ')} 목록을 ${no}`; else if (cut.length) unknown.doc = `${cut.join(', ')} 최근 것만 읽었습니다`;
     if (un.mail) unknown.mail = no;
     const apps = S.appsC && S.appsC.user === currentKey && S.appsC.data;
-    if (un.attendance || un.leave) unknown.att = no; else if (!apps) unknown.att = appsError() ? no : '신청 내역을 읽는 중입니다';
+    if (un.attendance || un.leave) unknown.att = no; else if (!apps) unknown.att = appsError() ? no : '신청 내역을 조회 중입니다';
     if (!allowed('resource')) unknown.res = '관리자 설정으로 꺼져 있습니다'; else if (!m.res) unknown.res = m.resErr || typeof GW.myReservations !== 'function' ? no : '읽는 중입니다';
     else if (m.resErr) unknown.res = no;
     else if (m.res.more) unknown.res = '예약이 더 있을 수 있습니다';
     const ev = typeof exaHomeCount === 'function' ? exaHomeCount() : null; if (!ev) unknown.money = '오늘 지출 점검을 아직 하지 않았습니다'; else if (ev.err) unknown.money = `자료 ${ev.err}개를 ${no}`;
     const todos = TD.list && (!TD.who || TD.who === currentKey) ? TD.list : null, me = String((S.raw.principal && S.raw.principal.empSeq) || '');
-    if (!todos) unknown.todo = TD.err ? no : '읽는 중입니다'; else if (TD.cached || TD.err) unknown.todo = '지난번에 읽은 목록입니다'; else if (TD.complete === false) unknown.todo = '일부만 읽었습니다';
+    if (!todos) unknown.todo = TD.err ? no : '읽는 중입니다'; else if (TD.cached || TD.err) unknown.todo = '이전 조회 목록입니다'; else if (TD.complete === false) unknown.todo = '일부만 읽었습니다';
     const mine = apps ? (apps.apps || []).filter(x => String(x.empCd) === String(apps.me) && x.deleteReqYn !== 'Y' && x.docdelYn !== 'N') : [];
     // 내가 할 일에 연결해 둔 문서(연결 항목과 메모 속 기안문 주소)
     const tied = t => [...((t.meta && t.meta.ln) || []), ...R.tdMemoLinks(t.memo || '', location.origin, {web: true}).map(R.tdMemoToLn)].filter(l => l && l.t === 'doc').map(l => (/^(?:u|sub):(\d+)$/.exec(String(l.k || '')) || [])[1]).filter(Boolean);
@@ -58,7 +58,7 @@
   // ---------- 지도: 일 한 건이 원 하나, 가닥 하나 ----------
   // 가운데에 상태마다 한 띠로 일을 원으로 놓고, 들어온 곳(왼쪽)과 누구 차례(오른쪽)를 가닥으로 잇는다. 부서 전체(monitor/dept.js)와 같은 그물이다.
   // 자료가 바뀌면 원과 가닥을 새로 만들지 않고 같은 일을 새 자리로 옮긴다. 색은 검정과 청록뿐이다.
-  const MON_LENS = [['', '전체', 'total'], ['moved', '바뀐 일', 'moved'], ['stage:now', '바로 처리', 'now'], ['hold:me', '내 차례', 'me'], ['stage:other', '기다리는 일', 'other'], ['stuck', `${R.MON_STUCK_DAYS}일 이상`, 'stuck'], ['stage:done', '끝난 일', 'done']];
+  const MON_LENS = [['', '전체', 'total'], ['moved', '변동 사항', 'moved'], ['stage:now', '즉시 처리', 'now'], ['hold:me', '내 처리 대상', 'me'], ['stage:other', '대기 업무', 'other'], ['stuck', `${R.MON_STUCK_DAYS}일 이상`, 'stuck'], ['stage:done', '종결 업무', 'done']];
   let monHot = null, monView = null, monSize = null; // 가리킨 것 {id}|{key}, 마지막으로 그린 것 {items, g, lay, …}, 폭을 지켜보는 관찰자
   function monColsHtml(g, lay) {
     const m = monState(), ag = R.monAgents({msg: monMsg(), runs: monRuns, labels: monLabels()});
@@ -69,11 +69,11 @@
     // 담당은 자기가 살피는 칸들 위의 이름표다. 쉬는 중이면 빈 점만, 일하면 하는 일을 적는다.
     const agent = a => {
       const y = lay.box[g.cols[0].nodes.find(n => 'agent:' + n.agent === a.id).id].y - 20, s = ag[a.id.slice(6)], say = s.live ? s.text : Date.now() - s.at < MON_FRESH ? `${monHm(s.at)} ${s.text}${s.state === 'err' ? ' 실패' : ''}` : '';
-      return `<button type="button" class="mon-a${s.live ? ' live' : ''}" style="top:${y}px" data-act="monPick" data-v="${esc(a.id)}" aria-pressed="${m.sel === a.id}" title="${esc(`${a.label}${say ? ' · ' + say : ''}`)}" aria-label="${esc(`${a.label}, 살피는 일 ${a.n}건, ${s.live ? '일하는 중 ' + say : say || '지금은 쉬는 중'}`)}"><b>${esc(a.label.replace(/ 담당$/, ''))}</b><small>${esc(say)}</small></button>`;
+      return `<button type="button" class="mon-a${s.live ? ' live' : ''}" style="top:${y}px" data-act="monPick" data-v="${esc(a.id)}" aria-pressed="${m.sel === a.id}" title="${esc(`${a.label}${say ? ' · ' + say : ''}`)}" aria-label="${esc(`${a.label}, 점검 대상 ${a.n}건, ${s.live ? '작동 중 ' + say : say || '대기 중'}`)}"><b>${esc(a.label.replace(/ 담당$/, ''))}</b><small>${esc(say)}</small></button>`;
     };
     const byY = l => [...l].sort((a, b) => lay.box[a.id].y - lay.box[b.id].y); // 화면에 보이는 순서로 옮겨 다니게 한다
     const col = (id, label, html) => `<section class="mon-c mon-c-${id}" aria-label="${esc(label)}"><h2>${esc(label)}</h2><div class="mon-b">${html}</div></section>`;
-    return col('agent', '살피는 비서', g.agents.map(agent).join('')) + g.cols.map(c => col(c.id, c.label, byY(c.nodes).map(n => node(c, n)).join(''))).join('');
+    return col('agent', '점검 비서', g.agents.map(agent).join('')) + g.cols.map(c => col(c.id, c.label, byY(c.nodes).map(n => node(c, n)).join(''))).join('');
   }
   /** 일마다 원 하나. 있던 원은 그대로 두고 자리만 옮긴다. 넘치는 일은 '외 n건' 원이 그 상태를 고른다. */
   function monDots() {
@@ -85,7 +85,7 @@
       b.className = `dp-n mon-i ${n.rest ? 'rest' : `${x.stage}${x.stage === 'other' && x.days >= R.MON_STUCK_DAYS && x.who !== '내가 미룸' ? ' old' : ''}${chg.has(x.key) ? ' new' : ''}`}`;
       b.dataset.act = n.rest ? 'monPick' : 'monPeek'; b.dataset.v = n.rest ? n.id : n.key; b.style.left = n.x + 'px'; b.style.top = n.y + 'px'; b.style.setProperty('--r', n.d / 2 + 'px'); b.firstChild.style.width = b.firstChild.style.height = n.d + 'px';
       const em = b.firstChild.firstChild; if (em.textContent !== mark) em.textContent = mark; if (b.lastChild.textContent !== name) b.lastChild.textContent = name;
-      b.setAttribute('aria-label', n.rest ? `${stage[n.id.slice(6)]} 그 밖의 일 ${n.rest}건` : [x.title, stage[x.stage], x.who && x.who + ' 차례', x.what, chg.has(x.key) && '바뀐 일'].filter(Boolean).join(', '));
+      b.setAttribute('aria-label', n.rest ? `${stage[n.id.slice(6)]} 그 밖의 일 ${n.rest}건` : [x.title, stage[x.stage], x.who && x.who + ' 차례', x.what, chg.has(x.key) && '변동 사항'].filter(Boolean).join(', '));
       // 순서가 달라진 것만 옮긴다(옮기면 초점을 잃는다)
       const want = last ? last.nextSibling : box.firstChild; if (want !== b) box.insertBefore(b, want); last = b;
     }
@@ -153,7 +153,7 @@
   function monListen(map) {
     const hit = $('#monHit'), tip = $('#monTip'), set = h => { if ((h && (h.id || h.key)) === (monHot && (monHot.id || monHot.key))) return; monHot = h; monLight(); };
     const off = () => { tip.hidden = true; delete hit.dataset.act; delete hit.dataset.v; hit.classList.remove('can'); }, of = n => (n.dataset.act === 'monPeek' ? {key: n.dataset.v} : {id: n.dataset.v});
-    const label = x => { tip.firstChild.textContent = x.title; const c = monView.chg.get(x.key); tip.lastChild.textContent = [monNodeOf(monView.g, monView.g.at.src(x)).label, monNodeOf(monView.g, monView.g.at.stage(x)).label, x.stage === 'other' ? x.who : x.stage === 'done' ? '' : '나'].filter(Boolean).join(' → ') + (x.days ? ` · ${x.days}일${x.stage === 'done' ? ' 전' : '째'}` : '') + (c ? (c.from ? ` (지난번: ${c.text.split(' → ')[0]})` : ' (새로 생김)') : ''); };
+    const label = x => { tip.firstChild.textContent = x.title; const c = monView.chg.get(x.key); tip.lastChild.textContent = [monNodeOf(monView.g, monView.g.at.src(x)).label, monNodeOf(monView.g, monView.g.at.stage(x)).label, x.stage === 'other' ? x.who : x.stage === 'done' ? '' : '나'].filter(Boolean).join(' → ') + (x.days ? ` · ${x.days}일${x.stage === 'done' ? ' 전' : '째'}` : '') + (c ? (c.from ? ` (이전: ${c.text.split(' → ')[0]})` : ' (신규)') : ''); };
     map.addEventListener('pointermove', e => {
       const n = e.target.closest('.mon-n,.mon-a,.mon-i'), at = uiRect(map), px = e.clientX / uiZoom() - at.left, py = e.clientY / uiZoom() - at.top, s = n || !monView ? null : R.netAt(monView.lay.strands, px, py), x = monView && monView.items.find(i => i.key === (n ? n.dataset.act === 'monPeek' && n.dataset.v : s && s.key));
       if (n) { off(); set(of(n)); } if (!x) { if (!n) { off(); set(null); } return; }
@@ -188,15 +188,15 @@
   function peekDoc(d) {
     if (typeof GW.docPreview !== 'function' || !(d.no || d.title)) return '';
     const year = (/^\d{4}/.exec(d.date || '') || [''])[0], r = peekRead('doc:' + d.id, async () => { const a = d.no ? await GW.docPreview({docNo: d.no, title: d.title, year}) : {found: false}; const b = a.found || !d.title || a.reason ? a : await GW.docPreview({title: d.title, year}); return b.found && !peekSame(b, d) ? {found: false} : b; });
-    if (r.busy) return peekBusy; if (r.err) return `<p class="muted">본문을 읽지 못했습니다. <button type="button" class="btn sm" data-act="fpRetry" data-v="${esc('doc:' + d.id)}">다시 읽기</button></p>`;
-    if (r.reason === 'incomplete') return `<p class="muted">검색 결과를 끝까지 확인하지 못해 본문을 보이지 않습니다. <button type="button" class="btn sm" data-act="fpRetry" data-v="${esc('doc:' + d.id)}">다시 읽기</button></p>`;
-    if (!r.found || !r.text) return `<p class="muted">${esc(r.reason === 'ambiguous' ? '제목이 같은 문서가 여러 건이라 본문을 보이지 않습니다. 원문을 열어 확인해 주세요.' : r.found ? '통합검색에 본문이 없는 문서입니다. 원문을 열어 확인해 주세요.' : '통합검색에서 이 문서를 찾지 못했습니다(결재 중이거나 막 끝난 문서일 수 있습니다). 원문을 열어 확인해 주세요.')}</p>`;
+    if (r.busy) return peekBusy; if (r.err) return `<p class="muted">본문을 조회하지 못했습니다. <button type="button" class="btn sm" data-act="fpRetry" data-v="${esc('doc:' + d.id)}">다시 조회</button></p>`;
+    if (r.reason === 'incomplete') return `<p class="muted">검색 결과를 끝까지 확인하지 못해 본문을 보이지 않습니다. <button type="button" class="btn sm" data-act="fpRetry" data-v="${esc('doc:' + d.id)}">다시 조회</button></p>`;
+    if (!r.found || !r.text) return `<p class="muted">${esc(r.reason === 'ambiguous' ? '제목이 같은 문서가 여러 건이라 본문을 보이지 않습니다. 원문을 열어 확인해 주세요.' : r.found ? '통합검색에 본문이 없는 문서입니다. 원문을 열어 확인해 주세요.' : '통합검색에서 이 문서를 찾지 못했습니다(결재 중이거나 막 종결 문서일 수 있습니다). 원문을 열어 확인해 주세요.')}</p>`;
     const files = (r.files || []).map(f => f.name).filter(Boolean); return `<h3>본문</h3>${peekText(r.text)}${files.length ? `<h3>붙임 ${files.length}개</h3><ul class="fp-f">${files.slice(0, 8).map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`;
   }
   /** 내가 올린 문서가 결재선을 어디까지 지나갔는지. done: 끝난 문서면 전결로 지나가지 않은 줄을 뺀다. */
   function peekLine(id, done) {
-    if (typeof GW.docLine !== 'function') return ''; const r = peekRead('line:' + id, () => GW.docLine(id)); if (r.busy) return peekBusy; if (r.err) return '<p class="muted">결재선을 읽지 못했습니다.</p>'; const l = (r.steps || []).filter(s => s.name && (!done || s.at)), cur = l.findIndex(s => !s.at); if (!l.length) return '';
-    return `<h3>결재선</h3><ol class="fp-l">${l.map((s, i) => { const now = !s.at && s.seq === l[cur].seq; return `<li class="${s.at ? 'ok' : now ? 'cur' : ''}"><b>${esc([s.name, s.duty].filter(Boolean).join(' '))}</b><small>${esc([s.role, s.at ? `${Number(s.at.slice(5, 7))}/${Number(s.at.slice(8, 10))} ${s.at.slice(11, 16)}` : now ? (s.read ? '지금 차례 · 열어 봄' : '지금 차례 · 아직 안 열어 봄') : ''].filter(Boolean).join(' · '))}</small></li>`; }).join('')}</ol>`;
+    if (typeof GW.docLine !== 'function') return ''; const r = peekRead('line:' + id, () => GW.docLine(id)); if (r.busy) return peekBusy; if (r.err) return '<p class="muted">결재선을 조회하지 못했습니다.</p>'; const l = (r.steps || []).filter(s => s.name && (!done || s.at)), cur = l.findIndex(s => !s.at); if (!l.length) return '';
+    return `<h3>결재선</h3><ol class="fp-l">${l.map((s, i) => { const now = !s.at && s.seq === l[cur].seq; return `<li class="${s.at ? 'ok' : now ? 'cur' : ''}"><b>${esc([s.name, s.duty].filter(Boolean).join(' '))}</b><small>${esc([s.role, s.at ? `${Number(s.at.slice(5, 7))}/${Number(s.at.slice(8, 10))} ${s.at.slice(11, 16)}` : now ? (s.read ? '현재 결재 · 확인' : '현재 결재 · 미확인') : ''].filter(Boolean).join(' · '))}</small></li>`; }).join('')}</ol>`;
   }
   /** 칸의 머리: 목록으로, 앞뒤 일로. keys: 지금 목록의 순서 */
   function peekHead(title, act, key, keys, sub) {
@@ -214,14 +214,14 @@
     const {g, ties, items, chg} = monView, chip = (act, id, name) => `<button type="button" class="btn sm" data-act="${act}" data-v="${esc(id)}">${esc(name)}</button>`, way = [g.at.src(x), g.at.stage(x), g.at.hold(x)].map(id => id && monNodeOf(g, id)).filter(Boolean), id = x.key.replace(/^[a-z]+:/, ''), kind = x.key.split(':')[0], c = chg.get(x.key);
     const near = ties.filter(t => t.includes(x.key)).map(t => items.find(i => i.key === (t[0] === x.key ? t[1] : t[0]))).filter(Boolean), days = x.days ? (x.stage === 'done' ? `${x.days}일 전` : `${x.days}일째`) : x.days === 0 && x.stage !== 'done' ? '오늘' : '';
     let body = '';
-    if (kind === 'doc') { const d = monDocOf(id) || {}; body = (/^내가 (올린|접수한)/.test(x.what) || (x.stage === 'done' && !x.self) ? peekLine(id, x.stage === 'done') : '') + peekDoc({id, no: d.docNo, title: d.title || x.title, date: d.date}); }
+    if (kind === 'doc') { const d = monDocOf(id) || {}; body = (/^(?:내가 (?:올린|접수한)|(?:상신|접수) 문서)/.test(x.what) || (x.stage === 'done' && !x.self) ? peekLine(id, x.stage === 'done') : '') + peekDoc({id, no: d.docNo, title: d.title || x.title, date: d.date}); }
     else if (kind === 'mail') {
       const [box, uid] = [id.slice(0, id.lastIndexOf(':')), id.slice(id.lastIndexOf(':') + 1)], r = (((S.raw.data || {}).mail || {}).inbox || {}).records || [], m = r.find(v => String(v.uid) === uid && String(v.box || 'INBOX') === box);
-      if (m) { const full = m.seen === true && typeof GW.mailDetail === 'function' ? peekRead(x.key, () => GW.mailDetail({uid, seen: true})) : null; body = `<p class="muted fp-s">${esc([m.from, String(m.date || '').slice(0, 16)].filter(Boolean).join(' · '))}</p>` + (full && full.busy ? peekBusy : full && !full.err && (full.plain || full.text) ? peekText(String(full.plain || full.text).slice(0, 6000)) : peekText(m.preview) + `<p class="muted">${full ? '본문을 읽지 못해 앞부분만 보입니다.' : '아직 읽지 않은 메일이라 앞부분만 보입니다. 열면 읽음으로 바뀝니다.'}</p>`); }
-    } else if (kind === 'todo') { const t = (TD.list || []).find(v => String(v.id) === id); if (t) body = `${t.due ? `<p class="fp-s">기한 ${esc(t.due)}</p>` : ''}${t.memo ? `<h3>메모</h3>${peekText(t.memo)}` : '<p class="muted">적어 둔 메모가 없습니다.</p>'}`; }
-    return peekHead(x.title, 'monPeek', x.key, order, [x.what, days].filter(Boolean).join(' · ')) + `<p class="fp-c">${way.map(n => chip('monPick', n.id, n.id === 'hold:me' ? '내 차례' : n.col.id === 'hold' ? n.label + ' 차례' : n.label)).join('<i aria-hidden="true"></i>')}</p>${c ? `<p class="muted">지난번 본 뒤: ${esc(c.text)}</p>` : ''}${x.open ? `<p class="fp-go"><button type="button" class="btn primary" ${x.open.act === 'todo' ? 'data-act="monTodo"' : `data-act="${esc(x.open.act)}"`} data-v="${esc(x.open.v)}"><span class="vh ch-li-t">${esc(x.title)}</span>${esc(monOpenLabel(x.open))}</button></p>` : ''}${near.length ? `<h3>이어진 일</h3><p class="dp-c">${near.map(n => chip('monPeek', n.key, n.title)).join('')}</p>` : ''}${body}`;
+      if (m) { const full = m.seen === true && typeof GW.mailDetail === 'function' ? peekRead(x.key, () => GW.mailDetail({uid, seen: true})) : null; body = `<p class="muted fp-s">${esc([m.from, String(m.date || '').slice(0, 16)].filter(Boolean).join(' · '))}</p>` + (full && full.busy ? peekBusy : full && !full.err && (full.plain || full.text) ? peekText(String(full.plain || full.text).slice(0, 6000)) : peekText(m.preview) + `<p class="muted">${full ? '본문을 조회하지 못해 앞부분만 보입니다.' : '미확인 메일이라 앞부분만 보입니다. 열면 확인 처리됩니다.'}</p>`); }
+    } else if (kind === 'todo') { const t = (TD.list || []).find(v => String(v.id) === id); if (t) body = `${t.due ? `<p class="fp-s">기한 ${esc(t.due)}</p>` : ''}${t.memo ? `<h3>메모</h3>${peekText(t.memo)}` : '<p class="muted">작성한 메모가 없습니다.</p>'}`; }
+    return peekHead(x.title, 'monPeek', x.key, order, [x.what, days].filter(Boolean).join(' · ')) + `<p class="fp-c">${way.map(n => chip('monPick', n.id, n.id === 'hold:me' ? '내 처리 대상' : n.col.id === 'hold' ? n.label + ' 차례' : n.label)).join('<i aria-hidden="true"></i>')}</p>${c ? `<p class="muted">이전 확인 이후: ${esc(c.text)}</p>` : ''}${x.open ? `<p class="fp-go"><button type="button" class="btn primary" ${x.open.act === 'todo' ? 'data-act="monTodo"' : `data-act="${esc(x.open.act)}"`} data-v="${esc(x.open.v)}"><span class="vh ch-li-t">${esc(x.title)}</span>${esc(monOpenLabel(x.open))}</button></p>` : ''}${near.length ? `<h3>연계 업무</h3><p class="dp-c">${near.map(n => chip('monPeek', n.key, n.title)).join('')}</p>` : ''}${body}`;
   }
-  const monNodeOf = (g, id) => { if (id === 'stuck') return {id, label: `${R.MON_STUCK_DAYS}일 이상 지난 일`, n: g.summary.stuck, col: {id: 'lens'}}; if (id === 'moved') return {id, label: '바뀐 일', n: g.summary.moved, col: {id: 'lens'}}; const a = g.agents.find(x => x.id === id); if (a) return {...a, col: {id: 'agent'}}; for (const c of g.cols) { const n = c.nodes.find(x => x.id === id); if (n) return {...n, col: c}; } return null; };
+  const monNodeOf = (g, id) => { if (id === 'stuck') return {id, label: `${R.MON_STUCK_DAYS}일 이상 경과 업무`, n: g.summary.stuck, col: {id: 'lens'}}; if (id === 'moved') return {id, label: '변동 사항', n: g.summary.moved, col: {id: 'lens'}}; const a = g.agents.find(x => x.id === id); if (a) return {...a, col: {id: 'agent'}}; for (const c of g.cols) { const n = c.nodes.find(x => x.id === id); if (n) return {...n, col: c}; } return null; };
   /** 지금 고른 칸(없으면 먼저 볼 것)의 일, 보이는 순서로. */
   function monListOf(g, items) {
     const n = monNodeOf(g, monState().sel), kinds = R.MON_CHG.map(x => x.id), at = x => kinds.indexOf((monView.chg.get(x.key) || {}).kind);
@@ -231,19 +231,19 @@
     const m = monState(), look = m.peek && items.find(x => x.key === m.peek); if (look) { const l = monListOf(g, items).map(x => x.key); return monPeekHtml(look, l.includes(look.key) ? l : R.monSort(items).map(x => x.key)); }
     const n = monNodeOf(g, m.sel), stage = Object.fromEntries(R.MON_STAGE.map(s => [s.id, s.label])), src = Object.fromEntries(R.MON_SRC.map(s => [s.id, s.label])), diff = m.sel === 'moved', {chg, at} = monView, kinds = R.MON_CHG.map(x => x.id), kind = x => chg.get(x.key).kind;
     const list = monListOf(g, items), lim = m.all ? 200 : 8, flat = n && n.col.id === 'stage';
-    const word = x => (diff ? R.MON_CHG[kinds.indexOf(kind(x))].label : !n && x.stage === 'other' ? `${R.MON_STUCK_DAYS}일 이상 기다리는 일` : stage[x.stage]);
-    const row = (x, i, l) => `${flat || (i && word(l[i - 1]) === word(x)) ? '' : `<li class="mon-s${x.stage === 'now' ? ' key' : ''}">${esc(word(x))}</li>`}<li style="--i:${Math.min(i, 12)}"><button type="button" class="mon-r" data-k="${esc(x.key)}" data-act="monPeek" data-v="${esc(x.key)}"><span class="mon-x"><b class="ch-li-t">${esc(x.title)}</b><small>${esc((diff ? [src[x.src], chg.get(x.key).text] : [src[x.src], x.who, x.what]).filter(Boolean).join(' · '))}</small></span><span class="mon-d">${x.days === null || x.n > 1 ? '' : x.stage === 'done' ? (x.days ? `${x.days}일 전` : '오늘 끝냄') : x.days ? `${x.days}일째` : '오늘'}</span></button></li>`;
+    const word = x => (diff ? R.MON_CHG[kinds.indexOf(kind(x))].label : !n && x.stage === 'other' ? `${R.MON_STUCK_DAYS}일 이상 대기 업무` : stage[x.stage]);
+    const row = (x, i, l) => `${flat || (i && word(l[i - 1]) === word(x)) ? '' : `<li class="mon-s${x.stage === 'now' ? ' key' : ''}">${esc(word(x))}</li>`}<li style="--i:${Math.min(i, 12)}"><button type="button" class="mon-r" data-k="${esc(x.key)}" data-act="monPeek" data-v="${esc(x.key)}"><span class="mon-x"><b class="ch-li-t">${esc(x.title)}</b><small>${esc((diff ? [src[x.src], chg.get(x.key).text] : [src[x.src], x.who, x.what]).filter(Boolean).join(' · '))}</small></span><span class="mon-d">${x.days === null || x.n > 1 ? '' : x.stage === 'done' ? (x.days ? `${x.days}일 전` : '금일 완료') : x.days ? `${x.days}일째` : '오늘'}</span></button></li>`;
     const rule = n && ['src:doc', 'agent:docs'].includes(n.id) ? `<p class="muted">결재·공문은 내 결재 차례, 나를 지정한 접수, 내가 올리거나 접수한 문서, 내 할 일에 연결한 문서만 셉니다.${monView.left ? ` 나머지 ${esc(monView.left)}건은 넣지 않았습니다. <button type="button" class="btn sm" data-act="view" data-v="approval">결재·메일에서 보기</button>` : ''}</p>` : '';
     const why = rule + (n && n.unknown ? `<p class="muted">${esc(n.label)}: ${esc(n.unknown)}${n.id === 'src:money' ? ' <button type="button" class="btn sm" data-act="expAudit">지출 점검 열기</button>' : ''}</p>` : '');
-    return `<h2 tabindex="-1">${n ? `${esc(n.id === 'hold:me' ? '내 차례' : n.col.id === 'hold' ? n.label + ' 차례' : n.label)} <span class="muted">${n.unknown && !n.n ? '미확인' : esc(n.n) + '건'}</span>` : '먼저 볼 것'}${n ? `${diff && list.length ? '<button type="button" class="btn sm" data-act="monSeenAll">모두 확인함</button>' : ''}<button type="button" class="btn sm ghost" data-act="monPick" data-v="">전체 보기</button>` : ''}</h2>${diff ? list.length ? '' : `<p class="muted">${esc(at ? `${monHm(at)}에 본 뒤로 바뀐 일이 없습니다.` : '지금 모습을 기억해 두었습니다. 다음에 열면 그 사이 바뀐 일이 여기에 보입니다.')}</p>` : why}${list.length ? `<ul class="mon-l${m.fresh ? ' fresh' : ''}">${list.slice(0, lim).map(row).join('')}</ul>${list.length > lim ? `<button type="button" class="btn sm" data-act="monMore">${list.length - lim}줄 더 보기</button>` : ''}` : (n && n.unknown) || diff ? '' : `<p class="muted">${n ? '여기에는 지금 일이 없습니다.' : '바로 처리할 일과 오래 기다린 일이 없습니다.'}</p>`}`;
+    return `<h2 tabindex="-1">${n ? `${esc(n.id === 'hold:me' ? '내 처리 대상' : n.col.id === 'hold' ? n.label + ' 차례' : n.label)} <span class="muted">${n.unknown && !n.n ? '미확인' : esc(n.n) + '건'}</span>` : '우선 확인 대상'}${n ? `${diff && list.length ? '<button type="button" class="btn sm" data-act="monSeenAll">전체 확인</button>' : ''}<button type="button" class="btn sm ghost" data-act="monPick" data-v="">전체 보기</button>` : ''}</h2>${diff ? list.length ? '' : `<p class="muted">${esc(at ? `${monHm(at)}에 본 뒤로 변동 사항이 없습니다.` : '지금 모습을 기억해 두었습니다. 다음에 열면 그 사이 변동 사항이 여기에 보입니다.')}</p>` : why}${list.length ? `<ul class="mon-l${m.fresh ? ' fresh' : ''}">${list.slice(0, lim).map(row).join('')}</ul>${list.length > lim ? `<button type="button" class="btn sm" data-act="monMore">${list.length - lim}줄 더 보기</button>` : ''}` : (n && n.unknown) || diff ? '' : `<p class="muted">${n ? '여기에는 지금 일이 없습니다.' : '즉시 처리 업무와 오래 기다린 일이 없습니다.'}</p>`}`;
   }
   function monParts() {
     const {items, unknown, left, ties} = monGather(), {at, chg} = monSince(items, unknown, true), g = R.monGraph(items, {unknown, changes: chg}), m = monState(), s = g.summary, miss = Object.keys(unknown).length;
     if (m.sel && !monNodeOf(g, m.sel)) m.sel = ''; // 고른 사람이 목록에서 빠졌다
     if (m.peek && !items.some(x => x.key === m.peek)) m.peek = ''; // 보던 일이 목록에서 빠졌다
     monView = {items, g, lay: monView && monView.lay, chg, at, left, ties};
-    const note = [s.moved ? `바뀐 일은 ${monHm(at)}에 본 뒤의 것` : '', s.nowTodo ? `바로 처리에 개인 할 일 ${s.nowTodo}건 포함` : '', s.todo ? `내 차례에 개인 할 일 ${s.todo}건 포함` : '', s.later ? `기다리는 일에 내가 미룬 ${s.later}건 포함` : '', s.oldest ? `가장 오래된 일은 ${s.oldest.days}일째, 지금 ${s.oldest.who} 차례` : '', miss ? `모두 읽지 못한 곳 ${miss}곳` : ''].filter(Boolean).join(' · ');
-    const lens = segBar('볼 일', 'monPick', MON_LENS.map(([id, name, k]) => [id, name, k === 'total' ? g.total : s[k]]), id => id === m.sel) + `<p>${esc(note)}</p><p class="dp-key" aria-hidden="true"><i class="b"></i>바로 처리 <i class="a"></i>처리·확인할 일 <i class="o"></i>남의 차례</p>`;
+    const note = [s.moved ? `변동 사항은 ${monHm(at)}에 본 뒤의 것` : '', s.nowTodo ? `즉시 처리에 개인 할 일 ${s.nowTodo}건 포함` : '', s.todo ? `내 처리 대상에 개인 할 일 ${s.todo}건 포함` : '', s.later ? `대기 업무에 내가 미룬 ${s.later}건 포함` : '', s.oldest ? `가장 오래된 일은 ${s.oldest.days}일째, 지금 ${s.oldest.who} 차례` : '', miss ? `모두 읽지 못한 곳 ${miss}곳` : ''].filter(Boolean).join(' · ');
+    const lens = segBar('확인 대상', 'monPick', MON_LENS.map(([id, name, k]) => [id, name, k === 'total' ? g.total : s[k]]), id => id === m.sel) + `<p>${esc(note)}</p><p class="dp-key" aria-hidden="true"><i class="b"></i>즉시 처리 <i class="a"></i>처리·확인할 일 <i class="o"></i>타 담당 대기</p>`;
     return {lens, list: monListHtml(g, items, unknown)};
   }
   /** 보는 범위: 내 업무 지도(이 파일)와 부서 전체(monitor/dept.js). */
@@ -287,7 +287,7 @@
   }
   chatRegisterTool({
     name: 'get_workflow', label: '업무 흐름 확인', kind: 'read',
-    description: '그룹웨어의 일이 지금 어떤 상태이고 누구 차례인지(내 차례, 기다리는 일, 멈춘 일, 최근 7일에 끝난 일). changed: true면 사용자가 지난번 업무 흐름을 본 뒤 바뀐 일(새로 생김·차례가 넘어감·끝남)만. stage: now(바로 처리)|mine(처리할 일)|check(확인할 일)|other(기다리는 일)|done(끝난 일), who: 기다리는 일을 쥔 사람.',
+    description: '그룹웨어의 일이 지금 어떤 상태이고 처리 주체인지(내 처리 대상, 대기 업무, 멈춘 일, 최근 7일에 종결 업무). changed: true면 사용자가 지난번 업무 흐름을 본 뒤 변동 사항(신규·처리자 변경·종결)만. stage: now(즉시 처리)|mine(처리할 일)|check(확인할 일)|other(대기 업무)|done(종결 업무), who: 대기 업무를 쥔 사람.',
     params: {type: 'object', properties: {stage: {type: 'string', enum: ['now', 'mine', 'check', 'other', 'done']}, who: {type: 'string'}, changed: {type: 'boolean'}, limit: {type: 'number'}}},
     run: async a => {
       if (!S.a) return chatNotReady();
@@ -295,14 +295,14 @@
       const {items, unknown} = monGather(), {at, chg} = monSince(items, unknown, false), g = R.monGraph(items, {unknown, changes: chg}), s = g.summary, stage = Object.fromEntries(R.MON_STAGE.map(x => [x.id, x.label])), miss = Object.keys(unknown).map(k => R.MON_SRC.find(x => x.id === k).label);
       const open = {type: 'nav', label: '업무 흐름 화면 열기', view: 'monitor'}, card = (title, l, row) => (l.length ? [{type: 'list', title, items: l.slice(0, chatLim(a.limit, 10, 30)).map(x => ({title: x.title, ...row(x), ...(x.open && x.open.act.startsWith('chatOpen') ? {act: x.open} : {})})), more: Math.max(0, l.length - chatLim(a.limit, 10, 30))}] : []);
       if (a.changed) {
-        if (!at) return {ok: true, text: '업무 흐름을 아직 연 적이 없어 견줄 지난번 모습이 없습니다. 한 번 열어 두면 다음부터 그 사이 바뀐 일을 알려 드립니다.', data: {count: 0, first: true}, cards: [open]};
+        if (!at) return {ok: true, text: '업무 흐름을 아직 연 적이 없어 견줄 지난번 모습이 없습니다. 한 번 열어 두면 다음부터 그 사이 변동 사항을 알려 드립니다.', data: {count: 0, first: true}, cards: [open]};
         const kind = x => chg.get(x.key).kind, n = R.MON_CHG.map(k => [k, items.filter(x => chg.has(x.key) && kind(x) === k.id)]).filter(x => x[1].length), l = n.flatMap(x => x[1]);
-        return {ok: true, text: `${monHm(at)}에 업무 흐름을 본 뒤로 바뀐 일은 ${l.length ? `${l.length}건입니다(${n.map(([k, v]) => `${k.label} ${v.length}건`).join(', ')}).` : '없습니다.'}${miss.length ? ` 모두 확인하지 못한 곳: ${miss.join(', ')}.` : ''}`, data: {count: l.length, since: new Date(at).toISOString(), ...Object.fromEntries(n.map(([k, v]) => [k.id, v.length])), partial: miss.length > 0},
-          cards: [...card('바뀐 일', l, x => ({sub: chg.get(x.key).text, badge: R.MON_CHG.find(k => k.id === kind(x)).label, tone: kind(x) === 'me' ? 'urgent' : 'info'})), open]};
+        return {ok: true, text: `${monHm(at)}에 업무 흐름을 본 뒤로 변동 사항은 ${l.length ? `${l.length}건입니다(${n.map(([k, v]) => `${k.label} ${v.length}건`).join(', ')}).` : '없습니다.'}${miss.length ? ` 모두 확인하지 못한 곳: ${miss.join(', ')}.` : ''}`, data: {count: l.length, since: new Date(at).toISOString(), ...Object.fromEntries(n.map(([k, v]) => [k.id, v.length])), partial: miss.length > 0},
+          cards: [...card('변동 사항', l, x => ({sub: chg.get(x.key).text, badge: R.MON_CHG.find(k => k.id === kind(x)).label, tone: kind(x) === 'me' ? 'urgent' : 'info'})), open]};
       }
       const rows = R.monSort(a.stage || a.who ? items.filter(x => (!a.stage || x.stage === a.stage) && (!a.who || x.who.includes(String(a.who).trim()))) : [...items.filter(x => x.stage === 'now'), ...R.monStuck(items)]);
-      return {ok: true, text: `지금 내 차례는 ${s.me}건(바로 처리 ${s.now}건), 다른 사람을 기다리는 일은 ${s.other - s.later}건입니다.${s.later ? ` 내가 미룬 일이 ${s.later}건 더 있습니다.` : ''} 그 가운데 ${R.MON_STUCK_DAYS}일 이상 지난 것은 ${s.stuck}건, 최근 ${R.MON_DONE_DAYS}일 일 가운데 끝난 것은 ${s.done}건입니다.${miss.length ? ` 모두 확인하지 못한 곳: ${miss.join(', ')}.` : ''}`, data: {count: rows.length, me: s.me, now: s.now, other: s.other, stuck: s.stuck, done: s.done, partial: miss.length > 0},
-        cards: [...card(a.stage ? stage[a.stage] : a.who ? '차례인 일' : '먼저 볼 것', rows, x => ({sub: [x.who, x.what, x.days ? `${x.days}일${x.stage === 'done' ? ' 전' : '째'}` : ''].filter(Boolean).join(' · '), badge: stage[x.stage], tone: x.stage === 'now' ? 'urgent' : 'info'})), open]};
+      return {ok: true, text: `현재 내 처리 대상은 ${s.me}건(즉시 처리 ${s.now}건), 타인 처리 대기 업무는 ${s.other - s.later}건입니다.${s.later ? ` 내가 미룬 일이 ${s.later}건 더 있습니다.` : ''} 그 가운데 ${R.MON_STUCK_DAYS}일 이상 지난 것은 ${s.stuck}건, 최근 ${R.MON_DONE_DAYS}일 일 가운데 종결된 것은 ${s.done}건입니다.${miss.length ? ` 모두 확인하지 못한 곳: ${miss.join(', ')}.` : ''}`, data: {count: rows.length, me: s.me, now: s.now, other: s.other, stuck: s.stuck, done: s.done, partial: miss.length > 0},
+        cards: [...card(a.stage ? stage[a.stage] : a.who ? '처리 대상' : '우선 확인 대상', rows, x => ({sub: [x.who, x.what, x.days ? `${x.days}일${x.stage === 'done' ? ' 전' : '째'}` : ''].filter(Boolean).join(' · '), badge: stage[x.stage], tone: x.stage === 'now' ? 'urgent' : 'info'})), open]};
     },
   });
   HOME_ACTS.monPick = (el, v) => { const m = monState(); m.sel = m.sel === v && !m.peek ? '' : v || ''; m.all = false; m.fresh = true; m.peek = ''; monHot = null; monPaint(); m.fresh = false; monFlow(true); monShow(); };
@@ -315,7 +315,7 @@
     if ((m.sel || m.peek) && !step) peekShow($('#monList'));
   }
   /** 바뀐 일을 모두 봤다: 지금 모습을 새 기준으로 삼는다. */
-  HOME_ACTS.monSeenAll = () => { const {items, unknown} = monGather(), shot = R.monShot(R.monSeen(store.get('flowSeen', null), Date.now()).last, items, {unknown, at: Date.now()}); store.set('flowSeen', {base: shot, last: shot}); monState().sel = ''; monPaint(); $('#monSay').textContent = '바뀐 일을 모두 확인한 것으로 했습니다'; };
+  HOME_ACTS.monSeenAll = () => { const {items, unknown} = monGather(), shot = R.monShot(R.monSeen(store.get('flowSeen', null), Date.now()).last, items, {unknown, at: Date.now()}); store.set('flowSeen', {base: shot, last: shot}); monState().sel = ''; monPaint(); $('#monSay').textContent = '변동 사항을 모두 확인 처리했습니다'; };
   HOME_ACTS.monMore = () => { monState().all = true; monPaint(); };
   HOME_ACTS.monTodo = (el, v) => { if (go('mytodo')) todoOpen(v); };
   // 뒤로·앞으로(NAV_AT, core/views.js): 고른 칸과 보던 일

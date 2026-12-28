@@ -52,7 +52,7 @@ test('설정이 꺼져 있으면 기록하지도 알리지도 않고, 끄면 남
   const f = hookEnv('full'); f.hookEmit('mail.new', {count: 1}); assert.ok(f.db.hookLog); f.S.settings.toolShare = 'off'; f.hookEmit('mail.new', {count: 1}); assert.ok(!f.db.hookLog); assert.equal(f.sent.length, 1);
   const g = hookEnv('full'); g.hookEmit('mail.new', {count: 1}); g.S.settings.toolShare = 'off'; assert.equal(g.shareEvents().ok, false); assert.ok(!g.db.hookLog);
 });
-test('자료를 읽으면 영역별 새 항목·급한 일·읽지 못한 영역이 나가고, 같은 실패는 한 번만 알린다', () => {
+test('자료를 읽으면 영역별 새 항목·긴급 업무·읽지 못한 영역이 나가고, 같은 실패는 한 번만 알린다', () => {
   const e = hookEnv('full'), x = (area, title, priority = 'medium') => ({area, title, kind: '종류', priority}), a = {actions: [1, 2, 3]};
   e.hookIngest({status: {mail: {ok: true}, budget: {ok: false}}}, a, [x('메일', '회신 요청'), x('결재', '예산 변경', 'high')]); e.hookIngest({status: {budget: {ok: false}}}, a, []);
   const r = e.shareEvents(); assert.deepEqual(Array.from(r.events, v => v.type), ['data.failed', 'mail.new', 'approval.new', 'task.urgent', 'data.refreshed']);

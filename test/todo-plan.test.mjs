@@ -87,7 +87,7 @@ test('점검: 분류, 알림, 퇴근 전 대상, 요약', () => {
   ];
   assert.deepEqual(list.map(t => T.tdBucketOf(t, NOW)), ['late', 'today', 'tomorrow', 'week', 'nodate', 'done']);
   assert.deepEqual(T.tdAlerts(list, NOW).map(a => a.stage), ['late', 'd0', 'd1', 'd3']);
-  assert.equal(T.tdAlerts(list, NOW)[0].label, '기한 2일 지남');
+  assert.equal(T.tdAlerts(list, NOW)[0].label, '기한 2일 경과');
   assert.deepEqual(T.tdWrapUp(list, NOW).map(t => t.id), ['2', '1']);
   const s = T.tdSummary(list, NOW);
   assert.equal(s.total, 5); assert.equal(s.late, 1); assert.equal(s.today, 1); assert.equal(s.done, 1);
@@ -224,7 +224,7 @@ test('v1.20 상태: 예정·진행·지연·완료를 그룹웨어와 같게 나
   assert.equal(T.tdDoneWithin({done: true, doneDate: '2026-10-01'}, 'all', NOW), true);
 });
 
-test('v1.20 정렬: 등록순·수정순·종료일순·중요도순, 끝낸 일은 늘 뒤', () => {
+test('v1.20 정렬: 등록순·수정순·종료일순·중요도순, 완료 업무은 늘 뒤', () => {
   const L = [{id: 'td1', title: '가', created: '2026-11-01', modified: '2026-11-20', due: '2026-11-30', imp: '0'}, {id: 'td2', title: '나', created: '2026-11-10', modified: '2026-11-11', due: '2026-11-22', imp: '1'}, {id: 'td3', title: '다', created: '2026-11-15', modified: '2026-11-15', due: '', imp: '2', done: true}];
   assert.deepEqual(T.tdSortBy(L, 'created').map(t => t.id), ['td2', 'td1', 'td3']);
   assert.deepEqual(T.tdSortBy(L, 'modified').map(t => t.id), ['td1', 'td2', 'td3']);
@@ -305,7 +305,7 @@ test('v1.109.9 말로 쓴 할 일: 맨 앞 종류 낱말을 종류로 읽고 이
   assert.equal(T.tdQuickCompose('내일 회의 준비', biz), '내일 회의 준비', '맨 앞이 종류 낱말이 아니면 그대로');
 });
 
-test('이번 주 D-day 자동 켜짐: 이번 주·지난 기한만 고르고, 이미 켜짐·완료·읽기전용·본 적 있는 항목은 제외한다', () => {
+test('이번 주 D-day 자동 켜짐: 이번 주·기한 경과만 고르고, 이미 켜짐·완료·읽기전용·본 적 있는 항목은 제외한다', () => {
   const now = new Date('2026-12-17T01:00:00Z'); // 목요일(KST 12/17) -> 월 12/14 ~ 일 12/20
   assert.deepEqual(T.tdWeekRange(now), {start: '2026-12-14', end: '2026-12-20'});
   assert.equal(T.tdIsInThisWeek('2026-12-14', now), true);
@@ -313,7 +313,7 @@ test('이번 주 D-day 자동 켜짐: 이번 주·지난 기한만 고르고, �
   assert.equal(T.tdIsInThisWeek('2026-12-21', now), false);
   const todos = [
     {id: 'td1', title: '이번 주', due: '2026-12-18', dday: false, done: false, readonly: false},
-    {id: 'td2', title: '지난 기한', due: '2026-12-10', dday: false, done: false, readonly: false},
+    {id: 'td2', title: '기한 경과', due: '2026-12-10', dday: false, done: false, readonly: false},
     {id: 'td3', title: '다음 주', due: '2026-12-21', dday: false, done: false, readonly: false},
     {id: 'td4', title: '이미 켜짐', due: '2026-12-18', dday: true, done: false, readonly: false},
     {id: 'td5', title: '완료됨', due: '2026-12-18', dday: false, done: true, readonly: false},

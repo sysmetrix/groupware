@@ -21,14 +21,14 @@ test('사람이 바뀌면 결과도 바뀐다: 남의 결재선이 섞이지 않
   const a = flowRoute({docs: [going('1')], lines: {1: [st(1, '가', '대리', '2026-12-23 09:00'), st(2, '나', '팀장')], 9: [st(1, '남', '대리', '2026-12-23 09:00'), st(2, '남의상사', '팀장')]}, now: NOW}); assert.deepEqual(a.people.map(p => p.name), ['가', '나']); assert.deepEqual(flowRoute({docs: [going('1')], lines: {}, now: NOW}), {people: [], flows: []});
   const src = ['src/live/route-model.mjs', 'src/live/wc/todo/todo-route.js'].map(read).join('\n'); assert.doesNotMatch(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''), /팀장|실장|부장|대표이사/, '코드에 결재자 직위를 박아 두지 않는다'); assert.match(read('src/live/wc/todo/todo-route.js'), /if \(TDR\.owner !== currentKey\) Object\.assign\(TDR, \{owner: currentKey, docs: null/);
 });
-test('끝난 문서: 최근 7일 것만, 반려는 빼고, 전결로 지나가지 않은 줄은 보이지 않으며, 보통값은 다섯 건부터', () => {
+test('종결 문서: 최근 7일 것만, 반려는 빼고, 전결로 지나가지 않은 줄은 보이지 않으며, 보통값은 다섯 건부터', () => {
   const line = end => [st(1, '예시본인', '대리', '2026-12-21 09:00'), st(2, '예시팀장', '팀장', end), st(3, '예시센터장', '센터장', '')], docs = [fin('1', '2026-12-21 11:00:00'), fin('2', '2026-12-10 11:00:00', {date: '2026-12-10 09:00:00'}), fin('3', '2026-12-21 11:00:00', {status: '반려(예시팀장)'})], r = flowRoute({docs, lines: {1: line('2026-12-21 11:00'), 2: line('2026-12-10 11:00'), 3: line('2026-12-21 11:00')}, now: NOW});
   assert.deepEqual(r.flows.map(f => f.docId), ['1']); assert.equal(r.flows[0].steps.length, 2); assert.equal(r.flows[0].took, 2); assert.equal(r.people.find(p => p.name === '예시팀장').mid, null);
   const many = Array.from({length: 6}, (_, i) => fin('m' + i, '2026-12-21 11:00:00')), late = going('L', {date: '2026-12-21 09:00:00'}), q = flowRoute({docs: [...many, late], lines: {L: [st(1, '예시본인', '대리', '2026-12-21 09:00'), st(2, '예시센터장', '센터장')]}, now: NOW}); assert.deepEqual([q.flows[0].typ.mid, q.flows[0].typ.n, q.flows[0].slow], [2, 6, true]);
 });
 test('이어보기: 할 일에 연결한 것만 날짜순으로 잇고, 같은 문서를 연결한 할 일은 한 줄이며, 제목이 비슷해도 잇지 않는다', () => {
   const l = (id, kind, title = kind) => ({t: 'doc', id, kind, no: '', title, url: ''}), item = (key, stage, x = {}) => ({key, src: key.split(':')[0], stage, title: key, who: '', what: '', days: 1, n: 1, open: null, ...x});
-  const todos = [{id: 'a', title: '보고서(예시 사업)', biz: '예시 사업', kind: '보고서', due: '2026-12-25', done: false, links: [l('30', '중간보고'), l('10', '계획서')]}, {id: 'b', title: '끝낸 일', done: true, links: [l('10', '계획서'), l('20', '상반기 결과보고')]}, {id: 'c', title: '예시 사업 정리', kind: '제출', due: '', done: false, links: []}];
+  const todos = [{id: 'a', title: '보고서(예시 사업)', biz: '예시 사업', kind: '보고서', due: '2026-12-25', done: false, links: [l('30', '중간보고'), l('10', '계획서')]}, {id: 'b', title: '완료 업무', done: true, links: [l('10', '계획서'), l('20', '상반기 결과보고')]}, {id: 'c', title: '예시 사업 정리', kind: '제출', due: '', done: false, links: []}];
   const docs = [{docId: '10', title: '예시 계획', date: '2026-03-01'}, {docId: '20', title: '상반기', date: '2026-07-01'}, {docId: '30', title: '중간', date: '2026-06-01'}], c = flowCases({items: [item('todo:a', 'mine'), item('todo:c', 'mine')], todos, docs, today: '2026-12-23'});
   assert.deepEqual(c.map(x => x.name), ['예시 사업', '예시 사업 정리']); assert.deepEqual(c[0].nodes.map(n => n.kind), ['계획서', '중간보고', '상반기 결과보고'], '번호가 아니라 날짜순'); assert.equal(c[0].nows[0].left, 2); assert.deepEqual(c[1].nodes, []);
 });
@@ -51,18 +51,18 @@ test('시간 띠: 자리는 날수로 정하고, 지난 일은 지금까지 밀�
   const today = '2026-12-23', t = (id, start, due, state = 'todo', w = 120) => ({id, start, due, state, w}), at = (l, id) => l.items.find(x => x.id === id);
   const l = riverLay([t('late', '2026-12-20', '2026-12-21', 'late'), t('now', '2026-12-22', '2026-12-24', 'doing'), t('soon', '2026-12-26', '2026-12-26'), t('far', '2027-01-20', '2027-01-20'), t('done', '2026-12-10', '2026-12-10', 'done'), t('none', '', '')], {today, px: 40, now: .5});
   assert.equal(l.items.length, 5, '날짜가 없으면 띠에 놓지 않는다'); assert.deepEqual([at(l, 'late').d, at(l, 'late').n, at(l, 'late').trail, at(l, 'late').end], [-3, 2, [-1, .5], .5]); assert.deepEqual([at(l, 'now').d, at(l, 'now').n, at(l, 'now').trail], [-1, 3, null]); assert.deepEqual([at(l, 'soon').trail, at(l, 'soon').soon, at(l, 'far').soon], [[.5, 3], true, false]);
-  assert.ok(at(l, 'done').lane > Math.max(...l.items.filter(x => !x.done).map(x => x.lane)), '끝낸 일은 남은 일 아래'); assert.equal(at(l, 'done').trail, null); assert.equal(at(l, 'far').lane, 0, '멀리 있는 일은 빈 줄에 놓인다');
+  assert.ok(at(l, 'done').lane > Math.max(...l.items.filter(x => !x.done).map(x => x.lane)), '완료 업무은 남은 일 아래'); assert.equal(at(l, 'done').trail, null); assert.equal(at(l, 'far').lane, 0, '멀리 있는 일은 빈 줄에 놓인다');
   for (const px of [8, 40, 90]) { const many = Array.from({length: 60}, (_, i) => t('m' + i, '', new Date(Date.UTC(2026, 11, 1 + i * 7 % 50)).toISOString().slice(0, 10), i % 5 ? 'todo' : 'done', 60 + i * 3)), m = riverLay(many, {today, px, now: .5}); for (const a of m.items) for (const b of m.items) if (a !== b && a.lane === b.lane && a.d <= b.d) assert.ok((a.d === b.d && a.id === b.id) || a.end * px + 8 + a.w + 14 <= (b.soon ? Math.min(b.d, .5) : b.d) * px + .01 || (b.end * px + 8 + b.w + 14 <= (a.soon ? .5 : a.d) * px + .01), `${px} ${a.id} ${b.id}`); }
   assert.ok(riverText('가나') > riverText('ab')); assert.deepEqual(riverLay([], {today}), {items: [], lanes: 0});
   const s = read('src/live/wc/todo/river.js'); assert.match(s, /HOME_ACTS\.rvYes = /); assert.equal((s.match(/todoSave\(/g) || []).length, 2, '기한 저장은 [바꾸기]와 되돌리기에서만'); assert.doesNotMatch(s, /GW\.|setInterval/); assert.match(read('src/live/wc.css'), /prefers-reduced-motion:reduce\)\{\.wc \.rv \*/);
   const r = read('src/live/wc/todo/todo-route.js'); assert.doesNotMatch(r, /더 보기/, '최근 문서는 접지 않는다');
 });
-test('화면: 홈의 지금 흐름은 메일 줄이 쓰는 이름(hl)과 겹치지 않는다', () => {
+test('화면: 홈의 업무 현황은 메일 줄이 쓰는 이름(hl)과 겹치지 않는다', () => {
   assert.doesNotMatch(read('src/live/wc.css'), /\.wc \.hl[\s.>{]/); assert.match(read('src/live/wc/todo/river.js'), /class="hm-live/);
 });
 test('부서 전체: 업무·기관·사람·선을 고르면 그 문서만 남고, 선의 건수와 맞는다', () => {
   const docs = [...Array.from({length: 5}, (_, i) => dd('a' + i, 'A', {who: i % 2 ? '예시가' : '예시나'})), dd('r1', 'A', {in: true, from: '예시시장/청년과'}), dd('s1', 'A', {sent: true, to: '예시시장(청년과장), 예시대학교총장'}), ...Array.from({length: 5}, (_, i) => dd('b' + i, 'B', {in: true, from: i ? '예시구청장' : '예시교육원장'}))], g = deptGraph(docs, {today: '2026-12-23', orgMax: 2}), ids = sel => docs.filter(d => deptIn(d, sel, g)).map(d => d.id);
-  assert.equal(ids('').length, docs.length); assert.equal(ids('t:B').length, 5); assert.deepEqual(ids('p:예시나'), ['a0', 'a2', 'a4']); assert.deepEqual(ids('o:예시시'), ['r1', 's1']); assert.deepEqual(ids('l:o:예시시\tt:A'), ['r1', 's1']); assert.deepEqual(ids('l:o:예시시\tt:B'), []); assert.deepEqual(ids('o:그 밖 기관').sort(), ['b0', 's1'], '이름을 따로 보이지 않는 기관은 묶인 칸에서 보인다');
+  assert.equal(ids('').length, docs.length); assert.equal(ids('t:B').length, 5); assert.deepEqual(ids('p:예시나'), ['a0', 'a2', 'a4']); assert.deepEqual(ids('o:예시시'), ['r1', 's1']); assert.deepEqual(ids('l:o:예시시\tt:A'), ['r1', 's1']); assert.deepEqual(ids('l:o:예시시\tt:B'), []); assert.deepEqual(ids('o:기타 기관').sort(), ['b0', 's1'], '이름을 따로 보이지 않는 기관은 묶인 칸에서 보인다');
   for (const l of g.links) assert.equal(ids(`l:${l.a}\t${l.b}`).length, l.n, l.a + l.b);
 });
 test('화면: 새 조회는 목록과 결재선 둘뿐이고, 비공개 문서의 제목은 보이지 않는다', () => {

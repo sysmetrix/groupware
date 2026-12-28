@@ -134,7 +134,7 @@
     recQueue = null; // 목록으로 나오면 붙여 넣은 여러 건은 끝낸 것으로 본다
     const now = recScreenNow(), same = m => now && ['same', 'title'].includes(R.rcScreenState(m.screen, now));
     const ms = macroLoad().sort((a, b) => (same(b) ? 1 : 0) - (same(a) ? 1 : 0) || ((b.last && b.last.at) || b.createdAt || 0) - ((a.last && a.last.at) || a.createdAt || 0));
-    const row = m => { const v = R.rcVars(m.steps).length, l = m.last; return `<li><div class="rec-i"><b>${esc(m.name)}</b><span>${[m.screen && m.screen.title && m.screen.title !== m.name ? esc(m.screen.title) : '', `${m.steps.length}단계`, v ? `입력할 값 ${v}개` : '', l ? `${esc(recWhen(l.at))} ${l.left ? `‘${esc(l.left)}’ 앞까지 실행함` : l.ok ? '실행함' : `<em>${Number(l.step) || 1}단계에서 멈춤</em>`}` : '아직 실행 안 함'].filter(Boolean).join(' · ')}</span></div><button class="btn sm ghost" data-act="recEdit" data-id="${esc(m.id)}" aria-label="${esc(m.name)} 고치기">고치기</button><button class="btn sm" data-act="recPrep" data-id="${esc(m.id)}" aria-label="${esc(m.name)} 실행">${ic('play')}실행</button></li>`; };
+    const row = m => { const v = R.rcVars(m.steps).length, l = m.last; return `<li><div class="rec-i"><b>${esc(m.name)}</b><span>${[m.screen && m.screen.title && m.screen.title !== m.name ? esc(m.screen.title) : '', `${m.steps.length}단계`, v ? `입력할 값 ${v}개` : '', l ? `${esc(recWhen(l.at))} ${l.left ? `‘${esc(l.left)}’ 앞까지 실행함` : l.ok ? '실행함' : `<em>${Number(l.step) || 1}단계에서 멈춤</em>`}` : '아직 실행 안 함'].filter(Boolean).join(' · ')}</span></div><button class="btn sm ghost" data-act="recEdit" data-id="${esc(m.id)}" aria-label="${esc(m.name)} 고치기">수정</button><button class="btn sm" data-act="recPrep" data-id="${esc(m.id)}" aria-label="${esc(m.name)} 실행">${ic('play')}실행</button></li>`; };
     const fresh = now
       ? `<p class="rec-p">지금 처리 창에 열린 화면은 <b>${esc(now.title)}</b>입니다.</p><button class="btn primary" data-act="recStart"${pendingRecording ? ' disabled' : ''}>이 화면에서 기록 시작</button>`
       : `<p class="rec-p">화면을 고르면 처리 창에 열고 바로 기록을 시작합니다.</p><div class="rec-screens">${recScreens().map(x => `<button class="btn" data-act="recOpenStart" data-url="${esc(x.url)}" data-title="${esc(x.title)}"${pendingRecording ? ' disabled' : ''}>${esc(x.title)}</button>`).join('')}</div><p class="rec-note">다른 화면은 먼저 연 다음, 처리 창 위쪽의 [기록기]를 누르세요. 한글 본문과 파일 첨부는 기록되지 않습니다.</p>`;
@@ -201,7 +201,7 @@
     if (ok) { if (el) el.textContent = '저장했습니다'; return true; }
     // 저장이 막히면 고친 내용을 '저장하지 않은 기록'으로 들고 있는다. 예전 저장본이 실행되거나 고친 것이 사라지지 않게.
     if (!pendingRecording) { pendingRecording = recDraft.m; recDraft.isNew = true; recEditDraw(); toast(recSaveFail()); }
-    else toast('저장하지 못했습니다. 보관 중인 다른 기록을 먼저 저장하거나 버린 뒤 다시 고쳐 주세요.');
+    else toast('저장하지 못했습니다. 보관 중인 다른 기록을 먼저 저장하거나 버린 뒤 다시 수정해 주세요.');
     return false;
   }
   function recEditChange(e) {

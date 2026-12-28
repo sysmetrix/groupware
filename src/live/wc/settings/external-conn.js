@@ -98,7 +98,7 @@
     const strip = tabs.map((t, n) => `${n && tabs[n - 1].kind !== t.kind ? '<span class="xc-sep" role="presentation"></span>' : ''}<button type="button" role="tab" id="xcTab-${t.id}" class="xc-tab st-${t.state}" aria-selected="${t.id === cur.id}" aria-controls="xcPanel" tabindex="${t.id === cur.id ? 0 : -1}" data-act="extConnPubTab" data-v="${t.id}" title="${esc(t.name)} · ${esc(t.label)}"><i class="xc-dot" aria-hidden="true"></i><span class="xc-tn">${esc(t.short)}</span><span class="xc-ts">${esc(t.label)}</span></button>`).join('');
     const items = cur.items.map(i => `<li class="xc-it st-${i.state}"><div class="xc-it-h"><i class="xc-dot" aria-hidden="true"></i><b class="xc-in">${esc(i.name)}</b><span class="xc-note-r">${esc(xcItemNote(i))}</span></div><div class="xc-ip muted">${esc(i.orgNames.join(' · '))} <span aria-hidden="true">→</span> ${esc(i.pathName)}</div><div class="xc-is">${i.screenViews.map(s => `<button type="button" class="xc-scr" data-act="extConnShow" data-v="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div></li>`).join('');
     const keyPath = cur.items.find(i => i.keyed);
-    const acts = keyPath && cur.state !== 'demo' ? `<button class="btn sm${cur.state === 'off' ? ' primary' : ''}" data-act="polConnEdit" data-v="${esc(keyPath.path)}">${cur.state === 'off' ? ic('plus') + '키 넣기' : '키 바꾸기'}</button>` : '';
+    const acts = keyPath && cur.state !== 'demo' ? `<button class="btn sm${cur.state === 'off' ? ' primary' : ''}" data-act="polConnEdit" data-v="${esc(keyPath.path)}">${cur.state === 'off' ? ic('plus') + '키 넣기' : '키 변경'}</button>` : '';
     const when = cur.at ? `<span class="muted">마지막 받음 ${esc(xcAtText(cur.at))}</span>` : '';
     const hint = cur.hint ? `<p class="xc-hint" role="status">${esc(cur.hint)}</p>` : '';
     return `<div class="xc-tabs" role="tablist" aria-label="자동으로 받는 공개 자료" data-pubtabs>${strip}</div>
@@ -182,7 +182,7 @@
       ${api ? `<div class="acts u-ai-center"><label class="muted">키 방식 <select class="f" id="xcAuthIn" aria-label="키 방식"><option value="none"${d.authIn === 'none' ? ' selected' : ''}>키 없음</option><option value="query"${d.authIn === 'query' ? ' selected' : ''}>주소 뒤 매개변수</option><option value="header"${d.authIn === 'header' ? ' selected' : ''}>헤더</option></select></label>
       <label class="muted">키 이름 <input class="inp" id="xcAuthName" maxlength="40" value="${esc(d.authName)}" placeholder="serviceKey / Authorization / X-API-Key" autocomplete="off" style="width:160px"></label></div>
       <label class="muted">키 값 ${edit && d.hasKey ? '(비워 두면 저장된 키를 그대로 씁니다)' : ''} <input class="inp" id="xcKey" type="password" maxlength="300" value="${esc(d.key)}" autocomplete="new-password" data-1p-ignore data-lpignore="true" spellcheck="false" placeholder="헤더는 Bearer 등 앞 글자까지 함께"></label>
-      ${edit && d.hasKey ? `<label class="muted"><input type="checkbox" id="xcKeyClear"${d.keyClear ? ' checked' : ''}> 저장된 키 지우기</label>` : ''}
+      ${edit && d.hasKey ? `<label class="muted"><input type="checkbox" id="xcKeyClear"${d.keyClear ? ' checked' : ''}> 저장된 키 삭제</label>` : ''}
       <label class="muted">고정 매개변수(한 줄에 이름=값 · 키는 여기에 적지 마세요) <textarea class="inp" id="xcParams" rows="3" maxlength="900" placeholder="type=json&#10;numOfRows=20">${esc(d.params)}</textarea></label>
       <label class="muted">비서가 채울 수 있는 매개변수 이름(쉼표로 구분, 최대 6개) <input class="inp" id="xcAsk" maxlength="200" value="${esc(d.ask)}" placeholder="예: q, pageNo" autocomplete="off"></label>` : '<div class="muted">MCP 서버는 주소만 보관하고, 확장 설정 창에서 도구 목록을 확인합니다. 도구 실행·인증·비서 연결은 아직 지원하지 않습니다.</div>'}
       <div class="acts"><button class="btn sm primary" data-act="extConnSave">${edit ? '수정 저장' : '저장'}</button><button class="btn sm ghost" data-act="extConnCancel">취소</button></div></div></div>`;
@@ -231,7 +231,7 @@ ${xcRow('정책 동향·홈 자료', `공공데이터·국회·날씨·뉴스를
     for (const ln of String(d.params || '').split(/\r?\n/)) {
       const t = ln.trim(); if (!t) continue;
       const i = t.indexOf('=');
-      if (i < 1) { toast('고정 매개변수는 ‘이름=값’을 한 줄에 하나씩 적어 주세요.'); return; }
+      if (i < 1) { toast('고정 매개변수는 ‘이름=값’을 한 줄에 하나씩 입력해 주세요.'); return; }
       params.push({k: t.slice(0, i).trim(), v: t.slice(i + 1).trim()});
     }
     const ask = String(d.ask || '').split(/[,\s]+/).map(s => s.trim()).filter(Boolean);

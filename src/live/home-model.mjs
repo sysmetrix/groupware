@@ -11,12 +11,12 @@ const hmoCut = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim()
 export function homeGreeting({hour = 9, name = '', urgent = 0, total = 0, loading = false, weekend = false, nextLabel = '', overtime = false} = {}) {
   const h = hmoN(hour);
   // v1.113: 승인 시간외 근무 중에는 '수고하셨습니다'(끝났다는 말)를 쓰지 않는다.
-  const hi = overtime ? '연장근무 중이시네요' : h < 5 ? '늦은 시간이네요' : h < 12 ? '좋은 아침입니다' : h < 18 || weekend ? '안녕하세요' : '수고하셨습니다';
+  const hi = overtime ? '연장근무 중입니다' : h < 5 ? '야간 시간입니다' : h < 12 ? '좋은 아침입니다' : h < 18 || weekend ? '안녕하세요' : '수고하셨습니다';
   const who = String(name || '').trim();
   const title = who ? `${hi}, ${who} 님` : hi;
   const u = hmoN(urgent), t = hmoN(total);
   const later = weekend && nextLabel ? ` · 다음 평일 ${nextLabel}에 이어서 보셔도 됩니다` : '';
-  const sub = loading ? '그룹웨어 자료를 읽는 중입니다' : u ? `바로 처리할 일 ${u}건이 있습니다` : t ? `남은 처리·확인할 일은 ${t}건입니다${later}` : '지금 처리할 일이 없습니다';
+  const sub = loading ? '그룹웨어 자료를 조회 중입니다' : u ? `즉시 처리 업무 ${u}건이 있습니다` : t ? `잔여 처리·확인 대상은 ${t}건입니다${later}` : '지금 처리할 일이 없습니다';
   return {title, sub, tone: loading ? 'info' : u ? 'urgent' : t ? 'todo' : 'ok'};
 }
 
@@ -58,7 +58,7 @@ export function homeDueText(due = '', today = '') {
   const a = Date.parse(due + 'T00:00:00Z'), md = `기한 ${+due.slice(5, 7)}/${+due.slice(8, 10)}(${'일월화수목금토'[new Date(a).getUTCDay()]})`;
   if (!ok(today)) return md;
   const n = Math.round((Date.parse(today + 'T00:00:00Z') - a) / 86400000);
-  return `${md} · ${n > 0 ? n + '일 지남' : n === 0 ? '오늘까지' : -n + '일 남음'}`;
+  return `${md} · ${n > 0 ? n + '일 경과' : n === 0 ? '오늘까지' : -n + '일 남음'}`;
 }
 /** 다음 근무일(주말과 holidays의 법정 공휴일을 건너뛴다). 열흘 안에 없으면 null. off는 오늘에서 며칠 뒤인지. */
 export function homeNextWorkday(date = '', holidays = []) {
@@ -188,7 +188,7 @@ export function homeRailAtMin(min, {spans = [], free = [], sched = true, team = 
   const mine = of('m'), away = people('a'), work = people('w'), res = of('r').length;
   return {time: hmoHm(m), at: [...hit.map(x => x.id), ...(gap >= 0 ? ['g.' + gap] : [])], text: [
     mine.length ? mine[0].name + (mine.length > 1 ? ` 외 ${mine.length - 1}건` : '') : !sched ? '내 일정 확인 전' : gap >= 0 ? '비어 있음' : '내 일정 없음',
-    away ? '자리 비움 ' + away : team ? '자리 비움 없음' : '자리 비움 확인 전', work ? '근무 ' + work : '', res ? `자원 ${res}건` : ''].filter(Boolean).join(' · ')};
+    away ? '부재 ' + away : team ? '부재자 없음' : '부재 확인 전', work ? '근무 ' + work : '', res ? `자원 ${res}건` : ''].filter(Boolean).join(' · ')};
 }
 
 /** 하루 띠 위의 위치(0~100%)를 시각(분)으로. 30분 단위로 내린다. */
@@ -231,17 +231,17 @@ export function homeAwayCount(list) {
 /** 비서가 먼저 건네는 브리핑(조회된 숫자만 문장으로 옮긴다. 값이 null이면 '확인 불가'로 남긴다). */
 export function homeBriefing({urgent = 0, total = 0, wait = 0, events = 0, away = null, unread = null, leave = '', refN = 0, weekend = false, nextLabel = '', gaps = false, first = ''} = {}) {
   const u = hmoN(urgent), t = hmoN(total);
-  let lead = u ? `지금 바로 볼 일이 ${u}건 있습니다.` : t ? `급한 일은 없고, 처리·확인할 일이 ${t}건 있습니다.` : gaps ? '확인된 처리할 일은 없습니다.' : '지금 처리할 일이 없습니다.';
+  let lead = u ? `즉시 확인할 업무가 ${u}건 있습니다.` : t ? `긴급 업무는 없고, 처리·확인할 일이 ${t}건 있습니다.` : gaps ? '확인된 처리할 일은 없습니다.' : '지금 처리할 일이 없습니다.';
   if (weekend) lead = '주말입니다. ' + lead + (!u && t && nextLabel ? ` 다음 평일 ${nextLabel}에 이어서 보셔도 됩니다.` : '');
   const facts = [
     {id: 'schedule', label: '오늘 그룹웨어 일정 (구글 제외)', value: events == null ? '확인 불가' : `${hmoN(events)}건`, tone: 'info'},
-    {id: 'away', label: '자리 비움', value: away === null || away === undefined ? '확인 불가' : `${hmoN(away)}명`, tone: 'info'},
-    {id: 'mail', label: '안 읽은 메일', value: unread === null || unread === undefined ? '확인 불가' : `${hmoN(unread)}건`, tone: hmoN(unread) ? 'todo' : 'info'},
-    {id: 'wait', label: '기다리는 중', value: `${gaps ? '확인된 ' : ''}${hmoN(wait)}건`, tone: 'info'},
+    {id: 'away', label: '부재', value: away === null || away === undefined ? '확인 불가' : `${hmoN(away)}명`, tone: 'info'},
+    {id: 'mail', label: '미확인 메일', value: unread === null || unread === undefined ? '확인 불가' : `${hmoN(unread)}건`, tone: hmoN(unread) ? 'todo' : 'info'},
+    {id: 'wait', label: '대기 중', value: `${gaps ? '확인된 ' : ''}${hmoN(wait)}건`, tone: 'info'},
     {id: 'ref', label: '부서 참고', value: `${gaps ? '확인된 ' : ''}${hmoN(refN)}건`, tone: 'info'},
-    {id: 'leave', label: '남은 연차', value: leave ? String(leave) : '확인 불가', tone: 'info'},
+    {id: 'leave', label: '잔여 연차', value: leave ? String(leave) : '확인 불가', tone: 'info'},
   ];
-  return {lead, first: first ? hmoCut(first, 60) : '', note: gaps ? '일부 자료를 읽지 못해 확인된 범위만 알려 드립니다.' : '', tone: gaps ? 'warn' : u ? 'urgent' : t ? 'todo' : 'ok', facts};
+  return {lead, first: first ? hmoCut(first, 60) : '', note: gaps ? '일부 자료를 조회하지 못해 확인된 범위만 알려 드립니다.' : '', tone: gaps ? 'warn' : u ? 'urgent' : t ? 'todo' : 'ok', facts};
 }
 
 /**
@@ -254,13 +254,13 @@ export function homeBriefing({urgent = 0, total = 0, wait = 0, events = 0, away 
  * overdue는 urgent에 포함된 수(그룹웨어 기한 지남), personalLate는 개인 할 일 기한 지남 수.
  */
 export function homeHeadline({loading = false, error = false, overdue = 0, urgent = 0, total = 0, personalLate = 0, personalToday = 0, taskGaps = false, weekend = false, nextLabel = ''} = {}) {
-  if (error) return {text: '그룹웨어 자료를 읽지 못했습니다', tone: 'warn'};
-  if (loading) return {text: '그룹웨어 자료를 읽는 중입니다', tone: 'info'};
+  if (error) return {text: '그룹웨어 자료를 조회하지 못했습니다', tone: 'warn'};
+  if (loading) return {text: '그룹웨어 자료를 조회 중입니다', tone: 'info'};
   const o = hmoN(overdue), u = hmoN(urgent), p = hmoN(personalLate), t = hmoN(total), pt = hmoN(personalToday);
   const gap = taskGaps ? ' (일부 자료 미확인)' : '';
-  if (o) return {text: `기한 지난 일 ${o}건이 있습니다${gap}`, tone: 'urgent'};
-  if (u) return {text: `바로 처리할 일 ${u}건이 있습니다${gap}`, tone: 'urgent'};
-  if (p) return {text: `기한 지난 개인 할 일 ${p}건이 있습니다${gap}`, tone: 'urgent'};
+  if (o) return {text: `기한 경과 일 ${o}건이 있습니다${gap}`, tone: 'urgent'};
+  if (u) return {text: `즉시 처리 업무 ${u}건이 있습니다${gap}`, tone: 'urgent'};
+  if (p) return {text: `기한 경과 개인 할 일 ${p}건이 있습니다${gap}`, tone: 'urgent'};
   // 홈 '먼저 할 일'은 개인 오늘 마감도 고르므로 제목 숫자에도 넣고, 출처별로 나눠 적는다.
   const split = t && pt ? ` (그룹웨어 ${t} · 개인 오늘 마감 ${pt})` : pt ? ' (개인 오늘 마감)' : '';
   if (t || pt) return {text: `처리·확인할 일 ${t + pt}건이 있습니다${split}${weekend && nextLabel ? ` · 다음 평일 ${nextLabel}에 이어서 보셔도 됩니다` : ''}${gap}`, tone: taskGaps ? 'warn' : 'todo'};
@@ -273,8 +273,8 @@ export function homeBudgetLine({unknown = false, why = '', cards = null, money =
   const t = cards.total;
   if (!t && (cards.items || []).length && cards.items.every(x => x.label === '자료 없음')) return {text: '올해 예산 자료가 아직 그룹웨어에 없습니다', tone: 'info'};
   if (!t && (cards.items || []).some(x => x.gone)) return {text: '올해 예산에 없는 단위사업이나 세목이 있습니다 · 예산 화면에서 다시 골라 주세요', tone: 'warn'};
-  if (!t && cards.items.every(x => x.wait)) return {text: '방금 담은 사업은 다음 새로고침 때 보입니다', tone: 'info'};
-  if (!t) return {text: '관심 사업 예산을 읽지 못했습니다', tone: 'warn'};
+  if (!t && cards.items.every(x => x.wait)) return {text: '방금 추가한 사업은 다음 새로고침 때 보입니다', tone: 'info'};
+  if (!t) return {text: '관심 사업 예산을 조회하지 못했습니다', tone: 'warn'};
   const parts = [`집행 ${pct(t.rate)}`];
   if (deadline && deadline.label) parts.push(deadline.label); // v1.109.3: 올해 경과율 대신 회계마감(12/15)까지 남은 영업일
   parts.push(`잔액 ${money(t.left)}`);
@@ -299,11 +299,11 @@ export function homeAttendanceLine({come = '', leave = '', error = false, workda
     const left = Math.ceil(ot.end - nowMin), e = Math.min(ot.end, 1440) % 1440;
     parts.push(`연장근무 ${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}까지 ${left >= 60 ? Math.floor(left / 60) + '시간' + (left % 60 ? ' ' + (left % 60) + '분' : '') : left + '분'} 남음`);
   }
-  if (remaining !== null) parts.push(remaining ? `남은 연차 ${remaining}` : '남은 연차 확인 불가');
+  if (remaining !== null) parts.push(remaining ? `잔여 연차 ${remaining}` : '잔여 연차 확인 불가');
   if (hmoN(check)) parts.push(`확인할 근태 ${hmoN(check)}건`);
   // v1.81: 출근 전 등 보일 것이 없으면 줄이 비지 않게 근무 시간을 보인다('출근 기록 없음'이라고 단정하지 않는다).
   const endMin = hmoMin(String(hours || '').split('~')[1] || '');
-  if (!parts.length && hours) parts.push(`근무 시간 ${hours}${workday && endMin !== null && Number.isFinite(nowMin) && nowMin >= endMin ? ' (끝남)' : ''}`);
+  if (!parts.length && hours) parts.push(`근무 시간 ${hours}${workday && endMin !== null && Number.isFinite(nowMin) && nowMin >= endMin ? ' (종료)' : ''}`);
   return {text: parts.join(' · '), tone: hmoN(check) ? 'todo' : 'info', live: !error && !leave && m !== null};
 }
 /** 금액을 짧게: 1.2억 · 6,124만 · 8,500원 (화면 한 줄에 여러 사업을 놓을 때 쓴다) */
@@ -327,12 +327,12 @@ export function homeBudgetCards(projects = [], elapsedPct = null, nameOf = null)
   const items = list.map((p, i) => {
     const name = (typeof nameOf === 'function' && nameOf(p)) || p.label || p.filter || p.project || `사업 ${i + 1}`;
     const base = {key: `${p.project || ''}|${p.filter || ''}`, project: p.project || '', filter: p.filter || '', name: hmoCut(name, 40)};
-    if (p.wait) return {...base, state: 'error', wait: true, label: '조회 전', tip: '방금 담은 항목입니다. 다음 새로고침 때 읽습니다'};
+    if (p.wait) return {...base, state: 'error', wait: true, label: '조회 전', tip: '방금 추가한 항목입니다. 다음 새로고침 때 읽습니다'};
     // 사업 전체를 담은 항목은 rows[0]이 첫 번째 관(款)일 뿐이라 사업 합계(total)를 쓴다
     const top = p.error || !Array.isArray(p.rows) ? null : !p.filter && p.total && Number.isFinite(Number(p.total.budget)) ? p.total : p.rows[0] || null;
     const budget = top ? Number(top.budget) : NaN, executed = top ? Number(top.executed) : NaN;
     if (!p.error && Array.isArray(p.rows) && !p.rows.length && !top) return Number(p.rowCount) > 0 ? {...base, state: 'error', gone: true, label: `${p.h ? '세목' : '단위사업'} 없음`, tip: `${p.year ? p.year + '년 ' : ''}예산에 이 ${p.h ? '세목이' : '단위사업이'} 없습니다. 예산 화면에서 다시 골라 주세요`} : {...base, state: 'error', label: '자료 없음', tip: `${p.year ? p.year + '년 ' : ''}예산 자료가 아직 그룹웨어에 없습니다`};
-    if (!top || !Number.isFinite(budget) || !Number.isFinite(executed)) return {...base, state: 'error', label: '조회 실패', tip: '이 사업의 예산을 읽지 못했습니다'};
+    if (!top || !Number.isFinite(budget) || !Number.isFinite(executed)) return {...base, state: 'error', label: '조회 실패', tip: '이 사업의 예산을 조회하지 못했습니다'};
     if (!(budget > 0)) return {...base, state: 'error', label: '예산 0원', budget, executed, tip: '조회된 예산이 0원이라 집행률을 계산할 수 없습니다'};
     const left = budget - executed, rate = budgetRate(executed, budget);
     const flag = budgetFlag({budget, executed, balance: left});
@@ -365,7 +365,7 @@ export function homeLeaveRing(lv) {
   let left = 0;
   if (typedKnown) {
     for (const [k, v] of typed) { const d = Math.max(0, v); left += d; if (d > 0) segs.push({key: k, label: labels[k], days: d}); }
-  } else { left = Math.max(0, remaining + pending); if (left > 0) segs.push({key: 'basic', label: '남은 연차', days: left}); }
+  } else { left = Math.max(0, remaining + pending); if (left > 0) segs.push({key: 'basic', label: '잔여 연차', days: left}); }
   const spent = Math.max(0, granted - left);
   if (spent > 0) segs.push({key: 'used', label: '사용', days: spent});
   const sum = segs.reduce((s, x) => s + x.days, 0) || 1;
@@ -422,7 +422,7 @@ export function homeLeaveGap(lv, year = '') {
 // ---- v1.53.0 개인화: 시작 화면·홈 구성·근무시간 -------------------------------------------------
 export const HOME_START_VIEWS = ['home', 'today', 'calendar', 'attendance', 'budget', 'approval', 'last'];
 /** 홈에서 끌 수 있는 구역. 먼저 할 일과 오늘 현황은 홈의 뼈대라 끌 수 없다. */
-export const HOME_CARDS = [['live', '지금 흐름'], ['signals', '챙겨 둘 것'], ['budget', '예산 집행률'], ['today', '오늘 일정 띠'], ['resources', '오늘 자원 예약'], ['leave', '잔여 연차'], ['weather', '날씨'], ['policy', '정책 동향'], ['news', '관련 뉴스'], ['chat', '비서에게 묻기']];
+export const HOME_CARDS = [['live', '업무 현황'], ['signals', '유의 사항'], ['budget', '예산 집행률'], ['today', '오늘 일정 막대'], ['resources', '오늘 자원 예약'], ['leave', '잔여 연차'], ['weather', '날씨'], ['policy', '정책 동향'], ['news', '관련 뉴스'], ['chat', '비서에게 묻기']];
 /** 근무시간 설정(HH:MM)을 검증해 돌려준다. 형식이 틀리거나 종료가 시작보다 이르면 기본 09:00~18:00. */
 export function homeWorkHours(st = {}) {
   const ok = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v), m = v => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));

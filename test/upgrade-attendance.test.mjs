@@ -187,7 +187,7 @@ const car = {resSeq: '1', name: '관용차량', useYn: 'Y'};
 function cars(bookings, list = [car]) {
   return vm.runInNewContext(read('schedule/resource.js') + '\n;resCarSlots', {S: {userKey: 'u1'}, getUserKey: () => 'u1', allowed: () => true, R: res, GW: {resourceList: async () => list, resourceBookings: async () => { if (bookings instanceof Error) throw bookings; return bookings; }}, HOME_ACTS: {}, root: {}, $: () => null});
 }
-test('관용차량: 겹치는 예약과 빈 시간을 가르고, 읽지 못하면 비었다고 하지 않는다', async () => {
+test('관용차량: 겹치는 예약과 가용 시간을 가르고, 읽지 못하면 비었다고 하지 않는다', async () => {
   const b = {resSeq: '1', start: '202701121000', end: '202701121200', title: '점검'};
   const at = await cars([b])(['20270112']);
   assert.deepEqual({...at('11:00', '13:00')}, {date: '20270112', start: '10:00', end: '12:00'}); assert.equal(at('12:00', '13:00'), null);
@@ -230,10 +230,10 @@ test('작년 내역: 1~3월에만 전환이 보이고, 화면·파일 이름·�
   assert.doesNotMatch(view({today: '2027-04-01'}).html(), /attLvYear/);
 });
 
-test('작년 내역을 읽지 못하면 그렇게 알리고 올해 내역을 남긴다. 다른 사람·다른 해 응답도 쓰지 않는다', async () => {
+test('작년 내역을 조회하지 못하면 그렇게 알리고 올해 내역을 남긴다. 다른 사람·다른 해 응답도 쓰지 않는다', async () => {
   for (const collect of [() => { throw new Error('실패'); }, () => ({...last, principal: {empSeq: 'u2'}}), () => ({...last, data: {leave: {...last.data.leave, year: '2027'}}}), () => ({...last, data: {leave: {...last.data.leave, history: null}}})]) {
     const v = view({collect}); v.ctx.HOME_ACTS.attLvYear(); await tick();
-    assert.match(v.html(), /2026년 내역을 읽지 못했습니다\./); assert.match(v.html(), /올해 것/); assert.doesNotMatch(v.html(), /작년 것/);
+    assert.match(v.html(), /2026년 내역을 조회하지 못했습니다\./); assert.match(v.html(), /올해 것/); assert.doesNotMatch(v.html(), /작년 것/);
   }
 });
 

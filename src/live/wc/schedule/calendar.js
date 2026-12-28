@@ -43,7 +43,7 @@ ${teamBar(y, mo)}${calStatusHtml(mkNow, sched)}
 ${legend.length ? `<div class="legend cal-legend">${legend.map(([c, n]) => `<span><i class="ev ${c}" style="display:inline-block;margin:0;padding:0;width:12px;height:12px"></i>${n}</span>`).join('')}</div>` : ''}
 ${typeof natLine === 'function' ? natLine('calendar') : ''}
 <div class="cal-layout ${S.cal.day ? 'has-day' : ''}"><div class="cal">${WD.map(w => `<div class="h">${w}</div>`).join('')}${cells.join('')}</div>${teamDayPanel(items)}</div>
-<h2>다가오는 일정·기한</h2>${agenda}${upMore > 0 ? `<p class="muted">외 ${upMore}건은 달력에서 날짜를 눌러 확인하세요.</p>` : ''}`;
+<h2>예정 일정·기한</h2>${agenda}${upMore > 0 ? `<p class="muted">외 ${upMore}건은 달력에서 날짜를 눌러 확인하세요.</p>` : ''}`;
   }
   const hasTarget = it => !!((it.key && S.a.actions.some(x => x.key === it.key)) || it.url);
   // 그룹웨어 일정(cls 'e')은 그 일정의 원래 화면을 연다. 달력 칸 안의 일정은 예전처럼 날짜를 고르고, 여는 것은 날짜 상세와 '다가오는 일정·기한'에서 한다.
@@ -314,7 +314,7 @@ ${typeof natLine === 'function' ? natLine('calendar') : ''}
     const te = teamEntries(mk);
     const lay = [['leave', '휴가'], ['trip', '출장·교육'], ['ot', '시간외·휴일근무'], ['swap', '근무일대체']];
     const quiet = !t.busy && !t.err;
-    const status = t.busy ? '<span class="muted"><span class="spin"></span> 직원 근태를 불러오는 중…</span>' : t.err ? `<span class="muted">직원 근태를 읽지 못했습니다(${esc(t.err)}) <button class="btn sm" data-act="calTeamReload">다시</button></span>` : t.rows ? `<span class="muted">직원 ${new Set(t.rows.map(r => r.emp)).size}명 · 읽기 전용 · 휴가·출장·교육·시간외·휴일근무·근무일대체를 신청 현황대로 모두 표시</span>` : '';
+    const status = t.busy ? '<span class="muted"><span class="spin"></span> 직원 근태를 불러오는 중…</span>' : t.err ? `<span class="muted">직원 근태를 조회하지 못했습니다(${esc(t.err)}) <button class="btn sm" data-act="calTeamReload">다시</button></span>` : t.rows ? `<span class="muted">직원 ${new Set(t.rows.map(r => r.emp)).size}명 · 읽기 전용 · 휴가·출장·교육·시간외·휴일근무·근무일대체를 신청 현황대로 모두 표시</span>` : '';
     const gapNote = teamPlannedGapNote(mk, te.depts);
     const pr = te.problems;
     return `<div class="teambar teambar-scope"><span class="teambar-lbl">근태 부서</span>${teamScopeControlsHtml(te.depts, {modeAct: 'calDeptMode'})}${gapNote ? `<span class="muted teambar-note" role="status">${esc(gapNote)}</span>` : ''}${!quiet ? status : ''}</div>${S.cal.opts ? `<div class="teambar">${segBar('표시할 근태', 'calLayer', lay, k => !!cfg.layers[k])}
@@ -328,7 +328,7 @@ ${typeof natLine === 'function' ? natLine('calendar') : ''}
     const day = new Date(Number(d8.slice(0, 4)), Number(d8.slice(4, 6)) - 1, Number(d8.slice(6, 8)));
     const l = teamOf(d8), its = (items || []).filter(x => x.date === iso), t = (S.team || {})[d8.slice(0, 6)] || {};
     const known = typeof calSchedKnown !== 'function' || calSchedKnown(d8.slice(0, 6));
-    const status = !known ? (calSchedBusy(d8.slice(0, 6)) ? '그룹웨어 일정을 읽는 중입니다.' : '그룹웨어 일정을 읽지 못했습니다. 이 날 일정이 더 있을 수 있습니다.') : t.busy ? '직원 근태를 불러오는 중입니다.' : t.err ? '직원 근태를 읽지 못했습니다. 보기 설정에서 다시 조회해 주세요.' : !t.cal ? '직원 근태를 확인하지 못했습니다.' : '';
+    const status = !known ? (calSchedBusy(d8.slice(0, 6)) ? '그룹웨어 일정을 조회 중입니다.' : '그룹웨어 일정을 조회하지 못했습니다. 이 날 일정이 더 있을 수 있습니다.') : t.busy ? '직원 근태를 불러오는 중입니다.' : t.err ? '직원 근태를 조회하지 못했습니다. 보기 설정에서 다시 조회해 주세요.' : !t.cal ? '직원 근태를 확인하지 못했습니다.' : '';
     const grp = [['ot', '시간외·휴일근무'], ['leave', '휴가'], ['trip', '출장·교육'], ['swap', '근무일대체']];
     const todoIts = its.filter(x => x.cls === 't');
     const schedIts = its.filter(x => x.cls !== 't');

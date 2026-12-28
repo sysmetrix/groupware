@@ -17,7 +17,7 @@
       const sub = [x.p.docNo, x.end ? `일정 ~${x.end.slice(5).replace('-', '/')}${late ? ' (종료)' : ''}` : '일정 미확인'].filter(Boolean).join(' · ');
       return `<li class="rp-li"><div class="rp-li-main"><b class="rp-li-t">${esc(x.p.title)}</b><span class="rp-li-sub">${late ? '<span class="ov-dd hi">일정 종료</span> · ' : ''}${esc(sub)}</span></div><button type="button" class="btn sm" data-act="quickDraft" data-t="result">결과보고 준비</button></li>`;
     }).join('');
-    const note = !learned ? '아직 본문을 읽은 결재문서가 없어 결과보고 누락 여부를 확인하지 못했습니다.' : `최근 1년 내 읽은 문서 기준 · 결과보고 미확인 ${rows.length}건(일정 종료 ${ended.length}건). 동료가 올린 결과보고는 알 수 없습니다.`;
+    const note = !learned ? '아직 본문을 읽은 결재문서가 없어 결과보고 누락 여부를 확인하지 못했습니다.' : `최근 1년 내 읽은 문서 기준 · 결과보고 미확인 ${rows.length}건(일정 종료 ${ended.length}건). 동료가 상신한 결과보고는 알 수 없습니다.`;
     return `<section class="rp-panel rp-panel-wide" aria-labelledby="rpMissH">
       <div class="rp-ph"><h2 id="rpMissH">결과보고 누락 점검</h2>
         <div class="acts"><button type="button" class="btn sm primary" data-act="quickDraft" data-t="result">결과보고 기안 준비</button><button type="button" class="btn sm" data-act="tdReportOpen">할 일로 만들기</button></div>
@@ -69,6 +69,6 @@
   function openHomeBriefModal() {
     const a = briefData(), mine = briefMine(a), m = a.summary?.mine || {};
     closeOverlay(); S.paletteOpen = true;
-    const sum = `처리·확인 ${m.total ?? mine.length}건 (급함 ${m.urgent ?? 0} · 할 일 ${m.todo ?? 0} · 확인 ${(m.check ?? 0) + (m.confirm ?? 0)}) · 참고 ${a.summary?.ref ?? 0}건 · 남은 연차 ${fmtDays(a.summary?.leaveRemaining)}`;
+    const sum = `처리·확인 ${m.total ?? mine.length}건 (급함 ${m.urgent ?? 0} · 할 일 ${m.todo ?? 0} · 확인 ${(m.check ?? 0) + (m.confirm ?? 0)}) · 참고 ${a.summary?.ref ?? 0}건 · 잔여 연차 ${fmtDays(a.summary?.leaveRemaining)}`;
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-modal="true" aria-label="오늘 브리핑 출력" style="width:min(520px,94vw);padding:22px 24px"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 class="u-mt-0">오늘 브리핑 출력</h2><p class="muted">${esc(briefCoverage('최근 조회 목록'))}</p><p class="ov-line">${esc(sum)}</p><div class="acts rp-dl-bar u-mt-12px"><button type="button" class="btn sm primary" data-act="richBrief">브리핑 요약 복사</button><button type="button" class="btn sm" data-act="dlBriefHwpx">${ic('down')}한글(HWPX)</button><button type="button" class="btn sm" data-act="dlBriefXlsx">${ic('down')}엑셀(XLSX)</button><button type="button" class="btn sm" data-act="printBrief">인쇄·PDF</button><button type="button" class="btn sm ghost" data-act="rpGoBrief">점검·브리핑 화면 열기</button></div></div></div>`;
   }

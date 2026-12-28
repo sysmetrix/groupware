@@ -18,8 +18,8 @@ function setup() {
 }
 const assertLoading = html => {
   assert.match(html, /예약 현황을 조회하는 중/);
-  assert.match(html, /빈 시간을 조회하는 중/);
-  assert.doesNotMatch(html, /예약이 없습니다|빈 시간이 없습니다|다가오는 예약이 없습니다|0건/);
+  assert.match(html, /가용 시간을 조회하는 중/);
+  assert.doesNotMatch(html, /예약이 없습니다|가용 시간이 없습니다|다가오는 예약이 없습니다|0건/);
 };
 test('조회 전과 진행 중에는 빈 결과로 표시하지 않고 완료 후에만 결과 표시', async () => {
   const h = setup();
@@ -32,18 +32,18 @@ test('조회 전과 진행 중에는 빈 결과로 표시하지 않고 완료 �
   assert.match(html, /다가오는 예약이 없습니다/); assert.match(html, /0건/);
   assert.doesNotMatch(html, /조회하는 중/);
 });
-test('예약이 있는 결과와 빈 시간이 없는 결과는 정상 표시', async () => {
+test('예약이 있는 결과와 가용 시간이 없는 결과는 정상 표시', async () => {
   const h = setup(); const loading = h.resLoad(true);
   h.resolveBookings([{start:'202611140900',end:'202611141000',title:'업무',who:'홍길동'}]); await loading;
   const html = h.vResource();
-  assert.match(html, /업무/); assert.match(html, /홍길동/); assert.match(html, /이 날은 빈 시간이 없습니다/);
+  assert.match(html, /업무/); assert.match(html, /홍길동/); assert.match(html, /이 날은 가용 시간이 없습니다/);
   assert.match(html, /1건/); assert.doesNotMatch(html, /조회하는 중/);
 });
 test('조회 실패는 빈 결과 대신 오류로 표시', async () => {
   const h = setup(); const loading = h.resLoad(true);
   h.rejectBookings(new Error('연결 실패')); await loading;
   const html = h.vResource(); assert.match(html, /연결 실패/); assert.match(html, /다시 시도/);
-  assert.doesNotMatch(html, /예약이 없습니다|빈 시간이 없습니다|다가오는 예약이 없습니다/);
+  assert.doesNotMatch(html, /예약이 없습니다|가용 시간이 없습니다|다가오는 예약이 없습니다/);
 });
 test('날짜 변경으로 이전 결과가 지워진 직후에도 조회 중 상태로 표시', () => {
   const h = setup(); h.state.res.bookings = [];

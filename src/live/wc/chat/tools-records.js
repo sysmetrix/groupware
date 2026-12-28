@@ -55,7 +55,7 @@
     run: async a => {
       if (typeof GW.budgetLedger !== 'function') return csNone('집행 내역');
       const nav = {type: 'nav', label: '예산 집행 화면 열기', view: 'budget'}, month = String(a.month || ''), same = chatSameUser();
-      if (month && !/^20\d\d-(0[1-9]|1[0-2])$/.test(month)) return {ok: false, text: '월은 2026-12처럼 적어 주세요.'};
+      if (month && !/^20\d\d-(0[1-9]|1[0-2])$/.test(month)) return {ok: false, text: '월은 2026-12처럼 입력해 주세요.'};
       let cat; try { cat = await GW.budgetCatalog(); } catch (e) { return csFail('사업 목록을', e, [nav]); }
       const code = cat.filter(p => p.project.toLowerCase() === String(a.project || '').trim().toLowerCase()), hit = code.length ? code : cat.filter(p => crHas(a.project, p.name, p.project));
       if (!String(a.project || '').trim() || hit.length !== 1) return {ok: false, text: hit.length > 1 ? `맞는 사업이 ${hit.length}개입니다. 코드로 알려 주세요.` : '사업을 찾지 못했습니다.', cards: hit.length > 1 ? [crList('사업', hit, 10, p => ({title: p.name, sub: p.project, tone: 'info'}))] : [nav]};

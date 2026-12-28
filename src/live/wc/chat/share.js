@@ -7,7 +7,7 @@
   const shareLevel = () => (S.settings && R.SHARE_LEVELS.includes(S.settings.toolShare) ? S.settings.toolShare : 'off');
   const shareGate = () => (!allowed('aiAssistant') || !allowed('externalConn') ? '기관 정책으로 꺼져 있습니다.' : shareLevel() === 'off' ? '꺼져 있습니다. 사용자가 직접 켜야 합니다. GW 비서 설정 화면의 제목 ‘설정’을 연달아 5번 누르면 상세 설정이 열리고, 비서·AI에 ‘다른 AI 도구에서 쓰기’가 있습니다.' : '');
   // 새 탭은 로그인 정보가 늦게 생겨 잠깐 빈 설정(default)으로 켜진다. 그때는 꺼진 것이 아니라 아직 모르는 것이다.
-  const shareEarly = () => (S.userKey === 'default' ? '그룹웨어 로그인 정보를 아직 읽지 못했습니다. 로그인 상태를 확인하고 잠시 뒤 다시 시도하세요.' : '');
+  const shareEarly = () => (S.userKey === 'default' ? '그룹웨어 로그인 정보를 아직 조회하지 못했습니다. 로그인 상태를 확인하고 잠시 뒤 다시 시도하세요.' : '');
   function shareList() {
     return {version: VERSION, api: 2, code: shareEarly() ? 'NOT_READY' : shareGate() ? 'OFF' : 'OK', events: Object.entries(R.HOOK_EVENTS).map(([type, e]) => ({type, label: e.label})), blocked: Object.entries(R.SHARE_BLOCKED).filter(([n]) => CHAT_TOOLS.has(n)).map(([name, why]) => ({name, label: CHAT_TOOLS.get(name).label, why})), level: shareLevel(), off: shareEarly() || shareGate(), dataAt: S.lastRefresh ? S.lastRefresh.getTime() : 0,
       bundles: R.SHARE_BUNDLES.map(b => ({id: b.id, label: b.label, kind: b.kind, tools: Object.keys(b.tools).filter(n => CHAT_TOOLS.has(n)).map(n => { const d = CHAT_TOOLS.get(n); return {name: n, label: d.label, hint: b.tools[n], description: d.description || '', params: d.params || {type: 'object', properties: {}}}; })}))};
@@ -22,7 +22,7 @@
     if (!def) return no(R.shareWhyBlocked(name) ? '밖에서 쓸 수 없는 기능입니다. ' + R.shareWhyBlocked(name) : '밖에서 쓸 수 없는 기능입니다.', 'BLOCKED');
     const {args, dropped, missing} = R.shareArgs(def.params, raw);
     if (missing.length) return no(`필요한 값이 없습니다: ${missing.join(', ')}`, 'BAD_ARGS');
-    if (!await chatWait(() => S.a, 15000)) return no('그룹웨어 자료를 아직 읽지 못했습니다. 로그인 상태를 확인하고 잠시 뒤 다시 시도하세요.', 'NOT_READY');
+    if (!await chatWait(() => S.a, 15000)) return no('그룹웨어 자료를 아직 조회하지 못했습니다. 로그인 상태를 확인하고 잠시 뒤 다시 시도하세요.', 'NOT_READY');
     const st = chatState(), owner = S.userKey, level = shareLevel(), lit = typeof monBegin === 'function' ? monBegin(name) : null, who = String(app || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 30) || '다른 AI 도구'; let res, timer;
     st.autoTool = (st.autoTool || 0) + 1; // 본문을 외부 AI로 보내지 않는 자동화와 같은 자리(understand.js cuMode)
     try { res = await Promise.race([Object.prototype.hasOwnProperty.call(SHARE_CARD, name) ? SHARE_CARD[name](args, a => def.run(a, {S, now: new Date(), userText: '', viaAi: false})) : def.run(args, {S, now: new Date(), userText: '', viaAi: false, auto: true}), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('시간이 너무 오래 걸립니다')), 25000); })]); }

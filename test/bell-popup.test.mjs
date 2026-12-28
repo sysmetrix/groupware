@@ -24,26 +24,26 @@ function load(items, {at = new Date().toISOString(), error = ''} = {}) {
 }
 const alert = (n, read, extra = {}) => ({type: 'MAIL', title: '알림 ' + n, time: '2026112' + (n % 10) + '0900', read, ...extra});
 
-test('종 팝업: 안 읽은 알림을 먼저 최신순으로 보이고 숫자를 머리에 적는다', () => {
+test('종 팝업: 미확인 알림을 먼저 최신순으로 보이고 숫자를 머리에 적는다', () => {
   const ctx = load([alert(1, true), alert(3, false), alert(2, false, {type: 'EAPPROVAL', url: '/#/popup?x=1'}), alert(4, true)]);
   const html = ctx.ntfPopHtml();
   assert.match(html, /role="dialog" aria-label="통합알림 미리보기"/);
-  assert.match(html, /안 읽음 2건/);
-  assert.ok(html.indexOf('알림 3') < html.indexOf('알림 2'), '최신 안 읽음이 먼저');
-  assert.ok(html.indexOf('안 읽음</div>') < html.indexOf('최근 알림</div>'));
+  assert.match(html, /미확인 2건/);
+  assert.ok(html.indexOf('알림 3') < html.indexOf('알림 2'), '최신 미확인이 먼저');
+  assert.ok(html.indexOf('미확인</div>') < html.indexOf('최근 알림</div>'));
   // 원문 주소가 있으면 원문 열기, 없으면 그룹웨어 알림 목록
   assert.match(html, /data-act="bellOpen" data-i="2"/);
   assert.match(html, /data-act="nativeNotifications"/);
-  // 5건까지 채움: 안 읽음 2 + 최근 2(전체가 4건)
+  // 5건까지 채움: 미확인 2 + 최근 2(전체가 4건)
   assert.equal((html.match(/class="ntf-pi/g) || []).length, 4);
   assert.match(html, /data-act="bellAll" data-v="unread"/);
 });
 
-test('종 팝업: 안 읽은 알림은 8건까지만 보이고 나머지 수를 알려 준다', () => {
+test('종 팝업: 미확인 알림은 8건까지만 보이고 나머지 수를 알려 준다', () => {
   const ctx = load(Array.from({length: 11}, (_, i) => alert(i, false)));
   const html = ctx.ntfPopHtml();
   assert.equal((html.match(/class="ntf-pi unread/g) || []).length, 8);
-  assert.match(html, /안 읽음 3건 더/);
+  assert.match(html, /미확인 3건 더/);
   assert.doesNotMatch(html, /최근 알림<\/div>/);
 });
 
@@ -78,13 +78,13 @@ function markCtx(items, {fail = []} = {}) {
 }
 const al = (id, type, read = false) => ({id, type, title: '알림 ' + id, time: '202611200900', read});
 
-test('읽음 처리: 고른 것만 바꾸고 한 건당 한 번 부르며, 실패한 것은 안 읽음으로 되돌린다', async () => {
+test('읽음 처리: 고른 것만 바꾸고 한 건당 한 번 부르며, 실패한 것은 미확인 상태로 되돌린다', async () => {
   const items = [al('a1xxxxxx', 'MAIL'), al('a2xxxxxx', 'MAIL'), al('a3xxxxxx', 'EAPPROVAL'), al('a4xxxxxx', 'MAIL', true)];
   const m = markCtx(items, {fail: ['a2xxxxxx']});
   const r = await m.ctx.ntfMarkRead(m.ctx.ntfUnreadIn('MAIL'));
   assert.deepEqual([...m.calls].sort(), ['a1xxxxxx', 'a2xxxxxx'], '이미 읽은 것·다른 유형은 부르지 않는다');
   assert.equal(r.ok, 1); assert.equal(r.fail, 1);
-  assert.deepEqual(items.map(x => x.read), [true, false, false, true], '실패한 a2는 다시 안 읽음, 다른 유형 a3은 그대로');
+  assert.deepEqual(items.map(x => x.read), [true, false, false, true], '실패한 a2는 다시 미확인, 다른 유형 a3은 그대로');
   assert.match(m.toasts.join(' '), /1건을 읽음으로 바꿨고 1건은 바꾸지 못했습니다/);
 });
 
@@ -102,16 +102,16 @@ test('종 팝업: 읽음 단추·유형 칸·모두 읽음·확인 줄', () => {
   const ctx = load([{...alert(1, false), id: 'x1xxxxxx'}, {...alert(2, false, {type: 'EAPPROVAL'}), id: 'x2xxxxxx'}, {...alert(3, true), id: 'x3xxxxxx'}]);
   let html = ctx.ntfPopHtml();
   assert.match(html, /class="ntf-pw"/);
-  assert.equal((html.match(/data-act="bellRead"/g) || []).length, 2, '안 읽은 줄에만 읽음 단추');
+  assert.equal((html.match(/data-act="bellRead"/g) || []).length, 2, '미확인 줄에만 읽음 단추');
   assert.match(html, /data-act="bellType" data-v="all"[\s\S]*data-act="bellType" data-v="MAIL"[\s\S]*data-act="bellType" data-v="EAPPROVAL"/);
   assert.match(html, /data-act="bellReadAll"[^>]*>[\s\S]*모두 읽음/);
   ctx.NTF.popType = 'MAIL'; html = ctx.ntfPopHtml();
   assert.doesNotMatch(html, /알림 2/, '유형을 고르면 그 유형만 보인다');
   assert.match(html, /메일 읽음/);
   ctx.NTF.popConfirm = true; html = ctx.ntfPopHtml();
-  assert.match(html, /<b>1건<\/b>을 읽음으로 바꿉니다[\s\S]*data-act="bellReadAllYes"[\s\S]*data-act="bellReadAllNo"/);
+  assert.match(html, /<b>1건<\/b>을 확인 처리합니다[\s\S]*data-act="bellReadAllYes"[\s\S]*data-act="bellReadAllNo"/);
   ctx.NTF.popType = 'HPD'; ctx.NTF.popConfirm = false; html = ctx.ntfPopHtml();
-  assert.match(html, /모두 읽음/, '안 읽은 알림이 없는 유형을 가리키면 전체로 돌아간다');
+  assert.match(html, /모두 읽음/, '미확인 알림이 없는 유형을 가리키면 전체로 돌아간다');
 });
 
 test('종 팝업: 읽음 처리 처리기 연결', () => {

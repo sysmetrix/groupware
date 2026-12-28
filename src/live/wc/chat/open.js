@@ -16,7 +16,7 @@
     const x = p.x, unread = typeof marksRead === 'function' && marksRead({type: 'mail', ref: x.ref});
     const open = () => { if (x.key && S.a.actions.some(t => t.key === x.key)) { if (!(S.sel && S.sel.key === x.key)) selectAction(x.key); } else { if (!leavePane()) return {ok: false, text: '작성 중인 화면이 있어 열지 않았습니다.'}; S.sel = {type: 'mail', box: x.ref.box, uid: x.ref.uid}; renderPane(); } cuSetFocus(x); return {ok: true, text: `“${chatCut(x.title, 50)}” 메일을 상세 창에 열었습니다.`}; };
     if (!unread) return open();
-    return {ok: true, text: `“${chatCut(x.title, 50)}” 메일을 열까요? 열면 그룹웨어에서 읽음으로 바뀝니다.`, cards: [{type: 'confirm', variant: 'mail', risk: 'low', title: x.title || '(제목 없음)', badge: '안 읽음', badgeTone: 'todo', warn: '열면 읽음 처리 · 상세 창에 표시', confirmLabel: '열기', cancelLabel: '닫기', onConfirm: async () => open()}]};
+    return {ok: true, text: `“${chatCut(x.title, 50)}” 메일을 열까요? 열면 그룹웨어에서 읽음으로 바뀝니다.`, cards: [{type: 'confirm', variant: 'mail', risk: 'low', title: x.title || '(제목 없음)', badge: '미확인', badgeTone: 'todo', warn: '열면 읽음 처리 · 상세 창에 표시', confirmLabel: '열기', cancelLabel: '닫기', onConfirm: async () => open()}]};
   }; } }
 
   // "이번 주 몇 시간 일했어?" → 답은 36번 조각이 낸다. 48번 조각이 params를 새로 쓰므로 week 인자는 여기서 다시 선언한다.
@@ -26,7 +26,7 @@
   { const def = CHAT_TOOLS.get('check_leave_day'); if (def) { const run0 = def.run; def.params.properties.end = {type: 'string'}; def.run = async (a, ctx) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(a.end || '') || !(a.end > a.date)) return run0(a, ctx);
     const out = [], n = Math.min(Math.round((Date.parse(a.end) - Date.parse(a.date)) / 864e5) + 1, 10); let rem = '';
-    for (let k = 0; k < n; k++) { const r = await run0({...a, date: chatAddDays(a.date, k), end: ''}, ctx), ls = String(r.text || '').split('\n'); rem = rem || (ls.find(l => /남은 연차/.test(l)) || '').replace(/^•\s*/, '').replace(/\s*→.*/, ''); out.push(`• ${chatMd(chatAddDays(a.date, k))}: ${ls.filter(l => /이미 신청한|그날 내 일정|부서 부재|주말|지난 날|휴일/.test(l)).map(l => l.replace(/^•\s*/, '')).join(' / ') || '확인할 것 없음'}`); }
+    for (let k = 0; k < n; k++) { const r = await run0({...a, date: chatAddDays(a.date, k), end: ''}, ctx), ls = String(r.text || '').split('\n'); rem = rem || (ls.find(l => /(?:남은|잔여) 연차/.test(l)) || '').replace(/^•\s*/, '').replace(/\s*→.*/, ''); out.push(`• ${chatMd(chatAddDays(a.date, k))}: ${ls.filter(l => /이미 신청한|그날 내 일정|부서 부재|주말|지난 날|휴일/.test(l)).map(l => l.replace(/^•\s*/, '')).join(' / ') || '확인 사항 없음'}`); }
     const per = {half: 0.5, quarter: 0.25}[a.amount] || 1, need = per * n, lv = S.raw && S.raw.data.leave, ok = lv && Number.isFinite(lv.remaining) ? lv.remaining >= need : null;
     return {ok: true, text: `${chatMd(a.date)}~${chatMd(a.end)} 휴가 판단 자료입니다. ${rem}${ok == null ? '' : ok ? ` → ${fmtDays(need)} 쓸 수 있습니다.` : ` → ${fmtDays(need)}에 모자랍니다.`}\n${out.join('\n')}\n신청은 근태신청 화면에서 직접 하세요(비서는 신청하지 않습니다).`, cards: [{type: 'nav', label: '근태·연차 화면 열기', view: 'attendance'}]};
   }; } }

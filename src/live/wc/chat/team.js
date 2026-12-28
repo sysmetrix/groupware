@@ -276,7 +276,7 @@
     const run = !t.endedAt;
     const icon = s => s.state === 'run' ? '<span class="spin"></span>' : s.state === 'ok' ? '✓' : s.state === 'skip' ? '–' : '!';
     const rows = t.steps.map(s => `<li class="ch-team-s ch-tool-${esc(s.state)}">${icon(s)} <b>${esc(s.label || '')}</b>${s.provider ? ` <span class="ch-team-p">${esc(teamLabel(s.provider))}${s.model ? ' · ' + esc(s.model) : ''}</span>` : ''}${s.note ? ` <span class="muted">${esc(s.note)}</span>` : ''}${s.task && s.role === 'work' ? `<div class="muted ch-team-task">${esc(String(s.task).slice(0, 120))}</div>` : ''}</li>`).join('');
-    const head = run ? `에이전트 팀이 일하는 중 · AI 호출 ${t.calls || 0}회` : `에이전트 팀 · ${R.teamTraceSummary(t)}`;
+    const head = run ? `에이전트 팀이 작동 중 · AI 호출 ${t.calls || 0}회` : `에이전트 팀 · ${R.teamTraceSummary(t)}`;
     return `<details class="ch-team"${run ? ' open' : ''}><summary>${esc(head)}</summary>${t.goal ? `<div class="muted ch-team-goal">목표: ${esc(t.goal)}</div>` : ''}<ol>${rows}</ol></details>`;
   }
 
@@ -295,13 +295,13 @@
     if (typeof aiReady !== 'function' || !aiReady()) { if (typeof aiSetup === 'function') aiSetup('AI 팀 점검은 AI를 연결해야 쓸 수 있습니다.'); return; }
     if (agentTeamCfg().mode === 'off') { toast('에이전트 팀이 꺼져 있습니다. AI 설정의 ‘에이전트 팀 설정 바꾸기’에서 켤 수 있습니다.'); return; }
     const st = chatState();
-    if (st.busy) { toast('비서가 다른 답을 만드는 중입니다. 끝난 뒤 다시 눌러 주세요.'); return; }
+    if (st.busy) { toast('비서가 다른 답을 만드는 중입니다. 완료 후 다시 눌러 주세요.'); return; }
     const owner = S.userKey;
     // 처음 한 번(이 화면을 연 동안) 무엇을 어디로 보내는지 묻는다. 메일·문서 본문은 보내지 않는다(본문 전송 도구는 팀에 없음).
     if (teamAreaAgreed !== owner) {
       const go = typeof askConfirm === 'function' ? await askConfirm('AI 팀 점검', `${a.label} 화면 점검 질문과 담당들이 조회한 요약을 ${typeof aiRecipient === 'function' ? aiRecipient() : '연결한 AI'}로 보냅니다. 메일·문서 본문은 보내지 않고, 신청·예약은 하지 않습니다. 이 창을 연 동안 다시 묻지 않습니다.`, '점검 시작') : true;
       if (!go || S.userKey !== owner) return;
-      if (chatState().busy) { toast('비서가 다른 답을 만드는 중입니다. 끝난 뒤 다시 눌러 주세요.'); return; }
+      if (chatState().busy) { toast('비서가 다른 답을 만드는 중입니다. 완료 후 다시 눌러 주세요.'); return; }
       teamAreaAgreed = owner;
     }
     st.busy = true; st.stopped = false;

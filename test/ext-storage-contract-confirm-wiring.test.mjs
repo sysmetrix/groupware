@@ -29,5 +29,5 @@ test('P2-5 실효 완결: 공용 askConfirm 커스텀 모달 도입 및 aiForget
   assert.match(ov, /function askConfirm\(title, message/);
   assert.match(ai, /await askConfirm\('API 키 지우기'/);
   assert.match(auto, /await askConfirm\('자동화 삭제'/);
-  assert.match(tv, /await askConfirm\('예전 할 일 지우기'/);
+  assert.match(tv, /await askConfirm\('예전 할 일 삭제'/);
 });

@@ -95,11 +95,11 @@ test('결과보고 없는 계획서: 건수·끝난 일정·모르는 범위를 
   const plan = (n, end, o = {}) => ({id: 'p' + n, title: '『비밀 모의 ' + n + '』 운영계획', docNo: '예시부서-' + n, date: '2026-10-0' + n, body: end ? '  나. 운영일정: ' + end : '', ...o});
   const pend = [plan(1, '2026. 12. 20.(일)'), plan(2, '2026. 11. 3.(화)'), plan(3, '2027. 1. 8.(금)'), plan(4, ''), plan(5, '2026. 5. 1.', {similarReport: true}), plan(6, '2025. 5. 1.', {date: '2025-04-01'})];
   const r = await tools({pend, learn: async () => ({done: 3, errors: 1, left: 2})}).run('list_missing_reports');
-  assert.match(r.text, /^결과보고가 확인되지 않은 계획서는 4건입니다\. 일정이 끝난 것이 2건입니다\./); assert.match(r.text, /동료가 올린 결과보고는 알 수 없습니다/); assert.match(r.text, /읽지 못한 문서가 3건/);
+  assert.match(r.text, /^결과보고가 확인되지 않은 계획서는 4건입니다\. 일정이 종료된 것이 2건입니다\./); assert.match(r.text, /동료가 상신한 결과보고는 알 수 없습니다/); assert.match(r.text, /조회하지 못한 문서가 3건/);
   assert.equal(r.cards[0].items[0].title, '『비밀 모의 2』 운영계획'); assert.match(r.cards[0].items[0].sub, /예시부서-2 · 일정 ~11\/3/); assert.equal(r.cards[1].type, 'confirm'); assert.equal(r.cards[1].title, '시작 result');
   assert.doesNotMatch(r.llm + JSON.stringify(r.data), /비밀|예시부서/);
   const none = await tools({learnedCount: 0}).run('list_missing_reports'); assert.equal(none.ok, false); assert.match(none.text, /확인 불가/);
-  assert.match((await tools({learn: async () => ({errMsg: 'x'})}).run('list_missing_reports')).text, /새로 읽지 못해/);
+  assert.match((await tools({learn: async () => ({errMsg: 'x'})}).run('list_missing_reports')).text, /새로 조회하지 못해/);
 });
 test('새해: 지난 일을 묻는 12월 30일은 지난해, 신청·예정은 다음 12월이다', () => {
   const d = (q, now = JAN) => C.chatParseDate(q, now).date;
@@ -155,7 +155,7 @@ test('지난 날짜의 출퇴근 시각은 그날 기록으로 답하고, 없으
   t.ctx.GW.attendanceDays = async a => { asked.push(a.from, a.to); return [{date: '20261230', come: '0851', leave: '1807'}]; };
   assert.match((await t.run('get_my_attendance', {date: '2026-12-30'})).text, /^2026년 12\/30\(수\) 기록은 출근 08:51, 퇴근 18:07입니다\.$/); assert.deepEqual(asked, ['20261230', '20261230']);
   const none = await t.run('get_my_attendance', {date: '2026-12-29'}); assert.equal(none.ok, false); assert.match(none.text, /확인되지 않습니다/); assert.equal((await t.run('get_my_attendance', {date: '2027-01-06'})).ok, false);
-  t.ctx.GW.attendanceDays = async () => { throw new Error('x'); }; assert.match((await t.run('get_my_attendance', {date: '2026-12-30'})).text, /읽지 못해 확인할 수 없습니다/);
+  t.ctx.GW.attendanceDays = async () => { throw new Error('x'); }; assert.match((await t.run('get_my_attendance', {date: '2026-12-30'})).text, /조회하지 못해 확인할 수 없습니다/);
   const f = read('chat/find.js'), reg = new Map([['get_work_hours', {run: () => 'today'}], ['get_my_attendance', {run: a => a.date}]]), p = f.slice(f.indexOf('  // "오늘 몇 시에 퇴근해야 돼?"'));
   vm.runInNewContext(p.slice(0, p.indexOf('\n  }; } }') + 9), {CHAT_TOOLS: reg, S: {raw: {}}, today: () => '2027-01-05', R: {chatParseDate: () => ({date: '2026-12-30'})}}); assert.equal(await reg.get('get_work_hours').run({leave_time: true}, {userText: '12월 30일 퇴근'}), '2026-12-30');
 });

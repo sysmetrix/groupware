@@ -9,18 +9,18 @@ const read = p => readFileSync(new URL('../src/live/' + p, import.meta.url), 'ut
 const at = model.homeRailAtMin;
 const span = (id, k, name, f, t, who = id) => ({id, k, who, name, f, t});
 
-test('homeRailAtMin: 그 시각의 일정·자리 비움·자원과 빈 시간', () => {
+test('homeRailAtMin: 그 시각의 일정·부재·자원과 가용 시간', () => {
   const sc = {spans: [span('m.0', 'm', '주간 회의', 600, 660), span('a0.0', 'a', '가나다', 0, 1440), span('a1.0', 'a', '라마바', 600, 720), span('a2.0', 'w', '사아자', 1080, 1200), span('r.0', 'r', '회의실', 540, 660)], free: [[660, 720]]};
-  assert.deepEqual(at(600, sc), {time: '10:00', at: ['m.0', 'a0.0', 'a1.0', 'r.0'], text: '주간 회의 · 자리 비움 2명(가나다·라마바) · 자원 1건'});
-  assert.deepEqual(at(660, sc), {time: '11:00', at: ['a0.0', 'a1.0', 'g.0'], text: '비어 있음 · 자리 비움 2명(가나다·라마바)'}, '끝 시각은 넣지 않는다');
-  assert.equal(at(1100, sc).text, '내 일정 없음 · 자리 비움 1명(가나다) · 근무 1명(사아자)');
+  assert.deepEqual(at(600, sc), {time: '10:00', at: ['m.0', 'a0.0', 'a1.0', 'r.0'], text: '주간 회의 · 부재 2명(가나다·라마바) · 자원 1건'});
+  assert.deepEqual(at(660, sc), {time: '11:00', at: ['a0.0', 'a1.0', 'g.0'], text: '비어 있음 · 부재 2명(가나다·라마바)'}, '끝 시각은 넣지 않는다');
+  assert.equal(at(1100, sc).text, '내 일정 없음 · 부재 1명(가나다) · 근무 1명(사아자)');
   assert.equal(at(1440, {}).time, '24:00');
 });
 test('homeRailAtMin: 확인하지 못한 것은 없다고 하지 않고, 동명이인은 따로 센다', () => {
-  assert.equal(at(600, {sched: false, team: false}).text, '내 일정 확인 전 · 자리 비움 확인 전');
-  assert.equal(at(600, {}).text, '내 일정 없음 · 자리 비움 없음');
+  assert.equal(at(600, {sched: false, team: false}).text, '내 일정 확인 전 · 부재 확인 전');
+  assert.equal(at(600, {}).text, '내 일정 없음 · 부재자 없음');
   const five = ['a', 'b', 'c', 'd', 'e'].map((w, i) => span(w + '.0', 'a', i < 2 ? '가나다' : '직원' + i, 0, 1440, w));
-  assert.match(at(600, {spans: five}).text, /자리 비움 5명\(가나다·가나다·직원2 외 2\)/);
+  assert.match(at(600, {spans: five}).text, /부재 5명\(가나다·가나다·직원2 외 2\)/);
 });
 
 function setup(homeRes, hide = []) {

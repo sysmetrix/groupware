@@ -16,7 +16,7 @@
   // v1.74.1: 숨김·미룸·확인함을 풀어 다시 목록에 보인다. 확인함이었으면 확인 기록에서도 빼서 다른 PC에서도 다시 보인다.
   function unhideKeys(keys) {
     if (!keys.length) return;
-    pushUndo(`${keys.length}건 다시 보이기`);
+    pushUndo(`${keys.length}건 다시 표시`);
     const dm = keys.filter(k => doneHas(k));
     for (const k of keys) { delete S.hidden[k]; delete S.snooze[k]; delete doneLocalMap()[k]; }
     doneLocalSave();
@@ -101,8 +101,8 @@
     const x = S.a.actions.find(a => a.key === k);
     const label = x && x.type === 'doc' ? '처리했음 → 확인하고 다음' : x && x.type === 'mail' ? '답장했음 → 보낸메일 확인하고 다음' : '직접 확인했음 → 다음';
     const gate = f.gate ? `<div class="box warn" style="margin:0 10px 6px">이 항목은 열면 그룹웨어에 읽음(열람)으로 기록됩니다. <button class="btn sm primary" data-act="focusOpenGate">열고 처리하기</button> <button class="btn sm" data-act="focusSkip">열지 않고 건너뛰기</button></div>` : '';
-    const summary = [cnt('done') ? `처리 확인 ${cnt('done')}` : '', cnt('manual') ? `직접 확인 ${cnt('manual')}` : '', cnt('remain') ? `아직 남음 ${cnt('remain')}` : '', cnt('hadReply') ? `이전 답장만 ${cnt('hadReply')}` : '', cnt('unsent') ? `답장 못 찾음 ${cnt('unsent')}` : '', cnt('unknown') ? `확인 불가 ${cnt('unknown')}` : ''].filter(Boolean).join(' · ');
-    return `${gate}<div class="fbar"><span class="prog">연속 처리 ${f.i + 1} / ${f.keys.length}${summary ? ' · ' + summary : ''}${!summary && f.i === 0 ? '<small class="muted" style="display:block;font-weight:500">원래 화면에서 처리한 뒤 초록 버튼을 누르면 처리됐는지 확인합니다</small>' : ''}</span><button class="btn sm" data-act="focusPrev" ${f.i === 0 || f.busy ? 'disabled' : ''}>◀ 이전</button><button class="btn sm" data-act="focusSkip" ${f.busy ? 'disabled' : ''}>건너뛰기</button><button class="btn ok" data-act="focusNext" ${f.busy ? 'disabled' : ''}>${f.busy ? '<span class="spin"></span> 확인 중…' : label}</button><button class="btn sm" data-act="focusStop" ${f.busy ? 'disabled' : ''}>끝내기</button></div>`;
+    const summary = [cnt('done') ? `처리 확인 ${cnt('done')}` : '', cnt('manual') ? `직접 확인 ${cnt('manual')}` : '', cnt('remain') ? `미처리 ${cnt('remain')}` : '', cnt('hadReply') ? `이전 답장만 ${cnt('hadReply')}` : '', cnt('unsent') ? `답장 미확인 ${cnt('unsent')}` : '', cnt('unknown') ? `확인 불가 ${cnt('unknown')}` : ''].filter(Boolean).join(' · ');
+    return `${gate}<div class="fbar"><span class="prog">연속 처리 ${f.i + 1} / ${f.keys.length}${summary ? ' · ' + summary : ''}${!summary && f.i === 0 ? '<small class="muted" style="display:block;font-weight:500">원래 화면에서 처리한 뒤 초록 버튼을 누르면 처리됐는지 확인합니다</small>' : ''}</span><button class="btn sm" data-act="focusPrev" ${f.i === 0 || f.busy ? 'disabled' : ''}>◀ 이전</button><button class="btn sm" data-act="focusSkip" ${f.busy ? 'disabled' : ''}>건너뛰기</button><button class="btn ok" data-act="focusNext" ${f.busy ? 'disabled' : ''}>${f.busy ? '<span class="spin"></span> 확인 중…' : label}</button><button class="btn sm" data-act="focusStop" ${f.busy ? 'disabled' : ''}>종료</button></div>`;
   }
   async function focusNext(verify = true) {
     const f = S.focus;
@@ -159,14 +159,14 @@
     S.focus = null; S.pane.url = ''; S.sel = null; S.pane.dirty = false;
     if (S.raw) reanalyze();
     render();
-    toast(`연속 처리 끝: 그룹웨어에서 처리 확인 ${cnt('done')}건${cnt('manual') ? ` · 직접 확인 ${cnt('manual')}건` : ''}${cnt('remain') ? ` · 아직 남음 ${cnt('remain')}건` : ''}${cnt('hadReply') ? ` · 이전 답장만 ${cnt('hadReply')}건` : ''}${cnt('unsent') ? ` · 답장 못 찾음 ${cnt('unsent')}건` : ''}${cnt('unknown') ? ` · 확인 불가 ${cnt('unknown')}건` : ''}${cnt('skip') ? ` · 건너뜀 ${cnt('skip')}건` : ''}.`);
+    toast(`연속 처리 끝: 그룹웨어에서 처리 확인 ${cnt('done')}건${cnt('manual') ? ` · 직접 확인 ${cnt('manual')}건` : ''}${cnt('remain') ? ` · 미처리 ${cnt('remain')}건` : ''}${cnt('hadReply') ? ` · 이전 답장만 ${cnt('hadReply')}건` : ''}${cnt('unsent') ? ` · 답장 미확인 ${cnt('unsent')}건` : ''}${cnt('unknown') ? ` · 확인 불가 ${cnt('unknown')}건` : ''}${cnt('skip') ? ` · 건너뜀 ${cnt('skip')}건` : ''}.`);
     refresh({silent: true});
   }
   function stopFocus() { if (!S.focus || S.focus.busy) return; if (!leavePane()) return; finishFocus(); }
   // 숨기기·미루기 표시를 모두 지운다(설정의 '초기화'가 부른다, R2: S.hidden 은 할 일 영역만 바꾼다).
   function resetQueueMarks() { S.hidden = {}; S.snooze = {}; if (typeof doneLocalMap === 'function') { doneLocalMap(); doneLocalMap.s.map = {}; doneLocalSave(); } if (typeof doneSyncRemove === 'function') doneSyncRemove(Object.keys(doneState().map)); } // 확인 기록도 비운다(모든 PC)
 
-  // ---------- 확인(끝냄) 표시를 PC·모바일 사이에 맞추기 (v1.74) ----------
+  // ---------- 확인(완료) 표시를 PC·모바일 사이에 맞추기 (v1.74) ----------
   // 진실의 원천은 그룹웨어 개인 ToDo의 '확인 기록' 하나(R.DM_TITLE, 정보 묶음 dm)다. 이 PC에는 읽은 기록과 아직 못 보낸 변경만 둔다.
   // 상태는 함수 객체에 두어(호이스팅) 다른 조각이 먼저 불러도 초기화 전 오류가 나지 않고, 계정이 바뀌면 그 계정 것으로 다시 읽는다.
   function doneState() {

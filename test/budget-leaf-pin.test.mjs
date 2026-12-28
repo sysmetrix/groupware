@@ -57,7 +57,7 @@ test('별 단추는 이름을 이스케이프하고 눌린 상태를 알린다',
   const ctx = {S: {settings: {budget: [{project: 'P', filter: '가1111'}]}}, R, ic: () => '', esc: s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)};
   const f = runInNewContext(src.slice(a, b) + ';({budgetRowPin, budgetPinBtn})', ctx);
   const on = f.budgetRowPin('P', ALL[3], ALL), off = f.budgetRowPin('P', {...ALL[4], name: '○ <b>"회의비'}, ALL, true);
-  assert.match(on, /aria-pressed="true"/); assert.match(on, /data-h="가11" data-hn="자치활동"/); assert.match(on, /강사수당 내 사업에서 빼기/);
+  assert.match(on, /aria-pressed="true"/); assert.match(on, /data-h="가11" data-hn="자치활동"/); assert.match(on, /강사수당 내 사업에서 제외/);
   assert.match(off, /aria-pressed="false"/); assert.doesNotMatch(off, /<b>/); assert.match(off, /내 사업에 추가<\/button>/);
   assert.doesNotMatch(f.budgetRowPin('P', ALL[1], ALL), /data-h=/, '단위사업에는 상위 정보를 붙이지 않는다');
 });

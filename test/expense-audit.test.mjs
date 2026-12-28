@@ -55,7 +55,7 @@ test('지출 점검: 숨긴 항목은 빠지고, 결재 중인 건의는 결의 
 test('대화: "지출 점검해줘"·"결의서 쓸 차례"는 점검 보고, 카드 질문과 작성 요청은 그대로', () => {
   assert.equal(chatIntent('지출 점검해줘').tool, 'get_expense_audit');
   assert.equal(chatIntent('결의서 쓸 차례인 거 있어?').tool, 'get_expense_audit');
-  assert.equal(chatIntent('결의 안 한 카드 있어?').tool, 'get_unresolved_evidence');
+  assert.equal(chatIntent('미결의 카드 있어?').tool, 'get_unresolved_evidence');
   assert.notEqual(chatIntent('지출결의서 써줘').tool, 'get_expense_audit');
 });
 
@@ -65,7 +65,7 @@ test('지출 점검은 읽기만 하고 홈·브리핑·지급 문서에서 열�
   assert.match(src, /kind: 'read'/);
   assert.doesNotMatch(src, /tempSaveDoc|expAutoRun|AUTO\.allow/);
   assert.match(read('wc/home/home-cards.js'), /data-act="expAudit"/);
-  assert.match(read('wc/chat/tools-more.js'), /지출 점검: 먼저 판단할 일/);
+  assert.match(read('wc/chat/tools-more.js'), /지출 점검: 우선 검토할 일/);
   assert.match(read('wc/drafting/payment-goods.js'), /data-act="expAudit"/);
   const m = JSON.parse(read('wc/manifest.json')), list = JSON.stringify(m);
   assert.ok(list.indexOf('budget/etax.js') < list.indexOf('budget/expense-audit.js')); // 대화 도구 등록부(chat) 뒤에 실려야 한다

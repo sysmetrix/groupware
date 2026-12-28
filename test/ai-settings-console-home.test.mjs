@@ -199,13 +199,13 @@ test('AI 지시 콘솔은 자연어 질의·예약·조회를 홈 비서 대화�
   }
 });
 
-// v1.44: 먼저 할 일은 그룹웨어·개인 모두 색을 칠한 면 없이 글자로만 구분한다(docs/design/principles.md 원칙 1·5). 어느 쪽인지는 제목(· 그룹웨어 / · 개인 ToDo)과 hm-next-p 표시로 남긴다.
-test('홈 먼저 할 일: 개인 ToDo 카드에만 hm-next-p 표시를 붙이고, 두 카드 모두 색 면 없이 제목으로 구분한다', () => {
+// v1.44: 우선 처리은 그룹웨어·개인 모두 색을 칠한 면 없이 글자로만 구분한다(docs/design/principles.md 원칙 1·5). 어느 쪽인지는 제목(· 그룹웨어 / · 개인 ToDo)과 hm-next-p 표시로 남긴다.
+test('홈 우선 처리: 개인 ToDo 카드에만 hm-next-p 표시를 붙이고, 두 카드 모두 색 면 없이 제목으로 구분한다', () => {
   const runFirst = ({mine = [], personal = null}) => {
     const ctx = vm.createContext({
       S: {lastRefresh: null},
       TD: {},
-      STATE_NAME: {overdue: '기한 지남', urgent: '급함', todo: '할 일', check: '확인 필요', confirm: '끝났는지 확인'},
+      STATE_NAME: {overdue: '기한 경과', urgent: '급함', todo: '할 일', check: '확인 필요', confirm: '종결 여부 확인'},
       R: {kstNow: () => ({date: '2026-11-27'}), homeNextAction},
       stateOf: x => x.state,
       personalHomeDue: () => personal,
@@ -217,22 +217,22 @@ test('홈 먼저 할 일: 개인 ToDo 카드에만 hm-next-p 표시를 붙이고
     return vm.runInContext(`${src}\n;(homeFirstHtml)`, ctx)({mine, taskGaps: false, refN: 0});
   };
 
-  // 개인 ToDo가 선택된 경우(오늘 마감 / 기한 지남): hm-next-p 포함
+  // 개인 ToDo가 선택된 경우(오늘 마감 / 기한 경과): hm-next-p 포함
   const pHtml = runFirst({
     mine: [{key: 'doc:1', title: '일반 공람 문서', headline: '', area: '결재', state: 'todo'}],
     personal: {known: true, late: [], today: [{id: 'td1', title: '개인 발표자료 정리', due: '2026-11-27'}]},
   });
-  assert.match(pHtml, /<section class="hm-card hm-next hm-next-p" aria-label="먼저 할 일">/);
-  assert.match(pHtml, /먼저 할 일 · 개인 할 일/);
+  assert.match(pHtml, /<section class="hm-card hm-next hm-next-p" aria-label="우선 처리">/);
+  assert.match(pHtml, /우선 처리 업무 · 개인 할 일/);
 
   // 그룹웨어 긴급 업무가 선택된 경우: hm-next 유지, hm-next-p 없음
   const gwHtml = runFirst({
     mine: [{key: 'doc:2', title: '긴급 결재 문서', headline: '', area: '결재', state: 'urgent', deadline: {date: '2026-11-27', dday: 0}}],
     personal: {known: true, late: [{id: 'td1', title: '개인 발표자료 정리', due: '2026-11-26'}], today: []},
   });
-  assert.match(gwHtml, /<section class="hm-card hm-next" aria-label="먼저 할 일">/);
+  assert.match(gwHtml, /<section class="hm-card hm-next" aria-label="우선 처리">/);
   assert.doesNotMatch(gwHtml, /hm-next-p/);
-  assert.match(gwHtml, /먼저 할 일 · 그룹웨어/);
+  assert.match(gwHtml, /우선 처리 업무 · 그룹웨어/);
   const css = read('../wc.css');
   assert.match(css, /\.wc \.desk \.hm-next\{[^}]*background:none;color:var\(--fg\)/);
   assert.doesNotMatch(css, /\.wc \.desk \.hm-next\{[^}]*background:var\(--pri\)/);

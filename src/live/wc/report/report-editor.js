@@ -15,7 +15,7 @@
     const stale = /조회 기간과 다름|지난 초안/.test(periodNote);
 
     const tplBar = `<div class="rp-tpl-bar">${typeof segBar === 'function' ? segBar('보고서 유형', 'rpTemplate', templates.map(t => [t.id, t.label]), w.template) : ''}
-      ${w.basket && w.basket.size ? `<span class="rp-bask-pill">실적·현황에서 담은 ${w.basket.size}건 반영 중 <button type="button" class="btn sm ghost" data-act="rpBasketClear">해제</button></span>` : ''}
+      ${w.basket && w.basket.size ? `<span class="rp-bask-pill">실적·현황에서 선택한 ${w.basket.size}건 반영 중 <button type="button" class="btn sm ghost" data-act="rpBasketClear">해제</button></span>` : ''}
     </div>`;
 
     const srcBar = (w.template || 'personal') === 'personal' && sources.length

@@ -34,7 +34,7 @@ test('resource availability is unknown while pending and a verified empty day is
     {from: day, to: day, resSeqs: ['1']}, {from: day, to: '20261224', resSeqs: ['1']},
   ]);
   assert.match(h.timeline(), /예약 현황을 조회하는 중/);
-  assert.doesNotMatch(h.timeline(), /비어 있음|예약이 없습니다|빈 시간이 없습니다/);
+  assert.doesNotMatch(h.timeline(), /비어 있음|예약이 없습니다|가용 시간이 없습니다/);
   h.requests[0].resolve([]);
   await flush();
   assert.match(h.timeline(), /예약이 없습니다/);
@@ -54,7 +54,7 @@ test('one 09:00–10:00 LED booking leaves a gap and cannot repeat on the next d
   for (const r of h.requests.slice(0, 2)) r.resolve([sameDay, otherResource]);
   await first;
   assert.match(h.timeline(), /09:00~10:00<\/b> · 예약됨 · LED 점검[\s\S]*10:00~18:00<\/b> · 비어 있음/);
-  assert.doesNotMatch(h.timeline(), /빈 시간이 없습니다|다른 자원/);
+  assert.doesNotMatch(h.timeline(), /가용 시간이 없습니다|다른 자원/);
   const second = h.c.resDay(1);
   assert.equal(h.requests[2].q.from, next);
   assert.equal(h.requests[2].q.to, next);
@@ -76,12 +76,12 @@ test('fully booked, cross-midnight and short off-grid gaps remain distinguishabl
   assert.match(h.timeline(), /09:40~09:41<\/b> · 비어 있음[\s\S]*30분 단위 선택 불가/);
   assert.match(h.timeline(), /09:41~24:00<\/b> · 예약됨/);
   assert.match(h.timeline(), /원래 예약 기간 2026-11-24 09:41 ~ 2026-11-25 10:15/);
-  assert.doesNotMatch(h.timeline(), /빈 시간이 없습니다|data-act="resFree"/);
+  assert.doesNotMatch(h.timeline(), /가용 시간이 없습니다|data-act="resFree"/);
   const second = h.c.resReload();
   h.requests[2].resolve([booking(day + '0900', day + '1800')]);
   h.requests[3].resolve([]);
   await second;
-  assert.match(h.timeline(), /빈 시간이 없습니다/);
+  assert.match(h.timeline(), /가용 시간이 없습니다/);
   assert.doesNotMatch(h.timeline(), /비어 있음|data-act="resFree"/);
 });
 
@@ -137,9 +137,9 @@ test('timeout and malformed data stay unknown, upcoming success is independent, 
   h.requests[0].reject(Object.assign(new Error('응답 시간 초과'), {code: 'TIMEOUT'}));
   h.requests[1].resolve([booking(next + '1100', next + '1200', '내일 예약')]);
   await pending;
-  assert.match(h.timeline(), /빈 시간을 확인할 수 없습니다.*응답 시간 초과/);
+  assert.match(h.timeline(), /가용 시간을 확인할 수 없습니다.*응답 시간 초과/);
   assert.match(h.timeline(), /다시 시도/);
-  assert.doesNotMatch(h.timeline(), /예약이 없습니다|빈 시간이 없습니다|data-act="resFree"/);
+  assert.doesNotMatch(h.timeline(), /예약이 없습니다|가용 시간이 없습니다|data-act="resFree"/);
   assert.match(h.c.vResource(), /내일 예약/);
   const malformed = h.c.resReload();
   h.requests[2].resolve([booking(day + '0961', day + '1100')]);

@@ -60,9 +60,9 @@ const now = new Date(), iso = `${now.getFullYear()}-${String(now.getMonth() + 1)
 const ev = (title, url) => ({id: '1', title, url, calendar: '팀', start: d8 + '0900', end: d8 + '1000'});
 const count = (s, re) => (s.match(re) || []).length;
 
-test('날짜 상세와 다가오는 일정에서는 그 일정을 열고, 달력 칸은 예전처럼 날짜를 고른다', () => {
+test('날짜 상세와 예정 일정정에서는 그 일정을 열고, 달력 칸은 예전처럼 날짜를 고른다', () => {
   const html = calendar([ev('<b>"회의"', EVENT)], d8);
-  const grid = html.slice(0, html.indexOf('<aside')), detail = cut(html, '<aside', '</aside>'), agenda = html.slice(html.indexOf('다가오는 일정·기한'));
+  const grid = html.slice(0, html.indexOf('<aside')), detail = cut(html, '<aside', '</aside>'), agenda = html.slice(html.indexOf('예정 일정·기한'));
   assert.equal(count(grid, /data-act="calItem"/g), 0);
   for (const part of [detail, agenda]) {
     assert.equal(count(part, /data-act="calItem"/g), 1, '구글 일정·휴일에는 붙지 않는다');

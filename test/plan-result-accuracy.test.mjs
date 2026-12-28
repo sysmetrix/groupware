@@ -42,7 +42,7 @@ const planWin = ({docs, readDoc}) => {
 const tick = () => new Promise(r => setImmediate(r));
 test('계획 창: 읽는 동안에는 반영하지 않고, 닫은 창을 되살리지 않는다', async () => {
   let open; const docs = {a: doc({body: '', lay: 0})}, w = planWin({docs, readDoc: () => new Promise(r => { open = r; })}); await tick();
-  w.title(NEW); const loading = w.pick('a'); assert.match(w.html(), /id="plOk" disabled/); w.nodes['#plOk'].onclick(); assert.match(w.nodes['#plErr'].textContent, /읽는 중/);
+  w.title(NEW); const loading = w.pick('a'); assert.match(w.html(), /id="plOk" disabled/); w.nodes['#plOk'].onclick(); assert.match(w.nodes['#plErr'].textContent, /조회 중/);
   w.nodes['#plNo'].onclick(); assert.equal(await w.p, null); open(doc()); await loading; assert.equal(w.html(), '', '닫은 창을 다시 그리지 않는다'); assert.equal(docs.a.body, BODY, '읽은 문서는 저장해 둔다');
 });
 test('계획 창: 읽는 사이 다른 계획서를 고르면 늦게 온 문서의 기록물철을 쓰지 않는다', async () => {
@@ -50,9 +50,9 @@ test('계획 창: 읽는 사이 다른 계획서를 고르면 늦게 온 문서�
   const w = planWin({docs, readDoc: () => new Promise(r => { open = r; })}); await tick(); w.title(NEW); const la = w.pick('a'); await w.pick('b'); open(doc()); await la;
   w.nodes['#plOk'].onclick(); const out = await w.p; assert.equal(out.binder, '햇빛철'); assert.match(out.binderBasis, /햇빛/); assert.match(out.basis, /햇빛/); assert.deepEqual([...out.stale], ['관련 문서번호', '운영일정', '참가인원', '소요예산']);
 });
-test('계획 창: 본문을 읽지 못하면 이유를 보이고, 그 문서를 바탕으로 썼다고 하지 않는다', async () => {
+test('계획 창: 본문을 조회하지 못하면 이유를 보이고, 그 문서를 바탕으로 썼다고 하지 않는다', async () => {
   const w = planWin({docs: {a: doc({body: '', lay: 0}), c: doc({id: 'c', title: '2026년『모의 구름 사업』 운영계획'})}, readDoc: async () => ({id: 'a', err: '못 읽음'})}); await tick(); w.title(NEW); await w.pick('a');
-  assert.match(w.html(), /본문을 읽지 못해/); assert.doesNotMatch(w.nodes['#plBody'].value, /40명/); w.nodes['#plOk'].onclick(); const out = await w.p; assert.equal(out.basis, ''); assert.match(out.names, /구름/);
+  assert.match(w.html(), /본문을 조회하지 못해/); assert.doesNotMatch(w.nodes['#plBody'].value, /40명/); w.nodes['#plOk'].onclick(); const out = await w.p; assert.equal(out.basis, ''); assert.match(out.names, /구름/);
 });
 
 const review = (settings, body) => {

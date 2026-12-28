@@ -2,7 +2,7 @@
   // 반차·연차 써도 되는지: 남은 연차, 그날 이미 잡힌 내 휴가·일정, 같은 날 부서 부재, 휴일 여부를 한 번에 본다. 신청은 하지 않는다.
   chatRegisterTool({
     name: 'check_leave_day', label: '휴가 가능 여부 확인', kind: 'read',
-    description: '특정 날짜에 연차·반차를 써도 되는지 판단 자료(남은 연차, 그날 내 일정·이미 신청한 휴가, 같은 날 부서 부재, 휴일)를 모아 답한다. 신청은 하지 않는다. amount: full | half | quarter',
+    description: '특정 날짜에 연차·반차를 써도 되는지 판단 자료(잔여 연차, 그날 내 일정·이미 신청한 휴가, 같은 날 부서 부재, 휴일)를 모아 답한다. 신청은 하지 않는다. amount: full | half | quarter',
     params: {type: 'object', properties: {date: {type: 'string'}, amount: {type: 'string', enum: ['full', 'half', 'quarter']}}},
     run: async a => {
       if (!S.raw) return chatNotReady();
@@ -16,7 +16,7 @@
       if (day.weekend || day.holiday) return {ok: true, text: `${dl}은 ${day.holiday || '주말'}이라 ${amt[0]}를 쓸 필요가 없습니다.`, data: {count: 0}};
       const out = [], d8 = d.replace(/-/g, '');
       const rem = lv && Number.isFinite(lv.remaining) ? lv.remaining : null;
-      out.push(rem == null ? '• 남은 연차: 확인하지 못했습니다' : `• 남은 연차: ${fmtDays(rem)}${rem >= amt[1] ? ` → ${amt[0]}(${fmtDays(amt[1])}) 쓸 수 있습니다` : ` → ${amt[0]}(${fmtDays(amt[1])})에 모자랍니다`}`);
+      out.push(rem == null ? '• 잔여 연차: 확인하지 못했습니다' : `• 잔여 연차: ${fmtDays(rem)}${rem >= amt[1] ? ` → ${amt[0]}(${fmtDays(amt[1])}) 쓸 수 있습니다` : ` → ${amt[0]}(${fmtDays(amt[1])})에 모자랍니다`}`);
       const dup = (typeof attUpcoming === 'function' ? attUpcoming(lv) : lv && Array.isArray(lv.upcoming) ? lv.upcoming : []).filter(u => String(u.start || '') <= d8 && String(u.end || u.start || '') >= d8);
       if (dup.length) out.push(`• 이미 신청한 휴가: ${dup.map(u => `${u.kind || '휴가'}(${u.approved ? '승인' : '결재 중'})`).join(', ')}`);
       const sc = await chatRunTool('get_schedule', {date: d, days: 1}), its = sc && sc.data && sc.data.days && sc.data.days[0] ? sc.data.days[0].items : [];

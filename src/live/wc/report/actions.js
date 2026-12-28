@@ -38,7 +38,7 @@
   };
   HOME_ACTS.rpMakeFromBasket = async () => {
     const w = reportState(), original = S.weekly;
-    if (original.trim() && !(typeof askConfirm === 'function' ? await askConfirm('담은 항목으로 초안 만들기', '작성 중인 초안을 담은 항목으로 바꿀까요? 기존 초안은 복구본으로 보관합니다.', '바꾸기') : confirm('작성 중인 초안을 담은 항목으로 바꿀까요? 기존 초안은 복구본으로 보관합니다.'))) return;
+    if (original.trim() && !(typeof askConfirm === 'function' ? await askConfirm('담은 항목으로 초안 만들기', '작성 중인 초안을 담은 항목으로 바꿀까요? 기존 초안은 복구본으로 보관합니다.', '변경') : confirm('작성 중인 초안을 담은 항목으로 바꿀까요? 기존 초안은 복구본으로 보관합니다.'))) return;
     const owner = currentKey;
     w.template = w.scope === 'dept' ? 'dept' : 'personal';
     const key = `${w.range.from.replaceAll('-', '')}:${w.range.to.replaceAll('-', '')}`;
@@ -128,7 +128,7 @@
   };
   HOME_ACTS.rpAiCancel = () => { const w = reportState(); w.aiDiff = null; w.aiErr = ''; renderMain(); };
 
-  HOME_ACTS.recoverWeekly = async el => { const r = store.get('weeklyRecovery', null); if (r?.text?.trim() && await cAct(el, '이전 초안으로 바꾸기', '보관된 이전 초안으로 바꿀까요? 현재 초안도 복구본으로 보관합니다.', '바꾸기')) { const old = S.weekly; if (!store.set('weeklyRecovery', {at: Date.now(), text: old})) { toast('현재 초안을 보관할 수 없어 복구하지 않았습니다.'); return; } S.weekly = r.text; if (!saveLocal()) { S.weekly = old; store.set('weeklyRecovery', r); toast('저장하지 못해 복구하지 않았습니다.'); return; } if (typeof reportState === 'function') reportState().built = null; renderMain(); toast('복구본을 불러왔습니다.'); } };
+  HOME_ACTS.recoverWeekly = async el => { const r = store.get('weeklyRecovery', null); if (r?.text?.trim() && await cAct(el, '이전 초안으로 바꾸기', '보관된 이전 초안으로 바꿀까요? 현재 초안도 복구본으로 보관합니다.', '변경')) { const old = S.weekly; if (!store.set('weeklyRecovery', {at: Date.now(), text: old})) { toast('현재 초안을 보관할 수 없어 복구하지 않았습니다.'); return; } S.weekly = r.text; if (!saveLocal()) { S.weekly = old; store.set('weeklyRecovery', r); toast('저장하지 못해 복구하지 않았습니다.'); return; } if (typeof reportState === 'function') reportState().built = null; renderMain(); toast('복구본을 불러왔습니다.'); } };
   HOME_ACTS.richWeekly = () => { if (!S.weekly.trim()) { toast('복사할 초안이 없습니다.'); return; } const text = weeklyExportText(); copyRich(weeklyHtml(text), text); };
   HOME_ACTS.dlWeekly = () => { if (S.weekly.trim()) download(`업무실적보고서_${today()}.txt`, weeklyExportText()); else toast('저장할 초안이 없습니다.'); };
   HOME_ACTS.dlWeeklyHtml = () => { if (S.weekly.trim()) download(`업무실적보고서_${today()}.html`, weeklyExportDocumentHtml(weeklyExportText()), 'text/html;charset=utf-8'); else toast('저장할 초안이 없습니다.'); };

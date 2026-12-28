@@ -11,10 +11,10 @@
     description: '부서 구성원 명단(직급·내선·담당업무). dept를 비우면 내 부서.',
     params: {type: 'object', properties: {dept: {type: 'string'}}},
     run: async a => {
-      let tree; try { tree = await orgTree(); } catch (e) { return {ok: false, text: '조직도를 읽지 못했습니다: ' + chatCut(e.message, 60)}; }
+      let tree; try { tree = await orgTree(); } catch (e) { return {ok: false, text: '조직도를 조회하지 못했습니다: ' + chatCut(e.message, 60)}; }
       const want = a.dept || (typeof myDept === 'function' && myDept()) || '', d = orgFind(tree, want);
       if (!d) return {ok: true, text: `“${want || '부서'}” 부서를 조직도에서 찾지 못했습니다. 부서 이름을 확인해 주세요.`, data: {count: 0}};
-      let ms; try { ms = await orgMembers(d); } catch (e) { return {ok: false, text: '구성원 목록을 읽지 못했습니다.'}; }
+      let ms; try { ms = await orgMembers(d); } catch (e) { return {ok: false, text: '구성원 목록을 조회하지 못했습니다.'}; }
       return {ok: true, text: `${d.name} 구성원은 ${ms.length}명입니다.\n${ms.slice(0, 15).map(m => `• ${m.name} ${m.duty || m.position}${m.extension ? ' · 내선 ' + m.extension : ''}`).join('\n')}${ms.length > 15 ? `\n외 ${ms.length - 15}명` : ''}`, llm: `${d.name} ${ms.length}명: ${ms.slice(0, 15).map(m => m.name + ' ' + (m.duty || m.position)).join(', ')}`, data: {count: ms.length},
         cards: [{type: 'list', title: `${d.name} 구성원`, items: ms.slice(0, 30).map(m => ({title: `${m.name} ${m.duty || m.position}`.trim(), sub: [telOf(m), chatCut(m.work, 60)].filter(Boolean).join(' · '), tone: 'info'}))}]};
     },
@@ -27,7 +27,7 @@
     run: async a => {
       const ks = String(a.topic || '').split(/\s+/).map(x => x.replace(/(담당자?|업무|관련|쪽|은|는|이|가|의)$/g, '')).filter(x => x.length >= 2);
       if (!ks.length) return {ok: false, text: '어떤 업무의 담당자인지 낱말로 말씀해 주세요. 예) 홍보 담당 누구야?'};
-      let tree; try { tree = await orgTree(); } catch (e) { return {ok: false, text: '조직도를 읽지 못했습니다.'}; }
+      let tree; try { tree = await orgTree(); } catch (e) { return {ok: false, text: '조직도를 조회하지 못했습니다.'}; }
       const lists = await Promise.allSettled(tree.filter(d => d.count > 0).slice(0, 40).map(orgMembers)), all = lists.flatMap(x => x.status === 'fulfilled' ? x.value : []), miss = lists.filter(x => x.status !== 'fulfilled').length;
       const hit = all.filter(m => ks.every(k => String(m.work || '').includes(k))), part = hit.length ? [] : all.filter(m => ks.some(k => String(m.work || '').includes(k)));
       const mine = (typeof myDept === 'function' && myDept()) || '', show = (hit.length ? hit : part).sort((x, y) => (y.dept === mine) - (x.dept === mine)).slice(0, 8); // 내 부서 먼저
@@ -43,7 +43,7 @@
     if (!r || !r.ok || !r.data || r.data.count !== 1 || /전화/.test(r.text || '')) return r;
     let lookupFailed = false;
     try { const tree = await orgTree(), nm = String(a.name || '').replace(/\s+/g, '').replace(/(팀장|과장|차장|부장|실장|주임|주무관|대리|사원|님)+$/, ''); for (const d of tree) { if (!(r.text || '').includes(d.name)) continue; const m = (await orgMembers(d)).find(x => x.name === nm); if (m) return {...r, text: r.text + (telOf(m) ? ` · 전화 ${telOf(m)}` : ' · 조직도에 전화·내선이 등록되어 있지 않습니다') + (m.work ? `\n담당업무: ${chatCut(m.work, 80)}` : '')}; } } catch { lookupFailed = true; }
-    return {...r, text: r.text + (lookupFailed ? ' · 조직도를 읽지 못해 전화를 확인하지 못했습니다' : ' · 조직도에 전화가 등록되어 있지 않습니다')};
+    return {...r, text: r.text + (lookupFailed ? ' · 조직도를 조회하지 못해 전화를 확인하지 못했습니다' : ' · 조직도에 전화가 등록되어 있지 않습니다')};
   }; } }
 
   chatRegisterTool({
@@ -51,7 +51,7 @@
     description: '내가 보낸 메일(보낸메일함 최근 50통)의 제목·받는 사람·날짜. date~end 기간, query 제목 낱말로 좁힌다.',
     params: {type: 'object', properties: {date: {type: 'string'}, end: {type: 'string'}, query: {type: 'string'}}},
     run: async a => {
-      let rows; try { rows = await GW.sentMail(); } catch (e) { return {ok: false, text: '보낸메일함을 읽지 못했습니다: ' + chatCut(e.message, 60)}; }
+      let rows; try { rows = await GW.sentMail(); } catch (e) { return {ok: false, text: '보낸메일함을 조회하지 못했습니다: ' + chatCut(e.message, 60)}; }
       const from = /^\d{4}-\d{2}-\d{2}$/.test(a.date || '') ? a.date : '', to = /^\d{4}-\d{2}-\d{2}$/.test(a.end || '') ? a.end : from;
       const ks = String(a.query || '').split(/\s+/).filter(x => x.length >= 2);
       const list = rows.filter(m => { const d = String(m.date || '').slice(0, 10).replace(/\./g, '-'); return (!from || (d >= from && d <= to)) && ks.every(k => String(m.subject || '').includes(k)); });
@@ -65,10 +65,10 @@
   // "시간외 신청 승인됐어?" → 그 종류의 가장 최근 신청과 승인 상태
   { const def = CHAT_TOOLS.get('list_my_requests'); if (def) { const run0 = def.run; def.params.properties.latest = {type: 'boolean'}; def.run = async (a, ctx) => {
     if (!a.latest || !a.kind) return run0(a, ctx);
-    let dt; try { dt = await loadApps(); } catch (e) { return {ok: false, text: '근태 신청 내역을 읽지 못했습니다.'}; }
+    let dt; try { dt = await loadApps(); } catch (e) { return {ok: false, text: '근태 신청 내역을 조회하지 못했습니다.'}; }
     const KW = {출장: /출장/, 시간외: /시간외|연장|휴일근무|조기/, 휴가: /연차|반차|휴가|병가|공가/, 외출: /외출/, 교육: /교육|연수/}[a.kind] || new RegExp(a.kind);
     const mine = (dt.apps || []).filter(x => String(x.empCd) === String(dt.me) && x.deleteReqYn !== 'Y' && KW.test(x.atNm || '')).sort((x, y) => String(y.reqDt || y.startDt).localeCompare(String(x.reqDt || x.startDt)));
-    if (!mine.length) return {ok: true, text: `최근 150일 동안 올린 ${a.kind} 신청이 없습니다.`, data: {count: 0}};
+    if (!mine.length) return {ok: true, text: `최근 150일 동안 신청한 ${a.kind} 신청이 없습니다.`, data: {count: 0}};
     const row = x => { const i = R.appInfo(x); return `${chatSpan8(x.startDt, x.endDt)} ${x.atNm}${i.time ? ' ' + i.time : ''} — ${i.pending ? '승인 전(결재 중)' : '승인'}`; }, pend = mine.filter(x => R.appInfo(x).pending);
     return {ok: true, text: `가장 최근 ${a.kind} 신청은 ${row(mine[0])}입니다.${pend.length ? `\n결재 중인 ${a.kind} 신청은 ${pend.length}건입니다: ${pend.slice(0, 3).map(row).join(', ')}` : ` 결재 중인 ${a.kind} 신청은 없습니다.`}`, data: {count: mine.length, pending: pend.length}, cards: [{type: 'list', title: `최근 ${a.kind} 신청`, items: mine.slice(0, 5).map(x => ({title: row(x), tone: R.appInfo(x).pending ? 'todo' : 'ok'}))}, {type: 'nav', label: '근태·연차 화면 열기', view: 'attendance'}]};
   }; } }

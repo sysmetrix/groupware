@@ -63,7 +63,7 @@
       ${stop.length ? `<p class="rec-p">${esc(stop.slice(0, 3).map(x => `‘${x}’`).join(', '))}${stop.length > 3 ? ` 외 ${stop.length - 3}곳` : ''} 앞에서는 멈추고 누를지 여쭤봅니다.</p>` : ''}
       <details><summary>${m.steps.length}단계 보기</summary><ol class="rec-steps">${m.steps.map((s, k) => `<li><span class="rec-n">${k + 1}</span><div class="rec-w">${recStepHtml(s)}</div></li>`).join('')}</ol></details>
       <p class="rec-err" id="recErr" role="alert"></p>
-      <div class="rec-acts"><button class="btn ghost" data-act="openRec">목록으로</button><button class="btn ghost" data-act="recEdit" data-id="${esc(id)}">고치기</button><span></span><button class="btn${tried ? '' : ' primary'}" data-act="recPlay" data-id="${esc(id)}" data-mode="step"${go ? '' : ' disabled'}>한 단계씩 실행</button><button class="btn${tried ? ' primary' : ''}" data-act="recPlay" data-id="${esc(id)}" data-mode="auto"${go ? '' : ' disabled'}>끝까지 실행</button></div>
+      <div class="rec-acts"><button class="btn ghost" data-act="openRec">목록으로</button><button class="btn ghost" data-act="recEdit" data-id="${esc(id)}">수정</button><span></span><button class="btn${tried ? '' : ' primary'}" data-act="recPlay" data-id="${esc(id)}" data-mode="step"${go ? '' : ' disabled'}>한 단계씩 실행</button><button class="btn${tried ? ' primary' : ''}" data-act="recPlay" data-id="${esc(id)}" data-mode="auto"${go ? '' : ' disabled'}>전체 실행</button></div>
       ${tried || !go ? '' : '<p class="rec-note rec-right">처음 실행할 때는 한 단계씩 확인하는 쪽이 안전합니다.</p>'}`);
     $('#overlay .rec-prep').dataset.url = now ? now.url + now.at : '';
     setTimeout(() => { const i = $('#overlay .rec-prep [data-var]'); if (i) { i.focus(); if (i.select) i.select(); } }, 80);
@@ -105,7 +105,7 @@
     const view = {
       open: ['화면을 여는 중입니다…', recBtn('stop', '중지')],
       run: [`${pos} · ${recStepHtml(s, r.vars)}`, recBtn('pause', '일시정지') + recBtn('stop', '중지')],
-      gate: [`${r.fresh ? '화면이 새로 열렸습니다. 확인하고 이어 가세요. ' : ''}다음 ${pos} · ${recStepHtml(s, r.vars)}`, recBtn('next', '이 단계 실행', 'primary') + recBtn('skip', '건너뛰기', 'ghost') + recBtn('auto', '끝까지 실행') + recBtn('stop', '중지')],
+      gate: [`${r.fresh ? '화면이 새로 열렸습니다. 확인하고 이어 가세요. ' : ''}다음 ${pos} · ${recStepHtml(s, r.vars)}`, recBtn('next', '이 단계 실행', 'primary') + recBtn('skip', '건너뛰기', 'ghost') + recBtn('auto', '전체 실행') + recBtn('stop', '중지')],
       ask: [`${pos} · ${esc(r.q)}`, recBtn('no', '누르지 않고 끝내기') + recBtn('yes', r.yes || '누르기', r.kind === 'danger' ? 'danger' : 'primary')],
       fail: [`${pos} · ${esc(r.err)}`, recBtn('retry', '다시 시도', 'primary') + recBtn('skip', '직접 했음, 다음으로') + (r.canOpt ? recBtn('opt', '없으면 늘 건너뛰기', 'ghost') : '') + recBtn('stop', '중지')],
       done: [esc(r.end), recBtn('more', '이어서 기록', 'ghost') + recBtn('again', '다시 실행') + (r.next ? recBtn('next', r.next, 'primary') + recBtn('close', '닫기') : recBtn('close', '닫기', 'primary'))],
@@ -153,7 +153,7 @@
   function recAbort() { if (recRun) recRun.stop = true; if (player) player.stop(); if (recRun && recRun.gate) recRun.gate('stop'); }
   async function recPlay(id, mode) {
     if (gated('recorder') || recorder || player) return;
-    if (AUTO.running) { toast('다른 자동 입력이 진행 중입니다. 끝난 뒤 다시 실행하세요.'); return; }
+    if (AUTO.running) { toast('다른 자동 입력이 진행 중입니다. 완료 후 다시 실행하세요.'); return; }
     const m = macroFind(id), dlg = $('#overlay .rec-prep');
     if (!m || !m.steps.length) return;
     if (!dlg) { recPrep(id); return; } // 무엇을 실행하는지 본 뒤에만 실행한다
@@ -261,7 +261,7 @@
     } catch (e) { r = {ok: false, at: 0, results: [{ok: false, stopped: run.stop, detail: `${e && e.message ? e.message : e}`}]}; run.log[0] = r.results[0]; }
     finally { clearInterval(escT); AUTO.running = false; AUTO.allow = false; player = null; escs.forEach(d => { try { d.removeEventListener('keydown', onEsc, true); } catch {} }); }
     const n = m.steps.length, skipped = r.skipped || 0, verified = !!(r.ok && !skipped && m.steps.some(s => s.type === 'assert')), bad = r.ok ? null : r.results[r.at] || {}, why = bad && !bad.stopped ? ' ' + R.rcErrorText(bad.detail, m.steps[r.at]) : run.why ? ' ' + run.why : bad && recRunMoved() ? ' 처리 창의 화면이 닫히거나 바뀌었습니다.' : '';
-    const summary = r.ok ? `${n}단계를 마쳤습니다${skipped ? `(${skipped}단계 건너뜀)` : ''}. ${(m.notes || []).includes('hwp') ? '한글 본문은 직접 쓰세요.' : (m.notes || []).includes('file') ? '파일은 직접 첨부하세요.' : verified ? '확인 단계도 통과했습니다.' : '화면에서 결과를 확인하세요.'}` : `${run.left ? `‘${run.left}’ 누르기 전에 끝냈습니다.` : `${r.at + 1}단계에서 멈췄습니다.${why}`}${r.at ? ' 앞에서 넣은 값은 화면에 남아 있습니다.' : ''}`;
+    const summary = r.ok ? `${n}단계를 마쳤습니다${skipped ? `(${skipped}단계 건너뜀)` : ''}. ${(m.notes || []).includes('hwp') ? '한글 본문은 직접 쓰세요.' : (m.notes || []).includes('file') ? '파일은 직접 첨부하세요.' : verified ? '확인 단계도 통과했습니다.' : '화면에서 결과를 확인하세요.'}` : `${run.left ? `‘${run.left}’ 누르기 전에 종료했습니다.` : `${r.at + 1}단계에서 멈췄습니다.${why}`}${r.at ? ' 앞에서 넣은 값은 화면에 남아 있습니다.' : ''}`;
     const cur = macroFind(id);
     if (cur) {
       cur.last = {at: Date.now(), ok: r.ok, step: r.at + 1, ...(run.left ? {left: run.left} : {})};

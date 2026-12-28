@@ -42,7 +42,7 @@ test('휴가 내역 조회 실패는 0건이 아니라 null로 남긴다', () =>
   const col = read('collector.browser.js');
   assert.match(col, /Array\.isArray\(d\) \? d : null\)\)\.catch\(\(\) => null\)/);
   assert.match(col, /history: usesRaw === null \? null :/);
-  assert.match(read('wc/attendance/attendance.js'), /lv\.history === null\) return[^\n]*읽지 못해/);
+  assert.match(read('wc/attendance/attendance.js'), /lv\.history === null\) return[^\n]*조회하지 못해/);
 });
 test('홈 예산: 사업 전체는 첫 관이 아니라 합계, 자료가 없는 해는 조회 실패와 구분', () => {
   const c = homeBudgetCards([{project: 'A1', filter: '', total: {budget: 1000, executed: 500}, rows: [{budget: 100, executed: 100}]}, {project: 'A2', filter: 'x', year: 2027, total: null, rows: []}]);
@@ -64,7 +64,7 @@ test('지출 점검: 45일이 지난 카드도 보이고 취소된 결제는 뺀
   const r = CU.exaReport({cards: [card('20260915', 1000, '1'), card('20261210', 5000, '2'), card('20261210', -5000, '2'), card('20251201', 7, '3')], today: '20261222'});
   assert.deepEqual(r.items.map(x => x.card.approval), ['1']); assert.match(r.items[0].why, /98일 지난 카드/);
   const src = read('wc/budget/expense-audit.js');
-  assert.match(src, /읽지 못한 자료가 있어 처리할 일이 더 있는지 확인하지 못했습니다/); assert.doesNotMatch(src, /차장님/);
+  assert.match(src, /조회하지 못한 자료가 있어 처리할 일이 더 있는지 확인하지 못했습니다/); assert.doesNotMatch(src, /차장님/);
 });
 
 test('할 일: 다른 해 사업은 연도를 보이고 따로 묶는다', () => {
@@ -96,7 +96,7 @@ test('보드: 옮겨 둔 칸은 날이 지나면 따라 바뀌고, 기한을 고
   S.plan['todo:1'] = 'later'; assert.equal(api.planOf('todo:1'), 'later', "'나중에'는 날짜와 무관");
   api.planMark('todo:1'); assert.equal(c.mem.planAt['todo:1'], '2026-12-22'); api.planForget('todo:1'); assert.equal(S.plan['todo:1'], undefined);
 });
-test('할 일: 쓰던 글이 있으면 자동 새로 읽기가 화면을 다시 그리지 않는다', () => {
+test('할 일: 쓰던 글이 있으면 자동 새로 고침가 화면을 다시 그리지 않는다', () => {
   const src = read('wc/todo/todo.js'), part = src.slice(src.indexOf('  function todoDraftTyped()'), src.indexOf('  // force: 쓰기 직후처럼'));
   const calls = [], vals = {'#tdQuick': {value: '쓰는 중'}};
   const c = {S: {view: 'mytodo'}, TD: {}, $: s => vals[s], renderMain: () => calls.push('main'), todoRefreshList: () => calls.push('list'), boardRefresh: () => calls.push('board'), logError: e => { throw new Error(e); }};
@@ -121,7 +121,7 @@ test('달력: 보는 달 전체를 읽고, 읽기 전에는 없음이라고 하�
   const asked = [];
   const c = monthCtx(async q => { asked.push({...q}); return {events: [{id: '9', title: '행사', start: '202702101000', end: '202702101100'}], holidays: [{date: '20270208', title: '재단 휴일'}]}; });
   const slot = c.api.calSchedEnsure('202702');
-  assert.equal(c.api.calSchedKnown('202702'), false); assert.match(c.api.calStatusHtml('202702', slot), /읽는 중/);
+  assert.equal(c.api.calSchedKnown('202702'), false); assert.match(c.api.calStatusHtml('202702', slot), /조회 중/);
   assert.deepEqual([...c.api.calSchedData('202702').holidays.map(h => h.title)], ['설날'], '읽기 전에도 법정 공휴일은 보인다');
   await new Promise(r => setTimeout(r, 5));
   assert.deepEqual(asked, [{from: '20270201', to: '20270228'}]); assert.equal(c.api.calSchedKnown('202702'), true); assert.equal(c.n, 1);
@@ -130,13 +130,13 @@ test('달력: 보는 달 전체를 읽고, 읽기 전에는 없음이라고 하�
 test('달력: 달 전체를 읽은 뒤에는 처음 수집본의 옛 일정을 되살리지 않는다', async () => {
   const c = monthCtx(async () => ({events: [], holidays: [], holidaysOk: false})); c.api.calSchedEnsure('202612');
   assert.equal(c.api.calSchedData('202612').events.length, 1); await new Promise(r => setTimeout(r, 5));
-  assert.equal(c.api.calSchedData('202612').events.length, 0, '그새 지운 일정'); assert.match(c.api.calStatusHtml('202612', c.api.calSchedEnsure('202612')), /재단 휴일 목록을 읽지 못해/);
+  assert.equal(c.api.calSchedData('202612').events.length, 0, '그새 지운 일정'); assert.match(c.api.calStatusHtml('202612', c.api.calSchedEnsure('202612')), /재단 휴일 목록을 조회하지 못해/);
   assert.deepEqual([...c.api.calSchedData('202612').holidays.map(h => h.title)], ['설날'], '휴일을 못 읽으면 법정 공휴일로 채운다');
 });
-test('달력: 조회 실패는 빈 달이 아니라 다시 읽기 안내로 보인다', async () => {
+test('달력: 조회 실패는 빈 달이 아니라 다시 조회 안내로 보인다', async () => {
   const c = monthCtx(async () => { throw new Error('끊김'); }), slot = c.api.calSchedEnsure('202702');
   await new Promise(r => setTimeout(r, 5));
-  assert.equal(c.api.calSchedKnown('202702'), false); assert.match(c.api.calStatusHtml('202702', slot), /읽지 못했습니다[\s\S]*calSchedReload/);
+  assert.equal(c.api.calSchedKnown('202702'), false); assert.match(c.api.calStatusHtml('202702', slot), /조회하지 못했습니다[\s\S]*calSchedReload/);
 });
 function googleCtx(answers) {
   const asked = [], c = monthCtx(async () => ({events: [], holidays: []}));
@@ -179,7 +179,7 @@ test('근태 신청: 상신 확인에 실패하면 상신되지 않았다고 단
   assert.match(await run(async () => ({docs: [{docId: '2', title: '다른 문서'}]}), ['1']), /이 신청이 맞는지/);
   assert.match(await run(async () => ({docs: [{docId: '2', title: '다른 문서'}]}), null), /찾지 못했습니다/, '상신 전 목록을 못 읽었으면 제목이 다른 문서를 새 문서로 보지 않는다');
   assert.match(await run(async () => ({docs: [{docId: '2', title: '(12-30)연차(홍길동)'}]}), ['1']), /상신된 문서를 확인했습니다/);
-  assert.match(await run(async () => ({docs: [{docId: '2', title: '(12-30)연차(홍길동)'}]}), null), /같은 제목의 상신 문서[\s\S]*방금 올린 것인지/, '상신 전 목록을 못 읽었으면 단정하지 않는다');
+  assert.match(await run(async () => ({docs: [{docId: '2', title: '(12-30)연차(홍길동)'}]}), null), /같은 제목의 상신 문서[\s\S]*방금 상신한 것인지/, '상신 전 목록을 못 읽었으면 단정하지 않는다');
 });
 test('근태 신청: 휴가는 사유 없이 진행하고 시간외·근무일대체는 신청 전에 사유를 묻는다', () => {
   const src = read('wc/attendance/request.js');

@@ -69,5 +69,5 @@ test('지금 반영 버튼과 종료 정리가 같은 경로를 쓴다', () => {
   assert.match(handlerSource(), /case 'applyRefresh': applyPendingRefresh\(\); break;/);
   assert.match(read('core/lifecycle.js'), /clearInterval\(pendingTimer\)/);
   assert.match(read('core/storage.js'), /S\.pendingRefresh = true; S\.pendingReanalyze = true;/);
-  assert.match(read('core/views.js'), /작업을 마치면 알아서 반영합니다/);
+  assert.match(read('core/views.js'), /작업을 마치면 자동 반영합니다/);
 });

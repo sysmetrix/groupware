@@ -12,7 +12,7 @@
   /** 할 일 → 띠에 놓을 것. tail: 얼마나 남았는지. */
   function riverItems(list) {
     return list.filter(t => t.due || t.start).map(t => {
-      const state = R.tdState(t), left = riverDay(t.due || t.start), when = state === 'done' ? '끝냄' : left < 0 ? `${-left}일 지남` : left === 0 ? '오늘까지' : left === 1 ? '내일까지' : `${left}일 남음`, tail = [state === 'doing' || (state === 'late' && t.rate > 0) ? t.rate + '%' : '', when].filter(Boolean).join(' · '), name = String(t.biz || t.title).replace(new RegExp('^' + today().slice(0, 4) + '년\\s*'), '');
+      const state = R.tdState(t), left = riverDay(t.due || t.start), when = state === 'done' ? '완료' : left < 0 ? `${-left}일 경과` : left === 0 ? '오늘까지' : left === 1 ? '내일까지' : `${left}일 남음`, tail = [state === 'doing' || (state === 'late' && t.rate > 0) ? t.rate + '%' : '', when].filter(Boolean).join(' · '), name = String(t.biz || t.title).replace(new RegExp('^' + today().slice(0, 4) + '년\\s*'), '');
       const kw = t.kind ? R.riverText(t.kind) * .92 + 6 : 0, nw = R.riverText(name), tw = tail ? R.riverText(tail) * .92 + 6 : 0;
       return {id: t.id, start: t.start, due: t.due, state, rate: Number(t.rate) || 0, kind: t.kind || '', name, title: t.title, tail, move: !t.done && !t.readonly && !!t.due, kw, nw, tw, w: Math.min(330, 12 + nw + kw + tw + 14)};
     });
@@ -21,12 +21,12 @@
     const st = RV[id]; st.items = items; if (st.ask && !root.querySelector(`.rv[data-rv="${id}"] .rv-ask:not([hidden])`)) st.ask = null; queueMicrotask(riverDraw); const days = items.flatMap(t => [riverDay(t.due || t.start), riverDay(t.start || t.due)]), lo = st.lo = Math.max(-150, Math.min(-28, ...days) - 14), hi = st.hi = Math.min(420, Math.max(56, ...days) + 21);
     const head = Array.from({length: hi - lo}, (_, i) => { const n = lo + i, iso = riverIso(n), w = new Date(iso + 'T00:00:00Z').getUTCDay(); return `<span class="rv-d${w === 0 || w === 6 ? ' off' : ''}${w === 1 ? ' mon' : ''}${n === 0 ? ' now' : ''}" style="--d:${n}"><b>${i === 0 || w === 1 || iso.endsWith('-01') ? Number(iso.slice(5, 7)) + '/' : ''}${Number(iso.slice(8))}</b><small>${TODO_WD[w]}</small></span>`; }).join('');
     const bar = t => `<div class="rv-i st-${t.state}" data-id="${esc(t.id)}"><i class="rv-t"></i><i class="rv-bar${t.move && id === 'todo' ? ' can' : ''}" style="--p:${t.state === 'done' ? 100 : t.rate}%"></i><button type="button" class="rv-l" data-act="tdSel" data-id="${esc(t.id)}" aria-label="${esc(`${t.title}, ${t.tail}`)}">${t.kind ? `<em>${esc(t.kind)}</em>` : ''}<b>${esc(t.name)}</b><small>${esc(t.tail)}</small></button></div>`;
-    return `<div class="rv${id === 'home' ? ' mini' : ''}" data-rv="${id}" tabindex="0" role="group" aria-label="할 일 시간 띠. 왼쪽·오른쪽 화살표로 넘깁니다"><div class="rv-in">${head}<div class="rv-now" aria-hidden="true"><b></b></div>${items.map(bar).join('')}</div><button type="button" class="rv-e l" data-act="rvEdge" data-v="-1" hidden></button><button type="button" class="rv-e r" data-act="rvEdge" data-v="1" hidden></button><div class="rv-ask" role="alertdialog" aria-label="기한 바꾸기" hidden></div></div>`;
+    return `<div class="rv${id === 'home' ? ' mini' : ''}" data-rv="${id}" tabindex="0" role="group" aria-label="할 일 시간표. 왼쪽·오른쪽 화살표로 넘깁니다"><div class="rv-in">${head}<div class="rv-now" aria-hidden="true"><b></b></div>${items.map(bar).join('')}</div><button type="button" class="rv-e l" data-act="rvEdge" data-v="-1" hidden></button><button type="button" class="rv-e r" data-act="rvEdge" data-v="1" hidden></button><div class="rv-ask" role="alertdialog" aria-label="기한 변경" hidden></div></div>`;
   }
   function todoTimelineHtml() {
     if (!TD.list) return '';
     const all = todoBaseFiltered().filter(t => !t.done || R.tdDoneWithin(t, TD.doneSpan)), doneN = all.filter(t => t.done && (t.due || t.start)).length, src = RV.todo.done ? all : all.filter(t => !t.done), items = riverItems(src), noDate = src.filter(t => !t.done && !t.due).length;
-    const doneBtn = doneN ? `<button type="button" class="btn sm${RV.todo.done ? ' on' : ''}" data-act="rvDone" aria-pressed="${RV.todo.done}">끝낸 일 ${doneN}</button>` : '';
+    const doneBtn = doneN ? `<button type="button" class="btn sm${RV.todo.done ? ' on' : ''}" data-act="rvDone" aria-pressed="${RV.todo.done}">완료 업무 ${doneN}</button>` : '';
     if (!items.length) return `${doneBtn}<p class="muted">${personalTodoIncomplete() ? '전체 목록을 확인할 수 없습니다.' : '날짜가 있는 할 일이 없습니다.'}</p>`;
     return `<div class="mon-lens">${segBar('배율', 'rvZoom', RV_ZOOM, RV.todo.zoom)}<button type="button" class="btn sm" data-act="rvToday">오늘로</button>${doneBtn}<p>${esc([personalTodoIncomplete() ? '전체 목록을 확인할 수 없습니다' : '', noDate ? `기한 없는 할 일 ${noDate}건은 목록에 있습니다` : ''].filter(Boolean).join(' · '))}</p></div>${riverHtml('todo', items)}`;
   }
@@ -91,7 +91,7 @@
     el.addEventListener('scroll', () => { el.scrollLeft = 0; });
   }
   // 막대를 놓은 뒤: 직접 [바꾸기]를 눌러야 저장한다
-  function riverAsk(el, st, item, n, back) { const t = st.items.find(x => x.id === item.dataset.id), a = el.querySelector('.rv-ask'); st.ask = {id: t.id, n, due: t.due}; a.innerHTML = `<span><b>${esc(t.name)}</b> 기한을 ${esc(riverSay(riverDay(t.due) + n))}로 바꿀까요?</span><button type="button" class="btn sm primary" data-act="rvYes">바꾸기</button><button type="button" class="btn sm" data-act="rvNo">그대로</button>`; a.hidden = false; riverDraw(); if (!back || !root.activeElement) a.querySelector('[data-act="rvNo"]').focus({preventScroll: true}); }
+  function riverAsk(el, st, item, n, back) { const t = st.items.find(x => x.id === item.dataset.id), a = el.querySelector('.rv-ask'); st.ask = {id: t.id, n, due: t.due}; a.innerHTML = `<span><b>${esc(t.name)}</b> 기한을 ${esc(riverSay(riverDay(t.due) + n))}로 변경할까요?</span><button type="button" class="btn sm primary" data-act="rvYes">변경</button><button type="button" class="btn sm" data-act="rvNo">그대로</button>`; a.hidden = false; riverDraw(); if (!back || !root.activeElement) a.querySelector('[data-act="rvNo"]').focus({preventScroll: true}); }
   /** 다시 그린 띠에 떠 있던 물음과 옮긴 막대를 되살린다. 그 사이 기한이 바뀌었으면 묻지 않는다. */
   function riverAskBack(el, st) {
     const {id, n, due} = st.ask, item = [...el.querySelectorAll('.rv-i')].find(b => b.dataset.id === id), t = st.items.find(x => x.id === id); st.ask = null; if (!item || !t || t.due !== due) return;
@@ -104,7 +104,7 @@
     const was = {due: t.due, start: t.start || ''}, due = todoAddDays(t.due, ask.n), start = t.start && t.start !== t.due ? todoAddDays(t.start, ask.n) : due; TD.rvBusy = true; el.disabled = true; el.textContent = '저장 중…'; let r;
     try { r = await todoSave(t.id, {due, start}); } finally { TD.rvBusy = false; } if (currentKey !== owner) return;
     const cur = todoFind(t.id), kept = !!cur && cur.due === due; if (box.isConnected) riverAskEnd(box); RV.todo.ask = null; if (S.view === 'mytodo') todoRefreshList();
-    if (!r.ok || !kept) { toast(r.ok ? '저장했지만 바뀐 기한을 확인하지 못했습니다. 할 일을 새로 읽어 확인해 주세요.' : r.text || '기한을 바꾸지 못했습니다.'); return; }
+    if (!r.ok || !kept) { toast(r.ok ? '저장했지만 바뀐 기한을 확인하지 못했습니다. 할 일을 새로 조회해 확인해 주세요.' : r.text || '기한을 바꾸지 못했습니다.'); return; }
     pushUndo('기한 옮기기'); S.undo.at(-1).after = async () => todoSave(t.id, was); toastUndo(`“${t.title.slice(0, 20)}” 기한을 ${todoMd(due)}로 옮겼습니다.`);
   };
   HOME_ACTS.rvZoom = (el, v) => { const st = RV.todo, box = $('.rv[data-rv="todo"]'); if (!box || !RV_ZOOM.some(z => z[0] === v)) return; const w = box.clientWidth, mid = (w * .3 - st.pan) / st.px; st.zoom = v; el.parentNode.querySelectorAll('button').forEach(b => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); const px = Math.max({w: 44, m: 20, q: 7}[v], w / {w: 16, m: 32, q: 92}[v]); if (st.own) st.pan = w * .3 - mid * px; riverDraw(); };
@@ -118,10 +118,10 @@
     queueMicrotask(() => { todoRoutePaint($('#hmRoute'), RV.homeRoute); todoRouteHomeLoad(homeLiveRefresh); }); if (!items.length && !v) return '';
     const head = (t, act, val, go) => `<h2>${t}<button type="button" class="btn sm ghost" data-act="${act}" data-v="${val}">${go}</button></h2>`;
     const routeTitle = v ? (v.hasMore ? `내 문서 결재 중 · 최근 상신 문서 ${v.fetched}건 중 ${v.total}건` : v.unknownMore ? `내 문서 결재 중 ${v.total}건 · 최근 상신 문서 기준` : `내 문서 결재 중 ${v.total}건`) : '';
-    const staleTxt = v && v.stale && !v.loading ? `결재선 ${v.stale}건은 새로 읽지 못했습니다${v.staleAt && typeof todoRouteHm === 'function' ? ` · ${todoRouteHm(v.staleAt)} 기준` : ''}` : '';
-    const routeNote = v ? [v.missing ? (v.loading ? '결재선을 읽는 중입니다.' : `그림에 없는 문서 ${v.missing}건`) : '', staleTxt].filter(Boolean).join(' · ') : '';
-    const routeBody = v ? (!v.total && v.hasMore ? `<p class="muted">최근 상신 문서 ${v.fetched}건 안에서는 확인되지 않았습니다. 이전 상신 문서에 남아 있을 수 있습니다.</p>` : v.flows.length ? `${todoRouteMap(v, {id: 'hmRoute', act: 'hmRoute'})}${routeNote ? `<p class="muted">${esc(routeNote)}</p>` : ''}` : `<p class="muted" role="status">${v.loading ? '결재선을 읽는 중입니다.' : '결재선을 읽지 못했습니다.'}</p>`) : '';
-    return `<section class="hm-live${items.length && v ? ' two' : ''}" aria-label="지금 흐름">${items.length ? `<div>${head('다가오는 일', 'tdView', 'timeline', '일정표')}${riverHtml('home', items)}</div>` : ''}${v ? `<div>${head(routeTitle, 'hmRoute', '', '결재 진행')}${routeBody}</div>` : ''}</section>`;
+    const staleTxt = v && v.stale && !v.loading ? `결재선 ${v.stale}건은 새로 조회하지 못했습니다${v.staleAt && typeof todoRouteHm === 'function' ? ` · ${todoRouteHm(v.staleAt)} 기준` : ''}` : '';
+    const routeNote = v ? [v.missing ? (v.loading ? '결재선을 조회 중입니다.' : `그림에 없는 문서 ${v.missing}건`) : '', staleTxt].filter(Boolean).join(' · ') : '';
+    const routeBody = v ? (!v.total && v.hasMore ? `<p class="muted">최근 상신 문서 ${v.fetched}건 안에서는 확인되지 않았습니다. 이전 상신 문서에 남아 있을 수 있습니다.</p>` : v.flows.length ? `${todoRouteMap(v, {id: 'hmRoute', act: 'hmRoute'})}${routeNote ? `<p class="muted">${esc(routeNote)}</p>` : ''}` : `<p class="muted" role="status">${v.loading ? '결재선을 조회 중입니다.' : '결재선을 조회하지 못했습니다.'}</p>`) : '';
+    return `<section class="hm-live${items.length && v ? ' two' : ''}" aria-label="업무 현황">${items.length ? `<div>${head('예정 일정', 'tdView', 'timeline', '일정표')}${riverHtml('home', items)}</div>` : ''}${v ? `<div>${head(routeTitle, 'hmRoute', '', '결재 진행')}${routeBody}</div>` : ''}</section>`;
   }
   function homeLiveRefresh() { const el = S.view === 'home' && $('#hmLive'); if (el && !riverWait()) homeReplaceHtml(el, homeLiveHtml()); }
   HOME_ACTS.hmRoute = (el, v) => { todoRouteOwn().sel = v || ''; HOME_ACTS.tdView(el, 'route'); };

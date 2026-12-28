@@ -108,7 +108,7 @@
       if (!stillOpen()) return;
       expSync(); expRender(); // 읽는 동안 적은 내용을 지키고 다시 그린다
       if (!(kind === 'card' ? expOpenCards() : expOpenEtax()).length) toast(`결의 전 증빙이 없습니다(${expSpan(expSource(kind))} 조회).`);
-    } catch (err) { if (stillOpen()) toast('증빙 내역을 읽지 못했습니다: ' + String((err && err.message) || err).slice(0, 80)); }
+    } catch (err) { if (stillOpen()) toast('증빙 내역을 조회하지 못했습니다: ' + String((err && err.message) || err).slice(0, 80)); }
   }
   function expRender() {
     const e = S.exp;

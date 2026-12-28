@@ -112,7 +112,7 @@ test('5. 지출 점검: 세금계산서 미결의를 보이고 세금계산서 �
 test('5. 지출 점검: 세금계산서를 읽지 못하면 0건이 아니라 미확인이다', async () => {
   const w = world({docs: [ask], pending: [ask]}); w.c.GW.etaxInvoices = async () => { throw new Error('예시 오류'); };
   await w.api.expAuditOpen();
-  assert.match(w.overlay.innerHTML, /결의 전 세금계산서 미확인/); assert.doesNotMatch(w.overlay.innerHTML, /세금계산서 0건/); assert.match(w.overlay.innerHTML, /읽지 못한 자료: 세금계산서/);
+  assert.match(w.overlay.innerHTML, /결의 전 세금계산서 미확인/); assert.doesNotMatch(w.overlay.innerHTML, /세금계산서 0건/); assert.match(w.overlay.innerHTML, /조회하지 못한 자료: 세금계산서/);
   assert.match((await w.tools.get_expense_audit.run()).text, /세금계산서 미확인/);
 });
 test('5. 지출 점검: 대조할 건의·품의가 0건이면 대조하지 못했다고 밝힌다', async () => {
