@@ -55,7 +55,7 @@ test('홈 부분 갱신은 바뀌지 않은 영역을 다시 그리지 않는다
 test('메뉴·머리줄·알림띠는 같은 내용이면 다시 그리지 않는 경로를 쓴다', () => {
   assert.match(views, /if \(!htmlSet\(nav, navGroups/);
   assert.match(views, /htmlSet\(b, parts\.join\(''\)\)/);
-  assert.match(views, /htmlSet\(m, S\.loading \?/);
+  assert.match(views, /htmlSet\(m, reading \?/);
   assert.doesNotMatch(views, /nav\.innerHTML\s*=/);
   assert.doesNotMatch(views, /\bm\.innerHTML\s*=/);
 });
@@ -75,4 +75,34 @@ test('자동 새로고침 동안에는 머리줄 로딩 띠를 돌리지 않는�
   assert.match(data, /refreshQuiet = !!silent;/);
   assert.match(data, /finally \{ S\.loading = false; refreshQuiet = false; \}/);
   assert.match(motion, /!\(typeof refreshQuiet === 'boolean' && refreshQuiet\)/);
+});
+
+test('다시 그리기에 등장 연출이 되살아나지 않는다(조건 없는 main 등장 효과 금지)', () => {
+  assert.doesNotMatch(css, /[{}\n]\s*main>\*\{animation:(?!none)/);
+  assert.match(css, /\.wc\.m-view main>\*\{animation:stIn/);
+});
+
+test('바꿔 끼운 자리의 등장 연출은 끝내고, 새로 연 화면·새로 나타난 것·진행 표시는 둔다', () => {
+  const motion = src('wc/core/motion.js');
+  const main = {contains: t => t === main};
+  const S = {view: 'today', a: {}};
+  const ctx = {S, $: () => main, motionKey: 'today|data'};
+  vm.createContext(ctx);
+  vm.runInContext(slice(motion, 'const MOTION_ENTRY', 'function motionSync()') + '\nthis.motionSettle = motionSettle;', ctx);
+  const done = [];
+  const node = (id, names) => ({nodeType: 1, getAnimations: () => names.map(n => ({animationName: n, finish: () => done.push(id + ':' + n)}))});
+  const old = {nodeType: 1}, overlay = {};
+  ctx.motionSettle([{target: main, removedNodes: [old], addedNodes: [node('list', ['stIn', 'sp'])]}, {target: main, removedNodes: [], addedNodes: [node('tabs', ['stIn'])]}]);
+  assert.deepEqual(done, ['list:stIn', 'tabs:stIn']);
+  done.length = 0;
+  ctx.motionSettle([{target: overlay, removedNodes: [], addedNodes: [node('dlg', ['stRise'])]}]);
+  assert.deepEqual(done, []);
+  S.view = 'budget';
+  ctx.motionSettle([{target: main, removedNodes: [old], addedNodes: [node('next', ['stIn'])]}, {target: overlay, removedNodes: [old], addedNodes: [node('dlg', ['stRise'])]}]);
+  assert.deepEqual(done, ['dlg:stRise']);
+});
+
+test('자동 새로 읽기는 머리줄 갱신 시각을 읽는 중 표시로 바꾸지 않는다', () => {
+  assert.match(views, /const reading = S\.loading && !\(typeof refreshQuiet === 'boolean' && refreshQuiet\)/);
+  assert.match(views, /htmlSet\(m, reading \?/);
 });

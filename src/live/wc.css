@@ -257,7 +257,7 @@ td,th{border-bottom:1px solid var(--line)}
 .tprob{margin:0 0 12px}.tprob .tp,.box .tp{padding:5px 0;border-top:1px solid var(--line);cursor:pointer;line-height:1.7}
 .tp.me{font-weight:600}
 /* motion */
-@media (prefers-reduced-motion:no-preference){main>*{animation:wcIn .28s ease both}@keyframes wcIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
+/* 본문 등장 연출은 아래 .wc.m-view(화면을 바꿨을 때)만 한다. 조건 없는 등장 효과는 다시 그릴 때마다 깜빡이므로 두지 않는다(v1.267.1). */
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--line2);border-radius:8px;border:2px solid transparent;background-clip:padding-box}::-webkit-scrollbar-track{background:transparent}
 /* ---- refinement pass (visual review): restraint, hierarchy, density ---- */
 /* gradient only for the AI entry point; everything else is quiet */
@@ -3153,7 +3153,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .ap-mc{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:auto;font-size:12px;color:var(--muted)}
 .wc .ap-mc>span{padding:2px 9px;border:1px solid var(--line);border-radius:999px;white-space:nowrap}.wc .ap-mc b{color:var(--fg);font-weight:700}
 .wc .ap-end{justify-content:center;padding:14px 0 6px;font-size:13px}
-/* v1.135 결재 목록은 이어 불러올 때마다 다시 그려지므로 들어오는 애니메이션(wcIn)을 끈다(깜빡임·머리 고정 영역이 비쳐 보이는 문제). */
+/* v1.135 결재 목록은 이어 불러올 때마다 다시 그려지므로 들어오는 애니메이션을 끈다(깜빡임·머리 고정 영역이 비쳐 보이는 문제). */
 .wc main:has(>.ap-head)>*{animation:none}
 
 /* v1.133 정책 동향: 핵심 카드, 지역·인구(지역 고르기·연령대 막대·행정동 표·시·군 비교), 모드 막대 고정 */
