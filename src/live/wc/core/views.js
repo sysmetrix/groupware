@@ -366,6 +366,27 @@
     else if (favFocused) (nav.querySelector(`.fav-h [data-act="${favFocused}"]`) || nav.querySelector('.fav-star'))?.focus({preventScroll: true});
     else if (focused) nav.querySelector(focused.dataset.v ? `a[data-v="${focused.dataset.v}"]` : '.navver')?.focus({preventScroll: true});
   }
+  // 붙박이 옆 칸은 본 칸 끝까지, 본 칸이 더 길면 화면에 보이는 데까지만 키운다(맨 위에서 아래가 잘리지 않고, 내려가면 따라 늘어난다).
+  const SIDE_PANES = '.fl-p,.rp-prev-pane,.cal-day,.bbs-nav', sideMain = p => [...p.parentElement.children].find(c => c !== p) || p; // 게시판은 옆 칸이 앞에 있다
+  function sideFit() {
+    const m = $('#main'); if (!m) return;
+    for (const p of m.querySelectorAll(SIDE_PANES)) {
+      const cs = getComputedStyle(p); let h = '';
+      if (cs.position === 'sticky') {
+        const z = uiZoom(), box = m.getBoundingClientRect(), left = sideMain(p).getBoundingClientRect(), stuck = box.top + (parseFloat(getComputedStyle(m).paddingTop) + (parseFloat(cs.top) || 0)) * z, top = Math.max(left.top, stuck);
+        h = Math.floor(Math.max(240, Math.min((box.bottom - top) / z - 12, Math.max(320, (left.bottom - top) / z)))) + 'px'; // 왼쪽이 아주 짧아도 320은 준다(게시판 목록)
+      }
+      if (p.style.maxHeight !== h) p.style.minHeight = p.style.maxHeight = h;
+    }
+  }
+  let sideSize = null;
+  /** 다시 그릴 때마다 왼쪽 칸과 본문 크기를 지켜본다(자료가 늦게 와 그림이 커져도 맞춘다). */
+  function sideWatch() {
+    const m = $('#main'); if (!m || typeof ResizeObserver !== 'function') return;
+    if (sideSize) sideSize.disconnect(); else sideSize = new ResizeObserver(() => sideFit());
+    const panes = m.querySelectorAll(SIDE_PANES); if (!panes.length) return;
+    sideSize.observe(m); for (const p of panes) sideSize.observe(sideMain(p));
+  }
   function renderMain() {
     // 정책 동향은 자료를 받을 때마다 다시 그린다. 누르는 중에 버튼이 새것으로 바뀌면 클릭이 사라지므로 손을 뗀 뒤로 미룬다(core/events.js). 뗀 신호를 놓쳐도 3초 뒤에는 그린다(late = 그 예약).
     if (S.view === 'policy' && renderMain.press && Date.now() - renderMain.press < 3000) { renderMain.late ||= setTimeout(() => { renderMain.late = 0; renderMain(); }, 3000); return; }
@@ -410,6 +431,7 @@
     if (S.view === 'monitor' && typeof monEnsure === 'function') monEnsure();
     if (S.view === 'overview' && typeof reportEnsure === 'function') reportEnsure(); // 실적·현황: 기간 자료를 읽는다
     if (typeof autoMoreWatch === 'function') autoMoreWatch(); // 찾기·문서 찾기·할 일 등 data-auto-more 줄이 보이면 이어서 불러온다
+    if (typeof sideWatch === 'function') sideWatch();
     if (typeof apMoreWatch === 'function') apMoreWatch(); // 결재 목록 끝에 닿으면 다음 쪽을 자동으로 이어 불러온다(없으면 해제)
     if (S.view === 'approval' && ['distWaiting', 'deptWaiting'].includes(S.apTab) && routingNeeds(S.apTab) && !routingBusy() && !routingFailedRecently()) loadRouting().then(() => { if (S.view === 'approval') renderMain(); });
   }
