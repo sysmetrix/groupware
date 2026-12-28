@@ -1,4 +1,5 @@
-import { extractResultNumbers } from "./result-numbers.mjs";
+import { evidenceNumbers } from "./evidence-numbers.mjs";
+import { combineResultNumbers, extractResultNumbers } from "./result-numbers.mjs";
 
 const GW = "https://gw.bwyf.or.kr";
 const KPI = "https://bwyf-kpi.vercel.app";
@@ -21,6 +22,132 @@ async function accountMarker(tabId) {
 
 function isSite(raw, site) {
   try { return new URL(raw).origin === site; } catch { return false; }
+}
+
+export function prepareEvidenceResult(document, period) {
+  if (document.code || !document.number) return document;
+  const { fields, attachments, ...metadata } = document;
+  const candidates = [fields, ...(attachments ?? [])].map(lines => extractResultNumbers({ ...metadata, fields: lines }, period));
+  return { ...metadata, numbers: combineResultNumbers(candidates), attachmentResults: candidates.slice(1).map(result => result.code) };
+}
+
+// Serialized by chrome.scripting; keep all page-side dependencies inside the function.
+export async function readEvidenceDocument(docNo, expectedYear, expectedMarker, readNumbers, readAttachment, programName) {
+  if (location.origin !== "https://gw.bwyf.or.kr" || typeof window.BWYFGW?.docPreview !== "function") {
+    return { code: "UNAVAILABLE" };
+  }
+  const profile = window.BWYFGW.context();
+  const markerText = JSON.stringify([profile.compName, profile.deptName, profile.name, performance.timeOrigin]);
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(markerText));
+  const currentMarker = [...new Uint8Array(bytes)].map((value) => value.toString(16).padStart(2, "0")).join("");
+  if (currentMarker !== expectedMarker) return { code: "GW_CHANGED" };
+  let source = await window.BWYFGW.docPreview({ docNo, ...(readNumbers ? {} : { year: String(expectedYear) }) }).catch(() => null);
+  if (readNumbers && !source?.found && source?.reason !== "ambiguous" && window.BWYFGW.approvalDocument) {
+    source = await window.BWYFGW.approvalDocument({ docNo, year: expectedYear, readBody: readAttachment });
+  }
+  if (!source?.found || source.docNo !== docNo || (readNumbers && String(source.date).slice(0, 4) !== String(expectedYear))) {
+    return { number: docNo, title: source?.title, code: source?.code || (source?.reason === "ambiguous" ? "AMBIGUOUS" : "UNCONFIRMED") };
+  }
+  const compact = (value) => String(value ?? "").normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
+  const name = compact(programName);
+  // For evidence, the fresh and scoped KPI row supplied the exact registered number.
+  // A plan lookup still checks the title before displaying an independent planning document.
+  if (!readNumbers && !(name.length >= 5 && compact(source.title).includes(name))) return { code: "PROGRAM_UNCONFIRMED" };
+  let approved = source.source === "approval";
+  if (readNumbers && !approved && typeof window.BWYFGW.approvalPage === "function") {
+    const range = { from: expectedYear + "-01-01", to: expectedYear + "-12-31", size: 50 };
+    const checks = await Promise.allSettled([
+      window.BWYFGW.approvalPage("departmentDocs", 1, { ...range, filters: { docNo } }),
+      window.BWYFGW.approvalPage("submitted", 1, { ...range, filters: { docNo } }),
+    ]);
+    if (checks.some(check => check.status !== "fulfilled" || check.value.reliableTotal !== check.value.docs.length)) {
+      return { number: docNo, code: "LIST_UNCONFIRMED" };
+    }
+    const matching = checks.flatMap(check => check.value.docs.filter(row => row.docNo === docNo));
+    approved = matching.length > 0 && matching.every((row) => {
+      const status = String(row.status ?? "").replace(/\s/g, "");
+      const original = String(row.sourceStatus ?? "").replace(/\s/g, "");
+      const evidenceCode = row.sourceStatusCode ?? row.statusCode;
+      const done = evidenceCode === "008" || (!evidenceCode && row.kind === "departmentDocs" && row.sourceEnded);
+      return row.docId === source.docId && done && !/반려|취소|회수|결재중|진행중|진행대기|상신대기/.test(original) &&
+        /^(?:(?:결재완료|접수완료)(?:\([^()]+\))?|종결|시행완료|완료)$/.test(status);
+    });
+  }
+  const reports = (source.files ?? []).filter((file) => /^[A-Za-z0-9]{16,64}$/.test(file.id) &&
+    /(?:결과\s*보고|실적\s*보고|운영\s*결과|추진\s*결과).*\.(?:hwpx?|pdf|docx)$/i.test(file.name) &&
+    !/(?:명단|설문|서명|참석부|사진)/.test(file.name));
+  const files = [];
+  if (readAttachment && reports.length <= 4) files.push(...reports.map((file, index) => ({ id: file.id, index: index + 1 })));
+  const loaded = approved && window.BWYFGW_REPORT?.cuSynapText ? await Promise.all(files.map(async file => {
+    try {
+      const read = await window.BWYFGW.docAttachmentPages({ fileId: file.id, maxPages: 12, waitMs: 10000 });
+      if (!read.pages.length || read.pages.length !== read.total || read.pages.some(xml => !xml) || read.image) return { ...file, state: "PARTIAL" };
+      return { ...file, state: "COMPLETE", pages: read.pages.map(xml => window.BWYFGW_REPORT.cuSynapText(xml)) };
+    } catch (error) { return { ...file, state: error?.code === "TIMEOUT" ? "TIMEOUT" : "UNAVAILABLE" }; }
+  })) : [];
+  const attachmentStates = loaded.map(({ state }) => state);
+  const attachment = reports.length > 4 ? "LIMIT" : !attachmentStates.length ? ""
+    : attachmentStates.every(state => state === "COMPLETE") ? "COMPLETE" : "PARTIAL";
+  const readFields = (pages) => approved ? pages.flatMap(({ text, page, file }) => {
+    let scope = page ? "report" : "";
+    let remaining = 0;
+    return text.split(/\r?\n/).flatMap((raw) => {
+      const line = raw.normalize("NFKC").trim().replace(/^[\s○◯❍·•\-]+/, "")
+        .replace(/([가-힣])\s{2,}(?=\d)/g, "$1: ");
+      const heading = compact(line.replace(/^\d{1,2}(?:[.)]\s*|\s+)/, ""));
+      if (/^(?:월간실적|당월실적|해당월실적|월별실적)$/.test(heading)) {
+        scope = "month";
+        remaining = 12;
+        return [];
+      }
+      // A reference such as "관련: 기존 운영계획" is not a heading for the rows that follow.
+      if (/^(?:연간누계|연간|누계|목표|계획|예정|합동|통합)(?:실적|성과|개요|인원|집행|예산|내용|사업|일정|현황)?$/.test(heading) ||
+          /^(?:운영|추진|집행|사업|참여|참가|성과|향후)(?:계획|목표|예정)$/.test(heading)) {
+        scope = "exclude";
+        remaining = 0;
+        return [];
+      }
+      if (/^(?:사업|운영|행사|추진|진행|결과)개요$/.test(heading)) {
+        scope = page ? "report" : "";
+        remaining = 0;
+        return [];
+      }
+      if (remaining > 0 && --remaining === 0) scope = "";
+      if (line.length > 160) return [];
+      const colon = line.indexOf(":");
+      if (colon < 0) return [];
+      let label = line.slice(0, colon).replace(/\s/g, "");
+      let value = line.slice(colon + 1).trim();
+      if (/^(?:실적(?:귀속월|대상월|기준월|기간)|보고대상월|(?:사업|행사|진행|운영|추진|교육)?(?:일시|일자|기간))$/.test(label)) {
+        const period = value.replace(/(?:\s*\/\s*|\s+)\d+(?:\.\d+)?\s*시간(?:\s*(?:인정|이수|교육))?(?:\s*\([가-힣\s]{1,12}\s*\d+(?:\.\d+)?\s*시간\))?\s*$/, "");
+        return /^[\d\s.,:/~～∼()년월일화수목금토요-]+$/.test(period) ? [{ text: label + ": " + period, page, scope, file }] : [];
+      }
+      if (!/^(?:실제)?(?:총)?(?:실인원|연인원|참여인원|참가인원|참석인원|인원|이수인원|수료인원|운영횟수|실시횟수|운영회차|집행금액|집행액)$/.test(label)) return [];
+      if (/잠정|추정|예상|가집계|미확정|계획|목표|누[계적]|대략|내외|약\s*\d|이상|이하|\d\s*월/.test(value)) return [];
+      if (label === "인원" && /^실\s*(?=\d)/.test(value)) {
+        label = "실인원";
+        value = value.replace(/^실\s*/, "");
+      }
+      if (label === "이수인원" && /^연\s*(?=\d)/.test(value)) {
+        label = "이수연인원";
+        value = value.replace(/^연\s*/, "");
+      }
+      const amount = /^(?:총\s*)?(\d[\d,]*\s*(?:명|회|원))(?:\s*\([^()]*\))?(?:\s*※.*)?$/.exec(value)?.[1];
+      if (!amount) return [];
+      return [{ text: label + ": " + amount, page, scope, file }];
+    });
+  }).slice(0, 61) : [];
+  const fields = readFields([{ text: String(source.text || ""), page: null }]);
+  const attachments = loaded.filter(file => file.pages).map(file =>
+    readFields(file.pages.map((text, index) => ({ text, page: index + 1, file: reports.length > 1 ? file.index : null }))));
+  const address = new URL(source.url, location.origin);
+  return {
+    number: source.docNo, title: source.title, approved, fields, attachments, attachment,
+    attachmentStates, source: source.source || "index", bodyState: source.bodyState || (source.text ? "TEXT" : ""),
+    attachmentAvailable: approved && reports.length > 0 && reports.length <= 4,
+    date: String(source.date ?? "").slice(0, 10),
+    href: address.origin === location.origin ? address.href : "",
+  };
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -133,130 +260,24 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       if (!Number.isInteger(docYear) || Math.abs(docYear - data.data.year) > 1) {
         return { code: "DOC_YEAR" };
       }
-      if (typeof number !== "string" || !/^[\p{L}\p{N}() ._-]{2,60}$/u.test(number)) {
-        return { ...data, kpiTab: selected.id, gwMarker: marker, document: { code: "MISSING" } };
+      const requested = kind === "evidence" ? evidenceNumbers(number, docYear, data.data.year)
+        : typeof number === "string" && /^[\p{L}\p{N}() ._-]{2,60}$/u.test(number) ? [{ number, year: docYear }] : [];
+      if (!requested.length) {
+        return { ...data, kpiTab: selected.id, gwMarker: marker, document: { code: number ? "NUMBER_FORMAT" : "MISSING" } };
       }
-      let document = { code: "UNAVAILABLE" };
-      try {
-        const [entry] = await chrome.scripting.executeScript({
-          target: { tabId: originTab.id },
-          world: "MAIN",
-          args: [number, docYear, marker, kind === "evidence", message.attachment === true, item.name],
-          func: async (docNo, expectedYear, expectedMarker, readNumbers, readAttachment, programName) => {
-            if (location.origin !== "https://gw.bwyf.or.kr" || typeof window.BWYFGW?.docPreview !== "function") {
-              return { code: "UNAVAILABLE" };
-            }
-            const profile = window.BWYFGW.context();
-            const markerText = JSON.stringify([profile.compName, profile.deptName, profile.name, performance.timeOrigin]);
-            const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(markerText));
-            const currentMarker = [...new Uint8Array(bytes)].map((value) => value.toString(16).padStart(2, "0")).join("");
-            if (currentMarker !== expectedMarker) return { code: "GW_CHANGED" };
-            const source = await window.BWYFGW.docPreview({ docNo, ...(readNumbers ? {} : { year: String(expectedYear) }) });
-            if (!source?.found || source.docNo !== docNo || (readNumbers && String(source.date).slice(0, 4) !== String(expectedYear))) return { code: "UNCONFIRMED" };
-            const compact = (value) => String(value ?? "").normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
-            const name = compact(programName);
-            // For evidence, the fresh and scoped KPI row supplied the exact registered number.
-            // A plan lookup still checks the title before displaying an independent planning document.
-            if (!readNumbers && !(name.length >= 5 && compact(source.title).includes(name))) return { code: "PROGRAM_UNCONFIRMED" };
-            let approved = false;
-            if (readNumbers && typeof window.BWYFGW.approvalPage === "function") {
-              const range = { from: expectedYear + "-01-01", to: expectedYear + "-12-31", size: 50 };
-              const checks = await Promise.allSettled([
-                window.BWYFGW.approvalPage("departmentDocs", 1, { ...range, filters: { docNo } }),
-                window.BWYFGW.approvalPage("submitted", 1, { ...range, filters: { docNo, status: "done" } }),
-              ]);
-              const matching = checks.flatMap((check) => check.status === "fulfilled"
-                ? check.value.docs.filter((row) => row.docId === source.docId && row.docNo === docNo) : []);
-              approved = matching.length > 0 && matching.every((row) => {
-                const status = String(row.status ?? "").replace(/\s/g, "");
-                const original = String(row.sourceStatus ?? "").replace(/\s/g, "");
-                const evidenceCode = row.sourceStatusCode || row.statusCode;
-                return evidenceCode === "008" && !/반려|취소|회수|결재중|진행중|진행대기|상신대기/.test(original) &&
-                  /^(?:(?:결재완료|접수완료)(?:\([^()]+\))?|종결|시행완료|완료)$/.test(status);
-              });
-            }
-            const reports = (source.files ?? []).filter((file) => /^[A-Za-z0-9]{16,64}$/.test(file.id) &&
-              /(?:결과\s*보고|실적\s*보고|운영\s*결과|추진\s*결과).*\.(?:hwpx?|pdf|docx)$/i.test(file.name) &&
-              !/(?:명단|설문|서명|참석부|사진)/.test(file.name));
-            let attachment = readAttachment ? "UNAVAILABLE" : "";
-            const candidates = [{ text: String(source.text || ""), page: null }];
-            if (readAttachment && approved && reports.length === 1 && window.BWYFGW_REPORT?.cuSynapText) {
-              try {
-                const result = await window.BWYFGW.docAttachmentPages({ fileId: reports[0].id, maxPages: 12 });
-                if (result.pages.length === result.total && result.pages.every(Boolean) && !result.image) {
-                  candidates.push(...result.pages.map((xml, index) => ({
-                    text: window.BWYFGW_REPORT.cuSynapText(xml), page: index + 1,
-                  })));
-                  attachment = "COMPLETE";
-                } else {
-                  attachment = "PARTIAL";
-                }
-              } catch {
-                attachment = "UNAVAILABLE";
-              }
-            }
-            const fields = approved ? candidates.flatMap(({ text, page }) => {
-              let scope = page ? "report" : "";
-              let remaining = 0;
-              return text.split(/\r?\n/).flatMap((raw) => {
-                const line = raw.normalize("NFKC").trim().replace(/^[\s○◯❍·•\-]+/, "")
-                  .replace(/([가-힣])\s{2,}(?=\d)/g, "$1: ");
-                const heading = compact(line.replace(/^\d{1,2}(?:[.)]\s*|\s+)/, ""));
-                if (/^(?:월간실적|당월실적|해당월실적|월별실적)$/.test(heading)) {
-                  scope = "month";
-                  remaining = 12;
-                  return [];
-                }
-                // A reference such as "관련: 기존 운영계획" is not a heading for the rows that follow.
-                if (/^(?:연간누계|연간|누계|목표|계획|예정|합동|통합)(?:실적|성과|개요|인원|집행|예산|내용|사업|일정|현황)?$/.test(heading) ||
-                    /^(?:운영|추진|집행|사업|참여|참가|성과|향후)(?:계획|목표|예정)$/.test(heading)) {
-                  scope = "exclude";
-                  remaining = 0;
-                  return [];
-                }
-                if (/^(?:사업|운영|행사|추진|진행|결과)개요$/.test(heading)) {
-                  scope = page ? "report" : "";
-                  remaining = 0;
-                  return [];
-                }
-                if (remaining > 0 && --remaining === 0) scope = "";
-                if (line.length > 160) return [];
-                const colon = line.indexOf(":");
-                if (colon < 0) return [];
-                let label = line.slice(0, colon).replace(/\s/g, "");
-                let value = line.slice(colon + 1).trim();
-                if (/^(?:실적(?:귀속월|대상월|기준월|기간)|보고대상월|(?:(?:사업|행사|진행|운영|추진))?(?:일시|일자|기간))$/.test(label) &&
-                    /^[\d\s.,:/~～∼()년월일화수목금토요-]+$/.test(value)) {
-                  return [{ text: label + ": " + value, page, scope }];
-                }
-                if (!/^(?:실제)?(?:총)?(?:실인원|연인원|참여인원|참가인원|참석인원|인원|운영횟수|실시횟수|운영회차|집행금액|집행액)$/.test(label)) return [];
-                if (/잠정|추정|예상|가집계|미확정|계획|목표|누[계적]|대략|내외|약\s*\d|이상|이하|\d\s*월/.test(value)) return [];
-                if (label === "인원" && /^실\s*(?=\d)/.test(value)) {
-                  label = "실인원";
-                  value = value.replace(/^실\s*/, "");
-                }
-                const amount = /^(?:총\s*)?(\d[\d,]*\s*(?:명|회|원))(?:\s*\([^()]*\))?(?:\s*※.*)?$/.exec(value)?.[1];
-                if (!amount) return [];
-                return [{ text: label + ": " + amount, page, scope }];
-              });
-            }).slice(0, 61) : [];
-            const address = new URL(source.url, location.origin);
-            return {
-              number: source.docNo, title: source.title, approved, fields, attachment,
-              attachmentAvailable: approved && reports.length === 1,
-              date: String(source.date ?? "").slice(0, 10),
-              href: address.origin === location.origin ? address.href : "",
-            };
-          },
-        });
-        document = entry?.result ?? document;
-      } catch {
-        // GW 화면이 닫히거나 원문을 조회할 수 없어도 KPI 실적 조회는 유효하다.
-      }
-      if (kind === "evidence" && document.number) {
-        const { fields, ...metadata } = document;
-        document = { ...metadata, numbers: extractResultNumbers({ ...metadata, fields }, data.data) };
-      }
+      const documents = await Promise.all(requested.map(async ({ number: docNo, year }) => {
+        try {
+          const [entry] = await chrome.scripting.executeScript({
+            target: { tabId: originTab.id }, world: "MAIN",
+            args: [docNo, year, marker, kind === "evidence", message.attachment === true, item.name],
+            func: readEvidenceDocument,
+          });
+          return prepareEvidenceResult(entry?.result ?? { number: docNo, code: "UNAVAILABLE" }, data.data);
+        } catch {
+          return { number: docNo, code: "UNAVAILABLE" };
+        }
+      }));
+      const document = documents.length === 1 ? documents[0] : { documents };
       return { ...data, kpiTab: selected.id, gwMarker: marker, document };
     }
     return { ...data, kpiTab: selected.id, gwMarker: marker };

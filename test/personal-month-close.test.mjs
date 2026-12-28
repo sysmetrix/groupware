@@ -3,7 +3,8 @@ import { runInNewContext } from "node:vm";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { extractResultNumbers } from "../src/live/personal/month-close/result-numbers.mjs";
+import { combineResultNumbers, extractResultNumbers } from "../src/live/personal/month-close/result-numbers.mjs";
+import { evidenceNumbers } from "../src/live/personal/month-close/evidence-numbers.mjs";
 
 const source = new URL("../src/live/personal/month-close/", import.meta.url);
 const workerSource = await readFile(new URL("worker.mjs", source), "utf8");
@@ -13,8 +14,10 @@ const panel = "chrome-extension://test/panel.html";
 function worker(kpiTabs, fixture) {
   let listener;
   const calls = [];
-  runInNewContext(workerSource.replace(/^import .*\r?\n/, ""), {
+  runInNewContext(workerSource.replace(/^import .*\r?\n/gm, "").replace(/^export /gm, ""), {
     extractResultNumbers,
+    combineResultNumbers,
+    evidenceNumbers,
     URL,
     ...(fixture?.globals ?? {}),
     chrome: {
@@ -44,6 +47,35 @@ test("KPI 세션이 없거나 탭을 구분할 수 없으면 읽지 않는다", 
   assert.equal((await send(multiple.listener, request)).code, "KPI_MULTIPLE");
   assert.equal((await send(multiple.listener, { ...request, kpiTab: 4 })).code, "KPI_CHANGED");
   assert.equal(multiple.calls.length, 0);
+});
+
+test("복합 증빙은 동일 접두사를 이어 쓰고 명시된 날짜는 연도로 확인한다", () => {
+  assert.deepEqual(evidenceNumbers("시험부서-4327, 5626 (2026.07.16.)", 2026), [
+    { number: "시험부서-4327", year: 2026 }, { number: "시험부서-5626", year: 2026 },
+  ]);
+  assert.deepEqual(evidenceNumbers("시험부서-4327 (2026.02.30.)", 2026), []);
+  assert.deepEqual(evidenceNumbers("시험부서-4327 / 다른 항목", 2026), []);
+});
+
+test("붙임은 귀속월을 각각 확인하고 서로 다른 같은 이름의 수치를 합산하지 않는다", () => {
+  const run = (month, value) => extractResultNumbers({
+    approved: true, title: "교육 결과보고", fields: [
+      { page: 1, scope: "report", text: "기간: 2026. " + month + ". 10." },
+      { page: 1, scope: "report", text: "인원: " + value + "명" },
+    ],
+  }, { year: 2026, month: 7 });
+  assert.equal(combineResultNumbers([run(3, 7), run(7, 12)]).metrics[0].value, 12);
+  assert.deepEqual(combineResultNumbers([run(7, 12), run(7, 21)]), { code: "CONFLICT", metrics: [], conflicts: ["인원"] });
+});
+
+test("읽은 교육 결과보고의 같은 달 생략 날짜와 이수인원을 확인한다", () => {
+  const document = { approved: true, title: "교육 결과보고", bodyState: "COMPLETE", fields: [
+    "기간: 2026. 4. 3.(금) ~ 30.(목)", "이수인원: 21명",
+  ] };
+  assert.equal(extractResultNumbers(document, { year: 2026, month: 4 }).metrics[0].value, 21);
+  assert.equal(extractResultNumbers(document, { year: 2026, month: 5 }).code, "PERIOD");
+  assert.equal(extractResultNumbers({ ...document, fields: ["기간: 2026. 4. 3. ~ 5. 2.", "이수인원: 21명"] },
+    { year: 2026, month: 4 }).code, "PERIOD");
 });
 
 test("선택했던 탭에만 부서 상세를 요청하고 일반 웹 페이지의 요청은 막는다", async () => {
@@ -105,10 +137,10 @@ test("KPI 등록 번호가 일치하는 완료 보고서는 별칭인 제목에�
         context: () => ({ name: "예시", deptName: "예시부서", compName: "기관" }),
         docPreview: async () => ({ found: true, docNo: documentNumber, docId: "fixture", title: "지역 행사 운영 결과보고",
           date: "2026-07-10", url: "https://gw.bwyf.or.kr/#fixture", files: [{ id: "TESTRESULTFILEID99", name: "결과보고서.hwpx" }] }),
-        approvalPage: async () => ({ docs: [{ docId: "fixture", docNo: documentNumber, statusCode, status: "결재완료(예시)" }] }),
+        approvalPage: async () => ({ reliableTotal: 1, docs: [{ docId: "fixture", docNo: documentNumber, statusCode, status: "결재완료(예시)" }] }),
         docAttachmentPages: async () => { reads++; return { pages: ["fixture"], total: 1 }; },
       },
-      BWYFGW_REPORT: { cuSynapText: () => "2 사업 개요\n◯ 기 간 : 2026. 7. 6.(월) 10:00 ~ 17:00\n◯ 인 원 : 실 21명 (참여 17명, 운영 4명)\n실제 연인원: 300명 (1~7월 누적)\n3. 연간 누계\n실제 연인원: 400명" },
+      BWYFGW_REPORT: { cuSynapText: () => "2 사업 개요\n◯ 기 간 : 2026. 7. 6.(월) ~ 31.(금) / 3시간 이수(회당 1시간)\n◯ 인 원 : 실 21명 (참여 17명, 운영 4명)\n실제 연인원: 300명 (1~7월 누적)\n3. 연간 누계\n실제 연인원: 400명" },
     },
   } });
   const ask = () => send(session.listener, { ...request, month: 7, type: "month-close-evidence", attachment: true });

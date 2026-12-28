@@ -811,7 +811,7 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
   }
   for (const f of ['agent-hub.html', 'agent-hub.js']) await fs.copyFile(path.join(root, 'src', 'live', 'ext', f), path.join(extDir, f));
   await fs.copyFile(path.join(root, 'src', 'live', 'ext', 'skill-review.mjs'), path.join(extDir, 'skill-review.mjs'));
-  for (const f of ['worker.mjs', 'kpi.js', 'panel.html', 'panel.css', 'panel.mjs', 'hwpx.mjs', 'report.mjs', 'result-numbers.mjs']) {
+  for (const f of ['worker.mjs', 'kpi.js', 'panel.html', 'panel.css', 'panel.mjs', 'hwpx.mjs', 'report.mjs', 'result-numbers.mjs', 'evidence-numbers.mjs']) {
     const target = path.join(extDir, f);
     if (personalKpi) await fs.copyFile(path.join(root, 'src', 'live', 'personal', 'month-close', f), target);
     else await fs.rm(target, {force: true});

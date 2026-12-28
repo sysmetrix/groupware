@@ -443,6 +443,7 @@
       }
       const names = ['청소년 방과후 아카데미 운영 보고', '자원봉사 활동 확인서 발급 대장', '상반기 사업 평가 결과 보고', '청소년증 발급 현황 보고', '프로그램 참가자 보험 가입']; return {kind, page, total: 41, docs: page > 3 ? [] : names.map((t, i) => doc(kind, `${t} (${page}쪽-${i + 1})`, {drafter: ME.name, drafterDept: ME.deptName, status: '결재완료(팀장)', statusCode: '008', date: at(-20 * page - i)}))}; },
     approvalFallback: async () => ({candidates: [], coverage: {}, complete: false, reason: 'incomplete'}),
+    approvalDocument: async () => ({code: 'UNCONFIRMED'}),
     docPreview: async ({docNo = '', title = ''} = {}) => { await wait(); return {found: true, type: 'doc', docNo, title, form: '일반기안문', date: dash(), drafter: '', dept: '', files: [], snippet: '', text: `1. 관련: ${docNo || '내부 계획'}\n2. ${title} 건에 대하여 아래와 같이 보고합니다.\n  가. 일시: ${md(workday(3))} 14:00\n  나. 장소: 다목적홀\n  다. 소요 예산: 금 1,250,000원\n3. 회신 기한: ${md(workday(3))}까지\n\n(둘러보기용으로 지어낸 본문입니다.)`}; },
     frequentForms: async () => { await wait(); return [['F100', '일반기안문', 14], ['1007', '지출결의서', 9], ['40', '출장신청서', 6], ['36', '휴가신청서', 5], ['F210', '행사 결과 보고', 3], ['F220', '물품 구입 품의', 2]].map(([formId, name, count]) => { const isHr = /휴가|출장/.test(name), isErp = /지출결의/.test(name); return {formId, name, count, last: at(-count), isHr, isErp, isStandalone: !isHr && !isErp, url: LINKS.draft(formId, name)}; }); },
     sentMail: async () => { await wait(150); return [{uid: 'd-s1', subject: '[협조 요청] 마을실험실 참여자 모집 안내', date: '2026-11-18 16:20', to: '한도윤'}, {uid: 'd-s2', subject: 'RE: 청년 포럼 연사 추천', date: '2026-11-16 10:05', to: '시연 담당자'}]; },

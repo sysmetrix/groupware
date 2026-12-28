@@ -131,6 +131,32 @@ async function loadCollector({respond, globals = {}, userInfo = {ucUserInfo: {em
   return {api: window.BWYFGW, calls};
 }
 
+test('approval original uses the exact completed record and verifies the detail identity before returning files', async () => {
+  const row = {diKeyCode: '123', riDocFullNum: '예시부서-1234', diTitle: '사업 결과보고', diStatus: '008', diEndDay: '20260708'};
+  let returnedNumber = row.riDocFullNum;
+  let ambiguous = false;
+  const {api, calls} = await loadCollector({respond: async (route, body) => {
+    if (route === '/ea/ea040A05') {
+      assert.equal(body.diKeyCode, '123');
+      return {resultCode: 0, resultData: {docInfoMap: {C_RIDOCFULLNUM: returnedNumber, C_DIWRITEDATE: '20260708',
+        C_DIFILETYPE: 'hwp', FILE_ID: 'ABCDEFGHIJKLMNOP'}, attachInfoList: [
+        {FILE_ID: 'ABCD1234ABCD1234', C_AIFILENAME: '결과보고.hwpx'}, {FILE_ID: 'bad', C_AIFILENAME: '검사.hwpx'},
+      ]}};
+    }
+    const list = route === '/ea/ea033A01' ? [row, ...(ambiguous ? [{...row, diKeyCode: '234'}] : [])] : [];
+    return {resultCode: 0, resultData: {list, totalCount: list.length}};
+  }});
+  const read = () => api.approvalDocument({docNo: row.riDocFullNum, year: 2026});
+  const document = await read();
+  assert.equal(document.source, 'approval');
+  assert.equal(document.files.length, 1);
+  returnedNumber = '예시부서-9999';
+  assert.equal((await read()).code, 'UNCONFIRMED');
+  ambiguous = true;
+  assert.equal((await read()).code, 'AMBIGUOUS');
+  assert.equal(calls.filter(route => route === '/ea/ea040A05').length, 2);
+});
+
 test('approval attachment recognizes the production viewer status path without a query', async () => {
   const viewer = 'FixtureDoc123';
   const status = `/SynapDocViewServer/status/${viewer}`;

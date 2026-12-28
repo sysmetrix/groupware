@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.267.4';
+  const VERSION = '1.267.5';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -308,6 +308,7 @@
       doc.sourceStatus = doc.status;
       doc.flag = str(r.diDocFlagName, 10);
       const who = str(r.lastEmpName, 40), ended = String(r.diEndDay || '').trim() && String(r.diEndDay).trim() !== '-';
+      doc.sourceEnded = /^\d{4}[-.]?\d{2}[-.]?\d{2}/.test(String(r.diEndDay || '').trim());
       doc.approver = who;
       if (ended) { doc.status = (doc.flag === '접수문서' ? '접수완료' : '결재완료') + (who ? `(${who})` : ''); doc.statusCode = '008'; }
     }
@@ -1370,7 +1371,7 @@
   }
   // Text of an approval-document (ECM) attachment (v0.89.0). The groupware's own file popup converts the file for the
   // signed-in user's permissions; a hidden frame opens it only until the viewer key appears, then the same page XML is read.
-  async function docAttachmentPages({fileId, maxPages = 8} = {}) {
+  async function docAttachmentPages({fileId, maxPages = 8, waitMs = 25000} = {}) {
     if (!/^[A-Za-z0-9]{16,64}$/.test(String(fileId || ''))) throw new GwError('BAD_ARG', '첨부 식별자가 올바르지 않습니다.');
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true'); frame.tabIndex = -1;
@@ -1392,7 +1393,8 @@
     };
     try {
       const t0 = Date.now();
-      while (!key && Date.now() - t0 < 25000) { await new Promise(r => setTimeout(r, 300)); scan(frame.contentWindow, 0); }
+      const wait = Math.min(25000, Math.max(3000, Number(waitMs) || 25000));
+      while (!key && Date.now() - t0 < wait) { await new Promise(r => setTimeout(r, 300)); scan(frame.contentWindow, 0); }
     } finally { frame.remove(); }
     if (!key) throw new GwError('TIMEOUT', '첨부 미리보기를 준비하지 못했습니다(권한이 없거나 변환 시간이 지났습니다).');
     try { return await synapPages(key, maxPages); }
@@ -1791,14 +1793,102 @@
     return {from, to, docs: firstList(d).list.map(r => toDoc(r, 'submitted'))};
   }
 
-  /** 내가 올린 문서의 결재선: 누가 몇 번째이고(병렬 합의는 같은 번호), 언제 결재했고, 아직이면 열어 봤는지. 문서마다 그룹웨어에 적힌 그대로이며 본문은 돌려주지 않는다. */
-  async function docLine(docId) {
+  async function readApprovalDetail(docId) {
     const c = context(); if (!/^\d+$/.test(String(docId))) throw new GwError('BAD_REQUEST', '문서 번호가 아닙니다.');
-    const d = await call('/ea/ea040A05', {compSeq: c.compSeq, deptSeq: c.deptSeq, empSeq: c.empSeq, dutyName: c.duty, positionName: c.position, docId: '', migYn: '0', userSe: c.userSe, isSend: '', recvOpenYN: '', RIGHT_VIEW: '', MANAGE_VIEW: '', classOpenYN: '', userOpenYN: '', REF_VIEW: '', srcDiKeyCode: '', searchAuthType: '', diKeyCode: String(docId), liKeyCode: '', tiKeyCode: '', approKey: '', upperMenuNo: ''}, {retries: 1});
+    return call('/ea/ea040A05', {compSeq: c.compSeq, deptSeq: c.deptSeq, empSeq: c.empSeq, dutyName: c.duty, positionName: c.position, docId: '', migYn: '0', userSe: c.userSe, isSend: '', recvOpenYN: '', RIGHT_VIEW: '', MANAGE_VIEW: '', classOpenYN: '', userOpenYN: '', REF_VIEW: '', srcDiKeyCode: '', searchAuthType: '', diKeyCode: String(docId), liKeyCode: '', tiKeyCode: '', approKey: '', upperMenuNo: ''}, {retries: 1});
+  }
+
+  /** 내가 올린 문서의 결재선. 본문은 돌려주지 않는다. */
+  async function docLine(docId) {
+    const d = await readApprovalDetail(docId);
     if (!Array.isArray(d && d.apprvLineList) || !d.apprvLineList.length) throw new GwError('BAD_RESPONSE', '결재선 형식을 확인할 수 없습니다.');
     const at = x => { const a = String(x.klSignDay || ''), b = String(x.klSignTime || '').padStart(6, '0'); return /^\d{8}$/.test(a) ? `${a.slice(0, 4)}-${a.slice(4, 6)}-${a.slice(6)} ${b.slice(0, 2)}:${b.slice(2, 4)}:${b.slice(4, 6)}` : ''; };
     return {steps: d.apprvLineList.filter(x => x.klUserType !== '007').sort((a, b) => num(a.klSeqNum) - num(b.klSeqNum) || num(a.klASeqNum) - num(b.klASeqNum)).map(x => ({seq: num(x.klSeqNum), name: str(x.empName || x.deptName, 40), duty: x.empName ? str(x.dutyName, 30) : '', role: str(x.klUserTypeName, 20), at: at(x), read: x.C_READDAY === 'Y', by: x.SIGN_EMP_NAME && x.empName && x.SIGN_EMP_NAME !== x.empName ? str(x.SIGN_EMP_NAME, 40) : ''})),
       refs: (d.refDocInfoList || []).filter(x => x && x.diKeyCode).map(x => ({docId: str(x.diKeyCode, 30), docNo: str(x.riDocFullNum, 60), title: mask(x.diTitle, 300), kind: str(x.diDocFlagName, 20)}))};
+  }
+
+  // Use the original read-only viewer for completed documents requested for review.
+  async function approvalHwpText(href) {
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.tabIndex = -1;
+    frame.style.cssText = 'position:fixed;left:-4000px;top:0;width:900px;height:900px;border:0;opacity:0;pointer-events:none';
+    frame.src = href;
+    document.body.appendChild(frame);
+    const deadline = Date.now() + 15000;
+    try {
+      while (Date.now() < deadline) {
+        const control = (() => {
+          try {
+            const popup = frame.contentWindow;
+            if (popup.location.origin !== ORIGIN) return null;
+            const editor = [...popup.document.querySelectorAll('iframe')].find(fr =>
+              fr.src.startsWith(ORIGIN + '/modules/ea/'));
+            return editor?.contentWindow?.HwpCtrl;
+          } catch { return null; }
+        })();
+        if (typeof control?.GetTextFile === 'function') {
+          const value = await new Promise(resolve => {
+            const timer = setTimeout(() => resolve(''), Math.min(2000, Math.max(1, deadline - Date.now())));
+            try {
+              const accept = text => { if (typeof text === 'string') { clearTimeout(timer); resolve(text); } };
+              const result = control.GetTextFile('TEXT', '', accept);
+              if (typeof result === 'string') accept(result);
+              else if (typeof result?.then === 'function') result.then(accept, () => {});
+            }
+            catch { clearTimeout(timer); resolve(''); }
+          });
+          if (typeof value === 'string' && value.trim()) return {text: value, bodyState: 'COMPLETE'};
+        }
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      return {text: '', bodyState: 'TIMEOUT'};
+    } finally { frame.remove(); }
+  }
+
+  // 통합검색에 색인되지 않아도 현재 계정의 결재함에 있는 완료 문서의 상세를 같은 조회 API로 읽는다.
+  async function approvalDocument({docNo, year, readBody = false} = {}) {
+    if (!/^[\p{L}\p{N} ()._-]{2,60}$/u.test(String(docNo ?? '')) || !Number.isInteger(year) || year < 2001 || year > 2098) {
+      return {code: 'BAD_ARG'};
+    }
+    const range = {from: (year - 1) + '-01-01', to: (year + 1) + '-12-31', size: 100, filters: {docNo}};
+    const lists = await Promise.allSettled(['departmentDocs', 'submitted'].map(kind => approvalPage(kind, 1, range)));
+    if (lists.some(r => r.status !== 'fulfilled' || r.value.reliableTotal !== r.value.docs.length)) return {code: 'LIST_UNCONFIRMED'};
+    const exact = lists.flatMap(r => r.value.docs.filter(row => row.docNo === docNo));
+    if (!exact.length) return {code: 'UNCONFIRMED'};
+    const ids = new Set(exact.map(row => row.docId));
+    if (ids.size !== 1 || !exact[0].docId) return {code: 'AMBIGUOUS'};
+    const row = exact[0];
+    const identity = {number: row.docNo, title: row.title, date: row.date, href: row.url};
+    if (!exact.every(entry => {
+      const status = String(entry.sourceStatus ?? entry.status ?? '').replace(/\s/g, '');
+      const code = entry.sourceStatusCode ?? entry.statusCode;
+      const done = code === '008' || (!code && entry.kind === 'departmentDocs' && entry.sourceEnded);
+      return done && (!status || /^(?:(?:결재완료|접수완료)(?:\([^()]+\))?|종결|시행완료|완료)$/.test(status));
+    })) return {...identity, code: 'APPROVAL'};
+    let detail;
+    try { detail = await readApprovalDetail(row.docId); }
+    catch (e) { return {...identity, code: /권한|접근|열람/.test(e.message) ? 'ACCESS' : 'ORIGINAL'}; }
+    const info = detail?.docInfoMap;
+    if (info?.C_RIDOCFULLNUM !== docNo || String(info.C_DIWRITEDATE).slice(0, 4) !== String(year)) return {...identity, code: 'UNCONFIRMED'};
+    const fileId = /^[A-Za-z0-9]{16,64}$/;
+    const files = arr(detail.attachInfoList).filter(file => fileId.test(file?.FILE_ID ?? '') && typeof file.C_AIFILENAME === 'string')
+      .map(file => ({id: file.FILE_ID, name: str(file.C_AIFILENAME, 160)}));
+    const contents = [detail.diContents, info.C_DICONTENTS, info.C_DIHTML].find(value => typeof value === 'string' && value.trim().length > 4);
+    let text = contents || '';
+    let bodyState = text ? 'TEXT' : '';
+    if (contents && /^\s*</.test(contents) && contents.length <= 1000000) {
+      const inert = document.createElement('template');
+      inert.innerHTML = contents.replace(/<\/(?:p|div|tr|li|h[1-6])\s*>|<br\b[^>]*>/gi, '$&\n').replace(/<\/t[dh]\s*>/gi, '$& ');
+      inert.content.querySelectorAll('script,style,iframe,object,template').forEach(node => node.remove());
+      text = inert.content.textContent;
+    }
+    if (!text && readBody && /^hwpx?$/i.test(info.C_DIFILETYPE)) {
+      if (exact.every(entry => !entry.unread)) ({text, bodyState} = await approvalHwpText(row.url));
+      else bodyState = 'UNREAD';
+    }
+    return {found: true, source: 'approval', docNo, docId: row.docId, title: row.title, date: str(info.C_DIWRITEDATE, 8),
+      url: row.url, files, text: indexText(text, 20000), bodyState};
   }
 
   /** 부서문서함 목록(끝난 문서). 기록물철·담당·주고받은 곳까지. 한 번에 1000건, total 은 전체 건수. */
@@ -1876,10 +1966,10 @@
       }
     };
   }
-  ;[search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, docLine, deptDocs, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages] = [search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, docLine, deptDocs, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages].map(whenReady);
+  ;[search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, docLine, deptDocs, submittedRange, approvalPage, approvalFallback, docPreview, approvalDocument, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages] = [search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, myReservations, todoList, todoDetail, todoAttachments, todoComments, routingHistory, docLine, deptDocs, submittedRange, approvalPage, approvalFallback, docPreview, approvalDocument, frequentForms, findReply, mailAttachmentPages, docAttachmentPages, synapPageImages].map(whenReady);
 
   window.BWYFGW = Object.freeze({
-    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, docLine, deptDocs, submittedRange, approvalPage, approvalFallback, docPreview, frequentForms, findReply, mailDetail, mailMark, mailThread, mailFile, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
+    version: VERSION, collect, call, search, tempDocs, organizationTree, organizationMembers, sentMail, sentReceipts, approvalLines, binderTree, binderDocs, boardList, boardPosts, budgetCatalog, budgetProject, budgetAll, budgetLedger, budgetLedgerRange, budgetMonthly, cardUsage, etaxInvoices, expenseList, attendanceDays, holidays, todoAttachmentFile, todoAttachmentView, teamAttendance, teamPlanned, scheduleRange, resourceList, resourceBookings, resourceDetail, resourceCheck, reserveResource, myReservations, todoList, todoDetail, todoAttachments, todoCreate, todoUpdate, todoSetDone, todoSetProgress, todoSetImportance, todoDelete, todoLink, todoComments, readAlert, routingHistory, docLine, deptDocs, submittedRange, approvalPage, approvalFallback, docPreview, approvalDocument, frequentForms, findReply, mailDetail, mailMark, mailThread, mailFile, mailInlineImage, mailAttachment, mailAttachmentPreview, mailAttachmentPages, docAttachmentPages, synapPageImages, saveBlob,
     context: () => { const c = context(); return {name: c.name, deptName: c.deptName, compName: c.compName, duty: c.duty, position: c.position}; },
     readOnlyEndpoints: () => [...READ_ONLY], routes: ROUTES, links: LINKS, searchLabels: SEARCH_LABELS, defaults: DEFAULTS,
   });
