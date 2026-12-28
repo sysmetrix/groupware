@@ -24,7 +24,7 @@
   // GW 비서 화면이 확장 판을 보고 "확장을 최신으로 바꿔 달라"고 알릴 수 있게 버전을 적어 둔다.
   try { var extVer = chrome.runtime.getManifest().version; if (typeof extVer === 'string' && /^\d+(\.\d+){0,3}$/.test(extVer)) root.setAttribute('data-bwyfgw-ext', extVer); } catch (e) { /* ignore */ }
   function isOwner() { try { return typeof root.getAttribute !== 'function' || root.getAttribute('data-bwyfgw-bridge') === token; } catch (e) { return true; } }
-  async function openMonthClose() {
+  async function openMonthClose(planNumber) {
     const id = 'bwyfgw-kpi-review-dialog';
     if (document.getElementById(id)) return;
     const reply = await chrome.runtime.sendMessage({type: 'month-close-open'});
@@ -32,20 +32,43 @@
     const dialog = document.createElement('dialog');
     dialog.id = id;
     dialog.setAttribute('aria-label', 'KPI 월마감 검토함');
-    dialog.style.cssText = 'box-sizing:border-box;width:min(1120px,96vw);height:92vh;max-height:92vh;padding:0;border:1px solid #8998aa;border-radius:10px;overflow:hidden;color-scheme:light dark';
+    const workcenter = document.getElementById('bwyfgw-workcenter')?.shadowRoot?.getElementById('wc');
+    const look = () => workcenter?.classList.contains('dark') ? 'dark' : 'light';
+    dialog.style.cssText = 'box-sizing:border-box;width:min(1220px,calc(100vw - 24px));height:min(900px,calc(100dvh - 24px));max-height:none;padding:0;border:1px solid var(--line2);border-radius:16px;overflow:hidden;background:var(--card);color:var(--fg);box-shadow:0 20px 64px #0005';
     const close = document.createElement('button');
     close.type = 'button';
     close.textContent = '검토함 닫기';
-    close.style.cssText = 'display:block;margin:8px 12px 8px auto;padding:5px 10px;font:600 13px system-ui';
+    close.style.cssText = 'display:block;margin:8px 12px 8px auto;padding:5px 12px;min-height:32px;border:1px solid var(--line2);border-radius:8px;background:var(--soft);color:var(--fg);cursor:pointer;font:600 13px system-ui';
     const frame = document.createElement('iframe');
     frame.title = 'KPI 월마감 검토함';
-    frame.src = reply.href;
+    const frameUrl = new URL(reply.href);
+    frameUrl.searchParams.set('theme', look());
+    if (typeof planNumber === 'string' && /^[\p{L}\p{N} ._()-]{2,60}$/u.test(planNumber)) {
+      frameUrl.searchParams.set('plan', planNumber);
+    }
+    frame.src = frameUrl.href;
     frame.allow = 'clipboard-write';
-    frame.style.cssText = 'display:block;width:100%;height:calc(100% - 50px);border:0';
+    frame.style.cssText = 'display:block;width:100%;height:calc(100% - 48px);border:0';
+    const syncLook = () => {
+      const theme = look();
+      dialog.style.colorScheme = theme;
+      const styles = workcenter && getComputedStyle(workcenter);
+      for (const name of ['--card', '--fg', '--line2', '--soft']) {
+        dialog.style.setProperty(name, styles?.getPropertyValue(name) || '');
+      }
+      frame.contentWindow?.postMessage({type: 'month-close-theme', theme}, chrome.runtime.getURL('').replace(/\/$/, ''));
+    };
+    const observer = workcenter ? new MutationObserver(syncLook) : null;
+    observer?.observe(workcenter, {attributes: true, attributeFilter: ['class']});
+    frame.addEventListener('load', syncLook);
     close.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => dialog.remove(), {once: true});
+    dialog.addEventListener('close', () => {
+      observer?.disconnect();
+      dialog.remove();
+    }, {once: true});
     dialog.append(close, frame);
     document.body.append(dialog);
+    syncLook();
     dialog.showModal();
   }
   var aiPorts = Object.create(null);
@@ -57,7 +80,7 @@
     if (!m || typeof m.id !== 'string' || !m.id || m.id.length > 60) return;
     if (m.bwyfgw === 'kpi-review-open') {
       if (monthClose && navigator.userActivation?.isActive) {
-        openMonthClose().catch(() => {});
+        openMonthClose(m.planNumber).catch(() => {});
       }
       return;
     }
