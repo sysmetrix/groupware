@@ -1,6 +1,6 @@
 // GW 비서 · 흐름·보고(실적·현황, 보고서 작성, 점검·브리핑) 순수 계산 모듈 (v1.258).
 // DOM·저장소·네트워크 접근 금지. 비공개 이름은 rp / RP_ 접두.
-import {kstNow, dayNumber, fmtYmd, cleanTitle, fmtDays, approvalStatus, reportKind, REPORT_DOC_KINDS, reportDocKind, reportByProject, weeklyReport, weeklyDraftPeriod, STATE_LABEL} from './briefing.mjs';
+import {kstNow, dayNumber, fmtYmd, cleanTitle, fmtDays, approvalStatus, reportKind, REPORT_DOC_KINDS, reportDocKind, reportByProject, weeklyReport, weeklyDraftPeriod, STATE_LABEL, isPersonalDoc, stripPersonalDate} from './briefing.mjs';
 import {budgetRate, budgetRateText} from './budget-model.mjs';
 import {deptGraph, deptPrivate, deptKind, DEPT_KIND} from './route-model.mjs';
 
@@ -9,10 +9,7 @@ const rpIso = ms => new Date(ms).toISOString().slice(0, 10);
 const rpYmd8 = v => String(v || '').replace(/\D/g, '').slice(0, 8);
 const rpDash = v => { const s = rpYmd8(v); return s.length === 8 ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : ''; };
 const rpWon = n => Number(n || 0).toLocaleString('ko-KR');
-const rpClean = t => cleanTitle(String(t || '').replace(/^\(\d{2}-\d{2}\)/, ''));
-const RP_PERSONAL = /연차휴가신청서|연가신청서|휴가신청서|병가신청서|공가신청서|출장신청서|외출신청서|조퇴신청서|근태신청서|근무일대체신청서|연장근무신청서|시간외근무신청서/;
-const RP_PERSONAL_TITLE = /^(?:\(\d{2}-\d{2}\)\s*)?(?:연가|연차|반차|휴가|병가|공가|출장|외출|조퇴|시간외|연장근무|근무일대체)\s*(?:신청|계|원)(?:서)?$/;
-const rpIsPersonal = d => RP_PERSONAL.test(d.form || '') || RP_PERSONAL_TITLE.test(String(d.title || '').trim()) || (/^\(\d{2}-\d{2}\)/.test(d.title || '') && /휴가|연가|외출|반차|출장|시간외|대체|근무일대체|연장근무|조퇴/.test(d.title || ''));
+const rpClean = t => cleanTitle(stripPersonalDate(t));
 
 export const REPORT_TEMPLATES = [
   {id: 'personal', label: '개인 업무실적', desc: '내 상신·접수·완료 할 일·예정 사항'},
@@ -133,8 +130,8 @@ export function reportPeriodSummary({docs = [], receipts = [], todos = [], deptD
   // 내 업무 범위
   const subAll = (docs || []).filter(d => rpInRange(d.date, from8, to8));
   const recvFromSub = subAll.filter(d => d.form === '접수문서');
-  const subWork = subAll.filter(d => d.form !== '접수문서' && !rpIsPersonal(d));
-  const personalN = subAll.filter(d => d.form !== '접수문서' && rpIsPersonal(d)).length;
+  const subWork = subAll.filter(d => d.form !== '접수문서' && !isPersonalDoc(d));
+  const personalN = subAll.filter(d => d.form !== '접수문서' && isPersonalDoc(d)).length;
   const doneN = subWork.filter(d => approvalStatus(d).kind === 'done').length;
   const goingN = subWork.length - doneN;
 
