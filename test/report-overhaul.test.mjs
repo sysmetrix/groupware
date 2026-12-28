@@ -161,20 +161,23 @@ test('개인 업무실적: 여러 날 휴가·기타휴가 신청은 실적에 �
   const leave = [
     {docId: 'p1', title: '(01-04~01-08)병가(업무외)(가나다)', date: '2026-12-21', form: '기타휴가신청서', status: '결재완료', docNo: '부서-7'},
     {docId: 'p2', title: '(01-04~01-08)병가(업무외)(가나다)', date: '2026-12-21', form: '', status: '결재완료'},
+    {docId: 'p4', title: '(01-04~01-08)기타휴가신청(병가)(가나다)', date: '2026-12-21', form: '기타휴가신청서', status: '결재완료'},
     {docId: 'p3', title: '(12-24)관내출장(가나다)', date: '2026-12-21', form: '출장신청서', status: '결재완료'},
   ];
   const work = [
+    {docId: 'w3', title: '(01-04~01-08)병가 대체인력 운영계획', date: '2026-12-21', form: '일반기안문', status: '결재완료'},
+    {docId: 'w4', title: '행사 근무복 지급', date: '2026-12-21', form: '근무복 지급 신청서', status: '결재완료'},
     {docId: 'w1', title: '병가 대체인력 운영계획', date: '2026-12-21', form: '일반기안문', status: '결재완료', docNo: '부서-8'},
     {docId: 'w2', title: '『예시 사업』 대체인력 지원 신청', date: '2026-12-22', form: '대체인력지원신청서', status: '결재완료', docNo: '부서-9'},
   ];
   const sum = reportPeriodSummary({docs: [...leave, ...work], receipts: [], todos: [], scope: 'mine', from: '2026-12-01', to: '2026-12-28'});
-  assert.equal(sum.total, 2); assert.equal(sum.personalN, 3);
+  assert.equal(sum.total, 4); assert.equal(sum.personalN, 4);
   const built = reportBuildStructured({template: 'personal', from: '2026-12-01', to: '2026-12-28', me: '예시팀 가나다', submitted: [...leave, ...work], receipts: [], todos: []});
-  assert.match(built.text, /기안·보고 2건/); assert.match(built.text, /병가 대체인력 운영계획/);
-  assert.doesNotMatch(built.text + JSON.stringify([built.summaryRows, built.detailRows]), /업무외|01-04/);
+  assert.match(built.text, /기안·보고 4건/); assert.match(built.text, /병가 대체인력 운영계획/);
+  assert.doesNotMatch(built.text + JSON.stringify([built.summaryRows, built.detailRows]), /업무외|기타휴가/);
   for (const [from, to] of [['20261201', '20261228'], ['20260101', '20261228']]) {
     const t = weeklyReport({submitted: [...leave, ...work].map(d => ({...d, date: d.date.replace(/-/g, '')})), me: '예시팀', from, to});
-    assert.match(t, /기안·보고 2건/); assert.match(t, /복무 신청 3건/); assert.match(t, /휴가 2건/); assert.doesNotMatch(t, /업무외|01-04/);
+    assert.match(t, /기안·보고 4건/); assert.match(t, /복무 신청 4건/); assert.match(t, /휴가 3건/); assert.doesNotMatch(t.split('복무 신청')[1], /병가/); assert.doesNotMatch(t, /업무외|기타휴가/);
   }
 });
 
@@ -197,4 +200,8 @@ test('오늘 브리핑 한글·엑셀·복사 표에 가까운 기한과 관심 
   assert.match(empty.h, /<td>회신 &lt;요청><\/td>/); assert.match(empty.h, /집행률 90\.00%/);
   const mine = run([{key: 'm1', title: '회신', state: 'todo', deadline: {date: '2027-01-11', dday: 14}}], [day('m1', '회신', 14)], []);
   assert.equal(mine.t.rows.length, 1, '내 할 일 줄에 이미 보이는 기한은 겹쳐 적지 않는다');
+  const many = Array.from({length: 31}, (_, i) => ({key: 'k' + i, title: '일 ' + i, state: 'todo', ...(i === 30 ? {deadline: {date: '2027-01-11', dday: 2}} : {})}));
+  const cut = run(many, [day('k30', '서른한 번째 기한', 2), day('k0', '줄에 기한이 없는 일', 3)], []);
+  assert.match(cut.h, /서른한 번째 기한/, '30건 뒤로 잘린 일의 기한은 복사 표에 남긴다'); assert.match(cut.h, /줄에 기한이 없는 일/);
+  assert.equal(cut.t.rows.length, 32);
 });

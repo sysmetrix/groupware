@@ -311,9 +311,9 @@
   const briefExportHtml = () => R.renderHtml(briefData()).replace('<h1>그룹웨어 업무 브리핑</h1>', title => `${title}<p class="muted">${esc(briefCoverage('브리핑 조회 자료 · 최근 목록 및 표시 한도 적용'))}</p>`);
   const briefExportText = () => briefCoverage('브리핑 조회 자료 · 요약 및 표시 한도 적용') + '\n\n' + R.renderMarkdown(briefData());
   /** 화면의 '가까운 기한'과 '관심 사업 예산'을 내보내는 표의 줄로. 내 할 일 줄에 이미 기한이 보이는 것은 겹쳐 적지 않는다. */
-  function briefExtraRows(a, mine) {
+  function briefExtraRows(a, shown) {
     if (typeof R.reportNativeBriefing !== 'function') return {rows: [], note: ''};
-    const vm = R.reportNativeBriefing(a, {mine, budgetRows: reportCurrentBudgetRows(), today: today()}), keys = new Set(mine.map(x => x.key));
+    const vm = R.reportNativeBriefing(a, {mine: shown, budgetRows: reportCurrentBudgetRows(), today: today()}), keys = new Set(shown.filter(x => x.deadline).map(x => x.key));
     const near = vm.deadlines.filter(x => !x.key || !keys.has(x.key));
     return {
       rows: [
@@ -343,7 +343,7 @@
     };
   }
   const briefHtml = () => {
-    const a = briefData(), m = a.summary.mine || {}, visible = briefMine(a), extra = briefExtraRows(a, visible);
+    const a = briefData(), m = a.summary.mine || {}, visible = briefMine(a), extra = briefExtraRows(a, visible.slice(0, 30));
     const more = extra.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
     const rows = visible.slice(0, 30).map(x => `<tr><td>${STATE_NAME[stateOf(x)]}</td><td>${esc(x.title)}</td><td>${esc(x.headline || x.kind)}</td><td>${esc(x.deadline ? x.deadline.date.slice(5) + ' ' + ddayText(x.deadline.dday) : '')}</td></tr>`).join('');
     return `<p><b>그룹웨어 업무 브리핑 요약</b></p><p>${esc(briefCoverage(`현재 화면의 내 업무 ${visible.length}건 중 ${Math.min(30, visible.length)}건 표시${extra.note}`))}</p><p>내 처리할 일 ${m.total ?? visible.length}건(급함 ${m.urgent ?? 0} · 할 일 ${m.todo ?? 0} · 확인 ${m.check ?? 0}), 참고 ${a.summary.ref ?? 0}건, 남은 연차 ${fmtDays(a.summary.leaveRemaining)}</p><table border="1" cellspacing="0" cellpadding="4" class="u-border-collapse-collapse u-fs-10pt"><tr><th>구분</th><th>내용</th><th>해야 할 일 · 참고</th><th>기한</th></tr>${rows}${more}</table>`;
