@@ -48,7 +48,7 @@
     try {
       for (let i = 0; i < 4; i++) {
         const t0 = Date.now(), fr = await GW.todoList();
-        if (owner !== currentKey || getUserKey() !== owner) return;
+        if (owner !== currentKey || !favSyncOn()) return; // 읽는 사이 계정이 바뀌었거나 맞춤을 껐다
         const r = favSyncTake(fr.todos.filter(x => Number(x.todoLevel) <= 1).map(x => { const t = R.tdFromGw(x); if (!t.mine || t.project) { t.meta = {}; t.readonly = true; } return t; }), fr.complete !== false, t0, wrote);
         if (!r) return;
         if (r.stale) continue;

@@ -140,6 +140,12 @@ test('꺼 둔 동안 삭제한 것은 다른 PC에서 사라지지 않고, 다�
   b.ctx.HOME_ACTS.favSyncSet({checked: true}); await b.flush(); await a.sync(); assert.equal(names(a.list), 'abc');
 });
 
+test('맞추는 도중에 끄고 삭제해도 다른 PC에 퍼지지 않는다', async () => {
+  const gw = fakeGw(), a = pc(gw, mk('a', 'b')), b = pc(gw); await a.sync(); await b.sync(); const real = gw.todoList;
+  gw.todoList = async () => { const r = await real(); gw.todoList = real; b.ctx.HOME_ACTS.favSyncSet({checked: false}); b.set(F.favDrop(b.list, ids(b, 'a'))); return r; };
+  await b.sync(); await a.sync(); assert.equal(names(a.list), 'ab');
+});
+
 test('삭제가 저장됐는데 응답만 끊겼을 때 되돌리면 되돌린 것이 남는다', async () => {
   const gw = fakeGw(), a = pc(gw, mk('a', 'x')); await a.sync(); const was = a.list, real = gw.todoUpdate;
   a.set(F.favDrop(a.list, ids(a, 'x'))); gw.todoUpdate = async (...p) => { await real(...p); gw.todoUpdate = real; throw Object.assign(new Error('불명확'), {code: 'UNKNOWN'}); };
