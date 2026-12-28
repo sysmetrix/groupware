@@ -126,6 +126,7 @@
     else if (t.id === 'dfq') { dfState().kw = t.value; }
     else if (t.id === 'wkFrom' || t.id === 'wkTo') { if (typeof reportState === 'function') { const w = reportState(); w.range[t.id === 'wkFrom' ? 'from' : 'to'] = t.value; w.preset = ''; if (typeof reportStatus === 'function') reportStatus(w, w.busy ? w.note : ''); } }
     else if (t.id === 'rpManualIn') { if (typeof reportState === 'function') reportState().manualDraft = t.value; }
+    else if (t.id === 'rpSearch') { if (!e.isComposing && typeof HOME_ACTS === 'object' && typeof HOME_ACTS.rpSearch === 'function') HOME_ACTS.rpSearch(t, t.value); }
     else if (t.id === 'weekly') { const shown = t.dataset.prev ?? t.defaultValue; if (S.weekly && S.weekly !== shown) store.set('weeklyRecovery', {at: Date.now(), text: S.weekly}); /* 다른 탭에서 바뀐 초안을 덮기 전에 보관 */ S.weekly = t.value; t.dataset.prev = t.value; if (typeof reportState === 'function') reportState().built = null; const saved = saveLocal(); const w = $('#wkSaved'); if (w) { w.dataset.error = String(!saved); const label = !saved ? '저장 실패 · 내용을 복사하세요' : t.value.trim() ? '이 브라우저에 저장됨' : '작성 전'; if (w.textContent !== label) w.textContent = label; } if (typeof reportEditorSync === 'function' && typeof reportState === 'function') reportEditorSync(reportState().range); }
     else if (t.id === 'deptPopQ' && typeof teamDeptPopFilter === 'function') { if (!e.isComposing) teamDeptPopFilter(t.value); }
     else if (t.id === 'setDeptQ' && typeof setDeptFilter === 'function') { if (!e.isComposing) setDeptFilter(t.value); }
@@ -163,6 +164,7 @@
     if (e.key === 'Enter' && t.id === 'peopleQuery') { e.preventDefault(); PEOPLE.query = t.value; peopleSearch(); return; }
     if (e.key === 'Enter' && t.id === 'bq') { e.preventDefault(); S.budget.q = t.value; budgetQuery(); return; }
     if (e.key === 'Enter' && t.id === 'ledgerQuery') { e.preventDefault(); S.budget.ledgerQuery = t.value; S.budget.ledgerPage = 1; renderMain(); return; }
+    if (e.key === 'Enter' && t.id === 'rpManualIn') { e.preventDefault(); if (typeof HOME_ACTS === 'object' && typeof HOME_ACTS.rpManualAdd === 'function') HOME_ACTS.rpManualAdd(); return; }
     if ((e.key === 'Enter' || e.key === ' ') && t.hasAttribute?.('data-budget-key')) { e.preventDefault(); t.click(); }
   });
   // v1.110.0 머리줄: 본문을 내리면 머리줄 아래에 옅은 그림자가 생겨 위계가 보인다(맨 위에서는 없음).

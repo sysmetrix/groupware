@@ -7,14 +7,38 @@
   HOME_ACTS.rpScope = (el, v) => {
     const w = reportState();
     w.scope = v === 'dept' ? 'dept' : 'mine';
-    w.filter = {bucket: '', project: '', kind: ''};
+    w.filter = {bucket: '', project: '', kind: '', q: ''}; w.showAll = false;
     renderMain();
     reportEnsure();
   };
-  HOME_ACTS.rpFilterBucket = (el, v) => { const w = reportState(); w.filter.bucket = w.filter.bucket === v ? '' : v; renderMain(); };
-  HOME_ACTS.rpFilterProj = (el, v) => { const w = reportState(); w.filter.project = w.filter.project === v ? '' : v; renderMain(); };
-  HOME_ACTS.rpFilterKind = (el, v) => { const w = reportState(); w.filter.kind = w.filter.kind === v ? '' : v; renderMain(); };
-  HOME_ACTS.rpFilterClear = () => { reportState().filter = {bucket: '', project: '', kind: ''}; renderMain(); };
+  HOME_ACTS.rpFilterBucket = (el, v) => { const w = reportState(); w.filter.bucket = w.filter.bucket === v ? '' : v; w.showAll = false; renderMain(); };
+  HOME_ACTS.rpFilterProj = (el, v) => { const w = reportState(); w.filter.project = w.filter.project === v ? '' : v; w.showAll = false; renderMain(); };
+  HOME_ACTS.rpFilterKind = (el, v) => { const w = reportState(); w.filter.kind = w.filter.kind === v ? '' : v; w.showAll = false; renderMain(); };
+  HOME_ACTS.rpFilterClear = () => { const w = reportState(); w.filter = {bucket: '', project: '', kind: '', q: ''}; w.showAll = false; renderMain(); };
+  HOME_ACTS.rpSearch = (el, v) => {
+    const w = reportState();
+    w.filter.q = String(v ?? (el && el.value) ?? '');
+    w.showAll = false;
+    if (typeof reportDashSyncList !== 'function' || !reportDashSyncList()) renderMain();
+  };
+  HOME_ACTS.rpListMore = () => { const w = reportState(); w.showAll = !w.showAll; if (typeof reportDashSyncList !== 'function' || !reportDashSyncList()) renderMain(); };
+  HOME_ACTS.rpDashXlsx = () => {
+    const w = reportState(), rows = Array.isArray(w.lastFiltered) ? w.lastFiltered : [];
+    if (!rows.length) { toast('내려받을 실적 항목이 없습니다.'); return; }
+    try {
+      const {from, to} = w.range, scopeNm = w.scope === 'dept' ? '우리 부서' : '내 업무';
+      const bytes = R.docExportXlsx({
+        title: `기간 실적 현황 (${scopeNm}, ${from} ~ ${to})`,
+        sub: [`총 ${rows.length}건 · 기준 시각 ${reportCollectedAt(new Date())}`],
+        head: ['일자', '사업·구분', '유형', '제목 · 내용', '문서번호', '상태 · 발송처'],
+        rows: rows.map(it => [it.date || '', it.project || '', it.kind || '', it.title || '', it.docNo || '', [it.status, it.from].filter(Boolean).join(' · ')]),
+        widths: [12, 20, 12, 44, 18, 18], center: [0, 2], landscape: true, sheet: '기간 실적',
+      });
+      const name = `실적현황_${from}_${to}.xlsx`;
+      GW.saveBlob(new Blob([bytes], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), name);
+      toast(`엑셀(XLSX) 파일로 내려받았습니다: ${name}`);
+    } catch (err) { toast('엑셀 파일을 만들지 못했습니다: ' + String((err && err.message) || err).slice(0, 80)); }
+  };
   HOME_ACTS.rpBasketToggle = el => {
     const k = String(el.dataset.k || ''); if (!k) return;
     const w = reportState();
@@ -24,9 +48,11 @@
   HOME_ACTS.rpBasketAddShown = () => {
     const w = reportState();
     let n = 0;
-    for (const b of root.querySelectorAll('#main [data-act="rpBasketToggle"]')) {
-      const k = b.dataset.k;
-      if (k && !w.basket.has(k) && n < 30) { w.basket.add(k); n++; }
+    const src = Array.isArray(w.lastFiltered) && w.lastFiltered.length
+      ? w.lastFiltered.slice(0, 100).map(it => it.id)
+      : [...root.querySelectorAll('#main [data-act="rpBasketToggle"]')].map(b => b.dataset.k);
+    for (const k of src) {
+      if (k && !w.basket.has(k) && n < 100) { w.basket.add(k); n++; }
     }
     renderMain();
     toast(n ? `${n}건을 보고서 바구니에 담았습니다.` : '보이는 항목이 이미 모두 담겨 있습니다.');
@@ -81,6 +107,15 @@
     reportApplyBuilt(true);
     renderMain();
   };
+  HOME_ACTS.rpSecToggle = el => {
+    const secId = String(el.dataset.k || ''); if (!secId) return;
+    const w = reportState(), sec = w.built && Array.isArray(w.built.sections) ? w.built.sections.find(s => s.id === secId) : null;
+    if (!sec || !sec.items.length) return;
+    const allOn = sec.items.every(it => !w.excluded.has(it.id));
+    for (const it of sec.items) { if (allOn) w.excluded.add(it.id); else w.excluded.delete(it.id); }
+    reportApplyBuilt(true);
+    renderMain();
+  };
   HOME_ACTS.rpManualAdd = () => {
     const w = reportState(), inp = $('#rpManualIn'), txt = String((inp && inp.value) || w.manualDraft || '').trim();
     if (!txt) { toast('추가할 실적 내용을 입력하세요.'); return; }
@@ -93,6 +128,7 @@
       saveLocal();
     }
     renderMain();
+    $('#rpManualIn')?.focus({preventScroll: true});
     toast('실적 항목을 추가했습니다.');
   };
   HOME_ACTS.rpManualDel = el => {

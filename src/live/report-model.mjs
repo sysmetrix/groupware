@@ -10,8 +10,9 @@ const rpYmd8 = v => String(v || '').replace(/\D/g, '').slice(0, 8);
 const rpDash = v => { const s = rpYmd8(v); return s.length === 8 ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : ''; };
 const rpWon = n => Number(n || 0).toLocaleString('ko-KR');
 const rpClean = t => cleanTitle(String(t || '').replace(/^\(\d{2}-\d{2}\)/, ''));
-const RP_PERSONAL = /연차휴가신청서|출장신청서|근무일대체신청서|연장근무신청서|시간외근무신청서/;
-const rpIsPersonal = d => RP_PERSONAL.test(d.form || '') || (/^\(\d{2}-\d{2}\)/.test(d.title || '') && /휴가|외출|반차|출장|시간외|대체|근무일대체|연장근무|조퇴/.test(d.title || ''));
+const RP_PERSONAL = /연차휴가신청서|연가신청서|휴가신청서|병가신청서|공가신청서|출장신청서|외출신청서|조퇴신청서|근태신청서|근무일대체신청서|연장근무신청서|시간외근무신청서/;
+const RP_PERSONAL_TITLE = /^(?:\(\d{2}-\d{2}\)\s*)?(?:연가|연차|반차|휴가|병가|공가|출장|외출|조퇴|시간외|연장근무|근무일대체)\s*(?:신청|계|원)(?:서)?$/;
+const rpIsPersonal = d => RP_PERSONAL.test(d.form || '') || RP_PERSONAL_TITLE.test(String(d.title || '').trim()) || (/^\(\d{2}-\d{2}\)/.test(d.title || '') && /휴가|연가|외출|반차|출장|시간외|대체|근무일대체|연장근무|조퇴/.test(d.title || ''));
 
 export const REPORT_TEMPLATES = [
   {id: 'personal', label: '개인 업무실적', desc: '내 상신·접수·완료 할 일·예정 사항'},
@@ -229,6 +230,21 @@ export function reportPeriodSummary({docs = [], receipts = [], todos = [], deptD
     receiptN: recvMerged.length, todoDoneN: todoDone.length, personalN, skippedPrivate: 0,
     buckets: makeBuckets(items.filter(x => x.source === 'submitted')), projects, kinds, orgs: [], items,
   };
+}
+
+/** 실적·현황 목록을 버킷·사업·유형·검색어로 거른다(순수 함수). */
+export function reportFilterItems(items = [], {bucketSet = null, project = '', kind = '', q = ''} = {}) {
+  const kw = String(q || '').trim().toLowerCase();
+  return (items || []).filter(it => {
+    if (bucketSet && !bucketSet.has(it.id)) return false;
+    if (project && it.project !== project) return false;
+    if (kind && it.kind !== kind) return false;
+    if (kw) {
+      const hay = `${it.title || ''} ${it.project || ''} ${it.kind || ''} ${it.docNo || ''} ${it.from || ''} ${it.date || ''}`.toLowerCase();
+      if (!hay.includes(kw)) return false;
+    }
+    return true;
+  });
 }
 
 /** 관심 사업 예산 한 줄 목록 (행정 용어: 예산·집행·잔액·집행률·전액 집행·예산 초과). */
