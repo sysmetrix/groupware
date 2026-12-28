@@ -11,9 +11,9 @@
 | 기능 | 이름 | 값 |
 | --- | --- | --- |
 | `get_overview` | 오늘 요약 확인 | 오늘 전체 요약 |
-| `get_workflow` | 업무 흐름 확인 | 일이 어디서 멈췄고 누구 차례인지. stage(now\|mine\|check\|other\|done), who, changed(지난번 본 뒤 바뀐 일만), limit |
+| `get_workflow` | 업무 흐름 확인 | 일이 어디서 멈췄고 처리 주체인지. stage(now\|mine\|check\|other\|done), who, changed(이전 확인 이후 변동 사항만), limit |
 | `run_briefing` | 브리핑 준비 | 브리핑. kind(morning\|evening\|week) |
-| `plan_priorities` | 먼저 할 일 정리 | 먼저 할 일 순서 |
+| `plan_priorities` | 우선 처리 업무 정리 | 우선 처리 업무 순서 |
 | `list_tasks` | 할 일 확인 | 처리할 일. state(urgent\|todo\|check\|wait\|all), area(결재\|메일\|근태\|공지), need(reply), limit |
 | `list_todos` | 내 할 일 보기 | 그룹웨어 개인 ToDo. scope(open\|due\|week\|important\|plan\|done), kind, biz(사업명) |
 | `list_deadlines` | 마감 기한 확인 | 다가오는 마감. days, include_overdue, limit |
@@ -21,8 +21,8 @@
 | `list_missing_reports` | 결과보고 없는 계획서 | 결과보고가 확인되지 않은 내 계획서(저장된 자료 기준) |
 | `list_alerts` | 알림 확인 | 알림. limit |
 | `get_weekly_summary` | 주간 실적 정리 | 주간·월간·연간 업무 실적. week(this\|last), period(올해\|작년\|지난달\|12월\|작년 1월부터 3월), draft |
-| `get_data_status` | 자료 상태 확인 | 자료 기준 시각과 읽지 못한 영역 |
-| `refresh_data` | 자료 새로 고침 | 그룹웨어 자료를 지금 다시 읽기 |
+| `get_data_status` | 자료 상태 확인 | 자료 기준 시각과 조회하지 못한 영역 |
+| `refresh_data` | 자료 새로 고침 | 그룹웨어 자료를 지금 새로 고침 |
 | `list_automations` | 자동화 목록 확인 | 정해 둔 자동화 목록 |
 
 ## 메일·결재·문서 (`gw_docs`)
@@ -65,13 +65,13 @@
 
 ## 내 근태·연차 (`gw_attendance`)
 
-내 근태, 근무시간, 남은 연차, 휴가 가능 여부, 신청 현황.
+내 근태, 근무시간, 잔여 연차, 휴가 가능 여부, 신청 현황.
 
 | 기능 | 이름 | 값 |
 | --- | --- | --- |
 | `get_my_attendance` | 내 근태 확인 | 월별 근태. month(YYYY-MM) |
 | `get_work_hours` | 근무시간 확인 | 근무시간. today_only, week, last(지난주), leave_time |
-| `get_leave_status` | 연차 현황 확인 | 남은 연차. welfare(복지휴가) |
+| `get_leave_status` | 연차 현황 확인 | 잔여 연차. welfare(복지휴가) |
 | `check_leave_day` | 휴가 가능 여부 확인 | 그날 쉬어도 되는지. date(필수), end |
 | `list_my_requests` | 내 신청 현황 확인 | 내 근태 신청. limit, latest, pending |
 
@@ -112,7 +112,7 @@
 | `compose_mail` | 새 메일 작성 준비 | 새 메일. to, subject, body |
 | `prepare_draft` | 기안 시작 준비 | 기안 시작. kind(result\|plan\|payment\|goods, 필수) |
 | `prepare_approval_queue` | 결재·문서유통 목록 열기 준비 | 결재·접수 목록 열기. queue(필수) |
-| `mark_task` | 할 일 표시 준비 | 할 일 끝냄·미루기 표시(비서 목록에서만). action(done\|snooze, 필수), query |
+| `mark_task` | 할 일 표시 준비 | 할 일 완료·미루기 표시(비서 목록에서만). action(done\|snooze, 필수), query |
 
 ## 막은 기능
 
@@ -145,14 +145,14 @@
 | `approval.new` | 새 결재·접수 문서가 옴 |
 | `notice.new` | 새 공지가 올라옴 |
 | `attendance.new` | 확인할 근태가 생김 |
-| `task.urgent` | 급한 일이 새로 생김 |
-| `flow.moved` | 결재·근태·예약의 차례가 다음 사람이나 나에게 넘어오거나 끝남. count, items |
+| `task.urgent` | 새 긴급 업무 발생 |
+| `flow.moved` | 결재·근태·예약의 차례가 다음 사람이나 나에게 넘어오거나 종결됨. count, items |
 | `todo.due` | 내 할 일의 기한이 다가오거나 지남 |
 | `card.closed` | 확인 카드를 누르거나 취소함. status(done\|err\|cancel\|expired) |
 | `draft.saved` | 기안이 임시보관문서에 저장됨 |
-| `automation.done` | 자동화가 한 번 끝남. status |
+| `automation.done` | 자동화가 한 번 완료됨. status |
 | `data.refreshed` | 그룹웨어 자료를 새로 읽음 |
-| `data.failed` | 자료를 읽지 못함(로그인 만료 포함). areas, status |
+| `data.failed` | 자료를 조회하지 못함(로그인 만료 포함). areas, status |
 
 ## 화면별
 

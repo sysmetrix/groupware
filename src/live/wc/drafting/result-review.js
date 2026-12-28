@@ -11,19 +11,19 @@
     };
     takeFacts();
     const budHtml = () => (spentText ? `<div class="rpt-bud"><button type="button" class="rpt-sug-chip" data-bud="spent">결재된 지출결의서 ${spent.n}건 합계 ${won(spent.sum)}으로 적기</button></div>` : '')
-      + (spent ? `<details class="rpt-det"><summary>합계에 넣은 지출결의서 ${spent.n}건${spent.wait ? ` · 결재 중이라 뺀 것 ${spent.wait}건` : ''}</summary>${spent.items.map(x => `<p>${esc(x.title)} <span class="rpt-det-meta">${esc([x.docNo, won(x.amount)].filter(Boolean).join(' · '))}</span></p>`).join('')}</details>` : '');
+      + (spent ? `<details class="rpt-det"><summary>합계에 넣은 지출결의서 ${spent.n}건${spent.wait ? ` · 결재 중 제외 ${spent.wait}건` : ''}</summary>${spent.items.map(x => `<p>${esc(x.title)} <span class="rpt-det-meta">${esc([x.docNo, won(x.amount)].filter(Boolean).join(' · '))}</span></p>`).join('')}</details>` : '');
     // 계획의 확정된 인원·예산도 실적과 달라지는 일이 많다(올린 문서: 예산 8쌍 중 6쌍, 인원 11쌍 중 9쌍). 그래서 처음에는 비우고 계획서 값은 단추로 적는다. 설정에서 계획서 값으로 채우게 바꿀 수 있다.
     const fillPlan = !!(S.settings && S.settings.resultPlanValues === 'plan'), holdBack = (i, v) => !fillPlan && (i === 2 || i === 3) && !!v && !v.includes('○') && !/^(?:비예산|(?:해당\s*)?없음)/.test(v);
     const planBtn = i => (holdBack(i, pf[i]) ? `<div class="rpt-bud"><button type="button" class="rpt-sug-chip" data-bud="plan${i}">계획서 값 쓰기: ${esc(pf[i].slice(0, 60))}${pf[i].length > 60 ? '…' : ''}</button></div>` : '');
     const chipsHtml = i => sug.filter(x => x.index === i && sources[x.sourceIndex]).map(x => `<button type="button" class="rpt-sug-chip" data-suggestion="${sug.indexOf(x)}">[${x.sourceIndex + 1}] ${esc(x.value)} 반영</button>`).join('') + planBtn(i) + (i === 3 ? budHtml() : '');
-    const fromNote = () => (reading ? '계획서를 읽는 중입니다' : !String(plan.body || '').trim() ? '계획서 본문을 읽지 못했습니다. 실제 값을 적어 주세요' : [2, 3].some(i => holdBack(i, pf[i])) ? '인원·예산은 실제 값을 적어 주세요' : '계획서 값으로 먼저 채웠습니다');
+    const fromNote = () => (reading ? '계획서를 조회 중입니다' : !String(plan.body || '').trim() ? '계획서 본문을 조회하지 못했습니다. 실제 값을 입력해 주세요' : [2, 3].some(i => holdBack(i, pf[i])) ? '인원·예산은 실제 값을 입력해 주세요' : '계획서 값으로 먼저 채웠습니다');
     const evidHtml = () => {
       const extra = sources.filter(x => x.kind !== '선택한 계획서');
       return `<div class="rpt-sec-head"><h3>3. 확인한 자료</h3><span class="rpt-chip-note">${finding ? '<span class="spin"></span> 찾는 중' : extra.length ? `연결 자료 ${extra.length}건` : '계획서 기준'}</span></div>`
         + `<p class="rpt-scope">${esc(finding ? '결재문서·메일·지출결의서에서 실적 자료를 찾고 있습니다. 기다리지 않고 바로 적어도 됩니다.' : evidence.scope)}</p>`
-        + `<details class="rpt-det" open><summary>기준 계획서 · ${esc(plan.docNo || '번호 없음')}</summary><p>${esc(reading ? '연결한 계획서 본문을 읽는 중입니다…' : String(plan.body || '조회된 본문 없음').slice(0, 700))}</p></details>`
+        + `<details class="rpt-det" open><summary>기준 계획서 · ${esc(plan.docNo || '번호 없음')}</summary><p>${esc(reading ? '연결한 계획서 본문을 조회 중입니다…' : String(plan.body || '조회된 본문 없음').slice(0, 700))}</p></details>`
         + sources.map((x, i) => x.kind === '선택한 계획서' ? '' : `<details class="rpt-det"><summary>[${i + 1}] ${esc(x.title)}</summary><p class="rpt-det-meta">${esc([x.kind, x.docNo, x.match].filter(Boolean).join(' · '))}</p><p>${esc(x.excerpt || '확인 가능한 발췌 없음')}</p></details>`).join('')
-        + (!finding && extra.length === 0 ? '<p class="rpt-empty-note">계획서 밖의 실적 자료는 더 없었습니다. 실제 값을 직접 적어 주세요.</p>' : '');
+        + (!finding && extra.length === 0 ? '<p class="rpt-empty-note">계획서 밖의 실적 자료는 더 없었습니다. 실제 값을 직접 입력해 주세요.</p>' : '');
     };
     S.paletteOpen = true;
     ov.innerHTML = `<div class="modal" data-act="closeOverlay"><section class="dlg rpt-review" data-stop="1" role="dialog" aria-label="결과보고 검토">`
@@ -59,7 +59,7 @@
     const show = () => {
       if (!manual) body.value = model().text;
       const fromPlan = inputs.filter(x => x.dataset.fromPlan === '1').length;
-      status.textContent = (reading ? '계획서를 읽는 중 · ' : '') + (manual ? '직접 편집 중 · ' : '') + (manual && attached().length > 1 ? '붙임 줄은 직접 맞추세요 · ' : '') + (changed ? '실적 변경을 본문에 다시 반영하세요.' : ((fromPlan ? '계획서 값 그대로인 칸 '+fromPlan+'개 · ' : '') + '미입력 ' + inputs.filter(x => !x.value.trim()).length + '개 · 원문 대조 필요'));
+      status.textContent = (reading ? '계획서를 조회 중 · ' : '') + (manual ? '직접 편집 중 · ' : '') + (manual && attached().length > 1 ? '붙임 줄은 직접 맞추세요 · ' : '') + (changed ? '실적 변경을 본문에 다시 반영하세요.' : ((fromPlan ? '계획서 값 그대로인 칸 '+fromPlan+'개 · ' : '') + '미입력 ' + inputs.filter(x => !x.value.trim()).length + '개 · 원문 대조 필요'));
       const blanks = typeof R.draftBlankCount === 'function' ? R.draftBlankCount(body.value) : 0; if (blanks) status.textContent += ` · ○ ${blanks}곳을 실제 값으로 바꾸세요`;
     };
     // 단추([반영], AI 초안)로 채운 값도 적던 내용으로 본다: 뒤로 가기가 묻지 않고 닫지 않게(core/events.js overlayDiscardAsk)
@@ -105,7 +105,7 @@
       if (reading) await planReady;
       let lines, ov2; try { lines = await reportFileLines(file); ov2 = R.reportOverview(lines); } catch (e) { if (dlg.isConnected) fileNote.innerHTML = `<p class="rpt-ai-err">${esc(e.message || '보고서를 읽지 못했습니다.')} 지금 값은 그대로 두었습니다.</p>`; return; }
       if (!dlg.isConnected) return;
-      if (ov2.items.length < 3) { setAttach(file); fileNote.innerHTML = '<p class="rpt-ai-err">보고서에서 ‘사업 개요’의 항목을 찾지 못했습니다. 지금 값은 그대로 두었으니 직접 적어 주세요.</p>'; return; }
+      if (ov2.items.length < 3) { setAttach(file); fileNote.innerHTML = '<p class="rpt-ai-err">보고서에서 ‘사업 개요’의 항목을 찾지 못했습니다. 지금 값은 그대로 두었으니 직접 입력해 주세요.</p>'; return; }
       // 다른 사업의 보고서로 채우면 사실과 다른 기안이 되므로, 채우기 전에 묻는다.
       const alien = !R.reportMatchesPlan(plan.title, lines);
       if (alien && !force) {
@@ -177,7 +177,7 @@
       const asking = () => !!dlg.querySelector('.ov-discard'); // 뒤로 가기로 뜬 물음 줄이 있으면 공통 처리에 맡겨 두 번 묻지 않는다
       const requestClose = () => { if (asking()) { dlg.querySelector('.ov-discard [data-act="ovDiscardNo"]')?.focus(); return; } if (state() !== initial && !confirm('작성 중인 검토 내용이 사라집니다. 닫을까요?')) return; finish(null); };
       const submit = () => {
-        if (reading) { status.textContent = '연결한 계획서를 읽는 중입니다. 다 읽으면 반영할 수 있습니다.'; return; }
+        if (reading) { status.textContent = '연결한 계획서를 조회 중입니다. 조회가 끝나면 반영할 수 있습니다.'; return; }
         if (changed) { status.textContent = '본문을 재생성한 뒤 다시 검토하세요.'; return; }
         if (!title.value.trim() || !body.value.trim()) { status.textContent = '제목과 본문을 입력하세요.'; return; }
         const text = body.value.trim(), lines = text.split(/\r?\n/);

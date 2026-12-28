@@ -1,4 +1,4 @@
-// v1.82 홈 하루 띠(일정 그래프): 일정 0건이어도 띠를 그리고, 줄·빈 시간·고른 칸·다른 날 보기가 동작한다.
+// v1.82 홈 하루 띠(일정 그래프): 일정 0건이어도 띠를 그리고, 줄·가용 시간·고른 칸·다른 날 보기가 동작한다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -45,7 +45,7 @@ test('일정이 0건이어도 하루 띠를 그린다(v1.81의 한 줄 대신)',
   assert.match(h, /data-act="homeRailDay" data-v="1"/, '다음 날로 넘길 수 있다');
 });
 
-test('부서 사람은 띠의 줄로 보이고, 같은 내용의 자리 비움 글 줄은 뺀다', () => {
+test('부서 사람은 띠의 줄로 보이고, 같은 내용의 부재 글 줄은 뺀다', () => {
   const c = setup();
   c.R.teamHomeSummary = () => ({leave: [{name: '가나다', label: '연차', kind: 'leave', dept: ''}], trip: [{name: '라마바', label: '관외출장', kind: 'trip', time: '13:00~17:00', dept: ''}]});
   c.R.homeAwayLine = model.homeAwayLine;
@@ -67,7 +67,7 @@ test('같은 직원의 여러 부재를 한 줄에 표시하고, 직원 수와 �
   assert.equal((h.match(/title="가나다">가나다/g) || []).length, 1);
   assert.match(h, /data-tip="09:00~11:00 가나다 외출"/);
   assert.match(h, /data-tip="16:00~18:00 가나다 조퇴"/);
-  assert.match(h, /title="직원3"/, '처음부터 모두 보인다'); assert.match(h, /aria-expanded="true">4명만 보기</);
+  assert.match(h, /title="직원3"/, '처음부터 모두 보인다'); assert.match(h, /aria-expanded="true">4명만 표시</);
   c.acts.homeRailPeople(); const few = c.homeDashHtml(c.homeData());
   assert.match(few, /외 1명 모두 보기/); assert.doesNotMatch(few, /title="직원3"/);
 });
@@ -111,10 +111,10 @@ test('직원 시간표와 선택 상세는 부재·근무·혼합을 같은 이�
   ], trip: []});
   const d = c.homeData(), h = c.homeDashHtml(d);
   for (const [id, kind, tip] of [
-    ['a0.0', '자리 비움', '종일 가나다 연차'],
+    ['a0.0', '부재', '종일 가나다 연차'],
     ['a1.0', '근무', '09:00~12:00 라마바 휴일근무'],
     ['a1.1', '근무', '14:00~16:00 라마바 근무일대체'],
-    ['a2.0', '자리 비움·근무', '09:00~12:00 사아자 휴일근무 · 외출']
+    ['a2.0', '부재·근무', '09:00~12:00 사아자 휴일근무 · 외출']
   ]) {
     assert.ok(h.includes(`aria-label="${kind}, ${tip}`), tip);
     c.acts.homeRailSel(null, id);
@@ -124,22 +124,22 @@ test('직원 시간표와 선택 상세는 부재·근무·혼합을 같은 이�
   }
 });
 
-test('일정을 확인하지 못했으면 빈 시간을 만들지 않고, 확인된 0건은 기존대로 보인다', () => {
+test('일정을 확인하지 못했으면 가용 시간을 만들지 않고, 확인된 0건은 기존대로 보인다', () => {
   const gapUi = h => (h.match(/data-v="g\.\d+"/g) || []).length;
   const ok = setup(), okHtml = ok.homeDashHtml(ok.homeData());
-  assert.equal(gapUi(okHtml), 4, '확인된 0건에는 빈 시간이 보인다');
+  assert.equal(gapUi(okHtml), 4, '확인된 0건에는 가용 시간이 보인다');
   const unknown = setup();
   unknown.S.raw.data.schedule = undefined;
   const uh = unknown.homeDashHtml(unknown.homeData());
   assert.equal(gapUi(uh), 0);
-  assert.match(uh, /일정을 확인하지 못해 빈 시간을 계산하지 않았습니다/);
+  assert.match(uh, /일정을 확인하지 못해 가용 시간을 계산하지 않았습니다/);
   assert.doesNotMatch(uh, /근무 시간 안에 30분 넘게 빈 곳이 없습니다|이 시간 자원 예약/);
   const day = setup();
   day.GW = {scheduleRange: () => new Promise(() => {})};
   const d = day.homeData();
   day.acts.homeRailDay(null, '-1');
   const loading = day.homeDashHtml(d);
-  assert.equal(gapUi(loading), 0, '다른 날을 읽는 중에는 빈 시간이 없다');
+  assert.equal(gapUi(loading), 0, '다른 날을 읽는 중에는 가용 시간이 없다');
   assert.match(loading, /불러오는 중/);
 });
 
@@ -149,17 +149,17 @@ test('동명이인은 직원 번호가 다르면 서로 다른 줄에 표시한�
   assert.equal((c.homeDashHtml(c.homeData()).match(/title="가나다">가나다/g) || []).length, 2);
 });
 
-test('내 외출은 내 일정 줄에 그 시간으로 보이고, 빈 시간에서 빠진다(v1.83.2)', () => {
+test('내 외출은 내 일정 줄에 그 시간으로 보이고, 가용 시간에서 빠진다(v1.83.2)', () => {
   const rows = [{emp: 'me', name: '나', dept: '', date: '20261116', item: '외출', mine: true, info: {time: '14:00~15:00', place: '', reason: ''}}];
   const cal = buildTeamCalendar(rows, new Date('2026-11-16T09:00:00+09:00'));
   const c = setup([], {team: {202611: {busy: false, cal}}});
   const h = c.homeDashHtml(c.homeData());
   const lane = (h.match(/<div class="dr-lane dr-lane-m">[\s\S]*?<\/div><\/div>/) || [''])[0];
   assert.match(lane, /data-tip="14:00~15:00 외출"/);
-  assert.doesNotMatch(h, /data-tip="13:00~18:00 빈 시간"/);
+  assert.doesNotMatch(h, /data-tip="13:00~18:00 가용 시간"/);
 });
 
-test('칸·빈 시간을 고르면 자세히와 다음 동작이 붙고, 다시 누르면 닫힌다', () => {
+test('칸·가용 시간을 고르면 자세히와 다음 동작이 붙고, 다시 누르면 닫힌다', () => {
   const c = setup([{start: '202611171000', end: '202611171100', title: '주간 회의', allDay: false}]);
   const d = c.homeData();
   c.acts.homeRailDay(null, '1');
@@ -199,7 +199,7 @@ test('읽어 둔 범위 밖(지난날·먼 날)도 넘겨 보고, 그 달 일정
   h = c.homeDashHtml(d);
   assert.match(h, /27일 전/);
   assert.match(h, /data-tip="14:00~15:00 지난 회의"/);
-  assert.doesNotMatch(h, /남은 빈 시간|class="dr-gap/, '지난날에는 빈 시간을 보이지 않는다');
+  assert.doesNotMatch(h, /잔여 가용 시간|class="dr-gap/, '지난날에는 가용 시간을 보이지 않는다');
   c.homeRailPickDate('2026-11-16');
   assert.match(c.homeDashHtml(d), /class="dr-rel on"[^>]*>오늘</);
   c.acts.homeRailDay(null, '0');
@@ -223,7 +223,7 @@ test('일정 0건인데 띠에 근태(부재·근무) 줄이 있으면 빈 일�
   c.R.teamHomeSummary = () => ({leave: [{emp: '2', name: '라마바', label: '휴일근무', kind: 'ot', time: '09:00~12:00'}], trip: []});
   const h = c.homeDashHtml(c.homeData());
   assert.match(h, /aria-label="근무, 09:00~12:00 라마바 휴일근무/, '띠에는 근무 줄이 보인다');
-  assert.match(h, /조회된 그룹웨어 일정은 없고, 띠의 부재·근무는 직원 근태 기준입니다\./);
+  assert.match(h, /조회된 그룹웨어 일정은 없고, 일정 막대의 부재·근무는 직원 근태 기준입니다\./);
   assert.doesNotMatch(h, /조회된 그룹웨어 일정이 없습니다/);
 });
 

@@ -36,7 +36,7 @@
   async function mineSearchRun(kw) {
     try {
       if (typeof todoGwOk === 'function' && typeof todoLoad === 'function' && typeof TD === 'object' && !TD.list && todoGwOk()) await todoLoad();
-      return mineFind(kw) || {error: '할 일 목록을 아직 읽지 못해 찾지 못했습니다. 할 일 화면에서 새로 읽은 뒤 다시 찾아 주세요.'};
+      return mineFind(kw) || {error: '할 일 목록을 아직 조회하지 못해 찾지 못했습니다. 할 일 화면에서 새로 조회한 뒤 다시 찾아 주세요.'};
     } catch (e) { return {error: '할 일을 찾지 못했습니다: ' + String(e && e.message || e).slice(0, 80)}; }
   }
   const searchTotal = g => (g.reliableTotal === undefined ? g.total : g.reliableTotal) ?? null;
@@ -65,16 +65,16 @@
     const k1 = String(res?.keyword || s.kw || '').trim().split(/\s+/)[0] || '', md = d => String(d || '').slice(5, 10).replace('-', '/');
     const mineRow = x => {
       const late = !x.done && x.due && R.dday(x.due) < 0;
-      const bits = [x.done ? '완료' + (x.doneDate ? ' ' + md(x.doneDate) : '') : x.due ? '기한 ' + md(x.due) + (late ? ` · ${-R.dday(x.due)}일 지남` : '') : '기한 없음', x.readonly && x.by ? esc(x.by) + '님이 준 할 일' : '', x.plan ? '예산 계획' : '', x.snippet ? `${esc(x.hit)} · ${hl(x.snippet, k1)}` : ''].filter(Boolean);
-      return `<div class="row u-grid-template-columns-90px-1fr-auto" role="listitem" tabindex="0" data-act="mineOpen" data-id="${esc(x.id)}"><span class="bdg tag">${x.done ? '끝낸 일' : '할 일'}</span><div class="mn"><div class="t">${hl(x.title, k1)}</div><div class="fx">${bits.join(' · ')}</div></div><div class="w">${esc(md(x.done ? x.doneDate || x.due : x.due))}</div></div>`;
+      const bits = [x.done ? '완료' + (x.doneDate ? ' ' + md(x.doneDate) : '') : x.due ? '기한 ' + md(x.due) + (late ? ` · ${-R.dday(x.due)}일 경과` : '') : '기한 없음', x.readonly && x.by ? esc(x.by) + '님이 준 할 일' : '', x.plan ? '예산 계획' : '', x.snippet ? `${esc(x.hit)} · ${hl(x.snippet, k1)}` : ''].filter(Boolean);
+      return `<div class="row u-grid-template-columns-90px-1fr-auto" role="listitem" tabindex="0" data-act="mineOpen" data-id="${esc(x.id)}"><span class="bdg tag">${x.done ? '완료 업무' : '할 일'}</span><div class="mn"><div class="t">${hl(x.title, k1)}</div><div class="fx">${bits.join(' · ')}</div></div><div class="w">${esc(md(x.done ? x.doneDate || x.due : x.due))}</div></div>`;
     };
     const mineGroup = () => {
       const m = s.mineRes; if (!m) return '';
       const head = extra => `<h2>내 할 일 <span class="muted">${extra}</span></h2>`;
       if (m.error) return head('조회 실패') + `<div class="box errb">${esc(m.error)}</div>`;
       const shown = Math.min(m.items.length, s.mineShow || 8), more = shown < m.items.length;
-      const note = [m.stale ? '그룹웨어에서 새로 읽지 못해 저장해 둔 목록으로 찾았습니다.' : '', m.partial ? '그룹웨어 ToDo를 끝까지 읽지 못해 일부만 찾았을 수 있습니다.' : '', s.searchQuery?.from ? '내 할 일은 기간과 관계없이 찾습니다.' : ''].filter(Boolean).join(' ');
-      return head(m.total > shown ? `${m.total}건 중 ${shown}건 표시` : `${m.total}건`) + (m.total ? `<div class="list" role="list">${m.items.slice(0, shown).map(mineRow).join('')}</div>` + (more ? '<div class="acts ap-end"><button class="btn sm ghost" data-act="mineMore" data-auto-more="1">아래로 내리면 이어서 보입니다</button></div>' : '') : '<div class="muted">내 할 일(끝낸 일 포함)에서 결과 0건</div>') + (note ? `<p class="muted">${esc(note)}</p>` : '');
+      const note = [m.stale ? '그룹웨어에서 새로 조회하지 못해 저장해 둔 목록으로 찾았습니다.' : '', m.partial ? '그룹웨어 ToDo를 끝까지 읽지 못해 일부만 찾았을 수 있습니다.' : '', s.searchQuery?.from ? '내 할 일은 기간과 관계없이 찾습니다.' : ''].filter(Boolean).join(' ');
+      return head(m.total > shown ? `${m.total}건 중 ${shown}건 표시` : `${m.total}건`) + (m.total ? `<div class="list" role="list">${m.items.slice(0, shown).map(mineRow).join('')}</div>` + (more ? '<div class="acts ap-end"><button class="btn sm ghost" data-act="mineMore" data-auto-more="1">아래로 내리면 이어서 보입니다</button></div>' : '') : '<div class="muted">내 할 일(완료 업무 포함)에서 결과 0건</div>') + (note ? `<p class="muted">${esc(note)}</p>` : '');
     };
     // 일정은 그 일정의 주소가 있으면 원래 화면을 바로 연다(없으면 예전처럼 내용만 보인다).
     const row = (t, id, pill, title, desc, when, act = '') => `<div class="row ${S.sel && S.sel.type === 'search' && S.sel.item && (S.sel.item.docId || S.sel.item.uid || S.sel.item.id || S.sel.item.fileId) === id ? 'sel' : ''} u-grid-template-columns-90px-1fr-auto" role="listitem" tabindex="0" ${act || `data-act="selSearch" data-t="${t}" data-id="${esc(id)}"`}><span class="bdg tag">${esc(pill)}</span><div class="mn"><div class="t">${title}</div><div class="fx">${desc}</div></div><div class="w">${esc(when)}</div></div>`;
@@ -87,7 +87,7 @@
     return `${pgh('결재·메일', '결재문서·메일·할 일·일정을 한 번에 찾습니다')}
 <section class="card2 ap-search-box" aria-label="통합검색">
 <div class="bar"><input class="inp grow" id="sq" placeholder="검색어 (예: 월간업무보고, 문서번호, 사람 이름)" value="${esc(s.kw)}" aria-label="검색어"><select class="f" id="speriod" aria-label="기간">${[['', '전체 기간'], ['1', '최근 1개월'], ['3', '최근 3개월'], ['12', '최근 1년']].map(([v, n]) => `<option value="${v}" ${s.period === v ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="btn primary" data-act="doSearch" ${s.busy ? 'disabled' : ''}>${ic('search')}검색</button></div>
-<div class="bar u-mb-0"><span class="muted">찾을 곳</span><button class="chip ${mineOn(s) ? 'on' : ''}" data-act="stype" data-v="mine" aria-pressed="${mineOn(s)}">${mineOn(s) ? ic('check') : ''}내 할 일(끝낸 일 포함)</button>${types.map(k => `<button class="chip ${s.types.includes(k) ? 'on' : ''}" data-act="stype" data-v="${k}" aria-pressed="${s.types.includes(k)}">${s.types.includes(k) ? ic('check') : ''}${esc(searchTypeLabel(k))}</button>`).join('')}</div>
+<div class="bar u-mb-0"><span class="muted">찾을 곳</span><button class="chip ${mineOn(s) ? 'on' : ''}" data-act="stype" data-v="mine" aria-pressed="${mineOn(s)}">${mineOn(s) ? ic('check') : ''}내 할 일(완료 업무 포함)</button>${types.map(k => `<button class="chip ${s.types.includes(k) ? 'on' : ''}" data-act="stype" data-v="${k}" aria-pressed="${s.types.includes(k)}">${s.types.includes(k) ? ic('check') : ''}${esc(searchTypeLabel(k))}</button>`).join('')}</div>
 </section>
 ${busy}
 <p class="muted">계정에 보이는 그룹웨어 검색 색인 기준입니다. 결과가 없어도 권한 밖이거나 색인에 없는 자료의 존재 여부는 확인할 수 없습니다. 내 할 일은 이 비서가 읽어 둔 그룹웨어 ToDo에서 찾습니다.</p>

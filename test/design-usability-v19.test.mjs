@@ -21,7 +21,7 @@ test('주간 초안 기간: 오늘보다 뒤의 날짜는 지난해로 본다(1�
   assert.equal(p.ageDays, 10); assert.equal(p.stale, true);
 });
 
-test('머리글 종은 통합알림 팝업을 열고, 숫자도 통합알림의 안 읽음 수다', () => {
+test('머리글 종은 통합알림 팝업을 열고, 숫자도 통합알림의 미확인 수다', () => {
   assert.match(handlerSource(), /case 'menuBell': if \(S\.menuOpen === 'bell'\) closeOverlay\(\); else \{ closeOverlay\(\); openMenu\('bell', el\); \}/);
   const head = read('wc/core/views.js');
   assert.match(head, /ntfUnread\(\)/);
@@ -54,7 +54,7 @@ test('일정 목록은 앞으로 7일의 직원 휴가·출장도 날짜순으�
   const src = read('wc/schedule/calendar.js');
   assert.match(src, /teamSoon/);
   assert.match(src, /\[\.\.\.teamRows, \.\.\.upcoming\.map/);
-  assert.doesNotMatch(src, /다가오는 일정이 없습니다/);
+  assert.doesNotMatch(src, /예정 일정정이 없습니다/);
 });
 
 test('자동화 켜기 스위치는 24px 이상, 좁은 화면 머리글은 한 줄', () => {
@@ -90,9 +90,9 @@ test('v1.10.0: 메뉴로 화면을 바꾸면 포커스를 같은 메뉴에 돌�
 
 test('v1.10.0: 홈 오른쪽 묶음 제목은 h3, 예산 빼기 버튼은 무엇을 빼는지 읽히고 24px', () => {
   const home = read('wc/home/home-view.js');
-  assert.match(home, /<h3 class="hm-card-k hm-today-k">챙겨 둘 것<\/h3>/);
+  assert.match(home, /<h3 class="hm-card-k hm-today-k">유의 사항<\/h3>/);
   assert.match(read('wc/settings/automation.js'), /<h3 class="hm-card-k">자동화<\/h3>/);
-  assert.match(read('wc/budget/budget.js'), /style="height:24px;width:24px;margin-left:2px" data-act="bUnpin"[^>]*관심 사업에서 빼기'\)\}"/);
+  assert.match(read('wc/budget/budget.js'), /style="height:24px;width:24px;margin-left:2px" data-act="bUnpin"[^>]*관심 사업에서 제외'\)\}"/);
 });
 
 test('v1.10.0: 통합알림 원문을 열면 종 숫자에서 바로 빠진다', () => {
@@ -138,7 +138,7 @@ test('v1.11.1: 연속 처리 안내는 위쪽 알림이 아니라 진행 막대�
   assert.doesNotMatch(s, /toast\('연속 처리: 그룹웨어 원래 화면에서/);
   assert.match(s, /원래 화면에서 처리한 뒤 초록 버튼을 누르면 처리됐는지 확인합니다/);
 });
-test('v1.12.0 실제 실행 점검: 결과보고 검토 본문 칸, 자동 기입 뒤 입력 중 표시, 제목 다시 읽기', () => {
+test('v1.12.0 실제 실행 점검: 결과보고 검토 본문 칸, 자동 기입 뒤 입력 중 표시, 제목 다시 조회', () => {
   assert.match(read('wc.css'), /\.wc \.dlg\.rpt-review textarea#rptBody\{min-height:clamp\(300px,48vh,600px\);height:auto\}/);
   const de = read('wc/drafting/draft-engine.js');
   assert.match(de, /function showDraftReport\(title, steps, notes = \[\]\) \{\n    if \(typeof markPaneDirty === 'function'\)/);
@@ -158,7 +158,7 @@ test('v1.12.0 실제 실행 점검: 출장·휴가 준비는 같은 기간의 �
 test('v1.12.0: 날짜를 물은 내 근태 신청 질문은 그날 것부터 답한다', () => {
   const t = read('wc/chat/tools-more.js');
   assert.match(t, /name: 'list_my_requests'[\s\S]*?run: async \(a, ctx\) =>/);
-  assert.match(t, /에 올린 내 근태 신청은 없습니다\./);
+  assert.match(t, /에 제출한 내 근태 신청은 없습니다\./);
 });
 test('v1.12.2: 결과보고는 계획서의 기록물철을 이어받고, 제목 칸은 떠날 때까지 입력해 그룹웨어가 읽게 한다', () => {
   const de = read('wc/drafting/draft-engine.js');
@@ -173,7 +173,7 @@ test('v1.13.0 계획 이행: 숫자→같은 목록, 버튼 이름, 빈 상태 �
   assert.match(hv, /picked\?\.type === 'mail' \? '메일 읽기'/);
   assert.match(hv, /현재 확인된 내 일 없음/);
   assert.match(hv, /hhmm\(S\.lastRefresh\)\) \+ ' 조회 기준 · '/);
-  // 같은 것을 가리키는 숫자는 같은 원천(메뉴와 홈의 안 읽은 메일)
+  // 같은 것을 가리키는 숫자는 같은 원천(메뉴와 홈의 미확인 메일)
   assert.match(hv, /out\.unread = mailSnapshot\(\)\.unread;/);
   assert.match(read('wc/core/views.js'), /ml = mailSnapshot\(\)\.unread;/);
   assert.match(read('wc/core/overlays.js'), /new MutationObserver\(\(\) => \{ if \(ovEl\.childElementCount\) return;/);

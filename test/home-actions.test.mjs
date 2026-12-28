@@ -10,20 +10,20 @@ import {outlookNewsParse, outlookNewsFromGov} from '../src/live/outlook-model.mj
 const read = p => readFileSync(new URL('../src/live/' + p, import.meta.url), 'utf8');
 const strip = o => JSON.parse(JSON.stringify(o));
 
-test('이어서 볼 일: 그룹웨어 급함 → 개인 기한 지남 → 개인 오늘 → 그룹웨어 나머지, 먼저 할 일은 뺀다', () => {
+test('이어서 볼 일: 그룹웨어 급함 → 개인 기한 경과 → 개인 오늘 → 그룹웨어 나머지, 우선 처리은 뺀다', () => {
   const gw = [{key: 'c', title: '확인', state: 'check'}, {key: 'u2', title: '급함 늦은 기한', state: 'urgent', deadline: '12-24'}, {key: 'u1', title: '급함', state: 'urgent', deadline: '12-23'}, {key: 'w', title: '대기', state: 'wait'}];
   const late = [{id: 'l1', title: '지남', due: '2026-12-17'}], today = [{id: 't1', title: '오늘', due: '2026-12-22'}];
   const f = model.homeFollowUps({gw, late, today, skip: 'gw:u1', max: 10});
-  assert.deepEqual(f.rows.map(x => x.id), ['u2', 'l1', 't1', 'c']); // 기다리는 일(wait)은 할 일이 아니다
+  assert.deepEqual(f.rows.map(x => x.id), ['u2', 'l1', 't1', 'c']); // 대기 업무(wait)은 할 일이 아니다
   assert.equal(f.more, 0);
   const cut = model.homeFollowUps({gw, late, today, skip: 'my:l1', max: 2});
   assert.deepEqual(cut.rows.map(x => x.id), ['u1', 'u2']); assert.equal(cut.more, 2);
-  assert.equal(model.homeNextAction(gw).key, 'u1', '먼저 할 일과 같은 순서');
+  assert.equal(model.homeNextAction(gw).key, 'u1', '우선 처리 업무와 같은 순서');
   assert.deepEqual(strip(model.homeFollowUps({})), {rows: [], more: 0});
 });
 
 test('기한 문구는 며칠 지났는지·남았는지를 한 번만 적는다', () => {
-  assert.equal(model.homeDueText('2026-12-17', '2026-12-22'), '기한 12/17(목) · 5일 지남');
+  assert.equal(model.homeDueText('2026-12-17', '2026-12-22'), '기한 12/17(목) · 5일 경과');
   assert.equal(model.homeDueText('2026-12-22', '2026-12-22'), '기한 12/22(화) · 오늘까지');
   assert.equal(model.homeDueText('2027-01-02', '2026-12-31'), '기한 1/2(토) · 2일 남음');
   assert.equal(model.homeDueText('', '2026-12-22'), '');
@@ -49,14 +49,14 @@ test('오늘 현황: 내 외출은 그룹웨어 일정으로 세지 않고 내 �
   assert.match(c.homeCoreHtml(d), /오늘 그룹웨어 일정 1건 · 내 근태 1건/);
 });
 
-test('먼저 할 일(개인): 홈에서 바로 완료·내일로, 이어서 볼 일은 여러 건', () => {
+test('우선 처리(개인): 홈에서 바로 완료·내일로, 이어서 볼 일은 여러 건', () => {
   const c = setup(); c.TD = {};
   const my = (id, due, x = {}) => ({id, title: '할 일 ' + id, due, canProgress: true, ...x});
   c.personalHomeDue = () => ({known: true, text: '', late: [my('a', '2026-12-17'), my('b', '2026-12-18')], today: [my('c', '2026-12-22')]});
   c.mine = [{key: 'g', title: '자료 요청', state: 'check', headline: '메일'}];
   const h = c.homeFirstHtml(c.homeData());
   assert.match(h, /data-act="homeTd" data-v="done" data-id="a"/); assert.match(h, /data-act="homeTd" data-v="later" data-id="a"/);
-  assert.match(h, /기한 12\/17\(목\) · 5일 지남/);
+  assert.match(h, /기한 12\/17\(목\) · 5일 경과/);
   assert.deepEqual([...h.matchAll(/hm-next-r" data-act="(\w+)" data-(?:id|v)="(\w+)"/g)].map(m => m[1] + ':' + m[2]), ['tdSel:b', 'tdSel:c', 'homeNext:g']);
   c.personalHomeDue = () => ({known: true, text: '', late: [my('r', '2026-12-17', {readonly: true, canProgress: false})], today: []});
   assert.doesNotMatch(c.homeFirstHtml(c.homeData()), /data-act="homeTd"/, '바꿀 수 없는 할 일에는 단추를 두지 않는다');

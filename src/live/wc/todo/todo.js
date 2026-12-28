@@ -103,7 +103,7 @@
   const todoNorm = x => { const t = R.tdFromGw(x); if (!t.mine || t.project) { t.meta = {}; t.readonly = true; } return t; };
   const todoFind = id => (TD.list || []).find(t => t.id === id);
   const todoErr = e => { const m = String((e && e.message) || e || ''); return m.length > 120 ? m.slice(0, 120) + '…' : m; };
-  const todoFail = (e, h) => (e && e.code === 'UNKNOWN' ? '통신 오류 또는 응답 지연으로 반영됐는지 확인하지 못했습니다. 새로 읽은 목록을 먼저 확인해 주세요.' : `${h}: ${todoErr(e)}`);
+  const todoFail = (e, h) => (e && e.code === 'UNKNOWN' ? '통신 오류 또는 응답 지연으로 반영됐는지 확인하지 못했습니다. 새로 조회한 목록을 먼저 확인해 주세요.' : `${h}: ${todoErr(e)}`);
   const todoYmd = iso => String(iso || '').replace(/-/g, '');
 
   // 날짜 칸은 모든 화면이 함께 쓰는 날짜 고르기(57번 조각)를 쓴다. 값은 ISO, 버튼에는 날짜와 요일.
@@ -186,7 +186,7 @@
     if (dday === false) todoDdayMarkSeen(id, (due !== undefined ? due : t.due) || ''); // 저장 뒤 다시 읽을 때 자동 켜기가 되켜지 않게 먼저 적는다
     const end = typeof usageTask === 'function' ? usageTask('todo') : null, fileCount = files?.length || removeSns?.length ? Number(t.files || 0) - (removeSns?.length || 0) + (files?.length || 0) : undefined;
     try { await GW.todoUpdate(id, patch, patch.contents !== undefined ? {base: t.contents} : {}); if (due !== undefined && due !== (t.due || '') && typeof planForget === 'function') planForget('todo:' + id); /* 저장된 뒤에만: 옮겨 둔 보드 칸보다 새 기한을 따른다 */ if (rateChg) { await GW.todoSetProgress(id, Number(rate)); doneToo(); } const read = await todoLoad({force: true}); if (end) end(todoReadBack(read, id, {title, due, start, contents: patch.contents, imp: impChg ? impWant : undefined, rate: rateChg ? rate : undefined, dday, manHour, files: fileCount})); return {ok: true}; }
-    catch (e) { if (end) end(todoTaskErr(e)); logError('todo.save', e.message); await todoLoad({force: true}); return {ok: false, conflict: e && e.code === 'CONFLICT', text: e && e.code === 'CONFLICT' ? '그 사이 다른 PC나 모바일에서 이 할 일이 바뀌었습니다. 새로 읽은 내용을 확인하고 다시 고쳐 주세요.' : todoFail(e, '그룹웨어에 저장하지 못했습니다')}; }
+    catch (e) { if (end) end(todoTaskErr(e)); logError('todo.save', e.message); await todoLoad({force: true}); return {ok: false, conflict: e && e.code === 'CONFLICT', text: e && e.code === 'CONFLICT' ? '그 사이 다른 PC나 모바일에서 이 할 일이 바뀌었습니다. 새로 조회한 내용을 확인하고 다시 수정해 주세요.' : todoFail(e, '그룹웨어에 저장하지 못했습니다')}; }
   }
   // 완료를 바꾸는 모든 화면(목록·일괄·보드·마무리·대화)이 지나는 길. src: 함께 완료로 표시한 메일·공지 키(되돌리기를 두는 쪽이 자기 항목에 적는다).
   // rate: 완료를 되돌릴 때 돌아갈 진행률(1~99). 저장하는 사이 계정이 바뀌면 stale 을 돌려주고 뒤처리를 하지 않는다.
@@ -320,8 +320,8 @@
   }
 
   // ---------- 화면 ----------
-  const TODO_PRIMARY_FILTERS = [['open', '남은 일'], ['due', '오늘·지난 기한'], ['late', '지연'], ['doing', '진행'], ['todo', '예정'], ['done', '끝낸 일'], ['all', '전체']];
-  const TODO_EXTRA_FILTERS = [['important', '중요도 있음'], ['mine-other', '받은 ToDo'], ['plan', '예산 계획'], ['repeat', '반복']];
+  const TODO_PRIMARY_FILTERS = [['open', '남은 일'], ['due', '오늘·기한 경과'], ['late', '지연'], ['doing', '진행'], ['todo', '예정'], ['done', '완료 업무'], ['all', '전체']];
+  const TODO_EXTRA_FILTERS = [['important', '중요도 있음'], ['mine-other', '배정받은 ToDo'], ['plan', '예산 계획'], ['repeat', '반복']];
   const TODO_FILTERS = [...TODO_PRIMARY_FILTERS, ...TODO_EXTRA_FILTERS];
   function todoFiltered(skip = {}) {
     const q = TD.q.trim().toLowerCase(), t0 = today();
@@ -345,7 +345,7 @@
       }
     });
   }
-  const todoDdayText = due => { const n = R.dday(due); return n === 0 ? '오늘' : n < 0 ? `${-n}일 지남` : `D-${n}`; };
+  const todoDdayText = due => { const n = R.dday(due); return n === 0 ? '오늘' : n < 0 ? `${-n}일 경과` : `D-${n}`; };
   const todoMd = iso => iso ? iso.slice(5).replace('-', '/') : '';
   const todoPeriod = t => t.start && t.due && t.start !== t.due ? `${todoMd(t.start)}~${todoMd(t.due)}` : todoMd(t.due);
   const todoImpBadge = t => t.imp && t.imp !== '0' ? `<span class="td-imp-b td-imp-${esc(t.imp)}">${esc(R.tdImpLabel(t.imp))}</span>` : '';
@@ -377,7 +377,7 @@
     const quick = typeof todoQuickLinksHtml === 'function' ? todoQuickLinksHtml(t) : '', pp = typeof R.tdPeople === 'function' ? R.tdPeople(t.meta) : [], ppNow = pp.find(p => !p.at);
     const sub = [
       st === 'doing' ? todoProg(t) : '',
-      t.readonly ? `<span class="td-meta-tag">${esc(t.creatorName || '다른 사람')}님이 준 ToDo${t.projectName ? ' · ' + esc(t.projectName) : ''}</span>` : '',
+      t.readonly ? `<span class="td-meta-tag">${esc(t.creatorName || '다른 사람')}님이 배정한 ToDo${t.projectName ? ' · ' + esc(t.projectName) : ''}</span>` : '',
       rp ? `<span class="td-meta-tag">${ic('refresh')}${esc(R.tdRepeatLabel(rp))}</span>` : '',
       b && b.c ? `<span class="td-meta-tag">예산 ${esc(b.n || b.c)} ${won(b.a)}원${b.st === 'done' ? ' · 집행 완료' : ''}</span>` : '',
       pp.length ? `<span class="td-meta-tag">관계자 ${pp.filter(p => p.at).length}/${pp.length}${ppNow ? ` · ${esc(ppNow.name)} 차례` : ' 확인'}</span>` : '',
@@ -398,7 +398,7 @@
   function todoListHtml() {
     if (!TD.list) {
       const error = TD.err || (!todoGwOk() && '그룹웨어에 연결하지 못했습니다. 화면을 연 뒤 다시 읽어 주세요.');
-      return error ? `<div class="empty" role="alert"><div class="ill">${ic('alert')}</div><b>그룹웨어 ToDo를 읽지 못했습니다</b>${esc(error)}<div class="acts"><button class="btn primary" data-act="tdReload">다시 읽기</button></div></div>` : `<div class="list" aria-busy="true" aria-label="개인 할 일 불러오는 중">${'<div class="sk row"></div>'.repeat(4)}</div>`;
+      return error ? `<div class="empty" role="alert"><div class="ill">${ic('alert')}</div><b>그룹웨어 ToDo를 조회하지 못했습니다</b>${esc(error)}<div class="acts"><button class="btn primary" data-act="tdReload">다시 조회</button></div></div>` : `<div class="list" aria-busy="true" aria-label="개인 할 일 불러오는 중">${'<div class="sk row"></div>'.repeat(4)}</div>`;
     }
     if (TD.view === 'chain' && typeof todoChainHtml === 'function') return todoChainHtml();
     if (TD.view === 'route' && typeof todoRouteHtml === 'function') return todoRouteHtml();
@@ -406,8 +406,8 @@
     if (TD.view === 'timeline' && typeof todoTimelineHtml === 'function') return todoTimelineHtml(list);
     if (!list.length) {
       const incomplete = TD.cached || TD.complete === false || TD.err;
-      const title = incomplete ? '전체 목록을 확인할 수 없습니다' : !TD.list.length ? '개인 할 일이 없습니다' : TD.q.trim() || TD.imp !== 'all' || TD.kind || TD.biz ? '조건에 맞는 개인 할 일이 없습니다' : TD.filter === 'open' ? '남은 개인 할 일이 없습니다' : TD.filter === 'done' ? '선택한 기간에 끝낸 개인 할 일이 없습니다' : '현재 조건에 맞는 개인 할 일이 없습니다';
-      const hint = incomplete ? '새로 읽어 최신 목록을 확인하세요.' : TD.list.length ? '조건을 바꿔 보세요.' : '위 칸에 쓰고 Enter를 누르세요.';
+      const title = incomplete ? '전체 목록을 확인할 수 없습니다' : !TD.list.length ? '개인 할 일이 없습니다' : TD.q.trim() || TD.imp !== 'all' || TD.kind || TD.biz ? '조건에 맞는 개인 할 일이 없습니다' : TD.filter === 'open' ? '미완료 개인 할 일이 없습니다' : TD.filter === 'done' ? '선택한 기간에 완료한 개인 할 일이 없습니다' : '현재 조건에 맞는 개인 할 일이 없습니다';
+      const hint = incomplete ? '새로 조회해 최신 목록을 확인하세요.' : TD.list.length ? '조건을 바꿔 보세요.' : '위 칸에 쓰고 Enter를 누르세요.';
       return `<div class="empty" role="status"><div class="ill">${ic(incomplete ? 'alert' : 'check')}</div><b>${title}</b>${hint}</div>`;
     }
     // v1.151 100건(묶음별 80건)을 넘으면 말없이 잘리던 것을, 아래로 내리면 100건씩 이어서 보이게 했다(끝낸 일 '전체' 기간 등).
@@ -425,9 +425,9 @@
   function todoRefreshList() { if (S.view === 'mytodo' && typeof riverWait === 'function' && riverWait()) return; const el = $('#tdList'); if (el) el.innerHTML = todoListHtml(); else if (S.view === 'today' && S.todoSrc !== 'gw' && typeof refreshQueue === 'function') refreshQueue(); const b = $('#tdBatch'); if (b) b.innerHTML = todoBatchHtml(); const st = $('#tdStatus'); if (st) st.innerHTML = todoStatusHtml(); }
   function todoStatusHtml() {
     const parts = [];
-    if (TD.busy) parts.push('<span class="spin"></span> 그룹웨어 ToDo를 읽는 중…');
-    else if (TD.at) parts.push(`그룹웨어 ToDo ${esc(new Date(TD.at).toLocaleTimeString('ko-KR', {timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}))} 기준${TD.cached ? ' (지난번에 읽은 목록)' : ''}`);
-    if (TD.err && TD.list) parts.push(`<span class="err">새로 읽지 못했습니다: ${esc(TD.err)}</span>`);
+    if (TD.busy) parts.push('<span class="spin"></span> 그룹웨어 ToDo를 조회 중…');
+    else if (TD.at) parts.push(`그룹웨어 ToDo ${esc(new Date(TD.at).toLocaleTimeString('ko-KR', {timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}))} 기준${TD.cached ? ' (이전 조회 목록)' : ''}`);
+    if (TD.err && TD.list) parts.push(`<span class="err">새로 조회하지 못했습니다: ${esc(TD.err)}</span>`);
     if (!TD.complete) parts.push('<span class="err">그룹웨어가 목록 일부만 돌려줬습니다</span>');
     if (TD.notice) parts.push(esc(TD.notice));
     return parts.join(' · ');
@@ -441,16 +441,16 @@
     if (TD.biz) out.push(['biz', R.tdBizShort(TD.bizName || '고른 사업', 16)]);
     if (TD.imp !== 'all') out.push(['imp', '중요도 ' + name(R.TD_IMPS, TD.imp)]);
     if (TD.sort !== 'smart') out.push(['sort', name(R.TD_SORTS, TD.sort)]);
-    if (TD.doneSpan !== 'month') out.push(['doneSpan', '끝낸 일 ' + name(TODO_SPANS, TD.doneSpan)]);
+    if (TD.doneSpan !== 'month') out.push(['doneSpan', '완료 업무 ' + name(TODO_SPANS, TD.doneSpan)]);
     return out;
   }
   function todoFilterBtnHtml() {
     const n = todoFilterChips().length;
-    return `<button type="button" class="btn sm${TD.fOpen ? ' on' : ''}" data-act="tdFilterOpen" aria-expanded="${!!TD.fOpen}" aria-controls="tdFilterBox">${ic('sliders')}거르기${n ? ` <span class="c">${n}</span>` : ''}</button>`;
+    return `<button type="button" class="btn sm${TD.fOpen ? ' on' : ''}" data-act="tdFilterOpen" aria-expanded="${!!TD.fOpen}" aria-controls="tdFilterBox">${ic('sliders')}필터${n ? ` <span class="c">${n}</span>` : ''}</button>`;
   }
   function todoFilterPanelHtml() {
     const chips = todoFilterChips();
-    const row = chips.length ? `<div class="bar td-chips" role="group" aria-label="고른 조건">${chips.map(([k, n]) => `<button type="button" class="td-chip" data-act="tdUnfilter" data-v="${k}" aria-label="조건 풀기: ${esc(n)}">${esc(n)}${ic('x')}</button>`).join('')}${chips.length > 1 ? '<button type="button" class="linkbtn" data-act="tdUnfilter" data-v="all">모두 풀기</button>' : ''}</div>` : '';
+    const row = chips.length ? `<div class="bar td-chips" role="group" aria-label="고른 조건">${chips.map(([k, n]) => `<button type="button" class="td-chip" data-act="tdUnfilter" data-v="${k}" aria-label="조건 해제: ${esc(n)}">${esc(n)}${ic('x')}</button>`).join('')}${chips.length > 1 ? '<button type="button" class="linkbtn" data-act="tdUnfilter" data-v="all">전체 해제</button>' : ''}</div>` : '';
     if (!TD.fOpen) return row;
     const s = TD.list ? R.tdSummary(TD.list) : null, sc = TD.list ? R.tdStateCounts(TD.list) : null;
     const filtBtn = ([k, n]) => {
@@ -458,7 +458,7 @@
       return [k, n, c === '' ? undefined : c];
     };
     const filt = TODO_PRIMARY_FILTERS.filter(([k]) => k !== 'late' || sc?.late > 0 || TD.filter === 'late').map(filtBtn);
-    return `<div class="td-fbox" id="tdFilterBox" role="group" aria-label="할 일 거르기"><div class="td-frow"><span class="td-ql">상태</span>${segBar('상태별 거르기', 'tdFilter', filt, TD.filter)}</div>${typeof todoKindBarHtml === 'function' ? todoKindBarHtml() : ''}<div class="td-frow"><span class="td-ql">그 밖</span>${segBar('속성별 거르기', 'tdFilter', TODO_EXTRA_FILTERS.map(filtBtn), TD.filter)}<label class="td-sel">정렬 <select class="inp" id="tdSort">${R.TD_SORTS.map(([v, n]) => `<option value="${v}" ${TD.sort === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label class="td-sel">중요도 <select class="inp" id="tdImpF"><option value="all">모두</option>${R.TD_IMPS.map(([v, n]) => `<option value="${v}" ${TD.imp === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label class="td-sel">끝낸 일 <select class="inp" id="tdDoneSpan">${TODO_SPANS.map(([v, n]) => `<option value="${v}"${TD.doneSpan === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div></div>${row}`;
+    return `<div class="td-fbox" id="tdFilterBox" role="group" aria-label="할 일 필터"><div class="td-frow"><span class="td-ql">상태</span>${segBar('상태별 필터', 'tdFilter', filt, TD.filter)}</div>${typeof todoKindBarHtml === 'function' ? todoKindBarHtml() : ''}<div class="td-frow"><span class="td-ql">그 밖</span>${segBar('속성별 필터', 'tdFilter', TODO_EXTRA_FILTERS.map(filtBtn), TD.filter)}<label class="td-sel">정렬 <select class="inp" id="tdSort">${R.TD_SORTS.map(([v, n]) => `<option value="${v}" ${TD.sort === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label class="td-sel">중요도 <select class="inp" id="tdImpF"><option value="all">모두</option>${R.TD_IMPS.map(([v, n]) => `<option value="${v}" ${TD.imp === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label class="td-sel">완료 업무 <select class="inp" id="tdDoneSpan">${TODO_SPANS.map(([v, n]) => `<option value="${v}"${TD.doneSpan === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div></div>${row}`;
   }
   function todoQuickPlan() {
     const raw = (($('#tdQuick') || {}).value || '').trim();
@@ -495,8 +495,8 @@
     const s = TD.list ? R.tdSummary(TD.list) : null, list = !['chain', 'route', 'timeline'].includes(TD.view); // 움직이는 보기에서는 추가 줄을 접어 그림이 바로 보이게 한다
     const legacy = todoLegacy();
     const wrapN = TD.list ? R.tdWrapUp(TD.list).length : 0;
-    return `${pgh('할 일', s ? `${TD.cached || TD.complete === false || TD.err ? '조회된 ' : ''}미완료 ${s.total}건${s.late ? ` · 지난 기한 ${s.late}` : ''}${s.today ? ` · 오늘 ${s.today}` : ''}` : '', `${typeof todoFixBtnHtml === 'function' ? todoFixBtnHtml() : ''}<button class="btn sm ${wrapN ? '' : 'ghost'}" data-act="tdWrap">${ic('clock')}퇴근 전 마무리${wrapN ? ` ${wrapN}` : ''}</button><button class="btn sm" data-act="tdReload" aria-label="그룹웨어 ToDo 새로 읽기">${ic('refresh')}새로 읽기</button>`)}
-<div class="bar td-top">${list && typeof todoSrcSeg === 'function' ? todoSrcSeg() : ''}<label for="tdQ" class="vh">할 일 찾기</label><input class="inp" id="tdQ" placeholder="찾기(제목·메모·준 사람)" value="${esc(TD.q)}" style="width:190px">${TD.view === 'route' ? '' : todoFilterBtnHtml()}${list ? '' : `<button class="btn sm" data-act="tdNew">${ic('plus')}새 할 일</button>`}<span class="muted td-status" id="tdStatus" role="status">${todoStatusHtml()}</span></div>
+    return `${pgh('할 일', s ? `${TD.cached || TD.complete === false || TD.err ? '조회된 ' : ''}미완료 ${s.total}건${s.late ? ` · 기한 경과 ${s.late}` : ''}${s.today ? ` · 오늘 ${s.today}` : ''}` : '', `${typeof todoFixBtnHtml === 'function' ? todoFixBtnHtml() : ''}<button class="btn sm ${wrapN ? '' : 'ghost'}" data-act="tdWrap">${ic('clock')}퇴근 전 마무리${wrapN ? ` ${wrapN}` : ''}</button><button class="btn sm" data-act="tdReload" aria-label="그룹웨어 ToDo 새로 고침">${ic('refresh')}새로 고침</button>`)}
+<div class="bar td-top">${list && typeof todoSrcSeg === 'function' ? todoSrcSeg() : ''}<label for="tdQ" class="vh">할 일 찾기</label><input class="inp" id="tdQ" placeholder="찾기(제목·메모·배정자)" value="${esc(TD.q)}" style="width:190px">${TD.view === 'route' ? '' : todoFilterBtnHtml()}${list ? '' : `<button class="btn sm" data-act="tdNew">${ic('plus')}새 할 일</button>`}<span class="muted td-status" id="tdStatus" role="status">${todoStatusHtml()}</span></div>
 ${list ? `<div class="bar td-add${TD.addOpen ? ' open' : ''}"><label for="tdQuick" class="vh">새 할 일</label><input class="inp grow" id="tdQuick" placeholder="${esc(typeof todoQuickPlaceholder === 'function' ? todoQuickPlaceholder() : '할 일을 쓰고 Enter')}" title="날짜를 쓰지 않으면 오늘 기한이며 '11/24~11/28'·'!긴급'을 함께 쓸 수 있습니다." autocomplete="off"><span class="td-add-x">${todoDateField('tdQuickDue', today(), '기한')}</span><label for="tdQuickImp" class="vh">중요도</label><select class="inp td-add-x" id="tdQuickImp" aria-label="중요도">${R.TD_IMPS.slice().reverse().map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select><button class="btn primary" data-act="tdAdd">${ic('plus')}추가</button><button type="button" class="btn td-add-more" data-act="tdAddMore" aria-expanded="${!!TD.addOpen}">${TD.addOpen ? '접기' : '더 보기'}</button><button class="btn td-add-x" data-act="tdNew">자세히</button><button class="btn td-add-x" data-act="tdBulk">여러 개</button>${typeof getPendingPlansList === 'function' ? `<button class="btn td-add-x" data-act="tdReportOpen" title="결과보고가 없는 내 계획서를 찾아 할 일로 만듭니다">${ic('doc')}결과보고 찾기</button>` : ''}<span class="muted td-add-hint" id="tdAddHint">${esc(todoAddHintText())}</span></div>
 <div class="bar td-qk" id="tdQuickKind">${typeof todoQuickKindHtml === 'function' ? todoQuickKindHtml() : ''}</div>` : ''}
 ${legacy.length ? `<div class="box warn td-legacy">이 PC에만 저장된 예전 할 일 ${legacy.length}건이 있습니다. 그룹웨어 ToDo로 옮기면 다른 PC와 모바일에서도 보입니다. <button class="btn sm primary" data-act="tdMigrate">그룹웨어 ToDo로 옮기기</button> <button class="btn sm ghost" data-act="tdMigrateSkip">옮기지 않고 지우기</button></div>` : ''}

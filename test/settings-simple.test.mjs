@@ -29,7 +29,7 @@ function world(settings, {answer = true, saveOk = true} = {}) {
   return {S, log, ...ctx.api, setAccount: k => { ctx.currentKey = k; }};
 }
 const titles = html => [...html.matchAll(/<div class="si-t"><b>([^<]+)<\/b>/g)].map(m => m[1]);
-const BASIC = ['글자 크기', '글꼴', '화면 색', '처음 열 화면', '근무 시간', '근태 일정 표시 부서', '급한 일 알림', '내가 맡은 문서 업무'];
+const BASIC = ['글자 크기', '글꼴', '화면 색', '처음 열 화면', '근무 시간', '근태 일정 표시 부서', '긴급 업무 알림', '내 담당 문서 업무'];
 
 test('기본 화면에는 여덟 항목만 있고 상세 구역·찾기·관리 단추가 없다', () => {
   const html = world({}).vSettings();
@@ -73,16 +73,16 @@ test('다른 화면의 단추로 연 상세 설정은 저장하지 않고 다음
   w.setAccount('other'); w.settingsTitleClick(); assert.equal(w.settingsAdv(), false, '누른 횟수도 이어지지 않는다');
 });
 
-test('기본 화면에서도 전에 바꾼 상세 설정과 목록에서 뺀 항목을 알린다', async () => {
+test('기본 화면에서도 전에 변경한 상세 설정과 목록에서 뺀 항목을 알린다', async () => {
   const w = world({autoUpdate: false, homeHide: ['chat', 'news'], mute: [{t: 'key', v: 'a', label: '주간 식단'}]});
   const html = w.vSettings();
-  assert.match(html, /전에 바꾼 설정 2개가 적용 중입니다/); assert.match(html, /홈에 보일 구역, 자동 업데이트/);
-  assert.match(html, /목록에서 뺀 것:[\s\S]*주간 식단[\s\S]*data-act="delRule"/);
+  assert.match(html, /전에 변경한 설정 2개가 적용 중입니다/); assert.match(html, /홈에 보일 구역, 자동 업데이트/);
+  assert.match(html, /목록 제외 항목:[\s\S]*주간 식단[\s\S]*data-act="delRule"/);
   await w.settingsSecDefaults('hidden');
-  assert.doesNotMatch(w.vSettings(), /전에 바꾼 설정/);
-  assert.doesNotMatch(world({}).vSettings(), /전에 바꾼 설정/);
+  assert.doesNotMatch(w.vSettings(), /전에 변경한 설정/);
+  assert.doesNotMatch(world({}).vSettings(), /전에 변경한 설정/);
   const own = world({attBinders: ['인사팀'], density: 'compact'});
-  assert.match(own.vSettings(), /전에 바꾼 설정 1개/, '근태 신청 창에서 바꾸는 기록물철은 세지 않는다');
+  assert.match(own.vSettings(), /전에 변경한 설정 1개/, '근태 신청 창에서 바꾸는 기록물철은 세지 않는다');
   await own.settingsSecDefaults('hidden'); assert.deepEqual(plain(own.S.settings.attBinders), ['인사팀']); assert.equal(own.S.settings.density, 'normal');
 });
 

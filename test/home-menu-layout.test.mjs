@@ -9,22 +9,22 @@ const read = f => readFileSync(new URL('../src/live/' + f, import.meta.url), 'ut
 
 test('근태 한 줄: 확인하지 못한 값은 확인 불가로 남기고, 근무일이 아니면 출퇴근을 말하지 않는다', () => {
   // v1.25: 출근 지문이 없으면 말하지 않고, 출근 뒤 지난 시간은 nowMin으로 센다(홈에서 30초마다 다시 셈)
-  assert.equal(home.homeAttendanceLine({come: '08:52', leave: '', remaining: '6일', check: 0, nowMin: 14 * 60 + 2}).text, '출근 08:52 · 출근 후 5시간 10분 · 남은 연차 6일');
+  assert.equal(home.homeAttendanceLine({come: '08:52', leave: '', remaining: '6일', check: 0, nowMin: 14 * 60 + 2}).text, '출근 08:52 · 출근 후 5시간 10분 · 잔여 연차 6일');
   assert.equal(home.homeAttendanceLine({come: '08:52', leave: '', remaining: '6일'}).live, true);
-  assert.equal(home.homeAttendanceLine({come: '', leave: '', remaining: '6일', nowMin: 600}).text, '남은 연차 6일', '출근 기록 없음은 쓰지 않는다');
+  assert.equal(home.homeAttendanceLine({come: '', leave: '', remaining: '6일', nowMin: 600}).text, '잔여 연차 6일', '출근 기록 없음은 쓰지 않는다');
   assert.equal(home.homeAttendanceLine({come: '', leave: '', remaining: null, nowMin: 470, hours: '09:00~18:00'}).text, '근무 시간 09:00~18:00', 'v1.81: 출근 전에도 줄이 비지 않는다');
   assert.equal(home.homeAttendanceLine({come: '08:52', remaining: null, nowMin: 600, hours: '09:00~18:00'}).text, '출근 08:52 · 출근 후 1시간 8분');
   // v1.81 제목 한 문장과 예산 줄
-  assert.equal(home.homeHeadline({overdue: 2, urgent: 3, total: 5}).text, '기한 지난 일 2건이 있습니다');
-  assert.equal(home.homeHeadline({urgent: 1, total: 4}).text, '바로 처리할 일 1건이 있습니다');
-  assert.equal(home.homeHeadline({personalLate: 2, total: 2}).text, '기한 지난 개인 할 일 2건이 있습니다');
+  assert.equal(home.homeHeadline({overdue: 2, urgent: 3, total: 5}).text, '기한 경과 일 2건이 있습니다');
+  assert.equal(home.homeHeadline({urgent: 1, total: 4}).text, '즉시 처리 업무 1건이 있습니다');
+  assert.equal(home.homeHeadline({personalLate: 2, total: 2}).text, '기한 경과 개인 할 일 2건이 있습니다');
   assert.equal(home.homeHeadline({total: 4, taskGaps: true}).tone, 'warn');
   assert.equal(home.homeHeadline({}).text, '지금 처리할 일이 없습니다');
   assert.equal(home.homeHeadline({total: 1, personalToday: 4}).text, '처리·확인할 일 5건이 있습니다 (그룹웨어 1 · 개인 오늘 마감 4)');
   assert.equal(home.homeHeadline({personalToday: 2}).text, '처리·확인할 일 2건이 있습니다 (개인 오늘 마감)');
-  assert.equal(home.homeAttendanceLine({remaining: null, nowMin: 18 * 60 + 33, hours: '09:00~18:00'}).text, '근무 시간 09:00~18:00 (끝남)');
+  assert.equal(home.homeAttendanceLine({remaining: null, nowMin: 18 * 60 + 33, hours: '09:00~18:00'}).text, '근무 시간 09:00~18:00 (종료)');
   assert.equal(home.homeAttendanceLine({remaining: null, nowMin: 600, hours: '09:00~18:00'}).text, '근무 시간 09:00~18:00');
-  assert.equal(home.homeHeadline({loading: true}).text, '그룹웨어 자료를 읽는 중입니다');
+  assert.equal(home.homeHeadline({loading: true}).text, '그룹웨어 자료를 조회 중입니다');
   const cards = home.homeBudgetCards([{project: 'A', rows: [{budget: 1000000, executed: 855000}]}], 93.2);
   const deadline = {phase: 'inner', label: '회계마감 12/15(화)까지 영업일 4일(오늘 포함)'};
   const line = home.homeBudgetLine({cards, money: home.homeMoneyShort, pct: x => x + '%', deadline});
@@ -34,13 +34,13 @@ test('근태 한 줄: 확인하지 못한 값은 확인 불가로 남기고, 근
   assert.match(home.homeBudgetLine({cards: home.homeBudgetCards([], 50)}).text, /관심 사업 없음/);
   assert.equal(home.homeBudgetLine({unknown: true}).tone, 'warn');
   assert.equal(home.homeAttendanceLine({come: '08:50', leave: '18:20', remaining: null}).text, '출근 08:50 · 퇴근 18:20 · 출근부터 9시간 30분');
-  assert.equal(home.homeAttendanceLine({error: true, remaining: ''}).text, '오늘 출퇴근 기록 확인 불가 · 남은 연차 확인 불가');
+  assert.equal(home.homeAttendanceLine({error: true, remaining: ''}).text, '오늘 출퇴근 기록 확인 불가 · 잔여 연차 확인 불가');
   const w = home.homeAttendanceLine({workday: false, remaining: '3일', check: 2});
-  assert.equal(w.text, '오늘은 근무일이 아닙니다 · 남은 연차 3일 · 확인할 근태 2건');
+  assert.equal(w.text, '오늘은 근무일이 아닙니다 · 잔여 연차 3일 · 확인할 근태 2건');
   assert.equal(w.tone, 'todo');
 });
 
-test('홈: 먼저 할 일 → 오늘 현황(핵심 4 줄) | 오른쪽 일정·참고, 비서 대화는 맨 아래', () => {
+test('홈: 우선 처리 → 오늘 현황(핵심 4 줄) | 오른쪽 일정·참고, 비서 대화는 맨 아래', () => {
   const hv = read('wc/home/home-view.js') + '\n' + read('wc/home/home-rail-view.js');
   const vHome = hv.slice(hv.indexOf('function vHome()'), hv.indexOf('function homeReplaceHtml'));
   assert.ok(vHome.indexOf('hm3-grid') < vHome.indexOf('hm3-chat'), '대화는 현황·일정 묶음 뒤에 온다');
@@ -51,9 +51,9 @@ test('홈: 먼저 할 일 → 오늘 현황(핵심 4 줄) | 오른쪽 일정·�
     assert.match(hv, new RegExp(`row\\('${v}'`), v + ' 줄');
     assert.ok(hv.includes(act), v + ' 주 동작');
   }
-  // 남은 연차는 근태 줄로, 부서 참고는 할 일로 옮겨 오른쪽에서 뺐다(숫자는 한 번만)
+  // 잔여 연차는 근태 줄로, 부서 참고는 할 일로 옮겨 오른쪽에서 뺐다(숫자는 한 번만)
   const dash = hv.slice(hv.indexOf('function homeDashHtml'), hv.indexOf('function homeRiskSig'));
-  assert.doesNotMatch(dash, /남은 연차 합계|sig\('ref'/);
+  assert.doesNotMatch(dash, /잔여 연차 합계|sig\('ref'/);
   assert.doesNotMatch(dash, /autoCardHtml|autoList/, 'v1.47: 자동화 카드는 홈에서 뺐다(관리는 설정)');
   // v1.81: 예산 합계는 다시 '오늘 현황' 넷째 줄(큰 숫자 대신 한 줄, 주 동작 '지출결의 준비'). 사업별 목록은 둘 이상일 때만 카드로.
   assert.match(hv, /row\('budget', '예산 집행'[\s\S]{0,120}data-act="openPay"/);
@@ -80,7 +80,7 @@ test('메뉴 안 탭: 결재·메일 / 찾기 / 설정 > 구글 연동, 달력 �
   assert.match(v, /p === 'settings' && allowed\('googleCalendar'\) && \(S\.view === 'gsync' \|\| .*settingsAdv\(\)/);
   assert.match(v, /tabOf\([^\n]*calSources\(\) : \['calendar', 'gcal'\], '달력'\)/);
   assert.match(v, /aria-label="달력 출처"/);
-  // 결재·메일 메뉴 숫자: 결재 대기와 안 읽은 메일(조회분)을 따로 쓴다
+  // 결재·메일 메뉴 숫자: 결재 대기와 미확인 메일(조회분)을 따로 쓴다
   assert.match(v, /parts: \{ap, rec, ml\}/); // v1.106.9: 메뉴에는 합계 한 숫자, 종류별 건수는 펼침 목록과 말풍선
   assert.match(v, /subLink\('결재 대기'/);
   assert.match(v, /subLink\('메일', 'view', 'mail'/);

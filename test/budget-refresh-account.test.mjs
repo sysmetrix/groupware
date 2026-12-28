@@ -73,7 +73,7 @@ test('새 탭: 로그인 정보가 생긴 뒤 읽을 때는 빈 기본 설정이
 test('새 탭: 로그인 정보가 아직 없으면(NOT_LOGGED_IN) 오류로 멈추지 않고 다시 읽는다', async () => {
   const ctx = firstLoadCtx({keys: ['default', '202030'], collect: (opt, n) => { if (n === 1) { const e = new Error('그룹웨어에 로그인되어 있지 않습니다.'); e.code = 'NOT_LOGGED_IN'; throw e; } return {principal: {empSeq: '202030'}}; }});
   await ctx.refresh({silent: true});
-  assert.match(ctx.S.error, /기다리는 중/);
+  assert.match(ctx.S.error, /대기 중/);
   assert.equal(ctx.calls.logged.length, 0, '기다리는 동안은 오류 기록을 남기지 않는다');
   assert.equal(ctx.calls.timers.length, 1);
   ctx.next(); // 그 사이 그룹웨어가 로그인 정보를 적었다

@@ -37,5 +37,5 @@
     try { r = await todoSave(id, {memo: t.memo, meta: {...t.meta, pp: R.tdPeopleCheck(t.meta.pp, i, !p.at)}}); } finally { todoPpBusy = ''; }
     if (S.view === 'mytodo' && TD.view === 'chain' && $('#tdList')) { htmlSet($('#tdList'), todoListHtml()); $(`#tdList [data-act="tdPpQuick"][data-id="${CSS.escape(id)}"][data-i="${i}"]`)?.focus({preventScroll: true}); }
     const now = todoFind(id), q = now && R.tdPeople(now.meta)[i], kept = !!q && q.name === p.name && !!q.at === !p.at; // 다시 읽은 목록에 남았을 때만 했다고 말한다
-    toast(!r || !r.ok ? (r && r.text) || '저장하지 못했습니다.' : kept ? `${todoPpWho(p)} 확인 표시를 ${p.at ? '풀었습니다' : '했습니다'}.` : '저장했지만 확인 표시가 남았는지 확인하지 못했습니다. 할 일을 새로 읽어 확인해 주세요.');
+    toast(!r || !r.ok ? (r && r.text) || '저장하지 못했습니다.' : kept ? `${todoPpWho(p)} 확인 표시를 ${p.at ? '풀었습니다' : '했습니다'}.` : '저장했지만 확인 표시가 남았는지 확인하지 못했습니다. 할 일을 새로 조회해 확인해 주세요.');
   };

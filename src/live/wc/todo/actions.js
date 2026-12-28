@@ -33,7 +33,7 @@
   // 개인 ToDo: 끝냄·다음 근무일로(기한이 오늘이거나 지난 것만). 건마다 결과를 세어 알리고, 성공한 것은 되돌릴 수 있다. 반복 ToDo의 끝냄은 다음 회차가 만들어지므로 되돌리지 않는다.
   HOME_ACTS.batchTdDone = async () => {
     const ts = multiTdIds().map(todoFind).filter(t => t && t.canProgress && !t.done);
-    if (!ts.length) { toast('끝낼 수 있는 개인 할 일이 없습니다.'); return; }
+    if (!ts.length) { toast('완료 처리할 수 있는 개인 할 일이 없습니다.'); return; }
     S.multi.clear(); refreshQueue(); if (typeof todoRefreshList === 'function') todoRefreshList();
     const ok = [], owner = currentKey; let text = '';
     for (const t of ts) { const rate = Number(t.rate) || 0, r = await todoToggle(t.id, true); if (currentKey !== owner) return; if (r.ok) ok.push({id: t.id, rate, src: r.src || [], rep: !!(t.meta && t.meta.rp)}); else text = r.text; }
@@ -46,7 +46,7 @@
     toastUndo(msg);
   };
   async function todoLaterRun(ts, skipped = 0) {
-    if (TD.laterBusy) { toast('앞의 할 일을 저장하는 중입니다. 저장이 끝난 뒤 다시 눌러 주세요.'); return; } TD.laterBusy = true;
+    if (TD.laterBusy) { toast('앞의 할 일을 저장하는 중입니다. 저장이 완료 후 다시 눌러 주세요.'); return; } TD.laterBusy = true;
     try {
       const tm = typeof todoLaterDay === 'function' ? todoLaterDay().due : todoAddDays(today(), 1), ok = [], owner = currentKey; let text = '';
       for (const t of ts) { const was = {id: t.id, due: t.due, start: t.start || ''}, r = await todoSave(t.id, todoLaterPatch(t, tm)); if (currentKey !== owner) return; if (r.ok) ok.push(was); else text = r.text; }
@@ -74,7 +74,7 @@
   HOME_ACTS.addTodo = (el) => { addTodoFromInput(); };
   HOME_ACTS.todoDel = (el) => { if (/^td\d+$/.test(el.dataset.id || '') && HOME_ACTS.tdDel) { HOME_ACTS.tdDel(el); return; } const t = S.todos.find(x => x.id === el.dataset.id); if (!t) return; pushUndo('할 일 삭제'); S.todos = S.todos.filter(x => x.id !== t.id); delete S.plan[`todo:${t.id}`]; saveLocal(); renderMain(); renderNav(); toastUndo(`"${t.title.slice(0, 20)}" 할 일을 지웠습니다.`); };
   HOME_ACTS.boardBy = (el, v) => { TD.boardBy = v === 'rate' ? 'rate' : 'plan'; todoPrefsSave(); renderMain(); root.querySelector(`[data-act="boardBy"][data-v="${TD.boardBy}"]`)?.focus(); };
-  HOME_ACTS.todoEdit = (el) => { if (/^td\d+$/.test(el.dataset.id || '') && typeof todoOpen === 'function') { todoOpen(el.dataset.id); return; } const t = S.todos.find(x => x.id === el.dataset.id); if (!t) return; (async () => { let values = [t.title, t.due || '']; while (true) { const v = await askForm({title: '할 일 고치기', fields: [{label: '할 일 내용', value: values[0]}, {label: '기한 (예: 11/20 또는 2026-11-20, 비우면 없음)', value: values[1]}]}); if (!v || !v[0]) return; const cur = S.todos.find(x => x.id === t.id); if (!cur) { toast('다른 탭에서 지워진 할 일입니다.'); return; } const due = parseDue(v[1]); if (due === null) { toast(dueError); values = v; continue; } pushUndo('할 일 수정'); cur.title = v[0]; cur.due = due; saveLocal(); renderMain(); renderNav(); toastUndo('할 일을 고쳤습니다.'); return; } })(); };
+  HOME_ACTS.todoEdit = (el) => { if (/^td\d+$/.test(el.dataset.id || '') && typeof todoOpen === 'function') { todoOpen(el.dataset.id); return; } const t = S.todos.find(x => x.id === el.dataset.id); if (!t) return; (async () => { let values = [t.title, t.due || '']; while (true) { const v = await askForm({title: '할 일 수정', fields: [{label: '할 일 내용', value: values[0]}, {label: '기한 (예: 11/20 또는 2026-11-20, 비우면 없음)', value: values[1]}]}); if (!v || !v[0]) return; const cur = S.todos.find(x => x.id === t.id); if (!cur) { toast('다른 탭에서 지워진 할 일입니다.'); return; } const due = parseDue(v[1]); if (due === null) { toast(dueError); values = v; continue; } pushUndo('할 일 수정'); cur.title = v[0]; cur.due = due; saveLocal(); renderMain(); renderNav(); toastUndo('할 일을 고쳤습니다.'); return; } })(); };
   HOME_ACTS.focusOpenGate = (el, v, e) => { if (S.focus) { const x = S.a.actions.find(a => a.key === S.focus.keys[S.focus.i]); S.focus.gate = false; if (x) { S.pane.url = x.url; renderPane(); } } };
   // 뒤로·앞으로(NAV_AT, core/views.js): 개인 ToDo의 목록·일정표, 보드를 나누는 기준. 되살릴 때는 저장해 둔 기본 보기를 바꾸지 않는다.
   if (typeof NAV_AT === 'object') Object.assign(NAV_AT, {mytodo: {at: () => TD.view || 'list', put: v => { TD.view = v; }}, board: {at: () => boardBy(), put: v => { TD.boardBy = v; }}});

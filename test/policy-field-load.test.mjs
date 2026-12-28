@@ -44,7 +44,7 @@ test('활용신청 전(403)·응답 모양 이상·연결 실패는 안내 문�
   const b = await make(() => ({body: {OpenAPI_ServiceResponse: {cmmMsgHeader: {errMsg: 'SERVICE_KEY_IS_NOT_REGISTERED_ERROR'}}}})).load('disabProg', 'KEY');
   assert.match(b.msg, /활용신청이 필요/);
   const c = await make(() => ({body: {unexpected: 1}})).load('localChild', 'KEY');
-  assert.equal(c.ok, false); assert.match(c.msg, /읽지 못했습니다/);
+  assert.equal(c.ok, false); assert.match(c.msg, /조회하지 못했습니다/);
   assert.equal((await make(() => ({error: '연결하지 못했습니다.'})).load('hpCenter', 'KEY')).msg, '연결하지 못했습니다.');
   assert.equal((await make(() => page([], 0)).load('nope', 'KEY')).ok, false);
 });

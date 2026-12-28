@@ -57,7 +57,7 @@
       const a = opts.find(o => o >= f.start), z = opts.findLast(o => o <= f.end);
       timeline.push({start: f.start, html: `<div class="trow"><span><b>${esc(f.start)}~${esc(f.end)}</b> · 비어 있음</span>${a < z ? `<button class="chip" data-act="resFree" data-s="${esc(a)}" data-e="${esc(z)}">이 시간으로 예약</button>` : '<span class="muted">30분 단위 선택 불가</span>'}</div>`});
     }
-    return `${!bookings.length ? '<p class="muted">예약이 없습니다</p>' : ''}${!free.length ? `<p class="muted">이 날은 빈 시간이 없습니다 (${wh.start}~${wh.end})</p>` : ''}${timeline.sort((a, b) => a.start.localeCompare(b.start)).map(x => x.html).join('')}`;
+    return `${!bookings.length ? '<p class="muted">예약이 없습니다</p>' : ''}${!free.length ? `<p class="muted">이 날은 가용 시간이 없습니다 (${wh.start}~${wh.end})</p>` : ''}${timeline.sort((a, b) => a.start.localeCompare(b.start)).map(x => x.html).join('')}`;
   }
 
   // 입력하는 동안 보여 줄 상태: 예약명 · 시간 순서 · 지난 시각 · 그날 예약과 겹침(화면이 읽은 예약 기준). 저장 직전 그룹웨어가 한 번 더 확인한다.
@@ -144,7 +144,7 @@
         ${when}
         <label class="res-f"><span>내용 <small class="muted">(선택)</small></span><input class="inp" id="resDesc" value="${esc(s.form.desc || '')}" placeholder="${appr ? '예) 행선지·목적 (승인 담당자가 봅니다)' : '예) 사용 목적'}" autocomplete="off"></label>
         <div class="res-act"><p id="resStatus" class="res-status res-${st.tone}" role="status" aria-live="polite">${st.tone === 'good' ? '✓ ' : st.tone === 'bad' ? '✗ ' : ''}${esc(st.text)}</p>
-          <button class="btn primary" id="resBookBtn" data-act="resBook" ${!st.ok || s.confirm ? 'disabled' : ''}>${s.confirm ? '예약을 올리는 중…' : appr ? '예약 신청 (승인 요청)' : '예약하기'}</button></div>
+          <button class="btn primary" id="resBookBtn" data-act="resBook" ${!st.ok || s.confirm ? 'disabled' : ''}>${s.confirm ? '예약을 신청하는 중…' : appr ? '예약 신청 (승인 요청)' : '예약하기'}</button></div>
         ${s.check && !s.check.ok ? `<div role="alert" class="box warn u-mt-10px">${s.check.errors.map(x => `<div>✗ ${esc(x)}</div>`).join('')}</div>` : ''}
         ${s.done ? `<div role="status" aria-live="polite" class="box tip u-mt-10px"><b>${esc(s.done.head)}</b> ${esc(s.done.text)}<div class="muted">${s.done.appr ? '승인되면 아래 내 예약 현황에서 ‘승인 완료’로 바뀝니다. ' : ''}변경·취소는 그룹웨어 자원 화면의 ‘나의예약현황’에서 합니다.</div></div>` : ''}
       </section>`;
@@ -164,8 +164,8 @@
           <button class="btn sm" data-act="resDay" data-v="0">오늘</button></span></div>
         ${resBoardHtml(s)}
         ${form}
-        <div class="card2"><div class="ct">이 날의 예약 시간표 <span class="muted">빈 시간 기준 ${resWh().start}~${resWh().end}</span></div>
-          ${err ? retry('예약 현황과 빈 시간을 확인할 수 없습니다', err) : bookings ? resTimeline(bookings, s.date, opts, me) : '<div class="muted" role="status">예약 현황을 조회하는 중입니다. 빈 시간을 조회하는 중입니다…</div>'}</div>
+        <div class="card2"><div class="ct">이 날의 예약 시간표 <span class="muted">가용 시간 기준 ${resWh().start}~${resWh().end}</span></div>
+          ${err ? retry('예약 현황과 가용 시간을 확인할 수 없습니다', err) : bookings ? resTimeline(bookings, s.date, opts, me) : '<div class="muted" role="status">예약 현황을 조회하는 중입니다. 가용 시간을 조회하는 중입니다…</div>'}</div>
         ${mineHtml}
         <h2>다가오는 예약 <span class="muted">${esc(sel ? sel.name : '')}${upcoming ? ` · ${upcoming.length}건${upcoming.length > 12 ? ' · 최대 12건 표시' : ''}` : ''}</span></h2>
         ${scoped && s.request.upFrom ? `<div class="muted">${ymdDash(s.request.upFrom)}~${ymdDash(s.request.upTo)}</div>` : ''}

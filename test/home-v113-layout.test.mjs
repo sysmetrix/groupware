@@ -6,7 +6,7 @@ import {homeGreeting, homeAttendanceLine, homeLeaveMonths} from '../src/live/hom
 import {outlookAdvice, outlookWeatherParse} from '../src/live/outlook-model.mjs';
 
 test('연장근무 중에는 인사가 "수고하셨습니다"가 아니다', () => {
-  assert.equal(homeGreeting({hour: 18, name: '가나', overtime: true}).title, '연장근무 중이시네요, 가나 님');
+  assert.equal(homeGreeting({hour: 18, name: '가나', overtime: true}).title, '연장근무 중입니다, 가나 님');
   assert.equal(homeGreeting({hour: 18, name: '가나'}).title, '수고하셨습니다, 가나 님');
 });
 
@@ -14,7 +14,7 @@ test('근태 줄: 승인 시간외 근무 중이면 종료 시각과 남은 시�
   const x = homeAttendanceLine({hours: '09:00~18:00', nowMin: 18 * 60 + 52, overtime: [{from: 1080, end: 1260}], remaining: null});
   assert.equal(x.text, '연장근무 21:00까지 2시간 8분 남음');
   const y = homeAttendanceLine({hours: '09:00~18:00', nowMin: 18 * 60 + 52, overtime: [{from: 1200, end: 1260}], remaining: null});
-  assert.equal(y.text, '근무 시간 09:00~18:00 (끝남)'); // 아직 시작 전인 시간외는 보이지 않는다
+  assert.equal(y.text, '근무 시간 09:00~18:00 (종료)'); // 아직 시작 전인 시간외는 보이지 않는다
   assert.equal(homeAttendanceLine({hours: '09:00~18:00', nowMin: 1139, overtime: [{from: 1080, end: 1140}], remaining: null}).text, '연장근무 19:00까지 1분 남음');
 });
 

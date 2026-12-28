@@ -76,7 +76,7 @@
   // ① 로컬 정리(외부 전송 없음) + ② AI 정리 확인 카드
   async function cuReadResult(x, allowMark) {
     const {det} = await cuLoad(x, allowMark);
-    if (!det || det.error) return {ok: false, text: `메일 본문을 읽지 못했습니다${det && det.error ? `(${cuCut(det.error, 80)})` : ''}. 메일 화면에서 직접 열어 주세요.`};
+    if (!det || det.error) return {ok: false, text: `메일 본문을 조회하지 못했습니다${det && det.error ? `(${cuCut(det.error, 80)})` : ''}. 메일 화면에서 직접 열어 주세요.`};
     const body = cuBodyText(det), files = cuFiles(det);
     const hl = R.mailHighlights(body), dls = R.extractAllDeadlines(body, new Date()).slice(0, 3), need = R.cuReplyNeed({subject: det.subject || x.title, text: body});
     cuSetFocus(x);
@@ -140,12 +140,12 @@
     let det = null, body = '';
     try { const r = await cuLoad(x, true); det = r.det && !r.det.error ? r.det : null; if (det) body = cuBodyText(det); } catch (e) { logError('cu.draftLoad', e.message); }
     const subject = (det && det.subject) || x.title || '';
-    const plain = why => ({via: 'plain', lines: R.cuPlainReply({subject, body}), note: `${why} 간결한 기본 문안을 넣었습니다. 괄호 안내를 지우고 내용을 적어 주세요.`});
+    const plain = why => ({via: 'plain', lines: R.cuPlainReply({subject, body}), note: `${why} 간결한 기본 문안을 넣었습니다. 괄호 안내를 지우고 내용을 입력해 주세요.`});
     if (!cuAiOk()) return plain('AI를 쓸 수 없어(연결 안 됨 또는 꺼짐)');
-    if (!body) return plain('메일 본문을 읽지 못해');
+    if (!body) return plain('메일 본문을 조회하지 못해');
     if (!asked && cuMode() === 'ask') {
       const to = typeof aiRecipient === 'function' ? aiRecipient(false, allow) : 'Google Gemini';
-      const ok = typeof confirmAct === 'function' ? await confirmAct(anchor, 'AI로 답장 초안 쓰기', `이 메일 한 통의 본문(이메일·전화·계좌 가림)을 ${to}로 보내 답장 초안을 만듭니다. 취소하면 보내지 않고 기본 문안을 넣습니다.`, 'AI 초안') : true;
+      const ok = typeof confirmAct === 'function' ? await confirmAct(anchor, 'AI로 답장 초안 작성', `이 메일 한 통의 본문(이메일·전화·계좌 가림)을 ${to}로 보내 답장 초안을 만듭니다. 취소하면 보내지 않고 기본 문안을 넣습니다.`, 'AI 초안') : true;
       if (!ok) return plain('AI 전송을 취소해');
     }
     const f = cuFocus(), asks = f && String(f.uid) === String(x.ref.uid) && f.ai ? f.ai.asks : [];
@@ -184,7 +184,7 @@
 
   chatRegisterTool({
     name: 'read_mail', label: '메일 읽고 정리', kind: 'read',
-    description: '받은 메일 한 통의 본문을 읽어 요청 문장·본문 기한·첨부·답장 필요 여부를 정리한다. 메일 내용·요청 사항·해야 할 일을 물을 때 쓴다. query는 메일 제목의 일부, index는 직전 목록의 순번. 안 읽은 메일은 사용자가 확인한 뒤에 읽는다.',
+    description: '받은 메일 한 통의 본문을 읽어 요청 문장·본문 기한·첨부·답장 필요 여부를 정리한다. 메일 내용·요청 사항·해야 할 일을 물을 때 쓴다. query는 메일 제목의 일부, index는 직전 목록의 순번. 미확인 메일은 사용자가 확인한 뒤에 읽는다.',
     params: {type: 'object', properties: {query: {type: 'string'}, index: {type: 'number'}, mail_key: {type: 'string'}}},
     run: async a => {
       if (!S.a || !S.raw) return chatNotReady();
@@ -197,13 +197,13 @@
       const cached = S.mailDet && S.mailDet[x.ref.uid] && !S.mailDet[x.ref.uid].error;
       if (cached || !rec || rec.seen) return cuReadResult(x, false);
       return {ok: true, text: `“${cuCut(x.title, 50)}” 메일을 읽을 준비가 되었습니다.`,
-        cards: [{type: 'confirm', variant: 'mail', risk: 'low', title: x.title || '(제목 없음)', badge: '안 읽음', badgeTone: 'todo', warn: '열면 읽음 처리 · 외부 AI 미전송', confirmLabel: '읽고 정리', cancelLabel: '닫기', onConfirm: async () => cuReadResult(x, true)}]};
+        cards: [{type: 'confirm', variant: 'mail', risk: 'low', title: x.title || '(제목 없음)', badge: '미확인', badgeTone: 'todo', warn: '열면 읽음 처리 · 외부 AI 미전송', confirmLabel: '읽고 정리', cancelLabel: '닫기', onConfirm: async () => cuReadResult(x, true)}]};
     },
   });
 
   chatRegisterTool({
-    name: 'plan_priorities', label: '먼저 할 일 정리', kind: 'read',
-    description: '지금 처리할 일 가운데 먼저 할 일 1~5개와 그 이유(기한·결재 차례·요청 메일)를 알려준다. "뭐부터 해야 해?", "제일 급한 거" 같은 질문에 쓴다.',
+    name: 'plan_priorities', label: '우선 처리 업무 정리', kind: 'read',
+    description: '지금 처리할 일 가운데 우선 처리 업무 1~5개와 그 이유(기한·결재 차례·요청 메일)를 알려준다. "뭐부터 해야 해?", "제일 급한 거" 같은 질문에 쓴다.',
     params: {type: 'object', properties: {n: {type: 'number'}}},
     run: async a => {
       if (!S.a) return chatNotReady();
@@ -215,13 +215,13 @@
       const pMd = d => String(d || '').slice(5).replace('-', '/');
       const pItems = pd ? [...pd.late, ...pd.today].map(t => ({key: 'td:' + t.id, td: t.id, title: t.title, state: t.due < today() ? 'overdue' : 'urgent', why: [t.due < today() ? `개인 ToDo · 기한 ${pMd(t.due)} 지남` : '개인 ToDo · 오늘 마감']})) : [];
       const hot = gwTop.filter(t => ['overdue', 'urgent'].includes(t.state)), top = [...hot, ...pItems, ...gwTop.filter(t => !hot.includes(t))].slice(0, n);
-      const pNote = pd && !pd.known ? '\n개인 ToDo는 아직 읽지 못해 빠졌을 수 있습니다.' : pd && pd.incomplete ? '\n개인 ToDo는 확인된 목록만 반영했습니다.' : '';
-      if (!top.length) return {ok: true, text: `지금 먼저 처리할 일이 없습니다. 기다리는 중인 일은 “기다리는 일 알려줘”로 볼 수 있습니다.${pNote}`, data: {count: 0, items: []}};
+      const pNote = pd && !pd.known ? '\n개인 ToDo는 아직 조회하지 못해 빠졌을 수 있습니다.' : pd && pd.incomplete ? '\n개인 ToDo는 확인된 목록만 반영했습니다.' : '';
+      if (!top.length) return {ok: true, text: `지금 먼저 처리할 일이 없습니다. 대기 중인 일은 “대기 업무 알려줘”로 볼 수 있습니다.${pNote}`, data: {count: 0, items: []}};
       const rest = Math.max(0, items.filter(x => x.state !== 'wait' && x.state !== 'info').length + pItems.length - top.length);
-      const text = `${top.length === 1 ? '가장 먼저 할 일입니다.' : `먼저 할 일 ${top.length}가지입니다.`}${rest ? ` 그 밖에 ${rest}건이 할 일 목록에 있습니다.` : ''}${pNote}`;
-      return {ok: true, text, llm: `먼저 할 일 ${top.length}건(개인 ToDo ${top.filter(t => t.td).length}건 포함)을 화면에 표시했습니다(제목은 외부로 보내지 않음).`,
+      const text = `${top.length === 1 ? '가장 우선 처리할 업무입니다.' : `우선 처리 업무 ${top.length}가지입니다.`}${rest ? ` 그 밖에 ${rest}건이 할 일 목록에 있습니다.` : ''}${pNote}`;
+      return {ok: true, text, llm: `우선 처리 업무 ${top.length}건(개인 ToDo ${top.filter(t => t.td).length}건 포함)을 화면에 표시했습니다(제목은 외부로 보내지 않음).`,
         data: {count: top.length, items: top.map(t => ({itemId: t.key, title: t.title, type: t.td ? 'todo' : (all.find(x => x.key === t.key) || {}).type || ''}))},
-        cards: [{type: 'list', title: '먼저 할 일', items: top.map((t, i) => ({title: `${i + 1}. ${t.title}`, sub: t.why.join(' · '), badge: t.td ? '개인' : STATE_NAME[t.state] || '', tone: t.state === 'overdue' || t.state === 'urgent' ? 'urgent' : 'todo', act: t.td ? {act: 'chatNav', v: 'mytodo|' + t.td} : {act: 'chatOpenItem', v: t.key}}))}]};
+        cards: [{type: 'list', title: '우선 처리 업무', items: top.map((t, i) => ({title: `${i + 1}. ${t.title}`, sub: t.why.join(' · '), badge: t.td ? '개인' : STATE_NAME[t.state] || '', tone: t.state === 'overdue' || t.state === 'urgent' ? 'urgent' : 'todo', act: t.td ? {act: 'chatNav', v: 'mytodo|' + t.td} : {act: 'chatOpenItem', v: t.key}}))}]};
     },
   });
 

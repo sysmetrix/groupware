@@ -24,7 +24,7 @@
     const grp = (label, ...items) => `<span class="mt-g" role="group" aria-label="${label}">${items.join('')}</span>`;
     const nav = mailNavAt(m.uid), step = (k, label) => btn('mailStep', label, '', k === 'prev' ? '목록에서 바로 위 메일을 엽니다' : '목록에서 바로 아래 메일을 엽니다', `data-v="${k}"${nav && nav[k] ? '' : ' disabled'}`);
     return `<div class="acts mail-tools" role="toolbar" aria-label="그룹웨어 메일 기능">${
-      grp('읽음 표시', btn('mailSeen', '읽음', '', '그룹웨어에 읽음으로 표시합니다', `data-v="seen"${m.seen ? ' disabled' : ''}`), btn('mailSeen', '안읽음', '', '그룹웨어에 안 읽음으로 되돌립니다', `data-v="unseen"${m.seen ? '' : ' disabled'}`))}${
+      grp('읽음 표시', btn('mailSeen', '읽음', '', '그룹웨어에 읽음으로 표시합니다', `data-v="seen"${m.seen ? ' disabled' : ''}`), btn('mailSeen', '안읽음', '', '그룹웨어에 미확인 상태로 되돌립니다', `data-v="unseen"${m.seen ? '' : ' disabled'}`))}${
       grp('지우기와 차단', orig('del', '', '그룹웨어의 삭제 확인창을 엽니다. 거기서 고르기 전에는 지워지지 않습니다'), orig('spam', '', '그룹웨어의 스팸신고 확인창을 엽니다'), orig('block', '', '보낸 사람을 수신차단할지 묻는 그룹웨어 확인창을 엽니다'))}${
       grp('정리', `<button type="button" class="btn sm" data-act="mailMove" data-uid="${u}" data-box="${b}" title="다른 메일함으로 옮깁니다" aria-haspopup="menu">이동${ic('chev')}</button>`, btn('mailFlag', flagged ? '중요 해제' : '중요', 'star', flagged ? '중요 표시를 지웁니다' : '중요 메일로 표시합니다', `data-v="${flagged ? 'unflag' : 'flag'}" aria-pressed="${flagged}"`))}${
       grp('내보내기', btn('mailPrint', '인쇄', '', '이 메일을 인쇄합니다'), btn('mailSave', 'PC에 저장', '', '메일 원본을 파일로 내려받습니다'), orig('exp', '', '그룹웨어의 내보내기 창을 엽니다'))}${
@@ -48,7 +48,7 @@
     if (c) { c.wasUnread = false; c.unreadSel = seen ? null : mailToolNow(uid) ? S.sel : sel; } // 기다리는 사이 다시 열었으면 지금 연 것을 기준으로
     if (S.view === 'mail') renderMain();
     if (mailToolNow(uid)) { renderPane(); $(`#ph [data-act="mailSeen"][data-v="${seen ? 'unseen' : 'seen'}"]`)?.focus(); }
-    toast(seen ? '읽음으로 표시했습니다.' : '안 읽음으로 되돌렸습니다.');
+    toast(seen ? '읽음으로 표시했습니다.' : '미확인 상태로 되돌렸습니다.');
   });
   HOME_ACTS.mailFlag = (el, v) => mailToolRun(el, async () => {
     const uid = el.dataset.uid, owner = currentKey, on = v === 'flag';
@@ -111,7 +111,7 @@
     let html;
     try {
       const list = (await GW.mailThread(uid)).filter(x => x.uid !== String(uid)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-      html = `<div class="box tip"><b>주고받은 메일</b> <span class="muted">${list.length}건</span>${list.map(x => `<div class="trow"><span><span class="bdg tag">${x.box === 'SENT' ? '보냄' : '받음'}</span> ${esc(x.subject || '(제목 없음)')} <span class="muted">(${esc(x.box === 'SENT' ? x.to : x.from)})</span></span><span class="muted nowrap">${esc(x.date.slice(0, 16))} <button class="btn sm ghost" data-act="selMail" data-uid="${esc(x.uid)}" data-box="${esc(x.box)}">열기</button></span></div>`).join('') || '<div class="muted u-mt-4px">이 메일 말고는 주고받은 메일이 없습니다.</div>'}</div>`;
+      html = `<div class="box tip"><b>주고받은 메일</b> <span class="muted">${list.length}건</span>${list.map(x => `<div class="trow"><span><span class="bdg tag">${x.box === 'SENT' ? '발신' : '수신'}</span> ${esc(x.subject || '(제목 없음)')} <span class="muted">(${esc(x.box === 'SENT' ? x.to : x.from)})</span></span><span class="muted nowrap">${esc(x.date.slice(0, 16))} <button class="btn sm ghost" data-act="selMail" data-uid="${esc(x.uid)}" data-box="${esc(x.box)}">열기</button></span></div>`).join('') || '<div class="muted u-mt-4px">이 메일 말고는 주고받은 메일이 없습니다.</div>'}</div>`;
     } catch (e) { html = `<div class="box warn" role="alert">주고받은 메일을 읽지 못했습니다: ${esc(e.message)}</div>`; }
     if (!mailToolNow(uid)) return;
     const now = $('#caseFlow'); if (now) { now.innerHTML = html; now.scrollIntoView({block: 'nearest'}); }

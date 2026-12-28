@@ -62,7 +62,7 @@
     } catch (e) {
       if (run !== NB.run) return;
       nameBlindOff(); NB.fail = true; logError('home.nameBlind', e.message);
-      toast('직원 명단을 읽지 못해 이름을 가리지 못했습니다. 지금은 이름이 그대로 보입니다.');
+      toast('직원 명단을 조회하지 못해 이름을 가리지 못했습니다. 지금은 이름이 그대로 보입니다.');
     }
     nameBlindPaint();
   }

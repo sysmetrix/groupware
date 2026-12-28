@@ -66,7 +66,7 @@ const mkLine = () => ({
   ],
 });
 
-test('B1: 홈 내 문서 결재 중은 전체 건수를 세고 그림에 없는 수를 밝히며, 읽는 중과 전체 실패를 구분한다', async () => {
+test('B1: 홈 내 문서 결재 중은 전체 건수를 세고 그림에 없는 수를 밝히며, 조회 중과 전체 실패를 구분한다', async () => {
   const docs = Array.from({length: 10}, (_, i) => mkGoing(i + 1));
   let lineCalls = 0;
   const {api} = routeCtx({
@@ -77,8 +77,8 @@ test('B1: 홈 내 문서 결재 중은 전체 건수를 세고 그림에 없는 
   // 1) 처음 그릴 때(아직 읽기 전): 구역을 없애지 않고 전체 10건과 읽는 중 표시
   const before = api.homeLiveHtml();
   assert.match(before, /내 문서 결재 중 10건/);
-  assert.match(before, /결재선을 읽는 중/);
-  assert.doesNotMatch(before, /결재선을 읽지 못했습니다/);
+  assert.match(before, /결재선을 조회 중/);
+  assert.doesNotMatch(before, /결재선을 조회하지 못했습니다/);
 
   // 2) 조회는 앞 8건만, 결과는 전체 10건 + 그림에 없는 문서 2건
   await api.todoRouteHomeLoad(() => {});
@@ -95,8 +95,8 @@ test('B1: 홈 내 문서 결재 중은 전체 건수를 세고 그림에 없는 
   await failRun.api.todoRouteHomeLoad(() => {});
   const failedHtml = failRun.api.homeLiveHtml();
   assert.match(failedHtml, /내 문서 결재 중 2건/);
-  assert.match(failedHtml, /결재선을 읽지 못했습니다/);
-  assert.doesNotMatch(failedHtml, /결재선을 읽는 중/);
+  assert.match(failedHtml, /결재선을 조회하지 못했습니다/);
+  assert.doesNotMatch(failedHtml, /결재선을 조회 중/);
 });
 
 test('B2: todo-route 재조회 실패 시 앞 자료를 유지하고 마지막 성공 KST 시각과 실패 안내를 보인다', async () => {
@@ -123,7 +123,7 @@ test('B2: todo-route 재조회 실패 시 앞 자료를 유지하고 마지막 �
   await new Promise(r => setTimeout(r, 10));
   assert.ok(api.TDR.err);
   const html = api.todoRouteHtml();
-  assert.match(html, /새로 읽지 못했습니다 · 10:15 기준/);
+  assert.match(html, /새로 조회하지 못했습니다 · 10:15 기준/);
 });
 
 function homeCtx({resItems = [], timeline = [], away = [], nowIso = '2026-12-27T01:30:00Z'} = {}) {
@@ -239,8 +239,8 @@ test('B5: 시간 띠는 현재 폭과 이동량(--w, --pan, --lw)을 반영해 �
   assert.match(rvSrc, /setProperty\('--lw'/, 'riverPan 에서 --lw 설정');
 });
 
-test('B6: 할 일 화면은 급한 일 N건으로 표시하고, 업무 흐름은 바로 처리에 개인 할 일이 섞이면 안내 줄에 밝힌다', () => {
-  // 1) home/today.js: '바로 처리 2건'
+test('B6: 할 일 화면은 긴급 업무 N건으로 표시하고, 업무 흐름은 즉시 처리에 개인 할 일이 섞이면 안내 줄에 밝힌다', () => {
+  // 1) home/today.js: '즉시 처리 2건'
   const c = {
     S: {
       view: 'today', todoSrc: 'all', todayTab: 'mine',
@@ -259,13 +259,13 @@ test('B6: 할 일 화면은 급한 일 N건으로 표시하고, 업무 흐름은
     queue: () => [],
     todoGwOk: () => true, getPendingPlansList: () => [],
     todoRow: () => '',
-    STATE_NAME: {urgent: '급함'}, STATE_GROUP: {urgent: '급한 일'}, BUCKET_NAME: {},
+    STATE_NAME: {urgent: '급함'}, STATE_GROUP: {urgent: '긴급 업무'}, BUCKET_NAME: {},
     $: () => null, root: {activeElement: null}, htmlSet() {}, renderNav() {}, renderHead() {},
   };
   vm.createContext(c);
   vm.runInContext(read('home/today.js') + '\nthis.html=vToday();', c);
-  assert.match(c.html, /급한 일 2건/);
-  assert.doesNotMatch(c.html, /바로 처리 2건/);
+  assert.match(c.html, /긴급 업무 2건/);
+  assert.doesNotMatch(c.html, /즉시 처리 2건/);
 
   // 2) monitor-model.mjs + monitor/monitor.js
   const items = MM.monItems({
@@ -296,7 +296,7 @@ test('B6: 할 일 화면은 급한 일 N건으로 표시하고, 업무 흐름은
   };
   vm.createContext(mc);
   vm.runInContext(read('monitor/monitor.js') + '\nthis.parts=monParts();', mc);
-  assert.match(mc.parts.lens, /바로 처리에 개인 할 일 1건 포함/);
+  assert.match(mc.parts.lens, /즉시 처리에 개인 할 일 1건 포함/);
 });
 
 test('B7: 할 일 전체·개인의 출처→추가 줄 순서와 단추 문구를 맞추고, 560px 이하 더 보기 토글과 고른 값 표시를 둔다', () => {
@@ -431,7 +431,7 @@ test('B2-1: 홈 내 문서 결재 중은 상신문서 범위를 밝히고, 첫 �
   const r3 = routeCtx({docs: doneOnly, total: 80, docLine: async () => mkLine()});
   const h3 = r3.api.homeLiveHtml();
   assert.match(h3, /최근 상신 문서 30건 중 0건/);
-  assert.doesNotMatch(h3, /없음|결재선을 읽지 못했습니다/);
+  assert.doesNotMatch(h3, /없음|결재선을 조회하지 못했습니다/);
 });
 
 test('B2-2: 저장된 결재선이 있어도 결재선 재조회 실패 시 가장 오래된 성공 시각(KST)과 실패 건수를 보인다', async () => {
@@ -454,12 +454,12 @@ test('B2-2: 저장된 결재선이 있어도 결재선 재조회 실패 시 가�
   api.todoRouteEnsure(true);
   await new Promise(r => setTimeout(r, 20));
   const routeHtml = api.todoRouteHtml();
-  assert.match(routeHtml, /결재선 2건은 새로 읽지 못했습니다 · 09:05 기준/);
+  assert.match(routeHtml, /결재선 2건은 새로 조회하지 못했습니다 · 09:05 기준/);
 
   // 홈 결재 진행
   await api.todoRouteHomeLoad(() => {});
   const homeHtml = api.homeLiveHtml();
-  assert.match(homeHtml, /결재선 2건은 새로 읽지 못했습니다 · 09:05 기준/);
+  assert.match(homeHtml, /결재선 2건은 새로 조회하지 못했습니다 · 09:05 기준/);
 });
 
 test('B2-3: 접힌 추가 줄 안내는 실제 저장 해석과 같고, 입력·복원·비우기·날짜만 고른 경우를 모두 맞춘다', async () => {

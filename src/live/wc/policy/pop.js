@@ -14,7 +14,7 @@
     const paint = () => { if (S.view === 'policy') renderMain(); };
     try {
       const d = await polFetch(POL_OD_DOC, 'json', 20000);
-      if (d.error) throw new Error('인구 자료 목록을 읽지 못했습니다: ' + d.error);
+      if (d.error) throw new Error('인구 자료 목록을 조회하지 못했습니다: ' + d.error);
       const list = R.policyOdMonths(d.body), prev = (p.cache.popx && p.cache.popx.months) || {}, have = R.policyPopMonths((polPopOk(p.cache.pop) || {}).bucheon, prev), want = R.policyPopWanted(list, have, 24), months = {...prev};
       let done = 0, fail = 0;
       p.cache.popx = {ok: true, months, sig: 'px0', at: Date.now(), total: want.length, done: 0, fail: 0}; // sig 가 다르면 중간에 끊겨도 다음에 이어 받는다

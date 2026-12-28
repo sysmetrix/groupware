@@ -51,7 +51,7 @@
       const waiting = !!(e && (e.code === 'APP_NOT_LOADED' || e.code === 'NOT_LOGGED_IN'));
       if (waiting && (S.notLoadedTries || 0) < 12) {
         S.notLoadedTries = (S.notLoadedTries || 0) + 1;
-        S.error = '그룹웨어 화면이 뜨기를 기다리는 중입니다. 잠시 뒤 다시 읽습니다.';
+        S.error = '그룹웨어 화면이 뜨기를 대기 중입니다. 잠시 뒤 다시 조회합니다.';
         setTimeout(() => { const k = getUserKey(); if (k === refreshOwner || refreshOwner === 'default') refresh({silent: true}); }, Math.min(2500 * S.notLoadedTries, 8000));
       } else if (!(waiting && S.notLoadedLogged)) {
         // 로그인이 풀려 화면이 안 뜨는 동안 자동 새로고침마다 같은 오류가 쌓이지 않게, 다시 읽기에 성공할 때까지 한 번만 남긴다.
@@ -65,7 +65,7 @@
     if (discarded) { render(); renderHead(); return; }
     if (announce) {
       const bad = S.raw && S.raw.status ? Object.entries(S.raw.status).filter(([, s]) => s && s.error).map(([k]) => k) : [];
-      toast(S.error ? '새로 고치지 못했습니다: ' + S.error : `최신 자료로 새로 고쳤습니다 · 내 할 일 ${mineVisible().length}건${bad.length ? ` · 읽지 못한 영역: ${bad.join(', ')}` : ''}`);
+      toast(S.error ? '새로 고치지 못했습니다: ' + S.error : `최신 자료로 새로 고쳤습니다 · 내 할 일 ${mineVisible().length}건${bad.length ? ` · 조회하지 못한 영역: ${bad.join(', ')}` : ''}`);
     }
     if (deferRender) { S.pendingRefresh = true; renderHead(); renderBand(); renderNav(); return; }
     render(); renderHead();
@@ -197,7 +197,7 @@
     if (S.budget && S.budget.refreshInvalidationPending) invalidateBudgetRefresh(true);
   }
   // ----- 내 일 / 참고 구분 (user rules on top of the analyzer's defaults) -----
-  const RULE_KIND = {myReceipt: '내 접수 대기', deptWaiting: '부서 접수 대기', distWaiting: '배부 대기', sendWaiting: '발송 대기', viewing: '열람문서', notice: '공지', mailShared: '받은 자료 메일', mailUnread: '안 읽은 메일', mailReply: '답장 확인 메일', mailAsk: '답장 기록이 없는 요청 메일', leave: '휴가 안내'};
+  const RULE_KIND = {myReceipt: '내 접수 대기', deptWaiting: '부서 접수 대기', distWaiting: '배부 대기', sendWaiting: '발송 대기', viewing: '열람문서', notice: '공지', mailShared: '받은 자료 메일', mailUnread: '미확인 메일', mailReply: '답장 확인 메일', mailAsk: '답장 기록이 없는 요청 메일', leave: '휴가 안내'};
   function senderOf(x) {
     if (x.type === 'mail') { const m = findMail(x.ref.box, x.ref.uid); return m ? m.from : ''; }
     if (x.type === 'doc') { const d = findDoc(x.ref.kind, x.ref.docId); return d ? (d.sendOrg || d.sender || d.drafter || '') : ''; }
@@ -265,7 +265,7 @@
         if (owner !== currentKey) return null;
         routingFailAt = Date.now();
         if (S.routing) S.routing = {...S.routing, failed: ['dist', 'dept']};
-        toast('배부·접수 이력을 읽지 못했습니다: ' + e.message);
+        toast('배부·접수 이력을 조회하지 못했습니다: ' + e.message);
       }
       return S.routing;
     })();

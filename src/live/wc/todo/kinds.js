@@ -19,7 +19,7 @@
     let bizs = R.tdBizList(inKind);
     if (TD.biz && !bizs.some(b => b.key === TD.biz)) bizs = [{key: TD.biz, name: TD.bizName || '', n: 0}, ...bizs];
     const shown = TD.bizAll ? bizs : bizs.slice(0, 8), more = bizs.length - shown.length;
-    const bz = bizs.length ? `<div class="td-bizrow" role="group" aria-label="사업·과업 거르기"><span class="td-ql">사업·과업</span>${shown.map(b => `<button type="button" class="td-bz${TD.biz === b.key ? ' on' : ''}" data-act="tdBiz" data-v="${esc(b.key)}" data-n="${esc(b.name)}" title="${esc(b.name)}" aria-pressed="${TD.biz === b.key}">${esc(R.tdBizShort(b.name, 16))}<span class="c">${b.n}</span></button>`).join('')}${more > 0 || TD.bizAll && bizs.length > 8 ? `<button type="button" class="td-bz ghost" data-act="tdBizMore" aria-expanded="${!!TD.bizAll}">${TD.bizAll ? '접기' : `외 ${more}곳`}</button>` : ''}</div>` : '';
+    const bz = bizs.length ? `<div class="td-bizrow" role="group" aria-label="사업·과업 필터"><span class="td-ql">사업·과업</span>${shown.map(b => `<button type="button" class="td-bz${TD.biz === b.key ? ' on' : ''}" data-act="tdBiz" data-v="${esc(b.key)}" data-n="${esc(b.name)}" title="${esc(b.name)}" aria-pressed="${TD.biz === b.key}">${esc(R.tdBizShort(b.name, 16))}<span class="c">${b.n}</span></button>`).join('')}${more > 0 || TD.bizAll && bizs.length > 8 ? `<button type="button" class="td-bz ghost" data-act="tdBizMore" aria-expanded="${!!TD.bizAll}">${TD.bizAll ? '접기' : `외 ${more}곳`}</button>` : ''}</div>` : '';
     return `<div class="td-frow"><span class="td-ql">종류</span><div class="td-ktabs" role="group" aria-label="업무 종류">${tabs}</div></div>${bz}`;
   }
   // 고른 사업의 진행 단계는 거르기를 접어도 목록 위에 남는다.
@@ -114,9 +114,9 @@ ${sug.length ? `<div class="td-kindrow td-bsug" aria-label="최근 사업·과�
     const rows = todoFixRows(), n = todoFixSel().length;
     box.innerHTML = rows.length ? rows.map(todoFixRowHtml).join('') : '<div class="td-bp-empty"><b>정리할 제목이 없습니다</b><span>모든 할 일이 이미 같은 모양입니다.</span></div>';
     const go = $('#tdFxGo'), cnt = $('#tdFxCnt');
-    if (go) { go.disabled = !n || !!TD.fix.busy; go.textContent = TD.fix.busy ? '바꾸는 중…' : n ? `${n}건 제목 바꾸기` : '바꿀 것을 고르세요'; }
+    if (go) { go.disabled = !n || !!TD.fix.busy; go.textContent = TD.fix.busy ? '바꾸는 중…' : n ? `${n}건 제목 변경` : '변경할 항목을 고르세요'; }
     if (cnt) cnt.textContent = `${rows.length}건 중 ${n}건 선택`;
-    const un = $('#tdFxUndo'); if (un) { const k = (store.get('tdTitleUndo', []) || []).length; un.hidden = !k; un.textContent = `방금 바꾼 ${k}건 되돌리기`; }
+    const un = $('#tdFxUndo'); if (un) { const k = (store.get('tdTitleUndo', []) || []).length; un.hidden = !k; un.textContent = `방금 변경한 ${k}건 되돌리기`; }
   }
   HOME_ACTS.tdFixOpen = () => {
     if (!TD.list) return;
@@ -126,14 +126,14 @@ ${sug.length ? `<div class="td-kindrow td-bsug" aria-label="최근 사업·과�
     TD.fix = {rows, busy: false};
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg td-fx-dlg" data-stop="1" role="dialog" aria-label="제목 정리"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
 <h2>제목 정리</h2><p class="muted td-bulk-help">할 일 제목을 <b>종류(사업·과업명) 세부</b> 모양으로 맞춥니다. 종류는 낱말로 짐작한 것이니 틀리면 바꾸세요. 짐작하지 못한 항목은 선택돼 있지 않습니다. 바꾸면 그룹웨어 ToDo의 제목이 실제로 바뀌며, 이전 제목은 되돌릴 수 있게 남깁니다.</p>
-<div class="td-fx-h"><span id="tdFxCnt" class="muted"></span><span class="sp"></span><button type="button" class="btn sm ghost" data-act="tdFxAll" data-v="1">모두 선택</button><button type="button" class="btn sm ghost" data-act="tdFxAll" data-v="0">모두 해제</button></div>
+<div class="td-fx-h"><span id="tdFxCnt" class="muted"></span><span class="sp"></span><button type="button" class="btn sm ghost" data-act="tdFxAll" data-v="1">전체 선택</button><button type="button" class="btn sm ghost" data-act="tdFxAll" data-v="0">전체 해제</button></div>
 <div id="tdFxBody" class="td-fx-body"></div>
-<div class="acts td-bulk-acts"><button type="button" class="btn ghost" id="tdFxUndo" data-act="tdFxUndo" hidden></button><span class="sp"></span><button class="btn" data-act="closeOverlay">닫기</button><button class="btn primary" id="tdFxGo" data-act="tdFxGo" disabled>바꿀 것을 고르세요</button></div></div></div>`;
+<div class="acts td-bulk-acts"><button type="button" class="btn ghost" id="tdFxUndo" data-act="tdFxUndo" hidden></button><span class="sp"></span><button class="btn" data-act="closeOverlay">닫기</button><button class="btn primary" id="tdFxGo" data-act="tdFxGo" disabled>변경할 항목을 고르세요</button></div></div></div>`;
     todoFixPaint();
   };
   const todoFixRecompute = i => { const r = todoFixRows()[i]; if (!r) return; r.title = R.tdTitleCompose({kind: r.kind, name: r.name, detail: r.detail}) || r.from; const p = $('#tdFxP' + i); if (p) { const same = r.title === r.from; p.textContent = r.title + (same ? ' (그대로)' : ''); p.className = same ? 'muted' : ''; } };
   HOME_ACTS.tdFxOn = (el, v) => { const r = todoFixRows()[Number(el.dataset.i)]; if (!r) return; r.on = !!el.checked; $('#tdFxR' + el.dataset.i)?.classList.toggle('on', r.on); todoFixPaint2(); };
-  const todoFixPaint2 = () => { const go = $('#tdFxGo'), cnt = $('#tdFxCnt'), n = todoFixSel().length; if (go && !TD.fix.busy) { go.disabled = !n; go.textContent = n ? `${n}건 제목 바꾸기` : '바꿀 것을 고르세요'; } if (cnt) cnt.textContent = `${todoFixRows().length}건 중 ${n}건 선택`; };
+  const todoFixPaint2 = () => { const go = $('#tdFxGo'), cnt = $('#tdFxCnt'), n = todoFixSel().length; if (go && !TD.fix.busy) { go.disabled = !n; go.textContent = n ? `${n}건 제목 변경` : '변경할 항목을 고르세요'; } if (cnt) cnt.textContent = `${todoFixRows().length}건 중 ${n}건 선택`; };
   HOME_ACTS.tdFxAll = (el, v) => { todoFixRows().forEach(r => { r.on = v === '1'; }); todoFixPaint(); };
   HOME_ACTS.tdFxKind = (el, v) => { const i = Number(el.dataset.i), r = todoFixRows()[i]; if (!r) return; r.kind = r.kind === v ? '' : v; if (r.kind && !r.on) r.on = true; todoFixRecompute(i); const row = $('#tdFxR' + i); if (row) { row.classList.toggle('on', r.on); const ck = row.querySelector('[data-act="tdFxOn"]'); if (ck) ck.checked = r.on; row.querySelectorAll('[data-act="tdFxKind"]').forEach(b => { const on = b.dataset.v === r.kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); } todoFixPaint2(); };
   // 이름·세부 입력(todoInput에서 부름): 모델만 고치고 다시 그리지 않는다(입력 중인 칸을 지키려고)
@@ -155,7 +155,7 @@ ${sug.length ? `<div class="td-kindrow td-bsug" aria-label="최근 사업·과�
     if (log.length) { try { store.set('tdTitleUndo', log.slice(0, 200)); } catch {} }
     await todoLoad({force: true});
     const live = typeof overlayLive !== 'function' || overlayLive(mark);
-    const msg = `제목 ${log.length}건을 바꿨습니다${failed.length ? ` · 못 바꾼 ${failed.length}건: ${failed.join(', ').slice(0, 80)}` : ''}.`;
+    const msg = `제목 ${log.length}건을 바꿨습니다${failed.length ? ` · 변경하지 못한 ${failed.length}건: ${failed.join(', ').slice(0, 80)}` : ''}.`;
     if (live) { TD.fix = null; closeOverlay(); }
     toast(msg);
   };

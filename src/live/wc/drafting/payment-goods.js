@@ -63,7 +63,7 @@
     const pend = R.pendingPayments(all);
     const miss = !!res && !!(res.errMsg || res.errors || res.left);
     const note = !res ? '<div class="muted" role="status"><span class="spin"></span> 새 문서 확인 중…</div>'
-      : miss ? `<div class="box warn" role="status">${res.errMsg ? `문서 목록을 읽지 못했습니다(${esc(res.errMsg)}). 전에 읽어 둔 ${all.length}건만 보입니다.` : `확인하지 못한 문서 ${(res.errors || 0) + (res.left || 0)}건이 있어 빠진 것이 있을 수 있습니다.`}</div>`
+      : miss ? `<div class="box warn" role="status">${res.errMsg ? `문서 목록을 조회하지 못했습니다(${esc(res.errMsg)}). 전에 읽어 둔 ${all.length}건만 보입니다.` : `확인하지 못한 문서 ${(res.errors || 0) + (res.left || 0)}건이 있어 빠진 것이 있을 수 있습니다.`}</div>`
       : res.cached ? `<div class="muted u-fs-13px u-mb-6px">방금 확인한 문서 ${all.length}건을 바로 보여 드립니다. <button class="btn sm ghost" data-act="payHubRefresh">새 문서 다시 확인</button></div>` : '';
     const none = !res ? '읽어 둔 문서에는 없습니다(확인 중).' : '확인한 문서에서 찾지 못했습니다.';
     return `
@@ -121,19 +121,19 @@
     const plans = planDocs(), hit = payPlanHit(base, plans), id = pay.planTouched ? el.value : (hit && hit.id) || '', nos = R.proposalPlanNos(base);
     el.innerHTML = payPlanOptions(plans, id); el.value = id;
     if (id) return payPlanRead();
-    payPlanSay(!ok ? '상신 문서 목록을 읽지 못했습니다. 근거 계획서를 직접 골라 주세요.' : nos.length ? `틀 건의가 참조한 문서(${nos.join(', ')})를 최근 1년 계획서에서 찾지 못했습니다. 직접 골라 주세요.` : '틀 건의에 참조한 계획서 번호가 없습니다. 직접 골라 주세요.');
+    payPlanSay(!ok ? '상신 문서 목록을 조회하지 못했습니다. 근거 계획서를 직접 골라 주세요.' : nos.length ? `틀 건의가 참조한 문서(${nos.join(', ')})를 최근 1년 계획서에서 찾지 못했습니다. 직접 골라 주세요.` : '틀 건의에 참조한 계획서 번호가 없습니다. 직접 골라 주세요.');
   }
   // 고른 계획서를 읽어 지출내역 칸을 맞춘다. 읽는 동안 다른 계획서로 바꿨으면 버린다.
   async function payPlanRead() {
     const pay = S.pay, el = $('#payPlan'), id = el && el.value, plan = draftPlanOf(id); if (!pay || !plan) return null;
     const mine = () => S.pay === pay && ($('#payPlan') || {}).value === id;
-    if (!plan.body || !plan.runday || !plan.lay) payPlanSay('계획서를 읽는 중…');
+    if (!plan.body || !plan.runday || !plan.lay) payPlanSay('계획서를 조회 중…');
     if (!pay.reading || pay.reading.id !== id) pay.reading = {id, p: draftPlanRead(plan)};
     const got = await pay.reading.p.catch(() => null); if (!got) pay.reading = null;
     if (!mine()) return null;
     if (got) { payRowsFollowPlan(); payBudgetSync(got); }
     const hit = payPlanHit(patLoad().docs[pay.baseId], [plan]);
-    payPlanSay(!got ? '계획서를 읽지 못했습니다. 다른 계획서를 고르거나 작성 시작을 눌러 다시 읽으세요.' : hit ? '틀 건의가 참조한 계획서입니다. 다른 사업이면 바꿔 주세요.' : '');
+    payPlanSay(!got ? '계획서를 조회하지 못했습니다. 다른 계획서를 고르거나 작성 시작을 눌러 다시 조회하세요.' : hit ? '틀 건의가 참조한 계획서입니다. 다른 사업이면 바꿔 주세요.' : '');
     return got;
   }
   function payForm(baseId) {
@@ -210,13 +210,13 @@
     // 읽을 것을 먼저 다 읽고, 그다음에 창의 값을 한꺼번에 읽는다(기다리는 동안 고친 값이 섞이지 않게).
     let src = first, tbl = null; pay.running = true;
     try {
-      if (!src.runday || !src.body) { toast('근거 계획서를 읽는 중입니다…'); src = await payPlanRead(); }
+      if (!src.runday || !src.body) { toast('근거 계획서를 조회 중입니다…'); src = await payPlanRead(); }
       if (pay.tbl) { toast('틀 건의의 표를 읽는 중입니다…'); tbl = await pay.tbl; }
     } finally { pay.running = false; }
     if (S.pay !== pay || !$('#payPlan')) return; // 그사이 창을 닫았다
     const plan = draftPlanOf($('#payPlan').value);
     if (!plan || plan.id !== first.id) { toast('기다리는 동안 근거 계획서가 바뀌었습니다. 확인하고 작성 시작을 다시 누르세요.'); return; }
-    if (!src) { toast('근거 계획서를 읽지 못해 작성하지 않았습니다. 적은 내용은 그대로입니다.'); return; }
+    if (!src) { toast('근거 계획서를 조회하지 못해 작성하지 않았습니다. 적은 내용은 그대로입니다.'); return; }
     let title = $('#payTitle').value.trim(); const amount = R.parseWon(($('#payAmt') || {}).value);
     if (!title) { toast('제목을 확인하세요.'); return; }
     if (!/지급\s*건의$/.test(title)) title += ' 지급 건의';
@@ -225,13 +225,13 @@
     if (!amount && !rows.length) { toast('금액이나 지출내역을 입력하세요.'); return; }
     if (!rows.length) rows = R.paymentRowsFromPlan(src.body || '', amount);
     if (rows.length === 1 && amount && !R.paymentRowAmount(rows[0])) rows[0] = {...rows[0], unit: String(amount), count: '1'};
-    const none = rows.findIndex(r => !R.paymentRowAmount(r)); if (none >= 0) { toast(`지출내역 ${none + 1}번째 줄의 단가와 횟수를 적어 주세요.`); return; }
+    const none = rows.findIndex(r => !R.paymentRowAmount(r)); if (none >= 0) { toast(`지출내역 ${none + 1}번째 줄의 단가와 횟수를 입력해 주세요.`); return; }
     const sum = rows.reduce((s, r) => s + R.paymentRowAmount(r), 0); if (amount && sum !== amount) { toast(`금액 ${R.moneyKo(amount)}과 지출내역 합계 ${R.moneyKo(sum)}이 다릅니다. 하나로 맞춰 주세요.`); return; }
     const pick = String(($('#payBud') || {}).value || ''), grp = /^g\d+$/.test(pick) ? (pay.budgets || [])[Number(pick.slice(1))] : null;
     const table = R.paymentTableHtml(rows), real = tbl ? R.payTableXml(tbl.xml, rows) : null;
     const total = table.total || amount;
     let body = R.buildPaymentProposalBody(base.body || '', {ref: R.formatRunRef(src.runday) || plan.docNo, title, amount: total, planBody: src.body || '', table: true, samePlan: !!payPlanHit(base, [plan]) && pick !== 'plan', budgetLine: grp ? R.budgetLineOf(grp) : ''});
-    if (!body) { toast('틀 문서의 본문을 읽지 못했습니다. 다른 건의를 선택하세요.'); return; }
+    if (!body) { toast('틀 문서의 본문을 조회하지 못했습니다. 다른 건의를 선택하세요.'); return; }
     if (attText) body = {...body, text: R.withAttachBlock(body.text, attText)};
     const back = draftHold();
     { const text = draftLay(body.text); body = {...body, text, lines: text.split('\n')}; }
@@ -251,7 +251,7 @@
     S.paletteOpen = true; // Esc·바깥 클릭으로 닫히게
     const list = plans.length
       ? plans.map(p => `<div class="cmd-preset" role="button" tabindex="0" data-act="goodsRun" data-id="${esc(p.id)}"><b>${esc(p.title)}</b><div class="muted u-fs-12px">${esc(p.docNo)} · ${p.binder ? `기록물철 ${esc(p.binder)}` : '고르면 본문과 기록물철을 읽습니다'}</div></div>`).join('')
-      : `<div class="empty"><div class="ill">${ic('doc')}</div><b>학습된 계획서가 없습니다</b>내 결재문서에서 계획서를 아직 읽지 못했습니다. 계획서 없이 작성하면 기록물철·참조문서는 직접 지정해야 합니다.</div>`;
+      : `<div class="empty"><div class="ill">${ic('doc')}</div><b>학습된 계획서가 없습니다</b>내 결재문서에서 계획서를 아직 조회하지 못했습니다. 계획서 없이 작성하면 기록물철·참조문서는 직접 지정해야 합니다.</div>`;
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(700px,95vw);padding:22px 24px;max-height:86vh;overflow:auto" role="dialog" aria-label="물품매입 품의 계획서 선택">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
       <h2 class="u-m-0-0-4px u-fs-18px">어느 사업의 물품매입 품의인가요?</h2><div class="muted u-mb-10px">선택한 계획서의 기록물철을 쓰고, 계획서를 참조문서로 지정합니다.</div>
@@ -272,9 +272,9 @@
     if (planId && !plan) { toast('선택한 계획서 정보를 찾지 못했습니다.'); return; }
     if (plan && (!plan.body || !plan.lay)) {
       const mark = typeof overlayMark === 'function' ? overlayMark() : 0;
-      toast('계획서를 읽는 중입니다…'); plan = await draftPlanRead(plan);
+      toast('계획서를 조회 중입니다…'); plan = await draftPlanRead(plan);
       if (typeof overlayLive === 'function' && !overlayLive(mark)) return; // 그사이 창을 닫았거나 다른 계획서를 골랐다
-      if (!plan) { toast('계획서를 읽지 못했습니다. 잠시 뒤 다시 고르거나 계획서 없이 작성하세요.'); return; }
+      if (!plan) { toast('계획서를 조회하지 못했습니다. 잠시 뒤 다시 고르거나 계획서 없이 작성하세요.'); return; }
     }
     const base = plan ? R.planProject(plan.title) : '', bud = plan ? R.goodsBudget(plan.body || '') : {}, groups = (bud.groups || []).filter(g => g.stat);
     const due = new Date(Date.now() + 7 * 864e5 + 9 * 36e5);
@@ -287,7 +287,7 @@
       <div style="display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center"><b>품의 제목</b>${inp('gdTitle', base ? base + ' 운영물품 구입' : '', '품의 제목', ' placeholder="예) 2026년 OOO 운영물품 구입"')}
       <b>집행목적</b>${inp('gdPurpose', base ? `${base} 운영에 필요한 물품을 구입하고자 함.${bud.note ? ` [◎${bud.note}]` : ''}` : '', '집행목적')}
       <b>납품기한</b><div class="u-d-flex u-gap-6px u-ai-center"><div style="width:64px">${inp('gdDueM', due.getUTCMonth() + 1, '납품 월', ' inputmode="numeric"')}</div><span>월</span><div style="width:64px">${inp('gdDueD', due.getUTCDate(), '납품 일', ' inputmode="numeric"')}</div><span>일까지</span></div></div>
-      <div class="sh u-mt-12px">예산과목 <span class="muted u-fw-400">${groups.length > 1 ? '계획서에 과목이 여럿입니다. 이번에 쓰는 것을 고르세요' : bud.stat ? '근거 계획서의 예산과목에서 가져왔습니다' : '직접 적어 주세요'}</span></div>
+      <div class="sh u-mt-12px">예산과목 <span class="muted u-fw-400">${groups.length > 1 ? '계획서에 과목이 여럿입니다. 이번에 쓰는 것을 고르세요' : bud.stat ? '근거 계획서의 예산과목에서 가져왔습니다' : '직접 입력해 주세요'}</span></div>
       ${groups.length > 1 ? `<div class="att-choices" role="radiogroup" aria-label="예산과목 고르기" style="margin-bottom:8px">${groups.map((g, i) => `<label class="att-choice"><input type="radio" name="gdGroup" id="gdG${i}" value="${i}"${i === S.goods.group ? ' checked' : ''}><span>${esc(g.stat)}${g.note ? ' · ' + esc(g.note) : ''}</span></label>`).join('')}</div>` : ''}
       <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px">${BUDGET_KEYS.map(([k, n]) => `<label class="u-fs-12px">${n}${inp('gdB_' + k, k === 'policy' ? String(bud[k] || '').replace(/\s+운영$/, '') : bud[k] || '', n)}</label>`).join('')}</div>
       <div class="sh u-mt-12px">물품 명세 <span class="muted u-fw-400">품명이 있는 줄만 넣습니다 · 금액은 단가×수량, 합계 줄과 '-이하 빈칸-'은 자동</span></div>
@@ -322,7 +322,7 @@
     const title = v('gdTitle');
     if (!title) { toast('품의 제목을 입력하세요.'); return; }
     const typed = GOODS_IDX.map(i => Object.fromEntries(GOODS_KEYS.map(([k]) => [k, v(`gdR${i}_${k}`)]))), items = typed.filter(r => r.name);
-    if (!items.length && typed.some(r => r.price || r.qty)) { toast('품명을 적어 주세요.'); return; }
+    if (!items.length && typed.some(r => r.price || r.qty)) { toast('품명을 입력해 주세요.'); return; }
     if (!items.length) { toast('물품 명세를 한 줄 이상 입력하세요(품명·단가·수량).'); return; }
     const plan = S.goods ? draftPlanOf(S.goods.planId) : null, files = draftFilesOn(S.goods && S.goods.files);
     const budget = Object.fromEntries(BUDGET_KEYS.map(([k]) => [k, v('gdB_' + k)]));

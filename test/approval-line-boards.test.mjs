@@ -26,7 +26,7 @@ test('결재자 부재: 처음 보는 종류의 신청이나 다른 이름이면
   const apps = [app('2', '나부장', '육아휴직'), app('3', '딴사람', '연차')], st = approverStatus([M('2', '나부장', '부장', '검토'), M('3', '다실장', '실장', '결재')], {apps, idx: appInfoIndex(apps), me: '1', today: '20261225'});
   assert.ok(st.every(x => x.state !== 'ok'), JSON.stringify(st));
 });
-test('결재자 부재: 선택적 근로시간제 기간은 자리 비움으로도 확인 불가로도 보지 않고, 그 안의 휴가는 알린다', () => {
+test('결재자 부재: 선택적 근로시간제 기간은 부재으로도 확인 불가로도 보지 않고, 그 안의 휴가는 알린다', () => {
   const flex = app('2', '나부장', '1개월단위', {startDt: '20261207', endDt: '20270103', startTm: '', endTm: ''}), of = apps => approverStatus([M('2', '나부장', '부장', '검토')], {apps, idx: appInfoIndex(apps), me: '1', today: '20261225'})[0].state;
   assert.equal(of([flex]), 'ok'); assert.equal(of([flex, app('2', '나부장', '연차')]), 'away'); assert.equal(of([flex, app('2', '나부장', '육아휴직')]), 'unknown');
 });
@@ -56,7 +56,7 @@ test('수집기 binderTree·binderDocs: 철만 펴고, 고른 철과 쪽만 묻�
   assert.equal(body.searchAiKeyCode, 'mg_1'); assert.equal(body.page, '2'); assert.equal(body.sfrDt, ''); assert.deepEqual(d, {total: 101, docs: [{docId: '9', title: '제목', kind: 'departmentDocs', reg: '2026-12-01'}]});
   await assert.rejects(run("binderDocs({key: '../x'})", () => { throw new Error('부르면 안 됨'); }), e => e.code === 'BAD_QUERY');
 });
-test('수집기 boardList: 메뉴를 단계별로 읽고 안 읽음/전체를 나눈다', async () => {
+test('수집기 boardList: 메뉴를 단계별로 읽고 미확인/전체를 나눈다', async () => {
   const menus = {3000300: [{name: '관리', menuNo: 'A', childCount: 2, menuDepth: 10, urlPath: 'temp'}], A: [{name: '자료실', menuNo: 'B', childCount: 1, menuDepth: 11, urlPath: 'temp'}, {name: '공지', menuNo: 'C', childCount: 0, menuDepth: 11, urlPath: 'UFA3000?boardNo=22&catType=L', count: '0/9'}], B: [{name: '행정', menuNo: 'D', childCount: 0, menuDepth: 12, urlPath: 'UFA3000?boardNo=33&catType=L', count: ''}]};
   const asked = [], l = plain(await run('boardList()', (p, b) => { asked.push([b.upperMenuNo, b.level]); return Promise.resolve(menus[b.upperMenuNo]); }));
   assert.deepEqual(asked, [['3000300', 9], ['A', 10], ['B', 11]]);
@@ -76,11 +76,11 @@ function wb(over = {}) {
 const tick = () => new Promise(r => setTimeout(r, 0));
 const post = (id, title, readYn = true) => ({id, title, writer: '<i>글쓴이', dept: '부서', date: '2026-12-01 10:00', files: 0, read: readYn, url: 'post:' + id});
 
-test('게시판 화면: 내 부서 게시판부터 열고 글을 이스케이프하며, 안 읽은 글은 읽음 확인을 거친다', async () => {
+test('게시판 화면: 내 부서 게시판부터 열고 글을 이스케이프하며, 미확인 글은 읽음 확인을 거친다', async () => {
   const c = wb(); c.GW.boardList = async () => [{no: '1', name: '회의록', group: '회의', unread: 2, total: 5}, {no: '2', name: '가상부서', group: '부서게시판', unread: null, total: null}];
   c.GW.boardPosts = async ({no}) => ({total: 1, posts: [post(no, '<b>글', false)]});
   await c.bbsLoad(); await tick(); const html = c.vBbs();
-  assert.equal(c.BBS.no, '2'); assert.match(html, /안 읽음 2/); assert.match(html, /확인 불가/); assert.match(html, /&lt;b>글/); assert.doesNotMatch(html, /<b>글|<i>글쓴이/); assert.match(html, /data-unread="1"/);
+  assert.equal(c.BBS.no, '2'); assert.match(html, /미확인 2/); assert.match(html, /확인 불가/); assert.match(html, /&lt;b>글/); assert.doesNotMatch(html, /<b>글|<i>글쓴이/); assert.match(html, /data-unread="1"/);
 });
 test('게시판 화면: 늦게 온 앞 게시판의 글이 지금 게시판에 섞이지 않는다', async () => {
   const c = wb(), wait = {}; c.BBS.owner = 'me'; c.BBS.list = [{no: '1', name: 'A', total: 1}, {no: '2', name: 'B', total: 1}];
@@ -88,15 +88,15 @@ test('게시판 화면: 늦게 온 앞 게시판의 글이 지금 게시판에 �
   c.bbsPick('1'); c.bbsPick('2'); wait['2']({total: 1, posts: [post('b', 'B글')]}); await tick(); wait['1']({total: 1, posts: [post('a', 'A글')]}); await tick();
   assert.deepEqual(plain(c.BBS.posts.map(p => p.id)), ['b']);
 });
-test('게시판·기록물철: 읽지 못하면 빈 목록이 아니라 실패로, 계정이 바뀌면 앞 사람 자료를 가린다', async () => {
-  const c = wb(); c.GW.boardList = async () => { throw new Error('끊김'); }; await c.bbsLoad(); assert.match(c.vBbs(), /게시판 목록을 읽지 못했습니다: 끊김/);
+test('게시판·기록물철: 조회하지 못하면 빈 목록이 아니라 실패로, 계정이 바뀌면 앞 사람 자료를 가린다', async () => {
+  const c = wb(); c.GW.boardList = async () => { throw new Error('끊김'); }; await c.bbsLoad(); assert.match(c.vBbs(), /게시판 목록을 조회하지 못했습니다: 끊김/);
   const n = c.renders; c.bbsEnsure(); assert.equal(c.renders, n, '실패한 뒤 저절로 되풀이해 부르지 않는다');
   c.GW.boardList = async () => [{no: '1', name: '비밀게시판', total: 1}]; c.GW.boardPosts = async () => { throw new Error('글 끊김'); }; await c.bbsLoad(); await tick();
-  assert.match(c.vBbs(), /글 목록을 읽지 못했습니다: 글 끊김/); assert.doesNotMatch(c.vBbs(), /글이 없습니다/);
+  assert.match(c.vBbs(), /글 목록을 조회하지 못했습니다: 글 끊김/); assert.doesNotMatch(c.vBbs(), /글이 없습니다/);
   c.user = 'you'; assert.doesNotMatch(c.vBbs(), /비밀게시판/);
   const b = wb({S: {view: 'docs', docs: {mode: 'binder'}}}); b.GW.binderTree = async () => [{key: 'k1', name: '<평가', group: '기획', year: '2026'}, {key: 'k0', name: '옛 철', group: '기획', year: '2025'}];
   await b.bndLoad(); assert.equal(b.BND.year, '2026'); assert.match(b.bndHtml(), /&lt;평가/); assert.doesNotMatch(b.bndHtml(), /옛 철/);
-  b.GW.binderDocs = async () => { throw new Error('문서 끊김'); }; b.bndPick('k1'); await tick(); assert.match(b.bndHtml(), /문서를 읽지 못했습니다: 문서 끊김/); assert.doesNotMatch(b.bndHtml(), /등록된 문서가 없습니다/);
+  b.GW.binderDocs = async () => { throw new Error('문서 끊김'); }; b.bndPick('k1'); await tick(); assert.match(b.bndHtml(), /문서를 조회하지 못했습니다: 문서 끊김/); assert.doesNotMatch(b.bndHtml(), /등록된 문서가 없습니다/);
   b.user = 'you'; assert.doesNotMatch(b.bndHtml(), /평가/);
 });
 

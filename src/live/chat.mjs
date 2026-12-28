@@ -17,9 +17,14 @@ export const CH_DOW_NAME = '일월화수목금토';
 export const chatDowName = iso => CH_DOW_NAME[new Date(iso + 'T00:00:00Z').getUTCDay()];
 
 /** 한국어 날짜 표현 → {date:'YYYY-MM-DD', end?:'YYYY-MM-DD', label}. 못 알아보면 null. */
+/** 화면에 쓰는 행정 용어로 물어도 같은 뜻으로 알아듣게, 해석 규칙이 아는 말로 바꾼다("미확인 메일"·"긴급 업무"). */
+export const chatPlainTerms = text => String(text ?? '')
+  .replace(/긴급\s*업무/g, '급한 일').replace(/미확인\s*(?=메일|공지|알림|게시글|글|문서|요청|거|것|건)/g, '안 읽은 ').replace(/우선\s*처리\s*(?:업무|할\s*일)/g, '먼저 할 일')
+  .replace(/잔여\s*연차/g, '남은 연차').replace(/대기\s*업무/g, '기다리는 일').replace(/가용\s*시간/g, '빈 시간').replace(/지연\s*업무/g, '밀린 일')
+  .replace(/완료\s*업무/g, '끝낸 일').replace(/종결\s*업무/g, '끝난 일').replace(/변동\s*사항/g, '바뀐 일').replace(/처리\s*주체/g, '누구 차례');
 /** v0.99.0: 줄임말·구어를 표준 낱말로("낼"→내일, "담주"→다음 주, "어케"→어떻게, "머야"→뭐야). 날짜·의도 해석 앞에서 쓴다. */
 export function chatNormalize(text) {
-  return String(text ?? '').replace(/[ㅋㅎㅠㅜ]{2,}|\^\^|~+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim()
+  return chatPlainTerms(text).replace(/[ㅋㅎㅠㅜ]{2,}|\^\^|~+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim()
     .replace(/낼\s*모레/g, '모레').replace(/(?<![가-힣])낼(?=\s|$|은|도|까지|부터|이랑|하고|[?!.])/g, '내일')
     .replace(/(?<![가-힣])담(?=\s*(?:주|달))/g, '다음').replace(/(?<![가-힣])(이번|다음|지난|다다음|저번)(주|달)(?![가-힣])/g, '$1 $2').replace(/(?<![가-힣])(이번|다음|지난|다다음|저번)(주|달)(?=[에은는도의까부])/g, '$1 $2').replace(/저번 (주|달)/g, '지난 $1')
     .replace(/어케|어캐/g, '어떻게').replace(/(?<![가-힣])(머|모)(?=야|임|있|\s*있|지|냐)/g, '뭐').replace(/(?<![가-힣])젤(?=\s|[가-힣])/g, '제일')
@@ -150,7 +155,7 @@ export function chatNotDoing(text) {
   { const k = chatUnsupportedLeave(t); if (k && /신청\s*(?:해|할|합|하(?!신|던)|부탁|좀|서|방법)|신청$|올려|내\s*줘|써\s*줘|쓸게|쓸래|낼게|낼래|쓰고\s*싶|내고\s*싶|쓰려고|내려고/.test(t) && !/(둔|놓은|신청한|신청했|승인|결과|메일|찾아|문서|공문|할\s*일|메모|일정)/.test(t)) return chatLeaveRefusal(k); }
   if (CH_SCHED_EDIT_RE.test(t) && !CH_OWN_THING_RE.test(t) && !/(방금|아까|메일|문서|공문|기안|신청|차량|회의실|이라고|다고|라고)/.test(t)) return '이미 있는 일정을 바꾸거나 지우는 일은 GW 비서가 대신 하지 않습니다. 일정·예약에서 그날 일정을 연 뒤 그룹웨어 화면에서 직접 바꿔 주세요.';
   if ((chatMentionsOther(t) || chatAboutOther(t) && !/(승인|결재|신청|달래|달라|하래|보고|메일|문서|공문|회의|일정)/.test(t)) && /(시간외|초과\s*근무|근무\s*시간|근로\s*시간|퇴근|지문|몇\s*시|(?:출근|퇴근)\s*(?:시간|시각|기록))/.test(t) && !/(휴가|연차|출장|교육|자리|어디)/.test(t)) return '다른 직원의 근무시간·시간외는 조회하지 않습니다. 내 기록은 “이번 달 시간외 얼마나 했지?”로 볼 수 있습니다.';
-  if (chatAboutOther(t) && /(연차|휴가|반차|출장|교육|외출|시간외|근태)/.test(t) && (chatBareTitle(t) && /(남았|남은|잔여)/.test(t) || /신청.{0,8}(?:승인|됐|되었|통과|상태|현황|결과|내역|났)/.test(t)) && !/(누가|누구|메일|문서|공문|기안)/.test(t)) return '다른 직원의 남은 연차나 신청 결과는 조회하지 않습니다. 휴가·출장 일정은 이름을 넣어 “○○○ 과장 이번 주 휴가야?”처럼 물어보실 수 있습니다.';
+  if (chatAboutOther(t) && /(연차|휴가|반차|출장|교육|외출|시간외|근태)/.test(t) && (chatBareTitle(t) && /(남았|남은|잔여)/.test(t) || /신청.{0,8}(?:승인|됐|되었|통과|상태|현황|결과|내역|났)/.test(t)) && !/(누가|누구|메일|문서|공문|기안)/.test(t)) return '다른 직원의 잔여 연차나 신청 결과는 조회하지 않습니다. 휴가·출장 일정은 이름을 넣어 “○○○ 과장 이번 주 휴가야?”처럼 물어보실 수 있습니다.';
   const tn = chatNormalize(t), ra = !chatParseDate(tn) && chatResourceAsk(tn);
   if (ra && ra.found && !ra.stop && !ra.notNew && ra.kind !== 'car' && /예약|잡아|잡을|빌려|빌릴/.test(tn) && !(ra.place && /일정|스케줄|약속|미팅|회의(?!실|\s*공간)/.test(tn) && !/예약/.test(tn)) && !CH_RES_READ_RE.test(tn) && !/추가|화면|열어|이동|가\s*줘|띄워|메일|편지|답장|회신|공문|기안|문서|보고서|계획|결의|품의|출장|휴가|연차|반차|시간외|공지|게시|알림|신청/.test(tn)) return '회의실 등 차량이 아닌 자원은 여기서 예약을 준비하지 않습니다. 자원 예약 화면에서 예약해 주세요.';
   return '';
@@ -165,7 +170,7 @@ const CH_READ_RE = /(내용|요약|요점|핵심|뭐래|뭐라고|무슨\s*말|�
  * 목록 요청("안 읽은 메일 보여줘"), 답장·작성·검색 요청은 다른 도구가 맡는다.
  */
 export function chatReadMailIntent(text) {
-  const t = String(text ?? '').replace(/\s+/g, ' ').trim();
+  const t = chatPlainTerms(text).replace(/\s+/g, ' ').trim();
   if (!/메일/.test(t) || !CH_READ_RE.test(t)) return null;
   if (/(답장|회신)\s*(?:을|를)?\s*(?:써|작성|초안|보내)|(?:새\s*메일|메일\s*(?:쓰기|작성))|검색|찾아|보냈/.test(t)) return null;
   // "답장해야 할 메일 있어?"처럼 해당 메일이 있는지 묻는 말은 목록(할 일) 도구가 맡는다.

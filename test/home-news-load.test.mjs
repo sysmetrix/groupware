@@ -57,7 +57,7 @@ test('뉴스 받기: 반대로 allorigins 가 막혀도 rss2json 이 받는다. 
   const a = await runNews({xml: {error: '응답 500'}, json: {body: JSON_FEED()}});
   assert.equal(a.o.newsErr, ''); assert.match(a.o.news['청소년'].via, /rss2json/);
   const b = await runNews({xml: {error: '응답 500'}, json: {body: {status: 'error', message: "You have reached today's limit of new feeds"}}});
-  assert.match(b.o.newsErr, /2개 경로가 모두 응답하지 않았습니다/); assert.match(b.o.newsErr, /하루 한도에 걸림/);
+  assert.match(b.o.newsErr, /2개 경로가 모두 응답하지 않았습니다/); assert.match(b.o.newsErr, /하루 한도 초과/);
 });
 
 test('뉴스 받기: 한 경로가 끝없이 늦어도 먼저 온 쪽을 바로 쓴다', async () => {

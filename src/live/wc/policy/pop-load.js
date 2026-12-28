@@ -7,7 +7,7 @@
     const r = await polFetch(POL_OD + path + '?' + polQs({page, perPage: 100, returnType: 'JSON', serviceKey: key}), 'json', 20000);
     if (r.error) return {ok: false, msg: /401|403/.test(r.error) ? "1세 단위 인구 자료 활용신청이 필요합니다(공공데이터포털 '행정안전부_지역별(행정동) 성별 연령별 주민등록 인구수' 오픈 API)." : r.error};
     const body = r.body || {};
-    if (!Array.isArray(body.data)) return {ok: false, msg: body.msg || '인구 자료를 읽지 못했습니다.'};
+    if (!Array.isArray(body.data)) return {ok: false, msg: body.msg || '인구 자료를 조회하지 못했습니다.'};
     return {ok: true, rows: body.data, total: Number(body.totalCount) || 0};
   }
   const polCode = r => String((r && r['행정기관코드']) || '');
@@ -26,7 +26,7 @@
   // 가장 최근 달과 1년 전 같은 달. 결과는 [{ym, total, youth(9~24세), young(19~34세), dongs}] (오래된 달 먼저).
   async function polPopLoad(key) {
     const d = await polFetch(POL_OD_DOC, 'json', 20000);
-    if (d.error) return {ok: false, msg: '인구 자료 목록을 읽지 못했습니다: ' + d.error};
+    if (d.error) return {ok: false, msg: '인구 자료 목록을 조회하지 못했습니다: ' + d.error};
     const months = R.policyOdMonths(d.body);
     if (!months.length) return {ok: false, msg: '인구 자료 목록이 비어 있습니다.'};
     // v1.114: 1년 전 같은 달부터 두 달 간격 7개 달(추이 그림)과 가장 최근 달의 행정동별 인구. 처음·마지막 달이 안 읽히면 실패, 중간 달은 빠져도 된다. 달 4개씩 나눠 받는다.
@@ -57,7 +57,7 @@
     try {
       paint();
       const d = await polFetch(POL_OD_DOC, 'json', 20000);
-      if (d.error) throw new Error('인구 자료 목록을 읽지 못했습니다: ' + d.error);
+      if (d.error) throw new Error('인구 자료 목록을 조회하지 못했습니다: ' + d.error);
       const months = R.policyOdMonths(d.body);
       if (!months.length) throw new Error('인구 자료 목록이 비어 있습니다.');
       const yms = R.policyMonths(months[months.length - 1].ym, 13), list = [0, 2, 4, 6, 8, 10, 12].map(i => months.find(m => m.ym === yms[i])).filter(Boolean);

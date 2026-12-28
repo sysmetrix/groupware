@@ -30,7 +30,7 @@
     if (!a) return;
     const res = e.ready.res, p = e.p;
     const body = a.busy ? '<div class="muted" style="margin:14px 0">지난 결의서를 찾는 중…</div>'
-      : a.err ? `<div class="box warn" style="margin:10px 0">결의서 목록을 읽지 못했습니다: ${esc(a.err)}</div>`
+      : a.err ? `<div class="box warn" style="margin:10px 0">결의서 목록을 조회하지 못했습니다: ${esc(a.err)}</div>`
       : !a.cands.length ? '<div class="box warn" style="margin:10px 0">제목이 비슷한 내 지난 결의서(결재완료)를 최근 8개월에서 찾지 못했습니다. 결의서입력 화면에서 직접 작성하세요.</div>'
       : `<div style="margin:8px 0 4px;font-weight:600">복사할 지난 결의서 (프로젝트·예산과목·결제수단을 이어받습니다)</div>${a.cands.map((c, i) => `<label class="box" style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer"><input type="radio" name="exq_pick" value="${i}" ${i === a.pick ? 'checked' : ''} data-act="expAutoPick" data-i="${i}"><span><b>${esc(c.title)}</b><br><span class="muted u-fs-12px">${esc(exqDash(c.date))} · 순번 ${esc(String(c.seq))} · ${expWon(c.amount)}${c.docNo ? ' · ' + esc(c.docNo) : ''}</span></span></label>`).join('')}`;
     const steps = ['고른 결의서를 오늘 날짜로 복사(금액 0)', `집행용도·예산과목비고: “${p.expenseTitle}”`, `복사된 채주 줄을 지우고 카드 승인 ${res.cards.length}건을 [카드승인내역]에서 연결`, `금액 대조: ${expWon(res.total)}`, '[결재상신] 창에서 기안 본문·기록물철·고른 결재라인·참조문서를 넣고 결재 창을 열어 둔 채 멈춤([결재]는 직접)'];
@@ -144,7 +144,7 @@
       // 3) 새 결의서를 고르고 내역(예산과목)을 읽는다
       H.gridView.setCurrent({itemIndex: idx, fieldName: 'docuFg'});
       const det = await waitFor(() => { const l = rows(B).filter(r => r.bgSq); return l.length && l.every(r => String(r.gisuSq) === String(made.gisuSq)) ? l : null; }, 8000, 150);
-      if (!det || det.length !== 1) { step('예산과목', false, det ? `예산과목이 ${det.length}줄인 결의서는 자동으로 고치지 않습니다. 화면에서 직접 고치세요` : '내역을 읽지 못했습니다'); throw new Error('내역'); }
+      if (!det || det.length !== 1) { step('예산과목', false, det ? `예산과목이 ${det.length}줄인 결의서는 자동으로 고치지 않습니다. 화면에서 직접 수정하세요` : '내역을 조회하지 못했습니다'); throw new Error('내역'); }
       // 지난 결의서의 과목이 건의의 통계목·부기와 분명히 다르면 상신 창을 열기 전에 멈춘다
       const bm = R.expenseBudgetMatch((patLoad().docs[p.id] || {}).body || '', det[0].bgtNm);
       if (!step('예산과목', bm.state !== 'diff', `${det[0].mgtNm} · ${det[0].bgtNm} (지난 결의서에서 이어받음)${bm.state === 'same' ? ' · 건의의 과목과 같습니다' : bm.state === 'diff' ? ` · 건의에는 ${bm.want.join('·')}(으)로 적혀 있습니다. 같은 과목으로 쓴 지난 결의서를 고르세요` : ' · 건의의 과목과 견주지 못했으니 확인하세요'}`, {keep: 1})) throw new Error('예산과목');

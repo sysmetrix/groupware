@@ -9,7 +9,7 @@
   const AUTO_PRESETS = [
     {id: 'morning', name: '아침 브리핑', prompt: '아침 브리핑 해줘', time: '09:00', days: [1, 2, 3, 4, 5]},
     {id: 'approval', name: '결재함 점검', prompt: '결재 현황 알려줘', time: '10:00', days: [1, 2, 3, 4, 5], quiet: true},
-    {id: 'mail', name: '안 읽은 메일 확인', prompt: '안 읽은 메일 보여줘', time: '13:30', days: [1, 2, 3, 4, 5], quiet: true},
+    {id: 'mail', name: '미확인 메일 확인', prompt: '미확인 메일 보여줘', time: '13:30', days: [1, 2, 3, 4, 5], quiet: true},
     {id: 'deadline', name: '마감 기한 점검', prompt: '마감 임박한 일 알려줘', time: '14:00', days: [1, 2, 3, 4, 5], quiet: true},
     {id: 'evening', name: '퇴근 전 점검', prompt: '퇴근 전 점검해줘', time: '17:30', days: [1, 2, 3, 4, 5]},
     {id: 'week', name: '주간 미리 보기', prompt: '이번 주 브리핑 해줘', time: '09:10', days: [1]},
@@ -23,7 +23,7 @@
   // 자동 실행에 올릴 수 있는 문장인가: 로컬 라우터가 조회 도구로 알아듣는 말만.
   function autoCheckPrompt(prompt) {
     const it = R.chatIntent(String(prompt || ''), new Date()), def = it.tool && it.confidence >= 0.9 ? CHAT_TOOLS.get(it.tool) : null;
-    if (!def) return {ok: false, why: '이 문장은 정해진 조회로 알아듣지 못해 자동화로 등록할 수 없습니다. “오늘 요약 알려줘”, “안 읽은 메일 보여줘”처럼 조회하는 말로 정해 주세요.'};
+    if (!def) return {ok: false, why: '이 문장은 정해진 조회로 알아듣지 못해 자동화로 등록할 수 없습니다. “오늘 요약 알려줘”, “미확인 메일 보여줘”처럼 조회하는 말로 정해 주세요.'};
     if (['get_staff_status', 'lookup_person'].includes(it.tool)) return {ok: false, why: '다른 직원의 개인 일정·연락처는 반복 자동 조회하지 않습니다. 필요할 때 직접 물어봐 주세요.'};
     if (def.kind === 'act' || CHAT_AUTO_BLOCK.has(it.tool)) return {ok: false, why: '신청·예약·작성·화면 이동은 자동으로 실행하지 않습니다. 조회와 브리핑만 자동화할 수 있습니다.'};
     return {ok: true, tool: it.tool, label: def.label || it.tool};
@@ -83,7 +83,7 @@
   async function autoRun(id, manual = false) {
     const owner = currentKey, list = autoList(), r = list.find(x => x.id === id);
     if (!r || autoBusy || !autoOwner(owner)) return false;
-    if (chatState().busy) { if (manual) toast('답변을 만드는 중입니다. 끝난 뒤 다시 눌러 주세요.'); return false; }
+    if (chatState().busy) { if (manual) toast('답변을 만드는 중입니다. 완료 후 다시 눌러 주세요.'); return false; }
     if (!navigator.locks || typeof navigator.locks.request !== 'function') { if (manual) toast('중복 실행 방지 기능을 사용할 수 없어 실행하지 않았습니다.'); return false; }
     autoBusy = true;
     let ran = false, attempted = false;
@@ -177,7 +177,7 @@
     }).join('');
     const have = new Set(list.map(r => r.prompt));
     const presets = list.length >= AUTO_MAX ? '' : autoPresets().filter(p => !have.has(p.prompt)).slice(0, 4).map(p => `<button class="hm-chip" data-act="autoPreset" data-v="${esc(p.id)}" title="${esc(R.chatScheduleLabel(p.days, p.time))}에 “${esc(p.prompt)}” 실행">${ic('plus')}<span>${esc(p.name)}</span><small>${esc(R.chatScheduleLabel(p.days, p.time))}</small></button>`).join('');
-    const bulkBtn = list.length > 1 ? `<div class="hm-auto-bulk"><span class="hm-auto-pk">등록된 규칙 (${list.length}/${AUTO_MAX})</span><button type="button" class="auto-dp" data-act="autoToggleAll" data-v="${onCount ? 'off' : 'on'}">${onCount ? '모두 끄기' : '모두 켜기'}</button></div>` : '';
+    const bulkBtn = list.length > 1 ? `<div class="hm-auto-bulk"><span class="hm-auto-pk">등록된 규칙 (${list.length}/${AUTO_MAX})</span><button type="button" class="auto-dp" data-act="autoToggleAll" data-v="${onCount ? 'off' : 'on'}">${onCount ? '전체 끄기' : '전체 켜기'}</button></div>` : '';
     const panel = open ? `<div class="hm-auto-panel">${bulkBtn}${rows ? `<ul class="hm-auto-l">${rows}</ul>` : '<p class="hm-empty">정해 둔 시각에 비서가 먼저 조회해 대화창에 올려 둡니다.</p>'}${presets ? `<div class="hm-auto-p-wrap"><span class="hm-auto-pk">빠른 추가</span><div class="hm-auto-p">${presets}</div></div>` : ''}</div>` : '';
     const kpi = `<div class="hm-auto-kpi"><div class="hm-ak"><span>다음 실행</span><b>${nextRun ? `${esc(nextRun.name)} · ${esc(nextRun.nx.label)}` : '예정된 실행 없음'}</b></div><div class="hm-ak"><span>최근 시도</span><b>${recent ? `${esc(recent.name)} · ${esc(ranAt(recent))}` : '실행 이력 없음'}</b></div></div>`;
     return `<section class="hm-card hm-autos" aria-label="자동화"><div class="hm-card-h"><h3 class="hm-card-k">자동화</h3><span class="hm-auto-stat${onCount ? ' on' : ''}">${list.length ? `켜짐 ${onCount}/${list.length}` : '없음'}</span><button class="hm-auto-add" data-act="autoNew" title="새 자동화 만들기">${ic('plus')}<span>만들기</span></button></div>${kpi}<button type="button" class="hm-auto-tog${open ? ' open' : ''}" data-act="autoManageToggle" aria-expanded="${open}"><span class="hm-auto-tog-l">${ic('gear')}<span>자동화 관리</span><em class="hm-auto-cnt">${list.length}</em></span><span class="hm-auto-tog-r"><span>${open ? '접기' : '열기'}</span><span class="hm-auto-chev" aria-hidden="true">▾</span></span></button>${panel}${autoFormHtml()}<p class="hm-note">한국 시간 기준 · 탭 열림 및 로그인 유지 시 실행됩니다.</p></section>`;
@@ -242,7 +242,7 @@
     if (!f || f.owner !== currentKey || !autoOwner(f.owner)) return '';
     const chk = autoChkText(f.prompt);
     const chips = autoPresets().slice(0, 5).map(p => `<button type="button" class="auto-qchip" data-act="autoFillPreset" data-v="${esc(p.id)}">${esc(p.name)}</button>`).join('');
-    return `<div class="auto-form" role="group" aria-label="자동화 ${f.id ? '수정' : '추가'}"><div class="auto-form-h"><h4>자동화 ${f.id ? '수정' : '추가'}</h4><span class="auto-form-tz">한국 시간 기준</span></div><div class="auto-qchips">${chips}</div><label>이름<input id="autoName" maxlength="24" value="${esc(f.name)}" placeholder="예: 아침 브리핑"></label><label>실행할 조회 문장<input id="autoPrompt" maxlength="120" value="${esc(f.prompt)}" placeholder="예: 안 읽은 메일 보여줘"><small id="autoChk" class="auto-chk ${chk.cls}">${esc(chk.text)}</small></label><div class="auto-row"><label>실행 시각 (한국 시간)<input id="autoTime" type="time" value="${esc(f.time)}"></label><div class="auto-day-pre"><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="1,2,3,4,5">평일</button><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="0,1,2,3,4,5,6">매일</button><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="1">매주 월</button></div></div><fieldset><legend>반복 요일</legend><div class="auto-days">${['일','월','화','수','목','금','토'].map((day, i) => `<label class="${f.days.includes(i) ? 'on' : ''}"><input type="checkbox" name="autoDay" value="${i}" ${f.days.includes(i) ? 'checked' : ''}><span>${day}</span></label>`).join('')}</div></fieldset><fieldset class="auto-opts"><legend>실행 방식</legend><label class="auto-opt"><input type="checkbox" name="autoOpt" value="skipOff" ${f.skipOff !== false ? 'checked' : ''}><span>공휴일과 내 종일 휴가에는 건너뛰기</span></label><label class="auto-opt"><input type="checkbox" name="autoOpt" value="quiet" ${f.quiet ? 'checked' : ''}><span>알릴 내용이 없으면 대화창에 올리지 않기</span></label><label class="auto-opt"><input type="checkbox" name="autoOpt" value="notify" ${f.notify !== false ? 'checked' : ''}><span>끝나면 바탕화면 알림도 보내기 (설정에서 바탕화면 알림을 켠 경우)</span></label><label class="auto-opt"><input type="checkbox" name="autoOpt" value="team" ${f.team === true ? 'checked' : ''}><span>AI 에이전트 팀이 정리하기 (조회 요약을 연결한 외부 AI로 보냄 · AI 연결과 에이전트 팀이 켜져 있을 때만, 실패하면 기본 조회)</span></label></fieldset><p>조회·브리핑만 실행합니다. 지난 시각은 다음 주기부터 실행합니다.</p><p id="autoError" role="alert">${esc(f.error || '')}</p><div class="auto-form-actions"><button type="button" class="auto-save ch-btn-chic" data-act="autoFormSave">저장</button><button type="button" class="auto-cancel" data-act="autoFormCancel">취소</button></div></div>`;
+    return `<div class="auto-form" role="group" aria-label="자동화 ${f.id ? '수정' : '추가'}"><div class="auto-form-h"><h4>자동화 ${f.id ? '수정' : '추가'}</h4><span class="auto-form-tz">한국 시간 기준</span></div><div class="auto-qchips">${chips}</div><label>이름<input id="autoName" maxlength="24" value="${esc(f.name)}" placeholder="예: 아침 브리핑"></label><label>실행할 조회 문장<input id="autoPrompt" maxlength="120" value="${esc(f.prompt)}" placeholder="예: 미확인 메일 보여줘"><small id="autoChk" class="auto-chk ${chk.cls}">${esc(chk.text)}</small></label><div class="auto-row"><label>실행 시각 (한국 시간)<input id="autoTime" type="time" value="${esc(f.time)}"></label><div class="auto-day-pre"><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="1,2,3,4,5">평일</button><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="0,1,2,3,4,5,6">매일</button><button type="button" class="auto-dp" data-act="autoDaysPreset" data-v="1">매주 월</button></div></div><fieldset><legend>반복 요일</legend><div class="auto-days">${['일','월','화','수','목','금','토'].map((day, i) => `<label class="${f.days.includes(i) ? 'on' : ''}"><input type="checkbox" name="autoDay" value="${i}" ${f.days.includes(i) ? 'checked' : ''}><span>${day}</span></label>`).join('')}</div></fieldset><fieldset class="auto-opts"><legend>실행 방식</legend><label class="auto-opt"><input type="checkbox" name="autoOpt" value="skipOff" ${f.skipOff !== false ? 'checked' : ''}><span>공휴일과 내 종일 휴가에는 건너뛰기</span></label><label class="auto-opt"><input type="checkbox" name="autoOpt" value="quiet" ${f.quiet ? 'checked' : ''}><span>알릴 내용이 없으면 대화창에 올리지 않기</span></label><label class="auto-opt"><input type="checkbox" name="autoOpt" value="notify" ${f.notify !== false ? 'checked' : ''}><span>끝나면 바탕화면 알림도 보내기 (설정에서 바탕화면 알림을 켠 경우)</span></label><label class="auto-opt"><input type="checkbox" name="autoOpt" value="team" ${f.team === true ? 'checked' : ''}><span>AI 에이전트 팀이 정리하기 (조회 요약을 연결한 외부 AI로 보냄 · AI 연결과 에이전트 팀이 켜져 있을 때만, 실패하면 기본 조회)</span></label></fieldset><p>조회·브리핑만 실행합니다. 지난 시각은 다음 주기부터 실행합니다.</p><p id="autoError" role="alert">${esc(f.error || '')}</p><div class="auto-form-actions"><button type="button" class="auto-save ch-btn-chic" data-act="autoFormSave">저장</button><button type="button" class="auto-cancel" data-act="autoFormCancel">취소</button></div></div>`;
   }
   function autoFormInput(t) {
     const f = S.autoForm; if (!f || !autoOwner(f.owner) || !t.closest('.auto-form')) return;
@@ -300,7 +300,7 @@
 
   // ---------- 대화 도구 ----------
   const r0time = r => String(r && r.time || '');
-  const AUTO_EXAMPLES = ['매일 9시에 아침 브리핑 해줘', '평일 17시 30분에 퇴근 전 점검해줘', '매주 월요일 9시 10분에 이번 주 브리핑 해줘', '평일 13시 30분에 안 읽은 메일 보여줘', '평일 10시에 결재 있을 때만 알려줘'];
+  const AUTO_EXAMPLES = ['매일 9시에 아침 브리핑 해줘', '평일 17시 30분에 퇴근 전 점검해줘', '매주 월요일 9시 10분에 이번 주 브리핑 해줘', '평일 13시 30분에 미확인 메일 보여줘', '평일 10시에 결재 있을 때만 알려줘'];
   const AUTO_NAMES = {run_briefing: '브리핑', get_overview: '오늘 요약', list_mail: '메일 확인', list_tasks: '할 일 확인', list_deadlines: '마감 기한 확인', get_schedule: '일정 확인', list_approvals: '결재함 확인', list_notices: '공지 확인', list_alerts: '알림 확인', list_board_posts: '게시판 확인', list_mail_receipts: '수신확인', get_mail_quota: '메일 용량', get_staff_status: '직원 부재 확인', get_leave_status: '연차 현황', get_budget: '예산 확인'};
   chatRegisterTool({
     name: 'create_automation', label: '자동화 등록 준비', kind: 'act',

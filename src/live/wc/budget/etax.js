@@ -59,12 +59,12 @@
     const custom = evidenceDates('etx', p, ETX.period);
     const states = evidenceSeg('결의 여부', 'etxState', R.ETX_STATES.map(([k, l]) => d ? [k, l, v.counts[k]] : [k, l]), ETX.state);
     const tools = `${budgetModeTabs()}<div class="bar cu-period">${periods}<span class="bm-sep" aria-hidden="true"></span>${custom}</div><div class="bar cu-state">${states}<span class="bm-sep" aria-hidden="true"></span><label for="etxQ" class="vh">세금계산서 검색 (공급자, 품목, 승인번호, 금액, 결의번호, 작성자, 부서, 문서번호)</label><input class="inp grow" id="etxQ" placeholder="공급자·승인번호·결의 작성자 등 찾기" value="${esc(ETX.q)}" autocomplete="off"></div>`;
-    if (ETX.err) return `${head}${tools}<div class="box errb">세금계산서를 읽지 못했습니다: ${esc(ETX.err)} <button class="btn sm" data-act="etxReload">다시 시도</button></div>`;
-    if (!d) return `${head}${tools}<p class="muted"><span class="spin"></span> 세금계산서를 읽는 중입니다…</p><div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>`;
+    if (ETX.err) return `${head}${tools}<div class="box errb">세금계산서를 조회하지 못했습니다: ${esc(ETX.err)} <button class="btn sm" data-act="etxReload">다시 시도</button></div>`;
+    if (!d) return `${head}${tools}<p class="muted"><span class="spin"></span> 세금계산서를 조회 중입니다…</p><div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>`;
     if (typeof evidenceAuthorLoad === 'function' && d.rows.some(r => r.status === 'partial' || (r.status === 'done' && ETX.state !== 'open'))) evidenceAuthorLoad(ETX, GW.etaxInvoices, () => { if (etxSyncOwner() && S.view === 'budget' && budgetMode() === 'etax') evidenceAuthorDraw(ETX.data, etxRange(), $('#etxList'), () => etxListHtml(R.etxView(ETX.data.rows, {state: ETX.state, q: ETX.q}))); });
     evidenceBackLoad(ETX, etxSyncOwner, GW.etaxInvoices, 'etax', p.from);
     const age = v.oldestOpen ? R.cduAgeDays(v.oldestOpen) : null;
-    const sum = `<section class="bm-sum cu-sum" aria-label="결의 전 세금계산서"><div class="bm-big">결의 전 <b>${v.counts.open}건</b> · ${won(v.openAmount)}원</div><p>${v.counts.open ? `가장 오래된 건 ${esc(R.cduDayLabel(v.oldestOpen))}${age != null && age > 0 ? ` · ${age}일 지남` : ''}. 결의서에서 [전자(세금)계산서발행내역]을 누르면 이 건들이 나옵니다.` : v.counts.all ? '이 기간의 세금계산서는 모두 결의에 반영되었습니다.' : '이 기간에 받은 세금계산서가 없습니다.'}</p></section>`;
+    const sum = `<section class="bm-sum cu-sum" aria-label="결의 전 세금계산서"><div class="bm-big">결의 전 <b>${v.counts.open}건</b> · ${won(v.openAmount)}원</div><p>${v.counts.open ? `가장 오래된 건 ${esc(R.cduDayLabel(v.oldestOpen))}${age != null && age > 0 ? ` · ${age}일 경과` : ''}. 결의서에서 [전자(세금)계산서발행내역]을 누르면 이 건들이 나옵니다.` : v.counts.all ? '이 기간의 세금계산서는 모두 결의에 반영되었습니다.' : '이 기간에 받은 세금계산서가 없습니다.'}</p></section>`;
     return `${head}${tools}${ETX.warn ? `<div class="box warn" role="status">${esc(ETX.warn)}</div>` : ''}<div id="evAuthorNote" role="status">${typeof evidenceAuthorNotice === 'function' ? evidenceAuthorNotice(d) : ''}</div>${sum}${evidenceBackHtml(ETX, p.from, '세금계산서', R.etxEarlierOpen, 'etxBackAll')}${evidenceLateHtml(R.etxOpenRows([...evidenceBackRows(ETX), ...d.rows]))}<div id="etxList">${etxListHtml(v)}</div>
 <p class="muted td-hint">그룹웨어 지출결의서 채주정보의 [전자(세금)계산서발행내역]과 같은 조건(증빙 과세·면세, 발행일 기준)으로 읽기만 합니다. 결의에 넣는 일은 그룹웨어 결의서에서 합니다. 결의 작성자와 문서번호는 예실대비현황에서 확인된 경우에만 표시합니다. 일부 결의는 화면에 나온 결의번호의 작성자만 보여줍니다.</p>`;
   }
@@ -99,7 +99,7 @@
   // 외부 AI에는 건수·금액만 넘기고 사용처·공급자 이름은 화면 카드에만 둔다.
   if (typeof chatRegisterTool === 'function') chatRegisterTool({
     name: 'get_unresolved_evidence', label: '결의 전 증빙 확인', kind: 'read',
-    description: '법인카드 사용내역과 전자세금계산서를 이번 달(month), 지난달(last), 올해(year) 기준으로 알려준다. state=open이면 아직 지출결의하지 않은 것(결의 전)만. "결의 안 한 카드", "카드 사용내역", "세금계산서 결의" 같은 질문에 쓴다. 결의서는 작성하지 않는다.',
+    description: '법인카드 사용내역과 전자세금계산서를 이번 달(month), 지난달(last), 올해(year) 기준으로 알려준다. state=open이면 아직 지출결의하지 않은 것(결의 전)만. "미결의 카드", "카드 사용내역", "세금계산서 결의" 같은 질문에 쓴다. 결의서는 작성하지 않는다.',
     params: {type: 'object', properties: {kind: {type: 'string', enum: ['card', 'etax', 'all']}, period: {type: 'string', enum: ['month', 'last', 'year']}, state: {type: 'string', enum: ['open', 'all']}}},
     run: async a => {
       const owner = typeof currentKey === 'undefined' ? '' : currentKey;
@@ -129,7 +129,7 @@
       if (kind !== 'etax') {
         const r = await get(CDU, GW.cardUsage);
         if (!validOwner()) return changed();
-        if (r.err) parts.push(`카드 사용내역을 읽지 못했습니다(${r.err}).`);
+        if (r.err) parts.push(`카드 사용내역을 조회하지 못했습니다(${r.err}).`);
         else {
           const v = R.cduView(r.d.rows, {state});
           const minus = v.rows.filter(x => Number(x.amount) < 0).length;
@@ -142,7 +142,7 @@
       if (kind !== 'card') {
         const r = await get(ETX, GW.etaxInvoices);
         if (!validOwner()) return changed();
-        if (r.err) parts.push(`세금계산서를 읽지 못했습니다(${r.err}).`);
+        if (r.err) parts.push(`세금계산서를 조회하지 못했습니다(${r.err}).`);
         else {
           const v = R.etxView(r.d.rows, {state});
           data.etax = {count: v.rows.length, amount: v.amount, open: v.counts.open, open_amount: v.openAmount};
@@ -151,9 +151,9 @@
           if (v.rows.length) cards.push({type: 'list', title: `세금계산서${word ? ' · ' + word : ''}`, items: v.rows.slice(0, 8).map(x => ({title: `${R.cduDayLabel(x.date)} ${x.supplier}`, sub: `${R.etxTaxLabel(x)} · 합계 ${won(x.sum)}원`, badge: R.etxStatusLabel(x), tone: x.status === 'done' ? 'info' : 'todo'})), more: Math.max(0, v.rows.length - 8)});
         }
       }
-      const none = state === 'open' && ((data.card ? data.card.count : 0) + (data.etax ? data.etax.count : 0)) === 0 && !parts.some(x => /읽지 못했/.test(x));
+      const none = state === 'open' && ((data.card ? data.card.count : 0) + (data.etax ? data.etax.count : 0)) === 0 && !parts.some(x => /(?:읽지|조회하지) 못했/.test(x));
       const tail = state === 'open' && !none ? '\n지출결의는 예산 집행 > 카드·세금계산서의 [지출결의 준비]에서 시작하세요. 상신은 직접 합니다.' : '';
       const text = `${label} ${parts.join(', ')}${none ? '. 이 기간에는 결의할 증빙이 없습니다' : ''}${before.length ? '. ' + before.join('. ') : ''}.${tail}`.replace(/\.\./g, '.').replace(/\)\./, ').');
-      return {ok: !parts.every(x => /읽지 못했/.test(x)), text, llm: text.replace(/\n.*/s, ''), data, cards: [...cards, nav]};
+      return {ok: !parts.every(x => /(?:읽지|조회하지) 못했/.test(x)), text, llm: text.replace(/\n.*/s, ''), data, cards: [...cards, nav]};
     },
   });

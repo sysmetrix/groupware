@@ -164,9 +164,9 @@
   function workHoursView(month) {
     const p = R.kstNow(new Date()), cutoff = new Date(Date.UTC(p.y, p.m - 1, p.d - 150)).toISOString().slice(0, 10).replace(/-/g, '');
     const head = '<section class="wh" aria-label="주차별 근무시간" data-att-sec="wh">';
-    if (S.att && S.att.error) return `${head}<div class="wh-head"><h2>주차별 근무시간</h2></div><div class="box warn" role="status">근태 자료를 읽지 못해 근무시간을 계산할 수 없습니다. <button class="btn sm" data-act="attMonth" data-v="${esc(month)}">다시 읽기</button></div></section>`;
-    if (typeof appsError === 'function' && appsError()) return `${head}<div class="wh-head"><h2>주차별 근무시간</h2></div><div class="box warn" role="status">근태 신청 내역을 읽지 못해 근무시간을 계산할 수 없습니다. <button class="btn sm" data-act="attAppsRetry">다시 읽기</button></div></section>`;
-    if (!appsReady() || !(S.att && S.att.rows) || S.att.busy) return `${head}<div class="wh-head"><h2>주차별 근무시간</h2></div><div class="muted" role="status">근태 신청 내역을 읽는 중입니다…</div></section>`;
+    if (S.att && S.att.error) return `${head}<div class="wh-head"><h2>주차별 근무시간</h2></div><div class="box warn" role="status">근태 자료를 조회하지 못해 근무시간을 계산할 수 없습니다. <button class="btn sm" data-act="attMonth" data-v="${esc(month)}">다시 조회</button></div></section>`;
+    if (typeof appsError === 'function' && appsError()) return `${head}<div class="wh-head"><h2>주차별 근무시간</h2></div><div class="box warn" role="status">근태 신청 내역을 조회하지 못해 근무시간을 계산할 수 없습니다. <button class="btn sm" data-act="attAppsRetry">다시 조회</button></div></section>`;
+    if (!appsReady() || !(S.att && S.att.rows) || S.att.busy) return `${head}<div class="wh-head"><h2>주차별 근무시간</h2></div><div class="muted" role="status">근태 신청 내역을 조회 중입니다…</div></section>`;
     const r = workHoursCalc(month);
     if (!r.ready || !r.weeks.length) return '';
     const t = r.total, scale = Math.max(40, ...r.weeks.map(w => w.total));
@@ -186,7 +186,7 @@
     const notes = [
       '결재 완료된 신청서 기준입니다. 평일은 지문이 없어도 하루 8시간으로 세며, 출장·교육은 정상근무, 휴가·외출은 그 시간만큼 뺍니다.',
       '공휴일(대체공휴일·선거일·재단 휴일 포함)은 소정근로에서 뺍니다. 소정근로 숫자에 마우스를 올리면 줄어든 까닭이 나옵니다.',
-      S.att.hol && S.att.hol.month === month && S.att.hol.error ? '그룹웨어 휴일 목록을 읽지 못해 법정 공휴일만 반영했습니다(재단 휴일·임시공휴일은 빠질 수 있습니다).' : '',
+      S.att.hol && S.att.hol.month === month && S.att.hol.error ? '그룹웨어 휴일 목록을 조회하지 못해 법정 공휴일만 반영했습니다(재단 휴일·임시공휴일은 빠질 수 있습니다).' : '',
       '휴일근무는 근무일대체만, 시간외는 주말에도 초과근무로 신청 안에서 지문만큼 셉니다.',
       r.pending ? `결재 전(또는 확인 필요) 신청 ${r.pending}건은 뺐습니다.` : '',
       r.estimated ? '오늘 이후 날짜는 평일·신청 기준 예정치입니다.' : '',
@@ -201,7 +201,7 @@ ${view === 'table' ? whTableHtml(r) : `<div class="wh-weeks">${rows}</div>`}${wh
   HOME_ACTS.whView = (el, v) => { S.settings.whView = v === 'table' ? 'table' : 'card'; saveLocal(); renderMain(); };
   HOME_ACTS.whRich = (el, v) => {
     const r = workHoursCalc(v || S.att.month);
-    if (!r.ready) { toast('근태 신청 내역을 아직 읽지 못했습니다.'); return; }
+    if (!r.ready) { toast('근태 신청 내역을 아직 조회하지 못했습니다.'); return; }
     const b = 'border:1px solid #000;padding:4px 8px;text-align:center;', f = n => (n ? n : '-');
     const rows = r.weeks.map((w, i) => `<tr>${i === 0 ? `<td rowspan="${r.weeks.length}" style="${b}">${esc(S.raw?.principal?.name || '')}</td>` : ''}<td style="${b}">${w.label}</td><td style="${b}">${esc(w.range)}</td>${['normal', 'ot', 'duty', 'hol', 'etc'].map(k => `<td style="${b}">${w[k] || ''}</td>`).join('')}<td style="${b}">${f(w.total)}</td></tr>`).join('');
     const hd = ['이름', '주차', '해당일', '소정근로시간(정상근무)', '초과근무(시간)', '당직(시간)', '휴일근무(시간)', '기타(프리데이 대체근무 등)', '근무시간 계'].map(x => `<td style="${b}font-weight:bold;background:#ecf5e7">${x}</td>`).join('');
@@ -211,12 +211,12 @@ ${view === 'table' ? whTableHtml(r) : `<div class="wh-weeks">${rows}</div>`}${wh
   HOME_ACTS.whWeek = (el, v) => { whUi.open[v] = !whUi.open[v]; renderMain(); };
   HOME_ACTS.whTsv = (el, v) => {
     const r = workHoursCalc(v || S.att.month);
-    if (!r.ready) { toast('근태 신청 내역을 아직 읽지 못했습니다.'); return; }
+    if (!r.ready) { toast('근태 신청 내역을 아직 조회하지 못했습니다.'); return; }
     copyText(R.workHoursTsv(r, S.raw?.principal?.name || ''));
   };
   HOME_ACTS.whXlsx = (el, v) => {
     const month = v || S.att.month, r = workHoursCalc(month);
-    if (!r.ready) { toast('근태 신청 내역을 아직 읽지 못했습니다.'); return; }
+    if (!r.ready) { toast('근태 신청 내역을 아직 조회하지 못했습니다.'); return; }
     try {
       const a = document.createElement('a'), url = URL.createObjectURL(new Blob([R.workHoursXlsx(r, {name: S.raw?.principal?.name || ''})], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
       a.href = url; a.download = R.workHoursXlsxName({month, dept: S.raw?.principal?.deptName}); a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);

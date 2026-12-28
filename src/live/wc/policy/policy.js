@@ -92,7 +92,7 @@
     const pct = Math.min(100, Math.round(pg.done / pg.n * 100)), sec = Math.max(0, Math.round(((pg.end || Date.now()) - pg.t0) / 1000));
     const track = `<div class="pol-track" aria-hidden="true"><i style="width:${pct}%"></i></div>`;
     if (!big) { const cur = pg.order.map(id => pg.steps[id]).find(s => s.done < s.n); return `<span class="spin" aria-hidden="true"></span><span class="pol-prog-t"><b>최신 자료를 확인하는 중</b>${cur ? ` · ${esc(cur.label)}` : ''} <span class="muted">${esc(pg.done)}/${esc(pg.n)}</span></span>${track}`; }
-    const rows = pg.order.map(id => { const s = pg.steps[id], st = s.done >= s.n ? (s.fail ? 'fail' : 'ok') : s.run || s.done ? 'run' : 'wait', tx = {ok: '받음', fail: '일부 못 받음', run: '받는 중', wait: '기다리는 중'}[st]; return `<li class="${st}"><span class="pol-ic" aria-hidden="true">${st === 'ok' ? ic('check') : st === 'fail' ? ic('alert') : st === 'run' ? '<span class="spin"></span>' : ''}</span><span class="pol-st-n">${esc(s.label)}</span><span class="muted">${tx}${st === 'run' && s.n > 1 ? ` ${s.done}/${s.n}` : ''}</span></li>`; }).join('');
+    const rows = pg.order.map(id => { const s = pg.steps[id], st = s.done >= s.n ? (s.fail ? 'fail' : 'ok') : s.run || s.done ? 'run' : 'wait', tx = {ok: '접수', fail: '일부 못 받음', run: '받는 중', wait: '대기 중'}[st]; return `<li class="${st}"><span class="pol-ic" aria-hidden="true">${st === 'ok' ? ic('check') : st === 'fail' ? ic('alert') : st === 'run' ? '<span class="spin"></span>' : ''}</span><span class="pol-st-n">${esc(s.label)}</span><span class="muted">${tx}${st === 'run' && s.n > 1 ? ` ${s.done}/${s.n}` : ''}</span></li>`; }).join('');
     const now = polTopicNow().label, was = pg.label || now; // 받는 사이 주제를 바꾸면 앞 주제의 진행을 새 주제 것처럼 말하지 않는다
     return `<div class="pol-ld-top"><span class="pol-ld-pct">${esc(pct)}%</span><div class="pol-ld-t"><b>${esc(was === now ? `'${now}' 자료를 받는 중입니다` : `'${was}'에서 받던 것을 마치고 '${now}' 자료를 받습니다`)}</b><span class="muted">${esc(pg.done)}/${esc(pg.n)}개 받음 · ${esc(sec)}초 지남</span></div></div>${track}<ul class="pol-steps2">${rows}</ul>`;
   }
@@ -473,7 +473,7 @@
     return rows.slice().sort(p.sort === 'old' ? (a, b) => (a.date || '9').localeCompare(b.date || '9') || a.name.localeCompare(b.name, 'ko') : (a, b) => a.name.localeCompare(b.name, 'ko') || (b.date || '').localeCompare(a.date || ''));
   }
   const polFilterText = () => { const p = policyState(); return [p.mon ? `${polYmText(p.mon)} 발의` : '', p.st ? `처리 결과 '${p.st}'` : '', p.q.trim() ? `낱말 '${p.q.trim()}'` : ''].filter(Boolean).join(' · '); };
-  const polNoMatch = () => `<div class="empty pol-empty"><b>조건에 맞는 자료가 없습니다</b>${esc(polFilterText())}<div class="acts u-jc-center"><button class="btn sm" data-act="polFilterClear">거르기 풀기</button></div></div>`;
+  const polNoMatch = () => `<div class="empty pol-empty"><b>조건에 맞는 자료가 없습니다</b>${esc(polFilterText())}<div class="acts u-jc-center"><button class="btn sm" data-act="polFilterClear">필터 풀기</button></div></div>`;
   // 지난 방문 뒤에 나온 자료에 '새' 표시(입법예고·지원 서비스·조사 문항의 날짜는 마감·등록일이라 제외, 부처 입법예고는 접수 시작일로 본다)
   const polNew = (r, kind) => { const p = policyState(), d = kind === 'mnotice' ? r.from : r.date; return !!(p.prev && d && d >= p.prev && !['notice', 'benefit', 'survey'].includes(kind)); };
   const polNewBadge = (r, kind) => (polNew(r, kind) ? '<span class="bdg info pol-new">새</span> ' : '');

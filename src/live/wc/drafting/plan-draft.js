@@ -184,7 +184,7 @@
         // 그사이 창을 닫았거나 다른 계획서를 골랐으면 화면과 기록물철을 건드리지 않는다.
         if (settled || st.loadTok !== tok || st.srcId !== doc.id) return doc;
         st.loadingSrc = false; st.loadTok = null;
-        if (!(planDocPool(st.kind === '참가').find(d => d.id === doc.id) || {}).body) st.srcErr = '고른 계획서의 본문을 읽지 못해 항목 이름만 두었습니다. 다시 고르거나 직접 적어 주세요.';
+        if (!(planDocPool(st.kind === '참가').find(d => d.id === doc.id) || {}).body) st.srcErr = '고른 계획서의 본문을 조회하지 못해 항목 이름만 두었습니다. 다시 고르거나 직접 입력해 주세요.';
         if (good) {
           const lb = planValidBinder(loaded.binder);
           if (lb && (syncBinder || !st.binder)) { st.binder = lb; st.binderSrc = 'ref'; }
@@ -265,7 +265,7 @@
           st.bodyText = attApply(cur).replace(/\r\n?/g, '\n'); if (bodyEl) bodyEl.value = st.bodyText; syncMetaPills();
         }});
         const submit = () => {
-          if (st.loadingSrc) { if (errEl) errEl.textContent = '고른 계획서를 읽는 중입니다. 다 읽은 뒤에 반영해 주세요.'; return; }
+          if (st.loadingSrc) { if (errEl) errEl.textContent = '고른 계획서를 조회 중입니다. 조회한 뒤에 반영해 주세요.'; return; }
           const rawTitle = (titleEl ? titleEl.value : st.title).trim();
           if (!rawTitle) { if (errEl) errEl.textContent = '기안 제목을 입력해 주세요.'; titleEl?.focus(); return; }
           const finalTitle = /계획\s*(\([^)]*\))?$/.test(rawTitle) ? rawTitle : `${rawTitle} ${st.kind}계획`;

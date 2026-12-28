@@ -66,14 +66,14 @@
   function evidenceBackHtml(src, from, what, find, act) {
     const b = src.back;
     if (!b || b.before !== from || b.busy) return '';
-    if (b.err) return `<p class="muted" role="status">이 기간보다 앞(${esc(R.cduDash(b.from))}부터)에 결의 전 ${what}가 남아 있는지는 확인하지 못했습니다. [다시 읽기]를 눌러 주세요.</p>`;
+    if (b.err) return `<p class="muted" role="status">이 기간보다 앞(${esc(R.cduDash(b.from))}부터)에 결의 전 ${what}가 남아 있는지는 확인하지 못했습니다. [다시 조회]를 눌러 주세요.</p>`;
     const every = find([...b.rows, ...(src.data ? src.data.rows : [])], from); if (!every.count) return '';
     // 같은 금액의 결의가 있는 건은 빼고 알린다. 원장을 읽지 못했으면 모두 알린다.
     const done = evidenceDone(src), left = done ? every.rows.filter(r => !done.has(r)) : every.rows, out = every.count - left.length, tail = out ? ` 같은 금액의 결의가 있는 ${out}건은 뺐습니다(증빙만 연결되지 않은 것으로 보입니다).` : '';
     const o = {rows: left, count: left.length, amount: left.reduce((s, r) => s + (Number(what === '카드' ? r.amount : r.status === 'partial' ? r.balance : r.balance || r.sum) || 0), 0), oldest: left.map(r => r.date).sort()[0] || ''};
     if (!o.count) return `<p class="muted" role="status">이 기간보다 앞(${esc(R.cduDash(b.from))}부터)의 결의 전 ${what} ${out}건은 모두 같은 금액의 결의가 있습니다(증빙만 연결되지 않은 것으로 보입니다). <button type="button" class="btn sm" data-act="${act}">함께 보기</button></p>`;
     const minus = what === '카드' ? o.rows.filter(r => Number(r.amount) < 0).length : 0, age = R.cduAgeDays(o.oldest);
-    return `<div class="box warn cu-back" role="status"><b>이 기간보다 앞에도 결의 전 ${what}가 ${o.count}건 있습니다</b> · ${what === '카드' ? '' : '미결의 '}${won(o.amount)}원${minus ? ` (취소 전표 ${minus}건 포함)` : ''} · 가장 오래된 건 ${esc(R.cduDayLabel(o.oldest))}${age > 0 ? `, ${age}일 지남` : ''} · ${esc(R.cduDash(b.from))}부터 확인.${tail} <button type="button" class="btn sm" data-act="${act}">함께 보기</button></div>`;
+    return `<div class="box warn cu-back" role="status"><b>이 기간보다 앞에도 결의 전 ${what}가 ${o.count}건 있습니다</b> · ${what === '카드' ? '' : '미결의 '}${won(o.amount)}원${minus ? ` (취소 전표 ${minus}건 포함)` : ''} · 가장 오래된 건 ${esc(R.cduDayLabel(o.oldest))}${age > 0 ? `, ${age}일 경과` : ''} · ${esc(R.cduDash(b.from))}부터 확인.${tail} <button type="button" class="btn sm" data-act="${act}">함께 보기</button></div>`;
   }
   // 회계마감이 지난 결의 전 건 안내 한 줄. open: 결의 전인 줄만
   function evidenceLateHtml(open) {
@@ -113,7 +113,7 @@
     const detail = r.resolutionDetail;
     return `<div class="muted">작성자: ${esc(label)}${detail?.dept ? ` · ${esc(detail.dept)}` : ''}</div>${detail?.docNo ? `<div class="muted">문서번호: ${esc(detail.docNo)}</div>` : ''}`;
   }
-  function evidenceAuthorNotice(d) { return d.authorError ? '<div class="box warn">결의 작성자 정보를 모두 읽지 못했습니다. [다시 읽기]에서 다시 조회할 수 있습니다.</div>' : ''; }
+  function evidenceAuthorNotice(d) { return d.authorError ? '<div class="box warn">결의 작성자 정보를 모두 읽지 못했습니다. [다시 조회]에서 다시 조회할 수 있습니다.</div>' : ''; }
   const evidenceAuthorCsv = [
     {label: '결의번호', value: r => r.status === 'done' || r.status === 'partial' ? r.resolution : ''},
     {label: '결의 작성자', value: r => [CDU.data, typeof ETX === 'undefined' ? null : ETX.data].some(d => d && d.authorState === 'busy' && d.rows.includes(r)) && R.evidenceAuthorLabel(r) ? '확인 중' : typeof R.evidenceAuthorLabel === 'function' ? R.evidenceAuthorLabel(r) : ''},
@@ -132,7 +132,7 @@
     const tr = r => `<tr data-cdu-row><td class="nowrap">${esc(R.cduDayLabel(r.date))}<div class="muted">${esc(r.time)}</div></td><td>${esc(r.card)}</td><td class="cu-place">${esc(r.place)}${r.approvalNo ? `<div class="muted">승인 ${esc(r.approvalNo)}</div>` : ''}</td><td class="num">${R.cduSlipUrl(r) ? `<button class="linkbtn" data-act="cduSlip" data-url="${esc(R.cduSlipUrl(r))}" data-owner="${esc(CDU.owner)}" aria-label="${esc(r.place)} 매출전표 팝업 보기">${won(r.amount)}</button>` : won(r.amount)}${r.vat ? `<div class="muted">부가세 ${won(r.vat)}</div>` : ''}</td><td>${badge(r)}${done && done.has(r) ? evidenceDoneNote(done.get(r)) : ''}${cancelNote(r)}${evidenceAuthorHtml(r, CDU.data)}${r.status === 'open' && !cancels.has(r) ? `<div><button class="cu-prepare" data-act="cduPrepare" data-owner="${esc(CDU.owner)}" data-i="${CDU.data.rows.indexOf(r)}" aria-label="${esc(r.place)} 카드로 지출 준비">${ic('doc')}<span>지출 준비</span><span aria-hidden="true">›</span></button></div>` : ''}</td></tr>`;
     return evidenceTable(v, tr, ['승인일시', '카드', '사용처', '금액(원)', '결의']);
   }
-  function evidenceHead(sub, d, busy, entry, prefix) { return pgh('예산 집행', sub, `<button class="btn sm" data-act="expAudit" title="결의할 카드·건의·품의를 모아 봅니다">${ic('wallet')}지출 점검</button><button class="btn sm" data-act="${prefix}Reload" ${busy ? 'disabled' : ''}>${ic('refresh')}다시 읽기</button>${d && d.rows.length ? `<button class="btn sm" data-act="${prefix}Csv">CSV 저장</button>` : ''}${entry ? `<button class="btn sm" data-act="openUrl" data-url="${esc(entry)}" data-title="지출결의서 입력">${ic('ext')}지출결의서 입력</button>` : ''}<button class="btn sm primary" data-act="openPay" title="GW 비서에서 지급 건의·지출결의 서식을 채웁니다. 상신은 직접 합니다.">${ic('wallet')}지출결의 준비</button>`); }
+  function evidenceHead(sub, d, busy, entry, prefix) { return pgh('예산 집행', sub, `<button class="btn sm" data-act="expAudit" title="결의할 카드·건의·품의를 모아 봅니다">${ic('wallet')}지출 점검</button><button class="btn sm" data-act="${prefix}Reload" ${busy ? 'disabled' : ''}>${ic('refresh')}다시 조회</button>${d && d.rows.length ? `<button class="btn sm" data-act="${prefix}Csv">CSV 저장</button>` : ''}${entry ? `<button class="btn sm" data-act="openUrl" data-url="${esc(entry)}" data-title="지출결의서 입력">${ic('ext')}지출결의서 입력</button>` : ''}<button class="btn sm primary" data-act="openPay" title="GW 비서에서 지급 건의·지출결의 서식을 채웁니다. 상신은 직접 합니다.">${ic('wallet')}지출결의 준비</button>`); }
   const evidenceChip = (act, val, on, label, attr = 'data-v') => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" ${attr}="${esc(val)}" aria-pressed="${on}">${label}</button>`;
   const evidenceSeg = (label, act, items, cur) => typeof segBar === 'function' ? segBar(label, act, items, cur) : items.map(([k, l, c]) => evidenceChip(act, k, cur === k, c === undefined ? l : `${l} ${c}`)).join('');
   function evidenceDates(prefix, p, period) { return `${typeof dateField === 'function' ? dateField(prefix + 'From', R.cduDash(p.from), '시작일', {maxOf: prefix + 'To'}) : ''}<span class="muted">~</span>${typeof dateField === 'function' ? dateField(prefix + 'To', R.cduDash(p.to), '종료일', {minOf: prefix + 'From'}) : ''}<button class="btn sm ${period === 'custom' ? 'on' : ''}" data-act="${prefix}Custom">기간 조회</button>`; }
@@ -151,12 +151,12 @@
     const states = evidenceSeg('결의 여부', 'cduState', R.CDU_STATES.map(([k, l]) => d ? [k, l, v.counts[k]] : [k, l]), CDU.state);
     const cards = d && v.cards.length > 1 ? `<div class="bar cu-cards" role="group" aria-label="카드 고르기">${chip('cduCard', '', !CDU.card, '모든 카드', 'data-c')}${v.cards.map(c => chip('cduCard', c.card, CDU.card === c.card, `${esc(c.card)} ${c.count}`, 'data-c')).join('')}</div>` : '';
     const tools = `${budgetModeTabs()}<div class="bar cu-period">${periods}<span class="bm-sep" aria-hidden="true"></span>${custom}</div><div class="bar cu-state">${states}<span class="bm-sep" aria-hidden="true"></span><label for="cduQ" class="vh">카드 사용내역 검색 (사용처, 카드, 승인번호, 금액, 결의번호, 작성자, 부서, 문서번호)</label><input class="inp grow" id="cduQ" placeholder="사용처·승인번호·결의 작성자 등 찾기" value="${esc(CDU.q)}" autocomplete="off"></div>${cards}`;
-    if (CDU.err) return `${head}${tools}<div class="box errb">카드 사용내역을 읽지 못했습니다: ${esc(CDU.err)} <button class="btn sm" data-act="cduReload">다시 시도</button></div>`;
-    if (!d) return `${head}${tools}<p class="muted"><span class="spin"></span> 카드 사용내역을 읽는 중입니다…</p><div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>`;
+    if (CDU.err) return `${head}${tools}<div class="box errb">카드 사용내역을 조회하지 못했습니다: ${esc(CDU.err)} <button class="btn sm" data-act="cduReload">다시 시도</button></div>`;
+    if (!d) return `${head}${tools}<p class="muted"><span class="spin"></span> 카드 사용내역을 조회 중입니다…</p><div class="list">${'<div class="sk row"></div>'.repeat(4)}</div>`;
     evidenceBackLoad(CDU, cduSyncOwner, GW.cardUsage, 'card', p.from);
     if (CDU.state !== 'open' && d.rows.some(r => r.status === 'done')) evidenceAuthorLoad(CDU, GW.cardUsage, () => { if (cduSyncOwner() && S.view === 'budget' && budgetMode() === 'card') evidenceAuthorDraw(CDU.data, cduRange(), $('#cduList'), () => cduListHtml(R.cduView(CDU.data.rows, {state: CDU.state, card: CDU.card, q: CDU.q}))); });
     const age = v.oldestOpen ? R.cduAgeDays(v.oldestOpen) : null, minus = d.rows.filter(r => r.status === 'open' && Number(r.amount) < 0).length;
-    const sum = `<section class="bm-sum cu-sum" aria-label="결의 전 카드 사용"><div class="bm-big">결의 전 <b>${v.counts.open}건</b> · ${won(v.openAmount)}원${minus ? ` <span class="muted">취소 전표 ${minus}건 포함</span>` : ''}</div><p>${v.counts.open ? `가장 오래된 건 ${esc(R.cduDayLabel(v.oldestOpen))}${age != null && age > 0 ? ` · ${age}일 지남` : ''}. 결의서에서 [카드승인내역]을 누르면 이 건들이 나옵니다.` : v.counts.all ? '이 기간의 카드 사용은 모두 결의에 반영되었습니다.' : '이 기간에 카드 사용이 없습니다.'}${v.counts.other ? ` 지출결의·계산서로 따로 처리된 건 ${v.counts.other}건은 [전체]에서 봅니다.` : ''}</p></section>`;
+    const sum = `<section class="bm-sum cu-sum" aria-label="결의 전 카드 사용"><div class="bm-big">결의 전 <b>${v.counts.open}건</b> · ${won(v.openAmount)}원${minus ? ` <span class="muted">취소 전표 ${minus}건 포함</span>` : ''}</div><p>${v.counts.open ? `가장 오래된 건 ${esc(R.cduDayLabel(v.oldestOpen))}${age != null && age > 0 ? ` · ${age}일 경과` : ''}. 결의서에서 [카드승인내역]을 누르면 이 건들이 나옵니다.` : v.counts.all ? '이 기간의 카드 사용은 모두 결의에 반영되었습니다.' : '이 기간에 카드 사용이 없습니다.'}${v.counts.other ? ` 지출결의·계산서로 따로 처리된 건 ${v.counts.other}건은 [전체]에서 봅니다.` : ''}</p></section>`;
     return `${head}${tools}${CDU.warn ? `<div class="box warn" role="status">${esc(CDU.warn)}</div>` : ''}<div id="evAuthorNote" role="status">${evidenceAuthorNotice(d)}</div>${sum}${evidenceBackHtml(CDU, p.from, '카드', R.cduEarlierOpen, 'cduBackAll')}${evidenceLateHtml(R.cduUnsettled([...cduBackRows(), ...d.rows]))}<div id="cduList">${cduListHtml(v)}</div>
 <p class="muted td-hint">그룹웨어 지출결의서 채주정보의 [카드승인내역]과 같은 조건(내가 쓸 수 있는 카드, 승인일 기준)으로 읽기만 합니다. 결의에 넣는 일은 그룹웨어 결의서에서 합니다. 카드번호는 읽지 않습니다. 결의 작성자와 문서번호는 예실대비현황에서 확인된 경우에만 표시합니다. 작성자는 결재 승인자와 다를 수 있습니다.</p>`;
   }

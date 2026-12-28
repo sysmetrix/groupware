@@ -1,7 +1,7 @@
 // GW 비서 · 할 일 보드(끌어 놓기)와 할 일 입력 날짜 읽기. work/search-board.js 에서 옮김(R2, 2026-12-06).
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ----- 할 일 보드 (drag & drop) -----
-  const BUCKETS = [['late', '밀린 일'], ['today', '오늘'], ['tomorrow', '내일'], ['week', '이번 주'], ['later', '나중에'], ['wait', '결재 대기'], ['done', '완료·숨김']];
+  const BUCKETS = [['late', '지연 업무'], ['today', '오늘'], ['tomorrow', '내일'], ['week', '이번 주'], ['later', '나중에'], ['wait', '결재 대기'], ['done', '완료·숨김']];
   const BUCKET_NAME = Object.fromEntries(BUCKETS);
   const onBoard = x => x.scope !== 'ref' || !!S.plan[x.key];
   // 옮겨 둔 칸은 날이 지나면 뜻이 달라진다: 어제 '내일'은 오늘이고, 지난날의 '오늘'·지난주의 '이번 주'는 버리고 기한을 따른다.
@@ -63,7 +63,7 @@ ${todo ? `<div class="acts u-mt-6px"><button class="btn sm" data-act="todoEdit" 
   }
   // 보드는 한 곳에 두고 나누는 기준만 고른다. 계획 = 이 PC에서 언제 할지, 진행률 = 그룹웨어 ToDo 진행률.
   const boardBy = () => (typeof TD === 'object' && TD && TD.boardBy === 'rate' && typeof todoKanbanHtml === 'function' ? 'rate' : 'plan');
-  const boardBySeg = () => typeof todoKanbanHtml === 'function' ? `<div class="bar bd-by"><span class="muted">나누는 기준</span>${segBar('나누는 기준', 'boardBy', [['plan', '언제 할지'], ['rate', '진행률']], boardBy())}</div>` : '';
+  const boardBySeg = () => typeof todoKanbanHtml === 'function' ? `<div class="bar bd-by"><span class="muted">분류 기준</span>${segBar('분류 기준', 'boardBy', [['plan', '처리 예정일'], ['rate', '진행률']], boardBy())}</div>` : '';
   function boardRefresh() { const el = $('#bdCols'); if (el) el.innerHTML = boardBy() === 'rate' ? (TD.list ? todoKanbanHtml() : todoListHtml()) : boardColsHtml(); }
   const BOARD_DONE_MAX = 8; // 끝낸 카드가 쌓여 보드가 끝없이 길어지지 않게 먼저 이만큼만 보인다
   let boardDoneAll = false;
@@ -78,7 +78,7 @@ ${todo ? `<div class="acts u-mt-6px"><button class="btn sm" data-act="todoEdit" 
     const rate = boardBy() === 'rate', bad = typeof TD === 'object' && TD && typeof todoGwOk === 'function' && todoGwOk() && !TD.list && TD.err;
     return `${pgh('할 일', rate ? '' : '카드를 끌거나 계획 이동으로 칸을 바꿉니다. 실제 기한은 바뀌지 않습니다.')}
 ${boardBySeg()}<div class="bar"><input class="inp grow" id="tdTitle" placeholder="새 할 일을 쓰고 Enter (예: 보고서 금요일 !중요)" aria-label="새 할 일"><input class="inp" id="tdDue" placeholder="기한 (예: 11/12)" style="width:140px" aria-label="기한"><button class="btn primary" data-act="addTodo">${ic('plus')}추가</button></div>
-<p class="muted">새 할 일은 ${typeof todoGwOk === 'function' && todoGwOk() ? '그룹웨어 개인 ToDo' : '이 PC'}에 저장됩니다. 결재·접수는 처리되지 않습니다.</p>${bad ? '<div class="box warn" role="status">그룹웨어 개인 ToDo를 읽지 못해 아래 보드에 개인 할 일이 빠져 있을 수 있습니다. <button type="button" class="btn sm" data-act="tdReload">다시 읽기</button></div>' : ''}
+<p class="muted">새 할 일은 ${typeof todoGwOk === 'function' && todoGwOk() ? '그룹웨어 개인 ToDo' : '이 PC'}에 저장됩니다. 결재·접수는 처리되지 않습니다.</p>${bad ? '<div class="box warn" role="status">그룹웨어 개인 ToDo를 조회하지 못해 아래 보드에 개인 할 일이 빠져 있을 수 있습니다. <button type="button" class="btn sm" data-act="tdReload">다시 조회</button></div>' : ''}
 <div id="bdCols">${rate ? (TD.list ? todoKanbanHtml() : todoListHtml()) : boardColsHtml()}</div>`;
   }
   function boardMove(id) {

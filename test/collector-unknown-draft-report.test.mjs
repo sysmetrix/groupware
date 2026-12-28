@@ -157,9 +157,9 @@ test('수집기 todoCreate·todoUpdate·todoSetProgress·todoSetImportance·todo
 
 // ---------- 2. todo/todo.js UNKNOWN 미확인 안내 ----------
 // 날짜는 실제 시계와 겹치지 않게 먼 미래로 고정한다(오늘 마감 알림이 끼어들지 않도록).
-test('todo/todo.js: UNKNOWN 오류 시 저장·삭제 실패로 단정하지 않고 새로 읽은 목록 확인을 안내한다', async () => {
+test('todo/todo.js: UNKNOWN 오류 시 저장·삭제 실패로 단정하지 않고 새로 조회한 목록 확인을 안내한다', async () => {
   const src = todoSource();
-  const EXPECTED = '통신 오류 또는 응답 지연으로 반영됐는지 확인하지 못했습니다. 새로 읽은 목록을 먼저 확인해 주세요.';
+  const EXPECTED = '통신 오류 또는 응답 지연으로 반영됐는지 확인하지 못했습니다. 새로 조회한 목록을 먼저 확인해 주세요.';
 
   function makeTodoEnv(gwOverrides = {}) {
     const toasts = [];

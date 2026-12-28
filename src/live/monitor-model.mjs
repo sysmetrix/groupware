@@ -12,13 +12,13 @@ export const MON_SRC = [
   {id: 'att', label: '근태·휴가', agent: 'people'}, {id: 'res', label: '자원 예약', agent: 'schedule'}, {id: 'money', label: '지출 증빙', agent: 'money'}, {id: 'todo', label: '개인 할 일', agent: 'work'},
 ];
 export const MON_STAGE = [
-  {id: 'now', label: '바로 처리'}, {id: 'mine', label: '처리할 일'}, {id: 'check', label: '확인할 일'}, {id: 'other', label: '기다리는 일'}, {id: 'done', label: '끝난 일'},
+  {id: 'now', label: '즉시 처리'}, {id: 'mine', label: '처리할 일'}, {id: 'check', label: '확인할 일'}, {id: 'other', label: '대기 업무'}, {id: 'done', label: '종결 업무'},
 ];
 const MON_STATE = {overdue: 'now', urgent: 'now', todo: 'mine', check: 'check', confirm: 'check', wait: 'other'};
 // 지도에 넣는 기준(v1.254, 사용자 지적 '내가 연결하지도 않은 공문을 마음대로 넣지 마라'): 나와의 관계가 그룹웨어 기록으로 확인되는 것만.
 // 내 결재 차례 · 나를 담당자로 지정한 접수 · 내가 올리거나 접수한 문서 · 설정에서 내가 맡았다고 한 문서 업무 · 내 할 일에 내가 연결한 문서 · 내가 직접 미룬 것.
 // 재단 전체의 배부·부서 접수·발송 대기, 열람 문서, 공지, 참고 메일, 예정된 휴가 안내는 내 일의 흐름이 아니라 넣지 않는다.
-const MON_WHY = {pending: '내 결재 차례', myReceipt: '나를 담당자로 지정한 접수', deptWaiting: '내가 처리할 부서 접수', distWaiting: '내가 맡은 배부', sendWaiting: '내가 처리할 발송'};
+const MON_WHY = {pending: '내 결재 차례', myReceipt: '나를 담당자로 지정한 접수', deptWaiting: '내가 처리할 부서 접수', distWaiting: '내 담당 배부', sendWaiting: '내가 처리할 발송'};
 /** 연결한 문서를 지금 쥔 사람 */
 const MON_KEEPER = {deptWaiting: '부서 문서담당', distWaiting: '배부 담당', sendWaiting: '기안자'};
 const monTied = (a, links) => a.type === 'doc' && a.scope === 'ref' && !!MON_KEEPER[a.base] && links.has(String((a.ref || {}).docId));
@@ -46,16 +46,16 @@ export function monItems(d = {}) {
     const src = a.type === 'doc' ? 'doc' : a.type === 'mail' ? 'mail' : a.type === 'attendance' || a.type === 'leave' ? 'att' : /^mail:/.test((a.ref && a.ref.key) || '') ? 'mail' : 'doc';
     const keeper = monTied(a, links) ? MON_KEEPER[a.base] : '';
     const stage = a.mark === 'done' ? 'done' : a.mark === 'later' || keeper ? 'other' : MON_STATE[a.state] || 'mine';
-    put(a.type === 'doc' && a.ref ? docKey(a.ref.docId) : a.key, src, stage, {title: a.title, who: a.mark === 'later' ? '내가 미룸' : keeper || a.from, what: a.mark === 'later' ? '내일 오전 8시에 다시 보입니다' : a.mark === 'done' ? '내가 끝냄 표시(그룹웨어 목록에는 남아 있음)' : keeper ? '내 할 일에 연결한 문서' : (a.type === 'doc' && MON_WHY[a.base]) || a.headline || a.kind, days: a.mark === 'done' ? ago(a.markAt) : a.type === 'doc' && Number.isFinite(a.bizWait) ? a.bizWait : ago(a.when), self: !!a.mark, open: {act: 'chatOpenItem', v: a.key}});
+    put(a.type === 'doc' && a.ref ? docKey(a.ref.docId) : a.key, src, stage, {title: a.title, who: a.mark === 'later' ? '내가 미룸' : keeper || a.from, what: a.mark === 'later' ? '내일 오전 8시에 다시 보입니다' : a.mark === 'done' ? '완료 표시(그룹웨어 목록에는 남아 있음)' : keeper ? '내 할 일에 연결한 문서' : (a.type === 'doc' && MON_WHY[a.base]) || a.headline || a.kind, days: a.mark === 'done' ? ago(a.markAt) : a.type === 'doc' && Number.isFinite(a.bizWait) ? a.bizWait : ago(a.when), self: !!a.mark, open: {act: 'chatOpenItem', v: a.key}});
   }
   const url = u => (u ? {act: 'chatOpenUrl', v: u} : null);
-  for (const x of d.going || []) put(docKey(x.docId), 'doc', x.who && x.who === d.me ? 'now' : 'other', {title: x.title, who: x.who || '결재자 확인 불가', what: x.form === '접수문서' ? '내가 접수한 문서 결재 중' : '내가 올린 문서 결재 중', days: x.age, open: url(x.url)});
-  for (const x of d.submitted || []) if (approvalStatus(x).kind === 'done' && recent(x.date)) put(docKey(x.docId), 'doc', 'done', {title: x.title, what: `${x.form === '접수문서' ? '접수' : '결재'} 끝남 · ${monDay(x.date).slice(5).replace('-', '/')} 문서`, open: url(x.url)});
+  for (const x of d.going || []) put(docKey(x.docId), 'doc', x.who && x.who === d.me ? 'now' : 'other', {title: x.title, who: x.who || '결재자 확인 불가', what: x.form === '접수문서' ? '접수 문서 결재 중' : '상신 문서 결재 중', days: x.age, open: url(x.url)});
+  for (const x of d.submitted || []) if (approvalStatus(x).kind === 'done' && recent(x.date)) put(docKey(x.docId), 'doc', 'done', {title: x.title, what: `${x.form === '접수문서' ? '접수' : '결재'} 종결 · ${monDay(x.date).slice(5).replace('-', '/')} 문서`, open: url(x.url)});
   for (const m of d.mails || []) if (m.answered && recent(m.date)) put(`mail:${m.box}:${m.uid}`, 'mail', 'done', {title: m.subject, what: `답장함 · ${monDay(m.date).slice(5).replace('-', '/')} 받은 메일`, open: {act: 'view', v: 'mail'}});
   for (const t of d.todos || []) {
     if (t.done && !recent(t.doneDate)) continue;
     const left = t.due ? dayNumber(t.due) - t0 : null;
-    put('todo:' + t.id, 'todo', t.done ? 'done' : t.away ? 'other' : left !== null && left <= 0 ? 'now' : 'mine', {title: t.title, who: t.away, what: t.done ? '끝냄' : left === null ? '기한 없음' : left < 0 ? `기한 ${-left}일 지남` : left === 0 ? '오늘까지' : `${left}일 남음`, docs: t.done ? 0 : t.links, days: t.done ? ago(t.doneDate) : null, left: t.done ? null : left, open: {act: 'todo', v: t.id}});
+    put('todo:' + t.id, 'todo', t.done ? 'done' : t.away ? 'other' : left !== null && left <= 0 ? 'now' : 'mine', {title: t.title, who: t.away, what: t.done ? '완료' : left === null ? '기한 없음' : left < 0 ? `기한 ${-left}일 경과` : left === 0 ? '오늘까지' : `${left}일 남음`, docs: t.done ? 0 : t.links, days: t.done ? ago(t.doneDate) : null, left: t.done ? null : left, open: {act: 'todo', v: t.id}});
   }
   for (const a of waiting) {
     if (!goingTitles.has(flat(a.doc))) put(`app:${a.id}`, 'att', 'other', {title: a.title, who: '승인권자', what: '근태 신청 승인 전', days: ago(a.asked), open: {act: 'view', v: 'attendance'}});
@@ -66,8 +66,8 @@ export function monItems(d = {}) {
     else if (['CO', 'RC'].includes(r.status) && recent(r.createdAt)) put(`res:${r.resSeq}:${r.seqNum}`, 'res', 'done', {title, what: '예약 확정', days: ago(r.createdAt), open});
   }
   const ev = d.evidence, audit = {act: 'expAudit', v: ''};
-  if (ev && ev.decide > 0) put('ev:decide', 'money', 'check', {title: `먼저 판단할 지출 증빙 ${ev.decide}건`, what: '지출 점검', n: ev.decide, open: audit});
-  if (ev && ev.todo > 0) put('ev:todo', 'money', 'mine', {title: `바로 결의서를 쓸 수 있는 지출 ${ev.todo}건`, what: '지출 점검', n: ev.todo, open: audit});
+  if (ev && ev.decide > 0) put('ev:decide', 'money', 'check', {title: `우선 검토할 지출 증빙 ${ev.decide}건`, what: '지출 점검', n: ev.decide, open: audit});
+  if (ev && ev.todo > 0) put('ev:todo', 'money', 'mine', {title: `즉시 결의 가능한 지출 ${ev.todo}건`, what: '지출 점검', n: ev.todo, open: audit});
   return out;
 }
 
@@ -84,7 +84,7 @@ export const monSort = items => [...items].sort((a, b) => MON_ORDER[a.stage] - M
 /** 이만큼 화면을 보지 않다가 다시 보면 '지난번'이 새로 정해진다. 일을 열어 보고 곧 돌아온 것은 같은 때로 친다. */
 export const MON_AWAY = 30 * 60000;
 /** 바뀐 모양과 보이는 순서. */
-export const MON_CHG = [{id: 'me', label: '내 차례가 됨'}, {id: 'new', label: '새로 생김'}, {id: 'moved', label: '차례가 넘어감'}, {id: 'stage', label: '상태가 바뀜'}, {id: 'done', label: '끝남'}];
+export const MON_CHG = [{id: 'me', label: '내 처리 순서 도래'}, {id: 'new', label: '신규'}, {id: 'moved', label: '처리자 변경'}, {id: 'stage', label: '상태 변경'}, {id: 'done', label: '종결'}];
 const MON_KNOWN = MON_SRC.map(s => s.id).filter(id => id !== 'money'); // 지출 증빙은 여러 건을 묶은 숫자라 한 건씩 견줄 수 없다
 /** old 에 지금 읽힌 곳을 담는다. fill 이면 old 에 없던 곳만 더한다. 지금 다 읽지 못한 곳은 예전 것을 그대로 둔다. */
 function monTake(old, items, unknown, at, fill) {
@@ -111,7 +111,7 @@ export function monChanges(base, items, {unknown = {}} = {}) {
   for (const x of items) {
     if (x.src === 'money' || x.self) continue;
     const was = Object.prototype.hasOwnProperty.call(base.k, x.key) ? base.k[x.key] : null, to = monHeld(x.stage, x.who);
-    if (!was) { if (base.ok.includes(x.src) && !unknown[x.src]) out.set(x.key, {kind: x.stage === 'done' ? 'done' : 'new', text: x.stage === 'done' ? '그 사이 생겨서 끝남' : to, from: null}); continue; }
+    if (!was) { if (base.ok.includes(x.src) && !unknown[x.src]) out.set(x.key, {kind: x.stage === 'done' ? 'done' : 'new', text: x.stage === 'done' ? '기간 중 발생·종결' : to, from: null}); continue; }
     const [, stage, who] = was; if (stage === x.stage && (stage !== 'other' || who === x.who || [who, x.who].some(w => /확인 불가$/.test(w)))) continue;
     out.set(x.key, {kind: x.stage === 'done' ? 'done' : x.stage === 'other' ? 'moved' : stage === 'other' ? 'me' : 'stage', text: `${monHeld(stage, who)} → ${to}`, from: {stage, who}});
   }
@@ -131,9 +131,9 @@ export function monGraph(items = [], {unknown = {}, holders = 5, changes = new M
   const holder = x => (['now', 'mine', 'check'].includes(x.stage) ? 'hold:me' : x.stage !== 'other' ? '' : top.includes(x.who) ? 'hold:w:' + x.who : 'hold:rest');
   const hold = by(items, holder), oldOf = by(old, holder), n = (m, k) => m.get(k) || 0, at = {...MON_AT, hold: holder};
   const cols = [
-    {id: 'src', label: '들어온 곳', nodes: MON_SRC.map(s => ({id: 'src:' + s.id, label: s.label, agent: s.agent, n: n(src, 'src:' + s.id), ...(unknown[s.id] ? {unknown: unknown[s.id]} : {})}))},
-    {id: 'stage', label: '지금 상태', nodes: MON_STAGE.map(s => ({id: 'stage:' + s.id, label: s.label, n: n(stage, 'stage:' + s.id)}))},
-    {id: 'hold', label: '누구 차례', nodes: [{id: 'hold:me', label: '나', n: n(hold, 'hold:me')}, ...top.map(w => ({id: 'hold:w:' + w, label: w, n: n(hold, 'hold:w:' + w), stuck: n(oldOf, 'hold:w:' + w)})), ...(hold.get('hold:rest') ? [{id: 'hold:rest', label: `그 밖 ${away.size - top.length}곳`, n: n(hold, 'hold:rest'), stuck: n(oldOf, 'hold:rest')}] : [])]},
+    {id: 'src', label: '접수 경로', nodes: MON_SRC.map(s => ({id: 'src:' + s.id, label: s.label, agent: s.agent, n: n(src, 'src:' + s.id), ...(unknown[s.id] ? {unknown: unknown[s.id]} : {})}))},
+    {id: 'stage', label: '현재 상태', nodes: MON_STAGE.map(s => ({id: 'stage:' + s.id, label: s.label, n: n(stage, 'stage:' + s.id)}))},
+    {id: 'hold', label: '처리 주체', nodes: [{id: 'hold:me', label: '나', n: n(hold, 'hold:me')}, ...top.map(w => ({id: 'hold:w:' + w, label: w, n: n(hold, 'hold:w:' + w), stuck: n(oldOf, 'hold:w:' + w)})), ...(hold.get('hold:rest') ? [{id: 'hold:rest', label: `그 밖 ${away.size - top.length}곳`, n: n(hold, 'hold:rest'), stuck: n(oldOf, 'hold:rest')}] : [])]},
   ];
   const agents = [...new Set(MON_SRC.map(s => s.agent))].map(id => ({id: 'agent:' + id, label: monAgentName(id), n: n(agent, 'agent:' + id)}));
   const mine = items.filter(x => holder(x) === 'hold:me'), later = items.filter(x => x.who === '내가 미룸').length;

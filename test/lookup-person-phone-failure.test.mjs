@@ -17,9 +17,9 @@ function run({orgTree, orgMembers, base}) {
 }
 const base = {ok: true, text: '가나다 과장 · 기획팀', data: {count: 1}};
 
-test('조직도를 읽지 못하면 전화가 없다고 하지 않고 확인하지 못했다고 알린다', async () => {
+test('조직도를 조회하지 못하면 전화가 없다고 하지 않고 확인하지 못했다고 알린다', async () => {
   const r = await run({base, orgTree: async () => { throw new Error('net'); }, orgMembers: async () => []});
-  assert.match(r.text, /조직도를 읽지 못해 전화를 확인하지 못했습니다/);
+  assert.match(r.text, /조직도를 조회하지 못해 전화를 확인하지 못했습니다/);
   assert.doesNotMatch(r.text, /등록되어 있지 않습니다/);
 });
 

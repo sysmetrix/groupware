@@ -70,8 +70,8 @@
       const d = p.x;
       let r;
       try { r = await GW.docPreview({docNo: d.docNo, title: d.title, year: /^\d{4}$/.test(d.year) ? d.year : ''}); } catch (e) { return {ok: false, text: '문서 색인을 조회하지 못했습니다: ' + cuCut(e.message, 60)}; }
-      const openCard = d.key && !/^doc:search:/.test(d.key) ? [{type: 'list', title: '원문 열기', items: [{title: d.title, sub: [d.docNo, '그룹웨어 화면에서 열기(안 읽은 문서는 열람으로 바뀔 수 있음)'].filter(Boolean).join(' · '), act: {act: 'chatOpenItem', v: d.key}}]}] : [];
-      if (!r || !r.found) return {ok: false, text: r && r.reason === 'ambiguous' ? '같은 제목의 문서가 여러 건이라 하나로 정하지 못했습니다. 문서번호로 말씀해 주세요.' : r && r.reason === 'incomplete' ? '검색 결과를 끝까지 확인하지 못해 본문을 읽지 않았습니다.' : `“${cuCut(d.title, 40)}” 문서는 통합검색 색인에서 찾지 못해 본문을 읽지 못했습니다. 최근 도착한 공문은 색인에 늦게 반영되거나 권한 밖일 수 있습니다. 원문을 열어 확인해 주세요.`, cards: openCard};
+      const openCard = d.key && !/^doc:search:/.test(d.key) ? [{type: 'list', title: '원문 열기', items: [{title: d.title, sub: [d.docNo, '그룹웨어 화면에서 열기(미확인 문서는 열람으로 바뀔 수 있음)'].filter(Boolean).join(' · '), act: {act: 'chatOpenItem', v: d.key}}]}] : [];
+      if (!r || !r.found) return {ok: false, text: r && r.reason === 'ambiguous' ? '같은 제목의 문서가 여러 건이라 하나로 정하지 못했습니다. 문서번호로 말씀해 주세요.' : r && r.reason === 'incomplete' ? '검색 결과를 끝까지 확인하지 못해 본문을 읽지 않았습니다.' : `“${cuCut(d.title, 40)}” 문서는 통합검색 색인에서 찾지 못해 본문을 조회하지 못했습니다. 최근 도착한 공문은 색인에 늦게 반영되거나 권한 밖일 수 있습니다. 원문을 열어 확인해 주세요.`, cards: openCard};
       const body = R.cuMaskBody(String(r.text || ''), 6000);
       if (!body.replace(/\s/g, '')) return {ok: false, text: '검색 색인에 이 문서의 본문 글자가 없습니다. 원문이 없다는 뜻은 아닙니다(한글 붙임 위주 문서일 수 있음).'};
       const hl = R.cuDocHighlights(body, 4).concat(R.mailHighlights(body)).filter((v, i, arr) => arr.indexOf(v) === i).slice(0, 4), dls = R.extractAllDeadlines(body, new Date()).slice(0, 3), need = R.cuReplyNeed({subject: d.title, text: body});
@@ -140,22 +140,22 @@
       else cards.push({type: 'confirm', title: 'AI로 한 줄 요약·할 일 정리', risk: 'low', rows: [['보내는 내용', `위 메일 ${send.length}통의 제목·본문 앞 1,500자씩 (직원 이름·이메일·전화·계좌·주민번호는 가림)`], ['받는 곳', typeof aiRecipient === 'function' ? aiRecipient(false, digestAllow) : 'Google Gemini (외부)'], ['주의', '이름·기관명은 가려지지 않습니다']], confirmLabel: 'AI로 정리', cancelLabel: '그만두기', onConfirm: () => run(digestAllow)});
     }
     if (ok.length) cards.push({type: 'chips', title: '이어서', items: ['1번 메일 요약해줘', '1번 메일 답장 써줘']});
-    return {ok: true, text: `메일 ${ok.length}통을 읽고 답장이 필요한 것부터 정리했습니다.${failed ? ` ${failed}통은 본문을 읽지 못했습니다.` : ''}`, llm: `메일 ${ok.length}통을 화면에 정리했습니다(본문은 외부로 보내지 않음).`, data: {count: ok.length}, cards};
+    return {ok: true, text: `메일 ${ok.length}통을 읽고 답장이 필요한 것부터 정리했습니다.${failed ? ` ${failed}통은 본문을 조회하지 못했습니다.` : ''}`, llm: `메일 ${ok.length}통을 화면에 정리했습니다(본문은 외부로 보내지 않음).`, data: {count: ok.length}, cards};
   }
   chatRegisterTool({
     name: 'digest_mail', label: '메일 한꺼번에 정리', kind: 'read',
-    description: '여러 메일(filter: unread 안 읽은 메일 | today 오늘 받은 메일 | todo 메일 할 일)을 최대 6통 읽어 답장 필요·요청 문장·날짜로 정리한다. 안 읽은 메일은 사용자가 확인한 뒤 읽는다.',
+    description: '여러 메일(filter: unread 미확인 메일 | today 오늘 받은 메일 | todo 메일 할 일)을 최대 6통 읽어 답장 필요·요청 문장·날짜로 정리한다. 미확인 메일은 사용자가 확인한 뒤 읽는다.',
     params: {type: 'object', properties: {filter: {type: 'string', enum: ['unread', 'today', 'todo']}}},
     run: async a => {
       if (!S.raw) return chatNotReady();
       const f = ['unread', 'today', 'todo'].includes(a.filter) ? a.filter : 'todo', items = cuDigestPool(f);
-      const name = {unread: '안 읽은 메일', today: '오늘 받은 메일', todo: '메일 할 일'}[f];
+      const name = {unread: '미확인 메일', today: '오늘 받은 메일', todo: '메일 할 일'}[f];
       if (!items.length) return {ok: true, text: `${name}이 없습니다.`, data: {count: 0}};
       const unread = items.filter(it => !it.rec.seen && !(S.mailDet && S.mailDet[it.rec.uid] && !S.mailDet[it.rec.uid].error));
       if (!unread.length) return cuDigestRun(items, false);
       return {ok: true, text: `${name} ${items.length}통 가운데 ${unread.length}통은 아직 읽지 않았습니다. 정리하려면 본문을 읽어야 하고, 그러면 그룹웨어에서 읽음으로 표시됩니다.`,
-        cards: [{type: 'list', title: `${name} ${items.length}통`, items: items.map(it => ({title: it.x.title || '(제목 없음)', badge: it.rec.seen ? '' : '안 읽음', tone: it.rec.seen ? 'info' : 'todo'}))},
-          {type: 'confirm', title: `메일 ${items.length}통 읽고 정리`, risk: 'low', rows: [['바뀌는 것', `안 읽은 ${unread.length}통이 읽음으로 표시됩니다`], ['외부 전송', '없음 (이 화면에서만 정리)']], confirmLabel: '읽고 정리하기', cancelLabel: '취소', onConfirm: async () => cuDigestRun(items, true)}]};
+        cards: [{type: 'list', title: `${name} ${items.length}통`, items: items.map(it => ({title: it.x.title || '(제목 없음)', badge: it.rec.seen ? '' : '미확인', tone: it.rec.seen ? 'info' : 'todo'}))},
+          {type: 'confirm', title: `메일 ${items.length}통 읽고 정리`, risk: 'low', rows: [['바뀌는 것', `미확인 ${unread.length}통이 읽음으로 표시됩니다`], ['외부 전송', '없음 (이 화면에서만 정리)']], confirmLabel: '읽고 정리하기', cancelLabel: '취소', onConfirm: async () => cuDigestRun(items, true)}]};
     },
   });
 
@@ -169,7 +169,7 @@
       const rel = R.cuRelated(titles, pool, {max: 5}), tips = R.cuPrepTips(labels);
       const cards = [...(r.cards || [])];
       if (rel.length) cards.push({type: 'list', title: '관련 자료 (일정 제목과 낱말이 겹치는 것)', items: rel.map(x => ({title: x.title, sub: `${x.kind} · “${cuCut(x.event, 24)}”와 겹침: ${x.matched.join(', ')}`, ...(x.key ? {act: {act: 'chatOpenItem', v: x.key}} : {})}))});
-      if (tips.length) cards.push({type: 'note', tone: 'info', text: `**챙길 것**\n${tips.map(t => '• ' + t).join('\n')}`});
+      if (tips.length) cards.push({type: 'note', tone: 'info', text: `**준비 사항**\n${tips.map(t => '• ' + t).join('\n')}`});
       const add = rel.length || tips.length ? `\n준비할 것을 아래에 붙였습니다: ${[rel.length ? `관련 자료 ${rel.length}건` : '', tips.length ? `확인 사항 ${tips.length}가지` : ''].filter(Boolean).join(' · ')}.` : '\n일정 제목과 겹치는 메일·문서는 찾지 못했습니다.';
       return {...r, text: r.text + add, cards};
     }; } }

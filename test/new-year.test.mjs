@@ -31,7 +31,7 @@ test('연차가 아직 부여되지 않은 것과 다 쓴 것을 구분한다', 
   assert.equal(leaveUngranted({granted: 0, used: 1, remaining: -1}), false, '당겨 쓴 것은 그대로 보인다');
   for (const v of [null, undefined, {}, {granted: null, used: null, remaining: null}]) assert.equal(leaveUngranted(v), false, '읽지 못한 것은 다른 문구다');
   const ctx = leave => buildAiContext({mine: [], deadlines: [], todayAway: [], ownProblems: [], leave}, new Date('2027-01-04T01:00:00Z'));
-  assert.match(String(ctx({granted: 0, used: 0, remaining: 0})), /아직 부여되지 않아/); assert.match(String(ctx({granted: 15, used: 15, remaining: 0})), /남은 연차: 0일/);
+  assert.match(String(ctx({granted: 0, used: 0, remaining: 0})), /아직 부여되지 않아/); assert.match(String(ctx({granted: 15, used: 15, remaining: 0})), /잔여 연차: 0일/);
 });
 test('가린 요약은 한도에서 잘린 건수를 온전한 수처럼 말하지 않는다', () => {
   assert.match(shareAnswer({level: 'summary', label: '배부·접수 이력', res: {ok: true, data: {count: 1000, capped: true}}}), /1000건\. 한 번에 읽는 한도까지만/);

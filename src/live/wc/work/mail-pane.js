@@ -80,7 +80,7 @@
       ...c.bigFiles.map(f => fileRow(f.name, `${f.size} · 대용량${c.bigUntil ? ` · ${c.bigUntil}까지 받을 수 있음` : ''}`, (paneUrlSafe(f.href) ? `<a class="btn sm" href="${esc(paneUrlSafe(f.href))}" target="_blank" rel="noopener">${ic('down')}받기</a>` : ''))),
     ];
     if (!n) return '';
-    return `<div class="sec"><div class="sh">${ic('clip')}첨부파일 ${n}개${c.files.length > 1 ? `<button class="btn sm u-ml-auto" data-act="dlAll" data-uid="${esc(m.uid)}">${ic('down')}모두 받기</button>` : ''}</div><div class="files">${rows.join('')}</div></div>`;
+    return `<div class="sec"><div class="sh">${ic('clip')}첨부파일 ${n}개${c.files.length > 1 ? `<button class="btn sm u-ml-auto" data-act="dlAll" data-uid="${esc(m.uid)}">${ic('down')}전체 내려받기</button>` : ''}</div><div class="files">${rows.join('')}</div></div>`;
   }
   function mailPane(m, action, why) {
     if (!m) return {title: action ? action.title : '메일', url: S.a.mail.url, body: actsFor(S.a.mail.url, {key: action && action.key, title: '받은메일함', primaryLabel: '받은메일함 열기'})};
@@ -98,8 +98,8 @@
     // 본문은 처리 창 아래쪽의 스크립트가 막힌 틀에 원래 모양대로 싣는다. 문서는 한 번만 만들어 둔다.
     if (ready && !c.view) c.view = R.mailBodyDoc({html: c.html, plain: c.plain || c.text, inline: c.inline, origin: location.origin});
     const view = ready ? c.view : null;
-    const notes = view ? [c.wasUnread && !m.stub ? '안 읽은 메일이라 열면서 그룹웨어에서 읽음으로 바뀌었습니다.' : '', view.tooLong || c.htmlTooLong ? '본문이 너무 길어 글자만 보여 드립니다. 원래 모양은 원문 화면에서 확인하세요.' : '', view.missing ? `본문 그림 ${view.missing}개를 불러오지 못했습니다. 원문 화면에서 확인하세요.` : ''].filter(Boolean) : [];
-    const state = [m.stub && !ready ? '' : m.seen ? '읽음' : '안 읽음', m.answered ? '답장함' : '', m.forwarded ? '전달함' : ''].filter(Boolean).join(' · ');
+    const notes = view ? [c.wasUnread && !m.stub ? '미확인 메일이라 열면서 그룹웨어에서 확인 처리되었습니다.' : '', view.tooLong || c.htmlTooLong ? '본문이 너무 길어 글자만 보여 드립니다. 원래 모양은 원문 화면에서 확인하세요.' : '', view.missing ? `본문 그림 ${view.missing}개를 불러오지 못했습니다. 원문 화면에서 확인하세요.` : ''].filter(Boolean) : [];
+    const state = [m.stub && !ready ? '' : m.seen ? '확인' : '미확인', m.answered ? '답장함' : '', m.forwarded ? '전달함' : ''].filter(Boolean).join(' · ');
     const kv = `<div class="kv"><b>보낸 사람</b><span>${esc(m.from)} <span class="muted">${esc(m.fromEmail)}</span></span>${to ? `<b>받는 사람</b><span title="${esc(to)}">${esc(clip(to))}</span>` : ''}${cc ? `<b>참조</b><span title="${esc(cc)}">${esc(clip(cc))}</span>` : ''}<b>받은 시각</b><span>${esc(String(m.date || '').slice(0, 16))}${state ? ' · ' + state : ''}</span></div>`;
     const sm = ready ? ' sm' : '';
     const replyBtn = `<button class="btn${sm} ${ready ? 'primary' : ''}" data-act="openUrl" data-url="${esc(GW.links.compose('re', m))}" data-title="답장: ${esc(m.subject)}" ${ur} title="받는 사람·제목이 채워진 답장 창이 열립니다. 실제 발송은 그 창에서 보내기를 눌러야 처리됩니다.">${ic('mail')}답장 쓰기</button>`;
@@ -121,5 +121,5 @@ ${mailFilesBox(m)}
 ${mailFilesBox(m)}
 <div class="acts">${openOrigBtn}${replyBtn}${draftBtn}${reply}${flowBtn}${moreBtn}</div>
 <div id="caseFlow"></div>
-<p class="muted u-mt-10px">답장 버튼을 누르면 받는 사람·제목이 채워진 채 열리고, 실제 발송은 그룹웨어 화면에서 "보내기"를 눌러야 처리됩니다.${m.seen ? '' : ' 안 읽은 메일은 답장 창을 열 때 읽음으로 바뀔 수 있어 먼저 묻습니다.'}</p>`};
+<p class="muted u-mt-10px">답장 버튼을 누르면 받는 사람·제목이 채워진 채 열리고, 실제 발송은 그룹웨어 화면에서 "보내기"를 눌러야 처리됩니다.${m.seen ? '' : ' 미확인 메일은 답장 창을 열 때 읽음으로 바뀔 수 있어 먼저 묻습니다.'}</p>`};
   }

@@ -57,8 +57,8 @@
       ]);
       if (olWxKey(o.loc) !== olWxKey(loc)) return; // 받는 사이 위치가 바뀌었으면 버리고 새 위치로 다시 받는다
       const data = f.error ? null : R.outlookWeatherParse(f.body, a.error ? null : a.body);
-      if (data) { o.wx = {key: olWxKey(loc), at: Date.now(), data}; olSave(); } else o.wxErr = f.error || '날씨 자료를 읽지 못했습니다.';
-    } catch (e) { o.wxErr = '날씨 자료를 읽지 못했습니다.'; logError('outlook.wx', e.message); }
+      if (data) { o.wx = {key: olWxKey(loc), at: Date.now(), data}; olSave(); } else o.wxErr = f.error || '날씨 자료를 조회하지 못했습니다.';
+    } catch (e) { o.wxErr = '날씨 자료를 조회하지 못했습니다.'; logError('outlook.wx', e.message); }
     finally { o.wxBusy = false; if (olWxKey(o.loc) !== olWxKey(loc)) weatherLoad(true); else olRepaint(); }
   }
   // 현재 위치 찾기. auto 이면 조용히(실패해도 안내만), 아니면 눌러서 한 것이라 실패 이유를 알린다.
@@ -141,7 +141,7 @@
     const fcOpen = !!o.wxFcOpen; const tab = o.wxTab === 'hours' ? 'hours' : 'days'; // v1.111.1: 3일이 기본, 시간별은 오른쪽 탭
     const seg = `<div class="wx-seg" role="group" aria-label="예보 보기"><button class="${tab === 'days' ? 'on' : ''}" aria-pressed="${tab === 'days'}" data-act="wxTab" data-v="days">3일</button><button class="${tab === 'hours' ? 'on' : ''}" aria-pressed="${tab === 'hours'}" data-act="wxTab" data-v="hours">시간별</button></div>`;
     const hrs = w.hours.slice(0, 12);
-    const hourly = `<div class="wx-scrub" tabindex="0" role="slider" aria-label="시간별 예보 훑어보기" aria-valuemin="0" aria-valuemax="${hrs.length - 1}" aria-valuenow="0" aria-valuetext="지금"><ul class="wx-hours" aria-label="시간별 예보">${hrs.map((h, i) => { return `<li data-a="${i === 0 ? '지금' : h.hh + '시'} ${esc(R.outlookWx(h.code, h.day).label)}" data-b="강수확률 ${h.pop === null ? '확인 안 됨' : h.pop + '%'}"><span class="wx-h">${i === 0 ? '지금' : h.hh + '시'}</span>${olIcon(R.outlookWx(h.code, h.day).kind)}<b class="wx-t">${esc(olDeg(h.temp))}</b><span class="wx-bar" style="--p:${h.pop || 0}%" aria-hidden="true"><i></i></span><span class="wx-pop ${h.pop >= 50 ? 'hi' : ''}">${h.pop === null ? '–' : h.pop + '%'}</span></li>`; }).join('')}</ul></div>`;
+    const hourly = `<div class="wx-scrub" tabindex="0" role="slider" aria-label="시간별 예보 보기" aria-valuemin="0" aria-valuemax="${hrs.length - 1}" aria-valuenow="0" aria-valuetext="지금"><ul class="wx-hours" aria-label="시간별 예보">${hrs.map((h, i) => { return `<li data-a="${i === 0 ? '지금' : h.hh + '시'} ${esc(R.outlookWx(h.code, h.day).label)}" data-b="강수확률 ${h.pop === null ? '확인 안 됨' : h.pop + '%'}"><span class="wx-h">${i === 0 ? '지금' : h.hh + '시'}</span>${olIcon(R.outlookWx(h.code, h.day).kind)}<b class="wx-t">${esc(olDeg(h.temp))}</b><span class="wx-bar" style="--p:${h.pop || 0}%" aria-hidden="true"><i></i></span><span class="wx-pop ${h.pop >= 50 ? 'hi' : ''}">${h.pop === null ? '–' : h.pop + '%'}</span></li>`; }).join('')}</ul></div>`;
     const daily = `<ul class="wx-days" aria-label="3일 예보">${w.days.map((d, i) => { const dw = R.outlookWx(d.code, true); return `<li><span class="wx-dn">${i === 0 ? '오늘' : i === 1 ? '내일' : esc(olDow(d.date) + '요일')}</span>${olIcon(dw.kind)}<span class="wx-dl">${esc(dw.label)}</span><span class="wx-pop ${d.pop >= 50 ? 'hi' : ''}">${d.pop === null ? '–' : d.pop + '%'}</span><b>${esc(olDeg(d.min))} <em>/</em> ${esc(olDeg(d.max))}</b></li>`; }).join('')}</ul>`;
     const errNote = o.wxErr && !o.wxBusy ? `<p class="wx-note" role="status">새로 받지 못했습니다${o.wxErr ? `(${esc(o.wxErr)})` : ''}</p>` : '';
     const note = errNote + (o.locNote ? `<p class="wx-note" role="status">${esc(o.locNote)}</p>` : !gps ? `<p class="wx-note">현재 위치를 허용하면 지금 계신 곳의 날씨를 보여 드립니다. <button class="hm-link" data-act="wxLocate">현재 위치로 보기</button></p>` : '');
@@ -170,14 +170,14 @@
       const r = src.kind === 'xml' ? await olGetText(src.url(query), src.ms) : await olGet(src.url(query), src.ms);
       if (r.error) return {ok: false, id: src.id, name: src.name, why: r.error};
       const rows = src.kind === 'xml' ? R.outlookNewsParseRss(r.text) : R.outlookNewsParse(r.body);
-      if (!rows) return {ok: false, id: src.id, name: src.name, why: src.kind === 'json' && r.body && r.body.message ? (/limit/i.test(String(r.body.message)) ? '하루 한도에 걸림' : '응답 형식 오류') : '응답 형식 오류'};
+      if (!rows) return {ok: false, id: src.id, name: src.name, why: src.kind === 'json' && r.body && r.body.message ? (/limit/i.test(String(r.body.message)) ? '하루 한도 초과' : '응답 형식 오류') : '응답 형식 오류'};
       return rows.length ? {ok: true, id: src.id, name: src.name, rows} : {ok: false, empty: true, id: src.id, name: src.name, why: '기사 없음'};
     })();
   }
   // v1.150 확장 직접 받기: 확장(GW 비서 도우미)이 Google 뉴스 RSS 를 직접 받아 준다. 무료 중계 사이트 두 곳이 모두 막혀 뉴스가 계속 안 받아지던 것(2026-12-12 실측: allorigins 응답 없음, rss2json 하루 한도)을 피한다.
   // 확장이 예전 판이면(data-bwyfgw-news 표시가 없으면) 쓰지 않고 중계 사이트로만 받는다.
   const olExtNewsOk = () => document.documentElement.getAttribute('data-bwyfgw-news') === '1';
-  const OL_EXT_ERR = {'no-extension': '확장이 응답하지 않음', disconnected: '확장 연결이 끊김', timeout: '확장이 받는 데 시간이 걸림', failed: '확장이 받지 못함', 'bad-query': '검색어 오류'};
+  const OL_EXT_ERR = {'no-extension': '확장이 응답하지 않음', disconnected: '확장 연결이 끊김', timeout: '확장이 받는 데 시간이 소요됨', failed: '확장이 받지 못함', 'bad-query': '검색어 오류'};
   function olExtText(query, ms = 18000) {
     return new Promise(resolve => {
       const id = 'nw' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

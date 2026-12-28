@@ -10,7 +10,7 @@
     const t0 = today(), dueToday = due.filter(t => t.due === t0), late = due.filter(t => t.due && t.due < t0).sort((a, b) => String(a.due).localeCompare(String(b.due)));
     // v1.81.2: 전체 목록을 확인했으면 0건은 쓰지 않는다(홈 줄이 '0건'으로 길어지지 않게). 일부만 읽었을 때는 0건도 '확인된'과 함께 그대로 쓴다(없다고 단정하지 않게).
     const lateN = due.length - dueToday.length;
-    const text = !known ? (TD.err ? '개인 할 일을 읽지 못했습니다' : '개인 할 일 확인 중') : incomplete ? `개인 확인된 오늘 마감 ${dueToday.length}건 · 기한 지남 ${lateN}건 · 전체 목록 확인 불가` : [dueToday.length ? `개인 오늘 마감 ${dueToday.length}건` : '', lateN ? `개인 기한 지남 ${lateN}건` : ''].filter(Boolean).join(' · ') || '개인 마감 없음';
+    const text = !known ? (TD.err ? '개인 할 일을 조회하지 못했습니다' : '개인 할 일 확인 중') : incomplete ? `개인 확인된 오늘 마감 ${dueToday.length}건 · 기한 경과 ${lateN}건 · 전체 목록 확인 불가` : [dueToday.length ? `개인 오늘 마감 ${dueToday.length}건` : '', lateN ? `개인 기한 경과 ${lateN}건` : ''].filter(Boolean).join(' · ') || '개인 마감 없음';
     return {known, incomplete, text, late, today: dueToday, n: due.length};
   }
 
@@ -48,13 +48,13 @@
   function todoKanCard(t) {
     const st = R.tdState(t), i = TODO_KAN.findIndex(c => c[0] === todoKanCol(t));
     const mv = t.canProgress ? `<span class="td-kmv">${i > 0 ? `<button class="btn sm ghost" data-act="tdKanMove" data-id="${esc(t.id)}" data-v="${TODO_KAN[i - 1][0]}" aria-label="${esc(t.title)}을(를) ${TODO_KAN[i - 1][1]}(으)로">← ${esc(TODO_KAN[i - 1][1])}</button>` : ''}${i < 2 ? `<button class="btn sm ghost" data-act="tdKanMove" data-id="${esc(t.id)}" data-v="${TODO_KAN[i + 1][0]}" aria-label="${esc(t.title)}을(를) ${TODO_KAN[i + 1][1]}(으)로">${esc(TODO_KAN[i + 1][1])} →</button>` : ''}</span>` : '';
-    return `<div class="td-kc ${st === 'late' ? 'late' : ''}" ${t.canProgress ? `draggable="true" data-drag="todo:${esc(t.id)}"` : ''} role="listitem"><button class="td-main" data-act="tdSel" data-id="${esc(t.id)}"><span class="td-t" title="${esc(t.title)}">${todoImpBadge(t)}${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</span><span class="td-sub">${t.due ? `<span class="${st === 'late' ? 'td-late' : ''}">${esc(todoPeriod(t))} · ${esc(st === 'late' ? '지연' : todoDdayText(t.due))}</span>` : ''}${st === 'doing' ? todoProg(t) : ''}${t.readonly ? `<span>${esc(t.creatorName || '다른 사람')}님이 준 ToDo</span>` : ''}${(t.checklist || []).length ? `<span>체크 ${t.checklist.filter(c => c.done).length}/${t.checklist.length}</span>` : ''}</span></button>${typeof todoQuickLinksHtml === 'function' ? todoQuickLinksHtml(t) : ''}${mv}</div>`;
+    return `<div class="td-kc ${st === 'late' ? 'late' : ''}" ${t.canProgress ? `draggable="true" data-drag="todo:${esc(t.id)}"` : ''} role="listitem"><button class="td-main" data-act="tdSel" data-id="${esc(t.id)}"><span class="td-t" title="${esc(t.title)}">${todoImpBadge(t)}${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</span><span class="td-sub">${t.due ? `<span class="${st === 'late' ? 'td-late' : ''}">${esc(todoPeriod(t))} · ${esc(st === 'late' ? '지연' : todoDdayText(t.due))}</span>` : ''}${st === 'doing' ? todoProg(t) : ''}${t.readonly ? `<span>${esc(t.creatorName || '다른 사람')}님이 배정한 ToDo</span>` : ''}${(t.checklist || []).length ? `<span>체크 ${t.checklist.filter(c => c.done).length}/${t.checklist.length}</span>` : ''}</span></button>${typeof todoQuickLinksHtml === 'function' ? todoQuickLinksHtml(t) : ''}${mv}</div>`;
   }
   function todoKanbanHtml() {
     if (!TD.list) return '';
     const all = R.tdSortBy(todoBaseFiltered(), TD.sort);
     const cols = TODO_KAN.map(([k, n]) => [k, n, all.filter(t => todoKanCol(t) === k && (k !== 'done' || R.tdDoneWithin(t, TD.doneSpan)))]);
-    return `<p class="muted td-hint">카드를 끌어 옮기거나 [→] 버튼을 누르면 그룹웨어 ToDo의 진행률이 바뀝니다(예정 0% · 진행 10% 이상 · 완료 100%). 완료 칸은 '끝낸 일' 기간(${TD.doneSpan === 'week' ? '최근 1주' : TD.doneSpan === 'month' ? '최근 1달' : '전체'})만 보입니다.</p><div class="td-kan">${cols.map(([k, n, l]) => `<section class="td-kcol" data-drop="tdk:${k}" aria-label="${esc(n)} ${l.length}건"><h3 class="td-gh">${esc(n)} <span class="muted">${l.length}</span></h3><div class="td-klist" role="list">${l.slice(0, 60).map(todoKanCard).join('') || `<p class="muted">${personalTodoIncomplete() ? '전체 목록 확인 불가' : '없음'}</p>`}${l.length > 60 ? `<p class="muted">외 ${l.length - 60}건은 목록 보기에서 보세요.</p>` : ''}</div></section>`).join('')}</div>`;
+    return `<p class="muted td-hint">카드를 끌어 옮기거나 [→] 버튼을 누르면 그룹웨어 ToDo의 진행률이 바뀝니다(예정 0% · 진행 10% 이상 · 완료 100%). 완료 칸은 '완료 업무' 기간(${TD.doneSpan === 'week' ? '최근 1주' : TD.doneSpan === 'month' ? '최근 1달' : '전체'})만 보입니다.</p><div class="td-kan">${cols.map(([k, n, l]) => `<section class="td-kcol" data-drop="tdk:${k}" aria-label="${esc(n)} ${l.length}건"><h3 class="td-gh">${esc(n)} <span class="muted">${l.length}</span></h3><div class="td-klist" role="list">${l.slice(0, 60).map(todoKanCard).join('') || `<p class="muted">${personalTodoIncomplete() ? '전체 목록 확인 불가' : '없음'}</p>`}${l.length > 60 ? `<p class="muted">외 ${l.length - 60}건은 목록 보기에서 보세요.</p>` : ''}</div></section>`).join('')}</div>`;
   }
   async function todoKanbanDrop(dragId, col) {
     const id = String(dragId || '').replace(/^todo:/, '');
@@ -86,9 +86,9 @@
     const head = `<h3>댓글 <span class="muted">${n || 0}</span></h3>`;
     const write = `<button class="btn sm ghost" data-act="openUrl" data-url="${esc(GW.todoLink ? GW.todoLink(t.id) : '')}" data-title="그룹웨어 ToDo">${ic('ext')}그룹웨어에서 댓글 쓰기</button>`;
     if (!t.replies && !(c && c.list && c.list.length)) return `${head}<p class="muted">없음</p>${write}`;
-    if (!c || (c.busy && !c.list)) return `${head}<p class="muted"><span class="spin"></span> 댓글을 읽는 중…</p>`;
+    if (!c || (c.busy && !c.list)) return `${head}<p class="muted"><span class="spin"></span> 댓글을 조회 중…</p>`;
     const rows = (c.list || []).map(x => `<div class="td-cm ${x.reply ? 're' : ''}"><div class="td-cm-h"><b>${esc(x.who || '(이름 없음)')}</b><span class="muted">${esc(x.dept || '')} · ${esc(String(x.at || '').slice(5, 16).replace('-', '/'))}</span></div>${x.deleted ? '<p class="muted">지운 댓글입니다.</p>' : `<p>${esc(x.text).replace(/\n/g, '<br>')}${x.files ? ` <span class="muted">${ic('clip')}파일 ${x.files}</span>` : ''}</p>`}</div>`).join('');
-    return `${head}${c.err ? `<p class="err">댓글을 읽지 못했습니다: ${esc(c.err)}</p>` : ''}${rows}${c.more ? '<p class="muted">더 있는 댓글은 그룹웨어에서 보세요.</p>' : ''}${write}`;
+    return `${head}${c.err ? `<p class="err">댓글을 조회하지 못했습니다: ${esc(c.err)}</p>` : ''}${rows}${c.more ? '<p class="muted">더 있는 댓글은 그룹웨어에서 보세요.</p>' : ''}${write}`;
   }
   function todoCommentsHtml(t) {
     if (!t || !GW.todoComments) return '';
@@ -99,12 +99,12 @@
   // ---------- 편집기 덧붙임 ----------
   function todoEditorInfoHtml(t) {
     const st = R.tdState(t), sn = R.TD_STATES.find(s => s[0] === st)[1];
-    const bits = [`<span class="td-stb td-st-${st}">${esc(sn)}${st === 'doing' ? ' ' + t.rate + '%' : ''}</span>`, t.creatorName && t.readonly ? `준 사람 ${esc(t.creatorName)}` : '', t.projectName ? `프로젝트 ${esc(t.projectName)}` : '', t.created ? `등록 ${esc(todoMd(t.created))}` : '', t.modified ? `수정 ${esc(todoMd(t.modified))}` : '', t.files ? `${ic('clip')}첨부 ${t.files}` : '', t.replies ? `댓글 ${t.replies}` : ''].filter(Boolean);
+    const bits = [`<span class="td-stb td-st-${st}">${esc(sn)}${st === 'doing' ? ' ' + t.rate + '%' : ''}</span>`, t.creatorName && t.readonly ? `배정자 ${esc(t.creatorName)}` : '', t.projectName ? `프로젝트 ${esc(t.projectName)}` : '', t.created ? `등록 ${esc(todoMd(t.created))}` : '', t.modified ? `수정 ${esc(todoMd(t.modified))}` : '', t.files ? `${ic('clip')}첨부 ${t.files}` : '', t.replies ? `댓글 ${t.replies}` : ''].filter(Boolean);
     return `<p class="td-info">${bits.join(' · ')}${t.files || t.replies ? ` <button class="btn sm ghost" data-act="openUrl" data-url="${esc(GW.todoLink ? GW.todoLink(t.id) : '')}" data-title="그룹웨어 ToDo">${ic('ext')}첨부·댓글 보기</button>` : ''}</p>`;
   }
   // 다른 사람이 준 ToDo·프로젝트 ToDo: 그룹웨어처럼 담당자는 진행률·완료만 바꾼다
   function todoEditorReadonlyHtml(t) {
-    return `<div class="td-ed-h"><h2>받은 할 일</h2><div class="acts">${t.canProgress ? `<button class="btn sm primary" data-act="tdRoSave" data-id="${esc(t.id)}">진행률 저장</button>` : ''}<button class="btn sm ghost" data-act="tdClose" aria-label="닫기">${ic('x')}닫기</button></div></div>
+    return `<div class="td-ed-h"><h2>배정받은 할 일</h2><div class="acts">${t.canProgress ? `<button class="btn sm primary" data-act="tdRoSave" data-id="${esc(t.id)}">진행률 저장</button>` : ''}<button class="btn sm ghost" data-act="tdClose" aria-label="닫기">${ic('x')}닫기</button></div></div>
 <h3 class="td-ro-t" title="${esc(t.title)}">${todoImpBadge(t)}${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</h3>${todoEditorInfoHtml(t)}
 <p class="muted">${t.due ? `기간 ${esc(todoPeriod(t))} · ${esc(todoDdayText(t.due))}` : '기한 없음'}</p>
 ${t.memo ? `<div class="td-ro-memo">${esc(t.memo).replace(/\n/g, '<br>')}</div>` : ''}
@@ -114,7 +114,7 @@ ${(t.checklist || []).length ? `<div class="td-sec"><h3>하위 ToDo <span class=
 ${todoCommentsHtml(t)}
 ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeRateV">${Number(t.rate) || 0}%</b><input class="td-range" type="range" id="tdeRate" min="0" max="100" step="10" value="${Number(t.rate) || 0}"></label><div class="acts td-ed-acts"><button class="btn done-btn line${t.done ? ' on' : ''}" data-act="tdToggle" data-id="${esc(t.id)}">${ic('check')}${t.done ? '완료 취소' : '완료'}</button></div></div>` : '<p class="muted">내가 담당자가 아니어서 여기서는 바꿀 수 없습니다.</p>'}
 <div class="acts td-ed-acts"><button class="btn" data-act="openUrl" data-url="${esc(GW.todoLink ? GW.todoLink(t.id) : '')}" data-title="그룹웨어 ToDo">${ic('ext')}그룹웨어에서 보기</button><button class="btn" data-act="tdCopyLink" data-id="${esc(t.id)}">링크 복사</button></div>
-<p class="muted td-hint">제목·기간·내용은 준 사람이 그룹웨어에서 고칩니다.</p>`;
+<p class="muted td-hint">제목·기간·내용은 배정자가 그룹웨어에서 수정합니다.</p>`;
   }
 
   // ---------- 여러 개 추가(그룹웨어 '일괄등록'을 엑셀 없이) ----------
@@ -143,7 +143,7 @@ ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeR
     const {rows, more} = todoBulkRows();
     const wd = iso => '일월화수목금토'[new Date(iso + 'T00:00:00Z').getUTCDay()] || '';
     const when = r => (r.start !== r.due ? todoMd(r.start) + '~' : '') + todoMd(r.due) + ' (' + wd(r.due) + ')';
-    const row = (r, i) => `<li class="td-bp-row"><span class="td-bp-n">${i + 1}</span><div class="td-bp-m"><span class="td-bp-t">${esc(r.title)}</span><span class="td-bp-s">${r.imp !== '0' ? `<span class="td-imp-b td-imp-${esc(r.imp)}">${esc(R.tdImpLabel(r.imp))}</span>` : ''}<span class="td-bp-d${r.own ? '' : ' def'}">${esc(when(r))}${r.own ? '' : ' · 기본'}</span>${r.due < today() ? '<span class="td-bp-past">지난 날짜</span>' : ''}</span></div><button type="button" class="btn icon ghost sm td-bp-x" data-act="tdBulkDrop" data-v="${+r.line}" aria-label="${esc(r.title)} 빼기" title="이 줄 빼기">${ic('x')}</button></li>`;
+    const row = (r, i) => `<li class="td-bp-row"><span class="td-bp-n">${i + 1}</span><div class="td-bp-m"><span class="td-bp-t">${esc(r.title)}</span><span class="td-bp-s">${r.imp !== '0' ? `<span class="td-imp-b td-imp-${esc(r.imp)}">${esc(R.tdImpLabel(r.imp))}</span>` : ''}<span class="td-bp-d${r.own ? '' : ' def'}">${esc(when(r))}${r.own ? '' : ' · 기본'}</span>${r.due < today() ? '<span class="td-bp-past">지난 날짜</span>' : ''}</span></div><button type="button" class="btn icon ghost sm td-bp-x" data-act="tdBulkDrop" data-v="${+r.line}" aria-label="${esc(r.title)} 빼기" title="이 줄 제외">${ic('x')}</button></li>`;
     box.innerHTML = rows.length ? `<ol class="td-bp">${rows.map(row).join('')}</ol>${more ? `<p class="td-bp-warn">31번째 줄부터 ${more}건은 한 번에 추가되지 않습니다. 나눠서 추가하세요.</p>` : ''}` : '<div class="td-bp-empty"><b>아직 읽은 줄이 없습니다</b><span>왼쪽에 쓰거나 붙여 넣으면 여기에 한 건씩 나타납니다.</span></div>';
     const cnt = $('#tdBulkCnt'), sum = $('#tdBulkSum');
     if (cnt) cnt.textContent = `${rows.length + more}/30줄`;
@@ -212,7 +212,7 @@ ${t.canProgress ? `<div class="td-sec"><label class="td-f">진행률 <b id="tdeR
     const list = TD.list ? R.tdWrapUp(TD.list) : [];
     const nx = todoLaterDay(), mv = list.filter(todoCanLater);
     return `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" role="dialog" aria-label="퇴근 전 마무리" style="width:min(640px,94vw)"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 class="u-mt-0">퇴근 전 마무리</h2>
-${list.length ? `<p class="muted">${personalTodoIncomplete() ? '확인된 ' : ''}오늘까지인데 끝내지 않은 할 일 ${list.length}건입니다. 다음 근무일은 ${esc(todoMd(nx.due))}입니다.${mv.length < list.length ? ` 받은 할 일 ${list.length - mv.length}건은 기한을 옮길 수 없습니다.` : ''}</p><div class="td-list" role="list">${list.map(t => `<div class="td-row" role="listitem"><span class="td-main"><span class="td-t">${t.important ? `<span class="td-star">${ic('star')}</span>` : ''}${esc(t.title)}</span><span class="td-sub"><span class="${R.dday(t.due) < 0 ? 'td-late' : ''}">${esc(t.due.slice(5).replace('-', '/'))} · ${esc(todoDdayText(t.due))}</span></span></span><span class="acts">${t.canProgress ? `<button class="btn sm done-btn" data-act="tdWrapDone" data-id="${esc(t.id)}">${ic('check')}완료</button>` : ''}${todoCanLater(t) ? `<button class="btn sm" data-act="tdWrapNext" data-id="${esc(t.id)}">${esc(nx.label)}</button><button class="btn sm ghost" data-act="tdWrapPick" data-id="${esc(t.id)}">날짜</button>` : ''}</span></div>`).join('')}</div><div class="acts u-jc-flex-end u-mt-14px"><button class="btn" data-act="closeOverlay">닫기</button>${mv.length ? `<button class="btn primary" data-act="tdWrapAll">확인한 ${mv.length}건을 ${esc(nx.label)}</button>` : ''}</div>` : `<p>${!TD.list || personalTodoIncomplete() ? '오늘까지 남은 개인 ToDo를 모두 확인할 수 없습니다.' : '오늘까지 남은 할 일이 없습니다. 수고하셨습니다.'}</p><div class="acts u-jc-flex-end"><button class="btn primary" data-act="closeOverlay">닫기</button></div>`}</div></div>`;
+${list.length ? `<p class="muted">${personalTodoIncomplete() ? '확인된 ' : ''}오늘까지인데 미완료 할 일 ${list.length}건입니다. 다음 근무일은 ${esc(todoMd(nx.due))}입니다.${mv.length < list.length ? ` 배정받은 할 일 ${list.length - mv.length}건은 기한을 옮길 수 없습니다.` : ''}</p><div class="td-list" role="list">${list.map(t => `<div class="td-row" role="listitem"><span class="td-main"><span class="td-t">${t.important ? `<span class="td-star">${ic('star')}</span>` : ''}${esc(t.title)}</span><span class="td-sub"><span class="${R.dday(t.due) < 0 ? 'td-late' : ''}">${esc(t.due.slice(5).replace('-', '/'))} · ${esc(todoDdayText(t.due))}</span></span></span><span class="acts">${t.canProgress ? `<button class="btn sm done-btn" data-act="tdWrapDone" data-id="${esc(t.id)}">${ic('check')}완료</button>` : ''}${todoCanLater(t) ? `<button class="btn sm" data-act="tdWrapNext" data-id="${esc(t.id)}">${esc(nx.label)}</button><button class="btn sm ghost" data-act="tdWrapPick" data-id="${esc(t.id)}">날짜</button>` : ''}</span></div>`).join('')}</div><div class="acts u-jc-flex-end u-mt-14px"><button class="btn" data-act="closeOverlay">닫기</button>${mv.length ? `<button class="btn primary" data-act="tdWrapAll">확인한 ${mv.length}건을 ${esc(nx.label)}</button>` : ''}</div>` : `<p>${!TD.list || personalTodoIncomplete() ? '오늘까지 남은 개인 ToDo를 모두 확인할 수 없습니다.' : '오늘까지 미완료 할 일이 없습니다. 수고하셨습니다.'}</p><div class="acts u-jc-flex-end"><button class="btn primary" data-act="closeOverlay">닫기</button></div>`}</div></div>`;
   }
   function todoWrapOpen() { if (!TD.list && !TD.err && todoGwOk()) { const mark = typeof overlayMark === 'function' ? overlayMark() : 0; todoLoad({force: true}).then(() => { if ((TD.list || TD.err) && (typeof overlayLive !== 'function' || overlayLive(mark))) todoWrapOpen(); }); return; } closeOverlay(); S.paletteOpen = true; $('#overlay').innerHTML = todoWrapHtml(); setTimeout(() => $('#overlay button.primary')?.focus(), 30); }
   const todoWrapRefresh = () => { if ($('#overlay .dlg[aria-label="퇴근 전 마무리"]')) $('#overlay').innerHTML = todoWrapHtml(); };
@@ -222,7 +222,7 @@ ${list.length ? `<p class="muted">${personalTodoIncomplete() ? '확인된 ' : ''
   HOME_ACTS.tdWrapNext = async el => { const t = todoFind(el.dataset.id); if (todoCanLater(t)) await todoLaterRun([t]); todoWrapRefresh(); };
   HOME_ACTS.tdWrapPick = async el => {
     const id = el.dataset.id;
-    const v = await askForm({title: '기한 바꾸기', fields: [{label: '새 기한 (예: 11/28, 다음주 월요일)', value: ''}]});
+    const v = await askForm({title: '기한 변경', fields: [{label: '새 기한 (예: 11/28, 다음주 월요일)', value: ''}]});
     if (!v) { todoWrapOpen(); return; }
     const due = R.tdParseDue(v[0]);
     if (!due) { toast('날짜를 알아보지 못했습니다.'); todoWrapOpen(); return; }
@@ -248,7 +248,7 @@ ${list.length ? `<p class="muted">${personalTodoIncomplete() ? '확인된 ' : ''
     toast(`예전 할 일 ${ok}건을 그룹웨어 ToDo로 옮겼습니다${ok < legacy.length ? ` (${legacy.length - ok}건 실패, 다시 눌러 주세요)` : ''}.`);
     renderMain();
   };
-  HOME_ACTS.tdMigrateSkip = async () => { const msg = '이 PC에만 있던 예전 할 일을 옮기지 않고 지울까요?'; const ok = typeof askConfirm === 'function' ? await askConfirm('예전 할 일 지우기', msg, '지우기', true) : confirm(msg); if (!ok) return; store.set('todosLegacy', []); renderMain(); };
+  HOME_ACTS.tdMigrateSkip = async () => { const msg = '이 PC에만 있던 예전 할 일을 옮기지 않고 지울까요?'; const ok = typeof askConfirm === 'function' ? await askConfirm('예전 할 일 삭제', msg, '지우기', true) : confirm(msg); if (!ok) return; store.set('todosLegacy', []); renderMain(); };
   HOME_ACTS.tdLinkClose = () => { TD.linkOpen = false; TD.linkQ = ''; todoRefreshSections(); $('#tdeLn [data-act=tdLinkFind]')?.focus(); };
   HOME_ACTS.tdLinkFind = () => { TD.linkQ = ($('#tdeLinkQ') || {}).value || ''; TD.linkOpen = true; todoRefreshSections(); const q = $('#tdeLinkQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } };
   HOME_ACTS.tdLinkAdd = el => {
@@ -305,7 +305,7 @@ ${list.length ? `<p class="muted">${personalTodoIncomplete() ? '확인된 ' : ''
     const t = TD.sel === 'new' ? TD.draft : todoFind(TD.sel);
     const lm = (TD.sel !== 'new' && TD.edMeta) || (t && t.meta) || {}; const l = (lm.ln || [])[Number(el.dataset.i)]; if (!l) return;
     const act = S.a && S.a.actions.find(x => x.key === l.k);
-    if (act) { if (TD.dirty && !confirm('고치던 내용이 저장되지 않았습니다. 문서를 열면 이 화면을 떠납니다. 계속할까요?')) return; TD.dirty = false; if (go('today')) selectAction(act.key, {openDocument: true}); return; }
+    if (act) { if (TD.dirty && !confirm('수정 중인 내용이 저장되지 않았습니다. 문서를 열면 이 화면을 떠납니다. 계속할까요?')) return; TD.dirty = false; if (go('today')) selectAction(act.key, {openDocument: true}); return; }
     if (l.t === 'mail' && l.uid && typeof openItem === 'function') { openItem({type: 'mail', ref: {box: l.mb || 'INBOX', uid: l.uid}, title: l.ti, url: S.a && S.a.mail && S.a.mail.url}); return; }
     if (l.u) openUrl(l.u, {title: l.ti || '연결 문서'});
     else toast('이 항목은 지금 목록에 없어 열 수 없습니다. 그룹웨어에서 찾아 주세요.');

@@ -29,8 +29,8 @@ test('밖에서 온 값은 그 도구가 아는 이름과 형식만 남긴다', 
   assert.deepEqual(SH.shareArgs(p, JSON.parse('{"__proto__":{"x":1},"constructor":"y"}')).args, {});
 });
 test('요약만이면 제목과 이름이 나가지 않고, 제목까지여도 연락처는 가리고 본문 카드는 뺀다', () => {
-  const res = {ok: true, text: '안 읽은 메일은 1통입니다.', llm: '안 읽은 메일 1통.', data: {count: 1}, cards: [{type: 'list', title: '메일', items: [{title: '홍길동 010-1234-5678 회신 요청', sub: 'a@b.co.kr'}], more: 2}, {type: 'mailBody', sensitive: true, title: '본문비밀'}, {type: 'nav', label: '화면 열기'}]};
-  const s = SH.shareAnswer({level: 'summary', label: '메일 목록 확인', res, safe: true, mask: maskPersonal}); assert.equal(s, '안 읽은 메일 1통.');
+  const res = {ok: true, text: '미확인 메일은 1통입니다.', llm: '미확인 메일 1통.', data: {count: 1}, cards: [{type: 'list', title: '메일', items: [{title: '홍길동 010-1234-5678 회신 요청', sub: 'a@b.co.kr'}], more: 2}, {type: 'mailBody', sensitive: true, title: '본문비밀'}, {type: 'nav', label: '화면 열기'}]};
+  const s = SH.shareAnswer({level: 'summary', label: '메일 목록 확인', res, safe: true, mask: maskPersonal}); assert.equal(s, '미확인 메일 1통.');
   const c = SH.shareAnswer({level: 'summary', label: '직원 찾기', res, safe: false, mask: maskPersonal}); assert.match(c, /1건/); assert.doesNotMatch(c, /홍길동|통입니다/);
   const f = SH.shareAnswer({level: 'full', res, mask: maskPersonal}); assert.match(f, /홍길동/); assert.match(f, /외 2건/); assert.doesNotMatch(f, /1234-5678|a@b|본문비밀|화면 열기/);
   assert.match(SH.shareAnswer({level: 'full', res: {ok: true, text: '가'.repeat(9000)}, max: 100}), /길어서 100자/);
@@ -68,7 +68,7 @@ test('카드 없이 저장하는 할 일 추가는 밖에서 부르면 확인 �
   assert.equal((await card.onConfirm()).ok, true); assert.equal(saved.length, 1); assert.equal((await e.shareCall('add_todo', {title: '예시 보고서', due: '언젠가'})).ok, false); assert.equal(saved.length, 1);
 });
 test('요약만이면 준비한 일과 실패 이유에도 제목과 이름이 나가지 않는다', async () => {
-  const S0 = {level: 'summary', label: '할 일 표시 준비', mask: maskPersonal}; assert.doesNotMatch(SH.shareAnswer({...S0, act: true, res: {ok: true, text: '“모의 비밀 문서”를 끝냄 표시 할 준비를 했습니다.'}}), /비밀/);
+  const S0 = {level: 'summary', label: '할 일 표시 준비', mask: maskPersonal}; assert.doesNotMatch(SH.shareAnswer({...S0, act: true, res: {ok: true, text: '“모의 비밀 문서”를 완료 표시 할 준비를 했습니다.'}}), /비밀/);
   assert.doesNotMatch(SH.shareAnswer({...S0, res: {ok: false, text: '모의 비밀 사업에서 과목을 찾지 못했습니다.'}}), /비밀/); assert.match(SH.shareAnswer({...S0, res: {ok: true, text: 'x', data: {count: 0, partial: true}}}), /0건.*일부는 읽지 못했거나/);
   const f = SH.shareAnswer({level: 'full', res: {ok: true, text: '메일', cards: [{type: 'confirm', title: '본문 열기'}]}}); assert.equal(f, '메일', '조회 답에는 띄우지 않은 확인 카드를 적지 않는다');
 });

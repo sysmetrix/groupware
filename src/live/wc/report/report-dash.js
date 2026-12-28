@@ -15,7 +15,7 @@
         <div class="rp-date"><span class="muted">시작일</span>${typeof dateField === 'function' ? dateField('wkFrom', from, '시작일', {maxOf: 'wkTo'}) : `<input type="date" id="wkFrom" value="${esc(from)}" aria-label="시작일">`}</div>
         <div class="rp-date"><span class="muted">종료일</span>${typeof dateField === 'function' ? dateField('wkTo', to, '종료일', {minOf: 'wkFrom'}) : `<input type="date" id="wkTo" value="${esc(to)}" aria-label="종료일">`}</div>
         <button type="button" class="btn sm primary" data-act="rpReload" ${w.busy ? 'disabled' : ''}>${w.busy ? '읽는 중…' : '기간 조회'}</button>
-        ${w.basket.size ? `<button type="button" class="btn sm primary" data-act="rpMakeFromBasket">담은 ${w.basket.size}건으로 보고서 만들기</button><button type="button" class="btn sm ghost" data-act="rpBasketClear">담기 비우기</button>` : `<button type="button" class="btn sm" data-act="rpToEditor">이 기간 보고서 쓰기</button>`}
+        ${w.basket.size ? `<button type="button" class="btn sm primary" data-act="rpMakeFromBasket">담은 ${w.basket.size}건으로 보고서 만들기</button><button type="button" class="btn sm ghost" data-act="rpBasketClear">선택 비우기</button>` : `<button type="button" class="btn sm" data-act="rpToEditor">이 기간 보고서 작성</button>`}
       </div>
     </div>`;
 
@@ -24,7 +24,7 @@
     }
     const err = isDept ? c.deptErr : c.err;
     if (err && !(isDept ? c.dept : c.docs)) {
-      return `${head}${toolbar}<div class="empty" role="alert"><b>${esc(err)}</b><div class="acts"><button type="button" class="btn primary" data-act="rpReload">다시 읽기</button></div></div>`;
+      return `${head}${toolbar}<div class="empty" role="alert"><b>${esc(err)}</b><div class="acts"><button type="button" class="btn primary" data-act="rpReload">다시 조회</button></div></div>`;
     }
 
     const todos = typeof TD === 'object' && TD && Array.isArray(TD.list) ? TD.list : [];
@@ -53,7 +53,7 @@
     const topProj = sum.projects.slice(0, 8), maxP = Math.max(1, ...topProj.map(p => p.count));
     const projHtml = `<section class="rp-panel" aria-labelledby="rpPrH"><div class="rp-ph"><h2 id="rpPrH">${isDept ? '기록물철·업무별 비중' : '사업별 추진 비중'}</h2><span class="muted">${sum.projects.length}개 · 누르면 해당 문서만 보기</span></div>
       ${topProj.length ? `<div class="rp-hbars">${topProj.map(p => `<button type="button" class="rp-hb${w.filter.project === p.key ? ' on' : ''}" data-act="rpFilterProj" data-v="${esc(p.key)}" aria-pressed="${w.filter.project === p.key}"><span class="rp-hbl" title="${esc(p.name)}">${esc(p.name)}</span><span class="rp-hbt" aria-hidden="true"><i style="width:${Math.round(100 * p.count / maxP)}%"></i></span><b>${p.count}건</b></button>`).join('')}</div>` : '<p class="muted">이 기간에 집계된 문서가 없습니다.</p>'}
-      ${sum.kinds.length ? `<div class="rp-kinds" role="group" aria-label="문서 유형 거르기">${sum.kinds.map(k => `<button type="button" class="chip${w.filter.kind === k.id ? ' on' : ''}" data-act="rpFilterKind" data-v="${esc(k.id)}" aria-pressed="${w.filter.kind === k.id}">${esc(k.label)} <b>${k.count}</b></button>`).join('')}</div>` : ''}
+      ${sum.kinds.length ? `<div class="rp-kinds" role="group" aria-label="문서 유형 필터">${sum.kinds.map(k => `<button type="button" class="chip${w.filter.kind === k.id ? ' on' : ''}" data-act="rpFilterKind" data-v="${esc(k.id)}" aria-pressed="${w.filter.kind === k.id}">${esc(k.label)} <b>${k.count}</b></button>`).join('')}</div>` : ''}
       ${isDept && sum.orgs.length ? `<div class="rp-orgs"><span class="muted">주요 관계 기관</span> ${sum.orgs.slice(0, 6).map(o => `<span class="rp-org-tag">${esc(o.name)} <b>${o.count}</b></span>`).join('')}</div>` : ''}
     </section>`;
 
@@ -70,7 +70,7 @@
     const activeLabel = [f.bucket && (sum.buckets.find(b => b.id === f.bucket) || {}).label, f.project, f.kind].filter(Boolean).join(' · ');
     const listHtml = `<section class="rp-panel rp-panel-wide" aria-labelledby="rpLsH">
       <div class="rp-ph"><h2 id="rpLsH">${hasFilter ? `${esc(activeLabel)} 목록` : '기간 실적 목록'} <span class="muted">${filtered.length}건</span></h2>
-        <div class="acts">${hasFilter ? '<button type="button" class="btn sm ghost" data-act="rpFilterClear">필터 지우기</button>' : ''}${filtered.length ? `<button type="button" class="btn sm" data-act="rpBasketAddShown">보이는 ${Math.min(filtered.length, 30)}건 모두 담기</button>` : ''}</div>
+        <div class="acts">${hasFilter ? '<button type="button" class="btn sm ghost" data-act="rpFilterClear">필터 초기화</button>' : ''}${filtered.length ? `<button type="button" class="btn sm" data-act="rpBasketAddShown">보이는 ${Math.min(filtered.length, 30)}건 모두 추가</button>` : ''}</div>
       </div>
       ${filtered.length ? `<ul class="rp-list">${filtered.slice(0, 40).map(it => {
         const pinned = w.basket.has(it.id);

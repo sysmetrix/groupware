@@ -409,7 +409,7 @@ export function tdBucketOf(t, now = new Date()) {
   if (n === 1) return 'tomorrow';
   return n <= 7 ? 'week' : 'later';
 }
-export const TD_BUCKETS = [['late', '지난 기한'], ['today', '오늘'], ['tomorrow', '내일'], ['week', '7일 안'], ['later', '나중'], ['nodate', '기한 없음'], ['done', '끝낸 일']];
+export const TD_BUCKETS = [['late', '기한 경과'], ['today', '오늘'], ['tomorrow', '내일'], ['week', '7일 안'], ['later', '나중'], ['nodate', '기한 없음'], ['done', '완료 업무']];
 export function tdSort(list = []) {
   return [...list].sort((a, b) => (!!a.done - !!b.done) || (tdImpRank(b.imp ?? (b.important ? '2' : '0')) - tdImpRank(a.imp ?? (a.important ? '2' : '0'))) || String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.title).localeCompare(String(b.title), 'ko'));
 }
@@ -432,7 +432,7 @@ export function tdAlerts(todos = [], now = new Date()) {
     const n = tdDayNum(t.due) - tdDayNum(t0);
     const stage = n < 0 ? 'late' : n === 0 ? 'd0' : n === 1 ? 'd1' : n === 3 ? 'd3' : '';
     if (!stage) continue;
-    const label = stage === 'late' ? `기한 ${-n}일 지남` : stage === 'd0' ? '오늘 마감' : stage === 'd1' ? '내일 마감' : '3일 뒤 마감';
+    const label = stage === 'late' ? `기한 ${-n}일 경과` : stage === 'd0' ? '오늘 마감' : stage === 'd1' ? '내일 마감' : '3일 뒤 마감';
     out.push({id: t.id, stage, label, title: t.title, due: t.due, important: !!t.important, key: `${t.id}:${stage}:${t0}`});
   }
   const rank = {late: 0, d0: 1, d1: 2, d3: 3};
@@ -584,7 +584,7 @@ export function bpForecast({rows = [], plans = [], pending = {}, target = 100, c
     const b = p.meta && p.meta.b;
     if (!b || !b.c) continue;
     const matched = (Array.isArray(b.m) ? b.m : []).reduce((s, x) => s + (Number(x.a) || 0), 0);
-    // 할 일만 끝냄으로 표시하고 결의를 아직 확인하지 않은 계획은 '결의 대기'로 예상에 남긴다(결의 반영 전 공백 방지).
+    // 할 일만 완료로 표시하고 결의를 아직 확인하지 않은 계획은 '결의 대기'로 예상에 남긴다(결의 반영 전 공백 방지).
     const live = b.st !== 'done' && b.st !== 'drop';
     const remain = live ? Math.max(0, Math.round(Number(b.a) || 0) - matched) : 0;
     const pend = live ? Math.min(remain, Math.max(0, Number(pending[p.id]) || 0)) : 0;
@@ -635,11 +635,11 @@ export function bpProjection({monthly = [], items = [], budget = 0, target = 100
   return {actual, projected, plan, goal: goalLine, budget, month: mNow};
 }
 
-// ---------- 확인(끝냄) 표시를 PC·모바일 사이에 맞추는 기록 (v1.74) ----------
+// ---------- 확인(완료) 표시를 PC·모바일 사이에 맞추는 기록 (v1.74) ----------
 // 그룹웨어 업무(메일·공지·근태 확인 등)의 '확인함' 표시는 예전에 그 PC 브라우저에만 남아 다른 PC에서 다시 떴다.
 // 그룹웨어 개인 ToDo 하나(완료 상태, D-day 없음)의 정보 묶음 {dm: {업무 키: 표시 시각(초, 36진수)}}에 모아 둔다.
 export const DM_TITLE = '[GW 비서] 확인 기록 - 지우지 마세요';
-const DM_MEMO = 'GW 비서가 집·사무실·노트북에서 할 일의 확인(끝냄) 표시를 맞추는 데 씁니다. 지우면 확인 표시가 각 PC에만 남습니다.';
+const DM_MEMO = 'GW 비서가 집·사무실·노트북에서 할 일의 확인(완료) 표시를 맞추는 데 씁니다. 지우면 확인 표시가 각 PC에만 남습니다.';
 export const dmIsRecord = t => !!(t && !t.readonly && t.meta && t.meta.dm && typeof t.meta.dm === 'object' && !Array.isArray(t.meta.dm));
 // GW 비서가 다른 PC와 맞추려고 둔 기록 ToDo(확인 기록 dm, v1.95 정책 동향 설정 pol). 할 일 목록·알림·주간 실적에 넣지 않는다.
 export const tdIsSystemRecord = t => dmIsRecord(t) || !!(t && !t.readonly && t.meta && t.meta.pol && typeof t.meta.pol === 'object' && !Array.isArray(t.meta.pol));

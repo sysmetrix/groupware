@@ -65,7 +65,7 @@ test('integrated search also finds my to-dos (including finished ones) and shows
   const v = h.vSearch();
   assert.match(v, /내 할 일 <span class="muted">2건/);
   assert.match(v, /data-act="mineOpen" data-id="t1"/); assert.match(v, /data-act="mineOpen" data-id="t2"/);
-  assert.match(v, /<span class="bdg tag">끝낸 일<\/span>/);
+  assert.match(v, /<span class="bdg tag">완료 업무<\/span>/);
   assert.doesNotMatch(v, /이 범위에서 결과 0건/);
   // 내 할 일 칩을 끄면 그 묶음은 찾지도 보이지도 않는다
   h.S.search.noMine = true; await h.runSearch();
