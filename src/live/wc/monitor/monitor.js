@@ -82,7 +82,7 @@
     for (const n of lay.nodes) {
       const id = n.rest ? 'rest:' + n.id : n.key, x = by.get(n.key), mark = n.rest ? `${n.rest}건` : R.monMark(x), name = n.rest ? '그 밖의 일' : x.title; seen.add(id);
       let b = had.get(id); if (!b) { b = document.createElement('button'); b.type = 'button'; b.append(document.createElement('i'), document.createElement('b')); b.firstChild.append(document.createElement('em')); had.set(id, b); }
-      b.className = `dp-n mon-i ${n.rest ? 'rest' : `${x.stage}${x.stage === 'other' && x.days >= R.MON_STUCK_DAYS && x.who !== '내가 미룸' ? ' old' : ''}${chg.has(x.key) ? ' new' : ''}`}`;
+      b.className = `dp-n mon-i ${n.rest ? 'rest' : `${x.stage}${x.stage === 'other' && x.days >= R.MON_STUCK_DAYS && x.who !== '내가 보류' ? ' old' : ''}${chg.has(x.key) ? ' new' : ''}`}`;
       b.dataset.act = n.rest ? 'monPick' : 'monPeek'; b.dataset.v = n.rest ? n.id : n.key; b.style.left = n.x + 'px'; b.style.top = n.y + 'px'; b.style.setProperty('--r', n.d / 2 + 'px'); b.firstChild.style.width = b.firstChild.style.height = n.d + 'px';
       const em = b.firstChild.firstChild; if (em.textContent !== mark) em.textContent = mark; if (b.lastChild.textContent !== name) b.lastChild.textContent = name;
       b.setAttribute('aria-label', n.rest ? `${stage[n.id.slice(6)]} 그 밖의 일 ${n.rest}건` : [x.title, stage[x.stage], x.who && x.who + ' 차례', x.what, chg.has(x.key) && '변동 사항'].filter(Boolean).join(', '));
@@ -242,7 +242,7 @@
     if (m.sel && !monNodeOf(g, m.sel)) m.sel = ''; // 고른 사람이 목록에서 빠졌다
     if (m.peek && !items.some(x => x.key === m.peek)) m.peek = ''; // 보던 일이 목록에서 빠졌다
     monView = {items, g, lay: monView && monView.lay, chg, at, left, ties};
-    const note = [s.moved ? `변동 사항은 ${monHm(at)}에 본 뒤의 것` : '', s.nowTodo ? `즉시 처리에 개인 할 일 ${s.nowTodo}건 포함` : '', s.todo ? `내 처리 대상에 개인 할 일 ${s.todo}건 포함` : '', s.later ? `대기 업무에 내가 미룬 ${s.later}건 포함` : '', s.oldest ? `가장 오래된 일은 ${s.oldest.days}일째, 지금 ${s.oldest.who} 차례` : '', miss ? `일부 조회 실패 ${miss}곳` : ''].filter(Boolean).join(' · ');
+    const note = [s.moved ? `변동 사항은 ${monHm(at)}에 본 뒤의 것` : '', s.nowTodo ? `즉시 처리에 개인 할 일 ${s.nowTodo}건 포함` : '', s.todo ? `내 처리 대상에 개인 할 일 ${s.todo}건 포함` : '', s.later ? `대기 업무에 내가 보류한 ${s.later}건 포함` : '', s.oldest ? `가장 오래된 일은 ${s.oldest.days}일째, 지금 ${s.oldest.who} 차례` : '', miss ? `일부 조회 실패 ${miss}곳` : ''].filter(Boolean).join(' · ');
     const lens = segBar('확인 대상', 'monPick', MON_LENS.map(([id, name, k]) => [id, name, k === 'total' ? g.total : s[k]]), id => id === m.sel) + `<p>${esc(note)}</p><p class="dp-key" aria-hidden="true"><i class="b"></i>즉시 처리 <i class="a"></i>처리·확인할 일 <i class="o"></i>타 담당 대기</p>`;
     return {lens, list: monListHtml(g, items, unknown)};
   }
@@ -301,7 +301,7 @@
           cards: [...card('변동 사항', l, x => ({sub: chg.get(x.key).text, badge: R.MON_CHG.find(k => k.id === kind(x)).label, tone: kind(x) === 'me' ? 'urgent' : 'info'})), open]};
       }
       const rows = R.monSort(a.stage || a.who ? items.filter(x => (!a.stage || x.stage === a.stage) && (!a.who || x.who.includes(String(a.who).trim()))) : [...items.filter(x => x.stage === 'now'), ...R.monStuck(items)]);
-      return {ok: true, text: `현재 내 처리 대상은 ${s.me}건(즉시 처리 ${s.now}건), 타인 처리 대기 업무는 ${s.other - s.later}건입니다.${s.later ? ` 내가 미룬 일이 ${s.later}건 더 있습니다.` : ''} 그 가운데 ${R.MON_STUCK_DAYS}일 이상 지난 것은 ${s.stuck}건, 최근 ${R.MON_DONE_DAYS}일 일 가운데 종결된 것은 ${s.done}건입니다.${miss.length ? ` 모두 확인하지 못한 곳: ${miss.join(', ')}.` : ''}`, data: {count: rows.length, me: s.me, now: s.now, other: s.other, stuck: s.stuck, done: s.done, partial: miss.length > 0},
+      return {ok: true, text: `현재 내 처리 대상은 ${s.me}건(즉시 처리 ${s.now}건), 타인 처리 대기 업무는 ${s.other - s.later}건입니다.${s.later ? ` 내가 보류한 업무가 ${s.later}건 더 있습니다.` : ''} 그 가운데 ${R.MON_STUCK_DAYS}일 이상 지난 것은 ${s.stuck}건, 최근 ${R.MON_DONE_DAYS}일 일 가운데 종결된 것은 ${s.done}건입니다.${miss.length ? ` 모두 확인하지 못한 곳: ${miss.join(', ')}.` : ''}`, data: {count: rows.length, me: s.me, now: s.now, other: s.other, stuck: s.stuck, done: s.done, partial: miss.length > 0},
         cards: [...card(a.stage ? stage[a.stage] : a.who ? '처리 대상' : '우선 확인 대상', rows, x => ({sub: [x.who, x.what, x.days ? `${x.days}일${x.stage === 'done' ? ' 전' : '째'}` : ''].filter(Boolean).join(' · '), badge: stage[x.stage], tone: x.stage === 'now' ? 'urgent' : 'info'})), open]};
     },
   });

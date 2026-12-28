@@ -30,7 +30,7 @@ test('공문은 나와의 관계가 기록으로 확인되는 것만 넣고, 넣
   const ref = (id, base, x = {}) => doc(id, base, 'info', {scope: 'ref', ...x}), actions = [doc('1', 'pending', 'todo'), doc('2', 'myReceipt', 'todo'), doc('3', 'deptWaiting', 'todo'), ref('4', 'deptWaiting'), ref('5', 'distWaiting'), ref('6', 'sendWaiting'), ref('7', 'viewing'), ref('8', 'distWaiting'), ref('9', 'viewing'), ref('10', 'viewing', {mark: 'later'}), ref('11', 'viewing', {mark: 'done'}),
     {key: 'mail:INBOX:1', type: 'mail', scope: 'mine', state: 'info', title: '(광고) 초대', when: T}, {key: 'notice:1', type: 'notice', scope: 'ref', state: 'info', title: '공지', when: T}, {key: 'leave:1', type: 'leave', scope: 'ref', state: 'info', title: '연차', when: T, ref: {start: '20261230'}}];
   const l = monItems({today: T, actions, links: ['8', '9'], todos: [{id: 'a', title: '내 일', due: T, links: 2}]});
-  assert.deepEqual(l.map(x => [x.key, x.stage, x.what]), [['doc:1', 'mine', '내 결재 차례'], ['doc:2', 'mine', '나를 담당자로 지정한 접수'], ['doc:3', 'mine', '내가 처리할 부서 접수'], ['doc:8', 'other', '내 할 일에 연결한 문서'], ['doc:10', 'other', '내일 오전 8시에 다시 보입니다'], ['todo:a', 'now', '오늘까지 · 연결한 문서 2건']]);
+  assert.deepEqual(l.map(x => [x.key, x.stage, x.what]), [['doc:1', 'mine', '내 결재 차례'], ['doc:2', 'mine', '나를 담당자로 지정한 접수'], ['doc:3', 'mine', '내가 처리할 부서 접수'], ['doc:8', 'other', '내 할 일에 연결한 문서'], ['doc:10', 'other', '익일 오전 8시에 다시 표시됩니다'], ['todo:a', 'now', '오늘까지 · 연결한 문서 2건']]);
   assert.equal(of(l, 'doc:8').who, '배부 담당'); assert.equal(monLeft({actions, links: ['8', '9']}), 5); assert.equal(monLeft({}), 0);
 });
 test('접수 경로·담당·상태의 합은 늘 전체와 같고, 칸을 고르면 그 건수만큼 보인다', () => {

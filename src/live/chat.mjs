@@ -19,6 +19,7 @@ export const chatDowName = iso => CH_DOW_NAME[new Date(iso + 'T00:00:00Z').getUT
 /** 한국어 날짜 표현 → {date:'YYYY-MM-DD', end?:'YYYY-MM-DD', label}. 못 알아보면 null. */
 /** 화면에 쓰는 행정 용어로 물어도 같은 뜻으로 알아듣게, 해석 규칙이 아는 말로 바꾼다("미확인 메일"·"긴급 업무"). */
 export const chatPlainTerms = text => String(text ?? '')
+  .replace(/익일/g, '내일').replace(/보류\s*(?=해|처리|시켜)/g, '미뤄 ')
   .replace(/긴급\s*업무/g, '급한 일').replace(/미확인\s*(?=메일|공지|알림|게시글|글|문서|요청|거|것|건)/g, '안 읽은 ').replace(/우선\s*처리\s*(?:업무|할\s*일)/g, '먼저 할 일')
   .replace(/잔여\s*연차/g, '남은 연차').replace(/대기\s*업무/g, '기다리는 일').replace(/가용\s*시간/g, '빈 시간').replace(/지연\s*업무/g, '밀린 일')
   .replace(/완료\s*업무/g, '끝낸 일').replace(/종결\s*업무/g, '끝난 일').replace(/변동\s*사항/g, '바뀐 일').replace(/처리\s*주체/g, '누구 차례');

@@ -106,7 +106,7 @@ test('결과보고 작성: 미완료 보고서 할 일에 이 PC의 미보고 �
 
 test('내일로: 내일이 근무일이 아니면 날짜로 부르고, 연말·대체공휴일을 건너뛴다', () => {
   const hol = workHoursKrHolidays('20260101', '20280131');
-  assert.deepEqual(T.tdLaterDay('2026-12-22', hol), {due: '2026-12-23', label: '내일로'});
+  assert.deepEqual(T.tdLaterDay('2026-12-22', hol), {due: '2026-12-23', label: '익일로'});
   assert.deepEqual(T.tdLaterDay('2026-12-24', hol), {due: '2026-12-28', label: '12/28로'});
   assert.deepEqual(T.tdLaterDay('2026-12-31', hol), {due: '2027-01-04', label: '1/4로'});
   assert.deepEqual(T.tdLaterDay('2027-08-13', hol), {due: '2027-08-17', label: '8/17로'}); // 8/15 일요일, 8/16 대체공휴일

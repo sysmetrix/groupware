@@ -23,7 +23,7 @@ export const SHARE_BUNDLES = [
     get_policy_trends: '정책 동향. kind(grant|gov|notice|council|bill), query, limit'}},
   {id: 'gw_prepare', label: '신청·기안 준비', kind: 'act', about: '휴가·출장·시간외 신청, 일정 등록, 할 일 추가, 차량 예약, 새 메일, 기안 시작을 준비한다. 비서 화면에 확인 카드만 띄우며, 사용자가 직접 눌러야 진행된다. 제출·상신·발송은 하지 않는다', tools: {
     prepare_leave_request: '휴가. date(필수), end_date, kind(연차|오전반차|오후반차|대체휴가|보상휴가), start, end, reason', prepare_trip_request: '출장. date(필수), end_date, scope(관내|관외), place, reason, start, end', prepare_overtime_request: '시간외·휴일근무. date(필수), start, end, reason',
-    add_todo: '할 일 추가. title(필수), due, kind(보고서|계획서|구매|지급|제작|요청|제출|회의), biz(사업명)', prepare_schedule: '그룹웨어 일정. title, date, start, end', reserve_vehicle: '차량 예약. date, start, end(모두 필수), resource, title', compose_mail: '새 메일. to, subject, body', prepare_draft: '기안 시작. kind(result|plan|payment|goods, 필수)', prepare_approval_queue: '결재·접수 목록 열기. queue(필수)', mark_task: '할 일 완료·미루기 표시(비서 목록에서만). action(done|snooze, 필수), query'}},
+    add_todo: '할 일 추가. title(필수), due, kind(보고서|계획서|구매|지급|제작|요청|제출|회의), biz(사업명)', prepare_schedule: '그룹웨어 일정. title, date, start, end', reserve_vehicle: '차량 예약. date, start, end(모두 필수), resource, title', compose_mail: '새 메일. to, subject, body', prepare_draft: '기안 시작. kind(result|plan|payment|goods, 필수)', prepare_approval_queue: '결재·접수 목록 열기. queue(필수)', mark_task: '할 일 완료·보류 표시(비서 목록에서만). action(done|snooze, 필수), query'}},
 ];
 const SHARE_BODY = '본문이 밖으로 나가고 읽음 표시가 남을 수 있어 비서 화면에서만 합니다.', SHARE_MOVE = '사용자가 보던 화면을 바꾸므로 비서 화면에서만 합니다.', SHARE_TALK = '비서 대화를 위한 기능이라 밖에서는 필요하지 않습니다.', SHARE_GCAL = '구글 캘린더 연동 상태는 비서 설정에서만 봅니다.', SHARE_AUTO = '자동화 등록과 변경은 비서 화면에서만 합니다.';
 /** 밖에서 부를 수 없게 막은 도구와 그 이유. */
