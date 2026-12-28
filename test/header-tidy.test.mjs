@@ -65,3 +65,11 @@ test('새로 읽지 못해도 지난 시간은 분이 바뀔 때마다 다시 �
   now = 11 * 60000; ctx.tick(); assert.equal(drawn, 2);
   S.open = false; now = 12 * 60000; ctx.tick(); assert.equal(drawn, 2);
 });
+
+test('머리줄 안쪽 모양은 wc.css 의 머리줄 구역에만 적는다', () => {
+  const a = css.indexOf('/* ===== 머리줄 ====='), b = css.indexOf('/* ===== 머리줄 끝 ===== */');
+  assert.ok(a > 0 && b > a);
+  const rest = (css.slice(0, a) + css.slice(b)).replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = [...rest.matchAll(/([^{}]+)\{/g)].flatMap(m => m[1].split(',')).map(s => s.trim()).filter(s => /^(?:[.#]wc[^\s>]*[\s>]+)?header[^\s>]*[\s>]+[.#\[:a-z]/.test(s));
+  assert.deepEqual(out, [], '이 선택자는 머리줄 구역으로 옮겨 주세요');
+});
