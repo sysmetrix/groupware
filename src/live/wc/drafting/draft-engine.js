@@ -460,21 +460,25 @@
   async function startResultFromPlan(planDocId) {
     if (gated('draftResult')) return;
     closeOverlay();
-    const owner = currentKey, cached = patLoad().docs[planDocId];
-    const stale = cached && !cached.lay ? cached : null; // 줄바꿈을 읽지 않던 때의 사본이면 다시 읽고, 못 읽으면 그대로 쓴다
-    const subMeta = !cached && getPendingPlansList.sub ? getPendingPlansList.sub[planDocId] : null;
-    if (!cached && !subMeta) { toast('선택한 계획서 정보를 찾지 못했습니다.'); return; }
-    let plan = cached || subMeta;
-    const templatesFor = p => {
+    const owner = currentKey;
+    let plan = patLoad().docs[planDocId];
+    const stale = plan && !plan.lay ? plan : null; // 줄바꿈을 읽지 않던 때의 사본이면 다시 읽고, 못 읽으면 그대로 쓴다
+    const subMeta = !plan && getPendingPlansList.sub ? getPendingPlansList.sub[planDocId] : null;
+    if (!plan && !subMeta) { toast('선택한 계획서 정보를 찾지 못했습니다.'); return; }
+    const unread = !plan;
+    plan = plan || subMeta;
+    const templatesFor = plan => {
       const kindOf = t => /참가/.test(t || '') ? '참가' : /운영/.test(t || '') ? '운영' : '';
-      return Object.values(patLoad().docs).filter(x => x.body && /결과보고/.test(x.title) && x.id !== p.id)
-        .sort((a,b) => Number(kindOf(b.title) === kindOf(p.title)) - Number(kindOf(a.title) === kindOf(p.title)) || Number(b.binder === p.binder) - Number(a.binder === p.binder) || String(b.date).localeCompare(String(a.date)));
+      return Object.values(patLoad().docs).filter(x => x.body && /결과보고/.test(x.title) && x.id !== plan.id)
+        .sort((a,b) => Number(kindOf(b.title) === kindOf(plan.title)) - Number(kindOf(a.title) === kindOf(plan.title)) || Number(b.binder === plan.binder) - Number(a.binder === plan.binder) || String(b.date).localeCompare(String(a.date)));
     };
     // 계획서는 이미 연결돼 있으므로 검토 창을 바로 연다. 본문 읽기(필요할 때)와 실적 자료 찾기(제목·번호·날짜만 쓴다)는 동시에 돌려 창 안에서 채운다.
-    const planP = stale || !cached ? readDocPattern(stale || subMeta).then(loaded => {
+    const readPlan = async () => {
+      const loaded = await readDocPattern(stale || subMeta);
       if (owner !== currentKey || owner !== getUserKey() || !loaded || loaded.err || !(loaded.body || !stale)) return stale || subMeta;
       patSaveDoc(loaded); return patLoad().docs[planDocId] || loaded;
-    }).catch(() => stale || subMeta) : null;
+    };
+    const planP = stale || unread ? readPlan().catch(() => stale || subMeta) : null;
     const found = resultEvidence(plan).catch(() => ({scope:'관련 자료 조회 실패. 직접 확인한 실적만 입력하세요.',sources:[],suggestions:[]}));
     const evidence = {sources: [], suggestions: [], scope: '', later: {plan: planP && planP.then(p => ({plan: p, template: templatesFor(p)[0]})), evidence: found}};
     const templates = templatesFor(plan);
