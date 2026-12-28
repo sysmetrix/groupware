@@ -641,8 +641,11 @@ export function bpProjection({monthly = [], items = [], budget = 0, target = 100
 export const DM_TITLE = '[GW 비서] 확인 기록 - 지우지 마세요';
 const DM_MEMO = 'GW 비서가 집·사무실·노트북에서 할 일의 확인(완료) 표시를 맞추는 데 씁니다. 지우면 확인 표시가 각 PC에만 남습니다.';
 export const dmIsRecord = t => !!(t && !t.readonly && t.meta && t.meta.dm && typeof t.meta.dm === 'object' && !Array.isArray(t.meta.dm));
-// GW 비서가 다른 PC와 맞추려고 둔 기록 ToDo(확인 기록 dm, v1.95 정책 동향 설정 pol). 할 일 목록·알림·주간 실적에 넣지 않는다.
-export const tdIsSystemRecord = t => dmIsRecord(t) || !!(t && !t.readonly && t.meta && t.meta.pol && typeof t.meta.pol === 'object' && !Array.isArray(t.meta.pol));
+// v1.269 왼쪽 메뉴 즐겨찾기 기록(정보 묶음 fav). 내용이 망가져도 제목으로 알아보고 고쳐 쓴다(할 일 목록에 나타나거나 기록이 하나 더 생기지 않게).
+export const FAV_SYNC_TITLE = '[GW 비서] 즐겨찾기 - 지우지 마세요';
+export const favSyncIsRecord = t => !!(t && !t.readonly && ((t.meta && t.meta.fav && typeof t.meta.fav === 'object' && !Array.isArray(t.meta.fav)) || t.title === FAV_SYNC_TITLE));
+// GW 비서가 다른 PC와 맞추려고 둔 기록 ToDo(확인 기록 dm, v1.95 정책 동향 설정 pol, v1.269 즐겨찾기 fav). 할 일 목록·알림·주간 실적에 넣지 않는다.
+export const tdIsSystemRecord = t => dmIsRecord(t) || favSyncIsRecord(t) || !!(t && !t.readonly && t.meta && t.meta.pol && typeof t.meta.pol === 'object' && !Array.isArray(t.meta.pol));
 /** 기록(여러 개면 합쳐서)에서 {업무 키: 표시 시각(ms)}. 같은 키는 더 늦은 시각. 모양이 틀린 칸은 버린다. */
 export function dmRead(records = []) {
   const out = {};

@@ -72,7 +72,8 @@
 <p class="muted">목록 위쪽부터 최대 ${R.FAV_SHOW}개를 왼쪽 메뉴에 표시합니다. 화면이 낮으면 표시 개수가 줄며, 전체 목록은 별 단추에서 확인합니다.</p>
 <div class="fav-add">${favField('favUrl', '주소', '', 'https://')}${favField('favName', '이름', '', '비우면 주소에서 가져옵니다', R.FAV_NAME)}<button type="button" class="btn primary" data-act="favAdd">추가</button></div>
 <p id="favSay" class="fav-say" role="status"></p><ul id="favRows" class="fav-rows">${favRowsHtml()}</ul>
-<p class="muted">이 브라우저에 저장됩니다. 다른 PC로는 설정의 내보내기·가져오기로 옮깁니다.</p></div></div>`;
+<div id="favSync" class="fav-sync"></div></div></div>`;
+    if (typeof favSyncPaint === 'function') favSyncPaint();
     setTimeout(() => $('#favUrl')?.focus(), 30);
   }
   // 창 전체를 다시 그리지 않고 목록만 바꾼다(적던 칸과 스크롤이 남고 창이 깜빡이지 않는다).
@@ -86,6 +87,14 @@
     if (md && !favState().edit && !$('#favUrl').value && !$('#favName').value) delete md.dataset.touched; // 적던 내용이 없으면 닫을 때 묻지 않는다
     if (focus) (rows.querySelector(focus) || $('#favUrl')).focus();
   }
+  // 다른 PC·탭의 변경을 들일 때: 고치는 중이면 그대로 두고, 아니면 목록만 바꾸며 누르고 있던 단추의 초점과 알림 문구를 지킨다.
+  function favRowsKeep() {
+    const rows = $('#favRows');
+    if (!rows || favState().edit) return;
+    const d = rows.contains(root.activeElement) ? root.activeElement.dataset : null;
+    rows.innerHTML = favRowsHtml();
+    if (d) (rows.querySelector(`[data-act="${d.act}"][data-v="${d.v}"]${d.d ? `[data-d="${d.d}"]` : ''}`) || $('#favUrl'))?.focus();
+  }
   const favSayErr = (text, id) => { const line = $('#favSay'); if (line) { line.classList.add('err'); line.textContent = text; } $(id)?.focus(); };
   // 관리 창이 열린 채 메뉴를 다시 그리면(renderNav) 창을 연 단추가 새것으로 바뀐다. 닫을 때 돌아갈 곳을 새 단추로 맞춘다.
   function favBack() {
@@ -95,6 +104,7 @@
   function favStore(list) {
     S.settings.favLinks = list;
     const ok = saveLocal(); renderNav();
+    if (ok && typeof favSyncSchedule === 'function') favSyncSchedule();
     return ok ? '' : ' 이 브라우저에 저장하지 못했습니다. 저장 공간을 확인하세요.';
   }
   // Enter: 추가 칸이면 추가, 고치는 칸이면 저장
@@ -129,7 +139,7 @@
     if (!f) { favPaint(); return; }
     let full = false;
     const text = `${R.FAV_MAX}개가 모두 차 있어 되돌리지 못했습니다. 하나를 삭제한 뒤 다시 추가하세요.`;
-    pushUndo('즐겨찾기 삭제', undefined, () => { S.settings.favLinks = R.favPut(S.settings.favLinks, f, at); full = !S.settings.favLinks.some(x => x.url === f.url); favPaint(full ? text : `되돌렸습니다: ${f.name}`, {err: full}); });
+    pushUndo('즐겨찾기 삭제', undefined, () => { S.settings.favLinks = R.favPut(S.settings.favLinks, f, at); full = !S.settings.favLinks.some(x => x.url === f.url); if (typeof favSyncSchedule === 'function') favSyncSchedule(); favPaint(full ? text : `되돌렸습니다: ${f.name}`, {err: full}); });
     S.undo[S.undo.length - 1].after = async () => ({ok: !full, text});
     const bad = favStore(R.favDrop(list, v));
     favPaint(`삭제했습니다: ${f.name}.${bad}`, {err: !!bad, undo: true}); $('#favSay [data-act="favUndo"]')?.focus();
