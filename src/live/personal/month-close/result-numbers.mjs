@@ -1,6 +1,6 @@
-const field = /^(?:실제\s*)?(총\s*)?(실인원|연인원|참여인원|참가인원|참석인원|인원|이수인원|이수연인원|수료인원|운영횟수|실시횟수|운영회차|집행금액|집행액)\s*[:：]\s*(0|[1-9]\d{0,8}|[1-9]\d{0,2}(?:,\d{3}){1,2})\s*(명|회|원)$/;
+const field = /^(?:실제\s*)?(총\s*)?(실인원|연인원|참여인원|참가인원|참석인원|인원|교육인원|이수인원|이수연인원|수료인원|운영횟수|실시횟수|운영회차|집행금액|집행액)\s*[:：]\s*(0|[1-9]\d{0,8}|[1-9]\d{0,2}(?:,\d{3}){1,2})\s*(명|회|원)$/;
 const units = {
-  실인원: "명", 연인원: "명", 참여인원: "명", 참가인원: "명", 참석인원: "명", 인원: "명", 이수인원: "명", 이수연인원: "명", 수료인원: "명",
+  실인원: "명", 연인원: "명", 참여인원: "명", 참가인원: "명", 참석인원: "명", 인원: "명", 교육인원: "명", 이수인원: "명", 이수연인원: "명", 수료인원: "명",
   운영횟수: "회", 실시횟수: "회", 운영회차: "회", 집행금액: "원", 집행액: "원",
 };
 const period = /^(?:실적\s*(?:귀속월|대상월|기준월|기간)|보고\s*대상월)\s*[:：]\s*(20\d{2})\s*(?:년|[-./])\s*(0?[1-9]|1[0-2])\s*월?$/;
@@ -38,8 +38,11 @@ function withinActivity(value, year, month) {
 export function extractResultNumbers(document, { year, month }) {
   if (!document?.approved) return { code: "APPROVAL" };
   const title = String(document.title ?? "").replace(/\s+/g, "");
-  if (!/(?:운영결과|추진결과|실적보고|결과보고|정산보고|정산결과)/.test(title) ||
-      /(?:합동|통합|계획안|취소|예정|초안|\(안\)|\(초안\))/.test(title)) return { code: "FORM" };
+  const educationStatus = /교육.*(?:이수|수료)현황보고$/.test(title);
+  if (!educationStatus && !/(?:운영결과|추진결과|실적보고|결과보고|정산보고|정산결과)/.test(title)) {
+    return { code: /계획(?:서|안)?$/.test(title) ? "PLAN" : "FORM" };
+  }
+  if (/(?:합동|통합|계획안|취소|예정|초안|\(안\)|\(초안\))/.test(title)) return { code: "FORM" };
   if (document.fields?.length > 60) return { code: "PARTIAL" };
   const lines = (document.fields ?? []).map((line) => ({
     page: typeof line === "object" && line?.page ? line.page : null,
@@ -50,7 +53,10 @@ export function extractResultNumbers(document, { year, month }) {
     text: String(typeof line === "object" ? line?.text : line)
       .normalize("NFKC").replace(/^[-○·•]\s*/, "").trim(),
   }));
-  const periods = lines.map(({ text }) => text.match(period)).filter(Boolean);
+  const periods = lines.flatMap(({ text, scope }) => {
+    const match = scope !== "exclude" && text.match(period);
+    return match ? [match] : [];
+  });
   const activities = lines.flatMap(({ text, page, scope }) => {
     const value = scope !== "exclude" && text.match(activity)?.[1];
     return value ? [{ page, value }] : [];
@@ -58,7 +64,17 @@ export function extractResultNumbers(document, { year, month }) {
   const sameMonth = periods.length
     ? periods.every((match) => Number(match[1]) === year && Number(match[2]) === month)
     : activities.length && activities.every(({ value }) => withinActivity(value, year, month));
-  if (!sameMonth) return { code: "PERIOD" };
+  const educationPeriodConflict = educationStatus && activities.some(({ page, value }) => !page && !withinActivity(value, year, month));
+  if (!sameMonth || educationPeriodConflict) {
+    const otherMonths = new Set(periods.filter(match => Number(match[1]) === year).map(match => Number(match[2])));
+    if (!periods.length || educationPeriodConflict && sameMonth) {
+      for (let candidate = 1; candidate <= 12; candidate++) {
+        if (activities.some(({ value }) => withinActivity(value, year, candidate))) otherMonths.add(candidate);
+      }
+    }
+    otherMonths.delete(month);
+    return otherMonths.size ? { code: "PERIOD", otherMonths: [...otherMonths].sort((a, b) => a - b) } : { code: "PERIOD" };
+  }
   const validActivityPages = new Set(activities.map(({ page }) => page));
   for (const { page, value } of activities) {
     if (!withinActivity(value, year, month)) validActivityPages.delete(page);
@@ -103,7 +119,9 @@ export function combineResultNumbers(results) {
   }
   const metrics = [...values.values()].filter(metric => !conflicts.has(metric.label));
   if (!metrics.length && !conflicts.size) {
-    return ["APPROVAL", "FORM", "PARTIAL", "FIELDS", "PERIOD"].map(code => results.find(r => r.code === code)).find(Boolean) ?? { code: "FIELDS" };
+    const result = ["APPROVAL", "PLAN", "FORM", "FIELDS", "PERIOD"].map(code => results.find(r => r.code === code)).find(Boolean) ?? { code: "FIELDS" };
+    const otherMonths = [...new Set(results.flatMap(entry => entry.otherMonths ?? []))].sort((a, b) => a - b);
+    return ["PERIOD", "FIELDS"].includes(result.code) && otherMonths.length ? { ...result, otherMonths } : result;
   }
   return { code: metrics.length ? "OK" : "CONFLICT", metrics, conflicts: [...conflicts] };
 }

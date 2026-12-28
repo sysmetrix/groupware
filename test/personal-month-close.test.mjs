@@ -156,6 +156,43 @@ test("KPI 등록 번호가 일치하는 완료 보고서는 별칭인 제목에�
   assert.equal(reads, 1);
 });
 
+test("법정교육 현황보고의 월과 교육인원을 확인하고 계획서의 같은 값은 제외한다", async () => {
+  const number = "예시부서-1234";
+  let title = "부서 5월 법정교육 이수 현황보고";
+  const introduction = "부서의 2026년 5월 법정교육 이수 결과를 아래와 같이 보고합니다.";
+  let text = introduction + "\n1. 교육명: 예시 교육\n3. 교육인원: 총 17명(부서 17명)";
+  const data = { year: 2026, month: 5, item: { name: "교육 운영", evidenceNumber: number } };
+  const session = worker([tab(2)], { data, globals: {
+    location: new URL("https://gw.bwyf.or.kr/"), performance: { timeOrigin: 1 },
+    TextEncoder, crypto: { subtle: { digest: async () => new Uint8Array(32).buffer } },
+    window: { BWYFGW: {
+      context: () => ({ name: "예시", deptName: "부서", compName: "기관" }),
+      docPreview: async () => ({ found: false }),
+      approvalDocument: async () => ({
+        found: true, docNo: number, date: "20260527", source: "approval", title,
+        url: "https://gw.bwyf.or.kr/#fixture",
+        text,
+      }),
+    } },
+  } });
+  const ask = () => send(session.listener, { ...request, month: 5, type: "month-close-evidence", attachment: true });
+  const { document } = await ask();
+  assert.equal(document.numbers.metrics[0].label, "교육인원");
+  assert.equal(document.numbers.metrics[0].value, 17);
+  const wrongMonth = extractResultNumbers({
+    approved: true, title, fields: ["보고 대상월: 2026년 5월", "교육기간: 2026. 4. 3. ~ 30."],
+  }, { year: 2026, month: 6 });
+  assert.deepEqual(wrongMonth, { code: "PERIOD", otherMonths: [5] });
+  text = introduction + "\n2. 교육 계획\n3. 교육인원: 35명";
+  assert.equal((await ask()).document.numbers.code, "FIELDS");
+  text = introduction + "\n2. 교육기간: 2026. 4. 3. ~ 30.\n3. 교육인원: 17명";
+  const { numbers } = (await ask()).document;
+  assert.equal(numbers.code, "PERIOD");
+  assert.deepEqual([...numbers.otherMonths], [4]);
+  title = "부서 법정교육 운영 계획";
+  assert.equal((await ask()).document.numbers.code, "PLAN");
+});
+
 test("월마감 보고는 확인된 부서만 합산하고 같은 연월의 조회만 비교한다", async () => {
   const { monthCloseReport } = await import(new URL("report.mjs", source));
   const counts = { code: "example", name: "예시 부서", dutyCount: 5, unenteredCount: 1,
