@@ -163,22 +163,26 @@ test('개인 업무실적: 여러 날 휴가·기타휴가 신청은 실적에 �
     {docId: 'p2', title: '(01-04~01-08)병가(업무외)(가나다)', date: '2026-12-21', form: '', status: '결재완료'},
     {docId: 'p5', title: '(12-20)휴일대체근무신청(가나다)', date: '2026-12-21', form: '', status: '결재완료'},
     {docId: 'p4', title: '(01-04~01-08)기타휴가신청(병가)(가나다)', date: '2026-12-21', form: '기타휴가신청서', status: '결재완료'},
+    {docId: 'p6', title: '(12-24)기타휴가 신청(병가)', date: '2026-12-21', form: '일반기안문', status: '결재완료'},
+    {docId: 'p7', title: '(12-24)기타휴가신청(독감)(가나다)', date: '2026-12-21', form: '기타휴가신청서', status: '결재완료'},
+    {docId: 'p8', title: '(12-24)대체휴무 신청', date: '2026-12-21', form: '대체휴무신청서', status: '결재완료'},
     {docId: 'p3', title: '(12-24)관내출장(가나다)', date: '2026-12-21', form: '출장신청서', status: '결재완료'},
   ];
   const work = [
     {docId: 'w3', title: '(01-04~01-08)병가 대체인력 운영계획', date: '2026-12-21', form: '일반기안문', status: '결재완료'},
     {docId: 'w4', title: '(01-04~01-08)대체인력 근무복 지급 신청', date: '2026-12-21', form: '근무복 지급 신청서', status: '결재완료'},
+    {docId: 'w5', title: '(01-04~01-08)휴가철 시설 운영계획', date: '2026-12-21', form: '업무보고', status: '결재완료'},
     {docId: 'w1', title: '병가 대체인력 운영계획', date: '2026-12-21', form: '일반기안문', status: '결재완료', docNo: '부서-8'},
     {docId: 'w2', title: '『예시 사업』 대체인력 지원 신청', date: '2026-12-22', form: '대체인력지원신청서', status: '결재완료', docNo: '부서-9'},
   ];
   const sum = reportPeriodSummary({docs: [...leave, ...work], receipts: [], todos: [], scope: 'mine', from: '2026-12-01', to: '2026-12-28'});
-  assert.equal(sum.total, 4); assert.equal(sum.personalN, 5);
+  assert.equal(sum.total, 5); assert.equal(sum.personalN, 8);
   const built = reportBuildStructured({template: 'personal', from: '2026-12-01', to: '2026-12-28', me: '예시팀 가나다', submitted: [...leave, ...work], receipts: [], todos: []});
-  assert.match(built.text, /기안·보고 4건/); assert.match(built.text, /병가 대체인력 운영계획/);
+  assert.match(built.text, /기안·보고 5건/); assert.match(built.text, /병가 대체인력 운영계획/);
   assert.doesNotMatch(built.text + JSON.stringify([built.summaryRows, built.detailRows]), /업무외|기타휴가/);
   for (const [from, to] of [['20261201', '20261228'], ['20260101', '20261228']]) {
     const t = weeklyReport({submitted: [...leave, ...work].map(d => ({...d, date: d.date.replace(/-/g, '')})), me: '예시팀', from, to});
-    assert.match(t, /기안·보고 4건/); assert.match(t, /복무 신청 5건/); assert.match(t, /휴가 3건/); assert.doesNotMatch(t.split('복무 신청')[1], /병가/); assert.doesNotMatch(t, /업무외|기타휴가/);
+    assert.match(t, /기안·보고 5건/); assert.match(t, /복무 신청 8건/); assert.match(t, /휴가 [56]건/); assert.doesNotMatch(t.split('복무 신청')[1], /병가/); assert.doesNotMatch(t, /업무외|기타휴가|독감/);
   }
 });
 

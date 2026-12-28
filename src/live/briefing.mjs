@@ -421,11 +421,15 @@ export function planFacts(body = '') {
 // Plain-text weekly report draft (주간 업무 실적) from my submitted documents and receipts.
 /** 근태 신청 제목 앞의 날짜. 하루는 (12-24), 여러 날은 (01-04~01-08)로 온다. */
 const PERSONAL_DATE = /^\(\d{2}-\d{2}(?:\s*~\s*\d{2}-\d{2})?\)/;
-/** 제목 전체가 '연가 신청', '병가계'처럼 근태 신청뿐인 것(기안문으로 올려도 개인 사정이다). */
-const PERSONAL_TITLE = /^(?:연가|연차|반차|휴가|병가|공가|출장|외출|조퇴|시간외|연장근무|근무일대체)\s*(?:신청|계|원)서?$/;
-/** 휴가·출장·근무 신청은 개인 사정이라 업무 실적으로 세지 않는다. 양식은 종류마다 이름이 달라(연차휴가·기타휴가신청서 등) 끝말로 본다. 제목은 기안문·지출결의서가 아닐 때만 본다('병가 대체인력 운영계획' 같은 업무 문서를 빼지 않게). */
-export const isPersonalDoc = d => /(휴가|연가|병가|공가|휴직|출장|외출|조퇴|근태|근무일\s*대체|(연장|시간외|휴일|대체|단축|유연|재택|조기)\s*근무)\s*신청서/.test(d.form || '') || PERSONAL_TITLE.test(stripPersonalDate(d.title)) || (!/기안|지출|품의/.test(d.form || '') && PERSONAL_DATE.test(d.title || '') && /휴가|휴직|연가|연차|반차|병가|공가|외출|조퇴|출장|시간외|대체\s*(휴가|근무)|근무일\s*대체|연장근무|단축근무/.test(d.title || ''));
 export const stripPersonalDate = t => String(t || '').replace(PERSONAL_DATE, '').trim();
+/** 날짜와 괄호(사유·이름)를 뗀 근태 신청 이름. 사유가 드러나지 않게 실적 요약에도 이 이름만 쓴다. */
+const personalName = t => stripPersonalDate(t).replace(/\s*\([^)]*\)/g, '').trim();
+const PERSONAL_KIND = '(?:휴가|휴직|연가|연차|반차|병가|공가|외출|조퇴|출장|시간외|근무일\\s*대체|대체\\s*휴무|(?:연장|시간외|휴일|대체|단축|유연|재택|조기)\\s*근무)';
+const PERSONAL_FORM = new RegExp('(?:근태|' + PERSONAL_KIND + ')\\s*신청서');
+const PERSONAL_DATED = new RegExp(PERSONAL_KIND + '\\s*(?:신청|계|원)?서?$'), PERSONAL_ONLY = new RegExp('^' + PERSONAL_KIND + '\\s*(?:신청|계|원)서?$');
+/** 휴가·출장·근무 신청은 개인 사정이라 업무 실적으로 세지 않는다. 양식은 종류마다 이름이 달라(연차휴가·기타휴가신청서 등) 끝말로 본다.
+ * 양식으로 알 수 없으면 제목이 근태 신청 이름으로 끝나는지 본다('병가 대체인력 운영계획' 같은 업무 문서를 빼지 않게). */
+export const isPersonalDoc = d => PERSONAL_FORM.test(d.form || '') || (PERSONAL_DATE.test(d.title || '') ? PERSONAL_DATED : PERSONAL_ONLY).test(personalName(d.title));
 const reportMs = s => Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8));
 const reportDays = (from, to) => from && to ? Math.round((reportMs(to) - reportMs(from)) / 86400000) + 1 : 7;
 /** 머리말 낱말. 7일 이내 주간, 25일 이상 월간, 그 사이 기간. 90일부터는 한 해의 대부분(270일 이상, 같은 해)이면 연간, 아니면 기간. */
@@ -498,7 +502,7 @@ function longReportLines({work, receipts, personal, extraLines, from, to}) {
   lines.push('', `○ 월별 기안 건수: ${[...months].map(([k, n], i) => `${cross && (!i || k.endsWith('01')) ? k.slice(0, 4) + '년 ' : ''}${+k.slice(4)}월 ${n}건`).join(', ')}${lost ? `, 날짜 미확인 ${lost}건` : ''}`);
   if (receipts.length) lines.push('', `○ 접수 처리 ${receipts.length}건: ${reportKindText(reportKinds(receipts))}`);
   if (personal.length) {
-    const n = new Map(), types = [[/출장/, '출장'], [/시간외|연장근무|휴일근무|조기근무/, '시간외근무'], [/근무일\s*대체/, '근무일 대체'], [/외출|조퇴/, '외출·조퇴'], [/휴가|연가|연차|반차|병가|공가|휴직/, '휴가']];
+    const n = new Map(), types = [[/출장/, '출장'], [/시간외|연장근무|휴일근무|조기근무/, '시간외근무'], [/근무일\s*대체/, '근무일 대체'], [/외출|조퇴/, '외출·조퇴'], [/휴가|연가|연차|반차|병가|공가|휴직|휴무/, '휴가']];
     for (const d of personal) { const t = `${d.title || ''} ${d.form || ''}`, k = (types.find(x => x[0].test(t)) || [0, '기타'])[1]; n.set(k, (n.get(k) || 0) + 1); }
     lines.push('', `○ 복무 신청 ${personal.length}건: ${[...n].map(([k, c]) => `${k} ${c}건`).join(', ')}`);
   }
@@ -556,7 +560,7 @@ export function weeklyReport({submitted = [], receipts = [], me = '', from = '',
     for (const r of receipts.slice(0, 15)) lines.push(`  - ${clean(r.title)}${r.sendOrg || r.sendDept ? ` (${[r.sendOrg, r.sendDept].filter(Boolean).join(' ')})` : ''}`);
     if (receipts.length > 15) lines.push(`  - 외 ${receipts.length - 15}건`);
   }
-  if (personal.length) { const kinds = new Map(); for (const d of personal) { const k = clean(d.title).replace(/\s*\([^)]*\)\s*$/, '').replace(/신청$/, '').replace(/^.*병가.*$/, '휴가') || '기타'; kinds.set(k, (kinds.get(k) || 0) + 1); } lines.push('', `○ 복무 신청 ${personal.length}건: ${[...kinds].map(([k, n]) => n > 1 ? `${k} ${n}건` : k).join(', ')}`); }
+  if (personal.length) { const kinds = new Map(); for (const d of personal) { const k = personalName(d.title).replace(/\s*신청$/, '').replace(/^.*(?:병가|기타\s*휴가).*$/, '휴가') || '기타'; kinds.set(k, (kinds.get(k) || 0) + 1); } lines.push('', `○ 복무 신청 ${personal.length}건: ${[...kinds].map(([k, n]) => n > 1 ? `${k} ${n}건` : k).join(', ')}`); }
   if (Array.isArray(extraLines) && extraLines.length) lines.push('', ...extraLines.map(String)); // v1.17: 완료한 내 할 일(그룹웨어 ToDo)
   lines.push('', foot);
   return lines.join('\n');
