@@ -113,7 +113,8 @@ export function favSyncRead(records = []) {
 }
 /** 비교 기준: 지난번에 맞춘 목록에, 이 PC가 쓰기 시작했고 기록에 그대로 보이는 것을 더한다(결과를 확인하기 전이라도 이 PC가 넣은 것임을 안다). */
 export function favSyncKnown(base, sent, remote) {
-  const r = new Map(favClean(remote, FAV_ROOM).map(f => [f.id, f]));
+  const now = favClean(remote, FAV_ROOM), r = new Map(now.map(f => [f.id, f]));
+  if (sent && favSame(favClean(sent, FAV_ROOM), now)) return now; // 보낸 그대로 저장돼 있다(sent가 없으면 null)
   const mine = favClean(sent, FAV_ROOM).filter(f => r.has(f.id) && favCell(r.get(f.id)) === favCell(f)), ids = new Set(mine.map(f => f.id));
   return [...favClean(base, FAV_ROOM).filter(f => !ids.has(f.id)), ...mine];
 }
@@ -123,8 +124,11 @@ export function favSyncKnown(base, sent, remote) {
  * 돌려주는 값: {list} 또는 정해진 수를 넘으면 {over: 합친 개수}
  */
 export function favSyncMerge(base, local, remote) {
-  const L = favClean(local, FAV_ROOM), M = favClean(remote, FAV_ROOM), B = base ? favClean(base, FAV_ROOM) : [];
-  const map = l => new Map(l.map(f => [f.id, f])), b = map(B), l = map(L), r = map(M);
+  const M = favClean(remote, FAV_ROOM), B = base ? favClean(base, FAV_ROOM) : [];
+  const map = l => new Map(l.map(f => [f.id, f])), b = map(B), r = map(M);
+  // 주소를 고친 항목은 처음 id를 지키므로, 다른 PC가 옛 주소를 새로 담으면 id가 겹친다. 서로 다른 것이니 이 PC 것에 새 id를 준다.
+  const used = new Set([...B, ...M, ...favClean(local, FAV_ROOM)].map(f => f.id));
+  const L = favClean(local, FAV_ROOM).map(f => { if (b.has(f.id) || !r.has(f.id) || r.get(f.id).url === f.url) return f; const id = favId(f.url, used); used.add(id); return {...f, id}; }), l = map(L);
   const same = (x, y) => !!x && !!y && favCell(x) === favCell(y);
   const pick = id => {
     const o = b.get(id), x = l.get(id), y = r.get(id);

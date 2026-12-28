@@ -5,7 +5,7 @@
 // favSent = 쓰기 시작한 목록. 결과를 확인하기 전에 방금 추가한 것을 삭제해도, 기록에 있는 그것이 '다른 PC가 추가한 것'으로 보여 되살아나지 않게 한다.
 // favBase = {t: 그 목록을 읽기 시작한 때(또는 쓰기를 마친 때), list}. 늘 설정(favLinks)을 저장한 뒤에 쓴다(거꾸로면 다른 탭이 '삭제했다'고 잘못 본다).
   function favSync() { const g = favSync; if (!g.s || g.s.owner !== currentKey) g.s = {owner: currentKey, timer: 0, busy: false, again: false, err: '', at: 0, halt: ''}; return g.s; }
-  function favSyncOn() { return !!S.settings && S.settings.favSync !== false && !window.BWYFGW_DEMO && currentKey !== 'default' && typeof todoGwOk === 'function' && todoGwOk(); }
+  function favSyncOn() { return !!S.settings && S.settings.favSync !== false && !window.BWYFGW_DEMO && currentKey !== 'default' && getUserKey() === currentKey && typeof todoGwOk === 'function' && todoGwOk(); }
   function favSyncSchedule(ms = 1500) { const s = favSync(); if (s.timer || !favSyncOn()) return; s.timer = setTimeout(() => { s.timer = 0; return favSyncRun(); }, ms); favSyncPaint(); }
   // 읽은 할 일 목록에서 기록을 찾아 이 PC 목록과 합친다. t0: 그 목록을 읽기 시작한 때. 돌려주는 값: 합친 목록과 그룹웨어에 쓸 것이 있는지. 판단할 수 없으면 null.
   // wrote: 방금 이 탭이 썼으면 참. 쓰자마자 내용이 망가져 있으면 받아들이지 않고 멈춘다.
@@ -18,7 +18,7 @@
     const local = favList(), remote = R.favSyncRead(live);
     if (wrote && remote && !remote.ok) { s.halt = '1'; s.err = '그룹웨어에 저장한 내용이 이 PC와 달라 멈췄습니다'; return null; }
     const sent = seen || (saved && Array.isArray(saved.favLinks)) ? store.get('favSent', null) : null;
-    const m = R.favSyncMerge(remote && remote.ok && (seen || sent) ? R.favSyncKnown(seen ? seen.list : [], sent ? sent.list : [], remote.list) : null, local, remote ? remote.list : []);
+    const m = R.favSyncMerge(remote && remote.ok && (seen || sent) ? R.favSyncKnown(seen ? seen.list : [], sent ? sent.list : null, remote.list) : null, local, remote ? remote.list : []);
     if (sent && t0 > sent.t + 30e3) store.del('favSent'); // 쓰기 제한 시간(20초)이 지난 뒤 읽었으면 결과가 이미 보인다
     if (m.over) { s.err = `두 PC의 즐겨찾기를 합치면 ${m.over}개로 ${R.FAV_MAX}개를 넘습니다. 일부를 삭제하면 다시 맞춥니다`; return null; }
     if (!R.favSame(m.list, local)) {
@@ -48,13 +48,13 @@
     try {
       for (let i = 0; i < 4; i++) {
         const t0 = Date.now(), fr = await GW.todoList();
-        if (owner !== currentKey) return;
+        if (owner !== currentKey || getUserKey() !== owner) return;
         const r = favSyncTake(fr.todos.filter(x => Number(x.todoLevel) <= 1).map(x => { const t = R.tdFromGw(x); if (!t.mine || t.project) { t.meta = {}; t.readonly = true; } return t; }), fr.complete !== false, t0, wrote);
         if (!r) return;
         if (r.stale) continue;
         if (!r.push) { s.err = ''; s.at = Date.now(); return; }
         const c = R.favSyncCompose(r.list), keep = r.live[0];
-        if (!c.ok) throw new Error('주소가 길어 그룹웨어 저장 한도(1,500자)를 넘었습니다. 일부를 삭제하면 다시 맞춥니다');
+        if (!c.ok) { s.err = '주소가 길어 그룹웨어 저장 한도(1,500자)를 넘었습니다. 일부를 삭제하면 다시 맞춥니다'; return; }
         store.set('favSent', {t: Date.now(), list: r.list});
         try {
           if (!keep) {
@@ -68,7 +68,8 @@
           }
         } catch (e) { if (e && e.code === 'CONFLICT') { wrote = false; continue; } throw e; }
         if (owner !== currentKey) return;
-        store.set('favBase', {t: Date.now(), list: r.list}); store.del('favSent');
+        // 쓰는 사이 이 PC의 자료를 지웠으면(favSent도 없음) 기준을 만들지 않는다. 만들면 빈 목록이 '모두 삭제함'으로 보여 다른 PC까지 지운다.
+        if (store.get('favSent', null)) { store.set('favBase', {t: Date.now(), list: r.list}); store.del('favSent'); }
         wrote = true;
       }
       throw new Error('다른 PC가 계속 바꾸고 있어 잠시 뒤 다시 맞춥니다');
@@ -90,5 +91,6 @@
     const act = box.contains(root.activeElement) && root.activeElement.dataset.act;
     if (htmlSet(box, favSyncHtml()) && act) (box.querySelector(`[data-act="${act}"]`) || box.querySelector('input'))?.focus();
   }
-  HOME_ACTS.favSyncSet = el => { S.settings.favSync = !!el.checked; saveLocal(); favSync().err = ''; if (el.checked) favSyncSchedule(0); favSyncPaint(); };
+  // 다시 켤 때는 처음 맞추는 PC처럼 양쪽을 모두 남긴다(꺼 둔 동안 이 브라우저에서만 삭제한 것이 다른 PC에서 사라지지 않게).
+  HOME_ACTS.favSyncSet = el => { S.settings.favSync = !!el.checked; saveLocal(); favSync().err = ''; if (el.checked) { store.del('favBase'); store.del('favSent'); favSyncSchedule(0); } favSyncPaint(); };
   HOME_ACTS.favSyncNow = () => { favSync().halt = ''; favSyncSchedule(0); };

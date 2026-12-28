@@ -27,7 +27,7 @@ function pc(gw, list = []) {
   const local = new Map(), timers = [], logs = [];
   const put = (k, v) => { local.set(k, JSON.stringify(v)); return true; };
   if (list) put('settings', {favLinks: list});
-  const ctx = {S: {settings: {favLinks: list || []}}, R, GW: gw, currentKey: 'u1', window: {}, HOME_ACTS: {}, root: {activeElement: null}, $: () => null, Error, JSON, Object, Array, Number, String, Math,
+  const ctx = {S: {settings: {favLinks: list || []}}, R, GW: gw, currentKey: 'u1', getUserKey: () => 'u1', window: {}, HOME_ACTS: {}, root: {activeElement: null}, $: () => null, Error, JSON, Object, Array, Number, String, Math,
     Date: class extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return ++clock; } },
     store: {get: (k, d) => local.has(k) ? JSON.parse(local.get(k)) : d, set: put, del: k => local.delete(k)},
     setTimeout: fn => { timers.push(fn); return timers.length; }, todoGwOk: () => true, syncLocal: () => { const s = local.get('settings'); if (s) ctx.S.settings = {...ctx.S.settings, ...JSON.parse(s)}; },
@@ -116,6 +116,36 @@ test('저장하는 사이에 방금 추가한 것을 삭제해도 되살아나�
   }
 });
 
+test('저장하는 사이에 이 PC의 자료를 모두 지워도 다른 PC의 즐겨찾기를 지우지 않는다', async () => {
+  for (const first of [true, false]) {
+    const gw = fakeGw(), a = pc(gw, mk('a', 'b')), b = pc(gw); if (!first) { await a.sync(); await b.sync(); a.set(F.favAdd(a.list, {url: 'c.example.com', name: 'c'}).list); }
+    const key = first ? 'todoCreate' : 'todoUpdate', real = gw[key];
+    gw[key] = async (...p) => { const r = await real(...p); gw[key] = real; a.local.clear(); a.set([]); return r; }; // 전체 삭제 뒤 새로고침이 빈 설정을 저장한 상태
+    await a.sync(); await b.sync(); await a.sync(); assert.equal(names(b.list), first ? 'ab' : 'abc'); assert.equal(names(a.list), names(b.list));
+  }
+});
+
+test('주소를 고친 항목과, 다른 PC가 옛 주소로 새로 담은 항목은 둘 다 남는다', async () => {
+  for (const met of [true, false]) {
+    const gw = fakeGw(), a = pc(gw, mk('z')), b = pc(gw, met ? null : []); if (met) { b.set([]); await a.sync(); await b.sync(); }
+    a.set(F.favAdd(a.list, {url: 'a.example.com', name: 'a'}).list); a.set(F.favEdit(a.list, ids(a, 'a'), {url: 'a.example.com/login', name: 'L'}).list);
+    b.set(F.favAdd(b.list, {url: 'a.example.com', name: 'a'}).list); await a.sync(); await b.sync(); await a.sync();
+    assert.deepEqual([...names(a.list)].sort(), ['L', 'a', 'z']); assert.equal(names(a.list), names(b.list));
+  }
+});
+
+test('꺼 둔 동안 삭제한 것은 다른 PC에서 사라지지 않고, 다시 켜면 양쪽이 모두 남는다', async () => {
+  const gw = fakeGw(), a = pc(gw, mk('a', 'b')), b = pc(gw); await a.sync(); await b.sync();
+  b.ctx.HOME_ACTS.favSyncSet({checked: false}); b.set(F.favAdd(F.favDrop(b.list, ids(b, 'a')), {url: 'c.example.com', name: 'c'}).list);
+  b.ctx.HOME_ACTS.favSyncSet({checked: true}); await b.flush(); await a.sync(); assert.equal(names(a.list), 'abc');
+});
+
+test('삭제가 저장됐는데 응답만 끊겼을 때 되돌리면 되돌린 것이 남는다', async () => {
+  const gw = fakeGw(), a = pc(gw, mk('a', 'x')); await a.sync(); const was = a.list, real = gw.todoUpdate;
+  a.set(F.favDrop(a.list, ids(a, 'x'))); gw.todoUpdate = async (...p) => { await real(...p); gw.todoUpdate = real; throw Object.assign(new Error('불명확'), {code: 'UNKNOWN'}); };
+  await a.sync(); a.set(was); await a.sync(); assert.equal(names(a.list), 'ax');
+});
+
 test('두 PC가 동시에 기록을 만들면 하나로 모으고, 나머지는 다시 읽지 않는다', async () => {
   const gw = fakeGw(), a = pc(gw, mk('a')), b = pc(gw, mk('b')), real = gw.todoList; let n = 0;
   gw.todoList = async () => (n++ < 2 ? {todos: [], complete: true} : real()); await Promise.all([a.sync(), b.sync()]); gw.todoList = real;
@@ -151,6 +181,11 @@ test('즐겨찾기가 없는 사람에게는 기록을 만들지 않고, 끄면 
 test('계정이 바뀌면 앞 계정의 목록을 쓰지 않는다', async () => {
   const gw = fakeGw(), a = pc(gw, mk('a')), real = gw.todoList; gw.todoList = async () => { const r = await real(); a.ctx.currentKey = 'u2'; return r; };
   await a.sync(); assert.equal(gw.writes, 0);
+  const b = pc(gw, mk('b')); b.ctx.getUserKey = () => 'u2'; await b.sync(); assert.equal(gw.writes, 0, '화면의 계정이 먼저 바뀐 때');
+});
+
+test('설정 가져오기는 확인 창이 떠 있는 동안 맞춘 것까지 넣고 다시 합친다', () => {
+  assert.match(read('wc/settings/report-settings.js'), /R\.setxParse\(text, next\)\.patch\?\.favLinks/);
 });
 
 test('연결: 할 일 목록을 읽을 때마다 읽기 시작한 때와 함께 넘긴다', () => {

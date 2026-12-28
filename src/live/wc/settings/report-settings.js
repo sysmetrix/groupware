@@ -387,7 +387,8 @@ ${(() => { const issues = []; if (adv && typeof aiUseSw === 'function' && aiUseS
       const stored = LS.get(getPrefix() + 'settings');
       next = mergeLocal(localBaseline.settings, S.settings, {...DEFAULT_SETTINGS, budget: [], ...(stored === null ? {} : JSON.parse(stored))});
       const gc = r.patch.gcal ? {...r.patch.gcal, synced: (next.gcal || {}).synced, syncedScope: (next.gcal || {}).syncedScope} : undefined;
-      next = {...next, ...r.patch};
+      const favs = r.patch.favLinks ? R.setxParse(text, next).patch?.favLinks : undefined; // 확인 창이 떠 있는 동안 다른 PC와 맞춘 것까지 넣고 다시 합친다
+      next = {...next, ...r.patch, ...(favs ? {favLinks: favs} : {})};
       if (gc) { if (!gc.synced) delete gc.synced; if (!gc.syncedScope) delete gc.syncedScope; next.gcal = gc; }
       const raw = JSON.stringify(next), baseline = JSON.parse(raw);
       LS.set(getPrefix() + 'settings', raw);
