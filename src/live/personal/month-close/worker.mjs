@@ -41,9 +41,12 @@ export async function readEvidenceDocument(docNo, expectedYear, expectedMarker, 
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(markerText));
   const currentMarker = [...new Uint8Array(bytes)].map((value) => value.toString(16).padStart(2, "0")).join("");
   if (currentMarker !== expectedMarker) return { code: "GW_CHANGED" };
-  let source = await window.BWYFGW.docPreview({ docNo, ...(readNumbers ? {} : { year: String(expectedYear) }) }).catch(() => null);
+  let source = await window.BWYFGW.docPreview({ docNo, ...(readNumbers ? { exactFallback: true } : { year: String(expectedYear) }) })
+    .catch(() => ({ found: false, reason: "incomplete" }));
   if (readNumbers && !source?.found && source?.reason !== "ambiguous" && window.BWYFGW.approvalDocument) {
+    const incomplete = source?.reason === "incomplete";
     source = await window.BWYFGW.approvalDocument({ docNo, year: expectedYear, readBody: readAttachment });
+    if (incomplete && source?.code === "UNCONFIRMED") return { number: docNo, code: "INDEX_UNCONFIRMED" };
   }
   if (!source?.found || source.docNo !== docNo || (readNumbers && String(source.date).slice(0, 4) !== String(expectedYear))) {
     return { number: docNo, title: source?.title, code: source?.code || (source?.reason === "ambiguous" ? "AMBIGUOUS" : "UNCONFIRMED") };
@@ -80,21 +83,32 @@ export async function readEvidenceDocument(docNo, expectedYear, expectedMarker, 
   if (readAttachment && reports.length <= 4) files.push(...reports.map((file, index) => ({ id: file.id, index: index + 1 })));
   const loaded = approved && window.BWYFGW_REPORT?.cuSynapText ? await Promise.all(files.map(async file => {
     try {
-      const read = await window.BWYFGW.docAttachmentPages({ fileId: file.id, maxPages: 12, waitMs: 10000 });
-      if (!read.pages.length || read.pages.length !== read.total || read.pages.some(xml => !xml) || read.image) return { ...file, state: "PARTIAL" };
-      return { ...file, state: "COMPLETE", pages: read.pages.map(xml => window.BWYFGW_REPORT.cuSynapText(xml)) };
+      const read = await window.BWYFGW.docAttachmentPages({ fileId: file.id, maxPages: 64, waitMs: 10000, extended: true });
+      const coverage = { read: read.pages.filter(Boolean).length, total: read.total };
+      if (!read.pages.length || read.pages.length !== read.total || read.pages.some(xml => !xml) || read.image) return { ...file, state: "PARTIAL", coverage };
+      return { ...file, state: "COMPLETE", coverage, pages: read.pages.map(xml => window.BWYFGW_REPORT.cuSynapText(xml)) };
     } catch (error) { return { ...file, state: error?.code === "TIMEOUT" ? "TIMEOUT" : "UNAVAILABLE" }; }
   })) : [];
   const attachmentStates = loaded.map(({ state }) => state);
+  const attachmentCoverage = loaded.map(({ index, state, coverage }) => ({ index, state, ...coverage }));
   const attachment = reports.length > 4 ? "LIMIT" : !attachmentStates.length ? ""
     : attachmentStates.every(state => state === "COMPLETE") ? "COMPLETE" : "PARTIAL";
   const readFields = (pages) => approved ? pages.flatMap(({ text, page, file }) => {
+    // The official training status report opens with the reporting month and the fact of completion.
+    // A plan, a footer date or a reference to another report cannot supply this period.
+    const educationStatus = !page && /교육.*(?:이수|수료)현황보고$/.test(compact(source.title));
     let scope = page ? "report" : "";
     let remaining = 0;
     return text.split(/\r?\n/).flatMap((raw) => {
       const line = raw.normalize("NFKC").trim().replace(/^[\s○◯❍·•\-]+/, "")
         .replace(/([가-힣])\s{2,}(?=\d)/g, "$1: ");
       const heading = compact(line.replace(/^\d{1,2}(?:[.)]\s*|\s+)/, ""));
+      const reported = educationStatus && /^(?:[가-힣\s]{1,25}의\s+)?(20\d{2})년\s*(0?[1-9]|1[0-2])월\s+법정교육\s+(?:이수|수료)\s*결과를\s*아래와\s*같이\s*보고합니다\.?$/.exec(line);
+      if (reported) {
+        scope = "month";
+        remaining = 12;
+        return [{ text: "보고 대상월: " + reported[1] + "년 " + reported[2] + "월", page, scope, file }];
+      }
       if (/^(?:월간실적|당월실적|해당월실적|월별실적)$/.test(heading)) {
         scope = "month";
         remaining = 12;
@@ -102,7 +116,7 @@ export async function readEvidenceDocument(docNo, expectedYear, expectedMarker, 
       }
       // A reference such as "관련: 기존 운영계획" is not a heading for the rows that follow.
       if (/^(?:연간누계|연간|누계|목표|계획|예정|합동|통합)(?:실적|성과|개요|인원|집행|예산|내용|사업|일정|현황)?$/.test(heading) ||
-          /^(?:운영|추진|집행|사업|참여|참가|성과|향후)(?:계획|목표|예정)$/.test(heading)) {
+          /^(?:운영|추진|집행|사업|참여|참가|성과|향후|교육)(?:계획|목표|예정)$/.test(heading)) {
         scope = "exclude";
         remaining = 0;
         return [];
@@ -116,13 +130,14 @@ export async function readEvidenceDocument(docNo, expectedYear, expectedMarker, 
       if (line.length > 160) return [];
       const colon = line.indexOf(":");
       if (colon < 0) return [];
-      let label = line.slice(0, colon).replace(/\s/g, "");
+      let label = line.slice(0, colon).replace(/^\d{1,2}(?:[.)]\s*|\s+)/, "").replace(/\s/g, "");
       let value = line.slice(colon + 1).trim();
       if (/^(?:실적(?:귀속월|대상월|기준월|기간)|보고대상월|(?:사업|행사|진행|운영|추진|교육)?(?:일시|일자|기간))$/.test(label)) {
         const period = value.replace(/(?:\s*\/\s*|\s+)\d+(?:\.\d+)?\s*시간(?:\s*(?:인정|이수|교육))?(?:\s*\([가-힣\s]{1,12}\s*\d+(?:\.\d+)?\s*시간\))?\s*$/, "");
         return /^[\d\s.,:/~～∼()년월일화수목금토요-]+$/.test(period) ? [{ text: label + ": " + period, page, scope, file }] : [];
       }
-      if (!/^(?:실제)?(?:총)?(?:실인원|연인원|참여인원|참가인원|참석인원|인원|이수인원|수료인원|운영횟수|실시횟수|운영회차|집행금액|집행액)$/.test(label)) return [];
+      if (!(educationStatus && label === "교육인원") &&
+          !/^(?:실제)?(?:총)?(?:실인원|연인원|참여인원|참가인원|참석인원|인원|이수인원|수료인원|운영횟수|실시횟수|운영회차|집행금액|집행액)$/.test(label)) return [];
       if (/잠정|추정|예상|가집계|미확정|계획|목표|누[계적]|대략|내외|약\s*\d|이상|이하|\d\s*월/.test(value)) return [];
       if (label === "인원" && /^실\s*(?=\d)/.test(value)) {
         label = "실인원";
@@ -143,7 +158,7 @@ export async function readEvidenceDocument(docNo, expectedYear, expectedMarker, 
   const address = new URL(source.url, location.origin);
   return {
     number: source.docNo, title: source.title, approved, fields, attachments, attachment,
-    attachmentStates, source: source.source || "index", bodyState: source.bodyState || (source.text ? "TEXT" : ""),
+    attachmentStates, attachmentCoverage, source: source.source || "index", bodyState: source.bodyState || (source.text ? "TEXT" : ""),
     attachmentAvailable: approved && reports.length > 0 && reports.length <= 4,
     date: String(source.date ?? "").slice(0, 10),
     href: address.origin === location.origin ? address.href : "",
