@@ -92,6 +92,12 @@ test('다른 계정에 갔다 온 사이 지운 자료는 되살아나지 않는
   assert.equal(a.store.get('patterns', null), null); assert.ok(!disk.has(key('patterns')));
 });
 
+test('지운 뒤 다른 탭에서 새로 저장한 자료는 계정을 오간 뒤 보인다', async () => {
+  const disk = new Map([[key('patterns'), {docs: {old: 1}}]]), a = boot({disk}); await a.idbWait();
+  a.store.del('patterns'); await settle(); a.switchUserStorage('B'); await a.idbWait(); disk.set(key('patterns'), {docs: {now: 1}});
+  a.switchUserStorage('A'); await a.idbWait(); same(a.store.get('patterns', null), {docs: {now: 1}});
+});
+
 test('정책 묶음은 보관함을 읽은 뒤에 연다', () => {
   const chunk = fs.readFileSync(new URL('../scripts/lib/policy-chunk.mjs', import.meta.url), 'utf8');
   assert.ok(chunk.includes('await idbWait()') && chunk.indexOf('await idbWait()') < chunk.indexOf('POLCH.ex = make('));

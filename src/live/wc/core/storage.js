@@ -77,7 +77,7 @@
     if (idbStarted || typeof indexedDB === 'undefined') return;
     idbStarted = true;
     const p = getPrefix();
-    for (const k of IDB_KEYS) idbMem.delete(p + k); // 다른 계정에 갔다 온 사이 다른 탭에서 지우거나 바꿨을 수 있어 다시 읽는다
+    for (const k of IDB_KEYS) { idbMem.delete(p + k); idbGone.delete(p + k); } // 다른 계정에 갔다 온 사이 다른 탭에서 지우거나 바꿨을 수 있어 다시 읽는다
     idbReady = idbOpen().then(db => db && Promise.all([...IDB_KEYS].map(k => new Promise(done => {
       try {
         const fk = p + k, rq = db.transaction('kv', 'readonly').objectStore('kv').get(fk);
